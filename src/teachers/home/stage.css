@@ -6,13 +6,27 @@
   position: relative;
   display: grid;
   overflow: hidden;
-  height: clamp(330px, min(100svh - 318px, 50vw), 640px);
+  height: clamp(380px, min(100svh - 268px, 50vw + 50px), 690px);
   background: var(--wall);
+}
+.tr {
+  /* The foot of the stage, where the line of the day goes. */
+  --foot: 54px;
+}
+/* Darker towards the foot, whatever the scene, so the line is read on any colour. */
+.th-stage::after {
+  z-index: 2;
+  height: calc(var(--foot) + 22px);
+  background: linear-gradient(transparent, rgb(9 12 52 / 0.38) 32%, rgb(9 12 52 / 0.66));
+  align-self: end;
+  content: '';
+  grid-area: 1 / 1;
+  pointer-events: none;
 }
 .th-scene {
   display: grid;
   overflow: hidden;
-  padding: 50px 24px 0;
+  padding: 50px 24px var(--foot);
   grid-area: 1 / 1;
   grid-template-columns: minmax(0, 1fr) 272px;
   /* Out of sight but already drawn: hidden, its pictures would be read only when it comes in, and
@@ -93,13 +107,15 @@
   translate: calc(var(--x) * 22px) calc(var(--y) * 12px);
   transition: translate 0.5s ease-out;
 }
+/* It gives way when the letters are wide, and hides only their edge. */
 .th-object {
+  --lap: 18cqh;
+
   z-index: 1;
-  width: auto;
-  max-width: 60cqw;
+  min-width: 0;
   height: 101cqh;
-  flex: none;
-  margin: 0 0 1cqh -18cqh;
+  flex: 0 1 auto;
+  margin: 0 0 1cqh calc(var(--lap) * -1);
   object-fit: contain;
   object-position: 50% 100%;
   rotate: y calc(var(--x) * 7deg);
@@ -148,16 +164,16 @@
   }
 }
 .th-scene[data-scene='trimestre'] .th-object {
-  max-width: 72cqw;
+  --lap: 11cqh;
 }
 
 /* The room, with the lights going down. */
 .th-room {
+  --lap: 9cqh;
+
   position: relative;
   height: auto;
-  width: min(70cqw, 172cqh);
-  max-width: none;
-  margin-left: -20cqh;
+  flex-basis: min(72cqw, 172cqh);
   aspect-ratio: 1800 / 961;
 }
 .th-room img {
@@ -317,12 +333,12 @@
   opacity: 0.86;
 }
 
-/* The three scenes in small, always in sight; the one on stage fills up until its turn ends. */
+/* The three scenes in small, always in sight. */
 .th-acts {
   z-index: 3;
   display: grid;
   width: 272px;
-  margin: 0 24px 14px;
+  margin: 0 24px calc(var(--foot) + 12px);
   align-self: end;
   gap: 5px;
   grid-area: 1 / 1;
@@ -359,124 +375,175 @@
   line-height: 1.2;
   opacity: 0.9;
 }
-.th-acts i {
+/* Round the scene on stage, the time it still has; none while the mouse or the keyboard is there, and
+   it starts over when they leave. */
+.th-acts svg {
   position: absolute;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  height: 3px;
-  background: #fff;
-  transform-origin: 0 50%;
-  animation: th-fill 9s linear both;
+  overflow: visible;
+  width: calc(100% - 2px);
+  height: calc(100% - 2px);
+  border-radius: 11px;
+  fill: none;
+  inset: 1px;
+  outline: 2px solid rgb(255 255 255 / 0.26);
+  outline-offset: -1px;
+  stroke: #fff;
+  stroke-dasharray: 100;
+  stroke-linecap: round;
+  stroke-width: 2px;
 }
-.th-stage:is(:hover, :focus-within) .th-acts i {
-  animation-play-state: paused;
+.th-acts rect {
+  animation: th-timer 9s linear both;
 }
-@keyframes th-fill {
+@media (hover: hover) {
+  .th-stage:hover .th-acts svg {
+    display: none;
+  }
+}
+.th-stage:has(:focus-visible) .th-acts svg {
+  display: none;
+}
+@keyframes th-timer {
   from {
-    transform: scaleX(0);
+    stroke-dashoffset: 100;
   }
 }
 
-/* The day: the school's stripe filled up to now, with the lessons under it. */
+/* The day, at the foot of the stage: a hairline, thicker where there is a lesson, the class over it
+   and the time under it. */
 .th-day {
+  position: relative;
+  z-index: 2;
   display: grid;
+  height: var(--foot);
   padding: 0 24px;
-  background: #10144a;
+  margin-top: calc(var(--foot) * -1);
   color: #fff;
-  gap: 24px;
+  gap: 28px;
   grid-template-columns: 1fr 1fr;
 }
 .th-shift {
+  --line: 22px;
+
   position: relative;
-  height: 50px;
+  height: 44px;
 }
 .th-shift::before {
   position: absolute;
-  inset: 0 0 auto;
-  height: 4px;
-  background: linear-gradient(var(--crimson) 0 0) 0 / var(--gone) 100% no-repeat
-    rgb(255 255 255 / 0.16);
-  content: '';
-}
-.th-shift[data-now='true']::after {
-  position: absolute;
-  z-index: 2;
-  top: -3px;
-  left: var(--gone);
-  width: 10px;
-  height: 10px;
-  margin-left: -5px;
-  border-radius: 50%;
-  background: #fff;
-  box-shadow: 0 0 0 3px var(--crimson);
+  top: calc(var(--line) + 1px);
+  width: 100%;
+  height: 1px;
+  background: linear-gradient(90deg, #fff var(--gone), rgb(255 255 255 / 0.3) 0);
   content: '';
 }
 .th-shift button {
   position: absolute;
-  top: 10px;
-  bottom: 6px;
+  top: 0;
   display: grid;
-  overflow: hidden;
-  align-content: center;
-  padding: 0 0 0 9px;
-  border: solid #10144a;
-  border-width: 0 1.5px;
-  border-radius: 10px;
-  background: rgb(255 255 255 / 0.13);
+  height: 100%;
+  align-content: space-between;
+  justify-items: start;
   text-align: left;
-  transition: background-color 0.2s;
 }
-.th-shift button:hover {
-  background: rgb(255 255 255 / 0.24);
+/* The lesson on the line, filled as it goes by. */
+.th-shift button::before {
+  position: absolute;
+  top: var(--line);
+  right: 3px;
+  left: 0;
+  height: 3px;
+  border-radius: 3px;
+  background: linear-gradient(90deg, #fff var(--done), rgb(255 255 255 / 0.58) 0);
+  content: '';
+  transition: scale 0.2s;
+}
+.th-shift button:hover::before {
+  scale: 1 1.7;
 }
 .th-shift strong {
-  font-size: 14px;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  line-height: 1.1;
+  padding: 0 7px;
+  border-radius: 99px;
+  margin-left: -7px;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 18px;
+  transition: background-color 0.2s;
+}
+.th-shift button:hover strong {
+  background: rgb(255 255 255 / 0.18);
 }
 .th-shift small {
   font-size: 11px;
-  line-height: 1.2;
-  opacity: 0.8;
+  line-height: 14px;
+  opacity: 0.88;
 }
-.th-shift button[data-when='past'] {
-  opacity: 0.5;
+.th-shift button[data-when='past'] :is(strong, small) {
+  opacity: 0.76;
 }
-.th-shift button[aria-pressed='true'] {
+.th-shift button[aria-pressed='true'] strong {
   background: #fff;
   color: var(--navy);
   opacity: 1;
 }
+/* Where the day is. */
+.th-shift i {
+  position: absolute;
+  top: calc(var(--line) - 4px);
+  left: var(--gone);
+  width: 11px;
+  height: 11px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  margin-left: -5.5px;
+  background: var(--crimson);
+  box-shadow: 0 0 12px 2px rgb(255 255 255 / 0.5);
+  box-sizing: border-box;
+  pointer-events: none;
+}
 
 @media (max-width: 759px) {
+  .tr {
+    --foot: 108px;
+  }
   .th-stage {
     height: auto;
   }
   .th-scene {
-    padding: 128px 16px 0;
+    padding: 142px 16px var(--foot);
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: minmax(56vw, 1fr) auto;
+    grid-template-rows: minmax(68vw, 1fr) auto;
+  }
+  /* The letters across the screen, and the object under them, over their feet. */
+  .th-set {
+    display: block;
+  }
+  .th-big {
+    position: absolute;
+    top: 2cqh;
+    margin: 0;
+    font-size: min(60cqh, 92cqw / var(--ems));
+    inset-inline: 0;
+    text-align: center;
   }
   .th-object {
-    max-width: 66cqw;
-    margin-left: -22cqw;
-  }
-  .th-scene[data-scene='trimestre'] .th-object {
-    max-width: 72cqw;
-    margin-left: -13cqw;
+    position: absolute;
+    bottom: 0;
+    width: 100%;
+    height: 65cqh;
+    margin: 0;
   }
   .th-room {
-    width: 78cqw;
-    margin-left: -16cqw;
+    height: auto;
+    left: 7cqw;
+    width: 86cqw;
   }
   .th-info {
     display: flex;
     flex-wrap: wrap;
     align-content: start;
     align-items: center;
-    padding: 12px 0 74px;
+    padding: 12px 0 70px;
   }
   .th-info h2 {
     font-size: 21px;
@@ -496,19 +563,17 @@
   }
   .th-acts {
     width: auto;
-    margin: 0 16px 14px;
+    margin: 0 16px calc(var(--foot) + 10px);
     justify-self: stretch;
   }
   .th-acts button {
     height: 48px;
   }
   .th-day {
-    padding: 0 12px 4px;
-    gap: 0;
+    padding: 0 16px;
+    align-content: start;
+    gap: 8px;
     grid-template-columns: minmax(0, 1fr);
-  }
-  .th-shift button {
-    padding-left: 7px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -516,5 +581,8 @@
   .th-face {
     animation: none !important;
     transition: none !important;
+  }
+  .th-acts svg {
+    display: none;
   }
 }

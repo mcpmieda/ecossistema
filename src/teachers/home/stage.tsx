@@ -25,15 +25,17 @@ const emsOf = (text: string) =>
     return sum + (letter === 'º' ? 0.42 : 0.62);
   }, 0);
 const keyOf = (act: string, scene: string) => `${act}/${scene}`;
+/** A finger cannot rest over the stage to hold it: there, what the teacher chooses stays. */
+const FINGER = matchMedia('(hover: none)');
 /** On stage, leaving it or waiting. */
 const stateOf = (key: string, shown: string, left: string) => {
   if (key === shown) return 'in';
   return key === left ? 'out' : undefined;
 };
 
-/** The largest live tile of the portal. Its scenes take turns until the teacher chooses one: the one
- * on stage fades out a step to the right and the next fades in from the left. The pointer moves the
- * letters and the object apart, and holds the turn. */
+/** The largest live tile of the portal. Its scenes take turns, the time of each drawn round its
+ * button: the one on stage fades out a step to the right and the next fades in from the left. While
+ * the mouse is over it nothing changes, and the letters and the object move apart. */
 export function Stage({
   act,
   past,
@@ -45,12 +47,17 @@ export function Stage({
   /** The lesson that was on stage before this one, for its scene to leave. */
   past?: Act;
   light: string;
-  /** Opened by the teacher, the first scene stays. */
+  /** The teacher put this lesson on stage. */
   chosen: boolean;
   children: ReactNode;
 }>) {
   const [first] = act.scenes as [Scene];
-  const [onStage, setOnStage] = useState({ act: act.id, scene: first.id, left: '', still: chosen });
+  const [onStage, setOnStage] = useState({
+    act: act.id,
+    scene: first.id,
+    left: '',
+    still: chosen && FINGER.matches,
+  });
   const { scene: shown, left, still } = onStage;
   // Another lesson opens on its first scene.
   if (onStage.act !== act.id)
@@ -58,14 +65,14 @@ export function Stage({
       act: act.id,
       scene: first.id,
       left: keyOf(onStage.act, shown),
-      still: chosen,
+      still: chosen && FINGER.matches,
     });
-  const show = (scene: Scene['id'], stays: boolean) =>
+  const show = (scene: Scene['id'], still: boolean) =>
     setOnStage({
       act: act.id,
       scene,
       left: scene === shown ? left : keyOf(act.id, shown),
-      still: stays,
+      still,
     });
   const at = act.scenes.findIndex(({ id }) => id === shown);
   const played = [
@@ -105,11 +112,24 @@ export function Stage({
       <header className="th-hello">{children}</header>
       <nav className="th-acts" aria-label="Em cena">
         {act.scenes.map(({ id, big, name }) => (
-          <button key={id} type="button" aria-pressed={id === shown} onClick={() => show(id, true)}>
+          <button
+            key={id}
+            type="button"
+            aria-pressed={id === shown}
+            onClick={() => show(id, FINGER.matches)}
+          >
             <strong>{big}</strong>
             <span>{name}</span>
             {id === shown && !still ? (
-              <i onAnimationEnd={() => show(act.scenes[(at + 1) % act.scenes.length]!.id, false)} />
+              <svg aria-hidden="true">
+                <rect
+                  width="100%"
+                  height="100%"
+                  rx="11"
+                  pathLength="100"
+                  onAnimationEnd={() => show(act.scenes[(at + 1) % act.scenes.length]!.id, false)}
+                />
+              </svg>
             ) : null}
           </button>
         ))}

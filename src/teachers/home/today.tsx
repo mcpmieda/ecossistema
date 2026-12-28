@@ -72,6 +72,9 @@ const lessonState = (lesson: Lesson, now: number) => {
   if (lesson.end <= now) return 'past';
   return lesson.start <= now ? 'now' : 'next';
 };
+/** How much of a lesson has gone by, from 0 to 1. */
+const doneShare = ({ start, end }: Lesson, now: number) =>
+  Math.min(1, Math.max(0, (now - start) / (end - start)));
 /** When a lesson is, against the clock. */
 function timeOf(lesson: Lesson, now: number): { tag: string; hours: string } {
   const hours = `${clock(lesson.start)} às ${clock(lesson.end)}`;
@@ -85,8 +88,8 @@ function timeOf(lesson: Lesson, now: number): { tag: string; hours: string } {
   };
 }
 
-/** The school's red stripe as the line of the day: the lessons at the real times, filled up to now.
- * A lesson chosen here goes on stage. */
+/** The day at the foot of the stage, like the bar of a film: a thin line for each half of it, the
+ * lessons on it at the real times and a dot where the day is. A lesson chosen here goes on stage. */
 const SHIFTS = [
   { name: 'Manhã', start: 7 * 60, end: 11 * 60 + 45 },
   { name: 'Tarde', start: 13 * 60 + 15, end: 18 * 60 },
@@ -103,12 +106,7 @@ function DayLine({
         const at = (minute: number) => ((minute - start) / (end - start)) * 100;
         const gone = Math.min(100, Math.max(0, at(now)));
         return (
-          <div
-            key={name}
-            className="th-shift"
-            data-now={now >= start && now <= end}
-            style={{ '--gone': `${gone}%` } as CSSProperties}
-          >
+          <div key={name} className="th-shift" style={{ '--gone': `${gone}%` } as CSSProperties}>
             {lessons
               .filter((lesson) => lesson.start >= start - 5 && lesson.end <= end + 5)
               .map((lesson) => (
@@ -119,15 +117,19 @@ function DayLine({
                   aria-pressed={lesson === shown}
                   aria-label={`${lesson.group.label}, ${SUBJECTS[lesson.group.subject].name}, ${clock(lesson.start)} às ${clock(lesson.end)}`}
                   data-when={lessonState(lesson, now)}
-                  style={{
-                    left: `${at(lesson.start)}%`,
-                    width: `${at(lesson.end) - at(lesson.start)}%`,
-                  }}
+                  style={
+                    {
+                      left: `${at(lesson.start)}%`,
+                      width: `${at(lesson.end) - at(lesson.start)}%`,
+                      '--done': `${doneShare(lesson, now) * 100}%`,
+                    } as CSSProperties
+                  }
                 >
                   <strong>{lesson.group.label}</strong>
                   <small>{clock(lesson.start)}</small>
                 </button>
               ))}
+            {gone > 0 && gone < 100 ? <i aria-hidden="true" /> : null}
           </div>
         );
       })}

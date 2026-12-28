@@ -173,21 +173,22 @@
 .th-count {
   align-content: center;
   align-items: baseline;
-  column-gap: 7px;
+  column-gap: 6px;
   grid-template-columns: auto 1fr;
 }
 .th-count[data-alert='true'] {
   background: linear-gradient(150deg, #e0485a, #8d1829);
 }
 .th-count strong {
-  font-size: 40px;
+  font-size: 36px;
   font-weight: 900;
   letter-spacing: -0.06em;
   line-height: 0.95;
 }
 .th-count b {
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 600;
+  white-space: nowrap;
 }
 .th-count small {
   font-size: 12px;
