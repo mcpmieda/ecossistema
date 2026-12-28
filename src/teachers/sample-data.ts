@@ -51,6 +51,7 @@ const steady = (seed: number) => {
   const value = Math.sin(seed * 127.1 + 311.7) * 43758.5453;
   return value - Math.floor(value);
 };
+const byName = new Intl.Collator('pt-BR');
 const half = (value: number) => Math.round(value * 2) / 2;
 
 /** The same `seed` gives the same people; `salt` changes only their grades (another subject). */
@@ -60,7 +61,12 @@ function makeStudents(
   typed: Record<MarkId, number>,
   salt = 0,
 ): Student[] {
-  return Array.from({ length: count }, (_, index) => {
+  // In alphabetical order, as in every list of the Centro.
+  const names = Array.from(
+    { length: count },
+    (_, index) => `${FIRST[index % FIRST.length]} ${LAST[(index * 7 + seed * 3) % LAST.length]}`,
+  ).sort(byName.compare);
+  return names.map((name, index) => {
     const at = seed * 100 + index;
     const graded = at + salt * 5000;
     const level = 0.42 + steady(graded) * 0.55;
@@ -72,7 +78,7 @@ function makeStudents(
     return {
       id: `${seed}-${index}`,
       number: index + 1,
-      name: `${FIRST[index % FIRST.length]} ${LAST[(index * 7 + seed * 3) % LAST.length]}`,
+      name,
       absences:
         steady(at + 50) > 0.8
           ? 3 + Math.floor(steady(at + 51) * 5)

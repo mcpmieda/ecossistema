@@ -1,0 +1,662 @@
+import { Avatar, Button, Drawer, Popover, Surface } from '@heroui/react';
+import {
+  Armchair,
+  Bell,
+  CalendarDays,
+  CircleAlert,
+  CircleCheck,
+  Gauge,
+  House,
+  ListOrdered,
+  LogOut,
+  PencilLine,
+  Shuffle,
+  Table2,
+} from 'lucide-react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from 'react';
+import { SCHOOL_LOGO_SRC_V1 } from '../../shared/brand/school-mark-v1';
+import {
+  DeskChoiceV1,
+  DeskEmptyV1,
+  DeskGroupV1,
+  DeskPanelV1,
+  DeskStatsV1,
+  DeskStatV1,
+  DeskV1,
+} from '../../shared/ui/desk-v1';
+import { Agenda } from '../agenda';
+import { Entrance } from '../entrance';
+import { GradesPhone } from '../grades';
+import type { Grades } from '../portal';
+import {
+  classOf,
+  CLASSES,
+  clock,
+  DAY_NAMES,
+  LESSONS,
+  lessonsOn,
+  NOTICES,
+  TEACHER,
+  TERMS,
+  TODAY,
+  type Mark,
+  type MarkId,
+  type SchoolClass,
+  type Student,
+  type Term,
+} from '../sample-data';
+import { SUBJECTS } from '../subjects';
+import { Choices, ClassPhoto, ClosedTerm, toneOf } from '../ui';
+import { Classroom } from './classroom';
+import { Finder } from './finder';
+import { ClassPanel, StudentPanel, type SetMark } from './panels';
+import { Sheet } from './sheet';
+import { averageShare, markItems, standingOf, withoutMark, type Lens } from './standing';
+import { Today } from './today';
+import './home.css';
+
+const TABS = [
+  ['hoje', 'Hoje', House],
+  ['sala', 'Sala', Armchair],
+  ['notas', 'Notas', Table2],
+  ['semana', 'Semana', CalendarDays],
+] as const;
+type Tab = (typeof TABS)[number][0];
+const LENSES: { id: Lens; label: string }[] = [
+  { id: 'todos', label: 'Todos' },
+  { id: 'ajuda', label: 'Precisam de ajuda' },
+  { id: 'falta', label: 'Falta nota' },
+  { id: 'regua', label: 'Régua' },
+];
+/** The same students in a trimester that has not opened: no grade yet. */
+const NOT_OPEN: Grades = Object.fromEntries(
+  CLASSES.map((group) => [
+    group.id,
+    group.students.map((student) => ({
+      ...student,
+      marks: { atividades: null, avaliacao: null, simulado: null },
+    })),
+  ]),
+);
+const SUBJECT_IDS = [...new Set(CLASSES.map((group) => group.subject))];
+/** With many classes the subject is chosen on its own. */
+const BY_SUBJECT = CLASSES.length > 8;
+const TERM_OPTIONS = TERMS.map(({ name }, index) => ({
+  id: String(index),
+  name,
+  node: (
+    <span>
+      {name.slice(0, 6)}
+      <span>{name.slice(6)}</span>
+    </span>
+  ),
+}));
+const SUBJECT_OPTIONS = SUBJECT_IDS.map((id) => ({
+  id,
+  name: SUBJECTS[id].name,
+  node: (
+    <>
+      <ClassPhoto group={{ subject: id, crop: 0 }} />
+      {SUBJECTS[id].name}
+    </>
+  ),
+}));
+
+const PHONE = matchMedia('(max-width: 759px)');
+const usePhone = () =>
+  useSyncExternalStore(
+    (changed) => {
+      PHONE.addEventListener('change', changed);
+      return () => PHONE.removeEventListener('change', changed);
+    },
+    () => PHONE.matches,
+  );
+const go = (tab: Tab | '') => {
+  location.hash = tab;
+};
+/** The page in the address; an unknown one is the first. None is the door. */
+const tabNow = (): Tab | null => {
+  const hash = location.hash.slice(1);
+  if (!hash) return null;
+  return TABS.find(([id]) => id === hash)?.[0] ?? 'hoje';
+};
+const lessonAt = (now: number) => {
+  const lessons = lessonsOn(TODAY.weekday);
+  return {
+    current: lessons.find(({ start, end }) => start <= now && now < end),
+    next: lessons.find(({ start }) => start > now),
+  };
+};
+/** When the class is seen: now, or the day and time of its next lesson. */
+const whenOf = (group: string, now: number) => {
+  const { current } = lessonAt(now);
+  if (current?.group.id === group) return `Em aula agora, até ${clock(current.end)}`;
+  const next = LESSONS.filter((lesson) => lesson.group.id === group).find(
+    ({ weekday, end }) => weekday * 1440 + end > TODAY.weekday * 1440 + now,
+  );
+  if (!next) return '';
+  const day = next.weekday === TODAY.weekday ? 'hoje' : DAY_NAMES[next.weekday]!.split('-')[0];
+  return `Próxima aula ${day}, ${clock(next.start)}`;
+};
+
+type Change = { group: string; student: string; mark: MarkId; value: Mark };
+const applied = (grades: Grades, { group, student, mark, value }: Change): Grades => ({
+  ...grades,
+  [group]: grades[group]!.map((item) =>
+    item.id === student ? { ...item, marks: { ...item.marks, [mark]: value } } : item,
+  ),
+});
+/** The grades and what each change replaced, the last thirty, so the teacher can go back. */
+function useGrades() {
+  const [{ grades, changes }, setState] = useState(() => ({
+    grades: Object.fromEntries(CLASSES.map((group) => [group.id, group.students])) as Grades,
+    changes: [] as Change[],
+  }));
+  const setMark = useCallback(
+    (group: string, student: string, mark: MarkId, value: Mark) =>
+      setState((before) => {
+        const old = before.grades[group]!.find(({ id }) => id === student)!.marks[mark];
+        if (old === value) return before;
+        const last = before.changes.at(-1);
+        // The digits of one mark are one change.
+        const same = last?.group === group && last.student === student && last.mark === mark;
+        return {
+          grades: applied(before.grades, { group, student, mark, value }),
+          changes: same
+            ? before.changes
+            : [...before.changes.slice(-29), { group, student, mark, value: old }],
+        };
+      }),
+    [],
+  );
+  const undo = () =>
+    setState((before) => {
+      const last = before.changes.at(-1);
+      if (!last) return before;
+      return { grades: applied(before.grades, last), changes: before.changes.slice(0, -1) };
+    });
+  const forget = () => setState((before) => ({ ...before, changes: [] }));
+  return { grades, setMark, undo: changes.length ? undo : undefined, forget };
+}
+
+function Notices() {
+  return (
+    <Popover>
+      <Button isIconOnly variant="ghost" className="tp-bell" aria-label="Avisos da escola">
+        <Bell size={20} />
+        <i aria-hidden="true" />
+      </Button>
+      <Popover.Content placement="bottom end">
+        <Popover.Dialog className="tp-notices">
+          <Popover.Heading>Avisos da escola</Popover.Heading>
+          {NOTICES.map((notice) => (
+            <article key={notice.id}>
+              <strong>{notice.title}</strong>
+              <time>{notice.when}</time>
+              <p>{notice.detail}</p>
+            </article>
+          ))}
+        </Popover.Dialog>
+      </Popover.Content>
+    </Popover>
+  );
+}
+
+function Tabs({ tab }: Readonly<{ tab: Tab }>) {
+  return TABS.map(([id, name, Icon]) => (
+    <button
+      key={id}
+      type="button"
+      aria-current={id === tab ? 'page' : undefined}
+      onClick={() => go(id)}
+    >
+      <Icon aria-hidden="true" />
+      {name}
+      {id === tab ? <i aria-hidden="true" /> : null}
+    </button>
+  ));
+}
+
+/** The class buttons: the subject's photo, and what is happening or missing in each. */
+const classOptions = (classes: SchoolClass[], grades: Grades, term: Term, current?: string) =>
+  classes.map((group) => {
+    const missing = term.week ? withoutMark(grades[group.id]!, 'avaliacao') : 0;
+    let badge: ReactNode = null;
+    if (group.id === current) badge = <em data-now="true">Agora</em>;
+    else if (missing) badge = <em title={`Faltam ${missing} notas da 1ª avaliação`}>{missing}</em>;
+    return {
+      id: group.id,
+      name: `${group.label}, ${SUBJECTS[group.subject].name}`,
+      node: (
+        <>
+          {BY_SUBJECT ? null : <ClassPhoto group={{ ...group, crop: 0 }} />}
+          <p>
+            {group.label}
+            <small>{SUBJECTS[group.subject].name}</small>
+          </p>
+          {badge}
+        </>
+      ),
+    };
+  });
+
+/** Beside the sheet while no student is open: what is left to type and the keys that help. */
+function SheetPanel({
+  group,
+  students,
+  term,
+}: Readonly<{ group: SchoolClass; students: Student[]; term: Term }>) {
+  const average = averageShare(students.map((student) => standingOf(student, term)));
+  return (
+    <DeskPanelV1
+      icon={Table2}
+      title={group.label}
+      note={`${SUBJECTS[group.subject].name}, ${students.length} alunos`}
+    >
+      <DeskStatsV1 label="Quanto falta lançar">
+        {markItems(students).map(({ id, label, started, count = 0 }) => {
+          if (!started)
+            return (
+              <DeskStatV1 key={id} icon={PencilLine} label={label} value="–" note="não começou" />
+            );
+          return (
+            <DeskStatV1
+              key={id}
+              icon={count ? PencilLine : CircleCheck}
+              tone={count ? 'warning' : 'success'}
+              label={label}
+              value={count || 'Tudo'}
+              note={count ? 'por lançar' : 'lançado'}
+              share={1 - count / students.length}
+            />
+          );
+        })}
+        <DeskStatV1
+          icon={Gauge}
+          label="Aproveitamento"
+          value={average === null ? '–' : `${Math.round(average)}%`}
+        />
+      </DeskStatsV1>
+      <DeskGroupV1 label="Para digitar rápido">
+        <ul className="tr-tips">
+          <li>
+            <kbd>75</kbd> vira 7,5 sozinho
+          </li>
+          <li>
+            <kbd>Enter</kbd> desce para o próximo aluno
+          </li>
+          <li>
+            <kbd>←</kbd> <kbd>→</kbd> muda de avaliação
+          </li>
+          <li>
+            <kbd>N</kbd> marca “Não fez”
+          </li>
+        </ul>
+      </DeskGroupV1>
+      <DeskEmptyV1 icon={CircleAlert}>Clique num nome para abrir a ficha aqui.</DeskEmptyV1>
+    </DeskPanelV1>
+  );
+}
+
+/**
+ * The teachers' portal opening on the day in tiles, with the classroom, the grade sheet and the
+ * week in their own pages. Drawing only: invented people, nothing saved.
+ */
+export function HomePortal({ now }: Readonly<{ now: number }>) {
+  const phone = usePhone();
+  const [tab, setTab] = useState(tabNow);
+  const { grades, setMark: setMarkIn, undo, forget } = useGrades();
+  const [classId, setClassId] = useState(() => {
+    const { current, next } = lessonAt(now);
+    return (current ?? next)?.group.id ?? CLASSES[0]!.id;
+  });
+  const [termAt, setTermAt] = useState('0');
+  const [mark, setMark] = useState<MarkId>('avaliacao');
+  const [lens, setLens] = useState<Lens>('todos');
+  const [studentId, setStudentId] = useState<string | null>(null);
+  const [oneByOne, setOneByOne] = useState(false);
+  const [drawAsked, setDrawAsked] = useState(0);
+  const bars = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const change = () => {
+      const next = tabNow();
+      setTab(next);
+      setStudentId(null);
+      setOneByOne(false);
+      if (next !== 'sala') setDrawAsked(0);
+      scrollTo(0, 0);
+    };
+    addEventListener('hashchange', change);
+    return () => removeEventListener('hashchange', change);
+  }, []);
+  const inside = tab !== null;
+  useLayoutEffect(() => {
+    const element = bars.current;
+    if (!element) return;
+    const watch = new ResizeObserver(() =>
+      document.documentElement.style.setProperty('--bars', `${element.offsetHeight}px`),
+    );
+    watch.observe(element);
+    return () => watch.disconnect();
+  }, [inside]);
+  const setMarkHere = useCallback<SetMark>(
+    (student, id, value) => setMarkIn(classId, student, id, value),
+    [classId, setMarkIn],
+  );
+  if (!tab) return <Entrance now={now} onEnter={() => go('hoje')} />;
+
+  const term = TERMS[Number(termAt)]!;
+  const shown = term.week ? grades : NOT_OPEN;
+  const group = classOf(classId);
+  const students = shown[group.id]!;
+  const classes = BY_SUBJECT ? CLASSES.filter(({ subject }) => subject === group.subject) : CLASSES;
+  const current = lessonAt(now).current?.group.id;
+  const typing = phone && tab === 'notas' && oneByOne && term.week !== null;
+  const besideRoom = !phone && (tab === 'sala' || tab === 'notas');
+
+  const pickClass = (id: string) => {
+    setClassId(id);
+    setStudentId(null);
+    forget();
+    if (lens === 'regua') setLens('todos');
+  };
+  const pickLens = (next: Lens) => {
+    setLens(next);
+    setStudentId(null);
+  };
+  const openStudent = (id: string, student: string) => {
+    pickClass(id);
+    setStudentId(student);
+  };
+  const openClassroom = (id: string, next: Lens = 'todos') => {
+    pickClass(id);
+    setLens(next);
+    go('sala');
+  };
+  const openGrades = (id: string) => {
+    pickClass(id);
+    go('notas');
+  };
+  const draw = () => {
+    pickLens('todos');
+    setDrawAsked((count) => count + 1);
+    go('sala');
+  };
+
+  const student = students.find(({ id }) => id === studentId);
+  const studentPanel = student ? (
+    <StudentPanel
+      group={group}
+      student={student}
+      students={students}
+      term={term}
+      onSetMark={setMarkHere}
+      onStudent={setStudentId}
+      onClose={besideRoom ? () => setStudentId(null) : undefined}
+    />
+  ) : null;
+  const subjectChoices = BY_SUBJECT ? (
+    <Choices
+      label="Matéria"
+      className="tp-choices--subjects"
+      value={group.subject}
+      options={SUBJECT_OPTIONS}
+      onChange={(subject) => {
+        const same = CLASSES.filter((item) => item.subject === subject);
+        pickClass((same.find(({ label }) => label === group.label) ?? same[0]!).id);
+      }}
+    />
+  ) : undefined;
+  const termChoices = (
+    <Choices
+      label="Trimestre"
+      className="tp-choices--terms"
+      value={termAt}
+      options={TERM_OPTIONS}
+      onChange={(next) => {
+        setTermAt(next);
+        pickLens('todos');
+      }}
+    />
+  );
+  const finder = (
+    <Finder grades={grades} onClass={(id) => openClassroom(id)} onStudent={openStudent} />
+  );
+
+  const today = () => (
+    <>
+      {phone ? finder : null}
+      <Today
+        now={now}
+        grades={shown}
+        term={term}
+        classId={classId}
+        classes={classes}
+        subjects={subjectChoices}
+        phone={phone}
+        onClassroom={openClassroom}
+        onGrades={openGrades}
+        onWeek={() => go('semana')}
+        onStudent={openStudent}
+        onSetMark={setMarkIn}
+        onDraw={draw}
+      />
+    </>
+  );
+  const classroom = () => {
+    let side = studentPanel;
+    if (!term.week)
+      side = (
+        <Surface className="tr-closed">
+          <ClosedTerm term={term} />
+        </Surface>
+      );
+    else if (phone || !side)
+      side = (
+        <ClassPanel
+          group={group}
+          students={students}
+          term={term}
+          mark={mark}
+          onMark={setMark}
+          lens={lens}
+          onLens={(next) => {
+            pickLens(next);
+            if (phone) scrollTo({ top: 0, behavior: 'smooth' });
+          }}
+          onStudent={setStudentId}
+          onSheet={() => go('notas')}
+        />
+      );
+    return (
+      <section className="tr-hero desk" key={termAt}>
+        <div className="tr-scene">
+          <header>
+            <div>
+              <h1 key={classId}>
+                {group.label} <span>{SUBJECTS[group.subject].name}</span>
+              </h1>
+              <p data-now={current === classId}>{whenOf(classId, now)}</p>
+            </div>
+            {term.week ? (
+              <div className="tr-lenses">
+                <DeskChoiceV1
+                  label="Ver na sala"
+                  strong
+                  items={LENSES}
+                  value={lens}
+                  onChange={pickLens}
+                />
+              </div>
+            ) : null}
+          </header>
+          <Classroom
+            key={String(phone)}
+            group={group}
+            students={students}
+            term={term}
+            lens={lens}
+            mark={mark}
+            chosen={studentId}
+            onStudent={setStudentId}
+            phone={phone}
+            drawAsked={drawAsked}
+          />
+        </div>
+        <div className="tr-side">{side}</div>
+      </section>
+    );
+  };
+  const sheet = () => {
+    if (typing)
+      return (
+        <GradesPhone
+          key={`${classId}-${mark}`}
+          id={classId}
+          term={term}
+          mark={mark}
+          grades={shown}
+          go={() => undefined}
+          onMarkId={setMark}
+          onMark={(who, value) => setMarkHere(who, mark, value)}
+          onBack={() => setOneByOne(false)}
+        />
+      );
+    if (!term.week)
+      return (
+        <section className="tp-win">
+          <ClosedTerm term={term} />
+        </section>
+      );
+    const panel = phone ? (
+      <DeskPanelV1
+        icon={Table2}
+        title="Lançar notas"
+        note="Toque numa célula e digite"
+        action={
+          <Button size="sm" onPress={() => setOneByOne(true)}>
+            <ListOrdered size={15} aria-hidden="true" />
+            Um por um
+          </Button>
+        }
+      >
+        {null}
+      </DeskPanelV1>
+    ) : (
+      (studentPanel ?? <SheetPanel group={group} students={students} term={term} />)
+    );
+    return (
+      <div className="tr-grades">
+        <DeskV1 panel={panel}>
+          <Sheet
+            group={group}
+            students={students}
+            term={term}
+            phone={phone}
+            onSetMark={setMarkHere}
+            onStudent={setStudentId}
+            onMark={setMark}
+            onUndo={undo}
+          />
+        </DeskV1>
+      </div>
+    );
+  };
+  const PAGES: Record<Tab, () => ReactNode> = {
+    hoje: today,
+    sala: classroom,
+    notas: sheet,
+    // The week's lessons open the class's room.
+    semana: () => <Agenda now={now} go={(to) => openClassroom(to.split('/')[1]!)} />,
+  };
+  const title = tab === 'hoje' ? 'Portal do Professor' : TABS.find(([id]) => id === tab)![1];
+
+  return (
+    <div className="tp-app tr" data-typing={typing} style={toneOf(group.subject)}>
+      {phone ? null : (
+        <aside className="th-rail" aria-label="Páginas">
+          <nav>
+            <Tabs tab={tab} />
+          </nav>
+          <button type="button" className="th-key" onClick={draw}>
+            <Shuffle aria-hidden="true" />
+            Sortear
+          </button>
+          <div>
+            <Avatar size="sm">
+              <Avatar.Fallback>{TEACHER.initials}</Avatar.Fallback>
+            </Avatar>
+            <button type="button" onClick={() => go('')}>
+              <LogOut aria-hidden="true" />
+              Sair
+            </button>
+          </div>
+        </aside>
+      )}
+      <header className="tp-top shell-topbar" ref={bars}>
+        {typing ? null : (
+          <div className="tp-top__row">
+            <button type="button" className="tp-brand" onClick={() => go('hoje')}>
+              <img src={SCHOOL_LOGO_SRC_V1} alt="" width={38} height={38} />
+              {phone ? 'Portal do Professor' : title}
+            </button>
+            {phone ? null : finder}
+            {phone ? null : termChoices}
+            <div className="tp-top__me">
+              <Notices />
+              {phone ? (
+                <Button isIconOnly variant="ghost" aria-label="Sair" onPress={() => go('')}>
+                  <LogOut size={18} />
+                </Button>
+              ) : null}
+            </div>
+          </div>
+        )}
+        {typing || (tab === 'hoje' && !phone) ? null : (
+          <div className="tp-where" data-subjects={BY_SUBJECT}>
+            {tab === 'hoje' ? null : (
+              <>
+                {subjectChoices}
+                <Choices
+                  label="Turma"
+                  className="tp-choices--classes tr-classes"
+                  options={classOptions(classes, grades, term, current)}
+                  value={classId}
+                  onChange={pickClass}
+                />
+              </>
+            )}
+            {phone ? termChoices : null}
+          </div>
+        )}
+      </header>
+
+      <main>{PAGES[tab]()}</main>
+      {phone && !typing ? (
+        <nav className="tp-bar" aria-label="Páginas">
+          <Tabs tab={tab} />
+        </nav>
+      ) : null}
+      <Drawer.Backdrop
+        isOpen={!besideRoom && studentPanel !== null && !typing}
+        onOpenChange={(open) => !open && setStudentId(null)}
+      >
+        <Drawer.Content placement={phone ? 'bottom' : 'right'}>
+          <Drawer.Dialog className="desk tr-drawer" aria-label="Ficha do aluno">
+            {phone ? <Drawer.Handle /> : null}
+            <Drawer.CloseTrigger aria-label="Fechar" />
+            <Drawer.Body>{studentPanel}</Drawer.Body>
+          </Drawer.Dialog>
+        </Drawer.Content>
+      </Drawer.Backdrop>
+    </div>
+  );
+}

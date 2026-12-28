@@ -37,7 +37,9 @@ const read = (text: string, max: number): Mark | undefined => {
   return Number.isFinite(value) && value >= 0 && value <= max ? value : undefined;
 };
 
-function MarkField({
+/** Enter and the arrows go to the next field of the same column (`data-mark-column`), when the page
+ * has more than one. */
+export function MarkField({
   student,
   mark,
   max,
@@ -49,7 +51,10 @@ function MarkField({
     const step = event.key === 'ArrowUp' ? -1 : ['Enter', 'ArrowDown'].includes(event.key) ? 1 : 0;
     if (!step) return;
     event.preventDefault();
-    const fields = [...document.querySelectorAll<HTMLInputElement>('.tp-field')];
+    const column =
+      event.currentTarget.closest<HTMLElement>('[data-mark-column]')?.dataset.markColumn;
+    const scope = column ? `[data-mark-column="${column}"] ` : '';
+    const fields = [...document.querySelectorAll<HTMLInputElement>(`${scope}.tp-field`)];
     fields[fields.indexOf(event.currentTarget) + step]?.focus();
   };
   return (
@@ -251,7 +256,15 @@ export function GradesDesk({ id, term, mark, grades, go, onMarkId, onMark }: Pag
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', ',', '0', 'apagar'] as const;
 
 /** On the phone one student at a time, with a keypad under the thumb. */
-export function GradesPhone({ id, term, mark: chosen, grades, onMarkId, onMark }: PageProps) {
+export function GradesPhone({
+  id,
+  term,
+  mark: chosen,
+  grades,
+  onMarkId,
+  onMark,
+  onBack = () => history.back(),
+}: PageProps & Readonly<{ onBack?: () => void }>) {
   const group = classOf(id);
   const students = grades[group.id]!;
   const { max } = MARKS.find((mark) => mark.id === chosen)!;
@@ -303,7 +316,7 @@ export function GradesPhone({ id, term, mark: chosen, grades, onMarkId, onMark }
   return (
     <div className="tp-one">
       <header>
-        <Button isIconOnly variant="ghost" aria-label="Voltar" onPress={() => history.back()}>
+        <Button isIconOnly variant="ghost" aria-label="Voltar" onPress={onBack}>
           <ArrowLeft size={20} />
         </Button>
         <Choices

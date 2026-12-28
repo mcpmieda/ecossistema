@@ -1,13 +1,13 @@
 import { Moon, Smartphone, Sun, Sunset, X } from 'lucide-react';
-import { StrictMode, useEffect, useState } from 'react';
+import { lazy, StrictMode, Suspense, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { TeacherPortal } from '../portal';
 import { MANY } from '../sample-data';
 import './preview.css';
 
 /*
  * The design's preview (npm run dev:admin-preview, /professores-preview.html): the portal with
- * invented people, a switch for the hour of the day and the same page in a phone. Never built.
+ * invented people, a switch for the hour of the day, for the two drawings and for the number of
+ * classes, and the same page in a phone. Never built.
  */
 const HOURS = {
   manha: ['Manhã', 8 * 60 + 52, Sun],
@@ -18,10 +18,28 @@ type Hour = keyof typeof HOURS;
 
 const framed = window.self !== window.top;
 document.documentElement.toggleAttribute('data-framed', framed);
-const asked = new URLSearchParams(location.search).get('hora');
+const asked = new URLSearchParams(location.search);
+const askedHour = asked.get('hora');
+/** The drawing before this one, kept to compare. */
+const BEFORE = asked.get('desenho') === 'anterior';
+// Only the drawing in sight is loaded: each has its own sheet.
+const Portal = lazy(async () =>
+  BEFORE
+    ? { default: (await import('../portal')).TeacherPortal }
+    : { default: (await import('../home/portal')).HomePortal },
+);
+
+const addressOf = (hour: Hour, { many = MANY, before = BEFORE } = {}) =>
+  `?hora=${hour}&turmas=${many ? 15 : 6}${before ? '&desenho=anterior' : ''}`;
+const visit = (address: string) => {
+  history.replaceState(null, '', `${address}#hoje`);
+  location.reload();
+};
 
 function Preview() {
-  const [hour, setHour] = useState<Hour>(asked && asked in HOURS ? (asked as Hour) : 'manha');
+  const [hour, setHour] = useState<Hour>(
+    askedHour && askedHour in HOURS ? (askedHour as Hour) : 'manha',
+  );
   const [started, setStarted] = useState(() => Date.now());
   const [passed, setPassed] = useState(0);
   const [phone, setPhone] = useState(false);
@@ -31,9 +49,21 @@ function Preview() {
   }, [started]);
   return (
     <>
-      <TeacherPortal now={HOURS[hour][1] + passed} />
+      <Suspense fallback={null}>
+        <Portal now={HOURS[hour][1] + passed} />
+      </Suspense>
       {framed ? null : (
         <div className="pv-bar" role="group" aria-label="Prévia">
+          {[false, true].map((before) => (
+            <button
+              key={String(before)}
+              type="button"
+              aria-pressed={before === BEFORE}
+              onClick={() => visit(addressOf(hour, { before }))}
+            >
+              {before ? 'Desenho anterior' : 'Desenho novo'}
+            </button>
+          ))}
           {(Object.keys(HOURS) as Hour[]).map((key) => {
             const [name, , Icon] = HOURS[key];
             return (
@@ -57,10 +87,7 @@ function Preview() {
               key={count}
               type="button"
               aria-pressed={MANY === (count === 15)}
-              onClick={() => {
-                history.replaceState(null, '', `?hora=${hour}&turmas=${count}#hoje`);
-                location.reload();
-              }}
+              onClick={() => visit(addressOf(hour, { many: count === 15 }))}
             >
               {count} turmas
             </button>
@@ -76,7 +103,7 @@ function Preview() {
           <iframe
             key={hour}
             title="Portal do Professor no celular"
-            src={`${location.pathname}?hora=${hour}&turmas=${MANY ? 15 : 6}${location.hash}`}
+            src={`${location.pathname}${addressOf(hour)}${location.hash}`}
           />
           <button type="button" aria-label="Fechar o celular" onClick={() => setPhone(false)}>
             <X size={18} />
