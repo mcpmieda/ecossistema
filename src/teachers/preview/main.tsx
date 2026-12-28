@@ -44,7 +44,7 @@ function Preview() {
   const [passed, setPassed] = useState(0);
   const [phone, setPhone] = useState(false);
   useEffect(() => {
-    const timer = setInterval(() => setPassed((Date.now() - started) / 60_000), 5_000);
+    const timer = setInterval(() => setPassed(Math.floor((Date.now() - started) / 60_000)), 5_000);
     return () => clearInterval(timer);
   }, [started]);
   return (

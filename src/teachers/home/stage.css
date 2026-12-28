@@ -50,21 +50,31 @@
     opacity: 0;
   }
 }
+/* The light of the lesson, by the hour: the sun coming up over turquoise, the afternoon turning to
+   gold and, at night, a lamp over the object. Where the words are it is always deeper. */
 .th-scene[data-scene='aula'] {
+  --sky: #1138a0, #0a74c6 40%, #14aac6 74%, #1c93b4;
+  --sun: #fffbe0, rgb(255 236 138 / 0.94) 18%, rgb(140 232 200 / 0.6) 46%, transparent 78%;
+  --sun-at: 54% 72% at 43% 84%;
+  --words: rgb(8 34 116 / 0.62);
+  --words-to: 90deg;
+
   background:
-    radial-gradient(46% 78% at 44% 64%, var(--wall-light), transparent),
-    linear-gradient(var(--navy), var(--wall) 60%, var(--navy));
+    linear-gradient(transparent 80%, var(--words) 92%),
+    linear-gradient(var(--words-to), transparent 40%, 64%, var(--words) 78%),
+    radial-gradient(var(--sun-at), var(--sun)), linear-gradient(var(--sky));
 }
 .th-stage[data-light='tarde'] .th-scene[data-scene='aula'] {
-  background:
-    radial-gradient(52% 60% at 74% 108%, rgb(255 150 96 / 0.5), transparent),
-    radial-gradient(46% 78% at 44% 64%, var(--wall-light), transparent),
-    linear-gradient(var(--navy), var(--wall) 60%, var(--navy));
+  --sky: #0e2b66, #13648a 34%, #4b9c8c 60%, #f0ae48 88%;
+  --sun: #fff8da, rgb(255 218 110) 20%, rgb(255 172 54 / 0.72) 46%, transparent 80%;
+  --words: rgb(6 32 64 / 0.68);
 }
 .th-stage[data-light='noite'] .th-scene[data-scene='aula'] {
-  background:
-    radial-gradient(46% 78% at 44% 64%, #333fae, transparent),
-    linear-gradient(#0c0f3a, #171c62 60%, #0c0f3a);
+  --sky: #040916, #081a3c 56%, #061026;
+  --sun:
+    rgb(255 226 168 / 0.9), rgb(255 170 74 / 0.54) 30%, rgb(222 92 20 / 0.24) 58%, transparent 82%;
+  --sun-at: 38% 82% at 28% 46%;
+  --words: rgb(34 96 176 / 0.38);
 }
 .th-scene[data-scene='ajuda'] {
   background:
@@ -368,7 +378,7 @@
   background: rgb(255 255 255 / 0.24);
 }
 .th-acts button[aria-pressed='true'] {
-  background: rgb(255 255 255 / 0.3);
+  box-shadow: inset 0 0 0 2px rgb(255 255 255 / 0.45);
 }
 .th-acts strong {
   font-size: 16px;
@@ -379,7 +389,6 @@
 .th-acts span {
   font-size: 11px;
   line-height: 1.2;
-  opacity: 0.9;
   white-space: nowrap;
 }
 /* A new number and its name, when the school has something else to tell. */
@@ -402,8 +411,6 @@
   border-radius: 11px;
   fill: none;
   inset: 1px;
-  outline: 2px solid rgb(255 255 255 / 0.26);
-  outline-offset: -1px;
   stroke: #fff;
   stroke-dasharray: 100;
   stroke-linecap: round;
@@ -540,6 +547,10 @@
     padding: 142px 16px var(--foot);
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: minmax(68vw, 1fr) auto;
+  }
+  .th-stage[data-light] .th-scene[data-scene='aula'] {
+    --sun-at: 92% 34% at 50% 42%;
+    --words-to: 180deg;
   }
   /* The letters across the screen, and the object under them, over their feet. */
   .th-set {

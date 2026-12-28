@@ -120,7 +120,7 @@ export function factsOf({
     });
     return {
       sum: each.reduce((so, group) => so + group.sum, 0),
-      top: each.reduce((best, group) => (group.share > best.share ? group : best)),
+      top: each.reduce((best, group) => (group.share > best.share ? group : best), each[0]!),
     };
   };
   const open = ({ id, label }: SchoolClass) => ({
@@ -135,8 +135,9 @@ export function factsOf({
   const people = peopleOf(ROOMS);
   const absences = sumOf(ROOMS, (student) => student.absences);
   const present = sumOf(ROOMS, (student) => (student.absences ? 0 : 1));
-  const largest = ROOMS.reduce((best, group) =>
-    grades[group.id]!.length > grades[best.id]!.length ? group : best,
+  const largest = ROOMS.reduce(
+    (best, group) => (grades[group.id]!.length > grades[best.id]!.length ? group : best),
+    ROOMS[0]!,
   );
   const newcomers = people.filter(({ student }) => student.newcomer);
   const newcomer = newcomers.at(-1);
@@ -213,8 +214,9 @@ export function factsOf({
       standingOf(student, term).level === 'passing' ? 1 : 0,
     );
     const passed = sumOf(CLASSES, (student) => (standingOf(student, term).missing ? 0 : 1));
-    const best = graded.reduce((so, item) =>
-      (total(item.student.marks) ?? 0) > (total(so.student.marks) ?? 0) ? item : so,
+    const best = graded.reduce(
+      (so, item) => ((total(item.student.marks) ?? 0) > (total(so.student.marks) ?? 0) ? item : so),
+      graded[0]!,
     );
     if (missing.sum)
       facts.lancadas = {
