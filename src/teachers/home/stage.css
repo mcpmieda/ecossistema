@@ -2,7 +2,6 @@
 .th-stage {
   --x: 0;
   --y: 0;
-  --act: cubic-bezier(0.72, 0, 0.14, 1);
 
   position: relative;
   display: grid;
@@ -11,21 +10,30 @@
   background: var(--wall);
 }
 .th-scene {
-  z-index: 0;
   display: grid;
   overflow: hidden;
   padding: 50px 24px 0;
-  opacity: 0;
   grid-area: 1 / 1;
   grid-template-columns: minmax(0, 1fr) 272px;
-  /* The scene that leaves stays under the one coming in until it is covered. */
-  transition: opacity 0s 0.95s;
+  /* Out of sight but already drawn: hidden, its pictures would be read only when it comes in, and
+     the first time stuttered (measured 28/12/2026: a frame of 350 ms, now 50). */
+  opacity: 0;
 }
-.th-scene[data-shown='true'] {
-  z-index: 1;
+.th-scene[data-state='in'] {
   opacity: 1;
-  animation: th-curtain 0.95s var(--act) both;
-  transition: none;
+}
+/* The scene that leaves stays in front and fades away over the next one. */
+.th-scene[data-state='out'] {
+  z-index: 1;
+  animation: th-leave 0.8s ease-in-out both;
+}
+@keyframes th-leave {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
 }
 .th-scene[data-scene='aula'] {
   background:
@@ -100,36 +108,45 @@
     translate 0.5s ease-out,
     rotate 0.5s ease-out;
 }
-.th-scene[data-shown='true'] .th-big {
-  animation: th-rise 0.8s 0.3s var(--ease) both;
+/* A short step from the left to the right: what arrives comes from just behind and what leaves goes
+   just ahead, both in transparency. The object, nearer, moves a little more than the letters. */
+.th-big {
+  --step: 44px;
 }
-.th-scene[data-shown='true'] .th-object {
-  animation: th-enter 0.95s 0.35s var(--ease) both;
+.th-object {
+  --step: 70px;
 }
-.th-scene[data-shown='true'] .th-info > * {
-  animation: th-rise 0.6s 0.55s var(--ease) both;
+.th-info {
+  --step: 20px;
 }
-@keyframes th-curtain {
+.th-scene[data-state='in'] :is(.th-big, .th-object) {
+  animation: th-come 0.9s 0.3s cubic-bezier(0.22, 0.7, 0.3, 1) both;
+}
+.th-scene[data-state='in'] .th-info {
+  animation: th-come 0.8s 0.42s cubic-bezier(0.22, 0.7, 0.3, 1) both;
+}
+.th-scene[data-state='out'] :is(.th-big, .th-object, .th-info) {
+  animation: th-pass 0.45s cubic-bezier(0.4, 0, 0.8, 0.7) both;
+}
+@keyframes th-come {
   from {
-    clip-path: inset(0 0 0 100%);
-  }
-  to {
-    clip-path: inset(0);
+    opacity: 0;
+    transform: translateX(calc(var(--step) * -1)) scale(0.97);
   }
 }
+@keyframes th-pass {
+  to {
+    opacity: 0;
+    transform: translateX(var(--step)) scale(1.03);
+  }
+}
+/* A name in giant letters coming up, in the other pages. */
 @keyframes th-rise {
   from {
     opacity: 0;
     transform: translateY(26%);
   }
 }
-@keyframes th-enter {
-  from {
-    opacity: 0;
-    transform: translateX(22%) rotateY(-32deg) scale(0.9);
-  }
-}
-
 .th-scene[data-scene='trimestre'] .th-object {
   max-width: 72cqw;
 }
@@ -149,8 +166,11 @@
   width: 100%;
   height: 100%;
 }
-.th-scene[data-shown='true'] .th-room img + img {
-  animation: th-dim 0.9s 1.5s ease both;
+.th-room img + img {
+  opacity: 0.9;
+}
+.th-scene[data-state='in'] .th-room img + img {
+  animation: th-dim 0.9s 1.4s ease both;
 }
 .th-room i {
   position: absolute;
@@ -168,28 +188,31 @@
 .th-room i[data-level='none'] {
   background: #9aa0b8;
 }
-.th-scene[data-shown='true'] .th-room i[data-help='true'] {
-  animation: th-call 0.6s 1.7s var(--ease) both;
+.th-room i[data-help='true'] {
+  transform: scale(1.45);
 }
-.th-scene[data-shown='true'] .th-room i[data-help='false'] {
-  animation: th-fade 0.8s 1.5s ease both;
+.th-room i[data-help='false'] {
+  opacity: 0.14;
+}
+.th-scene[data-state='in'] .th-room i[data-help='true'] {
+  animation: th-call 0.6s 1.6s var(--ease) both;
+}
+.th-scene[data-state='in'] .th-room i[data-help='false'] {
+  animation: th-fade 0.8s 1.4s ease both;
 }
 @keyframes th-dim {
   from {
     opacity: 0;
   }
-  to {
-    opacity: 0.9;
-  }
 }
 @keyframes th-call {
-  to {
-    transform: scale(1.45);
+  from {
+    transform: none;
   }
 }
 @keyframes th-fade {
-  to {
-    opacity: 0.14;
+  from {
+    opacity: 1;
   }
 }
 

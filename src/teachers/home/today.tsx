@@ -22,7 +22,7 @@ import { SUBJECTS, subjectObjects } from '../subjects';
 import { ClosedTerm, Face } from '../ui';
 import mug from './assets/caneca.webp';
 import { LiveTile } from './live-tile';
-import { LitRoom, Stage, type Scene } from './stage';
+import { LitRoom, Stage, type Act, type Scene } from './stage';
 import {
   byShare,
   firstName,
@@ -415,8 +415,9 @@ export function Today({
   onWeek: () => void;
   onStudent: (group: string, student: string) => void;
 }>) {
-  /** The lesson the teacher put on stage; without one, the lesson of now or the next. */
-  const [chosen, setChosen] = useState<string | null>(null);
+  /** The lesson the teacher put on stage, and the one it took the place of; without one, the lesson
+   * of now or the next. */
+  const [{ chosen, before }, setOnStage] = useState<{ chosen?: string; before?: Lesson }>({});
   const lessons = lessonsOn(TODAY.weekday);
   const current = lessons.find(({ start, end }) => start <= now && now < end);
   const lesson =
@@ -424,14 +425,7 @@ export function Today({
     current ??
     lessons.find(({ start }) => start > now) ??
     lessonsOn(TODAY.weekday + 1)[0]!;
-  const { group } = lesson;
-  const students = grades[group.id]!;
   const light = lightAt(now);
-  const { tag, hours } = timeOf(lesson, now);
-  const needHelp = students
-    .map((student) => ({ student, standing: standingOf(student, term) }))
-    .filter(({ standing }) => standing.needsHelp)
-    .sort((a, b) => byShare(a.standing, b.standing));
   const pending: Pending[] = term.week
     ? classes
         .map((item) => ({
@@ -443,65 +437,77 @@ export function Today({
         .sort((a, b) => a.count - b.count)
     : [];
 
-  const scenes: Scene[] = [
-    {
-      id: 'aula',
-      big: group.label,
-      name: tag.toLowerCase(),
-      picture: <img className="th-object" src={subjectObjects(group.subject)} alt="" />,
-      children: (
-        <>
-          <em data-now={lesson === current}>{tag}</em>
-          <h2>
-            <span>{group.label}, </span>
-            {SUBJECTS[group.subject].name}
-          </h2>
-          <p>{hours}</p>
-          <div>
-            <Button size="sm" onPress={() => onClassroom(group.id)}>
-              Abrir a sala
-            </Button>
-            <Button size="sm" variant="secondary" onPress={() => onGrades(group.id)}>
-              Lançar notas
-            </Button>
-          </div>
-        </>
-      ),
-    },
-    ...(term.week
-      ? [
-          {
-            id: 'ajuda',
-            big: String(needHelp.length),
-            name: 'em alerta',
-            picture: <LitRoom students={students} term={term} />,
-            children: (
-              <>
-                <h2>em alerta no {group.label}</h2>
-                <HelpFaces needHelp={needHelp} onStudent={(id) => onStudent(group.id, id)} />
-                <Button size="sm" onPress={() => onClassroom(group.id, 'ajuda')}>
-                  Ver na sala
-                </Button>
-              </>
-            ),
-          } satisfies Scene,
-        ]
-      : []),
-    {
-      id: 'trimestre',
-      big: String(term.days),
-      name: term.days === 1 ? 'dia' : 'dias',
-      picture: <img className="th-object" src={SCHOOLS[light]} alt="" />,
-      children: <TermWords term={term} onWeek={onWeek} />,
-    },
-  ];
+  const actOf = (shown: Lesson): Act => {
+    const { group } = shown;
+    const students = grades[group.id]!;
+    const { tag, hours } = timeOf(shown, now);
+    const needHelp = students
+      .map((student) => ({ student, standing: standingOf(student, term) }))
+      .filter(({ standing }) => standing.needsHelp)
+      .sort((a, b) => byShare(a.standing, b.standing));
+    const scenes: Scene[] = [
+      {
+        id: 'aula',
+        big: group.label,
+        name: tag.toLowerCase(),
+        picture: (
+          <img className="th-object" src={subjectObjects(group.subject)} alt="" decoding="async" />
+        ),
+        children: (
+          <>
+            <em data-now={shown === current}>{tag}</em>
+            <h2>
+              <span>{group.label}, </span>
+              {SUBJECTS[group.subject].name}
+            </h2>
+            <p>{hours}</p>
+            <div>
+              <Button size="sm" onPress={() => onClassroom(group.id)}>
+                Abrir a sala
+              </Button>
+              <Button size="sm" variant="secondary" onPress={() => onGrades(group.id)}>
+                Lançar notas
+              </Button>
+            </div>
+          </>
+        ),
+      },
+      ...(term.week
+        ? [
+            {
+              id: 'ajuda',
+              big: String(needHelp.length),
+              name: 'em alerta',
+              picture: <LitRoom students={students} term={term} />,
+              children: (
+                <>
+                  <h2>em alerta no {group.label}</h2>
+                  <HelpFaces needHelp={needHelp} onStudent={(id) => onStudent(group.id, id)} />
+                  <Button size="sm" onPress={() => onClassroom(group.id, 'ajuda')}>
+                    Ver na sala
+                  </Button>
+                </>
+              ),
+            } satisfies Scene,
+          ]
+        : []),
+      {
+        id: 'trimestre',
+        big: String(term.days),
+        name: term.days === 1 ? 'dia' : 'dias',
+        picture: <img className="th-object" src={SCHOOLS[light]} alt="" />,
+        children: <TermWords term={term} onWeek={onWeek} />,
+      },
+    ];
+    return { id: `${shown.id} ${term.name}`, scenes };
+  };
   return (
     <>
       <Stage
-        key={`${lesson.id}${term.name}`}
-        scenes={scenes}
+        act={actOf(lesson)}
+        past={before && actOf(before)}
         light={light}
-        chosen={chosen !== null}
+        chosen={chosen !== undefined}
       >
         <h1>
           {greetingAt(now)}, {TEACHER.first}
@@ -516,7 +522,7 @@ export function Today({
         lessons={lessons}
         shown={lesson}
         onLesson={(id) => {
-          setChosen(id);
+          setOnStage({ chosen: id, before: lesson });
           onPick(lessons.find((item) => item.id === id)!.group.id);
         }}
       />

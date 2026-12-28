@@ -15,31 +15,65 @@ export type Scene = {
   children: ReactNode;
 };
 
+/** The scenes of one lesson. */
+export type Act = { id: string; scenes: Scene[] };
+
 /** How wide the letters are, in ems of their own size: a class has a narrow "º" and a space. */
 const emsOf = (text: string) =>
   Array.from(text).reduce((sum, letter) => {
     if (letter === ' ') return sum + 0.16;
     return sum + (letter === 'º' ? 0.42 : 0.62);
   }, 0);
+const keyOf = (act: string, scene: string) => `${act}/${scene}`;
+/** On stage, leaving it or waiting. */
+const stateOf = (key: string, shown: string, left: string) => {
+  if (key === shown) return 'in';
+  return key === left ? 'out' : undefined;
+};
 
-/** The largest live tile of the portal: its scenes take turns, each over the one before like a
- * curtain, until the teacher chooses one. The pointer moves the letters and the object apart, and
- * holds the turn. */
+/** The largest live tile of the portal. Its scenes take turns until the teacher chooses one: the one
+ * on stage fades out a step to the right and the next fades in from the left. The pointer moves the
+ * letters and the object apart, and holds the turn. */
 export function Stage({
-  scenes,
+  act,
+  past,
   light,
   chosen,
   children,
 }: Readonly<{
-  scenes: Scene[];
+  act: Act;
+  /** The lesson that was on stage before this one, for its scene to leave. */
+  past?: Act;
   light: string;
   /** Opened by the teacher, the first scene stays. */
   chosen: boolean;
   children: ReactNode;
 }>) {
-  const [turn, setTurn] = useState(0);
-  const [still, setStill] = useState(chosen);
-  const at = turn % scenes.length;
+  const [first] = act.scenes as [Scene];
+  const [onStage, setOnStage] = useState({ act: act.id, scene: first.id, left: '', still: chosen });
+  const { scene: shown, left, still } = onStage;
+  // Another lesson opens on its first scene.
+  if (onStage.act !== act.id)
+    setOnStage({
+      act: act.id,
+      scene: first.id,
+      left: keyOf(onStage.act, shown),
+      still: chosen,
+    });
+  const show = (scene: Scene['id'], stays: boolean) =>
+    setOnStage({
+      act: act.id,
+      scene,
+      left: scene === shown ? left : keyOf(act.id, shown),
+      still: stays,
+    });
+  const at = act.scenes.findIndex(({ id }) => id === shown);
+  const played = [
+    ...(past && past.id !== act.id ? past.scenes : [])
+      .map((scene) => ({ ...scene, key: keyOf(past!.id, scene.id) }))
+      .filter(({ key }) => key === left),
+    ...act.scenes.map((scene) => ({ ...scene, key: keyOf(act.id, scene.id) })),
+  ];
   const follow = (event: PointerEvent<HTMLElement>) => {
     if (event.pointerType !== 'mouse') return;
     const { style } = event.currentTarget;
@@ -49,13 +83,13 @@ export function Stage({
   };
   return (
     <section className="th-stage" data-light={light} onPointerMove={follow}>
-      {scenes.map(({ id, big, picture, children: words }, index) => (
+      {played.map(({ key, id, big, picture, children: words }) => (
         <div
-          key={id}
+          key={key}
           className="th-scene"
           data-scene={id}
-          data-shown={index === at}
-          inert={index !== at}
+          data-state={stateOf(key, keyOf(act.id, shown), left)}
+          inert={key !== keyOf(act.id, shown)}
         >
           <div
             className="th-set"
@@ -70,19 +104,13 @@ export function Stage({
       ))}
       <header className="th-hello">{children}</header>
       <nav className="th-acts" aria-label="Em cena">
-        {scenes.map(({ id, big, name }, index) => (
-          <button
-            key={id}
-            type="button"
-            aria-pressed={index === at}
-            onClick={() => {
-              setTurn(index);
-              setStill(true);
-            }}
-          >
+        {act.scenes.map(({ id, big, name }) => (
+          <button key={id} type="button" aria-pressed={id === shown} onClick={() => show(id, true)}>
             <strong>{big}</strong>
             <span>{name}</span>
-            {index === at && !still ? <i onAnimationEnd={() => setTurn(at + 1)} /> : null}
+            {id === shown && !still ? (
+              <i onAnimationEnd={() => show(act.scenes[(at + 1) % act.scenes.length]!.id, false)} />
+            ) : null}
           </button>
         ))}
       </nav>
