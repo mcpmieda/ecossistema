@@ -15,7 +15,7 @@ const CAMERAS = {
   behind: { file: 'atras', metre: 116.7, near: 1483 },
   phone: { file: 'celular', metre: 100, near: 2240 },
 };
-export type FigureSize = keyof typeof CAMERAS;
+type FigureSize = keyof typeof CAMERAS;
 /** From the door the class is seen from the side or, where the board is ahead, from behind. */
 export const sizeIn = ({ room }: Plan, phone: boolean): FigureSize => {
   if (phone) return 'phone';

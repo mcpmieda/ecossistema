@@ -10,7 +10,7 @@ const GIVES_UP = 90;
 /** And up, for it to go on listening with nobody holding it. */
 const LOCKS = 64;
 /** As much as one request takes: then what was said goes by itself. */
-export const LONGEST_S = 30;
+const LONGEST_S = 30;
 
 /** Why nothing came of it. */
 export type Unheard = 'touch' | 'silence' | 'refused' | 'dropped';

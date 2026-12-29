@@ -128,7 +128,7 @@ const sampling = lent<Sample>('sample');
 const dictating = lent<Dictation>('dictation').then((dictation) => dictation ?? browserDictation());
 const soon = (ms: number) => new Promise<null>((done) => setTimeout(() => done(null), ms));
 
-export type Example = {
+type Example = {
   id: string;
   label: string;
   text: string;
@@ -453,7 +453,7 @@ export function useAssistant({
     note,
   };
 }
-export type Assistant = ReturnType<typeof useAssistant>;
+type Assistant = ReturnType<typeof useAssistant>;
 
 /** Beside the room while grades wait: each as it was understood, to fix by hand. */
 export function ReviewPanel({

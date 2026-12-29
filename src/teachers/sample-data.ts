@@ -25,7 +25,7 @@ export type MarkId = (typeof MARKS)[number]['id'];
 
 /** Nothing typed yet, "Não fez" or the grade itself. */
 export type Mark = number | 'NF' | null;
-export type Marks = Record<MarkId, Mark>;
+type Marks = Record<MarkId, Mark>;
 export type Student = {
   id: string;
   number: number;

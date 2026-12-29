@@ -52,7 +52,7 @@ export type Picture = {
    * screen, all in the canvas's px. */
   follow: (seats: readonly Seat[], screen: readonly Vector2[]) => void;
 };
-export type Seat = { x: number; y: number; scale: number };
+type Seat = { x: number; y: number; scale: number };
 export type SchoolScene = {
   /** The rooms with a class, which can be touched, and the one of the class that is open. */
   offer: (rooms: readonly number[], open: number | undefined) => void;

@@ -38,7 +38,7 @@ const WAIST = 0.392;
 const NECK = 0.408;
 const HEAD = 0.074;
 /** The middle of its head over where it turns. */
-export const FACE = 0.106;
+const FACE = 0.106;
 export const EYE_AT = WAIST + NECK + HEAD + FACE;
 /** Where an arm leaves the body. */
 const SHOULDER = new Vector3(0.204, 0.342, 0);

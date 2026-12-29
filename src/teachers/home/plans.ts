@@ -15,7 +15,7 @@ const VIEW_FILES = {
   above: 'cima',
   phone: 'celular',
 };
-export type RoomView = keyof typeof VIEW_FILES;
+type RoomView = keyof typeof VIEW_FILES;
 /** The view in use: the preview asks for it in the address (?vista=). */
 const asked = new URLSearchParams(location.search).get('vista');
 export const ROOM_VIEW =

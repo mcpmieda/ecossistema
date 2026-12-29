@@ -2,7 +2,7 @@
 export type Ground = readonly [x: number, z: number];
 export type Floor = 'cima' | 'baixo';
 /** A room's walls, as its corners go: the first two are the front's. */
-export type Wall = 'front' | 'right' | 'back' | 'left';
+type Wall = 'front' | 'right' | 'back' | 'left';
 type Room = {
   floor: Floor;
   /** How high its floor is. */
