@@ -83,12 +83,89 @@
     color 0.2s,
     opacity 0.2s;
 }
-.ta-mic:hover {
-  background: rgb(255 255 255 / 0.16);
+/* Held, it is under a finger, which neither scrolls nor selects anything. */
+.ta-mic {
+  position: relative;
+  background: #fff;
+  color: #181d62;
+  touch-action: none;
+  transition:
+    background-color 0.2s,
+    scale 0.3s cubic-bezier(0.3, 1.25, 0.4, 1),
+    translate 0.25s ease;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
 }
 .ta-mic[aria-pressed='true'] {
+  z-index: 3;
   background: var(--crimson, #d32f3e);
+  color: #fff;
+  scale: 1.7;
+  transition-property: background-color, scale;
   animation: tr-pulse 1.6s infinite;
+}
+.ta-hold {
+  position: relative;
+  display: grid;
+  flex: none;
+}
+/* Up there it goes on by itself. */
+.ta-lock {
+  position: absolute;
+  bottom: calc(100% + 26px);
+  left: 50%;
+  display: grid;
+  width: 32px;
+  padding: 9px 0 5px;
+  border-radius: 99px;
+  background: #fff;
+  box-shadow: 0 8px 20px -4px rgb(8 10 46 / 0.6);
+  color: #181d62;
+  justify-items: center;
+  gap: 3px;
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    opacity 0.2s,
+    translate 0.3s ease;
+  translate: -50% 14px;
+}
+.ta-hold[data-on='true'] .ta-lock {
+  opacity: 1;
+  translate: -50% 0;
+}
+.ta-lock svg + svg {
+  animation: ta-up 1.1s ease-in-out infinite;
+}
+@keyframes ta-up {
+  50% {
+    transform: translateY(-3px);
+  }
+}
+/* Clear of the lock, while there is one. */
+.ta-hearing:only-child {
+  padding-right: 40px;
+}
+.ta-hearing strong {
+  font-variant-numeric: tabular-nums;
+}
+.ta-hearing[data-ending='true'] strong {
+  color: #ff9aa0;
+}
+.ta-hearing i {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 5px;
+  border-radius: 50%;
+  background: #ff5a62;
+  animation: ta-blink 1.1s ease-in-out infinite;
+}
+@keyframes ta-blink {
+  50% {
+    opacity: 0.25;
+  }
 }
 .ta-send {
   background: #fff;

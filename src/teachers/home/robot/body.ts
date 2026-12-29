@@ -6,6 +6,7 @@ import {
   CircleGeometry,
   Color,
   CylinderGeometry,
+  DoubleSide,
   ExtrudeGeometry,
   Group,
   LatheGeometry,
@@ -176,7 +177,8 @@ function finger(way: 1 | -1, metal: Material, tip: Material) {
   return whole;
 }
 
-export type Prop = 'star' | 'ball' | 'laptop' | 'phones';
+export type Prop =
+  'star' | 'ball' | 'laptop' | 'phones' | 'lens' | 'projector' | 'clipboard' | 'ruler';
 
 export function buildRobot() {
   const red = new MeshPhysicalMaterial({
@@ -429,9 +431,80 @@ export function buildRobot() {
   band.scale.y = 0.82;
   phones.add(band);
   for (const way of [-1, 1]) phones.add(at(round(0.05, 0.03, steel, 'x'), way * 0.163, 0.002, 0));
-  waist.add(star, ball, laptop);
+  // A lens with its own eye in it, larger.
+  const lens = new Group();
+  const handle = at(round(0.011, 0.12, wine), 0.082, -0.1, 0);
+  handle.rotation.z = 0.68;
+  lens.add(
+    new Mesh(new TorusGeometry(0.077, 0.008, 12, 56), steel),
+    new Mesh(new CircleGeometry(0.074, 48), new MeshBasicMaterial({ map: eye.texture })),
+    handle,
+  );
+  // Its light goes to the side, wider as it goes.
+  const projector = new Group();
+  const beam = round(
+    0.024,
+    0.25,
+    new MeshBasicMaterial({
+      color: '#fff2b8',
+      transparent: true,
+      opacity: 0.42,
+      depthWrite: false,
+      side: DoubleSide,
+    }),
+    'x',
+    0.105,
+  );
+  projector.add(
+    box(0.15, 0.066, 0.12, 0.014, white, 3),
+    at(round(0.027, 0.03, black, 'x'), 0.084, 0.002, 0.01),
+    at(round(0.0045, 0.004, glow('#39c9d6', 1), 'z'), -0.05, 0.012, 0.061),
+    at(beam, 0.225, 0.002, 0.01),
+  );
+  projector.rotation.z = 0.2;
+  // The call: a line for each student, and who was not there.
+  const clipboard = new Group();
+  clipboard.add(
+    box(0.17, 0.222, 0.008, 0.004, wine, 2),
+    at(box(0.148, 0.19, 0.003, 0.001, white, 1), 0, -0.006, 0.005),
+    at(box(0.06, 0.022, 0.012, 0.004, steel, 2), 0, 0.104, 0.006),
+  );
+  for (let line = 0; line < 6; line += 1)
+    clipboard.add(
+      at(box(0.082, 0.007, 0.002, 0.001, black, 1), -0.018, 0.062 - line * 0.027, 0.007),
+      at(
+        round(0.0066, 0.003, line % 3 === 1 ? red : chrome, 'z'),
+        0.05,
+        0.062 - line * 0.027,
+        0.007,
+      ),
+    );
+  clipboard.rotation.set(-0.12, 0, 0.09);
+  const ruler = new Group();
+  ruler.add(box(0.4, 0.046, 0.006, 0.002, yellow, 1));
+  for (let tick = 0; tick <= 20; tick += 1) {
+    const tall = tick % 5 ? 0.012 : 0.022;
+    ruler.add(
+      at(
+        box(0.0024, tall, 0.001, 0.0004, black, 1),
+        -0.18 + tick * 0.018,
+        0.022 - tall / 2,
+        0.0036,
+      ),
+    );
+  }
+  waist.add(star, ball, laptop, lens, projector, clipboard, ruler);
   head.add(phones);
-  const props: Record<Prop, Group> = { star, ball, laptop, phones };
+  const props: Record<Prop, Group> = {
+    star,
+    ball,
+    laptop,
+    phones,
+    lens,
+    projector,
+    clipboard,
+    ruler,
+  };
   for (const prop of Object.values(props)) prop.visible = false;
 
   const dispose = () => {

@@ -1,5 +1,5 @@
 import { Button } from '@heroui/react';
-import { ArrowUp, ClipboardCheck, Mic, PencilLine, Square, TriangleAlert, X } from 'lucide-react';
+import { ArrowUp, ClipboardCheck, PencilLine, TriangleAlert, X } from 'lucide-react';
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import {
   DeskGroupV1,
@@ -20,6 +20,7 @@ import {
   type Term,
 } from '../sample-data';
 import { Face } from '../ui';
+import { browserDictation, type Dictation } from './dictation';
 import type { SetMark } from './panels';
 import type { Mood } from './robot/moods';
 import { Robot } from './robot/robot';
@@ -47,6 +48,7 @@ import {
   type Page,
   type Reading,
 } from './understand';
+import { ListeningRow, MicButton, useVoice, type Unheard } from './voice';
 import './assistant.css';
 
 /** What a request puts on the page itself. The grades are seen where they will be, and are only the
@@ -117,20 +119,13 @@ type Sample = (
     onText: (update: { text: string }) => void;
   },
 ) => Promise<{ text: string; truncated: boolean }>;
-type Dictation = {
-  start: (options: { language: string }) => Promise<void>;
-  stop: () => Promise<void>;
-  onPartial: (handler: (event: { text: string }) => void) => () => void;
-  onFinal: (handler: (event: { text: string }) => void) => () => void;
-  onState: (handler: (event: { state: string; reason?: string }) => void) => () => void;
-};
 /** What the page this demonstration is in lends it; nothing when it is opened by itself. */
 const lent = <T,>(name: string): Promise<T | null> => {
   const { claude } = window as { claude?: { use: (name: string) => Promise<T | null> } };
   return claude ? claude.use(name).catch(() => null) : Promise.resolve(null);
 };
 const sampling = lent<Sample>('sample');
-const dictating = lent<Dictation>('dictation');
+const dictating = lent<Dictation>('dictation').then((dictation) => dictation ?? browserDictation());
 const soon = (ms: number) => new Promise<null>((done) => setTimeout(() => done(null), ms));
 
 export type Example = {
@@ -265,6 +260,8 @@ export function useAssistant({
     });
   const tell = ({ line, label, act }: Tip, mood: Mood = 'show') =>
     setAnswer({ kind: 'said', line, mood, tip: true, action: { label, act } });
+  /** Something the robot has to say of itself. */
+  const note = (line: string, mood: Mood) => setAnswer({ kind: 'said', line, mood, tip: true });
   /** Puts grades with the ones that wait: each in its place, or apart when it is over the most. */
   const add = (
     before: Shown,
@@ -358,7 +355,7 @@ export function useAssistant({
   ): Answer => {
     const { line, undo: act } = onBook(wish, target, weekday);
     if (!act) return { kind: 'failed', line };
-    return { kind: 'said', line, mood: 'cheer', action: { label: 'Devolver', act } };
+    return { kind: 'said', line, mood: 'project', action: { label: 'Devolver', act } };
   };
   /** Puts what was understood on the page: grades and students in their places, and where to look. */
   const land = (
@@ -416,6 +413,7 @@ export function useAssistant({
     setAnswer({
       kind: 'said',
       line: line || 'Pronto.',
+      mood: gestureOf(reading),
       stays,
       // A page that opens is its own answer.
       read: !stays && reading.page === null && line !== '',
@@ -438,7 +436,22 @@ export function useAssistant({
   const fix = (student: string, value: Mark) =>
     setShown((before) => before && add(before, [[student, value]]));
 
-  return { shown, answer, took, ask, save, drop, undo, rest, choose, waits, fix, finished, tell };
+  return {
+    shown,
+    answer,
+    took,
+    ask,
+    save,
+    drop,
+    undo,
+    rest,
+    choose,
+    waits,
+    fix,
+    finished,
+    tell,
+    note,
+  };
 }
 export type Assistant = ReturnType<typeof useAssistant>;
 
@@ -505,52 +518,26 @@ export function ReviewPanel({
   );
 }
 
-/** The teacher speaks and the words come to the field; none where the browser does not lend it. */
-function useVoice(write: (text: string) => void, onEnd: (text: string) => void) {
-  const [voice, setVoice] = useState<Dictation | null>(null);
-  const [listening, setListening] = useState(false);
-  const said = useRef('');
-  const last = useRef({ write, onEnd });
-  last.current = { write, onEnd };
-  useEffect(() => {
-    let off: (() => void)[] = [];
-    let gone = false;
-    void dictating.then((dictation) => {
-      if (!dictation || gone) return;
-      setVoice(() => dictation);
-      off = [
-        dictation.onPartial(({ text }) => text && last.current.write(said.current + text)),
-        dictation.onFinal(({ text }) => {
-          said.current = (said.current + text).trimStart();
-          last.current.write(said.current);
-        }),
-        dictation.onState(({ state, reason }) => {
-          setListening(state !== 'idle');
-          if (state !== 'idle') return;
-          if (reason === 'stopped' || reason === 'viewer_stopped') last.current.onEnd(said.current);
-          if (reason === 'unavailable' || reason === 'not_granted') setVoice(null);
-        }),
-      ];
-    });
-    return () => {
-      gone = true;
-      for (const stop of off) stop();
-    };
-  }, []);
-  const toggle = () => {
-    if (!voice) return;
-    if (listening) {
-      void voice.stop();
-      return;
-    }
-    said.current = '';
-    voice.start({ language: 'pt-BR' }).catch(() => undefined);
-  };
-  return { offered: voice !== null, listening, toggle };
+const LENS_GESTURES: Partial<Record<Lens, Mood>> = {
+  ajuda: 'care',
+  falta: 'call',
+  regua: 'measure',
+};
+/** The robot's own way of giving each kind of answer; none for what is only said. */
+export function gestureOf({ lens, found, file, page }: Reading): Mood | undefined {
+  if (lens && LENS_GESTURES[lens]) return LENS_GESTURES[lens];
+  if (found.length) {
+    // Who is almost there is a look into what is to come.
+    if (found.every(({ text }) => /^[−-]/u.test(text))) return 'foresee';
+    return found.every(({ text }) => text.includes('falta')) ? 'call' : 'seek';
+  }
+  if (file !== null) return 'seek';
+  return page ? 'lead' : undefined;
 }
 
 /** How the robot takes what is going on, and the word on its chest. */
 function moodOf({ shown, answer }: Assistant, open: boolean, listening: boolean): [Mood, string?] {
+  if (listening) return ['hear'];
   const waiting = shown?.marks.size ?? 0;
   const wrong = shown?.wrong.size ?? 0;
   if (answer.kind === 'reading') return waiting ? ['work', String(waiting)] : ['think'];
@@ -560,11 +547,8 @@ function moodOf({ shown, answer }: Assistant, open: boolean, listening: boolean)
   if (answer.kind === 'failed') return ['sorry', '?'];
   if (answer.kind === 'said') {
     const found = shown?.found.size ?? 0;
-    // Who is almost there is a look into what is to come.
-    const ahead = found > 0 && [...shown!.found.values()].every((text) => text.startsWith('−'));
-    return [answer.mood ?? (ahead ? 'foresee' : 'show'), found ? String(found) : undefined];
+    return [answer.mood ?? 'show', found ? String(found) : undefined];
   }
-  if (listening) return ['hear'];
   return [open ? 'listen' : 'rest'];
 }
 
@@ -673,6 +657,18 @@ function rowOf(assistant: Assistant, grades: Grades): Row {
   return answer.kind === 'rest' ? null : saidRow(assistant);
 }
 
+const UNHEARD: Record<Unheard, string> = {
+  touch: 'Segure o microfone enquanto fala e solte para enviar.',
+  silence: 'Não ouvi nada. Segure o microfone e fale de novo.',
+  dropped: 'Áudio cancelado. Nada foi enviado.',
+  refused: 'Este navegador não liberou o microfone. Escreva o pedido aqui.',
+};
+const UNHEARD_MOODS: Record<Unheard, Mood> = {
+  touch: 'hear',
+  silence: 'sorry',
+  dropped: 'back',
+  refused: 'sorry',
+};
 /** How long after the page opens the robot says hello. */
 const GREETS_AFTER = 1600;
 
@@ -708,7 +704,12 @@ export function AssistantBar({
     await assistant.ask(request, rehearsed);
     setText('');
   };
-  const voice = useVoice(setText, (said) => void send(said));
+  const voice = useVoice(dictating, {
+    write: setText,
+    send: (said) => void send(said),
+    unheard: (why) => assistant.note(UNHEARD[why], UNHEARD_MOODS[why]),
+  });
+  const submit = () => (voice.listening ? voice.finish(false) : void send(text));
   /** A suggestion is written as the teacher would, and then goes by itself. */
   const show = (example: Example) => {
     clearInterval(typing.current);
@@ -735,11 +736,12 @@ export function AssistantBar({
   const onKey = (event: KeyboardEvent) => {
     if (event.key === 'Escape') {
       setOpen(false);
+      if (voice.listening) return voice.finish(true);
       assistant.drop();
     }
     if (event.key !== 'Enter' || event.shiftKey) return;
     event.preventDefault();
-    void send(text);
+    submit();
   };
 
   /** Each thing is told once before any comes again. */
@@ -769,8 +771,8 @@ export function AssistantBar({
 
   const hint = examples.find(({ answer: ready }) => ready)?.label.toLowerCase() ?? '1 tirou 8…';
   let placeholder = shown?.marks.size ? 'Corrigir: “o 4 tirou 5”' : `Peça: “${hint}”`;
-  if (voice.listening) placeholder = 'Pode falar…';
-  const row = rowOf(assistant, grades);
+  if (voice.listening) placeholder = 'Ouvindo…';
+  const row = voice.listening ? <ListeningRow voice={voice} /> : rowOf(assistant, grades);
 
   return (
     <section
@@ -797,12 +799,16 @@ export function AssistantBar({
           </svg>
         ) : null}
         <div className="ta-answer" data-on={row !== null} role="status">
-          <div key={reading ? 'lendo' : (row && answer.kind) || 'nada'}>{row}</div>
+          <div
+            key={reading ? 'lendo' : voice.listening ? 'ouvindo' : (row && answer.kind) || 'nada'}
+          >
+            {row}
+          </div>
         </div>
         <form
           onSubmit={(event) => {
             event.preventDefault();
-            void send(text);
+            submit();
           }}
         >
           <textarea
@@ -810,7 +816,7 @@ export function AssistantBar({
             ref={field}
             rows={1}
             value={text}
-            readOnly={reading}
+            readOnly={reading || voice.listening}
             aria-label="Peça ao portal"
             placeholder={placeholder}
             onFocus={() => setOpen(true)}
@@ -820,25 +826,18 @@ export function AssistantBar({
           {took === null ? null : (
             <small title="Quanto o Claude levou">{took.toFixed(1).replace('.', ',')} s</small>
           )}
-          {voice.offered ? (
+          {voice.listening || (voice.offered && !text.trim() && !reading) ? (
+            <MicButton voice={voice} />
+          ) : (
             <button
-              type="button"
-              className="ta-mic"
-              aria-label={voice.listening ? 'Parar de ouvir' : 'Falar'}
-              aria-pressed={voice.listening}
-              onClick={voice.toggle}
+              type="submit"
+              className="ta-send"
+              aria-label="Enviar"
+              disabled={reading || !text.trim()}
             >
-              {voice.listening ? <Square size={14} fill="currentColor" /> : <Mic size={18} />}
+              <ArrowUp size={18} strokeWidth={2.4} />
             </button>
-          ) : null}
-          <button
-            type="submit"
-            className="ta-send"
-            aria-label="Enviar"
-            disabled={reading || !text.trim()}
-          >
-            <ArrowUp size={18} strokeWidth={2.4} />
-          </button>
+          )}
         </form>
         <Robot
           mood={mood}

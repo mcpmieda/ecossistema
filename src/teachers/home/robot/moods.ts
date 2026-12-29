@@ -17,6 +17,14 @@ export type Mood =
   | 'foresee'
   | 'ask'
   | 'check'
+  /** What was asked for has its own way: who has something, who was away or has no grade, who needs
+   * help, the ruler, a projector, another page. */
+  | 'seek'
+  | 'call'
+  | 'care'
+  | 'measure'
+  | 'project'
+  | 'lead'
   /** How it ended. */
   | 'cheer'
   | 'award'
@@ -163,8 +171,8 @@ const shrug = (t: number): Partial<Pose> => {
 const cheer = (t: number, luck: number): Partial<Pose> => {
   const swing = sin(t * 9 + luck * 6);
   return {
-    ...hand(-1, [0.3 + 0.03 * swing, 0.62, 0.03], [0.14 + 0.2 * swing, 1, 0], 0.34),
-    ...hand(1, [0.3 - 0.03 * swing, 0.62, 0.03], [0.14 - 0.2 * swing, 1, 0], 0.34),
+    ...hand(-1, [0.25 + 0.03 * swing, 0.62, 0.03], [0.1 + 0.2 * swing, 1, 0], 0.34),
+    ...hand(1, [0.25 - 0.03 * swing, 0.62, 0.03], [0.1 - 0.2 * swing, 1, 0], 0.34),
     hop: 0.05 * abs(sin(t * 6.4)) * (1 - from(t, 1.6, 2.6)),
     tilt: 0.05 * swing,
     joy: 1,
@@ -193,7 +201,7 @@ export const WAYS: Record<Mood, Way> = {
       (t, luck) => ({
         ...hand(
           side(luck),
-          [0.32 + 0.035 * sin(t * 8), 0.54, 0.07],
+          [0.25 + 0.03 * sin(t * 8), 0.54, 0.07],
           [0.1 + 0.42 * sin(t * 8), 1, 0.05],
           0.22,
         ),
@@ -310,6 +318,132 @@ export const WAYS: Record<Mood, Way> = {
       () => ({ near: 0.6, nod: -0.04, pupil: 1.06 }),
     ],
     lasts: [4, 7],
+  },
+  // Its eye behind a lens, going over the class.
+  seek: {
+    acts: [
+      (t) => {
+        const over = from(t, 0.5, 1.2);
+        const x = 0.15 * (1 - over) + 0.012 * sin(t * 2.1);
+        const y = 0.52 + 0.086 * over + 0.008 * sin(t * 3.1);
+        return {
+          ...hand(1, [x + 0.128, y - 0.182, 0.215], [-0.55, 0.84, 0.05], -0.06),
+          px: x,
+          py: y,
+          pz: 0.225,
+          lean: 0.07,
+          yaw: 0.12 * sin(t * 1.5) * over,
+          turn: 0.1 * sin(t * 1.5) * over,
+          pupil: 1.12,
+          lids: 0,
+          near: 0.95,
+          gaze: 0.2,
+        };
+      },
+    ],
+    props: ['lens'],
+    heart: 1.3,
+  },
+  // Goes down the list with the tip of a claw.
+  call: {
+    acts: [
+      (t) => {
+        const line = Math.floor((t * 1.5) % 6);
+        return {
+          ...hand(-1, [0.17, 0.2, 0.2], [-0.3, 0.85, 0.35], 0.05),
+          ...hand(1, [0.17, 0.27 - 0.022 * line, 0.265], [-0.93, 0.18, 0.05], -0.12),
+          px: -0.07,
+          py: 0.27,
+          pz: 0.225,
+          yaw: -0.14,
+          nod: 0.2 + 0.012 * line,
+          cock: 0.05 * sin(t * 1.2),
+          near: 1,
+          gaze: 0,
+        };
+      },
+    ],
+    props: ['clipboard'],
+  },
+  // A claw on its chest and the other held out.
+  care: {
+    acts: [
+      (t, luck) => ({
+        ...hand(side(luck), [0.085, 0.215 + 0.006 * sin(t * 2.6), 0.19], [-0.88, 0.42, -0.1], 0.12),
+        ...hand(-side(luck), [0.25, 0.25 + 0.012 * sin(t * 1.6), 0.18], [0.3, 0.85, 0.45], 0.34),
+        cock: side(luck) * (0.16 + 0.03 * sin(t * 1.4)),
+        nod: 0.05,
+        lean: 0.03,
+        joy: 0.3,
+        pupil: 1.2,
+        near: 0.95,
+      }),
+    ],
+    heart: 1.7,
+  },
+  // The ruler across, up to its eye and down again.
+  measure: {
+    acts: [
+      (t) => {
+        const up = 0.5 + 0.5 * sin(t * 1.5 - 1.2);
+        const y = 0.25 + 0.12 * up;
+        return {
+          ...hand(-1, [0.2, y - 0.055, 0.2], [-0.1, 0.96, 0.25], 0.03),
+          ...hand(1, [0.2, y - 0.055, 0.2], [-0.1, 0.96, 0.25], 0.03),
+          px: 0,
+          py: y,
+          pz: 0.225,
+          nod: 0.2 - 0.12 * up,
+          cock: 0.12 * sin(t * 0.9),
+          yaw: 0.16 * sin(t * 1.5),
+          lids: 0.22 * up,
+          near: 1,
+          gaze: 0,
+        };
+      },
+    ],
+    props: ['ruler'],
+  },
+  // Shows a film of its own on the wall.
+  project: {
+    acts: [
+      (t) => ({
+        ...hand(-1, [0.115, 0.17 + 0.006 * sin(t * 2), 0.21], [0.35, 0.72, 0.4], 0.24),
+        px: -0.09,
+        py: 0.285 + 0.006 * sin(t * 2),
+        pz: 0.235,
+        turn: 0.08,
+        yaw: 0.34 + 0.05 * sin(t * 1.3),
+        cock: 0.08,
+        joy: 0.35,
+        near: 1,
+        gaze: 0,
+      }),
+    ],
+    props: ['projector'],
+    heart: 1.4,
+  },
+  // This way: the arm opens and the head goes with it.
+  lead: {
+    acts: [
+      (t, luck) => {
+        const open = from(t, 0.1, 0.7);
+        return {
+          ...hand(
+            side(luck),
+            [0.21, 0.3 + 0.12 * open + 0.01 * sin(t * 3), 0.14],
+            [0.6 * open + 0.1, 0.8, 0.2],
+            -0.1,
+          ),
+          turn: side(luck) * 0.14 * open,
+          yaw: side(luck) * (0.3 * open - 0.34 * once(t, 1.2, 1.4)),
+          cock: -side(luck) * 0.08,
+          joy: 0.4,
+          near: 0.95,
+          gaze: 0,
+        };
+      },
+    ],
   },
   cheer: { acts: [cheer], heart: 2.2 },
   // The star goes up and comes down to its chest.

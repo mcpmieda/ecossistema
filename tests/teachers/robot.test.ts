@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { gestureOf } from '../../src/teachers/home/assistant';
 import {
   AT_REST,
   bagOf,
@@ -8,6 +9,7 @@ import {
   type Mood,
   type Pose,
 } from '../../src/teachers/home/robot/moods';
+import { NOTHING, type Reading } from '../../src/teachers/home/understand';
 
 const MOODS = Object.keys(WAYS) as Mood[];
 const poses = (acts: readonly ((seconds: number, luck: number) => Partial<Pose>)[]) =>
@@ -43,5 +45,18 @@ describe('the robot', () => {
       expect(all[0]).not.toBe(last);
       last = all.at(-1);
     }
+  });
+  it.each<[string, Partial<Reading>, Mood | undefined]>([
+    ['who needs help', { lens: 'ajuda', page: 'sala' }, 'care'],
+    ['who has no grade', { lens: 'falta' }, 'call'],
+    ['the ruler', { lens: 'regua' }, 'measure'],
+    ['who is almost there', { page: 'sala', found: [{ number: 1, text: '−1,5' }] }, 'foresee'],
+    ['who was away', { page: 'sala', found: [{ number: 1, text: '4 faltas' }] }, 'call'],
+    ['who has something else', { found: [{ number: 1, text: 'Simulado' }] }, 'seek'],
+    ['one student', { file: 4 }, 'seek'],
+    ['another page', { page: 'semana' }, 'lead'],
+    ['a plain question', { line: 'A média é 14,2.' }, undefined],
+  ])('answers in its own way: %s', (_, reading, mood) => {
+    expect(gestureOf({ ...NOTHING, ...reading })).toBe(mood);
   });
 });

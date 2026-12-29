@@ -273,8 +273,8 @@ export function mountRobot(canvas: HTMLCanvasElement, still: boolean): RobotScen
       new Vector3(pose.ru, pose.rv, pose.rw),
       pose.ro,
     );
-    for (const name of ['star', 'ball', 'laptop'] as const)
-      props[name].position.set(pose.px, pose.py, pose.pz);
+    for (const [name, prop] of Object.entries(props))
+      if (name !== 'phones') prop.position.set(pose.px, pose.py, pose.pz);
     antenna.rotation.z = sway.angle;
     robot.knob.rotation.z = -pose.near * 2.2;
     robot.bulb.emissiveIntensity = 0.3 + pose.near * 0.9 * (0.6 + 0.4 * Math.sin(clock * 5));

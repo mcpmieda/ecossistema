@@ -19,6 +19,17 @@ const claude = vi.fn((): Promise<{ text: string; truncated: boolean }> =>
   Promise.reject(new Error()),
 );
 
+/** The browser's own listening, which the test speaks through. */
+const ears = {
+  onresult: (_event: object) => undefined,
+  onend: () => undefined,
+  start: () => undefined,
+  stop: () => ears.onend(),
+};
+function Listener() {
+  return ears;
+}
+
 let Portal: ComponentType<{ now: number }>;
 beforeAll(async () => {
   window.matchMedia = (query: string) =>
@@ -38,6 +49,8 @@ beforeAll(async () => {
   Object.assign(window, {
     claude: { use: (name: string) => Promise.resolve(name === 'sample' ? claude : null) },
   });
+  Object.assign(window, { SpeechRecognition: Listener });
+  Element.prototype.setPointerCapture = () => undefined;
   Portal = (await import('../../src/teachers/home/portal')).HomePortal;
 });
 const open = (page: string) => {
@@ -72,6 +85,75 @@ describe('the robot’s field', () => {
     for (const page of ['sala', 'mapa', 'notas', 'semana', 'escola']) {
       await go(page);
       expect(screen.getByLabelText('Peça ao portal')).toBeTruthy();
+    }
+  });
+  const hold = async () => {
+    const microphone = await screen.findByLabelText('Segure para falar');
+    await act(async () => {
+      fireEvent.pointerDown(microphone, { button: 0 });
+    });
+  };
+  const say = (transcript: string) =>
+    act(async () =>
+      ears.onresult({ resultIndex: 0, results: [{ isFinal: true, 0: { transcript } }] }),
+    );
+  it('listens while the microphone is held, through a pause, and sends when it is let go', async () => {
+    open('notas');
+    await hold();
+    await say('abrir');
+    // The browser stops at a silence, but the finger is still there.
+    await act(async () => ears.onend());
+    await say('a semana');
+    await act(async () => fireEvent.pointerUp(screen.getByLabelText('Solte para enviar')));
+    await vi.waitFor(() => expect(location.hash).toBe('#semana'), 3000);
+  });
+  it('sends nothing when the microphone is dragged to the left', async () => {
+    open('notas');
+    await hold();
+    await say('abrir a semana');
+    const microphone = screen.getByLabelText('Solte para enviar');
+    await act(async () =>
+      fireEvent(microphone, new MouseEvent('pointermove', { bubbles: true, clientX: -200 })),
+    );
+    expect(screen.getByText(/Áudio cancelado/u)).toBeTruthy();
+    expect(screen.getByLabelText<HTMLTextAreaElement>('Peça ao portal').value).toBe('');
+    expect(location.hash).toBe('#notas');
+  });
+  const drag = (clientX: number, clientY: number) =>
+    act(async () => {
+      fireEvent(
+        screen.getByLabelText('Solte para enviar'),
+        new MouseEvent('pointermove', { bubbles: true, clientX, clientY }),
+      );
+    });
+  it('goes on listening by itself when the microphone is dragged up, until it is sent', async () => {
+    open('notas');
+    await hold();
+    await drag(0, -200);
+    await say('abrir a semana');
+    expect(location.hash).toBe('#notas');
+    await act(async () => {
+      fireEvent.click(screen.getByLabelText('Enviar o áudio'));
+    });
+    await vi.waitFor(() => expect(location.hash).toBe('#semana'), 3000);
+  });
+  it('sends by itself what was said when the thirty seconds are over', async () => {
+    open('notas');
+    const microphone = await screen.findByLabelText('Segure para falar');
+    vi.useFakeTimers();
+    try {
+      await act(async () => {
+        fireEvent.pointerDown(microphone, { button: 0 });
+      });
+      expect(document.querySelector('.ta-hearing strong')!.textContent).toBe('30');
+      await say('abrir a semana');
+      await act(() => vi.advanceTimersByTimeAsync(29_000));
+      expect(document.querySelector('.ta-hearing strong')!.textContent).toBe('1');
+      expect(location.hash).toBe('#notas');
+      await act(() => vi.advanceTimersByTimeAsync(3000));
+      expect(location.hash).toBe('#semana');
+    } finally {
+      vi.useRealTimers();
     }
   });
   it('keeps an answer until it is closed, and gives a notice its time', async () => {
