@@ -33,7 +33,8 @@ Exigência do responsável (BN-DEC-155): **nota digitada nunca cai em outro alun
 
 - Cada nota anda com o próprio endereço, avaliação e aluno, do campo até o banco; nunca com a posição na tela. `keeper.ts` manda sozinho o que foi digitado, com a nota que o professor viu (`from`). Se outra pessoa mudou antes, nada é trocado: a página fica com a nota atual e diz quem lançou, quando e por quê.
 - **V e X:** o V aparece por 3 segundos quando o banco respondeu que gravou, sem consulta a mais; o X fica enquanto houver problema.
-- Sem conexão ou com a sessão encerrada, a nota espera na aba (`sessionStorage`) e segue depois. Uma nota recusada não leva as outras.
+- Sem conexão ou com a sessão encerrada, a nota espera no aparelho (`localStorage`), também com a aba fechada, e segue quando o portal abre de novo ali. Uma nota recusada não leva as outras, e um trimestre fechado não leva as do trimestre aberto.
+- **Sair sem internet:** a conta não fecha no servidor, e isso fica anotado no aparelho: o portal só abre de novo ali depois de fechá-la (`session.ts`).
 - Colar aceita uma nota por vez: um texto com várias linhas ou palavras é recusado, para não virar outra nota.
 - Tudo passa por `marks-v1.ts`: grava em `nota`, escreve `nota_mudanca` (quem, quando e como era) e registra a revisão que atualiza o Portal do Aluno, sob a trava do ano. Só a edição do aluno daquela nota é refeita; a da turma inteira, quando muda o regimento ([LIMITES.md](../infra/LIMITES.md)).
 - Atividade ou reserva pedida outra vez porque a resposta se perdeu é a mesma, e não uma segunda.

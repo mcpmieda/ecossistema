@@ -1,9 +1,20 @@
-/** What stays on this device with the page closed; null where the browser keeps nothing. */
-export const deviceStore = () => {
+const orNothing = (store: () => Storage) => () => {
   try {
-    return localStorage;
+    return store();
   } catch {
     return null;
+  }
+};
+/** What stays on this device with the page closed; null where the browser keeps nothing. */
+export const deviceStore = orNothing(() => localStorage);
+/** What stays in this tab, through other pages. */
+export const tabStore = orNothing(() => sessionStorage);
+/** Written down where there is room for it. */
+export const keepIn = (store: Storage | null, name: string, value: string): void => {
+  try {
+    store?.setItem(name, value);
+  } catch {
+    // No room, or nothing is kept here.
   }
 };
 /** Whoever asked the device for less movement. */

@@ -3,6 +3,7 @@ import { forgetPhotoStoreV1, openPhotoStoreV1 } from '../features/student-photos
 import { Entrance } from './entrance';
 import { openSchool } from './school';
 import { inPlaceOf, PortalAwayError, readPortal } from './server';
+import { closeLeft } from './session';
 
 /** Why the portal did not open, for whoever is at the door. */
 const PROBLEMS: Readonly<Record<number, string>> = {
@@ -26,6 +27,7 @@ const keptPhotos = (owner: string) =>
 /** Asks the school who this is and, for a teacher with classes, brings the pages: they read what came
  * as they load (`openSchool`), so they only come after it. */
 async function enter(): Promise<At> {
+  if (!(await closeLeft())) return { kind: 'refused', problem: AWAY };
   try {
     const portal = await readPortal();
     if (!portal.classes.length) return { kind: 'refused', problem: PROBLEMS[404]! };

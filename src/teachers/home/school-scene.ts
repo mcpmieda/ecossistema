@@ -908,7 +908,10 @@ async function makeSchool(url: string, onLost: () => void): Promise<SchoolScene>
       const { facing, board: boardAt, over, side, shift, wider, heads } = landed;
       const { floor: its, corners, middle } = roomOf(id);
       landing = true;
+      const watching = events;
       const [photo, school] = await Promise.all([pictureOf(plan.light), pictureOf(plan.school)]);
+      // The page went away meanwhile, and the school may already be another's.
+      if (events !== watching) return;
       const across2 = (plan.around[2] / 100) * plan.width;
       const high2 = across2 / CAMERA.ratio;
       const [x, y] = [(-plan.around[0] / 100) * plan.width, (-plan.around[1] / 100) * plan.height];
@@ -1116,7 +1119,11 @@ async function makeSchool(url: string, onLost: () => void): Promise<SchoolScene>
 /** The school is made once, before it is asked for when there is time, and waits for the next time it
  * is opened. If the browser takes it out of the graphics card, it is made again. */
 let made: Promise<SchoolScene> | undefined;
+/** Asked once: a browser that has no 3D does not get it later, and the model would be read for nothing. */
+let has3D: boolean | undefined;
 export const theSchool = (url: string): Promise<SchoolScene> => {
+  has3D ??= document.createElement('canvas').getContext('webgl2') !== null;
+  if (!has3D) return Promise.reject(new Error('This browser has no 3D'));
   const forget = () => (made = undefined);
   made ??= makeSchool(url, forget).catch((cause: unknown) => {
     forget();

@@ -3,11 +3,14 @@ import { createRoot } from 'react-dom/client';
 import { forgetPhotoStoreV1 } from '../features/student-photos/photo-store-v1';
 import { TeachersApp } from './app';
 import { isoOf } from './school';
+import { backInPlace, signIn, signOut } from './session';
 import './home/home.css';
 
-/** Where the sign-in comes back to is fixed on the server, by this name. */
-const SIGN_IN = '/auth/login?para=professores';
-const SIGN_OUT = '/auth/logout?para=professores';
+backInPlace();
+// A page the browser had put away, brought back whole: whoever was in it may have left since.
+addEventListener('pageshow', (event) => {
+  if (event.persisted) location.reload();
+});
 
 function useClock() {
   const [date, setDate] = useState(() => new Date());
@@ -30,10 +33,7 @@ function useClock() {
 function TeachersPage() {
   const date = useClock();
   const leave = async () => {
-    await Promise.all([
-      fetch(SIGN_OUT, { method: 'POST', redirect: 'manual' }).catch(() => undefined),
-      forgetPhotoStoreV1(),
-    ]);
+    await Promise.all([signOut(), forgetPhotoStoreV1()]);
     location.assign('/professores');
   };
   return (
@@ -41,7 +41,7 @@ function TeachersPage() {
       failed={new URLSearchParams(location.search).has('authError')}
       now={date.getHours() * 60 + date.getMinutes()}
       date={date}
-      onSignIn={() => location.assign(SIGN_IN)}
+      onSignIn={() => void signIn()}
       onLeave={() => void leave()}
     />
   );

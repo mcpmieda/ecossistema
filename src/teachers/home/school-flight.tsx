@@ -107,9 +107,20 @@ export function useSchoolFlight({
   const [risesFrom, setRisesFrom] = useState<number>();
   /** The class whose room it flew to: its picture does not come closer again. */
   const [flownTo, setFlownTo] = useState('');
+  /** On the way: whoever leaves then leaves the school halfway, and it is opened anew. */
+  const isOnTheWay = useRef(false);
+  const [broken, setBroken] = useState(0);
   const stop = () => {
+    if (isOnTheWay.current) setBroken((times) => times + 1);
+    isOnTheWay.current = false;
     setFlying(null);
     setFlight(null);
+  };
+  const flyBy = (way: Flying['way'], to: SchoolClass, landing: Omit<Flying, 'way'>) => {
+    isOnTheWay.current = true;
+    onPlainRoom();
+    setFlownTo(to.id);
+    setFlying({ way, ...landing });
   };
 
   const isOpen = tab === 'escola' || (flying !== null && tab === 'sala');
@@ -135,12 +146,7 @@ export function useSchoolFlight({
     if (flying) return;
     cameFrom.current = tab === 'hoje' ? 'sala' : tab;
     const from = tab === 'sala' && isRoomFree ? landingOf(group, phone) : null;
-    if (from) {
-      onPlainRoom();
-      setFlownTo(group.id);
-      setFlying({ way: 'out', ...from });
-      return;
-    }
+    if (from) return flyBy('out', group, from);
     setRisesFrom(tab === 'sala' ? group.room : undefined);
     go('escola');
   };
@@ -149,15 +155,14 @@ export function useSchoolFlight({
     const landing = cameFrom.current === 'sala' ? landingOf(to, phone) : null;
     if (!landing) return false;
     onClass(to.id);
-    onPlainRoom();
-    setFlownTo(to.id);
-    setFlying({ way: 'in', ...landing });
+    flyBy('in', to, landing);
     setFlight('in');
     // The signs start to leave before the room's page is drawn, which takes a phone a moment.
     requestAnimationFrame(() => setTimeout(() => go('sala')));
     return true;
   };
   const land = () => {
+    isOnTheWay.current = false;
     if (flying?.way === 'out') return go('escola');
     setFlight('down');
     setTimeout(stop, 250);
@@ -173,7 +178,7 @@ export function useSchoolFlight({
     school:
       SchoolMap && isOpen ? (
         <SchoolMap
-          key={group.subject}
+          key={`${group.subject} ${broken}`}
           classes={classes}
           open={group}
           current={current}

@@ -1,6 +1,13 @@
 import { Button } from '@heroui/react';
 import { ArrowLeft, ArrowRight, Delete, LayoutList } from 'lucide-react';
-import { useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
+import {
+  useLayoutEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+  type RefObject,
+} from 'react';
 import { flushSync } from 'react-dom';
 import { Answered, AnsweredOnCard } from './home/answered';
 import { FINGER } from './home/device';
@@ -64,6 +71,10 @@ const typedAs = (text: string, before: Mark, max: number): Draft => {
  * what is seen is always what is there. */
 const stillTyped = (draft: Draft | null, mark: Mark) => (draft?.now === mark ? draft : null);
 
+/** A finger takes this long between the two digits of a grade: the second one of what was being typed is
+ * not the first of another. */
+const LAST_KEY_MS = 700;
+
 /** A grade as the school writes it (6,0) and, while it is typed, as it is typed (6): there is no comma
  * nor zero to erase, and the first key takes the place of what was there. Enter and the arrows go to
  * the next field of the same column (`data-mark-column`), when the page has more than one. */
@@ -97,14 +108,34 @@ export function MarkField({
   const [isOther, setOther] = useState(false);
   const draft = stillTyped(last, mark);
   const invalid = draft !== null && read(draft.text, max) === undefined;
+  const shown = draft?.text ?? written(mark, absent);
+  const field = useRef<HTMLInputElement>(null);
+  /** Just entered: the first digit takes the place of the grade even where the browser does not leave it
+   * selected. */
+  const isFresh = useRef(false);
+  /** The last grade given here: any other came from somewhere else. */
+  const given = useRef<Mark | undefined>(undefined);
+  const give = (value: Mark) => {
+    given.current = value;
+    onMark(student.id, value);
+  };
+  /** When another one came into its place with the field open. */
+  const changedAt = useRef(-LAST_KEY_MS);
+  useLayoutEffect(() => {
+    if (draft !== null || document.activeElement !== field.current) return;
+    if (mark !== given.current) changedAt.current = performance.now();
+    isFresh.current = true;
+    field.current!.select();
+  }, [mark]);
   const write = (text: string) => {
     const next = typedAs(text, draft ? draft.before : mark, max);
     setLast(next);
-    onMark(student.id, next.now);
+    give(next.now);
   };
   let wrong = isOther ? 'cole uma nota só' : null;
   if (invalid) wrong = `até ${pointsText(max)}`;
   const move = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (/^(?:ArrowLeft|ArrowRight|Home|End)$/u.test(event.key)) isFresh.current = false;
     const step = STEPS[event.key];
     if (!step) return;
     event.preventDefault();
@@ -117,6 +148,7 @@ export function MarkField({
   return (
     <>
       <input
+        ref={field}
         className="tp-field"
         tabIndex={at && FINGER.matches ? at.column * LINES + at.line + 1 : undefined}
         readOnly={locked || worth === null}
@@ -128,12 +160,17 @@ export function MarkField({
         data-grade={place && keyOf(place)}
         data-state={mark === 'NF' && absent ? 'typed' : stateOf(mark)}
         title={worth === null ? 'Diga antes quanto a atividade vale' : undefined}
-        value={draft?.text ?? written(mark, absent)}
+        value={shown}
         onFocus={(event) => {
           const input = event.currentTarget;
           if (typeof mark === 'number' && draft === null && !input.readOnly)
             flushSync(() => setLast({ text: typedText(mark), before: mark, now: mark }));
           input.select();
+          isFresh.current = true;
+        }}
+        // Touched again, it is to go on from where the finger is.
+        onPointerDown={({ currentTarget }) => {
+          if (currentTarget === document.activeElement) isFresh.current = false;
         }}
         onKeyDown={move}
         onPaste={(event) => {
@@ -142,16 +179,26 @@ export function MarkField({
           setOther(!isOne);
         }}
         onDrop={(event) => event.preventDefault()}
-        onChange={({ target: { value } }) => {
+        onChange={({ target, nativeEvent }) => {
           setOther(false);
-          const text = withComma(value.replace('.', ',').replace(/[^\d,]/gu, ''), max);
+          if (performance.now() - changedAt.current < LAST_KEY_MS) {
+            setTimeout(() => target.select());
+            return;
+          }
+          const isWhole = (nativeEvent as InputEvent).inputType === 'insertFromPaste';
+          const added = target.value.startsWith(shown) ? target.value.slice(shown.length) : '';
+          const value = isFresh.current && /^\d$/u.test(added) ? added : target.value;
+          isFresh.current = false;
+          const typed = value.replace('.', ',').replace(/[^\d,]/gu, '');
+          // What is pasted came as it is: a 12 is a twelve too many, never 1,2.
+          const text = isWhole ? typed : withComma(typed, max);
           if (mark === 'NF' && draft === null) {
             // Over the word, a digit takes its place and erasing a letter erases it whole.
             const isErased = !value || value.length === written(mark, absent).length - 1;
             if (text || isErased) write(text);
           } else if (/n/iu.test(value)) {
             setLast(null);
-            onMark(student.id, 'NF');
+            give('NF');
           } else write(text);
         }}
         onBlur={() => {
@@ -371,9 +418,8 @@ function Keypad({
     const kept = typeof mark === 'number' ? typedText(mark) : '';
     // A digit takes the place of the grade that was there; the comma goes on with it.
     const now = draft?.text ?? (/\d/u.test(key) ? '' : kept);
-    let next = withComma(`${now}${key}`.slice(0, 5), max);
-    if (key === 'apagar') next = now.slice(0, -1);
-    else if (key === ',' && (now.includes(',') || !now)) next = now;
+    if (key === ',' && (now.includes(',') || !now)) return;
+    const next = key === 'apagar' ? now.slice(0, -1) : withComma(`${now}${key}`.slice(0, 5), max);
     const typed = typedAs(next, draft ? draft.before : mark, max);
     onDraft(typed);
     onMark(student.id, typed.now);

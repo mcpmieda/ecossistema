@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { FINGER } from './device';
+import { FINGER, keepIn, tabStore } from './device';
 
 /** The step of the browser's history before the first page: whoever gets to it is about to leave. */
 const EDGE = 'teachers-portal-edge';
@@ -23,6 +23,7 @@ export function useWayOut(onEdge: () => void, onStay: () => void) {
     const stay = () => {
       history.replaceState({ [EDGE]: true }, '');
       history.pushState(null, '');
+      keepIn(tabStore(), EDGE, '1');
       latest.current.onStay();
     };
     const wait = () => addEventListener('pointerup', stay, { once: true, capture: true });
@@ -31,9 +32,9 @@ export function useWayOut(onEdge: () => void, onStay: () => void) {
       latest.current.onEdge();
       wait();
     };
-    // A page read again has its steps behind it already.
+    // A page read again has its steps behind it already, once it was touched.
     const [opened] = performance.getEntriesByType('navigation') as PerformanceNavigationTiming[];
-    if (opened?.type === 'navigate' || isEdge()) wait();
+    if (opened?.type === 'navigate' || isEdge() || !tabStore()?.getItem(EDGE)) wait();
     addEventListener('popstate', pop);
     return () => {
       removeEventListener('popstate', pop);

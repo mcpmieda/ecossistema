@@ -547,7 +547,7 @@ export function ReviewPanel({
                 />
                 <MarkField
                   student={student}
-                  mark={over === undefined ? shown.marks.get(student.id)! : null}
+                  mark={over ?? shown.marks.get(student.id)!}
                   max={max}
                   onMark={(who, value) => onSetMark(who, shown.part, value)}
                 />

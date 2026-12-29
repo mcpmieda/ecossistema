@@ -4,6 +4,8 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ComponentType } from 'react';
 import { RELEASE_MS_V1 } from '../../src/platform/back-closes-overlay-v1';
+import { GradesPhone } from '../../src/teachers/grades';
+import { classTerm, SCHOOL } from '../../src/teachers/school';
 import type {
   ClassHistoryV1,
   TeachersPortalAnswerV1,
@@ -116,10 +118,15 @@ beforeAll(async () => {
 });
 /** Without the address's own events, which would come after the page is drawn. */
 const address = (page: string) => history.replaceState(null, '', `#${page}`);
+const onLeave = vi.fn();
 const open = (page: string) => {
   address(page);
-  render(<Portal now={NOW} onLeave={() => undefined} />);
+  render(<Portal now={NOW} onLeave={onLeave} />);
 };
+const offline = () =>
+  answer.mockImplementation(() => {
+    throw new TypeError('offline');
+  });
 const go = async (page: string) => {
   await act(async () => {
     address(page);
@@ -130,8 +137,12 @@ beforeEach(() => {
   address('');
   localStorage.clear();
   sent.length = 0;
+  onLeave.mockClear();
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  answer.mockReset();
+});
 
 const [CADERNO, PROVA, SIMULADO] = ['114', '111', '112'] as const;
 const field = (name: string, column: string) =>
@@ -222,6 +233,25 @@ describe('the robot’s field', () => {
       vi.useRealTimers();
     }
   });
+  it('goes on asking for a grade over the most, and never takes the saved one away', async () => {
+    open('sala');
+    await ask('na prova o 1 tirou 9');
+    const list = await vi.waitFor(() => {
+      const found = document.querySelector<HTMLElement>('.ta-list');
+      expect(found).not.toBeNull();
+      return found!;
+    }, 3000);
+    const own = () => list.querySelector('input')!;
+    expect(own().value).toBe('9,0');
+    act(() => own().focus());
+    fireEvent.change(own(), { target: { value: '9,5' } });
+    expect(screen.getByText(/1 nota para corrigir/u)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Gravar' })).toBeNull();
+    fireEvent.change(own(), { target: { value: '8' } });
+    await act(async () => void fireEvent.click(screen.getByRole('button', { name: 'Gravar' })));
+    await vi.waitFor(() => expect(sent).toHaveLength(1), 3000);
+    expect(sent[0]).toMatchObject({ marks: [{ student: '1001', from: 3, to: 8 }] });
+  });
   it('keeps an answer until it is closed, and gives a notice its time', async () => {
     open('notas');
     fireEvent.click(screen.getByLabelText(/^Robô da turma/u));
@@ -311,7 +341,6 @@ describe('the robot’s field', () => {
       ).toEqual(['BLBreno Figueira Lima', 'DLDavi Figueira Lima']);
     });
     it('obeys the school when it does not want grades by the robot', async () => {
-      const { SCHOOL } = await import('../../src/teachers/school');
       SCHOOL.assistant = { ...SCHOOL.assistant, grades: false };
       try {
         open('notas');
@@ -398,22 +427,97 @@ describe('the grades', () => {
       ],
     });
     open('notas');
+    type('Camila Figueira Prado', PROVA, '5');
+    await leave('Camila Figueira Prado', PROVA);
     type(LATE, PROVA, '7');
     await leave(LATE, PROVA);
     const told = await screen.findByRole('alert', {}, { timeout: 3000 });
     expect(told.textContent).toMatch(/1 nota que você digitou não entrou/u);
-    expect(told.textContent).toMatch(/6A · Breno Figueira Lima · Prova/u);
+    expect(told.textContent).toMatch(/6A Português · Breno Figueira Lima · Prova, 1º trimestre/u);
     expect(told.textContent).toMatch(/A secretaria \(Secretaria Inventada\) lançou 6,5/u);
     expect(field(LATE, PROVA).value).toBe('6,5');
     const sign = () => field(LATE, PROVA).parentElement!.querySelector<HTMLElement>('.tp-answer');
     expect(sign()?.dataset.kind).toBe('failed');
-    // Going back does not go over what somebody else typed.
+    // Going back does not go over what somebody else typed, nor to the student before.
     expect(screen.queryByRole('button', { name: 'Desfazer' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Usar a minha, 7,0' }));
     expect(field(LATE, PROVA).value).toBe('7,0');
     await vi.waitFor(() => expect(sent).toHaveLength(2), 3000);
     expect(sent[1]).toMatchObject({ marks: [{ student: '1026', from: 6.5, to: 7 }] });
     expect(screen.queryByRole('alert')).toBeNull();
+  });
+  it('never joins what is typed to a grade that came from elsewhere with the field open', async () => {
+    const by = { name: 'Secretaria Inventada', as: 'office', at: '2027-03-10T11:40:00Z' } as const;
+    answer.mockReturnValueOnce({
+      state: 'saved',
+      conflicts: [{ part: PROVA, student: '1026', now: 6.5, by }],
+    });
+    open('notas');
+    act(() => field(LATE, PROVA).focus());
+    fireEvent.change(field(LATE, PROVA), { target: { value: '7' } });
+    await vi.waitFor(() => expect(field(LATE, PROVA).value).toBe('6,5'), 5000);
+    // The digit that was on its way is not the first of another grade.
+    fireEvent.change(field(LATE, PROVA), { target: { value: '6,55' } });
+    expect(field(LATE, PROVA).value).toBe('6,5');
+    await act(() => new Promise((done) => setTimeout(done, 750)));
+    // The next one takes its place, also where the browser left the cursor at the end of it.
+    fireEvent.change(field(LATE, PROVA), { target: { value: '6,58' } });
+    expect(field(LATE, PROVA).value).toBe('8');
+  });
+  it('takes what is pasted as it is, without guessing a comma', () => {
+    open('notas');
+    fireEvent.focus(field(LATE, PROVA));
+    fireEvent.input(field(LATE, PROVA), { target: { value: '12' }, inputType: 'insertFromPaste' });
+    expect(field(LATE, PROVA).value).toBe('12');
+    expect(field(LATE, PROVA).getAttribute('aria-invalid')).toBe('true');
+    expect(levelOf(LATE, PROVA)).toBe('none');
+  });
+  it('leaves without internet only once the teacher knows which grades stay on the device', async () => {
+    const out = () =>
+      act(async () => void fireEvent.click(screen.getByRole('button', { name: 'Sair' })));
+    offline();
+    open('notas');
+    type(LATE, PROVA, '7');
+    await out();
+    expect(onLeave).not.toHaveBeenCalled();
+    expect(screen.getByRole('alert').textContent).toMatch(/ainda não foi gravada/u);
+    // Another one typed since is told again.
+    type('Camila Figueira Prado', PROVA, '5');
+    await out();
+    expect(onLeave).not.toHaveBeenCalled();
+    await out();
+    expect(onLeave).toHaveBeenCalledTimes(1);
+    // With the internet back and nothing waiting there is nothing to be told, and what is typed next goes
+    // before the teacher does.
+    answer.mockReset();
+    await act(async () => void window.dispatchEvent(new Event('online')));
+    await vi.waitFor(() => expect(screen.queryByRole('alert')).toBeNull(), 3000);
+    type(LATE, PROVA, '8');
+    await out();
+    expect(sent.at(-1)).toMatchObject({ marks: [{ student: '1026', to: 8 }] });
+    expect(onLeave).toHaveBeenCalledTimes(2);
+  });
+  it('is not erased by a comma over who did not do it, on the phone’s keys', () => {
+    const { parts, students, id } = SCHOOL.classes[0]!;
+    const one = { ...students[0]!, marks: { [PROVA]: 'NF' as const } };
+    const onMark = vi.fn();
+    render(
+      <GradesPhone
+        group={id}
+        students={[one]}
+        term={classTerm(SCHOOL.terms[0]!, parts)}
+        part={parts.find((part) => part.id === PROVA)!}
+        saving={null}
+        onPart={() => undefined}
+        onMark={onMark}
+        onVersions={() => undefined}
+        onBack={() => undefined}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: ',' }));
+    expect(onMark).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: '7' }));
+    expect(onMark).toHaveBeenCalledWith(one.id, 7);
   });
   it('keeps the field while the parallel test comes into sight, and no key goes nowhere', async () => {
     open('notas');
@@ -655,6 +759,21 @@ describe('the menu of the right button', () => {
       ),
     );
   });
+  it('does not cut a grade the browser did not let it copy', async () => {
+    const writeText = vi.fn(async () => {
+      throw new DOMException('no', 'NotAllowedError');
+    });
+    Object.assign(navigator, { clipboard: { writeText } });
+    open('notas');
+    await over(field(NAME, CADERNO));
+    const { value } = field(NAME, CADERNO);
+    await choose('Recortar');
+    expect(writeText).toHaveBeenCalledWith(value);
+    await vi.waitFor(() =>
+      expect(screen.getByRole('alert').textContent).toMatch(/não deixou recortar/u),
+    );
+    expect(field(NAME, CADERNO).value).toBe(value);
+  });
   it('leaves the browser’s own to the next click, or to Shift', async () => {
     open('hoje');
     expect(await over(document.body.querySelector('main')!, { shiftKey: true })).toBe(false);
@@ -724,6 +843,31 @@ describe('the week', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe('the day', () => {
+  it('sends a reminder written without internet, whatever page the teacher was on', async () => {
+    const write = async (text: string) => {
+      fireEvent.change(screen.getByLabelText('Anotar algo'), { target: { value: text } });
+      await act(async () => {
+        fireEvent.submit(screen.getByLabelText('Anotar algo').closest('form')!);
+      });
+    };
+    offline();
+    open('hoje');
+    await write('Levar as provas do 6A');
+    await screen.findByText(/ainda não foi guardado/u);
+    await go('semana');
+    answer.mockReset();
+    sent.length = 0;
+    await go('hoje');
+    await vi.waitFor(() =>
+      expect(sent).toMatchObject([
+        { operation: 'reminders', reminders: [{ text: 'Levar as provas do 6A', done: false }] },
+      ]),
+    );
+    await vi.waitFor(() => expect(screen.queryByText(/ainda não foi guardado/u)).toBeNull());
   });
 });
 

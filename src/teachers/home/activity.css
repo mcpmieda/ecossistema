@@ -11,8 +11,10 @@
   max-width: 28.5rem;
   color: var(--ink);
 }
-.ac :is(.modal__header, .modal__body) :is(p, output) {
+.ac output {
   display: block;
+}
+.ac :is(.modal__header, .modal__body) :is(p, output) {
   color: var(--quiet);
   font-size: 13px;
 }

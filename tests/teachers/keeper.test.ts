@@ -31,6 +31,7 @@ describe('the grades on their way to the school', () => {
       save,
       store: kept,
       owner: 'helena',
+      termOf: ({ part }) => (part === '8' ? 2 : 1),
       onNow,
       onState: (now) => (state = now),
       onRecoveries: () => undefined,
@@ -54,6 +55,47 @@ describe('the grades on their way to the school', () => {
   });
   afterEach(() => vi.useRealTimers());
 
+  it('sends each trimester apart, so that a closed one takes none of the other with it', async () => {
+    const keeper = open();
+    save.mockImplementation(async (change) =>
+      change.operation === 'marks' && change.marks.some(({ part }) => part === '8')
+        ? { state: 'refused', reason: 'closed' }
+        : saved(),
+    );
+    keeper.put({ ...typed(null, 5), part: '8' });
+    keeper.put(typed(null, 7));
+    keeper.put(typed(null, 6, '2'));
+    await vi.runAllTimersAsync();
+    expect(asked()).toEqual([
+      ['10', ['1', null, 5]],
+      ['10', ['1', null, 7], ['2', null, 6]],
+    ]);
+    expect(state.stuck).toMatchObject([{ part: '8', to: 5, why: 'closed' }]);
+  });
+  it('sends what was typed after a request that has no answer yet, as the page closes', async () => {
+    const keeper = open();
+    let answer!: (now: TeachersPortalAnswerV1) => void;
+    save.mockReturnValueOnce(new Promise((done) => (answer = done)));
+    keeper.put(typed(null, 7));
+    await vi.advanceTimersByTimeAsync(1500);
+    keeper.put(typed(null, 6, '2'));
+    void keeper.flush(true);
+    expect(asked()).toEqual([
+      ['10', ['1', null, 7]],
+      ['10', ['2', null, 6]],
+    ]);
+    expect(save).toHaveBeenLastCalledWith(expect.anything(), { leaving: true });
+    // The page stayed, and a digit more came: over the one that got there without a word.
+    keeper.put(typed(6, 6.5, '2'));
+    answer(saved());
+    save.mockResolvedValueOnce(saved(conflict(6, 'self', '2')));
+    await vi.runAllTimersAsync();
+    expect(asked().slice(2)).toEqual([
+      ['10', ['2', null, 6.5]],
+      ['10', ['2', 6, 6.5]],
+    ]);
+    expect(state).toMatchObject(SAVED);
+  });
   it('sends a grade typed digit by digit once, over what the school had', async () => {
     const keeper = open();
     keeper.put(typed(null, 7));

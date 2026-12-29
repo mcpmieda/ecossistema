@@ -28,7 +28,12 @@ export type Offer = {
   about: string;
   options: readonly (readonly Option[])[];
 };
-export const copied = (text: string) => navigator.clipboard.writeText(text).catch(() => undefined);
+/** Whether the browser let it. */
+export const copied = (text: string): Promise<boolean> =>
+  navigator.clipboard.writeText(text).then(
+    () => true,
+    () => false,
+  );
 /** Of a grade, its field: also from beside it. */
 export const gradeAt = (target: Element) =>
   target.closest('[data-mark-column]')?.querySelector<HTMLInputElement>('[data-grade]') ?? null;
@@ -53,7 +58,8 @@ function editedAt(target: Element) {
     if (grade) field.select();
     else field.setSelectionRange(from, to);
     field.setRangeText(typed, field.selectionStart!, field.selectionEnd!, 'end');
-    field.dispatchEvent(new Event('input', { bubbles: true }));
+    // It comes whole, as something pasted.
+    field.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertFromPaste' }));
   };
   return {
     grade,
@@ -85,7 +91,10 @@ function textOptions(edited: Edited, onTell: (line: string) => void): Option[] {
       text: 'Recortar',
       icon: Scissors,
       keys: `${CTRL}X`,
-      onChoose: () => void copied(text).then(() => type('')),
+      onChoose: async () => {
+        if (await copied(text)) type('');
+        else onTell(`O navegador não deixou recortar por aqui. Use ${CTRL}X.`);
+      },
     });
   if (text)
     options.push({

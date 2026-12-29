@@ -24,7 +24,7 @@ export function StuckGrades({
   onDecide,
 }: Readonly<{
   items: readonly Stuck[];
-  /** "6A · Breno Lima · Prova". */
+  /** "6A Português · Breno Lima · Prova, 1º trimestre". */
   nameOf: (item: Stuck) => string;
   onDecide: (item: Stuck, isMine: boolean) => void;
 }>) {

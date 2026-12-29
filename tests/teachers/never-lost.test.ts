@@ -63,6 +63,7 @@ async function run(seed: number) {
       save,
       store,
       owner: 'helena',
+      termOf: ({ part }) => Number(part) % 2,
       onState: (now) => {
         state = now;
         for (const place of now.saved.keys()) {

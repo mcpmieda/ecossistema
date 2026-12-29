@@ -1,6 +1,6 @@
 import { Button, Modal } from '@heroui/react';
 import { History } from 'lucide-react';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { TermIdV1 } from '../../../shared/teachers/panel-v1';
 import type {
   ClassRecoveriesV1,
@@ -82,15 +82,22 @@ function RecoveryField({
   term: TermIdV1;
   mark: RecoveryMarkV1;
   locked: boolean;
-  onSet: (mark: number | null) => void;
+  onSet: (mark: RecoveryMarkV1) => void;
   onMissed: () => void;
 }>) {
+  /** As it was when the field was entered. */
+  const start = useRef(mark);
   const { max, min } = SCHOOL.terms[term - 1]!;
   let level = 'none';
   if (mark !== null) level = mark === 'NC' || mark < min ? 'below' : 'passing';
   const part = recoveryPart(term);
   return (
-    <label className="tr-field" data-mark-column={part} data-level={level}>
+    <label
+      className="tr-field"
+      data-mark-column={part}
+      data-level={level}
+      onFocus={() => (start.current = mark)}
+    >
       <MarkField
         student={student}
         at={{ column: term, line }}
@@ -99,7 +106,12 @@ function RecoveryField({
         absent="N/C"
         max={max}
         locked={locked}
-        onMark={(_, value) => (value === 'NF' ? mark === 'NC' || onMissed() : onSet(value))}
+        onMark={(_, value) => {
+          if (value !== 'NF') onSet(value);
+          // What was typed over it is not a grade: the N/C is back, and it was already asked.
+          else if (start.current === 'NC') onSet('NC');
+          else onMissed();
+        }}
       />
     </label>
   );
@@ -116,6 +128,7 @@ export function Recoveries({
   phone,
   saving,
   onAsk,
+  onAgain,
   onSet,
   onHistory,
 }: Readonly<{
@@ -125,6 +138,8 @@ export function Recoveries({
   phone: boolean;
   saving: ReactNode;
   onAsk: () => void;
+  /** Lets go of an answer that did not come, to ask again. */
+  onAgain: () => void;
   onSet: (student: string, term: TermIdV1, mark: RecoveryMarkV1) => void;
   /** Who changed what in them. */
   onHistory: () => void;
@@ -133,6 +148,9 @@ export function Recoveries({
   useEffect(() => {
     if (students === undefined) onAsk();
   }, [group.id, students === undefined]);
+  useEffect(() => {
+    if (students === null) onAgain();
+  }, []);
   const locked = !recoversIn(group);
   const { closesOn } = SCHOOL.recovery;
   return (
@@ -239,7 +257,14 @@ export function Recoveries({
         </table>
       ) : null}
       {students === undefined ? <output className="ts-rec__wait" aria-label="Lendo" /> : null}
-      {students === null ? <p>Sem conexão. Abra a recuperação de novo daqui a pouco.</p> : null}
+      {students === null ? (
+        <div className="tl-empty">
+          <p>Sem conexão: não deu para ler a recuperação.</p>
+          <Button size="sm" variant="secondary" onPress={onAgain}>
+            Tentar de novo
+          </Button>
+        </div>
+      ) : null}
       {students?.length === 0 ? <p>Ninguém de recuperação nesta matéria.</p> : null}
       {missed ? (
         <MissedDialog

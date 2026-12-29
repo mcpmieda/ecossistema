@@ -117,6 +117,7 @@ export function createKeeper({
   save,
   store,
   owner,
+  termOf,
   onState,
   onNow,
   onRecoveries,
@@ -126,6 +127,8 @@ export function createKeeper({
   store: Pick<Storage, 'getItem' | 'setItem' | 'removeItem' | 'key' | 'length'> | null;
   /** Whose grades these are: another teacher on the same device has none of them. */
   owner: string;
+  /** The trimester of an assessment; none for one that is not there any more. */
+  termOf: (place: Place) => number | undefined;
   onState: (state: KeeperState) => void;
   /** The grade the page is to have in a place: one that was typed there did not go in, or the teacher
    * said which one stays. */
@@ -250,14 +253,20 @@ export function createKeeper({
       onRecoveries(sent[0]![1].group, answer.recoveries.students);
   };
 
+  /** What goes together: the grades of one trimester of a class, which the school takes or, closed,
+   * refuses whole. */
+  const batchOf = (place: Place) =>
+    `${place.group} ${recoveryTerm(place.part) === null ? termOf(place) : 'rec'}`;
+  /** The next to go, from the one that was typed first. */
+  const nextOf = (list: ReadonlyMap<string, Typed>) => {
+    const [first] = [...list.values()].map(batchOf);
+    return new Map([...list].filter(([, typed]) => batchOf(typed) === first).slice(0, size));
+  };
+
   async function send(leaving: boolean): Promise<void> {
     stop();
     if (!waiting.size) return;
-    const [first] = waiting.values() as unknown as [Typed];
-    const isWith = ({ group, part }: Typed) =>
-      group === first.group &&
-      (recoveryTerm(part) === null) === (recoveryTerm(first.part) === null);
-    sending = new Map([...waiting].filter(([, typed]) => isWith(typed)).slice(0, size));
+    sending = nextOf(waiting);
     for (const key of sending.keys()) {
       waiting.delete(key);
       keep(key);
@@ -284,6 +293,21 @@ export function createKeeper({
       flight = null;
       schedule(0);
     }));
+
+  /** With a request on its way, the page may be gone before the next one: what was typed since goes beside
+   * it. If the page stays, it goes again as if it had not (`tried`). */
+  const sendBeside = () => {
+    let left = new Map([...waiting].filter(([key]) => !sending.has(key)));
+    while (left.size) {
+      const batch = nextOf(left);
+      for (const [key, item] of batch) {
+        left.delete(key);
+        waiting.set(key, { ...item, tried: [...new Set([...(item.tried ?? []), item.to])] });
+        keep(key);
+      }
+      void save(changeOf([...batch.values()]), { leaving: true }).catch(() => undefined);
+    }
+  };
 
   /** A grade was typed over another. */
   const put = ({ group, part, student, from, to }: Place & Pick<Typed, 'from' | 'to'>) => {
@@ -359,6 +383,7 @@ export function createKeeper({
     /** Now, without waiting for the pause: the page is closing, or the internet came back. */
     flush: (leaving = false) => {
       failures = 0;
+      if (leaving && flight) sendBeside();
       return flush(leaving);
     },
     /** All that waits, one request after the other; whether everything went. */

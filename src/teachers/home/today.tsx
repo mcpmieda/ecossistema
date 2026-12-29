@@ -137,21 +137,26 @@ function DayLine({
 
 /** What fits in the tile. */
 const REMINDERS = 6;
+/** The school does not have them as they are here, whatever page is open. */
+let areAway = false;
 /** The teacher's own notes. */
 function Reminders() {
   const [list, setList] = useState(() =>
     SCHOOL.reminders.map((reminder, id) => ({ id, ...reminder })),
   );
   const [text, setText] = useState('');
-  /** The school does not have them as they are here. */
-  const [isAway, setAway] = useState(false);
+  const [isAway, setAway] = useState(areAway);
   const next = useRef(SCHOOL.reminders.length);
   const keep = async (now: typeof list) => {
     setList(now);
     SCHOOL.reminders = now.map(({ text: note, done }) => ({ text: note, done }));
     const change = { operation: 'reminders', reminders: SCHOOL.reminders } as const;
-    setAway((await saveChange(change).catch(() => null))?.state !== 'saved');
+    areAway = (await saveChange(change).catch(() => null))?.state !== 'saved';
+    setAway(areAway);
   };
+  useEffect(() => {
+    if (areAway) void keep(list);
+  }, []);
   useEffect(() => {
     if (!isAway) return;
     const again = () => void keep(list);

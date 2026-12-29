@@ -80,15 +80,14 @@ const withRecovery = (
           ),
         },
   );
-/** The changes without the one of a place: over what somebody else typed there is no going back. */
-const without = (changes: readonly Change[], { group, part, student }: Place): Change[] =>
-  changes.flatMap((change) => {
-    if (change.group !== group || change.part !== part) return [change];
-    const values = new Map([...change.values].filter(([id]) => id !== student));
-    return values.size ? [{ ...change, values }] : [];
-  });
 /** Tells the teacher something: what went wrong or, as news, what somebody else did. */
 export type Tell = (line: string, isNews?: boolean) => void;
+
+/** What the teacher is told as they leave with a grade that the school does not have. */
+export const UNSENT = {
+  kept: 'Sem conexão: há nota que ainda não foi gravada. Ela fica guardada neste aparelho e vai quando você entrar de novo aqui. Para sair assim mesmo, toque em Sair outra vez.',
+  lost: 'Sem conexão: há nota que ainda não foi gravada, e este navegador não consegue guardá-la. Espere a conexão voltar antes de sair.',
+};
 
 /** The grades and the activities as they are on the page, each change on its way to the school as it
  * is made, and what it replaced, so the teacher can go back. */
@@ -170,13 +169,17 @@ export function useGrades(onTell: Tell) {
       onState: setSaving,
       onNow: (place, now) => {
         become([{ ...place, to: now }]);
-        show({ changes: without(latest.current.changes, place) });
+        // "Desfazer" would go back on the grade before this one, of somebody else.
+        show({ changes: [] });
       },
+      termOf: ({ group, part }) => latest.current.parts[group]?.find(({ id }) => id === part)?.term,
       onRecoveries: showRecoveries,
     }),
   );
   /** The page opens again by the teacher's own hand: what waits comes back with it. */
   const isComingIn = useRef(false);
+  /** The grades that the teacher, leaving, was told are only on this device. */
+  const toldOf = useRef('');
   useEffect(() => {
     keeper.restore();
     catchUp();
@@ -280,15 +283,16 @@ export function useGrades(onTell: Tell) {
     /** Of a grade that did not go in, which one stays. */
     decide: keeper.decide,
     /** Sends what waits before the teacher signs out; whether they may go. What could not be sent stays
-     * on this device, and asked again they go. */
+     * on this device and, told so, they go if they ask again: of these same grades. */
     finish: async () => {
-      if (isComingIn.current || (await keeper.finish())) return true;
-      isComingIn.current = keeper.isKept();
-      tell.current(
-        keeper.isKept()
-          ? 'Sem conexão: há nota que ainda não foi gravada. Ela fica guardada neste aparelho e vai quando você entrar de novo aqui. Para sair assim mesmo, toque em Sair outra vez.'
-          : 'Sem conexão: há nota que ainda não foi gravada, e este navegador não consegue guardá-la. Espere a conexão voltar antes de sair.',
-      );
+      if (await keeper.finish()) return true;
+      const left = keeper.pending().map(({ at, ...typed }) => `${keyOf(typed)} ${at}`);
+      if (keeper.isKept() && left.join() === toldOf.current) {
+        isComingIn.current = true;
+        return true;
+      }
+      toldOf.current = left.join();
+      tell.current(keeper.isKept() ? UNSENT.kept : UNSENT.lost);
       return false;
     },
     /** What was changed in a class, with what waited already there. */
@@ -318,6 +322,11 @@ export function useGrades(onTell: Tell) {
     },
     recoveries: state.recoveries,
     askRecoveries: async (group: string) => showRecoveries(group, await readRecoveries(group)),
+    /** As if they had not been asked for: the page asks. */
+    forgetRecoveries: (group: string) => {
+      const { [group]: _, ...recoveries } = latest.current.recoveries;
+      show({ recoveries });
+    },
     setRecovery,
     comeIn: () => {
       isComingIn.current = true;

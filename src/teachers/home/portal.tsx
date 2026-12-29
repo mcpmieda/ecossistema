@@ -20,6 +20,7 @@ import {
   type Student,
 } from '../school';
 import { readAgain, REFUSALS, saveChange } from '../server';
+import { subjectName } from '../subjects';
 import { toneOf } from '../ui';
 import { ActivityDialog, AssessmentsDialog, type ClassHere } from './activity';
 import { Answers } from './answered';
@@ -56,7 +57,7 @@ import { StuckGrades } from './stuck';
 import { tipsFor } from './tips';
 import { Today } from './today';
 import { MainBar, Tabs, useBarsHeight } from './top-bar';
-import { useGrades, type Tell } from './use-grades';
+import { UNSENT, useGrades, type Tell } from './use-grades';
 import { useWayOut } from './way-out';
 import { nextLesson, Week, type Deadline } from './week';
 import './home.css';
@@ -202,6 +203,10 @@ export function HomePortal({
     forget,
     ...marks
   } = useGrades(tell);
+  useEffect(() => {
+    if (saving.kind !== 'saved') return;
+    setTold((now) => (now && Object.values(UNSENT).includes(now.line) ? null : now));
+  }, [saving.kind]);
   const [classId, setClassId] = useState(
     () => (nextLesson(now)?.lesson.group ?? SCHOOL.classes[0]!).id,
   );
@@ -302,13 +307,16 @@ export function HomePortal({
       ...(marks.recoveries[id] ?? []),
     ];
     const found = everyone.find((item) => item.id === who);
+    const own = SCHOOL.classes.find((item) => item.id === id);
+    const typedIn = parts[id]?.find((item) => item.id === what);
+    let about = 'avaliação apagada';
+    if (typedIn) about = `${typedIn.name}, ${typedIn.term}º trimestre`;
+    if (recovery) about = `recuperação do ${recovery}º trimestre`;
     return [
-      SCHOOL.classes.find((item) => item.id === id)?.label ?? 'Outra turma',
+      own ? `${own.label} ${subjectName(own.subject)}` : 'Outra turma',
       // The whole name: two of the class may have the first and the last ones alike.
       found?.name ?? 'aluno que saiu da turma',
-      recovery
-        ? `recuperação do ${recovery}º trimestre`
-        : (parts[id]?.find((item) => item.id === what)?.name ?? 'avaliação apagada'),
+      about,
     ].join(' · ');
   };
   const students = grades[group.id]!;
@@ -514,6 +522,7 @@ export function HomePortal({
             phone={phone}
             saving={savingHere}
             onAsk={() => void marks.askRecoveries(group.id)}
+            onAgain={() => marks.forgetRecoveries(group.id)}
             onSet={(student, term, mark) => marks.setRecovery(group.id, student, term, mark)}
             onHistory={() => openPast(WHOLE_CLASS)}
           />

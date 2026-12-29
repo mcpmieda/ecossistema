@@ -14,6 +14,7 @@ import { useGrades } from '../../src/teachers/home/use-grades';
 import { openSchool, SCHOOL } from '../../src/teachers/school';
 
 const student = (id: string, number: number, name: string) => ({ id, number, name });
+let isAway = false;
 const LIST: ClassRecoveriesV1 = [
   {
     ...student('1001', 1, 'ALANA BARRETO PRADO'),
@@ -33,8 +34,10 @@ const LIST: ClassRecoveriesV1 = [
 const sent: TeachersPortalChangeV1[] = [];
 const answer = vi.fn((): TeachersPortalAnswerV1 | null => null);
 globalThis.fetch = vi.fn(async (address: RequestInfo | URL, options?: RequestInit) => {
-  if (options?.method !== 'POST')
+  if (options?.method !== 'POST') {
+    if (isAway) throw new TypeError('offline');
     return Response.json(String(address).includes('recuperacao=1') ? LIST : []);
+  }
   sent.push(JSON.parse(String(options.body)) as TeachersPortalChangeV1);
   const said = answer();
   if (!said) throw new TypeError('offline');
@@ -43,7 +46,9 @@ globalThis.fetch = vi.fn(async (address: RequestInfo | URL, options?: RequestIni
 
 /** The recoveries of the first class, kept and sent as the portal does. */
 function Page() {
-  const { recoveries, askRecoveries, setRecovery, saving, decide } = useGrades(() => undefined);
+  const { recoveries, askRecoveries, forgetRecoveries, setRecovery, saving, decide } = useGrades(
+    () => undefined,
+  );
   const group = SCHOOL.classes[0]!;
   return (
     <>
@@ -53,6 +58,7 @@ function Page() {
         phone={false}
         saving={<Saving state={saving} />}
         onAsk={() => void askRecoveries(group.id)}
+        onAgain={() => forgetRecoveries(group.id)}
         onSet={(student, term, mark) => setRecovery(group.id, student, term, mark)}
         onHistory={() => undefined}
       />
@@ -86,9 +92,10 @@ const says = (text: string) =>
   );
 
 beforeEach(() => {
+  isAway = false;
   sent.length = 0;
   localStorage.clear();
-  vi.clearAllMocks();
+  answer.mockReset();
 });
 afterEach(cleanup);
 
@@ -122,6 +129,35 @@ it('saves each one as it is left, and shows how the year ends', async () => {
   ]);
   expect(lineOf('Alana Barreto Prado').textContent).toMatch(/66,5.*Passou/u);
   expect(fields('Alana Barreto Prado').map(({ value }) => value)).toEqual(['24,0', '24,5']);
+});
+
+it('asks for them again, by itself or when told to, after they could not be read', async () => {
+  isAway = true;
+  const open = () => render(<Page />);
+  open();
+  await screen.findByText(/não deu para ler a recuperação/u);
+  isAway = false;
+  await act(
+    async () => void fireEvent.click(screen.getByRole('button', { name: 'Tentar de novo' })),
+  );
+  await screen.findByText('Alana Barreto Prado');
+});
+
+it('gives an N/C back when what was typed over it is not a grade', async () => {
+  LIST[0]!.terms[1]!.recovery = 'NC';
+  await open();
+  answer.mockReturnValue({ state: 'saved', recoveries: { students: LIST, conflicts: [] } });
+  const own = () => fields('Alana Barreto Prado')[0]!;
+  expect(own().value).toBe('N/C');
+  fireEvent.focus(own());
+  // The most is 30,0.
+  fireEvent.change(own(), { target: { value: '4' } });
+  await act(async () => void fireEvent.change(own(), { target: { value: '40' } }));
+  await act(async () => void fireEvent.blur(own()));
+  expect(screen.queryByRole('button', { name: 'Marcar N/C' })).toBeNull();
+  await says('Salvo');
+  for (const change of sent) expect(change).not.toMatchObject({ marks: [{ to: 4 }] });
+  LIST[0]!.terms[1]!.recovery = null;
 });
 
 it('asks before a student missed it, and marks what is still blank', async () => {

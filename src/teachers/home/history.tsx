@@ -19,7 +19,7 @@ import {
   type ClassChangeV1,
   type ClassHistoryV1,
 } from '../../../shared/teachers/portal-v1';
-import { initials, type ClassTerm, type SchoolClass } from '../school';
+import { initials, SCHOOL, type ClassTerm, type SchoolClass } from '../school';
 import { subjectName, subjectObjects } from '../subjects';
 import { Face } from '../ui';
 import {
@@ -56,19 +56,25 @@ const isOf = (change: ClassChangeV1, { student, part }: HistoryOf, { parts }: Cl
   return change.kind === 'assessments' && own !== undefined && own.kind !== 'atividade';
 };
 
-/** Its colour as in the table, by what the assessment is worth now; none for one that is gone. */
-function levelOf(mark: WrittenMarkV1, part: string | null, term: ClassTerm): Level {
+/** The colour of a grade as in the table: by what the assessment is worth now, or by the trimester a final
+ * recovery stands for; none for an assessment that is gone. */
+function levelOf(
+  mark: WrittenMarkV1,
+  { part, term: at }: Pick<MarkChange, 'part' | 'term'>,
+  term: ClassTerm,
+): Level {
   if (mark === null) return 'none';
   if (mark === 'NC') return 'below';
-  if (part === null) return mark === 'NF' || mark < term.min ? 'below' : 'passing';
+  if (part === null) {
+    const { min } = SCHOOL.terms.find(({ id }) => id === at)!;
+    return mark === 'NF' || mark < min ? 'below' : 'passing';
+  }
   const own = [...term.parts, term.parallel].find((item) => item?.id === part);
   return own ? levelIn(mark, own, term) : 'none';
 }
 /** A grade in the colours of the table and, when it took the place of another, the one it was. */
-function Became({
-  change: { before, after, part },
-  term,
-}: Readonly<{ change: MarkChange; term: ClassTerm }>) {
+function Became({ change, term }: Readonly<{ change: MarkChange; term: ClassTerm }>) {
+  const { before, after } = change;
   return (
     <span className="tl-grade">
       {before === null ? null : (
@@ -77,7 +83,7 @@ function Became({
           <ArrowRight size={12} aria-label="passou a" />
         </>
       )}
-      <b data-level={levelOf(after, part, term)}>{gradeText(after)}</b>
+      <b data-level={levelOf(after, change, term)}>{gradeText(after)}</b>
     </span>
   );
 }
@@ -314,7 +320,7 @@ function OneGrade({ changes, ...shared }: Shared & Readonly<{ changes: readonly 
   const oldest = changes.at(-1);
   if (!oldest) return <p className="tl-empty">Esta nota ainda não foi lançada.</p>;
   const grade = (mark: WrittenMarkV1) => (
-    <b data-level={levelOf(mark, oldest.part, here.term)}>{gradeText(mark)}</b>
+    <b data-level={levelOf(mark, oldest, here.term)}>{gradeText(mark)}</b>
   );
   const again = (id: string, mark: WrittenMarkV1) => (
     <Back
