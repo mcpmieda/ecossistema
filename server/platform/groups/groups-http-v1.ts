@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import {
+  cargoKeyV1,
   GROUP_DESCRIPTION_MAX_V1,
   GROUP_NAME_MAX_V1,
   GROUP_RULE_CARGO_MAX_V1,
@@ -32,7 +33,7 @@ import {
   type ContextV1,
 } from './groups-context-v1';
 import { canDeleteGroupsV1, startGroupDeleteV1 } from './groups-delete-v1';
-import { cargoKeyV1, sameIdV1 } from './group-rules-graph-v1';
+import { sameIdV1 } from './group-rules-graph-v1';
 import { deleteRuleV1, listRulesV1, rulesPortV1, saveRuleV1 } from './group-rules-v1';
 import { GraphError, graphFailureLogV1 } from '../../graph/client';
 import { mailNicknameV1, type GroupsGraphPortV1 } from './groups-graph-v1';
@@ -299,7 +300,7 @@ async function addMemberV1(
   return { contractVersion: 1, state: 'ok', operation: 'add-member', result, person };
 }
 
-async function removeMemberV1(
+export async function removeMemberV1(
   context: ContextV1,
   input: { groupId: string; personId: string },
 ): Promise<GroupsResponseV1> {

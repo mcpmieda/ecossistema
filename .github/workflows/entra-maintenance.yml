@@ -21,6 +21,7 @@ on:
         options:
           - web
           - graph
+          - contas
       slot:
         description: A/B slot (rotate must select the currently inactive slot)
         required: true
@@ -106,6 +107,8 @@ jobs:
           ENTRA_MAINTENANCE_CLIENT_ID: ${{ vars.ENTRA_MAINTENANCE_CLIENT_ID }}
           WEB_APPLICATION_OBJECT_ID: ${{ vars.WEB_APPLICATION_OBJECT_ID }}
           GRAPH_APPLICATION_OBJECT_ID: ${{ vars.GRAPH_APPLICATION_OBJECT_ID }}
+          # Empty until the Contas app exists (docs/infra/CONTAS.md).
+          CONTAS_APPLICATION_OBJECT_ID: ${{ vars.CONTAS_APPLICATION_OBJECT_ID }}
         run: |
           set -euo pipefail
           token="$(cat "$RUNNER_TEMP/graph-access-token")"
@@ -119,9 +122,8 @@ jobs:
           jq -e '
             .status == "ready" and
             .identity.applicationPermissions == ["Application.ReadWrite.OwnedBy"] and
-            (.identity.ownedApplicationObjectIds | length) == 2 and
-            (.targets.web.keyCredentials | length) > 0 and
-            (.targets.graph.keyCredentials | length) > 0
+            (.identity.ownedApplicationObjectIds | length) == (.targets | length) and
+            all(.targets[]; (.keyCredentials | length) > 0)
           ' "$output" >/dev/null
           {
             echo "### Entra Maintenance dry-run"
@@ -137,6 +139,11 @@ jobs:
                 ", password credentials: " + (.targets.graph.passwordCredentialCount | tostring) +
                 ", preservation material readable: " +
                 (if .targets.graph.allCertificateMaterialReadable then "yes" else "no" end),
+              (.targets.contas // empty |
+                "- Contas certificates: " + ((.keyCredentials | length) | tostring) +
+                ", password credentials: " + (.passwordCredentialCount | tostring) +
+                ", preservation material readable: " +
+                (if .allCertificateMaterialReadable then "yes" else "no" end)),
               "- Result: ready; no Entra mutation executed"
             ' "$output"
           } >> "$GITHUB_STEP_SUMMARY"
@@ -183,7 +190,7 @@ jobs:
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
           [[ "$ACTION" == "rotate" || "$ACTION" == "finalize" || "$ACTION" == "repair-orphan" ]]
-          [[ "$TARGET" == "web" || "$TARGET" == "graph" ]]
+          [[ "$TARGET" == "web" || "$TARGET" == "graph" || "$TARGET" == "contas" ]]
           [[ "$SLOT" == "A" || "$SLOT" == "B" ]]
           test -n "$CLOUDFLARE_ACCOUNT_ID"
           if [ "$ACTION" = "rotate" ]; then test -n "$CLOUDFLARE_API_TOKEN"; fi
@@ -226,6 +233,8 @@ jobs:
           ENTRA_MAINTENANCE_CLIENT_ID: ${{ vars.ENTRA_MAINTENANCE_CLIENT_ID }}
           WEB_APPLICATION_OBJECT_ID: ${{ vars.WEB_APPLICATION_OBJECT_ID }}
           GRAPH_APPLICATION_OBJECT_ID: ${{ vars.GRAPH_APPLICATION_OBJECT_ID }}
+          # Empty until the Contas app exists (docs/infra/CONTAS.md).
+          CONTAS_APPLICATION_OBJECT_ID: ${{ vars.CONTAS_APPLICATION_OBJECT_ID }}
         run: |
           set -euo pipefail
           token="$(cat "$RUNNER_TEMP/graph-access-token")"
@@ -235,12 +244,13 @@ jobs:
           jq -e '
             .status == "ready" and
             .identity.applicationPermissions == ["Application.ReadWrite.OwnedBy"] and
-            (.identity.ownedApplicationObjectIds | length) == 2 and
-            .targets.web.allCertificateMaterialReadable == true and
-            .targets.graph.allCertificateMaterialReadable == true and
-            .targets.web.passwordCredentialCount == 0 and
-            .targets.graph.passwordCredentialCount == 0
+            (.identity.ownedApplicationObjectIds | length) == (.targets | length) and
+            all(.targets[]; .allCertificateMaterialReadable and .passwordCredentialCount == 0)
           ' "$output" >/dev/null
+          jq -e --arg target "$TARGET" '.targets | has($target)' "$output" >/dev/null || {
+            echo "::error::The selected target does not exist yet; see docs/infra/CONTAS.md."
+            exit 1
+          }
           if [ "$ACTION" = "rotate" ]; then
             jq -e --arg target "$TARGET" '(.targets[$target].keyCredentials | length) == 2' "$output" >/dev/null || {
               echo "::error::Rotation target is not in the expected two-certificate steady state."
@@ -265,9 +275,16 @@ jobs:
           SLOT: ${{ inputs.slot }}
           WEB_APPLICATION_OBJECT_ID: ${{ vars.WEB_APPLICATION_OBJECT_ID }}
           GRAPH_APPLICATION_OBJECT_ID: ${{ vars.GRAPH_APPLICATION_OBJECT_ID }}
+          CONTAS_APPLICATION_OBJECT_ID: ${{ vars.CONTAS_APPLICATION_OBJECT_ID }}
         run: |
           set -euo pipefail
-          if [ "$TARGET" = "web" ]; then
+          if [ "$TARGET" = "contas" ]; then
+            # Its client id is the one of the application just read by its exact object id.
+            client_id="$(jq -er '.targets.contas.appId' "$RUNNER_TEMP/entra-maintenance-plan.json")"
+            echo "object_id=$CONTAS_APPLICATION_OBJECT_ID" >> "$GITHUB_OUTPUT"
+            echo "client_id=$client_id" >> "$GITHUB_OUTPUT"
+            echo "secret_name=CONTAS_CREDENTIAL_$SLOT" >> "$GITHUB_OUTPUT"
+          elif [ "$TARGET" = "web" ]; then
             echo "object_id=$WEB_APPLICATION_OBJECT_ID" >> "$GITHUB_OUTPUT"
             echo "client_id=78185e20-c824-4acc-9ccd-41b9f7509a6f" >> "$GITHUB_OUTPUT"
             echo "secret_name=WEB_CREDENTIAL_$SLOT" >> "$GITHUB_OUTPUT"
@@ -422,6 +439,8 @@ jobs:
           ENTRA_MAINTENANCE_CLIENT_ID: ${{ vars.ENTRA_MAINTENANCE_CLIENT_ID }}
           WEB_APPLICATION_OBJECT_ID: ${{ vars.WEB_APPLICATION_OBJECT_ID }}
           GRAPH_APPLICATION_OBJECT_ID: ${{ vars.GRAPH_APPLICATION_OBJECT_ID }}
+          # Empty until the Contas app exists (docs/infra/CONTAS.md).
+          CONTAS_APPLICATION_OBJECT_ID: ${{ vars.CONTAS_APPLICATION_OBJECT_ID }}
         run: |
           set -euo pipefail
           token="$(cat "$RUNNER_TEMP/graph-access-token")"

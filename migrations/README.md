@@ -94,6 +94,7 @@ Acessos por área, grupos do Microsoft 365, histórico de mudanças e regras por
 no schema `admin_access`. Cada arquivo foi aplicado uma vez, na ordem, com autorização do responsável:
 `0001` acessos por área, `0002` grupos criados pelo Centro e histórico, `0003` exclusão de grupo,
 `0004` regras por cargo no histórico e `0005` acesso pela pessoa (oid) com histórico próprio.
+`0008` é o histórico das contas (#1744): **ainda não aplicada**; aplicar antes do deploy de Contas.
 As tabelas são do `gradebook_app`, com RLS e sem acesso de `anon`, `authenticated`, `service_role`
 ou `student_portal_app`; os históricos aceitam só leitura e inclusão.
 

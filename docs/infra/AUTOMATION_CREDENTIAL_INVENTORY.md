@@ -21,6 +21,7 @@ This file records names, consumers and authority boundaries only. It must never 
 | `ENTRA_MAINTENANCE_CLIENT_ID` | `.github/workflows/entra-maintenance.yml` | OIDC Maintenance identity. |
 | `WEB_APPLICATION_OBJECT_ID` | Entra Operations and Maintenance | Exact Web Application object target. |
 | `GRAPH_APPLICATION_OBJECT_ID` | Entra Operations and Maintenance | Exact Graph Backend Application object target. |
+| `CONTAS_APPLICATION_OBJECT_ID` | Entra Operations and Maintenance | Exact Contas Application object target. **Not created yet**: absent until the app exists (`CONTAS.md`). |
 | `ENTRA_SHAREPOINT_AUDIT_ENABLED` | Entra Operations | Enables selected-site read + negative isolation proof. |
 
 ## Items retired or approved for removal
@@ -45,10 +46,11 @@ Cloudflare Pages production keeps the private A/B credential envelopes:
 - `WEB_CREDENTIAL_B`
 - `GRAPH_CREDENTIAL_A`
 - `GRAPH_CREDENTIAL_B`
+- `CONTAS_CREDENTIAL_A` and `CONTAS_CREDENTIAL_B`, with the app's client id in `CONTAS_CLIENT_ID` (**not created yet**; setup in `CONTAS.md`). Only `server/platform/accounts` reads them, and they never go to a Worker: a leak of the Graph Backend key does not reach the accounts. A value that is absent or malformed turns the module off and nothing else.
 
 The Worker `notas-onedrive-sync` (leitura das planilhas de notas no OneDrive) uses the same Graph application and keeps its own copy of `GRAPH_CREDENTIAL_A` / `GRAPH_CREDENTIAL_B`. `entra-maintenance.yml` writes the rotated Graph slot to Pages and then to this Worker; the Worker itself is published only by `deploy-cloudflare-pages.yml`. Its other secret, `NOTAS_SYNC_CLIENT_STATE`, is a random value set once on the Worker. The admin centre reaches it only through the Pages binding `NOTAS_SYNC_SERVICE`. `NOTAS_SYNC_READ_TOKEN` is a random value (at least 32 characters) set once on the Worker: the coordinator sends it as a Bearer token to the Worker's own `POST /ler`, so the read runs under the region placement next to the database. The same secret guards `POST /portal-agendado`, through which this Worker's cron runs the Student Portal's minute of work next to the database (binding `PORTAL_SCHEDULER`). Without it the work runs where it is started, as before.
 
-The matching public certificates are stored on the two Entra Application objects. Runtime selection prefers the newest valid `createdAt` value and can fall back only to the opposite A/B slot. There is no legacy single-certificate fallback.
+The matching public certificates are stored on the Entra Application objects. Runtime selection prefers the newest valid `createdAt` value and can fall back only to the opposite A/B slot. There is no legacy single-certificate fallback.
 
 ## Authority matrix
 
@@ -68,11 +70,18 @@ The matching public certificates are stored on the two Entra Application objects
 - SharePoint: `Sites.Selected` with Read only on the productive site; isolation probe must remain denied.
 - Read-only proof: run `35445150123`; later Operations audits remained green, including `35449745807`, `35450722643`, `35452195043`.
 
+### Entra Contas (#1744, not created yet)
+
+- Authentication: A/B certificates, only in Cloudflare Pages; no client secret.
+- Microsoft Graph application permissions: the eight of `CONTAS.md` and no other, checked daily by Operations. Never `UserAuthenticationMethod.ReadWrite.All`, `UserAuthMethod-TAP.*` or `Policy.ReadWrite.AuthenticationMethod`.
+- Directory role: User Administrator, on this app only; Microsoft asks for it to change a password.
+- With this key one can create, delete and change the password of any account without a privileged role: the server only lets the Secretaria use it, and never on an account with a directory role.
+
 ### Entra Maintenance
 
 - Authentication: GitHub OIDC in environment `maintenance`; no client secret.
 - Microsoft Graph application permission: only `Application.ReadWrite.OwnedBy`.
-- Ownership scope: only the official Web and Graph Backend Application objects.
+- Ownership scope: only the official Web and Graph Backend Application objects, and Contas once it exists.
 - Web A rotation: Maintenance `35452436869`, deploy `35452473324`, finalize `35452614518`.
 - Graph B rotation: Maintenance `35452726038`, deploy `35452761978`, finalize `35452975216`.
 - Recovery proof: orphan repair `35452309279`.

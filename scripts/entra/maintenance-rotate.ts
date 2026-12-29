@@ -2,11 +2,17 @@ import { Buffer } from 'node:buffer';
 import { readFileSync } from 'node:fs';
 import process from 'node:process';
 import { pathToFileURL } from 'node:url';
-import { ENTRA_TARGETS_V1, ENTRA_UUID_V1 as UUID, graphGetJsonV1 } from './graph-read-url-v1.ts';
+import {
+  ENTRA_TARGETS_V1,
+  ENTRA_UUID_V1 as UUID,
+  graphGetJsonV1,
+  isEntraTargetV1,
+  type EntraTargetV1,
+} from './graph-read-url-v1.ts';
 
 const GRAPH_BASE = 'https://graph.microsoft.com/v1.0';
 
-export type MaintenanceRotationTarget = 'web' | 'graph';
+export type MaintenanceRotationTarget = EntraTargetV1;
 export type MaintenanceRotationSlot = 'A' | 'B';
 
 type GraphFetcher = typeof fetch;
@@ -64,8 +70,8 @@ function requiredUuid(value: string, stage: string): string {
 }
 
 function requiredTarget(value: string): MaintenanceRotationTarget {
-  if (value !== 'web' && value !== 'graph') throw new MaintenanceRotationError('invalid-target');
-  return value;
+  if (!Object.hasOwn(ENTRA_TARGETS_V1, value)) throw new MaintenanceRotationError('invalid-target');
+  return value as MaintenanceRotationTarget;
 }
 
 function requiredSlot(value: string): MaintenanceRotationSlot {
@@ -160,12 +166,7 @@ async function readTarget(
     `/applications/${encodeURIComponent(objectId)}?$select=${encodeURIComponent(select)}`,
     `${target}-application`,
   );
-  const expected = ENTRA_TARGETS_V1[target];
-  if (
-    application.id !== objectId ||
-    application.appId !== expected.appId ||
-    application.displayName !== expected.displayName
-  ) {
+  if (application.id !== objectId || !application.appId || !isEntraTargetV1(target, application)) {
     throw new MaintenanceRotationError(`${target}-application-mismatch`);
   }
   if ((application.passwordCredentials ?? []).length !== 0) {

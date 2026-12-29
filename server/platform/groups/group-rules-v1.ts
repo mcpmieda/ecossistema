@@ -1,13 +1,12 @@
-import type { GroupRuleActionV1, GroupsResponseV1 } from '../../../shared/platform-groups-v1';
+import {
+  cargoKeyV1,
+  type GroupRuleActionV1,
+  type GroupsResponseV1,
+} from '../../../shared/platform-groups-v1';
 import type { RuntimeEnv } from '../../env';
 import { GroupsRefusalV1, recordV1, roleGroupsV1, type ContextV1 } from './groups-context-v1';
 import { RuleLockUnreachableV1 } from './groups-store-v1';
-import {
-  cargoKeyV1,
-  groupRulesGraphPortV1,
-  sameIdV1,
-  type GroupRulesPortV1,
-} from './group-rules-graph-v1';
+import { groupRulesGraphPortV1, sameIdV1, type GroupRulesPortV1 } from './group-rules-graph-v1';
 
 /** The rules of the flow "Grupos por Cargo", edited from Configurações › Grupos (#1513). */
 let rulesOverrideV1: GroupRulesPortV1 | null | undefined;

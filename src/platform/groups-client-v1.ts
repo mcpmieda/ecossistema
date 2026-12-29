@@ -1,10 +1,10 @@
 import {
-  GROUPS_FAILURE_STATES_V1,
   GROUPS_PATH_V1,
   type GroupsFailureStateV1,
   type GroupsRequestV1,
   type GroupsResponseV1,
 } from '../../shared/platform-groups-v1';
+import { callPlatformV1, knownRefusalV1 } from './platform-call-v1';
 
 type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
 export type GroupsCallV1 = DistributiveOmit<GroupsRequestV1, 'contractVersion'>;
@@ -13,7 +13,6 @@ type AnswerOf<O extends GroupsResponseV1['operation']> = Extract<
   { operation: O }
 >;
 
-/** `session-ended`: the Centro's sign-in ended (401), so only signing in again helps. */
 export type GroupsClientStateV1 = GroupsFailureStateV1 | 'session-ended';
 
 export class GroupsClientErrorV1 extends Error {
@@ -22,36 +21,15 @@ export class GroupsClientErrorV1 extends Error {
   }
 }
 
-const knownStateV1 = (state: unknown): GroupsFailureStateV1 =>
-  (GROUPS_FAILURE_STATES_V1 as readonly unknown[]).includes(state)
-    ? (state as GroupsFailureStateV1)
-    : 'unavailable';
-
 /** Configurações › Grupos: one call to the groups API (#1513). */
 export async function requestGroupsV1<C extends GroupsCallV1>(
   call: C,
   signal?: AbortSignal,
 ): Promise<AnswerOf<C['operation']>> {
-  let response: Response;
-  try {
-    response = await fetch(GROUPS_PATH_V1, {
-      method: 'POST',
-      credentials: 'same-origin',
-      cache: 'no-store',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ contractVersion: 1, ...call }),
-      signal,
-    });
-  } catch (error) {
-    if (error instanceof DOMException && error.name === 'AbortError') throw error;
-    throw new GroupsClientErrorV1('unavailable');
-  }
-  if (response.status === 401) throw new GroupsClientErrorV1('session-ended');
-  const body = (await response.json().catch(() => null)) as
-    (GroupsResponseV1 & { state: string }) | { state?: unknown } | null;
-  if (!response.ok || body?.state !== 'ok')
-    throw new GroupsClientErrorV1(knownStateV1(body?.state));
-  return body as AnswerOf<C['operation']>;
+  const answer = await callPlatformV1(GROUPS_PATH_V1, call, signal);
+  if (!answer.ok)
+    throw new GroupsClientErrorV1(knownRefusalV1(GROUPS_FAILURE_TEXT_V1, answer.state));
+  return answer.body as AnswerOf<C['operation']>;
 }
 
 const GROUPS_FAILURE_TEXT_V1: Record<GroupsClientStateV1, string> = {

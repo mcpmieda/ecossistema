@@ -21,11 +21,16 @@ const LibraryPage = preloadedSectionV1(() =>
 const TeachersPage = preloadedSectionV1(() =>
   import('../features/teachers/teachers-page').then((module) => module.TeachersPage),
 );
+// Not in what everybody waits for when the Centro opens: only the Secretaria reaches Contas.
+const AccountsSettingV1 = preloadedSectionV1(() =>
+  import('./accounts-setting-v1').then((module) => module.AccountsSettingV1),
+);
 const ROUTE_PAGES_V1 = [
   [StudentPortalAdminPage, 'area.painel-do-aluno'],
   [SystemHealthPage, 'area.saude'],
   [LibraryPage, 'area.biblioteca'],
   [TeachersPage, 'gradebook.persistence.admin'],
+  [AccountsSettingV1, 'platform.accounts.manage'],
 ] as const;
 // The page in the address is needed as soon as the session is confirmed: ask for it at once,
 // while the session is still being checked.
@@ -35,6 +40,7 @@ if (typeof window !== 'undefined') {
   if (opened === 'operacao') SystemHealthPage.preload();
   if (opened === 'biblioteca') LibraryPage.preload();
   if (opened === 'professores') TeachersPage.preload();
+  if (opened === 'configuracoes') AccountsSettingV1.preload();
 }
 import { formatDate, PageHeader } from './presentation';
 import { AccessGrantsSettingV1 } from './access-grants-setting-v1';
@@ -246,13 +252,23 @@ function SettingsPage() {
     <>
       <PageHeader
         title="Configurações"
-        description="Ano letivo, duração da sessão, cabeçalho dos documentos, acessos e grupos do Centro."
+        description="Ano letivo, duração da sessão, cabeçalho dos documentos, acessos, contas e grupos do Centro."
       />
 
       <SchoolYearsSettingV1 />
       <SessionDurationSetting />
       <SchoolLetterheadSettingV1 />
       <AccessGrantsSettingV1 />
+      <Suspense
+        // As tall as Contas, so Grupos below stays where it is.
+        fallback={
+          <Card className="mt-5 min-h-[56.25rem] sm:min-h-[49.75rem]" aria-busy>
+            {null}
+          </Card>
+        }
+      >
+        <AccountsSettingV1 />
+      </Suspense>
       <GroupsSettingV1 />
       <GroupRulesSettingV1 />
     </>

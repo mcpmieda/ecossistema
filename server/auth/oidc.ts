@@ -23,6 +23,8 @@ const claimsSchema = z.object({
   preferred_username: z.string().optional(),
   groups: z.array(z.string().uuid()).default([]),
   _claim_names: z.record(z.string(), z.string()).optional(),
+  /** When the person last proved who they are: an optional claim, turned on in the Web app. */
+  auth_time: z.number().optional(),
 });
 export type IdClaims = z.infer<typeof claimsSchema>;
 
@@ -58,15 +60,16 @@ export async function newAuthTransaction(
 }
 
 /**
- * The Microsoft sign-in. `scope` and `loginHint` serve a one-time delegated action (deleting a group,
- * #1513), which asks for that permission for the person already signed in instead of choosing an
- * account.
+ * The Microsoft sign-in. `scope` and `loginHint` serve a new sign-in of the person already in the
+ * Centro (new-sign-in-v1), instead of choosing an account; `prompt: 'login'` asks for the password
+ * even with a Microsoft session open in the browser.
  */
 export function authorizationUrl(
   env: RuntimeEnv,
   transaction: AuthTransaction & { challenge: string },
-  options: { scope?: string; loginHint?: string } = {},
+  options: { scope?: string; loginHint?: string; prompt?: 'login' } = {},
 ): string {
+  const prompt = options.prompt ?? (options.loginHint ? null : 'select_account');
   const url = new URL(`https://login.microsoftonline.com/${env.TENANT_ID}/oauth2/v2.0/authorize`);
   url.search = new URLSearchParams({
     client_id: env.WEB_CLIENT_ID,
@@ -78,7 +81,8 @@ export function authorizationUrl(
     nonce: transaction.nonce,
     code_challenge: transaction.challenge,
     code_challenge_method: 'S256',
-    ...(options.loginHint ? { login_hint: options.loginHint } : { prompt: 'select_account' }),
+    ...(options.loginHint ? { login_hint: options.loginHint } : {}),
+    ...(prompt ? { prompt } : {}),
   }).toString();
   return url.toString();
 }

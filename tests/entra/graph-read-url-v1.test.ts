@@ -44,6 +44,7 @@ describe('Entra Graph read destination boundary', () => {
     '/servicePrincipals?$top=2',
     `/servicePrincipals/${PRINCIPAL}/appRoleAssignments?$top=100`,
     `/servicePrincipals/${PRINCIPAL}/ownedObjects?$select=id`,
+    `/servicePrincipals/${PRINCIPAL}/memberOf`,
     `/sites/${SITE}?$select=id`,
     `/sites/${SITE}/lists?$select=id&$top=20`,
   ])('preserves a permitted read: %s', (path) => {

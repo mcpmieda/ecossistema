@@ -99,6 +99,31 @@ function portV1(env: RuntimeEnv): SessionDirectoryPortV1 | null {
   return env.GRAPH_CREDENTIAL_A || env.GRAPH_CREDENTIAL_B ? graphDirectoryV1(env) : null;
 }
 
+/** The account still open, its sessions not revoked since this one began, and these roles kept. */
+const standsV1 = (
+  person: DirectoryPersonV1 | null,
+  session: DirectorySessionV1,
+  roles: readonly Role[],
+) =>
+  person !== null &&
+  person.enabled &&
+  person.sessionsValidFrom <= session.authenticatedAt &&
+  roles.every((role) => person.roles.includes(role));
+
+/**
+ * Entra's answer now, whatever the session's age or the last answer kept, for what cannot wait for
+ * the next check (changing an account, #1744). A failed read is thrown, and without a directory to
+ * ask nobody passes: the caller refuses.
+ */
+export async function standsInRoleNowV1(
+  env: RuntimeEnv,
+  session: DirectorySessionV1,
+  role: Role,
+): Promise<boolean> {
+  const port = portV1(env);
+  return port !== null && standsV1(await port.person(session.oid), session, [role]);
+}
+
 const cacheV1 = createSharedReadCacheV1<boolean>(PENDING_SHARE_MS_V1);
 
 /** Whether Entra still vouches for this session (always, in its first hours). A failed read lets
@@ -116,15 +141,7 @@ export async function isVouchedByDirectoryV1(
   return cacheV1.read(
     key,
     now,
-    async () => {
-      const person = await port.person(session.oid);
-      return (
-        person !== null &&
-        person.enabled &&
-        person.sessionsValidFrom <= startedAt &&
-        session.roles.every((role) => person.roles.includes(role))
-      );
-    },
+    async () => standsV1(await port.person(session.oid), session, session.roles),
     (outcome) => {
       if ('value' in outcome)
         return { value: outcome.value, until: Date.now() + DIRECTORY_RECHECK_MS_V1 };

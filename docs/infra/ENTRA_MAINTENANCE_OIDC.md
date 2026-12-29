@@ -2,7 +2,7 @@
 
 ## Objetivo
 
-A identidade **Ecossistema Maintenance - GitHub OIDC** é separada de Operations e existe somente para manutenção delimitada dos dois App Registrations técnicos do Ecossistema.
+A identidade **Ecossistema Maintenance - GitHub OIDC** é separada de Operations e existe somente para manutenção delimitada dos App Registrations técnicos do Ecossistema: Web, Graph Backend e, quando existir, Contas ([`CONTAS.md`](CONTAS.md)).
 
 A fase A é um **dry-run sem mutação**. Ela não cria, altera ou remove certificados, owners, permissões ou applications.
 
@@ -29,7 +29,9 @@ O service principal Maintenance deve ser owner **somente** destes application ob
 - Web: `0fcc9402-26bb-4c9d-9ccd-eb4f625cf278`;
 - Graph: `2d04bd2b-3ef5-4ac6-bd2e-11885a5b3401`.
 
-O dry-run consulta `ownedObjects` e exige exatamente esses dois IDs. Ownership ausente ou adicional é erro.
+- Contas (#1744), só depois de criado: o ID da variável `CONTAS_APPLICATION_OBJECT_ID` ([`CONTAS.md`](CONTAS.md)).
+
+O dry-run consulta `ownedObjects` e exige exatamente esses IDs: dois sem a variável, três com ela. Ownership ausente ou adicional é erro.
 
 ## GitHub OIDC
 
@@ -106,7 +108,7 @@ O workflow manual passou a oferecer três operações no environment `maintenanc
 
 Invariantes do apply:
 
-1. somente os Application Objects Web e Graph oficiais podem ser alvo;
+1. somente os Application Objects oficiais (Web, Graph e, quando existir, Contas) podem ser alvo;
 2. `rotate` exige exatamente dois certificados atuais, um A e um B, sem client secret;
 3. o slot solicitado precisa ser o inativo segundo `startDateTime`; tentar girar o slot ativo falha fechado;
 4. todo certificado atual precisa ter material público legível antes do PATCH;
@@ -137,7 +139,7 @@ O reparo falha fechado e só remove o certificado mais novo do slot selecionado 
 - o candidato mais novo tem menos de 24 horas;
 - não existe marcador `entra-pages-secret-written-<alvo>-<slot>` (artefato que a rotação publica logo depois de gravar o secret Pages) criado após esse candidato;
 - não existe deploy manual de produção concluído com sucesso após a criação desse candidato;
-- a identidade Maintenance continua restrita aos dois Application Objects oficiais e a `Application.ReadWrite.OwnedBy`.
+- a identidade Maintenance continua restrita aos Application Objects oficiais e a `Application.ReadWrite.OwnedBy`.
 
 Depois da remoção, o workflow relê o Entra e exige retorno a exatamente 2 certificados sem password credentials. O reparo não altera secret Pages e não executa deploy.
 

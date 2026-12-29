@@ -22,6 +22,7 @@ Aqui fica só o que vale para tudo. Antes de mexer numa área, leia também o gu
 | Fotos: envio e armazenamento | [`docs/student-photos/README.md`](docs/student-photos/README.md) |
 | Biblioteca | [`docs/biblioteca/ESPECIFICACAO.md`](docs/biblioteca/ESPECIFICACAO.md) |
 | Migrations | [`migrations/README.md`](migrations/README.md) e o README do módulo |
+| Contas do Microsoft 365 (Configurações › Contas) e app Contas do Entra | [`docs/infra/CONTAS.md`](docs/infra/CONTAS.md) |
 | Cópia de segurança | [`docs/infra/BACKUP.md`](docs/infra/BACKUP.md) |
 | Diagnóstico da Cloudflare, somente leitura (`/cloudflare`, `/cloudflare portal`) | [`docs/infra/CLOUDFLARE_OPERATOR.md`](docs/infra/CLOUDFLARE_OPERATOR.md) |
 
