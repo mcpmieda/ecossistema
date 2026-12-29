@@ -262,13 +262,14 @@ export function AccountFormV1({
               </TextField>
               {account?.licensed ? null : (
                 <Select
+                  fullWidth
                   selectedKey={licence}
                   onSelectionChange={(key) =>
                     setChosenLicence(ACCOUNT_LICENCES_V1.find((known) => known === key) ?? 'none')
                   }
                 >
                   <Label>Licença</Label>
-                  <Select.Trigger className="min-h-11 w-full">
+                  <Select.Trigger>
                     <Select.Value />
                     <Select.Indicator />
                   </Select.Trigger>

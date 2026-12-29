@@ -10,13 +10,13 @@ import {
 import { callPlatformV1, knownRefusalV1 } from './platform-call-v1';
 
 type CallOfV1<T> = T extends unknown ? Omit<T, 'contractVersion'> : never;
-export type AccountsCallV1 = CallOfV1<AccountsRequestV1>;
+type AccountsCallV1 = CallOfV1<AccountsRequestV1>;
 type AnswerOfV1<O> = Extract<
   AccountsResponseV1,
   | { operation: O }
   | (O extends 'set-enabled' | 'end-sessions' | 'delete' ? { operation: never } : never)
 >;
-export type AccountsClientStateV1 = AccountsFailureStateV1 | 'session-ended';
+type AccountsClientStateV1 = AccountsFailureStateV1 | 'session-ended';
 
 export class AccountsClientErrorV1 extends Error {
   constructor(readonly state: AccountsClientStateV1) {

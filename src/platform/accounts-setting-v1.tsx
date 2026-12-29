@@ -441,7 +441,7 @@ function AccountListV1({
           selectedKey={title}
           onSelectionChange={(key) => setTitle(String(key ?? ALL_TITLES_V1))}
         >
-          <Select.Trigger className="min-h-11 w-full">
+          <Select.Trigger className="min-h-11 w-full items-center">
             <Select.Value />
             <Select.Indicator />
           </Select.Trigger>

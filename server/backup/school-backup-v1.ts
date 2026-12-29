@@ -82,8 +82,8 @@ export const attendanceBackupV1 = (
     yield* tableFilesV1([ownTablesV1(db, "n.nspname='attendance'")], 'attendance.batch_v2');
   });
 
-/** Without what is not the school's to keep for years, the trail of who changed each access (it has its
- * own term); without a photo being saved at the moment; the Portal gives its own table of the photos. */
+/** Without what is not the school's to keep for years, the trail of who changed each access or account
+ * (it has its own term); without a photo being saved at the moment; the Portal gives its own table of the photos. */
 const SCHOOL_TABLES_V1 = `n.nspname IN ('gradebook','library','admin_preferences')
   OR n.nspname='admin_access'
     AND c.relname NOT IN ('account_change_v1','area_grant_change_v1','group_change_v1')

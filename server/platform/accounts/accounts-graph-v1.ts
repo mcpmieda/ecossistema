@@ -22,7 +22,7 @@ export type EntraAccountV1 = {
 /** What an account belongs to (ids in lower case), and whether any of it is a directory role. */
 export type AccountPlacesV1 = { ids: ReadonlySet<string>; admin: boolean };
 export type EntraMethodV1 = AccountMethodV1 & { id: string };
-export type NewAccountV1 = {
+type NewAccountV1 = {
   name: string;
   email: string;
   jobTitle: string | null;
