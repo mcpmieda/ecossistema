@@ -280,8 +280,13 @@ export async function mountSchool(
   const packed = await fetch(url, { signal: gone });
   if (!packed.ok || !packed.body) throw new Error('The school did not come');
   const open = packed.body.pipeThrough(new DecompressionStream('gzip'));
-  const model = (await new GLTFLoader().parseAsync(await new Response(open).arrayBuffer(), ''))
-    .scene;
+  const loader = new GLTFLoader().register((parser) => {
+    // Its pictures come in the file. By default they are fetched from it as blobs, which the site's CSP
+    // refuses (connect-src): a page's own image may show them.
+    Object.assign(parser, { textureLoader: new TextureLoader() });
+    return { name: 'pictures' };
+  });
+  const model = (await loader.parseAsync(await new Response(open).arrayBuffer(), '')).scene;
   // One canvas has one renderer: a second one, even idle, would leave the first drawing wrong.
   gone.throwIfAborted();
   const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true });

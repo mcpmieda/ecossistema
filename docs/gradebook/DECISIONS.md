@@ -3565,3 +3565,77 @@ servidor de antes teria a grade recusada, sem parar a frequência: publica-se pr
 
 **Contratos alterados (BN-DEC-051):** `frequency-v2`, em `schedule-collect`, ganha `teachers` por turma, opcional.
 **Migration:** `attendance/0041`, a aplicar ANTES do deploy.
+
+## BN-DEC-150 - De 2027 em diante, o professor lança as notas no Portal do Professor
+
+**Data:** 29/12/2026. **Origem:** responsável, aprovando as oito regras propostas para a etapa 5 (#1796) e os pedidos do
+mesmo dia, na PR #1797.
+
+**Decisão.**
+
+- O professor lança num site só dele (`/professores`), direto nas tabelas do Banco. O que ele grava aparece no
+  Desempenho, na Ficha, no Conselho, no Boletim e, publicado, no Portal do Aluno.
+- O cálculo do sistema é o oficial nesses anos. As planilhas deixam de valer neles, sem desligar as funções delas: o
+  importador recusa o ano do portal, e 2026 continua como está.
+- **Histórico:** cada nota guarda quem mudou, quando e como era. A mesma nota mudada por duas pessoas nunca é trocada
+  em silêncio: o aviso diz o nome, o que fez e por quê.
+- **Prazo:** cada trimestre fecha no dia marcado no Painel dos Professores. A Secretaria libera a correção de uma matéria
+  de uma turma até uma data, e também lança no lugar do professor.
+- **Em branco não é "Não fez":** só vira se o professor marcar.
+- O professor cria as próprias atividades, com nome, valor e período (uma data só vale como o dia), em várias turmas de
+  uma vez. O saldo de pontos só aparece nessa janela. As atividades que a escola deixa prontas são opcionais.
+- **Quem entra:** a conta do grupo PROFESSORES com o acesso ligado no Painel; as turmas e matérias vêm do Smecel
+  (BN-DEC-149). A foto do professor é a da conta Microsoft dele.
+
+**Substitui,** só nos anos lançados no portal: BN-DEC-025 (a configuração docente vem da planilha), BN-DEC-038 (a planilha é
+a fotografia atual) e BN-DEC-039 (sem histórico de nota).
+
+**Migrations:** `gradebook-simplified/0038` e `0039`, `student-portal/0059` a `0061`, a aplicar ANTES do deploy.
+
+## BN-DEC-151 - Os valores das notas são de cada ano e mudam em Configurações
+
+**Data:** 29/12/2026. **Origem:** responsável: "os valores de notas não podem mais estar em código, em nenhum lugar".
+
+**Decisão.** O que o ano vale, o mínimo que aprova, cada trimestre, o qualitativo (as atividades) e o quantitativo (as
+duas avaliações) são do ano, em Banco de Notas › Configurações. O ano novo nasce com os do anterior. A tela recusa valor
+que não soma ou fora da realidade, e valor abaixo de nota já lançada. Os anos de planilha mostram os seus, sem mudar.
+
+- **Chave das avaliações,** ligada em todo ano: a escola define quanto vale cada uma das duas. Desligada, cada professor
+  define nas suas turmas, sempre somando o quantitativo.
+- **Paralela:** vale o quantitativo inteiro. A recuperação final entra no lugar do trimestre e vale o trimestre inteiro.
+- "Simulado" é só o nome da 2ª avaliação.
+
+Regras técnicas em [CONTRACTS.md](CONTRACTS.md), "Valores das notas por ano letivo".
+
+## BN-DEC-152 - "Em curso" até o trimestre fechar
+
+**Data:** 29/12/2026. **Origem:** responsável: "sim, no primeiro e segundo. No terceiro, começa a valer os resultados finais
+já na primeira nota da turma".
+
+**Decisão,** nos anos lançados no portal: o 1º e o 2º trimestre só têm resultado depois do dia em que fecham; antes, o total
+é o das notas até ali, neutro e fora dos indicadores. O 3º vale desde a primeira nota da turma. A reprovação pelo regimento
+só conta com o 3º fechado. Para a família, cada trimestre aparece quando fecha, e o resultado do ano, quando o 3º fecha.
+Sem a data em "Lançar até", o 1º e o 2º ficam em curso até a primeira nota da turma no 3º.
+
+## BN-DEC-153 - O aluno que troca de turma leva as notas
+
+**Data:** 29/12/2026. **Origem:** responsável.
+
+**Decisão,** nos anos lançados no portal: a nota da turma antiga soma na nova, na mesma matéria e na mesma parte
+(atividades, 1ª, 2ª ou paralela), e para no que a parte vale; os dois professores veem quando parou. O professor antigo
+vê o aluno esmaecido até o fim do trimestre da troca, ou até dizer que não tem mais nota dele. Quem vem de outra escola
+tem os trimestres já fechados lançados pelo professor novo. Nada é copiado: a nota continua onde foi lançada
+(`nota_trazida_v1`).
+
+## BN-DEC-154 - Recuperação final pelo professor e simulado de uma vez
+
+**Data:** 29/12/2026. **Origem:** responsável (regra 3 da BN-DEC-150 e "termino o que falta").
+
+**Decisão.**
+
+- A **recuperação final** abre para o professor quando o 3º trimestre fecha, com prazo próprio no Painel, só para quem o
+  cálculo manda e nos trimestres abaixo do mínimo. "Faltou" grava N/C depois de confirmar: um só reprova o ano
+  (BN-DEC-099). Quem o regimento reprovou não faz.
+- O **simulado** pode ser enviado de uma vez pela Secretaria: a lista sai do Painel com turma, número, aluno e uma coluna
+  por matéria, e volta preenchida. Antes de gravar, a tela mostra as notas novas, as que mudam e o que não entra, com o
+  motivo. Entra tudo ou nada. O professor vê e ainda pode corrigir, com histórico.

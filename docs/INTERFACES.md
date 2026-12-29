@@ -1,6 +1,6 @@
 # Telas: regras de todo o Ecossistema
 
-Vale para o Centro, o Banco de Notas, o Portal do Aluno, a Biblioteca e o celular do professor, em correções e em telas novas. Complementa o [`AGENTS.md`](../AGENTS.md).
+Vale para o Centro, o Banco de Notas, o Portal do Aluno, o Portal do Professor, a Biblioteca e o celular do professor no Conselho, em correções e em telas novas. Complementa o [`AGENTS.md`](../AGENTS.md).
 
 ## Textos
 
@@ -25,6 +25,7 @@ A foto aparece junto com a linha (BN-DEC-054). Use sempre `LinkedStudentPhotoAva
 - A CSP está em cinco lugares, que mudam juntos: `workers/student-portal/edge/[[path]].ts`, `workers/student-portal/build-edge.mjs` (`ASSET_CSP_V1`, assets do Portal), `public/_headers`, `server/http/security.ts` e `shared/public-demo-control-v1.ts` (`PUBLIC_DEMO_SECURITY_HEADERS_V1`, demo pública).
 - Ela usa `style-src 'self'` mais a hash sha256 de cada um dos dois `<style>` que o React Aria injeta: o dos elementos pressionáveis e, no iPhone com uma janela aberta, o que impede a página de trás de rolar. Nunca `unsafe-inline`.
 - Estilos e scripts embutidos são bloqueados em produção, e **a prévia local não aplica a CSP**. Quando uma biblioteca injeta `<style>` (ex.: `input-otp`), copie as regras para o CSS do próprio módulo.
+- Modelo 3D (glTF) com imagens dentro do arquivo: carregue-as com `TextureLoader`, como em `src/teachers/home/school-scene.ts`. O padrão do `three` busca `blob:`, que o `connect-src` recusa, e em produção o modelo sai branco.
 - Ao atualizar o `react-aria` ou mexer em `style-src`, o teste `tests/frontend-security/react-aria-style-csp.test.ts` indica as hashes novas.
 
 ## Imagens geradas no navegador

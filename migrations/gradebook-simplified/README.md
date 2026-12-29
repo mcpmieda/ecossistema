@@ -143,3 +143,11 @@ A #662 restaurou o artefato lógico V2 em PostgreSQL local descartável: 28 rela
 ## 0037 — Até quando o Coletor lê a lista de alunos (26/12/2026)
 
 `0037_student_list_until_v1.sql` (BN-DEC-146) acrescenta `gradebook.ano_letivo.lista_alunos_ate`, vazia em todos os anos: vazia vale 31 de dezembro do ano. **Aplicar antes** do deploy: a situação enviada ao Coletor e Configurações leem a coluna.
+
+## 0038 — Painel dos Professores e valores das notas por ano (29/12/2026)
+
+`0038_teachers_panel_v1.sql` (BN-DEC-150 e 151) põe em `gradebook.ano_letivo` de onde vêm as notas (`notas_no_site`: falso nos anos que já existem, verdadeiro nos novos), quem define as duas avaliações (`avaliacoes_da_escola`) e os valores do ano, em milésimos (`total_anual`, `trimestre_total`, `trimestre_qualitativo`, `trimestre_avaliacao1`), com 2025 e 2026 preenchidos com os que já usavam. Cria `professor_conta`, `professor_smecel`, `prazo_lancamento` (o 4 é a recuperação final), `prazo_liberado`, `atividade_padrao`, `recurso`, `reserva`, `aviso_professor` e `painel_professores`, e o período de cada atividade em `instrumento`. O portal nasce fechado. Aditiva. **Aplicar antes** do deploy, depois da `attendance/0041`.
+
+## 0039 — Notas lançadas pelo professor (29/12/2026)
+
+`0039_teacher_grades_v1.sql` (BN-DEC-150, 153 e 154) cria `nota_mudanca` (o histórico de cada nota), `entrada_turma`, `mudanca_encerrada` e a view `nota_trazida_v1` (a troca de turma), `mapa_sala` e a foto e os lembretes do professor. `previous_council_v1` passa a ver também a nota mudada no portal depois do voto. Aditiva. **Aplicar antes** do deploy, depois da `0038`.
