@@ -12,6 +12,7 @@ import { firstWord, pointsText, recoversIn, SCHOOL, shortDay, type SchoolClass }
 import { subjectName } from '../subjects';
 import { Face } from '../ui';
 import { recoveryPart } from './keeper';
+import { useBack } from './way-back';
 import './recoveries.css';
 
 const RESULTS: Readonly<
@@ -33,6 +34,7 @@ function MissedDialog({
   onMissed,
   onClose,
 }: Readonly<{ missed: Missed; onMissed: () => void; onClose: () => void }>) {
+  useBack(true, onClose);
   return (
     <Modal.Backdrop isOpen onOpenChange={(open) => open || onClose()}>
       <Modal.Container size="sm" placement="center">
@@ -67,6 +69,7 @@ function MissedDialog({
 
 function RecoveryField({
   group,
+  line,
   student,
   term,
   mark,
@@ -76,6 +79,7 @@ function RecoveryField({
 }: Readonly<{
   /** The class, by its id. */
   group: string;
+  line: number;
   student: RecoveryStudentV1;
   term: TermIdV1;
   mark: RecoveryMarkV1;
@@ -91,6 +95,7 @@ function RecoveryField({
     <label className="tr-field" data-mark-column={part} data-level={level}>
       <MarkField
         student={student}
+        at={{ column: term, line }}
         place={{ group, part, student: student.id }}
         mark={mark === 'NC' ? 'NF' : mark}
         absent="N/C"
@@ -178,7 +183,7 @@ export function Recoveries({
             </tr>
           </thead>
           <tbody>
-            {students.map((student) => {
+            {students.map((student, line) => {
               const [text, tone] = RESULTS[student.result];
               const result = <em data-tone={tone}>{text}</em>;
               const blank = blankIn(student);
@@ -209,6 +214,7 @@ export function Recoveries({
                           {recovery === undefined ? null : (
                             <RecoveryField
                               group={group.id}
+                              line={line}
                               student={student}
                               term={term}
                               mark={recovery}

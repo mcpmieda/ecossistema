@@ -64,7 +64,7 @@ import { recoveryTerm, type Place } from './keeper';
 import { ClassRing, MarkBars } from './charts';
 import { Classroom } from './classroom';
 import { Finder } from './finder';
-import { HistoryDrawer, type HistoryOf } from './history';
+import { HistoryDrawer, WHOLE_CLASS, type HistoryOf } from './history';
 import type { Here, Undo } from './history-undo';
 import { useClearOfKeyboard } from './keyboard';
 import { offerAt } from './offers';
@@ -83,6 +83,7 @@ import { partToType, stillToType, type Lens } from './standing';
 import { tipsFor } from './tips';
 import { Today } from './today';
 import { useGrades, type Tell } from './use-grades';
+import { goBackOr, goTo, useBack, useWayBack } from './way-back';
 import { nextLesson, Week, type Deadline } from './week';
 import './home.css';
 
@@ -154,7 +155,7 @@ const usePhone = () =>
     () => PHONE.matches,
   );
 const go = (tab: Tab) => {
-  location.hash = tab;
+  if (tab !== tabNow()) goTo(tab);
 };
 /** The page in the address; an unknown one, or none, is the first. */
 const tabNow = (): Tab => {
@@ -207,8 +208,10 @@ function deadlinesOf(parts: Readonly<Record<string, readonly Part[]>>): Deadline
 }
 
 function Notices() {
+  const [isOpen, setOpen] = useState(false);
+  useBack(isOpen, () => setOpen(false));
   return (
-    <Popover>
+    <Popover isOpen={isOpen} onOpenChange={setOpen}>
       <Button
         isIconOnly
         size="sm"
@@ -629,9 +632,10 @@ export function HomePortal({
   const part =
     [...here.parts, here.parallel].find((item) => item?.id === partId) ??
     partToType(saved[classId]!, here);
-  /** The history that is open: of the whole class or of something in it. */
-  const [past, setPast] = useState<HistoryOf | null>(null);
-  const showVersions = (student: Student, part: Part) => setPast({ student, part });
+  /** The history that is open, of the whole class or of something in it, and the one it came from. */
+  const [past, setPast] = useState<readonly HistoryOf[]>([]);
+  const openPast = (of: HistoryOf) => setPast([of]);
+  const showVersions = (student: Student, part: Part) => openPast({ student, part });
   /** The column open to change, or a new activity. */
   const [changing, setChanging] = useState<{ part?: Part } | null>(null);
   const assistant = useAssistant({
@@ -793,6 +797,17 @@ export function HomePortal({
     return null;
   };
   const inPlace: Here = { group, term: here, valueAt: marks.valueAt };
+  /** The student over the page, where there is no place beside it. */
+  const isCardOpen = !besideRoom && studentPanel !== null && !typing;
+  useWayBack(() => {
+    if (tab === 'hoje') tell('Aperte Voltar outra vez para sair do portal.', true);
+    else go('hoje');
+  });
+  useBack(typing, () => setOneByOne(null));
+  useBack(isCardOpen, () => setStudentId(null));
+  useBack(changing !== null, () => setChanging(null));
+  useBack(past.length > 0, () => setPast([]));
+  useBack(past.length > 1, () => setPast(past.slice(0, 1)));
   const takes = takesGrades(here, group);
   const { page: root, ...pageMenu } = usePageMenu(
     (target) =>
@@ -800,14 +815,14 @@ export function HomePortal({
         group: everyClass ? null : group,
         term: here,
         students: [...students, ...gone, ...((recovering && marks.recoveries[classId]) || [])],
-        onHistory: setPast,
+        onHistory: openPast,
         onStudent: recovering ? undefined : pickStudent,
         onPart: takes && !recovering ? (chosen) => setChanging({ part: chosen }) : undefined,
         isTeachers,
         onUndo: undo && assistant.undo,
         onClass: (id, where) => {
           pickClass(id);
-          if (where === 'historico') setPast({});
+          if (where === 'historico') openPast(WHOLE_CLASS);
           else go(where);
         },
       }),
@@ -927,7 +942,7 @@ export function HomePortal({
           saving={<Saving state={saving} onComeIn={marks.comeIn} />}
           onAsk={() => void marks.askRecoveries(group.id)}
           onSet={(student, term, mark) => marks.setRecovery(group.id, student, term, mark)}
-          onHistory={() => setPast({})}
+          onHistory={() => openPast(WHOLE_CLASS)}
         />
       </div>
     );
@@ -941,7 +956,7 @@ export function HomePortal({
         onStudent={pickStudent}
         onSetMark={setMarkHere}
         onVersions={showVersions}
-        onHistory={() => setPast({})}
+        onHistory={() => openPast(WHOLE_CLASS)}
         onUndo={undo && assistant.undo}
         onPart={(chosen) => setChanging({ part: chosen })}
         gone={gone}
@@ -1062,7 +1077,7 @@ export function HomePortal({
               setFlight(null);
             }, 300);
           }}
-          onClose={() => (history.length > 1 ? history.back() : go('sala'))}
+          onClose={() => goBackOr('sala')}
         />
       </Suspense>
     ) : null;
@@ -1167,16 +1182,16 @@ export function HomePortal({
           {school}
         </main>
         {changing ? partWindow(changing) : null}
-        {past ? (
+        {past.length ? (
           <HistoryDrawer
             here={inPlace}
             recovers={recovering}
-            of={past}
+            of={past.at(-1)!}
             phone={phone}
             onRead={() => marks.askHistory(group.id)}
             onUndo={goBack}
-            onOf={setPast}
-            onClose={() => setPast(null)}
+            onOf={(of) => setPast(of === past[0] ? [of] : [past[0]!, of])}
+            onClose={() => setPast([])}
           />
         ) : null}
         {pageMenu.menu}
@@ -1194,10 +1209,7 @@ export function HomePortal({
             <Tabs tab={tab} short />
           </nav>
         ) : null}
-        <Drawer.Backdrop
-          isOpen={!besideRoom && studentPanel !== null && !typing}
-          onOpenChange={(open) => !open && setStudentId(null)}
-        >
+        <Drawer.Backdrop isOpen={isCardOpen} onOpenChange={(open) => !open && setStudentId(null)}>
           <Drawer.Content placement={phone ? 'bottom' : 'right'}>
             <Drawer.Dialog className="desk tr-drawer" aria-label="Ficha do aluno">
               {phone ? <Drawer.Handle /> : null}

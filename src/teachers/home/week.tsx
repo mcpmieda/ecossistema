@@ -15,6 +15,7 @@ import {
 import { subjectName, subjectObjects } from '../subjects';
 import { toneOf } from '../ui';
 import { isOver, RESOURCES, type BookingsState, type Place } from './bookings';
+import { useBack } from './way-back';
 
 const WEEKDAYS = [1, 2, 3, 4, 5] as const;
 const SHIFTS = [
@@ -356,6 +357,7 @@ export function Week({
     setShown({ week: weekOf(picked.day), weekday: picked.lesson.weekday });
   }
   const [open, setOpen] = useState(false);
+  useBack(phone && open, () => setOpen(false));
   const pick = (place: Place) => {
     onPick(place);
     setOpen(true);

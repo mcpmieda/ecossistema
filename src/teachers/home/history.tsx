@@ -42,6 +42,7 @@ export type HistoryOf = {
   /** Without its id, the final recovery of the trimester. */
   part?: { id: string | null; name: string; term: number | null };
 };
+export const WHOLE_CLASS: HistoryOf = {};
 const gradeOf = ({ student, name, part, partName, term }: MarkChange): HistoryOf => ({
   student: { id: student, name },
   part: { id: part, name: partName, term },
@@ -461,7 +462,7 @@ export function HistoryDrawer({
           </Drawer.Body>
           {of.student || of.part ? (
             <Drawer.Footer>
-              <Button fullWidth size="sm" variant="secondary" onPress={() => onOf({})}>
+              <Button fullWidth size="sm" variant="secondary" onPress={() => onOf(WHOLE_CLASS)}>
                 Histórico da turma
               </Button>
             </Drawer.Footer>

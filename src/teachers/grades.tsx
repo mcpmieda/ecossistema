@@ -3,6 +3,7 @@ import { ArrowLeft, ArrowRight, Delete, LayoutList } from 'lucide-react';
 import { useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 import { flushSync } from 'react-dom';
 import { Answered, AnsweredOnCard } from './home/answered';
+import { FINGER } from './home/device';
 import { VersionsButton } from './home/history';
 import { keyOf, type Place } from './home/keeper';
 import { parallelOf } from './home/standing';
@@ -26,6 +27,9 @@ function written(mark: Mark, absent = 'Não fez'): string {
   return mark === 'NF' ? absent : pointsText(mark);
 }
 const STEPS: Record<string, number> = { ArrowUp: -1, ArrowDown: 1, Enter: 1 };
+/** An iPhone's numbers have no Enter: the arrows over them go through the fields in this order, down one
+ * column and then the next. More than the lines a class has. */
+const LINES = 1000;
 const stateOf = (mark: Mark) => {
   if (mark === null) return 'empty';
   return mark === 'NF' ? 'absent' : 'typed';
@@ -65,6 +69,7 @@ const stillTyped = (draft: Draft | null, mark: Mark) => (draft?.now === mark ? d
  * the next field of the same column (`data-mark-column`), when the page has more than one. */
 export function MarkField({
   student,
+  at,
   place,
   mark,
   absent,
@@ -73,6 +78,8 @@ export function MarkField({
   onMark,
 }: Readonly<{
   student: Pick<Student, 'id' | 'name'>;
+  /** Where it is in a table of grades. */
+  at?: { column: number; line: number };
   /** Where the grade is; nothing for one that is not of the school yet. */
   place?: Place;
   mark: Mark;
@@ -111,6 +118,7 @@ export function MarkField({
     <>
       <input
         className="tp-field"
+        tabIndex={at && FINGER.matches ? at.column * LINES + at.line + 1 : undefined}
         readOnly={locked || worth === null}
         inputMode="decimal"
         enterKeyHint="go"

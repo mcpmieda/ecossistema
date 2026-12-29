@@ -402,6 +402,24 @@ describe('the grades', () => {
     fireEvent.change(field(LATE, PROVA), { target: { value: '4,5' } });
     expect(field(LATE, PROVA).value).toBe('4,5');
   });
+  it('goes down the column with Enter and the arrows, never along the line', () => {
+    open('notas');
+    const [first, second, third] = [...document.querySelectorAll('.ts-half tbody th button')].map(
+      (button) => button.lastElementChild!.textContent!,
+    ) as [string, string, string];
+    const press = (key: string) => fireEvent.keyDown(document.activeElement!, { key });
+    act(() => field(first, CADERNO).focus());
+    press('Enter');
+    expect(document.activeElement).toBe(field(second, CADERNO));
+    press('ArrowDown');
+    expect(document.activeElement).toBe(field(third, CADERNO));
+    press('ArrowUp');
+    expect(document.activeElement).toBe(field(second, CADERNO));
+    // From the last of the first half to the first of the second.
+    act(() => document.querySelector<HTMLElement>('.ts-half tr:last-child .tp-field')!.focus());
+    press('Enter');
+    expect(document.activeElement!.getAttribute('data-grade')).toMatch(/ 1015$/u);
+  });
   it('keeps the numbers of the call when only some are shown', () => {
     open('notas');
     fireEvent.click(screen.getByRole('row', { name: /Abaixo de 60%/u }));
@@ -513,6 +531,43 @@ describe('who changed what', () => {
     expect(document.querySelector('.tl [role="alert"]')!.textContent).toBe(
       'Já há nota maior que esse valor.',
     );
+  });
+});
+
+describe('going back', () => {
+  const back = () =>
+    act(async () => {
+      history.back();
+      await new Promise((done) => setTimeout(done, 60));
+    });
+  const press = (name: string) =>
+    act(async () => void fireEvent.click(screen.getByRole('button', { name })));
+  const page = () => document.querySelector<HTMLElement>('.tr')!.dataset.page;
+
+  it('closes what is open, one by one, and then goes to the page before', async () => {
+    open('hoje');
+    await press('Notas');
+    await press('Histórico da turma');
+    await vi.waitFor(() => expect(document.querySelectorAll('.tl ol > li')).toHaveLength(5));
+    await act(async () => void fireEvent.click(document.querySelector('.tl-stop > button')!));
+    expect(document.querySelector('.tl')!.textContent).toContain('Nota atual');
+    await back();
+    expect(document.querySelector('.tl')!.textContent).toContain('Histórico do 6A');
+    await back();
+    expect(document.querySelector('.tl')).toBeNull();
+    expect(page()).toBe('notas');
+    await back();
+    expect(page()).toBe('hoje');
+  });
+  it('does not stop where something was closed another way', async () => {
+    open('hoje');
+    await press('Notas');
+    await press('Nova atividade');
+    await press('Cancelar');
+    await press('Histórico da turma');
+    await press('Fechar');
+    await back();
+    expect(page()).toBe('hoje');
   });
 });
 

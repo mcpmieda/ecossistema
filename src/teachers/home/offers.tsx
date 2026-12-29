@@ -15,10 +15,11 @@ import { SCHOOL_LOGO_SRC_V1 } from '../../shared/brand/school-mark-v1';
 import { SCHOOL, type ClassTerm, type Part, type SchoolClass, type Student } from '../school';
 import { subjectName, subjectObjects } from '../subjects';
 import { Face } from '../ui';
-import type { HistoryOf } from './history';
+import { WHOLE_CLASS, type HistoryOf } from './history';
 import { recoveryName, recoveryTerm } from './keeper';
 import { copied, gradeAt, type Offer, type Option } from './page-menu';
 import { firstName } from './standing';
+import { goBackOr } from './way-back';
 
 /** The page as the right button of the mouse finds it, and what it can do there. */
 type Page = {
@@ -68,7 +69,7 @@ export function offerAt(target: Element, page: Page): Offer {
       ],
     };
   const general: Option[] = [
-    { text: 'Voltar', icon: Undo, onChoose: () => history.back() },
+    { text: 'Voltar', icon: Undo, onChoose: () => goBackOr('hoje') },
     { text: 'Atualizar a página', icon: RotateCw, onChoose: () => location.reload() },
   ];
   if (!group)
@@ -142,7 +143,7 @@ export function offerAt(target: Element, page: Page): Offer {
     },
     options: [
       [
-        historyOf('Histórico da turma', {}),
+        historyOf('Histórico da turma', WHOLE_CLASS),
         ...fresh,
         ...(onUndo ? [{ text: 'Desfazer a última nota', icon: Undo2, onChoose: onUndo }] : []),
       ],

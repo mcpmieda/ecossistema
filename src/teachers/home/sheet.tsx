@@ -80,6 +80,7 @@ const about = ({ name, max, from, to }: Part) =>
 function Half({
   group,
   lines,
+  from,
   students,
   term,
   columns,
@@ -94,6 +95,8 @@ function Half({
   /** The class, by its id. */
   group: string;
   lines: Line[];
+  /** How many lines are in the half before it. */
+  from: number;
   /** The whole class, for the averages over the columns. */
   students: Student[];
   term: ClassTerm;
@@ -192,7 +195,7 @@ function Half({
         </tr>
       </thead>
       <tbody>
-        {lines.map((line) => {
+        {lines.map((line, index) => {
           const { student, standing } = line;
           const isGone = student.move?.way === 'to';
           const shut = locked && !isLate(student, term);
@@ -213,7 +216,7 @@ function Half({
                   ) : null}
                 </button>
               </th>
-              {columns.map((part) => {
+              {columns.map((part, column) => {
                 const mark = markOf(student, part.id);
                 return (
                   <td key={part.id} onFocus={() => onMark(part.id)}>
@@ -225,6 +228,7 @@ function Half({
                     >
                       <MarkField
                         student={student}
+                        at={{ column, line: from + index }}
                         place={{ group, part: part.id, student: student.id }}
                         mark={(shown?.part === part.id && shown.wrong.get(student.id)) || mark}
                         max={part.max}
@@ -455,6 +459,7 @@ export function Sheet({
               key={side}
               group={group.id}
               lines={half}
+              from={side === 'left' ? 0 : split}
               students={students}
               term={term}
               columns={columns}
