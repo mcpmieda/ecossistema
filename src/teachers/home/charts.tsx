@@ -1,14 +1,6 @@
 import type { CSSProperties } from 'react';
-import { markOf, type ClassTerm, type Student } from '../school';
-import {
-  hasStarted,
-  levelIn,
-  meanOf,
-  passingShare,
-  short,
-  standingOf,
-  type Level,
-} from './standing';
+import { markOf, pointsText, type ClassTerm, type Student } from '../school';
+import { hasStarted, levelIn, meanOf, passingShare, standingOf, type Level } from './standing';
 
 /** Of each assessment, how many students are at the least to pass or more, how many below and how
  * many still have no grade: the bars of the Desempenho. */
@@ -57,7 +49,7 @@ export function MarkBars({
               )}
             </span>
             <b>{name}</b>
-            <small>média {short(mean)}</small>
+            <small>média {pointsText(mean)}</small>
           </button>
         );
       })}

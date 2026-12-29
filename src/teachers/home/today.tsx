@@ -8,6 +8,7 @@ import {
   DAY_NAMES,
   lessonsToday,
   longDay,
+  pointsText,
   SCHOOL,
   whenIs,
   type ClassTerm,
@@ -25,15 +26,7 @@ import mug from './assets/caneca.webp';
 import { drawFacts, factsOf } from './facts';
 import { LiveTile } from './live-tile';
 import { LitRoom, Stage, type Act, type Scene } from './stage';
-import {
-  byShare,
-  firstName,
-  short,
-  standingOf,
-  stillToType,
-  type Lens,
-  type Standing,
-} from './standing';
+import { byShare, firstName, standingOf, stillToType, type Lens, type Standing } from './standing';
 
 /** The live tiles take turns: one of them changes at a time. */
 const TURN_MS = 5000;
@@ -269,7 +262,7 @@ function HelpFaces({
             <span>{firstName(student)}</span>
             <small>
               {standing.level === 'below'
-                ? `−${short(standing.missing)}`
+                ? `−${pointsText(standing.missing)}`
                 : `${student.absences} faltas`}
             </small>
           </button>

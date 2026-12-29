@@ -14,6 +14,7 @@ import {
   isLate,
   isMissing,
   markOf,
+  pointsText,
   takesGrades,
   type ClassTerm,
   type Mark,
@@ -29,7 +30,6 @@ import {
   MANY_ABSENCES,
   markItems,
   passingShare,
-  short,
   standingOf,
   type Lens,
   type Level,
@@ -169,7 +169,7 @@ export function ClassPanel({
                   {typing ? null : (
                     <b data-level={standing.level}>
                       {standing.level === 'below'
-                        ? `−${short(standing.missing)}`
+                        ? `−${pointsText(standing.missing)}`
                         : `${student.absences} faltas`}
                     </b>
                   )}
@@ -212,10 +212,10 @@ export function ClassPanel({
 function outlook({ sum, missing, left }: Standing, term: ClassTerm): string {
   if (sum === null) return 'Ainda sem nota neste trimestre.';
   if (missing === 0) return `Já tem os ${term.min} pontos.`;
-  if (left === 0) return `Fechou com ${short(sum)} de ${term.max}.`;
+  if (left === 0) return `Fechou com ${pointsText(sum)} de ${pointsText(term.max)}.`;
   return missing <= left
-    ? `Precisa de ${short(missing)} dos ${short(left)} pontos que ainda vai fazer.`
-    : `Faltam ${short(missing)} pontos e só restam ${short(left)}.`;
+    ? `Precisa de ${pointsText(missing)} dos ${pointsText(left)} pontos que ainda vai fazer.`
+    : `Faltam ${pointsText(missing)} pontos e só restam ${pointsText(left)}.`;
 }
 
 /** One student: the marks, typed right there, and what is missing to pass. */
@@ -267,8 +267,8 @@ export function StudentPanel({
           icon={Gauge}
           tone={TONES[standing.level]}
           label="Total"
-          value={standing.sum === null ? '–' : short(standing.sum)}
-          note={`de ${term.max}`}
+          value={standing.sum === null ? '–' : pointsText(standing.sum)}
+          note={`de ${pointsText(term.max)}`}
           share={points / term.max}
         />
         <DeskStatV1
@@ -285,7 +285,7 @@ export function StudentPanel({
             <li key={id} data-mark-column="ficha">
               <span>
                 {name}
-                <small>{max === null ? 'sem valor' : `vale ${short(max)}`}</small>
+                <small>{max === null ? 'sem valor' : `vale ${pointsText(max)}`}</small>
               </span>
               <MarkField
                 key={student.id}
@@ -306,7 +306,7 @@ export function StudentPanel({
           </p>
         </DeskGroupV1>
       ) : null}
-      <DeskGroupV1 label={`Para chegar a ${term.min}`}>
+      <DeskGroupV1 label={`Para chegar a ${pointsText(term.min)}`}>
         <div className="tr-target" data-tone={standing.level === 'below' ? 'danger' : 'success'}>
           <p>{outlook(standing, term)}</p>
           <DeskBarV1 share={points / term.min} />

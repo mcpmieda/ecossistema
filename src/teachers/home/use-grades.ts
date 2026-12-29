@@ -175,10 +175,10 @@ export function useGrades(onTell: Tell) {
         last.values.has([...old.values.keys()][0]!);
       if (!same) show({ changes: [...changes.slice(1 - CHANGES), old] });
     },
-    /** The activities of a class, as the school answered them. */
-    setParts: (group: string, parts: readonly Part[]) => {
-      classOf(group).parts = parts;
-      show({ parts: { ...latest.current.parts, [group]: parts } });
+    /** What has a grade in some of the classes, as the school answered it. */
+    setParts: (parts: Parts) => {
+      for (const [group, list] of Object.entries(parts)) classOf(group).parts = list;
+      show({ parts: { ...latest.current.parts, ...parts } });
     },
     undo: state.changes.length
       ? () => {

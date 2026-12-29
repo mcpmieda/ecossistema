@@ -953,6 +953,9 @@
   .tr:is([data-page='hoje'], [data-typing='true']) > main {
     padding: 0;
   }
+  .tr-marks .tp-field {
+    font-size: var(--typed);
+  }
   .tr-letters {
     font-size: 108px;
   }

@@ -13,6 +13,7 @@ import {
   classOf,
   isMissing,
   markOf,
+  pointsText,
   takesGrades,
   type ClassTerm,
   type Grades,
@@ -27,7 +28,7 @@ import type { SetMark } from './panels';
 import type { Mood } from './robot/moods';
 import { Robot } from './robot/robot';
 import { reducedMotion } from './device';
-import { firstName, partToType, short, standingOf, withoutMark, type Lens } from './standing';
+import { firstName, partToType, standingOf, withoutMark, type Lens } from './standing';
 import { TimeLeft } from './time-left';
 import { almostThere, NEAR, type Tip } from './tips';
 import {
@@ -69,7 +70,7 @@ const EMPTY = {
 } as const;
 export const written = (mark: Mark) => {
   if (mark === null) return '–';
-  return mark === 'NF' ? 'NF' : short(mark);
+  return mark === 'NF' ? 'NF' : pointsText(mark);
 };
 /** An assessment of the class, whatever the trimester in sight. */
 const partOf = (group: string, part: string): Part | undefined =>
@@ -497,7 +498,7 @@ export function ReviewPanel({
     <DeskPanelV1
       icon={ClipboardCheck}
       title="Conferir"
-      note={`${partOf(group.id, shown.part)?.name ?? ''} do ${group.label}, vale ${short(max)}`}
+      note={`${partOf(group.id, shown.part)?.name ?? ''} do ${group.label}, vale ${pointsText(max)}`}
     >
       <DeskStatsV1 label="O que foi entendido">
         <DeskStatV1 icon={PencilLine} label="Para gravar" value={shown.marks.size} />
@@ -520,7 +521,9 @@ export function ReviewPanel({
                 <DeskPersonV1
                   photo={<Face name={student.name} tint={student.number} size="sm" />}
                   name={student.name}
-                  note={over === undefined ? note : `${short(over)} passa de ${short(max)}`}
+                  note={
+                    over === undefined ? note : `${pointsText(over)} passa de ${pointsText(max)}`
+                  }
                 />
                 <MarkField
                   student={student}
@@ -904,9 +907,10 @@ export function examplesFor(
     ...(grades ? [grades] : []),
     ...who(
       'quase',
-      `Quem está quase nos ${short(term.min)}?`,
-      (many) => `${count(many, 'aluno')} a ${NEAR} pontos ou menos de ${short(term.min)}.`,
-      (student) => almostThere(student, term) && `−${short(standingOf(student, term).missing)}`,
+      `Quem está quase nos ${pointsText(term.min)}?`,
+      (many) => `${count(many, 'aluno')} a ${NEAR} pontos ou menos de ${pointsText(term.min)}.`,
+      (student) =>
+        almostThere(student, term) && `−${pointsText(standingOf(student, term).missing)}`,
     ),
     ...who(
       'faltas',

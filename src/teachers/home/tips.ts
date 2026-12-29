@@ -1,7 +1,8 @@
 import {
-  comingLessons,
   clock,
+  comingLessons,
   lessonsToday,
+  pointsText,
   SCHOOL,
   type ClassTerm,
   type Grades,
@@ -13,7 +14,6 @@ import {
   byShare,
   firstName,
   partToType,
-  short,
   standingOf,
   stillToType,
   withoutMark,
@@ -85,7 +85,7 @@ const nearlyThere: Teller = ({ group, grades, termOf, onAlmost }) => {
   if (!many) return null;
   return {
     id: `quase ${group.id}`,
-    line: `${plural(many, 'aluno')} do ${group.label} ${many === 1 ? 'está' : 'estão'} quase nos ${short(term.min)} pontos.`,
+    line: `${plural(many, 'aluno')} do ${group.label} ${many === 1 ? 'está' : 'estão'} quase nos ${pointsText(term.min)} pontos.`,
     label: 'Ver quem',
     act: onAlmost,
   };

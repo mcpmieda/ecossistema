@@ -66,6 +66,7 @@ export const REFUSALS: Readonly<Record<PortalRefusalV1, string>> = {
   'over-balance': 'Passa dos pontos que ainda dá para distribuir.',
   full: 'Já são dez atividades neste trimestre.',
   'has-grades': 'A atividade já tem nota. Apague as notas antes de excluir.',
+  'by-school': 'O valor das avaliações é a escola que define.',
   taken: 'Outro professor foi mais rápido.',
   invalid: 'Confira o nome, o valor e as datas.',
 };

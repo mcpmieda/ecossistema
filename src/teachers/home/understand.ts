@@ -1,6 +1,7 @@
 import {
   isMissing,
   markOf,
+  pointsText,
   SCHOOL,
   type ClassTerm,
   type Mark,
@@ -10,7 +11,7 @@ import {
 } from '../school';
 import { subjectName } from '../subjects';
 import { RESOURCES } from './bookings';
-import { partToType, passingShare, short, standingOf, type Lens } from './standing';
+import { partToType, passingShare, standingOf, type Lens } from './standing';
 
 export type Page = 'hoje' | 'sala' | 'mapa' | 'notas' | 'semana';
 /** What was understood of a request, before the page checks it against the class. */
@@ -174,7 +175,7 @@ No pedido, "#5" é o aluno de número 5 e "#1|#2" é um nome de mais de um aluno
 
 AGORA
 Turma: ${group.label}, ${subjectName(group.subject)}, ${students.length} alunos. Página aberta: ${page}. Avaliação escolhida: ${part?.id ?? 'nenhuma'}.
-Máximo: ${parts.map(({ id, max }) => `${id} ${max ?? 'sem valor'}`).join(', ')}. Para passar no trimestre: ${short(term.min)} de ${short(term.max)} pontos.
+Máximo: ${parts.map(({ id, max }) => `${id} ${max ?? 'sem valor'}`).join(', ')}. Para passar no trimestre: ${pointsText(term.min)} de ${pointsText(term.max)} pontos.
 Notas ditas antes e ainda não gravadas: ${waiting || 'nenhuma'}.
 
 ALUNOS (número: ${parts.map(({ id }) => id).join(', ')}; faltas no mês; situação)

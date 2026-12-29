@@ -87,6 +87,8 @@ type School = {
   today: { date: Date; weekday: number };
   /** What the year and each trimester are worth. */
   points: YearPointsV1;
+  /** Otherwise the teacher says what each assessment is worth. */
+  assessmentsBySchool: boolean;
   terms: Term[];
   classes: SchoolClass[];
   lessons: Lesson[];
@@ -114,6 +116,14 @@ export const DAY_NAMES = [
 ];
 export const clock = (value: number) =>
   `${String(Math.floor(value / 60)).padStart(2, '0')}:${String(Math.floor(value % 60)).padStart(2, '0')}`;
+const POINTS = new Intl.NumberFormat('pt-BR', {
+  minimumFractionDigits: 1,
+  maximumFractionDigits: 2,
+});
+/** Points as the Banco de Notas writes them, always with their decimal: 6,0. */
+export const pointsText = (value: number) => POINTS.format(value);
+/** The same as they are typed, with no zero to erase: 6. */
+export const typedText = (value: number) => value.toLocaleString('pt-BR');
 const minutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
 
 const DAY_MS = 86_400_000;
@@ -215,6 +225,7 @@ const frameOf = ({ today, points, terms, classes, ...rest }: TeachersPortalV1) =
   JSON.stringify([
     today,
     points,
+    rest.assessmentsBySchool,
     terms,
     classes.map(({ id }) => id),
     rest.lessons,
@@ -236,6 +247,7 @@ export function openSchool(portal: TeachersPortalV1): void {
     year: portal.year,
     teacher: { oid: portal.teacher.oid, name, first: firstWord(name), initials: initials(name) },
     points: portal.points,
+    assessmentsBySchool: portal.assessmentsBySchool,
     terms: portal.terms.map((term) => termIn(term, portal.points)),
     classes,
     lessons: portal.lessons

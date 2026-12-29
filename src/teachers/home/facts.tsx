@@ -1,6 +1,7 @@
 import { Button } from '@heroui/react';
 import {
   comingLessons,
+  pointsText,
   SCHOOL,
   type ClassTerm,
   type Grades,
@@ -10,7 +11,7 @@ import {
 } from '../school';
 import { subjectName } from '../subjects';
 import type { Scene } from './stage';
-import { firstName, hasStarted, short, standingOf, stillToType } from './standing';
+import { firstName, hasStarted, standingOf, stillToType } from './standing';
 
 /** What the school can tell about all of the teacher's classes. */
 const FACTS = [
@@ -257,14 +258,14 @@ export function factsOf({
       name: 'já passaram',
       children: (
         <Words
-          title={`alunos já têm os ${short(term.min)} pontos do ${term.name}`}
+          title={`alunos já têm os ${pointsText(term.min)} pontos do ${term.name}`}
           detail={`No ${nameOf(passed.top)} já são ${passed.top.sum} de ${passed.top.of}.`}
           {...open(passed.top)}
         />
       ),
     };
     facts.maior = {
-      big: short(pointsOf(best.student)),
+      big: pointsText(pointsOf(best.student)),
       name: 'maior nota',
       children: (
         <Words

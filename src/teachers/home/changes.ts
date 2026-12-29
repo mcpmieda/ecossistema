@@ -2,6 +2,7 @@ import type { ElsewhereV1, MarkConflictV1 } from '../../../shared/teachers/porta
 import {
   elsewhereOf,
   isoOf,
+  pointsText,
   SCHOOL,
   shortDay,
   type ClassTerm,
@@ -9,7 +10,7 @@ import {
   type Student,
 } from '../school';
 import { written } from './assistant';
-import { short, standingOf } from './standing';
+import { standingOf } from './standing';
 
 /*
  * What the teacher is told when a grade is not only theirs: who typed it, what, when and why.
@@ -73,7 +74,7 @@ export function stoppedLine(student: Student, term: ClassTerm): string | null {
   const { stopped } = standingOf(student, term);
   if (!stopped.length || !student.move) return null;
   const where = listed(
-    stopped.map((part) => `${short(most(part, term))} em ${quoted(partName(part, term))}`),
+    stopped.map((part) => `${pointsText(most(part, term))} em ${quoted(partName(part, term))}`),
   );
   return `Somando com o ${student.move.code}, a nota de ${nameOf(student)} passou do máximo e parou: ${where}.`;
 }

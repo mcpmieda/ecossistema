@@ -14,12 +14,17 @@
   align-self: stretch;
 }
 .ts-sheet {
-  --line: clamp(24px, (100 * var(--svh) - var(--bars) - 184px) / var(--lines), 42px);
+  --line: clamp(
+    24px,
+    (100 * var(--svh) - var(--bars) - 184px - var(--moved) * 36px) / var(--lines),
+    42px
+  );
   --text: clamp(12.5px, var(--line) * 0.39, 15px);
-  --passing: #0b63ce;
-  --passing-soft: #dcebff;
-  --below: #c5283a;
-  --below-soft: #ffe0e3;
+  /* The colours of a grade in the Banco de Notas. */
+  --passing: color-mix(in oklab, oklch(0.6204 0.195 253.83) 78%, #18181b);
+  --passing-soft: color-mix(in oklab, oklch(0.6204 0.195 253.83) 14%, transparent);
+  --below: color-mix(in oklab, oklch(0.6532 0.2328 25.74) 82%, #18181b);
+  --below-soft: color-mix(in oklab, oklch(0.6532 0.2328 25.74) 15%, transparent);
 
   min-width: 0;
   padding: 8px 12px 10px;
@@ -221,47 +226,61 @@
   height: var(--size);
   flex: none;
 }
-/* A grade: a chip in the colour of what it says, and a field as soon as it is touched. */
+/* A grade and a total, as in the Banco de Notas: a small chip, softly in the colour of what it says. The
+ * grade is a field as soon as its place is touched. */
 .tr-field {
-  display: block;
+  position: relative;
+  display: grid;
+  height: 100%;
+  align-items: center;
   padding: 0 3px;
+  cursor: text;
+  justify-items: center;
 }
-.tr-field .tp-field {
-  display: block;
-  width: 100%;
-  max-width: 66px;
-  height: min(30px, var(--line) - 6px);
+.tr-field .tp-field,
+.ts-half td b {
+  --chip: calc(var(--text) - 1.5px);
+
+  width: 4em;
+  height: 1.6em;
   box-sizing: border-box;
   padding: 0;
-  margin: 0 auto;
-  border-radius: 99px;
+  border-radius: 0.55em;
   background: var(--passing-soft);
-  box-shadow: none;
   color: var(--passing);
-  font-size: var(--text);
-  font-weight: 650;
+  font-size: var(--chip);
+  font-weight: 600;
+  line-height: 1.6;
+}
+.tr-field .tp-field {
+  max-width: 100%;
+  box-shadow: none;
   transition:
     background-color 0.25s,
     color 0.25s,
-    box-shadow 0.15s;
+    box-shadow 0.15s,
+    scale 0.15s var(--ease);
 }
 .tr-field[data-level='below'] .tp-field {
   background: var(--below-soft);
   color: var(--below);
 }
 .tr-field[data-level='none'] .tp-field {
-  background: #fff;
-  box-shadow: inset 0 0 0 1px #cfd4ea;
+  background: #fafbfe;
+  box-shadow: inset 0 0 0 1px #d8dced;
   color: var(--ink);
 }
 .tr-field .tp-field:hover {
   box-shadow: inset 0 0 0 1.5px currentcolor;
 }
 .tr-field .tp-field:focus {
+  position: relative;
+  z-index: 3;
   background: #fff;
   box-shadow: 0 0 0 2px var(--accent);
   color: var(--ink);
   outline: none;
+  scale: 1.15;
 }
 .tr-field .tp-field[aria-invalid='true'] {
   box-shadow: 0 0 0 2px #e0364a;
@@ -270,31 +289,42 @@
 .tr-field .tp-field:read-only {
   box-shadow: none;
   cursor: default;
+  scale: none;
 }
 .tr-field[data-level='none'] .tp-field:read-only {
   background: #f1f3fa;
 }
 .tr-field .tp-field[data-state='absent'] {
-  font-size: 10.5px;
+  width: 5em;
+  height: 2em;
+  font-size: calc(var(--chip) * 0.8);
+  letter-spacing: -0.02em;
+}
+/* Above what it is worth: how much it can be, by the field. */
+.tr-field .tp-most {
+  position: absolute;
+  z-index: 4;
+  top: calc(50% + 1.4em);
+  padding: 2px 7px;
+  border-radius: 7px;
+  background: #c5283a;
+  color: #fff;
+  font-size: 11px;
   font-weight: 600;
+  pointer-events: none;
+  white-space: nowrap;
 }
 .ts-half td b {
   display: inline-block;
-  min-width: 42px;
-  padding: 1px 8px;
-  border-radius: 99px;
-  background: #eceef6;
-  font-size: var(--text);
   font-weight: 750;
-  line-height: 18px;
 }
-.ts-half td b[data-level='passing'] {
-  background: var(--passing);
-  color: #fff;
+.ts-half td b[data-level='none'] {
+  background: none;
+  color: var(--quiet);
 }
 .ts-half td b[data-level='below'] {
-  background: var(--below);
-  color: #fff;
+  background: var(--below-soft);
+  color: var(--below);
 }
 .ts-half td[data-quiet] {
   color: var(--quiet);
@@ -522,7 +552,11 @@
     visibility: collapse;
   }
   .ts-sheet {
-    --line: clamp(24px, (100 * var(--svh) - var(--bars) - 184px) / var(--all), 36px);
+    --line: clamp(
+      24px,
+      (100 * var(--svh) - var(--bars) - 184px - var(--moved) * 36px) / var(--all),
+      36px
+    );
   }
   .ts {
     grid-template-columns: minmax(0, 1fr);
@@ -605,15 +639,29 @@
     font-size: 9px;
   }
   .tr-field {
-    padding: 0 2px;
+    padding: 0;
   }
-  /* Under 16px on the glass a phone brings the page closer when the field is touched. */
+  /* Under 16px on the glass a phone brings the page closer when the field is touched: it has them, and
+   * is only seen smaller until then. */
   .tr-field .tp-field {
-    height: 28px;
-    font-size: var(--typed);
-    letter-spacing: -0.03em;
+    --chip: var(--typed);
+    --rest: 0.66;
+
+    width: 3.5em;
+    max-width: none;
+    margin: 0 -1em;
+    scale: var(--rest);
   }
   .tr-field .tp-field[data-state='absent'] {
-    font-size: 9px;
+    --rest: 0.72;
+
+    width: 4.4em;
+    letter-spacing: -0.04em;
+  }
+  .tr-field .tp-field:read-only {
+    scale: var(--rest);
+  }
+  .tr-field .tp-field:focus:not(:read-only) {
+    scale: 1;
   }
 }

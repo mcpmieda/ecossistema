@@ -11,6 +11,7 @@ import {
   elsewhereOf,
   isMissing,
   markOf,
+  pointsText,
   SCHOOL,
   type ClassTerm,
   type Mark,
@@ -22,8 +23,6 @@ import {
 export type Lens = 'todos' | 'ajuda' | 'falta' | 'regua';
 
 export const firstName = (student: Student) => student.name.split(' ')[0]!;
-const ONE_DIGIT = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 });
-export const short = (value: number) => ONE_DIGIT.format(value);
 
 /** Absences in the month from which a student needs a word, whatever the grades. */
 export const MANY_ABSENCES = 5;
@@ -37,12 +36,11 @@ export function levelIn(mark: Mark, part: Part, term: ClassTerm): Level {
   if (mark === null || part.max === null) return 'none';
   return (pointsOf(mark) / part.max) * 100 < passingShare(term) ? 'below' : 'passing';
 }
-/** The average of an assessment among whoever has a grade in it. */
+/** The average of an assessment among whoever has a grade in it, to one decimal. */
 export function meanOf(students: readonly Student[], part: Part): number | null {
   const typed = students.map((student) => markOf(student, part.id)).filter((mark) => mark !== null);
-  return typed.length
-    ? typed.reduce<number>((sum, mark) => sum + pointsOf(mark), 0) / typed.length
-    : null;
+  const sum = typed.reduce<number>((total, mark) => total + pointsOf(mark), 0);
+  return typed.length ? Math.round((sum / typed.length) * 10) / 10 : null;
 }
 
 const milli = (points: number) => Math.round(points * 1000);
@@ -114,7 +112,7 @@ export function standingOf(student: Student, term: ClassTerm) {
   const absent = absences >= MANY_ABSENCES;
   let reason = absent ? `${absences} faltas` : '';
   if (level === 'below')
-    reason = left ? `faltam ${short(missing)}` : `ficou com ${short(sum ?? 0)}`;
+    reason = left ? `faltam ${pointsText(missing)}` : `ficou com ${pointsText(sum ?? 0)}`;
   return {
     sum,
     share,

@@ -47,7 +47,7 @@ import {
 import { readAgain } from '../server';
 import { subjectName, subjectObjects } from '../subjects';
 import { Choices, ClosedTerm, toneOf } from '../ui';
-import { ActivityDialog } from './activity';
+import { ActivityDialog, AssessmentsDialog, type ClassHere } from './activity';
 import {
   AssistantBar,
   examplesFor,
@@ -62,6 +62,7 @@ import { stoppedLine } from './changes';
 import { ClassRing, MarkBars } from './charts';
 import { Classroom } from './classroom';
 import { Finder } from './finder';
+import { useClearOfKeyboard } from './keyboard';
 import { ClassPanel, StudentPanel, type SetMark } from './panels';
 import { planOf, ROOM_VIEW } from './plans';
 import { Saving } from './saving';
@@ -417,7 +418,7 @@ function GradesPage({
   onOneByOne,
   onSetMark,
   onUndo,
-  onActivity,
+  onPart,
   gone,
   onSettle,
   saving,
@@ -431,7 +432,8 @@ function GradesPage({
     onOneByOne: (on: boolean) => void;
     onSetMark: SetMark;
     onUndo?: () => void;
-    onActivity: (part?: Part) => void;
+    /** Opens what is the teacher's to change in a column or, without one, a new activity. */
+    onPart: (part?: Part) => void;
     saving: ReactNode;
   }>) {
   if (oneByOne && part)
@@ -475,7 +477,7 @@ function GradesPage({
         onStudent={onStudent}
         onMark={onMark}
         onUndo={onUndo}
-        onActivity={onActivity}
+        onPart={onPart}
         gone={gone}
         onSettle={onSettle}
         saving={saving}
@@ -504,6 +506,7 @@ export function HomePortal({
   onLeave: () => void;
 }>) {
   const phone = usePhone();
+  useClearOfKeyboard();
   const [tab, setTab] = useState(tabNow);
   /** What the teacher is told, over the page, until they close it. */
   const [told, setTold] = useState<{ line: string; isNews: boolean } | null>(null);
@@ -592,8 +595,8 @@ export function HomePortal({
   const part =
     [...here.parts, here.parallel].find((item) => item?.id === partId) ??
     partToType(saved[classId]!, here);
-  /** The activity in its window, or a new one. */
-  const [activity, setActivity] = useState<{ part?: Part } | null>(null);
+  /** The column open to change, or a new activity. */
+  const [changing, setChanging] = useState<{ part?: Part } | null>(null);
   const assistant = useAssistant({
     grades: saved,
     group,
@@ -817,7 +820,7 @@ export function HomePortal({
         onStudent={setStudentId}
         onSetMark={setMarkHere}
         onUndo={undo && assistant.undo}
-        onActivity={(chosen) => setActivity({ part: chosen })}
+        onPart={(chosen) => setChanging({ part: chosen })}
         gone={gone}
         onSettle={saving.kind === 'saved' ? (id) => void marks.settle(classId, id) : undefined}
         saving={<Saving state={saving} />}
@@ -858,6 +861,28 @@ export function HomePortal({
         onStudent={openStudent}
       />
     );
+  /** The window of a column, with the teacher's other classes where the same can be done. */
+  const partWindow = ({ part: chosen }: { part?: Part }) => {
+    const inClass = (item: SchoolClass): ClassHere => ({
+      group: item,
+      students: [...saved[item.id]!, ...marks.gone[item.id]!],
+      term: termOf(item.id),
+    });
+    const window = {
+      here: inClass(group),
+      others: SCHOOL.classes
+        .filter((item) => item !== group && item.subject === group.subject)
+        .filter((item) => takesGrades(here, item))
+        .map(inClass),
+      onSaved: setParts,
+      onClose: () => setChanging(null),
+    };
+    return chosen && chosen.kind !== 'atividade' ? (
+      <AssessmentsDialog {...window} />
+    ) : (
+      <ActivityDialog part={chosen} {...window} />
+    );
+  };
   const examples = examplesFor(group, students, here);
   const almost = examples.find(({ id }) => id === 'quase');
   const tips = tipsFor({
@@ -999,17 +1024,7 @@ export function HomePortal({
         {page}
         {school}
       </main>
-      {activity ? (
-        <ActivityDialog
-          key={activity.part?.id ?? 'nova'}
-          group={group}
-          students={saved[classId]!}
-          term={here}
-          part={activity.part}
-          onSaved={(next) => setParts(classId, next)}
-          onClose={() => setActivity(null)}
-        />
-      ) : null}
+      {changing ? partWindow(changing) : null}
       {typing ? null : (
         <AssistantBar
           assistant={assistant}

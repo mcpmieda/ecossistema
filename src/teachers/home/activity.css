@@ -1,5 +1,6 @@
-/* The window of an activity: its name, what it is worth against what is left to give, and its days,
- * each part of a date in a shaded box of its own. */
+/* The windows of what has a grade. An activity: its name, what it is worth against what is left to give,
+ * and its days, each part of a date in a shaded box of its own. The two assessments: what each one takes
+ * of what they are worth together. */
 .ac {
   --ink: #17193f;
   --quiet: #5c5f7e;
@@ -26,7 +27,18 @@
   gap: 16px;
   grid-template-columns: 6.5rem 1fr;
 }
-.ac-worth input {
+.ac-both {
+  display: grid;
+  gap: 14px 16px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.ac-both > .ac-balance {
+  grid-column: 1 / -1;
+}
+.ac-both > .ac-balance > div {
+  height: 14px;
+}
+:is(.ac-worth, .ac-both) input {
   font-size: 20px;
   font-variant-numeric: tabular-nums;
   font-weight: 700;
@@ -78,6 +90,34 @@
 .ac-period > p[data-problem='true'],
 .ac-problem {
   color: #c5283a !important;
+  font-weight: 600;
+}
+.ac-also {
+  display: grid;
+  gap: 6px;
+}
+.ac-also > p {
+  display: flex;
+  align-items: center;
+  min-height: 32px;
+  gap: 10px;
+}
+.ac-also > p > span {
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 500;
+}
+.ac-also > p > .button {
+  margin-left: auto;
+}
+.ac-also .tp-choices {
+  justify-content: flex-start;
+}
+.ac-also .toggle-button {
+  height: 38px;
+  min-width: 54px;
+  border-radius: 12px;
+  font-variant-numeric: tabular-nums;
   font-weight: 600;
 }
 .ac-day > span {

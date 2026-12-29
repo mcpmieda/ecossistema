@@ -1,7 +1,14 @@
 import { Button, Label, Slider } from '@heroui/react';
 import { Shuffle } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
-import { isMissing, type ClassTerm, type Part, type SchoolClass, type Student } from '../school';
+import {
+  isMissing,
+  pointsText,
+  type ClassTerm,
+  type Part,
+  type SchoolClass,
+  type Student,
+} from '../school';
 import { subjectName } from '../subjects';
 import { Face } from '../ui';
 import wood from './assets/madeira.webp';
@@ -11,7 +18,7 @@ import { desksOf, planOf, ROOM_VIEW, seatsFor } from './plans';
 import { RoomScreen, useStage } from './room';
 import { seated as seatedIn, type Seating } from './seating';
 import { reducedMotion } from './device';
-import { firstName, passingShare, short, standingOf, type Lens, type Standing } from './standing';
+import { firstName, passingShare, standingOf, type Lens, type Standing } from './standing';
 
 type Seated = { student: Student; standing: Standing };
 
@@ -65,7 +72,7 @@ function Ruler({
       <path data-least="true" d={line(min, 0.42)} />
       {[...labels, min].map((points) => (
         <text key={points} x={at(points)} y={height * 0.78} data-least={points === min}>
-          {short(points)}
+          {pointsText(points)}
         </text>
       ))}
     </svg>
@@ -123,7 +130,9 @@ function useDraw(students: Student[], onStudent: (id: string | null) => void) {
 function badgeOf(lens: Lens, part: Part | undefined, { student, standing }: Seated): string {
   if (lens === 'falta') return part && isMissing(student, part) ? '+' : '';
   if (lens !== 'ajuda' || !standing.needsHelp) return '';
-  return standing.level === 'below' ? `−${short(standing.missing)}` : `${student.absences} faltas`;
+  return standing.level === 'below'
+    ? `−${pointsText(standing.missing)}`
+    : `${student.absences} faltas`;
 }
 
 /** What the assistant shows over a student, and how long it waits for the ones before. */
@@ -267,7 +276,7 @@ export function Classroom({
       const { sum } = one.standing;
       return [
         firstName(one.student),
-        sum === null ? 'sem nota' : `${short(sum)} de ${term.max} pontos`,
+        sum === null ? 'sem nota' : `${pointsText(sum)} de ${pointsText(term.max)} pontos`,
       ];
     }
     if (lens === 'ajuda')
@@ -391,7 +400,8 @@ export function Classroom({
               let badge = spots ? (spot?.text ?? '') : badgeOf(lens, part, item);
               if (graded) badge = '';
               const picked = student.id === chosen;
-              const points = standing.sum === null ? 'sem nota' : `${short(standing.sum)} pontos`;
+              const points =
+                standing.sum === null ? 'sem nota' : `${pointsText(standing.sum)} pontos`;
               return (
                 <li
                   key={student.id}

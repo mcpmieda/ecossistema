@@ -781,6 +781,10 @@ body {
     padding: 0;
     font-size: 13px;
   }
+  /* Where the last lines go up to, over the keyboard (`useClearOfKeyboard`). */
+  .tp-app {
+    padding-bottom: var(--keyboard, 0);
+  }
   .tp-app > main {
     padding: 2px 12px calc(84px + env(safe-area-inset-bottom));
   }

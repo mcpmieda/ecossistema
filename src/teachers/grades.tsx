@@ -1,23 +1,36 @@
 import { Button } from '@heroui/react';
 import { ArrowLeft, ArrowRight, Delete, LayoutList } from 'lucide-react';
 import { useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
-import { isMissing, markOf, type ClassTerm, type Mark, type Part, type Student } from './school';
+import { flushSync } from 'react-dom';
+import {
+  isMissing,
+  markOf,
+  pointsText,
+  typedText,
+  type ClassTerm,
+  type Mark,
+  type Part,
+  type Student,
+} from './school';
 import { Choices, Face } from './ui';
 
 type SetOne = (student: string, value: Mark) => void;
 
 function written(mark: Mark): string {
   if (mark === null) return '';
-  return mark === 'NF' ? 'Não fez' : mark.toLocaleString('pt-BR');
+  return mark === 'NF' ? 'Não fez' : pointsText(mark);
 }
 const STEPS: Record<string, number> = { ArrowUp: -1, ArrowDown: 1, Enter: 1 };
 const stateOf = (mark: Mark) => {
   if (mark === null) return 'empty';
   return mark === 'NF' ? 'absent' : 'typed';
 };
-/** "75" where the most is 8,5 can only be 7,5: the comma goes in by itself. */
+/** "75" where the most is 8,5 can only be 7,5: the comma goes in by itself. Not in what ends in a zero,
+ * which nobody has to type: a "10" there is a ten too many, never 1,0. */
 const withComma = (text: string, max: number) =>
-  /^\d{2,3}$/u.test(text) && Number(text) > max ? `${text.slice(0, -1)},${text.at(-1)}` : text;
+  /^[1-9]\d?[1-9]$/u.test(text) && Number(text) > max
+    ? `${text.slice(0, -1)},${text.at(-1)}`
+    : text;
 /** The grade a text stands for; undefined while it is not one. Two decimals at most. */
 const read = (text: string, max: number): Mark | undefined => {
   if (!text) return null;
@@ -26,8 +39,9 @@ const read = (text: string, max: number): Mark | undefined => {
   return value <= max ? value : undefined;
 };
 
-/** Enter and the arrows go to the next field of the same column (`data-mark-column`), when the page
- * has more than one. */
+/** A grade as the school writes it (6,0) and, while it is typed, as it is typed (6): there is no comma
+ * nor zero to erase, and the first key takes the place of what was there. Enter and the arrows go to
+ * the next field of the same column (`data-mark-column`), when the page has more than one. */
 export function MarkField({
   student,
   mark,
@@ -56,35 +70,45 @@ export function MarkField({
     const fields = [...document.querySelectorAll<HTMLInputElement>(`${scope}.tp-field`)];
     fields[fields.indexOf(event.currentTarget) + step]?.focus();
   };
-  let title: string | undefined;
-  if (worth === null) title = 'Diga antes quanto a atividade vale';
-  else if (invalid) title = `Vale no máximo ${max.toLocaleString('pt-BR')}`;
   return (
-    <input
-      className="tp-field"
-      readOnly={locked || worth === null}
-      inputMode="decimal"
-      autoComplete="off"
-      aria-label={`Nota de ${student.name}`}
-      aria-invalid={invalid}
-      data-state={stateOf(mark)}
-      title={title}
-      value={draft ?? written(mark)}
-      onFocus={(event) => event.currentTarget.select()}
-      onKeyDown={move}
-      onChange={(event) => {
-        if (/n/iu.test(event.target.value)) {
-          setDraft(null);
-          onMark(student.id, 'NF');
-          return;
-        }
-        const text = withComma(event.target.value.replace('.', ',').replace(/[^\d,]/gu, ''), max);
-        setDraft(text);
-        const value = read(text, max);
-        if (value !== undefined) onMark(student.id, value);
-      }}
-      onBlur={() => !invalid && setDraft(null)}
-    />
+    <>
+      <input
+        className="tp-field"
+        readOnly={locked || worth === null}
+        inputMode="decimal"
+        enterKeyHint="go"
+        autoComplete="off"
+        aria-label={`Nota de ${student.name}`}
+        aria-invalid={invalid}
+        data-state={stateOf(mark)}
+        title={worth === null ? 'Diga antes quanto a atividade vale' : undefined}
+        value={draft ?? written(mark)}
+        onFocus={(event) => {
+          const input = event.currentTarget;
+          if (typeof mark === 'number' && draft === null && !input.readOnly)
+            flushSync(() => setDraft(typedText(mark)));
+          input.select();
+        }}
+        onKeyDown={move}
+        onChange={(event) => {
+          if (/n/iu.test(event.target.value)) {
+            setDraft(null);
+            onMark(student.id, 'NF');
+            return;
+          }
+          const text = withComma(event.target.value.replace('.', ',').replace(/[^\d,]/gu, ''), max);
+          setDraft(text);
+          const value = read(text, max);
+          if (value !== undefined) onMark(student.id, value);
+        }}
+        onBlur={() => !invalid && setDraft(null)}
+      />
+      {invalid ? (
+        <small className="tp-most" role="alert">
+          até {pointsText(max)}
+        </small>
+      ) : null}
+    </>
   );
 }
 
@@ -138,7 +162,9 @@ export function GradesPhone({
       );
   };
   const press = (key: (typeof KEYS)[number]) => {
-    const before = mark === 'NF' && draft === null ? '' : text;
+    const kept = typeof mark === 'number' ? typedText(mark) : '';
+    // A digit takes the place of the grade that was there; the comma goes on with it.
+    const before = draft ?? (/\d/u.test(key) ? '' : kept);
     let next = withComma(`${before}${key}`.slice(0, 5), max);
     if (key === 'apagar') next = before.slice(0, -1);
     else if (key === ',' && (before.includes(',') || !before)) next = before;
@@ -214,7 +240,7 @@ export function GradesPhone({
               </output>
               <small>
                 {invalid ? 'Passou do máximo: ' : 'Vale '}
-                {max.toLocaleString('pt-BR')}
+                {pointsText(max)}
               </small>
             </div>
           </div>

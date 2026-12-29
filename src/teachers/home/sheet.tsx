@@ -17,6 +17,8 @@ import {
   isLate,
   isMissing,
   markOf,
+  pointsText,
+  SCHOOL,
   shortDay,
   takesGrades,
   type ClassTerm,
@@ -39,7 +41,6 @@ import {
   parallelOf,
   partToType,
   passingShare,
-  short,
   standingOf,
   type Standing,
 } from './standing';
@@ -60,11 +61,15 @@ const lineTone = ({ student, standing: { level } }: Line, waiting: Part | undefi
   if (level === 'below') return 'below';
   return waiting && isMissing(student, waiting) ? 'waiting' : 'passing';
 };
+/** Whether the teacher says what it is worth: an activity or, when the school leaves them to the
+ * teachers, one of the two assessments. */
+const isTeachers = ({ kind }: Part) =>
+  kind === 'atividade' || (kind !== 'paralela' && !SCHOOL.assessmentsBySchool);
 /** What a column is, in full. */
 const about = ({ name, max, from, to }: Part) =>
   [
     name,
-    max === null ? 'sem valor ainda' : `vale ${short(max)}`,
+    max === null ? 'sem valor ainda' : `vale ${pointsText(max)}`,
     from && (from === to ? shortDay(from) : `${shortDay(from)} a ${shortDay(to!)}`),
   ]
     .filter(Boolean)
@@ -77,10 +82,11 @@ function Half({
   columns,
   locked,
   shown,
+  phone,
   onSetMark,
   onStudent,
   onMark,
-  onActivity,
+  onPart,
 }: Readonly<{
   lines: Line[];
   /** The whole class, for the averages over the columns. */
@@ -90,11 +96,12 @@ function Half({
   /** The trimester does not take grades now. */
   locked: boolean;
   shown: Shown | null;
+  phone: boolean;
   onSetMark: SetMark;
   onStudent: (id: string) => void;
   onMark: (part: string) => void;
-  /** Opens one of the teacher's activities. */
-  onActivity: (part: Part) => void;
+  /** Opens what is the teacher's to change in a column. */
+  onPart: (part: Part) => void;
 }>) {
   /** The attendance does not say anything yet. */
   const unknown = students.every(({ absences }) => absences === null);
@@ -119,7 +126,7 @@ function Half({
           <th scope="col">Aluno</th>
           {columns.map((part) => {
             const mean = meanOf(students, part);
-            const worth = part.max === null ? 'sem valor' : `de ${short(part.max)}`;
+            const worth = part.max === null ? 'sem valor' : `de ${pointsText(part.max)}`;
             const words = (
               <>
                 <span>{part.name}</span>
@@ -128,8 +135,8 @@ function Half({
                     worth
                   ) : (
                     <>
-                      <i>média </i>
-                      {short(mean)}
+                      <i>{phone ? 'méd ' : 'média '}</i>
+                      {pointsText(mean)}
                     </>
                   )}
                 </small>
@@ -137,11 +144,15 @@ function Half({
             );
             return (
               <th key={part.id} scope="col" title={about(part)} data-kind={part.kind}>
-                {part.kind === 'atividade' && !locked ? (
+                {!locked && isTeachers(part) ? (
                   <button
                     type="button"
-                    aria-label={`Mudar a atividade ${part.name}`}
-                    onClick={() => onActivity(part)}
+                    aria-label={
+                      part.kind === 'atividade'
+                        ? `Mudar a atividade ${part.name}`
+                        : `Mudar o valor de ${part.name}`
+                    }
+                    onClick={() => onPart(part)}
                   >
                     {words}
                     <Pencil size={10} aria-hidden="true" />
@@ -153,10 +164,14 @@ function Half({
             );
           })}
           <th scope="col">
-            Total<small>de {short(term.max)}</small>
+            Total<small>de {pointsText(term.max)}</small>
           </th>
-          <th scope="col" data-quiet="true" title={`Pontos que faltam para ${short(term.min)}`}>
-            Falta<small>para {short(term.min)}</small>
+          <th
+            scope="col"
+            data-quiet="true"
+            title={`Pontos que faltam para ${pointsText(term.min)}`}
+          >
+            Falta<small>para {pointsText(term.min)}</small>
           </th>
           {unknown ? null : (
             <th scope="col" data-quiet="true" title="Faltas no mês">
@@ -186,7 +201,7 @@ function Half({
                 const mark = markOf(student, part.id);
                 return (
                   <td key={part.id} onFocus={() => onMark(part.id)}>
-                    <span
+                    <label
                       className="tr-field"
                       data-mark-column={part.id}
                       data-level={levelIn(mark, part, term)}
@@ -199,17 +214,17 @@ function Half({
                         locked={shut}
                         onMark={(who: string, value: Mark) => onSetMark(who, part.id, value)}
                       />
-                    </span>
+                    </label>
                   </td>
                 );
               })}
               <td>
                 <b data-level={standing.level} data-both={elsewhereOf(student, term.id).length > 0}>
-                  {standing.sum === null ? '–' : short(standing.sum)}
+                  {standing.sum === null ? '–' : pointsText(standing.sum)}
                 </b>
               </td>
               <td data-quiet="true" data-far={standing.missing > standing.left}>
-                {standing.missing === 0 ? '✓' : short(standing.missing)}
+                {standing.missing === 0 ? '✓' : pointsText(standing.missing)}
               </td>
               {unknown ? null : (
                 <td data-quiet="true" data-many={(student.absences ?? 0) >= MANY_ABSENCES}>
@@ -271,7 +286,7 @@ export function Sheet({
   onMark,
   onUndo,
   onOneByOne,
-  onActivity,
+  onPart,
   onSettle,
   saving,
   shown,
@@ -290,8 +305,8 @@ export function Sheet({
   onUndo?: () => void;
   /** On a phone, one student at a time. */
   onOneByOne: () => void;
-  /** Opens one of the teacher's activities or, without one, a new one. */
-  onActivity: (part?: Part) => void;
+  /** Opens what is the teacher's to change in a column or, without one, a new activity. */
+  onPart: (part?: Part) => void;
   /** There is no grade left to type for who left; not while one is on its way. */
   onSettle?: (student: string) => void;
   /** Whether what was typed is saved. */
@@ -333,6 +348,7 @@ export function Sheet({
         {
           '--lines': Math.max(split, 12),
           '--all': Math.max(lines.length, 12),
+          '--moved': moved.length,
           '--columns': columns.length,
         } as CSSProperties
       }
@@ -388,7 +404,7 @@ export function Sheet({
             variant="secondary"
             isIconOnly={phone}
             aria-label="Nova atividade"
-            onPress={() => onActivity()}
+            onPress={() => onPart()}
           >
             <Plus size={15} aria-hidden="true" />
             {phone ? null : 'Nova atividade'}
@@ -410,10 +426,11 @@ export function Sheet({
             columns={columns}
             locked={locked}
             shown={shown}
+            phone={phone}
             onSetMark={onSetMark}
             onStudent={onStudent}
             onMark={onMark}
-            onActivity={onActivity}
+            onPart={onPart}
           />
         ))}
         {halves.length ? null : <p>Ninguém aqui. Tudo em dia.</p>}
