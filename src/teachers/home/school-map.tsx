@@ -25,6 +25,27 @@ const GAP = 5;
 /** And from the side of the screen. */
 const EDGE = 6;
 
+type Box = { left: number; right: number; top: number; bottom: number };
+/** How high a sign goes up from `from` to be over none of the others. */
+function clearOf(
+  put: readonly Box[],
+  { left, right, height }: { left: number; right: number; height: number },
+  from: number,
+): number {
+  let bottom = from;
+  const under = () =>
+    put.find(
+      (other) =>
+        left < other.right + GAP &&
+        right > other.left - GAP &&
+        bottom - height < other.bottom + GAP &&
+        bottom > other.top - GAP,
+    );
+  // Always further up: it ends over the last of them.
+  for (let over = under(); over; over = under()) bottom = over.top - GAP;
+  return bottom;
+}
+
 /** The signs over their rooms. The nearer one keeps its place, and one it would cover goes higher. */
 function putSigns(
   found: ReadonlyMap<number, Sign>,
@@ -32,7 +53,7 @@ function putSigns(
   poles: Map<number, SVGGElement>,
   { wide, low }: { wide: number; low: number },
 ) {
-  const put: { left: number; right: number; top: number; bottom: number }[] = [];
+  const put: Box[] = [];
   for (const [id, element] of signs) {
     const seen = found.has(id);
     element.hidden = !seen;
@@ -45,18 +66,7 @@ function putSigns(
     if (!element) continue;
     const { offsetWidth: width, offsetHeight: height } = element;
     const left = Math.min(wide - width - EDGE, Math.max(EDGE, head.x - width / 2));
-    let bottom = Math.min(low, head.y);
-    for (let turn = 0; turn < put.length; turn += 1) {
-      const over = put.find(
-        (other) =>
-          left < other.right + GAP &&
-          left + width > other.left - GAP &&
-          bottom - height < other.bottom + GAP &&
-          bottom > other.top - GAP,
-      );
-      if (!over) break;
-      bottom = over.top - GAP;
-    }
+    const bottom = clearOf(put, { left, right: left + width, height }, Math.min(low, head.y));
     put.push({ left, right: left + width, top: bottom - height, bottom });
     element.style.transform = `translate(${left.toFixed(1)}px, ${(bottom - height).toFixed(1)}px)`;
     const pole = poles.get(id);
@@ -76,8 +86,8 @@ function goingAlong(
 ): Pick<Picture, 'places' | 'follow'> & { leave: () => void } {
   const students = [...document.querySelectorAll<HTMLElement>('.tr-students li')];
   const places = students.map(({ style }): Point => [
-    parseFloat(style.left),
-    parseFloat(style.top),
+    Number.parseFloat(style.left),
+    Number.parseFloat(style.top),
   ]);
   const screen = document.querySelector<HTMLElement>('.tr-screen');
   const still = screen?.style.transform ?? '';
@@ -177,7 +187,7 @@ export default function SchoolMap({
       // On a tall screen the school goes under the page's name, and on a wide one it leaves room for a sign.
       taken: () => ({
         over:
-          parseFloat(getComputedStyle(canvas.current!).getPropertyValue('--bars')) -
+          Number.parseFloat(getComputedStyle(canvas.current!).getPropertyValue('--bars')) -
           // The room's own bar, on a computer, goes when the school is reached.
           (leaving.current
             ? (document.querySelector<HTMLElement>('.tp-where')?.offsetHeight ?? 0)

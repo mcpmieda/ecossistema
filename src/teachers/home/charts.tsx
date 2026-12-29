@@ -71,8 +71,7 @@ export function ClassRing({ students, term }: Readonly<{ students: Student[]; te
       style={{ '--good': `${share(good)}%`, '--below': `${share(good + below)}%` } as CSSProperties}
     >
       <div>
-        <strong>{Math.round(share(good))}%</strong>
-        com 60%
+        <strong>{Math.round(share(good))}%</strong> com 60%
       </div>
       <figcaption>
         <span data-level="passing">

@@ -61,7 +61,7 @@ function Skyline({
             key={student.id}
             type="button"
             tabIndex={-1}
-            title={`${student.name}: ${share === null ? 'sem nota' : `${Math.round(share)}%`}`}
+            title={[student.name, share === null ? 'sem nota' : `${Math.round(share)}%`].join(': ')}
             data-level={level}
             style={{ '--share': `${share ?? 0}%` } as CSSProperties}
             onClick={() => onStudent(student.id)}
@@ -115,8 +115,7 @@ export function ClassPanel({
     <aside className="desk-panel" aria-label={`Como está o ${group.label}`}>
       <header className="tr-score">
         <p>
-          <strong>{average === null ? '–' : `${Math.round(average)}%`}</strong>
-          aproveitamento
+          <strong>{average === null ? '–' : `${Math.round(average)}%`}</strong> aproveitamento
         </p>
         <Skyline all={all} onPoint={onPoint} onStudent={onStudent} />
         <ul>

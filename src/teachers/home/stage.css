@@ -141,6 +141,8 @@
   perspective: 1100px;
 }
 .th-big {
+  --step: 44px;
+
   flex: none;
   margin-bottom: 11cqh;
   font-size: min(84cqh, 56cqw / var(--ems));
@@ -154,6 +156,7 @@
 /* It gives way when the letters are wide, and hides only their edge. */
 .th-object {
   --lap: 18cqh;
+  --step: 70px;
 
   z-index: 1;
   min-width: 0;
@@ -169,16 +172,8 @@
     rotate 0.5s ease-out;
 }
 /* A short step from the left to the right: what arrives comes from just behind and what leaves goes
-   just ahead, both in transparency. The object, nearer, moves a little more than the letters. */
-.th-big {
-  --step: 44px;
-}
-.th-object {
-  --step: 70px;
-}
-.th-info {
-  --step: 20px;
-}
+   just ahead, both in transparency. The object, nearer, moves a little more than the letters
+   (`--step`). */
 .th-scene[data-state='in'] :is(.th-big, .th-object) {
   animation: th-come 0.9s 0.3s cubic-bezier(0.22, 0.7, 0.3, 1) both;
 }
@@ -289,6 +284,8 @@
 
 /* What the letters mean. */
 .th-info {
+  --step: 20px;
+
   display: grid;
   align-content: end;
   justify-items: start;

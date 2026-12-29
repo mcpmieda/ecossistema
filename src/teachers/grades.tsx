@@ -6,8 +6,13 @@ import { Choices, Face } from './ui';
 
 type SetOne = (student: string, value: Mark) => void;
 
-const written = (mark: Mark) =>
-  mark === null ? '' : mark === 'NF' ? 'Não fez' : mark.toLocaleString('pt-BR');
+function written(mark: Mark): string {
+  if (mark === null) return '';
+  return mark === 'NF' ? 'Não fez' : mark.toLocaleString('pt-BR');
+}
+const STEPS: Record<string, number> = { ArrowUp: -1, ArrowDown: 1, Enter: 1 };
+const STATES = { string: 'absent', object: 'empty', number: 'typed' } as const;
+const stateOf = (mark: Mark) => STATES[typeof mark as keyof typeof STATES];
 /** "75" where the most is 8,5 can only be 7,5: the comma goes in by itself. */
 const withComma = (text: string, max: number) =>
   /^\d{2,3}$/u.test(text) && Number(text) > max ? `${text.slice(0, -1)},${text.at(-1)}` : text;
@@ -29,7 +34,7 @@ export function MarkField({
   const [draft, setDraft] = useState<string | null>(null);
   const invalid = draft !== null && read(draft, max) === undefined;
   const move = (event: KeyboardEvent<HTMLInputElement>) => {
-    const step = event.key === 'ArrowUp' ? -1 : ['Enter', 'ArrowDown'].includes(event.key) ? 1 : 0;
+    const step = STEPS[event.key];
     if (!step) return;
     event.preventDefault();
     const column =
@@ -45,7 +50,7 @@ export function MarkField({
       autoComplete="off"
       aria-label={`Nota de ${student.name}`}
       aria-invalid={invalid}
-      data-state={mark === 'NF' ? 'absent' : mark === null ? 'empty' : 'typed'}
+      data-state={stateOf(mark)}
       title={invalid ? `Vale no máximo ${max.toLocaleString('pt-BR')}` : undefined}
       value={draft ?? written(mark)}
       onFocus={(event) => event.currentTarget.select()}
@@ -111,12 +116,9 @@ export function GradesPhone({
   };
   const press = (key: (typeof KEYS)[number]) => {
     const before = mark === 'NF' && draft === null ? '' : text;
-    const next =
-      key === 'apagar'
-        ? before.slice(0, -1)
-        : key === ',' && (before.includes(',') || !before)
-          ? before
-          : withComma(`${before}${key}`.slice(0, 5), max);
+    let next = withComma(`${before}${key}`.slice(0, 5), max);
+    if (key === 'apagar') next = before.slice(0, -1);
+    else if (key === ',' && (before.includes(',') || !before)) next = before;
     setDraft(next);
     const value = read(next, max);
     if (value !== undefined) onMark(student.id, value);

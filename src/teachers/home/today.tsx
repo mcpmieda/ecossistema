@@ -77,7 +77,7 @@ function timeOf(lesson: Lesson, now: number): { tag: string; hours: string } {
   const left = Math.max(1, Math.ceil(lesson.end - now));
   return {
     tag: 'Agora',
-    hours: `${left === 1 ? 'Falta 1' : `Faltam ${left}`} min, até ${clock(lesson.end)}`,
+    hours: `${left === 1 ? 'Falta' : 'Faltam'} ${left} min, até ${clock(lesson.end)}`,
   };
 }
 

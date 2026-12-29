@@ -255,11 +255,13 @@ export function Classroom({
     )
     .join(',');
   const ray = across * 0.72;
+  let state: string = spots ? 'pedido' : lens;
+  if (spotlight) state = 'sorteio';
 
   return (
     <div
       className="tr-room"
-      data-lens={spotlight ? 'sorteio' : spots ? 'pedido' : lens}
+      data-lens={state}
       data-figures={figures && !places}
       data-view={phone ? undefined : ROOM_VIEW}
     >
@@ -355,7 +357,8 @@ export function Classroom({
               const place = places?.get(student.id);
               const spot = spots?.get(student.id);
               const graded = spot?.tone === 'new' || spot?.tone === 'wrong' ? spot : undefined;
-              const badge = spots ? (graded ? '' : (spot?.text ?? '')) : badgeOf(lens, mark, item);
+              let badge = spots ? (spot?.text ?? '') : badgeOf(lens, mark, item);
+              if (graded) badge = '';
               const picked = student.id === chosen;
               const points = standing.sum === null ? 'sem nota' : `${short(standing.sum)} pontos`;
               return (

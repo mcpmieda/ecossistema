@@ -63,7 +63,7 @@ export function ClosedTerm({ term }: Readonly<{ term: Term }>) {
       <CalendarClock aria-hidden="true" />
       <strong>
         O {term.name} abre em {term.day}
-      </strong>
+      </strong>{' '}
       As notas dele podem ser lançadas a partir desse dia.
     </p>
   );

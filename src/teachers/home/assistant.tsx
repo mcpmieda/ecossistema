@@ -1,6 +1,6 @@
 import { Button } from '@heroui/react';
 import { ArrowUp, ClipboardCheck, Mic, PencilLine, Square, TriangleAlert, X } from 'lucide-react';
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import {
   DeskGroupV1,
   DeskPanelV1,
@@ -145,6 +145,45 @@ const YES = /^(sim|ok|isso|pode|grav|salv|confirm)/u;
 const NO = /^(nao|descart|cancel|esquec|deixa)/u;
 const BACK = /^(desfa|volta)/u;
 
+const NOT_UNDERSTOOD =
+  'Não entendi. Diga o número ou o nome e a nota: “1 tirou 8, Davi tirou 7,5”.';
+/** Asks Claude, when the page has it: what it read and how long it took, or why it could not. */
+async function askClaude(
+  prompt: string,
+  signal: AbortSignal,
+  onText: (so: string) => void,
+): Promise<{ reading: Reading | null; seconds?: number; trouble?: string }> {
+  const claude = await Promise.race([sampling, soon(4000)]);
+  if (!claude || signal.aborted) return { reading: null };
+  const from = performance.now();
+  try {
+    const { text } = await claude(prompt, {
+      signal,
+      cache: false,
+      modelTier: 'quick',
+      onText: ({ text: so }) => onText(so),
+    });
+    return { reading: read(text), seconds: (performance.now() - from) / 1000 };
+  } catch (error) {
+    const trouble =
+      (error as { code?: string }).code === 'not_granted'
+        ? 'Sem a permissão para usar o Claude, só os exemplos funcionam aqui.'
+        : 'O Claude não respondeu agora. Tente de novo daqui a pouco.';
+    return { reading: null, trouble };
+  }
+}
+/** The grades that wait, as Claude is told of them: by number, never by name. */
+const waitingOf = ({ mark, marks }: Shown, students: readonly Student[]) =>
+  `${mark}: ${students
+    .filter(({ id }) => marks.has(id))
+    .map(({ id, number }) => `${number}=${marks.get(id) ?? 'apagar'}`)
+    .join(', ')}`;
+function helpLine({ label }: SchoolClass, students: readonly Student[], term: Term): string {
+  const many = students.filter((one) => standingOf(one, term).needsHelp).length;
+  if (!many) return `Ninguém do ${label} precisa de ajuda agora.`;
+  return `${count(many, 'aluno')} do ${label} ${many === 1 ? 'precisa' : 'precisam'} de ajuda.`;
+}
+
 export function useAssistant({
   grades,
   group,
@@ -270,54 +309,33 @@ export function useAssistant({
     call.current = control;
     let seen = kept ? kept.marks.size : 0;
     const request = withoutNames(text, students);
-    let reading: Reading | null = null;
-    let trouble = 'Não entendi. Diga o número ou o nome e a nota: “1 tirou 8, Davi tirou 7,5”.';
-    const claude = await Promise.race([sampling, soon(4000)]);
+    const heard = await askClaude(
+      instructions({
+        request,
+        group: target,
+        students,
+        term,
+        mark: kept?.mark ?? mark,
+        page,
+        waiting: kept ? waitingOf(kept, students) : '',
+      }),
+      control.signal,
+      (so) => {
+        const list = known(marksSoFar(so));
+        const said = /"avaliacao"\s*:\s*"(\w+)"/u.exec(so)?.[1];
+        const at = MARKS.find(({ id }) => id === said)?.id;
+        if (list.length <= seen || !at) return;
+        setShown({ ...add(start(at), list), from: seen });
+        seen = list.length;
+      },
+    );
     if (control.signal.aborted) return;
-    if (claude) {
-      const from = performance.now();
-      try {
-        const { text: whole } = await claude(
-          instructions({
-            request,
-            group: target,
-            students,
-            term,
-            mark: kept?.mark ?? mark,
-            page,
-            waiting: kept
-              ? `${kept.mark}: ${students
-                  .filter(({ id }) => kept.marks.has(id))
-                  .map(({ id, number }) => `${number}=${kept.marks.get(id) ?? 'apagar'}`)
-                  .join(', ')}`
-              : '',
-          }),
-          {
-            signal: control.signal,
-            cache: false,
-            modelTier: 'quick',
-            onText: ({ text: so }) => {
-              const list = known(marksSoFar(so));
-              const said = /"avaliacao"\s*:\s*"(\w+)"/u.exec(so)?.[1];
-              const at = MARKS.find(({ id }) => id === said)?.id;
-              if (list.length <= seen || !at) return;
-              setShown({ ...add(start(at), list), from: seen });
-              seen = list.length;
-            },
-          },
-        );
-        reading = read(whole);
-        // The first time also counts the wait for the permission.
-        asked.current += 1;
-        if (asked.current > 1) setTook((performance.now() - from) / 1000);
-      } catch (error) {
-        if (control.signal.aborted) return;
-        trouble =
-          (error as { code?: string }).code === 'not_granted'
-            ? 'Sem a permissão para usar o Claude, só os exemplos funcionam aqui.'
-            : 'O Claude não respondeu agora. Tente de novo daqui a pouco.';
-      }
+    if (heard.seconds !== undefined) {
+      // The first time also counts the wait for the permission.
+      asked.current += 1;
+      if (asked.current > 1) setTook(heard.seconds);
     }
+    let { reading } = heard;
     if (!reading) {
       await soon(reducedMotion() ? 0 : 900);
       if (control.signal.aborted) return;
@@ -325,26 +343,44 @@ export function useAssistant({
     }
     if (!reading) {
       if (!kept) setShown(null);
-      setAnswer({ kind: 'failed', line: trouble });
+      setAnswer({ kind: 'failed', line: heard.trouble ?? NOT_UNDERSTOOD });
       return;
     }
 
-    if (reading.booking) {
-      const { wish, weekday } = reading.booking;
-      const booked = onBook(wish, target, weekday);
-      setAnswer(
-        booked.undo
-          ? {
-              kind: 'said',
-              line: booked.line,
-              mood: 'cheer',
-              action: { label: 'Devolver', act: booked.undo },
-            }
-          : { kind: 'failed', line: booked.line },
-      );
-      return;
-    }
-
+    if (reading.booking) setAnswer(booked(reading.booking, target));
+    else land(reading, { target, students, byNumber, known, kept, start, seen });
+  };
+  const booked = (
+    { wish, weekday }: NonNullable<Reading['booking']>,
+    target: SchoolClass,
+  ): Answer => {
+    const { line, undo: act } = onBook(wish, target, weekday);
+    if (!act) return { kind: 'failed', line };
+    return { kind: 'said', line, mood: 'cheer', action: { label: 'Devolver', act } };
+  };
+  /** Puts what was understood on the page: grades and students in their places, and where to look. */
+  const land = (
+    reading: Reading,
+    {
+      target,
+      students,
+      byNumber,
+      known,
+      kept,
+      start,
+      seen,
+    }: {
+      target: SchoolClass;
+      students: Student[];
+      byNumber: ReadonlyMap<number, string>;
+      known: (list: Reading['marks']) => (readonly [string, Mark])[];
+      /** The grades said before that still wait. */
+      kept: Shown | null;
+      start: (at: MarkId) => Shown;
+      /** How many of the grades were already in sight. */
+      seen: number;
+    },
+  ) => {
     const at = reading.mark ?? kept?.mark ?? mark;
     const list = known(reading.marks);
     const doubt = (reading.doubt?.numbers ?? []).flatMap((number) => byNumber.get(number) ?? []);
@@ -358,17 +394,11 @@ export function useAssistant({
     if (inPlace)
       setShown({
         ...add(start(at), list),
-        doubt: doubt.length
-          ? {
-              students: doubt,
-              ...(reading.doubt && 'value' in reading.doubt ? { value: reading.doubt.value } : {}),
-            }
-          : null,
+        doubt: doubt.length ? { students: doubt, value: reading.doubt?.value } : null,
         found,
         from: list.length ? seen : 0,
       });
     else if (!kept) setShown(null);
-    const student = reading.file === null ? undefined : byNumber.get(reading.file);
     // Grades are seen in the room or in the sheet; from another page, in the room.
     const where = inPlace && page !== 'notas' ? 'sala' : undefined;
     onOpen({
@@ -376,24 +406,15 @@ export function useAssistant({
       page: reading.page ?? (reading.lens ? 'sala' : where),
       lens: reading.lens ?? undefined,
       mark: list.length ? at : undefined,
-      student,
+      student: reading.file === null ? undefined : byNumber.get(reading.file),
     });
-    let { line } = reading;
-    if (reading.lens === 'ajuda') {
-      const many = students.filter((one) => standingOf(one, term).needsHelp).length;
-      line = many
-        ? `${count(many, 'aluno')} do ${target.label} ${many === 1 ? 'precisa' : 'precisam'} de ajuda.`
-        : `Ninguém do ${target.label} precisa de ajuda agora.`;
-    }
-    setAnswer(
-      list.length || doubt.length
-        ? REST
-        : {
-            kind: 'said',
-            line: line || 'Pronto.',
-            stays: reading.lens !== null || found.size > 0,
-          },
-    );
+    if (list.length || doubt.length) return rest();
+    const line = reading.lens === 'ajuda' ? helpLine(target, students, term) : reading.line;
+    setAnswer({
+      kind: 'said',
+      line: line || 'Pronto.',
+      stays: reading.lens !== null || found.size > 0,
+    });
   };
 
   /** The teacher touched one of the students a name may be of. */
@@ -542,6 +563,111 @@ function moodOf({ shown, answer }: Assistant, open: boolean, listening: boolean)
   return [open ? 'listen' : 'rest'];
 }
 
+type Row = ReactNode;
+const readingRow = ({ shown, answer, drop }: Assistant): Row => {
+  const waiting = shown?.marks.size ?? 0;
+  return (
+    <>
+      <p>
+        <strong>{waiting ? count(waiting) : answer.line}</strong>
+        {waiting ? ' lendo o resto' : ' o seu pedido'}
+      </p>
+      <Button size="sm" variant="ghost" onPress={drop}>
+        Parar
+      </Button>
+    </>
+  );
+};
+const doubtRow = ({ drop }: Assistant, student: Student, value?: Mark): Row => (
+  <>
+    <p>
+      <strong>
+        Qual {firstName(student)}
+        {value === undefined ? '?' : ` tirou ${written(value)}?`}
+      </strong>{' '}
+      Toque no aluno certo
+    </p>
+    <Button size="sm" variant="ghost" onPress={drop}>
+      Cancelar
+    </Button>
+  </>
+);
+const savedRow = ({ shown, answer, undo, rest }: Assistant): Row => {
+  const wrong = shown?.wrong.size ?? 0;
+  const worth = `Já ${answer.line.startsWith('1 ') ? 'vale' : 'valem'} no portal`;
+  return (
+    <>
+      <p>
+        <strong>{answer.line}</strong> {wrong ? `${count(wrong)} para corrigir` : worth}
+      </p>
+      <Button size="sm" variant="secondary" onPress={undo}>
+        Desfazer
+      </Button>
+      <TimeLeft key={answer.line} onEnd={rest} />
+    </>
+  );
+};
+const waitingRow = ({ drop, save }: Assistant, { group, marks, wrong }: Shown): Row => {
+  let next = 'Confira e grave';
+  if (wrong.size)
+    next = marks.size ? `${wrong.size} para corrigir` : 'Toque no aluno ou diga a nota certa';
+  return (
+    <>
+      <p>
+        <strong>
+          {marks.size
+            ? `${count(marks.size)} do ${classOf(group).label}`
+            : `${count(wrong.size)} para corrigir`}
+        </strong>{' '}
+        {next}
+      </p>
+      <Button size="sm" variant="ghost" onPress={drop}>
+        Descartar
+      </Button>
+      {marks.size ? (
+        <Button size="sm" className="ta-yes" onPress={save}>
+          Gravar
+        </Button>
+      ) : null}
+    </>
+  );
+};
+const saidRow = ({ answer, drop, rest }: Assistant): Row => {
+  const { kind, line, action, stays } = answer;
+  return (
+    <>
+      <p data-alone="true">{line}</p>
+      {action ? (
+        <Button
+          size="sm"
+          variant="secondary"
+          onPress={() => {
+            rest();
+            action.act();
+          }}
+        >
+          {action.label}
+        </Button>
+      ) : null}
+      <Button isIconOnly size="sm" variant="ghost" aria-label="Fechar" onPress={drop}>
+        <X size={16} />
+      </Button>
+      {kind === 'said' && !stays ? <TimeLeft key={line} onEnd={rest} /> : null}
+    </>
+  );
+};
+/** What stands over the field now: what it understood, asks or did; nothing at rest. */
+function rowOf(assistant: Assistant, grades: Grades): Row {
+  const { shown, answer } = assistant;
+  if (answer.kind === 'reading') return readingRow(assistant);
+  const { doubt } = shown ?? {};
+  const doubted = doubt && grades[shown!.group]!.find(({ id }) => id === doubt.students[0]);
+  if (doubted) return doubtRow(assistant, doubted, doubt.value);
+  if (answer.kind === 'saved') return savedRow(assistant);
+  if (shown && shown.marks.size + shown.wrong.size) return waitingRow(assistant, shown);
+  return answer.kind === 'rest' ? null : saidRow(assistant);
+}
+
 /** How long after the page opens the robot says hello. */
 const GREETS_AFTER = 1600;
 
@@ -636,103 +762,10 @@ export function AssistantBar({
   }, [greets]);
   const [mood, word] = moodOf(assistant, open, voice.listening);
 
-  const label = shown ? classOf(shown.group).label : '';
   const hint = examples.find(({ answer: ready }) => ready)?.label.toLowerCase() ?? '1 tirou 8…';
-  const doubted = shown?.doubt
-    ? grades[shown.group]!.find(({ id }) => id === shown.doubt!.students[0])
-    : undefined;
-  const waiting = shown ? shown.marks.size : 0;
-  const wrong = shown ? shown.wrong.size : 0;
-  let row = null;
-  if (reading)
-    row = (
-      <>
-        <p>
-          <strong>{waiting ? count(waiting) : answer.line}</strong>
-          {waiting ? 'lendo o resto' : 'o seu pedido'}
-        </p>
-        <Button size="sm" variant="ghost" onPress={assistant.drop}>
-          Parar
-        </Button>
-      </>
-    );
-  else if (shown?.doubt && doubted)
-    row = (
-      <>
-        <p>
-          <strong>
-            Qual {firstName(doubted)}
-            {shown.doubt.value === undefined ? '?' : ` tirou ${written(shown.doubt.value)}?`}
-          </strong>
-          Toque no aluno certo
-        </p>
-        <Button size="sm" variant="ghost" onPress={assistant.drop}>
-          Cancelar
-        </Button>
-      </>
-    );
-  else if (answer.kind === 'saved')
-    row = (
-      <>
-        <p>
-          <strong>{answer.line}</strong>
-          {wrong
-            ? `${count(wrong)} para corrigir`
-            : `Já ${answer.line.startsWith('1 ') ? 'vale' : 'valem'} no portal`}
-        </p>
-        <Button size="sm" variant="secondary" onPress={assistant.undo}>
-          Desfazer
-        </Button>
-        <TimeLeft key={answer.line} onEnd={assistant.rest} />
-      </>
-    );
-  else if (shown && waiting + wrong > 0)
-    row = (
-      <>
-        <p>
-          <strong>
-            {waiting ? count(waiting) : count(wrong)} {waiting ? `do ${label}` : 'para corrigir'}
-          </strong>
-          {wrong && waiting
-            ? `${wrong} para corrigir`
-            : waiting
-              ? 'Confira e grave'
-              : 'Toque no aluno ou diga a nota certa'}
-        </p>
-        <Button size="sm" variant="ghost" onPress={assistant.drop}>
-          Descartar
-        </Button>
-        {waiting ? (
-          <Button size="sm" className="ta-yes" onPress={assistant.save}>
-            Gravar
-          </Button>
-        ) : null}
-      </>
-    );
-  else if (answer.kind === 'said' || answer.kind === 'failed')
-    row = (
-      <>
-        <p data-alone="true">{answer.line}</p>
-        {answer.action ? (
-          <Button
-            size="sm"
-            variant="secondary"
-            onPress={() => {
-              assistant.rest();
-              answer.action!.act();
-            }}
-          >
-            {answer.action.label}
-          </Button>
-        ) : null}
-        <Button isIconOnly size="sm" variant="ghost" aria-label="Fechar" onPress={assistant.drop}>
-          <X size={16} />
-        </Button>
-        {answer.kind === 'said' && !answer.stays ? (
-          <TimeLeft key={answer.line} onEnd={assistant.rest} />
-        ) : null}
-      </>
-    );
+  let placeholder = shown?.marks.size ? 'Corrigir: “o 4 tirou 5”' : `Peça: “${hint}”`;
+  if (voice.listening) placeholder = 'Pode falar…';
+  const row = rowOf(assistant, grades);
 
   return (
     <section
@@ -774,13 +807,7 @@ export function AssistantBar({
             value={text}
             readOnly={reading}
             aria-label="Peça ao portal"
-            placeholder={
-              voice.listening
-                ? 'Pode falar…'
-                : waiting
-                  ? 'Corrigir: “o 4 tirou 5”'
-                  : `Peça: “${hint}”`
-            }
+            placeholder={placeholder}
             onFocus={() => setOpen(true)}
             onChange={(event) => setText(event.target.value)}
             onKeyDown={onKey}

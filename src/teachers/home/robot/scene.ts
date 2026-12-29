@@ -50,11 +50,41 @@ const mix = (a: number, b: number, share: number) => a + (b - a) * share;
 const drift = (seconds: number, seed: number) =>
   Math.sin(seconds * 0.73 + seed) * 0.6 + Math.sin(seconds * 1.31 + seed * 2.7) * 0.4;
 
-/** The heart on its chest, or a word. */
+/** The line of a heart at each moment of its beat, from 0 to 100. */
+function pulse(at: number): number {
+  if (at > 28 && at < 34) return -7 * Math.sin(((at - 28) / 6) * Math.PI);
+  if (at > 40 && at < 46) return -38 * (1 - Math.abs(at - 43) / 3);
+  if (at >= 46 && at < 50) return 24 * (1 - Math.abs(at - 48) / 2);
+  if (at > 60 && at < 72) return -9 * Math.sin(((at - 60) / 12) * Math.PI);
+  return 0;
+}
+/** What goes on the screen of its chest: a word, the voice it hears or its heart. */
+function drawWord({ pen, width, height }: Board, word: string) {
+  const size = Math.min(94, (width * 1.5) / Math.max(2, word.length));
+  pen.font = `800 ${size}px 'Geist Variable', system-ui, sans-serif`;
+  pen.textAlign = 'center';
+  pen.textBaseline = 'middle';
+  pen.fillText(word, width / 2, height / 2 + size * 0.05, width - 20);
+}
+function drawVoice({ pen, height }: Board, beat: number) {
+  for (let bar = 0; bar < 13; bar += 1) {
+    const tall = 12 + 62 * Math.abs(Math.sin(beat * 5 + bar * 1.7) * Math.sin(beat * 2.3 + bar));
+    pen.fillRect(20 + bar * 20.5, (height - tall) / 2, 11, tall);
+  }
+}
+function drawHeart({ pen, width, height }: Board, beat: number) {
+  pen.lineWidth = 6;
+  pen.lineJoin = 'round';
+  pen.beginPath();
+  for (let x = -4; x <= width + 4; x += 3)
+    pen.lineTo(x, height / 2 + 8 + pulse((((x / width) * 1.9 + beat) % 1) * 100));
+  pen.stroke();
+}
 function drawScreen(
-  { pen, width, height, texture }: Board,
+  board: Board,
   { word, beat, voice }: { word: string; beat: number; voice: boolean },
 ) {
+  const { pen, width, height, texture } = board;
   pen.fillStyle = '#04150f';
   pen.fillRect(0, 0, width, height);
   pen.strokeStyle = 'rgb(60 220 150 / 0.16)';
@@ -73,32 +103,9 @@ function drawScreen(
   pen.shadowBlur = 14;
   pen.strokeStyle = '#7dffc8';
   pen.fillStyle = '#9dffd6';
-  if (word) {
-    const size = Math.min(94, (width * 1.5) / Math.max(2, word.length));
-    pen.font = `800 ${size}px 'Geist Variable', system-ui, sans-serif`;
-    pen.textAlign = 'center';
-    pen.textBaseline = 'middle';
-    pen.fillText(word, width / 2, height / 2 + size * 0.05, width - 20);
-  } else if (voice) {
-    for (let bar = 0; bar < 13; bar += 1) {
-      const tall = 12 + 62 * Math.abs(Math.sin(beat * 5 + bar * 1.7) * Math.sin(beat * 2.3 + bar));
-      pen.fillRect(20 + bar * 20.5, (height - tall) / 2, 11, tall);
-    }
-  } else {
-    pen.lineWidth = 6;
-    pen.lineJoin = 'round';
-    pen.beginPath();
-    for (let x = -4; x <= width + 4; x += 3) {
-      const at = (((x / width) * 1.9 + beat) % 1) * 100;
-      let y = 0;
-      if (at > 28 && at < 34) y = -7 * Math.sin(((at - 28) / 6) * Math.PI);
-      else if (at > 40 && at < 46) y = -38 * (1 - Math.abs(at - 43) / 3);
-      else if (at >= 46 && at < 50) y = 24 * (1 - Math.abs(at - 48) / 2);
-      else if (at > 60 && at < 72) y = -9 * Math.sin(((at - 60) / 12) * Math.PI);
-      pen.lineTo(x, height / 2 + 8 + y);
-    }
-    pen.stroke();
-  }
+  if (word) drawWord(board, word);
+  else if (voice) drawVoice(board, beat);
+  else drawHeart(board, beat);
   pen.shadowBlur = 0;
   texture.needsUpdate = true;
 }

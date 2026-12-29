@@ -202,7 +202,7 @@
 }
 .tw-lesson[data-over='true'] {
   background: #ebedf5;
-  color: #6b6f8c;
+  color: #565a78;
 }
 .tw-lesson[data-over='true'] img {
   opacity: 0.45;
@@ -347,7 +347,7 @@
 }
 .tw-lent [data-held='other'] {
   background: #e3e5ef;
-  color: #6b6f8c;
+  color: #565a78;
 }
 .tw-lent [data-held='mine'] {
   background: var(--accent);

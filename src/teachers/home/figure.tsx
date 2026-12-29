@@ -38,7 +38,10 @@ const HAIR = { F: ['menina', 8, 8], M: ['menino', 2, 5] } as const;
  * shortcut: the skin is drawn by lot because nobody here has a photo; with the real ones it is read
  * from each photo as it is shown, and never stored. */
 function lookOf({ id, sex }: Student) {
-  const mixed = [...id].reduce((sum, letter) => Math.imul(sum ^ letter.charCodeAt(0), 16777619), 1);
+  const mixed = [...id].reduce(
+    (sum, letter) => Math.imul(sum ^ letter.codePointAt(0)!, 16777619),
+    1,
+  );
   const lot = Math.imul(mixed ^ (mixed >>> 15), 0x2c1b3c6d);
   const [who, drawn, chances] = HAIR[sex];
   const hair = ((lot >>> 9) % 997) % chances;

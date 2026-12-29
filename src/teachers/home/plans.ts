@@ -76,13 +76,13 @@ export function seatsFor({ seats, across }: Plan, count: number): readonly Point
     corner(rows - 1, across - 1),
     corner(rows - 1, 0),
   ]);
-  const extra: Point[] = [];
-  for (let at = 0; seats.length + extra.length < count; at += 1) {
+  const extra = Array.from({ length: Math.ceil(count / across) - rows }, (_, at) => {
     const row = at === 0 ? -1 : at - 0.5;
-    for (let column = 0; column < across; column += 1)
-      extra.push(floor(column / (across - 1), row / (rows - 1)));
-  }
-  return [...seats, ...extra];
+    return Array.from({ length: across }, (__, column) =>
+      floor(column / (across - 1), row / (rows - 1)),
+    );
+  });
+  return [...seats, ...extra.flat()];
 }
 
 /** Takes a square, from 0 to 1 each way, to four corners seen in perspective. */

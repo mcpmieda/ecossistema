@@ -1,12 +1,15 @@
 import { Button } from '@heroui/react';
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
 import { SCHOOL_LOGO_SRC_V1, SCHOOL_NAME_V1 } from '../shared/brand/school-mark-v1';
+import type { Mood } from './home/robot/moods';
 import { Robot } from './home/robot/robot';
 import { clock, DAY_NAMES, TODAY } from './sample-data';
 import { SchoolPicture, type Light } from './school-picture';
 
-export const lightAt = (minute: number): Light =>
-  minute < 5 * 60 || minute >= 18 * 60 ? 'noite' : minute < 12 * 60 ? 'manha' : 'tarde';
+export function lightAt(minute: number): Light {
+  if (minute < 5 * 60 || minute >= 18 * 60) return 'noite';
+  return minute < 12 * 60 ? 'manha' : 'tarde';
+}
 export const greetingAt = (minute: number) =>
   ({ manha: 'Bom dia', tarde: 'Boa tarde', noite: 'Boa noite' })[lightAt(minute)];
 
@@ -39,6 +42,8 @@ export function Entrance({ now, onEnter }: Readonly<{ now: number; onEnter: () =
     setTimeout(onEnter, ENTER_MS);
   };
 
+  let mood: Mood = greeting ? 'greet' : 'rest';
+  if (entering) mood = 'cheer';
   return (
     <main className="tp-door" data-light={light} data-entering={entering} onPointerMove={follow}>
       <div className="tp-door__sky" aria-hidden="true">
@@ -74,11 +79,7 @@ export function Entrance({ now, onEnter }: Readonly<{ now: number; onEnter: () =
           Entrar com a conta da escola
         </Button>
         <p className="tp-door__note">A mesma do e-mail e do Teams, sem senha nova.</p>
-        <Robot
-          mood={entering ? 'cheer' : greeting ? 'greet' : 'rest'}
-          label="Robô da turma"
-          onTouch={() => undefined}
-        />
+        <Robot mood={mood} label="Robô da turma" onTouch={() => undefined} />
       </section>
     </main>
   );

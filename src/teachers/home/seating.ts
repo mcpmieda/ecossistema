@@ -36,7 +36,8 @@ export const moved = (seating: Seating, from: number, to: number): Seating =>
 /** As the school says it: a line goes from the front to the back, and the first is by the door. */
 export const seatName = (seat: number, { across, sheriff }: Desks) => {
   const line = Math.abs((seat % across) - sheriff) + 1;
-  return `${Math.floor(seat / across) + 1}ª carteira da ${line === 1 ? 'fila da porta' : `${line}ª fila`}`;
+  const place = `${Math.floor(seat / across) + 1}ª carteira da`;
+  return line === 1 ? `${place} fila da porta` : `${place} ${line}ª fila`;
 };
 
 type Arranged = { now: Seating; before: Seating[] };
