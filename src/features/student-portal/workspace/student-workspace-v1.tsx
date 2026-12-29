@@ -46,10 +46,9 @@ import { AnnualGoalCardV1, annualGoalV1 } from './annual-goal-v1';
 import { useYearReachV1, YearPageLiveV1, YearSummaryV1 } from './year-summary-v1';
 import { ApprovalSceneV1, type ApprovalKindV1 } from './final-result-scene-v1';
 import {
-  agreesWithSixtyPercentV1,
   approvedByCouncilV1,
   markBandV1,
-  METER_MINIMUM_PERCENT_V1,
+  minimumPercentV1,
   PARTIAL_BANDS_V1,
   partialBandV1,
   recoveriesOfV1,
@@ -79,62 +78,29 @@ const PERIOD_LABELS_V1: Record<PeriodIdV1, string> = {
   T2: '2º Trimestre',
   T3: '3º Trimestre',
 };
-/*
- * What each trimester is worth and its passing mark, under its Boletim tab only ("Mín. 18 · Máx. 30");
- * inside a discipline the header already reads "de 30 pontos".
- * A published mark carries its own maximum; this fallback mirrors the engine's term maxima
- * (SIMPLIFIED_TERM_MAXIMUM_MILLI_V1), which the UI bundle may not import.
- */
-const TERM_VALUE_V1: Partial<Record<PeriodIdV1, number>> = { T1: 30, T2: 30, T3: 40 };
-function termValueV1(subjects: readonly SubjectV1[], period: PeriodIdV1): number | null {
+/** What a trimester or the year is worth and the mark that passes it, from the first subject's mark
+ * that says it. */
+type WorthV1 = { maximum: number; minimum?: number | null };
+function worthOfV1(
+  subjects: readonly SubjectV1[],
+  markOf: (subject: SubjectV1) => PeriodV1['final'] | undefined,
+): WorthV1 | undefined {
   for (const subject of subjects) {
-    const final = subjectPeriodV1(subject, period)?.final;
-    if (final?.kind === 'score' && final.maximum) return final.maximum;
+    const mark = markOf(subject);
+    if (mark?.kind === 'score' && mark.maximum)
+      return { maximum: mark.maximum, minimum: mark.minimum };
   }
-  return TERM_VALUE_V1[period] ?? null;
+  return undefined;
 }
-function minimumIsSixtyPercentV1(subjects: readonly SubjectV1[], period: PeriodIdV1): boolean {
-  return subjects.every((subject) =>
-    agreesWithSixtyPercentV1(subjectPeriodV1(subject, period)?.final),
-  );
-}
-function TermValueV1({
-  subjects,
-  period,
-}: Readonly<{ subjects: readonly SubjectV1[]; period: PeriodIdV1 }>) {
-  const value = termValueV1(subjects, period);
-  if (value === null) return null;
-  // "Mín. 18 · Máx. 30": the minimum to pass the trimester, the same
-  // 60% line the discipline's meter marks, and what it is worth.
-  const passing = (value * METER_MINIMUM_PERCENT_V1) / 100;
+const yearWorthV1 = (subjects: readonly SubjectV1[]) =>
+  worthOfV1(subjects, (subject) => subject.annualTotal);
+/** "Mín. 18 · Máx. 30" under a Boletim tab only: inside a discipline the header already reads "de 30
+ * pontos". */
+function WorthLineV1({ worth }: Readonly<{ worth: WorthV1 | undefined }>) {
+  if (!worth) return null;
   return (
     <span className="pa-term-value">
-      {`${minimumIsSixtyPercentV1(subjects, period) ? 'Mín. ' + number.format(passing) + ' · ' : ''}Máx. ${number.format(value)}`}
-    </span>
-  );
-}
-/** What the year is worth, from the first total that says it. */
-function yearMaximumV1(subjects: readonly SubjectV1[]): number | null {
-  const total = subjects
-    .map((subject) => subject.annualTotal)
-    .find((mark) => mark?.kind === 'score' && mark.maximum !== null);
-  return total?.kind === 'score' ? total.maximum : null;
-}
-/** The year's 60% line in points, only when the trimesters' own marks say the school's line is 60%. */
-function yearMinimumV1(subjects: readonly SubjectV1[]): number | null {
-  const maximum = yearMaximumV1(subjects);
-  if (maximum === null) return null;
-  const sixty = MAIN_PERIODS_V1.every((period) => minimumIsSixtyPercentV1(subjects, period));
-  return sixty ? (maximum * METER_MINIMUM_PERCENT_V1) / 100 : null;
-}
-/** "Mín. 60 · Máx. 100" under the Ano tab: what the year is worth and its 60% line. */
-function YearValueV1({ subjects }: Readonly<{ subjects: readonly SubjectV1[] }>) {
-  const maximum = yearMaximumV1(subjects);
-  if (maximum === null) return null;
-  const passing = yearMinimumV1(subjects);
-  return (
-    <span className="pa-term-value">
-      {`${passing === null ? '' : 'Mín. ' + number.format(passing) + ' · '}Máx. ${number.format(maximum)}`}
+      {`${worth.minimum ? 'Mín. ' + number.format(worth.minimum) + ' · ' : ''}Máx. ${number.format(worth.maximum)}`}
     </span>
   );
 }
@@ -280,8 +246,8 @@ function scoreToneV1(mark: ScoreMarkV1 | null) {
 
 /*
  * Descriptive trend against the previous trimester: percentages via exact cross-multiplication in
- * milli units, so T3 (max 40) is fairly compared with T2 (max 30). Only two numeric marks with
- * a positive maximum are comparable; anything else shows no indicator.
+ * milli units, so a trimester worth more is fairly compared with the one before. Only two numeric
+ * marks with a positive maximum are comparable; anything else shows no indicator.
  */
 const TREND_REFERENCE_V1: Partial<Record<PeriodIdV1, PeriodIdV1>> = { T2: 'T1', T3: 'T2' };
 type TrendV1 = 'higher' | 'equal' | 'lower';
@@ -307,7 +273,7 @@ function trendV1(current: ScoreMarkV1 | null, reference: ScoreMarkV1 | null): Tr
  *   "Se manteve igual ao 1º, mas precisa melhorar";
  * - "consideravelmente" only for a drop that worries: from the minimum to below it, or 10
  *   percentage points or more (`steep`, in points of the trimester's maximum).
- * The 3rd trimester is worth 40, so trends compare percentages, never raw marks.
+ * A trimester may be worth more than another, so trends compare percentages, never raw marks.
  */
 function trendTextV1(
   trend: TrendV1,
@@ -454,10 +420,7 @@ function FinalResultCardV1({
     finalResult = null;
   }
   const inRecovery = subjects.filter((subject) => subject.annualSituation === 'recovery-pending');
-  // Which trimesters (and how many exams) only when the marks say the school's line is 60%, the
-  // gradebook's rule for a trimester's recovery; otherwise the subjects alone.
-  const sixty = MAIN_PERIODS_V1.every((period) => minimumIsSixtyPercentV1(subjects, period));
-  const exams = sixty ? recoveryExamsTextV1(inRecovery) : null;
+  const exams = recoveryExamsTextV1(inRecovery);
   if (!finalResult) return null;
   return (
     <Card className={'pa-final-result pa-final-result--' + finalResult.tone}>
@@ -483,26 +446,23 @@ function FinalResultCardV1({
             <p className="pa-final-result-detail">O aluno fará prova de recuperação final em:</p>
             <div className="pa-final-result-table">
               <ul className="pa-final-result-subjects" aria-label="Disciplinas em recuperação">
-                {inRecovery.map((subject) => {
-                  const terms = sixty ? recoveryTermsOfV1(subject) : [];
-                  return (
-                    <li key={subject.subjectId}>
-                      <Chip size="sm" variant="soft" color="danger">
-                        {subject.label}
-                      </Chip>
-                      <span className="pa-final-result-terms">
-                        <span className="pa-final-result-terms-text">
-                          {sixty ? recoveryTermsTextV1(subject) : null}
-                        </span>
-                        {terms.map((term) => (
-                          <span key={term} className="pa-final-result-term" aria-hidden="true">
-                            {term.slice(1)}º
-                          </span>
-                        ))}
+                {inRecovery.map((subject) => (
+                  <li key={subject.subjectId}>
+                    <Chip size="sm" variant="soft" color="danger">
+                      {subject.label}
+                    </Chip>
+                    <span className="pa-final-result-terms">
+                      <span className="pa-final-result-terms-text">
+                        {recoveryTermsTextV1(subject)}
                       </span>
-                    </li>
-                  );
-                })}
+                      {recoveryTermsOfV1(subject).map((term) => (
+                        <span key={term} className="pa-final-result-term" aria-hidden="true">
+                          {term.slice(1)}º
+                        </span>
+                      ))}
+                    </span>
+                  </li>
+                ))}
               </ul>
             </div>
             {exams ? (
@@ -606,12 +566,19 @@ function SummaryV1({
                     {period === 'ANO' ? (
                       <>
                         <span>Nota final</span>
-                        <YearValueV1 subjects={subjects} />
+                        <WorthLineV1 worth={yearWorthV1(subjects)} />
                       </>
                     ) : (
                       <>
                         <span>{PERIOD_LABELS_V1[period]}</span>
-                        <TermValueV1 subjects={subjects} period={period} />
+                        <WorthLineV1
+                          worth={
+                            worthOfV1(
+                              subjects,
+                              (subject) => subjectPeriodV1(subject, period)?.final,
+                            ) ?? data.points?.[period]
+                          }
+                        />
                       </>
                     )}
                     <Tabs.Indicator />
@@ -853,11 +820,11 @@ function PartialLabelV1({ label, feedback }: Readonly<{ label: string; feedback?
 }
 
 /*
- * Tag under each activity, in four bands of the activity's own maximum: below 40% Precisa
- * melhorar, 40–59% Não foi muito bem, 60–79% Foi bem, 80–100% Excelente, and from 90% Brilhante
- * — only for a trimester's mark and its two
+ * Tag under each activity, in shares of the activity's own maximum: below the minimum, under 40%
+ * Precisa melhorar, else Não foi muito bem; at the minimum, from 80% Excelente, else Foi bem, and
+ * from 90% Brilhante — only for a trimester's mark and its two
  * assessments (columns R and S), since other activities get full marks too often (42% in
- * 2026) for it to mean anything. The 60% line is the server's `meetsMinimum`, so a tag never contradicts the
+ * 2026) for it to mean anything. The minimum is the server's `meetsMinimum`, so a tag never contradicts the
  * mark's colour; only the split inside each side is computed here, by exact cross-multiplication.
  * Não fez and Tirou zero have their own tags, and a mark without a classification or maximum gets nothing.
  */
@@ -949,8 +916,8 @@ function StatusEmblemV1({ band }: Readonly<{ band: PartialBandV1 | null }>) {
 }
 function ScoreMeterV1({ mark }: Readonly<{ mark: ScoreMarkV1 }>) {
   if (!mark.maximum || mark.meetsMinimum === null) return null;
-  // Floor, never round: 59,8% must not read as the minimum's 60%. Integer thousandths, so 23,4 of
-  // 30 reads 78% and not the 77% of floating-point division.
+  // Floor, never round: a mark just under the minimum must not read as it. Integer thousandths, so
+  // 23,4 of 30 reads 78% and not the 77% of floating-point division.
   const percent = Math.max(
     0,
     Math.min(
@@ -958,11 +925,8 @@ function ScoreMeterV1({ mark }: Readonly<{ mark: ScoreMarkV1 }>) {
       Math.floor((Math.round(mark.value * 1000) * 100) / Math.round(mark.maximum * 1000)),
     ),
   );
-  // The minimum in points, named under the notch: 18,0 of 30, 24,0 of 40.
-  // A mark that disagrees with the 60% line (another minimum) shows the share without a notch.
-  const minimum = agreesWithSixtyPercentV1(mark)
-    ? trimesterNumber.format((mark.maximum * METER_MINIMUM_PERCENT_V1) / 100)
-    : null;
+  const line = minimumPercentV1(mark);
+  const minimum = line && trimesterNumber.format(mark.minimum!);
   return (
     <span
       className="pa-score-meter"
@@ -974,14 +938,8 @@ function ScoreMeterV1({ mark }: Readonly<{ mark: ScoreMarkV1 }>) {
         {/* The notch at the minimum, named right under it so no parent has to guess. */}
         {minimum ? (
           <>
-            <span
-              className="pa-score-meter-minimum"
-              style={{ left: `${METER_MINIMUM_PERCENT_V1}%` }}
-            />
-            <span
-              className="pa-score-meter-minimum-label"
-              style={{ left: `${METER_MINIMUM_PERCENT_V1}%` }}
-            >
+            <span className="pa-score-meter-minimum" style={{ left: `${line}%` }} />
+            <span className="pa-score-meter-minimum-label" style={{ left: `${line}%` }}>
               mínimo {minimum}
             </span>
           </>
@@ -1442,6 +1400,7 @@ function PeriodCardsV1({
   active,
   accountId,
   profile,
+  points,
   sealed,
   assessmentSealed,
   preview,
@@ -1450,6 +1409,7 @@ function PeriodCardsV1({
   active: PeriodIdV1;
   accountId: string;
   profile: Pick<SelfResponseV1['profile'], 'academicState' | 'result' | 'annualSituation'>;
+  points: SelfResponseV1['points'];
   sealed: (period: PeriodIdV1) => boolean;
   assessmentSealed: (period: PeriodIdV1, partial: PartialV1) => boolean;
   /** A neighbour waiting beside a drag: nothing in it may record that it was seen. */
@@ -1461,7 +1421,7 @@ function PeriodCardsV1({
   const referenceMark = trendReference ? scoreOfV1(subjectPeriodV1(subject, trendReference)) : null;
   const trend = trendReference ? trendV1(mark, referenceMark) : null;
   // Meta do ano lives only on the 2º tri tab.
-  const annualGoal = active === 'T2' ? annualGoalV1(subject, profile) : null;
+  const annualGoal = active === 'T2' ? annualGoalV1(subject, profile, points) : null;
   return (
     <>
       {/* One card per trimester: the final mark heads it and partials follow, so it is never repeated.
@@ -1485,7 +1445,9 @@ function PeriodCardsV1({
           />
         </Card>
       ) : null}
-      {annualGoal ? <AnnualGoalCardV1 goal={annualGoal} subjectLabel={subject.label} /> : null}
+      {annualGoal && points ? (
+        <AnnualGoalCardV1 goal={annualGoal} points={points} subjectLabel={subject.label} />
+      ) : null}
       {period && closingOfV1(subject, active) ? (
         <TermClosingCardV1
           closing={closingOfV1(subject, active)!}
@@ -1504,6 +1466,7 @@ function SubjectV1View({
   onSelect,
   accountId,
   profile,
+  points,
   sealed,
   assessmentSealed,
 }: Readonly<{
@@ -1516,8 +1479,9 @@ function SubjectV1View({
   selected: PeriodIdV1 | undefined;
   onSelect: (period: PeriodIdV1) => void;
   accountId: string;
-  /** What the Meta do ano needs from the profile: the student's state and published result. */
+  /** What the Meta do ano needs: the student's state and published result, and the year's points. */
   profile: Pick<SelfResponseV1['profile'], 'academicState' | 'result' | 'annualSituation'>;
+  points: SelfResponseV1['points'];
 }>) {
   const active = shownPeriodV1(subject, selected);
   const available = subjectPeriodsV1(subject);
@@ -1606,6 +1570,7 @@ function SubjectV1View({
                   active={item}
                   accountId={accountId}
                   profile={profile}
+                  points={points}
                   sealed={sealed}
                   assessmentSealed={assessmentSealed}
                   preview={place !== 'live'}
@@ -1665,7 +1630,7 @@ const SubjectYearV1 = memo(function SubjectYearV1({
       council={approvedByCouncilV1(subject, profile)}
       year={year}
       sky={sky}
-      minimum={yearMinimumV1(subjects)}
+      minimum={yearWorthV1(subjects)?.minimum ?? null}
       sealed={(period) => earnsSealV1(subjects, subject, period)}
       assessmentSealed={(period, partial) =>
         earnsAssessmentSealV1(subjects, subject, period, partial)
@@ -1998,6 +1963,7 @@ export function StudentPortalWorkspaceV1({ data }: Readonly<{ data: SelfResponse
                         onSelect={(period) => remember({ period })}
                         accountId={data.profile.accountId}
                         profile={data.profile}
+                        points={data.points}
                         sealed={(period) => earnsSealV1(subjects, subject, period)}
                         assessmentSealed={(period, partial) =>
                           earnsAssessmentSealV1(subjects, subject, period, partial)

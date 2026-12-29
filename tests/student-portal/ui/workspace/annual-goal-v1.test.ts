@@ -4,16 +4,43 @@ import { annualGoalV1 } from '../../../../src/features/student-portal/workspace/
 import type { SelfResponseV1 } from '../../../../shared/student-portal-contracts/self-v1';
 
 type SubjectV1 = SelfResponseV1['subjects'][number];
+type PointsV1 = NonNullable<SelfResponseV1['points']>;
 const regular = { academicState: 'regular', result: 'in-progress' } as const;
+/** The points of 2026, and those of a year the school set otherwise. */
+const POINTS: PointsV1 = {
+  maximum: 100,
+  minimum: 60,
+  T1: { maximum: 30, minimum: 18 },
+  T2: { maximum: 30, minimum: 18 },
+  T3: { maximum: 40, minimum: 24 },
+};
+const OTHER: PointsV1 = {
+  maximum: 200,
+  minimum: 140,
+  T1: { maximum: 60, minimum: 42 },
+  T2: { maximum: 60, minimum: 42 },
+  T3: { maximum: 80, minimum: 56 },
+};
 const scoreOf = (value: number, maximum: number | null) =>
-  ({ kind: 'score', value, maximum, meetsMinimum: null }) as const;
+  ({
+    kind: 'score',
+    value,
+    maximum,
+    meetsMinimum: null,
+    minimum: maximum === null ? null : maximum * 0.6,
+  }) as const;
 function subjectOf(periods: SubjectV1['periods'], extra: Partial<SubjectV1> = {}): SubjectV1 {
   return { subjectId: 1, label: 'MATEMÁTICA', order: 1, periods, ...extra };
 }
+const goalOf = (
+  subject: SubjectV1,
+  profile: Parameters<typeof annualGoalV1>[1],
+  points: PointsV1 | undefined = POINTS,
+) => annualGoalV1(subject, profile, points);
 
 describe('Meta do ano (2º trimestre)', () => {
   it('asks the 3º tri for what is left of 60, in exact milli points', () => {
-    const goal = annualGoalV1(
+    const goal = goalOf(
       subjectOf([
         { period: 'T1', final: scoreOf(16.5, 30) },
         { period: 'T2', final: scoreOf(19.8, 30) },
@@ -32,7 +59,7 @@ describe('Meta do ano (2º trimestre)', () => {
 
   it('says the goal is reached at exactly 60 and beyond when more than 40 is missing', () => {
     const at = (t1: number, t2: number) =>
-      annualGoalV1(
+      goalOf(
         subjectOf([
           { period: 'T1', final: scoreOf(t1, 30) },
           { period: 'T2', final: scoreOf(t2, 30) },
@@ -49,25 +76,25 @@ describe('Meta do ano (2º trimestre)', () => {
       { period: 'T1' as const, final: scoreOf(15, 30) },
       { period: 'T2' as const, final: scoreOf(15, 30) },
     ];
-    expect(annualGoalV1(subjectOf([base[0]!]), regular)).toBeNull();
+    expect(goalOf(subjectOf([base[0]!]), regular)).toBeNull();
     expect(
-      annualGoalV1(subjectOf([base[0]!, { period: 'T2', final: scoreOf(15, 25) }]), regular),
+      goalOf(subjectOf([base[0]!, { period: 'T2', final: scoreOf(15, 25) }]), regular),
     ).toBeNull();
     expect(
-      annualGoalV1(subjectOf([base[0]!, { period: 'T2', final: scoreOf(15, null) }]), regular),
+      goalOf(subjectOf([base[0]!, { period: 'T2', final: scoreOf(15, null) }]), regular),
     ).toBeNull();
     expect(
-      annualGoalV1(subjectOf([base[0]!, { period: 'T2', final: { kind: 'nc' } }]), regular),
+      goalOf(subjectOf([base[0]!, { period: 'T2', final: { kind: 'nc' } }]), regular),
     ).toBeNull();
     expect(
-      annualGoalV1(subjectOf(base), {
+      goalOf(subjectOf(base), {
         ...regular,
         academicState: 'assisted',
         result: 'not-applicable',
       }),
     ).toBeNull();
-    expect(annualGoalV1(subjectOf(base), { ...regular, academicState: 'special' })).toBeNull();
-    expect(annualGoalV1(subjectOf(base, { officialOutcome: 'approved' }), regular)).toBeNull();
+    expect(goalOf(subjectOf(base), { ...regular, academicState: 'special' })).toBeNull();
+    expect(goalOf(subjectOf(base, { officialOutcome: 'approved' }), regular)).toBeNull();
   });
 
   it("hides the goal once the student's final result is published, even with no subject outcome", () => {
@@ -76,29 +103,38 @@ describe('Meta do ano (2º trimestre)', () => {
       { period: 'T1', final: scoreOf(10, 30) },
       { period: 'T2', final: scoreOf(12, 30) },
     ]);
-    expect(annualGoalV1(subject, regular)).not.toBeNull();
-    expect(annualGoalV1(subject, { ...regular, result: 'failed-attendance' })).toBeNull();
-    expect(annualGoalV1(subject, { ...regular, result: 'approved' })).toBeNull();
-    expect(annualGoalV1(subject, { ...regular, annualSituation: 'failed-by-absence' })).toBeNull();
+    expect(goalOf(subject, regular)).not.toBeNull();
+    expect(goalOf(subject, { ...regular, result: 'failed-attendance' })).toBeNull();
+    expect(goalOf(subject, { ...regular, result: 'approved' })).toBeNull();
+    expect(goalOf(subject, { ...regular, annualSituation: 'failed-by-absence' })).toBeNull();
     // Recovery is still in progress: the year is not closed.
-    expect(annualGoalV1(subject, { ...regular, annualSituation: 'in-recovery' })).not.toBeNull();
+    expect(goalOf(subject, { ...regular, annualSituation: 'in-recovery' })).not.toBeNull();
   });
 
-  it("hides the goal when the school's minimum is not 60% (owner request 27/10/2026)", () => {
-    const marked = (value: number, meetsMinimum: boolean) =>
-      ({ kind: 'score', value, maximum: 30, meetsMinimum }) as const;
-    const goal = (t1: ReturnType<typeof marked>) =>
-      annualGoalV1(
-        subjectOf([
-          { period: 'T1', final: t1 },
-          { period: 'T2', final: marked(20, true) },
-        ]),
-        regular,
-      );
-    // 18 of 30 is 60%: the gradebook agrees, the goal shows.
-    expect(goal(marked(18, true))).not.toBeNull();
-    // 19 of 30 is above 60%, yet the gradebook says below its minimum: another minimum, no goal.
-    expect(goal(marked(19, false))).toBeNull();
+  it('follows the points the school gave the year, and hides while a mark is still of others', () => {
+    const at = (t1: number, t2: number) => [
+      {
+        period: 'T1' as const,
+        final: { ...scoreOf(t1, 60), minimum: 42 },
+      },
+      {
+        period: 'T2' as const,
+        final: { ...scoreOf(t2, 60), minimum: 42 },
+      },
+    ];
+    // 140 − (40 + 35) = 65 of the 80 of the 3º tri.
+    expect(goalOf(subjectOf(at(40, 35)), regular, OTHER)).toMatchObject({
+      state: 'reachable',
+      neededMilli: 65_000,
+    });
+    expect(goalOf(subjectOf(at(30, 29)), regular, OTHER)?.state).toBe('beyond');
+    // The page has marks of 30 and of 60: the year changed after one of them was published.
+    const mixed = [{ period: 'T1' as const, final: scoreOf(20, 30) }, at(40, 35)[1]!];
+    expect(goalOf(subjectOf(mixed), regular, OTHER)).toBeNull();
+    // The same worth with another minimum, and a page without the points.
+    const [t1, t2] = at(40, 35);
+    expect(goalOf(subjectOf([{ ...t1!, final: scoreOf(40, 60) }, t2!]), regular, OTHER)).toBeNull();
+    expect(annualGoalV1(subjectOf(at(40, 35)), regular, undefined)).toBeNull();
   });
 
   it.each([0, 20, 40])('preserves the T2 target when T3 already has %s points', (t3) => {
@@ -107,12 +143,10 @@ describe('Meta do ano (2º trimestre)', () => {
       { period: 'T2' as const, final: scoreOf(15, 30) },
     ];
     const withThird = [...base, { period: 'T3' as const, final: scoreOf(t3, 40) }];
-    expect(annualGoalV1(subjectOf(withThird), regular)).toEqual(
-      annualGoalV1(subjectOf(base), regular),
-    );
-    expect(annualGoalV1(subjectOf(withThird, { officialOutcome: 'approved' }), regular)).toBeNull();
+    expect(goalOf(subjectOf(withThird), regular)).toEqual(goalOf(subjectOf(base), regular));
+    expect(goalOf(subjectOf(withThird, { officialOutcome: 'approved' }), regular)).toBeNull();
     expect(
-      annualGoalV1(subjectOf(withThird, { annualSituation: 'approved-direct' }), regular),
+      goalOf(subjectOf(withThird, { annualSituation: 'approved-direct' }), regular),
     ).toBeNull();
   });
 });

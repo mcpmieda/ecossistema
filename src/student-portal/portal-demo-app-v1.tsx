@@ -23,20 +23,30 @@ const previewPortrait = new URL('./assets/demo-student-boy.webp', import.meta.ur
 
 /*
  * Invented preview data only. It mirrors the server rules so the UI shows realistic states:
- * - trimester maxima 30/30/40 (SIMPLIFIED_TERM_MAXIMUM_MILLI_V1);
- * - meetsMinimum = value / maximum >= 60% (resolveStudentMarkPresentationV1 with the
- *   synthetic minimum used in tests); no maximum → null (neutral);
+ * - POINTS: what the invented year and its trimesters are worth, and the marks that pass them;
+ * - meetsMinimum = the mark reaches the year's minimum in proportion to its maximum
+ *   (resolveStudentMarkPresentationV1); no maximum → null (neutral);
  * - notDone only for an observed blank (mark absent); numeric 0 stays a score ("Tirou zero");
  * - generatedAt is in September, so T3 is in progress: some partials, final not yet released.
  */
-const MINIMUM_PERCENT = 60;
-const TERM_MAXIMUM = { T1: 30, T2: 30, T3: 40 } as const;
+const POINTS = {
+  maximum: 100,
+  minimum: 60,
+  T1: { maximum: 30, minimum: 18 },
+  T2: { maximum: 30, minimum: 18 },
+  T3: { maximum: 40, minimum: 24 },
+};
 
 const score = (value: number, maximum: number) => ({
   kind: 'score' as const,
   value,
   maximum,
-  meetsMinimum: value * 100 >= maximum * MINIMUM_PERCENT,
+  meetsMinimum: value * POINTS.maximum >= maximum * POINTS.minimum,
+});
+/** A trimester's mark, or its recovery's. */
+const termScore = (value: number, period: 'T1' | 'T2' | 'T3') => ({
+  ...score(value, POINTS[period].maximum),
+  minimum: POINTS[period].minimum,
 });
 const absent = { kind: 'absent' as const };
 let nextAssessmentId = 910000;
@@ -56,7 +66,7 @@ const notDone = (label: string) => ({
 type PartialV1 = ReturnType<typeof partial> | ReturnType<typeof notDone>;
 const term = (period: 'T1' | 'T2', final: number, partials: PartialV1[]) => ({
   period,
-  final: score(final, TERM_MAXIMUM[period]),
+  final: termScore(final, period),
   partials,
 });
 const ongoingT3 = (partials: PartialV1[]) => ({ period: 'T3' as const, final: absent, partials });
@@ -79,6 +89,7 @@ const previewData = selfResponseV1.parse({
     publicationVersion: 'preview:publication:1',
   },
   generatedAt: '2026-09-20T12:00:00-03:00',
+  points: POINTS,
   subjects: [
     {
       subjectId: 900001,
@@ -230,11 +241,11 @@ const previewData = selfResponseV1.parse({
  * Production-shaped scenario (checked against the scoped v2 editions served in 2026-09).
  * Marks and names are invented; only the structure and catalog mirror production:
  * - Fundamental II classes (6º–9º ANO) with the 12 real subjects, upper-case, in the real order;
- * - only T1 is published; term maximum 30 = AV1 8,5 + AV2 5 + JOGOS 3 + PARTICIPAÇÃO 4,5 + activities;
+ * - only T1 is published, its maximum split as the school's is: AV1, AV2, JOGOS, PARTICIPAÇÃO, activities;
  * - T1 AV1/AV2 carry the school's configured names (1ª AVALIAÇÃO, SIMULADO);
  * - 6–9 activities per subject with the teachers' own upper-case, abbreviated labels;
- * - "Prova paralela" (graded out of AV1+AV2, 13,5) appears only when eligible (BN-DEC-035: AV1+AV2 and the total
- *   before it both below 60%) or already scored; a higher score replaces AV1+AV2 in the final;
+ * - "Prova paralela" (graded out of AV1+AV2) appears only when eligible (BN-DEC-035: AV1+AV2 and the total
+ *   before it both below the minimum) or already scored; a higher score replaces AV1+AV2 in the final;
  * - a few scores have no maximum (meetsMinimum null), and a few are zero.
  */
 type RealActivityV1 = readonly [label: string, maximum: number | null, value: number | null];
@@ -274,15 +285,15 @@ const realSubject = (
     subjectId,
     label,
     order,
-    periods: [{ period: 'T1' as const, final: score(final, 30), partials }],
+    periods: [{ period: 'T1' as const, final: termScore(final, 'T1'), partials }],
   };
 };
 const AV1_LABEL = '1ª AVALIAÇÃO';
 const AV2_LABEL = 'SIMULADO';
 const PARALLEL_LABEL = 'Prova paralela';
 /*
- * "Casos de tendência": one subject per case of the 2º-vs-1º trimester line. Max 30 and minimum
- * 18 (60%): blue from 18, amber below.
+ * "Casos de tendência": one subject per case of the 2º-vs-1º trimester line: blue from the minimum,
+ * amber below.
  */
 const TREND_CASES_V1: readonly [label: string, t1: number, t2: number][] = [
   ['1 AZUL QUE SUBIU', 20, 24],
@@ -332,7 +343,10 @@ const withRealCorrectionV1 = (data: typeof previewData, corrected: boolean) =>
                 ...subject,
                 periods: subject.periods.map((period) =>
                   period.period === 'T1'
-                    ? { ...period, final: score(REAL_CORRECTED_T1_V1[subject.subjectId]!, 30) }
+                    ? {
+                        ...period,
+                        final: termScore(REAL_CORRECTED_T1_V1[subject.subjectId]!, 'T1'),
+                      }
                     : period,
                 ),
               }
@@ -373,18 +387,18 @@ const SHOWCASE_CASES_V1: readonly [
   ['INGLÊS', [9.5, 9.5, 4, 3, 2.5], [8, 8.5, 3.5, 2.5, 2.5], [13, 13, 3.5, 2.5, 2.5]],
   // Foi bem → Excelente: "Subiu"; holds Excelente in the 3º.
   ['PORTUGUÊS', [7, 7, 3, 2, 2], [8, 8, 3, 2.5, 2.5], [12, 12, 3, 2.5, 2.5]],
-  // Foi bem → Não foi muito bem: "Caiu consideravelmente"; back just above the minimum (24) in the 3º.
+  // Foi bem → Não foi muito bem: "Caiu consideravelmente"; back just above the minimum in the 3º.
   ['HISTÓRIA', [7.5, 7, 3, 2.5, 2], [4.5, 4, 2, 1.5, 2], [10, 9, 2.5, 2, 2]],
   // Foi bem → Precisa melhorar: "Caiu consideravelmente"; recovers in the 3º.
   ['CIÊNCIAS', [6, 6, 3, 2, 2], [3, 2.5, 1, 1, 2], [11, 10, 3, 2, 2]],
   // Same mark: "Se manteve igual".
   ['ARTE', [6.5, 6.5, 3, 2, 2], [6.5, 6.5, 3, 2, 2], [10, 10, 3, 2, 2]],
-  // Right at the minimum (18,0), then up; exactly the 3º minimum (24,0).
+  // Right at the minimum, then up; exactly the 3º minimum.
   ['GEOGRAFIA', [6, 5.5, 2.5, 2, 2], [6.5, 6, 3, 2, 2], [9, 9, 2.5, 1.5, 2]],
 ];
 /*
  * 3º trimestre in the Vitrine, chosen in "Simular admin": not started (no tab), in progress
- * (activities so far, no trimester mark) or closed (mark of 40, minimum 24).
+ * (activities so far, no trimester mark) or closed.
  */
 type ThirdTermStateV1 = 'hidden' | 'ongoing' | 'closed';
 const showcaseThirdTerm = (
@@ -394,7 +408,7 @@ const showcaseThirdTerm = (
   state === 'closed'
     ? {
         period: 'T3' as const,
-        final: score(av1 + av2 + work + list + class_, TERM_MAXIMUM.T3),
+        final: termScore(av1 + av2 + work + list + class_, 'T3'),
         partials: [
           partial('Avaliação 1', av1, 15),
           partial('Avaliação 2', av2, 15),
@@ -426,9 +440,9 @@ const showcasePreviewData = (thirdTerm: ThirdTermStateV1) => {
   return data;
 };
 /*
- * "Recuperação em todas as disciplinas": every subject ends the year below 60 points, below the
- * minimum in one to three trimestres (MATEMÁTICA in all three). All three trimesters are closed, as
- * at the end of the year.
+ * "Recuperação em todas as disciplinas": every subject ends the year below the minimum, and is below
+ * it in one to three trimestres (MATEMÁTICA in all three). All three trimesters are closed, as at the
+ * end of the year.
  */
 const half = (value: number) => Math.round(value * 2) / 2;
 // Two assessments (10/10, or 15/15 in the 3º) and participation (10) adding up to the term mark.
@@ -437,7 +451,7 @@ const recoveryTerm = (period: 'T1' | 'T2' | 'T3', final: number) => {
   const maximum = period === 'T3' ? 15 : 10;
   return {
     period,
-    final: score(final, TERM_MAXIMUM[period]),
+    final: termScore(final, period),
     partials: [
       partial('Avaliação 1', assessment, maximum),
       partial('Avaliação 2', assessment, maximum),
@@ -773,15 +787,14 @@ type DemoPeriodV1 = SelfResponseV1['subjects'][number]['periods'][number];
 
 /** An invented recovery's grade, to match the subject's situation. */
 function demoRecoveryMarkV1(
-  maximum: number,
+  term: 'T1' | 'T2' | 'T3',
   situation: SubjectSituationV1,
-  term: number,
 ): DemoPeriodV1['final'] {
   if (situation === 'failed-repeat') return { kind: 'rr' };
   if (situation === 'recovery-pending') return { kind: 'recovery-pending' };
-  if (situation === 'failed-no-show' && term === 0) return { kind: 'nc' };
+  if (situation === 'failed-no-show' && term === 'T1') return { kind: 'nc' };
   // Not approved: below the minimum (red); otherwise above it.
-  return score(half(maximum * (situation === 'not-approved' ? 0.5 : 0.7)), maximum);
+  return termScore(half(POINTS[term].maximum * (situation === 'not-approved' ? 0.5 : 0.7)), term);
 }
 
 /** Invented recoveries: one per trimester below the minimum of a subject that went to recovery. */
@@ -790,11 +803,11 @@ function demoRecoveriesV1(
   situation: SubjectSituationV1 | undefined,
 ): DemoPeriodV1[] {
   if (situation === undefined || situation === 'approved-direct') return [];
-  return TERM_PERIODS_V1.flatMap((term, index) => {
+  return (['T1', 'T2', 'T3'] as const).flatMap((term, index) => {
     const final = periods.find((period) => period.period === term)?.final;
-    if (final?.kind !== 'score' || final.meetsMinimum !== false || !final.maximum) return [];
+    if (final?.kind !== 'score' || final.meetsMinimum !== false) return [];
     const period = `REC${index + 1}` as DemoPeriodV1['period'];
-    return [{ period, final: demoRecoveryMarkV1(final.maximum, situation, index) }];
+    return [{ period, final: demoRecoveryMarkV1(term, situation) }];
   });
 }
 
@@ -826,14 +839,14 @@ function officialOutcomeV1(subjectSituation: SubjectSituationV1 | undefined) {
 }
 
 // Invented per-subject classifications consistent with each annual situation: the subjects
-// below 60 points in the year went to recovery (Português and Geografia when a trimester is
+// below the year's minimum went to recovery (Português and Geografia when a trimester is
 // missing from the sample data).
 function subjectSituationFor(
   situation: AdminSimulationV1['situation'],
   subject: Pick<SelfResponseV1['subjects'][number], 'label' | 'periods'>,
 ): SubjectSituationV1 | undefined {
   const key = subject.label.normalize('NFD').replace(/[̀-ͯ]/gu, '').toLowerCase();
-  // With the three trimesters, a year below 60 points goes to recovery, as in the gradebook.
+  // With the three trimesters, a year below the minimum goes to recovery, as in the gradebook.
   const sum = annualTotalV1({
     periods: subject.periods,
     official: undefined,
@@ -841,7 +854,9 @@ function subjectSituationFor(
     released: false,
   });
   const recovered =
-    sum?.kind === 'score' ? sum.value < 60 : key.includes('portugues') || key === 'geografia';
+    sum?.kind === 'score'
+      ? sum.value < POINTS.minimum
+      : key.includes('portugues') || key === 'geografia';
   switch (situation) {
     case 'none':
     case 'approved-special':

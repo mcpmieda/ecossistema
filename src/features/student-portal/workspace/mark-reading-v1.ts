@@ -2,7 +2,7 @@ import type { SelfResponseV1 } from '../../../../shared/student-portal-contracts
 import { isBrilliantMarkV1 } from '../../../../shared/student-portal-contracts/brilliant-seal-v1';
 
 /*
- * How a mark reads on the Portal: its band (Brilhante … Precisa melhorar) and the 60% line. Shared
+ * How a mark reads on the Portal: its band (Brilhante … Precisa melhorar) and its minimum line. Shared
  * by a discipline's trimesters and its year, so both screens read a mark the same way.
  */
 type SubjectV1 = SelfResponseV1['subjects'][number];
@@ -35,18 +35,9 @@ export function recoveriesOfV1(subject: SubjectV1): RecoveryV1[] {
   });
 }
 
-/** The minimum line of the meter: 60% (the server's meetsMinimum decides the colours). */
-export const METER_MINIMUM_PERCENT_V1 = 60;
-/**
- * The school's minimum is the server's (`meetsMinimum`), not a constant here. The 60% line is only
- * stated while the published marks agree with it; one that does not (a school with another
- * minimum) hides it rather than give a wrong passing mark.
- */
-export function agreesWithSixtyPercentV1(final: PeriodV1['final'] | undefined): boolean {
-  if (final?.kind !== 'score' || !final.maximum || final.meetsMinimum === null) return true;
-  const reaches = final.value * 100 >= final.maximum * METER_MINIMUM_PERCENT_V1 - 1e-9;
-  return reaches === final.meetsMinimum;
-}
+/** Where the meter's minimum line stands, in percent of the maximum: the server's passing mark. */
+export const minimumPercentV1 = (mark: Extract<PeriodV1['final'], { kind: 'score' }>) =>
+  mark.maximum && mark.minimum ? (mark.minimum / mark.maximum) * 100 : null;
 
 export type PartialBandV1 = 'needs-work' | 'below' | 'good' | 'excellent' | 'brilliant';
 export const PARTIAL_BANDS_V1: Record<PartialBandV1, { label: string }> = {
