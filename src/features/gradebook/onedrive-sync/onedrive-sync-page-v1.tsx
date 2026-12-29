@@ -47,6 +47,7 @@ import {
   PT_BR_UP_TO_1_DECIMAL_V1,
 } from '../../../../shared/locale-format-v1';
 import { useGradebookYear } from '../../../platform/gradebook-year-context';
+import { GradesOnSiteCardV1, useGradesOnSiteV1 } from '../settings/grades-on-site-v1';
 import {
   DeskCardV1,
   DeskChoiceV1,
@@ -1341,8 +1342,9 @@ export function OneDriveSyncPageV1({ isActive = true }: { isActive?: boolean } =
   const choice = CHOICES_V1[choiceId];
   const view = status && choice.view(status);
   const commands = { sending, send };
-  // A source is of a year; the folders of the links are not.
-  const canAdd = choiceId === 'links' || year !== null;
+  const onSite = useGradesOnSiteV1(year, isActive);
+  // A source is of a year that has workbooks; the folders of the links are of none.
+  const canAdd = choiceId === 'links' || (year !== null && !onSite);
   const add = async ({ itemId, kind, path }: ChosenSourceV1) => {
     const item = { itemId, kind, path: path.slice(0, 400) };
     let request: OneDriveSyncRequestV1 = { action: 'links-add-target', ...item };
@@ -1382,6 +1384,7 @@ export function OneDriveSyncPageV1({ isActive = true }: { isActive?: boolean } =
         </DeskPanelV1>
       }
     >
+      {onSite && choiceId === 'notes' ? <GradesOnSiteCardV1 year={year!} /> : null}
       {failure && !view ? (
         <DeskCardV1 icon={choice.icon} title={choice.list}>
           <DeskEmptyV1 icon={CloudOff}>
