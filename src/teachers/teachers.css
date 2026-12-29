@@ -32,6 +32,9 @@
   --vw: calc(1vw / var(--zoom));
   /* What is typed on a phone, 16px on the glass. */
   --typed: 17.8px;
+  /* What the phone keeps at the foot of the screen for a bar of its own, in the px of a page at 90%:
+   * whatever ends there goes up this much. */
+  --under: calc(env(safe-area-inset-bottom) / 0.9);
 }
 @media (hover: hover) {
   @supports (zoom: 0.9) {
@@ -318,12 +321,6 @@ body {
   color: var(--quiet);
   font-size: 13px;
 }
-.tp-app > main {
-  max-width: 1120px;
-  padding: 4px 32px 96px;
-  margin: 0 auto;
-  box-sizing: content-box;
-}
 
 /* ---- Pieces ----------------------------------------------------------------------------- */
 .tp-face .avatar__fallback {
@@ -567,7 +564,7 @@ body {
   display: flex;
   height: 100%;
   flex-direction: column;
-  padding: 0 16px calc(12px + env(safe-area-inset-bottom));
+  padding: 0 16px calc(12px + var(--under));
 }
 .tp-one > header {
   display: flex;
@@ -791,7 +788,7 @@ body {
   .tp-door__window {
     width: 100%;
     gap: 16px;
-    padding: 22px 20px calc(22px + env(safe-area-inset-bottom));
+    padding: 22px 20px calc(22px + var(--under));
     border-radius: 28px 28px 0 0;
     box-sizing: border-box;
     grid-template-columns: minmax(0, 1fr);
@@ -872,39 +869,6 @@ body {
   /* Where the last lines go up to, over the keyboard (`useClearOfKeyboard`). */
   .tp-app {
     padding-bottom: var(--keyboard, 0);
-  }
-  .tp-app > main {
-    padding: 2px 12px calc(84px + env(safe-area-inset-bottom));
-  }
-  .tp-bar {
-    position: fixed;
-    z-index: 30;
-    right: 0;
-    bottom: 0;
-    left: 0;
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    padding: 8px 8px calc(8px + env(safe-area-inset-bottom));
-    background: rgb(255 255 255 / 0.92);
-    backdrop-filter: blur(18px) saturate(1.6);
-    box-shadow: 0 -1px rgb(23 25 63 / 0.07);
-  }
-  .tp-bar button {
-    display: grid;
-    gap: 3px;
-    padding: 6px 0;
-    color: var(--quiet);
-    font-size: 12px;
-    font-weight: 500;
-    justify-items: center;
-  }
-  .tp-bar svg {
-    width: 23px;
-    height: 23px;
-  }
-  .tp-bar button[aria-current] {
-    color: var(--accent);
-    font-weight: 600;
   }
 }
 
@@ -1073,6 +1037,9 @@ body {
 .tp-stuck li p span {
   color: var(--quiet);
   font-size: 13px;
+}
+.drawer__dialog {
+  padding-bottom: max(24px, var(--under));
 }
 /* A phone opens the page at 90% (professores.html), which React Aria takes off the height it says is in
  * sight: without this the windows would end above the foot of the screen. */

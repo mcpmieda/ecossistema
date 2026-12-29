@@ -62,7 +62,7 @@
 .tl .drawer__body {
   display: grid;
   align-content: start;
-  padding: 14px 18px 18px;
+  padding: 14px 18px calc(18px + var(--under));
   gap: 20px;
 }
 .tl :is(ol, ul) {
@@ -333,7 +333,7 @@
   font-weight: 550;
 }
 .tl .drawer__footer {
-  padding: 6px 18px 16px;
+  padding: 6px 18px calc(16px + var(--under));
 }
 .tl-empty {
   display: grid;

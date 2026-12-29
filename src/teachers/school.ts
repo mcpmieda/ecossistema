@@ -394,8 +394,10 @@ export const broughtTo = (student: Student, { term, kind }: Part) =>
 /** A grade still to type: blank here, and nothing came from the other class. */
 export const isMissing = (student: Student, part: Part) =>
   markOf(student, part.id) === null && !broughtTo(student, part);
-/** Whoever came from outside the school after the trimester closed still has it typed. */
+/** Whoever came from outside the school after the trimester closed still has it typed, until the last one
+ * of the year closes. */
 export const isLate = ({ move }: Student, { state, closesOn }: Term) =>
+  SCHOOL.recovery.state === 'ahead' &&
   state === 'closed' &&
   closesOn !== null &&
   move?.way === 'from' &&

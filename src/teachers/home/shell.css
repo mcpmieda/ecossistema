@@ -306,12 +306,19 @@ body {
   }
   .tr[data-typing='true'] .th-top {
     top: 0;
-    padding-top: calc(10px + env(safe-area-inset-top));
+    padding-top: calc(10px + env(safe-area-inset-top) / 0.9);
   }
   /* The pages at the foot, in the wall's own glass. */
-  .tr .tp-bar {
-    padding: 6px 6px calc(6px + env(safe-area-inset-bottom));
+  .tp-bar {
+    position: fixed;
+    z-index: 30;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    display: grid;
+    padding: 6px 6px calc(6px + var(--under));
     background: rgb(20 25 84 / 0.82);
+    backdrop-filter: blur(18px) saturate(1.6);
     box-shadow: 0 -1px rgb(255 255 255 / 0.12);
     grid-template-columns: repeat(5, 1fr);
   }
@@ -319,14 +326,24 @@ body {
   .tr[data-page='hoje'] .tp-bar {
     background: rgb(6 8 38 / 0.42);
   }
-  .tr .tp-bar button {
+  .tp-bar button {
+    display: grid;
     padding: 5px 0;
     border-radius: 16px;
     color: rgb(255 255 255 / 0.76);
+    font-size: 12px;
+    font-weight: 500;
+    gap: 3px;
+    justify-items: center;
   }
-  .tr .tp-bar button[aria-current] {
+  .tp-bar svg {
+    width: 23px;
+    height: 23px;
+  }
+  .tp-bar button[aria-current] {
     background: rgb(255 255 255 / 0.17);
     color: #fff;
+    font-weight: 600;
   }
   .th-finder {
     width: auto;

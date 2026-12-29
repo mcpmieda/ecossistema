@@ -1,9 +1,4 @@
 /* The classroom in 3D, the class buttons and the grade sheet, all before the wall. */
-.tr > main {
-  max-width: none;
-  margin: 0;
-  padding: 0;
-}
 .tr {
   background:
     radial-gradient(60% 56% at 38% 58%, var(--wall-light), transparent),
@@ -955,7 +950,7 @@
 }
 @media (max-width: 759px) {
   .tr > main {
-    padding-bottom: calc(84px + env(safe-area-inset-bottom));
+    padding-bottom: calc(84px + var(--under));
   }
   .tr:is([data-page='hoje'], [data-typing='true']) > main {
     padding: 0;

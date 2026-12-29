@@ -363,7 +363,7 @@
   .sm-foot {
     gap: 6px;
     /* Over the field and the pages' bar. */
-    padding: 4px 8px calc(128px + env(safe-area-inset-bottom));
+    padding: 4px 8px calc(128px + var(--under));
   }
   .sm-foot .tp-choices--subjects {
     flex: 1 0 100%;

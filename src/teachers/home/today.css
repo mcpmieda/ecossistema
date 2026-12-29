@@ -281,7 +281,7 @@
 
 @media (max-width: 759px) {
   .th-work {
-    padding: 14px 16px calc(96px + env(safe-area-inset-bottom));
+    padding: 14px 16px calc(96px + var(--under));
     gap: 22px;
     grid-template-columns: minmax(0, 1fr);
   }
