@@ -1,10 +1,12 @@
 import {
   Box3,
+  BufferGeometry,
   CanvasTexture,
   CatmullRomCurve3,
   DepthTexture,
   Color,
   DirectionalLight,
+  DoubleSide,
   ExtrudeGeometry,
   Group,
   HemisphereLight,
@@ -12,11 +14,13 @@ import {
   MeshBasicMaterial,
   MeshLambertMaterial,
   NeutralToneMapping,
+  NoBlending,
   PCFShadowMap,
   PerspectiveCamera,
   Raycaster,
   RepeatWrapping,
   Scene,
+  ShaderMaterial,
   Shape,
   ShapeGeometry,
   Spherical,
@@ -204,45 +208,94 @@ const projector = {
   /** Where the room's picture is in the frame: left, top, width and height. */
   cut: { value: new Vector4(0, 0, 1, 1) },
   range: { value: new Vector2(1, 400) },
+  /** The shadow under the room's picture: how far down, and how soft across and down. */
+  shade: { value: new Vector3() },
   share: { value: 0 },
   round: { value: 0 },
 };
+const PROJECTOR = /* glsl */ `
+varying vec4 vThrown;
+uniform sampler2D projectorRoom;
+uniform sampler2D projectorSchool;
+uniform sampler2D projectorDepth;
+uniform vec2 projectorFrame;
+uniform vec4 projectorCut;
+uniform vec2 projectorRange;
+uniform vec3 projectorShade;
+uniform float projectorShare;
+uniform float projectorRound;
+bool within(vec2 at) {
+  return all(greaterThan(at, vec2(0.0))) && all(lessThan(at, vec2(1.0)));
+}
+vec2 thrownAt() {
+  vec3 seen = vThrown.xyz / vThrown.w;
+  return vec2(seen.x * 0.5 + 0.5, 0.5 - seen.y * 0.5);
+}
+vec4 roomAt(vec2 inside) {
+  return within(inside) ? texture2D(projectorRoom, vec2(inside.x, 1.0 - inside.y)) : vec4(0.0);
+}
+// The school in the page's picture, already with the room's shadow over it.
+vec4 roundAt(vec2 spot, vec2 inside) {
+  vec4 school = within(spot) ? texture2D(projectorSchool, vec2(spot.x, 1.0 - spot.y)) : vec4(0.0);
+  float shade = 0.0;
+  for (int i = -1; i <= 1; i++)
+    for (int j = -1; j <= 1; j++) {
+      vec2 at = inside - vec2(0.0, projectorShade.x) + vec2(i, j) * projectorShade.yz * 1.2;
+      if (within(at)) shade += textureLod(projectorRoom, vec2(at.x, 1.0 - at.y), 4.0).a;
+    }
+  shade *= 0.32 / 9.0;
+  return vec4(school.rgb * school.a * (1.0 - shade), school.a + shade * (1.0 - school.a));
+}
+`;
 const PROJECTED = /* glsl */ `
 if (projectorShare > 0.0) {
-  vec3 seen = vThrown.xyz / vThrown.w;
-  vec2 spot = vec2(seen.x * 0.5 + 0.5, 0.5 - seen.y * 0.5);
+  vec2 spot = thrownAt();
   float near = projectorRange.x, far = projectorRange.y;
   float deep = texture2D(projectorDepth, vec2(spot.x, 1.0 - spot.y)).x * 2.0 - 1.0;
   float first = 2.0 * near * far / (far + near - deep * (far - near));
-  float shown = vThrown.w > first + 0.22 ? 0.0 : 1.0;
+  // From the projector's own place, on arrival, all that is seen is painted.
+  float shown = max(vThrown.w > first + 0.22 ? 0.0 : 1.0, smoothstep(0.9, 1.0, projectorRound));
   vec2 inside = (spot * projectorFrame - projectorCut.xy) / projectorCut.zw;
-  vec4 room = vec4(0.0);
-  if (all(greaterThan(inside, vec2(0.0))) && all(lessThan(inside, vec2(1.0))))
-    room = texture2D(projectorRoom, vec2(inside.x, 1.0 - inside.y));
-  vec4 school = vec4(0.0);
-  if (all(greaterThan(spot, vec2(0.0))) && all(lessThan(spot, vec2(1.0))))
-    school = texture2D(projectorSchool, vec2(spot.x, 1.0 - spot.y));
+  vec4 room = roomAt(inside);
   vec3 paint = mix(gl_FragColor.rgb, room.rgb, projectorShare * shown * step(0.5, room.a));
   float outside = projectorRound * (1.0 - step(0.5, room.a));
-  gl_FragColor = mix(vec4(paint, gl_FragColor.a), vec4(school.rgb * school.a, school.a), outside);
+  gl_FragColor = vec4(paint, gl_FragColor.a);
+  if (outside > 0.0) gl_FragColor = mix(gl_FragColor, roundAt(spot, inside), outside);
 }
 `;
+/** Lies under the school and has what the model has not: the trees, the hills and the shadow, which
+ * come with the flight and not after it. On arrival it is the page's own picture. */
+const CARPET = /* glsl */ `
+${PROJECTOR}
+void main() {
+  vec2 spot = thrownAt();
+  vec2 inside = (spot * projectorFrame - projectorCut.xy) / projectorCut.zw;
+  vec4 room = roomAt(inside);
+  vec4 round = roundAt(spot, inside) * projectorRound;
+  float over = room.a * smoothstep(0.9, 1.0, projectorRound);
+  gl_FragColor = vec4(room.rgb * over + round.rgb * (1.0 - over), over + round.a * (1.0 - over));
+}
+`;
+const THROWN = {
+  projectorRoom: projector.room,
+  projectorSchool: projector.school,
+  projectorDepth: projector.depth,
+  projectorView: projector.view,
+  projectorMeasured: projector.measured,
+  projectorFrame: projector.frame,
+  projectorCut: projector.cut,
+  projectorRange: projector.range,
+  projectorShade: projector.shade,
+  projectorShare: projector.share,
+  projectorRound: projector.round,
+};
 function dresses(material: Material) {
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, {
       sinkFrom: sinking.from,
       sinkAhead: sinking.ahead,
       sinkShare: sinking.share,
-      projectorRoom: projector.room,
-      projectorSchool: projector.school,
-      projectorDepth: projector.depth,
-      projectorView: projector.view,
-      projectorMeasured: projector.measured,
-      projectorFrame: projector.frame,
-      projectorCut: projector.cut,
-      projectorRange: projector.range,
-      projectorShare: projector.share,
-      projectorRound: projector.round,
+      ...THROWN,
     });
     shader.vertexShader = shader.vertexShader
       .replace(
@@ -265,18 +318,10 @@ function dresses(material: Material) {
         '#include <common>',
         `#include <common>
         varying vec3 vPlace;
-        varying vec4 vThrown;
         uniform vec3 sinkFrom;
         uniform vec3 sinkAhead;
         uniform float sinkShare;
-        uniform sampler2D projectorRoom;
-        uniform sampler2D projectorSchool;
-        uniform sampler2D projectorDepth;
-        uniform vec2 projectorFrame;
-        uniform vec4 projectorCut;
-        uniform vec2 projectorRange;
-        uniform float projectorShare;
-        uniform float projectorRound;`,
+        ${PROJECTOR}`,
       )
       .replace(
         '#include <clipping_planes_fragment>',
@@ -343,6 +388,30 @@ export async function mountSchool(
   whole.matrixAutoUpdate = false;
   whole.add(slab(YARD, -5.8, -8.4), slab(HILL, -3.1, -8.4), model);
   scene.add(whole);
+  const carpet = new Mesh(
+    new BufferGeometry(),
+    new ShaderMaterial({
+      uniforms: THROWN,
+      vertexShader: /* glsl */ `
+        varying vec4 vThrown;
+        uniform mat4 projectorView;
+        uniform mat4 projectorMeasured;
+        void main() {
+          vec4 place = modelMatrix * vec4(position, 1.0);
+          vThrown = projectorView * projectorMeasured * place;
+          gl_Position = projectionMatrix * viewMatrix * place;
+        }`,
+      fragmentShader: CARPET,
+      blending: NoBlending,
+      depthTest: false,
+      depthWrite: false,
+      side: DoubleSide,
+    }),
+  );
+  carpet.renderOrder = -1;
+  carpet.frustumCulled = false;
+  carpet.visible = false;
+  whole.add(carpet);
 
   const upper = model.getObjectByName('cima') ?? new Group();
   /** The upper floor has its own materials, to fade by itself. */
@@ -829,11 +898,13 @@ export async function mountSchool(
         .multiply(wide3);
       projector.frame.value.set(across2, high2);
       projector.cut.value.set(x, y, plan.width, plan.height);
+      projector.shade.value.set(26 / box.height, 13 / box.width, 13 / box.height);
       projector.share.value = 0;
       // What it sees first, once, so that nothing behind is painted.
       whole.matrix.copy(wide3);
       whole.matrixWorldNeedsUpdate = true;
       sinking.share.value = 1;
+      carpet.visible = false;
       for (const { plate } of rooms) plate.visible = false;
       projector.depth.value = null;
       // Leaving from a room, this is the first time it is drawn at all.
@@ -857,6 +928,15 @@ export async function mountSchool(
         const reach = on.clone().sub(eyeOfPhoto.position).dot(facingTo) / ray3.dot(facingTo);
         return eyeOfPhoto.position.clone().addScaledVector(ray3, reach).applyMatrix4(backTo);
       };
+      const ground = [
+        [0, 0],
+        [across2, 0],
+        [0, high2],
+        [across2, high2],
+      ].map(([left, top]) =>
+        placeOf([((left! - x) / plan.width) * 100, ((top! - y) / plan.height) * 100], middle, up),
+      );
+      carpet.geometry.setFromPoints(ground).setIndex([0, 1, 2, 2, 1, 3]);
       const seats = plan.seats.map((seat) =>
         placeOf(seat, middle.clone().setY(middle.y + heads), up),
       );
@@ -894,7 +974,8 @@ export async function mountSchool(
         whole.matrixWorldNeedsUpdate = true;
         projector.measured.value.copy(whole.matrix).invert();
         projector.share.value = Math.max(0.0001, part(share, from, whole2));
-        projector.round.value = part(share, 0.5, 1);
+        projector.round.value = part(share, 0.45, 1);
+        carpet.visible = projector.round.value > 0;
         sinking.share.value = part(share, 0.3, 0.9);
         const now = start.focus * (focus / start.focus) ** share;
         camera.fov = (2 * Math.atan(high / 2 / now)) / radians;
@@ -938,6 +1019,7 @@ export async function mountSchool(
         () => {
           landing = false;
           projector.share.value = 0;
+          carpet.visible = false;
           camera.fov = whole1.lens;
           controls.minPolarAngle = whole1.min;
           controls.maxPolarAngle = whole1.max;

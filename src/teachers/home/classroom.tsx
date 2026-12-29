@@ -298,6 +298,7 @@ export function Classroom({
             className="tr-school"
             src={real.school}
             alt=""
+            decoding="sync"
             draggable={false}
             data-on={dark}
             style={{
@@ -312,7 +313,7 @@ export function Classroom({
           ref={stage}
           style={{ '--scale': scale, '--row': real?.row } as CSSProperties}
         >
-          <img className="tr-picture" src={view.light} alt="" draggable={false} />
+          <img className="tr-picture" src={view.light} alt="" draggable={false} decoding="sync" />
           <img
             className="tr-picture tr-dark"
             src={view.dark}

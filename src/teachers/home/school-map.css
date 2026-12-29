@@ -228,9 +228,12 @@
   opacity: 0;
   transition: none;
 }
+/* In one and the same frame: by then the two are alike. */
 .tr[data-flight='down'] .tr-hero :is(.tr-picture:not(.tr-dark), .tr-school) {
   opacity: 1;
-  transition: opacity 0.25s;
+}
+.tr[data-flight='down'] .sm > canvas {
+  opacity: 0;
 }
 /* Drawn once each and only moved: painted again at every step, the flight fell to half its pace. */
 .tr[data-flight] .tr-students li {
