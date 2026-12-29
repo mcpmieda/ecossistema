@@ -92,6 +92,14 @@
   gap: 0.75rem;
 }
 
+/* What a filled list brings. */
+.tpanel-sent {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+}
+
 /* A list that may have a line for each subject of each class scrolls in its own place. */
 .tpanel-long {
   overflow-y: auto;

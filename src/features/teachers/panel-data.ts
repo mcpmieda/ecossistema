@@ -4,9 +4,11 @@ import {
   TEACHERS_PANEL_PATH_V1,
   type MarkHistoryV1,
   type SchoolClassV1,
+  type SecondAssessmentClassV1,
   type TeacherV1,
   type TeachersPanelChangeV1,
   type TeachersPanelV1,
+  type TermIdV1,
 } from '../../../shared/teachers/panel-v1';
 
 /** The whole panel comes in one answer, and so does what it became after each change. */
@@ -24,6 +26,18 @@ export async function askPanel(
   });
   if (!response.ok) throw new Error(`teachers-panel ${response.status}`);
   return (await response.json()) as TeachersPanelV1;
+}
+
+/** Every class with the grades of its second assessment in a trimester. */
+export async function askSecondAssessment(
+  year: number,
+  term: TermIdV1,
+): Promise<SecondAssessmentClassV1[]> {
+  const response = await fetch(`${TEACHERS_PANEL_PATH_V1}?ano=${year}&segunda=${term}`, {
+    credentials: 'same-origin',
+  });
+  if (!response.ok) throw new Error(`teachers-panel ${response.status}`);
+  return (await response.json()) as SecondAssessmentClassV1[];
 }
 
 /** A page of the history of the grades, and whether there is more before it. */

@@ -16,6 +16,7 @@ import { DayFieldV1 } from '../../shared/ui/day-field-v1';
 import { MarkHistory } from './history';
 import { byCode, shortDay, usePanel } from './panel-data';
 import { Line, Pick, written } from './parts';
+import { SecondAssessment } from './second-assessment';
 
 const PERIODS: readonly { id: `${PeriodIdV1}`; name: string }[] = [
   { id: '1', name: '1º trimestre' },
@@ -151,6 +152,8 @@ function Releases() {
 
 export function GradingSection() {
   const { panel, busy, change } = usePanel();
+  /** How many times the second assessment was sent: the history begins again with it. */
+  const [sent, setSent] = useState(0);
   const missing = [...panel.missing].sort((a, b) => b.count - a.count);
   return (
     <DeskV1
@@ -205,6 +208,7 @@ export function GradingSection() {
           </DeskTableV1>
         </div>
       </DeskCardV1>
+      <SecondAssessment onSaved={() => setSent((times) => times + 1)} />
       <div className="tpanel-two">
         <DeskCardV1
           icon={PencilLine}
@@ -232,7 +236,7 @@ export function GradingSection() {
         </DeskCardV1>
         <Releases />
       </div>
-      <MarkHistory />
+      <MarkHistory key={sent} />
     </DeskV1>
   );
 }

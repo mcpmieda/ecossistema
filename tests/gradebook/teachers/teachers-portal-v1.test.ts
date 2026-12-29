@@ -17,10 +17,15 @@ import {
   writeOffersV1,
 } from '../../../server/gradebook/application/teachers/sync-teachers-v1';
 import { readRelationalPerformanceV2 } from '../../../server/gradebook/application/read-models/performance/relational-performance-v2';
+import {
+  readSecondAssessmentV1,
+  saveSecondAssessmentV1,
+} from '../../../server/gradebook/application/teachers/second-assessment-v1';
 import { placeStudentsV1 } from '../../../server/student-identity/reconciliation/roster-v1';
 import { lockResetWriterV1 } from '../../../server/student-portal/integration/year-reset/writer-v1';
 import type {
   ActivityV1,
+  MarkChangeV1,
   MarkV1,
   RecoveryMarkV1,
   TeachersPortalChangeV1,
@@ -113,6 +118,13 @@ const openSecondClass = async (sourceId: string, name: string) => {
     await writeOffersV1(tx, YEAR);
   });
 };
+/** Ana, out of the 6A and into the 6B today. */
+const moveAna = () =>
+  school.exec(`UPDATE gradebook.vinculo SET situacao=6,turma_relacionada_id=${SECOND_CLASS} WHERE aluno_id=${ANA};
+    INSERT INTO gradebook.vinculo(ano,turma_id,numero,aluno_id,situacao,turma_relacionada_id)
+      VALUES (${YEAR},${SECOND_CLASS},1,${ANA},7,${YEAR});
+    INSERT INTO gradebook.entrada_turma(aluno_id,turma_id,de_turma_id,em)
+      VALUES (${ANA},${SECOND_CLASS},${YEAR},'${schoolDayV1(0)}')`);
 
 beforeEach(async () => {
   school = await schoolDatabaseV1();
@@ -517,6 +529,90 @@ describe('the final recoveries', () => {
   });
 });
 
+describe('the second assessment of every class at once', () => {
+  const list = (term: 1 | 2 | 3 = 1) =>
+    database().transaction((tx) => readSecondAssessmentV1(tx, YEAR, term));
+  const send = (marks: readonly MarkChangeV1[], term: 1 | 2 | 3 = 1) =>
+    database().transaction(async (tx) => {
+      await lockResetWriterV1(tx, YEAR);
+      return saveSecondAssessmentV1(
+        tx,
+        YEAR,
+        { operation: 'second-assessment', term, marks },
+        OFFICE,
+      );
+    });
+  const partOf = async (subject: string, code = '6A') =>
+    (await list())
+      .find((group) => group.code === code)!
+      .subjects.find(({ name }) => name === subject)!.part;
+
+  it('goes in for all of them, with who sent it, and only once', async () => {
+    const [group] = await list();
+    expect(group).toMatchObject({
+      code: '6A',
+      subjects: [
+        { name: 'MATEMÁTICA', max: 5 },
+        { name: 'PORTUGUÊS', max: 5 },
+      ],
+      students: [
+        { id: ANA, number: 1, name: 'ESTUDANTE INVENTADO 1', marks: {} },
+        { id: BIA, number: 2, marks: {} },
+      ],
+    });
+    const [maths, portugueseOf] = group!.subjects.map(({ part }) => part) as [string, string];
+    const marks: MarkChangeV1[] = [
+      { part: maths, student: ANA, from: null, to: 4.5 },
+      { part: portugueseOf, student: ANA, from: null, to: 3 },
+      { part: portugueseOf, student: BIA, from: null, to: 'NF' },
+    ];
+    expect(await send(marks)).toBe(true);
+    expect(await send(marks)).toBe(true);
+    expect((await list())[0]!.students.map((student) => student.marks)).toEqual([
+      { [maths]: { mark: 4.5 }, [portugueseOf]: { mark: 3 } },
+      { [portugueseOf]: { mark: 'NF' } },
+    ]);
+    const history = await database().transaction((tx) =>
+      readMarkHistoryV1(tx, YEAR, { classId: null, subject: null, before: null }),
+    );
+    expect(history).toHaveLength(3);
+    expect(history[0]).toMatchObject({ by: OFFICE.name, office: true, part: 'Avaliação 2' });
+    // The teacher has it, and may still correct it.
+    const [subject] = (await read()).classes;
+    expect(subject!.students.map(({ marks: own }) => own[portugueseOf])).toEqual([3, 'NF']);
+  });
+
+  it('saves nothing when one of them no longer fits', async () => {
+    const part = await partOf('PORTUGUÊS');
+    const good: MarkChangeV1 = { part, student: ANA, from: null, to: 4 };
+    const { part: partOfPortal } = await portuguese();
+    for (const bad of [
+      { ...good, student: BIA, to: 5.5 }, // over what it is worth
+      { ...good, student: BIA, from: 2 }, // another grade was seen
+      { ...good, student: `${YEAR}0003` }, // transferred
+      { ...good, student: BIA, part: partOfPortal('primeira').id }, // the first assessment
+      { ...good, student: BIA, part: partOfPortal('segunda', 2).id }, // another trimester
+    ] as MarkChangeV1[])
+      expect(await send([good, bad])).toBe(false);
+    expect(await send([{ ...good, part: partOfPortal('segunda', 2).id }], 2)).toBe(false);
+    expect(await kept()).toEqual([]);
+  });
+
+  it('shows the grade that came from the class the student left', async () => {
+    await send([{ part: await partOf('PORTUGUÊS'), student: ANA, from: null, to: 4 }]);
+    await openSecondClass('102', 'MARCOS TAVARES');
+    await moveAna();
+    const classes = await list();
+    expect(classes.map(({ code, students }) => [code, students.map(({ id }) => id)])).toEqual([
+      ['6A', [BIA]],
+      ['6B', [ANA]],
+    ]);
+    expect(classes[1]!.students[0]!.marks).toEqual({
+      [classes[1]!.subjects[0]!.part]: { mark: 4, code: '6A' },
+    });
+  });
+});
+
 it('shows a teacher only the photos of the students of their own classes', async () => {
   const subject = (year: number, student: string) => ({
     source: 'gradebook' as const,
@@ -590,11 +686,7 @@ describe('a student who changes class', () => {
       marks: [{ part: caderno, student: ANA, from: null, to: 4 }],
     });
     await openSecondClass('102', 'MARCOS TAVARES');
-    await school.exec(`UPDATE gradebook.vinculo SET situacao=6,turma_relacionada_id=${NEW_CLASS} WHERE aluno_id=${ANA};
-      INSERT INTO gradebook.vinculo(ano,turma_id,numero,aluno_id,situacao,turma_relacionada_id)
-        VALUES (${YEAR},${NEW_CLASS},1,${ANA},7,${YEAR});
-      INSERT INTO gradebook.entrada_turma(aluno_id,turma_id,de_turma_id,em)
-        VALUES (${ANA},${NEW_CLASS},${YEAR},'${schoolDayV1(0)}')`);
+    await moveAna();
   };
   const anaIn = async (person: PortalPersonV1, code: string) =>
     (await read(person)).classes

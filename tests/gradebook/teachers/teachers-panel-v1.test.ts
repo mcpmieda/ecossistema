@@ -20,7 +20,7 @@ import {
   seedYearV1,
 } from '../../support/school-database-v1';
 
-const ACTOR = '11111111-1111-4111-8111-111111111111';
+const ACTOR = { oid: '11111111-1111-4111-8111-111111111111', name: 'Secretaria Inventada' };
 const oid = (number: number) => `22222222-2222-4222-8222-${String(number).padStart(12, '0')}`;
 const account = (number: number, name: string) => ({ id: oid(number), name, email: null });
 const STAFF = [
@@ -260,6 +260,22 @@ describe('changing the panel', () => {
     await expect(change({ operation: 'source', source: 'portal' }, 2026)).rejects.toMatchObject({
       status: 409,
     });
+  });
+  it('sends no second assessment before its trimester, nor in a year of workbooks', async () => {
+    const panel = await open();
+    expect(panel.terms.map(({ begun, secondName }) => [begun, secondName])).toEqual([
+      [false, 'Avaliação 2'],
+      [false, 'Avaliação 2'],
+      [false, 'Avaliação 2'],
+    ]);
+    const { rows } = await school.query<{ id: number }>(
+      'SELECT i.id FROM gradebook.instrumento i JOIN gradebook.oferta o ON o.id=i.oferta_id WHERE o.ano=2027 AND i.trimestre=1 AND i.slot=2',
+    );
+    const marks = [{ part: String(rows[0]!.id), student: '20270001', from: null, to: 4 }];
+    for (const year of [2027, 2026])
+      await expect(
+        change({ operation: 'second-assessment', term: 1, marks }, year),
+      ).rejects.toMatchObject({ status: 409 });
   });
   it('counts who still has no grade, only in a trimester already being graded', async () => {
     expect((await open()).missing).toEqual([]);

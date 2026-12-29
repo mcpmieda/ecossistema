@@ -16,6 +16,15 @@ const points = z
   .max(1000)
   .refine((value) => Math.abs(value * 100 - Math.round(value * 100)) < 1e-6);
 const mark: z.ZodType<MarkV1> = z.union([points, z.literal('NF'), z.null()]);
+/** Some grades, each once: the second time would be measured against what the first replaced. */
+export const marksSchemaV1 = (most: number) =>
+  z
+    .array(z.object({ part: id, student: id, from: mark, to: mark }).strict())
+    .min(1)
+    .max(most)
+    .refine(
+      (marks) => new Set(marks.map((item) => `${item.part} ${item.student}`)).size === marks.length,
+    );
 const recovery: z.ZodType<RecoveryMarkV1> = z.union([points, z.literal('NC'), z.null()]);
 const name = z
   .string()
@@ -28,18 +37,7 @@ const op = <Name extends string, Shape extends z.ZodRawShape>(operation: Name, s
   z.object({ operation: z.literal(operation), ...shape }).strict();
 
 export const teachersPortalChangeSchemaV1 = z.discriminatedUnion('operation', [
-  op('marks', {
-    id,
-    marks: z
-      .array(z.object({ part: id, student: id, from: mark, to: mark }).strict())
-      .min(1)
-      .max(600)
-      // One grade once: the second would be measured against what the first replaced.
-      .refine(
-        (marks) =>
-          new Set(marks.map((item) => `${item.part} ${item.student}`)).size === marks.length,
-      ),
-  }),
+  op('marks', { id, marks: marksSchemaV1(600) }),
   op('activity', {
     id,
     also,

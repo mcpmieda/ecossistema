@@ -1,8 +1,6 @@
 import { quantitativeMilliV1 } from '../../../../shared/gradebook-contracts/settings/year-points-v1';
 import type {
   MarkChangeV1,
-  MarkConflictV1,
-  MarkV1,
   PartV1,
   TeachersPortalAnswerV1,
   TeachersPortalChangeV1,
@@ -17,6 +15,7 @@ import type {
 } from '../../persistence/postgres/postgres-database-v1';
 import { SCHOOL_TODAY_SQL_V1 } from '../school-year-v1';
 import { IN_CLASSROOM_SQL_V1, releasesV1, shiftOfV1 } from './agenda-v1';
+import { compareMarksV1, writeMarksV1 } from './marks-v1';
 import { arrivalsV1, departuresV1 } from './moves-v1';
 import { refuse, RefusedV1, subjectV1, withAuthorsV1, type ScopeV1 } from './portal-scope-v1';
 import {
@@ -88,26 +87,9 @@ async function typedTermsV1(tx: TxV1, scope: ScopeV1): Promise<Map<number, Typed
   return found;
 }
 
-/** As the database keeps a grade: no line for a blank one, null for "Não fez", or the thousandths. */
-type KeptV1 = number | null | undefined;
-const keptOf = (mark: MarkV1): KeptV1 => {
-  if (mark === null) return undefined;
-  return mark === 'NF' ? null : Math.round(mark * 1000);
-};
-const markOf = (kept: KeptV1): MarkV1 => {
-  if (kept === undefined) return null;
-  return kept === null ? 'NF' : kept / 1000;
-};
-/** As the history writes it. */
-const writtenOf = (kept: KeptV1): string | null => {
-  if (kept === undefined) return null;
-  return kept === null ? 'NF' : String(kept);
-};
-const placeOf = (part: unknown, student: unknown) => `${String(part)} ${String(student)}`;
-
 /**
  * Saves the grades typed, each only over the one the teacher saw: one that somebody else changed
- * meanwhile stays, and goes back with what it is now. Asked twice, the second time changes nothing.
+ * meanwhile stays, and goes back with what it is now.
  */
 async function saveMarksV1(
   tx: TxV1,
@@ -129,74 +111,12 @@ async function saveMarksV1(
     if (!own.late.has(about.term)) open.add(about.term);
   }
   await mustBeOpenV1(tx, scope, open);
-  const asked = JSON.stringify(marks.map(({ part, student }) => ({ part, student })));
-  const kept = await tx.query<Row>(
-    `SELECT n.instrumento_id,n.aluno_id,n.valor FROM jsonb_to_recordset($1::text::jsonb) AS x(part integer,student integer)
-    JOIN gradebook.nota n ON n.instrumento_id=x.part AND n.aluno_id=x.student`,
-    [asked],
-  );
-  const now = new Map<string, KeptV1>(
-    kept.map((row) => [
-      placeOf(row.instrumento_id, row.aluno_id),
-      row.valor === null ? null : Number(row.valor),
-    ]),
-  );
-  const changes: { part: number; student: number; before: KeptV1; after: KeptV1 }[] = [];
-  const conflicts: Omit<MarkConflictV1, 'by'>[] = [];
-  for (const { part, student, from, to } of marks) {
-    const before = now.get(placeOf(part, student));
-    const after = keptOf(to);
-    if (before === after) continue;
-    if (before === keptOf(from))
-      changes.push({ part: Number(part), student: Number(student), before, after });
-    else conflicts.push({ part, student, now: markOf(before) });
-  }
-  if (changes.length) await writeMarksV1(tx, scope, rows, changes);
+  const { changes, stayed } = await compareMarksV1(tx, marks);
+  if (changes.length) await writeMarksV1(tx, scope.entry.year, scope.person, changes);
   return {
     state: 'saved',
-    ...(conflicts.length && { conflicts: await withAuthorsV1(tx, scope, rows, conflicts) }),
+    ...(stayed.length && { conflicts: await withAuthorsV1(tx, scope, rows, stayed) }),
   };
-}
-async function writeMarksV1(
-  tx: TxV1,
-  { entry, person, of }: ScopeV1,
-  parts: ReadonlyMap<string, Row>,
-  changes: readonly { part: number; student: number; before: KeptV1; after: KeptV1 }[],
-): Promise<void> {
-  const typed = changes.filter(({ after }) => after !== undefined);
-  const erased = changes.filter(({ after }) => after === undefined);
-  await tx.executeNative(
-    `INSERT INTO gradebook.nota(instrumento_id,aluno_id,valor)
-    SELECT x.part,x.student,x.after FROM jsonb_to_recordset($1::text::jsonb) AS x(part integer,student integer,after integer)
-    ON CONFLICT(instrumento_id,aluno_id) DO UPDATE SET valor=EXCLUDED.valor`,
-    [JSON.stringify(typed)],
-  );
-  await tx.executeNative(
-    `DELETE FROM gradebook.nota n USING jsonb_to_recordset($1::text::jsonb) AS x(part integer,student integer)
-    WHERE n.instrumento_id=x.part AND n.aluno_id=x.student`,
-    [JSON.stringify(erased)],
-  );
-  const history = changes.map(({ part, student, before, after }) => {
-    const { trimestre, slot, descricao } = parts.get(String(part))!;
-    return {
-      student,
-      term: trimestre,
-      slot,
-      name: descricao,
-      before: writtenOf(before),
-      after: writtenOf(after),
-    };
-  });
-  await tx.executeNative(
-    `INSERT INTO gradebook.nota_mudanca(oferta_id,aluno_id,trimestre,slot,descricao,antes,depois,por,nome)
-    SELECT $1,x.student,x.term,x.slot,x.name,x.before,x.after,$2::uuid,$3
-    FROM jsonb_to_recordset($4::text::jsonb) AS x(student integer,term smallint,slot smallint,name text,before text,after text)`,
-    [of.offerId, person.oid, person.name, JSON.stringify(history)],
-  );
-  await recordResetWriteV1(tx, entry.year, 'marks', {
-    changed: true,
-    studentIds: changes.map(({ student }) => student),
-  });
 }
 /** The activities have ten places in a trimester (`instrumento.slot`). */
 const ACTIVITY_SLOTS = [11, 12, 13, 14, 15, 16, 17, 18, 19, 20];

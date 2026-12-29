@@ -11,8 +11,10 @@ import {
 } from '../../http/security';
 import { teachersGroupV1 } from '../../platform/groups/teachers-group-v1';
 import { readMarkHistoryV1 } from '../application/teachers/mark-history-v1';
+import { readSecondAssessmentV1 } from '../application/teachers/second-assessment-v1';
 import {
   markHistorySchemaV1,
+  secondAssessmentSchemaV1,
   teachersPanelChangeSchemaV1,
   teachersPanelYearSchemaV1,
 } from '../application/teachers/teachers-panel-request-v1';
@@ -61,13 +63,22 @@ export async function handleTeachersPanelRequestV1(
         await database.transaction((tx) => readMarkHistoryV1(tx, year.data, asked.data)),
       );
     }
+    if (request.method === 'GET' && url.searchParams.has('segunda')) {
+      const term = secondAssessmentSchemaV1.safeParse(url.searchParams.get('segunda'));
+      if (!term.success) return answer({ state: 'invalid-request' }, 400);
+      return answer(
+        await database.transaction((tx) => readSecondAssessmentV1(tx, year.data, term.data)),
+      );
+    }
     if (request.method === 'GET')
       return answer(await openTeachersPanelV1(database, year.data, await teachersGroupV1(env)));
-    const change = teachersPanelChangeSchemaV1.safeParse(await readBoundedJson(request, 1024));
+    // The second assessment of the whole school comes at once; anything else is a line.
+    const change = teachersPanelChangeSchemaV1.safeParse(await readBoundedJson(request, 1_500_000));
     if (!change.success) return answer({ state: 'invalid-request' }, 400);
-    const panel = await changeTeachersPanelV1(database, year.data, change.data, session.oid);
-    // Only this one reaches the other screens of the gradebook.
-    if (change.data.operation === 'source') afterCommit?.(session);
+    const panel = await changeTeachersPanelV1(database, year.data, change.data, session);
+    // Only these reach the other screens of the gradebook.
+    if (change.data.operation === 'source' || change.data.operation === 'second-assessment')
+      afterCommit?.(session);
     return answer(panel);
   } catch (cause) {
     const status =

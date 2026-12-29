@@ -1,3 +1,5 @@
+import type { MarkChangeV1, MarkV1 } from './portal-v1';
+
 /** What the Painel dos Professores shows and changes: who teaches, where, until when the grades are
  * typed, and what the teachers' portal lends and answers. */
 export const TEACHERS_PANEL_PATH_V1 = '/api/gradebook/teachers-panel';
@@ -29,12 +31,30 @@ export type TermV1 = {
   id: TermIdV1;
   /** 'AAAA-MM-DD': the last day its grades are typed. */
   closesOn: string | null;
+  /** Its first day came: it may already have closed. */
+  begun: boolean;
   /** The points of the trimester and of each of its parts, set in Banco de Notas › Configurações: the
    * assessments' are where each teacher begins, when they say theirs (`assessmentsBySchool`). */
   total: number;
   activities: number;
   first: number;
   second: number;
+  /** What the school calls the second assessment, such as "Simulado". */
+  secondName: string;
+};
+/** The second assessment is one test for the whole school: the Centro gives the list of who takes it,
+ * and saves it filled in, for every class at once. */
+export type SecondAssessmentStudentV1 = {
+  id: string;
+  number: number | null;
+  name: string;
+  /** The grades there are, by part; with a `code`, of the class the student left, where it stays. */
+  marks: Record<string, { mark: MarkV1; code?: string }>;
+};
+export type SecondAssessmentClassV1 = {
+  code: string;
+  subjects: readonly { part: string; name: string; max: number }[];
+  students: readonly SecondAssessmentStudentV1[];
 };
 export type MissingV1 = { classId: string; subject: string; term: TermIdV1; count: number };
 /** One class's subject open again after the term, or the final recovery, closed. */
@@ -93,6 +113,7 @@ export type TeachersPanelChangeV1 =
   | { operation: 'term'; term: PeriodIdV1; closesOn: string | null }
   | ({ operation: 'release' } & ReleaseV1)
   | ({ operation: 'unrelease' } & Omit<ReleaseV1, 'until'>)
+  | { operation: 'second-assessment'; term: TermIdV1; marks: readonly MarkChangeV1[] }
   | { operation: 'resource'; id: string; active: boolean }
   | { operation: 'unbook'; id: string }
   | { operation: 'notice'; text: string; until: string }

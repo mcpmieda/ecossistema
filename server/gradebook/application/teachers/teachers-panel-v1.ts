@@ -3,6 +3,8 @@ import type {
   TeachersPanelChangeV1,
   TeachersPanelV1,
 } from '../../../../shared/teachers/panel-v1';
+import { assessmentLabelV1 } from '../../../../shared/gradebook-contracts/settings/assessment-names-v1';
+import { quantitativeMilliV1 } from '../../../../shared/gradebook-contracts/settings/year-points-v1';
 import { isReportYearV1 } from '../../../../shared/student-identity/report-year-v1';
 import { normalizeStudentNameV1 } from '../../../../shared/student-identity/reconciliation-normalization-v1';
 import type { TeacherAccountV1 } from '../../../platform/groups/teachers-group-v1';
@@ -28,7 +30,9 @@ import {
   textOrNullV1,
   yesV1,
 } from './agenda-v1';
+import { portalYearV1 } from './portal-v1';
 import { offersOfGridV1 } from './school-grid-v1';
+import { saveSecondAssessmentV1 } from './second-assessment-v1';
 import {
   classGridsV1,
   dropOffersV1,
@@ -56,11 +60,11 @@ async function must(tx: TxV1, sql: string, parameters: (string | number | null)[
   if (changes === 0) throw new TeachersPanelRefusalV1(409);
 }
 
-type YearV1 = { fromPortal: boolean; locked: boolean; bySchool: boolean };
+type YearV1 = { fromPortal: boolean; locked: boolean };
 async function yearV1(tx: TxV1, year: number): Promise<YearV1> {
   const [row] = await all(
     tx,
-    `SELECT y.notas_no_site::int AS from_portal,y.avaliacoes_da_escola::int AS by_school,(EXISTS(SELECT 1 FROM gradebook.importacao m WHERE m.ano=y.ano AND m.tipo=2)
+    `SELECT y.notas_no_site::int AS from_portal,(EXISTS(SELECT 1 FROM gradebook.importacao m WHERE m.ano=y.ano AND m.tipo=2)
       OR EXISTS(SELECT 1 FROM gradebook.oferta o JOIN gradebook.instrumento i ON i.oferta_id=o.id
         JOIN gradebook.nota n ON n.instrumento_id=i.id WHERE o.ano=y.ano))::int AS locked
     FROM gradebook.ano_letivo y WHERE y.ano=$1`,
@@ -72,7 +76,6 @@ async function yearV1(tx: TxV1, year: number): Promise<YearV1> {
   return {
     fromPortal: report && yesV1(row.from_portal),
     locked: !report || yesV1(row.locked),
-    bySchool: yesV1(row.by_school),
   };
 }
 
@@ -125,14 +128,13 @@ async function teachingV1(tx: TxV1, year: number, fromPortal: boolean) {
 }
 
 async function readPanelV1(tx: TxV1, year: number): Promise<TeachersPanelV1> {
-  const { fromPortal, locked, bySchool } = await yearV1(tx, year);
+  const { fromPortal, locked } = await yearV1(tx, year);
+  const about = await portalYearV1(tx, year);
   const { offers, smecel } = await teachingV1(tx, year, fromPortal);
   const [settings] = await all(
     tx,
-    `SELECT portal_aberto::int AS open,${ASSISTANT_COLUMNS_V1},pedidos_por_dia,gasto_por_mes,
-      (SELECT to_char(p.fecha_em,'YYYY-MM-DD') FROM gradebook.prazo_lancamento p WHERE p.ano=$1 AND p.trimestre=4) AS recovery
+    `SELECT portal_aberto::int AS open,${ASSISTANT_COLUMNS_V1},pedidos_por_dia,gasto_por_mes
     FROM gradebook.painel_professores`,
-    [year],
   );
   const teachers = await all(
     tx,
@@ -142,14 +144,6 @@ async function readPanelV1(tx: TxV1, year: number): Promise<TeachersPanelV1> {
   const classes = await all(
     tx,
     'SELECT id,codigo,turno,sala FROM gradebook.turma WHERE ano=$1 ORDER BY codigo',
-    [year],
-  );
-  const terms = await all(
-    tx,
-    `SELECT t AS trimestre,to_char(p.fecha_em,'YYYY-MM-DD') AS closes,
-      y.trimestre_total[t] AS total,y.trimestre_qualitativo[t] AS activities,y.trimestre_avaliacao1[t] AS first
-    FROM gradebook.ano_letivo y CROSS JOIN generate_series(1,3) t
-    LEFT JOIN gradebook.prazo_lancamento p ON p.ano=y.ano AND p.trimestre=t WHERE y.ano=$1 ORDER BY t`,
     [year],
   );
   // Only of a trimester already being graded: before it everything is blank.
@@ -188,21 +182,19 @@ async function readPanelV1(tx: TxV1, year: number): Promise<TeachersPanelV1> {
       room: row.sala === null ? null : Number(row.sala),
       offers: offers.get(Number(row.id)) ?? [],
     })),
-    terms: terms.map((row) => {
-      const [total, activities, first] = [row.total, row.activities, row.first].map(
-        (milli) => Number(milli) / 1000,
-      ) as [number, number, number];
+    terms: about.terms.map(({ id, closesOn, state }) => {
+      const points = about.points.terms[id - 1]!;
       return {
-        id: termOfV1(row.trimestre),
-        closesOn: textOrNullV1(row.closes),
-        total,
-        activities,
-        first,
-        second: (Number(row.total) - Number(row.activities) - Number(row.first)) / 1000,
+        ...{ id, closesOn, begun: state !== 'ahead' },
+        total: points.maximumMilli / 1000,
+        activities: points.qualitativeMilli / 1000,
+        first: points.firstAssessmentMilli / 1000,
+        second: (quantitativeMilliV1(points) - points.firstAssessmentMilli) / 1000,
+        secondName: assessmentLabelV1(2, id, about.names, null),
       };
     }),
-    recoveryClosesOn: textOrNullV1(settings?.recovery ?? null),
-    assessmentsBySchool: bySchool,
+    recoveryClosesOn: about.recovery.closesOn,
+    assessmentsBySchool: about.assessmentsBySchool,
     missing: missing.map((row) => ({
       classId: String(row.turma_id),
       subject: String(row.subject),
@@ -275,11 +267,12 @@ const ASSISTANT = {
   monthLimit: 'gasto_por_mes',
 } as const;
 
+type ActorV1 = { readonly oid: string; readonly name: string };
 async function applyV1(
   tx: TxV1,
   year: number,
   change: TeachersPanelChangeV1,
-  actor: string,
+  actor: ActorV1,
 ): Promise<void> {
   switch (change.operation) {
     case 'open':
@@ -316,7 +309,7 @@ async function applyV1(
         tx,
         `INSERT INTO gradebook.prazo_liberado(oferta_id,trimestre,ate,por) SELECT id,$4::smallint,$5::date,$6::uuid FROM (${OFFER}) o
         ON CONFLICT(oferta_id,trimestre) DO UPDATE SET ate=EXCLUDED.ate,por=EXCLUDED.por`,
-        [year, Number(change.classId), change.subject, change.term, change.until, actor],
+        [year, Number(change.classId), change.subject, change.term, change.until, actor.oid],
       );
     case 'unrelease':
       return must(
@@ -324,6 +317,13 @@ async function applyV1(
         `DELETE FROM gradebook.prazo_liberado WHERE trimestre=$4 AND oferta_id IN (${OFFER})`,
         [year, Number(change.classId), change.subject, change.term],
       );
+    case 'second-assessment':
+      if (
+        !(await yearV1(tx, year)).fromPortal ||
+        !(await saveSecondAssessmentV1(tx, year, change, actor))
+      )
+        throw new TeachersPanelRefusalV1(409);
+      return;
     case 'resource':
       return must(tx, 'UPDATE gradebook.recurso SET ativo=$2::integer::boolean WHERE id=$1', [
         change.id,
@@ -335,7 +335,7 @@ async function applyV1(
       return must(
         tx,
         'INSERT INTO gradebook.aviso_professor(texto,ate,por) VALUES($1,$2::date,$3::uuid)',
-        [change.text, change.until, actor],
+        [change.text, change.until, actor.oid],
       );
     case 'unnotice':
       return must(tx, 'DELETE FROM gradebook.aviso_professor WHERE id=$1::uuid', [change.id]);
@@ -402,7 +402,7 @@ export function changeTeachersPanelV1(
   database: GradebookPostgresTransactionalPortV1,
   year: number,
   change: TeachersPanelChangeV1,
-  actor: string,
+  actor: ActorV1,
 ): Promise<TeachersPanelV1> {
   return locked(database, year, async (tx) => {
     await yearV1(tx, year);

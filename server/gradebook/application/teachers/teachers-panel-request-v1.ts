@@ -1,14 +1,17 @@
 import { z } from 'zod';
 import type { TeachersPanelChangeV1 } from '../../../../shared/teachers/panel-v1';
+import { marksSchemaV1, portalIdSchemaV1 as classId } from './portal-request-v1';
 
 const day = z.iso.date();
-const classId = z.string().regex(/^[1-9]\d{0,9}$/u);
-const term = z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)]);
+const trimester = z.union([z.literal(1), z.literal(2), z.literal(3)]);
+const period = z.union([trimester, z.literal(4)]);
 const subject = z.string().min(1).max(120);
 const op = <Name extends string, Shape extends z.ZodRawShape>(operation: Name, shape: Shape) =>
   z.object({ operation: z.literal(operation), ...shape }).strict();
 
 export const teachersPanelYearSchemaV1 = z.coerce.number().int().min(2000).max(9999);
+/** The trimester whose second assessment is asked for (`?segunda`). */
+export const secondAssessmentSchemaV1 = z.coerce.number().pipe(trimester);
 /** What of the history of the grades is asked for (`?historico`). */
 export const markHistorySchemaV1 = z.object({
   classId: classId.transform(Number).nullable(),
@@ -24,9 +27,10 @@ export const teachersPanelChangeSchemaV1 = z.discriminatedUnion('operation', [
   op('link', { code: z.string().regex(/^[1-9]\d{0,11}$/u), oid: z.guid().nullable() }),
   op('room', { classId, room: z.number().int().min(1).max(8).nullable() }),
   op('source', { source: z.enum(['portal', 'planilhas']) }),
-  op('term', { term, closesOn: day.nullable() }),
-  op('release', { classId, subject, term, until: day }),
-  op('unrelease', { classId, subject, term }),
+  op('term', { term: period, closesOn: day.nullable() }),
+  op('release', { classId, subject, term: period, until: day }),
+  op('unrelease', { classId, subject, term: period }),
+  op('second-assessment', { term: trimester, marks: marksSchemaV1(20_000) }),
   op('resource', { id: z.string().min(1).max(40), active: z.boolean() }),
   op('unbook', { id: z.uuid() }),
   op('notice', { text: z.string().trim().min(1).max(160), until: day }),
