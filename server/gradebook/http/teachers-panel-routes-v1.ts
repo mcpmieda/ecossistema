@@ -10,7 +10,9 @@ import {
   readBoundedJson,
 } from '../../http/security';
 import { teachersGroupV1 } from '../../platform/groups/teachers-group-v1';
+import { readMarkHistoryV1 } from '../application/teachers/mark-history-v1';
 import {
+  markHistorySchemaV1,
   teachersPanelChangeSchemaV1,
   teachersPanelYearSchemaV1,
 } from '../application/teachers/teachers-panel-request-v1';
@@ -49,6 +51,16 @@ export async function handleTeachersPanelRequestV1(
     const database = requireTransactionDatabaseV1(
       env.GRADEBOOK_DATABASE as GradebookPostgresWritePortV1,
     );
+    if (request.method === 'GET' && url.searchParams.has('historico')) {
+      const [classId, subject, before] = ['turma', 'materia', 'antes'].map((name) =>
+        url.searchParams.get(name),
+      );
+      const asked = markHistorySchemaV1.safeParse({ classId, subject, before });
+      if (!asked.success) return answer({ state: 'invalid-request' }, 400);
+      return answer(
+        await database.transaction((tx) => readMarkHistoryV1(tx, year.data, asked.data)),
+      );
+    }
     if (request.method === 'GET')
       return answer(await openTeachersPanelV1(database, year.data, await teachersGroupV1(env)));
     const change = teachersPanelChangeSchemaV1.safeParse(await readBoundedJson(request, 1024));

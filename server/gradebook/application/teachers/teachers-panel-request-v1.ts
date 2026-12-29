@@ -9,6 +9,15 @@ const op = <Name extends string, Shape extends z.ZodRawShape>(operation: Name, s
   z.object({ operation: z.literal(operation), ...shape }).strict();
 
 export const teachersPanelYearSchemaV1 = z.coerce.number().int().min(2000).max(9999);
+/** What of the history of the grades is asked for (`?historico`). */
+export const markHistorySchemaV1 = z.object({
+  classId: classId.transform(Number).nullable(),
+  subject: subject.nullable(),
+  before: z
+    .string()
+    .regex(/^[1-9]\d{0,17}$/u)
+    .nullable(),
+});
 export const teachersPanelChangeSchemaV1 = z.discriminatedUnion('operation', [
   op('open', { open: z.boolean() }),
   op('access', { oid: z.guid(), access: z.boolean() }),

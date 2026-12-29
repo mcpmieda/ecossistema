@@ -1,6 +1,8 @@
 import { createContext, useContext } from 'react';
 import {
+  MARK_HISTORY_PAGE_V1,
   TEACHERS_PANEL_PATH_V1,
+  type MarkHistoryV1,
   type SchoolClassV1,
   type TeacherV1,
   type TeachersPanelChangeV1,
@@ -22,6 +24,21 @@ export async function askPanel(
   });
   if (!response.ok) throw new Error(`teachers-panel ${response.status}`);
   return (await response.json()) as TeachersPanelV1;
+}
+
+/** A page of the history of the grades, and whether there is more before it. */
+export async function askHistory(
+  year: number,
+  asked: { turma: string | null; materia: string | null; antes: string | null },
+): Promise<{ lines: MarkHistoryV1[]; more: boolean }> {
+  const query = new URLSearchParams({ ano: String(year), historico: '1' });
+  for (const [name, value] of Object.entries(asked)) if (value !== null) query.set(name, value);
+  const response = await fetch(`${TEACHERS_PANEL_PATH_V1}?${query}`, {
+    credentials: 'same-origin',
+  });
+  if (!response.ok) throw new Error(`teachers-panel ${response.status}`);
+  const lines = (await response.json()) as MarkHistoryV1[];
+  return { lines, more: lines.length === MARK_HISTORY_PAGE_V1 };
 }
 
 export type PanelValue = {

@@ -92,4 +92,25 @@ export type TeachersPanelChangeV1 =
   | { operation: 'unnotice'; id: string }
   | ({ operation: 'assistant' } & Partial<Omit<AssistantV1, 'spent' | 'used'>>);
 
+/** A grade as it was or became: blank, "Não fez", missed the recovery, or its points. */
+export type WrittenMarkV1 = number | 'NF' | 'NC' | null;
+/** A grade typed, changed or taken away in the teachers' portal. */
+export type MarkHistoryV1 = {
+  id: string;
+  /** ISO. */
+  at: string;
+  by: string;
+  /** By the administration, in the teacher's place. */
+  office: boolean;
+  code: string;
+  subject: string;
+  term: TermIdV1;
+  part: string;
+  student: string;
+  before: WrittenMarkV1;
+  after: WrittenMarkV1;
+};
+/** As many as come at once, from the newest. */
+export const MARK_HISTORY_PAGE_V1 = 100;
+
 export const SCHOOL_ROOMS_V1 = [1, 2, 3, 4, 5, 6, 7, 8] as const;

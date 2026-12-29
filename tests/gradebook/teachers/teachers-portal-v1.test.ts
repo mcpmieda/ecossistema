@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { PGlite } from '@electric-sql/pglite';
 import { changeTeachersPortalV1 } from '../../../server/gradebook/application/teachers/portal-changes-v1';
+import { readMarkHistoryV1 } from '../../../server/gradebook/application/teachers/mark-history-v1';
 import { teachersPortalChangeSchemaV1 } from '../../../server/gradebook/application/teachers/portal-request-v1';
 import {
   readTeachersPortalV1,
@@ -477,6 +478,29 @@ describe('a student who changes class', () => {
     expect(await type(BIA, null, 5)).toEqual({ state: 'saved' });
     expect(await type(ANA, null, 5)).toEqual({ state: 'refused', reason: 'closed' });
   });
+});
+
+it('keeps who changed each grade, from the newest, a page at a time', async () => {
+  await type(ANA, null, 6);
+  await type(ANA, 6, 'NF', { ...OFFICE, as: HELENA.id });
+  await type(BIA, null, 7.5);
+  await type(BIA, 7.5, null);
+  const read = (asked: Partial<Parameters<typeof readMarkHistoryV1>[2]> = {}) =>
+    database().transaction((tx) =>
+      readMarkHistoryV1(tx, YEAR, { classId: null, subject: null, before: null, ...asked }),
+    );
+  const all = await read();
+  expect(
+    all.map(({ by, office, student, before, after }) => [by, office, student, before, after]),
+  ).toEqual([
+    ['Helena Duarte', false, 'ESTUDANTE INVENTADO 2', 7.5, null],
+    ['Helena Duarte', false, 'ESTUDANTE INVENTADO 2', null, 7.5],
+    ['Secretaria Inventada', true, 'ESTUDANTE INVENTADO 1', 6, 'NF'],
+    ['Helena Duarte', false, 'ESTUDANTE INVENTADO 1', null, 6],
+  ]);
+  expect(all[0]).toMatchObject({ code: '6A', subject: 'PORTUGUÊS', term: 1, part: 'Avaliação 1' });
+  expect(await read({ before: all[2]!.id })).toEqual([all[3]]);
+  expect(await read({ classId: YEAR, subject: 'MATEMÁTICA' })).toEqual([]);
 });
 
 it('keeps the teacher’s own notes', async () => {

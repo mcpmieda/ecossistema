@@ -92,6 +92,19 @@
   gap: 0.75rem;
 }
 
+/* A list that may have a line for each subject of each class scrolls in its own place. */
+.tpanel-long {
+  overflow-y: auto;
+  max-height: 21rem;
+  overscroll-behavior: contain;
+}
+
+.tpanel-office {
+  display: block;
+  color: var(--muted);
+  font-size: 0.72rem;
+}
+
 /* What each account teaches: a line for each subject. */
 .tpanel-teaching {
   font-size: 0.8rem;

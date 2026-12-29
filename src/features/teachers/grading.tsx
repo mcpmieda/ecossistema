@@ -18,6 +18,7 @@ import {
   DeskValueV1,
 } from '../../shared/ui/desk-v1';
 import { DayFieldV1 } from '../../shared/ui/day-field-v1';
+import { MarkHistory } from './history';
 import { byCode, shortDay, usePanel } from './panel-data';
 import { Line, Pick, written } from './parts';
 
@@ -195,7 +196,7 @@ export function GradingSection() {
           count={missing.reduce((sum, { count }) => sum + count, 0)}
         >
           {missing.length ? (
-            <ul className="tpanel-lines">
+            <ul className="tpanel-lines tpanel-long">
               {missing.map((item) => (
                 <li key={`${item.classId} ${item.subject} ${item.term}`}>
                   <span>
@@ -214,6 +215,7 @@ export function GradingSection() {
         </DeskCardV1>
         <Releases />
       </div>
+      <MarkHistory />
     </DeskV1>
   );
 }
