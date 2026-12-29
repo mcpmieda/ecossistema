@@ -1,0 +1,245 @@
+/* The school without its roofs, on the wall, under the page's own letters. */
+.sm {
+  position: relative;
+  display: flex;
+  overflow: clip;
+  height: calc(100svh - var(--bars));
+  min-height: 420px;
+  flex-direction: column;
+  isolation: isolate;
+}
+.sm > .tr-letters {
+  position: absolute;
+  z-index: -1;
+  top: 12px;
+  left: 20px;
+  color: #fff;
+}
+.sm-view {
+  position: relative;
+  min-height: 0;
+  flex: 1;
+}
+.sm-view canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+  opacity: 0;
+  touch-action: none;
+  transition: opacity 0.6s;
+}
+.sm[data-state='ready'] canvas {
+  opacity: 1;
+}
+.sm-view canvas[data-room='true'] {
+  cursor: pointer;
+}
+.sm-view canvas[data-held='true'] {
+  cursor: grabbing;
+}
+.sm-view > svg {
+  position: absolute;
+  overflow: visible;
+  width: 100%;
+  height: 100%;
+  inset: 0;
+  pointer-events: none;
+}
+.sm-view g {
+  color: #fff;
+}
+.sm-view path {
+  fill: none;
+  filter: drop-shadow(0 1px 1px rgb(8 10 46 / 0.7));
+  stroke: currentcolor;
+  stroke-linecap: round;
+  stroke-width: 2.5px;
+}
+.sm-view circle {
+  fill: currentcolor;
+  stroke: var(--navy);
+  stroke-width: 1.5px;
+}
+.sm-view > ul {
+  position: absolute;
+  padding: 0;
+  margin: 0;
+  inset: 0;
+  list-style: none;
+  pointer-events: none;
+}
+.sm-view li {
+  position: absolute;
+  top: 0;
+  left: 0;
+  will-change: transform;
+}
+.sm-view li[hidden] {
+  display: none;
+}
+/* A sign: white and large, to be found at once. */
+.sm-view li button {
+  display: grid;
+  min-width: 58px;
+  padding: 5px 11px 6px;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 8px 20px -4px rgb(8 10 46 / 0.6);
+  color: var(--navy);
+  justify-items: center;
+  pointer-events: auto;
+  transform-origin: 50% 100%;
+  transition:
+    background-color 0.2s,
+    color 0.2s,
+    scale 0.2s var(--ease);
+}
+.sm-view li button:is([data-lit='true'], :focus-visible) {
+  background: var(--wall-light);
+  color: #fff;
+  scale: 1.14;
+}
+.sm-view li:has([data-lit='true']) {
+  z-index: 2;
+}
+.sm-view li strong {
+  font-size: 21px;
+  font-weight: 800;
+  letter-spacing: -0.045em;
+  line-height: 1.05;
+}
+.sm-view li span {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.sm-view li i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #ff4d5e;
+}
+/* The class the portal is on. */
+.sm-view li button[data-open='true']:not([data-lit='true']) {
+  background: var(--crimson);
+  color: #fff;
+}
+.sm-view li button[data-open='true'] i {
+  background: #fff;
+}
+.sm-view > p {
+  position: absolute;
+  top: 14px;
+  right: 68px;
+  display: flex;
+  width: max-content;
+  max-width: calc(100% - 32px);
+  align-items: center;
+  gap: 7px;
+  padding: 6px 14px;
+  border-radius: 99px;
+  background: rgb(20 25 84 / 0.8);
+  color: #fff;
+  font-size: 13px;
+  pointer-events: none;
+}
+/* Said once, and gone by itself. */
+.sm-view > .sm-hint {
+  animation: sm-hint 7s 1.6s ease both;
+}
+@keyframes sm-hint {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  8%,
+  90% {
+    opacity: 1;
+  }
+}
+.sm-hint svg {
+  animation: sm-drag 1.8s 2.2s ease-in-out infinite;
+}
+@keyframes sm-drag {
+  50% {
+    transform: translateX(7px);
+  }
+  0%,
+  100% {
+    transform: translateX(-3px);
+  }
+}
+.sm > .sm-close {
+  position: absolute;
+  z-index: 3;
+  top: 10px;
+  right: 20px;
+  background: rgb(255 255 255 / 0.18);
+  color: #fff;
+}
+.sm-foot {
+  position: absolute;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 6px 12px 34px;
+  inset: auto 0 0;
+  pointer-events: none;
+}
+
+.sm-foot > * {
+  pointer-events: auto;
+}
+.sm-foot :is(.tabs__list-container, .toggle-button:not([data-selected='true'])) {
+  background: rgb(20 25 84 / 0.78);
+}
+
+@media (max-width: 759px) {
+  .sm {
+    /* The pages' bar is under it. */
+    height: calc(100svh - var(--bars) - 62px - env(safe-area-inset-bottom));
+  }
+  .sm > .tr-letters {
+    top: 8px;
+    left: 12px;
+    font-size: 62px;
+  }
+  .sm > .sm-close {
+    right: 12px;
+  }
+  .sm-view > p {
+    top: 64px;
+    right: auto;
+    left: 12px;
+    padding: 5px 12px;
+    font-size: 12px;
+  }
+  .sm-foot {
+    gap: 6px;
+    padding: 4px 8px 8px;
+  }
+  .sm-foot .tp-choices--subjects {
+    flex: 1 0 100%;
+    justify-content: center;
+  }
+  .sm-foot .tr-lenses .tabs__tab {
+    height: 36px;
+  }
+  .sm-view li button {
+    min-width: 54px;
+    min-height: 44px;
+    padding-inline: 9px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sm-hint svg {
+    animation: none;
+  }
+}

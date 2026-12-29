@@ -4,7 +4,7 @@
   margin: 0;
   padding: 0;
 }
-.tr:is([data-page='sala'], [data-page='mapa']) {
+.tr:is([data-page='sala'], [data-page='mapa'], [data-page='escola']) {
   background:
     radial-gradient(60% 56% at 38% 58%, var(--wall-light), transparent),
     linear-gradient(var(--navy) 60px, var(--wall) 60%, var(--navy)) fixed;
@@ -154,6 +154,13 @@
 }
 .tp-where[data-subjects='true'] .tr-classes em[data-now='true'] {
   background: var(--crimson);
+}
+
+/* What opens the school in 3D: beside the classes in the bar, and over them in the day. */
+.tr .sm-open {
+  flex: none;
+  background: #fff;
+  color: var(--navy);
 }
 
 /* The room on the wall itself, with the panel at its side. */
@@ -973,6 +980,23 @@
   }
   .tp-where[data-subjects='true'] .tr-classes.tp-choices .toggle-button {
     height: 36px;
+  }
+  /* In the place the classes leave: after the last one, or beside the trimesters. */
+  .tp-where .sm-open {
+    width: 44px;
+    height: 36px;
+    border-radius: 12px;
+    order: 3;
+  }
+  .th-top .tp-where[data-subjects='false'] .tp-choices--terms {
+    width: auto;
+    flex: 1;
+  }
+  .tp-where[data-subjects='true'] .sm-open {
+    position: absolute;
+    right: 12px;
+    bottom: 8px;
+    width: calc((100% - 59px) / 8);
   }
   .tr-hero {
     min-height: 0;

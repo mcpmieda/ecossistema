@@ -25,6 +25,7 @@ body {
 /* What is dark on white elsewhere is white on the wall. */
 .th-top,
 .th-page,
+.sm,
 .tr-scene {
   --accent-hover: #e4e8ff;
   --accent-soft-foreground: #fff;
@@ -115,7 +116,7 @@ body {
 }
 
 /* Every choice on the wall is glass; the chosen one is white. */
-:is(.th-top, .th-work) .tp-choices .toggle-button {
+:is(.th-top, .th-work, .sm) .tp-choices .toggle-button {
   --toggle-button-bg: rgb(255 255 255 / 0.13);
   --toggle-button-bg-hover: rgb(255 255 255 / 0.24);
   --toggle-button-bg-pressed: rgb(255 255 255 / 0.3);
@@ -126,7 +127,7 @@ body {
 
   border-radius: 99px;
 }
-:is(.th-top, .th-work) .tp-choices .toggle-button:not([data-selected='true']) {
+:is(.th-top, .th-work, .sm) .tp-choices .toggle-button:not([data-selected='true']) {
   box-shadow: none;
 }
 .th-top .tp-choices--terms {

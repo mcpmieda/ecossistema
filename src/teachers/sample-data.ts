@@ -107,76 +107,86 @@ const withNewcomer = (students: Student[], first: string) =>
     student.name.startsWith(first) ? { ...student, newcomer: true } : student,
   );
 
-const SIX_CLASSES: SchoolClass[] = [
-  {
-    id: 'eti-6c',
-    label: '6C',
-    subject: 'etica',
-    shift: 'vespertino',
-    crop: 0,
-    students: makeStudents(6, 22, { atividades: 1, avaliacao: 1, simulado: 0 }),
-  },
-  {
-    id: 'his-7c',
-    label: '7C',
-    subject: 'historia',
-    shift: 'vespertino',
-    crop: 0,
-    students: makeStudents(4, 26, { atividades: 1, avaliacao: 1, simulado: 0 }),
-  },
-  {
-    id: 'his-7d',
-    label: '7D',
-    subject: 'historia',
-    shift: 'vespertino',
-    crop: 1,
-    students: makeStudents(5, 30, { atividades: 1, avaliacao: 0, simulado: 0 }),
-  },
-  {
-    id: 'geo-8a',
-    label: '8A',
-    subject: 'geografia',
-    shift: 'matutino',
-    crop: 1,
-    students: makeStudents(2, 30, { atividades: 1, avaliacao: 1, simulado: 0 }),
-  },
-  {
-    id: 'geo-8b',
-    label: '8B',
-    subject: 'geografia',
-    shift: 'matutino',
-    crop: 0,
-    students: withNewcomer(
-      makeStudents(1, 32, { atividades: 1, avaliacao: 0.77, simulado: 0 }),
-      'Lucas',
-    ),
-  },
-  {
-    id: 'geo-9a',
-    label: '9A',
-    subject: 'geografia',
-    shift: 'matutino',
-    crop: 2,
-    students: makeStudents(3, 35, { atividades: 1, avaliacao: 0.36, simulado: 0 }),
-  },
-];
+/** The Centro will say which room each class is in. Until then only 6A's is settled; the others are
+ * here to fill the school, one class in each of its eight rooms in the morning (A and B) and one in
+ * the afternoon (C and D). */
+const ROOMS: Record<string, number> = {
+  '6A': 3,
+  '6B': 5,
+  '7A': 6,
+  '7B': 1,
+  '8A': 2,
+  '8B': 8,
+  '9A': 4,
+  '9B': 7,
+  '6C': 4,
+  '6D': 1,
+  '7C': 2,
+  '7D': 7,
+  '8C': 3,
+  '8D': 5,
+  '9C': 6,
+};
+const SIX_CLASSES: SchoolClass[] = (
+  [
+    {
+      id: 'eti-6c',
+      label: '6C',
+      subject: 'etica',
+      shift: 'vespertino',
+      crop: 0,
+      students: makeStudents(6, 22, { atividades: 1, avaliacao: 1, simulado: 0 }),
+    },
+    {
+      id: 'his-7c',
+      label: '7C',
+      subject: 'historia',
+      shift: 'vespertino',
+      crop: 0,
+      students: makeStudents(4, 26, { atividades: 1, avaliacao: 1, simulado: 0 }),
+    },
+    {
+      id: 'his-7d',
+      label: '7D',
+      subject: 'historia',
+      shift: 'vespertino',
+      crop: 1,
+      students: makeStudents(5, 30, { atividades: 1, avaliacao: 0, simulado: 0 }),
+    },
+    {
+      id: 'geo-8a',
+      label: '8A',
+      subject: 'geografia',
+      shift: 'matutino',
+      crop: 1,
+      students: makeStudents(2, 30, { atividades: 1, avaliacao: 1, simulado: 0 }),
+    },
+    {
+      id: 'geo-8b',
+      label: '8B',
+      subject: 'geografia',
+      shift: 'matutino',
+      crop: 0,
+      students: withNewcomer(
+        makeStudents(1, 32, { atividades: 1, avaliacao: 0.77, simulado: 0 }),
+        'Lucas',
+      ),
+    },
+    {
+      id: 'geo-9a',
+      label: '9A',
+      subject: 'geografia',
+      shift: 'matutino',
+      crop: 2,
+      students: makeStudents(3, 35, { atividades: 1, avaliacao: 0.36, simulado: 0 }),
+    },
+  ] satisfies SchoolClass[]
+).map((group) => ({ ...group, room: ROOMS[group.label] }));
 /** 6A to 9C: A and B in the morning, C and D in the afternoon. */
 const LABELS = ['6', '7', '8', '9'].flatMap((year) =>
   ['A', 'B', 'C', 'D'].map((letter) => year + letter),
 );
 const TYPED = [1, 0.8, 0.35, 0, 1, 0.55, 0];
-/** The Centro will say which room each class is in. Until then only 6A's is settled; the others are
- * here to compare the rooms. */
-const ROOMS: Record<string, number> = {
-  '6A': 3,
-  '6B': 5,
-  '6C': 4,
-  '6D': 1,
-  '7A': 6,
-  '7C': 2,
-  '7D': 7,
-  '8B': 8,
-};
 const fifteen = (subject: SubjectId, salt: number): SchoolClass[] =>
   LABELS.slice(0, 15).map((label, index) => ({
     id: `${subject}-${label.toLowerCase()}`,

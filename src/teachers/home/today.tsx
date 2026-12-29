@@ -280,6 +280,7 @@ export function Today({
   term,
   classes,
   subjects,
+  school,
   finder,
   onPick,
   onClassroom,
@@ -294,6 +295,8 @@ export function Today({
    * ones of the subject chosen in `subjects`. */
   classes: SchoolClass[];
   subjects?: ReactNode;
+  /** Opens the school, where each class is in its room. */
+  school: ReactNode;
   /** On a phone, whose top bar has no room for it. */
   finder: ReactNode;
   /** The class on stage is the one the other pages open on. */
@@ -414,7 +417,16 @@ export function Today({
       />
       <div className="th-work" data-many={classes.length > MANY_CLASSES}>
         {finder}
-        <Part title="Suas turmas" className="th-classes" action={subjects}>
+        <Part
+          title="Suas turmas"
+          className="th-classes"
+          action={
+            <>
+              {school}
+              {subjects}
+            </>
+          }
+        >
           <div>
             {classes.map((item, index) => (
               <ClassTile

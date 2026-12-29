@@ -10,10 +10,13 @@ import {
   LayoutGrid,
   ListOrdered,
   LogOut,
+  School,
   PencilLine,
   Table2,
 } from 'lucide-react';
 import {
+  lazy,
+  Suspense,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -57,6 +60,7 @@ import { Choices, ClosedTerm, toneOf } from '../ui';
 import { Classroom } from './classroom';
 import { Finder } from './finder';
 import { ClassPanel, StudentPanel, type SetMark } from './panels';
+import { SCHOOL_MODEL } from './school-rooms';
 import { useSeating } from './seating';
 import { SeatingMap } from './seating-map';
 import { Sheet } from './sheet';
@@ -65,6 +69,9 @@ import { TimeLeft } from './time-left';
 import { Today } from './today';
 import './home.css';
 
+/** The 3D comes only when it is opened. */
+const SchoolMap = lazy(() => import('./school-map'));
+
 const TABS = [
   ['hoje', 'Hoje', House],
   ['sala', 'Sala', Armchair],
@@ -72,7 +79,8 @@ const TABS = [
   ['notas', 'Notas', Table2],
   ['semana', 'Semana', CalendarDays],
 ] as const;
-type Tab = (typeof TABS)[number][0];
+/** The school seen from above is a page too, so the phone's own back leaves it, but none of the bar's. */
+type Tab = (typeof TABS)[number][0] | 'escola';
 const LENSES: { id: Lens; label: string }[] = [
   { id: 'todos', label: 'Todos' },
   { id: 'ajuda', label: 'Precisam de ajuda' },
@@ -129,6 +137,7 @@ const go = (tab: Tab | '') => {
 const tabNow = (): Tab | null => {
   const hash = location.hash.slice(1);
   if (!hash) return null;
+  if (hash === 'escola' && SCHOOL_MODEL) return hash;
   return TABS.find(([id]) => id === hash)?.[0] ?? 'hoje';
 };
 const lessonAt = (now: number) => {
@@ -527,6 +536,8 @@ export function HomePortal({ now }: Readonly<{ now: number }>) {
   const [lens, setLens] = useState<Lens>('todos');
   const [studentId, setStudentId] = useState<string | null>(null);
   const [oneByOne, setOneByOne] = useState(false);
+  /** The page the school was opened from: the class chosen there opens on it. */
+  const cameFrom = useRef<Tab>('sala');
   const bars = useRef<HTMLElement>(null);
   useEffect(() => {
     const change = () => {
@@ -565,7 +576,7 @@ export function HomePortal({ now }: Readonly<{ now: number }>) {
   const typing = phone && tab === 'notas' && oneByOne && term.week !== null;
   const besideRoom = !phone && (tab === 'sala' || tab === 'notas');
   /** The day and the week are of every class. */
-  const everyClass = tab === 'hoje' || tab === 'semana';
+  const everyClass = tab === 'hoje' || tab === 'semana' || tab === 'escola';
 
   const pickClass = (id: string) => {
     setClassId(id);
@@ -630,6 +641,23 @@ export function HomePortal({ now }: Readonly<{ now: number }>) {
     <Finder grades={grades} onClass={(id) => openClassroom(id)} onStudent={openStudent} />
   );
 
+  const openSchool = () => {
+    cameFrom.current = tab === 'hoje' ? 'sala' : tab;
+    go('escola');
+  };
+  const schoolButton = SCHOOL_MODEL ? (
+    <Button
+      size="sm"
+      className="sm-open"
+      isIconOnly={!everyClass}
+      aria-label="Ver as turmas na escola"
+      onPress={openSchool}
+    >
+      <School size={16} aria-hidden="true" />
+      {everyClass ? 'Na escola' : null}
+    </Button>
+  ) : null;
+
   const shared = { group, students, term, phone, mark, studentId, studentPanel };
   let page: ReactNode;
   if (tab === 'sala')
@@ -660,6 +688,23 @@ export function HomePortal({ now }: Readonly<{ now: number }>) {
     page = (
       <SeatingMap key={group.label} group={group} students={students} phone={phone} {...seating} />
     );
+  else if (tab === 'escola')
+    page = (
+      <Suspense fallback={null}>
+        <SchoolMap
+          key={group.subject}
+          classes={classes}
+          open={group}
+          current={current}
+          subjects={subjectChoices}
+          onClass={(id) => {
+            pickClass(id);
+            go(cameFrom.current);
+          }}
+          onClose={() => (history.length > 1 ? history.back() : go('sala'))}
+        />
+      </Suspense>
+    );
   // The week's lessons open the class's room.
   else if (tab === 'semana')
     page = (
@@ -677,6 +722,7 @@ export function HomePortal({ now }: Readonly<{ now: number }>) {
         term={term}
         classes={classes}
         subjects={subjectChoices}
+        school={schoolButton}
         finder={phone ? finder : null}
         onPick={pickClass}
         onClassroom={openClassroom}
@@ -719,6 +765,7 @@ export function HomePortal({ now }: Readonly<{ now: number }>) {
             {everyClass ? null : (
               <>
                 {subjectChoices}
+                {schoolButton}
                 <Choices
                   label="Turma"
                   className="tp-choices--classes tr-classes"
@@ -728,7 +775,7 @@ export function HomePortal({ now }: Readonly<{ now: number }>) {
                 />
               </>
             )}
-            {phone && tab !== 'mapa' ? termChoices : null}
+            {phone && tab !== 'mapa' && tab !== 'escola' ? termChoices : null}
           </div>
         )}
       </header>
