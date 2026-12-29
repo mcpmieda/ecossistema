@@ -1,0 +1,123 @@
+// @vitest-environment jsdom
+import { invented } from './invented-school';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import type {
+  ClassRecoveriesV1,
+  TeachersPortalAnswerV1,
+  TeachersPortalChangeV1,
+} from '../../shared/teachers/portal-v1';
+import { Recoveries } from '../../src/teachers/home/recoveries';
+import { openSchool, SCHOOL } from '../../src/teachers/school';
+
+const student = (id: string, number: number, name: string) => ({ id, number, name });
+const LIST: ClassRecoveriesV1 = [
+  {
+    ...student('1001', 1, 'ALANA BARRETO PRADO'),
+    terms: [{ grade: 18 }, { grade: 10, recovery: null }, { grade: 20.5, recovery: null }],
+    ...{ total: 48.5, after: null, result: 'to-come' },
+  },
+  {
+    ...student('1002', 2, 'BRENO BARRETO LIMA'),
+    terms: [{ grade: 3 }, { grade: 5 }, { grade: 6 }],
+    ...{ total: 14, after: null, result: 'regiment' },
+  },
+];
+const sent: TeachersPortalChangeV1[] = [];
+const answer = vi.fn((): TeachersPortalAnswerV1 | null => null);
+const onTell = vi.fn();
+globalThis.fetch = vi.fn(async (address: RequestInfo | URL, options?: RequestInit) => {
+  if (options?.method !== 'POST')
+    return Response.json(String(address).includes('recuperacao=1') ? LIST : []);
+  sent.push(JSON.parse(String(options.body)) as TeachersPortalChangeV1);
+  const said = answer();
+  if (!said) throw new TypeError('offline');
+  return Response.json(said, { status: said.state === 'refused' ? 409 : 200 });
+});
+
+const open = async (state: 'open' | 'closed' = 'open') => {
+  const school = invented();
+  openSchool({
+    ...school,
+    terms: school.terms.map((term) => ({ ...term, state: 'closed' as const })),
+    recovery: { closesOn: '2027-12-10', state },
+  });
+  render(<Recoveries group={SCHOOL.classes[0]!} phone={false} onTell={onTell} />);
+  await screen.findByText('Alana Barreto Prado');
+};
+const lineOf = (name: string) => screen.getByText(name).closest('tr')!;
+const fields = (name: string) => within(lineOf(name)).queryAllByRole<HTMLInputElement>('textbox');
+const type = (field: HTMLInputElement, value: string) =>
+  act(async () => {
+    fireEvent.change(field, { target: { value } });
+    fireEvent.blur(field);
+  });
+
+beforeEach(() => {
+  sent.length = 0;
+  vi.clearAllMocks();
+});
+afterEach(cleanup);
+
+it('has a field only where the student recovers, and none for who the regimento failed', async () => {
+  await open();
+  expect(fields('Alana Barreto Prado')).toHaveLength(2);
+  expect(fields('Breno Barreto Lima')).toHaveLength(0);
+  expect(lineOf('Breno Barreto Lima').textContent).toContain('Regimento');
+});
+
+it('saves each one as it is left, and shows how the year ends', async () => {
+  await open();
+  const passed = { ...LIST[0]!, after: 66.5, result: 'passed' as const };
+  answer.mockReturnValueOnce({
+    state: 'saved',
+    recoveries: {
+      students: [
+        {
+          ...passed,
+          terms: [{ grade: 18 }, { grade: 10, recovery: 24 }, { grade: 20.5, recovery: 24.5 }],
+        },
+      ],
+      conflicts: [],
+    },
+  });
+  await type(fields('Alana Barreto Prado')[0]!, '24');
+  expect(sent).toEqual([
+    { operation: 'recoveries', id: '1', marks: [{ student: '1001', term: 2, from: null, to: 24 }] },
+  ]);
+  expect(lineOf('Alana Barreto Prado').textContent).toMatch(/66,5.*Passou/u);
+  expect(fields('Alana Barreto Prado').map(({ value }) => value)).toEqual(['24,0', '24,5']);
+});
+
+it('asks before a student missed it, and marks what is still blank', async () => {
+  await open();
+  answer.mockReturnValueOnce({ state: 'saved', recoveries: { students: LIST, conflicts: [] } });
+  fireEvent.click(screen.getByRole('button', { name: 'Faltou' }));
+  expect(sent).toEqual([]);
+  await act(
+    async () => void fireEvent.click(await screen.findByRole('button', { name: 'Marcar N/C' })),
+  );
+  expect(sent[0]).toMatchObject({
+    marks: [
+      { student: '1001', term: 2, from: null, to: 'NC' },
+      { student: '1001', term: 3, from: null, to: 'NC' },
+    ],
+  });
+});
+
+it('puts back what the school did not take, and says why', async () => {
+  await open();
+  await type(fields('Alana Barreto Prado')[0]!, '24');
+  expect(fields('Alana Barreto Prado')[0]!.value).toBe('');
+  expect(onTell).toHaveBeenCalledWith(expect.stringMatching(/não foi gravada/u));
+  answer.mockReturnValueOnce({ state: 'refused', reason: 'closed' });
+  await type(fields('Alana Barreto Prado')[0]!, '24');
+  expect(fields('Alana Barreto Prado')[0]!.value).toBe('');
+  expect(onTell).toHaveBeenLastCalledWith(expect.stringMatching(/prazo já fechou/u));
+});
+
+it('is only read after its own last day', async () => {
+  await open('closed');
+  expect(fields('Alana Barreto Prado').every(({ readOnly }) => readOnly)).toBe(true);
+  expect(screen.queryByRole('button', { name: 'Faltou' })).toBeNull();
+});

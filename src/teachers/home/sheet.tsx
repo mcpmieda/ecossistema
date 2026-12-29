@@ -331,7 +331,7 @@ export function Sheet({
     [filter, group.id, term.id],
   );
   const lines = [
-    ...all.filter(({ student }) => kept.has(student.id)),
+    ...all.filter(({ student }) => filter === 'todos' || kept.has(student.id)),
     ...(filter === 'todos' ? gone.map(lineOf) : []),
   ];
   const moved = [...students.filter(({ move }) => move), ...gone];

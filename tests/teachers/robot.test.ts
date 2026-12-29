@@ -1,3 +1,4 @@
+import './invented-school';
 import { describe, expect, it } from 'vitest';
 import { gestureOf } from '../../src/teachers/home/assistant';
 import {

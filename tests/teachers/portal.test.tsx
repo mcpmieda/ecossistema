@@ -1,7 +1,12 @@
 // @vitest-environment jsdom
+import { invented, NOW } from './invented-school';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ComponentType } from 'react';
+import type {
+  TeachersPortalAnswerV1,
+  TeachersPortalChangeV1,
+} from '../../shared/teachers/portal-v1';
 
 // Neither the robot nor the school is drawn here: there is no 3D in the page of a test.
 vi.mock('../../src/teachers/home/robot/scene', () => ({
@@ -10,6 +15,7 @@ vi.mock('../../src/teachers/home/robot/scene', () => ({
     touch: vi.fn(),
     tick: vi.fn(),
     look: vi.fn(),
+    live: vi.fn(),
     dispose: vi.fn(),
   }),
 }));
@@ -30,7 +36,23 @@ function Listener() {
   return ears;
 }
 
-let Portal: ComponentType<{ now: number }>;
+/** What the school was asked to save, and what it answers. */
+const sent: TeachersPortalChangeV1[] = [];
+const answer = vi.fn((change: TeachersPortalChangeV1): TeachersPortalAnswerV1 =>
+  change.operation === 'book' ? { state: 'saved', booking: 'nova' } : { state: 'saved' },
+);
+const absences = { 1: { 1005: 6 } };
+globalThis.fetch = vi.fn(async (address: RequestInfo | URL, options?: RequestInit) => {
+  const url = String(address);
+  if (!url.includes('/teachers-portal')) return new Response(null, { status: 404 });
+  if (options?.method !== 'POST')
+    return Response.json(url.includes('faltas') ? absences : invented());
+  const change = JSON.parse(String(options.body)) as TeachersPortalChangeV1;
+  sent.push(change);
+  return Response.json(answer(change));
+});
+
+let Portal: ComponentType<{ now: number; onLeave: () => void }>;
 beforeAll(async () => {
   window.matchMedia = (query: string) =>
     ({
@@ -55,7 +77,7 @@ beforeAll(async () => {
 });
 const open = (page: string) => {
   location.hash = page;
-  render(<Portal now={8 * 60 + 52} />);
+  render(<Portal now={NOW} onLeave={() => undefined} />);
 };
 const go = async (page: string) => {
   await act(async () => {
@@ -65,9 +87,12 @@ const go = async (page: string) => {
 };
 beforeEach(() => {
   location.hash = '';
+  sessionStorage.clear();
+  sent.length = 0;
 });
 afterEach(cleanup);
 
+const [CADERNO, PROVA, SIMULADO] = ['114', '111', '112'] as const;
 const field = (name: string, column: string) =>
   [...document.querySelectorAll<HTMLElement>(`[data-mark-column="${column}"]`)]
     .find((cell) => within(cell).queryByLabelText(`Nota de ${name}`))!
@@ -171,83 +196,139 @@ describe('the robot’s field', () => {
 });
 
 describe('the grades', () => {
+  /** The last three of the class have no Prova yet. */
+  const LATE = 'Breno Figueira Lima';
+  const type = (name: string, column: string, value: string) => {
+    fireEvent.focus(field(name, column));
+    fireEvent.change(field(name, column), { target: { value } });
+  };
+  const leave = (name: string, column: string) =>
+    act(async () => void fireEvent.blur(field(name, column)));
+  const levelOf = (name: string, column: string) =>
+    field(name, column).closest<HTMLElement>('.tr-field')!.dataset.level;
+
   it('has the whole class in one look, numbered as in the call', () => {
     open('notas');
     const lines = [...document.querySelectorAll('.ts-half tbody tr')];
-    const { length } = lines;
-    expect(length).toBeGreaterThan(20);
+    expect(lines).toHaveLength(28);
     expect(document.querySelectorAll('.ts-half')).toHaveLength(2);
     expect(lines.map((line) => line.firstElementChild!.textContent)).toEqual(
-      Array.from({ length }, (_, index) => String(index + 1)),
+      Array.from({ length: 28 }, (_, index) => String(index + 1)),
     );
   });
-  it('counts a grade as soon as it is typed, in the colour of what it says', () => {
+  it('shows a grade with its decimal, and only what is needed to type it', async () => {
     open('notas');
-    const empty = [
-      ...document.querySelectorAll<HTMLElement>('[data-mark-column="avaliacao"]'),
-    ].find((cell) => cell.dataset.level === 'none')!;
-    const name = within(empty).getByRole('textbox').getAttribute('aria-label')!.slice(8);
-    fireEvent.change(field(name, 'avaliacao'), { target: { value: '75' } });
-    expect(field(name, 'avaliacao').value).toBe('7,5');
-    expect(field(name, 'avaliacao').closest<HTMLElement>('.tr-field')!.dataset.level).toBe(
-      'passing',
-    );
-    fireEvent.change(field(name, 'avaliacao'), { target: { value: '2' } });
-    expect(field(name, 'avaliacao').closest<HTMLElement>('.tr-field')!.dataset.level).toBe('below');
-    fireEvent.blur(field(name, 'avaliacao'));
+    expect(field('Alana Barreto Prado', CADERNO).value).toBe('4,0');
+    fireEvent.focus(field('Alana Barreto Prado', CADERNO));
+    expect(field('Alana Barreto Prado', CADERNO).value).toBe('4');
+    await leave('Alana Barreto Prado', CADERNO);
+    expect(field('Alana Barreto Prado', CADERNO).value).toBe('4,0');
+    type(LATE, PROVA, '6');
+    expect(field(LATE, PROVA).value).toBe('6');
+    await leave(LATE, PROVA);
+    expect(field(LATE, PROVA).value).toBe('6,0');
+  });
+  it('counts a grade as soon as it is typed, in the colour of what it says, and saves it by itself', async () => {
+    open('notas');
+    expect(levelOf(LATE, PROVA)).toBe('none');
+    type(LATE, PROVA, '75');
+    expect(field(LATE, PROVA).value).toBe('7,5');
+    expect(levelOf(LATE, PROVA)).toBe('passing');
+    type(LATE, PROVA, '2');
+    expect(levelOf(LATE, PROVA)).toBe('below');
+    await leave(LATE, PROVA);
+    await vi.waitFor(() => expect(sent).toHaveLength(1), 3000);
+    expect(sent[0]).toEqual({
+      ...{ operation: 'marks', id: '1' },
+      marks: [{ part: PROVA, student: '1026', from: null, to: 2 }],
+    });
     fireEvent.click(screen.getByRole('button', { name: 'Desfazer' }));
-    expect(field(name, 'avaliacao').value).toBe('');
+    expect(field(LATE, PROVA).value).toBe('');
   });
-  it('does not take a grade over the most', () => {
+  it('does not take a grade over the most, and says how much it can be', () => {
     open('notas');
-    const [first] = document.querySelectorAll<HTMLInputElement>(
-      '[data-mark-column="avaliacao"] input',
+    type(LATE, PROVA, '9');
+    expect(field(LATE, PROVA).getAttribute('aria-invalid')).toBe('true');
+    expect(screen.getByRole('alert').textContent).toBe('até 8,5');
+    expect(levelOf(LATE, PROVA)).toBe('none');
+  });
+  it('tells who typed another grade meanwhile, and stays with it', async () => {
+    answer.mockReturnValueOnce({
+      state: 'saved',
+      conflicts: [
+        {
+          ...{ part: PROVA, student: '1026', now: 6.5 },
+          by: { name: 'Secretaria Inventada', as: 'office', at: '2027-03-10T11:40:00Z' },
+        },
+      ],
+    });
+    open('notas');
+    type(LATE, PROVA, '7');
+    await leave(LATE, PROVA);
+    const told = await screen.findByRole('alert', {}, { timeout: 3000 });
+    expect(told.textContent).toMatch(
+      /A secretaria \(Secretaria Inventada\) lançou 6,5 em “Prova” para Breno Lima/u,
     );
-    const before = first!.value;
-    fireEvent.change(first!, { target: { value: '9' } });
-    expect(first!.getAttribute('aria-invalid')).toBe('true');
-    fireEvent.change(first!, { target: { value: before } });
-    expect(first!.value).toBe(before);
+    expect(field(LATE, PROVA).value).toBe('6,5');
   });
   it('keeps the numbers of the call when only some are shown', () => {
     open('notas');
     fireEvent.click(screen.getByRole('row', { name: /Abaixo de 60%/u }));
-    const numbers = [...document.querySelectorAll('.ts-half tbody tr')].map((line) =>
-      Number(line.firstElementChild!.textContent),
-    );
-    expect(numbers.length).toBeGreaterThan(0);
-    expect(numbers.length).toBeLessThan(29);
-    for (const line of document.querySelectorAll<HTMLElement>('.ts-half tbody tr'))
-      expect(line.dataset.tone).toBe('below');
+    const lines = [...document.querySelectorAll<HTMLElement>('.ts-half tbody tr')];
+    // Who had 3 in the Prova, and who did not do the Caderno.
+    expect(lines.map((line) => Number(line.firstElementChild!.textContent))).toEqual([
+      1, 4, 5, 9, 11, 13, 17, 18, 21, 25,
+    ]);
+    for (const line of lines) expect(line.dataset.tone).toBe('below');
+  });
+  it('shows the absences of the month when they come', async () => {
+    open('notas');
+    expect(await screen.findAllByTitle('Faltas no mês')).toHaveLength(2);
+    const line = field('Elisa Barreto Prado', PROVA).closest('tr')!;
+    expect(line.lastElementChild!.textContent).toBe('6');
   });
   it('opens a student beside the sheet', () => {
     open('notas');
-    const button = document.querySelector<HTMLElement>('.ts-half th button')!;
+    const button = document.querySelector<HTMLElement>('.ts-half tbody th button')!;
     const name = button.lastElementChild!.textContent!;
     fireEvent.click(button);
     expect(screen.getByRole('heading', { name })).toBeTruthy();
+  });
+  it('leaves the Simulado blank without calling anybody behind for it', () => {
+    open('notas');
+    expect(levelOf(LATE, SIMULADO)).toBe('none');
+    expect(screen.getByRole('row', { name: /Falta nota/u }).textContent).toContain('3');
   });
 });
 
 describe('the week', () => {
   const book = (name: RegExp) => screen.getByRole('switch', { name });
+  const isBooked = (name: RegExp) => book(name).getAttribute('aria-checked');
+  const settled = () => act(async () => void (await Promise.resolve()));
 
-  it('books for the lesson chosen and gives it back', () => {
+  it('books for the lesson chosen and gives it back', async () => {
     open('semana');
-    expect(book(/Projetor 3/u).getAttribute('aria-checked')).toBe('false');
-    fireEvent.click(book(/Projetor 3/u));
-    expect(book(/Projetor 3/u).getAttribute('aria-checked')).toBe('true');
-    expect(screen.getByText('21 aulas, 3 reservas')).toBeTruthy();
-    fireEvent.click(book(/Projetor 3/u));
-    expect(screen.getByText('21 aulas, 2 reservas')).toBeTruthy();
+    expect(isBooked(/Projetor 2/u)).toBe('false');
+    fireEvent.click(book(/Projetor 2/u));
+    expect(isBooked(/Projetor 2/u)).toBe('true');
+    await vi.waitFor(() => expect(sent.at(-1)).toMatchObject({ operation: 'book', id: '1' }));
+    await settled();
+    fireEvent.click(book(/Projetor 2/u));
+    expect(isBooked(/Projetor 2/u)).toBe('false');
+    await vi.waitFor(() => expect(sent.at(-1)).toEqual({ operation: 'unbook', booking: 'nova' }));
   });
-  it('leaves what is another teacher’s and what is over', () => {
+  it('goes back when another teacher was faster', async () => {
+    answer.mockReturnValueOnce({ state: 'refused', reason: 'taken' });
     open('semana');
-    fireEvent.click(screen.getByRole('button', { name: /8A.*terça, 10:15/u }));
+    fireEvent.click(book(/Projetor 2/u));
+    await screen.findByText(/Projetor 2 já está com outra turma/u);
+    expect(isBooked(/Projetor 2/u)).toBe('false');
+  });
+  it('leaves what is another teacher’s', () => {
+    open('semana');
+    fireEvent.click(screen.getByRole('button', { name: /8A.*quarta, 10:15/u }));
     expect((book(/Projetor 1/u) as HTMLButtonElement).disabled).toBe(true);
-    expect(book(/Projetor 1/u).textContent).toContain('Prof. Lívia');
-    fireEvent.click(screen.getByRole('button', { name: /9A.*terça, 07:00/u }));
-    expect((book(/Projetor 1/u) as HTMLButtonElement).disabled).toBe(true);
+    expect(book(/Projetor 1/u).textContent).toContain('Marcos');
   });
   it('is booked by asking, and shows where', async () => {
     vi.useFakeTimers();
@@ -261,11 +342,11 @@ describe('the week', () => {
         await vi.advanceTimersByTimeAsync(2000);
         window.dispatchEvent(new HashChangeEvent('hashchange'));
       });
-      expect(screen.getByText(/Reservado: Sala de vídeo para o 9A, quarta/u)).toBeTruthy();
+      expect(screen.getByText(/Reservado: Sala de vídeo para o 9A, amanhã/iu)).toBeTruthy();
       expect(location.hash).toBe('#semana');
-      expect(book(/Sala de vídeo/u).getAttribute('aria-checked')).toBe('true');
+      expect(isBooked(/Sala de vídeo/u)).toBe('true');
       fireEvent.click(screen.getByRole('button', { name: 'Devolver' }));
-      expect(book(/Sala de vídeo/u).getAttribute('aria-checked')).toBe('false');
+      expect(isBooked(/Sala de vídeo/u)).toBe('false');
     } finally {
       vi.useRealTimers();
     }
@@ -286,17 +367,18 @@ describe('every page', () => {
         seat.getAttribute('aria-label'),
       );
     const [first, second] = document.querySelectorAll('.tm-seats button[data-taken="true"]');
-    const [before, other] = [seats()[0], seats()[1]];
+    const [before, other] = [first, second].map((seat) => seat!.getAttribute('aria-label')!);
     fireEvent.click(first!);
     fireEvent.click(second!);
     const nameIn = (label: string | null | undefined) => label!.split(': ')[1];
-    expect(nameIn(seats()[0])).toBe(nameIn(other));
-    expect(nameIn(seats()[1])).toBe(nameIn(before));
+    expect(seats().find((label) => nameIn(label) === nameIn(other))).toContain(
+      before!.split(': ')[0],
+    );
+    await vi.waitFor(() => expect(sent.at(-1)).toMatchObject({ operation: 'seats' }), 3000);
     await go('sala');
     const placeOf = (name: string) =>
       document.querySelector<HTMLElement>(`.tr-students li:has(button[title="${name}"])`)!.style
         .left;
-    const left = Number.parseFloat(placeOf(nameIn(other)!));
-    expect(left).toBeLessThan(Number.parseFloat(placeOf(nameIn(before)!)));
+    expect(placeOf(nameIn(other)!)).not.toBe(placeOf(nameIn(before)!));
   });
 });

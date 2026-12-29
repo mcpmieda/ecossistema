@@ -109,16 +109,22 @@ export function useGrades(onTell: Tell) {
       },
       onRefused: (typed, reason) => {
         become(typed.map((item) => ({ ...item, to: item.from })));
-        tell.current(REFUSALS[reason]);
+        tell.current(
+          reason === 'over-maximum'
+            ? 'O valor dessa avaliação mudou. Atualize a página.'
+            : REFUSALS[reason],
+        );
       },
     }),
   );
+  /** The page opens again by the teacher's own hand: what waits comes back with it. */
+  const isComingIn = useRef(false);
   useEffect(() => {
     become(keeper.restore());
     const back = () => void keeper.flush();
     const hidden = () => document.visibilityState === 'hidden' && void keeper.flush(true);
     const leaving = (event: BeforeUnloadEvent) => {
-      if (!keeper.isEmpty()) event.preventDefault();
+      if (!keeper.isEmpty() && !isComingIn.current) event.preventDefault();
     };
     addEventListener('online', back);
     addEventListener('beforeunload', leaving);
@@ -188,6 +194,10 @@ export function useGrades(onTell: Tell) {
     renew,
     parts: state.parts,
     saving,
+    comeIn: () => {
+      isComingIn.current = true;
+      location.reload();
+    },
     setMarks: (group: string, part: string, values: ReadonlyMap<string, Mark>) => {
       const old = change({ group, part, values });
       if (!old) return;

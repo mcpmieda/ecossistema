@@ -848,7 +848,7 @@ export function HomePortal({
         onPart={(chosen) => setChanging({ part: chosen })}
         gone={gone}
         onSettle={saving.kind === 'saved' ? (id) => void marks.settle(classId, id) : undefined}
-        saving={<Saving state={saving} />}
+        saving={<Saving state={saving} onComeIn={marks.comeIn} />}
         shown={shownHere}
       />
     );
@@ -996,7 +996,9 @@ export function HomePortal({
                 {termChoices}
               </>
             )}
-            {saving.kind === 'saved' || tab === 'notas' ? null : <Saving state={saving} />}
+            {saving.kind === 'saved' || tab === 'notas' ? null : (
+              <Saving state={saving} onComeIn={marks.comeIn} />
+            )}
             <Notices />
             <Avatar size="sm" className="th-me">
               <Avatar.Image src={teacherPhotoSrcV1(SCHOOL.teacher.oid)} alt={SCHOOL.teacher.name} />

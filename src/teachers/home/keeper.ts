@@ -1,12 +1,13 @@
 import type { MarkConflictV1, PortalRefusalV1 } from '../../../shared/teachers/portal-v1';
 import type { Mark } from '../school';
-import type { SaveChange } from '../server';
+import { PortalAwayError, type SaveChange } from '../server';
 
 /** A grade typed and not saved yet: over which one, and what it becomes. */
 export type Typed = { group: string; part: string; student: string; from: Mark; to: Mark };
 export type KeeperState = {
-  /** Everything saved, on its way, or waiting for the internet to come back. */
-  kind: 'saved' | 'saving' | 'away';
+  /** Everything saved, on its way, waiting for the internet to come back or, with the session over or
+   * the portal closed, for the teacher to come in again. */
+  kind: 'saved' | 'saving' | 'away' | 'out';
   /** The grades that only this page has. */
   waiting: number;
 };
@@ -18,6 +19,8 @@ const AT_MOST_MS = 8000;
 const RETRY_MS = [3000, 8000, 20_000, 45_000];
 /** What the school takes in one request. */
 const BATCH = 400;
+/** What one grade alone may be refused for. */
+const OF_ONE = new Set<PortalRefusalV1>(['not-yours', 'over-maximum']);
 const keyOf = ({ group, part, student }: Pick<Typed, 'group' | 'part' | 'student'>) =>
   `${group} ${part} ${student}`;
 
@@ -46,6 +49,10 @@ export function createKeeper({
   let timer: ReturnType<typeof setTimeout> | undefined;
   let since = 0;
   let failures = 0;
+  let isOut = false;
+  /** How many go at once: the one the school does not take is looked for by halves, and the others
+   * go in. */
+  let size = BATCH;
 
   const all = () => [...new Map([...sending, ...waiting]).values()];
   const tell = () => {
@@ -53,7 +60,7 @@ export function createKeeper({
     if (typed.length) store.setItem(STORED, JSON.stringify(typed));
     else store.removeItem(STORED);
     let kind: KeeperState['kind'] = typed.length ? 'saving' : 'saved';
-    if (failures) kind = 'away';
+    if (failures) kind = isOut ? 'out' : 'away';
     onState({ kind, waiting: typed.length });
   };
   const plan = (ms: number) => {
@@ -70,7 +77,7 @@ export function createKeeper({
     clearTimeout(timer);
     if (!waiting.size || sending.size) return;
     const [{ group }] = waiting.values() as unknown as [Typed];
-    sending = new Map([...waiting].filter(([, typed]) => typed.group === group).slice(0, BATCH));
+    sending = new Map([...waiting].filter(([, typed]) => typed.group === group).slice(0, size));
     for (const key of sending.keys()) waiting.delete(key);
     since = 0;
     tell();
@@ -85,17 +92,24 @@ export function createKeeper({
         { leaving },
       );
       failures = 0;
-      sending = new Map();
-      if (answer.state === 'refused') onRefused(typed, answer.reason);
-      else
-        for (const conflict of answer.conflicts ?? []) {
-          const later = waiting.get(keyOf({ group, ...conflict }));
-          if (later) later.from = conflict.now;
-          else onConflict(group, conflict);
-        }
-    } catch {
+      if (answer.state === 'refused' && typed.length > 1 && OF_ONE.has(answer.reason)) {
+        size = Math.ceil(typed.length / 2);
+        putBack();
+      } else {
+        size = BATCH;
+        sending = new Map();
+        if (answer.state === 'refused') onRefused(typed, answer.reason);
+        else
+          for (const conflict of answer.conflicts ?? []) {
+            const later = waiting.get(keyOf({ group, ...conflict }));
+            if (later) later.from = conflict.now;
+            else onConflict(group, conflict);
+          }
+      }
+    } catch (cause) {
       putBack();
       failures += 1;
+      isOut = cause instanceof PortalAwayError && [401, 403].includes(cause.status);
     }
     tell();
     if (waiting.size) plan(failures ? RETRY_MS[Math.min(failures, RETRY_MS.length) - 1]! : 0);

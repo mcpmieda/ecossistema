@@ -1,9 +1,10 @@
+import './invented-school';
 import { describe, expect, it } from 'vitest';
 import { desksOf, planOf, seatsFor } from '../../src/teachers/home/plans';
 import { SCHOOL_ROOMS } from '../../src/teachers/home/school-rooms';
 import { seated, seatName } from '../../src/teachers/home/seating';
-import { hasStarted, levelIn, meanOf } from '../../src/teachers/home/standing';
-import { CLASSES, type Student } from '../../src/teachers/sample-data';
+import { hasStarted, levelIn, meanOf, standingOf } from '../../src/teachers/home/standing';
+import { classTerm, SCHOOL, type Student } from '../../src/teachers/school';
 
 const ROOMS = Object.keys(SCHOOL_ROOMS).map(Number);
 const students = (count: number): Student[] =>
@@ -13,7 +14,7 @@ const students = (count: number): Student[] =>
     name: `Aluno ${index + 1}`,
     sex: 'M',
     absences: 0,
-    marks: { atividades: null, avaliacao: null, simulado: null },
+    marks: {},
   }));
 
 describe('the eight rooms', () => {
@@ -76,29 +77,58 @@ describe('who sits where', () => {
     expect(seatName(0, desksOf(8))).toBe('1ª carteira da 5ª fila');
     expect(seatName(desksOf(8).across * 2 - 1, desksOf(8))).toBe('2ª carteira da fila da porta');
   });
-  it('fits every invented class in its room', () => {
-    for (const { room, students: all } of CLASSES)
-      expect(all.length).toBeLessThan(desksOf(room).seats);
-  });
 });
 
 describe('one grade by itself', () => {
-  it('is below under 60% of what it is worth, and "Não fez" is zero', () => {
-    expect(levelIn(5.1, 8.5)).toBe('passing');
-    expect(levelIn(5, 8.5)).toBe('below');
-    expect(levelIn('NF', 8.5)).toBe('below');
-    expect(levelIn(0, 8.5)).toBe('below');
-    expect(levelIn(null, 8.5)).toBe('none');
+  const term = classTerm(SCHOOL.terms[0]!, SCHOOL.classes[0]!.parts);
+  const [, prova, simulado] = term.parts;
+
+  it('is below under the minimum of the year, and "Não fez" is zero', () => {
+    const level = (mark: Parameters<typeof levelIn>[0]) => levelIn(mark, prova!, term);
+    expect(level(5.1)).toBe('passing');
+    expect(level(5)).toBe('below');
+    expect(level('NF')).toBe('below');
+    expect(level(0)).toBe('below');
+    expect(level(null)).toBe('none');
+    expect(levelIn(3, { ...prova!, max: null }, term)).toBe('none');
   });
   it('averages only whoever has one', () => {
     const [a, b, c] = students(3) as [Student, Student, Student];
     const graded = [
-      { ...a, marks: { ...a.marks, avaliacao: 8 } },
-      { ...b, marks: { ...b.marks, avaliacao: 'NF' as const } },
+      { ...a, marks: { [prova!.id]: 8 } },
+      { ...b, marks: { [prova!.id]: 'NF' as const } },
       c,
     ];
-    expect(meanOf(graded, 'avaliacao')).toBe(4);
-    expect(meanOf(graded, 'simulado')).toBeNull();
-    expect(hasStarted(graded, 'simulado')).toBe(false);
+    expect(meanOf(graded, prova!)).toBe(4);
+    expect(meanOf(graded, simulado!)).toBeNull();
+    expect(hasStarted(graded, simulado!.id)).toBe(false);
+  });
+});
+
+describe('where a student stands in the trimester', () => {
+  const term = classTerm(SCHOOL.terms[0]!, SCHOOL.classes[0]!.parts);
+  const [caderno, prova, simulado] = term.parts.map(({ id }) => id) as [string, string, string];
+  const of = (marks: Student['marks'], more: Partial<Student> = {}) =>
+    standingOf({ ...students(1)[0]!, marks, ...more }, term);
+
+  it('is measured only against what was graded', () => {
+    // 4 + 7 of the 5 + 8,5 there are; 18 of 30 to pass.
+    expect(of({ [caderno]: 4, [prova]: 7 })).toMatchObject({
+      sum: 11,
+      level: 'passing',
+      missing: 7,
+    });
+    expect(of({})).toMatchObject({ sum: null, level: 'none', needsHelp: false });
+  });
+  it('takes the parallel test in the place of the assessments when it is more', () => {
+    const marks = { [caderno]: 4, [prova]: 2, [simulado]: 1 };
+    expect(of(marks).sum).toBe(7);
+    expect(of({ ...marks, [term.parallel!.id]: 10 }).sum).toBe(14);
+    expect(of({ ...marks, [term.parallel!.id]: 2 }).sum).toBe(7);
+  });
+  it('adds what came from the other class, up to what the part is worth', () => {
+    const elsewhere = [{ term: 1 as const, part: 'first' as const, points: 6, worth: 8.5 }];
+    expect(of({ [prova]: 2 }, { elsewhere }).sum).toBe(8);
+    expect(of({ [prova]: 5 }, { elsewhere })).toMatchObject({ sum: 8.5, stopped: ['first'] });
   });
 });

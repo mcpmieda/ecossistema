@@ -202,7 +202,7 @@ const isMark = (value: unknown): value is Mark =>
   value === null || value === 'NF' || (typeof value === 'number' && value >= 0);
 const list = (value: unknown): Record<string, unknown>[] => (Array.isArray(value) ? value : []);
 
-const WISHES = ['projetor', ...RESOURCES.map(({ id }) => id)];
+const WISHES = ['projetor', 'sala', ...RESOURCES.map(({ id }) => id)];
 function bookingIn(said: { o?: unknown; dia?: unknown } | null): Reading['booking'] {
   const wish = oneOf(WISHES, said?.o);
   const day = said?.dia;
@@ -244,11 +244,10 @@ const DAY_WORDS = ['domingo', 'segunda', 'terca', 'quarta', 'quinta', 'sexta', '
 function wished(text: string): Reading['booking'] {
   const said = /(projetor|data ?show)\s*(\d)?|sala de video/u.exec(text);
   if (!said || !/reserv|agend|marc|quero|preciso|separ/u.test(text)) return null;
-  const kind = said[1] ? 'projetor' : 'sala';
   const numbered = RESOURCES.find(
-    (item) => item.kind === kind && (kind === 'sala' || item.name.at(-1) === said[2]),
+    ({ kind, name }) => kind === 'projetor' && name.at(-1) === said[2],
   );
-  const wish = numbered?.id ?? 'projetor';
+  const wish = said[1] ? (numbered?.id ?? 'projetor') : 'sala';
   const named = DAY_WORDS.findIndex((day) => text.includes(day));
   let weekday = named > 0 && named < 6 ? named : null;
   if (/\bamanha\b/u.test(text)) weekday = SCHOOL.today.weekday + 1;

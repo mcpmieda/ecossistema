@@ -109,13 +109,11 @@ export type BookingsState = ReturnType<typeof useBookings>;
  * or, of the projectors, the first nobody has. Without a lesson ahead, `none`; all taken, `taken`. */
 export function placeFor(
   { at }: Pick<BookingsState, 'at'>,
-  /** The id of what is wanted, or any projector. */
+  /** The id of what is wanted, or any of a kind. */
   wish: string,
   { group, weekday, now }: { group: string; weekday: number | null; now: number },
 ): (Coming & { resource: string }) | 'none' | 'taken' {
-  const wanted = RESOURCES.filter(({ id, kind }) =>
-    wish === 'projetor' ? kind === wish : id === wish,
-  );
+  const wanted = RESOURCES.filter(({ id, kind }) => wish === kind || wish === id);
   const ahead = comingLessons(now).filter(
     ({ lesson }) => lesson.group.id === group && (weekday === null || lesson.weekday === weekday),
   );

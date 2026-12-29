@@ -149,9 +149,11 @@ async function avatarReaderV1(
   env: RuntimeEnv,
   traceId: string,
 ): Promise<AvatarReaderV1> {
+  const context = await verifiedPagesContextV1(request, env, false, traceId, PHOTO_VIEW_AREAS_V1);
+  if (typeof context !== 'string') return context;
   const session = await readSession(request, env);
-  if (session?.roles.includes('PROFESSOR') !== true || session.roles.includes('ADMINISTRADOR'))
-    return requirePagesContextV1(request, env, false, traceId, PHOTO_VIEW_AREAS_V1);
+  if (context === 'unauthenticated' || !session) throw new AccessDenied(401);
+  if (!session.roles.includes('PROFESSOR')) throw new AccessDenied(403);
   const { oid, name } = session;
   return { actorId: oid, tenantId: env.TENANT_ID, teacher: { oid, name, admin: false } };
 }

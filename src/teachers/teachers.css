@@ -880,12 +880,16 @@ body {
 .tp-saving[data-kind='saving'] svg {
   animation: tp-turn 0.9s linear infinite;
 }
-.tp-saving[data-kind='away'] {
+.tp-saving:is([data-kind='away'], [data-kind='out']) {
   padding: 3px 10px;
   border-radius: 99px;
   background: #ffe1a8;
   color: #5b3b00;
   opacity: 1;
+}
+.tp-saving button {
+  font-weight: 700;
+  text-decoration: underline;
 }
 @keyframes tp-turn {
   to {
