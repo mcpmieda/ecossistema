@@ -7,8 +7,14 @@ import { subjectName } from '../subjects';
 import { landingIn, SCHOOL_MODEL, SCHOOL_ROOMS, type Floor } from './school-rooms';
 import type { Plan, Point } from './plans';
 import { projection, SCREEN_WIDTH } from './room';
-import { mountSchool, type Picture, type SchoolScene, type Sign } from './school-scene';
+import { theSchool, type Picture, type SchoolScene, type Sign } from './school-scene';
 import './school-map.css';
+
+/** Has the school made, and the pictures of these rooms at hand, before anybody asks for them. */
+export const prepareSchool = async (plans: readonly Plan[]) => {
+  const school = await theSchool(SCHOOL_MODEL);
+  for (const plan of plans) await school.bring(plan);
+};
 
 export type Flying = { way: 'in' | 'out'; plan: Plan; phone: boolean };
 const SHIFTS = { matutino: 'manhã', vespertino: 'tarde' } as const;
@@ -96,9 +102,12 @@ function putSigns(
 /** The room's students and the words on its screen, which are the page's own, go with the room from
  * the moment the flight leaves, each in its place. */
 function goingAlong(
-  box: DOMRect,
+  picture: Element,
+  canvas: HTMLCanvasElement,
   plan: Plan,
-): Pick<Picture, 'places' | 'follow'> & { leave: () => void } {
+): Picture & { leave: () => void } {
+  /** The page may be drawn smaller than it is measured (`zoom`): everything here is in its own px. */
+  const own = canvas.clientWidth / canvas.getBoundingClientRect().width;
   const students = [...document.querySelectorAll<HTMLElement>('.tr-students li')];
   const places = students.map(({ style }): Point => [
     Number.parseFloat(style.left),
@@ -107,13 +116,18 @@ function goingAlong(
   const screen = document.querySelector<HTMLElement>('.tr-screen');
   const still = screen?.style.transform ?? '';
   const high = Math.round(SCREEN_WIDTH * plan.screenRatio);
-  const inFrame = ({ x, y }: { x: number; y: number }): Point => [
-    ((x - box.left) / box.width) * SCREEN_WIDTH,
-    ((y - box.top) / box.width) * SCREEN_WIDTH,
-  ];
   return {
+    plan,
     places,
-    follow: (seats, corners) => {
+    box: () => {
+      const { left, top, width, height } = picture.getBoundingClientRect();
+      return new DOMRect(left * own, top * own, width * own, height * own);
+    },
+    follow: (box, seats, corners) => {
+      const inFrame = ({ x, y }: { x: number; y: number }): Point => [
+        ((x - box.left) / box.width) * SCREEN_WIDTH,
+        ((y - box.top) / box.width) * SCREEN_WIDTH,
+      ];
       students.forEach((student, index) => {
         const [left, top] = places[index]!;
         const { x, y, scale } = seats[index]!;
@@ -141,7 +155,6 @@ export default function SchoolMap({
   current,
   subjects,
   onClass,
-  plans,
   flying,
   risesFrom,
   onFly,
@@ -156,8 +169,7 @@ export default function SchoolMap({
   current?: string;
   subjects?: ReactNode;
   onClass: (id: string) => void;
-  /** The rooms it may fly to, and the one it is flying to or from, already on the page. */
-  plans: readonly Plan[];
+  /** The room it is flying to or from, already on the page. */
   flying: Flying | null;
   /** A room with no flight of its own, to rise from. */
   risesFrom?: number;
@@ -172,9 +184,11 @@ export default function SchoolMap({
   const [floor, setFloor] = useState<Floor>('cima');
   const [lit, setLit] = useState<number | null>(null);
   const [state, setState] = useState<'coming' | 'ready' | 'failed'>('coming');
+  /** It opened with a flight, and is not brought to sight once more after it. */
+  const [flew] = useState(flying !== null);
   /** Until it is turned for the first time, how to is said. */
   const [turned, setTurned] = useState(false);
-  const canvas = useRef<HTMLCanvasElement>(null);
+  const section = useRef<HTMLElement>(null);
   const foot = useRef<HTMLDivElement>(null);
   const scene = useRef<SchoolScene>(null);
   const signs = useRef(new Map<number, HTMLElement>());
@@ -185,7 +199,9 @@ export default function SchoolMap({
     if (group.room !== undefined) here.set(group.room, [...(here.get(group.room) ?? []), group]);
   const pick = (group: SchoolClass | undefined) => {
     if (!group || flying) return;
-    if (!onFly(group)) scene.current?.enter(group.room!, () => onClass(group.id));
+    if (onFly(group)) return;
+    if (scene.current) scene.current.enter(group.room!, () => onClass(group.id));
+    else onClass(group.id);
   };
   /** A touch on the room itself, which has two classes, is for the one of the shift in sight. */
   const pickRoom = (room: number) => {
@@ -199,37 +215,45 @@ export default function SchoolMap({
   leaving.current = flying?.way === 'out' && !flying.phone;
 
   useEffect(() => {
-    const gone = new AbortController();
-    mountSchool(canvas.current!, SCHOOL_MODEL, plans, risesFrom, gone.signal, {
-      // On a tall screen the school goes under the page's name, and on a wide one it leaves room for a sign.
-      taken: () => ({
-        over:
-          Number.parseFloat(getComputedStyle(canvas.current!).getPropertyValue('--bars')) -
-          // The room's own bar, on a computer, goes when the school is reached.
-          (leaving.current
-            ? (document.querySelector<HTMLElement>('.tp-where')?.offsetHeight ?? 0)
-            : 0) +
-          (matchMedia('(max-width: 759px)').matches ? 92 : 34),
-        under: foot.current?.offsetHeight ?? 0,
-      }),
-      onHover: setLit,
-      onPick: (room) => latest.current(room),
-      onSigns: (found) =>
-        putSigns(found, signs.current, poles.current, {
-          wide: canvas.current!.clientWidth,
-          low: canvas.current!.clientHeight - (foot.current?.offsetHeight ?? 0),
-        }),
-    }).then(
-      (mounted) => {
-        if (gone.signal.aborted) return mounted.dispose();
-        scene.current = mounted;
+    let leave: (() => void) | undefined;
+    let isGone = false;
+    theSchool(SCHOOL_MODEL).then(
+      (school) => {
+        if (isGone) return;
+        const { canvas } = school;
+        canvas.ariaHidden = 'true';
+        section.current!.prepend(canvas);
+        scene.current = school;
+        leave = school.appear(
+          {
+            // On a tall screen the school goes under the page's name, and on a wide one it leaves room for a sign.
+            taken: () => ({
+              over:
+                Number.parseFloat(getComputedStyle(canvas).getPropertyValue('--bars')) -
+                // The room's own bar, on a computer, goes when the school is reached.
+                (leaving.current
+                  ? (document.querySelector<HTMLElement>('.tp-where')?.offsetHeight ?? 0)
+                  : 0) +
+                (matchMedia('(max-width: 759px)').matches ? 92 : 34),
+              under: foot.current?.offsetHeight ?? 0,
+            }),
+            onHover: setLit,
+            onPick: (room) => latest.current(room),
+            onSigns: (found) =>
+              putSigns(found, signs.current, poles.current, {
+                wide: canvas.clientWidth,
+                low: canvas.clientHeight - (foot.current?.offsetHeight ?? 0),
+              }),
+          },
+          risesFrom,
+        );
         setState('ready');
       },
-      () => gone.signal.aborted || setState('failed'),
+      () => isGone || setState('failed'),
     );
     return () => {
-      gone.abort();
-      scene.current?.dispose();
+      isGone = true;
+      leave?.();
       scene.current = null;
     };
   }, []);
@@ -238,31 +262,28 @@ export default function SchoolMap({
   useEffect(() => {
     if (!flying || state === 'coming') return;
     const { way, plan, phone } = flying;
-    // The page under it takes a moment to be measured: its bar grows with the classes.
-    const wait = window.setTimeout(
-      () => {
-        const picture = document.querySelector('.tr-picture');
-        if (!picture || !scene.current) return told.current.onLanded();
-        const box = picture.getBoundingClientRect();
-        const { places, follow, leave } = goingAlong(box, plan);
-        void scene.current.fly(
-          way,
-          plan.room,
-          landingIn(plan.room, phone),
-          { box, plan, places, follow },
-          {
-            begun: () => told.current.onTakeOff(),
-            done: () => {
-              // Gone up, they go with their page, where they are.
-              if (way === 'in') leave();
-              told.current.onLanded();
-            },
-          },
-        );
-      },
-      way === 'in' ? 90 : 0,
-    );
-    return () => clearTimeout(wait);
+    let frame = 0;
+    const leaves = (asked = performance.now()) => {
+      const picture = document.querySelector('.tr-picture');
+      const school = scene.current;
+      // The room's page comes right after the flight is asked for.
+      if (school && !picture && performance.now() - asked < 1000) {
+        frame = requestAnimationFrame(() => leaves(asked));
+        return;
+      }
+      if (!school || !picture) return told.current.onLanded();
+      const along = goingAlong(picture, school.canvas, plan);
+      void school.fly(way, plan.room, landingIn(plan.room, phone), along, {
+        begun: () => told.current.onTakeOff(),
+        done: () => {
+          // Gone up, they go with their page, where they are.
+          if (way === 'in') along.leave();
+          told.current.onLanded();
+        },
+      });
+    };
+    leaves();
+    return () => cancelAnimationFrame(frame);
   }, [flying, state]);
   const rooms = [...here.keys()].join();
   const openRoom = open.room;
@@ -274,18 +295,16 @@ export default function SchoolMap({
 
   return (
     <section
+      ref={section}
       className="sm"
       aria-label="Turmas na escola"
       data-state={state}
-      data-flying={flying !== null}
+      data-room={lit !== null}
+      data-flying={flying?.way}
+      data-flew={flew}
       inert={flying !== null}
+      onPointerDown={({ target }) => target instanceof HTMLCanvasElement && setTurned(true)}
     >
-      <canvas
-        ref={canvas}
-        data-room={lit !== null}
-        aria-hidden="true"
-        onPointerDown={() => setTurned(true)}
-      />
       <h1 className="tr-letters">Turmas</h1>
       <div className="sm-view">
         <svg aria-hidden="true">

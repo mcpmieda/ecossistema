@@ -11,8 +11,6 @@ import {
   X,
 } from 'lucide-react';
 import {
-  lazy,
-  Suspense,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -76,7 +74,6 @@ import { Recoveries } from './recoveries';
 import { Saving } from './saving';
 import { StuckGrades } from './stuck';
 import type { Flying } from './school-map';
-import { SCHOOL_ROOMS } from './school-rooms';
 import { useSeating, type Seating } from './seating';
 import { SeatingMap } from './seating-map';
 import { isTeachers, Sheet } from './sheet';
@@ -88,8 +85,41 @@ import { useWayOut } from './way-out';
 import { nextLesson, Week, type Deadline } from './week';
 import './home.css';
 
-/** The 3D comes only when it is opened. */
-const SchoolMap = lazy(() => import('./school-map'));
+/** The 3D comes by itself while nobody is waiting for anything, or when it is opened. */
+let SchoolMapHere: SchoolMap | undefined;
+const bringSchool = async () => {
+  const school = await import('./school-map');
+  SchoolMapHere = school.default;
+  return school;
+};
+type SchoolMap = Awaited<ReturnType<typeof bringSchool>>['default'];
+/** Drawn at once when it is there: React's own waiting would hold it back a moment more. */
+function useSchoolMap(isAsked: boolean): SchoolMap | undefined {
+  const [found, setFound] = useState<SchoolMap>();
+  const known = found ?? SchoolMapHere;
+  useEffect(() => {
+    if (isAsked && !known)
+      bringSchool().then(
+        (school) => setFound(() => school.default),
+        () => setFound(() => NoSchool),
+      );
+  }, [isAsked]);
+  return known;
+}
+/** Its files did not come. A flight is over before it begins, and the classes are on the bar. */
+const NoSchool: SchoolMap = ({ flying, onLanded, onClose }) => {
+  useEffect(() => void (flying && onLanded()), [flying]);
+  return (
+    <p className="tp-alert" role="alert">
+      A escola não abriu. Confira a internet e atualize a página.
+      <Button isIconOnly size="sm" variant="ghost" aria-label="Fechar a escola" onPress={onClose}>
+        <X size={16} />
+      </Button>
+    </p>
+  );
+};
+/** A pause this long and nothing else to do: time to have the school ready. */
+const PAUSE_MS = 1500;
 
 const TABS = [
   ['hoje', 'Hoje', House],
@@ -144,9 +174,6 @@ const PHONE = matchMedia('(max-width: 759px)');
 /** Back on the page after this long, the school is read again: this same teacher may have typed on
  * another device, and the teacher of another class for who came from it. */
 const AGAIN_MS = 60_000;
-/** The pictures of the rooms the camera can fly to. */
-const landingPlans = (phone: boolean) =>
-  Object.keys(SCHOOL_ROOMS).map((room) => planOf(Number(room), phone ? 'phone' : 'door'));
 const usePhone = () =>
   useSyncExternalStore(
     (changed) => {
@@ -865,6 +892,24 @@ export function HomePortal({
     room === undefined || (!phone && ROOM_VIEW !== 'door')
       ? null
       : { plan: planOf(room, phone ? 'phone' : 'door'), phone };
+  const isSchoolOpen = tab === 'escola' || (flying !== null && tab === 'sala');
+  const SchoolMap = useSchoolMap(isSchoolOpen);
+  /** Where it may fly from here: to every room of the classes or, from one of them, out of it. */
+  const landings = tab === 'escola' ? classes.map(landingOf) : [landingOf(group)];
+  useEffect(() => {
+    if ((tab !== 'hoje' && tab !== 'sala' && tab !== 'escola') || flying) return;
+    // Whoever asked the browser to spend little gets it when it is asked for.
+    if ((navigator as { connection?: { saveData?: boolean } }).connection?.saveData) return;
+    const plans = landings.flatMap((landing) => (landing ? [landing.plan] : []));
+    const prepare = () =>
+      void bringSchool()
+        .then(({ prepareSchool }) => prepareSchool(plans))
+        .catch(() => undefined);
+    // With the school open, the next thing is to go into one of its rooms.
+    const pause = tab === 'escola' ? 0 : PAUSE_MS;
+    const timer = setTimeout(() => (window.requestIdleCallback ?? setTimeout)(prepare), pause);
+    return () => clearTimeout(timer);
+  }, [tab, classId, phone, flying]);
   const openSchool = () => {
     if (flying) return;
     cameFrom.current = tab === 'hoje' ? 'sala' : tab;
@@ -1039,44 +1084,42 @@ export function HomePortal({
   });
   /** Over the page of the room it lands on, until the room is in sight. */
   const school =
-    tab === 'escola' || (flying && tab === 'sala') ? (
-      <Suspense fallback={null}>
-        <SchoolMap
-          key={group.subject}
-          classes={classes}
-          open={group}
-          current={current}
-          subjects={subjectChoices}
-          onClass={(id) => {
-            pickClass(id);
-            go(cameFrom.current);
-          }}
-          plans={landingPlans(phone)}
-          flying={flying}
-          risesFrom={risesFrom}
-          onFly={(to) => {
-            const landing = cameFrom.current === 'sala' ? landingOf(to) : null;
-            if (!landing) return false;
-            pickClass(to.id);
-            setLens('todos');
-            setFlownTo(to.id);
-            setFlying({ way: 'in', ...landing });
-            setFlight('in');
-            go('sala');
-            return true;
-          }}
-          onTakeOff={() => setFlight('out')}
-          onLanded={() => {
-            if (flying?.way === 'out') return go('escola');
-            setFlight('down');
-            setTimeout(() => {
-              setFlying(null);
-              setFlight(null);
-            }, 300);
-          }}
-          onClose={() => (history.length > 1 ? history.back() : go('sala'))}
-        />
-      </Suspense>
+    SchoolMap && isSchoolOpen ? (
+      <SchoolMap
+        key={group.subject}
+        classes={classes}
+        open={group}
+        current={current}
+        subjects={subjectChoices}
+        onClass={(id) => {
+          pickClass(id);
+          go(cameFrom.current);
+        }}
+        flying={flying}
+        risesFrom={risesFrom}
+        onFly={(to) => {
+          const landing = cameFrom.current === 'sala' ? landingOf(to) : null;
+          if (!landing) return false;
+          pickClass(to.id);
+          setLens('todos');
+          setFlownTo(to.id);
+          setFlying({ way: 'in', ...landing });
+          setFlight('in');
+          // The signs start to leave before the room's page is drawn, which takes a phone a moment.
+          requestAnimationFrame(() => setTimeout(() => go('sala')));
+          return true;
+        }}
+        onTakeOff={() => setFlight('out')}
+        onLanded={() => {
+          if (flying?.way === 'out') return go('escola');
+          setFlight('down');
+          setTimeout(() => {
+            setFlying(null);
+            setFlight(null);
+          }, 250);
+        }}
+        onClose={() => (history.length > 1 ? history.back() : go('sala'))}
+      />
     ) : null;
   return (
     <Answers value={saving}>

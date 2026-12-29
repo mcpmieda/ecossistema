@@ -18,12 +18,26 @@
   width: 100%;
   height: 100%;
   cursor: grab;
-  opacity: 0;
   touch-action: none;
-  transition: opacity 0.6s;
 }
-.sm[data-state='ready'] > canvas {
-  opacity: 1;
+.sm[data-flew='false'] > canvas {
+  animation: tr-appear 0.4s both;
+}
+/* The words and the buttons come once the school is there, and leave as it flies. */
+.sm > :not(canvas) {
+  animation: tr-appear 0.35s both;
+}
+.sm[data-flying='in'] > :not(canvas) {
+  animation: sm-leave 0.25s both;
+}
+.sm[data-flying='out'] > :not(canvas) {
+  animation: none;
+  opacity: 0;
+}
+@keyframes sm-leave {
+  to {
+    opacity: 0;
+  }
 }
 /* The signs measure from the canvas's own corner. */
 .sm-view {
@@ -31,7 +45,7 @@
   inset: 0;
   pointer-events: none;
 }
-.sm > canvas[data-room='true'] {
+.sm[data-room='true'] > canvas {
   cursor: pointer;
 }
 .sm > canvas[data-held='true'] {
@@ -171,6 +185,10 @@
   font-size: 13px;
   pointer-events: none;
 }
+/* Only if it takes long: it is ready before it is asked for. */
+.sm-view > p[role='status'] {
+  animation: tr-appear 0.3s 0.5s both;
+}
 /* Said once, and gone by itself. */
 .sm-view > .sm-hint {
   animation: sm-hint 7s 1.6s ease both;
@@ -228,17 +246,20 @@
 /* A room's page is over the school during the flight to it or from it: the students and the screen go
  * with the room, and the words and the panel come and go at the room's end. Its picture only shows
  * there too, when the school is the same as it is. */
-.sm > :not(canvas) {
-  transition: opacity 0.3s;
-}
-.sm[data-flying='true'] > :not(canvas) {
+.tr:not([data-flight]) .sm[data-flying] > canvas {
   opacity: 0;
 }
-.sm[data-flying='true'] > canvas {
-  transition: none;
+/* The bar grows with the classes of a room's page, and is short over the school. */
+.tr[data-flight='in'] .th-top::before {
+  animation: th-short 0.35s reverse both;
 }
-.tr:not([data-flight]) .sm[data-flying='true'] > canvas {
-  opacity: 0;
+.tr[data-flight='out'] .th-top::before {
+  animation: th-short 0.35s both;
+}
+@keyframes th-short {
+  to {
+    clip-path: inset(0 0 calc(100% - 50px));
+  }
 }
 /* Nothing on the page of a room that was flown to makes its entrance again. */
 .tr[data-flown='true']
@@ -249,32 +270,66 @@
   position: relative;
   z-index: 6;
 }
-.tr[data-flight] .tr-hero :is(.tr-picture:not(.tr-dark), .tr-school) {
+/* The room's picture and the same room in the school pass softly from one to the other. */
+.tr[data-flight] .tr-hero .tr-picture:not(.tr-dark) {
   opacity: 0;
+  transition: opacity 0.15s;
+}
+.tr[data-flight='in'] .tr-hero .tr-picture:not(.tr-dark) {
   transition: none;
 }
-/* In one and the same frame: by then the two are alike. */
-.tr[data-flight='down'] .tr-hero :is(.tr-picture:not(.tr-dark), .tr-school) {
+.tr[data-flight='down'] .tr-hero .tr-picture:not(.tr-dark) {
   opacity: 1;
 }
-.tr[data-flight='down'] .sm > canvas {
+/* The school round it is seen through: it is there with the flight's own, or without it. */
+.tr[data-flight] .tr-hero .tr-school {
   opacity: 0;
+  transition: none;
 }
 /* Drawn once each and only moved: painted again at every step, the flight fell to half its pace. */
 .tr[data-flight] .tr-students li {
   will-change: transform;
 }
+/* Everybody stays still, as they are, and is only there near the room (`NEAR`). */
+.tr[data-flight] .tr-figure * {
+  animation-play-state: paused;
+}
 .tr[data-flight='in'] :is(.tr-students, .tr-frame) {
-  animation: tr-appear 0.45s both;
+  animation: tr-appear 0.4s 0.6s both;
 }
 .tr[data-flight='in'] :is(.tr-hero .tr-letters, .tr-about, .tr-lenses, .tr-side, .tr-foot) {
-  animation: tr-appear 0.7s 1.15s both;
+  animation: tr-appear 0.45s 0.8s both;
+}
+.tr[data-flight='in'] .tp-where {
+  animation: tr-appear 0.35s both;
 }
 .tr[data-flight='out'] :is(.tr-students, .tr-frame) {
-  animation: tr-appear 0.45s 1.5s reverse both;
+  animation: tr-appear 0.35s 0.3s reverse both;
 }
-.tr[data-flight='out'] :is(.tr-hero .tr-letters, .tr-about, .tr-lenses, .tr-side, .tr-foot) {
-  animation: tr-appear 0.35s reverse both;
+.tr[data-flight='out']
+  :is(.tr-hero .tr-letters, .tr-about, .tr-lenses, .tr-side, .tr-foot, .tp-where) {
+  animation: tr-appear 0.3s reverse both;
+}
+
+/* A device without 3D: the signs themselves are the way in. */
+.sm[data-state='failed'] .sm-view {
+  display: grid;
+  place-content: center;
+}
+.sm[data-state='failed'] .sm-view > ul {
+  position: static;
+  display: flex;
+  max-width: 560px;
+  flex-wrap: wrap;
+  justify-content: center;
+  padding: 0 16px;
+  gap: 12px;
+}
+.sm[data-state='failed'] .sm-view li {
+  position: static;
+}
+.sm[data-state='failed'] :is(.sm-view > svg, .tr-lenses) {
+  display: none;
 }
 
 /* With room to spare they share the school's foot. */
