@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps } from 'react';
 import {
   Alert,
   Button,
@@ -99,7 +99,11 @@ export function AccountsSettingV1() {
   const panel = useWindowV1<string>();
   const form = useWindowV1<{ account: AccountViewV1 | null; key: number }>();
   const confirm = useWindowV1<{ ask: AccountAskV1; account: AccountViewV1; key: number }>();
-  const password = useWindowV1<{ saved: AccountSavedV1; value: string }>();
+  // The password just given: forgotten as soon as its window closes.
+  const [given, setGiven] = useState<Omit<
+    ComponentProps<typeof ProvisionalPasswordV1>,
+    'onClose'
+  > | null>(null);
 
   const load = useCallback(async (signal?: AbortSignal) => {
     try {
@@ -199,11 +203,8 @@ export function AccountsSettingV1() {
     try {
       if (ask === 'disable') await setEnabled(account, false);
       if (ask === 'reset-password') {
-        const answer = await requestAccountsV1({ operation: ask, accountId });
-        password.open({
-          saved: { account, password: null, notLeft: [], licenceRefused: false },
-          value: answer.password,
-        });
+        const { password } = await requestAccountsV1({ operation: ask, accountId });
+        setGiven({ account, password, licenceRefused: false });
         changed(null);
       }
       if (ask === 'end-sessions') {
@@ -246,17 +247,17 @@ export function AccountsSettingV1() {
     }
   }
 
-  function saved(result: AccountSavedV1) {
+  function saved({ account, password, notLeft, licenceRefused }: AccountSavedV1) {
     form.close();
-    put(result.account);
-    if (result.password) {
-      password.open({ saved: result, value: result.password });
+    put(account);
+    if (password) {
+      setGiven({ account, password, licenceRefused });
       changed(null);
       return;
     }
     const missed = [
-      ...result.notLeft.map((group) => `continua no grupo ${group}`),
-      ...(result.licenceRefused ? ['a Microsoft não deu a licença'] : []),
+      ...notLeft.map((group) => `continua no grupo ${group}`),
+      ...(licenceRefused ? ['a Microsoft não deu a licença'] : []),
     ];
     changed(
       missed.length === 0
@@ -377,16 +378,7 @@ export function AccountsSettingV1() {
           onSaved={saved}
         />
       ) : null}
-      {password.shown ? (
-        <ProvisionalPasswordV1
-          key={password.shown.value}
-          account={password.shown.saved.account}
-          password={password.shown.value}
-          licenceRefused={password.shown.saved.licenceRefused}
-          isOpen={password.isOpen}
-          onClose={password.close}
-        />
-      ) : null}
+      {given ? <ProvisionalPasswordV1 {...given} onClose={() => setGiven(null)} /> : null}
     </Card>
   );
 }

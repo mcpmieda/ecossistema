@@ -19,8 +19,8 @@ export type EntraAccountV1 = {
   enabled: boolean;
   licensed: boolean;
 };
-/** Where an account belongs: its groups (ids in lower case) and whether it holds a directory role. */
-export type AccountPlacesV1 = { groups: ReadonlySet<string>; admin: boolean };
+/** What an account belongs to (ids in lower case), and whether any of it is a directory role. */
+export type AccountPlacesV1 = { ids: ReadonlySet<string>; admin: boolean };
 export type EntraMethodV1 = AccountMethodV1 & { id: string };
 export type NewAccountV1 = {
   name: string;
@@ -117,7 +117,7 @@ const PLACES_OF_A_PERSON_V1: readonly (string | undefined)[] = [
 /** Without a permission on roles they come with their type and id only, which is enough here. What
  * Entra does not call a group or an administrative unit is taken for a role. */
 const placesFromGraphV1 = (items: readonly GraphPlaceV1[]): AccountPlacesV1 => ({
-  groups: new Set(items.map(({ id }) => id.toLowerCase())),
+  ids: new Set(items.map(({ id }) => id.toLowerCase())),
   admin: items.some((item) => !PLACES_OF_A_PERSON_V1.includes(item['@odata.type'])),
 });
 /** Transitive, so a role held through a group counts. */

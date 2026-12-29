@@ -286,19 +286,17 @@ export function ProvisionalPasswordV1({
   account,
   password,
   licenceRefused,
-  isOpen,
   onClose,
 }: Readonly<{
   account: AccountViewV1;
   password: string;
   licenceRefused: boolean;
-  isOpen: boolean;
   onClose: () => void;
 }>) {
   const [copied, setCopied] = useState(false);
   return (
     <Modal.Backdrop
-      isOpen={isOpen}
+      isOpen
       isDismissable={false}
       onOpenChange={(open) => (open ? undefined : onClose())}
     >

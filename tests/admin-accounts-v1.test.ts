@@ -74,7 +74,7 @@ function fakeGraph() {
     ].map((item) => [item.id, item]),
   );
   const deleted = new Map<string, UserV1 & { deletedDateTime: string }>();
-  const members = new Map([
+  const members = new Map<string, Set<string>>([
     [SECRETARIA, new Set([ACTOR, OTHER])],
     [TEACHERS, new Set([TEACHER])],
   ]);

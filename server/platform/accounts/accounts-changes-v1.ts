@@ -45,7 +45,7 @@ export function accountViewV1(
     ...account,
     locked: places.admin ? 'admin' : own,
     titleGroups: rules
-      .filter((rule) => rule.cargoKey === titleKey && places.groups.has(rule.groupId))
+      .filter((rule) => rule.cargoKey === titleKey && places.ids.has(rule.groupId))
       .map((rule) => ({
         id: rule.groupId,
         name: rule.groupName ?? (sameIdV1(rule.groupId, env.GROUP_ADMIN_ID) ? 'Secretaria' : '—'),
@@ -177,7 +177,7 @@ export async function createAccountV1(
     contractVersion: 1,
     state: 'ok',
     operation: 'create',
-    account: accountViewV1(context, account, { groups: new Set(), admin: false }, rules),
+    account: accountViewV1(context, account, { ids: new Set(), admin: false }, rules),
     password,
   };
 }
@@ -232,10 +232,9 @@ export async function editAccountV1(
   const rules = await titleRulesV1(env);
   if (newKey !== oldKey) confirmAdminV1(context, rules, newKey, input.confirmAdmin);
   // Only out of what the old title gave and the new one does not: the flow would put them back.
-  const leaving = input.leaveGroups.every(
-    (id) => newKey !== oldKey && leadsToV1(rules, oldKey, id) && !leadsToV1(rules, newKey, id),
-  );
-  if (!leaving) throw new AccountsRefusalV1('invalid-request', 400);
+  const mayLeave = (id: string) =>
+    newKey !== oldKey && leadsToV1(rules, oldKey, id) && !leadsToV1(rules, newKey, id);
+  if (!input.leaveGroups.every(mayLeave)) throw new AccountsRefusalV1('invalid-request', 400);
   if (input.leaveGroups.some((id) => sameIdV1(id, env.GROUP_ADMIN_ID)))
     await keepSecretariaV1(context, account.id);
 
@@ -250,38 +249,36 @@ export async function editAccountV1(
     ...(jobTitle === account.jobTitle ? {} : { jobTitle }),
     ...(changed.department === account.department ? {} : { department: changed.department }),
   };
-  const groups = new Set(places.groups);
-  const notLeft = await recordedV1(
-    context,
-    {
-      action: 'edit',
-      account,
-      detail:
-        newKey === oldKey
-          ? null
-          : `${account.jobTitle ?? 'sem cargo'} → ${jobTitle ?? 'sem cargo'}`,
-    },
-    async () => {
-      if (Object.keys(fields).length > 0) await graph.update(account.id, fields);
-      if (input.licence) changed.licensed = await licensedV1(context, account.id, input.licence);
-      // After the new title is there: before it, the flow would put the person back.
-      const kept: string[] = [];
-      for (const groupId of input.leaveGroups)
-        try {
-          await removeMemberV1(context.groups, { groupId, personId: account.id });
-          groups.delete(groupId);
-        } catch {
-          kept.push(rules.find((rule) => sameIdV1(rule.groupId, groupId))?.groupName ?? groupId);
-        }
-      return kept;
-    },
-    (kept) => kept.length > 0 || (input.licence !== null && !changed.licensed),
-  );
+  const ids = new Set(places.ids);
+  const save = async () => {
+    if (Object.keys(fields).length > 0) await graph.update(account.id, fields);
+    if (input.licence) changed.licensed = await licensedV1(context, account.id, input.licence);
+    // After the new title is there: before it, the flow would put the person back.
+    const kept: string[] = [];
+    for (const groupId of input.leaveGroups)
+      try {
+        await removeMemberV1(context.groups, { groupId, personId: account.id });
+        ids.delete(groupId);
+      } catch {
+        kept.push(rules.find((rule) => sameIdV1(rule.groupId, groupId))?.groupName ?? groupId);
+      }
+    return kept;
+  };
+  const titles = [account.jobTitle, jobTitle].map((title) => title ?? 'sem cargo').join(' → ');
+  const same = Object.keys(fields).length === 0 && !input.licence && !input.leaveGroups.length;
+  const notLeft = same
+    ? []
+    : await recordedV1(
+        context,
+        { action: 'edit', account, detail: newKey === oldKey ? null : titles },
+        save,
+        (kept) => kept.length > 0 || (input.licence !== null && !changed.licensed),
+      );
   return {
     contractVersion: 1,
     state: 'ok',
     operation: 'edit',
-    account: accountViewV1(context, changed, { groups, admin: false }, rules),
+    account: accountViewV1(context, changed, { ids, admin: false }, rules),
     notLeft,
   };
 }
