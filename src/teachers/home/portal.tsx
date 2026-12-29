@@ -58,7 +58,7 @@ import { Finder } from './finder';
 import { ClassPanel, StudentPanel, type SetMark } from './panels';
 import { planOf, ROOM_VIEW } from './plans';
 import type { Flying } from './school-map';
-import { SCHOOL_MODEL, SCHOOL_ROOMS } from './school-rooms';
+import { SCHOOL_ROOMS } from './school-rooms';
 import { useSeating, type Seating } from './seating';
 import { SeatingMap } from './seating-map';
 import { Sheet } from './sheet';
@@ -139,7 +139,7 @@ const go = (tab: Tab | '') => {
 const tabNow = (): Tab | null => {
   const hash = location.hash.slice(1);
   if (!hash) return null;
-  if (hash === 'escola' && SCHOOL_MODEL) return hash;
+  if (hash === 'escola') return hash;
   return TABS.find(([id]) => id === hash)?.[0] ?? 'hoje';
 };
 const lessonAt = (now: number) => {
@@ -713,7 +713,7 @@ export function HomePortal({ now }: Readonly<{ now: number }>) {
     setRisesFrom(tab === 'sala' ? group.room : undefined);
     go('escola');
   };
-  const schoolButton = SCHOOL_MODEL ? (
+  const schoolButton = (
     <Button
       size="sm"
       className="sm-open"
@@ -725,7 +725,7 @@ export function HomePortal({ now }: Readonly<{ now: number }>) {
       <School size={16} aria-hidden="true" />
       {everyClass ? 'Na escola' : null}
     </Button>
-  ) : null;
+  );
 
   const shared = {
     group,
@@ -829,7 +829,7 @@ export function HomePortal({ now }: Readonly<{ now: number }>) {
   });
   /** Over the page of the room it lands on, until the room is in sight. */
   const school =
-    SCHOOL_MODEL && (tab === 'escola' || (flying && tab === 'sala')) ? (
+    tab === 'escola' || (flying && tab === 'sala') ? (
       <Suspense fallback={null}>
         <SchoolMap
           key={group.subject}

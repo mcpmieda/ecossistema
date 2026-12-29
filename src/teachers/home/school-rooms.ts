@@ -14,15 +14,8 @@ type Room = {
   outside?: Ground;
 };
 
-/** The provisional model of the open school. It is only on the computer that draws the portal until
- * the definitive one arrives; without it the portal offers no map. */
-export const SCHOOL_MODEL: string | undefined = Object.values(
-  import.meta.glob<string>('./assets/escola-aberta.glb', {
-    eager: true,
-    query: '?url',
-    import: 'default',
-  }),
-)[0];
+/** The model of the open school. */
+export { default as SCHOOL_MODEL } from './assets/escola-aberta.glb?url';
 
 /** The school's eight rooms, from the measures the model was made with. */
 export const SCHOOL_ROOMS: Readonly<Record<number, Room>> = {

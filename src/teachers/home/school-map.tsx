@@ -183,7 +183,7 @@ export default function SchoolMap({
 
   useEffect(() => {
     const gone = new AbortController();
-    mountSchool(canvas.current!, SCHOOL_MODEL!, plans, risesFrom, gone.signal, {
+    mountSchool(canvas.current!, SCHOOL_MODEL, plans, risesFrom, gone.signal, {
       // On a tall screen the school goes under the page's name, and on a wide one it leaves room for a sign.
       taken: () => ({
         over:
