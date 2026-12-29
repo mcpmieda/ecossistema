@@ -16,6 +16,7 @@ export type SealStudentV1 = Readonly<{
 export type LatestSealSourceV1 = {
   payload_json?: unknown;
   year_points?: unknown;
+  year_closed?: unknown;
   class_id?: unknown;
   revision?: unknown;
 };
@@ -44,6 +45,7 @@ export function schoolSealCountV1(
   const source = reader.projectPreparedSourceV2({ academicYear, studentId }, revision, {
     ...payloadV1.parse(latest.payload_json),
     year_points: latest.year_points,
+    year_closed: latest.year_closed,
     account_id: accountId,
     data_version: revision,
   });

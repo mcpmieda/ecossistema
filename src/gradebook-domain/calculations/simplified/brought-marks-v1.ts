@@ -1,64 +1,75 @@
-import type { SimplifiedInstrumentFactV1 } from './resolve-simplified-academic-engine-v1';
+import {
+  BROUGHT_ACTIVITIES_SLOT_V1,
+  type SimplifiedInstrumentFactV1,
+  type SimplifiedInstrumentSlotV1,
+} from './resolve-simplified-academic-engine-v1';
+
+/** `observed`: a blank one the teacher marked as not done. */
+type FactV1 = SimplifiedInstrumentFactV1 & { readonly observed?: boolean };
 
 /**
- * What a student brings from the classes they left in the year, in one trimester of a subject, in
- * thousandths: it adds to what the new class gives, and each part stops at what it is worth (owner
- * decision of 29/12/2026). Null where nothing came.
+ * A trimester of a subject for a student who changed class with the lessons going: what the class
+ * they left has (`brought`: the assessments, and the activities together in their own place) adds to
+ * what the new one gives, and each part stops at what it is worth (owner decision of 29/12/2026).
  */
-export interface BroughtMarksV1 {
-  readonly first: number | null;
-  readonly second: number | null;
-  readonly parallel: number | null;
-  readonly activities: number | null;
-}
-export type BroughtPartV1 = 'first' | 'second' | 'activities';
-
-/** The points of the trimester for a student who brings some, as the calculation takes them. The
- * activities come as one, since those of the other class are not this one's. */
-export function withBroughtMarksV1(
-  instruments: readonly SimplifiedInstrumentFactV1[],
-  brought: BroughtMarksV1,
+export function withBroughtMarksV1<Fact extends FactV1>(
+  own: readonly Fact[],
+  brought: readonly Fact[],
   /** What the activities of the trimester are worth together. */
-  activitiesMaximumMilli: number,
+  qualitativeMilli: number,
 ): {
-  readonly instruments: readonly SimplifiedInstrumentFactV1[];
+  /** The class's own, each assessment with what came to it. */
+  readonly own: readonly Fact[];
+  /** The activities that came, as much of them as still fits; null when none did. */
+  readonly activities: Fact | null;
   /** The parts that went over and stopped. */
-  readonly stopped: readonly BroughtPartV1[];
+  readonly stopped: readonly SimplifiedInstrumentSlotV1[];
 } {
-  const stopped: BroughtPartV1[] = [];
-  const sum = (part: BroughtPartV1, own: number | null, other: number | null, maximum: number) => {
-    if (own === null || other === null) return own ?? other;
-    if (own + other > maximum) stopped.push(part);
-    return Math.min(own + other, maximum);
+  const stopped: SimplifiedInstrumentSlotV1[] = [];
+  const upTo = (slot: SimplifiedInstrumentSlotV1, valueMilli: number, mostMilli: number) => {
+    if (valueMilli > mostMilli) stopped.push(slot);
+    return Math.min(valueMilli, mostMilli);
   };
-  const at = (slot: number) => instruments.find((fact) => fact.slot === slot);
-  const assessment = (slot: 1 | 2, part: 'first' | 'second'): SimplifiedInstrumentFactV1[] => {
-    const own = at(slot);
-    if (!own) return [];
-    const maximum = own.maximumMilli ?? 0;
-    return [{ ...own, valueMilli: sum(part, own.valueMilli, brought[part], maximum) }];
+  const summed = own.map((fact): Fact => {
+    const other = brought.find(({ slot }) => slot === fact.slot);
+    if (!other) return fact;
+    if (other.valueMilli === null) return { ...fact, observed: true };
+    const mine = fact.valueMilli ?? 0;
+    return {
+      ...fact,
+      observed: true,
+      // Only the better of two parallel tests can take the place of the assessments.
+      valueMilli:
+        fact.slot === 3
+          ? Math.max(mine, other.valueMilli)
+          : upTo(fact.slot, mine + other.valueMilli, fact.maximumMilli ?? 0),
+    };
+  });
+  const others = brought.find(({ slot }) => slot === BROUGHT_ACTIVITIES_SLOT_V1);
+  const typed = own.reduce(
+    (sum, { slot, valueMilli }) => sum + (slot >= 11 ? (valueMilli ?? 0) : 0),
+    0,
+  );
+  const activities = others && {
+    ...others,
+    valueMilli:
+      others.valueMilli === null
+        ? null
+        : upTo(BROUGHT_ACTIVITIES_SLOT_V1, others.valueMilli, qualitativeMilli - typed),
   };
-  const parallels = [at(3)?.valueMilli ?? null, brought.parallel].filter((value) => value !== null);
-  const own = instruments.filter(({ slot, valueMilli }) => slot >= 11 && valueMilli !== null);
-  const typed = own.length ? own.reduce((total, fact) => total + fact.valueMilli!, 0) : null;
-  const facts: SimplifiedInstrumentFactV1[] = [
-    ...assessment(1, 'first'),
-    ...assessment(2, 'second'),
-    ...(at(3) || parallels.length
-      ? [
-          {
-            slot: 3 as const,
-            maximumMilli: at(3)?.maximumMilli ?? null,
-            // Only the better of the two parallel tests can take the place of the assessments.
-            valueMilli: parallels.length ? Math.max(...parallels) : null,
-          },
-        ]
-      : []),
-    {
-      slot: 11,
-      maximumMilli: activitiesMaximumMilli,
-      valueMilli: sum('activities', typed, brought.activities, activitiesMaximumMilli),
-    },
-  ];
-  return { instruments: facts, stopped };
+  return { own: summed, activities: activities ?? null, stopped };
+}
+
+/** What the activities a student who changed class was graded in are worth together: what they had no
+ * grade in before they came does not count against them. */
+export function broughtQualitativeMaximumV1(
+  own: readonly FactV1[],
+  activities: FactV1,
+  qualitativeMilli: number,
+): number {
+  const graded = own.filter(
+    ({ slot, valueMilli, observed }) => slot >= 11 && (valueMilli !== null || observed === true),
+  );
+  const worth = [...graded, activities].reduce((sum, fact) => sum + (fact.maximumMilli ?? 0), 0);
+  return Math.min(worth, qualitativeMilli);
 }

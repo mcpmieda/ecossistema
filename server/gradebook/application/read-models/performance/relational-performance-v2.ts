@@ -10,6 +10,7 @@ import {
   compareSourceSubjectPresentationV1,
   sourceSubjectAbbreviationV1,
 } from '../../../../../shared/gradebook-contracts/source/subject-abbreviations-v1';
+import { withBroughtMarksV1 } from '../../../../../src/gradebook-domain/calculations/simplified/brought-marks-v1';
 import { termRecoveryVisibilityV1 } from '../../../../../src/gradebook-domain/calculations/simplified/term-recovery-visibility-v1';
 import {
   performanceRequestSchemaV2,
@@ -43,6 +44,7 @@ import {
   transactionalDatabaseV1,
 } from '../../../persistence/postgres/postgres-database-v1';
 
+import { SCHOOL_TODAY_SQL_V1 } from '../../school-year-v1';
 import { YEAR_POINTS_SQL_V1, yearPointsOfV1 } from '../../settings/year-points-v1';
 import {
   projectPerformanceFactsV2,
@@ -343,6 +345,50 @@ type PerformanceMarksV2 = {
 const NO_MARKS_V2: PerformanceMarksV2 = { facts: new Map(), closings: new Map() };
 const marksKeyV2 = (studentId: number, offerId: number) => `${studentId}:${offerId}`;
 
+/** What the students who changed class with the lessons going have in the one they left goes to the
+ * same subject of the new one. */
+async function bringMarksV2(
+  db: GradebookPostgresReadPortV1,
+  scope: PerformanceScopeV2,
+  { common }: PerformanceYearContextV2,
+  facts: Map<string, PerformanceFactV2[]>,
+) {
+  const query = parameters();
+  const rows = await all(
+    db,
+    `SELECT b.aluno_id,b.oferta_id,b.trimestre,b.slot,b.maximo,b.valor,b.turmas
+    FROM gradebook.vinculo v JOIN gradebook.oferta o ON o.ano=v.ano AND o.turma_id=v.turma_id
+    JOIN gradebook.nota_trazida_v1 b ON b.oferta_id=o.id AND b.aluno_id=v.aluno_id
+    WHERE ${enrolmentFilterV2(query, scope)}`,
+    query.values,
+  );
+  const brought = new Map<string, PerformanceFactV2[]>();
+  for (const row of rows) {
+    const key = marksKeyV2(integer(row.aluno_id), integer(row.oferta_id));
+    const fact = {
+      term: integer(row.trimestre) as SimplifiedAcademicTermV1,
+      slot: integer(row.slot) as SimplifiedInstrumentSlotV1,
+      maximumMilli: nullable(row.maximo),
+      valueMilli: nullable(row.valor),
+      observed: true,
+      label: `Atividades do ${text(row.turmas)}`,
+    };
+    brought.set(key, [...(brought.get(key) ?? []), fact]);
+  }
+  for (const [key, came] of brought) {
+    const mine = facts.get(key) ?? [];
+    const terms = TERMS.flatMap((term) => {
+      const { own, activities } = withBroughtMarksV1(
+        mine.filter((fact) => fact.term === term),
+        came.filter((fact) => fact.term === term),
+        common.context.terms[term - 1]!.qualitativeMilli,
+      );
+      return activities ? [...own, activities] : own;
+    });
+    facts.set(key, terms);
+  }
+}
+
 /** Every instrument, mark and closing of the bounded scope. A detail restricts SQL to its student,
  * not just its response. The marks of a student in a component come in one row: one row for each
  * took twice the bytes, and this is the reading that brings the most from the database. The closing is read on its own: joined to every instrument row it was
@@ -352,7 +398,7 @@ async function readMarksV2(
   db: GradebookPostgresReadPortV1,
   scope: PerformanceScopeV2,
   description: (query: ReturnType<typeof parameters>) => string,
-  assessmentNames: ReturnType<typeof assessmentNamesSchemaV1.parse>,
+  context: PerformanceYearContextV2,
 ): Promise<PerformanceMarksV2> {
   const factsQuery = parameters();
   const descriptionColumn = description(factsQuery);
@@ -382,7 +428,7 @@ async function readMarksV2(
         label: assessmentLabelV1(
           slot,
           term,
-          assessmentNames,
+          context.assessmentNames,
           typeof descricao === 'string' ? descricao : null,
         ),
       };
@@ -390,6 +436,7 @@ async function readMarksV2(
     group.sort((a, b) => a.term - b.term || a.slot - b.slot);
     facts.set(marksKeyV2(integer(row.aluno_id), integer(row.oferta_id)), group);
   }
+  if (context.onSite) await bringMarksV2(db, scope, context, facts);
   const closingsQuery = parameters();
   const closings = await all(
     db,
@@ -425,7 +472,7 @@ function cellDetailTermsV2(projection: PerformanceProjectionV2) {
       qualitativeMilli: outcome?.qualitativeOperationalMilli ?? null,
       parallelMilli: outcome?.parallelMilli ?? null,
       parallelApplicable: outcome?.parallelApplicable ?? null,
-      instruments: projection.facts
+      instruments: [...projection.facts, ...projection.brought]
         .filter((value) => value.term === term)
         .map(({ slot, label, maximumMilli, valueMilli, observed }) => ({
           slot,
@@ -481,8 +528,12 @@ async function cellDetailYearV2(
 }
 
 /** Whether every component of the class already has grades of the 3º trimestre in the Banco: the
- * moment the regimento starts to count (owner decision of 09/12/2026). Read with the class. */
-const THIRD_TERM_READY_SQL_V2 = `EXISTS (SELECT 1 FROM gradebook.oferta o WHERE o.turma_id=t.id)
+ * moment the regimento starts to count (owner decision of 09/12/2026). In a year typed in the
+ * teachers' portal, where each grade comes as it is given, the trimester has to have closed too.
+ * Read with the class. */
+const THIRD_TERM_READY_SQL_V2 = `(NOT EXISTS (SELECT 1 FROM gradebook.ano_letivo y WHERE y.ano=t.ano AND y.notas_no_site)
+    OR EXISTS (SELECT 1 FROM gradebook.prazo_lancamento p WHERE p.ano=t.ano AND p.trimestre=3 AND p.fecha_em<${SCHOOL_TODAY_SQL_V1}))
+  AND EXISTS (SELECT 1 FROM gradebook.oferta o WHERE o.turma_id=t.id)
   AND NOT EXISTS (SELECT 1 FROM gradebook.oferta o WHERE o.turma_id=t.id
     AND NOT EXISTS (SELECT 1 FROM gradebook.instrumento i
       JOIN gradebook.nota n ON n.instrumento_id=i.id
@@ -501,6 +552,7 @@ async function readYearContextV2(db: GradebookPostgresReadPortV1, yearId: number
     COALESCE(to_jsonb(y)->'nomes_avaliacoes','{}'::jsonb) AS assessment_names,
     COALESCE((to_jsonb(y)->>'max_recuperacoes_regimento')::integer,0) AS regiment_limit,
     COALESCE((to_jsonb(y)->>'bloquear_conselho_anterior')::boolean,false) AS previous_council_rule,
+    y.notas_no_site::int AS on_site,
     to_char(transaction_timestamp() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS read_at
     FROM gradebook.ano_letivo y WHERE ano = ${yearQuery.param(yearId)}`,
     yearQuery.values,
@@ -508,6 +560,8 @@ async function readYearContextV2(db: GradebookPostgresReadPortV1, yearId: number
   if (!year) return null;
   return {
     assessmentNames: assessmentNamesSchemaV1.parse(year.assessment_names ?? {}),
+    /** The grades are typed in the teachers' portal: who changes class brings theirs along. */
+    onSite: integer(year.on_site) === 1,
     common: {
       transportVersion: 2,
       state: 'ready',
@@ -582,7 +636,7 @@ export async function readRelationalPerformanceV2(
           db,
           scope,
           (query) => factsDescriptionV2(query, named, descriptionOptions),
-          context.assessmentNames,
+          context,
         )
       : NO_MARKS_V2;
   return performanceOfClassV2(db, request, options, context, { classRow, students, offers }, marks);
@@ -606,7 +660,7 @@ export async function readRelationalPerformanceYearV2(
     offers.length >= scopeLimitV2(scope, PERFORMANCE_LIMITS_V2.offers)
   )
     return 'scope-too-large';
-  const marks = await readMarksV2(db, scope, () => 'NULL::text', context.assessmentNames);
+  const marks = await readMarksV2(db, scope, () => 'NULL::text', context);
   const byClass = (rows: readonly Row[]) => {
     const grouped = new Map<number, Row[]>();
     for (const row of rows) {

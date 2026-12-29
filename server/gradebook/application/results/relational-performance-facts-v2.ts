@@ -1,5 +1,6 @@
 import { performanceResultCountsV2 } from '../../../../shared/gradebook-contracts/performance/relational-performance-v2';
 import {
+  BROUGHT_ACTIVITIES_SLOT_V1,
   resolveSimplifiedTermV1,
   resolveSimplifiedComponentRecoveryV1,
   recoveryToComeV1,
@@ -39,7 +40,10 @@ export const EMPTY_PERFORMANCE_CLOSING_V2: PerformanceClosingV2 = {
 };
 export interface PerformanceProjectionV2 {
   readonly offerId: number;
+  /** Of the class's own instruments. */
   readonly facts: readonly PerformanceFactV2[];
+  /** The activities brought from the class the student left, one a trimester. */
+  readonly brought: readonly PerformanceFactV2[];
   readonly terms: readonly [
     SimplifiedTermOutcomeV1 | null,
     SimplifiedTermOutcomeV1 | null,
@@ -61,7 +65,8 @@ const TERMS = [1, 2, 3] as const;
 /** No academic formula here: incomplete structural definitions remain unavailable. */
 export function projectPerformanceFactsV2(
   offerId: number,
-  facts: readonly PerformanceFactV2[],
+  /** Those of the class and, in their own place, the activities the student brings from another. */
+  all: readonly PerformanceFactV2[],
   closing: PerformanceClosingV2,
   points: YearPointsV1,
   missingRecovery?: 'NC',
@@ -69,7 +74,7 @@ export function projectPerformanceFactsV2(
   special = false,
 ): PerformanceProjectionV2 {
   const terms = TERMS.map((term) => {
-    const instruments = facts.filter((fact) => fact.term === term);
+    const instruments = all.filter((fact) => fact.term === term);
     if (
       ![1, 2].every((slot) =>
         instruments.some((fact) => fact.slot === slot && fact.maximumMilli !== null),
@@ -90,7 +95,17 @@ export function projectPerformanceFactsV2(
           special,
         })
       : null;
-  return { offerId, facts, closing, terms, recovery, points, special };
+  const isBrought = ({ slot }: PerformanceFactV2) => slot === BROUGHT_ACTIVITIES_SLOT_V1;
+  return {
+    offerId,
+    facts: all.filter((fact) => !isBrought(fact)),
+    brought: all.filter(isBrought),
+    closing,
+    terms,
+    recovery,
+    points,
+    special,
+  };
 }
 
 /** A value of the component against its maximum and the year's minimum. */

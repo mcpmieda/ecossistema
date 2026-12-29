@@ -1,3 +1,4 @@
+import type { YearPointsV1 } from '../gradebook-contracts/settings/year-points-v1';
 import type { SchoolBellsDaysV1 } from '../student-portal-contracts/school-bells-v1';
 import type { BookingV1, NoticeV1, ReleaseV1, ResourceV1, ShiftV1, TermIdV1 } from './panel-v1';
 
@@ -82,12 +83,6 @@ export type PortalClassV1 = {
 };
 export type PortalTermV1 = {
   id: TermIdV1;
-  /** The points of the trimester, the least to pass in it and those of each of its parts. */
-  total: number;
-  minimum: number;
-  activities: number;
-  first: number;
-  second: number;
   /** Its first and last day of lessons, when the school's calendar says them. */
   from: string | null;
   to: string | null;
@@ -103,6 +98,8 @@ export type TeachersPortalV1 = {
   /** The school's day. */
   today: string;
   teacher: { oid: string; name: string };
+  /** What the year and each trimester are worth, set in Banco de Notas › Configurações. */
+  points: YearPointsV1;
   terms: readonly PortalTermV1[];
   classes: readonly PortalClassV1[];
   lessons: readonly PortalLessonV1[];

@@ -7,7 +7,7 @@
 -- - `entrada_turma`: who came into a class with the lessons already going, when, and from which one
 --   (null: from outside the school). Without a line, the student is there since the beginning.
 -- - `nota_trazida_v1`: in a year of the portal, what a student brings from the classes they left, by
---   trimester and part of the same subject (slot 11 stands for all the activities): it adds to what
+--   trimester and part of the same subject (slot 21 has all the activities together): it adds to what
 --   the new class gives, up to what each part is worth. Nothing is copied: a grade the teacher of the
 --   old class still types there counts at once. In the years of the workbooks the sheet of the new
 --   class had the old grades typed again.
@@ -59,19 +59,21 @@ CREATE TABLE gradebook.mudanca_encerrada (
 );
 CREATE INDEX mudanca_encerrada_aluno_idx ON gradebook.mudanca_encerrada (aluno_id);
 CREATE VIEW gradebook.nota_trazida_v1 WITH (security_barrier = true) AS
-SELECT nova.id AS oferta_id, v.aluno_id, i.trimestre, LEAST(i.slot, 11)::smallint AS slot,
+SELECT nova.id AS oferta_id, v.aluno_id, i.trimestre, part.slot,
   -- Null when all there is is "Não fez". Of two parallel tests, the better one.
-  (CASE WHEN LEAST(i.slot, 11) = 3 THEN max(n.valor) ELSE sum(n.valor) END)::integer AS valor,
-  sum(i.maximo)::integer AS maximo
+  (CASE part.slot WHEN 3 THEN max(n.valor) ELSE sum(n.valor) END)::integer AS valor,
+  sum(i.maximo)::integer AS maximo, string_agg(DISTINCT t.codigo, ', ' ORDER BY t.codigo) AS turmas
 FROM gradebook.ano_letivo y
 JOIN gradebook.vinculo antes ON antes.ano = y.ano AND antes.situacao = 6
 JOIN gradebook.vinculo v ON v.aluno_id = antes.aluno_id AND v.situacao IS DISTINCT FROM 6
+JOIN gradebook.turma t ON t.id = antes.turma_id
 JOIN gradebook.oferta velha ON velha.turma_id = antes.turma_id
 JOIN gradebook.oferta nova ON nova.turma_id = v.turma_id AND nova.disciplina_id = velha.disciplina_id
 JOIN gradebook.instrumento i ON i.oferta_id = velha.id
 JOIN gradebook.nota n ON n.instrumento_id = i.id AND n.aluno_id = v.aluno_id
+CROSS JOIN LATERAL (SELECT (CASE WHEN i.slot > 10 THEN 21 ELSE i.slot END)::smallint AS slot) part
 WHERE y.notas_no_site
-GROUP BY nova.id, v.aluno_id, i.trimestre, LEAST(i.slot, 11);
+GROUP BY nova.id, v.aluno_id, i.trimestre, part.slot;
 CREATE TABLE gradebook.mapa_sala (
   turma_id integer PRIMARY KEY REFERENCES gradebook.turma(id) ON DELETE CASCADE,
   lugares jsonb NOT NULL CHECK (jsonb_typeof(lugares) = 'array' AND jsonb_array_length(lugares) <= 80),

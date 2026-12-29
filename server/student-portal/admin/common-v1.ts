@@ -14,7 +14,7 @@ export async function accountsScopeVersionV1(
   academicYear: number,
 ): Promise<number> {
   const rows = await tx.unsafe(
-    `SELECT (academic_counter+portal_link_counter+
+    `SELECT (roster_counter+portal_link_counter+
     COALESCE((SELECT sum(version) FROM student_portal.account),0))::text AS version
     FROM student_portal.academic_revision WHERE academic_year=$1`,
     [academicYear],

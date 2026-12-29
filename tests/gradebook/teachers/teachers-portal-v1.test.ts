@@ -28,9 +28,10 @@ import {
   schoolDatabaseV1,
   schoolDayV1,
   seedGridV1,
+  seedSchoolYearV1,
   seedStudentV1,
-  seedYearV1,
 } from '../../support/school-database-v1';
+import { POINTS_V1 } from '../../support/year-points-v1';
 
 /** Of yesterday: a trimester can have closed then on any day the tests run. */
 const YEAR = Number(schoolDayV1(-1).slice(0, 4));
@@ -97,7 +98,7 @@ const create = async (activity: Partial<ActivityV1> = {}) => {
 
 beforeEach(async () => {
   school = await schoolDatabaseV1();
-  await seedYearV1(school, YEAR, schoolDayV1(-30));
+  await seedSchoolYearV1(school, YEAR, schoolDayV1(-30));
   await seedStudentV1(school, 1, { [YEAR]: null });
   await seedStudentV1(school, 2, { [YEAR]: null });
   await seedStudentV1(school, 3, { [YEAR]: 4 });
@@ -149,11 +150,8 @@ describe('who comes in', () => {
       [3, 'segunda', 5],
       [3, 'paralela', 18],
     ]);
-    expect(portal.terms.map(({ minimum, state }) => [minimum, state])).toEqual([
-      [18, 'open'],
-      [18, 'ahead'],
-      [24, 'ahead'],
-    ]);
+    expect(portal.points).toEqual(POINTS_V1);
+    expect(portal.terms.map(({ state }) => state)).toEqual(['open', 'ahead', 'ahead']);
     expect(portal.lessons).toEqual([{ weekday: 1, shift: 'M', lesson: 1, id: subject!.id }]);
   });
 });
@@ -383,12 +381,44 @@ describe('a student who changes class', () => {
         { term: 1, part: 'activities', points: 4, worth: 5 },
       ]),
     );
-    const { rows } = await school.query(
-      'SELECT trimestre,slot,valor FROM gradebook.nota_trazida_v1 ORDER BY slot',
+  });
+  it('counts them in the Banco de Notas as part of the new class', async () => {
+    await move();
+    const { id, parts } = (await read(marcos)).classes.find(
+      ({ code, subject }) => code === '6B' && subject === 'PORTUGUÊS',
+    )!;
+    const second = parts.find(({ kind, term }) => kind === 'segunda' && term === 1)!.id;
+    const first = parts.find(({ kind, term }) => kind === 'primeira' && term === 1)!.id;
+    await change(
+      {
+        operation: 'marks',
+        id,
+        marks: [
+          { part: second, student: ANA, from: null, to: 3 },
+          { part: first, student: ANA, from: null, to: 5 },
+        ],
+      },
+      marcos,
     );
-    expect(rows).toEqual([
-      { trimestre: 1, slot: 1, valor: 6000 },
-      { trimestre: 1, slot: 11, valor: 4000 },
+    const answer = await readRelationalPerformanceV2(database(), {
+      transportVersion: 2,
+      operation: 'student-detail',
+      year: YEAR,
+      classId: NEW_CLASS,
+      studentId: Number(ANA),
+      period: 1,
+      mode: 'regular',
+      detail: true,
+    });
+    if (answer.state !== 'ready' || answer.operation !== 'student-detail')
+      throw new Error(answer.state);
+    const [term] = answer.trajectory[0]!.detail!;
+    // The 6 of the 6A and the 5 of the 6B stop at 8,5; 3 of the 2ª avaliação; 4 of activities.
+    expect(term.regular.valueMilli).toBe(15_500);
+    expect(term.instruments.filter(({ valueMilli }) => valueMilli !== null)).toEqual([
+      { slot: 1, label: 'Avaliação 1', maximumMilli: 8500, valueMilli: 8500 },
+      { slot: 2, label: 'Avaliação 2', maximumMilli: 5000, valueMilli: 3000 },
+      { slot: 21, label: 'Atividades do 6A', maximumMilli: 5000, valueMilli: 4000 },
     ]);
   });
   it('leaves the student with the teacher of before for that trimester alone, until there is nothing left', async () => {

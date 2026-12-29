@@ -1,10 +1,9 @@
 import type { ElsewhereV1 } from '../../../shared/teachers/portal-v1';
+import { withBroughtMarksV1 } from '../../gradebook-domain/calculations/simplified/brought-marks-v1';
 import {
-  withBroughtMarksV1,
-  type BroughtMarksV1,
-} from '../../gradebook-domain/calculations/simplified/brought-marks-v1';
-import {
+  BROUGHT_ACTIVITIES_SLOT_V1,
   resolveSimplifiedTermV1,
+  type SimplifiedInstrumentFactV1,
   type SimplifiedInstrumentSlotV1,
 } from '../../gradebook-domain/calculations/simplified/resolve-simplified-academic-engine-v1';
 import {
@@ -12,6 +11,7 @@ import {
   elsewhereOf,
   isMissing,
   markOf,
+  SCHOOL,
   type ClassTerm,
   type Mark,
   type Part,
@@ -46,19 +46,7 @@ export function meanOf(students: readonly Student[], part: Part): number | null 
 }
 
 const milli = (points: number) => Math.round(points * 1000);
-/** What came from the other class, as the calculation takes it. */
-const broughtMarks = (elsewhere: readonly ElsewhereV1[]): BroughtMarksV1 => {
-  const of = (part: ElsewhereV1['part']) => {
-    const found = elsewhere.find((item) => item.part === part);
-    return found ? milli(pointsOf(found.points)) : null;
-  };
-  return {
-    first: of('first'),
-    second: of('second'),
-    parallel: of('parallel'),
-    activities: of('activities'),
-  };
-};
+const SLOTS = { first: 1, second: 2, parallel: 3, activities: BROUGHT_ACTIVITIES_SLOT_V1 } as const;
 /** The trimester's points as the school counts them, by the calculation of the Centro: the parallel
  * test in the place of the assessments when it is more, and the total rounded. */
 function pointsIn(student: Student, { id, parts, parallel, activities }: ClassTerm) {
@@ -75,12 +63,24 @@ function pointsIn(student: Student, { id, parts, parallel, activities }: ClassTe
   const own = [...parts, ...(parallel ? [parallel] : [])].map((part) =>
     fact(part.kind === 'atividade' ? ++activity : slots[part.kind], part),
   );
-  const elsewhere = elsewhereOf(student, id);
-  const { instruments, stopped } = elsewhere.length
-    ? withBroughtMarksV1(own, broughtMarks(elsewhere), milli(activities))
-    : { instruments: own, stopped: [] };
-  const { roundedMilli } = resolveSimplifiedTermV1({ term: id, instruments });
-  return { points: roundedMilli / 1000, stopped };
+  const brought = elsewhereOf(student, id).map(({ part, points, worth }) => ({
+    slot: SLOTS[part],
+    maximumMilli: worth === null ? null : milli(worth),
+    valueMilli: milli(pointsOf(points)),
+  }));
+  const sum = withBroughtMarksV1<SimplifiedInstrumentFactV1>(own, brought, milli(activities));
+  const { roundedMilli } = resolveSimplifiedTermV1({
+    term: id,
+    points: SCHOOL.points,
+    instruments: sum.activities ? [...sum.own, sum.activities] : sum.own,
+  });
+  const isStopped = ({ part }: ElsewhereV1) => sum.stopped.includes(SLOTS[part]);
+  return {
+    points: roundedMilli / 1000,
+    stopped: elsewhereOf(student, id)
+      .filter(isStopped)
+      .map(({ part }) => part),
+  };
 }
 const worthOf = (parts: readonly Part[]) => parts.reduce((sum, { max }) => sum + (max ?? 0), 0);
 /** Where a student stands in the trimester: the points so far, what is still to be graded and why

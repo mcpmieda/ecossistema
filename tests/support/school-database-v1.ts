@@ -50,7 +50,7 @@ const ORDER = [
   ['gradebook-simplified', '0036', '0037'],
   ['student-portal', '0058'],
   ['gradebook-simplified', '0038', '0039'],
-  ['student-portal', '0059', '0060'],
+  ['student-portal', '0059', '0061'],
 ] as const;
 
 /** The numbered migrations of a folder, as `folder/file`. */
@@ -99,10 +99,12 @@ const INVENTED_POINTS = [
 const INVENTED_POINTS_SQL = `ALTER TABLE gradebook.ano_letivo
   ALTER COLUMN minimo_aprovacao SET DEFAULT ${POINTS_V1.minimumApprovalMilli},
   ${INVENTED_POINTS.map(([name, value]) => `ALTER COLUMN ${name.split(' ')[0]} SET DEFAULT ${value}`).join(',')};`;
-/** The same on a database with the first migrations alone, whose years are of workbooks. */
+/** The same on a database with the first migrations alone, whose years are of workbooks: none of their
+ * trimesters closes. */
 export const YEAR_POINTS_COLUMNS_SQL_V1 = `ALTER TABLE gradebook.ano_letivo
   ADD COLUMN notas_no_site boolean NOT NULL DEFAULT false,
-  ${INVENTED_POINTS.map(([name, value]) => `ADD COLUMN ${name} NOT NULL DEFAULT ${value}`).join(',')};`;
+  ${INVENTED_POINTS.map(([name, value]) => `ADD COLUMN ${name} NOT NULL DEFAULT ${value}`).join(',')};
+  CREATE TABLE gradebook.prazo_lancamento(ano smallint,trimestre smallint,fecha_em date);`;
 
 /** The school's schema on an empty disposable database, as production has it: the whole, or as it
  * was before the later migrations. */
@@ -199,6 +201,17 @@ export async function seedYearV1(
         ON CONFLICT (academic_year) DO UPDATE SET starts_on=EXCLUDED.starts_on;`,
     ),
   );
+}
+
+/** A year of the Portal by itself, whichever it is: the Portal's first is 2026, and it opens each of
+ * the others from the one before. */
+export async function seedSchoolYearV1(
+  database: PGlite,
+  year: number,
+  startsOn: string | null,
+): Promise<void> {
+  if (year > 2026) await seedYearV1(database, 2026, null);
+  await seedYearV1(database, year, startsOn);
 }
 
 /**

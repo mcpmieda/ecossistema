@@ -9,8 +9,24 @@ export type SimplifiedAcademicTermV1 = 1 | 2 | 3;
 const SIMPLIFIED_ROUNDING_LOWER_MILLI_V1 = 300 as const;
 const SIMPLIFIED_ROUNDING_UPPER_MILLI_V1 = 750 as const;
 
+/** The activities a student who changed class brings, together: not one of the class's, so in a place
+ * of their own (`withBroughtMarksV1`). */
+export const BROUGHT_ACTIVITIES_SLOT_V1 = 21;
 export const SIMPLIFIED_INSTRUMENT_SLOTS_V1 = [
-  1, 2, 3, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20,
+  1,
+  2,
+  3,
+  11,
+  12,
+  13,
+  14,
+  15,
+  16,
+  17,
+  18,
+  19,
+  20,
+  BROUGHT_ACTIVITIES_SLOT_V1,
 ] as const;
 export type SimplifiedInstrumentSlotV1 = (typeof SIMPLIFIED_INSTRUMENT_SLOTS_V1)[number];
 

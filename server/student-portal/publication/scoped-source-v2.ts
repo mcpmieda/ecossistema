@@ -27,7 +27,7 @@ const TARGETS_V2 = `SELECT s.student_id,s.class_id,s.account_id FROM student_por
 // including explicit withdrawals. Among overlapping active scopes the last committed decision wins.
 const SCOPED_SELECTION_V2 = `SELECT p.period,p.mask,r.version AS decision_version,
   CASE WHEN r.scope_key IS NOT NULL THEN r.target_revision ELSE legacy.published_revision END AS approved_revision,
-  chosen.target_revision,edition.payload_json,edition.class_id AS edition_class_id,edition.revision::text AS edition_revision,
+  chosen.target_revision,chosen.follows,edition.payload_json,edition.class_id AS edition_class_id,edition.revision::text AS edition_revision,
   COALESCE(latest.period_mask,0) AS available_mask,latest.revision::text AS latest_revision
   FROM (VALUES('T1',1),('T2',2),('T3',4),('REC1',8),('REC2',16),('REC3',32)) p(period,mask)
   LEFT JOIN LATERAL (${releaseSelectionSqlV1('h.academic_year')}) r ON true
@@ -44,12 +44,13 @@ const SCOPED_SELECTION_V2 = `SELECT p.period,p.mask,r.version AS decision_versio
   CROSS JOIN LATERAL (SELECT CASE WHEN r.scope_key IS NOT NULL THEN r.target_revision ELSE legacy.published_revision END AS revision) base
   -- A recovery is not published: it always reads the newest edition and shows only with the
   -- Resultado anual after the recoveries (owner decision of 14/12/2026, BN-DEC-088).
-  CROSS JOIN LATERAL (SELECT CASE WHEN p.mask>=8 THEN h.generation||':'||h.revision::text
+  CROSS JOIN LATERAL (SELECT COALESCE(sa.value_json,sh.value_json,sc.value_json,ss.value_json,'false'::jsonb)='true'::jsonb
+    AS follows) updates
+  CROSS JOIN LATERAL (SELECT updates.follows,CASE WHEN p.mask>=8 THEN h.generation||':'||h.revision::text
     WHEN base.revision IS NULL THEN NULL
     WHEN split_part(base.revision,':',1)<>h.generation::text THEN NULL
     ELSE h.generation||':'||GREATEST(split_part(base.revision,':',2)::numeric,
-      COALESCE(automatic.revision,0),CASE WHEN COALESCE(sa.value_json,sh.value_json,sc.value_json,ss.value_json,'false'::jsonb)='true'::jsonb
-        THEN h.revision ELSE 0 END)::text END AS target_revision) chosen
+      COALESCE(automatic.revision,0),CASE WHEN updates.follows THEN h.revision ELSE 0 END)::text END AS target_revision) chosen
   LEFT JOIN LATERAL (SELECT payload_json,class_id,revision FROM student_portal.publication_source_v2
     WHERE academic_year=h.academic_year AND student_id=t.student_id AND generation=h.generation
       AND revision<=split_part(chosen.target_revision,':',2)::numeric
@@ -58,8 +59,8 @@ const SCOPED_SELECTION_V2 = `SELECT p.period,p.mask,r.version AS decision_versio
     WHERE academic_year=h.academic_year AND student_id=t.student_id AND generation=h.generation AND revision<=h.revision
     ORDER BY revision DESC LIMIT 1) latest ON true`;
 
-/** SQL: the school year of the editions. Its points (`year_points`) go beside each one, for those that do
- * not carry their own (academic-reader-v1). */
+/** SQL: the school year of the editions. Its points (`year_points`), for those that do not carry their
+ * own, and whether it closed (`year_closed`) go beside each one (academic-reader-v1). */
 const YEAR_V2 = 'JOIN student_portal.academic_year_policy_v1 y ON y.academic_year=h.academic_year';
 
 /** The student whose prepared editions are read: the account's, in one school year. */
@@ -76,7 +77,7 @@ export async function readScopedSourcesV2(
 ) {
   return tx.unsafe(
     `WITH target AS (SELECT $1::uuid AS account_id,$2::integer AS student_id,$3::integer AS class_id)
-    SELECT selected.*,y.points AS year_points
+    SELECT selected.*,y.points AS year_points,y.year_closed
     FROM target t CROSS JOIN student_portal.publication_source_head_v2 h ${YEAR_V2}
     CROSS JOIN LATERAL (${SCOPED_SELECTION_V2}) selected WHERE h.academic_year=$4`,
     [accountId, studentId, classId, academicYear],
@@ -89,7 +90,8 @@ export async function readLatestSourceBatchV2(
   studentIds: readonly number[],
 ) {
   return tx.unsafe(
-    `SELECT s.student_id,s.payload_json,s.class_id,h.generation||':'||s.revision::text AS revision,y.points AS year_points
+    `SELECT s.student_id,s.payload_json,s.class_id,h.generation||':'||s.revision::text AS revision,
+      y.points AS year_points,y.year_closed
     FROM (SELECT value::integer AS student_id FROM jsonb_array_elements_text($1::text::jsonb)) t
     CROSS JOIN student_portal.publication_source_head_v2 h ${YEAR_V2}
     CROSS JOIN LATERAL (SELECT student_id,payload_json,class_id,revision FROM student_portal.publication_source_v2
@@ -112,7 +114,9 @@ export function periodMarksSqlV2(payload: string, mask: string) {
     'offers',COALESCE((SELECT jsonb_agg(jsonb_build_object('offerId',o->'offerId','subjectId',o->'subjectId',
       'label',o->'label','total',o->'closure'->('am'||${mask}::text),
       'instruments',COALESCE((SELECT jsonb_agg(i ORDER BY n) FROM jsonb_array_elements(o->'instruments') WITH ORDINALITY x(i,n)
-        WHERE i->>'term'=${mask}::text),'[]'::jsonb)) ORDER BY k)
+        WHERE i->>'term'=${mask}::text),'[]'::jsonb),
+      'brought',(SELECT jsonb_agg(b ORDER BY n) FROM jsonb_array_elements(COALESCE(o->'brought','[]'::jsonb))
+        WITH ORDINALITY x(b,n) WHERE b->>'term'=${mask}::text)) ORDER BY k)
       FROM jsonb_array_elements(${payload}->'offers') WITH ORDINALITY y(o,k)),'[]'::jsonb)) END`;
 }
 
@@ -150,6 +154,7 @@ export async function scopedSummaryV2(tx: StudentPortalPostgresQueryV1, input: S
         ON s.mask IN(1,2) AND s.target_revision IS NOT NULL AND s.edition_revision<>s.latest_revision)
     SELECT h.generation||':'||h.revision::text AS data_version,h.version::text,
       (SELECT count(*)::integer FROM target) AS targets,(SELECT min(class_id) FROM target) AS class_id,
+      (SELECT COALESCE(bool_and(follows),false) FROM selected) AS follows_newest,
       COALESCE((SELECT jsonb_agg(summary) FROM (SELECT period,
         bool_or((available_mask & mask)<>0) AS available,bool_and(target_revision IS NOT NULL) AS all_published,
         count(*) FILTER(WHERE target_revision IS NOT NULL)::integer AS published_count,count(*)::integer AS target_count,
@@ -172,6 +177,8 @@ export async function scopedSummaryV2(tx: StudentPortalPostgresQueryV1, input: S
   return {
     version,
     dataVersion,
+    /** What is published goes on being the newest, by itself (`autoUpdate`), for every student. */
+    followsNewest: z.boolean().parse(row.follows_newest),
     count: summaryCountV2.parse(row.targets),
     classId: summaryClassIdV2.parse(row.class_id),
     allPublished: new Set(
@@ -209,6 +216,7 @@ export async function readLatestSourceV2(tx: StudentPortalPostgresQueryV1, stude
     ? {
         payload_json: row.payload_json,
         year_points: row.year_points,
+        year_closed: row.year_closed,
         class_id: Number(row.class_id),
         revision: String(row.revision),
       }

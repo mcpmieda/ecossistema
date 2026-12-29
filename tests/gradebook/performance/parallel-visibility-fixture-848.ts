@@ -145,7 +145,7 @@ export function parallelFixture848(options: ParallelOptions848 = {}) {
     account_id: PARALLEL_ACCOUNT_848,
     data_version: PARALLEL_VERSION_848,
     name: student.name,
-    points: POINTS_V1,
+    year_points: POINTS_V1,
     max_council_components: 2,
     decision: null,
     assessment_names: {},

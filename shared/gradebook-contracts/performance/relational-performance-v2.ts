@@ -287,7 +287,7 @@ const termDetail = z
             'Observation/value mismatch',
           ),
       )
-      .max(13),
+      .max(SIMPLIFIED_INSTRUMENT_SLOTS_V1.length),
   })
   .strict();
 const failure = z

@@ -25,6 +25,7 @@ import {
   selfResponseV1,
   type SelfResponseV1,
 } from '../../../shared/student-portal-contracts/self-v1';
+import { withBroughtMarksV1 } from '../../../src/gradebook-domain/calculations/simplified/brought-marks-v1';
 import {
   resolveSimplifiedTermV1,
   resolveSimplifiedComponentRecoveryV1,
@@ -33,6 +34,7 @@ import {
   resolveSimplifiedRegimentV1,
   type SimplifiedAcademicTermV1,
   type SimplifiedInstrumentSlotV1,
+  type SimplifiedTermOutcomeV1,
 } from '../../../src/gradebook-domain/calculations/simplified/resolve-simplified-academic-engine-v1';
 import {
   councilRecordV1,
@@ -70,13 +72,19 @@ const closureSchema = z.object({
   nc: z.number().int().min(0).max(7),
   annual: milli.nullable(),
 });
+/** What a student who changed class brings of a trimester (gradebook.nota_trazida_v1). */
+const broughtSchema = instrumentSchema
+  .pick({ term: true, slot: true, maximum: true, value: true })
+  .extend({ from: z.string().min(1).max(80) });
 const offerSchema = z.object({
   offerId: id,
   subjectId: id,
   label: z.string().min(1).max(120),
   instruments: z.array(instrumentSchema).max(39),
   closure: closureSchema.nullable(),
+  brought: z.array(broughtSchema).max(12).default([]),
 });
+type OfferV1 = z.infer<typeof offerSchema>;
 /** Built once, not on every Portal read. */
 const bindingsSchema = z.array(
   z.object({
@@ -222,6 +230,46 @@ export function subjectSituationV1(
   ).find((item) => item === classification);
 }
 
+/** The activities brought from another class have no instrument here: an id no instrument has. */
+const BROUGHT_ID_V1 = 2 ** 40;
+/** The subject with what the student brought from the class they left, added up as in the Banco. */
+function withBroughtV1(
+  { brought, ...offer }: OfferV1,
+  points: YearPointsV1,
+): Omit<OfferV1, 'brought'> {
+  if (!brought.length) return offer;
+  const factOf = ({ slot, maximum, value, ...item }: OfferV1['instruments'][number]) => ({
+    ...item,
+    slot: slot as SimplifiedInstrumentSlotV1,
+    maximumMilli: maximum,
+    valueMilli: value,
+  });
+  const instruments = points.terms.flatMap(({ qualitativeMilli }, index) => {
+    const came = brought.map(({ from, ...item }) =>
+      factOf({
+        ...item,
+        id: BROUGHT_ID_V1 + offer.offerId * 3 + index,
+        label: `Atividades do ${from}`,
+        observed: true,
+      }),
+    );
+    const inTerm = ({ term }: { term: number }) => term === index + 1;
+    const { own, activities } = withBroughtMarksV1(
+      offer.instruments.map(factOf).filter(inTerm),
+      came.filter(inTerm),
+      qualitativeMilli,
+    );
+    return [...own, ...(activities ? [activities] : [])].map(
+      ({ maximumMilli, valueMilli, ...item }) => ({
+        ...item,
+        maximum: maximumMilli,
+        value: valueMilli,
+      }),
+    );
+  });
+  return { ...offer, instruments };
+}
+
 /** Explicit projection: internal annual facts, class id and source metadata never spread to self. */
 export function academicToSelfV1(
   student: AcademicStudentV1,
@@ -327,13 +375,19 @@ export class AcademicStudentReaderPostgresV1 {
     const maxCouncil = milli.parse(row.max_council_components);
     // Editions prepared before the regimento carry neither: the rule stays off for them. It is of
     // the students whose year the grades decide, as in the Banco.
+    // Only an edition of a year typed in the teachers' portal carries its points. No sheet has a total
+    // there: the calculation of the Banco is the official one, and the year has a result once its last
+    // trimester closed.
+    const onSite = row.points !== undefined;
+    const closed = !onSite || row.year_closed === true;
     const regiment = {
       limit: milli.parse(row.regiment_limit ?? 0),
-      ready: row.regiment_ready === true && gradesDecideYearV1(status),
+      ready: row.regiment_ready === true && closed && gradesDecideYearV1(status),
     };
     // A special student takes no recovery and has every grade at or above the minimum, as in the
     // Banco (BN-DEC-095).
     const special = specialStudentV1(status);
+    const settled = closed || special;
     // Edições preparadas antes da 0048 não trazem o campo: a regra fica desligada para elas.
     const previousCouncilApproval = row.previous_council === true;
     const { decision, missingRecovery } = councilRecordV1(
@@ -341,14 +395,15 @@ export class AcademicStudentReaderPostgresV1 {
     );
     const offers = offersSchema
       .parse(row.offers)
+      .map((offer) => withBroughtV1(offer, points))
       .sort(
         (a, b) =>
           compareSourceSubjectPresentationV1(a.label, b.label) ||
           a.subjectId - b.subjectId ||
           a.offerId - b.offerId,
       );
-    type OfferV1 = (typeof offers)[number];
-    const termsOf = (offer: OfferV1) =>
+    type SubjectOfferV1 = (typeof offers)[number];
+    const termsOf = (offer: SubjectOfferV1) =>
       ([1, 2, 3] as const).map((term) =>
         resolveSimplifiedTermV1({
           term,
@@ -362,8 +417,16 @@ export class AcademicStudentReaderPostgresV1 {
             })),
         }),
       ) as unknown as Parameters<typeof resolveSimplifiedComponentRecoveryV1>[0]['terms'];
+    /** The trimester's official total; none while nothing of the student was graded in it. */
+    const totalOf = (offer: SubjectOfferV1, { term, roundedMilli }: SimplifiedTermOutcomeV1) => {
+      if (!onSite) return offer.closure?.[`am${term}`] ?? null;
+      const graded = offer.instruments.some(
+        (item) => item.term === term && (item.value !== null || item.observed),
+      );
+      return graded ? roundedMilli : null;
+    };
     const recoveryOf = (
-      offer: OfferV1,
+      offer: SubjectOfferV1,
       terms: ReturnType<typeof termsOf>,
       failsRegiment: boolean,
     ) => {
@@ -388,10 +451,11 @@ export class AcademicStudentReaderPostgresV1 {
     const projections = offers.map((offer, order) => {
       const terms = termsOf(offer);
       const recovery = recoveryOf(offer, terms, regimentOutcome.fails);
+      const totals = terms.map((term) => totalOf(offer, term));
       const periods: AcademicStudentV1['subjects'][number]['periods'] = ([1, 2, 3] as const).map(
         (term) => ({
           period: `T${term}`,
-          final: termMarkV1(offer.closure?.[`am${term}`] ?? null, term, points, special),
+          final: termMarkV1(totals[term - 1]!, term, points, special),
           partials: offer.instruments
             .filter(
               (item) =>
@@ -426,7 +490,7 @@ export class AcademicStudentReaderPostgresV1 {
       }
       const classification = recovery.classification;
       let officialOutcome;
-      if (status === 2) {
+      if (status === 2 || !settled) {
         officialOutcome = undefined;
       } else if (
         classification === 'approved-direct' ||
@@ -438,14 +502,14 @@ export class AcademicStudentReaderPostgresV1 {
       } else {
         officialOutcome = undefined;
       }
-      const situation = subjectSituationV1(status, classification);
+      const situation = settled ? subjectSituationV1(status, classification) : undefined;
       // Fechamento do trimestre: codes from the same official term outcomes and facts.
       // Both readings are cheap; Self picks one by the `termClosingConclusive` policy.
       const closings = ([1, 2, 3] as const).flatMap((term) => {
         const input = {
           term,
           outcome: terms[term - 1]!,
-          officialTotalMilli: offer.closure?.[`am${term}`] ?? null,
+          officialTotalMilli: totals[term - 1]!,
           instruments: offer.instruments.filter((item) => item.term === term),
           points,
           recoveryPending: classification === 'recovery-pending',
@@ -456,22 +520,24 @@ export class AcademicStudentReaderPostgresV1 {
       });
       // The sheet's three trimesters, and the year's total it holds (SOURCE_CONTRACT): the U of its
       // REC tab after a recovery; for a subject that took none, which the REC tab never lists, its
-      // three trimesters added up; none after an N/C or R/R.
-      const sheetTerms = terms.map((term) => offer.closure?.[`am${term.term}`] ?? null);
-      const sourceComplete = sheetTerms.every((value) => value !== null);
+      // three trimesters added up; none after an N/C or R/R. Without sheets, once the year closed,
+      // the total of the calculation itself.
+      const sourceComplete = onSite ? closed : totals.every((value) => value !== null);
       const recovered = Object.values(recovery.recoveryTerms).some((term) => term.applicable);
       const sheetTotal =
         offer.closure?.annual ??
         (sourceComplete && !recovered
-          ? sheetTerms.reduce<number>((sum, value) => sum + value!, 0)
+          ? totals.reduce<number>((sum, value) => sum + (value ?? 0), 0)
           : null);
+      const annualTotal = onSite && closed ? recovery.postRecoveryTotalMilli : sheetTotal;
       const sourceAgrees =
         sourceComplete &&
-        terms.every(
-          (term, index) => term.coverage.complete && sheetTerms[index] === term.roundedMilli,
-        ) &&
-        sheetTotal !== null &&
-        sheetTotal === recovery.postRecoveryTotalMilli;
+        (onSite ||
+          terms.every(
+            (term, index) => term.coverage.complete && totals[index] === term.roundedMilli,
+          )) &&
+        annualTotal !== null &&
+        annualTotal === recovery.postRecoveryTotalMilli;
       return {
         recovery,
         sourceComplete,
@@ -482,7 +548,7 @@ export class AcademicStudentReaderPostgresV1 {
           label: offer.label,
           order,
           periods,
-          officialAnnual: mark(sheetTotal, null, points),
+          officialAnnual: mark(annualTotal, null, points),
           ...(officialOutcome === undefined ? {} : { officialOutcome }),
           ...(situation === undefined ? {} : { annualSituation: situation }),
         },
@@ -498,6 +564,8 @@ export class AcademicStudentReaderPostgresV1 {
     let result: 'not-applicable' | 'approved' | 'failed' | 'failed-attendance' | 'in-progress';
     if (status === 2) {
       result = 'not-applicable';
+    } else if (!settled) {
+      result = 'in-progress';
     } else if (formal === 1) {
       result = 'approved';
     } else if (formal === 2) {
@@ -511,7 +579,9 @@ export class AcademicStudentReaderPostgresV1 {
     } else {
       result = 'in-progress';
     }
-    const annualSituation = annualSituationV1({ status, formalDecision: formal, annual });
+    const annualSituation = settled
+      ? annualSituationV1({ status, formalDecision: formal, annual })
+      : undefined;
     const student = academicStudentSchemaV1.parse({
       contractVersion: 1,
       link,

@@ -285,7 +285,7 @@ async function saveActivityV1(
   const others = activities
     .filter((row) => row !== own)
     .reduce((sum, row) => sum + Number(row.maximo ?? 0), 0);
-  const { activities: worth } = scope.about.terms[term - 1]!;
+  const worth = scope.about.points.terms[term - 1]!.qualitativeMilli / 1000;
   if (others + milli > Math.round(worth * 1000)) return refuse('over-balance');
   if (own) {
     const [highest] = await tx.query<Row>(

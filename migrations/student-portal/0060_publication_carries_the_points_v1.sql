@@ -7,6 +7,10 @@
 -- - An edition carries them only in a year whose grades are typed in the site, the only one whose points
 --   the school changes. A year of workbooks keeps the editions it has: nothing of 2026 is published
 --   again, and the reader takes the points of the year itself.
+-- - In that same year it also carries what a student who changed class brings from the one they left
+--   (`brought`, of gradebook.nota_trazida_v1): the reader adds it up as the Banco does.
+-- - `year_closed`: the 3º trimestre of a year typed in the site no longer takes grades. The reader asks
+--   it of the year itself, since no edition is made the day it closes; before it, there is no result.
 -- Same owner, grants and signatures as in 0055. Current body of publication_source_rows_v3: this one.
 -- The format changed, so the capture of each year runs full at once (0046); in 2026, with the same
 -- editions, it writes none. After gradebook-simplified 0038, which has the columns, and BEFORE the
@@ -23,8 +27,15 @@ SELECT ano AS academic_year, minimo_aprovacao AS minimum_approval, max_component
     'terms',(SELECT jsonb_agg(jsonb_build_object('maximumMilli',trimestre_total[t],
       'qualitativeMilli',trimestre_qualitativo[t],'firstAssessmentMilli',trimestre_avaliacao1[t]) ORDER BY t)
       FROM generate_series(1,3) t)) AS points,
-  notas_no_site AS grades_on_site
+  notas_no_site AS grades_on_site,
+  EXISTS (SELECT 1 FROM gradebook.prazo_lancamento p WHERE p.ano=ano_letivo.ano AND p.trimestre=3
+    AND p.fecha_em<(now() AT TIME ZONE 'America/Bahia')::date) AS year_closed
 FROM gradebook.ano_letivo WHERE ano>=2026;
+CREATE VIEW student_portal.academic_brought_mark_v1 WITH (security_barrier=true) AS
+SELECT oferta_id AS offer_id, aluno_id AS student_id, trimestre AS term, slot, maximo AS maximum, valor AS value,
+  turmas AS from_classes
+FROM gradebook.nota_trazida_v1;
+REVOKE ALL ON student_portal.academic_brought_mark_v1 FROM PUBLIC;
 CREATE OR REPLACE FUNCTION student_portal.publication_source_rows_v3(p_year smallint, p_student_ids integer[])
 RETURNS TABLE(student_id integer, class_id integer, payload_json jsonb, period_mask integer)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog
@@ -32,6 +43,7 @@ AS $fn$
 WITH context AS MATERIALIZED (
   SELECT s.student_id,s.name,y.minimum_approval,y.max_council_components,y.regiment_limit,y.assessment_names,
     CASE WHEN y.grades_on_site THEN jsonb_build_object('points',y.points) ELSE '{}'::jsonb END AS own_points,
+    y.grades_on_site,
     COALESCE((SELECT jsonb_agg(jsonb_build_object('academicYear',b.academic_year,'studentId',b.student_id,
       'classId',b.class_id,'status',b.status,'classLabel',b.class_name))
       FROM student_portal.academic_binding_v1 b WHERE b.academic_year=p_year AND b.student_id=s.student_id
@@ -78,7 +90,11 @@ WITH context AS MATERIALIZED (
         )),'[]'::jsonb),
       'closure',(SELECT jsonb_build_object('am1',f.am1_fonte,'am2',f.am2_fonte,'am3',f.am3_fonte,
         'rec1',f.rec1,'rec2',f.rec2,'rec3',f.rec3,'nc',f.rec_nc_mask,'annual',f.u_fonte)
-        FROM student_portal.academic_closure_v1 f WHERE f.offer_id=o.offer_id AND f.student_id=target.student_id)))
+        FROM student_portal.academic_closure_v1 f WHERE f.offer_id=o.offer_id AND f.student_id=target.student_id))
+        ||CASE WHEN target.grades_on_site THEN jsonb_build_object('brought',COALESCE((SELECT jsonb_agg(jsonb_build_object(
+          'term',b.term,'slot',b.slot,'maximum',b.maximum,'value',b.value,'from',b.from_classes) ORDER BY b.term,b.slot)
+          FROM student_portal.academic_brought_mark_v1 b WHERE b.offer_id=o.offer_id AND b.student_id=target.student_id),
+          '[]'::jsonb)) ELSE '{}'::jsonb END)
       FROM (SELECT * FROM student_portal.academic_offer_v1 WHERE academic_year=p_year AND class_id=target.class_id
         ORDER BY offer_id LIMIT 101) o),'[]'::jsonb))||target.own_points AS payload_json
   FROM target
@@ -90,6 +106,8 @@ SELECT raw.student_id,raw.class_id,raw.payload_json,COALESCE((
     WHERE o->'closure'->>p.field IS NOT NULL
       OR (p.position<3 AND EXISTS (SELECT 1 FROM jsonb_array_elements(o->'instruments') i
         WHERE (i->>'term')::integer=p.term AND (i->>'value' IS NOT NULL OR (i->>'observed')::boolean IS TRUE)))
+      OR (p.position<3 AND EXISTS (SELECT 1 FROM jsonb_array_elements(COALESCE(o->'brought','[]'::jsonb)) b
+        WHERE (b->>'term')::integer=p.term))
       OR (p.position>=3 AND (COALESCE((o->'closure'->>'nc')::integer,0) & (1 << (p.term-1)))<>0))
 ),0) FROM raw;
 $fn$;

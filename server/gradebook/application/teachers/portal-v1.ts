@@ -38,6 +38,8 @@ import {
   textOrNullV1,
   yesV1,
 } from './agenda-v1';
+import type { YearPointsV1 } from '../../../../shared/gradebook-contracts/settings/year-points-v1';
+import { YEAR_POINTS_SQL_V1, yearPointsOfV1 } from '../settings/year-points-v1';
 import { arrivalsV1, departuresV1, elsewhereV1, moveKeyV1 } from './moves-v1';
 import { classGridsV1 } from './sync-teachers-v1';
 
@@ -82,56 +84,50 @@ export const MINE_SQL_V1 = `SELECT o.id,o.turma_id,o.disciplina_id FROM gradeboo
 export type PortalYearV1 = {
   readonly today: string;
   readonly names: AssessmentNamesV1;
+  readonly points: YearPointsV1;
   readonly terms: readonly PortalTermV1[];
 };
 /**
  * The trimesters of the year, and which one takes grades today: the first from the first school day
  * on, and each of the others from its own day in the school's calendar or, without one marked, from
- * the day after the one before it closed.
+ * the day after the one before it closed. One closed closes those before it.
  */
 export async function portalYearV1(tx: TxV1, year: number): Promise<PortalYearV1> {
-  const rows = await tx.query<Row>(
-    `SELECT t AS trimestre,y.trimestre_total[t] AS total,y.trimestre_qualitativo[t] AS activities,
-      y.trimestre_avaliacao1[t] AS first,round(y.trimestre_total[t]::numeric*y.minimo_aprovacao/y.total_anual)::int AS minimum,
-      to_char(p.fecha_em,'YYYY-MM-DD') AS closes,to_char(${SCHOOL_TODAY_SQL_V1},'YYYY-MM-DD') AS today,
-      (${schoolYearStartedSqlV1('$1')})::int AS started,y.nomes_avaliacoes::text AS names
-    FROM gradebook.ano_letivo y CROSS JOIN generate_series(1,3) t
-    LEFT JOIN gradebook.prazo_lancamento p ON p.ano=y.ano AND p.trimestre=t WHERE y.ano=$1 ORDER BY t`,
+  const [row] = await tx.query<Row>(
+    `SELECT ${YEAR_POINTS_SQL_V1}::text AS points,y.nomes_avaliacoes::text AS names,
+      to_char(${SCHOOL_TODAY_SQL_V1},'YYYY-MM-DD') AS today,(${schoolYearStartedSqlV1('$1')})::int AS started,
+      (SELECT json_agg(to_char(p.fecha_em,'YYYY-MM-DD') ORDER BY t) FROM generate_series(1,3) t
+        LEFT JOIN gradebook.prazo_lancamento p ON p.ano=y.ano AND p.trimestre=t)::text AS closings
+    FROM gradebook.ano_letivo y WHERE y.ano=$1`,
     [year],
   );
-  const today = String(rows[0]!.today);
-  const started = yesV1(rows[0]!.started);
+  const today = String(row!.today);
+  const closings = JSON.parse(String(row!.closings)) as (string | null)[];
+  const isOver = (day: string | null) => day !== null && day < today;
   const ranges = await readTermRangesV2(tx, year);
   const terms: PortalTermV1[] = [];
-  for (const [index, row] of rows.entries()) {
-    const [total, minimum, activities, first] = [
-      row.total,
-      row.minimum,
-      row.activities,
-      row.first,
-    ].map((milli) => Number(milli) / 1000) as [number, number, number, number];
+  for (const [index, closesOn] of closings.entries()) {
     const range = ranges[index] ?? null;
-    const closesOn = textOrNullV1(row.closes);
     const before = terms.at(-1);
-    let begun = started;
+    let begun = yesV1(row!.started);
     if (before && range) begun = range.from <= today;
-    else if (before) begun = before.closesOn !== null && before.closesOn < today;
+    else if (before) begun = isOver(before.closesOn);
     let state: PortalTermV1['state'] = begun ? 'open' : 'ahead';
-    if (closesOn !== null && closesOn < today) state = 'closed';
+    if (closings.slice(index).some(isOver)) state = 'closed';
     terms.push({
-      id: termOfV1(row.trimestre),
-      total,
-      minimum,
-      activities,
-      first,
-      second: (Number(row.total) - Number(row.activities) - Number(row.first)) / 1000,
+      id: termOfV1(index + 1),
       from: range?.from ?? null,
       to: range?.to ?? null,
       closesOn,
       state,
     });
   }
-  return { today, names: assessmentNamesSchemaV1.parse(JSON.parse(String(rows[0]!.names))), terms };
+  return {
+    today,
+    names: assessmentNamesSchemaV1.parse(JSON.parse(String(row!.names))),
+    points: yearPointsOfV1(row!.points),
+    terms,
+  };
 }
 
 const KINDS: Readonly<Record<number, PartKindV1>> = { 1: 'primeira', 2: 'segunda', 3: 'paralela' };
@@ -139,16 +135,17 @@ const KINDS: Readonly<Record<number, PartKindV1>> = { 1: 'primeira', 2: 'segunda
 export const PART_COLUMNS_V1 = `i.id,i.trimestre,i.slot,i.maximo,i.descricao,
   to_char(i.inicio,'YYYY-MM-DD') AS inicio,to_char(i.fim,'YYYY-MM-DD') AS fim`;
 /** The parallel test takes the place of the two assessments, so it is worth what they are. */
-export function partOfV1(row: Row, { names, terms }: PortalYearV1): PartV1 {
+export function partOfV1(row: Row, { names, points }: PortalYearV1): PartV1 {
   const slot = Number(row.slot);
-  const term = terms[Number(row.trimestre) - 1]!;
+  const term = termOfV1(row.trimestre);
+  const { maximumMilli, qualitativeMilli } = points.terms[term - 1]!;
   const own = row.maximo === null ? null : Number(row.maximo) / 1000;
   return {
     id: String(row.id),
-    term: term.id,
+    term,
     kind: KINDS[slot] ?? 'atividade',
-    name: assessmentLabelV1(slot, term.id, names, textOrNullV1(row.descricao)),
-    max: slot === 3 ? term.first + term.second : own,
+    name: assessmentLabelV1(slot, term, names, textOrNullV1(row.descricao)),
+    max: slot === 3 ? (maximumMilli - qualitativeMilli) / 1000 : own,
     from: textOrNullV1(row.inicio),
     to: textOrNullV1(row.fim),
   };
@@ -275,6 +272,7 @@ export async function readTeachersPortalV1(
       year,
       today: about.today,
       teacher: { oid, name },
+      points: about.points,
       terms: about.terms,
       classes,
       lessons: await lessonsV1(tx, year, classes),

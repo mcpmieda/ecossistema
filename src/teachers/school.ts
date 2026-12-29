@@ -1,3 +1,4 @@
+import type { YearPointsV1 } from '../../shared/gradebook-contracts/settings/year-points-v1';
 import type { BellShiftV1 } from '../../shared/student-portal-contracts/school-bells-v1';
 import type { NoticeV1, ResourceV1, TermIdV1 } from '../../shared/teachers/panel-v1';
 import type {
@@ -9,6 +10,7 @@ import type {
   PortalTermV1,
   TeachersPortalV1,
 } from '../../shared/teachers/portal-v1';
+import { passingMarkMilliV1 } from '../gradebook-domain/calculations/simplified/resolve-student-mark-presentation-v1';
 import { subjectOf, type SubjectId } from './subjects';
 
 /** Blank, "Não fez" or the grade itself. */
@@ -83,6 +85,8 @@ type School = {
   teacher: { oid: string; name: string; first: string; initials: string };
   /** The school's day. */
   today: { date: Date; weekday: number };
+  /** What the year and each trimester are worth. */
+  points: YearPointsV1;
   terms: Term[];
   classes: SchoolClass[];
   lessons: Lesson[];
@@ -179,7 +183,8 @@ const classIn = ({
     seats,
   };
 };
-function termIn({ id, state, total, minimum, activities, from, to, closesOn }: PortalTermV1): Term {
+function termIn({ id, state, from, to, closesOn }: PortalTermV1, points: YearPointsV1): Term {
+  const { maximumMilli, qualitativeMilli } = points.terms[id - 1]!;
   const next = state === 'ahead' ? from : (closesOn ?? to);
   const weeksTo = (day: string) =>
     Math.ceil((dateOf(day).getTime() - dateOf(from!).getTime()) / DAY_MS / 7);
@@ -187,9 +192,9 @@ function termIn({ id, state, total, minimum, activities, from, to, closesOn }: P
   return {
     id,
     name: `${id}º trimestre`,
-    max: total,
-    min: minimum,
-    activities,
+    max: maximumMilli / 1000,
+    min: passingMarkMilliV1(maximumMilli, points) / 1000,
+    activities: qualitativeMilli / 1000,
     state,
     closesOn,
     day: next && longDay(dateOf(next)),
@@ -206,8 +211,16 @@ function termIn({ id, state, total, minimum, activities, from, to, closesOn }: P
 }
 
 /** What the pages are made with as they open: with any of it changed, they have to open again. */
-const frameOf = ({ today, terms, classes, lessons, releases, resources }: TeachersPortalV1) =>
-  JSON.stringify([today, terms, classes.map(({ id }) => id), lessons, releases, resources]);
+const frameOf = ({ today, points, terms, classes, ...rest }: TeachersPortalV1) =>
+  JSON.stringify([
+    today,
+    points,
+    terms,
+    classes.map(({ id }) => id),
+    rest.lessons,
+    rest.releases,
+    rest.resources,
+  ]);
 let frame = '';
 export const isSameSchool = (portal: TeachersPortalV1) => frameOf(portal) === frame;
 
@@ -222,7 +235,8 @@ export function openSchool(portal: TeachersPortalV1): void {
   Object.assign(SCHOOL, {
     year: portal.year,
     teacher: { oid: portal.teacher.oid, name, first: firstWord(name), initials: initials(name) },
-    terms: portal.terms.map(termIn),
+    points: portal.points,
+    terms: portal.terms.map((term) => termIn(term, portal.points)),
     classes,
     lessons: portal.lessons
       .flatMap(({ weekday, shift, lesson: slot, id }) => {

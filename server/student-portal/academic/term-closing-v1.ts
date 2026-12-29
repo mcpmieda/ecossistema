@@ -7,8 +7,11 @@ import {
   type TermClosingV1,
 } from '../../../shared/student-portal-contracts/term-closing-v1';
 import type { YearMinimumV1 } from '../../../shared/gradebook-contracts/settings/year-points-v1';
+import { broughtQualitativeMaximumV1 } from '../../../src/gradebook-domain/calculations/simplified/brought-marks-v1';
 import {
+  BROUGHT_ACTIVITIES_SLOT_V1,
   simplifiedQualitativeRecordedMaximumV1,
+  type SimplifiedInstrumentSlotV1,
   type SimplifiedTermOutcomeV1,
 } from '../../../src/gradebook-domain/calculations/simplified/resolve-simplified-academic-engine-v1';
 
@@ -92,10 +95,22 @@ export function evaluateTermClosingV1(input: TermClosingInputV1): TermClosingEva
   const hasQualitative = input.instruments.some((item) => item.slot >= 11);
   // D14: the points the teacher gave; the trimester's ceiling only stands in when a maximum is
   // unknown.
-  const qualitativeMaximum =
-    simplifiedQualitativeRecordedMaximumV1(
-      input.instruments.map((item) => ({ slot: item.slot, maximumMilli: item.maximum ?? null })),
-    ) ?? outcome.expectedQualitativeMaximumMilli;
+  const expected = outcome.expectedQualitativeMaximumMilli;
+  const facts = input.instruments.map(({ slot, value, maximum, observed }) => ({
+    slot: slot as SimplifiedInstrumentSlotV1,
+    valueMilli: value,
+    maximumMilli: maximum ?? null,
+    observed,
+  }));
+  const isBrought = ({ slot }: { slot: number }) => slot === BROUGHT_ACTIVITIES_SLOT_V1;
+  const brought = facts.find(isBrought);
+  const qualitativeMaximum = brought
+    ? broughtQualitativeMaximumV1(
+        facts.filter((fact) => !isBrought(fact)),
+        brought,
+        expected,
+      )
+    : (simplifiedQualitativeRecordedMaximumV1(facts) ?? expected);
   const qualitativeRatio = hasQualitative
     ? ratio(outcome.qualitativeOperationalMilli, qualitativeMaximum)
     : null;

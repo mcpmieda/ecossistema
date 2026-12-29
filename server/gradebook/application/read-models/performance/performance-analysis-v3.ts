@@ -10,10 +10,12 @@ import {
 } from '../../../../../shared/gradebook-contracts/performance/performance-analysis-v3';
 
 import type { YearMinimumV1 } from '../../../../../shared/gradebook-contracts/settings/year-points-v1';
+import { broughtQualitativeMaximumV1 } from '../../../../../src/gradebook-domain/calculations/simplified/brought-marks-v1';
 import { simplifiedQualitativeRecordedMaximumV1 } from '../../../../../src/gradebook-domain/calculations/simplified/resolve-simplified-academic-engine-v1';
 import { meetsAnnualMinimumMilliV1 } from '../../../../../src/gradebook-domain/calculations/simplified/resolve-student-mark-presentation-v1';
 import {
   performanceRecoveryCellIsRelevantV2,
+  type PerformanceFactV2,
   type PerformanceProjectionV2,
 } from '../../results/relational-performance-facts-v2';
 
@@ -60,7 +62,16 @@ function dimension(
   const state = resolved.every(Boolean) ? 'complete' : 'partial';
   const maximumMilli = quantitative
     ? sum(outcomes.map((value) => value!.quantitativeMaximumMilli))
-    : simplifiedQualitativeRecordedMaximumV1(factsByTerm.flat());
+    : simplifiedQualitativeRecordedMaximumV1(
+        factsByTerm.flatMap((facts, index): Pick<PerformanceFactV2, 'slot' | 'maximumMilli'>[] => {
+          const brought = projection.brought.find((fact) => fact.term === terms[index]);
+          if (!brought) return facts;
+          const { expectedQualitativeMaximumMilli: most } = outcomes[index]!;
+          return [
+            { slot: brought.slot, maximumMilli: broughtQualitativeMaximumV1(facts, brought, most) },
+          ];
+        }),
+      );
   return {
     state,
     recordedMilli: null,

@@ -90,7 +90,7 @@ it.each(['score', 'nc', 'rr', 'recovery-pending'] as const)(
     for (const term of [1, 2, 3] as const) {
       const current = resolveSimplifiedTermV1({
         term,
-        points: source.points,
+        points: source.year_points,
         instruments: source.offers[0]!.instruments.filter((item) => item.term === term).map(
           (item) => ({
             slot: item.slot as SimplifiedInstrumentSlotV1,

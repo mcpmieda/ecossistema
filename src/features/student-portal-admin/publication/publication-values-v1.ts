@@ -63,6 +63,12 @@ export function publicationCommandV1(
     throw new PortalClientErrorV1('invalid-request');
   return { ...common, operation, targetDataVersion: item.availableRevision };
 }
+/** The edition asked for, or a newer one: what follows the newest by itself has already moved on. */
+const isAtLeastV1 = (published: string | null, asked: string) => {
+  const [generation, revision] = asked.split(':');
+  const [own, at] = (published ?? '').split(':');
+  return published === asked || (own === generation && Number(at) > Number(revision));
+};
 /** An aggregated revision can represent only some profiles; it is not a completion count. */
 export function publicationObservationV1(
   scope: ScopeV1,
@@ -75,7 +81,7 @@ export function publicationObservationV1(
       ? (item?.state === 'available' || item?.state === 'no-data') &&
         item.publishedRevision === null
       : (item?.state === 'published' || item?.state === 'update-pending') &&
-        item.publishedRevision === command.targetDataVersion;
+        isAtLeastV1(item.publishedRevision, command.targetDataVersion);
   if (!observed) {
     return 'waiting';
   }
