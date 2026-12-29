@@ -90,7 +90,8 @@ export const GRADEBOOK_CURRENT_SCHEMA_PLAN_V1 = [
  * Candidate package requires the full applied Portal lineage through 0024, including shared identity.
  * 0025 comes after Portal 0010, which still indexes the granular history it drops; 0030 after
  * Portal 0045, which stops reading the R/R mask it drops. 0048 lê a coluna da 0031; 0032 depois
- * dela; 0033 devolve a máscara R/R que a 0030 apagou.
+ * dela; 0033 devolve a máscara R/R que a 0030 apagou. A 0039 dá ao Banco a leitura dos horários do
+ * Portal (0030 de lá).
  */
 export const GRADEBOOK_RECONCILIATION_SCHEMA_PLAN_V1 = [
   'gradebook-simplified/0015_student_reconciliation_v1.sql',
@@ -108,6 +109,24 @@ export const GRADEBOOK_RECONCILIATION_SCHEMA_PLAN_V1 = [
   'gradebook-simplified/0035_previous_council_v1.sql',
   'gradebook-simplified/0036_school_mark_v1.sql',
   'gradebook-simplified/0037_student_list_until_v1.sql',
+  'gradebook-simplified/0038_teachers_panel_v1.sql',
+  'student-portal/0030_school_bells_v1.sql',
+  'gradebook-simplified/0039_teacher_grades_v1.sql',
+] as const;
+
+/** The teachers' portal and its panel in the Centro (0038 and 0039). */
+const GRADEBOOK_TEACHERS_TABLES_V1 = [
+  'atividade_padrao',
+  'aviso_professor',
+  'mapa_sala',
+  'nota_mudanca',
+  'painel_professores',
+  'prazo_lancamento',
+  'prazo_liberado',
+  'professor_conta',
+  'professor_smecel',
+  'recurso',
+  'reserva',
 ] as const;
 
 export const GRADEBOOK_RECONCILIATION_TABLES_V1 = [
@@ -133,6 +152,7 @@ export const GRADEBOOK_CANDIDATE_TABLES_V1 = [
   ),
   'student_identity',
   ...GRADEBOOK_RECONCILIATION_TABLES_V1,
+  ...GRADEBOOK_TEACHERS_TABLES_V1,
 ];
 
 function integer(value: unknown, code: string): number {

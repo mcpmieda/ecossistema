@@ -14,6 +14,10 @@ import {
 } from '../../../../shared/gradebook-contracts/settings/assessment-names-v1';
 import { officialSubjectV1 } from '../../../../shared/student-portal-contracts/official-subjects-v1';
 import { schoolBellsDaysV1 } from '../../../../shared/student-portal-contracts/school-bells-v1';
+import {
+  schoolCalendarDaysV1,
+  schoolDaysOffOfV1,
+} from '../../../../shared/student-portal-contracts/school-calendar-v1';
 import { readTermRangesV2 } from '../../../attendance/student-years-v2';
 import type {
   GradebookPostgresTransactionalPortV1,
@@ -241,7 +245,8 @@ export async function readTeachersPortalV1(
     const classes = await classesV1(tx, entry, about);
     const mine = new Set(classes.map(({ classId, subject }) => `${classId} ${subject}`));
     const [school] = await tx.query<Row>(
-      `SELECT ${ASSISTANT_COLUMNS_V1},(SELECT bells_json::text FROM student_portal.school_bells_v1 WHERE academic_year=$1) AS bells
+      `SELECT ${ASSISTANT_COLUMNS_V1},(SELECT bells_json::text FROM student_portal.school_bells_v1 WHERE academic_year=$1) AS bells,
+        (SELECT days_json::text FROM student_portal.school_calendar_v1 WHERE academic_year=$1) AS calendar
       FROM gradebook.painel_professores`,
       [year],
     );
@@ -254,6 +259,12 @@ export async function readTeachersPortalV1(
       lessons: await lessonsV1(tx, year, classes),
       bells:
         school?.bells == null ? null : schoolBellsDaysV1.parse(JSON.parse(String(school.bells))),
+      daysOff:
+        school?.calendar == null
+          ? []
+          : schoolDaysOffOfV1(schoolCalendarDaysV1.parse(JSON.parse(String(school.calendar)))).map(
+              ({ date, note }) => ({ day: date, text: note ?? null }),
+            ),
       releases: (await releasesV1(tx, year)).filter(({ classId, subject }) =>
         mine.has(`${classId} ${subject}`),
       ),
