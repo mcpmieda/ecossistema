@@ -2,6 +2,7 @@ import { Moon, Smartphone, Sun, Sunset, X } from 'lucide-react';
 import { StrictMode, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { TeachersPanelV1 } from '../../../shared/teachers/panel-v1';
+import { previewPhotosV1 } from '../../adm-preview/photos-preview-v1';
 import { TeachersApp } from '../app';
 import { firstWord } from '../school';
 import '../home/home.css';
@@ -24,6 +25,12 @@ document.documentElement.toggleAttribute('data-framed', framed);
 const asked = new URLSearchParams(location.search);
 const askedHour = asked.get('hora');
 
+/** No photo storage here: with `?synthetic` in the address everybody has the same invented photo. */
+const nativeFetch = window.fetch.bind(window);
+window.fetch = (input, init) =>
+  String(input).startsWith('/api/student-photos/')
+    ? previewPhotosV1(nativeFetch, String(input), init)
+    : nativeFetch(input, init);
 /** Who has access in the invented year, for the preview's own bar. */
 const teachers = fetch('/api/gradebook/teachers-panel?ano=2027')
   .then((response) => response.json() as Promise<TeachersPanelV1>)

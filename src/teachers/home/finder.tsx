@@ -68,7 +68,7 @@ export function Finder({
             <li key={item.id}>
               <button type="button" onClick={() => choose(item)}>
                 {item.student ? (
-                  <Face name={item.student.name} tint={item.student.number} size="sm" />
+                  <Face student={item.student} size="sm" />
                 ) : (
                   <img src={subjectObjects(item.group.subject)} alt="" />
                 )}

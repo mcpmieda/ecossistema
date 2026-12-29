@@ -1,5 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { MarkConflictV1, TeachersPortalV1 } from '../../../shared/teachers/portal-v1';
+import type {
+  MarkConflictV1,
+  TeachersAbsencesV1,
+  TeachersPortalV1,
+} from '../../../shared/teachers/portal-v1';
 import {
   classOf,
   classTerm,
@@ -12,7 +16,7 @@ import {
   type Part,
   type Student,
 } from '../school';
-import { REFUSALS, saveChange } from '../server';
+import { readAbsences, REFUSALS, saveChange } from '../server';
 import { withMark } from './assistant';
 import { conflictLine, newsOf } from './changes';
 import { createKeeper, type KeeperState, type Typed } from './keeper';
@@ -36,6 +40,17 @@ const everyone = () => each(({ students, gone }) => [...students, ...gone]) as G
 const only = (grades: Grades, isWanted: (student: Student) => boolean): Grades =>
   Object.fromEntries(
     Object.entries(grades).map(([group, students]) => [group, students.filter(isWanted)] as const),
+  );
+const withAbsences = (grades: Grades, absences: TeachersAbsencesV1): Grades =>
+  Object.fromEntries(
+    Object.entries(grades).map(([group, students]) => {
+      const counts = absences[group];
+      if (!counts) return [group, students] as const;
+      return [
+        group,
+        students.map((student) => ({ ...student, absences: counts[student.id] ?? null })),
+      ] as const;
+    }),
   );
 const isGone = ({ move }: Student) => move?.way === 'to';
 /** Tells the teacher something: what went wrong or, as news, what somebody else did. */
@@ -70,6 +85,14 @@ export function useGrades(onTell: Tell) {
           latest.current.grades,
         ),
     });
+
+  /** The absences come after the page is open, and again with the school as it is then. */
+  const absences = useRef<TeachersAbsencesV1>({});
+  const askAbsences = async () => {
+    absences.current = await readAbsences();
+    show({ grades: withAbsences(latest.current.grades, absences.current) });
+  };
+  useEffect(() => void askAbsences(), []);
 
   const [keeper] = useState(() =>
     createKeeper({
@@ -131,7 +154,11 @@ export function useGrades(onTell: Tell) {
     }
     const before = latest.current.grades;
     openSchool(portal);
-    show({ grades: everyone(), parts: each(({ parts }) => parts) });
+    show({
+      grades: withAbsences(everyone(), absences.current),
+      parts: each(({ parts }) => parts),
+    });
+    void askAbsences();
     const news = SCHOOL.classes.flatMap(({ id, parts, students }) =>
       students.flatMap((student) => {
         const old = before[id]!.find((item) => item.id === student.id);

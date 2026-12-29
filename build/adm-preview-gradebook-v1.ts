@@ -671,6 +671,19 @@ async function createBackend(server: ViteDevServer) {
             )
           ).rows.map((row) => ({ id: row.id, count: row.numero % 4 })),
         );
+      // Nothing was read from the Smecel in the preview.
+      if (search.includes('faltas=1'))
+        return Response.json(
+          Object.fromEntries(
+            (
+              await pg.query<{ id: string; counts: Record<string, number> }>(
+                `SELECT o.id::text AS id,json_object_agg(v.aluno_id,
+                  CASE WHEN v.aluno_id%3=0 THEN (v.aluno_id*7+o.disciplina_id)%8 ELSE 0 END) AS counts
+                FROM gradebook.oferta o JOIN gradebook.vinculo v ON v.turma_id=o.turma_id WHERE o.ano=2027 GROUP BY o.id`,
+              )
+            ).rows.map(({ id, counts }) => [id, counts]),
+          ),
+        );
       for (const route of routes) {
         const response = await route(request(), env, () => undefined);
         if (!response) continue;

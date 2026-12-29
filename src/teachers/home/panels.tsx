@@ -164,7 +164,7 @@ export function ClassPanel({
                   onBlur={() => onPoint(null)}
                   {...pointing(onPoint, student.id)}
                 >
-                  <Face name={student.name} tint={student.number} size="sm" />
+                  <Face student={student} size="sm" />
                   <span>{student.name}</span>
                   {typing ? null : (
                     <b data-level={standing.level}>
@@ -246,6 +246,7 @@ export function StudentPanel({
   return (
     <DeskPanelV1
       icon={UserRound}
+      photo={<Face student={student} />}
       title={student.name}
       note={isGone ? `Foi do ${group.label}` : `${group.label}, número ${student.number}`}
       action={

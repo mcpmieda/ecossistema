@@ -14,6 +14,7 @@ import {
   NO_STORE_HEADERS_V1,
   readBoundedJson,
 } from '../../http/security';
+import { readAbsencesV1 } from '../application/teachers/absences-v1';
 import { changeTeachersPortalV1 } from '../application/teachers/portal-changes-v1';
 import {
   teacherAccountSchemaV1,
@@ -68,7 +69,12 @@ export async function handleTeachersPortalRequestV1(
         headers: { ...KEPT_A_DAY, 'Content-Type': photo.type },
       });
     }
-    if (request.method === 'GET') return answer(await readTeachersPortalV1(database, person));
+    if (request.method === 'GET')
+      return answer(
+        url.searchParams.has('faltas')
+          ? await readAbsencesV1(database, person)
+          : await readTeachersPortalV1(database, person),
+      );
     const change = teachersPortalChangeSchemaV1.safeParse(await readBoundedJson(request, 65_536));
     if (!change.success)
       return answer({ state: 'refused', reason: 'invalid' } satisfies TeachersPortalAnswerV1, 400);

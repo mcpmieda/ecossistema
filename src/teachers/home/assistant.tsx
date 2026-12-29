@@ -519,7 +519,7 @@ export function ReviewPanel({
             return (
               <li key={student.id} data-mark-column="conferir" data-wrong={over !== undefined}>
                 <DeskPersonV1
-                  photo={<Face name={student.name} tint={student.number} size="sm" />}
+                  photo={<Face student={student} size="sm" />}
                   name={student.name}
                   note={
                     over === undefined ? note : `${pointsText(over)} passa de ${pointsText(max)}`

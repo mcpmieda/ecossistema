@@ -1,4 +1,5 @@
 import type { CSSProperties, ReactNode } from 'react';
+import { usePhoto, useShade } from '../photo';
 import type { Student } from '../school';
 import type { Plan } from './plans';
 import { landingIn } from './school-rooms';
@@ -34,9 +35,7 @@ export function metreAt(plan: Plan, size: FigureSize, y: number) {
  * short hair is all behind it. */
 const SKINS = 4;
 const HAIR = { F: ['menina', 8, 8], M: ['menino', 2, 5] } as const;
-/** Always the same look for the same student.
- * shortcut: the skin is drawn by lot because nobody here has a photo; with the real ones it is read
- * from each photo as it is shown, and never stored. */
+/** Always the same look for the same student. The shade is of the photo; by lot, only without one. */
 function lookOf({ id, sex }: Student) {
   const mixed = [...id].reduce(
     (sum, letter) => Math.imul(sum ^ letter.codePointAt(0)!, 16777619),
@@ -56,7 +55,8 @@ export function Figure({
   index,
   children,
 }: Readonly<{ student: Student; size: FigureSize; index: number; children: ReactNode }>) {
-  const { skin, hair } = lookOf(student);
+  const { skin: lot, hair } = lookOf(student);
+  const skin = useShade(usePhoto(student)) ?? lot;
   const layer = (name: string) => (
     <img
       src={LAYERS[`./assets/alunos/${CAMERAS[size].file}-${name}.webp`]}

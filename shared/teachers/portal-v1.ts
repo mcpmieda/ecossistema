@@ -120,6 +120,10 @@ export type TeachersPortalV1 = {
   assistant: { on: boolean; grades: boolean; bookings: boolean; voice: boolean };
 };
 
+/** The absences of this month in the teacher's subject, by class (`PortalClassV1.id`) and by student. They
+ * come after the rest (`?faltas=1`), and whoever is not here is not known yet. */
+export type TeachersAbsencesV1 = Readonly<Record<string, Readonly<Record<string, number>>>>;
+
 export type MarkChangeV1 = { part: string; student: string; from: MarkV1; to: MarkV1 };
 export type ActivityV1 = {
   term: TermIdV1;

@@ -215,7 +215,7 @@ export function GradesPhone({
                   setListing(false);
                 }}
               >
-                <Face name={item.name} tint={item.number} size="sm" />
+                <Face student={item} size="sm" />
                 <span>{item.name}</span>
                 <b data-empty={markOf(item, chosen) === null}>
                   {written(markOf(item, chosen)) || 'Lançar'}
@@ -228,7 +228,7 @@ export function GradesPhone({
         <>
           <div className="tp-one__card" ref={card}>
             <header>
-              <Face name={student.name} tint={student.number} size="lg" />
+              <Face student={student} size="lg" />
               <div>
                 <h1>{student.name}</h1>
                 <p>Número {student.number}</p>

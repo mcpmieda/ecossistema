@@ -190,7 +190,7 @@ function Half({
               <td>{isGone ? '' : student.number}</td>
               <th scope="row">
                 <button type="button" onClick={() => onStudent(student.id)}>
-                  <Face name={student.name} tint={student.number} size="sm" />
+                  <Face student={student} size="sm" />
                   <span>{student.name}</span>
                   {student.move ? (
                     <ArrowRightLeft size={12} aria-label="Trocou de turma" role="img" />

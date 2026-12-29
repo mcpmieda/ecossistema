@@ -1,6 +1,7 @@
 import {
   TEACHERS_PORTAL_PATH_V1,
   type PortalRefusalV1,
+  type TeachersAbsencesV1,
   type TeachersPortalAnswerV1,
   type TeachersPortalChangeV1,
   type TeachersPortalV1,
@@ -14,18 +15,21 @@ export class PortalAwayError extends Error {
 }
 
 /** The administration types in the place of the teacher the address names (`?professor=`). */
-function address(): string {
+function address(what: Record<string, string> = {}): string {
   const teacher = new URLSearchParams(location.search).get('professor');
-  return teacher
-    ? `${TEACHERS_PORTAL_PATH_V1}?professor=${encodeURIComponent(teacher)}`
-    : TEACHERS_PORTAL_PATH_V1;
+  const query = new URLSearchParams({ ...(teacher && { professor: teacher }), ...what });
+  return `${TEACHERS_PORTAL_PATH_V1}?${query}`;
+}
+async function read<What>(from: string): Promise<What> {
+  const response = await fetch(from, { credentials: 'same-origin', cache: 'no-store' });
+  if (!response.ok) throw new PortalAwayError(response.status);
+  return (await response.json()) as What;
 }
 
-export async function readPortal(): Promise<TeachersPortalV1> {
-  const response = await fetch(address(), { credentials: 'same-origin', cache: 'no-store' });
-  if (!response.ok) throw new PortalAwayError(response.status);
-  return (await response.json()) as TeachersPortalV1;
-}
+export const readPortal = () => read<TeachersPortalV1>(address());
+/** The absences of the month; none when they could not be read, and the page goes on without them. */
+export const readAbsences = () =>
+  read<TeachersAbsencesV1>(address({ faltas: '1' })).catch((): TeachersAbsencesV1 => ({}));
 
 /** Goes up as something is sent to the school and as it answers. */
 let moves = 0;

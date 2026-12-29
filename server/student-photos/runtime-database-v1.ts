@@ -26,5 +26,5 @@ export async function openPhotoDatabaseV1(env: RuntimeEnv) {
         }),
       ),
   };
-  return { database, close: () => native.close() };
+  return { database, gradebook: native, close: () => native.close() };
 }

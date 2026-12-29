@@ -152,7 +152,7 @@ function addressV1(form: Row): string | null {
  * goes wrong in it, the sheet still has the rest. A year the Conciliação never saw, or a database
  * without the attendance, has its sheets with those lines blank.
  */
-async function apartV1<T>(
+export async function apartV1<T>(
   database: GradebookPostgresTransactionalPortV1,
   part: 'profiles' | 'forms' | 'terms' | 'frequency' | 'incidents',
   none: T,

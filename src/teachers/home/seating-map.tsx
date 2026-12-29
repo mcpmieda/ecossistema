@@ -253,7 +253,7 @@ export function SeatingMap({
                   data-dragged={dragged}
                   style={{ left: `${x}%`, top: `${y}%`, zIndex: seat === moving ? 50 : seat }}
                 >
-                  <Face name={student.name} tint={student.number} size="sm" />
+                  <Face student={student} size="sm" />
                   <span>{firstName(student)}</span>
                 </li>
               );
@@ -298,7 +298,7 @@ export function SeatingMap({
                         onClick={() => setHeld(seat === held ? null : seat)}
                       >
                         <DeskPersonV1
-                          photo={<Face name={student.name} tint={student.number} size="sm" />}
+                          photo={<Face student={student} size="sm" />}
                           name={student.name}
                           note={seatName(seat, desks)}
                         />

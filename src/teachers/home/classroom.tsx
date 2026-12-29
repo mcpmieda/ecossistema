@@ -161,7 +161,7 @@ function TurningFace({ student, grade }: Readonly<{ student: Student; grade?: Sp
   if (grade) last.current = grade;
   return (
     <span className="ta-turn" data-turned={grade !== undefined}>
-      <Face name={student.name} tint={student.number} size="sm" />
+      <Face student={student} size="sm" />
       {last.current ? <em data-tone={last.current.tone}>{last.current.text}</em> : null}
     </span>
   );

@@ -258,7 +258,7 @@ function HelpFaces({
             onClick={() => onStudent(student.id)}
             aria-label={`${student.name}, ${standing.reason}`}
           >
-            <Face name={student.name} tint={student.number} size="sm" />
+            <Face student={student} size="sm" />
             <span>{firstName(student)}</span>
             <small>
               {standing.level === 'below'

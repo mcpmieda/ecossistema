@@ -1,21 +1,28 @@
 import { Avatar, ToggleButton, ToggleButtonGroup } from '@heroui/react';
 import { CalendarClock } from 'lucide-react';
 import type { CSSProperties, ReactNode } from 'react';
-import { initials, type Term } from './school';
+import { useNearScreenV1 } from '../shared/ui/near-screen-v1';
+import { usePhoto } from './photo';
+import { initials, type Student, type Term } from './school';
 import { SUBJECTS, type SubjectId } from './subjects';
 
 export const toneOf = (subject: SubjectId) =>
   ({ '--tone': SUBJECTS[subject]!.tone }) as CSSProperties;
 
-/** A student by the initials; the school's own photo takes this place in the real site. */
+/** A student by the school's photo or, without one, by the initials. */
 export function Face({
-  name,
-  tint,
+  student,
   size = 'md',
-}: Readonly<{ name: string; tint: number; size?: 'sm' | 'md' | 'lg' }>) {
+}: Readonly<{ student: Student; size?: 'sm' | 'md' | 'lg' }>) {
+  const [near, root] = useNearScreenV1(false);
+  const photo = usePhoto(student, near);
   return (
-    <Avatar size={size} className="tp-face" data-tint={tint % 6}>
-      <Avatar.Fallback>{initials(name)}</Avatar.Fallback>
+    <Avatar ref={root} size={size} className="tp-face" data-tint={student.number % 6}>
+      {photo ? (
+        <img className="avatar__image" src={photo} alt="" decoding="async" />
+      ) : (
+        <Avatar.Fallback>{initials(student.name)}</Avatar.Fallback>
+      )}
     </Avatar>
   );
 }
