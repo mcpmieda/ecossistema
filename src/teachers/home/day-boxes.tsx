@@ -5,7 +5,7 @@ import { useId, useRef, useState, type ClipboardEvent, type KeyboardEvent } from
 
 const two = (value: number) => String(value).padStart(2, '0');
 /** The day the two boxes say; null with both empty, undefined while it is not a day. */
-export function dayFrom(day: string, month: string, year: number): string | null | undefined {
+function dayFrom(day: string, month: string, year: number): string | null | undefined {
   if (!day && !month) return null;
   const date = new Date(year, Number(month) - 1, Number(day));
   const real = Number(month) === date.getMonth() + 1 && Number(day) === date.getDate();

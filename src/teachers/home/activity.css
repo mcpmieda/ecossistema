@@ -204,8 +204,3 @@
     margin: 0;
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .ac-balance i {
-    transition: none;
-  }
-}

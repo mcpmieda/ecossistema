@@ -664,11 +664,6 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .th-stage *,
-  .th-face {
-    animation: none !important;
-    transition: none !important;
-  }
   .th-time {
     display: none;
   }

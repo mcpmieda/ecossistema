@@ -1074,6 +1074,16 @@ body {
   color: var(--quiet);
   font-size: 13px;
 }
+/* A phone opens the page at 90% (professores.html), which React Aria takes off the height it says is in
+ * sight: without this the windows would end above the foot of the screen. */
+@media (hover: none) {
+  .drawer__backdrop,
+  .drawer__content,
+  .modal__backdrop,
+  .modal__container {
+    height: min(var(--visual-viewport-height) / 0.9, 100dvh);
+  }
+}
 @media (max-width: 759px) {
   /* Beside the buttons there is room for the least of it: the grades themselves have their cross. */
   :is(.ts-sheet, .th-bar) .tp-saving[data-kept='true'] small {

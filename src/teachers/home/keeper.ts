@@ -349,4 +349,3 @@ export function createKeeper({
     stop,
   };
 }
-export type Keeper = ReturnType<typeof createKeeper>;

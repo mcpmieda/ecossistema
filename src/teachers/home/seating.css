@@ -115,19 +115,8 @@
   margin-top: calc(var(--face) * -0.8);
   filter: drop-shadow(0 3px 3px rgb(0 0 0 / 0.4));
 }
-/* Whoever has just enrolled, until the teacher knows them. */
-@keyframes tm-enrol {
-  from {
-    opacity: 0;
-    scale: 0.4;
-  }
-}
 .tm-students li[data-dragged='true'] {
   transition: none;
-}
-.tr-list button[aria-pressed='true'] {
-  background: var(--mist);
-  box-shadow: inset 0 0 0 1.5px var(--accent);
 }
 
 @media (max-width: 759px) {

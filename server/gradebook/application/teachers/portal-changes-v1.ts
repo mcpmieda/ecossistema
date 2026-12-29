@@ -151,6 +151,10 @@ async function saveActivityV1(
   let id = Number(part);
   if (part !== null && !own) return refuse('not-yours');
   const milli = Math.round(max * 1000);
+  const after = { nome: name, valor: milli, inicio: start, fim: end };
+  const typed = JSON.stringify(after);
+  // The very same again: it was made, and the answer was lost on the way.
+  if (!own && activities.some((row) => JSON.stringify(activityOf(row)) === typed)) return;
   const others = activities
     .filter((row) => row !== own)
     .reduce((sum, row) => sum + Number(row.maximo ?? 0), 0);
@@ -181,7 +185,7 @@ async function saveActivityV1(
     {
       ...{ ...placeOf(scope), term, part: id, kind: 'atividade' },
       before: own ? activityOf(own) : null,
-      after: { nome: name, valor: milli, inicio: start, fim: end },
+      after,
     },
   ]);
 }
@@ -369,10 +373,13 @@ async function bookV1(
   ]);
   if (!mine.some((item) => item.weekday === weekday && item.lesson === lesson))
     return refuse('not-yours');
+  // Asked again because the answer was lost on the way, it is the one there already.
   const { rows } = await tx.executeNative<{ id: string }>(
-    `INSERT INTO gradebook.reserva(recurso,dia,aula,turno,turma_id,oid)
-    SELECT r.id,$2::date,$3::smallint,$4,$5,$6::uuid FROM gradebook.recurso r
-    WHERE r.id=$1 AND r.ativo AND $2::date>=${SCHOOL_TODAY_SQL_V1} ON CONFLICT DO NOTHING RETURNING id::text`,
+    `WITH made AS (INSERT INTO gradebook.reserva(recurso,dia,aula,turno,turma_id,oid)
+      SELECT r.id,$2::date,$3::smallint,$4,$5,$6::uuid FROM gradebook.recurso r
+      WHERE r.id=$1 AND r.ativo AND $2::date>=${SCHOOL_TODAY_SQL_V1} ON CONFLICT DO NOTHING RETURNING id)
+    SELECT id::text FROM made UNION ALL SELECT id::text FROM gradebook.reserva
+    WHERE recurso=$1 AND dia=$2::date AND aula=$3::smallint AND turno=$4 AND turma_id=$5 AND oid=$6::uuid`,
     [resource, day, lesson, of.turno, of.classId, entry.oid],
   );
   return rows[0] ? { state: 'saved', booking: rows[0].id } : refuse('taken');

@@ -60,6 +60,9 @@
   border-radius: 14px;
   backface-visibility: hidden;
   transform: rotateX(-90deg) translateZ(50cqh);
+}
+/* By itself: in one rule with the turn, the build makes one of the two, and the next rule would undo both. */
+.th-live > .th-face {
   translate: 0 0 -50cqh;
 }
 .th-face[data-state='in'] {

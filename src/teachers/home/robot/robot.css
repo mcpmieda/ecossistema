@@ -74,10 +74,3 @@
     --robot-small: 0.6;
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .tb-robot,
-  .tb-robot * {
-    animation: none;
-    transition: none;
-  }
-}

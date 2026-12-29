@@ -590,7 +590,7 @@ const savedRow = ({ shown, answer, undo, rest }: Assistant): Row => {
       <Button size="sm" variant="secondary" onPress={undo}>
         Desfazer
       </Button>
-      <TimeLeft key={answer.line} onEnd={rest} />
+      <TimeLeft key={answer.line} leaves onEnd={rest} />
     </>
   );
 };
@@ -639,7 +639,7 @@ const saidRow = ({ answer, close, rest }: Assistant): Row => {
       <Button isIconOnly size="sm" variant="ghost" aria-label="Fechar" onPress={close}>
         <X size={16} />
       </Button>
-      {kind === 'said' && !stays && !read ? <TimeLeft key={line} onEnd={rest} /> : null}
+      {kind === 'said' && !stays && !read ? <TimeLeft key={line} leaves onEnd={rest} /> : null}
     </>
   );
 };

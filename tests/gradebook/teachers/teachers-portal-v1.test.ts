@@ -389,6 +389,12 @@ describe('the activities the teacher makes', () => {
     expect(await create({ from: null })).toEqual({ state: 'refused', reason: 'invalid' });
     expect(await create({ from: last, to: day })).toEqual({ state: 'refused', reason: 'invalid' });
   });
+  it('is made once when it is asked for again because the answer was lost', async () => {
+    const first = await create({ max: 10 });
+    expect(await create({ max: 10 })).toEqual(first);
+    const [subject] = (await read()).classes;
+    expect(subject!.parts.filter(({ kind }) => kind === 'atividade')).toHaveLength(1);
+  });
   it('never gives more points than the activities of the trimester have', async () => {
     await create({ max: 10 });
     expect(await create({ max: 6.75 })).toEqual({ state: 'refused', reason: 'over-balance' });
@@ -748,12 +754,16 @@ describe('the class and the school', () => {
     const monday = Array.from({ length: 7 }, (_, day) => schoolDayV1(day)).find(
       (day) => new Date(`${day}T12:00:00Z`).getUTCDay() === 1,
     )!;
-    const book = (lesson: number, person = teacher(HELENA)) =>
-      change({ operation: 'book', id, resource: 'video', day: monday, lesson }, person);
+    await openSecondClass('101', 'HELENA DUARTE');
+    const other = (await read()).classes.find(({ code }) => code === '6B')!.id;
+    const book = (lesson: number, of = id) =>
+      change({ operation: 'book', id: of, resource: 'video', day: monday, lesson });
     expect(await book(2)).toEqual({ state: 'refused', reason: 'not-yours' });
     const booked = await book(1);
     expect(booked).toMatchObject({ state: 'saved' });
-    expect(await book(1)).toEqual({ state: 'refused', reason: 'taken' });
+    // The same lesson asked again, its answer lost, is the same booking; another class finds it taken.
+    expect(await book(1)).toEqual(booked);
+    expect(await book(1, other)).toEqual({ state: 'refused', reason: 'taken' });
     const [booking] = (await read(teacher(MARCOS))).bookings;
     expect(booking).toMatchObject({
       ...{ day: monday, lesson: 1, teacher: 'Helena Duarte', code: '6A' },

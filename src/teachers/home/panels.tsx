@@ -55,11 +55,22 @@ const pointing = (onPoint: Point, id: string) => ({
  * furthest behind to the best, over the least to pass. */
 function Skyline({
   all,
+  least,
   onPoint,
   onStudent,
-}: Readonly<{ all: Listed[]; onPoint: Point; onStudent: (id: string) => void }>) {
+}: Readonly<{
+  all: Listed[];
+  /** The least to pass, in %. */
+  least: number;
+  onPoint: Point;
+  onStudent: (id: string) => void;
+}>) {
   return (
-    <div className="tr-skyline" aria-hidden="true">
+    <div
+      className="tr-skyline"
+      aria-hidden="true"
+      style={{ '--least': `${least}%` } as CSSProperties}
+    >
       {[...all]
         .sort((a, b) => (a.standing.share ?? -1) - (b.standing.share ?? -1))
         .map(({ student, standing: { level, share } }) => (
@@ -123,7 +134,7 @@ export function ClassPanel({
         <p>
           <strong>{average === null ? '–' : `${Math.round(average)}%`}</strong> aproveitamento
         </p>
-        <Skyline all={all} onPoint={onPoint} onStudent={onStudent} />
+        <Skyline all={all} least={passingShare(term)} onPoint={onPoint} onStudent={onStudent} />
         <ul>
           {tally.map(({ level, text }) =>
             count(level) ? (

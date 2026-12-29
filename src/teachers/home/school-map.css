@@ -392,8 +392,3 @@
     line-height: 1.1;
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .sm-hint svg {
-    animation: none;
-  }
-}

@@ -6,7 +6,7 @@ export type ToRobot =
   | { canvas: OffscreenCanvas; still: boolean }
   | { call: keyof RobotScene; said: readonly unknown[] };
 /** The robot and the canvas it is drawn on, which goes with it from page to page. */
-export type LiveRobot = RobotScene & { readonly canvas: HTMLCanvasElement };
+type LiveRobot = RobotScene & { readonly canvas: HTMLCanvasElement };
 
 /** Draws it apart from the page, that never waits for the page nor makes it wait. */
 function apart(still: boolean): Promise<LiveRobot> {

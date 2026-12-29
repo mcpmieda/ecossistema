@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from
 import {
   isMissing,
   pointsText,
+  twoNames,
   type ClassTerm,
   type Part,
   type SchoolClass,
@@ -36,7 +37,7 @@ const SPOT = [9.6, 8.4] as const;
 const nameIn = (student: Student, students: readonly Student[]) => {
   const first = firstName(student);
   return students.some((other) => other !== student && firstName(other) === first)
-    ? student.name.split(' ').slice(0, 2).join(' ')
+    ? twoNames(student.name)
     : first;
 };
 
@@ -344,6 +345,8 @@ export function Classroom({
             draggable={false}
             decoding="sync"
             onLoad={() => setCome(plan.light)}
+            // Without it the class is there all the same.
+            onError={() => setCome(plan.light)}
           />
           <img
             className="tr-picture tr-dark"

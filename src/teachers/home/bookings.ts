@@ -1,7 +1,7 @@
 import { Clapperboard, Projector } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { comingLessons, isoOf, SCHOOL, type Coming, type Lesson } from '../school';
-import { saveChange } from '../server';
+import { REFUSALS, saveChange } from '../server';
 
 /** What the school lends for a lesson: one class at a time has each. */
 export const RESOURCES = SCHOOL.resources.map(({ id, name, kind }) => ({
@@ -19,7 +19,7 @@ export type Place = Pick<Coming, 'lesson' | 'day'>;
 export type Booking = { id: string | null; label: string; teacher?: string };
 /** By time (`timeOf`), then by what is lent. */
 type Bookings = Readonly<Record<string, Readonly<Record<string, Booking>>>>;
-export const timeOf = (day: string, { shift, slot }: Pick<Lesson, 'shift' | 'slot'>) =>
+const timeOf = (day: string, { shift, slot }: Pick<Lesson, 'shift' | 'slot'>) =>
   `${day} ${shift} ${slot}`;
 
 const SHIFTS = { M: 'matutino', T: 'vespertino' } as const;
@@ -44,6 +44,8 @@ export const isOver = ({ lesson, day }: Place, now: number) => {
 export function useBookings(onProblem: (line: string) => void) {
   const [bookings, setBookings] = useState<Bookings>(first);
   const latest = useRef(bookings);
+  /** Given back before the school answered that they were booked. */
+  const unwanted = useRef(new Set<string>());
   const put = (time: string, resource: string, booking: Booking | null) => {
     const { [resource]: _, ...rest } = latest.current[time] ?? {};
     const next = booking ? { ...rest, [resource]: booking } : rest;
@@ -60,18 +62,26 @@ export function useBookings(onProblem: (line: string) => void) {
       day,
       lesson: lesson.slot,
     }).catch(() => null);
-    if (answer?.state === 'saved') return put(time, resource, { id: answer.booking!, label });
+    const isUnwanted = unwanted.current.delete(`${time} ${resource}`);
+    if (answer?.state === 'saved') {
+      const held = { id: answer.booking!, label };
+      put(time, resource, held);
+      if (isUnwanted) void giveBack(time, resource, held);
+      return;
+    }
     put(time, resource, null);
+    if (!answer) return onProblem('Sem internet: a reserva não foi feita.');
     onProblem(
-      answer
+      answer.reason === 'taken'
         ? `${nameOf(resource)} já está com outra turma nessa aula.`
-        : 'Sem internet: a reserva não foi feita.',
+        : REFUSALS[answer.reason],
     );
   };
   const giveBack = async (time: string, resource: string, held: Booking & { id: string }) => {
     put(time, resource, null);
     const answer = await saveChange({ operation: 'unbook', booking: held.id }).catch(() => null);
-    if (answer?.state === 'saved') return;
+    // Refused, it was not theirs any more.
+    if (answer) return;
     put(time, resource, held);
     onProblem('Sem internet: a reserva continua com você.');
   };
@@ -93,6 +103,7 @@ export function useBookings(onProblem: (line: string) => void) {
       if (wanted ?? !held) {
         if (!held) void lend(time, resource, place);
       } else if (held?.id) void giveBack(time, resource, { ...held, id: held.id });
+      else if (held) unwanted.current.add(`${time} ${resource}`);
     },
     /** What this teacher has booked from today on, in order. */
     mine: comingLessons(0, 35).flatMap(({ lesson, day }) =>

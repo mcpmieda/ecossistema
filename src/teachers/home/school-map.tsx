@@ -222,7 +222,7 @@ export default function SchoolMap({
         if (isGone) return;
         const { canvas } = school;
         canvas.ariaHidden = 'true';
-        section.current!.prepend(canvas);
+        section.current!.insertBefore(canvas, section.current!.firstChild);
         scene.current = school;
         leave = school.appear(
           {

@@ -138,7 +138,7 @@ export function factsOf({
 
   const people = peopleOf(ROOMS);
   const absences = sumOf(ROOMS, (student) => student.absences ?? 0);
-  const present = sumOf(ROOMS, (student) => (student.absences ? 0 : 1));
+  const present = sumOf(ROOMS, (student) => (student.absences === 0 ? 1 : 0));
   const largest = ROOMS.reduce(
     (best, group) => (grades[group.id]!.length > grades[best.id]!.length ? group : best),
     ROOMS[0]!,

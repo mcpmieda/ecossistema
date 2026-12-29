@@ -102,7 +102,7 @@ export function standingOf(student: Student, term: ClassTerm) {
       worthOf(activities) + (elsewhere.find(({ part }) => part === 'activities')?.worth ?? 0),
     );
   /** Once the trimester closes, what is blank is over. */
-  const left = term.state === 'closed' ? 0 : term.max - worth;
+  const left = term.state === 'closed' ? 0 : Math.round((term.max - worth) * 100) / 100;
   const share =
     sum === null || !(term.max - left) ? null : Math.min(100, (sum / (term.max - left)) * 100);
   const missing = Math.max(0, term.min - (sum ?? 0));

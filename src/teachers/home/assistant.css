@@ -62,13 +62,6 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.ta form small {
-  align-self: center;
-  color: rgb(255 255 255 / 0.62);
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
 .ta-mic,
 .ta-send {
   display: grid;
@@ -562,13 +555,5 @@
     width: 76px;
     height: 38px;
     font-size: var(--typed);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .ta,
-  .ta *,
-  .ta-turn {
-    animation: none !important;
-    transition: none !important;
   }
 }

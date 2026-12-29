@@ -21,7 +21,7 @@ export type Line = { id: string; at: string } &
     | { kind: 'other'; change: OtherChange; title: string; details: readonly string[] }
   );
 /** All that one person did in a day. */
-export type Block = { id: string; day: string; by: ClassChangeV1['by']; lines: readonly Line[] };
+type Block = { id: string; day: string; by: ClassChangeV1['by']; lines: readonly Line[] };
 
 export const gradeText = (mark: WrittenMarkV1) => {
   if (mark === null) return 'apagada';

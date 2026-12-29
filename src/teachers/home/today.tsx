@@ -1,6 +1,13 @@
 import { Button } from '@heroui/react';
 import { Check, Plus } from 'lucide-react';
-import { useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type FormEvent,
+  type ReactNode,
+} from 'react';
 import { greetingAt, lightAt } from '../entrance';
 import {
   clock,
@@ -136,21 +143,35 @@ function Reminders() {
     SCHOOL.reminders.map((reminder, id) => ({ id, ...reminder })),
   );
   const [text, setText] = useState('');
+  /** The school does not have them as they are here. */
+  const [isAway, setAway] = useState(false);
   const next = useRef(SCHOOL.reminders.length);
-  const keep = (now: typeof list) => {
+  const keep = async (now: typeof list) => {
     setList(now);
     SCHOOL.reminders = now.map(({ text: note, done }) => ({ text: note, done }));
-    void saveChange({ operation: 'reminders', reminders: SCHOOL.reminders }).catch(() => undefined);
+    const change = { operation: 'reminders', reminders: SCHOOL.reminders } as const;
+    setAway((await saveChange(change).catch(() => null))?.state !== 'saved');
   };
+  useEffect(() => {
+    if (!isAway) return;
+    const again = () => void keep(list);
+    addEventListener('online', again);
+    return () => removeEventListener('online', again);
+  }, [isAway, list]);
+  // A new one takes the place of the oldest that is done, never of one still to do.
+  const room = list.length < REMINDERS ? list : list.filter(({ done }) => !done);
+  const isFull = room.length === REMINDERS;
   const add = (event: FormEvent) => {
     event.preventDefault();
-    if (!text.trim()) return;
+    if (!text.trim() || isFull) return;
     next.current += 1;
-    keep([{ id: next.current, text: text.trim(), done: false }, ...list].slice(0, REMINDERS));
+    const oldest = list.length < REMINDERS ? undefined : list.filter(({ done }) => done).at(-1);
+    const fresh = { id: next.current, text: text.trim(), done: false };
+    void keep([fresh, ...list.filter((item) => item !== oldest)]);
     setText('');
   };
   const change = (id: number) =>
-    keep(list.map((item) => (item.id === id ? { ...item, done: !item.done } : item)));
+    void keep(list.map((item) => (item.id === id ? { ...item, done: !item.done } : item)));
   return (
     <Part title="Meus lembretes" className="th-notes">
       <ul>
@@ -168,14 +189,16 @@ function Reminders() {
         <input
           value={text}
           onChange={(event) => setText(event.target.value)}
-          placeholder="Anotar algo"
+          placeholder={isFull ? 'Marque um como feito' : 'Anotar algo'}
           aria-label="Anotar algo"
+          disabled={isFull}
           maxLength={60}
         />
         <Button isIconOnly size="sm" type="submit" aria-label="Guardar lembrete">
           <Plus size={17} />
         </Button>
       </form>
+      {isAway ? <small role="status">Sem conexão: ainda não foi guardado</small> : null}
       <img src={mug} alt="" />
     </Part>
   );
