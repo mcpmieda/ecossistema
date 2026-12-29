@@ -26,8 +26,13 @@ export default defineConfig({
     tailwindcss(),
     browserBoundaryV1('admin'),
   ],
-  server: { host: '127.0.0.1', port: 4175, strictPort: true },
+  // Only this folder, never the other copies of the repository inside it (.claude/worktrees).
+  server: {
+    host: '127.0.0.1',
+    port: 4175,
+    strictPort: true,
+    watch: { ignored: ['**/.claude/**'] },
+  },
   resolve: { alias: { '@': path.resolve(import.meta.dirname, './src') } },
-  // The pages of this folder only, never those of other copies of the repository inside it.
   optimizeDeps: { entries: '*.html' },
 });

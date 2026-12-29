@@ -227,6 +227,58 @@ const LIBRARY_SEED = `
   DROP TABLE reader;
 `;
 
+/** 2027, the first year of the teachers' portal: fifteen classes in the school's eight rooms, and
+ * the week of each as the Coletor reads it from the Smecel. The subjects, and whose they are, come
+ * from it when the Painel dos Professores opens. One teacher has another name in the Smecel, one
+ * class has no room and two share one. */
+const PORTAL_YEAR_SEED = `
+  INSERT INTO gradebook.turma (id,ano,codigo,nome,etapa,turno,sala)
+    SELECT 200+n,2027,codigo,left(codigo,1)||'º ANO '||right(codigo,1),left(codigo,1)::int,
+      CASE WHEN right(codigo,1) IN ('A','B') THEN 'M' ELSE 'T' END,sala
+    FROM (VALUES (1,'6A',3),(2,'6B',5),(3,'6C',4),(4,'6D',1),(5,'7A',6),(6,'7B',1),(7,'7C',2),(8,'7D',7),
+                 (9,'8A',2),(10,'8B',8),(11,'8C',3),(12,'8D',4),(13,'9A',4),(14,'9B',7),(15,'9C',NULL)) c(n,codigo,sala);
+  INSERT INTO gradebook.aluno (id,ano,nome)
+    SELECT 20000+t*100+n,2027,
+      (ARRAY['ALANA','BERNARDO','CAMILA','DAVI','EDUARDA','FELIPE','GIOVANA','HEITOR','ISADORA','JOÃO PEDRO',
+             'LARISSA','MIGUEL','NATÁLIA','OTÁVIO','PAULA','RAFAEL','SOFIA','THIAGO','VITÓRIA','YASMIN','YURI','ZULMIRA'])[n]
+      || ' ' ||
+      (ARRAY['AMARAL','BARRETO','CAMPELO','DANTAS','ESTEVES','FIGUEIRA','GUIMARÃES'])[((t*3+n*5) % 7)+1]
+      || ' ' ||
+      (ARRAY['HOLANDA','JUNQUEIRA','LACERDA','MACEDO','NOVAES','PEIXOTO','QUEIROZ','REZENDE','SAMPAIO'])[((n*7+t) % 9)+1]
+    FROM generate_series(1,15) t CROSS JOIN generate_series(1,22) n;
+  INSERT INTO gradebook.vinculo (ano,turma_id,numero,aluno_id)
+    SELECT 2027,200+t,n,20000+t*100+n FROM generate_series(1,15) t CROSS JOIN generate_series(1,22) n;
+  SET session_replication_role=replica;
+  WITH person(code,name) AS (VALUES ('301','HELENA DUARTE'),('302','MARCOS TAVARES'),('303','LÍVIA NOGUEIRA'),
+      ('304','RAFAEL PIMENTEL'),('305','CECILIA DE BARROS LIMA'),('306','OTÁVIO LACERDA'),('307','RENATA FONTES'),
+      ('308','SÉRGIO AMARAL')),
+  -- Each subject with its lessons in the week and its teacher in the morning and in the afternoon.
+  subject(n,name,lessons,morning,afternoon) AS (VALUES (1,'LÍNGUA PORTUGUESA',4,'301','303'),(2,'MATEMÁTICA',4,'302','306'),
+      (3,'HISTÓRIA',3,'304','304'),(4,'GEOGRAFIA',3,'307','307'),(5,'CIÊNCIAS',3,'305','308'),(6,'ARTE',1,'303','301'),
+      (7,'ENSINO RELIGIOSO',1,'304','307'),(8,'REDAÇÃO',2,'301','303'),(9,'EDUCAÇÃO FÍSICA',1,'308','308'),
+      (10,'ÉTICA',1,'307','304'),(11,'LÍNGUA INGLESA',1,'306','302'),(12,'COMPUTAÇÃO',1,'306','302')),
+  -- Every class starts the week at another point of the same round.
+  lesson AS (SELECT t.id AS class_id,s.name AS subject,CASE t.turno WHEN 'M' THEN s.morning ELSE s.afternoon END AS code,
+      (row_number() OVER (PARTITION BY t.id ORDER BY g,s.n)+t.id*4)%25 AS place
+    FROM gradebook.turma t CROSS JOIN subject s CROSS JOIN LATERAL generate_series(1,s.lessons) g WHERE t.ano=2027),
+  grid AS (SELECT class_id,md5('grid'||class_id)::uuid AS id,
+      jsonb_agg(jsonb_build_object('weekday',place/5+1,'slot',place%5+1,'subject',subject) ORDER BY place) AS lessons,
+      jsonb_agg(DISTINCT jsonb_build_object('subject',subject,'sourceId',code,'name',person.name)) AS teachers
+    FROM lesson JOIN person USING (code) GROUP BY class_id),
+  version AS (INSERT INTO attendance.schedule_version_v2(id,academic_year,class_id,source_version,source_class_id,
+      source_class_label,content_hash,lessons_json,observed_at,actor_id,device_id)
+    SELECT id,2027,class_id,'sha256:'||repeat('a',64),class_id::text,class_id::text,repeat('a',43),lessons,now(),
+      '${ACTOR}','${ACTOR}' FROM grid)
+  INSERT INTO attendance.schedule_state_v2(academic_year,class_id,current_version_id,last_observed_at,last_received_at,teachers_json)
+    SELECT 2027,class_id,id,now(),now(),teachers FROM grid;
+  SET session_replication_role=origin;
+  -- The PROFESSORES group: the preview has no Entra.
+  INSERT INTO gradebook.professor_conta (oid,nome,email,acesso)
+    SELECT md5(nome)::uuid,nome,replace(lower(translate(nome,'áéíóúâêôãõç','aeiouaeoaoc')),' ','.')||'@escola.example',n<4
+    FROM (VALUES (1,'Helena Duarte'),(2,'Marcos Tavares'),(3,'Lívia Nogueira'),(4,'Rafael Pimentel'),(5,'Cecília Barros'),
+      (6,'Otávio Lacerda'),(7,'Renata Fontes'),(8,'Sérgio Amaral'),(9,'Beatriz Coutinho')) p(n,nome);
+`;
+
 type LoadV1 = <Module>(file: string) => Promise<Module>;
 type Handler = (
   request: Request,
@@ -246,6 +298,7 @@ const ROUTES = [
   ['student-records-routes-v1', 'handleReportCardSealsRequestV1'],
   ['student-records-routes-v1', 'handleReportCardNoticeRequestV1'],
   ['council-live-routes-v1', 'handleCouncilLiveRequestV1'],
+  ['teachers-panel-routes-v1', 'handleTeachersPanelRequestV1'],
 ] as const;
 /** What this preview answers by itself; everything else is synthetic (src/adm-preview). */
 const SERVED =
@@ -254,7 +307,7 @@ const SERVED =
 /** One folder per schema and seed: a change in a migration or in the seed starts a new database
  * instead of reading one built for another schema. */
 function storeKey(): string {
-  const hash = createHash('sha256').update(SEED).update(LIBRARY_SEED);
+  const hash = createHash('sha256').update(SEED).update(LIBRARY_SEED).update(PORTAL_YEAR_SEED);
   hash.update(readFileSync(path.join(ROOT, SCHOOL)));
   for (const file of readdirSync(MIGRATIONS, { recursive: true, encoding: 'utf8' })
     .filter((name) => name.endsWith('.sql'))
@@ -279,6 +332,12 @@ async function buildDatabase(pg: PGlite, school: SchoolV1): Promise<void> {
     END LOOP;
   END $$;`);
   await school.openPortalV1(pg, 2026);
+  await pg.exec(
+    school.inYearSqlV1(2027, 'SELECT student_portal.open_school_year_v1(2027::smallint);'),
+  );
+  await pg.exec(PORTAL_YEAR_SEED);
+  // As the autovacuum does in production a minute later: without it a new year reads for seconds.
+  await pg.exec('ANALYZE');
 }
 
 /** The Painel do Aluno's service as the Portal's Worker composes it (composition/admin-v1.ts), with
@@ -462,7 +521,8 @@ async function createBackend(server: ViteDevServer) {
     ...testEnv,
     OFFICIAL_ORIGIN: ORIGIN,
     RUNTIME_ENVIRONMENT: 'local',
-    // No Entra here: the Biblioteca lists no teachers instead of calling Graph.
+    // No Entra here: the Biblioteca lists no teachers and the Painel dos Professores keeps the
+    // invented ones, instead of calling Graph.
     GROUP_PROFESSOR_ID: '',
     GRADEBOOK_STORAGE_PROVIDER: 'postgres',
     GRADEBOOK_DATABASE: school.gradebookDatabaseV1(pg),

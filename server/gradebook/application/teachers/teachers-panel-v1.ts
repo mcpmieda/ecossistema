@@ -49,11 +49,6 @@ async function must(tx: TxV1, sql: string, parameters: (string | number | null)[
 
 /** SQL: a student (`v`) who is in the classroom. */
 const IN_CLASSROOM = '(v.situacao IS NULL OR v.situacao IN (1,2,7))';
-/** SQL: a trimester of the year already has a grade. */
-const TERM_HAS_GRADES = (year: string, term: string) => `EXISTS(SELECT 1 FROM gradebook.oferta g
-  JOIN gradebook.instrumento gi ON gi.oferta_id=g.id AND gi.trimestre=${term}
-  JOIN gradebook.nota gn ON gn.instrumento_id=gi.id AND gn.valor IS NOT NULL WHERE g.ano=${year})`;
-
 type YearV1 = { fromPortal: boolean; locked: boolean };
 async function yearV1(tx: TxV1, year: number): Promise<YearV1> {
   const [row] = await all(
@@ -149,13 +144,15 @@ async function readPanelV1(tx: TxV1, year: number): Promise<TeachersPanelV1> {
   const missing = fromPortal
     ? await all(
         tx,
-        `SELECT o.turma_id,d.nome AS subject,i.trimestre,count(*)::int AS many
-        FROM gradebook.oferta o JOIN gradebook.disciplina d ON d.id=o.disciplina_id
-        JOIN gradebook.instrumento i ON i.oferta_id=o.id AND i.slot IN (1,2)
-        JOIN gradebook.vinculo v ON v.turma_id=o.turma_id AND ${IN_CLASSROOM}
-        LEFT JOIN gradebook.nota n ON n.instrumento_id=i.id AND n.aluno_id=v.aluno_id
-        WHERE o.ano=$1 AND n.instrumento_id IS NULL AND ${TERM_HAS_GRADES('$1', 'i.trimestre')}
-        GROUP BY o.turma_id,d.nome,i.trimestre`,
+        `WITH part AS MATERIALIZED (SELECT o.turma_id,o.disciplina_id,i.id,i.trimestre,i.slot
+          FROM gradebook.oferta o JOIN gradebook.instrumento i ON i.oferta_id=o.id WHERE o.ano=$1),
+        started AS MATERIALIZED (SELECT DISTINCT part.trimestre FROM part
+          JOIN gradebook.nota n ON n.instrumento_id=part.id AND n.valor IS NOT NULL)
+        SELECT part.turma_id,d.nome AS subject,part.trimestre,count(*)::int AS many
+        FROM started JOIN part USING (trimestre) JOIN gradebook.disciplina d ON d.id=part.disciplina_id
+        JOIN gradebook.vinculo v ON v.turma_id=part.turma_id AND ${IN_CLASSROOM}
+        LEFT JOIN gradebook.nota n ON n.instrumento_id=part.id AND n.aluno_id=v.aluno_id
+        WHERE part.slot IN (1,2) AND n.instrumento_id IS NULL GROUP BY part.turma_id,d.nome,part.trimestre`,
         [year],
       )
     : [];
