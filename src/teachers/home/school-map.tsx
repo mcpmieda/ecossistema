@@ -360,7 +360,7 @@ export default function SchoolMap({
             </li>
           ))}
         </ul>
-        {state === 'coming' ? <p role="status">Abrindo a escola</p> : null}
+        {state === 'coming' ? <output>Abrindo a escola</output> : null}
         {state === 'failed' ? (
           <p role="alert">Este aparelho não abriu a escola em 3D. Escolha a turma nos botões.</p>
         ) : null}

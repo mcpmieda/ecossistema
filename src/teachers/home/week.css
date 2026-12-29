@@ -93,6 +93,7 @@
   grid-template-columns: repeat(5, minmax(0, 1fr));
 }
 .tw-days {
+  min-width: 0;
   padding: 0 0 4px 30px;
 }
 .tw-days button {

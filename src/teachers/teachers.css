@@ -35,24 +35,10 @@
   /* What the phone keeps at the foot of the screen for a bar of its own, in the px of a page at 90%:
    * whatever ends there goes up this much. */
   --under: calc(env(safe-area-inset-bottom) / 0.9);
-}
-@media (hover: hover) {
-  @supports (zoom: 0.9) {
-    :root {
-      --zoom: 0.9;
-    }
-    .tp-app,
-    .tp-door,
-    .tp-notices,
-    .tr-drawer,
-    .tw-drawer,
-    .tl,
-    .ac {
-      zoom: var(--zoom);
-    }
-  }
-}
-:root {
+  /* Sheets of glass over the wall. */
+  --glass-thin: rgb(255 255 255 / 0.13);
+  --glass: rgb(255 255 255 / 0.16);
+  --glass-lit: rgb(255 255 255 / 0.24);
   --accent: #2d3290;
   --accent-foreground: #fff;
   --focus: #4249c4;
@@ -75,6 +61,22 @@
   color: var(--ink);
   font-family: 'Geist Variable', system-ui, sans-serif;
   -webkit-text-size-adjust: 100%;
+}
+@media (hover: hover) {
+  @supports (zoom: 0.9) {
+    :root {
+      --zoom: 0.9;
+    }
+    .tp-app,
+    .tp-door,
+    .tp-notices,
+    .tr-drawer,
+    .tw-drawer,
+    .tl,
+    .ac {
+      zoom: var(--zoom);
+    }
+  }
 }
 body {
   margin: 0;
@@ -511,7 +513,7 @@ body {
   width: 13px;
   height: 13px;
   border-radius: 50%;
-  background: #12a15a;
+  background: #0e854a;
   box-shadow: 0 0 0 1.5px #fff;
   color: #fff;
   place-items: center;

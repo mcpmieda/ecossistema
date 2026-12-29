@@ -244,6 +244,15 @@ function provisionalTotalV2(
   return { valueMilli, level: meets ? 'at-or-above' : 'below' };
 }
 
+/** The year's total the Council decision in force raises, if one does. */
+const councilTotalV2 = (
+  { recovery, points }: PerformanceProjectionV2,
+  decision: number | null | undefined,
+) =>
+  recovery === null || decision == null
+    ? null
+    : councilTotalMilliV1(decision, recovery, points.minimumApprovalMilli);
+
 export function performanceCellV2(
   projection: PerformanceProjectionV2,
   period: PerformancePeriodV2,
@@ -295,13 +304,7 @@ export function performanceCellV2(
     recovery !== null &&
     Object.values(recovery.recoveryTerms).some(recoveryToComeV1);
   const councilTotalMilli =
-    period === 'annual' && recovery !== null && options.councilDecision != null
-      ? councilTotalMilliV1(
-          options.councilDecision,
-          recovery,
-          projection.points.minimumApprovalMilli,
-        )
-      : null;
+    period === 'annual' ? councilTotalV2(projection, options.councilDecision) : null;
   return {
     ...base,
     state,

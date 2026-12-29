@@ -39,46 +39,96 @@ type Page = {
   onClass: (id: string, where: 'sala' | 'notas' | 'mapa' | 'historico') => void;
 };
 
+/** Of the button of a class: its pages. */
+const offerOfClass = ({ id, label, subject }: SchoolClass, onClass: Page['onClass']): Offer => ({
+  picture: <img src={subjectObjects(subject)} alt="" />,
+  title: label,
+  about: subjectName(subject),
+  options: [
+    [
+      { text: 'Abrir a sala', icon: Armchair, onChoose: () => onClass(id, 'sala') },
+      { text: 'Abrir as notas', icon: Table2, onChoose: () => onClass(id, 'notas') },
+      { text: 'Mapa de Sala', icon: LayoutGrid, onChoose: () => onClass(id, 'mapa') },
+    ],
+    [{ text: 'Histórico da turma', icon: History, onChoose: () => onClass(id, 'historico') }],
+  ],
+});
+const historyOf = (text: string, of: HistoryOf, { onHistory }: Page): Option => ({
+  text,
+  icon: History,
+  onChoose: () => onHistory(of),
+});
+/** Of a student or, with an assessment, of their grade in it. */
+function offerOfStudent(
+  who: Page['students'][number],
+  part: HistoryOf['part'],
+  group: SchoolClass,
+  page: Page,
+): Offer {
+  const { onStudent } = page;
+  const open: Option[] = onStudent
+    ? [{ text: 'Abrir a ficha', icon: UserRound, onChoose: () => onStudent(who.id) }]
+    : [];
+  return {
+    picture: <Face student={who} size="sm" />,
+    title: who.name,
+    about: part ? `${part.name}, ${group.label}` : `${group.label}, número ${who.number}`,
+    options: part
+      ? [[historyOf('Histórico desta nota', { student: who, part }, page), ...open]]
+      : [
+          [...open, historyOf(`Histórico de ${firstName(who)}`, { student: who }, page)],
+          [{ text: 'Copiar o nome', icon: Copy, onChoose: () => void copied(who.name) }],
+        ],
+  };
+}
+/** Of an assessment of the class; `own` when it is one of the trimester, and not a final recovery. */
+function offerOfPart(
+  part: NonNullable<HistoryOf['part']>,
+  own: Part | undefined,
+  group: SchoolClass,
+  page: Page,
+): Offer {
+  const { onPart, isTeachers } = page;
+  const change: Option[] =
+    own && onPart && isTeachers(own)
+      ? [
+          {
+            text: own.kind === 'atividade' ? 'Mudar a atividade' : 'Mudar o valor',
+            icon: Pencil,
+            onChoose: () => onPart(own),
+          },
+        ]
+      : [];
+  return {
+    picture: <img src={subjectObjects(group.subject)} alt="" />,
+    title: part.name,
+    about: `${subjectName(group.subject)}, ${group.label}`,
+    options: [[historyOf('Histórico da avaliação', { part }, page)], [...change, ...fresh(page)]],
+  };
+}
+const fresh = ({ onPart }: Page): Option[] =>
+  onPart ? [{ text: 'Nova atividade', icon: CirclePlus, onChoose: () => onPart() }] : [];
+const GENERAL: Option[] = [
+  { text: 'Voltar', icon: Undo, onChoose: () => history.back() },
+  { text: 'Atualizar a página', icon: RotateCw, onChoose: () => location.reload() },
+];
+
 /** What the menu of the mouse has for a place of the page. */
 export function offerAt(target: Element, page: Page): Offer {
-  const { group, term, students, onHistory, onStudent, onPart, onUndo, onClass } = page;
-  const at = (name: string) =>
-    target.closest(`[data-${name}]`)?.getAttribute(`data-${name}`) ?? undefined;
-  const chip = SCHOOL.classes.find(
-    ({ id }) =>
-      id === target.closest('button')?.querySelector<HTMLElement>('[data-class]')?.dataset.class,
-  );
-  if (chip)
-    return {
-      picture: <img src={subjectObjects(chip.subject)} alt="" />,
-      title: chip.label,
-      about: subjectName(chip.subject),
-      options: [
-        [
-          { text: 'Abrir a sala', icon: Armchair, onChoose: () => onClass(chip.id, 'sala') },
-          { text: 'Abrir as notas', icon: Table2, onChoose: () => onClass(chip.id, 'notas') },
-          { text: 'Mapa de Sala', icon: LayoutGrid, onChoose: () => onClass(chip.id, 'mapa') },
-        ],
-        [
-          {
-            ...{ text: 'Histórico da turma', icon: History },
-            onChoose: () => onClass(chip.id, 'historico'),
-          },
-        ],
-      ],
-    };
-  const general: Option[] = [
-    { text: 'Voltar', icon: Undo, onChoose: () => history.back() },
-    { text: 'Atualizar a página', icon: RotateCw, onChoose: () => location.reload() },
-  ];
+  const { group, term, students, onUndo, onClass } = page;
+  const button = target.closest('button')?.querySelector<HTMLElement>('[data-class]');
+  const chip = SCHOOL.classes.find(({ id }) => id === button?.dataset.class);
+  if (chip) return offerOfClass(chip, onClass);
   if (!group)
     return {
       picture: <img src={SCHOOL_LOGO_SRC_V1} alt="" />,
       title: 'Portal do Professor',
       about: SCHOOL.teacher.name,
-      options: [general],
+      options: [GENERAL],
     };
 
+  const at = (name: string) =>
+    target.closest(`[data-${name}]`)?.getAttribute(`data-${name}`) ?? undefined;
   const [, typedIn, typedFor] = gradeAt(target)?.dataset.grade?.split(' ') ?? [];
   const who = students.find(({ id }) => id === (typedFor ?? at('student')));
   const partId = typedIn ?? at('part');
@@ -87,66 +137,19 @@ export function offerAt(target: Element, page: Page): Offer {
   const part: HistoryOf['part'] = recovery
     ? { id: null, name: recoveryName(recovery), term: recovery }
     : own;
-  const subject = <img src={subjectObjects(group.subject)} alt="" />;
-  const historyOf = (text: string, of: HistoryOf): Option => ({
-    ...{ text, icon: History },
-    onChoose: () => onHistory(of),
-  });
-  if (who) {
-    const open: Option[] = onStudent
-      ? [{ text: 'Abrir a ficha', icon: UserRound, onChoose: () => onStudent(who.id) }]
-      : [];
-    const name = firstName(who);
-    return {
-      picture: <Face student={who} size="sm" />,
-      title: who.name,
-      about: part ? `${part.name}, ${group.label}` : `${group.label}, número ${who.number}`,
-      options: part
-        ? [[historyOf('Histórico desta nota', { student: who, part }), ...open]]
-        : [
-            [...open, historyOf(`Histórico de ${name}`, { student: who })],
-            [{ text: 'Copiar o nome', icon: Copy, onChoose: () => void copied(who.name) }],
-          ],
-    };
-  }
-  const fresh: Option[] = onPart
-    ? [{ text: 'Nova atividade', icon: CirclePlus, onChoose: () => onPart() }]
-    : [];
-  if (part)
-    return {
-      ...{
-        picture: subject,
-        title: part.name,
-        about: `${subjectName(group.subject)}, ${group.label}`,
-      },
-      options: [
-        [historyOf('Histórico da avaliação', { part })],
-        [
-          ...(own && onPart && page.isTeachers(own)
-            ? [
-                {
-                  text: own.kind === 'atividade' ? 'Mudar a atividade' : 'Mudar o valor',
-                  ...{ icon: Pencil, onChoose: () => onPart(own) },
-                },
-              ]
-            : []),
-          ...fresh,
-        ],
-      ],
-    };
+  if (who) return offerOfStudent(who, part, group, page);
+  if (part) return offerOfPart(part, own, group, page);
   return {
-    ...{
-      picture: subject,
-      title: group.label,
-      about: `${subjectName(group.subject)}, ${term.name}`,
-    },
+    picture: <img src={subjectObjects(group.subject)} alt="" />,
+    title: group.label,
+    about: `${subjectName(group.subject)}, ${term.name}`,
     options: [
       [
-        historyOf('Histórico da turma', WHOLE_CLASS),
-        ...fresh,
+        historyOf('Histórico da turma', WHOLE_CLASS, page),
+        ...fresh(page),
         ...(onUndo ? [{ text: 'Desfazer a última nota', icon: Undo2, onChoose: onUndo }] : []),
       ],
-      general,
+      GENERAL,
     ],
   };
 }

@@ -3,7 +3,7 @@ import type { TeacherAccountV1 } from '../../../platform/groups/teachers-group-v
 import type { GradebookPostgresTransactionV1 } from '../../persistence/postgres/postgres-database-v1';
 import { recordResetWriteV1 } from '../../../student-portal/integration/year-reset/writer-v1';
 import { SCHOOL_TODAY_SQL_V1 } from '../school-year-v1';
-import { everybodyOfV1 } from './agenda-v1';
+import { everybodyOfV1, textOrNullV1 } from './agenda-v1';
 import { holderOfV1, offersOfGridV1, type ClassGridV1 } from './school-grid-v1';
 
 type TxV1 = GradebookPostgresTransactionV1;
@@ -45,7 +45,9 @@ export async function classGridsV1(tx: TxV1, year: number): Promise<ClassGridV1[
     classId: Number(row.class_id),
     lessons: JSON.parse(String(row.lessons)) as ClassGridV1['lessons'],
     teachers:
-      row.teachers === null ? null : (JSON.parse(String(row.teachers)) as ClassGridV1['teachers']),
+      row.teachers === null
+        ? null
+        : (JSON.parse(row.teachers as string) as ClassGridV1['teachers']),
   }));
 }
 
@@ -110,7 +112,7 @@ async function heldOffersV1(tx: TxV1, year: number): Promise<HeldV1[]> {
     offerId: Number(row.id),
     classId: Number(row.turma_id),
     subject: String(row.subject),
-    code: row.code === null ? null : String(row.code),
+    code: textOrNullV1(row.code),
     used: Number(row.used) === 1,
   }));
 }
@@ -155,10 +157,7 @@ export async function planOffersV1(
   const renamed = await tx.query<Row>(`SELECT 1 AS one FROM (${NAMES_SQL_V1}) x LIMIT 1`, [year]);
   const changed =
     gone.length + renamed.length > 0 ||
-    wanted.some(({ classId, subject, code }) => {
-      const offer = at.get(`${classId} ${subject}`);
-      return !offer || offer.code !== code;
-    });
+    wanted.some(({ classId, subject, code }) => at.get(`${classId} ${subject}`)?.code !== code);
   return { wanted, gone, changed };
 }
 

@@ -98,7 +98,7 @@ body {
   height: 15px;
 }
 .th-tabs button:hover {
-  background: rgb(255 255 255 / 0.12);
+  background: var(--glass-thin);
   color: #fff;
 }
 .th-tabs button[aria-current] {
@@ -125,7 +125,7 @@ body {
   box-shadow: 0 0 0 1.5px rgb(255 255 255 / 0.6);
 }
 .th-me .avatar__fallback {
-  background: rgb(255 255 255 / 0.2);
+  background: var(--glass);
   color: #fff;
   font-size: 11.5px;
 }
@@ -172,7 +172,7 @@ body {
   height: 30px;
   border: 0;
   border-radius: 99px;
-  background: rgb(255 255 255 / 0.13);
+  background: var(--glass-thin);
   box-shadow: none;
   color: #fff;
 }
@@ -341,7 +341,7 @@ body {
     height: 23px;
   }
   .tp-bar button[aria-current] {
-    background: rgb(255 255 255 / 0.17);
+    background: var(--glass);
     color: #fff;
     font-weight: 600;
   }

@@ -6,7 +6,7 @@ import type {
   ClassHistoryV1,
 } from '../../../../shared/teachers/portal-v1';
 import type { GradebookPostgresTransactionalPortV1 } from '../../persistence/postgres/postgres-database-v1';
-import { termOfV1 } from './agenda-v1';
+import { termOfV1, textOrNullV1 } from './agenda-v1';
 import type { ClassFactsV1 } from './class-changes-v1';
 import { partNameV1, writtenMarkV1 } from './mark-history-v1';
 import { subjectV1 } from './portal-scope-v1';
@@ -24,7 +24,7 @@ const whoOf = (row: Row) => ({
   by: {
     name: String(row.by),
     as: row.role as ClassChangeV1['by']['as'],
-    oid: row.oid === null ? null : String(row.oid),
+    oid: textOrNullV1(row.oid),
   },
 });
 const points = (milli: number | null) => (milli === null ? null : milli / 1000);
@@ -37,7 +37,7 @@ function changeOf(row: Row): ClassChangeV1 {
     term: row.trimestre === null ? null : (Number(row.trimestre) as PeriodIdV1),
   };
   const read = <Kind extends keyof ClassFactsV1>(value: unknown) =>
-    value === null ? null : (JSON.parse(String(value)) as ClassFactsV1[Kind]);
+    value === null ? null : (JSON.parse(value as string) as ClassFactsV1[Kind]);
   const both = <Kind extends keyof ClassFactsV1, Told>(
     tell: (kept: ClassFactsV1[Kind]) => Told,
   ) => {
@@ -47,9 +47,14 @@ function changeOf(row: Row): ClassChangeV1 {
   switch (row.tipo as keyof ClassFactsV1) {
     case 'atividade':
       return {
-        ...{ ...common, kind: 'activity', part: String(row.instrumento_id) },
+        ...common,
+        kind: 'activity',
+        part: String(row.instrumento_id),
         ...both<'atividade', ActivityWasV1>(({ nome, valor, inicio, fim }) => ({
-          ...{ name: nome, max: points(valor), from: inicio, to: fim },
+          name: nome,
+          max: points(valor),
+          from: inicio,
+          to: fim,
         })),
       };
     case 'avaliacoes': {
@@ -64,7 +69,10 @@ function changeOf(row: Row): ClassChangeV1 {
       return { ...common, kind: 'release', ...both<'prazo', string>(({ ate }) => ate) };
     case 'saida':
       return {
-        ...{ ...common, kind: 'settled', student: String(row.aluno_id), name: String(row.student) },
+        ...common,
+        kind: 'settled',
+        student: String(row.aluno_id),
+        name: String(row.student),
         isBack: row.depois === null,
       };
     case 'mapa':
@@ -109,11 +117,16 @@ export async function readClassHistoryV1(
     const typed = marks.map((row): ClassChangeV1 => {
       const term: TermIdV1 = termOfV1(row.trimestre);
       return {
-        ...{ id: `n${String(row.id)}`, ...whoOf(row), term, kind: 'mark' },
-        ...{ student: String(row.aluno_id), name: String(row.student) },
-        part: row.instrumento_id === null ? null : String(row.instrumento_id),
+        id: `n${String(row.id)}`,
+        ...whoOf(row),
+        term,
+        kind: 'mark',
+        student: String(row.aluno_id),
+        name: String(row.student),
+        part: textOrNullV1(row.instrumento_id),
         partName: partNameV1(row, names),
-        ...{ before: writtenMarkV1(row.antes), after: writtenMarkV1(row.depois) },
+        before: writtenMarkV1(row.antes),
+        after: writtenMarkV1(row.depois),
       };
     });
     return [...typed, ...others.map(changeOf)].sort((a, b) => b.at.localeCompare(a.at));

@@ -131,7 +131,8 @@ async function saveMarksV1(
 const activityOf = (row: Row) => ({
   nome: textOrNullV1(row.descricao),
   valor: row.maximo === null ? null : Number(row.maximo),
-  ...{ inicio: textOrNullV1(row.inicio), fim: textOrNullV1(row.fim) },
+  inicio: textOrNullV1(row.inicio),
+  fim: textOrNullV1(row.fim),
 });
 const placeOf = ({ of }: ScopeV1) => ({ classId: of.classId, offerId: of.offerId });
 /** The activities have ten places in a trimester (`instrumento.slot`). */
@@ -191,7 +192,10 @@ async function saveActivityV1(
   }
   await recordClassChangesV1(tx, scope.person, [
     {
-      ...{ ...placeOf(scope), term, part: id, kind: 'atividade' },
+      ...placeOf(scope),
+      term,
+      part: id,
+      kind: 'atividade',
       before: own ? activityOf(own) : null,
       after,
     },
@@ -225,7 +229,9 @@ async function saveAssessmentsV1(
   );
   await recordClassChangesV1(tx, scope.person, [
     {
-      ...{ ...placeOf(scope), term, kind: 'avaliacoes' },
+      ...placeOf(scope),
+      term,
+      kind: 'avaliacoes',
       before: { primeira: worthOf(1), segunda: worthOf(2) },
       after: { primeira: milli, segunda: second },
     },
@@ -248,13 +254,12 @@ async function dropActivityV1(
   if (changes === 0) return refuse('has-grades');
   await recordClassChangesV1(tx, scope.person, [
     {
-      ...{
-        ...placeOf(scope),
-        term: termOfV1(own.trimestre),
-        part: Number(part),
-        kind: 'atividade',
-      },
-      ...{ before: activityOf(own), after: null },
+      ...placeOf(scope),
+      term: termOfV1(own.trimestre),
+      part: Number(part),
+      kind: 'atividade',
+      before: activityOf(own),
+      after: null,
     },
   ]);
   return partsAfterV1(tx, [scope]);
@@ -315,7 +320,10 @@ async function settleV1(
   if (changes)
     await recordClassChangesV1(tx, person, [
       {
-        ...{ ...placeOf(scope), student: Number(student), kind: 'saida', before: null },
+        ...placeOf(scope),
+        student: Number(student),
+        kind: 'saida',
+        before: null,
         after: { aluno: Number(student) },
       },
     ]);
@@ -336,8 +344,11 @@ async function unsettleV1(
   if (!(await isLeavingV1(tx, scope, student))) return refuse('closed');
   await recordClassChangesV1(tx, scope.person, [
     {
-      ...{ ...placeOf(scope), student: Number(student), kind: 'saida' },
-      ...{ before: { aluno: Number(student) }, after: null },
+      ...placeOf(scope),
+      student: Number(student),
+      kind: 'saida',
+      before: { aluno: Number(student) },
+      after: null,
     },
   ]);
   return { state: 'saved' };
@@ -365,7 +376,9 @@ async function saveSeatsV1(
   );
   await recordClassChangesV1(tx, scope.person, [
     {
-      ...{ classId: scope.of.classId, kind: 'mapa', after: seats },
+      classId: scope.of.classId,
+      kind: 'mapa',
+      after: seats,
       before: was ? (JSON.parse(String(was.seats)) as (string | null)[]) : null,
     },
   ]);

@@ -83,9 +83,8 @@ export function TeachersPage({ section }: Readonly<{ section: string }>) {
         <PanelContext value={value}>
           <View />
         </PanelContext>
-      ) : failed || scope?.failure ? null : (
-        <DeskLinesSkeletonV1 lines={10} />
-      )}
+      ) : null}
+      {value || failed || scope?.failure ? null : <DeskLinesSkeletonV1 lines={10} />}
     </div>
   );
 }

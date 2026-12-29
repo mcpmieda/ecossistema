@@ -22,7 +22,8 @@ function moment(at: string): string {
   const date = new Date(at);
   const time = date.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
   const day = isoOf(date);
-  return `${day === isoOf(SCHOOL.today.date) ? 'hoje' : `em ${shortDay(day)}`} às ${time}`;
+  const when = day === isoOf(SCHOOL.today.date) ? 'hoje' : `em ${shortDay(day)}`;
+  return `${when} às ${time}`;
 }
 /** By the first and the last name: a class may have two with the same first one. */
 const nameOf = ({ name }: Pick<Student, 'name'>) => {
@@ -38,7 +39,8 @@ export function conflictLine(now: Value, by: MarkConflictV1['by']): string {
     office: `A secretaria (${by.name})`,
     teacher: by.name,
   }[by.as];
-  return `${who} ${now === null ? 'apagou a nota' : `lançou ${grade}`}, ${moment(by.at)}.`;
+  const did = now === null ? 'apagou a nota' : `lançou ${grade}`;
+  return `${who} ${did}, ${moment(by.at)}.`;
 }
 
 type PartName = ElsewhereV1['part'];
@@ -77,7 +79,8 @@ export function movedLine(student: Student, term: ClassTerm): string {
   const came = elsewhereOf(student, term.id).map(
     ({ part, points }) => `${partName(part, term)} ${written(points)}`,
   );
-  return `${name} veio do ${move.code}${teacher}, em ${day}. ${came.length ? `De lá já soma ${listed(came)}.` : 'De lá ainda não veio nota.'}`;
+  const brought = came.length ? `De lá já soma ${listed(came)}.` : 'De lá ainda não veio nota.';
+  return `${name} veio do ${move.code}${teacher}, em ${day}. ${brought}`;
 }
 /** What the teacher of the other class typed since the school was last read, for who came from it. */
 export function newsOf(before: Student | undefined, now: Student, term: ClassTerm): string | null {

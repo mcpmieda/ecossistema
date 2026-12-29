@@ -106,22 +106,29 @@ export function withoutNames(text: string, students: readonly Student[]): string
     index,
     end: index + word.length,
   }));
-  let result = '';
-  let done = 0;
-  for (let at = 0; at < words.length; at += 1) {
-    const { word, index } = words[at]!;
+  /** Who a name that begins at this word may be of, and the last word of it. */
+  const nameAt = (at: number) => {
+    const { word } = words[at]!;
     const first = people.filter(({ names }) => names[0] === word);
     let who = first.length ? first : people.filter(({ names }) => names.includes(word));
-    if (!who.length) continue;
+    let last = at;
     for (;;) {
-      const next = at + (LINKS.has(words[at + 1]?.word ?? '') ? 2 : 1);
+      const next = last + (LINKS.has(words[last + 1]?.word ?? '') ? 2 : 1);
       const still = who.filter(({ names }) => names.includes(words[next]?.word ?? ''));
-      if (!still.length) break;
+      if (!still.length) return { who, last };
       who = still;
-      at = next;
+      last = next;
     }
+  };
+  let result = '';
+  let done = 0;
+  for (const [at, { index }] of words.entries()) {
+    // Still in the name before.
+    if (index < done) continue;
+    const { who, last } = nameAt(at);
+    if (!who.length) continue;
     result += text.slice(done, index) + who.map(({ number }) => `#${number}`).join('|');
-    done = words[at]!.end;
+    done = words[last]!.end;
   }
   return result + text.slice(done);
 }
@@ -183,8 +190,17 @@ function wished(text: string): Reading['booking'] {
 }
 
 const NUMBERS: Record<string, number> = {
-  ...{ zero: 0, um: 1, dois: 2, tres: 3, quatro: 4, cinco: 5 },
-  ...{ seis: 6, sete: 7, oito: 8, nove: 9, dez: 10 },
+  zero: 0,
+  um: 1,
+  dois: 2,
+  tres: 3,
+  quatro: 4,
+  cinco: 5,
+  seis: 6,
+  sete: 7,
+  oito: 8,
+  nove: 9,
+  dez: 10,
 };
 const numberOf = (word: string) => (/^\d/u.test(word) ? Number(word) : NUMBERS[word]);
 const MISSED = new Set(['nf', 'faltou', 'faltaram']);
@@ -197,13 +213,12 @@ const GET = new Set(['tiraram', 'fizeram']);
 const GIVEN_TO = new Set(['para', 'pra', 'pro', 'pros', 'pras']);
 const BETWEEN = new Set([',', ';']);
 /** What may be said around the grades without changing them. Any other word may. */
-const FILLERS = new Set([
-  ...['a', 'as', 'o', 'os', 'e', 'em', 'de', 'da', 'do', 'das', 'dos', 'na', 'no', 'nas', 'nos'],
-  ...['para', 'pra', 'nota', 'notas', 'aluno', 'aluna', 'alunos', 'alunas', 'numero', 'que'],
-  ...['lanca', 'lancar', 'lance', 'coloca', 'colocar', 'coloque', 'poe', 'por', 'ponha', 'favor'],
-  ...['anota', 'anotar', 'anote', 'marca', 'marcar', 'marque', 'registra', 'registrar', 'registre'],
-  ...['agora', 'tambem', 'ai', 'ja', 'n', 'º', '°', ',', ';', '.', ':', '!', '-', '"', '“', '”'],
-]);
+const FILLERS = new Set(
+  `a as o os e em de da do das dos na no nas nos para pra que nota notas numero n º °
+  aluno aluna alunos alunas lanca lancar lance coloca colocar coloque poe por ponha favor
+  anota anotar anote marca marcar marque registra registrar registre agora tambem ai ja
+  , ; . : ! - " “ ”`.split(/\s+/u),
+);
 
 type Who = { numbers: number[]; rest?: string; isNamed: boolean; next: number };
 type Grade = { value: Mark; next: number };
@@ -274,57 +289,69 @@ function wordsOf(text: string) {
 
 /** The most of a request that is said back. */
 const LONGEST = 60;
+/** A piece of the request as the teacher said it, with the names back. */
+function asSaid(piece: string, students: readonly Student[]): string {
+  const said = piece
+    .replace(/#(\d+)(?:\|#\d+)*/gu, (_, number: string) => {
+      const student = students.find((item) => item.number === Number(number));
+      return student?.name.split(' ')[0] ?? number;
+    })
+    .replace(/(\d)\.(?=\d)/gu, '$1,')
+    .replace(/\s+/gu, ' ')
+    .trim();
+  return said.length > LONGEST ? `${said.slice(0, LONGEST)}…` : said;
+}
+type Given = Pick<Reading, 'marks' | 'doubts'>;
+/** Who "o resto" is: nobody already named and, unless the whole class has one or all are said, nobody
+ * who already has a grade. */
+function restOf(
+  { marks, doubts }: Given,
+  rest: string,
+  students: readonly Student[],
+  part: Part | undefined,
+): readonly Student[] {
+  const named = new Set([
+    ...marks.map(({ number }) => number),
+    ...doubts.flatMap(({ numbers }) => numbers),
+  ]);
+  const others = students.filter(({ number }) => !named.has(number));
+  const waiting = part ? others.filter((one) => isMissing(one, part)) : [];
+  return waiting.length && rest !== 'todos' ? waiting : others;
+}
 /** The grades a request gives, when that is what it does. Every word of it has to be understood. */
 function gradesIn(
   request: string,
   text: string,
   students: readonly Student[],
   part: Part | undefined,
-): Pick<Reading, 'marks' | 'doubts' | 'unread'> | null {
+): (Given & Pick<Reading, 'unread'>) | null {
   const { at, pairAt, clauseAt, isGrades, count } = wordsOf(text);
   if (!isGrades) return null;
-  const marks: Reading['marks'] = [];
-  const doubts: Reading['doubts'] = [];
+  const given: Given = { marks: [], doubts: [] };
   const rests: { rest: string; value: Mark }[] = [];
-  for (let index = 0; index < count;) {
+  let index = 0;
+  while (index < count) {
     const pair = pairAt(index);
-    if (pair) {
-      const { who, grade } = pair;
-      if (who.rest) rests.push({ rest: who.rest, value: grade.value });
-      else if (who.numbers.length > 1) doubts.push({ numbers: who.numbers, value: grade.value });
-      else marks.push({ number: who.numbers[0]!, value: grade.value });
-      index = pair.next;
-    } else if (FILLERS.has(at(index))) index += 1;
-    else {
-      const said = request
-        .slice(...clauseAt(index))
-        .replace(/#(\d+)(?:\|#\d+)*/gu, (_, number: string) => {
-          const student = students.find((item) => item.number === Number(number));
-          return student?.name.split(' ')[0] ?? number;
-        })
-        .replace(/(\d)\.(?=\d)/gu, '$1,')
-        .replace(/\s+/gu, ' ')
-        .trim();
+    if (!pair && !FILLERS.has(at(index)))
       return {
-        ...{ marks: [], doubts: [] },
-        unread: said.length > LONGEST ? `${said.slice(0, LONGEST)}…` : said,
+        marks: [],
+        doubts: [],
+        unread: asSaid(request.slice(...clauseAt(index)), students),
       };
-    }
+    index = pair?.next ?? index + 1;
+    if (!pair) continue;
+    const { numbers, rest } = pair.who;
+    const { value } = pair.grade;
+    if (rest) rests.push({ rest, value });
+    else if (numbers.length > 1) given.doubts.push({ numbers, value });
+    else given.marks.push({ number: numbers[0]!, value });
   }
-  if (!marks.length && !doubts.length && !rests.length)
-    return { marks, doubts, unread: request.trim().slice(0, LONGEST) };
-  for (const { rest, value } of rests) {
-    const others = students.filter(
-      ({ number }) =>
-        !marks.some((item) => item.number === number) &&
-        !doubts.some(({ numbers }) => numbers.includes(number)),
-    );
-    // Those who already have a grade keep it, unless the whole class has one or all are said.
-    const waiting = others.filter((one) => part && isMissing(one, part));
-    for (const { number } of waiting.length && rest !== 'todos' ? waiting : others)
-      marks.push({ number, value });
-  }
-  return { marks, doubts, unread: null };
+  if (given.marks.length + given.doubts.length + rests.length === 0)
+    return { ...given, unread: request.trim().slice(0, LONGEST) };
+  for (const { rest, value } of rests)
+    for (const { number } of restOf(given, rest, students, part))
+      given.marks.push({ number, value });
+  return { ...given, unread: null };
 }
 
 /** What a request says, once its class is known: only the plainest ones, and nothing when it is none of
@@ -342,7 +369,7 @@ export function understand(
     // "O 4 é 5": without its accent it would be the "e" between two students.
     .replace(/(^|\s)é(?=\s)/giu, '$1=')
     .replace(/(\d),(?=\d)/gu, '$1.')
-    .replace(/\n/gu, ';');
+    .replaceAll('\n', ';');
   const words = plain(request);
   const booking = wished(words);
   if (booking) {
@@ -355,7 +382,7 @@ export function understand(
   const plainest = (): Partial<Reading> | null => {
     const page = /\b(abr|mostr|vai|ver|volt)/u.test(words)
       ? (['hoje', 'sala', 'mapa', 'notas', 'semana'] as const).find((name) =>
-          new RegExp(`\\b${name}\\b`, 'u').test(words),
+          new RegExp(String.raw`\b${name}\b`, 'u').test(words),
         )
       : undefined;
     if (page) return { page };

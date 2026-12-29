@@ -49,7 +49,7 @@ export async function teacherPhotoV1(
   oid: string,
 ): Promise<PhotoV1 | null> {
   const [row] = await database.query<{ photo: string | null; recent: unknown }>(
-    `SELECT translate(encode(foto,'base64'),E'\\n','') AS photo,(foto_em>now()-interval '7 days')::int AS recent
+    String.raw`SELECT translate(encode(foto,'base64'),E'\n','') AS photo,(foto_em>now()-interval '7 days')::int AS recent
     FROM gradebook.professor_conta WHERE oid=$1::uuid AND no_grupo`,
     [oid],
   );

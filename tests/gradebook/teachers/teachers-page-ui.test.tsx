@@ -19,10 +19,17 @@ vi.mock('../../../src/platform/gradebook-year-context', async (original) => ({
 
 const [HELENA, CECILIA] = ['oid-helena', 'oid-cecilia'];
 const teacher = (oid: string, name: string) => ({
-  ...{ oid, name, email: '', access: true, lastSeen: null },
+  oid,
+  name,
+  email: '',
+  access: true,
+  lastSeen: null,
 });
 const group = (id: string, code: string, subject: string, code_: string) => ({
-  ...{ id, code, shift: 'M' as const, room: null },
+  id,
+  code,
+  shift: 'M' as const,
+  room: null,
   offers: [{ subject, teachers: [code_] }],
 });
 let panel: TeachersPanelV1;
@@ -34,7 +41,10 @@ beforeEach(() => {
   sent = [];
   history = [];
   panel = {
-    ...{ year: 2027, open: true, source: 'portal', sourceLocked: false },
+    year: 2027,
+    open: true,
+    source: 'portal',
+    sourceLocked: false,
     teachers: [teacher(HELENA, 'Helena Duarte'), teacher(CECILIA, 'Cecília Barros')],
     smecel: [
       { code: '101', name: 'HELENA DUARTE', oid: HELENA },
@@ -42,21 +52,41 @@ beforeEach(() => {
     ],
     classes: [group('1', '6A', 'PORTUGUÊS', '101'), group('2', '7A', 'ARTE', '103')],
     terms: ([1, 2, 3] as const).map((id) => ({
-      ...{ id, closesOn: null, begun: id === 1, total: 30, activities: 16.5 },
-      ...{ first: 8.5, second: 5, secondName: 'Simulado' },
+      id,
+      closesOn: null,
+      begun: id === 1,
+      total: 30,
+      activities: 16.5,
+      first: 8.5,
+      second: 5,
+      secondName: 'Simulado',
     })),
-    ...{ recoveryClosesOn: null, assessmentsBySchool: true, missing: [], releases: [] },
+    recoveryClosesOn: null,
+    assessmentsBySchool: true,
+    missing: [],
+    releases: [],
     resources: [{ id: 'p1', name: 'Projetor 1', kind: 'projetor', active: true }],
     bookings: [
       {
-        ...{ id: 'reserva', resource: 'p1', day: '2027-03-01', shift: 'M', lesson: 2 },
-        ...{ classId: '1', oid: HELENA },
+        id: 'reserva',
+        resource: 'p1',
+        day: '2027-03-01',
+        shift: 'M',
+        lesson: 2,
+        classId: '1',
+        oid: HELENA,
       },
     ],
     notices: [],
     assistant: {
-      ...{ on: true, grades: true, bookings: true, voice: true, perDay: 30, monthLimit: 20 },
-      ...{ spent: 0, used: [] },
+      on: true,
+      grades: true,
+      bookings: true,
+      voice: true,
+      perDay: 30,
+      monthLimit: 20,
+      spent: 0,
+      used: [],
     },
   };
   vi.stubGlobal('fetch', async (address: string, init?: RequestInit) => {
@@ -128,8 +158,17 @@ it('says what goes away before the grades change place', async () => {
 
 it('begins the history again with each class, and never keeps a subject the class does not have', async () => {
   const line = (id: string, student: string): MarkHistoryV1 => ({
-    ...{ id, at: '2027-03-01T12:00:00Z', by: 'Helena Duarte', office: false, code: '6A' },
-    ...{ subject: 'PORTUGUÊS', term: 1, part: '1ª avaliação', student, before: null, after: 7 },
+    id,
+    at: '2027-03-01T12:00:00Z',
+    by: 'Helena Duarte',
+    office: false,
+    code: '6A',
+    subject: 'PORTUGUÊS',
+    term: 1,
+    part: '1ª avaliação',
+    student,
+    before: null,
+    after: 7,
   });
   const answers = (...answer: (() => Response)[]) =>
     history.push(...answer.map((one) => ({ asked: new URLSearchParams(), answer: one })));

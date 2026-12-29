@@ -41,7 +41,7 @@ const nameOf = (period: PeriodIdV1) => PERIODS[period - 1]!.name;
 function PeriodLine({
   period,
   points,
-}: Readonly<{ period: PeriodIdV1; points: readonly (number | null)[] }>) {
+}: Readonly<{ period: PeriodIdV1; points: Readonly<Record<string, number | null>> }>) {
   const { panel, busy, change } = usePanel();
   const closings = [...panel.terms.map(({ closesOn }) => closesOn), panel.recoveryClosesOn];
   const saved = closings[period - 1] ?? '';
@@ -69,8 +69,8 @@ function PeriodLine({
           onChange={setDay}
         />
       </td>
-      {points.map((worth, index) => (
-        <td key={index} className="table__cell">
+      {Object.entries(points).map(([part, worth]) => (
+        <td key={part} className="table__cell">
           {worth === null ? '–' : written(worth)}
         </td>
       ))}
@@ -192,15 +192,19 @@ function PortalGrading() {
                 period={id}
                 points={
                   panel.assessmentsBySchool
-                    ? [activities, first, second, total]
-                    : [activities, first + second, total]
+                    ? { activities, first, second, total }
+                    : { activities, both: first + second, total }
                 }
               />
             ))}
             <PeriodLine
               key={`4 ${panel.recoveryClosesOn}`}
               period={4}
-              points={panel.assessmentsBySchool ? [null, null, null, null] : [null, null, null]}
+              points={
+                panel.assessmentsBySchool
+                  ? { activities: null, first: null, second: null, total: null }
+                  : { activities: null, both: null, total: null }
+              }
             />
           </DeskTableV1>
         </div>

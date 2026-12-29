@@ -76,7 +76,7 @@ export function DayBoxes({
     />
   );
   return (
-    <div className="ac-day" role="group" aria-labelledby={id} data-invalid={invalid}>
+    <fieldset className="ac-day" aria-labelledby={id} data-invalid={invalid}>
       <span id={id}>
         {label}
         {hint ? <small>{hint}</small> : null}
@@ -122,6 +122,6 @@ export function DayBoxes({
           </Popover.Content>
         </Popover>
       </div>
-    </div>
+    </fieldset>
   );
 }

@@ -27,7 +27,8 @@ afterEach(() => vi.unstubAllGlobals());
 async function photo(microsoft: () => Response) {
   vi.stubGlobal('fetch', async () => microsoft());
   const cookie = await adminSessionCookieV1({
-    ...{ oid: '11111111-1111-4111-8111-111111111111', name: 'Secretaria Inventada' },
+    oid: '11111111-1111-4111-8111-111111111111',
+    name: 'Secretaria Inventada',
     roles: ['ADMINISTRADOR'],
   });
   const response = await handleTeachersPortalRequestV1(

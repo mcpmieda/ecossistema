@@ -34,9 +34,9 @@ export const gradeAt = (target: Element) =>
   target.closest('[data-mark-column]')?.querySelector<HTMLInputElement>('[data-grade]') ?? null;
 
 const CTRL = /mac/iu.test(navigator.userAgent) ? '⌘' : 'Ctrl ';
-/** What the browser's own menu does with a text and, over a grade, what its field takes: always as if it
- * was typed there. */
-function editing(target: Element, onTell: (line: string) => void): Option[][] {
+/** What is there to edit where the mouse is: a grade, even from beside its field, any other field with a
+ * text or, without one, the words chosen on the page. */
+function editedAt(target: Element) {
   const grade = gradeAt(target);
   const over = grade ?? target.closest<HTMLInputElement | HTMLTextAreaElement>('input, textarea');
   // Only what has a text: not a slider nor a box to tick.
@@ -45,6 +45,7 @@ function editing(target: Element, onTell: (line: string) => void): Option[][] {
   const selection = getSelection();
   const inField = grade ? grade.value : field?.value.slice(from, to);
   const text = inField ?? (selection?.containsNode(target, true) ? String(selection) : '');
+  /** Always as if it was typed there. */
   const type = (typed: string) => {
     if (!field) return;
     field.focus();
@@ -54,58 +55,74 @@ function editing(target: Element, onTell: (line: string) => void): Option[][] {
     field.setRangeText(typed, field.selectionStart!, field.selectionEnd!, 'end');
     field.dispatchEvent(new Event('input', { bubbles: true }));
   };
-  const paste = async () => {
-    try {
-      const clipboardData = new DataTransfer();
-      clipboardData.setData('text/plain', await navigator.clipboard.readText());
-      const event = new ClipboardEvent('paste', {
-        ...{ clipboardData, bubbles: true, cancelable: true },
-      });
-      // The field may not want it, as when it is not one grade.
-      field?.focus();
-      if (field?.dispatchEvent(event)) type(clipboardData.getData('text/plain').trim());
-    } catch {
-      onTell(`O navegador não deixou colar por aqui. Use ${CTRL}V.`);
-    }
+  return {
+    grade,
+    field,
+    text,
+    type,
+    canType: field !== null && !field.readOnly && !field.disabled,
   };
-  const canType = field !== null && !field.readOnly && !field.disabled;
-  const cut = () => void copied(text).then(() => type(''));
-  const recovers = recoveryTerm(grade?.dataset.grade?.split(' ')[1] ?? '') !== null;
-  return [
-    [
-      ...(canType && text
-        ? [{ text: 'Recortar', icon: Scissors, keys: `${CTRL}X`, onChoose: cut }]
-        : []),
-      ...(text
-        ? [{ text: 'Copiar', icon: Copy, keys: `${CTRL}C`, onChoose: () => void copied(text) }]
-        : []),
-      ...(canType
-        ? [
-            {
-              ...{ text: 'Colar', icon: ClipboardPaste, keys: `${CTRL}V` },
-              onChoose: () => void paste(),
-            },
-          ]
-        : []),
-      ...(field?.value && !grade
-        ? [
-            {
-              ...{ text: 'Selecionar tudo', icon: TextSelect, keys: `${CTRL}A` },
-              onChoose: () => field.select(),
-            },
-          ]
-        : []),
-    ],
-    canType && grade
-      ? [
-          {
-            ...{ text: recovers ? 'Faltou (N/C)' : 'Não fez', icon: UserX, keys: 'N' },
-            onChoose: () => type('n'),
-          },
-          ...(text ? [{ text: 'Apagar a nota', icon: Eraser, onChoose: () => type('') }] : []),
-        ]
-      : [],
-  ];
+}
+type Edited = ReturnType<typeof editedAt>;
+async function paste({ field, type }: Edited, onTell: (line: string) => void): Promise<void> {
+  try {
+    const clipboardData = new DataTransfer();
+    clipboardData.setData('text/plain', await navigator.clipboard.readText());
+    const event = new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true });
+    // The field may not want it, as when it is not one grade.
+    field?.focus();
+    if (field?.dispatchEvent(event)) type(clipboardData.getData('text/plain').trim());
+  } catch {
+    onTell(`O navegador não deixou colar por aqui. Use ${CTRL}V.`);
+  }
+}
+/** What the browser's own menu does with a text. */
+function textOptions(edited: Edited, onTell: (line: string) => void): Option[] {
+  const { grade, field, text, type, canType } = edited;
+  const options: Option[] = [];
+  if (canType && text)
+    options.push({
+      text: 'Recortar',
+      icon: Scissors,
+      keys: `${CTRL}X`,
+      onChoose: () => void copied(text).then(() => type('')),
+    });
+  if (text)
+    options.push({
+      text: 'Copiar',
+      icon: Copy,
+      keys: `${CTRL}C`,
+      onChoose: () => void copied(text),
+    });
+  if (canType)
+    options.push({
+      text: 'Colar',
+      icon: ClipboardPaste,
+      keys: `${CTRL}V`,
+      onChoose: () => void paste(edited, onTell),
+    });
+  if (field?.value && !grade)
+    options.push({
+      text: 'Selecionar tudo',
+      icon: TextSelect,
+      keys: `${CTRL}A`,
+      onChoose: () => field.select(),
+    });
+  return options;
+}
+/** Over a grade, what its field takes besides a number. */
+function gradeOptions({ grade, text, type, canType }: Edited): Option[] {
+  if (!canType || !grade) return [];
+  const recovers = recoveryTerm(grade.dataset.grade?.split(' ')[1] ?? '') !== null;
+  const missed: Option = {
+    text: recovers ? 'Faltou (N/C)' : 'Não fez',
+    icon: UserX,
+    keys: 'N',
+    onChoose: () => type('n'),
+  };
+  return text
+    ? [missed, { text: 'Apagar a nota', icon: Eraser, onChoose: () => type('') }]
+    : [missed];
 }
 
 type Opened = Offer & { at: DOMRect };
@@ -136,7 +153,10 @@ export function usePageMenu(offerOf: (target: Element) => Offer, onTell: (line: 
     event.stopPropagation();
     const target = event.target as Element;
     const offer = offerOf(target);
-    const options = [...editing(target, onTell), ...offer.options].filter((kind) => kind.length);
+    const edited = editedAt(target);
+    const options = [textOptions(edited, onTell), gradeOptions(edited), ...offer.options].filter(
+      (kind) => kind.length,
+    );
     setOpened({ ...offer, options, at: new DOMRect(event.clientX, event.clientY, 0, 0) });
   };
   const choose = (option: Option) => {
@@ -145,7 +165,9 @@ export function usePageMenu(offerOf: (target: Element) => Offer, onTell: (line: 
     setTimeout(option.onChoose);
   };
   const native: Option = {
-    ...{ text: 'Menu do navegador', icon: MousePointerClick, keys: 'Shift + clique' },
+    text: 'Menu do navegador',
+    icon: MousePointerClick,
+    keys: 'Shift + clique',
     onChoose: () => {
       isAsked.current = true;
       onTell('Clique de novo com o botão direito: o menu do navegador abre.');

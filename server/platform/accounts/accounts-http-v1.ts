@@ -233,15 +233,7 @@ async function guardV1(
     throw new AccountsRefusalV1('sign-in-required', 403);
 }
 
-/**
- * Contas (#1744): the Secretaria sees the school's accounts, creates, edits, disables, deletes and
- * restores them, and helps who lost the password or the phone.
- */
-export async function handleAccountsRequestV1(
-  request: Request,
-  env: RuntimeEnv,
-): Promise<Response | null> {
-  if (new URL(request.url).pathname !== ACCOUNTS_PATH_V1) return null;
+async function answerV1(request: Request, env: RuntimeEnv): Promise<Response> {
   let operation: AccountsOperationV1 | 'unknown' = 'unknown';
   let correlationId: string | null = null;
   try {
@@ -282,4 +274,20 @@ export async function handleAccountsRequestV1(
       );
     return reply({ contractVersion: 1, state }, status);
   }
+}
+
+/**
+ * Contas (#1744): the Secretaria sees the school's accounts, creates, edits, disables, deletes and
+ * restores them, and helps who lost the password or the phone.
+ */
+export async function handleAccountsRequestV1(
+  request: Request,
+  env: RuntimeEnv,
+  waitUntil: (work: Promise<unknown>) => void,
+): Promise<Response | null> {
+  if (new URL(request.url).pathname !== ACCOUNTS_PATH_V1) return null;
+  const answered = answerV1(request, env);
+  // A change goes to its end, and to the history, even when whoever asked closes the page.
+  waitUntil(answered);
+  return answered;
 }

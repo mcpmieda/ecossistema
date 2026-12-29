@@ -11,7 +11,7 @@ BEGIN;
 SET LOCAL lock_timeout = '5s';
 SET LOCAL statement_timeout = '30s';
 SELECT pg_advisory_xact_lock_shared(613,0);
-SELECT pg_advisory_xact_lock(613,academic_year) FROM student_portal.academic_revision ORDER BY academic_year;
+SELECT pg_advisory_xact_lock(613,academic_year) FROM student_portal.academic_revision ORDER BY academic_year ASC;
 
 ALTER TABLE student_portal.academic_revision ADD COLUMN roster_counter numeric(20,0) NOT NULL DEFAULT 1;
 CREATE OR REPLACE FUNCTION student_portal.record_gradebook_change_v1(

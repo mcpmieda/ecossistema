@@ -33,6 +33,28 @@ import type { GradebookAfterCommitV1 } from './live-after-commit-v1';
 const answer = (value: unknown, status = 200) =>
   Response.json(value, { status, headers: NO_STORE_HEADERS_V1 });
 
+/** What is read of a year: the history of a subject in a class, the second assessment of a trimester or,
+ * when neither is asked for, the panel itself. */
+async function readOfV1(
+  env: RuntimeEnv,
+  database: ReturnType<typeof requireTransactionDatabaseV1>,
+  year: number,
+  asked: URLSearchParams,
+): Promise<Response> {
+  if (asked.has('historico')) {
+    const [classId, subject, before] = ['turma', 'materia', 'antes'].map((name) => asked.get(name));
+    const history = markHistorySchemaV1.safeParse({ classId, subject, before });
+    if (!history.success) return answer({ state: 'invalid-request' }, 400);
+    return answer(await database.transaction((tx) => readMarkHistoryV1(tx, year, history.data)));
+  }
+  if (asked.has('segunda')) {
+    const term = secondAssessmentSchemaV1.safeParse(asked.get('segunda'));
+    if (!term.success) return answer({ state: 'invalid-request' }, 400);
+    return answer(await database.transaction((tx) => readSecondAssessmentV1(tx, year, term.data)));
+  }
+  return answer(await openTeachersPanelV1(database, year, await teachersGroupV1(env)));
+}
+
 /** The Painel dos Professores: only of the administrator. */
 export async function handleTeachersPanelRequestV1(
   request: Request,
@@ -53,25 +75,7 @@ export async function handleTeachersPanelRequestV1(
     const database = requireTransactionDatabaseV1(
       env.GRADEBOOK_DATABASE as GradebookPostgresWritePortV1,
     );
-    if (request.method === 'GET' && url.searchParams.has('historico')) {
-      const [classId, subject, before] = ['turma', 'materia', 'antes'].map((name) =>
-        url.searchParams.get(name),
-      );
-      const asked = markHistorySchemaV1.safeParse({ classId, subject, before });
-      if (!asked.success) return answer({ state: 'invalid-request' }, 400);
-      return answer(
-        await database.transaction((tx) => readMarkHistoryV1(tx, year.data, asked.data)),
-      );
-    }
-    if (request.method === 'GET' && url.searchParams.has('segunda')) {
-      const term = secondAssessmentSchemaV1.safeParse(url.searchParams.get('segunda'));
-      if (!term.success) return answer({ state: 'invalid-request' }, 400);
-      return answer(
-        await database.transaction((tx) => readSecondAssessmentV1(tx, year.data, term.data)),
-      );
-    }
-    if (request.method === 'GET')
-      return answer(await openTeachersPanelV1(database, year.data, await teachersGroupV1(env)));
+    if (request.method === 'GET') return await readOfV1(env, database, year.data, url.searchParams);
     // The second assessment of the whole school comes at once; anything else is a line.
     const change = teachersPanelChangeSchemaV1.safeParse(await readBoundedJson(request, 1_500_000));
     if (!change.success) return answer({ state: 'invalid-request' }, 400);

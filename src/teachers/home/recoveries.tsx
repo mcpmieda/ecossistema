@@ -238,9 +238,7 @@ export function Recoveries({
           </tbody>
         </table>
       ) : null}
-      {students === undefined ? (
-        <p className="ts-rec__wait" role="status" aria-label="Lendo" />
-      ) : null}
+      {students === undefined ? <output className="ts-rec__wait" aria-label="Lendo" /> : null}
       {students === null ? <p>Sem conexão. Abra a recuperação de novo daqui a pouco.</p> : null}
       {students?.length === 0 ? <p>Ninguém de recuperação nesta matéria.</p> : null}
       {missed ? (

@@ -20,8 +20,7 @@ type Subject = {
   /** Whose pictures it takes, while it has none of its own. */
   like?: string;
 };
-export type SubjectId = string;
-export const SUBJECTS: Record<SubjectId, Subject> = {
+export const SUBJECTS: Record<string, Subject> = {
   geografia: { name: 'Geografia', tone: '#284233' },
   matematica: { name: 'Matemática', tone: '#324059' },
   ciencias: { name: 'Ciências', tone: '#1c4346' },
@@ -37,7 +36,7 @@ export const SUBJECTS: Record<SubjectId, Subject> = {
 };
 /** The subject by the name the school gives it. One the pictures do not have yet comes in with its own
  * name and the still life of paper and pen. */
-export function subjectOf(official: string): SubjectId {
+export function subjectOf(official: string): string {
   const id = official
     .normalize('NFD')
     .replace(/[\u0300-\u036f.]/gu, '')
@@ -52,8 +51,8 @@ export function subjectOf(official: string): SubjectId {
   return id;
 }
 
-const pictureOf = (id: SubjectId) => SUBJECTS[id]!.like ?? id;
-export const subjectPhoto = (id: SubjectId) => PHOTOS[`./assets/materia-${pictureOf(id)}.webp`]!;
-export const subjectObjects = (id: SubjectId) => OBJECTS[`./assets/recorte-${pictureOf(id)}.webp`]!;
+const pictureOf = (id: string) => SUBJECTS[id]!.like ?? id;
+export const subjectPhoto = (id: string) => PHOTOS[`./assets/materia-${pictureOf(id)}.webp`]!;
+export const subjectObjects = (id: string) => OBJECTS[`./assets/recorte-${pictureOf(id)}.webp`]!;
 /** What the school calls the subject. */
-export const subjectName = (id: SubjectId) => SUBJECTS[id]!.name;
+export const subjectName = (id: string) => SUBJECTS[id]!.name;

@@ -4,10 +4,9 @@ import type { CSSProperties, ReactNode } from 'react';
 import { useNearScreenV1 } from '../shared/ui/near-screen-v1';
 import { usePhoto } from './photo';
 import { initials, type Student, type Term } from './school';
-import { SUBJECTS, type SubjectId } from './subjects';
+import { SUBJECTS } from './subjects';
 
-export const toneOf = (subject: SubjectId) =>
-  ({ '--tone': SUBJECTS[subject]!.tone }) as CSSProperties;
+export const toneOf = (subject: string) => ({ '--tone': SUBJECTS[subject]!.tone }) as CSSProperties;
 
 /** A student by the school's photo or, without one, by the initials. */
 export function Face({

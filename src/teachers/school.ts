@@ -11,7 +11,7 @@ import type {
   TeachersPortalV1,
 } from '../../shared/teachers/portal-v1';
 import { passingMarkMilliV1 } from '../gradebook-domain/calculations/simplified/resolve-student-mark-presentation-v1';
-import { subjectOf, type SubjectId } from './subjects';
+import { subjectOf } from './subjects';
 
 /** Blank, "Não fez" or the grade itself. */
 export type Mark = MarkV1;
@@ -36,7 +36,7 @@ export type SchoolClass = {
   /** The class itself, whatever the subject. */
   classId: string;
   label: string;
-  subject: SubjectId;
+  subject: string;
   shift: BellShiftV1;
   /** The school's room it is in, once the Centro says so. */
   room?: number;

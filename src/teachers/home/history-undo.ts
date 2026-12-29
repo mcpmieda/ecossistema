@@ -79,8 +79,12 @@ function activityBack(
   const isThere = !after && term.parts.some(({ name }) => name === old?.name);
   if (!old || isThere) return null;
   return {
-    ...{ operation: 'activity', id: group.id, also: [], term: term.id },
-    ...{ part: after ? part : null, ...old },
+    operation: 'activity',
+    id: group.id,
+    also: [],
+    term: term.id,
+    part: after ? part : null,
+    ...old,
   };
 }
 
@@ -106,8 +110,11 @@ export function undoOf(change: ClassChangeV1, here: Here, history: ClassHistoryV
       if (SCHOOL.assessmentsBySchool || !takesGrades(term, group) || !before.first || !isStillSo)
         return null;
       return ask({
-        ...{ operation: 'assessments', id: group.id, also: [] },
-        ...{ term: term.id, first: before.first },
+        operation: 'assessments',
+        id: group.id,
+        also: [],
+        term: term.id,
+        first: before.first,
       });
     }
     case 'settled': {

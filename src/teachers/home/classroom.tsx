@@ -15,7 +15,7 @@ import { Face } from '../ui';
 import wood from './assets/madeira.webp';
 import { written, type Shown } from './assistant';
 import { Figure, metreAt, sizeIn } from './figure';
-import { desksOf, planOf, ROOM_VIEW, seatsFor } from './plans';
+import { desksOf, planOf, ROOM_VIEW, seatsFor, type Plan } from './plans';
 import { RoomScreen, useStage } from './room';
 import { seated as seatedIn, type Seating } from './seating';
 import { reducedMotion } from './device';
@@ -60,7 +60,7 @@ function Ruler({
     // The least to pass is always there, and the numbers that would touch it are not.
     .filter((points) => Math.abs(points - min) >= step * 0.75);
   return (
-    <svg viewBox={`0 0 1000 ${height}`} data-size={size}>
+    <svg viewBox={`0 0 1000 ${height}`} data-size={size} aria-hidden="true">
       <image href={wood} width="1000" height={height} preserveAspectRatio="none" />
       <path
         d={marks
@@ -199,6 +199,24 @@ function Caption({
   );
 }
 
+/** The school around the room, where the picture of the room ends. */
+function SchoolAround({ plan, isDark }: Readonly<{ plan: Plan; isDark: boolean }>) {
+  if (!plan.school) return null;
+  const [left, top, width] = plan.around;
+  return (
+    <img
+      key={plan.school}
+      className="tr-school"
+      src={plan.school}
+      alt=""
+      decoding="sync"
+      draggable={false}
+      data-on={isDark}
+      style={{ left: `${left}%`, top: `${top}%`, width: `${width}%` }}
+    />
+  );
+}
+
 /** The class at its desks, in a model of the room, with the subject's photo on the screen. */
 export function Classroom({
   group,
@@ -316,22 +334,7 @@ export function Classroom({
           } as CSSProperties
         }
       >
-        {plan.school ? (
-          <img
-            key={plan.school}
-            className="tr-school"
-            src={plan.school}
-            alt=""
-            decoding="sync"
-            draggable={false}
-            data-on={dark}
-            style={{
-              left: `${plan.around[0]}%`,
-              top: `${plan.around[1]}%`,
-              width: `${plan.around[2]}%`,
-            }}
-          />
-        ) : null}
+        <SchoolAround plan={plan} isDark={dark} />
         <div
           className="tr-stage"
           ref={stage}
@@ -382,12 +385,7 @@ export function Classroom({
               />
             ))}
           </svg>
-          <div
-            className="tr-ruler"
-            data-on={places !== null}
-            style={{ top: `${floor}%` }}
-            aria-hidden="true"
-          >
+          <div className="tr-ruler" data-on={places !== null} style={{ top: `${floor}%` }}>
             <Ruler term={term} size={size} />
           </div>
           <ul className="tr-students" aria-label={`Alunos do ${group.label}, nas carteiras`}>

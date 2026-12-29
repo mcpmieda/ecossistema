@@ -122,7 +122,7 @@ export function SeatingMap({
     setDrag(null);
     if (drop && drag.over !== null) move(drag.seat, drag.over);
   };
-  const keyDown = (event: KeyboardEvent<HTMLElement>) => {
+  const keyDown = (event: KeyboardEvent) => {
     if (event.key === 'Escape') {
       setHeld(null);
       pressed.current = null;
@@ -136,7 +136,7 @@ export function SeatingMap({
     const next = reached + seat + row * across;
     // Left and right stop at the end of the row.
     if (seat && Math.floor(next / across) !== Math.floor(reached / across)) return;
-    event.currentTarget.querySelectorAll('button')[next]?.focus();
+    event.currentTarget.closest('ol')?.querySelectorAll('button')[next]?.focus();
   };
 
   const heldStudent = held === null ? undefined : studentAt(held);
@@ -207,7 +207,7 @@ export function SeatingMap({
             headline={group.label}
             detail={subjectName(group.subject)}
           />
-          <ol className="tm-seats" aria-label={`Carteiras do ${group.label}`} onKeyDown={keyDown}>
+          <ol className="tm-seats" aria-label={`Carteiras do ${group.label}`}>
             {seats.map(([x, y], seat) => {
               const student = studentAt(seat);
               const empty = seat === sheriff ? 'do xerife, sempre vazia' : 'vazia';
@@ -228,6 +228,7 @@ export function SeatingMap({
                     data-kept={seat === sheriff}
                     data-over={drag?.over === seat && drag.seat !== seat}
                     onFocus={() => setReached(seat)}
+                    onKeyDown={keyDown}
                     onPointerDown={(event) => pointerDown(event, seat)}
                     onPointerMove={pointerMove}
                     onPointerUp={() => pointerEnd(true)}
@@ -265,9 +266,7 @@ export function SeatingMap({
           </ul>
         </div>
         <div className="tr-foot">
-          <p className="tr-caption" role="status">
-            {text}
-          </p>
+          <output className="tr-caption">{text}</output>
           {heldStudent ? (
             <Button size="sm" variant="secondary" onPress={() => setHeld(null)}>
               Cancelar

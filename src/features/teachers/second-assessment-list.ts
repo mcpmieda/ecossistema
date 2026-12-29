@@ -11,7 +11,7 @@ import { written } from './parts';
 const HEAD = ['Turma', 'Nº', 'Aluno'] as const;
 /** The same headings as somebody may type them. */
 const HEAD_READ = [/^TURMA$/u, /^(?:N[º°O.]*|NUMERO)$/u, /^(?:ALUNO|NOME|ESTUDANTE)$/u] as const;
-const textOf = (cell: unknown) => (cell === null || cell === undefined ? '' : String(cell).trim());
+const textOf = (cell: unknown) => String((cell ?? '') as string | number).trim();
 export const markText = (mark: MarkV1) => {
   if (mark === null) return '–';
   return mark === 'NF' ? 'Não fez' : written(mark);
@@ -24,7 +24,9 @@ export function listRowsV1(classes: readonly SecondAssessmentClassV1[]): unknown
     [...HEAD, ...subjects.map(({ name }) => name)],
     ...classes.flatMap(({ code, subjects: own, students }) =>
       students.map(({ number, name, marks }) => [
-        ...[code, number, name],
+        code,
+        number,
+        name,
         ...subjects.map((subject) => {
           const part = own.find((item) => item.name === subject.name)?.part;
           const mark = part ? marks[part]?.mark : undefined;
@@ -54,6 +56,41 @@ export type CheckedListV1 = {
   /** What does not go in. */
   problems: { line: number; who: string; why: string }[];
 };
+/** Whose line it is; a text is why it is nobody's. */
+function studentOf(
+  classes: readonly SecondAssessmentClassV1[],
+  code: string,
+  number: string,
+  name: string,
+) {
+  const group = classes.find((item) => item.code === plain(code).replace(/[^\dA-Z]/gu, ''));
+  if (!group) return `A turma ${code || 'está em branco e'} não existe.`;
+  const called = group.students.filter((item) => plain(item.name) === plain(name));
+  const student = called.find((item) => item.number === null || item.number === Number(number));
+  if (student) return { group, student };
+  return called[0]
+    ? `No ${group.code} o número é ${called[0].number}.`
+    : `Não está no ${group.code}.`;
+}
+type TypedV1 = { heading: string; to: MarkV1 | undefined; cell: string };
+/** Where a grade of the list goes in the class and over what; a text is why it does not go in. */
+function placeOf(
+  group: SecondAssessmentClassV1,
+  student: SecondAssessmentClassV1['students'][number],
+  { heading, to, cell }: TypedV1,
+) {
+  const subject = group.subjects.find((item) => plain(item.name) === plain(heading));
+  if (!subject) return `O ${group.code} não tem ${heading}.`;
+  const { name, max } = subject;
+  if (to === undefined) return `${name}: “${cell}” não é uma nota.`;
+  const now = student.marks[subject.part];
+  const place = { subject, from: now?.mark ?? null, to };
+  if (place.from === to) return place;
+  if (now?.code) return `${name}: já tem ${markText(now.mark)} no ${now.code}, de onde veio.`;
+  return typeof to === 'number' && to > max
+    ? `${name}: ${written(to)} passa de ${written(max)}.`
+    : place;
+}
 /** What the filled list brings, or null when it is another sheet. */
 export function checkListV1(
   classes: readonly SecondAssessmentClassV1[],
@@ -68,7 +105,7 @@ export function checkListV1(
   const found: CheckedListV1 = { marks: [], changed: [], same: 0, problems: [] };
   const seen = new Set<string>();
   rows.forEach((row, index) => {
-    const typed = headings.flatMap((heading, column) => {
+    const typed = headings.flatMap((heading, column): TypedV1[] => {
       const to = markIn(row[column]);
       const isMark = heading && to !== null && ![codeAt, numberAt, nameAt].includes(column);
       return isMark ? [{ heading, to, cell: textOf(row[column]) }] : [];
@@ -79,33 +116,22 @@ export function checkListV1(
     ) as [string, string, string];
     const who = `${code} · ${name}`;
     const problem = (why: string) => found.problems.push({ line: index + 1, who, why });
-    const group = classes.find((item) => item.code === plain(code).replace(/[^\dA-Z]/gu, ''));
-    if (!group) return problem(`A turma ${code || 'está em branco e'} não existe.`);
-    const called = group.students.filter((item) => plain(item.name) === plain(name));
-    const student = called.find((item) => item.number === null || item.number === Number(number));
-    if (!student)
-      return problem(
-        called[0]
-          ? `No ${group.code} o número é ${called[0].number}.`
-          : `Não está no ${group.code}.`,
-      );
+    const one = studentOf(classes, code, number, name);
+    if (typeof one === 'string') return problem(one);
+    const { group, student } = one;
     if (seen.has(student.id)) return problem('Está duas vezes na lista.');
     seen.add(student.id);
-    for (const { heading, to, cell } of typed) {
-      const subject = group.subjects.find((item) => plain(item.name) === plain(heading));
-      const now = subject && student.marks[subject.part];
-      if (!subject) problem(`O ${group.code} não tem ${heading}.`);
-      else if (to === undefined) problem(`${subject.name}: “${cell}” não é uma nota.`);
-      else if (now?.mark === to) found.same += 1;
-      else if (now?.code)
-        problem(`${subject.name}: já tem ${markText(now.mark)} no ${now.code}, de onde veio.`);
-      else if (typeof to === 'number' && to > subject.max)
-        problem(`${subject.name}: ${written(to)} passa de ${written(subject.max)}.`);
-      else {
-        const from = now?.mark ?? null;
-        found.marks.push({ part: subject.part, student: student.id, from, to: to ?? null });
-        if (from !== null) found.changed.push({ who, subject: subject.name, from, to: to ?? null });
+    for (const mark of typed) {
+      const place = placeOf(group, student, mark);
+      if (typeof place === 'string') {
+        problem(place);
+        continue;
       }
+      const { subject, from, to } = place;
+      if (from === to) found.same += 1;
+      else found.marks.push({ part: subject.part, student: student.id, from, to });
+      if (from !== null && from !== to)
+        found.changed.push({ who, subject: subject.name, from, to });
     }
   });
   return found;

@@ -191,7 +191,9 @@ async function readPanelV1(tx: TxV1, year: number): Promise<TeachersPanelV1> {
     terms: about.terms.map(({ id, closesOn, state }) => {
       const points = about.points.terms[id - 1]!;
       return {
-        ...{ id, closesOn, begun: state !== 'ahead' },
+        id,
+        closesOn,
+        begun: state !== 'ahead',
         total: points.maximumMilli / 1000,
         activities: points.qualitativeMilli / 1000,
         first: points.firstAssessmentMilli / 1000,
@@ -303,7 +305,10 @@ async function releaseV1(
     await must(tx, 'DELETE FROM gradebook.prazo_liberado WHERE oferta_id=$1 AND trimestre=$2', at);
   await recordClassChangesV1(tx, actor, [
     {
-      ...{ classId: Number(classId), offerId: Number(offer.id), term, kind: 'prazo' },
+      classId: Number(classId),
+      offerId: Number(offer.id),
+      term,
+      kind: 'prazo',
       before: was ? { ate: String(was.until) } : null,
       after: until ? { ate: until } : null,
     },
@@ -326,7 +331,8 @@ async function moveRoomV1(
   ]);
   await recordClassChangesV1(tx, actor, [
     {
-      ...{ classId: Number(classId), kind: 'sala' },
+      classId: Number(classId),
+      kind: 'sala',
       before: was?.sala == null ? null : { sala: Number(was.sala) },
       after: { sala: room },
     },

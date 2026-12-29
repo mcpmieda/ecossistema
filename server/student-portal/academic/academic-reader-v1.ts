@@ -353,6 +353,60 @@ export function pointsToSelfV1(points: YearPointsV1): NonNullable<SelfResponseV1
   };
 }
 
+/** The year's total of a subject, and whether it is the calculation's. The sheet has the three trimesters
+ * and the total (SOURCE_CONTRACT): the U of its REC tab after a recovery; for a subject that took none,
+ * which the REC tab never lists, its three trimesters added up; none after an N/C or R/R. Without
+ * sheets, once the year closed, it is the total of the calculation itself. */
+function annualTotalV1(
+  closure: z.infer<typeof closureSchema> | null,
+  {
+    terms,
+    totals,
+    recovery,
+  }: {
+    terms: readonly SimplifiedTermOutcomeV1[];
+    totals: readonly (number | null)[];
+    recovery: ReturnType<typeof resolveSimplifiedComponentRecoveryV1>;
+  },
+  { onSite, closed }: { onSite: boolean; closed: boolean },
+): { total: number | null; isComplete: boolean; agrees: boolean } {
+  const calculated = recovery.postRecoveryTotalMilli;
+  const isComplete = onSite ? closed : totals.every((value) => value !== null);
+  const recovered = Object.values(recovery.recoveryTerms).some((term) => term.applicable);
+  const added =
+    isComplete && !recovered ? totals.reduce<number>((sum, value) => sum + (value ?? 0), 0) : null;
+  const total = onSite && closed ? calculated : (closure?.annual ?? added);
+  const isWhole =
+    onSite ||
+    terms.every((term, index) => term.coverage.complete && totals[index] === term.roundedMilli);
+  return {
+    total,
+    isComplete,
+    agrees: isComplete && isWhole && total !== null && total === calculated,
+  };
+}
+/** A subject's own result, once the year has one. */
+function subjectOutcomeV1(
+  classification: ReturnType<typeof resolveSimplifiedComponentRecoveryV1>['classification'],
+): 'approved' | 'failed' | undefined {
+  if (classification === 'approved-direct' || classification === 'approved-after-recovery')
+    return 'approved';
+  return ['not-approved', 'failed-no-show', 'failed-repeat'].includes(classification)
+    ? 'failed'
+    : undefined;
+}
+/** The student's result in a year that has one: the Council's decision comes before the grades'. */
+function yearResultV1(
+  formal: ReturnType<typeof effectiveCouncilDecisionV1>,
+  { visibleResult }: ReturnType<typeof resolveSimplifiedAnnualOutcomeV1>,
+): 'approved' | 'failed' | 'failed-attendance' | 'in-progress' {
+  if (formal === 1) return 'approved';
+  if (formal === 2) return 'failed';
+  if (formal === 3) return 'failed-attendance';
+  if (visibleResult?.startsWith('APROVADO')) return 'approved';
+  return visibleResult?.startsWith('REPROVADO') ? 'failed' : 'in-progress';
+}
+
 /** Projects a stored (prepared) edition; it holds no connection, so it never reads current marks. */
 export class AcademicStudentReaderPostgresV1 {
   /** The same validated engine consumes a stored edition, without querying current marks or another account. */
@@ -499,19 +553,8 @@ export class AcademicStudentReaderPostgresV1 {
         periods.push({ period: `REC${term}`, final: recoveryMarkV1(source, term, points) });
       }
       const classification = recovery.classification;
-      let officialOutcome;
-      if (status === 2 || !settled) {
-        officialOutcome = undefined;
-      } else if (
-        classification === 'approved-direct' ||
-        classification === 'approved-after-recovery'
-      ) {
-        officialOutcome = 'approved' as const;
-      } else if (['not-approved', 'failed-no-show', 'failed-repeat'].includes(classification)) {
-        officialOutcome = 'failed' as const;
-      } else {
-        officialOutcome = undefined;
-      }
+      const officialOutcome =
+        status === 2 || !settled ? undefined : subjectOutcomeV1(classification);
       const situation = settled ? subjectSituationV1(status, classification) : undefined;
       // Fechamento do trimestre: codes from the same official term outcomes and facts.
       // Both readings are cheap; Self picks one by the `termClosingConclusive` policy.
@@ -529,37 +572,22 @@ export class AcademicStudentReaderPostgresV1 {
           evaluateTermProgressV1(input),
         ].filter((evaluation): evaluation is TermClosingEvaluationV1 => evaluation !== null);
       });
-      // The sheet's three trimesters, and the year's total it holds (SOURCE_CONTRACT): the U of its
-      // REC tab after a recovery; for a subject that took none, which the REC tab never lists, its
-      // three trimesters added up; none after an N/C or R/R. Without sheets, once the year closed,
-      // the total of the calculation itself.
-      const sourceComplete = onSite ? closed : totals.every((value) => value !== null);
-      const recovered = Object.values(recovery.recoveryTerms).some((term) => term.applicable);
-      const sheetTotal =
-        offer.closure?.annual ??
-        (sourceComplete && !recovered
-          ? totals.reduce<number>((sum, value) => sum + (value ?? 0), 0)
-          : null);
-      const annualTotal = onSite && closed ? recovery.postRecoveryTotalMilli : sheetTotal;
-      const sourceAgrees =
-        sourceComplete &&
-        (onSite ||
-          terms.every(
-            (term, index) => term.coverage.complete && totals[index] === term.roundedMilli,
-          )) &&
-        annualTotal !== null &&
-        annualTotal === recovery.postRecoveryTotalMilli;
+      const yearTotal = annualTotalV1(
+        offer.closure,
+        { terms, totals, recovery },
+        { onSite, closed },
+      );
       return {
         recovery,
-        sourceComplete,
-        sourceAgrees,
+        sourceComplete: yearTotal.isComplete,
+        sourceAgrees: yearTotal.agrees,
         closings,
         subject: {
           subjectId: offer.subjectId,
           label: offer.label,
           order,
           periods,
-          officialAnnual: mark(annualTotal, null, points),
+          officialAnnual: mark(yearTotal.total, null, points),
           ...(officialOutcome === undefined ? {} : { officialOutcome }),
           ...(situation === undefined ? {} : { annualSituation: situation }),
         },
@@ -572,24 +600,7 @@ export class AcademicStudentReaderPostgresV1 {
       previousCouncilApproval,
     });
     const formal = effectiveCouncilDecisionV1(status, annual, decision);
-    let result: 'not-applicable' | 'approved' | 'failed' | 'failed-attendance' | 'in-progress';
-    if (status === 2) {
-      result = 'not-applicable';
-    } else if (!settled) {
-      result = 'in-progress';
-    } else if (formal === 1) {
-      result = 'approved';
-    } else if (formal === 2) {
-      result = 'failed';
-    } else if (formal === 3) {
-      result = 'failed-attendance';
-    } else if (annual.visibleResult?.startsWith('APROVADO')) {
-      result = 'approved';
-    } else if (annual.visibleResult?.startsWith('REPROVADO')) {
-      result = 'failed';
-    } else {
-      result = 'in-progress';
-    }
+    const reached = settled ? yearResultV1(formal, annual) : 'in-progress';
     const annualSituation = settled
       ? annualSituationV1({ status, formalDecision: formal, annual })
       : undefined;
@@ -602,7 +613,7 @@ export class AcademicStudentReaderPostgresV1 {
         classId: eligibility.current.classId,
         classLabel: bindings[0]!.classLabel,
         academicState: academicStateV1(status),
-        result,
+        result: status === 2 ? 'not-applicable' : reached,
         ...(annualSituation === undefined ? {} : { annualSituation }),
         ...(annualSituation === 'failed-repeat' ? { regimentLimit: regiment.limit } : {}),
       },

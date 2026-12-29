@@ -41,8 +41,13 @@ async function classRecoveriesV1(
   const matrix = await readRelationalPerformanceV2(
     tx,
     {
-      ...{ transportVersion: 2, operation: 'matrix', year: entry.year, classId: of.classId },
-      ...{ period: 'annual', mode: 'regular', statuses: [null, 7] },
+      transportVersion: 2,
+      operation: 'matrix',
+      year: entry.year,
+      classId: of.classId,
+      period: 'annual',
+      mode: 'regular',
+      statuses: [null, 7],
     },
     { collect: (values) => (projections = values) },
   );
@@ -102,6 +107,27 @@ async function mustBeOpenV1(tx: TxV1, { entry, about, of }: ScopeV1): Promise<vo
 const writtenOf = (mark: RecoveryMarkV1) =>
   typeof mark === 'number' ? String(Math.round(mark * 1000)) : mark;
 
+/** Keeps one of them, and that it changed. */
+async function writeRecoveryV1(
+  tx: TxV1,
+  { person, of }: ScopeV1,
+  { student, term, before, to }: RecoveryChangeV1 & { before: RecoveryMarkV1 },
+): Promise<void> {
+  const bit = 1 << (term - 1);
+  const missed = to === 'NC' ? bit : 0;
+  await tx.executeNative(
+    `INSERT INTO gradebook.fechamento(oferta_id,aluno_id,rec${term},rec_nc_mask) VALUES($1,$2,$3::integer,$4::smallint)
+    ON CONFLICT(oferta_id,aluno_id) DO UPDATE SET rec${term}=EXCLUDED.rec${term},
+      rec_nc_mask=(gradebook.fechamento.rec_nc_mask & ~${bit}) | EXCLUDED.rec_nc_mask`,
+    [of.offerId, Number(student), typeof to === 'number' ? Number(writtenOf(to)) : null, missed],
+  );
+  await tx.executeNative(
+    `INSERT INTO gradebook.nota_mudanca(oferta_id,aluno_id,trimestre,slot,antes,depois,por,nome)
+    VALUES($1,$2,$3::smallint,0,$4,$5,$6::uuid,$7)`,
+    [of.offerId, Number(student), term, writtenOf(before), writtenOf(to), person.oid, person.name],
+  );
+}
+
 /**
  * Saves the final recoveries typed, each only over the one the teacher saw, for who takes one in that
  * trimester. It takes the trimester's place, so it is worth as much. One missed ("N/C") fails the year.
@@ -111,7 +137,7 @@ export async function saveRecoveriesV1(
   scope: ScopeV1,
   marks: readonly RecoveryChangeV1[],
 ): Promise<TeachersPortalAnswerV1> {
-  const { entry, person, about, of } = scope;
+  const { entry, about } = scope;
   await mustBeOpenV1(tx, scope);
   const students = new Map((await classRecoveriesV1(tx, scope)).map((item) => [item.id, item]));
   const changes: (RecoveryChangeV1 & { before: RecoveryMarkV1 })[] = [];
@@ -125,24 +151,7 @@ export async function saveRecoveriesV1(
     if (before === mark.from) changes.push({ ...mark, before });
     else conflicts.push({ part: String(mark.term), student: mark.student, now: before });
   }
-  for (const { student, term, before, to } of changes) {
-    const bit = 1 << (term - 1);
-    const missed = to === 'NC' ? bit : 0;
-    await tx.executeNative(
-      `INSERT INTO gradebook.fechamento(oferta_id,aluno_id,rec${term},rec_nc_mask) VALUES($1,$2,$3::integer,$4::smallint)
-      ON CONFLICT(oferta_id,aluno_id) DO UPDATE SET rec${term}=EXCLUDED.rec${term},
-        rec_nc_mask=(gradebook.fechamento.rec_nc_mask & ~${bit}) | EXCLUDED.rec_nc_mask`,
-      [of.offerId, Number(student), typeof to === 'number' ? Number(writtenOf(to)) : null, missed],
-    );
-    await tx.executeNative(
-      `INSERT INTO gradebook.nota_mudanca(oferta_id,aluno_id,trimestre,slot,antes,depois,por,nome)
-      VALUES($1,$2,$3::smallint,0,$4,$5,$6::uuid,$7)`,
-      [
-        ...[of.offerId, Number(student), term, writtenOf(before), writtenOf(to)],
-        ...[person.oid, person.name],
-      ],
-    );
-  }
+  for (const change of changes) await writeRecoveryV1(tx, scope, change);
   if (changes.length)
     await recordResetWriteV1(tx, entry.year, 'marks', {
       changed: true,

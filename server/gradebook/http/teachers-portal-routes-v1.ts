@@ -54,6 +54,41 @@ function personOf({ oid, name, roles }: Session, asked: string | null): PortalPe
   return { oid, name, admin, as: as.data };
 }
 
+type DatabaseV1 = ReturnType<typeof requireTransactionDatabaseV1>;
+async function photoAnswerV1(
+  env: RuntimeEnv,
+  database: DatabaseV1,
+  person: PortalPersonV1,
+): Promise<Response> {
+  const photo = await teacherPhotoV1(env, database, person.as ?? person.oid);
+  if (!photo) return new Response(null, { status: 404, headers: KEPT_A_DAY });
+  return new Response(Buffer.from(photo.base64, 'base64'), {
+    headers: { ...KEPT_A_DAY, 'Content-Type': photo.type },
+  });
+}
+/** Something of one class, how much each student was absent or, when neither is asked for, the portal. */
+async function readOfV1(
+  database: DatabaseV1,
+  person: PortalPersonV1,
+  asked: URLSearchParams,
+): Promise<unknown> {
+  for (const [name, readOf] of Object.entries(OF_A_CLASS_V1)) {
+    if (!asked.has(name)) continue;
+    const id = portalIdSchemaV1.safeParse(asked.get(name));
+    if (!id.success) throw new HttpError(400, 'Invalid request');
+    return readOf(database, person, id.data);
+  }
+  return asked.has('faltas')
+    ? readAbsencesV1(database, person)
+    : readTeachersPortalV1(database, person);
+}
+function failureOfV1(cause: unknown): Response {
+  if (cause instanceof TeachersPortalClosedV1) return answer({ state: 'closed' }, cause.status);
+  if (cause instanceof RefusedV1)
+    return answer({ state: 'refused', reason: cause.reason } satisfies TeachersPortalAnswerV1, 409);
+  return answer({ state: 'unavailable' }, requestErrorStatusV1(cause, 503));
+}
+
 /** The teachers' portal: what a teacher sees and saves of their own classes. */
 export async function handleTeachersPortalRequestV1(
   request: Request,
@@ -69,39 +104,14 @@ export async function handleTeachersPortalRequestV1(
     const database = requireTransactionDatabaseV1(
       env.GRADEBOOK_DATABASE as GradebookPostgresWritePortV1,
     );
-    if (url.pathname === TEACHER_PHOTO_PATH_V1) {
-      const photo = await teacherPhotoV1(env, database, person.as ?? person.oid);
-      if (!photo) return new Response(null, { status: 404, headers: KEPT_A_DAY });
-      return new Response(Buffer.from(photo.base64, 'base64'), {
-        headers: { ...KEPT_A_DAY, 'Content-Type': photo.type },
-      });
-    }
-    if (request.method === 'GET') {
-      for (const [name, readOf] of Object.entries(OF_A_CLASS_V1)) {
-        const asked = url.searchParams.get(name);
-        if (asked === null) continue;
-        const id = portalIdSchemaV1.safeParse(asked);
-        if (!id.success) throw new HttpError(400, 'Invalid request');
-        return answer(await readOf(database, person, id.data));
-      }
-      return answer(
-        url.searchParams.has('faltas')
-          ? await readAbsencesV1(database, person)
-          : await readTeachersPortalV1(database, person),
-      );
-    }
+    if (url.pathname === TEACHER_PHOTO_PATH_V1) return await photoAnswerV1(env, database, person);
+    if (request.method === 'GET') return answer(await readOfV1(database, person, url.searchParams));
     const change = teachersPortalChangeSchemaV1.safeParse(await readBoundedJson(request, 65_536));
     if (!change.success)
       return answer({ state: 'refused', reason: 'invalid' } satisfies TeachersPortalAnswerV1, 400);
     const result = await changeTeachersPortalV1(database, person, change.data);
     return answer(result, result.state === 'refused' ? 409 : 200);
   } catch (cause) {
-    if (cause instanceof TeachersPortalClosedV1) return answer({ state: 'closed' }, cause.status);
-    if (cause instanceof RefusedV1)
-      return answer(
-        { state: 'refused', reason: cause.reason } satisfies TeachersPortalAnswerV1,
-        409,
-      );
-    return answer({ state: 'unavailable' }, requestErrorStatusV1(cause, 503));
+    return failureOfV1(cause);
   }
 }

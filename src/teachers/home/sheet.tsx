@@ -9,6 +9,7 @@ import {
   Pencil,
   Plus,
   Undo2,
+  type LucideIcon,
 } from 'lucide-react';
 import { useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { FilterTagsV1 } from '../../shared/ui/filter-tags-v1';
@@ -294,6 +295,27 @@ function Moved({
   );
 }
 
+/** Something to do with the whole sheet: on a phone, by its picture alone. */
+const HeadButton = ({
+  icon: Icon,
+  label,
+  name = label,
+  phone,
+  onPress,
+}: Readonly<{
+  icon: LucideIcon;
+  label: string;
+  /** What it is read as. */
+  name?: string;
+  phone: boolean;
+  onPress: () => void;
+}>) => (
+  <Button size="sm" variant="secondary" isIconOnly={phone} aria-label={name} onPress={onPress}>
+    <Icon size={15} aria-hidden="true" />
+    {phone ? null : label}
+  </Button>
+);
+
 /** The class's grades with every student in sight, each grade in a chip of its colour as in the
  * Centro's Desempenho, and typed right there. */
 export function Sheet({
@@ -413,38 +435,17 @@ export function Sheet({
         />
         {saving}
         {onUndo ? (
-          <Button
-            size="sm"
-            variant="secondary"
-            isIconOnly={phone}
-            aria-label="Desfazer"
-            onPress={onUndo}
-          >
-            <Undo2 size={14} aria-hidden="true" />
-            {phone ? null : 'Desfazer'}
-          </Button>
+          <HeadButton icon={Undo2} label="Desfazer" phone={phone} onPress={onUndo} />
         ) : null}
-        <Button
-          size="sm"
-          variant="secondary"
-          isIconOnly={phone}
-          aria-label="Histórico da turma"
+        <HeadButton
+          icon={History}
+          label="Histórico"
+          name="Histórico da turma"
+          phone={phone}
           onPress={onHistory}
-        >
-          <History size={14} aria-hidden="true" />
-          {phone ? null : 'Histórico'}
-        </Button>
+        />
         {locked ? null : (
-          <Button
-            size="sm"
-            variant="secondary"
-            isIconOnly={phone}
-            aria-label="Nova atividade"
-            onPress={() => onPart()}
-          >
-            <Plus size={15} aria-hidden="true" />
-            {phone ? null : 'Nova atividade'}
-          </Button>
+          <HeadButton icon={Plus} label="Nova atividade" phone={phone} onPress={() => onPart()} />
         )}
         {phone && !locked && partToType(students, term) ? (
           <Button size="sm" isIconOnly aria-label="Lançar um por um" onPress={onOneByOne}>

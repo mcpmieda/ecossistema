@@ -165,7 +165,7 @@ function Reminders() {
     event.preventDefault();
     if (!text.trim() || isFull) return;
     next.current += 1;
-    const oldest = list.length < REMINDERS ? undefined : list.filter(({ done }) => done).at(-1);
+    const oldest = list.length < REMINDERS ? undefined : list.filter(({ done }) => done).pop();
     const fresh = { id: next.current, text: text.trim(), done: false };
     void keep([fresh, ...list.filter((item) => item !== oldest)]);
     setText('');
@@ -198,7 +198,7 @@ function Reminders() {
           <Plus size={17} />
         </Button>
       </form>
-      {isAway ? <small role="status">Sem conexão: ainda não foi guardado</small> : null}
+      {isAway ? <output>Sem conexão: ainda não foi guardado</output> : null}
       <img src={mug} alt="" />
     </Part>
   );

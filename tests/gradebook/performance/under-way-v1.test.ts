@@ -30,7 +30,12 @@ const matrix = async (
   classId = YEAR,
 ) => {
   const answer = await createRelationalPerformanceV2(database()).execute({
-    ...{ transportVersion: 2, operation: 'matrix', year: YEAR, classId, period, mode },
+    transportVersion: 2,
+    operation: 'matrix',
+    year: YEAR,
+    classId,
+    period,
+    mode,
     statuses: [null],
   });
   if (answer.state !== 'ready' || answer.operation !== 'matrix') throw new Error(answer.state);
@@ -44,8 +49,13 @@ const read = async (period: PerformancePeriodV2, classId = YEAR) =>
   }));
 const summary = async (period: PerformancePeriodV2) => {
   const answer = await createPerformanceAnalyticsV6(database()).execute({
-    ...{ transportVersion: 6, operation: 'analytics', year: YEAR, classId: YEAR, period },
-    ...{ includeLearning: true, includeStudentDimensions: true },
+    transportVersion: 6,
+    operation: 'analytics',
+    year: YEAR,
+    classId: YEAR,
+    period,
+    includeLearning: true,
+    includeStudentDimensions: true,
   });
   if (answer.state !== 'ready') throw new Error(answer.state);
   return answer;
@@ -103,9 +113,17 @@ it('judges no total while the trimester goes on, nor sends anybody to recovery',
   // No indicator counts it, but for each assessment by itself.
   const { summary: all, components, students, learning } = await summary(1);
   expect(all).toMatchObject({
-    ...{ readings: 4, complete: 0, missing: 4, below: 0, studentsBelow: 0, studentsPending: 2 },
-    ...{ result: { n: 0 }, quantitative: { n: 0 }, qualitative: { n: 0 } },
-    ...{ recovery: { applicable: 0, unknown: 0 }, parallel: { applicable: 0 } },
+    readings: 4,
+    complete: 0,
+    missing: 4,
+    below: 0,
+    studentsBelow: 0,
+    studentsPending: 2,
+    result: { n: 0 },
+    quantitative: { n: 0 },
+    qualitative: { n: 0 },
+    recovery: { applicable: 0, unknown: 0 },
+    parallel: { applicable: 0 },
   });
   expect(students[0]!.cells[0]).toMatchObject({ percent: null, gapMilli: null });
   expect(components[0]!.instruments[0]).toMatchObject({ slot: 1, below: 1, stats: { n: 1 } });
@@ -113,7 +131,9 @@ it('judges no total while the trimester goes on, nor sends anybody to recovery',
   expect(learning.participation).toMatchObject({ recorded: 1, expected: 1 });
 
   const records = await createStudentRecordsV1(database()).execute({
-    ...{ contractVersion: 1, year: YEAR, classId: YEAR },
+    contractVersion: 1,
+    year: YEAR,
+    classId: YEAR,
   });
   expect(records).toMatchObject({
     state: 'ready',

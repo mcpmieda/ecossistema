@@ -101,8 +101,12 @@ export function useGrades(onTell: Tell) {
     recoveries: {} as Readonly<Record<string, ClassRecoveriesV1 | null>>,
   }));
   const [saving, setSaving] = useState<KeeperState>({
-    ...{ kind: 'saved', waiting: 0, isKept: true, stuck: [] },
-    ...{ saved: new Map(), failed: new Set() },
+    kind: 'saved',
+    waiting: 0,
+    isKept: true,
+    stuck: [],
+    saved: new Map(),
+    failed: new Set(),
   });
   /** What is on the page now, for what answers between two drawings of it. */
   const latest = useRef(state);
@@ -145,7 +149,7 @@ export function useGrades(onTell: Tell) {
   };
   const showRecoveries = (group: string, found: ClassRecoveriesV1 | null) => {
     const students =
-      found && found.map((student) => ({ ...student, name: personName(student.name) }));
+      found?.map((student) => ({ ...student, name: personName(student.name) })) ?? null;
     show({ recoveries: { ...latest.current.recoveries, [group]: students } });
     catchUp((place) => place.group === group && recoveryTerm(place.part) !== null);
   };
@@ -291,16 +295,14 @@ export function useGrades(onTell: Tell) {
     askHistory: async (group: string) => {
       await keeper.finish();
       const found = await readHistory(group);
-      return (
-        found &&
-        found.map((change) => {
-          if (!('name' in change)) return change;
-          const named = { ...change, name: personName(change.name) };
-          return named.kind === 'mark' && named.part === null
-            ? { ...named, partName: recoveryName(named.term!) }
-            : named;
-        })
-      );
+      const read = found?.map((change) => {
+        if (!('name' in change)) return change;
+        const named = { ...change, name: personName(change.name) };
+        return named.kind === 'mark' && named.part === null
+          ? { ...named, partName: recoveryName(named.term!) }
+          : named;
+      });
+      return read ?? null;
     },
     valueAt,
     /** One grade as it was before, on its way as if it was typed; what went wrong, if it did. */

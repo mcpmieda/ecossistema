@@ -32,7 +32,7 @@
 .tl > .drawer__close-trigger {
   top: 20px;
   right: 16px;
-  background: rgb(255 255 255 / 0.16);
+  background: var(--glass);
   color: #fff;
 }
 .tl .drawer__header img:not(.avatar__image) {
@@ -344,6 +344,7 @@
   text-align: center;
 }
 .tl-wait {
+  display: block;
   height: 200px;
   border-radius: 12px;
   animation: ts-rec-wait 1.2s ease-in-out infinite alternate;

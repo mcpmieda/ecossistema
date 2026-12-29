@@ -235,7 +235,8 @@ async function classesV1(
         .filter(({ row }) => row.oferta_id === offer.id)
         .map(({ row, move }) => studentOf(offer.id, row, move)),
     ],
-    seats: offer.seats === null ? [] : (JSON.parse(String(offer.seats)) as PortalClassV1['seats']),
+    seats:
+      offer.seats === null ? [] : (JSON.parse(offer.seats as string) as PortalClassV1['seats']),
   }));
 }
 
@@ -270,7 +271,9 @@ export async function readTeachersPortalV1(
     const about = await portalYearV1(tx, year);
     const classes = await classesV1(tx, entry, about);
     const mine = new Set(classes.map(({ classId, subject }) => `${classId} ${subject}`));
-    const [school] = await tx.query<Row>(
+    const [school] = await tx.query<
+      Row & Record<'bells' | 'calendar' | 'reminders', string | null>
+    >(
       `SELECT ${ASSISTANT_COLUMNS_V1},(SELECT bells_json::text FROM student_portal.school_bells_v1 WHERE academic_year=$1) AS bells,
         (SELECT days_json::text FROM student_portal.school_calendar_v1 WHERE academic_year=$1) AS calendar,
         (SELECT lembretes::text FROM gradebook.professor_conta WHERE oid=$2::uuid) AS reminders
@@ -287,12 +290,11 @@ export async function readTeachersPortalV1(
       recovery: about.recovery,
       classes,
       lessons: await lessonsV1(tx, year, classes),
-      bells:
-        school?.bells == null ? null : schoolBellsDaysV1.parse(JSON.parse(String(school.bells))),
+      bells: school?.bells == null ? null : schoolBellsDaysV1.parse(JSON.parse(school.bells)),
       daysOff:
         school?.calendar == null
           ? []
-          : schoolDaysOffOfV1(schoolCalendarDaysV1.parse(JSON.parse(String(school.calendar)))).map(
+          : schoolDaysOffOfV1(schoolCalendarDaysV1.parse(JSON.parse(school.calendar))).map(
               ({ date, note }) => ({ day: date, text: note ?? null }),
             ),
       releases: (await releasesV1(tx, year)).filter(({ classId, subject }) =>
@@ -301,7 +303,7 @@ export async function readTeachersPortalV1(
       resources: await resourcesV1(tx),
       bookings: await bookingsV1(tx, year, `date_trunc('week',${SCHOOL_TODAY_SQL_V1})::date`),
       notices: await noticesV1(tx),
-      reminders: JSON.parse(String(school?.reminders ?? '[]')) as TeachersPortalV1['reminders'],
+      reminders: JSON.parse(school?.reminders ?? '[]') as TeachersPortalV1['reminders'],
       assistant: assistantOfV1(school),
     };
   });

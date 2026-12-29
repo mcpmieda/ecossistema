@@ -110,15 +110,15 @@ export function nameFieldsV1(name: string) {
 }
 
 type GraphPlaceV1 = { '@odata.type'?: string; id: string };
-const PLACES_OF_A_PERSON_V1: readonly (string | undefined)[] = [
+const PLACES_OF_A_PERSON_V1 = new Set<string | undefined>([
   '#microsoft.graph.group',
   '#microsoft.graph.administrativeUnit',
-];
+]);
 /** Without a permission on roles they come with their type and id only, which is enough here. What
  * Entra does not call a group or an administrative unit is taken for a role. */
 const placesFromGraphV1 = (items: readonly GraphPlaceV1[]): AccountPlacesV1 => ({
   ids: new Set(items.map(({ id }) => id.toLowerCase())),
-  admin: items.some((item) => !PLACES_OF_A_PERSON_V1.includes(item['@odata.type'])),
+  admin: items.some((item) => !PLACES_OF_A_PERSON_V1.has(item['@odata.type'])),
 });
 /** Transitive, so a role held through a group counts. */
 const placesPathV1 = (id: string) => `/users/${id}/transitiveMemberOf?$select=id&$top=999`;

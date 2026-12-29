@@ -642,48 +642,31 @@ async function makeSchool(url: string, onLost: () => void): Promise<SchoolScene>
       material.opacity = (material.userData.opacity as number) * Math.max(0, 1 - lifted * 1.15);
     renderer.shadowMap.needsUpdate = true;
   }
-  function draw(now: number) {
-    frame = 0;
-    // Away from a page, or about to fly: what was there stays.
-    if (!wide || (landing && !moving)) return;
-    const passed = Math.min(50, now - last);
-    last = now;
-    let more = false;
-    /** The camera is going somewhere: what passes by needs fewer points. */
-    let travels = moving !== null;
-    let arrived: (() => void) | undefined;
-    if (moving) {
-      const { step, ms, end, pace: paceOf } = moving;
-      moving.from ??= now;
-      const share = Math.min(1, (now - moving.from) / ms);
-      step(paceOf(share));
-      if (share < 1) more = true;
-      else {
-        moving = null;
-        arrived = end;
-        travels = false;
-      }
-    } else if (controls.update()) {
-      more = true;
-      travels = true;
-    }
-    const near = (value: number, to: number) => {
-      const next = value + (to - value) * (1 - Math.exp(-passed / 90));
-      if (Math.abs(to - next) < 0.004) return to;
-      more = true;
-      return next;
-    };
-    if (!moving && !zoomed && controls.enabled) {
-      const side = new Spherical().setFromVector3(camera.position.clone().sub(controls.target));
-      const { distance, shift } = standFor(floor, side.theta, side.phi);
-      const now2 = camera.view?.offsetY ?? 0;
-      if (Math.abs(shift - now2) > 0.5) raise(near(now2, shift));
-      controls.maxDistance = Math.max(controls.maxDistance, distance * 1.25);
-      if (Math.abs(distance - side.radius) > 0.05)
-        place(controls.target, near(side.radius, distance), side.theta, side.phi);
-    }
-    const wanted = floor === 'baixo' ? 1 : 0;
-    if (lifted !== wanted) lift(near(lifted, wanted));
+  /** One step of a move of the camera, or of the finger that turns it: whether it goes on and, once it
+   * is where it was going to, what comes next. */
+  const advance = (now: number): { travels: boolean; arrived?: () => void } => {
+    if (!moving) return { travels: controls.update() };
+    const { step, ms, end, pace: paceOf } = moving;
+    moving.from ??= now;
+    const share = Math.min(1, (now - moving.from) / ms);
+    step(paceOf(share));
+    if (share < 1) return { travels: true };
+    moving = null;
+    return { travels: false, arrived: end };
+  };
+  type Near = (value: number, to: number) => number;
+  /** Keeps the school whole in sight from the side it is seen. */
+  const stand = (near: Near) => {
+    const side = new Spherical().setFromVector3(camera.position.clone().sub(controls.target));
+    const { distance, shift } = standFor(floor, side.theta, side.phi);
+    const raised = camera.view?.offsetY ?? 0;
+    if (Math.abs(shift - raised) > 0.5) raise(near(raised, shift));
+    controls.maxDistance = Math.max(controls.maxDistance, distance * 1.25);
+    if (Math.abs(distance - side.radius) > 0.05)
+      place(controls.target, near(side.radius, distance), side.theta, side.phi);
+  };
+  /** The floor of each room there is to choose, and of the open and the pointed one a little more. */
+  const lightRooms = (near: Near) => {
     for (const { id, paint, plate, floor: its } of rooms) {
       const mine = offered.has(id) && !landing;
       let to = mine ? 0.14 : 0;
@@ -693,17 +676,39 @@ async function makeSchool(url: string, onLost: () => void): Promise<SchoolScene>
       paint.opacity = near(paint.opacity, to);
       plate.visible = paint.opacity > 0 && (its === 'baixo' || lifted < 0.5);
     }
-    if (travels) {
-      rhythm += (passed - rhythm) * 0.2;
-      if (rhythm > 24 && keepsUp > 0.6) [keepsUp, rhythm] = [keepsUp * 0.85, 16];
-    }
+  };
+  /** A device that does not keep up gets fewer points on the way. */
+  const watchPace = (passed: number) => {
+    rhythm += (passed - rhythm) * 0.2;
+    if (rhythm > 24 && keepsUp > 0.6) [keepsUp, rhythm] = [keepsUp * 0.85, 16];
+  };
+  function draw(now: number) {
+    frame = 0;
+    // Away from a page, or about to fly: what was there stays.
+    if (!wide || (landing && !moving)) return;
+    const passed = Math.min(50, now - last);
+    last = now;
+    /** The camera is going somewhere: what passes by needs fewer points. */
+    const { travels, arrived } = advance(now);
+    let more = travels;
+    const near: Near = (value, to) => {
+      const next = value + (to - value) * (1 - Math.exp(-passed / 90));
+      if (Math.abs(to - next) < 0.004) return to;
+      more = true;
+      return next;
+    };
+    if (!moving && !zoomed && controls.enabled) stand(near);
+    const wanted = floor === 'baixo' ? 1 : 0;
+    if (lifted !== wanted) lift(near(lifted, wanted));
+    lightRooms(near);
+    if (travels) watchPace(passed);
     sharp(travels);
     renderer.render(scene, camera);
     if (!landing) signs();
     // Once it is seen where it was going to.
     arrived?.();
     // One more after it stops, with every point.
-    if (more || travels || moving) wake();
+    if (more || moving) wake();
   }
 
   const ray = new Raycaster();
@@ -740,7 +745,7 @@ async function makeSchool(url: string, onLost: () => void): Promise<SchoolScene>
   });
   on('pointerup', (event) => {
     delete canvas.dataset.held;
-    if (!pressed || pressed.id !== event.pointerId) return;
+    if (pressed?.id !== event.pointerId) return;
     const still = Math.hypot(event.clientX - pressed.x, event.clientY - pressed.y) < 8;
     pressed = null;
     const id = still ? roomUnder(event) : null;
@@ -918,8 +923,11 @@ async function makeSchool(url: string, onLost: () => void): Promise<SchoolScene>
         place(target, distance, firstSide(), 0.78);
       }
       Object.assign(controls, {
-        ...{ enabled: false, minDistance: 0, maxDistance: Infinity },
-        ...{ minPolarAngle: 0, maxPolarAngle: Math.PI },
+        enabled: false,
+        minDistance: 0,
+        maxDistance: Infinity,
+        minPolarAngle: 0,
+        maxPolarAngle: Math.PI,
       });
       lit = null;
       events.onSigns(new Map());

@@ -23,6 +23,8 @@ import { Pick } from './parts';
 
 const SHIFTS = { M: 'Manhã', T: 'Tarde' } as const;
 const ROOMS = SCHOOL_ROOMS_V1.map((room) => ({ id: String(room), name: `Sala ${room}` }));
+/** Of a room, by how many classes are in it; more than one is too many. */
+const ROOM_STATES = ['free', 'used'] as const;
 
 /** Who teaches it, by the name the Smecel has, or what is wrong. */
 function OfferCell({ offer }: Readonly<{ offer: OfferV1 | undefined }>) {
@@ -85,10 +87,7 @@ export function ClassesSection() {
               {SCHOOL_ROOMS_V1.map((room) => {
                 const here = inRoom(room);
                 return (
-                  <li
-                    key={room}
-                    data-state={here.length > 1 ? 'crowded' : here.length ? 'used' : 'free'}
-                  >
+                  <li key={room} data-state={ROOM_STATES[here.length] ?? 'crowded'}>
                     <small>Sala {room}</small>
                     <strong>{here.map(({ code }) => code).join(' e ') || '–'}</strong>
                   </li>

@@ -370,7 +370,7 @@ export function Week({
     />
   );
   const days = (
-    <div className="tw-days" role="group" aria-label="Dia">
+    <fieldset className="tw-days" aria-label="Dia">
       {WEEKDAYS.map((each) => {
         const day = dayIn(week, each);
         return (
@@ -392,7 +392,7 @@ export function Week({
           </button>
         );
       })}
-    </div>
+    </fieldset>
   );
   const lent = (
     <Lent

@@ -18,12 +18,16 @@ const LIST: ClassRecoveriesV1 = [
   {
     ...student('1001', 1, 'ALANA BARRETO PRADO'),
     terms: [{ grade: 18 }, { grade: 10, recovery: null }, { grade: 20.5, recovery: null }],
-    ...{ total: 48.5, after: null, result: 'to-come' },
+    total: 48.5,
+    after: null,
+    result: 'to-come',
   },
   {
     ...student('1002', 2, 'BRENO BARRETO LIMA'),
     terms: [{ grade: 3 }, { grade: 5 }, { grade: 6 }],
-    ...{ total: 14, after: null, result: 'regiment' },
+    total: 14,
+    after: null,
+    result: 'regiment',
   },
 ];
 const sent: TeachersPortalChangeV1[] = [];

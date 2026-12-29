@@ -18,8 +18,10 @@ export const NOW = 8 * 60 + 52;
 const times = ['07:00', '07:45', '08:30', '09:30', '10:15', '11:00'];
 const ends = ['07:45', '08:30', '09:15', '10:15', '11:00', '11:45'];
 const day = times.map((start, index) => ({
-  ...{ kind: 'aula' as const, slot: index + 1 },
-  ...{ start, end: ends[index]! },
+  kind: 'aula' as const,
+  slot: index + 1,
+  start,
+  end: ends[index]!,
 }));
 const week = { 1: day, 2: day, 3: day, 4: day, 5: day };
 const BELLS: SchoolBellsDaysV1 = {
@@ -36,7 +38,11 @@ export const nameOf = (index: number) =>
 const partsOf = (id: number): PartV1[] =>
   ([1, 2, 3] as const).flatMap((term): PartV1[] => {
     const own = (kind: PartV1['kind'], name: string, max: number, at: number): PartV1 => ({
-      ...{ id: `${id}${term}${at}`, term, kind, name, max },
+      id: `${id}${term}${at}`,
+      term,
+      kind,
+      name,
+      max,
       ...(kind === 'atividade'
         ? { from: '2027-03-01', to: '2027-03-05' }
         : { from: null, to: null }),
@@ -52,7 +58,9 @@ const partsOf = (id: number): PartV1[] =>
 /** The Caderno of everyone and the Prova of all but the last three; nobody has the Simulado. */
 const studentsOf = (id: number, count: number): PortalStudentV1[] =>
   Array.from({ length: count }, (_, index) => ({
-    ...{ id: `${id}${String(index + 1).padStart(3, '0')}`, number: index + 1, name: nameOf(index) },
+    id: `${id}${String(index + 1).padStart(3, '0')}`,
+    number: index + 1,
+    name: nameOf(index),
     sex: index % 2 ? ('M' as const) : ('F' as const),
     marks: {
       [`${id}14`]: index % 7 === 3 ? ('NF' as const) : 4,
@@ -66,8 +74,15 @@ const classOf = (
   count: number,
   subject = 'PORTUGUÊS',
 ): PortalClassV1 => ({
-  ...{ id: String(id), classId: code, code, subject, shift: 'M', room, seats: [] },
-  ...{ parts: partsOf(id), students: studentsOf(id, count) },
+  id: String(id),
+  classId: code,
+  code,
+  subject,
+  shift: 'M',
+  room,
+  seats: [],
+  parts: partsOf(id),
+  students: studentsOf(id, count),
 });
 
 export const invented = (change: Partial<TeachersPortalV1> = {}): TeachersPortalV1 => ({
@@ -98,8 +113,15 @@ export const invented = (change: Partial<TeachersPortalV1> = {}): TeachersPortal
   ],
   bookings: [
     {
-      ...{ id: 'a', resource: 'projetor-1', day: '2027-03-10', shift: 'M', lesson: 5 },
-      ...{ classId: '7B', code: '7B', oid: 'outro', teacher: 'Marcos Tavares' },
+      id: 'a',
+      resource: 'projetor-1',
+      day: '2027-03-10',
+      shift: 'M',
+      lesson: 5,
+      classId: '7B',
+      code: '7B',
+      oid: 'outro',
+      teacher: 'Marcos Tavares',
     },
   ],
   notices: [],

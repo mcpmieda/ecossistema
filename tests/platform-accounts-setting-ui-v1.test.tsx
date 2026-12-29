@@ -71,7 +71,7 @@ it('#1744 Contas: a new account goes by Microsoft first, warns of the administra
   const dialog = await screen.findByRole('dialog', { name: 'Nova conta' });
   // The address and the tab keep nothing of the way to Microsoft.
   expect(window.location.hash).toBe('#/configuracoes');
-  expect(window.sessionStorage.length).toBe(0);
+  expect(window.sessionStorage).toHaveLength(0);
 
   await user.type(
     within(dialog).getByRole('textbox', { name: /Nome/u }),

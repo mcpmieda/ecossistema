@@ -63,17 +63,23 @@ const changeOf = (typed: readonly Typed[]): TeachersPortalChangeV1 => {
   const { group: id, part: first } = typed[0]!;
   if (recoveryTerm(first) === null)
     return {
-      ...{ operation: 'marks', id },
+      operation: 'marks',
+      id,
       marks: typed.map(({ part, student, from, to }) => ({
-        ...{ part, student },
-        ...{ from: from as Mark, to: to as Mark },
+        part,
+        student,
+        from: from as Mark,
+        to: to as Mark,
       })),
     };
   return {
-    ...{ operation: 'recoveries', id },
+    operation: 'recoveries',
+    id,
     marks: typed.map(({ part, student, from, to }) => ({
-      ...{ student, term: recoveryTerm(part)! },
-      ...{ from: from as RecoveryMarkV1, to: to as RecoveryMarkV1 },
+      student,
+      term: recoveryTerm(part)!,
+      from: from as RecoveryMarkV1,
+      to: to as RecoveryMarkV1,
     })),
   };
 };
@@ -83,6 +89,22 @@ const conflictsOf = ({
 }: Extract<TeachersPortalAnswerV1, { state: 'saved' }>): readonly MarkConflictV1<Value>[] =>
   recoveries?.conflicts.map((conflict) => ({ ...conflict, part: `rec${conflict.part}` })) ??
   conflicts;
+type Stop = Pick<Stuck, 'now' | 'why'>;
+/** What the school did not take of the ones sent, by their places: what is there, and why. */
+const stopsOf = (
+  answer: TeachersPortalAnswerV1,
+  sent: readonly (readonly [key: string, item: Typed])[],
+): ReadonlyMap<string, Stop> => {
+  if (answer.state === 'refused')
+    return new Map(sent.map(([key, { from }]) => [key, { now: from, why: answer.reason }]));
+  const { group } = sent[0]![1];
+  return new Map(
+    conflictsOf(answer).map(({ part, student, now, by }) => [
+      keyOf({ group, part, student }),
+      { now, why: by },
+    ]),
+  );
+};
 
 /**
  * Sends the grades as they are typed, a class at a time and one request after the other. A grade is
@@ -155,7 +177,10 @@ export function createKeeper({
     if (many) kind = 'saving';
     if (many && failures) kind = isOut ? 'out' : 'away';
     onState({
-      ...{ kind, waiting: many, isKept, stuck: [...stuck.values()] },
+      kind,
+      waiting: many,
+      isKept,
+      stuck: [...stuck.values()],
       saved: new Map(saved),
       failed: new Set([...stuck.keys(), ...(failures ? here : [])]),
     });
@@ -178,43 +203,41 @@ export function createKeeper({
     else if (timer === undefined) plan(RETRY_MS[Math.min(failures, RETRY_MS.length) - 1]!);
   };
 
+  /** One the school did not take, now that it has `now` there: it goes again by itself or waits for the
+   * teacher, who is told what is there (true). */
+  const stopOne = (key: string, item: Typed, { now, why }: Stop): boolean => {
+    waiting.delete(key);
+    const isRefused = typeof why === 'string';
+    const isSame = now === item.to;
+    if (isRefused && isSame) return false;
+    // What stopped it is this very typing, which got there without an answer; or it is the grade that
+    // was typed since. It goes again, over that one.
+    const isOwn = !isRefused && why?.as !== 'office' && why?.as !== 'teacher';
+    if (isSame || (isOwn && item.tried?.includes(now))) {
+      waiting.set(key, { ...item, from: now, tried: undefined });
+      return false;
+    }
+    stuck.set(key, { ...item, now, why });
+    return true;
+  };
   /** What the school answered of the ones that were sent. */
   const settle = (answer: TeachersPortalAnswerV1) => {
     const sent = [...sending].map(([key, item]) => {
       const { to, at } = waiting.get(key) ?? item;
       return [key, { ...item, to, at }] as const;
     });
-    const { group } = sent[0]![1];
     if (answer.state === 'refused' && sent.length > 1 && OF_ONE.has(answer.reason)) {
       size = Math.ceil(sent.length / 2);
       sending = new Map();
       for (const [key, item] of sent) waiting.set(key, item);
       return;
     }
-    const stays = new Map<string, Pick<Stuck, 'now' | 'why'>>();
-    if (answer.state === 'refused')
-      for (const [key, { from }] of sent) stays.set(key, { now: from, why: answer.reason });
-    else
-      for (const { part, student, now, by } of conflictsOf(answer))
-        stays.set(keyOf({ group, part, student }), { now, why: by });
+    const stops = stopsOf(answer, sent);
     size = BATCH;
     sending = new Map();
     const stopped = sent.flatMap(([key, item]) => {
-      const { now, why } = stays.get(key) ?? {};
-      if (now === undefined || why === undefined) return [];
-      waiting.delete(key);
-      const isRefused = typeof why === 'string';
-      const isSame = now === item.to;
-      if (isRefused && isSame) return [];
-      // What stopped it is this very typing, which got there without an answer; or it is the grade that
-      // was typed since. It goes again, over that one.
-      const isOwn = !isRefused && why?.as !== 'office' && why?.as !== 'teacher';
-      if (isSame || (isOwn && item.tried?.includes(now))) {
-        waiting.set(key, { ...item, from: now, tried: undefined });
-        return [];
-      }
-      stuck.set(key, { ...item, now, why });
-      return [{ ...item, now }];
+      const stop = stops.get(key);
+      return stop && stopOne(key, item, stop) ? [{ ...item, now: stop.now }] : [];
     });
     for (const [key] of sent) {
       keep(key);
@@ -224,7 +247,7 @@ export function createKeeper({
     }
     for (const { now, ...place } of stopped) onNow(place, now);
     if (answer.state === 'saved' && answer.recoveries)
-      onRecoveries(group, answer.recoveries.students);
+      onRecoveries(sent[0]![1].group, answer.recoveries.students);
   };
 
   async function send(leaving: boolean): Promise<void> {

@@ -28,7 +28,9 @@ function handlers<T>() {
   return {
     on: (handler: (event: T) => void) => {
       all.add(handler);
-      return () => void all.delete(handler);
+      return () => {
+        all.delete(handler);
+      };
     },
     tell: (event: T) => {
       for (const handler of all) handler(event);

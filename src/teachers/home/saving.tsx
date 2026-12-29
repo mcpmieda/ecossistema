@@ -23,7 +23,7 @@ export function Saving({
   const { kind, isKept } = state;
   const { icon: Icon, text } = KINDS[kind];
   return (
-    <span className="tp-saving" data-kind={kind} data-kept={isKept} role="status">
+    <output className="tp-saving" data-kind={kind} data-kept={isKept}>
       <Icon size={14} aria-hidden="true" />
       {text}
       {kind === 'away' || kind === 'out' ? <small>{waitingText(state)}</small> : null}
@@ -32,6 +32,6 @@ export function Saving({
           Entrar de novo
         </button>
       ) : null}
-    </span>
+    </output>
   );
 }

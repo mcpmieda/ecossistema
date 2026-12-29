@@ -18,9 +18,9 @@
   color: var(--quiet);
   text-align: center;
 }
-.ts-rec .ts-rec__wait {
+.ts-rec__wait {
+  display: block;
   height: calc(var(--line) * 4);
-  padding: 0;
   border-radius: 12px;
   animation: ts-rec-wait 1.2s ease-in-out infinite alternate;
   background: #f1f3fa;
@@ -76,7 +76,7 @@
 .ts-rec em {
   padding: 3px 9px;
   border-radius: 8px;
-  background: rgb(222 160 20 / 0.16);
+  background: #faf0d9;
   color: #8a5a00;
   font-size: 12px;
   font-style: normal;

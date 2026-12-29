@@ -82,8 +82,8 @@ const ALL_TITLES_V1 = 'todos';
 const NO_TITLE_V1 = 'sem-cargo';
 
 type DataV1 = { connected: boolean; accounts: AccountViewV1[]; jobTitles: AccountJobTitleV1[] };
-const sortedV1 = (accounts: AccountViewV1[]) =>
-  accounts.sort((left, right) => PT_BR_COLLATOR_V1.compare(left.name, right.name));
+const sortedV1 = (accounts: readonly AccountViewV1[]) =>
+  [...accounts].sort((left, right) => PT_BR_COLLATOR_V1.compare(left.name, right.name));
 
 /** Configurações › Contas (#1744): the school's Microsoft 365 accounts, managed by the Secretaria. */
 export function AccountsSettingV1() {
@@ -92,7 +92,6 @@ export function AccountsSettingV1() {
   const [notice, setNotice] = useState<Notice>(null);
   const [busy, setBusy] = useState(false);
   const [methodsVersion, setMethodsVersion] = useState(0);
-  const [historyOpen, setHistoryOpen] = useState(false);
   const [historyVersion, setHistoryVersion] = useState(0);
   const [returned, setReturned] = useState(takeSignInV1);
   const card = useRef<HTMLDivElement>(null);
@@ -330,13 +329,7 @@ export function AccountsSettingV1() {
                 else void load();
               }}
             />
-            <div>
-              <Button size="sm" variant="ghost" onPress={() => setHistoryOpen((open) => !open)}>
-                <History className="size-4" aria-hidden="true" />
-                {historyOpen ? 'Ocultar histórico' : 'Histórico'}
-              </Button>
-              {historyOpen ? <AccountHistoryV1 version={historyVersion} /> : null}
-            </div>
+            <AccountHistoryV1 version={historyVersion} />
           </>
         ) : null}
       </Card.Content>
@@ -630,6 +623,18 @@ const OUTCOME_LABELS_V1: Record<AccountChangeV1['outcome'], string | null> = {
 };
 
 function AccountHistoryV1({ version }: Readonly<{ version: number }>) {
+  const [isOpen, setOpen] = useState(false);
+  return (
+    <div>
+      <Button size="sm" variant="ghost" onPress={() => setOpen(!isOpen)}>
+        <History className="size-4" aria-hidden="true" />
+        {isOpen ? 'Ocultar histórico' : 'Histórico'}
+      </Button>
+      {isOpen ? <AccountChangesV1 version={version} /> : null}
+    </div>
+  );
+}
+function AccountChangesV1({ version }: Readonly<{ version: number }>) {
   const [changes, setChanges] = useState<AccountChangeV1[] | null>(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {

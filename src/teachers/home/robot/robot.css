@@ -53,7 +53,11 @@
   font-size: 26px;
   font-style: normal;
   font-weight: 700;
-  animation: tb-sleep 3.6s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .tb-robot i {
+    animation: tb-sleep 3.6s ease-in-out infinite;
+  }
 }
 @keyframes tb-sleep {
   from {

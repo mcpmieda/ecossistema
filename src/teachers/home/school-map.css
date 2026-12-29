@@ -169,7 +169,7 @@
   text-align: center;
   white-space: nowrap;
 }
-.sm-view > p {
+.sm-view > :is(p, output) {
   position: absolute;
   top: calc(var(--bars) + 14px);
   right: 68px;
@@ -186,7 +186,7 @@
   pointer-events: none;
 }
 /* Only if it takes long: it is ready before it is asked for. */
-.sm-view > p[role='status'] {
+.sm-view > output {
   animation: tr-appear 0.3s 0.5s both;
 }
 /* Said once, and gone by itself. */
@@ -203,8 +203,10 @@
     opacity: 1;
   }
 }
-.sm-hint svg {
-  animation: sm-drag 1.8s 2.2s ease-in-out infinite;
+@media (prefers-reduced-motion: no-preference) {
+  .sm-hint svg {
+    animation: sm-drag 1.8s 2.2s ease-in-out infinite;
+  }
 }
 @keyframes sm-drag {
   50% {
@@ -220,7 +222,7 @@
   z-index: 3;
   top: calc(var(--bars) + 10px);
   right: 20px;
-  background: rgb(255 255 255 / 0.18);
+  background: var(--glass);
   color: #fff;
 }
 .sm-foot {
@@ -353,7 +355,7 @@
   .sm > .sm-close {
     right: 12px;
   }
-  .sm-view > p {
+  .sm-view > :is(p, output) {
     top: calc(var(--bars) + 64px);
     right: auto;
     left: 12px;

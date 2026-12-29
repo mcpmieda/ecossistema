@@ -93,5 +93,6 @@ export function proposedEmailV1(name: string, accounts: readonly AccountViewV1[]
   const [domain = ''] = [...count].sort((left, right) => right[1] - left[1])[0] ?? [];
   const taken = new Set(accounts.map(({ email }) => email.toLowerCase()));
   const short = [first, ...others.slice(-1)].join('.');
-  return `${taken.has(`${short}@${domain}`) ? [first, ...others].join('.') : short}@${domain}`;
+  const own = taken.has(`${short}@${domain}`) ? [first, ...others].join('.') : short;
+  return `${own}@${domain}`;
 }

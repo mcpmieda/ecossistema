@@ -21,7 +21,11 @@ const STEPS = 45;
 
 vi.mock('../../src/teachers/home/robot/scene', () => ({
   mountRobot: () => ({
-    ...{ feel: vi.fn(), touch: vi.fn(), tick: vi.fn(), look: vi.fn(), live: vi.fn() },
+    feel: vi.fn(),
+    touch: vi.fn(),
+    tick: vi.fn(),
+    look: vi.fn(),
+    live: vi.fn(),
     dispose: vi.fn(),
   }),
 }));

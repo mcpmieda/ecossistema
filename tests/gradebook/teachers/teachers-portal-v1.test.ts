@@ -194,7 +194,8 @@ describe('the history of a class', () => {
     return readClassHistoryV1(database(), person, id);
   };
   const by = (name: string, as: string, oid: string | null) => ({
-    ...{ by: { name, as, oid }, at: expect.stringMatching(/Z$/u) },
+    by: { name, as, oid },
+    at: expect.stringMatching(/Z$/u),
   });
   const helena = by('Helena Duarte', 'self', HELENA.id);
   const office = by('Secretaria Inventada', 'office', null);
@@ -206,8 +207,12 @@ describe('the history of a class', () => {
     await type(ANA, 'NF', null);
     const { part } = await portuguese();
     const line = {
-      ...{ kind: 'mark', term: 1, student: ANA, name: expect.any(String) },
-      ...{ part: part('primeira').id, partName: 'Avaliação 1' },
+      kind: 'mark',
+      term: 1,
+      student: ANA,
+      name: expect.any(String),
+      part: part('primeira').id,
+      partName: 'Avaliação 1',
     };
     expect(await history()).toMatchObject([
       { ...line, ...helena, before: 'NF', after: null },
@@ -217,7 +222,10 @@ describe('the history of a class', () => {
     ]);
     // The office sees the same, by their names.
     expect((await history({ ...OFFICE, as: HELENA.id })).map((item) => item.by.as)).toEqual([
-      ...['teacher', 'teacher', 'self', 'teacher'],
+      'teacher',
+      'teacher',
+      'self',
+      'teacher',
     ]);
   });
   it('has what changed in the class besides the grades', async () => {
@@ -229,13 +237,27 @@ describe('the history of a class', () => {
     const caderno = { ...helena, kind: 'activity', part: activity.id };
     await create({ name: 'Cadernos', max: 4 });
     await change({
-      ...{ operation: 'activity', id, also: [], part: activity.id, term: 1 },
-      ...{ name: 'Caderno', max: 6, from: day, to: null },
+      operation: 'activity',
+      id,
+      also: [],
+      part: activity.id,
+      term: 1,
+      name: 'Caderno',
+      max: 6,
+      from: day,
+      to: null,
     });
     // The same once more changes nothing, and is not in the history.
     await change({
-      ...{ operation: 'activity', id, also: [], part: activity.id, term: 1 },
-      ...{ name: 'Caderno', max: 6, from: day, to: null },
+      operation: 'activity',
+      id,
+      also: [],
+      part: activity.id,
+      term: 1,
+      name: 'Caderno',
+      max: 6,
+      from: day,
+      to: null,
     });
     await change({ operation: 'drop-activity', id, part: activity.id });
     await change({ operation: 'seats', id, seats: [ANA, null, BIA] });
@@ -256,8 +278,11 @@ describe('the history of a class', () => {
       { ...caderno, term: 1, before: { ...was, max: 6 }, after: null },
       { ...caderno, term: 1, before: was, after: { ...was, max: 6 } },
       {
-        ...{ ...helena, kind: 'activity', part: expect.not.stringMatching(activity.id) },
-        ...{ before: null, after: { ...was, name: 'Cadernos', max: 4 } },
+        ...helena,
+        kind: 'activity',
+        part: expect.not.stringMatching(activity.id),
+        before: null,
+        after: { ...was, name: 'Cadernos', max: 4 },
       },
       { ...caderno, before: null, after: was },
     ]);
@@ -273,8 +298,11 @@ describe('the history of a class', () => {
     await change({ operation: 'assessments', id, also: [], term: 1, first: 9 });
     expect(await history()).toMatchObject([
       {
-        ...{ ...helena, kind: 'assessments', term: 1 },
-        ...{ before: { first: 8.5, second: 5 }, after: { first: 9, second: 4.5 } },
+        ...helena,
+        kind: 'assessments',
+        term: 1,
+        before: { first: 8.5, second: 5 },
+        after: { first: 9, second: 4.5 },
       },
     ]);
   });
@@ -477,8 +505,15 @@ describe('several classes at once', () => {
   };
   const activity = (id: string, also: string[], max: number, part: string | null = null) =>
     change({
-      ...{ operation: 'activity', id, also, part, term: 1, name: 'Mapa', max },
-      ...{ from: `${YEAR}-04-16`, to: null },
+      operation: 'activity',
+      id,
+      also,
+      part,
+      term: 1,
+      name: 'Mapa',
+      max,
+      from: `${YEAR}-04-16`,
+      to: null,
     });
   const activities = async () =>
     (await read()).classes.map(({ parts }) =>
@@ -629,9 +664,15 @@ describe('the final recoveries', () => {
     });
     const centro = async () => {
       const answer = await readRelationalPerformanceV2(database(), {
-        ...{ transportVersion: 2, operation: 'cell-detail', year: YEAR, classId: YEAR },
-        ...{ studentId: Number(ANA), offerId: Number((await portuguese()).id) },
-        ...{ period: 'annual', mode: 'recovery', wholeYear: true },
+        transportVersion: 2,
+        operation: 'cell-detail',
+        year: YEAR,
+        classId: YEAR,
+        studentId: Number(ANA),
+        offerId: Number((await portuguese()).id),
+        period: 'annual',
+        mode: 'recovery',
+        wholeYear: true,
       });
       return 'recoveryTotal' in answer ? answer.recoveryTotal : answer;
     };
@@ -825,7 +866,10 @@ describe('the class and the school', () => {
     expect(await book(1, other)).toEqual({ state: 'refused', reason: 'taken' });
     const [booking] = (await read(teacher(MARCOS))).bookings;
     expect(booking).toMatchObject({
-      ...{ day: monday, lesson: 1, teacher: 'Helena Duarte', code: '6A' },
+      day: monday,
+      lesson: 1,
+      teacher: 'Helena Duarte',
+      code: '6A',
       id: (booked as { booking: string }).booking,
     });
     const unbook = { operation: 'unbook', booking: booking!.id } as const;
@@ -1035,8 +1079,15 @@ describe('a student who changes class', () => {
     const { id, part } = await portuguese();
     const { id: caderno } = part('atividade');
     await change({
-      ...{ operation: 'activity', id, also: [], part: caderno, term: 1 },
-      ...{ name: 'Caderno', max: 6, from: `${YEAR}-04-16`, to: null },
+      operation: 'activity',
+      id,
+      also: [],
+      part: caderno,
+      term: 1,
+      name: 'Caderno',
+      max: 6,
+      from: `${YEAR}-04-16`,
+      to: null,
     });
     const { rows } = await school.query<{ brought: { slot: number; maximum: number }[] }>(
       `SELECT jsonb_path_query_first(payload_json,'$.offers[*].brought') AS brought FROM student_portal.publication_source_v2

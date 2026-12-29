@@ -48,19 +48,35 @@ const HISTORY = ((): ClassHistoryV1 => {
   const caderno = { name: 'Caderno', max: 5, from: '2027-03-01', to: '2027-03-05' };
   return [
     {
-      ...{ id: 't2', at: '2027-03-10T12:30:00Z', by: helena, term: null },
-      ...{ kind: 'seats', before: ['1002', '1001'] },
+      id: 't2',
+      at: '2027-03-10T12:30:00Z',
+      by: helena,
+      term: null,
+      kind: 'seats',
+      before: ['1002', '1001'],
     },
     { id: 't1', at: '2027-03-10T12:29:00Z', by: helena, term: null, kind: 'seats', before: null },
     { ...prova, id: 'n3', at: '2027-03-10T12:20:00Z', by: office, before: 6, after: 7.5 },
     { ...prova, id: 'n2', at: '2027-03-09T13:00:00Z', by: helena, before: null, after: 6 },
     {
-      ...{ id: 't0', at: '2027-03-01T12:00:00Z', by: helena, term: 1, kind: 'activity' },
-      ...{ part: '114', before: { ...caderno, max: 4 }, after: caderno },
+      id: 't0',
+      at: '2027-03-01T12:00:00Z',
+      by: helena,
+      term: 1,
+      kind: 'activity',
+      part: '114',
+      before: { ...caderno, max: 4 },
+      after: caderno,
     },
     {
-      ...{ ...breno, id: 'n1', at: '2027-03-01T11:00:00Z', by: helena },
-      ...{ part: '114', partName: 'Caderno', before: 3, after: 4 },
+      ...breno,
+      id: 'n1',
+      at: '2027-03-01T11:00:00Z',
+      by: helena,
+      part: '114',
+      partName: 'Caderno',
+      before: 3,
+      after: 4,
     },
     // Of another trimester.
     { ...prova, id: 'n0', at: '2027-02-10T12:00:00Z', by: helena, term: 2, before: null, after: 1 },
@@ -352,7 +368,8 @@ describe('the grades', () => {
     await leave(LATE, PROVA);
     await vi.waitFor(() => expect(sent).toHaveLength(1), 3000);
     expect(sent[0]).toEqual({
-      ...{ operation: 'marks', id: '1' },
+      operation: 'marks',
+      id: '1',
       marks: [{ part: PROVA, student: '1026', from: null, to: 2 }],
     });
     // The school has it: a tick in its corner.
@@ -373,7 +390,9 @@ describe('the grades', () => {
       state: 'saved',
       conflicts: [
         {
-          ...{ part: PROVA, student: '1026', now: 6.5 },
+          part: PROVA,
+          student: '1026',
+          now: 6.5,
           by: { name: 'Secretaria Inventada', as: 'office', at: '2027-03-10T11:40:00Z' },
         },
       ],
@@ -478,8 +497,10 @@ describe('who changed what', () => {
       ]),
     );
     expect([...document.querySelectorAll('.tl h3')].map((block) => block.textContent)).toEqual([
-      ...['HDHelena DuarteHoje', 'SISecretaria InventadaSecretariaHoje'],
-      ...['HDHelena DuarteOntem', 'HDHelena Duarte1 de março'],
+      'HDHelena DuarteHoje',
+      'SISecretaria InventadaSecretariaHoje',
+      'HDHelena DuarteOntem',
+      'HDHelena Duarte1 de março',
     ]);
     // One line leads to every version of that grade alone.
     await act(async () => void fireEvent.click(document.querySelector('.tl-stop > button')!));
@@ -598,8 +619,14 @@ describe('the menu of the right button', () => {
     open('notas');
     expect(await over(field(NAME, CADERNO))).toBe(true);
     expect(items()).toEqual([
-      ...['Recortar', 'Copiar', 'Colar', 'Não fez', 'Apagar a nota'],
-      ...['Histórico desta nota', 'Abrir a ficha', 'Menu do navegador'],
+      'Recortar',
+      'Copiar',
+      'Colar',
+      'Não fez',
+      'Apagar a nota',
+      'Histórico desta nota',
+      'Abrir a ficha',
+      'Menu do navegador',
     ]);
     await choose('Não fez');
     expect(field(NAME, CADERNO).value).toBe('Não fez');
@@ -616,7 +643,7 @@ describe('the menu of the right button', () => {
     await choose('Histórico de Breno');
     await vi.waitFor(() =>
       expect([...document.querySelectorAll('.tl ol strong')].map((one) => one.textContent)).toEqual(
-        [...['Prova', 'Prova', 'Caderno']],
+        ['Prova', 'Prova', 'Caderno'],
       ),
     );
     fireEvent.click(screen.getByRole('button', { name: 'Fechar' }));
@@ -624,7 +651,7 @@ describe('the menu of the right button', () => {
     await choose('Histórico da avaliação');
     await vi.waitFor(() =>
       expect([...document.querySelectorAll('.tl ol strong')].map((one) => one.textContent)).toEqual(
-        [...['Caderno', 'Breno Figueira Lima']],
+        ['Caderno', 'Breno Figueira Lima'],
       ),
     );
   });

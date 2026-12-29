@@ -179,6 +179,27 @@ function finger(way: 1 | -1, metal: Material, tip: Material) {
   return whole;
 }
 
+/** The legs and the feet, which stay where they are. */
+const legs = ({
+  chrome,
+  red,
+  black,
+  cream,
+}: Record<'chrome' | 'red' | 'black' | 'cream', Material>): Object3D[] =>
+  [-0.088, 0.088].flatMap((x) => {
+    const leg = hose(0.038, 18, 0.22, chrome);
+    leg.follow((share, into) => into.set(x, 0.106 + share * 0.29, 0), new Vector3(1, 0, 0));
+    return [
+      leg.mesh,
+      at(box(0.136, 0.084, 0.204, 0.028, red), x, 0.06, 0.02),
+      at(box(0.144, 0.02, 0.212, 0.009, black, 2), x, 0.013, 0.02),
+      at(round(0.047, 0.016, cream), x, 0.106, 0),
+      ...[0.085, -0.045].map((z) =>
+        at(round(0.027, 0.016, black, 'x'), x + Math.sign(x) * 0.07, 0.028, z),
+      ),
+    ];
+  });
+
 export type Prop =
   'star' | 'ball' | 'laptop' | 'phones' | 'lens' | 'projector' | 'clipboard' | 'ruler';
 
@@ -212,19 +233,7 @@ export function buildRobot() {
   waist.add(neck);
   neck.add(head);
 
-  // The legs and the feet stay where they are.
-  for (const x of [-0.088, 0.088]) {
-    const leg = hose(0.038, 18, 0.22, chrome);
-    leg.follow((share, into) => into.set(x, 0.106 + share * 0.29, 0), new Vector3(1, 0, 0));
-    root.add(
-      leg.mesh,
-      at(box(0.136, 0.084, 0.204, 0.028, red), x, 0.06, 0.02),
-      at(box(0.144, 0.02, 0.212, 0.009, black, 2), x, 0.013, 0.02),
-      at(round(0.047, 0.016, cream), x, 0.106, 0),
-    );
-    for (const z of [0.085, -0.045])
-      root.add(at(round(0.027, 0.016, black, 'x'), x + Math.sign(x) * 0.07, 0.028, z));
-  }
+  root.add(...legs({ chrome, red, black, cream }));
 
   // The body: the panel, the screen, the buttons, the school's sticker.
   const screen = board(300, 105);

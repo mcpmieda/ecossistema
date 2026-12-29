@@ -318,15 +318,154 @@ function ActivitiesV1({
   );
 }
 
-function YearPointsEditorV1({
+/** One trimester: what it is worth, the two assessments when they are the school's, and its activities. */
+function TermPointsV1({
+  at,
+  term,
+  read,
+  problem,
+  names,
+  bySchool,
+  hasActivities,
+  readOnly,
+  onChange,
+}: Readonly<{
+  at: 1 | 2 | 3;
+  term: TermDraftV1;
+  read: ReadDraftV1['terms'][number];
+  problem: string | null;
+  names: AssessmentNamesReadyV1['names'];
+  bySchool: boolean;
+  hasActivities: boolean;
+  readOnly: boolean;
+  onChange: (change: Partial<TermDraftV1>) => void;
+}>) {
+  const of = ` do ${at}º trimestre`;
+  const field = (part: 'maximum' | 'qualitative' | 'first' | 'second', label: string) => (
+    <PointsFieldV1
+      label={label}
+      of={of}
+      value={term[part]}
+      readOnly={readOnly}
+      onChange={(value) => onChange({ [part]: value })}
+    />
+  );
+  return (
+    <fieldset className="grid min-w-0 grid-cols-1 content-start gap-2">
+      <legend className="mb-2 text-sm font-semibold">{at}º trimestre</legend>
+      <div className="grid grid-cols-3 gap-2">
+        {field('maximum', 'Vale')}
+        {field('qualitative', 'Qualitativo')}
+        <dl className="grid min-w-0 content-between pb-2 ps-1">
+          <dt className="truncate text-xs font-medium">Quantitativo</dt>
+          <dd className="text-sm font-semibold tabular-nums">{read.quantitative}</dd>
+        </dl>
+      </div>
+      {bySchool ? (
+        <div className="grid grid-cols-2 gap-2">
+          {field('first', assessmentLabelV1(1, at, names))}
+          {field('second', assessmentLabelV1(2, at, names))}
+        </div>
+      ) : null}
+      <SumV1 problem={problem} text={read.text} />
+      {hasActivities ? (
+        <ActivitiesV1
+          of={of}
+          activities={term.activities}
+          readOnly={readOnly}
+          onChange={(activities) => onChange({ activities })}
+        />
+      ) : null}
+    </fieldset>
+  );
+}
+
+/** What a change of the points does to what the teachers already have. */
+type EffectsV1 = {
+  /** The teachers' own values give way to the school's: all of them, or where the two assessments are
+   * no longer worth the same together. */
+  takesBack: boolean;
+  beginsAgain: boolean;
+  /** The year has grades: everything is calculated again. */
+  regrades: boolean;
+};
+function effectsOfV1(saved: AssessmentNamesReadyV1, next: SavedV1): EffectsV1 {
+  const isTheirs = !saved.assessmentsBySchool;
+  return {
+    takesBack: isTheirs && next.assessmentsBySchool,
+    beginsAgain:
+      isTheirs &&
+      next.points.terms.some(
+        (term, at) => quantitativeMilliV1(term) !== quantitativeMilliV1(saved.points.terms[at]!),
+      ),
+    regrades: saved.graded && !sameV1(next.points, saved.points),
+  };
+}
+function AskToSaveV1({
   year,
-  isActive,
-  onAuthorizationLost,
-}: Readonly<{ year: number; isActive: boolean; onAuthorizationLost: () => void }>) {
+  effects: { takesBack, beginsAgain, regrades },
+  isOpen,
+  onOpenChange,
+  onSave,
+}: Readonly<{
+  year: number;
+  effects: EffectsV1;
+  isOpen: boolean;
+  onOpenChange: (isOpen: boolean) => void;
+  onSave: () => void;
+}>) {
+  return (
+    <AlertDialog.Backdrop isOpen={isOpen} onOpenChange={onOpenChange}>
+      <AlertDialog.Container size="sm" placement="center">
+        <AlertDialog.Dialog>
+          <AlertDialog.Header>
+            <AlertDialog.Heading>Mudar os valores das notas de {year}?</AlertDialog.Heading>
+          </AlertDialog.Header>
+          <AlertDialog.Body className="grid gap-2">
+            {takesBack ? (
+              <p>
+                As avaliações de todas as turmas passam a valer o que a escola definiu, no lugar do
+                que cada professor escolheu.
+              </p>
+            ) : null}
+            {beginsAgain && !takesBack ? (
+              <p>
+                Nos trimestres em que as duas avaliações passam a somar outro valor, cada uma volta
+                ao da escola, no lugar do que cada professor escolheu.
+              </p>
+            ) : null}
+            {regrades ? (
+              <p>
+                O ano já tem notas. Elas ficam como estão, e todos os resultados são recalculados
+                com os novos valores, no Centro e no Portal do Aluno.
+              </p>
+            ) : null}
+          </AlertDialog.Body>
+          <AlertDialog.Footer>
+            <Button variant="secondary" onPress={() => onOpenChange(false)}>
+              Cancelar
+            </Button>
+            <Button
+              variant="primary"
+              onPress={() => {
+                onOpenChange(false);
+                onSave();
+              }}
+            >
+              {regrades ? 'Salvar e recalcular' : 'Salvar'}
+            </Button>
+          </AlertDialog.Footer>
+        </AlertDialog.Dialog>
+      </AlertDialog.Container>
+    </AlertDialog.Backdrop>
+  );
+}
+
+/** The points of the year as they are saved and as they are typed over that. */
+function useYearPointsV1(year: number, isActive: boolean, onAuthorizationLost: () => void) {
   const [state, setState] = useState<StateV1>({ saved: null, draft: null });
   const [failure, setFailure] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const [asking, setAsking] = useState(false);
   // As in the other rules of the year: a change goes even while a reading is on its way.
   const reading = useRef(false);
   const writing = useRef(false);
@@ -344,10 +483,6 @@ function YearPointsEditorV1({
   useEffect(() => {
     if (isActive) void load();
   }, [isActive, load]);
-  const { saved } = state;
-  const base = useMemo(() => saved && draftOfV1(saved), [saved]);
-  const shown = state.draft ?? base;
-  const read = shown && saved && readDraftV1(shown, saved);
   const dirty = unsavedV1(state);
   useDraftNavigationGuardV1(dirty || saving);
   useLiveRefreshV1(load, {
@@ -380,29 +515,137 @@ function YearPointsEditorV1({
     notifyLiveChangeV1('gradebook');
     notifyLiveChangeV1('portal');
   };
-  let chip: { label: string; color: 'success' | 'warning' | 'danger' } = {
-    label: 'Salvo',
-    color: 'success',
+  return {
+    ...state,
+    failure,
+    saving,
+    dirty,
+    load,
+    save,
+    type: (draft: DraftV1) => setState({ saved: state.saved, draft }),
+    discard: () => {
+      setState({ saved: state.saved, draft: null });
+      setFailure(null);
+    },
   };
-  if (saving) chip = { label: 'Salvando…', color: 'warning' };
-  else if (dirty)
-    chip = failure
-      ? { label: 'Não salvo', color: 'danger' }
-      : { label: 'Editando', color: 'warning' };
-  const readOnly = !saved?.gradesOnSite || saving;
-  const next = saved?.assessmentsBySchool === false ? read?.value : undefined;
-  /** The teachers' own values give way to the school's: all of them, or where the two assessments are
-   * no longer worth the same together. */
-  const takesBack = next?.assessmentsBySchool;
-  const beginsAgain = next?.points.terms.some(
-    (term, at) => quantitativeMilliV1(term) !== quantitativeMilliV1(saved!.points.terms[at]!),
+}
+
+const CHIPS_V1 = {
+  saved: { label: 'Salvo', color: 'success' },
+  saving: { label: 'Salvando…', color: 'warning' },
+  typing: { label: 'Editando', color: 'warning' },
+  failed: { label: 'Não salvo', color: 'danger' },
+} as const;
+function chipOfV1({ saving, dirty, failure }: ReturnType<typeof useYearPointsV1>) {
+  if (saving) return CHIPS_V1.saving;
+  if (!dirty) return CHIPS_V1.saved;
+  return failure ? CHIPS_V1.failed : CHIPS_V1.typing;
+}
+
+/** What the year and its trimesters are worth, to read or to type. */
+function PointsFormV1({
+  year,
+  saved,
+  shown,
+  read,
+  saving,
+  onChange: put,
+}: Readonly<{
+  year: number;
+  saved: AssessmentNamesReadyV1;
+  shown: DraftV1;
+  read: ReadDraftV1;
+  saving: boolean;
+  onChange: (change: Partial<DraftV1>) => void;
+}>) {
+  const readOnly = !saved.gradesOnSite || saving;
+  return (
+    <div className="grid gap-4">
+      {saved.gradesOnSite ? null : (
+        <p className="text-sm">Os valores de {year} são os das planilhas.</p>
+      )}
+      <div className="grid gap-4 @5xl:grid-cols-3">
+        <div className="grid gap-2">
+          <div className="grid grid-cols-2 gap-2">
+            <PointsFieldV1
+              label="O ano vale"
+              value={shown.annual}
+              readOnly={readOnly}
+              onChange={(annual) => put({ annual })}
+            />
+            <PointsFieldV1
+              label="Aprovação (%)"
+              value={shown.percent}
+              readOnly={readOnly}
+              onChange={(percent) => put({ percent })}
+            />
+          </div>
+          <SumV1 problem={read.problems[0]!} text={read.year} />
+        </div>
+        {saved.gradesOnSite ? (
+          <Switch
+            className="@5xl:col-span-2 @5xl:pt-8"
+            isSelected={shown.bySchool}
+            isDisabled={saving}
+            onChange={(bySchool) => put({ bySchool })}
+          >
+            <Switch.Content>
+              <Switch.Control>
+                <Switch.Thumb />
+              </Switch.Control>
+              A escola define o valor das duas avaliações
+            </Switch.Content>
+            <Description>
+              {shown.bySchool
+                ? 'O mesmo em todas as turmas.'
+                : 'Cada professor divide o quantitativo entre elas, em cada turma.'}
+            </Description>
+          </Switch>
+        ) : null}
+      </div>
+      <div className="grid gap-4 @5xl:grid-cols-3">
+        {shown.terms.map((term, index) => {
+          const at = (index + 1) as 1 | 2 | 3;
+          return (
+            <TermPointsV1
+              key={at}
+              at={at}
+              term={term}
+              read={read.terms[index]!}
+              problem={read.problems[at]!}
+              names={saved.names}
+              bySchool={shown.bySchool}
+              hasActivities={saved.gradesOnSite || term.activities.length > 0}
+              readOnly={readOnly}
+              onChange={(change) =>
+                put({
+                  terms: shown.terms.map((other, place) =>
+                    place === index ? { ...other, ...change } : other,
+                  ),
+                })
+              }
+            />
+          );
+        })}
+      </div>
+    </div>
   );
-  const regrades = saved?.graded && !sameV1(read?.value?.points, saved.points);
-  const put = (change: Partial<DraftV1>) => setState({ saved, draft: { ...shown!, ...change } });
-  const putTerm = (at: number, change: Partial<TermDraftV1>) =>
-    put({
-      terms: shown!.terms.map((term, index) => (index === at ? { ...term, ...change } : term)),
-    });
+}
+
+function YearPointsEditorV1({
+  year,
+  isActive,
+  onAuthorizationLost,
+}: Readonly<{ year: number; isActive: boolean; onAuthorizationLost: () => void }>) {
+  const points = useYearPointsV1(year, isActive, onAuthorizationLost);
+  const { saved, draft, failure, saving, dirty } = points;
+  const [asking, setAsking] = useState(false);
+  const base = useMemo(() => saved && draftOfV1(saved), [saved]);
+  const shown = draft ?? base;
+  const read = shown && saved && readDraftV1(shown, saved);
+  const next = read?.value;
+  const effects = saved && next ? effectsOfV1(saved, next) : null;
+  const chip = chipOfV1(points);
   return (
     <Card aria-label="Valores das notas">
       <Card.Header className="flex-row items-center justify-between gap-3">
@@ -416,104 +659,20 @@ function YearPointsEditorV1({
       <Card.Content className="@container">
         {!shown && !failure ? <Skeleton className="h-64 rounded-xl" /> : null}
         {saved && shown && read ? (
-          <div className="grid gap-4">
-            {saved.gradesOnSite ? null : (
-              <p className="text-sm">Os valores de {year} são os das planilhas.</p>
-            )}
-            <div className="grid gap-4 @5xl:grid-cols-3">
-              <div className="grid gap-2">
-                <div className="grid grid-cols-2 gap-2">
-                  <PointsFieldV1
-                    label="O ano vale"
-                    value={shown.annual}
-                    readOnly={readOnly}
-                    onChange={(annual) => put({ annual })}
-                  />
-                  <PointsFieldV1
-                    label="Aprovação (%)"
-                    value={shown.percent}
-                    readOnly={readOnly}
-                    onChange={(percent) => put({ percent })}
-                  />
-                </div>
-                <SumV1 problem={read.problems[0]!} text={read.year} />
-              </div>
-              {saved.gradesOnSite ? (
-                <Switch
-                  className="@5xl:col-span-2 @5xl:pt-8"
-                  isSelected={shown.bySchool}
-                  isDisabled={saving}
-                  onChange={(bySchool) => put({ bySchool })}
-                >
-                  <Switch.Content>
-                    <Switch.Control>
-                      <Switch.Thumb />
-                    </Switch.Control>
-                    A escola define o valor das duas avaliações
-                  </Switch.Content>
-                  <Description>
-                    {shown.bySchool
-                      ? 'O mesmo em todas as turmas.'
-                      : 'Cada professor divide o quantitativo entre elas, em cada turma.'}
-                  </Description>
-                </Switch>
-              ) : null}
-            </div>
-            <div className="grid gap-4 @5xl:grid-cols-3">
-              {shown.terms.map((term, index) => {
-                const at = (index + 1) as 1 | 2 | 3;
-                const of = ` do ${at}º trimestre`;
-                const field = (
-                  part: 'maximum' | 'qualitative' | 'first' | 'second',
-                  label: string,
-                ) => (
-                  <PointsFieldV1
-                    label={label}
-                    of={of}
-                    value={term[part]}
-                    readOnly={readOnly}
-                    onChange={(value) => putTerm(index, { [part]: value })}
-                  />
-                );
-                return (
-                  <fieldset key={at} className="grid min-w-0 grid-cols-1 content-start gap-2">
-                    <legend className="mb-2 text-sm font-semibold">{at}º trimestre</legend>
-                    <div className="grid grid-cols-3 gap-2">
-                      {field('maximum', 'Vale')}
-                      {field('qualitative', 'Qualitativo')}
-                      <dl className="grid min-w-0 content-between pb-2 ps-1">
-                        <dt className="truncate text-xs font-medium">Quantitativo</dt>
-                        <dd className="text-sm font-semibold tabular-nums">
-                          {read.terms[index]!.quantitative}
-                        </dd>
-                      </dl>
-                    </div>
-                    {shown.bySchool ? (
-                      <div className="grid grid-cols-2 gap-2">
-                        {field('first', assessmentLabelV1(1, at, saved.names))}
-                        {field('second', assessmentLabelV1(2, at, saved.names))}
-                      </div>
-                    ) : null}
-                    <SumV1 problem={read.problems[at]!} text={read.terms[index]!.text} />
-                    {saved.gradesOnSite || term.activities.length ? (
-                      <ActivitiesV1
-                        of={of}
-                        activities={term.activities}
-                        readOnly={readOnly}
-                        onChange={(activities) => putTerm(index, { activities })}
-                      />
-                    ) : null}
-                  </fieldset>
-                );
-              })}
-            </div>
-          </div>
+          <PointsFormV1
+            year={year}
+            saved={saved}
+            shown={shown}
+            read={read}
+            saving={saving}
+            onChange={(change) => points.type({ ...shown, ...change })}
+          />
         ) : null}
         {failure ? (
           <div role="alert" className="mt-3 flex flex-wrap items-center gap-2 text-sm">
             <span className="text-danger">{failure}</span>
             {dirty ? null : (
-              <Button size="sm" variant="secondary" onPress={() => void load()}>
+              <Button size="sm" variant="secondary" onPress={() => void points.load()}>
                 Tentar novamente
               </Button>
             )}
@@ -523,10 +682,10 @@ function YearPointsEditorV1({
           <div className="mt-4 flex flex-wrap gap-2">
             <Button
               variant="primary"
-              isDisabled={!dirty || !read?.value || saving}
+              isDisabled={!dirty || !next || saving}
               onPress={() => {
-                if (regrades || takesBack || beginsAgain) setAsking(true);
-                else void save(read!.value!);
+                if (Object.values(effects!).some(Boolean)) setAsking(true);
+                else void points.save(next!);
               }}
             >
               Salvar
@@ -534,58 +693,21 @@ function YearPointsEditorV1({
             <Button
               variant="secondary"
               isDisabled={!dirty || saving}
-              onPress={() => {
-                setState({ saved, draft: null });
-                setFailure(null);
-              }}
+              onPress={() => points.discard()}
             >
               Descartar
             </Button>
           </div>
         ) : null}
-        <AlertDialog.Backdrop isOpen={asking} onOpenChange={setAsking}>
-          <AlertDialog.Container size="sm" placement="center">
-            <AlertDialog.Dialog>
-              <AlertDialog.Header>
-                <AlertDialog.Heading>Mudar os valores das notas de {year}?</AlertDialog.Heading>
-              </AlertDialog.Header>
-              <AlertDialog.Body className="grid gap-2">
-                {takesBack ? (
-                  <p>
-                    As avaliações de todas as turmas passam a valer o que a escola definiu, no lugar
-                    do que cada professor escolheu.
-                  </p>
-                ) : null}
-                {beginsAgain && !takesBack ? (
-                  <p>
-                    Nos trimestres em que as duas avaliações passam a somar outro valor, cada uma
-                    volta ao da escola, no lugar do que cada professor escolheu.
-                  </p>
-                ) : null}
-                {regrades ? (
-                  <p>
-                    O ano já tem notas. Elas ficam como estão, e todos os resultados são
-                    recalculados com os novos valores, no Centro e no Portal do Aluno.
-                  </p>
-                ) : null}
-              </AlertDialog.Body>
-              <AlertDialog.Footer>
-                <Button variant="secondary" onPress={() => setAsking(false)}>
-                  Cancelar
-                </Button>
-                <Button
-                  variant="primary"
-                  onPress={() => {
-                    setAsking(false);
-                    void save(read!.value!);
-                  }}
-                >
-                  {regrades ? 'Salvar e recalcular' : 'Salvar'}
-                </Button>
-              </AlertDialog.Footer>
-            </AlertDialog.Dialog>
-          </AlertDialog.Container>
-        </AlertDialog.Backdrop>
+        {effects ? (
+          <AskToSaveV1
+            year={year}
+            effects={effects}
+            isOpen={asking}
+            onOpenChange={setAsking}
+            onSave={() => void points.save(next!)}
+          />
+        ) : null}
       </Card.Content>
     </Card>
   );

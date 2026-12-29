@@ -158,6 +158,18 @@ async function avatarReaderV1(
   return { actorId: oid, tenantId: env.TENANT_ID, teacher: { oid, name, admin: false } };
 }
 
+/** Who asks, by what they ask for, before a database connection opens or any image byte is received. */
+const readerOfV1 = (
+  request: Request,
+  env: RuntimeEnv,
+  path: string,
+  write: boolean,
+  traceId: string,
+): Promise<AvatarReaderV1> =>
+  path === paths.avatars
+    ? avatarReaderV1(request, env, traceId)
+    : requirePagesContextV1(request, env, write, traceId, areasForV1(path));
+
 /** The joint avatar read: read-only, the same reader checked again before each image goes out. */
 async function serveAvatarBatchV1(
   request: Request,
@@ -290,11 +302,7 @@ export async function servePhotoRuntimeV1(
   const areas = areasForV1(path);
   let connection: PhotoConnectionV1 | undefined;
   try {
-    // Authenticate before opening a database connection or receiving any image bytes.
-    const initial =
-      path === paths.avatars
-        ? await avatarReaderV1(request, env, traceId)
-        : await requirePagesContextV1(request, env, write, traceId, areas);
+    const initial = await readerOfV1(request, env, path, write, traceId);
     request.signal.throwIfAborted();
     connection = await openPhotoDatabaseV1(env);
     const repository = new PhotoCatalogRepositoryV1(connection.database);

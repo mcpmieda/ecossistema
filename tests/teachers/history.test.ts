@@ -96,13 +96,16 @@ describe('going back on a change', () => {
       change({ kind: 'activity', part, before, after });
     const asked = { operation: 'activity', id: '1', also: [], term: 1 };
     expect(undo(activity({ ...now, max: 4 }, now))).toEqual({
-      ...{ kind: 'ask', change: { ...asked, ...now, max: 4, part: '114' } },
+      kind: 'ask',
+      change: { ...asked, ...now, max: 4, part: '114' },
     });
     expect(undo(activity(null, now))).toEqual({
-      ...{ kind: 'ask', change: { operation: 'drop-activity', id: '1', part: '114' } },
+      kind: 'ask',
+      change: { operation: 'drop-activity', id: '1', part: '114' },
     });
     expect(undo(activity({ ...now, name: 'Seminário' }, null, '119'))).toEqual({
-      ...{ kind: 'ask', change: { ...asked, ...now, name: 'Seminário', part: null } },
+      kind: 'ask',
+      change: { ...asked, ...now, name: 'Seminário', part: null },
     });
     // Changed again since, or already there again.
     expect(undo(activity({ ...now, max: 4 }, { ...now, max: 3 }))).toBeNull();
@@ -110,7 +113,8 @@ describe('going back on a change', () => {
   });
   it('gives the assessments back only when their value is the teacher’s to say', () => {
     const told = change({
-      ...{ kind: 'assessments', before: { first: 9, second: 4.5 } },
+      kind: 'assessments',
+      before: { first: 9, second: 4.5 },
       after: { first: 8.5, second: 5 },
     });
     expect(undo(told)).toBeNull();
@@ -125,7 +129,8 @@ describe('going back on a change', () => {
       change({ kind: 'settled', student: '1001', name: 'Alana', isBack });
     const [back, gone] = [settled(true), settled(false)];
     const ask = (operation: string) => ({
-      ...{ kind: 'ask', change: { operation, id: '1', student: '1001' } },
+      kind: 'ask',
+      change: { operation, id: '1', student: '1001' },
     });
     expect(undo(gone)).toEqual(ask('unsettle'));
     expect(undo(back, [back, gone])).toEqual(ask('settle'));

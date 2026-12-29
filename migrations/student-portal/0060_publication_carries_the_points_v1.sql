@@ -27,7 +27,7 @@ BEGIN;
 SET LOCAL lock_timeout = '5s';
 SET LOCAL statement_timeout = '120s';
 SELECT pg_advisory_xact_lock_shared(613,0);
-SELECT pg_advisory_xact_lock(613,academic_year) FROM student_portal.publication_control_v2 ORDER BY academic_year;
+SELECT pg_advisory_xact_lock(613,academic_year) FROM student_portal.publication_control_v2 ORDER BY academic_year ASC;
 CREATE OR REPLACE VIEW student_portal.academic_year_policy_v1 WITH (security_barrier=true) AS
 SELECT ano AS academic_year, minimo_aprovacao AS minimum_approval, max_componentes_conselho AS max_council_components,
   nomes_avaliacoes AS assessment_names, max_recuperacoes_regimento AS regiment_limit,
@@ -335,5 +335,5 @@ BEGIN
   RETURN COALESCE(removed,0);
 END $fn$;
 
-SELECT student_portal.capture_publication_source_v2(academic_year) FROM student_portal.publication_control_v2 ORDER BY academic_year;
+SELECT student_portal.capture_publication_source_v2(academic_year) FROM student_portal.publication_control_v2 ORDER BY academic_year ASC;
 COMMIT;

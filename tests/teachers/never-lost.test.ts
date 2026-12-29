@@ -60,7 +60,9 @@ async function run(seed: number) {
       return answer;
     };
     const keeper = createKeeper({
-      ...{ save, store, owner: 'helena' },
+      save,
+      store,
+      owner: 'helena',
       onState: (now) => {
         state = now;
         for (const place of now.saved.keys()) {
@@ -88,7 +90,8 @@ async function run(seed: number) {
       keeper.put({ group, part, student, from, to });
     };
     return {
-      ...{ keeper, type },
+      keeper,
+      type,
       state: () => state,
       decide: (item: Stuck, isMine: boolean) => {
         const place = placeOf(item.group, item.part, item.student);
@@ -147,7 +150,7 @@ async function run(seed: number) {
     expect(state(), told).toMatchObject({ kind: 'saved', waiting: 0, isKept: true, stuck: [] });
     expect(state().failed.size, told).toBe(0);
   }
-  expect(store.length, told).toBe(0);
+  expect(store, told).toHaveLength(0);
   let saved = 0;
   for (const { place, by, before, after } of server.writes) {
     if (by !== 'self') continue;

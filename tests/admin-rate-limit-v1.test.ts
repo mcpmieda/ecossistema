@@ -41,7 +41,10 @@ afterEach(() => vi.restoreAllMocks());
 describe('Pages ADM quota boundary', () => {
   it('lets the second assessment of the whole school through, in one request', async () => {
     const marks = Array.from({ length: 6000 }, (_, index) => ({
-      ...{ part: String(index + 1), student: '20270001', from: null, to: 4.5 },
+      part: String(index + 1),
+      student: '20270001',
+      from: null,
+      to: 4.5,
     }));
     const body = { operation: 'second-assessment', term: 1, marks };
     const limitOperation = vi.fn(async () => null);

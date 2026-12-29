@@ -649,7 +649,9 @@ describe('#1744 Contas: the job title gives and takes access', () => {
     graph.users.get(TEACHER)!.jobTitle = 'coordenador';
     const { name: _name, jobTitle: _title, ...form } = edit({ department: 'Anexo' });
     expect((await accounts(form)).body.account).toMatchObject({
-      ...{ name: 'Bruno Professor', jobTitle: 'coordenador', department: 'Anexo' },
+      name: 'Bruno Professor',
+      jobTitle: 'coordenador',
+      department: 'Anexo',
     });
     expect(graph.changes().map(({ body }) => body)).toEqual([{ department: 'Anexo' }]);
   });

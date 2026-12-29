@@ -44,7 +44,8 @@ ALTER TABLE gradebook.ano_letivo
   ADD COLUMN trimestre_qualitativo integer[],
   ADD COLUMN trimestre_avaliacao1 integer[];
 UPDATE gradebook.ano_letivo SET total_anual = 100000, trimestre_total = '{30000,30000,40000}',
-  trimestre_qualitativo = '{16500,16500,22000}', trimestre_avaliacao1 = '{8500,8500,13000}';
+  trimestre_qualitativo = '{16500,16500,22000}', trimestre_avaliacao1 = '{8500,8500,13000}'
+  WHERE total_anual IS NULL;
 ALTER TABLE gradebook.ano_letivo
   ALTER COLUMN notas_no_site SET DEFAULT true,
   ALTER COLUMN total_anual SET NOT NULL,
@@ -79,7 +80,7 @@ CREATE TABLE gradebook.atividade_padrao (
 
 CREATE TABLE gradebook.professor_conta (
   oid uuid PRIMARY KEY,
-  nome text NOT NULL CHECK (btrim(nome) <> ''),
+  nome text NOT NULL CHECK (length(btrim(nome)) > 0),
   email text,
   no_grupo boolean NOT NULL DEFAULT true,
   acesso boolean NOT NULL DEFAULT false,
@@ -88,7 +89,7 @@ CREATE TABLE gradebook.professor_conta (
 );
 CREATE TABLE gradebook.professor_smecel (
   codigo text PRIMARY KEY CHECK (codigo ~ '^[1-9][0-9]{0,11}$'),
-  nome text NOT NULL CHECK (btrim(nome) <> ''),
+  nome text NOT NULL CHECK (length(btrim(nome)) > 0),
   oid uuid REFERENCES gradebook.professor_conta(oid)
 );
 CREATE INDEX professor_smecel_oid_idx ON gradebook.professor_smecel (oid);

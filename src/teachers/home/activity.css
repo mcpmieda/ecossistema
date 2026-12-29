@@ -11,7 +11,8 @@
   max-width: 28.5rem;
   color: var(--ink);
 }
-.ac :is(.modal__header, .modal__body) p {
+.ac :is(.modal__header, .modal__body) :is(p, output) {
+  display: block;
   color: var(--quiet);
   font-size: 13px;
 }
@@ -51,7 +52,7 @@
   font-weight: 800;
   letter-spacing: -0.03em;
 }
-.ac-balance[data-over='true'] :is(strong, p) {
+.ac-balance[data-over='true'] :is(strong, output) {
   color: #c5283a;
 }
 .ac-balance > div {
@@ -83,11 +84,11 @@
   gap: 8px 14px;
   grid-template-columns: 1fr 1fr;
 }
-.ac-period > p {
+.ac-period > output {
   min-height: 1.4em;
   grid-column: 1 / -1;
 }
-.ac-period > p[data-problem='true'],
+.ac-period > output[data-problem='true'],
 .ac-problem {
   color: #c5283a !important;
   font-weight: 600;
@@ -119,6 +120,9 @@
   border-radius: 12px;
   font-variant-numeric: tabular-nums;
   font-weight: 600;
+}
+.ac-day {
+  min-width: 0;
 }
 .ac-day > span {
   display: block;

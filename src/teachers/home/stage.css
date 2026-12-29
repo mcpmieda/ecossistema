@@ -517,7 +517,11 @@
   border-radius: 3px;
   background: linear-gradient(90deg, #fff var(--done), rgb(255 255 255 / 0.58) 0);
   content: '';
-  transition: scale 0.2s;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .th-shift button::before {
+    transition: scale 0.2s;
+  }
 }
 .th-shift button:hover::before {
   scale: 1 2;

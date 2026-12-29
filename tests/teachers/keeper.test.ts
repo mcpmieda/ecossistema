@@ -7,10 +7,13 @@ import { inventedStore } from './invented-server';
 const place = (student = '1', group = '10') => ({ group, part: '7', student });
 const typed = (from: Value, to: Value, student?: string, group?: string) => ({
   ...place(student, group),
-  ...{ from, to },
+  from,
+  to,
 });
 const conflict = (now: number, as: 'self' | 'office' = 'office', student = '1') => ({
-  ...{ part: '7', student, now },
+  part: '7',
+  student,
+  now,
   by: { name: 'Alguém', as, at: '2027-03-10T12:00:00Z' },
 });
 const saved = (...conflicts: MarkConflictV1[]): TeachersPortalAnswerV1 => ({
@@ -25,7 +28,10 @@ describe('the grades on their way to the school', () => {
   let state: KeeperState;
   const open = (kept: Storage | null = store) => {
     const keeper = createKeeper({
-      ...{ save, store: kept, owner: 'helena', onNow },
+      save,
+      store: kept,
+      owner: 'helena',
+      onNow,
       onState: (now) => (state = now),
       onRecoveries: () => undefined,
     });
@@ -53,11 +59,11 @@ describe('the grades on their way to the school', () => {
     keeper.put(typed(null, 7));
     keeper.put(typed(7, 7.5));
     expect(state).toMatchObject({ ...SAVED, kind: 'saving', waiting: 1 });
-    expect(store.length).toBe(1);
+    expect(store).toHaveLength(1);
     await vi.runAllTimersAsync();
     expect(asked()).toEqual([['10', ['1', null, 7.5]]]);
     expect(state).toMatchObject(SAVED);
-    expect(store.length).toBe(0);
+    expect(store).toHaveLength(0);
   });
   it('has a tick for what the school has, and a cross for what it was not told of or did not take', async () => {
     const [ANA, BIA] = ['10 7 1', '10 7 2'];
@@ -201,7 +207,7 @@ describe('the grades on their way to the school', () => {
       expect(save).not.toHaveBeenCalled();
       expect(onNow).toHaveBeenLastCalledWith(place(), 6);
       expect(state).toMatchObject(SAVED);
-      expect(store.length).toBe(0);
+      expect(store).toHaveLength(0);
     });
     it('waits with the question when it is typed again before the answer', async () => {
       const keeper = await stop();

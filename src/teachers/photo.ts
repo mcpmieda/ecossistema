@@ -35,7 +35,8 @@ async function shadeIn(src: string): Promise<number | undefined> {
     if (red > green && green > blue) lights.push(red * 0.299 + green * 0.587 + blue * 0.114);
   }
   if (lights.length < (SIDE * SIDE) / 4) return undefined;
-  const light = lights.sort((a, b) => a - b)[lights.length >> 1]!;
+  lights.sort((a, b) => a - b);
+  const light = lights[lights.length >> 1]!;
   const far = SHADES.map((shade) => Math.abs(shade - light));
   return far.indexOf(Math.min(...far));
 }

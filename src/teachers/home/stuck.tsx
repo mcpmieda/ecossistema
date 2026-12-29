@@ -28,6 +28,7 @@ export function StuckGrades({
   nameOf: (item: Stuck) => string;
   onDecide: (item: Stuck, isMine: boolean) => void;
 }>) {
+  if (!items.length) return null;
   const each = (isMine: boolean) => () => items.forEach((item) => onDecide(item, isMine));
   return (
     <section className="tp-stuck" role="alert">

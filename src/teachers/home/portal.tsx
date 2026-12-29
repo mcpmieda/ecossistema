@@ -1,29 +1,8 @@
-import { Avatar, Button, Drawer, Popover, Surface } from '@heroui/react';
-import {
-  Armchair,
-  Bell,
-  CalendarDays,
-  House,
-  LayoutGrid,
-  LogOut,
-  School,
-  Table2,
-  X,
-} from 'lucide-react';
-import {
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-  useSyncExternalStore,
-  type ReactNode,
-} from 'react';
-import { teacherPhotoSrcV1, type TeachersPortalV1 } from '../../../shared/teachers/portal-v1';
-import { goToHashV1, useBackClosesOverlayV1 } from '../../platform/back-closes-overlay-v1';
-import { SCHOOL_LOGO_SRC_V1 } from '../../shared/brand/school-mark-v1';
-import { DeskChoiceV1 } from '../../shared/ui/desk-v1';
-import { GradesPhone } from '../grades';
+import { Button, Drawer } from '@heroui/react';
+import { X } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import type { TeachersPortalV1 } from '../../../shared/teachers/portal-v1';
+import { useBackClosesOverlayV1 } from '../../platform/back-closes-overlay-v1';
 import {
   classOf,
   classTerm,
@@ -33,19 +12,15 @@ import {
   isoOf,
   lessonsToday,
   SCHOOL,
-  shortDay,
   takesGrades,
   termNow,
   whenIs,
-  type ClassTerm,
-  type Grades,
   type Part,
   type SchoolClass,
   type Student,
 } from '../school';
 import { readAgain, REFUSALS, saveChange } from '../server';
-import { subjectName, subjectObjects } from '../subjects';
-import { Choices, ClosedTerm, toneOf } from '../ui';
+import { toneOf } from '../ui';
 import { ActivityDialog, AssessmentsDialog, type ClassHere } from './activity';
 import { Answers } from './answered';
 import {
@@ -53,122 +28,38 @@ import {
   examplesFor,
   ReviewPanel,
   useAssistant,
+  useInSight,
   withMark,
   withShown,
-  type Shown,
 } from './assistant';
 import { nameOf, placeFor, useBookings } from './bookings';
 import { stoppedLine } from './changes';
-import { recoveryTerm, type Place } from './keeper';
-import { ClassRing, MarkBars } from './charts';
-import { Classroom } from './classroom';
+import { ClassBar, classesBeside, SubjectChoices, TermChoices } from './class-bar';
+import { ClassroomPage, GradesPage } from './class-pages';
 import { Finder } from './finder';
 import { HistoryDrawer, WHOLE_CLASS, type HistoryOf } from './history';
 import type { Here, Undo } from './history-undo';
+import { recoveryTerm, type Place } from './keeper';
 import { useClearOfKeyboard } from './keyboard';
 import { offerAt } from './offers';
 import { usePageMenu } from './page-menu';
-import { ClassPanel, StudentPanel, type SetMark } from './panels';
-import { planOf, ROOM_VIEW } from './plans';
+import { go, tabNow, type Tab } from './pages';
+import { StudentPanel, type SetMark } from './panels';
 import { Recoveries } from './recoveries';
 import { Saving } from './saving';
-import { StuckGrades } from './stuck';
-import type { Flying } from './school-map';
-import { useSeating, type Seating } from './seating';
+import { SchoolButton, useSchoolFlight } from './school-flight';
+import { useSeating } from './seating';
 import { SeatingMap } from './seating-map';
-import { isTeachers, Sheet } from './sheet';
-import { partToType, stillToType, type Lens } from './standing';
+import { isTeachers } from './sheet';
+import { partToType, type Lens } from './standing';
+import { StuckGrades } from './stuck';
 import { tipsFor } from './tips';
 import { Today } from './today';
+import { MainBar, Tabs, useBarsHeight } from './top-bar';
 import { useGrades, type Tell } from './use-grades';
 import { useWayOut } from './way-out';
 import { nextLesson, Week, type Deadline } from './week';
 import './home.css';
-
-/** The 3D comes by itself while nobody is waiting for anything, or when it is opened. */
-let SchoolMapHere: SchoolMap | undefined;
-const bringSchool = async () => {
-  const school = await import('./school-map');
-  SchoolMapHere = school.default;
-  return school;
-};
-type SchoolMap = Awaited<ReturnType<typeof bringSchool>>['default'];
-/** Drawn at once when it is there: React's own waiting would hold it back a moment more. */
-function useSchoolMap(isAsked: boolean): SchoolMap | undefined {
-  const [found, setFound] = useState<SchoolMap>();
-  const known = found ?? SchoolMapHere;
-  useEffect(() => {
-    if (isAsked && !known)
-      bringSchool().then(
-        (school) => setFound(() => school.default),
-        () => setFound(() => NoSchool),
-      );
-  }, [isAsked]);
-  return known;
-}
-/** Its files did not come. A flight is over before it begins, and the classes are on the bar. */
-const NoSchool: SchoolMap = ({ flying, onLanded, onClose }) => {
-  useEffect(() => void (flying && onLanded()), [flying]);
-  return (
-    <p className="tp-alert" role="alert">
-      A escola não abriu. Confira a internet e atualize a página.
-      <Button isIconOnly size="sm" variant="ghost" aria-label="Fechar a escola" onPress={onClose}>
-        <X size={16} />
-      </Button>
-    </p>
-  );
-};
-/** A pause this long and nothing else to do: time to have the school ready. */
-const PAUSE_MS = 1500;
-
-const TABS = [
-  ['hoje', 'Hoje', House],
-  ['sala', 'Sala', Armchair],
-  ['mapa', 'Mapa de Sala', LayoutGrid],
-  ['notas', 'Notas', Table2],
-  ['semana', 'Semana', CalendarDays],
-] as const;
-/** The school seen from above is a page too, so the phone's own back leaves it, but none of the bar's. */
-type Tab = (typeof TABS)[number][0] | 'escola';
-const LENSES: { id: Lens; label: string }[] = [
-  { id: 'todos', label: 'Todos' },
-  { id: 'ajuda', label: 'Precisam de ajuda' },
-  { id: 'falta', label: 'Falta nota' },
-  { id: 'regua', label: 'Régua' },
-];
-const SUBJECT_IDS = [...new Set(SCHOOL.classes.map((group) => group.subject))];
-/** With many classes the subject is chosen on its own. */
-const BY_SUBJECT = SCHOOL.classes.length > 8;
-const TERM_OPTIONS = SCHOOL.terms.map(({ id, name }) => ({
-  id: String(id),
-  name,
-  node: (
-    <span>
-      {id}º<span> tri</span>
-      <span>mestre</span>
-    </span>
-  ),
-}));
-/** Beside the trimesters, in the grades page. */
-const RECOVERY = {
-  id: 'recuperacao',
-  name: 'Recuperação final',
-  node: (
-    <span>
-      Recup<span>eração</span>
-    </span>
-  ),
-};
-const SUBJECT_OPTIONS = SUBJECT_IDS.map((id) => ({
-  id,
-  name: subjectName(id),
-  node: (
-    <>
-      <img src={subjectObjects(id)} alt="" />
-      {subjectName(id)}
-    </>
-  ),
-}));
 
 const PHONE = matchMedia('(max-width: 759px)');
 /** Back on the page after this long, the school is read again: this same teacher may have typed on
@@ -182,16 +73,7 @@ const usePhone = () =>
     },
     () => PHONE.matches,
   );
-const go = (tab: Tab) => {
-  if (tab !== tabNow()) goToHashV1(`#${tab}`);
-};
 const LEAVING = 'Aperte Voltar outra vez para sair do portal.';
-/** The page in the address; an unknown one, or none, is the first. */
-const tabNow = (): Tab => {
-  const hash = location.hash.slice(1);
-  if (hash === 'escola') return hash;
-  return TABS.find(([id]) => id === hash)?.[0] ?? 'hoje';
-};
 const currentLesson = (now: number) =>
   lessonsToday().find(({ start, end }) => start <= now && now < end);
 /** When the class is seen: now, or the day and time of its next lesson. */
@@ -236,320 +118,60 @@ function deadlinesOf(parts: Readonly<Record<string, readonly Part[]>>): Deadline
   return [...found.values(), ...closing].sort((a, b) => a.day.localeCompare(b.day)).slice(0, 3);
 }
 
-function Notices() {
-  return (
-    <Popover>
-      <Button
-        isIconOnly
-        size="sm"
-        variant="ghost"
-        className="tp-bell"
-        aria-label="Avisos da escola"
-      >
-        <Bell size={17} />
-        {SCHOOL.notices.length ? <i aria-hidden="true" /> : null}
-      </Button>
-      <Popover.Content placement="bottom end">
-        <Popover.Dialog className="tp-notices">
-          <Popover.Heading>Avisos da escola</Popover.Heading>
-          {SCHOOL.notices.map(({ id, text, until }) => (
-            <article key={id}>
-              <p>{text}</p>
-              <time dateTime={until}>até {shortDay(until)}</time>
-            </article>
-          ))}
-          {SCHOOL.notices.length ? null : <p>Nenhum aviso agora.</p>}
-        </Popover.Dialog>
-      </Popover.Content>
-    </Popover>
-  );
-}
-
-function Tabs({ tab, short = false }: Readonly<{ tab: Tab; short?: boolean }>) {
-  return TABS.map(([id, name, Icon]) => (
-    <button
-      key={id}
-      type="button"
-      aria-current={id === tab ? 'page' : undefined}
-      onClick={() => go(id)}
-    >
-      <Icon aria-hidden="true" />
-      {short ? name.split(' ')[0] : name}
-      {id === tab ? <i aria-hidden="true" /> : null}
-    </button>
-  ));
-}
-
-/** The class buttons: the subject's objects, and what is happening or missing in each. */
-const classOptions = (
-  classes: SchoolClass[],
-  grades: Grades,
-  termOf: (group: string) => ClassTerm,
-  current?: string,
-) =>
-  classes.map((group) => {
-    const missing = stillToType(grades[group.id]!, termOf(group.id));
-    let badge: ReactNode = null;
-    if (group.id === current) badge = <em data-now="true">Agora</em>;
-    else if (missing) badge = <em title={`Faltam ${missing} notas`}>{missing}</em>;
-    return {
-      id: group.id,
-      name: `${group.label}, ${subjectName(group.subject)}`,
-      node: (
-        <>
-          {BY_SUBJECT ? null : <img src={subjectObjects(group.subject)} alt="" />}
-          <p data-class={group.id}>
-            {group.label}
-            <small>{subjectName(group.subject)}</small>
-          </p>
-          {badge}
-        </>
-      ),
-    };
+/** Reads the school again for who comes back to the page, and gives a way to read it now. */
+function useReadAgain(renew: (portal: TeachersPortalV1) => void): () => Promise<void> {
+  const latest = useRef(renew);
+  useEffect(() => {
+    latest.current = renew;
   });
-
-/** Beside the sheet while no student is open: the class in numbers and the keys that help. */
-function SheetPanel({
-  students,
-  term,
-  onMark,
-}: Readonly<{ students: Student[]; term: ClassTerm; onMark: (part: string) => void }>) {
-  return (
-    <aside className="desk-panel ts-panel" aria-label="A turma em números">
-      <h2>A turma no trimestre</h2>
-      <ClassRing students={students} term={term} />
-      <h2>Por avaliação</h2>
-      <MarkBars students={students} term={term} onMark={onMark} />
-      <ul aria-label="Para digitar rápido">
-        <li>
-          <kbd>75</kbd> vira 7,5 sozinho
-        </li>
-        <li>
-          <kbd>Enter</kbd> vai para o próximo aluno
-        </li>
-        <li>
-          <kbd>N</kbd> marca “Não fez”
-        </li>
-      </ul>
-    </aside>
-  );
-}
-
-type ClassPageProps = Readonly<{
-  group: SchoolClass;
-  students: Student[];
-  term: ClassTerm;
-  phone: boolean;
-  /** The assessment the teacher is at; none while the trimester has none. */
-  part: Part | undefined;
-  onMark: (part: string) => void;
-  studentId: string | null;
-  onStudent: (id: string | null) => void;
-  /** Who sits where, as the teacher arranged it. */
-  seating: Seating;
-  /** The open student's marks, if one is. */
-  studentPanel: ReactNode;
-}>;
-
-/** The class in its room, with how it is, or the open student, at the side. */
-function ClassroomPage({
-  group,
-  students,
-  term,
-  phone,
-  part,
-  onMark,
-  studentId,
-  onStudent,
-  studentPanel,
-  seating,
-  when,
-  lens,
-  onLens,
-  shown,
-  review,
-}: ClassPageProps &
-  Readonly<{
-    when: { text: string; now: boolean };
-    lens: Lens;
-    onLens: (lens: Lens) => void;
-    shown: Shown | null;
-    /** The grades that wait, one by one, in place of how the class is. */
-    review: ReactNode;
-  }>) {
-  /** Whose name the mouse is over in the panel. */
-  const [pointed, setPointed] = useState<string | null>(null);
-  let side = studentPanel;
-  if (term.state === 'ahead')
-    side = (
-      <Surface className="tr-closed">
-        <ClosedTerm term={term} />
-      </Surface>
-    );
-  else if (review && (phone || !side)) side = review;
-  else if (phone || !side)
-    side = (
-      <ClassPanel
-        group={group}
-        students={students}
-        term={term}
-        part={part}
-        onMark={onMark}
-        lens={lens}
-        onLens={(next) => {
-          onLens(next);
-          if (phone) scrollTo({ top: 0, behavior: 'smooth' });
-        }}
-        onPoint={setPointed}
-        onStudent={(id) => {
-          setPointed(null);
-          onStudent(id);
-        }}
-        onSheet={() => go('notas')}
-      />
-    );
-  return (
-    <section className="tr-hero desk">
-      <div className="tr-scene">
-        <header>
-          <h1 key={group.id} className="tr-letters">
-            {group.label}
-          </h1>
-          <div className="tr-about">
-            <strong>{subjectName(group.subject)}</strong>
-            <p data-now={when.now}>{when.text}</p>
-            {group.room ? <p>Sala {group.room}</p> : null}
-          </div>
-          {term.state !== 'ahead' ? (
-            <div className="tr-lenses" data-off={shown !== null}>
-              <DeskChoiceV1
-                label="Ver na sala"
-                strong
-                items={LENSES}
-                value={lens}
-                onChange={onLens}
-              />
-            </div>
-          ) : null}
-        </header>
-        <Classroom
-          key={String(phone)}
-          group={group}
-          students={students}
-          seating={seating}
-          term={term}
-          lens={lens}
-          part={part}
-          chosen={studentId}
-          pointed={pointed}
-          onStudent={onStudent}
-          phone={phone}
-          shown={shown}
-        />
-      </div>
-      <div className="tr-side dark" data-student={studentPanel ? studentId : undefined}>
-        {side}
-      </div>
-    </section>
-  );
-}
-
-/** The class's grades: the sheet or, on a phone, also one student at a time. */
-function GradesPage({
-  group,
-  students,
-  term,
-  phone,
-  part,
-  onMark,
-  studentId,
-  onStudent,
-  studentPanel,
-  oneByOne,
-  onOneByOne,
-  onSetMark,
-  onVersions,
-  onHistory,
-  onUndo,
-  onPart,
-  gone,
-  onSettle,
-  saving,
-  shown,
-}: ClassPageProps &
-  Readonly<{
-    shown: Shown | null;
-    gone: Student[];
-    onSettle?: (student: string) => void;
-    /** The assessment typed one student at a time, on a phone. */
-    oneByOne: Part | undefined;
-    onOneByOne: (part: string | null) => void;
-    onSetMark: SetMark;
-    /** What a grade was before and, of the class, all that changed, and who did it. */
-    onVersions: (student: Student, part: Part) => void;
-    onHistory: () => void;
-    onUndo?: () => void;
-    /** Opens what is the teacher's to change in a column or, without one, a new activity. */
-    onPart: (part?: Part) => void;
-    saving: ReactNode;
-  }>) {
-  if (oneByOne)
-    return (
-      <GradesPhone
-        key={`${group.id}-${oneByOne.id}`}
-        group={group.id}
-        students={students}
-        term={term}
-        part={oneByOne}
-        saving={saving}
-        onPart={onOneByOne}
-        onMark={(student, value) => onSetMark(student, oneByOne.id, value)}
-        onVersions={onVersions}
-        onBack={() => onOneByOne(null)}
-      />
-    );
-  if (term.state === 'ahead')
-    return (
-      <div className="ts">
-        <section className="ts-sheet ts-closed">
-          <ClosedTerm term={term} />
-        </section>
-      </div>
-    );
-  /** The column of an assessment, from its bars. */
-  const goTo = (id: string) => {
-    onMark(id);
-    const fields = document.querySelectorAll<HTMLInputElement>(
-      `.ts-sheet [data-mark-column="${id}"] .tp-field`,
-    );
-    ([...fields].find(({ value }) => !value) ?? fields[0])?.focus();
+  const read = async () => {
+    const portal = await readAgain();
+    if (portal) latest.current(portal);
   };
+  useEffect(() => {
+    let last = Date.now();
+    const back = () => {
+      if (document.visibilityState === 'hidden' || Date.now() - last < AGAIN_MS) return;
+      last = Date.now();
+      void read();
+    };
+    document.addEventListener('visibilitychange', back);
+    return () => document.removeEventListener('visibilitychange', back);
+  }, []);
+  return read;
+}
+
+type ToldLine = { line: string; isNews: boolean };
+/** What the teacher is told, over the page, until they close it. */
+function Told({ told, onClose }: Readonly<{ told: ToldLine | null; onClose: () => void }>) {
+  if (!told) return null;
   return (
-    <div className="ts">
-      <Sheet
-        key={group.id}
-        group={group}
-        students={students}
-        term={term}
-        phone={phone}
-        onSetMark={onSetMark}
-        onStudent={onStudent}
-        onMark={onMark}
-        onUndo={onUndo}
-        onHistory={onHistory}
-        onPart={onPart}
-        gone={gone}
-        onSettle={onSettle}
-        saving={saving}
-        onOneByOne={() => onOneByOne(part!.id)}
-        shown={shown}
-      />
-      {phone ? null : (
-        <div className="tr-side dark" data-student={studentPanel ? studentId : undefined}>
-          {studentPanel ?? <SheetPanel students={students} term={term} onMark={goTo} />}
-        </div>
-      )}
-    </div>
+    <p className="tp-alert" role="alert" data-news={told.isNews}>
+      {told.line}
+      <Button isIconOnly size="sm" variant="ghost" aria-label="Fechar aviso" onPress={onClose}>
+        <X size={16} />
+      </Button>
+    </p>
+  );
+}
+
+/** The open student, over a page that has no place beside it. */
+function StudentDrawer({
+  isOpen,
+  phone,
+  children,
+  onClose,
+}: Readonly<{ isOpen: boolean; phone: boolean; children: ReactNode; onClose: () => void }>) {
+  return (
+    <Drawer.Backdrop isOpen={isOpen} onOpenChange={(open) => open || onClose()}>
+      <Drawer.Content placement={phone ? 'bottom' : 'right'}>
+        <Drawer.Dialog className="desk tr-drawer" aria-label="Ficha do aluno">
+          {phone ? <Drawer.Handle /> : null}
+          <Drawer.CloseTrigger aria-label="Fechar" />
+          <Drawer.Body>{children}</Drawer.Body>
+        </Drawer.Dialog>
+      </Drawer.Content>
+    </Drawer.Backdrop>
   );
 }
 
@@ -568,8 +190,7 @@ export function HomePortal({
   const phone = usePhone();
   useClearOfKeyboard();
   const [tab, setTab] = useState(tabNow);
-  /** What the teacher is told, over the page, until they close it. */
-  const [told, setTold] = useState<{ line: string; isNews: boolean } | null>(null);
+  const [told, setTold] = useState<ToldLine | null>(null);
   const tell: Tell = (line, isNews = false) => setTold({ line, isNews });
   const {
     grades: saved,
@@ -597,44 +218,9 @@ export function HomePortal({
   const [studentId, setStudentId] = useState<string | null>(null);
   /** The assessment typed one student at a time: only the teacher changes it. */
   const [oneByOne, setOneByOne] = useState<string | null>(null);
-  /** The page the school was opened from: the class chosen there opens on it. */
-  const cameFrom = useRef<Tab>('sala');
-  /** The camera is on its way over the school to this room or from it, with the room's page over it. */
-  const [flying, setFlying] = useState<Flying | null>(null);
-  /** Where in the flight it is: the page and the school change places at each end. */
-  const [flight, setFlight] = useState<'in' | 'down' | 'out' | null>(null);
-  /** The room the school rises from, when that room has no flight of its own. */
-  const [risesFrom, setRisesFrom] = useState<number>();
-  /** The class whose room it flew to: its picture does not come closer again. */
-  const [flownTo, setFlownTo] = useState('');
-  const bars = useRef<HTMLElement>(null);
+  const bars = useBarsHeight();
   /** The student who opens with the page the teacher is going to. */
   const coming = useRef<string | null>(null);
-  useEffect(() => {
-    const change = () => {
-      const next = tabNow();
-      setTab(next);
-      if (next !== 'sala') {
-        setFlying(null);
-        setFlight(null);
-      }
-      setStudentId(coming.current);
-      coming.current = null;
-      setOneByOne(null);
-      scrollTo(0, 0);
-    };
-    addEventListener('hashchange', change);
-    return () => removeEventListener('hashchange', change);
-  }, []);
-  useLayoutEffect(() => {
-    const element = bars.current;
-    if (!element) return;
-    const watch = new ResizeObserver(() =>
-      document.documentElement.style.setProperty('--bars', `${element.offsetHeight}px`),
-    );
-    watch.observe(element);
-    return () => watch.disconnect();
-  }, []);
   const group = classOf(classId);
   const here = termOf(classId);
   const gone = marks.gone[classId]!.filter(
@@ -642,18 +228,6 @@ export function HomePortal({
   );
   const seating = useSeating(group, saved[classId]!);
   const bookings = useBookings(tell);
-  const renew = useRef<(portal: TeachersPortalV1) => void>(undefined);
-  useEffect(() => {
-    let read = Date.now();
-    const back = async () => {
-      if (document.visibilityState === 'hidden' || Date.now() - read < AGAIN_MS) return;
-      read = Date.now();
-      const portal = await readAgain();
-      if (portal) renew.current?.(portal);
-    };
-    document.addEventListener('visibilitychange', back);
-    return () => document.removeEventListener('visibilitychange', back);
-  }, []);
   /** The lesson chosen in the week. */
   const [lesson, setLesson] = useState(() => nextLesson(now));
   const part =
@@ -697,28 +271,11 @@ export function HomePortal({
       };
     },
   });
-  const { shown: asked } = assistant;
-  useEffect(() => {
-    renew.current = (portal) => !assistant.isWaiting && marks.renew(portal) && bookings.renew();
-  });
-  /** While the request is read or its answer is on the page. */
-  const held = asked !== null || (assistant.answer.kind !== 'rest' && !assistant.answer.tip);
-  useEffect(() => {
-    if (phone && tab === 'sala' && held)
-      document.querySelector('.tr-room')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  }, [phone, tab, held]);
-  const { answer, close } = assistant;
-  useEffect(() => {
-    if (answer.tip || answer.read || (tab !== 'sala' && answer.stays)) close();
-  }, [tab]);
-  /** The grade that cannot go in is brought to sight in the sheet. */
-  const wrong = asked?.wrong.size ?? 0;
-  useEffect(() => {
-    if (tab === 'notas' && wrong && !assistant.answer.line)
-      document
-        .querySelector('[data-waiting="wrong"]')
-        ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-  }, [tab, wrong, assistant.answer.line]);
+  const { shown: asked, answer } = assistant;
+  const readNow = useReadAgain(
+    (portal) => !assistant.isWaiting && marks.renew(portal) && bookings.renew(),
+  );
+  useInSight(assistant, tab, phone);
 
   /** With the grades that wait already in their places. */
   const grades = withShown(saved, asked);
@@ -755,18 +312,16 @@ export function HomePortal({
     ].join(' · ');
   };
   const students = grades[group.id]!;
-  const classes = BY_SUBJECT
-    ? SCHOOL.classes.filter(({ subject }) => subject === group.subject)
-    : SCHOOL.classes;
+  const classes = classesBeside(group);
   const current = currentLesson(now)?.group.id;
   const typedPart =
     phone && tab === 'notas' && takesGrades(here, group)
       ? [...here.parts, here.parallel].find((item) => item?.id === oneByOne)
       : undefined;
   const typing = typedPart !== undefined;
-  const besideRoom = !phone && (tab === 'sala' || tab === 'notas');
+  const besideRoom = !phone && ['sala', 'notas'].includes(tab);
   /** The day and the week are of every class. */
-  const everyClass = tab === 'hoje' || tab === 'semana' || tab === 'escola';
+  const isOfClass = !['hoje', 'semana', 'escola'].includes(tab);
 
   const pickClass = (id: string) => {
     setClassId(id);
@@ -817,10 +372,7 @@ export function HomePortal({
     if (answer?.state !== 'saved')
       return answer ? REFUSALS[answer.reason] : 'Sem conexão: não deu para desfazer.';
     if (answer.parts) setParts(answer.parts);
-    else {
-      const portal = await readAgain();
-      if (portal) renew.current?.(portal);
-    }
+    else await readNow();
     return null;
   };
   const inPlace: Here = { group, term: here, valueAt: marks.valueAt };
@@ -836,7 +388,7 @@ export function HomePortal({
   const { page: root, ...pageMenu } = usePageMenu(
     (target) =>
       offerAt(target, {
-        group: everyClass ? null : group,
+        group: isOfClass ? group : null,
         term: here,
         students: [...students, ...gone, ...((recovering && marks.recoveries[classId]) || [])],
         onHistory: openPast,
@@ -852,32 +404,16 @@ export function HomePortal({
       }),
     tell,
   );
-  const subjectChoices = BY_SUBJECT ? (
-    <Choices
-      label="Matéria"
-      className="tp-choices--subjects"
-      value={group.subject}
-      options={SUBJECT_OPTIONS}
-      onChange={(subject) => {
-        const same = SCHOOL.classes.filter((item) => item.subject === subject);
-        pickClass((same.find(({ label }) => label === group.label) ?? same[0]!).id);
-      }}
-    />
-  ) : undefined;
-  const termChoices = (
-    <Choices
-      label="Trimestre"
-      className="tp-choices--terms"
-      value={recovering ? RECOVERY.id : String(term.id)}
-      options={
-        tab === 'notas' && SCHOOL.recovery.state !== 'ahead'
-          ? [...TERM_OPTIONS, RECOVERY]
-          : TERM_OPTIONS
-      }
+  const subjects = <SubjectChoices group={group} onChange={pickClass} />;
+  const terms = (
+    <TermChoices
+      tab={tab}
+      term={term}
+      recovering={recovering}
       onChange={(next) => {
         forget();
-        setRecovers(next === RECOVERY.id);
-        setTerm(SCHOOL.terms.find(({ id }) => String(id) === next) ?? SCHOOL.terms.at(-1)!);
+        setRecovers(!next);
+        setTerm(next ?? SCHOOL.terms.at(-1)!);
         pickLens('todos');
       }}
     />
@@ -886,56 +422,32 @@ export function HomePortal({
     <Finder grades={grades} onClass={(id) => openClassroom(id)} onStudent={openStudent} />
   );
 
-  /** The room's own picture, for the camera to fly to; none while the class has no room. */
-  const landingOf = ({ room }: SchoolClass) =>
-    // The preview's other ways of seeing a room have their own cameras.
-    room === undefined || (!phone && ROOM_VIEW !== 'door')
-      ? null
-      : { plan: planOf(room, phone ? 'phone' : 'door'), phone };
-  const isSchoolOpen = tab === 'escola' || (flying !== null && tab === 'sala');
-  const SchoolMap = useSchoolMap(isSchoolOpen);
-  /** Where it may fly from here: to every room of the classes or, from one of them, out of it. */
-  const landings = tab === 'escola' ? classes.map(landingOf) : [landingOf(group)];
+  const flight = useSchoolFlight({
+    tab,
+    phone,
+    group,
+    classes,
+    current,
+    subjects,
+    isRoomFree: asked === null && answer.kind !== 'reading',
+    onClass: pickClass,
+    onPlainRoom: () => pickLens('todos'),
+  });
   useEffect(() => {
-    if ((tab !== 'hoje' && tab !== 'sala' && tab !== 'escola') || flying) return;
-    // Whoever asked the browser to spend little gets it when it is asked for.
-    if ((navigator as { connection?: { saveData?: boolean } }).connection?.saveData) return;
-    const plans = landings.flatMap((landing) => (landing ? [landing.plan] : []));
-    const prepare = () =>
-      void bringSchool()
-        .then(({ prepareSchool }) => prepareSchool(plans))
-        .catch(() => undefined);
-    // With the school open, the next thing is to go into one of its rooms.
-    const pause = tab === 'escola' ? 0 : PAUSE_MS;
-    const timer = setTimeout(() => (window.requestIdleCallback ?? setTimeout)(prepare), pause);
-    return () => clearTimeout(timer);
-  }, [tab, classId, phone, flying]);
-  const openSchool = () => {
-    if (flying) return;
-    cameFrom.current = tab === 'hoje' ? 'sala' : tab;
-    const free = asked === null && answer.kind !== 'reading';
-    const from = tab === 'sala' && free ? landingOf(group) : null;
-    if (from) {
-      pickLens('todos');
-      setFlownTo(classId);
-      setFlying({ way: 'out', ...from });
-      return;
-    }
-    setRisesFrom(tab === 'sala' ? group.room : undefined);
-    go('escola');
-  };
+    const change = () => {
+      const next = tabNow();
+      setTab(next);
+      if (next !== 'sala') flight.stop();
+      setStudentId(coming.current);
+      coming.current = null;
+      setOneByOne(null);
+      scrollTo(0, 0);
+    };
+    addEventListener('hashchange', change);
+    return () => removeEventListener('hashchange', change);
+  }, []);
   const schoolButton = (
-    <Button
-      size="sm"
-      className="sm-open"
-      isIconOnly={!everyClass}
-      aria-label="Ver as turmas na escola"
-      data-waiting={flying?.way === 'out' && !flight}
-      onPress={openSchool}
-    >
-      <School size={16} aria-hidden="true" />
-      {everyClass ? 'Na escola' : null}
-    </Button>
+    <SchoolButton isShort={isOfClass} isWaiting={flight.isTakingOff} onPress={flight.open} />
   );
 
   const shared = {
@@ -948,9 +460,25 @@ export function HomePortal({
     studentPanel,
     seating: seating.seating,
   };
-  let page: ReactNode;
-  if (tab === 'sala')
-    page = (
+  const savingHere = <Saving state={saving} onComeIn={marks.comeIn} />;
+  const pages: Record<Tab, () => ReactNode> = {
+    hoje: () => (
+      <Today
+        now={now}
+        grades={grades}
+        termOf={termOf}
+        classes={classes}
+        subjects={subjects}
+        school={schoolButton}
+        finder={phone ? finder : null}
+        onPick={pickClass}
+        onClassroom={openClassroom}
+        onGrades={openGrades}
+        onWeek={() => go('semana')}
+        onStudent={openStudent}
+      />
+    ),
+    sala: () => (
       <ClassroomPage
         key={term.id}
         {...shared}
@@ -972,48 +500,43 @@ export function HomePortal({
           ) : null
         }
       />
-    );
-  else if (recovering)
-    page = (
-      <div className="ts ts-alone">
-        <Recoveries
-          key={group.id}
-          group={group}
-          students={marks.recoveries[group.id]}
-          phone={phone}
-          saving={<Saving state={saving} onComeIn={marks.comeIn} />}
-          onAsk={() => void marks.askRecoveries(group.id)}
-          onSet={(student, term, mark) => marks.setRecovery(group.id, student, term, mark)}
-          onHistory={() => openPast(WHOLE_CLASS)}
-        />
-      </div>
-    );
-  else if (tab === 'notas')
-    page = (
-      <GradesPage
-        {...shared}
-        oneByOne={typedPart}
-        onOneByOne={setOneByOne}
-        onMark={setPartId}
-        onStudent={pickStudent}
-        onSetMark={setMarkHere}
-        onVersions={showVersions}
-        onHistory={() => openPast(WHOLE_CLASS)}
-        onUndo={undo && assistant.undo}
-        onPart={(chosen) => setChanging({ part: chosen })}
-        gone={gone}
-        onSettle={saving.kind === 'saved' ? (id) => void marks.settle(classId, id) : undefined}
-        saving={<Saving state={saving} onComeIn={marks.comeIn} />}
-        shown={shownHere}
-      />
-    );
-  else if (tab === 'mapa')
-    page = (
+    ),
+    mapa: () => (
       <SeatingMap key={group.label} group={group} students={students} phone={phone} {...seating} />
-    );
-  else if (tab === 'escola') page = null;
-  else if (tab === 'semana')
-    page = (
+    ),
+    notas: () =>
+      recovering ? (
+        <div className="ts ts-alone">
+          <Recoveries
+            key={group.id}
+            group={group}
+            students={marks.recoveries[group.id]}
+            phone={phone}
+            saving={savingHere}
+            onAsk={() => void marks.askRecoveries(group.id)}
+            onSet={(student, term, mark) => marks.setRecovery(group.id, student, term, mark)}
+            onHistory={() => openPast(WHOLE_CLASS)}
+          />
+        </div>
+      ) : (
+        <GradesPage
+          {...shared}
+          oneByOne={typedPart}
+          onOneByOne={setOneByOne}
+          onMark={setPartId}
+          onStudent={pickStudent}
+          onSetMark={setMarkHere}
+          onVersions={showVersions}
+          onHistory={() => openPast(WHOLE_CLASS)}
+          onUndo={undo && assistant.undo}
+          onPart={(chosen) => setChanging({ part: chosen })}
+          gone={gone}
+          onSettle={saving.kind === 'saved' ? (id) => void marks.settle(classId, id) : undefined}
+          saving={savingHere}
+          shown={shownHere}
+        />
+      ),
+    semana: () => (
       <Week
         now={now}
         phone={phone}
@@ -1023,24 +546,10 @@ export function HomePortal({
         onPick={setLesson}
         onClassroom={openClassroom}
       />
-    );
-  else
-    page = (
-      <Today
-        now={now}
-        grades={grades}
-        termOf={termOf}
-        classes={classes}
-        subjects={subjectChoices}
-        school={schoolButton}
-        finder={phone ? finder : null}
-        onPick={pickClass}
-        onClassroom={openClassroom}
-        onGrades={openGrades}
-        onWeek={() => go('semana')}
-        onStudent={openStudent}
-      />
-    );
+    ),
+    // Of its own (`flight.school`), and over the room's while it flies.
+    escola: () => null,
+  };
   /** The window of a column, with the teacher's other classes where the same can be done. */
   const partWindow = ({ part: chosen }: { part?: Part }) => {
     const inClass = (item: SchoolClass): ClassHere => ({
@@ -1082,144 +591,53 @@ export function HomePortal({
     onWeek: () => go('semana'),
     onAlmost: () => almost && void assistant.ask(almost.text, almost.answer),
   });
-  /** Over the page of the room it lands on, until the room is in sight. */
-  const school =
-    SchoolMap && isSchoolOpen ? (
-      <SchoolMap
-        key={group.subject}
-        classes={classes}
-        open={group}
-        current={current}
-        subjects={subjectChoices}
-        onClass={(id) => {
-          pickClass(id);
-          go(cameFrom.current);
-        }}
-        flying={flying}
-        risesFrom={risesFrom}
-        onFly={(to) => {
-          const landing = cameFrom.current === 'sala' ? landingOf(to) : null;
-          if (!landing) return false;
-          pickClass(to.id);
-          setLens('todos');
-          setFlownTo(to.id);
-          setFlying({ way: 'in', ...landing });
-          setFlight('in');
-          // The signs start to leave before the room's page is drawn, which takes a phone a moment.
-          requestAnimationFrame(() => setTimeout(() => go('sala')));
-          return true;
-        }}
-        onTakeOff={() => setFlight('out')}
-        onLanded={() => {
-          if (flying?.way === 'out') return go('escola');
-          setFlight('down');
-          setTimeout(() => {
-            setFlying(null);
-            setFlight(null);
-          }, 250);
-        }}
-        onClose={() => (history.length > 1 ? history.back() : go('sala'))}
-      />
-    ) : null;
   return (
     <Answers value={saving}>
       <div
         ref={root}
         className="tp-app tr"
         data-page={tab}
-        data-flight={flight ?? undefined}
-        data-flown={flownTo === classId}
+        data-flight={flight.flight ?? undefined}
+        data-flown={flight.hasFlown}
         data-typing={typing}
         style={toneOf(group.subject)}
         onContextMenu={pageMenu.onContextMenu}
       >
         <header className="th-top shell-topbar" ref={bars}>
           {typing ? null : (
-            <div className="th-bar">
-              <button
-                type="button"
-                className="th-brand"
-                aria-label="Portal do Professor"
-                onClick={() => go('hoje')}
+            <>
+              <MainBar
+                tab={tab}
+                phone={phone}
+                saving={saving}
+                onComeIn={marks.comeIn}
+                onLeave={async () => (await marks.finish()) && onLeave()}
               >
-                <img src={SCHOOL_LOGO_SRC_V1} alt="" width={32} height={32} />
-                <span>Portal do Professor</span>
-              </button>
-              {phone ? null : (
-                <>
-                  <nav className="th-tabs" aria-label="Páginas">
-                    <Tabs tab={tab} />
-                  </nav>
-                  {finder}
-                  {termChoices}
-                </>
-              )}
-              {saving.kind === 'saved' || tab === 'notas' ? null : (
-                <Saving state={saving} onComeIn={marks.comeIn} />
-              )}
-              <Notices />
-              <Avatar size="sm" className="th-me">
-                <Avatar.Image
-                  src={teacherPhotoSrcV1(SCHOOL.teacher.oid)}
-                  alt={SCHOOL.teacher.name}
-                />
-                <Avatar.Fallback>{SCHOOL.teacher.initials}</Avatar.Fallback>
-              </Avatar>
-              <Button
-                isIconOnly
-                size="sm"
-                variant="ghost"
-                aria-label="Sair"
-                onPress={async () => (await marks.finish()) && onLeave()}
+                {finder}
+                {terms}
+              </MainBar>
+              <ClassBar
+                tab={tab}
+                phone={phone}
+                isOfClass={isOfClass}
+                group={group}
+                grades={saved}
+                termOf={termOf}
+                current={current}
+                terms={terms}
+                onChange={pickClass}
               >
-                <LogOut size={17} />
-              </Button>
-            </div>
-          )}
-          {typing || (everyClass && !phone) ? null : (
-            <div
-              className="tp-where"
-              data-subjects={BY_SUBJECT && !everyClass}
-              data-full={classes.length % 8 === 0}
-            >
-              {everyClass ? null : (
-                <>
-                  {subjectChoices}
-                  {schoolButton}
-                  <Choices
-                    label="Turma"
-                    className="tp-choices--classes tr-classes"
-                    options={classOptions(classes, saved, termOf, current)}
-                    value={classId}
-                    onChange={pickClass}
-                  />
-                </>
-              )}
-              {phone && tab !== 'mapa' && tab !== 'escola' ? termChoices : null}
-            </div>
+                {schoolButton}
+              </ClassBar>
+            </>
           )}
         </header>
 
-        {saving.stuck.length ? (
-          <StuckGrades items={saving.stuck} nameOf={placeName} onDecide={marks.decide} />
-        ) : null}
-        {told ? (
-          <p className="tp-alert" role="alert" data-news={told.isNews}>
-            {told.line}
-            <Button
-              isIconOnly
-              size="sm"
-              variant="ghost"
-              aria-label="Fechar aviso"
-              onPress={() => setTold(null)}
-            >
-              <X size={16} />
-            </Button>
-          </p>
-        ) : null}
+        <StuckGrades items={saving.stuck} nameOf={placeName} onDecide={marks.decide} />
+        <Told told={told} onClose={() => setTold(null)} />
         <main>
-          {page}
-          {school}
+          {pages[tab]()}
+          {flight.school}
         </main>
         {changing ? partWindow(changing) : null}
         {past.length ? (
@@ -1250,18 +668,13 @@ export function HomePortal({
             <Tabs tab={tab} short />
           </nav>
         ) : null}
-        <Drawer.Backdrop
-          isOpen={!besideRoom && studentPanel !== null && !typing}
-          onOpenChange={(open) => !open && setStudentId(null)}
+        <StudentDrawer
+          isOpen={!besideRoom && !typing && studentPanel !== null}
+          phone={phone}
+          onClose={() => setStudentId(null)}
         >
-          <Drawer.Content placement={phone ? 'bottom' : 'right'}>
-            <Drawer.Dialog className="desk tr-drawer" aria-label="Ficha do aluno">
-              {phone ? <Drawer.Handle /> : null}
-              <Drawer.CloseTrigger aria-label="Fechar" />
-              <Drawer.Body>{studentPanel}</Drawer.Body>
-            </Drawer.Dialog>
-          </Drawer.Content>
-        </Drawer.Backdrop>
+          {studentPanel}
+        </StudentDrawer>
       </div>
     </Answers>
   );

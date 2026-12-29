@@ -92,14 +92,14 @@ export function MarkField({
   onMark: SetOne;
 }>) {
   const max = worth ?? 0;
-  const [last, setDraft] = useState<Draft | null>(null);
+  const [last, setLast] = useState<Draft | null>(null);
   /** What was pasted is not a grade. */
   const [isOther, setOther] = useState(false);
   const draft = stillTyped(last, mark);
   const invalid = draft !== null && read(draft.text, max) === undefined;
   const write = (text: string) => {
     const next = typedAs(text, draft ? draft.before : mark, max);
-    setDraft(next);
+    setLast(next);
     onMark(student.id, next.now);
   };
   let wrong = isOther ? 'cole uma nota só' : null;
@@ -132,7 +132,7 @@ export function MarkField({
         onFocus={(event) => {
           const input = event.currentTarget;
           if (typeof mark === 'number' && draft === null && !input.readOnly)
-            flushSync(() => setDraft({ text: typedText(mark), before: mark, now: mark }));
+            flushSync(() => setLast({ text: typedText(mark), before: mark, now: mark }));
           input.select();
         }}
         onKeyDown={move}
@@ -150,13 +150,13 @@ export function MarkField({
             const isErased = !value || value.length === written(mark, absent).length - 1;
             if (text || isErased) write(text);
           } else if (/n/iu.test(value)) {
-            setDraft(null);
+            setLast(null);
             onMark(student.id, 'NF');
           } else write(text);
         }}
         onBlur={() => {
           setOther(false);
-          if (!invalid) setDraft(null);
+          if (!invalid) setLast(null);
         }}
       />
       {wrong ? (
@@ -203,7 +203,7 @@ export function GradesPhone({
   const [who, setWho] = useState(
     () => (students.find((student) => isMissing(student, part)) ?? students[0])?.id,
   );
-  const [last, setDraft] = useState<Draft | null>(null);
+  const [last, setLast] = useState<Draft | null>(null);
   const [isListing, setListing] = useState(false);
   const card = useRef<HTMLDivElement>(null);
 
@@ -218,7 +218,7 @@ export function GradesPhone({
   const goTo = (to: number) => {
     const next = students[to];
     if (!next) return;
-    setDraft(null);
+    setLast(null);
     setWho(next.id);
     if (!matchMedia('(prefers-reduced-motion: reduce)').matches)
       card.current?.animate(
@@ -241,7 +241,8 @@ export function GradesPhone({
           label="Avaliação"
           className="tp-choices--even"
           options={[...term.parts, ...(parallel ? [parallel] : [])].map((one) => ({
-            ...{ id: one.id, name: shortName(one) },
+            id: one.id,
+            name: shortName(one),
           }))}
           value={chosen}
           onChange={onPart}
@@ -293,7 +294,7 @@ export function GradesPhone({
           part={part}
           draft={draft}
           isInvalid={isInvalid}
-          onDraft={setDraft}
+          onDraft={setLast}
           onMark={onMark}
           onVersions={() => onVersions(student, part)}
           answered={
@@ -318,7 +319,7 @@ export function GradesPhone({
             variant="secondary"
             isDisabled={max === null}
             onPress={() => {
-              setDraft(null);
+              setLast(null);
               onMark(student.id, 'NF');
             }}
           >

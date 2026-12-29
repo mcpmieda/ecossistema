@@ -28,8 +28,8 @@ const askedHour = asked.get('hora');
 /** No photo storage here: with `?synthetic` in the address everybody has the same invented photo. */
 const nativeFetch = window.fetch.bind(window);
 window.fetch = (input, init) =>
-  String(input).startsWith('/api/student-photos/')
-    ? previewPhotosV1(nativeFetch, String(input), init)
+  typeof input === 'string' && input.startsWith('/api/student-photos/')
+    ? previewPhotosV1(nativeFetch, input, init)
     : nativeFetch(input, init);
 /** Who has access in the invented year, for the preview's own bar. */
 const teachers = fetch('/api/gradebook/teachers-panel?ano=2027')
@@ -40,8 +40,10 @@ const visit = (change: Record<string, string>) => {
   location.search = asked.toString();
 };
 /** The preview's session is of the administration: without a teacher it opens as the first one. */
-if (!asked.has('professor'))
-  void teachers.then(([first]) => first && visit({ professor: first.oid }));
+if (!asked.has('professor')) {
+  const [first] = await teachers;
+  if (first) visit({ professor: first.oid });
+}
 
 function Preview() {
   const [hour, setHour] = useState<Hour>(
@@ -67,7 +69,7 @@ function Preview() {
         />
       ) : null}
       {framed ? null : (
-        <div className="pv-bar" role="group" aria-label="Prévia">
+        <fieldset className="pv-bar" aria-label="Prévia">
           {(Object.keys(HOURS) as Hour[]).map((key) => {
             const [name, , Icon] = HOURS[key];
             return (
@@ -100,7 +102,7 @@ function Preview() {
             <Smartphone size={13} aria-hidden="true" />
             Celular
           </button>
-        </div>
+        </fieldset>
       )}
       {phone ? (
         <div className="pv-phone">

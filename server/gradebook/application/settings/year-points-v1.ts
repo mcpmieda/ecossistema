@@ -64,17 +64,48 @@ type ActivityFactV1 = {
 };
 type HeldActivityV1 = ActivityFactV1 & { id: number; livre: number };
 type ActivitiesPlanV1 = {
-  /** The first trimester where the activities of some subject would be over what it gives them. */
-  readonly above: TermNumberV1 | null;
-  readonly gone: readonly HeldActivityV1[];
-  readonly changed: readonly { from: HeldActivityV1; to: ActivityFactV1 }[];
-  readonly born: readonly ActivityFactV1[];
+  gone: HeldActivityV1[];
+  changed: { from: HeldActivityV1; to: ActivityFactV1 }[];
+  born: ActivityFactV1[];
 };
+/** The plan of one subject in one trimester, from the activities it has (`rows`) and the ones the school
+ * left ready there `before` and `after`. */
+function planTermV1(
+  rows: readonly HeldActivityV1[],
+  before: readonly ActivityFactV1[],
+  after: readonly ActivityFactV1[],
+  { worth, isOpen }: { worth: number; isOpen: boolean },
+): ActivitiesPlanV1 & { isAbove: boolean } {
+  const gone: HeldActivityV1[] = [];
+  const changed: ActivitiesPlanV1['changed'] = [];
+  /** What the activities are worth together with the least and with all of what changes. */
+  let [least, all] = [0, 0];
+  for (const row of rows) {
+    const to = row.livre === 1 ? after.find(({ slot }) => slot === row.slot) : row;
+    if (!to) {
+      gone.push(row);
+      continue;
+    }
+    if (to.nome !== row.nome || to.valor !== row.valor) changed.push({ from: row, to });
+    least += Math.min(row.valor ?? 0, to.valor ?? 0);
+    all += to.valor ?? 0;
+  }
+  const taken = new Set([...before, ...rows].map(({ slot }) => slot));
+  const born = isOpen ? after.filter(({ slot }) => !taken.has(slot)) : [];
+  const fits = all + born.reduce((sum, { valor }) => sum + (valor ?? 0), 0) <= worth;
+  return {
+    isAbove: least > worth,
+    gone,
+    changed: changed.filter(({ from, to }) => fits || (to.valor ?? 0) <= (from.valor ?? 0)),
+    born: fits ? born : [],
+  };
+}
 /**
  * How the subjects that already exist get the activities the school leaves ready, in the trimesters
  * that still take grades. Only one the teacher never touched, without a day or a grade, goes away or
  * becomes the new one; one that is new comes in where its place is free. What the teacher made, changed
  * or took away stays as it is, and where that leaves no room for more points there is nothing more.
+ * `above` is the first trimester where the activities of some subject would be over what it gives them.
  */
 async function planActivitiesV1(
   db: GradebookPostgresTransactionV1,
@@ -82,7 +113,7 @@ async function planActivitiesV1(
   points: YearPointsV1,
   before: readonly ReadyActivityV1[],
   after: readonly ReadyActivityV1[],
-): Promise<ActivitiesPlanV1> {
+): Promise<ActivitiesPlanV1 & { above: TermNumberV1 | null }> {
   const offers = await db.query<{ oferta: number; turma: number }>(
     'SELECT id AS oferta,turma_id AS turma FROM gradebook.oferta WHERE ano=$1',
     [year],
@@ -105,52 +136,36 @@ async function planActivitiesV1(
     const key = `${row.oferta} ${row.trimestre}`;
     own.set(key, [...(own.get(key) ?? []), row]);
   }
-  const readyAt = (list: readonly ReadyActivityV1[], term: number, slot: number) =>
-    list.find((item) => item.term === term && 10 + item.position === slot);
-  const plan = {
-    above: null as TermNumberV1 | null,
-    gone: [] as HeldActivityV1[],
-    changed: [] as { from: HeldActivityV1; to: ActivityFactV1 }[],
-    born: [] as ActivityFactV1[],
-  };
+  const plan: ActivitiesPlanV1 = { gone: [], changed: [], born: [] };
+  const above: TermNumberV1[] = [];
   for (const { oferta, turma } of offers)
     for (const term of [1, 2, 3] as const) {
-      const rows = own.get(`${oferta} ${term}`) ?? [];
-      const factOf = ({ position, name, maximumMilli }: ReadyActivityV1): ActivityFactV1 => ({
-        ...{ turma, oferta, trimestre: term, slot: 10 + position },
-        ...{ nome: name, valor: maximumMilli },
-      });
-      const changed: { from: HeldActivityV1; to: ActivityFactV1 }[] = [];
-      /** What the activities are worth together with the least and with all of what changes. */
-      let [least, all] = [0, 0];
-      for (const row of rows) {
-        const next = readyAt(after, term, row.slot);
-        if (row.livre === 1 && !next) {
-          plan.gone.push(row);
-          continue;
-        }
-        const to = row.livre === 1 && next ? factOf(next) : row;
-        if (to.nome !== row.nome || to.valor !== row.valor) changed.push({ from: row, to });
-        least += Math.min(row.valor ?? 0, to.valor ?? 0);
-        all += to.valor ?? 0;
-      }
-      const isOpen = term > (closed[0]?.last ?? 0);
-      const born = after
-        .filter(
-          ({ term: at, position }) =>
-            isOpen && at === term && !readyAt(before, term, 10 + position),
-        )
-        .filter(({ position }) => !rows.some(({ slot }) => slot === 10 + position))
-        .map(factOf);
-      const worth = points.terms[term - 1]!.qualitativeMilli;
-      if (least > worth && (plan.above === null || term < plan.above)) plan.above = term;
-      const fits = all + born.reduce((sum, { valor }) => sum + (valor ?? 0), 0) <= worth;
-      plan.changed.push(
-        ...changed.filter(({ from, to }) => fits || (to.valor ?? 0) <= (from.valor ?? 0)),
+      const ofTerm = (list: readonly ReadyActivityV1[]) =>
+        list
+          .filter((item) => item.term === term)
+          .map(({ position, name, maximumMilli }) => ({
+            turma,
+            oferta,
+            trimestre: term,
+            slot: 10 + position,
+            nome: name,
+            valor: maximumMilli,
+          }));
+      const { isAbove, gone, changed, born } = planTermV1(
+        own.get(`${oferta} ${term}`) ?? [],
+        ofTerm(before),
+        ofTerm(after),
+        {
+          worth: points.terms[term - 1]!.qualitativeMilli,
+          isOpen: term > (closed[0]?.last ?? 0),
+        },
       );
-      if (fits) plan.born.push(...born);
+      if (isAbove) above.push(term);
+      plan.gone.push(...gone);
+      plan.changed.push(...changed);
+      plan.born.push(...born);
     }
-  return plan;
+  return { ...plan, above: above.length ? (Math.min(...above) as TermNumberV1) : null };
 }
 /** SQL: a list of activities ($1). */
 const ACTIVITY_LIST_SQL_V1 = `jsonb_to_recordset($1::text::jsonb)
@@ -182,9 +197,13 @@ async function writeActivitiesV1(
   const recorded = (from: HeldActivityV1 | null, to: ActivityFactV1 | null) => {
     const { turma, oferta, trimestre, slot } = (from ?? to)!;
     return {
-      ...{ classId: turma, offerId: oferta, term: trimestre as TermNumberV1 },
+      classId: turma,
+      offerId: oferta,
+      term: trimestre as TermNumberV1,
       part: from?.id ?? ids.get(`${oferta} ${trimestre} ${slot}`)!,
-      ...{ kind: 'atividade' as const, before: was(from), after: was(to) },
+      kind: 'atividade' as const,
+      before: was(from),
+      after: was(to),
     };
   };
   await recordClassChangesV1(db, actor, [

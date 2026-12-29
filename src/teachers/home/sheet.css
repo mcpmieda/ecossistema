@@ -412,7 +412,7 @@
   box-sizing: border-box;
   padding: 0 6px;
   border-radius: 6px;
-  background: rgb(255 255 255 / 0.16);
+  background: var(--glass);
   color: #fff;
   font: inherit;
   font-weight: 600;

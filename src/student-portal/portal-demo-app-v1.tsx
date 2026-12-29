@@ -37,6 +37,7 @@ const POINTS = {
   T3: { maximum: 40, minimum: 24 },
 };
 
+type Period = 'T1' | 'T2' | 'T3';
 const score = (value: number, maximum: number) => ({
   kind: 'score' as const,
   value,
@@ -44,7 +45,7 @@ const score = (value: number, maximum: number) => ({
   meetsMinimum: value * POINTS.maximum >= maximum * POINTS.minimum,
 });
 /** A trimester's mark, or its recovery's. */
-const termScore = (value: number, period: 'T1' | 'T2' | 'T3') => ({
+const termScore = (value: number, period: Period) => ({
   ...score(value, POINTS[period].maximum),
   minimum: POINTS[period].minimum,
 });
@@ -446,7 +447,7 @@ const showcasePreviewData = (thirdTerm: ThirdTermStateV1) => {
  */
 const half = (value: number) => Math.round(value * 2) / 2;
 // Two assessments (10/10, or 15/15 in the 3º) and participation (10) adding up to the term mark.
-const recoveryTerm = (period: 'T1' | 'T2' | 'T3', final: number) => {
+const recoveryTerm = (period: Period, final: number) => {
   const assessment = half(final * 0.4);
   const maximum = period === 'T3' ? 15 : 10;
   return {
@@ -786,10 +787,7 @@ function geographyFailedV1(
 type DemoPeriodV1 = SelfResponseV1['subjects'][number]['periods'][number];
 
 /** An invented recovery's grade, to match the subject's situation. */
-function demoRecoveryMarkV1(
-  term: 'T1' | 'T2' | 'T3',
-  situation: SubjectSituationV1,
-): DemoPeriodV1['final'] {
+function demoRecoveryMarkV1(term: Period, situation: SubjectSituationV1): DemoPeriodV1['final'] {
   if (situation === 'failed-repeat') return { kind: 'rr' };
   if (situation === 'recovery-pending') return { kind: 'recovery-pending' };
   if (situation === 'failed-no-show' && term === 'T1') return { kind: 'nc' };

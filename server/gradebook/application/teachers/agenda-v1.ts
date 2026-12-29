@@ -18,7 +18,7 @@ type Row = Record<string, unknown>;
 
 /** The BN database answers booleans as 1/0. */
 export const yesV1 = (value: unknown) => value === true || value === 1;
-export const textOrNullV1 = (value: unknown) => (value === null ? null : String(value));
+export const textOrNullV1 = (value: unknown) => (value === null ? null : String(value as string));
 export const shiftOfV1 = (turno: unknown): ShiftV1 => (String(turno).startsWith('M') ? 'M' : 'T');
 export const termOfV1 = (value: unknown) => Number(value) as TermIdV1;
 /** SQL: a student (`v`) who is in the classroom. */

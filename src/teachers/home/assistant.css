@@ -165,7 +165,7 @@
   color: #181d62;
 }
 .ta-send:disabled {
-  background: rgb(255 255 255 / 0.16);
+  background: var(--glass);
   color: rgb(255 255 255 / 0.6);
   cursor: default;
 }

@@ -21,7 +21,11 @@ const termOf = (id: string, term = SCHOOL.terms[0]!) =>
 const TERM = termOf(first.id);
 const [CADERNO, PROVA, SIMULADO] = TERM.parts.map(({ id }) => id) as [string, string, string];
 const student = (number: number, name: string, marks: Student['marks'] = {}): Student => ({
-  ...{ id: `s${number}`, number, name, sex: 'F', absences: 0 },
+  id: `s${number}`,
+  number,
+  name,
+  sex: 'F',
+  absences: 0,
   marks,
 });
 const people = [
@@ -171,9 +175,16 @@ describe('what the robot has to tell', () => {
   const grades = Object.fromEntries(SCHOOL.classes.map(({ id, students }) => [id, students]));
   const tell = (page: string, now = NOW, term = SCHOOL.terms[0]!) =>
     tipsFor({
-      ...{ now, page, group: first, grades, termOf: (id) => termOf(id, term) },
-      ...{ onClassroom: nothing, onGrades: nothing, onStudent: nothing },
-      ...{ onWeek: nothing, onAlmost: nothing },
+      now,
+      page,
+      group: first,
+      grades,
+      termOf: (id) => termOf(id, term),
+      onClassroom: nothing,
+      onGrades: nothing,
+      onStudent: nothing,
+      onWeek: nothing,
+      onAlmost: nothing,
     }).map(({ id }) => id.split(' ')[0]);
 
   it('starts with the lesson of now', () => {

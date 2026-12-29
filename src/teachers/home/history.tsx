@@ -213,12 +213,12 @@ function Done({ line, ...shared }: Shared & Readonly<{ line: Line }>) {
   const { id, at } = line;
   if (line.kind === 'other') {
     const { change, title, details } = line;
-    const Symbol = AREAS[change.kind];
+    const Icon = AREAS[change.kind];
     return (
       <li>
         <Stop
           {...{ at, title, details }}
-          picture={<Symbol size={15} aria-hidden="true" />}
+          picture={<Icon size={15} aria-hidden="true" />}
           back={<Back {...shared} id={id} undo={undoOf(change, here, history)} about={title} />}
         />
       </li>
@@ -442,9 +442,7 @@ export function HistoryDrawer({
                 {problem}
               </p>
             ) : null}
-            {found === undefined ? (
-              <p className="tl-wait" role="status" aria-label="Lendo" />
-            ) : null}
+            {found === undefined ? <output className="tl-wait" aria-label="Lendo" /> : null}
             {found === null ? (
               <div className="tl-empty">
                 <p>Sem conexão: não deu para ler o histórico.</p>

@@ -159,9 +159,9 @@ export function blocksOf(history: ClassHistoryV1, term: ClassTerm): Block[] {
   for (const change of all) {
     const { id, at, by } = change;
     const day = dayOf(at);
-    let block = blocks.find((one) => one.day === day && one.by.name === by.name);
-    if (!block) blocks.push((block = { id, day, by, lines: [] }));
-    const { lines } = block;
+    const block = blocks.find((one) => one.day === day && one.by.name === by.name);
+    const lines = block?.lines ?? [];
+    if (!block) blocks.push({ id, day, by, lines });
     if (!isMark(change)) {
       lines.push({ id, at, kind: 'other', change, ...toldOf(change, term) });
       continue;
@@ -177,7 +177,10 @@ export function blocksOf(history: ClassHistoryV1, term: ClassTerm): Block[] {
     if (same?.kind === 'first') lines[together] = { ...same, changes: [...same.changes, change] };
     else if (same?.kind === 'mark')
       lines[together] = {
-        ...{ id: same.id, at: same.at, kind: 'first', partName },
+        id: same.id,
+        at: same.at,
+        kind: 'first',
+        partName,
         changes: [same.change, change],
       };
     else lines.push({ id, at, kind: 'mark', change });

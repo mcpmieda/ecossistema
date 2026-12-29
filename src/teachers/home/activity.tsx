@@ -304,12 +304,12 @@ export function ActivityDialog({
       </TextField>
       <div className="ac-worth">
         <Worth label="Vale" value={worth} isWrong={over} onChange={setWorth} />
-        <div className="ac-balance" data-over={over} role="status">
-          <p>
+        <div className="ac-balance" data-over={over}>
+          <output>
             {over ? 'Passou. ' : null}
             <strong>{POINTS.format(over ? free : left)}</strong>
             {over ? ' é o máximo agora' : ' para distribuir'}
-          </p>
+          </output>
           <div aria-hidden="true">
             {others.map(({ id, name: other, max: points }) => (
               <i
@@ -337,9 +337,9 @@ export function ActivityDialog({
           value={to ?? null}
           onChange={setTo}
         />
-        <p data-problem={period.problem !== undefined} role="status">
+        <output data-problem={period.problem !== undefined}>
           {period.problem ?? period.text ?? 'Um dia só já basta.'}
-        </p>
+        </output>
       </div>
     </PartsWindow>
   );
@@ -402,7 +402,7 @@ export function AssessmentsDialog(window: WindowOf) {
             onChange={(text) => type(at as 0 | 1, text)}
           />
         ))}
-        <div className="ac-balance" data-over={passed !== undefined} role="status">
+        <div className="ac-balance" data-over={passed !== undefined}>
           <div aria-hidden="true">
             <i
               data-this="true"
@@ -410,11 +410,11 @@ export function AssessmentsDialog(window: WindowOf) {
             />
             <i style={{ '--share': `${((worth[1] ?? 0) / whole) * 100}%` } as CSSProperties} />
           </div>
-          <p>
+          <output>
             {passed
               ? `Já há nota ${pointsText(highestIn(students, passed))} em ${passed.name}.`
               : `As duas valem ${pointsText(whole)} juntas.`}
-          </p>
+          </output>
         </div>
       </div>
     </PartsWindow>

@@ -95,7 +95,8 @@ export async function saveSecondAssessmentV1(
   const { terms } = await portalYearV1(tx, year);
   if (terms[term - 1]!.state === 'ahead') return false;
   const asked = marks.map(({ part, student, to }) => ({
-    ...{ part, student },
+    part,
+    student,
     points: typeof to === 'number' ? Math.round(to * 1000) : 0,
   }));
   const [fit] = await tx.query<Row>(
