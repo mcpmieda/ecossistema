@@ -52,8 +52,8 @@ export async function installAdminReadFixtureV2(
 ) {
   await installSchoolSchemaV1(database);
   await database.exec(`
-    INSERT INTO gradebook.ano_letivo(ano,minimo_aprovacao,max_componentes_conselho)
-      VALUES (2026,60000,2),(2025,60000,2);
+    INSERT INTO gradebook.ano_letivo(ano,notas_no_site,minimo_aprovacao,max_componentes_conselho)
+      VALUES (2026,false,60000,2),(2025,false,60000,2);
     INSERT INTO gradebook.turma(id,ano,codigo,nome,etapa,turno)
       SELECT 746000+n,2026,'R746-'||lpad(n::text,3,'0'),'SYNTHETIC READ CLASS '||n,6,'TESTE' FROM generate_series(1,106) n;
     INSERT INTO gradebook.turma(id,ano,codigo,nome,etapa,turno) VALUES(745999,2025,'OTHER YEAR','SYNTHETIC OTHER YEAR',6,'TESTE');

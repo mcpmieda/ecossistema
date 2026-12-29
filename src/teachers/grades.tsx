@@ -1,6 +1,6 @@
 import { Button } from '@heroui/react';
 import { ArrowLeft, ArrowRight, Delete, LayoutList } from 'lucide-react';
-import { useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 import { flushSync } from 'react-dom';
 import {
   isMissing,
@@ -39,6 +39,18 @@ const read = (text: string, max: number): Mark | undefined => {
   return value <= max ? value : undefined;
 };
 
+/** What is being typed, the grade that was there and the one it gives now. What is not a grade never
+ * leaves a piece of itself behind, the 2 of a 20 where the most is 8,5: until it is one, the grade from
+ * before stays. */
+type Draft = { text: string; before: Mark; now: Mark };
+const typedAs = (text: string, before: Mark, max: number): Draft => {
+  const value = read(text, max);
+  return { text, before, now: value === undefined ? before : value };
+};
+/** With another grade in its place, one that came from somewhere else, nothing is being typed any more:
+ * what is seen is always what is there. */
+const stillTyped = (draft: Draft | null, mark: Mark) => (draft?.now === mark ? draft : null);
+
 /** A grade as the school writes it (6,0) and, while it is typed, as it is typed (6): there is no comma
  * nor zero to erase, and the first key takes the place of what was there. Enter and the arrows go to
  * the next field of the same column (`data-mark-column`), when the page has more than one. */
@@ -61,8 +73,14 @@ export function MarkField({
   onMark: SetOne;
 }>) {
   const max = worth ?? 0;
-  const [draft, setDraft] = useState<string | null>(null);
-  const invalid = draft !== null && read(draft, max) === undefined;
+  const [last, setDraft] = useState<Draft | null>(null);
+  const draft = stillTyped(last, mark);
+  const invalid = draft !== null && read(draft.text, max) === undefined;
+  const write = (text: string) => {
+    const next = typedAs(text, draft ? draft.before : mark, max);
+    setDraft(next);
+    onMark(student.id, next.now);
+  };
   const move = (event: KeyboardEvent<HTMLInputElement>) => {
     const step = STEPS[event.key];
     if (!step) return;
@@ -85,24 +103,24 @@ export function MarkField({
         aria-invalid={invalid}
         data-state={mark === 'NF' && absent ? 'typed' : stateOf(mark)}
         title={worth === null ? 'Diga antes quanto a atividade vale' : undefined}
-        value={draft ?? written(mark, absent)}
+        value={draft?.text ?? written(mark, absent)}
         onFocus={(event) => {
           const input = event.currentTarget;
           if (typeof mark === 'number' && draft === null && !input.readOnly)
-            flushSync(() => setDraft(typedText(mark)));
+            flushSync(() => setDraft({ text: typedText(mark), before: mark, now: mark }));
           input.select();
         }}
         onKeyDown={move}
-        onChange={(event) => {
-          if (/n/iu.test(event.target.value)) {
+        onChange={({ target: { value } }) => {
+          const text = withComma(value.replace('.', ',').replace(/[^\d,]/gu, ''), max);
+          if (mark === 'NF' && draft === null) {
+            // Over the word, a digit takes its place and erasing a letter erases it whole.
+            const isErased = !value || value.length === written(mark, absent).length - 1;
+            if (text || isErased) write(text);
+          } else if (/n/iu.test(value)) {
             setDraft(null);
             onMark(student.id, 'NF');
-            return;
-          }
-          const text = withComma(event.target.value.replace('.', ',').replace(/[^\d,]/gu, ''), max);
-          setDraft(text);
-          const value = read(text, max);
-          if (value !== undefined) onMark(student.id, value);
+          } else write(text);
         }}
         onBlur={() => !invalid && setDraft(null)}
       />
@@ -117,7 +135,9 @@ export function MarkField({
 
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', ',', '0', 'apagar'] as const;
 
-/** On the phone one student at a time, with a keypad under the thumb. */
+/** On the phone one student at a time, with a keypad under the thumb. The assessment is the one the
+ * teacher chose and the student is known by who they are, not by their place in the class: neither
+ * changes but by the teacher's own hand. */
 export function GradesPhone({
   students,
   term,
@@ -136,44 +156,32 @@ export function GradesPhone({
   onMark: SetOne;
   onBack: () => void;
 }>) {
-  const max = part.max ?? 0;
-  const chosen = part.id;
-  const [listing, setListing] = useState(false);
-  const firstOpen = () =>
-    Math.max(
-      0,
-      students.findIndex((student) => isMissing(student, part)),
-    );
-  const [at, setAt] = useState(firstOpen);
-  const [draft, setDraft] = useState<string | null>(null);
+  const { id: chosen, max } = part;
+  const [who, setWho] = useState(
+    () => (students.find((student) => isMissing(student, part)) ?? students[0])?.id,
+  );
+  const [last, setDraft] = useState<Draft | null>(null);
+  const [isListing, setListing] = useState(false);
   const card = useRef<HTMLDivElement>(null);
 
-  const student = students[at]!;
-  const mark = markOf(student, chosen);
-  const text = draft ?? written(mark);
+  const at = students.findIndex(({ id }) => id === who);
+  const student = students[at];
+  const draft = student ? stillTyped(last, markOf(student, chosen)) : null;
   const typed = students.filter((item) => !isMissing(item, part)).length;
-  const invalid = draft !== null && read(draft, max) === undefined;
+  const isInvalid = draft !== null && max !== null && read(draft.text, max) === undefined;
+  // Whoever was here left the class meanwhile: the teacher says who is next.
+  const listing = isListing || !student;
 
-  const move = (to: number) => {
-    if (!students[to]) return;
+  const goTo = (to: number) => {
+    const next = students[to];
+    if (!next) return;
     setDraft(null);
-    setAt(to);
+    setWho(next.id);
     if (!matchMedia('(prefers-reduced-motion: reduce)').matches)
       card.current?.animate(
         [{ transform: `translateX(${to > at ? 40 : -40}px)`, opacity: 0 }, {}],
         { duration: 260, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' },
       );
-  };
-  const press = (key: (typeof KEYS)[number]) => {
-    const kept = typeof mark === 'number' ? typedText(mark) : '';
-    // A digit takes the place of the grade that was there; the comma goes on with it.
-    const before = draft ?? (/\d/u.test(key) ? '' : kept);
-    let next = withComma(`${before}${key}`.slice(0, 5), max);
-    if (key === 'apagar') next = before.slice(0, -1);
-    else if (key === ',' && (before.includes(',') || !before)) next = before;
-    setDraft(next);
-    const value = read(next, max);
-    if (value !== undefined) onMark(student.id, value);
   };
 
   return (
@@ -194,13 +202,14 @@ export function GradesPhone({
           variant={listing ? 'primary' : 'ghost'}
           aria-label="Ver a lista"
           aria-pressed={listing}
+          isDisabled={isInvalid || !student}
           onPress={() => setListing(!listing)}
         >
           <LayoutList size={20} />
         </Button>
       </header>
       <p className="tp-one__progress">
-        <i style={{ '--share': typed / students.length } as object} />
+        <i style={{ '--share': typed / Math.max(1, students.length) } as object} />
         <span>
           {typed} de {students.length} lançadas
         </span>
@@ -214,7 +223,7 @@ export function GradesPhone({
               <button
                 type="button"
                 onClick={() => {
-                  move(index);
+                  goTo(index);
                   setListing(false);
                 }}
               >
@@ -228,64 +237,118 @@ export function GradesPhone({
           ))}
         </ul>
       ) : (
-        <>
-          <div className="tp-one__card" ref={card}>
-            <header>
-              <Face student={student} size="lg" />
-              <div>
-                <h1>{student.name}</h1>
-                <p>Número {student.number}</p>
-              </div>
-            </header>
-            <div>
-              <output data-empty={!text} data-invalid={invalid} data-word={text === 'Não fez'}>
-                {text}
-              </output>
-              <small>
-                {invalid ? 'Passou do máximo: ' : 'Vale '}
-                {pointsText(max)}
-              </small>
-            </div>
-          </div>
-          <div className="tp-one__keys">
-            {KEYS.map((key) => (
-              <button
-                key={key}
-                type="button"
-                aria-label={key === 'apagar' ? 'Apagar' : key}
-                onClick={() => press(key)}
-              >
-                {key === 'apagar' ? <Delete size={24} /> : key}
-              </button>
-            ))}
-          </div>
-          <footer>
-            <Button
-              size="lg"
-              variant="secondary"
-              aria-label="Aluno anterior"
-              isIconOnly
-              isDisabled={at === 0}
-              onPress={() => move(at - 1)}
-            >
-              <ArrowLeft size={20} />
-            </Button>
-            <Button
-              size="lg"
-              variant="secondary"
-              onPress={() => {
-                setDraft(null);
-                onMark(student.id, 'NF');
-              }}
-            >
-              Não fez
-            </Button>
-            <Button size="lg" isDisabled={at === students.length - 1} onPress={() => move(at + 1)}>
-              Próximo <ArrowRight size={20} aria-hidden="true" />
-            </Button>
-          </footer>
-        </>
+        <Keypad
+          card={card}
+          student={student}
+          mark={markOf(student, chosen)}
+          max={max}
+          draft={draft}
+          isInvalid={isInvalid}
+          onDraft={setDraft}
+          onMark={onMark}
+        >
+          <Button
+            size="lg"
+            variant="secondary"
+            aria-label="Aluno anterior"
+            isIconOnly
+            isDisabled={at === 0 || isInvalid}
+            onPress={() => goTo(at - 1)}
+          >
+            <ArrowLeft size={20} />
+          </Button>
+          <Button
+            size="lg"
+            variant="secondary"
+            isDisabled={max === null}
+            onPress={() => {
+              setDraft(null);
+              onMark(student.id, 'NF');
+            }}
+          >
+            Não fez
+          </Button>
+          <Button
+            size="lg"
+            isDisabled={at === students.length - 1 || isInvalid}
+            onPress={() => goTo(at + 1)}
+          >
+            Próximo <ArrowRight size={20} aria-hidden="true" />
+          </Button>
+        </Keypad>
       )}
     </div>
+  );
+}
+
+/** One student and the keys. What is pressed is of whoever is on the card. */
+function Keypad({
+  card,
+  student,
+  mark,
+  max,
+  draft,
+  isInvalid,
+  onDraft,
+  onMark,
+  children,
+}: Readonly<{
+  card: RefObject<HTMLDivElement | null>;
+  student: Student;
+  mark: Mark;
+  max: number | null;
+  draft: Draft | null;
+  isInvalid: boolean;
+  onDraft: (draft: Draft) => void;
+  onMark: SetOne;
+  children: ReactNode;
+}>) {
+  const text = draft?.text ?? written(mark);
+  const press = (key: (typeof KEYS)[number]) => {
+    if (max === null) return;
+    const kept = typeof mark === 'number' ? typedText(mark) : '';
+    // A digit takes the place of the grade that was there; the comma goes on with it.
+    const now = draft?.text ?? (/\d/u.test(key) ? '' : kept);
+    let next = withComma(`${now}${key}`.slice(0, 5), max);
+    if (key === 'apagar') next = now.slice(0, -1);
+    else if (key === ',' && (now.includes(',') || !now)) next = now;
+    const typed = typedAs(next, draft ? draft.before : mark, max);
+    onDraft(typed);
+    onMark(student.id, typed.now);
+  };
+  let worth = 'Diga antes, na tabela, quanto a atividade vale';
+  if (max !== null) worth = `${isInvalid ? 'Passou do máximo: ' : 'Vale '}${pointsText(max)}`;
+  return (
+    <>
+      <div className="tp-one__card" ref={card}>
+        <header>
+          <Face student={student} size="lg" />
+          <div>
+            <h1>{student.name}</h1>
+            <p>Número {student.number}</p>
+          </div>
+        </header>
+        <div>
+          <output data-empty={!text} data-invalid={isInvalid} data-word={text === 'Não fez'}>
+            {text}
+          </output>
+          <small role={isInvalid ? 'alert' : undefined}>{worth}</small>
+        </div>
+      </div>
+      <div className="tp-one__keys">
+        {KEYS.map((key) => (
+          <button
+            key={key}
+            type="button"
+            aria-label={key === 'apagar' ? 'Apagar' : key}
+            disabled={max === null}
+            onClick={() => press(key)}
+          >
+            {key === 'apagar' ? <Delete size={24} /> : key}
+          </button>
+        ))}
+      </div>
+      <footer>{children}</footer>
+    </>
   );
 }

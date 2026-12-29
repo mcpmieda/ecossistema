@@ -1,10 +1,15 @@
 import { validateEnv, type RuntimeEnv } from '../../../server/env';
+import { envAtV1 } from '../../../server/http/teachers-address-v1';
 import { servePhotoRuntimeV1 } from '../../../server/student-photos/http/runtime-v1';
 import { runtimePhotoCodecV1 } from '../../../server/student-photos/runtime-codec-v1';
 
 export const onRequest: PagesFunction<RuntimeEnv> = async ({ request, env }) => {
   try {
-    return await servePhotoRuntimeV1(request, validateEnv(env), runtimePhotoCodecV1);
+    return await servePhotoRuntimeV1(
+      request,
+      envAtV1(validateEnv(env), request),
+      runtimePhotoCodecV1,
+    );
   } catch (error) {
     console.error(
       JSON.stringify({

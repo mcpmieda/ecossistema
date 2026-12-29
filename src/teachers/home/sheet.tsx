@@ -335,9 +335,11 @@ export function Sheet({
     ...(filter === 'todos' ? gone.map(lineOf) : []),
   ];
   const moved = [...students.filter(({ move }) => move), ...gone];
-  const halved = !phone && students.length > ONE_COLUMN && columns.length <= HALF_COLUMNS;
+  // Counting the parallel test before anybody needs it: a field never changes tables as it is typed in.
+  const most = term.parts.length + (term.parallel ? 1 : 0);
+  const halved = !phone && students.length > ONE_COLUMN && most <= HALF_COLUMNS;
   const split = halved ? Math.ceil(lines.length / 2) : lines.length;
-  const halves = [lines.slice(0, split), lines.slice(split)].filter((half) => half.length);
+  const halves = { left: lines.slice(0, split), right: lines.slice(split) };
   return (
     <section
       className="ts-sheet"
@@ -417,23 +419,25 @@ export function Sheet({
         ) : null}
       </header>
       <div className="ts-halves" key={filter}>
-        {halves.map((half) => (
-          <Half
-            key={half[0]!.student.id}
-            lines={half}
-            students={students}
-            term={term}
-            columns={columns}
-            locked={locked}
-            shown={shown}
-            phone={phone}
-            onSetMark={onSetMark}
-            onStudent={onStudent}
-            onMark={onMark}
-            onPart={onPart}
-          />
-        ))}
-        {halves.length ? null : <p>Ninguém aqui. Tudo em dia.</p>}
+        {Object.entries(halves).map(([side, half]) =>
+          half.length ? (
+            <Half
+              key={side}
+              lines={half}
+              students={students}
+              term={term}
+              columns={columns}
+              locked={locked}
+              shown={shown}
+              phone={phone}
+              onSetMark={onSetMark}
+              onStudent={onStudent}
+              onMark={onMark}
+              onPart={onPart}
+            />
+          ) : null,
+        )}
+        {lines.length ? null : <p>Ninguém aqui. Tudo em dia.</p>}
       </div>
       {moved.length ? (
         <ul className="ts-moved" aria-label="Trocas de turma">

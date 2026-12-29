@@ -1,7 +1,5 @@
 import {
   isMissing,
-  markOf,
-  pointsText,
   SCHOOL,
   type ClassTerm,
   type Mark,
@@ -11,66 +9,91 @@ import {
 } from '../school';
 import { subjectName } from '../subjects';
 import { RESOURCES } from './bookings';
-import { partToType, passingShare, standingOf, type Lens } from './standing';
+import type { Lens } from './standing';
 
 export type Page = 'hoje' | 'sala' | 'mapa' | 'notas' | 'semana';
 /** What was understood of a request, before the page checks it against the class. */
 export type Reading = {
   page: Page | null;
   lens: Lens | null;
-  /** The id of the assessment it is about. */
-  part: string | null;
   marks: { number: number; value: Mark }[];
-  /** A name that is of more than one student, and the grade waiting for one of them. */
-  doubt: { numbers: number[]; value?: Mark } | null;
-  file: number | null;
+  /** The names that are of more than one student, and the grade waiting for one of them. */
+  doubts: { numbers: number[]; value: Mark }[];
   found: { number: number; text: string }[];
   /** A projector or the video room asked for a lesson, on a day or on the next one there is. */
   booking: { wish: string; weekday: number | null } | null;
   line: string;
+  /** What was said and is not understood. Then nothing of the request is taken: half of it could be the
+   * grade of somebody else. */
+  unread: string | null;
 };
 export const NOTHING: Reading = {
   page: null,
   lens: null,
-  part: null,
   marks: [],
-  doubt: null,
-  file: null,
+  doubts: [],
   found: [],
   booking: null,
   line: '',
+  unread: null,
 };
 
-const PAGES: readonly Page[] = ['hoje', 'sala', 'mapa', 'notas', 'semana'];
-const LENSES: readonly Lens[] = ['todos', 'ajuda', 'falta', 'regua'];
-const oneOf = <T extends string>(all: readonly T[], value: unknown): T | null =>
-  all.find((item) => item === value) ?? null;
-
+/** Letter by letter the same size as the text, so what is found in one is in the same place in the
+ * other. */
 export const plain = (text: string) =>
   text
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/gu, '')
     .toLowerCase();
+const isEdge = (letter = ' ') => !/[a-z\d]/u.test(letter);
+/** The text without some words of it, everywhere they are whole, and with as many blanks in their
+ * place; null when they are not there. */
+function without(text: string, words: string): string | null {
+  const said = plain(words);
+  let rest = text;
+  for (let at = plain(text).indexOf(said); at >= 0; at = plain(text).indexOf(said, at + 1))
+    if (isEdge(plain(text)[at - 1]) && isEdge(plain(text)[at + said.length]))
+      rest = rest.slice(0, at) + ' '.repeat(said.length) + rest.slice(at + said.length);
+  return rest === text ? null : rest;
+}
 
-/** The class a request is about: the one it names, of the subject it names, or the open one. */
-export function classIn(text: string, open: SchoolClass): SchoolClass {
-  // "do 6 a 9" is about students: apart from the number, only a capital letter is a class.
-  const said = /\b([6-9])[ºo°]?([a-d])\b/iu.exec(text) ?? /\b([6-9])[ºo°]?\s([A-D])\b/u.exec(text);
-  const label = said ? `${said[1]}${said[2]!.toUpperCase()}` : open.label;
-  const wanted = plain(text);
-  const subject =
-    SCHOOL.classes.find((group) => wanted.includes(plain(subjectName(group.subject))))?.subject ??
-    open.subject;
-  return (
-    SCHOOL.classes.find((group) => group.label === label && group.subject === subject) ??
-    SCHOOL.classes.find((group) => group.label === label) ??
-    open
-  );
+const YEARS: Record<string, string> = { sexto: '6', setimo: '7', oitavo: '8', nono: '9' };
+/** "6a", "turma 6º A", "6º ano A", "sexto A". Apart from the number only a capital letter is a class:
+ * "do 6 a 9" is about students. */
+const CLASS_SAID = [
+  /\b(?:turma\s)?([6-9])[ºo°]?([a-h])\b/iu,
+  /\b(?:[Tt]urma\s)?([6-9])[ºo°]?\s(?:ano\s)?([A-H])\b/u,
+  /\b(?:[Tt]urma\s)?([Ss]exto|[Ss][ée]timo|[Oo]itavo|[Nn]ono)\s(?:ano\s)?([A-H])\b/u,
+];
+/** The class a request is about, and the request without it: the one it names, of the subject it names,
+ * or the open one. None when it names one that is not of this teacher. */
+export function classIn(
+  text: string,
+  open: SchoolClass,
+): { group: SchoolClass | undefined; label: string; rest: string } {
+  const said = CLASS_SAID.map((words) => words.exec(text)).find((found) => found !== null);
+  let [label, rest] = [open.label, text];
+  if (said) {
+    const [{ length }, year, letter] = said as unknown as [string, string, string];
+    label = `${YEARS[plain(year)] ?? year}${letter.toUpperCase()}`;
+    rest = text.slice(0, said.index) + ' '.repeat(length) + text.slice(said.index + length);
+  }
+  const subjects = [...new Set(SCHOOL.classes.map(({ subject }) => subject))];
+  const subject = subjects.find((id) => without(rest, subjectName(id)) !== null);
+  if (subject) rest = without(rest, subjectName(subject))!;
+  const ofLabel = SCHOOL.classes.filter((group) => group.label === label);
+  return {
+    group: subject
+      ? ofLabel.find((group) => group.subject === subject)
+      : (ofLabel.find((group) => group.subject === open.subject) ?? ofLabel[0]),
+    label: subject ? `${label} de ${subjectName(subject)}` : label,
+    rest,
+  };
 }
 
 const LINKS = new Set(['da', 'das', 'de', 'do', 'dos', 'e']);
-/** The request with each student's name changed for the number in the call ("#4"), so no name leaves
- * the school; a name of more than one student becomes all of them ("#1|#2"). */
+/** The request with each student's name changed for the number in the call ("#4"); a name of more than
+ * one student becomes all of them ("#1|#2"). */
 export function withoutNames(text: string, students: readonly Student[]): string {
   const people = students.map(({ number, name }) => ({
     number,
@@ -103,142 +126,45 @@ export function withoutNames(text: string, students: readonly Student[]): string
   return result + text.slice(done);
 }
 
-/** The assessment a request names: by its own name or, without it, by what teachers call each kind. */
+/** What teachers call each kind of assessment. */
 const KIND_WORDS = [
-  [/simulado|segunda avaliacao|avaliacao 2|2a avaliacao/u, 'segunda'],
-  [/paralela/u, 'paralela'],
-  [/prova|teste|avaliacao/u, 'primeira'],
+  ['segunda avaliação', 'segunda'],
+  ['avaliação 2', 'segunda'],
+  ['2ª avaliação', 'segunda'],
+  ['2a avaliação', 'segunda'],
+  ['simulado', 'segunda'],
+  ['paralela', 'paralela'],
+  ['primeira avaliação', 'primeira'],
+  ['avaliação 1', 'primeira'],
+  ['1ª avaliação', 'primeira'],
+  ['1a avaliação', 'primeira'],
+  ['prova', 'primeira'],
+  ['teste', 'primeira'],
+  ['avaliação', 'primeira'],
 ] as const;
-export function partIn(text: string, { parts, parallel }: ClassTerm): Part | undefined {
-  const wanted = plain(text);
+/** The assessment a request names, and the request without it: by its own name or, without it, by what
+ * teachers call its kind. */
+export function partIn(
+  text: string,
+  { parts, parallel }: ClassTerm,
+): { part: Part; rest: string } | undefined {
   const all = parallel ? [...parts, parallel] : parts;
   // The longest name first: "Mapa mudo" before "Mapa".
-  const named = all
-    .filter(({ name }) => wanted.includes(plain(name)))
-    .sort((a, b) => b.name.length - a.name.length)[0];
-  if (named) return named;
-  const kind = KIND_WORDS.find(([words]) => words.test(wanted))?.[1];
-  if (kind) return all.find((part) => part.kind === kind);
-  const activities = parts.filter((part) => part.kind === 'atividade');
-  return /atividade/u.test(wanted) && activities.length === 1 ? activities[0] : undefined;
-}
-
-const dash = (mark: Mark) => mark ?? '-';
-const situationOf = (student: Student, term: ClassTerm) =>
-  ({
-    none: 'sem nota',
-    below: `abaixo de ${Math.round(passingShare(term))}%`,
-    passing: `${Math.round(passingShare(term))}% ou mais`,
-  })[standingOf(student, term).level];
-
-/** Everything Claude gets: what to answer with, how the class is, by number, and the request. */
-export function instructions({
-  request,
-  group,
-  students,
-  term,
-  part,
-  page,
-  waiting,
-}: {
-  request: string;
-  group: SchoolClass;
-  students: readonly Student[];
-  term: ClassTerm;
-  part: Part | undefined;
-  page: string;
-  /** Grades said before and not saved yet. */
-  waiting: string;
-}): string {
-  const { parts } = term;
-  const least = `${Math.round(passingShare(term))}%`;
-  const [resources, any] = [
-    RESOURCES.map(({ id, name }) => `"${id}" (${name})`).join(', '),
-    'projetor',
-  ];
-  return `Você é o assistente do Portal do Professor de uma escola. O professor escreve ou dita um pedido e você responde só com um JSON. O portal mostra na tela o que você entendeu, o professor confere e só ele grava.
-
-FORMATO, com os campos nesta ordem e nada fora do JSON:
-{"tela":null,"ver":null,"avaliacao":"${part?.id ?? ''}","notas":[],"duvida":null,"ficha":null,"destacar":[],"reserva":null,"fala":""}
-
-tela: a página que ele pediu para abrir: "hoje", "sala", "mapa", "notas" ou "semana". Senão, null.
-ver: "ajuda" se ele quer ver quem precisa de ajuda ou está abaixo de ${least}; "falta" se quer ver quem está sem nota; "regua" se quer a turma na régua dos pontos; "todos" se quer ver a turma toda. Senão, null.
-avaliacao: o código da avaliação do pedido, desta lista: ${parts.map(({ id, name, kind }) => `"${id}" (${name}${kind === 'primeira' ? ', que ele também chama de prova ou teste' : ''})`).join(', ')}. Se ele não disser, a escolhida.
-notas: as notas que ele deu, uma por aluno, em ordem de número: {"n":4,"v":7.5}. Em "v" vai o número com ponto, "NF" se o aluno faltou ou não fez, ou null se é para apagar. Copie a nota como foi dita, mesmo acima do máximo, porque o portal avisa. Nunca invente, arredonde ou calcule uma nota. "O resto" e "os outros" são os alunos que ele não citou e que ainda estão sem nota nessa avaliação; se ninguém está sem nota, são todos os que ele não citou. "Todos" é a turma inteira, menos quem ele citou.
-duvida: quando um nome serve para mais de um aluno ("#1|#2"): {"alunos":[1,2],"v":8}, sem "v" se ele não deu nota. Esses alunos não vão em notas.
-ficha: o número do aluno, quando ele pergunta de um aluno só, sem dar nota. Senão, null.
-destacar: quando ele pergunta quais alunos têm alguma coisa que não está em "ver", todos os que respondem à pergunta, conferidos um por um na lista: {"n":7,"t":"4 faltas"}. Em "t" vai o dado que responde, com até 10 letras.
-reserva: quando ele pede para reservar ou agendar um projetor ou a sala de vídeo: {"o":"projetor","dia":4}. Em "o" vai "${any}" (qualquer um livre) ou um destes: ${resources}. Em "dia", o dia da semana que ele disse, de 1 (segunda) a 5 (sexta), ou null. Hoje é ${SCHOOL.today.weekday}. O portal acha a aula e o horário. Senão, null.
-fala: uma frase simples de até 90 letras com a resposta ou o que você entendeu. Não diga que gravou. Se não der para atender, diga o que o portal faz.
-
-No pedido, "#5" é o aluno de número 5 e "#1|#2" é um nome de mais de um aluno.
-
-AGORA
-Turma: ${group.label}, ${subjectName(group.subject)}, ${students.length} alunos. Página aberta: ${page}. Avaliação escolhida: ${part?.id ?? 'nenhuma'}.
-Máximo: ${parts.map(({ id, max }) => `${id} ${max ?? 'sem valor'}`).join(', ')}. Para passar no trimestre: ${pointsText(term.min)} de ${pointsText(term.max)} pontos.
-Notas ditas antes e ainda não gravadas: ${waiting || 'nenhuma'}.
-
-ALUNOS (número: ${parts.map(({ id }) => id).join(', ')}; faltas no mês; situação)
-${students
-  .map(
-    (student) =>
-      `${student.number}: ${parts.map(({ id }) => dash(markOf(student, id))).join(', ')}; ${student.absences ?? '-'}; ${situationOf(student, term)}`,
-  )
-  .join('\n')}
-
-PEDIDO DO PROFESSOR
-${request}`;
-}
-
-const MARK = /\{\s*"n"\s*:\s*(\d+)\s*,\s*"v"\s*:\s*(null|"NF"|\d+(?:\.\d+)?)\s*\}/gu;
-/** The grades already written in an answer that is still coming. */
-export const marksSoFar = (answer: string): Reading['marks'] =>
-  [...answer.matchAll(MARK)].map(([, number, value]) => ({
-    number: Number(number),
-    value: JSON.parse(value!) as Mark,
-  }));
-
-const isMark = (value: unknown): value is Mark =>
-  value === null || value === 'NF' || (typeof value === 'number' && value >= 0);
-const list = (value: unknown): Record<string, unknown>[] => (Array.isArray(value) ? value : []);
-
-const WISHES = ['projetor', 'sala', ...RESOURCES.map(({ id }) => id)];
-function bookingIn(said: { o?: unknown; dia?: unknown } | null): Reading['booking'] {
-  const wish = oneOf(WISHES, said?.o);
-  const day = said?.dia;
-  if (!wish) return null;
-  return { wish, weekday: typeof day === 'number' && day >= 1 && day <= 5 ? day : null };
-}
-
-/** The whole answer, field by field; null when it is not one. */
-export function read(answer: string): Reading | null {
-  let data: Record<string, unknown>;
-  try {
-    data = JSON.parse(answer.slice(answer.indexOf('{'), answer.lastIndexOf('}') + 1));
-  } catch {
-    return null;
+  const byName = [...all].sort((a, b) => b.name.length - a.name.length);
+  for (const part of byName) {
+    const rest = without(text, part.name);
+    if (rest !== null) return { part, rest };
   }
-  const doubt = data.duvida as { alunos?: unknown; v?: unknown } | null;
-  const numbers = list(doubt?.alunos).map(Number);
-  return {
-    page: oneOf(PAGES, data.tela),
-    lens: oneOf(LENSES, data.ver),
-    part: typeof data.avaliacao === 'string' ? data.avaliacao || null : null,
-    marks: list(data.notas).flatMap(({ n, v }) =>
-      isMark(v) ? [{ number: Number(n), value: v }] : [],
-    ),
-    doubt: numbers.length ? { numbers, ...(isMark(doubt!.v) ? { value: doubt!.v } : {}) } : null,
-    file: typeof data.ficha === 'number' ? data.ficha : null,
-    found: list(data.destacar).map(({ n, t }) => ({
-      number: Number(n),
-      text: String(t ?? '').slice(0, 12),
-    })),
-    booking: bookingIn(data.reserva as { o?: unknown; dia?: unknown } | null),
-    line: String(data.fala ?? '').slice(0, 160),
-  };
+  for (const [words, kind] of KIND_WORDS) {
+    const rest = without(text, words);
+    const part = all.find((item) => item.kind === kind);
+    if (rest !== null) return part && { part, rest };
+  }
+  const activities = parts.filter(({ kind }) => kind === 'atividade');
+  const rest = without(text, 'atividade');
+  return rest !== null && activities.length === 1 ? { part: activities[0]!, rest } : undefined;
 }
 
-const decimalOf = (text: string) => Number(text.replace(',', '.'));
 const DAY_WORDS = ['domingo', 'segunda', 'terca', 'quarta', 'quinta', 'sexta', 'sabado'];
 /** "Reserve o projetor 2 para quinta": what is wanted and the day, when one is said. */
 function wished(text: string): Reading['booking'] {
@@ -254,44 +180,188 @@ function wished(text: string): Reading['booking'] {
   if (/\bhoje\b/u.test(text)) weekday = SCHOOL.today.weekday;
   return { wish, weekday };
 }
-/** Without Claude, only the plainest requests: the demonstration still works. */
-export function guess(
+
+const NUMBERS: Record<string, number> = {
+  ...{ zero: 0, um: 1, dois: 2, tres: 3, quatro: 4, cinco: 5 },
+  ...{ seis: 6, sete: 7, oito: 8, nove: 9, dez: 10 },
+};
+const numberOf = (word: string) => (/^\d/u.test(word) ? Number(word) : NUMBERS[word]);
+const MISSED = new Set(['nf', 'faltou', 'faltaram']);
+/** Whoever was not named. */
+const REST = new Set(['resto', 'outros', 'demais', 'todos']);
+const BEFORE_WHO = new Set(['o', 'a', 'os', 'as', 'aluno', 'aluna', 'numero', 'n', 'º', '°']);
+const GETS = new Set(['tirou', 'fez', 'com', 'foi', 'teve', 'levou', '=', ':']);
+/** Of several: after one number, the others would be who else got the grade. */
+const GET = new Set(['tiraram', 'fizeram']);
+const GIVEN_TO = new Set(['para', 'pra', 'pro', 'pros', 'pras']);
+const BETWEEN = new Set([',', ';']);
+/** What may be said around the grades without changing them. Any other word may. */
+const FILLERS = new Set([
+  ...['a', 'as', 'o', 'os', 'e', 'em', 'de', 'da', 'do', 'das', 'dos', 'na', 'no', 'nas', 'nos'],
+  ...['para', 'pra', 'nota', 'notas', 'aluno', 'aluna', 'alunos', 'alunas', 'numero', 'que'],
+  ...['lanca', 'lancar', 'lance', 'coloca', 'colocar', 'coloque', 'poe', 'por', 'ponha', 'favor'],
+  ...['anota', 'anotar', 'anote', 'marca', 'marcar', 'marque', 'registra', 'registrar', 'registre'],
+  ...['agora', 'tambem', 'ai', 'ja', 'n', 'º', '°', ',', ';', '.', ':', '!', '-', '"', '“', '”'],
+]);
+
+type Who = { numbers: number[]; rest?: string; isNamed: boolean; next: number };
+type Grade = { value: Mark; next: number };
+/** The words of a request one by one, a number never in pieces, and what may be read from each. */
+function wordsOf(text: string) {
+  const words = [...text.matchAll(/#\d+(?:\|#\d+)*|\d+(?:\.\d+)?|[a-z]+|\S/gu)];
+  const at = (index: number) => words[index]?.[0] ?? '';
+  const whoAt = (from: number): Who | null => {
+    let index = from;
+    while (BEFORE_WHO.has(at(index))) index += 1;
+    const word = at(index);
+    const next = index + 1;
+    if (word.startsWith('#'))
+      return { numbers: word.slice(1).split('|#').map(Number), isNamed: true, next };
+    if (/^\d{1,2}$/u.test(word)) return { numbers: [Number(word)], isNamed: false, next };
+    return REST.has(word) ? { numbers: [], rest: word, isNamed: true, next } : null;
+  };
+  /** "8", "7.5", "sete e meio", "7 vírgula 5", "faltou" or "não fez". */
+  const gradeAt = (index: number): Grade | null => {
+    if (MISSED.has(at(index))) return { value: 'NF', next: index + 1 };
+    if (at(index) === 'nao' && /^(fez|fizeram)$/u.test(at(index + 1)))
+      return { value: 'NF', next: index + 2 };
+    let value = numberOf(at(index));
+    if (value === undefined) return null;
+    let next = index + 1;
+    if (at(next) === 'e' && /^mei[oa]$/u.test(at(next + 1))) {
+      value += 0.5;
+      next += 2;
+    } else if (at(next) === 'virgula') {
+      value = Number(`${value}.${numberOf(at(next + 1))}`);
+      next += 2;
+    }
+    if (/^pontos?$/u.test(at(next))) next += 1;
+    return Number.isFinite(value) ? { value, next } : null;
+  };
+  /** Where a grade begins after whom it is of: over the "tirou", when there is one. */
+  const afterWho = ({ next, rest }: Who) => {
+    if (GETS.has(at(next)) || (rest && GET.has(at(next)))) return next + 1;
+    return /^(ficou|ficaram)$/u.test(at(next)) && at(next + 1) === 'com' ? next + 2 : next;
+  };
+  const isEnd = (word: string) => word === '' || BETWEEN.has(word);
+  /** "O 3 tirou 8", "Davi 8", "8 para o 3" or, alone between commas, "3 8". */
+  const pairAt = (index: number): { who: Who; grade: Grade; next: number } | null => {
+    const who = whoAt(index);
+    const from = who && afterWho(who);
+    const got = from && gradeAt(from);
+    if (who && got) {
+      // Two numbers side by side may be two students: "o 1 2 e 3 tiraram 8".
+      const isAlone =
+        !Number.isInteger(got.value) ||
+        ((isEnd(at(index - 1)) || at(index - 1) === ':') && isEnd(at(got.next)));
+      if (from > who.next || who.isNamed || isAlone) return { who, grade: got, next: got.next };
+    }
+    const grade = gradeAt(index);
+    const given = grade && GIVEN_TO.has(at(grade.next)) ? whoAt(grade.next + 1) : null;
+    return grade && given && { who: given, grade, next: given.next };
+  };
+  /** From one comma to the other around a word. */
+  const clauseAt = (index: number): readonly [from: number, to: number] => {
+    let [from, to] = [index, index];
+    while (from > 0 && !BETWEEN.has(at(from - 1))) from -= 1;
+    while (to + 1 < words.length && !BETWEEN.has(at(to + 1))) to += 1;
+    return [words[from]!.index, words[to]!.index + at(to).length];
+  };
+  const isGrades = /[#\d]/u.test(text) || words.some((_, index) => pairAt(index) !== null);
+  return { at, pairAt, clauseAt, isGrades, count: words.length };
+}
+
+/** The most of a request that is said back. */
+const LONGEST = 60;
+/** The grades a request gives, when that is what it does. Every word of it has to be understood. */
+function gradesIn(
   request: string,
+  text: string,
+  students: readonly Student[],
+  part: Part | undefined,
+): Pick<Reading, 'marks' | 'doubts' | 'unread'> | null {
+  const { at, pairAt, clauseAt, isGrades, count } = wordsOf(text);
+  if (!isGrades) return null;
+  const marks: Reading['marks'] = [];
+  const doubts: Reading['doubts'] = [];
+  const rests: { rest: string; value: Mark }[] = [];
+  for (let index = 0; index < count;) {
+    const pair = pairAt(index);
+    if (pair) {
+      const { who, grade } = pair;
+      if (who.rest) rests.push({ rest: who.rest, value: grade.value });
+      else if (who.numbers.length > 1) doubts.push({ numbers: who.numbers, value: grade.value });
+      else marks.push({ number: who.numbers[0]!, value: grade.value });
+      index = pair.next;
+    } else if (FILLERS.has(at(index))) index += 1;
+    else {
+      const said = request
+        .slice(...clauseAt(index))
+        .replace(/#(\d+)(?:\|#\d+)*/gu, (_, number: string) => {
+          const student = students.find((item) => item.number === Number(number));
+          return student?.name.split(' ')[0] ?? number;
+        })
+        .replace(/(\d)\.(?=\d)/gu, '$1,')
+        .replace(/\s+/gu, ' ')
+        .trim();
+      return {
+        ...{ marks: [], doubts: [] },
+        unread: said.length > LONGEST ? `${said.slice(0, LONGEST)}…` : said,
+      };
+    }
+  }
+  if (!marks.length && !doubts.length && !rests.length)
+    return { marks, doubts, unread: request.trim().slice(0, LONGEST) };
+  for (const { rest, value } of rests) {
+    const others = students.filter(
+      ({ number }) =>
+        !marks.some((item) => item.number === number) &&
+        !doubts.some(({ numbers }) => numbers.includes(number)),
+    );
+    // Those who already have a grade keep it, unless the whole class has one or all are said.
+    const waiting = others.filter((one) => part && isMissing(one, part));
+    for (const { number } of waiting.length && rest !== 'todos' ? waiting : others)
+      marks.push({ number, value });
+  }
+  return { marks, doubts, unread: null };
+}
+
+/** What a request says, once its class is known: only the plainest ones, and nothing when it is none of
+ * them. The grades are of the assessment it names or of the usual one. */
+export function understand(
+  text: string,
   students: readonly Student[],
   term: ClassTerm,
-): Reading | null {
-  const text = plain(request);
-  const booking = wished(text);
-  if (booking) return { ...NOTHING, booking };
-  const page = /\b(abr|mostr|vai|ver)/u.test(text)
-    ? PAGES.find((name) => new RegExp(`\\b${name}\\b`, 'u').test(text))
-    : undefined;
-  if (page) return { ...NOTHING, page };
-  if (/ajuda|abaixo/u.test(text)) return { ...NOTHING, lens: 'ajuda' };
-  if (/sem nota|falta(m)? (a |as )?nota|falta lancar/u.test(text))
-    return { ...NOTHING, lens: 'falta' };
-  if (/regua/u.test(text)) return { ...NOTHING, lens: 'regua' };
-  const said = [
-    ...text.matchAll(
-      /(#?\d{1,2}(?:\|#\d{1,2})*)\s*(?:tirou|fez|ficou com|com|foi|e|:|=|-)?\s*(\d{1,2}(?:[.,]\d+)?|faltou|nao fez|nf)\b/gu,
-    ),
-  ].map(([, who, value]) => ({
-    numbers: who!.replaceAll('#', '').split('|').map(Number),
-    value: /^\d/u.test(value!) ? decimalOf(value!) : ('NF' as const),
-  }));
-  const doubt = said.find(({ numbers }) => numbers.length > 1) ?? null;
-  const marks = said.flatMap(({ numbers, value }) =>
-    numbers.length === 1 ? [{ number: numbers[0]!, value }] : [],
-  );
-  const rest = /(resto|outros|demais|todos)\D*(\d+(?:[.,]\d+)?)/u.exec(text);
-  const part = partIn(request, term)?.id ?? null;
-  if (rest) {
-    const others = students.filter(({ number }) => !marks.some((item) => item.number === number));
-    // Those who already have a grade keep it, unless the whole class has one or all are said.
-    const at = term.parts.find(({ id }) => id === part) ?? partToType(students, term);
-    const waiting = others.filter((one) => at && isMissing(one, at));
-    for (const { number } of waiting.length && rest[1] !== 'todos' ? waiting : others)
-      marks.push({ number, value: decimalOf(rest[2]!) });
+  usual: Part | undefined,
+): { reading: Reading | null; part: Part | undefined } {
+  const named = withoutNames(text.normalize('NFC'), students);
+  const said = partIn(named, term);
+  const part = said?.part ?? usual;
+  const request = (said?.rest ?? named)
+    // "O 4 é 5": without its accent it would be the "e" between two students.
+    .replace(/(^|\s)é(?=\s)/giu, '$1=')
+    .replace(/(\d),(?=\d)/gu, '$1.')
+    .replace(/\n/gu, ';');
+  const words = plain(request);
+  const booking = wished(words);
+  if (booking) {
+    const isMore = /[#\d]/u.test(words.replace(/(projetor|data ?show)\s*\d/u, ''));
+    const unread = isMore ? text.trim().slice(0, LONGEST) : null;
+    return { reading: { ...NOTHING, booking: isMore ? null : booking, unread }, part };
   }
-  return marks.length || doubt ? { ...NOTHING, part, marks, doubt } : null;
+  const grades = gradesIn(request, words, students, part);
+  if (grades) return { reading: { ...NOTHING, ...grades }, part };
+  const plainest = (): Partial<Reading> | null => {
+    const page = /\b(abr|mostr|vai|ver|volt)/u.test(words)
+      ? (['hoje', 'sala', 'mapa', 'notas', 'semana'] as const).find((name) =>
+          new RegExp(`\\b${name}\\b`, 'u').test(words),
+        )
+      : undefined;
+    if (page) return { page };
+    if (/ajuda|abaixo/u.test(words)) return { lens: 'ajuda' };
+    if (/sem nota|falta(m)? (a |as )?nota|falta lancar/u.test(words)) return { lens: 'falta' };
+    return /regua/u.test(words) ? { lens: 'regua' } : null;
+  };
+  const found = plainest();
+  return { reading: found && { ...NOTHING, ...found }, part };
 }

@@ -1,4 +1,4 @@
-import type { ElsewhereV1, MarkConflictV1, MarkV1 } from '../../../shared/teachers/portal-v1';
+import type { ElsewhereV1, MarkConflictV1 } from '../../../shared/teachers/portal-v1';
 import {
   elsewhereOf,
   isoOf,
@@ -6,10 +6,10 @@ import {
   SCHOOL,
   shortDay,
   type ClassTerm,
-  type Part,
   type Student,
 } from '../school';
 import { written } from './assistant';
+import type { Value } from './keeper';
 import { standingOf } from './standing';
 
 /*
@@ -25,39 +25,20 @@ function moment(at: string): string {
   return `${day === isoOf(SCHOOL.today.date) ? 'hoje' : `em ${shortDay(day)}`} às ${time}`;
 }
 /** By the first and the last name: a class may have two with the same first one. */
-const nameOf = ({ name }: Pick<Student, 'name'>) => {
+export const nameOf = ({ name }: { name: string }) => {
   const words = name.split(' ');
   return words.length > 1 ? `${words[0]} ${words.at(-1)}` : name;
 };
-/** After a change of class, with it. */
-function called(student: Pick<Student, 'name' | 'move'>): string {
-  const { move } = student;
-  const name = nameOf(student);
-  if (!move) return name;
-  if (move.way === 'to') return `${name}, que foi para o ${move.code}`;
-  return `${name}, que veio ${move.code ? `do ${move.code}` : 'de outra escola'}`;
-}
-
-/** The teacher typed over a grade that was not there any more: whose it is, and that it stays. */
-export function conflictLine(
-  { now, by }: Pick<MarkConflictV1<MarkV1 | 'NC'>, 'now' | 'by'>,
-  {
-    student,
-    part,
-    label,
-  }: { student: Pick<Student, 'name' | 'move'>; part: Pick<Part, 'name'>; label: string },
-): string {
-  const whose = `${quoted(part.name)} ${now === null ? 'de' : 'para'} ${called(student)} (${label})`;
+/** Who typed another grade where the teacher typed theirs, which one and when. */
+export function conflictLine(now: Value, by: MarkConflictV1['by']): string {
   const grade = now === 'NC' ? 'N/C' : written(now);
-  if (!by) return `A nota de ${quoted(part.name)} de ${called(student)} já era ${grade}.`;
+  if (!by) return now === null ? 'A nota tinha sido apagada.' : `A nota já era ${grade}.`;
   const who = {
     self: 'Em outro aparelho, você',
     office: `A secretaria (${by.name})`,
     teacher: by.name,
   }[by.as];
-  return now === null
-    ? `${who} apagou ${whose}, ${moment(by.at)}. Ficou sem nota.`
-    : `${who} lançou ${grade} em ${whose}, ${moment(by.at)}. Ficou essa nota.`;
+  return `${who} ${now === null ? 'apagou a nota' : `lançou ${grade}`}, ${moment(by.at)}.`;
 }
 
 type PartName = ElsewhereV1['part'];

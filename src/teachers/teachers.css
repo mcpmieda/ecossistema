@@ -513,6 +513,14 @@ body {
   gap: 4px;
   padding-top: 8px;
 }
+/* Many assessments slide between the two buttons, which stay in reach. */
+.tp-one > header .tp-choices {
+  overflow-x: auto;
+  min-width: 0;
+  flex: 1;
+  grid-auto-columns: minmax(max-content, 1fr);
+  scrollbar-width: none;
+}
 .tp-one > header .button--ghost {
   --default-foreground: #fff;
 
@@ -880,7 +888,7 @@ body {
 .tp-saving[data-kind='saving'] svg {
   animation: tp-turn 0.9s linear infinite;
 }
-.tp-saving:is([data-kind='away'], [data-kind='out']) {
+.tp-saving:is([data-kind='away'], [data-kind='out'], [data-kind='stuck']) {
   padding: 3px 10px;
   border-radius: 99px;
   background: #ffe1a8;
@@ -922,6 +930,65 @@ body {
 .tp-app .tp-alert[data-news='true'] {
   background: #e4edff;
   color: #123a8c;
+}
+/* Grades typed that did not go in, over everything until the teacher decides. */
+.tp-app .tp-stuck {
+  position: fixed;
+  z-index: 40;
+  top: calc(var(--bars) + 6px);
+  right: 12px;
+  left: 12px;
+  display: grid;
+  overflow: hidden;
+  max-width: 860px;
+  max-height: calc(70 * var(--svh));
+  grid-template-rows: auto minmax(0, 1fr);
+  margin: 0 auto;
+  border-radius: 18px;
+  box-shadow: 0 20px 60px -14px rgb(6 8 40 / 0.7);
+  background: #fff;
+  color: var(--ink);
+  font-size: 14px;
+  animation: tp-arrive 0.4s var(--ease) both;
+}
+.tp-stuck > header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  background: #ffe9eb;
+  color: #8c1425;
+}
+.tp-stuck > header strong {
+  flex: 1 1 14em;
+}
+.tp-stuck ul {
+  overflow-y: auto;
+  padding: 4px 14px 10px;
+  margin: 0;
+  list-style: none;
+  overscroll-behavior: contain;
+}
+.tp-stuck li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 10px 0;
+}
+.tp-stuck li + li {
+  border-top: 1px solid #eceef6;
+}
+.tp-stuck li p {
+  display: grid;
+  flex: 1 1 16em;
+  gap: 2px;
+}
+.tp-stuck li p span {
+  color: var(--quiet);
+  font-size: 13px;
 }
 @media (prefers-reduced-motion: reduce) {
   .tp-saving svg {

@@ -60,8 +60,9 @@ export const academicSubjectSchemaV1 = z
                     'Observation/value mismatch',
                   ),
               )
-              // AV1, AV2, parallel recovery and ten qualitative activities.
-              .max(13)
+              // AV1, AV2, parallel recovery, ten qualitative activities and those of the class the
+              // student left.
+              .max(14)
               .optional(),
           })
           .strict(),

@@ -97,6 +97,7 @@ END
 $$;
 -- Nobody rewrites what was changed.
 GRANT SELECT, INSERT, DELETE ON gradebook.nota_mudanca TO gradebook_app;
+GRANT USAGE, SELECT ON SEQUENCE gradebook.nota_mudanca_id_seq TO gradebook_app;
 GRANT SELECT, INSERT, UPDATE, DELETE ON gradebook.entrada_turma, gradebook.mudanca_encerrada, gradebook.mapa_sala
   TO gradebook_app;
 REVOKE ALL ON gradebook.nota_trazida_v1 FROM PUBLIC;

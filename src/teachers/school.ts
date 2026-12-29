@@ -102,6 +102,8 @@ type School = {
   bookings: TeachersPortalV1['bookings'];
   notices: readonly NoticeV1[];
   releases: TeachersPortalV1['releases'];
+  /** What the school lets the robot do. */
+  assistant: TeachersPortalV1['assistant'];
 };
 /** What the portal opened with. Filled once, before any page is loaded (`openSchool`): what changes
  * while the teacher works is in the pages. */
@@ -234,6 +236,7 @@ const frameOf = ({ today, points, terms, classes, ...rest }: TeachersPortalV1) =
     rest.lessons,
     rest.releases,
     rest.resources,
+    rest.assistant,
   ]);
 let frame = '';
 export const isSameSchool = (portal: TeachersPortalV1) => frameOf(portal) === frame;
@@ -281,6 +284,7 @@ export function openSchool(portal: TeachersPortalV1): void {
     bookings: portal.bookings,
     notices: portal.notices,
     releases: portal.releases,
+    assistant: portal.assistant,
   } satisfies Omit<School, 'today'>);
 }
 

@@ -288,6 +288,8 @@ async function applyV1(
         [change.oid, Number(change.access)],
       );
     case 'link':
+      // In a year of workbooks the teachers are not the Smecel's.
+      if (!(await yearV1(tx, year)).fromPortal) throw new TeachersPanelRefusalV1(409);
       return must(
         tx,
         `UPDATE gradebook.professor_smecel SET oid=$2::uuid WHERE codigo=$1

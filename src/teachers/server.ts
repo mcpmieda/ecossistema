@@ -31,12 +31,16 @@ export const readPortal = () => read<TeachersPortalV1>(address());
 /** The absences of the month; none when they could not be read, and the page goes on without them. */
 export const readAbsences = () =>
   read<TeachersAbsencesV1>(address({ faltas: '1' })).catch((): TeachersAbsencesV1 => ({}));
-/** The final recoveries of a class; null when they could not be read. */
-export const readRecoveries = (id: string) =>
-  read<ClassRecoveriesV1>(address({ recuperacao: id })).catch(() => null);
 
 /** Goes up as something is sent to the school and as it answers. */
 let moves = 0;
+/** The final recoveries of a class, as they are after whatever was sent meanwhile; null when they could
+ * not be read. */
+export async function readRecoveries(id: string): Promise<ClassRecoveriesV1 | null> {
+  const before = moves;
+  const found = await read<ClassRecoveriesV1>(address({ recuperacao: id })).catch(() => null);
+  return moves === before || !found ? found : readRecoveries(id);
+}
 /** The school as it is now, read again; nothing when it could not be, or when something was sent
  * meanwhile: what came may be from before it. */
 export async function readAgain(): Promise<TeachersPortalV1 | null> {
@@ -50,19 +54,29 @@ export type SaveChange = (
   /** The page is closing: the request goes on without it. */
   options?: { leaving?: boolean },
 ) => Promise<TeachersPortalAnswerV1>;
+/** Longer than the school ever takes: without an answer by then, the request is lost. */
+const TOO_LONG_MS = 25_000;
 /** What the school answered, saved or refused. When it cannot be reached nothing is known: it fails. */
 export const saveChange: SaveChange = async (change, { leaving = false } = {}) => {
   moves += 1;
-  const response = await fetch(address(), {
-    method: 'POST',
-    credentials: 'same-origin',
-    keepalive: leaving,
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(change),
-  }).finally(() => (moves += 1));
-  if (!response.ok && response.status !== 409 && response.status !== 400)
-    throw new PortalAwayError(response.status);
-  return (await response.json()) as TeachersPortalAnswerV1;
+  const control = new AbortController();
+  const timer = setTimeout(() => control.abort(), TOO_LONG_MS);
+  try {
+    const response = await fetch(address(), {
+      method: 'POST',
+      credentials: 'same-origin',
+      keepalive: leaving,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(change),
+      signal: control.signal,
+    });
+    if (!response.ok && response.status !== 409 && response.status !== 400)
+      throw new PortalAwayError(response.status);
+    return (await response.json()) as TeachersPortalAnswerV1;
+  } finally {
+    clearTimeout(timer);
+    moves += 1;
+  }
 };
 
 /** Why the school did not take something, in plain words. */

@@ -122,18 +122,56 @@ describe('the points of a school year', () => {
     expect(await read(2026)).toMatchObject({ points: POINTS_V1 });
   });
 
-  it('leaves the activities ready in their places, without calculating the year again', async () => {
+  it('leaves the activities ready in their places, in the subjects that already exist too', async () => {
     const activities = [
       { term: 1, position: 1, name: null, maximumMilli: 3_000 },
       { term: 1, position: 2, name: 'CADERNO', maximumMilli: null },
       { term: 3, position: 1, name: 'PROJETO', maximumMilli: 22_000 },
     ];
-    const before = await revisions();
+    const made = async () =>
+      (
+        await school.query<{ part: string }>(
+          `SELECT trimestre||'.'||slot||' '||COALESCE(descricao,'-')||' '||COALESCE(maximo::text,'-') AS part
+          FROM gradebook.instrumento WHERE oferta_id=2027 AND slot>10 ORDER BY trimestre,slot`,
+        )
+      ).rows.map(({ part }) => part);
     expect(await save(POINTS_V1, activities)).toMatchObject({ state: 'ready', activities });
     expect(await read()).toMatchObject({ activities });
+    expect(await made()).toEqual(['1.11 - 3000', '1.12 CADERNO -', '3.11 PROJETO 22000']);
+    // What the teacher gave a value and what already has a grade stay; the rest follows the school.
+    await school.exec(`UPDATE gradebook.instrumento SET maximo=5000 WHERE oferta_id=2027 AND slot=12;
+      INSERT INTO gradebook.nota(instrumento_id,aluno_id,valor)
+        SELECT id,20270001,1000 FROM gradebook.instrumento WHERE oferta_id=2027 AND trimestre=1 AND slot=11;`);
+    const next = [
+      { term: 1, position: 3, name: 'SEMINÁRIO', maximumMilli: 8_000 },
+      { term: 2, position: 1, name: 'SEMINÁRIO', maximumMilli: 8_000 },
+    ];
+    expect(await save(POINTS_V1, next)).toMatchObject({ state: 'ready' });
+    expect(await made()).toEqual([
+      '1.11 - 3000',
+      '1.12 CADERNO 5000',
+      '1.13 SEMINÁRIO 8000',
+      '2.11 SEMINÁRIO 8000',
+    ]);
+    // No points left for another in the 1º trimestre, and the 2º already closed (on a day that is not
+    // of 2027 yet when the tests run before it).
+    await school.exec(`ALTER TABLE gradebook.prazo_lancamento DROP CONSTRAINT prazo_lancamento_check;
+      INSERT INTO gradebook.prazo_lancamento VALUES (2027,2,'${schoolDayV1(-1)}')`);
+    const more = [
+      ...next,
+      { term: 1, position: 4, name: 'JORNAL', maximumMilli: 1_000 },
+      { term: 2, position: 2, name: 'JORNAL', maximumMilli: 1_000 },
+      { term: 3, position: 1, name: 'JORNAL', maximumMilli: 1_000 },
+    ];
+    expect(await save(POINTS_V1, more)).toMatchObject({ state: 'ready' });
+    expect((await made()).slice(3)).toEqual(['2.11 SEMINÁRIO 8000', '3.11 JORNAL 1000']);
+    await school.exec(`DELETE FROM gradebook.prazo_lancamento WHERE ano=2027;
+      DELETE FROM gradebook.nota; DELETE FROM gradebook.instrumento WHERE oferta_id=2027 AND slot>10;`);
+    const before = await revisions();
     expect(await save(POINTS_V1, activities.slice(0, 1))).toMatchObject({ state: 'ready' });
-    expect(await read()).toMatchObject({ activities: activities.slice(0, 1) });
-    expect(await revisions()).toBe(before);
+    expect(await save(POINTS_V1, activities.slice(0, 1))).toMatchObject({ state: 'ready' });
+    expect(await revisions()).toBe(before + 1);
+    await school.exec('DELETE FROM gradebook.instrumento WHERE oferta_id=2027 AND slot>10');
   });
 
   it('leaves what each assessment is worth to the teachers, and takes it back', async () => {

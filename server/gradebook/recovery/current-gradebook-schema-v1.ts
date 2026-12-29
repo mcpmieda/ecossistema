@@ -143,6 +143,12 @@ export const GRADEBOOK_RECONCILIATION_TABLES_V1 = [
   'student_source_link_v1',
 ] as const;
 
+/** Every sequence after the candidate package, with the history of the grades (0039). */
+export const GRADEBOOK_CANDIDATE_SEQUENCE_NAMES_V1 = [
+  ...GRADEBOOK_CURRENT_SEQUENCE_NAMES_V1,
+  'nota_mudanca_id_seq',
+];
+
 /** Every table after the candidate package; 0025 drops the retired granular history (BN-DEC-039)
  * and 0032 drops the history of the previous Conselho (BN-DEC-070). */
 export const GRADEBOOK_CANDIDATE_TABLES_V1 = [

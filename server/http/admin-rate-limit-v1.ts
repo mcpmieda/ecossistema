@@ -61,7 +61,8 @@ export const ADMIN_OPERATION_ROUTES_V1: Readonly<Record<string, RouteV1>> = {
     operation: 'read',
     bodyBytes: 16384,
   },
-  [TEACHERS_PANEL_PATH_V1]: { methods: ['GET', 'POST'], operation: 'write', bodyBytes: 1024 },
+  // The second assessment of the whole school comes in one request: its own handler reads it, bounded.
+  [TEACHERS_PANEL_PATH_V1]: { methods: ['GET', 'POST'], operation: 'write' },
   [TEACHERS_PORTAL_PATH_V1]: { methods: ['GET', 'POST'], operation: 'write', bodyBytes: 65_536 },
   [TEACHER_PHOTO_PATH_V1]: { methods: ['GET'], operation: 'read' },
   '/api/gradebook/performance': { methods: ['POST'], operation: 'read', bodyBytes: 32768 },

@@ -54,7 +54,6 @@ describe('the robot', () => {
     ['who is almost there', { page: 'sala', found: [{ number: 1, text: '−1,5' }] }, 'foresee'],
     ['who was away', { page: 'sala', found: [{ number: 1, text: '4 faltas' }] }, 'call'],
     ['who has something else', { found: [{ number: 1, text: 'Simulado' }] }, 'seek'],
-    ['one student', { file: 4 }, 'seek'],
     ['another page', { page: 'semana' }, 'lead'],
     ['a plain question', { line: 'A média é 14,2.' }, undefined],
   ])('answers in its own way: %s', (_, reading, mood) => {

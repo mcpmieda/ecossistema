@@ -1,16 +1,47 @@
-import type { MarkConflictV1, PortalRefusalV1 } from '../../../shared/teachers/portal-v1';
+import type {
+  MarkConflictV1,
+  PortalRefusalV1,
+  RecoveryMarkV1,
+  RecoveryStudentV1,
+  TeachersPortalAnswerV1,
+  TeachersPortalChangeV1,
+} from '../../../shared/teachers/portal-v1';
+import type { TermIdV1 } from '../../../shared/teachers/panel-v1';
 import type { Mark } from '../school';
 import { PortalAwayError, type SaveChange } from '../server';
 
+/** A grade or, of a final recovery, that the student missed it. */
+export type Value = Mark | 'NC';
+/** Whose grade it is, and of what: the class's subject, the student and the assessment or, for a final
+ * recovery, the trimester it stands for (`recoveryPart`). */
+export type Place = { group: string; part: string; student: string };
 /** A grade typed and not saved yet: over which one, and what it becomes. */
-export type Typed = { group: string; part: string; student: string; from: Mark; to: Mark };
-export type KeeperState = {
-  /** Everything saved, on its way, waiting for the internet to come back or, with the session over or
-   * the portal closed, for the teacher to come in again. */
-  kind: 'saved' | 'saving' | 'away' | 'out';
-  /** The grades that only this page has. */
-  waiting: number;
+export type Typed = Place & {
+  from: Value;
+  to: Value;
+  /** When it was typed. */
+  at: number;
+  /** What was sent of it and had no answer: the school may have any of these. */
+  tried?: readonly Value[];
 };
+/** A grade typed that did not go in: what the school has, and who typed that or why it is so. It waits
+ * for the teacher to say which one stays. */
+export type Stuck = Typed & { now: Value; why: PortalRefusalV1 | MarkConflictV1['by'] };
+export type KeeperState = {
+  /** Everything saved; on its way; waiting for the internet to come back or, with the session over or
+   * the portal closed, for the teacher to come in again; or with something for the teacher to decide. */
+  kind: 'saved' | 'saving' | 'away' | 'out' | 'stuck';
+  /** The grades that only this device has. */
+  waiting: number;
+  /** Whether they stay on it with the page closed. */
+  isKept: boolean;
+  stuck: readonly Stuck[];
+};
+
+export const recoveryPart = (term: TermIdV1) => `rec${term}`;
+/** The trimester of a final recovery; null for the grade of an assessment. */
+export const recoveryTerm = (part: string) =>
+  part.startsWith('rec') ? (Number(part.at(-1)) as TermIdV1) : null;
 
 /** A pause in the typing sends what was typed; without one, it goes every few seconds. */
 const PAUSE_MS = 1200;
@@ -18,143 +49,287 @@ const AT_MOST_MS = 8000;
 /** Ever longer waits while the school does not answer. */
 const RETRY_MS = [3000, 8000, 20_000, 45_000];
 /** What the school takes in one request. */
-const BATCH = 400;
+const BATCH = 150;
 /** What one grade alone may be refused for. */
-const OF_ONE = new Set<PortalRefusalV1>(['not-yours', 'over-maximum']);
-const keyOf = ({ group, part, student }: Pick<Typed, 'group' | 'part' | 'student'>) =>
-  `${group} ${part} ${student}`;
+const OF_ONE = new Set<PortalRefusalV1>(['not-yours', 'over-maximum', 'no-recovery']);
+const keyOf = ({ group, part, student }: Place) => `${group} ${part} ${student}`;
+
+const changeOf = (typed: readonly Typed[]): TeachersPortalChangeV1 => {
+  const { group: id, part: first } = typed[0]!;
+  if (recoveryTerm(first) === null)
+    return {
+      ...{ operation: 'marks', id },
+      marks: typed.map(({ part, student, from, to }) => ({
+        ...{ part, student },
+        ...{ from: from as Mark, to: to as Mark },
+      })),
+    };
+  return {
+    ...{ operation: 'recoveries', id },
+    marks: typed.map(({ part, student, from, to }) => ({
+      ...{ student, term: recoveryTerm(part)! },
+      ...{ from: from as RecoveryMarkV1, to: to as RecoveryMarkV1 },
+    })),
+  };
+};
+const conflictsOf = ({
+  conflicts = [],
+  recoveries,
+}: Extract<TeachersPortalAnswerV1, { state: 'saved' }>): readonly MarkConflictV1<Value>[] =>
+  recoveries?.conflicts.map((conflict) => ({ ...conflict, part: `rec${conflict.part}` })) ??
+  conflicts;
 
 /**
- * Sends the grades as they are typed, a class at a time and one request after the other. Nothing is
- * forgotten before the school says it has it: without internet the grades wait, also through a reload
- * of the page (`store`, which the browser drops with the tab).
+ * Sends the grades as they are typed, a class at a time and one request after the other. A grade is
+ * never let go before the school says it has it: each one stays on this device by itself (`store`),
+ * through a page that closes, a session that ends or days without internet. One that did not go in,
+ * because somebody else had changed it or the school refused it, is never dropped either: the teacher
+ * decides (`stuck`).
  */
 export function createKeeper({
   save,
   store,
+  owner,
   onState,
-  onConflict,
-  onRefused,
+  onNow,
+  onRecoveries,
 }: {
   save: SaveChange;
-  store: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
+  /** Null where the browser keeps nothing. */
+  store: Pick<Storage, 'getItem' | 'setItem' | 'removeItem' | 'key' | 'length'> | null;
+  /** Whose grades these are: another teacher on the same device has none of them. */
+  owner: string;
   onState: (state: KeeperState) => void;
-  /** Somebody else changed the grade meanwhile: it is what they say. */
-  onConflict: (group: string, conflict: MarkConflictV1) => void;
-  /** None of these was taken: they are again what they were. */
-  onRefused: (typed: readonly Typed[], reason: PortalRefusalV1) => void;
+  /** The grade the page is to have in a place: one that was typed there did not go in, or the teacher
+   * said which one stays. */
+  onNow: (place: Place, now: Value) => void;
+  /** How the year ends for who recovers in a class, after what was saved. */
+  onRecoveries: (group: string, students: readonly RecoveryStudentV1[]) => void;
 }) {
   const waiting = new Map<string, Typed>();
+  const stuck = new Map<string, Stuck>();
   let sending = new Map<string, Typed>();
   let timer: ReturnType<typeof setTimeout> | undefined;
   let since = 0;
   let failures = 0;
   let isOut = false;
+  let isKept = store !== null;
   /** How many go at once: the one the school does not take is looked for by halves, and the others
    * go in. */
   let size = BATCH;
+  const prefix = `portal-do-professor ${owner} `;
 
-  const all = () => [...new Map([...sending, ...waiting]).values()];
+  /** One that is on its way may or may not get there: whatever was typed since goes over either. */
+  const pending = (key: string): Typed | undefined => {
+    const [sent, later] = [sending.get(key), waiting.get(key)];
+    if (!sent) return later;
+    const { to, at } = later ?? sent;
+    return { ...sent, to, at, tried: [...new Set([...(sent.tried ?? []), sent.to])] };
+  };
+  /** When each one was last typed in this page: a newer one, of another page of the same teacher, is
+   * not touched. */
+  const times = new Map<string, number>();
+  const keep = (key: string) => {
+    const item = pending(key) ?? stuck.get(key);
+    const name = prefix + key;
+    try {
+      const there = JSON.parse(store?.getItem(name) ?? 'null') as Typed | null;
+      if (there && there.at > times.get(key)!) return;
+      if (item) store?.setItem(name, JSON.stringify(item));
+      else store?.removeItem(name);
+    } catch {
+      // No room on the device: the grade is still on the page, and on its way.
+      isKept = false;
+    }
+  };
   const tell = () => {
-    const typed = all();
-    if (typed.length) store.setItem(STORED, JSON.stringify(typed));
-    else store.removeItem(STORED);
-    let kind: KeeperState['kind'] = typed.length ? 'saving' : 'saved';
-    if (failures) kind = isOut ? 'out' : 'away';
-    onState({ kind, waiting: typed.length });
+    const many = new Set([...waiting.keys(), ...sending.keys()]).size;
+    let kind: KeeperState['kind'] = stuck.size ? 'stuck' : 'saved';
+    if (many) kind = 'saving';
+    if (many && failures) kind = isOut ? 'out' : 'away';
+    onState({ kind, waiting: many, isKept, stuck: [...stuck.values()] });
+  };
+  const stop = () => {
+    clearTimeout(timer);
+    timer = undefined;
   };
   const plan = (ms: number) => {
-    clearTimeout(timer);
+    stop();
     timer = setTimeout(() => void flush(), ms);
   };
-  const putBack = () => {
-    for (const [key, sent] of sending)
-      waiting.set(key, { ...sent, to: (waiting.get(key) ?? sent).to });
-    sending = new Map();
+  /** There is always a next time while a grade waits. */
+  const schedule = (pause: number) => {
+    if (sending.size) return;
+    if (!waiting.size) {
+      failures = 0;
+      stop();
+    } else if (!failures) plan(pause);
+    else if (timer === undefined) plan(RETRY_MS[Math.min(failures, RETRY_MS.length) - 1]!);
   };
 
-  async function flush(leaving = false): Promise<void> {
-    clearTimeout(timer);
-    if (!waiting.size || sending.size) return;
-    const [{ group }] = waiting.values() as unknown as [Typed];
-    sending = new Map([...waiting].filter(([, typed]) => typed.group === group).slice(0, size));
-    for (const key of sending.keys()) waiting.delete(key);
+  /** What the school answered of the ones that were sent. */
+  const settle = (answer: TeachersPortalAnswerV1) => {
+    const sent = [...sending].map(([key, item]) => {
+      const { to, at } = waiting.get(key) ?? item;
+      return [key, { ...item, to, at }] as const;
+    });
+    const { group } = sent[0]![1];
+    if (answer.state === 'refused' && sent.length > 1 && OF_ONE.has(answer.reason)) {
+      size = Math.ceil(sent.length / 2);
+      sending = new Map();
+      for (const [key, item] of sent) waiting.set(key, item);
+      return;
+    }
+    const stays = new Map<string, Pick<Stuck, 'now' | 'why'>>();
+    if (answer.state === 'refused')
+      for (const [key, { from }] of sent) stays.set(key, { now: from, why: answer.reason });
+    else
+      for (const { part, student, now, by } of conflictsOf(answer))
+        stays.set(keyOf({ group, part, student }), { now, why: by });
+    size = BATCH;
+    sending = new Map();
+    const stopped = sent.flatMap(([key, item]) => {
+      const { now, why } = stays.get(key) ?? {};
+      if (now === undefined || why === undefined) return [];
+      waiting.delete(key);
+      const isRefused = typeof why === 'string';
+      const isSame = now === item.to;
+      if (isRefused && isSame) return [];
+      // What stopped it is this very typing, which got there without an answer; or it is the grade that
+      // was typed since. It goes again, over that one.
+      const isOwn = !isRefused && why?.as !== 'office' && why?.as !== 'teacher';
+      if (isSame || (isOwn && item.tried?.includes(now))) {
+        waiting.set(key, { ...item, from: now, tried: undefined });
+        return [];
+      }
+      stuck.set(key, { ...item, now, why });
+      return [{ ...item, now }];
+    });
+    for (const [key] of sent) keep(key);
+    for (const { now, ...place } of stopped) onNow(place, now);
+    if (answer.state === 'saved' && answer.recoveries)
+      onRecoveries(group, answer.recoveries.students);
+  };
+
+  async function send(leaving: boolean): Promise<void> {
+    stop();
+    if (!waiting.size) return;
+    const [first] = waiting.values() as unknown as [Typed];
+    const isWith = ({ group, part }: Typed) =>
+      group === first.group &&
+      (recoveryTerm(part) === null) === (recoveryTerm(first.part) === null);
+    sending = new Map([...waiting].filter(([, typed]) => isWith(typed)).slice(0, size));
+    for (const key of sending.keys()) {
+      waiting.delete(key);
+      keep(key);
+    }
     since = 0;
     tell();
-    const typed = [...sending.values()];
     try {
-      const answer = await save(
-        {
-          operation: 'marks',
-          id: group,
-          marks: typed.map(({ part, student, from, to }) => ({ part, student, from, to })),
-        },
-        { leaving },
-      );
+      const answer = await save(changeOf([...sending.values()]), { leaving });
       failures = 0;
-      if (answer.state === 'refused' && typed.length > 1 && OF_ONE.has(answer.reason)) {
-        size = Math.ceil(typed.length / 2);
-        putBack();
-      } else {
-        size = BATCH;
-        sending = new Map();
-        if (answer.state === 'refused') onRefused(typed, answer.reason);
-        else
-          for (const conflict of answer.conflicts ?? []) {
-            const later = waiting.get(keyOf({ group, ...conflict }));
-            if (later) later.from = conflict.now;
-            else onConflict(group, conflict);
-          }
-      }
+      settle(answer);
     } catch (cause) {
-      putBack();
+      const back = [...sending.keys()].map((key) => [key, pending(key)!] as const);
+      sending = new Map();
+      for (const [key, item] of back) waiting.set(key, item);
       failures += 1;
       isOut = cause instanceof PortalAwayError && [401, 403].includes(cause.status);
     }
     tell();
-    if (waiting.size) plan(failures ? RETRY_MS[Math.min(failures, RETRY_MS.length) - 1]! : 0);
   }
+  let flight: Promise<void> | null = null;
+  /** One request at a time. */
+  const flush = (leaving = false): Promise<void> =>
+    (flight ??= send(leaving).finally(() => {
+      flight = null;
+      schedule(0);
+    }));
+
+  /** A grade was typed over another. */
+  const put = ({ group, part, student, from, to }: Place & Pick<Typed, 'from' | 'to'>) => {
+    const typed: Typed = { group, part, student, from, to, at: Date.now() };
+    const key = keyOf(typed);
+    times.set(key, typed.at);
+    const held = stuck.get(key);
+    if (held && typeof held.why !== 'string' && held.now !== to) {
+      // Over somebody else's grade it does not go by itself: it waits with the question.
+      stuck.set(key, { ...held, to, at: typed.at });
+      keep(key);
+      return tell();
+    }
+    const [later, sent] = [waiting.get(key), sending.get(key)];
+    // Over what the school has or, with the last one on its way, over that one. Back to the one that
+    // was there, it goes all the same: the school may have another by now.
+    let next = typed;
+    if (later) next = { ...later, to, at: typed.at };
+    else if (sent) next = { ...typed, from: sent.to };
+    waiting.set(key, next);
+    stuck.delete(key);
+    keep(key);
+    since ||= Date.now();
+    schedule(Math.max(0, Math.min(PAUSE_MS, since + AT_MOST_MS - Date.now())));
+    tell();
+  };
+
+  /** Whether the page may close: the school has everything, and what is still to be decided is on this
+   * device. */
+  const isSafe = () => waiting.size + sending.size === 0 && (isKept || !stuck.size);
 
   return {
-    /** A grade was typed over another. */
-    put(typed: Typed) {
-      const key = keyOf(typed);
-      // Over what the school has or, with the last one on its way, over that one.
-      const [later, sent] = [waiting.get(key), sending.get(key)];
-      let { from } = typed;
-      if (later) from = later.from;
-      else if (sent) from = sent.to;
-      // Back to what the school has: nothing to say.
-      if (from === typed.to) waiting.delete(key);
-      else waiting.set(key, { ...typed, from });
-      since ||= Date.now();
+    put,
+    /** The teacher said which one stays: theirs, over the one they were told of, or that one. */
+    decide(place: Place, isMine: boolean) {
+      const key = keyOf(place);
+      const { now, to } = stuck.get(key) ?? {};
+      if (now === undefined || to === undefined) return;
+      stuck.delete(key);
+      onNow(place, isMine ? to : now);
+      if (isMine) return put({ ...place, from: now, to });
+      keep(key);
       tell();
-      if (waiting.size && !failures)
-        plan(Math.max(0, Math.min(PAUSE_MS, since + AT_MOST_MS - Date.now())));
     },
-    /** What a reload of the page found still waiting. */
-    restore(): Typed[] {
-      let typed: Typed[] = [];
-      try {
-        typed = JSON.parse(store.getItem(STORED) ?? '[]') as Typed[];
-      } catch {
-        store.removeItem(STORED);
+    /** What this device still had of this teacher, from before the page opened. */
+    restore() {
+      const names = Array.from({ length: store?.length ?? 0 }, (_, index) => store!.key(index)!);
+      for (const name of names.filter((one) => one.startsWith(prefix))) {
+        const item = JSON.parse(store!.getItem(name)!) as Typed | Stuck;
+        times.set(keyOf(item), item.at);
+        if ('now' in item) stuck.set(keyOf(item), item);
+        else waiting.set(keyOf(item), item);
       }
-      for (const item of typed) waiting.set(keyOf(item), item);
-      if (typed.length) {
-        tell();
-        plan(0);
-      }
-      return typed;
+      tell();
+      schedule(0);
     },
+    /** What did not go in, still to be decided. */
+    stuck: () => [...stuck.values()],
+    /** What the school, read again, has where a grade did not go in: with that very one there, nothing is
+     * left to decide. */
+    found(place: Place, now: Value) {
+      const key = keyOf(place);
+      const held = stuck.get(key);
+      if (!held || held.now === now) return;
+      if (held.to === now) stuck.delete(key);
+      else stuck.set(key, { ...held, now, why: typeof held.why === 'string' ? held.why : null });
+      keep(key);
+      tell();
+    },
+    /** The grades that only this device has, each as it was typed last. */
+    pending: () => [...new Set([...sending.keys(), ...waiting.keys()])].map((key) => pending(key)!),
     /** Now, without waiting for the pause: the page is closing, or the internet came back. */
     flush: (leaving = false) => {
       failures = 0;
       return flush(leaving);
     },
-    isEmpty: () => waiting.size + sending.size === 0,
-    stop: () => clearTimeout(timer),
+    /** All that waits, one request after the other; whether everything went. */
+    async finish(): Promise<boolean> {
+      failures = 0;
+      while (waiting.size + sending.size && !failures) await flush();
+      return isSafe();
+    },
+    isSafe,
+    isKept: () => isKept,
+    stop,
   };
 }
 export type Keeper = ReturnType<typeof createKeeper>;
-const STORED = 'portal-do-professor.notas';

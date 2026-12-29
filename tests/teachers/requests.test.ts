@@ -4,12 +4,10 @@ import { isOver, placeFor, type Booking } from '../../src/teachers/home/bookings
 import { tipsFor } from '../../src/teachers/home/tips';
 import {
   classIn,
-  guess,
-  instructions,
-  marksSoFar,
   partIn,
-  read,
+  understand,
   withoutNames,
+  type Reading,
 } from '../../src/teachers/home/understand';
 import { classTerm, comingLessons, SCHOOL, type Student } from '../../src/teachers/school';
 
@@ -31,35 +29,43 @@ const people = [
   student(2, 'Ana Luíza Prado'),
   student(3, 'Davi de Moura'),
   student(4, 'João Pedro Lima', { [PROVA]: 'NF' }),
+  student(12, 'Zilda Rocha', { [PROVA]: 5 }),
 ];
+/** The request understood with the Prova chosen on the page. */
+const said = (text: string) => {
+  const { reading, part } = understand(text, people, TERM, TERM.parts[1]);
+  return { ...(reading ?? ({} as Partial<Reading>)), part: part?.id, isNone: reading === null };
+};
+/** Each grade as "student=grade". */
+const gradesOf = (text: string) =>
+  said(text).marks?.map(({ number, value }) => `${number}=${value}`) ?? [];
 
-describe('what leaves the school in a request', () => {
-  it('changes each name for the number in the call', () => {
+describe('who a request is about', () => {
+  it('is each student by their name', () => {
     expect(withoutNames('Davi tirou 7 e joão pedro 8', people)).toBe('#3 tirou 7 e #4 8');
     expect(withoutNames('Ana Luíza tirou 5', people)).toBe('#2 tirou 5');
   });
-  it('keeps every student a name may be of', () => {
+  it('is every student a name may be of', () => {
     expect(withoutNames('Ana tirou 5', people)).toBe('#1|#2 tirou 5');
-  });
-  it('sends no name, with the class and the request together', () => {
-    const sent = instructions({
-      request: withoutNames('Davi de Moura tirou 7', people),
-      ...{ group: first, students: people, term: TERM, part: TERM.parts[1] },
-      ...{ page: 'sala', waiting: '' },
+    expect(said('Ana tirou 8 e o Davi 7')).toMatchObject({
+      doubts: [{ numbers: [1, 2], value: 8 }],
+      marks: [{ number: 3, value: 7 }],
     });
-    for (const { name } of people)
-      for (const word of name.split(' ').filter((part) => part.length > 2))
-        expect(sent).not.toMatch(new RegExp(`\\b${word}\\b`, 'u'));
   });
 });
 
 describe('what a request is about', () => {
   it('is the class it names, or the open one', () => {
-    expect(classIn('prova do 9a: 3 tirou 7', first)).toBe(third);
-    expect(classIn('do 6 a 9 tiraram 5', second)).toBe(second);
+    expect(classIn('prova do 9a: 3 tirou 7', first).group).toBe(third);
+    expect(classIn('no sexto A o 3 tirou 7', third).group).toBe(first);
+    expect(classIn('do 6 a 9 tiraram 5', second).group).toBe(second);
+  });
+  it('is none when the class is not of this teacher, and never the open one', () => {
+    expect(classIn('7B: o 3 tirou 7', first)).toMatchObject({ group: undefined, label: '7B' });
+    expect(classIn('sétimo B: o 3 tirou 7', first).group).toBeUndefined();
   });
   it('is the assessment by its name or by what teachers call it', () => {
-    const named = (text: string) => partIn(text, TERM)?.id;
+    const named = (text: string) => partIn(text, TERM)?.part.id;
     expect(named('o caderno do 3 é 4')).toBe(CADERNO);
     expect(named('a avaliação 2 do 3 é 4')).toBe(SIMULADO);
     expect(named('no teste o 3 tirou 4')).toBe(PROVA);
@@ -67,49 +73,62 @@ describe('what a request is about', () => {
   });
 });
 
-describe('grades said without Claude', () => {
-  it('gives the rest only to whoever has no grade', () => {
-    expect(guess('na prova 3 tirou 4 e o resto 5', people, TERM)?.marks).toEqual([
-      { number: 3, value: 4 },
-      { number: 2, value: 5 },
-    ]);
+describe('the grades of a request', () => {
+  it.each([
+    ['o 12 tirou 8', ['12=8']],
+    ['o 12 tirou dez', ['12=10']],
+    ['o 12 é 7,5', ['12=7.5']],
+    ['o 12 tirou sete e meio', ['12=7.5']],
+    ['o 3 tirou 7 vírgula 5', ['3=7.5']],
+    ['nota 8 para o 12', ['12=8']],
+    ['8 para o 12 e 7 para o 3', ['12=8', '3=7']],
+    ['1 8, 2 7,5', ['1=8', '2=7.5']],
+    ['a nota do Davi é 8 e a do João Pedro é 0', ['3=8', '4=0']],
+    ['o Davi não fez, o 12 faltou', ['3=NF', '12=NF']],
+  ])('are the ones that were said: %s', (text, grades) => {
+    expect(gradesOf(text)).toEqual(grades);
+    expect(said(text).unread).toBeNull();
   });
-  it('gives everyone the same when all are said', () => {
-    expect(guess('todos tiraram 5', people, TERM)?.marks.map(({ number }) => number)).toEqual([
-      1, 2, 3, 4,
-    ]);
+  // Half of a request may be the grade of somebody else: it is all understood, or none of it is taken.
+  it.each([
+    'o 1 2 e 3 tiraram 8',
+    '1, 2 e 3 tirou 8',
+    'do 1 ao 3 tiraram 8',
+    'todos menos o 3 tiraram 8',
+    'o 3 não tirou 8',
+    'o 3 com 2 faltas',
+    'Davi Souza tirou 8',
+    'Xavier tirou 8 e o 3 tirou 7',
+    'no trabalho o 3 tirou 8',
+    'na prova o 3 tirou 8 e no caderno o 1 tirou 4',
+    'no 2º trimestre o 3 tirou 8',
+    'o 3 tirou 8,1 tirou 7',
+    'o 3 tirou 8 e reserva o projetor',
+    'Quem está quase nos 18,0?',
+  ])('are none when something is not understood: %s', (text) => {
+    expect(gradesOf(text)).toEqual([]);
+    expect(said(text).unread).toBeTruthy();
   });
-  it('waits for the teacher when a name is of two', () => {
-    expect(guess('#1|#2 tirou 8', people, TERM)?.doubt).toEqual({ numbers: [1, 2], value: 8 });
+  it('go to the assessment that was named', () => {
+    expect(said('simulado: o 3 tirou 5').part).toBe(SIMULADO);
+    expect(said('o 3 tirou 5').part).toBe(PROVA);
   });
-  it('does not invent what it did not understand', () => {
-    expect(guess('bom dia', people, TERM)).toBeNull();
+  it('are of the rest only for whoever has none in that assessment', () => {
+    expect(gradesOf('na prova 3 tirou 4 e o resto 5')).toEqual(['3=4', '2=5']);
+    expect(gradesOf('caderno: o resto 5')).toHaveLength(people.length);
+  });
+  it('are of everyone when all are said', () => {
+    expect(gradesOf('todos tiraram 5')).toEqual(people.map(({ number }) => `${number}=5`));
   });
 });
 
-describe('what Claude answers', () => {
-  it('reads the grades that have come before the end', () => {
-    expect(marksSoFar('{"notas":[{"n":1,"v":7.5},{"n":2,"v":"NF"},{"n":3')).toEqual([
-      { number: 1, value: 7.5 },
-      { number: 2, value: 'NF' },
-    ]);
+describe('what is not of grades', () => {
+  it('opens a page or shows the class', () => {
+    expect(said('volta para a sala').page).toBe('sala');
+    expect(said('quem precisa de ajuda?').lens).toBe('ajuda');
   });
-  it('drops what is not in the format', () => {
-    const reading = read(
-      '{"tela":"cofre","notas":[{"n":1,"v":-2},{"n":2,"v":6}],"reserva":{"o":"piscina","dia":3}}',
-    );
-    expect(reading).toMatchObject({
-      page: null,
-      marks: [{ number: 2, value: 6 }],
-      booking: null,
-    });
-    expect(read('sem formato')).toBeNull();
-  });
-  it('reads a booking and only a day of the week', () => {
-    const booking = (dia: unknown) =>
-      read(JSON.stringify({ reserva: { o: 'projetor-2', dia } }))?.booking;
-    expect(booking(4)).toEqual({ wish: 'projetor-2', weekday: 4 });
-    expect(booking(9)).toEqual({ wish: 'projetor-2', weekday: null });
+  it('is not understood without guessing', () => {
+    expect(said('bom dia').isNone).toBe(true);
   });
 });
 
@@ -119,7 +138,7 @@ describe('bookings', () => {
     at: () => Object.fromEntries(things.map((id) => [id, booking])),
   });
   const marcos: Booking = { id: 'b', label: '7B', teacher: 'Marcos' };
-  const ask = (text: string) => guess(text, people, TERM)?.booking;
+  const ask = (text: string) => said(text).booking ?? undefined;
 
   it('understands the thing and the day', () => {
     expect(ask('Reserve o projetor 2 para quinta')).toEqual({ wish: 'projetor-2', weekday: 4 });

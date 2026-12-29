@@ -20,11 +20,6 @@ vi.mock('../../src/teachers/home/robot/scene', () => ({
   }),
 }));
 
-/** What Claude answers; while nothing is said it is not there, as in the preview. */
-const claude = vi.fn((): Promise<{ text: string; truncated: boolean }> =>
-  Promise.reject(new Error()),
-);
-
 /** The browser's own listening, which the test speaks through. */
 const ears = {
   onresult: (_event: object) => undefined,
@@ -68,9 +63,6 @@ beforeAll(async () => {
     unobserve() {}
     disconnect() {}
   } as unknown as typeof ResizeObserver;
-  Object.assign(window, {
-    claude: { use: (name: string) => Promise.resolve(name === 'sample' ? claude : null) },
-  });
   Object.assign(window, { SpeechRecognition: Listener });
   Element.prototype.setPointerCapture = () => undefined;
   Portal = (await import('../../src/teachers/home/portal')).HomePortal;
@@ -87,7 +79,7 @@ const go = async (page: string) => {
 };
 beforeEach(() => {
   location.hash = '';
-  sessionStorage.clear();
+  localStorage.clear();
   sent.length = 0;
 });
 afterEach(cleanup);
@@ -186,12 +178,100 @@ describe('the robot’s field', () => {
     fireEvent.click(screen.getByLabelText(/^Robô da turma/u));
     expect(document.querySelector('.ta .th-time')).toBeTruthy();
 
-    claude.mockResolvedValueOnce({ text: '{"fala":"A média é 14,2."}', truncated: false });
     await ask('qual a média?');
-    expect(await screen.findByText('A média é 14,2.')).toBeTruthy();
+    expect(await screen.findByText(/^Não entendi/u)).toBeTruthy();
     expect(document.querySelector('.ta .th-time')).toBeNull();
+    // What was typed is still there, to be put right.
+    expect(screen.getByLabelText<HTMLTextAreaElement>('Peça ao portal').value).toBe(
+      'qual a média?',
+    );
     fireEvent.click(screen.getByLabelText('Fechar'));
-    expect(screen.queryByText('A média é 14,2.')).toBeNull();
+    expect(screen.queryByText(/^Não entendi/u)).toBeNull();
+  });
+
+  describe('with grades that were said', () => {
+    const waiting = () => document.querySelector('.ta-answer strong')?.textContent;
+    const press = (name: string) =>
+      act(async () => void fireEvent.click(screen.getByRole('button', { name })));
+    const say = async (text: string, now: string) => {
+      await ask(text);
+      await vi.waitFor(() => expect(waiting()).toBe(now));
+    };
+
+    it('takes none of a request while one of its students is not in the class', async () => {
+      open('notas');
+      await ask('na prova o 26 tirou 8 e o 45 tirou 7');
+      expect(await screen.findByText(/não tem o número 45, então não lancei nada/u)).toBeTruthy();
+      expect(document.querySelector('.tr-field[data-waiting]')).toBeNull();
+    });
+    it('never puts them in the open class when another one was named', async () => {
+      open('notas');
+      await ask('7B: o 26 tirou 8');
+      expect(await screen.findByText(/7B não é uma turma sua/u)).toBeTruthy();
+      expect(document.querySelector('.tr-field[data-waiting]')).toBeNull();
+    });
+    it('waits with them, whatever else happens, until the teacher says yes', async () => {
+      open('notas');
+      await say('na prova o 26 tirou 8 e o 27 tirou 7', '2 notas do 6A');
+      // Another page, a request that is not understood and its closing, and the Esc key.
+      await go('semana');
+      expect(waiting()).toBe('2 notas do 6A');
+      await ask('não, o 28 tirou');
+      fireEvent.click(await screen.findByLabelText('Fechar'));
+      fireEvent.keyDown(screen.getByLabelText('Peça ao portal'), { key: 'Escape' });
+      expect(waiting()).toBe('2 notas do 6A');
+      await go('notas');
+      // "Não" with a grade is one more grade, and not a no.
+      await say('o 28 tirou 5', '3 notas do 6A');
+      // The page closes and opens again.
+      cleanup();
+      open('notas');
+      expect(waiting()).toBe('3 notas do 6A');
+      expect(sent).toEqual([]);
+      await press('Gravar');
+      await vi.waitFor(() => expect(sent).toHaveLength(1), 3000);
+      expect(sent[0]).toMatchObject({
+        id: '1',
+        marks: [
+          { part: '111', student: '1026', from: null, to: 8 },
+          { part: '111', student: '1027', from: null, to: 7 },
+          { part: '111', student: '1028', from: null, to: 5 },
+        ],
+      });
+    });
+    it('does not mix them with those of another assessment', async () => {
+      open('notas');
+      await say('na prova o 26 tirou 8', '1 nota do 6A');
+      await ask('simulado: o 27 tirou 4');
+      expect(await screen.findByText(/grave ou descarte as notas de Prova do 6A/u)).toBeTruthy();
+      fireEvent.click(screen.getByLabelText('Fechar'));
+      expect(waiting()).toBe('1 nota do 6A');
+    });
+    it('asks who each name of more than one student is, one after the other', async () => {
+      open('notas');
+      await ask('na prova o Breno tirou 8 e o Davi 7');
+      expect(await screen.findByText('Qual Breno tirou 8,0?')).toBeTruthy();
+      fireEvent.click(screen.getByRole('button', { name: /Breno Figueira Lima/u }));
+      expect(await screen.findByText('Qual Davi tirou 7,0?')).toBeTruthy();
+      fireEvent.click(screen.getByRole('button', { name: /Davi Figueira Lima/u }));
+      expect(waiting()).toBe('2 notas do 6A');
+      expect(
+        [...document.querySelectorAll('.tr-field[data-waiting]')].map(
+          (cell) => cell.closest('tr')!.querySelector('th')!.textContent,
+        ),
+      ).toEqual(['BLBreno Figueira Lima', 'DLDavi Figueira Lima']);
+    });
+    it('obeys the school when it does not want grades by the robot', async () => {
+      const { SCHOOL } = await import('../../src/teachers/school');
+      SCHOOL.assistant = { ...SCHOOL.assistant, grades: false };
+      try {
+        open('notas');
+        await ask('na prova o 26 tirou 8');
+        expect(await screen.findByText(/A escola desligou o lançamento/u)).toBeTruthy();
+      } finally {
+        SCHOOL.assistant = { ...SCHOOL.assistant, grades: true };
+      }
+    });
   });
 });
 
@@ -252,7 +332,7 @@ describe('the grades', () => {
     expect(screen.getByRole('alert').textContent).toBe('até 8,5');
     expect(levelOf(LATE, PROVA)).toBe('none');
   });
-  it('tells who typed another grade meanwhile, and stays with it', async () => {
+  it('tells who typed another grade meanwhile, and the teacher says which one stays', async () => {
     answer.mockReturnValueOnce({
       state: 'saved',
       conflicts: [
@@ -266,10 +346,26 @@ describe('the grades', () => {
     type(LATE, PROVA, '7');
     await leave(LATE, PROVA);
     const told = await screen.findByRole('alert', {}, { timeout: 3000 });
-    expect(told.textContent).toMatch(
-      /A secretaria \(Secretaria Inventada\) lançou 6,5 em “Prova” para Breno Lima/u,
-    );
+    expect(told.textContent).toMatch(/1 nota que você digitou não entrou/u);
+    expect(told.textContent).toMatch(/6A · Breno Lima · Prova/u);
+    expect(told.textContent).toMatch(/A secretaria \(Secretaria Inventada\) lançou 6,5/u);
     expect(field(LATE, PROVA).value).toBe('6,5');
+    // Going back does not go over what somebody else typed.
+    expect(screen.queryByRole('button', { name: 'Desfazer' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Usar a minha, 7,0' }));
+    expect(field(LATE, PROVA).value).toBe('7,0');
+    await vi.waitFor(() => expect(sent).toHaveLength(2), 3000);
+    expect(sent[1]).toMatchObject({ marks: [{ student: '1026', from: 6.5, to: 7 }] });
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+  it('keeps the field while the parallel test comes into sight, and no key goes nowhere', async () => {
+    open('notas');
+    const cell = field(LATE, PROVA);
+    act(() => cell.focus());
+    fireEvent.change(cell, { target: { value: '4' } });
+    expect(document.activeElement).toBe(field(LATE, PROVA));
+    fireEvent.change(field(LATE, PROVA), { target: { value: '4,5' } });
+    expect(field(LATE, PROVA).value).toBe('4,5');
   });
   it('keeps the numbers of the call when only some are shown', () => {
     open('notas');

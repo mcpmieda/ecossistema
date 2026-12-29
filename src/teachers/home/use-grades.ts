@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import type { TermIdV1 } from '../../../shared/teachers/panel-v1';
 import type {
-  MarkConflictV1,
+  ClassRecoveriesV1,
+  RecoveryMarkV1,
   TeachersAbsencesV1,
   TeachersPortalV1,
 } from '../../../shared/teachers/portal-v1';
@@ -10,16 +12,25 @@ import {
   isSameSchool,
   markOf,
   openSchool,
+  personName,
   SCHOOL,
   type Grades,
   type Mark,
   type Part,
   type Student,
 } from '../school';
-import { readAbsences, REFUSALS, saveChange } from '../server';
+import { readAbsences, readRecoveries, REFUSALS, saveChange } from '../server';
 import { withMark } from './assistant';
-import { conflictLine, newsOf } from './changes';
-import { createKeeper, type KeeperState, type Typed } from './keeper';
+import { newsOf } from './changes';
+import { deviceStore } from './device';
+import {
+  createKeeper,
+  recoveryPart,
+  recoveryTerm,
+  type KeeperState,
+  type Place,
+  type Value,
+} from './keeper';
 
 /** One grade typed, or all of a request: they go back together. */
 type Change = { group: string; part: string; values: ReadonlyMap<string, Mark> };
@@ -53,6 +64,27 @@ const withAbsences = (grades: Grades, absences: TeachersAbsencesV1): Grades =>
     }),
   );
 const isGone = ({ move }: Student) => move?.way === 'to';
+const withRecovery = (
+  students: ClassRecoveriesV1,
+  { part, student, to }: Pick<Place, 'part' | 'student'> & { to: Value },
+): ClassRecoveriesV1 =>
+  students.map((item) =>
+    item.id !== student
+      ? item
+      : {
+          ...item,
+          terms: item.terms.map((term, index) =>
+            index + 1 === recoveryTerm(part) ? { ...term, recovery: to as RecoveryMarkV1 } : term,
+          ),
+        },
+  );
+/** The changes without the one of a place: over what somebody else typed there is no going back. */
+const without = (changes: readonly Change[], { group, part, student }: Place): Change[] =>
+  changes.flatMap((change) => {
+    if (change.group !== group || change.part !== part) return [change];
+    const values = new Map([...change.values].filter(([id]) => id !== student));
+    return values.size ? [{ ...change, values }] : [];
+  });
 /** Tells the teacher something: what went wrong or, as news, what somebody else did. */
 export type Tell = (line: string, isNews?: boolean) => void;
 
@@ -63,8 +95,15 @@ export function useGrades(onTell: Tell) {
     grades: everyone(),
     parts: each(({ parts }) => parts) as Parts,
     changes: [] as Change[],
+    /** The final recoveries of each class that was opened; null when they could not be read. */
+    recoveries: {} as Readonly<Record<string, ClassRecoveriesV1 | null>>,
   }));
-  const [saving, setSaving] = useState<KeeperState>({ kind: 'saved', waiting: 0 });
+  const [saving, setSaving] = useState<KeeperState>({
+    kind: 'saved',
+    waiting: 0,
+    isKept: true,
+    stuck: [],
+  });
   /** What is on the page now, for what answers between two drawings of it. */
   const latest = useRef(state);
   const tell = useRef(onTell);
@@ -75,16 +114,41 @@ export function useGrades(onTell: Tell) {
     latest.current = { ...latest.current, ...next };
     setState(latest.current);
   };
-  const become = (list: readonly Pick<Typed, 'group' | 'part' | 'student' | 'to'>[]) =>
-    show({
-      grades: list
-        .filter(({ group }) => latest.current.grades[group])
-        .reduce(
-          (grades, { group, part, student, to }) =>
-            applied(grades, { group, part, values: new Map([[student, to]]) }),
-          latest.current.grades,
-        ),
-    });
+  /** Each grade on the page as it was typed or as the school has it, in its own place. */
+  const become = (list: readonly (Place & { to: Value })[]) => {
+    let { grades, recoveries } = latest.current;
+    for (const { group, part, student, to } of list) {
+      const recovered = recoveries[group];
+      if (recoveryTerm(part) === null && grades[group])
+        grades = applied(grades, { group, part, values: new Map([[student, to as Mark]]) });
+      else if (recovered)
+        recoveries = { ...recoveries, [group]: withRecovery(recovered, { part, student, to }) };
+    }
+    show({ grades, recoveries });
+  };
+  /** What the page has in a place; nothing when the student or the class is not here any more. */
+  const valueAt = ({ group, part, student }: Place): Value | undefined => {
+    const term = recoveryTerm(part);
+    const { grades, recoveries } = latest.current;
+    if (term !== null)
+      return recoveries[group]?.find(({ id }) => id === student)?.terms[term - 1]!.recovery;
+    const found = grades[group]?.find(({ id }) => id === student);
+    return found && markOf(found, part);
+  };
+  /** With what the page has as the school was just read, and what waits seen over it. */
+  const catchUp = (isRead: (place: Place) => boolean = () => true) => {
+    for (const item of keeper.stuck()) {
+      const now = isRead(item) ? valueAt(item) : undefined;
+      if (now !== undefined) keeper.found(item, now);
+    }
+    become(keeper.pending());
+  };
+  const showRecoveries = (group: string, found: ClassRecoveriesV1 | null) => {
+    const students =
+      found && found.map((student) => ({ ...student, name: personName(student.name) }));
+    show({ recoveries: { ...latest.current.recoveries, [group]: students } });
+    catchUp((place) => place.group === group && recoveryTerm(place.part) !== null);
+  };
 
   /** The absences come after the page is open, and again with the school as it is then. */
   const absences = useRef<TeachersAbsencesV1>({});
@@ -97,34 +161,25 @@ export function useGrades(onTell: Tell) {
   const [keeper] = useState(() =>
     createKeeper({
       save: saveChange,
-      store: sessionStorage,
+      store: deviceStore(),
+      owner: SCHOOL.teacher.oid,
       onState: setSaving,
-      onConflict: (group, conflict: MarkConflictV1) => {
-        const { part: id, student: who, now } = conflict;
-        become([{ group, part: id, student: who, to: now }]);
-        const student = latest.current.grades[group]!.find((item) => item.id === who);
-        const part = latest.current.parts[group]!.find((item) => item.id === id);
-        if (student && part)
-          tell.current(conflictLine(conflict, { student, part, label: classOf(group).label }));
+      onNow: (place, now) => {
+        become([{ ...place, to: now }]);
+        show({ changes: without(latest.current.changes, place) });
       },
-      onRefused: (typed, reason) => {
-        become(typed.map((item) => ({ ...item, to: item.from })));
-        tell.current(
-          reason === 'over-maximum'
-            ? 'O valor dessa avaliação mudou. Atualize a página.'
-            : REFUSALS[reason],
-        );
-      },
+      onRecoveries: showRecoveries,
     }),
   );
   /** The page opens again by the teacher's own hand: what waits comes back with it. */
   const isComingIn = useRef(false);
   useEffect(() => {
-    become(keeper.restore());
+    keeper.restore();
+    catchUp();
     const back = () => void keeper.flush();
     const hidden = () => document.visibilityState === 'hidden' && void keeper.flush(true);
     const leaving = (event: BeforeUnloadEvent) => {
-      if (!keeper.isEmpty() && !isComingIn.current) event.preventDefault();
+      if (!keeper.isSafe() && !isComingIn.current) event.preventDefault();
     };
     addEventListener('online', back);
     addEventListener('beforeunload', leaving);
@@ -153,7 +208,7 @@ export function useGrades(onTell: Tell) {
   /** Reads what the school has now into the page. With another day, class or trimester the page
    * itself opens again. */
   const renew = (portal: TeachersPortalV1): boolean => {
-    if (!keeper.isEmpty()) return false;
+    if (!keeper.isSafe()) return false;
     if (!isSameSchool(portal)) {
       location.reload();
       return false;
@@ -163,7 +218,10 @@ export function useGrades(onTell: Tell) {
     show({
       grades: withAbsences(everyone(), absences.current),
       parts: each(({ parts }) => parts),
+      recoveries: {},
+      changes: [],
     });
+    catchUp();
     void askAbsences();
     const news = SCHOOL.classes.flatMap(({ id, parts, students }) =>
       students.flatMap((student) => {
@@ -194,6 +252,29 @@ export function useGrades(onTell: Tell) {
     renew,
     parts: state.parts,
     saving,
+    /** Of a grade that did not go in, which one stays. */
+    decide: keeper.decide,
+    /** Sends what waits before the teacher signs out; whether they may go. What could not be sent stays
+     * on this device, and asked again they go. */
+    finish: async () => {
+      if (isComingIn.current || (await keeper.finish())) return true;
+      isComingIn.current = keeper.isKept();
+      tell.current(
+        keeper.isKept()
+          ? 'Sem conexão: há nota que ainda não foi gravada. Ela fica guardada neste aparelho e vai quando você entrar de novo aqui. Para sair assim mesmo, toque em Sair outra vez.'
+          : 'Sem conexão: há nota que ainda não foi gravada, e este navegador não consegue guardá-la. Espere a conexão voltar antes de sair.',
+      );
+      return false;
+    },
+    recoveries: state.recoveries,
+    askRecoveries: async (group: string) => showRecoveries(group, await readRecoveries(group)),
+    setRecovery: (group: string, student: string, term: TermIdV1, to: RecoveryMarkV1) => {
+      const place = { group, part: recoveryPart(term), student };
+      const from = valueAt(place);
+      if (from === undefined || from === to) return;
+      become([{ ...place, to }]);
+      keeper.put({ ...place, from, to });
+    },
     comeIn: () => {
       isComingIn.current = true;
       location.reload();

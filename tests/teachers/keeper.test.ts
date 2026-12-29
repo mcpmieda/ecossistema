@@ -1,42 +1,50 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createKeeper, type KeeperState, type Typed } from '../../src/teachers/home/keeper';
-import type { Mark } from '../../src/teachers/school';
+import { createKeeper, type KeeperState, type Value } from '../../src/teachers/home/keeper';
 import { PortalAwayError, type SaveChange } from '../../src/teachers/server';
-import type { MarkConflictV1 } from '../../shared/teachers/portal-v1';
+import type { MarkConflictV1, TeachersPortalAnswerV1 } from '../../shared/teachers/portal-v1';
+import { inventedStore } from './invented-server';
 
-const typed = (from: Mark, to: Mark, student = '1', group = '10'): Typed => ({
-  group,
-  part: '7',
-  student,
-  from,
-  to,
+const place = (student = '1', group = '10') => ({ group, part: '7', student });
+const typed = (from: Value, to: Value, student?: string, group?: string) => ({
+  ...place(student, group),
+  ...{ from, to },
 });
-/** What the school was asked to save: the class and, of each grade, over which one and which. */
-const asked = (save: ReturnType<typeof vi.fn<SaveChange>>) =>
-  save.mock.calls.map(([change]) => {
-    if (change.operation !== 'marks') throw new Error(change.operation);
-    return [change.id, ...change.marks.map(({ student, from, to }) => [student, from, to])];
-  });
+const conflict = (now: number, as: 'self' | 'office' = 'office', student = '1') => ({
+  ...{ part: '7', student, now },
+  by: { name: 'Alguém', as, at: '2027-03-10T12:00:00Z' },
+});
+const saved = (...conflicts: MarkConflictV1[]): TeachersPortalAnswerV1 => ({
+  state: 'saved',
+  ...(conflicts.length && { conflicts }),
+});
 
 describe('the grades on their way to the school', () => {
-  const kept = new Map<string, string>();
-  const store = {
-    getItem: (key: string) => kept.get(key) ?? null,
-    setItem: (key: string, value: string) => void kept.set(key, value),
-    removeItem: (key: string) => void kept.delete(key),
-  };
+  let store = inventedStore();
   const save = vi.fn<SaveChange>();
-  const onConflict = vi.fn();
-  const onRefused = vi.fn();
+  const onNow = vi.fn();
   let state: KeeperState;
-  const open = () =>
-    createKeeper({ save, store, onState: (now) => (state = now), onConflict, onRefused });
+  const open = (kept: Storage | null = store) => {
+    const keeper = createKeeper({
+      ...{ save, store: kept, owner: 'helena', onNow },
+      onState: (now) => (state = now),
+      onRecoveries: () => undefined,
+    });
+    keeper.restore();
+    return keeper;
+  };
+  /** What the school was asked to save: the class and, of each grade, over which one and which. */
+  const asked = () =>
+    save.mock.calls.map(([change]) => {
+      if (change.operation !== 'marks') throw new Error(change.operation);
+      return [change.id, ...change.marks.map(({ student, from, to }) => [student, from, to])];
+    });
+  const SAVED = { kind: 'saved', waiting: 0, isKept: true, stuck: [] };
 
   beforeEach(() => {
     vi.useFakeTimers();
-    vi.clearAllMocks();
-    kept.clear();
-    save.mockResolvedValue({ state: 'saved' });
+    vi.resetAllMocks();
+    store = inventedStore();
+    save.mockResolvedValue(saved());
   });
   afterEach(() => vi.useRealTimers());
 
@@ -44,30 +52,32 @@ describe('the grades on their way to the school', () => {
     const keeper = open();
     keeper.put(typed(null, 7));
     keeper.put(typed(7, 7.5));
-    expect(state).toEqual({ kind: 'saving', waiting: 1 });
+    expect(state).toEqual({ ...SAVED, kind: 'saving', waiting: 1 });
+    expect(store.length).toBe(1);
     await vi.runAllTimersAsync();
-    expect(asked(save)).toEqual([['10', ['1', null, 7.5]]]);
-    expect(state).toEqual({ kind: 'saved', waiting: 0 });
-    expect(kept.size).toBe(0);
+    expect(asked()).toEqual([['10', ['1', null, 7.5]]]);
+    expect(state).toEqual(SAVED);
+    expect(store.length).toBe(0);
   });
-  it('says nothing of a grade that went back to what it was', async () => {
+  it('asks the school also of a grade that went back to what it was: it may have another by now', async () => {
     const keeper = open();
     keeper.put(typed(6, 8));
     keeper.put(typed(8, 6));
+    save.mockResolvedValueOnce(saved(conflict(9)));
     await vi.runAllTimersAsync();
-    expect(save).not.toHaveBeenCalled();
-    expect(keeper.isEmpty()).toBe(true);
+    expect(asked()).toEqual([['10', ['1', 6, 6]]]);
+    expect(state.stuck).toMatchObject([{ now: 9, to: 6 }]);
   });
   it('types over the grade that is on its way, and not over the one before it', async () => {
-    let answer!: (value: { state: 'saved' }) => void;
+    let answer!: (value: TeachersPortalAnswerV1) => void;
     save.mockReturnValueOnce(new Promise((done) => (answer = done)));
     const keeper = open();
     keeper.put(typed(null, 7));
     await vi.advanceTimersByTimeAsync(2000);
     keeper.put(typed(7, 9));
-    answer({ state: 'saved' });
+    answer(saved());
     await vi.runAllTimersAsync();
-    expect(asked(save)).toEqual([
+    expect(asked()).toEqual([
       ['10', ['1', null, 7]],
       ['10', ['1', 7, 9]],
     ]);
@@ -77,22 +87,22 @@ describe('the grades on their way to the school', () => {
     keeper.put(typed(null, 7));
     keeper.put(typed(null, 5, '2', '20'));
     await vi.runAllTimersAsync();
-    expect(asked(save).map(([group]) => group)).toEqual(['10', '20']);
+    expect(asked().map(([group]) => group)).toEqual(['10', '20']);
   });
   it('keeps the grade while there is no internet, also through a reload, and sends it after', async () => {
     save.mockRejectedValueOnce(new TypeError('offline'));
     const first = open();
     first.put(typed(null, 7));
     await vi.advanceTimersByTimeAsync(1500);
-    expect(state).toEqual({ kind: 'away', waiting: 1 });
+    expect(state).toEqual({ ...SAVED, kind: 'away', waiting: 1 });
     first.stop();
 
     const second = open();
-    expect(second.restore()).toEqual([typed(null, 7)]);
+    expect(second.pending()).toMatchObject([typed(null, 7)]);
     await vi.runAllTimersAsync();
-    expect(asked(save).at(-1)).toEqual(['10', ['1', null, 7]]);
-    expect(state).toEqual({ kind: 'saved', waiting: 0 });
-    expect(open().restore()).toEqual([]);
+    expect(asked().at(-1)).toEqual(['10', ['1', null, 7]]);
+    expect(state).toEqual(SAVED);
+    expect(open().pending()).toEqual([]);
   });
   it('still sends the grade typed while the one before it failed, over what the school has', async () => {
     let fail!: (cause: Error) => void;
@@ -103,54 +113,126 @@ describe('the grades on their way to the school', () => {
     keeper.put(typed(7, 9));
     fail(new TypeError('offline'));
     await vi.runAllTimersAsync();
-    expect(asked(save).at(-1)).toEqual(['10', ['1', 4, 9]]);
+    expect(asked().at(-1)).toEqual(['10', ['1', 4, 9]]);
   });
-  it('tells what somebody else typed, and what the school did not take', async () => {
-    const conflict: MarkConflictV1 = { part: '7', student: '1', now: 6, by: null };
-    save.mockResolvedValueOnce({ state: 'saved', conflicts: [conflict] });
+  it('knows its own grade again when it got there and only the answer was lost', async () => {
+    save.mockRejectedValueOnce(new TypeError('the answer did not come'));
     const keeper = open();
-    keeper.put(typed(8, 9));
+    keeper.put(typed(null, 7));
+    await vi.advanceTimersByTimeAsync(1500);
+    keeper.put(typed(7, 9));
+    save.mockResolvedValueOnce(saved(conflict(7, 'self')));
     await vi.runAllTimersAsync();
-    expect(onConflict).toHaveBeenCalledWith('10', conflict);
-
-    save.mockResolvedValueOnce({ state: 'refused', reason: 'closed' });
-    keeper.put(typed(null, 9, '2'));
-    await vi.runAllTimersAsync();
-    expect(onRefused).toHaveBeenCalledWith([typed(null, 9, '2')], 'closed');
-    expect(keeper.isEmpty()).toBe(true);
+    expect(asked().slice(1)).toEqual([
+      ['10', ['1', null, 9]],
+      ['10', ['1', 7, 9]],
+    ]);
+    expect(state).toEqual(SAVED);
   });
-  it('takes back only the grade the school does not take, and saves the others', async () => {
-    const saved = new Set<string>();
+
+  describe('a grade that did not go in', () => {
+    const stop = async () => {
+      const keeper = open();
+      keeper.put(typed(8, 9));
+      save.mockResolvedValueOnce(saved(conflict(6)));
+      await vi.runAllTimersAsync();
+      save.mockClear();
+      return keeper;
+    };
+
+    it('is never dropped: the page has the other one, and the teacher is asked', async () => {
+      await stop();
+      expect(onNow).toHaveBeenLastCalledWith(expect.objectContaining(place()), 6);
+      expect(state).toMatchObject({
+        kind: 'stuck',
+        stuck: [{ now: 6, to: 9, why: { as: 'office' } }],
+      });
+      // Also with the page closed and open again.
+      expect(open().stuck()).toMatchObject([{ now: 6, to: 9 }]);
+    });
+    it('goes over the other one only when the teacher says so', async () => {
+      const keeper = await stop();
+      keeper.decide(place(), true);
+      await vi.runAllTimersAsync();
+      expect(asked()).toEqual([['10', ['1', 6, 9]]]);
+      expect(onNow).toHaveBeenLastCalledWith(place(), 9);
+      expect(state).toEqual(SAVED);
+    });
+    it('goes away when the teacher stays with the other one', async () => {
+      const keeper = await stop();
+      keeper.decide(place(), false);
+      await vi.runAllTimersAsync();
+      expect(save).not.toHaveBeenCalled();
+      expect(onNow).toHaveBeenLastCalledWith(place(), 6);
+      expect(state).toEqual(SAVED);
+      expect(store.length).toBe(0);
+    });
+    it('waits with the question when it is typed again before the answer', async () => {
+      const keeper = await stop();
+      keeper.put(typed(6, 7));
+      await vi.runAllTimersAsync();
+      expect(save).not.toHaveBeenCalled();
+      expect(state.stuck).toMatchObject([{ now: 6, to: 7 }]);
+    });
+    it('is nothing to decide when the school, read again, has it', async () => {
+      const keeper = await stop();
+      keeper.found(place(), 5);
+      expect(state.stuck).toMatchObject([{ now: 5, to: 9, why: null }]);
+      keeper.found(place(), 9);
+      expect(state).toEqual(SAVED);
+    });
+  });
+
+  it('holds only the grade the school does not take, and saves the others', async () => {
+    const kept = new Set<string>();
     save.mockImplementation(async (change) => {
       if (change.operation !== 'marks') throw new Error(change.operation);
       const students = change.marks.map(({ student }) => student);
       if (students.includes('13')) return { state: 'refused', reason: 'not-yours' };
-      for (const student of students) saved.add(student);
-      return { state: 'saved' };
+      for (const student of students) kept.add(student);
+      return saved();
     });
     const keeper = open();
     for (let student = 1; student <= 30; student += 1) keeper.put(typed(null, 5, String(student)));
     await vi.runAllTimersAsync();
-    expect(saved.size).toBe(29);
-    expect(onRefused).toHaveBeenCalledTimes(1);
-    expect(onRefused).toHaveBeenCalledWith([typed(null, 5, '13')], 'not-yours');
-    expect(state).toEqual({ kind: 'saved', waiting: 0 });
+    expect(kept.size).toBe(29);
+    expect(state).toMatchObject({ waiting: 0, stuck: [{ student: '13', why: 'not-yours' }] });
   });
-  it('takes all of them back at once when the trimester closed', async () => {
+  it('holds all of them at once when the trimester closed', async () => {
     save.mockResolvedValue({ state: 'refused', reason: 'closed' });
     const keeper = open();
     keeper.put(typed(null, 5, '1'));
     keeper.put(typed(null, 5, '2'));
     await vi.runAllTimersAsync();
     expect(save).toHaveBeenCalledTimes(1);
-    expect(onRefused.mock.calls[0]![0]).toHaveLength(2);
+    expect(state.stuck).toHaveLength(2);
   });
   it('waits for the teacher to come in again when the session is over, and loses nothing', async () => {
     save.mockRejectedValueOnce(new PortalAwayError(401));
     const keeper = open();
     keeper.put(typed(null, 7));
     await vi.advanceTimersByTimeAsync(1500);
-    expect(state).toEqual({ kind: 'out', waiting: 1 });
-    expect(open().restore()).toEqual([typed(null, 7)]);
+    expect(state).toEqual({ ...SAVED, kind: 'out', waiting: 1 });
+    expect(open().pending()).toMatchObject([typed(null, 7)]);
+  });
+  it('says when the browser keeps nothing, and then is not safe to close', async () => {
+    save.mockRejectedValueOnce(new TypeError('offline'));
+    const keeper = open(null);
+    keeper.put(typed(null, 7));
+    await vi.advanceTimersByTimeAsync(1500);
+    expect(state).toEqual({ ...SAVED, kind: 'away', waiting: 1, isKept: false });
+    expect(keeper.isSafe()).toBe(false);
+    await vi.runAllTimersAsync();
+    expect(keeper.isSafe()).toBe(true);
+  });
+  it('sends all that waits before the teacher signs out, and says when it could not', async () => {
+    const keeper = open();
+    keeper.put(typed(null, 7));
+    keeper.put(typed(null, 5, '2', '20'));
+    expect(await keeper.finish()).toBe(true);
+    expect(asked()).toHaveLength(2);
+    keeper.put(typed(7, 8));
+    save.mockRejectedValueOnce(new TypeError('offline'));
+    expect(await keeper.finish()).toBe(false);
   });
 });

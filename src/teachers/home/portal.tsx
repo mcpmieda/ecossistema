@@ -58,7 +58,8 @@ import {
   type Shown,
 } from './assistant';
 import { nameOf, placeFor, useBookings } from './bookings';
-import { stoppedLine } from './changes';
+import { nameOf as nameOfStudent, stoppedLine } from './changes';
+import { recoveryTerm, type Place } from './keeper';
 import { ClassRing, MarkBars } from './charts';
 import { Classroom } from './classroom';
 import { Finder } from './finder';
@@ -67,6 +68,7 @@ import { ClassPanel, StudentPanel, type SetMark } from './panels';
 import { planOf, ROOM_VIEW } from './plans';
 import { Recoveries } from './recoveries';
 import { Saving } from './saving';
+import { StuckGrades } from './stuck';
 import type { Flying } from './school-map';
 import { SCHOOL_ROOMS } from './school-rooms';
 import { useSeating, type Seating } from './seating';
@@ -439,25 +441,26 @@ function GradesPage({
     shown: Shown | null;
     gone: Student[];
     onSettle?: (student: string) => void;
-    oneByOne: boolean;
-    onOneByOne: (on: boolean) => void;
+    /** The assessment typed one student at a time, on a phone. */
+    oneByOne: Part | undefined;
+    onOneByOne: (part: string | null) => void;
     onSetMark: SetMark;
     onUndo?: () => void;
     /** Opens what is the teacher's to change in a column or, without one, a new activity. */
     onPart: (part?: Part) => void;
     saving: ReactNode;
   }>) {
-  if (oneByOne && part)
+  if (oneByOne)
     return (
       <GradesPhone
-        key={`${group.id}-${part.id}`}
+        key={`${group.id}-${oneByOne.id}`}
         students={students}
         term={term}
-        part={part}
+        part={oneByOne}
         saving={saving}
-        onPart={onMark}
-        onMark={(student, value) => onSetMark(student, part.id, value)}
-        onBack={() => onOneByOne(false)}
+        onPart={onOneByOne}
+        onMark={(student, value) => onSetMark(student, oneByOne.id, value)}
+        onBack={() => onOneByOne(null)}
       />
     );
   if (term.state === 'ahead')
@@ -492,7 +495,7 @@ function GradesPage({
         gone={gone}
         onSettle={onSettle}
         saving={saving}
-        onOneByOne={() => onOneByOne(true)}
+        onOneByOne={() => onOneByOne(part!.id)}
         shown={shown}
       />
       {phone ? null : (
@@ -546,7 +549,8 @@ export function HomePortal({
   const [partId, setPartId] = useState<string | null>(null);
   const [lens, setLens] = useState<Lens>('todos');
   const [studentId, setStudentId] = useState<string | null>(null);
-  const [oneByOne, setOneByOne] = useState(false);
+  /** The assessment typed one student at a time: only the teacher changes it. */
+  const [oneByOne, setOneByOne] = useState<string | null>(null);
   /** The page the school was opened from: the class chosen there opens on it. */
   const cameFrom = useRef<Tab>('sala');
   /** The camera is on its way over the school to this room or from it, with the room's page over it. */
@@ -558,6 +562,8 @@ export function HomePortal({
   /** The class whose room it flew to: its picture does not come closer again. */
   const [flownTo, setFlownTo] = useState('');
   const bars = useRef<HTMLElement>(null);
+  /** The student who opens with the page the teacher is going to. */
+  const coming = useRef<string | null>(null);
   useEffect(() => {
     const change = () => {
       const next = tabNow();
@@ -566,8 +572,9 @@ export function HomePortal({
         setFlying(null);
         setFlight(null);
       }
-      setStudentId(null);
-      setOneByOne(false);
+      setStudentId(coming.current);
+      coming.current = null;
+      setOneByOne(null);
       scrollTo(0, 0);
     };
     addEventListener('hashchange', change);
@@ -590,9 +597,6 @@ export function HomePortal({
   const seating = useSeating(group, saved[classId]!);
   const bookings = useBookings(tell);
   const renew = useRef<(portal: TeachersPortalV1) => void>(undefined);
-  useEffect(() => {
-    renew.current = (portal) => marks.renew(portal) && bookings.renew();
-  });
   useEffect(() => {
     let read = Date.now();
     const back = async () => {
@@ -624,7 +628,7 @@ export function HomePortal({
       }
       if (to.part) setPartId(to.part);
       setLens(to.lens ?? 'todos');
-      setStudentId(to.student ?? null);
+      setStudentId(null);
       if (to.page && to.page !== tab) go(to.page);
     },
     onSave: setMarks,
@@ -644,15 +648,18 @@ export function HomePortal({
     },
   });
   const { shown: asked } = assistant;
+  useEffect(() => {
+    renew.current = (portal) => !assistant.isWaiting && marks.renew(portal) && bookings.renew();
+  });
   /** While the request is read or its answer is on the page. */
   const held = asked !== null || (assistant.answer.kind !== 'rest' && !assistant.answer.tip);
   useEffect(() => {
     if (phone && tab === 'sala' && held)
       document.querySelector('.tr-room')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }, [phone, tab, held]);
-  const { answer, drop } = assistant;
+  const { answer, close } = assistant;
   useEffect(() => {
-    if (answer.tip || answer.read || (tab !== 'sala' && answer.stays)) drop();
+    if (answer.tip || answer.read || (tab !== 'sala' && answer.stays)) close();
   }, [tab]);
   /** The grade that cannot go in is brought to sight in the sheet. */
   const wrong = asked?.wrong.size ?? 0;
@@ -666,7 +673,9 @@ export function HomePortal({
   /** With the grades that wait already in their places. */
   const grades = withShown(saved, asked);
   const setMarkHere: SetMark = (student, id, value) => {
-    if (assistant.waits(classId, id)) return assistant.fix(student, value);
+    if (assistant.has(classId, id, student)) return assistant.fix(student, value);
+    // The robot's "Desfazer" is of what it saved, not of what is typed after it.
+    if (answer.kind === 'saved') assistant.rest();
     const typed = [...here.parts, here.parallel].find((item) => item?.id === id)!;
     const waiting = saved[classId]!.filter((item) => isMissing(item, typed));
     setMarks(classId, id, new Map([[student, value]]));
@@ -678,13 +687,32 @@ export function HomePortal({
       assistant.finished(group, id);
   };
   const shownHere = asked?.group === classId ? asked : null;
+  const placeName = ({ group: id, part: what, student: who }: Place) => {
+    const recovery = recoveryTerm(what);
+    const everyone = [
+      ...(saved[id] ?? []),
+      ...(marks.gone[id] ?? []),
+      ...(marks.recoveries[id] ?? []),
+    ];
+    const found = everyone.find((item) => item.id === who);
+    return [
+      SCHOOL.classes.find((item) => item.id === id)?.label ?? 'Outra turma',
+      found ? nameOfStudent(found) : 'aluno que saiu da turma',
+      recovery
+        ? `recuperação do ${recovery}º trimestre`
+        : (parts[id]?.find((item) => item.id === what)?.name ?? 'avaliação apagada'),
+    ].join(' · ');
+  };
   const students = grades[group.id]!;
   const classes = BY_SUBJECT
     ? SCHOOL.classes.filter(({ subject }) => subject === group.subject)
     : SCHOOL.classes;
   const current = currentLesson(now)?.group.id;
-  const typing =
-    phone && tab === 'notas' && oneByOne && part !== undefined && takesGrades(here, group);
+  const typedPart =
+    phone && tab === 'notas' && takesGrades(here, group)
+      ? [...here.parts, here.parallel].find((item) => item?.id === oneByOne)
+      : undefined;
+  const typing = typedPart !== undefined;
   const besideRoom = !phone && (tab === 'sala' || tab === 'notas');
   /** The day and the week are of every class. */
   const everyClass = tab === 'hoje' || tab === 'semana' || tab === 'escola';
@@ -699,6 +727,9 @@ export function HomePortal({
     setLens(next);
     setStudentId(null);
   };
+  /** Touched on the page: who a grade is of, while the robot asks, or the student to open. */
+  const pickStudent = (id: string | null) =>
+    id && shownHere?.doubts[0]?.students.includes(id) ? assistant.choose(id) : setStudentId(id);
   const openStudent = (id: string, student: string) => {
     pickClass(id);
     setStudentId(student);
@@ -748,6 +779,7 @@ export function HomePortal({
           : TERM_OPTIONS
       }
       onChange={(next) => {
+        forget();
         setRecovers(next === RECOVERY.id);
         setTerm(SCHOOL.terms.find(({ id }) => String(id) === next) ?? SCHOOL.terms.at(-1)!);
         pickLens('todos');
@@ -812,9 +844,7 @@ export function HomePortal({
         lens={lens}
         onLens={pickLens}
         onMark={setPartId}
-        onStudent={(id) =>
-          id && shownHere?.doubt?.students.includes(id) ? assistant.choose(id) : setStudentId(id)
-        }
+        onStudent={pickStudent}
         shown={shownHere}
         review={
           shownHere && shownHere.marks.size + shownHere.wrong.size > 0 ? (
@@ -832,17 +862,25 @@ export function HomePortal({
   else if (recovering)
     page = (
       <div className="ts ts-alone">
-        <Recoveries key={group.id} group={group} phone={phone} onTell={tell} />
+        <Recoveries
+          key={group.id}
+          group={group}
+          students={marks.recoveries[group.id]}
+          phone={phone}
+          saving={<Saving state={saving} onComeIn={marks.comeIn} />}
+          onAsk={() => void marks.askRecoveries(group.id)}
+          onSet={(student, term, mark) => marks.setRecovery(group.id, student, term, mark)}
+        />
       </div>
     );
   else if (tab === 'notas')
     page = (
       <GradesPage
         {...shared}
-        oneByOne={typing}
+        oneByOne={typedPart}
         onOneByOne={setOneByOne}
         onMark={setPartId}
-        onStudent={setStudentId}
+        onStudent={pickStudent}
         onSetMark={setMarkHere}
         onUndo={undo && assistant.undo}
         onPart={(chosen) => setChanging({ part: chosen })}
@@ -920,6 +958,8 @@ export function HomePortal({
     onGrades: openGrades,
     onStudent: (id, who) => {
       openStudent(id, who);
+      if (tab === 'sala') return;
+      coming.current = who;
       go('sala');
     },
     onWeek: () => go('semana'),
@@ -1004,7 +1044,13 @@ export function HomePortal({
               <Avatar.Image src={teacherPhotoSrcV1(SCHOOL.teacher.oid)} alt={SCHOOL.teacher.name} />
               <Avatar.Fallback>{SCHOOL.teacher.initials}</Avatar.Fallback>
             </Avatar>
-            <Button isIconOnly size="sm" variant="ghost" aria-label="Sair" onPress={onLeave}>
+            <Button
+              isIconOnly
+              size="sm"
+              variant="ghost"
+              aria-label="Sair"
+              onPress={async () => (await marks.finish()) && onLeave()}
+            >
               <LogOut size={17} />
             </Button>
           </div>
@@ -1033,6 +1079,9 @@ export function HomePortal({
         )}
       </header>
 
+      {saving.stuck.length ? (
+        <StuckGrades items={saving.stuck} nameOf={placeName} onDecide={marks.decide} />
+      ) : null}
       {told ? (
         <p className="tp-alert" role="alert" data-news={told.isNews}>
           {told.line}
@@ -1052,7 +1101,7 @@ export function HomePortal({
         {school}
       </main>
       {changing ? partWindow(changing) : null}
-      {typing ? null : (
+      {typing || !SCHOOL.assistant.on ? null : (
         <AssistantBar
           assistant={assistant}
           grades={grades}

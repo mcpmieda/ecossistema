@@ -1,27 +1,15 @@
 import { Button, Modal } from '@heroui/react';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
+import type { TermIdV1 } from '../../../shared/teachers/panel-v1';
 import type {
   ClassRecoveriesV1,
-  RecoveryChangeV1,
   RecoveryMarkV1,
   RecoveryStudentV1,
 } from '../../../shared/teachers/portal-v1';
 import { MarkField } from '../grades';
-import {
-  firstWord,
-  personName,
-  pointsText,
-  recoversIn,
-  SCHOOL,
-  shortDay,
-  type SchoolClass,
-} from '../school';
-import { readRecoveries, REFUSALS, saveChange } from '../server';
+import { firstWord, pointsText, recoversIn, SCHOOL, shortDay, type SchoolClass } from '../school';
 import { subjectName } from '../subjects';
 import { Face } from '../ui';
-import { conflictLine } from './changes';
-import { Saving } from './saving';
-import type { Tell } from './use-grades';
 import './recoveries.css';
 
 const RESULTS: Readonly<
@@ -34,55 +22,15 @@ const RESULTS: Readonly<
   regiment: ['Regimento', 'below'],
 };
 const blankIn = ({ terms }: RecoveryStudentV1) =>
-  terms.flatMap(({ recovery }, index) => (recovery === null ? [(index + 1) as 1 | 2 | 3] : []));
+  terms.flatMap(({ recovery }, index) => (recovery === null ? [(index + 1) as TermIdV1] : []));
 
-/** One recovery, saved as the teacher leaves it. */
-function RecoveryField({
-  student,
-  term,
-  mark,
-  locked,
-  onSave,
-}: Readonly<{
-  student: RecoveryStudentV1;
-  term: 1 | 2 | 3;
-  mark: RecoveryMarkV1;
-  locked: boolean;
-  onSave: (mark: RecoveryMarkV1) => void;
-}>) {
-  const [typed, setTyped] = useState<RecoveryMarkV1>();
-  const shown = typed === undefined ? mark : typed;
-  const { max, min } = SCHOOL.terms[term - 1]!;
-  let level = 'none';
-  if (shown !== null) level = shown === 'NC' || shown < min ? 'below' : 'passing';
-  return (
-    <label
-      className="tr-field"
-      data-mark-column={`rec${term}`}
-      data-level={level}
-      onBlur={() => {
-        if (typed !== undefined && typed !== mark) onSave(typed);
-        setTyped(undefined);
-      }}
-    >
-      <MarkField
-        student={student}
-        mark={shown === 'NC' ? 'NF' : shown}
-        absent="N/C"
-        max={max}
-        locked={locked}
-        onMark={(_, value) => setTyped(value === 'NF' ? 'NC' : value)}
-      />
-    </label>
-  );
-}
-
+type Missed = Readonly<{ student: RecoveryStudentV1; terms: readonly TermIdV1[] }>;
 /** Missing a recovery fails the year by itself: it is asked first. */
 function MissedDialog({
-  student,
+  missed: { student, terms },
   onMissed,
   onClose,
-}: Readonly<{ student: RecoveryStudentV1; onMissed: () => void; onClose: () => void }>) {
+}: Readonly<{ missed: Missed; onMissed: () => void; onClose: () => void }>) {
   return (
     <Modal.Backdrop isOpen onOpenChange={(open) => open || onClose()}>
       <Modal.Container size="sm" placement="center">
@@ -91,7 +39,10 @@ function MissedDialog({
             <Modal.Heading>{firstWord(student.name)} faltou à recuperação?</Modal.Heading>
           </Modal.Header>
           <Modal.Body>
-            <p>Fica N/C onde ainda não há nota. Um só N/C reprova no ano.</p>
+            <p>
+              Fica N/C no {terms.map((term) => `${term}º`).join(' e no ')} trimestre. Um só N/C
+              reprova no ano.
+            </p>
           </Modal.Body>
           <Modal.Footer>
             <Button variant="secondary" onPress={onClose}>
@@ -112,66 +63,65 @@ function MissedDialog({
   );
 }
 
+function RecoveryField({
+  student,
+  term,
+  mark,
+  locked,
+  onSet,
+  onMissed,
+}: Readonly<{
+  student: RecoveryStudentV1;
+  term: TermIdV1;
+  mark: RecoveryMarkV1;
+  locked: boolean;
+  onSet: (mark: number | null) => void;
+  onMissed: () => void;
+}>) {
+  const { max, min } = SCHOOL.terms[term - 1]!;
+  let level = 'none';
+  if (mark !== null) level = mark === 'NC' || mark < min ? 'below' : 'passing';
+  return (
+    <label className="tr-field" data-mark-column={`rec${term}`} data-level={level}>
+      <MarkField
+        student={student}
+        mark={mark === 'NC' ? 'NF' : mark}
+        absent="N/C"
+        max={max}
+        locked={locked}
+        onMark={(_, value) => (value === 'NF' ? mark === 'NC' || onMissed() : onSet(value))}
+      />
+    </label>
+  );
+}
+
 /**
  * The final recoveries of a class: who takes them, in which trimesters, and how each year ends, all by
- * the calculation of the Centro. The recovery takes the place of its trimester's grade.
+ * the calculation of the Centro. The recovery takes the place of its trimester's grade. What is typed
+ * goes to the school as every other grade does (`keeper`).
  */
 export function Recoveries({
   group,
+  students,
   phone,
-  onTell,
-}: Readonly<{ group: SchoolClass; phone: boolean; onTell: Tell }>) {
+  saving,
+  onAsk,
+  onSet,
+}: Readonly<{
+  group: SchoolClass;
   /** Nothing while they are read; null when they could not be. */
-  const [students, setStudents] = useState<ClassRecoveriesV1 | null>();
-  const [sending, setSending] = useState(0);
-  const [missed, setMissed] = useState<RecoveryStudentV1 | null>(null);
+  students: ClassRecoveriesV1 | null | undefined;
+  phone: boolean;
+  saving: ReactNode;
+  onAsk: () => void;
+  onSet: (student: string, term: TermIdV1, mark: RecoveryMarkV1) => void;
+}>) {
+  const [missed, setMissed] = useState<Missed | null>(null);
   useEffect(() => {
-    let isGone = false;
-    void readRecoveries(group.id).then((found) => isGone || setStudents(namesIn(found)));
-    return () => {
-      isGone = true;
-    };
-  }, [group.id]);
+    if (students === undefined) onAsk();
+  }, [group.id, students === undefined]);
   const locked = !recoversIn(group);
   const { closesOn } = SCHOOL.recovery;
-
-  const save = async (marks: readonly RecoveryChangeV1[]) => {
-    const to = new Map(marks.map((mark) => [`${mark.student} ${mark.term}`, mark.to]));
-    const before = students;
-    // On the page at once; how the year ends comes with the answer.
-    setStudents((now) =>
-      now?.map((student) => ({
-        ...student,
-        terms: student.terms.map((term, index) => {
-          const typed = to.get(`${student.id} ${index + 1}`);
-          return typed === undefined ? term : { ...term, recovery: typed };
-        }),
-      })),
-    );
-    setSending((many) => many + 1);
-    const answer = await saveChange({ operation: 'recoveries', id: group.id, marks }).catch(
-      () => null,
-    );
-    setSending((many) => many - 1);
-    if (answer?.state !== 'saved') {
-      setStudents(before);
-      return onTell(answer ? REFUSALS[answer.reason] : 'Sem internet: a nota não foi gravada.');
-    }
-    const { students: now, conflicts } = answer.recoveries!;
-    setStudents(namesIn(now));
-    for (const conflict of conflicts) {
-      const student = now.find(({ id }) => id === conflict.student);
-      if (student)
-        onTell(
-          conflictLine(conflict, {
-            student: { name: personName(student.name) },
-            part: { name: `Recuperação do ${conflict.part}º trimestre` },
-            label: group.label,
-          }),
-        );
-    }
-  };
-
   return (
     <section className="ts-sheet ts-rec" aria-label={`Recuperação final do ${group.label}`}>
       <header>
@@ -183,7 +133,7 @@ export function Recoveries({
           Recuperação final
           {closesOn && !locked ? <small>até {shortDay(closesOn)}</small> : null}
         </p>
-        <Saving state={{ kind: sending ? 'saving' : 'saved', waiting: 0 }} />
+        {saving}
       </header>
       {students?.length ? (
         <table className="ts-half">
@@ -211,6 +161,7 @@ export function Recoveries({
             {students.map((student) => {
               const [text, tone] = RESULTS[student.result];
               const result = <em data-tone={tone}>{text}</em>;
+              const blank = blankIn(student);
               return (
                 <tr key={student.id} data-tone={tone}>
                   <td>{student.number}</td>
@@ -218,17 +169,17 @@ export function Recoveries({
                     <span>
                       {phone ? null : <Face student={student} size="sm" />}
                       <span>{student.name}</span>
-                      {locked || !blankIn(student).length ? (
+                      {locked || !blank.length ? (
                         phone && result
                       ) : (
-                        <button type="button" onClick={() => setMissed(student)}>
+                        <button type="button" onClick={() => setMissed({ student, terms: blank })}>
                           Faltou
                         </button>
                       )}
                     </span>
                   </th>
                   {student.terms.map(({ grade, recovery }, index) => {
-                    const term = (index + 1) as 1 | 2 | 3;
+                    const term = (index + 1) as TermIdV1;
                     return (
                       <td key={term}>
                         <div>
@@ -241,9 +192,8 @@ export function Recoveries({
                               term={term}
                               mark={recovery}
                               locked={locked}
-                              onSave={(to) =>
-                                void save([{ student: student.id, term, from: recovery, to }])
-                              }
+                              onSet={(mark) => onSet(student.id, term, mark)}
+                              onMissed={() => setMissed({ student, terms: [term] })}
                             />
                           )}
                         </div>
@@ -266,21 +216,15 @@ export function Recoveries({
       {students === undefined ? (
         <p className="ts-rec__wait" role="status" aria-label="Lendo" />
       ) : null}
-      {students === null ? <p>Sem internet. Abra a recuperação de novo daqui a pouco.</p> : null}
+      {students === null ? <p>Sem conexão. Abra a recuperação de novo daqui a pouco.</p> : null}
       {students?.length === 0 ? <p>Ninguém de recuperação nesta matéria.</p> : null}
       {missed ? (
         <MissedDialog
-          student={missed}
-          onMissed={() =>
-            void save(
-              blankIn(missed).map((term) => ({ student: missed.id, term, from: null, to: 'NC' })),
-            )
-          }
+          missed={missed}
+          onMissed={() => missed.terms.forEach((term) => onSet(missed.student.id, term, 'NC'))}
           onClose={() => setMissed(null)}
         />
       ) : null}
     </section>
   );
 }
-const namesIn = (students: ClassRecoveriesV1 | null) =>
-  students && students.map((student) => ({ ...student, name: personName(student.name) }));

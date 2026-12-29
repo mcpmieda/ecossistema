@@ -140,9 +140,9 @@ export const stillToType = (students: readonly Student[], { parts }: ClassTerm) 
     .filter(({ id }) => hasStarted(students, id))
     .reduce((sum, part) => sum + withoutMark(students, part), 0);
 /** The assessment the teacher is at: the first one started that still waits for grades, then the
- * first nobody has yet. */
+ * first nobody has yet. One that nobody said what it is worth takes no grade. */
 export function partToType(students: readonly Student[], { parts }: ClassTerm): Part | undefined {
-  const open = parts.filter((part) => withoutMark(students, part));
+  const open = parts.filter((part) => part.max !== null && withoutMark(students, part));
   return open.find(({ id }) => hasStarted(students, id)) ?? open[0] ?? parts[0];
 }
 /** The parallel test is of whoever did not get enough in the two assessments. It only comes in sight

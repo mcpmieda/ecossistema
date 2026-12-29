@@ -32,6 +32,8 @@ export type RuntimeEnv = Omit<
     /** Of the app the Graph client speaks for: the Graph Backend, or Contas in its module. */
     GRAPH_CLIENT_ID: string;
     OFFICIAL_ORIGIN: string;
+    /** The teachers' portal at an address of its own (teachers-address-v1). */
+    TEACHERS_ORIGIN?: string;
     RUNTIME_ENVIRONMENT?: RuntimeEnvironment;
     GRADEBOOK_STORAGE_PROVIDER?: 'd1' | 'postgres';
     GRADEBOOK_DATABASE?: unknown;
@@ -54,6 +56,7 @@ export type RuntimeEnv = Omit<
   };
 
 const PRODUCTION_ORIGIN = 'https://admin.escolaieda.com';
+const PRODUCTION_TEACHERS_ORIGIN = 'https://pro.escolaieda.com';
 
 const envSchema = z
   .object({
@@ -67,6 +70,7 @@ const envSchema = z
     GROUP_APOIO_ID: z.string().uuid(),
     GROUP_VISITANTE_ID: z.string().uuid(),
     OFFICIAL_ORIGIN: z.string().url(),
+    TEACHERS_ORIGIN: z.literal(PRODUCTION_TEACHERS_ORIGIN).optional(),
     WEB_CREDENTIAL_A: z.string().min(256).optional(),
     WEB_CREDENTIAL_B: z.string().min(256).optional(),
     GRAPH_CREDENTIAL_A: z.string().min(256).optional(),

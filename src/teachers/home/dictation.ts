@@ -1,4 +1,4 @@
-/** Whoever turns speech into words: the page this demonstration is in, or the browser. */
+/** Whoever turns speech into words. */
 export type Dictation = {
   start: (options: { language: string }) => Promise<void>;
   stop: () => Promise<void>;

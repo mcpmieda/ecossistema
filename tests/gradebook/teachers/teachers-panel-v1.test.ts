@@ -208,6 +208,12 @@ describe('changing the panel', () => {
       status: 409,
     });
   });
+  it('has nobody of the Smecel to link in a year of workbooks', async () => {
+    await open();
+    await expect(
+      change({ operation: 'link', code: CECILIA.sourceId, oid: oid(3) }, 2026),
+    ).rejects.toMatchObject({ status: 409 });
+  });
   it('gives the class a room of the school', async () => {
     const panel = await change({ operation: 'room', classId: '2027', room: 3 });
     expect(panel.classes[0]!.room).toBe(3);

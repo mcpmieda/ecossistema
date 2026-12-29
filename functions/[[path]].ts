@@ -49,6 +49,7 @@ import {
   readBoundedJson,
   withSecurityHeaders,
 } from '../server/http/security';
+import { envAtV1 } from '../server/http/teachers-address-v1';
 import { requestErrorStatusV1 } from '../server/http/request-error-v1';
 import { handleCouncilWorkspaceRequestV1 } from '../server/gradebook/http/council-routes-v1';
 import { handleCouncilLiveRequestV1 } from '../server/gradebook/http/council-live-routes-v1';
@@ -587,8 +588,8 @@ async function routeGradebookV1(
 }
 
 async function route(context: Context, correlationId: string): Promise<Response> {
-  const env = validateEnv(context.env);
   const request = context.request;
+  const env = envAtV1(validateEnv(context.env), request);
   const url = new URL(request.url);
   enforceOfficialOrigin(request, env);
   const response =

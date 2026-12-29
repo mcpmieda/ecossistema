@@ -23,54 +23,48 @@ type Told = {
 
 /** Held to speak and let go to send; dragged to the left it gives up, and up it stays by itself. None
  * where nobody listens. */
-export function useVoice(from: Promise<Dictation | null>, told: Told) {
-  const [voice, setVoice] = useState<Dictation | null>(null);
+export function useVoice(dictation: Dictation | null, told: Told) {
+  const [voice, setVoice] = useState(dictation);
   const [listening, setListening] = useState(false);
   const [locked, setLocked] = useState(false);
   const now = useRef({ said: '', coming: '', began: 0, held: false, dropped: false });
   const last = useRef(told);
   last.current = told;
   useEffect(() => {
-    let off: (() => void)[] = [];
-    let gone = false;
-    void from.then((dictation) => {
-      if (!dictation || gone) return;
-      setVoice(() => dictation);
-      const ended = (reason?: string) => {
-        const { said, coming, began, dropped } = now.current;
-        const text = (said + coming).trim();
-        now.current.held = false;
-        setListening(false);
-        setLocked(false);
-        if (reason === 'unavailable' || reason === 'not_granted') {
-          if (reason === 'unavailable') setVoice(null);
-          last.current.write('');
-          last.current.unheard('refused');
-        } else if (dropped) {
-          last.current.write('');
-          last.current.unheard('dropped');
-        } else if (text) last.current.send(text);
-        else last.current.unheard(performance.now() - began < HELD_MS * 2 ? 'touch' : 'silence');
-      };
-      off = [
-        dictation.onPartial(({ text }) => {
-          now.current.coming = text;
-          last.current.write(now.current.said + text);
-        }),
-        dictation.onFinal(({ text }) => {
-          now.current.said = (now.current.said + text).trimStart();
-          now.current.coming = '';
-          last.current.write(now.current.said);
-        }),
-        dictation.onState(({ state, reason }) => state === 'idle' && ended(reason)),
-      ];
-    });
+    if (!dictation) return;
+    const ended = (reason?: string) => {
+      const { said, coming, began, dropped } = now.current;
+      const text = (said + coming).trim();
+      now.current.held = false;
+      setListening(false);
+      setLocked(false);
+      if (reason === 'unavailable' || reason === 'not_granted') {
+        if (reason === 'unavailable') setVoice(null);
+        last.current.write('');
+        last.current.unheard('refused');
+      } else if (dropped) {
+        last.current.write('');
+        last.current.unheard('dropped');
+      } else if (text) last.current.send(text);
+      else last.current.unheard(performance.now() - began < HELD_MS * 2 ? 'touch' : 'silence');
+    };
+    const off = [
+      dictation.onPartial(({ text }) => {
+        now.current.coming = text;
+        last.current.write(now.current.said + text);
+      }),
+      dictation.onFinal(({ text }) => {
+        now.current.said = (now.current.said + text).trimStart();
+        now.current.coming = '';
+        last.current.write(now.current.said);
+      }),
+      dictation.onState(({ state, reason }) => state === 'idle' && ended(reason)),
+    ];
     return () => {
-      gone = true;
-      if (now.current.held) void from.then((dictation) => dictation?.stop());
+      if (now.current.held) void dictation.stop();
       for (const stop of off) stop();
     };
-  }, [from]);
+  }, [dictation]);
 
   const start = () => {
     if (!voice || listening) return;

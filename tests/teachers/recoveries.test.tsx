@@ -8,6 +8,9 @@ import type {
   TeachersPortalChangeV1,
 } from '../../shared/teachers/portal-v1';
 import { Recoveries } from '../../src/teachers/home/recoveries';
+import { Saving } from '../../src/teachers/home/saving';
+import { StuckGrades } from '../../src/teachers/home/stuck';
+import { useGrades } from '../../src/teachers/home/use-grades';
 import { openSchool, SCHOOL } from '../../src/teachers/school';
 
 const student = (id: string, number: number, name: string) => ({ id, number, name });
@@ -25,7 +28,6 @@ const LIST: ClassRecoveriesV1 = [
 ];
 const sent: TeachersPortalChangeV1[] = [];
 const answer = vi.fn((): TeachersPortalAnswerV1 | null => null);
-const onTell = vi.fn();
 globalThis.fetch = vi.fn(async (address: RequestInfo | URL, options?: RequestInit) => {
   if (options?.method !== 'POST')
     return Response.json(String(address).includes('recuperacao=1') ? LIST : []);
@@ -35,6 +37,24 @@ globalThis.fetch = vi.fn(async (address: RequestInfo | URL, options?: RequestIni
   return Response.json(said, { status: said.state === 'refused' ? 409 : 200 });
 });
 
+/** The recoveries of the first class, kept and sent as the portal does. */
+function Page() {
+  const { recoveries, askRecoveries, setRecovery, saving, decide } = useGrades(() => undefined);
+  const group = SCHOOL.classes[0]!;
+  return (
+    <>
+      <Recoveries
+        group={group}
+        students={recoveries[group.id]}
+        phone={false}
+        saving={<Saving state={saving} />}
+        onAsk={() => void askRecoveries(group.id)}
+        onSet={(student, term, mark) => setRecovery(group.id, student, term, mark)}
+      />
+      <StuckGrades items={saving.stuck} nameOf={({ part }) => part} onDecide={decide} />
+    </>
+  );
+}
 const open = async (state: 'open' | 'closed' = 'open') => {
   const school = invented();
   openSchool({
@@ -42,7 +62,7 @@ const open = async (state: 'open' | 'closed' = 'open') => {
     terms: school.terms.map((term) => ({ ...term, state: 'closed' as const })),
     recovery: { closesOn: '2027-12-10', state },
   });
-  render(<Recoveries group={SCHOOL.classes[0]!} phone={false} onTell={onTell} />);
+  render(<Page />);
   await screen.findByText('Alana Barreto Prado');
 };
 const lineOf = (name: string) => screen.getByText(name).closest('tr')!;
@@ -52,9 +72,12 @@ const type = (field: HTMLInputElement, value: string) =>
     fireEvent.change(field, { target: { value } });
     fireEvent.blur(field);
   });
+const isSent = (many = 1) => vi.waitFor(() => expect(sent).toHaveLength(many), 5000);
+const says = (text: string) => vi.waitFor(() => expect(screen.getByText(text)).toBeTruthy(), 5000);
 
 beforeEach(() => {
   sent.length = 0;
+  localStorage.clear();
   vi.clearAllMocks();
 });
 afterEach(cleanup);
@@ -82,6 +105,8 @@ it('saves each one as it is left, and shows how the year ends', async () => {
     },
   });
   await type(fields('Alana Barreto Prado')[0]!, '24');
+  await isSent();
+  await says('Salvo');
   expect(sent).toEqual([
     { operation: 'recoveries', id: '1', marks: [{ student: '1001', term: 2, from: null, to: 24 }] },
   ]);
@@ -97,6 +122,7 @@ it('asks before a student missed it, and marks what is still blank', async () =>
   await act(
     async () => void fireEvent.click(await screen.findByRole('button', { name: 'Marcar N/C' })),
   );
+  await isSent();
   expect(sent[0]).toMatchObject({
     marks: [
       { student: '1001', term: 2, from: null, to: 'NC' },
@@ -105,15 +131,24 @@ it('asks before a student missed it, and marks what is still blank', async () =>
   });
 });
 
-it('puts back what the school did not take, and says why', async () => {
+it('stays on the page and on the device while there is no internet', async () => {
   await open();
   await type(fields('Alana Barreto Prado')[0]!, '24');
-  expect(fields('Alana Barreto Prado')[0]!.value).toBe('');
-  expect(onTell).toHaveBeenCalledWith(expect.stringMatching(/não foi gravada/u));
+  await says('Sem conexão: 1 nota espera');
+  expect(fields('Alana Barreto Prado')[0]!.value).toBe('24,0');
+  cleanup();
+  await open();
+  expect(fields('Alana Barreto Prado')[0]!.value).toBe('24,0');
+});
+
+it('asks the teacher about the one the school did not take, and says why', async () => {
+  await open();
   answer.mockReturnValueOnce({ state: 'refused', reason: 'closed' });
   await type(fields('Alana Barreto Prado')[0]!, '24');
+  await vi.waitFor(() => expect(screen.getByText(/prazo já fechou/u)).toBeTruthy(), 5000);
   expect(fields('Alana Barreto Prado')[0]!.value).toBe('');
-  expect(onTell).toHaveBeenLastCalledWith(expect.stringMatching(/prazo já fechou/u));
+  fireEvent.click(screen.getByRole('button', { name: 'Deixar sem nota' }));
+  expect(screen.queryByText(/prazo já fechou/u)).toBeNull();
 });
 
 it('is only read after its own last day', async () => {

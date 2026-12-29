@@ -38,7 +38,8 @@ export const subjectV1 = z
           .object({
             period: periodV1,
             final: markV1,
-            // AV1, AV2, parallel recovery and ten qualitative activities are all legitimate.
+            // AV1, AV2, parallel recovery, ten qualitative activities and those of the class the
+            // student left are all legitimate.
             partials: z
               .array(
                 z
@@ -59,7 +60,7 @@ export const subjectV1 = z
                     'Observation/value mismatch',
                   ),
               )
-              .max(13)
+              .max(14)
               .optional(),
           })
           .strict(),

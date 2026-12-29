@@ -732,10 +732,12 @@ it('uses exactly the existing canonical academic engine for the prepared source'
   const link = { academicYear: 2026 as const, studentId: 746001 };
   const expected = await readLiveSourceV1(portal, link, revision);
   const raw = await owner.unsafe(
-    'SELECT payload_json FROM student_portal.publication_source_v2 WHERE student_id=746001 ORDER BY revision DESC LIMIT 1',
+    `SELECT payload_json,(SELECT points FROM student_portal.academic_year_policy_v1 WHERE academic_year=2026) AS year_points
+    FROM student_portal.publication_source_v2 WHERE student_id=746001 ORDER BY revision DESC LIMIT 1`,
   );
   const actual = reader.projectPreparedSourceV2(link, revision, {
     ...raw[0]!.payload_json,
+    year_points: raw[0]!.year_points,
     account_id: own,
     data_version: revision,
   });

@@ -137,19 +137,19 @@ function badgeOf(lens: Lens, part: Part | undefined, { student, standing }: Seat
 
 /** What the assistant shows over a student, and how long it waits for the ones before. */
 type Spot = { tone: 'new' | 'wrong' | 'doubt' | 'found'; text: string; wait: number };
-function spotsOf({ marks, wrong, doubt, found, from }: Shown): Map<string, Spot> {
+function spotsOf({ marks, wrong, doubts, found, from }: Shown): Map<string, Spot> {
   const spots = new Map<string, Spot>();
   const put = (id: string, tone: Spot['tone'], text: string) =>
     spots.set(id, { tone, text, wait: Math.max(0, spots.size - from) * 45 });
   for (const [id, value] of marks) put(id, 'new', written(value));
   for (const [id, value] of wrong) put(id, 'wrong', written(value));
-  for (const id of doubt?.students ?? []) put(id, 'doubt', '?');
+  for (const id of doubts[0]?.students ?? []) put(id, 'doubt', '?');
   for (const [id, text] of found) put(id, 'found', text);
   return spots;
 }
 /** What the room's screen says of it. */
-function headlineOf({ marks, wrong, doubt, found }: Shown): [string, string] {
-  if (doubt) return ['Qual?', ''];
+function headlineOf({ marks, wrong, doubts, found }: Shown): [string, string] {
+  if (doubts.length) return ['Qual?', ''];
   if (marks.size) return [String(marks.size), marks.size === 1 ? 'nota nova' : 'notas novas'];
   if (wrong.size) return [String(wrong.size), 'para corrigir'];
   return [String(found.size), found.size === 1 ? 'aluno' : 'alunos'];
@@ -174,7 +174,7 @@ function Caption({
   shown,
 }: Readonly<{ lens: Lens; part: Part | undefined; term: ClassTerm; shown: Shown | null }>) {
   const least = `${Math.round(passingShare(term))}%`;
-  if (shown?.doubt) return <p className="tr-caption">Toque no aluno certo.</p>;
+  if (shown?.doubts.length) return <p className="tr-caption">Toque no aluno certo.</p>;
   if (shown && shown.marks.size + shown.wrong.size > 0)
     return <p className="tr-caption">Toque num aluno para corrigir a nota dele.</p>;
   if (lens === 'ajuda')

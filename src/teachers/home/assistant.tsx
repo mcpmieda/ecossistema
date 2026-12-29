@@ -1,6 +1,6 @@
 import { Button } from '@heroui/react';
 import { ArrowUp, ClipboardCheck, PencilLine, TriangleAlert, X } from 'lucide-react';
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import {
   DeskGroupV1,
   DeskPanelV1,
@@ -14,6 +14,7 @@ import {
   isMissing,
   markOf,
   pointsText,
+  SCHOOL,
   takesGrades,
   type ClassTerm,
   type Grades,
@@ -23,39 +24,29 @@ import {
   type Student,
 } from '../school';
 import { Face } from '../ui';
-import { browserDictation, type Dictation } from './dictation';
+import { browserDictation } from './dictation';
 import type { SetMark } from './panels';
 import type { Mood } from './robot/moods';
 import { Robot } from './robot/robot';
-import { reducedMotion } from './device';
+import { deviceStore, reducedMotion } from './device';
 import { firstName, partToType, standingOf, withoutMark, type Lens } from './standing';
 import { TimeLeft } from './time-left';
 import { almostThere, NEAR, type Tip } from './tips';
-import {
-  classIn,
-  guess,
-  instructions,
-  marksSoFar,
-  NOTHING,
-  plain,
-  read,
-  withoutNames,
-  type Page,
-  type Reading,
-} from './understand';
+import { classIn, NOTHING, plain, understand, type Page, type Reading } from './understand';
 import { ListeningRow, MicButton, useVoice, type Unheard } from './voice';
 import './assistant.css';
 
 /** What a request puts on the page itself. The grades are seen where they will be, and are only the
- * class's when the teacher says so. */
+ * class's when the teacher says so: until then they wait, whatever else happens. */
 export type Shown = {
   group: string;
   part: string;
   marks: ReadonlyMap<string, Mark>;
   /** Grades that cannot go in as they were said. */
   wrong: ReadonlyMap<string, number>;
-  /** Who a name may be of, until the teacher touches one, and the grade waiting for them. */
-  doubt: { students: readonly string[]; value?: Mark } | null;
+  /** Who each name may be of, one name after the other until the teacher touches one, and the grade
+   * waiting for them. */
+  doubts: readonly Readonly<{ students: readonly string[]; value: Mark }>[];
   /** Who answers a question, and with what. */
   found: ReadonlyMap<string, string>;
   /** How many were already in sight before the last ones came. */
@@ -64,10 +55,13 @@ export type Shown = {
 const EMPTY = {
   marks: new Map(),
   wrong: new Map(),
-  doubt: null,
+  doubts: [],
   found: new Map(),
   from: 0,
 } as const;
+/** With a grade still to be saved or put right. */
+const waits = (shown: Shown | null): shown is Shown =>
+  shown !== null && shown.marks.size + shown.wrong.size + shown.doubts.length > 0;
 export const written = (mark: Mark) => {
   if (mark === null) return '–';
   return mark === 'NF' ? 'NF' : pointsText(mark);
@@ -93,6 +87,46 @@ export const withShown = (grades: Grades, shown: Shown | null): Grades =>
         ),
       }
     : grades;
+/** Puts grades with the ones that wait: each in its place, or apart when it is over the most. */
+const withGrades = (
+  before: Shown,
+  list: readonly (readonly [student: string, value: Mark])[],
+): Shown => {
+  const marks = new Map(before.marks);
+  const wrong = new Map(before.wrong);
+  for (const [student, value] of list) {
+    marks.delete(student);
+    wrong.delete(student);
+    if (typeof value === 'number' && value > maxOf(before)) wrong.set(student, value);
+    else marks.set(student, value);
+  }
+  return { ...before, marks, wrong };
+};
+
+/** The grades that wait stay on this device through a page that closes. */
+type Kept = { group: string; part: string; grades: [student: string, value: Mark][] };
+const keptName = () => `portal-do-professor-robo ${SCHOOL.teacher.oid}`;
+function keepShown(shown: Shown | null): void {
+  try {
+    if (!waits(shown)) return deviceStore()?.removeItem(keptName());
+    const { group, part, marks, wrong } = shown;
+    const kept: Kept = { group, part, grades: [...marks, ...wrong] };
+    deviceStore()?.setItem(keptName(), JSON.stringify(kept));
+  } catch {
+    // No room on the device: they are still on the page.
+  }
+}
+function shownBefore(): Shown | null {
+  const kept = JSON.parse(deviceStore()?.getItem(keptName()) ?? 'null') as Kept | null;
+  const group = SCHOOL.classes.find(({ id }) => id === kept?.group);
+  if (!kept || !group?.parts.some(({ id }) => id === kept.part)) return null;
+  const isHere = ([who]: Kept['grades'][number]) => group.students.some(({ id }) => id === who);
+  const shown = withGrades(
+    { ...EMPTY, group: kept.group, part: kept.part },
+    kept.grades.filter(isHere),
+  );
+  return waits(shown) ? shown : null;
+}
 
 type Answer = {
   kind: 'rest' | 'reading' | 'saved' | 'said' | 'failed';
@@ -109,72 +143,29 @@ type Answer = {
   read?: boolean;
 };
 const REST: Answer = { kind: 'rest', line: '' };
-
-type Sample = (
-  input: string,
-  options: {
-    signal: AbortSignal;
-    cache: false;
-    modelTier: 'quick';
-    onText: (update: { text: string }) => void;
-  },
-) => Promise<{ text: string; truncated: boolean }>;
-/** What the page this demonstration is in lends it; nothing when it is opened by itself. */
-const lent = <T,>(name: string): Promise<T | null> => {
-  const { claude } = window as { claude?: { use: (name: string) => Promise<T | null> } };
-  return claude ? claude.use(name).catch(() => null) : Promise.resolve(null);
-};
-const sampling = lent<Sample>('sample');
-const dictating = lent<Dictation>('dictation').then((dictation) => dictation ?? browserDictation());
-const soon = (ms: number) => new Promise<null>((done) => setTimeout(() => done(null), ms));
+const soon = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
 
 type Example = {
   id: string;
   label: string;
   text: string;
-  /** Stands in when Claude cannot be reached. Without one it only starts the request, for the
-   * teacher to finish. */
+  /** What it is answered with. Without one it only starts the request, for the teacher to finish. */
   answer?: () => Reading;
 };
 const count = (many: number, one = 'nota') => `${many} ${one}${many === 1 ? '' : 's'}`;
 
-const YES = /^(sim|ok|isso|pode|grav|salv|confirm)/u;
-const NO = /^(nao|descart|cancel|esquec|deixa)/u;
-const BACK = /^(desfa|volta)/u;
+/** Whole answers, and nothing else: "não, o 27 tirou 5" is one more grade, and "volta para a sala" a
+ * page. */
+const YES =
+  /^(sim|ok|certo|isso( mesmo)?|confirm\w*|(sim |ok |pode )?(grav|salv)(a|ar|e|ei|ou)( tudo)?)$/u;
+const NO =
+  /^(nao( grav\w*| salv\w*)?|(nao |pode )?(descart|cancel|apag)\w*( tudo)?|esquec\w*|deixa( pra la)?)$/u;
+const BACK = /^(desfa\w*|volta( atras)?)( tudo)?$/u;
 
-const NOT_UNDERSTOOD =
-  'Não entendi. Diga o número ou o nome e a nota: “1 tirou 8, Davi tirou 7,5”.';
-/** Asks Claude, when the page has it: what it read and how long it took, or why it could not. */
-async function askClaude(
-  prompt: string,
-  signal: AbortSignal,
-  onText: (so: string) => void,
-): Promise<{ reading: Reading | null; seconds?: number; trouble?: string }> {
-  const claude = await Promise.race([sampling, soon(4000)]);
-  if (!claude || signal.aborted) return { reading: null };
-  const from = performance.now();
-  try {
-    const { text } = await claude(prompt, {
-      signal,
-      cache: false,
-      modelTier: 'quick',
-      onText: ({ text: so }) => onText(so),
-    });
-    return { reading: read(text), seconds: (performance.now() - from) / 1000 };
-  } catch (error) {
-    const trouble =
-      (error as { code?: string }).code === 'not_granted'
-        ? 'Sem a permissão para usar o Claude, só os exemplos funcionam aqui.'
-        : 'O Claude não respondeu agora. Tente de novo daqui a pouco.';
-    return { reading: null, trouble };
-  }
-}
-/** The grades that wait, as Claude is told of them: by number, never by name. */
-const waitingOf = ({ part, marks }: Shown, students: readonly Student[]) =>
-  `${part}: ${students
-    .filter(({ id }) => marks.has(id))
-    .map(({ id, number }) => `${number}=${marks.get(id) ?? 'apagar'}`)
-    .join(', ')}`;
+/** The most of a request that is said back whole. */
+const SHORT = 60;
+const HOW = 'Diga o número ou o nome e a nota: “1 tirou 8, Davi tirou 7,5”.';
+const together = new Intl.ListFormat('pt-BR');
 function helpLine({ label }: SchoolClass, students: readonly Student[], term: ClassTerm): string {
   const many = students.filter((one) => standingOf(one, term).needsHelp).length;
   if (!many) return `Ninguém do ${label} precisa de ajuda agora.`;
@@ -199,13 +190,7 @@ export function useAssistant({
   /** The assessment chosen on the page. */
   part: Part | undefined;
   page: string;
-  onOpen: (to: {
-    group: string;
-    page?: Page;
-    lens?: Lens;
-    part?: string;
-    student?: string;
-  }) => void;
+  onOpen: (to: { group: string; page?: Page; lens?: Lens; part?: string }) => void;
   onSave: (group: string, part: string, marks: ReadonlyMap<string, Mark>) => void;
   onUndo?: () => void;
   /** Books what was asked for the class's lesson and says so, with how to give it back; without that,
@@ -216,32 +201,46 @@ export function useAssistant({
     weekday: number | null,
   ) => { line: string; undo?: () => void };
 }) {
-  const [shown, setShown] = useState<Shown | null>(null);
+  const [shown, setShown] = useState(shownBefore);
   const [answer, setAnswer] = useState<Answer>(REST);
-  /** Seconds Claude took, or null when the answer was a rehearsed one. */
-  const [took, setTook] = useState<number | null>(null);
+  /** What is on the page now, for a request that was asked a moment before. */
+  const latest = useRef(shown);
+  const show = (next: Shown | null) => {
+    latest.current = next;
+    keepShown(next);
+    setShown(next);
+  };
   const call = useRef<AbortController | null>(null);
-  const asked = useRef(0);
   useEffect(() => () => call.current?.abort(), []);
 
   const rest = () => setAnswer(REST);
+  /** Closes the answer in sight. The grades that wait go on waiting. */
+  const close = () => {
+    call.current?.abort();
+    const { current } = latest;
+    show(waits(current) ? { ...current, found: EMPTY.found } : null);
+    rest();
+  };
+  /** The teacher does not want the grades that wait. */
   const drop = () => {
     call.current?.abort();
-    setShown(null);
+    show(null);
     rest();
   };
   const save = () => {
-    if (!shown?.marks.size) return;
-    onSave(shown.group, shown.part, shown.marks);
-    setShown(shown.wrong.size ? { ...shown, ...EMPTY, wrong: shown.wrong } : null);
-    const { size } = shown.marks;
-    const part = partOf(shown.group, shown.part)!;
-    const whole = grades[shown.group]!.every(
-      (student) => shown.marks.has(student.id) || !isMissing(student, part),
+    const { current } = latest;
+    if (!current?.marks.size) return;
+    onSave(current.group, current.part, current.marks);
+    const left = { ...current, marks: EMPTY.marks, found: EMPTY.found, from: 0 };
+    show(waits(left) ? left : null);
+    const { size } = current.marks;
+    const part = partOf(current.group, current.part)!;
+    const whole = grades[current.group]!.every(
+      (student) => current.marks.has(student.id) || !isMissing(student, part),
     );
     setAnswer({
       kind: 'saved',
-      line: `${count(size)} ${size === 1 ? 'gravada' : 'gravadas'}`,
+      line: `${count(size)} ${size === 1 ? 'lançada' : 'lançadas'}`,
       mood: whole ? 'award' : 'cheer',
     });
   };
@@ -265,169 +264,139 @@ export function useAssistant({
     setAnswer({ kind: 'said', line, mood, tip: true, action: { label, act } });
   /** Something the robot has to say of itself. */
   const note = (line: string, mood: Mood) => setAnswer({ kind: 'said', line, mood, tip: true });
-  /** Puts grades with the ones that wait: each in its place, or apart when it is over the most. */
-  const add = (
-    before: Shown,
-    list: readonly (readonly [student: string, value: Mark])[],
-  ): Shown => {
-    const marks = new Map(before.marks);
-    const wrong = new Map(before.wrong);
-    for (const [student, value] of list) {
-      marks.delete(student);
-      wrong.delete(student);
-      if (typeof value === 'number' && value > maxOf(before)) wrong.set(student, value);
-      else marks.set(student, value);
-    }
-    return { ...before, marks, wrong };
-  };
 
-  const ask = async (text: string, rehearsed?: Example['answer']) => {
+  /** Whether it was understood: the grades of a request, or the page or the booking it asks for. */
+  const ask = async (text: string, rehearsed?: Example['answer']): Promise<boolean> => {
     call.current?.abort();
-    const wanted = plain(text.trim());
-    if (!wanted) return;
-    if (shown?.marks.size && YES.test(wanted)) return save();
-    if (shown && NO.test(wanted)) return drop();
-    if (BACK.test(wanted)) return undo();
-
-    const target = classIn(text, group);
+    const wanted = plain(text)
+      .replace(/[^a-z\d]+/gu, ' ')
+      .trim();
+    if (!wanted) return false;
+    if (latest.current?.marks.size && YES.test(wanted)) {
+      save();
+      return true;
+    }
+    if (waits(latest.current) && NO.test(wanted)) {
+      drop();
+      return true;
+    }
+    if (BACK.test(wanted)) {
+      undo();
+      return true;
+    }
+    const fail = (line: string) => {
+      setAnswer({ kind: 'failed', line });
+      return false;
+    };
+    const { group: target, label, rest: request } = classIn(text, group);
+    if (!target) return fail(`${label} não é uma turma sua.`);
     const students = grades[target.id]!;
     const term = termOf(target.id);
-    /** The one chosen on the page or, in another class, the one it is at. */
-    const usual = target.id === group.id ? part : partToType(students, term);
-    const byNumber = new Map(students.map((student) => [student.number, student.id]));
-    const known = (list: Reading['marks']) =>
-      list.flatMap(({ number, value }) => {
-        const id = byNumber.get(number);
-        return id ? [[id, value] as const] : [];
-      });
-    // What was said before of the same class waits together with this: "o 12 é 6, não 9".
-    const kept =
-      shown?.group === target.id && shown.marks.size + shown.wrong.size > 0 ? shown : null;
-    const start = (at: string): Shown =>
-      kept?.part === at ? { ...kept, doubt: null } : { ...EMPTY, group: target.id, part: at };
-    if (target.id !== group.id) onOpen({ group: target.id });
-    if (!kept) setShown(null);
-    setTook(null);
-    setAnswer({ kind: 'reading', line: 'Entendendo' });
+    const waiting = waits(latest.current) && latest.current.group === target.id;
+    const chosen = target.id === group.id ? part : partToType(students, term);
+    const usual = waiting ? partOf(target.id, latest.current!.part) : chosen;
+    const { reading, part: at } = rehearsed
+      ? { reading: rehearsed(), part: usual }
+      : understand(request, students, term, usual);
 
+    setAnswer({ kind: 'reading', line: 'Entendendo' });
     const control = new AbortController();
     call.current = control;
-    let seen = kept ? kept.marks.size : 0;
-    const request = withoutNames(text, students);
-    const heard = await askClaude(
-      instructions({
-        request,
-        group: target,
-        students,
-        term,
-        part: (kept && partOf(target.id, kept.part)) ?? usual,
-        page,
-        waiting: kept ? waitingOf(kept, students) : '',
-      }),
-      control.signal,
-      (so) => {
-        const list = known(marksSoFar(so));
-        const said = /"avaliacao"\s*:\s*"(\w+)"/u.exec(so)?.[1];
-        const at = term.parts.find(({ id }) => id === said)?.id;
-        if (list.length <= seen || !at) return;
-        setShown({ ...add(start(at), list), from: seen });
-        seen = list.length;
-      },
-    );
-    if (control.signal.aborted) return;
-    if (heard.seconds !== undefined) {
-      // The first time also counts the wait for the permission.
-      asked.current += 1;
-      if (asked.current > 1) setTook(heard.seconds);
+    await soon(reducedMotion() ? 0 : 900);
+    if (control.signal.aborted) return false;
+    if (!reading && target.id !== group.id) {
+      onOpen({ group: target.id });
+      close();
+      return true;
     }
-    let { reading } = heard;
-    if (!reading) {
-      await soon(reducedMotion() ? 0 : 900);
-      if (control.signal.aborted) return;
-      reading = rehearsed?.() ?? guess(request, students, term);
+    if (!reading) return fail(`Não entendi. ${HOW}`);
+    if (reading.unread !== null) {
+      const said = text.trim().length > SHORT ? reading.unread : text.trim();
+      return fail(`Não entendi “${said}”, então não lancei nada. ${HOW}`);
     }
-    if (!reading) {
-      if (!kept) setShown(null);
-      setAnswer({ kind: 'failed', line: heard.trouble ?? NOT_UNDERSTOOD });
-      return;
+    if (reading.booking) {
+      if (!SCHOOL.assistant.bookings) return fail('A escola desligou as reservas por aqui.');
+      const { line, undo: act } = onBook(reading.booking.wish, target, reading.booking.weekday);
+      if (!act) return fail(line);
+      setAnswer({ kind: 'said', line, mood: 'project', action: { label: 'Devolver', act } });
+      return true;
     }
-
-    if (reading.booking) setAnswer(booked(reading.booking, target));
-    else land(reading, { target, term, usual, students, byNumber, known, kept, start, seen });
+    const landed = land(reading, { target, term, part: at, students });
+    return landed === null || fail(landed);
   };
-  const booked = (
-    { wish, weekday }: NonNullable<Reading['booking']>,
-    target: SchoolClass,
-  ): Answer => {
-    const { line, undo: act } = onBook(wish, target, weekday);
-    if (!act) return { kind: 'failed', line };
-    return { kind: 'said', line, mood: 'project', action: { label: 'Devolver', act } };
-  };
-  /** Puts what was understood on the page: grades and students in their places, and where to look. */
+  /** Puts what was understood on the page: grades and students in their places, and where to look. When
+   * a grade cannot go in none does, and why is what comes back. */
   const land = (
     reading: Reading,
     {
       target,
       term,
-      usual,
+      part: at,
       students,
-      byNumber,
-      known,
-      kept,
-      start,
-      seen,
     }: {
       target: SchoolClass;
       term: ClassTerm;
-      usual: Part | undefined;
-      students: Student[];
-      byNumber: ReadonlyMap<number, string>;
-      known: (list: Reading['marks']) => (readonly [string, Mark])[];
-      /** The grades said before that still wait. */
-      kept: Shown | null;
-      start: (at: string) => Shown;
-      /** How many of the grades were already in sight. */
-      seen: number;
+      part: Part | undefined;
+      students: readonly Student[];
     },
-  ) => {
-    const said = [...term.parts, term.parallel].find((one) => one?.id === reading.part);
-    const at = said?.id ?? kept?.part ?? usual?.id;
-    const list = at && takesGrades(term, target) ? known(reading.marks) : [];
-    if (reading.marks.length && !list.length) {
-      setShown(null);
-      setAnswer({
-        kind: 'failed',
-        line: `O ${term.name} do ${target.label} não recebe notas agora.`,
-      });
-      return;
+  ): string | null => {
+    const numbered = (number: number) =>
+      students.filter((one) => one.number === number).map(({ id }) => id);
+    const given = [
+      ...reading.marks.map(({ number, value }) => ({ students: numbered(number), value, number })),
+      ...reading.doubts.map(({ numbers, value }) => ({
+        ...{ students: numbers.flatMap(numbered), value, number: numbers[0]! },
+      })),
+    ];
+    const before = waits(latest.current) ? latest.current : null;
+    if (given.length) {
+      const nobody = given.filter((one) => !one.students.length).map(({ number }) => `${number}`);
+      if (!SCHOOL.assistant.grades) return 'A escola desligou o lançamento de notas por aqui.';
+      if (!takesGrades(term, target))
+        return `O ${term.name} do ${target.label} não recebe notas agora.`;
+      if (nobody.length)
+        return `O ${target.label} não tem o número ${together.format(nobody)}, então não lancei nada.`;
+      if (!at) return `O ${term.name} do ${target.label} ainda não tem avaliação.`;
+      if (at.max === null) return `Diga antes, na tabela, quanto vale ${at.name}.`;
     }
-    const doubt = (reading.doubt?.numbers ?? []).flatMap((number) => byNumber.get(number) ?? []);
-    const found = new Map(
-      reading.found.flatMap(({ number, text: detail }) => {
-        const id = byNumber.get(number);
-        return id ? [[id, detail] as const] : [];
-      }),
+    const isElsewhere =
+      before !== null &&
+      (before.group !== target.id || (given.length > 0 && before.part !== at!.id));
+    if (isElsewhere && given.length + reading.found.length)
+      return `Antes, grave ou descarte as notas de ${partOf(before.group, before.part)?.name} do ${classOf(before.group).label} que esperam.`;
+
+    const list = given.flatMap(({ students: who, value }) =>
+      who.length === 1 ? [[who[0]!, value] as const] : [],
     );
-    const inPlace = list.length + doubt.length + found.size > 0;
+    const doubts = given.filter(({ students: who }) => who.length > 1);
+    const found = new Map(
+      reading.found.flatMap(({ number, text: detail }) =>
+        numbered(number).map((id) => [id, detail] as const),
+      ),
+    );
+    const inPlace = given.length + found.size > 0;
+    const start: Shown = before ?? { ...EMPTY, group: target.id, part: at?.id ?? '' };
     if (inPlace)
-      setShown({
-        ...add(start(at ?? ''), list),
-        doubt: doubt.length ? { students: doubt, value: reading.doubt?.value } : null,
+      show({
+        ...withGrades(start, list),
+        doubts: [...start.doubts, ...doubts],
         found,
-        from: list.length ? seen : 0,
+        from: list.length ? start.marks.size : 0,
       });
-    else if (!kept) setShown(null);
+    else if (!before) show(null);
     // Grades are seen in the room or in the sheet; from another page, in the room.
     const where = inPlace && page !== 'notas' ? 'sala' : undefined;
     onOpen({
       group: target.id,
       page: reading.page ?? (reading.lens ? 'sala' : where),
       lens: reading.lens ?? undefined,
-      part: list.length ? at : undefined,
-      student: reading.file === null ? undefined : byNumber.get(reading.file),
+      part: list.length ? at?.id : undefined,
     });
-    if (list.length || doubt.length) return rest();
-    const line = reading.lens === 'ajuda' ? helpLine(target, students, term) : reading.line;
+    if (given.length) {
+      rest();
+      return null;
+    }
+    const line = reading.lens === 'ajuda' ? helpLine(target, [...students], term) : reading.line;
     const stays = reading.lens !== null || found.size > 0;
     setAnswer({
       kind: 'said',
@@ -437,35 +406,39 @@ export function useAssistant({
       // A page that opens is its own answer.
       read: !stays && reading.page === null && line !== '',
     });
+    return null;
   };
 
-  /** The teacher touched one of the students a name may be of. */
-  const choose = (student: string) => {
-    if (!shown?.doubt) return;
-    const { value } = shown.doubt;
-    const next = { ...shown, doubt: null };
-    if (value === undefined) {
-      setShown(null);
-      onOpen({ group: shown.group, student });
-    } else setShown(add(next, [[student, value]]));
+  /** The teacher touched the student a name is of or, without one, gave up on that grade. */
+  const choose = (student: string | null) => {
+    const { current } = latest;
+    const [doubt, ...doubts] = current?.doubts ?? [];
+    if (!current || !doubt) return;
+    const next = withGrades({ ...current, doubts }, student ? [[student, doubt.value]] : []);
+    show(waits(next) ? next : null);
   };
-  /** A grade typed by hand while others of the same assessment wait goes with them. */
-  const waits = (id: string, at: string) =>
-    shown?.group === id && shown.part === at && shown.marks.size + shown.wrong.size > 0;
+  /** Whether this grade is one of those that wait for the teacher's yes: typed by hand, it is put right
+   * among them. Any other is saved at once, whatever happens to these. */
+  const has = (id: string, at: string, student: string) =>
+    shown?.group === id &&
+    shown.part === at &&
+    (shown.marks.has(student) || shown.wrong.has(student));
   const fix = (student: string, value: Mark) =>
-    setShown((before) => before && add(before, [[student, value]]));
+    latest.current && show(withGrades(latest.current, [[student, value]]));
 
   return {
     shown,
+    /** Grades wait: the class may not change under them. */
+    isWaiting: waits(shown),
     answer,
-    took,
     ask,
     save,
     drop,
+    close,
     undo,
     rest,
     choose,
-    waits,
+    has,
     fix,
     finished,
     tell,
@@ -490,9 +463,12 @@ export function ReviewPanel({
   onSetMark: SetMark;
 }>) {
   const max = maxOf(shown);
+  const who = [...shown.wrong.keys(), ...shown.marks.keys()].sort((a, b) => a.localeCompare(b));
+  // What is wrong comes first and stays where it is as it is put right: a field that moves loses the keys.
+  const first = useMemo(() => new Set(shown.wrong.keys()), [who.join()]);
   const listed = [
-    ...students.filter(({ id }) => shown.wrong.has(id)),
-    ...students.filter(({ id }) => shown.marks.has(id)),
+    ...students.filter(({ id }) => first.has(id)),
+    ...students.filter(({ id }) => who.includes(id) && !first.has(id)),
   ];
   return (
     <DeskPanelV1
@@ -546,14 +522,13 @@ const LENS_GESTURES: Partial<Record<Lens, Mood>> = {
   regua: 'measure',
 };
 /** The robot's own way of giving each kind of answer; none for what is only said. */
-export function gestureOf({ lens, found, file, page }: Reading): Mood | undefined {
+export function gestureOf({ lens, found, page }: Reading): Mood | undefined {
   if (lens && LENS_GESTURES[lens]) return LENS_GESTURES[lens];
   if (found.length) {
     // Who is almost there is a look into what is to come.
     if (found.every(({ text }) => /^[−-]/u.test(text))) return 'foresee';
     return found.every(({ text }) => text.includes('falta')) ? 'call' : 'seek';
   }
-  if (file !== null) return 'seek';
   return page ? 'lead' : undefined;
 }
 
@@ -562,54 +537,55 @@ function moodOf({ shown, answer }: Assistant, open: boolean, listening: boolean)
   if (listening) return ['hear'];
   const waiting = shown?.marks.size ?? 0;
   const wrong = shown?.wrong.size ?? 0;
-  if (answer.kind === 'reading') return waiting ? ['work', String(waiting)] : ['think'];
-  if (shown?.doubt) return ['ask', '?'];
-  if (answer.kind === 'saved') return [answer.mood ?? 'cheer', 'OK'];
-  if (waiting + wrong) return ['check', String(waiting || wrong)];
+  if (answer.kind === 'reading') return ['think'];
   if (answer.kind === 'failed') return ['sorry', '?'];
   if (answer.kind === 'said') {
     const found = shown?.found.size ?? 0;
     return [answer.mood ?? 'show', found ? String(found) : undefined];
   }
+  if (answer.kind === 'saved') return [answer.mood ?? 'cheer', 'OK'];
+  if (shown?.doubts.length) return ['ask', '?'];
+  if (waiting + wrong) return ['check', String(waiting || wrong)];
   return [open ? 'listen' : 'rest'];
 }
 
 type Row = ReactNode;
-const readingRow = ({ shown, answer, drop }: Assistant): Row => {
-  const waiting = shown?.marks.size ?? 0;
+const readingRow = ({ answer, close }: Assistant): Row => (
+  <>
+    <p>
+      <strong>{answer.line}</strong> o seu pedido
+    </p>
+    <Button size="sm" variant="ghost" onPress={close}>
+      Parar
+    </Button>
+  </>
+);
+const doubtRow = (
+  { choose }: Assistant,
+  students: readonly Student[],
+  { value }: Shown['doubts'][number],
+): Row => {
+  const names = new Set(students.map(firstName));
   return (
     <>
       <p>
-        <strong>{waiting ? count(waiting) : answer.line}</strong>
-        {waiting ? ' lendo o resto' : ' o seu pedido'}
+        <strong>
+          {names.size === 1 ? `Qual ${[...names][0]}` : 'Quem'} tirou {written(value)}?
+        </strong>{' '}
+        Toque no aluno certo
       </p>
-      <Button size="sm" variant="ghost" onPress={drop}>
-        Parar
+      <Button size="sm" variant="ghost" onPress={() => choose(null)}>
+        Nenhum
       </Button>
     </>
   );
 };
-const doubtRow = ({ drop }: Assistant, student: Student, value?: Mark): Row => (
-  <>
-    <p>
-      <strong>
-        Qual {firstName(student)}
-        {value === undefined ? '?' : ` tirou ${written(value)}?`}
-      </strong>{' '}
-      Toque no aluno certo
-    </p>
-    <Button size="sm" variant="ghost" onPress={drop}>
-      Cancelar
-    </Button>
-  </>
-);
 const savedRow = ({ shown, answer, undo, rest }: Assistant): Row => {
   const wrong = shown?.wrong.size ?? 0;
-  const worth = `Já ${answer.line.startsWith('1 ') ? 'vale' : 'valem'} no portal`;
   return (
     <>
       <p>
-        <strong>{answer.line}</strong> {wrong ? `${count(wrong)} para corrigir` : worth}
+        <strong>{answer.line}</strong> {wrong ? `${count(wrong)} para corrigir` : null}
       </p>
       <Button size="sm" variant="secondary" onPress={undo}>
         Desfazer
@@ -643,7 +619,7 @@ const waitingRow = ({ drop, save }: Assistant, { group, marks, wrong }: Shown): 
     </>
   );
 };
-const saidRow = ({ answer, drop, rest }: Assistant): Row => {
+const saidRow = ({ answer, close, rest }: Assistant): Row => {
   const { kind, line, action, stays, read } = answer;
   return (
     <>
@@ -660,7 +636,7 @@ const saidRow = ({ answer, drop, rest }: Assistant): Row => {
           {action.label}
         </Button>
       ) : null}
-      <Button isIconOnly size="sm" variant="ghost" aria-label="Fechar" onPress={drop}>
+      <Button isIconOnly size="sm" variant="ghost" aria-label="Fechar" onPress={close}>
         <X size={16} />
       </Button>
       {kind === 'said' && !stays && !read ? <TimeLeft key={line} onEnd={rest} /> : null}
@@ -671,12 +647,16 @@ const saidRow = ({ answer, drop, rest }: Assistant): Row => {
 function rowOf(assistant: Assistant, grades: Grades): Row {
   const { shown, answer } = assistant;
   if (answer.kind === 'reading') return readingRow(assistant);
-  const { doubt } = shown ?? {};
-  const doubted = doubt && grades[shown!.group]!.find(({ id }) => id === doubt.students[0]);
-  if (doubted) return doubtRow(assistant, doubted, doubt.value);
   if (answer.kind === 'saved') return savedRow(assistant);
-  if (shown && shown.marks.size + shown.wrong.size) return waitingRow(assistant, shown);
-  return answer.kind === 'rest' ? null : saidRow(assistant);
+  if (answer.kind !== 'rest') return saidRow(assistant);
+  const [doubt] = shown?.doubts ?? [];
+  if (doubt)
+    return doubtRow(
+      assistant,
+      grades[shown!.group]!.filter(({ id }) => doubt.students.includes(id)),
+      doubt,
+    );
+  return shown && assistant.isWaiting ? waitingRow(assistant, shown) : null;
 }
 
 const UNHEARD: Record<Unheard, string> = {
@@ -691,6 +671,8 @@ const UNHEARD_MOODS: Record<Unheard, Mood> = {
   dropped: 'back',
   refused: 'sorry',
 };
+/** The browser's listening is not the school's: only when the school says yes. */
+const DICTATION = SCHOOL.assistant.voice ? browserDictation() : null;
 /** How long after the page opens the robot says hello. */
 const GREETS_AFTER = 1600;
 
@@ -710,7 +692,7 @@ export function AssistantBar({
   tips: readonly Tip[];
   greets: boolean;
 }>) {
-  const { shown, answer, took } = assistant;
+  const { shown, answer } = assistant;
   const [text, setText] = useState('');
   /** The suggestions only come when the field is touched: at rest they would be over the students. */
   const [open, setOpen] = useState(false);
@@ -719,16 +701,17 @@ export function AssistantBar({
   const reading = answer.kind === 'reading';
   useEffect(() => () => clearInterval(typing.current), []);
 
-  const send = async (request: string, rehearsed?: Example['answer']) => {
+  const send = async (request: string, isSpoken = false) => {
     if (!request.trim() || reading) return;
     setOpen(false);
     field.current?.blur();
-    await assistant.ask(request, rehearsed);
-    setText('');
+    const example = examples.find((one) => plain(one.text) === plain(request.trim()));
+    // What was typed and not understood stays there, to be put right.
+    if ((await assistant.ask(request, example?.answer)) || isSpoken) setText('');
   };
-  const voice = useVoice(dictating, {
+  const voice = useVoice(DICTATION, {
     write: setText,
-    send: (said) => void send(said),
+    send: (said) => void send(said, true),
     unheard: (why) => assistant.note(UNHEARD[why], UNHEARD_MOODS[why]),
   });
   const submit = () => (voice.listening ? voice.finish(false) : void send(text));
@@ -743,7 +726,7 @@ export function AssistantBar({
     setOpen(false);
     if (reducedMotion()) {
       setText(example.text);
-      void send(example.text, example.answer);
+      void send(example.text);
       return;
     }
     let at = 0;
@@ -752,14 +735,14 @@ export function AssistantBar({
       setText(example.text.slice(0, at));
       if (at < example.text.length) return;
       clearInterval(typing.current);
-      window.setTimeout(() => void send(example.text, example.answer), 350);
+      window.setTimeout(() => void send(example.text), 350);
     }, 34);
   };
   const onKey = (event: KeyboardEvent) => {
     if (event.key === 'Escape') {
       setOpen(false);
       if (voice.listening) return voice.finish(true);
-      assistant.drop();
+      assistant.close();
     }
     if (event.key !== 'Enter' || event.shiftKey) return;
     event.preventDefault();
@@ -845,9 +828,6 @@ export function AssistantBar({
             onChange={(event) => setText(event.target.value)}
             onKeyDown={onKey}
           />
-          {took === null ? null : (
-            <small title="Quanto o Claude levou">{took.toFixed(1).replace('.', ',')} s</small>
-          )}
           {voice.listening || (voice.offered && !text.trim() && !reading) ? (
             <MicButton voice={voice} />
           ) : (
@@ -895,7 +875,7 @@ export function examplesFor(
       { id, label: ask, text: ask, answer: () => ({ ...NOTHING, page: 'sala', found, line }) },
     ];
   };
-  const next = partToType(students, term);
+  const next = SCHOOL.assistant.grades ? partToType(students, term) : undefined;
   const grades = next &&
     withoutMark(students, next) > 0 &&
     takesGrades(term, group) && {
