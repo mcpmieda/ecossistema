@@ -128,23 +128,23 @@ const LIFE: readonly Act[] = [
   (t, luck) => ({
     ...hand(
       side(luck),
-      [0.3, 0.36 + 0.02 * sin(t * 5), 0.14],
+      [0.25, 0.4 + 0.02 * sin(t * 5), 0.14],
       [0.12, 1, 0.1],
       0.32 * abs(sin(t * 5)),
     ),
     yaw: side(luck) * 0.34,
     nod: 0.12,
-    near: 0.3,
+    near: 0.75,
     gaze: 0.2,
   }),
   // Stretches.
   (t) => ({
-    ...hand(-1, [0.26, 0.5 + 0.12 * once(t, 0.2, 3), 0.02], [0.3, 1, -0.1], 0.3),
-    ...hand(1, [0.26, 0.5 + 0.12 * once(t, 0.2, 3), 0.02], [0.3, 1, -0.1], 0.3),
+    ...hand(-1, [0.22, 0.5 + 0.1 * once(t, 0.2, 3), 0.02], [0.12, 1, -0.1], 0.3),
+    ...hand(1, [0.22, 0.5 + 0.1 * once(t, 0.2, 3), 0.02], [0.12, 1, -0.1], 0.3),
     nod: -0.16 * once(t, 0.2, 3),
     lids: 0.75 * once(t, 0.4, 2.6),
     mouth: once(t, 0.4, 2.6),
-    near: 0.4,
+    near: 0.85,
   }),
 ];
 
@@ -160,8 +160,8 @@ const think = (t: number, way: number): Partial<Pose> => ({
 const shrug = (t: number): Partial<Pose> => {
   const up = from(t, 0, 0.35) - 0.8 * from(t, 1.5, 2.2);
   return {
-    ...hand(-1, [0.3, 0.1 + 0.16 * up, 0.12], [0.9, 0.55 * up, 0.35], 0.3),
-    ...hand(1, [0.3, 0.1 + 0.16 * up, 0.12], [0.9, 0.55 * up, 0.35], 0.3),
+    ...hand(-1, [0.24, 0.12 + 0.16 * up, 0.17], [0.42, 0.8 * up, 0.4], 0.3),
+    ...hand(1, [0.24, 0.12 + 0.16 * up, 0.17], [0.42, 0.8 * up, 0.4], 0.3),
     cock: 0.2 * up,
     nod: 0.08,
     lids: 0.22,
@@ -309,7 +309,7 @@ export const WAYS: Record<Mood, Way> = {
   check: {
     acts: [
       (t, luck) => ({
-        ...hand(side(luck), [0.27, 0.27 + 0.01 * sin(t * 2.4), 0.2], [0.5, 0.75, 0.5], 0.36),
+        ...hand(side(luck), [0.24, 0.27 + 0.01 * sin(t * 2.4), 0.2], [0.22, 0.88, 0.42], 0.36),
         turn: side(luck) * 0.12,
         cock: -side(luck) * 0.07,
         near: 0.8,
@@ -475,7 +475,7 @@ export const WAYS: Record<Mood, Way> = {
       (t) => ({
         turn: -0.3 * once(t, 0, 1.6),
         yaw: 0.26 * sin(t * 9) * (1 - from(t, 0.9, 1.5)),
-        ...hand(1, [0.27, 0.36, 0.16], [0.5 * cos(t * 9), 1, 0.4 * sin(t * 9)], 0.1),
+        ...hand(1, [0.24, 0.36, 0.16], [0.4 * cos(t * 9), 1, 0.4 * sin(t * 9)], 0.1),
         near: 0.8,
       }),
     ],
