@@ -73,4 +73,16 @@ it('opens the school anew for whoever left it halfway to a room, and only then',
   await go('escola');
   expect(school.flying).toBeNull();
   expect(opened).toHaveBeenCalledTimes(2);
+  // Or as it lands: the school is still there, inside the room.
+  await act(async () => void school.onFly(group));
+  await go('sala');
+  await act(async () => school.onLanded());
+  await go('escola');
+  expect(opened).toHaveBeenCalledTimes(3);
+  // Landed, it is gone with its page.
+  await act(async () => void school.onFly(group));
+  await go('sala');
+  await act(async () => school.onLanded());
+  await vi.waitFor(() => expect(screen.queryByText('A escola')).toBeNull());
+  expect(opened).toHaveBeenCalledTimes(3);
 });

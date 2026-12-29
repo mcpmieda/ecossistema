@@ -107,10 +107,13 @@ export function useSchoolFlight({
   const [risesFrom, setRisesFrom] = useState<number>();
   /** The class whose room it flew to: its picture does not come closer again. */
   const [flownTo, setFlownTo] = useState('');
-  /** On the way: whoever leaves then leaves the school halfway, and it is opened anew. */
+  /** From the moment it leaves the school until this one is gone: whoever goes back then finds it halfway to
+   * a room, or inside it, and it is opened anew. */
   const isOnTheWay = useRef(false);
   const [broken, setBroken] = useState(0);
+  const landing = useRef(0);
   const stop = () => {
+    clearTimeout(landing.current);
     if (isOnTheWay.current) setBroken((times) => times + 1);
     isOnTheWay.current = false;
     setFlying(null);
@@ -162,10 +165,16 @@ export function useSchoolFlight({
     return true;
   };
   const land = () => {
-    isOnTheWay.current = false;
-    if (flying?.way === 'out') return go('escola');
+    const arrive = () => (isOnTheWay.current = false);
+    if (flying?.way === 'out') {
+      arrive();
+      return go('escola');
+    }
     setFlight('down');
-    setTimeout(stop, 250);
+    landing.current = window.setTimeout(() => {
+      arrive();
+      stop();
+    }, 250);
   };
   return {
     flight,
