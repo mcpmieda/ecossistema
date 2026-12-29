@@ -451,36 +451,50 @@ export async function mountSchool(
     wake();
   };
 
-  /** Where the camera stands to have everything it frames in sight, signs too, from that side. */
+  /** The outer walls of the rooms below, down to the yard: from their side they are framed too. */
+  const below = rooms
+    .filter(({ floor: its }) => its === 'baixo')
+    .flatMap(({ corners, y }) => corners.map(([x, z]) => new Vector3(x, y, z)));
+  /** Where the camera stands to have everything it frames in sight, signs too, from that side, and how
+   * far the picture goes up to have it in the middle of what is free. */
   const standFor = (which: Floor, around: number, over: number) => {
     const y = which === 'cima' ? -2.3 : -5.2;
-    const points = FRAMES[which].flatMap(([x, z]) => [
+    const framed = FRAMES[which].flatMap(([x, z]) => [
       new Vector3(x, y, z),
       new Vector3(x, y + 5.4, z),
     ]);
-    const target = new Box3().setFromPoints(points).getCenter(new Vector3()).setY(y);
+    const target = new Box3().setFromPoints(framed).getCenter(new Vector3()).setY(y);
+    const points = [...framed, ...below];
+    const { clientWidth: wide, clientHeight: high } = canvas;
+    const top = taken.over + high * 0.015;
+    const bottom = high * 0.985 - taken.under;
     const eye = camera.clone();
-    const seen = (distance: number) => {
+    eye.setViewOffset(wide, high, 0, 0, wide, high);
+    const spanFrom = (distance: number) => {
       eye.position.setFromSpherical(new Spherical(distance, over, around)).add(target);
       eye.lookAt(target);
       eye.updateMatrixWorld();
-      return points.every((point) => {
-        const { x, y: up } = point.clone().project(eye);
-        const { clientHeight } = canvas;
-        return (
-          Math.abs(x) < 0.95 &&
-          up < 0.97 - (2 * taken.over) / clientHeight &&
-          up > (2 * taken.under) / clientHeight - 0.97
-        );
-      });
+      const seen = points.map((point) => point.clone().project(eye));
+      const heights = seen.map(({ y: up }) => ((1 - up) / 2) * high);
+      return {
+        beyond: Math.max(...seen.map(({ x }) => Math.abs(x))),
+        first: Math.min(...heights),
+        last: Math.max(...heights),
+      };
     };
     let [near, far] = [8, 200];
     for (let turn = 0; turn < 14; turn += 1) {
       const middle = (near + far) / 2;
-      if (seen(middle)) far = middle;
+      const { beyond, first, last } = spanFrom(middle);
+      if (beyond < 0.95 && last - first < bottom - top) far = middle;
       else near = middle;
     }
-    return { target, distance: far };
+    const { first, last } = spanFrom(far);
+    return { target, distance: far, shift: (first + last - top - bottom) / 2 };
+  };
+  const raise = (shift: number) => {
+    const { clientWidth, clientHeight } = canvas;
+    camera.setViewOffset(clientWidth, clientHeight, 0, shift, clientWidth, clientHeight);
   };
   /** A tall screen has the school lying along it. */
   const firstSide = () => (camera.aspect < 0.9 ? -1.2 : -0.12);
@@ -498,6 +512,7 @@ export async function mountSchool(
     const from = {
       target: controls.target.clone(),
       side: new Spherical().setFromVector3(camera.position.clone().sub(controls.target)),
+      shift: camera.view?.offsetY ?? 0,
     };
     controls.minDistance = 0;
     controls.maxDistance = Infinity;
@@ -506,6 +521,7 @@ export async function mountSchool(
       ms,
       (share) => {
         const part = (a: number, b: number) => between(a, b, share);
+        raise(part(from.shift, to.shift));
         place(
           from.target.clone().lerp(to.target, share),
           part(from.side.radius, to.distance),
@@ -576,7 +592,9 @@ export async function mountSchool(
     };
     if (!moving && !zoomed && controls.enabled) {
       const side = new Spherical().setFromVector3(camera.position.clone().sub(controls.target));
-      const { distance } = standFor(floor, side.theta, side.phi);
+      const { distance, shift } = standFor(floor, side.theta, side.phi);
+      const now2 = camera.view?.offsetY ?? 0;
+      if (Math.abs(shift - now2) > 0.5) raise(near(now2, shift));
       controls.maxDistance = Math.max(controls.maxDistance, distance * 1.25);
       if (Math.abs(distance - side.radius) > 0.05)
         place(controls.target, near(side.radius, distance), side.theta, side.phi);
@@ -682,12 +700,10 @@ export async function mountSchool(
   const blank = new CanvasTexture(document.createElement('canvas'));
   let shaped = false;
   const fit = () => {
-    const { clientWidth, clientHeight } = canvas;
     sized = 0;
-    camera.aspect = clientWidth / clientHeight;
+    camera.aspect = canvas.clientWidth / canvas.clientHeight;
     taken = events.taken();
-    const shift = (taken.under - taken.over) / 2;
-    camera.setViewOffset(clientWidth, clientHeight, 0, shift, clientWidth, clientHeight);
+    raise(camera.view?.offsetY ?? 0);
   };
   const watch = new ResizeObserver(() => {
     if (!canvas.clientWidth || !canvas.clientHeight || landing) return;
@@ -696,7 +712,8 @@ export async function mountSchool(
       // It arrives turning, so whoever sees it knows that it turns.
       shaped = true;
       const side = firstSide();
-      const { target, distance } = standFor('cima', side, 0.78);
+      const { target, distance, shift } = standFor('cima', side, 0.78);
+      raise(shift);
       if (risesFrom === undefined) place(target, distance * 1.35, side + 0.75, 1.05);
       else place(roomOf(risesFrom).middle, CLOSE, side + 0.3, 0.78);
       renderer.shadowMap.needsUpdate = true;
@@ -745,7 +762,8 @@ export async function mountSchool(
       if (way === 'out') {
         shaped = true;
         fit();
-        const { target, distance } = standFor('cima', firstSide(), 0.78);
+        const { target, distance, shift: up1 } = standFor('cima', firstSide(), 0.78);
+        raise(up1);
         place(target, distance, firstSide(), 0.78);
       }
       const whole1 = { lens: camera.fov, min: controls.minPolarAngle, max: controls.maxPolarAngle };

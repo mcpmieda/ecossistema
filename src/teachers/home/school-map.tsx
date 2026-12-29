@@ -167,7 +167,7 @@ export default function SchoolMap({
   useEffect(() => {
     const gone = new AbortController();
     mountSchool(canvas.current!, SCHOOL_MODEL!, plans, risesFrom, gone.signal, {
-      // On a tall screen the school goes under the page's name.
+      // On a tall screen the school goes under the page's name, and on a wide one it leaves room for a sign.
       taken: () => ({
         over:
           parseFloat(getComputedStyle(canvas.current!).getPropertyValue('--bars')) -
@@ -175,7 +175,7 @@ export default function SchoolMap({
           (leaving.current
             ? (document.querySelector<HTMLElement>('.tp-where')?.offsetHeight ?? 0)
             : 0) +
-          (matchMedia('(max-width: 759px)').matches ? 92 : 0),
+          (matchMedia('(max-width: 759px)').matches ? 92 : 34),
         under: foot.current?.offsetHeight ?? 0,
       }),
       onHover: setLit,
