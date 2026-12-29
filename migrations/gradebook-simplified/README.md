@@ -150,4 +150,4 @@ A #662 restaurou o artefato lógico V2 em PostgreSQL local descartável: 28 rela
 
 ## 0039 — Notas lançadas pelo professor (29/12/2026)
 
-`0039_teacher_grades_v1.sql` (BN-DEC-150, 153 e 154) cria `nota_mudanca` (o histórico de cada nota), `entrada_turma`, `mudanca_encerrada` e a view `nota_trazida_v1` (a troca de turma), `mapa_sala` e a foto e os lembretes do professor. `previous_council_v1` passa a ver também a nota mudada no portal depois do voto. Aditiva. **Aplicar antes** do deploy, depois da `0038`.
+`0039_teacher_grades_v1.sql` (BN-DEC-150 e 153 a 155) cria `nota_mudanca` (o histórico de cada nota), `turma_mudanca` (o das atividades, dos valores, dos prazos, da sala e do mapa, com a atividade de que se trata, para o Desfazer), `entrada_turma`, `mudanca_encerrada` e a view `nota_trazida_v1` (a troca de turma), `mapa_sala` e a foto e os lembretes do professor. `previous_council_v1` passa a ver também a nota mudada no portal depois do voto. Aditiva. **Aplicar antes** do deploy, depois da `0038`.

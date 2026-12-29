@@ -15,10 +15,11 @@ Orientação do responsável em 18/09/2026, registrada na #846.
 - **HeroUI React v3** é o sistema visual de todas as telas.
 - **Alinhamento** (06/12/2026, BN-DEC-060): controles empilhados dividem as mesmas colunas e bordas; prefira grades com número par de colunas, para o meio coincidir. Meça as bordas no navegador em larguras diferentes, inclusive celular, antes de entregar.
 - **Carregamento parado:** barra, aviso ou esqueleto de leitura nunca empurra nem mexe no que já está na tela (sobreposição ou espaço reservado). Recarga silenciosa não mostra indicador.
+- **Pé da tela no celular** (responsável, 29/12/2026): menu, botões e gavetas que terminam no pé sobem o espaço que o telefone reserva para a barra dele (`env(safe-area-inset-bottom)`). Uma página que abre em 90% divide esse valor por 0,9, como o `--under` do Portal do Professor. Confira com a barra simulada (`Emulation.setSafeAreaInsetsOverride`, 34 px no iPhone e 24 no Android).
 
 ## Foto de aluno no Centro
 
-A foto aparece junto com a linha (BN-DEC-054). Use sempre `LinkedStudentPhotoAvatarV1`, que guarda os avatares no navegador da pessoa conectada e só pergunta ao servidor se mudaram. Não crie outro carregamento de foto nem tire a limpeza ao sair.
+A foto aparece junto com a linha (BN-DEC-054). Use sempre `LinkedStudentPhotoAvatarV1`, que guarda os avatares no navegador da pessoa conectada e só pergunta ao servidor se mudaram. Não crie outro carregamento de foto nem tire a limpeza ao sair. O Portal do Professor usa a mesma guarda (`openPhotoStoreV1`).
 
 ## Estilos e a política de segurança (CSP)
 

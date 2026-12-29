@@ -2,25 +2,43 @@
 
 Antes de alterar algo aqui, leia o [`AGENTS.md`](../../AGENTS.md): regras de código, testes no final e sugestões. Nas telas, também o [`INTERFACES.md`](../INTERFACES.md); no cálculo e nas notas, o [`README` do Banco](../gradebook/README.md).
 
-De 2027 em diante a nota é lançada pelo professor, num site só dele, direto nas tabelas que o Centro e o Portal do Aluno já leem (BN-DEC-150 a 154). 2026 e os anos anteriores continuam com as planilhas.
+De 2027 em diante a nota é lançada pelo professor, num site só dele, direto nas tabelas que o Centro e o Portal do Aluno já leem (BN-DEC-150 a 155). 2026 e os anos anteriores continuam com as planilhas.
 
 | O quê | Onde | Quem entra |
 |---|---|---|
 | **Painel dos Professores** | Centro, aba própria (`src/features/teachers/`), `GET`/`POST /api/gradebook/teachers-panel` | Só a Secretaria |
 | **Portal do Professor** | `/professores` (`professores.html`, `src/teachers/`), `GET`/`POST /api/gradebook/teachers-portal` | Conta do grupo PROFESSORES com acesso ligado no Painel, e com o portal aberto |
 
+## Endereço
+
+Os professores entram em **`pro.escolaieda.com`**; `professor.escolaieda.com` leva para o mesmo lugar (responsável, 29/12/2026). É o mesmo site do Centro: nesse endereço só respondem o portal e a entrada dele (`envAtV1`, `server/http/teachers-address-v1.ts`), e nada do Centro, nem para a Secretaria.
+
+O que fica fora do repositório, feito uma vez:
+
+1. **Cloudflare › Workers e Pages › `ecossistema-escola` › Domínios personalizados:** `pro.escolaieda.com`. O registro de DNS nasce junto.
+2. **Cloudflare › DNS:** `professor`, AAAA `100::`, com proxy. Só existe para a regra abaixo.
+3. **Cloudflare › Regras › Redirecionamento:** quando `(http.host eq "professor.escolaieda.com") or (http.host eq "pro.escolaieda.com" and http.request.uri.path eq "/")`, ir para `https://pro.escolaieda.com/professores`, 302.
+4. **Entra › app `Ecossistema Escolar - Web` › Autenticação:** somar o retorno `https://pro.escolaieda.com/auth/callback`. A auditoria do Entra (`scripts/entra/operations-audit.ts`) confere os dois.
+
 ## Quem vê e lança o quê
 
 - **Turmas e matérias** vêm da grade do Smecel (BN-DEC-149). `professor_smecel` diz qual conta é cada professor; o nome igual liga sozinho, e o resto a Secretaria escolhe. Toda leitura e gravação do portal parte de `MINE_SQL_V1`: só as matérias de quem está na sessão.
 - **A Secretaria entra no lugar do professor** (`/professores?professor=<conta>`), também com o portal fechado, e o histórico guarda o nome dela.
-- **Fotos dos alunos:** só dos alunos das próprias turmas, pela mesma rota de avatares do Centro (`teachesAllV1`), guardadas só na memória da página. O tom do boneco sai da própria foto, no navegador, e não é guardado.
+- **Fotos dos alunos:** só dos alunos das próprias turmas, com as regras do Centro (`teachesAllV1` e a mesma guarda de fotos): ficam no navegador de quem entrou, só são pedidas de novo se mudaram, e somem ao sair, ao vencer a sessão ou se outra pessoa entrar. O tom do boneco sai da própria foto, no navegador, e não é guardado.
 - **Faltas do mês:** só na própria matéria, lidas à parte (`?faltas=1`) para não atrasar a abertura.
 
 ## Como a nota é gravada
 
-- `keeper.ts` manda sozinho o que foi digitado, com a nota que o professor viu (`from`). Se outra pessoa mudou antes, nada é trocado: a página fica com a nota atual e diz quem lançou, quando e por quê.
+Exigência do responsável (BN-DEC-155): **nota digitada nunca cai em outro aluno nem se perde.**
+
+- Cada nota anda com o próprio endereço, avaliação e aluno, do campo até o banco; nunca com a posição na tela. `keeper.ts` manda sozinho o que foi digitado, com a nota que o professor viu (`from`). Se outra pessoa mudou antes, nada é trocado: a página fica com a nota atual e diz quem lançou, quando e por quê.
+- **V e X:** o V aparece por 3 segundos quando o banco respondeu que gravou, sem consulta a mais; o X fica enquanto houver problema.
 - Sem conexão ou com a sessão encerrada, a nota espera na aba (`sessionStorage`) e segue depois. Uma nota recusada não leva as outras.
-- Tudo passa por `marks-v1.ts`: grava em `nota`, escreve `nota_mudanca` (quem, quando e como era) e registra a revisão que atualiza o Portal do Aluno, sob a trava do ano.
+- Colar aceita uma nota por vez: um texto com várias linhas ou palavras é recusado, para não virar outra nota.
+- Tudo passa por `marks-v1.ts`: grava em `nota`, escreve `nota_mudanca` (quem, quando e como era) e registra a revisão que atualiza o Portal do Aluno, sob a trava do ano. Só a edição do aluno daquela nota é refeita; a da turma inteira, quando muda o regimento ([LIMITES.md](../infra/LIMITES.md)).
+- Atividade ou reserva pedida outra vez porque a resposta se perdeu é a mesma, e não uma segunda.
+- **Histórico** (`class-history-v1.ts`, `history.tsx`): da turma, do aluno ou de uma nota, em linha do tempo, com a foto e quem estava na sessão. Cada linha tem **Desfazer** enquanto ainda dá: volta ao que era, como uma mudança nova, e nunca por cima do que outra pessoa fez depois.
+- **A prova:** `tests/teachers/never-lost*.ts*` digita ao acaso com queda de conexão, resposta perdida, outra pessoa mudando, troca de turma e fechamento da página, e confere nota por nota com o banco. `NOTAS_RODADAS` e `NOTAS_DESDE` pedem mais rodadas.
 - **Prazo:** o trimestre abre no primeiro dia dele no calendário, ou no dia seguinte ao fechamento do anterior, e fecha no dia marcado no Painel. A Secretaria libera correção por turma, matéria e data.
 - **Recuperação final** (`recoveries-v1.ts`): abre quando o 3º trimestre fecha, só para quem o cálculo manda. **Simulado** (`second-assessment-v1.ts`): a lista sai do Painel, volta preenchida e mostra o que muda antes de gravar.
 
@@ -28,7 +46,10 @@ De 2027 em diante a nota é lançada pelo professor, num site só dele, direto n
 
 Desenho aprovado pelo responsável em 29/12/2026: parede azul com branco e vermelho da escola, tudo à vista, sem menu suspenso para turma, trimestre ou avaliação, nada infantil, trocas em transparência. As notas têm a cara da aba Notas do Banco e vírgula sempre (`pointsText`); o celular abre o teclado na hora e a nota sobe acima dele (`keyboard.ts`).
 
-- **3D** (`school-scene.ts`, `robot/`): só enfeita. Sem WebGL, com movimento reduzido ou antes de chegar, a página funciona igual. O robô vive num worker e para quando a aba some.
+- **Celular:** o Voltar volta pelas telas e páginas e nunca sai do portal sem avisar (`way-out.ts`); Enter e as setas do teclado descem pela coluna. O que fica no pé da tela usa `--under`, o espaço que o telefone reserva para a barra dele.
+- **Botão direito** (`page-menu.tsx`): copiar, recortar, colar e o histórico daquilo; "Menu do navegador" por último, que abre no próximo clique com o botão direito, ou na hora com Shift. A página não consegue abrir o menu do navegador sozinha.
+- **3D** (`school-scene.ts`, `robot/`): só enfeita. Sem WebGL, com movimento reduzido ou antes de chegar, a página funciona igual: as turmas viram botões. O robô vive num worker e para quando a aba some.
+- **A escola em 3D** (`assets/escola.bin`, um glb com gzip) fica pronta enquanto ninguém espera e não é refeita a cada abertura; o voo dura 1,3 s. O modelo vem do repositório `videos`: telhados lisos com a textura das telhas assada numa imagem e móveis simplificados, 125 mil triângulos no lugar de 453 mil. Trocar o modelo pede conferir os oito pousos (`LANDINGS`, `school-rooms.ts`) sobre as fotos das salas. `plans.ts` guarda as medidas de todas as vistas das salas, para trocar de vista sem medir de novo (pedido do responsável).
 - **Imagens das salas e da escola:** sem pessoas, placas de carro, marcas ou trabalho de aluno.
 - **Robô:** entende pedidos simples no próprio navegador e só propõe; quem grava é o professor. O microfone usa o reconhecimento de voz do navegador. Ainda não fala com nenhuma IA.
 

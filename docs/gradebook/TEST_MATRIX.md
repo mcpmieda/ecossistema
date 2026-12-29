@@ -10,9 +10,12 @@
 - UI/parser: cabeçalhos e células sintéticos, modalidades, erros por linha, prepare→apply, paginação, decisões e ficha somente leitura. O comando manual de nascimento permanece rejeitado.
 - Lint/tipos/build, suítes existentes, PostgreSQL nativo e gates do head final continuam obrigatórios. [Contrato e limites](../student-identity/RECONCILIATION_V1.md).
 
-## Painel dos Professores e Portal do Professor - BN-DEC-150 a 154
+## Painel dos Professores e Portal do Professor - BN-DEC-150 a 155
 
-- Banco descartável, com as migrations de verdade (`tests/gradebook/teachers/`): quem entra e o que alcança, nota nova, trocada e apagada com histórico, conflito entre duas pessoas, prazo e liberação, atividades e saldo, chave das avaliações, troca de turma, recuperação final, simulado de todas as turmas, faltas, reservas, matérias vindas da grade e fotos só dos próprios alunos.
+- Banco descartável, com as migrations de verdade (`tests/gradebook/teachers/`): quem entra e o que alcança, nota nova, trocada e apagada com histórico, conflito entre duas pessoas, prazo e liberação, atividades e saldo, chave das avaliações, troca de turma, recuperação final, simulado de todas as turmas, faltas, reservas, matérias vindas da grade, histórico da turma com Desfazer, pedido repetido sem duplicar e fotos só dos próprios alunos.
+- Nota que nunca se perde: `tests/teachers/never-lost.test.ts` (o guardador, contra um banco de mentira que falha) e `never-lost-on-screen.test.tsx` (as telas de verdade). Rodadas a mais com `NOTAS_RODADAS`.
+- Carga: só a edição do aluno da nota é refeita, e a da turma quando o regimento muda (`publication-capture-scope-v1.test.ts`, `teachers-portal-v1.test.ts`).
+- Painel (`teachers-page-ui.test.tsx`): o que apaga algo pede confirmação, ligar e desligar do Smecel, ano de planilhas e histórico por filtro.
 - Em curso, regimento e valores do ano: `tests/gradebook/performance/under-way-v1.test.ts`, `tests/gradebook/settings/year-points-v1.test.ts` e `tests/student-portal/academic/portal-year-v1.test.ts`; 2026 continua coberto pelas suítes de antes, sem mudança de resultado.
 - Portal (`tests/teachers/`), sobre uma escola inventada: nota digitada, salva sozinha, sem conexão, sessão encerrada, recusada sem levar as outras; vírgula, máximo e filtros; recuperação; reservas; microfone e pedidos ao robô, que não levam nome de aluno.
 - Na versão de produção, com os cabeçalhos de `public/_headers`: as cinco telas, o robô e a escola em 3D com as cores.

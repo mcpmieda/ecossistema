@@ -3639,3 +3639,24 @@ tem os trimestres já fechados lançados pelo professor novo. Nada é copiado: a
 - O **simulado** pode ser enviado de uma vez pela Secretaria: a lista sai do Painel com turma, número, aluno e uma coluna
   por matéria, e volta preenchida. Antes de gravar, a tela mostra as notas novas, as que mudam e o que não entra, com o
   motivo. Entra tudo ou nada. O professor vê e ainda pode corrigir, com histórico.
+
+## BN-DEC-155 - A nota digitada nunca se perde nem cai em outro aluno
+
+**Data:** 29/12/2026. **Origem:** responsável: "nota cair em outro aluno é gravíssimo. Isso não pode acontecer nunca
+jamais. Muito menos nota digitada sumir. Garanta isso e prove para mim".
+
+**Decisão,** no Portal do Professor:
+
+- **Garantia e prova.** A nota anda com a avaliação e o aluno dela, do campo ao banco, e fica guardada na página até o
+  banco responder. Os testes digitam ao acaso com todo tipo de falha e conferem nota por nota; continuam no CI.
+- **Confirmação.** Um V pequeno por 3 segundos quando o banco gravou, e um X se der problema, em todo campo de nota, sem
+  clique e sem atrapalhar.
+- **Histórico em linha do tempo,** da turma, do aluno ou de uma nota só, com foto, por categoria: notas, atividades,
+  valor das avaliações, prazos, mapa de sala, sala e trocas de turma. Cada mudança tem **Desfazer** enquanto o prazo
+  permite; desfazer é uma mudança nova, também no histórico, e nunca passa por cima do que outra pessoa fez depois.
+- **Menu do botão direito** do portal, com copiar, recortar, colar e o histórico daquilo, e o do navegador por último.
+- **Enter desce** pela coluna, no computador e no celular. **O Voltar do celular** volta pelas telas e páginas.
+- A sigla da paralela é **PRL**.
+
+**Escolhas do agente, para o responsável rever:** quem vem de outra escola tem os trimestres fechados lançados até o 3º
+fechar; o texto colado com mais de uma nota é recusado, em vez de adivinhado.
