@@ -180,7 +180,7 @@ function Caption({
   if (lens === 'ajuda')
     return (
       <p className="tr-caption">
-        O número é quanto falta para {term.min}. Toque no aluno para ver as notas.
+        O número é quanto falta para {pointsText(term.min)}. Toque no aluno para ver as notas.
       </p>
     );
   if (lens === 'falta')
@@ -284,7 +284,7 @@ export function Classroom({
     if (lens === 'falta') return [String(lit.size), 'sem nota'];
     if (!places) return [group.label, subjectName(group.subject)];
     const enough = [...places.values()].filter(({ points }) => points >= term.min).length;
-    return [String(enough), `de ${students.length} com ${term.min} ou mais`];
+    return [String(enough), `de ${students.length} com ${pointsText(term.min)} ou mais`];
   };
   const [headline, detail] = screen();
   const [across, down] = SPOT;

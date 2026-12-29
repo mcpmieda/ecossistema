@@ -148,7 +148,7 @@ export function ClassPanel({
         <h2>
           {typing ? 'Sem nota' : 'Precisam de ajuda'}
           <b>{listed.length}</b>
-          {typing || !listed.length ? null : <small>falta para {term.min}</small>}
+          {typing || !listed.length ? null : <small>falta para {pointsText(term.min)}</small>}
         </h2>
         {listed.length ? (
           <ul className="tr-list">
@@ -211,7 +211,7 @@ export function ClassPanel({
 /** What the student still needs, in one sentence. */
 function outlook({ sum, missing, left }: Standing, term: ClassTerm): string {
   if (sum === null) return 'Ainda sem nota neste trimestre.';
-  if (missing === 0) return `Já tem os ${term.min} pontos.`;
+  if (missing === 0) return `Já tem os ${pointsText(term.min)} pontos.`;
   if (left === 0) return `Fechou com ${pointsText(sum)} de ${pointsText(term.max)}.`;
   return missing <= left
     ? `Precisa de ${pointsText(missing)} dos ${pointsText(left)} pontos que ainda vai fazer.`
