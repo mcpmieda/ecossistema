@@ -2,7 +2,6 @@ import type {
   SchoolClassV1,
   TeachersPanelChangeV1,
   TeachersPanelV1,
-  TermIdV1,
 } from '../../../../shared/teachers/panel-v1';
 import { isReportYearV1 } from '../../../../shared/student-identity/report-year-v1';
 import { normalizeStudentNameV1 } from '../../../../shared/student-identity/reconciliation-normalization-v1';
@@ -16,6 +15,19 @@ import type {
   GradebookPostgresTransactionV1,
 } from '../../persistence/postgres/postgres-database-v1';
 import { SCHOOL_TODAY_SQL_V1 } from '../school-year-v1';
+import {
+  ASSISTANT_COLUMNS_V1,
+  assistantOfV1,
+  bookingsV1,
+  IN_CLASSROOM_SQL_V1,
+  noticesV1,
+  releasesV1,
+  resourcesV1,
+  shiftOfV1,
+  termOfV1,
+  textOrNullV1,
+  yesV1,
+} from './agenda-v1';
 import { offersOfGridV1 } from './school-grid-v1';
 import {
   classGridsV1,
@@ -36,9 +48,6 @@ export class TeachersPanelRefusalV1 extends Error {
     super('teachers-panel-refused');
   }
 }
-/** The BN database answers booleans as 1/0. */
-const yes = (value: unknown) => value === true || value === 1;
-const textOrNull = (value: unknown) => (value === null ? null : String(value));
 const all = (tx: TxV1, sql: string, parameters: (string | number)[] = []) =>
   tx.query<Row>(sql, parameters);
 /** Something was there to change. */
@@ -47,8 +56,6 @@ async function must(tx: TxV1, sql: string, parameters: (string | number | null)[
   if (changes === 0) throw new TeachersPanelRefusalV1(409);
 }
 
-/** SQL: a student (`v`) who is in the classroom. */
-const IN_CLASSROOM = '(v.situacao IS NULL OR v.situacao IN (1,2,7))';
 type YearV1 = { fromPortal: boolean; locked: boolean };
 async function yearV1(tx: TxV1, year: number): Promise<YearV1> {
   const [row] = await all(
@@ -62,7 +69,7 @@ async function yearV1(tx: TxV1, year: number): Promise<YearV1> {
   if (!row) throw new TeachersPanelRefusalV1(404);
   // The years of before the Smecel list never had their grades in the portal.
   const report = isReportYearV1(year);
-  return { fromPortal: report && yes(row.from_portal), locked: !report || yes(row.locked) };
+  return { fromPortal: report && yesV1(row.from_portal), locked: !report || yesV1(row.locked) };
 }
 
 /** Who teaches what: as the Smecel has it or, in a year of workbooks, as they had it. */
@@ -82,7 +89,7 @@ async function teachingV1(tx: TxV1, year: number, fromPortal: boolean) {
         .map((row) => ({
           code: String(row.codigo),
           name: String(row.nome),
-          oid: textOrNull(row.oid),
+          oid: textOrNullV1(row.oid),
         }))
         .filter(({ code }) => used.has(code)),
     };
@@ -118,8 +125,7 @@ async function readPanelV1(tx: TxV1, year: number): Promise<TeachersPanelV1> {
   const { offers, smecel } = await teachingV1(tx, year, fromPortal);
   const [settings] = await all(
     tx,
-    `SELECT portal_aberto::int AS open,assistente::int AS "on",assistente_notas::int AS grades,
-      assistente_reservas::int AS bookings,assistente_voz::int AS voice,pedidos_por_dia,gasto_por_mes
+    `SELECT portal_aberto::int AS open,${ASSISTANT_COLUMNS_V1},pedidos_por_dia,gasto_por_mes
     FROM gradebook.painel_professores`,
   );
   const teachers = await all(
@@ -150,54 +156,29 @@ async function readPanelV1(tx: TxV1, year: number): Promise<TeachersPanelV1> {
           JOIN gradebook.nota n ON n.instrumento_id=part.id AND n.valor IS NOT NULL)
         SELECT part.turma_id,d.nome AS subject,part.trimestre,count(*)::int AS many
         FROM started JOIN part USING (trimestre) JOIN gradebook.disciplina d ON d.id=part.disciplina_id
-        JOIN gradebook.vinculo v ON v.turma_id=part.turma_id AND ${IN_CLASSROOM}
+        JOIN gradebook.vinculo v ON v.turma_id=part.turma_id AND ${IN_CLASSROOM_SQL_V1}
         LEFT JOIN gradebook.nota n ON n.instrumento_id=part.id AND n.aluno_id=v.aluno_id
         WHERE part.slot IN (1,2) AND n.instrumento_id IS NULL GROUP BY part.turma_id,d.nome,part.trimestre`,
         [year],
       )
     : [];
-  const releases = await all(
-    tx,
-    `SELECT o.turma_id,d.nome AS subject,l.trimestre,to_char(l.ate,'YYYY-MM-DD') AS until FROM gradebook.prazo_liberado l
-    JOIN gradebook.oferta o ON o.id=l.oferta_id JOIN gradebook.disciplina d ON d.id=o.disciplina_id
-    WHERE o.ano=$1 AND l.ate>=${SCHOOL_TODAY_SQL_V1} ORDER BY l.ate`,
-    [year],
-  );
-  const resources = await all(
-    tx,
-    'SELECT id,nome,tipo,ativo::int AS active FROM gradebook.recurso ORDER BY id',
-  );
-  const bookings = await all(
-    tx,
-    `SELECT r.id::text,r.recurso,to_char(r.dia,'YYYY-MM-DD') AS day,r.turno,r.aula,r.turma_id,r.oid::text
-    FROM gradebook.reserva r JOIN gradebook.turma t ON t.id=r.turma_id
-    WHERE t.ano=$1 AND r.dia>=${SCHOOL_TODAY_SQL_V1} ORDER BY r.dia,r.turno,r.aula`,
-    [year],
-  );
-  const notices = await all(
-    tx,
-    `SELECT id::text,texto,to_char(ate,'YYYY-MM-DD') AS until FROM gradebook.aviso_professor
-    WHERE ate>=${SCHOOL_TODAY_SQL_V1} ORDER BY em`,
-  );
-  const shiftOf = (turno: unknown) => (String(turno).startsWith('M') ? 'M' : 'T');
-  const termOf = (value: unknown) => Number(value) as TermIdV1;
   return {
     year,
-    open: yes(settings?.open),
+    open: yesV1(settings?.open),
     source: fromPortal ? 'portal' : 'planilhas',
     sourceLocked: locked,
     teachers: teachers.map((row) => ({
       oid: String(row.oid),
       name: String(row.nome),
-      email: textOrNull(row.email) ?? '',
-      access: yes(row.access),
-      lastSeen: textOrNull(row.seen),
+      email: textOrNullV1(row.email) ?? '',
+      access: yesV1(row.access),
+      lastSeen: textOrNullV1(row.seen),
     })),
     smecel,
     classes: classes.map((row) => ({
       id: String(row.id),
       code: String(row.codigo),
-      shift: shiftOf(row.turno),
+      shift: shiftOfV1(row.turno),
       room: row.sala === null ? null : Number(row.sala),
       offers: offers.get(Number(row.id)) ?? [],
     })),
@@ -206,8 +187,8 @@ async function readPanelV1(tx: TxV1, year: number): Promise<TeachersPanelV1> {
         (milli) => Number(milli) / 1000,
       ) as [number, number, number];
       return {
-        id: termOf(row.trimestre),
-        closesOn: textOrNull(row.closes),
+        id: termOfV1(row.trimestre),
+        closesOn: textOrNullV1(row.closes),
         total,
         activities,
         first,
@@ -217,40 +198,15 @@ async function readPanelV1(tx: TxV1, year: number): Promise<TeachersPanelV1> {
     missing: missing.map((row) => ({
       classId: String(row.turma_id),
       subject: String(row.subject),
-      term: termOf(row.trimestre),
+      term: termOfV1(row.trimestre),
       count: Number(row.many),
     })),
-    releases: releases.map((row) => ({
-      classId: String(row.turma_id),
-      subject: String(row.subject),
-      term: termOf(row.trimestre),
-      until: String(row.until),
-    })),
-    resources: resources.map((row) => ({
-      id: String(row.id),
-      name: String(row.nome),
-      kind: row.tipo === 'sala' ? 'sala' : 'projetor',
-      active: yes(row.active),
-    })),
-    bookings: bookings.map((row) => ({
-      id: String(row.id),
-      resource: String(row.recurso),
-      day: String(row.day),
-      shift: shiftOf(row.turno),
-      lesson: Number(row.aula),
-      classId: String(row.turma_id),
-      oid: String(row.oid),
-    })),
-    notices: notices.map((row) => ({
-      id: String(row.id),
-      text: String(row.texto),
-      until: String(row.until),
-    })),
+    releases: await releasesV1(tx, year),
+    resources: await resourcesV1(tx),
+    bookings: await bookingsV1(tx, year, SCHOOL_TODAY_SQL_V1),
+    notices: await noticesV1(tx),
     assistant: {
-      on: yes(settings?.on),
-      grades: yes(settings?.grades),
-      bookings: yes(settings?.bookings),
-      voice: yes(settings?.voice),
+      ...assistantOfV1(settings),
       perDay: Number(settings?.pedidos_por_dia),
       monthLimit: Number(settings?.gasto_por_mes),
       // The portal does not ask Claude yet.

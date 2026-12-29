@@ -299,6 +299,7 @@ const ROUTES = [
   ['student-records-routes-v1', 'handleReportCardNoticeRequestV1'],
   ['council-live-routes-v1', 'handleCouncilLiveRequestV1'],
   ['teachers-panel-routes-v1', 'handleTeachersPanelRequestV1'],
+  ['teachers-portal-routes-v1', 'handleTeachersPortalRequestV1'],
 ] as const;
 /** What this preview answers by itself; everything else is synthetic (src/adm-preview). */
 const SERVED =

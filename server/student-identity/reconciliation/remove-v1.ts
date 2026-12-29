@@ -24,6 +24,7 @@ const BY_STUDENT_ID_V1 = [
   'gradebook.nota',
   'gradebook.fechamento',
   'gradebook.fechamento_historico',
+  'gradebook.nota_mudanca',
   'gradebook.conselho_decisao',
   'gradebook.conselho_votacao',
 ] as const;

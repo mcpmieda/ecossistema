@@ -97,7 +97,9 @@ async function heldOffersV1(tx: TxV1, year: number): Promise<HeldV1[]> {
   const rows = await tx.query<Row>(
     `SELECT o.id,o.turma_id,d.nome AS subject,p.smecel_codigo AS code,
       (EXISTS(SELECT 1 FROM gradebook.instrumento i JOIN gradebook.nota n ON n.instrumento_id=i.id WHERE i.oferta_id=o.id)
-        OR EXISTS(SELECT 1 FROM gradebook.fechamento f WHERE f.oferta_id=o.id))::int AS used
+        OR EXISTS(SELECT 1 FROM gradebook.fechamento f WHERE f.oferta_id=o.id)
+        OR EXISTS(SELECT 1 FROM gradebook.nota_mudanca m WHERE m.oferta_id=o.id)
+        OR EXISTS(SELECT 1 FROM gradebook.instrumento a WHERE a.oferta_id=o.id AND a.inicio IS NOT NULL))::int AS used
     FROM gradebook.oferta o JOIN gradebook.disciplina d ON d.id=o.disciplina_id
     JOIN gradebook.professor p ON p.id=o.professor_id WHERE o.ano=$1`,
     [year],
@@ -200,6 +202,15 @@ export async function writeOffersV1(tx: TxV1, year: number): Promise<void> {
       WHEN 2 THEN y.trimestre_total[t]-y.trimestre_qualitativo[t]-y.trimestre_avaliacao1[t] END
     FROM gradebook.oferta o JOIN gradebook.ano_letivo y ON y.ano=o.ano
     CROSS JOIN generate_series(1,3) t CROSS JOIN generate_series(1,3) s WHERE o.ano=$1
+    ON CONFLICT(oferta_id,trimestre,slot) DO NOTHING`,
+    [year],
+  );
+  // The activities the school left ready, in the subjects just born: who already has theirs keeps them.
+  await tx.executeNative(
+    `INSERT INTO gradebook.instrumento(oferta_id,trimestre,slot,maximo,descricao)
+    SELECT o.id,a.trimestre,10+a.posicao,a.maximo,a.nome
+    FROM gradebook.oferta o JOIN gradebook.atividade_padrao a ON a.ano=o.ano
+    WHERE o.ano=$1 AND NOT EXISTS(SELECT 1 FROM gradebook.instrumento i WHERE i.oferta_id=o.id AND i.slot>10)
     ON CONFLICT(oferta_id,trimestre,slot) DO NOTHING`,
     [year],
   );

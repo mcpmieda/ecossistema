@@ -3,7 +3,11 @@ import { officialSubjectV1 } from '../../../../shared/student-portal-contracts/o
 /** The weekly grid of a class, as the Coletor brought it from the Smecel. */
 export type ClassGridV1 = {
   readonly classId: number;
-  readonly lessons: readonly { readonly subject: string }[];
+  readonly lessons: readonly {
+    readonly weekday: number;
+    readonly slot: number;
+    readonly subject: string;
+  }[];
   /** Null: never read. */
   readonly teachers: readonly { subject: string; sourceId: string; name: string }[] | null;
 };

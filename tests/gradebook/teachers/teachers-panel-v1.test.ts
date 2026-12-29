@@ -13,6 +13,7 @@ import {
   gradebookDatabaseV1,
   inYearSqlV1,
   schoolDatabaseV1,
+  seedGridV1,
   seedMarksV1,
   seedStudentV1,
   seedYearV1,
@@ -31,33 +32,10 @@ const MARCOS = { sourceId: '102', name: 'MARCOS TAVARES' };
 /** The Smecel has another name for her: somebody says who it is. */
 const CECILIA = { sourceId: '103', name: 'CECILIA DE BARROS LIMA' };
 
-type Lesson = readonly [
-  subject: string,
-  ...teachers: readonly { sourceId: string; name: string }[],
-];
 let school: PGlite;
-let readings = 0;
 /** What the Coletor read of the class of 2027. */
-const readGrid = (lessons: readonly Lesson[], teachers = true) => {
-  readings += 1;
-  const id = `'33333333-3333-4333-8333-${String(readings).padStart(12, '0')}'`;
-  const grid = JSON.stringify(
-    lessons.map(([subject], slot) => ({ weekday: 1, slot: slot + 1, subject })),
-  );
-  const people = JSON.stringify(
-    lessons.flatMap(([subject, ...list]) => list.map((person) => ({ subject, ...person }))),
-  );
-  return school.exec(`SET session_replication_role=replica;
-    INSERT INTO attendance.schedule_version_v2(id,academic_year,class_id,source_version,source_class_id,source_class_label,
-        content_hash,lessons_json,observed_at,actor_id,device_id)
-      VALUES (${id},2027,2027,'sha256:'||repeat('a',64),'1','6A',lpad('${readings}',43,'a'),'${grid}',now(),
-        gen_random_uuid(),gen_random_uuid());
-    INSERT INTO attendance.schedule_state_v2(academic_year,class_id,current_version_id,last_observed_at,last_received_at,teachers_json)
-      VALUES (2027,2027,${id},now(),now(),${teachers ? `'${people}'` : 'NULL'})
-      ON CONFLICT(academic_year,class_id) DO UPDATE SET current_version_id=EXCLUDED.current_version_id,
-        teachers_json=EXCLUDED.teachers_json;
-    SET session_replication_role=origin;`);
-};
+const readGrid = (lessons: Parameters<typeof seedGridV1>[2], teachers = true) =>
+  seedGridV1(school, 2027, lessons, teachers);
 const open = (staff: typeof STAFF | null = STAFF, year = 2027) =>
   openTeachersPanelV1(gradebookDatabaseV1(school), year, staff);
 const change = (what: TeachersPanelChangeV1, year = 2027) =>
@@ -92,11 +70,11 @@ describe('the subjects of a class, from the grid of the Smecel', () => {
   it('has the official names, and who teaches each one', () => {
     const grid = {
       classId: 1,
-      lessons: [
-        { subject: 'LÍNGUA PORTUGUESA' },
-        { subject: 'LÍNGUA PORTUGUESA' },
-        { subject: 'ARTES' },
-      ],
+      lessons: ['LÍNGUA PORTUGUESA', 'LÍNGUA PORTUGUESA', 'ARTES'].map((subject, at) => ({
+        weekday: 1,
+        slot: at + 1,
+        subject,
+      })),
       teachers: [
         { subject: 'LÍNGUA PORTUGUESA', ...MARCOS },
         { subject: 'LÍNGUA PORTUGUESA', ...HELENA },

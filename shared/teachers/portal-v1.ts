@@ -1,0 +1,116 @@
+import type { SchoolBellsDaysV1 } from '../student-portal-contracts/school-bells-v1';
+import type { BookingV1, NoticeV1, ReleaseV1, ResourceV1, ShiftV1, TermIdV1 } from './panel-v1';
+
+/** What the teachers' portal shows and saves: the classes of one teacher and what is typed in them. */
+export const TEACHERS_PORTAL_PATH_V1 = '/api/gradebook/teachers-portal';
+/** The picture of an account of the PROFESSORES group: the person's own, or anyone's for the Centro. */
+export const TEACHER_PHOTO_PATH_V1 = '/api/gradebook/teacher-photo';
+
+/** Blank, "Não fez" or the grade, in points. */
+export type MarkV1 = number | 'NF' | null;
+export type PartKindV1 = 'atividade' | 'primeira' | 'segunda' | 'paralela';
+/** What has a grade in a trimester of a class's subject. */
+export type PartV1 = {
+  id: string;
+  term: TermIdV1;
+  kind: PartKindV1;
+  name: string;
+  /** What it is worth, in points; null for an activity the school left ready without it. */
+  max: number | null;
+  /** 'AAAA-MM-DD': its period, the same day twice when it is a single one. */
+  from: string | null;
+  to: string | null;
+};
+export type PortalStudentV1 = {
+  id: string;
+  number: number;
+  name: string;
+  /** As in the school's register; null when it does not say. */
+  sex: 'F' | 'M' | null;
+  /** By the part's id; a blank one is not here. */
+  marks: Readonly<Record<string, number | 'NF'>>;
+};
+export type PortalClassV1 = {
+  /** Of the subject in the class: a class with two subjects of the same teacher comes twice. */
+  id: string;
+  classId: string;
+  code: string;
+  subject: string;
+  shift: ShiftV1;
+  room: number | null;
+  parts: readonly PartV1[];
+  students: readonly PortalStudentV1[];
+  /** Who sits where, from the front row; empty while nobody arranged the class. */
+  seats: readonly (string | null)[];
+};
+export type PortalTermV1 = {
+  id: TermIdV1;
+  /** The points of the trimester, the least to pass in it and those of each of its parts. */
+  total: number;
+  minimum: number;
+  activities: number;
+  first: number;
+  second: number;
+  /** Its first and last day of lessons, when the school's calendar says them. */
+  from: string | null;
+  to: string | null;
+  /** The last day its grades are typed. */
+  closesOn: string | null;
+  state: 'ahead' | 'open' | 'closed';
+};
+export type PortalLessonV1 = { weekday: number; shift: ShiftV1; lesson: number; id: string };
+export type TeachersPortalV1 = {
+  year: number;
+  /** The school's day. */
+  today: string;
+  teacher: { oid: string; name: string };
+  terms: readonly PortalTermV1[];
+  classes: readonly PortalClassV1[];
+  lessons: readonly PortalLessonV1[];
+  bells: SchoolBellsDaysV1 | null;
+  /** The classes of the teacher open again after a trimester closed. */
+  releases: readonly ReleaseV1[];
+  resources: readonly ResourceV1[];
+  /** Of every teacher, from this week on. */
+  bookings: readonly (BookingV1 & { teacher: string })[];
+  notices: readonly NoticeV1[];
+  assistant: { on: boolean; grades: boolean; bookings: boolean; voice: boolean };
+};
+
+export type MarkChangeV1 = { part: string; student: string; from: MarkV1; to: MarkV1 };
+export type ActivityV1 = {
+  term: TermIdV1;
+  name: string;
+  max: number;
+  /** One of them alone is the activity's single day. */
+  from: string | null;
+  to: string | null;
+};
+export type TeachersPortalChangeV1 =
+  | { operation: 'marks'; id: string; marks: readonly MarkChangeV1[] }
+  | ({ operation: 'activity'; id: string; part: string | null } & ActivityV1)
+  | { operation: 'drop-activity'; id: string; part: string }
+  | { operation: 'seats'; id: string; seats: readonly (string | null)[] }
+  | { operation: 'book'; id: string; resource: string; day: string; lesson: number }
+  | { operation: 'unbook'; booking: string };
+/** A grade that stayed as it was: somebody else changed it, and here is what it is now. */
+export type MarkConflictV1 = {
+  part: string;
+  student: string;
+  now: MarkV1;
+  by: string | null;
+};
+/** Why nothing was saved, for the page to say it in plain words. */
+export type PortalRefusalV1 =
+  | 'closed'
+  | 'not-started'
+  | 'not-yours'
+  | 'over-maximum'
+  | 'over-balance'
+  | 'full'
+  | 'has-grades'
+  | 'taken'
+  | 'invalid';
+export type TeachersPortalAnswerV1 =
+  | { state: 'saved'; conflicts?: readonly MarkConflictV1[]; parts?: readonly PartV1[] }
+  | { state: 'refused'; reason: PortalRefusalV1 };

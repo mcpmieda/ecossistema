@@ -1,0 +1,55 @@
+import { z } from 'zod';
+import type { MarkV1, TeachersPortalChangeV1 } from '../../../../shared/teachers/portal-v1';
+
+const day = z.iso.date();
+const id = z.string().regex(/^[1-9]\d{0,9}$/u);
+const term = z.union([z.literal(1), z.literal(2), z.literal(3)]);
+/** Two decimals at most: a grade is kept in thousandths. */
+const points = z
+  .number()
+  .min(0)
+  .max(1000)
+  .refine((value) => Math.abs(value * 100 - Math.round(value * 100)) < 1e-6);
+const mark: z.ZodType<MarkV1> = z.union([points, z.literal('NF'), z.null()]);
+const name = z
+  .string()
+  .trim()
+  .min(1)
+  .max(80)
+  .regex(/^[^\p{Cc}]+$/u);
+const op = <Name extends string, Shape extends z.ZodRawShape>(operation: Name, shape: Shape) =>
+  z.object({ operation: z.literal(operation), ...shape }).strict();
+
+export const teachersPortalChangeSchemaV1 = z.discriminatedUnion('operation', [
+  op('marks', {
+    id,
+    marks: z
+      .array(z.object({ part: id, student: id, from: mark, to: mark }).strict())
+      .min(1)
+      .max(600)
+      // One grade once: the second would be measured against what the first replaced.
+      .refine(
+        (marks) =>
+          new Set(marks.map((item) => `${item.part} ${item.student}`)).size === marks.length,
+      ),
+  }),
+  op('activity', {
+    id,
+    part: id.nullable(),
+    term,
+    name,
+    max: points.refine((value) => value > 0),
+    from: day.nullable(),
+    to: day.nullable(),
+  }),
+  op('drop-activity', { id, part: id }),
+  op('seats', { id, seats: z.array(id.nullable()).max(80) }),
+  op('book', {
+    id,
+    resource: z.string().min(1).max(40),
+    day,
+    lesson: z.number().int().min(1).max(8),
+  }),
+  op('unbook', { booking: z.uuid() }),
+]) satisfies z.ZodType<TeachersPortalChangeV1>;
+export const teacherAccountSchemaV1 = z.uuid();
