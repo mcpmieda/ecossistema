@@ -34,13 +34,13 @@ export type ScopeV1 = {
 
 export async function subjectV1(
   tx: TxV1,
-  { year, oid }: PortalEntryV1,
+  { year, offers }: PortalEntryV1,
   id: string,
 ): Promise<SubjectV1> {
   const [row] = await tx.query<Row>(
     `SELECT m.turma_id,d.nome AS subject,t.turno FROM (${MINE_SQL_V1}) m JOIN gradebook.disciplina d ON d.id=m.disciplina_id
     JOIN gradebook.turma t ON t.id=m.turma_id WHERE m.id=$3`,
-    [year, oid, Number(id)],
+    [year, offers, Number(id)],
   );
   if (!row) return refuse('not-yours');
   return {

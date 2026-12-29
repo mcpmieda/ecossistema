@@ -18,9 +18,15 @@ export class PortalAwayError extends Error {
 
 /** The administration types in the place of the teacher the address names (`?professor=`). */
 export const inPlaceOf = () => new URLSearchParams(location.search).get('professor');
+/** With what the page's own address asks for: that teacher, and a year that is not the one the portal opens
+ * on by itself (`?ano=`). */
 function address(what: Record<string, string> = {}): string {
-  const teacher = inPlaceOf();
-  const query = new URLSearchParams({ ...(teacher && { professor: teacher }), ...what });
+  const page = new URLSearchParams(location.search);
+  const query = new URLSearchParams(what);
+  for (const name of ['professor', 'ano']) {
+    const asked = page.get(name);
+    if (asked) query.set(name, asked);
+  }
   return `${TEACHERS_PORTAL_PATH_V1}?${query}`;
 }
 async function read<What>(from: string): Promise<What> {

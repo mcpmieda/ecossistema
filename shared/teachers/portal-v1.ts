@@ -13,9 +13,9 @@ import type {
 
 /** What the teachers' portal shows and saves: the classes of one teacher and what is typed in them. */
 export const TEACHERS_PORTAL_PATH_V1 = '/api/gradebook/teachers-portal';
-/** The portal's own page as one of its teachers, for the administration. */
-export const teachersPortalOfV1 = (oid: string) =>
-  `/professores?professor=${encodeURIComponent(oid)}`;
+/** The portal's own page as one of its teachers in a year, for the administration. */
+export const teachersPortalOfV1 = (oid: string, year: number) =>
+  `/professores?professor=${encodeURIComponent(oid)}&ano=${year}`;
 /** The picture of an account of the PROFESSORES group: the person's own, or anyone's for the Centro. */
 export const TEACHER_PHOTO_PATH_V1 = '/api/gradebook/teacher-photo';
 /** A picture's address has whose it is: the browser keeps it, and the next one to come in on the same
@@ -124,6 +124,10 @@ type ReminderV1 = { text: string; done: boolean };
 export type PortalLessonV1 = { weekday: number; shift: ShiftV1; lesson: number; id: string };
 export type TeachersPortalV1 = {
   year: number;
+  /** The ones with classes of the teacher that they may look at, the newest first, and the one the portal
+   * opens on by itself. */
+  years: readonly number[];
+  current: number;
   /** The school's day. */
   today: string;
   teacher: { oid: string; name: string };

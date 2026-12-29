@@ -1,13 +1,11 @@
 import type {
   ReleaseV1,
-  SchoolClassV1,
   TeachersPanelChangeV1,
   TeachersPanelV1,
 } from '../../../../shared/teachers/panel-v1';
 import { assessmentLabelV1 } from '../../../../shared/gradebook-contracts/settings/assessment-names-v1';
 import { quantitativeMilliV1 } from '../../../../shared/gradebook-contracts/settings/year-points-v1';
 import { isReportYearV1 } from '../../../../shared/student-identity/report-year-v1';
-import { normalizeStudentNameV1 } from '../../../../shared/student-identity/reconciliation-normalization-v1';
 import type { TeacherAccountV1 } from '../../../platform/groups/teachers-group-v1';
 import {
   lockResetWriterV1,
@@ -32,7 +30,7 @@ import {
   yesV1,
 } from './agenda-v1';
 import { recordClassChangesV1, type ActorV1 } from './class-changes-v1';
-import { portalYearV1 } from './portal-v1';
+import { PORTAL_SINCE_SQL_V1, portalYearV1 } from './portal-v1';
 import { offersOfGridV1 } from './school-grid-v1';
 import { saveSecondAssessmentV1 } from './second-assessment-v1';
 import {
@@ -81,62 +79,40 @@ async function yearV1(tx: TxV1, year: number): Promise<YearV1> {
   };
 }
 
-/** Who teaches what: as the Smecel has it or, in a year of workbooks, as they had it. */
-async function teachingV1(tx: TxV1, year: number, fromPortal: boolean) {
-  const offers = new Map<number, SchoolClassV1['offers']>();
-  if (fromPortal) {
-    for (const grid of await classGridsV1(tx, year))
-      offers.set(
-        grid.classId,
-        offersOfGridV1(grid).map(({ subject, codes }) => ({ subject, teachers: codes })),
-      );
-    const smecel = await all(tx, 'SELECT codigo,nome,oid::text FROM gradebook.professor_smecel');
-    const used = new Set([...offers.values()].flat().flatMap(({ teachers }) => teachers));
-    return {
-      offers,
-      smecel: smecel
-        .map((row) => ({
-          code: String(row.codigo),
-          name: String(row.nome),
-          oid: textOrNullV1(row.oid),
-        }))
-        .filter(({ code }) => used.has(code)),
-    };
-  }
-  const rows = await all(
-    tx,
-    `SELECT o.turma_id,d.nome AS subject,p.id AS code FROM gradebook.oferta o
-    JOIN gradebook.disciplina d ON d.id=o.disciplina_id JOIN gradebook.professor p ON p.id=o.professor_id WHERE o.ano=$1`,
-    [year],
+/** Who teaches what: as the Smecel has it. */
+async function teachingV1(tx: TxV1, year: number) {
+  const offers = new Map(
+    (await classGridsV1(tx, year)).map((grid) => [
+      grid.classId,
+      offersOfGridV1(grid).map(({ subject, codes }) => ({ subject, teachers: codes })),
+    ]),
   );
-  for (const row of rows) {
-    const id = Number(row.turma_id);
-    const offer = { subject: String(row.subject), teachers: [String(row.code)] };
-    offers.set(id, [...(offers.get(id) ?? []), offer]);
-  }
-  const accounts = await all(tx, 'SELECT oid::text,nome FROM gradebook.professor_conta');
-  const byName = new Map(
-    accounts.map((row) => [normalizeStudentNameV1(String(row.nome)), String(row.oid)]),
-  );
-  const names = await all(tx, 'SELECT id,nome FROM gradebook.professor WHERE ano=$1', [year]);
+  const used = new Set([...offers.values()].flat().flatMap(({ teachers }) => teachers));
+  const smecel = await all(tx, 'SELECT codigo,nome,oid::text FROM gradebook.professor_smecel');
   return {
     offers,
-    smecel: names.map((row) => ({
-      code: String(row.id),
-      name: String(row.nome),
-      oid: byName.get(normalizeStudentNameV1(String(row.nome))) ?? null,
-    })),
+    smecel: smecel
+      .map((row) => ({
+        code: String(row.codigo),
+        name: String(row.nome),
+        oid: textOrNullV1(row.oid),
+      }))
+      .filter(({ code }) => used.has(code)),
   };
 }
 
 async function readPanelV1(tx: TxV1, year: number): Promise<TeachersPanelV1> {
   const { fromPortal, locked } = await yearV1(tx, year);
   const about = await portalYearV1(tx, year);
-  const { offers, smecel } = await teachingV1(tx, year, fromPortal);
+  const { offers, smecel } = await teachingV1(tx, year);
   const [settings] = await all(
     tx,
-    `SELECT portal_aberto::int AS open,${ASSISTANT_COLUMNS_V1},pedidos_por_dia,gasto_por_mes
+    `SELECT portal_aberto::int AS open,anos_anteriores::int AS past,${ASSISTANT_COLUMNS_V1},pedidos_por_dia,gasto_por_mes
     FROM gradebook.painel_professores`,
+  );
+  const years = await all(
+    tx,
+    `SELECT y.ano,to_char(${PORTAL_SINCE_SQL_V1},'YYYY-MM-DD') AS since FROM gradebook.ano_letivo y ORDER BY y.ano DESC`,
   );
   const teachers = await all(
     tx,
@@ -171,6 +147,8 @@ async function readPanelV1(tx: TxV1, year: number): Promise<TeachersPanelV1> {
   return {
     year,
     open: yesV1(settings?.open),
+    pastYears: yesV1(settings?.past),
+    portalYears: years.map((row) => ({ year: Number(row.ano), since: String(row.since) })),
     source: fromPortal ? 'portal' : 'planilhas',
     sourceLocked: locked,
     teachers: teachers.map((row) => ({
@@ -263,9 +241,10 @@ async function changeTermV1(
   );
 }
 
-/** SQL: the subject of a class of the year ($1 year, $2 class, $3 subject). */
+/** SQL: the subject of a class ($1 year, $2 class, $3 subject), in a year of the portal: nothing is typed
+ * in one of workbooks. */
 const OFFER = `SELECT o.id FROM gradebook.oferta o JOIN gradebook.disciplina d ON d.id=o.disciplina_id
-  WHERE o.ano=$1 AND o.turma_id=$2 AND d.nome=$3`;
+  JOIN gradebook.ano_letivo y ON y.ano=o.ano AND y.notas_no_site WHERE o.ano=$1 AND o.turma_id=$2 AND d.nome=$3`;
 const ASSISTANT = {
   on: 'assistente',
   grades: 'assistente_notas',
@@ -358,9 +337,20 @@ async function applyV1(
         'UPDATE gradebook.professor_conta SET acesso=$2::integer::boolean WHERE oid=$1::uuid AND no_grupo',
         [change.oid, Number(change.access)],
       );
+    case 'past-years':
+      return must(
+        tx,
+        'UPDATE gradebook.painel_professores SET anos_anteriores=$1::integer::boolean',
+        [Number(change.on)],
+      );
+    case 'since':
+      return must(
+        tx,
+        `UPDATE gradebook.ano_letivo SET portal_desde=$2::date
+        WHERE ano=$1 AND extract(year FROM $2::date) BETWEEN ano-1 AND ano`,
+        [change.year, change.since],
+      );
     case 'link':
-      // In a year of workbooks the teachers are not the Smecel's.
-      if (!(await yearV1(tx, year)).fromPortal) throw new TeachersPanelRefusalV1(409);
       return must(
         tx,
         `UPDATE gradebook.professor_smecel SET oid=$2::uuid WHERE codigo=$1
@@ -425,9 +415,9 @@ const locked = <T>(
   });
 
 /**
- * Brings the accounts of the group and, in a year of the portal, the teachers of the Smecel up to
- * date, and gives the classes the subjects of their week they still do not have: only then does it
- * wait for the year's lock.
+ * Brings the accounts of the group and the teachers of the Smecel up to date and, in a year of the
+ * portal, gives the classes the subjects of their week they still do not have: only then does it wait
+ * for the year's lock.
  */
 export async function bringTeachersV1(
   database: GradebookPostgresTransactionalPortV1,
@@ -437,10 +427,9 @@ export async function bringTeachersV1(
   const behind = await database.transaction(async (tx) => {
     const { fromPortal } = await yearV1(tx, year);
     await syncAccountsV1(tx, staff);
-    if (!fromPortal) return false;
     const grids = await classGridsV1(tx, year);
     await syncSmecelTeachersV1(tx, grids);
-    return (await planOffersV1(tx, year, grids)).changed;
+    return fromPortal && (await planOffersV1(tx, year, grids)).changed;
   });
   if (behind) await locked(database, year, (tx) => writeOffersV1(tx, year));
 }

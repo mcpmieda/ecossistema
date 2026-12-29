@@ -1,10 +1,11 @@
 import { Avatar, Button, Popover } from '@heroui/react';
-import { Bell, LogOut } from 'lucide-react';
-import { useLayoutEffect, useRef, type ReactNode } from 'react';
+import { Bell, ChevronDown, LogOut } from 'lucide-react';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { teacherPhotoSrcV1 } from '../../../shared/teachers/portal-v1';
 import { SCHOOL_LOGO_SRC_V1 } from '../../shared/brand/school-mark-v1';
 import { SCHOOL, shortDay } from '../school';
 import type { KeeperState } from './keeper';
+import { Choices } from '../ui';
 import { go, TABS, type Tab } from './pages';
 import { Saving } from './saving';
 
@@ -52,6 +53,41 @@ function Notices() {
   );
 }
 
+/** The year of the page and, one press away, the others the teacher had classes in. */
+function Years({ onYear }: Readonly<{ onYear: (year: number) => void }>) {
+  const { year, years, current } = SCHOOL;
+  const [isOpen, setOpen] = useState(false);
+  if (years.length === 1) return <span className="th-year">{year}</span>;
+  return (
+    <Popover isOpen={isOpen} onOpenChange={setOpen}>
+      <Button
+        size="sm"
+        variant="ghost"
+        className="th-year"
+        data-past={year !== current}
+        aria-label={`Ano letivo de ${year}: trocar`}
+      >
+        {year}
+        <ChevronDown size={14} aria-hidden="true" />
+      </Button>
+      <Popover.Content placement="bottom end">
+        <Popover.Dialog className="tp-years">
+          <Popover.Heading>Ano letivo</Popover.Heading>
+          <Choices
+            label="Ano letivo"
+            value={String(year)}
+            options={years.map((one) => ({ id: String(one), name: String(one) }))}
+            onChange={(next) => {
+              setOpen(false);
+              onYear(Number(next));
+            }}
+          />
+        </Popover.Dialog>
+      </Popover.Content>
+    </Popover>
+  );
+}
+
 export function Tabs({ tab, short = false }: Readonly<{ tab: Tab; short?: boolean }>) {
   return TABS.map(([id, name, Icon]) => (
     <button
@@ -68,13 +104,14 @@ export function Tabs({ tab, short = false }: Readonly<{ tab: Tab; short?: boolea
 }
 
 /** The first line of the wall: the pages and what goes with them (`children`), which a phone has
- * elsewhere, whether everything is saved, the school's notices and the way out. */
+ * elsewhere, whether everything is saved, the year, the school's notices and the way out. */
 export function MainBar({
   tab,
   phone,
   children,
   saving,
   onComeIn,
+  onYear,
   onLeave,
 }: Readonly<{
   tab: Tab;
@@ -82,6 +119,7 @@ export function MainBar({
   children: ReactNode;
   saving: KeeperState;
   onComeIn: () => void;
+  onYear: (year: number) => void;
   onLeave: () => void;
 }>) {
   return (
@@ -106,6 +144,7 @@ export function MainBar({
       {saving.kind === 'saved' || tab === 'notas' ? null : (
         <Saving state={saving} onComeIn={onComeIn} />
       )}
+      <Years onYear={onYear} />
       <Notices />
       <Avatar size="sm" className="th-me">
         <Avatar.Image src={teacherPhotoSrcV1(SCHOOL.teacher.oid)} alt={SCHOOL.teacher.name} />

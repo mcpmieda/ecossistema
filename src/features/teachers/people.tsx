@@ -21,7 +21,8 @@ import {
   DeskV1,
   DeskValueV1,
 } from '../../shared/ui/desk-v1';
-import { byName, teachingOf, usePanel } from './panel-data';
+import { DayFieldV1 } from '../../shared/ui/day-field-v1';
+import { byName, teachingOf, today, usePanel } from './panel-data';
 import { Confirm, Pick, TeacherAvatar, Toggle } from './parts';
 
 type Shown = 'todos' | 'com' | 'sem' | 'livres';
@@ -40,10 +41,8 @@ const seenAt = (iso: string | null) =>
         minute: '2-digit',
       });
 
-/** The Smecel's teachers whose name is of no account. A year of workbooks has none: its teachers are the
- * names of the workbooks. */
-const waitingIn = ({ source, smecel }: TeachersPanelV1) =>
-  source === 'portal' ? smecel.filter(({ oid }) => oid === null) : [];
+/** The Smecel's teachers whose name is of no account. */
+const waitingIn = ({ smecel }: TeachersPanelV1) => smecel.filter(({ oid }) => oid === null);
 
 /** One of them, for somebody to say who it is. */
 function LinkLine({
@@ -134,6 +133,64 @@ function Unlink({ teacher, smecel }: Readonly<{ teacher: TeacherV1; smecel: Smec
   );
 }
 
+/** The day from which the portal opens on a year: before it, on the one before. */
+function YearLine({
+  year,
+  since,
+  isOpen,
+}: Readonly<{ year: number; since: string; isOpen: boolean }>) {
+  const { busy, change } = usePanel();
+  const [day, setDay] = useState(since);
+  const fits = [year - 1, year].includes(Number(day.slice(0, 4)));
+  return (
+    <li>
+      <span>
+        <strong>{year}</strong>
+        {day === since ? (
+          <small>{isOpen ? 'Aberto desde' : 'Entra em'}</small>
+        ) : (
+          <Button
+            size="sm"
+            isDisabled={!fits || busy}
+            onPress={() => void change({ operation: 'since', year, since: day })}
+          >
+            Salvar
+          </Button>
+        )}
+      </span>
+      <DayFieldV1
+        className="tpanel-day"
+        label={`Dia em que o portal abre em ${year}`}
+        value={day}
+        isRequired
+        onChange={setDay}
+      />
+    </li>
+  );
+}
+/** Which year the teachers' portal opens on, and from when. */
+function PortalYears() {
+  const { panel, busy, change } = usePanel();
+  const open = panel.portalYears.find(({ since }) => since <= today())?.year ?? 0;
+  return (
+    <DeskGroupV1 label="Ano do portal">
+      <ul className="tpanel-lines tpanel-years">
+        {panel.portalYears
+          .filter(({ year }) => year >= open)
+          .map(({ year, since }) => (
+            <YearLine key={`${year} ${since}`} year={year} since={since} isOpen={year === open} />
+          ))}
+      </ul>
+      <Toggle
+        label="Ver anos anteriores"
+        value={panel.pastYears}
+        isDisabled={busy}
+        onChange={(on) => void change({ operation: 'past-years', on })}
+      />
+    </DeskGroupV1>
+  );
+}
+
 function PersonLine({ teacher }: Readonly<{ teacher: TeacherV1 }>) {
   const { panel, busy, change } = usePanel();
   const teaching = teachingOf(panel, teacher);
@@ -165,18 +222,18 @@ function PersonLine({ teacher }: Readonly<{ teacher: TeacherV1 }>) {
         {teaching.length ? (
           <a
             className="button button--sm button--ghost button--icon-only"
-            href={teachersPortalOfV1(teacher.oid)}
+            href={teachersPortalOfV1(teacher.oid, panel.year)}
             target="_blank"
             rel="noreferrer"
             aria-label={`Abrir o portal de ${teacher.name}`}
-            title="Ver e lançar no lugar do professor"
+            title={`Ver ${panel.source === 'portal' ? 'e lançar ' : ''}no lugar do professor`}
           >
             <ExternalLink size={16} aria-hidden="true" />
           </a>
         ) : null}
-        {panel.source === 'portal'
-          ? linked.map((item) => <Unlink key={item.code} teacher={teacher} smecel={item} />)
-          : null}
+        {linked.map((item) => (
+          <Unlink key={item.code} teacher={teacher} smecel={item} />
+        ))}
       </td>
       <td className="table__cell">
         <Toggle
@@ -220,6 +277,7 @@ export function PeopleSection() {
               onChange={(open) => void change({ operation: 'open', open })}
             />
           </DeskGroupV1>
+          <PortalYears />
           <DeskGroupV1>
             <SearchField aria-label="Nome do professor" value={text} onChange={setText}>
               <SearchField.Group>

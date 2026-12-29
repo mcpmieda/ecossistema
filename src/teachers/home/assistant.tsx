@@ -818,7 +818,10 @@ export function AssistantBar({
   }, [greets]);
   const [mood, word] = moodOf(assistant, open, voice.listening);
 
-  const hint = examples.find(({ answer: ready }) => ready)?.label.toLowerCase() ?? '1 tirou 8…';
+  const types = examples.some(({ id }) => id === LAUNCH);
+  const hint =
+    examples.find(({ answer: ready }) => ready)?.label.toLowerCase() ??
+    (types ? '1 tirou 8…' : 'quem precisa de ajuda?');
   let placeholder = shown?.marks.size ? 'Corrigir: “o 4 tirou 5”' : `Peça: “${hint}”`;
   if (voice.listening) placeholder = 'Ouvindo…';
   const row = voice.listening ? <ListeningRow voice={voice} /> : rowOf(assistant, grades);
@@ -895,6 +898,8 @@ export function AssistantBar({
   );
 }
 
+/** The example of grades to type: there while the class takes one. */
+const LAUNCH = 'lancar';
 /** What is worth asking about this class now: only what has an answer, the three most useful. */
 export function examplesFor(
   group: SchoolClass,
@@ -922,7 +927,7 @@ export function examplesFor(
   const grades = next &&
     withoutMark(students, next) > 0 &&
     takesGrades(term, group) && {
-      id: 'lancar',
+      id: LAUNCH,
       label: `Lançar ${next.name}`,
       text: `${next.name} do ${label}: `,
     };

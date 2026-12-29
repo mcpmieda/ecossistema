@@ -99,7 +99,7 @@ const classOptions = (
   current?: string,
 ) =>
   classes.map((group) => {
-    const missing = stillToType(grades[group.id]!, termOf(group.id));
+    const missing = stillToType(group, grades[group.id]!, termOf(group.id));
     let badge: ReactNode = null;
     if (group.id === current) badge = <em data-now="true">Agora</em>;
     else if (missing) badge = <em title={`Faltam ${missing} notas`}>{missing}</em>;

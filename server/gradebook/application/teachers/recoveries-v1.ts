@@ -85,7 +85,7 @@ export async function readRecoveriesV1(
 ): Promise<ClassRecoveriesV1> {
   return database.transaction(async (tx) => {
     await tx.executeNative('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY', []);
-    const entry = await enterPortalV1(tx, person);
+    const entry = await enterPortalV1(tx, person, Number(id));
     const { recovery } = await portalYearV1(tx, entry.year);
     if (recovery.state === 'ahead') return [];
     return classRecoveriesV1(tx, { entry, of: await subjectV1(tx, entry, id) });

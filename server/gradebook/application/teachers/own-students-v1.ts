@@ -11,14 +11,15 @@ export async function teachesAllV1(
   subjects: readonly PhotoAdminSubjectV1[],
 ): Promise<boolean> {
   return database.transaction(async (tx) => {
-    const { year, oid } = await enterPortalV1(tx, person);
+    const of = subjects.find((subject) => subject.source === 'gradebook')?.academicYear;
+    const { year, offers } = await enterPortalV1(tx, { ...person, year: of });
     const asked = subjects.flatMap((subject) =>
       subject.source === 'gradebook' && subject.academicYear === year ? subject.studentIds : [null],
     );
     if (asked.includes(null)) return false;
     const rows = await tx.query<Record<string, unknown>>(
       `SELECT DISTINCT v.aluno_id FROM (${MINE_SQL_V1}) m JOIN gradebook.vinculo v ON v.turma_id=m.turma_id`,
-      [year, oid],
+      [year, offers],
     );
     const own = new Set(rows.map((row) => Number(row.aluno_id)));
     return asked.every((student) => own.has(student!));

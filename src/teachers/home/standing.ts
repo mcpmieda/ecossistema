@@ -13,9 +13,11 @@ import {
   markOf,
   pointsText,
   SCHOOL,
+  takesGrades,
   type ClassTerm,
   type Mark,
   type Part,
+  type SchoolClass,
   type Student,
 } from '../school';
 
@@ -134,11 +136,18 @@ export const withoutMark = (students: readonly Student[], part: Part) =>
 /** Only an assessment somebody already has a mark in counts as still to be typed. */
 export const hasStarted = (students: readonly Student[], part: string) =>
   students.some((student) => markOf(student, part) !== null);
-/** The grades still to type in the class: the blanks of every assessment that has started. */
-export const stillToType = (students: readonly Student[], { parts }: ClassTerm) =>
-  parts
-    .filter(({ id }) => hasStarted(students, id))
-    .reduce((sum, part) => sum + withoutMark(students, part), 0);
+/** The grades still to type in the class: the blanks of every assessment that has started, while the
+ * trimester takes them. */
+export const stillToType = (
+  group: SchoolClass,
+  students: readonly Student[],
+  term: ClassTerm,
+): number =>
+  takesGrades(term, group)
+    ? term.parts
+        .filter(({ id }) => hasStarted(students, id))
+        .reduce((sum, part) => sum + withoutMark(students, part), 0)
+    : 0;
 /** The assessment the teacher is at: the first one started that still waits for grades, then the
  * first nobody has yet. One that nobody said what it is worth takes no grade. */
 export function partToType(students: readonly Student[], { parts }: ClassTerm): Part | undefined {

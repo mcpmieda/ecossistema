@@ -8,6 +8,7 @@ import { readClassHistoryV1 } from '../../../server/gradebook/application/teache
 import { changeTeachersPanelV1 } from '../../../server/gradebook/application/teachers/teachers-panel-v1';
 import { teachersPortalChangeSchemaV1 } from '../../../server/gradebook/application/teachers/portal-request-v1';
 import {
+  portalYearV1,
   readTeachersPortalV1,
   TeachersPortalClosedV1,
   type PortalPersonV1,
@@ -185,6 +186,130 @@ describe('who comes in', () => {
     expect(portal.points).toEqual(POINTS_V1);
     expect(portal.terms.map(({ state }) => state)).toEqual(['open', 'ahead', 'ahead']);
     expect(portal.lessons).toEqual([{ weekday: 1, shift: 'M', lesson: 1, id: subject!.id }]);
+  });
+});
+
+describe('the years', () => {
+  const NEXT = YEAR + 1;
+  /** Another year of the portal, going, that opens on a day; without one, on 2 January. */
+  const openNext = async (
+    since: string | null,
+    { id, name } = { id: '101', name: 'HELENA DUARTE' },
+  ) => {
+    await seedYearV1(school, NEXT, schoolDayV1(-30));
+    await seedStudentV1(school, 4, { [NEXT]: null });
+    await seedGridV1(school, NEXT, [['LÍNGUA PORTUGUESA', { sourceId: id, name }]]);
+    await database().transaction(async (tx) => {
+      await lockResetWriterV1(tx, NEXT);
+      await writeOffersV1(tx, NEXT);
+    });
+    await opensOn(since);
+  };
+  const opensOn = (day: string | null) =>
+    school.exec(
+      `UPDATE gradebook.ano_letivo SET portal_desde=${day === null ? 'NULL' : `'${day}'`} WHERE ano=${NEXT}`,
+    );
+  const helena = (year?: number) => ({ ...teacher(HELENA), year });
+  const seesAna = () =>
+    teachesAllV1(database(), teacher(HELENA), [
+      { source: 'gradebook', academicYear: YEAR, studentIds: [Number(ANA)] },
+    ]);
+
+  it('turn by themselves on their day, and the ones before stay to be seen', async () => {
+    await openNext(null);
+    const before = { year: YEAR, years: [YEAR], current: YEAR };
+    expect(await read()).toMatchObject(before);
+    await opensOn(schoolDayV1(1));
+    expect(await read()).toMatchObject(before);
+    expect(await read(helena(NEXT))).toMatchObject(before);
+    // The office has the one to come, to get it ready.
+    const office = { ...OFFICE, as: HELENA.id, year: NEXT };
+    expect(await read(office)).toMatchObject({ year: NEXT, years: [NEXT, YEAR], current: YEAR });
+    await opensOn(schoolDayV1(0));
+    const after = { years: [NEXT, YEAR], current: NEXT };
+    expect(await read()).toMatchObject({ year: NEXT, ...after });
+    const past = await read(helena(YEAR));
+    expect(past).toMatchObject({ year: YEAR, ...after });
+    expect(past.classes[0]!.students.map(({ id }) => id)).toEqual([ANA, BIA]);
+    expect(await seesAna()).toBe(true);
+    // Unless the school says no.
+    await changeTeachersPanelV1(database(), NEXT, { operation: 'past-years', on: false }, OFFICE);
+    expect(await read(helena(YEAR))).toMatchObject({ year: NEXT, years: [NEXT], current: NEXT });
+    expect(await seesAna()).toBe(false);
+  });
+  it('wait for a teacher who has no class in the new one yet', async () => {
+    await openNext(schoolDayV1(0), { id: '102', name: 'MARCOS TAVARES' });
+    expect(await read()).toMatchObject({ year: YEAR, years: [YEAR], current: YEAR });
+    expect(await read(teacher(MARCOS))).toMatchObject({ year: NEXT, years: [NEXT, YEAR] });
+  });
+  it('have each its own grades, whichever the page is on', async () => {
+    await openNext(schoolDayV1(0));
+    const [subject] = (await read()).classes;
+    const grade = {
+      operation: 'marks' as const,
+      id: subject!.id,
+      marks: [{ part: subject!.parts[0]!.id, student: `${NEXT}0004`, from: null, to: 7 }],
+    };
+    expect(await change(grade, helena(YEAR))).toEqual({ state: 'saved' });
+    expect(await kept()).toEqual([[`${NEXT}0004`, 7000]]);
+    const [year] = (
+      await school.query('SELECT ano FROM gradebook.oferta WHERE id=$1', [Number(subject!.id)])
+    ).rows;
+    expect(year).toEqual({ ano: NEXT });
+  });
+  it('close when they are over, but for what the school still has a day for', async () => {
+    const LAST = YEAR - 1;
+    await school.exec(`INSERT INTO gradebook.ano_letivo(ano,minimo_aprovacao,max_componentes_conselho,total_anual,
+        trimestre_total,trimestre_qualitativo,trimestre_avaliacao1,notas_no_site)
+      SELECT ${LAST},minimo_aprovacao,max_componentes_conselho,total_anual,trimestre_total,trimestre_qualitativo,
+        trimestre_avaliacao1,true FROM gradebook.ano_letivo WHERE ano=${YEAR} ON CONFLICT(ano) DO UPDATE SET notas_no_site=true`);
+    const states = async () => {
+      const { terms, recovery } = await database().transaction((tx) => portalYearV1(tx, LAST));
+      return [...terms.map(({ state }) => state), recovery.state];
+    };
+    expect(await states()).toEqual(['closed', 'closed', 'closed', 'closed']);
+    await school.exec(`INSERT INTO gradebook.prazo_lancamento VALUES (${LAST},4,'${YEAR}-12-31')`);
+    expect(await states()).toEqual(['closed', 'closed', 'closed', 'open']);
+  });
+  it('of workbooks are only looked at, with the classes the Smecel gives each teacher', async () => {
+    await type(ANA, null, 7);
+    const { id, part } = await portuguese();
+    await openSecondClass('101', 'HELENA DUARTE');
+    await moveAna();
+    const inNew = async () =>
+      (await read()).classes
+        .find(({ code }) => code === '6B')!
+        .students.find((one) => one.id === ANA)!;
+    expect((await inNew()).elsewhere).toHaveLength(1);
+    // Theirs are the names of the workbooks, and nobody's in the Smecel.
+    await school.exec(`UPDATE gradebook.ano_letivo SET notas_no_site=false WHERE ano=${YEAR};
+      UPDATE gradebook.professor SET smecel_codigo=NULL,nome='PROF '||id`);
+    const portal = await read();
+    expect(portal.classes.map(({ code, subject }) => `${code} ${subject}`)).toEqual([
+      '6A PORTUGUÊS',
+      '6B PORTUGUÊS',
+    ]);
+    expect([...portal.terms, portal.recovery].map(({ state }) => state)).toEqual(
+      Array(4).fill('closed'),
+    );
+    // The new workbook has what came from the old one typed again.
+    expect((await inNew()).elsewhere).toBeUndefined();
+    const closed = { state: 'refused', reason: 'closed' };
+    const marks = [{ part: part('primeira').id, student: BIA, from: null, to: 5 }];
+    expect(await change({ operation: 'marks', id, marks })).toEqual(closed);
+    expect(await create()).toEqual(closed);
+    const release = { classId: String(YEAR), subject: 'PORTUGUÊS', term: 1, until: schoolDayV1(9) };
+    await expect(
+      changeTeachersPanelV1(
+        database(),
+        YEAR,
+        { operation: 'release', ...release, term: 1 },
+        OFFICE,
+      ),
+    ).rejects.toMatchObject({ status: 409 });
+    // Who the Smecel gives no class has none.
+    await school.exec('UPDATE gradebook.professor_smecel SET oid=NULL');
+    expect((await read()).classes).toEqual([]);
   });
 });
 

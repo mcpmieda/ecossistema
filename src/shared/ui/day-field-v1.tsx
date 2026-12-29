@@ -21,11 +21,14 @@ export function DayFieldV1({
   label,
   className,
   value,
+  isRequired = false,
   onChange,
 }: Readonly<{
   label: string;
   className: string;
   value: string;
+  /** There is always one: nothing clears it. */
+  isRequired?: boolean;
   onChange: (value: string) => void;
 }>) {
   const [isOpen, setIsOpen] = useState(false);
@@ -43,7 +46,7 @@ export function DayFieldV1({
         <Label className="text-xs text-muted">{label}</Label>
         <DateField.Group>
           <DateField.Input>{(segment) => <DateField.Segment segment={segment} />}</DateField.Input>
-          <DatePickerSuffixV1 label={label} onClear={parsed ? () => onChange('') : null} />
+          <DatePickerSuffixV1 label={label} onClear={parsed && !isRequired ? () => onChange('') : null} />
         </DateField.Group>
         <DatePickerCalendarV1 label={label} />
       </DatePicker>

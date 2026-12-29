@@ -118,6 +118,25 @@ body {
 .th-top .button--ghost {
   flex: none;
 }
+/* The year of the page: a plain number while it is the only one, and lit when it is not the one in course. */
+.th-year {
+  padding: 0 8px;
+  color: rgb(255 255 255 / 0.9);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.th-top button.th-year {
+  height: 30px;
+  gap: 3px;
+  padding: 0 7px 0 11px;
+  border-radius: 99px;
+  background: var(--glass-thin);
+}
+.th-top button.th-year[data-past='true'] {
+  background: #ffe1a8;
+  color: #5b3b00;
+}
 .th-me {
   width: 30px;
   height: 30px;
@@ -237,6 +256,18 @@ body {
 }
 .th-finder .th-none {
   padding: 10px;
+}
+
+/* Between one year and another: the wall and, when it takes a while, the number of the year. */
+.tp-turning {
+  display: grid;
+  min-height: 100svh;
+  animation: th-rise 0.7s var(--ease) 0.25s both;
+  color: #fff;
+  font-size: clamp(120px, 30vw, 380px);
+  font-weight: 900;
+  letter-spacing: -0.06em;
+  place-items: center;
 }
 
 @media (min-width: 760px) {

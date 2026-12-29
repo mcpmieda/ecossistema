@@ -16,17 +16,17 @@ export async function readAbsencesV1(
   database: GradebookPostgresTransactionalPortV1,
   person: PortalPersonV1,
 ): Promise<TeachersAbsencesV1> {
-  const { year, month, offers, terms } = await database.transaction(async (tx) => {
+  const { year, today, offers, terms } = await database.transaction(async (tx) => {
     await tx.executeNative('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY', []);
     const entry = await enterPortalV1(tx, person);
     const rows = await tx.query<Record<string, unknown>>(
-      `SELECT m.id,m.turma_id,d.nome AS subject,extract(month FROM ${SCHOOL_TODAY_SQL_V1})::int AS month
+      `SELECT m.id,m.turma_id,d.nome AS subject,to_char(${SCHOOL_TODAY_SQL_V1},'YYYY-MM') AS today
       FROM (${MINE_SQL_V1}) m JOIN gradebook.disciplina d ON d.id=m.disciplina_id`,
-      [entry.year, entry.oid],
+      [entry.year, entry.offers],
     );
     return {
       year: entry.year,
-      month: Number(rows[0]?.month),
+      today: String(rows[0]?.today),
       offers: rows.map((row) => ({
         id: String(row.id),
         classId: Number(row.turma_id),
@@ -36,6 +36,9 @@ export async function readAbsencesV1(
     };
   });
   const found: Record<string, Record<string, number>> = {};
+  const [now, month] = today.split('-').map(Number) as [number, number];
+  // This month is of no lesson of a year that is over.
+  if (now !== year) return found;
   for (const classId of new Set(offers.map((offer) => offer.classId))) {
     const { years } = await apartV1(
       database,

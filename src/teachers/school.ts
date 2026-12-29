@@ -82,6 +82,9 @@ export type Lesson = {
 };
 type School = {
   year: number;
+  /** The ones the teacher may look at, the newest first, and the one the portal opens on. */
+  years: readonly number[];
+  current: number;
   teacher: { oid: string; name: string; first: string; initials: string };
   /** The school's day. */
   today: { date: Date; weekday: number };
@@ -258,6 +261,8 @@ export function openSchool(portal: TeachersPortalV1): void {
   const name = personName(portal.teacher.name);
   Object.assign(SCHOOL, {
     year: portal.year,
+    years: portal.years,
+    current: portal.current,
     teacher: { oid: portal.teacher.oid, name, first: firstWord(name), initials: initials(name) },
     points: portal.points,
     assessmentsBySchool: portal.assessmentsBySchool,
@@ -273,7 +278,7 @@ export function openSchool(portal: TeachersPortalV1): void {
         const [start, end] = [minutes(bell.start), minutes(bell.end)];
         return [
           {
-            id: `${weekday}-${SHIFTS[shift]}-${slot}`,
+            id: `${weekday}-${SHIFTS[shift]}-${slot}-${id}`,
             weekday,
             slot,
             shift: SHIFTS[shift],
@@ -311,7 +316,7 @@ export function hasSchool(day: string): boolean {
   const { from, to } = SCHOOL.span;
   if (SCHOOL.daysOff.has(day)) return false;
   if (first!.state === 'ahead' && (from === null || day < from)) return false;
-  return to === null || day <= to;
+  return day <= (to ?? `${SCHOOL.year}-12-31`);
 }
 export type Coming = {
   lesson: Lesson;

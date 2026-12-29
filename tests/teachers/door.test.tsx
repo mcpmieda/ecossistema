@@ -83,6 +83,32 @@ it('closes first the account that somebody left without internet, and opens to n
   await screen.findByText('Dentro');
   expect(asked.slice(3)).toEqual(['GET /api/gradebook/teachers-portal']);
 });
+it('changes the year without the door, and leaves the one it opens on out of the address', async () => {
+  const { openYear } = await import('../../src/teachers/session');
+  const { openSchool } = await import('../../src/teachers/school');
+  openSchool(invented({ years: [2027, 2026] }));
+  const assign = vi.fn();
+  const page = { pathname: '/professores', search: '?professor=a', hash: '#notas', assign };
+  vi.stubGlobal('location', page);
+  openYear(2026);
+  expect(assign).toHaveBeenLastCalledWith('/professores?professor=a&ano=2026#notas');
+  Object.assign(page, { search: '?ano=2026' });
+  openYear(2027);
+  expect(assign).toHaveBeenLastCalledWith('/professores#notas');
+  vi.unstubAllGlobals();
+  // The page that opens with it waits with its number.
+  let answer: (portal: Response) => void = () => undefined;
+  await enter((() => new Promise((done) => (answer = done))) as typeof fetch);
+  expect(screen.getByText('2027')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: /Entrar com a conta/u })).toBeNull();
+  answer(Response.json(invented()));
+  await screen.findByText('Dentro');
+  // Only that one: opened again, the portal has its door.
+  cleanup();
+  await enter(new Response(null, { status: 401 }));
+  await screen.findByRole('button', { name: /Entrar com a conta/u });
+  expect(screen.queryByText('2027')).toBeNull();
+});
 it('comes back from the sign-in to the place of the same teacher', async () => {
   const { backInPlace } = await import('../../src/teachers/session');
   sessionStorage.setItem('portal-do-professor no lugar de', 'outra-pessoa');

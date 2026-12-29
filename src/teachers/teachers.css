@@ -70,6 +70,7 @@
     .tp-app,
     .tp-door,
     .tp-notices,
+    .tp-years,
     .tr-drawer,
     .tw-drawer,
     .tl,
@@ -311,6 +312,10 @@ body {
   display: grid;
   width: 320px;
   gap: 16px;
+}
+.tp-years {
+  display: grid;
+  gap: 10px;
 }
 .tp-notices article {
   display: grid;

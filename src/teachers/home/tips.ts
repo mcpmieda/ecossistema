@@ -65,7 +65,11 @@ const lessonNow: Teller = (told) => {
 /** The class with the fewest grades to go. */
 const gradesToGo: Teller = ({ page, group, grades, termOf, onGrades }) => {
   const [next] = SCHOOL.classes
-    .map(({ id, label }) => ({ id, label, many: stillToType(grades[id]!, termOf(id)) }))
+    .map((item) => ({
+      id: item.id,
+      label: item.label,
+      many: stillToType(item, grades[item.id]!, termOf(item.id)),
+    }))
     .filter(({ many }) => many)
     .sort((a, b) => a.many - b.many);
   if (!next || (page === 'notas' && next.id === group.id)) return null;

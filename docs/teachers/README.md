@@ -2,7 +2,7 @@
 
 Antes de alterar algo aqui, leia o [`AGENTS.md`](../../AGENTS.md): regras de código, testes no final e sugestões. Nas telas, também o [`INTERFACES.md`](../INTERFACES.md); no cálculo e nas notas, o [`README` do Banco](../gradebook/README.md).
 
-De 2027 em diante a nota é lançada pelo professor, num site só dele, direto nas tabelas que o Centro e o Portal do Aluno já leem (BN-DEC-150 a 155). 2026 e os anos anteriores continuam com as planilhas.
+De 2027 em diante a nota é lançada pelo professor, num site só dele, direto nas tabelas que o Centro e o Portal do Aluno já leem (BN-DEC-150 a 156). 2026 e os anos anteriores continuam com as planilhas, e o professor os vê só para consulta.
 
 | O quê | Onde | Quem entra |
 |---|---|---|
@@ -22,10 +22,18 @@ O que fica fora do repositório, feito uma vez:
 
 ## Quem vê e lança o quê
 
-- **Turmas e matérias** vêm da grade do Smecel (BN-DEC-149). `professor_smecel` diz qual conta é cada professor; o nome igual liga sozinho, e o resto a Secretaria escolhe. Toda leitura e gravação do portal parte de `MINE_SQL_V1`: só as matérias de quem está na sessão.
+- **Turmas e matérias** vêm da grade do Smecel (BN-DEC-149). `professor_smecel` diz qual conta é cada professor; o nome igual liga sozinho, e o resto a Secretaria escolhe. Toda leitura e gravação do portal parte de `MINE_SQL_V1`: só as matérias de quem está na sessão, que `enterPortalV1` resolve na entrada.
 - **A Secretaria entra no lugar do professor** (`/professores?professor=<conta>`), também com o portal fechado, e o histórico guarda o nome dela.
 - **Fotos dos alunos:** só dos alunos das próprias turmas, com as regras do Centro (`teachesAllV1` e a mesma guarda de fotos): ficam no navegador de quem entrou, só são pedidas de novo se mudaram, e somem ao sair, ao vencer a sessão ou se outra pessoa entrar. O tom do boneco sai da própria foto, no navegador, e não é guardado.
 - **Faltas do mês:** só na própria matéria, lidas à parte (`?faltas=1`) para não atrasar a abertura.
+
+## Os anos
+
+- **Qual abre** (`enterPortalV1`, BN-DEC-156): o mais novo cujo dia já chegou, 2 de janeiro quando a Secretaria não marcou outro em Painel › Professores › "Ano do portal". Até lá, o anterior. Quem ainda não tem turma no ano novo continua no anterior.
+- **Os anteriores** ficam no seletor do topo, se o professor teve turma neles e "Ver anos anteriores" está ligado. O ano escolhido vai no endereço (`?ano=2026`); o que abre sozinho não vai, para a página virar com ele. A Secretaria também abre um ano que ainda não chegou, pelo Painel daquele ano.
+- **Ano de planilha:** tudo fechado para lançamento. As matérias de cada um são as da grade do Smecel daquele ano (`taughtInV1`), porque os professores das planilhas têm só o primeiro nome.
+- **Ano que acabou:** trimestre sem dia em "Lançar até" fecha em 31 de dezembro. Para lançar depois, a Secretaria marca o dia ou libera a correção.
+- A nota é do ano da turma dela, em qualquer ano que a página esteja: a que esperava no aparelho durante a virada vai para o ano certo.
 
 ## Como a nota é gravada
 

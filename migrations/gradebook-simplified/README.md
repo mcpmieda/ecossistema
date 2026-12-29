@@ -146,7 +146,7 @@ A #662 restaurou o artefato lógico V2 em PostgreSQL local descartável: 28 rela
 
 ## 0038 — Painel dos Professores e valores das notas por ano (29/12/2026)
 
-`0038_teachers_panel_v1.sql` (BN-DEC-150 e 151) põe em `gradebook.ano_letivo` de onde vêm as notas (`notas_no_site`: falso nos anos que já existem, verdadeiro nos novos), quem define as duas avaliações (`avaliacoes_da_escola`) e os valores do ano, em milésimos (`total_anual`, `trimestre_total`, `trimestre_qualitativo`, `trimestre_avaliacao1`), com 2025 e 2026 preenchidos com os que já usavam. Cria `professor_conta`, `professor_smecel`, `prazo_lancamento` (o 4 é a recuperação final), `prazo_liberado`, `atividade_padrao`, `recurso`, `reserva`, `aviso_professor` e `painel_professores`, e o período de cada atividade em `instrumento`. O portal nasce fechado. Aditiva. **Aplicar antes** do deploy, depois da `attendance/0041`.
+`0038_teachers_panel_v1.sql` (BN-DEC-150, 151 e 156) põe em `gradebook.ano_letivo` de onde vêm as notas (`notas_no_site`: falso nos anos que já existem, verdadeiro nos novos), de que dia em diante o portal abre no ano (`portal_desde`; sem ele, 2 de janeiro), quem define as duas avaliações (`avaliacoes_da_escola`) e os valores do ano, em milésimos (`total_anual`, `trimestre_total`, `trimestre_qualitativo`, `trimestre_avaliacao1`), com 2025 e 2026 preenchidos com os que já usavam. Cria `professor_conta`, `professor_smecel`, `prazo_lancamento` (o 4 é a recuperação final), `prazo_liberado`, `atividade_padrao`, `recurso`, `reserva`, `aviso_professor` e `painel_professores`, e o período de cada atividade em `instrumento`. O portal nasce fechado. Aditiva. **Aplicar antes** do deploy, depois da `attendance/0041`.
 
 ## 0039 — Notas lançadas pelo professor (29/12/2026)
 

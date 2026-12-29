@@ -87,6 +87,8 @@ const classOf = (
 
 export const invented = (change: Partial<TeachersPortalV1> = {}): TeachersPortalV1 => ({
   year: 2027,
+  years: [2027],
+  current: 2027,
   today: '2027-03-10',
   teacher: { oid: '22222222-2222-4222-8222-000000000001', name: 'HELENA DUARTE' },
   points: POINTS_V1,

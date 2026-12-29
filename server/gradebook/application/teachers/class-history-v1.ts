@@ -91,7 +91,7 @@ export async function readClassHistoryV1(
 ): Promise<ClassHistoryV1> {
   return database.transaction(async (tx) => {
     await tx.executeNative('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY', []);
-    const entry = await enterPortalV1(tx, person);
+    const entry = await enterPortalV1(tx, person, Number(id));
     const { offerId, classId } = await subjectV1(tx, entry, id);
     const [year] = await tx.query<Row>(
       'SELECT nomes_avaliacoes::text AS names FROM gradebook.ano_letivo WHERE ano=$1',

@@ -43,6 +43,13 @@ beforeEach(() => {
   panel = {
     year: 2027,
     open: true,
+    // The day of the last one never comes while this test is here.
+    portalYears: [
+      { year: 2028, since: '2028-12-02' },
+      { year: 2026, since: '2026-01-02' },
+      { year: 2025, since: '2025-01-02' },
+    ],
+    pastYears: true,
     source: 'portal',
     sourceLocked: false,
     teachers: [teacher(HELENA, 'Helena Duarte'), teacher(CECILIA, 'Cecília Barros')],
@@ -137,11 +144,27 @@ it('links a teacher of the Smecel only when told to, and undoes the link after a
   await waitFor(() => expect(sent.at(-1)).toEqual({ operation: 'link', code: '103', oid: null }));
 });
 
-it('has nobody to link in a year of workbooks, nor deadlines that would do nothing', async () => {
+it('has the day the portal opens on each year still to come, and on the one it is on', async () => {
+  const user = await open('professores', 'Ano do portal');
+  const lineOf = (year: string) => screen.getByText(year, { selector: 'strong' }).closest('li')!;
+  expect(lineOf('2026').textContent).toMatch(/Aberto desde/u);
+  expect(within(lineOf('2028')).getByText('Entra em')).toBeTruthy();
+  // Nobody asks for one that is over.
+  expect(screen.queryByText('2025')).toBeNull();
+  const [day] = within(lineOf('2028')).getAllByRole('spinbutton');
+  await user.click(day!);
+  await user.keyboard('{ArrowUp}');
+  expect(sent).toEqual([]);
+  await user.click(within(lineOf('2028')).getByRole('button', { name: 'Salvar' }));
+  await waitFor(() =>
+    expect(sent).toEqual([{ operation: 'since', year: 2028, since: '2028-12-03' }]),
+  );
+  await user.click(screen.getByRole('switch', { name: 'Ver anos anteriores' }));
+  await waitFor(() => expect(sent.at(-1)).toEqual({ operation: 'past-years', on: false }));
+});
+
+it('has no deadlines in a year of workbooks: they would do nothing', async () => {
   panel = { ...panel, source: 'planilhas' };
-  await open('professores', 'Helena Duarte');
-  expect(screen.queryByText('Quem é no Smecel')).toBeNull();
-  cleanup();
   await open('lancamento', 'Notas de 2027');
   expect(screen.queryByText('Trimestres')).toBeNull();
   expect(screen.queryByText('Correções liberadas')).toBeNull();

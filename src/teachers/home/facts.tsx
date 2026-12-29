@@ -213,7 +213,7 @@ export function factsOf({
       return {
         group,
         of: started * students.length,
-        missing: stillToType(students, termOf(group.id)),
+        missing: stillToType(group, students, termOf(group.id)),
       };
     });
     const missing = asked.reduce((sum, item) => sum + item.missing, 0);

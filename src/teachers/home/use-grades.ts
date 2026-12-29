@@ -85,7 +85,7 @@ export type Tell = (line: string, isNews?: boolean) => void;
 
 /** What the teacher is told as they leave with a grade that the school does not have. */
 export const UNSENT = {
-  kept: 'Sem conexão: há nota que ainda não foi gravada. Ela fica guardada neste aparelho e vai quando você entrar de novo aqui. Para sair assim mesmo, toque em Sair outra vez.',
+  kept: 'Sem conexão: há nota que ainda não foi gravada. Ela fica guardada neste aparelho e vai quando você entrar de novo aqui. Para sair assim mesmo, toque outra vez.',
   lost: 'Sem conexão: há nota que ainda não foi gravada, e este navegador não consegue guardá-la. Espere a conexão voltar antes de sair.',
 };
 

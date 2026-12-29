@@ -223,12 +223,24 @@ describe('opening the panel', () => {
     // Back in the group, the access has to be given again.
     expect((await open()).teachers.find((item) => item.oid === oid(1))?.access).toBe(false);
   });
-  it('shows a year of workbooks as they had it, and creates nothing in it', async () => {
+  it('has the teachers of the Smecel in a year of workbooks too, and creates nothing in it', async () => {
     await seedStudentV1(school, 3, { 2026: null });
     await seedMarksV1(school, 2026, 7);
+    await seedGridV1(school, 2026, [['MATEMÁTICA', MARCOS], ['ARTES', CECILIA], ['HISTÓRIA']]);
+    const lines = 'SELECT id,professor_id,disciplina_id FROM gradebook.oferta WHERE ano=2026';
+    const before = (await school.query(lines)).rows;
     const panel = await open(STAFF, 2026);
     expect(panel).toMatchObject({ source: 'planilhas', sourceLocked: true, missing: [] });
-    expect(panel.classes[0]!.offers).toEqual([{ subject: 'MATEMÁTICA', teachers: ['2026'] }]);
+    expect(panel.classes[0]!.offers).toEqual([
+      { subject: 'ARTE', teachers: ['103'] },
+      { subject: 'HISTÓRIA', teachers: [] },
+      { subject: 'MATEMÁTICA', teachers: ['102'] },
+    ]);
+    expect(panel.smecel.map(({ code, oid: of }) => [code, of]).sort()).toEqual([
+      ['102', oid(2)],
+      ['103', null],
+    ]);
+    expect((await school.query(lines)).rows).toEqual(before);
     await expect(open(STAFF, 2030)).rejects.toMatchObject({ status: 404 });
   });
 });
@@ -246,11 +258,25 @@ describe('changing the panel', () => {
       status: 409,
     });
   });
-  it('has nobody of the Smecel to link in a year of workbooks', async () => {
-    await open();
-    await expect(
-      change({ operation: 'link', code: CECILIA.sourceId, oid: oid(3) }, 2026),
-    ).rejects.toMatchObject({ status: 409 });
+  it('says from which day the portal opens on each year, 2 January when nobody did', async () => {
+    const { portalYears, pastYears } = await open();
+    expect([portalYears, pastYears]).toEqual([
+      [
+        { year: 2027, since: '2027-01-02' },
+        { year: 2026, since: '2026-01-02' },
+      ],
+      true,
+    ]);
+    const since = (day: string, year = 2027) =>
+      change({ operation: 'since', year, since: day }, 2026);
+    expect((await since('2026-12-20')).portalYears[0]).toEqual({ year: 2027, since: '2026-12-20' });
+    for (const [day, year] of [
+      ['2025-12-31', 2027],
+      ['2028-01-01', 2027],
+      ['2030-01-02', 2030],
+    ] as const)
+      await expect(since(day, year)).rejects.toMatchObject({ status: 409 });
+    expect((await change({ operation: 'past-years', on: false })).pastYears).toBe(false);
   });
   it('gives the class a room of the school', async () => {
     const panel = await change({ operation: 'room', classId: '2027', room: 3 });

@@ -22,7 +22,7 @@ const termOfDayV1 = ({ terms }: PortalYearV1, day: string) =>
 /** Who came into each of the teacher's classes with the lessons going, and from where. */
 export async function arrivalsV1(
   tx: TxV1,
-  { year, oid }: PortalEntryV1,
+  { year, offers }: PortalEntryV1,
 ): Promise<Map<string, MoveV1>> {
   const rows = await tx.query<Row>(
     `SELECT m.id,e.aluno_id,t.codigo,to_char(e.em,'YYYY-MM-DD') AS day,p.nome AS teacher
@@ -30,7 +30,7 @@ export async function arrivalsV1(
     LEFT JOIN gradebook.turma t ON t.id=e.de_turma_id
     LEFT JOIN gradebook.oferta o ON o.turma_id=e.de_turma_id AND o.disciplina_id=m.disciplina_id
     LEFT JOIN gradebook.professor p ON p.id=o.professor_id`,
-    [year, oid],
+    [year, offers],
   );
   return new Map(
     rows.map((row) => [
@@ -48,7 +48,7 @@ type DepartureV1 = { readonly row: Row; readonly move: MoveV1 & { way: 'to' } };
 /** Who left each of the teacher's classes for another one and still may have a grade to come. */
 export async function departuresV1(
   tx: TxV1,
-  { year, oid }: PortalEntryV1,
+  { year, offers }: PortalEntryV1,
   about: PortalYearV1,
 ): Promise<DepartureV1[]> {
   const rows = await tx.query<Row>(
@@ -65,7 +65,7 @@ export async function departuresV1(
     LEFT JOIN gradebook.professor p ON p.id=o.professor_id
     WHERE NOT EXISTS(SELECT 1 FROM gradebook.mudanca_encerrada x WHERE x.oferta_id=m.id AND x.aluno_id=antes.aluno_id)
     ORDER BY a.nome`,
-    [year, oid],
+    [year, offers],
   );
   return rows.flatMap((row) => {
     const day = String(row.day);
@@ -87,20 +87,22 @@ export async function departuresV1(
   });
 }
 
-/** Of each student who changed class, what the same subject has of them in the other classes. */
+/** Of each student who changed class, what the same subject has of them in the other classes. A workbook
+ * already has it, typed again in the new one. */
 export async function elsewhereV1(
   tx: TxV1,
-  { year, oid }: PortalEntryV1,
+  { year, offers }: PortalEntryV1,
 ): Promise<Map<string, ElsewhereV1[]>> {
   const rows = await tx.query<Row>(
-    `WITH moved AS MATERIALIZED (SELECT DISTINCT aluno_id FROM gradebook.vinculo WHERE ano=$1 AND situacao=6)
+    `WITH moved AS MATERIALIZED (SELECT DISTINCT v.aluno_id FROM gradebook.vinculo v
+      JOIN gradebook.ano_letivo y ON y.ano=v.ano AND y.notas_no_site WHERE v.ano=$1 AND v.situacao=6)
     SELECT m.id,moved.aluno_id,i.trimestre,LEAST(i.slot,11) AS slot,
       CASE WHEN LEAST(i.slot,11)=3 THEN max(n.valor) ELSE sum(n.valor)::int END AS valor,sum(i.maximo)::int AS maximo
     FROM moved JOIN (${MINE_SQL_V1}) m ON EXISTS(SELECT 1 FROM gradebook.vinculo v WHERE v.turma_id=m.turma_id AND v.aluno_id=moved.aluno_id)
     JOIN gradebook.nota n ON n.aluno_id=moved.aluno_id JOIN gradebook.instrumento i ON i.id=n.instrumento_id
     JOIN gradebook.oferta o ON o.id=i.oferta_id AND o.disciplina_id=m.disciplina_id AND o.id<>m.id
     GROUP BY m.id,moved.aluno_id,i.trimestre,LEAST(i.slot,11)`,
-    [year, oid],
+    [year, offers],
   );
   const found = new Map<string, ElsewhereV1[]>();
   const PARTS = { 1: 'first', 2: 'second', 3: 'parallel', 11: 'activities' } as const;

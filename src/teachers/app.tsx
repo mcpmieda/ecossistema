@@ -3,7 +3,7 @@ import { forgetPhotoStoreV1, openPhotoStoreV1 } from '../features/student-photos
 import { Entrance } from './entrance';
 import { openSchool } from './school';
 import { inPlaceOf, PortalAwayError, readPortal } from './server';
-import { closeLeft } from './session';
+import { closeLeft, yearChosen } from './session';
 
 /** Why the portal did not open, for whoever is at the door. */
 const PROBLEMS: Readonly<Record<number, string>> = {
@@ -43,6 +43,8 @@ async function enter(): Promise<At> {
   }
 }
 let entering: Promise<At> | undefined;
+/** Who changes the year is already in: its number waits in place of the door. */
+const year = yearChosen();
 
 /** The teachers' portal, from its door in. */
 export function TeachersApp({
@@ -67,6 +69,7 @@ export function TeachersApp({
     void entering.then(setAt);
   }, []);
   if (at.kind === 'in') return <at.Pages now={now} onLeave={onLeave} />;
+  if (at.kind === 'asking' && year) return <output className="tp-turning">{year}</output>;
   let problem: string | undefined;
   if (at.kind === 'refused') problem = at.problem;
   else if (failed && at.kind === 'signed-out') problem = FAILED;

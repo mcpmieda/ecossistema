@@ -43,15 +43,18 @@ const answer = (value: unknown, status = 200) =>
 /** What is read of one class, by its name in the address. */
 const OF_A_CLASS_V1 = { recuperacao: readRecoveriesV1, historico: readClassHistoryV1 };
 
-/** A teacher or, in the place of the one asked for (`professor`), an administrator. */
-function personOf({ oid, name, roles }: Session, asked: string | null): PortalPersonV1 {
+/** A teacher or, in the place of the one asked for (`professor`), an administrator, in the year asked for
+ * (`ano`) or in the one the portal opens on. */
+function personOf({ oid, name, roles }: Session, asked: URLSearchParams): PortalPersonV1 {
   const admin = roles.includes('ADMINISTRADOR');
   if (!admin && !roles.includes('PROFESSOR')) throw new AuthorizationError();
-  if (asked === null || asked === oid) return { oid, name, admin };
+  const person = { oid, name, admin, year: Number(asked.get('ano')) };
+  const teacher = asked.get('professor');
+  if (teacher === null || teacher === oid) return person;
   if (!admin) throw new AuthorizationError();
-  const as = teacherAccountSchemaV1.safeParse(asked);
+  const as = teacherAccountSchemaV1.safeParse(teacher);
   if (!as.success) throw new HttpError(400, 'Invalid request');
-  return { oid, name, admin, as: as.data };
+  return { ...person, as: as.data };
 }
 
 type DatabaseV1 = ReturnType<typeof requireTransactionDatabaseV1>;
@@ -100,7 +103,7 @@ export async function handleTeachersPortalRequestV1(
   enforceOfficialOrigin(request, env);
   if (request.method === 'POST') enforceWriteOrigin(request, env);
   try {
-    const person = personOf(await requireAuth(request, env), url.searchParams.get('professor'));
+    const person = personOf(await requireAuth(request, env), url.searchParams);
     const database = requireTransactionDatabaseV1(
       env.GRADEBOOK_DATABASE as GradebookPostgresWritePortV1,
     );

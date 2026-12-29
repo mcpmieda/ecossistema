@@ -2,7 +2,7 @@ import { Surface } from '@heroui/react';
 import { useState, type ReactNode } from 'react';
 import { DeskChoiceV1 } from '../../shared/ui/desk-v1';
 import { GradesPhone } from '../grades';
-import type { ClassTerm, Part, SchoolClass, Student } from '../school';
+import { takesGrades, type ClassTerm, type Part, type SchoolClass, type Student } from '../school';
 import { subjectName } from '../subjects';
 import { ClosedTerm } from '../ui';
 import type { Shown } from './assistant';
@@ -28,25 +28,34 @@ const LENSES: { id: Lens; label: string }[] = [
 function SheetPanel({
   students,
   term,
+  types,
   onMark,
-}: Readonly<{ students: Student[]; term: ClassTerm; onMark: (part: string) => void }>) {
+}: Readonly<{
+  students: Student[];
+  term: ClassTerm;
+  /** Grades are typed in it. */
+  types: boolean;
+  onMark: (part: string) => void;
+}>) {
   return (
     <aside className="desk-panel ts-panel" aria-label="A turma em números">
       <h2>A turma no trimestre</h2>
       <ClassRing students={students} term={term} />
       <h2>Por avaliação</h2>
       <MarkBars students={students} term={term} onMark={onMark} />
-      <ul aria-label="Para digitar rápido">
-        <li>
-          <kbd>75</kbd> vira 7,5 sozinho
-        </li>
-        <li>
-          <kbd>Enter</kbd> vai para o próximo aluno
-        </li>
-        <li>
-          <kbd>N</kbd> marca “Não fez”
-        </li>
-      </ul>
+      {types ? (
+        <ul aria-label="Para digitar rápido">
+          <li>
+            <kbd>75</kbd> vira 7,5 sozinho
+          </li>
+          <li>
+            <kbd>Enter</kbd> vai para o próximo aluno
+          </li>
+          <li>
+            <kbd>N</kbd> marca “Não fez”
+          </li>
+        </ul>
+      ) : null}
     </aside>
   );
 }
@@ -262,7 +271,14 @@ export function GradesPage({
       />
       {phone ? null : (
         <div className="tr-side dark" data-student={studentPanel ? studentId : undefined}>
-          {studentPanel ?? <SheetPanel students={students} term={term} onMark={goTo} />}
+          {studentPanel ?? (
+            <SheetPanel
+              students={students}
+              term={term}
+              types={takesGrades(term, group)}
+              onMark={goTo}
+            />
+          )}
         </div>
       )}
     </div>

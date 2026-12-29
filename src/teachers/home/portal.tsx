@@ -11,6 +11,7 @@ import {
   isMissing,
   isoOf,
   lessonsToday,
+  recoversIn,
   SCHOOL,
   takesGrades,
   termNow,
@@ -20,6 +21,7 @@ import {
   type Student,
 } from '../school';
 import { readAgain, REFUSALS, saveChange } from '../server';
+import { openYear } from '../session';
 import { subjectName } from '../subjects';
 import { toneOf } from '../ui';
 import { ActivityDialog, AssessmentsDialog, type ClassHere } from './activity';
@@ -300,6 +302,9 @@ export function HomePortal({
   };
   const shownHere = asked?.group === classId ? asked : null;
   const placeName = ({ group: id, part: what, student: who }: Place) => {
+    const own = SCHOOL.classes.find((item) => item.id === id);
+    // Typed on this device in the page of another year, or before the class went to another teacher.
+    if (!own) return 'Turma de outro ano, ou que não é mais sua';
     const recovery = recoveryTerm(what);
     const everyone = [
       ...(saved[id] ?? []),
@@ -307,13 +312,12 @@ export function HomePortal({
       ...(marks.recoveries[id] ?? []),
     ];
     const found = everyone.find((item) => item.id === who);
-    const own = SCHOOL.classes.find((item) => item.id === id);
     const typedIn = parts[id]?.find((item) => item.id === what);
     let about = 'avaliação apagada';
     if (typedIn) about = `${typedIn.name}, ${typedIn.term}º trimestre`;
     if (recovery) about = `recuperação do ${recovery}º trimestre`;
     return [
-      own ? `${own.label} ${subjectName(own.subject)}` : 'Outra turma',
+      `${own.label} ${subjectName(own.subject)}`,
       // The whole name: two of the class may have the first and the last ones alike.
       found?.name ?? 'aluno que saiu da turma',
       about,
@@ -468,7 +472,13 @@ export function HomePortal({
     studentPanel,
     seating: seating.seating,
   };
-  const savingHere = <Saving state={saving} onComeIn={marks.comeIn} />;
+  const savingHere = (
+    <Saving
+      state={saving}
+      isClosed={recovering ? !recoversIn(group) : !takes}
+      onComeIn={marks.comeIn}
+    />
+  );
   const pages: Record<Tab, () => ReactNode> = {
     hoje: () => (
       <Today
@@ -620,6 +630,7 @@ export function HomePortal({
                 phone={phone}
                 saving={saving}
                 onComeIn={marks.comeIn}
+                onYear={async (year) => (await marks.finish()) && openYear(year)}
                 onLeave={async () => (await marks.finish()) && onLeave()}
               >
                 {finder}

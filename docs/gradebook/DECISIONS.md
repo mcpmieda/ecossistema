@@ -3660,3 +3660,19 @@ jamais. Muito menos nota digitada sumir. Garanta isso e prove para mim".
 
 **Escolhas do agente, para o responsável rever:** quem vem de outra escola tem os trimestres fechados lançados até o 3º
 fechar; o texto colado com mais de uma nota é recusado, em vez de adivinhado.
+
+## BN-DEC-156 - O ano do Portal do Professor
+
+**Data:** 29/12/2026. **Origem:** responsável: "coloca um seletorzinho de ano, para ele ver anos anteriores"; "tipo 2 de
+janeiro de 2027 o portal do professor já pode virar sozinho, se no adm já tiver criado o ano de 2027, mas com opção
+completa de configurar isso no painel admin".
+
+**Decisão,** no Portal do Professor:
+
+- **Vira sozinho em 2 de janeiro** para o ano novo já criado. Até 1º de janeiro continua no ano em curso, mesmo com o
+  seguinte criado. O Painel dos Professores marca outro dia para cada ano e diz se os professores veem os anteriores.
+- **Anos anteriores** só para consulta, por um seletor no topo. 2026, das planilhas, é o primeiro.
+- **Os professores de 2026** são os da grade do Smecel, e não os nomes das planilhas.
+
+**Escolhas do agente, para o responsável rever:** quem ainda não tem turma no ano novo continua abrindo no anterior; num
+ano que acabou, o trimestre sem dia em "Lançar até" fica fechado.

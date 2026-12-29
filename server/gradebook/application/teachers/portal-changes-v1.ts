@@ -472,7 +472,8 @@ export async function changeTeachersPortalV1(
   try {
     return await database.transaction(async (tx) => {
       await tx.executeNative('SET TRANSACTION ISOLATION LEVEL READ COMMITTED', []);
-      const entry = await enterPortalV1(tx, person);
+      // A grade is of the year of its class, whichever the page is on.
+      const entry = await enterPortalV1(tx, person, 'id' in change ? Number(change.id) : undefined);
       if (ACADEMIC.has(change.operation)) await lockResetWriterV1(tx, entry.year);
       return applyV1(tx, person, entry, change);
     });

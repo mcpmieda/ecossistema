@@ -57,6 +57,18 @@
   max-width: 55%;
 }
 
+/* As tall with the button that saves the day in the place of what it is. */
+.tpanel-years li {
+  min-height: 4rem;
+  padding-inline: 0;
+}
+
+.tpanel-years .button {
+  height: 1.4rem;
+  min-height: 0;
+  font-size: 0.75rem;
+}
+
 .tpanel-form {
   display: flex;
   flex-wrap: wrap;
@@ -187,8 +199,8 @@
   min-width: 5.6rem;
 }
 
-.tpanel-terms .tpanel-day > .label,
-.tpanel-terms .tpanel-day > label {
+:is(.tpanel-terms, .tpanel-years) .tpanel-day > .label,
+:is(.tpanel-terms, .tpanel-years) .tpanel-day > label {
   position: absolute;
   overflow: hidden;
   width: 1px;

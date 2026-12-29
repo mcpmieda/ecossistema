@@ -17,6 +17,7 @@ import {
   longDay,
   pointsText,
   SCHOOL,
+  takesGrades,
   whenIs,
   type ClassTerm,
   type Coming,
@@ -229,7 +230,7 @@ function ClassTile({
   onClassroom: (id: string, lens?: Lens) => void;
   onGrades: (id: string) => void;
 }>) {
-  const missing = stillToType(students, term);
+  const missing = stillToType(group, students, term);
   const needHelp = students.filter((student) => standingOf(student, term).needsHelp).length;
   const count = (id: string, value: number, text: string) => ({
     id,
@@ -391,7 +392,7 @@ export function Today({
                 Abrir a sala
               </Button>
               <Button size="sm" variant="secondary" onPress={() => onGrades(group.id)}>
-                Lançar notas
+                {takesGrades(term, group) ? 'Lançar' : 'Ver'} notas
               </Button>
             </div>
           </>

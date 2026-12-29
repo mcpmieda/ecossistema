@@ -24,6 +24,12 @@ vi.mock('../../src/teachers/home/robot/scene', () => ({
   }),
 }));
 
+/** The page of another year is another page. */
+const openYear = vi.fn();
+vi.mock('../../src/teachers/session', () => ({
+  openYear: (year: number) => void openYear(year),
+}));
+
 /** The browser's own listening, which the test speaks through. */
 const ears = {
   onresult: (_event: object) => undefined,
@@ -138,6 +144,7 @@ beforeEach(() => {
   localStorage.clear();
   sent.length = 0;
   onLeave.mockClear();
+  openYear.mockClear();
 });
 afterEach(() => {
   cleanup();
@@ -149,6 +156,60 @@ const field = (name: string, column: string) =>
   [...document.querySelectorAll<HTMLElement>(`[data-mark-column="${column}"]`)]
     .find((cell) => within(cell).queryByLabelText(`Nota de ${name}`))!
     .querySelector('input')!;
+/** The last three of the class have no Prova yet. */
+const LATE = 'Breno Figueira Lima';
+const type = (name: string, column: string, value: string) => {
+  fireEvent.focus(field(name, column));
+  fireEvent.change(field(name, column), { target: { value } });
+};
+
+describe('the year', () => {
+  const pill = () => screen.getByRole('button', { name: 'Ano letivo de 2027: trocar' });
+  const choose = async (year: string) => {
+    await act(async () => void fireEvent.click(pill()));
+    await act(async () => void fireEvent.click(await screen.findByRole('radio', { name: year })));
+  };
+  afterEach(() => Object.assign(SCHOOL, { years: [2027] }));
+
+  it('is only written while there is no other', () => {
+    open('notas');
+    expect(screen.getByText('2027')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^Ano letivo/u })).toBeNull();
+  });
+  it('changes once the school has every grade that was typed', async () => {
+    SCHOOL.years = [2027, 2026];
+    offline();
+    open('notas');
+    type(LATE, PROVA, '7');
+    await choose('2026');
+    expect(openYear).not.toHaveBeenCalled();
+    expect(screen.getByRole('alert').textContent).toMatch(/ainda não foi gravada/u);
+    answer.mockReset();
+    await choose('2026');
+    expect(sent.at(-1)).toMatchObject({ marks: [{ student: '1026', to: 7 }] });
+    expect(openYear).toHaveBeenCalledExactlyOnceWith(2026);
+  });
+});
+
+describe('a trimester that is only looked at', () => {
+  const states = (state: 'open' | 'closed') =>
+    Object.assign(SCHOOL.terms[0]!, { state, closesOn: state === 'closed' ? '2027-03-01' : null });
+  beforeEach(() => void states('closed'));
+  afterEach(() => void states('open'));
+
+  it('says so, and asks for no grade', () => {
+    open('notas');
+    expect(screen.getByText('Só consulta')).toBeTruthy();
+    expect(field(LATE, PROVA).readOnly).toBe(true);
+    for (const missing of [/Nova atividade/u, /Faltam \d+ notas/u])
+      expect(screen.queryByRole('button', { name: missing })).toBeNull();
+    expect(screen.queryByLabelText('Para digitar rápido')).toBeNull();
+    expect(document.querySelector('.tr-classes em:not([data-now])')).toBeNull();
+    expect(screen.getByLabelText('Peça ao portal').getAttribute('placeholder')).not.toMatch(
+      /tirou/u,
+    );
+  });
+});
 
 describe('the robot’s field', () => {
   const ask = async (text: string) => {
@@ -354,12 +415,6 @@ describe('the robot’s field', () => {
 });
 
 describe('the grades', () => {
-  /** The last three of the class have no Prova yet. */
-  const LATE = 'Breno Figueira Lima';
-  const type = (name: string, column: string, value: string) => {
-    fireEvent.focus(field(name, column));
-    fireEvent.change(field(name, column), { target: { value } });
-  };
   const leave = (name: string, column: string) =>
     act(async () => void fireEvent.blur(field(name, column)));
   const levelOf = (name: string, column: string) =>

@@ -261,9 +261,9 @@ const PORTAL_YEAR_SEED = `
     SELECT aluno_id,turma_id,turma_relacionada_id,current_date-9 FROM gradebook.vinculo WHERE ano=2027 AND situacao=7
     UNION ALL SELECT aluno_id,turma_id,NULL,current_date-12 FROM gradebook.vinculo WHERE turma_id=201 AND numero=22;
   SET session_replication_role=replica;
-  -- Ten rounds of lessons: at each time a class is in the next one, so nobody is in two classes at
-  -- once. A round of two subjects has them by turns. Each has its teacher in the morning and in the
-  -- afternoon.
+  -- Ten rounds of lessons, the same in 2026: at each time a class is in the next one, so nobody is in two
+  -- classes at once. A round of two subjects has them by turns. Each has its teacher in the morning and in
+  -- the afternoon.
   WITH person(code,name) AS (VALUES ('301','HELENA DUARTE'),('302','MARCOS TAVARES'),('303','LÍVIA NOGUEIRA'),
       ('304','RAFAEL PIMENTEL'),('305','CECILIA DE BARROS LIMA'),('306','OTÁVIO LACERDA'),('307','RENATA FONTES'),
       ('308','SÉRGIO AMARAL'),('309','PAULO VILELA'),('310','TÂNIA MOURA')),
@@ -272,19 +272,19 @@ const PORTAL_YEAR_SEED = `
       (4,'CIÊNCIAS','CIÊNCIAS','305','308'),(5,'REDAÇÃO','REDAÇÃO','303','301'),(6,'ARTE','ENSINO RELIGIOSO','309','307'),
       (7,'LÍNGUA INGLESA','LÍNGUA INGLESA','306','302'),(8,'COMPUTAÇÃO','ÉTICA','310','309'),
       (9,'EDUCAÇÃO FÍSICA','EDUCAÇÃO FÍSICA','308','305')),
-  lesson AS (SELECT t.id AS class_id,place,CASE t.turno WHEN 'M' THEN r.morning ELSE r.afternoon END AS code,
+  lesson AS (SELECT t.ano,t.id AS class_id,place,CASE left(t.turno,1) WHEN 'M' THEN r.morning ELSE r.afternoon END AS code,
       CASE row_number() OVER (PARTITION BY t.id,r.n ORDER BY place)%2 WHEN 1 THEN r.subject ELSE r.other END AS subject
-    FROM gradebook.turma t CROSS JOIN generate_series(0,24) place JOIN round r ON r.n=(place+t.id)%10 WHERE t.ano=2027),
-  grid AS (SELECT class_id,md5('grid'||class_id)::uuid AS id,
+    FROM gradebook.turma t CROSS JOIN generate_series(0,24) place JOIN round r ON r.n=(place+t.id)%10),
+  grid AS (SELECT ano,class_id,md5('grid'||class_id)::uuid AS id,
       jsonb_agg(jsonb_build_object('weekday',place/5+1,'slot',place%5+1,'subject',subject) ORDER BY place) AS lessons,
       jsonb_agg(DISTINCT jsonb_build_object('subject',subject,'sourceId',code,'name',person.name)) AS teachers
-    FROM lesson JOIN person USING (code) GROUP BY class_id),
+    FROM lesson JOIN person USING (code) GROUP BY ano,class_id),
   version AS (INSERT INTO attendance.schedule_version_v2(id,academic_year,class_id,source_version,source_class_id,
       source_class_label,content_hash,lessons_json,observed_at,actor_id,device_id)
-    SELECT id,2027,class_id,'sha256:'||repeat('a',64),class_id::text,class_id::text,repeat('a',43),lessons,now(),
+    SELECT id,ano,class_id,'sha256:'||repeat('a',64),class_id::text,class_id::text,repeat('a',43),lessons,now(),
       '${ACTOR}','${ACTOR}' FROM grid)
   INSERT INTO attendance.schedule_state_v2(academic_year,class_id,current_version_id,last_observed_at,last_received_at,teachers_json)
-    SELECT 2027,class_id,id,now(),now(),teachers FROM grid;
+    SELECT ano,class_id,id,now(),now(),teachers FROM grid;
   -- Everybody registered in the Smecel, whose form says who is a boy and who is a girl.
   INSERT INTO gradebook.student_reconciliation_scope_v1(academic_year,generation,revision,name_source)
     VALUES (2027,gen_random_uuid(),1,'report') ON CONFLICT DO NOTHING;
@@ -319,8 +319,8 @@ const PORTAL_GRADES_SEED = `
     ON CONFLICT (academic_year) DO UPDATE SET starts_on=EXCLUDED.starts_on;
   INSERT INTO gradebook.prazo_lancamento VALUES (2027,1,'2027-05-14') ON CONFLICT DO NOTHING;
   UPDATE gradebook.painel_professores SET portal_aberto=true,assistente=true,assistente_voz=true;
-  UPDATE gradebook.ano_letivo SET nomes_avaliacoes='{"1:1":"1ª avaliação","1:2":"Simulado","2:1":"1ª avaliação",
-    "2:2":"Simulado","3:1":"1ª avaliação","3:2":"Simulado"}' WHERE ano=2027;
+  UPDATE gradebook.ano_letivo SET portal_desde='2026-12-01',nomes_avaliacoes='{"1:1":"1ª avaliação","1:2":"Simulado",
+    "2:1":"1ª avaliação","2:2":"Simulado","3:1":"1ª avaliação","3:2":"Simulado"}' WHERE ano=2027;
   INSERT INTO gradebook.aviso_professor(texto,ate,por)
     VALUES ('Reunião pedagógica na sexta, às 17h30.',current_date+20,'${ACTOR}');
   INSERT INTO gradebook.instrumento(oferta_id,trimestre,slot,maximo,descricao,inicio,fim)

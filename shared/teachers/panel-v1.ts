@@ -86,6 +86,10 @@ export type TeachersPanelV1 = {
   year: number;
   /** The teachers' portal opens for whoever has access. */
   open: boolean;
+  /** Every year, the newest first, with the day ('AAAA-MM-DD') from which that portal opens on it. */
+  portalYears: readonly { year: number; since: string }[];
+  /** Whether the teachers still look at the years before the one it opens on. */
+  pastYears: boolean;
   /** Where the year's grades come from; it no longer changes once there is one. */
   source: 'portal' | 'planilhas';
   sourceLocked: boolean;
@@ -107,6 +111,8 @@ export type TeachersPanelV1 = {
 export type TeachersPanelChangeV1 =
   | { operation: 'open'; open: boolean }
   | { operation: 'access'; oid: string; access: boolean }
+  | { operation: 'past-years'; on: boolean }
+  | { operation: 'since'; year: number; since: string }
   | { operation: 'link'; code: string; oid: string | null }
   | { operation: 'room'; classId: string; room: number }
   | { operation: 'source'; source: TeachersPanelV1['source'] }

@@ -4,6 +4,9 @@
 -- - `ano_letivo.notas_no_site`: from 2027 on the grades are typed in the teachers' portal; the years
 --   already open keep their workbooks. The importer refuses a year of the portal, so a grade never has
 --   two sources.
+-- - `ano_letivo.portal_desde`: the day from which the teachers' portal opens on the year; without one,
+--   2 January. Until then it goes on with the year before, which stays to be looked at while
+--   `painel_professores.anos_anteriores` is on (owner decision of 29/12/2026).
 -- - `professor_conta`: the accounts of the PROFESSORES group of the Entra, of every year. `acesso`
 --   starts off: only the Centro turns it on. Who leaves the group keeps the line, without the access.
 -- - `professor_smecel`: a teacher as the Smecel has them, and the account they are. Without `oid`,
@@ -38,6 +41,7 @@ SET LOCAL statement_timeout = '30s';
 
 ALTER TABLE gradebook.ano_letivo
   ADD COLUMN notas_no_site boolean NOT NULL DEFAULT false,
+  ADD COLUMN portal_desde date CHECK (extract(year FROM portal_desde) BETWEEN ano - 1 AND ano),
   ADD COLUMN avaliacoes_da_escola boolean NOT NULL DEFAULT true,
   ADD COLUMN total_anual integer,
   ADD COLUMN trimestre_total integer[],
@@ -145,6 +149,7 @@ CREATE TABLE gradebook.aviso_professor (
 CREATE TABLE gradebook.painel_professores (
   unico boolean PRIMARY KEY DEFAULT true CHECK (unico),
   portal_aberto boolean NOT NULL DEFAULT false,
+  anos_anteriores boolean NOT NULL DEFAULT true,
   assistente boolean NOT NULL DEFAULT false,
   assistente_notas boolean NOT NULL DEFAULT true,
   assistente_reservas boolean NOT NULL DEFAULT true,
