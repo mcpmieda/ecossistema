@@ -273,6 +273,23 @@ const PORTAL_YEAR_SEED = `
       '${ACTOR}','${ACTOR}' FROM grid)
   INSERT INTO attendance.schedule_state_v2(academic_year,class_id,current_version_id,last_observed_at,last_received_at,teachers_json)
     SELECT 2027,class_id,id,now(),now(),teachers FROM grid;
+  -- Everybody registered in the Smecel, whose form says who is a boy and who is a girl.
+  INSERT INTO gradebook.student_reconciliation_scope_v1(academic_year,generation,revision,name_source)
+    VALUES (2027,gen_random_uuid(),1,'report') ON CONFLICT DO NOTHING;
+  INSERT INTO gradebook.student_source_record_v1(id,academic_year,current_observation_id,last_batch_id,review_required)
+    SELECT md5('r'||id)::uuid,ano,md5('o'||id)::uuid,md5('list27')::uuid,false FROM gradebook.aluno WHERE ano=2027;
+  INSERT INTO gradebook.student_source_observation_v1(id,academic_year,source_id,version,batch_id,report_class_id,name,name_key,
+      birth_date,enrollment_hash,shift,shift_key,status,status_key)
+    SELECT md5('o'||id)::uuid,ano,md5('r'||id)::uuid,1,md5('list27')::uuid,md5('list27')::uuid,nome,nome,'2015-05-10',
+      md5(id::text)||md5(id::text),'MATUTINO','MATUTINO','MATRICULADO','MATRICULADO' FROM gradebook.aluno WHERE ano=2027;
+  INSERT INTO gradebook.student_source_link_v1(academic_year,source_id,student_uid,version,decision_id)
+    SELECT ano,md5('r'||id)::uuid,student_uid,1,gen_random_uuid() FROM gradebook.aluno WHERE ano=2027;
+  INSERT INTO gradebook.student_report_profile_v1(academic_year,student_uid,source_id,observation_id,version)
+    SELECT ano,student_uid,md5('r'||id)::uuid,md5('o'||id)::uuid,1 FROM gradebook.aluno WHERE ano=2027;
+  INSERT INTO attendance.student_report_profile_v2(academic_year,enrollment_hash,profile_json,observed_at,received_at)
+    SELECT ano,md5(id::text)||md5(id::text),
+      jsonb_build_object('sex',CASE WHEN nome ~ '^([A-ZÀ-Ú]+A|YASMIN) ' THEN 'FEMININO' ELSE 'MASCULINO' END),now(),now()
+    FROM gradebook.aluno WHERE ano=2027;
   SET session_replication_role=origin;
   -- The PROFESSORES group: the preview has no Entra.
   INSERT INTO gradebook.professor_conta (oid,nome,email,acesso)
