@@ -15,6 +15,7 @@ import {
   readBoundedJson,
 } from '../../http/security';
 import { readAbsencesV1 } from '../application/teachers/absences-v1';
+import { readClassHistoryV1 } from '../application/teachers/class-history-v1';
 import { changeTeachersPortalV1 } from '../application/teachers/portal-changes-v1';
 import {
   portalIdSchemaV1,
@@ -38,6 +39,9 @@ import {
 const KEPT_A_DAY = { 'Cache-Control': 'private, max-age=86400' };
 const answer = (value: unknown, status = 200) =>
   Response.json(value, { status, headers: NO_STORE_HEADERS_V1 });
+
+/** What is read of one class, by its name in the address. */
+const OF_A_CLASS_V1 = { recuperacao: readRecoveriesV1, historico: readClassHistoryV1 };
 
 /** A teacher or, in the place of the one asked for (`professor`), an administrator. */
 function personOf({ oid, name, roles }: Session, asked: string | null): PortalPersonV1 {
@@ -73,11 +77,12 @@ export async function handleTeachersPortalRequestV1(
       });
     }
     if (request.method === 'GET') {
-      const recoveriesOf = url.searchParams.get('recuperacao');
-      if (recoveriesOf !== null) {
-        const id = portalIdSchemaV1.safeParse(recoveriesOf);
+      for (const [name, readOf] of Object.entries(OF_A_CLASS_V1)) {
+        const asked = url.searchParams.get(name);
+        if (asked === null) continue;
+        const id = portalIdSchemaV1.safeParse(asked);
         if (!id.success) throw new HttpError(400, 'Invalid request');
-        return answer(await readRecoveriesV1(database, person, id.data));
+        return answer(await readOf(database, person, id.data));
       }
       return answer(
         url.searchParams.has('faltas')

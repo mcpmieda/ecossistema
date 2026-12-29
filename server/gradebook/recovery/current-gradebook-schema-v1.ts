@@ -129,6 +129,7 @@ const GRADEBOOK_TEACHERS_TABLES_V1 = [
   'professor_smecel',
   'recurso',
   'reserva',
+  'turma_mudanca',
 ] as const;
 
 export const GRADEBOOK_RECONCILIATION_TABLES_V1 = [
@@ -143,10 +144,11 @@ export const GRADEBOOK_RECONCILIATION_TABLES_V1 = [
   'student_source_link_v1',
 ] as const;
 
-/** Every sequence after the candidate package, with the history of the grades (0039). */
+/** Every sequence after the candidate package, with the history of the grades and the classes (0039). */
 export const GRADEBOOK_CANDIDATE_SEQUENCE_NAMES_V1 = [
   ...GRADEBOOK_CURRENT_SEQUENCE_NAMES_V1,
   'nota_mudanca_id_seq',
+  'turma_mudanca_id_seq',
 ];
 
 /** Every table after the candidate package; 0025 drops the retired granular history (BN-DEC-039)

@@ -318,7 +318,7 @@ const PORTAL_GRADES_SEED = `
     VALUES (2027,'[]',1,'${ACTOR}',current_date-60)
     ON CONFLICT (academic_year) DO UPDATE SET starts_on=EXCLUDED.starts_on;
   INSERT INTO gradebook.prazo_lancamento VALUES (2027,1,'2027-05-14') ON CONFLICT DO NOTHING;
-  UPDATE gradebook.painel_professores SET portal_aberto=true;
+  UPDATE gradebook.painel_professores SET portal_aberto=true,assistente=true,assistente_voz=true;
   UPDATE gradebook.ano_letivo SET nomes_avaliacoes='{"1:1":"1ª avaliação","1:2":"Simulado","2:1":"1ª avaliação",
     "2:2":"Simulado","3:1":"1ª avaliação","3:2":"Simulado"}' WHERE ano=2027;
   INSERT INTO gradebook.aviso_professor(texto,ate,por)

@@ -18,6 +18,7 @@ import {
   lockResetWriterV1,
   recordResetWriteV1,
 } from '../../../student-portal/integration/year-reset/writer-v1';
+import type { ActorV1 } from '../teachers/class-changes-v1';
 import {
   savePointsV1,
   YEAR_ACTIVITIES_SQL_V1,
@@ -100,7 +101,10 @@ async function saveNamesV1(
 }
 
 /** Same annual lock and revision producer as the other gradebook writers. */
-export function createAssessmentNamesServiceV1(database: GradebookPostgresWritePortV1) {
+export function createAssessmentNamesServiceV1(
+  database: GradebookPostgresWritePortV1,
+  actor: ActorV1,
+) {
   return {
     async execute(input: unknown): Promise<AssessmentNamesResponseV1> {
       const parsed = assessmentNamesRequestSchemaV1.safeParse(input);
@@ -174,7 +178,7 @@ export function createAssessmentNamesServiceV1(database: GradebookPostgresWriteP
             case 'save':
               return saveNamesV1(db, ready, request);
             case 'save-points':
-              return savePointsV1(db, ready, request);
+              return savePointsV1(db, ready, request, actor);
             default:
               return saveYearSettingV1(db, ready, yearSettingV1(request));
           }

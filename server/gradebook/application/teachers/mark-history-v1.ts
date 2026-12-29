@@ -1,6 +1,7 @@
 import {
   assessmentLabelV1,
   assessmentNamesSchemaV1,
+  type AssessmentNamesV1,
 } from '../../../../shared/gradebook-contracts/settings/assessment-names-v1';
 import {
   MARK_HISTORY_PAGE_V1,
@@ -10,8 +11,19 @@ import {
 import type { GradebookPostgresTransactionV1 } from '../../persistence/postgres/postgres-database-v1';
 import { termOfV1, textOrNullV1, yesV1 } from './agenda-v1';
 
-const writtenV1 = (value: unknown): WrittenMarkV1 =>
+/** A grade as the history keeps it. */
+export const writtenMarkV1 = (value: unknown): WrittenMarkV1 =>
   value === null || value === 'NF' || value === 'NC' ? value : Number(value) / 1000;
+/** What a line of the history is the grade of, by the name it had then. */
+export const partNameV1 = (row: Record<string, unknown>, names: AssessmentNamesV1): string =>
+  Number(row.slot) === 0
+    ? 'Recuperação'
+    : assessmentLabelV1(
+        Number(row.slot),
+        termOfV1(row.trimestre),
+        names,
+        textOrNullV1(row.descricao),
+      );
 
 /** Who typed, changed or took away each grade of the portal in a year, from the newest: of the whole
  * school, or of a class and a subject. */
@@ -42,8 +54,6 @@ export async function readMarkHistoryV1(
     [year, classId, subject, before],
   );
   return rows.map((row) => {
-    const slot = Number(row.slot);
-    const term = termOfV1(row.trimestre);
     const names = assessmentNamesSchemaV1.parse(JSON.parse(String(row.names)));
     return {
       id: String(row.id),
@@ -52,14 +62,11 @@ export async function readMarkHistoryV1(
       office: yesV1(row.office),
       code: String(row.code),
       subject: String(row.subject),
-      term,
-      part:
-        slot === 0
-          ? 'Recuperação'
-          : assessmentLabelV1(slot, term, names, textOrNullV1(row.descricao)),
+      term: termOfV1(row.trimestre),
+      part: partNameV1(row, names),
       student: String(row.student),
-      before: writtenV1(row.antes),
-      after: writtenV1(row.depois),
+      before: writtenMarkV1(row.antes),
+      after: writtenMarkV1(row.depois),
     };
   });
 }

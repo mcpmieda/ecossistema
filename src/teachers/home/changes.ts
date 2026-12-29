@@ -25,7 +25,7 @@ function moment(at: string): string {
   return `${day === isoOf(SCHOOL.today.date) ? 'hoje' : `em ${shortDay(day)}`} às ${time}`;
 }
 /** By the first and the last name: a class may have two with the same first one. */
-export const nameOf = ({ name }: { name: string }) => {
+const nameOf = ({ name }: Pick<Student, 'name'>) => {
   const words = name.split(' ');
   return words.length > 1 ? `${words[0]} ${words.at(-1)}` : name;
 };

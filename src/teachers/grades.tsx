@@ -2,6 +2,8 @@ import { Button } from '@heroui/react';
 import { ArrowLeft, ArrowRight, Delete, LayoutList } from 'lucide-react';
 import { useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 import { flushSync } from 'react-dom';
+import { VersionsButton } from './home/history';
+import { parallelOf } from './home/standing';
 import {
   isMissing,
   markOf,
@@ -145,6 +147,7 @@ export function GradesPhone({
   saving,
   onPart,
   onMark,
+  onVersions,
   onBack,
 }: Readonly<{
   students: Student[];
@@ -154,9 +157,12 @@ export function GradesPhone({
   saving: ReactNode;
   onPart: (part: string) => void;
   onMark: SetOne;
+  /** What a grade was before, and who changed it. */
+  onVersions: (student: Student, part: Part) => void;
   onBack: () => void;
 }>) {
   const { id: chosen, max } = part;
+  const parallel = part.kind === 'paralela' ? part : parallelOf(students, term);
   const [who, setWho] = useState(
     () => (students.find((student) => isMissing(student, part)) ?? students[0])?.id,
   );
@@ -193,7 +199,7 @@ export function GradesPhone({
         <Choices
           label="Avaliação"
           className="tp-choices--even"
-          options={term.parts}
+          options={parallel ? [...term.parts, parallel] : term.parts}
           value={chosen}
           onChange={onPart}
         />
@@ -241,11 +247,12 @@ export function GradesPhone({
           card={card}
           student={student}
           mark={markOf(student, chosen)}
-          max={max}
+          part={part}
           draft={draft}
           isInvalid={isInvalid}
           onDraft={setDraft}
           onMark={onMark}
+          onVersions={() => onVersions(student, part)}
         >
           <Button
             size="lg"
@@ -286,21 +293,23 @@ function Keypad({
   card,
   student,
   mark,
-  max,
+  part: { name, max },
   draft,
   isInvalid,
   onDraft,
   onMark,
+  onVersions,
   children,
 }: Readonly<{
   card: RefObject<HTMLDivElement | null>;
   student: Student;
   mark: Mark;
-  max: number | null;
+  part: Part;
   draft: Draft | null;
   isInvalid: boolean;
   onDraft: (draft: Draft) => void;
   onMark: SetOne;
+  onVersions: () => void;
   children: ReactNode;
 }>) {
   const text = draft?.text ?? written(mark);
@@ -316,8 +325,9 @@ function Keypad({
     onDraft(typed);
     onMark(student.id, typed.now);
   };
-  let worth = 'Diga antes, na tabela, quanto a atividade vale';
-  if (max !== null) worth = `${isInvalid ? 'Passou do máximo: ' : 'Vale '}${pointsText(max)}`;
+  let worth = `${name}: diga antes, na tabela, quanto vale`;
+  if (max !== null)
+    worth = `${name}, ${isInvalid ? 'passou do máximo:' : 'vale'} ${pointsText(max)}`;
   return (
     <>
       <div className="tp-one__card" ref={card}>
@@ -327,6 +337,7 @@ function Keypad({
             <h1>{student.name}</h1>
             <p>Número {student.number}</p>
           </div>
+          <VersionsButton name={name} onPress={onVersions} />
         </header>
         <div>
           <output data-empty={!text} data-invalid={isInvalid} data-word={text === 'Não fez'}>

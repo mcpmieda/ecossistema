@@ -58,11 +58,12 @@ import {
   type Shown,
 } from './assistant';
 import { nameOf, placeFor, useBookings } from './bookings';
-import { nameOf as nameOfStudent, stoppedLine } from './changes';
+import { stoppedLine } from './changes';
 import { recoveryTerm, type Place } from './keeper';
 import { ClassRing, MarkBars } from './charts';
 import { Classroom } from './classroom';
 import { Finder } from './finder';
+import { HistoryDrawer, type HistoryOf } from './history';
 import { useClearOfKeyboard } from './keyboard';
 import { ClassPanel, StudentPanel, type SetMark } from './panels';
 import { planOf, ROOM_VIEW } from './plans';
@@ -430,6 +431,8 @@ function GradesPage({
   oneByOne,
   onOneByOne,
   onSetMark,
+  onVersions,
+  onHistory,
   onUndo,
   onPart,
   gone,
@@ -445,6 +448,9 @@ function GradesPage({
     oneByOne: Part | undefined;
     onOneByOne: (part: string | null) => void;
     onSetMark: SetMark;
+    /** What a grade was before and, of the class, all that changed, and who did it. */
+    onVersions: (student: Student, part: Part) => void;
+    onHistory: () => void;
     onUndo?: () => void;
     /** Opens what is the teacher's to change in a column or, without one, a new activity. */
     onPart: (part?: Part) => void;
@@ -460,6 +466,7 @@ function GradesPage({
         saving={saving}
         onPart={onOneByOne}
         onMark={(student, value) => onSetMark(student, oneByOne.id, value)}
+        onVersions={onVersions}
         onBack={() => onOneByOne(null)}
       />
     );
@@ -491,6 +498,7 @@ function GradesPage({
         onStudent={onStudent}
         onMark={onMark}
         onUndo={onUndo}
+        onHistory={onHistory}
         onPart={onPart}
         gone={gone}
         onSettle={onSettle}
@@ -613,6 +621,10 @@ export function HomePortal({
   const part =
     [...here.parts, here.parallel].find((item) => item?.id === partId) ??
     partToType(saved[classId]!, here);
+  /** The history that is open: of the whole class or of one grade. */
+  const [past, setPast] = useState<{ of: HistoryOf | null } | null>(null);
+  const showVersions = ({ id, name }: Student, one: Part) =>
+    setPast({ of: { student: id, name, part: one.id, partName: one.name, term: one.term } });
   /** The column open to change, or a new activity. */
   const [changing, setChanging] = useState<{ part?: Part } | null>(null);
   const assistant = useAssistant({
@@ -697,7 +709,8 @@ export function HomePortal({
     const found = everyone.find((item) => item.id === who);
     return [
       SCHOOL.classes.find((item) => item.id === id)?.label ?? 'Outra turma',
-      found ? nameOfStudent(found) : 'aluno que saiu da turma',
+      // The whole name: two of the class may have the first and the last ones alike.
+      found?.name ?? 'aluno que saiu da turma',
       recovery
         ? `recuperação do ${recovery}º trimestre`
         : (parts[id]?.find((item) => item.id === what)?.name ?? 'avaliação apagada'),
@@ -752,6 +765,7 @@ export function HomePortal({
       students={listed!}
       term={here}
       onSetMark={setMarkHere}
+      onVersions={showVersions}
       onStudent={setStudentId}
       onClose={besideRoom ? () => setStudentId(null) : undefined}
     />
@@ -870,6 +884,7 @@ export function HomePortal({
           saving={<Saving state={saving} onComeIn={marks.comeIn} />}
           onAsk={() => void marks.askRecoveries(group.id)}
           onSet={(student, term, mark) => marks.setRecovery(group.id, student, term, mark)}
+          onHistory={() => setPast({ of: null })}
         />
       </div>
     );
@@ -882,6 +897,8 @@ export function HomePortal({
         onMark={setPartId}
         onStudent={pickStudent}
         onSetMark={setMarkHere}
+        onVersions={showVersions}
+        onHistory={() => setPast({ of: null })}
         onUndo={undo && assistant.undo}
         onPart={(chosen) => setChanging({ part: chosen })}
         gone={gone}
@@ -1101,6 +1118,18 @@ export function HomePortal({
         {school}
       </main>
       {changing ? partWindow(changing) : null}
+      {past ? (
+        <HistoryDrawer
+          group={group}
+          term={here}
+          recovers={recovering}
+          of={past.of}
+          phone={phone}
+          onRead={() => marks.askHistory(group.id)}
+          onOf={(of) => setPast({ of })}
+          onClose={() => setPast(null)}
+        />
+      ) : null}
       {typing || !SCHOOL.assistant.on ? null : (
         <AssistantBar
           assistant={assistant}

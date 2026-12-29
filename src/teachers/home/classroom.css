@@ -500,10 +500,12 @@
 .tr-marks li {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 10px;
   font-size: 13px;
   font-weight: 500;
+}
+.tr-marks li > span {
+  flex: 1;
 }
 .tr-marks small {
   display: block;

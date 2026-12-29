@@ -32,6 +32,7 @@ import { POINTS_V1 } from '../../support/year-points-v1';
 
 let pg: PGlite, database: GradebookPostgresDatabaseV1;
 const file = (name: string) => readFileSync('migrations/' + name, 'utf8');
+const OFFICE = { oid: '11111111-1111-4111-8111-111111111111', name: 'Secretaria Inventada' };
 const manifest = {
   fileName: 'SYNTHETIC OBSERVATIONS.xlsb',
   sha256: 'b'.repeat(64),
@@ -219,7 +220,7 @@ describe('observed granular facts and ecosystem names #817', () => {
     ).toEqual([]);
   });
   it('saves six-key names with CAS, idempotent replay, year isolation and transactional notifications', async () => {
-    const service = createAssessmentNamesServiceV1(database);
+    const service = createAssessmentNamesServiceV1(database, OFFICE);
     expect(await service.execute({ contractVersion: 1, operation: 'read', year: 2026 })).toEqual({
       contractVersion: 1,
       state: 'ready',
@@ -276,7 +277,7 @@ describe('observed granular facts and ecosystem names #817', () => {
     });
   });
   it('saves the Council limit and the previous Council rule of the year only when they change (BN-DEC-070)', async () => {
-    const service = createAssessmentNamesServiceV1(database);
+    const service = createAssessmentNamesServiceV1(database, OFFICE);
     const revision = async () =>
       (await pg.query('SELECT * FROM student_portal.academic_revision WHERE academic_year=2026'))
         .rows;
@@ -400,7 +401,7 @@ describe('observed granular facts and ecosystem names #817', () => {
     );
     try {
       await expect(
-        createAssessmentNamesServiceV1(database).execute({
+        createAssessmentNamesServiceV1(database, OFFICE).execute({
           contractVersion: 1,
           operation: 'save',
           year: 2026,

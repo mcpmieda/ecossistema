@@ -1,4 +1,5 @@
 import type {
+  ReleaseV1,
   SchoolClassV1,
   TeachersPanelChangeV1,
   TeachersPanelV1,
@@ -30,6 +31,7 @@ import {
   textOrNullV1,
   yesV1,
 } from './agenda-v1';
+import { recordClassChangesV1, type ActorV1 } from './class-changes-v1';
 import { portalYearV1 } from './portal-v1';
 import { offersOfGridV1 } from './school-grid-v1';
 import { saveSecondAssessmentV1 } from './second-assessment-v1';
@@ -267,7 +269,66 @@ const ASSISTANT = {
   monthLimit: 'gasto_por_mes',
 } as const;
 
-type ActorV1 = { readonly oid: string; readonly name: string };
+/** Opens a closed trimester again for the subject of a class, until a day, or closes it: null. */
+async function releaseV1(
+  tx: TxV1,
+  year: number,
+  {
+    classId,
+    subject,
+    term,
+    until,
+  }: Pick<ReleaseV1, 'classId' | 'subject' | 'term'> & { until: string | null },
+  actor: ActorV1,
+): Promise<void> {
+  const [offer] = await tx.query<Row>(OFFER, [year, Number(classId), subject]);
+  if (!offer) throw new TeachersPanelRefusalV1(409);
+  const at = [Number(offer.id), term];
+  const [was] = await tx.query<Row>(
+    `SELECT to_char(ate,'YYYY-MM-DD') AS until FROM gradebook.prazo_liberado WHERE oferta_id=$1 AND trimestre=$2`,
+    at,
+  );
+  if (until)
+    await must(
+      tx,
+      `INSERT INTO gradebook.prazo_liberado(oferta_id,trimestre,ate,por) VALUES($1,$2,$3::date,$4::uuid)
+      ON CONFLICT(oferta_id,trimestre) DO UPDATE SET ate=EXCLUDED.ate,por=EXCLUDED.por`,
+      [...at, until, actor.oid],
+    );
+  else
+    await must(tx, 'DELETE FROM gradebook.prazo_liberado WHERE oferta_id=$1 AND trimestre=$2', at);
+  await recordClassChangesV1(tx, actor, [
+    {
+      ...{ classId: Number(classId), offerId: Number(offer.id), term, kind: 'prazo' },
+      before: was ? { ate: String(was.until) } : null,
+      after: until ? { ate: until } : null,
+    },
+  ]);
+}
+async function moveRoomV1(
+  tx: TxV1,
+  year: number,
+  { classId, room }: Extract<TeachersPanelChangeV1, { operation: 'room' }>,
+  actor: ActorV1,
+): Promise<void> {
+  const [was] = await tx.query<Row>('SELECT sala FROM gradebook.turma WHERE ano=$1 AND id=$2', [
+    year,
+    Number(classId),
+  ]);
+  await must(tx, 'UPDATE gradebook.turma SET sala=$3::smallint WHERE ano=$1 AND id=$2', [
+    year,
+    Number(classId),
+    room,
+  ]);
+  await recordClassChangesV1(tx, actor, [
+    {
+      ...{ classId: Number(classId), kind: 'sala' },
+      before: was?.sala == null ? null : { sala: Number(was.sala) },
+      after: room === null ? null : { sala: room },
+    },
+  ]);
+}
+
 async function applyV1(
   tx: TxV1,
   year: number,
@@ -297,28 +358,15 @@ async function applyV1(
         [change.code, change.oid],
       );
     case 'room':
-      return must(tx, 'UPDATE gradebook.turma SET sala=$3::smallint WHERE ano=$1 AND id=$2', [
-        year,
-        Number(change.classId),
-        change.room,
-      ]);
+      return moveRoomV1(tx, year, change, actor);
     case 'source':
       return changeSourceV1(tx, year, change.source === 'portal');
     case 'term':
       return changeTermV1(tx, year, change);
     case 'release':
-      return must(
-        tx,
-        `INSERT INTO gradebook.prazo_liberado(oferta_id,trimestre,ate,por) SELECT id,$4::smallint,$5::date,$6::uuid FROM (${OFFER}) o
-        ON CONFLICT(oferta_id,trimestre) DO UPDATE SET ate=EXCLUDED.ate,por=EXCLUDED.por`,
-        [year, Number(change.classId), change.subject, change.term, change.until, actor.oid],
-      );
+      return releaseV1(tx, year, change, actor);
     case 'unrelease':
-      return must(
-        tx,
-        `DELETE FROM gradebook.prazo_liberado WHERE trimestre=$4 AND oferta_id IN (${OFFER})`,
-        [year, Number(change.classId), change.subject, change.term],
-      );
+      return releaseV1(tx, year, { ...change, until: null }, actor);
     case 'second-assessment':
       if (
         !(await yearV1(tx, year)).fromPortal ||

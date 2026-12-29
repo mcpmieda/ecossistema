@@ -3,6 +3,7 @@ import {
   ArrowRightLeft,
   CircleAlert,
   CircleDashed,
+  History,
   ListChecks,
   ListOrdered,
   Pencil,
@@ -285,6 +286,7 @@ export function Sheet({
   onStudent,
   onMark,
   onUndo,
+  onHistory,
   onOneByOne,
   onPart,
   onSettle,
@@ -303,6 +305,8 @@ export function Sheet({
   onStudent: (id: string) => void;
   onMark: (part: string) => void;
   onUndo?: () => void;
+  /** Who changed what in the class. */
+  onHistory: () => void;
   /** On a phone, one student at a time. */
   onOneByOne: () => void;
   /** Opens what is the teacher's to change in a column or, without one, a new activity. */
@@ -400,6 +404,16 @@ export function Sheet({
             {phone ? null : 'Desfazer'}
           </Button>
         ) : null}
+        <Button
+          size="sm"
+          variant="secondary"
+          isIconOnly={phone}
+          aria-label="Histórico da turma"
+          onPress={onHistory}
+        >
+          <History size={14} aria-hidden="true" />
+          {phone ? null : 'Histórico'}
+        </Button>
         {locked ? null : (
           <Button
             size="sm"

@@ -25,8 +25,9 @@ import { OTHER_POINTS_V1, POINTS_V1 } from '../../support/year-points-v1';
 /** 2026 has its grades in workbooks; those of 2027 are typed in the site. */
 let school: PGlite;
 let student: string;
+const OFFICE = { oid: '11111111-1111-4111-8111-111111111111', name: 'Secretaria Inventada' };
 const settings = (input: object) =>
-  createAssessmentNamesServiceV1(gradebookDatabaseV1(school)).execute({
+  createAssessmentNamesServiceV1(gradebookDatabaseV1(school), OFFICE).execute({
     contractVersion: 1,
     ...input,
   });
@@ -122,24 +123,33 @@ describe('the points of a school year', () => {
     expect(await read(2026)).toMatchObject({ points: POINTS_V1 });
   });
 
+  const made = async () =>
+    (
+      await school.query<{ part: string }>(
+        `SELECT trimestre||'.'||slot||' '||COALESCE(descricao,'-')||' '||COALESCE(maximo::text,'-') AS part
+        FROM gradebook.instrumento WHERE oferta_id=2027 AND slot>10 ORDER BY trimestre,slot`,
+      )
+    ).rows.map(({ part }) => part);
+  const inHistory = async (kind: string) =>
+    (
+      await school.query<{ line: string }>(
+        `SELECT trimestre||': '||COALESCE(antes::text,'-')||' > '||COALESCE(depois::text,'-')||' '||nome AS line
+        FROM gradebook.turma_mudanca WHERE oferta_id=2027 AND tipo=$1 ORDER BY em,trimestre,id`,
+        [kind],
+      )
+    ).rows.map(({ line }) => line);
   it('leaves the activities ready in their places, in the subjects that already exist too', async () => {
     const activities = [
       { term: 1, position: 1, name: null, maximumMilli: 3_000 },
       { term: 1, position: 2, name: 'CADERNO', maximumMilli: null },
       { term: 3, position: 1, name: 'PROJETO', maximumMilli: 22_000 },
     ];
-    const made = async () =>
-      (
-        await school.query<{ part: string }>(
-          `SELECT trimestre||'.'||slot||' '||COALESCE(descricao,'-')||' '||COALESCE(maximo::text,'-') AS part
-          FROM gradebook.instrumento WHERE oferta_id=2027 AND slot>10 ORDER BY trimestre,slot`,
-        )
-      ).rows.map(({ part }) => part);
     expect(await save(POINTS_V1, activities)).toMatchObject({ state: 'ready', activities });
     expect(await read()).toMatchObject({ activities });
     expect(await made()).toEqual(['1.11 - 3000', '1.12 CADERNO -', '3.11 PROJETO 22000']);
     // What the teacher gave a value and what already has a grade stay; the rest follows the school.
-    await school.exec(`UPDATE gradebook.instrumento SET maximo=5000 WHERE oferta_id=2027 AND slot=12;
+    await school.exec(`UPDATE gradebook.instrumento SET maximo=5000,inicio='2027-03-01',fim='2027-03-01'
+        WHERE oferta_id=2027 AND slot=12;
       INSERT INTO gradebook.nota(instrumento_id,aluno_id,valor)
         SELECT id,20270001,1000 FROM gradebook.instrumento WHERE oferta_id=2027 AND trimestre=1 AND slot=11;`);
     const next = [
@@ -172,6 +182,53 @@ describe('the points of a school year', () => {
     expect(await save(POINTS_V1, activities.slice(0, 1))).toMatchObject({ state: 'ready' });
     expect(await revisions()).toBe(before + 1);
     await school.exec('DELETE FROM gradebook.instrumento WHERE oferta_id=2027 AND slot>10');
+  });
+
+  it('changes a ready activity where it is, and does not bring back what a teacher took away', async () => {
+    const ready = (name: string, maximumMilli: number) => [
+      { term: 1, position: 1, name, maximumMilli },
+      { term: 1, position: 2, name: 'JORNAL', maximumMilli: 2_000 },
+    ];
+    await save(POINTS_V1, []);
+    await school.exec('DELETE FROM gradebook.turma_mudanca');
+    await save(POINTS_V1, ready('CADERNO', 5_000));
+    await school.exec(
+      'DELETE FROM gradebook.instrumento WHERE oferta_id=2027 AND trimestre=1 AND slot=12',
+    );
+    await save(POINTS_V1, ready('CADERNOS', 6_000));
+    expect(await made()).toEqual(['1.11 CADERNOS 6000']);
+    // Each class has it in its history, and who did it.
+    const kept = (nome: string, valor: number) =>
+      `{"fim": null, "nome": "${nome}", "valor": ${valor}, "inicio": null}`;
+    expect(await inHistory('atividade')).toEqual([
+      `1: - > ${kept('CADERNO', 5000)} Secretaria Inventada`,
+      `1: - > ${kept('JORNAL', 2000)} Secretaria Inventada`,
+      `1: ${kept('CADERNO', 5000)} > ${kept('CADERNOS', 6000)} Secretaria Inventada`,
+    ]);
+    await save(POINTS_V1, []);
+  });
+
+  it('takes less points and less activities, or more of both, in one saving', async () => {
+    const all = (maximumMilli: number) => [{ term: 1, position: 1, name: 'CADERNO', maximumMilli }];
+    const less = firstTerm({ qualitativeMilli: 10_000 });
+    expect(await save(POINTS_V1, all(16_500))).toMatchObject({ state: 'ready' });
+    expect(await save(less, all(10_000))).toMatchObject({ state: 'ready' });
+    expect(await made()).toEqual(['1.11 CADERNO 10000']);
+    expect(await save(POINTS_V1, all(16_500))).toMatchObject({ state: 'ready' });
+    expect(await made()).toEqual(['1.11 CADERNO 16500']);
+    // A teacher made one of their own: there it does not grow over what the trimester has, and no
+    // school is stopped by one class.
+    await save(POINTS_V1, all(5_000));
+    await school.exec(`INSERT INTO gradebook.instrumento(oferta_id,trimestre,slot,maximo,descricao,inicio,fim)
+      VALUES (2027,1,15,10000,'DO PROFESSOR','2027-03-01','2027-03-01')`);
+    expect(await save(POINTS_V1, all(9_000))).toMatchObject({ state: 'ready' });
+    expect(await made()).toEqual(['1.11 CADERNO 5000', '1.15 DO PROFESSOR 10000']);
+    expect(await save(less, [])).toMatchObject({ state: 'ready' });
+    expect(await made()).toEqual(['1.15 DO PROFESSOR 10000']);
+    const lesser = firstTerm({ qualitativeMilli: 9_000 });
+    expect(await save(lesser, [])).toMatchObject({ state: 'conflict', term: 1 });
+    await school.exec('DELETE FROM gradebook.instrumento WHERE oferta_id=2027 AND slot>10');
+    await save(POINTS_V1, []);
   });
 
   it('leaves what each assessment is worth to the teachers, and takes it back', async () => {
@@ -207,8 +264,8 @@ describe('the points of a school year', () => {
   });
 
   it('never leaves what is already launched above what it would be worth', async () => {
-    await school.exec(`INSERT INTO gradebook.instrumento(oferta_id,trimestre,slot,maximo,descricao)
-      VALUES (2027,1,11,9000,'CADERNO'),(2027,2,11,16000,'PROJETO')`);
+    await school.exec(`INSERT INTO gradebook.instrumento(oferta_id,trimestre,slot,maximo,descricao,inicio,fim)
+      VALUES (2027,1,11,9000,'CADERNO','2027-03-01','2027-03-01'),(2027,2,11,16000,'PROJETO','2027-06-01','2027-06-01')`);
     await grade(8_000, 4_000, 9_000);
     expect(await read()).toMatchObject({ graded: true });
     const conflict = (term: number) => ({ contractVersion: 1, state: 'conflict', term });
@@ -242,7 +299,14 @@ describe('the points of a school year', () => {
 
   it('takes the new points to the assessments, once', async () => {
     const before = await revisions();
+    await school.exec('DELETE FROM gradebook.turma_mudanca');
     expect(await save(OTHER_POINTS_V1)).toMatchObject({ state: 'ready', points: OTHER_POINTS_V1 });
+    const worth = (first: number, second: number) => `{"segunda": ${second}, "primeira": ${first}}`;
+    expect(await inHistory('avaliacoes')).toEqual([
+      `1: ${worth(8500, 5000)} > ${worth(20000, 10000)} Secretaria Inventada`,
+      `2: ${worth(8500, 5000)} > ${worth(20000, 10000)} Secretaria Inventada`,
+      `3: ${worth(13000, 5000)} > ${worth(30000, 10000)} Secretaria Inventada`,
+    ]);
     expect(await maxima()).toBe(
       '1.1=20000 1.2=10000 1.3=- 2.1=20000 2.2=10000 2.3=- 3.1=30000 3.2=10000 3.3=-',
     );

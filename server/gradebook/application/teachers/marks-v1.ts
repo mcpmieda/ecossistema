@@ -84,8 +84,8 @@ export async function writeMarksV1(
     after: writtenOf(after),
   }));
   await tx.executeNative(
-    `INSERT INTO gradebook.nota_mudanca(oferta_id,aluno_id,trimestre,slot,descricao,antes,depois,por,nome)
-    SELECT i.oferta_id,x.student,i.trimestre,i.slot,i.descricao,x.before,x.after,$1::uuid,$2
+    `INSERT INTO gradebook.nota_mudanca(oferta_id,aluno_id,trimestre,slot,instrumento_id,descricao,antes,depois,por,nome)
+    SELECT i.oferta_id,x.student,i.trimestre,i.slot,i.id,i.descricao,x.before,x.after,$1::uuid,$2
     FROM jsonb_to_recordset($3::text::jsonb) AS x(part integer,student integer,before text,after text)
     JOIN gradebook.instrumento i ON i.id=x.part`,
     [person.oid, person.name, JSON.stringify(history)],

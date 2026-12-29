@@ -19,7 +19,7 @@ import {
   type Part,
   type Student,
 } from '../school';
-import { readAbsences, readRecoveries, REFUSALS, saveChange } from '../server';
+import { readAbsences, readHistory, readRecoveries, REFUSALS, saveChange } from '../server';
 import { withMark } from './assistant';
 import { newsOf } from './changes';
 import { deviceStore } from './device';
@@ -265,6 +265,17 @@ export function useGrades(onTell: Tell) {
           : 'Sem conexão: há nota que ainda não foi gravada, e este navegador não consegue guardá-la. Espere a conexão voltar antes de sair.',
       );
       return false;
+    },
+    /** What was changed in a class, with what waited already there. */
+    askHistory: async (group: string) => {
+      await keeper.finish();
+      const found = await readHistory(group);
+      return (
+        found &&
+        found.map((change) =>
+          'name' in change ? { ...change, name: personName(change.name) } : change,
+        )
+      );
     },
     recoveries: state.recoveries,
     askRecoveries: async (group: string) => showRecoveries(group, await readRecoveries(group)),

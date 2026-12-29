@@ -3,7 +3,11 @@
 -- stage 5).
 -- - `nota_mudanca`: who changed each grade, when, and what it was: null for a blank one, 'NF' for "Não
 --   fez", or the thousandths. `slot` 0 is a trimester's final recovery ('NC': the student missed it).
---   What a workbook changed keeps no such line (BN-DEC-039).
+--   `instrumento_id` tells apart two activities that had the same slot one after the other, also once
+--   they are gone. What a workbook changed keeps no such line (BN-DEC-039).
+-- - `turma_mudanca`: what else somebody changed in a class, and who: an activity, what the assessments
+--   are worth, a trimester open again, a student who left the list, who sits where or the room. Without
+--   a subject it is of the whole class; null is what did not exist before, or was taken away.
 -- - `entrada_turma`: who came into a class with the lessons already going, when, and from which one
 --   (null: from outside the school). Without a line, the student is there since the beginning.
 -- - `nota_trazida_v1`: in a year of the portal, what a student brings from the classes they left, by
@@ -30,6 +34,7 @@ CREATE TABLE gradebook.nota_mudanca (
   aluno_id integer NOT NULL REFERENCES gradebook.aluno(id) ON DELETE CASCADE,
   trimestre smallint NOT NULL CHECK (trimestre BETWEEN 1 AND 3),
   slot smallint NOT NULL CHECK (slot BETWEEN 0 AND 20),
+  instrumento_id integer CHECK ((instrumento_id IS NULL) = (slot = 0)),
   descricao text,
   antes text CHECK (antes ~ '^([0-9]{1,7}|NF|NC)$'),
   depois text CHECK (depois ~ '^([0-9]{1,7}|NF|NC)$'),
@@ -40,6 +45,23 @@ CREATE TABLE gradebook.nota_mudanca (
 );
 CREATE INDEX nota_mudanca_oferta_idx ON gradebook.nota_mudanca (oferta_id, id);
 CREATE INDEX nota_mudanca_aluno_idx ON gradebook.nota_mudanca (aluno_id, em);
+CREATE TABLE gradebook.turma_mudanca (
+  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  turma_id integer NOT NULL REFERENCES gradebook.turma(id) ON DELETE CASCADE,
+  oferta_id integer REFERENCES gradebook.oferta(id) ON DELETE CASCADE,
+  trimestre smallint CHECK (trimestre BETWEEN 1 AND 4),
+  tipo text NOT NULL CHECK (tipo IN ('atividade', 'avaliacoes', 'prazo', 'saida', 'mapa', 'sala')),
+  aluno_id integer REFERENCES gradebook.aluno(id) ON DELETE CASCADE,
+  antes jsonb,
+  depois jsonb,
+  por uuid NOT NULL,
+  nome text NOT NULL CHECK (btrim(nome) <> ''),
+  em timestamptz NOT NULL DEFAULT now(),
+  CHECK (antes IS DISTINCT FROM depois)
+);
+CREATE INDEX turma_mudanca_turma_idx ON gradebook.turma_mudanca (turma_id, id);
+CREATE INDEX turma_mudanca_oferta_idx ON gradebook.turma_mudanca (oferta_id);
+CREATE INDEX turma_mudanca_aluno_idx ON gradebook.turma_mudanca (aluno_id) WHERE aluno_id IS NOT NULL;
 CREATE TABLE gradebook.entrada_turma (
   aluno_id integer NOT NULL REFERENCES gradebook.aluno(id) ON DELETE CASCADE,
   turma_id integer NOT NULL REFERENCES gradebook.turma(id) ON DELETE CASCADE,
@@ -88,7 +110,7 @@ ALTER TABLE gradebook.professor_conta
 DO $$
 DECLARE t text;
 BEGIN
-  FOREACH t IN ARRAY ARRAY['nota_mudanca', 'entrada_turma', 'mudanca_encerrada', 'mapa_sala'] LOOP
+  FOREACH t IN ARRAY ARRAY['nota_mudanca', 'turma_mudanca', 'entrada_turma', 'mudanca_encerrada', 'mapa_sala'] LOOP
     EXECUTE format('ALTER TABLE gradebook.%I ENABLE ROW LEVEL SECURITY', t);
     EXECUTE format('CREATE POLICY gradebook_app_backend_v1 ON gradebook.%I FOR ALL TO gradebook_app USING (true) WITH CHECK (true)', t);
     EXECUTE format('REVOKE ALL ON gradebook.%I FROM PUBLIC', t);
@@ -96,8 +118,8 @@ BEGIN
 END
 $$;
 -- Nobody rewrites what was changed.
-GRANT SELECT, INSERT, DELETE ON gradebook.nota_mudanca TO gradebook_app;
-GRANT USAGE, SELECT ON SEQUENCE gradebook.nota_mudanca_id_seq TO gradebook_app;
+GRANT SELECT, INSERT, DELETE ON gradebook.nota_mudanca, gradebook.turma_mudanca TO gradebook_app;
+GRANT USAGE, SELECT ON SEQUENCE gradebook.nota_mudanca_id_seq, gradebook.turma_mudanca_id_seq TO gradebook_app;
 GRANT SELECT, INSERT, UPDATE, DELETE ON gradebook.entrada_turma, gradebook.mudanca_encerrada, gradebook.mapa_sala
   TO gradebook_app;
 REVOKE ALL ON gradebook.nota_trazida_v1 FROM PUBLIC;

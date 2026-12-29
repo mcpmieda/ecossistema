@@ -24,6 +24,7 @@ import {
 } from '../school';
 import { Face } from '../ui';
 import { movedLine, stoppedLine } from './changes';
+import { VersionsButton } from './history';
 import {
   averageShare,
   byShare,
@@ -225,6 +226,7 @@ export function StudentPanel({
   students,
   term,
   onSetMark,
+  onVersions,
   onStudent,
   onClose,
 }: Readonly<{
@@ -233,6 +235,8 @@ export function StudentPanel({
   students: Student[];
   term: ClassTerm;
   onSetMark: SetMark;
+  /** What a grade was before, and who changed it. */
+  onVersions: (student: Student, part: Part) => void;
   onStudent: (id: string) => void;
   onClose?: () => void;
 }>) {
@@ -282,19 +286,20 @@ export function StudentPanel({
       </DeskStatsV1>
       <DeskGroupV1 label="Notas">
         <ul className="tr-marks">
-          {[...term.parts, ...(term.parallel ? [term.parallel] : [])].map(({ id, name, max }) => (
-            <li key={id} data-mark-column="ficha">
+          {[...term.parts, ...(term.parallel ? [term.parallel] : [])].map((part) => (
+            <li key={part.id} data-mark-column="ficha">
               <span>
-                {name}
-                <small>{max === null ? 'sem valor' : `vale ${pointsText(max)}`}</small>
+                {part.name}
+                <small>{part.max === null ? 'sem valor' : `vale ${pointsText(part.max)}`}</small>
               </span>
+              <VersionsButton name={part.name} onPress={() => onVersions(student, part)} />
               <MarkField
                 key={student.id}
                 student={student}
-                mark={markOf(student, id)}
-                max={max}
+                mark={markOf(student, part.id)}
+                max={part.max}
                 locked={locked}
-                onMark={(who, value) => onSetMark(who, id, value)}
+                onMark={(who, value) => onSetMark(who, part.id, value)}
               />
             </li>
           ))}

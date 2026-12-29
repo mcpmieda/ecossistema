@@ -1,5 +1,6 @@
 import {
   TEACHERS_PORTAL_PATH_V1,
+  type ClassHistoryV1,
   type ClassRecoveriesV1,
   type PortalRefusalV1,
   type TeachersAbsencesV1,
@@ -41,6 +42,9 @@ export async function readRecoveries(id: string): Promise<ClassRecoveriesV1 | nu
   const found = await read<ClassRecoveriesV1>(address({ recuperacao: id })).catch(() => null);
   return moves === before || !found ? found : readRecoveries(id);
 }
+/** What was changed in a class, by whom and when; null when it could not be read. */
+export const readHistory = (id: string) =>
+  read<ClassHistoryV1>(address({ historico: id })).catch(() => null);
 /** The school as it is now, read again; nothing when it could not be, or when something was sent
  * meanwhile: what came may be from before it. */
 export async function readAgain(): Promise<TeachersPortalV1 | null> {

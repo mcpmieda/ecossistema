@@ -23,11 +23,6 @@
     42px
   );
   --text: clamp(12.5px, var(--line) * 0.39, 15px);
-  /* The colours of a grade in the Banco de Notas. */
-  --passing: color-mix(in oklab, oklch(0.6204 0.195 253.83) 78%, #18181b);
-  --passing-soft: color-mix(in oklab, oklch(0.6204 0.195 253.83) 14%, transparent);
-  --below: color-mix(in oklab, oklch(0.6532 0.2328 25.74) 82%, #18181b);
-  --below-soft: color-mix(in oklab, oklch(0.6532 0.2328 25.74) 15%, transparent);
 
   min-width: 0;
   padding: 8px 12px 10px;

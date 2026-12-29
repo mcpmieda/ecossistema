@@ -41,6 +41,7 @@
     .tp-notices,
     .tr-drawer,
     .tw-drawer,
+    .tl,
     .ac {
       zoom: var(--zoom);
     }
@@ -56,6 +57,11 @@
   --mist: #f4f5f9;
   --live: #b0232a;
   --good: #0f7a4d;
+  /* The colours of a grade in the Banco de Notas. */
+  --passing: color-mix(in oklab, oklch(0.6204 0.195 253.83) 78%, #18181b);
+  --passing-soft: color-mix(in oklab, oklch(0.6204 0.195 253.83) 14%, transparent);
+  --below: color-mix(in oklab, oklch(0.6532 0.2328 25.74) 82%, #18181b);
+  --below-soft: color-mix(in oklab, oklch(0.6532 0.2328 25.74) 15%, transparent);
   --lift: 0 1px 2px rgb(23 25 63 / 0.05), 0 10px 28px -14px rgb(23 25 63 / 0.2);
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
 

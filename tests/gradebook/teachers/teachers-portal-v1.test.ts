@@ -4,6 +4,8 @@ import { changeTeachersPortalV1 } from '../../../server/gradebook/application/te
 import { readRecoveriesV1 } from '../../../server/gradebook/application/teachers/recoveries-v1';
 import { teachesAllV1 } from '../../../server/gradebook/application/teachers/own-students-v1';
 import { readMarkHistoryV1 } from '../../../server/gradebook/application/teachers/mark-history-v1';
+import { readClassHistoryV1 } from '../../../server/gradebook/application/teachers/class-history-v1';
+import { changeTeachersPanelV1 } from '../../../server/gradebook/application/teachers/teachers-panel-v1';
 import { teachersPortalChangeSchemaV1 } from '../../../server/gradebook/application/teachers/portal-request-v1';
 import {
   readTeachersPortalV1,
@@ -183,6 +185,96 @@ describe('who comes in', () => {
     expect(portal.points).toEqual(POINTS_V1);
     expect(portal.terms.map(({ state }) => state)).toEqual(['open', 'ahead', 'ahead']);
     expect(portal.lessons).toEqual([{ weekday: 1, shift: 'M', lesson: 1, id: subject!.id }]);
+  });
+});
+
+describe('the history of a class', () => {
+  const history = async (person = teacher(HELENA)) => {
+    const { id } = await portuguese();
+    return readClassHistoryV1(database(), person, id);
+  };
+  const by = (name: string, as: string) => ({ by: { name, as }, at: expect.stringMatching(/Z$/u) });
+  const helena = by('Helena Duarte', 'self');
+  const office = by('Secretaria Inventada', 'office');
+
+  it('has every version of a grade, and who was signed in', async () => {
+    await type(ANA, null, 7);
+    await type(ANA, 7, 6.5, { ...OFFICE, as: HELENA.id });
+    await type(ANA, 6.5, 'NF');
+    await type(ANA, 'NF', null);
+    const { part } = await portuguese();
+    const line = {
+      ...{ kind: 'mark', term: 1, student: ANA, name: expect.any(String) },
+      ...{ part: part('primeira').id, partName: 'Avaliação 1' },
+    };
+    expect(await history()).toMatchObject([
+      { ...line, ...helena, before: 'NF', after: null },
+      { ...line, ...helena, before: 6.5, after: 'NF' },
+      { ...line, ...office, before: 7, after: 6.5 },
+      { ...line, ...helena, before: null, after: 7 },
+    ]);
+    // The office sees the same, by their names.
+    expect((await history({ ...OFFICE, as: HELENA.id })).map((item) => item.by)).toEqual([
+      { name: 'Helena Duarte', as: 'teacher' },
+      { name: 'Helena Duarte', as: 'teacher' },
+      { name: 'Secretaria Inventada', as: 'self' },
+      { name: 'Helena Duarte', as: 'teacher' },
+    ]);
+  });
+  it('has what changed in the class besides the grades', async () => {
+    const { id, part } = await portuguese();
+    const day = `${YEAR}-04-16`;
+    const was = { name: 'Caderno', max: 5, from: day, to: day };
+    await create();
+    const activity = (await portuguese()).part('atividade');
+    await create({ name: 'Cadernos', max: 4 }).then(() => undefined);
+    await change({
+      ...{ operation: 'activity', id, also: [], part: activity.id, term: 1 },
+      ...{ name: 'Caderno', max: 6, from: day, to: null },
+    });
+    // The same once more changes nothing, and is not in the history.
+    await change({
+      ...{ operation: 'activity', id, also: [], part: activity.id, term: 1 },
+      ...{ name: 'Caderno', max: 6, from: day, to: null },
+    });
+    await change({ operation: 'drop-activity', id, part: activity.id });
+    await change({ operation: 'seats', id, seats: [ANA, null, BIA] });
+    await change({ operation: 'seats', id, seats: [ANA, null, BIA] });
+    const panel = (what: Parameters<typeof changeTeachersPanelV1>[2]) =>
+      changeTeachersPanelV1(database(), YEAR, what, OFFICE);
+    const release = { classId: String(YEAR), subject: 'PORTUGUÊS', term: 1 } as const;
+    await panel({ operation: 'release', ...release, until: `${YEAR}-05-20` });
+    await panel({ operation: 'unrelease', ...release });
+    await panel({ operation: 'room', classId: String(YEAR), room: 6 });
+    expect(await history()).toMatchObject([
+      { ...office, kind: 'room', term: null, before: null, after: 6 },
+      { ...office, kind: 'release', term: 1, before: `${YEAR}-05-20`, after: null },
+      { ...office, kind: 'release', term: 1, before: null, after: `${YEAR}-05-20` },
+      { ...helena, kind: 'seats', term: null },
+      { ...helena, kind: 'activity', term: 1, before: { ...was, max: 6 }, after: null },
+      { ...helena, kind: 'activity', term: 1, before: was, after: { ...was, max: 6 } },
+      { ...helena, kind: 'activity', before: null, after: { ...was, name: 'Cadernos', max: 4 } },
+      { ...helena, kind: 'activity', before: null, after: was },
+    ]);
+    // What is of the whole class is in every subject of it; what is of a subject, only there.
+    const [mathematics] = (await read(teacher(MARCOS))).classes;
+    const theirs = await readClassHistoryV1(database(), teacher(MARCOS), mathematics!.id);
+    expect(theirs.map(({ kind }) => kind)).toEqual(['room', 'seats']);
+    expect(part('primeira').id).toBeTruthy();
+  });
+  it('has what the teacher says the assessments are worth', async () => {
+    await school.exec('UPDATE gradebook.ano_letivo SET avaliacoes_da_escola=false');
+    const { id } = await portuguese();
+    await change({ operation: 'assessments', id, also: [], term: 1, first: 9 });
+    expect(await history()).toMatchObject([
+      {
+        ...{ ...helena, kind: 'assessments', term: 1 },
+        ...{ before: { first: 8.5, second: 5 }, after: { first: 9, second: 4.5 } },
+      },
+    ]);
+  });
+  it('is of nobody else', async () => {
+    await expect(history(teacher(MARCOS))).rejects.toThrow('not-yours');
   });
 });
 

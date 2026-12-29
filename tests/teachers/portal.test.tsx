@@ -4,6 +4,7 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ComponentType } from 'react';
 import type {
+  ClassHistoryV1,
   TeachersPortalAnswerV1,
   TeachersPortalChangeV1,
 } from '../../shared/teachers/portal-v1';
@@ -37,11 +38,37 @@ const answer = vi.fn((change: TeachersPortalChangeV1): TeachersPortalAnswerV1 =>
   change.operation === 'book' ? { state: 'saved', booking: 'nova' } : { state: 'saved' },
 );
 const absences = { 1: { 1005: 6 } };
+/** What was changed in the 6A, from the newest. */
+const HISTORY = ((): ClassHistoryV1 => {
+  const helena = { name: 'Helena Duarte', as: 'self' as const };
+  const office = { name: 'Secretaria Inventada', as: 'office' as const };
+  const breno = { kind: 'mark', term: 1, student: '1026', name: 'BRENO FIGUEIRA LIMA' } as const;
+  const prova = { ...breno, part: '111', partName: 'Prova' };
+  const caderno = { name: 'Caderno', max: 5, from: '2027-03-01', to: '2027-03-05' };
+  return [
+    { id: 't2', at: '2027-03-10T12:30:00Z', by: helena, term: null, kind: 'seats' },
+    { id: 't1', at: '2027-03-10T12:29:00Z', by: helena, term: null, kind: 'seats' },
+    { ...prova, id: 'n3', at: '2027-03-10T12:20:00Z', by: office, before: 6, after: 7.5 },
+    { ...prova, id: 'n2', at: '2027-03-09T13:00:00Z', by: helena, before: null, after: 6 },
+    {
+      ...{ id: 't0', at: '2027-03-01T12:00:00Z', by: helena, term: 1, kind: 'activity' },
+      ...{ before: { ...caderno, max: 4 }, after: caderno },
+    },
+    {
+      ...{ ...breno, id: 'n1', at: '2027-03-01T11:00:00Z', by: helena },
+      ...{ part: '114', partName: 'Caderno', before: 3, after: 4 },
+    },
+    // Of another trimester.
+    { ...prova, id: 'n0', at: '2027-02-10T12:00:00Z', by: helena, term: 2, before: null, after: 1 },
+  ];
+})();
 globalThis.fetch = vi.fn(async (address: RequestInfo | URL, options?: RequestInit) => {
   const url = String(address);
   if (!url.includes('/teachers-portal')) return new Response(null, { status: 404 });
-  if (options?.method !== 'POST')
+  if (options?.method !== 'POST') {
+    if (url.includes('historico')) return Response.json(HISTORY);
     return Response.json(url.includes('faltas') ? absences : invented());
+  }
   const change = JSON.parse(String(options.body)) as TeachersPortalChangeV1;
   sent.push(change);
   return Response.json(answer(change));
@@ -347,7 +374,7 @@ describe('the grades', () => {
     await leave(LATE, PROVA);
     const told = await screen.findByRole('alert', {}, { timeout: 3000 });
     expect(told.textContent).toMatch(/1 nota que você digitou não entrou/u);
-    expect(told.textContent).toMatch(/6A · Breno Lima · Prova/u);
+    expect(told.textContent).toMatch(/6A · Breno Figueira Lima · Prova/u);
     expect(told.textContent).toMatch(/A secretaria \(Secretaria Inventada\) lançou 6,5/u);
     expect(field(LATE, PROVA).value).toBe('6,5');
     // Going back does not go over what somebody else typed.
@@ -394,6 +421,64 @@ describe('the grades', () => {
     open('notas');
     expect(levelOf(LATE, SIMULADO)).toBe('none');
     expect(screen.getByRole('row', { name: /Falta nota/u }).textContent).toContain('3');
+  });
+});
+
+describe('who changed what', () => {
+  const lines = () =>
+    [...document.querySelectorAll('.tl-list li')].map((line) =>
+      [...line.querySelectorAll('strong, p > span, small, s, b')]
+        .map((piece) => piece.textContent)
+        .join(' | '),
+    );
+  const press = (name: string | RegExp) =>
+    act(async () => void fireEvent.click(screen.getByRole('button', { name })));
+
+  it('has everything of the class in the trimester, by day, and who was signed in', async () => {
+    open('notas');
+    await press('Histórico da turma');
+    await screen.findByText('Histórico do 6A');
+    await vi.waitFor(() =>
+      expect(lines()).toEqual([
+        expect.stringMatching(/^Mapa de Sala \| Mudou quem senta .* Helena Duarte$/u),
+        expect.stringMatching(
+          /^Breno Figueira Lima \| Prova, .* Secretaria \(Secretaria Inventada\) \| 6,0 \| 7,5$/u,
+        ),
+        expect.stringMatching(
+          /^Breno Figueira Lima \| Prova, .* Helena Duarte \| sem nota \| 6,0$/u,
+        ),
+        expect.stringMatching(/^Caderno \| Valor: 4,0 → 5,0\. \| .* Helena Duarte$/u),
+        expect.stringMatching(/^Breno Figueira Lima \| Caderno, .* \| 3,0 \| 4,0$/u),
+      ]),
+    );
+    expect([...document.querySelectorAll('.tl h3')].map((day) => day.textContent)).toEqual([
+      ...['Hoje', 'Ontem', '1 de março'],
+    ]);
+    // One line leads to every version of that grade alone.
+    await act(async () => void fireEvent.click(document.querySelectorAll('.tl-list button')[1]!));
+    expect(lines()).toHaveLength(2);
+    expect(lines()[0]).toMatch(
+      /^Secretaria \(Secretaria Inventada\) \| Hoje, .*Agora \| 6,0 \| 7,5$/u,
+    );
+    expect(lines()[1]).toMatch(/^Helena Duarte \| Ontem, .* \| sem nota \| 6,0$/u);
+    await press('Ver a turma toda');
+    expect(lines()).toHaveLength(5);
+  });
+  it('opens the versions of a grade from the student’s own page', async () => {
+    open('notas');
+    fireEvent.click(
+      field('Breno Figueira Lima', CADERNO).closest('tr')!.querySelector('th button')!,
+    );
+    await press('Versões da nota de Caderno');
+    await vi.waitFor(() => expect(lines()).toHaveLength(1));
+    expect(lines()[0]).toMatch(/3,0 \| 4,0$/u);
+  });
+  it('sends what was just typed before it is read', async () => {
+    open('notas');
+    fireEvent.change(field('Breno Figueira Lima', PROVA), { target: { value: '7' } });
+    await press('Histórico da turma');
+    await vi.waitFor(() => expect(lines()).toHaveLength(5));
+    expect(sent).toHaveLength(1);
   });
 });
 

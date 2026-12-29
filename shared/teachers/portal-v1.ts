@@ -1,6 +1,15 @@
 import type { YearPointsV1 } from '../gradebook-contracts/settings/year-points-v1';
 import type { SchoolBellsDaysV1 } from '../student-portal-contracts/school-bells-v1';
-import type { BookingV1, NoticeV1, ReleaseV1, ResourceV1, ShiftV1, TermIdV1 } from './panel-v1';
+import type {
+  BookingV1,
+  NoticeV1,
+  PeriodIdV1,
+  ReleaseV1,
+  ResourceV1,
+  ShiftV1,
+  TermIdV1,
+  WrittenMarkV1,
+} from './panel-v1';
 
 /** What the teachers' portal shows and saves: the classes of one teacher and what is typed in them. */
 export const TEACHERS_PORTAL_PATH_V1 = '/api/gradebook/teachers-portal';
@@ -140,6 +149,47 @@ export type TeachersPortalV1 = {
   reminders: readonly ReminderV1[];
   assistant: { on: boolean; grades: boolean; bookings: boolean; voice: boolean };
 };
+
+/** Who changed something: the name in the account they were in, and as what. */
+export type ChangedByV1 = { name: string; as: 'self' | 'teacher' | 'office' };
+/** An activity as it was before or after a change. */
+export type ActivityWasV1 = {
+  name: string | null;
+  max: number | null;
+  from: string | null;
+  to: string | null;
+};
+type AssessmentsWereV1 = { first: number | null; second: number | null };
+/** What somebody changed in a class, and when (ISO). Before is null for what did not exist, and after for
+ * what was taken away. */
+export type ClassChangeV1 = {
+  id: string;
+  at: string;
+  by: ChangedByV1;
+  /** The trimester or, 4, the final recovery it is of; null for what is of the whole class. */
+  term: PeriodIdV1 | null;
+} & (
+  | {
+      kind: 'mark';
+      student: string;
+      name: string;
+      /** What it is the grade of, also once it is gone; null for the final recovery of the trimester. */
+      part: string | null;
+      partName: string;
+      before: WrittenMarkV1;
+      after: WrittenMarkV1;
+    }
+  | { kind: 'activity'; before: ActivityWasV1 | null; after: ActivityWasV1 | null }
+  | { kind: 'assessments'; before: AssessmentsWereV1; after: AssessmentsWereV1 }
+  /** Until when the trimester is open again. */
+  | { kind: 'release'; before: string | null; after: string | null }
+  /** A student who went to another class has no more grade to be typed here. */
+  | { kind: 'settled'; name: string }
+  | { kind: 'seats' }
+  | { kind: 'room'; before: number | null; after: number | null }
+);
+/** Of one class of the teacher in the subject, from the newest (`?historico=<id>`). */
+export type ClassHistoryV1 = readonly ClassChangeV1[];
 
 /** The absences of this month in the teacher's subject, by class (`PortalClassV1.id`) and by student. They
  * come after the rest (`?faltas=1`), and whoever is not here is not known yet. */

@@ -50,6 +50,7 @@ function Page() {
         saving={<Saving state={saving} />}
         onAsk={() => void askRecoveries(group.id)}
         onSet={(student, term, mark) => setRecovery(group.id, student, term, mark)}
+        onHistory={() => undefined}
       />
       <StuckGrades items={saving.stuck} nameOf={({ part }) => part} onDecide={decide} />
     </>

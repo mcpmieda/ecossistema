@@ -14,7 +14,8 @@ import type {
   GradebookPostgresTransactionV1,
 } from '../../persistence/postgres/postgres-database-v1';
 import { SCHOOL_TODAY_SQL_V1 } from '../school-year-v1';
-import { IN_CLASSROOM_SQL_V1, releasesV1, shiftOfV1 } from './agenda-v1';
+import { IN_CLASSROOM_SQL_V1, releasesV1, shiftOfV1, termOfV1, textOrNullV1 } from './agenda-v1';
+import { recordClassChangesV1 } from './class-changes-v1';
 import { compareMarksV1, writeMarksV1 } from './marks-v1';
 import { arrivalsV1, departuresV1 } from './moves-v1';
 import { refuse, RefusedV1, subjectV1, withAuthorsV1, type ScopeV1 } from './portal-scope-v1';
@@ -118,6 +119,13 @@ async function saveMarksV1(
     ...(stayed.length && { conflicts: await withAuthorsV1(tx, scope, rows, stayed) }),
   };
 }
+/** An activity as the history of the class keeps it. */
+const activityOf = (row: Row) => ({
+  nome: textOrNullV1(row.descricao),
+  valor: row.maximo === null ? null : Number(row.maximo),
+  ...{ inicio: textOrNullV1(row.inicio), fim: textOrNullV1(row.fim) },
+});
+const placeOf = ({ of }: ScopeV1) => ({ classId: of.classId, offerId: of.offerId });
 /** The activities have ten places in a trimester (`instrumento.slot`). */
 const ACTIVITY_SLOTS = [11, 12, 13, 14, 15, 16, 17, 18, 19, 20];
 /** Creates an activity of the teacher or changes one. Together they never go over what the
@@ -167,6 +175,12 @@ async function saveActivityV1(
       [scope.of.offerId, term, slot, name, milli, start, end],
     );
   }
+  await recordClassChangesV1(tx, scope.person, [
+    {
+      ...{ ...placeOf(scope), term, kind: 'atividade', before: own ? activityOf(own) : null },
+      after: { nome: name, valor: milli, inicio: start, fim: end },
+    },
+  ]);
 }
 /** What each of the two assessments is worth in the class, always as much as the school gives them
  * together, in a year it leaves that to the teachers. */
@@ -186,11 +200,21 @@ async function saveAssessmentsV1(
     [scope.of.offerId, term, milli, second],
   );
   if (above) refuse('over-maximum');
+  const were = await partsV1(tx, scope);
+  const worthOf = (slot: number) =>
+    Number(were.find((row) => row.trimestre === term && row.slot === slot)?.maximo ?? 0);
   await tx.executeNative(
     `UPDATE gradebook.instrumento SET maximo=CASE slot WHEN 1 THEN $3::integer ELSE $4::integer END
     WHERE oferta_id=$1 AND trimestre=$2 AND slot IN (1,2)`,
     [scope.of.offerId, term, milli, second],
   );
+  await recordClassChangesV1(tx, scope.person, [
+    {
+      ...{ ...placeOf(scope), term, kind: 'avaliacoes' },
+      before: { primeira: worthOf(1), segunda: worthOf(2) },
+      after: { primeira: milli, segunda: second },
+    },
+  ]);
 }
 async function dropActivityV1(
   tx: TxV1,
@@ -207,6 +231,12 @@ async function dropActivityV1(
     [Number(part)],
   );
   if (changes === 0) return refuse('has-grades');
+  await recordClassChangesV1(tx, scope.person, [
+    {
+      ...{ ...placeOf(scope), term: termOfV1(own.trimestre), kind: 'atividade' },
+      ...{ before: activityOf(own), after: null },
+    },
+  ]);
   return partsAfterV1(tx, [scope]);
 }
 /** The same thing in the class and in the teacher's others it was asked for too: in all of them, or in
@@ -246,17 +276,25 @@ async function partsAfterV1(tx: TxV1, scopes: readonly ScopeV1[]): Promise<Teach
 /** The teacher of the class a student left has nothing more to type for them. */
 async function settleV1(
   tx: TxV1,
-  { entry, person, about, of }: ScopeV1,
+  scope: ScopeV1,
   { student }: ChangeOf<'settle'>,
 ): Promise<TeachersPortalAnswerV1> {
+  const { entry, person, about, of } = scope;
   const left = (await departuresV1(tx, entry, about)).some(
     ({ row }) => Number(row.oferta_id) === of.offerId && String(row.id) === student,
   );
   if (!left) return refuse('not-yours');
-  await tx.executeNative(
+  const { changes } = await tx.executeNative(
     'INSERT INTO gradebook.mudanca_encerrada(oferta_id,aluno_id,por) VALUES($1,$2,$3::uuid) ON CONFLICT DO NOTHING',
     [of.offerId, Number(student), person.oid],
   );
+  if (changes)
+    await recordClassChangesV1(tx, person, [
+      {
+        ...{ ...placeOf(scope), student: Number(student), kind: 'saida', before: null },
+        after: { aluno: Number(student) },
+      },
+    ]);
   return { state: 'saved' };
 }
 
@@ -271,11 +309,21 @@ async function saveSeatsV1(
   const placed = seats.filter((id) => id !== null).map(Number);
   if (new Set(placed).size !== placed.length || placed.some((id) => !classroom.has(id)))
     return refuse('not-yours');
+  const [was] = await tx.query<Row>(
+    'SELECT lugares::text AS seats FROM gradebook.mapa_sala WHERE turma_id=$1',
+    [scope.of.classId],
+  );
   await tx.executeNative(
     `INSERT INTO gradebook.mapa_sala(turma_id,lugares,por) VALUES($1,$2::text::jsonb,$3::uuid)
     ON CONFLICT(turma_id) DO UPDATE SET lugares=EXCLUDED.lugares,por=EXCLUDED.por,em=now()`,
     [scope.of.classId, JSON.stringify(seats), scope.person.oid],
   );
+  await recordClassChangesV1(tx, scope.person, [
+    {
+      ...{ classId: scope.of.classId, kind: 'mapa', after: seats },
+      before: was ? (JSON.parse(String(was.seats)) as (string | null)[]) : null,
+    },
+  ]);
   return { state: 'saved' };
 }
 /** Lends something of the school for one lesson of the teacher, from today on. */

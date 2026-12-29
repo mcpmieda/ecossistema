@@ -72,6 +72,7 @@ export function createAssessmentNamesRequestHandlerV1() {
     try {
       const value = await createAssessmentNamesServiceV1(
         env.GRADEBOOK_DATABASE as GradebookPostgresWritePortV1,
+        session,
       ).execute(payload);
       const parsed = assessmentNamesRequestSchemaV1.safeParse(payload);
       if (

@@ -1,4 +1,5 @@
 import { Button, Modal } from '@heroui/react';
+import { History } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import type { TermIdV1 } from '../../../shared/teachers/panel-v1';
 import type {
@@ -107,6 +108,7 @@ export function Recoveries({
   saving,
   onAsk,
   onSet,
+  onHistory,
 }: Readonly<{
   group: SchoolClass;
   /** Nothing while they are read; null when they could not be. */
@@ -115,6 +117,8 @@ export function Recoveries({
   saving: ReactNode;
   onAsk: () => void;
   onSet: (student: string, term: TermIdV1, mark: RecoveryMarkV1) => void;
+  /** Who changed what in them. */
+  onHistory: () => void;
 }>) {
   const [missed, setMissed] = useState<Missed | null>(null);
   useEffect(() => {
@@ -134,6 +138,16 @@ export function Recoveries({
           {closesOn && !locked ? <small>até {shortDay(closesOn)}</small> : null}
         </p>
         {saving}
+        <Button
+          size="sm"
+          variant="secondary"
+          isIconOnly={phone}
+          aria-label="Histórico das recuperações"
+          onPress={onHistory}
+        >
+          <History size={14} aria-hidden="true" />
+          {phone ? null : 'Histórico'}
+        </Button>
       </header>
       {students?.length ? (
         <table className="ts-half">
