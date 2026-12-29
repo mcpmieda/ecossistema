@@ -30,6 +30,8 @@ export type Student = {
   id: string;
   number: number;
   name: string;
+  /** As in the school's register. */
+  sex: 'F' | 'M';
   absences: number;
   marks: Marks;
   /** Enrolled after the others: takes a free seat of the class's map. */
@@ -89,6 +91,7 @@ function makeStudents(
       id: `${seed}-${index}`,
       number: index + 1,
       name,
+      sex: /^(\S+a|Beatriz|Yasmin)\s/u.test(name) ? 'F' : 'M',
       absences:
         steady(at + 50) > 0.8
           ? 3 + Math.floor(steady(at + 51) * 5)

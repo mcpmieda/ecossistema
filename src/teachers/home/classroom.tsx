@@ -12,6 +12,7 @@ import ruler from './assets/regua.webp';
 import rulerPhone from './assets/regua-celular.webp';
 import { written, type Shown } from './assistant';
 import { planOf, ROOM_VIEW, type Plan } from './plans';
+import { Figure, metreAt } from './figure';
 import { RoomScreen, useStage } from './room';
 import { SEATS } from './seats';
 import {
@@ -219,6 +220,8 @@ export function Classroom({
   /** Its own room, when the class fits the desks drawn in it. */
   const real = plan && students.length <= plan.seats.length ? plan : null;
   const view = real ? inRoom(real, size) : VIEWS[size];
+  /** The students are drawn at the desks of a real room, from the two cameras they were drawn for. */
+  const figures = real && (phone || ROOM_VIEW === 'door') ? real : null;
   const { stage, scale } = useStage(phone ? 0.38 : 0.9);
   const [guess, setGuess] = useState(0);
   const { spotlight, draw } = useDraw(students, onStudent);
@@ -277,6 +280,7 @@ export function Classroom({
       className="tr-room"
       data-lens={spotlight ? 'sorteio' : spots ? 'pedido' : lens}
       data-real={real !== null}
+      data-figures={figures !== null && !places}
       data-view={real && !phone ? ROOM_VIEW : undefined}
     >
       <div
@@ -370,6 +374,7 @@ export function Classroom({
                   data-picked={picked}
                   style={
                     {
+                      '--m': figures ? metreAt(figures, size, y) * scale : undefined,
                       '--wait': `${spot?.wait ?? (index % 9) * 15}ms`,
                       left: `${place?.x ?? x}%`,
                       top: place
@@ -388,7 +393,13 @@ export function Classroom({
                     aria-label={[student.name, points, standing.reason].filter(Boolean).join(', ')}
                     onClick={() => onStudent(picked ? null : student.id)}
                   >
-                    <TurningFace student={student} grade={graded} />
+                    {figures && !places ? (
+                      <Figure student={student} size={size} index={index}>
+                        <TurningFace student={student} grade={graded} />
+                      </Figure>
+                    ) : (
+                      <TurningFace student={student} grade={graded} />
+                    )}
                     <span>{nameIn(student, students)}</span>
                     {badge ? (
                       <b data-missing={badge === '+'} data-spot={spot?.tone}>
