@@ -150,17 +150,20 @@ const whenOf = (group: string, now: number) => {
     now: false,
   };
 };
+/** As many classes as are named one by one. */
+const FEW_CLASSES = 4;
 /** What closes next: the teacher's activities, each with its classes, and the trimester. */
 function deadlinesOf(parts: Readonly<Record<string, readonly Part[]>>): Deadline[] {
   const today = isoOf(SCHOOL.today.date);
-  const found = new Map<string, Deadline>();
+  const found = new Map<string, Deadline & { labels: string[] }>();
   for (const { id, label } of SCHOOL.classes)
     for (const { name, kind, to } of parts[id]!) {
       if (kind !== 'atividade' || !to || to < today) continue;
       const key = `${to} ${name}`;
       const same = found.get(key);
-      const detail = same ? `${same.detail}, ${label}` : label;
-      found.set(key, { id: key, day: to, title: name, detail });
+      const labels = [...(same?.labels ?? []), label];
+      const detail = labels.length > FEW_CLASSES ? `${labels.length} turmas` : labels.join(', ');
+      found.set(key, { id: key, day: to, title: name, detail, labels });
     }
   const closing = SCHOOL.terms.flatMap(({ id, name, state, closesOn }) =>
     state === 'open' && closesOn
@@ -901,7 +904,11 @@ export function HomePortal({
           </div>
         )}
         {typing || (everyClass && !phone) ? null : (
-          <div className="tp-where" data-subjects={BY_SUBJECT && !everyClass}>
+          <div
+            className="tp-where"
+            data-subjects={BY_SUBJECT && !everyClass}
+            data-full={classes.length % 8 === 0}
+          >
             {everyClass ? null : (
               <>
                 {subjectChoices}

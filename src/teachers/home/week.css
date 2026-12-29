@@ -19,6 +19,9 @@
   align-items: center;
   gap: 4px;
 }
+.tr .tw-week .button {
+  color: #fff;
+}
 .tw-week p {
   min-width: 9.5rem;
   padding-top: 2px;

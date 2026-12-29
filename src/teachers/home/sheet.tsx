@@ -42,6 +42,9 @@ import {
  * sight. With more columns than this there is no room for two. */
 const ONE_COLUMN = 16;
 const HALF_COLUMNS = 6;
+/** On a phone, more columns than these leave room for the name alone, and then slide under it. */
+const TIGHT_COLUMNS = 3;
+const PHONE_COLUMNS = 6;
 
 type Filter = 'todos' | 'baixo' | 'falta';
 type Line = { student: Student; standing: Standing };
@@ -114,7 +117,16 @@ function Half({
             const words = (
               <>
                 <span>{part.name}</span>
-                <small>{mean === null ? worth : `média ${short(mean)}`}</small>
+                <small>
+                  {mean === null ? (
+                    worth
+                  ) : (
+                    <>
+                      <i>média </i>
+                      {short(mean)}
+                    </>
+                  )}
+                </small>
               </>
             );
             return (
@@ -137,11 +149,11 @@ function Half({
           <th scope="col">
             Total<small>de {short(term.max)}</small>
           </th>
-          <th scope="col" title={`Pontos que faltam para ${short(term.min)}`}>
+          <th scope="col" data-quiet="true" title={`Pontos que faltam para ${short(term.min)}`}>
             Falta<small>para {short(term.min)}</small>
           </th>
           {unknown ? null : (
-            <th scope="col" title="Faltas no mês">
+            <th scope="col" data-quiet="true" title="Faltas no mês">
               Faltas<small>no mês</small>
             </th>
           )}
@@ -259,6 +271,8 @@ export function Sheet({
     <section
       className="ts-sheet"
       aria-label={`Notas do ${group.label}`}
+      data-tight={columns.length > TIGHT_COLUMNS}
+      data-wide={columns.length > PHONE_COLUMNS}
       style={
         {
           '--lines': Math.max(split, 12),

@@ -117,6 +117,9 @@
 .ts-half thead th:last-child {
   border-radius: 0 10px 10px 0;
 }
+.ts-half thead i {
+  font-style: normal;
+}
 .ts-half thead small {
   display: block;
   color: var(--quiet);
@@ -139,7 +142,8 @@
 .ts-half thead th[data-kind] button {
   position: relative;
   display: block;
-  padding: 0 4px;
+  width: 100%;
+  padding: 0 3px;
   border-radius: 8px;
   font: inherit;
   letter-spacing: inherit;
@@ -524,15 +528,30 @@
   .ts-half thead th:first-child {
     width: 20px;
   }
+  /* The name gives its room to the columns, and only with many of them does the table slide. */
   .ts-half thead th:nth-child(2) {
-    width: 34%;
+    width: max(76px, 100vw - 48px - (var(--columns) + 1) * 46px);
   }
-  .ts-half thead th:nth-last-child(-n + 2),
-  .ts-half td:nth-last-child(-n + 2) {
+  .ts-sheet[data-tight='true'] :is(tbody th .avatar, thead i) {
     display: none;
   }
-  .ts-half thead th:nth-last-child(3) {
+  .ts-half [data-quiet] {
+    display: none;
+  }
+  .ts-half thead th:nth-last-child(1 of :not([data-quiet])) {
     border-radius: 0 10px 10px 0;
+  }
+  .ts-sheet[data-wide='true'] .ts-halves {
+    overflow-x: auto;
+  }
+  .ts-sheet[data-wide='true'] .ts-half {
+    min-width: calc(96px + (var(--columns) + 1) * 40px);
+  }
+  .ts-sheet[data-wide='true'] .ts-half :is(tbody th, thead th:nth-child(2)) {
+    position: sticky;
+    z-index: 1;
+    left: 0;
+    background-color: #fff;
   }
   .ts-half th button {
     gap: 5px;
@@ -552,5 +571,8 @@
     height: 28px;
     font-size: 16px;
     letter-spacing: -0.03em;
+  }
+  .tr-field .tp-field[data-state='absent'] {
+    font-size: 9px;
   }
 }

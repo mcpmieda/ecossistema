@@ -998,7 +998,11 @@
     width: 100%;
     flex: none;
     order: 1;
-    grid-template-columns: repeat(8, minmax(0, 1fr));
+    grid-template-columns: repeat(var(--across, 8), minmax(0, 1fr));
+  }
+  /* A line of classes with no place left for what opens the school. */
+  .tp-where[data-full='true'] {
+    --across: 9;
   }
   .tp-where[data-subjects='true'] .tr-classes.tp-choices .toggle-button {
     height: 36px;
@@ -1022,7 +1026,7 @@
     padding-inline: 4px;
   }
   .tp-where[data-subjects='true'] .sm-open {
-    width: calc((100% - 59px) / 8);
+    width: calc((100% - 24px - (var(--across, 8) - 1) * 5px) / var(--across, 8));
   }
   .tr-hero {
     min-height: 0;

@@ -578,7 +578,10 @@ export function App() {
   if (!identity.authenticated) return <LoginExperience />;
   if (!identity.capabilities?.includes('platform.snapshot.read'))
     return (
-      <RestrictedExperience name={identity.name} teacher={identity.roles.includes('PROFESSOR')} />
+      <RestrictedExperience
+        name={identity.name}
+        teacher={identity.roles?.includes('PROFESSOR') ?? false}
+      />
     );
   return (
     <AccountViewsGateV1
