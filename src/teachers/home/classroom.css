@@ -983,19 +983,23 @@
   }
   /* In the place the classes leave: after the last one, or beside the trimesters. */
   .tp-where .sm-open {
-    width: 44px;
-    height: 36px;
-    border-radius: 12px;
-    order: 3;
-  }
-  .th-top .tp-where[data-subjects='false'] .tp-choices--terms {
-    width: auto;
-    flex: 1;
-  }
-  .tp-where[data-subjects='true'] .sm-open {
     position: absolute;
     right: 12px;
     bottom: 8px;
+    width: 44px;
+    height: 36px;
+    border-radius: 12px;
+  }
+  .th-top
+    .tp-where[data-subjects='false']:has(.sm-open)
+    :is(.tp-choices--terms, .tr-classes:last-child) {
+    width: calc(100% - 52px);
+    min-width: 0;
+  }
+  .tp-where:has(.sm-open) .tp-choices--terms .toggle-button {
+    padding-inline: 4px;
+  }
+  .tp-where[data-subjects='true'] .sm-open {
     width: calc((100% - 59px) / 8);
   }
   .tr-hero {
