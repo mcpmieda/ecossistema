@@ -540,6 +540,8 @@
 @media (min-width: 1101px) {
   .tr[data-page='semana'] .ta {
     --ta-w: 17rem;
+    --robot: 104px;
+    --robot-small: 0.72;
 
     right: max(20px, (100vw - 1240px) / 2);
     left: auto;
@@ -679,7 +681,11 @@
   .tw-title span:first-of-type {
     margin-left: 0;
   }
+  /* It opens outside the page, where the wall's colours are not at hand. */
   .tw-drawer {
+    --crimson: #d32f3e;
+    --navy: #181d62;
+
     background: var(--navy);
     color: #fff;
   }

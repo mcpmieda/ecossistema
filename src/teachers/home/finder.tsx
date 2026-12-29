@@ -1,7 +1,6 @@
 import { SearchField } from '@heroui/react';
 import { useMemo, useState } from 'react';
-import type { Grades } from '../portal';
-import { CLASSES } from '../sample-data';
+import { CLASSES, type Grades } from '../sample-data';
 import { SUBJECTS, subjectObjects } from '../subjects';
 import { Face } from '../ui';
 

@@ -74,20 +74,24 @@ export function useBookings() {
 export type BookingsState = ReturnType<typeof useBookings>;
 
 /** The next lesson of a class that a wish can be booked for, and what is free then: the thing itself
- * or, of the projectors, the first nobody has. */
+ * or, of the projectors, the first nobody has. Without a lesson ahead, `none`; all taken, `taken`. */
 export function placeFor(
   { at }: Pick<BookingsState, 'at'>,
   wish: ResourceId | 'projetor',
   { group, weekday, now }: { group: string; weekday: number | null; now: number },
-): { lesson: Lesson; resource: ResourceId } | null {
+): { lesson: Lesson; resource: ResourceId } | 'none' | 'taken' {
   const wanted = RESOURCES.filter(({ id }) =>
     wish === 'projetor' ? id.startsWith('projetor') : id === wish,
   );
-  for (const lesson of LESSONS) {
-    if (lesson.group.id !== group || isOver(lesson, now)) continue;
-    if (weekday !== null && lesson.weekday !== weekday) continue;
+  const ahead = LESSONS.filter(
+    (lesson) =>
+      lesson.group.id === group &&
+      !isOver(lesson, now) &&
+      (weekday === null || lesson.weekday === weekday),
+  );
+  for (const lesson of ahead) {
     const free = wanted.find(({ id }) => !at(lesson.id)[id]);
     if (free) return { lesson, resource: free.id };
   }
-  return null;
+  return ahead.length ? 'taken' : 'none';
 }

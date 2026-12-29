@@ -224,6 +224,7 @@ export function SeatingMap({
               aspectRatio: `${view.width} / ${view.height}`,
               '--scale': scale,
               '--ratio': view.width / view.height,
+              '--row': view.row,
             } as CSSProperties
           }
         >

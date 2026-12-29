@@ -2,13 +2,13 @@ import { Button } from '@heroui/react';
 import { Check, Plus } from 'lucide-react';
 import { useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
 import { greetingAt, lightAt } from '../entrance';
-import type { Grades } from '../portal';
 import {
   clock,
   DAY_NAMES,
   lessonsOn,
   TEACHER,
   TODAY,
+  type Grades,
   type Lesson,
   type SchoolClass,
   type Student,

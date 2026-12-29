@@ -1,5 +1,4 @@
 import { Button } from '@heroui/react';
-import type { Grades } from '../portal';
 import {
   CLASSES,
   DEADLINES,
@@ -7,6 +6,7 @@ import {
   lessonsOn,
   TODAY,
   total,
+  type Grades,
   type SchoolClass,
   type Student,
   type Term,

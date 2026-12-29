@@ -213,6 +213,10 @@
   height: auto;
   flex-basis: min(70cqw, 158cqh);
 }
+/* The long shadow of the afternoon dies away before the stage ends. */
+.th-school[data-light='tarde'] img {
+  mask-image: linear-gradient(#000 59%, transparent 66%);
+}
 
 /* The room, with the lights going down. The number stands beside it: 28px is how much the two come
    closer when the pointer is at the far left. */
@@ -612,9 +616,11 @@
     margin: 0;
   }
   .th-room {
+    --wide: min(86cqw, 66cqh * var(--ratio));
+
     height: auto;
-    left: 7cqw;
-    width: 86cqw;
+    left: calc(50% - var(--wide) / 2);
+    width: var(--wide);
   }
   .th-info {
     display: flex;

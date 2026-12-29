@@ -354,6 +354,8 @@ export function mountRobot(canvas: HTMLCanvasElement, still: boolean): RobotScen
   next();
   if (still) pause();
   else {
+    // Already there when its picture goes.
+    put();
     last = performance.now();
     frame = requestAnimationFrame(run);
   }

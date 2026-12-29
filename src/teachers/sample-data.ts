@@ -42,8 +42,6 @@ export type SchoolClass = {
   label: string;
   subject: SubjectId;
   shift: BellShiftV1;
-  /** Which part of the subject's photo this class shows, so two of the same never look alike. */
-  crop: number;
   /** The school's room it is in, once the Centro says so. */
   room?: number;
   students: Student[];
@@ -139,7 +137,6 @@ const SIX_CLASSES: SchoolClass[] = (
       label: '6C',
       subject: 'etica',
       shift: 'vespertino',
-      crop: 0,
       students: makeStudents(6, 22, { atividades: 1, avaliacao: 1, simulado: 0 }),
     },
     {
@@ -147,7 +144,6 @@ const SIX_CLASSES: SchoolClass[] = (
       label: '7C',
       subject: 'historia',
       shift: 'vespertino',
-      crop: 0,
       students: makeStudents(4, 24, { atividades: 1, avaliacao: 1, simulado: 0 }),
     },
     {
@@ -155,7 +151,6 @@ const SIX_CLASSES: SchoolClass[] = (
       label: '7D',
       subject: 'historia',
       shift: 'vespertino',
-      crop: 1,
       students: makeStudents(5, 28, { atividades: 1, avaliacao: 0, simulado: 0 }),
     },
     {
@@ -163,7 +158,6 @@ const SIX_CLASSES: SchoolClass[] = (
       label: '8A',
       subject: 'geografia',
       shift: 'matutino',
-      crop: 1,
       students: makeStudents(2, 24, { atividades: 1, avaliacao: 1, simulado: 0 }),
     },
     {
@@ -171,7 +165,6 @@ const SIX_CLASSES: SchoolClass[] = (
       label: '8B',
       subject: 'geografia',
       shift: 'matutino',
-      crop: 0,
       students: withNewcomer(
         makeStudents(1, 29, { atividades: 1, avaliacao: 0.77, simulado: 0 }),
         'Igor',
@@ -182,7 +175,6 @@ const SIX_CLASSES: SchoolClass[] = (
       label: '9A',
       subject: 'geografia',
       shift: 'matutino',
-      crop: 2,
       students: makeStudents(3, 34, { atividades: 1, avaliacao: 0.36, simulado: 0 }),
     },
   ] satisfies SchoolClass[]
@@ -207,7 +199,6 @@ const fifteen = (subject: SubjectId, salt: number): SchoolClass[] =>
     label,
     subject,
     shift: 'AB'.includes(label.at(-1)!) ? 'matutino' : 'vespertino',
-    crop: index % 6,
     room: ROOMS[label],
     students: withTwoAnas(
       label,
@@ -222,6 +213,8 @@ const fifteen = (subject: SubjectId, salt: number): SchoolClass[] =>
 export const CLASSES: SchoolClass[] = MANY
   ? [...fifteen('ingles', 0), ...fifteen('computacao', 1)]
   : SIX_CLASSES;
+/** The students of each class, by its id, with their marks. */
+export type Grades = Record<string, Student[]>;
 export const classOf = (id: string) => CLASSES.find((item) => item.id === id) ?? CLASSES[0]!;
 
 /** The week's lessons: weekday (1 = Monday), shift, lesson number and class. */
@@ -331,7 +324,6 @@ export const LESSONS: Lesson[] = (MANY ? fullWeek() : SIX_WEEK).map(
   },
 );
 export const lessonsOn = (weekday: number) => LESSONS.filter((item) => item.weekday === weekday);
-export const weeklyLessons = (id: string) => LESSONS.filter((item) => item.group.id === id).length;
 
 export const DEADLINES = [
   {
@@ -377,8 +369,6 @@ export const going = (marks: Marks) => {
   const worth = typed.reduce((sum, { max }) => sum + max, 0);
   return worth ? ((total(marks) ?? 0) / worth) * 100 : null;
 };
-export const decimal = (value: number, digits = 1) =>
-  value.toLocaleString('pt-BR', { minimumFractionDigits: digits, maximumFractionDigits: digits });
 export const initials = (name: string) => {
   const words = name.split(' ');
   return `${words[0]![0]}${words.at(-1)![0]}`;

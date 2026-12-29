@@ -413,6 +413,15 @@
   content: '';
 }
 
+/* A trimester that has not opened. */
+.ts-closed {
+  width: min(480px, 100%);
+  box-sizing: border-box;
+  padding: 36px 24px;
+  margin: 12vh auto 0;
+  grid-column: 1 / -1;
+}
+
 @media (min-width: 760px) and (max-width: 1180px) {
   .ts {
     grid-template-columns: minmax(0, 1fr);

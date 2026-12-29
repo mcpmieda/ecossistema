@@ -9,10 +9,10 @@ import {
   DeskStatV1,
 } from '../../shared/ui/desk-v1';
 import { MarkField } from '../grades';
-import type { Grades } from '../portal';
 import {
   classOf,
   MARKS,
+  type Grades,
   type Mark,
   type MarkId,
   type SchoolClass,
@@ -169,12 +169,13 @@ export function useAssistant({
   }) => void;
   onSave: (group: string, mark: MarkId, marks: ReadonlyMap<string, Mark>) => void;
   onUndo?: () => void;
-  /** Books what was asked for the class's lesson and says how to give it back; null, nothing free. */
+  /** Books what was asked for the class's lesson and says so, with how to give it back; without that,
+   * it could not. */
   onBook: (
     wish: NonNullable<Reading['booking']>['wish'],
     group: SchoolClass,
     weekday: number | null,
-  ) => { line: string; undo: () => void } | null;
+  ) => { line: string; undo?: () => void };
 }) {
   const [shown, setShown] = useState<Shown | null>(null);
   const [answer, setAnswer] = useState<Answer>(REST);
@@ -331,17 +332,14 @@ export function useAssistant({
       const { wish, weekday } = reading.booking;
       const booked = onBook(wish, target, weekday);
       setAnswer(
-        booked
+        booked.undo
           ? {
               kind: 'said',
               line: booked.line,
               mood: 'cheer',
               action: { label: 'Devolver', act: booked.undo },
             }
-          : {
-              kind: 'failed',
-              line: `Nada livre numa aula do ${target.label}. Veja na Agenda o que sobrou.`,
-            },
+          : { kind: 'failed', line: booked.line },
       );
       return;
     }

@@ -157,16 +157,16 @@
     height: calc(118px * var(--scale));
     border-radius: 12px;
   }
-  /* The name over its own face, clear of the row behind. */
+  /* A face and its name take what there is from one row to the next. */
   .tm-stage {
-    --face: 24px;
+    --face: clamp(16px, 6.6px * var(--row) * var(--scale) / var(--ratio), 25px);
   }
   .tm-students li > span + span {
     max-width: 58px;
     overflow: hidden;
     padding: 0 5px;
     margin-top: -5px;
-    font-size: 10px;
+    font-size: clamp(8.5px, var(--face) * 0.42, 10px);
     text-overflow: ellipsis;
   }
 }

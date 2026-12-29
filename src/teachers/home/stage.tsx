@@ -155,7 +155,7 @@ export function LitRoom({
   });
   const holes = seated
     .filter(({ standing }) => standing.needsHelp)
-    .map(({ x, y }) => `radial-gradient(4.8% 8% at ${x}% ${y + 1}%, transparent 40%, #000 100%)`)
+    .map(({ x, y }) => `radial-gradient(7.5% 11% at ${x}% ${y + 1}%, transparent 40%, #000 100%)`)
     .join(',');
   return (
     <span

@@ -24,10 +24,9 @@ import { SCHOOL_LOGO_SRC_V1 } from '../../shared/brand/school-mark-v1';
 import { DeskChoiceV1 } from '../../shared/ui/desk-v1';
 import { Entrance } from '../entrance';
 import { GradesPhone } from '../grades';
-import type { Grades } from '../portal';
 import {
-  classOf,
   CLASSES,
+  classOf,
   clock,
   DAY_NAMES,
   LESSONS,
@@ -35,6 +34,7 @@ import {
   NOTICES,
   TERMS,
   TODAY,
+  type Grades,
   type Mark,
   type MarkId,
   type SchoolClass,
@@ -451,11 +451,8 @@ function GradesPage({
     return (
       <GradesPhone
         key={`${group.id}-${mark}`}
-        id={group.id}
-        term={term}
+        students={students}
         mark={mark}
-        grades={{ [group.id]: students }}
-        go={() => undefined}
         onMarkId={onMark}
         onMark={(student, value) => onSetMark(student, mark, value)}
         onBack={() => onOneByOne(false)}
@@ -463,9 +460,11 @@ function GradesPage({
     );
   if (!term.week)
     return (
-      <section className="tp-win">
-        <ClosedTerm term={term} />
-      </section>
+      <div className="ts">
+        <section className="ts-sheet ts-closed">
+          <ClosedTerm term={term} />
+        </section>
+      </div>
     );
   /** The column of an assessment, from its bars. */
   const goTo = (id: MarkId) => {
@@ -578,13 +577,16 @@ export function HomePortal({ now }: Readonly<{ now: number }>) {
     onUndo: undo,
     onBook: (wish, target, weekday) => {
       const place = placeFor(bookings, wish, { group: target.id, weekday, now });
-      if (!place) return null;
+      const on = weekday === null ? 'esta semana' : `na ${DAY_NAMES[weekday]!.split('-')[0]}`;
+      if (place === 'none') return { line: `O ${target.label} não tem mais aula sua ${on}.` };
+      if (place === 'taken')
+        return { line: `Já está tudo reservado nas aulas do ${target.label} ${on}.` };
       bookings.toggle(place.resource, place.lesson);
       setLesson(place.lesson);
       go('semana');
       const day = DAY_NAMES[place.lesson.weekday]!.split('-')[0];
       return {
-        line: `${nameOf(place.resource)} reservado: ${target.label}, ${day}, ${clock(place.lesson.start)}.`,
+        line: `Reservado: ${nameOf(place.resource)} para o ${target.label}, ${day}, ${clock(place.lesson.start)}.`,
         undo: () => bookings.toggle(place.resource, place.lesson),
       };
     },
@@ -812,6 +814,7 @@ export function HomePortal({ now }: Readonly<{ now: number }>) {
   const almost = examples.find(({ label }) => label.startsWith('Quem está quase'));
   const tips = tipsFor({
     now,
+    page: tab,
     group,
     grades: shown,
     term,

@@ -31,5 +31,4 @@ export const SUBJECTS = {
 export type SubjectId = keyof typeof SUBJECTS;
 
 export const subjectPhoto = (id: SubjectId) => PHOTOS[`./assets/materia-${id}.webp`]!;
-export const subjectPhotoSmall = (id: SubjectId) => PHOTOS[`./assets/materia-${id}-p.webp`]!;
 export const subjectObjects = (id: SubjectId) => OBJECTS[`./assets/recorte-${id}.webp`]!;

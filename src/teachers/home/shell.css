@@ -1,6 +1,6 @@
 /*
- * The portal painted as the school: a blue wall with the crimson stripe, and white under it. What
- * stands before the wall, a subject's objects or a model, brings the other colours.
+ * The portal painted as the school: a blue wall behind every page. What stands before it, a subject's
+ * objects, a room or a sheet of paper, brings the other colours.
  */
 :root {
   --mist: #f2f4fb;
@@ -15,8 +15,6 @@ body {
   --navy: #181d62;
   --wall: #222a8c;
   --wall-light: #4553d6;
-  /* A lesson in the week. */
-  --lesson: var(--accent);
 
   /* What steps out of its place never makes the page slide. */
   overflow-x: clip;

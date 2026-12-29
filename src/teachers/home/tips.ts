@@ -1,10 +1,10 @@
-import type { Grades } from '../portal';
 import {
   CLASSES,
   clock,
   DEADLINES,
   lessonsOn,
   TODAY,
+  type Grades,
   type SchoolClass,
   type Student,
   type Term,
@@ -27,6 +27,7 @@ export const almostThere = (student: Student, term: Term) => {
 /** What the robot has to tell, the most pressing first: each is only there while it is true. */
 export function tipsFor({
   now,
+  page,
   group,
   grades,
   term,
@@ -37,6 +38,8 @@ export function tipsFor({
   onAlmost,
 }: Readonly<{
   now: number;
+  /** Where the teacher is: nothing leads to where they already are. */
+  page: string;
   group: SchoolClass;
   grades: Grades;
   term: Term;
@@ -51,7 +54,8 @@ export function tipsFor({
   const lessons = lessonsOn(TODAY.weekday);
   const current = lessons.find(({ start, end }) => start <= now && now < end);
   const next = lessons.find(({ start }) => start > now);
-  if (current) {
+  const inRoom = (id: string) => page === 'sala' && id === group.id;
+  if (current && !inRoom(current.group.id)) {
     const left = Math.max(1, Math.ceil(current.end - now));
     tips.push({
       id: `aula ${current.id}`,
@@ -65,7 +69,7 @@ export function tipsFor({
       .map((item) => ({ item, many: withoutMark(grades[item.id]!, 'avaliacao') }))
       .filter(({ many }) => many)
       .sort((a, b) => a.many - b.many);
-    if (missing) {
+    if (missing && !(page === 'notas' && missing.item.id === group.id)) {
       const { item, many } = missing;
       tips.push({
         id: `notas ${item.id}`,
@@ -95,7 +99,7 @@ export function tipsFor({
         act: () => onStudent(group.id, worst.student.id),
       });
     const [deadline] = DEADLINES;
-    if (deadline)
+    if (deadline && page !== 'semana')
       tips.push({
         id: `prazo ${deadline.id}`,
         line: `${deadline.title}: até ${deadline.day} de ${deadline.month}.`,
@@ -103,7 +107,7 @@ export function tipsFor({
         act: onWeek,
       });
   }
-  if (next)
+  if (next && !inRoom(next.group.id))
     tips.push({
       id: `depois ${next.id}`,
       line: `Depois: ${next.group.label}, ${SUBJECTS[next.group.subject].name}, às ${clock(next.start)}.`,

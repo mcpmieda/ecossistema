@@ -143,6 +143,10 @@
 .tr-room[data-figures='true'] .tr-students button:has([data-size='behind']) > span + span {
   margin: calc(var(--face) * -0.5 - 7px) 0 0 calc(40px + var(--face) * 0.5);
 }
+.tr-students button:has([data-size='behind']) b {
+  right: calc(50% + var(--face) * 0.42);
+  left: auto;
+}
 @media (max-width: 759px) {
   .tr-room[data-figures='true'] .tr-students {
     --name: 9px;

@@ -28,7 +28,7 @@
   --beside: calc(var(--robot) * var(--robot-small) + 4px);
 }
 .ta[data-row='true'] {
-  --beside: calc(var(--robot) - 8px);
+  --beside: calc(var(--robot) + 4px);
 }
 .ta form {
   display: flex;

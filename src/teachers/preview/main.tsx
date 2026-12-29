@@ -1,14 +1,15 @@
 import { Moon, Smartphone, Sun, Sunset, X } from 'lucide-react';
-import { lazy, StrictMode, Suspense, useEffect, useState } from 'react';
+import { StrictMode, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { ROOM_VIEW } from '../home/plans';
+import { HomePortal } from '../home/portal';
 import { MANY } from '../sample-data';
 import './preview.css';
 
 /*
  * The design's preview (npm run dev:admin-preview, /professores-preview.html): the portal with
- * invented people, a switch for the hour of the day, for the two drawings and for the number of
- * classes, and the same page in a phone. Never built.
+ * invented people, a switch for the hour of the day and for the number of classes, and the same page
+ * in a phone. Never built.
  */
 const HOURS = {
   manha: ['Manhã', 8 * 60 + 52, Sun],
@@ -28,18 +29,10 @@ const framed = window.self !== window.top;
 document.documentElement.toggleAttribute('data-framed', framed);
 const asked = new URLSearchParams(location.search);
 const askedHour = asked.get('hora');
-/** The drawing before this one, kept to compare. */
-const BEFORE = asked.get('desenho') === 'anterior';
-// Only the drawing in sight is loaded: each has its own sheet.
-const Portal = lazy(async () =>
-  BEFORE
-    ? { default: (await import('../portal')).TeacherPortal }
-    : { default: (await import('../home/portal')).HomePortal },
-);
 
 const inUse = ROOM_VIEWS.find(([view]) => view === ROOM_VIEW)![1];
-const addressOf = (hour: Hour, { many = MANY, before = BEFORE, view = inUse as string } = {}) =>
-  `?hora=${hour}&turmas=${many ? 15 : 6}&vista=${view}${before ? '&desenho=anterior' : ''}`;
+const addressOf = (hour: Hour, { many = MANY, view = inUse as string } = {}) =>
+  `?hora=${hour}&turmas=${many ? 15 : 6}&vista=${view}`;
 const visit = (address: string, page = '#hoje') => {
   history.replaceState(null, '', `${address}${page}`);
   location.reload();
@@ -58,21 +51,9 @@ function Preview() {
   }, [started]);
   return (
     <>
-      <Suspense fallback={null}>
-        <Portal now={HOURS[hour][1] + passed} />
-      </Suspense>
+      <HomePortal now={HOURS[hour][1] + passed} />
       {framed ? null : (
         <div className="pv-bar" role="group" aria-label="Prévia">
-          {[false, true].map((before) => (
-            <button
-              key={String(before)}
-              type="button"
-              aria-pressed={before === BEFORE}
-              onClick={() => visit(addressOf(hour, { before }))}
-            >
-              {before ? 'Primeiro desenho' : 'Desenho novo'}
-            </button>
-          ))}
           {(Object.keys(HOURS) as Hour[]).map((key) => {
             const [name, , Icon] = HOURS[key];
             return (
