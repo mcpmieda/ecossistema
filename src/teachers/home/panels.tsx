@@ -11,19 +11,21 @@ import {
 } from '../../shared/ui/desk-v1';
 import { MarkField } from '../grades';
 import {
-  MARKS,
+  markOf,
+  takesGrades,
+  type ClassTerm,
   type Mark,
-  type MarkId,
+  type Part,
   type SchoolClass,
   type Student,
-  type Term,
-} from '../sample-data';
+} from '../school';
 import { Face } from '../ui';
 import {
   averageShare,
   byShare,
-  MARK_NAMES,
+  MANY_ABSENCES,
   markItems,
+  passingShare,
   short,
   standingOf,
   type Lens,
@@ -31,7 +33,7 @@ import {
   type Standing,
 } from './standing';
 
-export type SetMark = (student: string, mark: MarkId, value: Mark) => void;
+export type SetMark = (student: string, part: string, value: Mark) => void;
 const TONES = { none: 'neutral', below: 'danger', passing: 'success' } as const satisfies Record<
   Level,
   string
@@ -46,7 +48,7 @@ const pointing = (onPoint: Point, id: string) => ({
 });
 
 /** The whole class in one line: each student as high as what they got of what was graded, from the
- * furthest behind to the best, over the mark of 60%. */
+ * furthest behind to the best, over the least to pass. */
 function Skyline({
   all,
   onPoint,
@@ -77,7 +79,7 @@ export function ClassPanel({
   group,
   students,
   term,
-  mark,
+  part,
   onMark,
   lens,
   onLens,
@@ -87,9 +89,9 @@ export function ClassPanel({
 }: Readonly<{
   group: SchoolClass;
   students: Student[];
-  term: Term;
-  mark: MarkId;
-  onMark: (mark: MarkId) => void;
+  term: ClassTerm;
+  part: Part | undefined;
+  onMark: (part: string) => void;
   lens: Lens;
   onLens: (lens: Lens) => void;
   onPoint: Point;
@@ -101,13 +103,13 @@ export function ClassPanel({
   const average = averageShare(all.map(({ standing }) => standing));
   const typing = lens === 'falta';
   const listed = typing
-    ? all.filter(({ student }) => student.marks[mark] === null)
+    ? all.filter(({ student }) => part && markOf(student, part.id) === null)
     : all
         .filter(({ standing }) => standing.needsHelp)
         .sort((a, b) => byShare(a.standing, b.standing));
-  const marks = markItems(students);
+  const marks = markItems(students, term);
   const tally = [
-    { level: 'passing', text: 'com 60% ou mais' },
+    { level: 'passing', text: `com ${Math.round(passingShare(term))}% ou mais` },
     { level: 'below', text: 'abaixo' },
     { level: 'none', text: 'sem nota' },
   ] as const;
@@ -128,13 +130,13 @@ export function ClassPanel({
           )}
         </ul>
       </header>
-      {typing ? (
+      {typing && part ? (
         <div className="tr-lenses">
           <DeskChoiceV1
             label="Avaliação"
             strong
             items={marks.map(({ id, label }) => ({ id, label }))}
-            value={mark}
+            value={part.id}
             onChange={onMark}
           />
         </div>
@@ -204,7 +206,7 @@ export function ClassPanel({
 }
 
 /** What the student still needs, in one sentence. */
-function outlook({ sum, missing, left }: Standing, term: Term): string {
+function outlook({ sum, missing, left }: Standing, term: ClassTerm): string {
   if (sum === null) return 'Ainda sem nota neste trimestre.';
   if (missing === 0) return `Já tem os ${term.min} pontos.`;
   if (left === 0) return `Fechou com ${short(sum)} de ${term.max}.`;
@@ -226,12 +228,13 @@ export function StudentPanel({
   group: SchoolClass;
   student: Student;
   students: Student[];
-  term: Term;
+  term: ClassTerm;
   onSetMark: SetMark;
   onStudent: (id: string) => void;
   onClose?: () => void;
 }>) {
   const standing = standingOf(student, term);
+  const locked = !takesGrades(term, group);
   const points = standing.sum ?? 0;
   const at = students.indexOf(student);
   const step = (by: number) =>
@@ -266,25 +269,26 @@ export function StudentPanel({
         />
         <DeskStatV1
           icon={UserX}
-          tone={student.absences >= 5 ? 'danger' : 'neutral'}
+          tone={(student.absences ?? 0) >= MANY_ABSENCES ? 'danger' : 'neutral'}
           label="Faltas"
-          value={student.absences}
+          value={student.absences ?? '–'}
           note="no mês"
         />
       </DeskStatsV1>
       <DeskGroupV1 label="Notas">
         <ul className="tr-marks">
-          {MARKS.map(({ id, max }) => (
+          {[...term.parts, ...(term.parallel ? [term.parallel] : [])].map(({ id, name, max }) => (
             <li key={id} data-mark-column="ficha">
               <span>
-                {MARK_NAMES[id]}
-                <small>vale {short(max)}</small>
+                {name}
+                <small>{max === null ? 'sem valor' : `vale ${short(max)}`}</small>
               </span>
               <MarkField
                 key={student.id}
                 student={student}
-                mark={student.marks[id]}
+                mark={markOf(student, id)}
                 max={max}
+                locked={locked}
                 onMark={(who, value) => onSetMark(who, id, value)}
               />
             </li>

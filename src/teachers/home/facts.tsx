@@ -1,19 +1,16 @@
 import { Button } from '@heroui/react';
 import {
-  CLASSES,
-  DEADLINES,
-  LESSONS,
-  lessonsOn,
-  TODAY,
-  total,
+  comingLessons,
+  SCHOOL,
+  type ClassTerm,
   type Grades,
   type SchoolClass,
   type Student,
   type Term,
-} from '../sample-data';
-import { SUBJECTS } from '../subjects';
+} from '../school';
+import { subjectName } from '../subjects';
 import type { Scene } from './stage';
-import { firstName, short, standingOf } from './standing';
+import { firstName, hasStarted, short, standingOf, stillToType } from './standing';
 
 /** What the school can tell about all of the teacher's classes. */
 const FACTS = [
@@ -24,7 +21,6 @@ const FACTS = [
   'maior',
   'faltas',
   'presentes',
-  'novos',
   'aulas',
   'alunos',
 ] as const;
@@ -59,8 +55,8 @@ const Words = ({
 function TermWords({ term, onWeek }: Readonly<{ term: Term; onWeek: () => void }>) {
   return (
     <>
-      <h2>{`dias para ${term.week ? 'fechar' : 'abrir'} o ${term.name}`}</h2>
-      {term.week ? (
+      <h2>{`${term.days === 1 ? 'dia' : 'dias'} para ${term.state === 'open' ? 'fechar' : 'começar'} o ${term.name}`}</h2>
+      {term.week && term.weeks ? (
         <>
           <span className="th-weeks" aria-hidden="true">
             {Array.from({ length: term.weeks }, (_, week) => (
@@ -84,39 +80,46 @@ function TermWords({ term, onWeek }: Readonly<{ term: Term; onWeek: () => void }
 const percent = (share: number) => `${Math.floor(share * 100)}%`;
 
 /** Each class once, for whoever has the same one in more than one subject. */
-const ROOMS = CLASSES.filter(
-  ({ label }, at) => CLASSES.findIndex((group) => group.label === label) === at,
+const ROOMS = SCHOOL.classes.filter(
+  ({ label }, at) => SCHOOL.classes.findIndex((group) => group.label === label) === at,
 );
 /** A class, with its subject when the teacher has it in more than one. */
 const nameOf = ({ label, subject }: SchoolClass) =>
-  ROOMS.length < CLASSES.length ? `${label} em ${SUBJECTS[subject].name}` : label;
+  ROOMS.length < SCHOOL.classes.length ? `${label} em ${subjectName(subject)}` : label;
 
 /** What there is to tell now, in the order drawn. While the trimester is closed, nothing of marks. */
 export function factsOf({
+  now,
   order,
   grades,
-  term,
+  termOf,
   onClassroom,
   onGrades,
   onStudent,
   onWeek,
 }: Readonly<{
+  now: number;
   order: FactId[];
   grades: Grades;
-  term: Term;
+  termOf: (group: string) => ClassTerm;
   onClassroom: (group: string) => void;
   onGrades: (group: string) => void;
   onStudent: (group: string, student: string) => void;
   onWeek: () => void;
 }>) {
+  if (!ROOMS.length) return [];
+  const term = termOf(ROOMS[0]!.id);
   const peopleOf = (classes: SchoolClass[]) =>
     classes.flatMap((group) => grades[group.id]!.map((student) => ({ group, student })));
   /** What the students add up to in these classes, and the class with the most for its size. */
-  const sumOf = (classes: SchoolClass[], value: (student: Student) => number) => {
+  const sumOf = (
+    classes: SchoolClass[],
+    value: (student: Student, group: SchoolClass) => number,
+  ) => {
     const each = classes.map((group) => {
       const students = grades[group.id]!;
-      const sum = students.reduce((so, student) => so + value(student), 0);
-      return { ...group, sum, of: students.length, share: sum / students.length };
+      const sum = students.reduce((so, student) => so + value(student, group), 0);
+      return { ...group, sum, of: students.length, share: sum / Math.max(1, students.length) };
     });
     return {
       sum: each.reduce((so, group) => so + group.sum, 0),
@@ -133,50 +136,22 @@ export function factsOf({
   });
 
   const people = peopleOf(ROOMS);
-  const absences = sumOf(ROOMS, (student) => student.absences);
+  const absences = sumOf(ROOMS, (student) => student.absences ?? 0);
   const present = sumOf(ROOMS, (student) => (student.absences ? 0 : 1));
   const largest = ROOMS.reduce(
     (best, group) => (grades[group.id]!.length > grades[best.id]!.length ? group : best),
     ROOMS[0]!,
   );
-  const newcomers = people.filter(({ student }) => student.newcomer);
-  const newcomer = newcomers.at(-1);
-  const arrived = newcomers.length === 1 ? 'aluno novo' : 'alunos novos';
+  const today = comingLessons(now, 1).length;
+  const tomorrow = comingLessons(now, 2).length - today;
   const facts: Partial<Record<FactId, Fact>> = {
-    dias: {
-      big: String(term.days),
-      name: term.days === 1 ? 'dia' : 'dias',
-      children: <TermWords term={term} onWeek={onWeek} />,
-    },
-    faltas: {
-      big: String(absences.sum),
-      name: 'faltas',
-      children: (
-        <Words
-          title="faltas no mês nas suas turmas"
-          detail={`A turma que mais falta é o ${absences.top.label}, com ${absences.top.sum}.`}
-          {...open(absences.top)}
-        />
-      ),
-    },
-    presentes: {
-      big: String(present.sum),
-      name: 'sem falta',
-      children: (
-        <Words
-          title="alunos sem nenhuma falta no mês"
-          detail={`A turma mais presente é o ${present.top.label}, com ${present.top.sum} deles.`}
-          {...open(present.top)}
-        />
-      ),
-    },
     aulas: {
-      big: String(LESSONS.length),
+      big: String(SCHOOL.lessons.length),
       name: 'aulas',
       children: (
         <Words
           title="aulas na sua semana"
-          detail={`Hoje são ${lessonsOn(TODAY.weekday).length} e amanhã, ${lessonsOn(TODAY.weekday + 1).length}.`}
+          detail={`Hoje ainda são ${today} e amanhã, ${tomorrow}.`}
           action="Ver a semana"
           onPress={onWeek}
         />
@@ -194,40 +169,75 @@ export function factsOf({
       ),
     },
   };
-  if (newcomer)
-    facts.novos = {
-      big: String(newcomers.length),
-      name: arrived,
+  if (term.days !== null)
+    facts.dias = {
+      big: String(term.days),
+      name: term.days === 1 ? 'dia' : 'dias',
+      children: <TermWords term={term} onWeek={onWeek} />,
+    };
+  if (people.some(({ student }) => student.absences !== null)) {
+    facts.faltas = {
+      big: String(absences.sum),
+      name: 'faltas',
       children: (
         <Words
-          title={`${arrived} nas suas turmas`}
-          detail={`Quem chegou por último: ${newcomer.student.name}, no ${newcomer.group.label}.`}
-          {...see(newcomer)}
+          title="faltas no mês nas suas turmas"
+          detail={`A turma que mais falta é o ${absences.top.label}, com ${absences.top.sum}.`}
+          {...open(absences.top)}
         />
       ),
     };
-  if (term.week) {
-    const graded = peopleOf(CLASSES);
-    const { day, month } = DEADLINES[0]!;
-    const missing = sumOf(CLASSES, (student) => (student.marks.avaliacao === null ? 1 : 0));
-    const passing = sumOf(CLASSES, (student) =>
-      standingOf(student, term).level === 'passing' ? 1 : 0,
+    facts.presentes = {
+      big: String(present.sum),
+      name: 'sem falta',
+      children: (
+        <Words
+          title="alunos sem nenhuma falta no mês"
+          detail={`A turma mais presente é o ${present.top.label}, com ${present.top.sum} deles.`}
+          {...open(present.top)}
+        />
+      ),
+    };
+  }
+  const graded = peopleOf(SCHOOL.classes);
+  const standings = new Map(
+    graded.map(({ group, student }) => [student, standingOf(student, termOf(group.id))] as const),
+  );
+  const pointsOf = (student: Student) => standings.get(student)!.sum ?? 0;
+  if (graded.some(({ student }) => standings.get(student)!.sum !== null)) {
+    const asked = SCHOOL.classes.map((group) => {
+      const students = grades[group.id]!;
+      const { parts } = termOf(group.id);
+      const started = parts.filter(({ id }) => hasStarted(students, id)).length;
+      return {
+        group,
+        of: started * students.length,
+        missing: stillToType(students, termOf(group.id)),
+      };
+    });
+    const missing = asked.reduce((sum, item) => sum + item.missing, 0);
+    const most = asked.reduce(
+      (best, item) => (item.missing > best.missing ? item : best),
+      asked[0]!,
     );
-    const passed = sumOf(CLASSES, (student) => (standingOf(student, term).missing ? 0 : 1));
+    const passing = sumOf(SCHOOL.classes, (student) =>
+      standings.get(student)!.level === 'passing' ? 1 : 0,
+    );
+    const passed = sumOf(SCHOOL.classes, (student) => (standings.get(student)!.missing ? 0 : 1));
     const best = graded.reduce(
-      (so, item) => ((total(item.student.marks) ?? 0) > (total(so.student.marks) ?? 0) ? item : so),
+      (so, item) => (pointsOf(item.student) > pointsOf(so.student) ? item : so),
       graded[0]!,
     );
-    if (missing.sum)
+    if (missing)
       facts.lancadas = {
-        big: percent(1 - missing.sum / graded.length),
+        big: percent(1 - missing / asked.reduce((sum, { of }) => sum + of, 0)),
         name: 'lançadas',
         children: (
           <Words
-            title="das notas da 1ª avaliação já lançadas"
-            detail={`Faltam ${missing.sum} até ${day} de ${month}, ${missing.top.sum} no ${nameOf(missing.top)}.`}
-            action={`Lançar no ${missing.top.label}`}
-            onPress={() => onGrades(missing.top.id)}
+            title="das notas que você começou já estão lançadas"
+            detail={`Faltam ${missing}, ${most.missing} no ${nameOf(most.group)}.`}
+            action={`Lançar no ${most.group.label}`}
+            onPress={() => onGrades(most.group.id)}
           />
         ),
       };
@@ -247,14 +257,14 @@ export function factsOf({
       name: 'já passaram',
       children: (
         <Words
-          title={`alunos já têm os ${term.min} pontos do ${term.name}`}
+          title={`alunos já têm os ${short(term.min)} pontos do ${term.name}`}
           detail={`No ${nameOf(passed.top)} já são ${passed.top.sum} de ${passed.top.of}.`}
           {...open(passed.top)}
         />
       ),
     };
     facts.maior = {
-      big: short(total(best.student.marks) ?? 0),
+      big: short(pointsOf(best.student)),
       name: 'maior nota',
       children: (
         <Words

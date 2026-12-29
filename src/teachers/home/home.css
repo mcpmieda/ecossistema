@@ -1,14 +1,18 @@
 /*
- * The home in tiles: the portal's own sheet, plus the Centro's pieces its other pages are made of
- * (the filter tags, the desk panel).
+ * The pages of the portal, over the sheet they share with its door, plus the Centro's pieces they are
+ * made of (the filter tags, the desk panel).
  */
 @import '../teachers.css';
+@import '@heroui/styles/components/calendar.css' layer(components);
+@import '@heroui/styles/components/input.css' layer(components);
+@import '@heroui/styles/components/modal.css' layer(components);
 @import '@heroui/styles/components/search-field.css' layer(components);
 @import '@heroui/styles/components/slider.css' layer(components);
 @import '@heroui/styles/components/surface.css' layer(components);
 @import '@heroui/styles/components/tabs.css' layer(components);
 @import '@heroui/styles/components/tag.css' layer(components);
 @import '@heroui/styles/components/tag-group.css' layer(components);
+@import '@heroui/styles/components/textfield.css' layer(components);
 @import './centro.css';
 @import './shell.css';
 @import './stage.css';

@@ -1,17 +1,27 @@
 import { Button } from '@heroui/react';
-import { CircleAlert, CircleDashed, ListChecks, ListOrdered, Undo2 } from 'lucide-react';
-import { useMemo, useState, type CSSProperties } from 'react';
+import {
+  CircleAlert,
+  CircleDashed,
+  ListChecks,
+  ListOrdered,
+  Pencil,
+  Plus,
+  Undo2,
+} from 'lucide-react';
+import { useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { FilterTagsV1 } from '../../shared/ui/filter-tags-v1';
 import { MarkField } from '../grades';
 import {
-  MARKS,
+  markOf,
+  shortDay,
+  takesGrades,
+  type ClassTerm,
   type Mark,
-  type MarkId,
+  type Part,
   type SchoolClass,
   type Student,
-  type Term,
-} from '../sample-data';
-import { SUBJECTS } from '../subjects';
+} from '../school';
+import { subjectName } from '../subjects';
 import { Face } from '../ui';
 import { written, type Shown } from './assistant';
 import type { SetMark } from './panels';
@@ -19,52 +29,71 @@ import {
   hasStarted,
   levelIn,
   MANY_ABSENCES,
-  MARK_NAMES,
   meanOf,
+  parallelOf,
+  partToType,
+  passingShare,
   short,
   standingOf,
   type Standing,
 } from './standing';
 
-const SHORT_NAMES: Record<MarkId, string> = {
-  atividades: 'Ativ.',
-  avaliacao: 'Aval.',
-  simulado: 'Simul.',
-};
-/** With more than this, a wide screen shows the class in two halves, side by side: all in sight. */
+/** With more students than this, a wide screen shows the class in two halves, side by side: all in
+ * sight. With more columns than this there is no room for two. */
 const ONE_COLUMN = 16;
+const HALF_COLUMNS = 6;
 
 type Filter = 'todos' | 'baixo' | 'falta';
 type Line = { student: Student; standing: Standing };
 /** The colour of a line, as in the Centro: red below, yellow with a mark to come, green passing. */
-const lineTone = ({ student: { marks }, standing: { level, left } }: Line) => {
+const lineTone = ({ student, standing: { level } }: Line, waiting: Part | undefined) => {
   if (level === 'none') return undefined;
   if (level === 'below') return 'below';
-  return left > 0 && marks.avaliacao === null ? 'waiting' : 'passing';
+  return waiting && markOf(student, waiting.id) === null ? 'waiting' : 'passing';
 };
+/** What a column is, in full. */
+const about = ({ name, max, from, to }: Part) =>
+  [
+    name,
+    max === null ? 'sem valor ainda' : `vale ${short(max)}`,
+    from && (from === to ? shortDay(from) : `${shortDay(from)} a ${shortDay(to!)}`),
+  ]
+    .filter(Boolean)
+    .join(', ');
 
 function Half({
   lines,
   students,
   term,
+  columns,
+  locked,
   shown,
   onSetMark,
   onStudent,
   onMark,
+  onActivity,
 }: Readonly<{
   lines: Line[];
   /** The whole class, for the averages over the columns. */
   students: Student[];
-  term: Term;
+  term: ClassTerm;
+  columns: readonly Part[];
+  /** The trimester does not take grades now. */
+  locked: boolean;
   shown: Shown | null;
   onSetMark: SetMark;
   onStudent: (id: string) => void;
-  onMark: (mark: MarkId) => void;
+  onMark: (part: string) => void;
+  /** Opens one of the teacher's activities. */
+  onActivity: (part: Part) => void;
 }>) {
+  /** The attendance does not say anything yet. */
+  const unknown = students.every(({ absences }) => absences === null);
+  const toCome = columns.find(({ id, kind }) => kind === 'primeira' && hasStarted(students, id));
   const waiting = [...(shown?.marks.keys() ?? []), ...(shown?.wrong.keys() ?? [])];
   /** The grades that wait for the teacher's yes come in one after the other. */
-  const waitOf = (student: string, mark: MarkId) => {
-    const order = shown?.mark === mark ? waiting.indexOf(student) : -1;
+  const waitOf = (student: string, part: string) => {
+    const order = shown?.part === part ? waiting.indexOf(student) : -1;
     if (!shown || order < 0) return {};
     const over = shown.wrong.get(student);
     return {
@@ -79,31 +108,50 @@ function Half({
         <tr>
           <th scope="col">Nº</th>
           <th scope="col">Aluno</th>
-          {MARKS.map(({ id, max }) => {
-            const mean = meanOf(students, id);
+          {columns.map((part) => {
+            const mean = meanOf(students, part);
+            const worth = part.max === null ? 'sem valor' : `de ${short(part.max)}`;
+            const words = (
+              <>
+                <span>{part.name}</span>
+                <small>{mean === null ? worth : `média ${short(mean)}`}</small>
+              </>
+            );
             return (
-              <th key={id} scope="col" title={`${MARK_NAMES[id]}, vale ${short(max)}`}>
-                {SHORT_NAMES[id]}
-                <small>{mean === null ? `de ${short(max)}` : `média ${short(mean)}`}</small>
+              <th key={part.id} scope="col" title={about(part)} data-kind={part.kind}>
+                {part.kind === 'atividade' && !locked ? (
+                  <button
+                    type="button"
+                    aria-label={`Mudar a atividade ${part.name}`}
+                    onClick={() => onActivity(part)}
+                  >
+                    {words}
+                    <Pencil size={10} aria-hidden="true" />
+                  </button>
+                ) : (
+                  words
+                )}
               </th>
             );
           })}
           <th scope="col">
-            Total<small>de {term.max}</small>
+            Total<small>de {short(term.max)}</small>
           </th>
-          <th scope="col" title={`Pontos que faltam para ${term.min}`}>
-            Falta<small>para {term.min}</small>
+          <th scope="col" title={`Pontos que faltam para ${short(term.min)}`}>
+            Falta<small>para {short(term.min)}</small>
           </th>
-          <th scope="col" title="Faltas no mês">
-            Faltas<small>no mês</small>
-          </th>
+          {unknown ? null : (
+            <th scope="col" title="Faltas no mês">
+              Faltas<small>no mês</small>
+            </th>
+          )}
         </tr>
       </thead>
       <tbody>
         {lines.map((line) => {
           const { student, standing } = line;
           return (
-            <tr key={student.id} data-tone={lineTone(line)}>
+            <tr key={student.id} data-tone={lineTone(line, toCome)}>
               <td>{student.number}</td>
               <th scope="row">
                 <button type="button" onClick={() => onStudent(student.id)}>
@@ -111,34 +159,40 @@ function Half({
                   <span>{student.name}</span>
                 </button>
               </th>
-              {MARKS.map(({ id, max }) => (
-                <td key={id} onFocus={() => onMark(id)}>
-                  <span
-                    className="tr-field"
-                    data-mark-column={id}
-                    data-level={levelIn(student.marks[id], max)}
-                    {...waitOf(student.id, id)}
-                  >
-                    <MarkField
-                      student={student}
-                      mark={
-                        (shown?.mark === id && shown.wrong.get(student.id)) || student.marks[id]
-                      }
-                      max={max}
-                      onMark={(who: string, value: Mark) => onSetMark(who, id, value)}
-                    />
-                  </span>
-                </td>
-              ))}
+              {columns.map((part) => {
+                const mark = markOf(student, part.id);
+                return (
+                  <td key={part.id} onFocus={() => onMark(part.id)}>
+                    <span
+                      className="tr-field"
+                      data-mark-column={part.id}
+                      data-level={levelIn(mark, part, term)}
+                      {...waitOf(student.id, part.id)}
+                    >
+                      <MarkField
+                        student={student}
+                        mark={(shown?.part === part.id && shown.wrong.get(student.id)) || mark}
+                        max={part.max}
+                        locked={locked}
+                        onMark={(who: string, value: Mark) => onSetMark(who, part.id, value)}
+                      />
+                    </span>
+                  </td>
+                );
+              })}
               <td>
                 <b data-level={standing.level}>
                   {standing.sum === null ? '–' : short(standing.sum)}
                 </b>
               </td>
-              <td data-far={standing.missing > standing.left}>
+              <td data-quiet="true" data-far={standing.missing > standing.left}>
                 {standing.missing === 0 ? '✓' : short(standing.missing)}
               </td>
-              <td data-many={student.absences >= MANY_ABSENCES}>{student.absences || '–'}</td>
+              {unknown ? null : (
+                <td data-quiet="true" data-many={(student.absences ?? 0) >= MANY_ABSENCES}>
+                  {student.absences || '–'}
+                </td>
+              )}
             </tr>
           );
         })}
@@ -159,49 +213,64 @@ export function Sheet({
   onMark,
   onUndo,
   onOneByOne,
+  onActivity,
+  saving,
   shown,
 }: Readonly<{
   group: SchoolClass;
   students: Student[];
   /** The grades that wait for the teacher's yes, each in its cell. */
   shown: Shown | null;
-  term: Term;
+  term: ClassTerm;
   phone: boolean;
   onSetMark: SetMark;
   onStudent: (id: string) => void;
-  onMark: (mark: MarkId) => void;
+  onMark: (part: string) => void;
   onUndo?: () => void;
   /** On a phone, one student at a time. */
   onOneByOne: () => void;
+  /** Opens one of the teacher's activities or, without one, a new one. */
+  onActivity: (part?: Part) => void;
+  /** Whether what was typed is saved. */
+  saving: ReactNode;
 }>) {
+  const locked = !takesGrades(term, group);
+  const parallel = parallelOf(students, term);
+  const columns = parallel ? [...term.parts, parallel] : term.parts;
+  const least = `${Math.round(passingShare(term))}%`;
   const [filter, setFilter] = useState<Filter>('todos');
   const all = students.map((student) => ({ student, standing: standingOf(student, term) }));
   const matching = (wanted: Filter) =>
     all.filter(({ student, standing }) => {
       if (wanted === 'todos') return true;
       if (wanted === 'baixo') return standing.level === 'below';
-      return MARKS.some(({ id }) => student.marks[id] === null && hasStarted(students, id));
+      return term.parts.some(({ id }) => markOf(student, id) === null && hasStarted(students, id));
     });
   // Whoever entered the filter stays until it changes: no line leaves while its mark is typed.
   const kept = useMemo(
     () => new Set(matching(filter).map(({ student }) => student.id)),
-    [filter, group.id, term],
+    [filter, group.id, term.id],
   );
   const lines = all.filter(({ student }) => kept.has(student.id));
-  const split = !phone && students.length > ONE_COLUMN ? Math.ceil(lines.length / 2) : lines.length;
+  const halved = !phone && students.length > ONE_COLUMN && columns.length <= HALF_COLUMNS;
+  const split = halved ? Math.ceil(lines.length / 2) : lines.length;
   const halves = [lines.slice(0, split), lines.slice(split)].filter((half) => half.length);
   return (
     <section
       className="ts-sheet"
       aria-label={`Notas do ${group.label}`}
       style={
-        { '--lines': Math.max(split, 12), '--all': Math.max(lines.length, 12) } as CSSProperties
+        {
+          '--lines': Math.max(split, 12),
+          '--all': Math.max(lines.length, 12),
+          '--columns': columns.length,
+        } as CSSProperties
       }
     >
       <header>
         <h1>
           {group.label}
-          <small>{SUBJECTS[group.subject].name}</small>
+          <small>{subjectName(group.subject)}</small>
         </h1>
         <FilterTagsV1
           inline
@@ -218,7 +287,7 @@ export function Sheet({
             },
             {
               id: 'baixo',
-              label: phone ? 'Abaixo' : 'Abaixo de 60%',
+              label: phone ? 'Abaixo' : `Abaixo de ${least}`,
               icon: <CircleAlert size={13} aria-hidden />,
               count: matching('baixo').length,
             },
@@ -230,6 +299,7 @@ export function Sheet({
             },
           ]}
         />
+        {saving}
         {onUndo ? (
           <Button
             size="sm"
@@ -242,7 +312,19 @@ export function Sheet({
             {phone ? null : 'Desfazer'}
           </Button>
         ) : null}
-        {phone ? (
+        {locked ? null : (
+          <Button
+            size="sm"
+            variant="secondary"
+            isIconOnly={phone}
+            aria-label="Nova atividade"
+            onPress={() => onActivity()}
+          >
+            <Plus size={15} aria-hidden="true" />
+            {phone ? null : 'Nova atividade'}
+          </Button>
+        )}
+        {phone && !locked && partToType(students, term) ? (
           <Button size="sm" isIconOnly aria-label="Lançar um por um" onPress={onOneByOne}>
             <ListOrdered size={16} aria-hidden="true" />
           </Button>
@@ -255,10 +337,13 @@ export function Sheet({
             lines={half}
             students={students}
             term={term}
+            columns={columns}
+            locked={locked}
             shown={shown}
             onSetMark={onSetMark}
             onStudent={onStudent}
             onMark={onMark}
+            onActivity={onActivity}
           />
         ))}
         {halves.length ? null : <p>Ninguém aqui. Tudo em dia.</p>}

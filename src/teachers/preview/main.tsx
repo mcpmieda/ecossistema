@@ -1,15 +1,16 @@
 import { Moon, Smartphone, Sun, Sunset, X } from 'lucide-react';
 import { StrictMode, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { ROOM_VIEW } from '../home/plans';
-import { HomePortal } from '../home/portal';
-import { MANY } from '../sample-data';
+import type { TeachersPanelV1 } from '../../../shared/teachers/panel-v1';
+import { TeachersApp } from '../app';
+import { firstWord } from '../school';
+import '../home/home.css';
 import './preview.css';
 
 /*
- * The design's preview (npm run dev:admin-preview, /professores-preview.html): the portal with
- * invented people, a switch for the hour of the day and for the number of classes, and the same page
- * in a phone. Never built.
+ * The portal's preview (npm run dev:admin-preview, /professores-preview.html): the real pages over
+ * the preview's own server and invented year, as each of the invented teachers, with a switch for the
+ * hour of the day and the same page in a phone. Never built.
  */
 const HOURS = {
   manha: ['Manhã', 8 * 60 + 52, Sun],
@@ -17,26 +18,23 @@ const HOURS = {
   noite: ['Noite', 19 * 60 + 40, Moon],
 } as const;
 type Hour = keyof typeof HOURS;
-/** From where the real rooms are seen, as the address calls it. */
-const ROOM_VIEWS = [
-  ['door', 'porta', 'Da porta'],
-  ['back', 'fundo', 'Do fundo'],
-  ['corner', 'diagonal', 'Diagonal'],
-  ['above', 'cima', 'De cima'],
-] as const;
 
 const framed = window.self !== window.top;
 document.documentElement.toggleAttribute('data-framed', framed);
 const asked = new URLSearchParams(location.search);
 const askedHour = asked.get('hora');
 
-const inUse = ROOM_VIEWS.find(([view]) => view === ROOM_VIEW)![1];
-const addressOf = (hour: Hour, { many = MANY, view = inUse as string } = {}) =>
-  `?hora=${hour}&turmas=${many ? 15 : 6}&vista=${view}`;
-const visit = (address: string, page = '#hoje') => {
-  history.replaceState(null, '', `${address}${page}`);
-  location.reload();
+/** Who has access in the invented year, for the preview's own bar. */
+const teachers = fetch('/api/gradebook/teachers-panel?ano=2027')
+  .then((response) => response.json() as Promise<TeachersPanelV1>)
+  .then((panel) => panel.teachers.filter(({ access }) => access));
+const visit = (change: Record<string, string>) => {
+  for (const [name, value] of Object.entries(change)) asked.set(name, value);
+  location.search = asked.toString();
 };
+/** The preview's session is of the administration: without a teacher it opens as the first one. */
+if (!asked.has('professor'))
+  void teachers.then(([first]) => first && visit({ professor: first.oid }));
 
 function Preview() {
   const [hour, setHour] = useState<Hour>(
@@ -45,13 +43,22 @@ function Preview() {
   const [started, setStarted] = useState(() => Date.now());
   const [passed, setPassed] = useState(0);
   const [phone, setPhone] = useState(false);
+  const [people, setPeople] = useState<{ oid: string; name: string }[]>([]);
   useEffect(() => {
     const timer = setInterval(() => setPassed(Math.floor((Date.now() - started) / 60_000)), 5_000);
     return () => clearInterval(timer);
   }, [started]);
+  useEffect(() => void teachers.then(setPeople), []);
   return (
     <>
-      <HomePortal now={HOURS[hour][1] + passed} />
+      {asked.has('professor') ? (
+        <TeachersApp
+          now={HOURS[hour][1] + passed}
+          date={new Date()}
+          onSignIn={() => location.reload()}
+          onLeave={() => location.reload()}
+        />
+      ) : null}
       {framed ? null : (
         <div className="pv-bar" role="group" aria-label="Prévia">
           {(Object.keys(HOURS) as Hour[]).map((key) => {
@@ -72,24 +79,14 @@ function Preview() {
               </button>
             );
           })}
-          {[6, 15].map((count) => (
+          {people.map(({ oid, name }) => (
             <button
-              key={count}
+              key={oid}
               type="button"
-              aria-pressed={MANY === (count === 15)}
-              onClick={() => visit(addressOf(hour, { many: count === 15 }))}
+              aria-pressed={asked.get('professor') === oid}
+              onClick={() => visit({ professor: oid })}
             >
-              {count} turmas
-            </button>
-          ))}
-          {ROOM_VIEWS.map(([view, address, name]) => (
-            <button
-              key={view}
-              type="button"
-              aria-pressed={view === ROOM_VIEW}
-              onClick={() => visit(addressOf(hour, { view: address }), '#sala')}
-            >
-              {name}
+              {firstWord(name)}
             </button>
           ))}
           <button type="button" aria-pressed={phone} onClick={() => setPhone(!phone)}>
@@ -103,7 +100,7 @@ function Preview() {
           <iframe
             key={hour}
             title="Portal do Professor no celular"
-            src={`${location.pathname}${addressOf(hour)}${location.hash}`}
+            src={`${location.pathname}?professor=${asked.get('professor')}&hora=${hour}${location.hash}`}
           />
           <button type="button" aria-label="Fechar o celular" onClick={() => setPhone(false)}>
             <X size={18} />

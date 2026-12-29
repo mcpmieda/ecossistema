@@ -1,21 +1,25 @@
 import { Button } from '@heroui/react';
 import { Check, Plus } from 'lucide-react';
-import { useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
+import { useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
 import { greetingAt, lightAt } from '../entrance';
 import {
   clock,
+  comingLessons,
   DAY_NAMES,
-  lessonsOn,
-  TEACHER,
-  TODAY,
+  lessonsToday,
+  longDay,
+  SCHOOL,
+  whenIs,
+  type ClassTerm,
+  type Coming,
   type Grades,
   type Lesson,
   type SchoolClass,
   type Student,
-  type Term,
-} from '../sample-data';
+} from '../school';
 import { SchoolPicture } from '../school-picture';
-import { SUBJECTS, subjectObjects } from '../subjects';
+import { saveChange } from '../server';
+import { subjectName, subjectObjects } from '../subjects';
 import { Face } from '../ui';
 import mug from './assets/caneca.webp';
 import { drawFacts, factsOf } from './facts';
@@ -26,7 +30,7 @@ import {
   firstName,
   short,
   standingOf,
-  withoutMark,
+  stillToType,
   type Lens,
   type Standing,
 } from './standing';
@@ -69,9 +73,10 @@ const lessonState = (lesson: Lesson, now: number) => {
 const doneShare = ({ start, end }: Lesson, now: number) =>
   Math.min(1, Math.max(0, (now - start) / (end - start)));
 /** When a lesson is, against the clock. */
-function timeOf(lesson: Lesson, now: number): { tag: string; hours: string } {
+function timeOf(coming: Coming, now: number): { tag: string; hours: string } {
+  const { lesson, away } = coming;
   const hours = `${clock(lesson.start)} às ${clock(lesson.end)}`;
-  if (lesson.weekday !== TODAY.weekday) return { tag: 'Amanhã', hours };
+  if (away) return { tag: whenIs(coming), hours };
   const state = lessonState(lesson, now);
   if (state !== 'now') return { tag: state === 'past' ? 'Já foi' : 'Hoje', hours };
   const left = Math.max(1, Math.ceil(lesson.end - now));
@@ -92,7 +97,7 @@ function DayLine({
   lessons,
   shown,
   onLesson,
-}: Readonly<{ now: number; lessons: Lesson[]; shown: Lesson; onLesson: (id: string) => void }>) {
+}: Readonly<{ now: number; lessons: Lesson[]; shown?: Lesson; onLesson: (id: string) => void }>) {
   return (
     <section className="th-day" aria-label="Seu dia">
       {SHIFTS.map(({ name, start, end }) => {
@@ -109,7 +114,7 @@ function DayLine({
                   onClick={() => onLesson(lesson.id)}
                   aria-pressed={lesson === shown}
                   title={`${clock(lesson.start)} às ${clock(lesson.end)}`}
-                  aria-label={`${lesson.group.label}, ${SUBJECTS[lesson.group.subject].name}, ${clock(lesson.start)} às ${clock(lesson.end)}`}
+                  aria-label={`${lesson.group.label}, ${subjectName(lesson.group.subject)}, ${clock(lesson.start)} às ${clock(lesson.end)}`}
                   data-when={lessonState(lesson, now)}
                   style={
                     {
@@ -130,22 +135,29 @@ function DayLine({
   );
 }
 
-const FIRST_REMINDERS = [
-  { id: 1, text: 'Levar os mapas para o 8A', done: false },
-  { id: 2, text: 'Corrigir a redação do 7D', done: true },
-];
-/** The teacher's own notes. Kept only while the page is open: nothing is stored in the browser. */
+/** What fits in the tile. */
+const REMINDERS = 6;
+/** The teacher's own notes. */
 function Reminders() {
-  const [list, setList] = useState(FIRST_REMINDERS);
+  const [list, setList] = useState(() =>
+    SCHOOL.reminders.map((reminder, id) => ({ id, ...reminder })),
+  );
   const [text, setText] = useState('');
+  const next = useRef(SCHOOL.reminders.length);
+  const keep = (now: typeof list) => {
+    setList(now);
+    SCHOOL.reminders = now.map(({ text: note, done }) => ({ text: note, done }));
+    void saveChange({ operation: 'reminders', reminders: SCHOOL.reminders }).catch(() => undefined);
+  };
   const add = (event: FormEvent) => {
     event.preventDefault();
     if (!text.trim()) return;
-    setList([{ id: Date.now(), text: text.trim(), done: false }, ...list].slice(0, 6));
+    next.current += 1;
+    keep([{ id: next.current, text: text.trim(), done: false }, ...list].slice(0, REMINDERS));
     setText('');
   };
   const change = (id: number) =>
-    setList(list.map((item) => (item.id === id ? { ...item, done: !item.done } : item)));
+    keep(list.map((item) => (item.id === id ? { ...item, done: !item.done } : item)));
   return (
     <Part title="Meus lembretes" className="th-notes">
       <ul>
@@ -189,17 +201,15 @@ function ClassTile({
 }: Readonly<{
   group: SchoolClass;
   students: Student[];
-  term: Term;
+  term: ClassTerm;
   now: boolean;
   every: number;
   delay: number;
   onClassroom: (id: string, lens?: Lens) => void;
   onGrades: (id: string) => void;
 }>) {
-  const missing = term.week ? withoutMark(students, 'avaliacao') : 0;
-  const needHelp = term.week
-    ? students.filter((student) => standingOf(student, term).needsHelp).length
-    : 0;
+  const missing = stillToType(students, term);
+  const needHelp = students.filter((student) => standingOf(student, term).needsHelp).length;
   const count = (id: string, value: number, text: string) => ({
     id,
     node: (
@@ -212,7 +222,7 @@ function ClassTile({
   });
   return (
     <LiveTile
-      label={`${group.label}, ${SUBJECTS[group.subject].name}: ${missing || 'nenhuma'} por lançar, ${needHelp} em alerta`}
+      label={`${group.label}, ${subjectName(group.subject)}: ${missing || 'nenhuma'} por lançar, ${needHelp} em alerta`}
       every={every}
       delay={delay}
       onOpen={(face) => {
@@ -227,7 +237,7 @@ function ClassTile({
               <img src={subjectObjects(group.subject)} alt="" />
               {now ? <em>Agora</em> : null}
               <strong>{group.label}</strong>
-              <span>{SUBJECTS[group.subject].name}</span>
+              <span>{subjectName(group.subject)}</span>
             </span>
           ),
         },
@@ -274,7 +284,7 @@ function HelpFaces({
 export function Today({
   now,
   grades,
-  term,
+  termOf,
   classes,
   subjects,
   school,
@@ -287,7 +297,8 @@ export function Today({
 }: Readonly<{
   now: number;
   grades: Grades;
-  term: Term;
+  /** The trimester chosen, as each class has it. */
+  termOf: (group: string) => ClassTerm;
   /** Those in the tiles: all of them or, for whoever has the same class in more than one subject, the
    * ones of the subject chosen in `subjects`. */
   classes: SchoolClass[];
@@ -305,20 +316,20 @@ export function Today({
 }>) {
   /** The lesson the teacher put on stage, and the one it took the place of; without one, the lesson
    * of now or the next. */
-  const [{ chosen, before }, setOnStage] = useState<{ chosen?: string; before?: Lesson }>({});
+  const [{ chosen, before }, setOnStage] = useState<{ chosen?: string; before?: Coming }>({});
   const [order] = useState(drawFacts);
-  const lessons = lessonsOn(TODAY.weekday);
+  const lessons = lessonsToday();
   const current = lessons.find(({ start, end }) => start <= now && now < end);
-  const lesson =
-    lessons.find(({ id }) => id === chosen) ??
-    current ??
-    lessons.find(({ start }) => start > now) ??
-    lessonsOn(TODAY.weekday + 1)[0]!;
+  const ahead = comingLessons(now);
+  const picked = lessons.find(({ id }) => id === chosen);
+  const day = ahead.find(({ away }) => away === 0)?.day ?? '';
+  const coming: Coming | undefined = picked ? { lesson: picked, day, away: 0 } : ahead[0];
   const light = lightAt(now);
   const facts = factsOf({
+    now,
     order,
     grades,
-    term,
+    termOf,
     onClassroom,
     onGrades,
     onStudent,
@@ -328,10 +339,11 @@ export function Today({
     look: 'escola',
     picture: <SchoolPicture light={light} className="th-object th-school" />,
   }));
-  const actOf = (shown: Lesson): Act => {
-    const { group } = shown;
+  const actOf = (seen: Coming): Act => {
+    const { group } = seen.lesson;
+    const term = termOf(group.id);
     const students = grades[group.id]!;
-    const { tag, hours } = timeOf(shown, now);
+    const { tag, hours } = timeOf(seen, now);
     const needHelp = students
       .map((student) => ({ student, standing: standingOf(student, term) }))
       .filter(({ standing }) => standing.needsHelp)
@@ -347,10 +359,10 @@ export function Today({
         ),
         children: (
           <>
-            <em data-now={shown === current}>{tag}</em>
+            <em data-now={seen.lesson === current}>{tag}</em>
             <h2>
               <span>{group.label}, </span>
-              {SUBJECTS[group.subject].name}
+              {subjectName(group.subject)}
             </h2>
             <p>{hours}</p>
             <div>
@@ -364,7 +376,7 @@ export function Today({
           </>
         ),
       },
-      ...(term.week
+      ...(needHelp.length
         ? [
             {
               id: 'ajuda',
@@ -385,33 +397,34 @@ export function Today({
           ]
         : []),
     ];
-    return { id: `${shown.id} ${term.name}`, scenes, facts };
+    return { id: `${seen.day} ${seen.lesson.id} ${term.name}`, scenes, facts };
   };
   return (
     <div className="th-page">
       <Stage
-        act={actOf(lesson)}
+        act={coming ? actOf(coming) : { id: 'escola', scenes: [], facts }}
         past={before && actOf(before)}
         light={light}
         chosen={chosen !== undefined}
       >
         <h1>
-          {greetingAt(now)}, {TEACHER.first}
+          {greetingAt(now)}, {SCHOOL.teacher.first}
         </h1>
         <p>
-          {DAY_NAMES[TODAY.weekday]},{' '}
-          {TODAY.date.toLocaleDateString('pt-BR', { day: 'numeric', month: 'long' })}, {clock(now)}
+          {DAY_NAMES[SCHOOL.today.weekday]}, {longDay(SCHOOL.today.date)}, {clock(now)}
         </p>
       </Stage>
-      <DayLine
-        now={now}
-        lessons={lessons}
-        shown={lesson}
-        onLesson={(id) => {
-          setOnStage({ chosen: id, before: lesson });
-          onPick(lessons.find((item) => item.id === id)!.group.id);
-        }}
-      />
+      {lessons.length ? (
+        <DayLine
+          now={now}
+          lessons={lessons}
+          shown={coming?.away === 0 ? coming.lesson : undefined}
+          onLesson={(id) => {
+            setOnStage({ chosen: id, before: coming });
+            onPick(lessons.find((item) => item.id === id)!.group.id);
+          }}
+        />
+      ) : null}
       <div className="th-work" data-many={classes.length > MANY_CLASSES}>
         {finder}
         <Part
@@ -430,7 +443,7 @@ export function Today({
                 key={item.id}
                 group={item}
                 students={grades[item.id]!}
-                term={term}
+                term={termOf(item.id)}
                 now={current?.group.id === item.id}
                 every={TURN_MS * classes.length}
                 delay={TURN_MS * (index + 1)}

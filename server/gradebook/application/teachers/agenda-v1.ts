@@ -1,11 +1,11 @@
 import type {
-  BookingV1,
   NoticeV1,
   ReleaseV1,
   ResourceV1,
   ShiftV1,
   TermIdV1,
 } from '../../../../shared/teachers/panel-v1';
+import type { PortalBookingV1 } from '../../../../shared/teachers/portal-v1';
 import type { GradebookPostgresTransactionV1 } from '../../persistence/postgres/postgres-database-v1';
 import { SCHOOL_TODAY_SQL_V1 } from '../school-year-v1';
 
@@ -40,9 +40,9 @@ export async function bookingsV1(
   tx: TxV1,
   year: number,
   since: string,
-): Promise<(BookingV1 & { teacher: string })[]> {
+): Promise<PortalBookingV1[]> {
   const rows = await tx.query<Row>(
-    `SELECT r.id::text,r.recurso,to_char(r.dia,'YYYY-MM-DD') AS day,r.turno,r.aula,r.turma_id,r.oid::text,c.nome
+    `SELECT r.id::text,r.recurso,to_char(r.dia,'YYYY-MM-DD') AS day,r.turno,r.aula,r.turma_id,r.oid::text,c.nome,t.codigo
     FROM gradebook.reserva r JOIN gradebook.turma t ON t.id=r.turma_id JOIN gradebook.professor_conta c ON c.oid=r.oid
     WHERE t.ano=$1 AND r.dia>=${since} ORDER BY r.dia,r.turno,r.aula`,
     [year],
@@ -56,6 +56,7 @@ export async function bookingsV1(
     classId: String(row.turma_id),
     oid: String(row.oid),
     teacher: String(row.nome),
+    code: String(row.codigo),
   }));
 }
 export async function noticesV1(tx: TxV1): Promise<NoticeV1[]> {

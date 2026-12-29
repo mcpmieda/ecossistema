@@ -833,3 +833,53 @@ body {
     transition: none !important;
   }
 }
+
+/* Whether what was typed is with the school. */
+.tp-saving {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12.5px;
+  font-weight: 500;
+  opacity: 0.75;
+  white-space: nowrap;
+}
+.tp-saving[data-kind='saved'] svg {
+  color: #12a15a;
+}
+.tp-saving[data-kind='saving'] svg {
+  animation: tp-turn 0.9s linear infinite;
+}
+.tp-saving[data-kind='away'] {
+  padding: 3px 10px;
+  border-radius: 99px;
+  background: #ffe1a8;
+  color: #5b3b00;
+  opacity: 1;
+}
+@keyframes tp-turn {
+  to {
+    rotate: 360deg;
+  }
+}
+/* What the school did not take, or somebody else changed, until the teacher reads it. */
+.tp-app .tp-alert {
+  display: flex;
+  width: fit-content;
+  max-width: calc(100% - 24px);
+  align-items: center;
+  gap: 8px;
+  padding: 6px 6px 6px 16px;
+  margin: 0 auto 8px;
+  border-radius: 14px;
+  background: #ffe9eb;
+  color: #8c1425;
+  font-size: 14px;
+  font-weight: 550;
+  animation: tp-arrive 0.4s var(--ease) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tp-saving svg {
+    animation: none !important;
+  }
+}

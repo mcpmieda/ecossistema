@@ -811,10 +811,39 @@
   opacity: 1;
   translate: 0 0;
 }
-.tr-ruler img {
+.tr-ruler svg {
+  display: block;
+  overflow: hidden;
   width: 100%;
   border-radius: 6px;
   box-shadow: 0 16px 22px -8px rgb(0 0 0 / 0.55);
+}
+.tr-ruler path {
+  fill: none;
+  stroke: #33211a;
+  stroke-width: 1.3;
+}
+.tr-ruler path[data-least] {
+  stroke: #b5152b;
+  stroke-width: 3;
+}
+.tr-ruler text {
+  fill: #2b1b14;
+  font-size: 23px;
+  font-weight: 800;
+  text-anchor: middle;
+}
+.tr-ruler text[data-least='true'] {
+  fill: #b5152b;
+}
+.tr-ruler svg[data-size='phone'] path {
+  stroke-width: 3;
+}
+.tr-ruler svg[data-size='phone'] path[data-least] {
+  stroke-width: 7;
+}
+.tr-ruler svg[data-size='phone'] text {
+  font-size: 44px;
 }
 .tr-foot {
   position: relative;

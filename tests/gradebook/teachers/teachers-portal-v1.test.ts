@@ -304,10 +304,14 @@ describe('the class and the school', () => {
     const book = (lesson: number, person = teacher(HELENA)) =>
       change({ operation: 'book', id, resource: 'video', day: monday, lesson }, person);
     expect(await book(2)).toEqual({ state: 'refused', reason: 'not-yours' });
-    expect(await book(1)).toEqual({ state: 'saved' });
+    const booked = await book(1);
+    expect(booked).toMatchObject({ state: 'saved' });
     expect(await book(1)).toEqual({ state: 'refused', reason: 'taken' });
     const [booking] = (await read(teacher(MARCOS))).bookings;
-    expect(booking).toMatchObject({ day: monday, lesson: 1, teacher: 'Helena Duarte' });
+    expect(booking).toMatchObject({
+      ...{ day: monday, lesson: 1, teacher: 'Helena Duarte', code: '6A' },
+      id: (booked as { booking: string }).booking,
+    });
     const unbook = { operation: 'unbook', booking: booking!.id } as const;
     expect(await change(unbook, teacher(MARCOS))).toEqual({
       state: 'refused',
@@ -315,6 +319,13 @@ describe('the class and the school', () => {
     });
     expect(await change(unbook)).toEqual({ state: 'saved' });
   });
+});
+
+it('keeps the teacher’s own notes', async () => {
+  const reminders = [{ text: 'Levar os mapas', done: false }];
+  expect(await change({ operation: 'reminders', reminders })).toEqual({ state: 'saved' });
+  expect((await read()).reminders).toEqual(reminders);
+  expect((await read(teacher(MARCOS))).reminders).toEqual([]);
 });
 
 it('a grade changed after the vote leaves the previous Conselho for the school to say', async () => {

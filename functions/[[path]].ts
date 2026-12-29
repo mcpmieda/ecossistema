@@ -71,11 +71,26 @@ import { handleFrequencyAdminRequestV2 } from '../server/collector/frequency-htt
 
 type Context = EventContext<RuntimeEnv, string, unknown>;
 
+/** The pages of their own a sign-in, a failed one and a sign-out may come back to, by the name the
+ * address gives them (`?para=`): never an address of whoever asks. */
+const OWN_PAGES_V1 = { professores: '/professores' } as const;
+type OwnPageV1 = keyof typeof OWN_PAGES_V1;
+const isOwnPageV1 = (value: unknown): value is OwnPageV1 =>
+  typeof value === 'string' && Object.hasOwn(OWN_PAGES_V1, value);
+function askedPageV1(request: Request): OwnPageV1 | undefined {
+  const asked = new URL(request.url).searchParams.get('para');
+  return isOwnPageV1(asked) ? asked : undefined;
+}
+/** The Centro or, when asked for, that page of its own. */
+const backToV1 = (env: RuntimeEnv, page: OwnPageV1 | undefined) =>
+  page ? new URL(OWN_PAGES_V1[page], env.OFFICIAL_ORIGIN).toString() : env.OFFICIAL_ORIGIN;
+
 type StoredAuthTransaction = {
   state: string;
   nonce: string;
   verifier: string;
   exp: number;
+  page?: OwnPageV1;
 };
 
 type AuthTransactionEnvelope = {
@@ -119,7 +134,8 @@ function isStoredAuthTransaction(value: unknown): value is StoredAuthTransaction
     typeof transaction.state === 'string' &&
     typeof transaction.nonce === 'string' &&
     typeof transaction.verifier === 'string' &&
-    typeof transaction.exp === 'number'
+    typeof transaction.exp === 'number' &&
+    (transaction.page === undefined || isOwnPageV1(transaction.page))
   );
 }
 
@@ -159,6 +175,7 @@ function authFailureResponse({
   status,
   cause,
   authCookie,
+  page,
 }: {
   env: RuntimeEnv;
   correlationId: string;
@@ -167,6 +184,7 @@ function authFailureResponse({
   status: number;
   cause: string;
   authCookie: string;
+  page?: OwnPageV1;
 }): Response {
   const log = JSON.stringify({
     message: 'authentication_failed',
@@ -179,7 +197,7 @@ function authFailureResponse({
   if (status >= 500) console.error(log);
   else console.warn(log);
 
-  const location = new URL(env.OFFICIAL_ORIGIN);
+  const location = new URL(backToV1(env, page));
   location.searchParams.set('authError', '1');
   location.searchParams.set('correlationId', correlationId);
   const headers = new Headers({ Location: location.toString() });
@@ -243,13 +261,14 @@ async function serveAuthLoginV1(request: Request, env: ValidEnvV1): Promise<Resp
   const transaction = await newAuthTransaction();
   const existing = await readAuthTransactions(request, env.SESSION_SECRET);
   const { state, nonce, verifier, exp } = transaction;
+  const page = askedPageV1(request);
   return new Response(null, {
     status: 302,
     headers: {
       Location: authorizationUrl(env, transaction),
       // The new transaction is live, so this is always the sealed cookie, never a clear one.
       'Set-Cookie': await temporaryAuthCookie(
-        [...existing, { state, nonce, verifier, exp }],
+        [...existing, { state, nonce, verifier, exp, ...(page && { page }) }],
         env.SESSION_SECRET,
       ),
     },
@@ -284,6 +303,7 @@ async function serveAuthCallbackV1(
       status: 401,
       cause: 'identity_provider_returned_error',
       authCookie: remainingAuthCookie,
+      page: transaction?.page,
     });
   }
   if (!code || !transaction || transaction.exp <= now) {
@@ -295,6 +315,7 @@ async function serveAuthCallbackV1(
       status: 401,
       cause: 'missing_expired_or_mismatched_transaction',
       authCookie: remainingAuthCookie,
+      page: transaction?.page,
     });
   }
 
@@ -310,6 +331,7 @@ async function serveAuthCallbackV1(
       status: 502,
       cause: 'identity_provider_exchange_rejected',
       authCookie: remainingAuthCookie,
+      page: transaction?.page,
     });
   }
 
@@ -325,6 +347,7 @@ async function serveAuthCallbackV1(
       status: 401,
       cause: 'id_token_failed_validation',
       authCookie: remainingAuthCookie,
+      page: transaction?.page,
     });
   }
 
@@ -338,6 +361,7 @@ async function serveAuthCallbackV1(
       status: 403,
       cause: 'no_recognized_institutional_role',
       authCookie: remainingAuthCookie,
+      page: transaction?.page,
     });
   }
 
@@ -361,7 +385,9 @@ async function serveAuthCallbackV1(
   const session = await seal(applicationSession, env.SESSION_SECRET, 'admin-session');
   // A sign-in asked by the collector's authorization page goes back to it.
   const collectorReturn = await collectorSignInReturnV1(request, env);
-  const headers = new Headers({ Location: collectorReturn?.location ?? env.OFFICIAL_ORIGIN });
+  const headers = new Headers({
+    Location: collectorReturn?.location ?? backToV1(env, transaction.page),
+  });
   headers.append(
     'Set-Cookie',
     secureCookie(SESSION_COOKIE, session, { maxAge: applicationSession.exp - authenticatedAt }),
@@ -383,7 +409,7 @@ async function serveAuthLogoutV1(request: Request, env: ValidEnvV1): Promise<Res
       session.sid,
       Math.max(session.exp, session.authenticatedAt + LONGEST_SESSION_SECONDS_V1),
     );
-  const headers = new Headers({ Location: env.OFFICIAL_ORIGIN });
+  const headers = new Headers({ Location: backToV1(env, askedPageV1(request)) });
   headers.append('Set-Cookie', clearCookie(SESSION_COOKIE));
   headers.append('Set-Cookie', clearCookie(AUTH_COOKIE));
   return new Response(null, { status: 303, headers });

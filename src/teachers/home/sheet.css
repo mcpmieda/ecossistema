@@ -124,6 +124,42 @@
   font-weight: 500;
   letter-spacing: -0.02em;
 }
+/* An assessment: its name, as much of it as fits, over what it is worth. The teacher's own opens to
+ * be changed. */
+.ts-half thead th[data-kind] {
+  padding: 0 1px;
+  font-size: 11px;
+  letter-spacing: -0.02em;
+}
+.ts-half thead th[data-kind] :is(span, small) {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ts-half thead th[data-kind] button {
+  position: relative;
+  display: block;
+  padding: 0 4px;
+  border-radius: 8px;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: center;
+  transition: background-color 0.2s;
+}
+.ts-half thead th[data-kind] button:is(:hover, :focus-visible) {
+  background: #dfe4f7;
+  color: var(--accent);
+}
+.ts-half thead th[data-kind] svg {
+  position: absolute;
+  right: 3px;
+  bottom: 4px;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+.ts-half thead th[data-kind] button:is(:hover, :focus-visible) svg {
+  opacity: 1;
+}
 .ts-half tbody :is(td, th) {
   height: var(--line);
   border-bottom: 1px solid #eceef6;
@@ -157,7 +193,7 @@
   color: var(--quiet);
   font-size: 11px;
 }
-.ts-half th button {
+.ts-half tbody th button {
   display: flex;
   width: 100%;
   height: 100%;
@@ -168,7 +204,7 @@
   letter-spacing: -0.01em;
   text-align: left;
 }
-.ts-half th button span:last-child {
+.ts-half tbody th button span:last-child {
   overflow: hidden;
   min-width: 0;
   text-overflow: ellipsis;
@@ -228,6 +264,13 @@
   box-shadow: 0 0 0 2px #e0364a;
   color: #e0364a;
 }
+.tr-field .tp-field:read-only {
+  box-shadow: none;
+  cursor: default;
+}
+.tr-field[data-level='none'] .tp-field:read-only {
+  background: #f1f3fa;
+}
 .tr-field .tp-field[data-state='absent'] {
   font-size: 10.5px;
   font-weight: 600;
@@ -250,13 +293,13 @@
   background: var(--below);
   color: #fff;
 }
+.ts-half td[data-quiet] {
+  color: var(--quiet);
+}
 .ts-half td[data-far='true'],
 .ts-half td[data-many='true'] {
   color: var(--below);
   font-weight: 700;
-}
-.ts-half td:nth-last-child(-n + 2) {
-  color: var(--quiet);
 }
 
 /* The class in numbers, at the side. */

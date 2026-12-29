@@ -1,11 +1,10 @@
 import { Button, Label, Slider } from '@heroui/react';
 import { Shuffle } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
-import type { MarkId, SchoolClass, Student, Term } from '../sample-data';
-import { SUBJECTS } from '../subjects';
+import { markOf, type ClassTerm, type Part, type SchoolClass, type Student } from '../school';
+import { subjectName } from '../subjects';
 import { Face } from '../ui';
-import ruler from './assets/regua.webp';
-import rulerPhone from './assets/regua-celular.webp';
+import wood from './assets/madeira.webp';
 import { written, type Shown } from './assistant';
 import { Figure, metreAt, sizeIn } from './figure';
 import { desksOf, planOf, ROOM_VIEW, seatsFor } from './plans';
@@ -13,7 +12,7 @@ import { RoomScreen, useStage } from './room';
 import { seated as seatedIn, type Seating } from './seating';
 import {
   firstName,
-  MARK_NAMES,
+  passingShare,
   reducedMotion,
   short,
   standingOf,
@@ -23,14 +22,14 @@ import {
 
 type Seated = { student: Student; standing: Standing };
 
-/** The ruler's picture, its width for its height, and the px between two students of a pile. */
+/** The ruler, its width for its height, the px between two students of a pile and how many numbers
+ * fit on it. */
 const RULERS = {
-  desk: { picture: ruler, ratio: 12.05, rise: 31 },
-  phone: { picture: rulerPhone, ratio: 6.08, rise: 23 },
+  desk: { ratio: 12.05, rise: 31, numbers: 31, ticks: 10 },
+  phone: { ratio: 6.08, rise: 23, numbers: 7, ticks: 5 },
 };
-const RULER_POINTS = 30;
-/** The points of each pile on it. */
-const STEP = 2;
+/** How many piles there is room for on it. */
+const PILES = 15;
 /** The spotlight's radius, across and down, in % of the picture. */
 const SPOT = [9.6, 8.4] as const;
 /** The first name, and the second when another in the class has the same. */
@@ -41,21 +40,57 @@ const nameIn = (student: Student, students: readonly Student[]) => {
     : first;
 };
 
-/** Where a number of points is along the ruler's picture, which has a margin at both ends. */
-const rulerX = (points: number) => 1.613 + 96.774 * Math.min(1, Math.max(0, points / RULER_POINTS));
+/** Where a number of points is along the ruler, in %, with a margin at both ends. */
+const rulerX = (points: number, max: number) =>
+  1.613 + 96.774 * Math.min(1, Math.max(0, points / max));
+
+/** The trimester's own ruler: the points it is worth and, in red, the least to pass. */
+function Ruler({
+  term: { max, min },
+  size,
+}: Readonly<{ term: ClassTerm; size: 'desk' | 'phone' }>) {
+  const { ratio, numbers, ticks } = RULERS[size];
+  const height = 1000 / ratio;
+  const step = [1, 2, 5, 10, 20, 50, 100].find((each) => max / each <= numbers)!;
+  const at = (points: number) => rulerX(points, max) * 10;
+  const marks = Array.from({ length: Math.floor((max * ticks) / step) + 1 }, (_, tick) => tick);
+  const line = (points: number, long: number) => `M${at(points).toFixed(2)} 0v${height * long}`;
+  const labels = Array.from({ length: Math.floor(max / step) + 1 }, (_, each) => each * step)
+    // The least to pass is always there, and the numbers that would touch it are not.
+    .filter((points) => Math.abs(points - min) >= step * 0.75);
+  return (
+    <svg viewBox={`0 0 1000 ${height}`} data-size={size}>
+      <image href={wood} width="1000" height={height} preserveAspectRatio="none" />
+      <path
+        d={marks
+          .map((tick) => {
+            if (tick % ticks === 0) return line((tick * step) / ticks, 0.4);
+            return line((tick * step) / ticks, (tick * 2) % ticks === 0 ? 0.26 : 0.18);
+          })
+          .join('')}
+      />
+      <path data-least="true" d={line(min, 0.42)} />
+      {[...labels, min].map((points) => (
+        <text key={points} x={at(points)} y={height * 0.78} data-least={points === min}>
+          {short(points)}
+        </text>
+      ))}
+    </svg>
+  );
+}
 
 /** Each student over the points they have, piled up when several have the same. `guess` is the
  * share of what is still to be graded that everyone would get. */
-function onRuler(seated: Seated[], guess: number) {
+function onRuler(seated: readonly Seated[], guess: number, { max }: ClassTerm) {
   const piles = new Map<number, number>();
   const places = new Map<string, { x: number; pile: number; points: number }>();
   const ordered = [...seated].sort((a, b) => (a.standing.sum ?? 0) - (b.standing.sum ?? 0));
   for (const { student, standing } of ordered) {
     const points = (standing.sum ?? 0) + (standing.left * guess) / 100;
-    const slot = Math.min(RULER_POINTS / STEP - 1, Math.floor(points / STEP));
-    const pile = piles.get(slot) ?? 0;
-    piles.set(slot, pile + 1);
-    places.set(student.id, { x: rulerX((slot + 0.5) * STEP), pile, points });
+    const column = Math.min(PILES - 1, Math.floor((points / max) * PILES));
+    const pile = piles.get(column) ?? 0;
+    piles.set(column, pile + 1);
+    places.set(student.id, { x: rulerX(((column + 0.5) * max) / PILES, max), pile, points });
   }
   return places;
 }
@@ -92,8 +127,8 @@ function useDraw(students: Student[], onStudent: (id: string | null) => void) {
 }
 
 /** The number over a student's face, for what the lens is about. */
-function badgeOf(lens: Lens, mark: MarkId, { student, standing }: Seated): string {
-  if (lens === 'falta') return student.marks[mark] === null ? '+' : '';
+function badgeOf(lens: Lens, part: Part | undefined, { student, standing }: Seated): string {
+  if (lens === 'falta') return part && markOf(student, part.id) === null ? '+' : '';
   if (lens !== 'ajuda' || !standing.needsHelp) return '';
   return standing.level === 'below' ? `−${short(standing.missing)}` : `${student.absences} faltas`;
 }
@@ -132,10 +167,11 @@ function TurningFace({ student, grade }: Readonly<{ student: Student; grade?: Sp
 
 function Caption({
   lens,
-  mark,
+  part,
   term,
   shown,
-}: Readonly<{ lens: Lens; mark: MarkId; term: Term; shown: Shown | null }>) {
+}: Readonly<{ lens: Lens; part: Part | undefined; term: ClassTerm; shown: Shown | null }>) {
+  const least = `${Math.round(passingShare(term))}%`;
   if (shown?.doubt) return <p className="tr-caption">Toque no aluno certo.</p>;
   if (shown && shown.marks.size + shown.wrong.size > 0)
     return <p className="tr-caption">Toque num aluno para corrigir a nota dele.</p>;
@@ -147,12 +183,14 @@ function Caption({
     );
   if (lens === 'falta')
     return (
-      <p className="tr-caption">Toque no aluno para lançar: {MARK_NAMES[mark].toLowerCase()}.</p>
+      <p className="tr-caption">
+        {part ? `Toque no aluno para lançar: ${part.name}.` : 'Nenhuma avaliação neste trimestre.'}
+      </p>
     );
   return (
     <p className="tr-caption">
-      <span data-level="passing">60% ou mais</span>
-      <span data-level="below">Abaixo de 60%</span>
+      <span data-level="passing">{least} ou mais</span>
+      <span data-level="below">Abaixo de {least}</span>
       <span data-level="none">Sem nota</span>
     </p>
   );
@@ -165,7 +203,7 @@ export function Classroom({
   seating,
   term,
   lens,
-  mark,
+  part,
   chosen,
   pointed,
   onStudent,
@@ -176,9 +214,9 @@ export function Classroom({
   students: Student[];
   /** As the teacher arranged them in the Mapa de Sala. */
   seating: Seating;
-  term: Term;
+  term: ClassTerm;
   lens: Lens;
-  mark: MarkId;
+  part: Part | undefined;
   chosen: string | null;
   /** Pointed at in the panel: the light is on them until the mouse leaves. */
   pointed: string | null;
@@ -189,7 +227,7 @@ export function Classroom({
 }>) {
   const size = phone ? 'phone' : 'desk';
   const plan = planOf(group.room, phone ? 'phone' : ROOM_VIEW);
-  const { picture: rule, ratio, rise } = RULERS[size];
+  const { ratio, rise } = RULERS[size];
   const floor = 100 - (100 * plan.width) / plan.height / ratio;
   const order = seatedIn(seating, students, desksOf(group.room));
   const seats = seatsFor(plan, order.length);
@@ -208,7 +246,7 @@ export function Classroom({
   const { spotlight, draw } = useDraw(students, onStudent);
   const seated = students.map((student) => ({ student, standing: standingOf(student, term) }));
   const spots = shown ? spotsOf(shown) : null;
-  const places = lens === 'regua' && !spots ? onRuler(seated, guess) : null;
+  const places = lens === 'regua' && !spots ? onRuler(seated, guess, term) : null;
   const alone = spotlight ?? (spots ? null : pointed);
   const dark =
     spotlight !== null ||
@@ -220,7 +258,7 @@ export function Classroom({
     if (alone) return student.id === alone;
     if (spots) return spots.has(student.id);
     if (lens === 'ajuda') return standing.needsHelp;
-    return lens === 'falta' && student.marks[mark] === null;
+    return lens === 'falta' && part !== undefined && markOf(student, part.id) === null;
   };
   const lit = new Set(seated.filter(isLit).map(({ student }) => student.id));
   /** On the ruler nobody is at a desk for the light to fall on. */
@@ -242,7 +280,7 @@ export function Classroom({
     if (lens === 'ajuda')
       return [String(lit.size), lit.size === 1 ? 'precisa de ajuda' : 'precisam de ajuda'];
     if (lens === 'falta') return [String(lit.size), 'sem nota'];
-    if (!places) return [group.label, SUBJECTS[group.subject].name];
+    if (!places) return [group.label, subjectName(group.subject)];
     const enough = [...places.values()].filter(({ points }) => points >= term.min).length;
     return [String(enough), `de ${students.length} com ${term.min} ou mais`];
   };
@@ -345,7 +383,7 @@ export function Classroom({
             style={{ top: `${floor}%` }}
             aria-hidden="true"
           >
-            <img src={rule} alt="" />
+            <Ruler term={term} size={size} />
           </div>
           <ul className="tr-students" aria-label={`Alunos do ${group.label}, nas carteiras`}>
             {seated.map((item, index) => {
@@ -357,7 +395,7 @@ export function Classroom({
               const place = places?.get(student.id);
               const spot = spots?.get(student.id);
               const graded = spot?.tone === 'new' || spot?.tone === 'wrong' ? spot : undefined;
-              let badge = spots ? (spot?.text ?? '') : badgeOf(lens, mark, item);
+              let badge = spots ? (spot?.text ?? '') : badgeOf(lens, part, item);
               if (graded) badge = '';
               const picked = student.id === chosen;
               const points = standing.sum === null ? 'sem nota' : `${short(standing.sum)} pontos`;
@@ -427,7 +465,7 @@ export function Classroom({
             </Slider.Track>
           </Slider>
         ) : (
-          <Caption lens={lens} mark={mark} term={term} shown={shown} />
+          <Caption lens={lens} part={part} term={term} shown={shown} />
         )}
         <Button size="sm" variant="secondary" onPress={draw} isDisabled={spotlight !== null}>
           <Shuffle size={15} aria-hidden="true" />

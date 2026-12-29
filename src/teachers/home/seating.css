@@ -112,25 +112,7 @@
   margin-top: calc(var(--face) * -0.8);
   filter: drop-shadow(0 3px 3px rgb(0 0 0 / 0.4));
 }
-.tm-students li[data-new='true'] {
-  animation: tm-enrol 0.7s var(--ease) both;
-}
 /* Whoever has just enrolled, until the teacher knows them. */
-.tm-students em {
-  position: absolute;
-  left: 0;
-  translate: -50% 0;
-  bottom: calc(100% + var(--face) * 0.5);
-  padding: 0 7px 1px;
-  border-radius: 99px;
-  background: var(--accent);
-  box-shadow: 0 0 0 1.5px #fff;
-  color: #fff;
-  font-size: 11px;
-  font-style: normal;
-  font-weight: 600;
-  line-height: 1.4;
-}
 @keyframes tm-enrol {
   from {
     opacity: 0;

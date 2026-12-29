@@ -1,11 +1,11 @@
 import { Avatar, ToggleButton, ToggleButtonGroup } from '@heroui/react';
 import { CalendarClock } from 'lucide-react';
 import type { CSSProperties, ReactNode } from 'react';
-import { initials, type Term } from './sample-data';
+import { initials, type Term } from './school';
 import { SUBJECTS, type SubjectId } from './subjects';
 
 export const toneOf = (subject: SubjectId) =>
-  ({ '--tone': SUBJECTS[subject].tone }) as CSSProperties;
+  ({ '--tone': SUBJECTS[subject]!.tone }) as CSSProperties;
 
 /** A student by the initials; the school's own photo takes this place in the real site. */
 export function Face({
@@ -62,9 +62,9 @@ export function ClosedTerm({ term }: Readonly<{ term: Term }>) {
     <p className="tp-closed">
       <CalendarClock aria-hidden="true" />
       <strong>
-        O {term.name} abre em {term.day}
+        O {term.name} {term.day ? `começa em ${term.day}` : 'ainda não começou'}
       </strong>{' '}
-      As notas dele podem ser lançadas a partir desse dia.
+      As notas dele são lançadas a partir {term.day ? 'desse dia' : 'do primeiro dia de aula dele'}.
     </p>
   );
 }

@@ -1,7 +1,7 @@
 import { SearchField } from '@heroui/react';
 import { useMemo, useState } from 'react';
-import { CLASSES, type Grades } from '../sample-data';
-import { SUBJECTS, subjectObjects } from '../subjects';
+import { SCHOOL, type Grades } from '../school';
+import { subjectName, subjectObjects } from '../subjects';
 import { Face } from '../ui';
 
 const plain = (text: string) =>
@@ -13,13 +13,14 @@ const plain = (text: string) =>
 /** The classes, then the students, whose name has the text: seven at most. */
 function find(wanted: string, grades: Grades) {
   if (!wanted) return [];
-  const classes = CLASSES.filter(
-    ({ label, subject }) =>
-      plain(label).startsWith(wanted) || plain(SUBJECTS[subject].name).startsWith(wanted),
-  )
+  const classes = SCHOOL.classes
+    .filter(
+      ({ label, subject }) =>
+        plain(label).startsWith(wanted) || plain(subjectName(subject)).startsWith(wanted),
+    )
     .slice(0, 4)
     .map((group) => ({ id: group.id, group, student: null }));
-  const students = CLASSES.flatMap((group) =>
+  const students = SCHOOL.classes.flatMap((group) =>
     grades[group.id]!.filter(({ name }) => plain(name).includes(wanted)).map((student) => ({
       id: `${group.id}/${student.id}`,
       group,
@@ -75,7 +76,7 @@ export function Finder({
                   <strong>{item.student?.name ?? item.group.label}</strong>
                   <small>
                     {item.student ? `${item.group.label}, ` : ''}
-                    {SUBJECTS[item.group.subject].name}
+                    {subjectName(item.group.subject)}
                   </small>
                 </span>
               </button>

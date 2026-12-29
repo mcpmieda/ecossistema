@@ -1,5 +1,5 @@
 import type { CSSProperties, ReactNode } from 'react';
-import type { Student } from '../sample-data';
+import type { Student } from '../school';
 import type { Plan } from './plans';
 import { landingIn } from './school-rooms';
 import './figure.css';

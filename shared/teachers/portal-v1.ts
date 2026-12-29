@@ -58,6 +58,8 @@ export type PortalTermV1 = {
   closesOn: string | null;
   state: 'ahead' | 'open' | 'closed';
 };
+export type PortalBookingV1 = BookingV1 & { teacher: string; code: string };
+export type ReminderV1 = { text: string; done: boolean };
 export type PortalLessonV1 = { weekday: number; shift: ShiftV1; lesson: number; id: string };
 export type TeachersPortalV1 = {
   year: number;
@@ -74,8 +76,10 @@ export type TeachersPortalV1 = {
   releases: readonly ReleaseV1[];
   resources: readonly ResourceV1[];
   /** Of every teacher, from this week on. */
-  bookings: readonly (BookingV1 & { teacher: string })[];
+  bookings: readonly PortalBookingV1[];
   notices: readonly NoticeV1[];
+  /** The teacher's own notes. */
+  reminders: readonly ReminderV1[];
   assistant: { on: boolean; grades: boolean; bookings: boolean; voice: boolean };
 };
 
@@ -94,7 +98,8 @@ export type TeachersPortalChangeV1 =
   | { operation: 'drop-activity'; id: string; part: string }
   | { operation: 'seats'; id: string; seats: readonly (string | null)[] }
   | { operation: 'book'; id: string; resource: string; day: string; lesson: number }
-  | { operation: 'unbook'; booking: string };
+  | { operation: 'unbook'; booking: string }
+  | { operation: 'reminders'; reminders: readonly ReminderV1[] };
 /** A grade that stayed as it was: somebody else changed it, and here is what it is now. */
 export type MarkConflictV1 = {
   part: string;
@@ -114,5 +119,11 @@ export type PortalRefusalV1 =
   | 'taken'
   | 'invalid';
 export type TeachersPortalAnswerV1 =
-  | { state: 'saved'; conflicts?: readonly MarkConflictV1[]; parts?: readonly PartV1[] }
+  | {
+      state: 'saved';
+      conflicts?: readonly MarkConflictV1[];
+      parts?: readonly PartV1[];
+      /** The one just made. */
+      booking?: string;
+    }
   | { state: 'refused'; reason: PortalRefusalV1 };

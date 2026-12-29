@@ -209,7 +209,12 @@ function signOutV1(event: FormEvent<HTMLFormElement>) {
   forgetIdentityV1();
   void forgetPhotoStoreV1().finally(() => form.submit());
 }
-function RestrictedExperience({ name }: Readonly<{ name?: string }>) {
+function RestrictedExperience({ name, teacher }: Readonly<{ name?: string; teacher: boolean }>) {
+  // A teacher has a portal of their own, with this same sign-in.
+  useEffect(() => {
+    if (teacher) window.location.replace('/professores');
+  }, [teacher]);
+  if (teacher) return null;
   return (
     <main className="platform-shell grid min-h-svh place-items-center p-4">
       <Surface
@@ -572,7 +577,9 @@ export function App() {
     return <AuthErrorExperience correlationId={authFailure.correlationId} />;
   if (!identity.authenticated) return <LoginExperience />;
   if (!identity.capabilities?.includes('platform.snapshot.read'))
-    return <RestrictedExperience name={identity.name} />;
+    return (
+      <RestrictedExperience name={identity.name} teacher={identity.roles.includes('PROFESSOR')} />
+    );
   return (
     <AccountViewsGateV1
       owner={(identity.identityKey ?? 'current-session').split(':')[0] ?? 'current-session'}

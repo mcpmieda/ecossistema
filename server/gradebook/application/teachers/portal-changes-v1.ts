@@ -322,13 +322,13 @@ async function bookV1(
   ]);
   if (!mine.some((item) => item.weekday === weekday && item.lesson === lesson))
     return refuse('not-yours');
-  const { changes } = await tx.executeNative(
+  const { rows } = await tx.executeNative<{ id: string }>(
     `INSERT INTO gradebook.reserva(recurso,dia,aula,turno,turma_id,oid)
     SELECT r.id,$2::date,$3::smallint,$4,$5,$6::uuid FROM gradebook.recurso r
-    WHERE r.id=$1 AND r.ativo AND $2::date>=${SCHOOL_TODAY_SQL_V1} ON CONFLICT DO NOTHING`,
+    WHERE r.id=$1 AND r.ativo AND $2::date>=${SCHOOL_TODAY_SQL_V1} ON CONFLICT DO NOTHING RETURNING id::text`,
     [resource, day, lesson, of.turno, of.classId, entry.oid],
   );
-  return changes === 0 ? refuse('taken') : { state: 'saved' };
+  return rows[0] ? { state: 'saved', booking: rows[0].id } : refuse('taken');
 }
 
 async function applyV1(
@@ -343,6 +343,13 @@ async function applyV1(
       [change.booking, entry.oid],
     );
     return changes === 0 ? refuse('not-yours') : { state: 'saved' };
+  }
+  if (change.operation === 'reminders') {
+    await tx.executeNative(
+      'UPDATE gradebook.professor_conta SET lembretes=$2::text::jsonb WHERE oid=$1::uuid',
+      [entry.oid, JSON.stringify(change.reminders)],
+    );
+    return { state: 'saved' };
   }
   const scope: ScopeV1 = {
     entry,

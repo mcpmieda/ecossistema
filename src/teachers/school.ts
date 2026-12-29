@@ -1,0 +1,313 @@
+import type { BellShiftV1 } from '../../shared/student-portal-contracts/school-bells-v1';
+import type { NoticeV1, ResourceV1, TermIdV1 } from '../../shared/teachers/panel-v1';
+import type {
+  MarkV1,
+  PartV1,
+  PortalClassV1,
+  PortalTermV1,
+  TeachersPortalV1,
+} from '../../shared/teachers/portal-v1';
+import { subjectOf, type SubjectId } from './subjects';
+
+/** Blank, "Não fez" or the grade itself. */
+export type Mark = MarkV1;
+/** What has a grade in a trimester: an activity, one of the two assessments or the parallel test. */
+export type Part = PartV1;
+export type Student = {
+  id: string;
+  number: number;
+  name: string;
+  /** As in the school's register. */
+  sex: 'F' | 'M';
+  /** Of the month; null while the attendance does not say. */
+  absences: number | null;
+  /** By the part's id; a blank one is not here. */
+  marks: Readonly<Record<string, number | 'NF'>>;
+};
+export type SchoolClass = {
+  id: string;
+  /** The class itself, whatever the subject. */
+  classId: string;
+  label: string;
+  subject: SubjectId;
+  shift: BellShiftV1;
+  /** The school's room it is in, once the Centro says so. */
+  room?: number;
+  students: Student[];
+  parts: readonly Part[];
+  seats: PortalClassV1['seats'];
+};
+/** The students of each class, by its id, with their marks. */
+export type Grades = Record<string, Student[]>;
+
+export type Term = {
+  id: TermIdV1;
+  name: string;
+  /** The points it is worth, the least to pass in it and those of its activities. */
+  max: number;
+  min: number;
+  activities: number;
+  state: PortalTermV1['state'];
+  /** The last day its grades are typed, 'AAAA-MM-DD'. */
+  closesOn: string | null;
+  /** That day or, ahead of the trimester, the one it begins, when the school said it. */
+  day: string | null;
+  days: number | null;
+  /** The week it is in and how many it has, by the school's calendar. */
+  week: number | null;
+  weeks: number | null;
+};
+/** A trimester as one class has it: its activities and assessments, and the parallel test, which
+ * takes the place of the assessments and so is not one more of them. */
+export type ClassTerm = Term & { parts: readonly Part[]; parallel?: Part };
+
+export type Lesson = {
+  /** The same in every week. */
+  id: string;
+  weekday: number;
+  slot: number;
+  shift: BellShiftV1;
+  start: number;
+  end: number;
+  group: SchoolClass;
+};
+type School = {
+  year: number;
+  teacher: { oid: string; name: string; first: string; initials: string };
+  /** The school's day. */
+  today: { date: Date; weekday: number };
+  terms: Term[];
+  classes: SchoolClass[];
+  lessons: Lesson[];
+  daysOff: ReadonlyMap<string, string | null>;
+  /** The first and the last day of lessons of the year, when the calendar says them. */
+  span: { from: string | null; to: string | null };
+  reminders: TeachersPortalV1['reminders'];
+  resources: readonly ResourceV1[];
+  bookings: TeachersPortalV1['bookings'];
+  notices: readonly NoticeV1[];
+  releases: TeachersPortalV1['releases'];
+};
+/** What the portal opened with. Filled once, before any page is loaded (`openSchool`): what changes
+ * while the teacher works is in the pages. */
+export const SCHOOL = {} as School;
+
+export const DAY_NAMES = [
+  'domingo',
+  'segunda-feira',
+  'terça-feira',
+  'quarta-feira',
+  'quinta-feira',
+  'sexta-feira',
+  'sábado',
+];
+export const clock = (value: number) =>
+  `${String(Math.floor(value / 60)).padStart(2, '0')}:${String(Math.floor(value % 60)).padStart(2, '0')}`;
+const minutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
+
+const DAY_MS = 86_400_000;
+/** 'AAAA-MM-DD' as a day of the calendar, and back. */
+export const dateOf = (day: string) => {
+  const [year, month, date] = day.split('-').map(Number) as [number, number, number];
+  return new Date(year, month - 1, date);
+};
+export const isoOf = (date: Date) =>
+  [date.getFullYear(), date.getMonth() + 1, date.getDate()]
+    .map((part) => String(part).padStart(2, '0'))
+    .join('-');
+/** "14 de maio". */
+export const longDay = (date: Date) =>
+  date.toLocaleDateString('pt-BR', { day: 'numeric', month: 'long' });
+/** "14/05". */
+export const shortDay = (day: string) => day.split('-').reverse().slice(0, 2).join('/');
+const daysTo = (day: string) =>
+  Math.round((dateOf(day).getTime() - SCHOOL.today.date.getTime()) / DAY_MS);
+
+const LINKS = new Set(['da', 'das', 'de', 'do', 'dos', 'e']);
+/** The register writes names in capitals. */
+export const personName = (name: string) =>
+  name
+    .toLocaleLowerCase('pt-BR')
+    .split(' ')
+    .map((word) =>
+      LINKS.has(word) ? word : word.charAt(0).toLocaleUpperCase('pt-BR') + word.slice(1),
+    )
+    .join(' ');
+export const firstWord = (name: string) => name.split(' ')[0]!;
+export const initials = (name: string) => {
+  const words = name.split(' ');
+  return words.length > 1 ? `${words[0]![0]}${words.at(-1)![0]}` : name.slice(0, 1);
+};
+
+const SHIFTS = { M: 'matutino', T: 'vespertino' } as const;
+const classIn = ({
+  id,
+  classId,
+  code,
+  subject,
+  shift,
+  room,
+  students,
+  parts,
+  seats,
+}: PortalClassV1): SchoolClass => ({
+  id,
+  classId,
+  label: code,
+  subject: subjectOf(subject),
+  shift: SHIFTS[shift],
+  room: room ?? undefined,
+  students: students.map((student) => ({
+    ...student,
+    name: personName(student.name),
+    sex: student.sex ?? 'M',
+    absences: null,
+  })),
+  parts,
+  seats,
+});
+function termIn({ id, state, total, minimum, activities, from, to, closesOn }: PortalTermV1): Term {
+  const next = state === 'ahead' ? from : (closesOn ?? to);
+  const weeksTo = (day: string) =>
+    Math.ceil((dateOf(day).getTime() - dateOf(from!).getTime()) / DAY_MS / 7);
+  const weeks = from && to ? weeksTo(to) : null;
+  return {
+    id,
+    name: `${id}º trimestre`,
+    max: total,
+    min: minimum,
+    activities,
+    state,
+    closesOn,
+    day: next && longDay(dateOf(next)),
+    days: next === null ? null : Math.max(0, daysTo(next)),
+    week:
+      state === 'open' && weeks
+        ? Math.min(
+            weeks,
+            Math.max(1, weeksTo(isoOf(new Date(SCHOOL.today.date.getTime() + DAY_MS)))),
+          )
+        : null,
+    weeks,
+  };
+}
+
+/** The portal opens with what the server answered. */
+export function openSchool(portal: TeachersPortalV1): void {
+  const date = dateOf(portal.today);
+  SCHOOL.today = { date, weekday: date.getDay() };
+  const classes = portal.classes.map(classIn);
+  const byId = new Map(classes.map((group) => [group.id, group]));
+  const name = personName(portal.teacher.name);
+  Object.assign(SCHOOL, {
+    year: portal.year,
+    teacher: { oid: portal.teacher.oid, name, first: firstWord(name), initials: initials(name) },
+    terms: portal.terms.map(termIn),
+    classes,
+    lessons: portal.lessons
+      .flatMap(({ weekday, shift, lesson: slot, id }) => {
+        const day = portal.bells?.[SHIFTS[shift]][weekday as 1];
+        const bell = day?.find((item) => item.kind === 'aula' && item.slot === slot);
+        const group = byId.get(id);
+        if (!bell || !group) return [];
+        const [start, end] = [minutes(bell.start), minutes(bell.end)];
+        return [
+          {
+            id: `${weekday}-${SHIFTS[shift]}-${slot}`,
+            weekday,
+            slot,
+            shift: SHIFTS[shift],
+            start,
+            end,
+            group,
+          },
+        ];
+      })
+      .sort((a, b) => a.weekday - b.weekday || a.start - b.start),
+    span: { from: portal.terms[0]!.from, to: portal.terms.at(-1)!.to },
+    reminders: portal.reminders,
+    daysOff: new Map(portal.daysOff.map(({ day, text }) => [day, text])),
+    resources: portal.resources.filter(({ active }) => active),
+    bookings: portal.bookings,
+    notices: portal.notices,
+    releases: portal.releases,
+  } satisfies Omit<School, 'today'>);
+}
+
+export const classOf = (id: string) =>
+  SCHOOL.classes.find((item) => item.id === id) ?? SCHOOL.classes[0]!;
+export const lessonsOn = (weekday: number) =>
+  SCHOOL.lessons.filter((lesson) => lesson.weekday === weekday);
+/** So many days from today. */
+const dayAfter = (days: number) => {
+  const { date } = SCHOOL.today;
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate() + days);
+};
+/** Whether there are lessons on a day: not on one the calendar has off, nor before the year begins or
+ * after it ends. */
+export function hasSchool(day: string): boolean {
+  const [first] = SCHOOL.terms;
+  const { from, to } = SCHOOL.span;
+  if (SCHOOL.daysOff.has(day)) return false;
+  if (first!.state === 'ahead' && (from === null || day < from)) return false;
+  return to === null || day <= to;
+}
+export type Coming = {
+  lesson: Lesson;
+  day: string;
+  /** Days from today. */
+  away: number;
+};
+/** The lessons from now on, day after day. */
+export function comingLessons(now: number, days = 14): Coming[] {
+  return Array.from({ length: days }, (_, away): Coming[] => {
+    const date = dayAfter(away);
+    const day = isoOf(date);
+    if (!hasSchool(day)) return [];
+    return lessonsOn(date.getDay())
+      .filter(({ end }) => away > 0 || end > now)
+      .map((lesson) => ({ lesson, day, away }));
+  }).flat();
+}
+/** Today's lessons, over or not. */
+export const lessonsToday = () =>
+  hasSchool(isoOf(SCHOOL.today.date)) ? lessonsOn(SCHOOL.today.weekday) : [];
+/** "Hoje", "Amanhã", "Quarta" or, a week away, "Quarta, 10 de fevereiro". */
+export function whenIs({ day, away }: Pick<Coming, 'day' | 'away'>): string {
+  if (away < 2) return away ? 'Amanhã' : 'Hoje';
+  const date = dateOf(day);
+  const name = DAY_NAMES[date.getDay()]!.replace('-feira', '');
+  const word = name.charAt(0).toUpperCase() + name.slice(1);
+  return away < 7 ? word : `${word}, ${longDay(date)}`;
+}
+
+/** The term the portal opens on: the one that takes grades today or, between two, the last begun. */
+export const termNow = (): Term =>
+  SCHOOL.terms.find(({ state }) => state === 'open') ??
+  [...SCHOOL.terms].reverse().find(({ state }) => state === 'closed') ??
+  SCHOOL.terms[0]!;
+/** Whether grades of the trimester are typed in the class today: the school may have it open again. */
+export const takesGrades = ({ state, id }: Term, { classId, subject }: SchoolClass) =>
+  state === 'open' ||
+  (state === 'closed' &&
+    SCHOOL.releases.some(
+      (release) =>
+        release.term === id &&
+        release.classId === classId &&
+        subjectOf(release.subject) === subject,
+    ));
+
+const ORDER = { atividade: 0, primeira: 1, segunda: 2, paralela: 3 };
+/** The trimester with what one class has in it: the activities first, then the two assessments. */
+export function classTerm(term: Term, parts: readonly Part[]): ClassTerm {
+  const own = parts
+    .filter((part) => part.term === term.id)
+    .sort((a, b) => ORDER[a.kind] - ORDER[b.kind]);
+  return {
+    ...term,
+    parts: own.filter(({ kind }) => kind !== 'paralela'),
+    parallel: own.find(({ kind }) => kind === 'paralela'),
+  };
+}
+export const markOf = ({ marks }: Pick<Student, 'marks'>, part: string): Mark =>
+  marks[part] ?? null;

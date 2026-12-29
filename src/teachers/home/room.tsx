@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import type { SchoolClass } from '../sample-data';
+import type { SchoolClass } from '../school';
 import { subjectPhoto } from '../subjects';
 import { squareTo, type Plan, type Point } from './plans';
 

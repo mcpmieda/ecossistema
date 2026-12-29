@@ -11,14 +11,15 @@ import {
 import { MarkField } from '../grades';
 import {
   classOf,
-  MARKS,
+  markOf,
+  takesGrades,
+  type ClassTerm,
   type Grades,
   type Mark,
-  type MarkId,
+  type Part,
   type SchoolClass,
   type Student,
-  type Term,
-} from '../sample-data';
+} from '../school';
 import { Face } from '../ui';
 import { browserDictation, type Dictation } from './dictation';
 import type { SetMark } from './panels';
@@ -26,8 +27,7 @@ import type { Mood } from './robot/moods';
 import { Robot } from './robot/robot';
 import {
   firstName,
-  hasStarted,
-  MARK_NAMES,
+  partToType,
   reducedMotion,
   short,
   standingOf,
@@ -55,7 +55,7 @@ import './assistant.css';
  * class's when the teacher says so. */
 export type Shown = {
   group: string;
-  mark: MarkId;
+  part: string;
   marks: ReadonlyMap<string, Mark>;
   /** Grades that cannot go in as they were said. */
   wrong: ReadonlyMap<string, number>;
@@ -77,7 +77,15 @@ export const written = (mark: Mark) => {
   if (mark === null) return '–';
   return mark === 'NF' ? 'NF' : short(mark);
 };
-const maxOf = (mark: MarkId) => MARKS.find(({ id }) => id === mark)!.max;
+/** An assessment of the class, whatever the trimester in sight. */
+const partOf = (group: string, part: string): Part | undefined =>
+  classOf(group).parts.find(({ id }) => id === part);
+const maxOf = ({ group, part }: Pick<Shown, 'group' | 'part'>) => partOf(group, part)?.max ?? 0;
+/** The student with one grade changed. */
+export function withMark(student: Student, part: string, mark: Mark): Student {
+  const { [part]: _, ...rest } = student.marks;
+  return { ...student, marks: mark === null ? rest : { ...rest, [part]: mark } };
+}
 /** The class as it will be with the grades that wait. */
 export const withShown = (grades: Grades, shown: Shown | null): Grades =>
   shown?.marks.size
@@ -85,10 +93,7 @@ export const withShown = (grades: Grades, shown: Shown | null): Grades =>
         ...grades,
         [shown.group]: grades[shown.group]!.map((student) =>
           shown.marks.has(student.id)
-            ? {
-                ...student,
-                marks: { ...student.marks, [shown.mark]: shown.marks.get(student.id)! },
-              }
+            ? withMark(student, shown.part, shown.marks.get(student.id)!)
             : student,
         ),
       }
@@ -170,12 +175,12 @@ async function askClaude(
   }
 }
 /** The grades that wait, as Claude is told of them: by number, never by name. */
-const waitingOf = ({ mark, marks }: Shown, students: readonly Student[]) =>
-  `${mark}: ${students
+const waitingOf = ({ part, marks }: Shown, students: readonly Student[]) =>
+  `${part}: ${students
     .filter(({ id }) => marks.has(id))
     .map(({ id, number }) => `${number}=${marks.get(id) ?? 'apagar'}`)
     .join(', ')}`;
-function helpLine({ label }: SchoolClass, students: readonly Student[], term: Term): string {
+function helpLine({ label }: SchoolClass, students: readonly Student[], term: ClassTerm): string {
   const many = students.filter((one) => standingOf(one, term).needsHelp).length;
   if (!many) return `Ninguém do ${label} precisa de ajuda agora.`;
   return `${count(many, 'aluno')} do ${label} ${many === 1 ? 'precisa' : 'precisam'} de ajuda.`;
@@ -184,8 +189,8 @@ function helpLine({ label }: SchoolClass, students: readonly Student[], term: Te
 export function useAssistant({
   grades,
   group,
-  term,
-  mark,
+  termOf,
+  part,
   page,
   onOpen,
   onSave,
@@ -194,17 +199,19 @@ export function useAssistant({
 }: {
   grades: Grades;
   group: SchoolClass;
-  term: Term;
-  mark: MarkId;
+  /** The trimester in sight, as each class has it. */
+  termOf: (group: string) => ClassTerm;
+  /** The assessment chosen on the page. */
+  part: Part | undefined;
   page: string;
   onOpen: (to: {
     group: string;
     page?: Page;
     lens?: Lens;
-    mark?: MarkId;
+    part?: string;
     student?: string;
   }) => void;
-  onSave: (group: string, mark: MarkId, marks: ReadonlyMap<string, Mark>) => void;
+  onSave: (group: string, part: string, marks: ReadonlyMap<string, Mark>) => void;
   onUndo?: () => void;
   /** Books what was asked for the class's lesson and says so, with how to give it back; without that,
    * it could not. */
@@ -230,11 +237,11 @@ export function useAssistant({
   };
   const save = () => {
     if (!shown?.marks.size) return;
-    onSave(shown.group, shown.mark, shown.marks);
+    onSave(shown.group, shown.part, shown.marks);
     setShown(shown.wrong.size ? { ...shown, ...EMPTY, wrong: shown.wrong } : null);
     const { size } = shown.marks;
     const whole = grades[shown.group]!.every(
-      ({ id, marks }) => marks[shown.mark] !== null || shown.marks.has(id),
+      (student) => markOf(student, shown.part) !== null || shown.marks.has(student.id),
     );
     setAnswer({
       kind: 'saved',
@@ -252,10 +259,10 @@ export function useAssistant({
     });
   };
   /** The last grade of an assessment was typed by hand: that is worth a star too. */
-  const finished = (label: string, at: MarkId) =>
+  const finished = ({ id, label }: SchoolClass, at: string) =>
     setAnswer({
       kind: 'said',
-      line: `${MARK_NAMES[at]} do ${label}: todas as notas lançadas.`,
+      line: `${partOf(id, at)?.name ?? 'Avaliação'} do ${label}: todas as notas lançadas.`,
       mood: 'award',
     });
   const tell = ({ line, label, act }: Tip, mood: Mood = 'show') =>
@@ -272,7 +279,7 @@ export function useAssistant({
     for (const [student, value] of list) {
       marks.delete(student);
       wrong.delete(student);
-      if (typeof value === 'number' && value > maxOf(before.mark)) wrong.set(student, value);
+      if (typeof value === 'number' && value > maxOf(before)) wrong.set(student, value);
       else marks.set(student, value);
     }
     return { ...before, marks, wrong };
@@ -288,6 +295,9 @@ export function useAssistant({
 
     const target = classIn(text, group);
     const students = grades[target.id]!;
+    const term = termOf(target.id);
+    /** The one chosen on the page or, in another class, the one it is at. */
+    const usual = target.id === group.id ? part : partToType(students, term);
     const byNumber = new Map(students.map((student) => [student.number, student.id]));
     const known = (list: Reading['marks']) =>
       list.flatMap(({ number, value }) => {
@@ -297,8 +307,8 @@ export function useAssistant({
     // What was said before of the same class waits together with this: "o 12 é 6, não 9".
     const kept =
       shown?.group === target.id && shown.marks.size + shown.wrong.size > 0 ? shown : null;
-    const start = (at: MarkId): Shown =>
-      kept?.mark === at ? { ...kept, doubt: null } : { ...EMPTY, group: target.id, mark: at };
+    const start = (at: string): Shown =>
+      kept?.part === at ? { ...kept, doubt: null } : { ...EMPTY, group: target.id, part: at };
     if (target.id !== group.id) onOpen({ group: target.id });
     if (!kept) setShown(null);
     setTook(null);
@@ -314,7 +324,7 @@ export function useAssistant({
         group: target,
         students,
         term,
-        mark: kept?.mark ?? mark,
+        part: (kept && partOf(target.id, kept.part)) ?? usual,
         page,
         waiting: kept ? waitingOf(kept, students) : '',
       }),
@@ -322,7 +332,7 @@ export function useAssistant({
       (so) => {
         const list = known(marksSoFar(so));
         const said = /"avaliacao"\s*:\s*"(\w+)"/u.exec(so)?.[1];
-        const at = MARKS.find(({ id }) => id === said)?.id;
+        const at = term.parts.find(({ id }) => id === said)?.id;
         if (list.length <= seen || !at) return;
         setShown({ ...add(start(at), list), from: seen });
         seen = list.length;
@@ -338,7 +348,7 @@ export function useAssistant({
     if (!reading) {
       await soon(reducedMotion() ? 0 : 900);
       if (control.signal.aborted) return;
-      reading = rehearsed?.() ?? guess(request, students);
+      reading = rehearsed?.() ?? guess(request, students, term);
     }
     if (!reading) {
       if (!kept) setShown(null);
@@ -347,7 +357,7 @@ export function useAssistant({
     }
 
     if (reading.booking) setAnswer(booked(reading.booking, target));
-    else land(reading, { target, students, byNumber, known, kept, start, seen });
+    else land(reading, { target, term, usual, students, byNumber, known, kept, start, seen });
   };
   const booked = (
     { wish, weekday }: NonNullable<Reading['booking']>,
@@ -362,6 +372,8 @@ export function useAssistant({
     reading: Reading,
     {
       target,
+      term,
+      usual,
       students,
       byNumber,
       known,
@@ -370,18 +382,29 @@ export function useAssistant({
       seen,
     }: {
       target: SchoolClass;
+      term: ClassTerm;
+      usual: Part | undefined;
       students: Student[];
       byNumber: ReadonlyMap<number, string>;
       known: (list: Reading['marks']) => (readonly [string, Mark])[];
       /** The grades said before that still wait. */
       kept: Shown | null;
-      start: (at: MarkId) => Shown;
+      start: (at: string) => Shown;
       /** How many of the grades were already in sight. */
       seen: number;
     },
   ) => {
-    const at = reading.mark ?? kept?.mark ?? mark;
-    const list = known(reading.marks);
+    const said = [...term.parts, term.parallel].find((one) => one?.id === reading.part);
+    const at = said?.id ?? kept?.part ?? usual?.id;
+    const list = at && takesGrades(term, target) ? known(reading.marks) : [];
+    if (reading.marks.length && !list.length) {
+      setShown(null);
+      setAnswer({
+        kind: 'failed',
+        line: `O ${term.name} do ${target.label} não recebe notas agora.`,
+      });
+      return;
+    }
     const doubt = (reading.doubt?.numbers ?? []).flatMap((number) => byNumber.get(number) ?? []);
     const found = new Map(
       reading.found.flatMap(({ number, text: detail }) => {
@@ -392,7 +415,7 @@ export function useAssistant({
     const inPlace = list.length + doubt.length + found.size > 0;
     if (inPlace)
       setShown({
-        ...add(start(at), list),
+        ...add(start(at ?? ''), list),
         doubt: doubt.length ? { students: doubt, value: reading.doubt?.value } : null,
         found,
         from: list.length ? seen : 0,
@@ -404,7 +427,7 @@ export function useAssistant({
       group: target.id,
       page: reading.page ?? (reading.lens ? 'sala' : where),
       lens: reading.lens ?? undefined,
-      mark: list.length ? at : undefined,
+      part: list.length ? at : undefined,
       student: reading.file === null ? undefined : byNumber.get(reading.file),
     });
     if (list.length || doubt.length) return rest();
@@ -431,8 +454,8 @@ export function useAssistant({
     } else setShown(add(next, [[student, value]]));
   };
   /** A grade typed by hand while others of the same assessment wait goes with them. */
-  const waits = (id: string, at: MarkId) =>
-    shown?.group === id && shown.mark === at && shown.marks.size + shown.wrong.size > 0;
+  const waits = (id: string, at: string) =>
+    shown?.group === id && shown.part === at && shown.marks.size + shown.wrong.size > 0;
   const fix = (student: string, value: Mark) =>
     setShown((before) => before && add(before, [[student, value]]));
 
@@ -470,7 +493,7 @@ export function ReviewPanel({
   shown: Shown;
   onSetMark: SetMark;
 }>) {
-  const max = maxOf(shown.mark);
+  const max = maxOf(shown);
   const listed = [
     ...students.filter(({ id }) => shown.wrong.has(id)),
     ...students.filter(({ id }) => shown.marks.has(id)),
@@ -479,7 +502,7 @@ export function ReviewPanel({
     <DeskPanelV1
       icon={ClipboardCheck}
       title="Conferir"
-      note={`${MARK_NAMES[shown.mark]} do ${group.label}, vale ${short(max)}`}
+      note={`${partOf(group.id, shown.part)?.name ?? ''} do ${group.label}, vale ${short(max)}`}
     >
       <DeskStatsV1 label="O que foi entendido">
         <DeskStatV1 icon={PencilLine} label="Para gravar" value={shown.marks.size} />
@@ -494,7 +517,8 @@ export function ReviewPanel({
         <ul className="tr-list ta-list">
           {listed.map((student) => {
             const over = shown.wrong.get(student.id);
-            const old = saved.find(({ id }) => id === student.id)?.marks[shown.mark] ?? null;
+            const before = saved.find(({ id }) => id === student.id);
+            const old = before ? markOf(before, shown.part) : null;
             const note = old === null ? `nº ${student.number}` : `era ${written(old)}`;
             return (
               <li key={student.id} data-mark-column="conferir" data-wrong={over !== undefined}>
@@ -507,7 +531,7 @@ export function ReviewPanel({
                   student={student}
                   mark={over === undefined ? shown.marks.get(student.id)! : null}
                   max={max}
-                  onMark={(who, value) => onSetMark(who, shown.mark, value)}
+                  onMark={(who, value) => onSetMark(who, shown.part, value)}
                 />
               </li>
             );
@@ -850,19 +874,13 @@ export function AssistantBar({
   );
 }
 
-/** As a teacher says each of them. */
-const SAID: Record<MarkId, readonly [string, string]> = {
-  atividades: ['as atividades', 'Atividades'],
-  avaliacao: ['a prova', 'Prova'],
-  simulado: ['o simulado', 'Simulado'],
-};
 /** What is worth asking about this class now: only what has an answer, the three most useful. */
 export function examplesFor(
-  { label }: SchoolClass,
+  group: SchoolClass,
   students: Student[],
-  term: Term,
+  term: ClassTerm,
 ): readonly Example[] {
-  if (!term.week) return [];
+  const { label } = group;
   const who = (
     id: string,
     ask: string,
@@ -879,35 +897,36 @@ export function examplesFor(
       { id, label: ask, text: ask, answer: () => ({ ...NOTHING, page: 'sala', found, line }) },
     ];
   };
-  /** What was started comes before what nobody has yet. */
-  const open = MARKS.filter(({ id }) => withoutMark(students, id));
-  const next = open.find(({ id }) => hasStarted(students, id)) ?? open[0];
-  const grades = next && {
-    id: 'lancar',
-    label: `Lançar ${SAID[next.id][0]}`,
-    text: `${SAID[next.id][1]} do ${label}: `,
-  };
+  const next = partToType(students, term);
+  const grades = next &&
+    withoutMark(students, next.id) > 0 &&
+    takesGrades(term, group) && {
+      id: 'lancar',
+      label: `Lançar ${next.name}`,
+      text: `${next.name} do ${label}: `,
+    };
   return [
     ...(grades ? [grades] : []),
     ...who(
       'quase',
-      `Quem está quase nos ${term.min}?`,
-      (many) => `${count(many, 'aluno')} a ${NEAR} pontos ou menos de ${term.min}.`,
+      `Quem está quase nos ${short(term.min)}?`,
+      (many) => `${count(many, 'aluno')} a ${NEAR} pontos ou menos de ${short(term.min)}.`,
       (student) => almostThere(student, term) && `−${short(standingOf(student, term).missing)}`,
     ),
     ...who(
       'faltas',
       'Quem mais faltou?',
       (many) => `${count(many, 'aluno')} com mais de 2 faltas no mês.`,
-      ({ absences }) => absences > 2 && `${absences} faltas`,
+      ({ absences }) => absences !== null && absences > 2 && `${absences} faltas`,
     ),
     ...who(
       'nao-fez',
       'Quem deixou de fazer?',
       (many) => `${count(many, 'aluno')} com alguma avaliação sem fazer.`,
-      ({ marks }) =>
-        MARKS.filter(({ id }) => marks[id] === 'NF')
-          .map(({ id }) => MARK_NAMES[id])
+      (student) =>
+        term.parts
+          .filter(({ id }) => markOf(student, id) === 'NF')
+          .map(({ name }) => name)
           .join(', '),
     ),
   ].slice(0, 3);

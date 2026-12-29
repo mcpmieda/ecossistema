@@ -1,0 +1,71 @@
+import { useEffect, useState, type ComponentType } from 'react';
+import { Entrance } from './entrance';
+import { openSchool } from './school';
+import { PortalAwayError, readPortal } from './server';
+
+/** Why the portal did not open, for whoever is at the door. */
+const PROBLEMS: Readonly<Record<number, string>> = {
+  403: 'O portal ainda não foi liberado para a sua conta. Fale com a secretaria.',
+  404: 'Suas turmas ainda não chegaram do Smecel. Fale com a secretaria.',
+};
+const FAILED = 'Essa conta não entrou. Use a conta da escola que você usa no Teams.';
+const AWAY = 'Não deu para abrir agora. Confira a internet e tente de novo.';
+
+type Pages = ComponentType<{ now: number; onLeave: () => void }>;
+type At =
+  | { kind: 'asking' | 'signed-out' }
+  | { kind: 'refused'; problem: string }
+  | { kind: 'in'; Pages: Pages };
+
+/** Asks the school who this is and, for a teacher with classes, brings the pages: they read what came
+ * as they load (`openSchool`), so they only come after it. */
+async function enter(): Promise<At> {
+  try {
+    const portal = await readPortal();
+    if (!portal.classes.length) return { kind: 'refused', problem: PROBLEMS[404]! };
+    openSchool(portal);
+    return { kind: 'in', Pages: (await import('./home/portal')).HomePortal };
+  } catch (cause) {
+    const status = cause instanceof PortalAwayError ? cause.status : 0;
+    if (status === 401) return { kind: 'signed-out' };
+    return { kind: 'refused', problem: PROBLEMS[status] ?? AWAY };
+  }
+}
+let entering: Promise<At> | undefined;
+
+/** The teachers' portal, from its door in. */
+export function TeachersApp({
+  now,
+  date,
+  failed = false,
+  onSignIn,
+  onLeave,
+}: Readonly<{
+  /** The minute of the day. */
+  now: number;
+  date: Date;
+  /** Microsoft or the school refused the account just now. */
+  failed?: boolean;
+  onSignIn: () => void;
+  onLeave: () => void;
+}>) {
+  const [at, setAt] = useState<At>({ kind: 'asking' });
+  useEffect(() => {
+    // Once for the page, also when React draws it twice.
+    entering ??= enter();
+    void entering.then(setAt);
+  }, []);
+  if (at.kind === 'in') return <at.Pages now={now} onLeave={onLeave} />;
+  let problem: string | undefined;
+  if (at.kind === 'refused') problem = at.problem;
+  else if (failed && at.kind === 'signed-out') problem = FAILED;
+  return (
+    <Entrance
+      now={now}
+      date={date}
+      asking={at.kind === 'asking'}
+      problem={problem}
+      onEnter={onSignIn}
+    />
+  );
+}

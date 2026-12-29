@@ -7,7 +7,7 @@
 -- - `mapa_sala`: who sits where in a class, from the front row, by the door; null on an empty seat. A
 --   class has one map, whatever the subject.
 -- - `professor_conta.foto`: the picture the person has in the Microsoft account, kept here; `foto_em`
---   is when it was last asked for, also when there is none.
+--   is when it was last asked for, also when there is none. `lembretes`: the teacher's own notes.
 -- - The portal shows each lesson at its time: the bells the school marked in the Painel do Aluno.
 -- - The approval of a Conselho no longer stands by itself when a grade changed after the vote
 --   (BN-DEC-100), and a grade now changes here too. Same columns as in 0035.
@@ -40,7 +40,8 @@ CREATE TABLE gradebook.mapa_sala (
 );
 ALTER TABLE gradebook.professor_conta
   ADD COLUMN foto bytea CHECK (octet_length(foto) <= 262144),
-  ADD COLUMN foto_em timestamptz;
+  ADD COLUMN foto_em timestamptz,
+  ADD COLUMN lembretes jsonb NOT NULL DEFAULT '[]' CHECK (jsonb_typeof(lembretes) = 'array');
 
 DO $$
 DECLARE t text;

@@ -1,5 +1,5 @@
 import { useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react';
-import type { SchoolClass, Student, Term } from '../sample-data';
+import type { ClassTerm, SchoolClass, Student } from '../school';
 import { planOf, seatsFor } from './plans';
 import { FINGER, standingOf } from './standing';
 import { TimeLeft } from './time-left';
@@ -51,7 +51,8 @@ export function Stage({
   chosen: boolean;
   children: ReactNode;
 }>) {
-  const [first] = act.scenes as [Scene];
+  // Without a lesson ahead there is only what the school has to tell.
+  const [first] = [...act.scenes, ...act.facts] as [Scene];
   const [onStage, setOnStage] = useState({
     act: act.id,
     scene: first.id,
@@ -146,7 +147,7 @@ export function LitRoom({
   group,
   students,
   term,
-}: Readonly<{ group: SchoolClass; students: Student[]; term: Term }>) {
+}: Readonly<{ group: SchoolClass; students: Student[]; term: ClassTerm }>) {
   const plan = planOf(group.room, 'door');
   const seats = seatsFor(plan, students.length);
   const seated = students.map((student, index) => {

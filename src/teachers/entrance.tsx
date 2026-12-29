@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } fr
 import { SCHOOL_LOGO_SRC_V1, SCHOOL_NAME_V1 } from '../shared/brand/school-mark-v1';
 import type { Mood } from './home/robot/moods';
 import { Robot } from './home/robot/robot';
-import { clock, DAY_NAMES, TODAY } from './sample-data';
+import { clock, DAY_NAMES, longDay } from './school';
 import { SchoolPicture, type Light } from './school-picture';
 
 export function lightAt(minute: number): Light {
@@ -21,7 +21,21 @@ const GREETS_MS = 5200;
  * The way in: the school from above under the light of the hour. It follows the pointer a little and,
  * when the teacher signs in, comes closer until its gate opens the portal.
  */
-export function Entrance({ now, onEnter }: Readonly<{ now: number; onEnter: () => void }>) {
+export function Entrance({
+  now,
+  date,
+  asking,
+  problem,
+  onEnter,
+}: Readonly<{
+  now: number;
+  date: Date;
+  /** The school is being asked who this is. */
+  asking: boolean;
+  /** Why the portal did not open, in plain words. */
+  problem?: string;
+  onEnter: () => void;
+}>) {
   const light = lightAt(now);
   const scene = useRef<HTMLDivElement>(null);
   const [entering, setEntering] = useState(false);
@@ -43,6 +57,7 @@ export function Entrance({ now, onEnter }: Readonly<{ now: number; onEnter: () =
   };
 
   let mood: Mood = greeting ? 'greet' : 'rest';
+  if (problem) mood = 'sorry';
   if (entering) mood = 'cheer';
   return (
     <main className="tp-door" data-light={light} data-entering={entering} onPointerMove={follow}>
@@ -66,10 +81,14 @@ export function Entrance({ now, onEnter }: Readonly<{ now: number; onEnter: () =
         </header>
         <p className="tp-door__time">
           <time>{clock(now)}</time>
-          {DAY_NAMES[TODAY.weekday]},{' '}
-          {TODAY.date.toLocaleDateString('pt-BR', { day: 'numeric', month: 'long' })}
+          {DAY_NAMES[date.getDay()]}, {longDay(date)}
         </p>
-        <Button size="lg" className="tp-door__button" onPress={enter} isPending={entering}>
+        <Button
+          size="lg"
+          className="tp-door__button"
+          onPress={enter}
+          isPending={entering || asking}
+        >
           <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true">
             <path fill="#f25022" d="M0 0h9.5v9.5H0z" />
             <path fill="#7fba00" d="M10.5 0H20v9.5h-9.5z" />
@@ -78,7 +97,9 @@ export function Entrance({ now, onEnter }: Readonly<{ now: number; onEnter: () =
           </svg>
           Entrar com a conta da escola
         </Button>
-        <p className="tp-door__note">A mesma do e-mail e do Teams, sem senha nova.</p>
+        <p className="tp-door__note" role={problem ? 'alert' : undefined}>
+          {problem ?? 'A mesma do e-mail e do Teams, sem senha nova.'}
+        </p>
         <Robot mood={mood} label="Robô da turma" onTouch={() => undefined} />
       </section>
     </main>

@@ -1,41 +1,47 @@
 import type { CSSProperties } from 'react';
-import { MARKS, type MarkId, type Student, type Term } from '../sample-data';
-import { hasStarted, levelIn, MARK_NAMES, short, meanOf, standingOf, type Level } from './standing';
+import { markOf, type ClassTerm, type Student } from '../school';
+import {
+  hasStarted,
+  levelIn,
+  meanOf,
+  passingShare,
+  short,
+  standingOf,
+  type Level,
+} from './standing';
 
-const NAMES: Record<MarkId, string> = {
-  atividades: 'Ativ.',
-  avaliacao: 'Aval.',
-  simulado: 'Sim.',
-};
-const count = (students: readonly Student[], id: MarkId, max: number, level: Level) =>
-  students.filter(({ marks }) => levelIn(marks[id], max) === level).length;
-
-/** Of each assessment, how many students are at 60% or more, how many below and how many still have
- * no grade: the bars of the Desempenho. */
+/** Of each assessment, how many students are at the least to pass or more, how many below and how
+ * many still have no grade: the bars of the Desempenho. */
 export function MarkBars({
   students,
+  term,
   onMark,
-}: Readonly<{ students: Student[]; onMark: (mark: MarkId) => void }>) {
-  const bars = MARKS.filter(({ id }) => hasStarted(students, id)).map(({ id, max }) => ({
-    id,
-    mean: meanOf(students, id)!,
-    many: (['passing', 'below', 'none'] as const).map((level) => ({
-      level,
-      value: count(students, id, max, level),
-    })),
-  }));
+}: Readonly<{ students: Student[]; term: ClassTerm; onMark: (part: string) => void }>) {
+  const bars = term.parts
+    .filter(({ id }) => hasStarted(students, id))
+    .map((part) => ({
+      id: part.id,
+      name: part.name,
+      mean: meanOf(students, part)!,
+      many: (['passing', 'below', 'none'] as const).map((level) => ({
+        level,
+        value: students.filter((student) => levelIn(markOf(student, part.id), part, term) === level)
+          .length,
+      })),
+    }));
   const top = Math.max(1, ...bars.flatMap(({ many }) => many.map(({ value }) => value)));
   if (!bars.length) return null;
   return (
     <div className="tc-bars">
-      {bars.map(({ id, mean, many }) => {
+      {bars.map(({ id, name, mean, many }) => {
         const [passing, below, none] = many;
         return (
           <button
             key={id}
             type="button"
             onClick={() => onMark(id)}
-            aria-label={`${MARK_NAMES[id]}: ${passing!.value} com 60% ou mais, ${below!.value} abaixo, ${none!.value} sem nota`}
+            title={name}
+            aria-label={`${name}: ${passing!.value} na média, ${below!.value} abaixo, ${none!.value} sem nota`}
           >
             <span aria-hidden="true">
               {many.map(({ level, value }) =>
@@ -50,7 +56,7 @@ export function MarkBars({
                 ) : null,
               )}
             </span>
-            <b>{NAMES[id]}</b>
+            <b>{name}</b>
             <small>média {short(mean)}</small>
           </button>
         );
@@ -59,8 +65,8 @@ export function MarkBars({
   );
 }
 
-/** How much of the class is at 60% or more, in a ring with the rest. */
-export function ClassRing({ students, term }: Readonly<{ students: Student[]; term: Term }>) {
+/** How much of the class is at the least to pass or more, in a ring with the rest. */
+export function ClassRing({ students, term }: Readonly<{ students: Student[]; term: ClassTerm }>) {
   const levels = students.map((student) => standingOf(student, term).level);
   const many = (level: Level) => levels.filter((item) => item === level).length;
   const [good, below] = [many('passing'), many('below')];
@@ -71,7 +77,7 @@ export function ClassRing({ students, term }: Readonly<{ students: Student[]; te
       style={{ '--good': `${share(good)}%`, '--below': `${share(good + below)}%` } as CSSProperties}
     >
       <div>
-        <strong>{Math.round(share(good))}%</strong> com 60%
+        <strong>{Math.round(share(good))}%</strong> com {Math.round(passingShare(term))}%
       </div>
       <figcaption>
         <span data-level="passing">

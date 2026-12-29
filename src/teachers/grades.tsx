@@ -1,7 +1,7 @@
 import { Button } from '@heroui/react';
 import { ArrowLeft, ArrowRight, Delete, LayoutList } from 'lucide-react';
-import { useRef, useState, type KeyboardEvent } from 'react';
-import { MARKS, type Mark, type MarkId, type Student } from './sample-data';
+import { useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { markOf, type ClassTerm, type Mark, type Part, type Student } from './school';
 import { Choices, Face } from './ui';
 
 type SetOne = (student: string, value: Mark) => void;
@@ -11,16 +11,19 @@ function written(mark: Mark): string {
   return mark === 'NF' ? 'Não fez' : mark.toLocaleString('pt-BR');
 }
 const STEPS: Record<string, number> = { ArrowUp: -1, ArrowDown: 1, Enter: 1 };
-const STATES = { string: 'absent', object: 'empty', number: 'typed' } as const;
-const stateOf = (mark: Mark) => STATES[typeof mark as keyof typeof STATES];
+const stateOf = (mark: Mark) => {
+  if (mark === null) return 'empty';
+  return mark === 'NF' ? 'absent' : 'typed';
+};
 /** "75" where the most is 8,5 can only be 7,5: the comma goes in by itself. */
 const withComma = (text: string, max: number) =>
   /^\d{2,3}$/u.test(text) && Number(text) > max ? `${text.slice(0, -1)},${text.at(-1)}` : text;
-/** The grade a text stands for; undefined while it is not one. */
+/** The grade a text stands for; undefined while it is not one. Two decimals at most. */
 const read = (text: string, max: number): Mark | undefined => {
   if (!text) return null;
+  if (!/^\d+(,\d{0,2})?$/u.test(text)) return undefined;
   const value = Number(text.replace(',', '.'));
-  return Number.isFinite(value) && value >= 0 && value <= max ? value : undefined;
+  return value <= max ? value : undefined;
 };
 
 /** Enter and the arrows go to the next field of the same column (`data-mark-column`), when the page
@@ -28,9 +31,19 @@ const read = (text: string, max: number): Mark | undefined => {
 export function MarkField({
   student,
   mark,
-  max,
+  max: worth,
+  locked = false,
   onMark,
-}: Readonly<{ student: Student; mark: Mark; max: number; onMark: SetOne }>) {
+}: Readonly<{
+  student: Student;
+  mark: Mark;
+  /** Null for an activity the school left ready without saying what it is worth. */
+  max: number | null;
+  /** The trimester does not take grades now. */
+  locked?: boolean;
+  onMark: SetOne;
+}>) {
+  const max = worth ?? 0;
   const [draft, setDraft] = useState<string | null>(null);
   const invalid = draft !== null && read(draft, max) === undefined;
   const move = (event: KeyboardEvent<HTMLInputElement>) => {
@@ -43,15 +56,19 @@ export function MarkField({
     const fields = [...document.querySelectorAll<HTMLInputElement>(`${scope}.tp-field`)];
     fields[fields.indexOf(event.currentTarget) + step]?.focus();
   };
+  let title: string | undefined;
+  if (worth === null) title = 'Diga antes quanto a atividade vale';
+  else if (invalid) title = `Vale no máximo ${max.toLocaleString('pt-BR')}`;
   return (
     <input
       className="tp-field"
+      readOnly={locked || worth === null}
       inputMode="decimal"
       autoComplete="off"
       aria-label={`Nota de ${student.name}`}
       aria-invalid={invalid}
       data-state={stateOf(mark)}
-      title={invalid ? `Vale no máximo ${max.toLocaleString('pt-BR')}` : undefined}
+      title={title}
       value={draft ?? written(mark)}
       onFocus={(event) => event.currentTarget.select()}
       onKeyDown={move}
@@ -76,32 +93,38 @@ const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', ',', '0', 'apagar'] a
 /** On the phone one student at a time, with a keypad under the thumb. */
 export function GradesPhone({
   students,
-  mark: chosen,
-  onMarkId,
+  term,
+  part,
+  saving,
+  onPart,
   onMark,
   onBack,
 }: Readonly<{
   students: Student[];
-  mark: MarkId;
-  onMarkId: (mark: MarkId) => void;
+  term: ClassTerm;
+  part: Part;
+  /** Whether what was typed is saved. */
+  saving: ReactNode;
+  onPart: (part: string) => void;
   onMark: SetOne;
   onBack: () => void;
 }>) {
-  const { max } = MARKS.find((mark) => mark.id === chosen)!;
+  const max = part.max ?? 0;
+  const chosen = part.id;
   const [listing, setListing] = useState(false);
   const firstOpen = () =>
     Math.max(
       0,
-      students.findIndex((student) => student.marks[chosen] === null),
+      students.findIndex((student) => markOf(student, chosen) === null),
     );
   const [at, setAt] = useState(firstOpen);
   const [draft, setDraft] = useState<string | null>(null);
   const card = useRef<HTMLDivElement>(null);
 
   const student = students[at]!;
-  const mark = student.marks[chosen];
+  const mark = markOf(student, chosen);
   const text = draft ?? written(mark);
-  const typed = students.filter((item) => item.marks[chosen] !== null).length;
+  const typed = students.filter((item) => markOf(item, chosen) !== null).length;
   const invalid = draft !== null && read(draft, max) === undefined;
 
   const move = (to: number) => {
@@ -133,9 +156,9 @@ export function GradesPhone({
         <Choices
           label="Avaliação"
           className="tp-choices--even"
-          options={MARKS}
+          options={term.parts}
           value={chosen}
-          onChange={(next) => onMarkId(next as MarkId)}
+          onChange={onPart}
         />
         <Button
           isIconOnly
@@ -152,6 +175,7 @@ export function GradesPhone({
         <span>
           {typed} de {students.length} lançadas
         </span>
+        {saving}
       </p>
 
       {listing ? (
@@ -167,8 +191,8 @@ export function GradesPhone({
               >
                 <Face name={item.name} tint={item.number} size="sm" />
                 <span>{item.name}</span>
-                <b data-empty={item.marks[chosen] === null}>
-                  {written(item.marks[chosen]) || 'Lançar'}
+                <b data-empty={markOf(item, chosen) === null}>
+                  {written(markOf(item, chosen)) || 'Lançar'}
                 </b>
               </button>
             </li>

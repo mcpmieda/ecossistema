@@ -2,8 +2,8 @@ import { Button } from '@heroui/react';
 import { Hand, X } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { DeskChoiceV1 } from '../../shared/ui/desk-v1';
-import type { SchoolClass } from '../sample-data';
-import { SUBJECTS } from '../subjects';
+import type { SchoolClass } from '../school';
+import { subjectName } from '../subjects';
 import { landingIn, SCHOOL_MODEL, SCHOOL_ROOMS, type Floor } from './school-rooms';
 import type { Plan, Point } from './plans';
 import { projection, SCREEN_WIDTH } from './room';
@@ -324,7 +324,7 @@ export default function SchoolMap({
                     key={group.id}
                     type="button"
                     data-open={group.id === open.id}
-                    aria-label={`${group.label}, ${SHIFTS[group.shift]}, ${SUBJECTS[group.subject].name}, sala ${room}`}
+                    aria-label={`${group.label}, ${SHIFTS[group.shift]}, ${subjectName(group.subject)}, sala ${room}`}
                     onClick={() => pick(group)}
                     onFocus={() => setLit(room)}
                     onBlur={() => setLit(null)}

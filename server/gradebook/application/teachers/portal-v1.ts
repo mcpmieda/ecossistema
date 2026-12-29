@@ -246,9 +246,10 @@ export async function readTeachersPortalV1(
     const mine = new Set(classes.map(({ classId, subject }) => `${classId} ${subject}`));
     const [school] = await tx.query<Row>(
       `SELECT ${ASSISTANT_COLUMNS_V1},(SELECT bells_json::text FROM student_portal.school_bells_v1 WHERE academic_year=$1) AS bells,
-        (SELECT days_json::text FROM student_portal.school_calendar_v1 WHERE academic_year=$1) AS calendar
+        (SELECT days_json::text FROM student_portal.school_calendar_v1 WHERE academic_year=$1) AS calendar,
+        (SELECT lembretes::text FROM gradebook.professor_conta WHERE oid=$2::uuid) AS reminders
       FROM gradebook.painel_professores`,
-      [year],
+      [year, oid],
     );
     return {
       year,
@@ -271,6 +272,7 @@ export async function readTeachersPortalV1(
       resources: await resourcesV1(tx),
       bookings: await bookingsV1(tx, year, `date_trunc('week',${SCHOOL_TODAY_SQL_V1})::date`),
       notices: await noticesV1(tx),
+      reminders: JSON.parse(String(school?.reminders ?? '[]')) as TeachersPortalV1['reminders'],
       assistant: assistantOfV1(school),
     };
   });

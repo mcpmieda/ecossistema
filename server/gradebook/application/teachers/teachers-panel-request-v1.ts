@@ -11,8 +11,8 @@ const op = <Name extends string, Shape extends z.ZodRawShape>(operation: Name, s
 export const teachersPanelYearSchemaV1 = z.coerce.number().int().min(2000).max(9999);
 export const teachersPanelChangeSchemaV1 = z.discriminatedUnion('operation', [
   op('open', { open: z.boolean() }),
-  op('access', { oid: z.uuid(), access: z.boolean() }),
-  op('link', { code: z.string().regex(/^[1-9]\d{0,11}$/u), oid: z.uuid().nullable() }),
+  op('access', { oid: z.guid(), access: z.boolean() }),
+  op('link', { code: z.string().regex(/^[1-9]\d{0,11}$/u), oid: z.guid().nullable() }),
   op('room', { classId, room: z.number().int().min(1).max(8).nullable() }),
   op('source', { source: z.enum(['portal', 'planilhas']) }),
   op('term', { term, closesOn: day.nullable() }),

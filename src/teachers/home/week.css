@@ -14,14 +14,21 @@
 .tw-head .tr-letters {
   font-size: 66px;
 }
-.tw-head > p {
+.tw-week {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.tw-week p {
+  min-width: 9.5rem;
   padding-top: 2px;
+  text-align: center;
   font-size: 14px;
   font-weight: 600;
   line-height: 1.4;
   white-space: nowrap;
 }
-.tw-head > p span {
+.tw-week p span {
   display: block;
   font-size: 12.5px;
   font-weight: 400;
@@ -107,6 +114,9 @@
 .tw-days small {
   color: var(--quiet);
   font-size: 11px;
+}
+.tw-days button[data-off='true'] {
+  opacity: 0.55;
 }
 .tw-days button[data-today='true'] b {
   padding: 0 6px;

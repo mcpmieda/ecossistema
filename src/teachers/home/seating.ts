@@ -1,5 +1,6 @@
-import { useState } from 'react';
-import type { SchoolClass, Student } from '../sample-data';
+import { useRef, useState } from 'react';
+import { SCHOOL, type SchoolClass, type Student } from '../school';
+import { saveChange } from '../server';
 import { desksOf } from './plans';
 
 /** Who sits on each seat, from the front row, left to right; null on an empty one. */
@@ -41,35 +42,41 @@ export const seatName = (seat: number, { across, sheriff }: Desks) => {
 };
 
 type Arranged = { now: Seating; before: Seating[] };
+/** A moment without another change saves the map. */
+const PAUSE_MS = 900;
 /** How each class sits, with the last thirty changes to go back on. A class has one map, whatever
- * the subject. Only in memory: students' data is never kept in the browser. */
-export function useSeating({ label, room, students }: SchoolClass) {
+ * the subject, and the other teachers of the class see it. */
+export function useSeating(
+  { id, classId, room, seats }: SchoolClass,
+  students: readonly Student[],
+) {
   const desks = desksOf(room);
   const [maps, setMaps] = useState<Record<string, Arranged>>({});
-  /** The classes whose invented newcomer has already enrolled. */
-  const [joined, setJoined] = useState<string[]>([]);
-  const waiting = !joined.includes(label) && students.some((student) => student.newcomer);
-  const enrolled = waiting ? students.filter((student) => !student.newcomer) : students;
-  const order = seated([], enrolled, desks);
-  const { now: arranged, before } = maps[label] ?? { now: order, before: [] };
-  const now = seated(arranged, enrolled, desks);
-  const show = (next: Seating) =>
-    setMaps({ ...maps, [label]: { now: next, before: [...before.slice(-29), now] } });
+  const timers = useRef(new Map<string, number>());
+  const order = seated([], students, desks);
+  const { now: arranged, before } = maps[classId] ?? { now: seats, before: [] };
+  const now = seated(arranged, students, desks);
+  const show = (next: Seating, kept: Seating[]) => {
+    setMaps({ ...maps, [classId]: { now: next, before: kept } });
+    clearTimeout(timers.current.get(classId));
+    timers.current.set(
+      classId,
+      window.setTimeout(() => {
+        // shortcut: a map that could not be saved stays only on this page, and goes with the next
+        // change; tell the teacher if it ever happens in practice.
+        void saveChange({ operation: 'seats', id, seats: next }).catch(() => undefined);
+        for (const group of SCHOOL.classes) if (group.classId === classId) group.seats = next;
+      }, PAUSE_MS),
+    );
+  };
   const last = before.at(-1);
   return {
     desks,
     seating: now,
-    onMove: (from: number, to: number) => show(moved(now, from, to)),
-    onUndo: last
-      ? () => setMaps({ ...maps, [label]: { now: last, before: before.slice(0, -1) } })
-      : undefined,
-    onCallOrder: now.some((id, seat) => id !== order[seat]) ? () => show(order) : undefined,
-    onEnrol: waiting
-      ? () => {
-          // Kept as it stands, so the call order with one more name moves nobody.
-          setMaps({ ...maps, [label]: { now, before } });
-          setJoined([...joined, label]);
-        }
+    onMove: (from: number, to: number) => show(moved(now, from, to), [...before.slice(-29), now]),
+    onUndo: last ? () => show(last, before.slice(0, -1)) : undefined,
+    onCallOrder: now.some((student, seat) => student !== order[seat])
+      ? () => show(order, [...before.slice(-29), now])
       : undefined,
   };
 }

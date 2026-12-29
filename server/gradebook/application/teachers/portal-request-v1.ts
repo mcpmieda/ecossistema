@@ -51,5 +51,10 @@ export const teachersPortalChangeSchemaV1 = z.discriminatedUnion('operation', [
     lesson: z.number().int().min(1).max(8),
   }),
   op('unbook', { booking: z.uuid() }),
+  op('reminders', {
+    reminders: z
+      .array(z.object({ text: z.string().trim().min(1).max(60), done: z.boolean() }).strict())
+      .max(20),
+  }),
 ]) satisfies z.ZodType<TeachersPortalChangeV1>;
-export const teacherAccountSchemaV1 = z.uuid();
+export const teacherAccountSchemaV1 = z.guid();

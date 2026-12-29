@@ -8,13 +8,14 @@ import {
   LogOut,
   School,
   Table2,
+  X,
 } from 'lucide-react';
 import {
   lazy,
   Suspense,
-  useCallback,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   useSyncExternalStore,
@@ -22,27 +23,29 @@ import {
 } from 'react';
 import { SCHOOL_LOGO_SRC_V1 } from '../../shared/brand/school-mark-v1';
 import { DeskChoiceV1 } from '../../shared/ui/desk-v1';
-import { Entrance } from '../entrance';
 import { GradesPhone } from '../grades';
 import {
-  CLASSES,
   classOf,
+  classTerm,
   clock,
-  DAY_NAMES,
-  LESSONS,
-  lessonsOn,
-  NOTICES,
-  TERMS,
-  TODAY,
+  comingLessons,
+  isoOf,
+  lessonsToday,
+  markOf,
+  SCHOOL,
+  shortDay,
+  takesGrades,
+  termNow,
+  whenIs,
+  type ClassTerm,
   type Grades,
-  type Mark,
-  type MarkId,
+  type Part,
   type SchoolClass,
   type Student,
-  type Term,
-} from '../sample-data';
-import { SUBJECTS, subjectObjects } from '../subjects';
+} from '../school';
+import { subjectName, subjectObjects } from '../subjects';
 import { Choices, ClosedTerm, toneOf } from '../ui';
+import { ActivityDialog } from './activity';
 import {
   AssistantBar,
   examplesFor,
@@ -51,21 +54,23 @@ import {
   withShown,
   type Shown,
 } from './assistant';
-import { placeFor, nameOf, useBookings } from './bookings';
+import { nameOf, placeFor, useBookings } from './bookings';
 import { ClassRing, MarkBars } from './charts';
 import { Classroom } from './classroom';
 import { Finder } from './finder';
 import { ClassPanel, StudentPanel, type SetMark } from './panels';
 import { planOf, ROOM_VIEW } from './plans';
+import { Saving } from './saving';
 import type { Flying } from './school-map';
 import { SCHOOL_ROOMS } from './school-rooms';
 import { useSeating, type Seating } from './seating';
 import { SeatingMap } from './seating-map';
 import { Sheet } from './sheet';
-import { withoutMark, type Lens } from './standing';
+import { partToType, stillToType, type Lens } from './standing';
 import { tipsFor } from './tips';
 import { Today } from './today';
-import { nextLesson, Week } from './week';
+import { useGrades } from './use-grades';
+import { nextLesson, Week, type Deadline } from './week';
 import './home.css';
 
 /** The 3D comes only when it is opened. */
@@ -86,21 +91,11 @@ const LENSES: { id: Lens; label: string }[] = [
   { id: 'falta', label: 'Falta nota' },
   { id: 'regua', label: 'Régua' },
 ];
-/** The same students in a trimester that has not opened: no grade yet. */
-const NOT_OPEN: Grades = Object.fromEntries(
-  CLASSES.map((group) => [
-    group.id,
-    group.students.map((student) => ({
-      ...student,
-      marks: { atividades: null, avaliacao: null, simulado: null },
-    })),
-  ]),
-);
-const SUBJECT_IDS = [...new Set(CLASSES.map((group) => group.subject))];
+const SUBJECT_IDS = [...new Set(SCHOOL.classes.map((group) => group.subject))];
 /** With many classes the subject is chosen on its own. */
-const BY_SUBJECT = CLASSES.length > 8;
-const TERM_OPTIONS = TERMS.map(({ name }, index) => ({
-  id: String(index),
+const BY_SUBJECT = SCHOOL.classes.length > 8;
+const TERM_OPTIONS = SCHOOL.terms.map(({ id, name }) => ({
+  id: String(id),
   name,
   node: (
     <span>
@@ -111,11 +106,11 @@ const TERM_OPTIONS = TERMS.map(({ name }, index) => ({
 }));
 const SUBJECT_OPTIONS = SUBJECT_IDS.map((id) => ({
   id,
-  name: SUBJECTS[id].name,
+  name: subjectName(id),
   node: (
     <>
       <img src={subjectObjects(id)} alt="" />
-      {SUBJECTS[id].name}
+      {subjectName(id)}
     </>
   ),
 }));
@@ -132,86 +127,54 @@ const usePhone = () =>
     },
     () => PHONE.matches,
   );
-const go = (tab: Tab | '') => {
+const go = (tab: Tab) => {
   location.hash = tab;
 };
-/** The page in the address; an unknown one is the first. None is the door. */
-const tabNow = (): Tab | null => {
+/** The page in the address; an unknown one, or none, is the first. */
+const tabNow = (): Tab => {
   const hash = location.hash.slice(1);
-  if (!hash) return null;
   if (hash === 'escola') return hash;
   return TABS.find(([id]) => id === hash)?.[0] ?? 'hoje';
 };
-const lessonAt = (now: number) => {
-  const lessons = lessonsOn(TODAY.weekday);
-  return {
-    current: lessons.find(({ start, end }) => start <= now && now < end),
-    next: lessons.find(({ start }) => start > now),
-  };
-};
+const currentLesson = (now: number) =>
+  lessonsToday().find(({ start, end }) => start <= now && now < end);
 /** When the class is seen: now, or the day and time of its next lesson. */
 const whenOf = (group: string, now: number) => {
-  const { current } = lessonAt(now);
+  const current = currentLesson(now);
   if (current?.group.id === group)
     return { text: `Em aula agora, até ${clock(current.end)}`, now: true };
-  const next = LESSONS.filter((lesson) => lesson.group.id === group).find(
-    ({ weekday, end }) => weekday * 1440 + end > TODAY.weekday * 1440 + now,
-  );
+  const next = comingLessons(now).find(({ lesson }) => lesson.group.id === group);
   if (!next) return { text: '', now: false };
-  const day = next.weekday === TODAY.weekday ? 'hoje' : DAY_NAMES[next.weekday]!.split('-')[0];
-  return { text: `Próxima aula ${day}, ${clock(next.start)}`, now: false };
+  return {
+    text: `Próxima aula: ${whenIs(next).toLowerCase()}, ${clock(next.lesson.start)}`,
+    now: false,
+  };
 };
-
-/** One mark typed, or all of a request: they go back together. */
-type Change = { group: string; mark: MarkId; values: ReadonlyMap<string, Mark> };
-const applied = (grades: Grades, { group, mark, values }: Change): Grades => ({
-  ...grades,
-  [group]: grades[group]!.map((item) =>
-    values.has(item.id)
-      ? { ...item, marks: { ...item.marks, [mark]: values.get(item.id)! } }
-      : item,
-  ),
-});
-/** The grades and what each change replaced, the last thirty, so the teacher can go back. */
-function useGrades() {
-  const [{ grades, changes }, setState] = useState(() => ({
-    grades: Object.fromEntries(CLASSES.map((group) => [group.id, group.students])) as Grades,
-    changes: [] as Change[],
-  }));
-  const setMarks = useCallback(
-    (group: string, mark: MarkId, values: ReadonlyMap<string, Mark>) =>
-      setState((before) => {
-        const old = new Map(
-          before.grades[group]!.filter(
-            ({ id, marks }) => values.has(id) && values.get(id) !== marks[mark],
-          ).map(({ id, marks }) => [id, marks[mark]]),
-        );
-        if (!old.size) return before;
-        const last = before.changes.at(-1);
-        // The digits of one mark are one change.
-        const same =
-          last?.group === group &&
-          last.mark === mark &&
-          last.values.size === 1 &&
-          old.size === 1 &&
-          last.values.has([...old.keys()][0]!);
-        return {
-          grades: applied(before.grades, { group, mark, values }),
-          changes: same
-            ? before.changes
-            : [...before.changes.slice(-29), { group, mark, values: old }],
-        };
-      }),
-    [],
+/** What closes next: the teacher's activities, each with its classes, and the trimester. */
+function deadlinesOf(parts: Readonly<Record<string, readonly Part[]>>): Deadline[] {
+  const today = isoOf(SCHOOL.today.date);
+  const found = new Map<string, Deadline>();
+  for (const { id, label } of SCHOOL.classes)
+    for (const { name, kind, to } of parts[id]!) {
+      if (kind !== 'atividade' || !to || to < today) continue;
+      const key = `${to} ${name}`;
+      const same = found.get(key);
+      const detail = same ? `${same.detail}, ${label}` : label;
+      found.set(key, { id: key, day: to, title: name, detail });
+    }
+  const closing = SCHOOL.terms.flatMap(({ id, name, state, closesOn }) =>
+    state === 'open' && closesOn
+      ? [
+          {
+            id: `trimestre ${id}`,
+            day: closesOn,
+            title: `Fecha o ${name}`,
+            detail: 'Último dia para notas',
+          },
+        ]
+      : [],
   );
-  const undo = () =>
-    setState((before) => {
-      const last = before.changes.at(-1);
-      if (!last) return before;
-      return { grades: applied(before.grades, last), changes: before.changes.slice(0, -1) };
-    });
-  const forget = () => setState((before) => ({ ...before, changes: [] }));
-  return { grades, setMarks, undo: changes.length ? undo : undefined, forget };
+  return [...found.values(), ...closing].sort((a, b) => a.day.localeCompare(b.day)).slice(0, 3);
 }
 
 function Notices() {
@@ -225,18 +188,18 @@ function Notices() {
         aria-label="Avisos da escola"
       >
         <Bell size={17} />
-        <i aria-hidden="true" />
+        {SCHOOL.notices.length ? <i aria-hidden="true" /> : null}
       </Button>
       <Popover.Content placement="bottom end">
         <Popover.Dialog className="tp-notices">
           <Popover.Heading>Avisos da escola</Popover.Heading>
-          {NOTICES.map((notice) => (
-            <article key={notice.id}>
-              <strong>{notice.title}</strong>
-              <time>{notice.when}</time>
-              <p>{notice.detail}</p>
+          {SCHOOL.notices.map(({ id, text, until }) => (
+            <article key={id}>
+              <p>{text}</p>
+              <time dateTime={until}>até {shortDay(until)}</time>
             </article>
           ))}
+          {SCHOOL.notices.length ? null : <p>Nenhum aviso agora.</p>}
         </Popover.Dialog>
       </Popover.Content>
     </Popover>
@@ -259,21 +222,26 @@ function Tabs({ tab, short = false }: Readonly<{ tab: Tab; short?: boolean }>) {
 }
 
 /** The class buttons: the subject's objects, and what is happening or missing in each. */
-const classOptions = (classes: SchoolClass[], grades: Grades, term: Term, current?: string) =>
+const classOptions = (
+  classes: SchoolClass[],
+  grades: Grades,
+  termOf: (group: string) => ClassTerm,
+  current?: string,
+) =>
   classes.map((group) => {
-    const missing = term.week ? withoutMark(grades[group.id]!, 'avaliacao') : 0;
+    const missing = stillToType(grades[group.id]!, termOf(group.id));
     let badge: ReactNode = null;
     if (group.id === current) badge = <em data-now="true">Agora</em>;
-    else if (missing) badge = <em title={`Faltam ${missing} notas da 1ª avaliação`}>{missing}</em>;
+    else if (missing) badge = <em title={`Faltam ${missing} notas`}>{missing}</em>;
     return {
       id: group.id,
-      name: `${group.label}, ${SUBJECTS[group.subject].name}`,
+      name: `${group.label}, ${subjectName(group.subject)}`,
       node: (
         <>
           {BY_SUBJECT ? null : <img src={subjectObjects(group.subject)} alt="" />}
           <p>
             {group.label}
-            <small>{SUBJECTS[group.subject].name}</small>
+            <small>{subjectName(group.subject)}</small>
           </p>
           {badge}
         </>
@@ -286,13 +254,13 @@ function SheetPanel({
   students,
   term,
   onMark,
-}: Readonly<{ students: Student[]; term: Term; onMark: (mark: MarkId) => void }>) {
+}: Readonly<{ students: Student[]; term: ClassTerm; onMark: (part: string) => void }>) {
   return (
     <aside className="desk-panel ts-panel" aria-label="A turma em números">
       <h2>A turma no trimestre</h2>
       <ClassRing students={students} term={term} />
       <h2>Por avaliação</h2>
-      <MarkBars students={students} onMark={onMark} />
+      <MarkBars students={students} term={term} onMark={onMark} />
       <ul aria-label="Para digitar rápido">
         <li>
           <kbd>75</kbd> vira 7,5 sozinho
@@ -311,10 +279,11 @@ function SheetPanel({
 type ClassPageProps = Readonly<{
   group: SchoolClass;
   students: Student[];
-  term: Term;
+  term: ClassTerm;
   phone: boolean;
-  mark: MarkId;
-  onMark: (mark: MarkId) => void;
+  /** The assessment the teacher is at; none while the trimester has none. */
+  part: Part | undefined;
+  onMark: (part: string) => void;
   studentId: string | null;
   onStudent: (id: string | null) => void;
   /** Who sits where, as the teacher arranged it. */
@@ -329,7 +298,7 @@ function ClassroomPage({
   students,
   term,
   phone,
-  mark,
+  part,
   onMark,
   studentId,
   onStudent,
@@ -352,7 +321,7 @@ function ClassroomPage({
   /** Whose name the mouse is over in the panel. */
   const [pointed, setPointed] = useState<string | null>(null);
   let side = studentPanel;
-  if (!term.week)
+  if (term.state === 'ahead')
     side = (
       <Surface className="tr-closed">
         <ClosedTerm term={term} />
@@ -365,7 +334,7 @@ function ClassroomPage({
         group={group}
         students={students}
         term={term}
-        mark={mark}
+        part={part}
         onMark={onMark}
         lens={lens}
         onLens={(next) => {
@@ -388,11 +357,11 @@ function ClassroomPage({
             {group.label}
           </h1>
           <div className="tr-about">
-            <strong>{SUBJECTS[group.subject].name}</strong>
+            <strong>{subjectName(group.subject)}</strong>
             <p data-now={when.now}>{when.text}</p>
             {group.room ? <p>Sala {group.room}</p> : null}
           </div>
-          {term.week ? (
+          {term.state !== 'ahead' ? (
             <div className="tr-lenses" data-off={shown !== null}>
               <DeskChoiceV1
                 label="Ver na sala"
@@ -411,7 +380,7 @@ function ClassroomPage({
           seating={seating}
           term={term}
           lens={lens}
-          mark={mark}
+          part={part}
           chosen={studentId}
           pointed={pointed}
           onStudent={onStudent}
@@ -430,7 +399,7 @@ function GradesPage({
   students,
   term,
   phone,
-  mark,
+  part,
   onMark,
   onStudent,
   studentPanel,
@@ -438,6 +407,8 @@ function GradesPage({
   onOneByOne,
   onSetMark,
   onUndo,
+  onActivity,
+  saving,
   shown,
 }: ClassPageProps &
   Readonly<{
@@ -446,19 +417,23 @@ function GradesPage({
     onOneByOne: (on: boolean) => void;
     onSetMark: SetMark;
     onUndo?: () => void;
+    onActivity: (part?: Part) => void;
+    saving: ReactNode;
   }>) {
-  if (oneByOne)
+  if (oneByOne && part)
     return (
       <GradesPhone
-        key={`${group.id}-${mark}`}
+        key={`${group.id}-${part.id}`}
         students={students}
-        mark={mark}
-        onMarkId={onMark}
-        onMark={(student, value) => onSetMark(student, mark, value)}
+        term={term}
+        part={part}
+        saving={saving}
+        onPart={onMark}
+        onMark={(student, value) => onSetMark(student, part.id, value)}
         onBack={() => onOneByOne(false)}
       />
     );
-  if (!term.week)
+  if (term.state === 'ahead')
     return (
       <div className="ts">
         <section className="ts-sheet ts-closed">
@@ -467,7 +442,7 @@ function GradesPage({
       </div>
     );
   /** The column of an assessment, from its bars. */
-  const goTo = (id: MarkId) => {
+  const goTo = (id: string) => {
     onMark(id);
     const fields = document.querySelectorAll<HTMLInputElement>(
       `.ts-sheet [data-mark-column="${id}"] .tp-field`,
@@ -486,6 +461,8 @@ function GradesPage({
         onStudent={onStudent}
         onMark={onMark}
         onUndo={onUndo}
+        onActivity={onActivity}
+        saving={saving}
         onOneByOne={() => onOneByOne(true)}
         shown={shown}
       />
@@ -500,18 +477,29 @@ function GradesPage({
 
 /**
  * The teachers' portal opening on the lesson of now, on stage, with the classroom, the grade sheet
- * and the week in their own pages. Drawing only: invented people, nothing saved.
+ * and the week in their own pages.
  */
-export function HomePortal({ now }: Readonly<{ now: number }>) {
+export function HomePortal({
+  now,
+  onLeave,
+}: Readonly<{
+  /** The minute of the day. */
+  now: number;
+  onLeave: () => void;
+}>) {
   const phone = usePhone();
   const [tab, setTab] = useState(tabNow);
-  const { grades: saved, setMarks, undo, forget } = useGrades();
-  const [classId, setClassId] = useState(() => {
-    const { current, next } = lessonAt(now);
-    return (current ?? next)?.group.id ?? CLASSES[0]!.id;
-  });
-  const [termAt, setTermAt] = useState('0');
-  const [mark, setMark] = useState<MarkId>('avaliacao');
+  const [problem, setProblem] = useState('');
+  const { grades: saved, parts, saving, setMarks, setParts, undo, forget } = useGrades(setProblem);
+  const [classId, setClassId] = useState(
+    () => (nextLesson(now)?.lesson.group ?? SCHOOL.classes[0]!).id,
+  );
+  const [term, setTerm] = useState(termNow);
+  const termOf = useMemo(() => {
+    const terms = new Map(SCHOOL.classes.map(({ id }) => [id, classTerm(term, parts[id]!)]));
+    return (id: string) => terms.get(id)!;
+  }, [term, parts]);
+  const [partId, setPartId] = useState<string | null>(null);
   const [lens, setLens] = useState<Lens>('todos');
   const [studentId, setStudentId] = useState<string | null>(null);
   const [oneByOne, setOneByOne] = useState(false);
@@ -541,7 +529,6 @@ export function HomePortal({ now }: Readonly<{ now: number }>) {
     addEventListener('hashchange', change);
     return () => removeEventListener('hashchange', change);
   }, []);
-  const inside = tab !== null;
   useLayoutEffect(() => {
     const element = bars.current;
     if (!element) return;
@@ -550,25 +537,30 @@ export function HomePortal({ now }: Readonly<{ now: number }>) {
     );
     watch.observe(element);
     return () => watch.disconnect();
-  }, [inside]);
+  }, []);
   const group = classOf(classId);
-  const seating = useSeating(group);
-  const bookings = useBookings();
+  const here = termOf(classId);
+  const seating = useSeating(group, saved[classId]!);
+  const bookings = useBookings(setProblem);
   /** The lesson chosen in the week. */
   const [lesson, setLesson] = useState(() => nextLesson(now));
-  const term = TERMS[Number(termAt)]!;
+  const part =
+    [...here.parts, here.parallel].find((item) => item?.id === partId) ??
+    partToType(saved[classId]!, here);
+  /** The activity in its window, or a new one. */
+  const [activity, setActivity] = useState<{ part?: Part } | null>(null);
   const assistant = useAssistant({
     grades: saved,
     group,
-    term,
-    mark,
-    page: tab ?? 'hoje',
+    termOf,
+    part,
+    page: tab,
     onOpen: (to) => {
       if (to.group !== classId) {
         setClassId(to.group);
         forget();
       }
-      if (to.mark) setMark(to.mark);
+      if (to.part) setPartId(to.part);
       setLens(to.lens ?? 'todos');
       setStudentId(to.student ?? null);
       if (to.page && to.page !== tab) go(to.page);
@@ -577,17 +569,15 @@ export function HomePortal({ now }: Readonly<{ now: number }>) {
     onUndo: undo,
     onBook: (wish, target, weekday) => {
       const place = placeFor(bookings, wish, { group: target.id, weekday, now });
-      const on = weekday === null ? 'esta semana' : `na ${DAY_NAMES[weekday]!.split('-')[0]}`;
-      if (place === 'none') return { line: `O ${target.label} não tem mais aula sua ${on}.` };
+      if (place === 'none') return { line: `O ${target.label} não tem aula sua nesse dia.` };
       if (place === 'taken')
-        return { line: `Já está tudo reservado nas aulas do ${target.label} ${on}.` };
-      bookings.book(place.resource, place.lesson, true);
-      setLesson(place.lesson);
+        return { line: `Já está tudo reservado nas próximas aulas do ${target.label}.` };
+      bookings.book(place.resource, place, true);
+      setLesson(place);
       go('semana');
-      const day = DAY_NAMES[place.lesson.weekday]!.split('-')[0];
       return {
-        line: `Reservado: ${nameOf(place.resource)} para o ${target.label}, ${day}, ${clock(place.lesson.start)}.`,
-        undo: () => bookings.book(place.resource, place.lesson, false),
+        line: `Reservado: ${nameOf(place.resource)} para o ${target.label}, ${whenIs(place).toLowerCase()}, ${clock(place.lesson.start)}.`,
+        undo: () => bookings.book(place.resource, place, false),
       };
     },
   });
@@ -610,23 +600,24 @@ export function HomePortal({ now }: Readonly<{ now: number }>) {
         .querySelector('[data-waiting="wrong"]')
         ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }, [tab, wrong, assistant.answer.line]);
-  if (!tab) return <Entrance now={now} onEnter={() => go('hoje')} />;
 
   /** With the grades that wait already in their places. */
   const grades = withShown(saved, asked);
   const setMarkHere: SetMark = (student, id, value) => {
     if (assistant.waits(classId, id)) return assistant.fix(student, value);
-    const waiting = saved[classId]!.filter(({ marks }) => marks[id] === null);
+    const waiting = saved[classId]!.filter((item) => markOf(item, id) === null);
     setMarks(classId, id, new Map([[student, value]]));
     if (value !== null && waiting.length === 1 && waiting[0]!.id === student)
-      assistant.finished(group.label, id);
+      assistant.finished(group, id);
   };
-  const here = asked?.group === classId ? asked : null;
-  const shown = term.week ? grades : NOT_OPEN;
-  const students = shown[group.id]!;
-  const classes = BY_SUBJECT ? CLASSES.filter(({ subject }) => subject === group.subject) : CLASSES;
-  const current = lessonAt(now).current?.group.id;
-  const typing = phone && tab === 'notas' && oneByOne && term.week !== null;
+  const shownHere = asked?.group === classId ? asked : null;
+  const students = grades[group.id]!;
+  const classes = BY_SUBJECT
+    ? SCHOOL.classes.filter(({ subject }) => subject === group.subject)
+    : SCHOOL.classes;
+  const current = currentLesson(now)?.group.id;
+  const typing =
+    phone && tab === 'notas' && oneByOne && part !== undefined && takesGrades(here, group);
   const besideRoom = !phone && (tab === 'sala' || tab === 'notas');
   /** The day and the week are of every class. */
   const everyClass = tab === 'hoje' || tab === 'semana' || tab === 'escola';
@@ -660,7 +651,7 @@ export function HomePortal({ now }: Readonly<{ now: number }>) {
       group={group}
       student={student}
       students={students}
-      term={term}
+      term={here}
       onSetMark={setMarkHere}
       onStudent={setStudentId}
       onClose={besideRoom ? () => setStudentId(null) : undefined}
@@ -673,7 +664,7 @@ export function HomePortal({ now }: Readonly<{ now: number }>) {
       value={group.subject}
       options={SUBJECT_OPTIONS}
       onChange={(subject) => {
-        const same = CLASSES.filter((item) => item.subject === subject);
+        const same = SCHOOL.classes.filter((item) => item.subject === subject);
         pickClass((same.find(({ label }) => label === group.label) ?? same[0]!).id);
       }}
     />
@@ -682,10 +673,10 @@ export function HomePortal({ now }: Readonly<{ now: number }>) {
     <Choices
       label="Trimestre"
       className="tp-choices--terms"
-      value={termAt}
+      value={String(term.id)}
       options={TERM_OPTIONS}
       onChange={(next) => {
-        setTermAt(next);
+        setTerm(SCHOOL.terms.find(({ id }) => String(id) === next)!);
         pickLens('todos');
       }}
     />
@@ -731,9 +722,9 @@ export function HomePortal({ now }: Readonly<{ now: number }>) {
   const shared = {
     group,
     students,
-    term,
+    term: here,
     phone,
-    mark,
+    part,
     studentId,
     studentPanel,
     seating: seating.seating,
@@ -742,23 +733,23 @@ export function HomePortal({ now }: Readonly<{ now: number }>) {
   if (tab === 'sala')
     page = (
       <ClassroomPage
-        key={termAt}
+        key={term.id}
         {...shared}
         when={whenOf(classId, now)}
         lens={lens}
         onLens={pickLens}
-        onMark={setMark}
+        onMark={setPartId}
         onStudent={(id) =>
-          id && here?.doubt?.students.includes(id) ? assistant.choose(id) : setStudentId(id)
+          id && shownHere?.doubt?.students.includes(id) ? assistant.choose(id) : setStudentId(id)
         }
-        shown={here}
+        shown={shownHere}
         review={
-          here && here.marks.size + here.wrong.size > 0 ? (
+          shownHere && shownHere.marks.size + shownHere.wrong.size > 0 ? (
             <ReviewPanel
               group={group}
               students={students}
               saved={saved[classId]!}
-              shown={here}
+              shown={shownHere}
               onSetMark={setMarkHere}
             />
           ) : null
@@ -771,11 +762,13 @@ export function HomePortal({ now }: Readonly<{ now: number }>) {
         {...shared}
         oneByOne={typing}
         onOneByOne={setOneByOne}
-        onMark={setMark}
+        onMark={setPartId}
         onStudent={setStudentId}
         onSetMark={setMarkHere}
         onUndo={undo && assistant.undo}
-        shown={here}
+        onActivity={(chosen) => setActivity({ part: chosen })}
+        saving={<Saving state={saving} />}
+        shown={shownHere}
       />
     );
   else if (tab === 'mapa')
@@ -790,6 +783,7 @@ export function HomePortal({ now }: Readonly<{ now: number }>) {
         phone={phone}
         picked={lesson}
         bookings={bookings}
+        deadlines={deadlinesOf(parts)}
         onPick={setLesson}
         onClassroom={openClassroom}
       />
@@ -798,8 +792,8 @@ export function HomePortal({ now }: Readonly<{ now: number }>) {
     page = (
       <Today
         now={now}
-        grades={shown}
-        term={term}
+        grades={grades}
+        termOf={termOf}
         classes={classes}
         subjects={subjectChoices}
         school={schoolButton}
@@ -811,14 +805,14 @@ export function HomePortal({ now }: Readonly<{ now: number }>) {
         onStudent={openStudent}
       />
     );
-  const examples = examplesFor(group, students, term);
+  const examples = examplesFor(group, students, here);
   const almost = examples.find(({ id }) => id === 'quase');
   const tips = tipsFor({
     now,
     page: tab,
     group,
-    grades: shown,
-    term,
+    grades,
+    termOf,
     onClassroom: openClassroom,
     onGrades: openGrades,
     onStudent: (id, who) => {
@@ -899,8 +893,9 @@ export function HomePortal({ now }: Readonly<{ now: number }>) {
                 {termChoices}
               </>
             )}
+            {saving.kind === 'saved' || tab === 'notas' ? null : <Saving state={saving} />}
             <Notices />
-            <Button isIconOnly size="sm" variant="ghost" aria-label="Sair" onPress={() => go('')}>
+            <Button isIconOnly size="sm" variant="ghost" aria-label="Sair" onPress={onLeave}>
               <LogOut size={17} />
             </Button>
           </div>
@@ -914,7 +909,7 @@ export function HomePortal({ now }: Readonly<{ now: number }>) {
                 <Choices
                   label="Turma"
                   className="tp-choices--classes tr-classes"
-                  options={classOptions(classes, saved, term, current)}
+                  options={classOptions(classes, saved, termOf, current)}
                   value={classId}
                   onChange={pickClass}
                 />
@@ -925,10 +920,35 @@ export function HomePortal({ now }: Readonly<{ now: number }>) {
         )}
       </header>
 
+      {problem ? (
+        <p className="tp-alert" role="alert">
+          {problem}
+          <Button
+            isIconOnly
+            size="sm"
+            variant="ghost"
+            aria-label="Fechar aviso"
+            onPress={() => setProblem('')}
+          >
+            <X size={16} />
+          </Button>
+        </p>
+      ) : null}
       <main>
         {page}
         {school}
       </main>
+      {activity ? (
+        <ActivityDialog
+          key={activity.part?.id ?? 'nova'}
+          group={group}
+          students={saved[classId]!}
+          term={here}
+          part={activity.part}
+          onSaved={(next) => setParts(classId, next)}
+          onClose={() => setActivity(null)}
+        />
+      ) : null}
       {typing ? null : (
         <AssistantBar
           assistant={assistant}
