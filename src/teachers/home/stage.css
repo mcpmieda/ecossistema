@@ -1,3 +1,34 @@
+/* What the scene on stage stands on: its own colour, deeper, which the stage melts into and the rest
+   of the page continues. It changes with the scene, at the same pace. */
+@property --ground {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #10307e;
+}
+.th-page {
+  --ground-aula: #10307e;
+  --ground-ajuda: #6d1120;
+  --ground-escola: #2a5fb4;
+  --ground: var(--ground-aula);
+
+  min-height: 100svh;
+  background: linear-gradient(transparent 60%, rgb(5 8 40 / 0.3)) var(--ground);
+  transition: --ground 0.8s ease-in-out;
+}
+.th-page:has([data-light='tarde']) {
+  --ground-aula: #17465a;
+  --ground-escola: #7d4470;
+}
+.th-page:has([data-light='noite']) {
+  --ground-aula: #0a1a3a;
+  --ground-escola: #14184f;
+}
+.th-page:has([data-scene='ajuda'][data-state='in']) {
+  --ground: var(--ground-ajuda);
+}
+.th-page:has([data-scene='escola'][data-state='in']) {
+  --ground: var(--ground-escola);
+}
 /* The stage: from side to side of the page, as tall as leaves the whole day in sight. */
 .th-stage {
   --x: 0;
@@ -7,23 +38,20 @@
   display: grid;
   overflow: hidden;
   height: clamp(380px, min(100svh - 268px, 50vw + 50px), 690px);
-  background: var(--wall);
 }
 .tr {
   /* The foot of the stage, where the line of the day goes. */
   --foot: 54px;
 }
-/* Darker towards the foot, whatever the scene, so the line is read on any colour. */
-.th-stage::after {
-  z-index: 2;
-  height: calc(var(--foot) + 22px);
-  background: linear-gradient(transparent, rgb(9 12 52 / 0.38) 32%, rgb(9 12 52 / 0.66));
-  align-self: end;
-  content: '';
-  grid-area: 1 / 1;
-  pointer-events: none;
-}
 .th-scene {
+  /* It melts into its ground, already there where the line of the day is read. */
+  --melt: linear-gradient(
+    transparent calc(100% - var(--foot) - 76px),
+    color-mix(in srgb, var(--own) 26%, transparent) calc(100% - var(--foot) - 38px),
+    color-mix(in srgb, var(--own) 78%, transparent) calc(100% - var(--foot) + 4px),
+    var(--own) calc(100% - 12px)
+  );
+
   display: grid;
   overflow: hidden;
   padding: 50px 24px var(--foot);
@@ -53,6 +81,7 @@
 /* The light of the lesson, by the hour: the sun coming up over turquoise, the afternoon turning to
    gold and, at night, a lamp over the object. Where the words are it is always deeper. */
 .th-scene[data-scene='aula'] {
+  --own: var(--ground-aula);
   --sky: #1138a0, #0a74c6 40%, #14aac6 74%, #1c93b4;
   --sun: #fffbe0, rgb(255 236 138 / 0.94) 18%, rgb(140 232 200 / 0.6) 46%, transparent 78%;
   --sun-at: 54% 72% at 43% 84%;
@@ -60,8 +89,7 @@
   --words-to: 90deg;
 
   background:
-    linear-gradient(transparent 80%, var(--words) 92%),
-    linear-gradient(var(--words-to), transparent 38%, 60%, var(--words) 74%),
+    var(--melt), linear-gradient(var(--words-to), transparent 38%, 60%, var(--words) 74%),
     radial-gradient(var(--sun-at), var(--sun)), linear-gradient(var(--sky));
 }
 .th-stage[data-light='tarde'] .th-scene[data-scene='aula'] {
@@ -77,23 +105,28 @@
   --words: rgb(34 96 176 / 0.38);
 }
 .th-scene[data-scene='ajuda'] {
+  --own: var(--ground-ajuda);
+
   background:
-    radial-gradient(48% 80% at 46% 60%, #e0485a, transparent),
+    var(--melt), radial-gradient(48% 80% at 46% 60%, #e0485a, transparent),
     linear-gradient(#7c1424, #b52639 60%, #6d1120);
 }
 .th-scene[data-scene='escola'] {
+  --own: var(--ground-escola);
+
   background:
-    radial-gradient(46% 64% at 54% 90%, #d8ebff, transparent),
+    var(--melt), radial-gradient(46% 64% at 54% 90%, #d8ebff, transparent),
     linear-gradient(#2a62c8, #6aa8f0 72%, #4c8fe0);
 }
 .th-stage[data-light='tarde'] .th-scene[data-scene='escola'] {
   background:
-    radial-gradient(56% 70% at 46% 86%, #ffd9a0, transparent),
+    var(--melt), radial-gradient(56% 70% at 46% 86%, #ffd9a0, transparent),
     linear-gradient(#3b3f94, #c9718a 66%, #e59a72);
 }
 .th-stage[data-light='noite'] .th-scene[data-scene='escola'] {
   background:
-    radial-gradient(50% 60% at 46% 82%, #3d3a8a, transparent), linear-gradient(#080a2b, #1a1f63);
+    var(--melt), radial-gradient(50% 60% at 46% 82%, #3d3a8a, transparent),
+    linear-gradient(#080a2b, #1a1f63);
 }
 
 /* The object at the left and, behind it, the letters at the right. */

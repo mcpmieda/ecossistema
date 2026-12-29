@@ -388,7 +388,7 @@ export function Today({
     return { id: `${shown.id} ${term.name}`, scenes, facts };
   };
   return (
-    <>
+    <div className="th-page">
       <Stage
         act={actOf(lesson)}
         past={before && actOf(before)}
@@ -433,6 +433,6 @@ export function Today({
         </Part>
         <Reminders />
       </div>
-    </>
+    </div>
   );
 }

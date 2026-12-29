@@ -24,7 +24,7 @@ body {
 }
 /* What is dark on white elsewhere is white on the wall. */
 .th-top,
-.th-stage,
+.th-page,
 .tr-scene {
   --accent-hover: #e4e8ff;
   --accent-soft-foreground: #fff;
@@ -35,7 +35,7 @@ body {
 
   color: #fff;
 }
-.th-stage {
+.th-page {
   --accent: #fff;
   --accent-foreground: var(--navy);
 }
@@ -115,7 +115,7 @@ body {
 }
 
 /* Every choice on the wall is glass; the chosen one is white. */
-.th-top .tp-choices .toggle-button {
+:is(.th-top, .th-work) .tp-choices .toggle-button {
   --toggle-button-bg: rgb(255 255 255 / 0.13);
   --toggle-button-bg-hover: rgb(255 255 255 / 0.24);
   --toggle-button-bg-pressed: rgb(255 255 255 / 0.3);
@@ -126,7 +126,7 @@ body {
 
   border-radius: 99px;
 }
-.th-top .tp-choices .toggle-button:not([data-selected='true']) {
+:is(.th-top, .th-work) .tp-choices .toggle-button:not([data-selected='true']) {
   box-shadow: none;
 }
 .th-top .tp-choices--terms {
@@ -298,11 +298,7 @@ body {
     width: auto;
   }
   .th-finder .search-field__group {
-    --field-placeholder: var(--quiet);
-
     height: 40px;
-    background: var(--mist);
-    color: var(--ink);
   }
   .th-finder input {
     font-size: 16px;
