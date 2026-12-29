@@ -372,7 +372,7 @@ function learningKpisV1({
       filter: 'all' as Filter,
       hint: (
         <Hint
-          what="A nota média da turma, de 0 a 100."
+          what="A nota média da turma, em porcentagem."
           steps={[
             'Cada nota final vira uma porcentagem. Exemplo: 7 em 10 vale 70%.',
             'Somam-se as porcentagens de todas as notas finais da turma.',
@@ -396,7 +396,7 @@ function learningKpisV1({
         <Hint
           what="Mostra se as notas subiram ou caíram desde o trimestre anterior."
           steps={[
-            'Para cada aluno, em cada disciplina, compara-se a nota deste trimestre com a do anterior. Exemplo: 60% antes e 70% agora dá +10 pontos.',
+            'Para cada aluno, em cada disciplina, compara-se a nota deste trimestre com a do anterior. Exemplo: 70% antes e 80% agora dá +10 pontos.',
             'Tira-se a média de todas essas diferenças.',
           ]}
           result={
@@ -683,7 +683,7 @@ export function PerformanceLearningOverviewV1({
           title="Componentes"
           hint={
             <Hint
-              what="A nota média da turma em cada disciplina, de 0 a 100."
+              what="A nota média da turma em cada disciplina, em porcentagem."
               steps={[
                 'Cada nota final da disciplina vira uma porcentagem. Exemplo: 7 em 10 vale 70%.',
                 'Somam-se as porcentagens e divide-se pelo número de notas da disciplina.',
@@ -713,7 +713,7 @@ export function PerformanceLearningOverviewV1({
             <Hint
               what="Os alunos de cada indicador desta tela."
               steps={[
-                'Notas: a média do aluno no período, de 0 a 100.',
+                'Notas: a média do aluno no período, em porcentagem.',
                 'O número ao lado: quanto essa média mudou desde o trimestre anterior.',
               ]}
               note="Os indicadores abrem a lista num painel lateral, sem sair do lugar. Ela mostra as notas que pedem acompanhamento."

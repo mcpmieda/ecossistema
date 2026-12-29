@@ -36,8 +36,8 @@ const ORIGIN = 'http://127.0.0.1:4175';
 const SPREAD = "(abs(hashtext(i.id::text || ':' || v.aluno_id::text)) % 1000)";
 const SEED = `
   INSERT INTO gradebook.ano_letivo
-    (ano,minimo_aprovacao,max_componentes_conselho,max_recuperacoes_regimento,bloquear_conselho_anterior)
-    VALUES (2026,60000,2,18,true);
+    (ano,max_componentes_conselho,max_recuperacoes_regimento,bloquear_conselho_anterior)
+    VALUES (2026,2,18,true);
   INSERT INTO gradebook.turma (id,ano,codigo,nome,etapa,turno)
     SELECT row_number() OVER (ORDER BY g, l),2026,g || l,g || 'º ANO ' || l,g,
       CASE WHEN l IN ('A','C','E') THEN 'M' ELSE 'T' END
@@ -67,9 +67,11 @@ const SEED = `
     FROM generate_series(1,17) t CROSS JOIN generate_series(1,22) n;
   INSERT INTO gradebook.instrumento (id,oferta_id,trimestre,slot,maximo,descricao)
     SELECT o.id*100+tri*20+s,o.id,tri,s,
-      CASE WHEN s=11 THEN CASE WHEN tri=3 THEN 22000 ELSE 16500 END ELSE CASE WHEN tri=3 THEN 9000 ELSE 6750 END END,
+      CASE s WHEN 1 THEN y.trimestre_avaliacao1[tri] WHEN 11 THEN y.trimestre_qualitativo[tri]
+        ELSE y.trimestre_total[tri]-y.trimestre_qualitativo[tri]-y.trimestre_avaliacao1[tri] END,
       CASE WHEN s=1 THEN 'TRABALHO' WHEN s=2 THEN 'ATIVIDADE' ELSE 'PROVA' END
-    FROM gradebook.oferta o CROSS JOIN generate_series(1,3) tri CROSS JOIN (VALUES (1),(2),(11)) slots(s);
+    FROM gradebook.oferta o JOIN gradebook.ano_letivo y ON y.ano=o.ano CROSS JOIN generate_series(1,3) tri
+      CROSS JOIN (VALUES (1),(2),(11)) slots(s);
   INSERT INTO gradebook.nota (instrumento_id,aluno_id,valor)
     SELECT i.id,v.aluno_id,(i.maximo * (CASE WHEN v.aluno_id % 3 <> 1 THEN 680 + ${SPREAD} * 32 / 100
       ELSE 350 + ${SPREAD} * 65 / 100 END) / 1000 / 250) * 250
@@ -279,6 +281,9 @@ async function buildDatabase(pg: PGlite, school: SchoolV1): Promise<void> {
     END LOOP;
   END $$;`);
   await school.openPortalV1(pg, 2026);
+  // PGlite has nobody to gather its statistics, and without them a change of the year's rules, which
+  // publishes the whole school again, takes minutes.
+  await pg.exec('ANALYZE');
 }
 
 /** The Painel do Aluno's service as the Portal's Worker composes it (composition/admin-v1.ts), with

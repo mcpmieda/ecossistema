@@ -45,8 +45,8 @@ Contrato `shared/gradebook-contracts/student-portal/academic-presentation-v1.ts`
 
 | Caminho                                                                                             | Papel / estado desta entrega                                                                                                                                             |
 | --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `application/import/relational-import-writer.ts` → `import-service.ts`/finalizer                    | Produtor atual: versiona mudanças acadêmicas efetivas e, até 2026, cria ano/parâmetros com a Relação; depois, `student_portal.open_school_year_v1` cria o ano com as regras do anterior. Não há setter ativo de mínimo anual. |
-| `student_portal.academic_year_policy_v1` → `server/student-portal/academic/academic-reader-v1.ts`   | Fonte restrita do mínimo anual e fatos/revisão numa query; #747 integrou classificação proporcional oficial; máximo ausente continua `null`.                             |
+| `application/import/relational-import-writer.ts` → `import-service.ts`/finalizer                    | Produtor atual: versiona mudanças acadêmicas efetivas e, até 2026, cria o ano com a Relação e as regras do ano mais próximo; depois, `student_portal.open_school_year_v1` cria o ano com as regras do anterior. O mínimo e os pontos do ano mudam em Configurações (`application/settings/year-points-v1.ts`). |
+| `student_portal.academic_year_policy_v1` → `server/student-portal/academic/academic-reader-v1.ts`   | Fonte restrita dos pontos do ano e fatos/revisão numa query; #747 integrou classificação proporcional oficial; máximo ausente continua `null`.                             |
 | `migrations/student-portal/0006_gradebook_revision_year_range_v1.sql`, `record_gradebook_change_v1` | Mecanismo aceita `academic-policy`, que Configurações registra na mesma transação da mudança; não é trigger. |
 | `src/gradebook-domain/calculations/simplified/resolve-student-mark-presentation-v1.ts`              | Único helper BN para o Portal, implementado na #747; sem fórmula no schema ou UI.                                                                                        |
 | `server/student-portal/academic/academic-reader-v1.ts` → publicação/Self                            | #747 ligou o helper às parciais e finais oficiais; mantém filtragem/CAS/revisões, U interna e marcadores.                                                                |
@@ -55,6 +55,10 @@ Contrato `shared/gradebook-contracts/student-portal/academic-presentation-v1.ts`
 ### Observações granulares e nomes — #817
 
 `canonical-import-v9` identifica as observações; o pipeline transacional da importação é o mesmo. `nota.valor NULL` observado e `notDone` opcional atravessam Desempenho V2/V3, Portal acadêmico/publicação/Self. `assessmentLabelV1` é o único resolvedor de AV1/AV2 por ano/trimestre, reaproveitado pelos mesmos consumidores. O editor de nomes usa a coordenação/revisão anual e a invalidação compartilhada.
+
+### Valores das notas por ano — 29/12/2026
+
+`YearPointsV1` chega ao Desempenho e ao Conselho pelo `context` da leitura (`relational-performance-v2.ts`), à Ficha pelo `regime` (`student-records-v1.ts`), ao Portal pela edição ou por `academic_year_policy_v1` (`academic-reader-v1.ts`) e às telas pelas respostas deles: nenhuma tem número próprio. Regra em `CONTRACTS.md`, "Valores das notas por ano letivo".
 
 ### Regras do Conselho por ano — BN-DEC-070
 

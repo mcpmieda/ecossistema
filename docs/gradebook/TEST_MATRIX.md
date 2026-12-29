@@ -105,10 +105,10 @@ Todo teste versionado usa dados sintéticos ou anonimizados. Arquivos reais são
 
 ## ENG — Motor nativo
 
-- `ENG-001`: máximos trimestrais 30, 30 e 40.
-- `ENG-002`: composição 45% quantitativo / 55% qualitativo conforme perfil vigente.
-- `ENG-003`: arredondamento em 0,24; 0,25; 0,74; 0,75 e valores negativos.
-- `ENG-004`: paralela em 59,9%, 60% e 60,1% do quantitativo.
+- `ENG-001`: máximos trimestrais do ano, com os de 2026 (30, 30 e 40) e com outros (60, 60 e 80).
+- `ENG-002`: composição quantitativo / qualitativo conforme os valores do ano.
+- `ENG-003`: arredondamento em 0,29; 0,30; 0,74; 0,75 e valores negativos.
+- `ENG-004`: paralela logo abaixo, no mínimo e logo acima dele, no quantitativo e no trimestre.
 - `ENG-005`: quantitativo considerado preserva original e aplica a maior paralela conforme regra.
 - `ENG-006`: recuperação final substitui o trimestre aplicável mesmo quando menor.
 - `ENG-007`: total anual antes e depois da recuperação.
@@ -160,7 +160,7 @@ Todo teste versionado usa dados sintéticos ou anonimizados. Arquivos reais são
 - `PERF-006`: sinal analítico nunca altera estado acadêmico.
 - `PERF-007`: payload e latência são medidos em cenário documentado; evidência autenticada da #668 passa as metas sem convertê-las em SLA universal.
 - `PERF-008`: clicar fora fecha o Select aberto; trocar diretamente entre Selects fecha o anterior e abre o próximo em um único clique.
-- `PERF-009`: Resultado classifica toda soma numérica pelo limite proporcional de 60%, preservando ausência como ausência; as lentes de composição continuam exigindo completude.
+- `PERF-009`: Resultado classifica toda soma numérica pelo limite proporcional do ano, preservando ausência como ausência; as lentes de composição continuam exigindo completude.
 - `PERF-010`: clicar em qualquer barra azul/vermelha substitui o gráfico, no mesmo espaço, pela lista rolável dos alunos abaixo do mínimo daquele componente, sem filtrar a matriz; rótulos não são cortados na altura máxima.
 - `PERF-011`: a classificação dos dez maiores somatórios inicia recolhida e só ocupa espaço quando o usuário a expande.
 - `PERF-012`: a matriz mantém linhas compactas e reserva uma linha para a Situação; o status histórico usa exatamente `ESTAVA NO <turma>` recebido da Relação.
