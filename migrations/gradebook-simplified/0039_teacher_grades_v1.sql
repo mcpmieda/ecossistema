@@ -51,6 +51,7 @@ CREATE TABLE gradebook.turma_mudanca (
   oferta_id integer REFERENCES gradebook.oferta(id) ON DELETE CASCADE,
   trimestre smallint CHECK (trimestre BETWEEN 1 AND 4),
   tipo text NOT NULL CHECK (tipo IN ('atividade', 'avaliacoes', 'prazo', 'saida', 'mapa', 'sala')),
+  instrumento_id integer CHECK ((instrumento_id IS NOT NULL) = (tipo = 'atividade')),
   aluno_id integer REFERENCES gradebook.aluno(id) ON DELETE CASCADE,
   antes jsonb,
   depois jsonb,

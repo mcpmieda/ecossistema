@@ -148,6 +148,7 @@ async function saveActivityV1(
     (row) => Number(row.slot) > 10 && Number(row.trimestre) === term,
   );
   const own = activities.find((row) => String(row.id) === part);
+  let id = Number(part);
   if (part !== null && !own) return refuse('not-yours');
   const milli = Math.round(max * 1000);
   const others = activities
@@ -169,15 +170,17 @@ async function saveActivityV1(
     const used = new Set(activities.map((row) => Number(row.slot)));
     const slot = ACTIVITY_SLOTS.find((place) => !used.has(place));
     if (slot === undefined) return refuse('full');
-    await tx.executeNative(
+    const { rows } = await tx.executeNative<{ id: number }>(
       `INSERT INTO gradebook.instrumento(oferta_id,trimestre,slot,descricao,maximo,inicio,fim)
-      VALUES($1,$2,$3,$4,$5,$6::date,$7::date)`,
+      VALUES($1,$2,$3,$4,$5,$6::date,$7::date) RETURNING id`,
       [scope.of.offerId, term, slot, name, milli, start, end],
     );
+    id = Number(rows[0]!.id);
   }
   await recordClassChangesV1(tx, scope.person, [
     {
-      ...{ ...placeOf(scope), term, kind: 'atividade', before: own ? activityOf(own) : null },
+      ...{ ...placeOf(scope), term, part: id, kind: 'atividade' },
+      before: own ? activityOf(own) : null,
       after: { nome: name, valor: milli, inicio: start, fim: end },
     },
   ]);
@@ -233,7 +236,12 @@ async function dropActivityV1(
   if (changes === 0) return refuse('has-grades');
   await recordClassChangesV1(tx, scope.person, [
     {
-      ...{ ...placeOf(scope), term: termOfV1(own.trimestre), kind: 'atividade' },
+      ...{
+        ...placeOf(scope),
+        term: termOfV1(own.trimestre),
+        part: Number(part),
+        kind: 'atividade',
+      },
       ...{ before: activityOf(own), after: null },
     },
   ]);
@@ -273,17 +281,19 @@ async function partsAfterV1(tx: TxV1, scopes: readonly ScopeV1[]): Promise<Teach
   return { state: 'saved', parts };
 }
 
+/** Whether a student who went to another class may still have a grade to come from this one. */
+const isLeavingV1 = async (tx: TxV1, { entry, about, of }: ScopeV1, student: string) =>
+  (await departuresV1(tx, entry, about)).some(
+    ({ row }) => Number(row.oferta_id) === of.offerId && String(row.id) === student,
+  );
 /** The teacher of the class a student left has nothing more to type for them. */
 async function settleV1(
   tx: TxV1,
   scope: ScopeV1,
   { student }: ChangeOf<'settle'>,
 ): Promise<TeachersPortalAnswerV1> {
-  const { entry, person, about, of } = scope;
-  const left = (await departuresV1(tx, entry, about)).some(
-    ({ row }) => Number(row.oferta_id) === of.offerId && String(row.id) === student,
-  );
-  if (!left) return refuse('not-yours');
+  const { person, of } = scope;
+  if (!(await isLeavingV1(tx, scope, student))) return refuse('not-yours');
   const { changes } = await tx.executeNative(
     'INSERT INTO gradebook.mudanca_encerrada(oferta_id,aluno_id,por) VALUES($1,$2,$3::uuid) ON CONFLICT DO NOTHING',
     [of.offerId, Number(student), person.oid],
@@ -295,6 +305,27 @@ async function settleV1(
         after: { aluno: Number(student) },
       },
     ]);
+  return { state: 'saved' };
+}
+
+/** They have some after all: back to the list, while the trimester of the change takes grades. */
+async function unsettleV1(
+  tx: TxV1,
+  scope: ScopeV1,
+  { student }: ChangeOf<'unsettle'>,
+): Promise<TeachersPortalAnswerV1> {
+  const { changes } = await tx.executeNative(
+    'DELETE FROM gradebook.mudanca_encerrada WHERE oferta_id=$1 AND aluno_id=$2',
+    [scope.of.offerId, Number(student)],
+  );
+  if (!changes) return refuse('not-yours');
+  if (!(await isLeavingV1(tx, scope, student))) return refuse('closed');
+  await recordClassChangesV1(tx, scope.person, [
+    {
+      ...{ ...placeOf(scope), student: Number(student), kind: 'saida' },
+      ...{ before: { aluno: Number(student) }, after: null },
+    },
+  ]);
   return { state: 'saved' };
 }
 
@@ -387,6 +418,8 @@ async function applyV1(
       return saveRecoveriesV1(tx, scope, change.marks);
     case 'settle':
       return settleV1(tx, scope, change);
+    case 'unsettle':
+      return unsettleV1(tx, scope, change);
     case 'seats':
       return saveSeatsV1(tx, scope, change);
     case 'book':

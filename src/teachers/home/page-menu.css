@@ -1,0 +1,84 @@
+/* The menu of the mouse's right button. The top is the portal's own sky, as in the history. */
+.pm {
+  overflow: hidden;
+  width: 268px;
+  border-radius: 16px;
+  color: var(--ink);
+}
+.pm > header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  background: linear-gradient(100deg, #14175a, #2f36a8);
+  color: #fff;
+}
+.pm > header img:not(.avatar__image) {
+  width: 40px;
+  height: 30px;
+  object-fit: contain;
+}
+.pm > header .avatar {
+  --size: 32px;
+
+  width: var(--size);
+  height: var(--size);
+  flex: none;
+}
+.pm > header p {
+  display: grid;
+  min-width: 0;
+  margin: 0;
+  color: rgb(255 255 255 / 0.76);
+  font-size: 12px;
+  line-height: 1.3;
+}
+.pm > header :is(strong, span) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pm > header strong {
+  color: #fff;
+  font-size: 14px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+.pm .menu {
+  padding: 5px;
+  gap: 0;
+}
+.pm .menu > section + section {
+  padding-top: 5px;
+  border-top: 1px solid var(--line);
+  margin-top: 5px;
+}
+.pm .menu-item {
+  min-height: 32px;
+  padding: 5px 9px;
+  border-radius: 9px;
+  gap: 10px;
+  font-size: 13px;
+  font-weight: 500;
+}
+.pm .menu-item > svg {
+  flex: none;
+  color: var(--accent);
+}
+.pm .menu-item > span {
+  flex: 1;
+}
+.pm .menu-item:is(:hover, [data-focused='true']) {
+  background: #eceefa;
+}
+.pm kbd {
+  color: var(--quiet);
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 500;
+}
+/* The browser's own: always the last, and quieter. */
+.pm .menu > section:last-child .menu-item,
+.pm .menu > section:last-child svg {
+  color: var(--quiet);
+}

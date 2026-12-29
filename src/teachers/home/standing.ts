@@ -22,7 +22,7 @@ import {
 /** What the classroom shows: everyone, who needs help, who has no mark, or everyone on a ruler. */
 export type Lens = 'todos' | 'ajuda' | 'falta' | 'regua';
 
-export const firstName = (student: Student) => student.name.split(' ')[0]!;
+export const firstName = ({ name }: Pick<Student, 'name'>) => name.split(' ')[0]!;
 
 /** Absences in the month from which a student needs a word, whatever the grades. */
 export const MANY_ABSENCES = 5;

@@ -355,6 +355,8 @@ export const takesGrades = ({ state, id }: Term, group: SchoolClass) =>
 export const recoversIn = (group: SchoolClass) =>
   SCHOOL.recovery.state === 'open' || (SCHOOL.recovery.state === 'closed' && isReleased(4, group));
 
+/** Where there is room for a few letters only: the school calls the parallel test by its three. */
+export const shortName = ({ kind, name }: Part) => (kind === 'paralela' ? 'PRL' : name);
 const ORDER = { atividade: 0, primeira: 1, segunda: 2, paralela: 3 };
 /** The trimester with what one class has in it: the activities first, then the two assessments. */
 export function classTerm(term: Term, parts: readonly Part[]): ClassTerm {

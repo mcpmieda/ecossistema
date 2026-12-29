@@ -405,6 +405,7 @@ export function Classroom({
               return (
                 <li
                   key={student.id}
+                  data-student={student.id}
                   data-level={standing.level}
                   data-lit={dark || alone ? lit.has(student.id) : undefined}
                   data-picked={picked}

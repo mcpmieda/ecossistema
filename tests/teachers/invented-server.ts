@@ -26,6 +26,14 @@ export class InventedServer {
     this.writes.push({ place, by, before: this.at(place), after });
     this.values.set(place, after);
   }
+  /** Whether a grade was ever kept in a place. */
+  had(place: string, value: Value): boolean {
+    const [first] = this.writes.filter((item) => item.place === place);
+    const start = first ? first.before : this.at(place);
+    return (
+      start === value || this.writes.some((item) => item.place === place && item.after === value)
+    );
+  }
   private lastBy(place: string): Who {
     return this.writes.filter((item) => item.place === place).at(-1)?.by ?? 'office';
   }

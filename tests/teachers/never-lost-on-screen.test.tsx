@@ -58,6 +58,8 @@ const TITLE = (name: string) =>
     .split(' ')
     .map((word) => (word === 'de' ? word : word[0]!.toUpperCase() + word.slice(1)))
     .join(' ');
+/** What the school calls the parallel test, where there is little room. */
+const inFull = (part: string) => (part === 'PRL' ? 'Paralela' : part);
 /** The place of a grade by what is written on the screen. */
 const placeBy = (label: string, name: string, part: string) => {
   const group = SCHOOL.classes.find(({ code }) => code === label)!;
@@ -115,6 +117,7 @@ async function run(seed: number) {
     last.set(place, { value: values.at(-1)!, since });
   };
   let internet: 'ok' | 'down' | 'lost' | 'out' = 'ok';
+  let ticks = 0;
   let page = 0;
   let line = Promise.resolve();
   const wait = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
@@ -162,11 +165,28 @@ async function run(seed: number) {
         return [...row.children].flatMap((cell, index) => {
           const field = cell.querySelector('input');
           return field
-            ? [{ field, place: placeBy(labelNow(), name, heads[index]!), part: heads[index]! }]
+            ? [
+                {
+                  field,
+                  place: placeBy(labelNow(), name, inFull(heads[index]!)),
+                  part: inFull(heads[index]!),
+                },
+              ]
             : [];
         });
       });
     });
+  /** What has a tick on the screen is what the school has, and never what it does not take. */
+  const checkTicks = () => {
+    for (const tick of document.querySelectorAll('.tr-field .tp-answer[data-kind="saved"]')) {
+      const { value, dataset } = tick.parentElement!.querySelector('input')!;
+      const [, digits] = /^(\d+(?:,\d+)?)$/u.exec(value) ?? [];
+      const words = value === '' ? null : 'NF';
+      const grade = digits ? Number(digits.replace(',', '.')) : words;
+      expect(server.had(dataset.grade!, grade), `${told}: a tick in ${dataset.grade}`).toBe(true);
+      ticks += 1;
+    }
+  };
   /** The fields of the student whose panel is open. */
   const inPanel = () => {
     const panel = document.querySelector('.tr-marks')?.closest('aside, .desk-panel, .tr-drawer');
@@ -181,6 +201,8 @@ async function run(seed: number) {
   const typeIn = async ({ field, place, part }: ReturnType<typeof inTable>[number]) => {
     const value = pick(GRADES[part]!);
     const since = server.writes.length;
+    // What is there already, typed again, is no typing: nothing changes on the screen.
+    const isThere = field.value === textOf(value) && keysOf(value).length < 2;
     await act(async () => field.focus());
     const steps: Value[] = [];
     if (value === 'NF')
@@ -195,7 +217,7 @@ async function run(seed: number) {
       steps.push(Number(text.replace(',', '.')));
       await pass(random() < 0.1 ? 1400 : random() * 200);
     }
-    note(place, since, ...steps, value);
+    if (!isThere) note(place, since, ...steps, value);
     await act(async () => field.blur());
     expect(field.value, `${told}: ${place}`).toBe(textOf(value));
   };
@@ -203,7 +225,9 @@ async function run(seed: number) {
   const typeOnCard = async () => {
     const card = document.querySelector('.tp-one__card')!;
     const name = card.querySelector('h1')!.textContent!;
-    const part = document.querySelector('.tp-one > header [aria-checked="true"]')!.textContent!;
+    const part = inFull(
+      document.querySelector('.tp-one > header [aria-checked="true"]')!.textContent!,
+    );
     // The same under the grade.
     expect(card.querySelector('small')!.textContent, told).toMatch(new RegExp(`^${part}, `, 'u'));
     const place = placeBy(classNow, name, part);
@@ -226,7 +250,7 @@ async function run(seed: number) {
       steps.push(Number(text.replace(',', '.')));
       await pass(random() < 0.1 ? 1400 : random() * 200);
     }
-    note(place, since, ...steps, value);
+    if (steps.length || value) note(place, since, ...steps, value);
     if (typeof value === 'number') expect(shown(), told).toBe(text);
   };
   let classNow = '';
@@ -258,6 +282,7 @@ async function run(seed: number) {
   await open();
   for (let step = 0; step < STEPS; step += 1) {
     await pass(20);
+    checkTicks();
     classNow = document.querySelector('.ts-sheet') ? labelNow() : classNow;
     const isAsked = document.querySelector('.tp-stuck') !== null;
     const isOnCard = document.querySelector('.tp-one') !== null;
@@ -343,18 +368,19 @@ async function run(seed: number) {
       expect(field.value, `${told}: ${place}`).toBe(textOf(server.at(place)));
   close();
   vi.useRealTimers();
-  return { typed: [...typed.values()].reduce((sum, { size }) => sum + size, 0), saved };
+  return { typed: [...typed.values()].reduce((sum, { size }) => sum + size, 0), saved, ticks };
 }
 const actOn = (what: () => void) => act(async () => void what());
 
 it(
   'the school has every grade that was typed, of whom it was typed for',
   async () => {
-    const all = { typed: 0, saved: 0 };
+    const all = { typed: 0, saved: 0, ticks: 0 };
     for (let seed = FIRST; seed < FIRST + RUNS * 2; seed += 1) {
       const one = await run(seed);
       all.typed += one.typed;
       all.saved += one.saved;
+      all.ticks += one.ticks;
     }
     if (process.env.NOTAS_RODADAS) console.info(JSON.stringify({ rodadas: RUNS * 2, ...all }));
     expect(all.saved).toBeGreaterThan(RUNS);

@@ -27,6 +27,8 @@ type ChangeV1 = {
     /** Without a subject, it is of the whole class. */
     readonly offerId?: number;
     readonly term?: PeriodIdV1;
+    /** Which activity. */
+    readonly part?: number;
     readonly student?: number;
     readonly kind: Kind;
     /** Null for what did not exist, and for what was taken away. */
@@ -42,10 +44,10 @@ export async function recordClassChangesV1(
   changes: readonly ChangeV1[],
 ): Promise<void> {
   await tx.executeNative(
-    `INSERT INTO gradebook.turma_mudanca(turma_id,oferta_id,trimestre,aluno_id,tipo,antes,depois,por,nome)
-    SELECT x."classId",x."offerId",x.term,x.student,x.kind,x.before,x.after,$2::uuid,$3
-    FROM jsonb_to_recordset($1::text::jsonb) AS x("classId" integer,"offerId" integer,term smallint,student integer,
-      kind text,before jsonb,after jsonb)
+    `INSERT INTO gradebook.turma_mudanca(turma_id,oferta_id,trimestre,instrumento_id,aluno_id,tipo,antes,depois,por,nome)
+    SELECT x."classId",x."offerId",x.term,x.part,x.student,x.kind,x.before,x.after,$2::uuid,$3
+    FROM jsonb_to_recordset($1::text::jsonb) AS x("classId" integer,"offerId" integer,term smallint,part integer,
+      student integer,kind text,before jsonb,after jsonb)
     WHERE x.before IS DISTINCT FROM x.after`,
     [JSON.stringify(changes), oid, name],
   );

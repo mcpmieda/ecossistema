@@ -150,8 +150,9 @@ export type TeachersPortalV1 = {
   assistant: { on: boolean; grades: boolean; bookings: boolean; voice: boolean };
 };
 
-/** Who changed something: the name in the account they were in, and as what. */
-export type ChangedByV1 = { name: string; as: 'self' | 'teacher' | 'office' };
+/** Who changed something: the name in the account they were in, and as what. Of a teacher, also the
+ * account itself, for the picture. */
+export type ChangedByV1 = { name: string; as: 'self' | 'teacher' | 'office'; oid: string | null };
 /** An activity as it was before or after a change. */
 export type ActivityWasV1 = {
   name: string | null;
@@ -179,13 +180,14 @@ export type ClassChangeV1 = {
       before: WrittenMarkV1;
       after: WrittenMarkV1;
     }
-  | { kind: 'activity'; before: ActivityWasV1 | null; after: ActivityWasV1 | null }
+  | { kind: 'activity'; part: string; before: ActivityWasV1 | null; after: ActivityWasV1 | null }
   | { kind: 'assessments'; before: AssessmentsWereV1; after: AssessmentsWereV1 }
   /** Until when the trimester is open again. */
   | { kind: 'release'; before: string | null; after: string | null }
-  /** A student who went to another class has no more grade to be typed here. */
-  | { kind: 'settled'; name: string }
-  | { kind: 'seats' }
+  /** A student who went to another class has no more grade to be typed here or, back, has. */
+  | { kind: 'settled'; student: string; name: string; isBack: boolean }
+  /** Who sat where before; null while nobody had arranged the class. */
+  | { kind: 'seats'; before: readonly (string | null)[] | null }
   | { kind: 'room'; before: number | null; after: number | null }
 );
 /** Of one class of the teacher in the subject, from the newest (`?historico=<id>`). */
@@ -222,6 +224,8 @@ export type TeachersPortalChangeV1 =
   | { operation: 'recoveries'; id: string; marks: readonly RecoveryChangeV1[] }
   /** No grade is left to type for a student who went to another class. */
   | { operation: 'settle'; id: string; student: string }
+  /** There is some after all. */
+  | { operation: 'unsettle'; id: string; student: string }
   | { operation: 'seats'; id: string; seats: readonly (string | null)[] }
   | { operation: 'book'; id: string; resource: string; day: string; lesson: number }
   | { operation: 'unbook'; booking: string }

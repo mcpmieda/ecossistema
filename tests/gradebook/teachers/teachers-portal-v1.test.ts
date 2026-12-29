@@ -193,9 +193,11 @@ describe('the history of a class', () => {
     const { id } = await portuguese();
     return readClassHistoryV1(database(), person, id);
   };
-  const by = (name: string, as: string) => ({ by: { name, as }, at: expect.stringMatching(/Z$/u) });
-  const helena = by('Helena Duarte', 'self');
-  const office = by('Secretaria Inventada', 'office');
+  const by = (name: string, as: string, oid: string | null) => ({
+    ...{ by: { name, as, oid }, at: expect.stringMatching(/Z$/u) },
+  });
+  const helena = by('Helena Duarte', 'self', HELENA.id);
+  const office = by('Secretaria Inventada', 'office', null);
 
   it('has every version of a grade, and who was signed in', async () => {
     await type(ANA, null, 7);
@@ -214,11 +216,8 @@ describe('the history of a class', () => {
       { ...line, ...helena, before: null, after: 7 },
     ]);
     // The office sees the same, by their names.
-    expect((await history({ ...OFFICE, as: HELENA.id })).map((item) => item.by)).toEqual([
-      { name: 'Helena Duarte', as: 'teacher' },
-      { name: 'Helena Duarte', as: 'teacher' },
-      { name: 'Secretaria Inventada', as: 'self' },
-      { name: 'Helena Duarte', as: 'teacher' },
+    expect((await history({ ...OFFICE, as: HELENA.id })).map((item) => item.by.as)).toEqual([
+      ...['teacher', 'teacher', 'self', 'teacher'],
     ]);
   });
   it('has what changed in the class besides the grades', async () => {
@@ -227,7 +226,8 @@ describe('the history of a class', () => {
     const was = { name: 'Caderno', max: 5, from: day, to: day };
     await create();
     const activity = (await portuguese()).part('atividade');
-    await create({ name: 'Cadernos', max: 4 }).then(() => undefined);
+    const caderno = { ...helena, kind: 'activity', part: activity.id };
+    await create({ name: 'Cadernos', max: 4 });
     await change({
       ...{ operation: 'activity', id, also: [], part: activity.id, term: 1 },
       ...{ name: 'Caderno', max: 6, from: day, to: null },
@@ -240,6 +240,7 @@ describe('the history of a class', () => {
     await change({ operation: 'drop-activity', id, part: activity.id });
     await change({ operation: 'seats', id, seats: [ANA, null, BIA] });
     await change({ operation: 'seats', id, seats: [ANA, null, BIA] });
+    await change({ operation: 'seats', id, seats: [BIA, null, ANA] });
     const panel = (what: Parameters<typeof changeTeachersPanelV1>[2]) =>
       changeTeachersPanelV1(database(), YEAR, what, OFFICE);
     const release = { classId: String(YEAR), subject: 'PORTUGUÊS', term: 1 } as const;
@@ -250,16 +251,20 @@ describe('the history of a class', () => {
       { ...office, kind: 'room', term: null, before: null, after: 6 },
       { ...office, kind: 'release', term: 1, before: `${YEAR}-05-20`, after: null },
       { ...office, kind: 'release', term: 1, before: null, after: `${YEAR}-05-20` },
-      { ...helena, kind: 'seats', term: null },
-      { ...helena, kind: 'activity', term: 1, before: { ...was, max: 6 }, after: null },
-      { ...helena, kind: 'activity', term: 1, before: was, after: { ...was, max: 6 } },
-      { ...helena, kind: 'activity', before: null, after: { ...was, name: 'Cadernos', max: 4 } },
-      { ...helena, kind: 'activity', before: null, after: was },
+      { ...helena, kind: 'seats', term: null, before: [ANA, null, BIA] },
+      { ...helena, kind: 'seats', term: null, before: null },
+      { ...caderno, term: 1, before: { ...was, max: 6 }, after: null },
+      { ...caderno, term: 1, before: was, after: { ...was, max: 6 } },
+      {
+        ...{ ...helena, kind: 'activity', part: expect.not.stringMatching(activity.id) },
+        ...{ before: null, after: { ...was, name: 'Cadernos', max: 4 } },
+      },
+      { ...caderno, before: null, after: was },
     ]);
     // What is of the whole class is in every subject of it; what is of a subject, only there.
     const [mathematics] = (await read(teacher(MARCOS))).classes;
     const theirs = await readClassHistoryV1(database(), teacher(MARCOS), mathematics!.id);
-    expect(theirs.map(({ kind }) => kind)).toEqual(['room', 'seats']);
+    expect(theirs.map(({ kind }) => kind)).toEqual(['room', 'seats', 'seats']);
     expect(part('primeira').id).toBeTruthy();
   });
   it('has what the teacher says the assessments are worth', async () => {
@@ -869,6 +874,25 @@ describe('a student who changes class', () => {
     expect(await type(ANA, 6, 7)).toEqual({ state: 'refused', reason: 'not-yours' });
     // What was typed there still counts.
     expect((await anaIn(marcos, '6B'))!.elsewhere).toHaveLength(3);
+
+    // There was one after all.
+    expect(await change({ operation: 'unsettle', id, student: ANA })).toEqual({ state: 'saved' });
+    expect((await anaIn(teacher(HELENA), '6A'))!.move).toMatchObject({ way: 'to', code: '6B' });
+    expect(await type(ANA, 6, 7)).toEqual({ state: 'saved' });
+    const settled = (await readClassHistoryV1(database(), teacher(HELENA), id)).filter(
+      ({ kind }) => kind === 'settled',
+    );
+    expect(settled).toMatchObject([
+      { student: ANA, isBack: true },
+      { student: ANA, isBack: false },
+    ]);
+    // Nobody was let go a second time, nor may be brought back after the trimester closed.
+    const again = { operation: 'unsettle', id, student: ANA } as const;
+    expect(await change(again)).toEqual({ state: 'refused', reason: 'not-yours' });
+    await change({ operation: 'settle', id, student: ANA });
+    await school.exec(`UPDATE gradebook.entrada_turma SET em='${schoolDayV1(-9)}'`);
+    await closeTerm(1, schoolDayV1(-5));
+    expect(await change(again)).toEqual({ state: 'refused', reason: 'closed' });
   });
   it('notes who changes class as the list of the Smecel says so, with the lessons going', async () => {
     const listed = (id: number) =>

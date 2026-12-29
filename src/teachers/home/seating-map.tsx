@@ -213,7 +213,11 @@ export function SeatingMap({
               const empty = seat === sheriff ? 'do xerife, sempre vazia' : 'vazia';
               const label = student?.name ?? empty;
               return (
-                <li key={seatName(seat, desks)} style={{ left: `${x}%`, top: `${y}%` }}>
+                <li
+                  key={seatName(seat, desks)}
+                  data-student={student?.id}
+                  style={{ left: `${x}%`, top: `${y}%` }}
+                >
                   <button
                     type="button"
                     tabIndex={seat === reached ? 0 : -1}
@@ -291,7 +295,7 @@ export function SeatingMap({
                 {students.map((student) => {
                   const seat = seating.indexOf(student.id);
                   return (
-                    <li key={student.id}>
+                    <li key={student.id} data-student={student.id}>
                       <button
                         type="button"
                         aria-pressed={seat === held}

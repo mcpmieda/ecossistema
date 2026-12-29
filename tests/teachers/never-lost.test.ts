@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import {
   createKeeper,
+  keyOf,
   type KeeperState,
   type Stuck,
   type Value,
@@ -11,8 +12,8 @@ import { InventedServer, inventedStore, luck, placeOf } from './invented-server'
 /*
  * A teacher types at random, in two classes, while the internet comes and goes, answers get lost, the
  * page is closed and opened again, the office changes the same grades and students leave the class.
- * Whatever happens, no grade may be in a place where it was not typed, none may disappear, and nobody's
- * grade may be written over without having been seen.
+ * Whatever happens, no grade may be in a place where it was not typed, none may disappear, nobody's
+ * grade may be written over without having been seen, and only what the school has may have its tick.
  * `NOTAS_RODADAS` runs more of them than the few of every day.
  */
 const RUNS = Number(process.env.NOTAS_RODADAS ?? 250);
@@ -60,7 +61,14 @@ async function run(seed: number) {
     };
     const keeper = createKeeper({
       ...{ save, store, owner: 'helena' },
-      onState: (now) => (state = now),
+      onState: (now) => {
+        state = now;
+        for (const place of now.saved.keys()) {
+          expect(server.had(place, shown.get(place) ?? null), `seed ${seed}: ${place}`).toBe(true);
+          expect(now.failed.has(place), `seed ${seed}: ${place}`).toBe(false);
+        }
+        for (const item of now.stuck) expect(now.failed.has(keyOf(item))).toBe(true);
+      },
       onNow: ({ group, part, student }, now) => shown.set(placeOf(group, part, student), now),
       onRecoveries: () => undefined,
     });
@@ -135,8 +143,10 @@ async function run(seed: number) {
   }
 
   const told = `seed ${seed}`;
-  for (const { state } of pages)
-    expect(state(), told).toEqual({ kind: 'saved', waiting: 0, isKept: true, stuck: [] });
+  for (const { state } of pages) {
+    expect(state(), told).toMatchObject({ kind: 'saved', waiting: 0, isKept: true, stuck: [] });
+    expect(state().failed.size, told).toBe(0);
+  }
   expect(store.length, told).toBe(0);
   let saved = 0;
   for (const { place, by, before, after } of server.writes) {

@@ -134,6 +134,7 @@ const KIND_WORDS = [
   ['2a avaliação', 'segunda'],
   ['simulado', 'segunda'],
   ['paralela', 'paralela'],
+  ['prl', 'paralela'],
   ['primeira avaliação', 'primeira'],
   ['avaliação 1', 'primeira'],
   ['1ª avaliação', 'primeira'],

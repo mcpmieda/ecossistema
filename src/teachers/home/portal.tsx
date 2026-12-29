@@ -44,10 +44,11 @@ import {
   type SchoolClass,
   type Student,
 } from '../school';
-import { readAgain } from '../server';
+import { readAgain, REFUSALS, saveChange } from '../server';
 import { subjectName, subjectObjects } from '../subjects';
 import { Choices, ClosedTerm, toneOf } from '../ui';
 import { ActivityDialog, AssessmentsDialog, type ClassHere } from './activity';
+import { Answers } from './answered';
 import {
   AssistantBar,
   examplesFor,
@@ -64,7 +65,10 @@ import { ClassRing, MarkBars } from './charts';
 import { Classroom } from './classroom';
 import { Finder } from './finder';
 import { HistoryDrawer, type HistoryOf } from './history';
+import type { Here, Undo } from './history-undo';
 import { useClearOfKeyboard } from './keyboard';
+import { offerAt } from './offers';
+import { usePageMenu } from './page-menu';
 import { ClassPanel, StudentPanel, type SetMark } from './panels';
 import { planOf, ROOM_VIEW } from './plans';
 import { Recoveries } from './recoveries';
@@ -74,7 +78,7 @@ import type { Flying } from './school-map';
 import { SCHOOL_ROOMS } from './school-rooms';
 import { useSeating, type Seating } from './seating';
 import { SeatingMap } from './seating-map';
-import { Sheet } from './sheet';
+import { isTeachers, Sheet } from './sheet';
 import { partToType, stillToType, type Lens } from './standing';
 import { tipsFor } from './tips';
 import { Today } from './today';
@@ -264,7 +268,7 @@ const classOptions = (
       node: (
         <>
           {BY_SUBJECT ? null : <img src={subjectObjects(group.subject)} alt="" />}
-          <p>
+          <p data-class={group.id}>
             {group.label}
             <small>{subjectName(group.subject)}</small>
           </p>
@@ -413,7 +417,9 @@ function ClassroomPage({
           shown={shown}
         />
       </div>
-      <div className="tr-side dark">{side}</div>
+      <div className="tr-side dark" data-student={studentPanel ? studentId : undefined}>
+        {side}
+      </div>
     </section>
   );
 }
@@ -426,6 +432,7 @@ function GradesPage({
   phone,
   part,
   onMark,
+  studentId,
   onStudent,
   studentPanel,
   oneByOne,
@@ -460,6 +467,7 @@ function GradesPage({
     return (
       <GradesPhone
         key={`${group.id}-${oneByOne.id}`}
+        group={group.id}
         students={students}
         term={term}
         part={oneByOne}
@@ -507,7 +515,7 @@ function GradesPage({
         shown={shown}
       />
       {phone ? null : (
-        <div className="tr-side dark">
+        <div className="tr-side dark" data-student={studentPanel ? studentId : undefined}>
           {studentPanel ?? <SheetPanel students={students} term={term} onMark={goTo} />}
         </div>
       )}
@@ -621,10 +629,9 @@ export function HomePortal({
   const part =
     [...here.parts, here.parallel].find((item) => item?.id === partId) ??
     partToType(saved[classId]!, here);
-  /** The history that is open: of the whole class or of one grade. */
-  const [past, setPast] = useState<{ of: HistoryOf | null } | null>(null);
-  const showVersions = ({ id, name }: Student, one: Part) =>
-    setPast({ of: { student: id, name, part: one.id, partName: one.name, term: one.term } });
+  /** The history that is open: of the whole class or of something in it. */
+  const [past, setPast] = useState<HistoryOf | null>(null);
+  const showVersions = (student: Student, part: Part) => setPast({ student, part });
   /** The column open to change, or a new activity. */
   const [changing, setChanging] = useState<{ part?: Part } | null>(null);
   const assistant = useAssistant({
@@ -770,6 +777,42 @@ export function HomePortal({
       onClose={besideRoom ? () => setStudentId(null) : undefined}
     />
   ) : null;
+  /** Goes back on one change of the history; what went wrong, if it did. */
+  const goBack = async (undo: Undo): Promise<string | null> => {
+    if (undo.kind === 'mark') return marks.goBack(undo.place, undo.to);
+    if (undo.kind === 'seats')
+      return (await seating.onArrange(undo.seats)) ? null : 'Não deu para desfazer. Tente de novo.';
+    const answer = await saveChange(undo.change).catch(() => null);
+    if (answer?.state !== 'saved')
+      return answer ? REFUSALS[answer.reason] : 'Sem conexão: não deu para desfazer.';
+    if (answer.parts) setParts(answer.parts);
+    else {
+      const portal = await readAgain();
+      if (portal) renew.current?.(portal);
+    }
+    return null;
+  };
+  const inPlace: Here = { group, term: here, valueAt: marks.valueAt };
+  const takes = takesGrades(here, group);
+  const { page: root, ...pageMenu } = usePageMenu(
+    (target) =>
+      offerAt(target, {
+        group: everyClass ? null : group,
+        term: here,
+        students: [...students, ...gone, ...((recovering && marks.recoveries[classId]) || [])],
+        onHistory: setPast,
+        onStudent: recovering ? undefined : pickStudent,
+        onPart: takes && !recovering ? (chosen) => setChanging({ part: chosen }) : undefined,
+        isTeachers,
+        onUndo: undo && assistant.undo,
+        onClass: (id, where) => {
+          pickClass(id);
+          if (where === 'historico') setPast({});
+          else go(where);
+        },
+      }),
+    tell,
+  );
   const subjectChoices = BY_SUBJECT ? (
     <Choices
       label="Matéria"
@@ -884,7 +927,7 @@ export function HomePortal({
           saving={<Saving state={saving} onComeIn={marks.comeIn} />}
           onAsk={() => void marks.askRecoveries(group.id)}
           onSet={(student, term, mark) => marks.setRecovery(group.id, student, term, mark)}
-          onHistory={() => setPast({ of: null })}
+          onHistory={() => setPast({})}
         />
       </div>
     );
@@ -898,7 +941,7 @@ export function HomePortal({
         onStudent={pickStudent}
         onSetMark={setMarkHere}
         onVersions={showVersions}
-        onHistory={() => setPast({ of: null })}
+        onHistory={() => setPast({})}
         onUndo={undo && assistant.undo}
         onPart={(chosen) => setChanging({ part: chosen })}
         gone={gone}
@@ -1024,138 +1067,146 @@ export function HomePortal({
       </Suspense>
     ) : null;
   return (
-    <div
-      className="tp-app tr"
-      data-page={tab}
-      data-flight={flight ?? undefined}
-      data-flown={flownTo === classId}
-      data-typing={typing}
-      style={toneOf(group.subject)}
-    >
-      <header className="th-top shell-topbar" ref={bars}>
-        {typing ? null : (
-          <div className="th-bar">
-            <button
-              type="button"
-              className="th-brand"
-              aria-label="Portal do Professor"
-              onClick={() => go('hoje')}
+    <Answers value={saving}>
+      <div
+        ref={root}
+        className="tp-app tr"
+        data-page={tab}
+        data-flight={flight ?? undefined}
+        data-flown={flownTo === classId}
+        data-typing={typing}
+        style={toneOf(group.subject)}
+        onContextMenu={pageMenu.onContextMenu}
+      >
+        <header className="th-top shell-topbar" ref={bars}>
+          {typing ? null : (
+            <div className="th-bar">
+              <button
+                type="button"
+                className="th-brand"
+                aria-label="Portal do Professor"
+                onClick={() => go('hoje')}
+              >
+                <img src={SCHOOL_LOGO_SRC_V1} alt="" width={32} height={32} />
+                <span>Portal do Professor</span>
+              </button>
+              {phone ? null : (
+                <>
+                  <nav className="th-tabs" aria-label="Páginas">
+                    <Tabs tab={tab} />
+                  </nav>
+                  {finder}
+                  {termChoices}
+                </>
+              )}
+              {saving.kind === 'saved' || tab === 'notas' ? null : (
+                <Saving state={saving} onComeIn={marks.comeIn} />
+              )}
+              <Notices />
+              <Avatar size="sm" className="th-me">
+                <Avatar.Image
+                  src={teacherPhotoSrcV1(SCHOOL.teacher.oid)}
+                  alt={SCHOOL.teacher.name}
+                />
+                <Avatar.Fallback>{SCHOOL.teacher.initials}</Avatar.Fallback>
+              </Avatar>
+              <Button
+                isIconOnly
+                size="sm"
+                variant="ghost"
+                aria-label="Sair"
+                onPress={async () => (await marks.finish()) && onLeave()}
+              >
+                <LogOut size={17} />
+              </Button>
+            </div>
+          )}
+          {typing || (everyClass && !phone) ? null : (
+            <div
+              className="tp-where"
+              data-subjects={BY_SUBJECT && !everyClass}
+              data-full={classes.length % 8 === 0}
             >
-              <img src={SCHOOL_LOGO_SRC_V1} alt="" width={32} height={32} />
-              <span>Portal do Professor</span>
-            </button>
-            {phone ? null : (
-              <>
-                <nav className="th-tabs" aria-label="Páginas">
-                  <Tabs tab={tab} />
-                </nav>
-                {finder}
-                {termChoices}
-              </>
-            )}
-            {saving.kind === 'saved' || tab === 'notas' ? null : (
-              <Saving state={saving} onComeIn={marks.comeIn} />
-            )}
-            <Notices />
-            <Avatar size="sm" className="th-me">
-              <Avatar.Image src={teacherPhotoSrcV1(SCHOOL.teacher.oid)} alt={SCHOOL.teacher.name} />
-              <Avatar.Fallback>{SCHOOL.teacher.initials}</Avatar.Fallback>
-            </Avatar>
+              {everyClass ? null : (
+                <>
+                  {subjectChoices}
+                  {schoolButton}
+                  <Choices
+                    label="Turma"
+                    className="tp-choices--classes tr-classes"
+                    options={classOptions(classes, saved, termOf, current)}
+                    value={classId}
+                    onChange={pickClass}
+                  />
+                </>
+              )}
+              {phone && tab !== 'mapa' && tab !== 'escola' ? termChoices : null}
+            </div>
+          )}
+        </header>
+
+        {saving.stuck.length ? (
+          <StuckGrades items={saving.stuck} nameOf={placeName} onDecide={marks.decide} />
+        ) : null}
+        {told ? (
+          <p className="tp-alert" role="alert" data-news={told.isNews}>
+            {told.line}
             <Button
               isIconOnly
               size="sm"
               variant="ghost"
-              aria-label="Sair"
-              onPress={async () => (await marks.finish()) && onLeave()}
+              aria-label="Fechar aviso"
+              onPress={() => setTold(null)}
             >
-              <LogOut size={17} />
+              <X size={16} />
             </Button>
-          </div>
+          </p>
+        ) : null}
+        <main>
+          {page}
+          {school}
+        </main>
+        {changing ? partWindow(changing) : null}
+        {past ? (
+          <HistoryDrawer
+            here={inPlace}
+            recovers={recovering}
+            of={past}
+            phone={phone}
+            onRead={() => marks.askHistory(group.id)}
+            onUndo={goBack}
+            onOf={setPast}
+            onClose={() => setPast(null)}
+          />
+        ) : null}
+        {pageMenu.menu}
+        {typing || !SCHOOL.assistant.on ? null : (
+          <AssistantBar
+            assistant={assistant}
+            grades={grades}
+            examples={examples}
+            tips={tips}
+            greets={tab === 'hoje'}
+          />
         )}
-        {typing || (everyClass && !phone) ? null : (
-          <div
-            className="tp-where"
-            data-subjects={BY_SUBJECT && !everyClass}
-            data-full={classes.length % 8 === 0}
-          >
-            {everyClass ? null : (
-              <>
-                {subjectChoices}
-                {schoolButton}
-                <Choices
-                  label="Turma"
-                  className="tp-choices--classes tr-classes"
-                  options={classOptions(classes, saved, termOf, current)}
-                  value={classId}
-                  onChange={pickClass}
-                />
-              </>
-            )}
-            {phone && tab !== 'mapa' && tab !== 'escola' ? termChoices : null}
-          </div>
-        )}
-      </header>
-
-      {saving.stuck.length ? (
-        <StuckGrades items={saving.stuck} nameOf={placeName} onDecide={marks.decide} />
-      ) : null}
-      {told ? (
-        <p className="tp-alert" role="alert" data-news={told.isNews}>
-          {told.line}
-          <Button
-            isIconOnly
-            size="sm"
-            variant="ghost"
-            aria-label="Fechar aviso"
-            onPress={() => setTold(null)}
-          >
-            <X size={16} />
-          </Button>
-        </p>
-      ) : null}
-      <main>
-        {page}
-        {school}
-      </main>
-      {changing ? partWindow(changing) : null}
-      {past ? (
-        <HistoryDrawer
-          group={group}
-          term={here}
-          recovers={recovering}
-          of={past.of}
-          phone={phone}
-          onRead={() => marks.askHistory(group.id)}
-          onOf={(of) => setPast({ of })}
-          onClose={() => setPast(null)}
-        />
-      ) : null}
-      {typing || !SCHOOL.assistant.on ? null : (
-        <AssistantBar
-          assistant={assistant}
-          grades={grades}
-          examples={examples}
-          tips={tips}
-          greets={tab === 'hoje'}
-        />
-      )}
-      {phone && !typing ? (
-        <nav className="tp-bar" aria-label="Páginas">
-          <Tabs tab={tab} short />
-        </nav>
-      ) : null}
-      <Drawer.Backdrop
-        isOpen={!besideRoom && studentPanel !== null && !typing}
-        onOpenChange={(open) => !open && setStudentId(null)}
-      >
-        <Drawer.Content placement={phone ? 'bottom' : 'right'}>
-          <Drawer.Dialog className="desk tr-drawer" aria-label="Ficha do aluno">
-            {phone ? <Drawer.Handle /> : null}
-            <Drawer.CloseTrigger aria-label="Fechar" />
-            <Drawer.Body>{studentPanel}</Drawer.Body>
-          </Drawer.Dialog>
-        </Drawer.Content>
-      </Drawer.Backdrop>
-    </div>
+        {phone && !typing ? (
+          <nav className="tp-bar" aria-label="Páginas">
+            <Tabs tab={tab} short />
+          </nav>
+        ) : null}
+        <Drawer.Backdrop
+          isOpen={!besideRoom && studentPanel !== null && !typing}
+          onOpenChange={(open) => !open && setStudentId(null)}
+        >
+          <Drawer.Content placement={phone ? 'bottom' : 'right'}>
+            <Drawer.Dialog className="desk tr-drawer" aria-label="Ficha do aluno">
+              {phone ? <Drawer.Handle /> : null}
+              <Drawer.CloseTrigger aria-label="Fechar" />
+              <Drawer.Body>{studentPanel}</Drawer.Body>
+            </Drawer.Dialog>
+          </Drawer.Content>
+        </Drawer.Backdrop>
+      </div>
+    </Answers>
   );
 }

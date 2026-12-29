@@ -40,19 +40,22 @@ const answer = vi.fn((change: TeachersPortalChangeV1): TeachersPortalAnswerV1 =>
 const absences = { 1: { 1005: 6 } };
 /** What was changed in the 6A, from the newest. */
 const HISTORY = ((): ClassHistoryV1 => {
-  const helena = { name: 'Helena Duarte', as: 'self' as const };
-  const office = { name: 'Secretaria Inventada', as: 'office' as const };
+  const helena = { name: 'Helena Duarte', as: 'self' as const, oid: 'helena' };
+  const office = { name: 'Secretaria Inventada', as: 'office' as const, oid: null };
   const breno = { kind: 'mark', term: 1, student: '1026', name: 'BRENO FIGUEIRA LIMA' } as const;
   const prova = { ...breno, part: '111', partName: 'Prova' };
   const caderno = { name: 'Caderno', max: 5, from: '2027-03-01', to: '2027-03-05' };
   return [
-    { id: 't2', at: '2027-03-10T12:30:00Z', by: helena, term: null, kind: 'seats' },
-    { id: 't1', at: '2027-03-10T12:29:00Z', by: helena, term: null, kind: 'seats' },
+    {
+      ...{ id: 't2', at: '2027-03-10T12:30:00Z', by: helena, term: null },
+      ...{ kind: 'seats', before: ['1002', '1001'] },
+    },
+    { id: 't1', at: '2027-03-10T12:29:00Z', by: helena, term: null, kind: 'seats', before: null },
     { ...prova, id: 'n3', at: '2027-03-10T12:20:00Z', by: office, before: 6, after: 7.5 },
     { ...prova, id: 'n2', at: '2027-03-09T13:00:00Z', by: helena, before: null, after: 6 },
     {
       ...{ id: 't0', at: '2027-03-01T12:00:00Z', by: helena, term: 1, kind: 'activity' },
-      ...{ before: { ...caderno, max: 4 }, after: caderno },
+      ...{ part: '114', before: { ...caderno, max: 4 }, after: caderno },
     },
     {
       ...{ ...breno, id: 'n1', at: '2027-03-01T11:00:00Z', by: helena },
@@ -349,6 +352,9 @@ describe('the grades', () => {
       ...{ operation: 'marks', id: '1' },
       marks: [{ part: PROVA, student: '1026', from: null, to: 2 }],
     });
+    // The school has it: a tick in its corner.
+    const sign = () => field(LATE, PROVA).parentElement!.querySelector<HTMLElement>('.tp-answer');
+    await vi.waitFor(() => expect(sign()?.dataset.kind).toBe('saved'));
     fireEvent.click(screen.getByRole('button', { name: 'Desfazer' }));
     expect(field(LATE, PROVA).value).toBe('');
   });
@@ -377,6 +383,8 @@ describe('the grades', () => {
     expect(told.textContent).toMatch(/6A · Breno Figueira Lima · Prova/u);
     expect(told.textContent).toMatch(/A secretaria \(Secretaria Inventada\) lançou 6,5/u);
     expect(field(LATE, PROVA).value).toBe('6,5');
+    const sign = () => field(LATE, PROVA).parentElement!.querySelector<HTMLElement>('.tp-answer');
+    expect(sign()?.dataset.kind).toBe('failed');
     // Going back does not go over what somebody else typed.
     expect(screen.queryByRole('button', { name: 'Desfazer' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Usar a minha, 7,0' }));
@@ -425,60 +433,159 @@ describe('the grades', () => {
 });
 
 describe('who changed what', () => {
+  const NAME = 'Breno Figueira Lima';
   const lines = () =>
-    [...document.querySelectorAll('.tl-list li')].map((line) =>
-      [...line.querySelectorAll('strong, p > span, small, s, b')]
+    [...document.querySelectorAll('.tl ol > li')].map((line) =>
+      [...line.querySelectorAll('strong, small, s, b')]
         .map((piece) => piece.textContent)
         .join(' | '),
     );
   const press = (name: string | RegExp) =>
     act(async () => void fireEvent.click(screen.getByRole('button', { name })));
 
-  it('has everything of the class in the trimester, by day, and who was signed in', async () => {
+  it('has everything of the class in the trimester, by who did it and when', async () => {
     open('notas');
     await press('Histórico da turma');
     await screen.findByText('Histórico do 6A');
     await vi.waitFor(() =>
       expect(lines()).toEqual([
-        expect.stringMatching(/^Mapa de Sala \| Mudou quem senta .* Helena Duarte$/u),
-        expect.stringMatching(
-          /^Breno Figueira Lima \| Prova, .* Secretaria \(Secretaria Inventada\) \| 6,0 \| 7,5$/u,
-        ),
-        expect.stringMatching(
-          /^Breno Figueira Lima \| Prova, .* Helena Duarte \| sem nota \| 6,0$/u,
-        ),
-        expect.stringMatching(/^Caderno \| Valor: 4,0 → 5,0\. \| .* Helena Duarte$/u),
-        expect.stringMatching(/^Breno Figueira Lima \| Caderno, .* \| 3,0 \| 4,0$/u),
+        'Mapa de Sala | Lugares mudados',
+        `${NAME} | Prova | 6,0 | 7,5`,
+        `${NAME} | Prova | 6,0`,
+        'Caderno | Valor: 4,0 → 5,0',
+        `${NAME} | Caderno | 3,0 | 4,0`,
       ]),
     );
-    expect([...document.querySelectorAll('.tl h3')].map((day) => day.textContent)).toEqual([
-      ...['Hoje', 'Ontem', '1 de março'],
+    expect([...document.querySelectorAll('.tl h3')].map((block) => block.textContent)).toEqual([
+      ...['HDHelena DuarteHoje', 'SISecretaria InventadaSecretariaHoje'],
+      ...['HDHelena DuarteOntem', 'HDHelena Duarte1 de março'],
     ]);
     // One line leads to every version of that grade alone.
-    await act(async () => void fireEvent.click(document.querySelectorAll('.tl-list button')[1]!));
-    expect(lines()).toHaveLength(2);
-    expect(lines()[0]).toMatch(
-      /^Secretaria \(Secretaria Inventada\) \| Hoje, .*Agora \| 6,0 \| 7,5$/u,
-    );
-    expect(lines()[1]).toMatch(/^Helena Duarte \| Ontem, .* \| sem nota \| 6,0$/u);
-    await press('Ver a turma toda');
+    await act(async () => void fireEvent.click(document.querySelector('.tl-stop > button')!));
+    expect(lines()).toEqual([
+      'Secretaria Inventada | Secretaria, Hoje | Nota atual | 7,5',
+      'Helena Duarte | Ontem | 6,0',
+    ]);
+    await press('Histórico da turma');
     expect(lines()).toHaveLength(5);
   });
   it('opens the versions of a grade from the student’s own page', async () => {
     open('notas');
-    fireEvent.click(
-      field('Breno Figueira Lima', CADERNO).closest('tr')!.querySelector('th button')!,
-    );
+    fireEvent.click(field(NAME, CADERNO).closest('tr')!.querySelector('th button')!);
     await press('Versões da nota de Caderno');
-    await vi.waitFor(() => expect(lines()).toHaveLength(1));
-    expect(lines()[0]).toMatch(/3,0 \| 4,0$/u);
+    await vi.waitFor(() =>
+      expect(lines()).toEqual(['Helena Duarte | 1 de março | Nota atual | 4,0']),
+    );
+    expect(document.querySelector('.tl-before')!.textContent).toMatch(/^Antes disso 3,0/u);
   });
   it('sends what was just typed before it is read', async () => {
     open('notas');
-    fireEvent.change(field('Breno Figueira Lima', PROVA), { target: { value: '7' } });
+    fireEvent.change(field(NAME, PROVA), { target: { value: '7' } });
     await press('Histórico da turma');
     await vi.waitFor(() => expect(lines()).toHaveLength(5));
     expect(sent).toHaveLength(1);
+  });
+  it('goes back on one change alone, while what it left is still there', async () => {
+    open('notas');
+    await press('Histórico da turma');
+    await vi.waitFor(() => expect(lines()).toHaveLength(5));
+    // Not the Prova: on the page there is another by now.
+    expect(
+      [...document.querySelectorAll('.tl-back')].map((button) => button.getAttribute('aria-label')),
+    ).toEqual(['Desfazer: Mapa de Sala', 'Desfazer: Caderno', `Desfazer: Caderno de ${NAME}`]);
+    await press(`Desfazer: Caderno de ${NAME}`);
+    expect(field(NAME, CADERNO).value).toBe('3,0');
+    await press('Desfazer: Caderno');
+    // Everyone back in the order of the call, as before the first change of the day.
+    await press('Desfazer: Mapa de Sala');
+    expect(sent).toMatchObject([
+      { operation: 'marks', marks: [{ part: CADERNO, student: '1026', from: 4, to: 3 }] },
+      { operation: 'activity', id: '1', also: [], part: CADERNO, name: 'Caderno', max: 4 },
+      { operation: 'seats', id: '1', seats: expect.arrayContaining(['1001', '1002']) },
+    ]);
+  });
+  it('tells why a change could not be undone', async () => {
+    open('notas');
+    await press('Histórico da turma');
+    await vi.waitFor(() => expect(lines()).toHaveLength(5));
+    answer.mockReturnValueOnce({ state: 'refused', reason: 'over-maximum' });
+    await press('Desfazer: Caderno');
+    expect(document.querySelector('.tl [role="alert"]')!.textContent).toBe(
+      'Já há nota maior que esse valor.',
+    );
+  });
+});
+
+describe('the menu of the right button', () => {
+  const NAME = 'Alana Barreto Prado';
+  const over = async (element: Element, options = {}) => {
+    let isOurs = false;
+    await act(async () => {
+      isOurs = !fireEvent.contextMenu(element, options);
+    });
+    return isOurs;
+  };
+  const items = () =>
+    screen.getAllByRole('menuitem').map((item) => item.firstElementChild!.nextSibling!.textContent);
+  const choose = async (name: string) => {
+    await act(
+      async () =>
+        void fireEvent.click(screen.getByRole('menuitem', { name: new RegExp(`^${name}`, 'u') })),
+    );
+    await act(async () => new Promise((done) => setTimeout(done, 20)));
+  };
+
+  it('has, over a grade, what is of that grade alone', async () => {
+    open('notas');
+    expect(await over(field(NAME, CADERNO))).toBe(true);
+    expect(items()).toEqual([
+      ...['Recortar', 'Copiar', 'Colar', 'Não fez', 'Apagar a nota'],
+      ...['Histórico desta nota', 'Abrir a ficha', 'Menu do navegador'],
+    ]);
+    await choose('Não fez');
+    expect(field(NAME, CADERNO).value).toBe('Não fez');
+    await over(field(NAME, CADERNO));
+    await choose('Histórico desta nota');
+    expect(document.querySelector('.tl header, .tl .drawer__header')!.textContent).toMatch(
+      new RegExp(`${NAME}Caderno, 6A`, 'u'),
+    );
+  });
+  it('has the history of a student and of an assessment', async () => {
+    open('notas');
+    await over(field('Breno Figueira Lima', CADERNO).closest('tr')!.querySelector('th button')!);
+    expect(items()).toContain('Histórico de Breno');
+    await choose('Histórico de Breno');
+    await vi.waitFor(() =>
+      expect([...document.querySelectorAll('.tl ol strong')].map((one) => one.textContent)).toEqual(
+        [...['Prova', 'Prova', 'Caderno']],
+      ),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Fechar' }));
+    await over(document.querySelector(`th[data-part="${CADERNO}"]`)!);
+    await choose('Histórico da avaliação');
+    await vi.waitFor(() =>
+      expect([...document.querySelectorAll('.tl ol strong')].map((one) => one.textContent)).toEqual(
+        [...['Caderno', 'Breno Figueira Lima']],
+      ),
+    );
+  });
+  it('leaves the browser’s own to the next click, or to Shift', async () => {
+    open('hoje');
+    expect(await over(document.body.querySelector('main')!, { shiftKey: true })).toBe(false);
+    expect(await over(document.body.querySelector('main')!)).toBe(true);
+    await choose('Menu do navegador');
+    expect(await over(document.body.querySelector('main')!)).toBe(false);
+    expect(await over(document.body.querySelector('main')!)).toBe(true);
+  });
+  it('takes one grade alone from what is pasted, never the lines of a column as one', () => {
+    open('notas');
+    const paste = (text: string) =>
+      fireEvent.paste(field(NAME, CADERNO), { clipboardData: { getData: () => text } });
+    expect(paste('7,5\r\n')).toBe(true);
+    expect(paste('Não fez')).toBe(true);
+    expect(paste('7\n8')).toBe(false);
+    expect(screen.getByRole('alert').textContent).toBe('cole uma nota só');
+    expect(paste('7,5 pontos')).toBe(false);
   });
 });
 

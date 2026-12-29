@@ -154,7 +154,7 @@ export function ClassPanel({
         {listed.length ? (
           <ul className="tr-list">
             {listed.map(({ student, standing }) => (
-              <li key={student.id}>
+              <li key={student.id} data-student={student.id}>
                 <button
                   type="button"
                   aria-label={[student.name, standing.reason].filter(Boolean).join(', ')}
@@ -296,6 +296,7 @@ export function StudentPanel({
               <MarkField
                 key={student.id}
                 student={student}
+                place={{ group: group.id, part: part.id, student: student.id }}
                 mark={markOf(student, part.id)}
                 max={part.max}
                 locked={locked}

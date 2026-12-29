@@ -498,11 +498,16 @@
   list-style: none;
 }
 .tr-marks li {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 10px;
   font-size: 13px;
   font-weight: 500;
+}
+.tr-marks .tp-answer {
+  top: -5px;
+  right: -5px;
 }
 .tr-marks li > span {
   flex: 1;

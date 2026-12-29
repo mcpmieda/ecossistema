@@ -25,6 +25,8 @@ import { newsOf } from './changes';
 import { deviceStore } from './device';
 import {
   createKeeper,
+  keyOf,
+  recoveryName,
   recoveryPart,
   recoveryTerm,
   type KeeperState,
@@ -99,10 +101,8 @@ export function useGrades(onTell: Tell) {
     recoveries: {} as Readonly<Record<string, ClassRecoveriesV1 | null>>,
   }));
   const [saving, setSaving] = useState<KeeperState>({
-    kind: 'saved',
-    waiting: 0,
-    isKept: true,
-    stuck: [],
+    ...{ kind: 'saved', waiting: 0, isKept: true, stuck: [] },
+    ...{ saved: new Map(), failed: new Set() },
   });
   /** What is on the page now, for what answers between two drawings of it. */
   const latest = useRef(state);
@@ -242,6 +242,27 @@ export function useGrades(onTell: Tell) {
     const { grades } = latest.current;
     show({ grades: { ...grades, [group]: grades[group]!.filter(({ id }) => id !== student) } });
   };
+  const setMarks = (group: string, part: string, values: ReadonlyMap<string, Mark>) => {
+    const old = change({ group, part, values });
+    if (!old) return;
+    const { changes } = latest.current;
+    const last = changes.at(-1);
+    // The digits of one grade are one change.
+    const same =
+      last?.group === group &&
+      last.part === part &&
+      last.values.size === 1 &&
+      old.values.size === 1 &&
+      last.values.has([...old.values.keys()][0]!);
+    if (!same) show({ changes: [...changes.slice(1 - CHANGES), old] });
+  };
+  const setRecovery = (group: string, student: string, term: TermIdV1, to: RecoveryMarkV1) => {
+    const place = { group, part: recoveryPart(term), student };
+    const from = valueAt(place);
+    if (from === undefined || from === to) return;
+    become([{ ...place, to }]);
+    keeper.put({ ...place, from, to });
+  };
   const grades = useMemo(() => only(state.grades, (student) => !isGone(student)), [state.grades]);
   const gone = useMemo(() => only(state.grades, isGone), [state.grades]);
   return {
@@ -272,38 +293,35 @@ export function useGrades(onTell: Tell) {
       const found = await readHistory(group);
       return (
         found &&
-        found.map((change) =>
-          'name' in change ? { ...change, name: personName(change.name) } : change,
-        )
+        found.map((change) => {
+          if (!('name' in change)) return change;
+          const named = { ...change, name: personName(change.name) };
+          return named.kind === 'mark' && named.part === null
+            ? { ...named, partName: recoveryName(named.term!) }
+            : named;
+        })
       );
+    },
+    valueAt,
+    /** One grade as it was before, on its way as if it was typed; what went wrong, if it did. */
+    goBack: async ({ group, part, student }: Place, to: Value): Promise<string | null> => {
+      const term = recoveryTerm(part);
+      if (term === null) setMarks(group, part, new Map([[student, to as Mark]]));
+      else setRecovery(group, student, term, to as RecoveryMarkV1);
+      const isGone = await keeper.finish();
+      const key = keyOf({ group, part, student });
+      if (keeper.stuck().some((item) => keyOf(item) === key))
+        return 'Esta nota acabou de mudar. Feche o histórico para dizer qual fica.';
+      return isGone ? null : 'Sem conexão: ela volta assim que a internet voltar.';
     },
     recoveries: state.recoveries,
     askRecoveries: async (group: string) => showRecoveries(group, await readRecoveries(group)),
-    setRecovery: (group: string, student: string, term: TermIdV1, to: RecoveryMarkV1) => {
-      const place = { group, part: recoveryPart(term), student };
-      const from = valueAt(place);
-      if (from === undefined || from === to) return;
-      become([{ ...place, to }]);
-      keeper.put({ ...place, from, to });
-    },
+    setRecovery,
     comeIn: () => {
       isComingIn.current = true;
       location.reload();
     },
-    setMarks: (group: string, part: string, values: ReadonlyMap<string, Mark>) => {
-      const old = change({ group, part, values });
-      if (!old) return;
-      const { changes } = latest.current;
-      const last = changes.at(-1);
-      // The digits of one grade are one change.
-      const same =
-        last?.group === group &&
-        last.part === part &&
-        last.values.size === 1 &&
-        old.values.size === 1 &&
-        last.values.has([...old.values.keys()][0]!);
-      if (!same) show({ changes: [...changes.slice(1 - CHANGES), old] });
-    },
+    setMarks,
     /** What has a grade in some of the classes, as the school answered it. */
     setParts: (parts: Parts) => {
       for (const [group, list] of Object.entries(parts)) classOf(group).parts = list;

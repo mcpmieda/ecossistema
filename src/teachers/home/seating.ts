@@ -56,27 +56,38 @@ export function useSeating(
   const order = seated([], students, desks);
   const { now: arranged, before } = maps[classId] ?? { now: seats, before: [] };
   const now = seated(arranged, students, desks);
+  const save = async (next: Seating) => {
+    for (const group of SCHOOL.classes) if (group.classId === classId) group.seats = next;
+    // shortcut: a map that could not be saved stays only on this page, and goes with the next
+    // change; tell the teacher if it ever happens in practice.
+    const answer = await saveChange({ operation: 'seats', id, seats: next }).catch(() => null);
+    return answer?.state === 'saved';
+  };
   const show = (next: Seating, kept: Seating[]) => {
     setMaps({ ...maps, [classId]: { now: next, before: kept } });
     clearTimeout(timers.current.get(classId));
+  };
+  const change = (next: Seating, kept: Seating[]) => {
+    show(next, kept);
     timers.current.set(
       classId,
-      window.setTimeout(() => {
-        // shortcut: a map that could not be saved stays only on this page, and goes with the next
-        // change; tell the teacher if it ever happens in practice.
-        void saveChange({ operation: 'seats', id, seats: next }).catch(() => undefined);
-        for (const group of SCHOOL.classes) if (group.classId === classId) group.seats = next;
-      }, PAUSE_MS),
+      window.setTimeout(() => void save(next), PAUSE_MS),
     );
   };
   const last = before.at(-1);
   return {
     desks,
     seating: now,
-    onMove: (from: number, to: number) => show(moved(now, from, to), [...before.slice(-29), now]),
-    onUndo: last ? () => show(last, before.slice(0, -1)) : undefined,
+    onMove: (from: number, to: number) => change(moved(now, from, to), [...before.slice(-29), now]),
+    onUndo: last ? () => change(last, before.slice(0, -1)) : undefined,
     onCallOrder: now.some((student, seat) => student !== order[seat])
-      ? () => show(order, [...before.slice(-29), now])
+      ? () => change(order, [...before.slice(-29), now])
       : undefined,
+    /** An arrangement from before, for whoever is in the class now; whether the school has it. */
+    onArrange: (old: Seating) => {
+      const next = seated(old, students, desks);
+      show(next, [...before.slice(-29), now]);
+      return save(next);
+    },
   };
 }

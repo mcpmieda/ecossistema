@@ -11,6 +11,7 @@ import { MarkField } from '../grades';
 import { firstWord, pointsText, recoversIn, SCHOOL, shortDay, type SchoolClass } from '../school';
 import { subjectName } from '../subjects';
 import { Face } from '../ui';
+import { recoveryPart } from './keeper';
 import './recoveries.css';
 
 const RESULTS: Readonly<
@@ -65,6 +66,7 @@ function MissedDialog({
 }
 
 function RecoveryField({
+  group,
   student,
   term,
   mark,
@@ -72,6 +74,8 @@ function RecoveryField({
   onSet,
   onMissed,
 }: Readonly<{
+  /** The class, by its id. */
+  group: string;
   student: RecoveryStudentV1;
   term: TermIdV1;
   mark: RecoveryMarkV1;
@@ -82,10 +86,12 @@ function RecoveryField({
   const { max, min } = SCHOOL.terms[term - 1]!;
   let level = 'none';
   if (mark !== null) level = mark === 'NC' || mark < min ? 'below' : 'passing';
+  const part = recoveryPart(term);
   return (
-    <label className="tr-field" data-mark-column={`rec${term}`} data-level={level}>
+    <label className="tr-field" data-mark-column={part} data-level={level}>
       <MarkField
         student={student}
+        place={{ group, part, student: student.id }}
         mark={mark === 'NC' ? 'NF' : mark}
         absent="N/C"
         max={max}
@@ -177,7 +183,7 @@ export function Recoveries({
               const result = <em data-tone={tone}>{text}</em>;
               const blank = blankIn(student);
               return (
-                <tr key={student.id} data-tone={tone}>
+                <tr key={student.id} data-student={student.id} data-tone={tone}>
                   <td>{student.number}</td>
                   <th scope="row">
                     <span>
@@ -202,6 +208,7 @@ export function Recoveries({
                           </b>
                           {recovery === undefined ? null : (
                             <RecoveryField
+                              group={group.id}
                               student={student}
                               term={term}
                               mark={recovery}

@@ -170,17 +170,20 @@ async function writeActivitiesV1(
     `UPDATE gradebook.instrumento i SET descricao=x.nome,maximo=x.valor FROM ${ACTIVITY_LIST_SQL_V1} WHERE i.id=x.id`,
     [JSON.stringify(changed.map(({ from, to }) => ({ ...to, id: from.id })))],
   );
-  await db.executeNative(
+  const { rows } = await db.executeNative<{ id: number; oferta: number; place: string }>(
     `INSERT INTO gradebook.instrumento(oferta_id,trimestre,slot,descricao,maximo)
-    SELECT x.oferta,x.trimestre,x.slot,x.nome,x.valor FROM ${ACTIVITY_LIST_SQL_V1}`,
+    SELECT x.oferta,x.trimestre,x.slot,x.nome,x.valor FROM ${ACTIVITY_LIST_SQL_V1}
+    RETURNING id,oferta_id||' '||trimestre||' '||slot AS place`,
     [JSON.stringify(born)],
   );
+  const ids = new Map(rows.map(({ id, place }) => [place, Number(id)]));
   const was = (item: ActivityFactV1 | null) =>
     item && { nome: item.nome, valor: item.valor, inicio: null, fim: null };
-  const recorded = (from: ActivityFactV1 | null, to: ActivityFactV1 | null) => {
-    const { turma, oferta, trimestre } = (from ?? to)!;
+  const recorded = (from: HeldActivityV1 | null, to: ActivityFactV1 | null) => {
+    const { turma, oferta, trimestre, slot } = (from ?? to)!;
     return {
       ...{ classId: turma, offerId: oferta, term: trimestre as TermNumberV1 },
+      part: from?.id ?? ids.get(`${oferta} ${trimestre} ${slot}`)!,
       ...{ kind: 'atividade' as const, before: was(from), after: was(to) },
     };
   };

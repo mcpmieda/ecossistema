@@ -21,6 +21,7 @@ import {
   pointsText,
   SCHOOL,
   shortDay,
+  shortName,
   takesGrades,
   type ClassTerm,
   type Mark,
@@ -64,7 +65,7 @@ const lineTone = ({ student, standing: { level } }: Line, waiting: Part | undefi
 };
 /** Whether the teacher says what it is worth: an activity or, when the school leaves them to the
  * teachers, one of the two assessments. */
-const isTeachers = ({ kind }: Part) =>
+export const isTeachers = ({ kind }: Part) =>
   kind === 'atividade' || (kind !== 'paralela' && !SCHOOL.assessmentsBySchool);
 /** What a column is, in full. */
 const about = ({ name, max, from, to }: Part) =>
@@ -77,6 +78,7 @@ const about = ({ name, max, from, to }: Part) =>
     .join(', ');
 
 function Half({
+  group,
   lines,
   students,
   term,
@@ -89,6 +91,8 @@ function Half({
   onMark,
   onPart,
 }: Readonly<{
+  /** The class, by its id. */
+  group: string;
   lines: Line[];
   /** The whole class, for the averages over the columns. */
   students: Student[];
@@ -130,7 +134,7 @@ function Half({
             const worth = part.max === null ? 'sem valor' : `de ${pointsText(part.max)}`;
             const words = (
               <>
-                <span>{part.name}</span>
+                <span>{shortName(part)}</span>
                 <small>
                   {mean === null ? (
                     worth
@@ -144,7 +148,13 @@ function Half({
               </>
             );
             return (
-              <th key={part.id} scope="col" title={about(part)} data-kind={part.kind}>
+              <th
+                key={part.id}
+                scope="col"
+                title={about(part)}
+                data-kind={part.kind}
+                data-part={part.id}
+              >
                 {!locked && isTeachers(part) ? (
                   <button
                     type="button"
@@ -187,7 +197,12 @@ function Half({
           const isGone = student.move?.way === 'to';
           const shut = locked && !isLate(student, term);
           return (
-            <tr key={student.id} data-tone={lineTone(line, toCome)} data-gone={isGone}>
+            <tr
+              key={student.id}
+              data-student={student.id}
+              data-tone={lineTone(line, toCome)}
+              data-gone={isGone}
+            >
               <td>{isGone ? '' : student.number}</td>
               <th scope="row">
                 <button type="button" onClick={() => onStudent(student.id)}>
@@ -210,6 +225,7 @@ function Half({
                     >
                       <MarkField
                         student={student}
+                        place={{ group, part: part.id, student: student.id }}
                         mark={(shown?.part === part.id && shown.wrong.get(student.id)) || mark}
                         max={part.max}
                         locked={shut}
@@ -437,6 +453,7 @@ export function Sheet({
           half.length ? (
             <Half
               key={side}
+              group={group.id}
               lines={half}
               students={students}
               term={term}

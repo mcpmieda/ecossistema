@@ -546,6 +546,10 @@ type PerformanceReadOptionsV2 = PerformanceOptionsV2 & {
  * the day after the last one its grades are typed, and those before it with it. */
 const CLOSED_TERMS_SQL_V2 = `CASE WHEN y.notas_no_site THEN COALESCE((SELECT max(p.trimestre)
     FROM gradebook.prazo_lancamento p WHERE p.ano=y.ano AND p.trimestre<4 AND p.fecha_em<${SCHOOL_TODAY_SQL_V1}),0) ELSE 3 END`;
+/** Those that have their results from the class's first grade of the 3º on (BN-DEC-152): all but the 1º or
+ * the 2º that still takes grades until a day to come, and what comes after it. */
+const BEGUN_TERMS_SQL_V2 = `COALESCE((SELECT min(p.trimestre)-1 FROM gradebook.prazo_lancamento p
+    WHERE p.ano=y.ano AND p.trimestre<3 AND p.fecha_em>=${SCHOOL_TODAY_SQL_V1}),3)`;
 
 /** The year as every reading of it starts: its rules, and the moment of the snapshot. */
 async function readYearContextV2(db: GradebookPostgresReadPortV1, yearId: number) {
@@ -556,7 +560,7 @@ async function readYearContextV2(db: GradebookPostgresReadPortV1, yearId: number
     COALESCE(to_jsonb(y)->'nomes_avaliacoes','{}'::jsonb) AS assessment_names,
     COALESCE((to_jsonb(y)->>'max_recuperacoes_regimento')::integer,0) AS regiment_limit,
     COALESCE((to_jsonb(y)->>'bloquear_conselho_anterior')::boolean,false) AS previous_council_rule,
-    y.notas_no_site::int AS on_site, ${CLOSED_TERMS_SQL_V2} AS closed_terms,
+    y.notas_no_site::int AS on_site, ${CLOSED_TERMS_SQL_V2} AS closed_terms, ${BEGUN_TERMS_SQL_V2} AS begun_terms,
     to_char(transaction_timestamp() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS read_at
     FROM gradebook.ano_letivo y WHERE ano = ${yearQuery.param(yearId)}`,
     yearQuery.values,
@@ -567,6 +571,7 @@ async function readYearContextV2(db: GradebookPostgresReadPortV1, yearId: number
     /** The grades are typed in the teachers' portal: who changes class brings theirs along. */
     onSite: integer(year.on_site) === 1,
     closedTerms: integer(year.closed_terms),
+    begunTerms: integer(year.begun_terms),
     common: {
       transportVersion: 2,
       state: 'ready',
@@ -709,7 +714,7 @@ async function performanceOfClassV2(
   db: GradebookPostgresReadPortV1,
   request: PerformanceDetailRequestV2,
   options: PerformanceReadOptionsV2,
-  { common, closedTerms, previousCouncilRule, regimentLimit }: PerformanceYearContextV2,
+  { common, closedTerms, begunTerms, previousCouncilRule, regimentLimit }: PerformanceYearContextV2,
   { classRow, students, offers }: PerformanceClassRowsV2,
   marks: PerformanceMarksV2,
 ): Promise<PerformanceResponseV2> {
@@ -731,7 +736,9 @@ async function performanceOfClassV2(
   };
   // The 1º and the 2º trimestre have their results as they close; those of the year begin with the
   // class's first grade of the 3º (owner decision of 29/12/2026).
-  const settledTerms = isTrue(classRow.third_term_begun) ? 3 : closedTerms;
+  const settledTerms = isTrue(classRow.third_term_begun)
+    ? Math.max(closedTerms, begunTerms)
+    : closedTerms;
   const project = (value: Row) => {
     // A recovery the sheet left blank and the Conselho recorded as missed (N/C) enters the
     // calculation of every component of the student.

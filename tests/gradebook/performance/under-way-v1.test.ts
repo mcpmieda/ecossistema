@@ -159,8 +159,18 @@ it('has the results of a trimester once it closes, and the year goes on', async 
   expect((await summary('annual')).summary).toMatchObject({ complete: 0, studentsBelow: 0 });
 });
 
-it("has the results of the year from the class's first grade of the 3º trimestre on", async () => {
+it('judges nothing of the 2º trimestre before the day it closes, even with a grade in the 3º', async () => {
   await type(BIA, 2, 3, 1, 13_000);
+  await school.exec(
+    `INSERT INTO gradebook.prazo_lancamento VALUES (${YEAR},2,'${schoolDayV1(5)}')`,
+  );
+  expect((await read('annual')).map(({ result }) => result)).toEqual(['EM CURSO', 'EM CURSO']);
+  expect((await read(2))[0]!.cells).toEqual([NONE, NONE]);
+  expect((await read(1))[0]!.cells[0]).toEqual([10_000, 'partial', 'below']);
+  await school.exec('DELETE FROM gradebook.prazo_lancamento WHERE trimestre=2');
+});
+
+it("has the results of the year from the class's first grade of the 3º trimestre on", async () => {
   for (const { cells, result } of await read('annual')) {
     expect(cells.map(([, , level]) => level)).toEqual(['below', 'below']);
     expect(result).toBe('EM RECUPERAÇÃO');

@@ -52,12 +52,48 @@ describe('the grades on their way to the school', () => {
     const keeper = open();
     keeper.put(typed(null, 7));
     keeper.put(typed(7, 7.5));
-    expect(state).toEqual({ ...SAVED, kind: 'saving', waiting: 1 });
+    expect(state).toMatchObject({ ...SAVED, kind: 'saving', waiting: 1 });
     expect(store.length).toBe(1);
     await vi.runAllTimersAsync();
     expect(asked()).toEqual([['10', ['1', null, 7.5]]]);
-    expect(state).toEqual(SAVED);
+    expect(state).toMatchObject(SAVED);
     expect(store.length).toBe(0);
+  });
+  it('has a tick for what the school has, and a cross for what it was not told of or did not take', async () => {
+    const [ANA, BIA] = ['10 7 1', '10 7 2'];
+    const keeper = open();
+    const signs = () => ({ saved: [...state.saved.keys()], failed: [...state.failed] });
+    save.mockRejectedValueOnce(new TypeError('offline'));
+    keeper.put(typed(null, 7));
+    keeper.put(typed(null, 5, '2'));
+    expect(signs()).toEqual({ saved: [], failed: [] });
+    await vi.advanceTimersByTimeAsync(1500);
+    expect(signs()).toEqual({ saved: [], failed: [ANA, BIA] });
+    save.mockResolvedValueOnce(saved(conflict(9, 'office', '2')));
+    await vi.runAllTimersAsync();
+    expect(signs()).toEqual({ saved: [ANA], failed: [BIA] });
+    // Typed again, the tick was of another grade.
+    keeper.put(typed(7, 8));
+    keeper.decide(place('2'), false);
+    expect(signs()).toEqual({ saved: [], failed: [] });
+    await vi.runAllTimersAsync();
+    expect(signs()).toEqual({ saved: [ANA], failed: [] });
+  });
+  it('has no tick for a grade the school has while another is typed in its place', async () => {
+    let answer!: (value: TeachersPortalAnswerV1) => void;
+    save.mockReturnValueOnce(new Promise((done) => (answer = done)));
+    const keeper = open();
+    keeper.put(typed(null, 1));
+    await vi.advanceTimersByTimeAsync(2000);
+    keeper.put(typed(1, 10));
+    answer(saved());
+    save.mockReturnValueOnce(new Promise((done) => (answer = done)));
+    await vi.runAllTimersAsync();
+    expect(asked()).toHaveLength(2);
+    expect(state.saved.size).toBe(0);
+    answer(saved());
+    await vi.runAllTimersAsync();
+    expect(state.saved.size).toBe(1);
   });
   it('asks the school also of a grade that went back to what it was: it may have another by now', async () => {
     const keeper = open();
@@ -94,14 +130,14 @@ describe('the grades on their way to the school', () => {
     const first = open();
     first.put(typed(null, 7));
     await vi.advanceTimersByTimeAsync(1500);
-    expect(state).toEqual({ ...SAVED, kind: 'away', waiting: 1 });
+    expect(state).toMatchObject({ ...SAVED, kind: 'away', waiting: 1 });
     first.stop();
 
     const second = open();
     expect(second.pending()).toMatchObject([typed(null, 7)]);
     await vi.runAllTimersAsync();
     expect(asked().at(-1)).toEqual(['10', ['1', null, 7]]);
-    expect(state).toEqual(SAVED);
+    expect(state).toMatchObject(SAVED);
     expect(open().pending()).toEqual([]);
   });
   it('still sends the grade typed while the one before it failed, over what the school has', async () => {
@@ -127,7 +163,7 @@ describe('the grades on their way to the school', () => {
       ['10', ['1', null, 9]],
       ['10', ['1', 7, 9]],
     ]);
-    expect(state).toEqual(SAVED);
+    expect(state).toMatchObject(SAVED);
   });
 
   describe('a grade that did not go in', () => {
@@ -156,7 +192,7 @@ describe('the grades on their way to the school', () => {
       await vi.runAllTimersAsync();
       expect(asked()).toEqual([['10', ['1', 6, 9]]]);
       expect(onNow).toHaveBeenLastCalledWith(place(), 9);
-      expect(state).toEqual(SAVED);
+      expect(state).toMatchObject(SAVED);
     });
     it('goes away when the teacher stays with the other one', async () => {
       const keeper = await stop();
@@ -164,7 +200,7 @@ describe('the grades on their way to the school', () => {
       await vi.runAllTimersAsync();
       expect(save).not.toHaveBeenCalled();
       expect(onNow).toHaveBeenLastCalledWith(place(), 6);
-      expect(state).toEqual(SAVED);
+      expect(state).toMatchObject(SAVED);
       expect(store.length).toBe(0);
     });
     it('waits with the question when it is typed again before the answer', async () => {
@@ -179,7 +215,7 @@ describe('the grades on their way to the school', () => {
       keeper.found(place(), 5);
       expect(state.stuck).toMatchObject([{ now: 5, to: 9, why: null }]);
       keeper.found(place(), 9);
-      expect(state).toEqual(SAVED);
+      expect(state).toMatchObject(SAVED);
     });
   });
 
@@ -212,7 +248,7 @@ describe('the grades on their way to the school', () => {
     const keeper = open();
     keeper.put(typed(null, 7));
     await vi.advanceTimersByTimeAsync(1500);
-    expect(state).toEqual({ ...SAVED, kind: 'out', waiting: 1 });
+    expect(state).toMatchObject({ ...SAVED, kind: 'out', waiting: 1 });
     expect(open().pending()).toMatchObject([typed(null, 7)]);
   });
   it('says when the browser keeps nothing, and then is not safe to close', async () => {
@@ -220,7 +256,7 @@ describe('the grades on their way to the school', () => {
     const keeper = open(null);
     keeper.put(typed(null, 7));
     await vi.advanceTimersByTimeAsync(1500);
-    expect(state).toEqual({ ...SAVED, kind: 'away', waiting: 1, isKept: false });
+    expect(state).toMatchObject({ ...SAVED, kind: 'away', waiting: 1, isKept: false });
     expect(keeper.isSafe()).toBe(false);
     await vi.runAllTimersAsync();
     expect(keeper.isSafe()).toBe(true);

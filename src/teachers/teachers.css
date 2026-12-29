@@ -13,6 +13,8 @@
 @import '@heroui/styles/components/close-button.css' layer(components);
 @import '@heroui/styles/components/drawer.css' layer(components);
 @import '@heroui/styles/components/label.css' layer(components);
+@import '@heroui/styles/components/menu.css' layer(components);
+@import '@heroui/styles/components/menu-item.css' layer(components);
 @import '@heroui/styles/components/popover.css' layer(components);
 @import '@heroui/styles/components/toggle-button.css' layer(components);
 @import '@heroui/styles/components/toggle-button-group.css' layer(components);
@@ -495,6 +497,60 @@ body {
   color: var(--live);
 }
 
+/* What the school answered of a grade, in its corner: over the page, and out of the way of the finger. */
+.tp-answer {
+  position: absolute;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  color: var(--quiet);
+  font-size: 12.5px;
+  font-weight: 600;
+  gap: 5px;
+  pointer-events: none;
+}
+.tp-answer i {
+  display: grid;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: #12a15a;
+  box-shadow: 0 0 0 1.5px #fff;
+  color: #fff;
+  place-items: center;
+}
+.tp-answer svg {
+  width: 9px;
+  height: 9px;
+  stroke-width: 4;
+}
+.tp-answer[data-kind='failed'] i {
+  background: #d3283c;
+}
+/* The tick goes away by itself (`SEEN_MS`). */
+.tp-answer[data-kind='saved'] {
+  animation: tp-answer 3s linear both;
+}
+@keyframes tp-answer {
+  0% {
+    opacity: 0;
+    scale: 0.4;
+  }
+  6% {
+    opacity: 1;
+    scale: 1.15;
+  }
+  10%,
+  88% {
+    opacity: 1;
+    scale: 1;
+  }
+  100% {
+    opacity: 0;
+    scale: 1;
+  }
+}
+
 /* One student at a time, for the thumb. */
 .tp-app[data-typing='true'] {
   display: flex;
@@ -548,22 +604,27 @@ body {
   color: #181d62;
 }
 .tp-one__progress {
-  display: grid;
-  gap: 6px;
+  display: flex;
+  min-height: 34px;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
   margin: 8px 4px 0 !important;
   color: rgb(255 255 255 / 0.8);
   font-size: 13px;
-  text-align: center;
 }
 .tp-one__progress i {
   overflow: hidden;
   height: 5px;
+  flex: 1 0 100%;
   border-radius: 5px;
   background: linear-gradient(#fff 0 0) 0 / calc(var(--share) * 100%) 100% no-repeat
     rgb(255 255 255 / 0.2);
   transition: background-size 0.4s var(--ease);
 }
 .tp-one__card {
+  position: relative;
   display: flex;
   min-height: 0;
   flex: 1;
@@ -576,6 +637,18 @@ body {
   background: #fff;
   box-shadow: var(--lift);
   text-align: center;
+}
+.tp-one__card > .tp-answer {
+  top: 12px;
+  right: 14px;
+}
+.tp-one__card > .tp-answer i {
+  width: 18px;
+  height: 18px;
+}
+.tp-one__card > .tp-answer svg {
+  width: 12px;
+  height: 12px;
 }
 .tp-one__card header {
   display: flex;
@@ -864,9 +937,6 @@ body {
     height: 52px;
     font-size: 26px;
   }
-  .tp-one__progress span {
-    display: none;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -881,12 +951,17 @@ body {
 /* Whether what was typed is with the school. */
 .tp-saving {
   display: inline-flex;
+  height: 25px;
   align-items: center;
-  gap: 5px;
   font-size: 12.5px;
   font-weight: 500;
+  gap: 5px;
   opacity: 0.75;
   white-space: nowrap;
+}
+.tp-saving small {
+  margin-left: -5px;
+  font-size: inherit;
 }
 .tp-saving[data-kind='saved'] svg {
   color: #12a15a;
@@ -895,11 +970,14 @@ body {
   animation: tp-turn 0.9s linear infinite;
 }
 .tp-saving:is([data-kind='away'], [data-kind='out'], [data-kind='stuck']) {
-  padding: 3px 10px;
+  padding: 0 10px;
   border-radius: 99px;
   background: #ffe1a8;
   color: #5b3b00;
   opacity: 1;
+}
+.tp-saving[data-kind='out'] small {
+  margin-left: 0;
 }
 .tp-saving button {
   font-weight: 700;
@@ -996,8 +1074,20 @@ body {
   color: var(--quiet);
   font-size: 13px;
 }
+@media (max-width: 759px) {
+  /* Beside the buttons there is room for the least of it: the grades themselves have their cross. */
+  :is(.ts-sheet, .th-bar) .tp-saving[data-kept='true'] small {
+    display: none;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
-  .tp-saving svg {
-    animation: none !important;
+  /* It goes away by itself all the same. */
+  .tp-answer[data-kind='saved'] {
+    animation: tp-answer-away 3s step-end both !important;
+  }
+}
+@keyframes tp-answer-away {
+  to {
+    opacity: 0;
   }
 }

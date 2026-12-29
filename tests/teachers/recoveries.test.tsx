@@ -74,7 +74,12 @@ const type = (field: HTMLInputElement, value: string) =>
     fireEvent.blur(field);
   });
 const isSent = (many = 1) => vi.waitFor(() => expect(sent).toHaveLength(many), 5000);
-const says = (text: string) => vi.waitFor(() => expect(screen.getByText(text)).toBeTruthy(), 5000);
+const says = (text: string) =>
+  vi.waitFor(
+    () =>
+      expect(screen.getAllByRole('status').map(({ textContent }) => textContent)).toContain(text),
+    5000,
+  );
 
 beforeEach(() => {
   sent.length = 0;

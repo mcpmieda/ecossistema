@@ -36,9 +36,14 @@ export type KeeperState = {
   /** Whether they stay on it with the page closed. */
   isKept: boolean;
   stuck: readonly Stuck[];
+  /** By its place (`keyOf`): when the school said it has a grade typed here, and the ones it could not be
+   * told of or did not take, for as long as that lasts. */
+  saved: ReadonlyMap<string, number>;
+  failed: ReadonlySet<string>;
 };
 
 export const recoveryPart = (term: TermIdV1) => `rec${term}`;
+export const recoveryName = (term: number) => `Recuperação do ${term}º trimestre`;
 /** The trimester of a final recovery; null for the grade of an assessment. */
 export const recoveryTerm = (part: string) =>
   part.startsWith('rec') ? (Number(part.at(-1)) as TermIdV1) : null;
@@ -52,7 +57,7 @@ const RETRY_MS = [3000, 8000, 20_000, 45_000];
 const BATCH = 150;
 /** What one grade alone may be refused for. */
 const OF_ONE = new Set<PortalRefusalV1>(['not-yours', 'over-maximum', 'no-recovery']);
-const keyOf = ({ group, part, student }: Place) => `${group} ${part} ${student}`;
+export const keyOf = ({ group, part, student }: Place) => `${group} ${part} ${student}`;
 
 const changeOf = (typed: readonly Typed[]): TeachersPortalChangeV1 => {
   const { group: id, part: first } = typed[0]!;
@@ -108,6 +113,7 @@ export function createKeeper({
 }) {
   const waiting = new Map<string, Typed>();
   const stuck = new Map<string, Stuck>();
+  const saved = new Map<string, number>();
   let sending = new Map<string, Typed>();
   let timer: ReturnType<typeof setTimeout> | undefined;
   let since = 0;
@@ -143,11 +149,16 @@ export function createKeeper({
     }
   };
   const tell = () => {
-    const many = new Set([...waiting.keys(), ...sending.keys()]).size;
+    const here = [...waiting.keys(), ...sending.keys()];
+    const many = new Set(here).size;
     let kind: KeeperState['kind'] = stuck.size ? 'stuck' : 'saved';
     if (many) kind = 'saving';
     if (many && failures) kind = isOut ? 'out' : 'away';
-    onState({ kind, waiting: many, isKept, stuck: [...stuck.values()] });
+    onState({
+      ...{ kind, waiting: many, isKept, stuck: [...stuck.values()] },
+      saved: new Map(saved),
+      failed: new Set([...stuck.keys(), ...(failures ? here : [])]),
+    });
   };
   const stop = () => {
     clearTimeout(timer);
@@ -205,7 +216,12 @@ export function createKeeper({
       stuck.set(key, { ...item, now, why });
       return [{ ...item, now }];
     });
-    for (const [key] of sent) keep(key);
+    for (const [key] of sent) {
+      keep(key);
+      // With another grade typed there since, the answer is not of the one on the page.
+      if (answer.state === 'saved' && !stuck.has(key) && !waiting.has(key))
+        saved.set(key, Date.now());
+    }
     for (const { now, ...place } of stopped) onNow(place, now);
     if (answer.state === 'saved' && answer.recoveries)
       onRecoveries(group, answer.recoveries.students);
@@ -251,6 +267,7 @@ export function createKeeper({
     const typed: Typed = { group, part, student, from, to, at: Date.now() };
     const key = keyOf(typed);
     times.set(key, typed.at);
+    saved.delete(key);
     const held = stuck.get(key);
     if (held && typeof held.why !== 'string' && held.now !== to) {
       // Over somebody else's grade it does not go by itself: it waits with the question.

@@ -227,6 +227,10 @@
 /* A grade and a total, as in the Banco de Notas: a small chip, softly in the colour of what it says. The
  * grade is a field as soon as its place is touched. */
 .tr-field {
+  /* Of the chip, as it is seen. */
+  --wide: calc(4 * (var(--text) - 1.5px));
+  --tall: calc(1.6 * (var(--text) - 1.5px));
+
   position: relative;
   display: grid;
   height: 100%;
@@ -234,6 +238,10 @@
   padding: 0 3px;
   cursor: text;
   justify-items: center;
+}
+.tr-field .tp-answer {
+  top: calc(50% - var(--tall) / 2 - 6px);
+  left: calc(50% + var(--wide) / 2 - 8px);
 }
 .tr-field .tp-field,
 .ts-half td b {
@@ -576,10 +584,19 @@
   }
   .ts-sheet > header {
     flex-wrap: wrap;
+    gap: 6px 8px;
     padding-bottom: 6px;
   }
+  /* The subject, already in the choice above, gives its room to what is told beside it. */
   .ts-sheet h1 {
-    flex: 1;
+    min-width: 0;
+    flex: 1 1 0;
+  }
+  .ts-sheet h1 small {
+    overflow: hidden;
+    line-height: 1.3;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .ts-sheet .filter-tags-v1 {
     order: 3;
@@ -616,6 +633,10 @@
   .ts-sheet[data-wide='true'] .ts-halves {
     overflow-x: auto;
   }
+  /* What slides sideways cannot also hold its header to the top of the page. */
+  .ts-sheet[data-wide='true'] .ts-half thead {
+    top: 0;
+  }
   .ts-sheet[data-wide='true'] .ts-half {
     min-width: calc(96px + (var(--columns) + 1) * 40px);
   }
@@ -637,6 +658,9 @@
     font-size: 9px;
   }
   .tr-field {
+    --wide: 41px;
+    --tall: 19px;
+
     padding: 0;
   }
   /* Under 16px on the glass a phone brings the page closer when the field is touched: it has them, and

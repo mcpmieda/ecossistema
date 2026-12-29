@@ -17,11 +17,15 @@ type Row = Record<string, unknown>;
 /** More than a class ever changes in a year: what is read of its history at once. */
 const MOST_V1 = 4000;
 /** SQL: who changed it (`m`), for the one who asks ($1), and when. */
-const WHO_SQL_V1 = `to_char(m.em AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS at,m.nome AS "by",
+const WHO_SQL_V1 = `to_char(m.em AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS at,m.nome AS "by",c.oid::text AS oid,
   CASE WHEN m.por=$1::uuid THEN 'self' WHEN c.oid IS NOT NULL THEN 'teacher' ELSE 'office' END AS role`;
 const whoOf = (row: Row) => ({
   at: String(row.at),
-  by: { name: String(row.by), as: row.role as ClassChangeV1['by']['as'] },
+  by: {
+    name: String(row.by),
+    as: row.role as ClassChangeV1['by']['as'],
+    oid: row.oid === null ? null : String(row.oid),
+  },
 });
 const points = (milli: number | null) => (milli === null ? null : milli / 1000);
 
@@ -43,7 +47,7 @@ function changeOf(row: Row): ClassChangeV1 {
   switch (row.tipo as keyof ClassFactsV1) {
     case 'atividade':
       return {
-        ...{ ...common, kind: 'activity' },
+        ...{ ...common, kind: 'activity', part: String(row.instrumento_id) },
         ...both<'atividade', ActivityWasV1>(({ nome, valor, inicio, fim }) => ({
           ...{ name: nome, max: points(valor), from: inicio, to: fim },
         })),
@@ -59,9 +63,12 @@ function changeOf(row: Row): ClassChangeV1 {
     case 'prazo':
       return { ...common, kind: 'release', ...both<'prazo', string>(({ ate }) => ate) };
     case 'saida':
-      return { ...common, kind: 'settled', name: String(row.student) };
+      return {
+        ...{ ...common, kind: 'settled', student: String(row.aluno_id), name: String(row.student) },
+        isBack: row.depois === null,
+      };
     case 'mapa':
-      return { ...common, kind: 'seats' };
+      return { ...common, kind: 'seats', before: read<'mapa'>(row.antes) };
     case 'sala':
       return { ...common, kind: 'room', ...both<'sala', number>(({ sala }) => sala) };
   }
@@ -92,8 +99,8 @@ export async function readClassHistoryV1(
       [person.oid, offerId],
     );
     const others = await tx.query<Row>(
-      `SELECT m.id::text AS id,${WHO_SQL_V1},m.trimestre,m.tipo,m.antes::text AS antes,m.depois::text AS depois,
-        a.nome AS student
+      `SELECT m.id::text AS id,${WHO_SQL_V1},m.trimestre,m.tipo,m.instrumento_id,m.aluno_id,
+        m.antes::text AS antes,m.depois::text AS depois,a.nome AS student
       FROM gradebook.turma_mudanca m LEFT JOIN gradebook.aluno a ON a.id=m.aluno_id
       LEFT JOIN gradebook.professor_conta c ON c.oid=m.por
       WHERE m.turma_id=$3 AND (m.oferta_id=$2 OR m.oferta_id IS NULL) ORDER BY m.id DESC LIMIT ${MOST_V1}`,

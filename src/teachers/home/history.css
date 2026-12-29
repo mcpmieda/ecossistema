@@ -1,124 +1,339 @@
-/* Who changed what, by day: in a class or, version by version, in one grade. */
+/* Who changed what in a class, or in one grade: a timeline of round pictures on one line, each person's
+ * day in a block of its own. */
 .tl {
-  width: 420px;
+  --node: 30px;
+  --night: #1d2170;
+
+  overflow: hidden;
+  width: 430px;
   max-width: calc(94 * var(--vw));
+  padding: 0;
+  gap: 0;
   color: var(--ink);
 }
+/* The top is the portal's own sky. */
 .tl .drawer__header {
-  align-items: flex-start;
-  gap: 2px;
-  padding-right: 44px;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 56px 14px 18px;
+  margin: 0;
+  background: linear-gradient(100deg, #14175a, #2f36a8);
+  color: #fff;
+}
+.tl > .drawer__handle {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  right: 0;
+  left: 0;
+}
+.tl > .drawer__close-trigger {
+  top: 20px;
+  right: 16px;
+  background: rgb(255 255 255 / 0.16);
+  color: #fff;
+}
+.tl .drawer__header img:not(.avatar__image) {
+  width: 62px;
+  height: 46px;
+  object-fit: contain;
+}
+.tl .drawer__header .avatar {
+  --size: 44px;
+
+  width: var(--size);
+  height: var(--size);
+  flex: none;
+  border-radius: 50%;
+}
+.tl .drawer__heading {
+  color: #fff;
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
 }
 .tl .drawer__header p {
-  color: var(--quiet);
+  color: rgb(255 255 255 / 0.76);
   font-size: 13px;
-}
-.tl .drawer__header .button {
-  margin-top: 8px;
 }
 .tl .drawer__body {
   display: grid;
   align-content: start;
-  gap: 12px;
+  padding: 14px 18px 18px;
+  gap: 20px;
 }
-.tl h3 {
-  position: sticky;
-  z-index: 1;
-  top: 0;
-  padding: 4px 0;
-  background: var(--overlay, #fff);
-  color: var(--quiet);
-  font-size: 12px;
-  font-weight: 600;
-}
-.tl-list {
+.tl :is(ol, ul) {
   padding: 0;
   margin: 0;
   list-style: none;
 }
-.tl-list li {
-  border-bottom: 1px solid #eceef6;
-}
-.tl-list li:last-child {
-  border-bottom: 0;
-}
-.tl-list li:not(:has(button)),
-.tl-list button {
+
+/* A block: who, on the left; the day, on the right. */
+.tl h3 {
+  position: relative;
+  z-index: 1;
   display: flex;
-  width: 100%;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 8px 0;
-  text-align: left;
-}
-.tl-list button {
-  border-radius: 10px;
-  transition: background-color 0.2s;
-}
-@media (hover: hover) {
-  .tl-list button:hover {
-    background: #f4f6fc;
-  }
-}
-.tl-list p {
-  display: grid;
-  min-width: 0;
-  gap: 1px;
+  gap: 10px;
   color: var(--ink);
-  font-size: 13px;
+  font-size: 15px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
 }
-.tl-list strong {
-  font-size: 13.5px;
-  font-weight: 600;
+.tl h3 > div {
+  min-width: 0;
+  flex: 1;
 }
-.tl-list small {
+.tl h3 small {
+  display: block;
   color: var(--quiet);
   font-size: 12px;
+  font-weight: 500;
+  line-height: 1.2;
 }
-.tl-list em {
-  padding: 1px 7px;
-  margin-left: 6px;
-  border-radius: 7px;
-  background: var(--passing-soft);
-  color: var(--passing);
-  font-size: 11px;
+.tl h3 em {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--night);
+  color: #fff;
+  font-size: 12px;
   font-style: normal;
   font-weight: 600;
 }
-.tl-versions {
+
+/* The line goes behind the pictures, from the person to the last thing they did. */
+.tl section > ol > li {
+  position: relative;
+}
+.tl section > ol > li::before {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(var(--node) / 2 - 1px);
+  width: 2px;
+  background: #cfd3ee;
+  content: '';
+}
+.tl section > ol > li:first-child::before {
+  top: 14px;
+}
+.tl section > h3 + ol > li:first-child::before {
+  top: -10px;
+}
+.tl section > ol > li:last-child::before {
+  bottom: calc(100% - 20px);
+}
+.tl-stop {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  padding: 7px 0;
+  color: var(--ink);
+  gap: 11px;
+}
+.tl-stop > :is(button, div) {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  gap: 11px;
+  text-align: left;
+}
+/* The whole line opens it, but for what goes back on it. */
+.tl-stop > button::after {
+  position: absolute;
+  content: '';
+  inset: 0;
+}
+.tl-stop i {
   display: grid;
+  width: var(--node);
+  height: var(--node);
   flex: none;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px #fff;
+  background: #e7e9fa;
+  color: var(--accent);
+  font-style: normal;
+  place-items: center;
+}
+.tl :is(h3, .tl-stop i, li ul) .avatar {
+  --size: var(--node);
+
+  width: var(--size);
+  height: var(--size);
+}
+.tl-stop > p,
+.tl-stop i + span {
+  display: grid;
+  min-width: 0;
+  align-content: center;
+  color: var(--quiet);
+  font-size: 12.5px;
+  line-height: 1.35;
+}
+.tl-stop small {
+  font-size: inherit;
+}
+.tl-stop strong {
+  overflow: hidden;
+  color: var(--ink);
+  font-size: 13.5px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tl-stop > p {
+  flex: none;
+  align-content: start;
+  justify-items: end;
+}
+.tl-stop > p > span:last-child {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+/* Going back on one change. */
+.tl-back {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--accent);
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+/* As wide as a finger, and no higher than its line. */
+.tl-back::before {
+  position: absolute;
+  content: '';
+  inset: -8px -6px;
+}
+.tl-back:disabled {
+  opacity: 0.45;
+}
+.tl-back[data-working='true'] {
+  animation: tl-working 0.7s ease-in-out infinite alternate;
+  opacity: 1;
+}
+@keyframes tl-working {
+  to {
+    opacity: 0.35;
+  }
+}
+.tl time {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.tl-more {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--accent);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.tl-more svg {
+  transition: rotate 0.25s var(--ease);
+}
+[data-open='true'].tl-more svg {
+  rotate: 180deg;
+}
+
+/* The grades given together, one under the other. */
+.tl li ul {
+  --node: 22px;
+
+  position: relative;
+  z-index: 1;
+  padding: 0 0 6px 41px;
+}
+.tl li ul li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.tl li ul button:not([class]) {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 0;
+  color: var(--ink);
+  font-size: 12.5px;
+  text-align: left;
+}
+.tl li ul button > span:not([class]) {
+  overflow: hidden;
+  min-width: 0;
+  flex: 1;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (hover: hover) {
+  .tl button:hover :is(strong, span:not([class])) {
+    color: var(--accent);
+  }
+}
+
+.tl-grade {
+  display: flex;
   align-items: center;
   gap: 5px;
   font-variant-numeric: tabular-nums;
-  grid-template-columns: auto 12px minmax(44px, auto);
+}
+.tl-grade :is(s, svg, small) {
+  color: var(--quiet);
+  font-size: 12.5px;
+  text-decoration: none;
+}
+.tl b {
+  min-width: 42px;
+  padding: 1px 7px;
+  border-radius: 7px;
+  background: #eceef6;
+  color: var(--quiet);
+  font-size: 13px;
+  font-weight: 650;
   text-align: center;
 }
-.tl-versions svg {
-  color: var(--quiet);
-}
-.tl-versions :is(s, b) {
-  padding: 3px 8px;
-  border-radius: 8px;
-  background: #eceef6;
-  font-size: 12.5px;
-  font-weight: 600;
-  text-decoration: none;
-  white-space: nowrap;
-}
-.tl-versions s {
-  background: none;
-  color: var(--quiet);
-  font-weight: 500;
-}
-.tl-versions [data-level='passing'] {
+.tl b[data-level='passing'] {
   background: var(--passing-soft);
   color: var(--passing);
 }
-.tl-versions [data-level='below'] {
+.tl b[data-level='below'] {
   background: var(--below-soft);
   color: var(--below);
+}
+.tl [data-now='true'] b {
+  font-size: 16px;
+}
+.tl-before {
+  display: flex;
+  align-items: center;
+  padding: 8px 0 0 41px;
+  color: var(--quiet);
+  font-size: 12.5px;
+  gap: 6px;
+}
+.tl-before .tl-back {
+  margin-left: auto;
+}
+.tl-problem {
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: var(--below-soft);
+  color: var(--below);
+  font-size: 13px;
+  font-weight: 550;
+}
+.tl .drawer__footer {
+  padding: 6px 18px 16px;
 }
 .tl-empty {
   display: grid;

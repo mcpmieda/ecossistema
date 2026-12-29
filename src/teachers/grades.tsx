@@ -2,12 +2,15 @@ import { Button } from '@heroui/react';
 import { ArrowLeft, ArrowRight, Delete, LayoutList } from 'lucide-react';
 import { useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 import { flushSync } from 'react-dom';
+import { Answered, AnsweredOnCard } from './home/answered';
 import { VersionsButton } from './home/history';
+import { keyOf, type Place } from './home/keeper';
 import { parallelOf } from './home/standing';
 import {
   isMissing,
   markOf,
   pointsText,
+  shortName,
   typedText,
   type ClassTerm,
   type Mark,
@@ -41,6 +44,10 @@ const read = (text: string, max: number): Mark | undefined => {
   return value <= max ? value : undefined;
 };
 
+/** What may be pasted: one grade, or the word of who did not do it. The browser would join the lines of a
+ * column into a grade nobody typed, the 7 and the 8 into a 7,8. */
+const ONE_GRADE = /^(?:\d+(?:[.,]\d{1,2})?|nf|n\/?c|n[ãa]o fez)$/iu;
+
 /** What is being typed, the grade that was there and the one it gives now. What is not a grade never
  * leaves a piece of itself behind, the 2 of a 20 where the most is 8,5: until it is one, the grade from
  * before stays. */
@@ -58,6 +65,7 @@ const stillTyped = (draft: Draft | null, mark: Mark) => (draft?.now === mark ? d
  * the next field of the same column (`data-mark-column`), when the page has more than one. */
 export function MarkField({
   student,
+  place,
   mark,
   absent,
   max: worth,
@@ -65,6 +73,8 @@ export function MarkField({
   onMark,
 }: Readonly<{
   student: Pick<Student, 'id' | 'name'>;
+  /** Where the grade is; nothing for one that is not of the school yet. */
+  place?: Place;
   mark: Mark;
   /** What it says of who did not do it, as short as a grade; "Não fez" without it. */
   absent?: string;
@@ -76,6 +86,8 @@ export function MarkField({
 }>) {
   const max = worth ?? 0;
   const [last, setDraft] = useState<Draft | null>(null);
+  /** What was pasted is not a grade. */
+  const [isOther, setOther] = useState(false);
   const draft = stillTyped(last, mark);
   const invalid = draft !== null && read(draft.text, max) === undefined;
   const write = (text: string) => {
@@ -83,6 +95,8 @@ export function MarkField({
     setDraft(next);
     onMark(student.id, next.now);
   };
+  let wrong = isOther ? 'cole uma nota só' : null;
+  if (invalid) wrong = `até ${pointsText(max)}`;
   const move = (event: KeyboardEvent<HTMLInputElement>) => {
     const step = STEPS[event.key];
     if (!step) return;
@@ -103,6 +117,7 @@ export function MarkField({
         autoComplete="off"
         aria-label={`Nota de ${student.name}`}
         aria-invalid={invalid}
+        data-grade={place && keyOf(place)}
         data-state={mark === 'NF' && absent ? 'typed' : stateOf(mark)}
         title={worth === null ? 'Diga antes quanto a atividade vale' : undefined}
         value={draft?.text ?? written(mark, absent)}
@@ -113,7 +128,14 @@ export function MarkField({
           input.select();
         }}
         onKeyDown={move}
+        onPaste={(event) => {
+          const isOne = ONE_GRADE.test(event.clipboardData.getData('text/plain').trim());
+          if (!isOne) event.preventDefault();
+          setOther(!isOne);
+        }}
+        onDrop={(event) => event.preventDefault()}
         onChange={({ target: { value } }) => {
+          setOther(false);
           const text = withComma(value.replace('.', ',').replace(/[^\d,]/gu, ''), max);
           if (mark === 'NF' && draft === null) {
             // Over the word, a digit takes its place and erasing a letter erases it whole.
@@ -124,13 +146,17 @@ export function MarkField({
             onMark(student.id, 'NF');
           } else write(text);
         }}
-        onBlur={() => !invalid && setDraft(null)}
+        onBlur={() => {
+          setOther(false);
+          if (!invalid) setDraft(null);
+        }}
       />
-      {invalid ? (
+      {wrong ? (
         <small className="tp-most" role="alert">
-          até {pointsText(max)}
+          {wrong}
         </small>
       ) : null}
+      {place && !wrong ? <Answered place={place} /> : null}
     </>
   );
 }
@@ -141,6 +167,7 @@ const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', ',', '0', 'apagar'] a
  * teacher chose and the student is known by who they are, not by their place in the class: neither
  * changes but by the teacher's own hand. */
 export function GradesPhone({
+  group,
   students,
   term,
   part,
@@ -150,6 +177,8 @@ export function GradesPhone({
   onVersions,
   onBack,
 }: Readonly<{
+  /** The class, by its id. */
+  group: string;
   students: Student[];
   term: ClassTerm;
   part: Part;
@@ -199,7 +228,9 @@ export function GradesPhone({
         <Choices
           label="Avaliação"
           className="tp-choices--even"
-          options={parallel ? [...term.parts, parallel] : term.parts}
+          options={[...term.parts, ...(parallel ? [parallel] : [])].map((one) => ({
+            ...{ id: one.id, name: shortName(one) },
+          }))}
           value={chosen}
           onChange={onPart}
         />
@@ -253,6 +284,12 @@ export function GradesPhone({
           onDraft={setDraft}
           onMark={onMark}
           onVersions={() => onVersions(student, part)}
+          answered={
+            <AnsweredOnCard
+              place={{ group, part: chosen, student: student.id }}
+              students={students}
+            />
+          }
         >
           <Button
             size="lg"
@@ -299,6 +336,7 @@ function Keypad({
   onDraft,
   onMark,
   onVersions,
+  answered,
   children,
 }: Readonly<{
   card: RefObject<HTMLDivElement | null>;
@@ -310,6 +348,8 @@ function Keypad({
   onDraft: (draft: Draft) => void;
   onMark: SetOne;
   onVersions: () => void;
+  /** What the school answered of this grade, or of the one before. */
+  answered: ReactNode;
   children: ReactNode;
 }>) {
   const text = draft?.text ?? written(mark);
@@ -345,6 +385,7 @@ function Keypad({
           </output>
           <small role={isInvalid ? 'alert' : undefined}>{worth}</small>
         </div>
+        {answered}
       </div>
       <div className="tp-one__keys">
         {KEYS.map((key) => (
