@@ -247,12 +247,14 @@ function scoreToneV1(mark: ScoreMarkV1 | null) {
 /*
  * Descriptive trend against the previous trimester: percentages via exact cross-multiplication in
  * milli units, so a trimester worth more is fairly compared with the one before. Only two numeric
- * marks with a positive maximum are comparable; anything else shows no indicator.
+ * marks with a positive maximum are comparable, of trimesters that no longer take grades (without
+ * `meetsMinimum`, the mark is the total so far); anything else shows no indicator.
  */
 const TREND_REFERENCE_V1: Partial<Record<PeriodIdV1, PeriodIdV1>> = { T2: 'T1', T3: 'T2' };
 type TrendV1 = 'higher' | 'equal' | 'lower';
 function trendV1(current: ScoreMarkV1 | null, reference: ScoreMarkV1 | null): TrendV1 | null {
   if (!current?.maximum || !reference?.maximum) return null;
+  if (current.meetsMinimum === null || reference.meetsMinimum === null) return null;
   const milli = (value: number) => BigInt(Math.round(value * 1000));
   const left = milli(current.value) * milli(reference.maximum);
   const right = milli(reference.value) * milli(current.maximum);

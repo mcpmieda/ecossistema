@@ -33,7 +33,7 @@ function scoreOf(subject: SubjectV1, period: PeriodV1['period']): ScoreMarkV1 | 
 /**
  * The T2 target remains visible during T3; it is based only on the published T1 + T2 marks. A
  * published final result (the student's, even with no subject outcome) ends the goal, and there is
- * none while a mark on the screen is still of other points.
+ * none while a mark on the screen is still of other points or its trimester takes grades.
  */
 export function annualGoalV1(
   subject: SubjectV1,
@@ -49,6 +49,7 @@ export function annualGoalV1(
   const t2 = scoreOf(subject, 'T2');
   if (t1?.maximum !== points.T1.maximum || t2?.maximum !== points.T2.maximum) return null;
   if (t1.minimum !== points.T1.minimum || t2.minimum !== points.T2.minimum) return null;
+  if (t1.meetsMinimum === null || t2.meetsMinimum === null) return null;
   const t1Milli = milli(t1.value);
   const t2Milli = milli(t2.value);
   const soFarMilli = t1Milli + t2Milli;

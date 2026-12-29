@@ -24,17 +24,34 @@ function Limits() {
   const [day, setDay] = useState(String(perDay));
   const [month, setMonth] = useState(String(monthLimit));
   const wanted = { perDay: numberIn(day), monthLimit: numberIn(month) };
-  const fits =
-    wanted.perDay !== null && Number.isInteger(wanted.perDay) && wanted.monthLimit !== null;
+  const isWhole = (value: number | null, least: number, most: number) =>
+    value !== null && Number.isInteger(value) && value >= least && value <= most;
+  const [dayFits, monthFits] = [
+    isWhole(wanted.perDay, 1, 500),
+    isWhole(wanted.monthLimit, 0, 1000),
+  ];
   return (
     <DeskCardV1 icon={Gauge} title="Limites">
       <div className="tpanel-form">
-        <NumberBox label="Pedidos por dia, por professor" value={day} onChange={setDay} />
-        <NumberBox label="Gasto por mês (US$)" value={month} onChange={setMonth} />
+        <NumberBox
+          label="Pedidos por dia, por professor (1 a 500)"
+          value={day}
+          isWrong={!dayFits}
+          onChange={setDay}
+        />
+        <NumberBox
+          label="Gasto por mês (US$, até 1.000)"
+          value={month}
+          isWrong={!monthFits}
+          onChange={setMonth}
+        />
         <Button
           variant="primary"
           isDisabled={
-            !fits || busy || (wanted.perDay === perDay && wanted.monthLimit === monthLimit)
+            !dayFits ||
+            !monthFits ||
+            busy ||
+            (wanted.perDay === perDay && wanted.monthLimit === monthLimit)
           }
           onPress={() =>
             void change({

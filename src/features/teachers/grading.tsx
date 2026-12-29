@@ -1,7 +1,18 @@
 import { useState } from 'react';
 import { Button } from '@heroui/react';
-import { CalendarClock, ClipboardPen, LockKeyholeOpen, PencilLine } from 'lucide-react';
-import type { MissingV1, PeriodIdV1, ReleaseV1 } from '../../../shared/teachers/panel-v1';
+import {
+  CalendarClock,
+  ClipboardPen,
+  FileSpreadsheet,
+  LockKeyholeOpen,
+  PencilLine,
+} from 'lucide-react';
+import type {
+  MissingV1,
+  PeriodIdV1,
+  ReleaseV1,
+  TeachersPanelV1,
+} from '../../../shared/teachers/panel-v1';
 import {
   DeskCardV1,
   DeskChoiceV1,
@@ -14,8 +25,8 @@ import {
 } from '../../shared/ui/desk-v1';
 import { DayFieldV1 } from '../../shared/ui/day-field-v1';
 import { MarkHistory } from './history';
-import { byCode, shortDay, usePanel } from './panel-data';
-import { Line, Pick, written } from './parts';
+import { byCode, shortDay, today, usePanel } from './panel-data';
+import { Confirm, Line, Pick, written } from './parts';
 import { SecondAssessment } from './second-assessment';
 
 const PERIODS: readonly { id: `${PeriodIdV1}`; name: string }[] = [
@@ -25,7 +36,6 @@ const PERIODS: readonly { id: `${PeriodIdV1}`; name: string }[] = [
   { id: '4', name: 'Recuperação final' },
 ];
 const nameOf = (period: PeriodIdV1) => PERIODS[period - 1]!.name;
-const today = () => new Date().toLocaleDateString('sv-SE');
 
 /** Until when the grades of a trimester, or the final recoveries, are typed, and what they are worth. */
 function PeriodLine({
@@ -105,7 +115,11 @@ function Releases() {
           items={classes.map(({ id, code }) => ({ id, name: code }))}
           value={classId}
           empty="Escolher"
-          onChange={setClassId}
+          onChange={(id) => {
+            const group = classes.find((item) => item.id === id);
+            setClassId(id);
+            if (!group?.offers.some((offer) => offer.subject === subject)) setSubject(null);
+          }}
         />
         <Pick
           label="Matéria"
@@ -150,31 +164,14 @@ function Releases() {
   );
 }
 
-export function GradingSection() {
-  const { panel, busy, change } = usePanel();
+/** The trimesters of a year of the portal: until when they are typed, what is missing and who typed. */
+function PortalGrading() {
+  const { panel } = usePanel();
   /** How many times the second assessment was sent: the history begins again with it. */
   const [sent, setSent] = useState(0);
   const missing = [...panel.missing].sort((a, b) => b.count - a.count);
   return (
-    <DeskV1
-      panel={
-        <DeskPanelV1 icon={ClipboardPen} title="Lançamento" note={`Notas de ${panel.year}`}>
-          <DeskGroupV1 label="De onde vêm as notas" columns={2}>
-            <DeskChoiceV1<'portal' | 'planilhas'>
-              label="De onde vêm as notas"
-              strong
-              value={panel.source}
-              disabled={panel.sourceLocked || busy}
-              onChange={(source) => void change({ operation: 'source', source })}
-              items={[
-                { id: 'portal', label: 'Portal' },
-                { id: 'planilhas', label: 'Planilhas' },
-              ]}
-            />
-          </DeskGroupV1>
-        </DeskPanelV1>
-      }
-    >
+    <>
       <DeskCardV1 icon={CalendarClock} title="Trimestres">
         <div className="tpanel-terms">
           <DeskTableV1
@@ -237,6 +234,59 @@ export function GradingSection() {
         <Releases />
       </div>
       <MarkHistory key={sent} />
+    </>
+  );
+}
+
+/** What changes with where the grades come from. */
+const SOURCES: Record<TeachersPanelV1['source'], string> = {
+  portal:
+    'As matérias de cada turma passam a ser as do Smecel, e as planilhas deixam de valer neste ano.',
+  planilhas:
+    'O Portal do Professor fecha para todos. As matérias, as correções liberadas e os valores que cada professor escolheu são apagados e não voltam.',
+};
+export function GradingSection() {
+  const { panel, busy, change } = usePanel();
+  const [asked, setAsked] = useState<TeachersPanelV1['source'] | null>(null);
+  return (
+    <DeskV1
+      panel={
+        <DeskPanelV1 icon={ClipboardPen} title="Lançamento" note={`Notas de ${panel.year}`}>
+          <DeskGroupV1 label="De onde vêm as notas" columns={2}>
+            <DeskChoiceV1<'portal' | 'planilhas'>
+              label="De onde vêm as notas"
+              strong
+              value={panel.source}
+              disabled={panel.sourceLocked || busy}
+              onChange={(source) => source !== panel.source && setAsked(source)}
+              items={[
+                { id: 'portal', label: 'Portal' },
+                { id: 'planilhas', label: 'Planilhas' },
+              ]}
+            />
+          </DeskGroupV1>
+        </DeskPanelV1>
+      }
+    >
+      {asked ? (
+        <Confirm
+          title={`Lançar as notas de ${panel.year} ${asked === 'portal' ? 'no Portal do Professor' : 'nas planilhas'}?`}
+          yes="Mudar"
+          onYes={() => void change({ operation: 'source', source: asked })}
+          onClose={() => setAsked(null)}
+        >
+          {SOURCES[asked]}
+        </Confirm>
+      ) : null}
+      {panel.source === 'planilhas' ? (
+        <DeskCardV1 icon={FileSpreadsheet} title={`Notas de ${panel.year}`}>
+          <DeskEmptyV1 icon={FileSpreadsheet}>
+            Vêm das planilhas. Prazos e correções são só do Portal do Professor.
+          </DeskEmptyV1>
+        </DeskCardV1>
+      ) : (
+        <PortalGrading />
+      )}
     </DeskV1>
   );
 }

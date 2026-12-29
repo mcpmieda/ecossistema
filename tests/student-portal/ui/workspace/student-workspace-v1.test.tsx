@@ -941,6 +941,17 @@ it('A17: a drop of exactly 10 points below the minimum reads "consideravelmente"
   expect(screen.getByText('Caiu consideravelmente em relação ao 1º')).toBeTruthy();
 });
 
+it('compares nothing with a trimester that still takes grades', async () => {
+  await openFirstOn(
+    [
+      { period: 'T1', final: scoreOf(23, 30) },
+      { period: 'T2', final: { ...scoreOf(4, 30), meetsMinimum: null } },
+    ],
+    1,
+  );
+  expect(screen.queryByText(/em relação ao 1º/u)).toBeNull();
+});
+
 it('A17: a drop of less than 10 points stays plain', async () => {
   await openFirstOn(
     [

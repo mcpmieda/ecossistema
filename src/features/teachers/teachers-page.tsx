@@ -3,6 +3,8 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType }
 import { Alert, Button } from '@heroui/react';
 import type { TeachersPanelChangeV1, TeachersPanelV1 } from '../../../shared/teachers/panel-v1';
 import { useGradebookYear } from '../../platform/gradebook-year-context';
+import { GradebookYearFailureV1 } from '../../platform/gradebook-year-provider';
+import { notifyLiveChangeV1 } from '../../shared/live-data/live-refresh-v1';
 import { DeskLinesSkeletonV1 } from '../../shared/ui/desk-v1';
 import { AgendaSection } from './agenda';
 import { AssistantSection } from './assistant';
@@ -22,7 +24,8 @@ const VIEWS: Record<TeachersSection, ComponentType> = {
 
 /** The Painel dos Professores: everything their portal needs from the school, in one place. */
 export function TeachersPage({ section }: Readonly<{ section: string }>) {
-  const year = useGradebookYear()?.year ?? null;
+  const scope = useGradebookYear();
+  const year = scope?.year ?? null;
   const [panel, setPanel] = useState<TeachersPanelV1 | null>(null);
   const [failed, setFailed] = useState<'read' | 'save' | null>(null);
   const [busy, setBusy] = useState(false);
@@ -38,6 +41,10 @@ export function TeachersPage({ section }: Readonly<{ section: string }>) {
       try {
         const answer = await askPanel(year, change);
         if (mine === asked.current) setPanel(answer);
+        if (change) {
+          notifyLiveChangeV1('gradebook');
+          notifyLiveChangeV1('portal');
+        }
         return true;
       } catch {
         if (mine === asked.current) setFailed(change ? 'save' : 'read');
@@ -56,6 +63,7 @@ export function TeachersPage({ section }: Readonly<{ section: string }>) {
   const View = VIEWS[teachersSectionFromHash(`?area=${section}`)];
   return (
     <div className="tpanel">
+      <GradebookYearFailureV1 />
       {failed ? (
         <Alert status="danger">
           <Alert.Indicator />
@@ -75,7 +83,7 @@ export function TeachersPage({ section }: Readonly<{ section: string }>) {
         <PanelContext value={value}>
           <View />
         </PanelContext>
-      ) : failed ? null : (
+      ) : failed || scope?.failure ? null : (
         <DeskLinesSkeletonV1 lines={10} />
       )}
     </div>

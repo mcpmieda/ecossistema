@@ -26,7 +26,7 @@ const scoreOf = (value: number, maximum: number | null) =>
     kind: 'score',
     value,
     maximum,
-    meetsMinimum: null,
+    meetsMinimum: maximum === null ? null : value >= maximum * 0.6,
     minimum: maximum === null ? null : maximum * 0.6,
   }) as const;
 function subjectOf(periods: SubjectV1['periods'], extra: Partial<SubjectV1> = {}): SubjectV1 {
@@ -135,6 +135,14 @@ describe('Meta do ano (2º trimestre)', () => {
     const [t1, t2] = at(40, 35);
     expect(goalOf(subjectOf([{ ...t1!, final: scoreOf(40, 60) }, t2!]), regular, OTHER)).toBeNull();
     expect(annualGoalV1(subjectOf(at(40, 35)), regular, undefined)).toBeNull();
+  });
+
+  it('has no goal while the 2º trimestre still takes grades: its mark is only the total so far', () => {
+    const t1 = { period: 'T1' as const, final: scoreOf(23, 30) };
+    const soFar = { period: 'T2' as const, final: { ...scoreOf(4, 30), meetsMinimum: null } };
+    expect(goalOf(subjectOf([t1, soFar]), regular)).toBeNull();
+    const closed = { period: 'T2' as const, final: scoreOf(4, 30) };
+    expect(goalOf(subjectOf([t1, closed]), regular)).toMatchObject({ neededMilli: 33_000 });
   });
 
   it.each([0, 20, 40])('preserves the T2 target when T3 already has %s points', (t3) => {

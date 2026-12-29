@@ -1,7 +1,12 @@
 import { useMemo, useState } from 'react';
-import { SearchField } from '@heroui/react';
-import { ExternalLink, Link2, UserRoundCheck, UserRoundX, UsersRound } from 'lucide-react';
-import type { TeacherV1 } from '../../../shared/teachers/panel-v1';
+import { Button, SearchField } from '@heroui/react';
+import { ExternalLink, Link2, Unlink2, UserRoundCheck, UserRoundX, UsersRound } from 'lucide-react';
+import { normalizeStudentNameV1 as normal } from '../../../shared/student-identity/reconciliation-normalization-v1';
+import type {
+  SmecelTeacherV1,
+  TeachersPanelV1,
+  TeacherV1,
+} from '../../../shared/teachers/panel-v1';
 import { teachersPortalOfV1 } from '../../../shared/teachers/portal-v1';
 import {
   DeskCardV1,
@@ -17,7 +22,7 @@ import {
   DeskValueV1,
 } from '../../shared/ui/desk-v1';
 import { byName, teachingOf, usePanel } from './panel-data';
-import { Pick, TeacherAvatar, Toggle } from './parts';
+import { Confirm, Pick, TeacherAvatar, Toggle } from './parts';
 
 type Shown = 'todos' | 'com' | 'sem' | 'livres';
 const plain = (text: string) =>
@@ -35,10 +40,52 @@ const seenAt = (iso: string | null) =>
         minute: '2-digit',
       });
 
-/** The Smecel's teachers whose name is of no account, for somebody to say who they are. */
-function ToLink() {
+/** The Smecel's teachers whose name is of no account. A year of workbooks has none: its teachers are the
+ * names of the workbooks. */
+const waitingIn = ({ source, smecel }: TeachersPanelV1) =>
+  source === 'portal' ? smecel.filter(({ oid }) => oid === null) : [];
+
+/** One of them, for somebody to say who it is. */
+function LinkLine({
+  smecel: { code, name },
+  accounts,
+}: Readonly<{ smecel: SmecelTeacherV1; accounts: readonly { id: string; name: string }[] }>) {
   const { panel, busy, change } = usePanel();
-  const waiting = panel.smecel.filter(({ oid }) => oid === null);
+  const [oid, setOid] = useState<string | null>(null);
+  return (
+    <li>
+      <span>
+        <strong>{name}</strong>
+        <small>
+          {panel.classes
+            .filter(({ offers }) => offers.some(({ teachers }) => teachers.includes(code)))
+            .map((item) => item.code)
+            .join(', ')}
+        </small>
+      </span>
+      <Pick
+        label={`Conta de ${name}`}
+        hidden
+        items={accounts}
+        value={oid}
+        empty="Escolher"
+        isDisabled={busy}
+        onChange={setOid}
+      />
+      <Button
+        size="sm"
+        isDisabled={oid === null || busy}
+        onPress={() => void change({ operation: 'link', code, oid })}
+      >
+        Ligar
+      </Button>
+    </li>
+  );
+}
+
+function ToLink() {
+  const { panel } = usePanel();
+  const waiting = waitingIn(panel);
   const taken = new Set(panel.smecel.map(({ oid }) => oid));
   const accounts = panel.teachers
     .filter(({ oid }) => !taken.has(oid))
@@ -48,36 +95,51 @@ function ToLink() {
   return (
     <DeskCardV1 icon={Link2} tone="warning" title="Quem é no Smecel" count={waiting.length}>
       <ul className="tpanel-lines">
-        {waiting.map(({ code, name }) => (
-          <li key={code}>
-            <span>
-              <strong>{name}</strong>
-              <small>
-                {panel.classes
-                  .filter(({ offers }) => offers.some(({ teachers }) => teachers.includes(code)))
-                  .map((item) => item.code)
-                  .join(', ')}
-              </small>
-            </span>
-            <Pick
-              label={`Conta de ${name}`}
-              hidden
-              items={accounts}
-              value={null}
-              empty="Escolher"
-              isDisabled={busy}
-              onChange={(oid) => void change({ operation: 'link', code, oid })}
-            />
-          </li>
+        {waiting.map((item) => (
+          <LinkLine key={item.code} smecel={item} accounts={accounts} />
         ))}
       </ul>
     </DeskCardV1>
   );
 }
 
+/** Undoes a link somebody made: one between equal names is made again by itself. */
+function Unlink({ teacher, smecel }: Readonly<{ teacher: TeacherV1; smecel: SmecelTeacherV1 }>) {
+  const { busy, change } = usePanel();
+  const [asked, setAsked] = useState(false);
+  const label = `Desligar de ${smecel.name}, do Smecel`;
+  return (
+    <>
+      <Button
+        isIconOnly
+        size="sm"
+        variant="ghost"
+        aria-label={label}
+        isDisabled={busy}
+        onPress={() => setAsked(true)}
+      >
+        <Unlink2 size={16} aria-hidden="true" />
+      </Button>
+      {asked ? (
+        <Confirm
+          title={`Desligar ${teacher.name}?`}
+          yes="Desligar"
+          onYes={() => void change({ operation: 'link', code: smecel.code, oid: null })}
+          onClose={() => setAsked(false)}
+        >
+          Esta conta deixa de ver as turmas de {smecel.name}. As notas já lançadas ficam.
+        </Confirm>
+      ) : null}
+    </>
+  );
+}
+
 function PersonLine({ teacher }: Readonly<{ teacher: TeacherV1 }>) {
   const { panel, busy, change } = usePanel();
   const teaching = teachingOf(panel, teacher);
+  const linked = panel.smecel.filter(
+    ({ oid, name }) => oid === teacher.oid && normal(name) !== normal(teacher.name),
+  );
   return (
     <tr className="table__row desk-line">
       <td className="table__cell">
@@ -112,6 +174,9 @@ function PersonLine({ teacher }: Readonly<{ teacher: TeacherV1 }>) {
             <ExternalLink size={16} aria-hidden="true" />
           </a>
         ) : null}
+        {panel.source === 'portal'
+          ? linked.map((item) => <Unlink key={item.code} teacher={teacher} smecel={item} />)
+          : null}
       </td>
       <td className="table__cell">
         <Toggle
@@ -135,6 +200,7 @@ export function PeopleSection() {
     [panel],
   );
   const withAccess = panel.teachers.filter(({ access }) => access).length;
+  const waiting = waitingIn(panel).length;
   const people = panel.teachers
     .filter((item) => {
       if (shown === 'livres') return free.has(item);
@@ -190,9 +256,9 @@ export function PeopleSection() {
         />
         <DeskStatV1
           icon={Link2}
-          tone={panel.smecel.some(({ oid }) => oid === null) ? 'warning' : 'neutral'}
+          tone={waiting ? 'warning' : 'neutral'}
           label="Para ligar ao Smecel"
-          value={panel.smecel.filter(({ oid }) => oid === null).length}
+          value={waiting}
         />
         <DeskStatV1
           icon={UserRoundX}

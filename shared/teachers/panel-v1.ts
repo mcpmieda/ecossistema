@@ -108,7 +108,7 @@ export type TeachersPanelChangeV1 =
   | { operation: 'open'; open: boolean }
   | { operation: 'access'; oid: string; access: boolean }
   | { operation: 'link'; code: string; oid: string | null }
-  | { operation: 'room'; classId: string; room: number | null }
+  | { operation: 'room'; classId: string; room: number }
   | { operation: 'source'; source: TeachersPanelV1['source'] }
   | { operation: 'term'; term: PeriodIdV1; closesOn: string | null }
   | ({ operation: 'release' } & ReleaseV1)

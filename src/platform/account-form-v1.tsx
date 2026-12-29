@@ -319,6 +319,7 @@ export function ProvisionalPasswordV1({
     <Modal.Backdrop
       isOpen
       isDismissable={false}
+      isKeyboardDismissDisabled
       onOpenChange={(open) => (open ? undefined : onClose())}
     >
       <Modal.Container size="sm" placement="center">

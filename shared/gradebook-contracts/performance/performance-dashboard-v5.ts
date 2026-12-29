@@ -7,6 +7,7 @@ import {
   type PerformanceAnalysisV3,
 } from './performance-analysis-v3';
 import {
+  performanceCellCountsV2,
   performanceCountSchemaV2 as count,
   performanceFailureSchemaV2,
   performanceIdSchemaV2 as id,
@@ -33,8 +34,8 @@ export function rankingCutV5<T>(sorted: readonly T[], total: (entry: T) => numbe
   return sorted.filter((_, index) => places[index]! <= PERFORMANCE_RANKING_PLACES_V5);
 }
 /**
- * The class ranking: eligible students with every cell read, by total (then number and id), cut
- * at the tenth place. Null when a total does not fit a safe integer.
+ * The class ranking: eligible students with every cell read, none of a trimester still under way, by
+ * total (then number and id), cut at the tenth place. Null when a total does not fit a safe integer.
  */
 export function dashboardRankingV5(rows: PerformanceAnalysisV3['matrix']['rows']) {
   const sorted = rows
@@ -42,7 +43,7 @@ export function dashboardRankingV5(rows: PerformanceAnalysisV3['matrix']['rows']
       (row) =>
         row.student.indicatorEligible &&
         row.cells.length > 0 &&
-        row.cells.every((cell) => cell.valueMilli !== null),
+        row.cells.every((cell) => cell.valueMilli !== null && performanceCellCountsV2(cell)),
     )
     .map((row) => ({
       studentId: row.student.id,

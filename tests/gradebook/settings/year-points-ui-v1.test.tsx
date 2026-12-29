@@ -151,6 +151,15 @@ it('leaves the assessments to each teacher, and asks before it takes them back',
     },
   ]);
 
+  // Where the two are worth something else together, what each teacher chose begins again.
+  await type(user, 'Qualitativo do 1º trimestre', '4');
+  await user.click(button('Salvar'));
+  const again = await screen.findByRole('alertdialog');
+  expect(within(again).getByText(/cada uma volta ao da escola/u)).toBeTruthy();
+  await user.click(within(again).getByRole('button', { name: 'Cancelar' }));
+  await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+  await user.click(button('Descartar'));
+
   await user.click(bySchool);
   expect((await field('SIMULADO do 1º trimestre')).value).toBe('10');
   await user.click(button('Salvar'));

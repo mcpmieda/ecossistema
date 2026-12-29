@@ -58,7 +58,8 @@ export function SecondAssessment({ onSaved }: Readonly<{ onSaved: () => void }>)
   const read = (file: File) =>
     work(async () => {
       const xlsx = await loadSheetJsWithRows();
-      const book = xlsx.read(await file.arrayBuffer(), { type: 'array' });
+      // `raw`: what a file of plain text has stays as it is written, or "0,5" would be read as 5.
+      const book = xlsx.read(await file.arrayBuffer(), { type: 'array', raw: true });
       const sheet = book.Sheets[book.SheetNames[0]!]!;
       await check(xlsx.utils.sheet_to_json(sheet, { header: 1, blankrows: true, defval: null }));
     });
@@ -117,7 +118,7 @@ export function SecondAssessment({ onSaved }: Readonly<{ onSaved: () => void }>)
             ref={picker}
             hidden
             type="file"
-            accept=".xlsx,.xls,.csv"
+            accept=".xlsx,.xls"
             onChange={({ target }) => {
               const [file] = target.files ?? [];
               target.value = '';

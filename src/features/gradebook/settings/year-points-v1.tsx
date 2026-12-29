@@ -390,8 +390,13 @@ function YearPointsEditorV1({
       ? { label: 'Não salvo', color: 'danger' }
       : { label: 'Editando', color: 'warning' };
   const readOnly = !saved?.gradesOnSite || saving;
-  /** The teachers' own values give way to the school's. */
-  const takesBack = saved?.assessmentsBySchool === false && read?.value?.assessmentsBySchool;
+  const next = saved?.assessmentsBySchool === false ? read?.value : undefined;
+  /** The teachers' own values give way to the school's: all of them, or where the two assessments are
+   * no longer worth the same together. */
+  const takesBack = next?.assessmentsBySchool;
+  const beginsAgain = next?.points.terms.some(
+    (term, at) => quantitativeMilliV1(term) !== quantitativeMilliV1(saved!.points.terms[at]!),
+  );
   const regrades = saved?.graded && !sameV1(read?.value?.points, saved.points);
   const put = (change: Partial<DraftV1>) => setState({ saved, draft: { ...shown!, ...change } });
   const putTerm = (at: number, change: Partial<TermDraftV1>) =>
@@ -520,7 +525,7 @@ function YearPointsEditorV1({
               variant="primary"
               isDisabled={!dirty || !read?.value || saving}
               onPress={() => {
-                if (regrades || takesBack) setAsking(true);
+                if (regrades || takesBack || beginsAgain) setAsking(true);
                 else void save(read!.value!);
               }}
             >
@@ -549,6 +554,12 @@ function YearPointsEditorV1({
                   <p>
                     As avaliações de todas as turmas passam a valer o que a escola definiu, no lugar
                     do que cada professor escolheu.
+                  </p>
+                ) : null}
+                {beginsAgain && !takesBack ? (
+                  <p>
+                    Nos trimestres em que as duas avaliações passam a somar outro valor, cada uma
+                    volta ao da escola, no lugar do que cada professor escolheu.
                   </p>
                 ) : null}
                 {regrades ? (

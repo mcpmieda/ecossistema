@@ -25,7 +25,7 @@ export const teachersPanelChangeSchemaV1 = z.discriminatedUnion('operation', [
   op('open', { open: z.boolean() }),
   op('access', { oid: z.guid(), access: z.boolean() }),
   op('link', { code: z.string().regex(/^[1-9]\d{0,11}$/u), oid: z.guid().nullable() }),
-  op('room', { classId, room: z.number().int().min(1).max(8).nullable() }),
+  op('room', { classId, room: z.number().int().min(1).max(8) }),
   op('source', { source: z.enum(['portal', 'planilhas']) }),
   op('term', { term: period, closesOn: day.nullable() }),
   op('release', { classId, subject, term: period, until: day }),

@@ -328,7 +328,7 @@ async function moveRoomV1(
     {
       ...{ classId: Number(classId), kind: 'sala' },
       before: was?.sala == null ? null : { sala: Number(was.sala) },
-      after: room === null ? null : { sala: room },
+      after: { sala: room },
     },
   ]);
 }

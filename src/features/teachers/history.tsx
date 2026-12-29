@@ -53,15 +53,19 @@ export function MarkHistory() {
     },
     [panel.year, classId, subject],
   );
-  useEffect(() => void ask([]), [ask]);
+  useEffect(() => {
+    setFound(null);
+    void ask([]);
+  }, [ask]);
   const classes = [...panel.classes].sort(byCode);
-  const subjects = [
-    ...new Set(
-      classes
-        .filter(({ id }) => classId === ALL || id === classId)
-        .flatMap(({ offers }) => offers.map((offer) => offer.subject)),
-    ),
-  ].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+  const subjectsOf = (group: string) =>
+    [
+      ...new Set(
+        classes
+          .filter(({ id }) => group === ALL || id === group)
+          .flatMap(({ offers }) => offers.map((offer) => offer.subject)),
+      ),
+    ].sort((a, b) => a.localeCompare(b, 'pt-BR'));
   return (
     <DeskCardV1 icon={History} title="Histórico das notas">
       <div className="tpanel-form">
@@ -73,11 +77,17 @@ export function MarkHistory() {
           ]}
           value={classId}
           empty="Todas"
-          onChange={setClassId}
+          onChange={(id) => {
+            setClassId(id);
+            if (!subjectsOf(id).includes(subject)) setSubject(ALL);
+          }}
         />
         <Pick
           label="Matéria"
-          items={[{ id: ALL, name: 'Todas' }, ...subjects.map((name) => ({ id: name, name }))]}
+          items={[
+            { id: ALL, name: 'Todas' },
+            ...subjectsOf(classId).map((name) => ({ id: name, name })),
+          ]}
           value={subject}
           empty="Todas"
           onChange={setSubject}

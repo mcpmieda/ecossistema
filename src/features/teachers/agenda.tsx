@@ -10,8 +10,9 @@ import {
   DeskV1,
 } from '../../shared/ui/desk-v1';
 import { DayFieldV1 } from '../../shared/ui/day-field-v1';
-import { shortDay, usePanel } from './panel-data';
-import { Line, nameOf, Toggle } from './parts';
+import type { BookingV1 } from '../../../shared/teachers/panel-v1';
+import { shortDay, today, usePanel } from './panel-data';
+import { Confirm, Line, nameOf, Toggle } from './parts';
 
 const weekday = (day: string) =>
   new Date(`${day}T12:00:00`).toLocaleDateString('pt-BR', { weekday: 'long' }).split('-')[0]!;
@@ -33,7 +34,7 @@ function Notices() {
         <DayFieldV1 className="tpanel-day" label="Mostrar até" value={until} onChange={setUntil} />
         <Button
           variant="primary"
-          isDisabled={!text.trim() || !until || busy}
+          isDisabled={!text.trim() || until < today() || busy}
           onPress={() => void send()}
         >
           Publicar
@@ -59,6 +60,8 @@ function Notices() {
 
 export function AgendaSection() {
   const { panel, busy, change } = usePanel();
+  const [asked, setAsked] = useState<BookingV1 | null>(null);
+  const thingOf = (item: BookingV1) => panel.resources.find(({ id }) => id === item.resource);
   const bookings = [...panel.bookings].sort(
     (a, b) => a.day.localeCompare(b.day) || a.shift.localeCompare(b.shift) || a.lesson - b.lesson,
   );
@@ -90,7 +93,7 @@ export function AgendaSection() {
             columns={['Dia', 'Aula', 'Reserva', 'Turma', 'Professor', 'Ação']}
           >
             {bookings.map((item) => {
-              const resource = panel.resources.find(({ id }) => id === item.resource);
+              const resource = thingOf(item);
               const Icon = resource?.kind === 'sala' ? Clapperboard : Projector;
               return (
                 <tr key={item.id} className="table__row desk-line">
@@ -116,7 +119,7 @@ export function AgendaSection() {
                       variant="ghost"
                       isDisabled={busy}
                       aria-label={`Cancelar ${resource?.name} de ${shortDay(item.day)}`}
-                      onPress={() => void change({ operation: 'unbook', id: item.id })}
+                      onPress={() => setAsked(item)}
                     >
                       Cancelar
                     </Button>
@@ -130,6 +133,17 @@ export function AgendaSection() {
         )}
       </DeskCardV1>
       <Notices />
+      {asked ? (
+        <Confirm
+          title={`Cancelar ${thingOf(asked)?.name}?`}
+          yes="Cancelar reserva"
+          onYes={() => void change({ operation: 'unbook', id: asked.id })}
+          onClose={() => setAsked(null)}
+        >
+          {nameOf(panel.teachers, asked.oid)} reservou para {weekday(asked.day)},{' '}
+          {shortDay(asked.day)}, e não recebe aviso do cancelamento.
+        </Confirm>
+      ) : null}
     </DeskV1>
   );
 }

@@ -77,6 +77,8 @@ export const initials = (name: string) => {
   return `${parts[0]?.[0] ?? ''}${parts.length > 1 ? parts.at(-1)![0] : ''}`;
 };
 export const shortDay = (day: string) => day.split('-').reverse().slice(0, 2).join('/');
+/** 'AAAA-MM-DD'. */
+export const today = () => new Date().toLocaleDateString('sv-SE');
 
 /** What each account teaches: every subject with its classes, by the names linked to it. */
 export function teachingOf(

@@ -1,5 +1,15 @@
 import type { ReactNode } from 'react';
-import { Avatar, Button, Input, Label, ListBox, Select, Switch, TextField } from '@heroui/react';
+import {
+  AlertDialog,
+  Avatar,
+  Button,
+  Input,
+  Label,
+  ListBox,
+  Select,
+  Switch,
+  TextField,
+} from '@heroui/react';
 import { X } from 'lucide-react';
 import type { TeacherV1 } from '../../../shared/teachers/panel-v1';
 import { teacherPhotoSrcV1 } from '../../../shared/teachers/portal-v1';
@@ -23,7 +33,7 @@ export function Pick<Id extends string>({
   value: Id | null;
   /** What it says while nothing is chosen. */
   empty: string;
-  tone?: 'danger' | 'warning';
+  tone?: 'warning';
   isDisabled?: boolean;
   onChange: (id: Id) => void;
 }>) {
@@ -95,26 +105,23 @@ export function Toggle({
 /** A number typed with a comma, as the school writes it. */
 export function NumberBox({
   label,
-  hidden = false,
   value,
-  isDisabled,
+  isWrong,
   onChange,
 }: Readonly<{
   label: string;
-  hidden?: boolean;
   value: string;
-  isDisabled?: boolean;
+  isWrong: boolean;
   onChange: (value: string) => void;
 }>) {
   return (
     <TextField
       className="tpanel-number"
-      aria-label={hidden ? label : undefined}
       value={value}
-      isDisabled={isDisabled}
+      isInvalid={isWrong}
       onChange={(text) => onChange(text.replace(/[^\d,]/gu, ''))}
     >
-      {hidden ? null : <Label>{label}</Label>}
+      <Label>{label}</Label>
       <Input inputMode="decimal" />
     </TextField>
   );
@@ -135,6 +142,50 @@ export function TeacherAvatar({ oid, name }: Readonly<{ oid: string; name: strin
 }
 export const nameOf = (teachers: readonly TeacherV1[], oid: string) =>
   firstNames(teachers.find((item) => item.oid === oid)?.name ?? '—');
+
+/** What a change takes with it, for who asked for it to say yes. */
+export function Confirm({
+  title,
+  yes,
+  onYes,
+  onClose,
+  children,
+}: Readonly<{
+  title: string;
+  yes: string;
+  onYes: () => void;
+  onClose: () => void;
+  children: ReactNode;
+}>) {
+  return (
+    <AlertDialog.Backdrop isOpen onOpenChange={(open) => open || onClose()}>
+      <AlertDialog.Container size="sm" placement="center">
+        <AlertDialog.Dialog>
+          <AlertDialog.Header>
+            <AlertDialog.Heading>{title}</AlertDialog.Heading>
+          </AlertDialog.Header>
+          <AlertDialog.Body>
+            <p>{children}</p>
+          </AlertDialog.Body>
+          <AlertDialog.Footer>
+            <Button variant="secondary" onPress={onClose}>
+              Voltar
+            </Button>
+            <Button
+              variant="danger"
+              onPress={() => {
+                onClose();
+                onYes();
+              }}
+            >
+              {yes}
+            </Button>
+          </AlertDialog.Footer>
+        </AlertDialog.Dialog>
+      </AlertDialog.Container>
+    </AlertDialog.Backdrop>
+  );
+}
 
 /** A line of a short list, with the button that takes it away. */
 export function Line({
