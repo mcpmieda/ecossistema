@@ -15,6 +15,7 @@ import type {
 } from '../../persistence/postgres/postgres-database-v1';
 import { SCHOOL_TODAY_SQL_V1 } from '../school-year-v1';
 import {
+  ACTIVITY_SLOTS_V1,
   everybodyOfV1,
   IN_CLASSROOM_SQL_V1,
   releasesV1,
@@ -135,8 +136,6 @@ const activityOf = (row: Row) => ({
   fim: textOrNullV1(row.fim),
 });
 const placeOf = ({ of }: ScopeV1) => ({ classId: of.classId, offerId: of.offerId });
-/** The activities have ten places in a trimester (`instrumento.slot`). */
-const ACTIVITY_SLOTS = [11, 12, 13, 14, 15, 16, 17, 18, 19, 20];
 /** Creates an activity of the teacher or changes one. Together they never go over what the
  * activities of the trimester are worth. */
 async function saveActivityV1(
@@ -181,7 +180,7 @@ async function saveActivityV1(
     );
   } else {
     const used = new Set(activities.map((row) => Number(row.slot)));
-    const slot = ACTIVITY_SLOTS.find((place) => !used.has(place));
+    const slot = ACTIVITY_SLOTS_V1.find((place) => !used.has(place));
     if (slot === undefined) return refuse('full');
     const { rows } = await tx.executeNative<{ id: number }>(
       `INSERT INTO gradebook.instrumento(oferta_id,trimestre,slot,descricao,maximo,inicio,fim)

@@ -21,6 +21,8 @@ export const yesV1 = (value: unknown) => value === true || value === 1;
 export const textOrNullV1 = (value: unknown) => (value === null ? null : String(value as string));
 export const shiftOfV1 = (turno: unknown): ShiftV1 => (String(turno).startsWith('M') ? 'M' : 'T');
 export const termOfV1 = (value: unknown) => Number(value) as TermIdV1;
+/** The activities have ten places in a trimester (`instrumento.slot`). */
+export const ACTIVITY_SLOTS_V1 = [11, 12, 13, 14, 15, 16, 17, 18, 19, 20];
 /** SQL: a student (`v`) who is in the classroom. */
 export const IN_CLASSROOM_SQL_V1 = '(v.situacao IS NULL OR v.situacao IN (1,2,7))';
 /** SQL: the subjects of an account in the year ($1 year, $2 account). */

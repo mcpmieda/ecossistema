@@ -24,7 +24,7 @@ A migration 0009 recusa INSERT/UPDATE de publicações legadas (`publication`) e
 
 **Rollback:** não desligar o modo nem publicar um runtime anterior que ignore decisões V2: isso poderia ignorar uma retirada recente. Preferir correção compatível mantendo a autoridade V2. Um retorno estrutural exige primeiro fechar o serviço e migrar explicitamente todas as decisões/revogações; restaurar uma versão antiga por si só não é seguro. As migrations não são removidas para reverter código.
 
-Schema privado, grants mínimos e ausência de acesso anon/authenticated permanecem. PORTAL_DB deve continuar sem cache de consultas; no-store continua nos dados HTTP. Não guardar snapshots de notas no navegador. A limpeza de hora em hora (`prune_publication_source_v1`) apaga, um ano por vez, as edições que ninguém mais alcança: de cada aluno ficam a mais nova e as que alguma liberação ainda mostra.
+Schema privado, grants mínimos e ausência de acesso anon/authenticated permanecem. PORTAL_DB deve continuar sem cache de consultas; no-store continua nos dados HTTP. Não guardar snapshots de notas no navegador. A limpeza de hora em hora (`prune_publication_source_v1`) apaga, um ano por vez, as edições que ninguém mais alcança: de cada aluno ficam a mais nova, as que alguma liberação ainda mostra e a da última aprovação automática dele, seja de que turma for (o aluno pode voltar para ela). Uma edição que acabou de ser substituída espera 10 minutos: quem libera a mais nova a lê um instante antes, sem trava.
 
 ## Validação e limites
 

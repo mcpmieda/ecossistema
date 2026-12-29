@@ -38,7 +38,10 @@ anterior. Um só tipo, `YearPointsV1` (`shared/gradebook-contracts/settings/year
   (`invalid-request`), o ano cujas notas vêm de planilha (`notas_no_site = false`) e a mudança que deixe nota,
   atividade ou recuperação lançada acima do novo valor (`conflict`, com `term`). As avaliações de todas as
   disciplinas do ano acompanham, e a revisão é uma `academic-policy`. As atividades prontas
-  (`gradebook.atividade_padrao`) não entram no cálculo e não a registram.
+  (`gradebook.atividade_padrao`) não entram no cálculo e não a registram. Nas disciplinas que já existem, só
+  segue a lista nova a atividade em que o professor não mexeu, sem data e sem nota. Ela é reconhecida pelo nome,
+  e não pelo lugar na lista: mudar a ordem ou tirar uma do meio não troca a nota de atividade, e outro nome é
+  outra atividade.
 - **Quem define as duas avaliações** (`avaliacoes_da_escola`, `assessmentsBySchool`; pedido do responsável de
   29/12/2026): a escola, para todas as turmas, como todo ano começa; ou cada professor, em cada turma e trimestre,
   sempre somando o quantitativo (operação `assessments` do portal do professor). O valor em vigor é sempre o de

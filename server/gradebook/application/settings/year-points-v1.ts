@@ -9,9 +9,11 @@ import {
   type ReadyActivityV1,
   type YearPointsV1,
 } from '../../../../shared/gradebook-contracts/settings/year-points-v1';
+import { normalizeStudentNameV1 } from '../../../../shared/student-identity/reconciliation-normalization-v1';
 import { recordResetWriteV1 } from '../../../student-portal/integration/year-reset/writer-v1';
 import type { GradebookPostgresTransactionV1 } from '../../persistence/postgres/postgres-database-v1';
 import { SCHOOL_TODAY_SQL_V1 } from '../school-year-v1';
+import { ACTIVITY_SLOTS_V1 } from '../teachers/agenda-v1';
 import { recordClassChangesV1, type ActorV1 } from '../teachers/class-changes-v1';
 
 /** SQL: the points of a school year (`gradebook.ano_letivo y`), read back by `yearPointsOfV1`. */
@@ -68,6 +70,20 @@ type ActivitiesPlanV1 = {
   changed: { from: HeldActivityV1; to: ActivityFactV1 }[];
   born: ActivityFactV1[];
 };
+const totalOf = (list: readonly Pick<ActivityFactV1, 'valor'>[]) =>
+  list.reduce((sum, { valor }) => sum + (valor ?? 0), 0);
+const nameOf = ({ nome }: Pick<ActivityFactV1, 'nome'>) => normalizeStudentNameV1(nome ?? '');
+/** Takes out of the list the one that is this activity, if it is there: of the same name, whatever its
+ * place, accents or capitals, and rather the one worth as much. */
+function takeSameV1<Item extends ActivityFactV1>(
+  list: Item[],
+  activity: ActivityFactV1,
+): Item | undefined {
+  const same = list.filter((item) => nameOf(item) === nameOf(activity));
+  const found = same.find(({ valor }) => valor === activity.valor) ?? same[0];
+  if (found) list.splice(list.indexOf(found), 1);
+  return found;
+}
 /** The plan of one subject in one trimester, from the activities it has (`rows`) and the ones the school
  * left ready there `before` and `after`. */
 function planTermV1(
@@ -76,35 +92,47 @@ function planTermV1(
   after: readonly ActivityFactV1[],
   { worth, isOpen }: { worth: number; isOpen: boolean },
 ): ActivitiesPlanV1 & { isAbove: boolean } {
-  const gone: HeldActivityV1[] = [];
-  const changed: ActivitiesPlanV1['changed'] = [];
-  /** What the activities are worth together with the least and with all of what changes. */
-  let [least, all] = [0, 0];
-  for (const row of rows) {
-    const to = row.livre === 1 ? after.find(({ slot }) => slot === row.slot) : row;
-    if (!to) {
-      gone.push(row);
-      continue;
-    }
-    if (to.nome !== row.nome || to.valor !== row.valor) changed.push({ from: row, to });
-    least += Math.min(row.valor ?? 0, to.valor ?? 0);
-    all += to.valor ?? 0;
+  const gone = rows.filter(({ livre }) => livre === 1);
+  const teachers = rows.filter(({ livre }) => livre !== 1);
+  const [known, held] = [[...before], [...teachers]];
+  const next: { from?: HeldActivityV1; to: ActivityFactV1 }[] = [];
+  for (const to of after) {
+    const wasReady = takeSameV1(known, to);
+    const from = takeSameV1(gone, to);
+    if (from) next.push({ from, to });
+    // The teacher has it as theirs, or took it away.
+    else if (!takeSameV1(held, to) && !wasReady && isOpen) next.push({ to });
   }
-  const taken = new Set([...before, ...rows].map(({ slot }) => slot));
-  const born = isOpen ? after.filter(({ slot }) => !taken.has(slot)) : [];
-  const fits = all + born.reduce((sum, { valor }) => sum + (valor ?? 0), 0) <= worth;
+  const theirs = totalOf(teachers);
+  const fits = theirs + totalOf(next.map(({ to }) => to)) <= worth;
+  /** Without room for all of them nothing gets more, and nothing comes in. */
+  const least = next.flatMap(({ from, to }) =>
+    from ? [{ from, to: { ...to, valor: Math.min(from.valor ?? 0, to.valor ?? 0) || null } }] : [],
+  );
+  const places = ACTIVITY_SLOTS_V1.filter((slot) => !teachers.some((row) => row.slot === slot));
+  // They only move when the school's list is another, as it always is with one that is new.
+  const moves = !same(before.map(nameOf), after.map(nameOf));
+  const placed = (fits ? next : least)
+    .slice(0, places.length)
+    .map(({ from, to }, at) => ({ from, to: { ...to, slot: moves ? places[at]! : from!.slot } }));
   return {
-    isAbove: least > worth,
+    isAbove: theirs + totalOf(least.map(({ to }) => to)) > worth,
     gone,
-    changed: changed.filter(({ from, to }) => fits || (to.valor ?? 0) <= (from.valor ?? 0)),
-    born: fits ? born : [],
+    changed: placed.flatMap(({ from, to }) =>
+      from && (from.slot !== to.slot || from.nome !== to.nome || from.valor !== to.valor)
+        ? [{ from, to }]
+        : [],
+    ),
+    born: placed.flatMap(({ from, to }) => (from ? [] : [to])),
   };
 }
 /**
  * How the subjects that already exist get the activities the school leaves ready, in the trimesters
  * that still take grades. Only one the teacher never touched, without a day or a grade, goes away or
- * becomes the new one; one that is new comes in where its place is free. What the teacher made, changed
- * or took away stays as it is, and where that leaves no room for more points there is nothing more.
+ * follows the school's in its worth and its place; one that is new comes in where there is a free place.
+ * One is known by its name: under another it is another activity, and a grade typed for the first is
+ * never of the second. What the teacher made, changed or took away stays as it is, and where that leaves
+ * no room for more points there is nothing more.
  * `above` is the first trimester where the activities of some subject would be over what it gives them.
  */
 async function planActivitiesV1(
@@ -123,7 +151,8 @@ async function planActivitiesV1(
       (i.inicio IS NULL AND NOT EXISTS(SELECT 1 FROM gradebook.nota n WHERE n.instrumento_id=i.id)
         AND NOT EXISTS(SELECT 1 FROM gradebook.prazo_lancamento p WHERE p.ano=$1 AND p.trimestre BETWEEN i.trimestre AND 3
           AND p.fecha_em<${SCHOOL_TODAY_SQL_V1}))::int AS livre
-    FROM gradebook.oferta o JOIN gradebook.instrumento i ON i.oferta_id=o.id AND i.slot>10 WHERE o.ano=$1`,
+    FROM gradebook.oferta o JOIN gradebook.instrumento i ON i.oferta_id=o.id AND i.slot>10 WHERE o.ano=$1
+    ORDER BY i.slot`,
     [year],
   );
   const closed = await db.query<{ last: number | null }>(
@@ -177,13 +206,17 @@ async function writeActivitiesV1(
   actor: ActorV1,
 ): Promise<boolean> {
   if (gone.length + changed.length + born.length === 0) return false;
+  // All of them leave before any takes another's place. The ones that stay come back as the same activity
+  // (`id`): a page open since before goes on typing in it.
+  const stay = changed.map(({ from, to }) => ({ ...to, id: from.id }));
   await db.executeNative(
     `DELETE FROM gradebook.instrumento i USING ${ACTIVITY_LIST_SQL_V1} WHERE i.id=x.id`,
-    [JSON.stringify(gone)],
+    [JSON.stringify([...gone, ...stay])],
   );
   await db.executeNative(
-    `UPDATE gradebook.instrumento i SET descricao=x.nome,maximo=x.valor FROM ${ACTIVITY_LIST_SQL_V1} WHERE i.id=x.id`,
-    [JSON.stringify(changed.map(({ from, to }) => ({ ...to, id: from.id })))],
+    `INSERT INTO gradebook.instrumento(id,oferta_id,trimestre,slot,descricao,maximo)
+    SELECT x.id,x.oferta,x.trimestre,x.slot,x.nome,x.valor FROM ${ACTIVITY_LIST_SQL_V1}`,
+    [JSON.stringify(stay)],
   );
   const { rows } = await db.executeNative<{ id: number; oferta: number; place: string }>(
     `INSERT INTO gradebook.instrumento(oferta_id,trimestre,slot,descricao,maximo)
@@ -208,7 +241,9 @@ async function writeActivitiesV1(
   };
   await recordClassChangesV1(db, actor, [
     ...gone.map((from) => recorded(from, null)),
-    ...changed.map(({ from, to }) => recorded(from, to)),
+    ...changed
+      .filter(({ from, to }) => from.nome !== to.nome || from.valor !== to.valor)
+      .map(({ from, to }) => recorded(from, to)),
     ...born.map((to) => recorded(null, to)),
   ]);
   return true;

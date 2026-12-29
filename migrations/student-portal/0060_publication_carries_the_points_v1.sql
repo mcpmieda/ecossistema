@@ -15,11 +15,14 @@
 -- - A grade typed in the site prepares the edition of its student alone, not of the 30 of the class, under
 --   the year's lock, and so does the approval of whoever follows the newest (`pin_...`, of the students
 --   prepared). Workbooks go on by class.
--- - `prune_publication_source_v1` keeps, of each student, only the editions some target shows and the
---   newest, not all since the oldest of them: one edition is born for each grade typed. It also lets go of
---   the revision events of more than 90 days.
+-- - Before the policy of the approval changes, the students not prepared since theirs go to the newest too:
+--   nothing newer of theirs exists, so their families see the same, and none of them reads as published
+--   apart from the class (`pin_publication_after_policy_v2`).
+-- - `prune_publication_source_v1` keeps, of each student, only the editions some target or approval shows
+--   and the newest, not all since the oldest of them: one edition is born for each grade typed. It also
+--   lets go of the revision events of more than 90 days.
 -- Same owner, grants and signatures as in 0055, but for the students of `pin_...`. Current bodies of
--- publication_source_rows_v3, pin_..., capture_publication_source_v2 and prune_...: these.
+-- publication_source_rows_v3, both pin_..., capture_publication_source_v2 and prune_...: these.
 -- The format changed, so the capture of each year runs full at once (0046); in 2026, with the same
 -- editions, it writes none. After gradebook-simplified 0038, which has the columns, and BEFORE the
 -- deploy: the code before it reads the same columns and editions.
@@ -153,6 +156,22 @@ BEGIN
 END;
 $fn$;
 REVOKE ALL ON FUNCTION student_portal.pin_publication_auto_approval_v2(smallint,integer[]) FROM PUBLIC;
+CREATE OR REPLACE FUNCTION student_portal.pin_publication_after_policy_v2()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $fn$
+DECLARE v_year smallint := COALESCE(NEW.academic_year,OLD.academic_year);
+BEGIN
+  IF COALESCE(NEW.field_key,OLD.field_key)='autoUpdate' THEN
+    UPDATE student_portal.publication_auto_approval_v2 pin SET revision=h.revision
+    FROM student_portal.publication_source_head_v2 h
+    WHERE h.academic_year=v_year AND pin.academic_year=v_year AND pin.generation=h.generation
+      AND pin.revision<h.revision
+      AND NOT EXISTS (SELECT 1 FROM student_portal.publication_source_v2 s WHERE s.academic_year=v_year
+        AND s.student_id=pin.student_id AND s.generation=pin.generation AND s.revision>pin.revision);
+    PERFORM student_portal.pin_publication_auto_approval_v2(v_year);
+  END IF;
+  RETURN NULL;
+END;
+$fn$;
 
 CREATE OR REPLACE FUNCTION student_portal.capture_publication_source_v2(p_year smallint)
 RETURNS void
@@ -282,30 +301,29 @@ BEGIN
     WHERE r.academic_year=v_year AND r.target_revision IS NOT NULL
       AND split_part(r.target_revision,':',1)=h.generation::text
     UNION
+    -- A family sees the later of a target and of its approval (scoped-source-v2.ts): one or the other,
+    -- whatever the class of each, for the student may go back to it.
+    SELECT pin.student_id, pin.revision FROM student_portal.publication_auto_approval_v2 pin, h
+    WHERE pin.academic_year=v_year AND pin.generation=h.generation
+    UNION
     SELECT st.student_id, h.revision FROM students st, h
-  ), caps AS (
-    -- The edition of a target is shown only in its own class, and the pin applies only in the pin's
-    -- class: an edition of another class stays reachable when the student goes back there.
-    SELECT t.student_id, CASE WHEN e.class_id<>pin.class_id THEN t.revision
-      ELSE GREATEST(t.revision, COALESCE(pin.revision,0)) END AS cap
+  ), kept AS MATERIALIZED (
+    -- Each shows the newest edition up to it: the ones between two of them, none does.
+    SELECT DISTINCT t.student_id, e.revision
     FROM targets t CROSS JOIN h
-    LEFT JOIN student_portal.publication_auto_approval_v2 pin ON pin.academic_year=v_year
-      AND pin.student_id=t.student_id AND pin.generation=h.generation
-    LEFT JOIN LATERAL (SELECT s.class_id FROM student_portal.publication_source_v2 s
+    JOIN LATERAL (SELECT s.revision FROM student_portal.publication_source_v2 s
       WHERE s.academic_year=v_year AND s.student_id=t.student_id AND s.generation=h.generation
         AND s.revision<=t.revision ORDER BY s.revision DESC LIMIT 1) e ON true
-  ), kept AS MATERIALIZED (
-    -- What a target shows is the newest edition up to its cap: the ones between two of them, none does.
-    SELECT DISTINCT c.student_id, e.revision
-    FROM caps c CROSS JOIN h
-    JOIN LATERAL (SELECT s.revision FROM student_portal.publication_source_v2 s
-      WHERE s.academic_year=v_year AND s.student_id=c.student_id AND s.generation=h.generation
-        AND s.revision<=c.cap ORDER BY s.revision DESC LIMIT 1) e ON true
   ), unreachable AS (
     SELECT s.student_id, s.generation, s.revision
     FROM student_portal.publication_source_v2 s, h
     WHERE s.academic_year=v_year AND s.generation=h.generation
       AND NOT EXISTS (SELECT 1 FROM kept k WHERE k.student_id=s.student_id AND k.revision=s.revision)
+      -- Who releases the newest edition reads it a moment before, without a lock: the one another took the
+      -- place of only now may still become a target.
+      AND EXISTS (SELECT 1 FROM student_portal.publication_source_v2 next WHERE next.academic_year=v_year
+        AND next.student_id=s.student_id AND next.generation=s.generation AND next.revision>s.revision
+        AND next.prepared_at<now()-interval '10 minutes')
     UNION
     -- A student who left the year's Banco has no class left to see an edition: all of them go.
     SELECT s.student_id, s.generation, s.revision

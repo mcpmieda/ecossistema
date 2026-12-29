@@ -184,27 +184,65 @@ describe('the points of a school year', () => {
     await school.exec('DELETE FROM gradebook.instrumento WHERE oferta_id=2027 AND slot>10');
   });
 
-  it('changes a ready activity where it is, and does not bring back what a teacher took away', async () => {
-    const ready = (name: string, maximumMilli: number) => [
-      { term: 1, position: 1, name, maximumMilli },
-      { term: 1, position: 2, name: 'JORNAL', maximumMilli: 2_000 },
-    ];
+  const listed = (...list: [name: string, maximumMilli: number][]) =>
+    list.map(([name, maximumMilli], at) => ({ term: 1, position: at + 1, name, maximumMilli }));
+  it('changes what a ready activity is worth, and does not bring back what a teacher took away', async () => {
     await save(POINTS_V1, []);
     await school.exec('DELETE FROM gradebook.turma_mudanca');
-    await save(POINTS_V1, ready('CADERNO', 5_000));
+    await save(POINTS_V1, listed(['CADERNO', 5_000], ['JORNAL', 2_000]));
     await school.exec(
       'DELETE FROM gradebook.instrumento WHERE oferta_id=2027 AND trimestre=1 AND slot=12',
     );
-    await save(POINTS_V1, ready('CADERNOS', 6_000));
-    expect(await made()).toEqual(['1.11 CADERNOS 6000']);
+    await save(POINTS_V1, listed(['CADERNO', 6_000], ['JORNAL', 2_000]));
+    expect(await made()).toEqual(['1.11 CADERNO 6000']);
     // Each class has it in its history, and who did it.
     const kept = (nome: string, valor: number) =>
       `{"fim": null, "nome": "${nome}", "valor": ${valor}, "inicio": null}`;
     expect(await inHistory('atividade')).toEqual([
       `1: - > ${kept('CADERNO', 5000)} Secretaria Inventada`,
       `1: - > ${kept('JORNAL', 2000)} Secretaria Inventada`,
-      `1: ${kept('CADERNO', 5000)} > ${kept('CADERNOS', 6000)} Secretaria Inventada`,
+      `1: ${kept('CADERNO', 5000)} > ${kept('CADERNO', 6000)} Secretaria Inventada`,
     ]);
+    await save(POINTS_V1, []);
+  });
+
+  it('knows a ready activity by its name, whatever its place in the list', async () => {
+    const idOf = async (name: string) =>
+      (
+        await school.query<{ id: number }>(
+          'SELECT id FROM gradebook.instrumento WHERE oferta_id=2027 AND trimestre=1 AND descricao=$1',
+          [name],
+        )
+      ).rows[0]!.id;
+    const [caderno, trabalho, comportamento] = ['CADERNO', 'TRABALHO', 'COMPORTAMENTO'];
+    await save(POINTS_V1, listed([caderno, 5_000], [trabalho, 5_000], [comportamento, 5_000]));
+    const [work, conduct] = [await idOf(trabalho), await idOf(comportamento)];
+    // With the first one out, the others go up a place and are still the same ones: a page open since
+    // before types in the activity it shows.
+    await save(POINTS_V1, listed([trabalho, 5_000], [comportamento, 5_000]));
+    expect(await made()).toEqual(['1.11 TRABALHO 5000', '1.12 COMPORTAMENTO 5000']);
+    expect([await idOf(trabalho), await idOf(comportamento)]).toEqual([work, conduct]);
+    // In another order, and spelled otherwise.
+    await save(POINTS_V1, listed([comportamento, 5_000], ['Trabalho', 5_000]));
+    expect(await made()).toEqual(['1.11 COMPORTAMENTO 5000', '1.12 Trabalho 5000']);
+    expect([await idOf('Trabalho'), await idOf(comportamento)]).toEqual([work, conduct]);
+    // Under another name it is another one.
+    await save(POINTS_V1, listed([comportamento, 5_000], ['SEMINÁRIO', 5_000]));
+    expect(await made()).toEqual(['1.11 COMPORTAMENTO 5000', '1.12 SEMINÁRIO 5000']);
+    expect(await idOf('SEMINÁRIO')).not.toBe(work);
+    // Where it already has a grade it stays, and the class has the school's others all the same.
+    await school.query(
+      'INSERT INTO gradebook.nota(instrumento_id,aluno_id,valor) VALUES ($1,20270001,3000)',
+      [conduct],
+    );
+    await save(POINTS_V1, listed(['SEMINÁRIO', 5_000], [caderno, 5_000]));
+    expect(await made()).toEqual([
+      '1.11 COMPORTAMENTO 5000',
+      '1.12 SEMINÁRIO 5000',
+      '1.13 CADERNO 5000',
+    ]);
+    await school.exec(`DELETE FROM gradebook.nota;
+      DELETE FROM gradebook.instrumento WHERE oferta_id=2027 AND slot>10`);
     await save(POINTS_V1, []);
   });
 

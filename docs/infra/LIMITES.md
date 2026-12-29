@@ -24,6 +24,8 @@ Quem grava nota espera a vez: uma gravação por vez em cada ano letivo, para o 
 
 Com 20 professores digitando ao mesmo tempo no fim do trimestre, são de 4 a 7 gravações por segundo. Antes, a fila só cresceria. A turma inteira ainda é refeita quando precisa: na primeira nota de uma matéria no 3º trimestre (o regimento passa a valer), na troca de turma e quando uma atividade muda.
 
+O pior caso é criar uma atividade em muitas turmas de uma vez: com 14 turmas, são 448 páginas refeitas numa gravação só, perto de 6 segundos em que as outras esperam. Uma nota que espere mais de 5 segundos mostra o X, fica guardada e vai sozinha em seguida. Acontece poucas vezes por trimestre; se incomodar, o caminho é gravar uma turma por vez.
+
 ## Cloudflare (Workers pago, US$ 5 por mês)
 
 | Limite | Incluído | Nosso uso | Folga |

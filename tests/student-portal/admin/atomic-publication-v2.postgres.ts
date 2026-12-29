@@ -171,8 +171,15 @@ const editions = async () =>
   Number(
     (await owner.unsafe('SELECT count(*) AS n FROM student_portal.publication_source_v2'))[0]!.n,
   );
-const prune = async () =>
-  Number((await portal.unsafe('SELECT student_portal.prune_publication_source_v1() AS n'))[0]!.n);
+/** The hourly pruning, an hour after the last edition: one just taken the place of stays a while. */
+const prune = async () => {
+  await owner.unsafe(
+    "UPDATE student_portal.publication_source_v2 SET prepared_at=prepared_at-interval '1 hour'",
+  );
+  return Number(
+    (await portal.unsafe('SELECT student_portal.prune_publication_source_v1() AS n'))[0]!.n,
+  );
+};
 const count = async (table: string) =>
   Number((await owner.unsafe('SELECT count(*) AS n FROM student_portal.' + table))[0]!.n);
 

@@ -1,9 +1,11 @@
 // @vitest-environment node
 import { PGlite } from '@electric-sql/pglite';
 import { afterAll, beforeAll, expect, it } from 'vitest';
+import { readScopedSourcesV2 } from '../../../server/student-portal/publication/scoped-source-v2';
 import {
   applyMigrationV1,
   installSchoolSchemaV1,
+  roleSqlV1,
   schoolMigrationsV1,
 } from '../../support/school-database-v1';
 
@@ -176,4 +178,79 @@ it('goes on agreeing with the payloads as links and policies change', async () =
   );
   await agree();
   expect((await approved()).map((row) => row.student_id)).not.toContain(S.b1);
+});
+
+/** What the family of a student sees of the 1º trimestre: the edition the reader chooses, in its class. */
+async function shown(studentId: number, classId: number) {
+  const rows = await readScopedSourcesV2(roleSqlV1(pg, 'student_portal_app'), {
+    academicYear: 2026,
+    accountId: account(9),
+    studentId,
+    classId,
+  });
+  const row = rows.find(({ period }) => period === 'T1')!;
+  return row.edition_class_id === classId ? String(row.edition_revision) : null;
+}
+const pins = async () =>
+  (
+    await pg.query<{
+      student_id: number;
+      behind: boolean;
+    }>(`SELECT p.student_id,p.revision<h.revision AS behind
+    FROM student_portal.publication_auto_approval_v2 p JOIN student_portal.publication_source_head_v2 h
+      ON h.academic_year=p.academic_year AND h.generation=p.generation ORDER BY 1`)
+  ).rows;
+
+it('leaves nobody behind the others when the approval is turned off', async () => {
+  // A grade moves only the approval of its class: everybody else's is still of an older revision.
+  await write(`UPDATE gradebook.fechamento SET am1_fonte=6500 WHERE aluno_id=${S.a1}`, 'marks', [
+    S.a1,
+  ]);
+  expect((await pins()).some(({ behind }) => behind)).toBe(true);
+  for (const scope of ['school:2026', 'shift:2026:VESPERTINO', `class:2026:${C}`])
+    await autoUpdate(scope, false);
+  // But for b1, whose newest edition is of nobody's class.
+  const behind = async () =>
+    (await pins()).filter((row) => row.behind).map(({ student_id }) => student_id);
+  expect(await behind()).toEqual([S.b1]);
+  // One with a newer edition, which is not approved, stays where it was turned off.
+  await write(`UPDATE gradebook.fechamento SET am1_fonte=6000 WHERE aluno_id=${S.a1}`, 'marks', [
+    S.a1,
+  ]);
+  await autoUpdate(`class:2026:${B}`, null);
+  expect(await behind()).toEqual([S.a1, S.b1]);
+});
+
+it('keeps what a family sees when the student changed class after the release', async () => {
+  const release = async () =>
+    pg.exec(`INSERT INTO student_portal.publication_release_v2(scope_key,scope_kind,academic_year,period,target_revision,version,released_at)
+      SELECT 'school:2026','school',2026,'T1',generation||':'||revision,1,now() FROM student_portal.publication_source_head_v2`);
+  await autoUpdate('school:2026', true);
+  await autoUpdate(`class:2026:${B}`, true);
+  await release();
+  await write(
+    `UPDATE gradebook.vinculo SET situacao=6,turma_relacionada_id=${B} WHERE aluno_id=${S.a2};
+    INSERT INTO gradebook.vinculo(ano,turma_id,numero,aluno_id) VALUES (2026,${B},9,${S.a2});
+    INSERT INTO gradebook.fechamento(oferta_id,aluno_id,am1_fonte) VALUES (752002,${S.a2},8000);`,
+    'relation',
+    [S.a2],
+  );
+  await autoUpdate('shift:2026:VESPERTINO', null);
+  await autoUpdate('school:2026', false);
+  await autoUpdate(`class:2026:${B}`, false);
+  const before = await shown(S.a2, B);
+  expect(before).not.toBeNull();
+  // A grade typed later is not approved, and the hourly pruning runs over the three editions.
+  await write(`UPDATE gradebook.fechamento SET am1_fonte=9000 WHERE aluno_id=${S.a2}`, 'marks', [
+    S.a2,
+  ]);
+  expect(await shown(S.a2, B)).toBe(before);
+  await pg.exec(
+    "UPDATE student_portal.publication_source_v2 SET prepared_at=prepared_at-interval '1 hour'",
+  );
+  const { rows } = await pg.query<{ removed: number }>(
+    'SELECT student_portal.prune_publication_source_v1() AS removed',
+  );
+  expect(rows[0]!.removed).toBeGreaterThan(0);
+  expect(await shown(S.a2, B)).toBe(before);
 });

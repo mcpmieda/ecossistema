@@ -87,7 +87,14 @@ async function editions(studentId: number) {
   ).rows[0]!.n;
 }
 
-const prune = async () =>
+/** The hourly pruning, an hour after the last edition: one just taken the place of stays a while. */
+const prune = async () => {
+  await pg.exec(
+    "UPDATE student_portal.publication_source_v2 SET prepared_at=prepared_at-interval '1 hour'",
+  );
+  return pruneNow();
+};
+const pruneNow = async () =>
   (
     await pg.query<{ removed: number }>(
       'SELECT student_portal.prune_publication_source_v1() AS removed',
@@ -264,6 +271,9 @@ it('prepares and prunes each school year on its own, one year at a time', async 
   expect(await latest(751027)).toMatchObject({ points: POINTS_V1 });
   expect(await latest(751001)).not.toHaveProperty('points');
   const [before, next] = [await editions(751001), await editions(751027)];
+  // Who releases an edition read it a moment before: the last ones wait for the next hour.
+  while (await pruneNow());
+  expect(await editions(751027)).toBe(next);
   expect(await prune()).toBeGreaterThan(0);
   expect(await editions(751001)).toBeLessThan(before);
   expect(await editions(751027)).toBe(next);
