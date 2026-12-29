@@ -56,11 +56,11 @@ async function must(tx: TxV1, sql: string, parameters: (string | number | null)[
   if (changes === 0) throw new TeachersPanelRefusalV1(409);
 }
 
-type YearV1 = { fromPortal: boolean; locked: boolean };
+type YearV1 = { fromPortal: boolean; locked: boolean; bySchool: boolean };
 async function yearV1(tx: TxV1, year: number): Promise<YearV1> {
   const [row] = await all(
     tx,
-    `SELECT y.notas_no_site::int AS from_portal,(EXISTS(SELECT 1 FROM gradebook.importacao m WHERE m.ano=y.ano AND m.tipo=2)
+    `SELECT y.notas_no_site::int AS from_portal,y.avaliacoes_da_escola::int AS by_school,(EXISTS(SELECT 1 FROM gradebook.importacao m WHERE m.ano=y.ano AND m.tipo=2)
       OR EXISTS(SELECT 1 FROM gradebook.oferta o JOIN gradebook.instrumento i ON i.oferta_id=o.id
         JOIN gradebook.nota n ON n.instrumento_id=i.id WHERE o.ano=y.ano))::int AS locked
     FROM gradebook.ano_letivo y WHERE y.ano=$1`,
@@ -69,7 +69,11 @@ async function yearV1(tx: TxV1, year: number): Promise<YearV1> {
   if (!row) throw new TeachersPanelRefusalV1(404);
   // The years of before the Smecel list never had their grades in the portal.
   const report = isReportYearV1(year);
-  return { fromPortal: report && yesV1(row.from_portal), locked: !report || yesV1(row.locked) };
+  return {
+    fromPortal: report && yesV1(row.from_portal),
+    locked: !report || yesV1(row.locked),
+    bySchool: yesV1(row.by_school),
+  };
 }
 
 /** Who teaches what: as the Smecel has it or, in a year of workbooks, as they had it. */
@@ -121,7 +125,7 @@ async function teachingV1(tx: TxV1, year: number, fromPortal: boolean) {
 }
 
 async function readPanelV1(tx: TxV1, year: number): Promise<TeachersPanelV1> {
-  const { fromPortal, locked } = await yearV1(tx, year);
+  const { fromPortal, locked, bySchool } = await yearV1(tx, year);
   const { offers, smecel } = await teachingV1(tx, year, fromPortal);
   const [settings] = await all(
     tx,
@@ -195,6 +199,7 @@ async function readPanelV1(tx: TxV1, year: number): Promise<TeachersPanelV1> {
         second: (Number(row.total) - Number(row.activities) - Number(row.first)) / 1000,
       };
     }),
+    assessmentsBySchool: bySchool,
     missing: missing.map((row) => ({
       classId: String(row.turma_id),
       subject: String(row.subject),

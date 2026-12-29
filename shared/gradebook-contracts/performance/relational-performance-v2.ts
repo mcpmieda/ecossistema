@@ -154,6 +154,8 @@ const cell = z
       'no-show',
       'repeat-failure',
     ]),
+    /** `not-classified` with a value: a trimester, or the year, still under way in the teachers'
+     * portal. It is the total so far, which no minimum judges. */
     level: z.enum(['at-or-above', 'below', 'not-classified']),
     sourceReferenceMilli: milli.nullable(),
     sourceComparison: comparison,
@@ -189,7 +191,7 @@ const cell = z
       ctx.addIssue({ code: 'custom', message: 'pending recoveries only on N/C' });
     if (value.recovered && value.recoveryApplicable !== true)
       ctx.addIssue({ code: 'custom', message: 'total after a recovery not taken' });
-    if (classified === (value.level === 'not-classified'))
+    if (!classified && value.level !== 'not-classified')
       ctx.addIssue({ code: 'custom', message: 'cell classification mismatch' });
     if (value.state === 'repeat-failure' && value.level !== 'below')
       ctx.addIssue({ code: 'custom', message: 'repeat failure must be below' });
@@ -200,6 +202,12 @@ const cell = z
       ctx.addIssue({ code: 'custom', message: 'unavailable comparison' });
   });
 export type PerformanceCellV2 = z.infer<typeof cell>;
+/** Whether a cell has a result that enters the indicators: a total still under way is none yet. */
+export const performanceCellCountsV2 = ({
+  state,
+  level,
+}: Pick<PerformanceCellV2, 'state' | 'level'>): boolean =>
+  performanceResultCountsV2(state) && level !== 'not-classified';
 const annual = z
   .object({
     state: z.enum(['no-result', 'in-progress', 'recovery', 'final', 'council-eligible']),

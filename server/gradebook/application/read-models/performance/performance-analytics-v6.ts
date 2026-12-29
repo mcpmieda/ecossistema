@@ -1,4 +1,5 @@
 import {
+  performanceCellCountsV2,
   performanceResultCountsV2,
   type PerformanceMatrixV2,
   type PerformancePeriodV2,
@@ -88,11 +89,12 @@ type Pair = {
   direction: -1 | 0 | 1 | null;
 };
 function dimensions(reading: AnalysisReadingV3): Cell['quantitative'] {
+  const complete = performanceResultCountsV2(reading.state) && reading.bucket !== 'incomplete';
   return {
     valueMilli: reading.valueMilli,
     maximumMilli: reading.maximumMilli,
-    percent: performanceResultCountsV2(reading.state) ? reading.percent : null,
-    complete: performanceResultCountsV2(reading.state),
+    percent: complete ? reading.percent : null,
+    complete,
   };
 }
 function recoveryState(
@@ -238,11 +240,9 @@ function summarize(
   studentIds: readonly number[],
 ): PerformanceAnalyticsSummaryV6 {
   const selectedTerms = period === 'annual' ? TERMS : [period];
-  const results = pairs.filter((pair) => performanceResultCountsV2(pair.cell.result.state));
-  const below = pairs.filter(
-    (pair) =>
-      performanceResultCountsV2(pair.cell.result.state) && pair.cell.result.level === 'below',
-  );
+  const results = pairs.filter((pair) => performanceCellCountsV2(pair.cell.result));
+  const below = results.filter((pair) => pair.cell.result.level === 'below');
+  const unavailable = pairs.filter((pair) => pair.cell.result.state === 'unavailable').length;
   const studentsBelow = new Set(below.map((pair) => pair.studentId)).size;
   const studentsAtOrAbove = studentsAtOrAboveV6(pairs, studentIds);
   const facts = pairs.flatMap((pair) =>
@@ -272,8 +272,9 @@ function summarize(
     // equal to the readings, which is what clients opened before this rule validate; the
     // blank-instrument marker is read from each cell's state.
     partial: 0,
-    missing: pairs.filter((pair) => pair.cell.result.state === 'not-recorded').length,
-    unavailable: pairs.filter((pair) => pair.cell.result.state === 'unavailable').length,
+    // No mark yet, or a total still under way.
+    missing: pairs.length - results.length - unavailable,
+    unavailable,
     above: results.length - below.length,
     below: below.length,
     studentsBelow,
@@ -421,23 +422,18 @@ export function buildPerformanceAnalyticsV6(
       if (!projection) throw new Error('analytics-missing-projection');
       const timeline = TERMS.map((term) => {
         const cell = performanceCellV2(projection, term, 'regular');
-        return performanceResultCountsV2(cell.state)
-          ? ratio(cell.valueMilli, cell.maximumMilli)
-          : null;
+        return performanceCellCountsV2(cell) ? ratio(cell.valueMilli, cell.maximumMilli) : null;
       });
       const reference =
         period === 2 || period === 3
           ? performanceCellV2(projection, (period - 1) as 1 | 2, 'regular')
           : null;
-      const comparable =
-        performanceResultCountsV2(result.state) &&
-        reference !== null &&
-        performanceResultCountsV2(reference.state);
+      const counts = performanceCellCountsV2(result);
+      const comparable = counts && reference !== null && performanceCellCountsV2(reference);
       const comparison = comparable
         ? BigInt(result.valueMilli!) * BigInt(reference!.maximumMilli) -
           BigInt(reference!.valueMilli!) * BigInt(result.maximumMilli)
         : null;
-      const percent = ratio(result.valueMilli, result.maximumMilli);
       return {
         studentId: row.student.id,
         projection,
@@ -446,14 +442,13 @@ export function buildPerformanceAnalyticsV6(
         cell: {
           offerId: result.offerId,
           result,
-          percent,
-          gapMilli:
-            result.valueMilli === null
-              ? null
-              : Math.max(
-                  0,
-                  passingMarkMilliV1(result.maximumMilli, matrix.context) - result.valueMilli,
-                ),
+          percent: counts ? ratio(result.valueMilli, result.maximumMilli) : null,
+          gapMilli: counts
+            ? Math.max(
+                0,
+                passingMarkMilliV1(result.maximumMilli, matrix.context) - result.valueMilli!,
+              )
+            : null,
           deltaPP:
             comparison === null
               ? null

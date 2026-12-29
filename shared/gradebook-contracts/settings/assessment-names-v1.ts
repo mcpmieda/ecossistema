@@ -93,6 +93,7 @@ export const assessmentNamesRequestSchemaV1 = z.discriminatedUnion('operation', 
       operation: z.literal('save-points'),
       year,
       points: yearPointsSchemaV1,
+      assessmentsBySchool: z.boolean(),
       activities,
     })
     .strict()
@@ -110,6 +111,9 @@ export const assessmentNamesResponseSchemaV1 = z.union([
       councilLimit,
       previousCouncilRule: z.boolean(),
       points: yearPointsSchemaV1,
+      /** Whether what each assessment is worth is the school's, for every class. Otherwise each teacher
+       * says it, in each class's subject, within what the two are worth together. */
+      assessmentsBySchool: z.boolean(),
       activities,
       /** Whether the grades of the year are typed in the site: the points of a year of workbooks are
        * its workbooks'. */

@@ -4,6 +4,7 @@ import type {
   AssessmentNamesResponseV1,
 } from '../../../../shared/gradebook-contracts/settings/assessment-names-v1';
 import {
+  quantitativeMilliV1,
   yearPointsSchemaV1,
   type YearPointsV1,
 } from '../../../../shared/gradebook-contracts/settings/year-points-v1';
@@ -28,13 +29,14 @@ export const YEAR_GRADED_SQL_V1 = `EXISTS(SELECT 1 FROM gradebook.oferta o
   JOIN gradebook.nota n ON n.instrumento_id=i.id AND n.valor IS NOT NULL WHERE o.ano=y.ano)`;
 
 /** SQL: the first trimester with something already above what the points ($2) would give it: a grade
- * of an assessment or of the parallel exam that stands for both, a subject's activities together, or
- * a trimester's total or recovery. */
+ * of an assessment, in the trimesters where they take the school's ($3), or of the parallel exam that
+ * stands for both, a subject's activities together, or a trimester's total or recovery. */
 const ABOVE_SQL_V1 = `WITH term AS (SELECT n::integer AS trimestre,(t->>'maximumMilli')::integer AS total,
     (t->>'qualitativeMilli')::integer AS activities,(t->>'firstAssessmentMilli')::integer AS first
   FROM jsonb_array_elements($2::text::jsonb->'terms') WITH ORDINALITY x(t,n))
   SELECT min(trimestre) AS above FROM (
     SELECT t.trimestre FROM term t JOIN gradebook.instrumento i ON i.trimestre=t.trimestre
+        AND (i.slot=3 OR i.trimestre=ANY($3::text::integer[]))
       JOIN gradebook.oferta o ON o.id=i.oferta_id AND o.ano=$1
       JOIN gradebook.nota n ON n.instrumento_id=i.id
       WHERE n.valor>CASE i.slot WHEN 1 THEN t.first WHEN 2 THEN t.total-t.activities-t.first
@@ -53,37 +55,61 @@ const column = (part: keyof YearPointsV1['terms'][number]) =>
 
 const same = (left: unknown, right: unknown) => JSON.stringify(left) === JSON.stringify(right);
 /**
- * Saves the points of the year and the activities it leaves ready. The assessments of every subject
- * follow the points, and everything is calculated again with them. Under the year's lock.
+ * Saves the points of the year, who says what each assessment is worth and the activities it leaves
+ * ready. The assessments of every subject follow the school's or, when each teacher says theirs, only
+ * begin again from them where the two are no longer worth the same together. Everything is calculated
+ * again with the new points. Under the year's lock.
  * shortcut: the last write wins, as in the other rules of the year; give it a version if two people
  * ever edit it at the same time.
  */
 export async function savePointsV1(
   db: GradebookPostgresTransactionV1,
   ready: AssessmentNamesReadyV1,
-  { year, points, activities }: Extract<AssessmentNamesRequestV1, { operation: 'save-points' }>,
+  {
+    year,
+    points,
+    assessmentsBySchool,
+    activities,
+  }: Extract<AssessmentNamesRequestV1, { operation: 'save-points' }>,
 ): Promise<AssessmentNamesResponseV1> {
   // The points of a year of workbooks are its workbooks'.
   if (!ready.gradesOnSite) return { contractVersion: 1, state: 'invalid-request' };
-  if (!same(points, ready.points)) {
+  const changed = !same(points, ready.points);
+  if (changed || assessmentsBySchool !== ready.assessmentsBySchool) {
     const json = JSON.stringify(points);
-    const [row] = await db.query<{ above: 1 | 2 | 3 | null }>(ABOVE_SQL_V1, [year, json]);
+    const retaken = points.terms.flatMap((term, index) =>
+      assessmentsBySchool ||
+      quantitativeMilliV1(term) !== quantitativeMilliV1(ready.points.terms[index]!)
+        ? [index + 1]
+        : [],
+    );
+    const terms = `{${retaken.join(',')}}`;
+    const [row] = await db.query<{ above: 1 | 2 | 3 | null }>(ABOVE_SQL_V1, [year, json, terms]);
     if (row?.above) return { contractVersion: 1, state: 'conflict', term: row.above };
     await db.executeNative(
       `UPDATE gradebook.ano_letivo SET total_anual=$3,minimo_aprovacao=$4,
         trimestre_total=${column('maximumMilli')},
         trimestre_qualitativo=${column('qualitativeMilli')},
-        trimestre_avaliacao1=${column('firstAssessmentMilli')} WHERE ano=$1`,
-      [year, json, points.annualMaximumMilli, points.minimumApprovalMilli],
+        trimestre_avaliacao1=${column('firstAssessmentMilli')},
+        avaliacoes_da_escola=$5::integer::boolean WHERE ano=$1`,
+      [
+        year,
+        json,
+        points.annualMaximumMilli,
+        points.minimumApprovalMilli,
+        Number(assessmentsBySchool),
+      ],
     );
     await db.executeNative(
       `UPDATE gradebook.instrumento i SET maximo=CASE i.slot WHEN 1 THEN y.trimestre_avaliacao1[i.trimestre]
           ELSE y.trimestre_total[i.trimestre]-y.trimestre_qualitativo[i.trimestre]-y.trimestre_avaliacao1[i.trimestre] END
         FROM gradebook.oferta o JOIN gradebook.ano_letivo y ON y.ano=o.ano
-        WHERE i.oferta_id=o.id AND o.ano=$1 AND i.slot IN (1,2)`,
-      [year],
+        WHERE i.oferta_id=o.id AND o.ano=$1 AND i.slot IN (1,2) AND i.trimestre=ANY($2::text::integer[])`,
+      [year, terms],
     );
-    await recordResetWriteV1(db, year, 'academic-policy', { changed: true });
+    await recordResetWriteV1(db, year, 'academic-policy', {
+      changed: changed || assessmentsBySchool,
+    });
   }
   if (!same(activities, ready.activities)) {
     await db.executeNative('DELETE FROM gradebook.atividade_padrao WHERE ano=$1', [year]);
@@ -94,5 +120,5 @@ export async function savePointsV1(
       [year, JSON.stringify(activities)],
     );
   }
-  return { ...ready, points, activities };
+  return { ...ready, points, assessmentsBySchool, activities };
 }

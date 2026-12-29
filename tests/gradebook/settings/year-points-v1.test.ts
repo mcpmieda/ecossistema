@@ -31,8 +31,12 @@ const settings = (input: object) =>
     ...input,
   });
 const read = (year = 2027) => settings({ operation: 'read', year });
-const save = (points: YearPointsV1, activities: object[] = [], year = 2027) =>
-  settings({ operation: 'save-points', year, points, activities });
+const save = (
+  points: YearPointsV1,
+  activities: object[] = [],
+  year = 2027,
+  assessmentsBySchool = true,
+) => settings({ operation: 'save-points', year, points, assessmentsBySchool, activities });
 /** The points of 2026 with other parts in the 1º trimestre. */
 const firstTerm = (term: Partial<YearPointsV1['terms'][number]>): YearPointsV1 => ({
   ...POINTS_V1,
@@ -49,7 +53,7 @@ const revisions = async () =>
   (
     await school.query<{ n: number }>(
       `SELECT count(*)::integer AS n FROM student_portal.revision_event
-      WHERE academic_year=2027 AND cause='academic-policy'`,
+      WHERE academic_year=2027 AND cause='academic-policy' AND affects_academic`,
     )
   ).rows[0]!.n;
 /** The only grades of 2027: the assessments and an activity of the 1º trimestre, with its total. */
@@ -83,6 +87,7 @@ describe('the points of a school year', () => {
     expect(await read()).toMatchObject({
       state: 'ready',
       points: POINTS_V1,
+      assessmentsBySchool: true,
       activities: [],
       gradesOnSite: true,
       graded: false,
@@ -131,6 +136,38 @@ describe('the points of a school year', () => {
     expect(await revisions()).toBe(before);
   });
 
+  it('leaves what each assessment is worth to the teachers, and takes it back', async () => {
+    const toTeachers = (points: YearPointsV1) => save(points, [], 2027, false);
+    const school1 = '1.1=8500 1.2=5000 1.3=-';
+    const others = '2.1=8500 2.2=5000 2.3=- 3.1=13000 3.2=5000 3.3=-';
+    // Nothing changes by itself, nor is anything calculated again.
+    const before = await revisions();
+    expect(await toTeachers(POINTS_V1)).toMatchObject({ state: 'ready' });
+    expect(await read()).toMatchObject({ assessmentsBySchool: false, points: POINTS_V1 });
+    expect(await maxima()).toBe(`${school1} ${others}`);
+    expect(await revisions()).toBe(before);
+    // What a teacher said stays with another percent, and with other parts in another trimester.
+    await school.exec(`UPDATE gradebook.instrumento SET maximo=CASE slot WHEN 1 THEN 7000 ELSE 6500 END
+      WHERE oferta_id=2027 AND trimestre=2 AND slot<3`);
+    const teachers = '2.1=7000 2.2=6500 2.3=- 3.1=13000 3.2=5000 3.3=-';
+    expect(await toTeachers({ ...POINTS_V1, minimumApprovalMilli: 50_000 })).toMatchObject({
+      state: 'ready',
+    });
+    expect(await maxima()).toBe(`${school1} ${teachers}`);
+    // With 12 for the two in place of 13,5 they begin again from the school's.
+    const less = firstTerm({ qualitativeMilli: 18_000, firstAssessmentMilli: 7_500 });
+    expect(await toTeachers(less)).toMatchObject({ state: 'ready' });
+    expect(await maxima()).toBe(`1.1=7500 1.2=4500 1.3=- ${teachers}`);
+    // Taken back, every class has the school's, but never under a grade already there.
+    await school.exec(`INSERT INTO gradebook.nota(instrumento_id,aluno_id,valor)
+      SELECT id,20270001,6000 FROM gradebook.instrumento WHERE oferta_id=2027 AND trimestre=2 AND slot=2`);
+    expect(await save(less)).toMatchObject({ state: 'conflict', term: 2 });
+    expect(await read()).toMatchObject({ assessmentsBySchool: false });
+    await school.exec('DELETE FROM gradebook.nota');
+    expect(await save(POINTS_V1)).toMatchObject({ state: 'ready', assessmentsBySchool: true });
+    expect(await maxima()).toBe(`${school1} ${others}`);
+  });
+
   it('never leaves what is already launched above what it would be worth', async () => {
     await school.exec(`INSERT INTO gradebook.instrumento(oferta_id,trimestre,slot,maximo,descricao)
       VALUES (2027,1,11,9000,'CADERNO'),(2027,2,11,16000,'PROJETO')`);
@@ -176,8 +213,11 @@ describe('the points of a school year', () => {
   });
 
   it('grades the Desempenho and the Ficha with them', async () => {
-    // 41,5 of 60: above 60%, but below the 70% of this year.
+    // 41,5 of 60: above 60%, but below the 70% of this year. The results of the year begin with the
+    // class's first grade of the 3º trimestre.
     await grade(18_000, 8_500, 15_000);
+    await school.exec(`INSERT INTO gradebook.nota(instrumento_id,aluno_id,valor)
+      SELECT id,20270001,1000 FROM gradebook.instrumento WHERE oferta_id=2027 AND trimestre=3 AND slot=1`);
     const analytics = await createPerformanceAnalyticsV6(gradebookDatabaseV1(school)).execute({
       transportVersion: 6,
       operation: 'analytics',
@@ -238,12 +278,13 @@ describe('the Portal with the points of the year', () => {
       idempotencyKey: crypto.randomUUID(),
     });
     const published = await page();
+    // The trimester is still open: no minimum judges its total yet.
     expect(published.subjects[0]!.periods[0]!.final).toEqual({
       kind: 'score',
       value: 41.5,
       maximum: 60,
       minimum: 42,
-      meetsMinimum: false,
+      meetsMinimum: null,
     });
     expect(published.points).toEqual({
       maximum: 200,
@@ -260,7 +301,7 @@ describe('the Portal with the points of the year', () => {
     expect((await page()).subjects).toEqual(published.subjects);
     await autoUpdate(true);
     const after = await page();
-    expect(after.subjects[0]!.periods[0]!.final).toMatchObject({ minimum: 30, meetsMinimum: true });
+    expect(after.subjects[0]!.periods[0]!.final).toMatchObject({ value: 41.5, minimum: 30 });
     expect(after.points).toMatchObject({ minimum: 100, T3: { minimum: 40 } });
   });
 });

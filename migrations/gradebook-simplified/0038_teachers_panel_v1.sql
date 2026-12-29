@@ -18,6 +18,9 @@
 --   29/12/2026), and a new year takes the points of the one before (Portal 0059). The check refuses what
 --   does not add up: the trimesters make the year, every part is worth something, and the minimum fits
 --   in the year.
+-- - `avaliacoes_da_escola`: who says what each of the two assessments is worth. The school, for every
+--   class, as every year starts; or each teacher, in each class's subject, always within what the two are
+--   worth together.
 -- - `prazo_lancamento`: the last day the grades of a trimester are typed; `prazo_liberado`: a class's
 --   subject open again after it.
 -- - The teacher makes the activities, each with a name, what it is worth and when it happens
@@ -35,6 +38,7 @@ SET LOCAL statement_timeout = '30s';
 
 ALTER TABLE gradebook.ano_letivo
   ADD COLUMN notas_no_site boolean NOT NULL DEFAULT false,
+  ADD COLUMN avaliacoes_da_escola boolean NOT NULL DEFAULT true,
   ADD COLUMN total_anual integer,
   ADD COLUMN trimestre_total integer[],
   ADD COLUMN trimestre_qualitativo integer[],

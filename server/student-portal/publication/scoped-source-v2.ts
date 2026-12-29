@@ -60,7 +60,8 @@ const SCOPED_SELECTION_V2 = `SELECT p.period,p.mask,r.version AS decision_versio
     ORDER BY revision DESC LIMIT 1) latest ON true`;
 
 /** SQL: the school year of the editions. Its points (`year_points`), for those that do not carry their
- * own, and whether it closed (`year_closed`) go beside each one (academic-reader-v1). */
+ * own, and how many of its trimesters closed (`closed_terms`) go beside each one
+ * (academic-reader-v1). */
 const YEAR_V2 = 'JOIN student_portal.academic_year_policy_v1 y ON y.academic_year=h.academic_year';
 
 /** The student whose prepared editions are read: the account's, in one school year. */
@@ -77,7 +78,7 @@ export async function readScopedSourcesV2(
 ) {
   return tx.unsafe(
     `WITH target AS (SELECT $1::uuid AS account_id,$2::integer AS student_id,$3::integer AS class_id)
-    SELECT selected.*,y.points AS year_points,y.year_closed
+    SELECT selected.*,y.points AS year_points,y.closed_terms
     FROM target t CROSS JOIN student_portal.publication_source_head_v2 h ${YEAR_V2}
     CROSS JOIN LATERAL (${SCOPED_SELECTION_V2}) selected WHERE h.academic_year=$4`,
     [accountId, studentId, classId, academicYear],
@@ -91,7 +92,7 @@ export async function readLatestSourceBatchV2(
 ) {
   return tx.unsafe(
     `SELECT s.student_id,s.payload_json,s.class_id,h.generation||':'||s.revision::text AS revision,
-      y.points AS year_points,y.year_closed
+      y.points AS year_points,y.closed_terms
     FROM (SELECT value::integer AS student_id FROM jsonb_array_elements_text($1::text::jsonb)) t
     CROSS JOIN student_portal.publication_source_head_v2 h ${YEAR_V2}
     CROSS JOIN LATERAL (SELECT student_id,payload_json,class_id,revision FROM student_portal.publication_source_v2
@@ -216,7 +217,7 @@ export async function readLatestSourceV2(tx: StudentPortalPostgresQueryV1, stude
     ? {
         payload_json: row.payload_json,
         year_points: row.year_points,
-        year_closed: row.year_closed,
+        closed_terms: row.closed_terms,
         class_id: Number(row.class_id),
         revision: String(row.revision),
       }

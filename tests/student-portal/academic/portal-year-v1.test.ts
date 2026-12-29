@@ -29,13 +29,16 @@ const edition = () =>
       {
         ...(payload as object),
         year_points: row.year_points,
-        year_closed: row.year_closed,
+        closed_terms: row.closed_terms,
         account_id: crypto.randomUUID(),
         data_version: row.revision,
       },
     )!;
     const [subject] = source.student.subjects;
-    return { ...source, subject: subject!, profile: source.student.profile };
+    const readings = source.closings
+      .get(subject!.subjectId)!
+      .map(({ period, mode }) => [period, mode]);
+    return { ...source, subject: subject!, profile: source.student.profile, readings };
   });
 const grade = (offer: number, term: number, slot: number, value: number) =>
   school.exec(`INSERT INTO gradebook.nota(instrumento_id,aluno_id,valor)
@@ -72,12 +75,14 @@ afterAll(async () => {
 });
 
 it('has the total of each trimester from the calculation, with what came from the other class', async () => {
-  const { subject, profile, finalAuthority } = await edition();
-  // 6 and 5 stop at the 8,5 of the 1ª avaliação; 3 of the 2ª; 4 of the activities of the 6A.
+  const { subject, profile, finalAuthority, readings } = await edition();
+  // 6 and 5 stop at the 8,5 of the 1ª avaliação; 3 of the 2ª; 4 of the activities of the 6A. While the
+  // trimester goes on, no minimum judges it, nor is it said how it ended.
   expect(subject.periods[0]).toMatchObject({
     period: 'T1',
-    final: { kind: 'score', valueMilli: 15_500, maximumMilli: 30_000 },
+    final: { kind: 'score', valueMilli: 15_500, maximumMilli: 30_000, meetsMinimum: null },
   });
+  expect(readings).toEqual([['T1', 'progress']]);
   expect(
     subject.periods[0]!.partials!.flatMap(({ label, mark }) =>
       mark.kind === 'score' ? [[label, mark.valueMilli]] : [],
@@ -94,6 +99,21 @@ it('has the total of each trimester from the calculation, with what came from th
   expect(profile).toMatchObject({ result: 'in-progress' });
   expect(profile).not.toHaveProperty('annualSituation');
   expect(finalAuthority).toEqual({ global: false, subjectIds: [] });
+});
+
+it('judges a trimester once it closes, without a new edition', async () => {
+  await school.exec(
+    `INSERT INTO gradebook.prazo_lancamento VALUES (${YEAR},1,'${schoolDayV1(-1)}')`,
+  );
+  const { subject, profile, readings } = await edition();
+  expect(subject.periods[0]!.final).toMatchObject({ valueMilli: 15_500, meetsMinimum: false });
+  expect(readings).toEqual([
+    ['T1', 'conclusion'],
+    ['T1', 'progress'],
+  ]);
+  // The recoveries are of a year that ended.
+  expect(subject.periods.map(({ period }) => period)).toEqual(['T1', 'T2', 'T3']);
+  expect(profile).toMatchObject({ result: 'in-progress' });
 });
 
 it('has the result of the year once its last trimester closed, without a new edition', async () => {

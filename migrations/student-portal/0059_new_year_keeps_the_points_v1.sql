@@ -1,9 +1,8 @@
 -- A school year is born with the points of the year before (owner request of 29/12/2026): what the year,
--- each trimester and each assessment are worth, and the activities the school left ready, with the other
--- rules it already took. Same signature,
--- owner and grants as in 0056; the years already created do not change. After gradebook-simplified
--- 0038, which has the columns, and before the next year is created. Current body of
--- open_school_year_v1: this one.
+-- each trimester and each assessment are worth and who says the latter, and the activities the school
+-- left ready, with the other rules it already took. Same signature, owner and grants as in 0056; the
+-- years already created do not change. After gradebook-simplified 0038, which has the columns, and before
+-- the next year is created. Current body of open_school_year_v1: this one.
 BEGIN;
 SET LOCAL lock_timeout = '5s';
 SET LOCAL statement_timeout = '30s';
@@ -22,10 +21,10 @@ BEGIN
   -- The rules of the year before stay until somebody changes them.
   INSERT INTO gradebook.ano_letivo(ano,minimo_aprovacao,max_componentes_conselho,nomes_avaliacoes,
       max_recuperacoes_regimento,bloquear_conselho_anterior,
-      total_anual,trimestre_total,trimestre_qualitativo,trimestre_avaliacao1)
+      total_anual,trimestre_total,trimestre_qualitativo,trimestre_avaliacao1,avaliacoes_da_escola)
     SELECT p_year,minimo_aprovacao,max_componentes_conselho,nomes_avaliacoes,
       max_recuperacoes_regimento,bloquear_conselho_anterior,
-      total_anual,trimestre_total,trimestre_qualitativo,trimestre_avaliacao1
+      total_anual,trimestre_total,trimestre_qualitativo,trimestre_avaliacao1,avaliacoes_da_escola
     FROM gradebook.ano_letivo WHERE ano=v_last;
   INSERT INTO gradebook.atividade_padrao(ano,trimestre,posicao,nome,maximo)
     SELECT p_year,trimestre,posicao,nome,maximo FROM gradebook.atividade_padrao WHERE ano=v_last;

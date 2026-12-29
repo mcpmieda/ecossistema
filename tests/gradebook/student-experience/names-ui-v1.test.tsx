@@ -31,6 +31,7 @@ const ready = (year = 2026, version = 0, names = {}) => ({
   councilLimit: 2,
   previousCouncilRule: false,
   points: POINTS_V1,
+  assessmentsBySchool: true,
   activities: [],
   gradesOnSite: true,
   graded: false,

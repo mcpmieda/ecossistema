@@ -53,7 +53,11 @@ function TermLine({ term }: Readonly<{ term: TermV1 }>) {
           onChange={setDay}
         />
       </td>
-      {[term.activities, term.first, term.second, term.total].map((points, index) => (
+      {[
+        term.activities,
+        ...(panel.assessmentsBySchool ? [term.first, term.second] : [term.first + term.second]),
+        term.total,
+      ].map((points, index) => (
         <td key={index} className="table__cell">
           {written(points)}
         </td>
@@ -176,8 +180,7 @@ export function GradingSection() {
               'Trimestre',
               'Lançar até',
               'Atividades',
-              '1ª avaliação',
-              '2ª avaliação',
+              ...(panel.assessmentsBySchool ? ['1ª avaliação', '2ª avaliação'] : ['Avaliações']),
               'Total',
               'Ação',
             ]}

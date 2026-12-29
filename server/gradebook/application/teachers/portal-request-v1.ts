@@ -17,6 +17,7 @@ const name = z
   .min(1)
   .max(80)
   .regex(/^[^\p{Cc}]+$/u);
+const also = z.array(id).max(60);
 const op = <Name extends string, Shape extends z.ZodRawShape>(operation: Name, shape: Shape) =>
   z.object({ operation: z.literal(operation), ...shape }).strict();
 
@@ -35,6 +36,7 @@ export const teachersPortalChangeSchemaV1 = z.discriminatedUnion('operation', [
   }),
   op('activity', {
     id,
+    also,
     part: id.nullable(),
     term,
     name,
@@ -43,6 +45,7 @@ export const teachersPortalChangeSchemaV1 = z.discriminatedUnion('operation', [
     to: day.nullable(),
   }),
   op('drop-activity', { id, part: id }),
+  op('assessments', { id, also, term, first: points.refine((value) => value > 0) }),
   op('settle', { id, student: id }),
   op('seats', { id, seats: z.array(id.nullable()).max(80) }),
   op('book', {

@@ -27,7 +27,8 @@ export type TermV1 = {
   id: TermIdV1;
   /** 'AAAA-MM-DD': the last day its grades are typed. */
   closesOn: string | null;
-  /** The points of the trimester and of each of its parts, set in Banco de Notas › Configurações. */
+  /** The points of the trimester and of each of its parts, set in Banco de Notas › Configurações: the
+   * assessments' are where each teacher begins, when they say theirs (`assessmentsBySchool`). */
   total: number;
   activities: number;
   first: number;
@@ -70,6 +71,8 @@ export type TeachersPanelV1 = {
   smecel: readonly SmecelTeacherV1[];
   classes: readonly SchoolClassV1[];
   terms: readonly TermV1[];
+  /** Otherwise each teacher says what the two assessments are worth, within what they are together. */
+  assessmentsBySchool: boolean;
   missing: readonly MissingV1[];
   releases: readonly ReleaseV1[];
   resources: readonly ResourceV1[];

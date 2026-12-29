@@ -4,15 +4,12 @@ import {
   type SimplifiedInstrumentSlotV1,
 } from './resolve-simplified-academic-engine-v1';
 
-/** `observed`: a blank one the teacher marked as not done. */
-type FactV1 = SimplifiedInstrumentFactV1 & { readonly observed?: boolean };
-
 /**
  * A trimester of a subject for a student who changed class with the lessons going: what the class
  * they left has (`brought`: the assessments, and the activities together in their own place) adds to
  * what the new one gives, and each part stops at what it is worth (owner decision of 29/12/2026).
  */
-export function withBroughtMarksV1<Fact extends FactV1>(
+export function withBroughtMarksV1<Fact extends SimplifiedInstrumentFactV1>(
   own: readonly Fact[],
   brought: readonly Fact[],
   /** What the activities of the trimester are worth together. */
@@ -63,8 +60,8 @@ export function withBroughtMarksV1<Fact extends FactV1>(
 /** What the activities a student who changed class was graded in are worth together: what they had no
  * grade in before they came does not count against them. */
 export function broughtQualitativeMaximumV1(
-  own: readonly FactV1[],
-  activities: FactV1,
+  own: readonly SimplifiedInstrumentFactV1[],
+  activities: SimplifiedInstrumentFactV1,
   qualitativeMilli: number,
 ): number {
   const graded = own.filter(

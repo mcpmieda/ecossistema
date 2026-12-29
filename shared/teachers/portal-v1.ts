@@ -100,6 +100,9 @@ export type TeachersPortalV1 = {
   teacher: { oid: string; name: string };
   /** What the year and each trimester are worth, set in Banco de Notas › Configurações. */
   points: YearPointsV1;
+  /** Whether what each assessment is worth is the school's too. Otherwise each teacher says it, in each
+   * class, within what the two are worth together. */
+  assessmentsBySchool: boolean;
   terms: readonly PortalTermV1[];
   classes: readonly PortalClassV1[];
   lessons: readonly PortalLessonV1[];
@@ -126,10 +129,15 @@ export type ActivityV1 = {
   from: string | null;
   to: string | null;
 };
+/** The teacher's other classes for the same thing to be done in: in all of them, or in none. */
+type AlsoInV1 = { also: readonly string[] };
 export type TeachersPortalChangeV1 =
   | { operation: 'marks'; id: string; marks: readonly MarkChangeV1[] }
-  | ({ operation: 'activity'; id: string; part: string | null } & ActivityV1)
+  /** Only a new one is of other classes too. */
+  | ({ operation: 'activity'; id: string; part: string | null } & AlsoInV1 & ActivityV1)
   | { operation: 'drop-activity'; id: string; part: string }
+  /** What the 1st assessment is worth, in points; the 2nd is worth the rest of the two. */
+  | ({ operation: 'assessments'; id: string; term: TermIdV1; first: number } & AlsoInV1)
   /** No grade is left to type for a student who went to another class. */
   | { operation: 'settle'; id: string; student: string }
   | { operation: 'seats'; id: string; seats: readonly (string | null)[] }
@@ -154,14 +162,21 @@ export type PortalRefusalV1 =
   | 'over-balance'
   | 'full'
   | 'has-grades'
+  | 'by-school'
   | 'taken'
   | 'invalid';
 export type TeachersPortalAnswerV1 =
   | {
       state: 'saved';
       conflicts?: readonly MarkConflictV1[];
-      parts?: readonly PartV1[];
+      /** What has a grade now, by class, of those where it changed. */
+      parts?: Readonly<Record<string, readonly PartV1[]>>;
       /** The one just made. */
       booking?: string;
     }
-  | { state: 'refused'; reason: PortalRefusalV1 };
+  | {
+      state: 'refused';
+      reason: PortalRefusalV1;
+      /** The class that refused it, when several were asked. */
+      at?: string;
+    };

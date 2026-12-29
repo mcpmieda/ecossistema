@@ -22,6 +22,14 @@ export type YearPointsV1 = z.infer<typeof yearPointsSchemaV1>;
 /** The year's line: the minimum in proportion to the whole, for any mark against its own maximum. */
 export type YearMinimumV1 = Pick<YearPointsV1, 'annualMaximumMilli' | 'minimumApprovalMilli'>;
 
+/** What the two assessments of a trimester are worth together, and the parallel test that takes their
+ * place. */
+export const quantitativeMilliV1 = ({
+  maximumMilli,
+  qualitativeMilli,
+}: Pick<YearPointsV1['terms'][number], 'maximumMilli' | 'qualitativeMilli'>) =>
+  maximumMilli - qualitativeMilli;
+
 /** The places the activities of a trimester have. */
 export const MOST_ACTIVITIES_V1 = 10;
 /** An activity the school leaves ready for the teachers, in its place among the trimester's. */

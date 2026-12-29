@@ -22,7 +22,6 @@ import { resolveStudentMarkPresentationV1 } from '../../../../src/gradebook-doma
 export interface PerformanceFactV2 extends SimplifiedInstrumentFactV1 {
   readonly term: SimplifiedAcademicTermV1;
   readonly label: string;
-  readonly observed?: boolean;
 }
 export interface PerformanceClosingV2 {
   readonly am: readonly [number | null, number | null, number | null];
@@ -62,6 +61,16 @@ export function performanceRecoveryCellIsRelevantV2(cell: PerformanceCellV2): bo
 
 const TERMS = [1, 2, 3] as const;
 
+/** What of the student, or of the class, enters the calculation beside the marks. */
+interface PerformanceRulesV2 {
+  /** The Conselho recorded the blank recoveries as missed. */
+  readonly missingRecovery?: 'NC';
+  readonly regiment?: boolean;
+  readonly special?: boolean;
+  /** How many trimesters have their result, from the first; the others are under way. */
+  readonly settledTerms?: number;
+}
+
 /** No academic formula here: incomplete structural definitions remain unavailable. */
 export function projectPerformanceFactsV2(
   offerId: number,
@@ -69,9 +78,7 @@ export function projectPerformanceFactsV2(
   all: readonly PerformanceFactV2[],
   closing: PerformanceClosingV2,
   points: YearPointsV1,
-  missingRecovery?: 'NC',
-  regiment = false,
-  special = false,
+  { missingRecovery, regiment = false, special = false, settledTerms = 3 }: PerformanceRulesV2 = {},
 ): PerformanceProjectionV2 {
   const terms = TERMS.map((term) => {
     const instruments = all.filter((fact) => fact.term === term);
@@ -81,7 +88,7 @@ export function projectPerformanceFactsV2(
       )
     )
       return null;
-    return resolveSimplifiedTermV1({ term, instruments, points });
+    return resolveSimplifiedTermV1({ term, instruments, points, underWay: term > settledTerms });
   }) as unknown as PerformanceProjectionV2['terms'];
   const [t1, t2, t3] = terms;
   const recovery =
@@ -125,6 +132,13 @@ const meetsMinimumV2 = (
 type TermOutcomeV2 = PerformanceProjectionV2['terms'][number];
 type CellResultV2 = { state: PerformanceCellV2['state']; valueMilli: number | null };
 
+/** Whether the trimester, or some trimester of the year, is still under way. */
+export const underWayV2 = ({ terms }: PerformanceProjectionV2, period: PerformancePeriodV2) =>
+  terms.some((term) => term?.underWay && (period === 'annual' || period === term.term));
+/** Whether an instrument already says something of the student: a mark, or that it was not done. */
+export const isGradedV2 = ({ valueMilli, observed }: PerformanceFactV2) =>
+  valueMilli !== null || observed === true;
+
 /** The source's own result to compare with: U for the annual recovery, AM for a regular term. */
 function sourceReferenceV2(
   projection: PerformanceProjectionV2,
@@ -143,10 +157,16 @@ function regularResultV2(
 ): CellResultV2 {
   const outcomes = period === 'annual' ? projection.terms : [term];
   if (!outcomes.every((value) => value !== null)) return { state: 'unavailable', valueMilli: null };
-  // BN-DEC-042: every result counts. "partial" only marks that some instrument is blank.
-  const state = outcomes.every((value) => value!.coverage.missingSlots.length === 0)
-    ? 'complete'
-    : 'partial';
+  const underWay = underWayV2(projection, period);
+  const graded = [...projection.facts, ...projection.brought].filter(isGradedV2);
+  if (underWay && !graded.some((fact) => period === 'annual' || period === fact.term))
+    return { state: 'not-recorded', valueMilli: null };
+  // BN-DEC-042: every result counts. "partial" only marks that some instrument is blank: in what is
+  // still under way, it is one to come.
+  const state =
+    underWay || outcomes.every((value) => value!.coverage.missingSlots.length === 0)
+      ? 'complete'
+      : 'partial';
   return {
     state,
     valueMilli: period === 'annual' ? projection.recovery!.originalTotalMilli : term!.roundedMilli,
@@ -261,7 +281,7 @@ export function performanceCellV2(
       ? regularResultV2(projection, period, term)
       : recoveryResultV2(projection, period, applicable);
   const meetsMinimum =
-    state === 'complete' || state === 'partial'
+    performanceResultCountsV2(state) && !underWayV2(projection, period)
       ? meetsMinimumV2(projection, valueMilli, maximumMilli)
       : null;
   const provisional =

@@ -230,6 +230,7 @@ describe('observed granular facts and ecosystem names #817', () => {
       councilLimit: 2,
       previousCouncilRule: false,
       points: POINTS_V1,
+      assessmentsBySchool: true,
       activities: [],
       gradesOnSite: false,
       graded: true,

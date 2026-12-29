@@ -41,6 +41,7 @@ import {
 } from '../../persistence/postgres/postgres-database-v1';
 import { createGradebookPostgresParametersV1 as parameters } from '../../persistence/postgres/postgres-parameters-v1';
 import { SCHOOL_TIME_ZONE_V1 } from '../../../../shared/school-time-zone-v1';
+import { SCHOOL_TODAY_SQL_V1 } from '../school-year-v1';
 
 type Row = Record<string, unknown>;
 type ProfileV1 = NonNullable<StudentRecordV1['profile']>;
@@ -70,6 +71,7 @@ const STAMP_TABLES_V1 = {
     'instrumento',
     'nota',
     'oferta',
+    'prazo_lancamento',
     'professor',
     'turma',
     'vinculo',
@@ -93,14 +95,17 @@ const STAMP_TABLES_V1 = {
   ],
   student_portal: ['setting', 'school_calendar_v1'],
 } as const;
-/** The rows ever written to those tables, as PostgreSQL counts them for each one.
+/** The rows ever written to those tables, as PostgreSQL counts them for each one, and the day: a
+ * trimester closes at midnight without a write.
  * shortcut: the counters are the database's statistics, which a write reaches within seconds of
  * its commit (and a rolled-back one counts too): the screen may read again for nothing, and for
  * those seconds the screen and a print may still take what the page's memory keeps as current. A
  * revision kept by triggers would be exact, if this is not enough. */
-const STAMP_SQL_V1 = `SELECT COALESCE(sum(n_tup_ins + n_tup_upd + n_tup_del), 0)::text AS stamp,
-  COALESCE(sum(n_tup_ins + n_tup_upd + n_tup_del) FILTER (WHERE schemaname = 'gradebook'), 0)::text
-    AS grades
+const writtenV1 = (filter = '') =>
+  `COALESCE(NULLIF(sum(n_tup_ins + n_tup_upd + n_tup_del)${filter}, 0)
+    + (${SCHOOL_TODAY_SQL_V1} - DATE '2026-01-01'), 0)::text`;
+const STAMP_SQL_V1 = `SELECT ${writtenV1()} AS stamp,
+  ${writtenV1(" FILTER (WHERE schemaname = 'gradebook')")} AS grades
   FROM pg_stat_user_tables WHERE ${Object.entries(STAMP_TABLES_V1)
     .map(
       ([schema, tables]) => `(schemaname = '${schema}' AND relname IN ('${tables.join("','")}'))`,

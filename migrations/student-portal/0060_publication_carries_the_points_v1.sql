@@ -9,8 +9,9 @@
 --   again, and the reader takes the points of the year itself.
 -- - In that same year it also carries what a student who changed class brings from the one they left
 --   (`brought`, of gradebook.nota_trazida_v1): the reader adds it up as the Banco does.
--- - `year_closed`: the 3º trimestre of a year typed in the site no longer takes grades. The reader asks
---   it of the year itself, since no edition is made the day it closes; before it, there is no result.
+-- - `closed_terms`: how many trimesters of a year typed in the site no longer take grades, from the
+--   first. The reader asks it of the year itself, since no edition is made the day one closes: before it
+--   a trimester has only its total so far, and before the 3º closes the year has no result.
 -- Same owner, grants and signatures as in 0055. Current body of publication_source_rows_v3: this one.
 -- The format changed, so the capture of each year runs full at once (0046); in 2026, with the same
 -- editions, it writes none. After gradebook-simplified 0038, which has the columns, and BEFORE the
@@ -28,8 +29,8 @@ SELECT ano AS academic_year, minimo_aprovacao AS minimum_approval, max_component
       'qualitativeMilli',trimestre_qualitativo[t],'firstAssessmentMilli',trimestre_avaliacao1[t]) ORDER BY t)
       FROM generate_series(1,3) t)) AS points,
   notas_no_site AS grades_on_site,
-  EXISTS (SELECT 1 FROM gradebook.prazo_lancamento p WHERE p.ano=ano_letivo.ano AND p.trimestre=3
-    AND p.fecha_em<(now() AT TIME ZONE 'America/Bahia')::date) AS year_closed
+  COALESCE((SELECT max(p.trimestre)::integer FROM gradebook.prazo_lancamento p WHERE p.ano=ano_letivo.ano
+    AND p.fecha_em<(now() AT TIME ZONE 'America/Bahia')::date),0) AS closed_terms
 FROM gradebook.ano_letivo WHERE ano>=2026;
 CREATE VIEW student_portal.academic_brought_mark_v1 WITH (security_barrier=true) AS
 SELECT oferta_id AS offer_id, aluno_id AS student_id, trimestre AS term, slot, maximo AS maximum, valor AS value,

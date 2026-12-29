@@ -145,18 +145,22 @@ function mark(
 }
 
 /** A trimester's own mark, or its recovery's, with the mark that passes the trimester: none for a
- * special student, whose every mark reads above it. */
+ * special student, whose every mark reads above it. While the trimester is under way it is the total
+ * so far, which no minimum judges. */
 function termMarkV1(
   value: number | null,
   term: SimplifiedAcademicTermV1,
   points: YearPointsV1,
-  special = false,
+  { special = false, underWay = false } = {},
 ): Mark {
   const { maximumMilli } = points.terms[term - 1]!;
   const result = mark(value, maximumMilli, points, special);
-  return result.kind === 'score' && !special
-    ? { ...result, minimumMilli: passingMarkMilliV1(maximumMilli, points) }
-    : result;
+  if (result.kind !== 'score') return result;
+  return {
+    ...result,
+    ...(underWay && { meetsMinimum: null }),
+    ...(!special && { minimumMilli: passingMarkMilliV1(maximumMilli, points) }),
+  };
 }
 
 /** A recovery's mark: R/R and N/C codes, pending while blank, otherwise its grade. */
@@ -376,10 +380,11 @@ export class AcademicStudentReaderPostgresV1 {
     // Editions prepared before the regimento carry neither: the rule stays off for them. It is of
     // the students whose year the grades decide, as in the Banco.
     // Only an edition of a year typed in the teachers' portal carries its points. No sheet has a total
-    // there: the calculation of the Banco is the official one, and the year has a result once its last
-    // trimester closed.
+    // there: the calculation of the Banco is the official one. Each trimester is under way until it
+    // closes, and the year has a result once the last one did.
     const onSite = row.points !== undefined;
-    const closed = !onSite || row.year_closed === true;
+    const closedTerms = onSite ? z.number().int().min(0).max(3).parse(row.closed_terms) : 3;
+    const closed = closedTerms === 3;
     const regiment = {
       limit: milli.parse(row.regiment_limit ?? 0),
       ready: row.regiment_ready === true && closed && gradesDecideYearV1(status),
@@ -408,12 +413,14 @@ export class AcademicStudentReaderPostgresV1 {
         resolveSimplifiedTermV1({
           term,
           points,
+          underWay: term > closedTerms,
           instruments: offer.instruments
             .filter((item) => item.term === term)
             .map((item) => ({
               slot: item.slot as SimplifiedInstrumentSlotV1,
               maximumMilli: item.maximum,
               valueMilli: item.value,
+              observed: item.observed,
             })),
         }),
       ) as unknown as Parameters<typeof resolveSimplifiedComponentRecoveryV1>[0]['terms'];
@@ -455,7 +462,10 @@ export class AcademicStudentReaderPostgresV1 {
       const periods: AcademicStudentV1['subjects'][number]['periods'] = ([1, 2, 3] as const).map(
         (term) => ({
           period: `T${term}`,
-          final: termMarkV1(totals[term - 1]!, term, points, special),
+          final: termMarkV1(totals[term - 1]!, term, points, {
+            special,
+            underWay: terms[term - 1]!.underWay,
+          }),
           partials: offer.instruments
             .filter(
               (item) =>
@@ -514,9 +524,10 @@ export class AcademicStudentReaderPostgresV1 {
           points,
           recoveryPending: classification === 'recovery-pending',
         };
-        return [evaluateTermClosingV1(input), evaluateTermProgressV1(input)].filter(
-          (evaluation): evaluation is TermClosingEvaluationV1 => evaluation !== null,
-        );
+        return [
+          input.outcome.underWay ? null : evaluateTermClosingV1(input),
+          evaluateTermProgressV1(input),
+        ].filter((evaluation): evaluation is TermClosingEvaluationV1 => evaluation !== null);
       });
       // The sheet's three trimesters, and the year's total it holds (SOURCE_CONTRACT): the U of its
       // REC tab after a recovery; for a subject that took none, which the REC tab never lists, its

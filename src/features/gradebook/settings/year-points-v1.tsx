@@ -1,5 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AlertDialog, Button, Card, Chip, Input, Label, Skeleton, TextField } from '@heroui/react';
+import {
+  AlertDialog,
+  Button,
+  Card,
+  Chip,
+  Description,
+  Input,
+  Label,
+  Skeleton,
+  Switch,
+  TextField,
+} from '@heroui/react';
 import { ArrowDown, ArrowUp, Plus, X } from 'lucide-react';
 import { useGradebookYear } from '../../../platform/gradebook-year-context';
 import { useDraftNavigationGuardV1 } from '../../../shared/forms/draft-navigation-v1';
@@ -12,6 +23,7 @@ import {
 import {
   MOST_ACTIVITIES_V1,
   pointsTextV1,
+  quantitativeMilliV1,
   yearPointsProblemsV1,
   type ReadyActivityV1,
   type YearPointsV1,
@@ -23,8 +35,8 @@ type ActivityDraftV1 = { key: number; name: string; maximum: string };
 type TermDraftV1 = Record<'maximum' | 'qualitative' | 'first' | 'second', string> & {
   activities: ActivityDraftV1[];
 };
-type DraftV1 = { annual: string; percent: string; terms: TermDraftV1[] };
-type SavedV1 = Pick<AssessmentNamesReadyV1, 'points' | 'activities'>;
+type DraftV1 = { annual: string; percent: string; bySchool: boolean; terms: TermDraftV1[] };
+type SavedV1 = Pick<AssessmentNamesReadyV1, 'points' | 'assessmentsBySchool' | 'activities'>;
 
 const typedV1 = (value: number) => String(value).replace('.', ',');
 /** Thousandths of what was typed, with up to two decimals; null while it is not a number of points. */
@@ -33,17 +45,18 @@ function milliOfV1(text: string): number | null {
   return typed ? Math.round(Number(typed[0].replace(',', '.')) * 1000) || null : null;
 }
 let nextKeyV1 = 0;
-function draftOfV1({ points, activities }: SavedV1): DraftV1 {
+function draftOfV1({ points, assessmentsBySchool, activities }: SavedV1): DraftV1 {
   return {
+    bySchool: assessmentsBySchool,
     annual: typedV1(points.annualMaximumMilli / 1000),
     percent: typedV1(
       Math.round((points.minimumApprovalMilli / points.annualMaximumMilli) * 10_000) / 100,
     ),
-    terms: points.terms.map(({ maximumMilli, qualitativeMilli, firstAssessmentMilli }, index) => ({
-      maximum: typedV1(maximumMilli / 1000),
-      qualitative: typedV1(qualitativeMilli / 1000),
-      first: typedV1(firstAssessmentMilli / 1000),
-      second: typedV1((maximumMilli - qualitativeMilli - firstAssessmentMilli) / 1000),
+    terms: points.terms.map((term, index) => ({
+      maximum: typedV1(term.maximumMilli / 1000),
+      qualitative: typedV1(term.qualitativeMilli / 1000),
+      first: typedV1(term.firstAssessmentMilli / 1000),
+      second: typedV1((quantitativeMilliV1(term) - term.firstAssessmentMilli) / 1000),
       activities: activities
         .filter(({ term }) => term === index + 1)
         .map(({ name, maximumMilli }) => ({
@@ -58,26 +71,35 @@ function draftOfV1({ points, activities }: SavedV1): DraftV1 {
 const NUMBERS_V1 = 'Preencha com números maiores que zero, com até duas casas decimais.';
 const TERMS_V1 = [1, 2, 3] as const;
 type ReadDraftV1 = {
-  /** What the trimesters, and the parts of each one, add up to as it is typed. */
+  /** What the trimesters add up to as it is typed, and what each one gives the two assessments. */
   year: string;
-  terms: readonly string[];
+  terms: readonly { text: string; quantitative: string }[];
   /** The first thing that does not add up in the year (0) and in each trimester. */
   problems: readonly (string | null)[];
   /** What would be saved, once everything adds up. */
   value: SavedV1 | null;
 };
-function readDraftV1(draft: DraftV1): ReadDraftV1 {
+function readDraftV1(draft: DraftV1, saved: SavedV1): ReadDraftV1 {
   const annual = milliOfV1(draft.annual);
   const percent = milliOfV1(draft.percent);
   /** The blue mark of what is worth that much. */
   const passing = (maximum: number | null) =>
     maximum === null || percent === null ? null : Math.round((maximum * percent) / 100_000);
-  const withPassing = (text: string, mark: number | null) =>
-    mark === null ? `${text}.` : `${text}; nota azul a partir de ${pointsTextV1(mark)}.`;
+  const fromPassing = (mark: number | null) =>
+    mark === null ? '' : `Nota azul a partir de ${pointsTextV1(mark)}.`;
   const terms = draft.terms.map((term, index) => {
     const maximum = milliOfV1(term.maximum);
-    const parts = [term.qualitative, term.first, term.second].map(milliOfV1);
-    const sum = parts.reduce<number>((all, part) => all + (part ?? 0), 0);
+    const qualitative = milliOfV1(term.qualitative);
+    const quantitative = (maximum ?? 0) - (qualitative ?? 0);
+    const before = saved.points.terms[index]!;
+    // With each teacher saying theirs, they begin from as much of the two together as before.
+    const begins =
+      Math.round((before.firstAssessmentMilli * quantitative) / quantitativeMilliV1(before) / 10) *
+      10;
+    const [first, second] = draft.bySchool
+      ? [milliOfV1(term.first), milliOfV1(term.second)]
+      : [begins, quantitative - begins];
+    const sum = (first ?? 0) + (second ?? 0);
     const activities = term.activities.map((item, place) => ({
       term: TERMS_V1[index]!,
       position: place + 1,
@@ -86,33 +108,34 @@ function readDraftV1(draft: DraftV1): ReadDraftV1 {
     }));
     let problem: string | null = null;
     if (
-      maximum === null ||
-      parts.includes(null) ||
+      [maximum, qualitative, first, second].includes(null) ||
       term.activities.some((item, at) => item.maximum.trim() && !activities[at]!.maximumMilli)
     )
       problem = NUMBERS_V1;
     else if (activities.some(({ name, maximumMilli }) => name === null && maximumMilli === null))
       problem = 'Dê um nome ou um valor a cada atividade.';
-    else if (sum !== maximum)
-      problem = `As partes somam ${pointsTextV1(sum)}, mas o trimestre vale ${pointsTextV1(maximum)}.`;
+    else if (quantitative <= 0) problem = 'O qualitativo passa do que o trimestre vale.';
+    else if (sum !== quantitative)
+      problem = `As avaliações somam ${pointsTextV1(sum)}, mas o quantitativo vale ${pointsTextV1(quantitative)}.`;
     return {
-      maximum,
-      parts,
+      points: {
+        maximumMilli: maximum ?? 0,
+        qualitativeMilli: qualitative ?? 0,
+        firstAssessmentMilli: first ?? 0,
+      },
       activities,
       problem,
-      text: withPassing(`As partes somam ${pointsTextV1(sum)}`, passing(maximum)),
+      text: fromPassing(passing(maximum)),
+      quantitative: quantitative > 0 ? pointsTextV1(quantitative) : '–',
     };
   });
   const value = {
     points: {
       annualMaximumMilli: annual ?? 0,
       minimumApprovalMilli: passing(annual) ?? 0,
-      terms: terms.map(({ maximum, parts: [qualitative, first] }) => ({
-        maximumMilli: maximum ?? 0,
-        qualitativeMilli: qualitative ?? 0,
-        firstAssessmentMilli: first ?? 0,
-      })) as YearPointsV1['terms'],
+      terms: terms.map(({ points }) => points) as YearPointsV1['terms'],
     },
+    assessmentsBySchool: draft.bySchool,
     activities: terms.flatMap(({ activities }): ReadyActivityV1[] => activities),
   };
   const found = yearPointsProblemsV1(value.points, value.activities);
@@ -122,12 +145,10 @@ function readDraftV1(draft: DraftV1): ReadDraftV1 {
     unread ? NUMBERS_V1 : foundIn(0),
     ...terms.map(({ problem }, index) => problem ?? (unread ? null : foundIn(index + 1))),
   ];
+  const sum = terms.reduce((all, { points }) => all + points.maximumMilli, 0);
   return {
-    year: withPassing(
-      `Os trimestres somam ${pointsTextV1(terms.reduce((all, { maximum }) => all + (maximum ?? 0), 0))}`,
-      passing(annual),
-    ),
-    terms: terms.map(({ text }) => text),
+    year: `Os trimestres somam ${pointsTextV1(sum)}. ${fromPassing(passing(annual))}`,
+    terms,
     problems,
     value: problems.some(Boolean) ? null : value,
   };
@@ -137,13 +158,15 @@ const sameV1 = (left: unknown, right: unknown) => JSON.stringify(left) === JSON.
 type StateV1 = { saved: AssessmentNamesReadyV1 | null; draft: DraftV1 | null };
 const unsavedV1 = ({ saved, draft }: StateV1) =>
   draft !== null &&
-  !sameV1(
-    readDraftV1(draft).value,
-    saved && { points: saved.points, activities: saved.activities },
-  );
+  saved !== null &&
+  !sameV1(readDraftV1(draft, saved).value, {
+    points: saved.points,
+    assessmentsBySchool: saved.assessmentsBySchool,
+    activities: saved.activities,
+  });
 
-/** Valores das notas: what the year, each trimester and each assessment are worth, the percent that
- * approves, and the activities the school leaves ready for the teachers. */
+/** Valores das notas: what the year, each trimester and each assessment are worth, whether the last is
+ * for each teacher to say, the percent that approves, and the activities the school leaves ready. */
 export function YearPointsCardV1({ isActive = true }: Readonly<{ isActive?: boolean }>) {
   const scope = useGradebookYear();
   if (!scope?.year) return null;
@@ -324,7 +347,7 @@ function YearPointsEditorV1({
   const { saved } = state;
   const base = useMemo(() => saved && draftOfV1(saved), [saved]);
   const shown = state.draft ?? base;
-  const read = shown && readDraftV1(shown);
+  const read = shown && saved && readDraftV1(shown, saved);
   const dirty = unsavedV1(state);
   useDraftNavigationGuardV1(dirty || saving);
   useLiveRefreshV1(load, {
@@ -367,6 +390,9 @@ function YearPointsEditorV1({
       ? { label: 'Não salvo', color: 'danger' }
       : { label: 'Editando', color: 'warning' };
   const readOnly = !saved?.gradesOnSite || saving;
+  /** The teachers' own values give way to the school's. */
+  const takesBack = saved?.assessmentsBySchool === false && read?.value?.assessmentsBySchool;
+  const regrades = saved?.graded && !sameV1(read?.value?.points, saved.points);
   const put = (change: Partial<DraftV1>) => setState({ saved, draft: { ...shown!, ...change } });
   const putTerm = (at: number, change: Partial<TermDraftV1>) =>
     put({
@@ -407,6 +433,26 @@ function YearPointsEditorV1({
                 </div>
                 <SumV1 problem={read.problems[0]!} text={read.year} />
               </div>
+              {saved.gradesOnSite ? (
+                <Switch
+                  className="@5xl:col-span-2 @5xl:pt-8"
+                  isSelected={shown.bySchool}
+                  isDisabled={saving}
+                  onChange={(bySchool) => put({ bySchool })}
+                >
+                  <Switch.Content>
+                    <Switch.Control>
+                      <Switch.Thumb />
+                    </Switch.Control>
+                    A escola define o valor das duas avaliações
+                  </Switch.Content>
+                  <Description>
+                    {shown.bySchool
+                      ? 'O mesmo em todas as turmas.'
+                      : 'Cada professor divide o quantitativo entre elas, em cada turma.'}
+                  </Description>
+                </Switch>
+              ) : null}
             </div>
             <div className="grid gap-4 @5xl:grid-cols-3">
               {shown.terms.map((term, index) => {
@@ -427,13 +473,23 @@ function YearPointsEditorV1({
                 return (
                   <fieldset key={at} className="grid min-w-0 grid-cols-1 content-start gap-2">
                     <legend className="mb-2 text-sm font-semibold">{at}º trimestre</legend>
-                    <div className="grid grid-cols-2 gap-2">
+                    <div className="grid grid-cols-3 gap-2">
                       {field('maximum', 'Vale')}
                       {field('qualitative', 'Qualitativo')}
-                      {field('first', assessmentLabelV1(1, at, saved.names))}
-                      {field('second', assessmentLabelV1(2, at, saved.names))}
+                      <dl className="grid min-w-0 content-between pb-2 ps-1">
+                        <dt className="truncate text-xs font-medium">Quantitativo</dt>
+                        <dd className="text-sm font-semibold tabular-nums">
+                          {read.terms[index]!.quantitative}
+                        </dd>
+                      </dl>
                     </div>
-                    <SumV1 problem={read.problems[at]!} text={read.terms[index]!} />
+                    {shown.bySchool ? (
+                      <div className="grid grid-cols-2 gap-2">
+                        {field('first', assessmentLabelV1(1, at, saved.names))}
+                        {field('second', assessmentLabelV1(2, at, saved.names))}
+                      </div>
+                    ) : null}
+                    <SumV1 problem={read.problems[at]!} text={read.terms[index]!.text} />
                     {saved.gradesOnSite || term.activities.length ? (
                       <ActivitiesV1
                         of={of}
@@ -464,7 +520,7 @@ function YearPointsEditorV1({
               variant="primary"
               isDisabled={!dirty || !read?.value || saving}
               onPress={() => {
-                if (saved.graded && !sameV1(read!.value!.points, saved.points)) setAsking(true);
+                if (regrades || takesBack) setAsking(true);
                 else void save(read!.value!);
               }}
             >
@@ -488,9 +544,19 @@ function YearPointsEditorV1({
               <AlertDialog.Header>
                 <AlertDialog.Heading>Mudar os valores das notas de {year}?</AlertDialog.Heading>
               </AlertDialog.Header>
-              <AlertDialog.Body>
-                O ano já tem notas. Elas ficam como estão, e todos os resultados são recalculados
-                com os novos valores, no Centro e no Portal do Aluno.
+              <AlertDialog.Body className="grid gap-2">
+                {takesBack ? (
+                  <p>
+                    As avaliações de todas as turmas passam a valer o que a escola definiu, no lugar
+                    do que cada professor escolheu.
+                  </p>
+                ) : null}
+                {regrades ? (
+                  <p>
+                    O ano já tem notas. Elas ficam como estão, e todos os resultados são
+                    recalculados com os novos valores, no Centro e no Portal do Aluno.
+                  </p>
+                ) : null}
               </AlertDialog.Body>
               <AlertDialog.Footer>
                 <Button variant="secondary" onPress={() => setAsking(false)}>
@@ -503,7 +569,7 @@ function YearPointsEditorV1({
                     void save(read!.value!);
                   }}
                 >
-                  Salvar e recalcular
+                  {regrades ? 'Salvar e recalcular' : 'Salvar'}
                 </Button>
               </AlertDialog.Footer>
             </AlertDialog.Dialog>

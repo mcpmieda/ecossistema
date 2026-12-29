@@ -27,6 +27,7 @@ const ready = (
   councilLimit: 2,
   previousCouncilRule: false,
   points: POINTS_V1,
+  assessmentsBySchool: true,
   activities: [],
   gradesOnSite: true,
   graded: false,

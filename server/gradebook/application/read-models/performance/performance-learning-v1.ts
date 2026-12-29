@@ -1,11 +1,13 @@
-import { performanceResultCountsV2 } from '../../../../../shared/gradebook-contracts/performance/relational-performance-v2';
+import { performanceCellCountsV2 } from '../../../../../shared/gradebook-contracts/performance/relational-performance-v2';
 import type { PerformanceAnalyticsV6 } from '../../../../../shared/gradebook-contracts/performance/performance-analytics-v6';
 import {
   isParticipationLabelV1,
   type PerformanceLearningV1,
 } from '../../../../../shared/gradebook-contracts/performance/performance-learning-v1';
 import {
+  isGradedV2,
   performanceCellV2,
+  underWayV2,
   type PerformanceProjectionV2,
   type PerformanceFactV2,
 } from '../../results/relational-performance-facts-v2';
@@ -19,7 +21,12 @@ export const numericV1 = (values: readonly (number | null)[]): number[] =>
   values.filter((item): item is number => item !== null);
 const participationFacts = (projection: PerformanceProjectionV2, terms: readonly Term[]) =>
   projection.facts.filter(
-    (fact) => terms.includes(fact.term) && fact.slot >= 11 && isParticipationLabelV1(fact.label),
+    (fact) =>
+      terms.includes(fact.term) &&
+      fact.slot >= 11 &&
+      isParticipationLabelV1(fact.label) &&
+      // While the trimester goes on, a blank one is still to come.
+      (isGradedV2(fact) || !underWayV2(projection, fact.term)),
   );
 function participationValue(facts: readonly PerformanceFactV2[]) {
   // BN-DEC-042: a blank instrument was not done, so it keeps its maximum and adds no points.
@@ -75,10 +82,7 @@ function termRecurrenceV1(projection: PerformanceProjectionV2, term: Term) {
   if (term > 1) {
     const currentResult = performanceCellV2(projection, term, 'regular');
     const previousResult = performanceCellV2(projection, (term - 1) as Term, 'regular');
-    if (
-      performanceResultCountsV2(currentResult.state) &&
-      performanceResultCountsV2(previousResult.state)
-    ) {
+    if (performanceCellCountsV2(currentResult) && performanceCellCountsV2(previousResult)) {
       assessed = true;
       consecutive = currentResult.level === 'below' && previousResult.level === 'below';
     }

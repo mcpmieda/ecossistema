@@ -319,7 +319,8 @@ it('refuses points that do not add up, and gives a new year the ones of before',
   ])
     await expect(set(wrong)).rejects.toThrow('ano_letivo_pontos_ck');
   await set(
-    `total_anual=200000,minimo_aprovacao=140000,trimestre_total='{60000,60000,80000}',trimestre_qualitativo='{30000,30000,40000}'`,
+    `total_anual=200000,minimo_aprovacao=140000,trimestre_total='{60000,60000,80000}',trimestre_qualitativo='{30000,30000,40000}',
+      avaliacoes_da_escola=false`,
   );
   await school.exec(`INSERT INTO gradebook.atividade_padrao(ano,trimestre,posicao,nome,maximo)
     VALUES (2027,1,1,'CADERNO',5000),(2027,1,2,NULL,3000)`);
@@ -335,8 +336,8 @@ it('refuses points that do not add up, and gives a new year the ones of before',
     { trimestre: 1, posicao: 2, nome: null, maximo: 3000 },
   ]);
   const { rows } = await school.query(
-    `SELECT total_anual,minimo_aprovacao,trimestre_total::text,trimestre_qualitativo::text,trimestre_avaliacao1::text,notas_no_site
-    FROM gradebook.ano_letivo WHERE ano=2028`,
+    `SELECT total_anual,minimo_aprovacao,trimestre_total::text,trimestre_qualitativo::text,trimestre_avaliacao1::text,notas_no_site,
+      avaliacoes_da_escola FROM gradebook.ano_letivo WHERE ano=2028`,
   );
   expect(rows).toEqual([
     {
@@ -346,6 +347,7 @@ it('refuses points that do not add up, and gives a new year the ones of before',
       trimestre_qualitativo: '{30000,30000,40000}',
       trimestre_avaliacao1: '{8500,8500,13000}',
       notas_no_site: true,
+      avaliacoes_da_escola: false,
     },
   ]);
 });

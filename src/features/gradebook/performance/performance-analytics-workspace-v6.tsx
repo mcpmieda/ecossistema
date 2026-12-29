@@ -1,4 +1,4 @@
-import { performanceResultCountsV2 } from '../../../../shared/gradebook-contracts/performance/relational-performance-v2';
+import { performanceCellCountsV2 } from '../../../../shared/gradebook-contracts/performance/relational-performance-v2';
 import { schoolTimeTextV1 } from '../../../../shared/locale-format-v1';
 import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import { PerformanceTeacherExportV6 } from './performance-teacher-export-v6';
@@ -177,13 +177,14 @@ function missingSelectionV6(
 function componentStudentItemsV6(value: PerformanceAnalyticsV6, component: AnalyticsComponentV6) {
   return value.students.map((item) => {
     const cell = item.cells.find((entry) => entry.offerId === component.offer.id)!;
+    const counts = performanceCellCountsV2(cell.result);
     return {
       id: item.student.id,
       number: item.student.number,
       name: item.student.name,
-      meanPercent: performanceResultCountsV2(cell.result.state) ? cell.percent : null,
-      below: performanceResultCountsV2(cell.result.state) && cell.result.level === 'below' ? 1 : 0,
-      complete: performanceResultCountsV2(cell.result.state) ? 1 : 0,
+      meanPercent: cell.percent,
+      below: counts && cell.result.level === 'below' ? 1 : 0,
+      complete: counts ? 1 : 0,
       partial: cell.result.state === 'partial' ? 1 : 0,
       deltaPP: cell.deltaPP,
     };

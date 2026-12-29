@@ -1,4 +1,4 @@
-import { Card, Label, Skeleton, Switch } from '@heroui/react';
+import { Card, Skeleton, Switch } from '@heroui/react';
 import { useGradebookYear } from '../../../platform/gradebook-year-context';
 import { useYearSettingV1, YearSettingChipV1, YearSettingFailureV1 } from './year-setting-v1';
 
@@ -45,11 +45,11 @@ function PreviousCouncilRuleEditorV1({
         {state.phase === 'loading' ? <Skeleton className="h-10 rounded-xl" /> : null}
         {saved === null ? null : (
           <Switch isSelected={saved} onChange={(value) => void save(value)}>
-            <Switch.Control>
-              <Switch.Thumb />
-            </Switch.Control>
             <Switch.Content>
-              <Label>Aprovado no conselho anterior é reprovado se perder uma disciplina</Label>
+              <Switch.Control>
+                <Switch.Thumb />
+              </Switch.Control>
+              Aprovado no conselho anterior é reprovado se perder uma disciplina
             </Switch.Content>
           </Switch>
         )}

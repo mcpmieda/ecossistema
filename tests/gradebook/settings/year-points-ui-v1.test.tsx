@@ -26,13 +26,16 @@ beforeEach(() => {
     councilLimit: 2,
     previousCouncilRule: false,
     points: POINTS_V1,
+    assessmentsBySchool: true,
     activities: [],
     gradesOnSite: true,
     graded: false,
   };
   vi.mocked(requestAssessmentNamesV1).mockImplementation(async (request) => {
-    if (request.operation === 'save-points')
-      saved = { ...saved, points: request.points, activities: request.activities };
+    if (request.operation === 'save-points') {
+      const { points, assessmentsBySchool, activities } = request;
+      saved = { ...saved, points, assessmentsBySchool, activities };
+    }
     return saved;
   });
 });
@@ -59,16 +62,16 @@ it('says what does not add up while it is typed, and saves once it does', async 
   expect((await field('Qualitativo do 1º trimestre')).value).toBe('16,5');
   // The 2nd assessment under the school's name for it.
   expect((await field('SIMULADO do 1º trimestre')).value).toBe('5');
-  expect(screen.getByText('Os trimestres somam 100; nota azul a partir de 60.')).toBeTruthy();
+  expect(screen.getByText('Os trimestres somam 100. Nota azul a partir de 60.')).toBeTruthy();
   expect(button('Salvar').disabled).toBe(true);
 
   await type(user, 'Qualitativo do 1º trimestre', '18');
-  expect(screen.getByText('As partes somam 31,5, mas o trimestre vale 30.')).toBeTruthy();
+  expect(screen.getByText('As avaliações somam 13,5, mas o quantitativo vale 12.')).toBeTruthy();
   expect(button('Salvar').disabled).toBe(true);
   await type(user, 'Avaliação 1 do 1º trimestre', '7');
   await type(user, 'Aprovação (%)', '70');
   // 21 of the 30 of the 1º and of the 2º trimestre.
-  expect(screen.getAllByText('As partes somam 30; nota azul a partir de 21.')).toHaveLength(2);
+  expect(screen.getAllByText('Nota azul a partir de 21.')).toHaveLength(2);
   await user.click(button('Salvar'));
   await screen.findByText('Salvo');
   const [first, ...others] = POINTS_V1.terms;
@@ -82,13 +85,14 @@ it('says what does not add up while it is typed, and saves once it does', async 
         minimumApprovalMilli: 70_000,
         terms: [{ ...first, qualitativeMilli: 18_000, firstAssessmentMilli: 7_000 }, ...others],
       },
+      assessmentsBySchool: true,
       activities: [],
     },
   ]);
 
   // A trimester worth the whole year, and what is not a number.
   await type(user, 'Vale do 3º trimestre', '100');
-  expect(screen.getByText('As partes somam 40, mas o trimestre vale 100.')).toBeTruthy();
+  expect(screen.getByText('As avaliações somam 18, mas o quantitativo vale 78.')).toBeTruthy();
   expect(screen.getByText('Os trimestres somam 160, mas o ano vale 100.')).toBeTruthy();
   await type(user, 'Vale do 3º trimestre', 'dez');
   expect(
@@ -122,6 +126,39 @@ it('asks before calculating a year with grades again, and keeps what was typed w
   ).toBeTruthy();
   expect(screen.getByText('Não salvo')).toBeTruthy();
   expect((await field('Aprovação (%)')).value).toBe('70');
+});
+
+it('leaves the assessments to each teacher, and asks before it takes them back', async () => {
+  const user = userEvent.setup();
+  render(<YearPointsCardV1 />);
+  const bySchool = await screen.findByRole<HTMLInputElement>('switch', {
+    name: 'A escola define o valor das duas avaliações',
+  });
+  expect(bySchool.checked).toBe(true);
+  await user.click(bySchool);
+  expect(screen.queryByRole('textbox', { name: 'SIMULADO do 1º trimestre' })).toBeNull();
+  // The teachers begin from as much of the two together as the school gave the 1st: 8,5 of 13,5.
+  await type(user, 'Qualitativo do 1º trimestre', '3');
+  await user.click(button('Salvar'));
+  await screen.findByText('Salvo');
+  const [first, ...others] = POINTS_V1.terms;
+  expect(sent()).toMatchObject([
+    {
+      assessmentsBySchool: false,
+      points: {
+        terms: [{ ...first, qualitativeMilli: 3_000, firstAssessmentMilli: 17_000 }, ...others],
+      },
+    },
+  ]);
+
+  await user.click(bySchool);
+  expect((await field('SIMULADO do 1º trimestre')).value).toBe('10');
+  await user.click(button('Salvar'));
+  const dialog = await screen.findByRole('alertdialog');
+  expect(within(dialog).getByText(/no lugar do que cada professor escolheu/u)).toBeTruthy();
+  await user.click(within(dialog).getByRole('button', { name: 'Salvar' }));
+  await waitFor(() => expect(sent()).toHaveLength(2));
+  expect(sent()[1]!.assessmentsBySchool).toBe(true);
 });
 
 it('leaves activities ready, with a name or a value, in the order the school puts them', async () => {

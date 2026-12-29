@@ -78,7 +78,7 @@ function preparedSourceV2(
   const source = reader.projectPreparedSourceV2(context.profile.link, revision, {
     ...preparedPayloadV2.parse(row.payload_json),
     year_points: row.year_points,
-    year_closed: row.year_closed,
+    closed_terms: row.closed_terms,
     account_id: accountId,
     data_version: revision,
   });
@@ -359,7 +359,7 @@ async function closingSourceV2(
       {
         payload_json: latest.payload_json,
         year_points: latest.year_points,
-        year_closed: latest.year_closed,
+        closed_terms: latest.closed_terms,
       } as ScopedRowV2,
       revision,
       reader,

@@ -38,7 +38,10 @@ import {
   textOrNullV1,
   yesV1,
 } from './agenda-v1';
-import type { YearPointsV1 } from '../../../../shared/gradebook-contracts/settings/year-points-v1';
+import {
+  quantitativeMilliV1,
+  type YearPointsV1,
+} from '../../../../shared/gradebook-contracts/settings/year-points-v1';
 import { YEAR_POINTS_SQL_V1, yearPointsOfV1 } from '../settings/year-points-v1';
 import { arrivalsV1, departuresV1, elsewhereV1, moveKeyV1 } from './moves-v1';
 import { classGridsV1 } from './sync-teachers-v1';
@@ -85,6 +88,8 @@ export type PortalYearV1 = {
   readonly today: string;
   readonly names: AssessmentNamesV1;
   readonly points: YearPointsV1;
+  /** Otherwise each teacher says what the assessments are worth. */
+  readonly assessmentsBySchool: boolean;
   readonly terms: readonly PortalTermV1[];
 };
 /**
@@ -94,7 +99,7 @@ export type PortalYearV1 = {
  */
 export async function portalYearV1(tx: TxV1, year: number): Promise<PortalYearV1> {
   const [row] = await tx.query<Row>(
-    `SELECT ${YEAR_POINTS_SQL_V1}::text AS points,y.nomes_avaliacoes::text AS names,
+    `SELECT ${YEAR_POINTS_SQL_V1}::text AS points,y.avaliacoes_da_escola::int AS by_school,y.nomes_avaliacoes::text AS names,
       to_char(${SCHOOL_TODAY_SQL_V1},'YYYY-MM-DD') AS today,(${schoolYearStartedSqlV1('$1')})::int AS started,
       (SELECT json_agg(to_char(p.fecha_em,'YYYY-MM-DD') ORDER BY t) FROM generate_series(1,3) t
         LEFT JOIN gradebook.prazo_lancamento p ON p.ano=y.ano AND p.trimestre=t)::text AS closings
@@ -126,6 +131,7 @@ export async function portalYearV1(tx: TxV1, year: number): Promise<PortalYearV1
     today,
     names: assessmentNamesSchemaV1.parse(JSON.parse(String(row!.names))),
     points: yearPointsOfV1(row!.points),
+    assessmentsBySchool: yesV1(row!.by_school),
     terms,
   };
 }
@@ -138,14 +144,13 @@ export const PART_COLUMNS_V1 = `i.id,i.trimestre,i.slot,i.maximo,i.descricao,
 export function partOfV1(row: Row, { names, points }: PortalYearV1): PartV1 {
   const slot = Number(row.slot);
   const term = termOfV1(row.trimestre);
-  const { maximumMilli, qualitativeMilli } = points.terms[term - 1]!;
   const own = row.maximo === null ? null : Number(row.maximo) / 1000;
   return {
     id: String(row.id),
     term,
     kind: KINDS[slot] ?? 'atividade',
     name: assessmentLabelV1(slot, term, names, textOrNullV1(row.descricao)),
-    max: slot === 3 ? (maximumMilli - qualitativeMilli) / 1000 : own,
+    max: slot === 3 ? quantitativeMilliV1(points.terms[term - 1]!) / 1000 : own,
     from: textOrNullV1(row.inicio),
     to: textOrNullV1(row.fim),
   };
@@ -273,6 +278,7 @@ export async function readTeachersPortalV1(
       today: about.today,
       teacher: { oid, name },
       points: about.points,
+      assessmentsBySchool: about.assessmentsBySchool,
       terms: about.terms,
       classes,
       lessons: await lessonsV1(tx, year, classes),

@@ -18,10 +18,22 @@ export function reportMarkV3(grade: CouncilGradeV3): string {
   if (grade.state === 'repeat-failure') return 'R/R';
   return grade.valueMilli === null ? '' : reportNumberV3(grade.valueMilli);
 }
+const NO_GRADE_V3: CouncilGradeV3 = {
+  valueMilli: null,
+  state: 'not-recorded',
+  level: 'not-classified',
+};
 /** The year's total of a component: with the recovery once it is complete; until then, and
- * when the student did not take it, the total of the marks as they are. */
-export const finalGradeV3 = (component: CouncilComponentV3): CouncilGradeV3 =>
-  component.recovery.state === 'complete' ? component.recovery : component.annual;
+ * when the student did not take it, the total of the marks as they are. There is none while the year
+ * is under way. */
+export function finalGradeV3({
+  result,
+  recovery,
+  annual,
+}: Pick<CouncilComponentV3, 'result' | 'recovery' | 'annual'>): CouncilGradeV3 {
+  if (result === 'in-progress') return NO_GRADE_V3;
+  return recovery.state === 'complete' ? recovery : annual;
+}
 
 /** The components whose column is tinted: not passed, or with the recovery still to come. */
 export const FAILED_RESULTS_V3: ReadonlySet<CouncilComponentV3['result']> = new Set([

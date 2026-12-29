@@ -27,6 +27,7 @@ const ready = (): AssessmentNamesResponseV1 => ({
   version: 0,
   names: {},
   points: POINTS_V1,
+  assessmentsBySchool: true,
   activities: [],
   gradesOnSite: true,
   graded: false,

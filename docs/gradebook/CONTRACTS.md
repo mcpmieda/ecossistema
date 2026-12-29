@@ -39,6 +39,17 @@ anterior. Um só tipo, `YearPointsV1` (`shared/gradebook-contracts/settings/year
   atividade ou recuperação lançada acima do novo valor (`conflict`, com `term`). As avaliações de todas as
   disciplinas do ano acompanham, e a revisão é uma `academic-policy`. As atividades prontas
   (`gradebook.atividade_padrao`) não entram no cálculo e não a registram.
+- **Quem define as duas avaliações** (`avaliacoes_da_escola`, `assessmentsBySchool`; pedido do responsável de
+  29/12/2026): a escola, para todas as turmas, como todo ano começa; ou cada professor, em cada turma e trimestre,
+  sempre somando o quantitativo (operação `assessments` do portal do professor). O valor em vigor é sempre o de
+  `instrumento.maximo`. Desligar a chave não muda nada; ligar de novo põe os da escola em todas as turmas, e um
+  quantitativo novo recomeça da divisão da escola só no trimestre dele. A paralela vale o quantitativo.
+- **Em curso** (decisão do responsável de 29/12/2026), só no ano lançado no portal do professor: o 1º e o 2º
+  trimestre têm resultado quando fecham (o dia seguinte ao último de `prazo_lancamento`, que fecha também os
+  anteriores), e o ano, em cada turma, desde a primeira nota dela no 3º. Antes disso o total é o das notas até ali:
+  `level: 'not-classified'` com valor, fora dos indicadores, sem recuperação, e a situação é EM CURSO. A nota de cada
+  avaliação continua azul ou vermelha. O regimento só conta com o 3º trimestre fechado. No Portal do Aluno, cada
+  trimestre vale quando fecha, e o resultado do ano, quando o 3º fecha (`academic_year_policy_v1.closed_terms`).
 - **Portal:** a edição leva os pontos (`points`) só no ano com notas lançadas no site, o único em que eles mudam: a
   nota publicada continua com os pontos com que saiu. O ano de planilhas não ganha edição nova, e o leitor usa os do
   ano (`academic_year_policy_v1.points`), que a leitura põe ao lado de cada edição.

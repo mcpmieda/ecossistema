@@ -1,3 +1,4 @@
+import { quantitativeMilliV1 } from '../../../../shared/gradebook-contracts/settings/year-points-v1';
 import type {
   MarkChangeV1,
   MarkConflictV1,
@@ -39,7 +40,10 @@ type ChangeOf<Name extends TeachersPortalChangeV1['operation']> = Extract<
 
 /** Nothing of the request is saved, and the page says why. */
 class RefusedV1 extends Error {
-  constructor(readonly reason: PortalRefusalV1) {
+  constructor(
+    readonly reason: PortalRefusalV1,
+    readonly at?: string,
+  ) {
     super(reason);
   }
 }
@@ -266,7 +270,7 @@ async function saveActivityV1(
   tx: TxV1,
   scope: ScopeV1,
   { part, term, name, max, from, to }: ChangeOf<'activity'>,
-): Promise<TeachersPortalAnswerV1> {
+): Promise<void> {
   await mustBeOpenV1(tx, scope, new Set([term]));
   // One day alone is the whole period.
   const start = from ?? to;
@@ -307,7 +311,30 @@ async function saveActivityV1(
       [scope.of.offerId, term, slot, name, milli, start, end],
     );
   }
-  return partsAfterV1(tx, scope);
+}
+/** What each of the two assessments is worth in the class, always as much as the school gives them
+ * together, in a year it leaves that to the teachers. */
+async function saveAssessmentsV1(
+  tx: TxV1,
+  scope: ScopeV1,
+  { term, first }: ChangeOf<'assessments'>,
+): Promise<void> {
+  if (scope.about.assessmentsBySchool) refuse('by-school');
+  await mustBeOpenV1(tx, scope, new Set([term]));
+  const milli = Math.round(first * 1000);
+  const second = quantitativeMilliV1(scope.about.points.terms[term - 1]!) - milli;
+  if (second <= 0) refuse('invalid');
+  const [above] = await tx.query<Row>(
+    `SELECT n.aluno_id FROM gradebook.instrumento i JOIN gradebook.nota n ON n.instrumento_id=i.id
+    WHERE i.oferta_id=$1 AND i.trimestre=$2 AND n.valor>CASE i.slot WHEN 1 THEN $3::integer WHEN 2 THEN $4::integer END LIMIT 1`,
+    [scope.of.offerId, term, milli, second],
+  );
+  if (above) refuse('over-maximum');
+  await tx.executeNative(
+    `UPDATE gradebook.instrumento SET maximo=CASE slot WHEN 1 THEN $3::integer ELSE $4::integer END
+    WHERE oferta_id=$1 AND trimestre=$2 AND slot IN (1,2)`,
+    [scope.of.offerId, term, milli, second],
+  );
 }
 async function dropActivityV1(
   tx: TxV1,
@@ -324,14 +351,39 @@ async function dropActivityV1(
     [Number(part)],
   );
   if (changes === 0) return refuse('has-grades');
-  return partsAfterV1(tx, scope);
+  return partsAfterV1(tx, [scope]);
 }
-/** The families of the class see its activities. */
-async function partsAfterV1(tx: TxV1, scope: ScopeV1): Promise<TeachersPortalAnswerV1> {
-  const studentIds = await classroomV1(tx, scope);
+/** The same thing in the class and in the teacher's others it was asked for too: in all of them, or in
+ * none. */
+async function inClassesV1(
+  tx: TxV1,
+  scope: ScopeV1,
+  also: readonly string[],
+  save: (scope: ScopeV1) => Promise<void>,
+): Promise<TeachersPortalAnswerV1> {
+  const scopes = [scope];
+  for (const id of new Set(also))
+    if (id !== String(scope.of.offerId))
+      scopes.push({ ...scope, of: await subjectV1(tx, scope.entry, id) });
+  for (const one of scopes)
+    await save(one).catch((cause: unknown) => {
+      if (cause instanceof RefusedV1 && scopes.length > 1)
+        throw new RefusedV1(cause.reason, String(one.of.offerId));
+      throw cause;
+    });
+  return partsAfterV1(tx, scopes);
+}
+/** What each class has a grade in now. Its families see it. */
+async function partsAfterV1(tx: TxV1, scopes: readonly ScopeV1[]): Promise<TeachersPortalAnswerV1> {
+  const parts: Record<string, readonly PartV1[]> = {};
+  const studentIds: number[] = [];
+  for (const scope of scopes) {
+    studentIds.push(...(await classroomV1(tx, scope)));
+    const rows = await partsV1(tx, scope);
+    parts[scope.of.offerId] = rows.map((row) => partOfV1(row, scope.about));
+  }
   if (studentIds.length)
-    await recordResetWriteV1(tx, scope.entry.year, 'marks', { changed: true, studentIds });
-  const parts: PartV1[] = (await partsV1(tx, scope)).map((row) => partOfV1(row, scope.about));
+    await recordResetWriteV1(tx, scopes[0]!.entry.year, 'marks', { changed: true, studentIds });
   return { state: 'saved', parts };
 }
 
@@ -421,7 +473,10 @@ async function applyV1(
     case 'marks':
       return saveMarksV1(tx, scope, change.marks);
     case 'activity':
-      return saveActivityV1(tx, scope, change);
+      if (change.part !== null && change.also.length) return refuse('invalid');
+      return inClassesV1(tx, scope, change.also, (one) => saveActivityV1(tx, one, change));
+    case 'assessments':
+      return inClassesV1(tx, scope, change.also, (one) => saveAssessmentsV1(tx, one, change));
     case 'drop-activity':
       return dropActivityV1(tx, scope, change);
     case 'settle':
@@ -438,6 +493,7 @@ const ACADEMIC = new Set<TeachersPortalChangeV1['operation']>([
   'marks',
   'activity',
   'drop-activity',
+  'assessments',
 ]);
 export async function changeTeachersPortalV1(
   database: GradebookPostgresTransactionalPortV1,
@@ -452,7 +508,8 @@ export async function changeTeachersPortalV1(
       return applyV1(tx, person, entry, change);
     });
   } catch (cause) {
-    if (cause instanceof RefusedV1) return { state: 'refused', reason: cause.reason };
+    if (cause instanceof RefusedV1)
+      return { state: 'refused', reason: cause.reason, ...(cause.at && { at: cause.at }) };
     throw cause;
   }
 }

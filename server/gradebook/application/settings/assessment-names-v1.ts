@@ -125,6 +125,7 @@ export function createAssessmentNamesServiceV1(database: GradebookPostgresWriteP
               council_limit: unknown;
               previous_council_rule: unknown;
               points_json: unknown;
+              assessments_by_school: unknown;
               activities_json: unknown;
               grades_on_site: unknown;
               graded: unknown;
@@ -136,6 +137,7 @@ export function createAssessmentNamesServiceV1(database: GradebookPostgresWriteP
           y.max_componentes_conselho AS council_limit,
           COALESCE((to_jsonb(y)->>'bloquear_conselho_anterior')::boolean,false) AS previous_council_rule,
           ${YEAR_POINTS_SQL_V1} AS points_json,${YEAR_ACTIVITIES_SQL_V1} AS activities_json,
+          y.avaliacoes_da_escola::int AS assessments_by_school,
           y.notas_no_site::int AS grades_on_site,(${YEAR_GRADED_SQL_V1})::int AS graded
           FROM gradebook.ano_letivo y WHERE ano=$1 ${request.operation === 'read' ? '' : 'FOR UPDATE'}`.trim(),
               [request.year],
@@ -161,6 +163,7 @@ export function createAssessmentNamesServiceV1(database: GradebookPostgresWriteP
             councilLimit,
             previousCouncilRule,
             points: yearPointsOfV1(row.points_json),
+            assessmentsBySchool: row.assessments_by_school === 1,
             activities: JSON.parse(String(row.activities_json)),
             gradesOnSite: row.grades_on_site === 1,
             graded: row.graded === 1,

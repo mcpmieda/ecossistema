@@ -87,6 +87,7 @@ const create = async (activity: Partial<ActivityV1> = {}) => {
   return change({
     operation: 'activity',
     id,
+    also: [],
     part: null,
     term: 1,
     name: 'Caderno',
@@ -94,6 +95,19 @@ const create = async (activity: Partial<ActivityV1> = {}) => {
     from: day,
     to: null,
     ...activity,
+  });
+};
+
+const SECOND_CLASS = 900;
+/** The 6B, where the teacher has the same subject. */
+const openSecondClass = async (sourceId: string, name: string) => {
+  await school.exec(`INSERT INTO gradebook.turma(id,ano,codigo,nome,etapa,turno)
+    VALUES (${SECOND_CLASS},${YEAR},'6B','6º ANO B',6,'MATUTINO')`);
+  const lessons: Parameters<typeof seedGridV1>[2] = [['LÍNGUA PORTUGUESA', { sourceId, name }]];
+  await seedGridV1(school, YEAR, lessons, true, SECOND_CLASS);
+  await database().transaction(async (tx) => {
+    await lockResetWriterV1(tx, YEAR);
+    await writeOffersV1(tx, YEAR);
   });
 };
 
@@ -278,7 +292,7 @@ describe('the activities the teacher makes', () => {
     const day = `${YEAR}-04-20`;
     const edited = { term: 1, name: 'Caderno de campo', from: day, to: day } as const;
     const edit = (max: number) =>
-      change({ operation: 'activity', id, part: activity, ...edited, max });
+      change({ operation: 'activity', id, also: [], part: activity, ...edited, max });
     expect(await edit(3)).toEqual({ state: 'refused', reason: 'over-maximum' });
     expect(await edit(4)).toMatchObject({ state: 'saved' });
     const drop = () => change({ operation: 'drop-activity', id, part: activity });
@@ -290,6 +304,87 @@ describe('the activities the teacher makes', () => {
       state: 'refused',
       reason: 'not-yours',
     });
+  });
+});
+
+describe('several classes at once', () => {
+  /** The 6A and the 6B, both of Helena. */
+  const twoClasses = async () => {
+    await openSecondClass('101', 'HELENA DUARTE');
+    return (await read()).classes.map(({ id }) => id) as [string, string];
+  };
+  const activity = (id: string, also: string[], max: number, part: string | null = null) =>
+    change({
+      ...{ operation: 'activity', id, also, part, term: 1, name: 'Mapa', max },
+      ...{ from: `${YEAR}-04-16`, to: null },
+    });
+  const activities = async () =>
+    (await read()).classes.map(({ parts }) =>
+      parts.filter(({ kind }) => kind === 'atividade').map(({ max }) => max),
+    );
+
+  it('makes the same activity in all of them, or in none', async () => {
+    const [first, second] = await twoClasses();
+    const made = await activity(first, [second, first, second], 10);
+    expect(made).toMatchObject({ state: 'saved' });
+    expect(Object.keys((made as { parts: object }).parts)).toEqual([first, second]);
+    expect(await activities()).toEqual([[10], [10]]);
+    // Six more fit in the first and, with one more there already, not in the second.
+    await activity(second, [], 3);
+    expect(await activity(first, [second], 6)).toEqual({
+      state: 'refused',
+      reason: 'over-balance',
+      at: second,
+    });
+    expect(await activities()).toEqual([[10], [10, 3]]);
+    // Of another teacher, or to change the ones that exist: none.
+    const [marcos] = (await read(teacher(MARCOS))).classes;
+    expect(await activity(first, [marcos!.id], 1)).toMatchObject({ reason: 'not-yours' });
+    const { part } = await portuguese();
+    expect(await activity(first, [second], 1, part('atividade').id)).toMatchObject({
+      reason: 'invalid',
+    });
+  });
+
+  it('says what the assessments are worth when the school leaves it to the teachers', async () => {
+    const [first, second] = await twoClasses();
+    const worth = (points: number, also: string[] = [], term: 1 | 2 = 1) =>
+      change({ operation: 'assessments', id: first, also, term, first: points });
+    expect(await worth(10)).toEqual({ state: 'refused', reason: 'by-school' });
+    expect(await read()).toMatchObject({ assessmentsBySchool: true });
+    await school.exec('UPDATE gradebook.ano_letivo SET avaliacoes_da_escola=false');
+    expect(await read()).toMatchObject({ assessmentsBySchool: false });
+
+    // Always what the school gives the two together, and the parallel test as much as they are worth.
+    expect(await worth(10, [second])).toMatchObject({ state: 'saved' });
+    const now = async () =>
+      (await read()).classes.map(({ parts }) =>
+        parts.filter(({ term }) => term === 1).map(({ max }) => max),
+      );
+    expect(await now()).toEqual([
+      [10, 3.5, 13.5],
+      [10, 3.5, 13.5],
+    ]);
+    expect(await worth(13.5)).toEqual({ state: 'refused', reason: 'invalid' });
+    expect(await worth(8, [], 2)).toEqual({ state: 'refused', reason: 'not-started' });
+
+    // Never under a grade already typed, in any of the classes.
+    await seedStudentV1(school, 4, { [YEAR]: null });
+    await school.exec(
+      `UPDATE gradebook.vinculo SET turma_id=${SECOND_CLASS} WHERE aluno_id=${YEAR}0004`,
+    );
+    const there = (await read()).classes[1]!.parts.find(({ kind }) => kind === 'primeira')!.id;
+    const marks = [{ part: there, student: `${YEAR}0004`, from: null, to: 9 }];
+    expect(await change({ operation: 'marks', id: second, marks })).toEqual({ state: 'saved' });
+    expect(await worth(8.5, [second])).toEqual({
+      state: 'refused',
+      reason: 'over-maximum',
+      at: second,
+    });
+    expect(await now()).toEqual([
+      [10, 3.5, 13.5],
+      [10, 3.5, 13.5],
+    ]);
   });
 });
 
@@ -330,7 +425,7 @@ describe('the class and the school', () => {
 });
 
 describe('a student who changes class', () => {
-  const NEW_CLASS = 900;
+  const NEW_CLASS = SECOND_CLASS;
   const marcos = teacher(MARCOS);
   /** Ana, out of Helena's 6A and into the 6B, where Marcos teaches the same subject. */
   const move = async () => {
@@ -343,19 +438,7 @@ describe('a student who changes class', () => {
       id,
       marks: [{ part: caderno, student: ANA, from: null, to: 4 }],
     });
-    await school.exec(`INSERT INTO gradebook.turma(id,ano,codigo,nome,etapa,turno)
-      VALUES (${NEW_CLASS},${YEAR},'6B','6º ANO B',6,'MATUTINO')`);
-    await seedGridV1(
-      school,
-      YEAR,
-      [['LÍNGUA PORTUGUESA', { sourceId: '102', name: 'MARCOS TAVARES' }]],
-      true,
-      NEW_CLASS,
-    );
-    await database().transaction(async (tx) => {
-      await lockResetWriterV1(tx, YEAR);
-      await writeOffersV1(tx, YEAR);
-    });
+    await openSecondClass('102', 'MARCOS TAVARES');
     await school.exec(`UPDATE gradebook.vinculo SET situacao=6,turma_relacionada_id=${NEW_CLASS} WHERE aluno_id=${ANA};
       INSERT INTO gradebook.vinculo(ano,turma_id,numero,aluno_id,situacao,turma_relacionada_id)
         VALUES (${YEAR},${NEW_CLASS},1,${ANA},7,${YEAR});

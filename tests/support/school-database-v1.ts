@@ -103,6 +103,7 @@ const INVENTED_POINTS_SQL = `ALTER TABLE gradebook.ano_letivo
  * trimesters closes. */
 export const YEAR_POINTS_COLUMNS_SQL_V1 = `ALTER TABLE gradebook.ano_letivo
   ADD COLUMN notas_no_site boolean NOT NULL DEFAULT false,
+  ADD COLUMN avaliacoes_da_escola boolean NOT NULL DEFAULT true,
   ${INVENTED_POINTS.map(([name, value]) => `ADD COLUMN ${name} NOT NULL DEFAULT ${value}`).join(',')};
   CREATE TABLE gradebook.prazo_lancamento(ano smallint,trimestre smallint,fecha_em date);`;
 

@@ -268,13 +268,15 @@ function enrolmentFilterV2(query: ReturnType<typeof parameters>, scope: Performa
   ].join(' AND ');
 }
 
-/** The classes of the scope, each with whether its regimento already counts. */
+/** The classes of the scope, each with what its grades of the 3º trimestre start to count. */
 async function readClassRowsV2(db: GradebookPostgresReadPortV1, scope: PerformanceScopeV2) {
   const query = parameters();
   const classFilter = scope.classId === undefined ? '' : `AND t.id = ${query.param(scope.classId)}`;
   return all(
     db,
-    `SELECT t.id, t.codigo, t.nome, ${THIRD_TERM_READY_SQL_V2} AS third_term_ready
+    `SELECT t.id, t.codigo, t.nome, ${THIRD_TERM_READY_SQL_V2} AS third_term_ready,
+      EXISTS (SELECT 1 FROM gradebook.oferta o JOIN gradebook.instrumento i ON i.oferta_id=o.id AND i.trimestre=3
+        JOIN gradebook.nota n ON n.instrumento_id=i.id AND n.valor IS NOT NULL WHERE o.turma_id=t.id) AS third_term_begun
     FROM gradebook.turma t WHERE t.ano = ${query.param(scope.year)} ${classFilter}`,
     query.values,
   );
@@ -528,12 +530,8 @@ async function cellDetailYearV2(
 }
 
 /** Whether every component of the class already has grades of the 3º trimestre in the Banco: the
- * moment the regimento starts to count (owner decision of 09/12/2026). In a year typed in the
- * teachers' portal, where each grade comes as it is given, the trimester has to have closed too.
- * Read with the class. */
-const THIRD_TERM_READY_SQL_V2 = `(NOT EXISTS (SELECT 1 FROM gradebook.ano_letivo y WHERE y.ano=t.ano AND y.notas_no_site)
-    OR EXISTS (SELECT 1 FROM gradebook.prazo_lancamento p WHERE p.ano=t.ano AND p.trimestre=3 AND p.fecha_em<${SCHOOL_TODAY_SQL_V1}))
-  AND EXISTS (SELECT 1 FROM gradebook.oferta o WHERE o.turma_id=t.id)
+ * moment the regimento starts to count (owner decision of 09/12/2026). Read with the class. */
+const THIRD_TERM_READY_SQL_V2 = `EXISTS (SELECT 1 FROM gradebook.oferta o WHERE o.turma_id=t.id)
   AND NOT EXISTS (SELECT 1 FROM gradebook.oferta o WHERE o.turma_id=t.id
     AND NOT EXISTS (SELECT 1 FROM gradebook.instrumento i
       JOIN gradebook.nota n ON n.instrumento_id=i.id
@@ -542,6 +540,12 @@ const THIRD_TERM_READY_SQL_V2 = `(NOT EXISTS (SELECT 1 FROM gradebook.ano_letivo
 type PerformanceReadOptionsV2 = PerformanceOptionsV2 & {
   readonly collect?: (values: ReadonlyMap<number, readonly PerformanceProjectionV2[]>) => void;
 };
+
+/** The trimesters that closed. Those of a year of workbooks count from their first grade on, as if they
+ * had. In one typed in the teachers' portal, where each grade comes as it is given, a trimester closes
+ * the day after the last one its grades are typed, and those before it with it. */
+const CLOSED_TERMS_SQL_V2 = `CASE WHEN y.notas_no_site THEN COALESCE((SELECT max(p.trimestre)
+    FROM gradebook.prazo_lancamento p WHERE p.ano=y.ano AND p.fecha_em<${SCHOOL_TODAY_SQL_V1}),0) ELSE 3 END`;
 
 /** The year as every reading of it starts: its rules, and the moment of the snapshot. */
 async function readYearContextV2(db: GradebookPostgresReadPortV1, yearId: number) {
@@ -552,7 +556,7 @@ async function readYearContextV2(db: GradebookPostgresReadPortV1, yearId: number
     COALESCE(to_jsonb(y)->'nomes_avaliacoes','{}'::jsonb) AS assessment_names,
     COALESCE((to_jsonb(y)->>'max_recuperacoes_regimento')::integer,0) AS regiment_limit,
     COALESCE((to_jsonb(y)->>'bloquear_conselho_anterior')::boolean,false) AS previous_council_rule,
-    y.notas_no_site::int AS on_site,
+    y.notas_no_site::int AS on_site, ${CLOSED_TERMS_SQL_V2} AS closed_terms,
     to_char(transaction_timestamp() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS read_at
     FROM gradebook.ano_letivo y WHERE ano = ${yearQuery.param(yearId)}`,
     yearQuery.values,
@@ -562,6 +566,7 @@ async function readYearContextV2(db: GradebookPostgresReadPortV1, yearId: number
     assessmentNames: assessmentNamesSchemaV1.parse(year.assessment_names ?? {}),
     /** The grades are typed in the teachers' portal: who changes class brings theirs along. */
     onSite: integer(year.on_site) === 1,
+    closedTerms: integer(year.closed_terms),
     common: {
       transportVersion: 2,
       state: 'ready',
@@ -704,7 +709,7 @@ async function performanceOfClassV2(
   db: GradebookPostgresReadPortV1,
   request: PerformanceDetailRequestV2,
   options: PerformanceReadOptionsV2,
-  { common, previousCouncilRule, regimentLimit }: PerformanceYearContextV2,
+  { common, closedTerms, previousCouncilRule, regimentLimit }: PerformanceYearContextV2,
   { classRow, students, offers }: PerformanceClassRowsV2,
   marks: PerformanceMarksV2,
 ): Promise<PerformanceResponseV2> {
@@ -719,10 +724,14 @@ async function performanceOfClassV2(
   };
   const asked =
     request.operation === 'cell-detail' ? offers.findIndex(({ id }) => id === request.offerId) : 0;
+  const isTrue = (value: unknown) => value === true || value === 1;
   const regiment = {
     limit: regimentLimit,
-    ready: classRow.third_term_ready === true || classRow.third_term_ready === 1,
+    ready: isTrue(classRow.third_term_ready) && closedTerms === 3,
   };
+  // The 1º and the 2º trimestre have their results as they close; those of the year begin with the
+  // class's first grade of the 3º (owner decision of 29/12/2026).
+  const settledTerms = isTrue(classRow.third_term_begun) ? 3 : closedTerms;
   const project = (value: Row) => {
     // A recovery the sheet left blank and the Conselho recorded as missed (N/C) enters the
     // calculation of every component of the student.
@@ -736,9 +745,7 @@ async function performanceOfClassV2(
           marks.facts.get(key) ?? [],
           marks.closings.get(key) ?? EMPTY_PERFORMANCE_CLOSING_V2,
           common.context,
-          missingRecovery,
-          failsRegiment,
-          special,
+          { missingRecovery, regiment: failsRegiment, special, settledTerms },
         );
       });
     const projections = projectAll(false);

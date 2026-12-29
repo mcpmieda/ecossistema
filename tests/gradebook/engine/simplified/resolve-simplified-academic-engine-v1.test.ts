@@ -266,6 +266,38 @@ describe('a year with the points the school gave it', () => {
   });
 });
 
+describe('a trimester still under way', () => {
+  const now = (first: number | null, second: number | null, observed = false) =>
+    resolveSimplifiedTermV1({
+      term: 1,
+      points: POINTS_V1,
+      underWay: true,
+      instruments: [
+        { slot: 1, maximumMilli: 8_500, valueMilli: first },
+        { slot: 2, maximumMilli: 5_000, valueMilli: second, observed },
+        { slot: 11, maximumMilli: 16_500, valueMilli: 4_000 },
+      ],
+    });
+
+  it('adds up what it has, and leaves the year without a result or a recovery', () => {
+    expect(now(2_000, null)).toMatchObject({ underWay: true, roundedMilli: 6_000 });
+    const outcome = resolveSimplifiedComponentRecoveryV1({
+      terms: [now(2_000, null), completeTerm(2, 0), completeTerm(3, 0)],
+      recovery: { 1: null, 2: null, 3: null },
+      points: POINTS_V1,
+    });
+    expect(outcome).toMatchObject({ originalTotalMilli: 6_000, classification: 'in-progress' });
+    expect(Object.values(outcome.recoveryTerms).some(({ applicable }) => applicable)).toBe(false);
+  });
+
+  it('gives the parallel exam once both assessments are graded, or said as not done', () => {
+    expect(now(2_000, null).parallelApplicable).toBe(false);
+    expect(now(2_000, 1_000).parallelApplicable).toBe(true);
+    expect(now(2_000, null, true).parallelApplicable).toBe(true);
+    expect(now(8_000, 5_000).parallelApplicable).toBe(false);
+  });
+});
+
 describe('reprovado pelo regimento', () => {
   // The owner's example: in the components below the minimum, the terms below it count.
   const failing = (t1: number, t2: number, t3: number) =>
