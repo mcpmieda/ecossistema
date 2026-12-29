@@ -77,59 +77,83 @@
 .sm-view li[hidden] {
   display: none;
 }
-/* A sign: white and large, to be found at once. */
-.sm-view li button {
+/* A sign: white and large, to be found at once, with the room's two classes, the morning's first. */
+.sm-sign {
   display: grid;
-  min-width: 58px;
-  padding: 5px 11px 6px;
+  grid-template-columns: repeat(2, auto);
+  justify-content: center;
+  padding: 3px 3px 5px;
   border-radius: 14px;
   background: #fff;
   box-shadow: 0 8px 20px -4px rgb(8 10 46 / 0.6);
   color: var(--navy);
-  justify-items: center;
   pointer-events: auto;
   transform-origin: 50% 100%;
-  transition:
-    background-color 0.2s,
-    color 0.2s,
-    scale 0.2s var(--ease);
+  transition: scale 0.2s var(--ease);
 }
-.sm-view li button:is([data-lit='true'], :focus-visible) {
-  background: var(--wall-light);
-  color: #fff;
-  scale: 1.14;
+.sm-sign[data-lit='true'] {
+  scale: 1.1;
 }
 .sm-view li:has([data-lit='true']) {
   z-index: 2;
 }
-.sm-view li strong {
-  font-size: 21px;
+.sm-sign button {
+  position: relative;
+  padding: 3px 7px;
+  border-radius: 11px;
+  cursor: pointer;
+  font-size: 20px;
   font-weight: 800;
   letter-spacing: -0.045em;
-  line-height: 1.05;
+  line-height: 1.1;
+  transition:
+    background-color 0.2s,
+    color 0.2s;
 }
-.sm-view li span {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 11px;
-  font-weight: 500;
-  line-height: 1.2;
-  white-space: nowrap;
+.sm-sign button:only-of-type {
+  grid-column: 1 / -1;
+  justify-self: center;
 }
-.sm-view li i {
-  width: 7px;
-  height: 7px;
+.sm-sign button + button {
+  margin-left: 5px;
+}
+.sm-sign button + button::before {
+  position: absolute;
+  top: 50%;
+  left: -4.5px;
+  width: 4px;
+  height: 4px;
   border-radius: 50%;
-  background: #ff4d5e;
+  background: var(--navy);
+  content: '';
+  translate: 0 -50%;
 }
 /* The class the portal is on. */
-.sm-view li button[data-open='true']:not([data-lit='true']) {
+.sm-sign button[data-open='true'] {
   background: var(--crimson);
   color: #fff;
 }
-.sm-view li button[data-open='true'] i {
-  background: #fff;
+.sm-sign button:is(:hover, :focus-visible) {
+  background: var(--wall-light);
+  color: #fff;
+}
+.sm-sign i {
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  width: 7px;
+  height: 7px;
+  border: 1.5px solid #fff;
+  border-radius: 50%;
+  background: #ff4d5e;
+}
+.sm-sign span {
+  grid-column: 1 / -1;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.2;
+  text-align: center;
+  white-space: nowrap;
 }
 .sm-view > p {
   position: absolute;
@@ -188,7 +212,8 @@
   align-items: center;
   justify-content: center;
   gap: 8px;
-  padding: 6px 12px 34px;
+  /* Over the field, which is always there. */
+  padding: 6px 12px 72px;
   inset: auto 0 0;
   pointer-events: none;
 }
@@ -242,16 +267,28 @@
 .tr[data-flight='in'] :is(.tr-students, .tr-frame) {
   animation: tr-appear 0.45s both;
 }
-.tr[data-flight='in'] :is(.tr-hero .tr-letters, .tr-about, .tr-lenses, .tr-side, .tr-foot, .ta) {
+.tr[data-flight='in'] :is(.tr-hero .tr-letters, .tr-about, .tr-lenses, .tr-side, .tr-foot) {
   animation: tr-appear 0.7s 1.15s both;
 }
 .tr[data-flight='out'] :is(.tr-students, .tr-frame) {
   animation: tr-appear 0.45s 1.5s reverse both;
 }
-.tr[data-flight='out'] :is(.tr-hero .tr-letters, .tr-about, .tr-lenses, .tr-side, .tr-foot, .ta) {
+.tr[data-flight='out'] :is(.tr-hero .tr-letters, .tr-about, .tr-lenses, .tr-side, .tr-foot) {
   animation: tr-appear 0.35s reverse both;
 }
 
+/* With room to spare they share the school's foot. */
+@media (min-width: 1101px) {
+  .sm-foot {
+    justify-content: flex-start;
+    padding: 6px 20px 16px;
+    margin-right: 480px;
+  }
+  .tr[data-page='escola'] .ta {
+    left: calc(100vw - 240px);
+    width: 440px;
+  }
+}
 @media (max-width: 759px) {
   .sm > .tr-letters {
     top: calc(var(--bars) + 8px);
@@ -270,8 +307,8 @@
   }
   .sm-foot {
     gap: 6px;
-    /* Over the pages' bar. */
-    padding: 4px 8px calc(70px + env(safe-area-inset-bottom));
+    /* Over the field and the pages' bar. */
+    padding: 4px 8px calc(128px + env(safe-area-inset-bottom));
   }
   .sm-foot .tp-choices--subjects {
     flex: 1 0 100%;
@@ -280,10 +317,24 @@
   .sm-foot .tr-lenses .tabs__tab {
     height: 36px;
   }
-  .sm-view li button {
-    min-width: 54px;
-    min-height: 44px;
-    padding-inline: 9px;
+  .sm-sign {
+    padding: 2px 2px 3px;
+    border-radius: 11px;
+  }
+  .sm-sign button {
+    padding: 3px 5px 1px;
+    border-radius: 9px;
+    font-size: 15px;
+  }
+  /* A finger has all its half of the sign, and a little round it. */
+  .sm-sign button::after {
+    position: absolute;
+    inset: -7px -3px -17px;
+    content: '';
+  }
+  .sm-sign span {
+    font-size: 9.5px;
+    line-height: 1.1;
   }
 }
 @media (prefers-reduced-motion: reduce) {

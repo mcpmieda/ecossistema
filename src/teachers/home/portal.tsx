@@ -600,7 +600,7 @@ export function HomePortal({ now }: Readonly<{ now: number }>) {
   }, [phone, tab, held]);
   const { answer, drop } = assistant;
   useEffect(() => {
-    if (answer.tip || (tab !== 'sala' && answer.stays)) drop();
+    if (answer.tip || answer.read || (tab !== 'sala' && answer.stays)) drop();
   }, [tab]);
   /** The grade that cannot go in is brought to sight in the sheet. */
   const wrong = asked?.wrong.size ?? 0;
@@ -703,7 +703,8 @@ export function HomePortal({ now }: Readonly<{ now: number }>) {
   const openSchool = () => {
     if (flying) return;
     cameFrom.current = tab === 'hoje' ? 'sala' : tab;
-    const from = tab === 'sala' && !held ? landingOf(group) : null;
+    const free = asked === null && answer.kind !== 'reading';
+    const from = tab === 'sala' && free ? landingOf(group) : null;
     if (from) {
       pickLens('todos');
       setFlownTo(classId);
@@ -928,7 +929,7 @@ export function HomePortal({ now }: Readonly<{ now: number }>) {
         {page}
         {school}
       </main>
-      {typing || tab === 'escola' ? null : (
+      {typing ? null : (
         <AssistantBar
           assistant={assistant}
           grades={grades}

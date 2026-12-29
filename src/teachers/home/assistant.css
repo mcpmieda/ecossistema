@@ -12,6 +12,9 @@
   left: 50%;
   width: min(var(--ta-w), 100vw - 24px);
   color: #fff;
+  transition:
+    left 0.9s cubic-bezier(0.3, 0.7, 0.2, 1),
+    width 0.32s cubic-bezier(0.2, 0.8, 0.2, 1);
   translate: -50%;
 }
 .ta-box {
@@ -171,8 +174,13 @@
 .ta-answer .ta-yes:hover {
   background: #e4e8ff;
 }
+/* A notice goes by itself, and waits while somebody is at it. */
 .ta-box .th-time rect {
+  animation-duration: 15s;
   rx: 24px;
+}
+.ta-box:is(:hover, :focus-within) .th-time rect {
+  animation-play-state: paused;
 }
 /* A light runs round the box while Claude reads. */
 .ta-running {
@@ -269,7 +277,6 @@
 
     left: calc(20px + (100vw - 56px - var(--side)) / 2);
     width: min(var(--ta-w), 100vw - 56px - var(--side) - 400px);
-    transition: width 0.32s cubic-bezier(0.2, 0.8, 0.2, 1);
   }
   .tr[data-page='sala'] .ta:has([data-on='true'], .ta-examples) {
     width: min(var(--ta-w), 100vw - 56px - var(--side) - 24px);
@@ -481,6 +488,7 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  .ta,
   .ta *,
   .ta-turn {
     animation: none !important;

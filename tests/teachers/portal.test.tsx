@@ -14,6 +14,11 @@ vi.mock('../../src/teachers/home/robot/scene', () => ({
   }),
 }));
 
+/** What Claude answers; while nothing is said it is not there, as in the preview. */
+const claude = vi.fn((): Promise<{ text: string; truncated: boolean }> =>
+  Promise.reject(new Error()),
+);
+
 let Portal: ComponentType<{ now: number }>;
 beforeAll(async () => {
   window.matchMedia = (query: string) =>
@@ -30,6 +35,9 @@ beforeAll(async () => {
     unobserve() {}
     disconnect() {}
   } as unknown as typeof ResizeObserver;
+  Object.assign(window, {
+    claude: { use: (name: string) => Promise.resolve(name === 'sample' ? claude : null) },
+  });
   Portal = (await import('../../src/teachers/home/portal')).HomePortal;
 });
 const open = (page: string) => {
@@ -51,6 +59,34 @@ const field = (name: string, column: string) =>
   [...document.querySelectorAll<HTMLElement>(`[data-mark-column="${column}"]`)]
     .find((cell) => within(cell).queryByLabelText(`Nota de ${name}`))!
     .querySelector('input')!;
+
+describe('the robot’s field', () => {
+  const ask = async (text: string) => {
+    fireEvent.change(screen.getByLabelText('Peça ao portal'), { target: { value: text } });
+    await act(async () => {
+      fireEvent.click(screen.getByLabelText('Enviar'));
+    });
+  };
+  it('is on every page, the school’s too', async () => {
+    open('hoje');
+    for (const page of ['sala', 'mapa', 'notas', 'semana', 'escola']) {
+      await go(page);
+      expect(screen.getByLabelText('Peça ao portal')).toBeTruthy();
+    }
+  });
+  it('keeps an answer until it is closed, and gives a notice its time', async () => {
+    open('notas');
+    fireEvent.click(screen.getByLabelText(/^Robô da turma/u));
+    expect(document.querySelector('.ta .th-time')).toBeTruthy();
+
+    claude.mockResolvedValueOnce({ text: '{"fala":"A média é 14,2."}', truncated: false });
+    await ask('qual a média?');
+    expect(await screen.findByText('A média é 14,2.')).toBeTruthy();
+    expect(document.querySelector('.ta .th-time')).toBeNull();
+    fireEvent.click(screen.getByLabelText('Fechar'));
+    expect(screen.queryByText('A média é 14,2.')).toBeNull();
+  });
+});
 
 describe('the grades', () => {
   it('has the whole class in one look, numbered as in the call', () => {

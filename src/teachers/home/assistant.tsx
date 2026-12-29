@@ -103,6 +103,8 @@ type Answer = {
   action?: { label: string; act: () => void };
   /** The answer is in the room itself, and stays while the teacher looks at it. */
   stays?: boolean;
+  /** All of the answer is the line: it waits for whoever asked to read it and close it. */
+  read?: boolean;
 };
 const REST: Answer = { kind: 'rest', line: '' };
 
@@ -410,10 +412,13 @@ export function useAssistant({
     });
     if (list.length || doubt.length) return rest();
     const line = reading.lens === 'ajuda' ? helpLine(target, students, term) : reading.line;
+    const stays = reading.lens !== null || found.size > 0;
     setAnswer({
       kind: 'said',
       line: line || 'Pronto.',
-      stays: reading.lens !== null || found.size > 0,
+      stays,
+      // A page that opens is its own answer.
+      read: !stays && reading.page === null && line !== '',
     });
   };
 
@@ -633,7 +638,7 @@ const waitingRow = ({ drop, save }: Assistant, { group, marks, wrong }: Shown): 
   );
 };
 const saidRow = ({ answer, drop, rest }: Assistant): Row => {
-  const { kind, line, action, stays } = answer;
+  const { kind, line, action, stays, read } = answer;
   return (
     <>
       <p data-alone="true">{line}</p>
@@ -652,7 +657,7 @@ const saidRow = ({ answer, drop, rest }: Assistant): Row => {
       <Button isIconOnly size="sm" variant="ghost" aria-label="Fechar" onPress={drop}>
         <X size={16} />
       </Button>
-      {kind === 'said' && !stays ? <TimeLeft key={line} onEnd={rest} /> : null}
+      {kind === 'said' && !stays && !read ? <TimeLeft key={line} onEnd={rest} /> : null}
     </>
   );
 };

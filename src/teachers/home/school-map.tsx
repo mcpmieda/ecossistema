@@ -11,11 +11,7 @@ import { mountSchool, type Picture, type SchoolScene, type Sign } from './school
 import './school-map.css';
 
 export type Flying = { way: 'in' | 'out'; plan: Plan; phone: boolean };
-type Shift = SchoolClass['shift'];
-const SHIFTS: { id: Shift; label: string }[] = [
-  { id: 'matutino', label: 'Manhã' },
-  { id: 'vespertino', label: 'Tarde' },
-];
+const SHIFTS = { matutino: 'manhã', vespertino: 'tarde' } as const;
 const FLOORS: { id: Floor; label: string }[] = [
   { id: 'cima', label: 'Em cima' },
   { id: 'baixo', label: 'Embaixo' },
@@ -24,6 +20,10 @@ const FLOORS: { id: Floor; label: string }[] = [
 const GAP = 5;
 /** And from the side of the screen. */
 const EDGE = 6;
+
+/** Where a sign may be on its pole, and how far the pole stays from its ends. */
+const SIDES = [0, 1, -1];
+const POLE_IN = 16;
 
 type Box = { left: number; right: number; top: number; bottom: number };
 /** How high a sign goes up from `from` to be over none of the others. */
@@ -65,14 +65,29 @@ function putSigns(
     const element = signs.get(id);
     if (!element) continue;
     const { offsetWidth: width, offsetHeight: height } = element;
-    const left = Math.min(wide - width - EDGE, Math.max(EDGE, head.x - width / 2));
-    const bottom = clearOf(put, { left, right: left + width, height }, Math.min(low, head.y));
+    /** Right over its pole, or with the pole near one of its ends. */
+    const at = (side: number) => {
+      const left = Math.min(
+        wide - width - EDGE,
+        Math.max(EDGE, head.x - width / 2 + side * (width / 2 - POLE_IN)),
+      );
+      const from = Math.min(low, head.y);
+      return { side, left, bottom: clearOf(put, { left, right: left + width, height }, from) };
+    };
+    // It keeps the side it is on, unless another spares it a good climb: it would jump as it turns.
+    const kept = at(Number(element.dataset.side ?? 0));
+    const [best] = SIDES.map(at).sort((a, b) => b.bottom - a.bottom);
+    const { side, left, bottom } = best!.bottom - kept.bottom > height / 2 ? best! : kept;
+    element.dataset.side = String(side);
     put.push({ left, right: left + width, top: bottom - height, bottom });
     element.style.transform = `translate(${left.toFixed(1)}px, ${(bottom - height).toFixed(1)}px)`;
     const pole = poles.get(id);
     if (!pole) continue;
     const [line, dot] = pole.children;
-    line!.setAttribute('d', `M${foot.x} ${foot.y}L${left + width / 2} ${bottom - 2}`);
+    line!.setAttribute(
+      'd',
+      `M${foot.x} ${foot.y}L${Math.min(left + width - POLE_IN, Math.max(left + POLE_IN, head.x))} ${bottom - 2}`,
+    );
     dot!.setAttribute('cx', String(foot.x));
     dot!.setAttribute('cy', String(foot.y));
   }
@@ -154,7 +169,6 @@ export default function SchoolMap({
   onLanded: () => void;
   onClose: () => void;
 }>) {
-  const [shift, setShift] = useState<Shift>(open.shift);
   const [floor, setFloor] = useState<Floor>('cima');
   const [lit, setLit] = useState<number | null>(null);
   const [state, setState] = useState<'coming' | 'ready' | 'failed'>('coming');
@@ -165,18 +179,21 @@ export default function SchoolMap({
   const scene = useRef<SchoolScene>(null);
   const signs = useRef(new Map<number, HTMLElement>());
   const poles = useRef(new Map<number, SVGGElement>());
-  const here = new Map(
-    classes
-      .filter((group) => group.room !== undefined && group.shift === shift)
-      .map((group) => [group.room!, group]),
-  );
-  const pick = (room: number) => {
-    const group = here.get(room);
+  /** The classes of each room, the morning's first. */
+  const here = new Map<number, SchoolClass[]>();
+  for (const group of [...classes].sort((a, b) => a.shift.localeCompare(b.shift)))
+    if (group.room !== undefined) here.set(group.room, [...(here.get(group.room) ?? []), group]);
+  const pick = (group: SchoolClass | undefined) => {
     if (!group || flying) return;
-    if (!onFly(group)) scene.current?.enter(room, () => onClass(group.id));
+    if (!onFly(group)) scene.current?.enter(group.room!, () => onClass(group.id));
   };
-  const latest = useRef(pick);
-  latest.current = pick;
+  /** A touch on the room itself, which has two classes, is for the one of the shift in sight. */
+  const pickRoom = (room: number) => {
+    const both = here.get(room) ?? [];
+    pick(both.find(({ shift }) => shift === open.shift) ?? both[0]);
+  };
+  const latest = useRef(pickRoom);
+  latest.current = pickRoom;
 
   const leaving = useRef(false);
   leaving.current = flying?.way === 'out' && !flying.phone;
@@ -248,7 +265,7 @@ export default function SchoolMap({
     return () => clearTimeout(wait);
   }, [flying, state]);
   const rooms = [...here.keys()].join();
-  const openRoom = open.shift === shift ? open.room : undefined;
+  const openRoom = open.room;
   useEffect(() => {
     scene.current?.offer(rooms ? rooms.split(',').map(Number) : [], openRoom);
   }, [rooms, openRoom, state]);
@@ -288,7 +305,7 @@ export default function SchoolMap({
           ))}
         </svg>
         <ul>
-          {[...here].map(([room, group]) => (
+          {[...here].map(([room, both]) => (
             <li
               key={room}
               ref={(element) => {
@@ -296,24 +313,31 @@ export default function SchoolMap({
                 else signs.current.delete(room);
               }}
             >
-              <button
-                type="button"
+              <div
+                className="sm-sign"
                 data-lit={room === lit}
-                data-open={room === openRoom}
-                aria-label={`${group.label}, ${SUBJECTS[group.subject].name}, sala ${room}`}
-                onClick={() => pick(room)}
                 onPointerEnter={(event) => event.pointerType === 'mouse' && setLit(room)}
                 onPointerLeave={() => setLit(null)}
-                onFocus={() => setLit(room)}
-                onBlur={() => setLit(null)}
               >
-                <strong>{group.label}</strong>
+                {both.map((group) => (
+                  <button
+                    key={group.id}
+                    type="button"
+                    data-open={group.id === open.id}
+                    aria-label={`${group.label}, ${SHIFTS[group.shift]}, ${SUBJECTS[group.subject].name}, sala ${room}`}
+                    onClick={() => pick(group)}
+                    onFocus={() => setLit(room)}
+                    onBlur={() => setLit(null)}
+                  >
+                    {group.label}
+                    {group.id === current ? <i aria-label="Em aula agora" /> : null}
+                  </button>
+                ))}
                 <span>
-                  {group.id === current ? <i aria-label="Em aula agora" /> : null}
                   Sala {room}
                   {SCHOOL_ROOMS[room]!.floor === 'baixo' && floor === 'cima' ? ', embaixo' : ''}
                 </span>
-              </button>
+              </div>
             </li>
           ))}
         </ul>
@@ -321,7 +345,6 @@ export default function SchoolMap({
         {state === 'failed' ? (
           <p role="alert">Este aparelho não abriu a escola em 3D. Escolha a turma nos botões.</p>
         ) : null}
-        {state === 'ready' && !here.size ? <p>Nenhuma turma sua neste turno.</p> : null}
         {state === 'ready' && !turned ? (
           <p className="sm-hint">
             <Hand size={15} aria-hidden="true" />
@@ -340,9 +363,6 @@ export default function SchoolMap({
       </Button>
       <div className="sm-foot" ref={foot}>
         {subjects}
-        <div className="tr-lenses">
-          <DeskChoiceV1 label="Turno" strong items={SHIFTS} value={shift} onChange={setShift} />
-        </div>
         <div className="tr-lenses">
           <DeskChoiceV1 label="Andar" strong items={FLOORS} value={floor} onChange={setFloor} />
         </div>
