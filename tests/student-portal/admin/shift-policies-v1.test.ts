@@ -143,7 +143,7 @@ it('normalizes current Relação shifts and keeps the view and the pin private',
   expect(
     await sql.unsafe(`SELECT p.prosecdef,p.proconfig,
       has_function_privilege('student_portal_app',p.oid,'EXECUTE') AS runtime_execute
-      FROM pg_proc p WHERE p.oid='student_portal.pin_publication_auto_approval_v2(smallint)'::regprocedure`),
+      FROM pg_proc p WHERE p.oid='student_portal.pin_publication_auto_approval_v2(smallint,integer[])'::regprocedure`),
   ).toEqual([
     {
       prosecdef: true,

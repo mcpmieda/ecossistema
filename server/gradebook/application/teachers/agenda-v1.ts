@@ -23,6 +23,15 @@ export const shiftOfV1 = (turno: unknown): ShiftV1 => (String(turno).startsWith(
 export const termOfV1 = (value: unknown) => Number(value) as TermIdV1;
 /** SQL: a student (`v`) who is in the classroom. */
 export const IN_CLASSROOM_SQL_V1 = '(v.situacao IS NULL OR v.situacao IN (1,2,7))';
+/** Everybody with a line in the classes, who left them too: what changes in one shows in their pages. */
+export async function everybodyOfV1(tx: TxV1, classIds: readonly number[]): Promise<number[]> {
+  const rows = await tx.query<Row>(
+    `SELECT DISTINCT aluno_id FROM gradebook.vinculo
+    WHERE turma_id IN (SELECT value::integer FROM jsonb_array_elements_text($1::text::jsonb))`,
+    [JSON.stringify(classIds)],
+  );
+  return rows.map((row) => Number(row.aluno_id));
+}
 
 export async function resourcesV1(tx: TxV1): Promise<ResourceV1[]> {
   const rows = await tx.query<Row>(

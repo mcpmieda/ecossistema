@@ -14,7 +14,14 @@ import type {
   GradebookPostgresTransactionV1,
 } from '../../persistence/postgres/postgres-database-v1';
 import { SCHOOL_TODAY_SQL_V1 } from '../school-year-v1';
-import { IN_CLASSROOM_SQL_V1, releasesV1, shiftOfV1, termOfV1, textOrNullV1 } from './agenda-v1';
+import {
+  everybodyOfV1,
+  IN_CLASSROOM_SQL_V1,
+  releasesV1,
+  shiftOfV1,
+  termOfV1,
+  textOrNullV1,
+} from './agenda-v1';
 import { recordClassChangesV1 } from './class-changes-v1';
 import { compareMarksV1, writeMarksV1 } from './marks-v1';
 import { arrivalsV1, departuresV1 } from './moves-v1';
@@ -66,7 +73,7 @@ type TypedTermsV1 = {
   /** Who went to another class only has the trimester of the change here. */
   readonly only?: number;
   /** The trimesters that had closed when somebody came from outside the school: the teacher still
-   * types them. */
+   * types them, until the last one of the year closes. */
   readonly late: ReadonlySet<number>;
 };
 const NONE_LATE: ReadonlySet<number> = new Set();
@@ -79,6 +86,7 @@ async function typedTermsV1(tx: TxV1, scope: ScopeV1): Promise<Map<number, Typed
   for (const [key, move] of await arrivalsV1(tx, entry)) {
     const [offer, student] = key.split(' ').map(Number) as [number, number];
     if (offer !== of.offerId || !found.has(student) || move.code !== null) continue;
+    if (about.recovery.state !== 'ahead') continue;
     const closed = about.terms.filter(({ closesOn }) => closesOn !== null && closesOn < move.day);
     found.set(student, { late: new Set(closed.map(({ id }) => id)) });
   }
@@ -274,12 +282,14 @@ async function inClassesV1(
 /** What each class has a grade in now. Its families see it. */
 async function partsAfterV1(tx: TxV1, scopes: readonly ScopeV1[]): Promise<TeachersPortalAnswerV1> {
   const parts: Record<string, readonly PartV1[]> = {};
-  const studentIds: number[] = [];
   for (const scope of scopes) {
-    studentIds.push(...(await classroomV1(tx, scope)));
     const rows = await partsV1(tx, scope);
     parts[scope.of.offerId] = rows.map((row) => partOfV1(row, scope.about));
   }
+  const studentIds = await everybodyOfV1(
+    tx,
+    scopes.map(({ of }) => of.classId),
+  );
   if (studentIds.length)
     await recordResetWriteV1(tx, scopes[0]!.entry.year, 'marks', { changed: true, studentIds });
   return { state: 'saved', parts };

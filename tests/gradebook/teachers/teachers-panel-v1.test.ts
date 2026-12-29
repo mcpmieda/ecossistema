@@ -141,15 +141,46 @@ describe('opening the panel', () => {
     const { rows } = await school.query('SELECT count(*)::int AS grades FROM gradebook.nota');
     expect(rows).toEqual([{ grades: 2 }]);
   });
+  it('takes the name the Smecel corrected, and tells two of the same name apart', async () => {
+    await open();
+    const LUCIA = { sourceId: '104', name: 'Marcos Tavares ' };
+    await readGrid([
+      ['LÍNGUA PORTUGUESA', { ...HELENA, name: 'Helena Duarte Reis' }],
+      ['MATEMÁTICA', MARCOS],
+      ['ARTE', LUCIA],
+    ]);
+    const teachers = async () =>
+      Object.fromEntries((await offers()).map(({ subject, teacher }) => [subject, teacher]));
+    await open();
+    expect(await teachers()).toEqual({
+      ARTE: 'MARCOS TAVARES (104)',
+      MATEMÁTICA: 'MARCOS TAVARES (102)',
+      PORTUGUÊS: 'HELENA DUARTE REIS',
+    });
+    // Corrected there too, each one is alone with the name.
+    await readGrid([
+      ['LÍNGUA PORTUGUESA', { ...HELENA, name: 'Helena Duarte Reis' }],
+      ['MATEMÁTICA', MARCOS],
+      ['ARTE', { ...LUCIA, name: 'LÚCIA TAVARES' }],
+    ]);
+    await open();
+    expect(await teachers()).toEqual({
+      ARTE: 'LÚCIA TAVARES',
+      MATEMÁTICA: 'MARCOS TAVARES',
+      PORTUGUÊS: 'HELENA DUARTE REIS',
+    });
+  });
   it('has the Portal do Aluno prepared again for a new subject, and not for another teacher', async () => {
-    const revision = async () =>
+    const counter = async (name: 'academic' | 'roster') =>
       (
-        await school.query<{ revision: number }>(
-          'SELECT academic_counter::int AS revision FROM student_portal.academic_revision WHERE academic_year=2027',
+        await school.query<{ now: number }>(
+          `SELECT ${name}_counter::int AS now FROM student_portal.academic_revision WHERE academic_year=2027`,
         )
-      ).rows[0]!.revision;
+      ).rows[0]!.now;
+    const revision = () => counter('academic');
     await open();
     const first = await revision();
+    const roster = await counter('roster');
     await readGrid([
       ['LÍNGUA PORTUGUESA', MARCOS],
       ['MATEMÁTICA', MARCOS],
@@ -169,6 +200,13 @@ describe('opening the panel', () => {
     await bringTeachersV1(gradebookDatabaseV1(school), 2027);
     expect(await offers()).toHaveLength(5);
     expect(await revision()).toBeGreaterThan(first);
+    // Only of who is in the class; and nothing decided about the list of students grows old.
+    const { rows } = await school.query(
+      `SELECT student_ids AS students FROM student_portal.revision_event WHERE academic_year=2027 AND affects_academic
+      ORDER BY split_part(data_version,':',2)::numeric DESC LIMIT 1`,
+    );
+    expect(rows).toEqual([{ students: [20270001, 20270002] }]);
+    expect(await counter('roster')).toBe(roster);
   });
   it('takes nothing away when the grid came without the teachers', async () => {
     await open();
@@ -297,6 +335,24 @@ describe('changing the panel', () => {
     expect(new Set(missing.map(({ term }) => term))).toEqual(new Set([1]));
     expect(missing.find(({ subject }) => subject === 'ARTE')?.count).toBe(2);
     expect(missing.find(({ subject }) => subject === 'MATEMÁTICA')?.count).toBe(4);
+    // In another class now, the grade came along: only the subjects without one wait there.
+    await school.exec(
+      `INSERT INTO gradebook.turma(id,ano,codigo,nome,etapa,turno) VALUES (900,2027,'6B','6º ANO B',6,'MATUTINO')`,
+    );
+    await seedGridV1(
+      school,
+      2027,
+      [
+        ['MATEMÁTICA', MARCOS],
+        ['ARTE', CECILIA],
+      ],
+      true,
+      900,
+    );
+    await school.exec(`UPDATE gradebook.vinculo SET situacao=6,turma_relacionada_id=900 WHERE aluno_id=20270001;
+      INSERT INTO gradebook.vinculo(ano,turma_id,numero,aluno_id,situacao,turma_relacionada_id) VALUES (2027,900,1,20270001,7,2027)`);
+    const waiting = (await open()).missing.filter(({ classId }) => classId === '900');
+    expect(waiting.map(({ subject, count }) => [subject, count])).toEqual([['MATEMÁTICA', 2]]);
   });
   it('keeps what the portal lends, the notices and what the assistant may do', async () => {
     expect((await change({ operation: 'open', open: true })).open).toBe(true);

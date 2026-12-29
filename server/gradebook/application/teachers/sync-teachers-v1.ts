@@ -2,6 +2,8 @@ import { normalizeStudentNameV1 } from '../../../../shared/student-identity/reco
 import type { TeacherAccountV1 } from '../../../platform/groups/teachers-group-v1';
 import type { GradebookPostgresTransactionV1 } from '../../persistence/postgres/postgres-database-v1';
 import { recordResetWriteV1 } from '../../../student-portal/integration/year-reset/writer-v1';
+import { SCHOOL_TODAY_SQL_V1 } from '../school-year-v1';
+import { everybodyOfV1 } from './agenda-v1';
 import { holderOfV1, offersOfGridV1, type ClassGridV1 } from './school-grid-v1';
 
 type TxV1 = GradebookPostgresTransactionV1;
@@ -113,10 +115,19 @@ async function heldOffersV1(tx: TxV1, year: number): Promise<HeldV1[]> {
   }));
 }
 
+/** SQL: the teachers of a year ($1) whose name is not the Smecel's, and that name. Two of the same name are
+ * told apart by their code. */
+const NAMES_SQL_V1 = `SELECT * FROM (SELECT p.id,p.nome AS antes,CASE WHEN EXISTS(
+    SELECT 1 FROM gradebook.professor o LEFT JOIN gradebook.professor_smecel x ON x.codigo=o.smecel_codigo
+    WHERE o.ano=p.ano AND o.id<>p.id AND lower(btrim(s.nome)) IN (lower(btrim(o.nome)),lower(btrim(x.nome))))
+  THEN upper(btrim(s.nome))||' ('||s.codigo||')' ELSE upper(btrim(s.nome)) END AS nome
+  FROM gradebook.professor p JOIN gradebook.professor_smecel s ON s.codigo=p.smecel_codigo
+  WHERE p.ano=$1) names WHERE antes<>nome`;
+
 type OfferPlanV1 = {
   readonly wanted: { classId: number; subject: string; code: string | null }[];
   /** Out of the grid of a class that was read, and without a grade. */
-  readonly gone: number[];
+  readonly gone: { offerId: number; classId: number }[];
   readonly changed: boolean;
 };
 /** What the gradebook has to become for the subjects of the year to be the Smecel's. */
@@ -137,14 +148,13 @@ export async function planOffersV1(
   );
   const names = new Set(wanted.map(({ classId, subject }) => `${classId} ${subject}`));
   const classes = new Set(read.map(({ classId }) => classId));
-  const gone = held
-    .filter(
-      ({ classId, subject, used }) =>
-        !used && classes.has(classId) && !names.has(`${classId} ${subject}`),
-    )
-    .map(({ offerId }) => offerId);
+  const gone = held.filter(
+    ({ classId, subject, used }) =>
+      !used && classes.has(classId) && !names.has(`${classId} ${subject}`),
+  );
+  const renamed = await tx.query<Row>(`SELECT 1 AS one FROM (${NAMES_SQL_V1}) x LIMIT 1`, [year]);
   const changed =
-    gone.length > 0 ||
+    gone.length + renamed.length > 0 ||
     wanted.some(({ classId, subject, code }) => {
       const offer = at.get(`${classId} ${subject}`);
       return !offer || offer.code !== code;
@@ -166,15 +176,17 @@ export async function writeOffersV1(tx: TxV1, year: number): Promise<void> {
     ON CONFLICT DO NOTHING`,
     [year, wanted],
   );
-  // Two teachers of the same name are told apart by their code.
+  // Each comes in with the code, which no other has, and then everybody gets the name of the Smecel.
   await tx.executeNative(
     `INSERT INTO gradebook.professor(ano,nome,smecel_codigo)
-    SELECT $1::smallint,CASE WHEN count(*) OVER (PARTITION BY upper(s.nome))>1 OR EXISTS(
-        SELECT 1 FROM gradebook.professor p WHERE p.ano=$1 AND lower(btrim(p.nome))=lower(s.nome))
-      THEN upper(s.nome)||' ('||s.codigo||')' ELSE upper(s.nome) END,s.codigo
+    SELECT $1::smallint,upper(btrim(s.nome))||' ('||s.codigo||')',s.codigo
     FROM gradebook.professor_smecel s WHERE s.codigo IN (SELECT x.code FROM ${from})
       AND NOT EXISTS(SELECT 1 FROM gradebook.professor p WHERE p.ano=$1 AND p.smecel_codigo=s.codigo)`,
     [year, wanted],
+  );
+  await tx.executeNative(
+    `UPDATE gradebook.professor p SET nome=x.nome FROM (${NAMES_SQL_V1}) x WHERE p.id=x.id`,
+    [year],
   );
   await tx.executeNative(
     `INSERT INTO gradebook.professor(ano,nome) SELECT $1::smallint,'${NOBODY_V1}'
@@ -189,16 +201,19 @@ export async function writeOffersV1(tx: TxV1, year: number): Promise<void> {
     WHERE o.ano=$1 AND o.turma_id=w.turma_id AND o.disciplina_id=w.disciplina_id AND o.professor_id<>w.professor_id`,
     [year, wanted],
   );
-  const born = await tx.executeNative(
+  const { rows: born } = await tx.executeNative<{ id: number; turma_id: number }>(
     `INSERT INTO gradebook.oferta(ano,turma_id,disciplina_id,professor_id)
     SELECT $1::smallint,w.turma_id,w.disciplina_id,w.professor_id FROM (${offers}) w
     WHERE NOT EXISTS(SELECT 1 FROM gradebook.oferta o WHERE o.turma_id=w.turma_id AND o.disciplina_id=w.disciplina_id)
-    RETURNING id`,
+    RETURNING id,turma_id`,
     [year, wanted],
   );
-  await dropOffersV1(tx, plan.gone);
+  await dropOffersV1(
+    tx,
+    plan.gone.map(({ offerId }) => offerId),
+  );
   // Whose a subject is, no student sees.
-  if (!born.rows.length && !plan.gone.length) return recordResetWriteV1(tx, year, 'relation');
+  if (!born.length && !plan.gone.length) return recordResetWriteV1(tx, year, 'marks');
   await tx.executeNative(
     `INSERT INTO gradebook.instrumento(oferta_id,trimestre,slot,maximo)
     SELECT o.id,t,s,CASE s WHEN 1 THEN y.trimestre_avaliacao1[t]
@@ -208,16 +223,20 @@ export async function writeOffersV1(tx: TxV1, year: number): Promise<void> {
     ON CONFLICT(oferta_id,trimestre,slot) DO NOTHING`,
     [year],
   );
-  // The activities the school left ready, in the subjects just born: who already has theirs keeps them.
+  // The activities the school left ready, in the subjects just born and the trimesters still to close.
   await tx.executeNative(
     `INSERT INTO gradebook.instrumento(oferta_id,trimestre,slot,maximo,descricao)
-    SELECT o.id,a.trimestre,10+a.posicao,a.maximo,a.nome
-    FROM gradebook.oferta o JOIN gradebook.atividade_padrao a ON a.ano=o.ano
-    WHERE o.ano=$1 AND NOT EXISTS(SELECT 1 FROM gradebook.instrumento i WHERE i.oferta_id=o.id AND i.slot>10)
-    ON CONFLICT(oferta_id,trimestre,slot) DO NOTHING`,
-    [year],
+    SELECT b.value::integer,a.trimestre,10+a.posicao,a.maximo,a.nome
+    FROM jsonb_array_elements_text($2::text::jsonb) b CROSS JOIN gradebook.atividade_padrao a
+    WHERE a.ano=$1 AND NOT EXISTS(SELECT 1 FROM gradebook.prazo_lancamento p WHERE p.ano=$1
+      AND p.trimestre BETWEEN a.trimestre AND 3 AND p.fecha_em<${SCHOOL_TODAY_SQL_V1})`,
+    [year, JSON.stringify(born.map(({ id }) => id))],
   );
-  await recordResetWriteV1(tx, year, 'academic-policy', { changed: true });
+  const studentIds = await everybodyOfV1(tx, [
+    ...born.map((offer) => offer.turma_id),
+    ...plan.gone.map(({ classId }) => classId),
+  ]);
+  await recordResetWriteV1(tx, year, 'marks', { changed: studentIds.length > 0, studentIds });
   await tx.executeNative('ANALYZE gradebook.oferta,gradebook.instrumento', []);
 }
 

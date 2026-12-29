@@ -326,6 +326,50 @@ describe('typing a grade', () => {
     );
     expect(rows).toEqual([{ changes: 1 }]);
   });
+  it('prepares the Portal do Aluno of its student alone, or of the class when the regimento changes', async () => {
+    const { id, part } = await portuguese();
+    const others = (await read(teacher(MARCOS))).classes[0]!;
+    const third = part('primeira', 3).id;
+    const save = (
+      of: string,
+      assessment: string,
+      person: PortalPersonV1,
+      from: MarkV1,
+      to: MarkV1,
+    ) =>
+      change(
+        {
+          operation: 'marks',
+          id: of,
+          marks: [{ part: assessment, student: ANA, from, to }],
+        },
+        person,
+      );
+    const named = async () =>
+      (
+        await school.query<{ students: number[] }>(
+          `SELECT student_ids AS students FROM student_portal.revision_event WHERE cause='marks'
+          ORDER BY split_part(data_version,':',2)::numeric DESC LIMIT 1`,
+        )
+      ).rows[0]!.students.map(String);
+    await type(ANA, null, 6);
+    expect(await named()).toEqual([ANA]);
+    await closeTerm(1, schoolDayV1(-1));
+    await closeTerm(2, schoolDayV1(-1));
+    // The first grade of a subject in the 3º, and the last one to go: who left the school has a page too.
+    const everybody = [ANA, BIA, `${YEAR}0003`];
+    expect(await save(id, third, teacher(HELENA), null, 'NF')).toMatchObject({ state: 'saved' });
+    expect(await named()).toEqual([ANA]);
+    await save(id, third, teacher(HELENA), 'NF', 6);
+    expect(await named()).toEqual(everybody);
+    await save(id, third, teacher(HELENA), 6, 7);
+    expect(await named()).toEqual([ANA]);
+    const ofMarcos = others.parts.find(({ kind, term }) => kind === 'primeira' && term === 3)!.id;
+    await save(others.id, ofMarcos, teacher(MARCOS), null, 5);
+    expect(await named()).toEqual(everybody);
+    await save(id, third, teacher(HELENA), 7, null);
+    expect(await named()).toEqual(everybody);
+  });
   it('never writes over a grade the teacher did not see', async () => {
     await type(ANA, null, 8);
     await type(ANA, 8, 6, { ...OFFICE, as: HELENA.id });
@@ -464,6 +508,21 @@ describe('several classes at once', () => {
     });
   });
 
+  it('finds the activities the school left ready only in a class just given, in the trimesters still to close', async () => {
+    await school.exec(`INSERT INTO gradebook.atividade_padrao(ano,trimestre,posicao,nome,maximo)
+      SELECT ${YEAR},t,1,'Caderno',2000 FROM generate_series(1,3) t`);
+    await closeTerm(1, schoolDayV1(-1));
+    await twoClasses();
+    const ready = (await read()).classes.map(({ code, parts }) => [
+      code,
+      parts.filter(({ kind }) => kind === 'atividade').map(({ term, name }) => `${term} ${name}`),
+    ]);
+    // In the one there already, the teacher may have taken them away.
+    expect(ready).toEqual([
+      ['6A', []],
+      ['6B', ['2 Caderno', '3 Caderno']],
+    ]);
+  });
   it('says what the assessments are worth when the school leaves it to the teachers', async () => {
     const [first, second] = await twoClasses();
     const worth = (points: number, also: string[] = [], term: 1 | 2 = 1) =>
@@ -952,6 +1011,38 @@ describe('a student who changes class', () => {
     await closeTerm(1, schoolDayV1(-1));
     expect(await anaIn(teacher(HELENA), '6A')).toBeUndefined();
     expect(await anaIn(marcos, '6B')).toBeDefined();
+    // Open again for the class, whoever left it is there again to have the grade that was missing.
+    await school.exec(`INSERT INTO gradebook.prazo_liberado(oferta_id,trimestre,ate,por)
+      SELECT id,1,'${schoolDayV1(1)}',gen_random_uuid() FROM gradebook.oferta WHERE turma_id=${YEAR}`);
+    expect(await anaIn(teacher(HELENA), '6A')).toMatchObject({ move: { way: 'to', term: 1 } });
+    expect(await type(ANA, 6, 7)).toEqual({ state: 'saved' });
+  });
+  it('is there once when the student left the same class twice, as of the last time', async () => {
+    await move();
+    await school.exec(`INSERT INTO gradebook.turma(id,ano,codigo,nome,etapa,turno)
+        VALUES (901,${YEAR},'6C','6º ANO C',6,'MATUTINO');
+      UPDATE gradebook.entrada_turma SET em='${schoolDayV1(-2)}';
+      UPDATE gradebook.vinculo SET situacao=6,turma_relacionada_id=901 WHERE aluno_id=${ANA} AND turma_id=${NEW_CLASS};
+      INSERT INTO gradebook.vinculo(ano,turma_id,numero,aluno_id,situacao,turma_relacionada_id) VALUES (${YEAR},901,1,${ANA},7,${YEAR});
+      INSERT INTO gradebook.entrada_turma(aluno_id,turma_id,de_turma_id,em) VALUES (${ANA},901,${YEAR},'${schoolDayV1(0)}')`);
+    const [subject] = (await read()).classes;
+    expect(subject!.students.filter(({ id }) => id === ANA)).toMatchObject([
+      { move: { way: 'to', code: '6C', day: schoolDayV1(0) } },
+    ]);
+  });
+  it('shows whoever left what their activity of before came to be worth', async () => {
+    await move();
+    const { id, part } = await portuguese();
+    const { id: caderno } = part('atividade');
+    await change({
+      ...{ operation: 'activity', id, also: [], part: caderno, term: 1 },
+      ...{ name: 'Caderno', max: 6, from: `${YEAR}-04-16`, to: null },
+    });
+    const { rows } = await school.query<{ brought: { slot: number; maximum: number }[] }>(
+      `SELECT jsonb_path_query_first(payload_json,'$.offers[*].brought') AS brought FROM student_portal.publication_source_v2
+      WHERE student_id=${ANA} ORDER BY revision DESC LIMIT 1`,
+    );
+    expect(rows[0]!.brought).toContainEqual(expect.objectContaining({ slot: 21, maximum: 6000 }));
   });
   it('lets the teacher type the closed trimesters of who came from outside the school', async () => {
     await closeTerm(1, schoolDayV1(-2));
@@ -960,6 +1051,9 @@ describe('a student who changes class', () => {
       VALUES (${BIA},${YEAR},'${schoolDayV1(-1)}')`);
     expect(await type(BIA, null, 5)).toEqual({ state: 'saved' });
     expect(await type(ANA, null, 5)).toEqual({ state: 'refused', reason: 'closed' });
+    // The year is over with its last trimester.
+    await closeTerm(3, schoolDayV1(-1));
+    expect(await type(BIA, 5, 6)).toEqual({ state: 'refused', reason: 'closed' });
   });
 });
 

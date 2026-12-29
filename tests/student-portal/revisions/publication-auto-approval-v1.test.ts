@@ -44,13 +44,16 @@ async function payloadRule() {
   ).rows;
 }
 
-/** The students holding an approval of the current head. */
+/** The students whose newest edition is approved: only who was prepared again is approved again. */
 async function approved() {
   return (
     await pg.query<{ student_id: number; class_id: number }>(`SELECT p.student_id,p.class_id
     FROM student_portal.publication_auto_approval_v2 p JOIN student_portal.publication_source_head_v2 h
-      ON h.academic_year=p.academic_year AND h.generation=p.generation AND h.revision=p.revision
-    ORDER BY p.student_id`)
+      ON h.academic_year=p.academic_year AND h.generation=p.generation
+    CROSS JOIN LATERAL (SELECT s.class_id,s.revision FROM student_portal.publication_source_v2 s
+      WHERE s.academic_year=p.academic_year AND s.generation=p.generation AND s.student_id=p.student_id
+      ORDER BY s.revision DESC LIMIT 1) newest
+    WHERE newest.class_id=p.class_id AND newest.revision<=p.revision ORDER BY p.student_id`)
   ).rows;
 }
 

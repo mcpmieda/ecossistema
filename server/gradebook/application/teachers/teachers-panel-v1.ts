@@ -152,15 +152,19 @@ async function readPanelV1(tx: TxV1, year: number): Promise<TeachersPanelV1> {
   const missing = fromPortal
     ? await all(
         tx,
-        `WITH part AS MATERIALIZED (SELECT o.turma_id,o.disciplina_id,i.id,i.trimestre,i.slot
+        `WITH part AS MATERIALIZED (SELECT o.id AS oferta_id,o.turma_id,o.disciplina_id,i.id,i.trimestre,i.slot
           FROM gradebook.oferta o JOIN gradebook.instrumento i ON i.oferta_id=o.id WHERE o.ano=$1),
         started AS MATERIALIZED (SELECT DISTINCT part.trimestre FROM part
-          JOIN gradebook.nota n ON n.instrumento_id=part.id AND n.valor IS NOT NULL)
+          JOIN gradebook.nota n ON n.instrumento_id=part.id AND n.valor IS NOT NULL),
+        brought AS MATERIALIZED (SELECT oferta_id,aluno_id,trimestre,slot FROM gradebook.nota_trazida_v1)
         SELECT part.turma_id,d.nome AS subject,part.trimestre,count(*)::int AS many
         FROM started JOIN part USING (trimestre) JOIN gradebook.disciplina d ON d.id=part.disciplina_id
         JOIN gradebook.vinculo v ON v.turma_id=part.turma_id AND ${IN_CLASSROOM_SQL_V1}
         LEFT JOIN gradebook.nota n ON n.instrumento_id=part.id AND n.aluno_id=v.aluno_id
-        WHERE part.slot IN (1,2) AND n.instrumento_id IS NULL GROUP BY part.turma_id,d.nome,part.trimestre`,
+        WHERE part.slot IN (1,2) AND n.instrumento_id IS NULL
+          AND NOT EXISTS(SELECT 1 FROM brought b WHERE b.oferta_id=part.oferta_id AND b.aluno_id=v.aluno_id
+            AND b.trimestre=part.trimestre AND b.slot=part.slot)
+        GROUP BY part.turma_id,d.nome,part.trimestre`,
         [year],
       )
     : [];

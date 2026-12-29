@@ -40,7 +40,8 @@ async function askMicrosoftV1(env: RuntimeEnv, oid: string): Promise<string | nu
 
 /**
  * The picture of an account of the PROFESSORES group: the one kept here, asked of Microsoft again
- * once a week. While Microsoft does not answer, the one kept goes on.
+ * once a week. While Microsoft does not answer, the one kept goes on; without one, it fails, so that no
+ * browser keeps for a day that there is none.
  */
 export async function teacherPhotoV1(
   env: RuntimeEnv,
@@ -64,6 +65,8 @@ export async function teacherPhotoV1(
   } catch (cause) {
     const error = cause instanceof Error ? cause.name : 'unknown';
     console.warn(JSON.stringify({ event: 'teacher_photo_unavailable', error }));
-    return photoOf(row.photo);
+    const kept = photoOf(row.photo);
+    if (!kept) throw cause;
+    return kept;
   }
 }

@@ -246,8 +246,9 @@ describe('the Portal by school year', () => {
     await seedMarksV1(pg, 2027, 14);
     expect((await me(continuing)).json).toMatchObject({ state: 'no-publication', subjects: [] });
     await publish(2027);
+    // Typed in the site, 2027 adds up its grades: the total of a workbook (14) is not looked at.
     expect((await me(continuing)).json).toMatchObject({
-      subjects: [{ periods: [{ final: { value: 14 } }] }],
+      subjects: [{ periods: [{ final: { value: 7 } }] }],
     });
     expect((await me(continuing, 2026)).json).toMatchObject({
       subjects: [{ periods: [{ final: { value: 12 } }] }],

@@ -57,6 +57,24 @@ export async function compareMarksV1(
   return { changes, stayed };
 }
 
+/** Everybody of the classes whose regimento changes with what was written: it counts once each subject has
+ * a grade of the 3º trimestre, so it is with the first of a subject, or without the last. */
+async function regimentClassesV1(tx: TxV1, history: string): Promise<number[]> {
+  const rows = await tx.query<Row>(
+    `SELECT v.aluno_id FROM (
+      SELECT i.oferta_id,count(*) FILTER (WHERE x.after<>'NF')-count(*) FILTER (WHERE x.before<>'NF') AS more
+      FROM jsonb_to_recordset($1::text::jsonb) AS x(part integer,before text,after text)
+      JOIN gradebook.instrumento i ON i.id=x.part WHERE i.trimestre=3 GROUP BY i.oferta_id) typed
+    CROSS JOIN LATERAL (SELECT count(n.valor) AS graded FROM gradebook.instrumento i
+      JOIN gradebook.nota n ON n.instrumento_id=i.id WHERE i.oferta_id=typed.oferta_id AND i.trimestre=3) now
+    JOIN gradebook.oferta o ON o.id=typed.oferta_id
+    JOIN gradebook.vinculo v ON v.turma_id=o.turma_id AND v.situacao IS DISTINCT FROM 6
+    WHERE (graded>0)<>(graded-more>0)`,
+    [history],
+  );
+  return rows.map((row) => Number(row.aluno_id));
+}
+
 /** Writes them, and in the history who did it and what each one was. */
 export async function writeMarksV1(
   tx: TxV1,
@@ -77,21 +95,24 @@ export async function writeMarksV1(
     WHERE n.instrumento_id=x.part AND n.aluno_id=x.student`,
     [JSON.stringify(erased)],
   );
-  const history = changes.map(({ part, student, before, after }) => ({
-    part,
-    student,
-    before: writtenOf(before),
-    after: writtenOf(after),
-  }));
-  await tx.executeNative(
+  const history = JSON.stringify(
+    changes.map(({ part, student, before, after }) => ({
+      part,
+      student,
+      before: writtenOf(before),
+      after: writtenOf(after),
+    })),
+  );
+  const { rows } = await tx.executeNative<{ trimestre: number }>(
     `INSERT INTO gradebook.nota_mudanca(oferta_id,aluno_id,trimestre,slot,instrumento_id,descricao,antes,depois,por,nome)
     SELECT i.oferta_id,x.student,i.trimestre,i.slot,i.id,i.descricao,x.before,x.after,$1::uuid,$2
     FROM jsonb_to_recordset($3::text::jsonb) AS x(part integer,student integer,before text,after text)
-    JOIN gradebook.instrumento i ON i.id=x.part`,
-    [person.oid, person.name, JSON.stringify(history)],
+    JOIN gradebook.instrumento i ON i.id=x.part RETURNING trimestre`,
+    [person.oid, person.name, history],
   );
-  await recordResetWriteV1(tx, year, 'marks', {
-    changed: true,
-    studentIds: changes.map(({ student }) => student),
-  });
+  // Only of whom these are named, the editions of the Portal do Aluno are prepared again.
+  const studentIds = changes.map(({ student }) => student);
+  if (rows.some(({ trimestre }) => trimestre === 3))
+    studentIds.push(...(await regimentClassesV1(tx, history)));
+  await recordResetWriteV1(tx, year, 'marks', { changed: true, studentIds });
 }

@@ -1,12 +1,13 @@
 import type { ElsewhereV1, MoveV1 } from '../../../../shared/teachers/portal-v1';
 import type { GradebookPostgresTransactionV1 } from '../../persistence/postgres/postgres-database-v1';
+import { SCHOOL_TODAY_SQL_V1 } from '../school-year-v1';
 import { IN_CLASSROOM_SQL_V1, termOfV1, textOrNullV1 } from './agenda-v1';
 import { MINE_SQL_V1, type PortalEntryV1, type PortalYearV1 } from './portal-v1';
 
 /*
  * The students who changed class with the lessons going (owner decision of 29/12/2026). The teacher
- * of the class they left still has them, apart, until the trimester of the change closes: a grade
- * typed there adds to the new class. Once that teacher says there is none left, they are gone.
+ * of the class they left still has them, apart, while the trimester of the change takes grades there: a
+ * grade typed there adds to the new class. Once that teacher says there is none left, they are gone.
  */
 type TxV1 = GradebookPostgresTransactionV1;
 type Row = Record<string, unknown>;
@@ -51,10 +52,14 @@ export async function departuresV1(
   about: PortalYearV1,
 ): Promise<DepartureV1[]> {
   const rows = await tx.query<Row>(
-    `SELECT m.id AS oferta_id,v.numero,a.id,a.nome,t.codigo,to_char(e.em,'YYYY-MM-DD') AS day,p.nome AS teacher
+    `SELECT m.id AS oferta_id,v.numero,a.id,a.nome,t.codigo,to_char(e.em,'YYYY-MM-DD') AS day,p.nome AS teacher,
+      (SELECT COALESCE(json_agg(l.trimestre),'[]') FROM gradebook.prazo_liberado l
+        WHERE l.oferta_id=m.id AND l.ate>=${SCHOOL_TODAY_SQL_V1})::text AS released
     FROM (${MINE_SQL_V1}) m JOIN gradebook.vinculo antes ON antes.turma_id=m.turma_id AND antes.situacao=6
     JOIN gradebook.vinculo v ON v.aluno_id=antes.aluno_id AND ${IN_CLASSROOM_SQL_V1}
-    JOIN gradebook.entrada_turma e ON e.aluno_id=antes.aluno_id AND e.de_turma_id=antes.turma_id
+    -- Out of it more than once, the last time.
+    JOIN LATERAL (SELECT max(x.em) AS em FROM gradebook.entrada_turma x
+      WHERE x.aluno_id=antes.aluno_id AND x.de_turma_id=antes.turma_id) e ON e.em IS NOT NULL
     JOIN gradebook.aluno a ON a.id=antes.aluno_id JOIN gradebook.turma t ON t.id=v.turma_id
     LEFT JOIN gradebook.oferta o ON o.turma_id=v.turma_id AND o.disciplina_id=m.disciplina_id
     LEFT JOIN gradebook.professor p ON p.id=o.professor_id
@@ -65,7 +70,8 @@ export async function departuresV1(
   return rows.flatMap((row) => {
     const day = String(row.day);
     const term = termOfDayV1(about, day);
-    if (term.state !== 'open') return [];
+    const released = JSON.parse(String(row.released)) as number[];
+    if (term.state !== 'open' && !released.includes(term.id)) return [];
     return [
       {
         row,
