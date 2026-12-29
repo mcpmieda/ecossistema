@@ -110,10 +110,15 @@ it('prints a class whatever changed in another one, and again when the first ans
   expect('cards' in again && again.cards).toEqual('cards' in first && first.cards);
 });
 
-it('prints a class after grades were imported', async () => {
+it('prints a class while its grades come in, and asks again when its students change', async () => {
   const read = await list(CLASS_A);
   await pg.query(
     `SELECT student_portal.record_gradebook_change_v1($1::uuid,2026::smallint,'marks',true,ARRAY[]::integer[],statement_timestamp())`,
+    [crypto.randomUUID()],
+  );
+  expect((await list(CLASS_A)).scopeVersion).toBe(read.scopeVersion);
+  await pg.query(
+    `SELECT student_portal.record_gradebook_change_v1($1::uuid,2026::smallint,'relation',true,ARRAY[]::integer[],statement_timestamp())`,
     [crypto.randomUUID()],
   );
   expect((await list(CLASS_A)).scopeVersion).toBeGreaterThan(read.scopeVersion);

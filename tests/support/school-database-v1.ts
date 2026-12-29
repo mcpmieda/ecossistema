@@ -198,7 +198,14 @@ export async function seedYearV1(
         VALUES (${year},${year},'6A','6º ANO A',6,'MATUTINO');
       INSERT INTO student_portal.school_calendar_v1(academic_year,days_json,version,updated_by,starts_on)
         VALUES (${year},'[]',1,gen_random_uuid(),${startsOn === null ? 'NULL' : `'${startsOn}'`})
-        ON CONFLICT (academic_year) DO UPDATE SET starts_on=EXCLUDED.starts_on;`,
+        ON CONFLICT (academic_year) DO UPDATE SET starts_on=EXCLUDED.starts_on;
+      -- As in production, 2026 has its grades in workbooks. Before 0038 no year says where they are.
+      DO $where$ BEGIN
+        IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='gradebook'
+          AND table_name='ano_letivo' AND column_name='notas_no_site') THEN
+          UPDATE gradebook.ano_letivo SET notas_no_site=${year > 2026} WHERE ano=${year};
+        END IF;
+      END $where$;`,
     ),
   );
 }

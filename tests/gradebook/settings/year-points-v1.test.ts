@@ -64,7 +64,6 @@ const grade = (first: number, second: number, activity: number) =>
 beforeAll(async () => {
   school = await schoolDatabaseV1();
   await seedYearV1(school, 2026, schoolDayV1(-300));
-  await school.exec('UPDATE gradebook.ano_letivo SET notas_no_site=false WHERE ano=2026');
   await seedYearV1(school, 2027, schoolDayV1(-30));
   student = await seedStudentV1(school, 1, { 2027: null });
   await school.exec(`INSERT INTO gradebook.professor(id,ano,nome) VALUES (2027,2027,'DOCENTE INVENTADO');
