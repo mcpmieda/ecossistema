@@ -10,15 +10,8 @@ import { Figure, metreAt, sizeIn } from './figure';
 import { desksOf, planOf, ROOM_VIEW, seatsFor } from './plans';
 import { RoomScreen, useStage } from './room';
 import { seated as seatedIn, type Seating } from './seating';
-import {
-  firstName,
-  passingShare,
-  reducedMotion,
-  short,
-  standingOf,
-  type Lens,
-  type Standing,
-} from './standing';
+import { reducedMotion } from './device';
+import { firstName, passingShare, short, standingOf, type Lens, type Standing } from './standing';
 
 type Seated = { student: Student; standing: Standing };
 

@@ -3,8 +3,15 @@ import type { BookingV1, NoticeV1, ReleaseV1, ResourceV1, ShiftV1, TermIdV1 } fr
 
 /** What the teachers' portal shows and saves: the classes of one teacher and what is typed in them. */
 export const TEACHERS_PORTAL_PATH_V1 = '/api/gradebook/teachers-portal';
+/** The portal's own page as one of its teachers, for the administration. */
+export const teachersPortalOfV1 = (oid: string) =>
+  `/professores?professor=${encodeURIComponent(oid)}`;
 /** The picture of an account of the PROFESSORES group: the person's own, or anyone's for the Centro. */
 export const TEACHER_PHOTO_PATH_V1 = '/api/gradebook/teacher-photo';
+/** A picture's address has whose it is: the browser keeps it, and the next one to come in on the same
+ * computer has another. */
+export const teacherPhotoSrcV1 = (oid: string) =>
+  `${TEACHER_PHOTO_PATH_V1}?professor=${encodeURIComponent(oid)}`;
 
 /** Blank, "Não fez" or the grade, in points. */
 export type MarkV1 = number | 'NF' | null;

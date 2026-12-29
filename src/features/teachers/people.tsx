@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react';
 import { SearchField } from '@heroui/react';
-import { Link2, UserRoundCheck, UserRoundX, UsersRound } from 'lucide-react';
+import { ExternalLink, Link2, UserRoundCheck, UserRoundX, UsersRound } from 'lucide-react';
 import type { TeacherV1 } from '../../../shared/teachers/panel-v1';
+import { teachersPortalOfV1 } from '../../../shared/teachers/portal-v1';
 import {
   DeskCardV1,
   DeskChoiceV1,
@@ -81,7 +82,7 @@ function PersonLine({ teacher }: Readonly<{ teacher: TeacherV1 }>) {
     <tr className="table__row desk-line">
       <td className="table__cell">
         <DeskPersonV1
-          photo={<TeacherAvatar name={teacher.name} />}
+          photo={<TeacherAvatar oid={teacher.oid} name={teacher.name} />}
           name={teacher.name}
           note={teacher.email}
         />
@@ -98,6 +99,20 @@ function PersonLine({ teacher }: Readonly<{ teacher: TeacherV1 }>) {
         )}
       </td>
       <td className="table__cell desk-extra">{seenAt(teacher.lastSeen)}</td>
+      <td className="table__cell">
+        {teaching.length ? (
+          <a
+            className="button button--sm button--ghost button--icon-only"
+            href={teachersPortalOfV1(teacher.oid)}
+            target="_blank"
+            rel="noreferrer"
+            aria-label={`Abrir o portal de ${teacher.name}`}
+            title="Ver e lançar no lugar do professor"
+          >
+            <ExternalLink size={16} aria-hidden="true" />
+          </a>
+        ) : null}
+      </td>
       <td className="table__cell">
         <Toggle
           label={`Acesso de ${teacher.name}`}
@@ -192,7 +207,13 @@ export function PeopleSection() {
           <DeskTableV1
             label="Professores"
             region="Lista de professores"
-            columns={['Professor', 'Matérias e turmas', ['Última entrada', 'desk-extra'], 'Acesso']}
+            columns={[
+              'Professor',
+              'Matérias e turmas',
+              ['Última entrada', 'desk-extra'],
+              'Portal',
+              'Acesso',
+            ]}
           >
             {people.map((teacher) => (
               <PersonLine key={teacher.oid} teacher={teacher} />

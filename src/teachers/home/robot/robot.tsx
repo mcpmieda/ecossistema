@@ -1,8 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
-import { reducedMotion } from '../standing';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import poster from '../assets/robo.webp';
+import { robotAwake, wakeRobot } from './awake';
 import type { Mood } from './moods';
-import type { RobotScene } from './scene';
 import './robot.css';
 
 /** With nobody touching the page for this long, it falls asleep. */
@@ -26,37 +25,44 @@ function worthLooking(): { x: number; y: number } | null {
   return { x: middle((box) => box.left + box.width / 2), y: middle((box) => box.top) };
 }
 
-/** The class's robot, the face of whom the teacher asks. The 3D only comes after the page is ready;
- * until then, and where there is none, its picture is there. */
+/** The class's robot, the face of whom the teacher asks. Until it wakes, and where there is no 3D, its
+ * picture is there. */
 export function Robot({
   mood,
   word,
   label,
   onTouch,
 }: Readonly<{ mood: Mood; word?: string; label: string; onTouch: () => void }>) {
-  const canvas = useRef<HTMLCanvasElement>(null);
-  const [robot, setRobot] = useState<RobotScene | null>(null);
+  const place = useRef<HTMLButtonElement>(null);
+  const [robot, setRobot] = useState(robotAwake);
   const [asleep, setAsleep] = useState(false);
   useEffect(() => {
     let gone = false;
-    let made: RobotScene | undefined;
-    const start = () =>
-      void import('./scene').then(({ mountRobot }) => {
-        if (gone || !canvas.current) return;
-        try {
-          made = mountRobot(canvas.current, reducedMotion());
-          setRobot(made);
-        } catch {
-          // Without 3D its picture stays.
-        }
-      });
-    const timer = setTimeout(start, 500);
+    void wakeRobot().then(
+      (awake) => gone || setRobot(awake),
+      () => undefined,
+    );
     return () => {
       gone = true;
-      clearTimeout(timer);
-      made?.dispose();
     };
   }, []);
+  useLayoutEffect(() => {
+    if (!robot) return;
+    const { canvas } = robot;
+    place.current!.prepend(canvas);
+    const size = new ResizeObserver(() =>
+      robot.fit(canvas.clientWidth, canvas.clientHeight, Math.min(2, devicePixelRatio)),
+    );
+    size.observe(canvas);
+    const seen = () => robot.live(!document.hidden);
+    seen();
+    document.addEventListener('visibilitychange', seen);
+    return () => {
+      size.disconnect();
+      document.removeEventListener('visibilitychange', seen);
+      robot.live(false);
+    };
+  }, [robot]);
 
   const now: Mood = asleep && mood === 'rest' ? 'nap' : mood;
   useEffect(() => robot?.feel(now, word), [robot, now, word]);
@@ -79,7 +85,14 @@ export function Robot({
     };
     const looks = window.setInterval(() => {
       const recent = performance.now() - pointer.at < LOOKS_FOR;
-      robot.look(recent ? pointer : worthLooking());
+      const to = recent ? pointer : worthLooking();
+      const box = robot.canvas.getBoundingClientRect();
+      robot.look(
+        to && {
+          x: to.x - (box.left + box.width / 2),
+          y: to.y - (box.top + box.height * 0.4),
+        },
+      );
     }, 180);
     awake();
     addEventListener('pointermove', moved, { passive: true });
@@ -96,6 +109,7 @@ export function Robot({
 
   return (
     <button
+      ref={place}
       type="button"
       className="tb-robot"
       data-small={SMALL.has(now)}
@@ -107,7 +121,6 @@ export function Robot({
         onTouch();
       }}
     >
-      <canvas ref={canvas} aria-hidden="true" />
       <img src={poster} alt="" />
       {now === 'nap' ? <i aria-hidden="true">z</i> : null}
     </button>

@@ -113,6 +113,17 @@ body {
 .th-top .button--ghost {
   flex: none;
 }
+.th-me {
+  width: 30px;
+  height: 30px;
+  flex: none;
+  box-shadow: 0 0 0 1.5px rgb(255 255 255 / 0.6);
+}
+.th-me .avatar__fallback {
+  background: rgb(255 255 255 / 0.2);
+  color: #fff;
+  font-size: 11.5px;
+}
 
 /* Every choice on the wall is glass; the chosen one is white. */
 :is(.th-top, .th-work, .sm) .tp-choices .toggle-button {

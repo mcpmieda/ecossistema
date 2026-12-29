@@ -18,7 +18,6 @@ import {
   Shape,
   SphereGeometry,
   SRGBColorSpace,
-  TextureLoader,
   TorusGeometry,
   Vector2,
   Vector3,
@@ -26,7 +25,7 @@ import {
   type Object3D,
 } from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { SCHOOL_LOGO_SRC_V1 } from '../../../shared/brand/school-mark-v1';
+import { SCHOOL_LOGO_SRC_V1 } from '../../../shared/brand/school-logo-v1';
 
 /*
  * The class's robot, in metres and with the measures it was designed with: red painted boxes, tubes
@@ -124,12 +123,15 @@ function hose(radius: number, folds: number, deep: number, paint: Material) {
 
 /** A drawing that is made again whenever it changes: the eye and the screen on the chest. */
 function board(width: number, height: number) {
-  const canvas = document.createElement('canvas');
-  canvas.width = width;
-  canvas.height = height;
+  // Where the robot lives there is no page (robot.worker.ts); in an older browser it lives in one.
+  const canvas =
+    typeof document === 'undefined'
+      ? new OffscreenCanvas(width, height)
+      : Object.assign(document.createElement('canvas'), { width, height });
   const texture = new CanvasTexture(canvas);
   texture.colorSpace = SRGBColorSpace;
-  return { pen: canvas.getContext('2d')!, texture, width, height };
+  const pen = canvas.getContext('2d') as CanvasRenderingContext2D;
+  return { pen, texture, width, height };
 }
 export type Board = ReturnType<typeof board>;
 
@@ -226,12 +228,19 @@ export function buildRobot() {
 
   // The body: the panel, the screen, the buttons, the school's sticker.
   const screen = board(300, 105);
-  const sticker = new MeshStandardMaterial({ transparent: true, roughness: 0.4 });
-  new TextureLoader().load(SCHOOL_LOGO_SRC_V1, (texture) => {
-    texture.colorSpace = SRGBColorSpace;
-    sticker.map = texture;
-    sticker.needsUpdate = true;
+  const logo = board(256, 256);
+  const sticker = new MeshStandardMaterial({
+    map: logo.texture,
+    transparent: true,
+    roughness: 0.4,
   });
+  void fetch(SCHOOL_LOGO_SRC_V1)
+    .then((answer) => answer.blob())
+    .then(createImageBitmap)
+    .then((picture) => {
+      logo.pen.drawImage(picture, 0, 0, logo.width, logo.height);
+      logo.texture.needsUpdate = true;
+    });
   waist.add(
     at(box(0.342, 0.402, 0.222, 0.042, red, 7), 0, 0.207, 0),
     at(box(0.3, 0.024, 0.19, 0.01, cream, 3), 0, -0.002, 0),
@@ -507,15 +516,6 @@ export function buildRobot() {
   };
   for (const prop of Object.values(props)) prop.visible = false;
 
-  const dispose = () => {
-    root.traverse((item) => {
-      if (!(item instanceof Mesh)) return;
-      (item.geometry as BufferGeometry).dispose();
-      (item.material as Material).dispose();
-    });
-    for (const { texture } of [eye, screen]) texture.dispose();
-    sticker.map?.dispose();
-  };
   return {
     root,
     waist,
@@ -531,7 +531,6 @@ export function buildRobot() {
     knob,
     mist,
     props,
-    dispose,
   };
 }
 export type Robot = ReturnType<typeof buildRobot>;

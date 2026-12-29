@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { reducedMotion } from './standing';
+import { reducedMotion } from './device';
 
 /** How long a tile stays away from its first face. */
 const AWAY_MS = 4000;

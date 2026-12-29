@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { Avatar, Button, Input, Label, ListBox, Select, Switch, TextField } from '@heroui/react';
 import { X } from 'lucide-react';
 import type { TeacherV1 } from '../../../shared/teachers/panel-v1';
+import { teacherPhotoSrcV1 } from '../../../shared/teachers/portal-v1';
 import { firstNames, initials } from './panel-data';
 
 /** A choice from a list, on one line. */
@@ -123,9 +124,11 @@ export const written = (value: number) =>
 export const numberIn = (text: string) =>
   /^\d+(,\d+)?$/u.test(text) ? Number(text.replace(',', '.')) : null;
 
-export function TeacherAvatar({ name }: Readonly<{ name: string }>) {
+/** The teacher's picture, the one of their Microsoft account. */
+export function TeacherAvatar({ oid, name }: Readonly<{ oid: string; name: string }>) {
   return (
     <Avatar size="sm">
+      <Avatar.Image src={teacherPhotoSrcV1(oid)} alt="" loading="lazy" />
       <Avatar.Fallback>{initials(name)}</Avatar.Fallback>
     </Avatar>
   );

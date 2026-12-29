@@ -180,6 +180,3 @@ export const averageShare = (standings: Standing[]) => {
   const graded = standings.filter(({ share }) => share !== null);
   return graded.length ? graded.reduce((sum, { share }) => sum + share!, 0) / graded.length : null;
 };
-export const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-/** A finger cannot rest over something to hold it: what the teacher chooses with one stays. */
-export const FINGER = matchMedia('(hover: none)');

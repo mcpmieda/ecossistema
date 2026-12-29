@@ -37,7 +37,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { CAMERA, SCHOOL_ROOMS, type Floor, type Ground, type Landing } from './school-rooms';
 import type { Plan, Point } from './plans';
-import { reducedMotion } from './standing';
+import { reducedMotion } from './device';
 
 /** Where a room's sign is on the screen, in px: its foot in the room and its head. */
 export type Sign = { foot: Vector2; head: Vector2; depth: number };

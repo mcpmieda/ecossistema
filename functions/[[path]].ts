@@ -64,6 +64,7 @@ import { handleViewPreferencesRequestV1 } from '../server/gradebook/http/view-pr
 import { handleSchoolYearRequestV1 } from '../server/gradebook/http/school-year-routes-v1';
 import { handleTeachersPanelRequestV1 } from '../server/gradebook/http/teachers-panel-routes-v1';
 import { handleTeachersPortalRequestV1 } from '../server/gradebook/http/teachers-portal-routes-v1';
+import { TEACHER_PHOTO_PATH_V1 } from '../shared/teachers/portal-v1';
 import { handleOneDriveSyncRequestV1 } from '../server/gradebook/http/onedrive-sync-routes-v1';
 import { withOfficialGradebookDatabaseV1 } from '../server/gradebook/persistence/postgres/official-gradebook-database-v1';
 import { collectorSignInReturnV1, handleCollectorRequestV1 } from '../server/collector/routes-v1';
@@ -603,7 +604,7 @@ export const onRequest: PagesFunction<RuntimeEnv> = async (context) => {
   try {
     const pathname = new URL(context.request.url).pathname;
     const noStore =
-      pathname.startsWith('/api/') ||
+      (pathname.startsWith('/api/') && pathname !== TEACHER_PHOTO_PATH_V1) ||
       pathname.startsWith('/auth/') ||
       pathname.startsWith('/frequency-collector/');
     const response = await route(context as Context, correlationId);

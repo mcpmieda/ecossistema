@@ -28,9 +28,12 @@ export type RobotScene = {
   touch: () => void;
   /** A key was pressed: it follows with a little nod. */
   tick: () => void;
-  /** What it looks at, in px of the window; nothing is wherever it wants. */
-  look: (at: { x: number; y: number } | null) => void;
-  dispose: () => void;
+  /** What it looks at, in px from its face; nothing is wherever it wants. */
+  look: (to: { x: number; y: number } | null) => void;
+  /** How large it is drawn, in px, and how many dots each px has. */
+  fit: (width: number, height: number, dense: number) => void;
+  /** Whether anybody sees it: without, it stops where it is. */
+  live: (seen: boolean) => void;
 };
 
 /** How hard each joint is pulled to its place, and how much that is held back: under the double of
@@ -175,7 +178,10 @@ function drawEye(
 
 /** The robot alive on a canvas: springs in its joints, a mood that says where they go, and a life of
  * its own in between. With `still` it only takes each pose, without moving. */
-export function mountRobot(canvas: HTMLCanvasElement, still: boolean): RobotScene {
+export function mountRobot(
+  canvas: HTMLCanvasElement | OffscreenCanvas,
+  still: boolean,
+): RobotScene {
   const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true });
   renderer.toneMapping = NeutralToneMapping;
   renderer.toneMappingExposure = 0.94;
@@ -234,15 +240,13 @@ export function mountRobot(canvas: HTMLCanvasElement, still: boolean): RobotScen
     wanted.lean += drift(clock, 7) * 0.008;
     wanted.hop += Math.sin(clock * 1.9) * 0.0022;
     wanted.nod += nodded * 0.12;
-    const box = canvas.getBoundingClientRect();
     if (target && wanted.gaze > 0) {
-      const dx = target.x - (box.left + box.width / 2);
-      const dy = target.y - (box.top + box.height * 0.4);
-      const far = Math.hypot(dx, dy) + 220;
-      wanted.yaw += (dx / far) * 0.62 * wanted.gaze;
-      wanted.nod += (dy / far) * 0.4 * wanted.gaze;
-      eye.toX = (dx / far) * 0.9;
-      eye.toY = (dy / far) * 0.9;
+      const { x, y } = target;
+      const far = Math.hypot(x, y) + 220;
+      wanted.yaw += (x / far) * 0.62 * wanted.gaze;
+      wanted.nod += (y / far) * 0.4 * wanted.gaze;
+      eye.toX = (x / far) * 0.9;
+      eye.toY = (y / far) * 0.9;
     } else if (clock > eye.next) {
       // With nothing to look at, the eye jumps a little from one thing to another.
       eye.next = clock + 0.5 + Math.random() * 2.4;
@@ -296,14 +300,6 @@ export function mountRobot(canvas: HTMLCanvasElement, still: boolean): RobotScen
     camera.lookAt(0, low + tall / 2, 0);
     camera.zoom = (2 * FAR * Math.tan((camera.fov * Math.PI) / 360)) / tall;
     camera.updateProjectionMatrix();
-    const [width, height] = [canvas.clientWidth, canvas.clientHeight];
-    const dense = Math.min(2, devicePixelRatio);
-    if (canvas.width !== Math.floor(width * dense)) {
-      renderer.setPixelRatio(dense);
-      renderer.setSize(width, height, false);
-      camera.aspect = width / height;
-      camera.updateProjectionMatrix();
-    }
     renderer.render(scene, camera);
   };
 
@@ -332,10 +328,6 @@ export function mountRobot(canvas: HTMLCanvasElement, still: boolean): RobotScen
 
   const run = (now: number) => {
     frame = requestAnimationFrame(run);
-    if (document.hidden) {
-      last = now;
-      return;
-    }
     let pace = LIVELY;
     if (mood === 'rest' && pose.near < 0.05 && !taken) pace = QUIET;
     if (mood === 'nap' && clock > began + 3) pace = ASLEEP;
@@ -359,13 +351,9 @@ export function mountRobot(canvas: HTMLCanvasElement, still: boolean): RobotScen
   };
 
   next();
+  // Already there when its picture goes.
   if (still) pause();
-  else {
-    // Already there when its picture goes.
-    put();
-    last = performance.now();
-    frame = requestAnimationFrame(run);
-  }
+  else put();
   return {
     feel: (nextMood, nextWord = '') => {
       word = nextWord;
@@ -397,11 +385,17 @@ export function mountRobot(canvas: HTMLCanvasElement, still: boolean): RobotScen
     look: (to) => {
       target = to;
     },
-    dispose: () => {
+    fit: (width, height, dense) => {
+      renderer.setPixelRatio(dense);
+      renderer.setSize(width, height, false);
+      camera.aspect = width / height;
+      put();
+    },
+    live: (seen) => {
       cancelAnimationFrame(frame);
-      robot.dispose();
-      scene.environment?.dispose();
-      renderer.dispose();
+      if (!seen || still) return;
+      last = performance.now();
+      frame = requestAnimationFrame(run);
     },
   };
 }

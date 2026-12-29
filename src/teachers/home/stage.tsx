@@ -1,7 +1,8 @@
 import { useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react';
 import type { ClassTerm, SchoolClass, Student } from '../school';
 import { planOf, seatsFor } from './plans';
-import { FINGER, standingOf } from './standing';
+import { FINGER } from './device';
+import { standingOf } from './standing';
 import { TimeLeft } from './time-left';
 
 /** A few giant letters behind an object, and at the side what they mean. */

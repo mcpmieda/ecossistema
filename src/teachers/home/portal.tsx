@@ -1,4 +1,4 @@
-import { Button, Drawer, Popover, Surface } from '@heroui/react';
+import { Avatar, Button, Drawer, Popover, Surface } from '@heroui/react';
 import {
   Armchair,
   Bell,
@@ -21,7 +21,7 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from 'react';
-import type { TeachersPortalV1 } from '../../../shared/teachers/portal-v1';
+import { teacherPhotoSrcV1, type TeachersPortalV1 } from '../../../shared/teachers/portal-v1';
 import { SCHOOL_LOGO_SRC_V1 } from '../../shared/brand/school-mark-v1';
 import { DeskChoiceV1 } from '../../shared/ui/desk-v1';
 import { GradesPhone } from '../grades';
@@ -948,6 +948,10 @@ export function HomePortal({
             )}
             {saving.kind === 'saved' || tab === 'notas' ? null : <Saving state={saving} />}
             <Notices />
+            <Avatar size="sm" className="th-me">
+              <Avatar.Image src={teacherPhotoSrcV1(SCHOOL.teacher.oid)} alt={SCHOOL.teacher.name} />
+              <Avatar.Fallback>{SCHOOL.teacher.initials}</Avatar.Fallback>
+            </Avatar>
             <Button isIconOnly size="sm" variant="ghost" aria-label="Sair" onPress={onLeave}>
               <LogOut size={17} />
             </Button>

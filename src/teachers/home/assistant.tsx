@@ -26,15 +26,8 @@ import { browserDictation, type Dictation } from './dictation';
 import type { SetMark } from './panels';
 import type { Mood } from './robot/moods';
 import { Robot } from './robot/robot';
-import {
-  firstName,
-  partToType,
-  reducedMotion,
-  short,
-  standingOf,
-  withoutMark,
-  type Lens,
-} from './standing';
+import { reducedMotion } from './device';
+import { firstName, partToType, short, standingOf, withoutMark, type Lens } from './standing';
 import { TimeLeft } from './time-left';
 import { almostThere, NEAR, type Tip } from './tips';
 import {

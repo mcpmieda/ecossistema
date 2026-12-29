@@ -30,6 +30,8 @@ import {
   type GradebookPostgresWritePortV1,
 } from '../persistence/postgres/postgres-database-v1';
 
+/** A picture, or that there is none, by who may see it: the panel shows two dozen of them. */
+const KEPT_A_DAY = { 'Cache-Control': 'private, max-age=86400' };
 const answer = (value: unknown, status = 200) =>
   Response.json(value, { status, headers: NO_STORE_HEADERS_V1 });
 
@@ -37,7 +39,7 @@ const answer = (value: unknown, status = 200) =>
 function personOf({ oid, name, roles }: Session, asked: string | null): PortalPersonV1 {
   const admin = roles.includes('ADMINISTRADOR');
   if (!admin && !roles.includes('PROFESSOR')) throw new AuthorizationError();
-  if (asked === null) return { oid, name, admin };
+  if (asked === null || asked === oid) return { oid, name, admin };
   if (!admin) throw new AuthorizationError();
   const as = teacherAccountSchemaV1.safeParse(asked);
   if (!as.success) throw new HttpError(400, 'Invalid request');
@@ -61,9 +63,9 @@ export async function handleTeachersPortalRequestV1(
     );
     if (url.pathname === TEACHER_PHOTO_PATH_V1) {
       const photo = await teacherPhotoV1(env, database, person.as ?? person.oid);
-      if (!photo) return new Response(null, { status: 404, headers: NO_STORE_HEADERS_V1 });
+      if (!photo) return new Response(null, { status: 404, headers: KEPT_A_DAY });
       return new Response(Buffer.from(photo.base64, 'base64'), {
-        headers: { ...NO_STORE_HEADERS_V1, 'Content-Type': photo.type },
+        headers: { ...KEPT_A_DAY, 'Content-Type': photo.type },
       });
     }
     if (request.method === 'GET') return answer(await readTeachersPortalV1(database, person));

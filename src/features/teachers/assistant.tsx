@@ -108,7 +108,7 @@ export function AssistantSection() {
               <tr key={oid} className="table__row desk-line">
                 <td className="table__cell">
                   <DeskPersonV1
-                    photo={<TeacherAvatar name={nameOf(panel.teachers, oid)} />}
+                    photo={<TeacherAvatar oid={oid} name={nameOf(panel.teachers, oid)} />}
                     name={nameOf(panel.teachers, oid)}
                   />
                 </td>
