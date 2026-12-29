@@ -7,6 +7,8 @@ import {
 import { SCHOOL_TIME_ZONE_V1 } from '../../shared/school-time-zone-v1';
 import { DEFAULT_RISK_V1 } from '../../shared/student-portal-contracts/policy-v1';
 import type { StudentPortalPostgresSqlV1 } from '../../server/student-portal/persistence/postgres-persistence-v1';
+import type { YearPointsV1 } from '../../shared/gradebook-contracts/settings/year-points-v1';
+import { POINTS_V1 } from './year-points-v1';
 
 type DatabaseV1 = { exec(sql: string): Promise<unknown> };
 
@@ -48,7 +50,7 @@ const ORDER = [
   ['gradebook-simplified', '0036', '0037'],
   ['student-portal', '0058'],
   ['gradebook-simplified', '0038', '0039'],
-  ['student-portal', '0059'],
+  ['student-portal', '0059', '0060'],
 ] as const;
 
 /** The numbered migrations of a folder, as `folder/file`. */
@@ -84,13 +86,23 @@ const tolerantRolesV1 = (sql: string) =>
       `DO $role$ BEGIN ${statement} EXCEPTION WHEN duplicate_object THEN NULL; END $role$;`,
   );
 
-/** What an invented year is graded with when the test does not say it. Production has no default: a
- * year takes the points of the one before. */
-const INVENTED_POINTS = `ALTER TABLE gradebook.ano_letivo
-  ALTER COLUMN total_anual SET DEFAULT 100000,
-  ALTER COLUMN trimestre_total SET DEFAULT '{30000,30000,40000}',
-  ALTER COLUMN trimestre_qualitativo SET DEFAULT '{16500,16500,22000}',
-  ALTER COLUMN trimestre_avaliacao1 SET DEFAULT '{8500,8500,13000}';`;
+const column = (part: keyof YearPointsV1['terms'][number]) =>
+  `'{${POINTS_V1.terms.map((term) => term[part]).join(',')}}'`;
+/** What an invented year is graded with when the test does not say it: each column and its value.
+ * Production has no default: a year takes the points of the one before. */
+const INVENTED_POINTS = [
+  ['total_anual integer', POINTS_V1.annualMaximumMilli],
+  ['trimestre_total integer[]', column('maximumMilli')],
+  ['trimestre_qualitativo integer[]', column('qualitativeMilli')],
+  ['trimestre_avaliacao1 integer[]', column('firstAssessmentMilli')],
+] as const;
+const INVENTED_POINTS_SQL = `ALTER TABLE gradebook.ano_letivo
+  ALTER COLUMN minimo_aprovacao SET DEFAULT ${POINTS_V1.minimumApprovalMilli},
+  ${INVENTED_POINTS.map(([name, value]) => `ALTER COLUMN ${name.split(' ')[0]} SET DEFAULT ${value}`).join(',')};`;
+/** The same on a database with the first migrations alone, whose years are of workbooks. */
+export const YEAR_POINTS_COLUMNS_SQL_V1 = `ALTER TABLE gradebook.ano_letivo
+  ADD COLUMN notas_no_site boolean NOT NULL DEFAULT false,
+  ${INVENTED_POINTS.map(([name, value]) => `ADD COLUMN ${name} NOT NULL DEFAULT ${value}`).join(',')};`;
 
 /** The school's schema on an empty disposable database, as production has it: the whole, or as it
  * was before the later migrations. */
@@ -107,7 +119,7 @@ export async function installSchoolSchemaV1(
     if (path === 'gradebook-simplified/0001_current_schema.sql')
       await database.exec(read('gradebook-simplified/application_role_grants.sql'));
     if (path === 'gradebook-simplified/0038_teachers_panel_v1.sql')
-      await database.exec(INVENTED_POINTS);
+      await database.exec(INVENTED_POINTS_SQL);
   }
 }
 
@@ -177,7 +189,7 @@ export async function seedYearV1(
       year,
       `${
         rows.length === 0
-          ? `INSERT INTO gradebook.ano_letivo(ano,minimo_aprovacao,max_componentes_conselho) VALUES (${year},60000,2);`
+          ? `INSERT INTO gradebook.ano_letivo(ano,minimo_aprovacao,max_componentes_conselho) VALUES (${year},${POINTS_V1.minimumApprovalMilli},2);`
           : `SELECT student_portal.open_school_year_v1(${year}::smallint);`
       }
       INSERT INTO gradebook.turma(id,ano,codigo,nome,etapa,turno)

@@ -80,6 +80,7 @@ export function createAssessmentNamesRequestHandlerV1() {
         (parsed.data.operation === 'save-regiment' ||
           parsed.data.operation === 'save-council-limit' ||
           parsed.data.operation === 'save-previous-council-rule' ||
+          parsed.data.operation === 'save-points' ||
           (parsed.data.operation === 'save' && value.version > parsed.data.expectedVersion))
       )
         afterCommit?.(session);

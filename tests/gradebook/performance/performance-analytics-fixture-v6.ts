@@ -9,6 +9,7 @@ import type {
   PerformanceMatrixV2,
   PerformancePeriodV2,
 } from '../../../shared/gradebook-contracts/performance/relational-performance-v2';
+import { POINTS_V1 } from '../../support/year-points-v1';
 
 /** Invented data only. Shared by interaction tests and local visual QA, never imported by production. */
 export function performanceAnalyticsFixtureV6({
@@ -59,7 +60,7 @@ export function performanceAnalyticsFixtureV6({
             };
           }),
         );
-        return projectPerformanceFactsV2(offer.id, facts, EMPTY_PERFORMANCE_CLOSING_V2, 60000);
+        return projectPerformanceFactsV2(offer.id, facts, EMPTY_PERFORMANCE_CLOSING_V2, POINTS_V1);
       }),
     ]),
   );
@@ -86,7 +87,7 @@ export function performanceAnalyticsFixtureV6({
     state: 'ready',
     operation: 'matrix',
     authority: 'calculated-preview',
-    context: { year, minimumApprovalMilli: 60000, maxCouncilComponents: 2 },
+    context: { ...POINTS_V1, year, maxCouncilComponents: 2 },
     classGroup: { id: classId, label: classId === 10 ? '8º A · Exemplo' : '8º B · Exemplo' },
     period,
     mode: 'regular',

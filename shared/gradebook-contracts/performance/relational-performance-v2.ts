@@ -3,6 +3,7 @@ import { gradebookAcademicYearSchemaV2 as year } from '../academic-year-v2';
 import { SIMPLIFIED_INSTRUMENT_SLOTS_V1 } from '../../../src/gradebook-domain/calculations/simplified/resolve-simplified-academic-engine-v1';
 import { SIMPLIFIED_VISIBLE_ANNUAL_RESULTS_V1 } from '../../../src/gradebook-domain/calculations/simplified/resolve-simplified-annual-outcome-v1';
 import { INSTRUMENT_DESCRIPTION_MAX_CHARS_V9 } from '../imports/import-persistence-transport-v9';
+import { yearPointsSchemaV1 } from '../settings/year-points-v1';
 
 /** Calculated read preview, not an authorization to emit official results. */
 /** BN-DEC-042: a result with blank instruments is final as it stands and counts in every
@@ -133,13 +134,10 @@ const offer = z
     teacher: reference,
   })
   .strict();
-const context = z
-  .object({
-    year,
-    minimumApprovalMilli: milli.positive(),
-    maxCouncilComponents: z.number().int().min(0).max(32767),
-  })
-  .strict();
+const context = yearPointsSchemaV1.extend({
+  year,
+  maxCouncilComponents: z.number().int().min(0).max(32767),
+});
 const comparison = z.enum(['match', 'mismatch', 'unavailable']);
 const cell = z
   .object({

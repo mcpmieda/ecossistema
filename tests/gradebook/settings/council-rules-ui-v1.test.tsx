@@ -10,6 +10,7 @@ import { requestAssessmentNamesV1 } from '../../../src/features/gradebook/settin
 import { CouncilLimitV1 } from '../../../src/features/gradebook/settings/council-limit-v1';
 import { PreviousCouncilRuleV1 } from '../../../src/features/gradebook/settings/previous-council-rule-v1';
 import { RegimentLimitV1 } from '../../../src/features/gradebook/settings/regiment-limit-v1';
+import { POINTS_V1 } from '../../support/year-points-v1';
 
 vi.mock('../../../src/features/gradebook/settings/assessment-names-client-v1', () => ({
   requestAssessmentNamesV1: vi.fn(),
@@ -25,6 +26,10 @@ const ready = (): AssessmentNamesResponseV1 => ({
   year: 2026,
   version: 0,
   names: {},
+  points: POINTS_V1,
+  activities: [],
+  gradesOnSite: true,
+  graded: false,
   ...settings,
 });
 beforeEach(() => {

@@ -78,6 +78,7 @@ describe('official academic snapshot and self allowlist', () => {
         kind: 'score',
         valueMilli: am1,
         maximumMilli: 30000,
+        minimumMilli: (30000 * minimum) / 100000,
         meetsMinimum: expected,
       });
       expect(result!.subjects[1]!.officialAnnual).toEqual({

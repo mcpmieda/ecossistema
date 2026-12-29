@@ -29,6 +29,7 @@ import type { SelfResponseV1 } from '../../../../shared/student-portal-contracts
 import { renderTermClosingMessageV1 } from '../../../../shared/student-portal-contracts/term-closing-v1';
 import {
   markBandV1,
+  minimumPercentV1,
   PARTIAL_BANDS_V1,
   partialBandV1,
   recoveriesOfV1,
@@ -60,7 +61,7 @@ function periodOfV1(subject: SubjectV1, term: TermV1) {
 function scoreOfV1(final: PeriodV1['final'] | undefined): ScoreMarkV1 | null {
   return final?.kind === 'score' ? final : null;
 }
-/** Floor, never round: 59,8% must not read as the minimum's 60%. */
+/** Floor, never round: a mark just under the minimum must not read as it. */
 function percentOfV1(score: ScoreMarkV1 | null): number | null {
   if (!score?.maximum) return null;
   return Math.max(0, Math.min(100, Math.floor((milli(score.value) * 100) / milli(score.maximum))));
@@ -314,8 +315,9 @@ function ActivitiesV1({
 }
 
 /**
- * The change since the previous trimester, in shares of the points (the 3º is worth 40). Red only
- * when it fell below the minimum; a fall that kept it above the minimum reads quietly.
+ * The change since the previous trimester, in shares of the points (one may be worth more than the
+ * other). Red only when it fell below the minimum; a fall that kept it above the minimum reads
+ * quietly.
  */
 function trendV1(current: ScoreMarkV1 | null, previous: ScoreMarkV1 | null) {
   const now = percentOfV1(current);
@@ -347,6 +349,7 @@ function closingLineV1(subject: SubjectV1, term: TermV1) {
 /** The trimester's mark beside its meter, with the minimum marked on it. */
 function TermScoreV1({ score }: Readonly<{ score: ScoreMarkV1 | null }>) {
   const percent = percentOfV1(score);
+  const minimum = score && minimumPercentV1(score);
   return (
     <div className="pa-year-score">
       <p className="pa-year-score-mark">
@@ -357,11 +360,15 @@ function TermScoreV1({ score }: Readonly<{ score: ScoreMarkV1 | null }>) {
         <span
           className="pa-year-meter"
           role="img"
-          aria-label={`${percent}% dos pontos; o mínimo é 60%`}
+          aria-label={
+            `${percent}% dos pontos` + (minimum ? `; o mínimo é ${whole.format(minimum)}%` : '')
+          }
         >
           <span className="pa-year-meter-track" aria-hidden="true">
             <span className="pa-year-meter-fill" style={{ width: `${percent}%` }} />
-            <span className="pa-year-meter-minimum" />
+            {minimum ? (
+              <span className="pa-year-meter-minimum" style={{ left: `${minimum}%` }} />
+            ) : null}
           </span>
           <b aria-hidden="true">{percent}%</b>
         </span>
@@ -705,7 +712,7 @@ export function YearSummaryV1({
   /** The Council approved the student despite this subject (approvedByCouncilV1). */
   council?: boolean;
   year: number;
-  /** The year's passing mark in points, only when the published marks agree with it. */
+  /** The year's passing mark in points. */
   minimum: number | null;
   /** How far, in pixels, the sky goes on above the cover (useYearReachV1). */
   sky?: number;

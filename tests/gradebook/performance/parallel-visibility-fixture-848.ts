@@ -9,6 +9,7 @@ import type {
   PerformanceMatrixV2,
   PerformanceReadyV2,
 } from '../../../shared/gradebook-contracts/performance/relational-performance-v2';
+import { POINTS_V1 } from '../../support/year-points-v1';
 
 const TERMS = [1, 2, 3] as const;
 export const PARALLEL_ACCOUNT_848 = '84800000-0000-4000-8000-000000000001';
@@ -73,7 +74,7 @@ export function parallelFixture848(options: ParallelOptions848 = {}) {
     return instruments.filter((fact) => options.includeParallel !== false || fact.slot !== 3);
   });
   const closing = { ...EMPTY_PERFORMANCE_CLOSING_V2, am: [25000, 26000, 35000] as const, u: 86000 };
-  const projection = projectPerformanceFactsV2(848001, facts, closing, 60000);
+  const projection = projectPerformanceFactsV2(848001, facts, closing, POINTS_V1);
   const cell = performanceCellV2(projection, period, 'regular');
   const student = {
     id: studentId,
@@ -91,7 +92,7 @@ export function parallelFixture848(options: ParallelOptions848 = {}) {
   const common = {
     transportVersion: 2 as const,
     state: 'ready' as const,
-    context: { year: 2026, minimumApprovalMilli: 60000, maxCouncilComponents: 2 },
+    context: { ...POINTS_V1, year: 2026, maxCouncilComponents: 2 },
     classGroup: { id: 848001, label: 'TURMA SINTETICA' },
     period,
     mode: 'regular' as const,
@@ -144,7 +145,7 @@ export function parallelFixture848(options: ParallelOptions848 = {}) {
     account_id: PARALLEL_ACCOUNT_848,
     data_version: PARALLEL_VERSION_848,
     name: student.name,
-    minimum_approval: 60000,
+    points: POINTS_V1,
     max_council_components: 2,
     decision: null,
     assessment_names: {},

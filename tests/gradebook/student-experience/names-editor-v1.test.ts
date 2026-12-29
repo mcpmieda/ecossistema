@@ -13,6 +13,7 @@ import type {
   AssessmentNamesReadyV1,
   AssessmentNamesResponseV1,
 } from '../../../shared/gradebook-contracts/settings/assessment-names-v1';
+import { POINTS_V1 } from '../../support/year-points-v1';
 const ready = (
   version = 0,
   names: AssessmentNamesReadyV1['names'] = {},
@@ -25,6 +26,10 @@ const ready = (
   regimentLimit: 18,
   councilLimit: 2,
   previousCouncilRule: false,
+  points: POINTS_V1,
+  activities: [],
+  gradesOnSite: true,
+  graded: false,
 });
 function deferred<T>() {
   let resolve!: (value: T) => void;

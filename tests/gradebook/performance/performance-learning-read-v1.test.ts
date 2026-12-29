@@ -10,6 +10,7 @@ import { createPerformanceAnalyticsV6 } from '../../../server/gradebook/applicat
 import { performanceAnalyticsResponseSchemaV6 } from '../../../shared/gradebook-contracts/performance/performance-analytics-v6';
 import { createPerformanceDashboardV5 } from '../../../server/gradebook/application/read-models/performance/performance-dashboard-v5';
 import { INSTRUMENT_DESCRIPTION_MAX_CHARS_V9 } from '../../../shared/gradebook-contracts/imports/import-persistence-transport-v9';
+import { YEAR_POINTS_COLUMNS_SQL_V1 } from '../../support/school-database-v1';
 
 let pg: PGlite;
 let database: GradebookPostgresDatabaseV1;
@@ -26,6 +27,7 @@ const request = {
 beforeAll(async () => {
   pg = new PGlite();
   await pg.exec(readFileSync('migrations/gradebook-simplified/0001_current_schema.sql', 'utf8'));
+  await pg.exec(YEAR_POINTS_COLUMNS_SQL_V1);
   await pg.exec(readFileSync('tests/gradebook/fixtures/student-presentation-relation.sql', 'utf8'));
   // Production has had it since migration 0007 (multiyear RR); the read uses the column directly.
   await pg.exec(

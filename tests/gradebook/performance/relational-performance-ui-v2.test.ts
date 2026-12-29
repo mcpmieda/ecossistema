@@ -23,8 +23,10 @@ import {
   type PerformanceRequestV2,
   type PerformanceStatusV2,
 } from '../../../shared/gradebook-contracts/performance/relational-performance-v2';
+import { POINTS_V1 } from '../../support/year-points-v1';
 
-const context = { year: 2026, minimumApprovalMilli: 60000, maxCouncilComponents: 2 };
+const year = { year: 2026, minimumApprovalMilli: 60000, maxCouncilComponents: 2 };
+const context = { ...year, ...POINTS_V1 };
 const common = {
   transportVersion: 2,
   state: 'ready',
@@ -187,7 +189,7 @@ beforeEach(() => {
         contractVersion: 2,
         state: 'ready',
         operation: 'bootstrap',
-        years: [context],
+        years: [year],
         currentYear: context.year,
       });
     if (body.operation === 'classes')
@@ -905,10 +907,13 @@ function analysisFixture(extra: Record<string, unknown> = {}) {
     base,
     new Map(
       [
-        [1, [projectPerformanceFactsV2(10, facts, EMPTY_PERFORMANCE_CLOSING_V2, 60000)]] as const,
+        [
+          1,
+          [projectPerformanceFactsV2(10, facts, EMPTY_PERFORMANCE_CLOSING_V2, POINTS_V1)],
+        ] as const,
         [
           2,
-          [projectPerformanceFactsV2(10, belowFacts, EMPTY_PERFORMANCE_CLOSING_V2, 60000)],
+          [projectPerformanceFactsV2(10, belowFacts, EMPTY_PERFORMANCE_CLOSING_V2, POINTS_V1)],
         ] as const,
       ].filter(([studentId]) => scopedRows.some((row) => row.student.id === studentId)),
     ),

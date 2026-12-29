@@ -43,6 +43,7 @@ import {
   transactionalDatabaseV1,
 } from '../../../persistence/postgres/postgres-database-v1';
 
+import { YEAR_POINTS_SQL_V1, yearPointsOfV1 } from '../../settings/year-points-v1';
 import {
   projectPerformanceFactsV2,
   performanceCellV2,
@@ -208,7 +209,7 @@ async function readClassesV2(
     transportVersion: 2;
     state: 'ready';
     authority: 'calculated-preview';
-    context: { year: number; minimumApprovalMilli: number; maxCouncilComponents: number };
+    context: PerformanceMatrixV2['context'];
     readAt: string;
   },
 ): Promise<PerformanceResponseV2> {
@@ -496,7 +497,7 @@ async function readYearContextV2(db: GradebookPostgresReadPortV1, yearId: number
   const yearQuery = parameters();
   const [year] = await all(
     db,
-    `SELECT ano, minimo_aprovacao, max_componentes_conselho,
+    `SELECT ano, max_componentes_conselho, ${YEAR_POINTS_SQL_V1} AS points_json,
     COALESCE(to_jsonb(y)->'nomes_avaliacoes','{}'::jsonb) AS assessment_names,
     COALESCE((to_jsonb(y)->>'max_recuperacoes_regimento')::integer,0) AS regiment_limit,
     COALESCE((to_jsonb(y)->>'bloquear_conselho_anterior')::boolean,false) AS previous_council_rule,
@@ -512,8 +513,8 @@ async function readYearContextV2(db: GradebookPostgresReadPortV1, yearId: number
       state: 'ready',
       authority: 'calculated-preview',
       context: {
+        ...yearPointsOfV1(year.points_json),
         year: integer(year.ano),
-        minimumApprovalMilli: integer(year.minimo_aprovacao),
         maxCouncilComponents: integer(year.max_componentes_conselho),
       },
       readAt: text(year.read_at),
@@ -680,7 +681,7 @@ async function performanceOfClassV2(
           offering.id,
           marks.facts.get(key) ?? [],
           marks.closings.get(key) ?? EMPTY_PERFORMANCE_CLOSING_V2,
-          common.context.minimumApprovalMilli,
+          common.context,
           missingRecovery,
           failsRegiment,
           special,

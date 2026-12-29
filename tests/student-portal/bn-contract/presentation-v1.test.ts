@@ -10,6 +10,7 @@ import {
   projectPerformanceFactsV2,
   type PerformanceFactV2,
 } from '../../../server/gradebook/application/results/relational-performance-facts-v2';
+import { POINTS_V1 } from '../../support/year-points-v1';
 import { PRESENTATION_CASES_V1 } from './presentation-cases-v1';
 
 describe('BN presentation contract #745', () => {
@@ -57,7 +58,7 @@ describe('BN presentation contract #745', () => {
           1,
           facts,
           { am: [0, 0, 0], rec: [input.valueMilli, null, null], u: null },
-          minimum,
+          { ...POINTS_V1, minimumApprovalMilli: minimum },
         );
         const cell = performanceCellV2(projection, 1, 'recovery');
         expect(cell.valueMilli).toBe(input.valueMilli);

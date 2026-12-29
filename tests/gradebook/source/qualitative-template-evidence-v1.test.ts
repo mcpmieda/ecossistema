@@ -12,6 +12,7 @@ import {
 } from '../../../shared/gradebook-contracts/source/subject-abbreviations-v1';
 import { termRecoveryVisibilityV1 } from '../../../src/gradebook-domain/calculations/simplified/term-recovery-visibility-v1';
 import { resolveSimplifiedTermV1 } from '../../../src/gradebook-domain/calculations/simplified/resolve-simplified-academic-engine-v1';
+import { POINTS_V1 } from '../../support/year-points-v1';
 
 describe('source evidence, not per-student omission #646', () => {
   it.each([undefined, '', '5', ' 5 ', '5,0', '5.00'])(
@@ -61,6 +62,7 @@ describe('source evidence, not per-student omission #646', () => {
     (quantitative, qualitative, showParallel) => {
       const term = resolveSimplifiedTermV1({
         term: 1,
+        points: POINTS_V1,
         instruments: [
           { slot: 1, maximumMilli: 8500, valueMilli: quantitative },
           { slot: 2, maximumMilli: 5000, valueMilli: 0 },

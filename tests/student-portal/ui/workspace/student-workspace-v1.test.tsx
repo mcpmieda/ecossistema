@@ -527,12 +527,19 @@ describe('student portal grade workspace', () => {
   it('shows the Meta do ano only on the 2º tri tab, from marks already on screen', async () => {
     const data = gradesFixtureV1(false);
     const first = data.subjects.find((subject) => subject.order === 1)!;
-    // The gradebook's own verdict, at its 60% minimum (17,3 of 30 is below the 18 that pass).
-    const scoreOf = (value: number, maximum: number) =>
-      ({ kind: 'score', value, maximum, meetsMinimum: value * 100 >= maximum * 60 }) as const;
+    // The gradebook's own verdict, and the points of the year (17,3 of 30 is below the 18 that pass).
+    const scoreOf = (value: number, maximum: number, minimum: number) =>
+      ({ kind: 'score', value, maximum, minimum, meetsMinimum: value >= minimum }) as const;
+    data.points = {
+      maximum: 100,
+      minimum: 60,
+      T1: { maximum: 30, minimum: 18 },
+      T2: { maximum: 30, minimum: 18 },
+      T3: { maximum: 40, minimum: 24 },
+    };
     first.periods = [
-      { period: 'T1', final: scoreOf(18.5, 30) },
-      { period: 'T2', final: scoreOf(17.3, 30) },
+      { period: 'T1', final: scoreOf(18.5, 30, 18) },
+      { period: 'T2', final: scoreOf(17.3, 30, 18) },
       { period: 'T3', final: { kind: 'absent' } },
     ];
     render(<StudentPortalWorkspaceV1 data={data} />);
@@ -548,6 +555,7 @@ describe('student portal grade workspace', () => {
     // 60 − (18,5 + 17,3) = 24,2 in the 3º tri.
     expect(shown().getByRole('heading', { name: 'Faltam 24,2 pontos' })).toBeTruthy();
     expect(shown().getByText(/para fechar o ano em /u)).toBeTruthy();
+    expect(shown().getByText('Meta do ano · 60 pontos')).toBeTruthy();
     expect(shown().queryByText(/2º tri:/u)).toBeNull();
     await user.click(within(periods).getAllByRole('tab')[2]!);
     expect(shown().queryByRole('heading', { name: /Faltam/u })).toBeNull();
@@ -975,31 +983,57 @@ it('A10: a window already above the sheet is left where it is', async () => {
 });
 
 /*
- * "Mín. 18 · Máx. 30" (owner request 01/11/2026) states the 60% line. PR 1317 review: the
- * school's minimum comes from the server (meetsMinimum), so "Mín." is only shown while every
- * published trimester mark agrees with 60%; otherwise the tab reads "Máx. 30" only.
+ * "Mín. 18 · Máx. 30" (owner request 01/11/2026): what the trimester is worth and the mark that passes
+ * it, both the server's; without the passing mark the tab reads "Máx. 30" only.
  */
 
 const termValueText = () => document.querySelector('.pa-term-value')?.textContent;
 
 describe('trimester value under the Boletim tab', () => {
-  it('states the passing mark when the published marks follow 60%', () => {
+  it('states the passing mark the server sends, whatever the school set', () => {
     const data = gradesFixtureV1(false);
     for (const subject of data.subjects)
       for (const period of subject.periods)
         if (period.final.kind === 'score' && period.final.maximum)
-          period.final = score(
-            period.final.value,
-            period.final.maximum,
-            period.final.value * 100 >= period.final.maximum * 60,
-          );
+          period.final = { ...period.final, maximum: 60, minimum: 42 };
     render(<StudentPortalWorkspaceV1 data={data} />);
-    expect(termValueText()).toBe('Mín. 18 · Máx. 30');
+    expect(termValueText()).toBe('Mín. 42 · Máx. 60');
   });
 
-  it('a school with another minimum (22,5 of 30 needed) shows only what the trimester is worth', () => {
-    // The shared fixture: 22,499/30 below the minimum and 22,5/30 above it, i.e. a 75% minimum.
+  it('shows only what the trimester is worth without a passing mark', () => {
     render(<StudentPortalWorkspaceV1 data={gradesFixtureV1(false)} />);
     expect(termValueText()).toBe('Máx. 30');
   });
+
+  it('takes the points of the year for a trimester with no mark out yet', () => {
+    const data = gradesFixtureV1(false);
+    data.points = {
+      maximum: 200,
+      minimum: 140,
+      T1: { maximum: 60, minimum: 42 },
+      T2: { maximum: 60, minimum: 42 },
+      T3: { maximum: 80, minimum: 56 },
+    };
+    for (const subject of data.subjects)
+      subject.periods = [
+        { period: 'T1', final: { kind: 'absent' } },
+        { period: 'T2', final: { kind: 'absent' } },
+      ];
+    render(<StudentPortalWorkspaceV1 data={data} />);
+    expect(termValueText()).toBe('Mín. 42 · Máx. 60');
+  });
+});
+
+it('marks the minimum on the meter where the school set it, aloud too', async () => {
+  const scoreIn = (value: number) =>
+    ({ kind: 'score', value, maximum: 60, minimum: 42, meetsMinimum: value >= 42 }) as const;
+  await openFirstOn(
+    [
+      { period: 'T1', final: scoreIn(30) },
+      { period: 'T2', final: scoreIn(45) },
+    ],
+    1,
+  );
+  const meter = screen.getByRole('img', { name: '75% dos pontos; o mínimo é 42,0' });
+  expect(meter.querySelector<HTMLElement>('.pa-score-meter-minimum')!.style.left).toBe('70%');
 });

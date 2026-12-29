@@ -92,7 +92,7 @@ export function learningFixtureV1(
           offer.id,
           facts,
           EMPTY_PERFORMANCE_CLOSING_V2,
-          base.context.minimumApprovalMilli,
+          base.context,
         );
       }),
     ]),

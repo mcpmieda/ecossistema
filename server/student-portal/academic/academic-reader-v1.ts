@@ -4,6 +4,10 @@ import {
   assessmentNamesSchemaV1,
 } from '../../../shared/gradebook-contracts/settings/assessment-names-v1';
 import {
+  yearPointsSchemaV1,
+  type YearPointsV1,
+} from '../../../shared/gradebook-contracts/settings/year-points-v1';
+import {
   academicLabelV1,
   academicStudentSchemaV1,
   type AcademicStudentV1,
@@ -27,7 +31,6 @@ import {
   gradesDecideYearV1,
   specialStudentV1,
   resolveSimplifiedRegimentV1,
-  SIMPLIFIED_TERM_MAXIMUM_MILLI_V1,
   type SimplifiedAcademicTermV1,
   type SimplifiedInstrumentSlotV1,
 } from '../../../src/gradebook-domain/calculations/simplified/resolve-simplified-academic-engine-v1';
@@ -36,7 +39,10 @@ import {
   effectiveCouncilDecisionV1,
   resolveSimplifiedAnnualOutcomeV1,
 } from '../../../src/gradebook-domain/calculations/simplified/resolve-simplified-annual-outcome-v1';
-import { resolveStudentMarkPresentationV1 } from '../../../src/gradebook-domain/calculations/simplified/resolve-student-mark-presentation-v1';
+import {
+  passingMarkMilliV1,
+  resolveStudentMarkPresentationV1,
+} from '../../../src/gradebook-domain/calculations/simplified/resolve-student-mark-presentation-v1';
 import {
   evaluateTermClosingV1,
   evaluateTermProgressV1,
@@ -89,7 +95,6 @@ const bindingsSchema = z.array(
     classLabel: z.string().min(1).max(80),
   }),
 );
-const minimumApprovalSchema = milli.positive();
 // 1–3 are the Conselho's decisions; 4 and 5 what it recorded for recoveries the sheet left blank.
 const councilDecisionSchema = z.union([
   z.null(),
@@ -112,7 +117,7 @@ function academicStateV1(status: unknown) {
 function mark(
   value: number | null,
   maximumMilli: number | null,
-  minimumApprovalMilli: number,
+  points: YearPointsV1,
   special = false,
 ): Mark {
   return value === null
@@ -124,22 +129,38 @@ function mark(
         meetsMinimum: resolveStudentMarkPresentationV1({
           valueMilli: value,
           maximumMilli,
-          minimumApprovalMilli,
+          annualMaximumMilli: points.annualMaximumMilli,
+          minimumApprovalMilli: points.minimumApprovalMilli,
           special,
         }),
       };
+}
+
+/** A trimester's own mark, or its recovery's, with the mark that passes the trimester: none for a
+ * special student, whose every mark reads above it. */
+function termMarkV1(
+  value: number | null,
+  term: SimplifiedAcademicTermV1,
+  points: YearPointsV1,
+  special = false,
+): Mark {
+  const { maximumMilli } = points.terms[term - 1]!;
+  const result = mark(value, maximumMilli, points, special);
+  return result.kind === 'score' && !special
+    ? { ...result, minimumMilli: passingMarkMilliV1(maximumMilli, points) }
+    : result;
 }
 
 /** A recovery's mark: R/R and N/C codes, pending while blank, otherwise its grade. */
 function recoveryMarkV1(
   source: 'RR' | 'NC' | number | null,
   term: SimplifiedAcademicTermV1,
-  minimum: number,
+  points: YearPointsV1,
 ): AcademicStudentV1['subjects'][number]['periods'][number]['final'] {
   if (source === 'RR') return { kind: 'rr' };
   if (source === 'NC') return { kind: 'nc' };
   if (source === null) return { kind: 'recovery-pending' };
-  return mark(source, SIMPLIFIED_TERM_MAXIMUM_MILLI_V1[term], minimum);
+  return termMarkV1(source, term, points);
 }
 
 type AnnualSituationV1 = NonNullable<AcademicStudentV1['profile']['annualSituation']>;
@@ -214,6 +235,7 @@ export function academicToSelfV1(
           value: value.valueMilli / 1000,
           maximum: value.maximumMilli === null ? null : value.maximumMilli / 1000,
           meetsMinimum: value.meetsMinimum,
+          ...(value.minimumMilli === undefined ? {} : { minimum: value.minimumMilli / 1000 }),
         }
       : { kind: value.kind };
   const profile = selfResponseV1.shape.profile.parse({
@@ -263,6 +285,22 @@ export function academicToSelfV1(
   return { profile, subjects };
 }
 
+/** The year's points for the student's page: what the year and each trimester are worth, and the mark
+ * that passes each one. */
+export function pointsToSelfV1(points: YearPointsV1): NonNullable<SelfResponseV1['points']> {
+  const line = (maximumMilli: number) => ({
+    maximum: maximumMilli / 1000,
+    minimum: passingMarkMilliV1(maximumMilli, points) / 1000,
+  });
+  const [first, second, third] = points.terms;
+  return {
+    ...line(points.annualMaximumMilli),
+    T1: line(first.maximumMilli),
+    T2: line(second.maximumMilli),
+    T3: line(third.maximumMilli),
+  };
+}
+
 /** Projects a stored (prepared) edition; it holds no connection, so it never reads current marks. */
 export class AcademicStudentReaderPostgresV1 {
   /** The same validated engine consumes a stored edition, without querying current marks or another account. */
@@ -282,7 +320,9 @@ export class AcademicStudentReaderPostgresV1 {
     );
     if (eligibility.state !== 'eligible' || eligibility.current === null) return null;
     const status = eligibility.current.status;
-    const minimum = minimumApprovalSchema.parse(row.minimum_approval);
+    // The edition carries the points it was made with. One of a year of workbooks does not, for the
+    // school never changes those: the year's own are they.
+    const points = yearPointsSchemaV1.parse(row.points ?? row.year_points);
     const names = assessmentNamesSchemaV1.parse(row.assessment_names ?? {});
     const maxCouncil = milli.parse(row.max_council_components);
     // Editions prepared before the regimento carry neither: the rule stays off for them. It is of
@@ -312,6 +352,7 @@ export class AcademicStudentReaderPostgresV1 {
       ([1, 2, 3] as const).map((term) =>
         resolveSimplifiedTermV1({
           term,
+          points,
           instruments: offer.instruments
             .filter((item) => item.term === term)
             .map((item) => ({
@@ -333,7 +374,7 @@ export class AcademicStudentReaderPostgresV1 {
       };
       return resolveSimplifiedComponentRecoveryV1({
         terms,
-        minimumApprovalMilli: minimum,
+        points,
         recovery: { 1: recoveryValue(1), 2: recoveryValue(2), 3: recoveryValue(3) },
         missingRecovery,
         regiment: failsRegiment,
@@ -350,12 +391,7 @@ export class AcademicStudentReaderPostgresV1 {
       const periods: AcademicStudentV1['subjects'][number]['periods'] = ([1, 2, 3] as const).map(
         (term) => ({
           period: `T${term}`,
-          final: mark(
-            offer.closure?.[`am${term}`] ?? null,
-            SIMPLIFIED_TERM_MAXIMUM_MILLI_V1[term],
-            minimum,
-            special,
-          ),
+          final: termMarkV1(offer.closure?.[`am${term}`] ?? null, term, points, special),
           partials: offer.instruments
             .filter(
               (item) =>
@@ -370,7 +406,7 @@ export class AcademicStudentReaderPostgresV1 {
               mark: mark(
                 item.value,
                 item.slot === 3 ? terms[term - 1]!.quantitativeMaximumMilli : item.maximum,
-                minimum,
+                points,
                 special,
               ),
               ...(item.observed && item.value === null ? { notDone: true as const } : {}),
@@ -386,7 +422,7 @@ export class AcademicStudentReaderPostgresV1 {
         // The Portal does not get what the teacher typed in a recovery: the recoveries of a student
         // failed by the regimento go on reading R/R there, as before (BN-DEC-068).
         const source = regimentOutcome.fails ? 'RR' : rec.source;
-        periods.push({ period: `REC${term}`, final: recoveryMarkV1(source, term, minimum) });
+        periods.push({ period: `REC${term}`, final: recoveryMarkV1(source, term, points) });
       }
       const classification = recovery.classification;
       let officialOutcome;
@@ -411,7 +447,7 @@ export class AcademicStudentReaderPostgresV1 {
           outcome: terms[term - 1]!,
           officialTotalMilli: offer.closure?.[`am${term}`] ?? null,
           instruments: offer.instruments.filter((item) => item.term === term),
-          minimumApprovalMilli: minimum,
+          points,
           recoveryPending: classification === 'recovery-pending',
         };
         return [evaluateTermClosingV1(input), evaluateTermProgressV1(input)].filter(
@@ -446,7 +482,7 @@ export class AcademicStudentReaderPostgresV1 {
           label: offer.label,
           order,
           periods,
-          officialAnnual: mark(sheetTotal, null, minimum),
+          officialAnnual: mark(sheetTotal, null, points),
           ...(officialOutcome === undefined ? {} : { officialOutcome }),
           ...(situation === undefined ? {} : { annualSituation: situation }),
         },
@@ -493,6 +529,8 @@ export class AcademicStudentReaderPostgresV1 {
     });
     return {
       student,
+      /** Only the points the edition carries. */
+      points: row.points === undefined ? undefined : points,
       accountId: accountIdSchema.parse(row.account_id),
       /** Internal closing codes per subject; exposed only through the Self closing rules. */
       closings: new Map<number, readonly TermClosingEvaluationV1[]>(

@@ -18,6 +18,13 @@ import {
   lockResetWriterV1,
   recordResetWriteV1,
 } from '../../../student-portal/integration/year-reset/writer-v1';
+import {
+  savePointsV1,
+  YEAR_ACTIVITIES_SQL_V1,
+  YEAR_GRADED_SQL_V1,
+  YEAR_POINTS_SQL_V1,
+  yearPointsOfV1,
+} from './year-points-v1';
 
 const failure = (
   state: Exclude<AssessmentNamesResponseV1['state'], 'ready'>,
@@ -33,7 +40,7 @@ const YEAR_SETTINGS_V1 = {
 type YearSettingV1 = keyof typeof YEAR_SETTINGS_V1;
 
 function yearSettingV1(
-  request: Exclude<AssessmentNamesRequestV1, { operation: 'read' | 'save' }>,
+  request: Exclude<AssessmentNamesRequestV1, { operation: 'read' | 'save' | 'save-points' }>,
 ): { field: YearSettingV1; value: number | boolean } {
   switch (request.operation) {
     case 'save-regiment':
@@ -117,13 +124,19 @@ export function createAssessmentNamesServiceV1(database: GradebookPostgresWriteP
               regiment: unknown;
               council_limit: unknown;
               previous_council_rule: unknown;
+              points_json: unknown;
+              activities_json: unknown;
+              grades_on_site: unknown;
+              graded: unknown;
             }>(
               `SELECT ano,
           y.nomes_avaliacoes AS names,
           y.nomes_avaliacoes_versao::text AS version,
           COALESCE((to_jsonb(y)->>'max_recuperacoes_regimento')::integer,0) AS regiment,
           y.max_componentes_conselho AS council_limit,
-          COALESCE((to_jsonb(y)->>'bloquear_conselho_anterior')::boolean,false) AS previous_council_rule
+          COALESCE((to_jsonb(y)->>'bloquear_conselho_anterior')::boolean,false) AS previous_council_rule,
+          ${YEAR_POINTS_SQL_V1} AS points_json,${YEAR_ACTIVITIES_SQL_V1} AS activities_json,
+          y.notas_no_site::int AS grades_on_site,(${YEAR_GRADED_SQL_V1})::int AS graded
           FROM gradebook.ano_letivo y WHERE ano=$1 ${request.operation === 'read' ? '' : 'FOR UPDATE'}`.trim(),
               [request.year],
             )
@@ -138,7 +151,7 @@ export function createAssessmentNamesServiceV1(database: GradebookPostgresWriteP
             row.previous_council_rule === true || row.previous_council_rule === 1;
           if (!Number.isSafeInteger(version) || version < 0 || row.ano !== request.year)
             throw new Error('invalid-assessment-settings');
-          const ready = {
+          const ready: AssessmentNamesReadyV1 = {
             contractVersion: 1,
             state: 'ready',
             year: request.year,
@@ -147,12 +160,18 @@ export function createAssessmentNamesServiceV1(database: GradebookPostgresWriteP
             regimentLimit,
             councilLimit,
             previousCouncilRule,
-          } as const;
+            points: yearPointsOfV1(row.points_json),
+            activities: JSON.parse(String(row.activities_json)),
+            gradesOnSite: row.grades_on_site === 1,
+            graded: row.graded === 1,
+          };
           switch (request.operation) {
             case 'read':
               return assessmentNamesResponseSchemaV1.parse(ready);
             case 'save':
               return saveNamesV1(db, ready, request);
+            case 'save-points':
+              return savePointsV1(db, ready, request);
             default:
               return saveYearSettingV1(db, ready, yearSettingV1(request));
           }

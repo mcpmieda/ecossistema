@@ -1,5 +1,6 @@
 // @vitest-environment node
 import {
+  EARLIER_YEAR_SQL_V1,
   installCurrentGradebookSchemaV1,
   installResetSchemaFixtureV1,
   installReconciliationSchemaFixtureV1,
@@ -36,6 +37,12 @@ beforeAll(async () => {
   await installReconciliationSchemaFixtureV1(pg);
   database = createGradebookPostgresDatabaseFromSqlV1(pgliteGradebookSqlV1(pg));
   const service = createGradebookImportService(database);
+  // No grade's worth is in the code: without a year to take them from, the Relação creates none.
+  await expect(service.execute(relation(2026, 'T26', 'a'))).resolves.toMatchObject({
+    state: 'blocked',
+    reason: 'O Banco não tem nenhum ano letivo de onde 2026 copie os valores das notas.',
+  });
+  await pg.exec(EARLIER_YEAR_SQL_V1);
   await expect(service.execute(relation(2026, 'T26', 'a'))).resolves.toMatchObject({
     state: 'applied',
   });
@@ -130,7 +137,28 @@ describe('materialização multi-ano e R/R terminal', () => {
     expect(
       (await pg.query<{ ano: number }>('SELECT ano FROM gradebook.ano_letivo ORDER BY ano DESC'))
         .rows,
-    ).toEqual([{ ano: 2026 }, { ano: 2025 }]);
+    ).toEqual([{ ano: 2026 }, { ano: 2025 }, { ano: 2024 }]);
+  });
+
+  it('dá ao ano criado pela Relação as regras do ano mais próximo', async () => {
+    await pg.exec(`UPDATE gradebook.ano_letivo SET minimo_aprovacao=140000,total_anual=200000,
+      trimestre_total='{60000,60000,80000}',trimestre_qualitativo='{30000,30000,40000}',
+      trimestre_avaliacao1='{20000,20000,30000}',max_componentes_conselho=3,
+      nomes_avaliacoes='{"1:2":"SIMULADO"}' WHERE ano=2024`);
+    await expect(
+      createGradebookImportService(database).execute(relation(2022, 'T22', 'e')),
+    ).resolves.toMatchObject({ state: 'applied' });
+    const rules = async (year: number) =>
+      (
+        await pg.query(
+          "SELECT to_jsonb(y)-'ano' AS rules FROM gradebook.ano_letivo y WHERE ano=$1",
+          [year],
+        )
+      ).rows;
+    expect(await rules(2022)).toEqual(await rules(2024));
+    expect(await rules(2022)).toMatchObject([
+      { rules: { total_anual: 200_000, minimo_aprovacao: 140_000, notas_no_site: false } },
+    ]);
   });
 
   it('persiste o R/R digitado e o mostra como texto, sem reprovar ninguém, mesmo com reimportação idempotente', async () => {

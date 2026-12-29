@@ -6,9 +6,8 @@ import {
   type TermClosingSummaryV1,
   type TermClosingV1,
 } from '../../../shared/student-portal-contracts/term-closing-v1';
+import type { YearMinimumV1 } from '../../../shared/gradebook-contracts/settings/year-points-v1';
 import {
-  SIMPLIFIED_ANNUAL_MAXIMUM_MILLI_V1,
-  SIMPLIFIED_TERM_MAXIMUM_MILLI_V1,
   simplifiedQualitativeRecordedMaximumV1,
   type SimplifiedTermOutcomeV1,
 } from '../../../src/gradebook-domain/calculations/simplified/resolve-simplified-academic-engine-v1';
@@ -22,7 +21,8 @@ import {
  * a blank ("não fez") 11.6%; clean good closings 62.5%. Qualitative work sits near 90% for almost
  * everyone, so its strength needs a contrast within the student (median gap 12 points).
  * The activities are measured against the points the teacher actually gave (D14), with the same
- * engine sum as Desempenho's qualitative lens; the 5.8% above was measured against the 55% ceiling.
+ * engine sum as Desempenho's qualitative lens; the 5.8% above was measured against the trimester's
+ * own ceiling for them.
  */
 /** "Logo acima do mínimo" (D14, R10): within ten percentage points of the minimum ratio. */
 const POINT_BAND_MARGIN = 0.1;
@@ -43,7 +43,7 @@ interface TermClosingInputV1 {
   /** Official closure total of the term (am1/am2/am3) when recorded. */
   readonly officialTotalMilli: number | null;
   readonly instruments: readonly TermClosingInstrumentV1[];
-  readonly minimumApprovalMilli: number;
+  readonly points: YearMinimumV1;
   /** The component's official classification is recovery-pending (only used for T3). */
   readonly recoveryPending: boolean;
 }
@@ -59,6 +59,8 @@ export interface TermClosingEvaluationV1 {
 }
 
 const ratio = (value: number, maximum: number) => (maximum > 0 ? value / maximum : null);
+const minimumRatioV1 = (points: YearMinimumV1) =>
+  points.minimumApprovalMilli / points.annualMaximumMilli;
 
 /** Below the minimum needs attention; near it, or with something not done or weak, has a point. */
 function closingLevelV1(
@@ -83,12 +85,13 @@ export function evaluateTermClosingV1(input: TermClosingInputV1): TermClosingEva
     input.officialTotalMilli ?? (outcome.coverage.complete ? outcome.roundedMilli : null);
   if (!assessmentsRecorded || total === null) return null;
 
-  const minimumRatio = input.minimumApprovalMilli / SIMPLIFIED_ANNUAL_MAXIMUM_MILLI_V1;
-  const totalRatio = total / SIMPLIFIED_TERM_MAXIMUM_MILLI_V1[term];
+  const minimumRatio = minimumRatioV1(input.points);
+  const totalRatio = total / outcome.termMaximumMilli;
   const assessmentRatio =
     ratio(outcome.quantitativeOriginalMilli, outcome.quantitativeMaximumMilli) ?? 0;
   const hasQualitative = input.instruments.some((item) => item.slot >= 11);
-  // D14: the points the teacher gave; the 55% ceiling only stands in when a maximum is unknown.
+  // D14: the points the teacher gave; the trimester's ceiling only stands in when a maximum is
+  // unknown.
   const qualitativeMaximum =
     simplifiedQualitativeRecordedMaximumV1(
       input.instruments.map((item) => ({ slot: item.slot, maximumMilli: item.maximum ?? null })),
@@ -184,7 +187,7 @@ export function evaluateTermProgressV1(input: TermClosingInputV1): TermClosingEv
   const assessments = recorded.filter((item) => item.slot === 1 || item.slot === 2);
   const qualitative = recorded.filter((item) => item.slot >= 11);
   if (assessments.length === 0) return null;
-  const minimumRatio = input.minimumApprovalMilli / SIMPLIFIED_ANNUAL_MAXIMUM_MILLI_V1;
+  const minimumRatio = minimumRatioV1(input.points);
   const assessmentRatio = sum(assessments, 'value') / sum(assessments, 'maximum');
   const qualitativeRatio = qualitative.length
     ? sum(qualitative, 'value') / sum(qualitative, 'maximum')

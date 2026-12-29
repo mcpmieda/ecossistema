@@ -12,6 +12,7 @@ import { requestPerformanceAnalyticsV6 } from '../../src/features/gradebook/perf
 import { performanceAnalyticsFixtureV6 } from './performance/performance-analytics-fixture-v6';
 import { LiveRefreshScopeV1 } from '../../src/shared/live-data/live-refresh-scope-v1';
 import { mockSecureJitterV1 } from '../live-data/secure-jitter-fixture';
+import { POINTS_V1 } from '../support/year-points-v1';
 
 // The Council hook keeps the classes of each year while its module lives: its tests change the year.
 const shared = vi.hoisted(() => ({ year: 2026 }));
@@ -23,7 +24,7 @@ vi.mock('../../src/features/gradebook/performance/relational-performance-client-
 vi.mock('../../src/features/gradebook/performance/performance-dashboard-client-v5');
 vi.mock('../../src/features/gradebook/performance/performance-analytics-client-v6');
 
-const context = { year: 2026, minimumApprovalMilli: 60_000, maxCouncilComponents: 2 };
+const context = { ...POINTS_V1, year: 2026, maxCouncilComponents: 2 };
 const councilCatalog = {
   contractVersion: 3,
   state: 'ready',

@@ -8,6 +8,7 @@ import {
 import { collectGradebookImportDiagnosticsV1 } from '../../../src/features/gradebook/import/import-diagnostics-v1';
 import { resolveSimplifiedTermV1 } from '../../../src/gradebook-domain/calculations/simplified/resolve-simplified-academic-engine-v1';
 import { learningFixtureV1 } from '../performance/learning-fixture-v1';
+import { POINTS_V1 } from '../../support/year-points-v1';
 
 const request = (batch = decimalGradeBatch837()) => {
   const value = createGradebookCanonicalImportRequestV9(batch);
@@ -91,6 +92,7 @@ it('does not prefer the old zero interpretation over a newly captured decimal so
 it('counts 0.1 plus 0.1 in the raw engine sum, retaining the separate existing final rounding', () => {
   const result = resolveSimplifiedTermV1({
     term: 1,
+    points: POINTS_V1,
     instruments: [
       { slot: 1, valueMilli: canonicalMilliV9(0.1), maximumMilli: 6750 },
       { slot: 2, valueMilli: canonicalMilliV9(0.1), maximumMilli: 6750 },
