@@ -178,7 +178,7 @@
   align-items: stretch;
   gap: 16px;
   padding: 0 20px 16px;
-  grid-template-columns: minmax(0, 1fr) 18.5rem;
+  grid-template-columns: minmax(0, 1fr) 15.5rem;
 }
 .tr-scene {
   position: relative;
@@ -254,19 +254,204 @@
 .tr-lenses .desk-choice[data-strong] .tabs__indicator {
   background: #fff;
 }
-.tr-side {
-  min-width: 0;
-}
-.tr-side > .desk-panel {
-  height: 100%;
-  box-sizing: border-box;
-  padding: 14px;
-  border: 0;
-  border-radius: 20px;
-  box-shadow: 0 24px 60px -20px rgb(8 10 46 / 0.7);
-}
 .tr .desk-panel {
   max-height: none;
+}
+/* The panel is glass on the wall, as the field and the choices, and only as high as what it says. */
+.tr-side {
+  --ink: #fff;
+  --quiet: rgb(255 255 255 / 0.68);
+  --muted: var(--quiet);
+  --mist: rgb(255 255 255 / 0.12);
+  --surface: rgb(255 255 255 / 0.06);
+  --accent: #fff;
+  --accent-foreground: var(--navy);
+  --default: rgb(255 255 255 / 0.13);
+  --low: #ff9da5;
+
+  position: relative;
+  min-width: 0;
+  color: #fff;
+}
+.tr-side > .desk-panel {
+  position: absolute;
+  overflow: hidden auto;
+  max-height: 100%;
+  box-sizing: border-box;
+  padding: 12px;
+  border: 0;
+  border-radius: 20px;
+  background: rgb(20 24 84 / 0.86);
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 0.16),
+    0 24px 60px -20px rgb(8 10 46 / 0.7);
+  inset: 0 0 auto;
+  scrollbar-width: none;
+}
+/* The three assessments in one row, and each name in one line. */
+.tr-side .tr-lenses .tabs__list {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.tr-side .tr-lenses .tabs__tab {
+  flex: 1;
+  padding-inline: 4px;
+  font-size: 12px;
+}
+.tr-side .desk-person strong {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tr-side .tp-field {
+  --quiet: #5c5f7e;
+
+  color: #17193f;
+}
+.tr-score > p {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  padding: 0 4px;
+  color: var(--quiet);
+  font-size: 12px;
+}
+.tr-score > p strong {
+  color: #fff;
+  font-size: 34px;
+  font-weight: 700;
+  letter-spacing: -0.05em;
+  line-height: 1;
+}
+.tr-score > ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 12px;
+  padding: 6px 4px 0;
+  color: var(--quiet);
+  font-size: 11.5px;
+  list-style: none;
+}
+.tr-score > ul b {
+  color: #35c98d;
+  font-weight: 650;
+}
+.tr-score > ul [data-level='below'] b {
+  color: var(--low);
+}
+.tr-score > ul [data-level='none'] b {
+  color: #fff;
+}
+/* The dashed line is at 60%. */
+.tr-skyline {
+  position: relative;
+  display: flex;
+  height: 46px;
+  align-items: stretch;
+  padding: 0 4px;
+  margin-top: 8px;
+}
+.tr-skyline::after {
+  position: absolute;
+  right: 0;
+  bottom: 60%;
+  left: 0;
+  border-top: 1px dashed rgb(255 255 255 / 0.4);
+  content: '';
+  pointer-events: none;
+}
+.tr-skyline button {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  align-items: flex-end;
+  padding: 0 1px;
+}
+.tr-skyline button::before {
+  width: 100%;
+  height: max(3px, var(--share));
+  border-radius: 2px;
+  background: #35c98d;
+  content: '';
+  opacity: 0.85;
+  transition: opacity 0.15s;
+}
+.tr-skyline [data-level='below']::before {
+  background: #ff6b77;
+}
+.tr-skyline [data-level='none']::before {
+  background: rgb(255 255 255 / 0.4);
+}
+.tr-skyline:hover button:not(:hover)::before {
+  opacity: 0.35;
+}
+.tr-need {
+  display: flex;
+  min-height: 0;
+  flex: 0 1 auto;
+  flex-direction: column;
+  padding-top: 9px;
+  border-top: 1px solid rgb(255 255 255 / 0.14);
+}
+.tr-need h2 {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 0 6px 4px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.tr-need h2 b {
+  color: var(--low);
+}
+.tr-need h2 small {
+  margin-left: auto;
+  color: var(--quiet);
+  font-size: 11px;
+  font-weight: 400;
+}
+.tr-need > p {
+  padding: 0 6px;
+  color: var(--quiet);
+  font-size: 12.5px;
+}
+.tr-need .avatar {
+  width: 24px;
+  height: 24px;
+  font-size: 9.5px;
+}
+.tr-need button > span:not(.avatar) {
+  overflow: hidden;
+  min-width: 0;
+  flex: 1;
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tr-need button b {
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.tr-need button [data-level='below'] {
+  color: var(--low);
+}
+.tr-waiting {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border-radius: 10px;
+  background: rgb(255 212 121 / 0.14);
+  font-size: 12.5px;
+}
+.tr-waiting:hover {
+  background: rgb(255 212 121 / 0.24);
+}
+.tr-waiting b {
+  margin-left: auto;
+  color: #ffd479;
+  font-weight: 600;
 }
 .tr .desk-panel .desk-stats {
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -278,10 +463,8 @@
   gap: 0.2rem;
   font-size: 0.68rem;
 }
-.tr-hero .desk-panel > .desk-group:last-of-type {
-  display: flex;
-  min-height: 150px;
-  flex: 1 1 0;
+.tr-side .desk-group:has(.tr-list) {
+  min-height: 0;
 }
 .tr-closed {
   display: grid;
@@ -291,7 +474,7 @@
 }
 .tr-list {
   min-height: 0;
-  flex: 1 1 0;
+  flex: 0 1 auto;
   overflow-y: auto;
   padding: 0;
   list-style: none;
@@ -301,10 +484,9 @@
   display: flex;
   width: 100%;
   align-items: center;
-  justify-content: space-between;
   gap: 8px;
-  padding: 4px 6px;
-  border-radius: 12px;
+  padding: 3px 6px;
+  border-radius: 10px;
   text-align: left;
 }
 .tr-list button:hover {
@@ -1075,9 +1257,12 @@
     gap: 4px 12px;
     font-size: 12px;
   }
-  .tr-hero .desk-panel > .desk-group:last-of-type {
-    min-height: 0;
-    flex: none;
+  .tr-side > .desk-panel {
+    position: static;
+    max-height: none;
+  }
+  .tr-skyline {
+    height: 56px;
   }
   .tr-list {
     max-height: none;

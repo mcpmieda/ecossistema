@@ -387,6 +387,8 @@ function ClassroomPage({
     /** The grades that wait, one by one, in place of how the class is. */
     review: ReactNode;
   }>) {
+  /** Whose name the mouse is over in the panel. */
+  const [pointed, setPointed] = useState<string | null>(null);
   let side = studentPanel;
   if (!term.week)
     side = (
@@ -408,7 +410,11 @@ function ClassroomPage({
           onLens(next);
           if (phone) scrollTo({ top: 0, behavior: 'smooth' });
         }}
-        onStudent={onStudent}
+        onPoint={setPointed}
+        onStudent={(id) => {
+          setPointed(null);
+          onStudent(id);
+        }}
         onSheet={() => go('notas')}
       />
     );
@@ -444,12 +450,13 @@ function ClassroomPage({
           lens={lens}
           mark={mark}
           chosen={studentId}
+          pointed={pointed}
           onStudent={onStudent}
           phone={phone}
           shown={shown}
         />
       </div>
-      <div className="tr-side">{side}</div>
+      <div className="tr-side dark">{side}</div>
     </section>
   );
 }

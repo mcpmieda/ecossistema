@@ -196,6 +196,7 @@ export function Classroom({
   lens,
   mark,
   chosen,
+  pointed,
   onStudent,
   phone,
   shown,
@@ -206,6 +207,8 @@ export function Classroom({
   lens: Lens;
   mark: MarkId;
   chosen: string | null;
+  /** Pointed at in the panel: the light is on them until the mouse leaves. */
+  pointed: string | null;
   /** What the assistant understood, over the students it is about. */
   shown: Shown | null;
   onStudent: (id: string | null) => void;
@@ -221,20 +224,37 @@ export function Classroom({
   const { spotlight, draw } = useDraw(students, onStudent);
   const seated = students.map((student) => ({ student, standing: standingOf(student, term) }));
   const spots = shown ? spotsOf(shown) : null;
-  const dark = spotlight !== null || spots !== null || lens === 'ajuda' || lens === 'falta';
+  const places = lens === 'regua' && !spots ? onRuler(seated, view.step, guess) : null;
+  const alone = spotlight ?? (spots ? null : pointed);
+  const dark =
+    spotlight !== null ||
+    (alone !== null && !places) ||
+    spots !== null ||
+    lens === 'ajuda' ||
+    lens === 'falta';
   const isLit = ({ student, standing }: Seated) => {
-    if (spotlight) return student.id === spotlight;
+    if (alone) return student.id === alone;
     if (spots) return spots.has(student.id);
     if (lens === 'ajuda') return standing.needsHelp;
     return lens === 'falta' && student.marks[mark] === null;
   };
   const lit = new Set(seated.filter(isLit).map(({ student }) => student.id));
-  const litSeats = view.seats.filter((_, index) => lit.has(students[index]?.id ?? ''));
-  const places = lens === 'regua' && !spots ? onRuler(seated, view.step, guess) : null;
+  /** On the ruler nobody is at a desk for the light to fall on. */
+  const litSeats = places
+    ? []
+    : view.seats.filter((_, index) => lit.has(students[index]?.id ?? ''));
 
   const screen = (): [string, string] => {
     if (spotlight) return ['Quem será?', ''];
     if (shown) return headlineOf(shown);
+    const one = seated.find(({ student }) => student.id === alone);
+    if (one) {
+      const { sum } = one.standing;
+      return [
+        firstName(one.student),
+        sum === null ? 'sem nota' : `${short(sum)} de ${term.max} pontos`,
+      ];
+    }
     if (lens === 'ajuda')
       return [String(lit.size), lit.size === 1 ? 'precisa de ajuda' : 'precisam de ajuda'];
     if (lens === 'falta') return [String(lit.size), 'sem nota'];
@@ -346,7 +366,7 @@ export function Classroom({
                 <li
                   key={student.id}
                   data-level={standing.level}
-                  data-lit={dark ? lit.has(student.id) : undefined}
+                  data-lit={dark || alone ? lit.has(student.id) : undefined}
                   data-picked={picked}
                   style={
                     {

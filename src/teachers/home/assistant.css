@@ -244,7 +244,7 @@
 /* In the room, on a computer, the field is on the room's own foot, between the caption and the draw. */
 @media (min-width: 1001px) {
   .tr[data-page='sala'] .ta {
-    --side: 18.5rem;
+    --side: 15.5rem;
 
     left: calc(20px + (100vw - 56px - var(--side)) / 2);
     width: min(var(--ta-w), 100vw - 56px - var(--side) - 400px);
@@ -253,7 +253,7 @@
   .tr[data-page='sala'] .ta:has([data-on='true'], .ta-examples) {
     width: min(var(--ta-w), 100vw - 56px - var(--side) - 24px);
   }
-  .tr[data-page='sala'] .tr-caption {
+  .tr[data-page='sala'] :is(.tr-caption, .tr-guess) {
     max-width: 190px;
     line-height: 1.3;
   }
@@ -373,7 +373,7 @@
   margin-top: 1px;
 }
 .ta-list .tp-field {
-  width: 66px;
+  width: 54px;
   height: 30px;
   flex: none;
   border-radius: 9px;
@@ -383,10 +383,10 @@
   font-size: 14px;
 }
 .ta-list li[data-wrong='true'] {
-  background: #fdebed;
+  background: rgb(224 54 74 / 0.24);
 }
 .ta-list li[data-wrong='true'] small {
-  color: #b0232a;
+  color: var(--low);
 }
 .ta-list li[data-wrong='true'] .tp-field {
   background: #fff;

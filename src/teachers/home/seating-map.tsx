@@ -306,7 +306,7 @@ export function SeatingMap({
         </div>
       </div>
       {phone ? null : (
-        <div className="tr-side">
+        <div className="tr-side dark">
           <DeskPanelV1
             icon={LayoutGrid}
             title="Mapa de Sala"
