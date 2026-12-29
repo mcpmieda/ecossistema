@@ -6,6 +6,7 @@ import { resolve } from 'node:path';
 import { PGlite } from '@electric-sql/pglite';
 import { expect, it } from 'vitest';
 import {
+  EARLIER_YEAR_SQL_V1,
   installResetSchemaFixtureV1,
   installReconciliationSchemaFixtureV1,
 } from '../../student-portal/year-reset/schema-fixture';
@@ -178,6 +179,7 @@ async function runRepetition(
       await pg.exec(file('gradebook-simplified', name));
     await installResetSchemaFixtureV1(pg);
     await installReconciliationSchemaFixtureV1(pg);
+    await pg.exec(EARLIER_YEAR_SQL_V1);
     for (const name of [
       '0008_atomic_publication_v2.sql',
       '0009_publication_cutover_guard_v2.sql',

@@ -653,12 +653,24 @@ async function persistRelation(
     request.ano,
   ]);
   if (!year) {
-    await changedRun(
+    // With the rules of the nearest year, as a year opened in Configurações takes the last one's.
+    const created = await changedRun(
       database,
       state,
-      `INSERT INTO gradebook.ano_letivo (ano, minimo_aprovacao, max_componentes_conselho) VALUES ($1, 60000, 2)`,
+      `INSERT INTO gradebook.ano_letivo (ano,notas_no_site,minimo_aprovacao,max_componentes_conselho,
+        nomes_avaliacoes,max_recuperacoes_regimento,bloquear_conselho_anterior,
+        total_anual,trimestre_total,trimestre_qualitativo,trimestre_avaliacao1)
+      SELECT $1::smallint,false,minimo_aprovacao,max_componentes_conselho,
+        nomes_avaliacoes,max_recuperacoes_regimento,bloquear_conselho_anterior,
+        total_anual,trimestre_total,trimestre_qualitativo,trimestre_avaliacao1
+      FROM gradebook.ano_letivo ORDER BY abs(ano-$1),ano LIMIT 1`,
       [request.ano],
     );
+    if (created === 0)
+      throw new RelationalImportErrorV9(
+        'blocked',
+        `O Banco não tem nenhum ano letivo de onde ${request.ano} copie os valores das notas.`,
+      );
   }
 
   const classes = await resolveRelationClasses(database, state, request, classRows);

@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { PGlite } from '@electric-sql/pglite';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
+  EARLIER_YEAR_SQL_V1,
   installResetSchemaFixtureV1,
   installReconciliationSchemaFixtureV1,
 } from '../../student-portal/year-reset/schema-fixture';
@@ -114,6 +115,7 @@ beforeAll(async () => {
     await pg.exec(file(name));
   await installResetSchemaFixtureV1(pg);
   await installReconciliationSchemaFixtureV1(pg);
+  await pg.exec(EARLIER_YEAR_SQL_V1);
   const run = async (
     client: Pick<PGlite, 'query'>,
     text: string,
