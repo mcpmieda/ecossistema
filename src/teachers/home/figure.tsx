@@ -22,17 +22,35 @@ export function metreAt(plan: Plan, size: FigureSize, y: number) {
   return (metre / plan.width) * 1000 * (1 + ((y - middle) / 100) * (plan.height / near));
 }
 
-/** A student sitting at the desk, in the school's uniform, with the photo for a face. Three layers
- * that move on their own, slowly and out of step with the others. */
+/** Shades of skin and the hair that shows round the photo, so that no two look like copies. A boy's
+ * short hair is all behind it. */
+const SKINS = 4;
+const HAIR = { F: ['menina', 8, 8], M: ['menino', 2, 5] } as const;
+/** Always the same look for the same student.
+ * shortcut: drawn by lot, until the look comes from each one's own photo. */
+function lookOf({ id, sex }: Student) {
+  const mixed = [...id].reduce((sum, letter) => Math.imul(sum ^ letter.charCodeAt(0), 16777619), 1);
+  const lot = Math.imul(mixed ^ (mixed >>> 15), 0x2c1b3c6d);
+  const [who, drawn, chances] = HAIR[sex];
+  const hair = ((lot >>> 9) % 997) % chances;
+  return { skin: ((lot >>> 20) % 499) % SKINS, hair: hair < drawn ? `${who}-${hair}` : null };
+}
+
+/** A student sitting at the desk, in the school's uniform, with the photo for a face. The layers
+ * move on their own, slowly and out of step with the others. */
 export function Figure({
   student,
   size,
   index,
   children,
 }: Readonly<{ student: Student; size: FigureSize; index: number; children: ReactNode }>) {
-  const who = `${CAMERAS[size].file}-${student.sex === 'F' ? 'menina' : 'menino'}`;
+  const { skin, hair } = lookOf(student);
   const layer = (name: string) => (
-    <img src={LAYERS[`./assets/alunos/${who}-${name}.webp`]} alt="" draggable={false} />
+    <img
+      src={LAYERS[`./assets/alunos/${CAMERAS[size].file}-${name}.webp`]}
+      alt=""
+      draggable={false}
+    />
   );
   return (
     <span className="tr-sitting">
@@ -44,8 +62,9 @@ export function Figure({
       >
         {layer('pernas')}
         <span className="tr-body">
-          <span className="tr-arm">{layer('braco')}</span>
-          {layer('tronco')}
+          <span className="tr-arm">{layer(`braco-${skin}`)}</span>
+          {layer(`tronco-${skin}`)}
+          {hair ? layer(hair) : null}
           <span className="tr-head">{children}</span>
         </span>
       </span>
