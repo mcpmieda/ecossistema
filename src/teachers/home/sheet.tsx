@@ -194,7 +194,9 @@ export function Sheet({
     <section
       className="ts-sheet"
       aria-label={`Notas do ${group.label}`}
-      style={{ '--lines': Math.max(split, 12) } as CSSProperties}
+      style={
+        { '--lines': Math.max(split, 12), '--all': Math.max(lines.length, 12) } as CSSProperties
+      }
     >
       <header>
         <h1>

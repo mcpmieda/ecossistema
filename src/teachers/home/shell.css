@@ -2,13 +2,14 @@
  * The portal painted as the school: a blue wall behind every page. What stands before it, a subject's
  * objects, a room or a sheet of paper, brings the other colours.
  */
+/* Also past the ends of the page, where a phone pulls it. */
 :root {
   --mist: #f2f4fb;
 
-  background: #fff;
+  background: #181d62;
 }
 body {
-  background: #fff;
+  background: none;
 }
 .tr {
   --crimson: #d32f3e;

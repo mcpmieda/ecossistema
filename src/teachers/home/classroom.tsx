@@ -1,6 +1,6 @@
 import { Button, Label, Slider } from '@heroui/react';
 import { Shuffle } from 'lucide-react';
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import type { MarkId, SchoolClass, Student, Term } from '../sample-data';
 import { SUBJECTS } from '../subjects';
 import { Face } from '../ui';
@@ -199,6 +199,12 @@ export function Classroom({
   const figureSize = sizeIn(plan, phone);
   const { stage, scale } = useStage(phone ? 0.38 : 0.9);
   const [guess, setGuess] = useState(0);
+  /** The picture that has come: until it is the room's own, nobody sits in the air. */
+  const [come, setCome] = useState('');
+  const picture = useRef<HTMLImageElement>(null);
+  useLayoutEffect(() => {
+    if (picture.current?.complete) setCome(plan.light);
+  }, [plan.light]);
   const { spotlight, draw } = useDraw(students, onStudent);
   const seated = students.map((student) => ({ student, standing: standingOf(student, term) }));
   const spots = shown ? spotsOf(shown) : null;
@@ -259,6 +265,7 @@ export function Classroom({
     >
       <div
         className="tr-place"
+        data-come={come === plan.light}
         style={
           {
             aspectRatio: `${plan.width} / ${plan.height}`,
@@ -287,7 +294,15 @@ export function Classroom({
           ref={stage}
           style={{ '--scale': scale, '--row': plan.row } as CSSProperties}
         >
-          <img className="tr-picture" src={plan.light} alt="" draggable={false} decoding="sync" />
+          <img
+            ref={picture}
+            className="tr-picture"
+            src={plan.light}
+            alt=""
+            draggable={false}
+            decoding="sync"
+            onLoad={() => setCome(plan.light)}
+          />
           <img
             className="tr-picture tr-dark"
             src={plan.light}

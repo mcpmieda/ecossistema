@@ -55,12 +55,14 @@ export function useBookings() {
   const at = (time: string) => bookings[time] ?? {};
   return {
     at,
-    /** Books it for the lesson, or gives it back. What is another teacher's stays theirs. */
-    toggle: (resource: ResourceId, { id, group }: Lesson) =>
+    /** Books it for the lesson or gives it back: without `wanted`, the other of the two. What is
+     * another teacher's stays theirs. */
+    book: (resource: ResourceId, { id, group }: Lesson, wanted?: boolean) =>
       setBookings((before) => {
         const { [resource]: held, ...rest } = before[id] ?? {};
         if (held?.teacher) return before;
-        return { ...before, [id]: held ? rest : { ...rest, [resource]: { label: group.label } } };
+        const next = (wanted ?? !held) ? { ...rest, [resource]: { label: group.label } } : rest;
+        return { ...before, [id]: next };
       }),
     /** What this teacher has booked, in the order of the week. */
     mine: LESSONS.flatMap((lesson) =>

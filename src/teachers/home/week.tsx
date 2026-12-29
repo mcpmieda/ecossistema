@@ -125,7 +125,7 @@ function Lent({
         title={held ? 'Toque para devolver' : `Reservar para o ${lesson.group.label}`}
         onClick={() => {
           onPick(lesson);
-          bookings.toggle(resource.id, lesson);
+          bookings.book(resource.id, lesson);
         }}
       >
         {held ? held.label : <Plus size={13} aria-hidden="true" />}
@@ -233,7 +233,7 @@ function LessonPanel({
                 aria-checked={mine}
                 disabled={taken || over}
                 data-taken={taken}
-                onClick={() => bookings.toggle(id, lesson)}
+                onClick={() => bookings.book(id, lesson)}
               >
                 <Icon size={18} aria-hidden="true" />
                 <span>
@@ -269,7 +269,7 @@ function LessonPanel({
                   <button
                     type="button"
                     aria-label={`Devolver ${resource.name}, ${of.group.label}, ${dayName(of.weekday)}`}
-                    onClick={() => bookings.toggle(resource.id, of)}
+                    onClick={() => bookings.book(resource.id, of)}
                   >
                     <X size={13} aria-hidden="true" />
                   </button>

@@ -132,6 +132,7 @@ const dictating = lent<Dictation>('dictation');
 const soon = (ms: number) => new Promise<null>((done) => setTimeout(() => done(null), ms));
 
 export type Example = {
+  id: string;
   label: string;
   text: string;
   /** Stands in when Claude cannot be reached. Without one it only starts the request, for the
@@ -624,9 +625,13 @@ export function AssistantBar({
   hello.current = tellNext;
   const quiet = useRef(true);
   quiet.current = answer.kind === 'rest' && shown === null && !text && !open;
+  const greeted = useRef(false);
   useEffect(() => {
-    if (!greets) return;
-    const timer = setTimeout(() => quiet.current && hello.current('greet'), GREETS_AFTER);
+    if (!greets || greeted.current) return;
+    const timer = setTimeout(() => {
+      greeted.current = true;
+      if (quiet.current) hello.current('greet');
+    }, GREETS_AFTER);
     return () => clearTimeout(timer);
   }, [greets]);
   const [mood, word] = moodOf(assistant, open, voice.listening);
@@ -741,7 +746,7 @@ export function AssistantBar({
         // The field keeps the focus, and a phone its keyboard, while one is touched.
         <div className="ta-examples" onPointerDown={(event) => event.preventDefault()}>
           {examples.map((example) => (
-            <button key={example.label} type="button" onClick={() => show(example)}>
+            <button key={example.id} type="button" onClick={() => show(example)}>
               {example.label}
             </button>
           ))}
@@ -828,6 +833,7 @@ export function examplesFor(
 ): readonly Example[] {
   if (!term.week) return [];
   const who = (
+    id: string,
     ask: string,
     many: (found: number) => string,
     detail: (student: Student) => string | false,
@@ -838,28 +844,34 @@ export function examplesFor(
     });
     if (!found.length) return [];
     const line = many(found.length);
-    return [{ label: ask, text: ask, answer: () => ({ ...NOTHING, page: 'sala', found, line }) }];
+    return [
+      { id, label: ask, text: ask, answer: () => ({ ...NOTHING, page: 'sala', found, line }) },
+    ];
   };
   /** What was started comes before what nobody has yet. */
   const open = MARKS.filter(({ id }) => withoutMark(students, id));
   const next = open.find(({ id }) => hasStarted(students, id)) ?? open[0];
   const grades = next && {
+    id: 'lancar',
     label: `Lançar ${SAID[next.id][0]}`,
     text: `${SAID[next.id][1]} do ${label}: `,
   };
   return [
     ...(grades ? [grades] : []),
     ...who(
+      'quase',
       `Quem está quase nos ${term.min}?`,
       (many) => `${count(many, 'aluno')} a ${NEAR} pontos ou menos de ${term.min}.`,
       (student) => almostThere(student, term) && `−${short(standingOf(student, term).missing)}`,
     ),
     ...who(
+      'faltas',
       'Quem mais faltou?',
       (many) => `${count(many, 'aluno')} com mais de 2 faltas no mês.`,
       ({ absences }) => absences > 2 && `${absences} faltas`,
     ),
     ...who(
+      'nao-fez',
       'Quem deixou de fazer?',
       (many) => `${count(many, 'aluno')} com alguma avaliação sem fazer.`,
       ({ marks }) =>

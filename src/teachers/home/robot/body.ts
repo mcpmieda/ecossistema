@@ -400,7 +400,7 @@ export function buildRobot() {
   });
   const mist = glow('#7df5d6', 1.4);
   mist.transparent = true;
-  mist.opacity = 0.5;
+  mist.opacity = 0.72;
   const foot = new Mesh(
     new LatheGeometry(
       [

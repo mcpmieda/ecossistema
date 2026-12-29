@@ -291,7 +291,7 @@ export function mountRobot(canvas: HTMLCanvasElement, still: boolean): RobotScen
     camera.updateProjectionMatrix();
     const [width, height] = [canvas.clientWidth, canvas.clientHeight];
     const dense = Math.min(2, devicePixelRatio);
-    if (canvas.width !== Math.round(width * dense)) {
+    if (canvas.width !== Math.floor(width * dense)) {
       renderer.setPixelRatio(dense);
       renderer.setSize(width, height, false);
       camera.aspect = width / height;

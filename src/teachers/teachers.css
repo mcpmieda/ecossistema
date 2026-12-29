@@ -168,6 +168,15 @@ body {
 .tp-door__window > :is(header, .tp-door__time) {
   grid-row: 1 / 3;
 }
+/* The robot stands on the window. */
+.tp-door__window .tb-robot {
+  --robot: 168px;
+  --robot-small: 0.72;
+
+  bottom: 100%;
+  left: 14px;
+  border-radius: 0;
+}
 .tp-door__window p {
   margin: 0;
 }
@@ -685,6 +694,9 @@ body {
   .tp-door__note {
     margin-top: -8px !important;
     font-size: 12px;
+  }
+  .tp-door__window .tb-robot {
+    --robot: 138px;
   }
   .tp-door[data-entering='true'] .tp-door__window {
     transform: translateY(60px);

@@ -581,19 +581,19 @@ export function HomePortal({ now }: Readonly<{ now: number }>) {
       if (place === 'none') return { line: `O ${target.label} não tem mais aula sua ${on}.` };
       if (place === 'taken')
         return { line: `Já está tudo reservado nas aulas do ${target.label} ${on}.` };
-      bookings.toggle(place.resource, place.lesson);
+      bookings.book(place.resource, place.lesson, true);
       setLesson(place.lesson);
       go('semana');
       const day = DAY_NAMES[place.lesson.weekday]!.split('-')[0];
       return {
         line: `Reservado: ${nameOf(place.resource)} para o ${target.label}, ${day}, ${clock(place.lesson.start)}.`,
-        undo: () => bookings.toggle(place.resource, place.lesson),
+        undo: () => bookings.book(place.resource, place.lesson, false),
       };
     },
   });
   const { shown: asked } = assistant;
   /** While the request is read or its answer is on the page. */
-  const held = asked !== null || assistant.answer.kind !== 'rest';
+  const held = asked !== null || (assistant.answer.kind !== 'rest' && !assistant.answer.tip);
   useEffect(() => {
     if (phone && tab === 'sala' && held)
       document.querySelector('.tr-room')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -811,7 +811,7 @@ export function HomePortal({ now }: Readonly<{ now: number }>) {
       />
     );
   const examples = examplesFor(group, students, term);
-  const almost = examples.find(({ label }) => label.startsWith('Quem está quase'));
+  const almost = examples.find(({ id }) => id === 'quase');
   const tips = tipsFor({
     now,
     page: tab,

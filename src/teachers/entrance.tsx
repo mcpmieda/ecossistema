@@ -1,6 +1,7 @@
 import { Button } from '@heroui/react';
-import { useRef, useState, type CSSProperties, type PointerEvent } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
 import { SCHOOL_LOGO_SRC_V1, SCHOOL_NAME_V1 } from '../shared/brand/school-mark-v1';
+import { Robot } from './home/robot/robot';
 import { clock, DAY_NAMES, TODAY } from './sample-data';
 import { SchoolPicture, type Light } from './school-picture';
 
@@ -10,6 +11,8 @@ export const greetingAt = (minute: number) =>
   ({ manha: 'Bom dia', tarde: 'Boa tarde', noite: 'Boa noite' })[lightAt(minute)];
 
 const ENTER_MS = 1000;
+/** The robot waves for a while and then minds its own life. */
+const GREETS_MS = 5200;
 
 /**
  * The way in: the school from above under the light of the hour. It follows the pointer a little and,
@@ -19,6 +22,11 @@ export function Entrance({ now, onEnter }: Readonly<{ now: number; onEnter: () =
   const light = lightAt(now);
   const scene = useRef<HTMLDivElement>(null);
   const [entering, setEntering] = useState(false);
+  const [greeting, setGreeting] = useState(true);
+  useEffect(() => {
+    const timer = setTimeout(() => setGreeting(false), GREETS_MS);
+    return () => clearTimeout(timer);
+  }, []);
 
   const follow = (event: PointerEvent) => {
     if (event.pointerType !== 'mouse') return;
@@ -66,6 +74,11 @@ export function Entrance({ now, onEnter }: Readonly<{ now: number; onEnter: () =
           Entrar com a conta da escola
         </Button>
         <p className="tp-door__note">A mesma do e-mail e do Teams, sem senha nova.</p>
+        <Robot
+          mood={entering ? 'cheer' : greeting ? 'greet' : 'rest'}
+          label="Robô da turma"
+          onTouch={() => undefined}
+        />
       </section>
     </main>
   );

@@ -4,10 +4,17 @@
   margin: 0;
   padding: 0;
 }
-.tr:not([data-page='hoje']) {
+.tr {
   background:
     radial-gradient(60% 56% at 38% 58%, var(--wall-light), transparent),
     linear-gradient(var(--navy) 60px, var(--wall) 60%, var(--navy)) fixed;
+}
+
+/* A page comes in over the wall, which never changes. */
+.th-page,
+.ts,
+.tw {
+  animation: tr-appear 0.4s ease backwards;
 }
 
 /* The page's name in giant letters, behind what the page is about. */
@@ -559,6 +566,13 @@
   max-width: none;
   margin: calc(var(--up) * -1) max(0px, (100% - var(--w)) / 2 - 64px) 0 auto;
 }
+.tr-place {
+  transition: opacity 0.35s ease;
+}
+.tr-place[data-come='false'] {
+  opacity: 0;
+  transition: none;
+}
 /* From above, the board is right under the top of the wall. */
 .tm-stage,
 .tr-room[data-view='above'] .tr-place {
@@ -893,7 +907,11 @@
 @media (min-width: 760px) and (max-width: 1000px) {
   .tr-hero {
     min-height: 0;
+    padding-bottom: 76px;
     grid-template-columns: minmax(0, 1fr);
+  }
+  .tr-side > .desk-panel {
+    position: static;
   }
 }
 @media (max-width: 1180px) and (min-width: 760px) {
