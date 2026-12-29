@@ -4,6 +4,14 @@
 -- - `nota_mudanca`: who changed each grade, when, and what it was: null for a blank one, 'NF' for "Não
 --   fez", or the thousandths. `slot` 0 is a trimester's final recovery ('NC': the student missed it).
 --   What a workbook changed keeps no such line (BN-DEC-039).
+-- - `entrada_turma`: who came into a class with the lessons already going, when, and from which one
+--   (null: from outside the school). Without a line, the student is there since the beginning.
+-- - `nota_trazida_v1`: in a year of the portal, what a student brings from the classes they left, by
+--   trimester and part of the same subject (slot 11 stands for all the activities): it adds to what
+--   the new class gives, up to what each part is worth. Nothing is copied: a grade the teacher of the
+--   old class still types there counts at once. In the years of the workbooks the sheet of the new
+--   class had the old grades typed again.
+-- - `mudanca_encerrada`: the teacher of the class a student left has no grade left to type for them.
 -- - `mapa_sala`: who sits where in a class, from the front row, by the door; null on an empty seat. A
 --   class has one map, whatever the subject.
 -- - `professor_conta.foto`: the picture the person has in the Microsoft account, kept here; `foto_em`
@@ -32,6 +40,38 @@ CREATE TABLE gradebook.nota_mudanca (
 );
 CREATE INDEX nota_mudanca_oferta_idx ON gradebook.nota_mudanca (oferta_id, id);
 CREATE INDEX nota_mudanca_aluno_idx ON gradebook.nota_mudanca (aluno_id, em);
+CREATE TABLE gradebook.entrada_turma (
+  aluno_id integer NOT NULL REFERENCES gradebook.aluno(id) ON DELETE CASCADE,
+  turma_id integer NOT NULL REFERENCES gradebook.turma(id) ON DELETE CASCADE,
+  de_turma_id integer REFERENCES gradebook.turma(id) ON DELETE CASCADE,
+  em date NOT NULL,
+  PRIMARY KEY (aluno_id, turma_id),
+  CHECK (de_turma_id <> turma_id)
+);
+CREATE INDEX entrada_turma_turma_idx ON gradebook.entrada_turma (turma_id);
+CREATE INDEX entrada_turma_de_turma_idx ON gradebook.entrada_turma (de_turma_id);
+CREATE TABLE gradebook.mudanca_encerrada (
+  oferta_id integer NOT NULL REFERENCES gradebook.oferta(id) ON DELETE CASCADE,
+  aluno_id integer NOT NULL REFERENCES gradebook.aluno(id) ON DELETE CASCADE,
+  por uuid NOT NULL,
+  em timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (oferta_id, aluno_id)
+);
+CREATE INDEX mudanca_encerrada_aluno_idx ON gradebook.mudanca_encerrada (aluno_id);
+CREATE VIEW gradebook.nota_trazida_v1 WITH (security_barrier = true) AS
+SELECT nova.id AS oferta_id, v.aluno_id, i.trimestre, LEAST(i.slot, 11)::smallint AS slot,
+  -- Null when all there is is "Não fez". Of two parallel tests, the better one.
+  (CASE WHEN LEAST(i.slot, 11) = 3 THEN max(n.valor) ELSE sum(n.valor) END)::integer AS valor,
+  sum(i.maximo)::integer AS maximo
+FROM gradebook.ano_letivo y
+JOIN gradebook.vinculo antes ON antes.ano = y.ano AND antes.situacao = 6
+JOIN gradebook.vinculo v ON v.aluno_id = antes.aluno_id AND v.situacao IS DISTINCT FROM 6
+JOIN gradebook.oferta velha ON velha.turma_id = antes.turma_id
+JOIN gradebook.oferta nova ON nova.turma_id = v.turma_id AND nova.disciplina_id = velha.disciplina_id
+JOIN gradebook.instrumento i ON i.oferta_id = velha.id
+JOIN gradebook.nota n ON n.instrumento_id = i.id AND n.aluno_id = v.aluno_id
+WHERE y.notas_no_site
+GROUP BY nova.id, v.aluno_id, i.trimestre, LEAST(i.slot, 11);
 CREATE TABLE gradebook.mapa_sala (
   turma_id integer PRIMARY KEY REFERENCES gradebook.turma(id) ON DELETE CASCADE,
   lugares jsonb NOT NULL CHECK (jsonb_typeof(lugares) = 'array' AND jsonb_array_length(lugares) <= 80),
@@ -46,7 +86,7 @@ ALTER TABLE gradebook.professor_conta
 DO $$
 DECLARE t text;
 BEGIN
-  FOREACH t IN ARRAY ARRAY['nota_mudanca', 'mapa_sala'] LOOP
+  FOREACH t IN ARRAY ARRAY['nota_mudanca', 'entrada_turma', 'mudanca_encerrada', 'mapa_sala'] LOOP
     EXECUTE format('ALTER TABLE gradebook.%I ENABLE ROW LEVEL SECURITY', t);
     EXECUTE format('CREATE POLICY gradebook_app_backend_v1 ON gradebook.%I FOR ALL TO gradebook_app USING (true) WITH CHECK (true)', t);
     EXECUTE format('REVOKE ALL ON gradebook.%I FROM PUBLIC', t);
@@ -55,7 +95,10 @@ END
 $$;
 -- Nobody rewrites what was changed.
 GRANT SELECT, INSERT, DELETE ON gradebook.nota_mudanca TO gradebook_app;
-GRANT SELECT, INSERT, UPDATE, DELETE ON gradebook.mapa_sala TO gradebook_app;
+GRANT SELECT, INSERT, UPDATE, DELETE ON gradebook.entrada_turma, gradebook.mudanca_encerrada, gradebook.mapa_sala
+  TO gradebook_app;
+REVOKE ALL ON gradebook.nota_trazida_v1 FROM PUBLIC;
+GRANT SELECT ON gradebook.nota_trazida_v1 TO gradebook_app;
 
 GRANT SELECT ON student_portal.school_bells_v1 TO gradebook_app;
 CREATE POLICY gradebook_app_read_v1 ON student_portal.school_bells_v1

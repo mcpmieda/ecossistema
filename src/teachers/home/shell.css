@@ -19,7 +19,7 @@ body {
 
   /* What steps out of its place never makes the page slide. */
   overflow-x: clip;
-  min-height: 100svh;
+  min-height: calc(100 * var(--svh));
 }
 /* What is dark on white elsewhere is white on the wall. */
 .th-top,
@@ -226,7 +226,7 @@ body {
 @media (min-width: 760px) {
   .tr-drawer {
     width: 360px;
-    max-width: 94vw;
+    max-width: calc(94 * var(--vw));
   }
   .th-brand span {
     display: none;
@@ -318,6 +318,6 @@ body {
     height: 40px;
   }
   .th-finder input {
-    font-size: 16px;
+    font-size: var(--typed);
   }
 }

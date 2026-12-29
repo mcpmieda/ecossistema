@@ -85,6 +85,9 @@
     scale 0.25s var(--ease),
     box-shadow 0.25s;
 }
+.tm-students .avatar__fallback {
+  font-size: min(12px, var(--face) * 0.42);
+}
 .tm-students li > span + span {
   position: relative;
   flex: none;

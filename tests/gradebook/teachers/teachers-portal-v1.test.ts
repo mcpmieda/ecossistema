@@ -14,6 +14,7 @@ import {
   writeOffersV1,
 } from '../../../server/gradebook/application/teachers/sync-teachers-v1';
 import { readRelationalPerformanceV2 } from '../../../server/gradebook/application/read-models/performance/relational-performance-v2';
+import { placeStudentsV1 } from '../../../server/student-identity/reconciliation/roster-v1';
 import { lockResetWriterV1 } from '../../../server/student-portal/integration/year-reset/writer-v1';
 import type {
   ActivityV1,
@@ -205,7 +206,14 @@ describe('typing a grade', () => {
     const { part } = await portuguese();
     expect(await type(ANA, 8, 5)).toEqual({
       state: 'saved',
-      conflicts: [{ part: part('primeira').id, student: ANA, now: 6, by: 'Secretaria Inventada' }],
+      conflicts: [
+        {
+          part: part('primeira').id,
+          student: ANA,
+          now: 6,
+          by: { name: 'Secretaria Inventada', as: 'office', at: expect.any(String) },
+        },
+      ],
     });
     expect(await kept()).toEqual([[ANA, 6000]]);
   });
@@ -318,6 +326,156 @@ describe('the class and the school', () => {
       reason: 'not-yours',
     });
     expect(await change(unbook)).toEqual({ state: 'saved' });
+  });
+});
+
+describe('a student who changes class', () => {
+  const NEW_CLASS = 900;
+  const marcos = teacher(MARCOS);
+  /** Ana, out of Helena's 6A and into the 6B, where Marcos teaches the same subject. */
+  const move = async () => {
+    await create();
+    await type(ANA, null, 6);
+    const { id, part } = await portuguese();
+    const caderno = part('atividade').id;
+    await change({
+      operation: 'marks',
+      id,
+      marks: [{ part: caderno, student: ANA, from: null, to: 4 }],
+    });
+    await school.exec(`INSERT INTO gradebook.turma(id,ano,codigo,nome,etapa,turno)
+      VALUES (${NEW_CLASS},${YEAR},'6B','6º ANO B',6,'MATUTINO')`);
+    await seedGridV1(
+      school,
+      YEAR,
+      [['LÍNGUA PORTUGUESA', { sourceId: '102', name: 'MARCOS TAVARES' }]],
+      true,
+      NEW_CLASS,
+    );
+    await database().transaction(async (tx) => {
+      await lockResetWriterV1(tx, YEAR);
+      await writeOffersV1(tx, YEAR);
+    });
+    await school.exec(`UPDATE gradebook.vinculo SET situacao=6,turma_relacionada_id=${NEW_CLASS} WHERE aluno_id=${ANA};
+      INSERT INTO gradebook.vinculo(ano,turma_id,numero,aluno_id,situacao,turma_relacionada_id)
+        VALUES (${YEAR},${NEW_CLASS},1,${ANA},7,${YEAR});
+      INSERT INTO gradebook.entrada_turma(aluno_id,turma_id,de_turma_id,em)
+        VALUES (${ANA},${NEW_CLASS},${YEAR},'${schoolDayV1(0)}')`);
+  };
+  const anaIn = async (person: PortalPersonV1, code: string) =>
+    (await read(person)).classes
+      .find((item) => item.code === code && item.subject === 'PORTUGUÊS')!
+      .students.find(({ id }) => id === ANA);
+
+  it('brings the grades to the new class, with who gave them', async () => {
+    await move();
+    const ana = await anaIn(marcos, '6B');
+    expect(ana!.move).toEqual({
+      way: 'from',
+      code: '6A',
+      teacher: 'HELENA DUARTE',
+      day: schoolDayV1(0),
+    });
+    expect(ana!.elsewhere).toEqual(
+      expect.arrayContaining([
+        { term: 1, part: 'first', points: 6, worth: 8.5 },
+        { term: 1, part: 'activities', points: 4, worth: 5 },
+      ]),
+    );
+    const { rows } = await school.query(
+      'SELECT trimestre,slot,valor FROM gradebook.nota_trazida_v1 ORDER BY slot',
+    );
+    expect(rows).toEqual([
+      { trimestre: 1, slot: 1, valor: 6000 },
+      { trimestre: 1, slot: 11, valor: 4000 },
+    ]);
+  });
+  it('leaves the student with the teacher of before for that trimester alone, until there is nothing left', async () => {
+    await move();
+    expect((await anaIn(teacher(HELENA), '6A'))!.move).toMatchObject({
+      way: 'to',
+      code: '6B',
+      teacher: 'MARCOS TAVARES',
+      term: 1,
+    });
+    const { id, part } = await portuguese();
+    const say = (term: number, to: MarkV1) =>
+      change({
+        operation: 'marks',
+        id,
+        marks: [{ part: part('segunda', term).id, student: ANA, from: null, to }],
+      });
+    expect(await say(1, 4.5)).toEqual({ state: 'saved' });
+    expect((await anaIn(marcos, '6B'))!.elsewhere).toContainEqual({
+      term: 1,
+      part: 'second',
+      points: 4.5,
+      worth: 5,
+    });
+    expect(await say(2, 4)).toEqual({ state: 'refused', reason: 'not-yours' });
+
+    expect(await change({ operation: 'settle', id, student: ANA })).toEqual({ state: 'saved' });
+    expect(await anaIn(teacher(HELENA), '6A')).toBeUndefined();
+    expect(await type(ANA, 6, 7)).toEqual({ state: 'refused', reason: 'not-yours' });
+    // What was typed there still counts.
+    expect((await anaIn(marcos, '6B'))!.elsewhere).toHaveLength(3);
+  });
+  it('notes who changes class as the list of the Smecel says so, with the lessons going', async () => {
+    const listed = (id: number) =>
+      `'44444444-4444-4444-8444-${String(id).padStart(12, '0')}'::uuid`;
+    const goesTo = (student: string, classId: number) =>
+      school.exec(`SET session_replication_role=replica;
+        UPDATE gradebook.student_source_observation_v1 SET report_class_id=${listed(classId)}
+          WHERE source_id=md5('r${student}')::uuid; SET session_replication_role=origin`);
+    const [FROM_OUTSIDE, FIRST_OF_THE_CLASS] = [`${YEAR}0004`, `${YEAR}0005`];
+    await seedStudentV1(school, 4, { [YEAR]: null });
+    await seedStudentV1(school, 5, { [YEAR]: null });
+    await school.exec(`DELETE FROM gradebook.vinculo WHERE aluno_id IN (${FROM_OUTSIDE},${FIRST_OF_THE_CLASS});
+      INSERT INTO gradebook.turma(id,ano,codigo,nome,etapa,turno)
+        VALUES (${NEW_CLASS},${YEAR},'6B','6º ANO B',6,'MATUTINO');
+      INSERT INTO gradebook.student_report_class_v1(id,academic_year,label,class_key,shift,shift_key,stage_label,stage,gradebook_class_id)
+        SELECT v.id,${YEAR},v.code,v.code,'MATUTINO','MATUTINO','6º ANO',6,v.class_id
+        FROM (VALUES (${listed(YEAR)},'6A',${YEAR}),(${listed(NEW_CLASS)},'6B',${NEW_CLASS})) v(id,code,class_id);`);
+    for (const student of [ANA, BIA, `${YEAR}0003`, FROM_OUTSIDE]) await goesTo(student, YEAR);
+    await goesTo(ANA, NEW_CLASS);
+    await goesTo(FIRST_OF_THE_CLASS, NEW_CLASS);
+    const place = () =>
+      database().transaction(async (tx) => {
+        await lockResetWriterV1(tx, YEAR);
+        await placeStudentsV1(tx, YEAR);
+      });
+    const entries = async () =>
+      (
+        await school.query(
+          `SELECT aluno_id::text AS student,turma_id AS "to",de_turma_id AS "from",em::text AS day
+          FROM gradebook.entrada_turma ORDER BY aluno_id`,
+        )
+      ).rows;
+    await place();
+    const noted = [
+      { student: ANA, to: NEW_CLASS, from: YEAR, day: schoolDayV1(0) },
+      { student: FROM_OUTSIDE, to: YEAR, from: null, day: schoolDayV1(0) },
+    ];
+    expect(await entries()).toEqual(noted);
+    // The same list again changes nothing.
+    await school.exec(`UPDATE gradebook.entrada_turma SET em='${schoolDayV1(-1)}'`);
+    await place();
+    expect(await entries()).toEqual(noted.map((entry) => ({ ...entry, day: schoolDayV1(-1) })));
+  });
+  it('takes the student away from the class of before when the trimester closes', async () => {
+    await move();
+    await school.exec(`UPDATE gradebook.entrada_turma SET em='${schoolDayV1(-3)}'`);
+    await closeTerm(1, schoolDayV1(-1));
+    expect(await anaIn(teacher(HELENA), '6A')).toBeUndefined();
+    expect(await anaIn(marcos, '6B')).toBeDefined();
+  });
+  it('lets the teacher type the closed trimesters of who came from outside the school', async () => {
+    await closeTerm(1, schoolDayV1(-2));
+    expect(await type(BIA, null, 5)).toEqual({ state: 'refused', reason: 'closed' });
+    await school.exec(`INSERT INTO gradebook.entrada_turma(aluno_id,turma_id,em)
+      VALUES (${BIA},${YEAR},'${schoolDayV1(-1)}')`);
+    expect(await type(BIA, null, 5)).toEqual({ state: 'saved' });
+    expect(await type(ANA, null, 5)).toEqual({ state: 'refused', reason: 'closed' });
   });
 });
 

@@ -248,6 +248,15 @@ const PORTAL_YEAR_SEED = `
     FROM generate_series(1,15) t CROSS JOIN generate_series(1,22) n;
   INSERT INTO gradebook.vinculo (ano,turma_id,numero,aluno_id)
     SELECT 2027,200+t,n,20000+t*100+n FROM generate_series(1,15) t CROSS JOIN generate_series(1,22) n;
+  -- With the lessons going one student went from the 9C to the 9A and another one the other way, and
+  -- the last of the 6A came from outside the school.
+  UPDATE gradebook.vinculo SET situacao=6,turma_relacionada_id=428-turma_id
+    WHERE (turma_id,numero) IN ((215,1),(213,10));
+  INSERT INTO gradebook.vinculo (ano,turma_id,numero,aluno_id,situacao,turma_relacionada_id)
+    SELECT 2027,turma_relacionada_id,23,aluno_id,7,turma_id FROM gradebook.vinculo WHERE ano=2027 AND situacao=6;
+  INSERT INTO gradebook.entrada_turma (aluno_id,turma_id,de_turma_id,em)
+    SELECT aluno_id,turma_id,turma_relacionada_id,current_date-9 FROM gradebook.vinculo WHERE ano=2027 AND situacao=7
+    UNION ALL SELECT aluno_id,turma_id,NULL,current_date-12 FROM gradebook.vinculo WHERE turma_id=201 AND numero=22;
   SET session_replication_role=replica;
   -- Ten rounds of lessons: at each time a class is in the next one, so nobody is in two classes at
   -- once. A round of two subjects has them by turns. Each has its teacher in the morning and in the
@@ -321,6 +330,9 @@ const PORTAL_GRADES_SEED = `
     FROM gradebook.oferta o JOIN gradebook.instrumento i ON i.oferta_id=o.id AND i.trimestre=1 AND i.slot IN (1,11,12)
     JOIN gradebook.vinculo v ON v.turma_id=o.turma_id
     WHERE o.ano=2027 AND (i.slot=11 OR (i.slot=12 AND o.id%2=0) OR (i.slot=1 AND v.numero<=(o.id*7)%23));
+  -- The one who came to the 9A did it all, in both classes: together it is more than there is.
+  UPDATE gradebook.nota n SET valor=i.maximo FROM gradebook.instrumento i
+    WHERE i.id=n.instrumento_id AND n.aluno_id=21501;
   SELECT student_portal.record_gradebook_change_v1(gen_random_uuid(),2027::smallint,'marks',true,
     ARRAY[]::integer[],statement_timestamp());
 `;

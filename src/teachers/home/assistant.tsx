@@ -11,6 +11,7 @@ import {
 import { MarkField } from '../grades';
 import {
   classOf,
+  isMissing,
   markOf,
   takesGrades,
   type ClassTerm,
@@ -240,8 +241,9 @@ export function useAssistant({
     onSave(shown.group, shown.part, shown.marks);
     setShown(shown.wrong.size ? { ...shown, ...EMPTY, wrong: shown.wrong } : null);
     const { size } = shown.marks;
+    const part = partOf(shown.group, shown.part)!;
     const whole = grades[shown.group]!.every(
-      (student) => markOf(student, shown.part) !== null || shown.marks.has(student.id),
+      (student) => shown.marks.has(student.id) || !isMissing(student, part),
     );
     setAnswer({
       kind: 'saved',
@@ -899,7 +901,7 @@ export function examplesFor(
   };
   const next = partToType(students, term);
   const grades = next &&
-    withoutMark(students, next.id) > 0 &&
+    withoutMark(students, next) > 0 &&
     takesGrades(term, group) && {
       id: 'lancar',
       label: `Lançar ${next.name}`,

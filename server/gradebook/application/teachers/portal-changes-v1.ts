@@ -17,6 +17,7 @@ import type {
 } from '../../persistence/postgres/postgres-database-v1';
 import { SCHOOL_TODAY_SQL_V1 } from '../school-year-v1';
 import { IN_CLASSROOM_SQL_V1, releasesV1, shiftOfV1 } from './agenda-v1';
+import { arrivalsV1, departuresV1 } from './moves-v1';
 import {
   enterPortalV1,
   lessonsV1,
@@ -80,12 +81,39 @@ const partsV1 = (tx: TxV1, { of }: ScopeV1) =>
     `SELECT ${PART_COLUMNS_V1} FROM gradebook.instrumento i WHERE i.oferta_id=$1 ORDER BY i.trimestre,i.slot`,
     [of.offerId],
   );
+/** Who is in the class now. */
 async function classroomV1(tx: TxV1, { of }: ScopeV1): Promise<number[]> {
   const rows = await tx.query<Row>(
     `SELECT v.aluno_id FROM gradebook.vinculo v WHERE v.turma_id=$1 AND ${IN_CLASSROOM_SQL_V1}`,
     [of.classId],
   );
   return rows.map((row) => Number(row.aluno_id));
+}
+
+type TypedTermsV1 = {
+  /** Who went to another class only has the trimester of the change here. */
+  readonly only?: number;
+  /** The trimesters that had closed when somebody came from outside the school: the teacher still
+   * types them. */
+  readonly late: ReadonlySet<number>;
+};
+const NONE_LATE: ReadonlySet<number> = new Set();
+/** For whom the teacher types in the class, and in which trimesters. */
+async function typedTermsV1(tx: TxV1, scope: ScopeV1): Promise<Map<number, TypedTermsV1>> {
+  const { entry, about, of } = scope;
+  const found = new Map<number, TypedTermsV1>(
+    (await classroomV1(tx, scope)).map((student) => [student, { late: NONE_LATE }]),
+  );
+  for (const [key, move] of await arrivalsV1(tx, entry)) {
+    const [offer, student] = key.split(' ').map(Number) as [number, number];
+    if (offer !== of.offerId || !found.has(student) || move.code !== null) continue;
+    const closed = about.terms.filter(({ closesOn }) => closesOn !== null && closesOn < move.day);
+    found.set(student, { late: new Set(closed.map(({ id }) => id)) });
+  }
+  for (const { row, move } of await departuresV1(tx, entry, about))
+    if (Number(row.oferta_id) === of.offerId)
+      found.set(Number(row.id), { only: move.term, late: NONE_LATE });
+  return found;
 }
 
 /** As the database keeps a grade: no line for a blank one, null for "Não fez", or the thousandths. */
@@ -116,14 +144,19 @@ async function saveMarksV1(
 ): Promise<TeachersPortalAnswerV1> {
   const rows = new Map((await partsV1(tx, scope)).map((row) => [String(row.id), row]));
   const parts = new Map([...rows].map(([id, row]) => [id, partOfV1(row, scope.about)] as const));
-  const classroom = new Set(await classroomV1(tx, scope));
+  const students = await typedTermsV1(tx, scope);
+  /** The trimesters that have to be open, but for who came from outside after they closed. */
+  const open = new Set<number>();
   for (const { part, student, to } of marks) {
     const about = parts.get(part);
-    if (!about || !classroom.has(Number(student))) return refuse('not-yours');
+    const own = students.get(Number(student));
+    if (!about || !own || (own.only !== undefined && own.only !== about.term))
+      return refuse('not-yours');
     // An activity the school left ready without its points waits for the teacher to say them.
     if (typeof to === 'number' && (about.max === null || to > about.max)) refuse('over-maximum');
+    if (!own.late.has(about.term)) open.add(about.term);
   }
-  await mustBeOpenV1(tx, scope, new Set(marks.map(({ part }) => parts.get(part)!.term)));
+  await mustBeOpenV1(tx, scope, open);
   const asked = JSON.stringify(marks.map(({ part, student }) => ({ part, student })));
   const kept = await tx.query<Row>(
     `SELECT n.instrumento_id,n.aluno_id,n.valor FROM jsonb_to_recordset($1::text::jsonb) AS x(part integer,student integer)
@@ -196,22 +229,32 @@ async function writeMarksV1(
 /** Who last changed each grade that stayed. */
 async function withAuthorsV1(
   tx: TxV1,
-  { of }: ScopeV1,
+  { entry, person, of }: ScopeV1,
   parts: ReadonlyMap<string, Row>,
   conflicts: readonly Omit<MarkConflictV1, 'by'>[],
 ): Promise<MarkConflictV1[]> {
   const rows = await tx.query<Row>(
-    `SELECT DISTINCT ON(aluno_id,trimestre,slot) aluno_id,trimestre,slot,nome FROM gradebook.nota_mudanca
-    WHERE oferta_id=$1 ORDER BY aluno_id,trimestre,slot,id DESC`,
-    [of.offerId],
+    `SELECT DISTINCT ON(m.aluno_id,m.trimestre,m.slot) m.aluno_id,m.trimestre,m.slot,m.nome,
+      CASE WHEN m.por IN ($2::uuid,$3::uuid) THEN 'self' WHEN c.oid IS NOT NULL THEN 'teacher' ELSE 'office' END AS role,
+      to_char(m.em AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS"Z"') AS at
+    FROM gradebook.nota_mudanca m LEFT JOIN gradebook.professor_conta c ON c.oid=m.por
+    WHERE m.oferta_id=$1 ORDER BY m.aluno_id,m.trimestre,m.slot,m.id DESC`,
+    [of.offerId, person.oid, entry.oid],
   );
   const authors = new Map(
-    rows.map((row) => [`${placeOf(row.trimestre, row.slot)} ${String(row.aluno_id)}`, row.nome]),
+    rows.map((row) => [
+      `${placeOf(row.trimestre, row.slot)} ${String(row.aluno_id)}`,
+      {
+        name: String(row.nome),
+        as: row.role as NonNullable<MarkConflictV1['by']>['as'],
+        at: String(row.at),
+      },
+    ]),
   );
   return conflicts.map((conflict) => {
     const { trimestre, slot } = parts.get(conflict.part)!;
     const by = authors.get(`${placeOf(trimestre, slot)} ${conflict.student}`);
-    return { ...conflict, by: by === undefined ? null : String(by) };
+    return { ...conflict, by: by ?? null };
   });
 }
 
@@ -292,6 +335,23 @@ async function partsAfterV1(tx: TxV1, scope: ScopeV1): Promise<TeachersPortalAns
   return { state: 'saved', parts };
 }
 
+/** The teacher of the class a student left has nothing more to type for them. */
+async function settleV1(
+  tx: TxV1,
+  { entry, person, about, of }: ScopeV1,
+  { student }: ChangeOf<'settle'>,
+): Promise<TeachersPortalAnswerV1> {
+  const left = (await departuresV1(tx, entry, about)).some(
+    ({ row }) => Number(row.oferta_id) === of.offerId && String(row.id) === student,
+  );
+  if (!left) return refuse('not-yours');
+  await tx.executeNative(
+    'INSERT INTO gradebook.mudanca_encerrada(oferta_id,aluno_id,por) VALUES($1,$2,$3::uuid) ON CONFLICT DO NOTHING',
+    [of.offerId, Number(student), person.oid],
+  );
+  return { state: 'saved' };
+}
+
 /** shortcut: the last teacher to arrange a class wins, without a version; give the map one if two
  * ever move the same class at the same time. */
 async function saveSeatsV1(
@@ -364,6 +424,8 @@ async function applyV1(
       return saveActivityV1(tx, scope, change);
     case 'drop-activity':
       return dropActivityV1(tx, scope, change);
+    case 'settle':
+      return settleV1(tx, scope, change);
     case 'seats':
       return saveSeatsV1(tx, scope, change);
     case 'book':

@@ -1,5 +1,8 @@
 import { normalizeStudentNameV1 } from '../../../shared/student-identity/reconciliation-normalization-v1';
-import { schoolYearStartedSqlV1 } from '../../gradebook/application/school-year-v1';
+import {
+  SCHOOL_TODAY_SQL_V1,
+  schoolYearStartedSqlV1,
+} from '../../gradebook/application/school-year-v1';
 import {
   rollCallV1,
   WENT_TO_V1,
@@ -206,7 +209,47 @@ export async function placeStudentsV1(tx: TxV1, year: number): Promise<void> {
       'conflict',
       'O aluno já tem notas neste ano e não pode sair da turma.',
     );
-  await writeRollV1(tx, year, before, rollCallV1(before, places, await classesStartedV1(tx, year)));
+  const started = await classesStartedV1(tx, year);
+  const after = rollCallV1(before, places, started);
+  await writeRollV1(tx, year, before, after);
+  if (started) await recordEntriesV1(tx, before, after);
+}
+
+/** Who came into another class, or into the school, with the lessons already going: the teacher of the
+ * class they left still types what is missing until that trimester closes. Nobody comes into a class
+ * that gets its first roll. */
+async function recordEntriesV1(
+  tx: TxV1,
+  before: readonly RollLineV1[],
+  after: readonly RollLineV1[],
+): Promise<void> {
+  const currentOf = (lines: readonly RollLineV1[]) =>
+    new Map(
+      lines
+        .filter((line) => line.situation !== WENT_TO_V1)
+        .map((line) => [line.studentId, line.classId]),
+    );
+  const was = currentOf(before);
+  const filled = new Set(before.map((line) => line.classId));
+  const entries = [...currentOf(after)]
+    .map(([student, classId]) => ({ student, classId, from: was.get(student) ?? null }))
+    .filter(({ classId, from }) => from !== classId && (from !== null || filled.has(classId)));
+  if (!entries.length) return;
+  const listed = JSON.stringify(entries);
+  await tx.executeNative(
+    `INSERT INTO gradebook.entrada_turma(aluno_id,turma_id,de_turma_id,em)
+    SELECT x.student,x."classId",x."from",${SCHOOL_TODAY_SQL_V1}
+    FROM jsonb_to_recordset($1::text::jsonb) AS x(student integer,"classId" integer,"from" integer)
+    ON CONFLICT(aluno_id,turma_id) DO UPDATE SET de_turma_id=EXCLUDED.de_turma_id,em=EXCLUDED.em`,
+    [listed],
+  );
+  // Back in a class whose teacher had nothing more to type for them: they may leave it again.
+  await tx.executeNative(
+    `DELETE FROM gradebook.mudanca_encerrada m
+    USING gradebook.oferta o,jsonb_to_recordset($1::text::jsonb) AS x(student integer,"classId" integer)
+    WHERE o.id=m.oferta_id AND o.turma_id=x."classId" AND m.aluno_id=x.student`,
+    [listed],
+  );
 }
 
 /**

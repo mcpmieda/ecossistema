@@ -21,6 +21,34 @@ export type PartV1 = {
   from: string | null;
   to: string | null;
 };
+/** A change of class with the lessons going, seen from one of the two sides. */
+export type MoveV1 = {
+  /** 'AAAA-MM-DD': the day of the change. */
+  day: string;
+  /** Who teaches the same subject on the other side. */
+  teacher: string | null;
+} & (
+  | {
+      way: 'from';
+      /** The class the student left; null for who came from outside the school. */
+      code: string | null;
+    }
+  | {
+      way: 'to';
+      code: string;
+      /** The trimester of the change: the only one that still takes a grade here. */
+      term: TermIdV1;
+    }
+);
+/** What the subject has of the student in the other class, by part of a trimester: it adds up with
+ * what this one has, and stops at what the part is worth. */
+export type ElsewhereV1 = {
+  term: TermIdV1;
+  part: 'activities' | 'first' | 'second' | 'parallel';
+  points: number | 'NF';
+  /** What the graded ones are worth together. */
+  worth: number | null;
+};
 export type PortalStudentV1 = {
   id: string;
   number: number;
@@ -29,6 +57,8 @@ export type PortalStudentV1 = {
   sex: 'F' | 'M' | null;
   /** By the part's id; a blank one is not here. */
   marks: Readonly<Record<string, number | 'NF'>>;
+  move?: MoveV1;
+  elsewhere?: readonly ElsewhereV1[];
 };
 export type PortalClassV1 = {
   /** Of the subject in the class: a class with two subjects of the same teacher comes twice. */
@@ -96,6 +126,8 @@ export type TeachersPortalChangeV1 =
   | { operation: 'marks'; id: string; marks: readonly MarkChangeV1[] }
   | ({ operation: 'activity'; id: string; part: string | null } & ActivityV1)
   | { operation: 'drop-activity'; id: string; part: string }
+  /** No grade is left to type for a student who went to another class. */
+  | { operation: 'settle'; id: string; student: string }
   | { operation: 'seats'; id: string; seats: readonly (string | null)[] }
   | { operation: 'book'; id: string; resource: string; day: string; lesson: number }
   | { operation: 'unbook'; booking: string }
@@ -105,7 +137,9 @@ export type MarkConflictV1 = {
   part: string;
   student: string;
   now: MarkV1;
-  by: string | null;
+  /** Who changed it, as what (this same teacher somewhere else, another teacher of the subject or
+   * the office in the teacher's place) and when (ISO); null when nobody is written down. */
+  by: { name: string; as: 'self' | 'teacher' | 'office'; at: string } | null;
 };
 /** Why nothing was saved, for the page to say it in plain words. */
 export type PortalRefusalV1 =

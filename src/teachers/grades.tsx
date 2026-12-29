@@ -1,7 +1,7 @@
 import { Button } from '@heroui/react';
 import { ArrowLeft, ArrowRight, Delete, LayoutList } from 'lucide-react';
 import { useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
-import { markOf, type ClassTerm, type Mark, type Part, type Student } from './school';
+import { isMissing, markOf, type ClassTerm, type Mark, type Part, type Student } from './school';
 import { Choices, Face } from './ui';
 
 type SetOne = (student: string, value: Mark) => void;
@@ -115,7 +115,7 @@ export function GradesPhone({
   const firstOpen = () =>
     Math.max(
       0,
-      students.findIndex((student) => markOf(student, chosen) === null),
+      students.findIndex((student) => isMissing(student, part)),
     );
   const [at, setAt] = useState(firstOpen);
   const [draft, setDraft] = useState<string | null>(null);
@@ -124,7 +124,7 @@ export function GradesPhone({
   const student = students[at]!;
   const mark = markOf(student, chosen);
   const text = draft ?? written(mark);
-  const typed = students.filter((item) => markOf(item, chosen) !== null).length;
+  const typed = students.filter((item) => !isMissing(item, part)).length;
   const invalid = draft !== null && read(draft, max) === undefined;
 
   const move = (to: number) => {

@@ -11,7 +11,7 @@
   --ground-escola: #2a5fb4;
   --ground: var(--ground-aula);
 
-  min-height: 100svh;
+  min-height: calc(100 * var(--svh));
   background: linear-gradient(transparent 60%, rgb(5 8 40 / 0.3)) var(--ground);
   transition: --ground 0.8s ease-in-out;
 }
@@ -37,7 +37,7 @@
   position: relative;
   display: grid;
   overflow: hidden;
-  height: clamp(380px, min(100svh - 268px, 50vw + 50px), 690px);
+  height: clamp(380px, min(100 * var(--svh) - 268px, 50 * var(--vw) + 50px), 690px);
 }
 .tr {
   /* The foot of the stage, where the line of the day goes. */
@@ -583,7 +583,7 @@
 
     padding: 142px 16px var(--foot);
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: minmax(68vw, 1fr) auto;
+    grid-template-rows: minmax(calc(68 * var(--vw)), 1fr) auto;
   }
   .th-stage[data-light] .th-scene[data-scene='aula'] {
     --sun-at: 92% 34% at 50% 42%;

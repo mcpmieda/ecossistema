@@ -1,4 +1,5 @@
 import {
+  isMissing,
   markOf,
   SCHOOL,
   type ClassTerm,
@@ -287,8 +288,8 @@ export function guess(
   if (rest) {
     const others = students.filter(({ number }) => !marks.some((item) => item.number === number));
     // Those who already have a grade keep it, unless the whole class has one or all are said.
-    const at = part ?? partToType(students, term)?.id;
-    const waiting = others.filter((one) => at !== undefined && markOf(one, at) === null);
+    const at = term.parts.find(({ id }) => id === part) ?? partToType(students, term);
+    const waiting = others.filter((one) => at && isMissing(one, at));
     for (const { number } of waiting.length && rest[1] !== 'todos' ? waiting : others)
       marks.push({ number, value: decimalOf(rest[2]!) });
   }

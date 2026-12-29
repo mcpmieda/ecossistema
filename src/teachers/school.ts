@@ -1,7 +1,9 @@
 import type { BellShiftV1 } from '../../shared/student-portal-contracts/school-bells-v1';
 import type { NoticeV1, ResourceV1, TermIdV1 } from '../../shared/teachers/panel-v1';
 import type {
+  ElsewhereV1,
   MarkV1,
+  MoveV1,
   PartV1,
   PortalClassV1,
   PortalTermV1,
@@ -23,6 +25,9 @@ export type Student = {
   absences: number | null;
   /** By the part's id; a blank one is not here. */
   marks: Readonly<Record<string, number | 'NF'>>;
+  /** A change of class with the lessons going, and what the subject has of them in the other one. */
+  move?: MoveV1;
+  elsewhere?: readonly ElsewhereV1[];
 };
 export type SchoolClass = {
   id: string;
@@ -34,6 +39,8 @@ export type SchoolClass = {
   /** The school's room it is in, once the Centro says so. */
   room?: number;
   students: Student[];
+  /** Who went to another class, while a grade from this one may still come. */
+  gone: Student[];
   parts: readonly Part[];
   seats: PortalClassV1['seats'];
 };
@@ -150,22 +157,28 @@ const classIn = ({
   students,
   parts,
   seats,
-}: PortalClassV1): SchoolClass => ({
-  id,
-  classId,
-  label: code,
-  subject: subjectOf(subject),
-  shift: SHIFTS[shift],
-  room: room ?? undefined,
-  students: students.map((student) => ({
+}: PortalClassV1): SchoolClass => {
+  const everyone = students.map(({ move, ...student }): Student => ({
     ...student,
     name: personName(student.name),
     sex: student.sex ?? 'M',
     absences: null,
-  })),
-  parts,
-  seats,
-});
+    ...(move && { move: { ...move, teacher: move.teacher && personName(move.teacher) } }),
+  }));
+  const isGone = ({ move }: Student) => move?.way === 'to';
+  return {
+    id,
+    classId,
+    label: code,
+    subject: subjectOf(subject),
+    shift: SHIFTS[shift],
+    room: room ?? undefined,
+    students: everyone.filter((student) => !isGone(student)),
+    gone: everyone.filter(isGone),
+    parts,
+    seats,
+  };
+};
 function termIn({ id, state, total, minimum, activities, from, to, closesOn }: PortalTermV1): Term {
   const next = state === 'ahead' ? from : (closesOn ?? to);
   const weeksTo = (day: string) =>
@@ -192,8 +205,15 @@ function termIn({ id, state, total, minimum, activities, from, to, closesOn }: P
   };
 }
 
+/** What the pages are made with as they open: with any of it changed, they have to open again. */
+const frameOf = ({ today, terms, classes, lessons, releases, resources }: TeachersPortalV1) =>
+  JSON.stringify([today, terms, classes.map(({ id }) => id), lessons, releases, resources]);
+let frame = '';
+export const isSameSchool = (portal: TeachersPortalV1) => frameOf(portal) === frame;
+
 /** The portal opens with what the server answered. */
 export function openSchool(portal: TeachersPortalV1): void {
+  frame = frameOf(portal);
   const date = dateOf(portal.today);
   SCHOOL.today = { date, weekday: date.getDay() };
   const classes = portal.classes.map(classIn);
@@ -311,3 +331,26 @@ export function classTerm(term: Term, parts: readonly Part[]): ClassTerm {
 }
 export const markOf = ({ marks }: Pick<Student, 'marks'>, part: string): Mark =>
   marks[part] ?? null;
+
+/** What the other class has of the student in a trimester. */
+export const elsewhereOf = ({ elsewhere = [] }: Student, term: TermIdV1) =>
+  elsewhere.filter((item) => item.term === term);
+const SAME_PART = {
+  atividade: 'activities',
+  primeira: 'first',
+  segunda: 'second',
+  paralela: 'parallel',
+} as const;
+/** The same part of the trimester in the other class. */
+export const broughtTo = (student: Student, { term, kind }: Part) =>
+  elsewhereOf(student, term).find(({ part }) => part === SAME_PART[kind]);
+/** A grade still to type: blank here, and nothing came from the other class. */
+export const isMissing = (student: Student, part: Part) =>
+  markOf(student, part.id) === null && !broughtTo(student, part);
+/** Whoever came from outside the school after the trimester closed still has it typed. */
+export const isLate = ({ move }: Student, { state, closesOn }: Term) =>
+  state === 'closed' &&
+  closesOn !== null &&
+  move?.way === 'from' &&
+  move.code === null &&
+  closesOn < move.day;

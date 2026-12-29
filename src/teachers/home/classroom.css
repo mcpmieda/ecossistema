@@ -19,7 +19,7 @@
 
 /* The page's name in giant letters, behind what the page is about. */
 .tr-letters {
-  font-size: clamp(120px, 14.4vw, 200px);
+  font-size: clamp(120px, 14.4 * var(--vw), 200px);
   font-weight: 900;
   letter-spacing: -0.06em;
   line-height: 0.74;
@@ -172,7 +172,7 @@
   /* The school round a real room goes behind the letters, and ends with the wall. */
   overflow: clip;
   isolation: isolate;
-  min-height: calc(100svh - var(--bars));
+  min-height: calc(100 * var(--svh) - var(--bars));
   box-sizing: border-box;
   align-items: stretch;
   gap: 16px;
@@ -556,7 +556,7 @@
 .tm-stage {
   /* How far the top of its walls goes up behind the buttons. */
   --up: 24px;
-  --w: min(100% - 60px, (100svh - var(--bars) - 152px + var(--up)) * var(--ratio));
+  --w: min(100% - 60px, (100 * var(--svh) - var(--bars) - 152px + var(--up)) * var(--ratio));
 
   position: relative;
   width: var(--w);

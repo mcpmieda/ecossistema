@@ -10,7 +10,7 @@
   z-index: 25;
   bottom: 12px;
   left: 50%;
-  width: min(var(--ta-w), 100vw - 24px);
+  width: min(var(--ta-w), 100 * var(--vw) - 24px);
   color: #fff;
   transition:
     left 0.9s cubic-bezier(0.3, 0.7, 0.2, 1),
@@ -291,7 +291,7 @@
 /* In the day, under the teacher's own notes, where it covers no class. */
 @media (min-width: 1001px) {
   .tr[data-page='hoje'] .ta {
-    --ta-w: clamp(300px, 28vw, 380px);
+    --ta-w: clamp(300px, 28 * var(--vw), 380px);
 
     right: 24px;
     left: auto;
@@ -352,11 +352,11 @@
   .tr[data-page='sala'] .ta {
     --side: 15.5rem;
 
-    left: calc(20px + (100vw - 56px - var(--side)) / 2);
-    width: min(var(--ta-w), 100vw - 56px - var(--side) - 400px);
+    left: calc(20px + (100 * var(--vw) - 56px - var(--side)) / 2);
+    width: min(var(--ta-w), 100 * var(--vw) - 56px - var(--side) - 400px);
   }
   .tr[data-page='sala'] .ta:has([data-on='true'], .ta-examples) {
-    width: min(var(--ta-w), 100vw - 56px - var(--side) - 24px);
+    width: min(var(--ta-w), 100 * var(--vw) - 56px - var(--side) - 24px);
   }
   .tr[data-page='sala'] :is(.tr-caption, .tr-guess) {
     max-width: 190px;
@@ -502,10 +502,10 @@
   /* Right over the pages' bar. */
   .ta {
     bottom: calc(70px + env(safe-area-inset-bottom));
-    width: calc(100vw - 16px);
+    width: calc(100 * var(--vw) - 16px);
   }
   .ta textarea {
-    font-size: 16px;
+    font-size: var(--typed);
   }
   .ta :is(.ta-mic, .ta-send) {
     width: 38px;
@@ -561,7 +561,7 @@
   .ta-list .tp-field {
     width: 76px;
     height: 38px;
-    font-size: 16px;
+    font-size: var(--typed);
   }
 }
 @media (prefers-reduced-motion: reduce) {

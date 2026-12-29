@@ -285,7 +285,7 @@
     margin-right: 480px;
   }
   .tr[data-page='escola'] .ta {
-    left: calc(100vw - 240px);
+    left: calc(100 * var(--vw) - 240px);
     width: 440px;
   }
 }

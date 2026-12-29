@@ -11,6 +11,8 @@ import {
 } from '../../shared/ui/desk-v1';
 import { MarkField } from '../grades';
 import {
+  isLate,
+  isMissing,
   markOf,
   takesGrades,
   type ClassTerm,
@@ -20,6 +22,7 @@ import {
   type Student,
 } from '../school';
 import { Face } from '../ui';
+import { movedLine, stoppedLine } from './changes';
 import {
   averageShare,
   byShare,
@@ -103,7 +106,7 @@ export function ClassPanel({
   const average = averageShare(all.map(({ standing }) => standing));
   const typing = lens === 'falta';
   const listed = typing
-    ? all.filter(({ student }) => part && markOf(student, part.id) === null)
+    ? all.filter(({ student }) => part && isMissing(student, part))
     : all
         .filter(({ standing }) => standing.needsHelp)
         .sort((a, b) => byShare(a.standing, b.standing));
@@ -234,8 +237,9 @@ export function StudentPanel({
   onClose?: () => void;
 }>) {
   const standing = standingOf(student, term);
-  const locked = !takesGrades(term, group);
+  const locked = !takesGrades(term, group) && !isLate(student, term);
   const points = standing.sum ?? 0;
+  const isGone = student.move?.way === 'to';
   const at = students.indexOf(student);
   const step = (by: number) =>
     onStudent(students[(at + by + students.length) % students.length]!.id);
@@ -243,7 +247,7 @@ export function StudentPanel({
     <DeskPanelV1
       icon={UserRound}
       title={student.name}
-      note={`${group.label}, número ${student.number}`}
+      note={isGone ? `Foi do ${group.label}` : `${group.label}, número ${student.number}`}
       action={
         onClose ? (
           <Button
@@ -295,6 +299,13 @@ export function StudentPanel({
           ))}
         </ul>
       </DeskGroupV1>
+      {student.move ? (
+        <DeskGroupV1 label="Troca de turma">
+          <p className="tr-moved">
+            {[movedLine(student, term), stoppedLine(student, term)].filter(Boolean).join(' ')}
+          </p>
+        </DeskGroupV1>
+      ) : null}
       <DeskGroupV1 label={`Para chegar a ${term.min}`}>
         <div className="tr-target" data-tone={standing.level === 'below' ? 'danger' : 'success'}>
           <p>{outlook(standing, term)}</p>

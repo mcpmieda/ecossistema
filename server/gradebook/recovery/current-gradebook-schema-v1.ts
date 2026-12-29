@@ -118,7 +118,9 @@ export const GRADEBOOK_RECONCILIATION_SCHEMA_PLAN_V1 = [
 const GRADEBOOK_TEACHERS_TABLES_V1 = [
   'atividade_padrao',
   'aviso_professor',
+  'entrada_turma',
   'mapa_sala',
+  'mudanca_encerrada',
   'nota_mudanca',
   'painel_professores',
   'prazo_lancamento',

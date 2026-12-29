@@ -71,7 +71,7 @@ const gradesToGo: Teller = ({ page, group, grades, termOf, onGrades }) => {
   if (!next || (page === 'notas' && next.id === group.id)) return null;
   const { id, label, many } = next;
   const part = partToType(grades[id]!, termOf(id))!;
-  const whole = withoutMark(grades[id]!, part.id) === many;
+  const whole = withoutMark(grades[id]!, part) === many;
   return {
     id: `notas ${id}`,
     line: `${many === 1 ? 'Falta' : 'Faltam'} ${plural(many, 'nota')}${whole ? ` de ${part.name}` : ''} no ${label}.`,

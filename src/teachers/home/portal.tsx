@@ -21,6 +21,7 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from 'react';
+import type { TeachersPortalV1 } from '../../../shared/teachers/portal-v1';
 import { SCHOOL_LOGO_SRC_V1 } from '../../shared/brand/school-mark-v1';
 import { DeskChoiceV1 } from '../../shared/ui/desk-v1';
 import { GradesPhone } from '../grades';
@@ -29,9 +30,9 @@ import {
   classTerm,
   clock,
   comingLessons,
+  isMissing,
   isoOf,
   lessonsToday,
-  markOf,
   SCHOOL,
   shortDay,
   takesGrades,
@@ -43,6 +44,7 @@ import {
   type SchoolClass,
   type Student,
 } from '../school';
+import { readAgain } from '../server';
 import { subjectName, subjectObjects } from '../subjects';
 import { Choices, ClosedTerm, toneOf } from '../ui';
 import { ActivityDialog } from './activity';
@@ -51,10 +53,12 @@ import {
   examplesFor,
   ReviewPanel,
   useAssistant,
+  withMark,
   withShown,
   type Shown,
 } from './assistant';
 import { nameOf, placeFor, useBookings } from './bookings';
+import { stoppedLine } from './changes';
 import { ClassRing, MarkBars } from './charts';
 import { Classroom } from './classroom';
 import { Finder } from './finder';
@@ -69,7 +73,7 @@ import { Sheet } from './sheet';
 import { partToType, stillToType, type Lens } from './standing';
 import { tipsFor } from './tips';
 import { Today } from './today';
-import { useGrades } from './use-grades';
+import { useGrades, type Tell } from './use-grades';
 import { nextLesson, Week, type Deadline } from './week';
 import './home.css';
 
@@ -116,6 +120,9 @@ const SUBJECT_OPTIONS = SUBJECT_IDS.map((id) => ({
 }));
 
 const PHONE = matchMedia('(max-width: 759px)');
+/** Back on the page after this long, the school is read again: this same teacher may have typed on
+ * another device, and the teacher of another class for who came from it. */
+const AGAIN_MS = 60_000;
 /** The pictures of the rooms the camera can fly to. */
 const landingPlans = (phone: boolean) =>
   Object.keys(SCHOOL_ROOMS).map((room) => planOf(Number(room), phone ? 'phone' : 'door'));
@@ -411,11 +418,15 @@ function GradesPage({
   onSetMark,
   onUndo,
   onActivity,
+  gone,
+  onSettle,
   saving,
   shown,
 }: ClassPageProps &
   Readonly<{
     shown: Shown | null;
+    gone: Student[];
+    onSettle?: (student: string) => void;
     oneByOne: boolean;
     onOneByOne: (on: boolean) => void;
     onSetMark: SetMark;
@@ -465,6 +476,8 @@ function GradesPage({
         onMark={onMark}
         onUndo={onUndo}
         onActivity={onActivity}
+        gone={gone}
+        onSettle={onSettle}
         saving={saving}
         onOneByOne={() => onOneByOne(true)}
         shown={shown}
@@ -492,8 +505,19 @@ export function HomePortal({
 }>) {
   const phone = usePhone();
   const [tab, setTab] = useState(tabNow);
-  const [problem, setProblem] = useState('');
-  const { grades: saved, parts, saving, setMarks, setParts, undo, forget } = useGrades(setProblem);
+  /** What the teacher is told, over the page, until they close it. */
+  const [told, setTold] = useState<{ line: string; isNews: boolean } | null>(null);
+  const tell: Tell = (line, isNews = false) => setTold({ line, isNews });
+  const {
+    grades: saved,
+    parts,
+    saving,
+    setMarks,
+    setParts,
+    undo,
+    forget,
+    ...marks
+  } = useGrades(tell);
   const [classId, setClassId] = useState(
     () => (nextLesson(now)?.lesson.group ?? SCHOOL.classes[0]!).id,
   );
@@ -543,8 +567,26 @@ export function HomePortal({
   }, []);
   const group = classOf(classId);
   const here = termOf(classId);
+  const gone = marks.gone[classId]!.filter(
+    ({ move }) => move?.way === 'to' && move.term === here.id,
+  );
   const seating = useSeating(group, saved[classId]!);
-  const bookings = useBookings(setProblem);
+  const bookings = useBookings(tell);
+  const renew = useRef<(portal: TeachersPortalV1) => void>(undefined);
+  useEffect(() => {
+    renew.current = (portal) => marks.renew(portal) && bookings.renew();
+  });
+  useEffect(() => {
+    let read = Date.now();
+    const back = async () => {
+      if (document.visibilityState === 'hidden' || Date.now() - read < AGAIN_MS) return;
+      read = Date.now();
+      const portal = await readAgain();
+      if (portal) renew.current?.(portal);
+    };
+    document.addEventListener('visibilitychange', back);
+    return () => document.removeEventListener('visibilitychange', back);
+  }, []);
   /** The lesson chosen in the week. */
   const [lesson, setLesson] = useState(() => nextLesson(now));
   const part =
@@ -608,8 +650,13 @@ export function HomePortal({
   const grades = withShown(saved, asked);
   const setMarkHere: SetMark = (student, id, value) => {
     if (assistant.waits(classId, id)) return assistant.fix(student, value);
-    const waiting = saved[classId]!.filter((item) => markOf(item, id) === null);
+    const typed = [...here.parts, here.parallel].find((item) => item?.id === id)!;
+    const waiting = saved[classId]!.filter((item) => isMissing(item, typed));
     setMarks(classId, id, new Map([[student, value]]));
+    // With the grades of the other class it may go over what the part is worth.
+    const both = [...saved[classId]!, ...gone].find((item) => item.id === student && item.move);
+    const line = both && stoppedLine(withMark(both, id, value), here);
+    if (line && line !== stoppedLine(both, here)) tell(line);
     if (value !== null && waiting.length === 1 && waiting[0]!.id === student)
       assistant.finished(group, id);
   };
@@ -648,12 +695,13 @@ export function HomePortal({
     pickClass(id);
     go('notas');
   };
-  const student = students.find(({ id }) => id === studentId);
+  const listed = [students, gone].find((list) => list.some(({ id }) => id === studentId));
+  const student = listed?.find(({ id }) => id === studentId);
   const studentPanel = student ? (
     <StudentPanel
       group={group}
       student={student}
-      students={students}
+      students={listed!}
       term={here}
       onSetMark={setMarkHere}
       onStudent={setStudentId}
@@ -770,6 +818,8 @@ export function HomePortal({
         onSetMark={setMarkHere}
         onUndo={undo && assistant.undo}
         onActivity={(chosen) => setActivity({ part: chosen })}
+        gone={gone}
+        onSettle={saving.kind === 'saved' ? (id) => void marks.settle(classId, id) : undefined}
         saving={<Saving state={saving} />}
         shown={shownHere}
       />
@@ -927,15 +977,15 @@ export function HomePortal({
         )}
       </header>
 
-      {problem ? (
-        <p className="tp-alert" role="alert">
-          {problem}
+      {told ? (
+        <p className="tp-alert" role="alert" data-news={told.isNews}>
+          {told.line}
           <Button
             isIconOnly
             size="sm"
             variant="ghost"
             aria-label="Fechar aviso"
-            onPress={() => setProblem('')}
+            onPress={() => setTold(null)}
           >
             <X size={16} />
           </Button>

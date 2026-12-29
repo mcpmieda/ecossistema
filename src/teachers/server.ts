@@ -27,6 +27,16 @@ export async function readPortal(): Promise<TeachersPortalV1> {
   return (await response.json()) as TeachersPortalV1;
 }
 
+/** Goes up as something is sent to the school and as it answers. */
+let moves = 0;
+/** The school as it is now, read again; nothing when it could not be, or when something was sent
+ * meanwhile: what came may be from before it. */
+export async function readAgain(): Promise<TeachersPortalV1 | null> {
+  const before = moves;
+  const portal = await readPortal().catch(() => null);
+  return moves === before ? portal : null;
+}
+
 export type SaveChange = (
   change: TeachersPortalChangeV1,
   /** The page is closing: the request goes on without it. */
@@ -34,13 +44,14 @@ export type SaveChange = (
 ) => Promise<TeachersPortalAnswerV1>;
 /** What the school answered, saved or refused. When it cannot be reached nothing is known: it fails. */
 export const saveChange: SaveChange = async (change, { leaving = false } = {}) => {
+  moves += 1;
   const response = await fetch(address(), {
     method: 'POST',
     credentials: 'same-origin',
     keepalive: leaving,
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(change),
-  });
+  }).finally(() => (moves += 1));
   if (!response.ok && response.status !== 409 && response.status !== 400)
     throw new PortalAwayError(response.status);
   return (await response.json()) as TeachersPortalAnswerV1;

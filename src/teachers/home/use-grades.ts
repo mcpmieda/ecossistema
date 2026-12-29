@@ -1,10 +1,21 @@
-import { useEffect, useRef, useState } from 'react';
-import type { MarkConflictV1 } from '../../../shared/teachers/portal-v1';
-import { classOf, markOf, SCHOOL, type Grades, type Mark, type Part } from '../school';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import type { MarkConflictV1, TeachersPortalV1 } from '../../../shared/teachers/portal-v1';
+import {
+  classOf,
+  classTerm,
+  isSameSchool,
+  markOf,
+  openSchool,
+  SCHOOL,
+  type Grades,
+  type Mark,
+  type Part,
+  type Student,
+} from '../school';
 import { REFUSALS, saveChange } from '../server';
-import { withMark, written } from './assistant';
+import { withMark } from './assistant';
+import { conflictLine, newsOf } from './changes';
 import { createKeeper, type KeeperState, type Typed } from './keeper';
-import { firstName } from './standing';
 
 /** One grade typed, or all of a request: they go back together. */
 type Change = { group: string; part: string; values: ReadonlyMap<string, Mark> };
@@ -20,21 +31,30 @@ const applied = (grades: Grades, { group, part, values }: Change): Grades => ({
 });
 const each = <Value>(value: (group: (typeof SCHOOL.classes)[number]) => Value) =>
   Object.fromEntries(SCHOOL.classes.map((group) => [group.id, value(group)] as const));
+/** Who is in the class and who left it, whose grades are typed the same way. */
+const everyone = () => each(({ students, gone }) => [...students, ...gone]) as Grades;
+const only = (grades: Grades, isWanted: (student: Student) => boolean): Grades =>
+  Object.fromEntries(
+    Object.entries(grades).map(([group, students]) => [group, students.filter(isWanted)] as const),
+  );
+const isGone = ({ move }: Student) => move?.way === 'to';
+/** Tells the teacher something: what went wrong or, as news, what somebody else did. */
+export type Tell = (line: string, isNews?: boolean) => void;
 
 /** The grades and the activities as they are on the page, each change on its way to the school as it
  * is made, and what it replaced, so the teacher can go back. */
-export function useGrades(onProblem: (line: string) => void) {
+export function useGrades(onTell: Tell) {
   const [state, setState] = useState(() => ({
-    grades: each(({ students }) => students) as Grades,
+    grades: everyone(),
     parts: each(({ parts }) => parts) as Parts,
     changes: [] as Change[],
   }));
   const [saving, setSaving] = useState<KeeperState>({ kind: 'saved', waiting: 0 });
   /** What is on the page now, for what answers between two drawings of it. */
   const latest = useRef(state);
-  const problem = useRef(onProblem);
+  const tell = useRef(onTell);
   useEffect(() => {
-    problem.current = onProblem;
+    tell.current = onTell;
   });
   const show = (next: Partial<typeof state>) => {
     latest.current = { ...latest.current, ...next };
@@ -56,16 +76,17 @@ export function useGrades(onProblem: (line: string) => void) {
       save: saveChange,
       store: sessionStorage,
       onState: setSaving,
-      onConflict: (group, { part, student, now, by }: MarkConflictV1) => {
-        become([{ group, part, student, to: now }]);
-        const who = latest.current.grades[group]!.find(({ id }) => id === student);
-        problem.current(
-          `${by ?? 'Outra pessoa'} mudou a nota de ${who ? firstName(who) : 'um aluno'} no ${classOf(group).label}: agora é ${written(now)}.`,
-        );
+      onConflict: (group, conflict: MarkConflictV1) => {
+        const { part: id, student: who, now } = conflict;
+        become([{ group, part: id, student: who, to: now }]);
+        const student = latest.current.grades[group]!.find((item) => item.id === who);
+        const part = latest.current.parts[group]!.find((item) => item.id === id);
+        if (student && part)
+          tell.current(conflictLine(conflict, { student, part, label: classOf(group).label }));
       },
       onRefused: (typed, reason) => {
         become(typed.map((item) => ({ ...item, to: item.from })));
-        problem.current(REFUSALS[reason]);
+        tell.current(REFUSALS[reason]);
       },
     }),
   );
@@ -100,8 +121,44 @@ export function useGrades(onProblem: (line: string) => void) {
       keeper.put({ group, part, student, from, to: values.get(student)! });
     return { group, part, values: old };
   };
+  /** Reads what the school has now into the page. With another day, class or trimester the page
+   * itself opens again. */
+  const renew = (portal: TeachersPortalV1): boolean => {
+    if (!keeper.isEmpty()) return false;
+    if (!isSameSchool(portal)) {
+      location.reload();
+      return false;
+    }
+    const before = latest.current.grades;
+    openSchool(portal);
+    show({ grades: everyone(), parts: each(({ parts }) => parts) });
+    const news = SCHOOL.classes.flatMap(({ id, parts, students }) =>
+      students.flatMap((student) => {
+        const old = before[id]!.find((item) => item.id === student.id);
+        return SCHOOL.terms.flatMap((term) => newsOf(old, student, classTerm(term, parts)) ?? []);
+      }),
+    );
+    if (news.length) tell.current(news.join(' '), true);
+    return true;
+  };
+  /** No grade is left to type for whoever left the class: they are gone for good from the list. */
+  const settle = async (group: string, student: string) => {
+    const answer = await saveChange({ operation: 'settle', id: group, student }).catch(() => null);
+    if (answer?.state !== 'saved')
+      return tell.current(
+        answer?.reason ? REFUSALS[answer.reason] : 'Sem internet: tente de novo daqui a pouco.',
+      );
+    const { grades } = latest.current;
+    show({ grades: { ...grades, [group]: grades[group]!.filter(({ id }) => id !== student) } });
+  };
+  const grades = useMemo(() => only(state.grades, (student) => !isGone(student)), [state.grades]);
+  const gone = useMemo(() => only(state.grades, isGone), [state.grades]);
   return {
-    grades: state.grades,
+    grades,
+    /** Who left each class, while a grade from it may still come. */
+    gone,
+    settle,
+    renew,
     parts: state.parts,
     saving,
     setMarks: (group: string, part: string, values: ReadonlyMap<string, Mark>) => {

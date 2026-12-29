@@ -1,8 +1,22 @@
+import type { ElsewhereV1 } from '../../../shared/teachers/portal-v1';
+import {
+  withBroughtMarksV1,
+  type BroughtMarksV1,
+} from '../../gradebook-domain/calculations/simplified/brought-marks-v1';
 import {
   resolveSimplifiedTermV1,
   type SimplifiedInstrumentSlotV1,
 } from '../../gradebook-domain/calculations/simplified/resolve-simplified-academic-engine-v1';
-import { markOf, type ClassTerm, type Mark, type Part, type Student } from '../school';
+import {
+  broughtTo,
+  elsewhereOf,
+  isMissing,
+  markOf,
+  type ClassTerm,
+  type Mark,
+  type Part,
+  type Student,
+} from '../school';
 
 /** What the classroom shows: everyone, who needs help, who has no mark, or everyone on a ruler. */
 export type Lens = 'todos' | 'ajuda' | 'falta' | 'regua';
@@ -32,9 +46,22 @@ export function meanOf(students: readonly Student[], part: Part): number | null 
 }
 
 const milli = (points: number) => Math.round(points * 1000);
+/** What came from the other class, as the calculation takes it. */
+const broughtMarks = (elsewhere: readonly ElsewhereV1[]): BroughtMarksV1 => {
+  const of = (part: ElsewhereV1['part']) => {
+    const found = elsewhere.find((item) => item.part === part);
+    return found ? milli(pointsOf(found.points)) : null;
+  };
+  return {
+    first: of('first'),
+    second: of('second'),
+    parallel: of('parallel'),
+    activities: of('activities'),
+  };
+};
 /** The trimester's points as the school counts them, by the calculation of the Centro: the parallel
  * test in the place of the assessments when it is more, and the total rounded. */
-function pointsIn(student: Student, { id, parts, parallel }: ClassTerm): number {
+function pointsIn(student: Student, { id, parts, parallel, activities }: ClassTerm) {
   const fact = (slot: number, part: Part) => {
     const mark = markOf(student, part.id);
     return {
@@ -45,21 +72,37 @@ function pointsIn(student: Student, { id, parts, parallel }: ClassTerm): number 
   };
   const slots = { primeira: 1, segunda: 2, paralela: 3 };
   let activity = 10;
-  const { roundedMilli } = resolveSimplifiedTermV1({
-    term: id,
-    instruments: [...parts, ...(parallel ? [parallel] : [])].map((part) =>
-      fact(part.kind === 'atividade' ? ++activity : slots[part.kind], part),
-    ),
-  });
-  return roundedMilli / 1000;
+  const own = [...parts, ...(parallel ? [parallel] : [])].map((part) =>
+    fact(part.kind === 'atividade' ? ++activity : slots[part.kind], part),
+  );
+  const elsewhere = elsewhereOf(student, id);
+  const { instruments, stopped } = elsewhere.length
+    ? withBroughtMarksV1(own, broughtMarks(elsewhere), milli(activities))
+    : { instruments: own, stopped: [] };
+  const { roundedMilli } = resolveSimplifiedTermV1({ term: id, instruments });
+  return { points: roundedMilli / 1000, stopped };
 }
+const worthOf = (parts: readonly Part[]) => parts.reduce((sum, { max }) => sum + (max ?? 0), 0);
 /** Where a student stands in the trimester: the points so far, what is still to be graded and why
  * the student needs help, when that is so. */
 export function standingOf(student: Student, term: ClassTerm) {
-  const graded = term.parts.filter(({ id }) => markOf(student, id) !== null);
+  const elsewhere = elsewhereOf(student, term.id);
+  const isActivity = ({ kind }: Part) => kind === 'atividade';
+  const activities = term.parts.filter(
+    (part) => isActivity(part) && markOf(student, part.id) !== null,
+  );
+  const assessments = term.parts.filter((part) => !isActivity(part) && !isMissing(student, part));
   const parallel = term.parallel ? markOf(student, term.parallel.id) : null;
-  const sum = graded.length || parallel !== null ? pointsIn(student, term) : null;
-  const worth = graded.reduce((points, { max }) => points + (max ?? 0), 0);
+  const { points, stopped } = pointsIn(student, term);
+  const any = activities.length + assessments.length + elsewhere.length > 0 || parallel !== null;
+  const sum = any ? points : null;
+  /** What was graded already, here or in the other class. */
+  const worth =
+    worthOf(assessments) +
+    Math.min(
+      term.activities,
+      worthOf(activities) + (elsewhere.find(({ part }) => part === 'activities')?.worth ?? 0),
+    );
   /** Once the trimester closes, what is blank is over. */
   const left = term.state === 'closed' ? 0 : term.max - worth;
   const share =
@@ -72,14 +115,24 @@ export function standingOf(student: Student, term: ClassTerm) {
   let reason = absent ? `${absences} faltas` : '';
   if (level === 'below')
     reason = left ? `faltam ${short(missing)}` : `ficou com ${short(sum ?? 0)}`;
-  return { sum, share, left, missing, level, needsHelp: level === 'below' || absent, reason };
+  return {
+    sum,
+    share,
+    left,
+    missing,
+    level,
+    needsHelp: level === 'below' || absent,
+    reason,
+    /** The parts where this class and the other one together went over the most, and stopped. */
+    stopped,
+  };
 }
 export type Standing = ReturnType<typeof standingOf>;
 /** Whoever is furthest behind first. */
 export const byShare = (a: Standing, b: Standing) => (a.share ?? 100) - (b.share ?? 100);
 
-export const withoutMark = (students: readonly Student[], part: string) =>
-  students.filter((student) => markOf(student, part) === null).length;
+export const withoutMark = (students: readonly Student[], part: Part) =>
+  students.filter((student) => isMissing(student, part)).length;
 /** Only an assessment somebody already has a mark in counts as still to be typed. */
 export const hasStarted = (students: readonly Student[], part: string) =>
   students.some((student) => markOf(student, part) !== null);
@@ -87,11 +140,11 @@ export const hasStarted = (students: readonly Student[], part: string) =>
 export const stillToType = (students: readonly Student[], { parts }: ClassTerm) =>
   parts
     .filter(({ id }) => hasStarted(students, id))
-    .reduce((sum, { id }) => sum + withoutMark(students, id), 0);
+    .reduce((sum, part) => sum + withoutMark(students, part), 0);
 /** The assessment the teacher is at: the first one started that still waits for grades, then the
  * first nobody has yet. */
 export function partToType(students: readonly Student[], { parts }: ClassTerm): Part | undefined {
-  const open = parts.filter(({ id }) => withoutMark(students, id));
+  const open = parts.filter((part) => withoutMark(students, part));
   return open.find(({ id }) => hasStarted(students, id)) ?? open[0] ?? parts[0];
 }
 /** The parallel test is of whoever did not get enough in the two assessments. It only comes in sight
@@ -99,11 +152,12 @@ export function partToType(students: readonly Student[], { parts }: ClassTerm): 
 export function parallelOf(students: readonly Student[], term: ClassTerm): Part | undefined {
   const { parallel, parts } = term;
   const assessments = parts.filter(({ kind }) => kind !== 'atividade');
-  const worth = assessments.reduce((sum, { max }) => sum + (max ?? 0), 0);
+  const got = (student: Student, part: Part) =>
+    pointsOf(markOf(student, part.id)) + pointsOf(broughtTo(student, part)?.points ?? null);
   const needs = (student: Student) => {
-    const marks = assessments.map(({ id }) => markOf(student, id));
-    if (marks.includes(null)) return false;
-    const share = marks.reduce<number>((sum, mark) => sum + pointsOf(mark), 0) / worth;
+    if (assessments.some((part) => isMissing(student, part))) return false;
+    const share =
+      assessments.reduce((sum, part) => sum + got(student, part), 0) / worthOf(assessments);
     return share * 100 < passingShare(term);
   };
   return parallel &&
@@ -113,13 +167,13 @@ export function parallelOf(students: readonly Student[], term: ClassTerm): Part 
 }
 /** The assessments as a choice, each with how many marks it still waits for. */
 export const markItems = (students: readonly Student[], { parts }: ClassTerm) =>
-  parts.map(({ id, name }) => {
-    const started = hasStarted(students, id);
+  parts.map((part) => {
+    const started = hasStarted(students, part.id);
     return {
-      id,
-      label: name,
+      id: part.id,
+      label: part.name,
       started,
-      count: started ? withoutMark(students, id) || undefined : undefined,
+      count: started ? withoutMark(students, part) || undefined : undefined,
     };
   });
 export const averageShare = (standings: Standing[]) => {

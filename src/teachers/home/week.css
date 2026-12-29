@@ -1,7 +1,10 @@
 /* The week: a sheet with every lesson in its line, what the school lends under it, and the chosen
  * lesson at the side, all on the wall. */
 .tw {
+  max-width: 1600px;
+  box-sizing: border-box;
   padding: 0 20px 76px;
+  margin: 0 auto;
   color: #fff;
 }
 .tw-head {
@@ -70,7 +73,6 @@
 }
 .tw-body {
   display: grid;
-  max-width: 1240px;
   align-items: start;
   gap: 14px;
   grid-template-columns: minmax(0, 1fr) 17rem;
@@ -134,7 +136,7 @@
 }
 .tw-row {
   /* Ten lessons and what is lent, all in one look, and taller where there is room. */
-  --tall: clamp(28px, (100svh - 408px) / 10, 44px);
+  --tall: clamp(28px, (100 * var(--svh) - 408px) / 10, 44px);
 
   position: relative;
   height: calc(var(--tall) + 3px);
@@ -547,11 +549,6 @@
   opacity: 0.5;
 }
 
-@media (min-width: 1281px) {
-  .tw-body {
-    margin-inline: auto;
-  }
-}
 /* The field goes under the lesson chosen, clear of what is lent. */
 @media (min-width: 1101px) {
   .tr[data-page='semana'] .ta {
@@ -559,7 +556,7 @@
     --robot: 104px;
     --robot-small: 0.72;
 
-    right: max(20px, (100vw - 1240px) / 2);
+    right: max(20px, (100 * var(--vw) - 1600px) / 2 + 20px);
     left: auto;
     translate: none;
   }
@@ -591,7 +588,7 @@
   }
   .tw-head ul {
     overflow-x: auto;
-    width: 100vw;
+    width: calc(100 * var(--vw));
     flex: none;
     padding: 0 12px;
     margin: 0 -12px;

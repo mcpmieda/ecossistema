@@ -297,13 +297,14 @@ type GridLessonV1 = readonly [
   ...teachers: readonly { readonly sourceId: string; readonly name: string }[],
 ];
 let gridsRead = 0;
-/** The week of the year's class as the Coletor read it from the Smecel: a lesson of each subject on
- * Monday, in the order given; without `teachers`, a reading that did not bring them. */
+/** The week of the year's class (or of another one) as the Coletor read it from the Smecel: a lesson of
+ * each subject on Monday, in the order given; without `teachers`, a reading that did not bring them. */
 export function seedGridV1(
   database: DatabaseV1,
   year: number,
   lessons: readonly GridLessonV1[],
   teachers = true,
+  classId = year,
 ) {
   gridsRead += 1;
   const id = `'33333333-3333-4333-8333-${String(gridsRead).padStart(12, '0')}'`;
@@ -316,10 +317,10 @@ export function seedGridV1(
   return database.exec(`SET session_replication_role=replica;
     INSERT INTO attendance.schedule_version_v2(id,academic_year,class_id,source_version,source_class_id,source_class_label,
         content_hash,lessons_json,observed_at,actor_id,device_id)
-      VALUES (${id},${year},${year},'sha256:'||repeat('a',64),'1','6A',lpad('${gridsRead}',43,'a'),'${grid}',now(),
+      VALUES (${id},${year},${classId},'sha256:'||repeat('a',64),'${classId}','6A',lpad('${gridsRead}',43,'a'),'${grid}',now(),
         gen_random_uuid(),gen_random_uuid());
     INSERT INTO attendance.schedule_state_v2(academic_year,class_id,current_version_id,last_observed_at,last_received_at,teachers_json)
-      VALUES (${year},${year},${id},now(),now(),${teachers ? `'${people}'` : 'NULL'})
+      VALUES (${year},${classId},${id},now(),now(),${teachers ? `'${people}'` : 'NULL'})
       ON CONFLICT(academic_year,class_id) DO UPDATE SET current_version_id=EXCLUDED.current_version_id,
         teachers_json=EXCLUDED.teachers_json;
     SET session_replication_role=origin;`);

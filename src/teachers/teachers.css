@@ -21,6 +21,31 @@
 @import '@heroui/styles/variants';
 @source './*.tsx';
 
+/* The whole portal a little smaller, as a browser at 90%, so more of it fits (owner request of
+ * 29/12/2026). On a phone the page itself opens so (the viewport of professores.html), and nothing is
+ * done here. What follows the size of the window follows the larger one that a 90% has. */
+:root {
+  --zoom: 1;
+  --svh: calc(1svh / var(--zoom));
+  --vw: calc(1vw / var(--zoom));
+  /* What is typed on a phone, 16px on the glass. */
+  --typed: 17.8px;
+}
+@media (hover: hover) {
+  @supports (zoom: 0.9) {
+    :root {
+      --zoom: 0.9;
+    }
+    .tp-app,
+    .tp-door,
+    .tp-notices,
+    .tr-drawer,
+    .tw-drawer,
+    .ac {
+      zoom: var(--zoom);
+    }
+  }
+}
 :root {
   --accent: #2d3290;
   --accent-foreground: #fff;
@@ -65,7 +90,7 @@ body {
   position: relative;
   display: grid;
   overflow: hidden;
-  min-height: 100svh;
+  min-height: calc(100 * var(--svh));
   align-items: end;
   padding: 0 24px 38px;
   box-sizing: border-box;
@@ -127,7 +152,7 @@ body {
 .tp-door__scene h1 {
   margin: 0 0 -0.36em;
   color: #fff;
-  font-size: min(40svh, 178vw / var(--letters));
+  font-size: min(40 * var(--svh), 178 * var(--vw) / var(--letters));
   font-weight: 900;
   letter-spacing: -0.06em;
   line-height: 0.95;
@@ -140,7 +165,7 @@ body {
   animation: tp-arrive 0.9s var(--ease) both;
 }
 .tp-door__school {
-  width: min(66vw, 96svh);
+  width: min(66 * var(--vw), 96 * var(--svh));
   translate: calc(var(--x, 0) * -30px) calc(var(--y, 0) * -16px);
   transition: translate 0.6s var(--ease);
   animation: tp-arrive 1.1s 0.15s var(--ease) both;
@@ -467,7 +492,7 @@ body {
 /* One student at a time, for the thumb. */
 .tp-app[data-typing='true'] {
   display: flex;
-  height: 100svh;
+  height: calc(100 * var(--svh));
   flex-direction: column;
 }
 .tp-app[data-typing='true'] > main {
@@ -557,8 +582,8 @@ body {
   display: grid;
   height: 1em;
   place-items: center;
-  margin-top: clamp(4px, 2svh, 18px);
-  font-size: clamp(64px, 13svh, 104px);
+  margin-top: clamp(4px, 2 * var(--svh), 18px);
+  font-size: clamp(64px, 13 * var(--svh), 104px);
   font-variant-numeric: tabular-nums;
   font-weight: 600;
   letter-spacing: -0.03em;
@@ -580,7 +605,7 @@ body {
   }
 }
 .tp-one__card output[data-word='true'] {
-  height: clamp(64px, 13svh, 104px);
+  height: clamp(64px, 13 * var(--svh), 104px);
   color: var(--quiet);
   font-size: 44px;
   letter-spacing: -0.04em;
@@ -602,7 +627,7 @@ body {
 }
 .tp-one__keys button {
   display: grid;
-  height: clamp(44px, 7.2svh, 58px);
+  height: clamp(44px, 7.2 * var(--svh), 58px);
   border-radius: 18px;
   background: #fff;
   font-size: 24px;
@@ -674,7 +699,7 @@ body {
     inset: 0 0 230px;
   }
   .tp-door__school {
-    width: 112vw;
+    width: calc(112 * var(--vw));
   }
   .tp-door__window {
     width: 100%;
@@ -862,21 +887,32 @@ body {
     rotate: 360deg;
   }
 }
-/* What the school did not take, or somebody else changed, until the teacher reads it. */
+/* What the school did not take, or somebody else changed, until the teacher reads it: over the page,
+ * which stays where it is. */
 .tp-app .tp-alert {
+  position: fixed;
+  z-index: 30;
+  top: calc(var(--bars) + 6px);
+  right: 12px;
+  left: 12px;
   display: flex;
   width: fit-content;
-  max-width: calc(100% - 24px);
+  max-width: 860px;
   align-items: center;
   gap: 8px;
   padding: 6px 6px 6px 16px;
-  margin: 0 auto 8px;
+  margin: 0 auto;
   border-radius: 14px;
+  box-shadow: 0 16px 40px -14px rgb(6 8 40 / 0.6);
   background: #ffe9eb;
   color: #8c1425;
   font-size: 14px;
   font-weight: 550;
   animation: tp-arrive 0.4s var(--ease) both;
+}
+.tp-app .tp-alert[data-news='true'] {
+  background: #e4edff;
+  color: #123a8c;
 }
 @media (prefers-reduced-motion: reduce) {
   .tp-saving svg {

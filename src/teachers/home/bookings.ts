@@ -79,6 +79,11 @@ export function useBookings(onProblem: (line: string) => void) {
     bookings[timeOf(day, lesson)] ?? {};
   return {
     at,
+    /** After the school was read again. */
+    renew: () => {
+      latest.current = first();
+      setBookings(latest.current);
+    },
     /** Books it for the lesson or gives it back: without `wanted`, the other of the two. What is
      * another teacher's stays theirs. */
     book: (resource: string, place: Place, wanted?: boolean) => {

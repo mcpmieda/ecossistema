@@ -14,7 +14,7 @@
   align-self: stretch;
 }
 .ts-sheet {
-  --line: clamp(24px, (100svh - var(--bars) - 184px) / var(--lines), 42px);
+  --line: clamp(24px, (100 * var(--svh) - var(--bars) - 184px) / var(--lines), 42px);
   --text: clamp(12.5px, var(--line) * 0.39, 15px);
   --passing: #0b63ce;
   --passing-soft: #dcebff;
@@ -208,7 +208,7 @@
   letter-spacing: -0.01em;
   text-align: left;
 }
-.ts-half tbody th button span:last-child {
+.ts-half tbody th button > span:not(.avatar) {
   overflow: hidden;
   min-width: 0;
   text-overflow: ellipsis;
@@ -220,7 +220,6 @@
   width: var(--size);
   height: var(--size);
   flex: none;
-  font-size: 9.5px;
 }
 /* A grade: a chip in the colour of what it says, and a field as soon as it is touched. */
 .tr-field {
@@ -304,6 +303,47 @@
 .ts-half td[data-many='true'] {
   color: var(--below);
   font-weight: 700;
+}
+
+/* Who changed class with the lessons going. The total is of the two classes. */
+.ts-half th svg {
+  flex: none;
+  color: var(--quiet);
+}
+.ts-half tr[data-gone='true'] :is(th, td:not(:has(.tr-field))) {
+  opacity: 0.5;
+}
+.ts-half td b[data-both='true'] {
+  outline: 1.5px solid currentcolor;
+  outline-offset: -3.5px;
+}
+.ts-moved {
+  display: grid;
+  gap: 4px;
+  padding: 8px 4px 0;
+  margin: 6px 0 0;
+  border-top: 1px solid #eceef6;
+  font-size: 13px;
+  list-style: none;
+}
+.ts-moved li {
+  display: flex;
+  min-height: 32px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+.ts-moved svg {
+  flex: none;
+  color: var(--accent);
+}
+.ts-moved p {
+  min-width: min(260px, 100%);
+  flex: 1;
+}
+.ts-moved strong {
+  color: var(--below);
+  font-weight: 650;
 }
 
 /* The class in numbers, at the side. */
@@ -467,7 +507,7 @@
   width: min(480px, 100%);
   box-sizing: border-box;
   padding: 36px 24px;
-  margin: 12vh auto 0;
+  margin: calc(12 * var(--svh)) auto 0;
   grid-column: 1 / -1;
 }
 
@@ -482,7 +522,7 @@
     visibility: collapse;
   }
   .ts-sheet {
-    --line: clamp(24px, (100svh - var(--bars) - 184px) / var(--all), 36px);
+    --line: clamp(24px, (100 * var(--svh) - var(--bars) - 184px) / var(--all), 36px);
   }
   .ts {
     grid-template-columns: minmax(0, 1fr);
@@ -530,7 +570,7 @@
   }
   /* The name gives its room to the columns, and only with many of them does the table slide. */
   .ts-half thead th:nth-child(2) {
-    width: max(76px, 100vw - 48px - (var(--columns) + 1) * 46px);
+    width: max(76px, 100 * var(--vw) - 48px - (var(--columns) + 1) * 46px);
   }
   .ts-sheet[data-tight='true'] :is(tbody th .avatar, thead i) {
     display: none;
@@ -560,16 +600,17 @@
   }
   .ts-half th .avatar {
     --size: 20px;
-
-    font-size: 8px;
+  }
+  .ts-half th .avatar__fallback {
+    font-size: 9px;
   }
   .tr-field {
     padding: 0 2px;
   }
-  /* Under 16px a phone brings the page closer when the field is touched: larger and scaled down. */
+  /* Under 16px on the glass a phone brings the page closer when the field is touched. */
   .tr-field .tp-field {
     height: 28px;
-    font-size: 16px;
+    font-size: var(--typed);
     letter-spacing: -0.03em;
   }
   .tr-field .tp-field[data-state='absent'] {

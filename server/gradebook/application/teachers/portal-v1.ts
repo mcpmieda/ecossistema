@@ -1,4 +1,5 @@
 import type {
+  MoveV1,
   PartKindV1,
   PartV1,
   PortalClassV1,
@@ -37,6 +38,7 @@ import {
   textOrNullV1,
   yesV1,
 } from './agenda-v1';
+import { arrivalsV1, departuresV1, elsewhereV1, moveKeyV1 } from './moves-v1';
 import { classGridsV1 } from './sync-teachers-v1';
 
 type TxV1 = GradebookPostgresTransactionV1;
@@ -156,10 +158,10 @@ const SEXES: Readonly<Record<string, 'F' | 'M'>> = { F: 'F', M: 'M' };
 
 async function classesV1(
   tx: TxV1,
-  { year, oid }: PortalEntryV1,
+  entry: PortalEntryV1,
   about: PortalYearV1,
 ): Promise<PortalClassV1[]> {
-  const mine = [year, oid];
+  const mine = [entry.year, entry.oid];
   const offers = await tx.query<Row>(
     `SELECT m.id,m.turma_id,t.codigo,t.turno,t.sala,d.nome AS subject,p.lugares::text AS seats
     FROM (${MINE_SQL_V1}) m JOIN gradebook.turma t ON t.id=m.turma_id JOIN gradebook.disciplina d ON d.id=m.disciplina_id
@@ -186,12 +188,30 @@ async function classesV1(
     ORDER BY v.numero`,
     mine,
   );
+  const [arrivals, departures, elsewhere] = [
+    await arrivalsV1(tx, entry),
+    await departuresV1(tx, entry, about),
+    await elsewhereV1(tx, entry),
+  ];
   const typed = new Map<string, Record<string, number | 'NF'>>();
   for (const { oferta_id, instrumento_id, aluno_id, valor } of marks) {
-    const key = `${String(oferta_id)} ${String(aluno_id)}`;
+    const key = moveKeyV1(oferta_id, aluno_id);
     if (!typed.has(key)) typed.set(key, {});
     typed.get(key)![String(instrumento_id)] = markOf(valor);
   }
+  const studentOf = (offer: unknown, row: Row, move?: MoveV1): PortalStudentV1 => {
+    const key = moveKeyV1(offer, row.id);
+    const other = elsewhere.get(key);
+    return {
+      id: String(row.id),
+      number: Number(row.numero),
+      name: String(row.nome),
+      sex: SEXES[String(row.sex)] ?? null,
+      marks: typed.get(key) ?? {},
+      ...(move && { move }),
+      ...(other && { elsewhere: other }),
+    };
+  };
   return offers.map((offer) => ({
     id: String(offer.id),
     classId: String(offer.turma_id),
@@ -200,15 +220,15 @@ async function classesV1(
     shift: shiftOfV1(offer.turno),
     room: offer.sala === null ? null : Number(offer.sala),
     parts: parts.filter((part) => part.oferta_id === offer.id).map((part) => partOfV1(part, about)),
-    students: students
-      .filter((student) => student.turma_id === offer.turma_id)
-      .map((student): PortalStudentV1 => ({
-        id: String(student.id),
-        number: Number(student.numero),
-        name: String(student.nome),
-        sex: SEXES[String(student.sex)] ?? null,
-        marks: typed.get(`${String(offer.id)} ${String(student.id)}`) ?? {},
-      })),
+    students: [
+      ...students
+        .filter((student) => student.turma_id === offer.turma_id)
+        .map((row) => studentOf(offer.id, row, arrivals.get(moveKeyV1(offer.id, row.id)))),
+      // Who left comes after the class.
+      ...departures
+        .filter(({ row }) => row.oferta_id === offer.id)
+        .map(({ row, move }) => studentOf(offer.id, row, move)),
+    ],
     seats: offer.seats === null ? [] : (JSON.parse(String(offer.seats)) as PortalClassV1['seats']),
   }));
 }

@@ -145,6 +145,9 @@
   color: #c5283a;
 }
 @media (max-width: 480px) {
+  .ac input {
+    font-size: var(--typed);
+  }
   .ac-period {
     grid-template-columns: 1fr;
   }

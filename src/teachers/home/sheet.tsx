@@ -1,5 +1,6 @@
 import { Button } from '@heroui/react';
 import {
+  ArrowRightLeft,
   CircleAlert,
   CircleDashed,
   ListChecks,
@@ -12,6 +13,9 @@ import { useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { FilterTagsV1 } from '../../shared/ui/filter-tags-v1';
 import { MarkField } from '../grades';
 import {
+  elsewhereOf,
+  isLate,
+  isMissing,
   markOf,
   shortDay,
   takesGrades,
@@ -24,8 +28,10 @@ import {
 import { subjectName } from '../subjects';
 import { Face } from '../ui';
 import { written, type Shown } from './assistant';
+import { movedLine, stoppedLine } from './changes';
 import type { SetMark } from './panels';
 import {
+  firstName,
   hasStarted,
   levelIn,
   MANY_ABSENCES,
@@ -52,7 +58,7 @@ type Line = { student: Student; standing: Standing };
 const lineTone = ({ student, standing: { level } }: Line, waiting: Part | undefined) => {
   if (level === 'none') return undefined;
   if (level === 'below') return 'below';
-  return waiting && markOf(student, waiting.id) === null ? 'waiting' : 'passing';
+  return waiting && isMissing(student, waiting) ? 'waiting' : 'passing';
 };
 /** What a column is, in full. */
 const about = ({ name, max, from, to }: Part) =>
@@ -162,13 +168,18 @@ function Half({
       <tbody>
         {lines.map((line) => {
           const { student, standing } = line;
+          const isGone = student.move?.way === 'to';
+          const shut = locked && !isLate(student, term);
           return (
-            <tr key={student.id} data-tone={lineTone(line, toCome)}>
-              <td>{student.number}</td>
+            <tr key={student.id} data-tone={lineTone(line, toCome)} data-gone={isGone}>
+              <td>{isGone ? '' : student.number}</td>
               <th scope="row">
                 <button type="button" onClick={() => onStudent(student.id)}>
                   <Face name={student.name} tint={student.number} size="sm" />
                   <span>{student.name}</span>
+                  {student.move ? (
+                    <ArrowRightLeft size={12} aria-label="Trocou de turma" role="img" />
+                  ) : null}
                 </button>
               </th>
               {columns.map((part) => {
@@ -185,7 +196,7 @@ function Half({
                         student={student}
                         mark={(shown?.part === part.id && shown.wrong.get(student.id)) || mark}
                         max={part.max}
-                        locked={locked}
+                        locked={shut}
                         onMark={(who: string, value: Mark) => onSetMark(who, part.id, value)}
                       />
                     </span>
@@ -193,7 +204,7 @@ function Half({
                 );
               })}
               <td>
-                <b data-level={standing.level}>
+                <b data-level={standing.level} data-both={elsewhereOf(student, term.id).length > 0}>
                   {standing.sum === null ? '–' : short(standing.sum)}
                 </b>
               </td>
@@ -213,11 +224,46 @@ function Half({
   );
 }
 
+/** A student who changed class: why the total is of two classes, where it stopped and, for who left,
+ * the way out of the list. */
+function Moved({
+  student,
+  term,
+  onSettle,
+}: Readonly<{ student: Student; term: ClassTerm; onSettle?: () => void }>) {
+  const [asking, setAsking] = useState(false);
+  const stopped = stoppedLine(student, term);
+  return (
+    <li>
+      <ArrowRightLeft size={14} aria-hidden="true" />
+      <p>
+        {movedLine(student, term)} {stopped ? <strong>{stopped}</strong> : null}
+      </p>
+      {onSettle && !asking ? (
+        <Button size="sm" variant="secondary" onPress={() => setAsking(true)}>
+          Não tenho mais nota
+        </Button>
+      ) : null}
+      {onSettle && asking ? (
+        <>
+          <Button size="sm" onPress={onSettle}>
+            Tirar {firstName(student)} da lista
+          </Button>
+          <Button size="sm" variant="ghost" onPress={() => setAsking(false)}>
+            Cancelar
+          </Button>
+        </>
+      ) : null}
+    </li>
+  );
+}
+
 /** The class's grades with every student in sight, each grade in a chip of its colour as in the
  * Centro's Desempenho, and typed right there. */
 export function Sheet({
   group,
   students,
+  gone,
   term,
   phone,
   onSetMark,
@@ -226,11 +272,14 @@ export function Sheet({
   onUndo,
   onOneByOne,
   onActivity,
+  onSettle,
   saving,
   shown,
 }: Readonly<{
   group: SchoolClass;
   students: Student[];
+  /** Who left the class in this trimester: after the others, and out of its numbers. */
+  gone: Student[];
   /** The grades that wait for the teacher's yes, each in its cell. */
   shown: Shown | null;
   term: ClassTerm;
@@ -243,27 +292,34 @@ export function Sheet({
   onOneByOne: () => void;
   /** Opens one of the teacher's activities or, without one, a new one. */
   onActivity: (part?: Part) => void;
+  /** There is no grade left to type for who left; not while one is on its way. */
+  onSettle?: (student: string) => void;
   /** Whether what was typed is saved. */
   saving: ReactNode;
 }>) {
   const locked = !takesGrades(term, group);
-  const parallel = parallelOf(students, term);
+  const parallel = parallelOf([...students, ...gone], term);
   const columns = parallel ? [...term.parts, parallel] : term.parts;
   const least = `${Math.round(passingShare(term))}%`;
   const [filter, setFilter] = useState<Filter>('todos');
-  const all = students.map((student) => ({ student, standing: standingOf(student, term) }));
+  const lineOf = (student: Student) => ({ student, standing: standingOf(student, term) });
+  const all = students.map(lineOf);
   const matching = (wanted: Filter) =>
     all.filter(({ student, standing }) => {
       if (wanted === 'todos') return true;
       if (wanted === 'baixo') return standing.level === 'below';
-      return term.parts.some(({ id }) => markOf(student, id) === null && hasStarted(students, id));
+      return term.parts.some((part) => isMissing(student, part) && hasStarted(students, part.id));
     });
   // Whoever entered the filter stays until it changes: no line leaves while its mark is typed.
   const kept = useMemo(
     () => new Set(matching(filter).map(({ student }) => student.id)),
     [filter, group.id, term.id],
   );
-  const lines = all.filter(({ student }) => kept.has(student.id));
+  const lines = [
+    ...all.filter(({ student }) => kept.has(student.id)),
+    ...(filter === 'todos' ? gone.map(lineOf) : []),
+  ];
+  const moved = [...students.filter(({ move }) => move), ...gone];
   const halved = !phone && students.length > ONE_COLUMN && columns.length <= HALF_COLUMNS;
   const split = halved ? Math.ceil(lines.length / 2) : lines.length;
   const halves = [lines.slice(0, split), lines.slice(split)].filter((half) => half.length);
@@ -362,6 +418,20 @@ export function Sheet({
         ))}
         {halves.length ? null : <p>Ninguém aqui. Tudo em dia.</p>}
       </div>
+      {moved.length ? (
+        <ul className="ts-moved" aria-label="Trocas de turma">
+          {moved.map((student) => (
+            <Moved
+              key={student.id}
+              student={student}
+              term={term}
+              onSettle={
+                student.move?.way === 'to' && onSettle ? () => onSettle(student.id) : undefined
+              }
+            />
+          ))}
+        </ul>
+      ) : null}
     </section>
   );
 }

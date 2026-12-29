@@ -43,6 +43,7 @@ export const teachersPortalChangeSchemaV1 = z.discriminatedUnion('operation', [
     to: day.nullable(),
   }),
   op('drop-activity', { id, part: id }),
+  op('settle', { id, student: id }),
   op('seats', { id, seats: z.array(id.nullable()).max(80) }),
   op('book', {
     id,

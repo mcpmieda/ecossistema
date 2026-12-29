@@ -1,7 +1,7 @@
 import { Button, Label, Slider } from '@heroui/react';
 import { Shuffle } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
-import { markOf, type ClassTerm, type Part, type SchoolClass, type Student } from '../school';
+import { isMissing, type ClassTerm, type Part, type SchoolClass, type Student } from '../school';
 import { subjectName } from '../subjects';
 import { Face } from '../ui';
 import wood from './assets/madeira.webp';
@@ -128,7 +128,7 @@ function useDraw(students: Student[], onStudent: (id: string | null) => void) {
 
 /** The number over a student's face, for what the lens is about. */
 function badgeOf(lens: Lens, part: Part | undefined, { student, standing }: Seated): string {
-  if (lens === 'falta') return part && markOf(student, part.id) === null ? '+' : '';
+  if (lens === 'falta') return part && isMissing(student, part) ? '+' : '';
   if (lens !== 'ajuda' || !standing.needsHelp) return '';
   return standing.level === 'below' ? `−${short(standing.missing)}` : `${student.absences} faltas`;
 }
@@ -258,7 +258,7 @@ export function Classroom({
     if (alone) return student.id === alone;
     if (spots) return spots.has(student.id);
     if (lens === 'ajuda') return standing.needsHelp;
-    return lens === 'falta' && part !== undefined && markOf(student, part.id) === null;
+    return lens === 'falta' && part !== undefined && isMissing(student, part);
   };
   const lit = new Set(seated.filter(isLit).map(({ student }) => student.id));
   /** On the ruler nobody is at a desk for the light to fall on. */
