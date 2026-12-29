@@ -14,8 +14,10 @@ import {
 } from '../../../../../shared/gradebook-contracts/performance/performance-analytics-v6';
 
 import type { AnalysisReadingV3 } from '../../../../../shared/gradebook-contracts/performance/performance-analysis-v3';
-import { SIMPLIFIED_ANNUAL_MAXIMUM_MILLI_V1 } from '../../../../../src/gradebook-domain/calculations/simplified/resolve-simplified-academic-engine-v1';
-import { meetsAnnualMinimumMilliV1 } from '../../../../../src/gradebook-domain/calculations/simplified/resolve-student-mark-presentation-v1';
+import {
+  meetsAnnualMinimumMilliV1,
+  passingMarkMilliV1,
+} from '../../../../../src/gradebook-domain/calculations/simplified/resolve-student-mark-presentation-v1';
 import {
   performanceCellV2,
   type PerformanceProjectionV2,
@@ -34,7 +36,6 @@ import {
 } from './performance-learning-v1';
 
 const TERMS = [1, 2, 3] as const;
-const ANNUAL_MAXIMUM = SIMPLIFIED_ANNUAL_MAXIMUM_MILLI_V1;
 const ratio = (value: number | null, maximum: number | null) =>
   value !== null && maximum !== null && maximum > 0 ? (value / maximum) * 100 : null;
 /** The trimester before (T2 → T1, T3 → T2); none for T1 or the year. */
@@ -356,7 +357,7 @@ function instrumentSummaries(
       const percentages = numeric(
         recorded.map(({ fact }) => ratio(fact.valueMilli, effectiveMaximum)),
       );
-      const minimum = entries[0]!.pair.projection.minimumApprovalMilli;
+      const { points } = entries[0]!.pair.projection;
       return {
         key,
         term: first.term,
@@ -374,7 +375,7 @@ function instrumentSummaries(
             ? 0
             : recorded.filter(
                 ({ fact }) =>
-                  !meetsAnnualMinimumMilliV1(fact.valueMilli!, effectiveMaximum, minimum),
+                  !meetsAnnualMinimumMilliV1(fact.valueMilli!, effectiveMaximum, points),
               ).length,
         notApplicable: entries.length - applicable.length,
       };
@@ -407,7 +408,10 @@ export function buildPerformanceAnalyticsV6(
     ...dimensionRequest,
     lens: 'qualitative',
   });
-  const minimumPercent = (matrix.context.minimumApprovalMilli / ANNUAL_MAXIMUM) * 100;
+  const minimumPercent = ratio(
+    matrix.context.minimumApprovalMilli,
+    matrix.context.annualMaximumMilli,
+  )!;
   const pairs: Pair[] = matrix.rows.flatMap((row, index) => {
     const byOffer = new Map(
       (projections.get(row.student.id) ?? []).map((projection) => [projection.offerId, projection]),
@@ -446,18 +450,10 @@ export function buildPerformanceAnalyticsV6(
           gapMilli:
             result.valueMilli === null
               ? null
-              : (() => {
-                  const numerator =
-                    BigInt(result.maximumMilli) * BigInt(matrix.context.minimumApprovalMilli) -
-                    BigInt(result.valueMilli) * BigInt(ANNUAL_MAXIMUM);
-                  const difference =
-                    numerator <= 0n
-                      ? 0n
-                      : (numerator + BigInt(ANNUAL_MAXIMUM) - 1n) / BigInt(ANNUAL_MAXIMUM);
-                  if (difference > BigInt(Number.MAX_SAFE_INTEGER))
-                    throw new Error('analytics-overflow');
-                  return Number(difference);
-                })(),
+              : Math.max(
+                  0,
+                  passingMarkMilliV1(result.maximumMilli, matrix.context) - result.valueMilli,
+                ),
           deltaPP:
             comparison === null
               ? null

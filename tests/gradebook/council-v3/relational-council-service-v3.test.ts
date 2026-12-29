@@ -29,6 +29,7 @@ import {
   relationalCouncilBlankRecoveryV3,
   relationalCouncilVotableV3,
 } from '../../../shared/gradebook-contracts/council/relational-council-v3';
+import { YEAR_POINTS_COLUMNS_SQL_V1 } from '../../support/school-database-v1';
 
 const ACTOR = '11111111-1111-4111-8111-111111111111';
 const OTHER_ACTOR = '22222222-2222-4222-8222-222222222222';
@@ -43,6 +44,7 @@ const boundV1: number[] = [];
 beforeAll(async () => {
   pg = new PGlite();
   await pg.exec(readFileSync('migrations/gradebook-simplified/0001_current_schema.sql', 'utf8'));
+  await pg.exec(YEAR_POINTS_COLUMNS_SQL_V1);
   await pg.exec(readFileSync('tests/gradebook/fixtures/student-presentation-relation.sql', 'utf8'));
   await pg.exec('CREATE ROLE gradebook_app NOLOGIN NOSUPERUSER NOBYPASSRLS;');
   await pg.exec('GRANT SELECT ON gradebook.student_presentation_v1 TO gradebook_app;');

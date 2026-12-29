@@ -202,7 +202,6 @@ export async function readStudentDetailV1(
     detail: true,
   }).catch(() => null);
   if (response?.state !== 'ready' || response.operation !== 'student-detail') return new Map();
-  const minimum = response.context.minimumApprovalMilli;
   const term = (read: TermReadV1): TermDetailV1 => ({
     ...read,
     instruments: read.instruments.map((item) =>
@@ -210,7 +209,7 @@ export async function readStudentDetailV1(
         ? item
         : {
             ...item,
-            low: !meetsAnnualMinimumMilliV1(item.valueMilli, item.maximumMilli, minimum),
+            low: !meetsAnnualMinimumMilliV1(item.valueMilli, item.maximumMilli, response.context),
           },
     ),
   });

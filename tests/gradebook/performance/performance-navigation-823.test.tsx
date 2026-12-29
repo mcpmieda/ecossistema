@@ -9,8 +9,10 @@ import { RelationalPerformancePageV2 } from '../../../src/features/gradebook/per
 import { performanceAnalyticsFixtureV6 } from './performance-analytics-fixture-v6';
 import { forgetPerformanceV1 } from '../../../src/features/gradebook/performance/performance-memory-v1';
 import { forgetStudentRecordsV1 } from '../../../src/features/gradebook/records/student-records-read-v1';
+import { POINTS_V1 } from '../../support/year-points-v1';
 
-const context = { year: 2026, minimumApprovalMilli: 60000, maxCouncilComponents: 2 };
+const year = { year: 2026, minimumApprovalMilli: 60000, maxCouncilComponents: 2 };
+const context = { ...year, ...POINTS_V1 };
 const labels = ['Notas', 'Visão geral', 'Turmas', 'Alunos', 'Componentes', 'Professores'];
 const animations = Object.getOwnPropertyDescriptor(Element.prototype, 'getAnimations');
 let stylesheet: HTMLStyleElement;
@@ -28,8 +30,8 @@ beforeEach(() => {
           contractVersion: 2,
           state: 'ready',
           operation: 'bootstrap',
-          years: [context],
-          currentYear: context.year,
+          years: [year],
+          currentYear: year.year,
         });
       if (body.operation === 'classes')
         return Response.json({

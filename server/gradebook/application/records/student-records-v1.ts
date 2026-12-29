@@ -32,10 +32,7 @@ import {
   type StudentYearsV2,
   type TermRangesV2,
 } from '../../../attendance/student-years-v2';
-import {
-  SIMPLIFIED_ANNUAL_MAXIMUM_MILLI_V1,
-  SIMPLIFIED_TERM_MAXIMUM_MILLI_V1,
-} from '../../../../src/gradebook-domain/calculations/simplified/resolve-simplified-academic-engine-v1';
+import { passingMarkMilliV1 } from '../../../../src/gradebook-domain/calculations/simplified/resolve-student-mark-presentation-v1';
 import {
   transactionalDatabaseV1,
   type GradebookPostgresReadPortV1,
@@ -58,12 +55,13 @@ const fail = (state: StudentRecordsFailureV1): StudentRecordsResponseV1 => ({
 
 /** Every table the Ficha reads (the grades, the Conselho, the Smecel report and its forms, the
  * attendance and the Portal's term dates): add one here when the reading starts using it. The
- * gradebook's alone are what the roster and the Desempenho read; the attendance, which the diary
- * collectors write all through a school day, is only the sheets'. */
+ * gradebook's alone are what the roster, the Desempenho and the rules of the year read; the
+ * attendance, which the diary collectors write all through a school day, is only the sheets'. */
 const STAMP_TABLES_V1 = {
   gradebook: [
     'aluno',
     'ano_letivo',
+    'atividade_padrao',
     'conselho_decisao',
     'conselho_sessao',
     'conselho_votacao',
@@ -570,7 +568,7 @@ export function createStudentRecordsV1(database: GradebookPostgresWritePortV1) {
         ),
       ]);
       if (typeof read === 'string') return fail(read);
-      const minimum = read.performance.context.minimumApprovalMilli;
+      const { context } = read.performance;
       const response: StudentRecordsResponseV1 = {
         contractVersion: 1,
         state: 'ready',
@@ -579,11 +577,9 @@ export function createStudentRecordsV1(database: GradebookPostgresWritePortV1) {
         ...(parsed.data.grades ? { grades: read.stamps.grades } : {}),
         classGroup: classGroupV1(read.performance.classGroup),
         // The least that passes a term: the year's minimum in proportion to the term's maximum.
-        regime: ([1, 2, 3] as const).map((term) => ({
-          maximumMilli: SIMPLIFIED_TERM_MAXIMUM_MILLI_V1[term],
-          minimumMilli: Math.round(
-            (SIMPLIFIED_TERM_MAXIMUM_MILLI_V1[term] * minimum) / SIMPLIFIED_ANNUAL_MAXIMUM_MILLI_V1,
-          ),
+        regime: context.terms.map(({ maximumMilli }) => ({
+          maximumMilli,
+          minimumMilli: passingMarkMilliV1(maximumMilli, context),
         })),
         schoolDays: frequency.schoolDays,
         students: read.performance.rows.map((row) => {

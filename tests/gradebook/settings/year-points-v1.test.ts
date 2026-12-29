@@ -1,0 +1,267 @@
+// @vitest-environment node
+import type { PGlite } from '@electric-sql/pglite';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { createPerformanceAnalyticsV6 } from '../../../server/gradebook/application/read-models/performance/performance-analytics-v6';
+import { createStudentRecordsV1 } from '../../../server/gradebook/application/records/student-records-v1';
+import { createAssessmentNamesServiceV1 } from '../../../server/gradebook/application/settings/assessment-names-v1';
+import { openAccountsV1 } from '../../../server/student-portal/auth/qr-service-v1';
+import { portalStoreV1 } from '../../../server/student-portal/persistence/postgres-persistence-v1';
+import { ScopedPublicationServiceV2 } from '../../../server/student-portal/publication/scoped-publication-service-v2';
+import { scopedSelfV2 } from '../../../server/student-portal/publication/scoped-self-v2';
+import { publicationContextV1 } from '../../../server/student-portal/publication/self-projection-reader-v1';
+import type { YearPointsV1 } from '../../../shared/gradebook-contracts/settings/year-points-v1';
+import {
+  gradebookDatabaseV1,
+  openPortalV1,
+  recordMarksV1,
+  roleSqlV1,
+  schoolDatabaseV1,
+  schoolDayV1,
+  seedStudentV1,
+  seedYearV1,
+} from '../../support/school-database-v1';
+import { OTHER_POINTS_V1, POINTS_V1 } from '../../support/year-points-v1';
+
+/** 2026 has its grades in workbooks; those of 2027 are typed in the site. */
+let school: PGlite;
+let student: string;
+const settings = (input: object) =>
+  createAssessmentNamesServiceV1(gradebookDatabaseV1(school)).execute({
+    contractVersion: 1,
+    ...input,
+  });
+const read = (year = 2027) => settings({ operation: 'read', year });
+const save = (points: YearPointsV1, activities: object[] = [], year = 2027) =>
+  settings({ operation: 'save-points', year, points, activities });
+/** The points of 2026 with other parts in the 1º trimestre. */
+const firstTerm = (term: Partial<YearPointsV1['terms'][number]>): YearPointsV1 => ({
+  ...POINTS_V1,
+  terms: [{ ...POINTS_V1.terms[0], ...term }, POINTS_V1.terms[1], POINTS_V1.terms[2]],
+});
+const maxima = async () =>
+  (
+    await school.query<{ parts: string }>(
+      `SELECT string_agg(trimestre||'.'||slot||'='||COALESCE(maximo::text,'-'),' ' ORDER BY trimestre,slot) AS parts
+      FROM gradebook.instrumento WHERE oferta_id=2027 AND slot<11`,
+    )
+  ).rows[0]!.parts;
+const revisions = async () =>
+  (
+    await school.query<{ n: number }>(
+      `SELECT count(*)::integer AS n FROM student_portal.revision_event
+      WHERE academic_year=2027 AND cause='academic-policy'`,
+    )
+  ).rows[0]!.n;
+/** The only grades of 2027: the assessments and an activity of the 1º trimestre, with its total. */
+const grade = (first: number, second: number, activity: number) =>
+  school.exec(`DELETE FROM gradebook.nota;
+    INSERT INTO gradebook.nota(instrumento_id,aluno_id,valor)
+      SELECT i.id,20270001,CASE i.slot WHEN 1 THEN ${first} WHEN 2 THEN ${second} ELSE ${activity} END
+      FROM gradebook.instrumento i WHERE i.oferta_id=2027 AND i.trimestre=1 AND i.slot IN (1,2,11);
+    INSERT INTO gradebook.fechamento(oferta_id,aluno_id,am1_fonte) VALUES (2027,20270001,${first + second + activity})
+      ON CONFLICT(oferta_id,aluno_id) DO UPDATE SET am1_fonte=EXCLUDED.am1_fonte;`);
+
+beforeAll(async () => {
+  school = await schoolDatabaseV1();
+  await seedYearV1(school, 2026, schoolDayV1(-300));
+  await school.exec('UPDATE gradebook.ano_letivo SET notas_no_site=false WHERE ano=2026');
+  await seedYearV1(school, 2027, schoolDayV1(-30));
+  student = await seedStudentV1(school, 1, { 2027: null });
+  await school.exec(`INSERT INTO gradebook.professor(id,ano,nome) VALUES (2027,2027,'DOCENTE INVENTADO');
+    INSERT INTO gradebook.disciplina(id,ano,nome) VALUES (2027,2027,'MATEMÁTICA');
+    INSERT INTO gradebook.oferta(id,ano,turma_id,professor_id,disciplina_id) VALUES (2027,2027,2027,2027,2027);
+    INSERT INTO gradebook.instrumento(oferta_id,trimestre,slot,maximo) SELECT 2027,t,s,
+        CASE s WHEN 1 THEN y.trimestre_avaliacao1[t] WHEN 2 THEN y.trimestre_total[t]-y.trimestre_qualitativo[t]-y.trimestre_avaliacao1[t] END
+      FROM gradebook.ano_letivo y,generate_series(1,3) t,generate_series(1,3) s WHERE y.ano=2027;`);
+  await openPortalV1(school, 2027);
+}, 120_000);
+afterAll(async () => {
+  await school?.close();
+});
+
+describe('the points of a school year', () => {
+  it('starts with the points of the year before, still without a grade', async () => {
+    expect(await read()).toMatchObject({
+      state: 'ready',
+      points: POINTS_V1,
+      activities: [],
+      gradesOnSite: true,
+      graded: false,
+    });
+  });
+
+  it('refuses what does not add up, or no school would have', async () => {
+    const whole = { maximumMilli: 100_000, qualitativeMilli: 16_500, firstAssessmentMilli: 8_500 };
+    for (const wrong of [
+      // A trimester worth the whole year, and parts that pass what it is worth.
+      firstTerm(whole),
+      firstTerm({ qualitativeMilli: 25_000 }),
+      { ...POINTS_V1, minimumApprovalMilli: 100_000 },
+      { ...POINTS_V1, minimumApprovalMilli: 5_000 },
+      { ...POINTS_V1, annualMaximumMilli: 90_000 },
+    ])
+      expect(await save(wrong)).toEqual({ contractVersion: 1, state: 'invalid-request' });
+    // Activities worth more than the trimester has for them, two in one place, and an empty one.
+    const activity = { term: 1, position: 1, name: 'CADERNO', maximumMilli: 10_000 };
+    for (const wrong of [
+      [activity, { ...activity, position: 2 }],
+      [activity, { ...activity, maximumMilli: null }],
+      [{ ...activity, name: null, maximumMilli: null }],
+    ])
+      expect(await save(POINTS_V1, wrong)).toMatchObject({ state: 'invalid-request' });
+    expect(await read()).toMatchObject({ points: POINTS_V1, activities: [] });
+  });
+
+  it('keeps the points of a year of workbooks as they are', async () => {
+    expect(await read(2026)).toMatchObject({ gradesOnSite: false, points: POINTS_V1 });
+    expect(await save(OTHER_POINTS_V1, [], 2026)).toMatchObject({ state: 'invalid-request' });
+    expect(await read(2026)).toMatchObject({ points: POINTS_V1 });
+  });
+
+  it('leaves the activities ready in their places, without calculating the year again', async () => {
+    const activities = [
+      { term: 1, position: 1, name: null, maximumMilli: 3_000 },
+      { term: 1, position: 2, name: 'CADERNO', maximumMilli: null },
+      { term: 3, position: 1, name: 'PROJETO', maximumMilli: 22_000 },
+    ];
+    const before = await revisions();
+    expect(await save(POINTS_V1, activities)).toMatchObject({ state: 'ready', activities });
+    expect(await read()).toMatchObject({ activities });
+    expect(await save(POINTS_V1, activities.slice(0, 1))).toMatchObject({ state: 'ready' });
+    expect(await read()).toMatchObject({ activities: activities.slice(0, 1) });
+    expect(await revisions()).toBe(before);
+  });
+
+  it('never leaves what is already launched above what it would be worth', async () => {
+    await school.exec(`INSERT INTO gradebook.instrumento(oferta_id,trimestre,slot,maximo,descricao)
+      VALUES (2027,1,11,9000,'CADERNO'),(2027,2,11,16000,'PROJETO')`);
+    await grade(8_000, 4_000, 9_000);
+    expect(await read()).toMatchObject({ graded: true });
+    const conflict = (term: number) => ({ contractVersion: 1, state: 'conflict', term });
+    // A grade of 8 in an assessment that would be worth 7, and of 4 in the other, worth 3,5.
+    expect(await save(firstTerm({ firstAssessmentMilli: 7_000 }))).toEqual(conflict(1));
+    expect(await save(firstTerm({ firstAssessmentMilli: 10_000 }))).toEqual(conflict(1));
+    // The activity of 16 a teacher made in the 2º.
+    const [first, second, third] = POINTS_V1.terms;
+    const lessActivities = {
+      ...POINTS_V1,
+      terms: [first, { ...second, qualitativeMilli: 15_000 }, third],
+    } as YearPointsV1;
+    expect(await save(lessActivities)).toEqual(conflict(2));
+    // A recovery of the 3º above what it would be worth.
+    await school.exec('UPDATE gradebook.fechamento SET rec3=39000 WHERE oferta_id=2027');
+    const lessThird = {
+      ...POINTS_V1,
+      terms: [
+        first,
+        { ...second, maximumMilli: 35_000 },
+        { ...third, maximumMilli: 35_000, firstAssessmentMilli: 12_000 },
+      ],
+    } as YearPointsV1;
+    expect(await save(lessThird)).toEqual(conflict(3));
+    expect(await read()).toMatchObject({ points: POINTS_V1 });
+    expect(await maxima()).toBe(
+      '1.1=8500 1.2=5000 1.3=- 2.1=8500 2.2=5000 2.3=- 3.1=13000 3.2=5000 3.3=-',
+    );
+    await school.exec('UPDATE gradebook.fechamento SET rec3=NULL WHERE oferta_id=2027');
+  });
+
+  it('takes the new points to the assessments, once', async () => {
+    const before = await revisions();
+    expect(await save(OTHER_POINTS_V1)).toMatchObject({ state: 'ready', points: OTHER_POINTS_V1 });
+    expect(await maxima()).toBe(
+      '1.1=20000 1.2=10000 1.3=- 2.1=20000 2.2=10000 2.3=- 3.1=30000 3.2=10000 3.3=-',
+    );
+    expect(await save(OTHER_POINTS_V1)).toMatchObject({ state: 'ready' });
+    expect(await revisions()).toBe(before + 1);
+  });
+
+  it('grades the Desempenho and the Ficha with them', async () => {
+    // 41,5 of 60: above 60%, but below the 70% of this year.
+    await grade(18_000, 8_500, 15_000);
+    const analytics = await createPerformanceAnalyticsV6(gradebookDatabaseV1(school)).execute({
+      transportVersion: 6,
+      operation: 'analytics',
+      year: 2027,
+      classId: 2027,
+      period: 1,
+      includeLearning: true,
+      includeStudentDimensions: true,
+    });
+    expect(analytics).toMatchObject({ state: 'ready', minimumPercent: 70 });
+    const cell = 'students' in analytics ? analytics.students[0]!.cells[0]! : null;
+    expect(cell).toMatchObject({
+      gapMilli: 500,
+      result: { valueMilli: 41_500, maximumMilli: 60_000, level: 'below' },
+    });
+    const sheets = await createStudentRecordsV1(gradebookDatabaseV1(school)).execute({
+      contractVersion: 1,
+      year: 2027,
+      classId: 2027,
+    });
+    expect(sheets).toMatchObject({
+      state: 'ready',
+      regime: [
+        { maximumMilli: 60_000, minimumMilli: 42_000 },
+        { maximumMilli: 60_000, minimumMilli: 42_000 },
+        { maximumMilli: 80_000, minimumMilli: 56_000 },
+      ],
+    });
+  });
+});
+
+describe('the Portal with the points of the year', () => {
+  const portal = () => roleSqlV1(school, 'student_portal_app');
+  const page = () =>
+    portal().begin(async (tx) => {
+      const context = await publicationContextV1(portal(), tx, portalStoreV1(tx), student, 2027);
+      return scopedSelfV2(tx, context!, crypto.randomUUID());
+    });
+  const autoUpdate = (on: boolean) =>
+    school.query(
+      `UPDATE student_portal.setting SET value_json=$1::jsonb WHERE academic_year=2027 AND field_key='autoUpdate'`,
+      [String(on)],
+    );
+
+  it('reads each mark with the points it was published with, until the next publication', async () => {
+    await portal().begin((tx) => openAccountsV1(tx, 2027, [student]));
+    await recordMarksV1(school, 2027);
+    const service = new ScopedPublicationServiceV2(portal());
+    const scope = { kind: 'school', academicYear: 2027 } as const;
+    const { version, dataVersion } = await service.read(scope);
+    await service.command('11111111-1111-4111-8111-111111111111', {
+      contractVersion: 1,
+      operation: 'publish',
+      scope,
+      period: 'T1',
+      targetDataVersion: dataVersion,
+      expectedVersion: version,
+      idempotencyKey: crypto.randomUUID(),
+    });
+    const published = await page();
+    expect(published.subjects[0]!.periods[0]!.final).toEqual({
+      kind: 'score',
+      value: 41.5,
+      maximum: 60,
+      minimum: 42,
+      meetsMinimum: false,
+    });
+    expect(published.points).toEqual({
+      maximum: 200,
+      minimum: 140,
+      T1: { maximum: 60, minimum: 42 },
+      T2: { maximum: 60, minimum: 42 },
+      T3: { maximum: 80, minimum: 56 },
+    });
+
+    // The school asks less to pass. With the publication by hand, the family sees it when it is made.
+    await autoUpdate(false);
+    const easier = { ...OTHER_POINTS_V1, minimumApprovalMilli: 100_000 };
+    expect(await save(easier)).toMatchObject({ state: 'ready' });
+    expect((await page()).subjects).toEqual(published.subjects);
+    await autoUpdate(true);
+    const after = await page();
+    expect(after.subjects[0]!.periods[0]!.final).toMatchObject({ minimum: 30, meetsMinimum: true });
+    expect(after.points).toMatchObject({ minimum: 100, T3: { minimum: 40 } });
+  });
+});

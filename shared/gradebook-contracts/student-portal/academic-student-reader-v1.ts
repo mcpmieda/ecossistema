@@ -12,6 +12,8 @@ export const academicMarkSchemaV1 = z.discriminatedUnion('kind', [
       maximumMilli: milli.positive().nullable(),
       // Supplied by BN presentation; consumers must not recompute a threshold.
       meetsMinimum: academicMeetsMinimumSchemaV1,
+      // A trimester's or a recovery's: the mark that passes it.
+      minimumMilli: milli.optional(),
     })
     .strict(),
   z.object({ kind: z.literal('absent') }).strict(),

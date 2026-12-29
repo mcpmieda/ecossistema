@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import type { PGlite } from '@electric-sql/pglite';
 import type { GradebookPostgresSqlV1 } from '../../../server/gradebook/persistence/postgres/postgres-database-v1';
 import { applyCurrentGradebookSchemaV1 } from '../../../server/gradebook/recovery/current-gradebook-schema-v1';
+import { YEAR_POINTS_COLUMNS_SQL_V1 } from '../../support/school-database-v1';
 
 /** The applied Gradebook plan (GRADEBOOK_CURRENT_SCHEMA_PLAN_V1) on an empty disposable PGlite. */
 export async function installCurrentGradebookSchemaV1(pg: PGlite): Promise<void> {
@@ -65,6 +66,10 @@ export async function installResetSchemaFixtureV1(database: {
     await database.exec(readFileSync(`migrations/student-portal/${name}`, 'utf8'));
 }
 
+/** A year before the ones of the test: the Relação that creates a year takes the rules of the nearest. */
+export const EARLIER_YEAR_SQL_V1 =
+  'INSERT INTO gradebook.ano_letivo (ano,minimo_aprovacao,max_componentes_conselho) VALUES (2024,60000,2)';
+
 /** Current Relação writers require the shared UID and reconciliation evidence tables. */
 export async function installReconciliationSchemaFixtureV1(
   database: { exec(sql: string): Promise<unknown> },
@@ -94,4 +99,10 @@ export async function installReconciliationSchemaFixtureV1(
   await database.exec(
     readFileSync('migrations/gradebook-simplified/0037_student_list_until_v1.sql', 'utf8'),
   );
+  // The rules of a year that the plan of the test may not have, as their migrations gave them.
+  await database.exec(`ALTER TABLE gradebook.ano_letivo
+    ADD COLUMN IF NOT EXISTS nomes_avaliacoes jsonb NOT NULL DEFAULT '{}',
+    ADD COLUMN IF NOT EXISTS max_recuperacoes_regimento smallint NOT NULL DEFAULT 18,
+    ADD COLUMN IF NOT EXISTS bloquear_conselho_anterior boolean NOT NULL DEFAULT false;`);
+  await database.exec(YEAR_POINTS_COLUMNS_SQL_V1);
 }

@@ -7,9 +7,10 @@ import {
   roundSimplifiedGradeMilliV1,
   type SimplifiedInstrumentFactV1,
 } from '../../../../src/gradebook-domain/calculations/simplified/resolve-simplified-academic-engine-v1';
+import { OTHER_POINTS_V1, POINTS_V1 } from '../../../support/year-points-v1';
 
 function term1(instruments: readonly SimplifiedInstrumentFactV1[]) {
-  return resolveSimplifiedTermV1({ term: 1, instruments });
+  return resolveSimplifiedTermV1({ term: 1, instruments, points: POINTS_V1 });
 }
 
 function completeTerm(term: 1 | 2 | 3, roundedMilli: number) {
@@ -23,6 +24,7 @@ function completeTerm(term: 1 | 2 | 3, roundedMilli: number) {
   const qualitative = Math.max(0, roundedMilli - quantitative);
   return resolveSimplifiedTermV1({
     term,
+    points: POINTS_V1,
     instruments: [
       { slot: 1, maximumMilli: avMaximum, valueMilli: av1 },
       { slot: 2, maximumMilli: avMaximum, valueMilli: av2 },
@@ -110,7 +112,7 @@ describe('simplified academic engine v1', () => {
     const outcome = resolveSimplifiedComponentRecoveryV1({
       terms: [completeTerm(1, 20_000), completeTerm(2, 20_000), completeTerm(3, 20_000)],
       recovery: { 1: null, 2: null, 3: null },
-      minimumApprovalMilli: 60_000,
+      points: POINTS_V1,
     });
 
     expect(outcome.originalTotalMilli).toBe(60_000);
@@ -123,7 +125,7 @@ describe('simplified academic engine v1', () => {
     const outcome = resolveSimplifiedComponentRecoveryV1({
       terms: [completeTerm(1, 10_000), completeTerm(2, 20_000), completeTerm(3, 20_000)],
       recovery: { 1: 25_000, 2: null, 3: null },
-      minimumApprovalMilli: 60_000,
+      points: POINTS_V1,
     });
 
     expect(outcome.originalTotalMilli).toBe(50_000);
@@ -138,7 +140,7 @@ describe('simplified academic engine v1', () => {
     const completed = resolveSimplifiedComponentRecoveryV1({
       terms: [completeTerm(1, 10_000), completeTerm(2, 20_000), completeTerm(3, 20_000)],
       recovery: { 1: 25_000, 2: null, 3: 25_000 },
-      minimumApprovalMilli: 60_000,
+      points: POINTS_V1,
     });
     expect(completed.postRecoveryTotalMilli).toBe(70_000);
     expect(completed.provisionalTotalMilli).toBeNull();
@@ -148,7 +150,7 @@ describe('simplified academic engine v1', () => {
       resolveSimplifiedComponentRecoveryV1({
         terms: [completeTerm(1, 10_000), completeTerm(2, 20_000), completeTerm(3, 20_000)],
         recovery: { 1: null, 2: null, 3: null },
-        minimumApprovalMilli: 60_000,
+        points: POINTS_V1,
       }).provisionalTotalMilli,
     ).toBeNull();
   });
@@ -157,7 +159,7 @@ describe('simplified academic engine v1', () => {
     const outcome = resolveSimplifiedComponentRecoveryV1({
       terms: [completeTerm(1, 10_000), completeTerm(2, 20_000), completeTerm(3, 20_000)],
       recovery: { 1: 'NC', 2: null, 3: 25_000 },
-      minimumApprovalMilli: 60_000,
+      points: POINTS_V1,
     });
 
     expect(outcome.classification).toBe('failed-no-show');
@@ -175,7 +177,7 @@ describe('simplified academic engine v1', () => {
     const missed = resolveSimplifiedComponentRecoveryV1({
       terms,
       recovery,
-      minimumApprovalMilli: 60_000,
+      points: POINTS_V1,
       missingRecovery: 'NC',
     });
     // The grade in the sheet stays; only the blank recovery that applies becomes N/C.
@@ -190,7 +192,7 @@ describe('simplified academic engine v1', () => {
       resolveSimplifiedComponentRecoveryV1({
         terms: [completeTerm(1, 20_000), completeTerm(2, 20_000), completeTerm(3, 20_000)],
         recovery: { 1: null, 2: null, 3: null },
-        minimumApprovalMilli: 60_000,
+        points: POINTS_V1,
         missingRecovery: 'NC',
       }).classification,
     ).toBe('approved-direct');
@@ -199,23 +201,81 @@ describe('simplified academic engine v1', () => {
       resolveSimplifiedComponentRecoveryV1({
         terms,
         recovery: { 1: 25_000, 2: null, 3: 25_000 },
-        minimumApprovalMilli: 60_000,
+        points: POINTS_V1,
         missingRecovery: 'NC',
       }).classification,
     ).toBe('approved-after-recovery');
   });
 });
 
+describe('a year with the points the school gave it', () => {
+  // 200 points and 70% to pass, in trimesters of 60, 60 and 80; the activities are worth half of each.
+  const term = (number: 1 | 2 | 3, assessments: number, activities: number) => {
+    const { maximumMilli, qualitativeMilli, firstAssessmentMilli } =
+      OTHER_POINTS_V1.terms[number - 1]!;
+    return resolveSimplifiedTermV1({
+      term: number,
+      points: OTHER_POINTS_V1,
+      instruments: [
+        { slot: 1, maximumMilli: firstAssessmentMilli, valueMilli: assessments },
+        {
+          slot: 2,
+          maximumMilli: maximumMilli - qualitativeMilli - firstAssessmentMilli,
+          valueMilli: 0,
+        },
+        { slot: 11, maximumMilli: qualitativeMilli, valueMilli: activities },
+      ],
+    });
+  };
+  const year = (recovery: { 1: number | null; 2: number | null; 3: number | null }) =>
+    resolveSimplifiedComponentRecoveryV1({
+      terms: [term(1, 14_500, 30_000), term(2, 15_000, 30_000), term(3, 10_000, 40_000)],
+      recovery,
+      points: OTHER_POINTS_V1,
+    });
+
+  it('gives the parallel exam below 70% of the assessments and of the trimester', () => {
+    expect(term(1, 20_999, 20_999)).toMatchObject({
+      termMaximumMilli: 60_000,
+      expectedQuantitativeMaximumMilli: 30_000,
+      expectedQualitativeMaximumMilli: 30_000,
+      parallelApplicable: true,
+    });
+    // 21 of the 30 of the assessments, or 42 of the 60 of the trimester, need none.
+    expect(term(1, 21_000, 0).parallelApplicable).toBe(false);
+    expect(term(1, 20_000, 22_000).parallelApplicable).toBe(false);
+    expect(term(3, 27_999, 28_000).parallelApplicable).toBe(true);
+    expect(term(3, 28_000, 0).parallelApplicable).toBe(false);
+  });
+
+  it('approves at 140 and sends to recovery only the trimesters below 70%', () => {
+    // 44,5 + 45 + 50 = 139,5: the 3º, with 50 of 80, is the only one below its 56.
+    const pending = year({ 1: null, 2: null, 3: null });
+    expect(pending.originalTotalMilli).toBe(139_500);
+    expect([1, 2, 3].map((at) => pending.recoveryTerms[at as 1 | 2 | 3].applicable)).toEqual([
+      false,
+      false,
+      true,
+    ]);
+    expect(pending.classification).toBe('recovery-pending');
+    expect(year({ 1: null, 2: null, 3: 50_500 })).toMatchObject({
+      postRecoveryTotalMilli: 140_000,
+      classification: 'approved-after-recovery',
+    });
+    expect(year({ 1: null, 2: null, 3: 50_000 }).classification).toBe('not-approved');
+  });
+});
+
 describe('reprovado pelo regimento', () => {
-  // The owner's example: in the components below the minimum, the terms below 60% count.
+  // The owner's example: in the components below the minimum, the terms below it count.
   const failing = (t1: number, t2: number, t3: number) =>
     resolveSimplifiedComponentRecoveryV1({
       terms: [completeTerm(1, t1), completeTerm(2, t2), completeTerm(3, t3)],
       recovery: { 1: null, 2: null, 3: null },
-      minimumApprovalMilli: 60_000,
+      points: POINTS_V1,
     });
 
-  it('counts only the terms below 60% of the components that closed the year below the minimum', () => {
+  it('counts only the terms below the minimum of the components that closed the year below it', () => {
     const components = [
       failing(10_500, 9_500, 33_000), // 2: the 3º trimestre reached the minimum
       failing(13_500, 7_500, 18_500), // 3
@@ -235,7 +295,7 @@ describe('reprovado pelo regimento', () => {
     const outcome = resolveSimplifiedComponentRecoveryV1({
       terms: [completeTerm(1, 10_000), completeTerm(2, 20_000), completeTerm(3, 20_000)],
       recovery: { 1: 25_000, 2: null, 3: null },
-      minimumApprovalMilli: 60_000,
+      points: POINTS_V1,
       regiment: true,
     });
     // No "R/R" is made up: the grade typed stays, and a blank stays blank.
@@ -251,7 +311,7 @@ describe('reprovado pelo regimento', () => {
     const outcome = resolveSimplifiedComponentRecoveryV1({
       terms: [completeTerm(1, 0), completeTerm(2, 0), completeTerm(3, 0)],
       recovery: { 1: null, 2: 'RR', 3: null },
-      minimumApprovalMilli: 60_000,
+      points: POINTS_V1,
       special: true,
     });
     expect(outcome.recoveryRequired).toBe(false);
@@ -267,7 +327,7 @@ describe('reprovado pelo regimento', () => {
     const typed = resolveSimplifiedComponentRecoveryV1({
       terms: [completeTerm(1, 10_000), completeTerm(2, 20_000), completeTerm(3, 20_000)],
       recovery: { 1: 'RR', 2: null, 3: 'RR' },
-      minimumApprovalMilli: 60_000,
+      points: POINTS_V1,
     });
     expect(typed.recoveryTerms[1].source).toBe('RR');
     expect(typed.recoveryTerms[1].replacementMilli).toBeNull();
@@ -276,7 +336,7 @@ describe('reprovado pelo regimento', () => {
     const approved = resolveSimplifiedComponentRecoveryV1({
       terms: [completeTerm(1, 25_000), completeTerm(2, 25_000), completeTerm(3, 30_000)],
       recovery: { 1: 'RR', 2: null, 3: null },
-      minimumApprovalMilli: 60_000,
+      points: POINTS_V1,
     });
     expect(approved.classification).toBe('approved-direct');
   });
@@ -291,7 +351,7 @@ describe('reprovado pelo regimento', () => {
       resolveSimplifiedComponentRecoveryV1({
         terms,
         recovery: { 1: first, 2: null, 3: 25_000 },
-        minimumApprovalMilli: 60_000,
+        points: POINTS_V1,
         missingRecovery: 'NC',
       });
     // The Centro reads "R/R" typed; the Portal, which never receives it, reads the same blank.
@@ -302,7 +362,7 @@ describe('reprovado pelo regimento', () => {
     const failed = resolveSimplifiedComponentRecoveryV1({
       terms,
       recovery: { 1: 'RR', 2: null, 3: 25_000 },
-      minimumApprovalMilli: 60_000,
+      points: POINTS_V1,
       missingRecovery: 'NC',
       regiment: true,
     });

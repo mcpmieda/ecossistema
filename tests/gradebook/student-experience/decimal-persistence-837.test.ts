@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { PGlite } from '@electric-sql/pglite';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import {
+  EARLIER_YEAR_SQL_V1,
   installResetSchemaFixtureV1,
   installReconciliationSchemaFixtureV1,
 } from '../../student-portal/year-reset/schema-fixture';
@@ -20,6 +21,7 @@ import {
 import { createGradebookCanonicalImportRequestV9 } from '../../../src/features/gradebook/import/canonical-import-v9';
 import type { GradebookImportTermV9 } from '../../../shared/gradebook-contracts/imports/import-persistence-transport-v9';
 import { decimalGradeBatch837 } from '../import/decimal-grades-837-fixture';
+import { POINTS_V1 } from '../../support/year-points-v1';
 
 let pg: PGlite, database: GradebookPostgresDatabaseV1;
 const migration = (path: string) => readFileSync('migrations/' + path, 'utf8');
@@ -42,6 +44,7 @@ beforeAll(async () => {
     await pg.exec(migration('gradebook-simplified/' + file));
   await installResetSchemaFixtureV1(pg);
   await installReconciliationSchemaFixtureV1(pg);
+  await pg.exec(EARLIER_YEAR_SQL_V1);
   for (const file of [
     '0008_atomic_publication_v2.sql',
     '0009_publication_cutover_guard_v2.sql',
@@ -185,7 +188,12 @@ it('reimports actual decimal evidence, preserves history/idempotence and exposes
   const academic = reader.projectPreparedSourceV2(
     { academicYear: 2026, studentId: pair.studentId },
     version,
-    { ...source.payload_json, data_version: version, account_id: accountId },
+    {
+      ...source.payload_json,
+      year_points: POINTS_V1,
+      data_version: version,
+      account_id: accountId,
+    },
   );
   expect(academic).not.toBeNull();
   const self = academicToSelfV1(academic!.student, accountId);

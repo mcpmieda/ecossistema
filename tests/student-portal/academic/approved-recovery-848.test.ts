@@ -82,6 +82,7 @@ it.each(['score', 'nc', 'rr', 'recovery-pending'] as const)(
         kind: 'score',
         valueMilli: 14000,
         maximumMilli: term === 3 ? 40000 : 30000,
+        minimumMilli: term === 3 ? 24000 : 18000,
         meetsMinimum: false,
       })),
     );
@@ -89,6 +90,7 @@ it.each(['score', 'nc', 'rr', 'recovery-pending'] as const)(
     for (const term of [1, 2, 3] as const) {
       const current = resolveSimplifiedTermV1({
         term,
+        points: source.points,
         instruments: source.offers[0]!.instruments.filter((item) => item.term === term).map(
           (item) => ({
             slot: item.slot as SimplifiedInstrumentSlotV1,
@@ -154,6 +156,7 @@ it('keeps the selected older edition and published REC through scopedSelfV2 with
       kind: 'score',
       value: 14,
       maximum: term === 3 ? 40 : 30,
+      minimum: term === 3 ? 24 : 18,
       meetsMinimum: false,
     })),
   );

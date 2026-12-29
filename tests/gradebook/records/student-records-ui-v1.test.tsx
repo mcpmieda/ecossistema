@@ -23,6 +23,7 @@ import {
   type GradebookYearContextValue,
 } from '../../../src/platform/gradebook-year-context';
 import type { StudentRecordsResponseV1 } from '../../../shared/gradebook-contracts/records/student-records-v1';
+import { POINTS_V1 } from '../../support/year-points-v1';
 
 const grade = (valueMilli: number | null, level: 'at-or-above' | 'below' | 'not-classified') => ({
   valueMilli,
@@ -103,7 +104,7 @@ const RECORDS: ReadyV1 = {
 const CLASSES = {
   transportVersion: 2,
   state: 'ready',
-  context: { year: 2026, minimumApprovalMilli: 60000, maxCouncilComponents: 2 },
+  context: { ...POINTS_V1, year: 2026, maxCouncilComponents: 2 },
   readAt: '2026-12-06T12:00:00.000Z',
   authority: 'calculated-preview',
   operation: 'classes',

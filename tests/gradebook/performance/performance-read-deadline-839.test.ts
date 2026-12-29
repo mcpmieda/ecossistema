@@ -7,6 +7,7 @@ import {
 import { requestPerformanceAnalyticsV6 } from '../../../src/features/gradebook/performance/performance-analytics-client-v6';
 import { requestPerformanceDashboardV5 } from '../../../src/features/gradebook/performance/performance-dashboard-client-v5';
 import { requestRelationalPerformanceV2 } from '../../../src/features/gradebook/performance/relational-performance-client-v2';
+import { POINTS_V1 } from '../../support/year-points-v1';
 
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => {
@@ -137,7 +138,7 @@ it('keeps one transport policy for the three performance reads', async () => {
   const ready = {
     transportVersion: 2,
     state: 'ready',
-    context: { year: 2026, minimumApprovalMilli: 60000, maxCouncilComponents: 2 },
+    context: { ...POINTS_V1, year: 2026, maxCouncilComponents: 2 },
     readAt: '2026-05-01T12:00:00.000Z',
     authority: 'calculated-preview',
     operation: 'classes',

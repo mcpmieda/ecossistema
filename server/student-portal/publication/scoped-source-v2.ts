@@ -58,6 +58,10 @@ const SCOPED_SELECTION_V2 = `SELECT p.period,p.mask,r.version AS decision_versio
     WHERE academic_year=h.academic_year AND student_id=t.student_id AND generation=h.generation AND revision<=h.revision
     ORDER BY revision DESC LIMIT 1) latest ON true`;
 
+/** SQL: the school year of the editions. Its points (`year_points`) go beside each one, for those that do
+ * not carry their own (academic-reader-v1). */
+const YEAR_V2 = 'JOIN student_portal.academic_year_policy_v1 y ON y.academic_year=h.academic_year';
+
 /** The student whose prepared editions are read: the account's, in one school year. */
 export type SourceTargetV2 = {
   readonly academicYear: number;
@@ -72,7 +76,8 @@ export async function readScopedSourcesV2(
 ) {
   return tx.unsafe(
     `WITH target AS (SELECT $1::uuid AS account_id,$2::integer AS student_id,$3::integer AS class_id)
-    SELECT selected.* FROM target t CROSS JOIN student_portal.publication_source_head_v2 h
+    SELECT selected.*,y.points AS year_points
+    FROM target t CROSS JOIN student_portal.publication_source_head_v2 h ${YEAR_V2}
     CROSS JOIN LATERAL (${SCOPED_SELECTION_V2}) selected WHERE h.academic_year=$4`,
     [accountId, studentId, classId, academicYear],
   );
@@ -84,9 +89,9 @@ export async function readLatestSourceBatchV2(
   studentIds: readonly number[],
 ) {
   return tx.unsafe(
-    `SELECT s.student_id,s.payload_json,s.class_id,h.generation||':'||s.revision::text AS revision
+    `SELECT s.student_id,s.payload_json,s.class_id,h.generation||':'||s.revision::text AS revision,y.points AS year_points
     FROM (SELECT value::integer AS student_id FROM jsonb_array_elements_text($1::text::jsonb)) t
-    CROSS JOIN student_portal.publication_source_head_v2 h
+    CROSS JOIN student_portal.publication_source_head_v2 h ${YEAR_V2}
     CROSS JOIN LATERAL (SELECT student_id,payload_json,class_id,revision FROM student_portal.publication_source_v2
       WHERE academic_year=h.academic_year AND student_id=t.student_id AND generation=h.generation AND revision<=h.revision
       ORDER BY revision DESC LIMIT 1) s`,
@@ -96,14 +101,14 @@ export async function readLatestSourceBatchV2(
 
 /**
  * A11: the part of a stored edition that the 1º/2º trimestre shows (its instruments and official
- * total, the subject list, the approval minimum and the assessment names). An edition holds the whole
+ * total, the subject list, the year's points and the assessment names). An edition holds the whole
  * report card, so a mark of another period writes a new edition without changing these. The 3º
  * trimestre and the recoveries also carry the annual situation and result (A2), so they keep the
  * whole edition: NULL here means "compare by revision".
  */
 export function periodMarksSqlV2(payload: string, mask: string) {
   return `CASE WHEN ${mask} IN(1,2) THEN jsonb_build_object(
-    'minimum',${payload}->'minimum_approval','names',${payload}->'assessment_names',
+    'minimum',${payload}->'minimum_approval','points',${payload}->'points','names',${payload}->'assessment_names',
     'offers',COALESCE((SELECT jsonb_agg(jsonb_build_object('offerId',o->'offerId','subjectId',o->'subjectId',
       'label',o->'label','total',o->'closure'->('am'||${mask}::text),
       'instruments',COALESCE((SELECT jsonb_agg(i ORDER BY n) FROM jsonb_array_elements(o->'instruments') WITH ORDINALITY x(i,n)
@@ -203,6 +208,7 @@ export async function readLatestSourceV2(tx: StudentPortalPostgresQueryV1, stude
   return row
     ? {
         payload_json: row.payload_json,
+        year_points: row.year_points,
         class_id: Number(row.class_id),
         revision: String(row.revision),
       }

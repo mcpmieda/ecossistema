@@ -48,7 +48,7 @@ ALTER TABLE gradebook.ano_letivo
   ALTER COLUMN trimestre_qualitativo SET NOT NULL,
   ALTER COLUMN trimestre_avaliacao1 SET NOT NULL,
   ADD CONSTRAINT ano_letivo_pontos_ck CHECK (
-    total_anual BETWEEN 10000 AND 1000000 AND minimo_aprovacao <= total_anual
+    total_anual BETWEEN 10000 AND 1000000 AND minimo_aprovacao BETWEEN 1 AND total_anual
     AND array_length(trimestre_total, 1) = 3 AND array_position(trimestre_total, NULL) IS NULL
     AND array_length(trimestre_qualitativo, 1) = 3 AND array_position(trimestre_qualitativo, NULL) IS NULL
     AND array_length(trimestre_avaliacao1, 1) = 3 AND array_position(trimestre_avaliacao1, NULL) IS NULL

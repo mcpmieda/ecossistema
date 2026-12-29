@@ -10,6 +10,7 @@ import {
 import { createRelationalPerformanceV2 } from '../../../server/gradebook/application/read-models/performance/relational-performance-v2';
 import { createPerformanceDashboardV5 } from '../../../server/gradebook/application/read-models/performance/performance-dashboard-v5';
 import { performanceResponseSchemaV2 } from '../../../shared/gradebook-contracts/performance/relational-performance-v2';
+import { YEAR_POINTS_COLUMNS_SQL_V1 } from '../../support/school-database-v1';
 
 let pg: PGlite;
 let database: GradebookPostgresDatabaseV1;
@@ -26,6 +27,7 @@ const detail = {
 beforeAll(async () => {
   pg = new PGlite();
   await pg.exec(readFileSync('migrations/gradebook-simplified/0001_current_schema.sql', 'utf8'));
+  await pg.exec(YEAR_POINTS_COLUMNS_SQL_V1);
   await pg.exec(readFileSync('tests/gradebook/fixtures/student-presentation-relation.sql', 'utf8'));
   // Local synthetic schema mirrors the nullable granular facts; no production SQL.
   await pg.exec(`

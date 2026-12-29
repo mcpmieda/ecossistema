@@ -9,6 +9,7 @@ import {
   type AnalysisReadingV3,
 } from '../../../../../shared/gradebook-contracts/performance/performance-analysis-v3';
 
+import type { YearMinimumV1 } from '../../../../../shared/gradebook-contracts/settings/year-points-v1';
 import { simplifiedQualitativeRecordedMaximumV1 } from '../../../../../src/gradebook-domain/calculations/simplified/resolve-simplified-academic-engine-v1';
 import { meetsAnnualMinimumMilliV1 } from '../../../../../src/gradebook-domain/calculations/simplified/resolve-student-mark-presentation-v1';
 import {
@@ -96,7 +97,7 @@ function reading(
   raw: RawReading,
   key: string,
   eligible: boolean,
-  minimum: number,
+  year: YearMinimumV1,
 ): AnalysisReadingV3 {
   // BN-DEC-042: complete and partial readings are both classified, in every lens.
   const classificationReady = performanceResultCountsV2(raw.state);
@@ -115,7 +116,7 @@ function reading(
     bucket = 'incomplete';
   } else if (percent === null) {
     bucket = 'unscaled';
-  } else if (meetsAnnualMinimumMilliV1(raw.valueMilli!, raw.maximumMilli!, minimum)) {
+  } else if (meetsAnnualMinimumMilliV1(raw.valueMilli!, raw.maximumMilli!, year)) {
     bucket = 'above';
   } else {
     bucket = 'below';
@@ -197,7 +198,7 @@ export function buildPerformanceAnalysisV3(
           column.key,
           row.student.indicatorEligible &&
             (matrix.mode === 'regular' || performanceRecoveryCellIsRelevantV2(cell)),
-          matrix.context.minimumApprovalMilli,
+          matrix.context,
         );
       }),
     };

@@ -6,6 +6,7 @@ import {
   installSchoolSchemaV1,
   schoolMigrationsV1,
 } from '../../support/school-database-v1';
+import { POINTS_V1 } from '../../support/year-points-v1';
 
 // The publication the Portal shows, built before the Portal by school year and then after it (0055)
 // on the same synthetic school: two classes, marks, blanks and closings.
@@ -256,6 +257,10 @@ it('prepares and prunes each school year on its own, one year at a time', async 
       year,
     );
   expect((await latest(751027))?.bindings).toMatchObject([{ academicYear: 2027, classId: 751027 }]);
+  // The points of a year go with its editions when the grades are typed in the site; 2026 has them
+  // in workbooks.
+  expect(await latest(751027)).toMatchObject({ points: POINTS_V1 });
+  expect(await latest(751001)).not.toHaveProperty('points');
   const [before, next] = [await editions(751001), await editions(751027)];
   expect(await prune()).toBeGreaterThan(0);
   expect(await editions(751001)).toBeLessThan(before);
