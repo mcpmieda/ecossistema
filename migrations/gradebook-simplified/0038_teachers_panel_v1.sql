@@ -22,7 +22,7 @@
 --   class, as every year starts; or each teacher, in each class's subject, always within what the two are
 --   worth together.
 -- - `prazo_lancamento`: the last day the grades of a trimester are typed; `prazo_liberado`: a class's
---   subject open again after it.
+--   subject open again after it. `trimestre` 4 is the final recovery, typed once the 3º trimestre closes.
 -- - The teacher makes the activities, each with a name, what it is worth and when it happens
 --   (`instrumento.inicio` and `fim`, the same day when it is a single one). `atividade_padrao`: the ones
 --   the school leaves ready, if it wants to, in the place they have in the trimester; the name and the
@@ -99,14 +99,14 @@ CREATE UNIQUE INDEX oferta_turma_disciplina_uidx ON gradebook.oferta (turma_id, 
 
 CREATE TABLE gradebook.prazo_lancamento (
   ano smallint NOT NULL REFERENCES gradebook.ano_letivo(ano) ON DELETE CASCADE,
-  trimestre smallint NOT NULL CHECK (trimestre BETWEEN 1 AND 3),
+  trimestre smallint NOT NULL CHECK (trimestre BETWEEN 1 AND 4),
   fecha_em date NOT NULL,
   PRIMARY KEY (ano, trimestre),
   CHECK (extract(year FROM fecha_em) BETWEEN ano AND ano + 1)
 );
 CREATE TABLE gradebook.prazo_liberado (
   oferta_id integer NOT NULL REFERENCES gradebook.oferta(id) ON DELETE CASCADE,
-  trimestre smallint NOT NULL CHECK (trimestre BETWEEN 1 AND 3),
+  trimestre smallint NOT NULL CHECK (trimestre BETWEEN 1 AND 4),
   ate date NOT NULL,
   por uuid NOT NULL,
   PRIMARY KEY (oferta_id, trimestre)

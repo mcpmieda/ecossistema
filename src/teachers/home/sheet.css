@@ -9,6 +9,9 @@
   gap: 14px;
   grid-template-columns: minmax(0, 1fr) 15.5rem;
 }
+.ts-alone {
+  grid-template-columns: minmax(0, 1fr);
+}
 .ts > .tr-side {
   min-height: 430px;
   align-self: stretch;

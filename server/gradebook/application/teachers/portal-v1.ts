@@ -4,6 +4,7 @@ import type {
   PartV1,
   PortalClassV1,
   PortalLessonV1,
+  PortalRecoveryV1,
   PortalStudentV1,
   PortalTermV1,
   TeachersPortalV1,
@@ -91,23 +92,27 @@ export type PortalYearV1 = {
   /** Otherwise each teacher says what the assessments are worth. */
   readonly assessmentsBySchool: boolean;
   readonly terms: readonly PortalTermV1[];
+  readonly recovery: PortalRecoveryV1;
 };
 /**
  * The trimesters of the year, and which one takes grades today: the first from the first school day
  * on, and each of the others from its own day in the school's calendar or, without one marked, from
- * the day after the one before it closed. One closed closes those before it.
+ * the day after the one before it closed. One closed closes those before it. The final recovery begins
+ * as the last one closes.
  */
 export async function portalYearV1(tx: TxV1, year: number): Promise<PortalYearV1> {
   const [row] = await tx.query<Row>(
     `SELECT ${YEAR_POINTS_SQL_V1}::text AS points,y.avaliacoes_da_escola::int AS by_school,y.nomes_avaliacoes::text AS names,
       to_char(${SCHOOL_TODAY_SQL_V1},'YYYY-MM-DD') AS today,(${schoolYearStartedSqlV1('$1')})::int AS started,
-      (SELECT json_agg(to_char(p.fecha_em,'YYYY-MM-DD') ORDER BY t) FROM generate_series(1,3) t
+      (SELECT json_agg(to_char(p.fecha_em,'YYYY-MM-DD') ORDER BY t) FROM generate_series(1,4) t
         LEFT JOIN gradebook.prazo_lancamento p ON p.ano=y.ano AND p.trimestre=t)::text AS closings
     FROM gradebook.ano_letivo y WHERE y.ano=$1`,
     [year],
   );
   const today = String(row!.today);
-  const closings = JSON.parse(String(row!.closings)) as (string | null)[];
+  const days = JSON.parse(String(row!.closings)) as (string | null)[];
+  const closings = days.slice(0, 3);
+  const recoveryClosesOn = days[3] ?? null;
   const isOver = (day: string | null) => day !== null && day < today;
   const ranges = await readTermRangesV2(tx, year);
   const terms: PortalTermV1[] = [];
@@ -127,12 +132,15 @@ export async function portalYearV1(tx: TxV1, year: number): Promise<PortalYearV1
       state,
     });
   }
+  let recovery: PortalRecoveryV1['state'] = 'ahead';
+  if (terms.at(-1)!.state === 'closed') recovery = isOver(recoveryClosesOn) ? 'closed' : 'open';
   return {
     today,
     names: assessmentNamesSchemaV1.parse(JSON.parse(String(row!.names))),
     points: yearPointsOfV1(row!.points),
     assessmentsBySchool: yesV1(row!.by_school),
     terms,
+    recovery: { closesOn: recoveryClosesOn, state: recovery },
   };
 }
 
@@ -280,6 +288,7 @@ export async function readTeachersPortalV1(
       points: about.points,
       assessmentsBySchool: about.assessmentsBySchool,
       terms: about.terms,
+      recovery: about.recovery,
       classes,
       lessons: await lessonsV1(tx, year, classes),
       bells:

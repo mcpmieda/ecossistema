@@ -151,7 +151,7 @@ body {
   padding-inline: 10px;
   font-size: 13px;
 }
-.th-bar .tp-choices--terms span span {
+.th-bar .tp-choices--terms span span:last-child {
   display: none;
 }
 
@@ -268,7 +268,7 @@ body {
   .th-finder {
     width: 240px;
   }
-  .th-bar .tp-choices--terms span span {
+  .th-bar .tp-choices--terms span span:last-child {
     display: inline;
   }
 }
@@ -291,6 +291,7 @@ body {
   .th-top .tp-choices--terms {
     display: grid;
     width: 100%;
+    grid-auto-flow: column;
     grid-template-columns: repeat(3, 1fr);
   }
   .th-top .tp-choices--terms .toggle-button {

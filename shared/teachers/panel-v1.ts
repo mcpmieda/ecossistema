@@ -23,6 +23,8 @@ export type SchoolClassV1 = {
   offers: readonly OfferV1[];
 };
 export type TermIdV1 = 1 | 2 | 3;
+/** A trimester or, after them, the final recovery (4). */
+export type PeriodIdV1 = TermIdV1 | 4;
 export type TermV1 = {
   id: TermIdV1;
   /** 'AAAA-MM-DD': the last day its grades are typed. */
@@ -35,8 +37,8 @@ export type TermV1 = {
   second: number;
 };
 export type MissingV1 = { classId: string; subject: string; term: TermIdV1; count: number };
-/** One class's subject open again after the term closed. */
-export type ReleaseV1 = { classId: string; subject: string; term: TermIdV1; until: string };
+/** One class's subject open again after the term, or the final recovery, closed. */
+export type ReleaseV1 = { classId: string; subject: string; term: PeriodIdV1; until: string };
 export type ResourceV1 = { id: string; name: string; kind: 'projetor' | 'sala'; active: boolean };
 export type BookingV1 = {
   id: string;
@@ -71,6 +73,8 @@ export type TeachersPanelV1 = {
   smecel: readonly SmecelTeacherV1[];
   classes: readonly SchoolClassV1[];
   terms: readonly TermV1[];
+  /** The last day the final recoveries are typed. They open once the 3º trimestre closes. */
+  recoveryClosesOn: string | null;
   /** Otherwise each teacher says what the two assessments are worth, within what they are together. */
   assessmentsBySchool: boolean;
   missing: readonly MissingV1[];
@@ -86,7 +90,7 @@ export type TeachersPanelChangeV1 =
   | { operation: 'link'; code: string; oid: string | null }
   | { operation: 'room'; classId: string; room: number | null }
   | { operation: 'source'; source: TeachersPanelV1['source'] }
-  | { operation: 'term'; term: TermIdV1; closesOn: string | null }
+  | { operation: 'term'; term: PeriodIdV1; closesOn: string | null }
   | ({ operation: 'release' } & ReleaseV1)
   | ({ operation: 'unrelease' } & Omit<ReleaseV1, 'until'>)
   | { operation: 'resource'; id: string; active: boolean }

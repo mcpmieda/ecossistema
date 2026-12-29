@@ -1,5 +1,6 @@
 import type {
   NoticeV1,
+  PeriodIdV1,
   ReleaseV1,
   ResourceV1,
   ShiftV1,
@@ -81,7 +82,7 @@ export async function releasesV1(tx: TxV1, year: number): Promise<ReleaseV1[]> {
   return rows.map((row) => ({
     classId: String(row.turma_id),
     subject: String(row.subject),
-    term: termOfV1(row.trimestre),
+    term: Number(row.trimestre) as PeriodIdV1,
     until: String(row.until),
   }));
 }

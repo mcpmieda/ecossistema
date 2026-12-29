@@ -129,8 +129,10 @@ async function readPanelV1(tx: TxV1, year: number): Promise<TeachersPanelV1> {
   const { offers, smecel } = await teachingV1(tx, year, fromPortal);
   const [settings] = await all(
     tx,
-    `SELECT portal_aberto::int AS open,${ASSISTANT_COLUMNS_V1},pedidos_por_dia,gasto_por_mes
+    `SELECT portal_aberto::int AS open,${ASSISTANT_COLUMNS_V1},pedidos_por_dia,gasto_por_mes,
+      (SELECT to_char(p.fecha_em,'YYYY-MM-DD') FROM gradebook.prazo_lancamento p WHERE p.ano=$1 AND p.trimestre=4) AS recovery
     FROM gradebook.painel_professores`,
+    [year],
   );
   const teachers = await all(
     tx,
@@ -199,6 +201,7 @@ async function readPanelV1(tx: TxV1, year: number): Promise<TeachersPanelV1> {
         second: (Number(row.total) - Number(row.activities) - Number(row.first)) / 1000,
       };
     }),
+    recoveryClosesOn: textOrNullV1(settings?.recovery ?? null),
     assessmentsBySchool: bySchool,
     missing: missing.map((row) => ({
       classId: String(row.turma_id),
@@ -235,7 +238,8 @@ async function changeSourceV1(tx: TxV1, year: number, portal: boolean): Promise<
   await recordResetWriteV1(tx, year, 'academic-policy', { changed: true });
 }
 
-/** The last day of a trimester: after the one before and before the one that follows. */
+/** The last day of a trimester or, after them, of the final recovery: after the one before and before the
+ * one that follows. */
 async function changeTermV1(
   tx: TxV1,
   year: number,

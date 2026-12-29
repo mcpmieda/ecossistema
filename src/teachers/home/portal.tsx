@@ -65,6 +65,7 @@ import { Finder } from './finder';
 import { useClearOfKeyboard } from './keyboard';
 import { ClassPanel, StudentPanel, type SetMark } from './panels';
 import { planOf, ROOM_VIEW } from './plans';
+import { Recoveries } from './recoveries';
 import { Saving } from './saving';
 import type { Flying } from './school-map';
 import { SCHOOL_ROOMS } from './school-rooms';
@@ -104,11 +105,21 @@ const TERM_OPTIONS = SCHOOL.terms.map(({ id, name }) => ({
   name,
   node: (
     <span>
-      {name.slice(0, 6)}
-      <span>{name.slice(6)}</span>
+      {id}º<span> tri</span>
+      <span>mestre</span>
     </span>
   ),
 }));
+/** Beside the trimesters, in the grades page. */
+const RECOVERY = {
+  id: 'recuperacao',
+  name: 'Recuperação final',
+  node: (
+    <span>
+      Recup<span>eração</span>
+    </span>
+  ),
+};
 const SUBJECT_OPTIONS = SUBJECT_IDS.map((id) => ({
   id,
   name: subjectName(id),
@@ -525,6 +536,9 @@ export function HomePortal({
     () => (nextLesson(now)?.lesson.group ?? SCHOOL.classes[0]!).id,
   );
   const [term, setTerm] = useState(termNow);
+  /** The grades page is on the final recoveries, once they opened. */
+  const [recovers, setRecovers] = useState(SCHOOL.recovery.state === 'open');
+  const recovering = recovers && tab === 'notas' && SCHOOL.recovery.state !== 'ahead';
   const termOf = useMemo(() => {
     const terms = new Map(SCHOOL.classes.map(({ id }) => [id, classTerm(term, parts[id]!)]));
     return (id: string) => terms.get(id)!;
@@ -727,10 +741,15 @@ export function HomePortal({
     <Choices
       label="Trimestre"
       className="tp-choices--terms"
-      value={String(term.id)}
-      options={TERM_OPTIONS}
+      value={recovering ? RECOVERY.id : String(term.id)}
+      options={
+        tab === 'notas' && SCHOOL.recovery.state !== 'ahead'
+          ? [...TERM_OPTIONS, RECOVERY]
+          : TERM_OPTIONS
+      }
       onChange={(next) => {
-        setTerm(SCHOOL.terms.find(({ id }) => String(id) === next)!);
+        setRecovers(next === RECOVERY.id);
+        setTerm(SCHOOL.terms.find(({ id }) => String(id) === next) ?? SCHOOL.terms.at(-1)!);
         pickLens('todos');
       }}
     />
@@ -809,6 +828,12 @@ export function HomePortal({
           ) : null
         }
       />
+    );
+  else if (recovering)
+    page = (
+      <div className="ts ts-alone">
+        <Recoveries key={group.id} group={group} phone={phone} onTell={tell} />
+      </div>
     );
   else if (tab === 'notas')
     page = (

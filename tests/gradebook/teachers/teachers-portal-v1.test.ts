@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { PGlite } from '@electric-sql/pglite';
 import { changeTeachersPortalV1 } from '../../../server/gradebook/application/teachers/portal-changes-v1';
+import { readRecoveriesV1 } from '../../../server/gradebook/application/teachers/recoveries-v1';
+import { teachesAllV1 } from '../../../server/gradebook/application/teachers/own-students-v1';
 import { readMarkHistoryV1 } from '../../../server/gradebook/application/teachers/mark-history-v1';
 import { teachersPortalChangeSchemaV1 } from '../../../server/gradebook/application/teachers/portal-request-v1';
 import {
@@ -20,6 +22,7 @@ import { lockResetWriterV1 } from '../../../server/student-portal/integration/ye
 import type {
   ActivityV1,
   MarkV1,
+  RecoveryMarkV1,
   TeachersPortalChangeV1,
 } from '../../../shared/teachers/portal-v1';
 import {
@@ -386,6 +389,154 @@ describe('several classes at once', () => {
       [10, 3.5, 13.5],
     ]);
   });
+});
+
+describe('the final recoveries', () => {
+  const recoveries = async (person = teacher(HELENA)) =>
+    readRecoveriesV1(database(), person, (await portuguese()).id);
+  const recover = async (
+    term: 1 | 2 | 3,
+    from: RecoveryMarkV1,
+    to: RecoveryMarkV1,
+    person = teacher(HELENA),
+  ) => {
+    const { id } = await portuguese();
+    return change(
+      { operation: 'recoveries', id, marks: [{ student: ANA, term, from, to }] },
+      person,
+    );
+  };
+  /** Ana ends with 18 of 30, 10 of 30 and 20 of 40; Bia, with 60 of the 100. */
+  const grade = async () => {
+    const { id } = await portuguese();
+    await school.exec(`INSERT INTO gradebook.instrumento(oferta_id,trimestre,slot,maximo,descricao)
+        VALUES (${id},1,11,16500,'CADERNO'),(${id},2,11,16500,'CADERNO'),(${id},3,11,22000,'CADERNO');
+      INSERT INTO gradebook.nota(instrumento_id,aluno_id,valor)
+        SELECT i.id,x.student,x.value FROM gradebook.instrumento i JOIN (VALUES
+          (${ANA},1,1,8500),(${ANA},1,2,5000),(${ANA},1,11,4500),(${ANA},2,1,5000),(${ANA},2,2,5000),
+          (${ANA},3,1,13000),(${ANA},3,2,5000),(${ANA},3,11,2000),(${BIA},1,1,8500),(${BIA},1,2,5000),
+          (${BIA},1,11,16500),(${BIA},2,1,8500),(${BIA},2,2,5000),(${BIA},2,11,16500)) x(student,term,slot,value)
+          ON i.trimestre=x.term AND i.slot=x.slot WHERE i.oferta_id=${id}`);
+  };
+  const ana = {
+    id: ANA,
+    number: 1,
+    name: 'ESTUDANTE INVENTADO 1',
+    terms: [{ grade: 18 }, { grade: 10, recovery: null }, { grade: 20, recovery: null }],
+    total: 48,
+    after: null,
+    result: 'to-come',
+  };
+
+  it('opens as the 3º trimestre closes, for who the Centro sends to it, only below the minimum', async () => {
+    await grade();
+    expect(await recoveries()).toEqual([]);
+    expect(await recover(2, null, 20)).toEqual({ state: 'refused', reason: 'not-started' });
+    await closeTerm(3, schoolDayV1(-1));
+    expect((await read()).recovery).toEqual({ closesOn: null, state: 'open' });
+    expect(await recoveries()).toEqual([ana]);
+    expect(await recover(1, null, 20)).toEqual({ state: 'refused', reason: 'no-recovery' });
+    expect(await recover(2, null, 30.5)).toEqual({ state: 'refused', reason: 'over-maximum' });
+    await expect(
+      readRecoveriesV1(database(), teacher(MARCOS), (await portuguese()).id),
+    ).rejects.toThrow('not-yours');
+  });
+
+  it('takes the place of the trimester and says how the year ends, there and in the Centro', async () => {
+    await grade();
+    await closeTerm(3, schoolDayV1(-1));
+    expect(await recover(2, null, 30)).toMatchObject({
+      state: 'saved',
+      recoveries: { students: [{ result: 'to-come', after: null }], conflicts: [] },
+    });
+    // 18 + 30 + 12.
+    expect(await recover(3, null, 12)).toMatchObject({
+      recoveries: { students: [{ result: 'passed', after: 60, total: 48 }] },
+    });
+    const centro = async () => {
+      const answer = await readRelationalPerformanceV2(database(), {
+        ...{ transportVersion: 2, operation: 'cell-detail', year: YEAR, classId: YEAR },
+        ...{ studentId: Number(ANA), offerId: Number((await portuguese()).id) },
+        ...{ period: 'annual', mode: 'recovery', wholeYear: true },
+      });
+      return 'recoveryTotal' in answer ? answer.recoveryTotal : answer;
+    };
+    expect(await centro()).toMatchObject({ valueMilli: 60_000, level: 'at-or-above' });
+    // Asked again it changes nothing; missed, it fails the year; and it may be taken back.
+    expect(await recover(3, null, 12)).toMatchObject({ recoveries: { conflicts: [] } });
+    expect(await recover(3, 12, 'NC')).toMatchObject({
+      recoveries: { students: [{ result: 'missed', after: null }] },
+    });
+    expect(await centro()).toMatchObject({ state: 'no-show' });
+    expect(await recover(3, 'NC', null)).toMatchObject({
+      recoveries: { students: [{ result: 'to-come' }] },
+    });
+    const { rows } = await school.query(
+      'SELECT trimestre,slot,antes,depois FROM gradebook.nota_mudanca ORDER BY id',
+    );
+    expect(rows).toEqual([
+      { trimestre: 2, slot: 0, antes: null, depois: '30000' },
+      { trimestre: 3, slot: 0, antes: null, depois: '12000' },
+      { trimestre: 3, slot: 0, antes: '12000', depois: 'NC' },
+      { trimestre: 3, slot: 0, antes: 'NC', depois: null },
+    ]);
+  });
+
+  it('never writes over what somebody else typed, and stops on its own day', async () => {
+    await grade();
+    await closeTerm(3, schoolDayV1(-1));
+    await recover(2, null, 25, { ...OFFICE, as: HELENA.id });
+    expect(await recover(2, null, 30)).toMatchObject({
+      recoveries: {
+        conflicts: [{ part: '2', student: ANA, now: 25, by: { as: 'office' } }],
+        students: [{ terms: [{ grade: 18 }, { recovery: 25 }, { recovery: null }] }],
+      },
+    });
+    await closeTerm(4, schoolDayV1(-1));
+    expect((await read()).recovery.state).toBe('closed');
+    expect(await recover(2, 25, 30)).toEqual({ state: 'refused', reason: 'closed' });
+    const { id } = await portuguese();
+    await school.exec(
+      `INSERT INTO gradebook.prazo_liberado SELECT ${id},4,'${schoolDayV1(0)}',gen_random_uuid()`,
+    );
+    expect(await recover(2, 25, 30)).toMatchObject({ state: 'saved' });
+  });
+
+  it('is not of who the regimento failed', async () => {
+    await grade();
+    await school.exec('UPDATE gradebook.ano_letivo SET max_recuperacoes_regimento=5');
+    // The regimento counts once every subject has a grade of the 3º: her other one has none above it.
+    const [other] = (await read(teacher(MARCOS))).classes;
+    await school.exec(`INSERT INTO gradebook.nota(instrumento_id,aluno_id,valor)
+      SELECT id,${ANA},1000 FROM gradebook.instrumento WHERE oferta_id=${other!.id} AND trimestre=3 AND slot=1`);
+    await closeTerm(3, schoolDayV1(-1));
+    expect(await recoveries()).toEqual([
+      { ...ana, terms: [{ grade: 18 }, { grade: 10 }, { grade: 20 }], result: 'regiment' },
+    ]);
+    expect(await recover(2, null, 20)).toEqual({ state: 'refused', reason: 'no-recovery' });
+  });
+});
+
+it('shows a teacher only the photos of the students of their own classes', async () => {
+  const subject = (year: number, student: string) => ({
+    source: 'gradebook' as const,
+    academicYear: year,
+    studentIds: [Number(student)],
+  });
+  const sees = (person: PortalPersonV1, ...subjects: ReturnType<typeof subject>[]) =>
+    teachesAllV1(database(), person, subjects);
+  await seedStudentV1(school, 4, { [YEAR]: null });
+  await openSecondClass('102', 'MARCOS TAVARES');
+  await school.exec(
+    `UPDATE gradebook.vinculo SET turma_id=${SECOND_CLASS} WHERE aluno_id=${YEAR}0004`,
+  );
+  expect(await sees(teacher(HELENA), subject(YEAR, ANA), subject(YEAR, BIA))).toBe(true);
+  // One of another class, of another year, or by an account of the Portal do Aluno: none.
+  expect(await sees(teacher(HELENA), subject(YEAR, ANA), subject(YEAR, `${YEAR}0004`))).toBe(false);
+  expect(await sees(teacher(MARCOS), subject(YEAR, `${YEAR}0004`))).toBe(true);
+  expect(await sees(teacher(HELENA), subject(YEAR - 1, ANA))).toBe(false);
+  await school.exec('UPDATE gradebook.painel_professores SET portal_aberto=false');
+  await expect(sees(teacher(HELENA), subject(YEAR, ANA))).rejects.toThrow(TeachersPortalClosedV1);
 });
 
 describe('the class and the school', () => {

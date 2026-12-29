@@ -545,7 +545,7 @@ type PerformanceReadOptionsV2 = PerformanceOptionsV2 & {
  * had. In one typed in the teachers' portal, where each grade comes as it is given, a trimester closes
  * the day after the last one its grades are typed, and those before it with it. */
 const CLOSED_TERMS_SQL_V2 = `CASE WHEN y.notas_no_site THEN COALESCE((SELECT max(p.trimestre)
-    FROM gradebook.prazo_lancamento p WHERE p.ano=y.ano AND p.fecha_em<${SCHOOL_TODAY_SQL_V1}),0) ELSE 3 END`;
+    FROM gradebook.prazo_lancamento p WHERE p.ano=y.ano AND p.trimestre<4 AND p.fecha_em<${SCHOOL_TODAY_SQL_V1}),0) ELSE 3 END`;
 
 /** The year as every reading of it starts: its rules, and the moment of the snapshot. */
 async function readYearContextV2(db: GradebookPostgresReadPortV1, yearId: number) {

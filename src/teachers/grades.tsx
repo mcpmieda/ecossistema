@@ -16,9 +16,9 @@ import { Choices, Face } from './ui';
 
 type SetOne = (student: string, value: Mark) => void;
 
-function written(mark: Mark): string {
+function written(mark: Mark, absent = 'Não fez'): string {
   if (mark === null) return '';
-  return mark === 'NF' ? 'Não fez' : pointsText(mark);
+  return mark === 'NF' ? absent : pointsText(mark);
 }
 const STEPS: Record<string, number> = { ArrowUp: -1, ArrowDown: 1, Enter: 1 };
 const stateOf = (mark: Mark) => {
@@ -45,12 +45,15 @@ const read = (text: string, max: number): Mark | undefined => {
 export function MarkField({
   student,
   mark,
+  absent,
   max: worth,
   locked = false,
   onMark,
 }: Readonly<{
-  student: Student;
+  student: Pick<Student, 'id' | 'name'>;
   mark: Mark;
+  /** What it says of who did not do it, as short as a grade; "Não fez" without it. */
+  absent?: string;
   /** Null for an activity the school left ready without saying what it is worth. */
   max: number | null;
   /** The trimester does not take grades now. */
@@ -80,9 +83,9 @@ export function MarkField({
         autoComplete="off"
         aria-label={`Nota de ${student.name}`}
         aria-invalid={invalid}
-        data-state={stateOf(mark)}
+        data-state={mark === 'NF' && absent ? 'typed' : stateOf(mark)}
         title={worth === null ? 'Diga antes quanto a atividade vale' : undefined}
-        value={draft ?? written(mark)}
+        value={draft ?? written(mark, absent)}
         onFocus={(event) => {
           const input = event.currentTarget;
           if (typeof mark === 'number' && draft === null && !input.readOnly)

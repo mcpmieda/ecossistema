@@ -1,12 +1,7 @@
 import { useState } from 'react';
 import { Button } from '@heroui/react';
 import { CalendarClock, ClipboardPen, LockKeyholeOpen, PencilLine } from 'lucide-react';
-import {
-  type MissingV1,
-  type ReleaseV1,
-  type TermIdV1,
-  type TermV1,
-} from '../../../shared/teachers/panel-v1';
+import type { MissingV1, PeriodIdV1, ReleaseV1 } from '../../../shared/teachers/panel-v1';
 import {
   DeskCardV1,
   DeskChoiceV1,
@@ -22,52 +17,58 @@ import { MarkHistory } from './history';
 import { byCode, shortDay, usePanel } from './panel-data';
 import { Line, Pick, written } from './parts';
 
-const TERMS: readonly { id: `${TermIdV1}`; name: string }[] = [
+const PERIODS: readonly { id: `${PeriodIdV1}`; name: string }[] = [
   { id: '1', name: '1º trimestre' },
   { id: '2', name: '2º trimestre' },
   { id: '3', name: '3º trimestre' },
+  { id: '4', name: 'Recuperação final' },
 ];
+const nameOf = (period: PeriodIdV1) => PERIODS[period - 1]!.name;
 const today = () => new Date().toLocaleDateString('sv-SE');
 
-function TermLine({ term }: Readonly<{ term: TermV1 }>) {
+/** Until when the grades of a trimester, or the final recoveries, are typed, and what they are worth. */
+function PeriodLine({
+  period,
+  points,
+}: Readonly<{ period: PeriodIdV1; points: readonly (number | null)[] }>) {
   const { panel, busy, change } = usePanel();
-  const [day, setDay] = useState(term.closesOn ?? '');
-  // After the trimester before and before the next, in the school year.
+  const closings = [...panel.terms.map(({ closesOn }) => closesOn), panel.recoveryClosesOn];
+  const saved = closings[period - 1] ?? '';
+  const [day, setDay] = useState(saved);
+  // After the one before and before the next, in the school year.
   const fits =
     day === '' ||
     (Math.abs(Number(day.slice(0, 4)) - panel.year - 0.5) < 1 &&
-      panel.terms.every(
-        ({ id, closesOn }) =>
-          closesOn === null || id === term.id || (id < term.id ? closesOn < day : closesOn > day),
+      closings.every(
+        (other, index) =>
+          other === null ||
+          index === period - 1 ||
+          (index < period - 1 ? other < day : other > day),
       ));
   return (
     <tr className="table__row desk-line">
       <th scope="row" className="table__cell">
-        {TERMS[term.id - 1]!.name}
+        {nameOf(period)}
       </th>
       <td className="table__cell">
         <DayFieldV1
           className="tpanel-day"
-          label={`Último dia do ${term.id}º trimestre`}
+          label={`Último dia: ${nameOf(period)}`}
           value={day}
           onChange={setDay}
         />
       </td>
-      {[
-        term.activities,
-        ...(panel.assessmentsBySchool ? [term.first, term.second] : [term.first + term.second]),
-        term.total,
-      ].map((points, index) => (
+      {points.map((worth, index) => (
         <td key={index} className="table__cell">
-          {written(points)}
+          {worth === null ? '–' : written(worth)}
         </td>
       ))}
       <td className="table__cell">
         <Button
           size="sm"
           variant="primary"
-          isDisabled={day === (term.closesOn ?? '') || !fits || busy}
-          onPress={() => void change({ operation: 'term', term: term.id, closesOn: day || null })}
+          isDisabled={day === saved || !fits || busy}
+          onPress={() => void change({ operation: 'term', term: period, closesOn: day || null })}
         >
           Salvar
         </Button>
@@ -81,7 +82,7 @@ function Releases() {
   const classes = [...panel.classes].sort(byCode);
   const [classId, setClassId] = useState<string | null>(null);
   const [subject, setSubject] = useState<string | null>(null);
-  const [term, setTerm] = useState<`${TermIdV1}` | null>(null);
+  const [term, setTerm] = useState<`${PeriodIdV1}` | null>(null);
   const [until, setUntil] = useState('');
   const codeOf = (item: ReleaseV1 | MissingV1) =>
     classes.find(({ id }) => id === item.classId)?.code ?? item.classId;
@@ -90,7 +91,7 @@ function Releases() {
       operation: 'release',
       classId: classId!,
       subject: subject!,
-      term: Number(term) as TermIdV1,
+      term: Number(term) as PeriodIdV1,
       until,
     });
     if (saved) setSubject(null);
@@ -116,7 +117,7 @@ function Releases() {
           isDisabled={!classId}
           onChange={setSubject}
         />
-        <Pick label="Trimestre" items={TERMS} value={term} empty="Escolher" onChange={setTerm} />
+        <Pick label="Trimestre" items={PERIODS} value={term} empty="Escolher" onChange={setTerm} />
         <DayFieldV1 className="tpanel-day" label="Até" value={until} onChange={setUntil} />
         <Button
           variant="primary"
@@ -138,7 +139,7 @@ function Releases() {
                 {codeOf({ ...item, until: last })} · {item.subject}
               </strong>
               <small>
-                {item.term}º trimestre, até {shortDay(last)}
+                {nameOf(item.term)}, até {shortDay(last)}
               </small>
             </Line>
           ))}
@@ -185,9 +186,22 @@ export function GradingSection() {
               'Ação',
             ]}
           >
-            {panel.terms.map((term) => (
-              <TermLine key={`${term.id} ${term.closesOn}`} term={term} />
+            {panel.terms.map(({ id, closesOn, activities, first, second, total }) => (
+              <PeriodLine
+                key={`${id} ${closesOn}`}
+                period={id}
+                points={
+                  panel.assessmentsBySchool
+                    ? [activities, first, second, total]
+                    : [activities, first + second, total]
+                }
+              />
             ))}
+            <PeriodLine
+              key={`4 ${panel.recoveryClosesOn}`}
+              period={4}
+              points={panel.assessmentsBySchool ? [null, null, null, null] : [null, null, null]}
+            />
           </DeskTableV1>
         </div>
       </DeskCardV1>

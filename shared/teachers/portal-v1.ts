@@ -90,6 +90,26 @@ export type PortalTermV1 = {
   closesOn: string | null;
   state: 'ahead' | 'open' | 'closed';
 };
+/** The final recovery of the year: it opens once the 3º trimestre closes. */
+export type PortalRecoveryV1 = Pick<PortalTermV1, 'closesOn' | 'state'>;
+/** A final recovery as typed: blank, missed ("N/C") or its grade, which takes the trimester's place. */
+export type RecoveryMarkV1 = number | 'NC' | null;
+/** A student whose year ended below the minimum in the subject, by the calculation of the Centro. */
+export type RecoveryStudentV1 = {
+  id: string;
+  number: number;
+  name: string;
+  /** The first to the third: the trimester's grade and, where it is below the minimum, its recovery. */
+  terms: readonly { grade: number; recovery?: RecoveryMarkV1 }[];
+  /** The year before the recoveries, and after them once none is still to come. */
+  total: number;
+  after: number | null;
+  /** `regiment`: failed by the school's rules, without taking them. */
+  result: 'to-come' | 'passed' | 'failed' | 'missed' | 'regiment';
+};
+/** Of one class of the teacher (`?recuperacao=<id>`). */
+export type ClassRecoveriesV1 = readonly RecoveryStudentV1[];
+
 export type PortalBookingV1 = BookingV1 & { teacher: string; code: string };
 export type ReminderV1 = { text: string; done: boolean };
 export type PortalLessonV1 = { weekday: number; shift: ShiftV1; lesson: number; id: string };
@@ -104,6 +124,7 @@ export type TeachersPortalV1 = {
    * class, within what the two are worth together. */
   assessmentsBySchool: boolean;
   terms: readonly PortalTermV1[];
+  recovery: PortalRecoveryV1;
   classes: readonly PortalClassV1[];
   lessons: readonly PortalLessonV1[];
   bells: SchoolBellsDaysV1 | null;
@@ -125,6 +146,12 @@ export type TeachersPortalV1 = {
 export type TeachersAbsencesV1 = Readonly<Record<string, Readonly<Record<string, number>>>>;
 
 export type MarkChangeV1 = { part: string; student: string; from: MarkV1; to: MarkV1 };
+export type RecoveryChangeV1 = {
+  student: string;
+  term: TermIdV1;
+  from: RecoveryMarkV1;
+  to: RecoveryMarkV1;
+};
 export type ActivityV1 = {
   term: TermIdV1;
   name: string;
@@ -142,6 +169,7 @@ export type TeachersPortalChangeV1 =
   | { operation: 'drop-activity'; id: string; part: string }
   /** What the 1st assessment is worth, in points; the 2nd is worth the rest of the two. */
   | ({ operation: 'assessments'; id: string; term: TermIdV1; first: number } & AlsoInV1)
+  | { operation: 'recoveries'; id: string; marks: readonly RecoveryChangeV1[] }
   /** No grade is left to type for a student who went to another class. */
   | { operation: 'settle'; id: string; student: string }
   | { operation: 'seats'; id: string; seats: readonly (string | null)[] }
@@ -149,10 +177,11 @@ export type TeachersPortalChangeV1 =
   | { operation: 'unbook'; booking: string }
   | { operation: 'reminders'; reminders: readonly ReminderV1[] };
 /** A grade that stayed as it was: somebody else changed it, and here is what it is now. */
-export type MarkConflictV1 = {
+export type MarkConflictV1<Now = MarkV1> = {
+  /** Its part or, for a final recovery, its trimester. */
   part: string;
   student: string;
-  now: MarkV1;
+  now: Now;
   /** Who changed it, as what (this same teacher somewhere else, another teacher of the subject or
    * the office in the teacher's place) and when (ISO); null when nobody is written down. */
   by: { name: string; as: 'self' | 'teacher' | 'office'; at: string } | null;
@@ -167,6 +196,7 @@ export type PortalRefusalV1 =
   | 'full'
   | 'has-grades'
   | 'by-school'
+  | 'no-recovery'
   | 'taken'
   | 'invalid';
 export type TeachersPortalAnswerV1 =
@@ -175,6 +205,11 @@ export type TeachersPortalAnswerV1 =
       conflicts?: readonly MarkConflictV1[];
       /** What has a grade now, by class, of those where it changed. */
       parts?: Readonly<Record<string, readonly PartV1[]>>;
+      /** Of the class, with how each year ends now, and the ones that stayed as they were. */
+      recoveries?: {
+        students: ClassRecoveriesV1;
+        conflicts: readonly MarkConflictV1<RecoveryMarkV1>[];
+      };
       /** The one just made. */
       booking?: string;
     }

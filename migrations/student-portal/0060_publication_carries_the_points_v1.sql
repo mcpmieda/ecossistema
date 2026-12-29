@@ -30,7 +30,7 @@ SELECT ano AS academic_year, minimo_aprovacao AS minimum_approval, max_component
       FROM generate_series(1,3) t)) AS points,
   notas_no_site AS grades_on_site,
   COALESCE((SELECT max(p.trimestre)::integer FROM gradebook.prazo_lancamento p WHERE p.ano=ano_letivo.ano
-    AND p.fecha_em<(now() AT TIME ZONE 'America/Bahia')::date),0) AS closed_terms
+    AND p.trimestre<4 AND p.fecha_em<(now() AT TIME ZONE 'America/Bahia')::date),0) AS closed_terms
 FROM gradebook.ano_letivo WHERE ano>=2026;
 CREATE VIEW student_portal.academic_brought_mark_v1 WITH (security_barrier=true) AS
 SELECT oferta_id AS offer_id, aluno_id AS student_id, trimestre AS term, slot, maximo AS maximum, valor AS value,

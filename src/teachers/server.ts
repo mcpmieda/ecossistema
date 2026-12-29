@@ -1,5 +1,6 @@
 import {
   TEACHERS_PORTAL_PATH_V1,
+  type ClassRecoveriesV1,
   type PortalRefusalV1,
   type TeachersAbsencesV1,
   type TeachersPortalAnswerV1,
@@ -30,6 +31,9 @@ export const readPortal = () => read<TeachersPortalV1>(address());
 /** The absences of the month; none when they could not be read, and the page goes on without them. */
 export const readAbsences = () =>
   read<TeachersAbsencesV1>(address({ faltas: '1' })).catch((): TeachersAbsencesV1 => ({}));
+/** The final recoveries of a class; null when they could not be read. */
+export const readRecoveries = (id: string) =>
+  read<ClassRecoveriesV1>(address({ recuperacao: id })).catch(() => null);
 
 /** Goes up as something is sent to the school and as it answers. */
 let moves = 0;
@@ -63,14 +67,15 @@ export const saveChange: SaveChange = async (change, { leaving = false } = {}) =
 
 /** Why the school did not take something, in plain words. */
 export const REFUSALS: Readonly<Record<PortalRefusalV1, string>> = {
-  closed: 'O trimestre já fechou. Para corrigir, fale com a secretaria.',
-  'not-started': 'O trimestre ainda não começou.',
+  closed: 'O prazo já fechou. Para corrigir, fale com a secretaria.',
+  'not-started': 'O prazo ainda não começou.',
   'not-yours': 'Esta turma mudou. Atualize a página.',
   'over-maximum': 'Já há nota maior que esse valor.',
   'over-balance': 'Passa dos pontos que ainda dá para distribuir.',
   full: 'Já são dez atividades neste trimestre.',
   'has-grades': 'A atividade já tem nota. Apague as notas antes de excluir.',
   'by-school': 'O valor das avaliações é a escola que define.',
+  'no-recovery': 'O aluno não tem mais essa recuperação. Atualize a página.',
   taken: 'Outro professor foi mais rápido.',
   invalid: 'Confira o nome, o valor e as datas.',
 };

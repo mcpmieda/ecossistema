@@ -1,6 +1,6 @@
 import type { YearPointsV1 } from '../../shared/gradebook-contracts/settings/year-points-v1';
 import type { BellShiftV1 } from '../../shared/student-portal-contracts/school-bells-v1';
-import type { NoticeV1, ResourceV1, TermIdV1 } from '../../shared/teachers/panel-v1';
+import type { NoticeV1, PeriodIdV1, ResourceV1, TermIdV1 } from '../../shared/teachers/panel-v1';
 import type {
   ElsewhereV1,
   MarkV1,
@@ -90,6 +90,8 @@ type School = {
   /** Otherwise the teacher says what each assessment is worth. */
   assessmentsBySchool: boolean;
   terms: Term[];
+  /** The final recovery, once the 3º trimestre closed. */
+  recovery: TeachersPortalV1['recovery'];
   classes: SchoolClass[];
   lessons: Lesson[];
   daysOff: ReadonlyMap<string, string | null>;
@@ -227,6 +229,7 @@ const frameOf = ({ today, points, terms, classes, ...rest }: TeachersPortalV1) =
     points,
     rest.assessmentsBySchool,
     terms,
+    rest.recovery,
     classes.map(({ id }) => id),
     rest.lessons,
     rest.releases,
@@ -249,6 +252,7 @@ export function openSchool(portal: TeachersPortalV1): void {
     points: portal.points,
     assessmentsBySchool: portal.assessmentsBySchool,
     terms: portal.terms.map((term) => termIn(term, portal.points)),
+    recovery: portal.recovery,
     classes,
     lessons: portal.lessons
       .flatMap(({ weekday, shift, lesson: slot, id }) => {
@@ -332,16 +336,20 @@ export const termNow = (): Term =>
   SCHOOL.terms.find(({ state }) => state === 'open') ??
   [...SCHOOL.terms].reverse().find(({ state }) => state === 'closed') ??
   SCHOOL.terms[0]!;
-/** Whether grades of the trimester are typed in the class today: the school may have it open again. */
-export const takesGrades = ({ state, id }: Term, { classId, subject }: SchoolClass) =>
-  state === 'open' ||
-  (state === 'closed' &&
-    SCHOOL.releases.some(
-      (release) =>
-        release.term === id &&
-        release.classId === classId &&
-        subjectOf(release.subject) === subject,
-    ));
+/** Whether the school has a trimester, or the final recovery (4), open again for the class. */
+const isReleased = (term: PeriodIdV1, { classId, subject }: SchoolClass) =>
+  SCHOOL.releases.some(
+    (release) =>
+      release.term === term &&
+      release.classId === classId &&
+      subjectOf(release.subject) === subject,
+  );
+/** Whether grades of the trimester are typed in the class today. */
+export const takesGrades = ({ state, id }: Term, group: SchoolClass) =>
+  state === 'open' || (state === 'closed' && isReleased(id, group));
+/** Whether the final recoveries of the class are typed today. */
+export const recoversIn = (group: SchoolClass) =>
+  SCHOOL.recovery.state === 'open' || (SCHOOL.recovery.state === 'closed' && isReleased(4, group));
 
 const ORDER = { atividade: 0, primeira: 1, segunda: 2, paralela: 3 };
 /** The trimester with what one class has in it: the activities first, then the two assessments. */

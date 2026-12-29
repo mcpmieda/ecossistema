@@ -13,7 +13,7 @@ export const toneOf = (subject: SubjectId) =>
 export function Face({
   student,
   size = 'md',
-}: Readonly<{ student: Student; size?: 'sm' | 'md' | 'lg' }>) {
+}: Readonly<{ student: Pick<Student, 'id' | 'number' | 'name'>; size?: 'sm' | 'md' | 'lg' }>) {
   const [near, root] = useNearScreenV1(false);
   const photo = usePhoto(student, near);
   return (

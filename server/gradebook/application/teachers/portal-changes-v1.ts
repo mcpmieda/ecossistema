@@ -4,7 +4,6 @@ import type {
   MarkConflictV1,
   MarkV1,
   PartV1,
-  PortalRefusalV1,
   TeachersPortalAnswerV1,
   TeachersPortalChangeV1,
 } from '../../../../shared/teachers/portal-v1';
@@ -19,17 +18,17 @@ import type {
 import { SCHOOL_TODAY_SQL_V1 } from '../school-year-v1';
 import { IN_CLASSROOM_SQL_V1, releasesV1, shiftOfV1 } from './agenda-v1';
 import { arrivalsV1, departuresV1 } from './moves-v1';
+import { refuse, RefusedV1, subjectV1, withAuthorsV1, type ScopeV1 } from './portal-scope-v1';
 import {
   enterPortalV1,
   lessonsV1,
-  MINE_SQL_V1,
   PART_COLUMNS_V1,
   partOfV1,
   portalYearV1,
   type PortalEntryV1,
   type PortalPersonV1,
-  type PortalYearV1,
 } from './portal-v1';
+import { saveRecoveriesV1 } from './recoveries-v1';
 
 type TxV1 = GradebookPostgresTransactionV1;
 type Row = Record<string, unknown>;
@@ -38,37 +37,6 @@ type ChangeOf<Name extends TeachersPortalChangeV1['operation']> = Extract<
   { operation: Name }
 >;
 
-/** Nothing of the request is saved, and the page says why. */
-class RefusedV1 extends Error {
-  constructor(
-    readonly reason: PortalRefusalV1,
-    readonly at?: string,
-  ) {
-    super(reason);
-  }
-}
-const refuse = (reason: PortalRefusalV1): never => {
-  throw new RefusedV1(reason);
-};
-
-/** The class's subject a change is about, one of the teacher's. */
-type SubjectV1 = { offerId: number; classId: number; subject: string; turno: string };
-type ScopeV1 = { entry: PortalEntryV1; person: PortalPersonV1; about: PortalYearV1; of: SubjectV1 };
-
-async function subjectV1(tx: TxV1, { year, oid }: PortalEntryV1, id: string): Promise<SubjectV1> {
-  const [row] = await tx.query<Row>(
-    `SELECT m.turma_id,d.nome AS subject,t.turno FROM (${MINE_SQL_V1}) m JOIN gradebook.disciplina d ON d.id=m.disciplina_id
-    JOIN gradebook.turma t ON t.id=m.turma_id WHERE m.id=$3`,
-    [year, oid, Number(id)],
-  );
-  if (!row) return refuse('not-yours');
-  return {
-    offerId: Number(id),
-    classId: Number(row.turma_id),
-    subject: String(row.subject),
-    turno: String(row.turno),
-  };
-}
 /** Grades are typed in a trimester that began, until it closes or while the school has it open again
  * for the class. */
 async function mustBeOpenV1(tx: TxV1, { entry, about, of }: ScopeV1, terms: Set<number>) {
@@ -230,38 +198,6 @@ async function writeMarksV1(
     studentIds: changes.map(({ student }) => student),
   });
 }
-/** Who last changed each grade that stayed. */
-async function withAuthorsV1(
-  tx: TxV1,
-  { entry, person, of }: ScopeV1,
-  parts: ReadonlyMap<string, Row>,
-  conflicts: readonly Omit<MarkConflictV1, 'by'>[],
-): Promise<MarkConflictV1[]> {
-  const rows = await tx.query<Row>(
-    `SELECT DISTINCT ON(m.aluno_id,m.trimestre,m.slot) m.aluno_id,m.trimestre,m.slot,m.nome,
-      CASE WHEN m.por IN ($2::uuid,$3::uuid) THEN 'self' WHEN c.oid IS NOT NULL THEN 'teacher' ELSE 'office' END AS role,
-      to_char(m.em AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS"Z"') AS at
-    FROM gradebook.nota_mudanca m LEFT JOIN gradebook.professor_conta c ON c.oid=m.por
-    WHERE m.oferta_id=$1 ORDER BY m.aluno_id,m.trimestre,m.slot,m.id DESC`,
-    [of.offerId, person.oid, entry.oid],
-  );
-  const authors = new Map(
-    rows.map((row) => [
-      `${placeOf(row.trimestre, row.slot)} ${String(row.aluno_id)}`,
-      {
-        name: String(row.nome),
-        as: row.role as NonNullable<MarkConflictV1['by']>['as'],
-        at: String(row.at),
-      },
-    ]),
-  );
-  return conflicts.map((conflict) => {
-    const { trimestre, slot } = parts.get(conflict.part)!;
-    const by = authors.get(`${placeOf(trimestre, slot)} ${conflict.student}`);
-    return { ...conflict, by: by ?? null };
-  });
-}
-
 /** The activities have ten places in a trimester (`instrumento.slot`). */
 const ACTIVITY_SLOTS = [11, 12, 13, 14, 15, 16, 17, 18, 19, 20];
 /** Creates an activity of the teacher or changes one. Together they never go over what the
@@ -479,6 +415,8 @@ async function applyV1(
       return inClassesV1(tx, scope, change.also, (one) => saveAssessmentsV1(tx, one, change));
     case 'drop-activity':
       return dropActivityV1(tx, scope, change);
+    case 'recoveries':
+      return saveRecoveriesV1(tx, scope, change.marks);
     case 'settle':
       return settleV1(tx, scope, change);
     case 'seats':
@@ -494,6 +432,7 @@ const ACADEMIC = new Set<TeachersPortalChangeV1['operation']>([
   'activity',
   'drop-activity',
   'assessments',
+  'recoveries',
 ]);
 export async function changeTeachersPortalV1(
   database: GradebookPostgresTransactionalPortV1,

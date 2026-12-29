@@ -17,6 +17,7 @@ import {
 import { readAbsencesV1 } from '../application/teachers/absences-v1';
 import { changeTeachersPortalV1 } from '../application/teachers/portal-changes-v1';
 import {
+  portalIdSchemaV1,
   teacherAccountSchemaV1,
   teachersPortalChangeSchemaV1,
 } from '../application/teachers/portal-request-v1';
@@ -25,6 +26,8 @@ import {
   TeachersPortalClosedV1,
   type PortalPersonV1,
 } from '../application/teachers/portal-v1';
+import { RefusedV1 } from '../application/teachers/portal-scope-v1';
+import { readRecoveriesV1 } from '../application/teachers/recoveries-v1';
 import { teacherPhotoV1 } from '../application/teachers/teacher-photo-v1';
 import {
   requireTransactionDatabaseV1,
@@ -69,12 +72,19 @@ export async function handleTeachersPortalRequestV1(
         headers: { ...KEPT_A_DAY, 'Content-Type': photo.type },
       });
     }
-    if (request.method === 'GET')
+    if (request.method === 'GET') {
+      const recoveriesOf = url.searchParams.get('recuperacao');
+      if (recoveriesOf !== null) {
+        const id = portalIdSchemaV1.safeParse(recoveriesOf);
+        if (!id.success) throw new HttpError(400, 'Invalid request');
+        return answer(await readRecoveriesV1(database, person, id.data));
+      }
       return answer(
         url.searchParams.has('faltas')
           ? await readAbsencesV1(database, person)
           : await readTeachersPortalV1(database, person),
       );
+    }
     const change = teachersPortalChangeSchemaV1.safeParse(await readBoundedJson(request, 65_536));
     if (!change.success)
       return answer({ state: 'refused', reason: 'invalid' } satisfies TeachersPortalAnswerV1, 400);
@@ -82,6 +92,11 @@ export async function handleTeachersPortalRequestV1(
     return answer(result, result.state === 'refused' ? 409 : 200);
   } catch (cause) {
     if (cause instanceof TeachersPortalClosedV1) return answer({ state: 'closed' }, cause.status);
+    if (cause instanceof RefusedV1)
+      return answer(
+        { state: 'refused', reason: cause.reason } satisfies TeachersPortalAnswerV1,
+        409,
+      );
     return answer({ state: 'unavailable' }, requestErrorStatusV1(cause, 503));
   }
 }

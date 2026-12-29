@@ -3,7 +3,7 @@ import type { TeachersPanelChangeV1 } from '../../../../shared/teachers/panel-v1
 
 const day = z.iso.date();
 const classId = z.string().regex(/^[1-9]\d{0,9}$/u);
-const term = z.union([z.literal(1), z.literal(2), z.literal(3)]);
+const term = z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)]);
 const subject = z.string().min(1).max(120);
 const op = <Name extends string, Shape extends z.ZodRawShape>(operation: Name, shape: Shape) =>
   z.object({ operation: z.literal(operation), ...shape }).strict();

@@ -1,8 +1,13 @@
 import { z } from 'zod';
-import type { MarkV1, TeachersPortalChangeV1 } from '../../../../shared/teachers/portal-v1';
+import type {
+  MarkV1,
+  RecoveryMarkV1,
+  TeachersPortalChangeV1,
+} from '../../../../shared/teachers/portal-v1';
 
 const day = z.iso.date();
 const id = z.string().regex(/^[1-9]\d{0,9}$/u);
+export const portalIdSchemaV1 = id;
 const term = z.union([z.literal(1), z.literal(2), z.literal(3)]);
 /** Two decimals at most: a grade is kept in thousandths. */
 const points = z
@@ -11,6 +16,7 @@ const points = z
   .max(1000)
   .refine((value) => Math.abs(value * 100 - Math.round(value * 100)) < 1e-6);
 const mark: z.ZodType<MarkV1> = z.union([points, z.literal('NF'), z.null()]);
+const recovery: z.ZodType<RecoveryMarkV1> = z.union([points, z.literal('NC'), z.null()]);
 const name = z
   .string()
   .trim()
@@ -46,6 +52,17 @@ export const teachersPortalChangeSchemaV1 = z.discriminatedUnion('operation', [
   }),
   op('drop-activity', { id, part: id }),
   op('assessments', { id, also, term, first: points.refine((value) => value > 0) }),
+  op('recoveries', {
+    id,
+    marks: z
+      .array(z.object({ student: id, term, from: recovery, to: recovery }).strict())
+      .min(1)
+      .max(150)
+      .refine(
+        (marks) =>
+          new Set(marks.map((item) => `${item.student} ${item.term}`)).size === marks.length,
+      ),
+  }),
   op('settle', { id, student: id }),
   op('seats', { id, seats: z.array(id.nullable()).max(80) }),
   op('book', {

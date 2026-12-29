@@ -1,4 +1,4 @@
-import type { ElsewhereV1, MarkConflictV1 } from '../../../shared/teachers/portal-v1';
+import type { ElsewhereV1, MarkConflictV1, MarkV1 } from '../../../shared/teachers/portal-v1';
 import {
   elsewhereOf,
   isoOf,
@@ -25,12 +25,12 @@ function moment(at: string): string {
   return `${day === isoOf(SCHOOL.today.date) ? 'hoje' : `em ${shortDay(day)}`} às ${time}`;
 }
 /** By the first and the last name: a class may have two with the same first one. */
-const nameOf = ({ name }: Student) => {
+const nameOf = ({ name }: Pick<Student, 'name'>) => {
   const words = name.split(' ');
   return words.length > 1 ? `${words[0]} ${words.at(-1)}` : name;
 };
 /** After a change of class, with it. */
-function called(student: Student): string {
+function called(student: Pick<Student, 'name' | 'move'>): string {
   const { move } = student;
   const name = nameOf(student);
   if (!move) return name;
@@ -40,11 +40,16 @@ function called(student: Student): string {
 
 /** The teacher typed over a grade that was not there any more: whose it is, and that it stays. */
 export function conflictLine(
-  { now, by }: Pick<MarkConflictV1, 'now' | 'by'>,
-  { student, part, label }: { student: Student; part: Part; label: string },
+  { now, by }: Pick<MarkConflictV1<MarkV1 | 'NC'>, 'now' | 'by'>,
+  {
+    student,
+    part,
+    label,
+  }: { student: Pick<Student, 'name' | 'move'>; part: Pick<Part, 'name'>; label: string },
 ): string {
   const whose = `${quoted(part.name)} ${now === null ? 'de' : 'para'} ${called(student)} (${label})`;
-  if (!by) return `A nota de ${quoted(part.name)} de ${called(student)} já era ${written(now)}.`;
+  const grade = now === 'NC' ? 'N/C' : written(now);
+  if (!by) return `A nota de ${quoted(part.name)} de ${called(student)} já era ${grade}.`;
   const who = {
     self: 'Em outro aparelho, você',
     office: `A secretaria (${by.name})`,
@@ -52,7 +57,7 @@ export function conflictLine(
   }[by.as];
   return now === null
     ? `${who} apagou ${whose}, ${moment(by.at)}. Ficou sem nota.`
-    : `${who} lançou ${written(now)} em ${whose}, ${moment(by.at)}. Ficou essa nota.`;
+    : `${who} lançou ${grade} em ${whose}, ${moment(by.at)}. Ficou essa nota.`;
 }
 
 type PartName = ElsewhereV1['part'];

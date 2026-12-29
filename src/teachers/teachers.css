@@ -760,7 +760,8 @@ body {
     padding: 0 8px;
     font-size: 13px;
   }
-  .tp-where[data-subjects='true'] .tp-choices--terms span span {
+  .tp-where[data-subjects='true'] .tp-choices--terms span span:last-child,
+  .tp-where[data-subjects='true'] .tp-choices--terms:has(> :nth-child(4)) span span {
     display: none;
   }
   .tp-choices--terms {
