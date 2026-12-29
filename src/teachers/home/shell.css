@@ -291,8 +291,25 @@ body {
     top: 0;
     padding-top: calc(10px + env(safe-area-inset-top));
   }
+  /* The pages at the foot, in the wall's own glass. */
   .tr .tp-bar {
+    padding: 6px 6px calc(6px + env(safe-area-inset-bottom));
+    background: rgb(20 25 84 / 0.82);
+    box-shadow: 0 -1px rgb(255 255 255 / 0.12);
     grid-template-columns: repeat(5, 1fr);
+  }
+  /* Over the day, in the colour of the scene. */
+  .tr[data-page='hoje'] .tp-bar {
+    background: rgb(6 8 38 / 0.42);
+  }
+  .tr .tp-bar button {
+    padding: 5px 0;
+    border-radius: 16px;
+    color: rgb(255 255 255 / 0.76);
+  }
+  .tr .tp-bar button[aria-current] {
+    background: rgb(255 255 255 / 0.17);
+    color: #fff;
   }
   .th-finder {
     width: auto;

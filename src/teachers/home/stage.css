@@ -41,7 +41,7 @@
 }
 .tr {
   /* The foot of the stage, where the line of the day goes. */
-  --foot: 54px;
+  --foot: 32px;
 }
 .th-scene {
   /* It melts into its ground, already there where the line of the day is read. */
@@ -470,24 +470,24 @@
   }
 }
 
-/* The day, at the foot of the stage: a hairline, thicker where there is a lesson, the class over it
-   and the time under it. */
+/* The day, a detail at the foot of the stage: a short hairline, thicker where there is a lesson, and
+   the class over it. */
 .th-day {
   position: relative;
   z-index: 2;
   display: grid;
+  width: min(480px, 100% - 48px);
   height: var(--foot);
-  padding: 0 24px;
-  margin-top: calc(var(--foot) * -1);
+  margin: calc(var(--foot) * -1) 24px 0;
   color: #fff;
-  gap: 28px;
+  gap: 16px;
   grid-template-columns: 1fr 1fr;
 }
 .th-shift {
-  --line: 22px;
+  --line: 18px;
 
   position: relative;
-  height: 44px;
+  height: 26px;
 }
 .th-shift::before {
   position: absolute;
@@ -500,46 +500,38 @@
 .th-shift button {
   position: absolute;
   top: 0;
-  display: grid;
+  display: flex;
   height: 100%;
-  align-content: space-between;
-  justify-items: start;
-  text-align: left;
 }
 /* The lesson on the line, filled as it goes by. */
 .th-shift button::before {
   position: absolute;
   top: var(--line);
-  right: 3px;
+  right: 2px;
   left: 0;
-  height: 3px;
+  height: 2px;
   border-radius: 3px;
   background: linear-gradient(90deg, #fff var(--done), rgb(255 255 255 / 0.58) 0);
   content: '';
   transition: scale 0.2s;
 }
 .th-shift button:hover::before {
-  scale: 1 1.7;
+  scale: 1 2;
 }
 .th-shift strong {
-  padding: 0 7px;
+  height: 15px;
+  padding: 0 5px;
   border-radius: 99px;
-  margin-left: -7px;
-  font-size: 13px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-  line-height: 18px;
+  margin-left: -5px;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 15px;
   transition: background-color 0.2s;
 }
 .th-shift button:hover strong {
   background: rgb(255 255 255 / 0.18);
 }
-.th-shift small {
-  font-size: 11px;
-  line-height: 14px;
-  opacity: 0.88;
-}
-.th-shift button[data-when='past'] :is(strong, small) {
+.th-shift button[data-when='past'] strong {
   opacity: 0.76;
 }
 .th-shift button[aria-pressed='true'] strong {
@@ -550,15 +542,15 @@
 /* Where the day is. */
 .th-shift i {
   position: absolute;
-  top: calc(var(--line) - 4px);
+  top: calc(var(--line) - 3px);
   left: var(--gone);
-  width: 11px;
-  height: 11px;
-  border: 2px solid #fff;
+  width: 8px;
+  height: 8px;
+  border: 1.5px solid #fff;
   border-radius: 50%;
-  margin-left: -5.5px;
+  margin-left: -4px;
   background: var(--crimson);
-  box-shadow: 0 0 12px 2px rgb(255 255 255 / 0.5);
+  box-shadow: 0 0 8px 1px rgb(255 255 255 / 0.45);
   box-sizing: border-box;
   pointer-events: none;
 }
@@ -574,13 +566,17 @@
   }
 }
 @media (max-width: 759px) {
-  .tr {
-    --foot: 108px;
-  }
   .th-stage {
     height: auto;
   }
   .th-scene {
+    /* The words under the object are already on the ground. */
+    --melt: linear-gradient(
+      transparent calc(100% - var(--foot) - 330px),
+      color-mix(in srgb, var(--own) 70%, transparent) calc(100% - var(--foot) - 215px),
+      var(--own) calc(100% - var(--foot) - 130px)
+    );
+
     padding: 142px 16px var(--foot);
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: minmax(68vw, 1fr) auto;
@@ -651,10 +647,14 @@
     height: 48px;
   }
   .th-day {
-    padding: 0 16px;
-    align-content: start;
-    gap: 8px;
-    grid-template-columns: minmax(0, 1fr);
+    width: auto;
+    margin-inline: 16px;
+  }
+  /* A finger needs more than the line. */
+  .th-shift button::after {
+    position: absolute;
+    inset: -8px 0;
+    content: '';
   }
 }
 @media (prefers-reduced-motion: reduce) {

@@ -111,6 +111,7 @@ function DayLine({
                   type="button"
                   onClick={() => onLesson(lesson.id)}
                   aria-pressed={lesson === shown}
+                  title={`${clock(lesson.start)} às ${clock(lesson.end)}`}
                   aria-label={`${lesson.group.label}, ${SUBJECTS[lesson.group.subject].name}, ${clock(lesson.start)} às ${clock(lesson.end)}`}
                   data-when={lessonState(lesson, now)}
                   style={
@@ -122,7 +123,6 @@ function DayLine({
                   }
                 >
                   <strong>{lesson.group.label}</strong>
-                  <small>{clock(lesson.start)}</small>
                 </button>
               ))}
             {gone > 0 && gone < 100 ? <i aria-hidden="true" /> : null}

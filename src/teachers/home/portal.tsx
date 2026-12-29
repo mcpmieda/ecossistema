@@ -220,7 +220,7 @@ function Notices() {
   );
 }
 
-function Tabs({ tab }: Readonly<{ tab: Tab }>) {
+function Tabs({ tab, short = false }: Readonly<{ tab: Tab; short?: boolean }>) {
   return TABS.map(([id, name, Icon]) => (
     <button
       key={id}
@@ -229,7 +229,7 @@ function Tabs({ tab }: Readonly<{ tab: Tab }>) {
       onClick={() => go(id)}
     >
       <Icon aria-hidden="true" />
-      {name}
+      {short ? name.split(' ')[0] : name}
       {id === tab ? <i aria-hidden="true" /> : null}
     </button>
   ));
@@ -715,7 +715,7 @@ export function HomePortal({ now }: Readonly<{ now: number }>) {
           </div>
         )}
         {typing || (everyClass && !phone) ? null : (
-          <div className="tp-where" data-subjects={BY_SUBJECT}>
+          <div className="tp-where" data-subjects={BY_SUBJECT && !everyClass}>
             {everyClass ? null : (
               <>
                 {subjectChoices}
@@ -736,7 +736,7 @@ export function HomePortal({ now }: Readonly<{ now: number }>) {
       <main>{page}</main>
       {phone && !typing ? (
         <nav className="tp-bar" aria-label="Páginas">
-          <Tabs tab={tab} />
+          <Tabs tab={tab} short />
         </nav>
       ) : null}
       <Drawer.Backdrop

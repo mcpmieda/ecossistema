@@ -276,29 +276,6 @@
   grid-area: 2 / 2;
 }
 
-@media (min-width: 760px) {
-  .th-work[data-many='true'] .th-classes > div {
-    gap: 14px 8px;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-    padding-top: 12px;
-  }
-  .th-work[data-many='true'] .th-live {
-    height: 54px;
-  }
-  /* All of the subject chosen above them. */
-  .th-work[data-many='true'] :is(.th-poster img, .th-poster span) {
-    display: none;
-  }
-  .th-work[data-many='true'] .th-poster strong {
-    font-size: 17px;
-  }
-  .th-work[data-many='true'] .th-count strong {
-    font-size: 24px;
-  }
-  .th-work[data-many='true'] .th-count b {
-    font-size: 11px;
-  }
-}
 @media (max-width: 759px) {
   .th-work {
     padding: 14px 16px calc(96px + env(safe-area-inset-bottom));
@@ -318,4 +295,27 @@
     height: 40px;
     font-size: 16px;
   }
+}
+
+/* With many classes, small boxes in one block, on any screen. */
+.th-work[data-many='true'] .th-classes > div {
+  gap: 14px 8px;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  padding-top: 12px;
+}
+.th-work[data-many='true'] .th-live {
+  height: 54px;
+}
+/* All of the subject chosen above them. */
+.th-work[data-many='true'] :is(.th-poster img, .th-poster span) {
+  display: none;
+}
+.th-work[data-many='true'] .th-poster strong {
+  font-size: 17px;
+}
+.th-work[data-many='true'] .th-count strong {
+  font-size: 24px;
+}
+.th-work[data-many='true'] .th-count b {
+  font-size: 11px;
 }
