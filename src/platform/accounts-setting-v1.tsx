@@ -116,28 +116,29 @@ export function AccountsSettingV1() {
   }, [load]);
 
   const { open: openForm } = form;
-  const { open: openPanel } = panel;
   const { open: openConfirm } = confirm;
+  // Only the question: two windows opened at the same moment leave each other out of reach.
   const proceed = useCallback(
     (pending: PendingV1, accounts: readonly AccountViewV1[]) => {
       if (pending.ask === 'create') return openForm({ account: null, key: Date.now() });
       const account = accounts.find(({ id }) => id === pending.accountId);
-      if (!account) return;
-      openPanel(account.id);
-      openConfirm({ ask: pending.ask, account, key: Date.now() });
+      if (account) openConfirm({ ask: pending.ask, account, key: Date.now() });
     },
-    [openForm, openPanel, openConfirm],
+    [openForm, openConfirm],
   );
   // Back from Microsoft, with the page loaded again or not (the address changes only after the '#').
   useEffect(() => {
-    const onHash = () => setReturned((current) => takeSignInV1() ?? current);
+    const onHash = () => {
+      const next = takeSignInV1();
+      if (next) setReturned(next);
+    };
     window.addEventListener('hashchange', onHash);
     return () => window.removeEventListener('hashchange', onHash);
   }, []);
   useEffect(() => {
     if (!returned || !data) return;
     setReturned(null);
-    card.current?.scrollIntoView({ block: 'start' });
+    card.current?.scrollIntoView?.({ block: 'start' });
     if (returned.result !== 'confirmado') setNotice(SIGN_IN_NOTICES_V1[returned.result]);
     else if (returned.pending) proceed(returned.pending, data.accounts);
   }, [returned, data, proceed]);
@@ -268,7 +269,8 @@ export function AccountsSettingV1() {
   const current = data?.accounts.find(({ id }) => id === panel.shown) ?? confirm.shown?.account;
 
   return (
-    <Card ref={card} variant="default" className="mt-5 overflow-hidden">
+    // Room for the fixed bar on top, when the page comes back to this card.
+    <Card ref={card} variant="default" className="mt-5 scroll-mt-16 overflow-hidden">
       <Card.Header className="border-b border-border/60">
         <div className="flex w-full flex-wrap items-center gap-3">
           <IdCard className="size-5 text-accent" aria-hidden="true" />
@@ -428,9 +430,9 @@ function AccountListV1({
   );
 
   return (
-    <div className="grid gap-4">
-      <div className="grid gap-3 sm:grid-cols-2">
-        <SearchField aria-label="Buscar conta" value={text} onChange={setText}>
+    <div className="grid grid-cols-1 gap-4">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <SearchField fullWidth aria-label="Buscar conta" value={text} onChange={setText}>
           <SearchField.Group>
             <SearchField.SearchIcon />
             <SearchField.Input placeholder="Nome ou e-mail" />
@@ -442,7 +444,7 @@ function AccountListV1({
           selectedKey={title}
           onSelectionChange={(key) => setTitle(String(key ?? ALL_TITLES_V1))}
         >
-          <Select.Trigger className="w-full">
+          <Select.Trigger className="min-h-11 w-full">
             <Select.Value />
             <Select.Indicator />
           </Select.Trigger>
@@ -464,7 +466,9 @@ function AccountListV1({
       </div>
       <ToggleButtonGroup
         aria-label="Situação"
+        className="grid w-full grid-cols-2 gap-2 sm:flex sm:justify-start"
         size="sm"
+        isDetached
         selectionMode="single"
         disallowEmptySelection
         selectedKeys={[situation]}
@@ -474,7 +478,7 @@ function AccountListV1({
         }}
       >
         {SITUATIONS_V1.map(([id, label]) => (
-          <ToggleButton key={id} id={id}>
+          <ToggleButton key={id} id={id} className="max-sm:w-full">
             {label}
           </ToggleButton>
         ))}

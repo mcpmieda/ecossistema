@@ -2,7 +2,7 @@
 
 ## Objetivo
 
-Preparar uma identidade **read-only** para GitHub Actions auditar os dois App Registrations usados pelo Ecossistema sem armazenar client secret no GitHub.
+Preparar uma identidade **read-only** para GitHub Actions auditar os App Registrations usados pelo Ecossistema (Web, Graph Backend e, quando existir, Contas) sem armazenar client secret no GitHub.
 
 O auditor é `scripts/entra/operations-audit.ts`. Ele não cria nem altera recursos Microsoft.
 
@@ -50,6 +50,7 @@ As application permissions dos dois apps seguem uma lista exata (#1513, `EXPECTE
 
 - **Web:** nenhuma; o login usa só escopos delegados;
 - **Graph Backend:** `Sites.Selected`, `Lists.SelectedOperations.Selected`, `User.Read.All`, `Group.Create` e `GroupMember.ReadWrite.All`.
+- **Contas** (#1744, ainda não criado): as oito de [`CONTAS.md`](CONTAS.md).
 
 Permissão fora da lista (`unexpected-application-permission`) ou permissão da lista ausente (`expected-application-permission-missing`) é drift **crítico**; uma permissão ampla conhecida, fora das duas listas, gera também o warning acima. Se o Entra devolver as permissões em mais de uma página, a auditoria falha fechada. Conceder ou retirar uma permissão desses apps exige atualizar a lista no mesmo PR.
 
@@ -69,6 +70,10 @@ A auditoria lê os `oauth2PermissionGrants` dos três service principals e guard
 - **Operations:** consentimento da organização só com `User.Read`.
 
 Escopo fora da linha de base num consentimento da organização (`unexpected-organization-consent`, por exemplo alguém clicar em "Consentir em nome da organização" ao excluir um grupo) ou num consentimento por pessoa (`unexpected-delegated-scope`) é drift **crítico**. Sem a permissão de leitura, a auditoria registra `delegated-grants-unreadable` como warning.
+
+### App Contas (#1744)
+
+Enquanto o app não existe, a auditoria só procura um service principal chamado `Ecossistema Escolar - Contas` e, sem achar, segue verde. Quando ele existir, a variável `CONTAS_APPLICATION_OBJECT_ID` liga a conferência completa: as oito permissões exatas, nenhum consentimento delegado, nenhum segredo, certificado em dia e um único papel de diretório (lido em `memberOf`, que a própria `Application.Read.All` permite). App criado sem a variável é drift **crítico** (`application-object-id-missing`): ninguém o esquece. A Operations vê que há um papel, mas não qual: isso exigiria `RoleManagement.Read.Directory`, e a conferência fica manual.
 
 ### Administradores Globais
 

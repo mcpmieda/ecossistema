@@ -200,6 +200,7 @@ describe('the copy of the school', () => {
         'student_portal.auth_challenge',
         'student_portal.session',
         // The trails of who changed what: each has its own term.
+        'admin_access.account_change_v1',
         'admin_access.area_grant_change_v1',
         'admin_access.group_change_v1',
         'student_portal.audit_event',

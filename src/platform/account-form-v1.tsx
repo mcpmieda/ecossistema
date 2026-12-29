@@ -53,7 +53,7 @@ function CheckV1({
   onChange,
 }: Readonly<{ label: string; isSelected: boolean; onChange: (selected: boolean) => void }>) {
   return (
-    <Checkbox isSelected={isSelected} onChange={onChange}>
+    <Checkbox variant="secondary" isSelected={isSelected} onChange={onChange}>
       <Checkbox.Content>
         <Checkbox.Control>
           <Checkbox.Indicator />
@@ -115,7 +115,7 @@ export function AccountFormV1({
   const titles = new Map<string, string>();
   for (const title of [
     ...jobTitles.map((item) => item.title),
-    ...accounts.map((item) => item.jobTitle ?? ''),
+    ...accounts.map((item) => (item.locked === 'admin' ? '' : (item.jobTitle ?? ''))),
   ])
     if (title && !titles.has(cargoKeyV1(title))) titles.set(cargoKeyV1(title), title);
 
@@ -222,7 +222,7 @@ export function AccountFormV1({
               {leaving.map((group) => (
                 <CheckV1
                   key={group.id}
-                  label={`Tirar do grupo ${group.name}`}
+                  label={`Tirar de ${group.name}`}
                   isSelected={!staysIn.has(group.id)}
                   onChange={(selected) =>
                     setStaysIn(
@@ -309,10 +309,10 @@ export function ProvisionalPasswordV1({
           </Modal.Header>
           <Modal.Body className="grid gap-3">
             <div>
-              <p className="font-medium">{account.name}</p>
+              <p className="font-medium text-foreground">{account.name}</p>
               <p className="break-all text-sm text-muted">{account.email}</p>
             </div>
-            <output className="block rounded-xl border border-border px-4 py-3 text-center font-mono text-xl tracking-wide select-all">
+            <output className="block rounded-xl border border-border px-4 py-3 text-center font-mono text-xl tracking-wide text-foreground select-all">
               {password}
             </output>
             <p className="text-sm">Ela só aparece agora. A pessoa cria a própria ao entrar.</p>
