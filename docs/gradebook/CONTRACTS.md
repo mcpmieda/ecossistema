@@ -23,20 +23,41 @@ Leitura dos indicadores (decisão D16 de 29/11/2026: ressalvas e detalhes de cá
 - A diferença quantitativo × qualitativo mostra onde o desempenho é maior, não o motivo.
 - Participação avaliada resume as notas de participação dadas pelos professores; não mede presença nem comportamento.
 
+## Valores das notas por ano letivo
+
+Nenhum valor de nota é escrito no código (pedido do responsável de 29/12/2026). O que o ano vale, o mínimo que
+aprova, quanto vale cada trimestre, o qualitativo e a 1ª avaliação são de `gradebook.ano_letivo`, em milésimos, e
+mudam em Banco de notas → Configurações; a 2ª avaliação vale o resto do trimestre, e o ano novo nasce com os do
+anterior. Um só tipo, `YearPointsV1` (`shared/gradebook-contracts/settings/year-points-v1.ts`), vai do banco
+(`YEAR_POINTS_SQL_V1`) ao motor, ao `context` do Desempenho, à Ficha, ao Conselho e ao Portal.
+
+- **Motor:** `resolveSimplifiedTermV1` e `resolveSimplifiedComponentRecoveryV1` recebem `points`. "Abaixo do
+  mínimo" é sempre `valor × total do ano < máximo × mínimo do ano`, em inteiros. O mínimo de cada trimestre é um
+  valor exato em milésimos (`yearPointsProblemsV1` recusa o que não for), e a soma dos três é o mínimo do ano.
+- **Salvar** (`settings/assessment-names-v1`, operação `save-points`): recusa o que não soma ou sai dos limites
+  (`invalid-request`), o ano cujas notas vêm de planilha (`notas_no_site = false`) e a mudança que deixe nota,
+  atividade ou recuperação lançada acima do novo valor (`conflict`, com `term`). As avaliações de todas as
+  disciplinas do ano acompanham, e a revisão é uma `academic-policy`. As atividades prontas
+  (`gradebook.atividade_padrao`) não entram no cálculo e não a registram.
+- **Portal:** a edição leva os pontos (`points`) só no ano com notas lançadas no site, o único em que eles mudam: a
+  nota publicada continua com os pontos com que saiu. O ano de planilhas não ganha edição nova, e o leitor usa os do
+  ano (`academic_year_policy_v1.points`), que a leitura põe ao lado de cada edição.
+- **Self:** as notas de trimestre, REC e do ano levam `minimum`; `points` (opcional) diz quanto valem o ano e os
+  trimestres sem nota, e só vem no ano em que a edição os leva.
+
 ## Portal P2 — classificação de apresentação #745
 
 `academic-presentation-v1.ts` contrata a entrada interna BN e reutiliza o valor
 `meetsMinimum: boolean | null` do reader V1, sem campo/versão HTTP adicional.
 
 A autoridade proporcional já está em `application/results/relational-performance-facts-v2.ts`,
-`performanceCellV2`. O mínimo vem de `gradebook.ano_letivo.minimo_aprovacao`, exposto
-por `student_portal.academic_year_policy_v1.minimum_approval` no mesmo snapshot dos fatos
+`performanceCellV2`. O mínimo e o total do ano vêm de `gradebook.ano_letivo`, expostos
+por `student_portal.academic_year_policy_v1.points` no mesmo snapshot dos fatos
 e da revisão. É um mínimo **anual em milésimos**, não percentual nem limiar absoluto
-de cada instrumento. O denominador anual é a soma das constantes do núcleo
-`SIMPLIFIED_TERM_MAXIMUM_MILLI_V1` (30.000 + 30.000 + 40.000 = 100.000).
+de cada instrumento.
 Classificar exatamente `valor * máximoAnual >= máximoDaNota * mínimoAnual`, com
 produtos inteiros sem perda de precisão; nunca arredondar o limiar, usar tolerância,
-limitar a 100% ou fixar 60%. Esta classificação de apresentação não determina REC,
+limitar a 100% ou fixar um percentual. Esta classificação de apresentação não determina REC,
 Conselho ou resultado anual, nem substitui AM/U oficiais pelos cálculos descritivos.
 
 | Caso | Contrato |
@@ -45,16 +66,15 @@ Conselho ou resultado anual, nem substitui AM/U oficiais pelos cálculos descrit
 | Zero normalizado pelo BN | Continua `score:0`; participa da comparação. |
 | Ausente / N/C / R/R / REC pendente | Preservar `kind`; não acrescentar valor, máximo ou booleano. R/R é só texto (BN-DEC-081): a reprovação pelo regimento é calculada pelo núcleo. |
 | Máximo ausente, zero ou negativo | `null` na classificação; máximo inválido nunca vira denominador. Wire continua aceitando somente máximo positivo ou `null`. |
-| Mínimo ausente | `null`; número inválido, fracionário ou não seguro é erro de contrato, sem coerção. |
+| Mínimo ou total do ano ausente, fracionário ou não seguro | Erro de contrato, sem coerção: a coluna não aceita nulo. |
 | Acima do máximo | Preservar valor e classificar sem clamp; não corrigir fato oficial. |
-| Parciais / T1…T3 / REC numérica aplicável | Mesmo helper; máximo do instrumento ou constante do trimestre, respectivamente. Aplicabilidade/ocultação continua antes da apresentação. |
+| Parciais / T1…T3 / REC numérica aplicável | Mesmo helper; máximo do instrumento ou total do trimestre no ano, respectivamente. Aplicabilidade/ocultação continua antes da apresentação. |
 | U interna | Preservar fato e máximo atualmente desconhecido (`null`), portanto classificação `null`; não criar célula anual no self V1. |
 
 Exemplos exclusivamente sintéticos: com mínimo anual 60.000, máximo 30.000,
 17.999 fica abaixo e 18.000 atinge; com mínimo anual 75.000, o mesmo máximo exige
 22.500. Uma parcial de máximo 2.000 atinge o segundo perfil em 1.500, não em
-75.000. Esses dois perfis verificam parametrização; não alegam dois mínimos
-produtivos nem autorizam editar o mínimo atual.
+75.000.
 
 Ownership: somente `src/gradebook-domain/calculations/simplified/resolve-student-mark-presentation-v1.ts`
 implementa `ResolveStudentMarkPresentationV1`; o adapter
@@ -63,20 +83,17 @@ Frontend #750 apenas mapeia `true`/`false`/`null` para apresentação azul/verme
 preservando texto e os marcadores; nenhum cálculo ou política acadêmica no browser.
 Não mover nem modificar a classificação descritiva de Desempenho nesta entrega.
 
-Auditoria 2026-11-25 (MAN-077): o Portal ainda fixa 60% no navegador para escrever "Mín. 18 · Máx. 30"
-e o entalhe do medidor, e confere essa linha contra `meetsMinimum`. Para retirá-la sem quebrar abas
-abertas, que validam o self com esquema estrito, a nota `score` do self V1 passou a **aceitar**
-`minimum` opcional (pontos do limiar do trimestre, `null` quando a divisão não é exata). Na publicação
-seguinte, o BN calcula o limiar no núcleo de apresentação (`máximoDaNota × mínimoAnual ÷ máximoAnual`,
-só quando exato, sem arredondar), o leitor o envia nas notas finais de trimestre e REC, e a tela usa
-esse valor e apaga a constante de 60% e as heurísticas. Até lá, nenhum servidor envia o campo.
+A nota `score` do self V1 leva o mínimo dela em `minimum` (os pontos do limiar do trimestre, da REC e do
+ano), e é dele que a tela tira "Mín. 18 · Máx. 30" e o entalhe do medidor. As abas abertas já aceitavam o
+campo, que nenhum servidor enviava, desde 30/11/2026 (auditoria, MAN-077). O aluno especial não tem mínimo
+(BN-DEC-095).
 
 ### Revisão de parâmetros e limite do produtor
 
 O importador V11 finaliza mudanças efetivas do V9 após o flush físico; até 2026, a
-Relação que cria o ano inclui os parâmetros iniciais e o seu evento.
+Relação que cria o ano copia as regras do ano mais próximo, com o seu evento, e é recusada num Banco sem ano nenhum.
 Nome/turma/vínculo e instrumentos/notas já participam do fluxo de revisão.
-**Não existe operação para editar `minimo_aprovacao`.** Os nomes das avaliações, os
+Os valores das notas, os nomes das avaliações, os
 limites e a regra do Conselho anterior, mudados em Banco de notas → Configurações
 (`settings/assessment-names-v1.ts`), registram `academic-policy` por
 `server/student-portal/integration/year-reset/writer-v1.ts`; a função instalada
