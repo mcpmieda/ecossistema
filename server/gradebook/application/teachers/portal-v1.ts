@@ -118,6 +118,21 @@ async function taughtInV1(
     .map((row) => Number(row.id));
 }
 
+/** The first of these years in which the teacher has something or, without any, the first. */
+async function firstTaughtV1(
+  tx: TxV1,
+  years: readonly YearTaughtV1[],
+  oid: string,
+): Promise<Pick<PortalEntryV1, 'year' | 'offers'>> {
+  const [first] = years;
+  if (!first) throw new TeachersPortalClosedV1();
+  for (const one of years) {
+    const offers = await taughtInV1(tx, one, oid);
+    if (offers.length) return { year: one.year, offers: JSON.stringify(offers) };
+  }
+  return { year: first.year, offers: '[]' };
+}
+
 /**
  * Whose classes these are and of which year: the one of the class it is about (`offer`), the one asked
  * for or, without either, the newest the portal has come to. A teacher with no class in that one yet
@@ -147,14 +162,12 @@ export async function enterPortalV1(
   const asked = offer === undefined ? person.year : row!.of_offer;
   const found = (person.admin ? all : come).filter(({ year }) => year === asked);
   if (offer !== undefined && !found.length) refuse(asked === null ? 'not-yours' : 'closed');
-  const years = found.length ? found : come;
-  const name = textOrNullV1(row!.nome ?? null) ?? person.name;
-  for (const one of years) {
-    const offers = await taughtInV1(tx, one, oid);
-    if (offers.length) return { year: one.year, oid, name, offers: JSON.stringify(offers), come };
-  }
-  if (!years[0]) throw new TeachersPortalClosedV1();
-  return { year: years[0].year, oid, name, offers: '[]', come };
+  return {
+    ...(await firstTaughtV1(tx, found.length ? found : come, oid)),
+    oid,
+    name: textOrNullV1(row!.nome ?? null) ?? person.name,
+    come,
+  };
 }
 
 export type PortalYearV1 = {

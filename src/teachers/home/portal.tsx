@@ -472,12 +472,8 @@ export function HomePortal({
     studentPanel,
     seating: seating.seating,
   };
-  const savingHere = (
-    <Saving
-      state={saving}
-      isClosed={recovering ? !recoversIn(group) : !takes}
-      onComeIn={marks.comeIn}
-    />
+  const savingIn = (takesAny: boolean) => (
+    <Saving state={saving} isClosed={!takesAny} onComeIn={marks.comeIn} />
   );
   const pages: Record<Tab, () => ReactNode> = {
     hoje: () => (
@@ -530,7 +526,7 @@ export function HomePortal({
             group={group}
             students={marks.recoveries[group.id]}
             phone={phone}
-            saving={savingHere}
+            saving={savingIn(recoversIn(group))}
             onAsk={() => void marks.askRecoveries(group.id)}
             onAgain={() => marks.forgetRecoveries(group.id)}
             onSet={(student, term, mark) => marks.setRecovery(group.id, student, term, mark)}
@@ -551,7 +547,7 @@ export function HomePortal({
           onPart={(chosen) => setChanging({ part: chosen })}
           gone={gone}
           onSettle={saving.kind === 'saved' ? (id) => void marks.settle(classId, id) : undefined}
-          saving={savingHere}
+          saving={savingIn(takes)}
           shown={shownHere}
         />
       ),

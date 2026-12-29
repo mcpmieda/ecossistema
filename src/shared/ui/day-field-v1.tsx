@@ -46,7 +46,10 @@ export function DayFieldV1({
         <Label className="text-xs text-muted">{label}</Label>
         <DateField.Group>
           <DateField.Input>{(segment) => <DateField.Segment segment={segment} />}</DateField.Input>
-          <DatePickerSuffixV1 label={label} onClear={parsed && !isRequired ? () => onChange('') : null} />
+          <DatePickerSuffixV1
+            label={label}
+            onClear={parsed && !isRequired ? () => onChange('') : null}
+          />
         </DateField.Group>
         <DatePickerCalendarV1 label={label} />
       </DatePicker>
