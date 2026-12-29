@@ -356,15 +356,15 @@ const locked = <T>(
   });
 
 /**
- * The Painel dos Professores of a year. Opening it brings the accounts of the group and the
- * teachers of the Smecel up to date and gives the classes the subjects they still do not have; only
- * then does it wait for the year's lock.
+ * Brings the accounts of the group and, in a year of the portal, the teachers of the Smecel up to
+ * date, and gives the classes the subjects of their week they still do not have: only then does it
+ * wait for the year's lock.
  */
-export async function openTeachersPanelV1(
+export async function bringTeachersV1(
   database: GradebookPostgresTransactionalPortV1,
   year: number,
-  staff: readonly TeacherAccountV1[] | null,
-): Promise<TeachersPanelV1> {
+  staff: readonly TeacherAccountV1[] | null = null,
+): Promise<void> {
   const behind = await database.transaction(async (tx) => {
     const { fromPortal } = await yearV1(tx, year);
     await syncAccountsV1(tx, staff);
@@ -374,6 +374,15 @@ export async function openTeachersPanelV1(
     return (await planOffersV1(tx, year, grids)).changed;
   });
   if (behind) await locked(database, year, (tx) => writeOffersV1(tx, year));
+}
+
+/** The Painel dos Professores of a year. */
+export async function openTeachersPanelV1(
+  database: GradebookPostgresTransactionalPortV1,
+  year: number,
+  staff: readonly TeacherAccountV1[] | null,
+): Promise<TeachersPanelV1> {
+  await bringTeachersV1(database, year, staff);
   return database.transaction(async (tx) => {
     await tx.executeNative('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY', []);
     return readPanelV1(tx, year);

@@ -49,7 +49,7 @@ export function Robot({
   useLayoutEffect(() => {
     if (!robot) return;
     const { canvas } = robot;
-    place.current!.prepend(canvas);
+    place.current!.appendChild(canvas);
     const size = new ResizeObserver(() =>
       robot.fit(canvas.clientWidth, canvas.clientHeight, Math.min(2, devicePixelRatio)),
     );

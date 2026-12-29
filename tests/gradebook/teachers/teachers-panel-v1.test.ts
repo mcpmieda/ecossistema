@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { PGlite } from '@electric-sql/pglite';
 import {
+  bringTeachersV1,
   changeTeachersPanelV1,
   openTeachersPanelV1,
 } from '../../../server/gradebook/application/teachers/teachers-panel-v1';
@@ -139,6 +140,35 @@ describe('opening the panel', () => {
     ]);
     const { rows } = await school.query('SELECT count(*)::int AS grades FROM gradebook.nota');
     expect(rows).toEqual([{ grades: 2 }]);
+  });
+  it('has the Portal do Aluno prepared again for a new subject, and not for another teacher', async () => {
+    const revision = async () =>
+      (
+        await school.query<{ revision: number }>(
+          'SELECT academic_counter::int AS revision FROM student_portal.academic_revision WHERE academic_year=2027',
+        )
+      ).rows[0]!.revision;
+    await open();
+    const first = await revision();
+    await readGrid([
+      ['LÍNGUA PORTUGUESA', MARCOS],
+      ['MATEMÁTICA', MARCOS],
+      ['ARTE', CECILIA],
+      ['HISTÓRIA'],
+    ]);
+    await bringTeachersV1(gradebookDatabaseV1(school), 2027);
+    expect((await offers()).at(-1)!.teacher).toBe('MARCOS TAVARES');
+    expect(await revision()).toBe(first);
+    await readGrid([
+      ['LÍNGUA PORTUGUESA', MARCOS],
+      ['MATEMÁTICA', MARCOS],
+      ['ARTE', CECILIA],
+      ['HISTÓRIA'],
+      ['CIÊNCIAS', MARCOS],
+    ]);
+    await bringTeachersV1(gradebookDatabaseV1(school), 2027);
+    expect(await offers()).toHaveLength(5);
+    expect(await revision()).toBeGreaterThan(first);
   });
   it('takes nothing away when the grid came without the teachers', async () => {
     await open();

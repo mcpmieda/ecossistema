@@ -189,13 +189,16 @@ export async function writeOffersV1(tx: TxV1, year: number): Promise<void> {
     WHERE o.ano=$1 AND o.turma_id=w.turma_id AND o.disciplina_id=w.disciplina_id AND o.professor_id<>w.professor_id`,
     [year, wanted],
   );
-  await tx.executeNative(
+  const born = await tx.executeNative(
     `INSERT INTO gradebook.oferta(ano,turma_id,disciplina_id,professor_id)
     SELECT $1::smallint,w.turma_id,w.disciplina_id,w.professor_id FROM (${offers}) w
-    WHERE NOT EXISTS(SELECT 1 FROM gradebook.oferta o WHERE o.turma_id=w.turma_id AND o.disciplina_id=w.disciplina_id)`,
+    WHERE NOT EXISTS(SELECT 1 FROM gradebook.oferta o WHERE o.turma_id=w.turma_id AND o.disciplina_id=w.disciplina_id)
+    RETURNING id`,
     [year, wanted],
   );
   await dropOffersV1(tx, plan.gone);
+  // Whose a subject is, no student sees.
+  if (!born.rows.length && !plan.gone.length) return recordResetWriteV1(tx, year, 'relation');
   await tx.executeNative(
     `INSERT INTO gradebook.instrumento(oferta_id,trimestre,slot,maximo)
     SELECT o.id,t,s,CASE s WHEN 1 THEN y.trimestre_avaliacao1[t]
