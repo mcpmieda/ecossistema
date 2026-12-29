@@ -212,6 +212,42 @@ async function createInEntraV1(
   }
 }
 
+/** Only what changed goes to Entra; an empty text clears the field. */
+const changedFieldsV1 = (before: EntraAccountV1, after: EntraAccountV1) => ({
+  ...(after.name === before.name ? {} : nameFieldsV1(after.name)),
+  ...(after.jobTitle === before.jobTitle ? {} : { jobTitle: after.jobTitle }),
+  ...(after.department === before.department ? {} : { department: after.department }),
+});
+
+/** The groups the old title gave and the new one does not. From any other the flow would put the
+ * person back, or it is not of this screen. */
+function requireLeavableV1(
+  rules: readonly TitleRuleV1[],
+  groupIds: readonly string[],
+  [oldKey, newKey]: readonly [string, string],
+): void {
+  const leavable = groupIds.every(
+    (id) => newKey !== oldKey && leadsToV1(rules, oldKey, id) && !leadsToV1(rules, newKey, id),
+  );
+  if (!leavable) throw new AccountsRefusalV1('invalid-request', 400);
+}
+
+/** Takes the account out of these groups; the answer is the ones it could not leave. */
+async function leaveGroupsV1(
+  context: AccountsContextV1,
+  accountId: string,
+  groupIds: readonly string[],
+): Promise<string[]> {
+  const kept: string[] = [];
+  for (const groupId of groupIds)
+    try {
+      await removeMemberV1(context.groups, { groupId, personId: accountId });
+    } catch {
+      kept.push(groupId);
+    }
+  return kept;
+}
+
 export async function editAccountV1(
   context: AccountsContextV1,
   input: {
@@ -225,61 +261,46 @@ export async function editAccountV1(
   },
 ): Promise<AccountsResponseV1> {
   const { env, graph } = context;
+  const { licence, leaveGroups } = input;
   const { account, places } = await targetV1(context, input.accountId);
-  if (input.licence && account.licensed) throw new AccountsRefusalV1('invalid-request', 400);
-  const jobTitle = input.jobTitle || null;
-  const [oldKey, newKey] = [cargoKeyV1(account.jobTitle ?? ''), cargoKeyV1(input.jobTitle)];
+  if (licence && account.licensed) throw new AccountsRefusalV1('invalid-request', 400);
   const rules = await titleRulesV1(env);
-  if (newKey !== oldKey) confirmAdminV1(context, rules, newKey, input.confirmAdmin);
-  // Only out of what the old title gave and the new one does not: the flow would put them back.
-  const mayLeave = (id: string) =>
-    newKey !== oldKey && leadsToV1(rules, oldKey, id) && !leadsToV1(rules, newKey, id);
-  if (!input.leaveGroups.every(mayLeave)) throw new AccountsRefusalV1('invalid-request', 400);
-  if (input.leaveGroups.some((id) => sameIdV1(id, env.GROUP_ADMIN_ID)))
+  const keys = [cargoKeyV1(account.jobTitle ?? ''), cargoKeyV1(input.jobTitle)] as const;
+  const titleChanged = keys[0] !== keys[1];
+  if (titleChanged) confirmAdminV1(context, rules, keys[1], input.confirmAdmin);
+  requireLeavableV1(rules, leaveGroups, keys);
+  if (leaveGroups.some((id) => sameIdV1(id, env.GROUP_ADMIN_ID)))
     await keepSecretariaV1(context, account.id);
 
   const changed: EntraAccountV1 = {
     ...account,
     name: input.name,
-    jobTitle,
+    jobTitle: input.jobTitle || null,
     department: input.department || null,
   };
-  const fields = {
-    ...(changed.name === account.name ? {} : nameFieldsV1(changed.name)),
-    ...(jobTitle === account.jobTitle ? {} : { jobTitle }),
-    ...(changed.department === account.department ? {} : { department: changed.department }),
-  };
-  const ids = new Set(places.ids);
-  const save = async () => {
-    if (Object.keys(fields).length > 0) await graph.update(account.id, fields);
-    if (input.licence) changed.licensed = await licensedV1(context, account.id, input.licence);
-    // After the new title is there: before it, the flow would put the person back.
-    const kept: string[] = [];
-    for (const groupId of input.leaveGroups)
-      try {
-        await removeMemberV1(context.groups, { groupId, personId: account.id });
-        ids.delete(groupId);
-      } catch {
-        kept.push(rules.find((rule) => sameIdV1(rule.groupId, groupId))?.groupName ?? groupId);
-      }
-    return kept;
-  };
-  const titles = [account.jobTitle, jobTitle].map((title) => title ?? 'sem cargo').join(' → ');
-  const same = Object.keys(fields).length === 0 && !input.licence && !input.leaveGroups.length;
-  const notLeft = same
-    ? []
-    : await recordedV1(
-        context,
-        { action: 'edit', account, detail: newKey === oldKey ? null : titles },
-        save,
-        (kept) => kept.length > 0 || (input.licence !== null && !changed.licensed),
-      );
+  const fields = changedFieldsV1(account, changed);
+  const titles = [account.jobTitle, changed.jobTitle].map((title) => title ?? 'sem cargo');
+  let kept: string[] = [];
+  // Saved without a change: nothing goes to Entra, nor to the history.
+  if (Object.keys(fields).length > 0 || licence || leaveGroups.length > 0)
+    kept = await recordedV1(
+      context,
+      { action: 'edit', account, detail: titleChanged ? titles.join(' → ') : null },
+      async () => {
+        if (Object.keys(fields).length > 0) await graph.update(account.id, fields);
+        if (licence) changed.licensed = await licensedV1(context, account.id, licence);
+        // After the new title is there: before it, the flow would put the person back.
+        return leaveGroupsV1(context, account.id, leaveGroups);
+      },
+      (notLeft) => notLeft.length > 0 || (licence !== null && !changed.licensed),
+    );
+  const ids = [...places.ids].filter((id) => !leaveGroups.includes(id) || kept.includes(id));
   return {
     contractVersion: 1,
     state: 'ok',
     operation: 'edit',
-    account: accountViewV1(context, changed, { ids, admin: false }, rules),
-    notLeft,
+    account: accountViewV1(context, changed, { ids: new Set(ids), admin: false }, rules),
+    notLeft: kept.map((id) => rules.find((rule) => rule.groupId === id)?.groupName ?? id),
   };
 }
 

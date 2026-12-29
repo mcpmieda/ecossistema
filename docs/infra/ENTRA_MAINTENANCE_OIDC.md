@@ -2,7 +2,7 @@
 
 ## Objetivo
 
-A identidade **Ecossistema Maintenance - GitHub OIDC** é separada de Operations e existe somente para manutenção delimitada dos dois App Registrations técnicos do Ecossistema.
+A identidade **Ecossistema Maintenance - GitHub OIDC** é separada de Operations e existe somente para manutenção delimitada dos App Registrations técnicos do Ecossistema: Web, Graph Backend e, quando existir, Contas ([`CONTAS.md`](CONTAS.md)).
 
 A fase A é um **dry-run sem mutação**. Ela não cria, altera ou remove certificados, owners, permissões ou applications.
 
@@ -139,7 +139,7 @@ O reparo falha fechado e só remove o certificado mais novo do slot selecionado 
 - o candidato mais novo tem menos de 24 horas;
 - não existe marcador `entra-pages-secret-written-<alvo>-<slot>` (artefato que a rotação publica logo depois de gravar o secret Pages) criado após esse candidato;
 - não existe deploy manual de produção concluído com sucesso após a criação desse candidato;
-- a identidade Maintenance continua restrita aos dois Application Objects oficiais e a `Application.ReadWrite.OwnedBy`.
+- a identidade Maintenance continua restrita aos Application Objects oficiais e a `Application.ReadWrite.OwnedBy`.
 
 Depois da remoção, o workflow relê o Entra e exige retorno a exatamente 2 certificados sem password credentials. O reparo não altera secret Pages e não executa deploy.
 

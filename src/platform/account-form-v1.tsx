@@ -46,6 +46,43 @@ export type AccountSavedV1 = {
   licenceRefused: boolean;
 };
 
+/** What a job title brings: administrator access, the groups of the old one to leave, a licence. */
+function titleEffectsV1(
+  jobTitle: string,
+  account: AccountViewV1 | null,
+  jobTitles: readonly AccountJobTitleV1[],
+) {
+  const key = cargoKeyV1(jobTitle);
+  if (key === cargoKeyV1(account?.jobTitle ?? ''))
+    return { givesAdmin: false, leaving: [], byTitle: 'faculty' as const };
+  const leadsTo = jobTitles.filter(({ title }) => cargoKeyV1(title) === key);
+  return {
+    givesAdmin: leadsTo.some(({ role }) => role === 'ADMINISTRADOR'),
+    leaving: (account?.titleGroups ?? []).filter(
+      ({ id }) => !leadsTo.some(({ groupId }) => groupId === id),
+    ),
+    byTitle: leadsTo.some(({ role }) => role === 'ALUNO')
+      ? ('student' as const)
+      : ('faculty' as const),
+  };
+}
+
+/** The titles the rules know and the accounts already have, each in the first way it was written. */
+function knownTitlesV1(
+  jobTitles: readonly AccountJobTitleV1[],
+  accounts: readonly AccountViewV1[],
+): [key: string, title: string][] {
+  const titles = new Map<string, string>();
+  for (const title of [
+    ...jobTitles.map((known) => known.title),
+    ...accounts.map(({ jobTitle, locked }) => (locked === 'admin' ? '' : (jobTitle ?? ''))),
+  ]) {
+    const key = cargoKeyV1(title);
+    if (key && !titles.has(key)) titles.set(key, title);
+  }
+  return [...titles];
+}
+
 /** One check on its own line. */
 function CheckV1({
   label,
@@ -94,30 +131,13 @@ export function AccountFormV1({
   const [failure, setFailure] = useState<string | null>(null);
 
   const titleKey = cargoKeyV1(jobTitle);
-  const titleChanged = titleKey !== cargoKeyV1(account?.jobTitle ?? '');
-  const leadsTo = jobTitles.filter(({ title }) => cargoKeyV1(title) === titleKey);
-  const givesAdmin =
-    titleChanged &&
-    titleKey !== '' &&
-    (adminFound === titleKey || leadsTo.some(({ role }) => role === 'ADMINISTRADOR'));
-  const leaving = titleChanged
-    ? (account?.titleGroups.filter(({ id }) => !leadsTo.some(({ groupId }) => groupId === id)) ??
-      [])
-    : [];
+  const effects = titleEffectsV1(jobTitle, account, jobTitles);
+  const givesAdmin = effects.givesAdmin || (adminFound !== '' && adminFound === titleKey);
   const email = typedEmail ?? proposedEmailV1(name, accounts);
-  const byTitle = leadsTo.some(({ role }) => role === 'ALUNO') ? 'student' : 'faculty';
-  const licence = chosenLicence ?? (account ? 'none' : byTitle);
-  const valid =
-    name.trim() !== '' &&
-    (account !== null || (titleKey !== '' && NEW_ACCOUNT_EMAIL_PATTERN_V1.test(email))) &&
-    (!givesAdmin || adminConfirmed);
-  // What the rules know, and what the accounts already have, so a title is not typed in two ways.
-  const titles = new Map<string, string>();
-  for (const title of [
-    ...jobTitles.map((item) => item.title),
-    ...accounts.map((item) => (item.locked === 'admin' ? '' : (item.jobTitle ?? ''))),
-  ])
-    if (title && !titles.has(cargoKeyV1(title))) titles.set(cargoKeyV1(title), title);
+  const licence = chosenLicence ?? (account ? 'none' : effects.byTitle);
+  const complete =
+    account !== null || (titleKey !== '' && NEW_ACCOUNT_EMAIL_PATTERN_V1.test(email));
+  const valid = name.trim() !== '' && complete && (!givesAdmin || adminConfirmed);
 
   async function save(event: FormEvent) {
     event.preventDefault();
@@ -137,7 +157,7 @@ export function AccountFormV1({
             operation: 'edit',
             accountId: account.id,
             ...person,
-            leaveGroups: leaving.map(({ id }) => id).filter((id) => !staysIn.has(id)),
+            leaveGroups: effects.leaving.map(({ id }) => id).filter((id) => !staysIn.has(id)),
           })
         : await requestAccountsV1({ operation: 'create', ...person, email });
       onSaved({
@@ -197,7 +217,7 @@ export function AccountFormV1({
                 </ComboBox.InputGroup>
                 <ComboBox.Popover>
                   <ListBox>
-                    {[...titles].map(([key, title]) => (
+                    {knownTitlesV1(jobTitles, accounts).map(([key, title]) => (
                       <ListBox.Item key={key} id={key} textValue={title}>
                         {title}
                         <ListBox.ItemIndicator />
@@ -219,7 +239,7 @@ export function AccountFormV1({
                   </Alert.Content>
                 </Alert>
               ) : null}
-              {leaving.map((group) => (
+              {effects.leaving.map((group) => (
                 <CheckV1
                   key={group.id}
                   label={`Tirar de ${group.name}`}

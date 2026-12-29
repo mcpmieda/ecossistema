@@ -16,7 +16,7 @@ import {
 } from '../../../shared/platform-accounts-v1';
 import { capabilitiesForSession, requireCapability } from '../../auth/capabilities';
 import { AuthorizationError } from '../../auth/roles';
-import { AuthenticationError, requireAuth } from '../../auth/session';
+import { AuthenticationError, requireAuth, type Session } from '../../auth/session';
 import type { RuntimeEnv } from '../../env';
 import { GraphError, graphFailureLogV1 } from '../../graph/client';
 import {
@@ -191,6 +191,25 @@ function failureV1(error: unknown): { state: AccountsFailureStateV1; status: num
   return { state: 'unavailable', status: 503 };
 }
 
+/** Where to confirm the password at Microsoft, or nowhere when it was done in the last minutes. */
+async function signInReplyV1(
+  request: Request,
+  env: RuntimeEnv,
+  session: Session,
+): Promise<Response> {
+  const started = (await signedInNowV1(request, env, session))
+    ? null
+    : await startAccountsSignInV1(env, session);
+  const response = reply({
+    contractVersion: 1,
+    state: 'ok',
+    operation: 'sign-in',
+    authorizeUrl: started?.authorizeUrl ?? null,
+  });
+  if (started) response.headers.append('Set-Cookie', started.cookie);
+  return response;
+}
+
 /** What stands before a change, and before the ways a person signs in are read. */
 async function guardV1(
   request: Request,
@@ -228,18 +247,7 @@ export async function handleAccountsRequestV1(
     if (!parsed.success) throw new HttpError(400, 'Invalid request');
     const input = parsed.data satisfies AccountsRequestV1;
     operation = input.operation;
-    if (input.operation === 'sign-in') {
-      const recent = await signedInNowV1(request, env, session);
-      const started = recent ? null : await startAccountsSignInV1(env, session);
-      const response = reply({
-        contractVersion: 1,
-        state: 'ok',
-        operation: 'sign-in',
-        authorizeUrl: started?.authorizeUrl ?? null,
-      });
-      if (started) response.headers.append('Set-Cookie', started.cookie);
-      return response;
-    }
+    if (input.operation === 'sign-in') return await signInReplyV1(request, env, session);
     const context = accountsContextV1(env, session);
     correlationId = context.groups.correlationId;
     // The request's connections end with it.

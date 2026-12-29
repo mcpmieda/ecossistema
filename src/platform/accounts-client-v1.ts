@@ -47,7 +47,8 @@ const FAILURE_TEXT_V1: Record<AccountsClientStateV1, string> = {
   'name-mismatch': 'O nome digitado não é o da conta.',
   'email-taken': 'Já existe uma conta com esse e-mail.',
   'email-refused': 'A Microsoft não aceitou esse e-mail.',
-  'microsoft-refused': 'A Microsoft recusou: falta uma permissão no app Contas.',
+  'microsoft-refused':
+    'A Microsoft recusou. Confira a chave, as permissões e o papel do app Contas.',
   'session-ended': 'Sua sessão terminou. Entre novamente.',
   unavailable: 'Não foi possível concluir agora. Tente de novo.',
 };

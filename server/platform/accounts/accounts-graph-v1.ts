@@ -6,7 +6,7 @@ import type {
 } from '../../../shared/platform-accounts-v1';
 import { graphCredentials, TechnicalCredentialError } from '../../auth/technical-identity';
 import type { RuntimeEnv } from '../../env';
-import { graphRequest } from '../../graph/client';
+import { getGraphToken, GraphError, graphRequest } from '../../graph/client';
 import { allPagesV1, statusOfV1, type PageV1 } from '../groups/groups-graph-v1';
 
 /** An account as Entra has it, before the Centro says what may be done with it. */
@@ -147,6 +147,21 @@ const LICENCE_SKUS_V1: Readonly<Record<AccountLicenceV1, string>> = {
 /** A new account takes a moment to reach the service that gives licences. */
 const LICENCE_WAITS_MS_V1 = [0, 1500, 4000];
 
+/**
+ * The app's token, which the client keeps for the request that follows. Microsoft answers 400 for an
+ * app it does not know or that was turned off: told apart here, because the 400 of a request means
+ * something else to whoever made it (an e-mail it does not take, a method it does not let go).
+ */
+async function requireTokenV1(changes: RuntimeEnv): Promise<void> {
+  try {
+    await getGraphToken(changes);
+  } catch (error) {
+    throw error instanceof GraphError && error.status === 400
+      ? new GraphError(401, error.correlationId)
+      : error;
+  }
+}
+
 /** `changes`: the Contas app; without it the port only reads. */
 export function graphAccountsPortV1(
   env: RuntimeEnv,
@@ -158,6 +173,7 @@ export function graphAccountsPortV1(
     body?: unknown,
   ): Promise<T> => {
     if (!changes) throw new Error('Contas is not connected');
+    await requireTokenV1(changes);
     return (await graphRequest<T>({ env: changes, method, path, body })).data;
   };
 

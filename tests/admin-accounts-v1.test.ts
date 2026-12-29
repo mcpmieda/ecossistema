@@ -454,6 +454,23 @@ describe('#1744 Contas: the key of its own', () => {
     });
     expect(history).toMatchObject([{ action: 'reset-password', outcome: 'failed' }]);
   });
+
+  it('an app turned off in Entra is told as such, not as an e-mail or a method refused', async () => {
+    // Its token is refused with the same 400 that a bad e-mail gets.
+    const off = { ...env, CONTAS_CLIENT_ID: CONTAS_CLIENT.replace(/1$/u, '2') };
+    const { fetcher } = graph;
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) =>
+      init?.body instanceof URLSearchParams && init.body.get('client_id') === off.CONTAS_CLIENT_ID
+        ? Response.json({ error: 'unauthorized_client' }, { status: 400 })
+        : fetcher(input, init),
+    );
+    for (const body of [NEW_ACCOUNT, { operation: 'reset-mfa', accountId: TEACHER }])
+      expect(await accounts(body, { environment: off })).toMatchObject({
+        status: 503,
+        body: { state: 'microsoft-refused' },
+      });
+    expect(graph.changes()).toEqual([]);
+  });
 });
 
 describe('#1744 Contas: the password is asked again before a sensitive change', () => {

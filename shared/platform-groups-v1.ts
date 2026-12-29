@@ -199,23 +199,21 @@ export type GroupDeleteResultV1 = (typeof GROUP_DELETE_RESULTS_V1)[number];
  * - `group-not-found`: the group no longer exists in Entra;
  * - `group-unrecorded`: the group was created in Entra but the Centro could not keep it.
  */
-export const GROUPS_FAILURE_STATES_V1 = [
-  'invalid-request',
-  'not-authorized',
-  'not-allowed',
-  'person-not-found',
-  'self-removal',
-  'name-taken',
-  'delete-not-allowed',
-  'name-mismatch',
-  'rule-duplicate',
-  'rule-not-found',
-  'rule-changed',
-  'group-has-rules',
-  'group-not-found',
-  'group-unrecorded',
-  'unavailable',
-] as const;
-export type GroupsFailureStateV1 = (typeof GROUPS_FAILURE_STATES_V1)[number];
+export type GroupsFailureStateV1 =
+  | 'invalid-request'
+  | 'not-authorized'
+  | 'not-allowed'
+  | 'person-not-found'
+  | 'self-removal'
+  | 'name-taken'
+  | 'delete-not-allowed'
+  | 'name-mismatch'
+  | 'rule-duplicate'
+  | 'rule-not-found'
+  | 'rule-changed'
+  | 'group-has-rules'
+  | 'group-not-found'
+  | 'group-unrecorded'
+  | 'unavailable';
 
 export type GroupsFailureV1 = { contractVersion: 1; state: GroupsFailureStateV1 };

@@ -292,7 +292,12 @@ export function AccountsSettingV1() {
       </Card.Header>
       <Card.Content className="grid gap-5 p-5 sm:p-6">
         <NoticeV1 notice={panel.isOpen ? null : notice} />
-        {data === null && !failed ? <Spinner size="sm" aria-label="Carregando contas" /> : null}
+        {data === null && !failed ? (
+          // As tall as the list it waits for, so the cards below stay where they are.
+          <div className="grid min-h-[49.5rem] place-items-center sm:min-h-[42.5rem]">
+            <Spinner size="sm" aria-label="Carregando contas" />
+          </div>
+        ) : null}
         {failed ? (
           <Alert status="danger">
             <Alert.Indicator />

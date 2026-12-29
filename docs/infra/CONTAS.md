@@ -6,7 +6,7 @@ Configurações › Contas: a Secretaria cria, edita, desativa, exclui e restaur
 
 ## Como protege
 
-- **A chave é separada.** Ler usa o app Graph Backend, que já lia as contas. Mudar usa o app Contas, com certificado próprio, guardado só no Centro: o Worker das planilhas não o tem.
+- **A chave é separada.** Ler as contas usa o app Graph Backend, que já as lia. Mudar, e ver o MFA, usa o app Contas, com certificado próprio, guardado só no Centro: o Worker das planilhas não o tem.
 - **Só a Secretaria**, conferido no Entra a cada mudança: a pessoa está no grupo, com a conta ativa e sem sessão encerrada desde que entrou.
 - **Senha da Microsoft de novo** para criar conta, trocar senha, encerrar sessões, refazer o MFA e excluir. Vale por 10 minutos. O login comum do Centro não conta: com a Microsoft aberta no navegador, ele passa sem pedir a senha.
 - **Conta com qualquer papel de administrador** só aparece, sem botão nenhum. Ninguém mexe na própria conta. A Secretaria nunca fica sem alguém ativo.
@@ -26,16 +26,16 @@ Faça tudo no mesmo dia, com uma conta de Administrador Global. Antes, a migrati
 
 **2. Dar as permissões.** Permissões de API › remova a `User.Read` que vem de fábrica › Adicionar › Microsoft Graph › **Permissões de aplicativo** › marque só estas oito › **Conceder consentimento do administrador**:
 
-| Permissão | O que deixa fazer |
+| Permissão | O que ela deixa fazer |
 |---|---|
-| `User.ReadWrite.All` | Criar, editar, desativar, reativar e excluir contas, e dar licença |
-| `User.DeleteRestore.All` | Restaurar uma conta excluída |
-| `User-PasswordProfile.ReadWrite.All` | Trocar a senha (junto com o papel do passo 3) |
-| `User.RevokeSessions.All` | Encerrar as sessões |
-| `UserAuthenticationMethod.Read.All` | Ver os métodos de MFA cadastrados |
-| `UserAuthMethod-Phone.ReadWrite.All` | Tirar o telefone do MFA |
-| `UserAuthMethod-MicrosoftAuthApp.ReadWrite.All` | Tirar o Microsoft Authenticator |
-| `UserAuthMethod-SoftwareOATH.ReadWrite.All` | Tirar o aplicativo de códigos |
+| `User.ReadWrite.All` | Criar, editar, desativar, reativar e excluir contas sem papel privilegiado, e dar ou tirar licença |
+| `User.DeleteRestore.All` | Restaurar (e excluir) contas |
+| `User-PasswordProfile.ReadWrite.All` | Trocar a senha, junto com o papel do passo 3 |
+| `User.RevokeSessions.All` | Encerrar as sessões de qualquer conta |
+| `UserAuthenticationMethod.Read.All` | Ver o MFA de qualquer conta, com o telefone inteiro (o Centro mostra só o final) |
+| `UserAuthMethod-Phone.ReadWrite.All` | Pôr e tirar telefone do MFA (o Centro só tira) |
+| `UserAuthMethod-MicrosoftAuthApp.ReadWrite.All` | O mesmo, para o Microsoft Authenticator |
+| `UserAuthMethod-SoftwareOATH.ReadWrite.All` | O mesmo, para o aplicativo de códigos |
 
 Nunca dê a `UserAuthenticationMethod.ReadWrite.All` nem a `UserAuthMethod-TAP`: elas criam o Passe de Acesso Temporário, que entra sem senha e sem MFA.
 
@@ -86,11 +86,11 @@ Depois rode o deploy oficial: segredo novo só vale na publicação seguinte.
 1. Nova conta: "Teste do Centro", cargo sem regra de grupo. Anote a senha e entre com ela numa janela anônima: tem de pedir uma senha nova.
 2. Edite nome, cargo e setor. Ponha o cargo "professor", espere 5 minutos e confira o grupo. Troque o cargo e tire do grupo.
 3. Troque a senha; encerre as sessões; desative e reative.
-4. Cadastre um telefone no MFA da conta e use **Refazer o MFA**. Confirme que o próximo login pede o cadastro de novo **antes** de usar com alguém de verdade: hoje a escola tem o Microsoft Authenticator desligado e os Padrões de segurança ligados, e a Microsoft avisa que desligar métodos assim pode deixar gente sem entrar.
+4. Cadastre um telefone no MFA da conta e use **Refazer o MFA**. Confirme que o próximo login pede o cadastro de novo, e que ele termina, **antes** de usar com alguém de verdade: com os Padrões de segurança ligados, a Microsoft avisa que desligar métodos (o Authenticator, por exemplo) pode deixar gente sem entrar. Os métodos ligados estão no Entra › Métodos de autenticação › Políticas.
 5. Exclua, veja em Excluídas e restaure. Exclua de novo.
 6. Confira que as contas de administrador aparecem sem botões, que a sua não muda, e que o histórico tem tudo.
 
-Se aparecer "A Microsoft recusou: falta uma permissão no app Contas", confira os passos 2, 3 e 4.
+Se aparecer "A Microsoft recusou. Confira a chave, as permissões e o papel do app Contas.", confira os passos 2, 3 e 4.
 
 ## Se a chave vazar
 
@@ -100,7 +100,7 @@ Se aparecer "A Microsoft recusou: falta uma permissão no app Contas", confira o
 4. Troque as senhas e refaça o MFA das contas mexidas. O app não consegue trocar a senha de um Administrador Global, mas confira os métodos de MFA de todos os administradores.
 5. Para voltar, refaça os passos 3, 4 e 5.
 
-Para só desligar o módulo, apague `CONTAS_CLIENT_ID` na Cloudflare e publique de novo: a tela volta a ser de consulta.
+Para só desligar o módulo, apague os três segredos `CONTAS_*` na Cloudflare e publique de novo: a tela volta a ser de consulta.
 
 ## O que a Microsoft não deixa
 
@@ -112,10 +112,10 @@ Conferido na documentação pública em 29/12/2026.
 | O telefone padrão do MFA não sai enquanto for o padrão ([phoneAuthenticationMethod](https://learn.microsoft.com/graph/api/phoneauthenticationmethod-delete?view=graph-rest-1.0)) | Tira os outros primeiro e tenta de novo. Se ainda ficar, a tela diz qual, e um administrador tira no portal |
 | Refazer o MFA tira telefone, Authenticator e aplicativo de códigos, como o [botão da própria Microsoft](https://learn.microsoft.com/entra/identity/authentication/howto-mfa-userdevicesettings). Chave de acesso, Windows Hello e e-mail ficam | Aparecem na lista, sem botão |
 | O login não prova sozinho quando a senha foi digitada ([declarações opcionais](https://learn.microsoft.com/entra/identity-platform/optional-claims-reference)) | Passo 8 |
-| Conta com papel privilegiado não pode ser mudada nem restaurada por app ([user-delete](https://learn.microsoft.com/graph/api/user-delete?view=graph-rest-1.0)) | O Centro nem tenta: qualquer papel bloqueia |
+| Um app não exclui nem restaura conta com papel privilegiado ([user-delete](https://learn.microsoft.com/graph/api/user-delete?view=graph-rest-1.0)) | O Centro nem tenta: qualquer papel bloqueia |
 | A auditoria vê que o app tem um papel, mas não qual | Confira o passo 3 à mão |
 
-Existem no catálogo da Microsoft versões das três últimas permissões que só apagam (`UserAuthMethod-Phone.Delete.All` e semelhantes), mas as páginas da API não as aceitam por escrito. Quando aceitarem, troque aqui e em `EXPECTED_APPLICATION_ROLES`.
+O catálogo da Microsoft tem versões das três últimas permissões que só apagam (`UserAuthMethod-Phone.Delete.All` e semelhantes), mas as páginas da API ainda não as citam. Quando citarem, troque aqui e em `EXPECTED_APPLICATION_ROLES` (`scripts/entra/operations-audit.ts`).
 
 ## Limites conhecidos
 

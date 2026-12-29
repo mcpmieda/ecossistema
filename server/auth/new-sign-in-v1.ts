@@ -25,7 +25,7 @@ export type NewSignInKindV1 = {
   /** Where Configurações reads how it ended: `#/configuracoes?<param>=`. */
   readonly param: 'grupos' | 'contas';
 };
-export type NewSignInV1 = AuthTransaction & { oid: string };
+type NewSignInV1 = AuthTransaction & { oid: string };
 /** As long as the transaction itself lasts (newAuthTransaction). */
 export const NEW_SIGN_IN_SECONDS_V1 = 600;
 

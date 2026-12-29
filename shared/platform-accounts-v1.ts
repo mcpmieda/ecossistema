@@ -194,20 +194,18 @@ export type AccountsSignInResultV1 = (typeof ACCOUNTS_SIGN_IN_RESULTS_V1)[number
  * - `email-refused`: Microsoft does not take that e-mail (its domain, or another object has it);
  * - `microsoft-refused`: the Contas app lacks a permission, its role or an accepted certificate.
  */
-export const ACCOUNTS_FAILURE_STATES_V1 = [
-  'invalid-request',
-  'not-authorized',
-  'not-connected',
-  'sign-in-required',
-  'account-not-found',
-  'own-account',
-  'admin-account',
-  'last-admin',
-  'admin-confirmation',
-  'name-mismatch',
-  'email-taken',
-  'email-refused',
-  'microsoft-refused',
-  'unavailable',
-] as const;
-export type AccountsFailureStateV1 = (typeof ACCOUNTS_FAILURE_STATES_V1)[number];
+export type AccountsFailureStateV1 =
+  | 'invalid-request'
+  | 'not-authorized'
+  | 'not-connected'
+  | 'sign-in-required'
+  | 'account-not-found'
+  | 'own-account'
+  | 'admin-account'
+  | 'last-admin'
+  | 'admin-confirmation'
+  | 'name-mismatch'
+  | 'email-taken'
+  | 'email-refused'
+  | 'microsoft-refused'
+  | 'unavailable';
