@@ -26,6 +26,7 @@ import {
 } from '../../shared/platform-groups-v1';
 import { ACCOUNT_EMAIL_PATTERN_V1 } from '../../shared/platform-access-v1';
 import { failureTextV1, requestGroupsV1 } from './groups-client-v1';
+import { takeReturnV1 } from './platform-call-v1';
 import { formatDate } from './presentation';
 
 /** A name compared without accents and without case. */
@@ -56,7 +57,7 @@ const OUTCOME_LABELS_V1: Record<GroupChangeV1['outcome'], string | null> = {
   failed: 'falhou',
 };
 
-type Notice = { tone: 'success' | 'warning' | 'danger'; text: string } | null;
+export type Notice = { tone: 'success' | 'warning' | 'danger'; text: string } | null;
 
 const DELETE_NOTICES_V1: Record<GroupDeleteResultV1, NonNullable<Notice>> = {
   excluido: { tone: 'success', text: 'Grupo excluído.' },
@@ -69,22 +70,9 @@ const DELETE_NOTICES_V1: Record<GroupDeleteResultV1, NonNullable<Notice>> = {
   },
 };
 
-/** How a deletion ended: read once from the address the browser came back to, then removed. */
 function takeDeleteResultV1(): Notice {
-  const query = new URLSearchParams(window.location.hash.split('?')[1] ?? '');
-  const result = query.get('grupos');
-  if (!result || !(GROUP_DELETE_RESULTS_V1 as readonly string[]).includes(result)) return null;
-  query.delete('grupos');
-  const rest = query.toString();
-  const search = rest ? `?${rest}` : '';
-  window.history.replaceState(
-    window.history.state,
-    '',
-    `${window.location.pathname}${window.location.search}#/configuracoes${search}`,
-  );
-  // replaceState does not tell the app the address changed, and it would remember the old one.
-  setTimeout(() => window.dispatchEvent(new HashChangeEvent('hashchange')), 0);
-  return DELETE_NOTICES_V1[result as GroupDeleteResultV1];
+  const result = takeReturnV1('grupos', GROUP_DELETE_RESULTS_V1);
+  return result && DELETE_NOTICES_V1[result];
 }
 
 /** The result of a change in Grupos and Regras de grupos. */

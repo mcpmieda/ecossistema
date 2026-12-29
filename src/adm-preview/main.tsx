@@ -2,6 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from '../App';
 import '../styles.css';
+import { ACCOUNTS_PATH_V1 } from '../../shared/platform-accounts-v1';
 import { PLATFORM_CAPABILITIES } from '../../shared/platform-contract';
 import { SCHOOL_LETTERHEAD_PATH_V1 } from '../../shared/school-letterhead-v1';
 import { TEACHERS_PANEL_PATH_V1 } from '../../shared/teachers/panel-v1';
@@ -11,6 +12,7 @@ import { previewAuditV1 } from './audit-preview-v1';
 import { previewFullscreenV1 } from './fullscreen-preview-v1';
 import { previewOneDriveSyncV1 } from './onedrive-sync-preview-v1';
 import { previewPhotosV1 } from './photos-preview-v1';
+import { previewAccountsV1 } from './accounts-preview-v1';
 import { previewGroupsV1 } from './groups-preview-v1';
 import { previewTeachersV1 } from './teachers-preview-v1';
 
@@ -188,6 +190,10 @@ function answerV1(request: PreviewRequestV1): Promise<Response> | Response | nul
   if (path === '/api/platform/access') return previewAccessV1(init);
   if (path === '/api/platform/groups' && typeof init?.body === 'string') {
     const answer = previewGroupsV1(init.body);
+    return json(answer.value, answer.status);
+  }
+  if (path === ACCOUNTS_PATH_V1 && typeof init?.body === 'string') {
+    const answer = previewAccountsV1(init.body);
     return json(answer.value, answer.status);
   }
   if (path.startsWith('/api/student-photos/')) return previewPhotosV1(nativeFetch, path, init);

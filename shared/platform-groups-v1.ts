@@ -67,6 +67,8 @@ export type GroupRuleV1 = {
   etag: string | null;
 };
 export const GROUP_RULE_CARGO_MAX_V1 = 120;
+/** The job title as the flow compares it: `toLower(trim(...))`, inner spaces kept. */
+export const cargoKeyV1 = (cargo: string) => cargo.trim().toLowerCase();
 export const GROUP_RULE_NOTE_MAX_V1 = 300;
 
 /** People the flow could not place (list ESTADO), to review. */

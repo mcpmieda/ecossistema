@@ -42,7 +42,7 @@ export type GroupsGraphPortV1 = {
 const PERSON_FIELDS_V1 = 'id,displayName,mail,userPrincipalName,jobTitle,accountEnabled';
 const GROUP_FIELDS_V1 = 'id,displayName,description,mail';
 /** A role group like ALUNOS can be large; 50 pages of 999 is far above the school. */
-const MEMBER_PAGES_MAX_V1 = 50;
+const PAGES_MAX_V1 = 50;
 
 type GraphUserV1 = {
   '@odata.type'?: string;
@@ -59,7 +59,7 @@ type GraphGroupV1 = {
   description?: string | null;
   mail?: string | null;
 };
-type PageV1<T> = { value: T[]; '@odata.nextLink'?: string };
+export type PageV1<T> = { value: T[]; '@odata.nextLink'?: string };
 
 export const personFromGraphV1 = (user: GraphUserV1): GroupPersonV1 => ({
   id: user.id,
@@ -86,8 +86,20 @@ const isUserV1 = (item: GraphUserV1) =>
   item['@odata.type'] === undefined || item['@odata.type'] === '#microsoft.graph.user';
 
 /** A status Graph answered with; anything else (transport, token) is rethrown. */
-const statusOfV1 = (error: unknown): number | null =>
+export const statusOfV1 = (error: unknown): number | null =>
   error instanceof GraphError ? error.status : null;
+
+/** Everything a Graph collection has, page after page. */
+export async function allPagesV1<T>(env: RuntimeEnv, first: string): Promise<T[]> {
+  const items: T[] = [];
+  let next: string | undefined = first;
+  for (let page = 0; next && page < PAGES_MAX_V1; page++) {
+    const answer: PageV1<T> = (await graphRequest<PageV1<T>>({ env, path: next })).data;
+    items.push(...answer.value);
+    next = answer['@odata.nextLink'];
+  }
+  return items;
+}
 
 /** Characters Graph would read as part of the address, not of the name. */
 const UNSAFE_LOOKUP_V1 = /[/\\?#%$]/u;
@@ -124,17 +136,6 @@ export function graphGroupsPortV1(env: RuntimeEnv): GroupsGraphPortV1 {
   const get = <T>(path: string, consistencyLevel?: 'eventual') =>
     graphRequest<T>({ env, path, consistencyLevel }).then((answer) => answer.data);
 
-  async function allPages<T>(first: string): Promise<T[]> {
-    const items: T[] = [];
-    let next: string | undefined = first;
-    for (let page = 0; next && page < MEMBER_PAGES_MAX_V1; page++) {
-      const answer: PageV1<T> = await get<PageV1<T>>(next);
-      items.push(...answer.value);
-      next = answer['@odata.nextLink'];
-    }
-    return items;
-  }
-
   const port: GroupsGraphPortV1 = {
     async group(id) {
       try {
@@ -157,7 +158,8 @@ export function graphGroupsPortV1(env: RuntimeEnv): GroupsGraphPortV1 {
     },
     async members(id) {
       const query = new URLSearchParams({ $select: PERSON_FIELDS_V1, $top: '999' });
-      const items = await allPages<GraphUserV1>(
+      const items = await allPagesV1<GraphUserV1>(
+        env,
         `/groups/${encodeURIComponent(id)}/members?${query.toString()}`,
       );
       return items.filter(isUserV1).map(personFromGraphV1);
@@ -221,7 +223,8 @@ export function graphGroupsPortV1(env: RuntimeEnv): GroupsGraphPortV1 {
     async holdsDirectoryRole(personId, roleObjectId) {
       // Transitive, so a role held through a role-assignable group counts. Without a directory
       // permission the roles come with their id only, which is enough here.
-      const items = await allPages<{ id: string }>(
+      const items = await allPagesV1<{ id: string }>(
+        env,
         `/users/${encodeURIComponent(personId)}/transitiveMemberOf?$select=id&$top=999`,
       );
       return items.some((item) => item.id.toLowerCase() === roleObjectId.toLowerCase());

@@ -38,6 +38,7 @@ if (typeof window !== 'undefined') {
 }
 import { formatDate, PageHeader } from './presentation';
 import { AccessGrantsSettingV1 } from './access-grants-setting-v1';
+import { AccountsSettingV1 } from './accounts-setting-v1';
 import { SchoolLetterheadSettingV1 } from './school-letterhead-setting-v1';
 import { GroupsSettingV1 } from './groups-setting-v1';
 import { GroupRulesSettingV1 } from './group-rules-setting-v1';
@@ -246,13 +247,14 @@ function SettingsPage() {
     <>
       <PageHeader
         title="Configurações"
-        description="Ano letivo, duração da sessão, cabeçalho dos documentos, acessos e grupos do Centro."
+        description="Ano letivo, duração da sessão, cabeçalho dos documentos, acessos, contas e grupos do Centro."
       />
 
       <SchoolYearsSettingV1 />
       <SessionDurationSetting />
       <SchoolLetterheadSettingV1 />
       <AccessGrantsSettingV1 />
+      <AccountsSettingV1 />
       <GroupsSettingV1 />
       <GroupRulesSettingV1 />
     </>
