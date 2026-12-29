@@ -62,6 +62,7 @@ import { handleAssessmentNamesRequestV1 } from '../server/gradebook/http/assessm
 import { handleRegistrationsRequestV1 } from '../server/gradebook/http/registrations-routes-v1';
 import { handleViewPreferencesRequestV1 } from '../server/gradebook/http/view-preferences-routes-v1';
 import { handleSchoolYearRequestV1 } from '../server/gradebook/http/school-year-routes-v1';
+import { handleTeachersPanelRequestV1 } from '../server/gradebook/http/teachers-panel-routes-v1';
 import { handleOneDriveSyncRequestV1 } from '../server/gradebook/http/onedrive-sync-routes-v1';
 import { withOfficialGradebookDatabaseV1 } from '../server/gradebook/persistence/postgres/official-gradebook-database-v1';
 import { collectorSignInReturnV1, handleCollectorRequestV1 } from '../server/collector/routes-v1';
@@ -201,6 +202,9 @@ async function routeOfficialGradebookRequestV1(
 
   const schoolYearResponse = await handleSchoolYearRequestV1(request, env, afterCommit);
   if (schoolYearResponse) return schoolYearResponse;
+
+  const teachersPanelResponse = await handleTeachersPanelRequestV1(request, env, afterCommit);
+  if (teachersPanelResponse) return teachersPanelResponse;
 
   const oneDriveSyncResponse = await handleOneDriveSyncRequestV1(request, env);
   if (oneDriveSyncResponse) return oneDriveSyncResponse;

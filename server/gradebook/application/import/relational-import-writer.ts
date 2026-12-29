@@ -1067,9 +1067,11 @@ async function persistNotes(
   request: GradebookNotesImportRequestV9,
   state: ImportStateV9,
 ): Promise<void> {
-  const year = await first<Row>(database, `SELECT ano FROM gradebook.ano_letivo WHERE ano = $1`, [
-    request.ano,
-  ]);
+  const year = await first<Row>(
+    database,
+    `SELECT ano, notas_no_site::int AS from_portal FROM gradebook.ano_letivo WHERE ano = $1`,
+    [request.ano],
+  );
   if (!year) {
     throw missingFromListV9(
       request.ano,
@@ -1077,6 +1079,11 @@ async function persistNotes(
       yearToOpenV1(request.ano),
     );
   }
+  if (isReportYearV1(request.ano) && asNumber(year.from_portal, 'from-portal') === 1)
+    throw new RelationalImportErrorV9(
+      'blocked',
+      `As notas de ${request.ano} são lançadas no Portal do Professor.`,
+    );
   const classRows = await all<Row>(
     database,
     `SELECT id, codigo FROM gradebook.turma WHERE ano = $1`,

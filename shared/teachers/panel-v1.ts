@@ -25,12 +25,13 @@ export type SchoolClassV1 = {
 export type TermIdV1 = 1 | 2 | 3;
 export type TermV1 = {
   id: TermIdV1;
-  /** 'AAAA-MM-DD': the last day grades are typed. */
+  /** 'AAAA-MM-DD': the last day its grades are typed. */
   closesOn: string | null;
-  /** What the first assessment is worth; the simulado is worth the rest of the two. */
+  /** The points of the trimester and of each of its parts, set in Banco de Notas › Configurações. */
+  total: number;
+  activities: number;
   first: number;
-  /** With grades already typed, what each is worth no longer changes. */
-  hasGrades: boolean;
+  second: number;
 };
 export type MissingV1 = { classId: string; subject: string; term: TermIdV1; count: number };
 /** One class's subject open again after the term closed. */
@@ -82,7 +83,7 @@ export type TeachersPanelChangeV1 =
   | { operation: 'link'; code: string; oid: string | null }
   | { operation: 'room'; classId: string; room: number | null }
   | { operation: 'source'; source: TeachersPanelV1['source'] }
-  | { operation: 'term'; term: TermIdV1; closesOn: string | null; first: number }
+  | { operation: 'term'; term: TermIdV1; closesOn: string | null }
   | ({ operation: 'release' } & ReleaseV1)
   | ({ operation: 'unrelease' } & Omit<ReleaseV1, 'until'>)
   | { operation: 'resource'; id: string; active: boolean }
@@ -92,9 +93,3 @@ export type TeachersPanelChangeV1 =
   | ({ operation: 'assistant' } & Partial<Omit<AssistantV1, 'spent' | 'used'>>);
 
 export const SCHOOL_ROOMS_V1 = [1, 2, 3, 4, 5, 6, 7, 8] as const;
-/** The points of a term, and of the first assessment and the simulado together. */
-export const TERM_POINTS_V1: Record<TermIdV1, { all: number; both: number }> = {
-  1: { all: 30, both: 13.5 },
-  2: { all: 30, both: 13.5 },
-  3: { all: 40, both: 18 },
-};

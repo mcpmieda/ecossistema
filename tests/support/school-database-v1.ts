@@ -47,6 +47,8 @@ const ORDER = [
   ['attendance', '0038', '0041'],
   ['gradebook-simplified', '0036', '0037'],
   ['student-portal', '0058'],
+  ['gradebook-simplified', '0038'],
+  ['student-portal', '0059'],
 ] as const;
 
 /** The numbered migrations of a folder, as `folder/file`. */
@@ -82,6 +84,14 @@ const tolerantRolesV1 = (sql: string) =>
       `DO $role$ BEGIN ${statement} EXCEPTION WHEN duplicate_object THEN NULL; END $role$;`,
   );
 
+/** What an invented year is graded with when the test does not say it. Production has no default: a
+ * year takes the points of the one before. */
+const INVENTED_POINTS = `ALTER TABLE gradebook.ano_letivo
+  ALTER COLUMN total_anual SET DEFAULT 100000,
+  ALTER COLUMN trimestre_total SET DEFAULT '{30000,30000,40000}',
+  ALTER COLUMN trimestre_qualitativo SET DEFAULT '{16500,16500,22000}',
+  ALTER COLUMN trimestre_avaliacao1 SET DEFAULT '{8500,8500,13000}';`;
+
 /** The school's schema on an empty disposable database, as production has it: the whole, or as it
  * was before the later migrations. */
 export async function installSchoolSchemaV1(
@@ -96,6 +106,8 @@ export async function installSchoolSchemaV1(
     await applyMigrationV1(database, path);
     if (path === 'gradebook-simplified/0001_current_schema.sql')
       await database.exec(read('gradebook-simplified/application_role_grants.sql'));
+    if (path === 'gradebook-simplified/0038_teachers_panel_v1.sql')
+      await database.exec(INVENTED_POINTS);
   }
 }
 

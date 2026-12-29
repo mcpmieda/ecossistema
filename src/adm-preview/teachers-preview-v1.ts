@@ -65,9 +65,9 @@ let panel: TeachersPanelV1 = {
   smecel: [],
   classes,
   terms: [
-    { id: 1, closesOn: dayFrom(9), first: 8.5, hasGrades: true },
-    { id: 2, closesOn: null, first: 8.5, hasGrades: false },
-    { id: 3, closesOn: null, first: 11, hasGrades: false },
+    { id: 1, closesOn: dayFrom(9), total: 30, activities: 16.5, first: 8.5, second: 5 },
+    { id: 2, closesOn: null, total: 30, activities: 16.5, first: 8.5, second: 5 },
+    { id: 3, closesOn: null, total: 40, activities: 22, first: 13, second: 5 },
   ],
   missing: [
     { classId: '6B', subject: 'INGLÊS', term: 1, count: 24 },
@@ -144,9 +144,7 @@ function apply(change: TeachersPanelChangeV1): Partial<TeachersPanelV1> {
   if (operation === 'term')
     return {
       terms: panel.terms.map((item) =>
-        item.id === change.term
-          ? { ...item, closesOn: change.closesOn, first: change.first }
-          : item,
+        item.id === change.term ? { ...item, closesOn: change.closesOn } : item,
       ),
     };
   if (operation === 'release' || operation === 'unrelease') {

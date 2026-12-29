@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { Button } from '@heroui/react';
 import { CalendarClock, ClipboardPen, LockKeyholeOpen, PencilLine } from 'lucide-react';
 import {
-  TERM_POINTS_V1,
   type MissingV1,
   type ReleaseV1,
   type TermIdV1,
@@ -20,7 +19,7 @@ import {
 } from '../../shared/ui/desk-v1';
 import { DayFieldV1 } from '../../shared/ui/day-field-v1';
 import { byCode, shortDay, usePanel } from './panel-data';
-import { Line, NumberBox, numberIn, Pick, written } from './parts';
+import { Line, Pick, written } from './parts';
 
 const TERMS: readonly { id: `${TermIdV1}`; name: string }[] = [
   { id: '1', name: '1º trimestre' },
@@ -30,13 +29,16 @@ const TERMS: readonly { id: `${TermIdV1}`; name: string }[] = [
 const today = () => new Date().toLocaleDateString('sv-SE');
 
 function TermLine({ term }: Readonly<{ term: TermV1 }>) {
-  const { busy, change } = usePanel();
+  const { panel, busy, change } = usePanel();
   const [day, setDay] = useState(term.closesOn ?? '');
-  const [first, setFirst] = useState(written(term.first));
-  const { all, both } = TERM_POINTS_V1[term.id];
-  const value = numberIn(first);
-  const fits = value !== null && value > 0 && value < both;
-  const changed = day !== (term.closesOn ?? '') || value !== term.first;
+  // After the trimester before and before the next, in the school year.
+  const fits =
+    day === '' ||
+    (Math.abs(Number(day.slice(0, 4)) - panel.year - 0.5) < 1 &&
+      panel.terms.every(
+        ({ id, closesOn }) =>
+          closesOn === null || id === term.id || (id < term.id ? closesOn < day : closesOn > day),
+      ));
   return (
     <tr className="table__row desk-line">
       <th scope="row" className="table__cell">
@@ -50,26 +52,17 @@ function TermLine({ term }: Readonly<{ term: TermV1 }>) {
           onChange={setDay}
         />
       </td>
-      <td className="table__cell">{written(all - both)}</td>
-      <td className="table__cell">
-        <NumberBox
-          label={`Valor da 1ª avaliação do ${term.id}º trimestre`}
-          hidden
-          value={first}
-          isDisabled={term.hasGrades}
-          onChange={setFirst}
-        />
-      </td>
-      <td className="table__cell">{fits ? written(both - value) : '–'}</td>
-      <td className="table__cell">{written(all)}</td>
+      {[term.activities, term.first, term.second, term.total].map((points, index) => (
+        <td key={index} className="table__cell">
+          {written(points)}
+        </td>
+      ))}
       <td className="table__cell">
         <Button
           size="sm"
           variant="primary"
-          isDisabled={!changed || !fits || busy}
-          onPress={() =>
-            void change({ operation: 'term', term: term.id, closesOn: day || null, first: value! })
-          }
+          isDisabled={day === (term.closesOn ?? '') || !fits || busy}
+          onPress={() => void change({ operation: 'term', term: term.id, closesOn: day || null })}
         >
           Salvar
         </Button>
@@ -183,13 +176,13 @@ export function GradingSection() {
               'Lançar até',
               'Atividades',
               '1ª avaliação',
-              'Simulado',
+              '2ª avaliação',
               'Total',
               'Ação',
             ]}
           >
             {panel.terms.map((term) => (
-              <TermLine key={`${term.id} ${term.closesOn} ${term.first}`} term={term} />
+              <TermLine key={`${term.id} ${term.closesOn}`} term={term} />
             ))}
           </DeskTableV1>
         </div>

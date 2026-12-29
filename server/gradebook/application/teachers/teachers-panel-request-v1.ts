@@ -1,0 +1,33 @@
+import { z } from 'zod';
+import type { TeachersPanelChangeV1 } from '../../../../shared/teachers/panel-v1';
+
+const day = z.iso.date();
+const classId = z.string().regex(/^[1-9]\d{0,9}$/u);
+const term = z.union([z.literal(1), z.literal(2), z.literal(3)]);
+const subject = z.string().min(1).max(120);
+const op = <Name extends string, Shape extends z.ZodRawShape>(operation: Name, shape: Shape) =>
+  z.object({ operation: z.literal(operation), ...shape }).strict();
+
+export const teachersPanelYearSchemaV1 = z.coerce.number().int().min(2000).max(9999);
+export const teachersPanelChangeSchemaV1 = z.discriminatedUnion('operation', [
+  op('open', { open: z.boolean() }),
+  op('access', { oid: z.uuid(), access: z.boolean() }),
+  op('link', { code: z.string().regex(/^[1-9]\d{0,11}$/u), oid: z.uuid().nullable() }),
+  op('room', { classId, room: z.number().int().min(1).max(8).nullable() }),
+  op('source', { source: z.enum(['portal', 'planilhas']) }),
+  op('term', { term, closesOn: day.nullable() }),
+  op('release', { classId, subject, term, until: day }),
+  op('unrelease', { classId, subject, term }),
+  op('resource', { id: z.string().min(1).max(40), active: z.boolean() }),
+  op('unbook', { id: z.uuid() }),
+  op('notice', { text: z.string().trim().min(1).max(160), until: day }),
+  op('unnotice', { id: z.uuid() }),
+  op('assistant', {
+    on: z.boolean().optional(),
+    grades: z.boolean().optional(),
+    bookings: z.boolean().optional(),
+    voice: z.boolean().optional(),
+    perDay: z.number().int().min(1).max(500).optional(),
+    monthLimit: z.number().int().min(0).max(1000).optional(),
+  }),
+]) satisfies z.ZodType<TeachersPanelChangeV1>;

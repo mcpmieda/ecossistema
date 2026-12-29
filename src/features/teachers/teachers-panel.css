@@ -175,10 +175,6 @@
   clip-path: inset(50%);
 }
 
-.tpanel-terms .tpanel-number {
-  width: 5rem;
-}
-
 .tpanel-terms .tpanel-day {
   min-width: 10rem;
 }
