@@ -207,8 +207,11 @@
     transform: translateY(26%);
   }
 }
-.th-scene[data-scene='escola'] .th-object {
-  --lap: 11cqh;
+.th-school {
+  --lap: 0px;
+
+  height: auto;
+  flex-basis: min(70cqw, 158cqh);
 }
 
 /* The room, with the lights going down. The number stands beside it: 28px is how much the two come
@@ -221,8 +224,8 @@
 
   position: relative;
   height: auto;
-  flex-basis: min(72cqw, 172cqh);
-  aspect-ratio: 1800 / 961;
+  flex-basis: min(72cqw, 96cqh * var(--ratio));
+  aspect-ratio: var(--ratio);
 }
 .th-room img {
   position: absolute;
@@ -231,7 +234,7 @@
   height: 100%;
 }
 .th-room img + img {
-  opacity: 0.9;
+  filter: brightness(0.34) saturate(0.6);
 }
 .th-scene[data-state='in'] .th-room img + img {
   animation: th-dim 0.9s 1.4s ease both;

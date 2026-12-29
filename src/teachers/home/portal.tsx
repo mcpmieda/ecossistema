@@ -3,15 +3,10 @@ import {
   Armchair,
   Bell,
   CalendarDays,
-  CircleAlert,
-  CircleCheck,
-  Gauge,
   House,
   LayoutGrid,
-  ListOrdered,
   LogOut,
   School,
-  PencilLine,
   Table2,
 } from 'lucide-react';
 import {
@@ -26,16 +21,7 @@ import {
   type ReactNode,
 } from 'react';
 import { SCHOOL_LOGO_SRC_V1 } from '../../shared/brand/school-mark-v1';
-import {
-  DeskChoiceV1,
-  DeskEmptyV1,
-  DeskGroupV1,
-  DeskPanelV1,
-  DeskStatsV1,
-  DeskStatV1,
-  DeskV1,
-} from '../../shared/ui/desk-v1';
-import { Agenda } from '../agenda';
+import { DeskChoiceV1 } from '../../shared/ui/desk-v1';
 import { Entrance } from '../entrance';
 import { GradesPhone } from '../grades';
 import type { Grades } from '../portal';
@@ -65,17 +51,21 @@ import {
   withShown,
   type Shown,
 } from './assistant';
+import { placeFor, nameOf, useBookings } from './bookings';
+import { ClassRing, MarkBars } from './charts';
 import { Classroom } from './classroom';
 import { Finder } from './finder';
 import { ClassPanel, StudentPanel, type SetMark } from './panels';
 import { planOf, ROOM_VIEW } from './plans';
 import type { Flying } from './school-map';
-import { LANDINGS, SCHOOL_MODEL } from './school-rooms';
-import { useSeating } from './seating';
+import { SCHOOL_MODEL, SCHOOL_ROOMS } from './school-rooms';
+import { useSeating, type Seating } from './seating';
 import { SeatingMap } from './seating-map';
 import { Sheet } from './sheet';
-import { averageShare, markItems, standingOf, withoutMark, type Lens } from './standing';
+import { withoutMark, type Lens } from './standing';
+import { tipsFor } from './tips';
 import { Today } from './today';
+import { nextLesson, Week } from './week';
 import './home.css';
 
 /** The 3D comes only when it is opened. */
@@ -133,7 +123,7 @@ const SUBJECT_OPTIONS = SUBJECT_IDS.map((id) => ({
 const PHONE = matchMedia('(max-width: 759px)');
 /** The pictures of the rooms the camera can fly to. */
 const landingPlans = (phone: boolean) =>
-  Object.keys(LANDINGS).flatMap((room) => planOf(Number(room), phone ? 'phone' : 'door') ?? []);
+  Object.keys(SCHOOL_ROOMS).map((room) => planOf(Number(room), phone ? 'phone' : 'door'));
 const usePhone = () =>
   useSyncExternalStore(
     (changed) => {
@@ -291,61 +281,30 @@ const classOptions = (classes: SchoolClass[], grades: Grades, term: Term, curren
     };
   });
 
-/** Beside the sheet while no student is open: what is left to type and the keys that help. */
+/** Beside the sheet while no student is open: the class in numbers and the keys that help. */
 function SheetPanel({
-  group,
   students,
   term,
-}: Readonly<{ group: SchoolClass; students: Student[]; term: Term }>) {
-  const average = averageShare(students.map((student) => standingOf(student, term)));
+  onMark,
+}: Readonly<{ students: Student[]; term: Term; onMark: (mark: MarkId) => void }>) {
   return (
-    <DeskPanelV1
-      icon={Table2}
-      title={group.label}
-      note={`${SUBJECTS[group.subject].name}, ${students.length} alunos`}
-    >
-      <DeskStatsV1 label="Quanto falta lançar">
-        {markItems(students).map(({ id, label, started, count = 0 }) => {
-          if (!started)
-            return (
-              <DeskStatV1 key={id} icon={PencilLine} label={label} value="–" note="não começou" />
-            );
-          return (
-            <DeskStatV1
-              key={id}
-              icon={count ? PencilLine : CircleCheck}
-              tone={count ? 'warning' : 'success'}
-              label={label}
-              value={count || 'Tudo'}
-              note={count ? 'por lançar' : 'lançado'}
-              share={1 - count / students.length}
-            />
-          );
-        })}
-        <DeskStatV1
-          icon={Gauge}
-          label="Aproveitamento"
-          value={average === null ? '–' : `${Math.round(average)}%`}
-        />
-      </DeskStatsV1>
-      <DeskGroupV1 label="Para digitar rápido">
-        <ul className="tr-tips">
-          <li>
-            <kbd>75</kbd> vira 7,5 sozinho
-          </li>
-          <li>
-            <kbd>Enter</kbd> desce para o próximo aluno
-          </li>
-          <li>
-            <kbd>←</kbd> <kbd>→</kbd> muda de avaliação
-          </li>
-          <li>
-            <kbd>N</kbd> marca “Não fez”
-          </li>
-        </ul>
-      </DeskGroupV1>
-      <DeskEmptyV1 icon={CircleAlert}>Clique num nome para abrir a ficha aqui.</DeskEmptyV1>
-    </DeskPanelV1>
+    <aside className="desk-panel ts-panel" aria-label="A turma em números">
+      <h2>A turma no trimestre</h2>
+      <ClassRing students={students} term={term} />
+      <h2>Por avaliação</h2>
+      <MarkBars students={students} onMark={onMark} />
+      <ul aria-label="Para digitar rápido">
+        <li>
+          <kbd>75</kbd> vira 7,5 sozinho
+        </li>
+        <li>
+          <kbd>Enter</kbd> vai para o próximo aluno
+        </li>
+        <li>
+          <kbd>N</kbd> marca “Não fez”
+        </li>
+      </ul>
+    </aside>
   );
 }
 
@@ -358,6 +317,8 @@ type ClassPageProps = Readonly<{
   onMark: (mark: MarkId) => void;
   studentId: string | null;
   onStudent: (id: string | null) => void;
+  /** Who sits where, as the teacher arranged it. */
+  seating: Seating;
   /** The open student's marks, if one is. */
   studentPanel: ReactNode;
 }>;
@@ -373,6 +334,7 @@ function ClassroomPage({
   studentId,
   onStudent,
   studentPanel,
+  seating,
   when,
   lens,
   onLens,
@@ -446,6 +408,7 @@ function ClassroomPage({
           key={String(phone)}
           group={group}
           students={students}
+          seating={seating}
           term={term}
           lens={lens}
           mark={mark}
@@ -504,42 +467,34 @@ function GradesPage({
         <ClosedTerm term={term} />
       </section>
     );
-  const panel = phone ? (
-    <DeskPanelV1
-      icon={Table2}
-      title="Lançar notas"
-      note="Toque numa célula e digite"
-      action={
-        <Button size="sm" onPress={() => onOneByOne(true)}>
-          <ListOrdered size={15} aria-hidden="true" />
-          Um por um
-        </Button>
-      }
-    >
-      {null}
-    </DeskPanelV1>
-  ) : (
-    (studentPanel ?? <SheetPanel group={group} students={students} term={term} />)
-  );
+  /** The column of an assessment, from its bars. */
+  const goTo = (id: MarkId) => {
+    onMark(id);
+    const fields = document.querySelectorAll<HTMLInputElement>(
+      `.ts-sheet [data-mark-column="${id}"] .tp-field`,
+    );
+    ([...fields].find(({ value }) => !value) ?? fields[0])?.focus();
+  };
   return (
-    <div className="tr-grades">
-      <h1 key={group.id} className="tr-letters">
-        {group.label}
-      </h1>
-      <img className="tr-objects" src={subjectObjects(group.subject)} alt="" />
-      <DeskV1 panel={panel}>
-        <Sheet
-          group={group}
-          students={students}
-          term={term}
-          phone={phone}
-          onSetMark={onSetMark}
-          onStudent={onStudent}
-          onMark={onMark}
-          onUndo={onUndo}
-          shown={shown}
-        />
-      </DeskV1>
+    <div className="ts">
+      <Sheet
+        key={group.id}
+        group={group}
+        students={students}
+        term={term}
+        phone={phone}
+        onSetMark={onSetMark}
+        onStudent={onStudent}
+        onMark={onMark}
+        onUndo={onUndo}
+        onOneByOne={() => onOneByOne(true)}
+        shown={shown}
+      />
+      {phone ? null : (
+        <div className="tr-side dark">
+          {studentPanel ?? <SheetPanel students={students} term={term} onMark={goTo} />}
+        </div>
+      )}
     </div>
   );
 }
@@ -599,6 +554,9 @@ export function HomePortal({ now }: Readonly<{ now: number }>) {
   }, [inside]);
   const group = classOf(classId);
   const seating = useSeating(group);
+  const bookings = useBookings();
+  /** The lesson chosen in the week. */
+  const [lesson, setLesson] = useState(() => nextLesson(now));
   const term = TERMS[Number(termAt)]!;
   const assistant = useAssistant({
     grades: saved,
@@ -618,6 +576,18 @@ export function HomePortal({ now }: Readonly<{ now: number }>) {
     },
     onSave: setMarks,
     onUndo: undo,
+    onBook: (wish, target, weekday) => {
+      const place = placeFor(bookings, wish, { group: target.id, weekday, now });
+      if (!place) return null;
+      bookings.toggle(place.resource, place.lesson);
+      setLesson(place.lesson);
+      go('semana');
+      const day = DAY_NAMES[place.lesson.weekday]!.split('-')[0];
+      return {
+        line: `${nameOf(place.resource)} reservado: ${target.label}, ${day}, ${clock(place.lesson.start)}.`,
+        undo: () => bookings.toggle(place.resource, place.lesson),
+      };
+    },
   });
   const { shown: asked } = assistant;
   /** While the request is read or its answer is on the page. */
@@ -628,7 +598,7 @@ export function HomePortal({ now }: Readonly<{ now: number }>) {
   }, [phone, tab, held]);
   const { answer, drop } = assistant;
   useEffect(() => {
-    if (tab !== 'sala' && answer.stays) drop();
+    if (answer.tip || (tab !== 'sala' && answer.stays)) drop();
   }, [tab]);
   /** The grade that cannot go in is brought to sight in the sheet. */
   const wrong = asked?.wrong.size ?? 0;
@@ -642,10 +612,13 @@ export function HomePortal({ now }: Readonly<{ now: number }>) {
 
   /** With the grades that wait already in their places. */
   const grades = withShown(saved, asked);
-  const setMarkHere: SetMark = (student, id, value) =>
-    assistant.waits(classId, id)
-      ? assistant.fix(student, value)
-      : setMarks(classId, id, new Map([[student, value]]));
+  const setMarkHere: SetMark = (student, id, value) => {
+    if (assistant.waits(classId, id)) return assistant.fix(student, value);
+    const waiting = saved[classId]!.filter(({ marks }) => marks[id] === null);
+    setMarks(classId, id, new Map([[student, value]]));
+    if (value !== null && waiting.length === 1 && waiting[0]!.id === student)
+      assistant.finished(group.label, id);
+  };
   const here = asked?.group === classId ? asked : null;
   const shown = term.week ? grades : NOT_OPEN;
   const students = shown[group.id]!;
@@ -719,15 +692,12 @@ export function HomePortal({ now }: Readonly<{ now: number }>) {
     <Finder grades={grades} onClass={(id) => openClassroom(id)} onStudent={openStudent} />
   );
 
-  /** The room's own picture, when the camera can fly to it with this class in it. */
-  const landingOf = ({ room, students: { length } }: SchoolClass) => {
+  /** The room's own picture, for the camera to fly to; none while the class has no room. */
+  const landingOf = ({ room }: SchoolClass) =>
     // The preview's other ways of seeing a room have their own cameras.
-    if (!phone && ROOM_VIEW !== 'door') return null;
-    const plan = planOf(room, phone ? 'phone' : 'door');
-    return room && LANDINGS[room] && plan && length <= plan.seats.length
-      ? { room, plan, phone }
-      : null;
-  };
+    room === undefined || (!phone && ROOM_VIEW !== 'door')
+      ? null
+      : { plan: planOf(room, phone ? 'phone' : 'door'), phone };
   const openSchool = () => {
     if (flying) return;
     cameFrom.current = tab === 'hoje' ? 'sala' : tab;
@@ -755,7 +725,16 @@ export function HomePortal({ now }: Readonly<{ now: number }>) {
     </Button>
   ) : null;
 
-  const shared = { group, students, term, phone, mark, studentId, studentPanel };
+  const shared = {
+    group,
+    students,
+    term,
+    phone,
+    mark,
+    studentId,
+    studentPanel,
+    seating: seating.seating,
+  };
   let page: ReactNode;
   if (tab === 'sala')
     page = (
@@ -801,13 +780,15 @@ export function HomePortal({ now }: Readonly<{ now: number }>) {
       <SeatingMap key={group.label} group={group} students={students} phone={phone} {...seating} />
     );
   else if (tab === 'escola') page = null;
-  // The week's lessons open the class's room.
   else if (tab === 'semana')
     page = (
-      <Agenda
+      <Week
         now={now}
-        go={(to) => openClassroom(to.split('/')[1]!)}
-        picture={({ subject }) => <img src={subjectObjects(subject)} alt="" />}
+        phone={phone}
+        picked={lesson}
+        bookings={bookings}
+        onPick={setLesson}
+        onClassroom={openClassroom}
       />
     );
   else
@@ -828,6 +809,21 @@ export function HomePortal({ now }: Readonly<{ now: number }>) {
       />
     );
   const examples = examplesFor(group, students, term);
+  const almost = examples.find(({ label }) => label.startsWith('Quem está quase'));
+  const tips = tipsFor({
+    now,
+    group,
+    grades: shown,
+    term,
+    onClassroom: openClassroom,
+    onGrades: openGrades,
+    onStudent: (id, who) => {
+      openStudent(id, who);
+      go('sala');
+    },
+    onWeek: () => go('semana'),
+    onAlmost: () => almost && void assistant.ask(almost.text, almost.answer),
+  });
   /** Over the page of the room it lands on, until the room is in sight. */
   const school =
     SCHOOL_MODEL && (tab === 'escola' || (flying && tab === 'sala')) ? (
@@ -930,7 +926,13 @@ export function HomePortal({ now }: Readonly<{ now: number }>) {
         {school}
       </main>
       {typing || tab === 'escola' ? null : (
-        <AssistantBar assistant={assistant} grades={grades} examples={examples} />
+        <AssistantBar
+          assistant={assistant}
+          grades={grades}
+          examples={examples}
+          tips={tips}
+          greets={tab === 'hoje'}
+        />
       )}
       {phone && !typing ? (
         <nav className="tp-bar" aria-label="Páginas">

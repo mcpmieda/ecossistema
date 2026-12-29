@@ -1,6 +1,7 @@
 import {
   CLASSES,
   MARKS,
+  TODAY,
   type Mark,
   type MarkId,
   type SchoolClass,
@@ -8,6 +9,7 @@ import {
   type Term,
 } from '../sample-data';
 import { SUBJECTS } from '../subjects';
+import { RESOURCES, type ResourceId } from './bookings';
 import { standingOf, type Lens } from './standing';
 
 export type Page = 'hoje' | 'sala' | 'mapa' | 'notas' | 'semana';
@@ -21,6 +23,8 @@ export type Reading = {
   doubt: { numbers: number[]; value?: Mark } | null;
   file: number | null;
   found: { number: number; text: string }[];
+  /** A projector or the video room asked for a lesson, on a day or on the next one there is. */
+  booking: { wish: ResourceId | 'projetor'; weekday: number | null } | null;
   line: string;
 };
 export const NOTHING: Reading = {
@@ -31,6 +35,7 @@ export const NOTHING: Reading = {
   doubt: null,
   file: null,
   found: [],
+  booking: null,
   line: '',
 };
 
@@ -117,7 +122,7 @@ export function instructions({
   return `Você é o assistente do Portal do Professor de uma escola. O professor escreve ou dita um pedido e você responde só com um JSON. O portal mostra na tela o que você entendeu, o professor confere e só ele grava.
 
 FORMATO, com os campos nesta ordem e nada fora do JSON:
-{"tela":null,"ver":null,"avaliacao":"avaliacao","notas":[],"duvida":null,"ficha":null,"destacar":[],"fala":""}
+{"tela":null,"ver":null,"avaliacao":"avaliacao","notas":[],"duvida":null,"ficha":null,"destacar":[],"reserva":null,"fala":""}
 
 tela: a página que ele pediu para abrir: "hoje", "sala", "mapa", "notas" ou "semana". Senão, null.
 ver: "ajuda" se ele quer ver quem precisa de ajuda ou está abaixo de 60%; "falta" se quer ver quem está sem nota; "regua" se quer a turma na régua dos pontos; "todos" se quer ver a turma toda. Senão, null.
@@ -126,6 +131,7 @@ notas: as notas que ele deu, uma por aluno, em ordem de número: {"n":4,"v":7.5}
 duvida: quando um nome serve para mais de um aluno ("#1|#2"): {"alunos":[1,2],"v":8}, sem "v" se ele não deu nota. Esses alunos não vão em notas.
 ficha: o número do aluno, quando ele pergunta de um aluno só, sem dar nota. Senão, null.
 destacar: quando ele pergunta quais alunos têm alguma coisa que não está em "ver", todos os que respondem à pergunta, conferidos um por um na lista: {"n":7,"t":"4 faltas"}. Em "t" vai o dado que responde, com até 10 letras.
+reserva: quando ele pede para reservar ou agendar um projetor ou a sala de vídeo: {"o":"projetor","dia":4}. Em "o" vai "projetor" (qualquer um livre), "projetor-1", "projetor-2", "projetor-3" ou "video". Em "dia", o dia da semana que ele disse, de 1 (segunda) a 5 (sexta), ou null. Hoje é ${TODAY.weekday}. O portal acha a aula e o horário. Senão, null.
 fala: uma frase simples de até 90 letras com a resposta ou o que você entendeu. Não diga que gravou. Se não der para atender, diga o que o portal faz.
 
 No pedido, "#5" é o aluno de número 5 e "#1|#2" é um nome de mais de um aluno.
@@ -159,6 +165,13 @@ const isMark = (value: unknown): value is Mark =>
   value === null || value === 'NF' || (typeof value === 'number' && value >= 0);
 const list = (value: unknown): Record<string, unknown>[] => (Array.isArray(value) ? value : []);
 
+const WISHES = ['projetor', ...RESOURCES.map(({ id }) => id)] as const;
+function bookingIn(said: { o?: unknown; dia?: unknown } | null): Reading['booking'] {
+  const wish = oneOf(WISHES, said?.o);
+  const day = said?.dia;
+  return wish && { wish, weekday: typeof day === 'number' && day >= 1 && day <= 5 ? day : null };
+}
+
 /** The whole answer, field by field; null when it is not one. */
 export function read(answer: string): Reading | null {
   let data: Record<string, unknown>;
@@ -186,6 +199,7 @@ export function read(answer: string): Reading | null {
       number: Number(n),
       text: String(t ?? '').slice(0, 12),
     })),
+    booking: bookingIn(data.reserva as { o?: unknown; dia?: unknown } | null),
     line: String(data.fala ?? '').slice(0, 160),
   };
 }
@@ -196,9 +210,24 @@ const MARK_WORDS = [
   [/atividade/u, 'atividades'],
   [/prova|avaliacao/u, 'avaliacao'],
 ] as const;
+const DAY_WORDS = ['domingo', 'segunda', 'terca', 'quarta', 'quinta', 'sexta', 'sabado'];
+/** "Reserve o projetor 2 para quinta": what is wanted and the day, when one is said. */
+function wished(text: string): Reading['booking'] {
+  const said = /(projetor|data ?show)\s*(\d)?|sala de video/u.exec(text);
+  if (!said || !/reserv|agend|marc|quero|preciso|separ/u.test(text)) return null;
+  const number = said[2] ? `projetor-${said[2]}` : 'projetor';
+  const wish = said[1] ? (oneOf(WISHES, number) ?? 'projetor') : 'video';
+  const named = DAY_WORDS.findIndex((day) => text.includes(day));
+  let weekday = named > 0 && named < 6 ? named : null;
+  if (/\bamanha\b/u.test(text)) weekday = TODAY.weekday + 1;
+  if (/\bhoje\b/u.test(text)) weekday = TODAY.weekday;
+  return { wish, weekday };
+}
 /** Without Claude, only the plainest requests: the demonstration still works. */
 export function guess(request: string, students: readonly Student[]): Reading | null {
   const text = plain(request);
+  const booking = wished(text);
+  if (booking) return { ...NOTHING, booking };
   const page = /\b(abr|mostr|vai|ver)/u.test(text)
     ? PAGES.find((name) => new RegExp(`\\b${name}\\b`, 'u').test(text))
     : undefined;

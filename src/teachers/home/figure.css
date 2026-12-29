@@ -24,6 +24,16 @@
   height: calc(var(--high) * var(--m) * 1px);
   margin: calc(var(--top) * var(--m) * 1px) 0 0 calc(var(--left) * var(--m) * 1px);
 }
+.tr-figure[data-size='behind'] {
+  --wide: 0.72;
+  --high: 1.46;
+  --left: -0.36;
+  --top: -0.36;
+  --hip: 50% 57.5%;
+  --shoulder: 68.7% 38%;
+  --lower: -0.17;
+  --behind: 0;
+}
 .tr-figure[data-size='phone'] {
   --wide: 0.72;
   --high: 1.38;
@@ -49,7 +59,7 @@
   transform-origin: var(--hip);
 }
 /* From the door the arm is in front of the body; from behind, on the other side of it. */
-.tr-figure[data-size='desk'] .tr-arm {
+.tr-figure[data-size='side'] .tr-arm {
   z-index: 1;
 }
 .tr-arm {
@@ -128,6 +138,10 @@
   align-self: flex-start;
   margin: calc(var(--m) * 0.17px) 0 0 calc(38px - var(--m) * 0.04px);
   font-size: clamp(9.5px, var(--m) * 0.16px, 12px);
+}
+/* Seen from behind, the row in front would cover it there: it goes beside the head. */
+.tr-room[data-figures='true'] .tr-students button:has([data-size='behind']) > span + span {
+  margin: calc(var(--face) * -0.5 - 7px) 0 0 calc(40px + var(--face) * 0.5);
 }
 @media (max-width: 759px) {
   .tr-room[data-figures='true'] .tr-students {

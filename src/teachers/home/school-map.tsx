@@ -4,14 +4,13 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { DeskChoiceV1 } from '../../shared/ui/desk-v1';
 import type { SchoolClass } from '../sample-data';
 import { SUBJECTS } from '../subjects';
-import { LANDINGS, SCHOOL_MODEL, SCHOOL_ROOMS, type Floor } from './school-rooms';
-import type { Plan } from './plans';
+import { landingIn, SCHOOL_MODEL, SCHOOL_ROOMS, type Floor } from './school-rooms';
+import type { Plan, Point } from './plans';
 import { projection, SCREEN_WIDTH } from './room';
 import { mountSchool, type Picture, type SchoolScene, type Sign } from './school-scene';
-import type { Point } from './seats';
 import './school-map.css';
 
-export type Flying = { way: 'in' | 'out'; room: number; plan: Plan; phone: boolean };
+export type Flying = { way: 'in' | 'out'; plan: Plan; phone: boolean };
 type Shift = SchoolClass['shift'];
 const SHIFTS: { id: Shift; label: string }[] = [
   { id: 'matutino', label: 'Manhã' },
@@ -71,8 +70,15 @@ function putSigns(
 
 /** The room's students and the words on its screen, which are the page's own, go with the room from
  * the moment the flight leaves, each in its place. */
-function goingAlong(box: DOMRect, plan: Plan): Pick<Picture, 'follow'> & { leave: () => void } {
+function goingAlong(
+  box: DOMRect,
+  plan: Plan,
+): Pick<Picture, 'places' | 'follow'> & { leave: () => void } {
   const students = [...document.querySelectorAll<HTMLElement>('.tr-students li')];
+  const places = students.map(({ style }): Point => [
+    parseFloat(style.left),
+    parseFloat(style.top),
+  ]);
   const screen = document.querySelector<HTMLElement>('.tr-screen');
   const still = screen?.style.transform ?? '';
   const high = Math.round(SCREEN_WIDTH * plan.screenRatio);
@@ -81,9 +87,10 @@ function goingAlong(box: DOMRect, plan: Plan): Pick<Picture, 'follow'> & { leave
     ((y - box.top) / box.width) * SCREEN_WIDTH,
   ];
   return {
+    places,
     follow: (seats, corners) => {
       students.forEach((student, index) => {
-        const [left, top] = plan.seats[index]!;
+        const [left, top] = places[index]!;
         const { x, y, scale } = seats[index]!;
         const [dx, dy] = [
           x - box.left - (left / 100) * box.width,
@@ -156,7 +163,7 @@ export default function SchoolMap({
   const pick = (room: number) => {
     const group = here.get(room);
     if (!group || flying) return;
-    if (!LANDINGS[room] || !onFly(group)) scene.current?.enter(room, () => onClass(group.id));
+    if (!onFly(group)) scene.current?.enter(room, () => onClass(group.id));
   };
   const latest = useRef(pick);
   latest.current = pick;
@@ -203,19 +210,19 @@ export default function SchoolMap({
   told.current = { onTakeOff, onLanded };
   useEffect(() => {
     if (!flying || state === 'coming') return;
-    const { way, room, plan, phone } = flying;
+    const { way, plan, phone } = flying;
     // The page under it takes a moment to be measured: its bar grows with the classes.
     const wait = window.setTimeout(
       () => {
         const picture = document.querySelector('.tr-picture');
         if (!picture || !scene.current) return told.current.onLanded();
         const box = picture.getBoundingClientRect();
-        const { follow, leave } = goingAlong(box, plan);
+        const { places, follow, leave } = goingAlong(box, plan);
         void scene.current.fly(
           way,
-          room,
-          LANDINGS[room]![phone ? 'phone' : 'desk'],
-          { box, plan, follow },
+          plan.room,
+          landingIn(plan.room, phone),
+          { box, plan, places, follow },
           {
             begun: () => told.current.onTakeOff(),
             done: () => {

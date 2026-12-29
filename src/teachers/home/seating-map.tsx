@@ -20,25 +20,20 @@ import { SUBJECTS } from '../subjects';
 import { Face } from '../ui';
 import { RoomScreen, useStage } from './room';
 import star from './assets/estrela-xerife.webp';
-import { PER_ROW, SHERIFF_SEAT, seatName, type Seating } from './seating';
-import { MAP_ROOMS } from './map-rooms';
-import type { Point } from './seats';
+import { planOf, seatsFor, type Point } from './plans';
+import { seatName, type Desks, type Seating } from './seating';
 import { firstName } from './standing';
 
-const PICTURES = import.meta.glob<string>('./assets/mapa-*.webp', {
-  eager: true,
-  query: '?url',
-  import: 'default',
-});
 /** How long after the map opens the invented newcomer enrols, in ms. */
 const ENROLS_AFTER = 2600;
 /** From this many px a press on a student is a drag. */
 const DRAG_FROM = 6;
-const ARROWS: Record<string, number> = {
-  ArrowLeft: -1,
-  ArrowRight: 1,
-  ArrowUp: -PER_ROW,
-  ArrowDown: PER_ROW,
+/** Seats and rows each arrow goes. */
+const ARROWS: Record<string, readonly [seats: number, rows: number]> = {
+  ArrowLeft: [-1, 0],
+  ArrowRight: [1, 0],
+  ArrowUp: [0, -1],
+  ArrowDown: [0, 1],
 };
 type Drag = { seat: number; at: Point; over: number | null };
 
@@ -52,13 +47,14 @@ function seatAt([x, y]: Point, seats: readonly Point[], ratio: number): number |
 
 /**
  * Where each student sits, arranged by the teacher: dragged with the finger or the mouse, or by
- * choosing a student and then a seat, which also works from the keyboard. The room has the rows the
- * class needs, and whoever enrols shows up on a free seat. No grade is shown here.
+ * choosing a student and then a seat, which also works from the keyboard. The room is the class's own,
+ * and whoever enrols shows up on a free seat. No grade is shown here.
  */
 export function SeatingMap({
   group,
   students: listed,
   phone,
+  desks,
   seating,
   onMove,
   onUndo,
@@ -68,6 +64,7 @@ export function SeatingMap({
   group: SchoolClass;
   students: Student[];
   phone: boolean;
+  desks: Desks;
   seating: Seating;
   onMove: (from: number, to: number) => void;
   onUndo?: () => void;
@@ -75,10 +72,10 @@ export function SeatingMap({
   /** Brings in the newcomer who has not enrolled yet. */
   onEnrol?: () => void;
 }>) {
-  const rows = seating.length / PER_ROW;
-  const view = MAP_ROOMS[rows]![phone ? 'phone' : 'desk'];
-  const picture = PICTURES[`./assets/mapa-${phone ? 'celular' : 'computador'}-${rows}.webp`];
-  const kept = view.seats[SHERIFF_SEAT]!;
+  const { across, sheriff } = desks;
+  const view = planOf(group.room, phone ? 'phone' : 'above');
+  const seats = seatsFor(view, seating.length);
+  const kept = seats[sheriff]!;
   const students = listed.filter(({ id }) => seating.includes(id));
   const { stage, scale } = useStage(phone ? 0.39 : 0.9);
   /** The seat of the student chosen to change places. */
@@ -111,7 +108,7 @@ export function SeatingMap({
     const other = studentAt(to);
     setHeld(null);
     if (!student || from === to) return;
-    if (to === SHERIFF_SEAT) {
+    if (to === sheriff) {
       setNews('Essa carteira é do xerife e fica sempre vazia.');
       return;
     }
@@ -119,7 +116,7 @@ export function SeatingMap({
     setNews(
       other
         ? `${firstName(student)} e ${firstName(other)} trocaram de lugar.`
-        : `${firstName(student)} foi para a ${seatName(to)}.`,
+        : `${firstName(student)} foi para a ${seatName(to, desks)}.`,
     );
   };
   const choose = (seat: number) => {
@@ -144,7 +141,7 @@ export function SeatingMap({
       ((clientY - box.top) / box.height) * 100,
     ];
     setHeld(null);
-    setDrag({ seat: start.seat, at, over: seatAt(at, view.seats, view.height / view.width) });
+    setDrag({ seat: start.seat, at, over: seatAt(at, seats, view.height / view.width) });
   };
   const pointerEnd = (drop: boolean) => {
     pressed.current = null;
@@ -163,10 +160,10 @@ export function SeatingMap({
     const step = ARROWS[event.key];
     if (!step) return;
     event.preventDefault();
-    const next = reached + step;
+    const [seat, row] = step;
+    const next = reached + seat + row * across;
     // Left and right stop at the end of the row.
-    const sameRow = Math.floor(next / PER_ROW) === Math.floor(reached / PER_ROW);
-    if (Math.abs(step) === 1 && !sameRow) return;
+    if (seat && Math.floor(next / across) !== Math.floor(reached / across)) return;
     event.currentTarget.querySelectorAll('button')[next]?.focus();
   };
 
@@ -230,7 +227,7 @@ export function SeatingMap({
             } as CSSProperties
           }
         >
-          <img className="tr-picture" src={picture} alt="" draggable={false} />
+          <img className="tr-picture" src={view.light} alt="" draggable={false} />
           <RoomScreen
             view={view}
             group={group}
@@ -238,22 +235,20 @@ export function SeatingMap({
             detail={SUBJECTS[group.subject].name}
           />
           <ol className="tm-seats" aria-label={`Carteiras do ${group.label}`} onKeyDown={keyDown}>
-            {view.seats.map(([x, y], seat) => {
+            {seats.map(([x, y], seat) => {
               const student = studentAt(seat);
-              const empty = seat === SHERIFF_SEAT ? 'do xerife, sempre vazia' : 'vazia';
+              const empty = seat === sheriff ? 'do xerife, sempre vazia' : 'vazia';
               const label = student ? described(student) : empty;
               return (
-                <li key={seatName(seat)} style={{ left: `${x}%`, top: `${y}%` }}>
+                <li key={seatName(seat, desks)} style={{ left: `${x}%`, top: `${y}%` }}>
                   <button
                     type="button"
                     tabIndex={seat === reached ? 0 : -1}
-                    title={
-                      student?.name ?? (seat === SHERIFF_SEAT ? 'Carteira do xerife' : undefined)
-                    }
-                    aria-label={`${seatName(seat)}: ${label}`}
+                    title={student?.name ?? (seat === sheriff ? 'Carteira do xerife' : undefined)}
+                    aria-label={`${seatName(seat, desks)}: ${label}`}
                     aria-pressed={seat === held}
                     data-taken={student !== undefined}
-                    data-kept={seat === SHERIFF_SEAT}
+                    data-kept={seat === sheriff}
                     data-over={drag?.over === seat && drag.seat !== seat}
                     onFocus={() => setReached(seat)}
                     onPointerDown={(event) => pointerDown(event, seat)}
@@ -277,7 +272,7 @@ export function SeatingMap({
             {students.map((student) => {
               const seat = seating.indexOf(student.id);
               const dragged = drag?.seat === seat;
-              const [x, y] = dragged ? drag.at : view.seats[seat]!;
+              const [x, y] = dragged ? drag.at : seats[seat]!;
               return (
                 <li
                   key={student.id}
@@ -334,7 +329,7 @@ export function SeatingMap({
                         <DeskPersonV1
                           photo={<Face name={student.name} tint={student.number} size="sm" />}
                           name={student.name}
-                          note={student.newcomer ? `Novo, ${seatName(seat)}` : seatName(seat)}
+                          note={`${student.newcomer ? 'Novo, ' : ''}${seatName(seat, desks)}`}
                         />
                       </button>
                     </li>

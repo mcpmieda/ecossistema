@@ -14,6 +14,7 @@
   translate: -50%;
 }
 .ta-box {
+  container: ta / inline-size;
   position: relative;
   border-radius: 24px;
   background: rgb(20 24 84 / 0.93);
@@ -22,21 +23,21 @@
     0 18px 44px -14px rgb(6 8 40 / 0.85);
   backdrop-filter: blur(14px);
 }
+/* The words leave the robot its place, which grows with it. */
+.ta {
+  --beside: calc(var(--robot) * var(--robot-small) + 4px);
+}
+.ta[data-row='true'] {
+  --beside: calc(var(--robot) - 8px);
+}
 .ta form {
   display: flex;
   min-height: 46px;
   align-items: flex-end;
   gap: 6px;
   padding: 6px;
-}
-.ta-coin {
-  width: 26px;
-  height: 26px;
-  margin: 4px 2px 4px 6px;
-}
-/* The coin only turns while something is being read. */
-.ta:not([data-reading='true']) .ta-coin > span {
-  animation: none;
+  padding-left: var(--beside);
+  transition: padding-left 0.45s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 .ta textarea {
   min-width: 0;
@@ -125,7 +126,7 @@
   min-height: 0;
   align-items: center;
   gap: 6px;
-  padding: 0 8px 0 16px;
+  padding: 0 8px 0 var(--beside);
   animation: ta-in 0.3s ease both;
 }
 .ta-answer[data-on='true'] > div {
@@ -204,6 +205,34 @@
   }
 }
 
+/* In the day, under the teacher's own notes, where it covers no class. */
+@media (min-width: 1001px) {
+  .tr[data-page='hoje'] .ta {
+    --ta-w: clamp(300px, 28vw, 380px);
+
+    right: 24px;
+    left: auto;
+    translate: none;
+  }
+}
+/* Narrow, what can be done goes under the words. */
+@container ta (max-width: 420px) {
+  .ta-answer > div:has(p[data-alone='true']) {
+    flex-wrap: wrap;
+    align-content: center;
+    gap: 2px 4px;
+  }
+  .ta-answer[data-on='true'] > div:has(p[data-alone='true'] + .button + .button) {
+    min-height: 84px;
+  }
+  .ta-answer p[data-alone='true'] {
+    flex: 1 1 calc(100% - 44px);
+  }
+  .ta-answer p[data-alone='true'] + .button:not(:last-of-type) {
+    order: 1;
+  }
+}
+
 /* What is worth asking, in one row over the field and only while it is touched. */
 .ta-examples {
   display: flex;
@@ -229,15 +258,10 @@
   color: #181d62;
 }
 
-/* Every page ends over the field. */
-.tr:has(.ta) > main {
-  padding-bottom: 66px;
-}
-.tr:has(.ta-answer[data-on='true']) > main {
-  padding-bottom: 122px;
-}
-.tr[data-page='sala']:has(.ta) > main {
-  padding-bottom: 0;
+/* The day ends over the field, on its own ground. */
+.th-page {
+  box-sizing: border-box;
+  padding-bottom: 72px;
 }
 
 /* In the room, on a computer, the field is on the room's own foot, between the caption and the draw. */
@@ -408,9 +432,6 @@
   .ta form {
     min-height: 50px;
   }
-  .ta-coin {
-    margin-block: 6px;
-  }
   .ta-answer .button {
     height: 40px;
   }
@@ -427,12 +448,14 @@
     height: 38px;
     flex: none;
   }
-  .tr:has(.ta) > main,
-  .tr[data-page='sala']:has(.ta) > main {
+  .tr:has(.ta) > main {
     padding-bottom: calc(138px + env(safe-area-inset-bottom));
   }
-  .tr:has(.ta-answer[data-on='true']) > main {
-    padding-bottom: calc(184px + env(safe-area-inset-bottom));
+  .tr[data-page='hoje'] > main {
+    padding: 0;
+  }
+  .th-page {
+    padding-bottom: calc(150px + env(safe-area-inset-bottom));
   }
   .tr-room {
     scroll-margin-top: calc(var(--bars) - 44px);

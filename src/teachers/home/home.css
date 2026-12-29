@@ -1,31 +1,21 @@
 /*
  * The home in tiles: the portal's own sheet, plus the Centro's pieces its other pages are made of
- * (the Desempenho's matrix, the filter tags, the desk panel).
+ * (the filter tags, the desk panel).
  */
 @import '../teachers.css';
-@import '@heroui/styles/components/chip.css' layer(components);
 @import '@heroui/styles/components/search-field.css' layer(components);
 @import '@heroui/styles/components/slider.css' layer(components);
 @import '@heroui/styles/components/surface.css' layer(components);
-@import '@heroui/styles/components/table.css' layer(components);
 @import '@heroui/styles/components/tabs.css' layer(components);
 @import '@heroui/styles/components/tag.css' layer(components);
 @import '@heroui/styles/components/tag-group.css' layer(components);
-@import '../../features/gradebook/performance/performance-v2.css';
 @import './centro.css';
 @import './shell.css';
 @import './stage.css';
 @import './today.css';
 @import './classroom.css';
+@import './sheet.css';
+@import './week.css';
 @import './seating.css';
 @source './*.tsx';
-@source '../../features/gradebook/performance/performance-display-v2.tsx';
-@source '../../features/gradebook/performance/performance-grid-v2.tsx';
 @source '../../shared/ui/*.tsx';
-/* What the Centro's sheet gives the matrix. */
-:root {
-  --platform-ease: cubic-bezier(0.16, 1, 0.3, 1);
-  --performance-above: #1677ff;
-  --performance-below: #f05a67;
-  --performance-pending: #e7a736;
-}

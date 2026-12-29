@@ -14,12 +14,10 @@ import {
   type Student,
   type Term,
 } from '../sample-data';
+import { SchoolPicture } from '../school-picture';
 import { SUBJECTS, subjectObjects } from '../subjects';
 import { Face } from '../ui';
 import mug from './assets/caneca.webp';
-import morning from './assets/escola-manha.webp';
-import night from './assets/escola-noite.webp';
-import afternoon from './assets/escola-tarde.webp';
 import { drawFacts, factsOf } from './facts';
 import { LiveTile } from './live-tile';
 import { LitRoom, Stage, type Act, type Scene } from './stage';
@@ -33,7 +31,6 @@ import {
   type Standing,
 } from './standing';
 
-const SCHOOLS = { manha: morning, tarde: afternoon, noite: night } as const;
 /** The live tiles take turns: one of them changes at a time. */
 const TURN_MS = 5000;
 /** The faces that fit in one line. */
@@ -329,7 +326,7 @@ export function Today({
   }).map((fact): Scene => ({
     ...fact,
     look: 'escola',
-    picture: <img className="th-object" src={SCHOOLS[light]} alt="" />,
+    picture: <SchoolPicture light={light} className="th-object th-school" />,
   }));
   const actOf = (shown: Lesson): Act => {
     const { group } = shown;
@@ -374,7 +371,7 @@ export function Today({
               look: 'ajuda',
               big: String(needHelp.length),
               name: 'em alerta',
-              picture: <LitRoom students={students} term={term} />,
+              picture: <LitRoom group={group} students={students} term={term} />,
               children: (
                 <>
                   <h2>em alerta no {group.label}</h2>

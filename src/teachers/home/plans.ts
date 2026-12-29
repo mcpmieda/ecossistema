@@ -1,4 +1,5 @@
-import type { View } from './seats';
+/** A place in a picture of a room, in % of its width and height. */
+export type Point = readonly [x: number, y: number];
 
 const PICTURES = import.meta.glob<string>('./assets/salas/*.webp', {
   eager: true,
@@ -20,23 +21,94 @@ const asked = new URLSearchParams(location.search).get('vista');
 export const ROOM_VIEW =
   (Object.keys(VIEW_FILES) as RoomView[]).find((view) => VIEW_FILES[view] === asked) ?? 'door';
 
-type Measures = View & {
+type Measures = {
+  width: number;
+  height: number;
+  /** Each seat, from the front row, left to right for whoever looks at the board. */
+  seats: readonly Point[];
+  /** How many are in a row. */
+  across: number;
+  /** The corners of the board, clockwise from the top left, and its height for each width. */
+  screen: readonly [Point, Point, Point, Point];
+  screenRatio: number;
   /** Between two seats that are one behind the other, where they are closest, in % of the height. */
   row: number;
-  /** Where the picture of the whole school goes round the room, in % of the room's. */
-  around?: readonly [left: number, top: number, width: number];
+  /** Where the whole picture the room was cut from goes round it, in % of the room's. */
+  around: readonly [left: number, top: number, width: number];
 };
 /** A real room of the school, and the rest of the school faded round it. */
-export type Plan = Measures & { light: string; school?: string };
+export type Plan = Measures & { room: number; light: string; school?: string };
 
-/** The room a class is in, seen from there: none while the Centro has not said which. */
-export function planOf(room: number | undefined, view: RoomView): Plan | null {
-  const measures = MEASURES[room ?? 0]?.[view];
-  const picture = (kind = '') =>
-    PICTURES[`./assets/salas/sala-${room}-${VIEW_FILES[view]}${kind}.webp`];
-  const light = picture();
-  return measures && light ? { ...measures, light, school: picture('-escola') } : null;
+/** Where a class is drawn while the Centro has not said which room is its own. */
+const ANY_ROOM = 3;
+/** The line of desks by the door: the sheriff's is its first. */
+const DOOR_AT_RIGHT = new Set([6, 7, 8]);
+
+/** The room a class is in, seen from there or, where that picture is not at hand, from its door. */
+export function planOf(room: number | undefined, view: RoomView): Plan {
+  const at = room !== undefined && MEASURES[room] ? room : ANY_ROOM;
+  const picture = (from: RoomView, kind = '') =>
+    PICTURES[`./assets/salas/sala-${at}-${VIEW_FILES[from]}${kind}.webp`];
+  const seen = picture(view) ? view : 'door';
+  return {
+    ...MEASURES[at]![seen]!,
+    room: at,
+    light: picture(seen)!,
+    school: picture(seen, '-escola'),
+  };
 }
+
+/** The desks of a room, the same from wherever it is seen. */
+export function desksOf(room: number | undefined) {
+  const { across, seats, room: at } = planOf(room, 'door');
+  return { across, seats: seats.length, sheriff: DOOR_AT_RIGHT.has(at) ? across - 1 : 0 };
+}
+
+/** The place of so many seats: those of the room and, for a class larger than it, more rows on the
+ * same floor, the first of them between the desks and the board. */
+export function seatsFor({ seats, across }: Plan, count: number): readonly Point[] {
+  if (count <= seats.length) return seats;
+  const rows = seats.length / across;
+  const corner = (row: number, column: number) => seats[row * across + column]!;
+  const floor = onto([
+    corner(0, 0),
+    corner(0, across - 1),
+    corner(rows - 1, across - 1),
+    corner(rows - 1, 0),
+  ]);
+  const extra: Point[] = [];
+  for (let at = 0; seats.length + extra.length < count; at += 1) {
+    const row = at === 0 ? -1 : at - 0.5;
+    for (let column = 0; column < across; column += 1)
+      extra.push(floor(column / (across - 1), row / (rows - 1)));
+  }
+  return [...seats, ...extra];
+}
+
+/** Takes a square, from 0 to 1 each way, to four corners seen in perspective. */
+export function squareTo([a, b, c, d]: readonly [Point, Point, Point, Point]) {
+  const [dx1, dy1] = [b[0] - c[0], b[1] - c[1]];
+  const [dx2, dy2] = [d[0] - c[0], d[1] - c[1]];
+  const [dx3, dy3] = [a[0] - b[0] + c[0] - d[0], a[1] - b[1] + c[1] - d[1]];
+  const area = dx1 * dy2 - dx2 * dy1;
+  const g = (dx3 * dy2 - dx2 * dy3) / area;
+  const k = (dx1 * dy3 - dx3 * dy1) / area;
+  return {
+    across: [b[0] - a[0] + g * b[0], b[1] - a[1] + g * b[1], g],
+    down: [d[0] - a[0] + k * d[0], d[1] - a[1] + k * d[1], k],
+    from: a,
+  } as const;
+}
+const onto = (corners: readonly [Point, Point, Point, Point]) => {
+  const { across, down, from } = squareTo(corners);
+  return (u: number, v: number): Point => {
+    const depth = across[2] * u + down[2] * v + 1;
+    return [
+      (across[0] * u + down[0] * v + from[0]) / depth,
+      (across[1] * u + down[1] * v + from[1]) / depth,
+    ];
+  };
+};
 
 /** Measured in the 3D plan the pictures were rendered from. The width of the whole school is stretched
  * by the same amount for a wide screen; desks, doors and boards keep their size. */
@@ -44,29 +116,29 @@ export function planOf(room: number | undefined, view: RoomView): Plan | null {
 const MEASURES: Record<number, Partial<Record<RoomView, Measures>>> = {
   1: {
     door: {
-      width: 1220, height: 751, screenRatio: 0.4088, row: 9.7,
+      width: 1220, height: 751, screenRatio: 0.4088, row: 9.7, across: 5,
       screen: [[7.4, 45.91], [15.2, 20.68], [16.58, 36.31], [9.32, 62.73]],
       around: [-63.44, -46.74, 229.51],
       seats: [
         [42.24, 73.5], [43.76, 59.52], [45.1, 47.23], [46.28, 36.35], [47.34, 26.65], [53.5, 74.33], [54.29, 60.24],
         [54.99, 47.87], [55.61, 36.92], [56.16, 27.15], [64.84, 75.16], [64.9, 60.97], [64.95, 48.51], [65, 37.49],
-        [65.04, 27.66], [76.26, 76], [75.58, 61.7], [74.98, 49.16], [74.45, 38.06], [73.97, 28.18], [87.78, 76.84],
+        [65.04, 27.67], [76.26, 76], [75.58, 61.7], [74.98, 49.16], [74.45, 38.06], [73.97, 28.18], [87.78, 76.84],
         [86.34, 62.44], [85.07, 49.8], [83.95, 38.64], [82.96, 28.69],
       ],
     },
     back: {
-      width: 1174, height: 766, screenRatio: 0.4088, row: 7.1,
-      screen: [[38.73, 8.97], [65.51, 10.08], [65.01, 24.8], [39.18, 23.63]],
-      around: [-67.63, -45.56, 238.5],
+      width: 1173, height: 766, screenRatio: 0.4088, row: 7.1, across: 5,
+      screen: [[38.67, 8.97], [65.48, 10.08], [64.98, 24.8], [39.13, 23.63]],
+      around: [-67.77, -45.56, 238.7],
       seats: [
-        [21.45, 42.46], [36.65, 43.23], [51.99, 44.01], [67.45, 44.79], [83.06, 45.58], [19.77, 49.56], [35.57, 50.4],
-        [51.5, 51.24], [67.58, 52.09], [83.79, 52.94], [17.96, 57.25], [34.39, 58.15], [50.97, 59.06], [67.71, 59.99],
-        [84.6, 60.91], [16, 65.59], [33.12, 66.57], [50.4, 67.56], [67.85, 68.56], [85.47, 69.57], [13.86, 74.66],
-        [31.73, 75.73], [49.77, 76.81], [68.01, 77.9], [86.42, 79],
+        [21.38, 42.46], [36.6, 43.23], [51.95, 44.01], [67.43, 44.79], [83.04, 45.58], [19.71, 49.56], [35.51, 50.4],
+        [51.46, 51.24], [67.55, 52.09], [83.78, 52.94], [17.89, 57.25], [34.34, 58.15], [50.93, 59.06], [67.68, 59.99],
+        [84.59, 60.91], [15.93, 65.59], [33.06, 66.57], [50.36, 67.56], [67.82, 68.56], [85.46, 69.57], [13.79, 74.66],
+        [31.67, 75.73], [49.73, 76.81], [67.98, 77.9], [86.41, 79],
       ],
     },
     corner: {
-      width: 1274, height: 916, screenRatio: 0.4088, row: 7.25,
+      width: 1274, height: 916, screenRatio: 0.4088, row: 7.25, across: 5,
       screen: [[11.64, 31.84], [26.64, 15.17], [27.59, 27.59], [13.33, 45.14]],
       around: [-57.14, -33.08, 219.78],
       seats: [
@@ -77,19 +149,20 @@ const MEASURES: Record<number, Partial<Record<RoomView, Measures>>> = {
       ],
     },
     above: {
-      width: 1048, height: 871, screenRatio: 0.4088, row: 10.07,
-      screen: [[31.83, 5.56], [64.79, 5.56], [64.2, 14.32], [32.56, 14.32]],
-      around: [-83.68, -33.52, 267.18],
+      width: 1048, height: 872, screenRatio: 0.4088, row: 10.06, across: 5,
+      screen: [[31.83, 5.55], [64.79, 5.55], [64.2, 14.3], [32.56, 14.3]],
+      around: [-83.68, -33.49, 267.18],
       seats: [
-        [14.68, 44.14], [32.29, 44.14], [49.9, 44.14], [67.52, 44.14], [85.13, 44.14], [14.18, 54.21], [32.04, 54.21],
-        [49.9, 54.21], [67.77, 54.21], [85.63, 54.21], [13.66, 64.57], [31.78, 64.57], [49.9, 64.57], [68.03, 64.57],
-        [86.15, 64.57], [13.13, 75.24], [31.51, 75.24], [49.9, 75.24], [68.29, 75.24], [86.68, 75.24], [12.58, 86.23],
-        [31.24, 86.23], [49.9, 86.23], [68.57, 86.23], [87.23, 86.23],
+        [14.68, 44.09], [32.29, 44.09], [49.9, 44.09], [67.52, 44.09], [85.13, 44.09], [14.18, 54.15], [32.04, 54.15],
+        [49.9, 54.15], [67.77, 54.15], [85.63, 54.15], [13.66, 64.5], [31.78, 64.5], [49.9, 64.5], [68.03, 64.5],
+        [86.15, 64.5], [13.13, 75.16], [31.51, 75.16], [49.9, 75.16], [68.29, 75.16], [86.68, 75.16], [12.58, 86.13],
+        [31.24, 86.13], [49.9, 86.13], [68.57, 86.13], [87.23, 86.13],
       ],
     },
     phone: {
-      width: 823, height: 725, screenRatio: 0.4088, row: 8.99,
+      width: 823, height: 725, screenRatio: 0.4088, row: 8.99, across: 5,
       screen: [[30.93, 7.06], [65.44, 7.06], [64.66, 18.74], [31.87, 18.74]],
+      around: [-95.99, -28.97, 291.62],
       seats: [
         [18.56, 43.93], [34.19, 43.93], [49.82, 43.93], [65.45, 43.93], [81.08, 43.93], [17.62, 52.92], [33.72, 52.92],
         [49.82, 52.92], [65.92, 52.92], [82.02, 52.92], [16.62, 62.47], [33.22, 62.47], [49.82, 62.47], [66.42, 62.47],
@@ -100,7 +173,7 @@ const MEASURES: Record<number, Partial<Record<RoomView, Measures>>> = {
   },
   2: {
     door: {
-      width: 1262, height: 752, screenRatio: 0.3873, row: 9.68,
+      width: 1262, height: 752, screenRatio: 0.3873, row: 9.68, across: 5,
       screen: [[9.5, 45.21], [15.81, 24.39], [16.92, 36.65], [10.96, 58.24]],
       around: [-58.56, -46.54, 221.87],
       seats: [
@@ -111,18 +184,18 @@ const MEASURES: Record<number, Partial<Record<RoomView, Measures>>> = {
       ],
     },
     back: {
-      width: 1179, height: 778, screenRatio: 0.3873, row: 7.43,
-      screen: [[41.5, 11.17], [63.29, 12.07], [62.97, 23.35], [41.79, 22.41]],
-      around: [-66.92, -43.57, 237.49],
+      width: 1180, height: 778, screenRatio: 0.3873, row: 7.43, across: 5,
+      screen: [[41.47, 11.17], [63.24, 12.07], [62.92, 23.35], [41.75, 22.41]],
+      around: [-66.86, -43.57, 237.29],
       seats: [
-        [22, 42.16], [37.07, 42.92], [52.26, 43.67], [67.58, 44.44], [83.03, 45.21], [20.23, 49.59], [35.92, 50.4],
-        [51.74, 51.23], [67.7, 52.06], [83.81, 52.9], [18.31, 57.65], [34.67, 58.54], [51.18, 59.44], [67.84, 60.35],
-        [84.66, 61.26], [16.21, 66.45], [33.31, 67.42], [50.57, 68.4], [68, 69.39], [85.59, 70.39], [13.92, 76.08],
-        [31.82, 77.15], [49.9, 78.23], [68.16, 79.32], [86.61, 80.42],
+        [21.98, 42.16], [37.03, 42.92], [52.21, 43.67], [67.52, 44.44], [82.96, 45.21], [20.22, 49.59], [35.89, 50.4],
+        [51.7, 51.23], [67.65, 52.06], [83.74, 52.9], [18.29, 57.65], [34.64, 58.54], [51.14, 59.44], [67.79, 60.35],
+        [84.59, 61.26], [16.2, 66.45], [33.28, 67.42], [50.53, 68.4], [67.94, 69.39], [85.52, 70.4], [13.91, 76.08],
+        [31.79, 77.15], [49.86, 78.23], [68.11, 79.32], [86.54, 80.42],
       ],
     },
     corner: {
-      width: 1306, height: 922, screenRatio: 0.3873, row: 7.17,
+      width: 1306, height: 922, screenRatio: 0.3873, row: 7.17, across: 5,
       screen: [[13.95, 31.51], [25.99, 17.87], [26.77, 27.54], [15.2, 41.75]],
       around: [-53.75, -32.43, 214.4],
       seats: [
@@ -133,7 +206,7 @@ const MEASURES: Record<number, Partial<Record<RoomView, Measures>>> = {
       ],
     },
     above: {
-      width: 1050, height: 895, screenRatio: 0.3873, row: 10.44,
+      width: 1050, height: 895, screenRatio: 0.3873, row: 10.44, across: 5,
       screen: [[34.9, 7.49], [61.84, 7.49], [61.47, 14.18], [35.37, 14.18]],
       around: [-83.43, -30.28, 266.67],
       seats: [
@@ -144,8 +217,9 @@ const MEASURES: Record<number, Partial<Record<RoomView, Measures>>> = {
       ],
     },
     phone: {
-      width: 826, height: 740, screenRatio: 0.3873, row: 9.35,
+      width: 826, height: 740, screenRatio: 0.3873, row: 9.35, across: 5,
       screen: [[34.35, 9.01], [62.42, 9.01], [61.93, 17.96], [34.95, 17.96]],
+      around: [-95.4, -26.62, 290.56],
       seats: [
         [18.86, 43.63], [34.37, 43.63], [49.88, 43.63], [65.39, 43.63], [80.9, 43.63], [17.86, 52.98], [33.87, 52.98],
         [49.88, 52.98], [65.89, 52.98], [81.9, 52.98], [16.8, 62.96], [33.34, 62.96], [49.88, 62.96], [66.42, 62.96],
@@ -156,7 +230,7 @@ const MEASURES: Record<number, Partial<Record<RoomView, Measures>>> = {
   },
   3: {
     door: {
-      width: 1275, height: 771, screenRatio: 0.3992, row: 10.32,
+      width: 1275, height: 771, screenRatio: 0.3992, row: 10.32, across: 5,
       screen: [[8.86, 45.72], [15.65, 23.8], [16.88, 37.02], [10.49, 59.84]],
       around: [-57.73, -44.62, 219.61],
       seats: [
@@ -167,7 +241,7 @@ const MEASURES: Record<number, Partial<Record<RoomView, Measures>>> = {
       ],
     },
     back: {
-      width: 1228, height: 782, screenRatio: 0.3992, row: 7.3,
+      width: 1228, height: 782, screenRatio: 0.3992, row: 7.3, across: 5,
       screen: [[40.85, 10.55], [63.37, 11.5], [63.01, 23.94], [41.18, 22.94]],
       around: [-62.3, -43.48, 228.01],
       seats: [
@@ -178,7 +252,7 @@ const MEASURES: Record<number, Partial<Record<RoomView, Measures>>> = {
       ],
     },
     corner: {
-      width: 1323, height: 941, screenRatio: 0.3992, row: 7.69,
+      width: 1323, height: 941, screenRatio: 0.3992, row: 7.69, across: 5,
       screen: [[13.48, 31.72], [26.35, 17.31], [27.21, 27.8], [14.89, 42.86]],
       around: [-52.38, -31.35, 211.64],
       seats: [
@@ -189,19 +263,20 @@ const MEASURES: Record<number, Partial<Record<RoomView, Measures>>> = {
       ],
     },
     above: {
-      width: 1092, height: 896, screenRatio: 0.3992, row: 10.29,
-      screen: [[34.26, 6.66], [62.18, 6.66], [61.75, 14.07], [34.81, 14.07]],
-      around: [-78.3, -30.58, 256.41],
+      width: 1091, height: 896, screenRatio: 0.3992, row: 10.29, across: 5,
+      screen: [[34.29, 6.66], [62.24, 6.66], [61.81, 14.07], [34.84, 14.07]],
+      around: [-78.37, -30.58, 256.65],
       seats: [
-        [14.26, 44], [29.25, 44], [46.84, 44], [64.44, 44], [82.69, 44], [13.72, 54.29], [28.94, 54.29],
-        [46.8, 54.29], [64.66, 54.29], [83.18, 54.29], [13.17, 64.9], [28.62, 64.9], [46.75, 64.9], [64.89, 64.9],
-        [83.69, 64.9], [12.6, 75.84], [28.29, 75.84], [46.7, 75.84], [65.12, 75.84], [84.22, 75.84], [12.01, 87.13],
-        [27.95, 87.13], [46.65, 87.13], [65.36, 87.13], [84.76, 87.13],
+        [14.28, 44], [29.28, 44], [46.89, 44], [64.5, 44], [82.76, 44], [13.74, 54.29], [28.97, 54.29],
+        [46.84, 54.29], [64.72, 54.29], [83.26, 54.29], [13.18, 64.9], [28.64, 64.9], [46.79, 64.9], [64.94, 64.9],
+        [83.77, 64.9], [12.61, 75.84], [28.31, 75.84], [46.75, 75.84], [65.18, 75.84], [84.29, 75.84], [12.02, 87.13],
+        [27.97, 87.13], [46.69, 87.13], [65.42, 87.13], [84.83, 87.13],
       ],
     },
     phone: {
-      width: 858, height: 742, screenRatio: 0.3992, row: 9.22,
+      width: 858, height: 742, screenRatio: 0.3992, row: 9.22, across: 5,
       screen: [[33.67, 8.27], [62.78, 8.27], [62.22, 18.16], [34.37, 18.16]],
+      around: [-89.98, -26.82, 279.72],
       seats: [
         [18.31, 43.59], [31.58, 43.59], [47.17, 43.59], [62.76, 43.59], [78.92, 43.59], [17.31, 52.81], [31.01, 52.81],
         [47.08, 52.81], [63.16, 52.81], [79.84, 52.81], [16.25, 62.63], [30.39, 62.63], [46.99, 62.63], [63.6, 62.63],
@@ -212,7 +287,7 @@ const MEASURES: Record<number, Partial<Record<RoomView, Measures>>> = {
   },
   4: {
     door: {
-      width: 1521, height: 823, screenRatio: 0.3989, row: 7.95,
+      width: 1521, height: 823, screenRatio: 0.3989, row: 7.95, across: 6,
       screen: [[11.18, 38.97], [16.9, 20.59], [17.98, 32.17], [12.58, 51.29]],
       around: [-40.57, -40.1, 184.09],
       seats: [
@@ -225,7 +300,7 @@ const MEASURES: Record<number, Partial<Record<RoomView, Measures>>> = {
       ],
     },
     back: {
-      width: 1397, height: 874, screenRatio: 0.3989, row: 6.57,
+      width: 1397, height: 874, screenRatio: 0.3989, row: 6.57, across: 6,
       screen: [[46.33, 8.7], [64.59, 9.47], [64.22, 19.83], [46.47, 19.03]],
       around: [-48.82, -36.27, 200.43],
       seats: [
@@ -238,7 +313,7 @@ const MEASURES: Record<number, Partial<Record<RoomView, Measures>>> = {
       ],
     },
     corner: {
-      width: 1523, height: 1032, screenRatio: 0.3989, row: 5.67,
+      width: 1523, height: 1032, screenRatio: 0.3989, row: 5.67, across: 6,
       screen: [[16.71, 26.08], [27.15, 14.48], [27.91, 23.37], [17.88, 35.5]],
       around: [-38.67, -26.55, 183.85],
       seats: [
@@ -251,21 +326,22 @@ const MEASURES: Record<number, Partial<Record<RoomView, Measures>>> = {
       ],
     },
     above: {
-      width: 1214, height: 1026, screenRatio: 0.3989, row: 9.36,
-      screen: [[40.94, 5.87], [64.36, 5.87], [63.88, 12.09], [41.23, 12.09]],
-      around: [-65.65, -21.35, 230.64],
+      width: 1214, height: 1027, screenRatio: 0.3989, row: 9.35, across: 6,
+      screen: [[40.94, 5.87], [64.36, 5.87], [63.88, 12.08], [41.23, 12.08]],
+      around: [-65.65, -21.32, 230.64],
       seats: [
-        [14.27, 37.97], [28.43, 37.97], [42.59, 37.97], [56.75, 37.97], [70.91, 37.97], [85.07, 37.97], [13.71, 47.33],
-        [28.1, 47.33], [42.48, 47.33], [56.86, 47.33], [71.24, 47.33], [85.63, 47.33], [13.13, 56.99], [27.75, 56.99],
-        [42.36, 56.99], [56.98, 56.99], [71.59, 56.99], [86.21, 56.99], [12.54, 66.96], [27.39, 66.96], [42.24, 66.96],
-        [57.1, 66.96], [71.95, 66.96], [86.8, 66.96], [11.92, 77.27], [27.02, 77.27], [42.12, 77.27], [57.22, 77.27],
-        [72.32, 77.27], [87.42, 77.27], [11.28, 87.93], [26.64, 87.93], [41.99, 87.93], [57.35, 87.93], [72.7, 87.93],
-        [88.06, 87.93],
+        [14.27, 37.93], [28.43, 37.93], [42.59, 37.93], [56.75, 37.93], [70.91, 37.93], [85.07, 37.93], [13.71, 47.28],
+        [28.1, 47.28], [42.48, 47.28], [56.86, 47.28], [71.24, 47.28], [85.63, 47.28], [13.13, 56.93], [27.75, 56.93],
+        [42.36, 56.93], [56.98, 56.93], [71.59, 56.93], [86.21, 56.93], [12.54, 66.9], [27.39, 66.9], [42.24, 66.9],
+        [57.1, 66.9], [71.95, 66.9], [86.8, 66.9], [11.92, 77.2], [27.02, 77.2], [42.12, 77.2], [57.22, 77.2],
+        [72.32, 77.2], [87.42, 77.2], [11.28, 87.84], [26.64, 87.84], [41.99, 87.84], [57.35, 87.84], [72.7, 87.84],
+        [88.06, 87.84],
       ],
     },
     phone: {
-      width: 969, height: 842, screenRatio: 0.3989, row: 8.28,
+      width: 969, height: 842, screenRatio: 0.3989, row: 8.28, across: 6,
       screen: [[40.1, 6.87], [63.95, 6.87], [63.37, 15.12], [40.48, 15.12]],
+      around: [-74.3, -19.6, 247.68],
       seats: [
         [18.99, 37.34], [31.21, 37.34], [43.43, 37.34], [55.65, 37.34], [67.86, 37.34], [80.08, 37.34], [17.98, 45.62],
         [30.61, 45.62], [43.22, 45.62], [55.85, 45.62], [68.47, 45.62], [81.09, 45.62], [16.91, 54.48], [29.96, 54.48],
@@ -278,7 +354,7 @@ const MEASURES: Record<number, Partial<Record<RoomView, Measures>>> = {
   },
   5: {
     door: {
-      width: 1146, height: 891, screenRatio: 0.3949, row: 6.62,
+      width: 1146, height: 891, screenRatio: 0.3949, row: 6.62, across: 5,
       screen: [[42.92, 9.59], [66.56, 10.53], [66.14, 21.22], [43.21, 20.23]],
       around: [-69.46, -34.34, 244.33],
       seats: [
@@ -290,7 +366,7 @@ const MEASURES: Record<number, Partial<Record<RoomView, Measures>>> = {
       ],
     },
     back: {
-      width: 1140, height: 886, screenRatio: 0.3949, row: 6.69,
+      width: 1140, height: 886, screenRatio: 0.3949, row: 6.69, across: 5,
       screen: [[41.7, 9.59], [65.48, 10.39], [65.07, 21.14], [42.01, 20.3]],
       around: [-70.88, -34.65, 245.61],
       seats: [
@@ -302,19 +378,19 @@ const MEASURES: Record<number, Partial<Record<RoomView, Measures>>> = {
       ],
     },
     corner: {
-      width: 1277, height: 1026, screenRatio: 0.3949, row: 4.87,
-      screen: [[58.35, 11.17], [78.59, 16.06], [77.87, 25.53], [58.26, 20.39]],
-      around: [-54.19, -26.41, 219.26],
+      width: 1278, height: 1026, screenRatio: 0.3949, row: 4.87, across: 5,
+      screen: [[58.38, 11.17], [78.61, 16.06], [77.89, 25.53], [58.29, 20.39]],
+      around: [-54.07, -26.41, 219.09],
       seats: [
-        [38, 30.04], [48.89, 33.28], [60.35, 36.68], [72.42, 40.27], [85.16, 44.06], [33.95, 34.91], [45.16, 38.4],
-        [56.98, 42.09], [69.46, 45.98], [82.67, 50.09], [29.58, 40.17], [41.13, 43.95], [53.33, 47.95], [66.25, 52.18],
-        [79.95, 56.66], [24.85, 45.86], [36.75, 49.97], [49.36, 54.32], [62.75, 58.94], [76.97, 63.85], [19.7, 52.05],
-        [31.98, 56.53], [45.03, 61.29], [58.91, 66.35], [73.71, 71.74], [14.09, 58.8], [26.77, 63.7], [40.27, 68.92],
-        [54.69, 74.49], [70.1, 80.45],
+        [38.05, 30.04], [48.93, 33.28], [60.38, 36.68], [72.44, 40.27], [85.17, 44.06], [34.01, 34.91], [45.2, 38.4],
+        [57.02, 42.09], [69.49, 45.98], [82.68, 50.09], [29.64, 40.17], [41.17, 43.95], [53.37, 47.95], [66.28, 52.18],
+        [79.96, 56.66], [24.91, 45.86], [36.8, 49.97], [49.4, 54.32], [62.78, 58.94], [76.99, 63.85], [19.76, 52.05],
+        [32.04, 56.53], [45.07, 61.29], [58.94, 66.35], [73.73, 71.74], [14.15, 58.8], [26.82, 63.7], [40.32, 68.92],
+        [54.72, 74.49], [70.13, 80.45],
       ],
     },
     above: {
-      width: 987, height: 1048, screenRatio: 0.3949, row: 9.44,
+      width: 987, height: 1048, screenRatio: 0.3949, row: 9.44, across: 5,
       screen: [[33.33, 6.63], [64.03, 6.63], [63.53, 13.05], [33.88, 13.05]],
       around: [-92.5, -19.56, 283.69],
       seats: [
@@ -326,8 +402,9 @@ const MEASURES: Record<number, Partial<Record<RoomView, Measures>>> = {
       ],
     },
     phone: {
-      width: 789, height: 861, screenRatio: 0.3949, row: 8.33,
+      width: 789, height: 861, screenRatio: 0.3949, row: 8.33, across: 5,
       screen: [[32.75, 7.89], [63.91, 7.89], [63.29, 16.39], [33.44, 16.39]],
+      around: [-102.92, -17.77, 304.18],
       seats: [
         [19.84, 37.26], [34.51, 37.26], [49.18, 37.26], [63.84, 37.26], [78.51, 37.26], [18.85, 45.59], [34.01, 45.59],
         [49.18, 45.59], [64.34, 45.59], [79.51, 45.59], [17.78, 54.52], [33.48, 54.52], [49.18, 54.52], [64.88, 54.52],
@@ -339,7 +416,7 @@ const MEASURES: Record<number, Partial<Record<RoomView, Measures>>> = {
   },
   6: {
     door: {
-      width: 1180, height: 894, screenRatio: 0.3826, row: 6.6,
+      width: 1180, height: 894, screenRatio: 0.3826, row: 6.6, across: 5,
       screen: [[45.33, 10.35], [67.69, 11.26], [67.29, 21.32], [45.56, 20.36]],
       around: [-65.0, -33.89, 237.29],
       seats: [
@@ -351,7 +428,7 @@ const MEASURES: Record<number, Partial<Record<RoomView, Measures>>> = {
       ],
     },
     back: {
-      width: 1175, height: 888, screenRatio: 0.3826, row: 6.67,
+      width: 1175, height: 888, screenRatio: 0.3826, row: 6.67, across: 5,
       screen: [[44.13, 10.25], [66.59, 11.03], [66.2, 21.15], [44.37, 20.33]],
       around: [-66.3, -34.35, 238.3],
       seats: [
@@ -363,19 +440,19 @@ const MEASURES: Record<number, Partial<Record<RoomView, Measures>>> = {
       ],
     },
     corner: {
-      width: 1303, height: 1032, screenRatio: 0.3826, row: 4.82,
-      screen: [[59.93, 12.19], [79.31, 16.95], [78.63, 25.84], [59.82, 20.85]],
-      around: [-51.34, -25.78, 214.89],
+      width: 1303, height: 1031, screenRatio: 0.3826, row: 4.83, across: 5,
+      screen: [[59.93, 12.1], [79.31, 16.87], [78.63, 25.77], [59.82, 20.77]],
+      around: [-51.34, -25.9, 214.89],
       seats: [
-        [38.22, 30.11], [49.26, 33.44], [60.91, 36.95], [73.2, 40.66], [86.2, 44.58], [34.23, 34.93], [45.6, 38.53],
-        [57.61, 42.33], [70.32, 46.35], [83.79, 50.61], [29.93, 40.14], [41.63, 44.03], [54.03, 48.15], [67.19, 52.52],
-        [81.17, 57.17], [25.26, 45.78], [37.33, 50.01], [50.14, 54.49], [63.77, 59.26], [78.29, 64.35], [20.19, 51.91],
-        [32.64, 56.51], [45.89, 61.41], [60.03, 66.64], [75.14, 72.23], [14.66, 58.59], [27.51, 63.63], [41.24, 69.01],
-        [55.91, 74.76], [71.66, 80.93],
+        [38.22, 30.04], [49.26, 33.38], [60.91, 36.89], [73.2, 40.6], [86.2, 44.53], [34.23, 34.87], [45.6, 38.47],
+        [57.61, 42.27], [70.32, 46.29], [83.79, 50.56], [29.93, 40.08], [41.63, 43.98], [54.03, 48.1], [67.19, 52.48],
+        [81.17, 57.13], [25.26, 45.73], [37.33, 49.96], [50.14, 54.45], [63.77, 59.22], [78.29, 64.31], [20.19, 51.86],
+        [32.64, 56.47], [45.89, 61.38], [60.03, 66.61], [75.14, 72.2], [14.66, 58.55], [27.51, 63.59], [41.24, 68.98],
+        [55.91, 74.74], [71.66, 80.92],
       ],
     },
     above: {
-      width: 1018, height: 1049, screenRatio: 0.3826, row: 9.44,
+      width: 1018, height: 1049, screenRatio: 0.3826, row: 9.44, across: 5,
       screen: [[36.54, 6.97], [65.5, 6.97], [65.02, 13.02], [36.99, 13.02]],
       around: [-87.03, -19.45, 275.05],
       seats: [
@@ -387,8 +464,9 @@ const MEASURES: Record<number, Partial<Record<RoomView, Measures>>> = {
       ],
     },
     phone: {
-      width: 814, height: 862, screenRatio: 0.3826, row: 8.33,
+      width: 814, height: 862, screenRatio: 0.3826, row: 8.33, across: 5,
       screen: [[36.29, 8.33], [65.68, 8.33], [65.08, 16.34], [36.86, 16.34]],
+      around: [-96.93, -17.63, 294.84],
       seats: [
         [20.98, 37.33], [35.74, 37.33], [50.49, 37.33], [65.25, 37.33], [80, 37.33], [19.98, 45.66], [35.24, 45.66],
         [50.49, 45.66], [65.75, 45.66], [81, 45.66], [18.91, 54.57], [34.7, 54.57], [50.49, 54.57], [66.28, 54.57],
@@ -400,7 +478,7 @@ const MEASURES: Record<number, Partial<Record<RoomView, Measures>>> = {
   },
   7: {
     door: {
-      width: 1529, height: 831, screenRatio: 0.4791, row: 7.21,
+      width: 1529, height: 831, screenRatio: 0.4791, row: 7.21, across: 6,
       screen: [[39.65, 9.39], [57.67, 10.43], [57.45, 24.44], [40.09, 23.34]],
       around: [-39.96, -39.23, 183.13],
       seats: [
@@ -412,7 +490,7 @@ const MEASURES: Record<number, Partial<Record<RoomView, Measures>>> = {
       ],
     },
     back: {
-      width: 1520, height: 824, screenRatio: 0.4791, row: 7.31,
+      width: 1520, height: 824, screenRatio: 0.4791, row: 7.31, across: 6,
       screen: [[38.76, 9.33], [56.9, 10.22], [56.69, 24.35], [39.21, 23.4]],
       around: [-41.05, -39.81, 184.21],
       seats: [
@@ -424,7 +502,7 @@ const MEASURES: Record<number, Partial<Record<RoomView, Measures>>> = {
       ],
     },
     corner: {
-      width: 1530, height: 1041, screenRatio: 0.4791, row: 4.68,
+      width: 1530, height: 1041, screenRatio: 0.4791, row: 4.68, across: 6,
       screen: [[50.76, 11.2], [67.57, 16.07], [67.04, 27.4], [50.86, 22.23]],
       around: [-38.04, -25.94, 183.01],
       seats: [
@@ -436,20 +514,21 @@ const MEASURES: Record<number, Partial<Record<RoomView, Measures>>> = {
       ],
     },
     above: {
-      width: 1343, height: 943, screenRatio: 0.4791, row: 10.56,
-      screen: [[32.72, 6.47], [55.48, 6.47], [55.25, 14.96], [33.44, 14.96]],
-      around: [-54.28, -27.04, 208.49],
+      width: 1343, height: 944, screenRatio: 0.4791, row: 10.56, across: 6,
+      screen: [[32.72, 6.47], [55.48, 6.47], [55.25, 14.95], [33.44, 14.95]],
+      around: [-54.28, -27.01, 208.49],
       seats: [
-        [13.46, 40.01], [28.06, 40.01], [42.66, 40.01], [57.26, 40.01], [71.87, 40.01], [86.47, 40.01], [12.86, 50.57],
-        [27.7, 50.57], [42.54, 50.57], [57.38, 50.57], [72.23, 50.57], [87.07, 50.57], [12.24, 61.48], [27.33, 61.48],
-        [42.42, 61.48], [57.51, 61.48], [72.59, 61.48], [87.68, 61.48], [11.61, 72.76], [26.95, 72.76], [42.29, 72.76],
-        [57.64, 72.76], [72.98, 72.76], [88.32, 72.76], [10.95, 84.43], [26.55, 84.43], [42.16, 84.43], [57.77, 84.43],
-        [73.37, 84.43], [88.98, 84.43],
+        [13.46, 39.96], [28.06, 39.96], [42.66, 39.96], [57.26, 39.96], [71.87, 39.96], [86.47, 39.96], [12.86, 50.52],
+        [27.7, 50.52], [42.54, 50.52], [57.38, 50.52], [72.23, 50.52], [87.07, 50.52], [12.24, 61.42], [27.33, 61.42],
+        [42.42, 61.42], [57.51, 61.42], [72.59, 61.42], [87.68, 61.42], [11.61, 72.69], [26.95, 72.69], [42.29, 72.69],
+        [57.64, 72.69], [72.98, 72.69], [88.32, 72.69], [10.95, 84.34], [26.55, 84.34], [42.16, 84.34], [57.77, 84.34],
+        [73.37, 84.34], [88.98, 84.34],
       ],
     },
     phone: {
-      width: 1061, height: 780, screenRatio: 0.4791, row: 9.36,
+      width: 1061, height: 780, screenRatio: 0.4791, row: 9.36, across: 6,
       screen: [[32.06, 7.6], [55.64, 7.6], [55.35, 18.9], [32.97, 18.9]],
+      around: [-63.24, -23.85, 226.2],
       seats: [
         [17.9, 39.8], [30.68, 39.8], [43.47, 39.8], [56.25, 39.8], [69.03, 39.8], [81.82, 39.8], [16.81, 49.16],
         [30.03, 49.16], [43.25, 49.16], [56.47, 49.16], [69.69, 49.16], [82.91, 49.16], [15.64, 59.18], [29.33, 59.18],
@@ -461,7 +540,7 @@ const MEASURES: Record<number, Partial<Record<RoomView, Measures>>> = {
   },
   8: {
     door: {
-      width: 1152, height: 855, screenRatio: 0.3878, row: 6.23,
+      width: 1152, height: 855, screenRatio: 0.3878, row: 6.23, across: 5,
       screen: [[42.74, 10.78], [64.75, 11.71], [64.4, 21.92], [43, 20.94]],
       around: [-69.36, -37.31, 243.06],
       seats: [
@@ -473,19 +552,19 @@ const MEASURES: Record<number, Partial<Record<RoomView, Measures>>> = {
       ],
     },
     back: {
-      width: 1145, height: 850, screenRatio: 0.3878, row: 6.28,
+      width: 1145, height: 850, screenRatio: 0.3878, row: 6.28, across: 5,
       screen: [[41.59, 10.79], [63.74, 11.59], [63.4, 21.84], [41.86, 21.01]],
       around: [-70.83, -37.65, 244.54],
       seats: [
         [24.26, 36.91], [38.18, 37.51], [52.2, 38.12], [66.33, 38.73], [80.57, 39.34], [22.67, 43.19], [37.14, 43.84],
-        [51.71, 44.49], [66.4, 45.16], [81.21, 45.82], [20.96, 49.98], [36.01, 50.69], [51.18, 51.4], [66.48, 52.12],
+        [51.71, 44.5], [66.4, 45.16], [81.21, 45.82], [20.96, 49.98], [36.01, 50.69], [51.18, 51.4], [66.48, 52.12],
         [81.91, 52.84], [19.09, 57.36], [34.78, 58.13], [50.6, 58.9], [66.57, 59.68], [82.66, 60.47], [17.06, 65.39],
         [33.45, 66.23], [49.98, 67.08], [66.66, 67.93], [83.49, 68.79], [14.84, 74.18], [31.99, 75.1], [49.29, 76.03],
         [66.76, 76.96], [84.39, 77.91],
       ],
     },
     corner: {
-      width: 1268, height: 996, screenRatio: 0.3878, row: 4.53,
+      width: 1268, height: 996, screenRatio: 0.3878, row: 4.53, across: 5,
       screen: [[57.24, 12.37], [76.26, 17.16], [75.64, 26.07], [57.17, 21.06]],
       around: [-55.76, -28.31, 220.82],
       seats: [
@@ -497,7 +576,7 @@ const MEASURES: Record<number, Partial<Record<RoomView, Measures>>> = {
       ],
     },
     above: {
-      width: 1002, height: 1003, screenRatio: 0.3878, row: 8.89,
+      width: 1002, height: 1003, screenRatio: 0.3878, row: 8.89, across: 5,
       screen: [[34.1, 7.93], [62.23, 7.93], [61.82, 13.99], [34.57, 13.99]],
       around: [-90.52, -22.33, 279.44],
       seats: [
@@ -509,8 +588,9 @@ const MEASURES: Record<number, Partial<Record<RoomView, Measures>>> = {
       ],
     },
     phone: {
-      width: 800, height: 824, screenRatio: 0.3878, row: 7.85,
+      width: 800, height: 824, screenRatio: 0.3878, row: 7.85, across: 5,
       screen: [[33.43, 9.15], [62.1, 9.15], [61.59, 17.22], [34.02, 17.22]],
+      around: [-101.12, -20.27, 300.0],
       seats: [
         [20.01, 37.76], [34.44, 37.76], [48.88, 37.76], [63.31, 37.76], [77.74, 37.76], [19.13, 45.61], [34, 45.61],
         [48.88, 45.61], [63.75, 45.61], [78.62, 45.61], [18.19, 53.95], [33.53, 53.95], [48.88, 53.95], [64.22, 53.95],

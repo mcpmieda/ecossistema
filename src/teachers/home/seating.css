@@ -87,6 +87,7 @@
 }
 .tm-students li > span + span {
   position: relative;
+  flex: none;
   padding: 0 8px 1px;
   margin-top: -2px;
   border-radius: 99px;
@@ -156,13 +157,15 @@
     height: calc(118px * var(--scale));
     border-radius: 12px;
   }
+  /* The name over its own face, clear of the row behind. */
   .tm-stage {
-    --face: 28px;
+    --face: 24px;
   }
   .tm-students li > span + span {
-    max-width: 56px;
+    max-width: 58px;
     overflow: hidden;
     padding: 0 5px;
+    margin-top: -5px;
     font-size: 10px;
     text-overflow: ellipsis;
   }

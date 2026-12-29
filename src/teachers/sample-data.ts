@@ -130,6 +130,8 @@ const ROOMS: Record<string, number> = {
   '8D': 5,
   '9C': 6,
 };
+/** The desks of each room, but the sheriff's: no class is larger than its own. */
+const FITS = [0, 24, 24, 24, 35, 29, 29, 29, 29];
 const SIX_CLASSES: SchoolClass[] = (
   [
     {
@@ -146,7 +148,7 @@ const SIX_CLASSES: SchoolClass[] = (
       subject: 'historia',
       shift: 'vespertino',
       crop: 0,
-      students: makeStudents(4, 26, { atividades: 1, avaliacao: 1, simulado: 0 }),
+      students: makeStudents(4, 24, { atividades: 1, avaliacao: 1, simulado: 0 }),
     },
     {
       id: 'his-7d',
@@ -154,7 +156,7 @@ const SIX_CLASSES: SchoolClass[] = (
       subject: 'historia',
       shift: 'vespertino',
       crop: 1,
-      students: makeStudents(5, 30, { atividades: 1, avaliacao: 0, simulado: 0 }),
+      students: makeStudents(5, 28, { atividades: 1, avaliacao: 0, simulado: 0 }),
     },
     {
       id: 'geo-8a',
@@ -162,7 +164,7 @@ const SIX_CLASSES: SchoolClass[] = (
       subject: 'geografia',
       shift: 'matutino',
       crop: 1,
-      students: makeStudents(2, 30, { atividades: 1, avaliacao: 1, simulado: 0 }),
+      students: makeStudents(2, 24, { atividades: 1, avaliacao: 1, simulado: 0 }),
     },
     {
       id: 'geo-8b',
@@ -171,8 +173,8 @@ const SIX_CLASSES: SchoolClass[] = (
       shift: 'matutino',
       crop: 0,
       students: withNewcomer(
-        makeStudents(1, 32, { atividades: 1, avaliacao: 0.77, simulado: 0 }),
-        'Lucas',
+        makeStudents(1, 29, { atividades: 1, avaliacao: 0.77, simulado: 0 }),
+        'Igor',
       ),
     },
     {
@@ -181,7 +183,7 @@ const SIX_CLASSES: SchoolClass[] = (
       subject: 'geografia',
       shift: 'matutino',
       crop: 2,
-      students: makeStudents(3, 35, { atividades: 1, avaliacao: 0.36, simulado: 0 }),
+      students: makeStudents(3, 34, { atividades: 1, avaliacao: 0.36, simulado: 0 }),
     },
   ] satisfies SchoolClass[]
 ).map((group) => ({ ...group, room: ROOMS[group.label] }));
@@ -211,7 +213,7 @@ const fifteen = (subject: SubjectId, salt: number): SchoolClass[] =>
       label,
       makeStudents(
         20 + index,
-        22 + ((index * 5) % 14),
+        Math.min(FITS[ROOMS[label]!]!, 22 + ((index * 5) % 14)),
         { atividades: 1, avaliacao: TYPED[(index + salt * 3) % TYPED.length]!, simulado: 0 },
         salt,
       ),

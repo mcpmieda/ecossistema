@@ -4,17 +4,13 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import type { MarkId, SchoolClass, Student, Term } from '../sample-data';
 import { SUBJECTS } from '../subjects';
 import { Face } from '../ui';
-import roomDesk from './assets/sala-computador.webp';
-import roomDeskDark from './assets/sala-computador-escura.webp';
-import roomPhone from './assets/sala-celular.webp';
-import roomPhoneDark from './assets/sala-celular-escura.webp';
 import ruler from './assets/regua.webp';
 import rulerPhone from './assets/regua-celular.webp';
 import { written, type Shown } from './assistant';
-import { planOf, ROOM_VIEW, type Plan } from './plans';
-import { Figure, metreAt } from './figure';
+import { Figure, metreAt, sizeIn } from './figure';
+import { desksOf, planOf, ROOM_VIEW, seatsFor } from './plans';
 import { RoomScreen, useStage } from './room';
-import { SEATS } from './seats';
+import { seated as seatedIn, type Seating } from './seating';
 import {
   firstName,
   MARK_NAMES,
@@ -27,43 +23,16 @@ import {
 
 type Seated = { student: Student; standing: Standing };
 
-/** A desk and a phone have their own picture of the room, with the place of each seat in it. */
-const VIEWS = {
-  desk: {
-    ...SEATS.desk,
-    light: roomDesk,
-    dark: roomDeskDark,
-    ruler,
-    rulerRatio: 12.05,
-    /** The spotlight's radius, across and down, in % of the picture. */
-    spot: [5.6, 8.4],
-    /** On the ruler: points per pile, px between two of a pile and where it stands. */
-    step: 1,
-    rise: 31,
-    floor: 84,
-  },
-  phone: {
-    ...SEATS.phone,
-    light: roomPhone,
-    dark: roomPhoneDark,
-    ruler: rulerPhone,
-    rulerRatio: 6.08,
-    spot: [9, 5.2],
-    step: 2,
-    rise: 23,
-    floor: 82,
-  },
-} as const;
-/** A real room is narrower than the drawn one: its ruler has half the piles and ends with the room. */
-const inRoom = (plan: Plan, size: keyof typeof VIEWS) => ({
-  ...VIEWS[size],
-  spot: [9.6, 8.4],
-  step: 2,
-  floor: 100 - (100 * plan.width) / plan.height / VIEWS[size].rulerRatio,
-  ...plan,
-  dark: plan.light,
-});
+/** The ruler's picture, its width for its height, and the px between two students of a pile. */
+const RULERS = {
+  desk: { picture: ruler, ratio: 12.05, rise: 31 },
+  phone: { picture: rulerPhone, ratio: 6.08, rise: 23 },
+};
 const RULER_POINTS = 30;
+/** The points of each pile on it. */
+const STEP = 2;
+/** The spotlight's radius, across and down, in % of the picture. */
+const SPOT = [9.6, 8.4] as const;
 /** The first name, and the second when another in the class has the same. */
 const nameIn = (student: Student, students: readonly Student[]) => {
   const first = firstName(student);
@@ -77,16 +46,16 @@ const rulerX = (points: number) => 1.613 + 96.774 * Math.min(1, Math.max(0, poin
 
 /** Each student over the points they have, piled up when several have the same. `guess` is the
  * share of what is still to be graded that everyone would get. */
-function onRuler(seated: Seated[], step: number, guess: number) {
+function onRuler(seated: Seated[], guess: number) {
   const piles = new Map<number, number>();
   const places = new Map<string, { x: number; pile: number; points: number }>();
   const ordered = [...seated].sort((a, b) => (a.standing.sum ?? 0) - (b.standing.sum ?? 0));
   for (const { student, standing } of ordered) {
     const points = (standing.sum ?? 0) + (standing.left * guess) / 100;
-    const slot = Math.min(RULER_POINTS / step - 1, Math.floor(points / step));
+    const slot = Math.min(RULER_POINTS / STEP - 1, Math.floor(points / STEP));
     const pile = piles.get(slot) ?? 0;
     piles.set(slot, pile + 1);
-    places.set(student.id, { x: rulerX((slot + 0.5) * step), pile, points });
+    places.set(student.id, { x: rulerX((slot + 0.5) * STEP), pile, points });
   }
   return places;
 }
@@ -193,6 +162,7 @@ function Caption({
 export function Classroom({
   group,
   students,
+  seating,
   term,
   lens,
   mark,
@@ -204,6 +174,8 @@ export function Classroom({
 }: Readonly<{
   group: SchoolClass;
   students: Student[];
+  /** As the teacher arranged them in the Mapa de Sala. */
+  seating: Seating;
   term: Term;
   lens: Lens;
   mark: MarkId;
@@ -217,17 +189,20 @@ export function Classroom({
 }>) {
   const size = phone ? 'phone' : 'desk';
   const plan = planOf(group.room, phone ? 'phone' : ROOM_VIEW);
-  /** Its own room, when the class fits the desks drawn in it. */
-  const real = plan && students.length <= plan.seats.length ? plan : null;
-  const view = real ? inRoom(real, size) : VIEWS[size];
-  /** The students are drawn at the desks of a real room, from the two cameras they were drawn for. */
-  const figures = real && (phone || ROOM_VIEW === 'door') ? real : null;
+  const { picture: rule, ratio, rise } = RULERS[size];
+  const floor = 100 - (100 * plan.width) / plan.height / ratio;
+  const order = seatedIn(seating, students, desksOf(group.room));
+  const seats = seatsFor(plan, order.length);
+  const seatOf = (student: Student) => order.indexOf(student.id);
+  /** The students are drawn at the desks from the cameras they were drawn for. */
+  const figures = phone || ROOM_VIEW === 'door';
+  const figureSize = sizeIn(plan, phone);
   const { stage, scale } = useStage(phone ? 0.38 : 0.9);
   const [guess, setGuess] = useState(0);
   const { spotlight, draw } = useDraw(students, onStudent);
   const seated = students.map((student) => ({ student, standing: standingOf(student, term) }));
   const spots = shown ? spotsOf(shown) : null;
-  const places = lens === 'regua' && !spots ? onRuler(seated, view.step, guess) : null;
+  const places = lens === 'regua' && !spots ? onRuler(seated, guess) : null;
   const alone = spotlight ?? (spots ? null : pointed);
   const dark =
     spotlight !== null ||
@@ -245,7 +220,7 @@ export function Classroom({
   /** On the ruler nobody is at a desk for the light to fall on. */
   const litSeats = places
     ? []
-    : view.seats.filter((_, index) => lit.has(students[index]?.id ?? ''));
+    : students.filter(({ id }) => lit.has(id)).map((student) => seats[seatOf(student)]!);
 
   const screen = (): [string, string] => {
     if (spotlight) return ['Quem será?', ''];
@@ -266,7 +241,7 @@ export function Classroom({
     return [String(enough), `de ${students.length} com ${term.min} ou mais`];
   };
   const [headline, detail] = screen();
-  const [across, down] = view.spot;
+  const [across, down] = SPOT;
   const holes = litSeats
     .map(
       ([x, y]) =>
@@ -279,51 +254,49 @@ export function Classroom({
     <div
       className="tr-room"
       data-lens={spotlight ? 'sorteio' : spots ? 'pedido' : lens}
-      data-real={real !== null}
-      data-figures={figures !== null && !places}
-      data-view={real && !phone ? ROOM_VIEW : undefined}
+      data-figures={figures && !places}
+      data-view={phone ? undefined : ROOM_VIEW}
     >
       <div
         className="tr-place"
         style={
           {
-            aspectRatio: `${view.width} / ${view.height}`,
-            '--ratio': view.width / view.height,
+            aspectRatio: `${plan.width} / ${plan.height}`,
+            '--ratio': plan.width / plan.height,
           } as CSSProperties
         }
       >
-        {real?.around ? (
+        {plan.school ? (
           <img
-            key={real.school}
+            key={plan.school}
             className="tr-school"
-            src={real.school}
+            src={plan.school}
             alt=""
             decoding="sync"
             draggable={false}
             data-on={dark}
             style={{
-              left: `${real.around[0]}%`,
-              top: `${real.around[1]}%`,
-              width: `${real.around[2]}%`,
+              left: `${plan.around[0]}%`,
+              top: `${plan.around[1]}%`,
+              width: `${plan.around[2]}%`,
             }}
           />
         ) : null}
         <div
           className="tr-stage"
           ref={stage}
-          style={{ '--scale': scale, '--row': real?.row } as CSSProperties}
+          style={{ '--scale': scale, '--row': plan.row } as CSSProperties}
         >
-          <img className="tr-picture" src={view.light} alt="" draggable={false} decoding="sync" />
+          <img className="tr-picture" src={plan.light} alt="" draggable={false} decoding="sync" />
           <img
             className="tr-picture tr-dark"
-            src={view.dark}
+            src={plan.light}
             alt=""
             draggable={false}
             data-on={dark}
-            data-dim={real !== null}
             style={{ maskImage: holes || undefined }}
           />
-          <RoomScreen view={view} group={group} headline={headline} detail={detail} />
+          <RoomScreen view={plan} group={group} headline={headline} detail={detail} />
           <svg
             className="tr-rays"
             viewBox="0 0 100 100"
@@ -336,7 +309,7 @@ export function Classroom({
                 <stop offset="0" stopColor="#fff3d0" stopOpacity="0" />
                 <stop offset="1" stopColor="#ffe9b0" stopOpacity=".3" />
               </linearGradient>
-              {/* A real room with the lights down: the same picture, darker, bluer and with less colour. */}
+              {/* The room with the lights down: the same picture, darker, bluer and with less colour. */}
               <filter id="tr-dim" colorInterpolationFilters="sRGB">
                 <feColorMatrix values=".129 .064 .007 0 .012 .022 .196 .007 0 .014 .034 .116 .21 0 .035 0 0 0 1 0" />
               </filter>
@@ -352,15 +325,18 @@ export function Classroom({
           <div
             className="tr-ruler"
             data-on={places !== null}
-            style={{ top: `${view.floor}%` }}
+            style={{ top: `${floor}%` }}
             aria-hidden="true"
           >
-            <img src={view.ruler} alt="" />
+            <img src={rule} alt="" />
           </div>
           <ul className="tr-students" aria-label={`Alunos do ${group.label}, nas carteiras`}>
             {seated.map((item, index) => {
               const { student, standing } = item;
-              const [x, y] = view.seats[index]!;
+              const seat = seatOf(student);
+              const [x, y] = seats[seat]!;
+              /** Whoever is over the room's desks has no chair to be drawn on. */
+              const figure = figures && !places && seat < plan.seats.length;
               const place = places?.get(student.id);
               const spot = spots?.get(student.id);
               const graded = spot?.tone === 'new' || spot?.tone === 'wrong' ? spot : undefined;
@@ -375,12 +351,10 @@ export function Classroom({
                   data-picked={picked}
                   style={
                     {
-                      '--m': figures ? metreAt(figures, size, y) * scale : undefined,
+                      '--m': figures ? metreAt(plan, figureSize, y) * scale : undefined,
                       '--wait': `${spot?.wait ?? (index % 9) * 15}ms`,
                       left: `${place?.x ?? x}%`,
-                      top: place
-                        ? `calc(${view.floor}% - ${(place.pile + 0.5) * view.rise + 3}px)`
-                        : `${y}%`,
+                      top: place ? `calc(${floor}% - ${(place.pile + 0.5) * rise + 3}px)` : `${y}%`,
                       transitionDelay: `${(index % 9) * 15}ms`,
                       // Who is nearer goes over who is behind.
                       zIndex: Math.round(y) + (picked || lit.has(student.id) ? 100 : 1),
@@ -394,8 +368,8 @@ export function Classroom({
                     aria-label={[student.name, points, standing.reason].filter(Boolean).join(', ')}
                     onClick={() => onStudent(picked ? null : student.id)}
                   >
-                    {figures && !places ? (
-                      <Figure student={student} size={size} index={index}>
+                    {figure ? (
+                      <Figure student={student} size={figureSize} index={index}>
                         <TurningFace student={student} grade={graded} />
                       </Figure>
                     ) : (

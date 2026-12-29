@@ -39,8 +39,7 @@ import {
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { CAMERA, SCHOOL_ROOMS, type Floor, type Ground, type Landing } from './school-rooms';
-import type { Plan } from './plans';
-import type { Point } from './seats';
+import type { Plan, Point } from './plans';
 import { reducedMotion } from './standing';
 
 /** Where a room's sign is on the screen, in px: its foot in the room and its head. */
@@ -50,6 +49,8 @@ export type Picture = {
   /** Where it is on the canvas. */
   box: DOMRect;
   plan: Plan;
+  /** The place of each student in it. */
+  places: readonly Point[];
   /** At each moment of the flight: where the students are, how large, and the corners of the board's
    * screen, all in the canvas's px. */
   follow: (seats: readonly Seat[], screen: readonly Vector2[]) => void;
@@ -632,6 +633,18 @@ export async function mountSchool(
     events.onSigns(found);
   };
 
+  /** The floor over the two rooms below goes up and fades, all of it at 1. */
+  function lift(share: number) {
+    lifted = share;
+    upper.position.y = lifted * 9;
+    upper.visible = lifted < 0.97;
+    for (const material of fading) {
+      const { opacity, glass } = material.userData as { opacity: number; glass: boolean };
+      material.transparent = glass || lifted > 0;
+      material.opacity = opacity * Math.max(0, 1 - lifted * 1.15);
+    }
+    renderer.shadowMap.needsUpdate = true;
+  }
   function draw(now: number) {
     frame = 0;
     const passed = Math.min(50, now - last);
@@ -669,17 +682,7 @@ export async function mountSchool(
         place(controls.target, near(side.radius, distance), side.theta, side.phi);
     }
     const wanted = floor === 'baixo' ? 1 : 0;
-    if (lifted !== wanted) {
-      lifted = near(lifted, wanted);
-      upper.position.y = lifted * 9;
-      upper.visible = lifted < 0.97;
-      for (const material of fading) {
-        const { opacity, glass } = material.userData as { opacity: number; glass: boolean };
-        material.transparent = glass || lifted > 0;
-        material.opacity = opacity * Math.max(0, 1 - lifted * 1.15);
-      }
-      renderer.shadowMap.needsUpdate = true;
-    }
+    if (lifted !== wanted) lift(near(lifted, wanted));
     for (const { id, paint, plate, floor: its } of rooms) {
       const mine = offered.has(id) && !landing;
       let to = mine ? 0.14 : 0;
@@ -825,9 +828,16 @@ export async function mountSchool(
         then,
       );
     },
-    fly: async (way, id, landed, { box, plan, follow }, { begun, done }) => {
-      const { facing, over, side, shift, wider, frame: size, x, y, heads } = landed;
+    fly: async (way, id, landed, { box, plan, places, follow }, { begun, done }) => {
+      const { facing, board: boardAt, over, side, shift, wider, heads } = landed;
+      const { floor: its } = roomOf(id);
+      const across2 = (plan.around[2] / 100) * plan.width;
+      const high2 = across2 / CAMERA.ratio;
+      const [x, y] = [(-plan.around[0] / 100) * plan.width, (-plan.around[1] / 100) * plan.height];
       landing = true;
+      // A room downstairs is under another: the upper floor goes on the way in, and comes back.
+      floor = way === 'in' ? its : 'cima';
+      if (way === 'out' && its === 'baixo') lift(1);
       if (way === 'out') {
         shaped = true;
         fit();
@@ -847,9 +857,12 @@ export async function mountSchool(
       const along = (from: Ground, to: Ground) => new Vector3(to[0] - from[0], 0, to[1] - from[1]);
       const across = along(corners[0], corners[1]);
       const deep = along(corners[0], corners[3]);
-      const far = facing === 'far';
-      const back = (far ? deep : across.clone().negate()).clone();
-      const right = (far ? across : deep).clone();
+      const [back, right] = {
+        front: [deep.clone().negate(), across.clone().negate()],
+        back: [deep.clone(), across.clone()],
+        left: [across.clone().negate(), deep.clone()],
+        right: [across.clone(), deep.clone().negate()],
+      }[facing] as [Vector3, Vector3];
       const [halfDeep, halfWide] = [back.length() / 2, right.length() / 2];
       back.normalize();
       right.normalize();
@@ -878,7 +891,6 @@ export async function mountSchool(
           .multiply(home);
 
       // The projector: the camera the picture was taken with, in its own points.
-      const [across2, high2] = size;
       const lens = (across2 * CAMERA.away) / CAMERA.across;
       const eyeOfPhoto = new PerspectiveCamera(
         (2 * Math.atan(high2 / 2 / lens)) / radians,
@@ -909,9 +921,12 @@ export async function mountSchool(
       projector.depth.value = null;
       // Leaving from a room, this is the first time it is drawn at all.
       renderer.shadowMap.needsUpdate = true;
+      const over1 = upper.visible;
+      upper.visible = its === 'cima';
       renderer.setRenderTarget(seenFirst);
       renderer.render(scene, eyeOfPhoto);
       renderer.setRenderTarget(null);
+      upper.visible = over1;
       projector.depth.value = seenFirst.depthTexture;
       sinking.share.value = 0;
 
@@ -937,12 +952,11 @@ export async function mountSchool(
         placeOf([((left! - x) / plan.width) * 100, ((top! - y) / plan.height) * 100], middle, up),
       );
       carpet.geometry.setFromPoints(ground).setIndex([0, 1, 2, 2, 1, 3]);
-      const seats = plan.seats.map((seat) =>
-        placeOf(seat, middle.clone().setY(middle.y + heads), up),
-      );
-      const board = far
-        ? { on: middle.clone().addScaledVector(right, -halfWide * wider), facing: right }
-        : { on: middle.clone().addScaledVector(back, halfDeep), facing: back };
+      const seats = places.map((seat) => placeOf(seat, middle.clone().setY(middle.y + heads), up));
+      const board =
+        boardAt === facing
+          ? { on: middle.clone().addScaledVector(back, halfDeep), facing: back }
+          : { on: middle.clone().addScaledVector(right, -halfWide * wider), facing: right };
       const screen = plan.screen.map((corner) => placeOf(corner, board.on, board.facing));
 
       // How the picture's own camera falls on this canvas.

@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { SchoolClass } from '../sample-data';
 import { subjectPhoto } from '../subjects';
-import type { Point, View } from './seats';
+import { squareTo, type Plan, type Point } from './plans';
 
 /** The screen's content is laid out this wide and then fitted to its corners in the picture. */
 export const SCREEN_WIDTH = 1000;
@@ -26,17 +26,12 @@ export function useStage(first: number) {
 export function projection(
   w: number,
   h: number,
-  [a, b, c, d]: readonly [Point, Point, Point, Point],
+  corners: readonly [Point, Point, Point, Point],
 ): string {
-  const [dx1, dy1] = [b[0] - c[0], b[1] - c[1]];
-  const [dx2, dy2] = [d[0] - c[0], d[1] - c[1]];
-  const [dx3, dy3] = [a[0] - b[0] + c[0] - d[0], a[1] - b[1] + c[1] - d[1]];
-  const area = dx1 * dy2 - dx2 * dy1;
-  const g = (dx3 * dy2 - dx2 * dy3) / area;
-  const k = (dx1 * dy3 - dx3 * dy1) / area;
-  const across = [b[0] - a[0] + g * b[0], b[1] - a[1] + g * b[1], 0, g].map((v) => v / w);
-  const down = [d[0] - a[0] + k * d[0], d[1] - a[1] + k * d[1], 0, k].map((v) => v / h);
-  return `matrix3d(${[...across, ...down, 0, 0, 1, 0, a[0], a[1], 0, 1]
+  const { across, down, from } = squareTo(corners);
+  const [ax, ay, ag] = across.map((value) => value / w);
+  const [bx, by, bk] = down.map((value) => value / h);
+  return `matrix3d(${[ax!, ay!, 0, ag!, bx!, by!, 0, bk!, 0, 0, 1, 0, from[0], from[1], 0, 1]
     .map((value) => Number(value.toFixed(8)))
     .join(',')})`;
 }
@@ -46,7 +41,7 @@ export function RoomScreen({
   group,
   headline,
   detail,
-}: Readonly<{ view: View; group: SchoolClass; headline: string; detail: string }>) {
+}: Readonly<{ view: Plan; group: SchoolClass; headline: string; detail: string }>) {
   const height = Math.round(SCREEN_WIDTH * view.screenRatio);
   /** The picture's own %, in px of the frame the screen is laid out in. */
   const inFrame = ([x, y]: Point): Point => [x * 10, (y * 10 * view.height) / view.width];

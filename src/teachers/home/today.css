@@ -3,7 +3,7 @@
   display: grid;
   padding: 14px 24px 20px;
   gap: 32px;
-  grid-template-columns: minmax(0, 1fr) clamp(240px, 27vw, 320px);
+  grid-template-columns: minmax(0, 1fr) clamp(300px, 28vw, 380px);
 }
 .th-part {
   position: relative;

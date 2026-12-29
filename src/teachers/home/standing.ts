@@ -1,4 +1,12 @@
-import { going, MARKS, total, type MarkId, type Student, type Term } from '../sample-data';
+import {
+  going,
+  MARKS,
+  total,
+  type Mark,
+  type MarkId,
+  type Student,
+  type Term,
+} from '../sample-data';
 
 /** What the classroom shows: everyone, who needs help, who has no mark, or everyone on a ruler. */
 export type Lens = 'todos' | 'ajuda' | 'falta' | 'regua';
@@ -13,13 +21,24 @@ const ONE_DIGIT = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 });
 export const short = (value: number) => ONE_DIGIT.format(value);
 
 /** Absences in the month from which a student needs a word, whatever the grades. */
-const MANY_ABSENCES = 5;
+export const MANY_ABSENCES = 5;
 
 export type Level = 'none' | 'below' | 'passing';
 const levelOf = (share: number | null): Level => {
   if (share === null) return 'none';
   return share < 60 ? 'below' : 'passing';
 };
+const pointsOf = (mark: Mark) => (mark === 'NF' ? 0 : (mark ?? 0));
+/** How one grade is, by itself. */
+export const levelIn = (mark: Mark, max: number): Level =>
+  levelOf(mark === null ? null : (pointsOf(mark) / max) * 100);
+/** The average of an assessment among whoever has a grade in it. */
+export function meanOf(students: readonly Student[], id: MarkId): number | null {
+  const typed = students.filter(({ marks }) => marks[id] !== null);
+  return typed.length
+    ? typed.reduce((sum, { marks }) => sum + pointsOf(marks[id]), 0) / typed.length
+    : null;
+}
 /** Where a student stands in the trimester: the points so far, what is still to be graded and why
  * the student needs help, when that is so. */
 export function standingOf(student: Student, term: Term) {

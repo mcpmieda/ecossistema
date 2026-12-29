@@ -1,23 +1,19 @@
 import { Button } from '@heroui/react';
 import { useRef, useState, type CSSProperties, type PointerEvent } from 'react';
 import { SCHOOL_LOGO_SRC_V1, SCHOOL_NAME_V1 } from '../shared/brand/school-mark-v1';
-import morning from './assets/escola-manha.webp';
-import night from './assets/escola-noite.webp';
-import afternoon from './assets/escola-tarde.webp';
 import { clock, DAY_NAMES, TODAY } from './sample-data';
+import { SchoolPicture, type Light } from './school-picture';
 
-export type Light = 'manha' | 'tarde' | 'noite';
 export const lightAt = (minute: number): Light =>
   minute < 5 * 60 || minute >= 18 * 60 ? 'noite' : minute < 12 * 60 ? 'manha' : 'tarde';
 export const greetingAt = (minute: number) =>
   ({ manha: 'Bom dia', tarde: 'Boa tarde', noite: 'Boa noite' })[lightAt(minute)];
 
-const SCHOOLS = { manha: morning, tarde: afternoon, noite: night } as const;
 const ENTER_MS = 1000;
 
 /**
- * The way in: the school's model under the light of the hour. It follows the pointer a little and,
- * when the teacher signs in, comes closer until its door opens the portal.
+ * The way in: the school from above under the light of the hour. It follows the pointer a little and,
+ * when the teacher signs in, comes closer until its gate opens the portal.
  */
 export function Entrance({ now, onEnter }: Readonly<{ now: number; onEnter: () => void }>) {
   const light = lightAt(now);
@@ -44,9 +40,7 @@ export function Entrance({ now, onEnter }: Readonly<{ now: number; onEnter: () =
       </div>
       <div className="tp-door__scene" ref={scene}>
         <h1 style={{ '--letters': greetingAt(now).length } as CSSProperties}>{greetingAt(now)}</h1>
-        <div className="tp-door__school" aria-hidden="true">
-          <img src={SCHOOLS[light]} alt="" draggable={false} />
-        </div>
+        <SchoolPicture light={light} className="tp-door__school" />
       </div>
 
       <section className="tp-door__window">

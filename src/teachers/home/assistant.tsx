@@ -1,7 +1,6 @@
 import { Button } from '@heroui/react';
 import { ArrowUp, ClipboardCheck, Mic, PencilLine, Square, TriangleAlert, X } from 'lucide-react';
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
-import { SchoolCoinV1 } from '../../shared/brand/school-coin-v1';
 import {
   DeskGroupV1,
   DeskPanelV1,
@@ -22,6 +21,8 @@ import {
 } from '../sample-data';
 import { Face } from '../ui';
 import type { SetMark } from './panels';
+import type { Mood } from './robot/moods';
+import { Robot } from './robot/robot';
 import {
   firstName,
   hasStarted,
@@ -33,6 +34,7 @@ import {
   type Lens,
 } from './standing';
 import { TimeLeft } from './time-left';
+import { almostThere, NEAR, type Tip } from './tips';
 import {
   classIn,
   guess,
@@ -93,6 +95,12 @@ export const withShown = (grades: Grades, shown: Shown | null): Grades =>
 type Answer = {
   kind: 'rest' | 'reading' | 'saved' | 'said' | 'failed';
   line: string;
+  /** How the robot tells it, when it is not in the usual way. */
+  mood?: Mood;
+  /** Something the robot told by itself: it goes with the page it was told on. */
+  tip?: boolean;
+  /** What can be done about it. */
+  action?: { label: string; act: () => void };
   /** The answer is in the room itself, and stays while the teacher looks at it. */
   stays?: boolean;
 };
@@ -145,6 +153,7 @@ export function useAssistant({
   onOpen,
   onSave,
   onUndo,
+  onBook,
 }: {
   grades: Grades;
   group: SchoolClass;
@@ -160,6 +169,12 @@ export function useAssistant({
   }) => void;
   onSave: (group: string, mark: MarkId, marks: ReadonlyMap<string, Mark>) => void;
   onUndo?: () => void;
+  /** Books what was asked for the class's lesson and says how to give it back; null, nothing free. */
+  onBook: (
+    wish: NonNullable<Reading['booking']>['wish'],
+    group: SchoolClass,
+    weekday: number | null,
+  ) => { line: string; undo: () => void } | null;
 }) {
   const [shown, setShown] = useState<Shown | null>(null);
   const [answer, setAnswer] = useState<Answer>(REST);
@@ -180,13 +195,33 @@ export function useAssistant({
     onSave(shown.group, shown.mark, shown.marks);
     setShown(shown.wrong.size ? { ...shown, ...EMPTY, wrong: shown.wrong } : null);
     const { size } = shown.marks;
-    setAnswer({ kind: 'saved', line: `${count(size)} ${size === 1 ? 'gravada' : 'gravadas'}` });
+    const whole = grades[shown.group]!.every(
+      ({ id, marks }) => marks[shown.mark] !== null || shown.marks.has(id),
+    );
+    setAnswer({
+      kind: 'saved',
+      line: `${count(size)} ${size === 1 ? 'gravada' : 'gravadas'}`,
+      mood: whole ? 'award' : 'cheer',
+    });
   };
   const undo = () => {
     if (!onUndo) return setAnswer({ kind: 'said', line: 'Não há nada para desfazer.' });
     onUndo();
-    setAnswer({ kind: 'said', line: 'Desfeito: as notas voltaram a ser como eram.' });
+    setAnswer({
+      kind: 'said',
+      line: 'Desfeito: as notas voltaram a ser como eram.',
+      mood: 'back',
+    });
   };
+  /** The last grade of an assessment was typed by hand: that is worth a star too. */
+  const finished = (label: string, at: MarkId) =>
+    setAnswer({
+      kind: 'said',
+      line: `${MARK_NAMES[at]} do ${label}: todas as notas lançadas.`,
+      mood: 'award',
+    });
+  const tell = ({ line, label, act }: Tip, mood: Mood = 'show') =>
+    setAnswer({ kind: 'said', line, mood, tip: true, action: { label, act } });
   /** Puts grades with the ones that wait: each in its place, or apart when it is over the most. */
   const add = (
     before: Shown,
@@ -292,6 +327,25 @@ export function useAssistant({
       return;
     }
 
+    if (reading.booking) {
+      const { wish, weekday } = reading.booking;
+      const booked = onBook(wish, target, weekday);
+      setAnswer(
+        booked
+          ? {
+              kind: 'said',
+              line: booked.line,
+              mood: 'cheer',
+              action: { label: 'Devolver', act: booked.undo },
+            }
+          : {
+              kind: 'failed',
+              line: `Nada livre numa aula do ${target.label}. Veja na Agenda o que sobrou.`,
+            },
+      );
+      return;
+    }
+
     const at = reading.mark ?? kept?.mark ?? mark;
     const list = known(reading.marks);
     const doubt = (reading.doubt?.numbers ?? []).flatMap((number) => byNumber.get(number) ?? []);
@@ -359,7 +413,7 @@ export function useAssistant({
   const fix = (student: string, value: Mark) =>
     setShown((before) => before && add(before, [[student, value]]));
 
-  return { shown, answer, took, ask, save, drop, undo, rest, choose, waits, fix };
+  return { shown, answer, took, ask, save, drop, undo, rest, choose, waits, fix, finished, tell };
 }
 export type Assistant = ReturnType<typeof useAssistant>;
 
@@ -470,15 +524,43 @@ function useVoice(write: (text: string) => void, onEnd: (text: string) => void) 
   return { offered: voice !== null, listening, toggle };
 }
 
-/** One field, always in the same place. What it understood, asks or did comes right over it. */
+/** How the robot takes what is going on, and the word on its chest. */
+function moodOf({ shown, answer }: Assistant, open: boolean, listening: boolean): [Mood, string?] {
+  const waiting = shown?.marks.size ?? 0;
+  const wrong = shown?.wrong.size ?? 0;
+  if (answer.kind === 'reading') return waiting ? ['work', String(waiting)] : ['think'];
+  if (shown?.doubt) return ['ask', '?'];
+  if (answer.kind === 'saved') return [answer.mood ?? 'cheer', 'OK'];
+  if (waiting + wrong) return ['check', String(waiting || wrong)];
+  if (answer.kind === 'failed') return ['sorry', '?'];
+  if (answer.kind === 'said') {
+    const found = shown?.found.size ?? 0;
+    // Who is almost there is a look into what is to come.
+    const ahead = found > 0 && [...shown!.found.values()].every((text) => text.startsWith('−'));
+    return [answer.mood ?? (ahead ? 'foresee' : 'show'), found ? String(found) : undefined];
+  }
+  if (listening) return ['hear'];
+  return [open ? 'listen' : 'rest'];
+}
+
+/** How long after the page opens the robot says hello. */
+const GREETS_AFTER = 1600;
+
+/** One field, always in the same place, with the class's robot at its end. What it understood, asks
+ * or did comes right over it. */
 export function AssistantBar({
   assistant,
   grades,
   examples,
+  tips,
+  greets,
 }: Readonly<{
   assistant: Assistant;
   grades: Grades;
   examples: readonly Example[];
+  /** What the robot has to tell when it is touched, and once by itself. */
+  tips: readonly Tip[];
+  greets: boolean;
 }>) {
   const { shown, answer, took } = assistant;
   const [text, setText] = useState('');
@@ -529,6 +611,27 @@ export function AssistantBar({
     event.preventDefault();
     void send(text);
   };
+
+  /** Each thing is told once before any comes again. */
+  const told = useRef(new Set<string>());
+  const tellNext = (mood?: Mood) => {
+    if (tips.every(({ id }) => told.current.has(id))) told.current.clear();
+    const tip = tips.find(({ id }) => !told.current.has(id));
+    if (!tip) return;
+    told.current.add(tip.id);
+    assistant.tell(tip, mood);
+  };
+  const busy = shown !== null || (answer.kind !== 'rest' && !answer.tip);
+  const hello = useRef(tellNext);
+  hello.current = tellNext;
+  const quiet = useRef(true);
+  quiet.current = answer.kind === 'rest' && shown === null && !text && !open;
+  useEffect(() => {
+    if (!greets) return;
+    const timer = setTimeout(() => quiet.current && hello.current('greet'), GREETS_AFTER);
+    return () => clearTimeout(timer);
+  }, [greets]);
+  const [mood, word] = moodOf(assistant, open, voice.listening);
 
   const label = shown ? classOf(shown.group).label : '';
   const hint = examples.find(({ answer: ready }) => ready)?.label.toLowerCase() ?? '1 tirou 8…';
@@ -607,6 +710,18 @@ export function AssistantBar({
     row = (
       <>
         <p data-alone="true">{answer.line}</p>
+        {answer.action ? (
+          <Button
+            size="sm"
+            variant="secondary"
+            onPress={() => {
+              assistant.rest();
+              answer.action!.act();
+            }}
+          >
+            {answer.action.label}
+          </Button>
+        ) : null}
         <Button isIconOnly size="sm" variant="ghost" aria-label="Fechar" onPress={assistant.drop}>
           <X size={16} />
         </Button>
@@ -621,6 +736,7 @@ export function AssistantBar({
       className="ta"
       aria-label="Pedir ao portal"
       data-reading={reading}
+      data-row={row !== null}
       onBlur={(event) => event.currentTarget.contains(event.relatedTarget) || setOpen(false)}
     >
       {open && !row && !text && examples.length ? (
@@ -648,7 +764,6 @@ export function AssistantBar({
             void send(text);
           }}
         >
-          <SchoolCoinV1 className="ta-coin" />
           <textarea
             id="pedido"
             ref={field}
@@ -690,13 +805,17 @@ export function AssistantBar({
             <ArrowUp size={18} strokeWidth={2.4} />
           </button>
         </form>
+        <Robot
+          mood={mood}
+          word={word}
+          label="Robô da turma: toque para ele contar algo"
+          onTouch={() => busy || tellNext()}
+        />
       </div>
     </section>
   );
 }
 
-/** Points under the least from which a student is almost there. */
-const NEAR = 2;
 /** As a teacher says each of them. */
 const SAID: Record<MarkId, readonly [string, string]> = {
   atividades: ['as atividades', 'Atividades'],
@@ -735,10 +854,7 @@ export function examplesFor(
     ...who(
       `Quem está quase nos ${term.min}?`,
       (many) => `${count(many, 'aluno')} a ${NEAR} pontos ou menos de ${term.min}.`,
-      (student) => {
-        const { sum, missing } = standingOf(student, term);
-        return sum !== null && missing > 0 && missing <= NEAR && `−${short(missing)}`;
-      },
+      (student) => almostThere(student, term) && `−${short(standingOf(student, term).missing)}`,
     ),
     ...who(
       'Quem mais faltou?',

@@ -1,57 +1,154 @@
-import { Button, Chip, Surface } from '@heroui/react';
-import { CircleAlert, CircleDashed, ListChecks, Table2, Undo2 } from 'lucide-react';
-import { useCallback, useMemo, useState, type CSSProperties } from 'react';
-import type { PerformanceCellV2 } from '../../../shared/gradebook-contracts/performance/relational-performance-v2';
-import { GradeMark } from '../../features/gradebook/performance/performance-display-v2';
-import { PerformanceGridV2 } from '../../features/gradebook/performance/performance-grid-v2';
+import { Button } from '@heroui/react';
+import { CircleAlert, CircleDashed, ListChecks, ListOrdered, Undo2 } from 'lucide-react';
+import { useMemo, useState, type CSSProperties } from 'react';
 import { FilterTagsV1 } from '../../shared/ui/filter-tags-v1';
 import { MarkField } from '../grades';
-import { MARKS, type MarkId, type SchoolClass, type Student, type Term } from '../sample-data';
+import {
+  MARKS,
+  type Mark,
+  type MarkId,
+  type SchoolClass,
+  type Student,
+  type Term,
+} from '../sample-data';
 import { SUBJECTS } from '../subjects';
 import { Face } from '../ui';
 import { written, type Shown } from './assistant';
 import type { SetMark } from './panels';
-import { hasStarted, MARK_NAMES, short, standingOf, type Level, type Standing } from './standing';
+import {
+  hasStarted,
+  levelIn,
+  MANY_ABSENCES,
+  MARK_NAMES,
+  meanOf,
+  short,
+  standingOf,
+  type Standing,
+} from './standing';
 
 const SHORT_NAMES: Record<MarkId, string> = {
   atividades: 'Ativ.',
   avaliacao: 'Aval.',
-  simulado: 'Sim.',
+  simulado: 'Simul.',
 };
-const LEVELS = {
-  none: { status: null, label: 'Sem nota', cell: 'not-classified' },
-  below: { status: 3, label: 'Abaixo de 60%', cell: 'below' },
-  passing: { status: null, label: '60% ou mais', cell: 'at-or-above' },
-} as const satisfies Record<Level, object>;
-/** The offers the Centro's grid counts its columns by: the marks first, then what they add up to. */
-const TOTAL = MARKS.length + 1;
-const MISSING = TOTAL + 1;
+/** With more than this, a wide screen shows the class in two halves, side by side: all in sight. */
+const ONE_COLUMN = 16;
 
 type Filter = 'todos' | 'baixo' | 'falta';
-/** The school's photo takes this place in the real site. */
-const faceOf = ({ id, name }: { readonly id: number; readonly name: string }) => (
-  <span className="performance-grid__photo tr-face">
-    <Face name={name} tint={id} size="sm" />
-  </span>
-);
-/** The colour of the line, as in the Centro: red below, yellow with a mark to come, green passing. */
-const lineTone = ({ marks }: Student, { level, left }: Standing) => {
-  if (level === 'none') return null;
-  if (level === 'below') return 'withdrawn';
-  return left > 0 && marks.avaliacao === null ? 'recovery' : 'regular';
+type Line = { student: Student; standing: Standing };
+/** The colour of a line, as in the Centro: red below, yellow with a mark to come, green passing. */
+const lineTone = ({ student: { marks }, standing: { level, left } }: Line) => {
+  if (level === 'none') return undefined;
+  if (level === 'below') return 'below';
+  return left > 0 && marks.avaliacao === null ? 'waiting' : 'passing';
 };
-const totalCell = ({ sum, level }: Standing, term: Term): PerformanceCellV2 => ({
-  offerId: TOTAL,
-  state: sum === null ? 'not-recorded' : 'complete',
-  level: LEVELS[level].cell,
-  valueMilli: sum === null ? null : Math.round(sum * 1000),
-  maximumMilli: term.max * 1000,
-  sourceReferenceMilli: null,
-  sourceComparison: 'unavailable',
-  recoveryApplicable: null,
-});
 
-/** The Desempenho's grade matrix with the teacher's fields in its cells. */
+function Half({
+  lines,
+  students,
+  term,
+  shown,
+  onSetMark,
+  onStudent,
+  onMark,
+}: Readonly<{
+  lines: Line[];
+  /** The whole class, for the averages over the columns. */
+  students: Student[];
+  term: Term;
+  shown: Shown | null;
+  onSetMark: SetMark;
+  onStudent: (id: string) => void;
+  onMark: (mark: MarkId) => void;
+}>) {
+  const waiting = [...(shown?.marks.keys() ?? []), ...(shown?.wrong.keys() ?? [])];
+  /** The grades that wait for the teacher's yes come in one after the other. */
+  const waitOf = (student: string, mark: MarkId) => {
+    const order = shown?.mark === mark ? waiting.indexOf(student) : -1;
+    if (!shown || order < 0) return {};
+    const over = shown.wrong.get(student);
+    return {
+      'data-waiting': over === undefined ? 'new' : 'wrong',
+      title: over === undefined ? 'Ainda não gravada' : `${written(over)} passa do máximo`,
+      style: { '--wait': `${Math.max(0, order - shown.from) * 45}ms` } as CSSProperties,
+    };
+  };
+  return (
+    <table className="ts-half">
+      <thead>
+        <tr>
+          <th scope="col">Nº</th>
+          <th scope="col">Aluno</th>
+          {MARKS.map(({ id, max }) => {
+            const mean = meanOf(students, id);
+            return (
+              <th key={id} scope="col" title={`${MARK_NAMES[id]}, vale ${short(max)}`}>
+                {SHORT_NAMES[id]}
+                <small>{mean === null ? `de ${short(max)}` : `média ${short(mean)}`}</small>
+              </th>
+            );
+          })}
+          <th scope="col">
+            Total<small>de {term.max}</small>
+          </th>
+          <th scope="col" title={`Pontos que faltam para ${term.min}`}>
+            Falta<small>para {term.min}</small>
+          </th>
+          <th scope="col" title="Faltas no mês">
+            Faltas<small>no mês</small>
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        {lines.map((line) => {
+          const { student, standing } = line;
+          return (
+            <tr key={student.id} data-tone={lineTone(line)}>
+              <td>{student.number}</td>
+              <th scope="row">
+                <button type="button" onClick={() => onStudent(student.id)}>
+                  <Face name={student.name} tint={student.number} size="sm" />
+                  <span>{student.name}</span>
+                </button>
+              </th>
+              {MARKS.map(({ id, max }) => (
+                <td key={id} onFocus={() => onMark(id)}>
+                  <span
+                    className="tr-field"
+                    data-mark-column={id}
+                    data-level={levelIn(student.marks[id], max)}
+                    {...waitOf(student.id, id)}
+                  >
+                    <MarkField
+                      student={student}
+                      mark={
+                        (shown?.mark === id && shown.wrong.get(student.id)) || student.marks[id]
+                      }
+                      max={max}
+                      onMark={(who: string, value: Mark) => onSetMark(who, id, value)}
+                    />
+                  </span>
+                </td>
+              ))}
+              <td>
+                <b data-level={standing.level}>
+                  {standing.sum === null ? '–' : short(standing.sum)}
+                </b>
+              </td>
+              <td data-far={standing.missing > standing.left}>
+                {standing.missing === 0 ? '✓' : short(standing.missing)}
+              </td>
+              <td data-many={student.absences >= MANY_ABSENCES}>{student.absences || '–'}</td>
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
+  );
+}
+
+/** The class's grades with every student in sight, each grade in a chip of its colour as in the
+ * Centro's Desempenho, and typed right there. */
 export function Sheet({
   group,
   students,
@@ -61,6 +158,7 @@ export function Sheet({
   onStudent,
   onMark,
   onUndo,
+  onOneByOne,
   shown,
 }: Readonly<{
   group: SchoolClass;
@@ -73,6 +171,8 @@ export function Sheet({
   onStudent: (id: string) => void;
   onMark: (mark: MarkId) => void;
   onUndo?: () => void;
+  /** On a phone, one student at a time. */
+  onOneByOne: () => void;
 }>) {
   const [filter, setFilter] = useState<Filter>('todos');
   const all = students.map((student) => ({ student, standing: standingOf(student, term) }));
@@ -87,153 +187,80 @@ export function Sheet({
     () => new Set(matching(filter).map(({ student }) => student.id)),
     [filter, group.id, term],
   );
-  const columns = useMemo(
-    () => [
-      ...MARKS.map(({ id, max }, index) => ({
-        key: id,
-        label: phone ? SHORT_NAMES[id] : MARK_NAMES[id],
-        title: `${MARK_NAMES[id]}, vale ${short(max)}`,
-        offerId: index + 1,
-        field: true,
-      })),
-      { key: 'total', label: 'Total', title: `Total de ${term.max}`, offerId: TOTAL },
-      ...(phone
-        ? []
-        : [
-            {
-              key: 'missing',
-              label: 'Falta',
-              title: `Pontos que faltam para ${term.min}`,
-              offerId: MISSING,
-            },
-          ]),
-    ],
-    [phone, term],
-  );
-  const waiting = [...(shown?.marks.keys() ?? []), ...(shown?.wrong.keys() ?? [])];
-  const cellOf = (student: string, mark: MarkId) => {
-    if (shown?.mark !== mark) return {};
-    const order = waiting.indexOf(student);
-    const over = shown.wrong.get(student);
-    if (order < 0) return {};
-    return {
-      'data-waiting': over === undefined ? 'new' : 'wrong',
-      title: over === undefined ? 'Ainda não gravada' : `${written(over)} passa do máximo`,
-      style: { '--wait': `${Math.max(0, order - shown.from) * 45}ms` } as CSSProperties,
-    };
-  };
-  const rows = all
-    .filter(({ student }) => kept.has(student.id))
-    .map(({ student, standing }) => {
-      const { status, label } = LEVELS[standing.level];
-      return {
-        student: {
-          id: student.number,
-          number: student.number,
-          name: student.name,
-          status,
-          statusLabel: label,
-          indicatorEligible: true,
-        },
-        tone: lineTone(student, standing),
-        values: [
-          ...MARKS.map(({ id, max }) => (
-            <span key={id} className="tr-field" data-mark-column={id} {...cellOf(student.id, id)}>
-              <MarkField
-                key={student.id}
-                student={student}
-                mark={(shown?.mark === id && shown.wrong.get(student.id)) || student.marks[id]}
-                max={max}
-                onMark={(who, value) => onSetMark(who, id, value)}
-              />
-            </span>
-          )),
-          <GradeMark key="total" cell={totalCell(standing, term)} />,
-          ...(phone
-            ? []
-            : [
-                <span
-                  key="missing"
-                  className="tr-missing"
-                  data-far={standing.missing > standing.left}
-                >
-                  {standing.missing === 0 ? 'chegou' : short(standing.missing)}
-                </span>,
-              ]),
-        ],
-      };
-    });
-  const open = useCallback(
-    (number: number) => {
-      const student = students.find((item) => item.number === number);
-      if (student) onStudent(student.id);
-    },
-    [students, onStudent],
-  );
-  const chooseColumn = useCallback(
-    (offer: number) => {
-      const mark = MARKS[offer - 1];
-      if (mark) onMark(mark.id);
-    },
-    [onMark],
-  );
+  const lines = all.filter(({ student }) => kept.has(student.id));
+  const split = !phone && students.length > ONE_COLUMN ? Math.ceil(lines.length / 2) : lines.length;
+  const halves = [lines.slice(0, split), lines.slice(split)].filter((half) => half.length);
   return (
-    <Surface
-      variant="default"
-      className="gradebook-workspace performance-widget tr-sheet grid min-w-0 gap-2"
+    <section
+      className="ts-sheet"
+      aria-label={`Notas do ${group.label}`}
+      style={{ '--lines': Math.max(split, 12) } as CSSProperties}
     >
-      <header className="performance-widget__header performance-matrix-header">
-        <span className="performance-widget__icon performance-widget__icon--accent">
-          <Table2 size={18} />
-        </span>
-        <span className="flex shrink-0 items-center gap-2">
-          <h3 className="text-sm font-semibold">
-            {group.label}, {SUBJECTS[group.subject].name}
-          </h3>
-          <Chip size="sm" variant="soft">
-            {rows.length}
-          </Chip>
-        </span>
-        <div className="performance-matrix-filters">
-          <FilterTagsV1
-            inline
-            single
-            label="Mostrar"
-            selected={new Set([filter])}
-            onChange={(keys) => setFilter(([...keys][0] as Filter | undefined) ?? 'todos')}
-            options={[
-              { id: 'todos', label: 'Todos', icon: <ListChecks size={13} aria-hidden /> },
-              {
-                id: 'baixo',
-                label: 'Abaixo de 60%',
-                icon: <CircleAlert size={13} aria-hidden />,
-                count: matching('baixo').length,
-              },
-              {
-                id: 'falta',
-                label: 'Falta nota',
-                icon: <CircleDashed size={13} aria-hidden />,
-                count: matching('falta').length,
-              },
-            ]}
-          />
-        </div>
+      <header>
+        <h1>
+          {group.label}
+          <small>{SUBJECTS[group.subject].name}</small>
+        </h1>
+        <FilterTagsV1
+          inline
+          single
+          label="Mostrar"
+          selected={new Set([filter])}
+          onChange={(keys) => setFilter(([...keys][0] as Filter | undefined) ?? 'todos')}
+          options={[
+            {
+              id: 'todos',
+              label: 'Todos',
+              icon: <ListChecks size={13} aria-hidden />,
+              count: students.length,
+            },
+            {
+              id: 'baixo',
+              label: phone ? 'Abaixo' : 'Abaixo de 60%',
+              icon: <CircleAlert size={13} aria-hidden />,
+              count: matching('baixo').length,
+            },
+            {
+              id: 'falta',
+              label: 'Falta nota',
+              icon: <CircleDashed size={13} aria-hidden />,
+              count: matching('falta').length,
+            },
+          ]}
+        />
         {onUndo ? (
-          <Button size="sm" variant="secondary" onPress={onUndo}>
+          <Button
+            size="sm"
+            variant="secondary"
+            isIconOnly={phone}
+            aria-label="Desfazer"
+            onPress={onUndo}
+          >
             <Undo2 size={14} aria-hidden="true" />
-            Desfazer
+            {phone ? null : 'Desfazer'}
+          </Button>
+        ) : null}
+        {phone ? (
+          <Button size="sm" isIconOnly aria-label="Lançar um por um" onPress={onOneByOne}>
+            <ListOrdered size={16} aria-hidden="true" />
           </Button>
         ) : null}
       </header>
-      <PerformanceGridV2
-        key={`${group.id}-${phone}`}
-        label={`Notas do ${group.label}`}
-        columns={columns}
-        rows={rows}
-        open={open}
-        focusOffer={chooseColumn}
-        photo={faceOf}
-      />
-    </Surface>
+      <div className="ts-halves" key={filter}>
+        {halves.map((half) => (
+          <Half
+            key={half[0]!.student.id}
+            lines={half}
+            students={students}
+            term={term}
+            shown={shown}
+            onSetMark={onSetMark}
+            onStudent={onStudent}
+            onMark={onMark}
+          />
+        ))}
+        {halves.length ? null : <p>Ninguém aqui. Tudo em dia.</p>}
+      </div>
+    </section>
   );
 }

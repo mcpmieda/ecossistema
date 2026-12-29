@@ -1,8 +1,6 @@
 import { useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react';
-import roomDark from './assets/sala-computador-escura.webp';
-import roomLight from './assets/sala-computador.webp';
-import { SEATS } from './seats';
-import type { Student, Term } from '../sample-data';
+import type { SchoolClass, Student, Term } from '../sample-data';
+import { planOf, seatsFor } from './plans';
 import { FINGER, standingOf } from './standing';
 import { TimeLeft } from './time-left';
 
@@ -107,10 +105,13 @@ export function Stage({
         >
           <div
             className="th-set"
-            aria-hidden="true"
             style={{ '--ems': big.length * LETTER_EMS } as CSSProperties}
+            // A finger on the object holds the scene, as the mouse does.
+            onPointerDown={() => FINGER.matches && setOnStage({ ...onStage, still: true })}
           >
-            <b className="th-big">{big}</b>
+            <b className="th-big" aria-hidden="true">
+              {big}
+            </b>
             {picture}
           </div>
           <div className="th-info">{words}</div>
@@ -141,9 +142,15 @@ export function Stage({
 }
 
 /** The class in its room: the lights go down and stay only on who needs help. */
-export function LitRoom({ students, term }: Readonly<{ students: Student[]; term: Term }>) {
+export function LitRoom({
+  group,
+  students,
+  term,
+}: Readonly<{ group: SchoolClass; students: Student[]; term: Term }>) {
+  const plan = planOf(group.room, 'door');
+  const seats = seatsFor(plan, students.length);
   const seated = students.map((student, index) => {
-    const [x, y] = SEATS.desk.seats[index]!;
+    const [x, y] = seats[index]!;
     return { id: student.id, standing: standingOf(student, term), x, y };
   });
   const holes = seated
@@ -151,9 +158,12 @@ export function LitRoom({ students, term }: Readonly<{ students: Student[]; term
     .map(({ x, y }) => `radial-gradient(4.8% 8% at ${x}% ${y + 1}%, transparent 40%, #000 100%)`)
     .join(',');
   return (
-    <span className="th-object th-room">
-      <img src={roomLight} alt="" />
-      <img src={roomDark} alt="" style={{ maskImage: holes || undefined }} />
+    <span
+      className="th-object th-room"
+      style={{ '--ratio': plan.width / plan.height } as CSSProperties}
+    >
+      <img src={plan.light} alt="" />
+      <img src={plan.light} alt="" style={{ maskImage: holes || undefined }} />
       {seated.map(({ id, standing, x, y }) => (
         <i
           key={id}
