@@ -13,7 +13,6 @@
 @import '@heroui/styles/components/tag.css' layer(components);
 @import '@heroui/styles/components/tag-group.css' layer(components);
 @import '@heroui/styles/components/textfield.css' layer(components);
-@import './centro.css';
 @import './shell.css';
 @import './stage.css';
 @import './today.css';

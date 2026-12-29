@@ -322,30 +322,6 @@ body {
   }
 }
 
-/* Filter tags shared by the Painel do Aluno and the Banco de notas: label on the left, tags
-   wrapping beside it. */
-.filter-tags-v1 {
-  min-width: 0;
-}
-.filter-tags-v1 .tag-group__list {
-  flex-wrap: wrap;
-  gap: 0.25rem;
-}
-.filter-tags-v1 .tag {
-  gap: 0.3rem;
-}
-.filter-tags-v1--inline {
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  gap: 0.45rem;
-}
-.filter-tags-v1--inline > .label {
-  color: var(--muted);
-  font-size: 0.8rem;
-  white-space: nowrap;
-}
-
 /* Stays in this file: workspace-tabs-v1.css has a rule of the same weight for this container, so
    the order of the two files decides. */
 .performance-workspace .school-class-tabs[data-orientation='horizontal'] > .tabs__list-container,

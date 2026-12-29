@@ -29,8 +29,6 @@ interface PerformanceGridColumnV2 {
   readonly label: string;
   readonly title: string;
   readonly offerId: number;
-  /** Its values are fields typed in place, not a button that opens the student. */
-  readonly field?: boolean;
 }
 interface PerformanceGridRowV2 {
   readonly student: PerformanceRowV2['student'];
@@ -44,7 +42,6 @@ interface PerformanceGridRowV2 {
    * undefined, the line takes the colour of the chip. */
   readonly tone?: string | null;
 }
-type PerformanceGridPhotoV2 = (student: PerformanceRowV2['student']) => ReactNode;
 const STATUS_TONE: Record<Exclude<PerformanceRowV2['student']['status'], null>, string> = {
   1: 'special',
   2: 'assisted',
@@ -177,7 +174,6 @@ const PerformanceGridLineV2 = memo(function PerformanceGridLineV2({
   open,
   academicYear,
   gridId,
-  photo,
 }: {
   readonly row: PerformanceGridOrderedRowV2;
   readonly headers: readonly PerformanceGridHeaderV2[];
@@ -185,7 +181,6 @@ const PerformanceGridLineV2 = memo(function PerformanceGridLineV2({
   readonly open: (studentId: number, offerId?: number) => void;
   readonly academicYear: number | null;
   readonly gridId: string;
-  readonly photo?: PerformanceGridPhotoV2;
 }) {
   const studentName = `${gridId}-${row.id}-student`;
   const chip = statusChip(row);
@@ -211,9 +206,7 @@ const PerformanceGridLineV2 = memo(function PerformanceGridLineV2({
               <span className="performance-grid__number tabular-nums text-muted">
                 {row.position}
               </span>
-              {academicYear === null ? (
-                photo?.(row.student)
-              ) : (
+              {academicYear === null ? null : (
                 <LinkedStudentPhotoAvatarV1
                   decorative
                   size="sm"
@@ -251,8 +244,6 @@ const PerformanceGridLineV2 = memo(function PerformanceGridLineV2({
               </Chip>
             </span>
           );
-        } else if (columns[index]!.field) {
-          content = row.values[index];
         } else {
           content = (
             <CellButtonV1
@@ -293,15 +284,12 @@ export const PerformanceGridV2 = memo(function PerformanceGridV2({
   open,
   focusOffer,
   label,
-  photo,
 }: {
   readonly columns: readonly PerformanceGridColumnV2[];
   readonly rows: readonly PerformanceGridRowV2[];
   readonly open: (studentId: number, offerId?: number) => void;
   readonly focusOffer?: (offerId: number) => void;
   readonly label: string;
-  /** What stands beside the number where there is no academic year to take the photos from. */
-  readonly photo?: PerformanceGridPhotoV2;
 }) {
   const academicYear = useContext(PerformanceGridYearV2);
   const barTop = useContext(PerformanceGridBarV2);
@@ -620,7 +608,6 @@ export const PerformanceGridV2 = memo(function PerformanceGridV2({
                     open={open}
                     academicYear={academicYear}
                     gridId={gridId}
-                    photo={photo}
                   />
                 ))
               )}

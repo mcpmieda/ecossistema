@@ -1,3 +1,4 @@
+import './filter-tags-v1.css';
 import type { ReactNode } from 'react';
 import { Label, Tag, TagGroup } from '@heroui/react';
 

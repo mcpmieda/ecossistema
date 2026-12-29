@@ -1,10 +1,4 @@
-/*
- * shortcut: the rules of src/styles.css that dress the filter tags, repeated because
- * that sheet also dresses the Centro's whole page. When the portal goes live, move them beside
- * their components and import them from both.
- */
-/* Filter tags shared by the Painel do Aluno and the Banco de notas: label on the left, tags
-   wrapping beside it. */
+/* The label on the left, the tags wrapping beside it. */
 .filter-tags-v1 {
   min-width: 0;
 }
