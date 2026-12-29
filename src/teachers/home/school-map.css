@@ -232,6 +232,10 @@
   opacity: 1;
   transition: opacity 0.25s;
 }
+/* Drawn once each and only moved: painted again at every step, the flight fell to half its pace. */
+.tr[data-flight] .tr-students li {
+  will-change: transform;
+}
 .tr[data-flight='in'] :is(.tr-students, .tr-frame) {
   animation: tr-appear 0.45s both;
 }

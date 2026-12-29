@@ -654,7 +654,12 @@ export async function mountSchool(
   canvas.addEventListener('wheel', () => (zoomed = true), { passive: true, signal: off.signal });
   controls.addEventListener('change', wake);
 
-  await renderer.compileAsync(scene, camera);
+  const seenFirst = new WebGLRenderTarget(1400, 700, { depthTexture: new DepthTexture(1400, 700) });
+  // For the projector's view too, or the first flight would stop to prepare it.
+  renderer.setRenderTarget(seenFirst);
+  const unseen = renderer.compileAsync(scene, camera);
+  renderer.setRenderTarget(null);
+  await Promise.all([unseen, renderer.compileAsync(scene, camera)]);
   /** The pictures are at hand before anyone flies: nothing is left to load on the way. */
   const pictures = new Map<string, Promise<Texture | null>>();
   const pictureOf = (address: string | undefined) => {
@@ -675,7 +680,6 @@ export async function mountSchool(
   };
   for (const plan of plans) void Promise.all([pictureOf(plan.light), pictureOf(plan.school)]);
   const blank = new CanvasTexture(document.createElement('canvas'));
-  const seenFirst = new WebGLRenderTarget(1400, 700, { depthTexture: new DepthTexture(1400, 700) });
   let shaped = false;
   const fit = () => {
     const { clientWidth, clientHeight } = canvas;
