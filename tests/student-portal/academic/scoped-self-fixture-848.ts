@@ -4,6 +4,7 @@ import type { StudentPortalPostgresQueryV1 } from '../../../server/student-porta
 import { settingsValueV1 } from '../../../shared/student-portal-contracts/policy-v1';
 import { SYNTHETIC_SELF_V1 } from '../fixtures/contracts-fixtures-v1';
 import { initialPolicyDefaultsV1 } from '../policies/policy-defaults-fixture';
+import { POINTS_V1 } from '../../support/year-points-v1';
 import { PARALLEL_ACCOUNT_848 } from '../../gradebook/performance/parallel-visibility-fixture-848';
 
 /** An open 2026 Portal policy after the final disclosure; overrides apply last. */
@@ -37,17 +38,20 @@ export function selfPolicy848(overrides: Record<string, unknown> = {}) {
   });
 }
 
-/** The database as the Self reads it: the edition of each period and the newest one. */
+/** The database as the Self reads it: the edition of each period and the newest one, each with the points
+ * of the year, one of workbooks. */
 export function selfSources848(
   rows: readonly Record<string, unknown>[],
   latest?: { payload_json: unknown; class_id: number; revision: string },
 ) {
   const queries: string[] = [];
+  const withPoints = (row: Record<string, unknown>) => ({ year_points: POINTS_V1, ...row });
   const tx = {
     async unsafe(query: string) {
       queries.push(query);
-      if (query.includes('selected.*')) return structuredClone(rows);
-      if (query.includes('SELECT s.student_id,s.payload_json')) return latest ? [latest] : [];
+      if (query.includes('selected.*')) return structuredClone(rows.map(withPoints));
+      if (query.includes('SELECT s.student_id,s.payload_json'))
+        return latest ? [withPoints(latest)] : [];
       throw new Error('unexpected-query');
     },
   } as unknown as StudentPortalPostgresQueryV1;

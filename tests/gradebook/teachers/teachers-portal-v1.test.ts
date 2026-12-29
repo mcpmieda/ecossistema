@@ -30,6 +30,7 @@ import {
   seedGridV1,
   seedSchoolYearV1,
   seedStudentV1,
+  seedYearV1,
 } from '../../support/school-database-v1';
 import { POINTS_V1 } from '../../support/year-points-v1';
 
