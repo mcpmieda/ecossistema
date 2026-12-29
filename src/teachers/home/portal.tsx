@@ -22,6 +22,7 @@ import {
   type ReactNode,
 } from 'react';
 import { teacherPhotoSrcV1, type TeachersPortalV1 } from '../../../shared/teachers/portal-v1';
+import { goToHashV1, useBackClosesOverlayV1 } from '../../platform/back-closes-overlay-v1';
 import { SCHOOL_LOGO_SRC_V1 } from '../../shared/brand/school-mark-v1';
 import { DeskChoiceV1 } from '../../shared/ui/desk-v1';
 import { GradesPhone } from '../grades';
@@ -83,7 +84,7 @@ import { partToType, stillToType, type Lens } from './standing';
 import { tipsFor } from './tips';
 import { Today } from './today';
 import { useGrades, type Tell } from './use-grades';
-import { goBackOr, goTo, useBack, useWayBack } from './way-back';
+import { useWayOut } from './way-out';
 import { nextLesson, Week, type Deadline } from './week';
 import './home.css';
 
@@ -155,8 +156,9 @@ const usePhone = () =>
     () => PHONE.matches,
   );
 const go = (tab: Tab) => {
-  if (tab !== tabNow()) goTo(tab);
+  if (tab !== tabNow()) goToHashV1(`#${tab}`);
 };
+const LEAVING = 'Aperte Voltar outra vez para sair do portal.';
 /** The page in the address; an unknown one, or none, is the first. */
 const tabNow = (): Tab => {
   const hash = location.hash.slice(1);
@@ -208,10 +210,8 @@ function deadlinesOf(parts: Readonly<Record<string, readonly Part[]>>): Deadline
 }
 
 function Notices() {
-  const [isOpen, setOpen] = useState(false);
-  useBack(isOpen, () => setOpen(false));
   return (
-    <Popover isOpen={isOpen} onOpenChange={setOpen}>
+    <Popover>
       <Button
         isIconOnly
         size="sm"
@@ -797,17 +797,14 @@ export function HomePortal({
     return null;
   };
   const inPlace: Here = { group, term: here, valueAt: marks.valueAt };
-  /** The student over the page, where there is no place beside it. */
-  const isCardOpen = !besideRoom && studentPanel !== null && !typing;
-  useWayBack(() => {
-    if (tab === 'hoje') tell('Aperte Voltar outra vez para sair do portal.', true);
-    else go('hoje');
-  });
-  useBack(typing, () => setOneByOne(null));
-  useBack(isCardOpen, () => setStudentId(null));
-  useBack(changing !== null, () => setChanging(null));
-  useBack(past.length > 0, () => setPast([]));
-  useBack(past.length > 1, () => setPast(past.slice(0, 1)));
+  useBackClosesOverlayV1();
+  useWayOut(
+    () => {
+      if (tabNow() !== 'hoje') location.replace('#hoje');
+      tell(LEAVING, true);
+    },
+    () => told?.line === LEAVING && setTold(null),
+  );
   const takes = takesGrades(here, group);
   const { page: root, ...pageMenu } = usePageMenu(
     (target) =>
@@ -1077,7 +1074,7 @@ export function HomePortal({
               setFlight(null);
             }, 300);
           }}
-          onClose={() => goBackOr('sala')}
+          onClose={() => (history.length > 1 ? history.back() : go('sala'))}
         />
       </Suspense>
     ) : null;
@@ -1187,6 +1184,7 @@ export function HomePortal({
             here={inPlace}
             recovers={recovering}
             of={past.at(-1)!}
+            isInside={past.length > 1}
             phone={phone}
             onRead={() => marks.askHistory(group.id)}
             onUndo={goBack}
@@ -1209,7 +1207,10 @@ export function HomePortal({
             <Tabs tab={tab} short />
           </nav>
         ) : null}
-        <Drawer.Backdrop isOpen={isCardOpen} onOpenChange={(open) => !open && setStudentId(null)}>
+        <Drawer.Backdrop
+          isOpen={!besideRoom && studentPanel !== null && !typing}
+          onOpenChange={(open) => !open && setStudentId(null)}
+        >
           <Drawer.Content placement={phone ? 'bottom' : 'right'}>
             <Drawer.Dialog className="desk tr-drawer" aria-label="Ficha do aluno">
               {phone ? <Drawer.Handle /> : null}

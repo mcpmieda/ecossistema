@@ -1,5 +1,6 @@
 import { StrictMode, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
+import { forgetPhotoStoreV1 } from '../features/student-photos/photo-store-v1';
 import { TeachersApp } from './app';
 import { isoOf } from './school';
 import './home/home.css';
@@ -29,7 +30,10 @@ function useClock() {
 function TeachersPage() {
   const date = useClock();
   const leave = async () => {
-    await fetch(SIGN_OUT, { method: 'POST', redirect: 'manual' }).catch(() => undefined);
+    await Promise.all([
+      fetch(SIGN_OUT, { method: 'POST', redirect: 'manual' }).catch(() => undefined),
+      forgetPhotoStoreV1(),
+    ]);
     location.assign('/professores');
   };
   return (

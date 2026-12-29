@@ -1,7 +1,8 @@
 import { useEffect, useState, type ComponentType } from 'react';
+import { forgetPhotoStoreV1, openPhotoStoreV1 } from '../features/student-photos/photo-store-v1';
 import { Entrance } from './entrance';
 import { openSchool } from './school';
-import { PortalAwayError, readPortal } from './server';
+import { inPlaceOf, PortalAwayError, readPortal } from './server';
 
 /** Why the portal did not open, for whoever is at the door. */
 const PROBLEMS: Readonly<Record<number, string>> = {
@@ -17,6 +18,11 @@ type At =
   | { kind: 'refused'; problem: string }
   | { kind: 'in'; Pages: Pages };
 
+/** The photos of the students that this browser keeps for the person are in place as the pages open. The
+ * rules are the Centro's (BN-DEC-054): they are of whoever is signed in, the school says of each if it is
+ * still the one, and they go with the session. Without them for so long, the pages open and ask. */
+const keptPhotos = (owner: string) =>
+  Promise.race([openPhotoStoreV1(owner), new Promise((done) => setTimeout(done, 600))]);
 /** Asks the school who this is and, for a teacher with classes, brings the pages: they read what came
  * as they load (`openSchool`), so they only come after it. */
 async function enter(): Promise<At> {
@@ -24,9 +30,12 @@ async function enter(): Promise<At> {
     const portal = await readPortal();
     if (!portal.classes.length) return { kind: 'refused', problem: PROBLEMS[404]! };
     openSchool(portal);
+    // In the place of a teacher it is somebody else who is signed in.
+    if (!inPlaceOf()) await keptPhotos(portal.teacher.oid);
     return { kind: 'in', Pages: (await import('./home/portal')).HomePortal };
   } catch (cause) {
     const status = cause instanceof PortalAwayError ? cause.status : 0;
+    if (status === 401 || status === 403) void forgetPhotoStoreV1();
     if (status === 401) return { kind: 'signed-out' };
     return { kind: 'refused', problem: PROBLEMS[status] ?? AWAY };
   }

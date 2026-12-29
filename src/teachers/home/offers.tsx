@@ -19,7 +19,6 @@ import { WHOLE_CLASS, type HistoryOf } from './history';
 import { recoveryName, recoveryTerm } from './keeper';
 import { copied, gradeAt, type Offer, type Option } from './page-menu';
 import { firstName } from './standing';
-import { goBackOr } from './way-back';
 
 /** The page as the right button of the mouse finds it, and what it can do there. */
 type Page = {
@@ -69,7 +68,7 @@ export function offerAt(target: Element, page: Page): Offer {
       ],
     };
   const general: Option[] = [
-    { text: 'Voltar', icon: Undo, onChoose: () => goBackOr('hoje') },
+    { text: 'Voltar', icon: Undo, onChoose: () => history.back() },
     { text: 'Atualizar a página', icon: RotateCw, onChoose: () => location.reload() },
   ];
   if (!group)

@@ -2,7 +2,6 @@ import { Button, Calendar, Popover } from '@heroui/react';
 import { CalendarDate, parseDate } from '@internationalized/date';
 import { CalendarDays } from 'lucide-react';
 import { useId, useRef, useState, type ClipboardEvent, type KeyboardEvent } from 'react';
-import { useBack } from './way-back';
 
 const two = (value: number) => String(value).padStart(2, '0');
 /** The day the two boxes say; null with both empty, undefined while it is not a day. */
@@ -37,7 +36,6 @@ export function DayBoxes({
   const [, wasMonth = '', wasDay = ''] = value?.split('-') ?? [];
   const [text, setText] = useState({ day: wasDay, month: wasMonth });
   const [open, setOpen] = useState(false);
-  useBack(open, () => setOpen(false));
   const boxes = { day: useRef<HTMLInputElement>(null), month: useRef<HTMLInputElement>(null) };
   const invalid = dayFrom(text.day, text.month, year) === undefined;
   const put = (next: typeof text) => {

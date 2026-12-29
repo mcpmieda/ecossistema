@@ -17,8 +17,9 @@ export class PortalAwayError extends Error {
 }
 
 /** The administration types in the place of the teacher the address names (`?professor=`). */
+export const inPlaceOf = () => new URLSearchParams(location.search).get('professor');
 function address(what: Record<string, string> = {}): string {
-  const teacher = new URLSearchParams(location.search).get('professor');
+  const teacher = inPlaceOf();
   const query = new URLSearchParams({ ...(teacher && { professor: teacher }), ...what });
   return `${TEACHERS_PORTAL_PATH_V1}?${query}`;
 }

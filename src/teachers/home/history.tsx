@@ -366,6 +366,7 @@ export function HistoryDrawer({
   here,
   recovers,
   of,
+  isInside,
   phone,
   onRead,
   onUndo,
@@ -376,6 +377,8 @@ export function HistoryDrawer({
   /** Of the final recoveries, whatever the trimester. */
   recovers: boolean;
   of: HistoryOf;
+  /** It was opened from the history of the class, and goes back to it. */
+  isInside: boolean;
   phone: boolean;
   onRead: () => Promise<ClassHistoryV1 | null>;
   /** Goes back on a change; what went wrong, if it did. */
@@ -462,7 +465,13 @@ export function HistoryDrawer({
           </Drawer.Body>
           {of.student || of.part ? (
             <Drawer.Footer>
-              <Button fullWidth size="sm" variant="secondary" onPress={() => onOf(WHOLE_CLASS)}>
+              <Button
+                fullWidth
+                size="sm"
+                variant="secondary"
+                data-back-step={isInside ? 1 : undefined}
+                onPress={() => onOf(WHOLE_CLASS)}
+              >
                 Histórico da turma
               </Button>
             </Drawer.Footer>

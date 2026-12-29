@@ -3,8 +3,8 @@ import { photoImageUrlV1 } from '../../shared/student-photos/catalog-v1';
 import { usePhotoMemoryV1 } from '../features/student-photos/photo-memory-v1';
 import { SCHOOL, type Student } from './school';
 
-/** The school's photo of a student of the teacher: none while it is read, or when there is none. It
- * stays in the page's memory, never in the teacher's own phone. */
+/** The school's photo of a student of the teacher, read and kept as in the Centro: none while it is not
+ * known, or when there is none. */
 export function usePhoto({ id }: Pick<Student, 'id'>, near = true): string | undefined {
   const subject = {
     source: 'gradebook' as const,

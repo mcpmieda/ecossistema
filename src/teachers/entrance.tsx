@@ -42,7 +42,13 @@ export function Entrance({
   const [greeting, setGreeting] = useState(true);
   useEffect(() => {
     const timer = setTimeout(() => setGreeting(false), GREETS_MS);
-    return () => clearTimeout(timer);
+    // Back from Microsoft without signing in, the browser shows the door as it was left.
+    const back = ({ persisted }: PageTransitionEvent) => persisted && setEntering(false);
+    addEventListener('pageshow', back);
+    return () => {
+      clearTimeout(timer);
+      removeEventListener('pageshow', back);
+    };
   }, []);
 
   const follow = (event: PointerEvent) => {

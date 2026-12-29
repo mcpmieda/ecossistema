@@ -34,7 +34,6 @@ import { TimeLeft } from './time-left';
 import { almostThere, NEAR, type Tip } from './tips';
 import { classIn, NOTHING, plain, understand, type Page, type Reading } from './understand';
 import { ListeningRow, MicButton, useVoice, type Unheard } from './voice';
-import { useBack } from './way-back';
 import './assistant.css';
 
 /** What a request puts on the page itself. The grades are seen where they will be, and are only the
@@ -699,10 +698,6 @@ export function AssistantBar({
   const [open, setOpen] = useState(false);
   const typing = useRef(0);
   const field = useRef<HTMLTextAreaElement>(null);
-  useBack(open, () => {
-    setOpen(false);
-    field.current?.blur();
-  });
   const reading = answer.kind === 'reading';
   useEffect(() => () => clearInterval(typing.current), []);
 

@@ -3,6 +3,7 @@ import { invented, NOW } from './invented-school';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ComponentType } from 'react';
+import { RELEASE_MS_V1 } from '../../src/platform/back-closes-overlay-v1';
 import type {
   ClassHistoryV1,
   TeachersPortalAnswerV1,
@@ -97,18 +98,20 @@ beforeAll(async () => {
   Element.prototype.setPointerCapture = () => undefined;
   Portal = (await import('../../src/teachers/home/portal')).HomePortal;
 });
+/** Without the address's own events, which would come after the page is drawn. */
+const address = (page: string) => history.replaceState(null, '', `#${page}`);
 const open = (page: string) => {
-  location.hash = page;
+  address(page);
   render(<Portal now={NOW} onLeave={() => undefined} />);
 };
 const go = async (page: string) => {
   await act(async () => {
-    location.hash = page;
+    address(page);
     window.dispatchEvent(new HashChangeEvent('hashchange'));
   });
 };
 beforeEach(() => {
-  location.hash = '';
+  address('');
   localStorage.clear();
   sent.length = 0;
 });
@@ -538,7 +541,7 @@ describe('going back', () => {
   const back = () =>
     act(async () => {
       history.back();
-      await new Promise((done) => setTimeout(done, 60));
+      await new Promise((done) => setTimeout(done, 100));
     });
   const press = (name: string) =>
     act(async () => void fireEvent.click(screen.getByRole('button', { name })));
@@ -566,6 +569,7 @@ describe('going back', () => {
     await press('Cancelar');
     await press('Histórico da turma');
     await press('Fechar');
+    await act(() => new Promise((done) => setTimeout(done, RELEASE_MS_V1 + 100)));
     await back();
     expect(page()).toBe('hoje');
   });

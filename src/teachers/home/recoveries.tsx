@@ -12,7 +12,6 @@ import { firstWord, pointsText, recoversIn, SCHOOL, shortDay, type SchoolClass }
 import { subjectName } from '../subjects';
 import { Face } from '../ui';
 import { recoveryPart } from './keeper';
-import { useBack } from './way-back';
 import './recoveries.css';
 
 const RESULTS: Readonly<
@@ -34,7 +33,6 @@ function MissedDialog({
   onMissed,
   onClose,
 }: Readonly<{ missed: Missed; onMissed: () => void; onClose: () => void }>) {
-  useBack(true, onClose);
   return (
     <Modal.Backdrop isOpen onOpenChange={(open) => open || onClose()}>
       <Modal.Container size="sm" placement="center">

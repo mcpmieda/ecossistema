@@ -228,7 +228,11 @@ export function GradesPhone({
   };
 
   return (
-    <div className="tp-one">
+    <div
+      className="tp-one"
+      data-back-layer
+      onKeyDown={(event) => event.key === 'Escape' && onBack()}
+    >
       <header>
         <Button isIconOnly variant="ghost" aria-label="Voltar" onPress={onBack}>
           <ArrowLeft size={20} />
