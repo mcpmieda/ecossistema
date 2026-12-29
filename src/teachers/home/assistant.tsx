@@ -12,7 +12,6 @@ import {
 import { MarkField } from '../grades';
 import type { Grades } from '../portal';
 import {
-  CLASSES,
   classOf,
   MARKS,
   type Mark,
@@ -23,7 +22,16 @@ import {
 } from '../sample-data';
 import { Face } from '../ui';
 import type { SetMark } from './panels';
-import { firstName, MARK_NAMES, reducedMotion, short, standingOf, type Lens } from './standing';
+import {
+  firstName,
+  hasStarted,
+  MARK_NAMES,
+  reducedMotion,
+  short,
+  standingOf,
+  withoutMark,
+  type Lens,
+} from './standing';
 import { TimeLeft } from './time-left';
 import {
   classIn,
@@ -115,7 +123,13 @@ const sampling = lent<Sample>('sample');
 const dictating = lent<Dictation>('dictation');
 const soon = (ms: number) => new Promise<null>((done) => setTimeout(() => done(null), ms));
 
-export type Example = { label: string; text: string; answer: (students: Student[]) => Reading };
+export type Example = {
+  label: string;
+  text: string;
+  /** Stands in when Claude cannot be reached. Without one it only starts the request, for the
+   * teacher to finish. */
+  answer?: () => Reading;
+};
 const count = (many: number, one = 'nota') => `${many} ${one}${many === 1 ? '' : 's'}`;
 
 const YES = /^(sim|ok|isso|pode|grav|salv|confirm)/u;
@@ -270,7 +284,7 @@ export function useAssistant({
     if (!reading) {
       await soon(reducedMotion() ? 0 : 900);
       if (control.signal.aborted) return;
-      reading = rehearsed?.(students) ?? guess(request, students);
+      reading = rehearsed?.() ?? guess(request, students);
     }
     if (!reading) {
       if (!kept) setShown(null);
@@ -460,19 +474,16 @@ function useVoice(write: (text: string) => void, onEnd: (text: string) => void) 
 export function AssistantBar({
   assistant,
   grades,
-  page,
   examples,
 }: Readonly<{
   assistant: Assistant;
   grades: Grades;
-  page: string;
   examples: readonly Example[];
 }>) {
   const { shown, answer, took } = assistant;
   const [text, setText] = useState('');
-  /** The page where the examples are in sight: the room, until something is asked, or wherever the
-   * field is touched. */
-  const [openIn, setOpenIn] = useState<string | null>('sala');
+  /** The suggestions only come when the field is touched: at rest they would be over the students. */
+  const [open, setOpen] = useState(false);
   const typing = useRef(0);
   const field = useRef<HTMLTextAreaElement>(null);
   const reading = answer.kind === 'reading';
@@ -480,16 +491,21 @@ export function AssistantBar({
 
   const send = async (request: string, rehearsed?: Example['answer']) => {
     if (!request.trim() || reading) return;
-    setOpenIn(null);
+    setOpen(false);
     field.current?.blur();
     await assistant.ask(request, rehearsed);
     setText('');
   };
   const voice = useVoice(setText, (said) => void send(said));
-  /** An example is written as the teacher would, and then goes by itself. */
+  /** A suggestion is written as the teacher would, and then goes by itself. */
   const show = (example: Example) => {
     clearInterval(typing.current);
-    setOpenIn(null);
+    if (!example.answer) {
+      setText(example.text);
+      field.current?.focus();
+      return;
+    }
+    setOpen(false);
     if (reducedMotion()) {
       setText(example.text);
       void send(example.text, example.answer);
@@ -505,13 +521,17 @@ export function AssistantBar({
     }, 34);
   };
   const onKey = (event: KeyboardEvent) => {
-    if (event.key === 'Escape') assistant.drop();
+    if (event.key === 'Escape') {
+      setOpen(false);
+      assistant.drop();
+    }
     if (event.key !== 'Enter' || event.shiftKey) return;
     event.preventDefault();
     void send(text);
   };
 
   const label = shown ? classOf(shown.group).label : '';
+  const hint = examples.find(({ answer: ready }) => ready)?.label.toLowerCase() ?? '1 tirou 8…';
   const doubted = shown?.doubt
     ? grades[shown.group]!.find(({ id }) => id === shown.doubt!.students[0])
     : undefined;
@@ -597,9 +617,15 @@ export function AssistantBar({
     );
 
   return (
-    <section className="ta" aria-label="Pedir ao portal" data-reading={reading}>
-      {openIn === page && !row ? (
-        <div className="ta-examples">
+    <section
+      className="ta"
+      aria-label="Pedir ao portal"
+      data-reading={reading}
+      onBlur={(event) => event.currentTarget.contains(event.relatedTarget) || setOpen(false)}
+    >
+      {open && !row && !text && examples.length ? (
+        // The field keeps the focus, and a phone its keyboard, while one is touched.
+        <div className="ta-examples" onPointerDown={(event) => event.preventDefault()}>
           {examples.map((example) => (
             <button key={example.label} type="button" onClick={() => show(example)}>
               {example.label}
@@ -635,9 +661,9 @@ export function AssistantBar({
                 ? 'Pode falar…'
                 : waiting
                   ? 'Corrigir: “o 4 tirou 5”'
-                  : 'Peça ao portal: “prova: 1 tirou 8…”'
+                  : `Peça: “${hint}”`
             }
-            onFocus={() => setOpenIn(page)}
+            onFocus={() => setOpen(true)}
             onChange={(event) => setText(event.target.value)}
             onKeyDown={onKey}
           />
@@ -669,66 +695,63 @@ export function AssistantBar({
   );
 }
 
-/** The requests to try, with the answer that stands in when Claude cannot be reached. */
-const markAll = (students: Student[], of: (number: number) => Mark): Reading['marks'] =>
-  students.map(({ number }) => ({ number, value: of(number) }));
-export function examplesFor(group: SchoolClass): readonly Example[] {
-  const { label, students: all, subject } = group;
-  /** A first name of more than one of them, when the class has it. */
-  const named =
-    all.find((one) => all.some((two) => two !== one && firstName(two) === firstName(one))) ??
-    all[0]!;
-  const same = all.filter((one) => firstName(one) === firstName(named)).map(({ number }) => number);
-  const classes = CLASSES.filter((one) => one.subject === subject || one.label !== label);
-  const next = classes[(classes.indexOf(group) + 4) % classes.length]!;
+/** Points under the least from which a student is almost there. */
+const NEAR = 2;
+/** As a teacher says each of them. */
+const SAID: Record<MarkId, readonly [string, string]> = {
+  atividades: ['as atividades', 'Atividades'],
+  avaliacao: ['a prova', 'Prova'],
+  simulado: ['o simulado', 'Simulado'],
+};
+/** What is worth asking about this class now: only what has an answer, the three most useful. */
+export function examplesFor(
+  { label }: SchoolClass,
+  students: Student[],
+  term: Term,
+): readonly Example[] {
+  if (!term.week) return [];
+  const who = (
+    ask: string,
+    many: (found: number) => string,
+    detail: (student: Student) => string | false,
+  ): Example[] => {
+    const found = students.flatMap((student) => {
+      const text = detail(student);
+      return text ? [{ number: student.number, text }] : [];
+    });
+    if (!found.length) return [];
+    const line = many(found.length);
+    return [{ label: ask, text: ask, answer: () => ({ ...NOTHING, page: 'sala', found, line }) }];
+  };
+  /** What was started comes before what nobody has yet. */
+  const open = MARKS.filter(({ id }) => withoutMark(students, id));
+  const next = open.find(({ id }) => hasStarted(students, id)) ?? open[0];
+  const grades = next && {
+    label: `Lançar ${SAID[next.id][0]}`,
+    text: `${SAID[next.id][1]} do ${label}: `,
+  };
   return [
-    {
-      label: `Lançar a prova do ${label}`,
-      text: `Prova do ${label}: 1 tirou 8, 2 tirou 7,5, 3 faltou, 4 tirou 4, do 5 ao 9 foi 6,5, 12 tirou 9 e o resto 7`,
-      answer: (students) => ({
-        ...NOTHING,
-        mark: 'avaliacao',
-        marks: markAll(students, (number) => {
-          if (number === 3) return 'NF';
-          if (number >= 5 && number <= 9) return 6.5;
-          return ({ 1: 8, 2: 7.5, 4: 4, 12: 9 } as Record<number, number>)[number] ?? 7;
-        }),
-      }),
-    },
-    {
-      label: `${firstName(named)} tirou 8`,
-      text: `${firstName(named)} tirou 8 na prova`,
-      answer: () => ({
-        ...NOTHING,
-        mark: 'avaliacao',
-        ...(same.length > 1
-          ? { doubt: { numbers: same, value: 8 } }
-          : { marks: [{ number: same[0]!, value: 8 }] }),
-      }),
-    },
-    {
-      label: 'Quem precisa de ajuda?',
-      text: `Quem precisa de ajuda no ${label}?`,
-      answer: () => ({ ...NOTHING, lens: 'ajuda' }),
-    },
-    {
-      label: 'Quem mais faltou?',
-      text: 'Quem faltou mais de 2 vezes este mês?',
-      answer: (students) => {
-        const found = students
-          .filter(({ absences }) => absences > 2)
-          .map(({ number, absences }) => ({ number, text: `${absences} faltas` }));
-        return {
-          ...NOTHING,
-          found,
-          line: `${count(found.length, 'aluno')} com mais de 2 faltas no mês.`,
-        };
+    ...(grades ? [grades] : []),
+    ...who(
+      `Quem está quase nos ${term.min}?`,
+      (many) => `${count(many, 'aluno')} a ${NEAR} pontos ou menos de ${term.min}.`,
+      (student) => {
+        const { sum, missing } = standingOf(student, term);
+        return sum !== null && missing > 0 && missing <= NEAR && `−${short(missing)}`;
       },
-    },
-    {
-      label: `Abrir o mapa do ${next.label}`,
-      text: `Abre o mapa de sala do ${next.label}`,
-      answer: () => ({ ...NOTHING, page: 'mapa', line: `Mapa de sala do ${next.label}.` }),
-    },
-  ];
+    ),
+    ...who(
+      'Quem mais faltou?',
+      (many) => `${count(many, 'aluno')} com mais de 2 faltas no mês.`,
+      ({ absences }) => absences > 2 && `${absences} faltas`,
+    ),
+    ...who(
+      'Quem deixou de fazer?',
+      (many) => `${count(many, 'aluno')} com alguma avaliação sem fazer.`,
+      ({ marks }) =>
+        MARKS.filter(({ id }) => marks[id] === 'NF')
+          .map(({ id }) => MARK_NAMES[id])
+          .join(', '),
+    ),
+  ].slice(0, 3);
 }

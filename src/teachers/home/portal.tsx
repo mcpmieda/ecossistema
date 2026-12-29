@@ -827,7 +827,7 @@ export function HomePortal({ now }: Readonly<{ now: number }>) {
         onStudent={openStudent}
       />
     );
-  const examples = examplesFor(group);
+  const examples = examplesFor(group, students, term);
   /** Over the page of the room it lands on, until the room is in sight. */
   const school =
     SCHOOL_MODEL && (tab === 'escola' || (flying && tab === 'sala')) ? (
@@ -930,7 +930,7 @@ export function HomePortal({ now }: Readonly<{ now: number }>) {
         {school}
       </main>
       {typing || tab === 'escola' ? null : (
-        <AssistantBar assistant={assistant} grades={grades} page={tab} examples={examples} />
+        <AssistantBar assistant={assistant} grades={grades} examples={examples} />
       )}
       {phone && !typing ? (
         <nav className="tp-bar" aria-label="Páginas">

@@ -122,7 +122,7 @@ FORMATO, com os campos nesta ordem e nada fora do JSON:
 tela: a página que ele pediu para abrir: "hoje", "sala", "mapa", "notas" ou "semana". Senão, null.
 ver: "ajuda" se ele quer ver quem precisa de ajuda ou está abaixo de 60%; "falta" se quer ver quem está sem nota; "regua" se quer a turma na régua dos pontos; "todos" se quer ver a turma toda. Senão, null.
 avaliacao: a avaliação do pedido: "atividades", "avaliacao" (a 1ª avaliação, que ele também chama de prova ou teste) ou "simulado". Se ele não disser, a escolhida.
-notas: as notas que ele deu, uma por aluno, em ordem de número: {"n":4,"v":7.5}. Em "v" vai o número com ponto, "NF" se o aluno faltou ou não fez, ou null se é para apagar. Copie a nota como foi dita, mesmo acima do máximo, porque o portal avisa. Nunca invente, arredonde ou calcule uma nota. "O resto", "os outros" e "todos" são os alunos da lista que ele não citou.
+notas: as notas que ele deu, uma por aluno, em ordem de número: {"n":4,"v":7.5}. Em "v" vai o número com ponto, "NF" se o aluno faltou ou não fez, ou null se é para apagar. Copie a nota como foi dita, mesmo acima do máximo, porque o portal avisa. Nunca invente, arredonde ou calcule uma nota. "O resto" e "os outros" são os alunos que ele não citou e que ainda estão sem nota nessa avaliação; se ninguém está sem nota, são todos os que ele não citou. "Todos" é a turma inteira, menos quem ele citou.
 duvida: quando um nome serve para mais de um aluno ("#1|#2"): {"alunos":[1,2],"v":8}, sem "v" se ele não deu nota. Esses alunos não vão em notas.
 ficha: o número do aluno, quando ele pergunta de um aluno só, sem dar nota. Senão, null.
 destacar: quando ele pergunta quais alunos têm alguma coisa que não está em "ver", todos os que respondem à pergunta, conferidos um por um na lista: {"n":7,"t":"4 faltas"}. Em "t" vai o dado que responde, com até 10 letras.
@@ -191,6 +191,11 @@ export function read(answer: string): Reading | null {
 }
 
 const decimalOf = (text: string) => Number(text.replace(',', '.'));
+const MARK_WORDS = [
+  [/simulado/u, 'simulado'],
+  [/atividade/u, 'atividades'],
+  [/prova|avaliacao/u, 'avaliacao'],
+] as const;
 /** Without Claude, only the plainest requests: the demonstration still works. */
 export function guess(request: string, students: readonly Student[]): Reading | null {
   const text = plain(request);
@@ -214,10 +219,14 @@ export function guess(request: string, students: readonly Student[]): Reading | 
   const marks = said.flatMap(({ numbers, value }) =>
     numbers.length === 1 ? [{ number: numbers[0]!, value }] : [],
   );
-  const rest = /(?:resto|outros|demais|todos)\D*(\d+(?:[.,]\d+)?)/u.exec(text);
-  if (rest)
-    for (const { number } of students)
-      if (!marks.some((item) => item.number === number))
-        marks.push({ number, value: decimalOf(rest[1]!) });
-  return marks.length || doubt ? { ...NOTHING, marks, doubt } : null;
+  const rest = /(resto|outros|demais|todos)\D*(\d+(?:[.,]\d+)?)/u.exec(text);
+  const mark = MARK_WORDS.find(([word]) => word.test(text))?.[1] ?? null;
+  if (rest) {
+    const others = students.filter(({ number }) => !marks.some((item) => item.number === number));
+    // Those who already have a grade keep it, unless the whole class has one or all are said.
+    const waiting = others.filter((one) => one.marks[mark ?? 'avaliacao'] === null);
+    for (const { number } of waiting.length && rest[1] !== 'todos' ? waiting : others)
+      marks.push({ number, value: decimalOf(rest[2]!) });
+  }
+  return marks.length || doubt ? { ...NOTHING, mark, marks, doubt } : null;
 }

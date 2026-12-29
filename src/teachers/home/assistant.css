@@ -204,10 +204,9 @@
   }
 }
 
-/* What can be asked, to try. */
+/* What is worth asking, in one row over the field and only while it is touched. */
 .ta-examples {
   display: flex;
-  flex-wrap: wrap;
   justify-content: center;
   gap: 6px;
   margin-bottom: 8px;
@@ -418,7 +417,6 @@
   /* They slide sideways, ending under the edge. */
   .ta-examples {
     overflow-x: auto;
-    flex-wrap: nowrap;
     justify-content: flex-start;
     padding-inline: 2px;
     margin-inline: -8px;
@@ -430,7 +428,9 @@
     flex: none;
   }
   .tr:has(.ta) > main,
-  .tr[data-page='sala']:has(.ta) > main,
+  .tr[data-page='sala']:has(.ta) > main {
+    padding-bottom: calc(138px + env(safe-area-inset-bottom));
+  }
   .tr:has(.ta-answer[data-on='true']) > main {
     padding-bottom: calc(184px + env(safe-area-inset-bottom));
   }
