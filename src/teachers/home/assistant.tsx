@@ -1,0 +1,734 @@
+import { Button } from '@heroui/react';
+import { ArrowUp, ClipboardCheck, Mic, PencilLine, Square, TriangleAlert, X } from 'lucide-react';
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { SchoolCoinV1 } from '../../shared/brand/school-coin-v1';
+import {
+  DeskGroupV1,
+  DeskPanelV1,
+  DeskPersonV1,
+  DeskStatsV1,
+  DeskStatV1,
+} from '../../shared/ui/desk-v1';
+import { MarkField } from '../grades';
+import type { Grades } from '../portal';
+import {
+  CLASSES,
+  classOf,
+  MARKS,
+  type Mark,
+  type MarkId,
+  type SchoolClass,
+  type Student,
+  type Term,
+} from '../sample-data';
+import { Face } from '../ui';
+import type { SetMark } from './panels';
+import { firstName, MARK_NAMES, reducedMotion, short, standingOf, type Lens } from './standing';
+import { TimeLeft } from './time-left';
+import {
+  classIn,
+  guess,
+  instructions,
+  marksSoFar,
+  NOTHING,
+  plain,
+  read,
+  withoutNames,
+  type Page,
+  type Reading,
+} from './understand';
+import './assistant.css';
+
+/** What a request puts on the page itself. The grades are seen where they will be, and are only the
+ * class's when the teacher says so. */
+export type Shown = {
+  group: string;
+  mark: MarkId;
+  marks: ReadonlyMap<string, Mark>;
+  /** Grades that cannot go in as they were said. */
+  wrong: ReadonlyMap<string, number>;
+  /** Who a name may be of, until the teacher touches one, and the grade waiting for them. */
+  doubt: { students: readonly string[]; value?: Mark } | null;
+  /** Who answers a question, and with what. */
+  found: ReadonlyMap<string, string>;
+  /** How many were already in sight before the last ones came. */
+  from: number;
+};
+const EMPTY = {
+  marks: new Map(),
+  wrong: new Map(),
+  doubt: null,
+  found: new Map(),
+  from: 0,
+} as const;
+export const written = (mark: Mark) => {
+  if (mark === null) return '–';
+  return mark === 'NF' ? 'NF' : short(mark);
+};
+const maxOf = (mark: MarkId) => MARKS.find(({ id }) => id === mark)!.max;
+/** The class as it will be with the grades that wait. */
+export const withShown = (grades: Grades, shown: Shown | null): Grades =>
+  shown?.marks.size
+    ? {
+        ...grades,
+        [shown.group]: grades[shown.group]!.map((student) =>
+          shown.marks.has(student.id)
+            ? {
+                ...student,
+                marks: { ...student.marks, [shown.mark]: shown.marks.get(student.id)! },
+              }
+            : student,
+        ),
+      }
+    : grades;
+
+type Answer = {
+  kind: 'rest' | 'reading' | 'saved' | 'said' | 'failed';
+  line: string;
+  /** The answer is in the room itself, and stays while the teacher looks at it. */
+  stays?: boolean;
+};
+const REST: Answer = { kind: 'rest', line: '' };
+
+type Sample = (
+  input: string,
+  options: {
+    signal: AbortSignal;
+    cache: false;
+    modelTier: 'quick';
+    onText: (update: { text: string }) => void;
+  },
+) => Promise<{ text: string; truncated: boolean }>;
+type Dictation = {
+  start: (options: { language: string }) => Promise<void>;
+  stop: () => Promise<void>;
+  onPartial: (handler: (event: { text: string }) => void) => () => void;
+  onFinal: (handler: (event: { text: string }) => void) => () => void;
+  onState: (handler: (event: { state: string; reason?: string }) => void) => () => void;
+};
+/** What the page this demonstration is in lends it; nothing when it is opened by itself. */
+const lent = <T,>(name: string): Promise<T | null> => {
+  const { claude } = window as { claude?: { use: (name: string) => Promise<T | null> } };
+  return claude ? claude.use(name).catch(() => null) : Promise.resolve(null);
+};
+const sampling = lent<Sample>('sample');
+const dictating = lent<Dictation>('dictation');
+const soon = (ms: number) => new Promise<null>((done) => setTimeout(() => done(null), ms));
+
+export type Example = { label: string; text: string; answer: (students: Student[]) => Reading };
+const count = (many: number, one = 'nota') => `${many} ${one}${many === 1 ? '' : 's'}`;
+
+const YES = /^(sim|ok|isso|pode|grav|salv|confirm)/u;
+const NO = /^(nao|descart|cancel|esquec|deixa)/u;
+const BACK = /^(desfa|volta)/u;
+
+export function useAssistant({
+  grades,
+  group,
+  term,
+  mark,
+  page,
+  onOpen,
+  onSave,
+  onUndo,
+}: {
+  grades: Grades;
+  group: SchoolClass;
+  term: Term;
+  mark: MarkId;
+  page: string;
+  onOpen: (to: {
+    group: string;
+    page?: Page;
+    lens?: Lens;
+    mark?: MarkId;
+    student?: string;
+  }) => void;
+  onSave: (group: string, mark: MarkId, marks: ReadonlyMap<string, Mark>) => void;
+  onUndo?: () => void;
+}) {
+  const [shown, setShown] = useState<Shown | null>(null);
+  const [answer, setAnswer] = useState<Answer>(REST);
+  /** Seconds Claude took, or null when the answer was a rehearsed one. */
+  const [took, setTook] = useState<number | null>(null);
+  const call = useRef<AbortController | null>(null);
+  const asked = useRef(0);
+  useEffect(() => () => call.current?.abort(), []);
+
+  const rest = () => setAnswer(REST);
+  const drop = () => {
+    call.current?.abort();
+    setShown(null);
+    rest();
+  };
+  const save = () => {
+    if (!shown?.marks.size) return;
+    onSave(shown.group, shown.mark, shown.marks);
+    setShown(shown.wrong.size ? { ...shown, ...EMPTY, wrong: shown.wrong } : null);
+    const { size } = shown.marks;
+    setAnswer({ kind: 'saved', line: `${count(size)} ${size === 1 ? 'gravada' : 'gravadas'}` });
+  };
+  const undo = () => {
+    if (!onUndo) return setAnswer({ kind: 'said', line: 'Não há nada para desfazer.' });
+    onUndo();
+    setAnswer({ kind: 'said', line: 'Desfeito: as notas voltaram a ser como eram.' });
+  };
+  /** Puts grades with the ones that wait: each in its place, or apart when it is over the most. */
+  const add = (
+    before: Shown,
+    list: readonly (readonly [student: string, value: Mark])[],
+  ): Shown => {
+    const marks = new Map(before.marks);
+    const wrong = new Map(before.wrong);
+    for (const [student, value] of list) {
+      marks.delete(student);
+      wrong.delete(student);
+      if (typeof value === 'number' && value > maxOf(before.mark)) wrong.set(student, value);
+      else marks.set(student, value);
+    }
+    return { ...before, marks, wrong };
+  };
+
+  const ask = async (text: string, rehearsed?: Example['answer']) => {
+    call.current?.abort();
+    const wanted = plain(text.trim());
+    if (!wanted) return;
+    if (shown?.marks.size && YES.test(wanted)) return save();
+    if (shown && NO.test(wanted)) return drop();
+    if (BACK.test(wanted)) return undo();
+
+    const target = classIn(text, group);
+    const students = grades[target.id]!;
+    const byNumber = new Map(students.map((student) => [student.number, student.id]));
+    const known = (list: Reading['marks']) =>
+      list.flatMap(({ number, value }) => {
+        const id = byNumber.get(number);
+        return id ? [[id, value] as const] : [];
+      });
+    // What was said before of the same class waits together with this: "o 12 é 6, não 9".
+    const kept =
+      shown?.group === target.id && shown.marks.size + shown.wrong.size > 0 ? shown : null;
+    const start = (at: MarkId): Shown =>
+      kept?.mark === at ? { ...kept, doubt: null } : { ...EMPTY, group: target.id, mark: at };
+    if (target.id !== group.id) onOpen({ group: target.id });
+    if (!kept) setShown(null);
+    setTook(null);
+    setAnswer({ kind: 'reading', line: 'Entendendo' });
+
+    const control = new AbortController();
+    call.current = control;
+    let seen = kept ? kept.marks.size : 0;
+    const request = withoutNames(text, students);
+    let reading: Reading | null = null;
+    let trouble = 'Não entendi. Diga o número ou o nome e a nota: “1 tirou 8, Davi tirou 7,5”.';
+    const claude = await Promise.race([sampling, soon(4000)]);
+    if (control.signal.aborted) return;
+    if (claude) {
+      const from = performance.now();
+      try {
+        const { text: whole } = await claude(
+          instructions({
+            request,
+            group: target,
+            students,
+            term,
+            mark: kept?.mark ?? mark,
+            page,
+            waiting: kept
+              ? `${kept.mark}: ${students
+                  .filter(({ id }) => kept.marks.has(id))
+                  .map(({ id, number }) => `${number}=${kept.marks.get(id) ?? 'apagar'}`)
+                  .join(', ')}`
+              : '',
+          }),
+          {
+            signal: control.signal,
+            cache: false,
+            modelTier: 'quick',
+            onText: ({ text: so }) => {
+              const list = known(marksSoFar(so));
+              const said = /"avaliacao"\s*:\s*"(\w+)"/u.exec(so)?.[1];
+              const at = MARKS.find(({ id }) => id === said)?.id;
+              if (list.length <= seen || !at) return;
+              setShown({ ...add(start(at), list), from: seen });
+              seen = list.length;
+            },
+          },
+        );
+        reading = read(whole);
+        // The first time also counts the wait for the permission.
+        asked.current += 1;
+        if (asked.current > 1) setTook((performance.now() - from) / 1000);
+      } catch (error) {
+        if (control.signal.aborted) return;
+        trouble =
+          (error as { code?: string }).code === 'not_granted'
+            ? 'Sem a permissão para usar o Claude, só os exemplos funcionam aqui.'
+            : 'O Claude não respondeu agora. Tente de novo daqui a pouco.';
+      }
+    }
+    if (!reading) {
+      await soon(reducedMotion() ? 0 : 900);
+      if (control.signal.aborted) return;
+      reading = rehearsed?.(students) ?? guess(request, students);
+    }
+    if (!reading) {
+      if (!kept) setShown(null);
+      setAnswer({ kind: 'failed', line: trouble });
+      return;
+    }
+
+    const at = reading.mark ?? kept?.mark ?? mark;
+    const list = known(reading.marks);
+    const doubt = (reading.doubt?.numbers ?? []).flatMap((number) => byNumber.get(number) ?? []);
+    const found = new Map(
+      reading.found.flatMap(({ number, text: detail }) => {
+        const id = byNumber.get(number);
+        return id ? [[id, detail] as const] : [];
+      }),
+    );
+    const inPlace = list.length + doubt.length + found.size > 0;
+    if (inPlace)
+      setShown({
+        ...add(start(at), list),
+        doubt: doubt.length
+          ? {
+              students: doubt,
+              ...(reading.doubt && 'value' in reading.doubt ? { value: reading.doubt.value } : {}),
+            }
+          : null,
+        found,
+        from: list.length ? seen : 0,
+      });
+    else if (!kept) setShown(null);
+    const student = reading.file === null ? undefined : byNumber.get(reading.file);
+    // Grades are seen in the room or in the sheet; from another page, in the room.
+    const where = inPlace && page !== 'notas' ? 'sala' : undefined;
+    onOpen({
+      group: target.id,
+      page: reading.page ?? (reading.lens ? 'sala' : where),
+      lens: reading.lens ?? undefined,
+      mark: list.length ? at : undefined,
+      student,
+    });
+    let { line } = reading;
+    if (reading.lens === 'ajuda') {
+      const many = students.filter((one) => standingOf(one, term).needsHelp).length;
+      line = many
+        ? `${count(many, 'aluno')} do ${target.label} ${many === 1 ? 'precisa' : 'precisam'} de ajuda.`
+        : `Ninguém do ${target.label} precisa de ajuda agora.`;
+    }
+    setAnswer(
+      list.length || doubt.length
+        ? REST
+        : {
+            kind: 'said',
+            line: line || 'Pronto.',
+            stays: reading.lens !== null || found.size > 0,
+          },
+    );
+  };
+
+  /** The teacher touched one of the students a name may be of. */
+  const choose = (student: string) => {
+    if (!shown?.doubt) return;
+    const { value } = shown.doubt;
+    const next = { ...shown, doubt: null };
+    if (value === undefined) {
+      setShown(null);
+      onOpen({ group: shown.group, student });
+    } else setShown(add(next, [[student, value]]));
+  };
+  /** A grade typed by hand while others of the same assessment wait goes with them. */
+  const waits = (id: string, at: MarkId) =>
+    shown?.group === id && shown.mark === at && shown.marks.size + shown.wrong.size > 0;
+  const fix = (student: string, value: Mark) =>
+    setShown((before) => before && add(before, [[student, value]]));
+
+  return { shown, answer, took, ask, save, drop, undo, rest, choose, waits, fix };
+}
+export type Assistant = ReturnType<typeof useAssistant>;
+
+/** Beside the room while grades wait: each as it was understood, to fix by hand. */
+export function ReviewPanel({
+  group,
+  students,
+  saved,
+  shown,
+  onSetMark,
+}: Readonly<{
+  group: SchoolClass;
+  students: Student[];
+  /** The same students as they are without the grades that wait. */
+  saved: Student[];
+  shown: Shown;
+  onSetMark: SetMark;
+}>) {
+  const max = maxOf(shown.mark);
+  const listed = [
+    ...students.filter(({ id }) => shown.wrong.has(id)),
+    ...students.filter(({ id }) => shown.marks.has(id)),
+  ];
+  return (
+    <DeskPanelV1
+      icon={ClipboardCheck}
+      title="Conferir"
+      note={`${MARK_NAMES[shown.mark]} do ${group.label}, vale ${short(max)}`}
+    >
+      <DeskStatsV1 label="O que foi entendido">
+        <DeskStatV1 icon={PencilLine} label="Para gravar" value={shown.marks.size} />
+        <DeskStatV1
+          icon={TriangleAlert}
+          tone={shown.wrong.size ? 'danger' : 'neutral'}
+          label="Para corrigir"
+          value={shown.wrong.size}
+        />
+      </DeskStatsV1>
+      <DeskGroupV1 label="Uma por uma">
+        <ul className="tr-list ta-list">
+          {listed.map((student) => {
+            const over = shown.wrong.get(student.id);
+            const old = saved.find(({ id }) => id === student.id)?.marks[shown.mark] ?? null;
+            const note = old === null ? `nº ${student.number}` : `era ${written(old)}`;
+            return (
+              <li key={student.id} data-mark-column="conferir" data-wrong={over !== undefined}>
+                <DeskPersonV1
+                  photo={<Face name={student.name} tint={student.number} size="sm" />}
+                  name={student.name}
+                  note={over === undefined ? note : `${short(over)} passa de ${short(max)}`}
+                />
+                <MarkField
+                  student={student}
+                  mark={over === undefined ? shown.marks.get(student.id)! : null}
+                  max={max}
+                  onMark={(who, value) => onSetMark(who, shown.mark, value)}
+                />
+              </li>
+            );
+          })}
+        </ul>
+      </DeskGroupV1>
+    </DeskPanelV1>
+  );
+}
+
+/** The teacher speaks and the words come to the field; none where the browser does not lend it. */
+function useVoice(write: (text: string) => void, onEnd: (text: string) => void) {
+  const [voice, setVoice] = useState<Dictation | null>(null);
+  const [listening, setListening] = useState(false);
+  const said = useRef('');
+  const last = useRef({ write, onEnd });
+  last.current = { write, onEnd };
+  useEffect(() => {
+    let off: (() => void)[] = [];
+    let gone = false;
+    void dictating.then((dictation) => {
+      if (!dictation || gone) return;
+      setVoice(() => dictation);
+      off = [
+        dictation.onPartial(({ text }) => text && last.current.write(said.current + text)),
+        dictation.onFinal(({ text }) => {
+          said.current = (said.current + text).trimStart();
+          last.current.write(said.current);
+        }),
+        dictation.onState(({ state, reason }) => {
+          setListening(state !== 'idle');
+          if (state !== 'idle') return;
+          if (reason === 'stopped' || reason === 'viewer_stopped') last.current.onEnd(said.current);
+          if (reason === 'unavailable' || reason === 'not_granted') setVoice(null);
+        }),
+      ];
+    });
+    return () => {
+      gone = true;
+      for (const stop of off) stop();
+    };
+  }, []);
+  const toggle = () => {
+    if (!voice) return;
+    if (listening) {
+      void voice.stop();
+      return;
+    }
+    said.current = '';
+    voice.start({ language: 'pt-BR' }).catch(() => undefined);
+  };
+  return { offered: voice !== null, listening, toggle };
+}
+
+/** One field, always in the same place. What it understood, asks or did comes right over it. */
+export function AssistantBar({
+  assistant,
+  grades,
+  page,
+  examples,
+}: Readonly<{
+  assistant: Assistant;
+  grades: Grades;
+  page: string;
+  examples: readonly Example[];
+}>) {
+  const { shown, answer, took } = assistant;
+  const [text, setText] = useState('');
+  /** The page where the examples are in sight: the room, until something is asked, or wherever the
+   * field is touched. */
+  const [openIn, setOpenIn] = useState<string | null>('sala');
+  const typing = useRef(0);
+  const field = useRef<HTMLTextAreaElement>(null);
+  const reading = answer.kind === 'reading';
+  useEffect(() => () => clearInterval(typing.current), []);
+
+  const send = async (request: string, rehearsed?: Example['answer']) => {
+    if (!request.trim() || reading) return;
+    setOpenIn(null);
+    field.current?.blur();
+    await assistant.ask(request, rehearsed);
+    setText('');
+  };
+  const voice = useVoice(setText, (said) => void send(said));
+  /** An example is written as the teacher would, and then goes by itself. */
+  const show = (example: Example) => {
+    clearInterval(typing.current);
+    setOpenIn(null);
+    if (reducedMotion()) {
+      setText(example.text);
+      void send(example.text, example.answer);
+      return;
+    }
+    let at = 0;
+    typing.current = window.setInterval(() => {
+      at += 2;
+      setText(example.text.slice(0, at));
+      if (at < example.text.length) return;
+      clearInterval(typing.current);
+      window.setTimeout(() => void send(example.text, example.answer), 350);
+    }, 34);
+  };
+  const onKey = (event: KeyboardEvent) => {
+    if (event.key === 'Escape') assistant.drop();
+    if (event.key !== 'Enter' || event.shiftKey) return;
+    event.preventDefault();
+    void send(text);
+  };
+
+  const label = shown ? classOf(shown.group).label : '';
+  const doubted = shown?.doubt
+    ? grades[shown.group]!.find(({ id }) => id === shown.doubt!.students[0])
+    : undefined;
+  const waiting = shown ? shown.marks.size : 0;
+  const wrong = shown ? shown.wrong.size : 0;
+  let row = null;
+  if (reading)
+    row = (
+      <>
+        <p>
+          <strong>{waiting ? count(waiting) : answer.line}</strong>
+          {waiting ? 'lendo o resto' : 'o seu pedido'}
+        </p>
+        <Button size="sm" variant="ghost" onPress={assistant.drop}>
+          Parar
+        </Button>
+      </>
+    );
+  else if (shown?.doubt && doubted)
+    row = (
+      <>
+        <p>
+          <strong>
+            Qual {firstName(doubted)}
+            {shown.doubt.value === undefined ? '?' : ` tirou ${written(shown.doubt.value)}?`}
+          </strong>
+          Toque no aluno certo
+        </p>
+        <Button size="sm" variant="ghost" onPress={assistant.drop}>
+          Cancelar
+        </Button>
+      </>
+    );
+  else if (answer.kind === 'saved')
+    row = (
+      <>
+        <p>
+          <strong>{answer.line}</strong>
+          {wrong
+            ? `${count(wrong)} para corrigir`
+            : `Já ${answer.line.startsWith('1 ') ? 'vale' : 'valem'} no portal`}
+        </p>
+        <Button size="sm" variant="secondary" onPress={assistant.undo}>
+          Desfazer
+        </Button>
+        <TimeLeft key={answer.line} onEnd={assistant.rest} />
+      </>
+    );
+  else if (shown && waiting + wrong > 0)
+    row = (
+      <>
+        <p>
+          <strong>
+            {waiting ? count(waiting) : count(wrong)} {waiting ? `do ${label}` : 'para corrigir'}
+          </strong>
+          {wrong && waiting
+            ? `${wrong} para corrigir`
+            : waiting
+              ? 'Confira e grave'
+              : 'Toque no aluno ou diga a nota certa'}
+        </p>
+        <Button size="sm" variant="ghost" onPress={assistant.drop}>
+          Descartar
+        </Button>
+        {waiting ? (
+          <Button size="sm" className="ta-yes" onPress={assistant.save}>
+            Gravar
+          </Button>
+        ) : null}
+      </>
+    );
+  else if (answer.kind === 'said' || answer.kind === 'failed')
+    row = (
+      <>
+        <p data-alone="true">{answer.line}</p>
+        <Button isIconOnly size="sm" variant="ghost" aria-label="Fechar" onPress={assistant.drop}>
+          <X size={16} />
+        </Button>
+        {answer.kind === 'said' && !answer.stays ? (
+          <TimeLeft key={answer.line} onEnd={assistant.rest} />
+        ) : null}
+      </>
+    );
+
+  return (
+    <section className="ta" aria-label="Pedir ao portal" data-reading={reading}>
+      {openIn === page && !row ? (
+        <div className="ta-examples">
+          {examples.map((example) => (
+            <button key={example.label} type="button" onClick={() => show(example)}>
+              {example.label}
+            </button>
+          ))}
+        </div>
+      ) : null}
+      <div className="ta-box">
+        {reading ? (
+          <svg className="ta-running" aria-hidden="true">
+            <rect width="100%" height="100%" pathLength="100" />
+          </svg>
+        ) : null}
+        <div className="ta-answer" data-on={row !== null} role="status">
+          <div key={reading ? 'lendo' : (row && answer.kind) || 'nada'}>{row}</div>
+        </div>
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            void send(text);
+          }}
+        >
+          <SchoolCoinV1 className="ta-coin" />
+          <textarea
+            id="pedido"
+            ref={field}
+            rows={1}
+            value={text}
+            readOnly={reading}
+            aria-label="Peça ao portal"
+            placeholder={
+              voice.listening
+                ? 'Pode falar…'
+                : waiting
+                  ? 'Corrigir: “o 4 tirou 5”'
+                  : 'Peça ao portal: “prova: 1 tirou 8…”'
+            }
+            onFocus={() => setOpenIn(page)}
+            onChange={(event) => setText(event.target.value)}
+            onKeyDown={onKey}
+          />
+          {took === null ? null : (
+            <small title="Quanto o Claude levou">{took.toFixed(1).replace('.', ',')} s</small>
+          )}
+          {voice.offered ? (
+            <button
+              type="button"
+              className="ta-mic"
+              aria-label={voice.listening ? 'Parar de ouvir' : 'Falar'}
+              aria-pressed={voice.listening}
+              onClick={voice.toggle}
+            >
+              {voice.listening ? <Square size={14} fill="currentColor" /> : <Mic size={18} />}
+            </button>
+          ) : null}
+          <button
+            type="submit"
+            className="ta-send"
+            aria-label="Enviar"
+            disabled={reading || !text.trim()}
+          >
+            <ArrowUp size={18} strokeWidth={2.4} />
+          </button>
+        </form>
+      </div>
+    </section>
+  );
+}
+
+/** The requests to try, with the answer that stands in when Claude cannot be reached. */
+const markAll = (students: Student[], of: (number: number) => Mark): Reading['marks'] =>
+  students.map(({ number }) => ({ number, value: of(number) }));
+export function examplesFor(group: SchoolClass): readonly Example[] {
+  const { label, students: all, subject } = group;
+  /** A first name of more than one of them, when the class has it. */
+  const named =
+    all.find((one) => all.some((two) => two !== one && firstName(two) === firstName(one))) ??
+    all[0]!;
+  const same = all.filter((one) => firstName(one) === firstName(named)).map(({ number }) => number);
+  const classes = CLASSES.filter((one) => one.subject === subject || one.label !== label);
+  const next = classes[(classes.indexOf(group) + 4) % classes.length]!;
+  return [
+    {
+      label: `Lançar a prova do ${label}`,
+      text: `Prova do ${label}: 1 tirou 8, 2 tirou 7,5, 3 faltou, 4 tirou 4, do 5 ao 9 foi 6,5, 12 tirou 9 e o resto 7`,
+      answer: (students) => ({
+        ...NOTHING,
+        mark: 'avaliacao',
+        marks: markAll(students, (number) => {
+          if (number === 3) return 'NF';
+          if (number >= 5 && number <= 9) return 6.5;
+          return ({ 1: 8, 2: 7.5, 4: 4, 12: 9 } as Record<number, number>)[number] ?? 7;
+        }),
+      }),
+    },
+    {
+      label: `${firstName(named)} tirou 8`,
+      text: `${firstName(named)} tirou 8 na prova`,
+      answer: () => ({
+        ...NOTHING,
+        mark: 'avaliacao',
+        ...(same.length > 1
+          ? { doubt: { numbers: same, value: 8 } }
+          : { marks: [{ number: same[0]!, value: 8 }] }),
+      }),
+    },
+    {
+      label: 'Quem precisa de ajuda?',
+      text: `Quem precisa de ajuda no ${label}?`,
+      answer: () => ({ ...NOTHING, lens: 'ajuda' }),
+    },
+    {
+      label: 'Quem mais faltou?',
+      text: 'Quem faltou mais de 2 vezes este mês?',
+      answer: (students) => {
+        const found = students
+          .filter(({ absences }) => absences > 2)
+          .map(({ number, absences }) => ({ number, text: `${absences} faltas` }));
+        return {
+          ...NOTHING,
+          found,
+          line: `${count(found.length, 'aluno')} com mais de 2 faltas no mês.`,
+        };
+      },
+    },
+    {
+      label: `Abrir o mapa do ${next.label}`,
+      text: `Abre o mapa de sala do ${next.label}`,
+      answer: () => ({ ...NOTHING, page: 'mapa', line: `Mapa de sala do ${next.label}.` }),
+    },
+  ];
+}

@@ -105,3 +105,47 @@ export const SCHOOL_ROOMS: Readonly<Record<number, Room>> = {
     outside: [-33.3, -13.6],
   },
 };
+
+/** The camera a room's picture was taken with, so that the flight over the school ends exactly on
+ * it. Angles in degrees, lengths in metres, and `x`, `y` and `frame` in the picture's own points. */
+export type Landing = {
+  /** The wall at the back: the one across from the door, or the board's, at its left. */
+  facing: 'far' | 'left';
+  over: number;
+  side: number;
+  /** How much the camera looks up, in widths of the frame. */
+  shift: number;
+  /** How much wider the whole school was made, along the wall at the back. */
+  wider: number;
+  frame: readonly [width: number, height: number];
+  /** Where the picture was cut out of the frame. */
+  x: number;
+  y: number;
+};
+/** How far every one of them was, and how much it saw across at that distance. */
+export const CAMERA = { away: 17.5, across: 24, height: 0.5 };
+/** Room 3 rehearses the flight: the others get theirs with the definitive model. */
+export const LANDINGS: Readonly<Record<number, Record<'desk' | 'phone', Landing>>> = {
+  3: {
+    desk: {
+      facing: 'far',
+      over: 36,
+      side: 4,
+      shift: 0.022,
+      wider: 1.22,
+      frame: [2800, 1400],
+      x: 736,
+      y: 344,
+    },
+    phone: {
+      facing: 'left',
+      over: 52,
+      side: 0,
+      shift: 0,
+      wider: 1,
+      frame: [2400, 1200],
+      x: 772,
+      y: 199,
+    },
+  },
+};

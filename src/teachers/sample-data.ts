@@ -187,6 +187,15 @@ const LABELS = ['6', '7', '8', '9'].flatMap((year) =>
   ['A', 'B', 'C', 'D'].map((letter) => year + letter),
 );
 const TYPED = [1, 0.8, 0.35, 0, 1, 0.55, 0];
+/** Two students of 6A with the same first name, as any class has. */
+const withTwoAnas = (label: string, students: Student[]) =>
+  label === '6A'
+    ? students.map((student, index) =>
+        index < 2
+          ? { ...student, name: student.name.replace(/^\S+/u, ['Ana Clara', 'Ana Luíza'][index]!) }
+          : student,
+      )
+    : students;
 const fifteen = (subject: SubjectId, salt: number): SchoolClass[] =>
   LABELS.slice(0, 15).map((label, index) => ({
     id: `${subject}-${label.toLowerCase()}`,
@@ -195,11 +204,14 @@ const fifteen = (subject: SubjectId, salt: number): SchoolClass[] =>
     shift: 'AB'.includes(label.at(-1)!) ? 'matutino' : 'vespertino',
     crop: index % 6,
     room: ROOMS[label],
-    students: makeStudents(
-      20 + index,
-      22 + ((index * 5) % 14),
-      { atividades: 1, avaliacao: TYPED[(index + salt * 3) % TYPED.length]!, simulado: 0 },
-      salt,
+    students: withTwoAnas(
+      label,
+      makeStudents(
+        20 + index,
+        22 + ((index * 5) % 14),
+        { atividades: 1, avaliacao: TYPED[(index + salt * 3) % TYPED.length]!, simulado: 0 },
+        salt,
+      ),
     ),
   }));
 export const CLASSES: SchoolClass[] = MANY

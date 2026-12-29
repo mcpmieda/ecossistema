@@ -435,7 +435,7 @@
   }
 }
 /* Round the scene on stage, the time it still has; none while the mouse or the keyboard is there, and
-   it starts over when they leave. The room's choices have the same. */
+   it starts over when they leave. */
 .th-time {
   --out: -1px;
 
@@ -461,7 +461,7 @@
     display: none;
   }
 }
-:is(.th-stage, .tr-hero):has(:focus-visible) .th-time {
+.th-stage:has(:focus-visible) .th-time {
   display: none;
 }
 @keyframes th-timer {

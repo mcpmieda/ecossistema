@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { DeskChoiceV1 } from '../../shared/ui/desk-v1';
 import type { SchoolClass } from '../sample-data';
 import { SUBJECTS } from '../subjects';
-import { SCHOOL_MODEL, SCHOOL_ROOMS, type Floor } from './school-rooms';
+import { LANDINGS, SCHOOL_MODEL, SCHOOL_ROOMS, type Floor } from './school-rooms';
 import { mountSchool, type SchoolScene, type Sign } from './school-scene';
 import './school-map.css';
 
@@ -73,6 +73,9 @@ export default function SchoolMap({
   current,
   subjects,
   onClass,
+  flying,
+  onFly,
+  onLanded,
   onClose,
 }: Readonly<{
   classes: SchoolClass[];
@@ -82,6 +85,12 @@ export default function SchoolMap({
   current?: string;
   subjects?: ReactNode;
   onClass: (id: string) => void;
+  /** The room it is flying to, already on the page under it, and how wide its picture is. */
+  flying: { room: number; points: number; phone: boolean } | null;
+  /** Asks for the class's room to be put under it, to land there; false when it has none. */
+  onFly: (group: SchoolClass) => boolean;
+  /** `over`: the room is where its picture is. Then, once it has faded, there is nothing to see. */
+  onLanded: (over: boolean) => void;
   onClose: () => void;
 }>) {
   const [shift, setShift] = useState<Shift>(open.shift);
@@ -102,7 +111,8 @@ export default function SchoolMap({
   );
   const pick = (room: number) => {
     const group = here.get(room);
-    if (group) scene.current?.enter(room, () => onClass(group.id));
+    if (!group || flying) return;
+    if (!LANDINGS[room] || !onFly(group)) scene.current?.enter(room, () => onClass(group.id));
   };
   const latest = useRef(pick);
   latest.current = pick;
@@ -112,7 +122,9 @@ export default function SchoolMap({
     mountSchool(canvas.current!, SCHOOL_MODEL!, {
       // On a tall screen the school goes under the page's name.
       taken: () => ({
-        over: matchMedia('(max-width: 759px)').matches ? 92 : 0,
+        over:
+          parseFloat(getComputedStyle(canvas.current!).getPropertyValue('--bars')) +
+          (matchMedia('(max-width: 759px)').matches ? 92 : 0),
         under: foot.current?.offsetHeight ?? 0,
       }),
       onHover: setLit,
@@ -136,6 +148,24 @@ export default function SchoolMap({
       scene.current = null;
     };
   }, []);
+  const landed = useRef(onLanded);
+  landed.current = onLanded;
+  const [arrived, setArrived] = useState(false);
+  useEffect(() => {
+    if (!flying) return;
+    const { room, points, phone } = flying;
+    // The page under it takes a moment to be measured: its bar grows with the classes.
+    const wait = window.setTimeout(() => {
+      const picture = document.querySelector('.tr-picture');
+      if (!picture) return landed.current(false);
+      const box = picture.getBoundingClientRect();
+      scene.current!.land(room, LANDINGS[room]![phone ? 'phone' : 'desk'], box, points, () => {
+        setArrived(true);
+        landed.current(true);
+      });
+    }, 90);
+    return () => clearTimeout(wait);
+  }, [flying]);
   const rooms = [...here.keys()].join();
   const openRoom = open.shift === shift ? open.room : undefined;
   useEffect(() => {
@@ -145,10 +175,25 @@ export default function SchoolMap({
   useEffect(() => scene.current?.show(floor), [floor, state]);
 
   return (
-    <section className="sm" aria-label="Turmas na escola" data-state={state}>
+    <section
+      className="sm"
+      aria-label="Turmas na escola"
+      data-state={state}
+      data-flying={flying !== null}
+      data-arrived={arrived}
+      inert={flying !== null}
+      onTransitionEnd={(event) => {
+        if (arrived && event.target === canvas.current) onLanded(false);
+      }}
+    >
+      <canvas
+        ref={canvas}
+        data-room={lit !== null}
+        aria-hidden="true"
+        onPointerDown={() => setTurned(true)}
+      />
       <h1 className="tr-letters">Turmas</h1>
-      <div className="sm-view" onPointerDown={() => setTurned(true)}>
-        <canvas ref={canvas} data-room={lit !== null} aria-hidden="true" />
+      <div className="sm-view">
         <svg aria-hidden="true">
           {[...here.keys()].map((room) => (
             <g

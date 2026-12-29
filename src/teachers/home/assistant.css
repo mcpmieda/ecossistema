@@ -1,0 +1,468 @@
+/*
+ * Asking the portal: one field that never moves, in the wall's own blue, and what it understood
+ * right over it. The answer itself is on the page: faces that turn to the grade, cells that fill.
+ */
+.ta {
+  --ta-w: 480px;
+
+  position: fixed;
+  z-index: 25;
+  bottom: 12px;
+  left: 50%;
+  width: min(var(--ta-w), 100vw - 24px);
+  color: #fff;
+  translate: -50%;
+}
+.ta-box {
+  position: relative;
+  border-radius: 24px;
+  background: rgb(20 24 84 / 0.93);
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 0.2),
+    0 18px 44px -14px rgb(6 8 40 / 0.85);
+  backdrop-filter: blur(14px);
+}
+.ta form {
+  display: flex;
+  min-height: 46px;
+  align-items: flex-end;
+  gap: 6px;
+  padding: 6px;
+}
+.ta-coin {
+  width: 26px;
+  height: 26px;
+  margin: 4px 2px 4px 6px;
+}
+/* The coin only turns while something is being read. */
+.ta:not([data-reading='true']) .ta-coin > span {
+  animation: none;
+}
+.ta textarea {
+  min-width: 0;
+  max-height: 132px;
+  flex: 1;
+  padding: 7px 2px;
+  border: 0;
+  background: none;
+  color: #fff;
+  field-sizing: content;
+  font: inherit;
+  font-size: 14px;
+  line-height: 20px;
+  outline: none;
+  resize: none;
+  scrollbar-width: none;
+}
+.ta textarea::placeholder {
+  overflow: hidden;
+  color: rgb(255 255 255 / 0.7);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ta form small {
+  align-self: center;
+  color: rgb(255 255 255 / 0.62);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.ta-mic,
+.ta-send {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  flex: none;
+  place-items: center;
+  border-radius: 50%;
+  cursor: pointer;
+  transition:
+    background-color 0.2s,
+    color 0.2s,
+    opacity 0.2s;
+}
+.ta-mic:hover {
+  background: rgb(255 255 255 / 0.16);
+}
+.ta-mic[aria-pressed='true'] {
+  background: var(--crimson, #d32f3e);
+  animation: tr-pulse 1.6s infinite;
+}
+.ta-send {
+  background: #fff;
+  color: #181d62;
+}
+.ta-send:disabled {
+  background: rgb(255 255 255 / 0.16);
+  color: rgb(255 255 255 / 0.6);
+  cursor: default;
+}
+.ta :is(button, textarea):focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+.ta textarea:focus-visible {
+  outline: none;
+}
+.ta-box:focus-within {
+  box-shadow:
+    inset 0 0 0 1.5px rgb(255 255 255 / 0.62),
+    0 18px 44px -14px rgb(6 8 40 / 0.85);
+}
+
+/* What it understood, asks or did: grows over the field, which stays where it is. */
+.ta-answer {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 0.32s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.ta-answer[data-on='true'] {
+  grid-template-rows: 1fr;
+}
+.ta-answer > div {
+  display: flex;
+  overflow: hidden;
+  min-height: 0;
+  align-items: center;
+  gap: 6px;
+  padding: 0 8px 0 16px;
+  animation: ta-in 0.3s ease both;
+}
+.ta-answer[data-on='true'] > div {
+  min-height: 52px;
+  padding-block: 6px 2px;
+}
+.ta-answer p {
+  min-width: 0;
+  flex: 1;
+  color: rgb(255 255 255 / 0.78);
+  font-size: 13px;
+  line-height: 17px;
+}
+.ta-answer p strong {
+  display: block;
+  color: #fff;
+  font-size: 15px;
+  font-weight: 650;
+  letter-spacing: -0.015em;
+  line-height: 19px;
+}
+.ta-answer p[data-alone='true'] {
+  color: #fff;
+  font-size: 14px;
+  line-height: 19px;
+}
+.ta-answer .button {
+  height: 34px;
+  flex: none;
+  color: #fff;
+}
+.ta-answer .button--ghost:hover {
+  background: rgb(255 255 255 / 0.14);
+}
+.ta-answer .button--secondary {
+  background: rgb(255 255 255 / 0.18);
+}
+.ta-answer .ta-yes {
+  padding-inline: 18px;
+  background: #fff;
+  color: #181d62;
+  font-weight: 650;
+}
+.ta-answer .ta-yes:hover {
+  background: #e4e8ff;
+}
+.ta-box .th-time rect {
+  rx: 24px;
+}
+/* A light runs round the box while Claude reads. */
+.ta-running {
+  position: absolute;
+  overflow: visible;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  inset: 0;
+  pointer-events: none;
+  stroke: #fff;
+  stroke-dasharray: 16 84;
+  stroke-linecap: round;
+  stroke-width: 2px;
+}
+.ta-running rect {
+  rx: 24px;
+  animation: ta-run 1.7s linear infinite;
+}
+@keyframes ta-run {
+  to {
+    stroke-dashoffset: -100;
+  }
+}
+@keyframes ta-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* What can be asked, to try. */
+.ta-examples {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+.ta-examples button {
+  height: 32px;
+  padding: 0 13px;
+  border-radius: 99px;
+  background: rgb(20 24 84 / 0.86);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.24);
+  color: #fff;
+  cursor: pointer;
+  font-size: 13px;
+  white-space: nowrap;
+  backdrop-filter: blur(12px);
+  animation: tr-enter 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.ta-examples button:hover {
+  background: #fff;
+  color: #181d62;
+}
+
+/* Every page ends over the field. */
+.tr:has(.ta) > main {
+  padding-bottom: 66px;
+}
+.tr:has(.ta-answer[data-on='true']) > main {
+  padding-bottom: 122px;
+}
+.tr[data-page='sala']:has(.ta) > main {
+  padding-bottom: 0;
+}
+
+/* In the room, on a computer, the field is on the room's own foot, between the caption and the draw. */
+@media (min-width: 1001px) {
+  .tr[data-page='sala'] .ta {
+    --side: 18.5rem;
+
+    left: calc(20px + (100vw - 56px - var(--side)) / 2);
+    width: min(var(--ta-w), 100vw - 56px - var(--side) - 400px);
+    transition: width 0.32s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .tr[data-page='sala'] .ta:has([data-on='true'], .ta-examples) {
+    width: min(var(--ta-w), 100vw - 56px - var(--side) - 24px);
+  }
+  .tr[data-page='sala'] .tr-caption {
+    max-width: 190px;
+    line-height: 1.3;
+  }
+  .tr[data-page='sala'] .tr-foot {
+    min-height: 46px;
+  }
+}
+.tr-lenses {
+  transition: opacity 0.3s;
+}
+/* Nobody is drawn while there are grades to check. */
+.tr-room[data-lens='pedido'] .tr-foot > .button {
+  visibility: hidden;
+}
+.tr-lenses[data-off='true'] {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* A face turns, as a coin, to its grade. */
+.ta-turn {
+  position: relative;
+  display: block;
+  transform: perspective(300px) rotateY(0deg);
+  transform-style: preserve-3d;
+  transition: transform 0.62s cubic-bezier(0.3, 0.7, 0.2, 1) var(--wait);
+}
+.ta-turn[data-turned='true'] {
+  transform: perspective(300px) rotateY(180deg) scale(var(--grown, 1.1));
+}
+.ta-turn > * {
+  backface-visibility: hidden;
+}
+.ta-turn em {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow:
+    0 0 0 2px #fff,
+    0 0 0 4.5px var(--level),
+    0 7px 12px 1px rgb(0 0 0 / 0.42);
+  color: #181d62;
+  font-size: calc(var(--face) * 0.5);
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+  font-weight: 750;
+  letter-spacing: -0.04em;
+  line-height: 1;
+  /* Clear of the name over its foot. */
+  padding-bottom: calc(var(--over) * 0.5);
+  transform: rotateY(180deg);
+}
+.ta-turn em[data-tone='wrong'] {
+  background: #e0364a;
+  box-shadow:
+    0 0 0 2px #fff,
+    0 0 0 4.5px #e0364a,
+    0 7px 12px 1px rgb(0 0 0 / 0.42);
+  color: #fff;
+}
+.tr-students b[data-spot] {
+  background: #fff;
+  box-shadow: none;
+  color: #181d62;
+  animation: tr-enter 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) var(--wait) both;
+}
+.tr-students b[data-spot='doubt'] {
+  background: #ffd479;
+  color: #3b2a00;
+  font-size: 14px;
+}
+.tr-room[data-lens='pedido'] .tr-students li:has([data-spot='doubt']) button {
+  animation: ta-call 1.5s ease-in-out infinite;
+}
+@keyframes ta-call {
+  50% {
+    transform: translateY(-5px) scale(1.12);
+  }
+}
+
+/* The grades that wait, in the sheet: blue and lit, and the red one that cannot go in. */
+.tr-field[data-waiting] .tp-field {
+  background: #2d3290;
+  box-shadow: 0 0 0 3px rgb(69 83 214 / 0.28);
+  color: #fff;
+  animation: ta-cell 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) var(--wait) both;
+}
+.tr-field[data-waiting='wrong'] .tp-field {
+  background: #fff;
+  box-shadow: inset 0 0 0 2px #e0364a;
+  color: #e0364a;
+}
+@keyframes ta-cell {
+  from {
+    background: #f1f3ff;
+    color: transparent;
+    transform: scale(0.8);
+  }
+  55% {
+    transform: scale(1.12);
+  }
+}
+
+/* The list to check, beside the room. */
+.ta-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 6px;
+  border-radius: 12px;
+}
+.ta-list li + li {
+  margin-top: 1px;
+}
+.ta-list .tp-field {
+  width: 66px;
+  height: 30px;
+  flex: none;
+  border-radius: 9px;
+  background: #eef0ff;
+  box-shadow: inset 0 0 0 1px #c9cef5;
+  color: #181d62;
+  font-size: 14px;
+}
+.ta-list li[data-wrong='true'] {
+  background: #fdebed;
+}
+.ta-list li[data-wrong='true'] small {
+  color: #b0232a;
+}
+.ta-list li[data-wrong='true'] .tp-field {
+  background: #fff;
+  box-shadow: inset 0 0 0 1.5px #e0364a;
+}
+
+@media (max-width: 759px) {
+  /* Right over the pages' bar. */
+  .ta {
+    bottom: calc(70px + env(safe-area-inset-bottom));
+    width: calc(100vw - 16px);
+  }
+  .ta textarea {
+    font-size: 16px;
+  }
+  .ta :is(.ta-mic, .ta-send) {
+    width: 38px;
+    height: 38px;
+  }
+  .ta form {
+    min-height: 50px;
+  }
+  .ta-coin {
+    margin-block: 6px;
+  }
+  .ta-answer .button {
+    height: 40px;
+  }
+  /* They slide sideways, ending under the edge. */
+  .ta-examples {
+    overflow-x: auto;
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    padding-inline: 2px;
+    margin-inline: -8px;
+    padding-left: 8px;
+    scrollbar-width: none;
+  }
+  .ta-examples button {
+    height: 38px;
+    flex: none;
+  }
+  .tr:has(.ta) > main,
+  .tr[data-page='sala']:has(.ta) > main,
+  .tr:has(.ta-answer[data-on='true']) > main {
+    padding-bottom: calc(184px + env(safe-area-inset-bottom));
+  }
+  .tr-room {
+    scroll-margin-top: calc(var(--bars) - 44px);
+  }
+  .ta-turn {
+    --grown: 1;
+  }
+  .ta-turn em {
+    box-shadow:
+      0 0 0 1.5px #fff,
+      0 0 0 3.5px var(--level),
+      0 5px 7px rgb(0 0 0 / 0.38);
+    font-size: 12px;
+  }
+  .tr-room[data-lens='pedido'] .tr-foot > .button {
+    display: none;
+  }
+  .ta-list li {
+    min-height: 48px;
+  }
+  .ta-list .tp-field {
+    width: 76px;
+    height: 38px;
+    font-size: 16px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ta *,
+  .ta-turn {
+    animation: none !important;
+    transition: none !important;
+  }
+}

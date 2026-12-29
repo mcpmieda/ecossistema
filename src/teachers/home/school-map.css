@@ -1,26 +1,19 @@
-/* The school without its roofs, on the wall, under the page's own letters. */
+/* The school without its roofs, over the whole wall, under the page's own bar and letters. */
 .sm {
-  position: relative;
-  display: flex;
+  position: fixed;
+  z-index: 5;
   overflow: clip;
-  height: calc(100svh - var(--bars));
-  min-height: 420px;
-  flex-direction: column;
-  isolation: isolate;
+  color: #fff;
+  inset: 0;
 }
 .sm > .tr-letters {
   position: absolute;
   z-index: -1;
-  top: 12px;
+  top: calc(var(--bars) + 12px);
   left: 20px;
-  color: #fff;
 }
-.sm-view {
-  position: relative;
-  min-height: 0;
-  flex: 1;
-}
-.sm-view canvas {
+.sm > canvas {
+  position: absolute;
   display: block;
   width: 100%;
   height: 100%;
@@ -29,13 +22,19 @@
   touch-action: none;
   transition: opacity 0.6s;
 }
-.sm[data-state='ready'] canvas {
+.sm[data-state='ready'] > canvas {
   opacity: 1;
 }
-.sm-view canvas[data-room='true'] {
+/* The signs measure from the canvas's own corner. */
+.sm-view {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.sm > canvas[data-room='true'] {
   cursor: pointer;
 }
-.sm-view canvas[data-held='true'] {
+.sm > canvas[data-held='true'] {
   cursor: grabbing;
 }
 .sm-view > svg {
@@ -134,7 +133,7 @@
 }
 .sm-view > p {
   position: absolute;
-  top: 14px;
+  top: calc(var(--bars) + 14px);
   right: 68px;
   display: flex;
   width: max-content;
@@ -177,7 +176,7 @@
 .sm > .sm-close {
   position: absolute;
   z-index: 3;
-  top: 10px;
+  top: calc(var(--bars) + 10px);
   right: 20px;
   background: rgb(255 255 255 / 0.18);
   color: #fff;
@@ -201,13 +200,31 @@
   background: rgb(20 25 84 / 0.78);
 }
 
+/* On the way to a room only the school is in sight; there, the room's own picture takes its place. */
+.sm > :not(canvas) {
+  transition: opacity 0.3s;
+}
+.sm[data-flying='true'] > :not(canvas) {
+  opacity: 0;
+}
+.sm[data-arrived='true'] > canvas {
+  opacity: 0;
+  transition: opacity 0.7s 0.25s;
+}
+.tr-hero > * {
+  transition: opacity 0.5s;
+}
+.tr[data-arriving='true'] .tr-hero > * {
+  opacity: 0;
+}
+/* The picture does not come closer: the camera already did. */
+.tr[data-flown='true'] .tr-stage {
+  animation: none;
+}
+
 @media (max-width: 759px) {
-  .sm {
-    /* The pages' bar is under it. */
-    height: calc(100svh - var(--bars) - 62px - env(safe-area-inset-bottom));
-  }
   .sm > .tr-letters {
-    top: 8px;
+    top: calc(var(--bars) + 8px);
     left: 12px;
     font-size: 62px;
   }
@@ -215,7 +232,7 @@
     right: 12px;
   }
   .sm-view > p {
-    top: 64px;
+    top: calc(var(--bars) + 64px);
     right: auto;
     left: 12px;
     padding: 5px 12px;
@@ -223,7 +240,8 @@
   }
   .sm-foot {
     gap: 6px;
-    padding: 4px 8px 8px;
+    /* Over the pages' bar. */
+    padding: 4px 8px calc(70px + env(safe-area-inset-bottom));
   }
   .sm-foot .tp-choices--subjects {
     flex: 1 0 100%;

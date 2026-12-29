@@ -2,11 +2,11 @@
 :root[data-framed] {
   scrollbar-width: none;
 }
-/* Thin enough for the strip every page leaves free at its foot. */
+/* Out of the way of what is being looked at: only its edge shows, until the mouse comes to it. */
 .pv-bar {
   position: fixed;
   z-index: 60;
-  bottom: 3px;
+  bottom: 0;
   left: 50%;
   display: flex;
   gap: 2px;
@@ -14,7 +14,11 @@
   border-radius: 999px;
   background: #17193f;
   box-shadow: 0 12px 32px -8px rgb(23 25 63 / 0.5);
-  translate: -50%;
+  translate: -50% calc(100% - 7px);
+  transition: translate 0.25s;
+}
+.pv-bar:is(:hover, :focus-within) {
+  translate: -50% -3px;
 }
 .pv-bar button {
   display: flex;

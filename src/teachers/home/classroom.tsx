@@ -10,6 +10,7 @@ import roomPhone from './assets/sala-celular.webp';
 import roomPhoneDark from './assets/sala-celular-escura.webp';
 import ruler from './assets/regua.webp';
 import rulerPhone from './assets/regua-celular.webp';
+import { written, type Shown } from './assistant';
 import { planOf, ROOM_VIEW, type Plan } from './plans';
 import { RoomScreen, useStage } from './room';
 import { SEATS } from './seats';
@@ -62,6 +63,13 @@ const inRoom = (plan: Plan, size: keyof typeof VIEWS) => ({
   dark: plan.light,
 });
 const RULER_POINTS = 30;
+/** The first name, and the second when another in the class has the same. */
+const nameIn = (student: Student, students: readonly Student[]) => {
+  const first = firstName(student);
+  return students.some((other) => other !== student && firstName(other) === first)
+    ? student.name.split(' ').slice(0, 2).join(' ')
+    : first;
+};
 
 /** Where a number of points is along the ruler's picture, which has a margin at both ends. */
 const rulerX = (points: number) => 1.613 + 96.774 * Math.min(1, Math.max(0, points / RULER_POINTS));
@@ -120,7 +128,47 @@ function badgeOf(lens: Lens, mark: MarkId, { student, standing }: Seated): strin
   return standing.level === 'below' ? `−${short(standing.missing)}` : `${student.absences} faltas`;
 }
 
-function Caption({ lens, mark, term }: Readonly<{ lens: Lens; mark: MarkId; term: Term }>) {
+/** What the assistant shows over a student, and how long it waits for the ones before. */
+type Spot = { tone: 'new' | 'wrong' | 'doubt' | 'found'; text: string; wait: number };
+function spotsOf({ marks, wrong, doubt, found, from }: Shown): Map<string, Spot> {
+  const spots = new Map<string, Spot>();
+  const put = (id: string, tone: Spot['tone'], text: string) =>
+    spots.set(id, { tone, text, wait: Math.max(0, spots.size - from) * 45 });
+  for (const [id, value] of marks) put(id, 'new', written(value));
+  for (const [id, value] of wrong) put(id, 'wrong', written(value));
+  for (const id of doubt?.students ?? []) put(id, 'doubt', '?');
+  for (const [id, text] of found) put(id, 'found', text);
+  return spots;
+}
+/** What the room's screen says of it. */
+function headlineOf({ marks, wrong, doubt, found }: Shown): [string, string] {
+  if (doubt) return ['Qual?', ''];
+  if (marks.size) return [String(marks.size), marks.size === 1 ? 'nota nova' : 'notas novas'];
+  if (wrong.size) return [String(wrong.size), 'para corrigir'];
+  return [String(found.size), found.size === 1 ? 'aluno' : 'alunos'];
+}
+
+/** A face that turns as a coin to the grade it was given, and back when the grade is saved. */
+function TurningFace({ student, grade }: Readonly<{ student: Student; grade?: Spot }>) {
+  const last = useRef(grade);
+  if (grade) last.current = grade;
+  return (
+    <span className="ta-turn" data-turned={grade !== undefined}>
+      <Face name={student.name} tint={student.number} size="sm" />
+      {last.current ? <em data-tone={last.current.tone}>{last.current.text}</em> : null}
+    </span>
+  );
+}
+
+function Caption({
+  lens,
+  mark,
+  term,
+  shown,
+}: Readonly<{ lens: Lens; mark: MarkId; term: Term; shown: Shown | null }>) {
+  if (shown?.doubt) return <p className="tr-caption">Toque no aluno certo.</p>;
+  if (shown && shown.marks.size + shown.wrong.size > 0)
+    return <p className="tr-caption">Toque num aluno para corrigir a nota dele.</p>;
   if (lens === 'ajuda')
     return (
       <p className="tr-caption">
@@ -150,6 +198,7 @@ export function Classroom({
   chosen,
   onStudent,
   phone,
+  shown,
 }: Readonly<{
   group: SchoolClass;
   students: Student[];
@@ -157,6 +206,8 @@ export function Classroom({
   lens: Lens;
   mark: MarkId;
   chosen: string | null;
+  /** What the assistant understood, over the students it is about. */
+  shown: Shown | null;
   onStudent: (id: string | null) => void;
   phone: boolean;
 }>) {
@@ -169,18 +220,21 @@ export function Classroom({
   const [guess, setGuess] = useState(0);
   const { spotlight, draw } = useDraw(students, onStudent);
   const seated = students.map((student) => ({ student, standing: standingOf(student, term) }));
-  const dark = spotlight !== null || lens === 'ajuda' || lens === 'falta';
+  const spots = shown ? spotsOf(shown) : null;
+  const dark = spotlight !== null || spots !== null || lens === 'ajuda' || lens === 'falta';
   const isLit = ({ student, standing }: Seated) => {
     if (spotlight) return student.id === spotlight;
+    if (spots) return spots.has(student.id);
     if (lens === 'ajuda') return standing.needsHelp;
     return lens === 'falta' && student.marks[mark] === null;
   };
   const lit = new Set(seated.filter(isLit).map(({ student }) => student.id));
   const litSeats = view.seats.filter((_, index) => lit.has(students[index]?.id ?? ''));
-  const places = lens === 'regua' ? onRuler(seated, view.step, guess) : null;
+  const places = lens === 'regua' && !spots ? onRuler(seated, view.step, guess) : null;
 
   const screen = (): [string, string] => {
     if (spotlight) return ['Quem será?', ''];
+    if (shown) return headlineOf(shown);
     if (lens === 'ajuda')
       return [String(lit.size), lit.size === 1 ? 'precisa de ajuda' : 'precisam de ajuda'];
     if (lens === 'falta') return [String(lit.size), 'sem nota'];
@@ -201,7 +255,7 @@ export function Classroom({
   return (
     <div
       className="tr-room"
-      data-lens={spotlight ? 'sorteio' : lens}
+      data-lens={spotlight ? 'sorteio' : spots ? 'pedido' : lens}
       data-real={real !== null}
       data-view={real && !phone ? ROOM_VIEW : undefined}
     >
@@ -283,7 +337,9 @@ export function Classroom({
               const { student, standing } = item;
               const [x, y] = view.seats[index]!;
               const place = places?.get(student.id);
-              const badge = badgeOf(lens, mark, item);
+              const spot = spots?.get(student.id);
+              const graded = spot?.tone === 'new' || spot?.tone === 'wrong' ? spot : undefined;
+              const badge = spots ? (graded ? '' : (spot?.text ?? '')) : badgeOf(lens, mark, item);
               const picked = student.id === chosen;
               const points = standing.sum === null ? 'sem nota' : `${short(standing.sum)} pontos`;
               return (
@@ -292,15 +348,18 @@ export function Classroom({
                   data-level={standing.level}
                   data-lit={dark ? lit.has(student.id) : undefined}
                   data-picked={picked}
-                  style={{
-                    left: `${place?.x ?? x}%`,
-                    top: place
-                      ? `calc(${view.floor}% - ${(place.pile + 0.5) * view.rise + 3}px)`
-                      : `${y}%`,
-                    transitionDelay: `${(index % 9) * 15}ms`,
-                    // Who is nearer goes over who is behind.
-                    zIndex: Math.round(y) + (picked || lit.has(student.id) ? 100 : 1),
-                  }}
+                  style={
+                    {
+                      '--wait': `${spot?.wait ?? (index % 9) * 15}ms`,
+                      left: `${place?.x ?? x}%`,
+                      top: place
+                        ? `calc(${view.floor}% - ${(place.pile + 0.5) * view.rise + 3}px)`
+                        : `${y}%`,
+                      transitionDelay: `${(index % 9) * 15}ms`,
+                      // Who is nearer goes over who is behind.
+                      zIndex: Math.round(y) + (picked || lit.has(student.id) ? 100 : 1),
+                    } as CSSProperties
+                  }
                 >
                   <button
                     type="button"
@@ -309,9 +368,13 @@ export function Classroom({
                     aria-label={[student.name, points, standing.reason].filter(Boolean).join(', ')}
                     onClick={() => onStudent(picked ? null : student.id)}
                   >
-                    <Face name={student.name} tint={student.number} size="sm" />
-                    <span>{firstName(student)}</span>
-                    {badge ? <b data-missing={badge === '+'}>{badge}</b> : null}
+                    <TurningFace student={student} grade={graded} />
+                    <span>{nameIn(student, students)}</span>
+                    {badge ? (
+                      <b data-missing={badge === '+'} data-spot={spot?.tone}>
+                        {badge}
+                      </b>
+                    ) : null}
                   </button>
                 </li>
               );
@@ -340,7 +403,7 @@ export function Classroom({
             </Slider.Track>
           </Slider>
         ) : (
-          <Caption lens={lens} mark={mark} term={term} />
+          <Caption lens={lens} mark={mark} term={term} shown={shown} />
         )}
         <Button size="sm" variant="secondary" onPress={draw} isDisabled={spotlight !== null}>
           <Shuffle size={15} aria-hidden="true" />

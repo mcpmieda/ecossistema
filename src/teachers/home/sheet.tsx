@@ -1,6 +1,6 @@
 import { Button, Chip, Surface } from '@heroui/react';
 import { CircleAlert, CircleDashed, ListChecks, Table2, Undo2 } from 'lucide-react';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState, type CSSProperties } from 'react';
 import type { PerformanceCellV2 } from '../../../shared/gradebook-contracts/performance/relational-performance-v2';
 import { GradeMark } from '../../features/gradebook/performance/performance-display-v2';
 import { PerformanceGridV2 } from '../../features/gradebook/performance/performance-grid-v2';
@@ -9,6 +9,7 @@ import { MarkField } from '../grades';
 import { MARKS, type MarkId, type SchoolClass, type Student, type Term } from '../sample-data';
 import { SUBJECTS } from '../subjects';
 import { Face } from '../ui';
+import { written, type Shown } from './assistant';
 import type { SetMark } from './panels';
 import { hasStarted, MARK_NAMES, short, standingOf, type Level, type Standing } from './standing';
 
@@ -60,9 +61,12 @@ export function Sheet({
   onStudent,
   onMark,
   onUndo,
+  shown,
 }: Readonly<{
   group: SchoolClass;
   students: Student[];
+  /** The grades that wait for the teacher's yes, each in its cell. */
+  shown: Shown | null;
   term: Term;
   phone: boolean;
   onSetMark: SetMark;
@@ -106,6 +110,18 @@ export function Sheet({
     ],
     [phone, term],
   );
+  const waiting = [...(shown?.marks.keys() ?? []), ...(shown?.wrong.keys() ?? [])];
+  const cellOf = (student: string, mark: MarkId) => {
+    if (shown?.mark !== mark) return {};
+    const order = waiting.indexOf(student);
+    const over = shown.wrong.get(student);
+    if (order < 0) return {};
+    return {
+      'data-waiting': over === undefined ? 'new' : 'wrong',
+      title: over === undefined ? 'Ainda não gravada' : `${written(over)} passa do máximo`,
+      style: { '--wait': `${Math.max(0, order - shown.from) * 45}ms` } as CSSProperties,
+    };
+  };
   const rows = all
     .filter(({ student }) => kept.has(student.id))
     .map(({ student, standing }) => {
@@ -122,11 +138,11 @@ export function Sheet({
         tone: lineTone(student, standing),
         values: [
           ...MARKS.map(({ id, max }) => (
-            <span key={id} className="tr-field" data-mark-column={id}>
+            <span key={id} className="tr-field" data-mark-column={id} {...cellOf(student.id, id)}>
               <MarkField
                 key={student.id}
                 student={student}
-                mark={student.marks[id]}
+                mark={(shown?.mark === id && shown.wrong.get(student.id)) || student.marks[id]}
                 max={max}
                 onMark={(who, value) => onSetMark(who, id, value)}
               />
