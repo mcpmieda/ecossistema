@@ -1,0 +1,190 @@
+.tpanel {
+  display: grid;
+  gap: 0.75rem;
+}
+
+/* One name and its switch at the ends of a line. */
+.tpanel-toggle,
+.tpanel-toggle .switch__content {
+  width: 100%;
+}
+
+.tpanel-toggle .switch__content {
+  justify-content: space-between;
+  font-size: 0.85rem;
+}
+
+.table__cell .tpanel-toggle,
+.table__cell .tpanel-toggle .switch__content {
+  width: auto;
+}
+
+.tpanel-toggles {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.tpanel-lines li {
+  display: flex;
+  min-height: 2.9rem;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.35rem 0.4rem;
+}
+
+.tpanel-lines li + li {
+  border-top: 1px solid var(--separator);
+}
+
+.tpanel-lines li > span:first-child {
+  display: grid;
+  min-width: 0;
+  font-size: 0.85rem;
+}
+
+.tpanel-lines strong {
+  font-weight: 600;
+}
+
+.tpanel-lines small {
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+.tpanel-lines .tpanel-pick {
+  width: 14rem;
+  max-width: 55%;
+}
+
+.tpanel-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.5rem;
+  padding: 0.6rem;
+  border-radius: var(--radius-2xl);
+  background: var(--surface-secondary);
+}
+
+.tpanel-form > :is(.tpanel-pick, .tpanel-day, .tpanel-number) {
+  min-width: 0;
+  flex: 1 1 8.5rem;
+}
+
+.tpanel-form > .tpanel-text {
+  flex: 3 1 16rem;
+}
+
+.tpanel-form :is(.label, label) {
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+.tpanel-pick[data-tone='warning'] .select__trigger {
+  box-shadow: inset 0 0 0 1.5px var(--warning);
+}
+
+.tpanel-two {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
+  align-items: start;
+  gap: 0.75rem;
+}
+
+/* What each account teaches: a line for each subject. */
+.tpanel-teaching {
+  font-size: 0.8rem;
+}
+
+.tpanel-teaching > span:not(.desk-value) {
+  display: block;
+}
+
+.tpanel-teaching b {
+  font-size: 0.7rem;
+  font-weight: 650;
+  letter-spacing: 0.02em;
+}
+
+.tpanel-rooms {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.35rem;
+}
+
+.tpanel-rooms li {
+  display: grid;
+  padding: 0.35rem 0.25rem;
+  border-radius: 0.75rem;
+  background: color-mix(in oklab, var(--accent) 10%, transparent);
+  text-align: center;
+}
+
+.tpanel-rooms small {
+  color: var(--muted);
+  font-size: 0.65rem;
+}
+
+.tpanel-rooms strong {
+  font-size: 0.85rem;
+}
+
+.tpanel-rooms li[data-state='free'] {
+  background: var(--surface-secondary);
+  color: var(--muted);
+}
+
+.tpanel-rooms li[data-state='crowded'] {
+  background: color-mix(in oklab, var(--warning) 26%, transparent);
+}
+
+/* Fourteen columns in one look. */
+.tpanel-grid :is(.table__cell, .table__column) {
+  padding-inline: 0.4rem;
+  font-size: 0.74rem;
+}
+
+.tpanel-grid .table__column {
+  font-size: 0.62rem;
+}
+
+.tpanel-grid th[scope='row'] {
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+
+.tpanel-grid [data-known] {
+  text-transform: capitalize;
+}
+
+.tpanel-grid [data-known='false'] {
+  color: var(--warning-soft-foreground, var(--warning));
+}
+
+.tpanel-grid .tpanel-pick {
+  min-width: 5.6rem;
+}
+
+.tpanel-terms .tpanel-day > .label,
+.tpanel-terms .tpanel-day > label {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+}
+
+.tpanel-terms .tpanel-number {
+  width: 5rem;
+}
+
+.tpanel-terms .tpanel-day {
+  min-width: 10rem;
+}
+
+.tpanel-resource {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}

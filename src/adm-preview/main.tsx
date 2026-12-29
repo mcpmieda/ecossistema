@@ -4,6 +4,7 @@ import { App } from '../App';
 import '../styles.css';
 import { PLATFORM_CAPABILITIES } from '../../shared/platform-contract';
 import { SCHOOL_LETTERHEAD_PATH_V1 } from '../../shared/school-letterhead-v1';
+import { TEACHERS_PANEL_PATH_V1 } from '../../shared/teachers/panel-v1';
 import type { SystemHealthSnapshotV1 } from '../../shared/system-health-v1';
 import type { PlatformIdentityV1 } from '../platform/platform-identity-v1';
 import { previewAuditV1 } from './audit-preview-v1';
@@ -11,6 +12,7 @@ import { previewFullscreenV1 } from './fullscreen-preview-v1';
 import { previewOneDriveSyncV1 } from './onedrive-sync-preview-v1';
 import { previewPhotosV1 } from './photos-preview-v1';
 import { previewGroupsV1 } from './groups-preview-v1';
+import { previewTeachersV1 } from './teachers-preview-v1';
 
 /*
  * Local preview of the whole Centro de Administração: the real App over the real handlers of the
@@ -194,6 +196,12 @@ function answerV1(request: PreviewRequestV1): Promise<Response> | Response | nul
     return json(previewOneDriveSyncV1(init.body));
   if (path === '/api/gradebook/import-diagnostics' && (init?.method ?? 'GET') === 'GET')
     return json(previewAuditV1());
+  if (path === TEACHERS_PANEL_PATH_V1) {
+    const year = Number(
+      new URL(String(request.input), window.location.origin).searchParams.get('ano'),
+    );
+    return json(previewTeachersV1(year, init?.body));
+  }
   if (LOCAL_SERVER.test(path)) return nativeFetch(request.input, init);
   // A healthy system; `?saude=attention` or `?saude=critical` in the address shows the others.
   if (path === '/api/platform/system-health') return json(syntheticHealth());

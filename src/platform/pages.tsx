@@ -18,10 +18,14 @@ const StudentPortalAdminPage = preloadedSectionV1(() =>
 const LibraryPage = preloadedSectionV1(() =>
   import('../features/library/library-page').then((module) => module.LibraryPage),
 );
+const TeachersPage = preloadedSectionV1(() =>
+  import('../features/teachers/teachers-page').then((module) => module.TeachersPage),
+);
 const ROUTE_PAGES_V1 = [
   [StudentPortalAdminPage, 'area.painel-do-aluno'],
   [SystemHealthPage, 'area.saude'],
   [LibraryPage, 'area.biblioteca'],
+  [TeachersPage, 'gradebook.persistence.admin'],
 ] as const;
 // The page in the address is needed as soon as the session is confirmed: ask for it at once,
 // while the session is still being checked.
@@ -30,6 +34,7 @@ if (typeof window !== 'undefined') {
   if (opened === 'painel-do-aluno') StudentPortalAdminPage.preload();
   if (opened === 'operacao') SystemHealthPage.preload();
   if (opened === 'biblioteca') LibraryPage.preload();
+  if (opened === 'professores') TeachersPage.preload();
 }
 import { formatDate, PageHeader } from './presentation';
 import { AccessGrantsSettingV1 } from './access-grants-setting-v1';
@@ -304,6 +309,14 @@ export const PageContent = memo(function PageContent({
         <AreaErrorBoundaryV1 key="biblioteca" label="Biblioteca">
           <Suspense fallback={<output className="block">Carregando Biblioteca…</output>}>
             <LibraryPage section={section} />
+          </Suspense>
+        </AreaErrorBoundaryV1>
+      );
+    case 'professores':
+      return (
+        <AreaErrorBoundaryV1 key="professores" label="Painel dos Professores">
+          <Suspense fallback={<output className="block">Carregando professores…</output>}>
+            <TeachersPage section={section} />
           </Suspense>
         </AreaErrorBoundaryV1>
       );

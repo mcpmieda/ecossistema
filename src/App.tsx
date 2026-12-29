@@ -91,7 +91,11 @@ function addressAllowedV1(
   );
 }
 /** The areas that show one school year at a time, chosen at the top. */
-const YEAR_ROUTES_V1: ReadonlySet<PlatformRoute> = new Set(['banco-de-notas', 'painel-do-aluno']);
+const YEAR_ROUTES_V1: ReadonlySet<PlatformRoute> = new Set([
+  'banco-de-notas',
+  'painel-do-aluno',
+  'professores',
+]);
 /** The side column collapsed to its icons, kept with the person's profile. */
 const SIDE_COLLAPSED_KEY_V1 = 'side-collapsed';
 function useSideCollapsedV1(): [boolean, () => void] {

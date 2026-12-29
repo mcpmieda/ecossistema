@@ -3,6 +3,7 @@ export const PLATFORM_ROUTES = [
   'banco-de-notas',
   'painel-do-aluno',
   'biblioteca',
+  'professores',
   'configuracoes',
 ] as const;
 

@@ -35,6 +35,15 @@ export const CORE_MODULES_V1: readonly CoreModuleContract[] = [
     requiredRole: 'ADMINISTRADOR',
     capabilities: ['area.biblioteca'],
   },
+  {
+    id: 'teachers',
+    name: 'Painel dos Professores',
+    description: 'Professores, turmas e salas, lançamento de notas, agenda e assistente.',
+    route: 'professores',
+    state: 'ready',
+    requiredRole: 'ADMINISTRADOR',
+    capabilities: ['gradebook.persistence.admin'],
+  },
 ];
 
 /**

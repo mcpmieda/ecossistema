@@ -1,0 +1,125 @@
+import { useState } from 'react';
+import { Button } from '@heroui/react';
+import { Bot, Gauge, MessagesSquare, Wallet } from 'lucide-react';
+import {
+  DeskCardV1,
+  DeskEmptyV1,
+  DeskGroupV1,
+  DeskPanelV1,
+  DeskPersonV1,
+  DeskStatsV1,
+  DeskStatV1,
+  DeskTableV1,
+  DeskV1,
+} from '../../shared/ui/desk-v1';
+import { nameOf, NumberBox, numberIn, TeacherAvatar, Toggle } from './parts';
+import { usePanel } from './panel-data';
+
+const money = (value: number) =>
+  value.toLocaleString('pt-BR', { style: 'currency', currency: 'USD' });
+
+function Limits() {
+  const { panel, busy, change } = usePanel();
+  const { perDay, monthLimit } = panel.assistant;
+  const [day, setDay] = useState(String(perDay));
+  const [month, setMonth] = useState(String(monthLimit));
+  const wanted = { perDay: numberIn(day), monthLimit: numberIn(month) };
+  const fits =
+    wanted.perDay !== null && Number.isInteger(wanted.perDay) && wanted.monthLimit !== null;
+  return (
+    <DeskCardV1 icon={Gauge} title="Limites">
+      <div className="tpanel-form">
+        <NumberBox label="Pedidos por dia, por professor" value={day} onChange={setDay} />
+        <NumberBox label="Gasto por mês (US$)" value={month} onChange={setMonth} />
+        <Button
+          variant="primary"
+          isDisabled={
+            !fits || busy || (wanted.perDay === perDay && wanted.monthLimit === monthLimit)
+          }
+          onPress={() =>
+            void change({
+              operation: 'assistant',
+              perDay: wanted.perDay!,
+              monthLimit: wanted.monthLimit!,
+            })
+          }
+        >
+          Salvar
+        </Button>
+      </div>
+    </DeskCardV1>
+  );
+}
+
+export function AssistantSection() {
+  const { panel, busy, change } = usePanel();
+  const { assistant } = panel;
+  const requests = assistant.used.reduce((sum, item) => sum + item.requests, 0);
+  const rule = (label: string, key: 'grades' | 'bookings' | 'voice') => (
+    <Toggle
+      label={label}
+      value={assistant[key]}
+      isDisabled={busy || !assistant.on}
+      onChange={(on) => void change({ operation: 'assistant', [key]: on })}
+    />
+  );
+  return (
+    <DeskV1
+      panel={
+        <DeskPanelV1 icon={Bot} title="Assistente" note="O robô do Portal do Professor">
+          <DeskGroupV1>
+            <Toggle
+              label="Assistente ligado"
+              value={assistant.on}
+              isDisabled={busy}
+              onChange={(on) => void change({ operation: 'assistant', on })}
+            />
+          </DeskGroupV1>
+          <DeskGroupV1 label="O professor pode pedir">
+            <div className="tpanel-toggles">
+              {rule('Lançar notas', 'grades')}
+              {rule('Reservar', 'bookings')}
+              {rule('Falar no microfone', 'voice')}
+            </div>
+          </DeskGroupV1>
+        </DeskPanelV1>
+      }
+    >
+      <DeskStatsV1 label="Uso neste mês">
+        <DeskStatV1 icon={MessagesSquare} label="Pedidos no mês" value={requests} />
+        <DeskStatV1
+          icon={Wallet}
+          tone={assistant.spent >= assistant.monthLimit * 0.8 ? 'warning' : 'accent'}
+          label="Gasto no mês"
+          value={money(assistant.spent)}
+          note={`de ${money(assistant.monthLimit)}`}
+          share={assistant.spent / Math.max(1, assistant.monthLimit)}
+        />
+      </DeskStatsV1>
+      <Limits key={`${assistant.perDay} ${assistant.monthLimit}`} />
+      <DeskCardV1 icon={MessagesSquare} title="Quem usou" count={assistant.used.length}>
+        {assistant.used.length ? (
+          <DeskTableV1
+            label="Quem usou"
+            region="Pedidos de cada professor no mês"
+            columns={['Professor', 'Pedidos no mês']}
+          >
+            {assistant.used.map(({ oid, requests: many }) => (
+              <tr key={oid} className="table__row desk-line">
+                <td className="table__cell">
+                  <DeskPersonV1
+                    photo={<TeacherAvatar name={nameOf(panel.teachers, oid)} />}
+                    name={nameOf(panel.teachers, oid)}
+                  />
+                </td>
+                <td className="table__cell">{many}</td>
+              </tr>
+            ))}
+          </DeskTableV1>
+        ) : (
+          <DeskEmptyV1 icon={MessagesSquare}>Ninguém usou neste mês.</DeskEmptyV1>
+        )}
+      </DeskCardV1>
+    </DeskV1>
+  );
+}
