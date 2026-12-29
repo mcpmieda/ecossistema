@@ -818,7 +818,7 @@ describe('auth with real schema, policies and scrypt', () => {
     await pg.exec(`INSERT INTO gradebook.turma(id,ano,codigo,nome,etapa,turno) VALUES
       (20262,2026,'6B','6º ANO B',6,'MATUTINO');
       UPDATE gradebook.vinculo SET turma_id=20262;
-      UPDATE student_portal.academic_revision SET academic_counter=academic_counter+
+      UPDATE student_portal.academic_revision SET academic_counter=academic_counter+1,roster_counter=roster_counter+
         (SELECT version FROM student_portal.account) WHERE academic_year=2026;`);
     const remaining = await pg.query(
       `SELECT 1 FROM student_portal.academic_binding_v1 WHERE class_id=2026 AND academic_year=2026`,

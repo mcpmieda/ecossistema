@@ -103,9 +103,10 @@ export type AccountsRequestV1 =
       contractVersion: 1;
       operation: 'edit';
       accountId: string;
-      name: string;
-      jobTitle: string;
-      department: string;
+      /** Only what was changed in the form: somebody else may have changed the rest meanwhile. */
+      name?: string;
+      jobTitle?: string;
+      department?: string;
       /** Only for an account that has none. */
       licence: AccountLicenceV1 | null;
       /** Of the account's `titleGroups`, the ones the new job title takes it out of. */

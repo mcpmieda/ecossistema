@@ -509,7 +509,10 @@ async function routeServicesV1(
   if (demoResponse) return demoResponse;
   const groupsResponse = await handleGroupsRequestV1(request, env);
   if (groupsResponse) return groupsResponse;
-  const accountsResponse = await handleAccountsRequestV1(request, env);
+  const accounts = handleAccountsRequestV1(request, env);
+  // A change of an account goes to its end, and to the history, even when whoever asked closes the page.
+  context.waitUntil(accounts.catch(() => undefined));
+  const accountsResponse = await accounts;
   if (accountsResponse) return accountsResponse;
   const accessResponse = await handleAccessRequestV1(request, env);
   if (accessResponse) return accessResponse;

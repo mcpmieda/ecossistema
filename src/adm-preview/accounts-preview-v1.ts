@@ -124,9 +124,14 @@ function changeV1(
     case 'methods':
       return ok({ operation: 'methods', methods: methods.get(account.id) ?? [] });
     case 'edit': {
-      const jobTitle = input.jobTitle || null;
-      const titleChanged = cargoKeyV1(input.jobTitle) !== cargoKeyV1(account.jobTitle ?? '');
-      if (titleChanged && leadsToAdmin(input.jobTitle) && !input.confirmAdmin)
+      const {
+        name = account.name,
+        jobTitle: typed = account.jobTitle ?? '',
+        department = account.department ?? '',
+      } = input;
+      const jobTitle = typed || null;
+      const titleChanged = cargoKeyV1(typed) !== cargoKeyV1(account.jobTitle ?? '');
+      if (titleChanged && leadsToAdmin(typed) && !input.confirmAdmin)
         return refuse(409, 'admin-confirmation');
       record({
         action: 'edit',
@@ -138,9 +143,9 @@ function changeV1(
       return ok({
         operation: 'edit',
         account: put({
-          name: input.name,
+          name,
           jobTitle,
-          department: input.department || null,
+          department: department || null,
           licensed: account.licensed || input.licence !== null,
           titleGroups: groupsOf(jobTitle),
         }),

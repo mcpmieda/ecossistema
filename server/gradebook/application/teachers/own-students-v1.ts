@@ -1,6 +1,7 @@
 import type { PhotoAdminSubjectV1 } from '../../../../shared/student-photos/admin-http-v1';
 import type { GradebookPostgresTransactionalPortV1 } from '../../persistence/postgres/postgres-database-v1';
-import { enterPortalV1, MINE_SQL_V1, type PortalPersonV1 } from './portal-v1';
+import { MINE_SQL_V1 } from './agenda-v1';
+import { enterPortalV1, type PortalPersonV1 } from './portal-v1';
 
 /** Whether every one of these students is, or was in the year, in a class of the teacher, with the
  * portal open to them: whose photos they see. */

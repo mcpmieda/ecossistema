@@ -120,7 +120,7 @@ export type RecoveryStudentV1 = {
 export type ClassRecoveriesV1 = readonly RecoveryStudentV1[];
 
 export type PortalBookingV1 = BookingV1 & { teacher: string; code: string };
-export type ReminderV1 = { text: string; done: boolean };
+type ReminderV1 = { text: string; done: boolean };
 export type PortalLessonV1 = { weekday: number; shift: ShiftV1; lesson: number; id: string };
 export type TeachersPortalV1 = {
   year: number;

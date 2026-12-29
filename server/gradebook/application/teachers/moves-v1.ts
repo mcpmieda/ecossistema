@@ -1,8 +1,8 @@
 import type { ElsewhereV1, MoveV1 } from '../../../../shared/teachers/portal-v1';
 import type { GradebookPostgresTransactionV1 } from '../../persistence/postgres/postgres-database-v1';
 import { SCHOOL_TODAY_SQL_V1 } from '../school-year-v1';
-import { IN_CLASSROOM_SQL_V1, termOfV1, textOrNullV1 } from './agenda-v1';
-import { MINE_SQL_V1, type PortalEntryV1, type PortalYearV1 } from './portal-v1';
+import { IN_CLASSROOM_SQL_V1, MINE_SQL_V1, termOfV1, textOrNullV1 } from './agenda-v1';
+import type { PortalEntryV1, PortalYearV1 } from './portal-v1';
 
 /*
  * The students who changed class with the lessons going (owner decision of 29/12/2026). The teacher
@@ -44,7 +44,7 @@ export async function arrivalsV1(
     ]),
   );
 }
-export type DepartureV1 = { readonly row: Row; readonly move: MoveV1 & { way: 'to' } };
+type DepartureV1 = { readonly row: Row; readonly move: MoveV1 & { way: 'to' } };
 /** Who left each of the teacher's classes for another one and still may have a grade to come. */
 export async function departuresV1(
   tx: TxV1,

@@ -5,6 +5,10 @@ import {
   EntraOperationsAuditError,
 } from '../../scripts/entra/operations-audit';
 
+const CALLBACKS = [
+  'https://admin.escolaieda.com/auth/callback',
+  'https://pro.escolaieda.com/auth/callback',
+];
 const WEB_OBJECT = '11111111-1111-4111-8111-111111111111';
 const GRAPH_OBJECT = '22222222-2222-4222-8222-222222222222';
 const WEB_APP_ID = '78185e20-c824-4acc-9ccd-41b9f7509a6f';
@@ -99,12 +103,7 @@ const audit = (graphRoles: readonly string[], contas?: ContasV1) =>
     fetcher: vi.fn<typeof fetch>(async (input) => {
       const url = String(input);
       for (const [object, appId, displayName, web] of [
-        [
-          WEB_OBJECT,
-          WEB_APP_ID,
-          'Ecossistema Escolar - Web',
-          ['https://admin.escolaieda.com/auth/callback'],
-        ],
+        [WEB_OBJECT, WEB_APP_ID, 'Ecossistema Escolar - Web', CALLBACKS],
         [GRAPH_OBJECT, GRAPH_APP_ID, 'Ecossistema Escolar - Graph Backend', []],
         [CONTAS_OBJECT, CONTAS_APP_ID, 'Ecossistema Escolar - Contas', []],
       ] as const) {
@@ -185,7 +184,7 @@ describe('Entra operations read-only audit', () => {
           appId: WEB_APP_ID,
           displayName: 'Ecossistema Escolar - Web',
           signInAudience: 'AzureADMyOrg',
-          web: { redirectUris: ['https://admin.escolaieda.com/auth/callback'] },
+          web: { redirectUris: CALLBACKS },
           keyCredentials: [
             {
               keyId: '55555555-5555-4555-8555-555555555555',
@@ -320,9 +319,7 @@ describe('Entra operations read-only audit', () => {
     expect(fetcher).toHaveBeenCalledTimes(13);
     expect(result.generatedAt).toBe('2026-09-19T00:00:00.000Z');
     expect(result.applications.web.servicePrincipal?.accountEnabled).toBe(true);
-    expect(result.applications.web.redirectUris.web).toEqual([
-      'https://admin.escolaieda.com/auth/callback',
-    ]);
+    expect(result.applications.web.redirectUris.web).toEqual(CALLBACKS);
     expect(result.applications.web.servicePrincipal?.appRoleAssignments).toHaveLength(1);
     expect(result.operationsIdentity).toMatchObject({
       appId: OPS_APP_ID,
@@ -363,7 +360,7 @@ describe('Entra operations read-only audit', () => {
           appId: WEB_APP_ID,
           displayName: 'Ecossistema Escolar - Web',
           signInAudience: 'AzureADMyOrg',
-          web: { redirectUris: ['https://admin.escolaieda.com/auth/callback'] },
+          web: { redirectUris: CALLBACKS },
           keyCredentials: [
             {
               keyId: '11111111-aaaa-4111-8111-111111111111',
@@ -505,7 +502,7 @@ describe('Entra operations read-only audit', () => {
           appId: WEB_APP_ID,
           displayName: 'Ecossistema Escolar - Web',
           signInAudience: 'AzureADMyOrg',
-          web: { redirectUris: ['https://admin.escolaieda.com/auth/callback'] },
+          web: { redirectUris: CALLBACKS },
           keyCredentials: [{ keyId: crypto.randomUUID(), endDateTime: '2027-12-31T00:00:00Z' }],
         });
       }

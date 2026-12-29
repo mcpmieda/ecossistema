@@ -26,7 +26,7 @@ const writtenOf = (kept: KeptV1): string | null => {
 };
 const placeOf = (part: unknown, student: unknown) => `${String(part)} ${String(student)}`;
 
-export type MarkWriteV1 = { part: number; student: number; before: KeptV1; after: KeptV1 };
+type MarkWriteV1 = { part: number; student: number; before: KeptV1; after: KeptV1 };
 /** What the grades asked for change, each only over the one that was seen, and the ones somebody else
  * changed meanwhile, as they are now. Asked twice, the second time changes nothing. */
 export async function compareMarksV1(

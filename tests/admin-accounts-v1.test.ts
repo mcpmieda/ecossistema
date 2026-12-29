@@ -645,6 +645,15 @@ describe('#1744 Contas: the job title gives and takes access', () => {
     expect((await accounts(edit({ jobTitle: 'diretor' }))).status).toBe(200);
   });
 
+  it('changes only what was changed in the form: the title somebody else gave meanwhile stays', async () => {
+    graph.users.get(TEACHER)!.jobTitle = 'coordenador';
+    const { name: _name, jobTitle: _title, ...form } = edit({ department: 'Anexo' });
+    expect((await accounts(form)).body.account).toMatchObject({
+      ...{ name: 'Bruno Professor', jobTitle: 'coordenador', department: 'Anexo' },
+    });
+    expect(graph.changes().map(({ body }) => body)).toEqual([{ department: 'Anexo' }]);
+  });
+
   it('takes the person out of what the old title gave, after the new title is there', async () => {
     const list = await accounts({ operation: 'list' });
     const other = (list.body.accounts as { id: string }[]).find((item) => item.id === OTHER);
@@ -723,6 +732,46 @@ describe('#1744 Contas: the MFA, deleting and restoring', () => {
       body: { remaining: [{ kind: 'phone', ending: '34' }] },
     });
     expect(history.at(-1)).toMatchObject({ action: 'reset-mfa', outcome: 'partial' });
+  });
+
+  it('tells what stayed when Microsoft fails halfway, and a failure only when nothing changed', async () => {
+    let asked = 0;
+    vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
+      const isPhone = init?.method === 'DELETE' && String(input).includes('/phoneMethods/');
+      asked += Number(isPhone);
+      // The phone waits for the app to go; asked again, it fails.
+      return isPhone && asked === 2
+        ? new Response(null, { status: 403 })
+        : graph.fetcher(input, init);
+    });
+    expect(await accounts({ operation: 'reset-mfa', accountId: TEACHER })).toMatchObject({
+      status: 200,
+      body: { remaining: [{ kind: 'phone', ending: '34' }] },
+    });
+    expect(history.at(-1)).toMatchObject({ action: 'reset-mfa', outcome: 'partial' });
+    graph.fails.set(`DELETE /users/${TEACHER}/authentication/phoneMethods/`, 403);
+    expect((await accounts({ operation: 'reset-mfa', accountId: TEACHER })).status).toBe(503);
+    expect(history.at(-1)).toMatchObject({ action: 'reset-mfa', outcome: 'failed' });
+  });
+
+  it('takes an account as deleted, or restored, when only the answer was lost', async () => {
+    const lost = async (method: string, path: string, body: object) => {
+      vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
+        const answer = await graph.fetcher(input, init);
+        return init?.method === method && String(input).endsWith(path)
+          ? new Response(null, { status: 504 })
+          : answer;
+      });
+      return (await accounts(body)).status;
+    };
+    const remove = { operation: 'delete', accountId: TEACHER, confirmName: 'Bruno Professor' };
+    expect(await lost('DELETE', `/users/${TEACHER}`, remove)).toBe(200);
+    const restore = { operation: 'restore', accountId: TEACHER };
+    expect(await lost('POST', `/${TEACHER}/restore`, restore)).toBe(200);
+    expect(history.map(({ action, outcome }) => [action, outcome])).toEqual([
+      ['delete', 'done'],
+      ['restore', 'done'],
+    ]);
   });
 
   it('deletes only with the name typed, shows the deleted one and brings it back', async () => {

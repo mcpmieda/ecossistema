@@ -125,6 +125,9 @@ it('#1744 Contas: a new title takes the person out of the old group unless it is
   expect(sent('edit')).toMatchObject([
     { jobTitle: 'professor', leaveGroups: ['10000000-0000-4000-8000-000000000001'] },
   ]);
+  // Only what was changed goes.
+  expect(sent('edit')[0]).not.toHaveProperty('name');
+  expect(sent('edit')[0]).not.toHaveProperty('department');
 });
 
 it('#1744 Contas: tells what Microsoft kept of the MFA, and deletes only with the name typed', async () => {

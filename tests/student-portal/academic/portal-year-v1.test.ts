@@ -101,6 +101,19 @@ it('has the total of each trimester from the calculation, with what came from th
   expect(finalAuthority).toEqual({ global: false, subjectIds: [] });
 });
 
+it('shows ten activities, the parallel test and those of the class before, all of them', async () => {
+  await school.exec(`INSERT INTO gradebook.instrumento(oferta_id,trimestre,slot,maximo,descricao)
+      SELECT 2,1,s,1000,'ATIVIDADE '||s FROM generate_series(12,20) s;
+    INSERT INTO gradebook.nota(instrumento_id,aluno_id,valor) SELECT id,${STUDENT},500 FROM gradebook.instrumento
+      WHERE oferta_id=2 AND trimestre=1 AND (slot=3 OR slot>10)`);
+  await recordMarksV1(school, YEAR);
+  expect((await edition()).subject.periods[0]!.partials).toHaveLength(14);
+  await school.exec(`DELETE FROM gradebook.nota n USING gradebook.instrumento i WHERE i.id=n.instrumento_id
+      AND i.oferta_id=2 AND i.trimestre=1 AND i.slot>2;
+    DELETE FROM gradebook.instrumento WHERE oferta_id=2 AND trimestre=1 AND slot>11`);
+  await recordMarksV1(school, YEAR);
+});
+
 it('judges a trimester once it closes, without a new edition', async () => {
   await school.exec(
     `INSERT INTO gradebook.prazo_lancamento VALUES (${YEAR},1,'${schoolDayV1(-1)}')`,

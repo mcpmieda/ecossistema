@@ -23,6 +23,10 @@ export const shiftOfV1 = (turno: unknown): ShiftV1 => (String(turno).startsWith(
 export const termOfV1 = (value: unknown) => Number(value) as TermIdV1;
 /** SQL: a student (`v`) who is in the classroom. */
 export const IN_CLASSROOM_SQL_V1 = '(v.situacao IS NULL OR v.situacao IN (1,2,7))';
+/** SQL: the subjects of an account in the year ($1 year, $2 account). */
+export const MINE_SQL_V1 = `SELECT o.id,o.turma_id,o.disciplina_id FROM gradebook.oferta o
+  JOIN gradebook.professor p ON p.id=o.professor_id JOIN gradebook.professor_smecel s ON s.codigo=p.smecel_codigo
+  WHERE o.ano=$1 AND s.oid=$2::uuid`;
 /** Everybody with a line in the classes, who left them too: what changes in one shows in their pages. */
 export async function everybodyOfV1(tx: TxV1, classIds: readonly number[]): Promise<number[]> {
   const rows = await tx.query<Row>(

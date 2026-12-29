@@ -274,13 +274,15 @@ interface MarksRowV1 extends Record<string, unknown> {
 const TERMS_V1 = [1, 2, 3] as const;
 const STATUS_V1: Readonly<Record<number, string>> = {
   ...STUDENT_STATUS_LABELS_V1,
+  6: 'Foi para outra turma',
   7: 'Estava em outra turma',
 };
 const SLOTS_V1: Readonly<Record<number, string>> = { 1: 'Avaliação', 2: 'Simulado', 3: 'Paralela' };
 const slotNameV1 = (slot: number) => SLOTS_V1[slot] ?? `Atividade ${slot - 10}`;
 
 /** Every mark of a year as it was given, and the totals the teacher's workbook brought: a row per
- * student and subject. Nothing is calculated here. */
+ * student and subject; of the class a student left, only the subjects with a mark. Nothing is
+ * calculated here. */
 const marksV1 = (db: GradebookPostgresReadPortV1, year: number) =>
   db.query<MarksRowV1>(
     `SELECT t.codigo AS class_name,v.numero AS number,COALESCE(p.name,a.nome) AS student,
@@ -297,7 +299,9 @@ const marksV1 = (db: GradebookPostgresReadPortV1, year: number) =>
     JOIN gradebook.disciplina d ON d.id=o.disciplina_id
     JOIN gradebook.professor pr ON pr.id=o.professor_id
     LEFT JOIN gradebook.fechamento f ON f.oferta_id=o.id AND f.aluno_id=a.id
-    WHERE v.ano=$1 AND v.situacao IS DISTINCT FROM 6 ORDER BY t.codigo,v.numero,d.nome`,
+    WHERE v.ano=$1 AND (v.situacao IS DISTINCT FROM 6 OR EXISTS(SELECT 1 FROM gradebook.instrumento i
+      JOIN gradebook.nota n ON n.instrumento_id=i.id AND n.aluno_id=a.id WHERE i.oferta_id=o.id))
+    ORDER BY t.codigo,v.numero,d.nome`,
     [year],
   );
 

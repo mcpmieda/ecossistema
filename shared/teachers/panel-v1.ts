@@ -70,7 +70,7 @@ export type BookingV1 = {
   oid: string;
 };
 export type NoticeV1 = { id: string; text: string; until: string };
-export type AssistantV1 = {
+type AssistantV1 = {
   on: boolean;
   /** What a teacher may ask of it, besides questions about their own classes. */
   grades: boolean;

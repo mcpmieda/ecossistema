@@ -10,7 +10,7 @@ type TxV1 = GradebookPostgresTransactionV1;
 type Row = Record<string, unknown>;
 
 /** Who teaches a subject the Smecel names nobody for: every line of a class needs somebody. */
-export const NOBODY_V1 = 'SEM PROFESSOR';
+const NOBODY_V1 = 'SEM PROFESSOR';
 
 /** The accounts of the group as they are now. Who left it loses the access; an empty answer says
  * nothing, as a group that could not be read. */

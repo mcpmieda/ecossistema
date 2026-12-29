@@ -4,7 +4,8 @@ import { readTermRangesV2 } from '../../../attendance/student-years-v2';
 import type { GradebookPostgresTransactionalPortV1 } from '../../persistence/postgres/postgres-database-v1';
 import { apartV1, readKeptFrequencyV1 } from '../records/student-records-v1';
 import { SCHOOL_TODAY_SQL_V1 } from '../school-year-v1';
-import { enterPortalV1, MINE_SQL_V1, type PortalPersonV1 } from './portal-v1';
+import { MINE_SQL_V1 } from './agenda-v1';
+import { enterPortalV1, type PortalPersonV1 } from './portal-v1';
 
 /**
  * The absences of the month in the subject of each class of the teacher, as the Ficha counts them and

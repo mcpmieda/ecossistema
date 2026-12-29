@@ -31,6 +31,7 @@ import {
   assistantOfV1,
   bookingsV1,
   IN_CLASSROOM_SQL_V1,
+  MINE_SQL_V1,
   noticesV1,
   releasesV1,
   resourcesV1,
@@ -79,11 +80,6 @@ export async function enterPortalV1(tx: TxV1, person: PortalPersonV1): Promise<P
   if (row?.ano == null) throw new TeachersPortalClosedV1();
   return { year: Number(row.ano), oid, name: textOrNullV1(row.nome ?? null) ?? person.name };
 }
-
-/** SQL: the subjects of an account in the year ($1 year, $2 account). */
-export const MINE_SQL_V1 = `SELECT o.id,o.turma_id,o.disciplina_id FROM gradebook.oferta o
-  JOIN gradebook.professor p ON p.id=o.professor_id JOIN gradebook.professor_smecel s ON s.codigo=p.smecel_codigo
-  WHERE o.ano=$1 AND s.oid=$2::uuid`;
 
 export type PortalYearV1 = {
   readonly today: string;

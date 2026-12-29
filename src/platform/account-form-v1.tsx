@@ -144,10 +144,12 @@ export function AccountFormV1({
     if (!valid || saving) return;
     setSaving(true);
     setFailure(null);
-    const person = {
+    const typed = {
       name: name.trim(),
       jobTitle: jobTitle.trim(),
       department: department.trim(),
+    };
+    const person = {
       licence: licence === 'none' ? null : licence,
       ...(givesAdmin ? { confirmAdmin: adminConfirmed } : {}),
     };
@@ -157,9 +159,14 @@ export function AccountFormV1({
             operation: 'edit',
             accountId: account.id,
             ...person,
+            ...(typed.name !== account.name && { name: typed.name }),
+            ...(typed.jobTitle !== (account.jobTitle ?? '') && { jobTitle: typed.jobTitle }),
+            ...(typed.department !== (account.department ?? '') && {
+              department: typed.department,
+            }),
             leaveGroups: effects.leaving.map(({ id }) => id).filter((id) => !staysIn.has(id)),
           })
-        : await requestAccountsV1({ operation: 'create', ...person, email });
+        : await requestAccountsV1({ operation: 'create', ...typed, ...person, email });
       onSaved({
         account: saved.account,
         password: 'password' in saved ? saved.password : null,

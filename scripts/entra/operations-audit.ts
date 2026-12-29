@@ -184,7 +184,11 @@ const EXPECTED_APPLICATIONS = {
     ...ENTRA_TARGETS_V1.web,
     signInAudience: 'AzureADMyOrg',
     redirectUris: {
-      web: ['https://admin.escolaieda.com/auth/callback'],
+      // The Centro, and the Portal do Professor at its own address: the same site.
+      web: [
+        'https://admin.escolaieda.com/auth/callback',
+        'https://pro.escolaieda.com/auth/callback',
+      ],
       spa: [],
       publicClient: [],
     },

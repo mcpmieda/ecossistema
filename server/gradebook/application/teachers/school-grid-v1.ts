@@ -11,7 +11,7 @@ export type ClassGridV1 = {
   /** Null: never read. */
   readonly teachers: readonly { subject: string; sourceId: string; name: string }[] | null;
 };
-export type GridOfferV1 = { readonly subject: string; readonly codes: readonly string[] };
+type GridOfferV1 = { readonly subject: string; readonly codes: readonly string[] };
 
 /** The subjects of the class by their official names, each with who teaches it: nobody or two people
  * are something for the school to correct in the Smecel. */

@@ -252,9 +252,9 @@ export async function editAccountV1(
   context: AccountsContextV1,
   input: {
     accountId: string;
-    name: string;
-    jobTitle: string;
-    department: string;
+    name?: string;
+    jobTitle?: string;
+    department?: string;
     licence: AccountLicenceV1 | null;
     leaveGroups: string[];
     confirmAdmin?: boolean;
@@ -265,19 +265,19 @@ export async function editAccountV1(
   const { account, places } = await targetV1(context, input.accountId);
   if (licence && account.licensed) throw new AccountsRefusalV1('invalid-request', 400);
   const rules = await titleRulesV1(env);
-  const keys = [cargoKeyV1(account.jobTitle ?? ''), cargoKeyV1(input.jobTitle)] as const;
+  const changed: EntraAccountV1 = {
+    ...account,
+    ...(input.name !== undefined && { name: input.name }),
+    ...(input.jobTitle !== undefined && { jobTitle: input.jobTitle || null }),
+    ...(input.department !== undefined && { department: input.department || null }),
+  };
+  const keys = [cargoKeyV1(account.jobTitle ?? ''), cargoKeyV1(changed.jobTitle ?? '')] as const;
   const titleChanged = keys[0] !== keys[1];
   if (titleChanged) confirmAdminV1(context, rules, keys[1], input.confirmAdmin);
   requireLeavableV1(rules, leaveGroups, keys);
   if (leaveGroups.some((id) => sameIdV1(id, env.GROUP_ADMIN_ID)))
     await keepSecretariaV1(context, account.id);
 
-  const changed: EntraAccountV1 = {
-    ...account,
-    name: input.name,
-    jobTitle: input.jobTitle || null,
-    department: input.department || null,
-  };
   const fields = changedFieldsV1(account, changed);
   const titles = [account.jobTitle, changed.jobTitle].map((title) => title ?? 'sem cargo');
   let kept: string[] = [];
@@ -359,10 +359,18 @@ export async function resetMfaV1(
       let left = (await graph.methods(account.id)).filter(({ kind }) =>
         REDONE_METHODS_V1.includes(kind),
       );
+      let isTouched = false;
       for (let round = 0; round < 2; round++) {
         const refused: EntraMethodV1[] = [];
-        for (const method of left)
-          if (!(await graph.removeMethod(account.id, method))) refused.push(method);
+        for (const method of left) {
+          const isGone = await graph.removeMethod(account.id, method).catch((error: unknown) => {
+            // Once something went, what fails is told as what stays: the account did change.
+            if (!isTouched) throw error;
+            return false;
+          });
+          if (isGone) isTouched = true;
+          else refused.push(method);
+        }
         left = refused;
       }
       return left;
@@ -385,7 +393,14 @@ export async function deleteAccountV1(
   if (input.confirmName.trim() !== account.name.trim())
     throw new AccountsRefusalV1('name-mismatch', 400);
   await keepSecretariaV1(context, account.id);
-  await recordedV1(context, { action: 'delete', account }, () => context.graph.remove(account.id));
+  await recordedV1(context, { action: 'delete', account }, async () => {
+    try {
+      await context.graph.remove(account.id);
+    } catch (error) {
+      // A lost answer (timeout, 5xx) may hide a removal Entra did make.
+      if (await context.graph.account(account.id).catch(() => account)) throw error;
+    }
+  });
   return { contractVersion: 1, state: 'ok', operation: 'delete' };
 }
 
@@ -404,7 +419,7 @@ export async function restoreAccountV1(
       const status = statusOfV1(error);
       // Its e-mail went to another account meanwhile.
       if (status === 400 || status === 409) throw new AccountsRefusalV1('email-taken', 409);
-      throw error;
+      if (!(await graph.account(accountId).catch(() => null))) throw error;
     }
   });
   const [restored, places, rules] = await Promise.all([

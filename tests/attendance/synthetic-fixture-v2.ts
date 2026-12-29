@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { YEAR_POINTS_COLUMNS_SQL_V1 } from '../support/school-database-v1';
 
 /** Empty disposable databases only. All people and devices below are synthetic. */
 export function frequencySyntheticSetupSqlV2(): string[] {
@@ -20,6 +21,7 @@ export function frequencySyntheticSetupSqlV2(): string[] {
   return [
     readFileSync('migrations/gradebook-simplified/0001_current_schema.sql', 'utf8'),
     readFileSync('migrations/gradebook-simplified/0037_student_list_until_v1.sql', 'utf8'),
+    YEAR_POINTS_COLUMNS_SQL_V1,
     `CREATE ROLE gradebook_app NOLOGIN NOSUPERUSER NOBYPASSRLS;
    CREATE ROLE anon;CREATE ROLE authenticated;CREATE ROLE student_portal_app;
    CREATE TABLE gradebook.student_identity(id uuid PRIMARY KEY);

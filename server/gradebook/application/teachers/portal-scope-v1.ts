@@ -1,11 +1,7 @@
 import type { MarkConflictV1, PortalRefusalV1 } from '../../../../shared/teachers/portal-v1';
 import type { GradebookPostgresTransactionV1 } from '../../persistence/postgres/postgres-database-v1';
-import {
-  MINE_SQL_V1,
-  type PortalEntryV1,
-  type PortalPersonV1,
-  type PortalYearV1,
-} from './portal-v1';
+import { MINE_SQL_V1 } from './agenda-v1';
+import type { PortalEntryV1, PortalPersonV1, PortalYearV1 } from './portal-v1';
 
 /*
  * What every change of the teachers' portal stands on: the class's subject it is about, one of the
