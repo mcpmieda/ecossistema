@@ -200,26 +200,49 @@
   background: rgb(20 25 84 / 0.78);
 }
 
-/* On the way to a room only the school is in sight; there, the room's own picture takes its place. */
+/* A room's page is over the school during the flight to it or from it: the students and the screen go
+ * with the room, and the words and the panel come and go at the room's end. Its picture only shows
+ * there too, when the school is the same as it is. */
 .sm > :not(canvas) {
   transition: opacity 0.3s;
 }
 .sm[data-flying='true'] > :not(canvas) {
   opacity: 0;
 }
-.sm[data-arrived='true'] > canvas {
-  opacity: 0;
-  transition: opacity 0.7s 0.25s;
+.sm[data-flying='true'] > canvas {
+  transition: none;
 }
-.tr-hero > * {
-  transition: opacity 0.5s;
-}
-.tr[data-arriving='true'] .tr-hero > * {
+.tr:not([data-flight]) .sm[data-flying='true'] > canvas {
   opacity: 0;
 }
-/* The picture does not come closer: the camera already did. */
-.tr[data-flown='true'] .tr-stage {
+/* Nothing on the page of a room that was flown to makes its entrance again. */
+.tr[data-flown='true']
+  :is(.tr-hero .tr-letters, .tr-stage, .tr-school, .tr-screen img, .tr-screen p) {
   animation: none;
+}
+.tr[data-flight] .tr-hero {
+  position: relative;
+  z-index: 6;
+}
+.tr[data-flight] .tr-hero :is(.tr-picture:not(.tr-dark), .tr-school) {
+  opacity: 0;
+  transition: none;
+}
+.tr[data-flight='down'] .tr-hero :is(.tr-picture:not(.tr-dark), .tr-school) {
+  opacity: 1;
+  transition: opacity 0.25s;
+}
+.tr[data-flight='in'] :is(.tr-students, .tr-frame) {
+  animation: tr-appear 0.45s both;
+}
+.tr[data-flight='in'] :is(.tr-hero .tr-letters, .tr-about, .tr-lenses, .tr-side, .tr-foot, .ta) {
+  animation: tr-appear 0.7s 1.15s both;
+}
+.tr[data-flight='out'] :is(.tr-students, .tr-frame) {
+  animation: tr-appear 0.45s 1.5s reverse both;
+}
+.tr[data-flight='out'] :is(.tr-hero .tr-letters, .tr-about, .tr-lenses, .tr-side, .tr-foot, .ta) {
+  animation: tr-appear 0.35s reverse both;
 }
 
 @media (max-width: 759px) {

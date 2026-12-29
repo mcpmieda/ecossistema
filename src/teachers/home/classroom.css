@@ -162,6 +162,10 @@
   background: #fff;
   color: var(--navy);
 }
+/* The school is being brought, and the room waits as it is. */
+.tr .sm-open[data-waiting='true'] svg {
+  animation: tr-appear 0.45s ease-in-out infinite alternate;
+}
 
 /* The room on the wall itself, with the panel at its side. */
 .tr-hero {

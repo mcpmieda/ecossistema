@@ -4,7 +4,7 @@ import { subjectPhoto } from '../subjects';
 import type { Point, View } from './seats';
 
 /** The screen's content is laid out this wide and then fitted to its corners in the picture. */
-const SCREEN_WIDTH = 1000;
+export const SCREEN_WIDTH = 1000;
 
 /** The stage a picture of the room stands on, and how much its screen's content shrinks there. */
 export function useStage(first: number) {
@@ -23,7 +23,7 @@ export function useStage(first: number) {
 }
 
 /** The projection that takes a w by h rectangle to four corners: the photo on the room's screen. */
-function projection(
+export function projection(
   w: number,
   h: number,
   [a, b, c, d]: readonly [Point, Point, Point, Point],

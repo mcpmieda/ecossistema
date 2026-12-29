@@ -121,6 +121,8 @@ export type Landing = {
   /** Where the picture was cut out of the frame. */
   x: number;
   y: number;
+  /** How high over the floor its seats were marked. */
+  heads: number;
 };
 /** How far every one of them was, and how much it saw across at that distance. */
 export const CAMERA = { away: 17.5, across: 24, height: 0.5 };
@@ -136,6 +138,7 @@ export const LANDINGS: Readonly<Record<number, Record<'desk' | 'phone', Landing>
       frame: [2800, 1400],
       x: 736,
       y: 344,
+      heads: 1.05,
     },
     phone: {
       facing: 'left',
@@ -146,6 +149,7 @@ export const LANDINGS: Readonly<Record<number, Record<'desk' | 'phone', Landing>
       frame: [2400, 1200],
       x: 772,
       y: 199,
+      heads: 0.85,
     },
   },
 };

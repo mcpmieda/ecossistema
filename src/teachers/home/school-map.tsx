@@ -5,9 +5,13 @@ import { DeskChoiceV1 } from '../../shared/ui/desk-v1';
 import type { SchoolClass } from '../sample-data';
 import { SUBJECTS } from '../subjects';
 import { LANDINGS, SCHOOL_MODEL, SCHOOL_ROOMS, type Floor } from './school-rooms';
-import { mountSchool, type SchoolScene, type Sign } from './school-scene';
+import type { Plan } from './plans';
+import { projection, SCREEN_WIDTH } from './room';
+import { mountSchool, type Picture, type SchoolScene, type Sign } from './school-scene';
+import type { Point } from './seats';
 import './school-map.css';
 
+export type Flying = { way: 'in' | 'out'; room: number; plan: Plan; phone: boolean };
 type Shift = SchoolClass['shift'];
 const SHIFTS: { id: Shift; label: string }[] = [
   { id: 'matutino', label: 'Manhã' },
@@ -65,6 +69,38 @@ function putSigns(
   }
 }
 
+/** The room's students and the words on its screen, which are the page's own, go with the room from
+ * the moment the flight leaves, each in its place. */
+function goingAlong(box: DOMRect, plan: Plan): Pick<Picture, 'follow'> & { leave: () => void } {
+  const students = [...document.querySelectorAll<HTMLElement>('.tr-students li')];
+  const screen = document.querySelector<HTMLElement>('.tr-screen');
+  const still = screen?.style.transform ?? '';
+  const high = Math.round(SCREEN_WIDTH * plan.screenRatio);
+  const inFrame = ({ x, y }: { x: number; y: number }): Point => [
+    ((x - box.left) / box.width) * SCREEN_WIDTH,
+    ((y - box.top) / box.width) * SCREEN_WIDTH,
+  ];
+  return {
+    follow: (seats, corners) => {
+      students.forEach((student, index) => {
+        const [left, top] = plan.seats[index]!;
+        const { x, y, scale } = seats[index]!;
+        const [dx, dy] = [
+          x - box.left - (left / 100) * box.width,
+          y - box.top - (top / 100) * box.height,
+        ];
+        student.style.transform = `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px) scale(${scale.toFixed(3)})`;
+      });
+      const [a, b, c, d] = corners.map(inFrame);
+      if (screen) screen.style.transform = projection(SCREEN_WIDTH, high, [a!, b!, c!, d!]);
+    },
+    leave: () => {
+      for (const student of students) student.style.transform = '';
+      if (screen) screen.style.transform = still;
+    },
+  };
+}
+
 /** The school without its roofs, to turn with a finger or the mouse: a sign over each room says
  * whose it is, and a touch on the sign or on the room itself goes in. */
 export default function SchoolMap({
@@ -73,8 +109,11 @@ export default function SchoolMap({
   current,
   subjects,
   onClass,
+  plans,
   flying,
+  risesFrom,
   onFly,
+  onTakeOff,
   onLanded,
   onClose,
 }: Readonly<{
@@ -85,12 +124,17 @@ export default function SchoolMap({
   current?: string;
   subjects?: ReactNode;
   onClass: (id: string) => void;
-  /** The room it is flying to, already on the page under it, and how wide its picture is. */
-  flying: { room: number; points: number; phone: boolean } | null;
+  /** The rooms it may fly to, and the one it is flying to or from, already on the page. */
+  plans: readonly Plan[];
+  flying: Flying | null;
+  /** A room with no flight of its own, to rise from. */
+  risesFrom?: number;
   /** Asks for the class's room to be put under it, to land there; false when it has none. */
   onFly: (group: SchoolClass) => boolean;
-  /** `over`: the room is where its picture is. Then, once it has faded, there is nothing to see. */
-  onLanded: (over: boolean) => void;
+  /** The school is where the room's picture was, and leaves. */
+  onTakeOff: () => void;
+  /** The room is where its picture is, with everybody in it, or the whole school is in sight. */
+  onLanded: () => void;
   onClose: () => void;
 }>) {
   const [shift, setShift] = useState<Shift>(open.shift);
@@ -117,13 +161,20 @@ export default function SchoolMap({
   const latest = useRef(pick);
   latest.current = pick;
 
+  const leaving = useRef(false);
+  leaving.current = flying?.way === 'out' && !flying.phone;
+
   useEffect(() => {
-    let gone = false;
-    mountSchool(canvas.current!, SCHOOL_MODEL!, {
+    const gone = new AbortController();
+    mountSchool(canvas.current!, SCHOOL_MODEL!, plans, risesFrom, gone.signal, {
       // On a tall screen the school goes under the page's name.
       taken: () => ({
         over:
-          parseFloat(getComputedStyle(canvas.current!).getPropertyValue('--bars')) +
+          parseFloat(getComputedStyle(canvas.current!).getPropertyValue('--bars')) -
+          // The room's own bar, on a computer, goes when the school is reached.
+          (leaving.current
+            ? (document.querySelector<HTMLElement>('.tp-where')?.offsetHeight ?? 0)
+            : 0) +
           (matchMedia('(max-width: 759px)').matches ? 92 : 0),
         under: foot.current?.offsetHeight ?? 0,
       }),
@@ -136,36 +187,49 @@ export default function SchoolMap({
         }),
     }).then(
       (mounted) => {
-        if (gone) return mounted.dispose();
+        if (gone.signal.aborted) return mounted.dispose();
         scene.current = mounted;
         setState('ready');
       },
-      () => gone || setState('failed'),
+      () => gone.signal.aborted || setState('failed'),
     );
     return () => {
-      gone = true;
+      gone.abort();
       scene.current?.dispose();
       scene.current = null;
     };
   }, []);
-  const landed = useRef(onLanded);
-  landed.current = onLanded;
-  const [arrived, setArrived] = useState(false);
+  const told = useRef({ onTakeOff, onLanded });
+  told.current = { onTakeOff, onLanded };
   useEffect(() => {
-    if (!flying) return;
-    const { room, points, phone } = flying;
+    if (!flying || state === 'coming') return;
+    const { way, room, plan, phone } = flying;
     // The page under it takes a moment to be measured: its bar grows with the classes.
-    const wait = window.setTimeout(() => {
-      const picture = document.querySelector('.tr-picture');
-      if (!picture) return landed.current(false);
-      const box = picture.getBoundingClientRect();
-      scene.current!.land(room, LANDINGS[room]![phone ? 'phone' : 'desk'], box, points, () => {
-        setArrived(true);
-        landed.current(true);
-      });
-    }, 90);
+    const wait = window.setTimeout(
+      () => {
+        const picture = document.querySelector('.tr-picture');
+        if (!picture || !scene.current) return told.current.onLanded();
+        const box = picture.getBoundingClientRect();
+        const { follow, leave } = goingAlong(box, plan);
+        void scene.current.fly(
+          way,
+          room,
+          LANDINGS[room]![phone ? 'phone' : 'desk'],
+          { box, plan, follow },
+          {
+            begun: () => told.current.onTakeOff(),
+            done: () => {
+              // Gone up, they go with their page, where they are.
+              if (way === 'in') leave();
+              told.current.onLanded();
+            },
+          },
+        );
+      },
+      way === 'in' ? 90 : 0,
+    );
     return () => clearTimeout(wait);
-  }, [flying]);
+  }, [flying, state]);
   const rooms = [...here.keys()].join();
   const openRoom = open.shift === shift ? open.room : undefined;
   useEffect(() => {
@@ -180,11 +244,7 @@ export default function SchoolMap({
       aria-label="Turmas na escola"
       data-state={state}
       data-flying={flying !== null}
-      data-arrived={arrived}
       inert={flying !== null}
-      onTransitionEnd={(event) => {
-        if (arrived && event.target === canvas.current) onLanded(false);
-      }}
     >
       <canvas
         ref={canvas}

@@ -69,7 +69,8 @@ import { Classroom } from './classroom';
 import { Finder } from './finder';
 import { ClassPanel, StudentPanel, type SetMark } from './panels';
 import { planOf, ROOM_VIEW } from './plans';
-import { SCHOOL_MODEL } from './school-rooms';
+import type { Flying } from './school-map';
+import { LANDINGS, SCHOOL_MODEL } from './school-rooms';
 import { useSeating } from './seating';
 import { SeatingMap } from './seating-map';
 import { Sheet } from './sheet';
@@ -130,6 +131,9 @@ const SUBJECT_OPTIONS = SUBJECT_IDS.map((id) => ({
 }));
 
 const PHONE = matchMedia('(max-width: 759px)');
+/** The pictures of the rooms the camera can fly to. */
+const landingPlans = (phone: boolean) =>
+  Object.keys(LANDINGS).flatMap((room) => planOf(Number(room), phone ? 'phone' : 'door') ?? []);
 const usePhone = () =>
   useSyncExternalStore(
     (changed) => {
@@ -552,11 +556,12 @@ export function HomePortal({ now }: Readonly<{ now: number }>) {
   const [oneByOne, setOneByOne] = useState(false);
   /** The page the school was opened from: the class chosen there opens on it. */
   const cameFrom = useRef<Tab>('sala');
-  /** The camera is on its way over the school to this room, whose page is ready under it. */
-  const [flying, setFlying] = useState<{ room: number; points: number; phone: boolean } | null>(
-    null,
-  );
-  const [arriving, setArriving] = useState(false);
+  /** The camera is on its way over the school to this room or from it, with the room's page over it. */
+  const [flying, setFlying] = useState<Flying | null>(null);
+  /** Where in the flight it is: the page and the school change places at each end. */
+  const [flight, setFlight] = useState<'in' | 'down' | 'out' | null>(null);
+  /** The room the school rises from, when that room has no flight of its own. */
+  const [risesFrom, setRisesFrom] = useState<number>();
   /** The class whose room it flew to: its picture does not come closer again. */
   const [flownTo, setFlownTo] = useState('');
   const bars = useRef<HTMLElement>(null);
@@ -564,6 +569,10 @@ export function HomePortal({ now }: Readonly<{ now: number }>) {
     const change = () => {
       const next = tabNow();
       setTab(next);
+      if (next !== 'sala') {
+        setFlying(null);
+        setFlight(null);
+      }
       setStudentId(null);
       setOneByOne(false);
       scrollTo(0, 0);
@@ -703,8 +712,26 @@ export function HomePortal({ now }: Readonly<{ now: number }>) {
     <Finder grades={grades} onClass={(id) => openClassroom(id)} onStudent={openStudent} />
   );
 
+  /** The room's own picture, when the camera can fly to it with this class in it. */
+  const landingOf = ({ room, students: { length } }: SchoolClass) => {
+    // The preview's other ways of seeing a room have their own cameras.
+    if (!phone && ROOM_VIEW !== 'door') return null;
+    const plan = planOf(room, phone ? 'phone' : 'door');
+    return room && LANDINGS[room] && plan && length <= plan.seats.length
+      ? { room, plan, phone }
+      : null;
+  };
   const openSchool = () => {
+    if (flying) return;
     cameFrom.current = tab === 'hoje' ? 'sala' : tab;
+    const from = tab === 'sala' && !held ? landingOf(group) : null;
+    if (from) {
+      pickLens('todos');
+      setFlownTo(classId);
+      setFlying({ way: 'out', ...from });
+      return;
+    }
+    setRisesFrom(tab === 'sala' ? group.room : undefined);
     go('escola');
   };
   const schoolButton = SCHOOL_MODEL ? (
@@ -713,6 +740,7 @@ export function HomePortal({ now }: Readonly<{ now: number }>) {
       className="sm-open"
       isIconOnly={!everyClass}
       aria-label="Ver as turmas na escola"
+      data-waiting={flying?.way === 'out' && !flight}
       onPress={openSchool}
     >
       <School size={16} aria-hidden="true" />
@@ -807,23 +835,28 @@ export function HomePortal({ now }: Readonly<{ now: number }>) {
             pickClass(id);
             go(cameFrom.current);
           }}
+          plans={landingPlans(phone)}
           flying={flying}
-          onFly={({ id, room, students: { length } }) => {
-            const plan = planOf(room, phone ? 'phone' : 'door');
-            // The preview's other ways of seeing a room have their own cameras.
-            if (!phone && ROOM_VIEW !== 'door') return false;
-            if (!plan || length > plan.seats.length || cameFrom.current !== 'sala') return false;
-            pickClass(id);
+          risesFrom={risesFrom}
+          onFly={(to) => {
+            const landing = cameFrom.current === 'sala' ? landingOf(to) : null;
+            if (!landing) return false;
+            pickClass(to.id);
             setLens('todos');
-            setArriving(true);
-            setFlownTo(id);
-            setFlying({ room: room!, points: plan.width, phone });
+            setFlownTo(to.id);
+            setFlying({ way: 'in', ...landing });
+            setFlight('in');
             go('sala');
             return true;
           }}
-          onLanded={(over) => {
-            setArriving(false);
-            if (!over) setFlying(null);
+          onTakeOff={() => setFlight('out')}
+          onLanded={() => {
+            if (flying?.way === 'out') return go('escola');
+            setFlight('down');
+            setTimeout(() => {
+              setFlying(null);
+              setFlight(null);
+            }, 300);
           }}
           onClose={() => (history.length > 1 ? history.back() : go('sala'))}
         />
@@ -833,7 +866,7 @@ export function HomePortal({ now }: Readonly<{ now: number }>) {
     <div
       className="tp-app tr"
       data-page={tab}
-      data-arriving={arriving}
+      data-flight={flight ?? undefined}
       data-flown={flownTo === classId}
       data-typing={typing}
       style={toneOf(group.subject)}
@@ -889,7 +922,7 @@ export function HomePortal({ now }: Readonly<{ now: number }>) {
         {page}
         {school}
       </main>
-      {typing || tab === 'escola' || flying ? null : (
+      {typing || tab === 'escola' ? null : (
         <AssistantBar assistant={assistant} grades={grades} page={tab} examples={examples} />
       )}
       {phone && !typing ? (
