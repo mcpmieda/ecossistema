@@ -25,6 +25,7 @@ Aqui fica só o que vale para tudo. Antes de mexer numa área, leia também o gu
 | Migrations | [`migrations/README.md`](migrations/README.md) e o README do módulo |
 | Contas do Microsoft 365 (Configurações › Contas) e app Contas do Entra | [`docs/infra/CONTAS.md`](docs/infra/CONTAS.md) |
 | Cópia de segurança | [`docs/infra/BACKUP.md`](docs/infra/BACKUP.md) |
+| Limites e custos da Cloudflare e do Supabase | [`docs/infra/LIMITES.md`](docs/infra/LIMITES.md) |
 | Diagnóstico da Cloudflare, somente leitura (`/cloudflare`, `/cloudflare portal`) | [`docs/infra/CLOUDFLARE_OPERATOR.md`](docs/infra/CLOUDFLARE_OPERATOR.md) |
 
 As decisões do responsável estão em [`docs/gradebook/DECISIONS.md`](docs/gradebook/DECISIONS.md), a autoridade do projeto: a decisão vale até outra a substituir expressamente. Histórico no Git, em issues e em PRs não é autorização atual.

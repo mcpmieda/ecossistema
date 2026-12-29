@@ -164,7 +164,7 @@ it('prunes unreachable publication editions even when an earlier cleanup fails',
   ).toBe(true);
 });
 
-it('prunes publication editions only at midnight in Brasília', async () => {
+it('prunes publication editions once an hour, on the hour', async () => {
   const unsafe = vi.fn(async (_query: string) => []);
   const sql = {
     unsafe,
@@ -175,19 +175,21 @@ it('prunes publication editions only at midnight in Brasília', async () => {
     unsafe.mock.calls.filter(
       ([query]) => query === 'SELECT student_portal.prune_publication_source_v1()',
     ).length;
-  for (const instant of ['2026-10-01T12:00:00Z', '2026-10-02T00:00:00Z', '2026-10-02T03:01:00Z']) {
+  for (const instant of ['2026-10-01T12:10:00Z', '2026-10-02T00:50:00Z', '2026-10-02T03:01:00Z']) {
     vi.setSystemTime(new Date(instant));
     await portalScheduledV1(env);
   }
   expect(pruned()).toBe(0);
-  vi.setSystemTime(new Date('2026-10-02T03:00:00Z'));
-  await portalScheduledV1(env);
-  expect(pruned()).toBe(1);
+  for (const instant of ['2026-10-01T12:00:00Z', '2026-10-02T03:00:00Z']) {
+    vi.setSystemTime(new Date(instant));
+    await portalScheduledV1(env);
+  }
+  expect(pruned()).toBe(2);
 });
 
 // 11/12/2026: one statement for the whole backlog never fitted the 5 s limit and no pruning
 // completed for weeks; it now comes in batches (student-portal 0049) that the run repeats.
-it('repeats the pruning while editions are removed and stops at the limit of one night', async () => {
+it('repeats the pruning while editions are removed and stops at the limit of one run', async () => {
   vi.setSystemTime(new Date('2026-10-02T03:00:00Z'));
   const removed = [500, 500, 137, 0];
   const unsafe = vi.fn(async (query: string) =>
@@ -206,13 +208,13 @@ it('repeats the pruning while editions are removed and stops at the limit of one
     ).length;
   await portalScheduledV1(env);
   expect(pruned()).toBe(4);
-  // A backlog larger than one night: the rest waits for the next midnight.
+  // A backlog larger than one run: the rest waits for the next hour.
   unsafe.mockClear();
   await portalScheduledV1(env);
   expect(pruned()).toBe(PORTAL_PRUNE_MAX_BATCHES_V1);
 });
 
-it('keeps the midnight pruning when the cleanups carry the run past 00:01', async () => {
+it('keeps the pruning of the hour when the cleanups carry the run past its minute', async () => {
   vi.setSystemTime(new Date('2026-10-02T03:00:57Z'));
   const unsafe = vi.fn(async (_query: string) => {
     vi.setSystemTime(Date.now() + 2_000);
