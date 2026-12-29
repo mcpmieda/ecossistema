@@ -118,7 +118,7 @@ function goingAlong(
   };
 }
 
-/** The school without its roofs, to turn with a finger or the mouse: a sign over each room says
+/** The school with its classrooms open, to turn with a finger or the mouse: a sign over each room says
  * whose it is, and a touch on the sign or on the room itself goes in. */
 export default function SchoolMap({
   classes,

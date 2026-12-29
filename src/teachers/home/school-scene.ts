@@ -2,7 +2,6 @@ import {
   Box3,
   BufferGeometry,
   CanvasTexture,
-  CatmullRomCurve3,
   DepthTexture,
   Color,
   DirectionalLight,
@@ -18,14 +17,12 @@ import {
   PCFShadowMap,
   PerspectiveCamera,
   Raycaster,
-  RepeatWrapping,
   Scene,
   ShaderMaterial,
   Shape,
   ShapeGeometry,
   Spherical,
   TextureLoader,
-  SRGBColorSpace,
   Vector2,
   Vector3,
   Vector4,
@@ -84,10 +81,10 @@ const FRAMES: Record<Floor, readonly Ground[]> = {
   cima: [
     [-34, -9],
     [-24, -30.5],
-    [15.6, -18],
-    [14.5, -8],
-    [2, -5],
-    [-27, -3],
+    [17.6, -18],
+    [14, -1],
+    [-3, 2],
+    [-32, 5],
   ],
   baixo: [
     [-34, -9],
@@ -97,89 +94,11 @@ const FRAMES: Record<Floor, readonly Ground[]> = {
     [-25, -8.5],
   ],
 };
-/** The earth the school stands on: the hill of the patio and, at its back, the low yard of the two
- * rooms below. */
-const HILL: readonly Ground[] = [
-  [-16.3, -29.4],
-  [-6, -27.2],
-  [6, -23.6],
-  [16.4, -19.6],
-  [17.4, -13],
-  [13.6, -7],
-  [2, -3.4],
-  [-12, -1.2],
-  [-26, -1.2],
-  [-32.6, -3.4],
-  [-30.4, -7.2],
-  [-26.4, -8.3],
-  [-24.4, -14],
-  [-22.6, -19.3],
-  [-19.1, -20.4],
-  [-17.4, -25],
-];
-const YARD: readonly Ground[] = [
-  [-13, -30],
-  [-19, -32.6],
-  [-26, -31.6],
-  [-31, -26],
-  [-34.6, -20],
-  [-37, -11],
-  [-35, -5],
-  [-28, -3.6],
-  [-14, -12],
-];
 const OPEN = new Color('#ff5a62');
 const PLAIN = new Color('#5b78ff');
 
 const shapeOf = (points: readonly Ground[]) =>
   new Shape(points.map(([x, z]) => new Vector2(x, -z)));
-/** Small stains, so that grass and earth are not one flat colour. */
-function stains(grass: string, dark: string) {
-  const size = 256;
-  const canvas = document.createElement('canvas');
-  canvas.width = size;
-  canvas.height = size;
-  const pen = canvas.getContext('2d')!;
-  pen.fillStyle = grass;
-  pen.fillRect(0, 0, size, size);
-  pen.fillStyle = dark;
-  for (let spot = 0; spot < 2600; spot += 1) {
-    pen.globalAlpha = 0.04 + Math.random() * 0.13;
-    const wide = 1 + Math.random() * 5;
-    pen.fillRect(Math.random() * size, Math.random() * size, wide, 1 + Math.random() * 3);
-  }
-  const texture = new CanvasTexture(canvas);
-  texture.colorSpace = SRGBColorSpace;
-  texture.wrapS = RepeatWrapping;
-  texture.wrapT = RepeatWrapping;
-  texture.repeat.set(0.11, 0.11);
-  return texture;
-}
-/** A slab of earth with grass on it, from one height to another. */
-function slab(points: readonly Ground[], top: number, bottom: number) {
-  const round = new CatmullRomCurve3(
-    points.map(([x, z]) => new Vector3(x, 0, z)),
-    true,
-  );
-  const outline = round.getPoints(90).map(({ x, z }): Ground => [x, z]);
-  const geometry = new ExtrudeGeometry(shapeOf(outline), {
-    depth: top - bottom,
-    bevelEnabled: true,
-    bevelSize: 0.45,
-    bevelThickness: 0.35,
-    bevelSegments: 4,
-  });
-  geometry.rotateX(-Math.PI / 2);
-  geometry.translate(0, bottom, 0);
-  const earth = [stains('#8a9560', '#4f5f33'), stains('#8f6c4a', '#5b4029')].map(
-    (map) => new MeshLambertMaterial({ map }),
-  );
-  earth.forEach(dresses);
-  const mesh = new Mesh(geometry, earth);
-  mesh.receiveShadow = true;
-  mesh.castShadow = true;
-  return mesh;
-}
 const ease = (t: number) => 1 - (1 - t) ** 3;
 /** Slow at both ends: a flight takes off and lands. */
 const glide = (t: number) => t * t * t * (t * (6 * t - 15) + 10);
@@ -310,7 +229,11 @@ function dresses(material: Material) {
       .replace(
         '#include <project_vertex>',
         `#include <project_vertex>
-        vec4 place = modelMatrix * vec4(transformed, 1.0);
+        vec4 place = vec4(transformed, 1.0);
+        #ifdef USE_INSTANCING
+          place = instanceMatrix * place;
+        #endif
+        place = modelMatrix * place;
         vPlace = place.xyz;
         vThrown = projectorView * projectorMeasured * place;`,
       );
@@ -354,7 +277,11 @@ export async function mountSchool(
     onSigns: (signs: ReadonlyMap<number, Sign>) => void;
   },
 ): Promise<SchoolScene> {
-  const model = (await new GLTFLoader().loadAsync(url)).scene;
+  const packed = await fetch(url, { signal: gone });
+  if (!packed.ok || !packed.body) throw new Error('The school did not come');
+  const open = packed.body.pipeThrough(new DecompressionStream('gzip'));
+  const model = (await new GLTFLoader().parseAsync(await new Response(open).arrayBuffer(), ''))
+    .scene;
   // One canvas has one renderer: a second one, even idle, would leave the first drawing wrong.
   gone.throwIfAborted();
   const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true });
@@ -366,28 +293,28 @@ export async function mountSchool(
   const scene = new Scene();
   const camera = new PerspectiveCamera(30, 1, 1, 400);
 
-  // The light of the morning, low enough for the walls to draw their shadows on the floors.
+  // The light of the morning, on the side of the street as in the school's own photo.
   scene.add(new HemisphereLight('#e6efff', '#b9a184', 2.5));
   const sun = new DirectionalLight('#fff0d2', 3.2);
-  sun.position.set(-30, 34, -40);
-  sun.target.position.set(-10, -3, -17);
+  sun.position.set(-26, 36, 24);
+  sun.target.position.set(-11, -3, -13);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
   sun.shadow.normalBias = 0.06;
   sun.shadow.radius = 3;
   Object.assign(sun.shadow.camera, {
-    left: -32,
-    right: 32,
-    top: 26,
-    bottom: -26,
+    left: -38,
+    right: 38,
+    top: 32,
+    bottom: -32,
     near: 5,
-    far: 90,
+    far: 100,
   });
   scene.add(sun, sun.target);
   /** The school and its ground, which get wider together on the way to a room. */
   const whole = new Group();
   whole.matrixAutoUpdate = false;
-  whole.add(slab(YARD, -5.8, -8.4), slab(HILL, -3.1, -8.4), model);
+  whole.add(model);
   scene.add(whole);
   const carpet = new Mesh(
     new BufferGeometry(),

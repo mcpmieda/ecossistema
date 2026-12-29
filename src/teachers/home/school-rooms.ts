@@ -14,8 +14,10 @@ type Room = {
   outside?: Ground;
 };
 
-/** The model of the open school. */
-export { default as SCHOOL_MODEL } from './assets/escola-aberta.glb?url';
+/** The school with its classrooms open and the other buildings under their roofs: a glb, gzipped to a
+ * third of its size, because the site only compresses text on its way. Not called .gz, which some
+ * servers would open by themselves. */
+export { default as SCHOOL_MODEL } from './assets/escola.bin?url';
 
 /** The school's eight rooms, from the measures the model was made with. */
 export const SCHOOL_ROOMS: Readonly<Record<number, Room>> = {
