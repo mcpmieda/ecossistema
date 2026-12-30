@@ -10,6 +10,7 @@ import {
   readBoundedJson,
 } from '../../http/security';
 import { teachersGroupV1 } from '../../platform/groups/teachers-group-v1';
+import { askedOfSchemaV1, readAskedV1 } from '../application/teachers/asked-v1';
 import { readMarkHistoryV1 } from '../application/teachers/mark-history-v1';
 import { readSecondAssessmentV1 } from '../application/teachers/second-assessment-v1';
 import {
@@ -37,8 +38,8 @@ const answer = (value: unknown, status = 200) =>
 const panelAnswer = (env: RuntimeEnv, panel: TeachersPanelV1) =>
   answer({ ...panel, assistant: { ...panel.assistant, ready: Boolean(env.ANTHROPIC_API_KEY) } });
 
-/** What is read of a year: the history of a subject in a class, the second assessment of a trimester or,
- * when neither is asked for, the panel itself. */
+/** What is read of a year: the history of a subject in a class, the second assessment of a trimester, what
+ * a teacher asked of the robot or, when none is asked for, the panel itself. */
 async function readOfV1(
   env: RuntimeEnv,
   database: ReturnType<typeof requireTransactionDatabaseV1>,
@@ -55,6 +56,12 @@ async function readOfV1(
     const term = secondAssessmentSchemaV1.safeParse(asked.get('segunda'));
     if (!term.success) return answer({ state: 'invalid-request' }, 400);
     return answer(await database.transaction((tx) => readSecondAssessmentV1(tx, year, term.data)));
+  }
+  if (asked.has('pedidos')) {
+    const [oid, before, by] = ['pedidos', 'antes', 'quem'].map((name) => asked.get(name));
+    const of = askedOfSchemaV1.safeParse({ oid, before, by });
+    if (!of.success) return answer({ state: 'invalid-request' }, 400);
+    return answer(await database.transaction((tx) => readAskedV1(tx, of.data)));
   }
   return panelAnswer(env, await openTeachersPanelV1(database, year, await teachersGroupV1(env)));
 }

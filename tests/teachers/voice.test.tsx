@@ -63,7 +63,7 @@ const unheard = vi.fn<(why: Unheard) => void>();
 function Box({ dictation }: Readonly<{ dictation: ReturnType<typeof browserDictation> }>) {
   const voice = useVoice(dictation, {
     write: (text) => heard.push(text),
-    send: (text, others) => sent(text, ...others),
+    send: (text, { others }) => sent(text, ...others),
     unheard,
   });
   const { asking, listening, open, ending, silent } = voice;

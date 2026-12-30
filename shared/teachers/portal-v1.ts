@@ -152,7 +152,8 @@ export type TeachersPortalV1 = {
   notices: readonly NoticeV1[];
   /** The teacher's own notes. */
   reminders: readonly ReminderV1[];
-  assistant: { on: boolean; grades: boolean; bookings: boolean; voice: boolean };
+  /** It `keeps` what is asked of it, to be trained with. */
+  assistant: { on: boolean; grades: boolean; bookings: boolean; voice: boolean; keeps: boolean };
   /** What this person may still ask of Claude; nothing while the assistant is off. */
   asks?: AsksLeftV1;
 };

@@ -79,6 +79,8 @@ type AssistantV1 = {
   grades: boolean;
   bookings: boolean;
   voice: boolean;
+  /** What is asked of it is kept for a while, to be trained with. */
+  keeps: boolean;
   model: AssistantModelV1;
   /** What the school teaches it, a rule in each line. */
   lessons: string;
@@ -86,7 +88,9 @@ type AssistantV1 = {
   monthLimit: number;
   /** In US$, this month. */
   spent: number;
-  used: readonly { oid: string; requests: number }[];
+  /** By each person: how many requests the page understood by itself, how many went to Claude and how many
+   * neither did. */
+  used: readonly { oid: string; free: number; claude: number; nobody: number; spent: number }[];
 };
 export type TeachersPanelV1 = {
   year: number;

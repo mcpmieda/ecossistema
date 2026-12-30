@@ -115,10 +115,12 @@ export const GRADEBOOK_RECONCILIATION_SCHEMA_PLAN_V1 = [
   'gradebook-simplified/0040_assistant_use_v1.sql',
   'gradebook-simplified/0041_assistant_model_v1.sql',
   'gradebook-simplified/0042_assistant_lessons_v1.sql',
+  'gradebook-simplified/0043_assistant_asked_v1.sql',
 ] as const;
 
-/** The teachers' portal and its panel in the Centro (0038 to 0040). */
+/** The teachers' portal and its panel in the Centro (0038 to 0043). */
 const GRADEBOOK_TEACHERS_TABLES_V1 = [
+  'assistente_pedido',
   'assistente_uso',
   'atividade_padrao',
   'aviso_professor',
@@ -148,9 +150,11 @@ export const GRADEBOOK_RECONCILIATION_TABLES_V1 = [
   'student_source_link_v1',
 ] as const;
 
-/** Every sequence after the candidate package, with the history of the grades and the classes (0039). */
+/** Every sequence after the candidate package, with the history of the grades and the classes (0039) and what
+ * was asked of the robot (0043). */
 export const GRADEBOOK_CANDIDATE_SEQUENCE_NAMES_V1 = [
   ...GRADEBOOK_CURRENT_SEQUENCE_NAMES_V1,
+  'assistente_pedido_id_seq',
   'nota_mudanca_id_seq',
   'turma_mudanca_id_seq',
 ];

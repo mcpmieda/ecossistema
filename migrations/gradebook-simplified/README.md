@@ -163,3 +163,7 @@ A #662 restaurou o artefato lógico V2 em PostgreSQL local descartável: 28 rela
 ## 0042 — O que a escola ensina ao robô (30/12/2026)
 
 `0042_assistant_lessons_v1.sql` (BN-DEC-163) acrescenta `gradebook.painel_professores.assistente_ensino`, o texto que o responsável escreve no Painel para ensinar o robô (até 3.000 letras). Aditiva. **Aplicar antes** do deploy, depois da `0041`: o Painel e o robô leem a coluna. **Aplicada em produção em 30/12/2026** (`20261230103011`), antes do deploy.
+
+## 0043 — Os pedidos ao robô, por professor (30/12/2026)
+
+`0043_assistant_asked_v1.sql` (BN-DEC-167) cria `gradebook.assistente_pedido`: o que foi pedido, o que o robô respondeu, quem entendeu, quanto custou e quanto demorou, por 90 dias. Acrescenta `painel_professores.assistente_registro`, que liga e desliga (nasce ligado). Aditiva. **Aplicar antes** do deploy, depois da `0042`: o Painel e o portal leem a tabela e a coluna. **Aplicada em produção em 30/12/2026** (`20261230125815` e, para a permissão da sequência, `20261230132352`), antes do deploy.
