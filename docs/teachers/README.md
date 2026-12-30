@@ -2,7 +2,7 @@
 
 Antes de alterar algo aqui, leia o [`AGENTS.md`](../../AGENTS.md): regras de código, testes no final e sugestões. Nas telas, também o [`INTERFACES.md`](../INTERFACES.md); no cálculo e nas notas, o [`README` do Banco](../gradebook/README.md).
 
-De 2027 em diante a nota é lançada pelo professor, num site só dele, direto nas tabelas que o Centro e o Portal do Aluno já leem (BN-DEC-150 a 161). 2026 e os anos anteriores continuam com as planilhas, e o professor os vê só para consulta.
+De 2027 em diante a nota é lançada pelo professor, num site só dele, direto nas tabelas que o Centro e o Portal do Aluno já leem (BN-DEC-150 a 162). 2026 e os anos anteriores continuam com as planilhas, e o professor os vê só para consulta.
 
 | O quê | Onde | Quem entra |
 |---|---|---|
@@ -64,7 +64,29 @@ Desenho aprovado pelo responsável em 29/12/2026: parede azul com branco e verme
 - **Nitidez do 3D:** no computador a escola parada tem o dobro dos pontos da tela, sem a suavização da placa, que ali custava metade do tempo. No celular é o contrário: a placa suaviza as bordas quase de graça, e a escola tem os pontos da tela.
 - **A tabela de notas desliza em uma peça só** (`.ts-slides`), com os títulos dentro; quem os mantém no topo da página é o próprio navegador (`view-timeline`). Um script que faça uma parte seguir a outra chega atrasado no celular, e a tabela treme. Navegador sem esse recurso mostra os títulos no começo da tabela.
 - **Imagens das salas e da escola:** sem pessoas, placas de carro, marcas ou trabalho de aluno.
-- **Robô:** entende sozinho os pedidos simples, no próprio navegador, e só propõe; quem grava é o professor. O que não entende vai ao Claude, quando há chave (abaixo). O microfone usa o reconhecimento de voz do navegador; o primeiro toque só pede a permissão, e a gravação começa no seguinte. Segurar grava, soltar envia, arrastar para a esquerda cancela e para cima trava, por até um minuto. O que já foi dito não se perde: se a internet cair ou o portal sair da tela, fica na caixa, para conferir e enviar. Quem clica em "Bloquear" precisa liberar no próprio navegador: nenhum site pode perguntar de novo.
+- **Robô:** entende sozinho os pedidos simples, no próprio navegador, e só propõe; quem grava é o professor. O que não entende vai ao Claude, quando há chave (abaixo). O microfone usa o reconhecimento de voz do navegador (abaixo).
+
+## O botão de gravar (BN-DEC-162)
+
+Como o do WhatsApp: segurar grava, soltar envia, arrastar para a esquerda cancela e para cima trava, por até dois minutos. Quem ouve é o reconhecimento de voz do navegador, e não a escola (`dictation.ts`); o botão é o `voice.tsx`.
+
+**O botão cresce no toque e só fica vermelho quando o microfone está mesmo ouvindo** (`audiostart`). O aviso anterior do navegador (`start`) sai antes de o microfone abrir, e o que se dizia nesse meio segundo se perdia. O celular vibra, e a tela diz "Pode falar".
+
+| Situação | O que acontece |
+|---|---|
+| Toque rápido | ensina a segurar |
+| Solta no meio da última palavra | ouve mais 0,3 s antes de parar |
+| Pausa longa, no Android | o navegador para sozinho; o botão fica branco até ele voltar a ouvir |
+| Arrasta para a esquerda até o fim | cancela na hora, sem esperar o navegador |
+| Arrasta para a esquerda, até a metade, e solta | não envia: o que foi dito fica na caixa |
+| O celular tira o dedo (aviso, gesto) | trava, em vez de enviar; no caminho de cancelar, fica na caixa |
+| Outro dedo na tela | não faz nada |
+| Portal fora da tela, internet caída, dois minutos | nada se perde; fora da tela e sem internet, fica na caixa para conferir |
+| Quatro segundos sem som | "Não estou ouvindo" |
+| Travada | a tela do celular não apaga |
+| Primeira vez | o toque só pede a permissão, e a gravação começa no seguinte |
+| O navegador demora a começar e não perguntou nada (iPhone) | começa travada, porque não se sabe se o dedo ainda está lá |
+| "Bloquear" no aviso do navegador | só o professor libera, no próprio navegador: nenhum site pode perguntar de novo |
 
 ## O robô com o Claude (BN-DEC-159 e 161)
 
@@ -101,6 +123,6 @@ Para desligar: "Assistente ligado", no Painel, na hora; ou apague a chave na Cla
 
 **No celular de verdade,** para provar o teclado e o Voltar antes das aulas, com a escola inventada: `npm run dev:admin-preview -- --host`, e no celular, na mesma rede, o endereço "Network" que aparece, com `/professores-preview.html`. O microfone não funciona assim, porque o navegador só o libera em `https`. Quem estiver na rede também abre: use só durante o teste.
 
-**Gesto de dedo** (segurar, arrastar, deslizar) se confere no aparelho ou com o toque do próprio navegador (`Input.dispatchTouchEvent`, com o Edge sem janela): o evento que um script dispara não passa pela rolagem da página. Em 30/12/2026 ela tomava o dedo do microfone, e a trava, que passava nos testes, nunca ligou no celular. O que se arrasta tem `touch-action: none` na regra dele.
+**Gesto de dedo** (segurar, arrastar, deslizar) se confere no aparelho ou com o toque do próprio navegador (`Input.dispatchTouchEvent`, com o Edge sem janela): o evento que um script dispara não passa pela rolagem da página. Em 30/12/2026 ela tomava o dedo do microfone, e a trava, que passava nos testes, nunca ligou no celular. O que se arrasta tem `touch-action: none` na regra dele. Desenho que passa do próprio botão, como o robô, tem `pointer-events: none`, e só o corpo dele recebe o toque.
 
 **A escola inventada é mais fácil que a de verdade:** 22 alunos por turma e avaliações de nome curto. Em 29/12/2026, com os dados reais de 2026 no site, apareceram em uma hora defeitos que ela escondia. Antes de dar uma tela por pronta, veja também com: avaliação de nome comprido e em maiúsculas, sete por trimestre; turma de 33 alunos numa sala desenhada para 24; três alunos com o mesmo primeiro nome; prova paralela "Não fez" para a turma inteira; semana sem aula; e a barra de rolagem do Windows, que o navegador sem janela não mostra.

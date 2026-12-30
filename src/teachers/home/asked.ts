@@ -129,9 +129,8 @@ export function numbersFor({ classes, who }: ActionV1<'study'>, known: Known): s
   ]);
 }
 
-/** As much as the server takes of a request, and of a line with the grades. */
-export const LONGEST = 1000;
-const LONGEST_LINE = 2000;
+/** As much as the server takes of a request, as long as somebody may speak, and of a line of grades. */
+export const LONGEST = 2000;
 /** The request with what Claude needs to say what is wanted; `numbers` are what it asked to see. */
 export function askedOf(
   { text, isSpoken, about }: { text: string; isSpoken: boolean; about: SchoolClass | null },
@@ -146,7 +145,7 @@ export function askedOf(
     school: schoolLines(),
     now: nowLines(known, page, part),
     about: about?.id ?? null,
-    numbers: numbers.map((line) => line.slice(0, LONGEST_LINE)),
+    numbers: numbers.map((line) => line.slice(0, LONGEST)),
   };
 }
 

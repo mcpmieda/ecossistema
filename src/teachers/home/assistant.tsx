@@ -6,6 +6,7 @@ import type {
   AsksLeftV1,
   AssistantActionV1,
   AssistantRequestV1,
+  WhenV1,
 } from '../../../shared/teachers/assistant-v1';
 import { maskerV1, plainV1 as plain } from '../../../shared/teachers/names-v1';
 import {
@@ -1254,7 +1255,7 @@ export function examplesFor(known: Known): readonly Example[] {
     first: 'most' | 'least' = 'most',
   ): Example[] => {
     // The absences are only of the month.
-    const when = of === 'absences' ? '' : (String(term.id) as '1' | '2' | '3');
+    const when = (of === 'absences' ? '' : String(term.id)) as WhenV1;
     const what = { classes: [], when, of, part: '', first, top: 0, where, open: false };
     const action: AssistantActionV1 = { do: 'students', ...what };
     const read = readAction(action, known);
