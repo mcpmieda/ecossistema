@@ -44,8 +44,7 @@ const TERM =
   /\b(?:n?d?o )?(?:([123])\s?[ºo°]?|(primeiro|segundo|terceiro)) (?:tri(?:mestre)?|unidade)\b/u;
 const THIS_TERM = /\b(?:n?d?[eo]s[st]e|n?d?o) trimestre(?: atual)?\b/u;
 const THIS_MONTH = /\b(?:n?d?es[st]e|n?d?o) mes\b/u;
-const EVERYWHERE =
-  /\b(?:em |de |n?d?as )?(?:todas )?(?:as )?minhas turmas(?: todas)?\b|\b(?:em |de )?todas as turmas\b/u;
+const EVERYWHERE = /\b(?:todas )?(?:as )?minhas turmas(?: todas)?\b|\btodas as turmas\b/u;
 const TOP = /\b(?:os|as|top) (\d{1,2}|dois|tres|quatro|cinco|dez)\b/u;
 const ABSENT = /\bmais de (\d{1,2}|dois|tres|quatro|cinco|dez) faltas?\b/u;
 const NUMBERS: Record<string, number> = { dois: 2, tres: 3, quatro: 4, cinco: 5, dez: 10 };
@@ -74,12 +73,11 @@ const endOf = (one: string, over: string) =>
 const alone = (one: string) => new RegExp(String.raw`\b(?:${one})es\b|\b[oa] (?:${one})\b`, 'u');
 const BEST = by('sum');
 const WORST = by('sum', 'least');
+const ABSENTEES = by('absences');
 /** The first that is there is the question. */
 const OF_STUDENTS: readonly (readonly [words: RegExp, asked: OfStudents])[] = [
-  [
-    /\bmais (?:faltou|faltaram|(?:tem |teve )?faltas)\b|\b(?:faltou|faltaram) mais\b|\bquem (?:e que )?(?:mais faltam?|faltam? mais)\b/u,
-    by('absences'),
-  ],
+  [/\bmais (?:faltou|faltaram|(?:tem |teve )?faltas)\b|\b(?:faltou|faltaram) mais\b/u, ABSENTEES],
+  [/\bquem (?:e que )?(?:mais faltam?|faltam? mais)\b/u, ABSENTEES],
   [endOf('maior|melhor', 'alt'), BEST],
   [endOf('menor|pior', 'baix'), WORST],
   [
@@ -217,7 +215,7 @@ function whoseIn(said: string, { named, last }: At): AssistantActionV1 | null {
       .split('|')
       .filter((one) => one.includes(`${label}:`))
       .join('|');
-  const isApart = (who: string) => new Set(who.match(/\w+(?=:)/gu)).size > 1;
+  const isApart = (who: string) => new Set(who.match(/\b\w+(?=:)/gu)).size > 1;
   const isAnswer = (all: readonly string[]) => all.some(isApart) && all.every((who) => ofIt(who));
   if (last?.do === 'student' && isAnswer(last.who)) return { ...last, who: last.who.map(ofIt) };
   if (last?.do === 'grade' && isAnswer(last.marks.map(({ who }) => who)))
@@ -248,15 +246,35 @@ function classesIn(said: string, { named, shown }: At): AssistantActionV1 | null
   const classes = isAll ? [ALL] : placesIn(text, named);
   return { do: 'classes', classes, when, of: part ? 'mark' : of, part, first, why, open: false };
 }
-/** Only when, where, of what assessment or from the other end: the same question, changed by it. With a
- * measure of its own it is another one, and nothing of the one before goes in it. */
+type Question = ActionV1<'students'> | ActionV1<'classes'>;
+/** With a measure of its own it is another question, and "as notas do 8A" are a page to open. */
+function isAnother(text: Pieces, last: Question | ActionV1<'student'>): boolean {
+  const isOfGrades = last.do === 'student' || !['absences', 'undone', 'blank'].includes(last.of);
+  return (
+    OF_STUDENTS.some(([words]) => text.has(words)) ||
+    (text.has(/\bnotas\b/u) && !text.has(CLEARS_UP)) ||
+    (text.has(/\bnota\b/u) && !isOfGrades)
+  );
+}
+/** The same question from the other end, or of an assessment, where that is still the same question: the
+ * best of who is below is not. */
+function changedBy(last: Question, end: 'most' | 'least' | undefined, part: string) {
+  const where = last.do === 'students' ? last.where : [];
+  const hasEnds = ['sum', 'mark', 'share'].includes(last.of) && !where.length;
+  const isOfPart = last.part !== '' || hasEnds;
+  if ((end && !hasEnds) || (part && !isOfPart)) return null;
+  const first = end ?? last.first;
+  const of = part && !last.part ? ('mark' as const) : last.of;
+  if (last.do === 'classes') return { ...last, first, of, part: part || last.part };
+  const own = where.map((one) => (part && one.part ? { ...one, part } : one));
+  return { ...last, first, of, part: part || last.part, where: own };
+}
+/** Only when, where, of what assessment or from the other end: the same question, changed by it, and
+ * nothing of it in another one. */
 function againIn(said: string, { named, shown, last }: At): AssistantActionV1 | null {
   if (last?.do !== 'students' && last?.do !== 'classes' && last?.do !== 'student') return null;
   const text = pieces(said);
-  if (OF_STUDENTS.some(([words]) => text.has(words))) return null;
-  if (text.has(/\bnotas\b/u) && !text.has(CLEARS_UP)) return null;
-  const isOfGrades = last.do === 'student' || !['absences', 'undone', 'blank'].includes(last.of);
-  if (text.has(/\bnotas?\b/u) && !isOfGrades) return null;
+  if (isAnother(text, last)) return null;
   const [when, part] = [whenIn(text, shown) || last.when, text.part(shown)];
   // "8A", alone, is a class to open.
   if (named && !text.has(/[a-z]/u)) return null;
@@ -266,21 +284,8 @@ function againIn(said: string, { named, shown, last }: At): AssistantActionV1 | 
   if (!isChanged || !text.knows(AGAIN)) return null;
   if (last.do === 'student')
     return classes.length || end ? null : { ...last, when, part: part || last.part };
-  // The best of who is below, or the least absent, is another question.
-  const hasEnds =
-    ['sum', 'mark', 'share'].includes(last.of) && !('where' in last && last.where.length);
-  if (end && !hasEnds) return null;
-  const more = {
-    when,
-    classes: classes.length ? classes : last.classes,
-    first: end ?? last.first,
-    ...(part && { part, of: last.part ? last.of : ('mark' as const) }),
-  } as const;
-  if (last.do === 'classes') return { ...last, ...more };
-  const where = last.where.map((one) => (part && one.part ? { ...one, part } : one));
-  // Of what is not of an assessment, one of them is another question.
-  if (part && !last.part && last.of !== 'sum') return null;
-  return { ...last, ...more, where };
+  const changed = changedBy(last, end, part);
+  return changed && { ...changed, when, classes: classes.length ? classes : last.classes };
 }
 function studentsIn(said: string, { named, shown }: At): AssistantActionV1 | null {
   const text = pieces(said);

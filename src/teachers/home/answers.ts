@@ -1,4 +1,5 @@
 import type { ActionV1, MeasureV1, WhenV1 } from '../../../shared/teachers/assistant-v1';
+import { REFS_V1 } from '../../../shared/teachers/names-v1';
 import {
   broughtTo,
   clock,
@@ -111,7 +112,7 @@ function periodOf(
   known: Known,
   isOne: boolean,
 ): Period | null {
-  const isBegun = when === 'year' || periods().some((id) => id === when);
+  const isBegun = when === 'year' || periods().includes(when as Period);
   if (when && !isBegun) throw new Unanswered(`O ${when}º trimestre ainda não começou.`);
   if (when === 'year' && looks.some(isOfOne)) return periods().length > 1 ? null : shownIn(known);
   if (when) return when;
@@ -259,7 +260,8 @@ export function studentsTold(asked: ActionV1<'students'>, known: Known): Told {
   const nameIn = (called: string) => partName(called, groups, period);
   const cards = otherwise(action, all, period);
   const [timed] = looks.filter((look) => look.of !== 'absences').sort(changesFirst);
-  const at = `${timed ? ` ${inPeriod(period, timed.of)}` : ''}, ${placeOf(groups)}`;
+  const during = timed ? ` ${inPeriod(period, timed.of)}` : '';
+  const at = `${during}, ${placeOf(groups)}`;
   // Who is close to the least is below it: once is enough.
   const isNear = where.some((look) => look.of === 'missing');
   const said = where.filter((look) => !isNear || look.of !== 'below');
@@ -302,7 +304,7 @@ export function studentsTold(asked: ActionV1<'students'>, known: Known): Told {
  * it is the one of the subject that is on the page or was said. */
 export const peopleOf = (who: readonly string[], { group: near, grades }: Known) =>
   who.map((name) => {
-    const found = [...name.matchAll(/(\w+):(\d+)/gu)].flatMap(([, label, number]) => {
+    const found = [...name.matchAll(REFS_V1)].flatMap(([, label, number]) => {
       const group = [near, ...SCHOOL.classes].find((one) => one.label === label);
       const student = group && grades[group.id]!.find((one) => one.number === Number(number));
       return student ? [{ group, student }] : [];
@@ -542,7 +544,7 @@ export function lessonsTold({ day, class: name }: ActionV1<'lessons'>, known: Kn
     const coming = comingLessons(known.now, 90).filter(({ lesson }) => isOf(lesson.group));
     const isOn = ({ away, lesson }: Coming) => away === 0 && lesson.start <= known.now;
     const next = coming.find((one) => !isOn(one));
-    const [current] = coming.filter(isOn);
+    const current = coming.find(isOn);
     const now = current
       ? `Agora, ${nameOf(current.lesson.group)}, até ${clock(current.lesson.end)}. `
       : '';
@@ -569,8 +571,7 @@ export function lessonsTold({ day, class: name }: ActionV1<'lessons'>, known: Kn
     : `você não tem aula${at}`;
   const when = `${capital(DAY_NAMES[day % 7]!)}, ${longDay(that)}`;
   if (hasSchool(isoOf(that))) return { line: `${when}, ${has}.` };
-  const why = SCHOOL.daysOff.get(isoOf(that));
-  return {
-    line: `${when}, não há aula${why ? ` (${why})` : ''}. No horário normal, ${has}.`,
-  };
+  const reason = SCHOOL.daysOff.get(isoOf(that));
+  const why = reason ? ` (${reason})` : '';
+  return { line: `${when}, não há aula${why}. No horário normal, ${has}.` };
 }

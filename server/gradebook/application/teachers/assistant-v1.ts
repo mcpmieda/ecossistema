@@ -7,7 +7,7 @@ import type {
   AssistantModelV1,
   AssistantRequestV1,
 } from '../../../../shared/teachers/assistant-v1';
-import { maskerV1, plainV1 } from '../../../../shared/teachers/names-v1';
+import { maskerV1, plainV1, REFS_V1 } from '../../../../shared/teachers/names-v1';
 import type {
   GradebookPostgresTransactionalPortV1,
   GradebookPostgresTransactionV1,
@@ -257,9 +257,8 @@ async function readRequestV1(
   }
 }
 
-const REF = /\w+:\d+/gu;
 /** The students of a piece of text, in no order. */
-const refsIn = (words: string) => (words.match(REF) ?? []).sort((a, b) => a.localeCompare(b));
+const refsIn = (words: string) => (words.match(REFS_V1) ?? []).sort((a, b) => a.localeCompare(b));
 const UNITS =
   `zero um dois tres quatro cinco seis sete oito nove dez onze doze treze quatorze quinze
   dezesseis dezessete dezoito dezenove`.split(/\s+/u);
@@ -298,7 +297,7 @@ export function isOfWhoWasSaidV1(
   const names = new Set(named.map((refs) => refs.join()));
   /** Of a name that is not of one alone. */
   const doubtful = new Set(named.filter(({ length }) => length > 1).flat());
-  const plain = said.replace(/\{[^}]*\}/gu, ' ');
+  const plain = said.replace(/\{[^{}]*\}/gu, ' ');
   const [whole = '', year, letter] =
     CLASS_SAID.map((words) => words.exec(plain)).find((found) => found !== null) ?? [];
   const about = year ? `${year}${letter!.toUpperCase()}` : code;

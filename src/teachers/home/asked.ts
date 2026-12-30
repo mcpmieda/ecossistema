@@ -1,4 +1,5 @@
 import type { ActionV1, AssistantRequestV1 } from '../../../shared/teachers/assistant-v1';
+import { REFS_V1 } from '../../../shared/teachers/names-v1';
 import {
   classTerm,
   clock,
@@ -67,8 +68,8 @@ function nowLines(known: Known, page: string, part: Part | undefined): string[] 
         `${resource.name} em ${shortDay(day)}, ${clock(lesson.start)}, ${nameOf(lesson.group)}`,
     );
   const term = termOf(group.id);
-  const parts = [...term.parts, ...(term.parallel ? [term.parallel] : [])].map(
-    ({ name, max }) => `${name}${max === null ? '' : ` (${pointsText(max)})`}`,
+  const parts = [...term.parts, ...(term.parallel ? [term.parallel] : [])].map(({ name, max }) =>
+    max === null ? name : `${name} (${pointsText(max)})`,
   );
   const lent = SCHOOL.resources.map(({ id, name }) => `${id}, ${name}`);
   return [
@@ -104,7 +105,7 @@ const FEW = 3;
  * the students it named, grade by grade. */
 export function numbersFor({ classes, who }: ActionV1<'study'>, known: Known): string[] {
   const named = who.flatMap((name) =>
-    [...name.matchAll(/(\w+):(\d+)/gu)].flatMap(([, label, number]) => {
+    [...name.matchAll(REFS_V1)].flatMap(([, label, number]) => {
       const group = SCHOOL.classes.find((one) => one.label === label);
       const student = group && known.grades[group.id]!.find((one) => one.number === Number(number));
       return student ? [studentLine(group, student, true)] : [];

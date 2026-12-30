@@ -66,8 +66,8 @@ function gradesRead(action: ActionV1<'grade'>, known: Known, named: SchoolClass 
   const out = peopleOf(except, { ...known, group: target }).map(numbersOf);
   if (out.some(({ length }) => length > 1))
     throw new Unanswered('Diga o nome inteiro, ou o número, de quem fica de fora.');
-  const others =
-    rest === null ? [] : restOf(given, all ? 'todos' : 'resto', known.grades[target.id]!, part);
+  const whom = all ? 'todos' : 'resto';
+  const others = rest === null ? [] : restOf(given, whom, known.grades[target.id]!, part);
   return {
     line: '',
     target,

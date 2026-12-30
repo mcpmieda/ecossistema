@@ -188,18 +188,22 @@ export const holds = ({ is, value }: Condition, has: number | null) =>
   has !== null && SIGNS[is].holds(has, value);
 /** What is counted, and not measured in points or shares. */
 const isCount = (of: MeasureV1['of']) => ['undone', 'blank', 'absences'].includes(of);
+/** A condition of there being any of it, whatever it is. */
+function someOf({ of, part }: MeasureV1): string | null {
+  if (of === 'missing') return 'abaixo do mínimo';
+  if (of === 'undone') return part ? `sem fazer ${part}` : 'com avaliação sem fazer';
+  if (of === 'blank') return part ? `sem nota em ${part}` : 'com nota em branco';
+  return null;
+}
 /** "Abaixo de 60%", "sem fazer Prova", "com nota em Prova acima de 8,0". */
 export function conditionOf(condition: Condition): string {
   const { of, part, is, value } = condition;
-  /** Only whether there is any. */
-  const isSome = !holds(condition, 0) && holds(condition, 1);
-  if (of === 'below')
-    return holds(condition, 1) ? `abaixo de ${passing()}` : `com ${passing()} ou mais`;
-  if (of === 'missing')
-    return isSome ? 'abaixo do mínimo' : `${SIGNS[is].far} ${pointsText(value)} do mínimo`;
-  if (of === 'undone' && isSome) return part ? `sem fazer ${part}` : 'com avaliação sem fazer';
-  if (of === 'blank' && isSome) return part ? `sem nota em ${part}` : 'com nota em branco';
+  const hasOne = holds(condition, 1);
+  if (of === 'below') return hasOne ? `abaixo de ${passing()}` : `com ${passing()} ou mais`;
   if (of === 'change' && value === 0) return is.startsWith('<') ? 'em queda' : 'em alta';
+  const some = hasOne && !holds(condition, 0) ? someOf(condition) : null;
+  if (some) return some;
+  if (of === 'missing') return `${SIGNS[is].far} ${pointsText(value)} do mínimo`;
   const limit = isCount(of) ? String(value) : WORDS[of].text(value);
   return `com ${WORDS[of].noun}${ofPart(part)} ${SIGNS[is].words} ${limit}`;
 }
