@@ -1,10 +1,12 @@
-/* The school with its classrooms open, over the whole wall, under the page's own bar and letters. */
+/* The school with its classrooms open, over the whole wall, under the page's own bar and letters. Two
+ * fingers bring it closer, also when they begin on the signs, and never the page. */
 .sm {
   position: fixed;
   z-index: 5;
   overflow: clip;
   color: #fff;
   inset: 0;
+  touch-action: none;
 }
 .sm > .tr-letters {
   position: absolute;
@@ -18,7 +20,6 @@
   width: 100%;
   height: 100%;
   cursor: grab;
-  touch-action: none;
 }
 .sm[data-flew='false'] > canvas {
   animation: tr-appear 0.4s both;

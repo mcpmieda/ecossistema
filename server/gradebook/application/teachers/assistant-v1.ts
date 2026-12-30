@@ -106,11 +106,11 @@ const answerSchema = z.object({ action: actionSchema });
 
 export const assistantRequestSchemaV1 = z
   .object({
-    text: text(1000),
+    text: text(2000),
     isSpoken: z.boolean(),
     before: z
       .array(
-        z.object({ asked: text(1000), did: actionSchema.nullable(), said: text(2000) }).strict(),
+        z.object({ asked: text(2000), did: actionSchema.nullable(), said: text(2000) }).strict(),
       )
       .max(4),
     school: z.array(text(1000)).max(20),

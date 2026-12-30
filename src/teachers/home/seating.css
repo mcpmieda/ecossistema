@@ -126,10 +126,12 @@
   .tm-actions .button {
     min-height: 40px;
   }
+  /* As high as from one row to the next: over the name of who is behind, it would take the finger. */
   .tm-seats button {
     width: calc(138px * var(--scale));
-    height: calc(118px * var(--scale));
+    height: calc(10px * var(--row) * var(--scale) / var(--ratio));
     border-radius: 12px;
+    translate: -50% -41%;
   }
   /* A face and its name take what there is from one row to the next. */
   .tm-stage {

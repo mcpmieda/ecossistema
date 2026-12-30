@@ -946,6 +946,8 @@
   color: #fff;
   font-size: 13px;
   line-height: 16px;
+  /* Right over the thumb, it would take the finger from it. */
+  pointer-events: none;
 }
 .tr-foot > .button {
   flex: none;

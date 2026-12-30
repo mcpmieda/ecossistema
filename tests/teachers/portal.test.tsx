@@ -40,11 +40,16 @@ vi.mock('../../src/teachers/session', () => ({
 /** The browser's own listening, which the test speaks through. */
 const ears = {
   onstart: () => undefined,
+  onaudiostart: () => undefined,
   onresult: (_event: object) => undefined,
   onend: () => undefined,
   // The microphone was let before: the browser has nothing to ask.
-  start: () => ears.onstart(),
+  start: () => {
+    ears.onstart();
+    ears.onaudiostart();
+  },
   stop: () => ears.onend(),
+  abort: () => ears.onend(),
 };
 function Listener() {
   return ears;
@@ -330,12 +335,17 @@ describe('the robot’s field', () => {
     expect(location.hash).toBe('#notas');
     expect(asked).toHaveLength(0);
   });
+  const finger = (type: string, clientX = 0, clientY = 0) =>
+    Object.assign(new MouseEvent(type, { bubbles: true, clientX, clientY }), { pointerId: 1 });
   const hold = async () => {
     const microphone = await screen.findByLabelText('Segure para falar');
-    await act(async () => {
-      fireEvent.pointerDown(microphone, { button: 0 });
-    });
+    await act(async () => void fireEvent(microphone, finger('pointerdown')));
   };
+  const drag = (clientX: number, clientY: number) =>
+    act(async () => {
+      const microphone = screen.getByLabelText('Solte para enviar');
+      fireEvent(microphone, finger('pointermove', clientX, clientY));
+    });
   const say = (transcript: string) =>
     act(async () =>
       ears.onresult({ resultIndex: 0, results: [{ isFinal: true, 0: { transcript } }] }),
@@ -347,28 +357,19 @@ describe('the robot’s field', () => {
     // The browser stops at a silence, but the finger is still there.
     await act(async () => ears.onend());
     await say('a semana');
-    await act(async () => fireEvent.pointerUp(screen.getByLabelText('Solte para enviar')));
+    const microphone = screen.getByLabelText('Solte para enviar');
+    await act(async () => void fireEvent(microphone, finger('pointerup')));
     await vi.waitFor(() => expect(location.hash).toBe('#semana'), 3000);
   });
   it('sends nothing when the microphone is dragged to the left', async () => {
     open('notas');
     await hold();
     await say('abrir a semana');
-    const microphone = screen.getByLabelText('Solte para enviar');
-    await act(async () =>
-      fireEvent(microphone, new MouseEvent('pointermove', { bubbles: true, clientX: -200 })),
-    );
+    await drag(-200, 0);
     expect(screen.getByText(/Áudio cancelado/u)).toBeTruthy();
     expect(screen.getByLabelText<HTMLTextAreaElement>('Peça ao portal').value).toBe('');
     expect(location.hash).toBe('#notas');
   });
-  const drag = (clientX: number, clientY: number) =>
-    act(async () => {
-      fireEvent(
-        screen.getByLabelText('Solte para enviar'),
-        new MouseEvent('pointermove', { bubbles: true, clientX, clientY }),
-      );
-    });
   it('goes on listening by itself when the microphone is dragged up, until it is sent', async () => {
     open('notas');
     await hold();
@@ -380,19 +381,17 @@ describe('the robot’s field', () => {
     });
     await vi.waitFor(() => expect(location.hash).toBe('#semana'), 3000);
   });
-  it('sends by itself what was said when its minute is over', async () => {
+  it('sends by itself what was said when its two minutes are over', async () => {
     open('notas');
     const microphone = await screen.findByLabelText('Segure para falar');
     vi.useFakeTimers();
     try {
-      await act(async () => {
-        fireEvent.pointerDown(microphone, { button: 0 });
-      });
+      await act(async () => void fireEvent(microphone, finger('pointerdown')));
       const row = document.querySelector('.ta-hearing')!;
       expect(row.textContent).toContain('0:00');
       await say('abrir a semana');
-      await act(() => vi.advanceTimersByTimeAsync(55_000));
-      expect(row.textContent).toMatch(/0:55.*Envia sozinho em 5 s/u);
+      await act(() => vi.advanceTimersByTimeAsync(115_000));
+      expect(row.textContent).toMatch(/1:55.*Envia sozinho em 5 s/u);
       expect(location.hash).toBe('#notas');
       await act(() => vi.advanceTimersByTimeAsync(7000));
       expect(location.hash).toBe('#semana');

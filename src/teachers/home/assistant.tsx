@@ -6,6 +6,7 @@ import type {
   AsksLeftV1,
   AssistantActionV1,
   AssistantRequestV1,
+  WhenV1,
 } from '../../../shared/teachers/assistant-v1';
 import { maskerV1, plainV1 as plain } from '../../../shared/teachers/names-v1';
 import {
@@ -55,7 +56,7 @@ import {
   type Page,
   type Reading,
 } from './understand';
-import { AskingRow, ListeningRow, MicButton, useVoice, type Unheard } from './voice';
+import { AskingRow, ListeningRow, MicButton, useVoice, type Unheard, type Voice } from './voice';
 import './assistant.css';
 
 /** What a request puts on the page itself. The grades are seen where they will be, and are only the
@@ -1045,6 +1046,11 @@ function Suggestions({
   );
 }
 
+/** What is in the empty field: what may be asked now, or that it listens. */
+function placeholderOf({ listening, open }: Voice, shown: Shown | null, hint: string): string {
+  if (listening) return open ? 'Ouvindo…' : 'Abrindo o microfone…';
+  return shown?.marks.size ? 'Corrigir: “Davi tirou 5” ou “o 4 tirou 5”' : `Peça: “${hint}”`;
+}
 /** One field, always in the same place, with the class's robot at its end. What it understood, asks
  * or did comes right over it. */
 export function AssistantBar({
@@ -1104,7 +1110,7 @@ export function AssistantBar({
     send: (said) => void send(said, true),
     unheard: (why) => assistant.note(UNHEARD[why], UNHEARD_MOODS[why], TO_READ.has(why)),
   });
-  const submit = () => (voice.listening ? voice.finish(false) : void send(text));
+  const submit = () => (voice.listening ? voice.finish('send') : void send(text));
   /** A suggestion is written as the teacher would, and then goes by itself. */
   const show = (example: Example) => {
     clearInterval(typing.current);
@@ -1136,7 +1142,7 @@ export function AssistantBar({
   const onKey = (event: KeyboardEvent) => {
     if (event.key === 'Escape') {
       setOpen(false);
-      if (voice.listening) return voice.finish(true);
+      if (voice.listening) return voice.finish('drop');
       close();
     }
     if (event.key !== 'Enter' || event.shiftKey) return;
@@ -1164,10 +1170,6 @@ export function AssistantBar({
   const hint =
     examples.find(({ action }) => action)?.label.toLowerCase() ??
     (types ? 'Davi tirou 8, o 4 tirou 7…' : 'quem precisa de ajuda?');
-  let placeholder = shown?.marks.size
-    ? 'Corrigir: “Davi tirou 5” ou “o 4 tirou 5”'
-    : `Peça: “${hint}”`;
-  if (voice.listening) placeholder = 'Ouvindo…';
   let row = rowOf({ ...assistant, close }, grades);
   let step: string = row ? answer.kind : 'nada';
   if (voice.asking) [row, step] = [<AskingRow key="pedindo" />, 'pedindo'];
@@ -1208,7 +1210,7 @@ export function AssistantBar({
             value={text}
             readOnly={reading || voice.listening}
             aria-label="Peça ao portal"
-            placeholder={placeholder}
+            placeholder={placeholderOf(voice, shown, hint)}
             onFocus={() => setOpen(true)}
             onChange={(event) => setText(event.target.value)}
             onKeyDown={onKey}
@@ -1253,7 +1255,8 @@ export function examplesFor(known: Known): readonly Example[] {
     where: ActionV1<'students'>['where'],
     first: 'most' | 'least' = 'most',
   ): Example[] => {
-    const when = String(term.id) as '1' | '2' | '3';
+    // The absences are only of the month.
+    const when = (of === 'absences' ? '' : String(term.id)) as WhenV1;
     const what = { classes: [], when, of, part: '', first, top: 0, where, open: false };
     const action: AssistantActionV1 = { do: 'students', ...what };
     const read = readAction(action, known);

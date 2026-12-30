@@ -15,12 +15,20 @@
   width: var(--robot);
   height: calc(var(--robot) * 1.06);
   border-radius: 0 0 0 24px;
-  cursor: pointer;
+  pointer-events: none;
   transform-origin: 18px 100%;
   transition: transform 0.55s cubic-bezier(0.3, 1.25, 0.4, 1);
 }
 .tb-robot[data-small='true'] {
   transform: scale(var(--robot-small));
+}
+/* It is touched on its body: what is around it in the picture is over the suggestions and the page. */
+.tb-robot::after {
+  position: absolute;
+  content: '';
+  cursor: pointer;
+  inset: 26% 0 0;
+  pointer-events: auto;
 }
 .tb-robot :is(canvas, img) {
   position: absolute;
