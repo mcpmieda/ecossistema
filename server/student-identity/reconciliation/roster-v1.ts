@@ -31,11 +31,15 @@ export const reportSituationV1 = (status: string) =>
 
 /** Opens the classes a report brings. */
 export async function openClassesV1(tx: TxV1, batchId: string): Promise<void> {
-  // "7A 2027 - MATUTINO" is the class 7A, "7º ANO A".
+  // "7A 2027 - MATUTINO" is the class 7A, "7º ANO A". It begins in the room the 7A had the year before
+  // (BN-DEC-158), which in the other shift may be another class's.
   await tx.executeNative(
-    `INSERT INTO gradebook.turma(ano,codigo,nome,etapa,turno)
-    SELECT DISTINCT academic_year,left(class_key,2),stage||'º ANO '||substr(class_key,2,1),stage,shift_key
-    FROM gradebook.student_report_pending_row_v1 WHERE batch_id=$1::uuid
+    `INSERT INTO gradebook.turma(ano,codigo,nome,etapa,turno,sala)
+    SELECT DISTINCT r.academic_year,left(r.class_key,2),r.stage||'º ANO '||substr(r.class_key,2,1),r.stage,r.shift_key,b.sala
+    FROM gradebook.student_report_pending_row_v1 r
+    LEFT JOIN gradebook.turma b ON b.ano=r.academic_year-1 AND upper(btrim(b.codigo))=left(r.class_key,2)
+      AND left(b.turno,1)=left(r.shift_key,1)
+    WHERE r.batch_id=$1::uuid
     ON CONFLICT(ano,upper(btrim(codigo))) DO UPDATE SET turno=EXCLUDED.turno WHERE turma.turno<>EXCLUDED.turno`,
     [batchId],
   );

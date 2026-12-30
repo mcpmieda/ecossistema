@@ -170,8 +170,9 @@ async function openSchoolV1() {
   ({ owner, service } = school);
   await school.exec(`INSERT INTO gradebook.ano_letivo(ano,minimo_aprovacao,max_componentes_conselho,nomes_avaliacoes,max_recuperacoes_regimento,bloquear_conselho_anterior)
       VALUES(2025,50000,3,'{}',18,false),(2026,60000,2,'{"1:1":"SYNTHETIC EXAM"}',17,true);
-    INSERT INTO gradebook.turma(id,ano,codigo,nome,etapa,turno)
-      VALUES(710001,2026,'7A','7º ANO A',7,'MATUTINO');
+    INSERT INTO gradebook.turma(id,ano,codigo,nome,etapa,turno,sala)
+      VALUES(710001,2026,'7A','7º ANO A',7,'MATUTINO',NULL),(710002,2026,'6A','6º ANO A',6,'VESPERTINO',3),
+        (710003,2026,'8A','8º ANO A',8,'VESPERTINO',2);
     INSERT INTO gradebook.aluno(id,ano,nome) VALUES(710001,2026,'SYNTHETIC A'),(710002,2026,'SYNTHETIC B'),(710003,2026,'SYNTHETIC C');
     INSERT INTO gradebook.vinculo(ano,turma_id,aluno_id,numero,situacao)
       VALUES(2026,710001,710001,1,NULL),(2026,710001,710002,2,NULL),(2026,710001,710003,3,NULL);`);
@@ -339,24 +340,29 @@ describe('o relatório do Smecel é a lista do ano', () => {
     expect(await rolls()).toEqual(['6A 1 D', '8A 1 A', '8A 2 B', '8A 3 E']);
     expect(
       await query(
-        'SELECT codigo,nome,etapa,turno FROM gradebook.turma WHERE ano=2027 ORDER BY codigo',
+        'SELECT codigo,nome,etapa,turno,sala FROM gradebook.turma WHERE ano=2027 ORDER BY codigo',
       ),
     ).toEqual([
-      { codigo: '6A', nome: '6º ANO A', etapa: 6, turno: 'VESPERTINO' },
-      { codigo: '8A', nome: '8º ANO A', etapa: 8, turno: 'MATUTINO' },
+      // In the room of 2026; the 8A changed shift, and there its room may be another class's.
+      { codigo: '6A', nome: '6º ANO A', etapa: 6, turno: 'VESPERTINO', sala: 3 },
+      { codigo: '8A', nome: '8º ANO A', etapa: 8, turno: 'MATUTINO', sala: null },
     ]);
     expect(await year2026()).toEqual(before);
     expect(await pendingNames()).toEqual(['F: birth_conflict']);
     expect(await read({ operation: 'pending-count' })).toMatchObject({ pending: 1 });
   });
 
-  it('o mesmo relatório de novo não cria nem renumera ninguém', async () => {
+  it('o mesmo relatório de novo não cria nem renumera ninguém, nem muda a sala escolhida', async () => {
+    await query('UPDATE gradebook.turma SET sala=5 WHERE ano=2027 AND codigo=$1', ['6A']);
     const state = () =>
       query(`SELECT (SELECT count(*)::integer FROM gradebook.aluno) AS students,(SELECT count(*)::integer FROM gradebook.student_identity) AS people,
         (SELECT jsonb_agg(jsonb_build_array(v.turma_id,v.numero,v.aluno_id,v.xmin::text) ORDER BY v.turma_id,v.numero) FROM gradebook.vinculo v WHERE v.ano=2027) AS rolls`);
     const before = await state();
     expect(await report(first)).toEqual({ rows: 5, linked: 4, newStudents: 0, pending: 1 });
     expect(await state()).toEqual(before);
+    expect(await query("SELECT sala FROM gradebook.turma WHERE ano=2027 AND codigo='6A'")).toEqual([
+      { sala: 5 },
+    ]);
   });
 
   it('uma decisão de 2026 depois de preparar o relatório pede para preparar de novo', async () => {
