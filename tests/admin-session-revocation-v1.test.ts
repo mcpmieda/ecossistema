@@ -36,6 +36,7 @@ function memoryPort() {
       // Like the table: each "Sair" deletes the ids whose recorded expiry has passed.
       for (const [id, until] of revoked) if (until * 1000 < Date.now()) revoked.delete(id);
     },
+    takeOnce: async () => true,
   };
   return { port, revoked, reads: () => reads };
 }
@@ -129,6 +130,7 @@ describe('A25: "Sair" ends the ADM session on the server', () => {
     const failing: SessionRevocationPortV1 = {
       isRevoked: () => Promise.reject(new Error('database down')),
       revoke: () => Promise.reject(new Error('database down')),
+      takeOnce: () => Promise.reject(new Error('database down')),
     };
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     setSessionRevocationPortForTestsV1(failing);
@@ -166,6 +168,7 @@ describe('A25: "Sair" ends the ADM session on the server', () => {
             });
       },
       revoke: async () => undefined,
+      takeOnce: async () => true,
     });
     const sid = 'b'.repeat(22);
     await expect(isSessionRevokedV1(testEnv, sid, 2_000_000_000)).resolves.toBe(false);
@@ -190,6 +193,7 @@ describe('A25: "Sair" ends the ADM session on the server', () => {
         return reads === 1 ? new Promise<boolean>(() => undefined) : Promise.resolve(false);
       },
       revoke: async () => undefined,
+      takeOnce: async () => true,
     });
     const sid = 'c'.repeat(22);
     void isSessionRevokedV1(testEnv, sid, 2_000_000_000);

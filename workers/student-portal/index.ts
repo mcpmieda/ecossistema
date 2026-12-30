@@ -17,7 +17,7 @@ import {
   type PortalSchedulerWatchV1,
 } from '../../server/student-portal/observability/health-history-v1';
 import { noticePortalSchedulerV1 } from '../../server/student-portal/composition/scheduler-notice-v1';
-import type { AlertEmailBindingV1 } from '../../server/platform/alert-email-v1';
+import { sendAlertEmailV1, type AlertEmailBindingV1 } from '../../server/platform/alert-email-v1';
 import {
   portalSignalsRpcV1,
   portalSignalsScheduledV1,
@@ -86,11 +86,14 @@ export class PortalSelfEntrypoint extends WorkerEntrypoint<
     return servePortalSelfV1(request, this.env, this.ctx);
   }
 }
-export class PortalAdminEntrypoint extends WorkerEntrypoint<
-  PortalWorkerEnv & PortalCompositionEnvV1
-> {
+export class PortalAdminEntrypoint extends WorkerEntrypoint<PortalEnvV1> {
   async limitOperation(context: unknown, operation: unknown) {
     return limitAdminOperationV1(this.env, context, operation);
+  }
+  /** The Centro's notices to the Secretaria (accounts and who administers): it has no sender. */
+  async noticeSecretaria(subject: unknown, text: unknown): Promise<boolean> {
+    if (typeof subject !== 'string' || typeof text !== 'string') return false;
+    return sendAlertEmailV1(this.env.ALERT_EMAIL, subject.slice(0, 150), text.slice(0, 2000));
   }
   /** A phone joining the Conselho ao vivo: joins from one address within a minute. */
   async limitCouncilJoin(peer: unknown): Promise<boolean> {

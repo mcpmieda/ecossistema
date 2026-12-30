@@ -7,6 +7,8 @@ import {
   type AccountsResponseV1,
   type AccountViewV1,
 } from '../../shared/platform-accounts-v1';
+import type { GroupsResponseV1 } from '../../shared/platform-groups-v1';
+import { LOCK_FAILURE_TEXT_V1 } from './lock-client-v1';
 import { callPlatformV1, knownRefusalV1 } from './platform-call-v1';
 
 type CallOfV1<T> = T extends unknown ? Omit<T, 'contractVersion'> : never;
@@ -30,30 +32,26 @@ export async function requestAccountsV1<C extends AccountsCallV1>(
   signal?: AbortSignal,
 ): Promise<AnswerOfV1<C['operation']>> {
   const answer = await callPlatformV1(ACCOUNTS_PATH_V1, call, signal);
-  if (!answer.ok) throw new AccountsClientErrorV1(knownRefusalV1(FAILURE_TEXT_V1, answer.state));
+  if (!answer.ok)
+    throw new AccountsClientErrorV1(knownRefusalV1(ACCOUNTS_FAILURE_TEXT_V1, answer.state));
   return answer.body as AnswerOfV1<C['operation']>;
 }
 
-const FAILURE_TEXT_V1: Record<AccountsClientStateV1, string> = {
-  'invalid-request': 'Dados inválidos.',
-  'not-authorized': 'Sem permissão para gerenciar contas.',
+export const ACCOUNTS_FAILURE_TEXT_V1: Record<AccountsClientStateV1, string> = {
+  ...LOCK_FAILURE_TEXT_V1,
   'not-connected': 'As contas ainda não foram ligadas.',
-  'sign-in-required': 'Já faz mais de 10 minutos que você confirmou sua senha. Comece de novo.',
   'account-not-found': 'Esta conta não existe mais.',
   'own-account': 'Ninguém muda a própria conta por aqui.',
   'admin-account': 'Conta de administrador: só pode ser mudada no portal da Microsoft.',
   'last-admin': 'A Secretaria ficaria sem ninguém ativo.',
-  'admin-confirmation': 'Este cargo dá acesso de administrador ao Centro. Confirme para salvar.',
   'name-mismatch': 'O nome digitado não é o da conta.',
   'email-taken': 'Já existe uma conta com esse e-mail.',
   'email-refused': 'A Microsoft não aceitou esse e-mail.',
   'microsoft-refused':
     'A Microsoft recusou. Confira a chave, as permissões e o papel do app Contas.',
-  'session-ended': 'Sua sessão terminou. Entre novamente.',
-  unavailable: 'Não foi possível concluir agora. Tente de novo.',
 };
 export const accountsFailureV1 = (error: unknown) =>
-  FAILURE_TEXT_V1[error instanceof AccountsClientErrorV1 ? error.state : 'unavailable'];
+  ACCOUNTS_FAILURE_TEXT_V1[error instanceof AccountsClientErrorV1 ? error.state : 'unavailable'];
 
 const METHOD_LABELS_V1: Record<AccountMethodKindV1, string> = {
   phone: 'Telefone',
@@ -66,6 +64,18 @@ const METHOD_LABELS_V1: Record<AccountMethodKindV1, string> = {
 };
 export const methodTextV1 = ({ kind, ending }: AccountMethodV1) =>
   METHOD_LABELS_V1[kind] + (ending ? ` com final ${ending}` : '');
+
+/** What of a change Microsoft did not do, to tell after it; null when it did all of it. */
+export function undoneV1(done: AccountsResponseV1 | GroupsResponseV1): string | null {
+  if (done.operation === 'reset-mfa' && done.remaining.length > 0)
+    return `A Microsoft não deixou tirar: ${done.remaining.map(methodTextV1).join(', ')}. Um administrador tira no portal do Entra, em Métodos de autenticação.`;
+  if (done.operation !== 'edit') return null;
+  const missed = [
+    ...done.notLeft.map((group) => `continua no grupo ${group}`),
+    ...(done.licenceRefused ? ['a Microsoft não deu a licença'] : []),
+  ];
+  return missed.length === 0 ? null : `Conta salva, mas ${missed.join(' e ')}.`;
+}
 
 /** Text compared without accents and without case. */
 export const plainTextV1 = (value: string) =>

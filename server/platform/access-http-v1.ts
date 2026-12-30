@@ -22,6 +22,7 @@ import { AuthenticationError, requireAuth, type Session } from '../auth/session'
 import type { RuntimeEnv } from '../env';
 import { graphFailureLogV1 } from '../graph/client';
 import { findUserByEmailV1 } from './groups/groups-graph-v1';
+import { LockRefusalV1, requireUnlockedV1 } from './lock/lock-sign-in-v1';
 import {
   enforceOfficialOrigin,
   enforceWriteOrigin,
@@ -57,7 +58,8 @@ const reply = (value: AccessGrantsResponseV1 | { state: AccessFailureStateV1 }, 
   withSecurityHeaders(Response.json(value, { status }), true);
 
 function failureV1(error: unknown): { state: AccessFailureStateV1; status: number } {
-  if (error instanceof AccessRefusalV1) return { state: error.state, status: error.status };
+  if (error instanceof AccessRefusalV1 || error instanceof LockRefusalV1)
+    return { state: error.state, status: error.status };
   if (error instanceof AuthenticationError) return { state: 'refused', status: 401 };
   if (error instanceof AuthorizationError) return { state: 'refused', status: 403 };
   if (error instanceof HttpError && error.status < 500)
@@ -127,6 +129,7 @@ async function applyAccessChangeV1(
 ): Promise<void> {
   enforceWriteOrigin(request, env);
   requireCapability(capabilities, 'platform.settings.write');
+  await requireUnlockedV1(request, env, session);
   const parsed = changeSchemaV1.safeParse(await readBoundedJson(request, 2048));
   if (!parsed.success) throw new HttpError(400, 'Invalid request');
   const email = normalizeAccessEmailV1(parsed.data.email);

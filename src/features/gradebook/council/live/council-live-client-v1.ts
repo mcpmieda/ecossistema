@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import QRCode from 'qrcode';
 import {
   COUNCIL_LIVE_LIMITS_V1,
   councilLiveRoomSchemaV1,
@@ -105,17 +104,6 @@ export function followRoomV1(
 
 /** The link the room's QR opens. */
 export const roomLinkV1 = (code: string) => `${location.origin}/conselho#${code}`;
-
-/** The QR of a link as one SVG path of its dark modules, with the margin the readers need. */
-export function qrPathV1(link: string): { size: number; path: string } {
-  const modules = QRCode.create(link, { errorCorrectionLevel: 'M' }).modules;
-  const quiet = 4;
-  let path = '';
-  for (let row = 0; row < modules.size; row++)
-    for (let column = 0; column < modules.size; column++)
-      if (modules.get(row, column)) path += `M${column + quiet} ${row + quiet}h1v1h-1z`;
-  return { size: modules.size + quiet * 2, path };
-}
 
 /** What the Ficha adds to a card: the student's number, the year's attendance and the disciplinary
  * records. */

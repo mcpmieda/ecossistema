@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ComponentProps } from 'react';
 import {
   Alert,
   Button,
@@ -12,17 +12,20 @@ import {
 } from '@heroui/react';
 import { ChevronRight, History, IdCard, Plus, RotateCcw } from 'lucide-react';
 import {
-  ACCOUNTS_SIGN_IN_RESULTS_V1,
   DELETED_ACCOUNT_DAYS_V1,
+  hasOnlySmsV1,
+  SMS_ENDS_V1,
   type AccountChangeV1,
   type AccountJobTitleV1,
-  type AccountsSignInResultV1,
+  type AccountMethodKindV1,
   type AccountViewV1,
   type DeletedAccountV1,
 } from '../../shared/platform-accounts-v1';
 import { PT_BR_COLLATOR_V1 } from '../../shared/locale-format-v1';
 import { cargoKeyV1 } from '../../shared/platform-groups-v1';
+import { lockActV1 } from '../../shared/platform-lock-v1';
 import { SCHOOL_TIME_ZONE_V1 } from '../../shared/school-time-zone-v1';
+import { AccessQrV1 } from './access-qr-v1';
 import { AccountFormV1, ProvisionalPasswordV1, type AccountSavedV1 } from './account-form-v1';
 import {
   AccountChipsV1,
@@ -30,34 +33,11 @@ import {
   AccountPanelV1,
   type AccountAskV1,
 } from './account-panel-v1';
-import {
-  AccountsClientErrorV1,
-  accountsFailureV1,
-  methodTextV1,
-  plainTextV1,
-  requestAccountsV1,
-} from './accounts-client-v1';
+import { accountsFailureV1, plainTextV1, requestAccountsV1, undoneV1 } from './accounts-client-v1';
 import { NoticeV1, type Notice } from './groups-setting-v1';
-import { takeReturnV1 } from './platform-call-v1';
+import { askedNoticeV1, useLockApprovalsV1 } from './lock-requests-v1';
+import { usePasswordV1, type AskPasswordV1 } from './password-window-v1';
 import { formatDate } from './presentation';
-
-/** What was about to happen when Microsoft asked for the password: this tab keeps it, by id. */
-type PendingV1 = { ask: AccountAskV1; accountId: string } | { ask: 'create' };
-const PENDING_KEY_V1 = 'accounts-pending-v1';
-type ReturnedV1 = { result: AccountsSignInResultV1; pending: PendingV1 | null };
-
-function takeSignInV1(): ReturnedV1 | null {
-  const result = takeReturnV1('contas', ACCOUNTS_SIGN_IN_RESULTS_V1);
-  if (!result) return null;
-  const kept = window.sessionStorage.getItem(PENDING_KEY_V1);
-  window.sessionStorage.removeItem(PENDING_KEY_V1);
-  return { result, pending: kept ? (JSON.parse(kept) as PendingV1) : null };
-}
-const SIGN_IN_NOTICES_V1: Record<Exclude<AccountsSignInResultV1, 'confirmado'>, Notice> = {
-  cancelado: { tone: 'warning', text: 'Senha não confirmada: nada mudou.' },
-  recusado: { tone: 'danger', text: 'A Microsoft não confirmou que é você: nada mudou.' },
-  falhou: { tone: 'danger', text: 'Não foi possível confirmar sua senha. Tente de novo.' },
-};
 
 /** A window that keeps what it shows while it plays its closing. */
 function useWindowV1<T>() {
@@ -71,13 +51,35 @@ function useWindowV1<T>() {
   return { shown, isOpen, open, close };
 }
 
-type SituationV1 = 'todas' | 'ativas' | 'desativadas' | 'excluidas';
+type SituationV1 = 'todas' | 'ativas' | 'desativadas' | 'excluidas' | 'so-sms' | 'sem-mfa';
 const SITUATIONS_V1: readonly (readonly [SituationV1, string])[] = [
   ['todas', 'Todas'],
   ['ativas', 'Ativas'],
   ['desativadas', 'Desativadas'],
   ['excluidas', 'Excluídas'],
 ];
+/** Who still has to register a way to prove who they are; known only once Contas is on. */
+const MFA_SITUATIONS_V1: readonly (readonly [SituationV1, string])[] = [
+  ['so-sms', 'Só SMS'],
+  ['sem-mfa', 'Sem MFA'],
+];
+type MfaV1 = Readonly<Record<string, readonly AccountMethodKindV1[]>>;
+/** Of the ways to sign in, only of who can: an account Microsoft did not answer for is in neither. */
+function inSituationV1(account: AccountViewV1, situation: SituationV1, mfa: MfaV1): boolean {
+  const kinds = account.enabled ? mfa[account.id] : undefined;
+  switch (situation) {
+    case 'ativas':
+      return account.enabled;
+    case 'desativadas':
+      return !account.enabled;
+    case 'so-sms':
+      return kinds !== undefined && hasOnlySmsV1(kinds);
+    case 'sem-mfa':
+      return kinds !== undefined && kinds.every((kind) => kind === 'email');
+    default:
+      return true;
+  }
+}
 const ALL_TITLES_V1 = 'todos';
 const NO_TITLE_V1 = 'sem-cargo';
 
@@ -93,11 +95,13 @@ export function AccountsSettingV1() {
   const [busy, setBusy] = useState(false);
   const [methodsVersion, setMethodsVersion] = useState(0);
   const [historyVersion, setHistoryVersion] = useState(0);
-  const [returned, setReturned] = useState(takeSignInV1);
-  const card = useRef<HTMLDivElement>(null);
+  const [mfa, setMfa] = useState<MfaV1>({});
+  const password = usePasswordV1();
+  const approvals = useLockApprovalsV1();
   const panel = useWindowV1<string>();
   const form = useWindowV1<{ account: AccountViewV1 | null; key: number }>();
   const confirm = useWindowV1<{ ask: AccountAskV1; account: AccountViewV1; key: number }>();
+  const qr = useWindowV1<AccountViewV1>();
   // The password just given: forgotten as soon as its window closes.
   const [given, setGiven] = useState<Omit<
     ComponentProps<typeof ProvisionalPasswordV1>,
@@ -116,53 +120,17 @@ export function AccountsSettingV1() {
     const controller = new AbortController();
     void load(controller.signal);
     return () => controller.abort();
-  }, [load]);
-
-  const { open: openForm } = form;
-  const { open: openConfirm } = confirm;
-  // Only the question: two windows opened at the same moment leave each other out of reach.
-  const proceed = useCallback(
-    (pending: PendingV1, accounts: readonly AccountViewV1[]) => {
-      if (pending.ask === 'create') return openForm({ account: null, key: Date.now() });
-      const account = accounts.find(({ id }) => id === pending.accountId);
-      if (account) openConfirm({ ask: pending.ask, account, key: Date.now() });
-    },
-    [openForm, openConfirm],
-  );
-  // Back from Microsoft, with the page loaded again or not (the address changes only after the '#').
+  }, [load, approvals]);
+  const connected = data?.connected ?? false;
+  // After the list, which does not wait for it; without it, only its filters stay empty.
   useEffect(() => {
-    const onHash = () => {
-      const next = takeSignInV1();
-      if (next) setReturned(next);
-    };
-    window.addEventListener('hashchange', onHash);
-    return () => window.removeEventListener('hashchange', onHash);
-  }, []);
-  useEffect(() => {
-    if (!returned || !data) return;
-    setReturned(null);
-    card.current?.scrollIntoView?.({ block: 'start' });
-    if (returned.result !== 'confirmado') setNotice(SIGN_IN_NOTICES_V1[returned.result]);
-    else if (returned.pending) proceed(returned.pending, data.accounts);
-  }, [returned, data, proceed]);
-
-  /** A sensitive change opens once the person has confirmed their password in the last minutes:
-   * otherwise the browser goes to Microsoft, and comes back to it. */
-  async function begin(pending: PendingV1) {
-    setNotice(null);
-    setBusy(true);
-    try {
-      const { authorizeUrl } = await requestAccountsV1({ operation: 'sign-in' });
-      if (authorizeUrl) {
-        window.sessionStorage.setItem(PENDING_KEY_V1, JSON.stringify(pending));
-        window.location.assign(authorizeUrl);
-      } else proceed(pending, data?.accounts ?? []);
-    } catch (error) {
-      setNotice({ tone: 'danger', text: accountsFailureV1(error) });
-    } finally {
-      setBusy(false);
-    }
-  }
+    if (!connected) return;
+    const controller = new AbortController();
+    requestAccountsV1({ operation: 'mfa' }, controller.signal)
+      .then((answer) => setMfa(answer.accounts))
+      .catch(() => undefined);
+    return () => controller.abort();
+  }, [connected, methodsVersion, approvals]);
 
   const put = (account: AccountViewV1) =>
     setData(
@@ -188,9 +156,11 @@ export function AccountsSettingV1() {
   async function enable(account: AccountViewV1) {
     setBusy(true);
     try {
-      await setEnabled(account, true);
+      const notConfirmed = await password.ask();
+      if (notConfirmed === null) await setEnabled(account, true);
+      else setNotice({ tone: 'danger', text: notConfirmed });
     } catch (error) {
-      setNotice({ tone: 'danger', text: accountsFailureV1(error) });
+      setNotice(askedNoticeV1(error) ?? { tone: 'danger', text: accountsFailureV1(error) });
     } finally {
       setBusy(false);
     }
@@ -199,11 +169,15 @@ export function AccountsSettingV1() {
   /** What was confirmed is done here; the answer is why it did not work, or null. */
   async function run(ask: AccountAskV1, account: AccountViewV1, confirmName: string) {
     const accountId = account.id;
+    const notConfirmed = await password.ask(
+      ask === 'disable' || ask === 'end-sessions' ? null : lockActV1(ask, accountId),
+    );
+    if (notConfirmed !== null) return notConfirmed;
     try {
       if (ask === 'disable') await setEnabled(account, false);
       if (ask === 'reset-password') {
-        const { password } = await requestAccountsV1({ operation: ask, accountId });
-        setGiven({ account, password, licenceRefused: false });
+        const answer = await requestAccountsV1({ operation: ask, accountId });
+        setGiven({ account, password: answer.password, licenceRefused: false });
         changed(null);
       }
       if (ask === 'end-sessions') {
@@ -211,15 +185,12 @@ export function AccountsSettingV1() {
         changed({ tone: 'success', text: 'Sessões encerradas.' });
       }
       if (ask === 'reset-mfa') {
-        const { remaining } = await requestAccountsV1({ operation: ask, accountId });
+        const undone = undoneV1(await requestAccountsV1({ operation: ask, accountId }));
         setMethodsVersion((version) => version + 1);
         changed(
-          remaining.length === 0
-            ? { tone: 'success', text: 'No próximo login a pessoa cadastra o MFA de novo.' }
-            : {
-                tone: 'warning',
-                text: `A Microsoft não deixou tirar: ${remaining.map(methodTextV1).join(', ')}. Um administrador tira no portal do Entra, em Métodos de autenticação.`,
-              },
+          undone
+            ? { tone: 'warning', text: undone }
+            : { tone: 'success', text: 'No próximo login a pessoa cadastra o MFA de novo.' },
         );
       }
       if (ask === 'delete') {
@@ -237,51 +208,44 @@ export function AccountsSettingV1() {
       confirm.close();
       return null;
     } catch (error) {
-      // The ten minutes went by with the window open: the password is asked again.
-      if (error instanceof AccountsClientErrorV1 && error.state === 'sign-in-required') {
-        await begin({ ask, accountId });
-        return null;
-      }
-      return accountsFailureV1(error);
+      const asked = askedNoticeV1(error);
+      if (!asked) return accountsFailureV1(error);
+      changed(asked);
+      confirm.close();
+      return null;
     }
   }
 
-  function saved({ account, password, notLeft, licenceRefused }: AccountSavedV1) {
+  function saved(answer: AccountSavedV1) {
     form.close();
-    put(account);
-    if (password) {
-      setGiven({ account, password, licenceRefused });
+    put(answer.account);
+    if (answer.operation === 'create') {
+      setGiven(answer);
       changed(null);
       return;
     }
-    const missed = [
-      ...notLeft.map((group) => `continua no grupo ${group}`),
-      ...(licenceRefused ? ['a Microsoft não deu a licença'] : []),
-    ];
-    changed(
-      missed.length === 0
-        ? { tone: 'success', text: 'Conta salva.' }
-        : { tone: 'warning', text: `Conta salva, mas ${missed.join(' e ')}.` },
-    );
+    const undone = undoneV1(answer);
+    changed(undone ? { tone: 'warning', text: undone } : { tone: 'success', text: 'Conta salva.' });
   }
 
   // Kept while the panel closes on a deleted account.
   const current = data?.accounts.find(({ id }) => id === panel.shown) ?? confirm.shown?.account;
 
   return (
-    // Room for the fixed bar on top, when the page comes back to this card.
-    <Card ref={card} variant="default" className="mt-5 scroll-mt-16 overflow-hidden">
+    <Card variant="default" className="mt-5 overflow-hidden">
       <Card.Header className="border-b border-border/60">
         <div className="flex w-full flex-wrap items-center gap-3">
           <IdCard className="size-5 text-accent" aria-hidden="true" />
           <Card.Title>Contas</Card.Title>
-          {data?.connected ? (
+          {connected ? (
             <Button
               size="sm"
               variant="secondary"
               className="ml-auto"
-              isPending={busy && !panel.isOpen}
-              onPress={() => void begin({ ask: 'create' })}
+              onPress={() => {
+                setNotice(null);
+                form.open({ account: null, key: Date.now() });
+              }}
             >
               <Plus className="size-4" aria-hidden="true" />
               Nova conta
@@ -319,6 +283,8 @@ export function AccountsSettingV1() {
             <AccountListV1
               accounts={data.accounts}
               connected={data.connected}
+              mfa={mfa}
+              askPassword={password.ask}
               onOpen={(account) => {
                 setNotice(null);
                 panel.open(account.id);
@@ -328,6 +294,7 @@ export function AccountsSettingV1() {
                 if (account) put(account);
                 else void load();
               }}
+              onAsked={changed}
             />
             <AccountHistoryV1 version={historyVersion} />
           </>
@@ -348,13 +315,11 @@ export function AccountsSettingV1() {
           }}
           onEdit={() => form.open({ account: current, key: Date.now() })}
           onEnable={() => void enable(current)}
-          onAsk={(ask) =>
-            ask === 'disable'
-              ? confirm.open({ ask, account: current, key: Date.now() })
-              : void begin({ ask, accountId: current.id })
-          }
+          onAsk={(ask) => confirm.open({ ask, account: current, key: Date.now() })}
+          onQr={() => qr.open(current)}
         />
       ) : null}
+      {qr.shown ? <AccessQrV1 account={qr.shown} isOpen={qr.isOpen} onClose={qr.close} /> : null}
       {confirm.shown ? (
         <AccountConfirmV1
           key={confirm.shown.key}
@@ -372,11 +337,17 @@ export function AccountsSettingV1() {
           accounts={data.accounts}
           jobTitles={data.jobTitles}
           isOpen={form.isOpen}
+          askPassword={password.ask}
           onClose={form.close}
           onSaved={saved}
+          onAsked={(asked) => {
+            form.close();
+            changed(asked);
+          }}
         />
       ) : null}
       {given ? <ProvisionalPasswordV1 {...given} onClose={() => setGiven(null)} /> : null}
+      {password.dialog}
     </Card>
   );
 }
@@ -388,14 +359,21 @@ const TEXTS_V1 = 'grid min-w-0 flex-1 gap-x-4 sm:grid-cols-[minmax(0,3fr)_minmax
 function AccountListV1({
   accounts,
   connected,
+  mfa,
+  askPassword,
   onOpen,
   onRestored,
+  onAsked,
 }: Readonly<{
   accounts: readonly AccountViewV1[];
   connected: boolean;
+  mfa: MfaV1;
+  askPassword: AskPasswordV1;
   onOpen: (account: AccountViewV1) => void;
   /** The account is null while Entra does not show it yet. */
   onRestored: (name: string, account: AccountViewV1 | null) => void;
+  /** Coming back makes an administrator: it waits for a second person. */
+  onAsked: (notice: Notice) => void;
 }>) {
   const [text, setText] = useState('');
   const [title, setTitle] = useState(ALL_TITLES_V1);
@@ -415,9 +393,12 @@ function AccountListV1({
     );
   };
   const shown = accounts.filter(
-    (account) =>
-      matches(account) && (situation === 'todas' || account.enabled === (situation === 'ativas')),
+    (account) => matches(account) && inSituationV1(account, situation, mfa),
   );
+  const situations = connected ? [...SITUATIONS_V1, ...MFA_SITUATIONS_V1] : SITUATIONS_V1;
+  const missing = (id: SituationV1) =>
+    accounts.filter((account) => inSituationV1(account, id, mfa)).length;
+  const isRead = Object.keys(mfa).length > 0;
 
   return (
     <div className="grid grid-cols-1 gap-4">
@@ -463,18 +444,39 @@ function AccountListV1({
         disallowEmptySelection
         selectedKeys={[situation]}
         onSelectionChange={(keys) => {
-          const next = SITUATIONS_V1.find(([id]) => keys.has(id));
+          const next = situations.find(([id]) => keys.has(id));
           if (next) setSituation(next[0]);
         }}
       >
-        {SITUATIONS_V1.map(([id, label]) => (
-          <ToggleButton key={id} id={id} className="max-sm:w-full">
-            {label}
-          </ToggleButton>
-        ))}
+        {situations.map(([id, label]) => {
+          const isOfMfa = id === 'so-sms' || id === 'sem-mfa';
+          return (
+            // Room for the count, which comes after the list.
+            <ToggleButton
+              key={id}
+              id={id}
+              className={`max-sm:w-full ${isOfMfa ? 'sm:min-w-28' : ''}`}
+            >
+              {label}
+              {isOfMfa && isRead ? ` · ${missing(id)}` : ''}
+            </ToggleButton>
+          );
+        })}
       </ToggleButtonGroup>
+      {situation === 'so-sms' ? (
+        <p className="text-sm text-muted">
+          A Microsoft desliga o SMS a partir de {SMS_ENDS_V1}. Até lá, cada pessoa precisa cadastrar
+          a chave de acesso, que abre a conta com a digital.
+        </p>
+      ) : null}
       {situation === 'excluidas' ? (
-        <DeletedAccountsV1 connected={connected} matches={matches} onRestored={onRestored} />
+        <DeletedAccountsV1
+          connected={connected}
+          matches={matches}
+          askPassword={askPassword}
+          onRestored={onRestored}
+          onAsked={onAsked}
+        />
       ) : (
         <ul
           className="grid max-h-[32rem] divide-y divide-border/60 overflow-y-auto rounded-xl border border-border"
@@ -524,11 +526,15 @@ const lastDayV1 = (deletedAt: string) =>
 function DeletedAccountsV1({
   connected,
   matches,
+  askPassword,
   onRestored,
+  onAsked,
 }: Readonly<{
   connected: boolean;
   matches: (account: DeletedAccountV1) => boolean;
+  askPassword: AskPasswordV1;
   onRestored: (name: string, account: AccountViewV1 | null) => void;
+  onAsked: (notice: Notice) => void;
 }>) {
   const [accounts, setAccounts] = useState<DeletedAccountV1[] | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
@@ -547,12 +553,20 @@ function DeletedAccountsV1({
   async function restore({ id, name }: DeletedAccountV1) {
     setRestoring(id);
     setFailure(null);
+    const notConfirmed = await askPassword();
+    if (notConfirmed !== null) {
+      setFailure(notConfirmed);
+      setRestoring(null);
+      return;
+    }
     try {
       const answer = await requestAccountsV1({ operation: 'restore', accountId: id });
       setAccounts((list) => list?.filter((account) => account.id !== id) ?? null);
       onRestored(name, answer.account);
     } catch (error) {
-      setFailure(accountsFailureV1(error));
+      const asked = askedNoticeV1(error);
+      if (asked) onAsked(asked);
+      else setFailure(accountsFailureV1(error));
     } finally {
       setRestoring(null);
     }

@@ -7,6 +7,7 @@ import {
   GROUP_RULE_NOTE_MAX_V1,
   GROUPS_PATH_V1,
   GROUPS_READ_OPERATIONS_V1,
+  seenTextV1,
   type GroupRoleV1,
   type GroupsFailureStateV1,
   type GroupsResponseV1,
@@ -15,7 +16,7 @@ import {
 import { ACCOUNT_EMAIL_PATTERN_V1 } from '../../../shared/platform-access-v1';
 import { capabilitiesForSession, requireCapability } from '../../auth/capabilities';
 import { AuthorizationError } from '../../auth/roles';
-import { AuthenticationError, requireAuth } from '../../auth/session';
+import { AuthenticationError, requireAuth, type Session } from '../../auth/session';
 import type { RuntimeEnv } from '../../env';
 import {
   enforceOfficialOrigin,
@@ -24,6 +25,9 @@ import {
   readBoundedJson,
   withSecurityHeaders,
 } from '../../http/security';
+import { tellSecretariaV1 } from '../lock/lock-notice-v1';
+import { needSecondPersonV1, type LockContextV1 } from '../lock/lock-requests-v1';
+import { LockRefusalV1, requireUnlockedV1 } from '../lock/lock-sign-in-v1';
 import {
   groupsContextV1,
   GroupsRefusalV1,
@@ -70,6 +74,8 @@ const requestSchemaV1 = z.discriminatedUnion('operation', [
       operation: z.literal('add-member'),
       groupId: id,
       email: z.string().trim().toLowerCase().regex(ACCOUNT_EMAIL_PATTERN_V1),
+      /** Whose the e-mail was when a second person was asked. */
+      personId: id.optional(),
     })
     .strict(),
   z
@@ -106,7 +112,7 @@ const requestSchemaV1 = z.discriminatedUnion('operation', [
         .regex(/^\d{1,9}$/u)
         .optional(),
       etag: z.string().max(200).optional(),
-      cargo: z.string().trim().min(1).max(GROUP_RULE_CARGO_MAX_V1),
+      cargo: z.string().overwrite(seenTextV1).min(1).max(GROUP_RULE_CARGO_MAX_V1),
       action: z.enum(['ADICIONAR', 'IGNORAR']),
       groupId: id.optional(),
       active: z.boolean(),
@@ -126,7 +132,8 @@ type GroupsRequestV1 = z.infer<typeof requestSchemaV1>;
 const reply = (value: GroupsResponseV1 | { contractVersion: 1; state: string }, status = 200) =>
   withSecurityHeaders(Response.json(value, { status }), true);
 
-const sameName = (left: string, right: string) =>
+/** Names that read the same: case, accents and signs that are not seen do not tell them apart. */
+export const sameNameV1 = (left: string, right: string) =>
   left.trim().localeCompare(right.trim(), 'pt-BR', { sensitivity: 'base' }) === 0;
 
 async function viewV1(
@@ -282,12 +289,21 @@ async function recordedV1<T>(
 
 async function addMemberV1(
   context: ContextV1,
-  input: { groupId: string; email: string },
+  input: { groupId: string; email: string; personId?: string },
 ): Promise<GroupsResponseV1> {
   const { graph } = context;
   const reach = await reachableV1(context, input.groupId);
   const person = await graph.person(input.email);
-  if (!person) throw new GroupsRefusalV1('person-not-found', 404);
+  // Approved for one person, the e-mail may be of another account by now.
+  if (!person || (input.personId && !sameIdV1(person.id, input.personId)))
+    throw new GroupsRefusalV1('person-not-found', 404);
+  if (reach.role === 'ADMINISTRADOR')
+    await needSecondPersonV1(context, {
+      change: 'add-member',
+      input: { ...input, personId: person.id },
+      subject: `${person.name ?? '—'} (${person.email ?? input.email})`,
+      detail: null,
+    });
   const change = {
     action: 'add-member' as const,
     groupId: input.groupId,
@@ -295,7 +311,12 @@ async function addMemberV1(
     target: person.email ?? input.email,
   };
   const result = await recordedV1(context, change, 'added', () =>
-    graph.addMember(input.groupId, person.id).catch(groupGoneV1),
+    graph.addMember(input.groupId, person.id).catch(async (error: unknown) => {
+      // A lost answer (timeout, 5xx) may hide that Entra did it.
+      const isLost = error instanceof GraphError && error.status >= 500;
+      const isThere = isLost && (await graph.isMember(input.groupId, person.id).catch(() => false));
+      return isThere ? ('added' as const) : groupGoneV1(error);
+    }),
   );
   return { contractVersion: 1, state: 'ok', operation: 'add-member', result, person };
 }
@@ -322,6 +343,14 @@ export async function removeMemberV1(
       throw new GroupsRefusalV1('group-not-found', 404);
     return answer;
   });
+  if (reach.role === 'ADMINISTRADOR' && result === 'removed')
+    context.later(
+      tellSecretariaV1(
+        env,
+        'Mudança na Secretaria',
+        `${session.name} tirou ${change.target} da Secretaria.`,
+      ),
+    );
   return { contractVersion: 1, state: 'ok', operation: 'remove-member', result };
 }
 
@@ -337,7 +366,7 @@ async function createGroupV1(
     roleGroupsV1(env).map(([groupId]) => graph.group(groupId).catch(() => null)),
   );
   const taken = [...managed.map((group) => group.name), ...roleNames.map((g) => g?.name)];
-  if (taken.some((name) => name && sameName(name, input.name)))
+  if (taken.some((name) => name && sameNameV1(name, input.name)))
     throw new GroupsRefusalV1('name-taken', 409);
   const created = await createInEntraV1(context, input, ownerId);
   // The history keeps the new group's id even if the Centro cannot keep the group itself.
@@ -448,12 +477,28 @@ async function findCreatedV1(graph: GroupsGraphPortV1, mailNickname: string) {
 }
 
 function failureV1(error: unknown): { state: GroupsFailureStateV1; status: number } {
-  if (error instanceof GroupsRefusalV1) return { state: error.state, status: error.status };
+  if (error instanceof GroupsRefusalV1 || error instanceof LockRefusalV1)
+    return { state: error.state, status: error.status };
   if (error instanceof AuthenticationError) return { state: 'not-authorized', status: 401 };
   if (error instanceof AuthorizationError) return { state: 'not-authorized', status: 403 };
   if (error instanceof HttpError && error.status < 500)
     return { state: 'invalid-request', status: error.status };
   return { state: 'unavailable', status: 503 };
+}
+
+/** A change another person of the Secretaria approved, read again as it was asked. */
+export async function runApprovedGroupsV1(
+  env: RuntimeEnv,
+  session: Session,
+  input: object,
+  later: LockContextV1['later'],
+): Promise<GroupsResponseV1> {
+  const context = groupsContextV1(env, session, { approved: true, later });
+  try {
+    return await runV1(context, requestSchemaV1.parse(input));
+  } finally {
+    await context.store?.close();
+  }
 }
 
 /**
@@ -464,6 +509,7 @@ function failureV1(error: unknown): { state: GroupsFailureStateV1; status: numbe
 export async function handleGroupsRequestV1(
   request: Request,
   env: RuntimeEnv,
+  later: LockContextV1['later'],
 ): Promise<Response | null> {
   if (new URL(request.url).pathname !== GROUPS_PATH_V1) return null;
   let operation = 'unknown';
@@ -477,7 +523,9 @@ export async function handleGroupsRequestV1(
     const parsed = requestSchemaV1.safeParse(await readBoundedJson(request, 2048));
     if (!parsed.success) throw new HttpError(400, 'Invalid request');
     operation = parsed.data.operation;
-    const context = groupsContextV1(env, session);
+    const isRead = (GROUPS_READ_OPERATIONS_V1 as readonly string[]).includes(operation);
+    if (!isRead) await requireUnlockedV1(request, env, session);
+    const context = groupsContextV1(env, session, { approved: false, later });
     correlationId = context.correlationId;
     // The request's connections end with it.
     try {
@@ -493,7 +541,7 @@ export async function handleGroupsRequestV1(
         return response;
       }
       const answer = await runV1(context, parsed.data);
-      if (!(GROUPS_READ_OPERATIONS_V1 as readonly string[]).includes(operation))
+      if (!isRead)
         console.log(JSON.stringify({ event: 'groups_changed', operation, correlationId }));
       return reply(answer);
     } finally {

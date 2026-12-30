@@ -19,6 +19,8 @@ const CACHE_LIMIT_V1 = 1000;
 export type SessionRevocationPortV1 = {
   isRevoked(sid: string): Promise<boolean>;
   revoke(sid: string, expiresAtSeconds: number): Promise<void>;
+  /** False when the id was already there. */
+  takeOnce(id: string, expiresAtSeconds: number): Promise<boolean>;
 };
 
 /** A new random session id: 128 bits, base64url (22 characters). */
@@ -54,6 +56,15 @@ function postgresRevocationV1(connectionString: string): SessionRevocationPortV1
           'DELETE FROM admin_session.revoked_v1 WHERE expires_at < statement_timestamp()',
           [],
         );
+      }),
+    takeOnce: (id, expiresAtSeconds) =>
+      withShortDatabaseV1(connectionString, async (db) => {
+        const taken = await db.query(
+          `INSERT INTO admin_session.revoked_v1 (sid, expires_at) VALUES ($1, to_timestamp($2))
+           ON CONFLICT (sid) DO NOTHING RETURNING sid`,
+          [id, expiresAtSeconds],
+        );
+        return taken.length > 0;
       }),
   };
 }
@@ -118,6 +129,20 @@ export async function isSessionRevokedV1(
       return { value: false, until: Date.now() + FAILURE_CACHE_MS_V1 };
     },
   );
+}
+
+/**
+ * Takes an id that serves only once (the password typed for one change), beside the ended sessions:
+ * false when it had been used. Unlike them, without a database nothing passes: the failure is thrown.
+ */
+export async function takeOnceV1(
+  env: RuntimeEnv,
+  id: string,
+  expiresAtSeconds: number,
+): Promise<boolean> {
+  const port = portV1(env);
+  if (!port) throw new Error('No database to take the id in');
+  return port.takeOnce(id, expiresAtSeconds);
 }
 
 /** Records the session as ended. Never throws: "Sair" always clears the cookie. */

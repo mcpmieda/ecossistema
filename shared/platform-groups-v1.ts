@@ -1,3 +1,5 @@
+import type { LockFailureStateV1 } from './platform-lock-v1';
+
 /**
  * Grupos do Microsoft 365 managed from the Centro (#1513). Only the five role groups and the
  * groups the Centro created are reachable; every change goes to Entra through the Graph Backend app.
@@ -67,6 +69,9 @@ export type GroupRuleV1 = {
   etag: string | null;
 };
 export const GROUP_RULE_CARGO_MAX_V1 = 120;
+/** What is seen of a text, without the signs that are not (a name pasted from a message brings some):
+ * the flow and the Centro do not trim or compare them alike, and a title would look like another. */
+export const seenTextV1 = (text: string) => text.replaceAll(/\p{C}/gu, '').trim();
 /** The job title as the flow compares it: `toLower(trim(...))`, inner spaces kept. */
 export const cargoKeyV1 = (cargo: string) => cargo.trim().toLowerCase();
 export const GROUP_RULE_NOTE_MAX_V1 = 300;
@@ -200,8 +205,7 @@ export type GroupDeleteResultV1 = (typeof GROUP_DELETE_RESULTS_V1)[number];
  * - `group-unrecorded`: the group was created in Entra but the Centro could not keep it.
  */
 export type GroupsFailureStateV1 =
-  | 'invalid-request'
-  | 'not-authorized'
+  | LockFailureStateV1
   | 'not-allowed'
   | 'person-not-found'
   | 'self-removal'
@@ -213,7 +217,6 @@ export type GroupsFailureStateV1 =
   | 'rule-changed'
   | 'group-has-rules'
   | 'group-not-found'
-  | 'group-unrecorded'
-  | 'unavailable';
+  | 'group-unrecorded';
 
 export type GroupsFailureV1 = { contractVersion: 1; state: GroupsFailureStateV1 };

@@ -33,7 +33,7 @@ const GROUP_DELETE_SIGN_IN_V1: NewSignInKindV1 = {
   purpose: 'group-delete',
   // `profile` brings the name the ID token check requires.
   scope: 'openid profile https://graph.microsoft.com/Group.ReadWrite.All',
-  param: 'grupos',
+  returnTo: '/#/configuracoes?grupos=',
 };
 type DeletedGroupV1 = { groupId: string; groupName: string };
 
@@ -105,7 +105,7 @@ export async function handleGroupDeleteCallbackV1(
       !capabilitiesForSession(session).includes('platform.groups.manage')
     )
       return finishV1('recusado', 'session');
-    context = groupsContextV1(env, session);
+    context = groupsContextV1(env, session, { approved: false, later: () => undefined });
   } catch {
     return finishV1('falhou', 'session');
   }

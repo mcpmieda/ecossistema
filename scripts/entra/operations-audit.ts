@@ -248,7 +248,7 @@ const SHAREPOINT_ISOLATION_PROBE_SITE_ID =
  * The exact Microsoft Graph application permissions each app may hold (#1513). The Web app signs
  * people in with delegated scopes only; the Graph Backend reads the selected SharePoint sites and
  * lists, the users, and manages the members of the Centro's groups; Contas changes the accounts
- * (#1744, docs/infra/CONTAS.md) and never holds the one of the Temporary Access Pass. Any other one
+ * (#1744, docs/infra/CONTAS.md) and only deletes ways to sign in, never registers one. Any other one
  * is critical drift; a missing one breaks a module and is critical too.
  */
 const EXPECTED_APPLICATION_ROLES: Record<EntraTargetV1, ReadonlySet<string>> = {
@@ -266,9 +266,10 @@ const EXPECTED_APPLICATION_ROLES: Record<EntraTargetV1, ReadonlySet<string>> = {
     'cc117bb9-00cf-4eb8-b580-ea2a878fe8f7', // User-PasswordProfile.ReadWrite.All
     '77f3a031-c388-4f99-b373-dc68676a979e', // User.RevokeSessions.All
     '38d9df27-64da-44fd-b7c5-a6fbac20248f', // UserAuthenticationMethod.Read.All
-    '6e85d483-7092-4375-babe-0a94a8213a58', // UserAuthMethod-Phone.ReadWrite.All
-    'c833c349-a1ab-4b6d-94a2-fa9a8674420c', // UserAuthMethod-MicrosoftAuthApp.ReadWrite.All
-    '787442d4-3c6e-4e99-aa95-8ccca20a48ff', // UserAuthMethod-SoftwareOATH.ReadWrite.All
+    '59f17651-8b6c-494e-a269-4ac582fbbca0', // UserAuthMethod-Phone.Delete.All
+    'ae494ca6-9612-417a-972a-ef52efaf2de3', // UserAuthMethod-MicrosoftAuthApp.Delete.All
+    'e5676e10-1a16-452b-ad10-71f54b755852', // UserAuthMethod-SoftwareOATH.Delete.All
+    '9563fbd0-03a7-466e-8042-63d668b7d1a3', // UserAuthMethod-Passkey.Delete.All
   ]),
 };
 

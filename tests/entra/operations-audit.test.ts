@@ -80,16 +80,17 @@ const CONTAS_APP_ID = '44444444-4444-4444-8444-444444444444';
 const CONTAS_PRINCIPAL = '77777777-7777-4777-8777-777777777777';
 /** `roles`: how many directory roles it holds, or the status that refuses to tell. */
 type ContasV1 = { permissions: readonly string[]; roles: number };
-/** The eight of docs/infra/CONTAS.md. */
+/** The ones of docs/infra/CONTAS.md. */
 const CONTAS_PERMISSIONS = [
   '741f803b-c850-494e-b5df-cde7c675a1ca',
   'eccc023d-eccf-4e7b-9683-8813ab36cecc',
   'cc117bb9-00cf-4eb8-b580-ea2a878fe8f7',
   '77f3a031-c388-4f99-b373-dc68676a979e',
   '38d9df27-64da-44fd-b7c5-a6fbac20248f',
-  '6e85d483-7092-4375-babe-0a94a8213a58',
-  'c833c349-a1ab-4b6d-94a2-fa9a8674420c',
-  '787442d4-3c6e-4e99-aa95-8ccca20a48ff',
+  '59f17651-8b6c-494e-a269-4ac582fbbca0',
+  'ae494ca6-9612-417a-972a-ef52efaf2de3',
+  'e5676e10-1a16-452b-ad10-71f54b755852',
+  '9563fbd0-03a7-466e-8042-63d668b7d1a3',
 ];
 /** The audit of a tenant whose Graph Backend holds these permissions and, once it exists, whose
  * Contas app is this one. */

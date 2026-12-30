@@ -1,5 +1,5 @@
 import {
-  ACCOUNT_SIGN_IN_OPERATIONS_V1,
+  ACCOUNTS_READ_OPERATIONS_V1,
   REDONE_METHODS_V1,
   type AccountChangeV1,
   type AccountJobTitleV1,
@@ -10,6 +10,8 @@ import {
   type DeletedAccountV1,
 } from '../../shared/platform-accounts-v1';
 import { cargoKeyV1 } from '../../shared/platform-groups-v1';
+import { lockActV1, type LockRequestViewV1 } from '../../shared/platform-lock-v1';
+import { previewLockV1 } from './lock-preview-v1';
 
 /** Synthetic accounts for the local preview of Configurações › Contas; no real person. */
 const SECRETARIA = '10000000-0000-4000-8000-000000000001';
@@ -71,20 +73,19 @@ let deleted: DeletedAccountV1[] = [
     deletedAt: new Date(Date.now() - 12 * 86_400_000).toISOString(),
   },
 ];
-const methods = new Map<string, AccountMethodV1[]>(
-  accounts.map(({ id }) => [
-    id,
-    [
-      { kind: 'phone', ending: '88' },
-      { kind: 'authenticator', ending: null },
-      { kind: 'email', ending: null },
-    ],
-  ]),
-);
+const PHONE: AccountMethodV1 = { kind: 'phone', ending: '88' };
+/** Most with only the SMS, some with the access key already, one with nothing. */
+const WAYS: AccountMethodV1[][] = [
+  [PHONE],
+  [PHONE, { kind: 'email', ending: null }],
+  [PHONE],
+  [PHONE, { kind: 'authenticator', ending: null }, { kind: 'passkey', ending: null }],
+  [],
+];
+const methods = new Map(accounts.map(({ id }, index) => [id, WAYS[index % WAYS.length]!]));
 /** The person whose phone Microsoft does not let go, to see what the screen says then. */
 const STUBBORN = accounts.find(({ name }) => name === 'Carla Sintética')!.id;
 const changes: AccountChangeV1[] = [];
-let signedInUntil = 0;
 
 /** `?contas=desligadas` in the address shows the screen before the Contas app exists. */
 const connected = () => new URLSearchParams(window.location.search).get('contas') !== 'desligadas';
@@ -131,8 +132,6 @@ function changeV1(
       } = input;
       const jobTitle = typed || null;
       const titleChanged = cargoKeyV1(typed) !== cargoKeyV1(account.jobTitle ?? '');
-      if (titleChanged && leadsToAdmin(typed) && !input.confirmAdmin)
-        return refuse(409, 'admin-confirmation');
       record({
         action: 'edit',
         account: account.email,
@@ -150,6 +149,7 @@ function changeV1(
           titleGroups: groupsOf(jobTitle),
         }),
         notLeft: [],
+        licenceRefused: false,
       });
     }
     case 'set-enabled':
@@ -158,7 +158,7 @@ function changeV1(
       return ok({ operation: 'set-enabled' });
     case 'reset-password':
       record({ action: 'reset-password', account: account.email });
-      return ok({ operation: 'reset-password', password: samplePassword() });
+      return ok({ operation: 'reset-password', account, password: samplePassword() });
     case 'end-sessions':
       record({ action: 'end-sessions', account: account.email });
       return ok({ operation: 'end-sessions' });
@@ -200,7 +200,6 @@ function restoreV1(accountId: string): PreviewReplyV1 {
 
 function createV1(input: Extract<AccountsRequestV1, { operation: 'create' }>): PreviewReplyV1 {
   if (accounts.some(({ email }) => email === input.email)) return refuse(409, 'email-taken');
-  if (leadsToAdmin(input.jobTitle) && !input.confirmAdmin) return refuse(409, 'admin-confirmation');
   const account = person(input.name, input.jobTitle || null, {
     email: input.email,
     department: input.department || null,
@@ -210,15 +209,59 @@ function createV1(input: Extract<AccountsRequestV1, { operation: 'create' }>): P
   });
   accounts = [...accounts, account];
   record({ action: 'create', account: account.email, detail: account.jobTitle });
-  return ok({ operation: 'create', account, password: samplePassword() });
+  return ok({
+    operation: 'create',
+    account,
+    password: samplePassword(),
+    licenceRefused: false,
+  });
+}
+
+/** What waits for a second person: a job title of the Secretaria, or the account of one of it. */
+function heldV1(
+  input: AccountsRequestV1,
+  account: Pick<AccountViewV1, 'name' | 'email' | 'jobTitle'> | undefined,
+  body: string,
+) {
+  const held = (
+    change: LockRequestViewV1['change'],
+    { name, email }: Pick<AccountViewV1, 'name' | 'email'>,
+    detail: string | null = null,
+  ) => ({
+    change,
+    subject: `${name} (${email})`,
+    detail,
+    run: () => previewAccountsV1(body, true),
+  });
+  if (input.operation === 'create' && leadsToAdmin(input.jobTitle))
+    return held('create', input, input.jobTitle);
+  if (!account) return null;
+  if (input.operation === 'edit' && input.jobTitle !== undefined && leadsToAdmin(input.jobTitle))
+    return held('edit', account, `${account.jobTitle ?? 'sem cargo'} → ${input.jobTitle}`);
+  const change =
+    input.operation === 'set-enabled' && input.enabled
+      ? 'enable'
+      : (['restore', 'reset-password', 'reset-mfa'] as const).find((is) => is === input.operation);
+  return change && leadsToAdmin(account.jobTitle ?? '') ? held(change, account) : null;
+}
+/** Before a change, the lock; it is not there for one a second person approved. */
+function stoppedV1(input: AccountsRequestV1, body: string): PreviewReplyV1 | null {
+  if (ACCOUNTS_READ_OPERATIONS_V1.includes(input.operation)) return null;
+  const { operation } = input;
+  const account =
+    'accountId' in input && [...accounts, ...deleted].find(({ id }) => id === input.accountId);
+  const act =
+    operation === 'delete' || operation === 'reset-password' || operation === 'reset-mfa'
+      ? lockActV1(operation, input.accountId)
+      : null;
+  return previewLockV1(act, heldV1(input, account || undefined, body));
 }
 
 /** The answer of POST /api/platform/accounts in the preview, with its status. */
-export function previewAccountsV1(body: string): PreviewReplyV1 {
+export function previewAccountsV1(body: string, approved = false): PreviewReplyV1 {
   const input = JSON.parse(body) as AccountsRequestV1;
-  const signedIn = Date.now() < signedInUntil;
-  if (ACCOUNT_SIGN_IN_OPERATIONS_V1.includes(input.operation) && !signedIn)
-    return refuse(403, 'sign-in-required');
+  const stopped = approved ? null : stoppedV1(input, body);
+  if (stopped) return stopped;
   switch (input.operation) {
     case 'list':
       return ok({ operation: 'list', connected: connected(), accounts, jobTitles });
@@ -226,12 +269,12 @@ export function previewAccountsV1(body: string): PreviewReplyV1 {
       return ok({ operation: 'deleted', accounts: deleted });
     case 'history':
       return ok({ operation: 'history', changes });
-    case 'sign-in':
-      // The preview has no Microsoft sign-in: the page comes back at once, as it would from there.
-      signedInUntil = signedIn ? signedInUntil : Date.now() + 600_000;
+    case 'mfa':
       return ok({
-        operation: 'sign-in',
-        authorizeUrl: signedIn ? null : '#/configuracoes?contas=confirmado',
+        operation: 'mfa',
+        accounts: Object.fromEntries(
+          accounts.map(({ id }) => [id, (methods.get(id) ?? []).map(({ kind }) => kind)]),
+        ),
       });
     case 'create':
       return createV1(input);

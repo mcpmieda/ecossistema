@@ -203,6 +203,7 @@ describe('the copy of the school', () => {
         'admin_access.account_change_v1',
         'admin_access.area_grant_change_v1',
         'admin_access.group_change_v1',
+        'admin_access.lock_request_v1',
         'student_portal.audit_event',
         // What the Portal makes again from the marks and from the Políticas.
         ...[

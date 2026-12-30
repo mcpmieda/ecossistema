@@ -5,7 +5,6 @@ import {
   ACCOUNT_JOB_TITLE_MAX_V1,
   ACCOUNT_LICENCES_V1,
   ACCOUNT_NAME_MAX_V1,
-  ACCOUNT_SIGN_IN_OPERATIONS_V1,
   ACCOUNTS_PATH_V1,
   ACCOUNTS_READ_OPERATIONS_V1,
   NEW_ACCOUNT_EMAIL_PATTERN_V1,
@@ -14,6 +13,8 @@ import {
   type AccountsRequestV1,
   type AccountsResponseV1,
 } from '../../../shared/platform-accounts-v1';
+import { seenTextV1 } from '../../../shared/platform-groups-v1';
+import { lockActV1 } from '../../../shared/platform-lock-v1';
 import { capabilitiesForSession, requireCapability } from '../../auth/capabilities';
 import { AuthorizationError } from '../../auth/roles';
 import { AuthenticationError, requireAuth, type Session } from '../../auth/session';
@@ -26,13 +27,14 @@ import {
   readBoundedJson,
   withSecurityHeaders,
 } from '../../http/security';
+import type { LockContextV1 } from '../lock/lock-requests-v1';
+import { LockRefusalV1, requireSecretariaNowV1, requireUnlockedV1 } from '../lock/lock-sign-in-v1';
 import {
   accountViewV1,
   createAccountV1,
   deleteAccountV1,
   editAccountV1,
   endSessionsV1,
-  requireSecretariaNowV1,
   resetMfaV1,
   resetPasswordV1,
   restoreAccountV1,
@@ -46,7 +48,6 @@ import {
   titleRulesV1,
   type AccountsContextV1,
 } from './accounts-context-v1';
-import { signedInNowV1, startAccountsSignInV1 } from './accounts-sign-in-v1';
 
 // Entra ids are compared without case; they are kept in lower case from here on.
 const id = z
@@ -55,18 +56,18 @@ const id = z
   .transform((value) => value.toLowerCase());
 const base = z.object({ contractVersion: z.literal(1) }).strict();
 const onAccount = base.extend({ accountId: id });
+const text = z.string().overwrite(seenTextV1);
 const person = {
-  name: z.string().trim().min(1).max(ACCOUNT_NAME_MAX_V1),
-  jobTitle: z.string().trim().max(ACCOUNT_JOB_TITLE_MAX_V1),
-  department: z.string().trim().max(ACCOUNT_DEPARTMENT_MAX_V1),
+  name: text.min(1).max(ACCOUNT_NAME_MAX_V1),
+  jobTitle: text.max(ACCOUNT_JOB_TITLE_MAX_V1),
+  department: text.max(ACCOUNT_DEPARTMENT_MAX_V1),
   licence: z.enum(ACCOUNT_LICENCES_V1).nullable(),
-  confirmAdmin: z.boolean().optional(),
 };
 const requestSchemaV1 = z.discriminatedUnion('operation', [
   base.extend({ operation: z.literal('list') }),
   base.extend({ operation: z.literal('deleted') }),
   base.extend({ operation: z.literal('history') }),
-  base.extend({ operation: z.literal('sign-in') }),
+  base.extend({ operation: z.literal('mfa') }),
   onAccount.extend({ operation: z.literal('methods') }),
   base.extend({
     operation: z.literal('create'),
@@ -88,6 +89,7 @@ const requestSchemaV1 = z.discriminatedUnion('operation', [
   onAccount.extend({ operation: z.literal('delete'), confirmName: z.string().max(256) }),
   onAccount.extend({ operation: z.literal('restore') }),
 ]);
+type InputV1 = z.infer<typeof requestSchemaV1>;
 
 const reply = (value: AccountsResponseV1 | { contractVersion: 1; state: string }, status = 200) =>
   withSecurityHeaders(Response.json(value, { status }), true);
@@ -129,10 +131,7 @@ async function listAccountsV1(context: AccountsContextV1): Promise<AccountsRespo
   };
 }
 
-async function runV1(
-  context: AccountsContextV1,
-  input: Exclude<z.infer<typeof requestSchemaV1>, { operation: 'sign-in' }>,
-): Promise<AccountsResponseV1> {
+async function runV1(context: AccountsContextV1, input: InputV1): Promise<AccountsResponseV1> {
   const { graph, store } = context;
   switch (input.operation) {
     case 'list':
@@ -153,6 +152,13 @@ async function runV1(
         state: 'ok',
         operation: 'history',
         changes: await store.history(100),
+      };
+    case 'mfa':
+      return {
+        contractVersion: 1,
+        state: 'ok',
+        operation: 'mfa',
+        accounts: await graph.methodKinds((await graph.accounts()).map((account) => account.id)),
       };
     case 'methods': {
       const { account } = await targetV1(context, input.accountId);
@@ -183,8 +189,12 @@ async function runV1(
   }
 }
 
-function failureV1(error: unknown): { state: AccountsFailureStateV1; status: number } {
-  if (error instanceof AccountsRefusalV1) return { state: error.state, status: error.status };
+export function accountsFailureV1(error: unknown): {
+  state: AccountsFailureStateV1;
+  status: number;
+} {
+  if (error instanceof AccountsRefusalV1 || error instanceof LockRefusalV1)
+    return { state: error.state, status: error.status };
   if (error instanceof AuthenticationError) return { state: 'not-authorized', status: 401 };
   if (error instanceof AuthorizationError) return { state: 'not-authorized', status: 403 };
   if (error instanceof HttpError && error.status < 500)
@@ -198,42 +208,45 @@ function failureV1(error: unknown): { state: AccountsFailureStateV1; status: num
   return { state: 'unavailable', status: 503 };
 }
 
-/** Where to confirm the password at Microsoft, or nowhere when it was done in the last minutes. */
-async function signInReplyV1(
-  request: Request,
-  env: RuntimeEnv,
-  session: Session,
-): Promise<Response> {
-  const started = (await signedInNowV1(request, env, session))
-    ? null
-    : await startAccountsSignInV1(env, session);
-  const response = reply({
-    contractVersion: 1,
-    state: 'ok',
-    operation: 'sign-in',
-    authorizeUrl: started?.authorizeUrl ?? null,
-  });
-  if (started) response.headers.append('Set-Cookie', started.cookie);
-  return response;
-}
-
-/** What stands before a change, and before the ways a person signs in are read. */
+/** What stands before a change, and before the ways people sign in are read. */
 async function guardV1(
   request: Request,
-  context: AccountsContextV1,
-  operation: AccountsOperationV1,
+  { env, session, connected }: AccountsContextV1,
+  input: InputV1,
 ): Promise<void> {
-  if (isReadV1(operation) && operation !== 'methods') return;
-  if (!context.connected) throw new AccountsRefusalV1('not-connected', 503);
-  await requireSecretariaNowV1(context);
-  if (
-    ACCOUNT_SIGN_IN_OPERATIONS_V1.includes(operation) &&
-    !(await signedInNowV1(request, context.env, context.session))
-  )
-    throw new AccountsRefusalV1('sign-in-required', 403);
+  const { operation } = input;
+  const isAboutSignIn = operation === 'methods' || operation === 'mfa';
+  if (isReadV1(operation) && !isAboutSignIn) return;
+  if (!connected) throw new AccountsRefusalV1('not-connected', 503);
+  if (isAboutSignIn) return requireSecretariaNowV1(env, session);
+  const act =
+    operation === 'delete' || operation === 'reset-password' || operation === 'reset-mfa'
+      ? lockActV1(operation, input.accountId)
+      : null;
+  return requireUnlockedV1(request, env, session, act);
 }
 
-async function answerV1(request: Request, env: RuntimeEnv): Promise<Response> {
+/** A change another person of the Secretaria approved, read again as it was asked. */
+export async function runApprovedAccountsV1(
+  env: RuntimeEnv,
+  session: Session,
+  input: object,
+  later: LockContextV1['later'],
+): Promise<AccountsResponseV1> {
+  const context = accountsContextV1(env, session, { approved: true, later });
+  if (!context.connected) throw new AccountsRefusalV1('not-connected', 503);
+  try {
+    return await runV1(context, requestSchemaV1.parse(input));
+  } finally {
+    await context.groups.store?.close();
+  }
+}
+
+async function answerV1(
+  request: Request,
+  env: RuntimeEnv,
+  later: LockContextV1['later'],
+): Promise<Response> {
   let operation: AccountsOperationV1 | 'unknown' = 'unknown';
   let correlationId: string | null = null;
   try {
@@ -246,12 +259,11 @@ async function answerV1(request: Request, env: RuntimeEnv): Promise<Response> {
     if (!parsed.success) throw new HttpError(400, 'Invalid request');
     const input = parsed.data satisfies AccountsRequestV1;
     operation = input.operation;
-    if (input.operation === 'sign-in') return await signInReplyV1(request, env, session);
-    const context = accountsContextV1(env, session);
+    const context = accountsContextV1(env, session, { approved: false, later });
     correlationId = context.groups.correlationId;
     // The request's connections end with it.
     try {
-      await guardV1(request, context, operation);
+      await guardV1(request, context, input);
       const answer = await runV1(context, input);
       if (!isReadV1(operation))
         console.log(JSON.stringify({ event: 'accounts_changed', operation, correlationId }));
@@ -260,7 +272,7 @@ async function answerV1(request: Request, env: RuntimeEnv): Promise<Response> {
       await context.groups.store?.close();
     }
   } catch (error) {
-    const { state, status } = failureV1(error);
+    const { state, status } = accountsFailureV1(error);
     if (status >= 500)
       console.error(
         JSON.stringify({
@@ -286,7 +298,7 @@ export async function handleAccountsRequestV1(
   waitUntil: (work: Promise<unknown>) => void,
 ): Promise<Response | null> {
   if (new URL(request.url).pathname !== ACCOUNTS_PATH_V1) return null;
-  const answered = answerV1(request, env);
+  const answered = answerV1(request, env, waitUntil);
   // A change goes to its end, and to the history, even when whoever asked closes the page.
   waitUntil(answered);
   return answered;

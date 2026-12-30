@@ -21,9 +21,13 @@ const LibraryPage = preloadedSectionV1(() =>
 const TeachersPage = preloadedSectionV1(() =>
   import('../features/teachers/teachers-page').then((module) => module.TeachersPage),
 );
-// Not in what everybody waits for when the Centro opens: only the Secretaria reaches Contas.
+// Not in what everybody waits for when the Centro opens: only the Secretaria reaches Contas and what
+// waits for its approval.
 const AccountsSettingV1 = preloadedSectionV1(() =>
   import('./accounts-setting-v1').then((module) => module.AccountsSettingV1),
+);
+const LockRequestsSettingV1 = preloadedSectionV1(() =>
+  import('./lock-requests-setting-v1').then((module) => module.LockRequestsSettingV1),
 );
 const ROUTE_PAGES_V1 = [
   [StudentPortalAdminPage, 'area.painel-do-aluno'],
@@ -31,6 +35,7 @@ const ROUTE_PAGES_V1 = [
   [LibraryPage, 'area.biblioteca'],
   [TeachersPage, 'gradebook.persistence.admin'],
   [AccountsSettingV1, 'platform.accounts.manage'],
+  [LockRequestsSettingV1, 'platform.accounts.manage'],
 ] as const;
 // The page in the address is needed as soon as the session is confirmed: ask for it at once,
 // while the session is still being checked.
@@ -40,7 +45,10 @@ if (typeof window !== 'undefined') {
   if (opened === 'operacao') SystemHealthPage.preload();
   if (opened === 'biblioteca') LibraryPage.preload();
   if (opened === 'professores') TeachersPage.preload();
-  if (opened === 'configuracoes') AccountsSettingV1.preload();
+  if (opened === 'configuracoes') {
+    AccountsSettingV1.preload();
+    LockRequestsSettingV1.preload();
+  }
 }
 import { formatDate, PageHeader } from './presentation';
 import { AccessGrantsSettingV1 } from './access-grants-setting-v1';
@@ -258,6 +266,16 @@ function SettingsPage() {
       <SchoolYearsSettingV1 />
       <SessionDurationSetting />
       <SchoolLetterheadSettingV1 />
+      {/* As tall as with no request, which is how it nearly always is. */}
+      <Suspense
+        fallback={
+          <Card className="mt-5 min-h-[8.5rem]" aria-busy>
+            {null}
+          </Card>
+        }
+      >
+        <LockRequestsSettingV1 />
+      </Suspense>
       <AccessGrantsSettingV1 />
       <Suspense
         // As tall as Contas, so Grupos below stays where it is.

@@ -3,7 +3,7 @@ import type { QrArtifactV1 } from './qr-values-v1';
 /** Called by an explicit click: the image is made on the spot, with no await before
  * clipboard.write. */
 export async function copyQrImageV1(
-  artifact: QrArtifactV1,
+  artifact: Pick<QrArtifactV1, 'file'>,
 ): Promise<'copied' | 'download-required'> {
   try {
     if (

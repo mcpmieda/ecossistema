@@ -1,12 +1,15 @@
-import type {
-  GroupChangeV1,
-  GroupFlowLogV1,
-  GroupPersonV1,
-  GroupRoleV1,
-  GroupRulePersonV1,
-  GroupRuleV1,
-  GroupViewV1,
+import {
+  GROUPS_READ_OPERATIONS_V1,
+  type GroupChangeV1,
+  type GroupFlowLogV1,
+  type GroupPersonV1,
+  type GroupRoleV1,
+  type GroupRulePersonV1,
+  type GroupRuleV1,
+  type GroupViewV1,
 } from '../../shared/platform-groups-v1';
+import type { LockRequestViewV1 } from '../../shared/platform-lock-v1';
+import { previewAskedV1, previewLockV1 } from './lock-preview-v1';
 
 /** Synthetic groups for the local preview of Configurações › Grupos; no real person. */
 const people: GroupPersonV1[] = [
@@ -352,12 +355,44 @@ const PREVIEW_OPERATIONS_V1 = new Map<string, (request: PreviewRequestV1) => Pre
   ['delete-start', previewDeleteStartV1],
 ]);
 
+/** What waits for a second person: whoever goes to the Secretaria, by hand or by the job title. */
+function heldV1({ input, body, group }: PreviewRequestV1) {
+  const held = (change: LockRequestViewV1['change'], subject: string) => ({
+    change,
+    subject,
+    detail: null,
+    run: () => previewGroupsV1(body, true),
+  });
+  if (group?.role !== 'ADMINISTRADOR') return null;
+  if (input.operation === 'add-member') {
+    const person = people.find((item) => item.email === input.email?.trim().toLowerCase());
+    return person ? held('add-member', `${person.name} (${person.email})`) : null;
+  }
+  const command = JSON.parse(body) as PreviewRuleCommandV1;
+  return input.operation === 'save-rule' && command.active && command.action === 'ADICIONAR'
+    ? held('save-rule', `“${command.cargo.trim()}”`)
+    : null;
+}
+
 /** The answer of POST /api/platform/groups in the preview, with its status. */
-export function previewGroupsV1(body: string): PreviewReplyV1 {
+export function previewGroupsV1(body: string, approved = false): PreviewReplyV1 {
   const input = JSON.parse(body) as PreviewRequestV1['input'];
   const group = groups.find((item) => item.id === input.groupId);
   const operation = PREVIEW_OPERATIONS_V1.get(input.operation ?? '');
-  return operation
-    ? operation({ input, body, group })
-    : { status: 400, value: refuse('invalid-request') };
+  if (!operation) return { status: 400, value: refuse('invalid-request') };
+  const request = { input, body, group };
+  const isRead = (GROUPS_READ_OPERATIONS_V1 as readonly string[]).includes(input.operation ?? '');
+  const stopped = approved || isRead ? null : previewLockV1(null, heldV1(request));
+  return stopped ?? operation(request);
 }
+
+previewAskedV1({
+  change: 'add-member',
+  subject: `${people[2]!.name} (${people[2]!.email})`,
+  detail: null,
+  run: () =>
+    previewGroupsV1(
+      JSON.stringify({ operation: 'add-member', groupId: groups[0]!.id, email: people[2]!.email }),
+      true,
+    ),
+});
