@@ -124,6 +124,8 @@ export async function handleTeachersPortalRequestV1(
   if (request.method === 'POST') enforceWriteOrigin(request, env);
   try {
     const person = personOf(await requireAuth(request, env), url.searchParams);
+    // Asked by a page that is open: whoever gets here is still in.
+    if (url.searchParams.has('presente')) return answer({ state: 'in' });
     const database = requireTransactionDatabaseV1(
       env.GRADEBOOK_DATABASE as GradebookPostgresWritePortV1,
     );

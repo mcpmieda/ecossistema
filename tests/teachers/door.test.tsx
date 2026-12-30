@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { invented } from './invented-school';
-import { cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 const open = vi.fn(async () => undefined);
@@ -33,7 +33,11 @@ beforeEach(() => {
   vi.clearAllMocks();
   window.matchMedia = () => ({ matches: true, addEventListener: vi.fn() }) as never;
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
 
 it('opens with the photos this browser keeps for the teacher', async () => {
   await enter(Response.json(invented()));
@@ -108,6 +112,35 @@ it('changes the year without the door, and leaves the one it opens on out of the
   await enter(new Response(null, { status: 401 }));
   await screen.findByRole('button', { name: /Entrar com a conta/u });
   expect(screen.queryByText('2027')).toBeNull();
+});
+it('gives place to the door by itself once the account is closed, and not for a school out of reach', async () => {
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+  history.replaceState(null, '', '/professores?ano=2026');
+  // Grades that were typed, or that the robot has waiting: they stay for when the person comes in again.
+  localStorage.setItem('portal-do-professor-robo pessoa', 'notas');
+  let status = 0;
+  const asked: string[] = [];
+  await enter((async (address) => {
+    if (!String(address).includes('presente')) return Response.json(invented());
+    asked.push(String(address));
+    if (!status) throw new TypeError('offline');
+    return Response.json({}, { status });
+  }) as typeof fetch);
+  await screen.findByText('Dentro');
+  for (status of [0, 200, 503]) await act(() => vi.advanceTimersByTimeAsync(30_000));
+  expect(asked).toEqual(new Array(3).fill('/api/gradebook/teachers-portal?presente=1&ano=2026'));
+  expect(screen.getByText('Dentro')).toBeTruthy();
+  expect(forget).not.toHaveBeenCalled();
+  status = 401;
+  // Back on the page it does not wait for the next time.
+  document.dispatchEvent(new Event('visibilitychange'));
+  await screen.findByRole('button', { name: /Entrar com a conta/u });
+  expect(screen.queryByText('Dentro')).toBeNull();
+  expect(forget).toHaveBeenCalledOnce();
+  expect(localStorage.getItem('portal-do-professor-robo pessoa')).toBe('notas');
+  // Whoever is at the door is asked nothing.
+  await act(() => vi.advanceTimersByTimeAsync(60_000));
+  expect(asked).toHaveLength(4);
 });
 it('comes back from the sign-in to the place of the same teacher', async () => {
   const { backInPlace } = await import('../../src/teachers/session');

@@ -3893,7 +3893,7 @@ mais acesso ao centro. Tem que ser rápido, não pode ficar demorando não".
 
 - Excluir, desativar, encerrar sessões ou trocar a senha pelo Centro encerra tudo o que a pessoa tem aberto, em qualquer aparelho, em até
   30 segundos. Tirar alguém de um grupo que dá papel faz o mesmo: o que estava aberto ainda era daquele papel.
-- A tela do Centro que já estava aberta também fecha sozinha, em até um minuto.
+- A tela que já estava aberta, no Centro ou no Portal do Professor, também fecha sozinha, em até um minuto.
 - Quem é reativado entra de novo normalmente.
 - **Substitui**, para o que é feito pelo Centro, a espera de até 8 horas da #1530. Para o que é feito direto na Microsoft, ela continua.
 

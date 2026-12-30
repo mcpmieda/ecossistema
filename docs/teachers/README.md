@@ -45,6 +45,7 @@ Exigência do responsável (BN-DEC-155): **nota digitada nunca cai em outro alun
 - **V e X:** o V aparece por 3 segundos quando o banco respondeu que gravou, sem consulta a mais; o X fica enquanto houver problema.
 - Sem conexão ou com a sessão encerrada, a nota espera no aparelho (`localStorage`), também com a aba fechada, e segue quando o portal abre de novo ali. Uma nota recusada não leva as outras, e um trimestre fechado não leva as do trimestre aberto.
 - **Sair sem internet:** a conta não fecha no servidor, e isso fica anotado no aparelho: o portal só abre de novo ali depois de fechá-la (`session.ts`).
+- **Conta encerrada:** com o portal na tela, a página pergunta a cada 30 segundos, e ao voltar para ela, se a pessoa ainda está dentro (`?presente=1`, que não lê o banco). Se a resposta for não, a porta toma o lugar da turma na mesma página, sem recarregar, e as fotos são esquecidas (BN-DEC-169). Recarregar abriria o aviso de nota não gravada com a turma ainda à vista. Escola fora do ar não tira ninguém.
 - Colar aceita uma nota por vez: um texto com várias linhas ou palavras é recusado, para não virar outra nota.
 - Tudo passa por `marks-v1.ts`: grava em `nota`, escreve `nota_mudanca` (quem, quando e como era) e registra a revisão que atualiza o Portal do Aluno, sob a trava do ano. Só a edição do aluno daquela nota é refeita; a da turma inteira, quando muda o regimento ([LIMITES.md](../infra/LIMITES.md)).
 - Atividade ou reserva pedida outra vez porque a resposta se perdeu é a mesma, e não uma segunda.
