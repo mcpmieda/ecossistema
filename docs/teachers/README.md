@@ -13,7 +13,7 @@ De 2027 em diante a nota é lançada pelo professor, num site só dele, direto n
 
 Os professores entram em **`pro.escolaieda.com`**; `professor.escolaieda.com` leva para o mesmo lugar (responsável, 29/12/2026). É o mesmo site do Centro: nesse endereço só respondem o portal e a entrada dele (`envAtV1`, `server/http/teachers-address-v1.ts`), e nada do Centro, nem para a Secretaria.
 
-O que fica fora do repositório, feito uma vez:
+O que fica fora do repositório, feito em 29/12/2026:
 
 1. **Cloudflare › Workers e Pages › `ecossistema-escola` › Domínios personalizados:** `pro.escolaieda.com`. O registro de DNS nasce junto.
 2. **Cloudflare › DNS:** `professor`, AAAA `100::`, com proxy. Só existe para a regra abaixo.
