@@ -49,8 +49,8 @@ const OF_LESSONS = setOf(
 
 const PLEASE = /\bpor favor\b/u;
 const WHY = /\b(?:e )?(?:por ?que|(?:qual )?o? ?motivo)\b/u;
-const YEAR =
-  /\b(?:n?(?:[do]|es[st]e) |de )?ano(?: (?:todo|inteiro|letivo))?\b|\banual\b|\bdireto\b/u;
+const asWords = (some: string) => new RegExp(String.raw`\b(?:${some})\b`, 'u');
+const YEAR = asWords('(?:(?:n?[do]|n?es[st]e|de) )?ano(?: (?:todo|inteiro|letivo))?|anual|direto');
 /** "Em 2026", in 2026. */
 const thisYear = () => new RegExp(String.raw`\b(?:em |de )?${SCHOOL.year}\b`, 'u');
 /** "1º", "segundo", and what of. */
@@ -110,7 +110,6 @@ const WAITS = 'aguardando(?: a)? notas?';
 const NO_SHOW = String.raw`n ?\/? ?c`;
 const NOT_YET = `${NO_GRADE}|${WAITS}|falt(?:a|am) fazer|ainda nao (?:fez|fizeram|fo(?:i|ram))`;
 const CAME = '(?:fez|fizeram|fo(?:i|ram)|veio|vieram|compareceu|compareceram|apareceu|apareceram)';
-const asWords = (some: string) => new RegExp(String.raw`\b(?:${some})\b`, 'u');
 const END = {
   failed: asWords(FAILED),
   passed: asWords(PASSED),
@@ -135,8 +134,11 @@ const OF_THESE = /\b(?:(?:dentre|entre) )?(?:d?ess[ea]s|d?est[ea]s|d?el[ea]s)\b/
 /** Out loud "e" is often heard as "é". And "os 2 reprovados", "o aprovado", are the ones that were just
  * counted. */
 const GOES_ON = /^\s*(?:(?:t[aá]|a[ií]|ok|ent[aã]o|certo)[\s,]+)?[eé]\s/iu;
-const COUNTED =
-  /\b(?:quem|qua(?:l|is)) (?:(?:[eé]|foi|foram|s[aã]o) )?[oa]s?\s|\b[oa]s \d{1,2}\b/iu;
+const COUNTED = [
+  /\b(?:quem|qua(?:l|is)) (?:(?:[eé]|foi|foram|s[aã]o) )?[oa]s?\s/iu,
+  /\b[oa]s \d{1,2}\b/iu,
+];
+const isSaid = (said: string, ways: readonly RegExp[]) => ways.some((words) => words.test(said));
 const DAYS = ['segunda', 'terca', 'quarta', 'quinta', 'sexta', 'sabado', 'domingo'];
 const LESSONS = /\baulas?\b|\bhorarios?\b|\bpego\b/u;
 
@@ -175,10 +177,8 @@ const most = (words: string) =>
 const only = (words: string) => new RegExp(String.raw`\b(?:${words})${OF_GRADES}\b`, 'u');
 /** The first that is there is the question. */
 const OF_STUDENTS: readonly (readonly [words: RegExp, asked: OfStudents])[] = [
-  [
-    /\bmais (?:faltou|faltaram|(?:tem |teve )?faltas)\b|\b(?:faltou|faltaram) mais\b|\bt(?:em|eve) mais falta\b/u,
-    ABSENTEES,
-  ],
+  [/\bmais (?:faltou|faltaram|(?:tem |teve )?faltas)\b|\b(?:faltou|faltaram) mais\b/u, ABSENTEES],
+  [/\bt(?:em|eve) mais falta\b/u, ABSENTEES],
   [/\bquem (?:e que )?(?:mais faltam?|faltam? mais)\b/u, ABSENTEES],
   [endOf('maior|melhor', 'alt'), BEST],
   [endOf('menor|pior', 'baix'), WORST],
@@ -314,7 +314,7 @@ function pieces(said: string) {
       !/\b[nd][ao] nome\b/u.test(text) &&
       (text.match(/[a-z\d]+/gu) ?? []).every((word) => known.some((words) => words.has(word))),
     has: (words: RegExp) => words.test(text),
-    many: (words: RegExp) => (text.match(new RegExp(words, 'gu')) ?? []).length,
+    many: (words: RegExp) => [...text.matchAll(new RegExp(words, 'gu'))].length,
   };
 }
 type Pieces = ReturnType<typeof pieces>;
@@ -529,7 +529,7 @@ const OF_A_TERM = new Set<MeasureV1['of']>(['recovery', 'failed', 'passed']);
 /** "E quem passou?", "quem são os reprovados", are of the class the question before is of. */
 function samePlaces(said: string, places: string[], last: AssistantActionV1 | null): string[] {
   const isAsked = last?.do === 'students' || last?.do === 'classes';
-  const isSame = GOES_ON.test(said) || COUNTED.test(said);
+  const isSame = isSaid(said, [GOES_ON, ...COUNTED]);
   return isAsked && isSame && !places.length ? last.classes : places;
 }
 type Look = OfStudents['where'][number];
@@ -629,7 +629,7 @@ function amongIn(said: string, at: At): AssistantActionV1 | null {
   const rest = said.replace(OF_THESE, ' ');
   const isOfThese = rest !== said;
   const isInIt = last.where.some(({ of, value }) => IN_IT.has(of) && value === 1);
-  const goesOn = isInIt && [GOES_ON, COUNTED, NOT_DONE].some((words) => words.test(said));
+  const goesOn = isInIt && isSaid(said, [GOES_ON, ...COUNTED, NOT_DONE]);
   if (!last.where.length || !(isOfThese || goesOn)) return null;
   const inIt = isInIt ? endedIn(`${rest} na recuperação`, at) : null;
   const now = inIt ?? (isOfThese ? (endedIn(rest, at) ?? studentsIn(rest, at)) : null);

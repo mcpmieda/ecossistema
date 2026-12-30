@@ -414,7 +414,7 @@ export function studentsTold(asked: ActionV1<'students'>, known: Known): Told {
   const { went, also } = besides(where, groups, known);
   const isLast = onlyOfMonth(action) + also;
   if (!rows.length) {
-    const nobody = conditions.replace(/ados na matéria/gu, 'ado na matéria');
+    const nobody = conditions.replaceAll('ados na matéria', 'ado na matéria');
     return { line: `Ninguém ${nobody || 'para mostrar'}${at}.${isLast}`, cards };
   }
 
