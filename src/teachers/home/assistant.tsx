@@ -13,7 +13,6 @@ import {
 import { MarkField } from '../grades';
 import {
   classOf,
-  isMissing,
   longDay,
   markOf,
   pointsText,
