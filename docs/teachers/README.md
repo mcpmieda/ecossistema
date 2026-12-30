@@ -66,8 +66,10 @@ Desenho aprovado pelo responsável em 29/12/2026: parede azul com branco e verme
 
 ## O robô com o Claude (BN-DEC-159)
 
-`askAssistantV1` (`assistant-v1.ts`), em `POST /api/gradebook/teachers-portal?pedido=1`. A página manda o pedido e a turma em números; o servidor confere a turma, conta o pedido do dia, troca os nomes pelo número da chamada (`withoutNamesV1`) e pergunta ao Claude, que devolve os mesmos campos que o robô lê sozinho. O que volta passa por `isOfWhoWasSaidV1` e pelas conferências da página.
+`askAssistantV1` (`assistant-v1.ts`), em `POST /api/gradebook/teachers-portal?pedido=1`. A página manda o pedido, os fatos que já tem na tela (`asked.ts`: o ano, as aulas, uma linha de cada turma do professor) e os alunos da turma, um a um, em números. O servidor confere as turmas, conta o pedido do dia, junta os totais da escola, troca os nomes pela turma e pelo número (`withoutNamesV1`) e pergunta ao Claude, que devolve os mesmos campos que o robô lê sozinho. Quando faltam os alunos de outra turma, a resposta diz quais (`look`), e a página pergunta outra vez com eles. O que volta passa por `isOfWhoWasSaidV1` e pelas conferências da página, que troca os códigos pelos nomes (`withNames`).
 
+- **O que não vai ao Claude:** a nota dita de um jeito simples, os pedidos curtos que o robô conhece, o "oi" e o "obrigado".
+- **O que se repete sai mais barato:** a escola e a turma ficam guardadas na Anthropic por uns 5 minutos, e a pergunta seguinte as lê por uma fração do preço (`cache_control`).
 - **Limite conhecido:** um nome tão diferente que nem o som acha vai como foi escrito, sozinho e sem dizer de quem é. O robô responde que não entendeu.
 - **Falhou, demorou ou recusou:** o robô diz que não entendeu, como antes. No log fica só o tipo da falha.
 - **Modelo e custo:** o modelo é escolhido no Painel, entre os de `MODELS`, que guarda o nome e o preço de cada um. Mudou a versão, mude ali e em `ASSISTANT_MODELS_V1`. O gasto fica em `gradebook.assistente_uso`.

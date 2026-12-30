@@ -107,6 +107,8 @@ type School = {
   releases: TeachersPortalV1['releases'];
   /** What the school lets the robot do. */
   assistant: TeachersPortalV1['assistant'];
+  /** What could still be asked of Claude as the portal opened. */
+  asks: TeachersPortalV1['asks'];
 };
 /** What the portal opened with. Filled once, before any page is loaded (`openSchool`): what changes
  * while the teacher works is in the pages. */
@@ -292,6 +294,7 @@ export function openSchool(portal: TeachersPortalV1): void {
     notices: portal.notices,
     releases: portal.releases,
     assistant: portal.assistant,
+    asks: portal.asks,
   } satisfies Omit<School, 'today'>);
 }
 

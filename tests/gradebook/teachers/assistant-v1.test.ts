@@ -6,7 +6,10 @@ import {
   assistantRequestSchemaV1,
   isOfWhoWasSaidV1,
 } from '../../../server/gradebook/application/teachers/assistant-v1';
-import type { PortalPersonV1 } from '../../../server/gradebook/application/teachers/portal-v1';
+import {
+  readTeachersPortalV1,
+  type PortalPersonV1,
+} from '../../../server/gradebook/application/teachers/portal-v1';
 import {
   classGridsV1,
   syncAccountsV1,
@@ -15,7 +18,7 @@ import {
 } from '../../../server/gradebook/application/teachers/sync-teachers-v1';
 import { changeTeachersPanelV1 } from '../../../server/gradebook/application/teachers/teachers-panel-v1';
 import { lockResetWriterV1 } from '../../../server/student-portal/integration/year-reset/writer-v1';
-import type { AssistantReadingV1 } from '../../../shared/teachers/assistant-v1';
+import type { AssistantReadingV1, AssistantRequestV1 } from '../../../shared/teachers/assistant-v1';
 import {
   gradebookDatabaseV1,
   schoolDatabaseV1,
@@ -38,6 +41,7 @@ const NOTHING: AssistantReadingV1 = {
   booking: null,
   line: '',
   unread: null,
+  look: [],
 };
 
 let school: PGlite;
@@ -57,18 +61,33 @@ const said = (reading: unknown, more: object = {}) =>
     content: [{ type: 'text', text: JSON.stringify(reading) }],
     ...more,
   });
-const ask = (text: string, key: string | undefined = 'chave-inventada') =>
+const classOf = (id: string) => ({
+  id,
+  name: '6A Português',
+  parts: [{ id: '7', name: 'Prova', max: 8.5 }],
+  students: [{ number: 1, terms: [7, null, null], missing: 11, absences: 2, marks: { 7: 7 } }],
+});
+const ask = (
+  text: string,
+  { key = 'chave-inventada', ...more }: Partial<AssistantRequestV1> & { key?: string } = {},
+) =>
   askAssistantV1(database(), key, person, {
-    id: offer,
     text,
-    max: 30,
-    min: 18,
-    parts: [{ id: '7', name: 'Prova', max: 8.5 }],
+    before: [],
+    now: 'quarta-feira, 10 de março de 2027, 08:52',
+    facts: ['Aulas do professor hoje: 08:30 6A Português.'],
+    classes: [classOf(offer)],
     part: '7',
-    students: [{ number: 1, sum: 7, missing: 11, absences: 2, marks: { 7: 7 } }],
     resources: [],
-    weekday: 3,
+    ...more,
   });
+/** What Claude was sent, by its own fields. */
+const sentOf = (at = 0) =>
+  JSON.parse(out[at]!) as {
+    model: string;
+    fallbacks?: string;
+    messages: { content: { text: string }[] }[];
+  };
 const used = async () =>
   (await school.query('SELECT pedidos,custo_micros::int AS cost FROM gradebook.assistente_uso'))
     .rows;
@@ -113,11 +132,15 @@ describe('a request that Claude reads', () => {
   it('takes no name of a student out of the school, however it was written', async () => {
     const reading = { ...NOTHING, marks: [{ students: [1], value: 7.5 }] };
     back = () => said(reading);
-    expect(await ask('dá sete e meio pra Tessália, e o Breno de Lima?')).toEqual({
-      state: 'read',
-      reading,
-    });
-    expect(out[0]).toContain('dá sete e meio pra #1, e o #2?');
+    expect(
+      await ask('dá sete e meio pra Tessália, e o Breno de Lima?', {
+        before: [{ asked: 'e a Thessalya?', said: 'Está com {6A:1} bem.' }],
+      }),
+    ).toEqual({ state: 'read', reading, left: { many: 29, until: 'day', ending: false } });
+    const [school, request] = sentOf().messages[0]!.content;
+    expect(request!.text).toContain('dá sete e meio pra #1, e o #2?');
+    expect(request!.text).toContain('o professor disse: e a {6A:1}?');
+    expect(school!.text).toContain('A escola inteira tem 2 alunos em 1 turmas.');
     expect(out[0]).not.toMatch(/thessalya|tessália|breno|lima|moura|prado|reis|helena/iu);
     expect(await used()).toEqual([{ pedidos: 1, cost: 6000 }]);
   });
@@ -127,7 +150,7 @@ describe('a request that Claude reads', () => {
       await school.exec('DELETE FROM gradebook.assistente_uso');
       out.length = 0;
       await ask('quem vai bem?');
-      const { model: asked, fallbacks } = JSON.parse(out[0]!) as Record<string, unknown>;
+      const { model: asked, fallbacks } = sentOf();
       return [asked, fallbacks, ...(await used()).map((row) => (row as { cost: number }).cost)];
     };
     expect(await asks('opus')).toEqual(['claude-opus-5-6', 'default', 6000]);
@@ -153,19 +176,24 @@ describe('a request that Claude reads', () => {
 
 describe('what the school lets it cost', () => {
   it('is nothing without the key, or with the assistant switched off', async () => {
-    expect(await ask('quem vai bem?', '')).toEqual({ state: 'off' });
+    expect(await ask('quem vai bem?', { key: '' })).toEqual({ state: 'off' });
     await school.exec('UPDATE gradebook.painel_professores SET assistente=false');
     expect(await ask('quem vai bem?')).toEqual({ state: 'off' });
     expect(out).toHaveLength(0);
     expect(await used()).toEqual([]);
   });
-  it('stops at the requests of the day and at the money of the month', async () => {
-    await school.exec('UPDATE gradebook.painel_professores SET pedidos_por_dia=1,gasto_por_mes=1');
-    expect(await ask('quem vai bem?')).toMatchObject({ state: 'read' });
-    expect(await ask('quem vai bem?')).toEqual({ state: 'day-over' });
-    await school.exec('UPDATE gradebook.painel_professores SET pedidos_por_dia=9');
+  it('stops at the requests of the day and at the money of the month, and says when they come back', async () => {
+    const limits = (day: number, month: number) =>
+      school.exec(
+        `UPDATE gradebook.painel_professores SET pedidos_por_dia=${day},gasto_por_mes=${month}`,
+      );
+    await limits(1, 100);
+    expect(await ask('quem vai bem?')).toMatchObject({ left: { many: 0, ending: true } });
+    const over = (until: string) => ({ state: 'over', left: { many: 0, until, ending: true } });
+    expect(await ask('quem vai bem?')).toEqual(over('day'));
+    await limits(9, 1);
     await school.exec('UPDATE gradebook.assistente_uso SET custo_micros=1000000');
-    expect(await ask('quem vai bem?')).toEqual({ state: 'month-over' });
+    expect(await ask('quem vai bem?')).toEqual(over('month'));
     expect(out).toHaveLength(1);
     const { assistant } = await changeTeachersPanelV1(
       database(),
@@ -175,9 +203,30 @@ describe('what the school lets it cost', () => {
     );
     expect(assistant).toMatchObject({ spent: 1, used: [{ oid: HELENA.id, requests: 1 }] });
   });
+  it('says that they are ending from nine in ten on, of the day or of the month', async () => {
+    const after = async (asked: number, micros: number, byOthers = 1) => {
+      const today = `(now() AT TIME ZONE 'America/Bahia')::date`;
+      await school.exec(`DELETE FROM gradebook.assistente_uso; INSERT INTO gradebook.assistente_uso VALUES
+        (${today},'${HELENA.id}',${asked},${micros}),(${today},gen_random_uuid(),${byOthers},0)`);
+      const { asks } = await readTeachersPortalV1(database(), person);
+      return asks;
+    };
+    await school.exec(
+      'UPDATE gradebook.painel_professores SET pedidos_por_dia=100,gasto_por_mes=100',
+    );
+    expect(await after(89, 0)).toEqual({ many: 11, until: 'day', ending: false });
+    expect(await after(90, 0)).toEqual({ many: 10, until: 'day', ending: true });
+    // At what each has cost, the money of the month ends first.
+    expect(await after(50, 95_000_000)).toEqual({ many: 2, until: 'month', ending: true });
+    // Also when it still has more than the day.
+    expect(await after(50, 90_000_000, 950)).toEqual({ many: 111, until: 'month', ending: true });
+    await school.exec('UPDATE gradebook.painel_professores SET assistente=false');
+    expect(await after(90, 0)).toBeUndefined();
+  });
   it('is only for the teacher’s own class', async () => {
-    offer = '999';
-    await expect(ask('quem vai bem?')).rejects.toThrow('not-yours');
+    const others = { classes: [classOf(offer), classOf('999')] };
+    await expect(ask('quem vai bem?', others)).rejects.toThrow('not-yours');
+    await expect(ask('quem vai bem?', { classes: [classOf('999')] })).rejects.toThrow('not-yours');
     expect(out).toHaveLength(0);
   });
 });
@@ -192,6 +241,10 @@ describe('whose each grade is', () => {
     expect(fits('o 4 tirou 8', { students: [4], value: 8 })).toBe(true);
     expect(fits('#4 tirou 8 e o resto 6', { students: [5], value: 6 })).toBe(true);
   });
+  it('is not the one with the same number in another class', () => {
+    expect(fits('{8A:4} tirou 9', { students: [4], value: 9 })).toBe(false);
+    expect(fits('{8A:4} e #4 tiraram 9', { students: [4], value: 9 })).toBe(true);
+  });
   it('is never one of two with the same name, chosen by Claude', () => {
     expect(fits('#1|#2 tirou 8', { students: [1, 2], value: 8 })).toBe(true);
     expect(fits('#1|#2 tirou 8', { students: [1], value: 8 })).toBe(false);
@@ -200,19 +253,17 @@ describe('whose each grade is', () => {
 });
 
 it('takes only what the page sends, with no room for anything else of a student', () => {
-  const one = { number: 1, sum: null, missing: 18, absences: null, marks: {} };
-  const request = {
-    id: '1',
-    text: 'oi',
-    max: 30,
-    min: 18,
-    parts: [],
-    part: null,
-    resources: [],
-    weekday: 1,
-  };
-  expect(assistantRequestSchemaV1.safeParse({ ...request, students: [one] }).success).toBe(true);
-  expect(
-    assistantRequestSchemaV1.safeParse({ ...request, students: [{ ...one, name: 'Ana' }] }).success,
-  ).toBe(false);
+  const [one] = classOf('1').students;
+  const fits = (student: object) =>
+    assistantRequestSchemaV1.safeParse({
+      text: 'oi',
+      before: [],
+      now: 'hoje',
+      facts: [],
+      classes: [{ ...classOf('1'), students: [student] }],
+      part: null,
+      resources: [],
+    }).success;
+  expect(fits(one!)).toBe(true);
+  expect(fits({ ...one, name: 'Ana' })).toBe(false);
 });

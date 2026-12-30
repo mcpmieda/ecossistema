@@ -3706,7 +3706,9 @@ numeros é muito perigoso errar"; e, em seguida, "o professor pode pedir pelo nu
 - **O professor pede pelo nome ou pelo número,** falando ou escrevendo. O nome escrito de outro jeito é achado pelo som
   ("Tessália" é a Thessalya). Quando serve para mais de um aluno, o robô pergunta qual, e nunca escolhe.
 - O robô continua entendendo sozinho os pedidos simples, sem custo. Só o que ele não entende vai ao Claude.
-- **Nenhum nome de aluno sai da escola:** o servidor troca cada um pelo número da chamada antes de enviar. O pedido não é
+- **Nenhum nome de aluno sai da escola:** o servidor troca cada um pela turma e pelo número da chamada antes de enviar, e a
+  página põe o nome de volta na resposta. Limite conhecido: sobrenome que também é palavra comum ("dias", "vale", "nova"),
+  escrito sozinho e em minúscula, é lido como a palavra e segue como foi escrito. O pedido não é
   guardado; ficam só quantos cada um fez no dia e o custo.
 - **O Claude só lê.** A nota aparece na tela, com nome e foto, e só é gravada quando o professor confirma. O servidor recusa
   a resposta que dê nota a quem não foi citado ou que escolha entre dois de mesmo nome.
@@ -3715,6 +3717,14 @@ numeros é muito perigoso errar"; e, em seguida, "o professor pode pedir pelo nu
 
 - **O modelo é escolhido no Painel** (responsável, no mesmo dia: "coloca opus 5.6 haiku e sonnet 5.6"): Opus 5.6, que é o
   inicial, Sonnet 5.6 ou Haiku 5.5. Vale no pedido seguinte.
+
+- **O robô conversa** (responsável, no mesmo dia: "Nem um oi que eu dou. Poderia ser mais agentico [...] não tagarelando mas sim
+  fornecendo as informações"): cumprimenta, responde com os números e no máximo um fato a mais, em até três frases, e lembra
+  das últimas três perguntas. Sabe do ano e dos prazos, das aulas e reservas do professor, de como está cada turma dele, dos
+  três trimestres de cada aluno da turma aberta e de quantos alunos a escola tem. Para responder sobre os alunos de outra
+  turma, pede para ver a turma, e isso conta como outra pergunta. Não opina sobre a vida, a saúde ou o jeito de um aluno.
+- **O fim das perguntas** (responsável: "por exemplo, 90 de 100, pra nao avisar toda hora"): de 90% do limite do dia ou do mês
+  em diante, as sugestões dizem quantas restam. Quando acabam, o robô diz quando voltam: à meia-noite, ou no dia 1º.
 
 **O que a Anthropic faz com os pedidos,** pelas páginas oficiais lidas em 30/12/2026, com qualquer dos três modelos: não treina
 com eles sem a escola autorizar, e apaga em até 30 dias. O que os filtros de abuso sinalizam pode ficar até 2 anos, e a

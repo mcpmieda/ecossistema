@@ -2,7 +2,8 @@ import type { PartV1 } from './portal-v1';
 
 /*
  * What the robot of the teachers' portal asks of Claude when it does not understand a request by itself
- * (BN-DEC-159). No name of a student goes: the server changes each one for the number in the call.
+ * (BN-DEC-159). No name of a student goes: the server changes each one for the class and the number in the
+ * call, and the page puts the names back in what is said.
  */
 /** The models of Claude the school may choose for it. */
 export const ASSISTANT_MODELS_V1 = {
@@ -12,31 +13,39 @@ export const ASSISTANT_MODELS_V1 = {
 } as const;
 export type AssistantModelV1 = keyof typeof ASSISTANT_MODELS_V1;
 
-/** A student as Claude sees them: the number, and how they are in the trimester of the page. */
+/** A student as Claude sees them. */
 export type AskedStudentV1 = {
   number: number;
-  sum: number | null;
-  /** The points to the least to pass. */
+  /** What each trimester adds up to until now; null while nothing of it is graded. */
+  terms: readonly (number | null)[];
+  /** The points to the least to pass in the trimester of the page. */
   missing: number;
   absences: number | null;
-  /** By the part's id; a blank one is not here. */
+  /** By the part's id, in the trimester of the page; a blank one is not here. */
   marks: Readonly<Record<string, number | 'NF'>>;
 };
-export type AssistantRequestV1 = {
-  /** The class's subject. */
+export type AskedClassV1 = {
+  /** Of the subject in the class. */
   id: string;
+  /** "6A Português". */
+  name: string;
+  parts: readonly Pick<PartV1, 'id' | 'name' | 'max'>[];
+  students: readonly AskedStudentV1[];
+};
+export type AssistantRequestV1 = {
   /** As the teacher said it, with the names. */
   text: string;
-  /** What the trimester of the page is worth, and the least to pass. */
-  max: number;
-  min: number;
-  parts: readonly Pick<PartV1, 'id' | 'name' | 'max'>[];
+  /** What was asked and answered just before, the oldest first. */
+  before: readonly { asked: string; said: string }[];
+  /** The day and the hour, as they are said. */
+  now: string;
+  /** The year, the trimesters, the lessons and how each class of the teacher is, a line each. */
+  facts: readonly string[];
+  /** The class it is about and, when Claude asked to see them, others. */
+  classes: readonly AskedClassV1[];
   /** The assessment the teacher is at. */
   part: string | null;
-  students: readonly AskedStudentV1[];
   resources: readonly { id: string; name: string }[];
-  /** 0 is Sunday. */
-  weekday: number;
 };
 /** What was understood, before the page checks it against the class and the teacher says yes. */
 export type AssistantReadingV1 = {
@@ -46,17 +55,22 @@ export type AssistantReadingV1 = {
   part: string | null;
   /** Each grade and whom it may be of: more than one when the name is of several. */
   marks: { students: number[]; value: number | 'NF' }[];
+  /** Of the first class. */
   found: { number: number; text: string }[];
   booking: { wish: string; weekday: number | null } | null;
-  /** The answer, in a sentence. */
+  /** The answer. A student is "{6A:4}": the page writes the name. */
   line: string;
-  /** What was said and is not understood: then nothing of the request is taken. */
+  /** What was said of a grade and is not understood: then nothing of the request is taken. */
   unread: string | null;
+  /** The classes whose students Claude has to see before it answers, by their ids. */
+  look: string[];
 };
+/** How many more requests there are, and when they come back: the person's own at midnight, the
+ * school's with the month. They are `ending` from nine in ten on: before it nobody is told. */
+export type AsksLeftV1 = { many: number; until: 'day' | 'month'; ending: boolean };
 export type AssistantAnswerV1 =
-  | { state: 'read'; reading: AssistantReadingV1 }
-  /** This person's requests of the day, or the school's money of the month, are over. */
-  | { state: 'day-over' | 'month-over' }
+  | { state: 'read'; reading: AssistantReadingV1; left: AsksLeftV1 }
+  | { state: 'over'; left: AsksLeftV1 }
   /** Claude did not answer, or not in a way that can be used. */
   | { state: 'away' }
   /** Without the key, or switched off in the Painel: the robot goes on with what it understands alone. */

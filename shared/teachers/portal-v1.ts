@@ -1,3 +1,4 @@
+import type { AsksLeftV1 } from './assistant-v1';
 import type { YearPointsV1 } from '../gradebook-contracts/settings/year-points-v1';
 import type { SchoolBellsDaysV1 } from '../student-portal-contracts/school-bells-v1';
 import type {
@@ -152,6 +153,8 @@ export type TeachersPortalV1 = {
   /** The teacher's own notes. */
   reminders: readonly ReminderV1[];
   assistant: { on: boolean; grades: boolean; bookings: boolean; voice: boolean };
+  /** What this person may still ask of Claude; nothing while the assistant is off. */
+  asks?: AsksLeftV1;
 };
 
 /** Who changed something: the name in the account they were in, and as what. Of a teacher, also the

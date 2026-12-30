@@ -45,6 +45,7 @@ import {
   type YearPointsV1,
 } from '../../../../shared/gradebook-contracts/settings/year-points-v1';
 import { YEAR_POINTS_SQL_V1, yearPointsOfV1 } from '../settings/year-points-v1';
+import { asksV1 } from './asks-v1';
 import { arrivalsV1, departuresV1, elsewhereV1, moveKeyV1 } from './moves-v1';
 import { refuse } from './portal-scope-v1';
 import { offersOfGridV1 } from './school-grid-v1';
@@ -402,6 +403,7 @@ export async function readTeachersPortalV1(
       notices: await noticesV1(tx),
       reminders: JSON.parse(school?.reminders ?? '[]') as TeachersPortalV1['reminders'],
       assistant: assistantOfV1(school),
+      ...(yesV1(school?.on) && { asks: (await asksV1(tx, person.oid)).leftAfter(0) }),
     };
   });
 }

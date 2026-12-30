@@ -316,6 +316,18 @@
   gap: 6px;
   margin-bottom: 8px;
 }
+/* The requests are ending: under the suggestions, on a line of its own. */
+.ta-examples:has(p) {
+  flex-wrap: wrap;
+}
+.ta-examples p {
+  flex: 1 0 100%;
+  color: #ffd98a;
+  font-size: 12px;
+  font-weight: 550;
+  text-align: center;
+  text-shadow: 0 1px 3px rgb(6 8 40 / 0.8);
+}
 .ta-examples button {
   height: 32px;
   padding: 0 13px;
