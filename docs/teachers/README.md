@@ -101,16 +101,16 @@ Escolhida em **Painel › Assistente › Quem escreve o que ele fala**. O portal
 
 | | Navegador | Cloudflare |
 |---|---|---|
-| 544 frases: certas na hora | 421 | 465 |
+| 544 frases: certas na hora | 420 | 465 |
 | certas com um toque | 71 | 35 |
 | erradas sem perguntar | 7 | 12 |
 | 136 delas em fala normal, na hora | 128 | 136 |
-| 136 com barulho: na hora e com um toque | 111 | 109 |
+| 136 com barulho: na hora e com um toque | 110 | 109 |
 | 504 nomes difíceis: aluno certo | 448 | 472 |
 | Do soltar ao texto, a metade em até | 0,35 s | 2 s |
 | nove em cada dez em até | 0,4 s | 4 s |
 
-As erradas são quase todas de letra de turma que se perdeu. Da espera da Cloudflare, só 0,25 s é o banco da escola; o resto é a própria transcrição, que varia muito. O arquivo que o iPhone grava (`audio/mp4`) funciona.
+Mais da metade das erradas é letra de turma que se perdeu. Uma foi nota: "nove e meio", com barulho, virou 9,6, e por isso o professor confere antes de gravar. Da espera da Cloudflare, só 0,25 s é o banco da escola; o resto é a própria transcrição, que varia muito. O arquivo que o iPhone grava (`audio/mp4`) funciona.
 
 ## O robô com o Claude (BN-DEC-159, 161 e 163)
 
