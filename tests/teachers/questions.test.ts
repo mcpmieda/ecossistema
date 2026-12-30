@@ -98,6 +98,90 @@ describe('a question that needs nobody else', () => {
   });
 });
 
+describe('what the page knows by heart', () => {
+  it.each([
+    ['quantas turmas eu tenho?', 'todas'],
+    ['qtas turma eu tenho', 'todas'],
+    ['quais são as minhas turmas', 'todas'],
+    ['que disciplina eu dou?', 'todas'],
+    ['dou aula pra quantos alunos', 'todas'],
+    ['quantos alunos eu tenho ao todo', 'todas'],
+    ['quantos alunos tem em cada turma', 'todas'],
+    ['qual turma tem mais alunos?', 'todas'],
+    ['quantos alunos tem na turma?', ''],
+    ['quantos alunos tem no sexto ano', '6A'],
+  ])('how many there are: %s', (said, classes) =>
+    expect(brief(fluent(said))).toEqual(['classes', classes, '', 'size', '', 'most']),
+  );
+  it.each([
+    ['o que falta eu lançar?', ''],
+    ['já lancei tudo?', ''],
+    ['tem alguma nota em branco?', ''],
+    ['quais notas ainda faltam', ''],
+    ['o que falta pra fechar o trimestre?', ''],
+    ['qual turma falta nota?', 'todas'],
+    ['onde falta lançar nota', 'todas'],
+  ])('what is still to be typed: %s', (said, classes) =>
+    expect(brief(said)).toEqual(['classes', classes, '', 'blank', '', 'most']),
+  );
+  it.each([
+    'quando fecha o trimestre?',
+    'até quando posso lançar nota',
+    'qual o prazo das notas?',
+    'em que trimestre a gente está?',
+    'quanto tempo falta pra acabar o trimestre',
+    'quando começa a recuperação final?',
+    'o 2º trimestre já começou?',
+  ])('when a trimester closes: %s', (said) => expect(brief(said)).toEqual(['say']));
+  it.each([
+    ['que horas começa minha aula hoje?', 3],
+    ['que horas eu saio na sexta', 5],
+    ['quais turmas eu tenho amanhã?', 4],
+    ['com qual turma eu estou agora?', 0],
+    ['quantas aulas eu dou por semana', 0],
+  ])('the hours: %s', (said, day) => expect(brief(said)).toEqual(['lessons', day, '']));
+  it('is how much of everybody a count is, and not how much of something', () => {
+    expect(brief('quantos por cento está abaixo da média?')).toEqual(
+      brief('quantos estão abaixo?'),
+    );
+    expect(brief('qual a taxa de aprovação?')).toEqual(brief('quantos foram aprovados?'));
+    expect(brief('quantos % não fez a prova')).toEqual(brief('quantos não fizeram a prova'));
+    for (const said of ['quantos por cento a turma melhorou', 'quantos por cento vale a prova'])
+      expect(asked(said)).toBeNull();
+  });
+  it('is seen on the page when that is asked for', () => {
+    expect(asked('mostra na tela quem está abaixo')).toMatchObject({ do: 'students', open: true });
+    expect(asked('mostra na tela a nota da prova do {6A:4}')).toMatchObject({
+      do: 'student',
+      open: true,
+    });
+  });
+  it('is another question after another one', () => {
+    const below = asked('quem está abaixo da média?')!;
+    expect(asked('quantos alunos?', below)).toBeNull();
+    const count = asked('quantos alunos tem no', null, '6A')!;
+    expect(brief('e no', count, '8A')).toEqual(['classes', '8A', '', 'size', '', 'most']);
+    const ana = asked('como está a {6A:4}?')!;
+    expect(asked('o que falta?', ana)).toBeNull();
+    expect(brief('o que falta lançar?', ana)?.[3]).toBe('blank');
+  });
+  it.each([
+    'quantos alunos faltaram hoje',
+    'quantas alunas eu tenho',
+    'quantas turmas estão abaixo da média?',
+    'tem falta na turma?',
+    'quantas faltas tem a turma',
+    'fecha o trimestre',
+    'qual a nota do trimestre?',
+    'quando é a prova?',
+    'quando é a recuperação paralela?',
+    'quando é a recuperação do trimestre?',
+    'depois da aula eu vou lá',
+    'lancei a nota errada',
+    'quem falta?',
+  ])('is not: %s', (said) => expect(asked(said)).toBeNull());
+});
+
 describe('how the year ended', () => {
   beforeAll(() => openSchool(invented({ recovery: { closesOn: null, state: 'closed' } })));
   afterAll(() => openSchool(invented()));

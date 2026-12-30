@@ -25,6 +25,26 @@ const SOUNDS = [
 ];
 const THINKING = new RegExp(String.raw`(?<![\p{L}\d])(?:${SOUNDS.join('|')})(?![\p{L}\d])`, 'giu');
 const NUMBER = /^(?:um|meio)$/u;
+/** What is typed in a hurry, and a word that the microphone writes as two. */
+const SHORT: Readonly<Record<string, string>> = {
+  q: 'que',
+  oq: 'o que',
+  pq: 'por que',
+  qdo: 'quando',
+  qnd: 'quando',
+  qto: 'quanto',
+  qtos: 'quantos',
+  qtas: 'quantas',
+  hj: 'hoje',
+  vc: 'você',
+  pfv: 'por favor',
+  rec: 'recuperação',
+  'tri mestre': 'trimestre',
+};
+const IN_SHORT = new RegExp(
+  String.raw`(?<![\p{L}\d])(?:${Object.keys(SHORT).join('|')})(?![\p{L}\d])`,
+  'giu',
+);
 
 /** A request as who thinks before speaking would make it, with its numbers in digits. What is said twice in
  * a row is there once, but for a number: that may be the student, and then the grade. */
@@ -35,6 +55,7 @@ export function fluent(text: string): string {
     .replace(/\b1\/([6-9])\b/gu, '$1º')
     // "Tirou oito", said in one breath.
     .replace(/\b[tg]iroito\b/giu, 'tirou 8')
+    .replace(IN_SHORT, (short) => SHORT[short.toLowerCase()]!)
     .replace(THINKING, ' ');
   const words = inDigitsV1(said).match(/\S+\s*/gu) ?? [];
   const plain = words.map((word) => plainV1(word).replace(/[^a-z\d]/gu, ''));

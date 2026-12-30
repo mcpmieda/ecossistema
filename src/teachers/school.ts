@@ -57,7 +57,9 @@ export type Term = {
   min: number;
   activities: number;
   state: PortalTermV1['state'];
-  /** The last day its grades are typed, 'AAAA-MM-DD'. */
+  /** Its first day of lessons, 'AAAA-MM-DD', when the school's calendar says it. */
+  from: string | null;
+  /** The last day its grades are typed. */
   closesOn: string | null;
   /** That day or, ahead of the trimester, the one it begins, when the school said it. */
   day: string | null;
@@ -150,7 +152,8 @@ export const longDay = (date: Date) =>
   date.toLocaleDateString('pt-BR', { day: 'numeric', month: 'long' });
 /** "14/05". */
 export const shortDay = (day: string) => day.split('-').reverse().slice(0, 2).join('/');
-const daysTo = (day: string) =>
+/** How many days from today: less than none when it is over. */
+export const daysTo = (day: string) =>
   Math.round((dateOf(day).getTime() - SCHOOL.today.date.getTime()) / DAY_MS);
 
 const LINKS = new Set(['da', 'das', 'de', 'do', 'dos', 'e']);
@@ -217,6 +220,7 @@ function termIn({ id, state, from, to, closesOn }: PortalTermV1, points: YearPoi
     min: passingMarkMilliV1(maximumMilli, points) / 1000,
     activities: qualitativeMilli / 1000,
     state,
+    from,
     closesOn,
     day: next && longDay(dateOf(next)),
     days: next === null ? null : Math.max(0, daysTo(next)),

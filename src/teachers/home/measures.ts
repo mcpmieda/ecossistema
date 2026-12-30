@@ -23,6 +23,12 @@ export const together = new Intl.ListFormat('pt-BR');
 export const total = (values: readonly number[]) => values.reduce((sum, value) => sum + value, 0);
 export const round = (value: number) => Math.round(value * 100) / 100;
 export const many = (value: number, one: string) => `${value} ${one}${value === 1 ? '' : 's'}`;
+/** "96%" and, of next to none or of nearly all, "0,3%". */
+export function percentOf(some: number, all: number): string {
+  const share = (some / all) * 100;
+  const digits = share < 1 || share > 99 ? 1 : 0;
+  return `${share.toLocaleString('pt-BR', { maximumFractionDigits: digits })}%`;
+}
 export const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 const small = (text: string) => text.charAt(0).toLowerCase() + text.slice(1);
 
@@ -112,6 +118,8 @@ export function valueOf(
   switch (of) {
     case 'absences':
       return student.absences;
+    case 'size':
+      return 1;
     case 'final':
       return end()?.total ?? null;
     case 'recovery':
@@ -195,6 +203,7 @@ export const WORDS: Record<MeasureV1['of'], Words> = {
     noun: 'faltas no mês',
     text: (value) => (value ? many(value, 'falta') : 'nenhuma falta'),
   },
+  size: { most: 'Mais alunos', least: 'Menos alunos', noun: 'alunos', text: String },
   final: {
     most: 'Mais pontos no fim do ano',
     least: 'Menos pontos no fim do ano',

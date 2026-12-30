@@ -6,7 +6,7 @@ import type {
 } from '../../../shared/teachers/assistant-v1';
 import { plainV1 } from '../../../shared/teachers/names-v1';
 import { SCHOOL, type ClassTerm } from '../school';
-import { ALL, asCondition, inTerm } from './answers';
+import { ALL, asCondition, inTerm, termsTold } from './answers';
 import { isEnding, isOfEnd } from './measures';
 import { NEAR } from './tips';
 import { partIn } from './understand';
@@ -44,7 +44,36 @@ const OF_THE_END = setOf(
   todos todas todo mundo ninguem so`,
 );
 const OF_LESSONS = setOf(
-  `aula aulas horario horarios minha minhas meu meus proxima proximas quando semana feira dia dou pego`,
+  `aula aulas horario horarios minha minhas meu meus proxima proximas quando semana feira dia dou pego hora horas
+  comeca comecam comeco voltam termina terminam termino acaba acabam acabo saio entro chego largo primeira ultima
+  por estou to manha tarde noite cedo falta tempo acabar terminar`,
+);
+/** Around how many classes and students there are. */
+const OF_SIZES = setOf(
+  `quantos quantas quais qual que o a os as e sao eh eu tenho tem temos ha existem minhas minha meus meu de da do
+  das dos no na nos nas em com ao todo total numero quantidade turma turmas sala salas aluno alunos
+  estudante estudantes disciplina disciplinas materia materias dou aula ensino leciono pego atendo trabalho maior
+  menor mais menos cheia vazia cada pra para me diz diga fala fale mostra mostre lista liste ver saber quero queria robo voce
+  pode aqui agora ai la este neste ano`,
+);
+/** And around what is still to be typed. */
+const OF_BLANKS = setOf(
+  `o a os as que qual quais quantas alguma algumas algo coisa nada tudo todo toda todos todas um uma eu me mim ja
+  ainda nao so foi foram lancei lancar lancado lancada lancados lancadas digitei digitar digitado digitada digitadas
+  coloquei colocar colocado colocada botei botar fechei to estou devendo mais nota notas avaliacao avaliacoes
+  atividade atividades falta faltam faltando pendente pendentes
+  pendencia pendencias branco em sem com ficou ficaram sao de da do das dos no na nos nas tem tenho ta esta estao
+  terminei preciso turma turmas onde minhas minha meu meus e eh por pra para robo voce diz diga fala mostra mostre
+  ver saber quero queria agora ai aqui`,
+);
+/** And around when a trimester opens and closes. */
+const OF_TERMS = setOf(
+  `quando que qual e eh em ate dia data prazo limite ultimo final fim o a os as do da de no na das dos eu gente nos
+  vai vou posso pode podemos da pra pro para ir ser sera foi ja ainda falta faltam quanto quantos quantas dias semanas
+  tempo muito pouco tenho temos lancar digitar colocar nota notas me diz diga fala saber quero queria robo voce
+  esta ta estamos estou esse este atual agora por portal sistema fica fecha fecham fechou fechar fechado fechada
+  acaba acabam acabou acabar termina terminam terminou terminar encerra encerrou encerrar comeca comecam comecou
+  comecar abre abriu abrir aberto aberta inicia inicio proximo fechamento mudar alterar corrigir`,
 );
 
 const PLEASE = /\bpor favor\b/u;
@@ -59,7 +88,7 @@ const UNIT = '(?: (?:tri(?:mestre)?|unidade))';
 const TERM = new RegExp(String.raw`\b(?:n?d?o )?${NTH}${UNIT}\b`, 'u');
 /** "No terceiro", with nothing after it. */
 const NTH_ALONE = /\b[dn]?o (?:([123])[ºo°]|(primeiro|segundo|terceiro))(?=[\s.?!]*$)/u;
-const THIS_TERM = /\b(?:n?d?[eo]s[st]e|n?d?o) trimestre(?: atual)?\b/u;
+const THIS_TERM = /\b(?:n?d?[eo]s[st]e|n?d?o) tri(?:mestre)?(?: atual)?\b/u;
 const THIS_MONTH = /\b(?:n?d?es[st]e|n?d?o) mes\b/u;
 /** The one in sight, as when none is said. */
 const THIS_CLASS = /\b[nd]?es[st]a turma\b/u;
@@ -67,7 +96,7 @@ const THIS_CLASS = /\b[nd]?es[st]a turma\b/u;
 const EACH = /\b(?:por|(?:em |de |na )?cada) (?:turma|sala|classe)\b/u;
 const EVERYWHERE = /\b(?:todas )?(?:as )?minhas turmas(?: todas)?\b|\btodas as turmas\b/u;
 const SCHOOL_YEARS = ['sexto', 'setimo', 'oitavo', 'nono'];
-const SCHOOL_YEAR = /\b(?:([6-9])[ºo°]? anos?|(sexto|setimo|oitavo|nono)(?:s|s? anos?))\b/u;
+const SCHOOL_YEAR = /\b(?:([6-9])[ºo°]? anos?|(sexto|setimo|oitavo|nono)(?:s? anos?|s))\b/u;
 /** "Do 1º pro 2º trimestre": what changed in the second of them. */
 const SPAN = new RegExp(
   String.raw`\b(?:d?o )?${NTH}${UNIT}? (?:para|pra|pro|ao)(?: o)? ${NTH}${UNIT}?\b`,
@@ -82,6 +111,15 @@ const SCORE = new RegExp(
   'u',
 );
 const OF_WHOM = /\b(?:quem|qua(?:l|is)|quantos|alunos?|alguem)\b/u;
+/** Shown on the page, and not only told: "bota na tela". */
+const ON_SCREEN =
+  /(?:(?:bot|coloc|jog|mostr|abr)[ae]\s+(?:a[ií]\s+)?)?(?<![\p{L}\d])na tela(?![\p{L}\d])/iu;
+/** "Quantos por cento", "qual a taxa de": every count says how much of everybody it is. */
+const PART_OF = '(?:porcentage(?:m|ns)|percentua(?:l|is)|taxas?|indices?)';
+const SHARE = new RegExp(
+  String.raw`\bquant[oa]s? (?:por ?cento|%)|\bem ${PART_OF}|(?:\bqua(?:l|is) (?:(?:e|foi|sao|foram) )?(?:[oa]s? )?)?\b${PART_OF}(?= (?:d[aeo]s?|abaixo|acima|que|com|sem)\b)`,
+  'gu',
+);
 const SIGNS: Record<string, '>' | '<'> = {
   mais: '>',
   acima: '>',
@@ -111,8 +149,8 @@ const NO_SHOW = String.raw`n ?\/? ?c`;
 const NOT_YET = `${NO_GRADE}|${WAITS}|falt(?:a|am) fazer|ainda nao (?:fez|fizeram|fo(?:i|ram))`;
 const CAME = '(?:fez|fizeram|fo(?:i|ram)|veio|vieram|compareceu|compareceram|apareceu|apareceram)';
 const END = {
-  failed: asWords(FAILED),
-  passed: asWords(PASSED),
+  failed: asWords(`${FAILED}|reprovac(?:ao|oes)`),
+  passed: asWords(`${PASSED}|aprovac(?:ao|oes)`),
   /** Whoever was not direct took it, or failed: Claude reads it. */
   notDirect: asWords(`${DID_NOT} ${DIRECT}`),
   without: asWords(`${DIRECT}|${WITHOUT}`),
@@ -140,7 +178,76 @@ const COUNTED = [
 ];
 const isSaid = (said: string, ways: readonly RegExp[]) => ways.some((words) => words.test(said));
 const DAYS = ['segunda', 'terca', 'quarta', 'quinta', 'sexta', 'sabado', 'domingo'];
-const LESSONS = /\baulas?\b|\bhorarios?\b|\bpego\b/u;
+const LESSONS = asWords(
+  'aulas?|horarios?|pego|proxima turma|que horas? (?:e )?(?:que )?(?:eu )?(?:saio|entro|chego|largo|comeco|termino|acabo)',
+);
+const HOUR = /\bque horas?\b/u;
+/** Of the whole day, and not of the next lesson. */
+const COMES_OR_GOES = /\b(?:saio|entro|chego|largo)\b/u;
+/** "Com que turma eu estou agora", "quais turmas eu tenho hoje": the classes are of the lessons. */
+const TURN = asWords(
+  '(?:qual|quais|que|quantas) turmas? (?:e )?(?:que )?(?:eu )?(?:estou|to|tenho|dou|vou ter|e)|tenho (?:qual|quais|que|quantas) turmas?|minhas? turmas?',
+);
+const IN_A_MOMENT = /\b(?:agora|depois|em seguida)\b/u;
+const WILL_HAVE = /\bvou ter\b/u;
+const TAUGHT = '(?:disciplina|materia)s?';
+const COUNTABLE = `(?:turmas?|salas?|alunos?|estudantes?|${TAUGHT})`;
+const SIZES = asWords(
+  [
+    `quant[oa]s ${COUNTABLE}|(?:total|numero|quantidade) de ${COUNTABLE}`,
+    `minhas? (?:turmas?|${TAUGHT})|(?:quais|que) (?:sao )?(?:as )?turmas`,
+    `(?:quais|qual|que) (?:e |sao )?(?:as? )?${TAUGHT}`,
+    '(?:maior|menor) turma|turma (?:e )?(?:a )?(?:maior|menor)|(?:mais|menos) (?:cheia|vazia|alunos?)',
+  ].join('|'),
+);
+const SUBJECTS = asWords(TAUGHT);
+/** Of all of theirs, whatever is in sight. */
+const OF_MINE = asWords(
+  `turmas|salas|quantas (?:turma|sala)|${TAUGHT}|tenho|dou|ensino|leciono|pego|atendo|meus?|minhas?|total|ao todo|cada|maior|menor|mais|menos`,
+);
+/** It is of what there is, and not of the answer before: "quantos alunos?". */
+const THERE_IS = asWords('tem|temos|ha|existem|numero|quantidade|turma|sala');
+const PUT = '(?:lancar|digitar|colocar|botar)';
+const TYPED = '(?:lancei|digitei|coloquei|botei|fechei)';
+const DONE = '(?:lancad|digitad|colocad)[oa]s?';
+const LACKS = 'falt(?:a|am|ando)';
+const ASSESSED = '(?:avaliac(?:ao|oes)|atividades?)';
+const BLANKS = asWords(
+  [
+    // "O que falta", "o que ainda tá faltando", "falta alguma nota", "notas que faltam".
+    `que (?:eu )?(?:ainda )?(?:ta |esta )?${LACKS}|${LACKS} (?:eu )?(?:ainda )?${PUT}`,
+    `${LACKS} (?:o|as?|algumas?|quais|que|quantas|mais) (?:notas?|que|coisa)|${LACKS} notas?`,
+    `(?:notas?|${ASSESSED}) (?:que )?(?:ainda )?(?:ta |esta |estao )?${LACKS}|notas? (?:pra|para) ${PUT}`,
+    // "Já lancei as notas", "tá tudo lançado", "não lancei", "tô devendo nota".
+    `(?:ja |nao )${TYPED}|${TYPED} (?:tudo|todas)|tudo ${DONE}|todas (?:as notas )?(?:foram |estao )?${DONE}`,
+    `terminei de ${PUT}|(?:tenho|preciso) (?:que |de |pra |para )?${PUT}|por ${PUT}|devendo notas?`,
+    'pendentes?|pendencias?|em branco|turmas? (?:que )?(?:\\w+ )?sem nota',
+  ].join('|'),
+);
+/** "Pra fechar o trimestre": what for, and not what. */
+const TO_CLOSE =
+  /\b(?:pra|para) (?:eu )?(?:fechar|terminar|acabar|encerrar)(?: (?:o|as|esse|este) (?:trimestre|notas))?\b/u;
+/** "Quais avaliações": of any of them. */
+const WHICH_OF_THEM = asWords(`(?:qual|quais|que) ${ASSESSED}`);
+/** Of which classes, whatever is in sight. */
+const WHERE = /\b(?:qual|quais|que) turmas?\b|\bturmas\b|\bonde\b/u;
+const TERM_NAME = /\b(?:tri(?:mestre)?|unidade)\b/u;
+const CHANGE = '(?:lancar|digitar|mudar|alterar|corrigir)';
+const OF_TYPING = asWords(`notas?|${CHANGE}`);
+const CLOSES = asWords(
+  `fech\\w+|acab\\w+|termin\\w+|encerr\\w+|prazo|limite|ultimo dia|data|quanto tempo|quantos dias|ate (?:quando|que dia)|ainda (?:posso|da)|posso ${CHANGE}`,
+);
+/** What is asked, and not told or ordered: "abre o 2º trimestre". */
+const WHEN = asWords(
+  [
+    'quando|(?:que|qual|ultimo) (?:e )?(?:o )?(?:dia|data)|prazo|limite|ate que|em que|qual|que tri(?:mestre)?',
+    'quant[oa]s (?:dias|semanas)|quanto tempo|falta (?:muito|pouco|quanto)|quanto falta|ja|ainda',
+    '(?:ta|esta) (?:abert|fechad)[oa]',
+  ].join('|'),
+);
+/** What the page said of a trimester: what comes next may be of another one. */
+const isOfTerms = (last: AssistantActionV1 | null) =>
+  last?.do === 'say' && [null, 1, 2, 3, 4].some((id) => termsTold(id) === last.line);
 
 type OfStudents = MeasureV1 & Pick<ActionV1<'students'>, 'first' | 'where'>;
 const by = (
@@ -184,7 +291,7 @@ const OF_STUDENTS: readonly (readonly [words: RegExp, asked: OfStudents])[] = [
   [endOf('menor|pior', 'baix'), WORST],
   [
     asWords(
-      'abaixo(?: d[ao] (?:media|minimo))?|no vermelho|notas? vermelhas?|sem media|precis(?:a|am|ando) de (?:ajuda|notas?)',
+      'abaixo(?: d[ao] (?:media|minimo))?|(?:no|de|em) vermelho|notas? vermelhas?|sem media|precis(?:a|am|ando) de (?:ajuda|notas?)',
     ),
     BELOW,
   ],
@@ -237,7 +344,7 @@ const OF_CLASSES: readonly (readonly [words: RegExp, asked: OfClasses])[] = [
   ],
   [
     new RegExp(
-      String.raw`${WHICH}mais (?:alunos? |gente )?(?:abaixo(?: da media)?|no vermelho|com notas? vermelhas?)\b`,
+      String.raw`${WHICH}mais (?:alunos? |gente )?(?:abaixo(?: da media)?|(?:no|de|em) vermelho|com notas? vermelhas?)\b`,
       'u',
     ),
     { of: 'below', first: 'most', isAll: true },
@@ -290,6 +397,7 @@ const NOT_PASSED = /\bpass(?:ou|aram|ando) (?:mal|aqui|a lista)\b(?! nes)/u;
 function pieces(said: string) {
   let text = ` ${plainV1(said)
     .replace(/\bnum (?=f[ei]z|fo[ir]|pass|ve[im]|apar)/gu, 'nao ')
+    .replace(/\b(primeir|segund|terceir)a (?=unidade\b)/gu, '$1o ')
     .replace(PLEASE, ' ')} `;
   const isOther = NOT_PASSED.test(text);
   return {
@@ -320,6 +428,12 @@ function pieces(said: string) {
   };
 }
 type Pieces = ReturnType<typeof pieces>;
+/** The same question as a count, and whether it was of how much of everybody. */
+function countIn(said: string): { said: string; isShare: boolean } {
+  const plain = plainV1(said);
+  const count = plain.replace(SHARE, ' quantos ');
+  return count === plain ? { said, isShare: false } : { said: count, isShare: true };
+}
 /** What a request is asked with. */
 type At = {
   /** The class it names. */
@@ -358,9 +472,9 @@ function dayIn(text: Pieces): number {
 function placesIn(text: Pieces, named: string): string[] {
   if (named) return [named];
   if (text.take(THIS_CLASS)) return [];
-  if (text.take(EVERYWHERE)) return [ALL];
+  const isAll = text.take(EVERYWHERE) !== null;
   const said = text.take(SCHOOL_YEAR);
-  if (!said) return [];
+  if (!said) return isAll ? [ALL] : [];
   const year = said[1] ?? String(SCHOOL_YEARS.indexOf(said[2]!) + 6);
   const labels = [...new Set(SCHOOL.classes.map(({ label }) => label))];
   const ofYear = labels.filter((label) => label.startsWith(year));
@@ -396,13 +510,84 @@ function whoseIn(said: string, { named, last }: At): AssistantActionV1 | null {
     return { ...last, marks: last.marks.map((mark) => ({ ...mark, who: ofIt(mark.who) })) };
   return null;
 }
+const classesBy = (
+  of: MeasureV1['of'],
+  classes: string[],
+  when: WhenV1 = '',
+): ActionV1<'classes'> => ({
+  do: 'classes',
+  classes,
+  when,
+  of,
+  part: '',
+  first: 'most',
+  why: false,
+  open: false,
+});
+/** How many classes and students there are, and which. */
+function sizesIn(said: string, { named, last }: At): AssistantActionV1 | null {
+  const text = pieces(said);
+  const isOfMine = text.take(EACH) !== null || text.has(OF_MINE);
+  // "E a menor?", "e ao todo?".
+  const isAgain = last?.do === 'classes' && last.of === 'size' && isOfMine;
+  if (!isAgain && !text.has(SIZES)) return null;
+  const places = placesIn(text, named);
+  const isOfBefore = last !== null && !places.length && !isOfMine && !text.has(THERE_IS);
+  // What is taught in one class is of its hours.
+  const isElse = isOfBefore || (places.length > 0 && text.has(SUBJECTS));
+  if (isElse || !text.knows(OF_SIZES)) return null;
+  const other = isOfMine ? [ALL] : samePlaces(said, places, last);
+  return classesBy('size', places.length ? places : other);
+}
+/** What is still to be typed: of the classes or, of an assessment, of whom. */
+function blanksIn(said: string, { named, shown, last }: At): AssistantActionV1 | null {
+  const text = pieces(said);
+  if (!text.has(BLANKS)) return null;
+  // "O que falta?" after a student is what they need, and "e os sem nota?", after the final recovery, of it.
+  const isOfWhom = last?.do === 'student' || (last?.do === 'students' && last.where.some(tookIt));
+  if (isOfWhom && !text.has(/\blanc\w+|\bdigit\w+/u)) return null;
+  text.take(TO_CLOSE);
+  text.take(WHICH_OF_THEM);
+  const isWhich = text.has(WHERE);
+  const places = samePlaces(said, placesIn(text, named), last);
+  const [when, part] = [whenIn(text, shown), text.part(shown)];
+  if (!text.knows(OF_BLANKS)) return null;
+  const classes = places.length || !isWhich ? places : [ALL];
+  if (!part || isWhich) return { ...classesBy('blank', classes, when), part };
+  const { first, where } = by('blank', 'most', [{ of: 'blank', part, is: '>', value: 0 }]);
+  return { do: 'students', classes, when, of: 'blank', part, first, top: 0, where, open: false };
+}
+/** When a trimester, or the final recovery, opens and closes, and until when grades are typed. */
+function termsIn(said: string, { named, last }: At): AssistantActionV1 | null {
+  const text = pieces(said);
+  const isAgain = isOfTerms(last);
+  if (named || !(isAgain || text.has(WHEN))) return null;
+  const term = text.take(TERM) ?? (isAgain ? text.take(NTH_ALONE) : null);
+  const isNamed = term !== null || text.take(TERM_NAME) !== null;
+  const isOfLast = text.take(END.recovery) !== null;
+  const isOfGrades = text.has(OF_TYPING);
+  // "Qual a nota do trimestre" is of somebody, and "a recuperação do trimestre" is not the final one.
+  if ((isOfGrades && !text.has(CLOSES)) || (isOfLast && isNamed)) return null;
+  const isOfOne = isNamed || isOfLast || isOfGrades || text.has(/\b(?:prazo|fechamento)\b/u);
+  if (!isOfOne || !text.knows(OF_TERMS)) return null;
+  const final = isOfLast ? SCHOOL.terms.length + 1 : null;
+  return { do: 'say', line: termsTold(term ? termOf(term[1], term[2]) : final) };
+}
 function lessonsIn(said: string, { named, last }: At): AssistantActionV1 | null {
   const text = pieces(said);
-  const isAsked = text.has(LESSONS);
   // "A segunda aula" is the one after the first.
   if (text.has(/\b(?:segunda|quarta|quinta) aulas?\b|\bnotas?\b/u)) return null;
+  const [isTurn, isHour] = [text.has(TURN), text.has(HOUR)];
+  text.take(WILL_HAVE);
+  const isNext = text.has(/\b(?:qual|que)\b/u) && text.take(IN_A_MOMENT) !== null;
   const day = dayIn(text);
-  if (isAsked) return text.knows(AROUND, OF_LESSONS) ? { do: 'lessons', day, class: named } : null;
+  const before = last?.do === 'lessons' && GOES_ON.test(said) ? last.day : 0;
+  const usual = before || (text.has(COMES_OR_GOES) ? SCHOOL.today.weekday || 7 : 0);
+  const isAsked = text.has(LESSONS) || (isTurn && (isNext || day > 0)) || (isHour && named !== '');
+  if (isAsked)
+    return text.knows(AROUND, OF_LESSONS)
+      ? { do: 'lessons', day: day || (isHour ? usual : 0), class: named }
+      : null;
   if (last?.do !== 'lessons' || !(day || named) || !text.knows(AGAIN, OF_LESSONS)) return null;
   // "8A", alone, is a class to open.
   if (!text.has(/[a-z]/u) && !day) return null;
@@ -483,7 +668,7 @@ const isOfPart = ({ of, where }: OfStudents) =>
 /** Of the classes, or beside what the class has: Claude reads it. */
 const isOfClasses = (text: Pieces) =>
   OF_CLASSES.some(([words]) => text.has(words)) ||
-  text.has(/\b(?:qual|quais|que) turmas?\b|\bmedia d[ae] (?:turma|sala|classe)\b/u) ||
+  text.has(/\b(?:qual|quais|que|quantas) turmas?\b|\bmedia d[ae] (?:turma|sala|classe)\b/u) ||
   text.has(/\bqua(?:l|is) dos (?:sexto|setimo|oitavo|nono)s\b/u);
 /** What is asked of the final recovery alone: who waits for a grade in it, who did not come or who took it. */
 function takenIn(text: Pieces, asks: number, isAsked: boolean): OfStudents['where'] | null {
@@ -535,6 +720,9 @@ function samePlaces(said: string, places: string[], last: AssistantActionV1 | nu
   return isAsked && isSame && !places.length ? last.classes : places;
 }
 type Look = OfStudents['where'][number];
+/** Whoever is one of these took the final recovery. */
+const IN_IT = new Set<MeasureV1['of']>(['recovery', 'pending', 'missed']);
+const tookIt = ({ of, value }: Look) => IN_IT.has(of) && value === 1;
 /** The year ends in no trimester, and whoever is to take the final recovery is so by the whole of it. */
 function periodOf(said: string, when: WhenV1, look: Look | undefined): WhenV1 {
   if (isEnding() && !Number(when)) return '';
@@ -556,7 +744,8 @@ function endingAsked(
   return { do: 'classes', classes: all, of, first: 'most', why: false, ...rest };
 }
 /** Who passed, who failed and who took the final recovery: in some classes, or how many in each. */
-function endedIn(said: string, { named, shown, last }: At): Question | null {
+function endedIn(asked: string, { named, shown, last }: At): Question | null {
+  const { said } = countIn(asked);
   const text = pieces(said);
   if (isOfClasses(text)) return null;
   const isEach = text.take(EACH) !== null;
@@ -572,7 +761,8 @@ function endedIn(said: string, { named, shown, last }: At): Question | null {
   if ((isOfTerm && !isThere) || (isEach && !look)) return null;
   return endingAsked(where, { classes, when: periodOf(said, when, look), top, isEach });
 }
-function studentsIn(said: string, { named, shown }: At): Question | null {
+function studentsIn(request: string, { named, shown }: At): Question | null {
+  const { said, isShare } = countIn(request);
   const text = pieces(said);
   if (isOfClasses(text)) return null;
   const classes = placesIn(text, named);
@@ -586,6 +776,8 @@ function studentsIn(said: string, { named, shown }: At): Question | null {
   if (asked === BELOW) text.take(END.failed);
   if (asked === ABOVE) text.take(END.passed);
   if (!asked || (isOfMonth && asked.of !== 'absences')) return null;
+  // How much of something is not how much of everybody.
+  if (isShare && (!asked.where.length || asked.of === 'change')) return null;
   const when = asked.of === 'change' ? changedIn(text, shown) : whenIn(text, shown);
   const part = text.part(shown);
   const isOther = when === null || (part ? !isOfPart(asked) : asked.of === 'mark');
@@ -605,8 +797,6 @@ function studentsIn(said: string, { named, shown }: At): Question | null {
 
 /** What came of a year is one thing: who failed is none of those who passed. */
 const RESULTS = new Set<MeasureV1['of']>(['passed', 'failed', 'pending', 'missed']);
-/** Whoever is one of these took the final recovery. */
-const IN_IT = new Set<MeasureV1['of']>(['recovery', 'pending', 'missed']);
 /** Right after them, it is in it that they have no grade. */
 const NOT_DONE = /\bsem nota\b|\bn[aã]o (?:fez|fizeram)\b/iu;
 /** Whether a condition is said again in another way, or better. */
@@ -630,10 +820,12 @@ function amongIn(said: string, at: At): AssistantActionV1 | null {
   const last = inTerm(asCondition(at.last));
   const rest = said.replace(OF_THESE, ' ');
   const isOfThese = rest !== said;
-  const isInIt = last.where.some(({ of, value }) => IN_IT.has(of) && value === 1);
-  const goesOn = isInIt && isSaid(said, [GOES_ON, ...COUNTED, NOT_DONE]);
+  const isOfIt = last.where.some(tookIt);
+  const goesOn = isOfIt && isSaid(said, [GOES_ON, ...COUNTED, NOT_DONE]);
   if (!last.where.length || !(isOfThese || goesOn)) return null;
-  const inIt = isInIt ? endedIn(`${rest} na recuperação`, at) : null;
+  // The share is of everybody or, of what came of the final recovery, of whoever took it.
+  if (countIn(said).isShare && last.where.some(({ of }) => of !== 'recovery')) return null;
+  const inIt = isOfIt ? endedIn(`${rest} na recuperação`, at) : null;
   const now = inIt ?? (isOfThese ? (endedIn(rest, at) ?? studentsIn(rest, at)) : null);
   if (now?.do !== 'students' || isOfBoth(now, last)) return null;
   const others = last.where.filter((one) => !now.where.some((look) => takesPlaceOf(look, one)));
@@ -664,22 +856,26 @@ const LOOKED_FOR = setOf(
   `maior maiores melhor melhores menor menores pior piores mais menos alta altas baixa baixas abaixo acima vermelho
   vermelha azul ajuda faltou faltaram fez fizeram sem passaram lancar trimestre tri unidade mes ano primeiro segundo
   melhorou subiu aumentou cresceu evoluiu piorou caiu zerou quase recuperacao final aprovado aprovados aprovada
+  porcentagem percentual taxa cento aprovacao reprovacao tela
   aprovadas reprovado reprovados reprovou reprovaram passou direto desses dessas deles delas resultado
   terceiro ${DAYS.join(' ')} hoje amanha essa esse nessa nesse dessa desse`,
 );
 /** Whether a word is one of those a question is asked with. */
 export const isAsking = (word: string) =>
-  [AROUND, AGAIN, OF_SOMEBODY, OF_LESSONS, LOOKED_FOR].some((words) => words.has(plainV1(word)));
+  [AROUND, AGAIN, OF_SOMEBODY, OF_LESSONS, OF_SIZES, OF_BLANKS, OF_TERMS, LOOKED_FOR].some(
+    (words) => words.has(plainV1(word)),
+  );
 
-/** The question of a request, with every name as "{6A:4}" and without its class; null when it is none of
- * these. */
-export function questionIn(said: string, at: At): AssistantActionV1 | null {
+function askedIn(said: string, at: At): AssistantActionV1 | null {
   const who = said.match(/\{\w+:\d+\}(?:\|\{\w+:\d+\})*/gu) ?? [];
   const rest = said.replace(/\{\w+:\d+\}\|?/gu, ' ');
   if (who.length) return ofSomebody(rest, who, at);
   return (
     whoseIn(rest, at) ??
+    sizesIn(rest, at) ??
     lessonsIn(rest, at) ??
+    blanksIn(rest, at) ??
+    termsIn(rest, at) ??
     classesIn(rest, at) ??
     againIn(rest, at) ??
     // "Quais deles são do 8A?"
@@ -689,4 +885,13 @@ export function questionIn(said: string, at: At): AssistantActionV1 | null {
     goesOnIn(rest, at) ??
     studentsIn(rest, at)
   );
+}
+/** The question of a request, with every name as "{6A:4}" and without its class; null when it is none of
+ * these. */
+export function questionIn(said: string, at: At): AssistantActionV1 | null {
+  const rest = said.replace(ON_SCREEN, ' ');
+  if (rest === said) return askedIn(said, at);
+  // "Mostra na tela", alone, is what was just asked.
+  const action = /[\p{L}\d]/u.test(rest) ? askedIn(rest, at) : at.last;
+  return action && 'open' in action ? { ...action, open: true } : action;
 }

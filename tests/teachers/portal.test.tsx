@@ -335,13 +335,13 @@ describe('the robot’s field', () => {
     await ask('quantos alunos ficaram de recuperação em 2027');
     expect(
       await screen.findByText(
-        /^De recuperação final, nas suas 3 turmas: 2 de 81 alunos, 1 aprovado e 1 reprovado\. No fim do ano: Alana/u,
+        /^De recuperação final, nas suas 3 turmas: 2 de 81 alunos \(2%\), 1 aprovado e 1 reprovado\. No fim do ano: Alana/u,
       ),
     ).toBeTruthy();
     await ask('desses alunos aí quem foi aprovado');
     expect(
       await screen.findByText(
-        /^De recuperação final e aprovados na matéria, .*: 1 de 81 alunos\./u,
+        /^De recuperação final e aprovados na matéria, .*: 1 de 2 que ficaram nela \(50%\)\./u,
       ),
     ).toBeTruthy();
     expect(finals).toHaveBeenCalledOnce();
