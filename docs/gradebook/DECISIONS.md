@@ -3834,6 +3834,11 @@ termos. Cria algo bem robusto e inteligente e barato".
 - **Nome de aluno** (responsável, no mesmo dia, com um aluno cujo nome o microfone trocava pelo de alunos de outras turmas): quem é da
   turma aberta vem primeiro. Na dúvida, o robô pergunta com ele na frente, e o que o professor toca vale da próxima vez, no aparelho
   dele. Dois nomes que se falam igual na mesma turma são sempre perguntados.
+- **Depois de uma revisão independente, no mesmo dia:** nota com ponto de interrogação é perguntada; duas notas para o mesmo aluno num
+  pedido não entram; palavra comum ("ele", "caiu") nunca vira aluno; e o que foi ouvido certo não é desviado para outra turma.
+- **Mais pedidos de graça** (responsável: "acho que podemos explorar mais isso"): "muda a nota do Davi pra 8", "tirou 8 o Davi", "o doze
+  tirou 8", "como está o número 5?", "quem melhorou mais do 1º pro 2º trimestre", "quem piorou", "quem tirou mais de 8 na prova", "quem
+  está quase passando" e "qual turma mais cresceu".
 
 ## BN-DEC-166 - A conta entra no grupo na hora do cadastro, e a senha provisória é fácil
 

@@ -36,6 +36,24 @@ describe('a question that needs nobody else', () => {
     ['quem num fez o simulado', ['students', '', '', 'undone', 'Simulado', 'most', 'undone>0']],
     ['quem tá sem nota no caderno', ['students', '', '', 'blank', 'Caderno', 'most', 'blank>0']],
     ['de todas as turmas, quem é o melhor aluno', ['students', 'todas', '', 'sum', '', 'most']],
+    // What changed since the trimester before.
+    ['quem aumentou mais a nota?', ['students', '', '', 'change', '', 'most']],
+    ['quem melhorou mais do 1º pro 2º tri', ['students', '', '2', 'change', '', 'most']],
+    ['quem subiu de nota', ['students', '', '', 'change', '', 'most', 'change>0']],
+    ['quem piorou no 2º trimestre', ['students', '', '2', 'change', '', 'least', 'change<0']],
+    ['que turma mais cresceu', ['classes', 'todas', '', 'change', '', 'most']],
+    ['qual turma caiu do primeiro pro segundo', ['classes', 'todas', '2', 'change', '', 'least']],
+    ['quem tirou mais de 8 na prova', ['students', '', '', 'mark', 'Prova', 'most', 'mark>8']],
+    [
+      'quantos ficaram com menos de 5,5 no simulado',
+      ['students', '', '', 'mark', 'Simulado', 'least', 'mark<5.5'],
+    ],
+    ['quem tirou nota 10 na prova', ['students', '', '', 'mark', 'Prova', 'most', 'mark=10']],
+    ['quem zerou o caderno', ['students', '', '', 'mark', 'Caderno', 'most', 'mark=0']],
+    [
+      'quem está quase nos 18,0?',
+      ['students', '', '', 'missing', '', 'least', 'missing>0', 'missing<=2'],
+    ],
     ['qual turma tá pior?', ['classes', 'todas', '', 'share', '', 'least']],
     ['qual turma mais faltou?', ['classes', 'todas', '', 'absences', '', 'most']],
     ['qual turma tem a maior nota?', ['classes', 'todas', '', 'share', '', 'most']],
@@ -46,6 +64,9 @@ describe('a question that needs nobody else', () => {
   ])('%s', (said, wanted) => expect(brief(said)).toEqual(wanted));
   it('is of every class of a year, and of how the one it names is', () => {
     expect(brief('quem mais faltou no nono ano')?.slice(1, 4)).toEqual(['9A', '', 'absences']);
+    // Of a year they do not have, it is not of the class in sight.
+    expect(brief('quem mais faltou no sétimo ano')?.[1]).toBe('7º ano');
+    expect(brief('qual a melhor turma do sexto ano')?.slice(0, 2)).toEqual(['classes', '6A']);
     expect(brief('quem tá abaixo no 8º ano no 1º tri')?.slice(1, 3)).toEqual(['8A', '1']);
     expect(brief('como está o ?', null, '8A')).toEqual(['classes', '8A', '', 'share', '', 'least']);
     expect(brief('qual a média do no 1º tri', null, '8A')?.slice(1, 4)).toEqual([
@@ -158,10 +179,10 @@ describe('a teacher who thinks out loud', () => {
     ['Quem tirou a maior nota? Quem tirou a maior nota?', 'Quem tirou a maior nota?'],
     [
       'peraí tipo assim na na prova o o Davi tirou é sete e meio',
-      'na prova o Davi tirou é sete e meio',
+      'na prova o Davi tirou é 7 e meio',
     ],
     // What may be somebody's number and then the grade stays, and so do the lines of a list.
-    ['o 8 8, o dois dois', 'o 8 8, o dois dois'],
+    ['o 8 8, o dois dois', 'o 8 8, o 2 2'],
     ['o 1 tirou 8\no 2 tirou 7', 'o 1 tirou 8\no 2 tirou 7'],
     // Words that only look like it.
     ['é a Ana, há uma e o Beto não fez', 'é a Ana, há uma e o Beto não fez'],
@@ -191,7 +212,14 @@ describe('what is left for Claude', () => {
   it.each([
     // It asks for something else, or for less.
     'quem faltou hoje',
-    'quem tirou mais de 8 na prova',
+    'a novata tirou 7 na prova',
+    'quem tirou mais de 8',
+    'quem tirou mais de 8 na prova e faltou',
+    'quem tirou mais de 60% na prova',
+    'quem melhorou na prova',
+    'quem melhorou no ano',
+    'quem melhorou do 1º pro 3º trimestre',
+    'quem faltou mais do 1º pro 2º trimestre',
     'quem é o melhor aluno, menos os do conselho',
     'qual a melhor forma de estudar',
     'quem está na média na prova',

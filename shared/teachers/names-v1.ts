@@ -17,18 +17,52 @@ export const plainV1 = (text: string) =>
     .toLowerCase();
 
 const LINKS = new Set(['da', 'das', 'de', 'do', 'dos', 'e']);
-/** As it is heard: "Jhenny" and "Jeni" are the same, and a W is either of its two sounds. */
-const soundOf = (word: string) => soundOfV1(word.replaceAll('w', 'v'));
+/** As it may be heard: "Jhenny" and "Jeni" are the same, a W is either of its two sounds, "ch" is as in
+ * "Michele" or as in "Michael", and "Kauan" is the Kauã. */
+const soundsOf = (word: string): string[] =>
+  [...new Set([word, word.replaceAll('ch', 'k')])].map((one) =>
+    soundOfV1(one.replaceAll('w', 'v')).replace(/aN$/u, 'a'),
+  );
 /** A shorter word is too often another one; the microphone writes "Ian" for whoever is a Yan. */
 const SOUNDS_FROM = { typed: 4, heard: 3 };
+/** Words that everybody says: they sound like names, "ele" like Eli and "caiu" like Caio, and are of nobody
+ * but of who is called exactly so. */
+const COMMON = new Set(
+  `eu tu ele ela nos eles elas voce voces me mim te ti lhe se si meu minha meus minhas teu tua seu sua seus suas nosso
+  nossa nossos nossas dele dela deles delas este esta estes estas esse essa esses essas aquele aquela aqueles aquelas isto
+  isso aquilo neste nesta nesse nessa desse dessa disso disto o a os as um uma uns umas de do da dos das em no na nas por pelo
+  pela para pra pro com sem ate sob sobre entre desde e ou mas nem que quem qual quais quando quanto quanta quantos quantas
+  como onde porque pois entao tambem so ja ainda agora hoje ontem amanha sempre nunca depois antes logo cedo tarde sim nao
+  talvez bem mal muito muita muitos muitas pouco pouca poucos poucas mais menos tudo nada todo toda todos todas cada algum
+  alguma alguns algumas alguem ninguem nenhum nenhuma outro outra outros outras mesmo mesma ser sou somos sao era eram foi
+  foram fui seja sera estar estou esta ta tao estao estava estavam esteve ter tenho tem temos tinha tinham teve tiveram haver
+  ha houve ir vou vai vamos vao ia iam ido fazer faco faz fazem fez fizeram feito dizer digo diz dizem disse dar dou dao deu
+  deram ver vejo ve veem viu viram vir venho vem veio vieram vinha poder posso pode podem podia querer quero quer querem
+  queria saber sei sabe sabem sabia poe poem pos ponha ficar fico fica ficam ficou ficaram passar passo passa passam passou
+  passaram cair cai caem caiu cairam sair sai saiu sairam subir sobe subiu subiram descer desce desceu faltar falta faltam
+  faltou faltaram tirar tiro tira tiram tirou tiraram lancar lanca lance lancei abrir abre abra abri abriu abril mostrar
+  mostra mostre voltar volta volte botar bota bote colocar coloca coloque dever deve devo levar leva levou entrar entra
+  entrou chegar chega chegou falar falo fala falou achar acho acha achou olhar olha olhe ler leio le leu pegar pega pegou
+  tomar toma deixar deixa deixe mandar manda parar pare fechar fecha ajudar ajuda melhorou piorou mudou mudar muda
+  aluno aluna alunos alunas professor professora turma turmas sala aula aulas prova provas nota notas media medias teste
+  trabalho atividade simulado caderno ponto pontos falta faltas ano anos mes meses dia dias semana hora horas trimestre final
+  numero numeros maior menor melhor pior maiores menores melhores piores alto alta baixo baixa acima abaixo primeiro primeira
+  segundo segunda terceiro terceira ultimo ultima proximo proxima gente pessoal menino menina meninos meninas filho filha pai
+  mae cara coisa vez vezes jeito lado lugar parte resto analise lista tabela mapa escola nome nomes boa bom boas bons
+  certo certa errado errada diretor diretora coordenador coordenadora secretaria conselho reuniao boletim tela vale rua lua`.split(
+    /\s+/u,
+  ),
+);
+/** Whether a word is one that everybody says. */
+export const isCommonV1 = (word: string) => COMMON.has(plainV1(word));
 /** Last names that are also words of a request: of a student only with their capital letter. */
 const ORDINARY = new Set(
   'branco claro dias feliz flor franco leal luz nova paz rosa vale'.split(' '),
 );
 
 /** A word, or a name, as it is written and as it is heard. */
-type WordV1 = { word: string; sound: string };
-const wordV1 = (word: string): WordV1 => ({ word, sound: soundOf(word) });
+type WordV1 = { word: string; sounds: readonly string[] };
+const wordV1 = (word: string): WordV1 => ({ word, sounds: soundsOf(word) });
 type SaidV1 = WordV1 & { isSmall: boolean; index: number; end: number };
 /** The names of some people in what is said: whoever the one that begins at a word may be of, and the
  * last word of it. */
@@ -43,19 +77,35 @@ function finderV1<Named extends NamedV1>(students: readonly Named[], heard: bool
         .map(wordV1),
     }))
     .filter(({ names }) => names.length > 0);
+  type Person = (typeof people)[number];
+  const byKey = (keysOf: (person: Person) => readonly string[]) => {
+    const found = new Map<string, Person[]>();
+    for (const person of people)
+      for (const key of new Set(keysOf(person)))
+        found.set(key, [...(found.get(key) ?? []), person]);
+    return (key: string): readonly Person[] => found.get(key) ?? [];
+  };
+  const byFirst = byKey(({ names }) => [names[0]!.word]);
+  const byFirstSound = byKey(({ names }) => names[0]!.sounds);
+  const byAny = byKey(({ names }) => names.map(({ word }) => word));
   const from = SOUNDS_FROM[heard ? 'heard' : 'typed'];
-  const isSameV1 = (said: WordV1) => (name: WordV1) =>
-    name.word === said.word || (said.word.length >= from && name.sound === said.sound);
-  const isFirst = (said: WordV1) => people.some(({ names }) => isSameV1(said)(names[0]!));
+  const isHeard = ({ word }: WordV1) => word.length >= from && !COMMON.has(word);
+  const isSame = (said: WordV1, name: WordV1) =>
+    name.word === said.word ||
+    (isHeard(said) && name.sounds.some((one) => said.sounds.includes(one)));
+  /** Everybody whose first name is written or sounds so, in the order of the class. */
+  const firstLike = (said: WordV1): readonly Person[] => {
+    if (!isHeard(said)) return byFirst(said.word);
+    const found = new Set([...byFirst(said.word), ...said.sounds.flatMap(byFirstSound)]);
+    return found.size > 1 ? people.filter((person) => found.has(person)) : [...found];
+  };
+  const isFirst = (said: WordV1) => firstLike(said).length > 0;
   /** By the first name, by any other or by the sound of the first. */
-  const calledBy = (said: SaidV1) => {
-    const isWritten = ({ word }: WordV1) => word === said.word;
-    const first = people.filter(({ names }) =>
-      heard ? isSameV1(said)(names[0]!) : isWritten(names[0]!),
-    );
+  const calledBy = (said: SaidV1): readonly Person[] => {
+    const first = heard ? firstLike(said) : byFirst(said.word);
     if (first.length || (said.isSmall && ORDINARY.has(said.word))) return first;
-    const any = people.filter(({ names }) => names.some(isWritten));
-    return any.length ? any : people.filter(({ names }) => isSameV1(said)(names[0]!));
+    const any = byAny(said.word);
+    return any.length ? any : firstLike(said);
   };
   const nameAt = (words: readonly SaidV1[], at: number) => {
     let who = calledBy(words[at]!);
@@ -63,7 +113,9 @@ function finderV1<Named extends NamedV1>(students: readonly Named[], heard: bool
     for (;;) {
       const next = last + (LINKS.has(words[last + 1]?.word ?? '') ? 2 : 1);
       const said = words[next];
-      const still = said ? who.filter(({ names }) => names.slice(1).some(isSameV1(said))) : [];
+      const still = said
+        ? who.filter(({ names }) => names.slice(1).some((name) => isSame(said, name)))
+        : [];
       if (!still.length) return { who: who.map(({ student }) => student), last };
       who = still;
       last = next;
@@ -111,10 +163,17 @@ export function maskerV1<Named extends NamedV1>(
       last > near.last && !words.slice(near.last + 1, last + 1).some(isApart);
     return far.find(isLonger) ?? near;
   };
+  /** The same words come again in each way a request may be read. */
+  const known = new Map<string, WordV1>();
+  const read = (word: string): WordV1 => {
+    const own = known.get(word) ?? wordV1(plainV1(word));
+    known.set(word, own);
+    return own;
+  };
   return (said) => {
     const text = said.normalize('NFC');
     const words = [...text.matchAll(/\p{L}+/gu)].map(({ 0: word, index }) => ({
-      ...wordV1(plainV1(word)),
+      ...read(word),
       isSmall: word === word.toLowerCase(),
       index,
       end: index + word.length,
