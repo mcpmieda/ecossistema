@@ -116,10 +116,14 @@ describe('how the year ended', () => {
     ['quem passou?', ended(passed)],
     ['quantos eu reprovei no ano', ended(failed)],
     ['quem não foi aprovado', ended(failed)],
+    ['quem repetiu de ano', ended(failed)],
+    ['como foi a recuperação?', ended(took)],
     ['quem passou direto', ended('recovery=0', passed)],
+    ['quem passou por média', ended('recovery=0', passed)],
     ['quem foi aprovado sem recuperação', ended('recovery=0', passed)],
     ['quem tá sem nota na recuperação', ended('pending=1')],
     ['quem num fez a recuperação', ended('pending=1')],
+    ['quem ainda não tem a nota da recuperação', ended('pending=1')],
     [
       'qual turma teve mais alunos de recuperação?',
       ['classes', 'todas', '', 'recovery', '', 'most'],
@@ -151,6 +155,11 @@ describe('how the year ended', () => {
     expect(brief('desses alunos aí quem foi aprovado', recovery)).toEqual(ended(took, passed));
     // Who failed is not one of those who passed: it is of the ones before.
     expect(brief('e desses, quem reprovou?', best)).toEqual(ended(took, failed));
+    // "E", after who took it, is of them too; and not after somebody else.
+    expect(brief('e quem não passou?', recovery)).toEqual(ended(took, failed));
+    expect(brief('quem não passou?', recovery)).toEqual(ended(failed));
+    expect(brief('e quem não passou?', asked('quem passou direto')!)).toEqual(ended(failed));
+    expect(brief('e quem mais faltou?', recovery)?.slice(3)).toEqual(['absences', '', 'most']);
     const below = asked('quem ficou abaixo no 1º tri', null, '8A')!;
     expect(brief('deles, quem passou?', below)).toEqual([
       ...['students', '8A', '1', 'final', '', 'most'],

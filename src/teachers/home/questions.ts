@@ -39,7 +39,7 @@ const OF_SOMEBODY = setOf(
 const DID = setOf('fez fizeram entregou');
 /** And around how the year ended. */
 const OF_THE_END = setOf(
-  `depois apos fez fizeram fazer pegou pegaram precisou precisaram no fim final`,
+  `depois apos fez fizeram fazer pegou pegaram precisou precisaram fim final como resultado resultados`,
 );
 const OF_LESSONS = setOf(
   `aula aulas horario horarios minha minhas meu meus proxima proximas quando semana feira dia dou pego`,
@@ -83,19 +83,25 @@ const SIGNS: Record<string, '>' | '<'> = {
 };
 const ORDER = ['primeiro', 'segundo', 'terceiro'];
 /** Who passed and who did not: in a trimester or, once the final recovery begins, in the year. */
-const PASSED = '(?:pass(?:ou|aram)|aprov(?:ei|ad[oa]s?))';
+const PASSED = '(?:pass(?:ou|aram)|aprov(?:ei|ad[oa]s?)|promovid[oa]s?)';
 const GOT_TO = '(?:(?:foi|foram|consegu(?:iu|iram)) )?';
-const FAILED = `(?:nao ${GOT_TO}(?:passar|${PASSED})|reprov(?:ou|ei|aram|ad[oa]s?))`;
+const FAILED = `(?:nao ${GOT_TO}(?:passar|${PASSED})|reprov(?:ou|ei|aram|ad[oa]s?)|repet(?:iu|iram)|retid[oa]s?)`;
 const HAS_PASSED = new RegExp(String.raw`\b(?:${GOT_TO}passar|${PASSED})\b`, 'u');
 const HAS_FAILED = new RegExp(String.raw`\b${FAILED}\b`, 'u');
 const TAKES_IT = '(?:de|em|pra) recuperacao';
 const RECOVERY = /\b(?:prova d[ae] )?recuperac(?:ao|oes)(?: fina(?:l|is))?\b/u;
-const DIRECT = /\bdireto\b|\bsem (?:ficar de |fazer |precisar de )?(?:a )?recuperacao\b/u;
+const DIRECT =
+  /\bdireto\b|\bpor media\b|\bsem (?:ficar de |fazer |precisar de )?(?:a )?recuperacao\b/u;
 /** Whoever has no grade in the final recovery: "sem nota", "não fez", "faltou". */
-const NO_GRADE = String.raw`(?:sem|falt(?:a|am|ando)(?: lancar)?(?: [ao]s?)?) notas?`;
+const NO_GRADE = '(?:sem|nao tem|falt(?:a|am|ando)(?: lancar)?)(?: [ao]s?)? notas?';
 const NOT_THERE =
   '(?:nao (?:fez|fizeram|foi|foram|veio|vieram|compareceu|compareceram)|falt(?:ou|aram))';
 const IS_PENDING = new RegExp(String.raw`\b(?:${NO_GRADE}|${NOT_THERE}|n ?\/? ?c)\b`, 'u');
+/** Of the final recovery, whatever came of it: "os de recuperação", "como foi". */
+const HOW_IT_WENT = new RegExp(
+  String.raw`\b(?:${TAKES_IT}|como (?:foi|foram|ficou|esta|ta)|resultados?)\b`,
+  'u',
+);
 /** Some of whom the question before is of. */
 const OF_THESE = /\b(?:(?:dentre|entre) )?(?:d?ess[ea]s|d?est[ea]s|d?el[ea]s)\b/giu;
 const DAYS = ['segunda', 'terca', 'quarta', 'quinta', 'sexta', 'sabado', 'domingo'];
@@ -446,13 +452,13 @@ const isOfClasses = (text: Pieces) =>
 function endingIn(text: Pieces): OfStudents['where'] {
   const isDirect = text.take(DIRECT) !== null;
   // "A recuperação do 8A", alone, is a page to open.
-  const isOfWhom = text.has(OF_WHOM) || text.has(new RegExp(TAKES_IT, 'u'));
+  const isAsked = [OF_WHOM, HOW_IT_WENT].some((words) => text.has(words));
   const isInIt = text.take(RECOVERY) !== null;
   const isFailed = text.take(HAS_FAILED) !== null;
   const isPassed = text.take(HAS_PASSED) !== null || isDirect;
   if (isInIt && !isFailed && !isPassed && text.take(IS_PENDING)) return is('pending', 1);
   const isKnown = isFailed !== isPassed;
-  if (!isKnown && !(isInIt && isOfWhom)) return [];
+  if (!isKnown && !(isInIt && isAsked)) return [];
   return [
     ...(isInIt || isDirect ? is('recovery', isInIt ? 1 : 0) : []),
     ...(isKnown ? is('failed', isFailed ? 1 : 0) : []),
@@ -496,13 +502,16 @@ function studentsIn(said: string, { named, shown }: At): AssistantActionV1 | nul
   };
 }
 
-/** "Desses, quem passou?": of whoever answers the question before, when it says who they are. */
+/** "Desses, quem passou?", or "e quem passou?" after who took the final recovery: of whoever answers the
+ * question before, when it says who they are. */
 function amongIn(said: string, at: At): AssistantActionV1 | null {
-  const { last } = at;
+  if (at.last?.do !== 'students') return null;
+  const { where, when, classes } = asCondition(at.last);
   const rest = said.replace(OF_THESE, ' ');
-  if (rest === said || last?.do !== 'students') return null;
-  const { where, when, classes } = asCondition(last);
-  const now = endedIn(rest, at) ?? studentsIn(rest, at);
+  const isOfThese = rest !== said;
+  const isOfRecovery = where.some(({ of, value }) => of === 'recovery' && value === 1);
+  if (!isOfThese && !(isOfRecovery && /^\s*e\b/iu.test(said))) return null;
+  const now = endedIn(rest, at) ?? (isOfThese ? studentsIn(rest, at) : null);
   const isOfOther = now?.do !== 'students' || (now.when !== '' && now.when !== when);
   if (!where.length || isOfOther) return null;
   // "Desses, quem reprovou?", after who passed, is of the ones before both.
