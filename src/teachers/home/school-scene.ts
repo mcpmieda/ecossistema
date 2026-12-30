@@ -252,6 +252,9 @@ const SINKING = {
 /** Paint for a flight: the wall ahead of the room sinks and, `isThrown`, its picture is thrown over it. */
 function flies<Paint extends Material>(material: Paint, isThrown: boolean): Paint {
   const written = (text: string) => (isThrown ? text : '');
+  const thrown = written(`varying vec4 vThrown;
+        uniform mat4 projectorView;
+        uniform mat4 projectorMeasured;`);
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, SINKING, isThrown && THROWN);
     shader.vertexShader = shader.vertexShader
@@ -259,9 +262,7 @@ function flies<Paint extends Material>(material: Paint, isThrown: boolean): Pain
         '#include <common>',
         `#include <common>
         varying vec3 vPlace;
-        ${written(`varying vec4 vThrown;
-        uniform mat4 projectorView;
-        uniform mat4 projectorMeasured;`)}`,
+        ${thrown}`,
       )
       .replace(
         '#include <project_vertex>',

@@ -1,9 +1,10 @@
 import { Button } from '@heroui/react';
 import { TriangleAlert } from 'lucide-react';
+import { useLayoutEffect, useRef } from 'react';
 import type { PortalRefusalV1 } from '../../../shared/teachers/portal-v1';
 import { REFUSALS } from '../server';
 import { conflictLine } from './changes';
-import type { Stuck, Value } from './keeper';
+import { keyOf, type Stuck, type Value } from './keeper';
 import { written } from './assistant';
 
 /** Why the school did not take a grade that was already typed. */
@@ -13,6 +14,8 @@ const WHY: Partial<Record<PortalRefusalV1, string>> = {
   'no-recovery': 'O aluno não tem mais essa recuperação.',
 };
 const textOf = (value: Value) => (value === 'NC' ? 'N/C' : written(value));
+/** So long after the questions change, a press is of the one that was there: the finger was on its way. */
+const SETTLES_MS = 500;
 
 /**
  * The grades that were typed and did not go in, until the teacher says of each one which stays: theirs
@@ -28,8 +31,16 @@ export function StuckGrades({
   nameOf: (item: Stuck) => string;
   onDecide: (item: Stuck, isMine: boolean) => void;
 }>) {
+  const asked = items.map((item) => `${keyOf(item)} ${item.now}`).join();
+  const changedAt = useRef(0);
+  useLayoutEffect(() => {
+    changedAt.current = performance.now();
+  }, [asked]);
   if (!items.length) return null;
-  const each = (isMine: boolean) => () => items.forEach((item) => onDecide(item, isMine));
+  const answer = (answered: readonly Stuck[], isMine: boolean) => () => {
+    if (performance.now() - changedAt.current < SETTLES_MS) return;
+    for (const item of answered) onDecide(item, isMine);
+  };
   return (
     <section className="tp-stuck" role="alert">
       <header>
@@ -41,10 +52,10 @@ export function StuckGrades({
         </strong>
         {items.length > 1 ? (
           <>
-            <Button size="sm" variant="secondary" onPress={each(false)}>
+            <Button size="sm" variant="secondary" onPress={answer(items, false)}>
               Deixar todas como estão
             </Button>
-            <Button size="sm" onPress={each(true)}>
+            <Button size="sm" onPress={answer(items, true)}>
               Usar todas as minhas
             </Button>
           </>
@@ -61,10 +72,10 @@ export function StuckGrades({
                   {typeof why === 'string' ? (WHY[why] ?? REFUSALS[why]) : conflictLine(now, why)}
                 </span>
               </p>
-              <Button size="sm" variant="secondary" onPress={() => onDecide(item, false)}>
+              <Button size="sm" variant="secondary" onPress={answer([item], false)}>
                 {now === null ? 'Deixar sem nota' : `Deixar ${textOf(now)}`}
               </Button>
-              <Button size="sm" onPress={() => onDecide(item, true)}>
+              <Button size="sm" onPress={answer([item], true)}>
                 {to === null ? 'Apagar a nota' : `Usar a minha, ${textOf(to)}`}
               </Button>
             </li>

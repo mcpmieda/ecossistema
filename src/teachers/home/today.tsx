@@ -171,9 +171,9 @@ function Reminders() {
     event.preventDefault();
     if (!text.trim() || isFull) return;
     next.current += 1;
-    const oldest = list.length < REMINDERS ? undefined : list.filter(({ done }) => done).pop();
-    const fresh = { id: next.current, text: text.trim(), done: false };
-    void keep([fresh, ...list.filter((item) => item !== oldest)]);
+    const others = [...list];
+    if (list.length === REMINDERS) others.splice(list.map(({ done }) => done).lastIndexOf(true), 1);
+    void keep([{ id: next.current, text: text.trim(), done: false }, ...others]);
     setText('');
   };
   const change = (id: number) =>

@@ -75,16 +75,46 @@ const placeBy = (label: string, name: string, part: string) => {
   );
 };
 const GRADES: Record<string, readonly Value[]> = {
-  Caderno: [null, 'NF', 0, 2.5, 4, 5],
-  Prova: [null, 'NF', 0, 3, 5.5, 6, 7.5, 8],
-  Simulado: [null, 'NF', 0, 2.5, 4, 5],
-  Paralela: [null, 'NF', 4, 7.5, 10, 12.5],
+  Caderno: [null, 'NF', 0, 2.5, 4, 4.5, 5],
+  Prova: [null, 'NF', 0, 3, 3.5, 6, 7, 7.5, 8],
+  Simulado: [null, 'NF', 0, 2, 2.5, 4, 5],
+  Paralela: [null, 'NF', 1, 4, 7.5, 10, 12.5],
 };
 const keysOf = (value: Value) =>
   typeof value === 'number' ? [...String(value).replace('.', ',')] : [];
 const textOf = (value: Value) => {
   if (value === null) return '';
   return typeof value === 'number' ? pointsText(value) : 'Não fez';
+};
+/** The grade that is read in a field. */
+const markIn = (text: string): Value => {
+  if (text === '') return null;
+  return text === 'Não fez' ? 'NF' : Number(text.replace(',', '.'));
+};
+/** The comma goes in by itself in what is more than the most: the 75 of a 7,5. */
+const withComma = (text: string, max: number) =>
+  /^\d+[1-9]$/u.test(text) && Number(text) > max ? `${text.slice(0, -1)},${text.at(-1)!}` : text;
+
+const put = (field: HTMLInputElement, text: string) =>
+  actOn(() => {
+    // The cursor goes after it, also where the text is the same.
+    field.setSelectionRange(text.length, text.length);
+    fireEvent.input(field, { target: { value: text } });
+  });
+/** A key as the browser takes it: in the place of what is selected, and told also when it changes nothing,
+ * as the 7 of a 7,5 over a 7. */
+const strike = (field: HTMLInputElement, key: string) =>
+  put(
+    field,
+    field.value.slice(0, field.selectionStart!) + key + field.value.slice(field.selectionEnd!),
+  );
+/** What is selected goes or, with nothing selected, the letter before; and what that leaves. */
+const erase = async (field: HTMLInputElement) => {
+  const [from, to] = [field.selectionStart!, field.selectionEnd!];
+  const left = field.value.slice(0, from === to ? from - 1 : from) + field.value.slice(to);
+  const isWord = field.value === 'Não fez';
+  await put(field, left);
+  return isWord ? '' : left;
 };
 
 async function run(seed: number) {
@@ -184,10 +214,8 @@ async function run(seed: number) {
   const checkTicks = () => {
     for (const tick of document.querySelectorAll('.tr-field .tp-answer[data-kind="saved"]')) {
       const { value, dataset } = tick.parentElement!.querySelector('input')!;
-      const [, digits] = /^(\d+(?:,\d+)?)$/u.exec(value) ?? [];
-      const words = value === '' ? null : 'NF';
-      const grade = digits ? Number(digits.replace(',', '.')) : words;
-      expect(server.had(dataset.grade!, grade), `${told}: a tick in ${dataset.grade}`).toBe(true);
+      const has = server.had(dataset.grade!, markIn(value));
+      expect(has, `${told}: a tick in ${dataset.grade}`).toBe(true);
       ticks += 1;
     }
   };
@@ -203,27 +231,45 @@ async function run(seed: number) {
   };
   /** Types a grade key by key in a field, as it is on the screen. */
   const typeIn = async ({ field, place, part }: ReturnType<typeof inTable>[number]) => {
-    const value = pick(GRADES[part]!);
+    const all = GRADES[part]!;
+    // Often one that begins as the one that is there: the first key of a 7,5 changes nothing over a 7.
+    const alike = all.filter((one) => keysOf(one)[0] === field.value[0]);
+    const value = pick(alike.length && random() < 0.4 ? alike : all);
     const since = server.writes.length;
     // What is there already, typed again, is no typing: nothing changes on the screen.
     const isThere = field.value === textOf(value) && keysOf(value).length < 2;
     await act(async () => field.focus());
+    // Some browsers leave the cursor at the end of what the page had selected.
+    if (random() < 0.3) field.setSelectionRange(field.value.length, field.value.length);
     const steps: Value[] = [];
-    if (value === 'NF')
-      await act(async () => void fireEvent.change(field, { target: { value: 'n' } }));
-    else if (value === null)
-      await act(async () => void fireEvent.change(field, { target: { value: '' } }));
+    /** Whether the key went in. It does not with somebody else's grade just come into the place: the
+     * teacher, who sees it there, stops. */
+    const went = (text: string) => {
+      const here = markIn(field.value);
+      if (field.value === text) steps.push(here);
+      else expect(server.had(place, here), `${told}: ${field.value} in ${place}`).toBe(true);
+      return field.value === text;
+    };
+    let goes = true;
+    if (value === 'NF') {
+      await strike(field, 'n');
+      goes = went('Não fez');
+    }
+    while (goes && value === null && field.value) goes = went(await erase(field));
+    const { max } = SCHOOL.classes[0]!.parts.find((item) => item.name === part)!;
+    const hasComma = random() < 0.5;
     let text = '';
-    for (const key of keysOf(value)) {
-      text += key;
+    for (const key of keysOf(value).filter((one) => hasComma || one !== ',')) {
+      if (!goes) break;
       expect(document.activeElement, `${told}: the field left while it was typed in`).toBe(field);
-      await act(async () => void fireEvent.change(field, { target: { value: text } }));
-      steps.push(Number(text.replace(',', '.')));
+      await strike(field, key);
+      text += key;
+      goes = went(withComma(text, max!));
       await pass(random() < 0.1 ? 1400 : random() * 200);
     }
-    if (!isThere) note(place, since, ...steps, value);
+    if (!isThere && steps.length) note(place, since, ...steps);
     await act(async () => field.blur());
-    expect(field.value, `${told}: ${place}`).toBe(textOf(value));
+    if (goes) expect(field.value, `${told}: ${place}`).toBe(textOf(value));
   };
   /** One student at a time: whoever is on the card, and the assessment chosen over it. */
   const typeOnCard = async () => {
@@ -261,10 +307,12 @@ async function run(seed: number) {
 
   /** The question of a grade that did not go in: the teacher reads whose it is and says which stays. */
   const answerOne = async () => {
+    // It is read before it is answered.
+    await pass(600);
     const item = pick([...document.querySelectorAll('.tp-stuck li')]);
     if (!item) return;
-    const [label, name, part] = item.querySelector('strong')!.textContent!.split(' · ');
-    const place = placeBy(label!, name!, part!);
+    const [group, name, about] = item.querySelector('strong')!.textContent!.split(' · ');
+    const place = placeBy(group!.split(' ')[0]!, name!, about!.split(', ')[0]!);
     const [theirs, mine] = item.querySelectorAll('button');
     // It is always about the grade that was typed last there.
     const { value } = last.get(place)!;

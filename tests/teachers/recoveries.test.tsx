@@ -140,7 +140,7 @@ it('asks for them again, by itself or when told to, after they could not be read
   await act(
     async () => void fireEvent.click(screen.getByRole('button', { name: 'Tentar de novo' })),
   );
-  await screen.findByText('Alana Barreto Prado');
+  expect(await screen.findByText('Alana Barreto Prado')).toBeTruthy();
 });
 
 it('gives an N/C back when what was typed over it is not a grade', async () => {
@@ -193,6 +193,8 @@ it('asks the teacher about the one the school did not take, and says why', async
   await type(fields('Alana Barreto Prado')[0]!, '24');
   await vi.waitFor(() => expect(screen.getByText(/prazo já fechou/u)).toBeTruthy(), 5000);
   expect(fields('Alana Barreto Prado')[0]!.value).toBe('');
+  // The question is only answered once it has stood there.
+  await act(() => new Promise((done) => setTimeout(done, 550)));
   fireEvent.click(screen.getByRole('button', { name: 'Deixar sem nota' }));
   expect(screen.queryByText(/prazo já fechou/u)).toBeNull();
 });

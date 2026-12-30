@@ -201,11 +201,15 @@ export function useGrades(onTell: Tell) {
 
   /** Changes the grades of an assessment, and gives what they were. */
   const change = ({ group, part, values }: Change): Change | null => {
-    const old = new Map(
-      latest.current.grades[group]!.filter(
-        (student) => values.has(student.id) && values.get(student.id) !== markOf(student, part),
-      ).map((student) => [student.id, markOf(student, part)] as const),
-    );
+    const old = new Map<string, Mark>();
+    for (const student of latest.current.grades[group]!) {
+      const from = markOf(student, part);
+      const to = values.get(student.id);
+      if (to === undefined) continue;
+      if (to !== from) old.set(student.id, from);
+      // Typed as the school has it, where the teacher was asked which one stays: it is that one.
+      else keeper.decide({ group, part, student: student.id }, false);
+    }
     if (!old.size) return null;
     show({ grades: applied(latest.current.grades, { group, part, values }) });
     for (const [student, from] of old)
@@ -266,7 +270,8 @@ export function useGrades(onTell: Tell) {
   const setRecovery = (group: string, student: string, term: TermIdV1, to: RecoveryMarkV1) => {
     const place = { group, part: recoveryPart(term), student };
     const from = valueAt(place);
-    if (from === undefined || from === to) return;
+    if (from === undefined) return;
+    if (from === to) return keeper.decide(place, false);
     become([{ ...place, to }]);
     keeper.put({ ...place, from, to });
   };

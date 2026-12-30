@@ -5,7 +5,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import type { ComponentType } from 'react';
 import { RELEASE_MS_V1 } from '../../src/platform/back-closes-overlay-v1';
 import { GradesPhone } from '../../src/teachers/grades';
-import { classTerm, SCHOOL } from '../../src/teachers/school';
+import { classTerm, openSchool, SCHOOL } from '../../src/teachers/school';
 import type {
   ClassHistoryV1,
   TeachersPortalAnswerV1,
@@ -47,6 +47,8 @@ const answer = vi.fn((change: TeachersPortalChangeV1): TeachersPortalAnswerV1 =>
   change.operation === 'book' ? { state: 'saved', booking: 'nova' } : { state: 'saved' },
 );
 const absences = { 1: { 1005: 6 } };
+/** What the school has, when the page reads it again. */
+let school = invented();
 /** What was changed in the 6A, from the newest. */
 const HISTORY = ((): ClassHistoryV1 => {
   const helena = { name: 'Helena Duarte', as: 'self' as const, oid: 'helena' };
@@ -95,7 +97,7 @@ globalThis.fetch = vi.fn(async (address: RequestInfo | URL, options?: RequestIni
   if (!url.includes('/teachers-portal')) return new Response(null, { status: 404 });
   if (options?.method !== 'POST') {
     if (url.includes('historico')) return Response.json(HISTORY);
-    return Response.json(url.includes('faltas') ? absences : invented());
+    return Response.json(url.includes('faltas') ? absences : school);
   }
   const change = JSON.parse(String(options.body)) as TeachersPortalChangeV1;
   sent.push(change);
@@ -495,13 +497,47 @@ describe('the grades', () => {
     expect(sign()?.dataset.kind).toBe('failed');
     // Going back does not go over what somebody else typed, nor to the student before.
     expect(screen.queryByRole('button', { name: 'Desfazer' })).toBeNull();
+    await act(() => new Promise((done) => setTimeout(done, 550)));
     fireEvent.click(screen.getByRole('button', { name: 'Usar a minha, 7,0' }));
     expect(field(LATE, PROVA).value).toBe('7,0');
     await vi.waitFor(() => expect(sent).toHaveLength(2), 3000);
     expect(sent[1]).toMatchObject({ marks: [{ student: '1026', from: 6.5, to: 7 }] });
     expect(screen.queryByRole('alert')).toBeNull();
   });
-  it('never joins what is typed to a grade that came from elsewhere with the field open', async () => {
+  it('answers the question that was read, not another that came under the finger', async () => {
+    const { StuckGrades } = await import('../../src/teachers/home/stuck');
+    let now = 1000;
+    const clock = vi.spyOn(performance, 'now').mockImplementation(() => now);
+    const onDecide = vi.fn();
+    const about = (student: string, there: number) =>
+      ({
+        group: '1',
+        part: PROVA,
+        student,
+        from: null,
+        to: 7,
+        at: 0,
+        now: there,
+        why: null,
+      }) as const;
+    const questions = (...items: ReturnType<typeof about>[]) => (
+      <StuckGrades items={items} nameOf={({ student }) => student} onDecide={onDecide} />
+    );
+    const [first, second] = [about('1001', 5), about('1002', 6)];
+    const { rerender } = render(questions(first, second));
+    const press = () => fireEvent.click(screen.getAllByRole('button', { name: /^Deixar \d/u })[0]!);
+    press();
+    now += 600;
+    // The first one is gone as the finger comes down, and the second is in its place.
+    rerender(questions(second));
+    press();
+    expect(onDecide).not.toHaveBeenCalled();
+    now += 600;
+    press();
+    expect(onDecide).toHaveBeenCalledExactlyOnceWith(second, false);
+    clock.mockRestore();
+  });
+  it('goes on with what is being typed when the answer says somebody else had changed it', async () => {
     const by = { name: 'Secretaria Inventada', as: 'office', at: '2027-03-10T11:40:00Z' } as const;
     answer.mockReturnValueOnce({
       state: 'saved',
@@ -510,6 +546,45 @@ describe('the grades', () => {
     open('notas');
     act(() => field(LATE, PROVA).focus());
     fireEvent.change(field(LATE, PROVA), { target: { value: '7' } });
+    await screen.findByRole('button', { name: 'Usar a minha, 7,0' }, { timeout: 5000 });
+    // The rest of a 7,5 still goes after the 7, and it is the one the question is about.
+    expect(field(LATE, PROVA).value).toBe('7');
+    for (const value of ['7,', '7,5']) fireEvent.change(field(LATE, PROVA), { target: { value } });
+    expect(field(LATE, PROVA).value).toBe('7,5');
+    expect(screen.getByRole('button', { name: 'Usar a minha, 7,5' })).toBeTruthy();
+    // Nothing goes over the other one before the teacher says so.
+    await act(() => new Promise((done) => setTimeout(done, 1300)));
+    expect(sent).toHaveLength(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Deixar 6,5' }));
+    await leave(LATE, PROVA);
+    expect(field(LATE, PROVA).value).toBe('6,5');
+  });
+  it('has nothing left to ask once what is typed is what the school has', async () => {
+    const by = { name: 'Secretaria Inventada', as: 'office', at: '2027-03-10T11:40:00Z' } as const;
+    answer.mockReturnValueOnce({
+      state: 'saved',
+      conflicts: [{ part: PROVA, student: '1026', now: 7.5, by }],
+    });
+    open('notas');
+    act(() => field(LATE, PROVA).focus());
+    fireEvent.change(field(LATE, PROVA), { target: { value: '7,' } });
+    await screen.findByRole('button', { name: 'Usar a minha, 7,0' }, { timeout: 5000 });
+    fireEvent.change(field(LATE, PROVA), { target: { value: '7,5' } });
+    expect(screen.queryByRole('button', { name: /^Usar a minha/u })).toBeNull();
+    await leave(LATE, PROVA);
+    expect(field(LATE, PROVA).value).toBe('7,5');
+  });
+  it('never joins what is typed to a grade that came from elsewhere with the field open', async () => {
+    open('notas');
+    act(() => field(LATE, PROVA).focus());
+    // The school, read again after a while: the office gave the grade meanwhile.
+    school = invented();
+    const breno = school.classes[0]!.students[25]!;
+    Object.assign(breno.marks, { [PROVA]: 6.5 });
+    const later = Date.now() + 70_000;
+    vi.spyOn(Date, 'now').mockReturnValue(later);
+    await act(async () => void document.dispatchEvent(new Event('visibilitychange')));
+    vi.mocked(Date.now).mockRestore();
     await vi.waitFor(() => expect(field(LATE, PROVA).value).toBe('6,5'), 5000);
     // The digit that was on its way is not the first of another grade.
     fireEvent.change(field(LATE, PROVA), { target: { value: '6,55' } });
@@ -518,6 +593,17 @@ describe('the grades', () => {
     // The next one takes its place, also where the browser left the cursor at the end of it.
     fireEvent.change(field(LATE, PROVA), { target: { value: '6,58' } });
     expect(field(LATE, PROVA).value).toBe('8');
+    school = invented();
+    openSchool(school);
+  });
+  it('joins a digit to the same one typed over what was there: a 75 over a 7 is a 7,5', () => {
+    open('notas');
+    const own = () => field('Breno Barreto Lima', PROVA);
+    expect(own().value).toBe('7,0');
+    fireEvent.focus(own());
+    // The browser tells of the key, and nothing changed in the field.
+    for (const value of ['7', '75']) fireEvent.input(own(), { target: { value } });
+    expect(own().value).toBe('7,5');
   });
   it('takes what is pasted as it is, without guessing a comma', () => {
     open('notas');

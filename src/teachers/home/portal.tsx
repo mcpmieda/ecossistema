@@ -46,7 +46,7 @@ import { recoveryTerm, type Place } from './keeper';
 import { useClearOfKeyboard } from './keyboard';
 import { offerAt } from './offers';
 import { usePageMenu } from './page-menu';
-import { go, tabNow, type Tab } from './pages';
+import { go, tabNow } from './pages';
 import { StudentPanel, type SetMark } from './panels';
 import { Recoveries } from './recoveries';
 import { Saving } from './saving';
@@ -475,51 +475,58 @@ export function HomePortal({
   const savingIn = (takesAny: boolean) => (
     <Saving state={saving} isClosed={!takesAny} onComeIn={marks.comeIn} />
   );
-  const pages: Record<Tab, () => ReactNode> = {
-    hoje: () => (
-      <Today
-        now={now}
-        grades={grades}
-        termOf={termOf}
-        classes={classes}
-        subjects={subjects}
-        school={schoolButton}
-        finder={phone ? finder : null}
-        onPick={pickClass}
-        onClassroom={openClassroom}
-        onGrades={openGrades}
-        onWeek={() => go('semana')}
-        onStudent={openStudent}
-      />
-    ),
-    sala: () => (
-      <ClassroomPage
-        key={term.id}
-        {...shared}
-        when={whenOf(classId, now)}
-        lens={lens}
-        onLens={pickLens}
-        onMark={setPartId}
-        onStudent={pickStudent}
-        shown={shownHere}
-        review={
-          shownHere && shownHere.marks.size + shownHere.wrong.size > 0 ? (
-            <ReviewPanel
-              group={group}
-              students={students}
-              saved={saved[classId]!}
-              shown={shownHere}
-              onSetMark={setMarkHere}
-            />
-          ) : null
-        }
-      />
-    ),
-    mapa: () => (
-      <SeatingMap key={group.label} group={group} students={students} phone={phone} {...seating} />
-    ),
-    notas: () =>
-      recovering ? (
+  /** The school is of its own (`flight.school`), and over the room's page while it flies. */
+  const page = (
+    <>
+      {tab === 'hoje' && (
+        <Today
+          now={now}
+          grades={grades}
+          termOf={termOf}
+          classes={classes}
+          subjects={subjects}
+          school={schoolButton}
+          finder={phone ? finder : null}
+          onPick={pickClass}
+          onClassroom={openClassroom}
+          onGrades={openGrades}
+          onWeek={() => go('semana')}
+          onStudent={openStudent}
+        />
+      )}
+      {tab === 'sala' && (
+        <ClassroomPage
+          key={term.id}
+          {...shared}
+          when={whenOf(classId, now)}
+          lens={lens}
+          onLens={pickLens}
+          onMark={setPartId}
+          onStudent={pickStudent}
+          shown={shownHere}
+          review={
+            shownHere && shownHere.marks.size + shownHere.wrong.size > 0 ? (
+              <ReviewPanel
+                group={group}
+                students={students}
+                saved={saved[classId]!}
+                shown={shownHere}
+                onSetMark={setMarkHere}
+              />
+            ) : null
+          }
+        />
+      )}
+      {tab === 'mapa' && (
+        <SeatingMap
+          key={group.label}
+          group={group}
+          students={students}
+          phone={phone}
+          {...seating}
+        />
+      )}
+      {recovering && (
         <div className="ts ts-alone">
           <Recoveries
             key={group.id}
@@ -533,7 +540,8 @@ export function HomePortal({
             onHistory={() => openPast(WHOLE_CLASS)}
           />
         </div>
-      ) : (
+      )}
+      {tab === 'notas' && !recovering && (
         <GradesPage
           {...shared}
           oneByOne={typedPart}
@@ -550,21 +558,20 @@ export function HomePortal({
           saving={savingIn(takes)}
           shown={shownHere}
         />
-      ),
-    semana: () => (
-      <Week
-        now={now}
-        phone={phone}
-        picked={lesson}
-        bookings={bookings}
-        deadlines={deadlinesOf(parts)}
-        onPick={setLesson}
-        onClassroom={openClassroom}
-      />
-    ),
-    // Of its own (`flight.school`), and over the room's while it flies.
-    escola: () => null,
-  };
+      )}
+      {tab === 'semana' && (
+        <Week
+          now={now}
+          phone={phone}
+          picked={lesson}
+          bookings={bookings}
+          deadlines={deadlinesOf(parts)}
+          onPick={setLesson}
+          onClassroom={openClassroom}
+        />
+      )}
+    </>
+  );
   /** The window of a column, with the teacher's other classes where the same can be done. */
   const partWindow = ({ part: chosen }: { part?: Part }) => {
     const inClass = (item: SchoolClass): ClassHere => ({
@@ -652,7 +659,7 @@ export function HomePortal({
         <StuckGrades items={saving.stuck} nameOf={placeName} onDecide={marks.decide} />
         <Told told={told} onClose={() => setTold(null)} />
         <main>
-          {pages[tab]()}
+          {page}
           {flight.school}
         </main>
         {changing ? partWindow(changing) : null}

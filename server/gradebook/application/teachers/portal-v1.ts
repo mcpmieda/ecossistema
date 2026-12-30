@@ -147,17 +147,17 @@ export async function enterPortalV1(
   const [row] = await tx.query<Row>(
     `SELECT c.nome,c.acesso::int AS access,p.portal_aberto::int AS open,p.anos_anteriores::int AS past,
       (SELECT o.ano FROM gradebook.oferta o WHERE o.id=$2::integer) AS of_offer,
-      (SELECT json_agg(json_build_object('year',y.ano,'typed',y.notas_no_site,
+      (SELECT COALESCE(json_agg(json_build_object('year',y.ano,'typed',y.notas_no_site,
         'come',${PORTAL_SINCE_SQL_V1}<=${SCHOOL_TODAY_SQL_V1},
         'offers',(SELECT COALESCE(json_agg(o.id),'[]') FROM gradebook.oferta o JOIN gradebook.professor t ON t.id=o.professor_id
           JOIN gradebook.professor_smecel s ON s.codigo=t.smecel_codigo WHERE o.ano=y.ano AND s.oid=$1::uuid))
-        ORDER BY y.ano DESC) FROM gradebook.ano_letivo y)::text AS years
+        ORDER BY y.ano DESC),'[]') FROM gradebook.ano_letivo y)::text AS years
     FROM gradebook.painel_professores p LEFT JOIN gradebook.professor_conta c ON c.oid=$1::uuid AND c.no_grupo`,
     [oid, offer ?? null],
   );
   if (!person.admin && !(yesV1(row?.open) && yesV1(row?.access)))
     throw new TeachersPortalClosedV1();
-  const all = JSON.parse(String(row!.years ?? '[]')) as (YearTaughtV1 & { come: boolean })[];
+  const all = JSON.parse(row!.years as string) as (YearTaughtV1 & { come: boolean })[];
   const come = all.filter((one) => one.come).slice(0, yesV1(row!.past) ? undefined : 1);
   const asked = offer === undefined ? person.year : row!.of_offer;
   const found = (person.admin ? all : come).filter(({ year }) => year === asked);

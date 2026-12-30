@@ -48,7 +48,7 @@ export function openYear(year: number): void {
   else asked.set('ano', String(year));
   keepIn(tabStore(), YEAR, String(year));
   const query = asked.toString();
-  location.assign(`${location.pathname}${query && `?${query}`}${location.hash}`);
+  location.assign(location.pathname + (query && `?${query}`) + location.hash);
 }
 /** The year this page was opened for, when it was by the teacher's choice in another one. */
 export function yearChosen(): string | null {

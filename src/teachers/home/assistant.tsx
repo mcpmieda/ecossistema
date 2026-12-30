@@ -853,7 +853,7 @@ export function AssistantBar({
             <rect width="100%" height="100%" pathLength="100" />
           </svg>
         ) : null}
-        <div className="ta-answer" data-on={row !== null} role="status">
+        <div className="ta-answer" data-on={row !== null} aria-live="polite" aria-atomic="true">
           <div key={step}>{row}</div>
         </div>
         <form

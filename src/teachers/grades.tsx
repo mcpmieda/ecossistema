@@ -9,10 +9,10 @@ import {
   type RefObject,
 } from 'react';
 import { flushSync } from 'react-dom';
-import { Answered, AnsweredOnCard } from './home/answered';
+import { Answered, AnsweredOnCard, useAsked } from './home/answered';
 import { FINGER } from './home/device';
 import { VersionsButton } from './home/history';
-import { keyOf, type Place } from './home/keeper';
+import { keyOf, type Place, type Value } from './home/keeper';
 import { parallelOf } from './home/standing';
 import {
   isMissing,
@@ -63,13 +63,16 @@ const ONE_GRADE = /^(?:\d+(?:[.,]\d{1,2})?|nf|n\/?c|n[ãa]o fez)$/iu;
  * leaves a piece of itself behind, the 2 of a 20 where the most is 8,5: until it is one, the grade from
  * before stays. */
 type Draft = { text: string; before: Mark; now: Mark };
-const typedAs = (text: string, before: Mark, max: number): Draft => {
+const typedAs = (text: string, draft: Draft | null, mark: Mark, max: number): Draft => {
+  const before = draft?.now === mark ? draft.before : mark;
   const value = read(text, max);
   return { text, before, now: value === undefined ? before : value };
 };
 /** With another grade in its place, one that came from somewhere else, nothing is being typed any more:
- * what is seen is always what is there. */
-const stillTyped = (draft: Draft | null, mark: Mark) => (draft?.now === mark ? draft : null);
+ * what is seen is always what is there. But one that did not go in stays as it is being typed, under its
+ * question (`asked`): the ,5 of a 4,5 still goes after the 4. */
+const stillTyped = (draft: Draft | null, mark: Mark, asked: Value | undefined) =>
+  draft && (draft.now === mark || draft.now === asked) ? draft : null;
 
 /** A finger takes this long between the two digits of a grade: the second one of what was being typed is
  * not the first of another. */
@@ -106,7 +109,7 @@ export function MarkField({
   const [last, setLast] = useState<Draft | null>(null);
   /** What was pasted is not a grade. */
   const [isOther, setOther] = useState(false);
-  const draft = stillTyped(last, mark);
+  const draft = stillTyped(last, mark, useAsked(place));
   const invalid = draft !== null && read(draft.text, max) === undefined;
   const shown = draft?.text ?? written(mark, absent);
   const field = useRef<HTMLInputElement>(null);
@@ -128,7 +131,7 @@ export function MarkField({
     field.current!.select();
   }, [mark]);
   const write = (text: string) => {
-    const next = typedAs(text, draft ? draft.before : mark, max);
+    const next = typedAs(text, draft, mark, max);
     setLast(next);
     give(next.now);
   };
@@ -179,6 +182,11 @@ export function MarkField({
           setOther(!isOne);
         }}
         onDrop={(event) => event.preventDefault()}
+        // The same digit over itself changes nothing, and no `onChange` comes; but it was typed: the 5 of a
+        // 7,5 over a 7 goes after it.
+        onInput={({ currentTarget }) => {
+          if (currentTarget.value === shown) isFresh.current = false;
+        }}
         onChange={({ target, nativeEvent }) => {
           setOther(false);
           if (performance.now() - changedAt.current < LAST_KEY_MS) {
@@ -256,7 +264,8 @@ export function GradesPhone({
 
   const at = students.findIndex(({ id }) => id === who);
   const student = students[at];
-  const draft = student ? stillTyped(last, markOf(student, chosen)) : null;
+  const asked = useAsked(who === undefined ? who : { group, part: chosen, student: who });
+  const draft = student ? stillTyped(last, markOf(student, chosen), asked) : null;
   const typed = students.filter((item) => !isMissing(item, part)).length;
   const isInvalid = draft !== null && max !== null && read(draft.text, max) === undefined;
   // Whoever was here left the class meanwhile: the teacher says who is next.
@@ -420,7 +429,7 @@ function Keypad({
     const now = draft?.text ?? (/\d/u.test(key) ? '' : kept);
     if (key === ',' && (now.includes(',') || !now)) return;
     const next = key === 'apagar' ? now.slice(0, -1) : withComma(`${now}${key}`.slice(0, 5), max);
-    const typed = typedAs(next, draft ? draft.before : mark, max);
+    const typed = typedAs(next, draft, mark, max);
     onDraft(typed);
     onMark(student.id, typed.now);
   };

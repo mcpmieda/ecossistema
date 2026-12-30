@@ -39,7 +39,7 @@ O que fica fora do repositório, feito uma vez:
 
 Exigência do responsável (BN-DEC-155): **nota digitada nunca cai em outro aluno nem se perde.**
 
-- Cada nota anda com o próprio endereço, avaliação e aluno, do campo até o banco; nunca com a posição na tela. `keeper.ts` manda sozinho o que foi digitado, com a nota que o professor viu (`from`). Se outra pessoa mudou antes, nada é trocado: a página fica com a nota atual e diz quem lançou, quando e por quê.
+- Cada nota anda com o próprio endereço, avaliação e aluno, do campo até o banco; nunca com a posição na tela. `keeper.ts` manda sozinho o que foi digitado, com a nota que o professor viu (`from`). Se outra pessoa mudou antes, nada é trocado: a página fica com a nota atual, diz quem lançou, quando e por quê, e pergunta qual fica. O campo em que o professor ainda digita guarda o que ele digita, e a pergunta acompanha. Ela só aceita resposta meio segundo depois de parar no lugar, para o dedo não responder a de outro aluno.
 - **V e X:** o V aparece por 3 segundos quando o banco respondeu que gravou, sem consulta a mais; o X fica enquanto houver problema.
 - Sem conexão ou com a sessão encerrada, a nota espera no aparelho (`localStorage`), também com a aba fechada, e segue quando o portal abre de novo ali. Uma nota recusada não leva as outras, e um trimestre fechado não leva as do trimestre aberto.
 - **Sair sem internet:** a conta não fecha no servidor, e isso fica anotado no aparelho: o portal só abre de novo ali depois de fechá-la (`session.ts`).

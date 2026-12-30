@@ -1,14 +1,21 @@
 import { Check, X } from 'lucide-react';
 import { createContext, use } from 'react';
 import type { Student } from '../school';
-import { keyOf, type KeeperState, type Place } from './keeper';
+import { keyOf, type KeeperState, type Place, type Value } from './keeper';
 import { firstName } from './standing';
 
 /** What the school answered of the grades typed on the page. */
-export const Answers = createContext<Pick<KeeperState, 'saved' | 'failed'>>({
+export const Answers = createContext<Pick<KeeperState, 'saved' | 'failed' | 'stuck'>>({
   saved: new Map(),
   failed: new Set(),
+  stuck: [],
 });
+/** What the teacher typed in a place where it did not go in, until they say which grade stays. */
+export function useAsked(place: Place | undefined): Value | undefined {
+  const { stuck } = use(Answers);
+  const key = place && keyOf(place);
+  return stuck.find((item) => keyOf(item) === key)?.to;
+}
 /** How long the tick is seen: it goes away by itself, as it is drawn (`tp-answer`). */
 const SEEN_MS = 3000;
 const isSeen = (at: number) => Date.now() - at < SEEN_MS;
