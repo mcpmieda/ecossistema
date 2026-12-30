@@ -257,9 +257,11 @@ type Said = {
   /** The same without the class, and that class. */
   request: string;
   named: SchoolClass | null;
+  /** The same, unless the teacher has other subjects there and it is not known which one it is of. */
+  exact: SchoolClass | null;
   /** With each name as "{6A:4}": first of the class it is about, then of any of the teacher's. */
   masked: string;
-  /** Those it names, or may name, are of more than one class. */
+  /** Those it names, or may name, are of more than one class, or it is not known of what subject. */
   isApart: boolean;
 };
 type Asked = Awaited<ReturnType<typeof askClaude>>;
@@ -288,13 +290,13 @@ async function readIn(
   },
   signal: AbortSignal,
 ): Promise<Heard> {
-  const { text, isSpoken, request, named, masked, isApart } = said;
+  const { text, isSpoken, request, named, exact, masked, isApart } = said;
   const question = questionIn(masked, {
-    named: named ? nameOf(named) : '',
+    named: exact ? nameOf(exact) : (named?.label ?? ''),
     shown: aim.term,
     last: before.at(-1)?.did ?? null,
   });
-  if (question) return { reading: readAction(question, known, named), did: question, asked: null };
+  if (question) return { reading: readAction(question, known, exact), did: question, asked: null };
   const own = isApart
     ? { reading: null, part: undefined }
     : understand(request, aim.students, aim.term, aim.part, isSpoken);
@@ -310,10 +312,14 @@ async function readIn(
   const first = await ask();
   if (first.state !== 'read') return { reading, did: null, asked: first };
   const did = first.action;
-  if (did.do !== 'study') return { reading: readAction(did, known, named), did, asked: first };
-  const asked = await ask(numbersFor(did, known));
+  // The class was said, and of its subjects none.
+  const isOpen = did.do === 'grade' && !did.class && named !== null && !exact;
+  const meant = isOpen ? { ...did, class: named.label } : did;
+  if (meant.do !== 'study')
+    return { reading: readAction(meant, known, exact), did: meant, asked: first };
+  const asked = await ask(numbersFor(meant, known));
   if (asked.state !== 'read') return { reading: null, did, asked };
-  return { reading: readAction(asked.action, known, named), did, asked };
+  return { reading: readAction(asked.action, known, exact), did, asked };
 }
 /** An answer that comes at once is not seen to be one. */
 const unhurried = () => soon(reducedMotion() ? 0 : 900);
@@ -538,13 +544,29 @@ export function useAssistant({
     })(request);
     const codes = new Set([...masked.matchAll(/\{(\w+):/gu)].map(([, code]) => code!));
     const theirs = codes.size === 1 ? classIn([...codes][0]!, group).group! : null;
+    const target = named ?? theirs ?? group;
+    // The class was said, or is of who was, on a page of all of them: with two subjects there, it is not
+    // known of which one.
+    const isOne =
+      inSight ||
+      found.isOfSubject ||
+      (!named && !theirs) ||
+      SCHOOL.classes.filter((one) => one.label === target.label).length === 1;
     return {
       /** The class it names is not one of theirs. */
       isLost: isNamed && !named,
       label: found.label,
-      target: named ?? theirs ?? group,
+      target,
       about: about ?? theirs,
-      said: { text, isSpoken, request, named, masked, isApart: codes.size > 1 },
+      said: {
+        text,
+        isSpoken,
+        request,
+        named,
+        exact: isOne ? named : null,
+        masked,
+        isApart: codes.size > 1 || !isOne,
+      },
     };
   };
   const remember = (asked: string, did: AssistantActionV1 | null, said: string) => {

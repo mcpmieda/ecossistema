@@ -6,7 +6,13 @@ import type { Known } from '../../src/teachers/home/answers';
 import { numbersFor, withNames } from '../../src/teachers/home/asked';
 import { partToType, standingOf } from '../../src/teachers/home/standing';
 import type { Reading } from '../../src/teachers/home/understand';
-import { classTerm, openSchool, SCHOOL, type Grades } from '../../src/teachers/school';
+import {
+  classTerm,
+  openSchool,
+  SCHOOL,
+  type Grades,
+  type SchoolClass,
+} from '../../src/teachers/school';
 
 /** The same school with two trimesters: in the second one the marks are the first one's, but for the first
  * student of each class, who has the most of all in it. */
@@ -73,8 +79,8 @@ const CLASSES: ActionV1<'classes'> = {
   why: false,
   open: false,
 };
-const read = (action: AssistantActionV1, at: Known) => {
-  const reading = readAction(action, at);
+const read = (action: AssistantActionV1, at: Known, named?: SchoolClass) => {
+  const reading = readAction(action, at, named);
   if (typeof reading === 'string') throw new Error(reading);
   return reading;
 };
@@ -256,6 +262,76 @@ describe('what is counted, and of whom', () => {
     expect(readAction({ do: 'student', who: [], when: '', part: '', open: false }, at)).toMatch(
       /^Diga o nome/u,
     );
+  });
+});
+
+/** The same school with a second subject of the teacher in the 6A, graded as the first one. */
+const twoSubjects = () => {
+  const school = invented();
+  const [first, ...others] = school.classes;
+  const own = (id: string) => `4${id.slice(1)}`;
+  const second = {
+    ...first!,
+    id: '4',
+    subject: 'REDAÇÃO',
+    parts: first!.parts.map((part) => ({ ...part, id: own(part.id) })),
+    students: first!.students.map((student) => ({
+      ...student,
+      id: own(student.id),
+      marks: Object.fromEntries(
+        Object.entries(student.marks).map(([part, mark]) => [own(part), mark]),
+      ),
+    })),
+  };
+  return { ...school, classes: [first!, second, ...others] };
+};
+describe('a teacher with two subjects in a class', () => {
+  it('has the class once, and each student once', () => {
+    openSchool(twoSubjects());
+    const at = known('hoje');
+    expect(read({ ...STUDENTS, where: [...BELOW] }, at).line).toMatch(
+      /nas suas 3 turmas: \d+ de 81 alunos\. .*\(6A (?:Português|Redação)\)/u,
+    );
+    // The absences are the same, whatever the subject.
+    const absent = { of: 'absences', part: '', is: '>', value: 5 } as const;
+    expect(read({ ...STUDENTS, of: 'absences', where: [absent] }, at).line).toMatch(
+      /: 11 de 81 alunos\. \{6A:6\} \(6A\), \{6A:13\} \(6A\)/u,
+    );
+  });
+  it('is answered of both, when it is not said of which', () => {
+    openSchool(twoSubjects());
+    const student = { do: 'student', who: ['6A:1'], when: '', part: '', open: false } as const;
+    const line = read({ ...student, who: ['6A:1'] }, known('hoje')).line;
+    expect(line).toMatch(/^\{6A:1\} \(6A Português\): .* \{6A:1\} \(6A Redação\): /u);
+    expect(read({ ...student, who: ['6A:1'] }, known('sala')).line).not.toContain('Redação');
+    expect(read({ ...CLASSES, classes: ['6A'] }, known('hoje')).line).toMatch(
+      /em 6A Português e 6A Redação: /u,
+    );
+  });
+  it('says of which a grade is, before it goes anywhere', () => {
+    openSchool(twoSubjects());
+    const grade: ActionV1<'grade'> = {
+      do: 'grade',
+      class: '',
+      part: 'prova',
+      when: '',
+      marks: [{ who: '6A:1', value: 7 }],
+      rest: null,
+      all: false,
+      except: [],
+      doubt: '',
+    };
+    const doubt = read(grade, known('hoje'));
+    expect([doubt.line, ...cardsOf(doubt)]).toEqual([
+      'De qual matéria?',
+      '6A Português',
+      '6A Redação',
+    ]);
+    const chosen = read(doubt.cards[1]!.action!, known('hoje'));
+    expect([chosen.target!.id, chosen.marks]).toEqual(['4', [{ number: 1, value: 7 }]]);
+    // The class said with its subject, or in sight, is that one.
+    expect(read(grade, known('hoje'), SCHOOL.classes[1]).target!.id).toBe('4');
+    expect(read(grade, known('sala', SCHOOL.classes[1]!)).target!.id).toBe('4');
   });
 });
 

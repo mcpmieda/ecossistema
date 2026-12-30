@@ -76,17 +76,27 @@ export const groupCalled = (name: string, { group }: Known): SchoolClass => {
   if (!found || !isSaid) throw new Unanswered(`${name} não é uma turma sua.`);
   return found;
 };
+/** What the teacher has of a class: the subject that was said, the one in sight or, with neither, each one
+ * of theirs there. */
+export function groupsCalled(name: string, known: Known): readonly SchoolClass[] {
+  const found = groupCalled(name, known);
+  const isOne = known.inSight || classIn(name, known.group).isOfSubject;
+  return isOne ? [found] : SCHOOL.classes.filter(({ label }) => label === found.label);
+}
 /** Every class of the teacher, whatever is in sight. */
 export const ALL = 'todas';
 /** The classes a request names; without one the class in sight or, with none in sight, all. */
 function groupsOf(names: readonly string[], known: Known): readonly SchoolClass[] {
   if (names.includes(ALL)) return SCHOOL.classes;
-  if (names.length) return [...new Set(names.map((name) => groupCalled(name, known)))];
+  if (names.length) return [...new Set(names.flatMap((name) => groupsCalled(name, known)))];
   return known.inSight ? [known.group] : SCHOOL.classes;
 }
+/** The classes themselves, each once whatever the subjects. */
+export const roomsOf = (groups: readonly SchoolClass[]): readonly SchoolClass[] =>
+  groups.filter(({ label }, at) => groups.findIndex((one) => one.label === label) === at);
 function placeOf(groups: readonly SchoolClass[]): string {
   if (groups.length === 1) return `no ${nameOf(groups[0]!)}`;
-  if (groups.length === SCHOOL.classes.length) return `nas suas ${groups.length} turmas`;
+  if (groups.length === SCHOOL.classes.length) return `nas suas ${roomsOf(groups).length} turmas`;
   return `em ${together.format(groups.map(nameOf))}`;
 }
 const opening = (group: SchoolClass, student: number | null = null) => ({
@@ -255,9 +265,13 @@ export function studentsTold(asked: ActionV1<'students'>, known: Known): Told {
   const only = all.length === 1 || known.inSight ? all[0]! : null;
   const period = periodOf(action.when, looks, known, only !== null);
   if (!period) return askPeriod(action, all, known);
-  const groups = groupsWith(looks, all, period, known);
+  // The absences are of the student, and not of a subject.
+  const isOfRooms = looks.every((look) => look.of === 'absences');
+  const having = groupsWith(looks, all, period, known);
+  const groups = isOfRooms ? roomsOf(having) : having;
   const rows = rowsOf(action, groups, period, known);
   const nameIn = (called: string) => partName(called, groups, period);
+  const calledIn = (group: SchoolClass) => (isOfRooms ? group.label : nameOf(group));
   const cards = otherwise(action, all, period);
   const [timed] = looks.filter((look) => look.of !== 'absences').sort(changesFirst);
   const during = timed ? ` ${inPeriod(period, timed.of)}` : '';
@@ -277,17 +291,18 @@ export function studentsTold(asked: ActionV1<'students'>, known: Known): Told {
     of === 'mark' && (valueOf(one, { of: 'undone', part }, period) ?? 0) > 0;
   const list = listed(
     rows.map(({ value, ...one }) => ({
-      who: refOf(one.group, one.student) + (groups.length > 1 ? ` (${nameOf(one.group)})` : ''),
+      who: refOf(one.group, one.student) + (groups.length > 1 ? ` (${calledIn(one.group)})` : ''),
       text: value === 0 && isUndone(one) ? 'não fez' : told(of, value),
     })),
     top,
     where.length > 0,
   );
-  const everyone = total(groups.map(({ id }) => known.grades[id]!.length));
+  const everyone = total(roomsOf(groups).map(({ id }) => known.grades[id]!.length));
+  const fits = new Set(rows.map(({ group, student }) => refOf(group, student))).size;
   // Of an assessment, the year is the three of them together.
   const title = of === 'mark' && period === 'year' ? WORDS.sum[first] : WORDS[of][first];
   const head = where.length
-    ? `${capital(conditions)}${at}: ${rows.length} de ${many(everyone, 'aluno')}. `
+    ? `${capital(conditions)}${at}: ${fits} de ${many(everyone, 'aluno')}. `
     : `${title}${ofPart(nameIn(part))}${at}: `;
   const isLit = groups.length === 1 && (open || (known.inSight && only === known.group));
   return {
@@ -397,6 +412,12 @@ export function studentTold(action: ActionV1<'student'>, known: Known): Told {
   const doubt = people.find(({ found }) => found.length > 1);
   if (doubt) return askWho(doubt, action);
   const period = periodOf(when, [], known, true)!;
+  /** The same student in each subject, with no class in sight. */
+  const everywhere = ({ group, student }: (typeof people)[number]['found'][number]) =>
+    groupsCalled(known.inSight ? nameOf(group) : group.label, known).flatMap((one) => {
+      const same = known.grades[one.id]!.find(({ number }) => number === student.number);
+      return same ? [{ group: one, student: same }] : [];
+    });
   const lineOf = ({ group, student }: (typeof people)[number]['found'][number]) => {
     const who = `${refOf(group, student)} (${nameOf(group)})`;
     if (part) return `${who}: ${markLine(student, group, part, period)}.`;
@@ -406,7 +427,10 @@ export function studentTold(action: ActionV1<'student'>, known: Known): Told {
   };
   const [first] = people[0]!.found;
   return {
-    line: people.map(({ found }) => lineOf(found[0]!)).join(' '),
+    line: people
+      .flatMap(({ found }) => everywhere(found[0]!))
+      .map(lineOf)
+      .join(' '),
     ...(open && opening(first!.group, first!.student.number)),
   };
 }
@@ -494,14 +518,16 @@ export function classesTold(asked: ActionV1<'classes'>, known: Known): Told {
   const isOne = all.length === 1;
   const period = periodOf(action.when, [action], known, isOne || known.inSight);
   if (!period) return askPeriod(action, all, known);
-  const groups = groupsWith([action], all, period, known);
+  const having = groupsWith([action], all, period, known);
+  const groups = of === 'absences' ? roomsOf(having) : having;
   const cards = otherwise(action, all, period);
+  const calledIn = (group: SchoolClass) => (of === 'absences' ? group.label : nameOf(group));
   const rows = groups
     .flatMap((group) => {
       const value = classValue(group, action, period, known);
       return value === null
         ? []
-        : [{ group, who: nameOf(group), text: classText(of, value), value }];
+        : [{ group, who: calledIn(group), text: classText(of, value), value }];
     })
     .sort((a, b) => (first === 'most' ? b.value - a.value : a.value - b.value));
   const head = rows[0]!;
@@ -533,9 +559,9 @@ const WEEK = ['segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
 /** The lessons of a day, or the week with the next one. Without school the usual day is told too. */
 export function lessonsTold({ day, class: name }: ActionV1<'lessons'>, known: Known): Told {
   if (!SCHOOL.lessons.length) throw new Unanswered('O seu horário ainda não chegou.');
-  const only = name ? groupCalled(name, known) : null;
-  const at = only ? ` no ${nameOf(only)}` : '';
-  const isOf = (group: SchoolClass) => !only || only === group;
+  const only = name ? groupsCalled(name, known) : null;
+  const at = only ? ` ${placeOf(only)}` : '';
+  const isOf = (group: SchoolClass) => !only || only.includes(group);
   const usual = (weekday: number) =>
     lessonsOn(weekday)
       .filter(({ group }) => isOf(group))
