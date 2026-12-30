@@ -271,13 +271,14 @@ it('has who writes down what is said chosen by the school, with how each of them
     },
   };
   const user = await open('assistente', 'Quem ouve melhor');
-  const rowOf = (name: string) =>
-    screen
-      .getAllByText(name)
-      .find((one) => one.closest('tr'))!
-      .closest('tr')!.textContent;
-  expect(rowOf('Navegador')).toBe('Navegador4075%0,2 s0,3 s');
-  expect(rowOf('Cloudflare')).toBe('Cloudflare2095%0,1 s1,2 s');
+  const table = screen.getByRole('table', { name: 'Quem ouve melhor' });
+  expect([...table.querySelectorAll('tr')].map((row) => row.textContent)).toEqual([
+    'MedidaNavegadorCloudflare',
+    'Falas4020',
+    'Saíram grátis75%95%',
+    'Abre o microfone em0,2 s0,1 s',
+    'Escreve em0,3 s1,2 s',
+  ]);
   await user.click(screen.getByRole('tab', { name: 'Cloudflare' }));
   await waitFor(() => expect(sent).toEqual([{ operation: 'assistant', ears: 'cloudflare' }]));
 });
