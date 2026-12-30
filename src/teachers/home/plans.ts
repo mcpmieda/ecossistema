@@ -65,7 +65,7 @@ export function desksOf(room: number | undefined) {
 }
 
 /** From one line of places without a desk to the next, in rows. */
-const LINE = 0.62;
+const LINE = 0.8;
 /** The place of so many seats: those of the room and, for a class larger than it, lines on the floor
  * between the desks and the board, each in the gaps of the one behind it: nobody is over anybody. */
 export function seatsFor({ seats, across }: Plan, count: number): readonly Point[] {

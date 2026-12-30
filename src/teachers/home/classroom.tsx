@@ -23,11 +23,12 @@ import { firstName, nameIn, passingShare, standingOf, type Lens, type Standing }
 
 type Seated = { student: Student; standing: Standing };
 
-/** The ruler, its width for its height, the px between two students of a pile, how many numbers as wide
- * as a 30,0 fit on it and how far from its ends one is still whole, in thousandths of its width. */
+/** The ruler, its width for its height, the px between two students of a pile, into how many steps it
+ * can be numbered without a 30,0 touching the one before and how far from its ends one is still whole,
+ * in thousandths of its width. */
 const RULERS = {
-  desk: { ratio: 12.05, rise: 31, numbers: 16, edge: 31, ticks: 10 },
-  phone: { ratio: 6.08, rise: 23, numbers: 7, edge: 58, ticks: 5 },
+  desk: { ratio: 12.05, rise: 31, steps: 12, edge: 31, ticks: 10 },
+  phone: { ratio: 6.08, rise: 23, steps: 6, edge: 58, ticks: 5 },
 };
 /** How many piles there is room for on it. */
 const PILES = 15;
@@ -43,9 +44,9 @@ function Ruler({
   term: { max, min },
   size,
 }: Readonly<{ term: ClassTerm; size: 'desk' | 'phone' }>) {
-  const { ratio, numbers, edge, ticks } = RULERS[size];
+  const { ratio, steps, edge, ticks } = RULERS[size];
   const height = 1000 / ratio;
-  const step = [1, 2, 5, 10, 20, 50, 100].find((each) => max / each <= numbers)!;
+  const step = [1, 2, 5, 10, 20, 50, 100].find((each) => max / each <= steps)!;
   const at = (points: number) => rulerX(points, max) * 10;
   const marks = Array.from({ length: Math.floor((max * ticks) / step) + 1 }, (_, tick) => tick);
   const line = (points: number, long: number) => `M${at(points).toFixed(2)} 0v${height * long}`;
@@ -425,8 +426,7 @@ export function Classroom({
                       left: `${place?.x ?? x}%`,
                       top: place ? `calc(${floor}% - ${(place.pile + 0.5) * rise + 3}px)` : `${y}%`,
                       transitionDelay: `${(index % 9) * 15}ms`,
-                      // Who is nearer goes over who is behind.
-                      zIndex: Math.round(y) + (picked || lit.has(student.id) ? 100 : 1),
+                      '--near': Math.round(y),
                     } as CSSProperties
                   }
                 >
@@ -458,7 +458,7 @@ export function Classroom({
         </div>
       </div>
       <div className="tr-foot">
-        {places ? (
+        {places && term.state !== 'closed' ? (
           <Slider
             className="tr-guess"
             value={guess}

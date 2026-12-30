@@ -162,13 +162,8 @@ export const personName = (name: string) =>
     )
     .join(' ');
 export const firstWord = (name: string) => name.split(' ')[0]!;
-/** "Alana Moura", for Alana de Moura Prado. */
-export const twoNames = (name: string) =>
-  name
-    .split(' ')
-    .filter((word) => !LINKS.has(word))
-    .slice(0, 2)
-    .join(' ');
+/** Alana, Moura and Prado, for Alana de Moura Prado. */
+export const nameWords = (name: string) => name.split(' ').filter((word) => !LINKS.has(word));
 export const initials = (name: string) => {
   const words = name.split(' ');
   return words.length > 1 ? `${words[0]![0]}${words.at(-1)![0]}` : name.slice(0, 1);

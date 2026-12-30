@@ -12,8 +12,10 @@
 .ts-alone {
   grid-template-columns: minmax(0, 1fr);
 }
+/* The panel may go past the sheet, down to the end of the screen: the assistant is not under it. */
 .ts > .tr-side {
   min-height: 430px;
+  margin-bottom: -62px;
   align-self: stretch;
 }
 .ts-sheet {
@@ -133,7 +135,7 @@
 /* An assessment: its name, as much of it as fits, over what it is worth. The teacher's own opens to
  * be changed. */
 .ts-half thead th[data-kind] {
-  padding: 0 1px;
+  padding: 0 4px;
   font-size: 11px;
   letter-spacing: -0.02em;
 }
@@ -439,10 +441,8 @@
   background: rgb(255 255 255 / 0.1);
 }
 .tc-bars b {
-  overflow: hidden;
   font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 .tc-bars small {
   color: var(--quiet);

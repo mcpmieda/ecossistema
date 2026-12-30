@@ -219,6 +219,25 @@ describe('a trimester that is only looked at', () => {
     expect(screen.getByText(/^Quem ficou sem nota: /u)).toBeTruthy();
     expect(screen.queryByText(/para lançar/u)).toBeNull();
   });
+  it('has nothing left to guess on the ruler', () => {
+    open('sala');
+    fireEvent.click(screen.getByRole('tab', { name: 'Régua' }));
+    expect(document.querySelector('.tr-ruler[data-on="true"]')).toBeTruthy();
+    expect(screen.queryByRole('slider')).toBeNull();
+  });
+});
+
+describe('the ruler', () => {
+  it('guesses what is still to be graded, and no number touches the next', () => {
+    open('sala');
+    fireEvent.click(screen.getByRole('tab', { name: 'Régua' }));
+    expect(screen.getByRole('slider')).toBeTruthy();
+    const at = [...document.querySelectorAll('.tr-ruler text')]
+      .map((number) => Number(number.getAttribute('x')))
+      .sort((a, b) => a - b);
+    // A "30,0" is 62 thousandths of the ruler wide.
+    for (const [index, x] of at.slice(1).entries()) expect(x - at[index]!).toBeGreaterThan(62);
+  });
 });
 
 describe('the robot’s field', () => {

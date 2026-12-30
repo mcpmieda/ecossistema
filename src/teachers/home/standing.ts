@@ -11,10 +11,10 @@ import {
   elsewhereOf,
   isMissing,
   markOf,
+  nameWords,
   pointsText,
   SCHOOL,
   takesGrades,
-  twoNames,
   type ClassTerm,
   type Mark,
   type Part,
@@ -26,12 +26,16 @@ import {
 export type Lens = 'todos' | 'ajuda' | 'falta' | 'regua';
 
 export const firstName = ({ name }: Pick<Student, 'name'>) => name.split(' ')[0]!;
-/** The first name, and the second when another in the class has the same. */
+/** The first name and, when others in the class have it, the first of the next ones that is only this
+ * student's: "Alana Prado", beside an Alana Moura Reis. */
 export const nameIn = (student: Student, students: readonly Student[]) => {
-  const first = firstName(student);
-  return students.some((other) => other !== student && firstName(other) === first)
-    ? twoNames(student.name)
-    : first;
+  const [first, ...next] = nameWords(student.name);
+  const others = students
+    .filter((other) => other !== student && firstName(other) === first)
+    .map(({ name }) => nameWords(name));
+  if (!others.length) return first!;
+  const own = next.find((name) => !others.some((names) => names.includes(name))) ?? next[0];
+  return own ? `${first} ${own}` : first!;
 };
 
 /** Absences in the month from which a student needs a word, whatever the grades. */

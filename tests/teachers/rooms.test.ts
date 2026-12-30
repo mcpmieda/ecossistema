@@ -7,6 +7,7 @@ import {
   hasStarted,
   levelIn,
   meanOf,
+  nameIn,
   parallelOf,
   standingOf,
 } from '../../src/teachers/home/standing';
@@ -74,6 +75,27 @@ describe('a class larger than its room', () => {
       expect(many).toHaveLength(plan.seats.length + 8);
       expect(closest(many)).toBeGreaterThan(closest(plan.seats) * 0.75);
     }
+  });
+});
+
+describe('the name over each student', () => {
+  const shown = (...names: string[]) => {
+    const all = students(names.length).map((student, at) => ({ ...student, name: names[at]! }));
+    return all.map((student) => nameIn(student, all));
+  };
+  it('is the first one, and one more only for who shares it', () => {
+    expect(shown('Alana de Moura Prado', 'Breno Lima', 'Breno Prado Reis')).toEqual([
+      'Alana',
+      'Breno Lima',
+      'Breno Prado',
+    ]);
+  });
+  it('tells apart two with the same second name too', () => {
+    expect(shown('Alana de Moura Prado', 'Alana Moura Reis')).toEqual([
+      'Alana Prado',
+      'Alana Reis',
+    ]);
+    expect(shown('Alana Moura', 'Alana Moura Reis')).toEqual(['Alana Moura', 'Alana Reis']);
   });
 });
 

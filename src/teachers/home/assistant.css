@@ -377,7 +377,10 @@
   display: block;
   transform: perspective(300px) rotateY(0deg);
   transform-style: preserve-3d;
-  transition: transform 0.62s cubic-bezier(0.3, 0.7, 0.2, 1) var(--wait);
+  transition:
+    transform 0.62s cubic-bezier(0.3, 0.7, 0.2, 1) var(--wait),
+    translate 0.25s var(--ease),
+    scale 0.25s var(--ease);
 }
 .ta-turn[data-turned='true'] {
   transform: perspective(300px) rotateY(180deg) scale(var(--grown, 1.1));
