@@ -1,8 +1,18 @@
 import { useState } from 'react';
 import { Button } from '@heroui/react';
-import { ArrowLeft, MessagesSquare } from 'lucide-react';
-import type { AskedLineV1 } from '../../../shared/teachers/assistant-v1';
-import { DeskCardV1, DeskChoiceV1, DeskValueV1, type DeskToneV1 } from '../../shared/ui/desk-v1';
+import { ArrowLeft, MessagesSquare, Mic } from 'lucide-react';
+import {
+  ASSISTANT_EARS_V1,
+  type AskedLineV1,
+  type EarsTriedV1,
+} from '../../../shared/teachers/assistant-v1';
+import {
+  DeskCardV1,
+  DeskChoiceV1,
+  DeskTableV1,
+  DeskValueV1,
+  type DeskToneV1,
+} from '../../shared/ui/desk-v1';
 import { useAsked, usePanel } from './panel-data';
 import { nameOf, PagedLines, when } from './parts';
 
@@ -42,16 +52,15 @@ const timesOf = ({ opened, spoken, written, answered }: AskedLineV1) =>
 
 function Asked({ line }: Readonly<{ line: AskedLineV1 }>) {
   const { label, tone } = BY[line.by];
+  const how = [FROM[line.from], line.where, line.ears && ASSISTANT_EARS_V1[line.ears]];
   return (
     <li>
       <header>
         <DeskValueV1 tone={tone}>
           {label}
-          {line.cost ? ` ${price(line.cost)}` : null}
+          {line.by !== 'page' && line.cost ? ` ${price(line.cost)}` : null}
         </DeskValueV1>
-        <small>
-          {FROM[line.from]} · {line.where}
-        </small>
+        <small>{how.filter(Boolean).join(' · ')}</small>
         <time dateTime={line.at}>{when(line.at)}</time>
       </header>
       <strong>{line.text}</strong>
@@ -97,6 +106,36 @@ export function AskedOf({ oid, onBack }: Readonly<{ oid: string; onBack: () => v
           </ul>
         )}
       </PagedLines>
+    </DeskCardV1>
+  );
+}
+
+/** What is measured of who writes down what is said to the robot: the middle one of all the times. */
+const MEASURES: readonly (readonly [label: string, of: (one: EarsTriedV1) => string])[] = [
+  ['Falas', ({ many }) => String(many)],
+  ['Saíram grátis', ({ many, free }) => `${Math.round((free / many) * 100)}%`],
+  ['Abre o microfone em', ({ opened }) => seconds(opened)],
+  ['Escreve em', ({ written }) => seconds(written)],
+];
+export function EarsTried({ tried }: Readonly<{ tried: readonly EarsTriedV1[] }>) {
+  return (
+    <DeskCardV1 icon={Mic} title="Quem ouve melhor">
+      <DeskTableV1
+        label="Quem ouve melhor"
+        region="Navegador e Cloudflare, lado a lado"
+        columns={['Medida', ...tried.map(({ ears }) => ASSISTANT_EARS_V1[ears])]}
+      >
+        {MEASURES.map(([label, of]) => (
+          <tr key={label} className="table__row desk-line">
+            <td className="table__cell">{label}</td>
+            {tried.map((one) => (
+              <td key={one.ears} className="table__cell">
+                {of(one)}
+              </td>
+            ))}
+          </tr>
+        ))}
+      </DeskTableV1>
     </DeskCardV1>
   );
 }

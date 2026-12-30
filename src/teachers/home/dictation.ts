@@ -1,21 +1,30 @@
+import type { AssistantEarsV1 } from '../../../shared/teachers/assistant-v1';
+
 /** Whoever turns speech into words. Touched, the microphone is `opening`: nothing said until it is
  * `listening` is heard. It is `asking` while the browser waits for a yes to the microphone, and the yes
  * itself (`let`) only opens it for the next time. */
-type Hearing = {
+export type Hearing = {
   state: 'opening' | 'asking' | 'listening' | 'idle';
   reason?: string;
   /** Whether anybody still holds the button is not known: it goes on by itself. */
   isAlone?: boolean;
 };
+/** Some words that change no more, what else they may be and what writing them down cost, in millionths of a
+ * dollar. */
+type Final = { text: string; others: string[]; cost: number };
 export type Dictation = {
-  start: (options: { language: string }) => Promise<void>;
+  /** Who writes it down. */
+  ears: AssistantEarsV1;
+  /** The longest the last words take to come, in ms: then what came is all there is. */
+  patience: number;
+  /** With words that may be said, for whoever can expect them. */
+  start: (options: { language: string; words: () => string }) => Promise<void>;
   /** The last words are still to come. */
   stop: () => void;
   /** And with this, none is. */
   abort: () => void;
   onPartial: (handler: (event: { text: string }) => void) => () => void;
-  /** Some words that change no more, and what else they may be. */
-  onFinal: (handler: (event: { text: string; others: string[] }) => void) => () => void;
+  onFinal: (handler: (event: Final) => void) => () => void;
   /** Somebody, or something, is heard, before any word is understood. */
   onSound: (handler: (event: object) => void) => () => void;
   onState: (handler: (event: Hearing) => void) => () => void;
@@ -43,7 +52,7 @@ type Voice = {
   webkitSpeechRecognition?: new () => Recognition;
 };
 
-function handlers<T>() {
+export function handlers<T>() {
   const all = new Set<(event: T) => void>();
   return {
     on: (handler: (event: T) => void) => {
@@ -68,13 +77,13 @@ const REFUSED: Record<string, string> = {
 };
 
 /** Nobody answers the browser faster than this: when it starts sooner, it had nothing to ask. */
-const ANSWERED_MS = 400;
+export const ANSWERED_MS = 400;
 /** As many guesses of the same words as are worth reading. */
 const GUESSES = 5;
 /** A browser that does not say when the microphone opens has it open by then. */
 const OPENS_MS = 1500;
 /** What this page may do with the microphone; null where the browser does not say. */
-const microphone = async (): Promise<PermissionStatus | null> => {
+export const microphone = async (): Promise<PermissionStatus | null> => {
   try {
     return await navigator.permissions.query({ name: 'microphone' as PermissionName });
   } catch {
@@ -88,7 +97,7 @@ export function browserDictation(): Dictation | null {
   const Listener = SpeechRecognition ?? webkitSpeechRecognition;
   if (!Listener) return null;
   const partial = handlers<{ text: string }>();
-  const final = handlers<{ text: string; others: string[] }>();
+  const final = handlers<Final>();
   const sound = handlers<object>();
   const state = handlers<Hearing>();
   let listener: Recognition | null = null;
@@ -155,7 +164,7 @@ export function browserDictation(): Dictation | null {
       for (const result of Array.from(results).slice(resultIndex))
         if (result.isFinal) {
           const [text, ...others] = Array.from(result, (one) => `${one.transcript.trim()} `);
-          final.tell({ text: text!, others });
+          final.tell({ text: text!, others, cost: 0 });
         } else coming += result[0].transcript;
       if (coming) partial.tell({ text: coming });
     };
@@ -184,6 +193,8 @@ export function browserDictation(): Dictation | null {
     return own;
   };
   return {
+    ears: 'browser',
+    patience: 4000,
     start: async ({ language }) => begin(language),
     stop: () => take()?.stop(),
     abort: () => take()?.abort(),

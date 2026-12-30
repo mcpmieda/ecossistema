@@ -6,7 +6,7 @@ import type {
 import { assessmentLabelV1 } from '../../../../shared/gradebook-contracts/settings/assessment-names-v1';
 import { quantitativeMilliV1 } from '../../../../shared/gradebook-contracts/settings/year-points-v1';
 import { isReportYearV1 } from '../../../../shared/student-identity/report-year-v1';
-import type { AssistantModelV1 } from '../../../../shared/teachers/assistant-v1';
+import type { AssistantEarsV1, AssistantModelV1 } from '../../../../shared/teachers/assistant-v1';
 import type { TeacherAccountV1 } from '../../../platform/groups/teachers-group-v1';
 import {
   lockResetWriterV1,
@@ -21,6 +21,7 @@ import { SCHOOL_TODAY_SQL_V1 } from '../school-year-v1';
 import {
   ASSISTANT_COLUMNS_V1,
   assistantOfV1,
+  EARS_NAMES_V1,
   bookingsV1,
   IN_CLASSROOM_SQL_V1,
   noticesV1,
@@ -31,6 +32,7 @@ import {
   textOrNullV1,
   yesV1,
 } from './agenda-v1';
+import { triedEarsV1 } from './asked-v1';
 import { recordClassChangesV1, type ActorV1 } from './class-changes-v1';
 import { PORTAL_SINCE_SQL_V1, portalYearV1 } from './portal-v1';
 import { offersOfGridV1 } from './school-grid-v1';
@@ -209,6 +211,7 @@ async function readPanelV1(tx: TxV1, year: number): Promise<TeachersPanelV1> {
       lessons: String(settings!.assistente_ensino),
       perDay: Number(settings?.pedidos_por_dia),
       monthLimit: Number(settings?.gasto_por_mes),
+      tried: await triedEarsV1(tx),
       spent: used.reduce((sum, row) => sum + Number(row.micros), 0) / 1_000_000,
       used: used.map((row) => ({
         oid: String(row.oid),
@@ -270,6 +273,7 @@ const ASSISTANT = {
   bookings: 'assistente_reservas',
   voice: 'assistente_voz',
   keeps: 'assistente_registro',
+  ears: 'assistente_ouvinte',
   model: 'assistente_modelo',
   lessons: 'assistente_ensino',
   perDay: 'pedidos_por_dia',
@@ -413,8 +417,9 @@ async function applyV1(
       return must(tx, 'DELETE FROM gradebook.aviso_professor WHERE id=$1::uuid', [change.id]);
     case 'assistant': {
       for (const [key, column] of Object.entries(ASSISTANT)) {
-        const value = change[key as keyof typeof ASSISTANT];
-        if (value === undefined) continue;
+        const asked = change[key as keyof typeof ASSISTANT];
+        if (asked === undefined) continue;
+        const value = key === 'ears' ? EARS_NAMES_V1[asked as AssistantEarsV1] : asked;
         const cast = { boolean: '::integer::boolean', number: '::integer', string: '' }[
           typeof value as 'boolean' | 'number' | 'string'
         ];

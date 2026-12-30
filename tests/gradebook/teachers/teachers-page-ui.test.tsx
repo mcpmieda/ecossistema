@@ -96,6 +96,8 @@ beforeEach(() => {
       bookings: true,
       voice: true,
       keeps: true,
+      ears: 'browser',
+      tried: [],
       model: 'opus',
       lessons: '',
       perDay: 30,
@@ -257,6 +259,30 @@ it('asks the model of Claude the school touches', async () => {
   await waitFor(() => expect(sent).toEqual([{ operation: 'assistant', model: 'haiku' }]));
 });
 
+it('has who writes down what is said chosen by the school, with how each of them did', async () => {
+  panel = {
+    ...panel,
+    assistant: {
+      ...panel.assistant,
+      tried: [
+        { ears: 'browser', many: 40, free: 30, opened: 180, written: 320 },
+        { ears: 'cloudflare', many: 20, free: 19, opened: 90, written: 1240 },
+      ],
+    },
+  };
+  const user = await open('assistente', 'Quem ouve melhor');
+  const table = screen.getByRole('table', { name: 'Quem ouve melhor' });
+  expect([...table.querySelectorAll('tr')].map((row) => row.textContent)).toEqual([
+    'MedidaNavegadorCloudflare',
+    'Falas4020',
+    'Saíram grátis75%95%',
+    'Abre o microfone em0,2 s0,1 s',
+    'Escreve em0,3 s1,2 s',
+  ]);
+  await user.click(screen.getByRole('tab', { name: 'Cloudflare' }));
+  await waitFor(() => expect(sent).toEqual([{ operation: 'assistant', ears: 'cloudflare' }]));
+});
+
 it('teaches the robot what the school writes', async () => {
   const user = await open('assistente', 'Ensinar o robô');
   const teach = screen.getByRole<HTMLButtonElement>('button', { name: 'Ensinar' });
@@ -283,6 +309,7 @@ it('shows what a teacher asked of the robot, who understood it and for how much'
     id: '7',
     at: '2027-03-10T12:00:00Z',
     from: 'voice',
+    ears: 'cloudflare',
     text: 'quem melhorou mais',
     said: 'Ninguém ainda.',
     by: 'claude',
@@ -298,7 +325,9 @@ it('shows what a teacher asked of the robot, who understood it and for how much'
   expect(screen.getByText('75% grátis')).toBeTruthy();
   await user.click(screen.getByRole('button', { name: /Helena Duarte.*4 pedidos · 75% grátis/u }));
   const asked = (await screen.findByText('quem melhorou mais')).closest('li')!;
-  expect(asked.textContent).toMatch(/^IA US\$\s0,0026Falou · 6A, sala.*Ninguém ainda\./u);
+  expect(asked.textContent).toMatch(
+    /^IA US\$\s0,0026Falou · 6A, sala · Cloudflare.*Ninguém ainda\./u,
+  );
   expect(asked.textContent).toContain(
     'abriu 0,1 s · falou 2,1 s · escreveu 0,3 s · respondeu 2,5 s',
   );

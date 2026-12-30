@@ -68,7 +68,7 @@ Desenho aprovado pelo responsável em 29/12/2026: parede azul com branco e verme
 
 ## O botão de gravar (BN-DEC-162)
 
-Como o do WhatsApp: segurar grava, soltar envia, arrastar para a esquerda cancela e para cima trava, por até dois minutos. Quem ouve é o reconhecimento de voz do navegador, e não a escola (`dictation.ts`); o botão é o `voice.tsx`.
+Como o do WhatsApp: segurar grava, soltar envia, arrastar para a esquerda cancela e para cima trava, por até dois minutos. Quem ouve é o reconhecimento de voz do navegador (`dictation.ts`) ou, se o Painel escolher, a Cloudflare (`recording.ts`, abaixo); o botão é o `voice.tsx` e não muda.
 
 **O botão cresce no toque e só fica vermelho quando o microfone está mesmo ouvindo** (`audiostart`). O aviso anterior do navegador (`start`) sai antes de o microfone abrir, e o que se dizia nesse meio segundo se perdia. O celular vibra, e a tela diz "Pode falar".
 
@@ -87,6 +87,15 @@ Como o do WhatsApp: segurar grava, soltar envia, arrastar para a esquerda cancel
 | Primeira vez | o toque só pede a permissão, e a gravação começa no seguinte |
 | O navegador demora a começar e não perguntou nada (iPhone) | começa travada, porque não se sabe se o dedo ainda está lá |
 | "Bloquear" no aviso do navegador | só o professor libera, no próprio navegador: nenhum site pode perguntar de novo |
+
+### A fala escrita na Cloudflare (BN-DEC-170)
+
+Escolhida em **Painel › Assistente › Quem escreve o que ele fala**. O portal grava em Opus, a 24 mil bits por segundo (15 KB a cada cinco segundos), e manda tudo ao soltar para `POST /api/gradebook/teachers-voice` (`voice-v1.ts`), que chama o Whisper pela ligação `AI` do `wrangler.jsonc`. Esse arquivo tem de continuar JSON puro, sem vírgula final: o deploy o lê assim.
+
+- **O que ele sabe antes de ouvir** (`expected.ts`): os primeiros nomes da turma aberta, as avaliações, as turmas e três frases de professor. O modelo só usa as últimas 224 peças do texto, e por isso os nomes vêm primeiro e só os da turma na tela.
+- **O que muda para quem fala:** o texto não aparece enquanto se fala, só depois de soltar, e não há outros palpites. A pausa longa não interrompe.
+- **Limites:** dois minutos por fala, 30 por pessoa no dia. Falhou, demorou ou acabou: a tela diz, e o Painel volta ao navegador na hora.
+- **Para comparar:** cartão "Quem ouve melhor", com a mediana de cada um.
 
 ## O robô com o Claude (BN-DEC-159, 161 e 163)
 

@@ -53,6 +53,9 @@
       }
     ]
   },
+  "ai": {
+    "binding": "AI"
+  },
   "hyperdrive": [
     {
       "binding": "PROD_DB",

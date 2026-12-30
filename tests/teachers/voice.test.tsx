@@ -64,6 +64,7 @@ function Box({ dictation }: Readonly<{ dictation: ReturnType<typeof browserDicta
   const voice = useVoice(dictation, {
     write: (text) => heard.push(text),
     send: (text, { others }) => sent(text, ...others),
+    words: () => '',
     unheard,
   });
   const { asking, listening, open, ending, silent } = voice;

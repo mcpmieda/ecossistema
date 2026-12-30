@@ -420,6 +420,7 @@ describe('the robot’s field', () => {
     const [spoken, card] = told;
     expect(spoken).toMatchObject({
       from: 'voice',
+      ears: 'browser',
       text: 'Quem não fez a prova no norma água?',
       said: 'Você quis dizer? 9A',
       by: 'page',
@@ -429,7 +430,7 @@ describe('the robot’s field', () => {
     });
     for (const ms of [spoken!.opened, spoken!.spoken, spoken!.written, spoken!.answered])
       expect(ms).toBeGreaterThanOrEqual(0);
-    expect(card).toMatchObject({ from: 'card', by: 'page', opened: null, cost: 0 });
+    expect(card).toMatchObject({ from: 'card', ears: null, by: 'page', opened: null, cost: 0 });
     expect(card!.said).toMatch(/no 9A/u);
     // What Claude reads costs, and has the names back.
     const left = { many: 40, until: 'day' as const, ending: false };

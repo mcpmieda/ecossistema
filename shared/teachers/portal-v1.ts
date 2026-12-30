@@ -1,4 +1,4 @@
-import type { AsksLeftV1 } from './assistant-v1';
+import type { AsksLeftV1, AssistantEarsV1 } from './assistant-v1';
 import type { YearPointsV1 } from '../gradebook-contracts/settings/year-points-v1';
 import type { SchoolBellsDaysV1 } from '../student-portal-contracts/school-bells-v1';
 import type {
@@ -153,7 +153,14 @@ export type TeachersPortalV1 = {
   /** The teacher's own notes. */
   reminders: readonly ReminderV1[];
   /** It `keeps` what is asked of it, to be trained with. */
-  assistant: { on: boolean; grades: boolean; bookings: boolean; voice: boolean; keeps: boolean };
+  assistant: {
+    on: boolean;
+    grades: boolean;
+    bookings: boolean;
+    voice: boolean;
+    keeps: boolean;
+    ears: AssistantEarsV1;
+  };
   /** What this person may still ask of Claude; nothing while the assistant is off. */
   asks?: AsksLeftV1;
 };

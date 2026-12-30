@@ -3896,3 +3896,18 @@ mais acesso ao centro. Tem que ser rápido, não pode ficar demorando não".
 - A tela do Centro que já estava aberta também fecha sozinha, em até um minuto.
 - Quem é reativado entra de novo normalmente.
 - **Substitui**, para o que é feito pelo Centro, a espera de até 8 horas da #1530. Para o que é feito direto na Microsoft, ela continua.
+
+## BN-DEC-170 - Quem escreve o que o professor fala: o navegador ou a Cloudflare, em teste
+
+**Data:** 30/12/2026. **Origem:** responsável: "Vamos fazer um teste com a cloudflare e depois comparar os números. Pode começar."
+
+- Em Painel dos Professores › Assistente, **Quem escreve o que ele fala** troca entre **Navegador**, que continua sendo o normal, e
+  **Cloudflare**. Vale na hora, para todos, sem publicar nada.
+- Na Cloudflare, o portal grava a fala e o modelo Whisper a escreve, sabendo os nomes da turma aberta, as avaliações e as turmas do
+  professor. A gravação não fica guardada, nem na escola nem na Cloudflare, e não treina nada. No navegador, a voz vai ao Google ou à
+  Microsoft, como já ia.
+- O Painel mostra os dois lado a lado, com as falas de verdade: quantas saíram grátis, em quanto tempo o microfone abre e em quanto tempo
+  o texto aparece.
+- **Custo:** US$ 0,0005 por minuto, com cerca de 200 minutos grátis por dia para a escola. Entra no teto do mês. Cada pessoa tem 30
+  minutos de fala por dia.
+- **Migration:** `gradebook-simplified/0044`, a aplicar ANTES do deploy.

@@ -8,6 +8,7 @@ type WranglerV1 = {
   vars: Record<string, string>;
   services: { binding: string }[];
   hyperdrive: { binding: string }[];
+  ai: { binding: string };
 };
 const wrangler = JSON.parse(readFileSync('wrangler.jsonc', 'utf8')) as WranglerV1;
 
@@ -15,7 +16,9 @@ describe('runtime env keeps every var and binding of wrangler.jsonc', () => {
   // validateEnv strips any key its schema does not declare: a new var or binding missing from
   // server/env.ts would vanish only in production.
   it('passes each var, service and Hyperdrive binding through validation', () => {
-    const bindings = [...wrangler.services, ...wrangler.hyperdrive].map(({ binding }) => binding);
+    const bindings = [...wrangler.services, ...wrangler.hyperdrive, wrangler.ai].map(
+      ({ binding }) => binding,
+    );
     const env = validateEnv({
       ...wrangler.vars,
       ...Object.fromEntries(bindings.map((name) => [name, { name }])),

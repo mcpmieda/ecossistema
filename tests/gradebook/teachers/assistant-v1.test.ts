@@ -24,6 +24,11 @@ import {
   writeOffersV1,
 } from '../../../server/gradebook/application/teachers/sync-teachers-v1';
 import {
+  spokenSchemaV1,
+  writeDownV1,
+  type EarV1,
+} from '../../../server/gradebook/application/teachers/voice-v1';
+import {
   changeTeachersPanelV1,
   openTeachersPanelV1,
 } from '../../../server/gradebook/application/teachers/teachers-panel-v1';
@@ -400,6 +405,7 @@ it('takes only what the page sends, with no room for anything else', () => {
 describe('what is asked of the robot', () => {
   const ASKED: AskedV1 = {
     from: 'voice',
+    ears: 'browser',
     text: 'quem vai bem',
     said: 'Dois alunos.',
     by: 'page',
@@ -421,6 +427,7 @@ describe('what is asked of the robot', () => {
     await keep();
     await keep({
       from: 'typed',
+      ears: null,
       by: 'claude',
       cost: 2600,
       opened: null,
@@ -470,5 +477,61 @@ describe('what is asked of the robot', () => {
     await expect(keep()).rejects.toThrow();
     for (const wrong of [{ text: ' ' }, { cost: -1 }, { answered: 1.5 }, { by: 'ninguem' }])
       expect(askedSchemaV1.safeParse({ ...ASKED, ...wrong }).success).toBe(false);
+  });
+});
+
+describe('what is said to the robot', () => {
+  const SPOKEN = { audio: 'AAAA', words: 'Turmas: 6A.' };
+  const HEARD = { text: ' Abre o 6A. ', transcription_info: { duration: 10 } };
+  const run = vi.fn<EarV1['run']>();
+  const listen = (ear: EarV1 | null = { run }) =>
+    writeDownV1(database(), ear ?? undefined, person, spokenSchemaV1.parse(SPOKEN));
+  const use = async () =>
+    (
+      await school.query(
+        'SELECT pedidos,custo_micros::int AS cost,voz_segundos AS seconds FROM gradebook.assistente_uso',
+      )
+    ).rows;
+  beforeEach(async () => {
+    run.mockReset().mockResolvedValue(HEARD);
+    await school.exec(
+      `UPDATE gradebook.painel_professores SET assistente_voz=true,assistente_ouvinte='cloudflare'`,
+    );
+  });
+  it('is written down with the words to expect, and counted by the second', async () => {
+    expect(await listen()).toEqual({ state: 'written', text: 'Abre o 6A.', cost: 86 });
+    expect(run.mock.calls[0]![1]).toMatchObject({
+      audio: 'AAAA',
+      language: 'pt',
+      initial_prompt: 'Turmas: 6A.',
+      vad_filter: true,
+    });
+    await listen();
+    expect(await use()).toEqual([{ pedidos: 0, cost: 172, seconds: 20 }]);
+    // With money spent and nothing asked of Claude yet, there is still all of the day.
+    expect((await readTeachersPortalV1(database(), person)).asks).toMatchObject({ many: 30 });
+  });
+  it('is not sent where the school left it with the browser, nor without the service', async () => {
+    expect(await listen(null)).toEqual({ state: 'away' });
+    await school.exec(`UPDATE gradebook.painel_professores SET assistente_ouvinte='navegador'`);
+    expect(await listen()).toEqual({ state: 'away' });
+    expect(run).not.toHaveBeenCalled();
+    expect(await use()).toEqual([]);
+  });
+  it('ends with the half hour of the day, and with the money of the month', async () => {
+    await listen();
+    await school.exec('UPDATE gradebook.assistente_uso SET voz_segundos=1800');
+    expect(await listen()).toEqual({ state: 'over' });
+    await school.exec(`UPDATE gradebook.assistente_uso SET voz_segundos=0,custo_micros=100000000`);
+    expect(await listen()).toEqual({ state: 'over' });
+    expect(run).toHaveBeenCalledTimes(1);
+  });
+  it('says that it could not, and nothing of what was said, when the service fails', async () => {
+    run.mockRejectedValueOnce(new Error('Abre o 6A')).mockResolvedValueOnce({ nada: true });
+    expect(await listen()).toEqual({ state: 'away' });
+    expect(await listen()).toEqual({ state: 'away' });
+    expect(vi.mocked(console.error).mock.calls.flat().join()).not.toContain('6A');
+    expect(await use()).toEqual([]);
+    expect(spokenSchemaV1.safeParse({ ...SPOKEN, audio: 'não é' }).success).toBe(false);
   });
 });

@@ -27,7 +27,7 @@ export async function asksV1(tx: TxV1, oid: string) {
   const leftAfter = (more: number): AsksLeftV1 => {
     const day = Math.max(0, perDay - mine - more);
     let month = spent < money ? Infinity : 0;
-    if (month && spent) month = Math.max(1, Math.floor((money - spent) / (spent / many)));
+    if (month && spent && many) month = Math.max(1, Math.floor((money - spent) / (spent / many)));
     const dayEnds = mine + more >= perDay * ENDING;
     const monthEnds = spent >= money * ENDING;
     const ending = dayEnds || monthEnds;

@@ -12,6 +12,9 @@ export const ASSISTANT_MODELS_V1 = {
   haiku: 'Haiku 5.5',
 } as const;
 export type AssistantModelV1 = keyof typeof ASSISTANT_MODELS_V1;
+/** Who writes down what is said to it: the browser's own maker, or Whisper on Cloudflare. */
+export const ASSISTANT_EARS_V1 = { browser: 'Navegador', cloudflare: 'Cloudflare' } as const;
+export type AssistantEarsV1 = keyof typeof ASSISTANT_EARS_V1;
 /** The most the school writes to teach it, in letters. */
 export const LESSONS_MOST_V1 = 3000;
 
@@ -110,11 +113,24 @@ export type AssistantAnswerV1 =
   /** Without the key, or switched off in the Painel: the robot goes on with what it understands alone. */
   | { state: 'off' };
 
+/** What a teacher said, to be written down (BN-DEC-170): the recording, in base64, and words that may be in
+ * it, as the page understands them best. */
+export const SPOKEN_PATH_V1 = '/api/gradebook/teachers-voice';
+export type SpokenV1 = { audio: string; words: string };
+export type WrittenV1 =
+  /** Nothing when nobody spoke. What it `cost` is in millionths of a dollar. */
+  | { state: 'written'; text: string; cost: number }
+  /** No more today, or this month. */
+  | { state: 'over' }
+  | { state: 'away' };
+
 /** A request as the school keeps it for a while, to train the robot with: what was asked, what came of it
  * and who understood it. */
 export type AskedV1 = {
   /** Out loud, written or touched in a card. */
   from: 'voice' | 'typed' | 'card';
+  /** Who wrote down what was said. */
+  ears: AssistantEarsV1 | null;
   text: string;
   /** What the robot answered, as the teacher read it. */
   said: string;
@@ -131,6 +147,15 @@ export type AskedV1 = {
   spoken: number | null;
   written: number | null;
   answered: number;
+};
+/** How each of them did with what was said out loud: how many requests, how many of them the page understood
+ * by itself, what they cost and, in milliseconds, until the microphone was open and until the words came. */
+export type EarsTriedV1 = {
+  ears: AssistantEarsV1;
+  many: number;
+  free: number;
+  opened: number;
+  written: number;
 };
 /** `at` is ISO. */
 export type AskedLineV1 = Omit<AskedV1, 'did'> & { id: string; at: string };
