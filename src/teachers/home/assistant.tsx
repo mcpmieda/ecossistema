@@ -37,7 +37,7 @@ import { readAction } from './actions';
 import type { Known } from './answers';
 import { askedOf, LONGEST, numbersFor, withNames } from './asked';
 import { browserDictation } from './dictation';
-import { aimAt, hear, type Aim, type Hearing } from './hearing';
+import { aimAt, hear, learn, type Aim, type Hearing } from './hearing';
 import { nameOf, together } from './measures';
 import type { SetMark } from './panels';
 import type { Mood } from './robot/moods';
@@ -550,8 +550,8 @@ export function useAssistant({
           ? undefined
           : pageFor({ ...NOTHING, open: { class: target.id, student: null, term: null } }, false),
         cards: [
-          ...choices.map((choice) => ({ label: choice, action: null })),
-          { label: 'Outra coisa', action: null, heard: text },
+          ...choices.map((choice) => ({ ...choice, action: null })),
+          { label: 'Outra coisa', action: null, says: text, isElse: true },
         ],
       });
     if (isDoubt) {
@@ -937,11 +937,11 @@ const saidRow = ({ answer, close, rest, ask }: Assistant): Row => {
           {cards.map((card) => (
             <Button
               key={card.label}
-              onPress={() =>
-                void (card.heard === undefined
-                  ? ask(card.label, { action: card.action ?? undefined })
-                  : ask(card.heard, { isSpoken: true, isElse: true }))
-              }
+              onPress={() => {
+                const { label, says = label, action, isElse, teaches } = card;
+                if (teaches) learn(teaches);
+                void ask(says, { action: action ?? undefined, isSpoken: isElse, isElse });
+              }}
             >
               {card.label}
             </Button>

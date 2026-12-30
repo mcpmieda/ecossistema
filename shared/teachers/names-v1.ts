@@ -2,6 +2,8 @@
  * The students of a class in what a teacher says, by name or by the number in the call. Each name becomes
  * the number before anybody else reads the request.
  */
+import { soundOfV1 } from './sounds-v1';
+
 type NamedV1 = { readonly number: number; readonly name: string };
 /** A student as each request has them, by the class and the number in the call: "8A:4". */
 export const REFS_V1 = /\b(\w+):(\d+)/gu;
@@ -15,21 +17,10 @@ export const plainV1 = (text: string) =>
     .toLowerCase();
 
 const LINKS = new Set(['da', 'das', 'de', 'do', 'dos', 'e']);
-/** As it is heard: "Thessalya" and "Tessália", "Jhenny" and "Jeni" are the same. */
-const soundOf = (word: string) =>
-  word
-    .replaceAll('ph', 'f')
-    .replace(/[cp]t/gu, 't')
-    .replaceAll('h', '')
-    .replaceAll('y', 'i')
-    .replaceAll('w', 'v')
-    .replace(/qu|k|q/gu, 'c')
-    .replaceAll('z', 's')
-    .replace(/g(?=[ei])/gu, 'j')
-    .replace(/n$/u, 'm')
-    .replace(/(.)\1+/gu, '$1');
-/** A shorter word is too often another one. */
-const HEARD_FROM = 4;
+/** As it is heard: "Jhenny" and "Jeni" are the same, and a W is either of its two sounds. */
+const soundOf = (word: string) => soundOfV1(word.replaceAll('w', 'v'));
+/** A shorter word is too often another one; the microphone writes "Ian" for whoever is a Yan. */
+const SOUNDS_FROM = { typed: 4, heard: 3 };
 /** Last names that are also words of a request: of a student only with their capital letter. */
 const ORDINARY = new Set(
   'branco claro dias feliz flor franco leal luz nova paz rosa vale'.split(' '),
@@ -39,8 +30,6 @@ const ORDINARY = new Set(
 type WordV1 = { word: string; sound: string };
 const wordV1 = (word: string): WordV1 => ({ word, sound: soundOf(word) });
 type SaidV1 = WordV1 & { isSmall: boolean; index: number; end: number };
-const isSameV1 = (said: WordV1) => (name: WordV1) =>
-  name.word === said.word || (said.word.length >= HEARD_FROM && name.sound === said.sound);
 /** The names of some people in what is said: whoever the one that begins at a word may be of, and the
  * last word of it. */
 function finderV1<Named extends NamedV1>(students: readonly Named[], heard: boolean) {
@@ -54,6 +43,9 @@ function finderV1<Named extends NamedV1>(students: readonly Named[], heard: bool
         .map(wordV1),
     }))
     .filter(({ names }) => names.length > 0);
+  const from = SOUNDS_FROM[heard ? 'heard' : 'typed'];
+  const isSameV1 = (said: WordV1) => (name: WordV1) =>
+    name.word === said.word || (said.word.length >= from && name.sound === said.sound);
   const isFirst = (said: WordV1) => people.some(({ names }) => isSameV1(said)(names[0]!));
   /** By the first name, by any other or by the sound of the first. */
   const calledBy = (said: SaidV1) => {

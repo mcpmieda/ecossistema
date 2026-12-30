@@ -382,7 +382,7 @@ describe('the robot’s field', () => {
     open('hoje');
     await speak('Quem não fez a prova no norma água?');
     expect(await screen.findByText('Você quis dizer?', {}, { timeout: 3000 })).toBeTruthy();
-    await touch('Quem não fez a prova no 9A?');
+    await touch('9A');
     expect(await screen.findByText(/no 9A/u, {}, { timeout: 3000 })).toBeTruthy();
     expect(asked).toHaveLength(0);
   });

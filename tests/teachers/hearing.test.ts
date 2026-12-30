@@ -2,7 +2,7 @@ import { invented, NOW } from './invented-school';
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { AssistantActionV1 } from '../../shared/teachers/assistant-v1';
 import type { Known } from '../../src/teachers/home/answers';
-import { hear } from '../../src/teachers/home/hearing';
+import { hear, learn } from '../../src/teachers/home/hearing';
 import { apart, soundsOf } from '../../src/teachers/home/sounds';
 import { classTerm, openSchool, SCHOOL } from '../../src/teachers/school';
 
@@ -53,7 +53,8 @@ const made = (heard: string | string[], last: AssistantActionV1 | null = null) =
     marks: marks?.map(({ number, value }) => `${number}=${value}`),
     isRead: isRead && is !== 'doubt',
     is,
-    choices,
+    choices: choices.map(({ label }) => label),
+    says: choices.map(({ says }) => says),
   };
 };
 
@@ -86,11 +87,12 @@ describe('what a request sounds like', () => {
   it('asks which one when only the year was heard, or when two are as near', () => {
     const year = made('Abre o nono ano.');
     expect(year).toMatchObject({ is: 'doubt', opens: null });
-    expect(year.choices).toEqual(['Abre o 9A.', 'Abre o 9B.', 'Abre o 9C.']);
-    expect(made('Abre o Setúbal.').choices.slice(0, 2)).toEqual(['Abre o 7B.', 'Abre o 6B.']);
+    expect(year.choices).toEqual(['9A', '9B', '9C']);
+    expect(year.says).toEqual(['Abre o 9A.', 'Abre o 9B.', 'Abre o 9C.']);
+    expect(made('Abre o Setúbal.').choices.slice(0, 2)).toEqual(['7B', '6B']);
     const { is, choices } = made('Quem precisa de ajuda no sexto verde?');
     expect(is).toBe('doubt');
-    expect(choices).toContain('Quem precisa de ajuda no 6B?');
+    expect(choices).toContain('6B');
   });
   it('is the question it sounds like', () => {
     const below = { do: 'students', classes: ['7C'], of: 'missing' };
@@ -103,7 +105,8 @@ describe('what a request sounds like', () => {
     expect(made('Tessaria tirou 6.').marks).toEqual(['9=6']);
     expect(made('Dini tirou 4 e meio.')).toMatchObject({
       is: 'doubt',
-      choices: ['Jhenny tirou 4 e meio.'],
+      choices: ['Jhenny'],
+      says: ['Jhenny tirou 4 e meio.'],
     });
   });
 });
@@ -133,7 +136,7 @@ describe('what is heard right', () => {
   it('is never of a class of somebody else without asking', () => {
     const { is, choices } = made('abre o 9D');
     expect(is).toBe('doubt');
-    expect(choices).toContain('Abre o 9B');
+    expect(choices).toContain('9B');
   });
   it('is not changed when it was typed, nor when the teacher said it was something else', () => {
     const typed = hear(['abre o cesto a'], 'typed', known, null);
@@ -142,5 +145,48 @@ describe('what is heard right', () => {
     expect(other).toMatchObject({ is: 'sure', choices: [], alone: { isRead: false } });
     // Who reads it next knows what it sounds like.
     expect(other.near).toContain('9C');
+  });
+});
+
+describe('a name as the microphone writes it', () => {
+  /** Of the 9A, in sight, and of the 6A. */
+  const HERE = ['Walisson Prado', 'Mikael Lima', 'Ruan Reis', 'Tales Moura', 'Thalles Prado'];
+  const THERE = ['Alisson Reis', 'Juan Moura', 'Michel Lima'];
+  const seen = (heard: string) => {
+    const [there, here] = [SCHOOL.classes[0]!, SCHOOL.classes.find(({ label }) => label === '9A')!];
+    const peopleOf = (names: string[]) =>
+      names.map((name, at) => ({ ...there.students[at]!, id: name, number: at + 1, name }));
+    const others = Object.fromEntries(SCHOOL.classes.map(({ id }) => [id, []]));
+    const grades = { ...others, [there.id]: peopleOf(THERE), [here.id]: peopleOf(HERE) };
+    const { is, choices, alone } = hear([heard], 'spoken', { ...known, group: here, grades }, null);
+    const { did, reading } = alone;
+    const marks = typeof reading === 'object' ? reading?.marks : undefined;
+    const doubts = typeof reading === 'object' ? reading?.doubts : undefined;
+    return { is, choices, who: did?.do === 'student' ? did.who : (marks ?? []), doubts };
+  };
+  it('is first of who is in the class in sight, and then of another one', () => {
+    const { is, choices } = seen('Como está o Alisson?');
+    expect(is).toBe('doubt');
+    expect(choices.map(({ label }) => label)).toEqual(['Walisson', 'Alisson de outra turma']);
+    expect(choices.map(({ says }) => says)).toEqual([
+      'Como está o Walisson?',
+      'Como está o Alisson?',
+    ]);
+    // The same with a grade: nothing goes in before the teacher says whose it is.
+    expect(seen('Alisson tirou 8').choices[0]).toMatchObject({ says: 'Walisson tirou 8' });
+  });
+  it('is at once who the teacher said it was the last time, in that class', () => {
+    learn(seen('Como está o Alisson?').choices[0]!.teaches!);
+    expect(seen('Como está o Alisson?')).toMatchObject({ is: 'sure', who: ['{9A:1}'] });
+    expect(seen('Alisson tirou 8')).toMatchObject({ is: 'sure', who: [{ number: 1, value: 8 }] });
+    localStorage.clear();
+    expect(seen('Como está o Alisson?').is).toBe('doubt');
+  });
+  it('is whoever sounds the same, however it is written', () => {
+    expect(seen('Como está o Juan?')).toMatchObject({ is: 'sure', who: ['{9A:3}'] });
+    expect(seen('Rua antiro 8').who).toEqual([{ number: 3, value: 8 }]);
+    // Of two who sound the same, the teacher always says which.
+    expect(seen('Como está o Tales?').who).toEqual(['{9A:4}|{9A:5}']);
+    expect(seen('Tales tirou 8').doubts).toEqual([{ numbers: [4, 5], value: 8 }]);
   });
 });

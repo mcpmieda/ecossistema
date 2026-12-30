@@ -14,9 +14,16 @@ import { RESOURCES } from './bookings';
 import type { Lens } from './standing';
 
 export type Page = 'hoje' | 'sala' | 'mapa' | 'notas' | 'semana' | 'escola';
-/** Another way to go on, to be touched: something else to do or, without it, a request to make. What was
- * `heard` goes to who reads better: it was none of the others. */
-export type Card = { label: string; action: AssistantActionV1 | null; heard?: string };
+/** Another way to go on, to be touched: something else to do or, without it, a request to make, which is
+ * the label or what it `says`. With `isElse` it goes to who reads better: it was none of the others. */
+export type Card = {
+  label: string;
+  action: AssistantActionV1 | null;
+  says?: string;
+  isElse?: boolean;
+  /** Whom the teacher means when it is heard so, once they touch it. */
+  teaches?: readonly [heard: string, name: string];
+};
 /** What was understood of a request, before the page checks it against the class. */
 export type Reading = {
   /** The class it is about, when it is not the one the request was made to, and the assessment. */
@@ -242,20 +249,10 @@ const MISSED = new Set(['nf', 'faltou', 'faltaram']);
 /** Whoever was not named. */
 const REST = new Set(['resto', 'outros', 'demais', 'todos']);
 const BEFORE_WHO = new Set(['o', 'a', 'os', 'as', 'aluno', 'aluna', 'numero', 'n', 'º', '°']);
-/** "Tiro" and "tira" are how the microphone hears it. */
-const GETS = new Set([
-  'tirou',
-  'tiro',
-  'tira',
-  'atirou',
-  'fez',
-  'com',
-  'foi',
-  'teve',
-  'levou',
-  '=',
-  ':',
-]);
+/** "Tiro", "gira" and "gerou" are how the microphone hears it. */
+const GETS = new Set(
+  'tirou tiro tira atirou giro gira gerou fez com foi teve levou = :'.split(' '),
+);
 /** Whether a word comes between who and the grade. */
 export const isGetting = (word: string) => GETS.has(plainV1(word));
 /** Of several: after one number, the others would be who else got the grade. */
@@ -449,7 +446,8 @@ export function understand(
     .replace(/(\d),(?=\d)/gu, '$1.')
     .replace(/\btodo mundo\b/giu, 'todos')
     .replaceAll('\n', ';');
-  const words = plainV1(request);
+  // Out loud nobody says where a question ends: the microphone guesses it.
+  const words = plainV1(heard ? request.replace(/[?!]/gu, ' ') : request);
   const booking = wished(words);
   if (booking) {
     const isMore = /[#\d]/u.test(words.replace(/(projetor|data ?show)\s*\d/u, ''));

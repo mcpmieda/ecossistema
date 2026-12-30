@@ -3809,3 +3809,6 @@ termos. Cria algo bem robusto e inteligente e barato".
 - "Outra coisa" manda o pedido para a IA, com os palpites.
 - Medido em 288 gravações: antes, 84 resolvidas sem IA; agora, 230 na hora e 33 com um toque, e nenhuma entendida errado. As regras
   foram ajustadas nestas mesmas gravações; o número com fala de verdade vem do uso.
+- **Nome de aluno** (responsável, no mesmo dia, com um aluno cujo nome o microfone trocava pelo de alunos de outras turmas): quem é da
+  turma aberta vem primeiro. Na dúvida, o robô pergunta com ele na frente, e o que o professor toca vale da próxima vez, no aparelho
+  dele. Dois nomes que se falam igual na mesma turma são sempre perguntados.
