@@ -25,7 +25,7 @@ import {
   setAccountsStoreForTestsV1,
   type AccountChangeRecordV1,
 } from '../server/platform/accounts/accounts-store-v1';
-import { provisionalPasswordV1 } from '../server/platform/accounts/provisional-password-v1';
+import { easyPasswordV1 } from '../server/platform/accounts/easy-password-v1';
 import type { GroupRulesPortV1 } from '../server/platform/groups/group-rules-graph-v1';
 import { setGroupRulesForTestsV1 } from '../server/platform/groups/group-rules-v1';
 import {
@@ -713,12 +713,18 @@ describe('#1744 Contas: a new account and its password', () => {
     expect(graph.users.get(NEW)!.passwordProfile).toMatchObject({ password: found.body.password });
   });
 
-  it('makes passwords Entra takes, easy to say and to type: a word and four digits, by chance', () => {
-    const passwords = Array.from({ length: 300 }, provisionalPasswordV1);
-    // Entra asks for eight characters, of three kinds.
-    for (const password of passwords) expect(password).toMatch(/^[A-Z][a-z]{4,8}\d{4}$/u);
-    expect(new Set(passwords).size).toBeGreaterThan(290);
-    expect(new Set(passwords.map((password) => password.slice(0, -4))).size).toBeGreaterThan(60);
+  it('makes passwords Entra takes, easy to say and to type, with more digits when it stays', () => {
+    for (const [mustChange, digits] of [[true, 4] as const, [false, 6] as const]) {
+      const passwords = Array.from({ length: 300 }, () => easyPasswordV1(mustChange));
+      // Entra asks for eight characters, of three kinds.
+      for (const password of passwords) {
+        expect(password.slice(0, -digits)).toMatch(/^[A-Z][a-z]{4,8}$/u);
+        expect(password.slice(-digits)).toMatch(/^\d+$/u);
+      }
+      expect(new Set(passwords).size).toBeGreaterThan(290);
+      const words = new Set(passwords.map((password) => password.slice(0, -digits)));
+      expect(words.size).toBeGreaterThan(60);
+    }
   });
 });
 
@@ -842,6 +848,23 @@ describe('#1744 Contas: an account enters its groups as it is made', () => {
     graph.users.delete(NEW);
     expect((await accounts({ ...NEW_ACCOUNT, groups: [id(30)] })).status).toBe(400);
     expect(graph.users.has(NEW)).toBe(false);
+  });
+
+  it('nobody is made in no group at all, nor left in none by a new job title', async () => {
+    const none = { state: 'group-required' };
+    const porter = { ...NEW_ACCOUNT, jobTitle: 'zelador' };
+    expect(await accounts(porter)).toMatchObject({ status: 400, body: none });
+    expect(graph.changes()).toEqual([]);
+    expect((await accounts({ ...porter, groups: [LIBRARY] })).status).toBe(200);
+    expect(groupsOf(NEW)).toEqual([LIBRARY]);
+
+    const away = edit({ jobTitle: 'zelador', leaveGroups: [TEACHERS] });
+    expect(await accounts(away)).toMatchObject({ status: 409, body: none });
+    expect(graph.users.get(TEACHER)!.jobTitle).toBe('professor');
+    // With another one to stay in, it may leave the one of the old title.
+    graph.members.get(LIBRARY)!.add(TEACHER);
+    expect((await accounts(away)).status).toBe(200);
+    expect(groupsOf(TEACHER)).toEqual([LIBRARY]);
   });
 
   it('insists while the groups do not know the account yet, and tells the one it did not enter', async () => {
@@ -1080,6 +1103,38 @@ describe('#1744 the lock: a second person of the Secretaria', () => {
       expect(kept).not.toContain(password);
     // The same title again is no news.
     expect((await accounts(edit({ jobTitle: 'diretor' }))).status).toBe(200);
+  });
+
+  it('the person may go on with the password given, except somebody of the Secretaria', async () => {
+    const forced = () =>
+      graph
+        .changes()
+        .map(({ body }) => (body as { passwordProfile?: object }).passwordProfile)
+        .filter((profile) => profile !== undefined);
+    const keeps = { mustChange: false };
+    const reset = (accountId: string) => ({ operation: 'reset-password', accountId, ...keeps });
+    for (const body of [{ ...NEW_ACCOUNT, ...keeps }, reset(TEACHER)])
+      expect((await accounts(body)).body).toMatchObject({
+        ...keeps,
+        password: expect.stringMatching(/[a-z]\d{6}$/u) as string,
+      });
+    expect(forced()).toMatchObject(Array(2).fill({ forceChangePasswordNextSignIn: false }));
+
+    // Whoever approves sees the password: it opens only the first sign-in.
+    const rows = memoryLockRequestsV1();
+    graph.users.delete(NEW);
+    expect(await accounts({ ...NEW_ACCOUNT, ...director, ...keeps })).toMatchObject(asked);
+    signInAs(OTHER, 'Olga Secretaria');
+    const made = await lock('approve', rows[0]!.id);
+    signInAs(ACTOR, 'Ana Secretaria');
+    expect(await accounts(reset(NEW))).toMatchObject(asked);
+    signInAs(OTHER, 'Olga Secretaria');
+    for (const { body } of [made, await lock('approve', rows[1]!.id)])
+      expect(body.answer).toMatchObject({
+        mustChange: true,
+        password: expect.stringMatching(/[a-z]\d{4}$/u) as string,
+      });
+    expect(forced().slice(2)).toMatchObject(Array(2).fill({ forceChangePasswordNextSignIn: true }));
   });
 
   it('a title written to look different here is still one of the Secretaria', async () => {

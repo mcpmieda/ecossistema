@@ -27,8 +27,9 @@ Configurações › Contas: a Secretaria cria, edita, desativa, exclui e restaur
 - **A chave só apaga jeitos de entrar.** Ela tira telefone, aplicativo e chave de acesso de uma conta, e não cadastra nenhum: quem a roubasse não poria o próprio celular na conta de ninguém.
 - **Só a Secretaria**, conferido no Entra a cada mudança: a pessoa está no grupo, com a conta ativa e sem sessão encerrada desde que entrou.
 - **Conta com qualquer papel de administrador** só aparece, sem botão de mudança. Ninguém mexe na própria conta. A Secretaria nunca fica sem alguém ativo.
-- **Os grupos vêm com a conta.** Ao criar, a pessoa entra na hora no grupo do cargo e nos que forem marcados na tela. Ao mudar o cargo, entra no do novo, e a tela já vem marcada para tirá-la dos do antigo, porque a automação só adiciona.
-- **A senha provisória** é fácil de ditar e de digitar no celular: uma palavra e quatro números, como "Janela4827". Aparece uma vez, a pessoa troca ao entrar, e ela não fica em lugar nenhum. É mais simples que uma senha de verdade porque só abre o primeiro acesso, e a Microsoft [bloqueia a conta](https://learn.microsoft.com/entra/identity/authentication/howto-password-smart-lockout) depois de dez erros.
+- **Os grupos vêm com a conta.** Ao criar, a pessoa entra na hora no grupo do cargo e nos que forem marcados na tela. Ao mudar o cargo, entra no do novo, e a tela já vem marcada para tirá-la dos do antigo, porque a automação só adiciona. **Pelo menos um grupo é obrigatório:** com um cargo sem regra, é preciso marcar um, e mudar de cargo não deixa ninguém sem nenhum.
+- **A senha** é fácil de ditar e de digitar no celular: uma palavra e seis números, como "Janela482715". Aparece uma vez e não fica em lugar nenhum. A pessoa segue com ela, porque "A pessoa não precisa criar outra senha" já vem marcada. Desmarcada, a senha só abre o primeiro acesso e tem quatro números. A Microsoft [bloqueia a conta](https://learn.microsoft.com/entra/identity/authentication/howto-password-smart-lockout) depois de dez erros, e o MFA continua obrigatório.
+- **Quem é da Secretaria sempre cria a própria senha** no primeiro acesso, sem opção: quem aprova o pedido vê a que foi gerada, e seguir com ela juntaria duas pessoas numa só.
 - **Histórico** de quem fez o quê, em qual conta e como terminou, por cinco meses. Num pedido, aparecem os dois nomes.
 
 ## O fim do SMS, e como entrar
@@ -113,7 +114,7 @@ Depois rode o deploy oficial: segredo novo só vale na publicação seguinte.
 
 ## Testar com uma conta de teste
 
-1. Nova conta: "Teste do Centro", cargo "professor", e marque mais um grupo. Confira que ela já está nos dois. Anote a senha e entre com ela numa janela anônima: tem de pedir uma senha nova.
+1. Nova conta: "Teste do Centro", cargo "professor", e marque mais um grupo. Confira que ela já está nos dois. Anote a senha e entre com ela numa janela anônima: tem de entrar sem pedir outra, e pedir o MFA. Troque a senha com a opção desmarcada: aí tem de pedir uma nova.
 2. Edite nome, cargo e setor. Troque o cargo e tire do grupo.
 3. Troque a senha; encerre as sessões; desative e reative. Trocar a senha pede a senha toda vez; o resto, uma vez a cada 10 minutos.
 4. Abra **QR para o celular** › **Cadastrar o MFA**, leia com o celular e cadastre a chave de acesso. Use **Refazer o MFA** e confirme que ela saiu, que o próximo login pede o cadastro de novo e que ele termina, **antes** de usar com alguém de verdade.

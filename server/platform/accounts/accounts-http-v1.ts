@@ -75,6 +75,7 @@ const requestSchemaV1 = z.discriminatedUnion('operation', [
     ...person,
     email: z.string().trim().toLowerCase().regex(NEW_ACCOUNT_EMAIL_PATTERN_V1),
     groups: z.array(id).max(20).default([]),
+    mustChange: z.boolean().default(true),
   }),
   onAccount.extend({
     operation: z.literal('edit'),
@@ -85,7 +86,10 @@ const requestSchemaV1 = z.discriminatedUnion('operation', [
     leaveGroups: z.array(id).max(10),
   }),
   onAccount.extend({ operation: z.literal('set-enabled'), enabled: z.boolean() }),
-  onAccount.extend({ operation: z.literal('reset-password') }),
+  onAccount.extend({
+    operation: z.literal('reset-password'),
+    mustChange: z.boolean().default(true),
+  }),
   onAccount.extend({ operation: z.literal('end-sessions') }),
   onAccount.extend({ operation: z.literal('reset-mfa') }),
   onAccount.extend({ operation: z.literal('delete'), confirmName: z.string().max(256) }),
@@ -184,7 +188,7 @@ async function runV1(context: AccountsContextV1, input: InputV1): Promise<Accoun
     case 'set-enabled':
       return setAccountEnabledV1(context, input);
     case 'reset-password':
-      return resetPasswordV1(context, input.accountId);
+      return resetPasswordV1(context, input);
     case 'end-sessions':
       return endSessionsV1(context, input.accountId);
     case 'reset-mfa':

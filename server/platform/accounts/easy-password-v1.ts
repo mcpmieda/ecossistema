@@ -16,11 +16,12 @@ Torre Trilha Tronco Varanda Vassoura Vento Viagem Vidro Violino Volante
   .split(/\s+/u);
 
 /**
- * A provisional password that is easy to say and to type on a phone: a word and four digits, as
- * "Janela4827". There are over a million, Entra locks the account after ten wrong tries, and it opens
- * only the first sign-in, where the person makes their own.
+ * A password that is easy to say and to type on a phone: a word and some digits, as "Janela4827". Four
+ * digits when it opens only the first sign-in, where the person makes their own: there are over a
+ * million, and Entra locks the account after ten wrong tries. Six when the person goes on with it.
  */
-export function provisionalPasswordV1(): string {
-  const [word, digits] = crypto.getRandomValues(new Uint32Array(2));
-  return WORDS_V1[word! % WORDS_V1.length]! + String(digits! % 10_000).padStart(4, '0');
+export function easyPasswordV1(mustChange: boolean): string {
+  const [word, number] = crypto.getRandomValues(new Uint32Array(2));
+  const digits = mustChange ? 4 : 6;
+  return WORDS_V1[word! % WORDS_V1.length]! + String(number! % 10 ** digits).padStart(digits, '0');
 }

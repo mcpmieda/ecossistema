@@ -3848,3 +3848,20 @@ talvez se o centro de administração consegue já colocar a pessoa dentro do gr
   acesso, em que a pessoa cria a própria.
 - **O Power Automate continua ligado.** Só ele vê um cargo mudado fora do Centro, e ele cobre uma falha da Microsoft. Os dois não disputam:
   quem já está no grupo não é mexido.
+
+## BN-DEC-168 - A pessoa segue com a senha que recebeu, e toda conta tem grupo
+
+**Data:** 30/12/2026. **Origem:** responsável (#1744): "eu quero que a gente marque a opção, na verdade que já venha marcada da gente
+criar uma senha sem precisar a pessoa de criar uma nova. Assim como tenha essa mesma opção lá no Admin 360 da Microsoft"; "coloca que vai
+ser obrigatório entrar em um grupo [...] para poder ninguém ficar sem grupo".
+
+- **Nova conta e Trocar senha** têm a opção "A pessoa não precisa criar outra senha", já marcada. Desmarcada, a Microsoft pede uma nova no
+  primeiro acesso, como antes.
+- **A senha que fica tem seis números** ("Janela482715"); a que só abre o primeiro acesso, quatro. As palavras e o formato são públicos no
+  código, e uma senha que dura precisa ser mais difícil de adivinhar.
+- **Quem é da Secretaria sempre cria a própria**, sem opção: quem aprova o pedido vê a senha gerada, e seguir com ela desfaria a regra das
+  duas pessoas da BN-DEC-164.
+- **O MFA continua obrigatório** no primeiro acesso de todos.
+- **Pelo menos um grupo é obrigatório** na conta nova, do cargo ou marcado, e mudar de cargo não deixa ninguém sem nenhum. Os grupos da
+  tela são os seis que existem no Entra; só BIBLIOTECA não tem cargo com regra no Power Automate, porque é marcada à mão.
+- **Substitui**, da BN-DEC-166, a senha provisória como única forma.
