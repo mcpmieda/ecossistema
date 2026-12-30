@@ -8,6 +8,7 @@ import type {
   AssistantRequestV1,
 } from '../../../../shared/teachers/assistant-v1';
 import { maskerV1, plainV1, REFS_V1 } from '../../../../shared/teachers/names-v1';
+import { inDigitsV1 } from '../../../../shared/teachers/numbers-v1';
 import type {
   GradebookPostgresTransactionalPortV1,
   GradebookPostgresTransactionV1,
@@ -276,28 +277,6 @@ async function readRequestV1(
 /** The students of a piece of text, in no order. */
 const refsIn = (words: string) =>
   [...words.matchAll(REFS_V1)].map(([ref]) => ref).sort((a, b) => a.localeCompare(b));
-const UNITS =
-  `zero um dois tres quatro cinco seis sete oito nove dez onze doze treze quatorze quinze
-  dezesseis dezessete dezoito dezenove`.split(/\s+/u);
-const TENS = ['vinte', 'trinta', 'quarenta'];
-/** With each number in digits, as the browser also writes them in words: "o vinte e três". "Um" is one only
- * as somebody's number. */
-const inDigits = (words: string) =>
-  plainV1(words)
-    .replace(/\bcatorze\b/gu, 'quatorze')
-    .replace(
-      new RegExp(
-        String.raw`\b(${TENS.join('|')})(?: e (${UNITS.slice(1, 10).join('|')}))?\b`,
-        'gu',
-      ),
-      (_, ten: string, unit?: string) =>
-        String((TENS.indexOf(ten) + 2) * 10 + (unit ? UNITS.indexOf(unit) : 0)),
-    )
-    .replace(/(?<=\b(?:[oa]|numero) )um\b/gu, '1')
-    .replace(/\b[a-z]+\b/gu, (word) => {
-      const value = word === 'um' ? -1 : UNITS.indexOf(word);
-      return value < 0 ? word : String(value);
-    });
 /** "8A", "8º a" or, with nothing but a space between them, only with its capital: "o 4 e o 5" are two
  * students. */
 const CLASS_SAID = [/\b(\d)(?:[ºª°]\s?(?:ano\s)?)?([a-h])\b/iu, /\b(\d)\s(?:ano\s)?([A-H])\b/u];
@@ -323,7 +302,7 @@ function heardIn(said: string) {
     names,
     code: year ? `${year}${letter!.toUpperCase()}` : undefined,
     // The one of "8A" is a class.
-    digits: inDigits(whole ? plain.replaceAll(whole, ' ') : plain),
+    digits: inDigitsV1(plainV1(whole ? plain.replaceAll(whole, ' ') : plain)),
   };
 }
 const REST =

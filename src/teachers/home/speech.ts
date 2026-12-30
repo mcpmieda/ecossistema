@@ -1,4 +1,5 @@
 import { plainV1 } from '../../../shared/teachers/names-v1';
+import { inDigitsV1 } from '../../../shared/teachers/numbers-v1';
 
 /*
  * Out loud nothing is said at once: there is the sound of who is still thinking, a word twice, the same
