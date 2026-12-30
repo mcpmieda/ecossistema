@@ -2,7 +2,7 @@
 
 Configurações › Contas: a Secretaria cria, edita, desativa, exclui e restaura as contas do Microsoft 365, troca a senha, encerra sessões, refaz o MFA, vê quem só tem SMS e mostra o QR para o celular. Pedido e decisões na #1744 e na BN-DEC-164. Código: `server/platform/accounts/`, `shared/platform-accounts-v1.ts` e `src/platform/account*.tsx`. A trava, que vale também para Grupos e Acessos, está em `server/platform/lock/`.
 
-**Estado:** Contas está pronto e **desligado**. Enquanto o app "Contas" não existir no Entra, a tela mostra a lista só para consulta, com o QR de cada pessoa. A trava já vale em Grupos, Regras por cargo e Acessos, e depende do passo 1.
+**Estado:** ligado desde 30/12/2026, com a trava valendo em Contas, Grupos, Regras por cargo e Acessos. Sem as chaves do passo 6, a tela volta a ser só de consulta.
 
 ## A trava
 
@@ -27,8 +27,8 @@ Configurações › Contas: a Secretaria cria, edita, desativa, exclui e restaur
 - **A chave só apaga jeitos de entrar.** Ela tira telefone, aplicativo e chave de acesso de uma conta, e não cadastra nenhum: quem a roubasse não poria o próprio celular na conta de ninguém.
 - **Só a Secretaria**, conferido no Entra a cada mudança: a pessoa está no grupo, com a conta ativa e sem sessão encerrada desde que entrou.
 - **Conta com qualquer papel de administrador** só aparece, sem botão de mudança. Ninguém mexe na própria conta. A Secretaria nunca fica sem alguém ativo.
-- **Ao mudar o cargo**, a tela já vem marcada para tirar a pessoa dos grupos do cargo antigo, porque a automação só adiciona.
-- **A senha provisória** aparece uma vez, a pessoa troca ao entrar, e ela não fica em lugar nenhum.
+- **Os grupos vêm com a conta.** Ao criar, a pessoa entra na hora no grupo do cargo e nos que forem marcados na tela. Ao mudar o cargo, entra no do novo, e a tela já vem marcada para tirá-la dos do antigo, porque a automação só adiciona.
+- **A senha provisória** é fácil de ditar e de digitar no celular: uma palavra e quatro números, como "Janela4827". Aparece uma vez, a pessoa troca ao entrar, e ela não fica em lugar nenhum. É mais simples que uma senha de verdade porque só abre o primeiro acesso, e a Microsoft [bloqueia a conta](https://learn.microsoft.com/entra/identity/authentication/howto-password-smart-lockout) depois de dez erros.
 - **Histórico** de quem fez o quê, em qual conta e como terminou, por cinco meses. Num pedido, aparecem os dois nomes.
 
 ## O fim do SMS, e como entrar
@@ -94,25 +94,27 @@ done
 
 No registro do app › Certificados e segredos › Certificados › Carregar: envie `contas-A.cer` e `contas-B.cer`, cada um com a **descrição que o comando mostrou**. Nunca crie "segredo do cliente".
 
-**6. Guardar na Cloudflare.** Na mesma pasta, com o `wrangler` conectado à conta da escola:
+**6. Guardar na Cloudflare.** Na mesma pasta. O login pede só o necessário, e o último comando o encerra: um acesso à Cloudflare guardado no computador valeria mais que a trava.
 
 ```bash
+npx wrangler login --scopes account:read user:read pages:write
 npx wrangler pages secret put CONTAS_CLIENT_ID --project-name ecossistema-escola      # cole o ID do aplicativo
 npx wrangler pages secret put CONTAS_CREDENTIAL_A --project-name ecossistema-escola < credencial-A.json
 npx wrangler pages secret put CONTAS_CREDENTIAL_B --project-name ecossistema-escola < credencial-B.json
 rm -f A.key B.key credencial-A.json credencial-B.json
+npx wrangler logout
 ```
 
 Depois rode o deploy oficial: segredo novo só vale na publicação seguinte.
 
-**7. Avisar a auditoria.** No GitHub › Settings › Secrets and variables › Actions › Variables, crie `CONTAS_APPLICATION_OBJECT_ID` com o **ID do objeto**. Sem ela, a auditoria diária acusa que o app existe e não está sendo conferido. Com ela, exige exatamente as nove permissões, um papel só, nenhum segredo e certificado em dia.
+**7. Avisar a auditoria.** No GitHub › Settings › Secrets and variables › Actions › Variables, crie `CONTAS_APPLICATION_OBJECT_ID` com o **ID do objeto**. Sem ela, a auditoria diária acusa que o app existe e não está sendo conferido. Com ela, exige exatamente as nove permissões, o papel do passo 4 e nenhum outro, nenhum segredo e certificado em dia.
 
 **8. Deixar a manutenção girar os certificados** (valem 180 dias). Torne a identidade Maintenance dona do app: `az ad app owner add --id <ID do aplicativo> --owner-object-id <ID do objeto do aplicativo empresarial Maintenance>`. Daí em diante, a rotação é a mesma dos outros dois, com o alvo `contas`.
 
 ## Testar com uma conta de teste
 
-1. Nova conta: "Teste do Centro", cargo sem regra de grupo. Anote a senha e entre com ela numa janela anônima: tem de pedir uma senha nova.
-2. Edite nome, cargo e setor. Ponha o cargo "professor", espere 5 minutos e confira o grupo. Troque o cargo e tire do grupo.
+1. Nova conta: "Teste do Centro", cargo "professor", e marque mais um grupo. Confira que ela já está nos dois. Anote a senha e entre com ela numa janela anônima: tem de pedir uma senha nova.
+2. Edite nome, cargo e setor. Troque o cargo e tire do grupo.
 3. Troque a senha; encerre as sessões; desative e reative. Trocar a senha pede a senha toda vez; o resto, uma vez a cada 10 minutos.
 4. Abra **QR para o celular** › **Cadastrar o MFA**, leia com o celular e cadastre a chave de acesso. Use **Refazer o MFA** e confirme que ela saiu, que o próximo login pede o cadastro de novo e que ele termina, **antes** de usar com alguém de verdade.
 5. Peça para pôr a conta de teste na Secretaria. Outra pessoa recusa. Peça de novo e desista.
@@ -145,12 +147,11 @@ Conferido na documentação pública em 29 e 30/12/2026.
 | O login por [QR com PIN](https://learn.microsoft.com/entra/identity/authentication/concept-authentication-qr-code) exige licença paga, só funciona em celular e tablet e vale como um fator só | O QR do Centro só abre o login com o e-mail |
 | Ligar e desligar o MFA por pessoa só existe na versão de testes e exige a permissão que muda os métodos do tenant inteiro ([authentication-update](https://learn.microsoft.com/graph/api/authentication-update?view=graph-rest-beta)) | Fica de fora: com a chave roubada, abriria qualquer conta. E não teria efeito, porque os Padrões de segurança exigem MFA de todos |
 | Um app não exclui nem restaura conta com papel privilegiado ([user-delete](https://learn.microsoft.com/graph/api/user-delete?view=graph-rest-1.0)) | O Centro nem tenta: qualquer papel bloqueia |
-| A auditoria vê que o app tem um papel, mas não qual | Confira o passo 4 à mão |
 
 ## Limites conhecidos
 
 - **Quem já está com o Centro aberto** continua até completar 8 horas do login, mesmo desativado, excluído ou com as sessões encerradas; depois disso cai em até 10 minutos. É a regra da sessão do Centro (`session-directory-v1.ts`). Mudar contas não espera: é conferido na hora.
-- A conta nova entra no grupo do cargo quando a automação passa, em até 5 minutos.
+- Um cargo mudado fora do Centro, no Entra ou no Microsoft 365, espera a automação, em até 5 minutos.
 - Sem A1 livre, a conta é criada sem licença, a tela avisa, e a licença é dada depois em Editar.
 - Com uma pessoa só na Secretaria, ninguém aprova. Numa urgência, um Administrador Global faz direto no Entra.
 - De uma conta excluída a Microsoft só diz o cargo, e não os grupos a que ela volta. Quem estava na Secretaria sem ter o cargo é restaurado por uma pessoa só, e o e-mail avisa.

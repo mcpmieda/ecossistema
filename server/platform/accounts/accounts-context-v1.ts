@@ -1,4 +1,4 @@
-import type { AccountsFailureStateV1 } from '../../../shared/platform-accounts-v1';
+import type { AccountGroupV1, AccountsFailureStateV1 } from '../../../shared/platform-accounts-v1';
 import type { GroupRuleV1 } from '../../../shared/platform-groups-v1';
 import type { Session } from '../../auth/session';
 import type { RuntimeEnv } from '../../env';
@@ -64,6 +64,23 @@ export async function titleRulesV1(env: RuntimeEnv): Promise<TitleRuleV1[]> {
       ? [{ ...rule, groupId: rule.groupId.toLowerCase() }]
       : [],
   );
+}
+
+/** The groups of the Centro: the ones that give a role, by the name the rules know, and the ones made
+ * here. */
+export async function accountGroupsV1(
+  { env, groups }: AccountsContextV1,
+  rules: readonly TitleRuleV1[],
+): Promise<AccountGroupV1[]> {
+  const managed = (await groups.store?.managedGroups()) ?? [];
+  return [
+    ...roleGroupsV1(env).map(([id, role]) => ({
+      id: id.toLowerCase(),
+      name: rules.find((rule) => sameIdV1(rule.groupId, id))?.groupName ?? role,
+      role,
+    })),
+    ...managed.map(({ id, name }) => ({ id: id.toLowerCase(), name, role: null })),
+  ];
 }
 
 /** Writes one line of history; a failure to write it is logged and does not undo the change. */

@@ -16,6 +16,7 @@ import {
   hasOnlySmsV1,
   SMS_ENDS_V1,
   type AccountChangeV1,
+  type AccountGroupV1,
   type AccountJobTitleV1,
   type AccountMethodKindV1,
   type AccountViewV1,
@@ -83,7 +84,12 @@ function inSituationV1(account: AccountViewV1, situation: SituationV1, mfa: MfaV
 const ALL_TITLES_V1 = 'todos';
 const NO_TITLE_V1 = 'sem-cargo';
 
-type DataV1 = { connected: boolean; accounts: AccountViewV1[]; jobTitles: AccountJobTitleV1[] };
+type DataV1 = {
+  connected: boolean;
+  accounts: AccountViewV1[];
+  jobTitles: AccountJobTitleV1[];
+  groups: AccountGroupV1[];
+};
 const sortedV1 = (accounts: readonly AccountViewV1[]) =>
   [...accounts].sort((left, right) => PT_BR_COLLATOR_V1.compare(left.name, right.name));
 
@@ -177,7 +183,7 @@ export function AccountsSettingV1() {
       if (ask === 'disable') await setEnabled(account, false);
       if (ask === 'reset-password') {
         const answer = await requestAccountsV1({ operation: ask, accountId });
-        setGiven({ account, password: answer.password, licenceRefused: false });
+        setGiven({ account, password: answer.password, undone: null });
         changed(null);
       }
       if (ask === 'end-sessions') {
@@ -219,12 +225,12 @@ export function AccountsSettingV1() {
   function saved(answer: AccountSavedV1) {
     form.close();
     put(answer.account);
+    const undone = undoneV1(answer);
     if (answer.operation === 'create') {
-      setGiven(answer);
+      setGiven({ account: answer.account, password: answer.password, undone });
       changed(null);
       return;
     }
-    const undone = undoneV1(answer);
     changed(undone ? { tone: 'warning', text: undone } : { tone: 'success', text: 'Conta salva.' });
   }
 
@@ -336,6 +342,7 @@ export function AccountsSettingV1() {
           account={form.shown.account}
           accounts={data.accounts}
           jobTitles={data.jobTitles}
+          groups={data.groups}
           isOpen={form.isOpen}
           askPassword={password.ask}
           onClose={form.close}

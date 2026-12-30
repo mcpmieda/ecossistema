@@ -2,6 +2,8 @@
 
 Flow do Power Automate (ambiente Default, recorrência de 5 min) que coloca cada pessoa no grupo de papel do Ecossistema pelo cargo (`jobTitle`) do Entra. As regras ficam na lista `AUTOMAÇÃO - REGRAS DE GRUPOS` do site ARQUIVODIGITAL e são editadas em Configurações › Grupos do Centro (#1513). O flow só adiciona; remover continua manual, pela tela de grupos.
 
+**O Centro e o flow não disputam.** Uma conta criada pelo Centro, ou com o cargo mudado por ele, entra no grupo na hora (BN-DEC-166); na rodada seguinte o flow a encontra lá e não faz nada. Ele continua sendo o único a ver um cargo mudado fora do Centro, e a rede de segurança de quando a Microsoft falha.
+
 Listas usadas: REGRAS (regras), `AUTOMAÇÃO - ESTADO DOS USUÁRIOS` (última situação de cada pessoa) e `AUTOMAÇÃO - LOG DE GRUPOS` (registro). O Centro lê as três; só escreve em REGRAS.
 
 ## Versão `V1-PRODUCAO-R3` (17/11/2026, entrega 6 da #1513)

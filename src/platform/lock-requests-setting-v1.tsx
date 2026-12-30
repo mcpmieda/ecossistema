@@ -64,10 +64,10 @@ export function LockRequestsSettingV1() {
       const done = (await requestLockV1({ operation: 'approve', requestId: request.id })).answer as
         AccountsResponseV1 | GroupsResponseV1;
       tellLockApprovedV1();
-      if (done.operation === 'create') setGiven(done);
-      if (done.operation === 'reset-password') setGiven({ ...done, licenceRefused: false });
       const undone = undoneV1(done);
-      return undone
+      const isGiven = done.operation === 'create' || done.operation === 'reset-password';
+      if (isGiven) setGiven({ account: done.account, password: done.password, undone });
+      return undone && !isGiven
         ? { tone: 'warning', text: `Pedido aprovado. ${undone}` }
         : { tone: 'success', text: 'Pedido aprovado.' };
     });
