@@ -170,7 +170,7 @@ type Answer = {
   goes?: Page;
   /** The answer is in the room itself, and stays while the teacher looks at it. */
   stays?: boolean;
-  /** All of the answer is the line: it waits for whoever asked to read it and close it. */
+  /** All of the answer is the line: it waits for whoever asked to read it and go on. */
   read?: boolean;
 };
 const REST: Answer = { kind: 'rest', line: '' };
@@ -808,7 +808,7 @@ export function useAssistant({
 type Assistant = ReturnType<typeof useAssistant>;
 
 /** Keeps in sight what the robot has on the page: the room while it reads or answers there, and in the
- * sheet the grade that cannot go in. What it told of a page goes with it. */
+ * sheet the grade that cannot go in. What it said goes when the teacher goes on to something else. */
 export function useInSight({ shown, answer, close }: Assistant, page: string, phone: boolean) {
   /** While the request is read or its answer is on the page. */
   const held = shown !== null || (answer.kind !== 'rest' && !answer.tip);
@@ -816,10 +816,30 @@ export function useInSight({ shown, answer, close }: Assistant, page: string, ph
     if (phone && page === 'sala' && held)
       document.querySelector('.tr-room')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }, [phone, page, held]);
+  const { kind, stays } = answer;
+  /** It has no time of its own to go. */
+  const remains = answer.read || kind === 'failed';
   useEffect(() => {
     if (page === answer.goes) return;
-    if (answer.tip || answer.read || (page !== 'sala' && answer.stays)) close();
+    if (answer.tip || remains || (page !== 'sala' && stays)) close();
   }, [page]);
+  useEffect(() => {
+    if (kind !== 'said' && kind !== 'failed') return;
+    /** Whoever comes back finds the page as it was. What is answered meanwhile was not seen yet. */
+    const left = () => document.hidden && close();
+    const touched = ({ target }: MouseEvent) => {
+      const at = target as Element;
+      if (at.closest('.ta')) return;
+      // In the room a student is touched to be looked at, and the floor to see everybody again.
+      if (stays ? at.closest('.tr-room') && !at.closest('button') : remains) close();
+    };
+    document.addEventListener('visibilitychange', left);
+    document.addEventListener('click', touched, true);
+    return () => {
+      document.removeEventListener('visibilitychange', left);
+      document.removeEventListener('click', touched, true);
+    };
+  }, [answer]);
   const wrong = shown?.wrong.size ?? 0;
   useEffect(() => {
     if (page === 'notas' && wrong && !answer.line)
@@ -1159,6 +1179,8 @@ export function AssistantBar({
   /** The suggestions only come when the field is touched: at rest they would be over the students. */
   const [open, setOpen] = useState(false);
   const typing = useRef(0);
+  /** The request that is still in the field after its answer. */
+  const unmet = useRef('');
   const field = useRef<HTMLTextAreaElement>(null);
   const reading = answer.kind === 'reading';
   useEffect(() => () => clearInterval(typing.current), []);
@@ -1189,9 +1211,14 @@ export function AssistantBar({
     }
     const example = examples.find((one) => plain(one.text) === plain(request.trim()));
     // What was not understood stays there, to be put right or sent again.
-    if (await assistant.ask(request, { action: example?.action, spoken })) setText('');
-    else setText(request);
+    const isDone = await assistant.ask(request, { action: example?.action, spoken });
+    unmet.current = isDone ? '' : request;
+    setText(unmet.current);
   };
+  /** It goes with its answer, unless it is already another. */
+  useEffect(() => {
+    if (answer.kind === 'rest') setText((now) => (now === unmet.current ? '' : now));
+  }, [answer]);
   const voice = useVoice(DICTATION, {
     write: setText,
     send: (said, spoken) => void send(said, spoken),

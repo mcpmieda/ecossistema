@@ -392,6 +392,67 @@ describe('the robot’s field', () => {
     fireEvent.click(screen.getByRole('radio', { name: /^9A/u }));
     expect(screen.queryByText(/^Maior soma/u)).toBeNull();
   });
+  describe('once the teacher goes on to something else', () => {
+    const box = () => screen.getByLabelText<HTMLTextAreaElement>('Peça ao portal');
+    const said = () => document.querySelector('.ta-answer p')?.textContent ?? '';
+    const lose = async () => {
+      await ask('qual a média?');
+      await vi.waitFor(() => expect(said()).toMatch(/^Não entendi/u), 3000);
+    };
+    const leave = (isAway: boolean) => {
+      const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(isAway);
+      act(() => void document.dispatchEvent(new Event('visibilitychange')));
+      hidden.mockRestore();
+    };
+
+    it('goes when the page is touched, and not when the robot is', async () => {
+      open('notas');
+      await lose();
+      fireEvent.click(document.querySelector('.ta-answer p')!);
+      fireEvent.click(box());
+      expect(said()).toMatch(/^Não entendi/u);
+      fireEvent.click(document.querySelector('.ts-sheet')!);
+      expect(said()).toBe('');
+      expect(box().value).toBe('');
+    });
+    it('goes when the page is left, but not what is typed next, nor the grades that wait', async () => {
+      open('notas');
+      await ask('na prova o 26 tirou 8');
+      await screen.findByRole('button', { name: 'Gravar' });
+      await lose();
+      fireEvent.change(box(), { target: { value: 'qual a média da prova?' } });
+      leave(true);
+      leave(false);
+      expect(said()).toMatch(/^1 nota do 6A/u);
+      expect(box().value).toBe('qual a média da prova?');
+    });
+    it('waits when it came with the page out of sight', async () => {
+      await endYear();
+      let arrive = (_: object) => {};
+      finals.mockImplementationOnce(() => new Promise((done) => (arrive = done)));
+      open('hoje');
+      await ask('quem passou?');
+      await vi.waitFor(() => expect(finals).toHaveBeenCalled(), 3000);
+      leave(true);
+      await act(async () => arrive(ENDED));
+      await vi.waitFor(() => expect(said()).toMatch(/^Aprovados na matéria/u), 3000);
+      leave(false);
+      expect(said()).toMatch(/^Aprovados na matéria/u);
+      leave(true);
+      expect(said()).toBe('');
+    });
+    it('stays in the room while the students are looked at, until the floor is touched', async () => {
+      open('sala');
+      await ask('quem tirou a maior nota?');
+      await vi.waitFor(() => expect(said()).toMatch(/^Maior soma/u), 3000);
+      const room = document.querySelector('.tr-room')!;
+      fireEvent.click(room.querySelector('[data-lit="true"] button')!);
+      expect(said()).toMatch(/^Maior soma/u);
+      fireEvent.click(room);
+      expect(said()).toBe('');
+      expect(room.querySelector('[data-lit]')).toBeNull();
+    });
+  });
   it('goes into a class when it is told to, from a page of every class, and asks nobody', async () => {
     asked.length = 0;
     open('semana');
