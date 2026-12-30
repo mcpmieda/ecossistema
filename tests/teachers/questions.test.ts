@@ -6,8 +6,9 @@ import { fluent } from '../../src/teachers/home/speech';
 import { classTerm, openSchool, SCHOOL } from '../../src/teachers/school';
 
 const shown = classTerm(SCHOOL.terms[0]!, SCHOOL.classes[0]!.parts);
-const asked = (said: string, last: AssistantActionV1 | null = null, named = '') =>
-  questionIn(said, { named, shown, last });
+type At = Parameters<typeof questionIn>[1];
+const asked = (said: string, last: AssistantActionV1 | null = null, named = '', more = {}) =>
+  questionIn(said, { named, shown, last, ...more } satisfies At);
 /** The question in a few words. */
 const brief = (said: string, last: AssistantActionV1 | null = null, named = '') => {
   const action = asked(said, last, named);
@@ -168,6 +169,37 @@ describe('what the page knows by heart', () => {
     expect(asked('e a recuperação?')).toBeNull();
     expect(asked('e o terceiro?', now)).toEqual(asked('quando começa o 3º trimestre?'));
   });
+  it('is of the class that is pointed at, in sight or just talked about', () => {
+    const here = 'quantos alunos eu tenho nessa turma?';
+    expect(brief(here)?.slice(1, 4)).toEqual(['', '', 'size']);
+    const [away, at8A] = [{ inSight: false }, asked('como está o', null, '8A')!];
+    expect(asked(here, null, '', away)).toBeNull();
+    expect(asked(here, at8A, '', away)).toMatchObject({ classes: ['8A'], of: 'size' });
+    expect(asked('quantos alunos tem?', at8A, '', away)).toMatchObject({ classes: ['8A'] });
+    expect(asked('onde falta nota nessa turma?')).toMatchObject({ classes: [], of: 'blank' });
+    // Only the subject was said of it: it is of every class.
+    const subject = { isOfSubject: true };
+    expect(asked('quantas turmas eu tenho?', null, '8A', subject)).toMatchObject({
+      classes: ['todas'],
+    });
+  });
+  it('is not what it sounds like after something else', () => {
+    const failed = asked('quem reprovou no', null, '6A')!;
+    expect(asked('e em todas as minhas turmas?', failed)).toEqual({
+      ...failed,
+      classes: ['todas'],
+    });
+    for (const said of ['em quais turmas?', 'mostra mais alunos', 'em que trimestre foi?'])
+      expect(asked(said, failed)).toBeNull();
+    const deadline = asked('quando fecha o trimestre?')!;
+    expect(asked('abre o 3º trimestre', deadline)).toBeNull();
+    const size = asked('quantos alunos tem no', null, '6A')!;
+    expect(asked('e como ficou o', size, '8A')).toBeNull();
+    expect(asked('e no 1º trimestre?', size)).toBeNull();
+    const ana = asked('como está a {6A:4}?')!;
+    for (const said of ['quanto falta no 1º trimestre?', 'já fechou a nota?', 'ainda falta nota?'])
+      expect(asked(said, ana)).toBeNull();
+  });
   it('is another question after another one', () => {
     const below = asked('quem está abaixo da média?')!;
     expect(asked('quantos alunos?', below)).toBeNull();
@@ -191,6 +223,22 @@ describe('what the page knows by heart', () => {
     'depois da aula eu vou lá',
     'lancei a nota errada',
     'quem falta?',
+    // The same words, in another order.
+    'quem falta na aula de hoje?',
+    'tenho que colocar falta na turma',
+    'até quando posso lançar falta?',
+    'o que eu já lancei?',
+    'quantas notas eu já lancei?',
+    'qual turma não tem pendência?',
+    'quando fecha o trimestre e o que falta lançar?',
+    'me mostra os alunos da minha turma',
+    'qual a nota pra fechar o trimestre?',
+    'quando acabam as aulas?',
+    'preciso colocar mais uma atividade',
+    'falta muito pra você fechar a nota',
+    'não é nota que falta',
+    'fala pra turma que amanhã tem aula',
+    'gente a aula acaba agora',
   ])('is not: %s', (said) => expect(asked(said)).toBeNull());
 });
 
@@ -251,6 +299,27 @@ describe('how the year ended', () => {
     ['a {6A:4} passou na recuperação?', ['student', '{6A:4}', '', '']],
     ['a {6A:4} fez a prova de recuperação?', ['student', '{6A:4}', '', '']],
   ])('%s', (said, wanted) => expect(brief(said)).toEqual(wanted));
+  it('is how much of everybody or, in the final recovery, of whoever took it', () => {
+    const inIt = asked('quem passou na recuperação?')!;
+    expect(brief('quantos por cento passaram na recuperação')).toEqual(
+      brief('quem passou na recuperação?'),
+    );
+    expect(asked('e quantos por cento?', inIt)).toEqual(inIt);
+    expect(brief('qual a taxa de reprovação do', null, '6A')).toEqual(ended([failed], '', '6A'));
+    // Of some of them, or of two things at once, Claude reads it.
+    for (const said of [
+      'dos aprovados, quantos por cento ficaram de recuperação?',
+      'quantos por cento de quem ficou de recuperação passou?',
+      'qual a taxa de aprovação com a recuperação?',
+      'qual a taxa de aprovação e de recuperação?',
+      'quantos por cento das turmas foram aprovadas?',
+    ])
+      expect(asked(said)).toBeNull();
+    // And after a list it may be of whoever is in it.
+    expect(asked('quantos por cento passou?', inIt)).toBeNull();
+    const ana = asked('como está a {6A:4}?')!;
+    expect(asked('já tá de recuperação?', ana)).toBeNull();
+  });
   it('is not of an assessment, of what is to be opened or of who only passes by', () => {
     for (const said of [
       'quem passou na prova',

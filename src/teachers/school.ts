@@ -57,8 +57,9 @@ export type Term = {
   min: number;
   activities: number;
   state: PortalTermV1['state'];
-  /** Its first day of lessons, 'AAAA-MM-DD', when the school's calendar says it. */
+  /** Its first and last day of lessons, 'AAAA-MM-DD', when the school's calendar says them. */
   from: string | null;
+  to: string | null;
   /** The last day its grades are typed. */
   closesOn: string | null;
   /** That day or, ahead of the trimester, the one it begins, when the school said it. */
@@ -221,6 +222,7 @@ function termIn({ id, state, from, to, closesOn }: PortalTermV1, points: YearPoi
     activities: qualitativeMilli / 1000,
     state,
     from,
+    to,
     closesOn,
     day: next && longDay(dateOf(next)),
     days: next === null ? null : Math.max(0, daysTo(next)),

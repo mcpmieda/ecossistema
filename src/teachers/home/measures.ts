@@ -140,7 +140,8 @@ export function valueOf(
     case 'blank':
       // One that nobody has yet is only still to be typed when it is the one asked for.
       return parts.filter(
-        (one) => (part || hasStarted(students, one.id)) && isMissing(student, one),
+        (one) =>
+          (part || hasStarted(students, one.id)) && isMissing(student, one) && !isSpared(one),
       ).length;
     case 'change': {
       const [before, after] = [terms.slice(0, 1), terms.slice(-1)].map((one) =>

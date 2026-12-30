@@ -51,6 +51,8 @@ type Said = {
   /** The same without the class, and that class. */
   request: string;
   named: SchoolClass | null;
+  /** The class was said, and not only the subject. */
+  isSaid: boolean;
   /** The same, unless the teacher has other subjects there and it is not known which one it is of. */
   exact: SchoolClass | null;
   /** With each name as "{6A:4}": first of the class it is about, then of any of the teacher's. */
@@ -142,6 +144,7 @@ function listener({ grades, group, inSight }: Known, isSpoken: boolean) {
         isSpoken,
         request,
         named,
+        isSaid: found.isSaid,
         exact: isOne ? named : null,
         masked,
         isApart: codes.size > 1 || !isOne,
@@ -161,13 +164,15 @@ function listener({ grades, group, inSight }: Known, isSpoken: boolean) {
 type Alone = { isRead: boolean; reading: Reading | string | null; did: AssistantActionV1 | null };
 const UNREAD: Alone = { isRead: false, reading: null, did: null };
 function aloneIn(
-  { isSpoken, request, named, exact, masked, isApart }: Said,
+  { isSpoken, request, named, isSaid, exact, masked, isApart }: Said,
   { students, term, part }: Aim,
   known: Known,
   last: AssistantActionV1 | null,
 ): Alone {
   const question = questionIn(masked, {
     named: exact ? nameOf(exact) : (named?.label ?? ''),
+    isOfSubject: named !== null && !isSaid,
+    inSight: known.inSight,
     shown: term,
     last,
   });
