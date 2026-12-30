@@ -485,45 +485,79 @@ export function useAssistant({
     const now = { asked: asked.slice(0, LONGEST), did, said: said.slice(0, LONGEST) };
     talk.current = [...talk.current.slice(-2), now];
   };
+  const fail = (line: string) => {
+    setAnswer({ kind: 'failed', line });
+    return false;
+  };
+  /** The page a class opens on. */
+  const pageOf = ({ id }: SchoolClass) =>
+    pageFor({ ...NOTHING, open: { class: id, student: null, term: null } }, false);
+  /** What else a request may have been, to be touched. */
+  const offer = (line: string, text: string, { choices }: Hearing, goes?: Page) =>
+    setAnswer({
+      kind: 'said',
+      line,
+      mood: 'ask',
+      read: true,
+      goes,
+      cards: [
+        ...choices.map((choice) => ({ ...choice, action: null })),
+        { label: 'Outra coisa', action: null, says: text, isElse: true },
+      ],
+    });
+  /** Does what was read of a request: whether it could. */
+  const settle = (
+    text: string,
+    { aim, heard }: Hearing,
+    { reading, did, asked }: Read,
+  ): boolean => {
+    const { target, said } = heard;
+    // Only the class to open was said.
+    if (!reading && !asked && said.named) {
+      onOpen({ group: target.id, page: pageOf(target) });
+      remember(text, null, `Abri o ${nameOf(target)}.`);
+      close();
+      return true;
+    }
+    const lost = lostLine({ reading, did, asked }, text);
+    // What was understood is what was last talked about, also when it has no answer.
+    if (lost !== null && did) remember(text, did, lost);
+    if (lost !== null) return fail(lost);
+    const done = put(reading as Reading, aim, said.named !== null);
+    if ('why' in done) return fail(done.why);
+    remember(text, did, done.said);
+    return true;
+  };
+  /** How a request was made: what else the microphone may have heard (`others`), and that it was none of
+   * what the robot took it for (`isElse`). */
+  type How = {
+    action?: AssistantActionV1;
+    isSpoken?: boolean;
+    others?: readonly string[];
+    isElse?: boolean;
+  };
   /** Whether it was understood: the grades of a request, an answer or what it asks for. */
   const ask = async (
     text: string,
-    {
-      action,
-      isSpoken = false,
-      others = [],
-      isElse = false,
-    }: {
-      action?: AssistantActionV1;
-      isSpoken?: boolean;
-      /** What else the microphone may have heard. */
-      others?: readonly string[];
-      /** It was none of what the robot took it for. */
-      isElse?: boolean;
-    } = {},
+    { action, isSpoken = false, others = [], isElse = false }: How = {},
   ): Promise<boolean> => {
     call.current?.abort();
     if (!text.trim()) return false;
-    const fail = (line: string) => {
-      setAnswer({ kind: 'failed', line });
-      return false;
-    };
     const wanted = bare(fluent(text));
     if (!wanted) return fail('Não ouvi um pedido. Pode repetir?');
     if (!action && answers(wanted)) return true;
     const spoken = isElse ? 'else' : 'spoken';
     const last = talk.current.at(-1)?.did ?? null;
     const hearing = hear([text, ...others], isSpoken ? spoken : 'typed', known, last);
-    const { heard, aim, is, choices } = hearing;
-    const isDoubt = is === 'doubt';
-    const { isLost, label, target, said } = heard;
-    if (isLost && !action && !isDoubt) return fail(`${label} não é uma turma sua.`);
+    const { is, heard } = hearing;
+    if (heard.isLost && !action && is !== 'doubt')
+      return fail(`${heard.label} não é uma turma sua.`);
     setAnswer({ kind: 'reading', line: 'Entendendo' });
     const control = new AbortController();
     call.current = control;
     const read = async (): Promise<Read> => {
       if (action) return { reading: readAction(action, known), did: action, asked: null };
-      if (isDoubt) return { reading: null, did: null, asked: null };
+      if (is === 'doubt') return { reading: null, did: null, asked: null };
       return readIn(
         hearing,
         { known, page, before: talk.current, others: isSpoken ? others : [] },
@@ -540,42 +574,14 @@ export function useAssistant({
     ]);
     if (control.signal.aborted) return false;
     if (found.asked && 'left' in found.asked) setLeft(found.asked.left);
-    /** What else it may have been, to be touched. */
-    const offer = (line: string) =>
-      setAnswer({
-        kind: 'said',
-        line,
-        mood: 'ask',
-        read: true,
-        goes: isDoubt
-          ? undefined
-          : pageFor({ ...NOTHING, open: { class: target.id, student: null, term: null } }, false),
-        cards: [
-          ...choices.map((choice) => ({ ...choice, action: null })),
-          { label: 'Outra coisa', action: null, says: text, isElse: true },
-        ],
-      });
-    if (isDoubt) {
-      offer('Você quis dizer?');
+    if (is === 'doubt') {
+      offer('Você quis dizer?', text, hearing);
       return true;
     }
-    // Only the class to open was said.
-    if (!found.reading && !found.asked && said.named) {
-      const open = { class: target.id, student: null, term: null };
-      onOpen({ group: target.id, page: pageFor({ ...NOTHING, open }, false) });
-      remember(text.trim(), null, `Abri o ${nameOf(target)}.`);
-      close();
-    } else {
-      const lost = lostLine(found, text.trim());
-      // What was understood is what was last talked about, also when it has no answer.
-      if (lost !== null && found.did) remember(text.trim(), found.did, lost);
-      if (lost !== null) return fail(lost);
-      const done = put(found.reading as Reading, aim, said.named !== null);
-      if ('why' in done) return fail(done.why);
-      remember(text.trim(), found.did, done.said);
-    }
-    if (is === 'guess') offer(`Abri o ${nameOf(target)}. Era outra?`);
-    return true;
+    const isDone = settle(text.trim(), hearing, found);
+    if (is === 'guess')
+      offer(`Abri o ${nameOf(heard.target)}. Era outra?`, text, hearing, pageOf(heard.target));
+    return isDone;
   };
   /** Does what was understood, and what was said of it; or why not, when it cannot. */
   type Done = { said: string } | { why: string };
