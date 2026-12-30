@@ -31,11 +31,12 @@ export async function requestAccountsV1<C extends AccountsCallV1>(
   signal?: AbortSignal,
 ): Promise<AnswerOfV1<C['operation']>> {
   const answer = await callPlatformV1(ACCOUNTS_PATH_V1, call, signal);
-  if (!answer.ok) throw new AccountsClientErrorV1(knownRefusalV1(FAILURE_TEXT_V1, answer.state));
+  if (!answer.ok)
+    throw new AccountsClientErrorV1(knownRefusalV1(ACCOUNTS_FAILURE_TEXT_V1, answer.state));
   return answer.body as AnswerOfV1<C['operation']>;
 }
 
-const FAILURE_TEXT_V1: Record<AccountsClientStateV1, string> = {
+export const ACCOUNTS_FAILURE_TEXT_V1: Record<AccountsClientStateV1, string> = {
   ...LOCK_FAILURE_TEXT_V1,
   'not-connected': 'As contas ainda não foram ligadas.',
   'account-not-found': 'Esta conta não existe mais.',
@@ -49,7 +50,7 @@ const FAILURE_TEXT_V1: Record<AccountsClientStateV1, string> = {
     'A Microsoft recusou. Confira a chave, as permissões e o papel do app Contas.',
 };
 export const accountsFailureV1 = (error: unknown) =>
-  FAILURE_TEXT_V1[error instanceof AccountsClientErrorV1 ? error.state : 'unavailable'];
+  ACCOUNTS_FAILURE_TEXT_V1[error instanceof AccountsClientErrorV1 ? error.state : 'unavailable'];
 
 const METHOD_LABELS_V1: Record<AccountMethodKindV1, string> = {
   phone: 'Telefone',

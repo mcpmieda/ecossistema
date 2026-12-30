@@ -13,8 +13,8 @@ import { passwordWindowV1 } from './support/lock-window-v1';
 const animations = Object.getOwnPropertyDescriptor(Element.prototype, 'getAnimations');
 let calls: Array<Record<string, unknown>>;
 let password: ReturnType<typeof passwordWindowV1>;
-/** Somebody else asks for the change, for the person of the screen to answer. */
-let askAs: (held: 'reset-password' | 'create') => void;
+/** Somebody else asks for a new account of the Secretaria, for the person of the screen to answer. */
+let askForAccount: () => void;
 
 beforeEach(async () => {
   vi.resetModules();
@@ -34,24 +34,20 @@ beforeEach(async () => {
       return Response.json(answer.value, { status: answer.status });
     }),
   );
-  const ana = '40000000-0000-4000-8000-000000000002';
-  const bodies = {
-    'reset-password': { operation: 'reset-password', accountId: ana },
-    create: {
-      operation: 'create',
-      name: 'Gilda Nova',
-      email: 'gilda.nova@escola.example',
-      jobTitle: 'secretaria',
-      department: '',
-      licence: 'faculty',
-    },
+  const account = {
+    operation: 'create',
+    name: 'Gilda Nova',
+    email: 'gilda.nova@escola.example',
+    jobTitle: 'secretaria',
+    department: '',
+    licence: 'faculty',
   };
-  askAs = (change) =>
+  askForAccount = () =>
     previewAskedV1({
-      change,
-      subject: 'Alguém (alguem@escola.example)',
-      detail: change === 'create' ? 'secretaria' : null,
-      run: () => previewAccountsV1(JSON.stringify(bodies[change]), true),
+      change: 'create',
+      subject: 'Gilda Nova (gilda.nova@escola.example)',
+      detail: 'secretaria',
+      run: () => previewAccountsV1(JSON.stringify(account), true),
     });
 });
 afterEach(() => {
@@ -159,8 +155,9 @@ it('#1744 Contas: a title that makes an administrator is asked for, and is not t
 });
 
 it('#1744 Pedidos: the second person approves with a password of its own, and sees the one given', async () => {
-  askAs('create');
-  askAs('reset-password');
+  // The same account, asked for twice.
+  askForAccount();
+  askForAccount();
   const user = userEvent.setup();
   render(
     <>
@@ -180,6 +177,9 @@ it('#1744 Pedidos: the second person approves with a password of its own, and se
   await user.click(within(given).getByRole('button', { name: 'Já anotei' }));
   // The list below is read again: the account is there.
   await waitFor(async () => expect(await names()).toHaveLength(9));
+  // The other one does not happen: it says why, and goes on waiting for an answer.
+  await user.click(await screen.findByRole('button', { name: 'Aprovar' }));
+  expect(await screen.findByText('Já existe uma conta com esse e-mail.')).toBeTruthy();
   await user.click(await screen.findByRole('button', { name: 'Recusar' }));
   expect(await screen.findByText('Pedido recusado.')).toBeTruthy();
   expect(await screen.findByText('Nenhum pedido.')).toBeTruthy();

@@ -10,9 +10,10 @@ type CallOfV1<T> = T extends unknown ? Omit<T, 'contractVersion'> : never;
 type LockCallV1 = CallOfV1<LockRequestV1>;
 type LockClientStateV1 = LockFailureStateV1 | 'session-ended';
 
-export class LockClientErrorV1 extends Error {
-  constructor(readonly state: LockClientStateV1) {
-    super(state);
+/** `state` as it came: an approved change refuses with a state of its own API. */
+class LockClientErrorV1 extends Error {
+  constructor(readonly state: unknown) {
+    super(String(state));
   }
 }
 
@@ -26,8 +27,10 @@ export const LOCK_FAILURE_TEXT_V1: Record<LockClientStateV1, string> = {
   'session-ended': 'Sua sessão terminou. Entre novamente.',
   unavailable: 'Não foi possível concluir agora. Tente de novo.',
 };
-export const lockFailureV1 = (error: unknown) =>
-  LOCK_FAILURE_TEXT_V1[error instanceof LockClientErrorV1 ? error.state : 'unavailable'];
+export const lockFailureV1 = (
+  error: unknown,
+  texts: Readonly<Record<string, string>> & typeof LOCK_FAILURE_TEXT_V1 = LOCK_FAILURE_TEXT_V1,
+) => texts[knownRefusalV1(texts, error instanceof LockClientErrorV1 ? error.state : null)]!;
 
 /** One call to the lock of Configurações (#1744). */
 export async function requestLockV1<C extends LockCallV1>(
@@ -35,6 +38,6 @@ export async function requestLockV1<C extends LockCallV1>(
   signal?: AbortSignal,
 ): Promise<Extract<LockResponseV1, { operation: C['operation'] }>> {
   const answer = await callPlatformV1(LOCK_PATH_V1, call, signal);
-  if (!answer.ok) throw new LockClientErrorV1(knownRefusalV1(LOCK_FAILURE_TEXT_V1, answer.state));
+  if (!answer.ok) throw new LockClientErrorV1(answer.state);
   return answer.body as Extract<LockResponseV1, { operation: C['operation'] }>;
 }

@@ -9,12 +9,16 @@ import {
   type LockRequestViewV1,
 } from '../../shared/platform-lock-v1';
 import { ProvisionalPasswordV1 } from './account-form-v1';
-import { accountsFailureV1, AccountsClientErrorV1 } from './accounts-client-v1';
+import { ACCOUNTS_FAILURE_TEXT_V1 } from './accounts-client-v1';
+import { GROUPS_FAILURE_TEXT_V1 } from './groups-client-v1';
 import { NoticeV1, type Notice } from './groups-setting-v1';
 import { lockFailureV1, requestLockV1 } from './lock-client-v1';
 import { readLockRequestsV1, tellLockApprovedV1, useLockRequestsV1 } from './lock-requests-v1';
 import { usePasswordV1 } from './password-window-v1';
 import { formatDate } from './presentation';
+
+/** An approved change is refused as it would be on its own screen. */
+const FAILURE_TEXT_V1 = { ...GROUPS_FAILURE_TEXT_V1, ...ACCOUNTS_FAILURE_TEXT_V1 };
 
 /** Configurações › Pedidos para aprovar (#1744): what waits for a second person of the Secretaria. */
 export function LockRequestsSettingV1() {
@@ -45,7 +49,7 @@ export function LockRequestsSettingV1() {
     try {
       setNotice(await run());
     } catch (error) {
-      setNotice({ tone: 'danger', text: lockFailureV1(error) });
+      setNotice({ tone: 'danger', text: lockFailureV1(error, FAILURE_TEXT_V1) });
     } finally {
       await readLockRequestsV1().catch(() => undefined);
       setBusy(null);

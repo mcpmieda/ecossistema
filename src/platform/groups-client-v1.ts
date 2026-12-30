@@ -33,7 +33,7 @@ export async function requestGroupsV1<C extends GroupsCallV1>(
   return answer.body as AnswerOf<C['operation']>;
 }
 
-const GROUPS_FAILURE_TEXT_V1: Record<GroupsClientStateV1, string> = {
+export const GROUPS_FAILURE_TEXT_V1: Record<GroupsClientStateV1, string> = {
   ...LOCK_FAILURE_TEXT_V1,
   'not-allowed': 'Este grupo não é gerenciado pelo Centro.',
   'person-not-found': 'Nenhuma conta com esse e-mail.',

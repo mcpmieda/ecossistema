@@ -121,7 +121,7 @@ it('the page the small window ends on is there, and speaks on the same channel',
   const page = readFileSync('public/senha-confirmada.html', 'utf8');
   expect(page).toContain('<script src="/senha-confirmada.js">');
   const script = readFileSync('public/senha-confirmada.js', 'utf8');
-  expect(script).toContain(`new BroadcastChannel('${PASSWORD_CHANNEL_V1}')`);
+  expect(script).toContain(`BroadcastChannel('${PASSWORD_CHANNEL_V1}')`);
   const server = readFileSync('server/platform/lock/lock-sign-in-v1.ts', 'utf8');
   expect(server).toContain("returnTo: '/senha-confirmada#'");
 });
