@@ -2,7 +2,7 @@
 
 Antes de alterar algo aqui, leia o [`AGENTS.md`](../../AGENTS.md): regras de código, testes no final e sugestões. Nas telas, também o [`INTERFACES.md`](../INTERFACES.md); no cálculo e nas notas, o [`README` do Banco](../gradebook/README.md).
 
-De 2027 em diante a nota é lançada pelo professor, num site só dele, direto nas tabelas que o Centro e o Portal do Aluno já leem (BN-DEC-150 a 158). 2026 e os anos anteriores continuam com as planilhas, e o professor os vê só para consulta.
+De 2027 em diante a nota é lançada pelo professor, num site só dele, direto nas tabelas que o Centro e o Portal do Aluno já leem (BN-DEC-150 a 159). 2026 e os anos anteriores continuam com as planilhas, e o professor os vê só para consulta.
 
 | O quê | Onde | Quem entra |
 |---|---|---|
@@ -62,10 +62,29 @@ Desenho aprovado pelo responsável em 29/12/2026: parede azul com branco e verme
 - **3D** (`school-scene.ts`, `robot/`): só enfeita. Sem WebGL, com movimento reduzido ou antes de chegar, a página funciona igual: as turmas viram botões. O robô vive num worker e para quando a aba some.
 - **A escola em 3D** (`assets/escola.bin`, um glb com gzip) fica pronta enquanto ninguém espera e não é refeita a cada abertura; o voo dura 1,3 s. O modelo vem do repositório `videos`: telhados lisos com a textura das telhas assada numa imagem e móveis simplificados, 125 mil triângulos no lugar de 453 mil. Trocar o modelo pede conferir os oito pousos (`LANDINGS`, `school-rooms.ts`) sobre as fotos das salas. `plans.ts` guarda as medidas de todas as vistas das salas, para trocar de vista sem medir de novo (pedido do responsável).
 - **Imagens das salas e da escola:** sem pessoas, placas de carro, marcas ou trabalho de aluno.
-- **Robô:** entende pedidos simples no próprio navegador e só propõe; quem grava é o professor. O microfone usa o reconhecimento de voz do navegador. Ainda não fala com nenhuma IA.
+- **Robô:** entende sozinho os pedidos simples, no próprio navegador, e só propõe; quem grava é o professor. O que não entende vai ao Claude, quando há chave (abaixo). O microfone usa o reconhecimento de voz do navegador.
+
+## O robô com o Claude (BN-DEC-159)
+
+`askAssistantV1` (`assistant-v1.ts`), em `POST /api/gradebook/teachers-portal?pedido=1`. A página manda o pedido e a turma em números; o servidor confere a turma, conta o pedido do dia, troca os nomes pelo número da chamada (`withoutNamesV1`) e pergunta ao Claude, que devolve os mesmos campos que o robô lê sozinho. O que volta passa por `isOfWhoWasSaidV1` e pelas conferências da página.
+
+- **Limite conhecido:** um nome tão diferente que nem o som acha vai como foi escrito, sozinho e sem dizer de quem é. O robô responde que não entendeu.
+- **Falhou, demorou ou recusou:** o robô diz que não entendeu, como antes. No log fica só o tipo da falha.
+- **Custo:** `gradebook.assistente_uso`, pelo preço em `PRICE`. Mudou o modelo, mude os dois juntos.
+
+**Ligar, passo a passo.** A chave é como uma senha: quem gera e cola é o responsável, e ela nunca passa por conversa, issue ou commit.
+
+1. Em `platform.claude.com`, com a conta da escola: **Settings › Limits**, um limite de gasto por mês; depois **API keys › Create key**, com o nome `portal-do-professor`. Copie a chave.
+2. Em `dash.cloudflare.com` › **Workers e Pages** › `ecossistema-escola` › **Configurações** › **Variáveis e segredos** › Adicionar, em Produção: tipo **Segredo**, nome `ANTHROPIC_API_KEY`, e cole a chave no valor.
+3. Rode o deploy oficial: segredo novo só vale na publicação seguinte.
+4. No Centro › Painel dos Professores › Assistente: "Inteligência artificial" passa de "Sem chave" para "Pronta". Confira os limites e ligue o assistente.
+
+Para desligar: a chave do Painel, na hora; ou apague a chave em `platform.claude.com`.
 
 ## Prévia
 
 `npm run dev:admin-preview` (porta 4175) abre o Centro e o portal (`/professores-preview.html`) sobre um banco local com uma escola inventada. **A prévia não aplica a política de segurança do site (CSP)**: antes de publicar imagem, modelo 3D, som ou worker novos, confira a versão de produção com os cabeçalhos de `public/_headers`.
+
+**No celular de verdade,** para provar o teclado e o Voltar antes das aulas, com a escola inventada: `npm run dev:admin-preview -- --host`, e no celular, na mesma rede, o endereço "Network" que aparece, com `/professores-preview.html`. O microfone não funciona assim, porque o navegador só o libera em `https`. Quem estiver na rede também abre: use só durante o teste.
 
 **A escola inventada é mais fácil que a de verdade:** 22 alunos por turma e avaliações de nome curto. Em 29/12/2026, com os dados reais de 2026 no site, apareceram em uma hora defeitos que ela escondia. Antes de dar uma tela por pronta, veja também com: avaliação de nome comprido e em maiúsculas, sete por trimestre; turma de 33 alunos numa sala desenhada para 24; três alunos com o mesmo primeiro nome; prova paralela "Não fez" para a turma inteira; semana sem aula; e a barra de rolagem do Windows, que o navegador sem janela não mostra.

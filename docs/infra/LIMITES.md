@@ -38,6 +38,10 @@ O pior caso é criar uma atividade em muitas turmas de uma vez: com 14 turmas, s
 
 Passando do incluído, a Cloudflare cobra (US$ 0,30 por milhão de pedidos) e não derruba o site.
 
+## Claude, do robô do Portal do Professor (pago por uso)
+
+Só o pedido que o robô não entende sozinho vai ao Claude. **Estimativa, ainda não medida:** uns US$ 0,01 a 0,02 por pedido no Opus 5.6 (US$ 4 por milhão de tokens de ida e US$ 20 de volta). Com 17 professores e 5 pedidos por dia de aula, de US$ 17 a 34 por mês. Os tetos ficam em Painel dos Professores › Assistente: 30 pedidos por dia para cada um e US$ 100 por mês para a escola. No teto, o robô continua com o que entende sozinho. O gasto de verdade aparece na mesma tela.
+
 ## Supabase (plano gratuito)
 
 | Limite | Teto | Hoje | O que acontece ao passar |

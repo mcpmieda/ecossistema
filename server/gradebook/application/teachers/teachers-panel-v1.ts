@@ -144,6 +144,11 @@ async function readPanelV1(tx: TxV1, year: number): Promise<TeachersPanelV1> {
         [year],
       )
     : [];
+  const used = await all(
+    tx,
+    `SELECT oid::text,sum(pedidos)::int AS many,sum(custo_micros)::text AS micros FROM gradebook.assistente_uso
+    WHERE dia>=date_trunc('month',${SCHOOL_TODAY_SQL_V1}) GROUP BY oid ORDER BY many DESC,oid`,
+  );
   return {
     year,
     open: yesV1(settings?.open),
@@ -195,9 +200,8 @@ async function readPanelV1(tx: TxV1, year: number): Promise<TeachersPanelV1> {
       ...assistantOfV1(settings),
       perDay: Number(settings?.pedidos_por_dia),
       monthLimit: Number(settings?.gasto_por_mes),
-      // The portal does not ask Claude yet.
-      spent: 0,
-      used: [],
+      spent: used.reduce((sum, row) => sum + Number(row.micros), 0) / 1_000_000,
+      used: used.map((row) => ({ oid: String(row.oid), requests: Number(row.many) })),
     },
   };
 }

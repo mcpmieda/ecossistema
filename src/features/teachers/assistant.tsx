@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Button } from '@heroui/react';
-import { Bot, Gauge, MessagesSquare, Wallet } from 'lucide-react';
+import { Bot, Gauge, KeyRound, MessagesSquare, Wallet } from 'lucide-react';
 import {
   DeskCardV1,
   DeskEmptyV1,
@@ -103,6 +103,12 @@ export function AssistantSection() {
       }
     >
       <DeskStatsV1 label="Uso neste mês">
+        <DeskStatV1
+          icon={KeyRound}
+          tone={assistant.ready ? 'success' : 'warning'}
+          label="Inteligência artificial"
+          value={assistant.ready ? 'Pronta' : 'Sem chave'}
+        />
         <DeskStatV1 icon={MessagesSquare} label="Pedidos no mês" value={requests} />
         <DeskStatV1
           icon={Wallet}

@@ -3694,3 +3694,25 @@ se for no mesmo turno. Mudou de turno, ou não existia: vem sem sala, e a Secret
 Painel dos Professores › Turmas e salas, e a lista seguinte não desfaz o que foi marcado.
 
 **Escolha do agente, para o responsável rever:** só no mesmo turno, porque no outro aquela sala pode ser de outra turma.
+
+## BN-DEC-159 - O robô do Portal do Professor com o Claude
+
+**Data:** 30/12/2026. **Origem:** responsável: "voce poderia provisionar os agentes com a chave de api do claude pra mim
+sozinho?" e "eu preciso que seja possivel que nos pedidos o professor cite o nome do aluno ao invés de numeros, porque
+numeros é muito perigoso errar"; e, em seguida, "o professor pode pedir pelo numero também, tanto nome quanto numero".
+
+**Decisão:**
+
+- **O professor pede pelo nome ou pelo número,** falando ou escrevendo. O nome escrito de outro jeito é achado pelo som
+  ("Tessália" é a Thessalya). Quando serve para mais de um aluno, o robô pergunta qual, e nunca escolhe.
+- O robô continua entendendo sozinho os pedidos simples, sem custo. Só o que ele não entende vai ao Claude.
+- **Nenhum nome de aluno sai da escola:** o servidor troca cada um pelo número da chamada antes de enviar. O pedido não é
+  guardado; ficam só quantos cada um fez no dia e o custo.
+- **O Claude só lê.** A nota aparece na tela, com nome e foto, e só é gravada quando o professor confirma. O servidor recusa
+  a resposta que dê nota a quem não foi citado ou que escolha entre dois de mesmo nome.
+- Limites de pedidos por dia e de gasto por mês no Painel dos Professores › Assistente. Sem a chave, ou desligado, o robô
+  fica como era.
+
+**Escolhas do agente, para o responsável rever:** o modelo é o Claude Opus 5.6, com pouco esforço; a Anthropic guarda os
+pedidos dele por 30 dias. O Haiku 5.5 custa cerca de um quarenta avos e não exige isso: trocar é uma linha
+(`MODEL` e `PRICE`, em `assistant-v1.ts`), depois de comparar os dois com pedidos de verdade.

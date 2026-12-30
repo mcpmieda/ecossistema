@@ -1,4 +1,4 @@
-import { TEACHERS_PANEL_PATH_V1 } from '../../../shared/teachers/panel-v1';
+import { TEACHERS_PANEL_PATH_V1, type TeachersPanelV1 } from '../../../shared/teachers/panel-v1';
 import { requireAuth } from '../../auth/session';
 import type { RuntimeEnv } from '../../env';
 import { requestErrorStatusV1 } from '../../http/request-error-v1';
@@ -33,6 +33,10 @@ import type { GradebookAfterCommitV1 } from './live-after-commit-v1';
 const answer = (value: unknown, status = 200) =>
   Response.json(value, { status, headers: NO_STORE_HEADERS_V1 });
 
+/** The panel, also with whether the robot can ask Claude. */
+const panelAnswer = (env: RuntimeEnv, panel: TeachersPanelV1) =>
+  answer({ ...panel, assistant: { ...panel.assistant, ready: Boolean(env.ANTHROPIC_API_KEY) } });
+
 /** What is read of a year: the history of a subject in a class, the second assessment of a trimester or,
  * when neither is asked for, the panel itself. */
 async function readOfV1(
@@ -52,7 +56,7 @@ async function readOfV1(
     if (!term.success) return answer({ state: 'invalid-request' }, 400);
     return answer(await database.transaction((tx) => readSecondAssessmentV1(tx, year, term.data)));
   }
-  return answer(await openTeachersPanelV1(database, year, await teachersGroupV1(env)));
+  return panelAnswer(env, await openTeachersPanelV1(database, year, await teachersGroupV1(env)));
 }
 
 /** The Painel dos Professores: only of the administrator. */
@@ -83,7 +87,7 @@ export async function handleTeachersPanelRequestV1(
     // Only these reach the other screens of the gradebook.
     if (change.data.operation === 'source' || change.data.operation === 'second-assessment')
       afterCommit?.(session);
-    return answer(panel);
+    return panelAnswer(env, panel);
   } catch (cause) {
     const status =
       cause instanceof TeachersPanelRefusalV1 ? cause.status : requestErrorStatusV1(cause, 503);

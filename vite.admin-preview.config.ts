@@ -37,6 +37,11 @@ export default defineConfig({
     port: 4175,
     strictPort: true,
     watch: { ignored: ['**/.claude/**'] },
+    // With `--host` a phone on the same network opens it (docs/teachers/README.md): what is only of this
+    // computer never goes with it. The first four are Vite's own.
+    fs: {
+      deny: ['.env', '.env.*', '*.{crt,pem}', '**/.git/**', '**/.claude/**', '**/.gallery/**'],
+    },
   },
   resolve: { alias: { '@': path.resolve(import.meta.dirname, './src') } },
   optimizeDeps: { entries: '*.html' },

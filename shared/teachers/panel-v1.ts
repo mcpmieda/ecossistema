@@ -71,6 +71,8 @@ export type BookingV1 = {
 };
 export type NoticeV1 = { id: string; text: string; until: string };
 type AssistantV1 = {
+  /** Whether the server has the key of Claude: without it the robot only knows what it knows alone. */
+  ready?: boolean;
   on: boolean;
   /** What a teacher may ask of it, besides questions about their own classes. */
   grades: boolean;
@@ -124,7 +126,7 @@ export type TeachersPanelChangeV1 =
   | { operation: 'unbook'; id: string }
   | { operation: 'notice'; text: string; until: string }
   | { operation: 'unnotice'; id: string }
-  | ({ operation: 'assistant' } & Partial<Omit<AssistantV1, 'spent' | 'used'>>);
+  | ({ operation: 'assistant' } & Partial<Omit<AssistantV1, 'ready' | 'spent' | 'used'>>);
 
 /** A grade as it was or became: blank, "Não fez", missed the recovery, or its points. */
 export type WrittenMarkV1 = number | 'NF' | 'NC' | null;
