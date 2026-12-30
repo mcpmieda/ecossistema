@@ -6,12 +6,12 @@ import {
   type AccountViewV1,
 } from '../../../shared/platform-accounts-v1';
 import { cargoKeyV1 } from '../../../shared/platform-groups-v1';
-import { AuthenticationError } from '../../auth/session';
-import { standsInRoleNowV1 } from '../../auth/session-directory-v1';
 import { GraphError } from '../../graph/client';
 import { sameIdV1 } from '../groups/group-rules-graph-v1';
 import { findUserByEmailV1, statusOfV1 } from '../groups/groups-graph-v1';
 import { removeMemberV1 } from '../groups/groups-http-v1';
+import { tellSecretariaV1 } from '../lock/lock-notice-v1';
+import { needSecondPersonV1 } from '../lock/lock-requests-v1';
 import {
   AccountsRefusalV1,
   recordAccountV1,
@@ -26,11 +26,6 @@ import {
   type EntraMethodV1,
 } from './accounts-graph-v1';
 import { provisionalPasswordV1 } from './provisional-password-v1';
-
-/** Entra says now that the person is still of the Secretaria: what the session says is not enough. */
-export async function requireSecretariaNowV1({ env, session }: AccountsContextV1): Promise<void> {
-  if (!(await standsInRoleNowV1(env, session, 'ADMINISTRADOR'))) throw new AuthenticationError();
-}
 
 /** The account as the screen shows it, with what keeps it from being changed. */
 export function accountViewV1(
@@ -78,16 +73,30 @@ async function keepSecretariaV1(context: AccountsContextV1, accountId: string): 
 const leadsToV1 = (rules: readonly TitleRuleV1[], titleKey: string, groupId: string) =>
   rules.some((rule) => rule.cargoKey === titleKey && sameIdV1(rule.groupId, groupId));
 
-/** A job title that puts the person in the Secretaria makes them an administrator: it is confirmed. */
-function confirmAdminV1(
-  { env }: AccountsContextV1,
-  rules: readonly TitleRuleV1[],
-  titleKey: string,
-  confirmed: boolean | undefined,
-): void {
-  if (!confirmed && leadsToV1(rules, titleKey, env.GROUP_ADMIN_ID))
-    throw new AccountsRefusalV1('admin-confirmation', 409);
+/** Who an account is, for whoever approves a change of it: two may have the same name. */
+const subjectV1 = ({ name, email }: Pick<EntraAccountV1, 'name' | 'email'>) => `${name} (${email})`;
+
+/** The password or the MFA of somebody of the Secretaria: with it, one person would act as two. */
+async function keepTwoPeopleV1(
+  context: AccountsContextV1,
+  operation: 'reset-password' | 'reset-mfa',
+  { account, places }: TargetV1,
+): Promise<void> {
+  if (places.ids.has(context.env.GROUP_ADMIN_ID.toLowerCase()))
+    await needSecondPersonV1(context.groups, {
+      change: operation,
+      input: { contractVersion: 1, operation, accountId: account.id },
+      subject: subjectV1(account),
+      detail: null,
+    });
 }
+
+/** What the Secretaria is told by e-mail, unless a second person has just approved it. */
+const NOTICES_V1: Partial<Record<AccountChangeActionV1, string>> = {
+  delete: 'excluiu a conta de',
+  'reset-password': 'trocou a senha de',
+  'reset-mfa': 'refez o MFA de',
+};
 
 /** Runs a change and writes it to the history: `partial` tells an answer that did not do it all. */
 async function recordedV1<T>(
@@ -110,6 +119,16 @@ async function recordedV1<T>(
     throw error;
   }
   await recordAccountV1(context, { ...line, outcome: partial(result) ? 'partial' : 'done' });
+  const notice = NOTICES_V1[change.action];
+  const { approved, later } = context.groups;
+  if (notice && !approved)
+    later(
+      tellSecretariaV1(
+        context.env,
+        'Mudança em conta da escola',
+        `${context.session.name} ${notice} ${subjectV1(change.account)}.`,
+      ),
+    );
   return result;
 }
 
@@ -142,14 +161,19 @@ export async function createAccountV1(
     jobTitle: string;
     department: string;
     licence: AccountLicenceV1 | null;
-    confirmAdmin?: boolean;
   },
 ): Promise<AccountsResponseV1> {
   const { env } = context;
   const rules = input.jobTitle ? await titleRulesV1(env) : [];
-  confirmAdminV1(context, rules, cargoKeyV1(input.jobTitle), input.confirmAdmin);
   if (await findUserByEmailV1<{ id: string }>(env, input.email, 'id'))
     throw new AccountsRefusalV1('email-taken', 409);
+  if (leadsToV1(rules, cargoKeyV1(input.jobTitle), env.GROUP_ADMIN_ID))
+    await needSecondPersonV1(context.groups, {
+      change: 'create',
+      input,
+      subject: subjectV1(input),
+      detail: input.jobTitle,
+    });
 
   const password = provisionalPasswordV1();
   const line = { action: 'create', account: input.email, detail: input.jobTitle || null } as const;
@@ -257,7 +281,6 @@ export async function editAccountV1(
     department?: string;
     licence: AccountLicenceV1 | null;
     leaveGroups: string[];
-    confirmAdmin?: boolean;
   },
 ): Promise<AccountsResponseV1> {
   const { env, graph } = context;
@@ -273,13 +296,19 @@ export async function editAccountV1(
   };
   const keys = [cargoKeyV1(account.jobTitle ?? ''), cargoKeyV1(changed.jobTitle ?? '')] as const;
   const titleChanged = keys[0] !== keys[1];
-  if (titleChanged) confirmAdminV1(context, rules, keys[1], input.confirmAdmin);
   requireLeavableV1(rules, leaveGroups, keys);
   if (leaveGroups.some((id) => sameIdV1(id, env.GROUP_ADMIN_ID)))
     await keepSecretariaV1(context, account.id);
 
   const fields = changedFieldsV1(account, changed);
   const titles = [account.jobTitle, changed.jobTitle].map((title) => title ?? 'sem cargo');
+  if (titleChanged && leadsToV1(rules, keys[1], env.GROUP_ADMIN_ID))
+    await needSecondPersonV1(context.groups, {
+      change: 'edit',
+      input,
+      subject: subjectV1(account),
+      detail: titles.join(' → '),
+    });
   let kept: string[] = [];
   // Saved without a change: nothing goes to Entra, nor to the history.
   if (Object.keys(fields).length > 0 || licence || leaveGroups.length > 0)
@@ -320,7 +349,9 @@ export async function resetPasswordV1(
   context: AccountsContextV1,
   accountId: string,
 ): Promise<AccountsResponseV1> {
-  const { account } = await targetV1(context, accountId);
+  const target = await targetV1(context, accountId);
+  await keepTwoPeopleV1(context, 'reset-password', target);
+  const { account } = target;
   const password = provisionalPasswordV1();
   await recordedV1(context, { action: 'reset-password', account }, () =>
     context.graph.update(account.id, {
@@ -351,7 +382,9 @@ export async function resetMfaV1(
   accountId: string,
 ): Promise<AccountsResponseV1> {
   const { graph } = context;
-  const { account } = await targetV1(context, accountId);
+  const target = await targetV1(context, accountId);
+  await keepTwoPeopleV1(context, 'reset-mfa', target);
+  const { account } = target;
   const remaining = await recordedV1(
     context,
     { action: 'reset-mfa', account },

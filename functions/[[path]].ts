@@ -9,7 +9,8 @@ import { handleSystemHealthRequestV1 } from '../server/platform/system-health-ht
 import { handleAccessRequestV1 } from '../server/platform/access-http-v1';
 import { handleSchoolLetterheadRequestV1 } from '../server/platform/school-letterhead-http-v1';
 import { handleAccountsRequestV1 } from '../server/platform/accounts/accounts-http-v1';
-import { handleAccountsSignInCallbackV1 } from '../server/platform/accounts/accounts-sign-in-v1';
+import { handleLockRequestV1 } from '../server/platform/lock/lock-http-v1';
+import { handleLockSignInCallbackV1 } from '../server/platform/lock/lock-sign-in-v1';
 import { handleGroupsRequestV1 } from '../server/platform/groups/groups-http-v1';
 import { handleGroupDeleteCallbackV1 } from '../server/platform/groups/groups-delete-v1';
 import { handlePublicDemoRequestV1 } from '../server/platform/public-demo-http-v1';
@@ -507,11 +508,12 @@ async function routeServicesV1(
   if (healthResponse) return healthResponse;
   const demoResponse = await handlePublicDemoRequestV1(request, env);
   if (demoResponse) return demoResponse;
-  const groupsResponse = await handleGroupsRequestV1(request, env);
+  const later = (work: Promise<unknown>) => context.waitUntil(work);
+  const lockResponse = await handleLockRequestV1(request, env, later);
+  if (lockResponse) return lockResponse;
+  const groupsResponse = await handleGroupsRequestV1(request, env, later);
   if (groupsResponse) return groupsResponse;
-  const accountsResponse = await handleAccountsRequestV1(request, env, (work) =>
-    context.waitUntil(work),
-  );
+  const accountsResponse = await handleAccountsRequestV1(request, env, later);
   if (accountsResponse) return accountsResponse;
   const accessResponse = await handleAccessRequestV1(request, env);
   if (accessResponse) return accessResponse;
@@ -546,7 +548,7 @@ async function routeSessionV1(
   if (url.pathname === '/auth/callback')
     return (
       (await handleGroupDeleteCallbackV1(request, env, url)) ??
-      (await handleAccountsSignInCallbackV1(request, env, url)) ??
+      (await handleLockSignInCallbackV1(request, env, url)) ??
       serveAuthCallbackV1(request, env, url, correlationId)
     );
   if (url.pathname === '/auth/logout') return serveAuthLogoutV1(request, env);

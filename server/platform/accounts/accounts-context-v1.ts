@@ -5,6 +5,7 @@ import type { RuntimeEnv } from '../../env';
 import { rulesPortV1 } from '../groups/group-rules-v1';
 import { sameIdV1 } from '../groups/group-rules-graph-v1';
 import { groupsContextV1, roleGroupsV1, type ContextV1 } from '../groups/groups-context-v1';
+import type { LockContextV1 } from '../lock/lock-requests-v1';
 import {
   accountsIdentityV1,
   graphAccountsPortV1,
@@ -31,18 +32,22 @@ export type AccountsContextV1 = {
   graph: AccountsGraphPortV1;
   /** The Contas app exists and its key can be read. */
   connected: boolean;
-  /** The same person on the groups: the Secretaria's members, and leaving a group. */
+  /** The same person on the groups: the Secretaria's members, leaving a group, and the lock. */
   groups: ContextV1;
   store: AccountsStorePortV1 | null;
 };
-export function accountsContextV1(env: RuntimeEnv, session: Session): AccountsContextV1 {
+export function accountsContextV1(
+  env: RuntimeEnv,
+  session: Session,
+  lock: LockContextV1,
+): AccountsContextV1 {
   const identity = accountsIdentityV1(env);
   return {
     env,
     session,
     graph: graphAccountsPortV1(env, identity),
     connected: identity !== null,
-    groups: groupsContextV1(env, session),
+    groups: groupsContextV1(env, session, lock),
     store: accountsStoreV1(env),
   };
 }

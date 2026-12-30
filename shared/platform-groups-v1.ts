@@ -1,3 +1,5 @@
+import type { LockFailureStateV1 } from './platform-lock-v1';
+
 /**
  * Grupos do Microsoft 365 managed from the Centro (#1513). Only the five role groups and the
  * groups the Centro created are reachable; every change goes to Entra through the Graph Backend app.
@@ -200,8 +202,7 @@ export type GroupDeleteResultV1 = (typeof GROUP_DELETE_RESULTS_V1)[number];
  * - `group-unrecorded`: the group was created in Entra but the Centro could not keep it.
  */
 export type GroupsFailureStateV1 =
-  | 'invalid-request'
-  | 'not-authorized'
+  | LockFailureStateV1
   | 'not-allowed'
   | 'person-not-found'
   | 'self-removal'
@@ -213,7 +214,6 @@ export type GroupsFailureStateV1 =
   | 'rule-changed'
   | 'group-has-rules'
   | 'group-not-found'
-  | 'group-unrecorded'
-  | 'unavailable';
+  | 'group-unrecorded';
 
 export type GroupsFailureV1 = { contractVersion: 1; state: GroupsFailureStateV1 };

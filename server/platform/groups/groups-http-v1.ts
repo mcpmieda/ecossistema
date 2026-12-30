@@ -15,7 +15,7 @@ import {
 import { ACCOUNT_EMAIL_PATTERN_V1 } from '../../../shared/platform-access-v1';
 import { capabilitiesForSession, requireCapability } from '../../auth/capabilities';
 import { AuthorizationError } from '../../auth/roles';
-import { AuthenticationError, requireAuth } from '../../auth/session';
+import { AuthenticationError, requireAuth, type Session } from '../../auth/session';
 import type { RuntimeEnv } from '../../env';
 import {
   enforceOfficialOrigin,
@@ -24,6 +24,8 @@ import {
   readBoundedJson,
   withSecurityHeaders,
 } from '../../http/security';
+import { needSecondPersonV1, type LockContextV1 } from '../lock/lock-requests-v1';
+import { LockRefusalV1, requireUnlockedV1 } from '../lock/lock-sign-in-v1';
 import {
   groupsContextV1,
   GroupsRefusalV1,
@@ -288,6 +290,13 @@ async function addMemberV1(
   const reach = await reachableV1(context, input.groupId);
   const person = await graph.person(input.email);
   if (!person) throw new GroupsRefusalV1('person-not-found', 404);
+  if (reach.role === 'ADMINISTRADOR')
+    await needSecondPersonV1(context, {
+      change: 'add-member',
+      input,
+      subject: `${person.name ?? '—'} (${person.email ?? input.email})`,
+      detail: null,
+    });
   const change = {
     action: 'add-member' as const,
     groupId: input.groupId,
@@ -448,12 +457,28 @@ async function findCreatedV1(graph: GroupsGraphPortV1, mailNickname: string) {
 }
 
 function failureV1(error: unknown): { state: GroupsFailureStateV1; status: number } {
-  if (error instanceof GroupsRefusalV1) return { state: error.state, status: error.status };
+  if (error instanceof GroupsRefusalV1 || error instanceof LockRefusalV1)
+    return { state: error.state, status: error.status };
   if (error instanceof AuthenticationError) return { state: 'not-authorized', status: 401 };
   if (error instanceof AuthorizationError) return { state: 'not-authorized', status: 403 };
   if (error instanceof HttpError && error.status < 500)
     return { state: 'invalid-request', status: error.status };
   return { state: 'unavailable', status: 503 };
+}
+
+/** A change another person of the Secretaria approved, read again as it was asked. */
+export async function runApprovedGroupsV1(
+  env: RuntimeEnv,
+  session: Session,
+  input: object,
+  later: LockContextV1['later'],
+): Promise<GroupsResponseV1> {
+  const context = groupsContextV1(env, session, { approved: true, later });
+  try {
+    return await runV1(context, requestSchemaV1.parse(input));
+  } finally {
+    await context.store?.close();
+  }
 }
 
 /**
@@ -464,6 +489,7 @@ function failureV1(error: unknown): { state: GroupsFailureStateV1; status: numbe
 export async function handleGroupsRequestV1(
   request: Request,
   env: RuntimeEnv,
+  later: LockContextV1['later'],
 ): Promise<Response | null> {
   if (new URL(request.url).pathname !== GROUPS_PATH_V1) return null;
   let operation = 'unknown';
@@ -477,7 +503,9 @@ export async function handleGroupsRequestV1(
     const parsed = requestSchemaV1.safeParse(await readBoundedJson(request, 2048));
     if (!parsed.success) throw new HttpError(400, 'Invalid request');
     operation = parsed.data.operation;
-    const context = groupsContextV1(env, session);
+    const isRead = (GROUPS_READ_OPERATIONS_V1 as readonly string[]).includes(operation);
+    if (!isRead) await requireUnlockedV1(request, env, session);
+    const context = groupsContextV1(env, session, { approved: false, later });
     correlationId = context.correlationId;
     // The request's connections end with it.
     try {
@@ -493,7 +521,7 @@ export async function handleGroupsRequestV1(
         return response;
       }
       const answer = await runV1(context, parsed.data);
-      if (!(GROUPS_READ_OPERATIONS_V1 as readonly string[]).includes(operation))
+      if (!isRead)
         console.log(JSON.stringify({ event: 'groups_changed', operation, correlationId }));
       return reply(answer);
     } finally {

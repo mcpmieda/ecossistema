@@ -1,4 +1,5 @@
 import type { GroupRoleV1 } from './platform-groups-v1';
+import type { LockFailureStateV1 } from './platform-lock-v1';
 
 /**
  * The school's Microsoft 365 accounts, managed from the Centro by the Secretaria (#1744). Reading
@@ -51,12 +52,19 @@ export type AccountMethodKindV1 =
   'phone' | 'authenticator' | 'code-app' | 'email' | 'passkey' | 'windows' | 'other';
 /** A way the person proves who they are; `ending` closes a phone number, never the whole of it. */
 export type AccountMethodV1 = { kind: AccountMethodKindV1; ending: string | null };
-/** What redoing the MFA takes away: the same Microsoft's own button does. */
+/** What redoing the MFA takes away: what Microsoft's own button does, and the access key, which would
+ * go on opening the account from a lost phone. */
 export const REDONE_METHODS_V1: readonly AccountMethodKindV1[] = [
   'phone',
   'authenticator',
   'code-app',
+  'passkey',
 ];
+/** The day Microsoft starts ending the codes by SMS and by call. */
+export const SMS_ENDS_V1 = '1º/02/2027';
+/** Whoever has nothing else has to register an access key to go on signing in. */
+export const hasOnlySmsV1 = (kinds: readonly AccountMethodKindV1[]) =>
+  kinds.includes('phone') && kinds.every((kind) => kind === 'phone' || kind === 'email');
 
 export type AccountChangeActionV1 =
   | 'create'
@@ -85,9 +93,8 @@ export type AccountsRequestV1 =
   | { contractVersion: 1; operation: 'list' }
   | { contractVersion: 1; operation: 'deleted' }
   | { contractVersion: 1; operation: 'history' }
+  | { contractVersion: 1; operation: 'mfa' }
   | { contractVersion: 1; operation: 'methods'; accountId: string }
-  /** Before a change of ACCOUNT_SIGN_IN_OPERATIONS_V1: where to sign in again, if it is needed. */
-  | { contractVersion: 1; operation: 'sign-in' }
   | {
       contractVersion: 1;
       operation: 'create';
@@ -96,8 +103,6 @@ export type AccountsRequestV1 =
       jobTitle: string;
       department: string;
       licence: AccountLicenceV1 | null;
-      /** The person was told that this job title gives administrator access to the Centro. */
-      confirmAdmin?: boolean;
     }
   | {
       contractVersion: 1;
@@ -111,7 +116,6 @@ export type AccountsRequestV1 =
       licence: AccountLicenceV1 | null;
       /** Of the account's `titleGroups`, the ones the new job title takes it out of. */
       leaveGroups: string[];
-      confirmAdmin?: boolean;
     }
   | { contractVersion: 1; operation: 'set-enabled'; accountId: string; enabled: boolean }
   | { contractVersion: 1; operation: 'reset-password'; accountId: string }
@@ -125,16 +129,8 @@ export const ACCOUNTS_READ_OPERATIONS_V1: readonly AccountsOperationV1[] = [
   'list',
   'deleted',
   'history',
+  'mfa',
   'methods',
-  'sign-in',
-];
-/** Changes that ask for a Microsoft sign-in, with the password, of the last ten minutes. */
-export const ACCOUNT_SIGN_IN_OPERATIONS_V1: readonly AccountsOperationV1[] = [
-  'create',
-  'reset-password',
-  'end-sessions',
-  'reset-mfa',
-  'delete',
 ];
 
 export type AccountsResponseV1 =
@@ -149,8 +145,14 @@ export type AccountsResponseV1 =
     }
   | { contractVersion: 1; state: 'ok'; operation: 'deleted'; accounts: DeletedAccountV1[] }
   | { contractVersion: 1; state: 'ok'; operation: 'history'; changes: AccountChangeV1[] }
+  /** By account id; one Microsoft did not answer for is left out. */
+  | {
+      contractVersion: 1;
+      state: 'ok';
+      operation: 'mfa';
+      accounts: Record<string, AccountMethodKindV1[]>;
+    }
   | { contractVersion: 1; state: 'ok'; operation: 'methods'; methods: AccountMethodV1[] }
-  | { contractVersion: 1; state: 'ok'; operation: 'sign-in'; authorizeUrl: string | null }
   /** `password` is in this answer and nowhere else. */
   | {
       contractVersion: 1;
@@ -174,39 +176,24 @@ export type AccountsResponseV1 =
   /** `account` is null while Entra does not show the restored account yet. */
   | { contractVersion: 1; state: 'ok'; operation: 'restore'; account: AccountViewV1 | null };
 
-/** How the new sign-in ended, in the address the browser comes back to (`#/configuracoes?contas=`). */
-export const ACCOUNTS_SIGN_IN_RESULTS_V1 = [
-  'confirmado',
-  'cancelado',
-  'recusado',
-  'falhou',
-] as const;
-export type AccountsSignInResultV1 = (typeof ACCOUNTS_SIGN_IN_RESULTS_V1)[number];
-
 /**
  * - `not-connected`: the Contas app does not exist yet, or its key cannot be read;
- * - `sign-in-required`: the change asks for a recent Microsoft sign-in;
  * - `own-account`: nobody changes their own account from the Centro;
  * - `admin-account`: the account holds a directory role, so it is only shown;
  * - `last-admin`: the Secretaria would be left without an active member;
- * - `admin-confirmation`: the job title gives administrator access and this was not confirmed;
  * - `name-mismatch`: the name typed to confirm a deletion is not the account's;
  * - `email-taken`: an account already has that e-mail;
  * - `email-refused`: Microsoft does not take that e-mail (its domain, or another object has it);
  * - `microsoft-refused`: the Contas app lacks a permission, its role or an accepted certificate.
  */
 export type AccountsFailureStateV1 =
-  | 'invalid-request'
-  | 'not-authorized'
+  | LockFailureStateV1
   | 'not-connected'
-  | 'sign-in-required'
   | 'account-not-found'
   | 'own-account'
   | 'admin-account'
   | 'last-admin'
-  | 'admin-confirmation'
   | 'name-mismatch'
   | 'email-taken'
   | 'email-refused'
-  | 'microsoft-refused'
-  | 'unavailable';
+  | 'microsoft-refused';

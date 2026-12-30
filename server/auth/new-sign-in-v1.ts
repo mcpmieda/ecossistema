@@ -13,17 +13,17 @@ import type { Session } from './session';
 
 /**
  * A new Microsoft sign-in of the person already in the Centro, asked for one thing: to delete a
- * group with their own permission (#1513), or to prove they are there before a sensitive change of
- * an account (#1744). What it is for travels sealed in a cookie of its own, and Microsoft brings
- * the browser back to the ordinary callback, which finds it by the state.
+ * group with their own permission (#1513), or to type the password before a change of an account, a
+ * group or an access (lock-sign-in-v1). What it is for travels sealed in a cookie of its own, and
+ * Microsoft brings the browser back to the ordinary callback, which finds it by the state.
  */
 export type NewSignInKindV1 = {
   readonly cookie: string;
   readonly purpose: SealPurposeV1;
   readonly scope: string;
   readonly prompt?: 'login';
-  /** Where Configurações reads how it ended: `#/configuracoes?<param>=`. */
-  readonly param: 'grupos' | 'contas';
+  /** The page that reads how it ended, which goes right after it. */
+  readonly returnTo: `/${string}`;
 };
 type NewSignInV1 = AuthTransaction & { oid: string };
 /** As long as the transaction itself lasts (newAuthTransaction). */
@@ -92,10 +92,10 @@ export async function exchangeNewSignInV1(
   return { accessToken: tokens.access_token, claims };
 }
 
-/** Back to Configurações with how it ended. The cookie of the sign-in goes; `cookie` may come. */
+/** Back to the page with how it ended. The cookie of the sign-in goes; `cookie` may come. */
 export function newSignInReturnV1(kind: NewSignInKindV1, result: string, cookie?: string) {
   const headers = new Headers({
-    Location: `/#/configuracoes?${kind.param}=${result}`,
+    Location: `${kind.returnTo}${result}`,
     'Cache-Control': 'no-store',
   });
   headers.append('Set-Cookie', clearCookie(kind.cookie));

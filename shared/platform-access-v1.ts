@@ -1,4 +1,5 @@
 import type { AccessArea } from './platform-contract';
+import type { LockFailureStateV1 } from './platform-lock-v1';
 
 /** Configurações › Acessos (#1513). */
 export const ACCESS_PATH_V1 = '/api/platform/access';
@@ -48,4 +49,4 @@ export type AccessGrantChangeRequestV1 = {
  * - `changed`: someone else changed this grant meanwhile.
  */
 export type AccessFailureStateV1 =
-  'invalid-request' | 'refused' | 'account-not-found' | 'changed' | 'unavailable';
+  LockFailureStateV1 | 'refused' | 'account-not-found' | 'changed';
