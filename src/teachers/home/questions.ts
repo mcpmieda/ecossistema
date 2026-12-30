@@ -33,9 +33,10 @@ const CLEARS_UP = /\b(?:fal[eo]i?|digo|quis|relacao)\b/u;
 /** And with the name of a student: never what may be a grade of theirs, or of what to do with one. */
 const OF_SOMEBODY = setOf(
   `como vai anda situacao falta faltam faltas passar passando passou nao ou precisa pontos ponto nota notas
-  media soma ficha abre abra abrir aluna bem mal fica ficar passaram aprovado aprovada aprovados reprovado reprovada
+  media soma ficha cartao abre abra abrir aluna bem mal fica ficar passaram aprovado aprovada aprovados reprovado reprovada
   reprovados reprovou reprovaram`,
 );
+const TO_SEE = /\b(?:abr\w+|ficha|cartao|ver|veja|mostr\w+)\b/u;
 /** And with a question mark: "a Ana não fez a prova?" is no grade. */
 const DID = setOf('fez fizeram entregou');
 /** And around who passed: "quem já passou", "ninguém reprovou?". */
@@ -490,7 +491,8 @@ function ofSomebody(said: string, who: string[], { shown, last }: At): Assistant
   // "E a Ana?": the same of somebody else.
   if (last?.do === 'student' && !isOfRecovery && text.knows(AGAIN))
     return { ...last, who, when: when || last.when, part: part || last.part };
-  const open = text.has(/\babr\w+\b|\bficha\b/u);
+  // Whoever asks to see it sees the student's card.
+  const open = text.has(TO_SEE);
   const known = [AROUND, OF_SOMEBODY, ...(said.includes('?') ? [DID] : [])];
   return text.knows(...known) ? { do: 'student', who, when, part, open } : null;
 }

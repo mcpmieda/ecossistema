@@ -150,11 +150,23 @@ describe('what the page knows by heart', () => {
       expect(asked(said)).toBeNull();
   });
   it('is seen on the page when that is asked for', () => {
+    expect(asked('quero ver a nota da {6A:4}')).toMatchObject({ do: 'student', open: true });
+    expect(asked('quanto a {6A:4} tirou?')).toMatchObject({ do: 'student', open: false });
+    const below = asked('quem está abaixo da média?')!;
+    expect(asked('mostra na tela', below)).toEqual({ ...below, open: true });
     expect(asked('mostra na tela quem está abaixo')).toMatchObject({ do: 'students', open: true });
     expect(asked('mostra na tela a nota da prova do {6A:4}')).toMatchObject({
       do: 'student',
       open: true,
     });
+  });
+  it('is of another trimester after one of them', () => {
+    const now = asked('quando fecha o trimestre?')!;
+    const last = asked('quando abre a recuperação final?');
+    expect(asked('e a recuperação?', now)).toEqual(last);
+    // Without it, that is a page to open.
+    expect(asked('e a recuperação?')).toBeNull();
+    expect(asked('e o terceiro?', now)).toEqual(asked('quando começa o 3º trimestre?'));
   });
   it('is another question after another one', () => {
     const below = asked('quem está abaixo da média?')!;
