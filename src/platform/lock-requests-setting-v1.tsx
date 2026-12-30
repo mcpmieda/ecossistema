@@ -56,8 +56,8 @@ export function LockRequestsSettingV1() {
     answer(request, async () => {
       const notConfirmed = await password.ask(lockActV1('approve', request.id));
       if (notConfirmed !== null) return { tone: 'danger', text: notConfirmed };
-      const done = (await requestLockV1({ operation: 'approve', requestId: request.id }))
-        .answer as AccountsResponseV1 | GroupsResponseV1;
+      const done = (await requestLockV1({ operation: 'approve', requestId: request.id })).answer as
+        AccountsResponseV1 | GroupsResponseV1;
       tellLockApprovedV1();
       if (done.operation === 'create' || done.operation === 'reset-password')
         setGiven({

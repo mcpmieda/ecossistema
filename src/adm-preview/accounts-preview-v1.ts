@@ -74,12 +74,12 @@ let deleted: DeletedAccountV1[] = [
   },
 ];
 const PHONE: AccountMethodV1 = { kind: 'phone', ending: '88' };
-/** Some with the access key already, most with only the SMS, one with nothing. */
+/** Most with only the SMS, some with the access key already, one with nothing. */
 const WAYS: AccountMethodV1[][] = [
-  [PHONE, { kind: 'passkey', ending: null }],
+  [PHONE],
   [PHONE, { kind: 'email', ending: null }],
   [PHONE],
-  [PHONE, { kind: 'authenticator', ending: null }],
+  [PHONE, { kind: 'authenticator', ending: null }, { kind: 'passkey', ending: null }],
   [],
 ];
 const methods = new Map(accounts.map(({ id }, index) => [id, WAYS[index % WAYS.length]!]));

@@ -9,8 +9,5 @@ const MARGIN_SECONDS_V1 = 30;
 export const passwordServesV1 = () =>
   Date.now() < Number(window.sessionStorage.getItem(KEY_V1) ?? 0);
 export const keepPasswordV1 = (seconds: number) =>
-  window.sessionStorage.setItem(
-    KEY_V1,
-    String(Date.now() + (seconds - MARGIN_SECONDS_V1) * 1000),
-  );
+  window.sessionStorage.setItem(KEY_V1, String(Date.now() + (seconds - MARGIN_SECONDS_V1) * 1000));
 export const forgetPasswordV1 = () => window.sessionStorage.removeItem(KEY_V1);

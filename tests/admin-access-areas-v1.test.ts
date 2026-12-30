@@ -35,6 +35,12 @@ import { servePhotoRuntimeV1 } from '../server/student-photos/http/runtime-v1';
 import type { StudentWebpCodecV1 } from '../server/student-photos/webp-codec-v1';
 import { filesByRecentArrivalV1 } from '../server/gradebook/onedrive-sync/sync-rules-v1';
 import { testEnv } from './fixtures';
+import {
+  openSessionsV1,
+  passwordCookieV1,
+  resetLockV1,
+  vouchedSecretariaV1,
+} from './support/lock-server-v1';
 
 const oid = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 const librarian = 'bibliotecaria@escola.example';
@@ -128,7 +134,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   setAccessGrantsPortForTestsV1(undefined);
-  setSessionRevocationPortForTestsV1(undefined);
+  resetLockV1();
   setAccessPeopleForTestsV1(undefined);
   vi.useRealTimers();
 });
@@ -308,9 +314,15 @@ describe('#1513: areas of the Centro opened to people outside the admin group', 
   it('only the administrator lists and changes the access, and the person sees it at once', async () => {
     const memory = memoryGrants();
     setAccessGrantsPortForTestsV1(memory.port);
-    const admin = await cookieFor(
-      createApplicationSession({ oid: adminOid, name: 'Admin', roles: ['ADMINISTRADOR'] }),
-    );
+    openSessionsV1();
+    vouchedSecretariaV1();
+    const session = createApplicationSession({
+      oid: adminOid,
+      name: 'Admin',
+      roles: ['ADMINISTRADOR'],
+    });
+    const withoutPassword = await cookieFor(session);
+    const admin = `${withoutPassword}; ${await passwordCookieV1(session)}`;
     const put = (cookie: string, body: unknown) =>
       serve(
         call('/api/platform/access', cookie, {
@@ -320,6 +332,11 @@ describe('#1513: areas of the Centro opened to people outside the admin group', 
         }),
       );
 
+    // #1744: opening an area asks for the password.
+    const refused = await put(withoutPassword, { email: librarian, areas: ['saude'] });
+    expect(refused.status).toBe(403);
+    expect(await refused.json()).toEqual({ state: 'sign-in-required' });
+    expect(memory.rows.size).toBe(0);
     const saved = await put(admin, { email: ' Bibliotecaria@Escola.Example ', areas: ['saude'] });
     expect(saved.status).toBe(200);
     const answer = (await saved.json()) as {

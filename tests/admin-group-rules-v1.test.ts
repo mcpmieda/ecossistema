@@ -6,7 +6,6 @@ import type { GroupRuleV1 } from '../shared/platform-groups-v1';
 import { setAccessGrantsPortForTestsV1 } from '../server/auth/access-grants-v1';
 import { seal } from '../server/auth/sealed';
 import { createApplicationSession, SESSION_COOKIE } from '../server/auth/session';
-import { setSessionRevocationPortForTestsV1 } from '../server/auth/session-revocation-v1';
 import {
   itemFieldsV1,
   ruleFromItemV1,
@@ -23,6 +22,13 @@ import {
   type GroupsStorePortV1,
 } from '../server/platform/groups/groups-store-v1';
 import { testEnv } from './fixtures';
+import {
+  memoryLockRequestsV1,
+  openSessionsV1,
+  passwordCookieV1,
+  resetLockV1,
+  vouchedSecretariaV1,
+} from './support/lock-server-v1';
 
 /** #1513: the rules of the flow "Grupos por Cargo" (SharePoint list REGRAS) from the Centro. */
 const otherTenantGroup = 'ffffffff-ffff-4fff-8fff-ffffffffffff';
@@ -127,32 +133,30 @@ beforeEach(() => {
     },
     close: async () => undefined,
   } as unknown as GroupsStorePortV1);
-  setSessionRevocationPortForTestsV1(null);
+  openSessionsV1();
+  vouchedSecretariaV1();
 });
 afterEach(() => {
   setGroupRulesForTestsV1(undefined);
   setGroupsGraphForTestsV1(undefined);
   setGroupsStoreForTestsV1(undefined);
-  setSessionRevocationPortForTestsV1(undefined);
+  resetLockV1();
   setAccessGrantsPortForTestsV1(undefined);
 });
 
 async function call(body: object, roles: Array<'ADMINISTRADOR' | 'APOIO'> = ['ADMINISTRADOR']) {
-  const cookie = await seal(
-    createApplicationSession({
-      oid: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
-      name: 'Secretaria Teste',
-      username: 'sec@escola.example',
-      roles,
-    }),
-    testEnv.SESSION_SECRET,
-    'admin-session',
-  );
+  const session = createApplicationSession({
+    oid: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+    name: 'Secretaria Teste',
+    username: 'sec@escola.example',
+    roles,
+  });
+  const cookie = await seal(session, testEnv.SESSION_SECRET, 'admin-session');
   const response = await onRequest({
     request: new Request(`${testEnv.OFFICIAL_ORIGIN}/api/platform/groups`, {
       method: 'POST',
       headers: {
-        Cookie: `${SESSION_COOKIE}=${cookie}`,
+        Cookie: `${SESSION_COOKIE}=${cookie}; ${await passwordCookieV1(session)}`,
         Origin: testEnv.OFFICIAL_ORIGIN,
         'Content-Type': 'application/json',
       },
@@ -179,6 +183,35 @@ describe('#1513 Regras por cargo', () => {
     ])
       expect((await call(body, ['APOIO'])).status).toBe(403);
     expect(rules).toHaveLength(1);
+  });
+
+  it('#1744: the title that starts leading to the Secretaria waits for a second person', async () => {
+    const rows = memoryLockRequestsV1();
+    const lead = (more: object = {}) => ({
+      operation: 'save-rule',
+      cargo: 'Zelador',
+      action: 'ADICIONAR',
+      groupId: testEnv.GROUP_ADMIN_ID,
+      active: true,
+      ...more,
+    });
+    setGroupsGraphForTestsV1({
+      group: async (id: string) => ({ id, name: 'GRUPO DA SECRETARIA' }),
+    } as unknown as GroupsGraphPortV1);
+    const asked = { status: 202, body: { state: 'approval-requested' } };
+    expect(await call(lead())).toMatchObject(asked);
+    // A rule that exists, turned to the Secretaria.
+    expect(await call(lead({ ruleId: '3', cargo: 'professor' }))).toMatchObject(asked);
+    expect(rows.map(({ subject }) => subject)).toEqual(['“Zelador”', '“professor”']);
+    expect(written).toEqual([]);
+    // Off, it leads nobody anywhere.
+    expect((await call(lead({ active: false }))).status).toBe(200);
+
+    // One that already leads there only has its note changed.
+    rules[0] = { ...rules[0]!, groupId: testEnv.GROUP_ADMIN_ID.toUpperCase() };
+    const note = lead({ ruleId: '3', cargo: 'professor', note: 'Conferida' });
+    expect((await call(note)).status).toBe(200);
+    expect(rows).toHaveLength(2);
   });
 
   it('lists the rules, the people to review and the flow log', async () => {

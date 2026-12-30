@@ -1,31 +1,62 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import jsQR from 'jsqr';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { AccountViewV1 } from '../shared/platform-accounts-v1';
+import { LOCK_PATH_V1 } from '../shared/platform-lock-v1';
 import { proposedEmailV1 } from '../src/platform/accounts-client-v1';
 import { AccountsSettingV1 } from '../src/platform/accounts-setting-v1';
+import { LockRequestsSettingV1 } from '../src/platform/lock-requests-setting-v1';
+import { passwordWindowV1 } from './support/lock-window-v1';
 
 const animations = Object.getOwnPropertyDescriptor(Element.prototype, 'getAnimations');
 let calls: Array<Record<string, unknown>>;
+let password: ReturnType<typeof passwordWindowV1>;
+/** Somebody else asks for the change, for the person of the screen to answer. */
+let askAs: (held: 'reset-password' | 'create') => void;
 
 beforeEach(async () => {
   vi.resetModules();
   window.history.replaceState(null, '', '/#/configuracoes');
   const { previewAccountsV1 } = await import('../src/adm-preview/accounts-preview-v1');
+  const { previewAskedV1, previewLockApiV1 } = await import('../src/adm-preview/lock-preview-v1');
   calls = [];
+  window.sessionStorage.clear();
+  password = passwordWindowV1();
   vi.stubGlobal(
     'fetch',
-    vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+    vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const body = String(init?.body);
       calls.push(JSON.parse(body) as Record<string, unknown>);
-      const answer = previewAccountsV1(body);
+      const answer =
+        String(input) === LOCK_PATH_V1 ? previewLockApiV1(body) : previewAccountsV1(body);
       return Response.json(answer.value, { status: answer.status });
     }),
   );
+  const ana = '40000000-0000-4000-8000-000000000002';
+  const bodies = {
+    'reset-password': { operation: 'reset-password', accountId: ana },
+    create: {
+      operation: 'create',
+      name: 'Gilda Nova',
+      email: 'gilda.nova@escola.example',
+      jobTitle: 'secretaria',
+      department: '',
+      licence: 'faculty',
+    },
+  };
+  askAs = (change) =>
+    previewAskedV1({
+      change,
+      subject: 'Alguém (alguem@escola.example)',
+      detail: change === 'create' ? 'secretaria' : null,
+      run: () => previewAccountsV1(JSON.stringify(bodies[change]), true),
+    });
 });
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
   if (animations) Object.defineProperty(Element.prototype, 'getAnimations', animations);
   else delete (Element.prototype as { getAnimations?: unknown }).getAnimations;
@@ -42,6 +73,20 @@ const openAccount = async (user: ReturnType<typeof userEvent.setup>, name: RegEx
   return screen.findByRole('dialog', { name: /^Conta de/u });
 };
 const sent = (operation: string) => calls.filter((call) => call.operation === operation);
+/** What the QR drawn on screen says, each module painted four pixels wide. */
+function readQr(svg: Element) {
+  const side = Number(svg.getAttribute('viewBox')!.split(' ')[2]) * 4;
+  const pixels = new Uint8ClampedArray(side * side * 4).fill(255);
+  for (const [, x, y] of svg
+    .querySelector('path')!
+    .getAttribute('d')!
+    .matchAll(/M(\d+) (\d+)/gu))
+    for (let row = 0; row < 4; row++) {
+      const start = ((Number(y) * 4 + row) * side + Number(x) * 4) * 4;
+      for (let at = start; at < start + 16; at += 4) pixels.fill(0, at, at + 3);
+    }
+  return jsQR(pixels, side, side)?.data;
+}
 
 it('#1744 Contas: finds by name, e-mail, title and situation, and an administrator has no button', async () => {
   const user = userEvent.setup();
@@ -56,7 +101,8 @@ it('#1744 Contas: finds by name, e-mail, title and situation, and an administrat
 
   for (const name of [/Administração Sintética/u, /Preview Local/u]) {
     const panel = await openAccount(user, name);
-    expect(within(panel).getAllByRole('button')).toHaveLength(1);
+    // Only the way out and the QR to sign in, which changes nothing.
+    expect(within(panel).getAllByRole('button')).toHaveLength(2);
     await user.click(within(panel).getByRole('button', { name: 'Fechar' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   }
@@ -64,15 +110,11 @@ it('#1744 Contas: finds by name, e-mail, title and situation, and an administrat
   expect(sent('methods')).toEqual([]);
 });
 
-it('#1744 Contas: a new account goes by Microsoft first, warns of the administrator title and shows the password once', async () => {
+it('#1744 Contas: a new account asks for the password at Microsoft, in a small window, and shows its own once', async () => {
   const user = userEvent.setup();
   render(<AccountsSettingV1 />);
   await user.click(await screen.findByRole('button', { name: 'Nova conta' }));
   const dialog = await screen.findByRole('dialog', { name: 'Nova conta' });
-  // The address and the tab keep nothing of the way to Microsoft.
-  expect(window.location.hash).toBe('#/configuracoes');
-  expect(window.sessionStorage).toHaveLength(0);
-
   await user.type(
     within(dialog).getByRole('textbox', { name: /Nome/u }),
     'Bruno da Costa Fictício',
@@ -81,29 +123,90 @@ it('#1744 Contas: a new account goes by Microsoft first, warns of the administra
   const email = within(dialog).getByRole<HTMLInputElement>('textbox', { name: /E-mail/u });
   expect(email.value).toBe('bruno.costa.ficticio@escola.example');
   const title = within(dialog).getByRole('combobox', { name: /Cargo/u });
-  const create = within(dialog).getByRole('button', { name: 'Criar conta' });
   // The list of suggestions closes before the rest of the window can be used.
-  await user.type(title, 'Secretaria{Escape}');
-  expect(within(dialog).getByText('Este cargo dá acesso de administrador ao Centro.')).toBeTruthy();
-  expect(create.hasAttribute('disabled')).toBe(true);
-  await user.click(within(dialog).getByRole('checkbox', { name: 'Dar acesso de administrador' }));
-  expect(create.hasAttribute('disabled')).toBe(false);
-  await user.click(create);
+  await user.type(title, 'professor{Escape}');
+  expect(password.open).not.toHaveBeenCalled();
+  await user.click(within(dialog).getByRole('button', { name: 'Criar conta' }));
 
-  const password = await screen.findByRole('dialog', { name: 'Senha provisória' });
-  const value = within(password).getByRole('status').textContent!;
+  const given = await screen.findByRole('dialog', { name: 'Senha provisória' });
+  const value = within(given).getByRole('status').textContent!;
   expect(value).toMatch(/^\w{4}-\w{4}-\w{4}$/u);
+  expect(within(given).getByRole('img', { name: /^QR para entrar com bruno/u })).toBeTruthy();
+  expect(password.open).toHaveBeenCalledTimes(1);
+  expect(password.close).toHaveBeenCalled();
+  // The page stayed where it was.
+  expect(window.location.hash).toBe('#/configuracoes');
   expect(sent('create')).toMatchObject([
-    {
-      name: 'Bruno da Costa Fictício',
-      jobTitle: 'Secretaria',
-      licence: 'faculty',
-      confirmAdmin: true,
-    },
+    { name: 'Bruno da Costa Fictício', jobTitle: 'professor', licence: 'faculty' },
   ]);
-  await user.click(within(password).getByRole('button', { name: 'Já anotei' }));
+  await user.click(within(given).getByRole('button', { name: 'Já anotei' }));
   await waitFor(() => expect(screen.queryByText(value)).toBeNull());
   expect(await names()).toHaveLength(9);
+});
+
+it('#1744 Contas: a title that makes an administrator is asked for, and is not there yet', async () => {
+  const user = userEvent.setup();
+  render(<AccountsSettingV1 />);
+  await user.click(await screen.findByRole('button', { name: 'Nova conta' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Nova conta' });
+  await user.type(within(dialog).getByRole('textbox', { name: /Nome/u }), 'Gilda Nova');
+  await user.type(within(dialog).getByRole('combobox', { name: /Cargo/u }), 'Secretaria{Escape}');
+  expect(within(dialog).getByText('Este cargo dá acesso de administrador ao Centro.')).toBeTruthy();
+  await user.click(within(dialog).getByRole('button', { name: 'Pedir aprovação' }));
+  expect(await screen.findByText(/^Pedido enviado\./u)).toBeTruthy();
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  expect(await names()).toHaveLength(8);
+});
+
+it('#1744 Pedidos: the second person approves with a password of its own, and sees the one given', async () => {
+  askAs('create');
+  askAs('reset-password');
+  const user = userEvent.setup();
+  render(
+    <>
+      <LockRequestsSettingV1 />
+      <AccountsSettingV1 />
+    </>,
+  );
+  const waiting = await screen.findByRole('list', { name: 'Pedidos' });
+  expect(within(waiting).getAllByRole('listitem')).toHaveLength(2);
+  expect(await names()).toHaveLength(8);
+  await user.click(within(waiting).getAllByRole('button', { name: 'Aprovar' })[0]!);
+  const given = await screen.findByRole('dialog', { name: 'Senha provisória' });
+  expect(within(given).getByText('gilda.nova@escola.example')).toBeTruthy();
+  expect(calls.filter(({ operation }) => operation === 'sign-in')).toMatchObject([
+    { act: expect.stringMatching(/^approve:/u) as string },
+  ]);
+  await user.click(within(given).getByRole('button', { name: 'Já anotei' }));
+  // The list below is read again: the account is there.
+  await waitFor(async () => expect(await names()).toHaveLength(9));
+  await user.click(await screen.findByRole('button', { name: 'Recusar' }));
+  expect(await screen.findByText('Pedido recusado.')).toBeTruthy();
+  expect(await screen.findByText('Nenhum pedido.')).toBeTruthy();
+});
+
+it('#1744 Contas: finds who only has the SMS, and shows the QR to sign in', async () => {
+  const user = userEvent.setup();
+  render(<AccountsSettingV1 />);
+  await user.click(await screen.findByRole('radio', { name: 'Só SMS · 5' }));
+  // Elisa, disabled, does not sign in: she is not missing.
+  expect(await names()).toEqual([
+    'Administração Sintética',
+    'Ana Exemplo',
+    'Bruno Fictício',
+    'Fábio Amostra',
+    'Preview Local',
+  ]);
+  expect(screen.getByText(/desliga o SMS a partir de 1º\/02\/2027/u)).toBeTruthy();
+  const panel = await openAccount(user, /Bruno Fictício/u);
+  await user.click(within(panel).getByRole('button', { name: 'QR para entrar' }));
+  const qr = await screen.findByRole('img', {
+    name: 'QR para entrar com bruno.ficticio@escola.example',
+  });
+  // Read as a phone does: Microsoft's own address, the e-mail and nothing else.
+  expect(readQr(qr)).toBe(
+    'https://www.office.com/login?login_hint=bruno.ficticio%40escola.example',
+  );
 });
 
 it('#1744 Contas: a new title takes the person out of the old group unless it is unticked', async () => {
@@ -133,7 +236,7 @@ it('#1744 Contas: a new title takes the person out of the old group unless it is
 it('#1744 Contas: tells what Microsoft kept of the MFA, and deletes only with the name typed', async () => {
   const user = userEvent.setup();
   render(<AccountsSettingV1 />);
-  let panel = await openAccount(user, /Carla Sintética/u);
+  const panel = await openAccount(user, /Carla Sintética/u);
   expect(await within(panel).findByText('Telefone com final 88')).toBeTruthy();
   await user.click(within(panel).getByRole('button', { name: 'Refazer o MFA' }));
   await user.click(
@@ -143,10 +246,7 @@ it('#1744 Contas: tells what Microsoft kept of the MFA, and deletes only with th
     await screen.findByText(/A Microsoft não deixou tirar: Telefone com final 88\./u),
   ).toBeTruthy();
 
-  // Coming back from Microsoft left only the question on screen: the panel is opened again.
   await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
-  panel =
-    screen.queryByRole('dialog', { name: /^Conta de/u }) ?? (await openAccount(user, /Carla/u));
   await user.click(within(panel).getByRole('button', { name: 'Excluir conta' }));
   const ask = await screen.findByRole('alertdialog');
   const confirm = within(ask).getByRole('button', { name: 'Excluir' });
@@ -157,6 +257,8 @@ it('#1744 Contas: tells what Microsoft kept of the MFA, and deletes only with th
   await user.click(confirm);
   expect(await screen.findByText('A conta de Carla Sintética foi excluída.')).toBeTruthy();
   expect(await names()).not.toContain('Carla Sintética');
+  // One password for each; the restoring below goes with the last.
+  expect(password.open).toHaveBeenCalledTimes(2);
 
   await user.click(screen.getByRole('radio', { name: 'Excluídas' }));
   await user.click(await screen.findByRole('button', { name: 'Restaurar Carla Sintética' }));
@@ -179,8 +281,9 @@ it('#1744 Contas: before the Contas app exists the list is only to look at', asy
   render(<AccountsSettingV1 />);
   expect(await screen.findByText('As contas ainda não foram ligadas')).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Nova conta' })).toBeNull();
+  expect(screen.queryByRole('radio', { name: /Só SMS/u })).toBeNull();
   const panel = await openAccount(user, /Bruno Fictício/u);
-  expect(within(panel).getAllByRole('button')).toHaveLength(1);
+  expect(within(panel).getAllByRole('button')).toHaveLength(2);
 });
 
 it('proposes the e-mail as the school writes them', () => {

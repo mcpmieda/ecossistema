@@ -3,7 +3,6 @@ import {
   type LockRequestV1,
   type LockRequestViewV1,
 } from '../../shared/platform-lock-v1';
-import { PASSWORD_CHANNEL_V1 } from '../platform/password-window-v1';
 
 /**
  * The lock of Configurações in the local preview: the small window opens a page of this computer in
@@ -24,15 +23,15 @@ const keep = (held: HeldV1, askedBy: string, mine: boolean) =>
 /** A request somebody else made, so there is one to approve. */
 export const previewAskedV1 = (held: HeldV1) => keep(held, 'Ana Exemplo', false);
 
-let asked: string | null = null;
+let asked: { act: string | null } | null = null;
 let proof: { act: string | null; until: number } | null = null;
-new BroadcastChannel(PASSWORD_CHANNEL_V1).onmessage = ({ data }) => {
-  if (data === 'confirmado')
-    proof = { act: asked, until: Date.now() + LOCK_OPEN_SECONDS_V1 * 1000 };
-};
-/** The password typed in the last minutes; for one change, it serves once. */
+const servesV1 = () => proof !== null && Date.now() < proof.until;
+/** The password typed in the last minutes; for one change, it serves once. The screen only comes to a
+ * change after the small window said it was typed: what was asked for is then a password. */
 function opensV1(act: string | null): boolean {
-  if (!proof || Date.now() >= proof.until) return false;
+  if (asked) proof = { act: asked.act, until: Date.now() + LOCK_OPEN_SECONDS_V1 * 1000 };
+  asked = null;
+  if (!proof || !servesV1()) return false;
   if (act === null) return true;
   if (proof.act !== act) return false;
   proof.act = null;
@@ -61,13 +60,14 @@ export function previewLockApiV1(body: string): ReplyV1 {
   const input = JSON.parse(body) as LockRequestV1;
   switch (input.operation) {
     case 'sign-in':
-      asked = input.act;
-      return ok({
-        operation: 'sign-in',
-        authorizeUrl: input.act === null && opensV1(null) ? null : '/adm-preview-senha.html',
-      });
+      if (input.act === null && servesV1()) return ok({ operation: 'sign-in', authorizeUrl: null });
+      asked = { act: input.act };
+      return ok({ operation: 'sign-in', authorizeUrl: '/adm-preview-senha.html' });
     case 'requests':
-      return ok({ operation: 'requests', requests: requests.map(({ run: _run, ...view }) => view) });
+      return ok({
+        operation: 'requests',
+        requests: requests.map(({ run: _run, ...view }) => view),
+      });
     case 'approve':
     case 'refuse': {
       const index = requests.findIndex(({ id }) => id === input.requestId);

@@ -12,14 +12,14 @@ vi.mock('../server/auth/oidc', async (original) => ({
 import { onRequest } from '../functions/[[path]]';
 import { ACCOUNTS_PATH_V1 } from '../shared/platform-accounts-v1';
 import { ACCESS_AREA_IDS } from '../shared/platform-contract';
+import { LOCK_PATH_V1, lockActV1, type LockActV1 } from '../shared/platform-lock-v1';
 import { setAccessGrantsPortForTestsV1 } from '../server/auth/access-grants-v1';
 import { exchangeCode, verifyIdToken } from '../server/auth/oidc';
 import { seal } from '../server/auth/sealed';
 import { createApplicationSession, SESSION_COOKIE, type Session } from '../server/auth/session';
-import { setSessionRevocationPortForTestsV1 } from '../server/auth/session-revocation-v1';
 import { validateEnv, type RuntimeEnv } from '../server/env';
 import { classifyAdminOperationV1 } from '../server/http/admin-rate-limit-v1';
-import { ACCOUNTS_SIGNED_IN_COOKIE_V1 } from '../server/platform/accounts/accounts-sign-in-v1';
+import { LOCK_SIGNED_IN_COOKIE_V1 } from '../server/platform/lock/lock-sign-in-v1';
 import {
   postgresAccountsStoreV1,
   setAccountsStoreForTestsV1,
@@ -31,6 +31,12 @@ import { setGroupRulesForTestsV1 } from '../server/platform/groups/group-rules-v
 import { setGroupsStoreForTestsV1 } from '../server/platform/groups/groups-store-v1';
 import { testEnv } from './fixtures';
 import { syntheticGraphEnvV1 } from './gradebook/onedrive-sync/graph-env-fixture-v1';
+import {
+  memoryLockRequestsV1,
+  openSessionsV1,
+  passwordCookieV1,
+  resetLockV1,
+} from './support/lock-server-v1';
 import { gradebookDatabaseV1 } from './support/school-database-v1';
 
 /** #1744: the ten guards of the accounts module, over a Graph that answers in memory. */
@@ -120,11 +126,12 @@ function fakeGraph() {
     const action = rest.join('/');
     if (path === '/$batch')
       return json({
-        responses: (body.requests as { id: string }[]).map((request) =>
-          users.has(request.id)
-            ? { id: request.id, status: 200, body: places(request.id) }
-            : { id: request.id, status: 404 },
-        ),
+        responses: (body.requests as { id: string; url: string }[]).map(({ id: of, url }) => {
+          if (!users.has(of)) return { id: of, status: 404 };
+          return url.endsWith('/authentication/methods')
+            ? { id: of, status: 200, body: { value: methods.get(of) ?? [] } }
+            : { id: of, status: 200, body: places(of) };
+        }),
       });
     if (collection === 'groups') {
       const people = members.get(key)!;
@@ -204,6 +211,9 @@ let graph: ReturnType<typeof fakeGraph>;
 let history: AccountChangeRecordV1[];
 let logs: string[];
 let session: Session;
+/** What was told to the Secretaria by e-mail, and what the answers left running. */
+let notices: string[];
+let later: Promise<unknown>[];
 
 beforeAll(async () => {
   const { GRAPH_CREDENTIAL_A: credential } = await syntheticGraphEnvV1();
@@ -213,12 +223,18 @@ beforeAll(async () => {
     GRAPH_CREDENTIAL_B: undefined,
     CONTAS_CLIENT_ID: CONTAS_CLIENT,
     CONTAS_CREDENTIAL_A: credential,
+    PORTAL_SERVICE: {
+      noticeSecretaria: async (subject: string, text: string) =>
+        Boolean(notices.push(`${subject}: ${text}`)),
+    },
   };
 });
 beforeEach(() => {
   graph = fakeGraph();
   history = [];
   logs = [];
+  notices = [];
+  later = [];
   vi.stubGlobal('fetch', graph.fetcher);
   for (const level of ['log', 'error', 'warn'] as const)
     vi.spyOn(console, level).mockImplementation((line) => void logs.push(String(line)));
@@ -242,13 +258,8 @@ beforeEach(() => {
     history: async () => [],
   });
   setGroupsStoreForTestsV1(null);
-  setSessionRevocationPortForTestsV1(null);
-  session = createApplicationSession({
-    oid: ACTOR,
-    name: 'Ana Secretaria',
-    username: 'ana@escola.example',
-    roles: ['ADMINISTRADOR'],
-  });
+  openSessionsV1();
+  signInAs(ACTOR, 'Ana Secretaria');
 });
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -256,16 +267,18 @@ afterEach(() => {
   setGroupRulesForTestsV1(undefined);
   setAccountsStoreForTestsV1(undefined);
   setGroupsStoreForTestsV1(undefined);
-  setSessionRevocationPortForTestsV1(undefined);
+  resetLockV1();
   setAccessGrantsPortForTestsV1(undefined);
 });
 
-const proof = (data: object = {}) =>
-  seal(
-    { oid: ACTOR, sid: session.sid, exp: now() + 600, ...data },
-    testEnv.SESSION_SECRET,
-    'accounts-signed-in',
-  );
+const signInAs = (oid: string, name: string) => {
+  session = createApplicationSession({
+    oid,
+    name,
+    username: 'ana@escola.example',
+    roles: ['ADMINISTRADOR'],
+  });
+};
 async function serve(path: string, init: RequestInit, cookies: string[], environment = env) {
   const sealed = await seal(session, testEnv.SESSION_SECRET, 'admin-session');
   return onRequest({
@@ -278,23 +291,36 @@ async function serve(path: string, init: RequestInit, cookies: string[], environ
       },
     }),
     env: environment,
-    waitUntil: () => undefined,
+    waitUntil: (work: Promise<unknown>) => void later.push(work),
   } as unknown as Parameters<typeof onRequest>[0]);
 }
-/** One call to the module; with `signedIn`, right after the person confirmed their password. */
-async function accounts(body: object, { signedIn = true, environment = env } = {}) {
+/** What the password has to be typed for, alone. */
+const EACH = new Set(['reset-password', 'reset-mfa', 'delete']);
+/** One call; with `signedIn`, right after the person typed the password, for this change when it asks
+ * for one of its own. */
+async function call(
+  path: string,
+  body: object,
+  { signedIn = true, act = null as string | null, environment = env } = {},
+) {
   const response = await serve(
-    ACCOUNTS_PATH_V1,
+    path,
     { method: 'POST', body: JSON.stringify({ contractVersion: 1, ...body }) },
-    signedIn ? [`${ACCOUNTS_SIGNED_IN_COOKIE_V1}=${await proof()}`] : [],
+    signedIn ? [await passwordCookieV1(session, { act })] : [],
     environment,
   );
+  await Promise.all(later);
   return {
     status: response.status,
     body: (await response.json()) as Record<string, unknown>,
     cookie: response.headers.get('Set-Cookie'),
   };
 }
+const accounts = (body: object, options: { signedIn?: boolean; environment?: RuntimeEnv } = {}) => {
+  const { operation = '', accountId = '' } = body as { operation?: string; accountId?: string };
+  const act = EACH.has(operation) ? lockActV1(operation as LockActV1, accountId) : null;
+  return call(ACCOUNTS_PATH_V1, body, { ...options, act });
+};
 const NEW_ACCOUNT = {
   operation: 'create',
   name: 'Carla Nova',
@@ -396,7 +422,7 @@ describe('#1744 Contas: who may change an account', () => {
   it('counts reads apart from changes in the request limiter', () => {
     const kind = (operation: string) =>
       classifyAdminOperationV1(ACCOUNTS_PATH_V1, 'POST', { operation });
-    expect(['list', 'deleted', 'history', 'methods', 'sign-in'].map(kind)).toEqual(
+    expect(['list', 'deleted', 'history', 'methods', 'mfa'].map(kind)).toEqual(
       Array(5).fill('read'),
     );
     expect(['create', 'edit', 'delete', 'restore', 'reset-password'].map(kind)).toEqual(
@@ -433,9 +459,9 @@ describe('#1744 Contas: the key of its own', () => {
     for (const body of changesOf(TEACHER)) await accounts(body);
     await accounts({ operation: 'deleted' });
     await accounts({ operation: 'restore', accountId: TEACHER });
-    const of = (app: string) => graph.calls.filter((call) => call.app === app);
-    expect(of('graph').filter((call) => graph.changes().includes(call))).toEqual([]);
-    expect(new Set(of('contas').map((call) => call.method))).toEqual(
+    const of = (app: string) => graph.calls.filter((item) => item.app === app);
+    expect(of('graph').filter((item) => graph.changes().includes(item))).toEqual([]);
+    expect(new Set(of('contas').map((item) => item.method))).toEqual(
       new Set(['GET', 'POST', 'PATCH', 'DELETE']),
     );
     // The only thing Contas reads is the MFA.
@@ -473,7 +499,7 @@ describe('#1744 Contas: the key of its own', () => {
   });
 });
 
-describe('#1744 Contas: the password is asked again before a sensitive change', () => {
+describe('#1744 the lock: the password is typed before a change', () => {
   const callback = async (query: string, cookie: string, claims: object = { oid: ACTOR }) => {
     vi.mocked(exchangeCode).mockResolvedValue({
       access_token: 'unused',
@@ -483,37 +509,59 @@ describe('#1744 Contas: the password is asked again before a sensitive change', 
     vi.mocked(verifyIdToken).mockResolvedValue(claims as Awaited<ReturnType<typeof verifyIdToken>>);
     const response = await serve(`/auth/callback?${query}`, { method: 'GET' }, [cookie]);
     return {
-      result: /contas=([a-z]+)/u.exec(response.headers.get('Location') ?? '')?.[1],
+      result: /^\/senha-confirmada#([a-z]+)$/u.exec(response.headers.get('Location') ?? '')?.[1],
       cookies: response.headers.getSetCookie(),
     };
   };
-  const start = async () => {
-    const { body, cookie } = await accounts({ operation: 'sign-in' }, { signedIn: false });
+  const start = async (act: string | null = null) => {
+    const { body, cookie } = await call(
+      LOCK_PATH_V1,
+      { operation: 'sign-in', act },
+      { signedIn: false },
+    );
     const url = new URL(String(body.authorizeUrl));
     return { url, state: url.searchParams.get('state')!, cookie: cookie!.split(';')[0]! };
   };
+  const send = (body: object, cookie: string) =>
+    serve(
+      ACCOUNTS_PATH_V1,
+      { method: 'POST', body: JSON.stringify({ contractVersion: 1, ...body }) },
+      [cookie],
+    );
 
-  it('refuses each one without it, also with the proof of another session or of eleven minutes ago', async () => {
-    for (const body of [NEW_ACCOUNT, ...changesOf(TEACHER).slice(2)])
+  it('refuses every change without it, also with the proof of another session or of eleven minutes ago', async () => {
+    const restore = { operation: 'restore', accountId: TEACHER };
+    for (const body of [NEW_ACCOUNT, restore, ...changesOf(TEACHER)])
       expect(await accounts(body, { signedIn: false })).toMatchObject({
         status: 403,
         body: { state: 'sign-in-required' },
       });
-    for (const old of [{ sid: 'x'.repeat(22) }, { oid: OTHER }, { exp: now() - 1 }]) {
-      const cookie = `${ACCOUNTS_SIGNED_IN_COOKIE_V1}=${await proof(old)}`;
-      const body = { contractVersion: 1, operation: 'end-sessions', accountId: TEACHER };
-      const answer = await serve(ACCOUNTS_PATH_V1, { method: 'POST', body: JSON.stringify(body) }, [
-        cookie,
-      ]);
-      expect(answer.status).toBe(403);
-    }
+    const body = { operation: 'end-sessions', accountId: TEACHER };
+    for (const old of [{ sid: 'x'.repeat(22) }, { oid: OTHER }, { exp: now() - 1 }])
+      expect((await send(body, await passwordCookieV1(session, old))).status).toBe(403);
     expect(graph.changes()).toEqual([]);
-    // Editing and disabling can be undone on the spot: they do not ask.
-    expect((await accounts(edit({ department: 'Artes' }), { signedIn: false })).status).toBe(200);
+    expect(history).toEqual([]);
+  });
+
+  it('the changes that take an account over ask for it each time, for that account alone', async () => {
+    const [reset, , redo, remove] = changesOf(TEACHER).slice(2);
+    // The password of the last minutes, or the one typed for something else, does not serve.
+    for (const act of [null, lockActV1('delete', OTHER), lockActV1('reset-mfa', OTHER)])
+      for (const body of [reset!, redo!, remove!])
+        expect((await send(body, await passwordCookieV1(session, { act }))).status).toBe(403);
+    expect(graph.changes()).toEqual([]);
+
+    // Typed for this one, it serves once, and then only the ordinary changes.
+    const cookie = await passwordCookieV1(session, { act: lockActV1('reset-password', TEACHER) });
+    expect((await send(reset!, cookie)).status).toBe(200);
+    expect((await send(reset!, cookie)).status).toBe(403);
+    expect((await send(edit({ department: 'Artes' }), cookie)).status).toBe(200);
+    expect(history.map(({ action }) => action)).toEqual(['reset-password', 'edit']);
   });
 
   it('goes to Microsoft asking for the password and no permission, and the proof opens the change', async () => {
-    const { url, state, cookie } = await start();
+    const act = lockActV1('delete', TEACHER);
+    const { url, state, cookie } = await start(act);
     expect(url.searchParams.get('prompt')).toBe('login');
     expect(url.searchParams.get('scope')).toBe('openid profile');
     expect(url.searchParams.get('login_hint')).toBe('ana@escola.example');
@@ -522,23 +570,18 @@ describe('#1744 Contas: the password is asked again before a sensitive change', 
       auth_time: now(),
     });
     expect(back.result).toBe('confirmado');
-    const signedIn = back.cookies.find((line) => line.startsWith(ACCOUNTS_SIGNED_IN_COOKIE_V1))!;
+    const signedIn = back.cookies.find((line) => line.startsWith(LOCK_SIGNED_IN_COOKIE_V1))!;
     expect(signedIn).toMatch(/HttpOnly; Secure; SameSite=Lax; Max-Age=600$/u);
-    const answer = await serve(
-      ACCOUNTS_PATH_V1,
-      {
-        method: 'POST',
-        body: JSON.stringify({
-          contractVersion: 1,
-          operation: 'end-sessions',
-          accountId: TEACHER,
-        }),
-      },
-      [signedIn.split(';')[0]!],
-    );
-    expect(answer.status).toBe(200);
-    // While it lasts, nobody is sent to Microsoft again.
-    expect((await accounts({ operation: 'sign-in' })).body.authorizeUrl).toBeNull();
+    const proof = signedIn.split(';')[0]!;
+    expect((await send({ operation: 'end-sessions', accountId: TEACHER }, proof)).status).toBe(200);
+    expect((await send(changesOf(TEACHER).at(-1)!, proof)).status).toBe(200);
+    // While it lasts, nobody is sent to Microsoft again for an ordinary change; for one of its own, yes.
+    const again = async (what: string | null) =>
+      (await call(LOCK_PATH_V1, { operation: 'sign-in', act: what })).body.authorizeUrl;
+    expect(await again(null)).toBeNull();
+    expect(await again(act)).toContain('prompt=login');
+    // Only what the lock knows may be asked for.
+    expect((await call(LOCK_PATH_V1, { operation: 'sign-in', act: 'edit:x' })).status).toBe(400);
   });
 
   it('proves nothing with another account, a sign-in of before, a cancel or another state', async () => {
@@ -548,9 +591,14 @@ describe('#1744 Contas: the password is asked again before a sensitive change', 
     expect((await callback(code, cookie, { oid: ACTOR, auth_time: now() - 3600 })).result).toBe(
       'recusado',
     );
+    // Without the hour the password was typed, somebody may have gone by without it.
+    const unknown = await callback(code, cookie, { oid: ACTOR });
+    expect(unknown.result).toBe('falhou');
+    expect(unknown.cookies.join()).not.toContain(LOCK_SIGNED_IN_COOKIE_V1);
+    expect(logs.join()).toContain('no-auth-time');
     const cancelled = await callback(`error=access_denied&state=${state}`, cookie);
     expect(cancelled.result).toBe('cancelado');
-    expect(cancelled.cookies.join()).not.toContain(ACCOUNTS_SIGNED_IN_COOKIE_V1);
+    expect(cancelled.cookies.join()).not.toContain(LOCK_SIGNED_IN_COOKIE_V1);
     // An ordinary sign-in is not taken for this one.
     expect((await callback('code=abc&state=other', cookie)).result).toBeUndefined();
   });
@@ -632,19 +680,6 @@ describe('#1744 Contas: a new account and its password', () => {
 });
 
 describe('#1744 Contas: the job title gives and takes access', () => {
-  it('asks to confirm the title that makes an administrator, on a new account and on an edit', async () => {
-    const refused = { status: 409, body: { state: 'admin-confirmation' } };
-    const director = { jobTitle: ' Diretor ' };
-    expect(await accounts({ ...NEW_ACCOUNT, ...director })).toMatchObject(refused);
-    expect(await accounts(edit(director))).toMatchObject(refused);
-    expect(graph.changes()).toEqual([]);
-    expect((await accounts(edit({ ...director, confirmAdmin: true }))).status).toBe(200);
-    expect(graph.users.get(TEACHER)!.jobTitle).toBe('Diretor');
-    expect(history.at(-1)).toMatchObject({ action: 'edit', detail: 'professor → Diretor' });
-    // The same title again is no news.
-    expect((await accounts(edit({ jobTitle: 'diretor' }))).status).toBe(200);
-  });
-
   it('changes only what was changed in the form: the title somebody else gave meanwhile stays', async () => {
     graph.users.get(TEACHER)!.jobTitle = 'coordenador';
     const { name: _name, jobTitle: _title, ...form } = edit({ department: 'Anexo' });
@@ -723,8 +758,30 @@ describe('#1744 Contas: the MFA, deleting and restoring', () => {
       status: 200,
       body: { remaining: [] },
     });
-    expect(graph.methods.get(TEACHER)!.map((item) => item.id)).toEqual(['p', 'key']);
+    expect(graph.methods.get(TEACHER)!.map((item) => item.id)).toEqual(['p']);
     expect(history.at(-1)).toMatchObject({ action: 'reset-mfa', outcome: 'done' });
+  });
+
+  it('says what each account has registered, with the key of Contas and only to the Secretaria', async () => {
+    const answer = await accounts({ operation: 'mfa' }, { signedIn: false });
+    expect(answer.body.accounts).toMatchObject({
+      [TEACHER]: ['phone', 'authenticator', 'passkey'],
+      [OTHER]: [],
+    });
+    expect(graph.calls.at(-1)).toMatchObject({ app: 'contas', path: '/$batch' });
+    graph.members.get(SECRETARIA)!.delete(ACTOR);
+    expect((await accounts({ operation: 'mfa' })).status).toBe(401);
+  });
+
+  it('takes the access key too, and tells it when Microsoft keeps it from the app', async () => {
+    const redo = { operation: 'reset-mfa', accountId: TEACHER };
+    const key = `DELETE /users/${TEACHER}/authentication/fido2Methods/key`;
+    graph.fails.set(key, 403);
+    expect((await accounts(redo)).body.remaining).toEqual([{ kind: 'passkey', ending: null }]);
+    expect(history.at(-1)).toMatchObject({ outcome: 'partial' });
+    graph.fails.clear();
+    expect((await accounts(redo)).body.remaining).toEqual([]);
+    expect(graph.methods.get(TEACHER)!.map((method) => method.id)).toEqual(['p']);
   });
 
   it('tells what Microsoft did not let go', async () => {
@@ -807,6 +864,127 @@ describe('#1744 Contas: the MFA, deleting and restoring', () => {
       ['restore', 'bruno.professor@escola.example', 'failed'],
       ['restore', 'bruno.professor@escola.example', 'done'],
     ]);
+  });
+});
+
+describe('#1744 the lock: a second person of the Secretaria', () => {
+  const asked = { status: 202, body: { state: 'approval-requested' } };
+  const director = { jobTitle: ' Diretor ' };
+  const lock = (operation: 'approve' | 'refuse' | 'requests', requestId?: string) =>
+    call(
+      LOCK_PATH_V1,
+      { operation, ...(requestId && { requestId }) },
+      { act: requestId ? lockActV1('approve', requestId) : null },
+    );
+
+  it('approves what makes an administrator, and sees the password of the new account', async () => {
+    const rows = memoryLockRequestsV1();
+    expect(await accounts({ ...NEW_ACCOUNT, ...director })).toMatchObject(asked);
+    expect(await accounts(edit(director))).toMatchObject(asked);
+    expect(graph.changes()).toEqual([]);
+    expect(history).toEqual([]);
+    expect(notices).toEqual([
+      expect.stringMatching(
+        /^Pedido para aprovar no Centro: Ana Secretaria pede: Criar a conta de Carla Nova \(carla\.nova@escola\.example\), com o cargo Diretor\./u,
+      ),
+      expect.stringContaining(
+        'Mudar o cargo de Bruno Professor (bruno.professor@escola.example): professor → Diretor.',
+      ),
+    ]);
+
+    signInAs(OTHER, 'Olga Secretaria');
+    const waiting = (await lock('requests')).body.requests as { id: string; mine: boolean }[];
+    expect(waiting.map(({ mine }) => mine)).toEqual([false, false]);
+    // The password of the last minutes is not enough to approve.
+    const loose = await call(LOCK_PATH_V1, { operation: 'approve', requestId: waiting[0]!.id });
+    expect(loose).toMatchObject({ status: 403, body: { state: 'sign-in-required' } });
+    const created = await lock('approve', waiting[0]!.id);
+    expect(created).toMatchObject({
+      status: 200,
+      body: { answer: { operation: 'create', account: { id: NEW, jobTitle: 'Diretor' } } },
+    });
+    const { password } = created.body.answer as { password: string };
+    expect(password).toMatch(/^\w{4}-\w{4}-\w{4}$/u);
+    expect((await lock('approve', waiting[1]!.id)).status).toBe(200);
+    expect(graph.users.get(TEACHER)!.jobTitle).toBe('Diretor');
+    expect(history).toMatchObject([
+      {
+        action: 'create',
+        actorOid: OTHER,
+        actorName: 'Olga Secretaria, a pedido de Ana Secretaria',
+      },
+      { action: 'edit', detail: 'professor → Diretor' },
+    ]);
+    // The password is in the answer and nowhere else.
+    for (const kept of [notices.join(), logs.join(), JSON.stringify([rows, history])])
+      expect(kept).not.toContain(password);
+    // The same title again is no news.
+    expect((await accounts(edit({ jobTitle: 'diretor' }))).status).toBe(200);
+  });
+
+  it('the password and the MFA of somebody of the Secretaria are not of one person alone', async () => {
+    const rows = memoryLockRequestsV1();
+    for (const operation of ['reset-password', 'reset-mfa'])
+      expect(await accounts({ operation, accountId: OTHER.toUpperCase() })).toMatchObject(asked);
+    expect(graph.changes()).toEqual([]);
+    // Whoever asked cannot approve it, nor may the person themselves.
+    const [first] = rows;
+    expect((await lock('approve', first!.id)).body.state).toBe('request-gone');
+    signInAs(OTHER, 'Olga Secretaria');
+    expect((await lock('approve', first!.id)).body.state).toBe('own-account');
+    expect(first!.answer).toBeNull();
+
+    // A third one does; it is only told, by e-mail, as approved.
+    const third = id(7);
+    graph.users.set(third, user(third, 'Rita Secretaria', 'secretaria'));
+    graph.members.get(SECRETARIA)!.add(third);
+    signInAs(third, 'Rita Secretaria');
+    notices.length = 0;
+    expect(await lock('approve', first!.id)).toMatchObject({
+      status: 200,
+      body: { answer: { account: { name: 'Olga Secretaria' }, password: expect.any(String) } },
+    });
+    expect(notices).toEqual([
+      expect.stringContaining(
+        'Rita Secretaria aprovou o pedido de Ana Secretaria: Trocar a senha de Olga Secretaria',
+      ),
+    ]);
+  });
+
+  it('refuses it, or gives it up, and nobody who left the Secretaria answers', async () => {
+    const rows = memoryLockRequestsV1();
+    await accounts(edit(director));
+    signInAs(OTHER, 'Olga Secretaria');
+    graph.members.get(SECRETARIA)!.delete(OTHER);
+    for (const operation of ['approve', 'refuse'] as const)
+      expect((await lock(operation, rows[0]!.id)).status).toBe(401);
+    graph.members.get(SECRETARIA)!.add(OTHER);
+    expect((await lock('refuse', rows[0]!.id)).status).toBe(200);
+    expect(rows[0]!.answer).toBe('refused');
+    expect(notices.at(-1)).toContain('Olga Secretaria recusou o pedido de Ana Secretaria');
+
+    const told = notices.length;
+    await accounts(edit(director));
+    await lock('refuse', rows[1]!.id);
+    expect(rows[1]!.answer).toBe('withdrawn');
+    // Told when it was asked, not when whoever asked gave up.
+    expect(notices).toHaveLength(told + 1);
+    expect(graph.changes()).toEqual([]);
+  });
+
+  it('tells by e-mail what takes an account over, and a notice that did not leave changes nothing', async () => {
+    const [, disable, reset, , redo, remove] = changesOf(TEACHER);
+    for (const body of [disable!, reset!, redo!, remove!])
+      expect((await accounts(body)).status).toBe(200);
+    expect(notices.map((notice) => notice.split('\n')[0])).toEqual([
+      'Mudança em conta da escola: Ana Secretaria trocou a senha de Bruno Professor (bruno.professor@escola.example).',
+      'Mudança em conta da escola: Ana Secretaria refez o MFA de Bruno Professor (bruno.professor@escola.example).',
+      'Mudança em conta da escola: Ana Secretaria excluiu a conta de Bruno Professor (bruno.professor@escola.example).',
+    ]);
+    const mute = { ...env, PORTAL_SERVICE: undefined };
+    const other = { operation: 'delete', accountId: OTHER, confirmName: 'Olga Secretaria' };
+    expect((await accounts(other, { environment: mute })).status).toBe(200);
+    expect(logs.join()).toContain('lock_notice_not_sent');
   });
 });
 

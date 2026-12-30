@@ -2,7 +2,9 @@
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { LOCK_PATH_V1 } from '../shared/platform-lock-v1';
 import { GroupRulesSettingV1 } from '../src/platform/group-rules-setting-v1';
+import { passwordWindowV1 } from './support/lock-window-v1';
 
 const animations = Object.getOwnPropertyDescriptor(Element.prototype, 'getAnimations');
 let calls: Array<Record<string, unknown>>;
@@ -10,19 +12,24 @@ let calls: Array<Record<string, unknown>>;
 beforeEach(async () => {
   vi.resetModules();
   const { previewGroupsV1 } = await import('../src/adm-preview/groups-preview-v1');
+  const { previewLockApiV1 } = await import('../src/adm-preview/lock-preview-v1');
   calls = [];
+  window.sessionStorage.clear();
+  passwordWindowV1();
   vi.stubGlobal(
     'fetch',
-    vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+    vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const body = String(init?.body);
-      calls.push(JSON.parse(body) as Record<string, unknown>);
-      const answer = previewGroupsV1(body);
+      const isLock = String(input) === LOCK_PATH_V1;
+      if (!isLock) calls.push(JSON.parse(body) as Record<string, unknown>);
+      const answer = isLock ? previewLockApiV1(body) : previewGroupsV1(body);
       return Response.json(answer.value, { status: answer.status });
     }),
   );
 });
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
   if (animations) Object.defineProperty(Element.prototype, 'getAnimations', animations);
   else delete (Element.prototype as { getAnimations?: unknown }).getAnimations;

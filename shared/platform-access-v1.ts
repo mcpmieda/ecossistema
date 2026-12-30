@@ -48,5 +48,4 @@ export type AccessGrantChangeRequestV1 = {
  * - `account-not-found`: no single Entra account has that sign-in name or e-mail;
  * - `changed`: someone else changed this grant meanwhile.
  */
-export type AccessFailureStateV1 =
-  LockFailureStateV1 | 'refused' | 'account-not-found' | 'changed';
+export type AccessFailureStateV1 = LockFailureStateV1 | 'refused' | 'account-not-found' | 'changed';

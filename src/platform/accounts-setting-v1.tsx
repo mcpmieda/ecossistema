@@ -63,15 +63,15 @@ const SITUATIONS_V1: readonly (readonly [SituationV1, string])[] = [
   ['desativadas', 'Desativadas'],
   ['excluidas', 'Excluídas'],
 ];
-/** What people have to prove who they are, known only once Contas is on. */
+/** Who still has to register a way to prove who they are; known only once Contas is on. */
 const MFA_SITUATIONS_V1: readonly (readonly [SituationV1, string])[] = [
   ['so-sms', 'Só SMS'],
   ['sem-mfa', 'Sem MFA'],
 ];
 type MfaV1 = Readonly<Record<string, readonly AccountMethodKindV1[]>>;
-/** An account Microsoft did not answer for is in neither. */
+/** Of the ways to sign in, only of who can: an account Microsoft did not answer for is in neither. */
 function inSituationV1(account: AccountViewV1, situation: SituationV1, mfa: MfaV1): boolean {
-  const kinds = mfa[account.id];
+  const kinds = account.enabled ? mfa[account.id] : undefined;
   switch (situation) {
     case 'ativas':
       return account.enabled;
@@ -407,6 +407,9 @@ function AccountListV1({
     (account) => matches(account) && inSituationV1(account, situation, mfa),
   );
   const situations = connected ? [...SITUATIONS_V1, ...MFA_SITUATIONS_V1] : SITUATIONS_V1;
+  const missing = (id: SituationV1) =>
+    accounts.filter((account) => inSituationV1(account, id, mfa)).length;
+  const isRead = Object.keys(mfa).length > 0;
 
   return (
     <div className="grid grid-cols-1 gap-4">
@@ -456,16 +459,25 @@ function AccountListV1({
           if (next) setSituation(next[0]);
         }}
       >
-        {situations.map(([id, label]) => (
-          <ToggleButton key={id} id={id} className="max-sm:w-full">
-            {label}
-          </ToggleButton>
-        ))}
+        {situations.map(([id, label]) => {
+          const isOfMfa = id === 'so-sms' || id === 'sem-mfa';
+          return (
+            // Room for the count, which comes after the list.
+            <ToggleButton
+              key={id}
+              id={id}
+              className={`max-sm:w-full ${isOfMfa ? 'sm:min-w-28' : ''}`}
+            >
+              {label}
+              {isOfMfa && isRead ? ` · ${missing(id)}` : ''}
+            </ToggleButton>
+          );
+        })}
       </ToggleButtonGroup>
       {situation === 'so-sms' ? (
         <p className="text-sm text-muted">
           A Microsoft desliga o SMS a partir de {SMS_ENDS_V1}. Até lá, cada pessoa precisa cadastrar
-          a chave de acesso.
+          a chave de acesso, que abre a conta com a digital.
         </p>
       ) : null}
       {situation === 'excluidas' ? (

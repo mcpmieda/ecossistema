@@ -153,8 +153,7 @@ async function answerV1(
         return reply(await refuseV1(env, session, input.requestId, later));
     }
   } catch (error) {
-    const { state, status } =
-      error instanceof GroupsRefusalV1 ? error : accountsFailureV1(error);
+    const { state, status } = error instanceof GroupsRefusalV1 ? error : accountsFailureV1(error);
     if (status >= 500)
       console.error(
         JSON.stringify({

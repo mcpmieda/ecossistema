@@ -5,10 +5,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { onRequest } from '../functions/[[path]]';
 import { ACCESS_AREA_IDS } from '../shared/platform-contract';
 import type { GroupPersonV1 } from '../shared/platform-groups-v1';
+import { LOCK_PATH_V1, lockActV1 } from '../shared/platform-lock-v1';
 import { setAccessGrantsPortForTestsV1 } from '../server/auth/access-grants-v1';
 import { seal } from '../server/auth/sealed';
 import { createApplicationSession, SESSION_COOKIE } from '../server/auth/session';
-import { setSessionRevocationPortForTestsV1 } from '../server/auth/session-revocation-v1';
+import { setSessionDirectoryPortForTestsV1 } from '../server/auth/session-directory-v1';
 import { classifyAdminOperationV1 } from '../server/http/admin-rate-limit-v1';
 import type { RuntimeEnv } from '../server/env';
 import {
@@ -29,6 +30,13 @@ import {
   type ManagedGroupV1,
 } from '../server/platform/groups/groups-store-v1';
 import { testEnv } from './fixtures';
+import {
+  memoryLockRequestsV1,
+  openSessionsV1,
+  passwordCookieV1,
+  resetLockV1,
+  vouchedSecretariaV1,
+} from './support/lock-server-v1';
 
 const adminOid = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const ownerId = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
@@ -138,17 +146,21 @@ function memoryStore() {
   return { port, managed, changes };
 }
 
-const cookieFor = async (roles: Array<'ADMINISTRADOR' | 'APOIO'>, oid = adminOid) =>
-  `${SESSION_COOKIE}=${await seal(
-    createApplicationSession({
-      oid,
-      name: 'Secretaria Teste',
-      username: 'sec@escola.example',
-      roles,
-    }),
-    testEnv.SESSION_SECRET,
-    'admin-session',
-  )}`;
+/** The session, right after its person typed the password; without it, only what is read. */
+const cookieFor = async (
+  roles: Array<'ADMINISTRADOR' | 'APOIO'>,
+  oid = adminOid,
+  hasPassword = true,
+) => {
+  const session = createApplicationSession({
+    oid,
+    name: 'Secretaria Teste',
+    username: 'sec@escola.example',
+    roles,
+  });
+  const cookie = `${SESSION_COOKIE}=${await seal(session, testEnv.SESSION_SECRET, 'admin-session')}`;
+  return hasPassword ? `${cookie}; ${await passwordCookieV1(session)}` : cookie;
+};
 
 async function groups(body: unknown, cookie?: string, environment = env) {
   const response = await onRequest({
@@ -174,13 +186,14 @@ beforeEach(() => {
   store = memoryStore();
   setGroupsGraphForTestsV1(entra.port);
   setGroupsStoreForTestsV1(store.port);
-  setSessionRevocationPortForTestsV1(null);
+  openSessionsV1();
+  vouchedSecretariaV1();
 });
 afterEach(() => {
   setGroupsGraphForTestsV1(undefined);
   setGroupsStoreForTestsV1(undefined);
   setGroupRulesForTestsV1(undefined);
-  setSessionRevocationPortForTestsV1(undefined);
+  resetLockV1();
   setAccessGrantsPortForTestsV1(undefined);
 });
 
@@ -650,5 +663,96 @@ describe('Grupos: the history keeps five months (D06)', () => {
     } finally {
       await pg.close();
     }
+  });
+});
+
+describe('#1744 Grupos: the lock', () => {
+  const OTHER = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+  const add = (groupId: string) => ({ operation: 'add-member', groupId, email: person.email });
+  /** A second person of the Secretaria answers, with the password typed for it. */
+  async function answer(operation: 'approve' | 'refuse', requestId: string, oid = OTHER) {
+    const session = createApplicationSession({ oid, name: 'Olga', roles: ['ADMINISTRADOR'] });
+    const sealed = await seal(session, testEnv.SESSION_SECRET, 'admin-session');
+    const password = await passwordCookieV1(session, { act: lockActV1('approve', requestId) });
+    const later: Promise<unknown>[] = [];
+    const response = await onRequest({
+      request: new Request(`${testEnv.OFFICIAL_ORIGIN}${LOCK_PATH_V1}`, {
+        method: 'POST',
+        headers: {
+          Cookie: `${SESSION_COOKIE}=${sealed}; ${password}`,
+          Origin: testEnv.OFFICIAL_ORIGIN,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ contractVersion: 1, operation, requestId }),
+      }),
+      env,
+      waitUntil: (work: Promise<unknown>) => void later.push(work),
+    } as unknown as Parameters<typeof onRequest>[0]);
+    await Promise.all(later);
+    return { status: response.status, body: (await response.json()) as Record<string, unknown> };
+  }
+
+  it('nothing changes without the password, nor for who is no longer of the Secretaria', async () => {
+    const changes = [
+      add(testEnv.GROUP_PROFESSOR_ID),
+      { operation: 'remove-member', groupId: testEnv.GROUP_PROFESSOR_ID, personId: person.id },
+      { operation: 'create-group', name: 'Biblioteca' },
+      { operation: 'delete-start', groupId: createdId, confirmName: 'Biblioteca' },
+      { operation: 'save-rule', cargo: 'x', action: 'IGNORAR', active: true },
+      { operation: 'delete-rule', ruleId: '3' },
+    ];
+    const without = await cookieFor(['ADMINISTRADOR'], adminOid, false);
+    for (const body of changes)
+      expect(await groups(body, without)).toMatchObject({
+        status: 403,
+        body: { state: 'sign-in-required' },
+      });
+    expect((await groups({ operation: 'list' }, without)).status).toBe(200);
+    setSessionDirectoryPortForTestsV1({ person: async () => null });
+    for (const body of changes) expect((await groups(body)).status).toBe(401);
+    expect(store.changes).toEqual([]);
+    expect(entra.port.addMember).not.toHaveBeenCalled();
+  });
+
+  it('who goes to the Secretaria waits for a second person, and the history tells both', async () => {
+    const rows = memoryLockRequestsV1();
+    const members = entra.members.get(testEnv.GROUP_ADMIN_ID)!;
+    const asked = { status: 202, body: { state: 'approval-requested' } };
+    expect(await groups(add(testEnv.GROUP_ADMIN_ID.toUpperCase()))).toMatchObject(asked);
+    expect(rows).toMatchObject([
+      { change: 'add-member', subject: 'Pessoa Teste (pessoa@escola.example)' },
+    ]);
+    expect(members.has(person.id)).toBe(false);
+    expect(store.changes).toEqual([]);
+    // Any other group goes at once.
+    expect((await groups(add(testEnv.GROUP_PROFESSOR_ID))).status).toBe(200);
+
+    // Whoever asked does not approve, whatever they typed.
+    const gone = { status: 409, body: { state: 'request-gone' } };
+    expect(await answer('approve', rows[0]!.id, adminOid)).toMatchObject(gone);
+    // It did not happen: the request goes on waiting.
+    vi.mocked(entra.port.addMember).mockRejectedValueOnce(new GraphError(503, 'synthetic'));
+    expect((await answer('approve', rows[0]!.id)).status).toBe(503);
+    expect(rows[0]!.answer).toBeNull();
+    expect(await answer('approve', rows[0]!.id)).toMatchObject({
+      status: 200,
+      body: { answer: { operation: 'add-member', result: 'added' } },
+    });
+    expect(members.has(person.id)).toBe(true);
+    expect(store.changes.at(-1)).toMatchObject({
+      actorOid: OTHER,
+      actorName: 'Olga, a pedido de Secretaria Teste',
+      outcome: 'done',
+    });
+    expect(await answer('approve', rows[0]!.id)).toMatchObject(gone);
+  });
+
+  it('refused, it does not happen', async () => {
+    const rows = memoryLockRequestsV1();
+    await groups(add(testEnv.GROUP_ADMIN_ID));
+    expect((await answer('refuse', rows[0]!.id)).status).toBe(200);
+    expect(rows[0]!.answer).toBe('refused');
+    expect((await answer('approve', rows[0]!.id)).status).toBe(409);
+    expect(entra.port.addMember).not.toHaveBeenCalled();
   });
 });

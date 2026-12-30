@@ -27,11 +27,7 @@ import {
   withSecurityHeaders,
 } from '../../http/security';
 import type { LockContextV1 } from '../lock/lock-requests-v1';
-import {
-  LockRefusalV1,
-  requireSecretariaNowV1,
-  requireUnlockedV1,
-} from '../lock/lock-sign-in-v1';
+import { LockRefusalV1, requireSecretariaNowV1, requireUnlockedV1 } from '../lock/lock-sign-in-v1';
 import {
   accountViewV1,
   createAccountV1,
