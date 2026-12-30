@@ -16,36 +16,40 @@ import {
 import { nameOf } from './measures';
 import { classIn, NOTHING, partCalled, restOf, type Reading } from './understand';
 
-/** The grades of a request, in the class that was said or, without it, the one of whoever they are of. */
-function gradesRead(action: ActionV1<'grade'>, known: Known, named: SchoolClass | null): Told {
-  const { class: name, part: called, when, marks, rest, all, except, doubt } = action;
-  if (doubt) return { line: '', unread: doubt.trim() };
+type Graded = { target: SchoolClass; people: ReturnType<typeof peopleOf>; doubt?: Told };
+/** Whoever each grade is of, all in one class: the one that was said or, without it, theirs. What only the
+ * teacher knows is asked (`doubt`). */
+function gradedIn(action: ActionV1<'grade'>, known: Known, named: SchoolClass | null): Graded {
+  const { class: name, marks } = action;
   const said = name ? groupCalled(name, known) : named;
-  const near = said ? { ...known, group: said } : known;
   const people = peopleOf(
     marks.map(({ who }) => who),
-    near,
-  ).map(({ name: who, found }) => ({
-    name: who,
-    found: said ? found.filter(({ group }) => group === said) : found,
-  }));
+    said ? { ...known, group: said } : known,
+  ).map((one) => ({ ...one, found: one.found.filter(({ group }) => !said || group === said) }));
   if (people.some(({ found }) => !found.length))
     throw new Unanswered(`Esse aluno não é do ${nameOf(said!)}, então não lancei nada.`);
+  const target = said ?? people[0]?.found[0]!.group ?? known.group;
   // Of two with the same name in a class the teacher touches one, there; of two classes, a card says which.
   const apart = people.find(({ found }) => new Set(found.map(({ group }) => group)).size > 1);
-  if (apart) return askWho(apart, action);
-  const groups = new Set(people.map(({ found }) => found[0]!.group));
-  if (groups.size > 1)
+  if (apart) return { target, people, doubt: askWho(apart, action) };
+  if (people.some(({ found }) => found[0]!.group !== target))
     throw new Unanswered('São alunos de turmas diferentes. Diga as notas de uma turma por vez.');
-  const target = said ?? [...groups][0] ?? known.group;
   // Of a class with two subjects of theirs, and none said nor in sight, the teacher says which.
   const isOne = named || (name ? classIn(name, known.group).isOfSubject : !people.length);
   const both = isOne ? [target] : groupsCalled(target.label, known);
-  if (both.length > 1)
-    return {
-      line: 'De qual matéria?',
-      cards: both.map((one) => ({ label: nameOf(one), action: { ...action, class: nameOf(one) } })),
-    };
+  if (both.length === 1) return { target, people };
+  const cards = both.map((one) => ({
+    label: nameOf(one),
+    action: { ...action, class: nameOf(one) },
+  }));
+  return { target, people, doubt: { line: 'De qual matéria?', cards } };
+}
+/** The grades of a request, each in its place of the trimester in sight. */
+function gradesRead(action: ActionV1<'grade'>, known: Known, named: SchoolClass | null): Told {
+  const { part: called, when, marks, rest, all, except, doubt } = action;
+  if (doubt) return { line: '', unread: doubt.trim() };
+  const { target, people, doubt: asked } = gradedIn(action, known, named);
+  if (asked) return asked;
   const term = known.termOf(target.id);
   if (Number(when) && when !== String(term.id))
     return {
