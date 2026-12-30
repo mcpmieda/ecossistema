@@ -2,6 +2,7 @@
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import type { AskedLineV1 } from '../../../shared/teachers/assistant-v1';
 import type {
   MarkHistoryV1,
   TeachersPanelChangeV1,
@@ -35,11 +36,15 @@ const group = (id: string, code: string, subject: string, code_: string) => ({
 let panel: TeachersPanelV1;
 let sent: TeachersPanelChangeV1[];
 let history: { asked: URLSearchParams; answer: () => Response }[];
+/** What is asked of the requests to the robot, and each page of them. */
+let wanted: URLSearchParams[];
+let pages: AskedLineV1[][];
 
 beforeEach(() => {
   scope.now = { year: 2027, failure: null };
   sent = [];
   history = [];
+  [wanted, pages] = [[], []];
   panel = {
     year: 2027,
     open: true,
@@ -90,6 +95,7 @@ beforeEach(() => {
       grades: true,
       bookings: true,
       voice: true,
+      keeps: true,
       model: 'opus',
       lessons: '',
       perDay: 30,
@@ -100,6 +106,10 @@ beforeEach(() => {
   };
   vi.stubGlobal('fetch', async (address: string, init?: RequestInit) => {
     const asked = new URL(address, 'https://centro.invalid').searchParams;
+    if (asked.has('pedidos')) {
+      wanted.push(asked);
+      return Response.json(pages.shift() ?? []);
+    }
     if (asked.has('historico')) {
       const next = history.shift();
       return next ? next.answer() : Response.json([]);
@@ -259,6 +269,47 @@ it('teaches the robot what the school writes', async () => {
   await waitFor(() =>
     expect(sent).toEqual([{ operation: 'assistant', lessons: 'AV1 é a Prova.' }]),
   );
+});
+
+it('shows what a teacher asked of the robot, who understood it and for how much', async () => {
+  panel = {
+    ...panel,
+    assistant: {
+      ...panel.assistant,
+      used: [{ oid: HELENA, free: 3, claude: 1, nobody: 0, spent: 0.0026 }],
+    },
+  };
+  const line: AskedLineV1 = {
+    id: '7',
+    at: '2027-03-10T12:00:00Z',
+    from: 'voice',
+    text: 'quem melhorou mais',
+    said: 'Ninguém ainda.',
+    by: 'claude',
+    where: '6A, sala',
+    cost: 2600,
+    opened: 120,
+    spoken: 2100,
+    written: 300,
+    answered: 2500,
+  };
+  pages = [[line], []];
+  const user = await open('assistente', 'Quem usou');
+  expect(screen.getByText('75% grátis')).toBeTruthy();
+  await user.click(screen.getByRole('button', { name: 'Ver os pedidos de Helena Duarte' }));
+  const [row] = (await screen.findAllByText('quem melhorou mais')).map((one) => one.closest('tr')!);
+  expect(row!.textContent).toMatch(/Falou.*Ninguém ainda\..*IA.*US\$\s0,0026/u);
+  expect(row!.textContent).toMatch(/microfone0,1 sFala2,1 sEscreveu0,3 sRespondeu2,5 s/u);
+  await user.click(screen.getByRole('tab', { name: 'Não entendidos' }));
+  expect(await screen.findByText('Nenhum pedido.')).toBeTruthy();
+  expect(wanted.map((one) => [one.get('pedidos'), one.get('quem')])).toEqual([
+    [HELENA, null],
+    [HELENA, 'nobody'],
+  ]);
+  await user.click(screen.getByRole('button', { name: 'Voltar' }));
+  expect(screen.getByText('Quem usou')).toBeTruthy();
+  await user.click(screen.getByRole('switch', { name: /^Guardar os pedidos/u }));
+  await waitFor(() => expect(sent).toEqual([{ operation: 'assistant', keeps: false }]));
 });
 
 it('takes only limits the school can have', async () => {

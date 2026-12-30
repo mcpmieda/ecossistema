@@ -3834,3 +3834,18 @@ termos. Cria algo bem robusto e inteligente e barato".
 - **Nome de aluno** (responsável, no mesmo dia, com um aluno cujo nome o microfone trocava pelo de alunos de outras turmas): quem é da
   turma aberta vem primeiro. Na dúvida, o robô pergunta com ele na frente, e o que o professor toca vale da próxima vez, no aparelho
   dele. Dois nomes que se falam igual na mesma turma são sempre perguntados.
+
+## BN-DEC-166 - Os pedidos ao robô ficam no Painel, por professor, para treinar
+
+**Data:** 30/12/2026. **Origem:** responsável: "por enquanto, nesse primeiro momento, eu queria que toda a transcrição ela fosse para o
+painel do professor, para a gente treinar. [...] A gente clicava no professor X. Aí apareceria todas as falas dele na frente, se foi
+grátis, se foi a IA que fez [...] o tempo [...] tentar treinar para poder essas falas saírem grátis e usar menos a IA".
+
+- Em Painel dos Professores › Assistente › **Quem usou**, o nome do professor abre os pedidos dele: o que foi dito ou escrito, o que o
+  robô respondeu, quem entendeu (**Grátis**, **IA**, com o valor, ou **Não entendeu**) e o tempo de cada etapa.
+- **Substitui o ponto da BN-DEC-159** que dizia que o pedido não é guardado em lugar nenhum. Fica só no banco da escola, com o nome do
+  aluno como foi dito, por 90 dias, e só a administração lê. Para a IA continua indo sem nome.
+- Desliga em "Guardar os pedidos por 90 dias", no mesmo Painel.
+- O portal não mostra aviso ao professor. O responsável avisa cada um ao liberar a conta ("Não precisa do aviso curto ao professor.
+  Vamos falar isso para cada um quando liberarmos as contas").
+- **Migration:** `gradebook-simplified/0043`, a aplicar ANTES do deploy.
