@@ -2,7 +2,7 @@ import { useEffect, useState, type ComponentType } from 'react';
 import { forgetPhotoStoreV1, openPhotoStoreV1 } from '../features/student-photos/photo-store-v1';
 import { Entrance } from './entrance';
 import { openSchool } from './school';
-import { inPlaceOf, PortalAwayError, readPortal } from './server';
+import { inPlaceOf, isOut, PortalAwayError, readPortal } from './server';
 import { closeLeft, yearChosen } from './session';
 
 /** Why the portal did not open, for whoever is at the door. */
@@ -42,6 +42,8 @@ async function enter(): Promise<At> {
     return { kind: 'refused', problem: PROBLEMS[status] ?? AWAY };
   }
 }
+/** With the portal on screen, how often the school is asked if the person is still in. */
+const STILL_IN_MS = 30_000;
 let entering: Promise<At> | undefined;
 /** Who changes the year is already in: its number waits in place of the door. */
 const year = yearChosen();
@@ -68,6 +70,23 @@ export function TeachersApp({
     entering ??= enter();
     void entering.then(setAt);
   }, []);
+  const isIn = at.kind === 'in';
+  useEffect(() => {
+    if (!isIn) return;
+    // Opened again, the page would first ask about a grade not sent, with the class still in sight behind
+    // the question: it only gives place to the door. That grade waits on the device.
+    const ask = async () => {
+      if (document.visibilityState === 'hidden' || !(await isOut())) return;
+      void forgetPhotoStoreV1();
+      setAt({ kind: 'signed-out' });
+    };
+    const timer = setInterval(ask, STILL_IN_MS);
+    document.addEventListener('visibilitychange', ask);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', ask);
+    };
+  }, [isIn]);
   if (at.kind === 'in') return <at.Pages now={now} onLeave={onLeave} />;
   if (at.kind === 'asking' && year) return <output className="tp-turning">{year}</output>;
   let problem: string | undefined;

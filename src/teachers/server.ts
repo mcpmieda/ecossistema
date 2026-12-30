@@ -44,6 +44,13 @@ async function read<What>(from: string): Promise<What> {
 }
 
 export const readPortal = () => read<TeachersPortalV1>(address());
+/** Whether the school closed the account of whoever is in, or they left it in another tab. A school that
+ * does not answer takes nobody out. */
+export const isOut = () =>
+  read(address({ presente: '1' })).then(
+    () => false,
+    (cause: unknown) => cause instanceof PortalAwayError && cause.status === 401,
+  );
 /** The absences of the month; none when they could not be read, and the page goes on without them. */
 export const readAbsences = () =>
   read<TeachersAbsencesV1>(address({ faltas: '1' })).catch((): TeachersAbsencesV1 => ({}));
