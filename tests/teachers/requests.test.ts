@@ -94,7 +94,10 @@ describe('what a request is about', () => {
     for (const said of ['abre o sexto a', 'abre o 6º ano a.', 'sexto ano, a?', '6º a'])
       expect(classIn(said, third).group).toBe(first);
     expect(classIn('sétimo ano de?', third).label).toBe('7D');
+    expect(classIn('mostra o 6 a', third).group).toBe(first);
+    expect(classIn('a média do sexto ano a no 1º tri', third).group).toBe(first);
     expect(classIn('do 6 a 9 tirou 7', third).isSaid).toBe(false);
+    expect(classIn('quem do nono e do oitavo passou', third).isSaid).toBe(false);
     expect(classIn('do 6 a 9 tiraram 5', second).group).toBe(second);
   });
   it('is none when the class is not of this teacher, and never the open one', () => {
@@ -122,6 +125,9 @@ describe('the grades of a request', () => {
     ['1 8, 2 7,5', ['1=8', '2=7.5']],
     ['a nota do Davi é 8 e a do João Pedro é 0', ['3=8', '4=0']],
     ['o Davi não fez, o 12 faltou', ['3=NF', '12=NF']],
+    // As the microphone writes "tirou" and "não fez".
+    ['o 3, tiro 8, o 12 tira o 7 e meio', ['3=8', '12=7.5']],
+    ['o 3 não o fez', ['3=NF']],
   ])('are the ones that were said: %s', (text, grades) => {
     expect(gradesOf(text)).toEqual(grades);
     expect(said(text).unread).toBeNull();
@@ -142,6 +148,9 @@ describe('the grades of a request', () => {
     'o 3 tirou 8,1 tirou 7',
     // A change of the grade of the 4, and not a 4 for the 5.
     'coloca a nota do 4 para 5',
+    // Of the two, or of the last one?
+    'todo mundo tirou 4 menos o 3 e o 12 que não fizeram',
+    'o 3 tirou menos 5',
     'o 3 tirou 8 e reserva o projetor',
     'Quem está quase nos 18,0?',
   ])('are none when something is not understood: %s', (text) => {

@@ -2,7 +2,8 @@ import { invented, NOW } from './invented-school';
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { AssistantActionV1 } from '../../shared/teachers/assistant-v1';
 import type { Known } from '../../src/teachers/home/answers';
-import { hear, learn } from '../../src/teachers/home/hearing';
+import { hear } from '../../src/teachers/home/hearing';
+import { learn } from '../../src/teachers/home/soundalikes';
 import { apart, soundsOf } from '../../src/teachers/home/sounds';
 import { classTerm, openSchool, SCHOOL } from '../../src/teachers/school';
 

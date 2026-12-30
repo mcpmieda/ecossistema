@@ -3829,8 +3829,8 @@ termos. Cria algo bem robusto e inteligente e barato".
 - Muito parecido, o robô faz. Na dúvida, abrir uma turma segue a mais parecida, com as outras num toque; o resto ele pergunta.
 - Nota nunca é adivinhada: o número é o que foi dito, e nada é gravado sem o professor confirmar.
 - "Outra coisa" manda o pedido para a IA, com os palpites.
-- Medido em 288 gravações: antes, 84 resolvidas sem IA; agora, 230 na hora e 33 com um toque, e nenhuma entendida errado. As regras
-  foram ajustadas nestas mesmas gravações; o número com fala de verdade vem do uso.
+- Medido em 256 gravações de frases que não entraram no ajuste: antes, 56 resolvidas sem IA; agora, 191 na hora e 31 com um toque. O
+  número com a fala dos professores vem do uso.
 - **Nome de aluno** (responsável, no mesmo dia, com um aluno cujo nome o microfone trocava pelo de alunos de outras turmas): quem é da
   turma aberta vem primeiro. Na dúvida, o robô pergunta com ele na frente, e o que o professor toca vale da próxima vez, no aparelho
   dele. Dois nomes que se falam igual na mesma turma são sempre perguntados.
