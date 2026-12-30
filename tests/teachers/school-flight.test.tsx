@@ -86,3 +86,17 @@ it('opens the school anew for whoever left it halfway to a room, and only then',
   await vi.waitFor(() => expect(screen.queryByText('A escola')).toBeNull());
   expect(opened).toHaveBeenCalledTimes(3);
 });
+
+it('flies into the class the robot is told to open, as with a touch on it', async () => {
+  history.replaceState(null, '', '#escola');
+  render(<Portal now={NOW} onLeave={() => undefined} />);
+  await screen.findByText('A escola');
+  const group = SCHOOL.classes.filter(({ room }) => room !== undefined).at(-1)!;
+  fireEvent.change(screen.getByLabelText('Peça ao portal'), {
+    target: { value: `abre o ${group.label}` },
+  });
+  await act(async () => void fireEvent.click(screen.getByLabelText('Enviar')));
+  await vi.waitFor(() => expect(location.hash).toBe('#sala'), 3000);
+  expect(school.flying).toMatchObject({ way: 'in' });
+  expect(school.open.id).toBe(group.id);
+});

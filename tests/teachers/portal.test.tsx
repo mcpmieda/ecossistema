@@ -269,6 +269,23 @@ describe('the robot’s field', () => {
       expect(screen.getByLabelText('Peça ao portal')).toBeTruthy();
     }
   });
+  it('goes into a class when it is told to, from a page of every class, and asks nobody', async () => {
+    asked.length = 0;
+    open('semana');
+    await ask('Abre o 9A');
+    await vi.waitFor(() => expect(location.hash).toBe('#sala'), 3000);
+    await go('sala');
+    expect(document.querySelector('h1.tr-letters')?.textContent).toBe('9A');
+    // From a page of the class it is seen right there.
+    await go('notas');
+    await ask('vai para a turma 6A');
+    await vi.waitFor(
+      () => expect(document.querySelector('.ts-sheet h1')?.textContent).toMatch(/^6A/u),
+      3000,
+    );
+    expect(location.hash).toBe('#notas');
+    expect(asked).toHaveLength(0);
+  });
   const hold = async () => {
     const microphone = await screen.findByLabelText('Segure para falar');
     await act(async () => {
@@ -676,6 +693,11 @@ describe('the grades', () => {
       expect.stringMatching(/^PRL/u),
       expect.stringMatching(/^Caderno/u),
     ]);
+    // What slides sideways is one piece: nothing has to follow the other.
+    expect(heads[0]!.closest('.ts-slides')!.querySelector('.ts-grades')).toBeTruthy();
+    // The bars beside the table are in the same order.
+    const bars = [...document.querySelectorAll('.tc-bars b')].map((bar) => bar.textContent);
+    expect(bars).toEqual(['Prova', 'Caderno']);
     // Said in full by the table itself, whose header is not what is seen.
     expect(screen.getByRole('columnheader', { name: /^Caderno, vale 5,0/u })).toBeTruthy();
   });

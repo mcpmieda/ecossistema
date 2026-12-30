@@ -193,6 +193,17 @@ it('is also locked by a short way up, and only by a way up', async () => {
   expect(state()).toBe('ouvindo');
 });
 
+it('goes on by itself when the phone takes the finger away, and sends nothing for it', async () => {
+  permission = 'granted';
+  await open();
+  await press();
+  await act(async () => ears.at(-1)!.say('Davi tirou 8'));
+  await act(async () => void fireEvent.pointerCancel(screen.getByRole('button')));
+  expect(state()).toBe('ouvindo');
+  expect(sent).not.toHaveBeenCalled();
+  expect(screen.getByRole('button', { name: 'Enviar' })).toBeTruthy();
+});
+
 it('keeps what was said, and the microphone, when the internet breaks halfway', async () => {
   permission = 'granted';
   await open();

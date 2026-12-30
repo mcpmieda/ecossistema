@@ -78,7 +78,9 @@
   color: var(--quiet);
   text-align: center;
 }
+/* Too wide for the screen, the grades and the names of their columns slide sideways in one piece. */
 .ts-slides {
+  --head: 76px;
   --lead: 64px;
   --name: 200px;
   --gap: 10px;
@@ -95,25 +97,48 @@
       var(--sums) * var(--sum)
   );
 
+  position: relative;
+  overflow: auto clip;
+  overscroll-behavior-x: contain;
+  /* What a field scrolls to when it is entered is never under the photo or the total. */
+  scroll-padding-inline: var(--lead) var(--sum);
+  scrollbar-width: thin;
+  view-timeline: --ts-slides;
+  view-timeline-inset: var(--bars) 0px;
   animation: tr-appear 0.35s ease both;
 }
-/* The names of the columns, always on top of the grades. */
 .ts-head {
-  position: sticky;
+  position: absolute;
   z-index: 4;
-  top: var(--bars);
-  overflow: hidden;
-  background: #fff;
-}
-.ts-head > div {
+  top: 0;
   display: grid;
   width: max(100%, var(--least));
+  height: var(--head);
+  background: #fff;
   color: #4a4e70;
   font-size: 12.5px;
   font-weight: 600;
-  grid-template-rows: 26px 50px;
+  grid-template-rows: 26px 1fr;
   line-height: 1.2;
   text-align: center;
+}
+/* The names stay on top of the page, which nothing that slides by itself can do: from there on they go
+ * down as much as it is scrolled, held by the browser itself. A script would always come late. Where the
+ * browser cannot, they stay over the first line. */
+@supports (animation-timeline: view()) {
+  .ts-head {
+    /* Further than any class goes. */
+    --far: 4000px;
+
+    animation: ts-down linear both;
+    animation-timeline: --ts-slides;
+    animation-range: exit-crossing 0px exit-crossing var(--far);
+  }
+}
+@keyframes ts-down {
+  to {
+    translate: 0 var(--far);
+  }
 }
 .ts-head :is(span, small) {
   display: block;
@@ -138,16 +163,16 @@
   letter-spacing: -0.02em;
 }
 /* The number, the name and the totals go down both lines. */
-.ts-head > div > span {
+.ts-head > span {
   align-self: end;
   padding: 0 4px 7px;
   background: #fff;
   grid-row: span 2;
 }
-.ts-head > div > span:nth-child(-n + 2) {
+.ts-head > span:nth-child(-n + 2) {
   grid-row: 1 / span 2;
 }
-.ts-head > div > span:first-child {
+.ts-head > span:first-child {
   position: sticky;
   z-index: 1;
   left: 0;
@@ -157,10 +182,10 @@
   padding-left: 2px;
   text-align: left;
 }
-.ts-head > div > span:nth-child(2) {
+.ts-head > span:nth-child(2) {
   text-align: left;
 }
-.ts-head > div > span:last-child {
+.ts-head > span:last-child {
   position: sticky;
   z-index: 1;
   right: 0;
@@ -233,61 +258,55 @@
 .ts-head button:is(:hover, :focus-visible) svg {
   opacity: 1;
 }
-/* What a field scrolls to when it is entered is never under the photo or the total. */
-.ts-body {
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
-  scroll-padding-inline: var(--lead) var(--sum);
-  scrollbar-width: thin;
-}
-.ts-body .ts-grades {
+.ts-slides .ts-grades {
   width: max(100%, var(--least));
+  margin-top: var(--head);
 }
-.ts-body col {
+.ts-slides col {
   width: var(--grade);
 }
-.ts-body col:first-child {
+.ts-slides col:first-child {
   width: var(--lead);
 }
-.ts-body col:nth-child(2) {
+.ts-slides col:nth-child(2) {
   width: auto;
 }
-.ts-body col[data-begins='true'] {
+.ts-slides col[data-begins='true'] {
   width: calc(var(--grade) + var(--gap));
 }
-.ts-body col[data-sum] {
+.ts-slides col[data-sum] {
   width: var(--sum);
 }
-.ts-body .ts-grades thead th {
+.ts-slides .ts-grades thead th {
   overflow: hidden;
   height: 0;
   font-size: 0;
   line-height: 0;
 }
-.ts-body td[data-begins='true'] {
+.ts-slides td[data-begins='true'] {
   padding-left: var(--gap);
 }
 /* The photo stays, and the total. */
-.ts-body tbody :is(td:first-child, td:last-child) {
+.ts-slides tbody :is(td:first-child, td:last-child) {
   position: sticky;
   z-index: 2;
   background: #fff;
 }
-.ts-body tbody td:first-child {
+.ts-slides tbody td:first-child {
   left: 0;
 }
-.ts-body tbody td:last-child {
+.ts-slides tbody td:last-child {
   right: 0;
   box-shadow: -1px 0 #e3e6f3;
 }
-.ts-body td:first-child button {
+.ts-slides td:first-child button {
   display: flex;
   width: 100%;
   height: 100%;
   align-items: center;
   gap: 5px;
 }
-.ts-body td:first-child small {
+.ts-slides td:first-child small {
   width: 20px;
   flex: none;
   font-size: 11px;
@@ -301,7 +320,7 @@
   flex: none;
 }
 /* How the student is, around the photo. */
-.ts-body tr[data-tone] .avatar {
+.ts-slides tr[data-tone] .avatar {
   box-shadow:
     0 0 0 1.5px #fff,
     0 0 0 3.5px rgb(var(--tone));
@@ -764,49 +783,49 @@
     min-width: 36px;
   }
   .ts-slides {
+    --head: 70px;
     --lead: 52px;
     --name: 114px;
     --gap: 7px;
     --sum: 58px;
     --grade: 58px;
-  }
-  .ts-head {
-    top: calc(var(--bars) - 48px);
+
+    view-timeline-inset: calc(var(--bars) - 48px) 0px;
   }
   .ts-head [data-kind] {
     font-size: 10.5px;
     letter-spacing: -0.04em;
   }
-  .ts-head > div {
+  .ts-head {
     font-size: 11.5px;
-    grid-template-rows: 24px 46px;
+    grid-template-rows: 24px 1fr;
   }
   .ts-head small {
     font-size: 10px;
   }
   /* The whole name, in two lines. */
-  .ts-body tbody th button {
+  .ts-slides tbody th button {
     padding: 0 2px 0 5px;
     font-size: 12.5px;
     line-height: 15px;
   }
-  .ts-body tbody th button > span {
+  .ts-slides tbody th button > span {
     display: -webkit-box;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
     white-space: normal;
   }
-  .ts-body td:first-child button {
+  .ts-slides td:first-child button {
     gap: 2px;
   }
-  .ts-body td:first-child small {
+  .ts-slides td:first-child small {
     width: 18px;
   }
   /* Something goes on under it. */
-  .ts-body tbody td:last-child {
+  .ts-slides tbody td:last-child {
     box-shadow: -10px 0 10px -10px rgb(20 24 84 / 0.35);
   }
-  .ts-body td b {
+  .ts-slides td b {
     --chip: 13.5px;
 
     width: 3.7em;

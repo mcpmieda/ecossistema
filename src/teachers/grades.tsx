@@ -14,7 +14,7 @@ import { Answered, AnsweredOnCard, useAsked } from './home/answered';
 import { FINGER } from './home/device';
 import { VersionsButton } from './home/history';
 import { keyOf, type Place, type Value } from './home/keeper';
-import { parallelOf } from './home/standing';
+import { inBlocks, parallelOf } from './home/standing';
 import {
   isMissing,
   markOf,
@@ -301,7 +301,7 @@ export function GradesPhone({
         <Choices
           label="Avaliação"
           className="tp-choices--even"
-          options={[...term.parts, ...(parallel ? [parallel] : [])].map((one) => ({
+          options={inBlocks({ ...term, parallel }).map((one) => ({
             id: one.id,
             name: shortName(one),
           }))}

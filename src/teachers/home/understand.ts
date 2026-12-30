@@ -160,17 +160,22 @@ const ON_THE_WAY = new Set(
   `a o as os e em de da do no na para pra pro me quero ver abre abrir abra mostra mostrar mostre vai vamos
   ir volta voltar troca trocar muda mudar pagina tabela turma ${PAGES.join(' ')}`.split(/\s+/u),
 );
-/** "7A 2 tri", "notas do 1º trimestre": the trimester to open, when nothing else is said. */
+const wordsIn = (text: string): string[] => plainV1(text).match(/[a-z\d#]+/gu) ?? [];
+/** "Abre o", "vai para a turma": nothing is asked but to go there. */
+export const isOnTheWay = (text: string) => wordsIn(text).every((word) => ON_THE_WAY.has(word));
+/** "7A 2 tri", "notas do 1º trimestre", "a semana": the page and the trimester to open, when nothing else
+ * is said. */
 function wayIn(text: string): Partial<Reading> | null {
   const said = TERM_SAID.exec(text) ?? RECOVERY_SAID.exec(text);
-  if (!said) return null;
-  const rest: string[] = text.replace(said[0], ' ').match(/[a-z\d#]+/gu) ?? [];
-  if (!rest.every((word) => ON_THE_WAY.has(word))) return null;
+  const rest = said ? text.replace(said[0], ' ') : text;
+  if (!isOnTheWay(rest)) return null;
+  const page = PAGES.find((name) => wordsIn(rest).includes(name)) ?? null;
+  if (!said) return page && { page };
   // After the three of them, the final recovery.
   const [, number, word] = said;
   const term = word ? TERM_WORDS.indexOf(word) + 1 : Number(number ?? 4);
   return {
-    page: PAGES.find((page) => rest.includes(page)) ?? (term === 4 ? 'notas' : null),
+    page: page ?? (term === 4 ? 'notas' : null),
     open: { class: null, student: null, term },
   };
 }

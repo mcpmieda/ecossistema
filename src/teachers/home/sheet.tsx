@@ -11,14 +11,7 @@ import {
   Undo2,
   type LucideIcon,
 } from 'lucide-react';
-import {
-  useMemo,
-  useRef,
-  useState,
-  type CSSProperties,
-  type ReactNode,
-  type RefObject,
-} from 'react';
+import { useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { FilterTagsV1 } from '../../shared/ui/filter-tags-v1';
 import { MarkField } from '../grades';
 import {
@@ -115,8 +108,6 @@ function Grades({
   /** Opens what is the teacher's to change in a column. */
   onPart: (part: Part) => void;
 }>) {
-  const head = useRef<HTMLDivElement>(null);
-  const body = useRef<HTMLDivElement>(null);
   const blocks = blocksOf(term);
   const columns = inBlocks(term);
   const begins = new Set(blocks.map(({ parts }) => parts[0]!.id));
@@ -139,12 +130,6 @@ function Grades({
       style: { '--wait': `${Math.max(0, order - shown.from) * 45}ms` } as CSSProperties,
     };
   };
-  /** The names of the columns stay on top of the page, which what slides sideways cannot do: they are
-   * apart, and go where the grades go. */
-  const follow =
-    (from: RefObject<HTMLDivElement | null>, to: RefObject<HTMLDivElement | null>) => () => {
-      to.current!.scrollLeft = from.current!.scrollLeft;
-    };
   const nameOf = (part: Part) => {
     const mean = meanOf(students, part);
     const worth = part.max === null ? 'sem valor' : `de ${pointsText(part.max)}`;
@@ -166,195 +151,192 @@ function Grades({
         } as CSSProperties
       }
     >
-      <div className="ts-head" ref={head} onScroll={follow(head, body)}>
-        <div
-          style={{
-            gridTemplateColumns: [
-              'var(--lead) minmax(0, 1fr)',
-              ...columns.map(({ id }) =>
-                begins.has(id) ? 'calc(var(--grade) + var(--gap))' : 'var(--grade)',
-              ),
-              `repeat(${sums.length + 1}, var(--sum))`,
-            ].join(' '),
-          }}
-        >
-          <span aria-hidden="true">Nº</span>
-          <span aria-hidden="true">Aluno</span>
-          {blocks.map(({ name, parts }) => (
-            <strong key={name} aria-hidden="true" style={{ gridColumn: `span ${parts.length}` }}>
-              <span>
-                {name}
-                {name === 'Paralela' ? null : (
-                  <small>{pointsText(worthOf[name as keyof typeof worthOf])}</small>
-                )}
-              </span>
-            </strong>
-          ))}
-          {columns.map((part) => (
-            <div
-              key={part.id}
-              title={about(part)}
-              data-kind={part.kind}
-              data-part={part.id}
-              data-begins={begins.has(part.id)}
-            >
-              {!locked && isTeachers(part) ? (
-                <button
-                  type="button"
-                  aria-label={
-                    part.kind === 'atividade'
-                      ? `Mudar a atividade ${part.name}`
-                      : `Mudar o valor de ${part.name}`
-                  }
-                  onClick={() => onPart(part)}
-                >
-                  {nameOf(part)}
-                  <Pencil size={10} aria-hidden="true" />
-                </button>
-              ) : (
-                <span aria-hidden="true">{nameOf(part)}</span>
-              )}
-            </div>
-          ))}
-          {sums.map(({ id, name, of }) => (
-            <span key={id} aria-hidden="true">
+      <div
+        className="ts-head"
+        style={{
+          gridTemplateColumns: [
+            'var(--lead) minmax(0, 1fr)',
+            ...columns.map(({ id }) =>
+              begins.has(id) ? 'calc(var(--grade) + var(--gap))' : 'var(--grade)',
+            ),
+            `repeat(${sums.length + 1}, var(--sum))`,
+          ].join(' '),
+        }}
+      >
+        <span aria-hidden="true">Nº</span>
+        <span aria-hidden="true">Aluno</span>
+        {blocks.map(({ name, parts }) => (
+          <strong key={name} aria-hidden="true" style={{ gridColumn: `span ${parts.length}` }}>
+            <span>
               {name}
-              <small>{of(term)}</small>
+              {name === 'Paralela' ? null : (
+                <small>{pointsText(worthOf[name as keyof typeof worthOf])}</small>
+              )}
             </span>
-          ))}
-          <span aria-hidden="true">
-            Total<small>de {pointsText(term.max)}</small>
+          </strong>
+        ))}
+        {columns.map((part) => (
+          <div
+            key={part.id}
+            title={about(part)}
+            data-kind={part.kind}
+            data-part={part.id}
+            data-begins={begins.has(part.id)}
+          >
+            {!locked && isTeachers(part) ? (
+              <button
+                type="button"
+                aria-label={
+                  part.kind === 'atividade'
+                    ? `Mudar a atividade ${part.name}`
+                    : `Mudar o valor de ${part.name}`
+                }
+                onClick={() => onPart(part)}
+              >
+                {nameOf(part)}
+                <Pencil size={10} aria-hidden="true" />
+              </button>
+            ) : (
+              <span aria-hidden="true">{nameOf(part)}</span>
+            )}
+          </div>
+        ))}
+        {sums.map(({ id, name, of }) => (
+          <span key={id} aria-hidden="true">
+            {name}
+            <small>{of(term)}</small>
           </span>
-        </div>
+        ))}
+        <span aria-hidden="true">
+          Total<small>de {pointsText(term.max)}</small>
+        </span>
       </div>
-      <div className="ts-body" ref={body} onScroll={follow(body, head)}>
-        <table className="ts-grades">
-          <colgroup>
-            <col />
-            <col />
-            {columns.map(({ id }) => (
-              <col key={id} data-begins={begins.has(id)} />
+      <table className="ts-grades">
+        <colgroup>
+          <col />
+          <col />
+          {columns.map(({ id }) => (
+            <col key={id} data-begins={begins.has(id)} />
+          ))}
+          {[...sums, null].map((sum) => (
+            <col key={sum?.id ?? 'total'} data-sum="true" />
+          ))}
+        </colgroup>
+        {/* Said and not seen: what is seen is over the table. */}
+        <thead>
+          <tr>
+            <th scope="col">Nº</th>
+            <th scope="col">Aluno</th>
+            {columns.map((part) => (
+              <th key={part.id} scope="col">
+                {about(part)}
+              </th>
             ))}
-            {[...sums, null].map((sum) => (
-              <col key={sum?.id ?? 'total'} data-sum="true" />
+            {sums.map(({ id, name, of }) => (
+              <th key={id} scope="col">{`${name} ${of(term)}`}</th>
             ))}
-          </colgroup>
-          {/* Said and not seen: what is seen is over the table. */}
-          <thead>
-            <tr>
-              <th scope="col">Nº</th>
-              <th scope="col">Aluno</th>
-              {columns.map((part) => (
-                <th key={part.id} scope="col">
-                  {about(part)}
+            <th scope="col">Total de {pointsText(term.max)}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {lines.map((line, index) => {
+            const { student, standing } = line;
+            const isGone = student.move?.way === 'to';
+            const shut = locked && !isLate(student, term);
+            return (
+              <tr
+                key={student.id}
+                data-student={student.id}
+                data-tone={lineTone(line, toCome)}
+                data-gone={isGone}
+              >
+                <td>
+                  {/* The name, right after it, is the button that is said. */}
+                  <button
+                    type="button"
+                    tabIndex={-1}
+                    aria-hidden="true"
+                    onClick={() => onStudent(student.id)}
+                  >
+                    <small>{isGone ? '' : student.number}</small>
+                    <Face student={student} size="sm" />
+                  </button>
+                </td>
+                <th scope="row">
+                  <button type="button" onClick={() => onStudent(student.id)}>
+                    <span>{student.name}</span>
+                    {student.move ? (
+                      <ArrowRightLeft size={12} aria-label="Trocou de turma" role="img" />
+                    ) : null}
+                  </button>
                 </th>
-              ))}
-              {sums.map(({ id, name, of }) => (
-                <th key={id} scope="col">{`${name} ${of(term)}`}</th>
-              ))}
-              <th scope="col">Total de {pointsText(term.max)}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {lines.map((line, index) => {
-              const { student, standing } = line;
-              const isGone = student.move?.way === 'to';
-              const shut = locked && !isLate(student, term);
-              return (
-                <tr
-                  key={student.id}
-                  data-student={student.id}
-                  data-tone={lineTone(line, toCome)}
-                  data-gone={isGone}
-                >
-                  <td>
-                    {/* The name, right after it, is the button that is said. */}
-                    <button
-                      type="button"
-                      tabIndex={-1}
-                      aria-hidden="true"
-                      onClick={() => onStudent(student.id)}
-                    >
-                      <small>{isGone ? '' : student.number}</small>
-                      <Face student={student} size="sm" />
-                    </button>
-                  </td>
-                  <th scope="row">
-                    <button type="button" onClick={() => onStudent(student.id)}>
-                      <span>{student.name}</span>
-                      {student.move ? (
-                        <ArrowRightLeft size={12} aria-label="Trocou de turma" role="img" />
-                      ) : null}
-                    </button>
-                  </th>
-                  {columns.map((part, column) => {
-                    const mark = markOf(student, part.id);
-                    if (shut && standing.spared && part.kind === 'paralela')
-                      return (
-                        <td
-                          key={part.id}
-                          className="ts-spared"
-                          data-begins="true"
-                          title="Não precisou da prova paralela"
-                        >
-                          –
-                        </td>
-                      );
+                {columns.map((part, column) => {
+                  const mark = markOf(student, part.id);
+                  if (shut && standing.spared && part.kind === 'paralela')
                     return (
                       <td
                         key={part.id}
-                        data-begins={begins.has(part.id)}
-                        onFocus={() => onMark(part.id)}
+                        className="ts-spared"
+                        data-begins="true"
+                        title="Não precisou da prova paralela"
                       >
-                        <label
-                          className="tr-field"
-                          data-mark-column={part.id}
-                          data-level={levelIn(mark, part, term)}
-                          {...waitOf(student.id, part.id)}
-                        >
-                          <MarkField
-                            student={student}
-                            at={{ column, line: index }}
-                            place={{ group, part: part.id, student: student.id }}
-                            mark={(shown?.part === part.id && shown.wrong.get(student.id)) || mark}
-                            absent={phone ? 'N/F' : undefined}
-                            max={part.max}
-                            locked={shut}
-                            onMark={(who: string, value: Mark) => onSetMark(who, part.id, value)}
-                          />
-                        </label>
+                        –
                       </td>
                     );
-                  })}
-                  {sums.map(({ id }) =>
-                    id === 'falta' ? (
-                      <td key={id} data-quiet="true" data-far={standing.missing > standing.left}>
-                        {standing.missing === 0 ? '✓' : pointsText(standing.missing)}
-                      </td>
-                    ) : (
-                      <td
-                        key={id}
-                        data-quiet="true"
-                        data-many={(student.absences ?? 0) >= MANY_ABSENCES}
-                      >
-                        {student.absences || '–'}
-                      </td>
-                    ),
-                  )}
-                  <td>
-                    <b
-                      data-level={standing.level}
-                      data-both={elsewhereOf(student, term.id).length > 0}
+                  return (
+                    <td
+                      key={part.id}
+                      data-begins={begins.has(part.id)}
+                      onFocus={() => onMark(part.id)}
                     >
-                      {standing.sum === null ? '–' : pointsText(standing.sum)}
-                    </b>
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
+                      <label
+                        className="tr-field"
+                        data-mark-column={part.id}
+                        data-level={levelIn(mark, part, term)}
+                        {...waitOf(student.id, part.id)}
+                      >
+                        <MarkField
+                          student={student}
+                          at={{ column, line: index }}
+                          place={{ group, part: part.id, student: student.id }}
+                          mark={(shown?.part === part.id && shown.wrong.get(student.id)) || mark}
+                          absent={phone ? 'N/F' : undefined}
+                          max={part.max}
+                          locked={shut}
+                          onMark={(who: string, value: Mark) => onSetMark(who, part.id, value)}
+                        />
+                      </label>
+                    </td>
+                  );
+                })}
+                {sums.map(({ id }) =>
+                  id === 'falta' ? (
+                    <td key={id} data-quiet="true" data-far={standing.missing > standing.left}>
+                      {standing.missing === 0 ? '✓' : pointsText(standing.missing)}
+                    </td>
+                  ) : (
+                    <td
+                      key={id}
+                      data-quiet="true"
+                      data-many={(student.absences ?? 0) >= MANY_ABSENCES}
+                    >
+                      {student.absences || '–'}
+                    </td>
+                  ),
+                )}
+                <td>
+                  <b
+                    data-level={standing.level}
+                    data-both={elsewhereOf(student, term.id).length > 0}
+                  >
+                    {standing.sum === null ? '–' : pointsText(standing.sum)}
+                  </b>
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
     </div>
   );
 }

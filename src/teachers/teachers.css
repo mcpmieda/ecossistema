@@ -88,8 +88,8 @@ body {
   scrollbar-color: auto;
   -webkit-tap-highlight-color: transparent;
 }
-.tp-app button,
-.tp-door button {
+/* What a finger drags says so in its own rule, and any of them is over this one. */
+:where(.tp-app, .tp-door) button {
   touch-action: manipulation;
 }
 .tp-app button:not(:disabled) {
@@ -915,7 +915,8 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *,
+  /* The names over the grades do not move: they are what is held still as the page goes. */
+  :not(.ts-head),
   *::before,
   *::after {
     animation: none !important;

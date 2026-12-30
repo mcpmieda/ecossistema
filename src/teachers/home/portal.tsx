@@ -267,6 +267,7 @@ export function HomePortal({
       if (!to.page || to.page === tab) return;
       coming.current = to.student ?? null;
       if (to.page === 'escola') flight.open();
+      else if (tab === 'escola' && to.page === 'sala' && !to.lens) flight.enter(classOf(to.group));
       else go(to.page);
     },
     onSave: setMarks,
