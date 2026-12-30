@@ -284,10 +284,7 @@ const inDigits = (words: string) =>
     });
 /** "8A", "8º a" or, with nothing but a space between them, only with its capital: "o 4 e o 5" are two
  * students. */
-const CLASS_SAID = [
-  /\b(\d)(?:[ºª°]\s?(?:ano\s)?)?([a-h])\b/iu,
-  /\b(\d)\s(?:ano\s)?([A-H])\b/u,
-];
+const CLASS_SAID = [/\b(\d)(?:[ºª°]\s?(?:ano\s)?)?([a-h])\b/iu, /\b(\d)\s(?:ano\s)?([A-H])\b/u];
 /** Whether every grade is of who was said: one student named alone or by the number, of the class of the
  * request, or all of whom a name may be of; and the one of the rest, only when the rest was said. Claude
  * never chooses between two of the same name. */
