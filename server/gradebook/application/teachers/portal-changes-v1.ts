@@ -421,6 +421,7 @@ async function applyV1(
     return changes === 0 ? refuse('not-yours') : { state: 'saved' };
   }
   if (change.operation === 'reminders') {
+    if (entry.oid !== person.oid) return refuse('not-yours');
     await tx.executeNative(
       'UPDATE gradebook.professor_conta SET lembretes=$2::text::jsonb WHERE oid=$1::uuid',
       [entry.oid, JSON.stringify(change.reminders)],

@@ -5,6 +5,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import type { ComponentType } from 'react';
 import { RELEASE_MS_V1 } from '../../src/platform/back-closes-overlay-v1';
 import { GradesPhone } from '../../src/teachers/grades';
+import { factsOf } from '../../src/teachers/home/facts';
 import { classTerm, openSchool, SCHOOL } from '../../src/teachers/school';
 import type {
   ClassHistoryV1,
@@ -210,6 +211,13 @@ describe('a trimester that is only looked at', () => {
     expect(screen.getByLabelText('Peça ao portal').getAttribute('placeholder')).not.toMatch(
       /tirou/u,
     );
+  });
+  it('does not ask for one in the room either', () => {
+    open('sala');
+    expect(screen.getByRole('button', { name: 'Ver a tabela' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('tab', { name: 'Falta nota' }));
+    expect(screen.getByText(/^Quem ficou sem nota: /u)).toBeTruthy();
+    expect(screen.queryByText(/para lançar/u)).toBeNull();
   });
 });
 
@@ -979,6 +987,39 @@ describe('the week', () => {
     expect((book(/Projetor 1/u) as HTMLButtonElement).disabled).toBe(true);
     expect(book(/Projetor 1/u).textContent).toContain('Marcos');
   });
+  it('has no lesson, not even the one of now, with the school closed', () => {
+    const today = new Date(SCHOOL.today.date);
+    const daysOff = SCHOOL.daysOff as Map<string, string | null>;
+    for (let away = -7; away < 40; away += 1)
+      daysOff.set(
+        new Date(Date.UTC(today.getFullYear(), today.getMonth(), today.getDate() + away))
+          .toISOString()
+          .slice(0, 10),
+        null,
+      );
+    try {
+      open('semana');
+      expect(screen.getByText(/^Sem aula, 0 reservas$/u)).toBeTruthy();
+      expect(document.querySelectorAll('.tw-lesson')).toHaveLength(7);
+      expect(document.querySelector('.tw-lesson[data-now="true"], .tw-panel')).toBeNull();
+      const grades = Object.fromEntries(SCHOOL.classes.map(({ id, students }) => [id, students]));
+      const nothing = () => undefined;
+      const facts = factsOf({
+        now: NOW,
+        order: ['aulas', 'alunos'],
+        grades,
+        termOf: (id) =>
+          classTerm(SCHOOL.terms[0]!, SCHOOL.classes.find((group) => group.id === id)!.parts),
+        onClassroom: nothing,
+        onGrades: nothing,
+        onStudent: nothing,
+        onWeek: nothing,
+      });
+      expect(facts.map(({ name }) => name)).toEqual(['alunos']);
+    } finally {
+      daysOff.clear();
+    }
+  });
   it('is booked by asking, and shows where', async () => {
     vi.useFakeTimers();
     try {
@@ -1024,6 +1065,17 @@ describe('the day', () => {
       ]),
     );
     await vi.waitFor(() => expect(screen.queryByText(/ainda não foi guardado/u)).toBeNull());
+  });
+});
+
+describe('in a teacher’s place', () => {
+  afterEach(() => history.replaceState(null, '', '/'));
+
+  it('has the classes and not the teacher’s own notes', () => {
+    history.replaceState(null, '', '/professores?professor=helena');
+    open('hoje');
+    expect(screen.getByText('Suas turmas')).toBeTruthy();
+    expect(screen.queryByText('Meus lembretes')).toBeNull();
   });
 });
 

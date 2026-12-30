@@ -40,6 +40,7 @@
 .tpanel-lines li > span:first-child {
   display: grid;
   min-width: 0;
+  flex: 1;
   font-size: 0.85rem;
 }
 
@@ -53,7 +54,7 @@
 }
 
 .tpanel-lines .tpanel-pick {
-  width: 14rem;
+  width: 20rem;
   max-width: 55%;
 }
 

@@ -2,8 +2,8 @@ import type { CSSProperties } from 'react';
 import { markOf, pointsText, type ClassTerm, type Student } from '../school';
 import { hasStarted, levelIn, meanOf, passingShare, standingOf, type Level } from './standing';
 
-/** Of each assessment, how many students are at the least to pass or more, how many below and how
- * many still have no grade: the bars of the Desempenho. */
+/** Of each assessment, how many students are at the least to pass or more, how many below and how many
+ * still have no grade: a line for each, that a class with many of them, and long names, still fits. */
 export function MarkBars({
   students,
   term,
@@ -21,7 +21,6 @@ export function MarkBars({
           .length,
       })),
     }));
-  const top = Math.max(1, ...bars.flatMap(({ many }) => many.map(({ value }) => value)));
   if (!bars.length) return null;
   return (
     <div className="tc-bars">
@@ -35,21 +34,17 @@ export function MarkBars({
             title={name}
             aria-label={`${name}: ${passing!.value} na média, ${below!.value} abaixo, ${none!.value} sem nota`}
           >
+            <b>{name}</b>
+            <small>média {pointsText(mean)}</small>
             <span aria-hidden="true">
               {many.map(({ level, value }) =>
                 value ? (
-                  <i
-                    key={level}
-                    data-level={level}
-                    style={{ '--tall': value / top } as CSSProperties}
-                  >
-                    <em>{value}</em>
+                  <i key={level} data-level={level} style={{ flexGrow: value }}>
+                    {value}
                   </i>
                 ) : null,
               )}
             </span>
-            <b>{name}</b>
-            <small>média {pointsText(mean)}</small>
           </button>
         );
       })}

@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from
 import {
   isMissing,
   pointsText,
-  twoNames,
+  takesGrades,
   type ClassTerm,
   type Part,
   type SchoolClass,
@@ -19,7 +19,7 @@ import { desksOf, planOf, ROOM_VIEW, seatsFor, type Plan } from './plans';
 import { RoomScreen, useStage } from './room';
 import { seated as seatedIn, type Seating } from './seating';
 import { reducedMotion } from './device';
-import { firstName, passingShare, standingOf, type Lens, type Standing } from './standing';
+import { firstName, nameIn, passingShare, standingOf, type Lens, type Standing } from './standing';
 
 type Seated = { student: Student; standing: Standing };
 
@@ -33,13 +33,6 @@ const RULERS = {
 const PILES = 15;
 /** The spotlight's radius, across and down, in % of the picture. */
 const SPOT = [9.6, 8.4] as const;
-/** The first name, and the second when another in the class has the same. */
-const nameIn = (student: Student, students: readonly Student[]) => {
-  const first = firstName(student);
-  return students.some((other) => other !== student && firstName(other) === first)
-    ? twoNames(student.name)
-    : first;
-};
 
 /** Where a number of points is along the ruler, in %, with a margin at both ends. */
 const rulerX = (points: number, max: number) =>
@@ -172,8 +165,16 @@ function Caption({
   lens,
   part,
   term,
+  locked,
   shown,
-}: Readonly<{ lens: Lens; part: Part | undefined; term: ClassTerm; shown: Shown | null }>) {
+}: Readonly<{
+  lens: Lens;
+  part: Part | undefined;
+  term: ClassTerm;
+  /** The trimester does not take grades now. */
+  locked: boolean;
+  shown: Shown | null;
+}>) {
   const least = `${Math.round(passingShare(term))}%`;
   if (shown?.doubts.length) return <p className="tr-caption">Toque no aluno certo.</p>;
   if (shown && shown.marks.size + shown.wrong.size > 0)
@@ -187,7 +188,9 @@ function Caption({
   if (lens === 'falta')
     return (
       <p className="tr-caption">
-        {part ? `Toque no aluno para lançar: ${part.name}.` : 'Nenhuma avaliação neste trimestre.'}
+        {part
+          ? `${locked ? 'Quem ficou sem nota' : 'Toque no aluno para lançar'}: ${part.name}.`
+          : 'Nenhuma avaliação neste trimestre.'}
       </p>
     );
   return (
@@ -470,7 +473,13 @@ export function Classroom({
             </Slider.Track>
           </Slider>
         ) : (
-          <Caption lens={lens} part={part} term={term} shown={shown} />
+          <Caption
+            lens={lens}
+            part={part}
+            term={term}
+            locked={!takesGrades(term, group)}
+            shown={shown}
+          />
         )}
         <Button size="sm" variant="secondary" onPress={draw} isDisabled={spotlight !== null}>
           <Shuffle size={15} aria-hidden="true" />

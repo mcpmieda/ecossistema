@@ -219,6 +219,12 @@ function Half({
               </th>
               {columns.map((part, column) => {
                 const mark = markOf(student, part.id);
+                if (shut && standing.spared && part.kind === 'paralela')
+                  return (
+                    <td key={part.id} className="ts-spared" title="Não precisou da prova paralela">
+                      –
+                    </td>
+                  );
                 return (
                   <td key={part.id} onFocus={() => onMark(part.id)}>
                     <label
@@ -232,6 +238,7 @@ function Half({
                         at={{ column, line: from + index }}
                         place={{ group, part: part.id, student: student.id }}
                         mark={(shown?.part === part.id && shown.wrong.get(student.id)) || mark}
+                        absent={phone && columns.length > TIGHT_COLUMNS ? 'N/F' : undefined}
                         max={part.max}
                         locked={shut}
                         onMark={(who: string, value: Mark) => onSetMark(who, part.id, value)}

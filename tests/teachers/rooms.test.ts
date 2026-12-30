@@ -1,9 +1,15 @@
 import './invented-school';
 import { describe, expect, it } from 'vitest';
-import { desksOf, planOf, seatsFor } from '../../src/teachers/home/plans';
+import { desksOf, planOf, seatsFor, type Point } from '../../src/teachers/home/plans';
 import { SCHOOL_ROOMS } from '../../src/teachers/home/school-rooms';
 import { seated, seatName } from '../../src/teachers/home/seating';
-import { hasStarted, levelIn, meanOf, standingOf } from '../../src/teachers/home/standing';
+import {
+  hasStarted,
+  levelIn,
+  meanOf,
+  parallelOf,
+  standingOf,
+} from '../../src/teachers/home/standing';
 import { classTerm, SCHOOL, type Student } from '../../src/teachers/school';
 
 const ROOMS = Object.keys(SCHOOL_ROOMS).map(Number);
@@ -52,6 +58,25 @@ describe('the eight rooms', () => {
   });
 });
 
+describe('a class larger than its room', () => {
+  it.each(ROOMS)('puts nobody over anybody in room %i, from wherever it is seen', (room) => {
+    for (const view of ['door', 'above', 'phone'] as const) {
+      const plan = planOf(room, view);
+      const closest = (points: readonly Point[]) =>
+        Math.min(
+          ...points.flatMap(([x, y], at) =>
+            points
+              .slice(at + 1)
+              .map(([left, top]) => Math.hypot((x - left) * plan.width, (y - top) * plan.height)),
+          ),
+        );
+      const many = seatsFor(plan, plan.seats.length + 8);
+      expect(many).toHaveLength(plan.seats.length + 8);
+      expect(closest(many)).toBeGreaterThan(closest(plan.seats) * 0.75);
+    }
+  });
+});
+
 describe('who sits where', () => {
   const desks = desksOf(3);
 
@@ -67,10 +92,13 @@ describe('who sits where', () => {
     const left = seated(before, students(10).slice(1), desks);
     expect(left[before.indexOf('s0')]).toBeNull();
   });
-  it('brings more rows for a class larger than the room', () => {
-    const seats = seated([], students(33), desks);
-    expect(seats.filter(Boolean)).toHaveLength(33);
-    expect(seats.length % desks.across).toBe(0);
+  it('has a place of its own for everyone in a class larger than the room', () => {
+    const seats = seated([], students(32), desks);
+    expect(seats).toHaveLength(33);
+    expect(seats.filter(Boolean)).toHaveLength(32);
+    const names = seats.map((_, seat) => seatName(seat, desks));
+    expect(new Set(names).size).toBe(33);
+    expect(names.at(-1)).toBe('8ª vaga à frente das carteiras');
   });
   it('counts the lines from the door, wherever it is', () => {
     expect(seatName(0, desksOf(3))).toBe('1ª carteira da fila da porta');
@@ -125,6 +153,25 @@ describe('where a student stands in the trimester', () => {
     expect(of(marks).sum).toBe(7);
     expect(of({ ...marks, [term.parallel!.id]: 10 }).sum).toBe(14);
     expect(of({ ...marks, [term.parallel!.id]: 2 }).sum).toBe(7);
+  });
+  it('says nothing of the parallel test of whoever did not need it', () => {
+    // The workbooks have a "Não fez" in it for the whole class.
+    const parallel = term.parallel!;
+    const student = (marks: Student['marks'], test: number | 'NF' = 'NF') => ({
+      ...students(1)[0]!,
+      marks: { ...marks, [parallel.id]: test },
+    });
+    const enough = { [caderno]: 4, [prova]: 7, [simulado]: 4 };
+    const little = { [caderno]: 4, [prova]: 2, [simulado]: 1 };
+    const isSpared = (one: Student) => standingOf(one, term).spared;
+    expect(isSpared(student(enough))).toBe(true);
+    expect(isSpared(student(little))).toBe(false);
+    expect(isSpared(student(enough, 9))).toBe(false);
+    expect(parallelOf([student(enough)], term)).toBeUndefined();
+    expect(parallelOf([student(enough), student(little)], term)).toBe(parallel);
+    // Its average is of who did it.
+    expect(meanOf([student(enough), student(little), student(little, 9)], parallel)).toBe(9);
+    expect(meanOf([student(enough)], parallel)).toBeNull();
   });
   it('adds what came from the other class, up to what the part is worth', () => {
     const elsewhere = [{ term: 1 as const, part: 'first' as const, points: 6, worth: 8.5 }];

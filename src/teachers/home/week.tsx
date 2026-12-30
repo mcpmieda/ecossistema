@@ -49,8 +49,11 @@ const lessonAt = (weekday: number, shift: string, slot: number) =>
   SCHOOL.lessons.find(
     (lesson) => lesson.weekday === weekday && lesson.shift === shift && lesson.slot === slot,
   );
+/** The lessons of a week, but those of the days without school. */
+const lessonsIn = (week: number) =>
+  WEEKDAYS.filter((weekday) => hasSchool(dayIn(week, weekday))).flatMap(lessonsOn).length;
 const isNow = ({ lesson: { start, end }, day }: Place, now: number) =>
-  day === TODAY && start <= now && now < end;
+  day === TODAY && hasSchool(day) && start <= now && now < end;
 const samePlace = (one: Place | undefined, { lesson, day }: Place) =>
   one?.day === day && one.lesson.id === lesson.id;
 /** The lesson of now or the next one, whichever day it is. */
@@ -356,6 +359,7 @@ export function Week({
     setShown({ week: weekOf(picked.day), weekday: picked.lesson.weekday });
   }
   const [open, setOpen] = useState(false);
+  const many = lessonsIn(week);
   const pick = (place: Place) => {
     onPick(place);
     setOpen(true);
@@ -422,8 +426,8 @@ export function Week({
           <p>
             {spanOf(week)}
             <span>
-              {SCHOOL.lessons.length} aulas, {bookings.mine.length}{' '}
-              {bookings.mine.length === 1 ? 'reserva' : 'reservas'}
+              {many ? `${many} ${many === 1 ? 'aula' : 'aulas'}` : 'Sem aula'},{' '}
+              {bookings.mine.length} {bookings.mine.length === 1 ? 'reserva' : 'reservas'}
             </span>
           </p>
           <Button

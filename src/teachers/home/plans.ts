@@ -64,8 +64,10 @@ export function desksOf(room: number | undefined) {
   return { across, seats: seats.length, sheriff: DOOR_AT_RIGHT.has(at) ? across - 1 : 0 };
 }
 
-/** The place of so many seats: those of the room and, for a class larger than it, more rows on the
- * same floor, the first of them between the desks and the board. */
+/** From one line of places without a desk to the next, in rows. */
+const LINE = 0.62;
+/** The place of so many seats: those of the room and, for a class larger than it, lines on the floor
+ * between the desks and the board, each in the gaps of the one behind it: nobody is over anybody. */
 export function seatsFor({ seats, across }: Plan, count: number): readonly Point[] {
   if (count <= seats.length) return seats;
   const rows = seats.length / across;
@@ -76,13 +78,17 @@ export function seatsFor({ seats, across }: Plan, count: number): readonly Point
     corner(rows - 1, across - 1),
     corner(rows - 1, 0),
   ]);
-  const extra = Array.from({ length: Math.ceil(count / across) - rows }, (_, at) => {
-    const row = at === 0 ? -1 : at - 0.5;
-    return Array.from({ length: across }, (__, column) =>
-      floor(column / (across - 1), row / (rows - 1)),
-    );
-  });
-  return [...seats, ...extra.flat()];
+  const middle = (across - 1) / 2;
+  const places = [...seats];
+  for (let line = 0; places.length < count; line += 1) {
+    const gap = line % 2 ? 0 : 0.5;
+    const columns = Array.from({ length: across - 2 * gap }, (_, column) => column + gap);
+    // From the walls to the middle, where the teacher's desk is.
+    columns.sort((a, b) => Math.abs(b - middle) - Math.abs(a - middle));
+    for (const column of columns)
+      places.push(floor(column / (across - 1), (-1 - line * LINE) / (rows - 1)));
+  }
+  return places.slice(0, count);
 }
 
 /** Takes a square, from 0 to 1 each way, to four corners seen in perspective. */

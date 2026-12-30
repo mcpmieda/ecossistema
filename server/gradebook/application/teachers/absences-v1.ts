@@ -8,9 +8,9 @@ import { MINE_SQL_V1 } from './agenda-v1';
 import { enterPortalV1, type PortalPersonV1 } from './portal-v1';
 
 /**
- * The absences of the month in the subject of each class of the teacher, as the Ficha counts them and
- * kept with it: who the diary does not give in full is left out. A class at a time, each on its own: the
- * attendance is the heaviest reading of the school, and the page is already open without it.
+ * The absences of the month in the subject of each class of the teacher, as the Ficha counts them: who
+ * the diary does not give in full is left out. Only the month is read, a class at a time and each on its
+ * own: the attendance is the heaviest reading of the school, and the page is already open without it.
  */
 export async function readAbsencesV1(
   database: GradebookPostgresTransactionalPortV1,
@@ -44,7 +44,7 @@ export async function readAbsencesV1(
       database,
       'frequency',
       { schoolDays: null, years: new Map() },
-      (db) => readKeptFrequencyV1(db, year, classId, terms),
+      (db) => readKeptFrequencyV1(db, year, classId, terms, { since: `${today}-01` }),
     );
     for (const offer of offers.filter((item) => item.classId === classId)) {
       const counts = [...years].flatMap(([student, { subjects }]) => {

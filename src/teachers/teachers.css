@@ -60,6 +60,8 @@
   background: var(--mist);
   color: var(--ink);
   font-family: 'Geist Variable', system-ui, sans-serif;
+  /* The page is the wall from side to side, and so is where it slides. */
+  scrollbar-color: rgb(255 255 255 / 0.45) #1c2170;
   -webkit-text-size-adjust: 100%;
 }
 @media (hover: hover) {
@@ -82,6 +84,8 @@
 body {
   margin: 0;
   background: var(--mist);
+  /* What slides inside the page is on white. */
+  scrollbar-color: auto;
   -webkit-tap-highlight-color: transparent;
 }
 .tp-app button,

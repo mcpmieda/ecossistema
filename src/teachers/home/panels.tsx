@@ -150,6 +150,7 @@ export function ClassPanel({
           <DeskChoiceV1
             label="Avaliação"
             strong
+            vertical
             items={marks.map(({ id, label }) => ({ id, label }))}
             value={part.id}
             onChange={onMark}
@@ -214,7 +215,7 @@ export function ClassPanel({
             ))}
       <Button fullWidth size="sm" onPress={onSheet}>
         <Table2 size={15} aria-hidden="true" />
-        Digitar na tabela
+        {takesGrades(term, group) ? 'Digitar na tabela' : 'Ver a tabela'}
       </Button>
     </aside>
   );
@@ -304,15 +305,19 @@ export function StudentPanel({
                 <small>{part.max === null ? 'sem valor' : `vale ${pointsText(part.max)}`}</small>
               </span>
               <VersionsButton name={part.name} onPress={() => onVersions(student, part)} />
-              <MarkField
-                key={student.id}
-                student={student}
-                place={{ group: group.id, part: part.id, student: student.id }}
-                mark={markOf(student, part.id)}
-                max={part.max}
-                locked={locked}
-                onMark={(who, value) => onSetMark(who, part.id, value)}
-              />
+              {locked && standing.spared && part.kind === 'paralela' ? (
+                <em>Não precisou</em>
+              ) : (
+                <MarkField
+                  key={student.id}
+                  student={student}
+                  place={{ group: group.id, part: part.id, student: student.id }}
+                  mark={markOf(student, part.id)}
+                  max={part.max}
+                  locked={locked}
+                  onMark={(who, value) => onSetMark(who, part.id, value)}
+                />
+              )}
             </li>
           ))}
         </ul>

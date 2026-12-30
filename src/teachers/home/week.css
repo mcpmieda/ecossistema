@@ -77,6 +77,10 @@
   gap: 14px;
   grid-template-columns: minmax(0, 1fr) 17rem;
 }
+/* With no lesson ahead, there is none to show at the side. */
+.tw-body:not(:has(> .tr-side)) {
+  grid-template-columns: minmax(0, 1fr);
+}
 .tw-sheet {
   min-width: 0;
   padding: 8px 14px 12px;

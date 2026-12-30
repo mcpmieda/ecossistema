@@ -1256,11 +1256,18 @@ it('keeps who changed each grade, from the newest, a page at a time', async () =
   expect(await read({ classId: YEAR, subject: 'MATEMÁTICA' })).toEqual([]);
 });
 
-it('keeps the teacher’s own notes', async () => {
+it('keeps the teacher’s own notes, which nobody else sees nor changes', async () => {
   const reminders = [{ text: 'Levar os mapas', done: false }];
   expect(await change({ operation: 'reminders', reminders })).toEqual({ state: 'saved' });
   expect((await read()).reminders).toEqual(reminders);
   expect((await read(teacher(MARCOS))).reminders).toEqual([]);
+  const inHerPlace = { ...OFFICE, as: HELENA.id };
+  expect((await read(inHerPlace)).reminders).toEqual([]);
+  expect(await change({ operation: 'reminders', reminders: [] }, inHerPlace)).toEqual({
+    state: 'refused',
+    reason: 'not-yours',
+  });
+  expect((await read()).reminders).toEqual(reminders);
 });
 
 it('a grade changed after the vote leaves the previous Conselho for the school to say', async () => {
