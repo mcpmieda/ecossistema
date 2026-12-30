@@ -156,7 +156,8 @@ Conferido na documentação pública em 29 e 30/12/2026.
 ## Limites conhecidos
 
 - **Mudança feita fora do Centro**, direto na Microsoft, demora mais para derrubar quem já está com o Centro ou o Portal do Professor aberto: até 8 horas do login e, depois disso, até 10 minutos (`session-directory-v1.ts`). Exclua e desative pelo Centro.
-- Outlook, Teams e OneDrive são da Microsoft: ela corta quem perdeu a conta em minutos, e no máximo em cerca de uma hora.
+- **Outlook, Teams e OneDrive** são cortados pela própria Microsoft: em geral em até 15 minutos e, em alguns aplicativos, como o OneDrive do computador, em até uma hora e meia. Quem é reativado pode esperar até 40 minutos pelo e-mail.
+- **Conselho ao vivo:** a tela da reunião que já estava aberta com alguém da Secretaria continua mostrando aquela reunião, mas não aceita mais nenhum comando dela.
 - Um cargo mudado fora do Centro, no Entra ou no Microsoft 365, espera a automação, em até 5 minutos.
 - Sem A1 livre, a conta é criada sem licença, a tela avisa, e a licença é dada depois em Editar.
 - Com uma pessoa só na Secretaria, ninguém aprova. Numa urgência, um Administrador Global faz direto no Entra.
