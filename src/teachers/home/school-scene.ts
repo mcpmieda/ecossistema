@@ -508,9 +508,10 @@ async function makeSchool(url: string, onLost: () => void): Promise<SchoolScene>
   let keepsUp = 1;
   let rhythm = 16;
   const AT_REST = 4_400_000;
+  const ON_THE_WAY = isSmoothed ? 2 : 1.5;
   const sharp = (isTravelling: boolean) => {
     const points = isTravelling
-      ? Math.min(ofScreen, isSmoothed ? 2 : 1.5) * keepsUp
+      ? Math.min(ofScreen, ON_THE_WAY) * keepsUp
       : Math.max(Math.min(ofScreen, 3), Math.min(2, Math.sqrt(AT_REST / (wide * high))));
     if (points === sized) return;
     sized = points;
