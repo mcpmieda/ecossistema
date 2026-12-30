@@ -360,6 +360,7 @@ export function Week({
   }
   const [open, setOpen] = useState(false);
   const many = lessonsIn(week);
+  const lessons = many === 1 ? '1 aula' : `${many} aulas`;
   const pick = (place: Place) => {
     onPick(place);
     setOpen(true);
@@ -426,8 +427,8 @@ export function Week({
           <p>
             {spanOf(week)}
             <span>
-              {many ? `${many} ${many === 1 ? 'aula' : 'aulas'}` : 'Sem aula'},{' '}
-              {bookings.mine.length} {bookings.mine.length === 1 ? 'reserva' : 'reservas'}
+              {many ? lessons : 'Sem aula'}, {bookings.mine.length}{' '}
+              {bookings.mine.length === 1 ? 'reserva' : 'reservas'}
             </span>
           </p>
           <Button

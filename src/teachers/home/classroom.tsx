@@ -190,14 +190,14 @@ function Caption({
         O número é quanto falta para {pointsText(term.min)}. Toque no aluno para ver as notas.
       </p>
     );
-  if (lens === 'falta')
+  if (lens === 'falta') {
+    const asked = locked ? 'Quem ficou sem nota' : 'Toque no aluno para lançar';
     return (
       <p className="tr-caption">
-        {part
-          ? `${locked ? 'Quem ficou sem nota' : 'Toque no aluno para lançar'}: ${part.name}.`
-          : 'Nenhuma avaliação neste trimestre.'}
+        {part ? `${asked}: ${part.name}.` : 'Nenhuma avaliação neste trimestre.'}
       </p>
     );
+  }
   return (
     <p className="tr-caption">
       <span data-level="passing">{least} ou mais</span>

@@ -80,13 +80,15 @@ export function seatsFor({ seats, across }: Plan, count: number): readonly Point
   ]);
   const middle = (across - 1) / 2;
   const places = [...seats];
-  for (let line = 0; places.length < count; line += 1) {
+  let line = 0;
+  while (places.length < count) {
     const gap = line % 2 ? 0 : 0.5;
     const columns = Array.from({ length: across - 2 * gap }, (_, column) => column + gap);
     // From the walls to the middle, where the teacher's desk is.
     columns.sort((a, b) => Math.abs(b - middle) - Math.abs(a - middle));
     for (const column of columns)
       places.push(floor(column / (across - 1), (-1 - line * LINE) / (rows - 1)));
+    line += 1;
   }
   return places.slice(0, count);
 }

@@ -86,6 +86,8 @@ const textOf = (value: Value) => {
   if (value === null) return '';
   return typeof value === 'number' ? pointsText(value) : 'Não fez';
 };
+/** What a field shows, by its letters alone where there is little room. */
+const seenIn = ({ value }: HTMLInputElement) => (value === 'N/F' ? 'Não fez' : value);
 /** The grade that is read in a field. */
 const markIn = (text: string): Value => {
   if (text === '') return null;
@@ -112,7 +114,7 @@ const strike = (field: HTMLInputElement, key: string) =>
 const erase = async (field: HTMLInputElement) => {
   const [from, to] = [field.selectionStart!, field.selectionEnd!];
   const left = field.value.slice(0, from === to ? from - 1 : from) + field.value.slice(to);
-  const isWord = field.value === 'Não fez';
+  const isWord = seenIn(field) === 'Não fez';
   await put(field, left);
   return isWord ? '' : left;
 };
@@ -213,9 +215,10 @@ async function run(seed: number) {
   /** What has a tick on the screen is what the school has, and never what it does not take. */
   const checkTicks = () => {
     for (const tick of document.querySelectorAll('.tr-field .tp-answer[data-kind="saved"]')) {
-      const { value, dataset } = tick.parentElement!.querySelector('input')!;
-      const has = server.had(dataset.grade!, markIn(value));
-      expect(has, `${told}: a tick in ${dataset.grade}`).toBe(true);
+      const field = tick.parentElement!.querySelector('input')!;
+      const place = field.dataset.grade!;
+      const has = server.had(place, markIn(seenIn(field)));
+      expect(has, `${told}: a tick in ${place}`).toBe(true);
       ticks += 1;
     }
   };
@@ -237,7 +240,7 @@ async function run(seed: number) {
     const value = pick(alike.length && random() < 0.4 ? alike : all);
     const since = server.writes.length;
     // What is there already, typed again, is no typing: nothing changes on the screen.
-    const isThere = field.value === textOf(value) && keysOf(value).length < 2;
+    const isThere = seenIn(field) === textOf(value) && keysOf(value).length < 2;
     await act(async () => field.focus());
     // Some browsers leave the cursor at the end of what the page had selected.
     if (random() < 0.3) field.setSelectionRange(field.value.length, field.value.length);
@@ -245,10 +248,11 @@ async function run(seed: number) {
     /** Whether the key went in. It does not with somebody else's grade just come into the place: the
      * teacher, who sees it there, stops. */
     const went = (text: string) => {
-      const here = markIn(field.value);
-      if (field.value === text) steps.push(here);
-      else expect(server.had(place, here), `${told}: ${field.value} in ${place}`).toBe(true);
-      return field.value === text;
+      const seen = seenIn(field);
+      const here = markIn(seen);
+      if (seen === text) steps.push(here);
+      else expect(server.had(place, here), `${told}: ${seen} in ${place}`).toBe(true);
+      return seen === text;
     };
     let goes = true;
     if (value === 'NF') {
@@ -269,7 +273,7 @@ async function run(seed: number) {
     }
     if (!isThere && steps.length) note(place, since, ...steps);
     await act(async () => field.blur());
-    if (goes) expect(field.value, `${told}: ${place}`).toBe(textOf(value));
+    if (goes) expect(seenIn(field), `${told}: ${place}`).toBe(textOf(value));
   };
   /** One student at a time: whoever is on the card, and the assessment chosen over it. */
   const typeOnCard = async () => {
@@ -417,7 +421,7 @@ async function run(seed: number) {
   await open();
   if (!isPhone)
     for (const { field, place } of inTable())
-      expect(field.value, `${told}: ${place}`).toBe(textOf(server.at(place)));
+      expect(seenIn(field), `${told}: ${place}`).toBe(textOf(server.at(place)));
   close();
   vi.useRealTimers();
   return { typed: [...typed.values()].reduce((sum, { size }) => sum + size, 0), saved, ticks };
