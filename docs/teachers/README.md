@@ -70,16 +70,16 @@ Desenho aprovado pelo responsável em 29/12/2026: parede azul com branco e verme
 
 - **Limite conhecido:** um nome tão diferente que nem o som acha vai como foi escrito, sozinho e sem dizer de quem é. O robô responde que não entendeu.
 - **Falhou, demorou ou recusou:** o robô diz que não entendeu, como antes. No log fica só o tipo da falha.
-- **Custo:** `gradebook.assistente_uso`, pelo preço em `PRICE`. Mudou o modelo, mude os dois juntos.
+- **Modelo e custo:** o modelo é escolhido no Painel, entre os de `MODELS`, que guarda o nome e o preço de cada um. Mudou a versão, mude ali e em `ASSISTANT_MODELS_V1`. O gasto fica em `gradebook.assistente_uso`.
 
-**Ligar, passo a passo.** A chave é como uma senha: quem gera e cola é o responsável, e ela nunca passa por conversa, issue ou commit.
+**A chave, como foi feita em 30/12/2026.** Ela é como uma senha: quem gera e cola é o responsável, e nunca passa por conversa, issue ou commit. Para trocar:
 
-1. Em `platform.claude.com`, com a conta da escola: **Settings › Limits**, um limite de gasto por mês; depois **API keys › Create key**, com o nome `portal-do-professor`. Copie a chave.
-2. Em `dash.cloudflare.com` › **Workers e Pages** › `ecossistema-escola` › **Configurações** › **Variáveis e segredos** › Adicionar, em Produção: tipo **Segredo**, nome `ANTHROPIC_API_KEY`, e cole a chave no valor.
-3. Rode o deploy oficial: segredo novo só vale na publicação seguinte.
-4. No Centro › Painel dos Professores › Assistente: "Inteligência artificial" passa de "Sem chave" para "Pronta". Confira os limites e ligue o assistente.
+1. Em `platform.claude.com`, na organização onde cai o crédito do plano Team (claude.ai › Configurações da organização › Cobrança › Créditos da API diz qual): **Chaves de API › Criar chave › Em outro lugar**. Conta vinculada: a conta de serviço `portal-do-professor`, com a função Desenvolvedor. Escopo: espaço de trabalho padrão.
+2. Em `dash.cloudflare.com` › Workers & Pages › `ecossistema-escola` › **Settings › Variables and secrets**, em Production: o segredo `ANTHROPIC_API_KEY`.
+3. Rode o deploy oficial (`workflow_dispatch`): segredo novo só vale na publicação seguinte.
+4. Painel dos Professores › Assistente: "Inteligência artificial" diz "Pronta". Apague a chave antiga na Claude Platform.
 
-Para desligar: a chave do Painel, na hora; ou apague a chave em `platform.claude.com`.
+Para desligar: "Assistente ligado", no Painel, na hora; ou apague a chave na Claude Platform.
 
 ## Prévia
 

@@ -3713,6 +3713,12 @@ numeros é muito perigoso errar"; e, em seguida, "o professor pode pedir pelo nu
 - Limites de pedidos por dia e de gasto por mês no Painel dos Professores › Assistente. Sem a chave, ou desligado, o robô
   fica como era.
 
-**Escolhas do agente, para o responsável rever:** o modelo é o Claude Opus 5.6, com pouco esforço; a Anthropic guarda os
-pedidos dele por 30 dias. O Haiku 5.5 custa cerca de um quarenta avos e não exige isso: trocar é uma linha
-(`MODEL` e `PRICE`, em `assistant-v1.ts`), depois de comparar os dois com pedidos de verdade.
+- **O modelo é escolhido no Painel** (responsável, no mesmo dia: "coloca opus 5.6 haiku e sonnet 5.6"): Opus 5.6, que é o
+  inicial, Sonnet 5.6 ou Haiku 5.5. Vale no pedido seguinte.
+
+**O que a Anthropic faz com os pedidos,** pelas páginas oficiais lidas em 30/12/2026, com qualquer dos três modelos: não treina
+com eles sem a escola autorizar, e apaga em até 30 dias. O que os filtros de abuso sinalizam pode ficar até 2 anos, e a
+pontuação do filtro, até 7. Fontes: [treino](https://privacy.claude.com/en/articles/7996868-is-my-data-used-for-model-training),
+[prazos](https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-organization-s-data) e
+[termos comerciais](https://www.anthropic.com/legal/commercial-terms). Elas não falam de dados de menores: o acordo com a
+Secretaria de Educação vem antes de abrir o portal aos professores.

@@ -121,6 +121,20 @@ describe('a request that Claude reads', () => {
     expect(out[0]).not.toMatch(/thessalya|tessália|breno|lima|moura|prado|reis|helena/iu);
     expect(await used()).toEqual([{ pedidos: 1, cost: 6000 }]);
   });
+  it('goes to the model the school chose, at its own price', async () => {
+    const asks = async (model: string) => {
+      await school.exec(`UPDATE gradebook.painel_professores SET assistente_modelo='${model}'`);
+      await school.exec('DELETE FROM gradebook.assistente_uso');
+      out.length = 0;
+      await ask('quem vai bem?');
+      const { model: asked, fallbacks } = JSON.parse(out[0]!) as Record<string, unknown>;
+      return [asked, fallbacks, ...(await used()).map((row) => (row as { cost: number }).cost)];
+    };
+    expect(await asks('opus')).toEqual(['claude-opus-5-6', 'default', 6000]);
+    expect(await asks('sonnet')).toEqual(['claude-sonnet-5-6', 'default', 3000]);
+    // It takes no other in its place, and refuses a request that asks for one.
+    expect(await asks('haiku')).toEqual(['claude-haiku-5-5', undefined, 150]);
+  });
   it('is not used when it gives a grade to who was not said', async () => {
     back = () => said({ ...NOTHING, marks: [{ students: [2], value: 8 }] });
     expect(await ask('a Thessalya merece oito')).toEqual({ state: 'away' });

@@ -154,4 +154,8 @@ A #662 restaurou o artefato lógico V2 em PostgreSQL local descartável: 28 rela
 
 ## 0040 — O que o robô do portal pediu ao Claude (30/12/2026)
 
-`0040_assistant_use_v1.sql` (BN-DEC-159) cria `gradebook.assistente_uso`: quantos pedidos cada pessoa fez em cada dia e quanto custaram, em milionésimos de dólar. O que foi pedido não é guardado. Aditiva. **Aplicar antes** do deploy, depois da `0039`: o Painel dos Professores lê a tabela ao abrir.
+`0040_assistant_use_v1.sql` (BN-DEC-159) cria `gradebook.assistente_uso`: quantos pedidos cada pessoa fez em cada dia e quanto custaram, em milionésimos de dólar. O que foi pedido não é guardado. Aditiva. **Aplicar antes** do deploy, depois da `0039`: o Painel dos Professores lê a tabela ao abrir. **Aplicada em produção em 30/12/2026** (`20261230015117`), antes do deploy do #1801.
+
+## 0041 — O modelo do robô do portal (30/12/2026)
+
+`0041_assistant_model_v1.sql` (BN-DEC-159) acrescenta `gradebook.painel_professores.assistente_modelo` (`opus`, o inicial, `sonnet` ou `haiku`), escolhido no Painel. Aditiva. **Aplicar antes** do deploy, depois da `0040`: o Painel e o robô leem a coluna.
