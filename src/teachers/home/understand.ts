@@ -473,8 +473,8 @@ export function understand(
   const said = partIn(named, term);
   const part = said?.part ?? usual;
   const request = (said?.rest ?? named)
-    // "Davi na prova 8", without the assessment.
-    .replace(/(^|\s)[nd][ao](?=\s{5,})/giu, '$1')
+    // "Davi na prova 8", without the assessment, and "8 na nota do Davi".
+    .replace(/(^|\s)(?:[nd][ao](?=\s{5,})|na nota(?= d[ao]\s))/giu, '$1')
     // "O 4 é 5": without its accent it would be the "e" between two students.
     .replace(/(^|\s)é(?=\s)/giu, '$1=')
     .replace(/(\d),(?=\d)/gu, '$1.')

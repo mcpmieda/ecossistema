@@ -140,8 +140,19 @@ describe('the grades of a request', () => {
     ['8 para o 12 e 7 para o 3', ['12=8', '3=7']],
     ['1 8, 2 7,5', ['1=8', '2=7.5']],
     ['a nota do Davi é 8 e a do João Pedro é 0', ['3=8', '4=0']],
+    ['coloca a nota do 4 para 5', ['4=5']],
     ['o Davi não fez, o 12 faltou', ['3=NF', '12=NF']],
     ['o 3 não o fez', ['3=NF']],
+    // As it comes to mind: to change one, or with whose it is at the end.
+    ['muda a nota do Davi pra 8', ['3=8']],
+    ['corrige o Davi de 6 para 7,5', ['3=7.5']],
+    ['muda a nota do 4 de 3 pra 5', ['4=5']],
+    ['a nota do Davi agora é 8', ['3=8']],
+    ['tirou 8 o Davi', ['3=8']],
+    ['o 12 tirou 7, não fez a prova o Davi', ['12=7', '3=NF']],
+    ['Davi na prova 8', ['3=8']],
+    ['põe 8 na prova do Davi', ['3=8']],
+    ['coloca 8 na nota do Davi', ['3=8']],
     ['o doze tirou oito', ['12=8']],
     ['número um tirou vinte e cinco', ['1=25']],
   ])('are the ones that were said: %s', (text, grades) => {
@@ -167,8 +178,14 @@ describe('the grades of a request', () => {
     'na prova o 3 tirou 8 e no caderno o 1 tirou 4',
     'no 2º trimestre o 3 tirou 8',
     'o 3 tirou 8,1 tirou 7',
-    // A change of the grade of the 4, and not a 4 for the 5.
-    'coloca a nota do 4 para 5',
+    // A grade for whom, or whose place?
+    'coloca a nota do 4 para o 5',
+    '4 para 5',
+    'troca 3 com 4',
+    'muda o Davi para o 8',
+    // Whose is the one in the middle?
+    'tirou 8 o Davi tirou 7',
+    'apaga o 8 do Davi',
     // Of the two, or of the last one?
     'todo mundo tirou 4 menos o 3 e o 12 que não fizeram',
     'o 3 tirou menos 5',

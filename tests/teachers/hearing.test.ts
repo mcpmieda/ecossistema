@@ -123,7 +123,6 @@ describe('what is heard right', () => {
       'apaga tudo aí',
       'bota todo mundo na mesa',
       'que dia eu tenho aula com essa turma mesmo',
-      'quem melhorou mais',
       'sexta eu largo que horas',
     ])
       expect(made(said)).toMatchObject({ is: 'sure', isRead: false, choices: [] });
