@@ -330,7 +330,7 @@ async function readIn(
   return { reading: await doing(asked.action), did, asked, cost: cost + asked.cost };
 }
 /** An answer that comes at once is not seen to be one. */
-const unhurried = () => soon(reducedMotion() ? 0 : 900);
+const unhurried = () => soon(reducedMotion() ? 0 : 500);
 /** What to say when nothing can be done with a request, for now or as it was said. */
 function lostLine({ reading, asked }: Read, text: string): string | null {
   if (typeof reading === 'string') return reading;
