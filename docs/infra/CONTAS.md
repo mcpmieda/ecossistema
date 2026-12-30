@@ -28,7 +28,7 @@ Configurações › Contas: a Secretaria cria, edita, desativa, exclui e restaur
 - **Só a Secretaria**, conferido no Entra a cada mudança: a pessoa está no grupo, com a conta ativa e sem sessão encerrada desde que entrou.
 - **Conta com qualquer papel de administrador** só aparece, sem botão de mudança. Ninguém mexe na própria conta. A Secretaria nunca fica sem alguém ativo.
 - **Os grupos vêm com a conta.** Ao criar, a pessoa entra na hora no grupo do cargo e nos que forem marcados na tela. Ao mudar o cargo, entra no do novo, e a tela já vem marcada para tirá-la dos do antigo, porque a automação só adiciona.
-- **A senha provisória** aparece uma vez, a pessoa troca ao entrar, e ela não fica em lugar nenhum.
+- **A senha provisória** é fácil de ditar e de digitar no celular: uma palavra e quatro números, como "Janela4827". Aparece uma vez, a pessoa troca ao entrar, e ela não fica em lugar nenhum. É mais simples que uma senha de verdade porque só abre o primeiro acesso, e a Microsoft [bloqueia a conta](https://learn.microsoft.com/entra/identity/authentication/howto-password-smart-lockout) depois de dez erros.
 - **Histórico** de quem fez o quê, em qual conta e como terminou, por cinco meses. Num pedido, aparecem os dois nomes.
 
 ## O fim do SMS, e como entrar

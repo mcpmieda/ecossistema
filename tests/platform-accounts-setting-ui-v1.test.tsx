@@ -131,7 +131,7 @@ it('#1744 Contas: a new account asks for the password at Microsoft, in a small w
 
   const given = await screen.findByRole('dialog', { name: 'Senha provisória' });
   const value = within(given).getByRole('status').textContent!;
-  expect(value).toMatch(/^\w{4}-\w{4}-\w{4}$/u);
+  expect(value).toMatch(/^Exemplo\d{4}$/u);
   expect(within(given).getByRole('img', { name: /^QR: Entrar, bruno/u })).toBeTruthy();
   expect(password.open).toHaveBeenCalledTimes(1);
   expect(password.close).toHaveBeenCalled();

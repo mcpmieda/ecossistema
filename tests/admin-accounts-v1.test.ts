@@ -654,7 +654,7 @@ describe('#1744 Contas: a new account and its password', () => {
       body: { account: { id: NEW, email: NEW_ACCOUNT.email, licensed: true, locked: null } },
     });
     const password = String(answer.body.password);
-    expect(password).toMatch(/^[\w]{4}-[\w]{4}-[\w]{4}$/u);
+    expect(password).toMatch(/^[A-Z][a-z]+\d{4}$/u);
     const created = graph.changes()[0]!;
     expect(created).toMatchObject({
       path: '/users',
@@ -713,13 +713,12 @@ describe('#1744 Contas: a new account and its password', () => {
     expect(graph.users.get(NEW)!.passwordProfile).toMatchObject({ password: found.body.password });
   });
 
-  it('makes passwords Entra takes, with no letter that is read two ways', () => {
+  it('makes passwords Entra takes, easy to say and to type: a word and four digits, by chance', () => {
     const passwords = Array.from({ length: 300 }, provisionalPasswordV1);
-    expect(new Set(passwords).size).toBe(300);
-    for (const password of passwords) {
-      for (const kind of [/[a-z]/u, /[A-Z]/u, /\d/u]) expect(password).toMatch(kind);
-      expect(password).not.toMatch(/[0O1lI]/u);
-    }
+    // Entra asks for eight characters, of three kinds.
+    for (const password of passwords) expect(password).toMatch(/^[A-Z][a-z]{4,8}\d{4}$/u);
+    expect(new Set(passwords).size).toBeGreaterThan(290);
+    expect(new Set(passwords.map((password) => password.slice(0, -4))).size).toBeGreaterThan(60);
   });
 });
 
@@ -1062,7 +1061,7 @@ describe('#1744 the lock: a second person of the Secretaria', () => {
       body: { answer: { operation: 'create', account: { id: NEW, jobTitle: 'Diretor' } } },
     });
     const { password } = created.body.answer as { password: string };
-    expect(password).toMatch(/^\w{4}-\w{4}-\w{4}$/u);
+    expect(password).toMatch(/^[A-Z][a-z]+\d{4}$/u);
     expect((await lock('approve', waiting[1]!.id)).status).toBe(200);
     expect(graph.users.get(TEACHER)!.jobTitle).toBe('Diretor');
     // Both are in the Secretaria at once, without waiting for the flow.

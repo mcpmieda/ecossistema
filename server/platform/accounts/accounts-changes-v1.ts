@@ -211,7 +211,16 @@ async function joinGroupsV1(
     groups.map((group) =>
       joinGroupV1(context.groups, group, { id, email }, waits).then(
         () => true,
-        () => false,
+        (error: unknown) => {
+          console.error(
+            JSON.stringify({
+              event: 'accounts_group_not_joined',
+              correlationId: context.groups.correlationId,
+              graphStatus: statusOfV1(error),
+            }),
+          );
+          return false;
+        },
       ),
     ),
   );

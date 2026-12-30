@@ -115,8 +115,7 @@ const record = (change: Pick<AccountChangeV1, 'action' | 'account'> & Partial<Ac
     ...change,
   });
 /** Not a password of anything: the preview has no Microsoft behind it. */
-const samplePassword = () =>
-  Array.from({ length: 3 }, () => crypto.randomUUID().slice(0, 4)).join('-');
+const samplePassword = () => `Exemplo${1000 + Math.floor(Math.random() * 9000)}`;
 
 function changeV1(
   input: Extract<AccountsRequestV1, { accountId: string }>,
