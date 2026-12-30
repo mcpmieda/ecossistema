@@ -34,6 +34,8 @@ const LIST: ClassRecoveriesV1 = [
 const sent: TeachersPortalChangeV1[] = [];
 const answer = vi.fn((): TeachersPortalAnswerV1 | null => null);
 globalThis.fetch = vi.fn(async (address: RequestInfo | URL, options?: RequestInit) => {
+  // The students' photos are asked for too, a moment after the page is drawn.
+  if (!String(address).includes('/teachers-portal')) return new Response(null, { status: 404 });
   if (options?.method !== 'POST') {
     if (isAway) throw new TypeError('offline');
     return Response.json(String(address).includes('recuperacao=1') ? LIST : []);

@@ -131,12 +131,10 @@
     0 0 0 1.5px #fff,
     0 0 0 3.5px var(--level);
 }
-/* The name is at the body's back, over the chair: whoever is in front has their head at the other
- * side of it. */
+/* The name is at the body's back, as high as it can be: under it is the head of whoever is in front. */
 .tr-room[data-figures='true'] .tr-students button > span + span {
-  z-index: 3;
   align-self: flex-start;
-  margin: calc(var(--m) * 0.17px) 0 0 calc(38px - var(--m) * 0.04px);
+  margin: calc(var(--m) * 0.06px) 0 0 calc(38px - var(--m) * 0.04px);
   font-size: clamp(9.5px, var(--m) * 0.16px, 12px);
 }
 /* Seen from behind, the row in front would cover it there: it goes beside the head. */

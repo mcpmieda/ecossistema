@@ -599,7 +599,7 @@
 .tm-stage {
   /* How far the top of its walls goes up behind the buttons. */
   --up: 24px;
-  --w: min(100% - 60px, (100 * var(--svh) - var(--bars) - 152px + var(--up)) * var(--ratio));
+  --w: min(100% - 60px, (100 * var(--svh) - var(--bars) - 154px + var(--up)) * var(--ratio));
 
   position: relative;
   width: var(--w);
@@ -744,8 +744,21 @@
   top: calc(var(--face) / -2 - 3px);
   transition: transform 0.25s var(--ease);
 }
-.tr-students button:hover {
-  transform: translateY(-3px) scale(1.08);
+/* Who is nearer goes over who is behind, and the names over everybody. */
+.tr-students button > * {
+  z-index: calc(var(--near) + 101);
+}
+.tr-students button > :first-child {
+  z-index: calc(var(--near) + 1);
+}
+.tr-students button > :not(.ta-turn) {
+  transition:
+    translate 0.25s var(--ease),
+    scale 0.25s var(--ease);
+}
+.tr-students li:not([data-picked='true']) button:hover > * {
+  scale: 1.08;
+  translate: 0 -3px;
 }
 .tr-students .avatar {
   width: var(--face);
@@ -767,7 +780,6 @@
 }
 .tr-students button > span + span {
   position: relative;
-  max-width: 76px;
   padding: 0 6px 1px;
   margin-top: calc(var(--over) * -1);
   border-radius: 99px;
@@ -802,6 +814,7 @@
   opacity: 0.2;
 }
 .tr-students li[data-picked='true'] {
+  z-index: 202;
   opacity: 1;
 }
 .tr-students li[data-picked='true'] button {
