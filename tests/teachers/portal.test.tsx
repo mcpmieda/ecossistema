@@ -638,23 +638,38 @@ describe('the grades', () => {
     expect(sent.at(-1)).toMatchObject({ marks: [{ student: '1026', to: 8 }] });
     expect(onLeave).toHaveBeenCalledTimes(2);
   });
-  it('is not erased by a comma over who did not do it, on the phone’s keys', () => {
+  /** The phone's keys, on the first student: who did not do it. */
+  const openKeys = (on: { onMark?: () => void; onBack?: () => void }) => {
     const { parts, students, id } = SCHOOL.classes[0]!;
-    const one = { ...students[0]!, marks: { [PROVA]: 'NF' as const } };
-    const onMark = vi.fn();
     render(
       <GradesPhone
         group={id}
-        students={[one]}
+        students={[{ ...students[0]!, marks: { [PROVA]: 'NF' } }]}
         term={classTerm(SCHOOL.terms[0]!, parts)}
         part={parts.find((part) => part.id === PROVA)!}
         saving={null}
         onPart={() => undefined}
-        onMark={onMark}
+        onMark={() => undefined}
         onVersions={() => undefined}
         onBack={() => undefined}
+        {...on}
       />,
     );
+    return students[0]!;
+  };
+  it('goes back to the table with the phone’s Back, but for one that a window over it takes', () => {
+    const onBack = vi.fn();
+    openKeys({ onBack });
+    const page = document.querySelector('[data-back-layer]')!;
+    page.addEventListener('keydown', (event) => event.preventDefault(), { once: true });
+    fireEvent.keyDown(page, { key: 'Escape' });
+    expect(onBack).not.toHaveBeenCalled();
+    fireEvent.keyDown(page, { key: 'Escape' });
+    expect(onBack).toHaveBeenCalledTimes(1);
+  });
+  it('is not erased by a comma over who did not do it, on the phone’s keys', () => {
+    const onMark = vi.fn();
+    const one = openKeys({ onMark });
     fireEvent.click(screen.getByRole('button', { name: ',' }));
     expect(onMark).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: '7' }));

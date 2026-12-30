@@ -476,102 +476,108 @@ export function HomePortal({
     <Saving state={saving} isClosed={!takesAny} onComeIn={marks.comeIn} />
   );
   /** The school is of its own (`flight.school`), and over the room's page while it flies. */
-  const page = (
-    <>
-      {tab === 'hoje' && (
-        <Today
-          now={now}
-          grades={grades}
-          termOf={termOf}
-          classes={classes}
-          subjects={subjects}
-          school={schoolButton}
-          finder={phone ? finder : null}
-          onPick={pickClass}
-          onClassroom={openClassroom}
-          onGrades={openGrades}
-          onWeek={() => go('semana')}
-          onStudent={openStudent}
-        />
-      )}
-      {tab === 'sala' && (
-        <ClassroomPage
-          key={term.id}
-          {...shared}
-          when={whenOf(classId, now)}
-          lens={lens}
-          onLens={pickLens}
-          onMark={setPartId}
-          onStudent={pickStudent}
-          shown={shownHere}
-          review={
-            shownHere && shownHere.marks.size + shownHere.wrong.size > 0 ? (
-              <ReviewPanel
-                group={group}
-                students={students}
-                saved={saved[classId]!}
-                shown={shownHere}
-                onSetMark={setMarkHere}
-              />
-            ) : null
-          }
-        />
-      )}
-      {tab === 'mapa' && (
-        <SeatingMap
-          key={group.label}
-          group={group}
-          students={students}
-          phone={phone}
-          {...seating}
-        />
-      )}
-      {recovering && (
-        <div className="ts ts-alone">
-          <Recoveries
-            key={group.id}
-            group={group}
-            students={marks.recoveries[group.id]}
-            phone={phone}
-            saving={savingIn(recoversIn(group))}
-            onAsk={() => void marks.askRecoveries(group.id)}
-            onAgain={() => marks.forgetRecoveries(group.id)}
-            onSet={(student, term, mark) => marks.setRecovery(group.id, student, term, mark)}
-            onHistory={() => openPast(WHOLE_CLASS)}
+  const pageNow = () => {
+    switch (tab) {
+      case 'hoje':
+        return (
+          <Today
+            now={now}
+            grades={grades}
+            termOf={termOf}
+            classes={classes}
+            subjects={subjects}
+            school={schoolButton}
+            finder={phone ? finder : null}
+            onPick={pickClass}
+            onClassroom={openClassroom}
+            onGrades={openGrades}
+            onWeek={() => go('semana')}
+            onStudent={openStudent}
           />
-        </div>
-      )}
-      {tab === 'notas' && !recovering && (
-        <GradesPage
-          {...shared}
-          oneByOne={typedPart}
-          onOneByOne={setOneByOne}
-          onMark={setPartId}
-          onStudent={pickStudent}
-          onSetMark={setMarkHere}
-          onVersions={showVersions}
-          onHistory={() => openPast(WHOLE_CLASS)}
-          onUndo={undo && assistant.undo}
-          onPart={(chosen) => setChanging({ part: chosen })}
-          gone={gone}
-          onSettle={saving.kind === 'saved' ? (id) => void marks.settle(classId, id) : undefined}
-          saving={savingIn(takes)}
-          shown={shownHere}
-        />
-      )}
-      {tab === 'semana' && (
-        <Week
-          now={now}
-          phone={phone}
-          picked={lesson}
-          bookings={bookings}
-          deadlines={deadlinesOf(parts)}
-          onPick={setLesson}
-          onClassroom={openClassroom}
-        />
-      )}
-    </>
-  );
+        );
+      case 'sala':
+        return (
+          <ClassroomPage
+            key={term.id}
+            {...shared}
+            when={whenOf(classId, now)}
+            lens={lens}
+            onLens={pickLens}
+            onMark={setPartId}
+            onStudent={pickStudent}
+            shown={shownHere}
+            review={
+              shownHere && shownHere.marks.size + shownHere.wrong.size > 0 ? (
+                <ReviewPanel
+                  group={group}
+                  students={students}
+                  saved={saved[classId]!}
+                  shown={shownHere}
+                  onSetMark={setMarkHere}
+                />
+              ) : null
+            }
+          />
+        );
+      case 'mapa':
+        return (
+          <SeatingMap
+            key={group.label}
+            group={group}
+            students={students}
+            phone={phone}
+            {...seating}
+          />
+        );
+      case 'notas':
+        return recovering ? (
+          <div className="ts ts-alone">
+            <Recoveries
+              key={group.id}
+              group={group}
+              students={marks.recoveries[group.id]}
+              phone={phone}
+              saving={savingIn(recoversIn(group))}
+              onAsk={() => void marks.askRecoveries(group.id)}
+              onAgain={() => marks.forgetRecoveries(group.id)}
+              onSet={(student, term, mark) => marks.setRecovery(group.id, student, term, mark)}
+              onHistory={() => openPast(WHOLE_CLASS)}
+            />
+          </div>
+        ) : (
+          <GradesPage
+            {...shared}
+            oneByOne={typedPart}
+            onOneByOne={setOneByOne}
+            onMark={setPartId}
+            onStudent={pickStudent}
+            onSetMark={setMarkHere}
+            onVersions={showVersions}
+            onHistory={() => openPast(WHOLE_CLASS)}
+            onUndo={undo && assistant.undo}
+            onPart={(chosen) => setChanging({ part: chosen })}
+            gone={gone}
+            onSettle={saving.kind === 'saved' ? (id) => void marks.settle(classId, id) : undefined}
+            saving={savingIn(takes)}
+            shown={shownHere}
+          />
+        );
+      case 'semana':
+        return (
+          <Week
+            now={now}
+            phone={phone}
+            picked={lesson}
+            bookings={bookings}
+            deadlines={deadlinesOf(parts)}
+            onPick={setLesson}
+            onClassroom={openClassroom}
+          />
+        );
+      case 'escola':
+        return null;
+    }
+  };
   /** The window of a column, with the teacher's other classes where the same can be done. */
   const partWindow = ({ part: chosen }: { part?: Part }) => {
     const inClass = (item: SchoolClass): ClassHere => ({
@@ -659,7 +665,7 @@ export function HomePortal({
         <StuckGrades items={saving.stuck} nameOf={placeName} onDecide={marks.decide} />
         <Told told={told} onClose={() => setTold(null)} />
         <main>
-          {page}
+          {pageNow()}
           {flight.school}
         </main>
         {changing ? partWindow(changing) : null}

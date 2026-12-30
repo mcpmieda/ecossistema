@@ -1,6 +1,7 @@
 import { Button } from '@heroui/react';
 import { ArrowLeft, ArrowRight, Delete, LayoutList } from 'lucide-react';
 import {
+  useEffect,
   useLayoutEffect,
   useRef,
   useState,
@@ -270,6 +271,14 @@ export function GradesPhone({
   const isInvalid = draft !== null && max !== null && read(draft.text, max) === undefined;
   // Whoever was here left the class meanwhile: the teacher says who is next.
   const listing = isListing || !student;
+  // The phone's Back comes as an Escape (`data-back-layer`); one for a window over this page stays there.
+  useEffect(() => {
+    const close = (event: globalThis.KeyboardEvent) => {
+      if (event.key === 'Escape' && !event.defaultPrevented) onBack();
+    };
+    addEventListener('keydown', close);
+    return () => removeEventListener('keydown', close);
+  });
 
   const goTo = (to: number) => {
     const next = students[to];
@@ -284,11 +293,7 @@ export function GradesPhone({
   };
 
   return (
-    <div
-      className="tp-one"
-      data-back-layer
-      onKeyDown={(event) => event.key === 'Escape' && onBack()}
-    >
+    <div className="tp-one" data-back-layer>
       <header>
         <Button isIconOnly variant="ghost" aria-label="Voltar" onPress={onBack}>
           <ArrowLeft size={20} />
