@@ -111,6 +111,12 @@ function CheckV1({
   );
 }
 
+/** The same choice as in Microsoft's own screen: here it comes ticked, and the person goes on with the
+ * password given. */
+export const KeepsPasswordV1 = (
+  props: Readonly<{ isSelected: boolean; onChange: (selected: boolean) => void }>,
+) => <CheckV1 label="A pessoa não precisa criar outra senha" {...props} />;
+
 /** A new account, or the name, job title and department of one. */
 export function AccountFormV1({
   account,
@@ -142,6 +148,7 @@ export function AccountFormV1({
   const [chosenLicence, setChosenLicence] = useState<AccountLicenceV1 | 'none' | null>(null);
   const [staysIn, setStaysIn] = useState<ReadonlySet<string>>(new Set());
   const [chosenGroups, setChosenGroups] = useState<ReadonlySet<string>>(new Set());
+  const [keepsPassword, setKeepsPassword] = useState(true);
   const [saving, setSaving] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
 
@@ -152,8 +159,9 @@ export function AccountFormV1({
   const givesAdmin =
     effects.givesAdmin ||
     groups.some(({ id, role }) => role === 'ADMINISTRADOR' && chosenGroups.has(id));
+  const isInGroup = groups.some(({ id }) => effects.entering.includes(id) || chosenGroups.has(id));
   const complete =
-    account !== null || (titleKey !== '' && NEW_ACCOUNT_EMAIL_PATTERN_V1.test(email));
+    account !== null || (titleKey !== '' && isInGroup && NEW_ACCOUNT_EMAIL_PATTERN_V1.test(email));
   const valid = name.trim() !== '' && complete;
 
   async function save(event: FormEvent) {
@@ -192,6 +200,7 @@ export function AccountFormV1({
             ...person,
             email,
             groups: [...chosenGroups],
+            mustChange: !keepsPassword,
           });
       onSaved(saved);
     } catch (error) {
@@ -276,7 +285,7 @@ export function AccountFormV1({
               ))}
               {account || groups.length === 0 ? null : (
                 <fieldset className="grid gap-2 sm:grid-cols-2">
-                  <legend className="mb-2 text-sm font-medium text-foreground">Grupos</legend>
+                  <legend className="label label--required mb-2">Grupos</legend>
                   {groups.map((group) => {
                     // The flow would put the person back in the ones of the job title.
                     const isOfTitle = effects.entering.includes(group.id);
@@ -321,6 +330,9 @@ export function AccountFormV1({
                   </Select.Popover>
                 </Select>
               )}
+              {account || givesAdmin ? null : (
+                <KeepsPasswordV1 isSelected={keepsPassword} onChange={setKeepsPassword} />
+              )}
               <NoticeV1 notice={failure ? { tone: 'danger', text: failure } : null} />
             </Modal.Body>
             <Modal.Footer>
@@ -338,20 +350,24 @@ export function AccountFormV1({
   );
 }
 
-/** A provisional password: on this screen once, and nowhere else. */
-export function ProvisionalPasswordV1({
+/** The password of an account: on this screen once, and nowhere else. */
+export function GivenPasswordV1({
   account,
   password,
+  mustChange,
   undone,
   onClose,
 }: Readonly<{
   account: Pick<AccountViewV1, 'name' | 'email'>;
   password: string;
+  /** It opens only the first sign-in. */
+  mustChange: boolean;
   /** What of the new account Microsoft did not do. */
   undone: string | null;
   onClose: () => void;
 }>) {
   const [copied, setCopied] = useState(false);
+  const heading = mustChange ? 'Senha provisória' : 'Senha da conta';
   return (
     <Modal.Backdrop
       isOpen
@@ -360,9 +376,9 @@ export function ProvisionalPasswordV1({
       onOpenChange={(open) => (open ? undefined : onClose())}
     >
       <Modal.Container size="sm" placement="center">
-        <Modal.Dialog aria-label="Senha provisória">
+        <Modal.Dialog aria-label={heading}>
           <Modal.Header>
-            <Modal.Heading>Senha provisória</Modal.Heading>
+            <Modal.Heading>{heading}</Modal.Heading>
           </Modal.Header>
           <Modal.Body className="grid gap-3">
             <div>
@@ -372,7 +388,12 @@ export function ProvisionalPasswordV1({
             <output className="block rounded-xl border border-border px-4 py-3 text-center font-mono text-xl tracking-wide text-foreground select-all">
               {password}
             </output>
-            <p className="text-sm">Ela só aparece agora. A pessoa cria a própria ao entrar.</p>
+            <p className="text-sm">
+              Ela só aparece agora.{' '}
+              {mustChange
+                ? 'A pessoa cria a própria ao entrar.'
+                : 'A pessoa entra com ela, sem criar outra.'}
+            </p>
             <LoginQrV1 email={account.email} />
             <NoticeV1 notice={undone ? { tone: 'warning', text: undone } : null} />
           </Modal.Body>

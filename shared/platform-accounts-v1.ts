@@ -107,6 +107,8 @@ export type AccountsRequestV1 =
       licence: AccountLicenceV1 | null;
       /** Besides the ones its job title leads to. */
       groups: string[];
+      /** The person makes a password of their own on the first sign-in. */
+      mustChange: boolean;
     }
   | {
       contractVersion: 1;
@@ -122,7 +124,7 @@ export type AccountsRequestV1 =
       leaveGroups: string[];
     }
   | { contractVersion: 1; operation: 'set-enabled'; accountId: string; enabled: boolean }
-  | { contractVersion: 1; operation: 'reset-password'; accountId: string }
+  | { contractVersion: 1; operation: 'reset-password'; accountId: string; mustChange: boolean }
   | { contractVersion: 1; operation: 'end-sessions'; accountId: string }
   | { contractVersion: 1; operation: 'reset-mfa'; accountId: string }
   | { contractVersion: 1; operation: 'delete'; accountId: string; confirmName: string }
@@ -165,6 +167,8 @@ export type AccountsResponseV1 =
       operation: 'create';
       account: AccountViewV1;
       password: string;
+      /** Always so for somebody of the Secretaria, whatever was asked. */
+      mustChange: boolean;
       /** Asked for, and Microsoft did not give it: none left, usually. */
       licenceRefused: boolean;
       /** Names of the groups it could not be put in. */
@@ -187,6 +191,7 @@ export type AccountsResponseV1 =
       operation: 'reset-password';
       account: Pick<AccountViewV1, 'name' | 'email'>;
       password: string;
+      mustChange: boolean;
     }
   /** `remaining`: what Microsoft did not let the Centro take away. */
   | { contractVersion: 1; state: 'ok'; operation: 'reset-mfa'; remaining: AccountMethodV1[] }
@@ -213,4 +218,5 @@ export type AccountsFailureStateV1 =
   | 'name-mismatch'
   | 'email-taken'
   | 'email-refused'
+  | 'group-required'
   | 'microsoft-refused';

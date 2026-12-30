@@ -9,7 +9,7 @@ import {
   lockRequestTextV1,
   type LockRequestViewV1,
 } from '../../shared/platform-lock-v1';
-import { ProvisionalPasswordV1 } from './account-form-v1';
+import { GivenPasswordV1 } from './account-form-v1';
 import { ACCOUNTS_FAILURE_TEXT_V1, undoneV1 } from './accounts-client-v1';
 import { GROUPS_FAILURE_TEXT_V1 } from './groups-client-v1';
 import { NoticeV1, type Notice } from './groups-setting-v1';
@@ -28,7 +28,7 @@ export function LockRequestsSettingV1() {
   const [busy, setBusy] = useState<string | null>(null);
   const [notice, setNotice] = useState<Notice>(null);
   const [given, setGiven] = useState<Omit<
-    ComponentProps<typeof ProvisionalPasswordV1>,
+    ComponentProps<typeof GivenPasswordV1>,
     'onClose'
   > | null>(null);
   const password = usePasswordV1();
@@ -66,7 +66,7 @@ export function LockRequestsSettingV1() {
       tellLockApprovedV1();
       const undone = undoneV1(done);
       const isGiven = done.operation === 'create' || done.operation === 'reset-password';
-      if (isGiven) setGiven({ account: done.account, password: done.password, undone });
+      if (isGiven) setGiven({ ...done, undone });
       return undone && !isGiven
         ? { tone: 'warning', text: `Pedido aprovado. ${undone}` }
         : { tone: 'success', text: 'Pedido aprovado.' };
@@ -139,7 +139,7 @@ export function LockRequestsSettingV1() {
           </ul>
         ) : null}
       </Card.Content>
-      {given ? <ProvisionalPasswordV1 {...given} onClose={() => setGiven(null)} /> : null}
+      {given ? <GivenPasswordV1 {...given} onClose={() => setGiven(null)} /> : null}
       {password.dialog}
     </Card>
   );

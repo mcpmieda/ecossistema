@@ -129,7 +129,9 @@ it('#1744 Contas: a new account asks for the password at Microsoft, in a small w
   expect(password.open).not.toHaveBeenCalled();
   await user.click(within(dialog).getByRole('button', { name: 'Criar conta' }));
 
-  const given = await screen.findByRole('dialog', { name: 'Senha provisória' });
+  // The person goes on with it: as the choice comes ticked.
+  const given = await screen.findByRole('dialog', { name: 'Senha da conta' });
+  expect(within(given).getByText(/A pessoa entra com ela, sem criar outra\./u)).toBeTruthy();
   const value = within(given).getByRole('status').textContent!;
   expect(value).toMatch(/^Exemplo\d{4}$/u);
   expect(within(given).getByRole('img', { name: /^QR: Entrar, bruno/u })).toBeTruthy();
@@ -143,11 +145,53 @@ it('#1744 Contas: a new account asks for the password at Microsoft, in a small w
       jobTitle: 'professor',
       licence: 'faculty',
       groups: ['10000000-0000-4000-8000-000000000004'],
+      mustChange: false,
     },
   ]);
   await user.click(within(given).getByRole('button', { name: 'Já anotei' }));
   await waitFor(() => expect(screen.queryByText(value)).toBeNull());
   expect(await names()).toHaveLength(9);
+});
+
+it('#1744 Contas: a new account has to be in a group, by its job title or chosen', async () => {
+  const user = userEvent.setup();
+  render(<AccountsSettingV1 />);
+  await user.click(await screen.findByRole('button', { name: 'Nova conta' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Nova conta' });
+  await user.type(within(dialog).getByRole('textbox', { name: /Nome/u }), 'Gilda Nova');
+  // No rule and nobody with it: there is no suggestion to close.
+  await user.type(within(dialog).getByRole('combobox', { name: /Cargo/u }), 'Zelador');
+  const isReady = () =>
+    !within(dialog).getByRole('button', { name: 'Criar conta' }).hasAttribute('disabled');
+  expect(isReady()).toBe(false);
+  await user.click(within(dialog).getByRole('checkbox', { name: 'EQUIPE DE APOIO' }));
+  expect(isReady()).toBe(true);
+});
+
+/** What is asked before the password of an account is changed. */
+async function askNewPassword(name: RegExp) {
+  const user = userEvent.setup();
+  render(<AccountsSettingV1 />);
+  const panel = await openAccount(user, name);
+  await user.click(within(panel).getByRole('button', { name: 'Trocar senha' }));
+  return { user, dialog: await screen.findByRole('alertdialog') };
+}
+const KEEPS = { name: 'A pessoa não precisa criar outra senha' };
+
+it('#1744 Contas: a new password for the person to go on with, or to change when it is unticked', async () => {
+  const { user, dialog } = await askNewPassword(/Bruno Fictício/u);
+  const keeps = within(dialog).getByRole<HTMLInputElement>('checkbox', KEEPS);
+  expect(keeps.checked).toBe(true);
+  await user.click(keeps);
+  await user.click(within(dialog).getByRole('button', { name: 'Trocar senha' }));
+  const given = await screen.findByRole('dialog', { name: 'Senha provisória' });
+  expect(within(given).getByText(/A pessoa cria a própria ao entrar\./u)).toBeTruthy();
+  expect(sent('reset-password')).toMatchObject([{ mustChange: true }]);
+});
+
+it('#1744 Contas: somebody of the Secretaria always makes a password of their own', async () => {
+  const { dialog } = await askNewPassword(/Ana Exemplo/u);
+  expect(within(dialog).queryByRole('checkbox', KEEPS)).toBeNull();
 });
 
 it('#1744 Contas: a title that makes an administrator is asked for, and is not there yet', async () => {
@@ -271,6 +315,9 @@ it('#1744 Contas: tells what Microsoft kept of the MFA, and deletes only with th
   expect(
     await screen.findByText(/A Microsoft não deixou tirar: Telefone com final 88\./u),
   ).toBeTruthy();
+  // What is left is what the change answered: Entra goes on telling the others for some seconds.
+  expect(within(panel).getByText('Telefone com final 88')).toBeTruthy();
+  expect(sent('methods')).toHaveLength(1);
 
   await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
   await user.click(within(panel).getByRole('button', { name: 'Excluir conta' }));

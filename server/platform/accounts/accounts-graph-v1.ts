@@ -28,6 +28,7 @@ type NewAccountV1 = {
   jobTitle: string | null;
   department: string | null;
   password: string;
+  mustChange: boolean;
 };
 
 const CLIENT_ID_V1 = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
@@ -267,7 +268,7 @@ export function graphAccountsPortV1(
         };
       });
     },
-    async create({ name, email, jobTitle, department, password }) {
+    async create({ name, email, jobTitle, department, password, mustChange }) {
       const given = Object.entries({ ...nameFieldsV1(name), jobTitle, department }).filter(
         ([, value]) => value !== null,
       );
@@ -278,7 +279,7 @@ export function graphAccountsPortV1(
         mailNickname: email.split('@')[0],
         // A licence is only given to an account with a country.
         usageLocation: 'BR',
-        passwordProfile: { password, forceChangePasswordNextSignIn: true },
+        passwordProfile: { password, forceChangePasswordNextSignIn: mustChange },
       });
       return {
         id: created.id.toLowerCase(),
