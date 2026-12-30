@@ -44,6 +44,8 @@ export type RuntimeEnv = Omit<
     PORTAL_SERVICE?: unknown;
     PUBLIC_DEMO_CONTROL?: unknown;
     NOTAS_SYNC_SERVICE?: unknown;
+    /** Workers AI, which writes down what is said to the robot of the teachers' portal. */
+    AI?: unknown;
     COLLECTOR_ENABLED?: 'true' | 'false';
     COLLECTOR_DB?: unknown;
     /** The account that owns every group created by the Centro (#1513), so it can delete them. */
@@ -94,6 +96,7 @@ const envSchema = z
     NOTAS_SYNC_SERVICE: z.unknown().optional(),
     COLLECTOR_ENABLED: z.enum(['true', 'false']).optional(),
     COLLECTOR_DB: z.unknown().optional(),
+    AI: z.unknown().optional(),
     GROUPS_OWNER_ID: z.string().uuid().optional(),
     GLOBAL_ADMIN_ROLE_ID: z.string().uuid().optional(),
     GROUP_RULES_SITE_ID: z

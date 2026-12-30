@@ -1,3 +1,4 @@
+import { SPOKEN_PATH_V1 } from '../../../shared/teachers/assistant-v1';
 import {
   TEACHER_PHOTO_PATH_V1,
   TEACHERS_PORTAL_PATH_V1,
@@ -32,6 +33,12 @@ import {
 import { RefusedV1 } from '../application/teachers/portal-scope-v1';
 import { readRecoveriesV1 } from '../application/teachers/recoveries-v1';
 import { teacherPhotoV1 } from '../application/teachers/teacher-photo-v1';
+import {
+  SPOKEN_MOST_V1,
+  spokenSchemaV1,
+  writeDownV1,
+  type EarV1,
+} from '../application/teachers/voice-v1';
 import {
   requireTransactionDatabaseV1,
   type GradebookPostgresWritePortV1,
@@ -100,7 +107,7 @@ export async function handleTeachersPortalRequestV1(
   env: RuntimeEnv,
 ): Promise<Response | null> {
   const url = new URL(request.url);
-  if (url.pathname !== TEACHERS_PORTAL_PATH_V1 && url.pathname !== TEACHER_PHOTO_PATH_V1)
+  if (![TEACHERS_PORTAL_PATH_V1, TEACHER_PHOTO_PATH_V1, SPOKEN_PATH_V1].includes(url.pathname))
     return null;
   enforceOfficialOrigin(request, env);
   if (request.method === 'POST') enforceWriteOrigin(request, env);
@@ -110,6 +117,11 @@ export async function handleTeachersPortalRequestV1(
       env.GRADEBOOK_DATABASE as GradebookPostgresWritePortV1,
     );
     if (url.pathname === TEACHER_PHOTO_PATH_V1) return await photoAnswerV1(env, database, person);
+    if (url.pathname === SPOKEN_PATH_V1) {
+      const spoken = spokenSchemaV1.safeParse(await readBoundedJson(request, SPOKEN_MOST_V1));
+      if (!spoken.success) throw new HttpError(400, 'Invalid request');
+      return answer(await writeDownV1(database, env.AI as EarV1 | undefined, person, spoken.data));
+    }
     if (request.method === 'GET') return answer(await readOfV1(database, person, url.searchParams));
     const body = await readBoundedJson(request, 65_536);
     // A request of the robot: it changes nothing.

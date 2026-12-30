@@ -1,6 +1,7 @@
 import { Button } from '@heroui/react';
 import { ArrowUp, ChevronUp, Lock, Mic, Trash2 } from 'lucide-react';
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
+import type { AssistantEarsV1 } from '../../../shared/teachers/assistant-v1';
 import type { Dictation } from './dictation';
 
 /** Less than this is a touch and not a held button. */
@@ -20,8 +21,6 @@ const LONGEST_S = 120;
 const ENDS_S = 10;
 /** Let go, it still listens for this long: the finger is faster than the last syllable. */
 const TAIL_MS = 300;
-/** The browser takes this long, at the most, to give the last words; then what came is all there is. */
-const LAST_WORDS_MS = 4000;
 /** With nothing heard for this long, it says so. */
 const SILENT_MS = 4000;
 
@@ -36,6 +35,9 @@ export type Unheard =
   | 'unavailable'
   | 'offline'
   | 'taken'
+  /** No more of it is written down today, or nobody answered. */
+  | 'over'
+  | 'away'
   /** It stopped halfway, and what had been said is in the field, to be checked. */
   | 'cut';
 const REASONS: Record<string, Unheard> = {
@@ -45,9 +47,14 @@ const REASONS: Record<string, Unheard> = {
   unavailable: 'unavailable',
   offline: 'offline',
   taken: 'taken',
+  over: 'over',
+  away: 'away',
 };
 /** What is known of what was said out loud. */
 export type Spoken = {
+  /** Who wrote it down, and for how much, in millionths of a dollar. */
+  ears: AssistantEarsV1;
+  cost: number;
   /** What else it may have been. */
   others: readonly string[];
   /** How long it took, in ms, for the microphone to open, to be spoken and to be written. */
@@ -59,6 +66,8 @@ type Told = {
   /** What has been understood until now. */
   write: (text: string) => void;
   send: (text: string, spoken: Spoken) => void;
+  /** Words that may be said. */
+  words: () => string;
   unheard: (why: Unheard) => void;
 };
 
@@ -67,6 +76,7 @@ type Now = {
   said: string;
   /** The same with a piece of it as it may also have been. */
   others: readonly string[];
+  cost: number;
   coming: string;
   /** When it was touched, began to hear and was let go. */
   from: number;
@@ -79,6 +89,7 @@ type Now = {
 const NOTHING_SAID: Now = {
   said: '',
   others: [],
+  cost: 0,
   coming: '',
   from: 0,
   heard: 0,
@@ -125,7 +136,7 @@ export function useVoice(dictation: Dictation | null, told: Told) {
       if (!isOn) return;
       isOn = false;
       for (const timer of Object.values(timers.current)) clearTimeout(timer);
-      const { said, others, coming, from, heard, over, dropped, cut } = now.current;
+      const { said, others, cost, coming, from, heard, over, dropped, cut } = now.current;
       const text = (said + coming).trim();
       const why = REASONS[reason ?? ''];
       now.current.held = false;
@@ -146,6 +157,8 @@ export function useVoice(dictation: Dictation | null, told: Told) {
       }
       if (text)
         return send(text, {
+          ears: dictation.ears,
+          cost,
           others: others.map((other) => (other + coming).trim()),
           opened: Math.round(heard - from),
           spoken: Math.round(over - heard),
@@ -164,7 +177,7 @@ export function useVoice(dictation: Dictation | null, told: Told) {
         now.current.coming = text;
         last.current.write(now.current.said + text);
       }),
-      dictation.onFinal(({ text, others }) => {
+      dictation.onFinal(({ text, others, cost }) => {
         isHeard();
         const { said, others: before } = now.current;
         // One piece of it at a time was heard in another way.
@@ -172,6 +185,7 @@ export function useVoice(dictation: Dictation | null, told: Told) {
           ...before.map((other) => other + text),
           ...others.map((other) => said + other),
         ].slice(0, OTHERS);
+        now.current.cost += cost;
         now.current.said = (said + text).trimStart();
         now.current.coming = '';
         last.current.write(now.current.said);
@@ -210,7 +224,7 @@ export function useVoice(dictation: Dictation | null, told: Told) {
     if (!voice || step !== 'off') return;
     const from = performance.now();
     now.current = { ...NOTHING_SAID, from, held: true };
-    voice.start({ language: 'pt-BR' }).catch(() => {
+    voice.start({ language: 'pt-BR', words: () => last.current.words() }).catch(() => {
       setStep('off');
       last.current.unheard('unavailable');
     });
@@ -233,7 +247,7 @@ export function useVoice(dictation: Dictation | null, told: Told) {
       return end.current();
     }
     setStep('ending');
-    timers.current.last = window.setTimeout(() => end.current(), LAST_WORDS_MS);
+    timers.current.last = window.setTimeout(() => end.current(), voice!.patience);
     timers.current.tail = window.setTimeout(() => voice?.stop(), step === 'hearing' ? TAIL_MS : 0);
   };
   const latest = useRef(finish);
@@ -376,7 +390,7 @@ export const AskingRow = () => (
 /** What is going on, and what can be done. */
 function saidOf({ open, ending, began, silent, locked }: Voice, passed: number): [string, string] {
   const left = LONGEST_S - passed;
-  if (ending) return ['Enviando', 'Só falta ouvir o fim'];
+  if (ending) return ['Só um instante', 'Escrevendo o que você disse'];
   if (left <= ENDS_S) return ['Quase no fim', `Envia sozinho em ${Math.max(0, left)} s`];
   const next = locked ? 'Toque em Enviar quando terminar' : '← cancela · ↑ trava';
   if (!open) return [began ? 'Um instante' : 'Espere o vermelho', next];

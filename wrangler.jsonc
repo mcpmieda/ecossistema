@@ -5,10 +5,10 @@
   "compatibility_flags": ["nodejs_compat"],
   "pages_build_output_dir": "./dist",
   "limits": {
-    "cpu_ms": 120000
+    "cpu_ms": 120000,
   },
   "placement": {
-    "mode": "smart"
+    "mode": "smart",
   },
   "vars": {
     "RUNTIME_ENVIRONMENT": "production",
@@ -29,38 +29,45 @@
     "OFFICIAL_ORIGIN": "https://admin.escolaieda.com",
     "TEACHERS_ORIGIN": "https://pro.escolaieda.com",
     "GRADEBOOK_STORAGE_PROVIDER": "postgres",
-    "COLLECTOR_ENABLED": "true"
+    "COLLECTOR_ENABLED": "true",
   },
-  "services": [{
-    "binding": "PORTAL_SERVICE",
-    "service": "student-portal-production",
-    "entrypoint": "PortalAdminEntrypoint"
-  }, {
-    "binding": "PUBLIC_DEMO_CONTROL",
-    "service": "portal-aluno-demo-publica",
-    "entrypoint": "DemoControl"
-  }, {
-    "binding": "NOTAS_SYNC_SERVICE",
-    "service": "notas-onedrive-sync",
-    "entrypoint": "NotasSyncAdminV1"
-  }],
+  "services": [
+    {
+      "binding": "PORTAL_SERVICE",
+      "service": "student-portal-production",
+      "entrypoint": "PortalAdminEntrypoint",
+    },
+    {
+      "binding": "PUBLIC_DEMO_CONTROL",
+      "service": "portal-aluno-demo-publica",
+      "entrypoint": "DemoControl",
+    },
+    {
+      "binding": "NOTAS_SYNC_SERVICE",
+      "service": "notas-onedrive-sync",
+      "entrypoint": "NotasSyncAdminV1",
+    },
+  ],
   "durable_objects": {
     "bindings": [
       {
         "name": "COUNCIL_ROOM",
         "class_name": "CouncilRoomV1",
-        "script_name": "student-portal-production"
-      }
-    ]
+        "script_name": "student-portal-production",
+      },
+    ],
+  },
+  "ai": {
+    "binding": "AI",
   },
   "hyperdrive": [
     {
       "binding": "PROD_DB",
-      "id": "476b417597c84b4c994bd36f1a65cb70"
+      "id": "476b417597c84b4c994bd36f1a65cb70",
     },
     {
       "binding": "COLLECTOR_DB",
-      "id": "74fa00272a0b420582ccb5e55be6356f"
-    }
-  ]
+      "id": "74fa00272a0b420582ccb5e55be6356f",
+    },
+  ],
 }

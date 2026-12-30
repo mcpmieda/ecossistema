@@ -38,9 +38,11 @@ import { readAction } from './actions';
 import type { Known } from './answers';
 import { askedOf, LONGEST, numbersFor, withNames } from './asked';
 import { browserDictation } from './dictation';
+import { expectedWords } from './expected';
 import { aimAt, hear, type Aim, type Hearing } from './hearing';
 import { nameOf, together } from './measures';
 import type { SetMark } from './panels';
+import { recordedDictation } from './recording';
 import type { Mood } from './robot/moods';
 import { Robot } from './robot/robot';
 import { deviceStore, reducedMotion } from './device';
@@ -611,10 +613,12 @@ export function useAssistant({
     const came = await take(text, how);
     if (came?.said && SCHOOL.assistant.keeps) {
       const { isDone: _, ...told } = came;
-      const { opened = null, spoken = null, written = null } = how.spoken ?? {};
+      const { opened = null, spoken = null, written = null, ears = null } = how.spoken ?? {};
       const isTouched = how.isCard ?? how.action !== undefined;
       tellAsked({
         ...told,
+        ears,
+        cost: told.cost + (how.spoken?.cost ?? 0),
         from: how.spoken ? 'voice' : (isTouched && 'card') || 'typed',
         text: text.trim().slice(0, LONGEST),
         said: withNames(came.said, grades).slice(0, LONGEST),
@@ -1030,6 +1034,8 @@ const UNHEARD: Record<Unheard, string> = {
   unavailable: 'Este navegador não consegue ouvir. Escreva o pedido aqui.',
   offline: 'Sem internet não dá para ouvir. Escreva ou tente de novo daqui a pouco.',
   taken: 'Outro aplicativo está usando o microfone. Feche-o e segure de novo.',
+  over: 'Acabou o tempo de gravação de hoje. Escreva o pedido aqui.',
+  away: 'Não consegui escrever o que você disse. Tente de novo.',
   cut: 'A gravação parou no meio. O que você disse está aqui: confira e envie.',
 };
 const UNHEARD_MOODS: Record<Unheard, Mood> = {
@@ -1042,12 +1048,25 @@ const UNHEARD_MOODS: Record<Unheard, Mood> = {
   unavailable: 'sorry',
   offline: 'sorry',
   taken: 'sorry',
+  over: 'sorry',
+  away: 'sorry',
   cut: 'check',
 };
 /** Why it was not heard, when it is for the teacher to do something: it waits to be read. */
-const TO_READ: ReadonlySet<Unheard> = new Set(['blocked', 'offline', 'taken', 'cut']);
-/** The browser's listening is not the school's: only when the school says yes. */
-const DICTATION = SCHOOL.assistant.voice ? browserDictation() : null;
+const TO_READ: ReadonlySet<Unheard> = new Set([
+  'blocked',
+  'offline',
+  'taken',
+  'over',
+  'away',
+  'cut',
+]);
+/** Whoever the school says writes down what is said, and the browser where it does not record. */
+const dictationOf = ({ voice, ears }: typeof SCHOOL.assistant) => {
+  if (!voice) return null;
+  return (ears === 'cloudflare' ? recordedDictation() : null) ?? browserDictation();
+};
+const DICTATION = dictationOf(SCHOOL.assistant);
 /** How long after the page opens the robot says hello. */
 const GREETS_AFTER = 1600;
 
@@ -1137,6 +1156,7 @@ export function AssistantBar({
   const voice = useVoice(DICTATION, {
     write: setText,
     send: (said, spoken) => void send(said, spoken),
+    words: () => expectedWords(assistant.known),
     unheard: (why) => assistant.note(UNHEARD[why], UNHEARD_MOODS[why], TO_READ.has(why)),
   });
   const submit = () => (voice.listening ? voice.finish('send') : void send(text));

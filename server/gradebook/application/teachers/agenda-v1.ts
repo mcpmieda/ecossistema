@@ -6,6 +6,7 @@ import type {
   ShiftV1,
   TermIdV1,
 } from '../../../../shared/teachers/panel-v1';
+import type { AssistantEarsV1 } from '../../../../shared/teachers/assistant-v1';
 import type { PortalBookingV1 } from '../../../../shared/teachers/portal-v1';
 import type { GradebookPostgresTransactionV1 } from '../../persistence/postgres/postgres-database-v1';
 import { SCHOOL_TODAY_SQL_V1 } from '../school-year-v1';
@@ -100,13 +101,18 @@ export async function releasesV1(tx: TxV1, year: number): Promise<ReleaseV1[]> {
     until: String(row.until),
   }));
 }
+/** Who writes down what is said to the robot, as the database calls them. */
+export const EARS_NAMES_V1 = { browser: 'navegador', cloudflare: 'cloudflare' } as const;
+export const earsOfV1 = (value: unknown): AssistantEarsV1 =>
+  value === EARS_NAMES_V1.cloudflare ? 'cloudflare' : 'browser';
 /** What the assistant may do, as the Painel dos Professores says. */
 export const ASSISTANT_COLUMNS_V1 = `assistente::int AS "on",assistente_notas::int AS grades,
-  assistente_reservas::int AS bookings,assistente_voz::int AS voice,assistente_registro::int AS keeps`;
+  assistente_reservas::int AS bookings,assistente_voz::int AS voice,assistente_registro::int AS keeps,assistente_ouvinte AS ears`;
 export const assistantOfV1 = (row: Row | undefined) => ({
   on: yesV1(row?.on),
   grades: yesV1(row?.grades),
   bookings: yesV1(row?.bookings),
   voice: yesV1(row?.voice),
   keeps: yesV1(row?.keeps),
+  ears: earsOfV1(row?.ears),
 });

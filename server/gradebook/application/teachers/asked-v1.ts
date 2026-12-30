@@ -4,11 +4,13 @@ import {
   ASKED_PAGE_V1,
   type AskedLineV1,
   type AskedV1,
+  type EarsTriedV1,
 } from '../../../../shared/teachers/assistant-v1';
 import type {
   GradebookPostgresTransactionalPortV1,
   GradebookPostgresTransactionV1,
 } from '../../persistence/postgres/postgres-database-v1';
+import { EARS_NAMES_V1, earsOfV1 } from './agenda-v1';
 import { actionSchemaV1 } from './assistant-v1';
 import { enterPortalV1, type PortalPersonV1 } from './portal-v1';
 
@@ -24,6 +26,8 @@ const ms = z.number().int().min(0).max(600_000);
 export const askedSchemaV1 = z
   .object({
     from: z.enum(['voice', 'typed', 'card']),
+    // A page from before this field goes on without it.
+    ears: z.enum(['browser', 'cloudflare']).nullable().default(null),
     text: text(2000),
     said: text(2000),
     by: z.enum(['page', 'claude', 'nobody']),
@@ -41,13 +45,13 @@ export const askedSchemaV1 = z
 export const keepAskedV1 = (
   database: GradebookPostgresTransactionalPortV1,
   person: PortalPersonV1,
-  { from, text: asked, said, by, did, where, cost, ...times }: AskedV1,
+  { from, ears, text: asked, said, by, did, where, cost, ...times }: AskedV1,
 ): Promise<void> =>
   database.transaction(async (tx) => {
     await enterPortalV1(tx, person);
     await tx.executeNative(
-      `INSERT INTO gradebook.assistente_pedido(oid,origem,texto,resposta,entendeu,acao,onde,custo_micros,abriu_ms,falou_ms,escreveu_ms,respondeu_ms)
-      SELECT $1::uuid,$2,$3,$4,$5,$6::text::jsonb,$7,$8::integer,$9::integer,$10::integer,$11::integer,$12::integer
+      `INSERT INTO gradebook.assistente_pedido(oid,origem,texto,resposta,entendeu,acao,onde,custo_micros,abriu_ms,falou_ms,escreveu_ms,respondeu_ms,ouvinte)
+      SELECT $1::uuid,$2,$3,$4,$5,$6::text::jsonb,$7,$8::integer,$9::integer,$10::integer,$11::integer,$12::integer,$13
       FROM gradebook.painel_professores WHERE assistente_registro`,
       [
         person.oid,
@@ -62,6 +66,7 @@ export const keepAskedV1 = (
         times.spoken,
         times.written,
         times.answered,
+        ears && EARS_NAMES_V1[ears],
       ],
     );
     await tx.executeNative(
@@ -88,7 +93,7 @@ export async function readAskedV1(
   { oid, before, by }: z.output<typeof askedOfSchemaV1>,
 ): Promise<AskedLineV1[]> {
   const rows = await tx.query<Record<string, unknown>>(
-    `SELECT id::text AS id,to_char(em AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS"Z"') AS at,origem,texto,resposta,entendeu,onde,
+    `SELECT id::text AS id,to_char(em AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS"Z"') AS at,origem,ouvinte,texto,resposta,entendeu,onde,
       custo_micros,abriu_ms,falou_ms,escreveu_ms,respondeu_ms FROM gradebook.assistente_pedido
     WHERE oid=$1::uuid AND ($2::bigint IS NULL OR id<$2) AND ($3::text IS NULL OR entendeu=$3)
     ORDER BY id DESC LIMIT ${ASKED_PAGE_V1}`,
@@ -98,6 +103,7 @@ export async function readAskedV1(
     id: String(row.id),
     at: String(row.at),
     from: keyOf(FROM, row.origem),
+    ears: row.ouvinte === null ? null : earsOfV1(row.ouvinte),
     text: String(row.texto),
     said: String(row.resposta),
     by: keyOf(BY, row.entendeu),
@@ -107,5 +113,21 @@ export async function readAskedV1(
     spoken: msOf(row.falou_ms),
     written: msOf(row.escreveu_ms),
     answered: Number(row.respondeu_ms),
+  }));
+}
+/** How each of those who write down what is said did, in what is kept. */
+export async function triedEarsV1(tx: GradebookPostgresTransactionV1): Promise<EarsTriedV1[]> {
+  const rows = await tx.query<Record<string, unknown>>(
+    `SELECT ouvinte,count(*)::int AS many,count(*) FILTER (WHERE entendeu='portal')::int AS free,
+      percentile_cont(0.5) WITHIN GROUP (ORDER BY abriu_ms)::int AS opened,percentile_cont(0.5) WITHIN GROUP (ORDER BY escreveu_ms)::int AS written
+    FROM gradebook.assistente_pedido WHERE ouvinte IS NOT NULL GROUP BY ouvinte ORDER BY ouvinte DESC`,
+    [],
+  );
+  return rows.map((row) => ({
+    ears: earsOfV1(row.ouvinte),
+    many: Number(row.many),
+    free: Number(row.free),
+    opened: Number(row.opened),
+    written: Number(row.written),
   }));
 }

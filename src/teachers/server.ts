@@ -1,7 +1,10 @@
-import type {
-  AskedV1,
-  AssistantAnswerV1,
-  AssistantRequestV1,
+import {
+  SPOKEN_PATH_V1,
+  type AskedV1,
+  type AssistantAnswerV1,
+  type AssistantRequestV1,
+  type SpokenV1,
+  type WrittenV1,
 } from '../../shared/teachers/assistant-v1';
 import {
   TEACHERS_PORTAL_PATH_V1,
@@ -25,14 +28,14 @@ export class PortalAwayError extends Error {
 export const inPlaceOf = () => new URLSearchParams(location.search).get('professor');
 /** With what the page's own address asks for: that teacher, and a year that is not the one the portal opens
  * on by itself (`?ano=`). */
-function address(what: Record<string, string> = {}): string {
+function address(what: Record<string, string> = {}, path = TEACHERS_PORTAL_PATH_V1): string {
   const page = new URLSearchParams(location.search);
   const query = new URLSearchParams(what);
   for (const name of ['professor', 'ano']) {
     const asked = page.get(name);
     if (asked) query.set(name, asked);
   }
-  return `${TEACHERS_PORTAL_PATH_V1}?${query}`;
+  return `${path}?${query}`;
 }
 async function read<What>(from: string): Promise<What> {
   const response = await fetch(from, { credentials: 'same-origin', cache: 'no-store' });
@@ -124,6 +127,29 @@ export async function askClaude(
   } finally {
     clearTimeout(timer);
     signal.removeEventListener('abort', stop);
+  }
+}
+
+/** Two minutes of speech take some seconds to be written down; this is more than anybody waits for. */
+const WRITING_MS = 20_000;
+/** What was said, in words. It is asked once more when it did not get there: a phone walks out of the wifi. */
+export async function writeDown(spoken: SpokenV1): Promise<WrittenV1 | { state: 'offline' }> {
+  const ask = () =>
+    fetch(address({}, SPOKEN_PATH_V1), {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(spoken),
+      signal: AbortSignal.timeout(WRITING_MS),
+    });
+  try {
+    const response = await ask().catch((cause: Error) => {
+      if (cause.name === 'TimeoutError') throw cause;
+      return ask();
+    });
+    return response.ok ? ((await response.json()) as WrittenV1) : { state: 'away' };
+  } catch (cause) {
+    return { state: (cause as Error).name === 'TimeoutError' ? 'away' : 'offline' };
   }
 }
 

@@ -1,4 +1,4 @@
-import type { AssistantModelV1 } from './assistant-v1';
+import type { AssistantEarsV1, AssistantModelV1, EarsTriedV1 } from './assistant-v1';
 import type { MarkChangeV1, MarkV1 } from './portal-v1';
 
 /** What the Painel dos Professores shows and changes: who teaches, where, until when the grades are
@@ -81,6 +81,7 @@ type AssistantV1 = {
   voice: boolean;
   /** What is asked of it is kept for a while, to be trained with. */
   keeps: boolean;
+  ears: AssistantEarsV1;
   model: AssistantModelV1;
   /** What the school teaches it, a rule in each line. */
   lessons: string;
@@ -88,6 +89,8 @@ type AssistantV1 = {
   monthLimit: number;
   /** In US$, this month. */
   spent: number;
+  /** Of what is kept, who wrote it down. */
+  tried: readonly EarsTriedV1[];
   /** By each person: how many requests the page understood by itself, how many went to Claude and how many
    * neither did. */
   used: readonly { oid: string; free: number; claude: number; nobody: number; spent: number }[];
@@ -134,7 +137,7 @@ export type TeachersPanelChangeV1 =
   | { operation: 'unbook'; id: string }
   | { operation: 'notice'; text: string; until: string }
   | { operation: 'unnotice'; id: string }
-  | ({ operation: 'assistant' } & Partial<Omit<AssistantV1, 'ready' | 'spent' | 'used'>>);
+  | ({ operation: 'assistant' } & Partial<Omit<AssistantV1, 'ready' | 'spent' | 'tried' | 'used'>>);
 
 /** A grade as it was or became: blank, "Não fez", missed the recovery, or its points. */
 export type WrittenMarkV1 = number | 'NF' | 'NC' | null;
