@@ -197,8 +197,6 @@ const GETS = new Set(['tirou', 'fez', 'com', 'foi', 'teve', 'levou', '=', ':']);
 /** Of several: after one number, the others would be who else got the grade. */
 const GET = new Set(['tiraram', 'fizeram']);
 const GIVEN_TO = new Set(['para', 'pra', 'pro', 'pros', 'pras']);
-/** Whoever comes next is said to be somebody: "8 para o 3", and not "do 4 para 5", which is a change. */
-const TO_WHOM = /^(?:pros?|pras|para|pra) (?:[oa]s?|alun[oa]|numero|#.*)$|^pros? /u;
 const BETWEEN = new Set([',', ';']);
 /** What may be said around the grades without changing them. Any other word may. */
 const FILLERS = new Set(
@@ -242,6 +240,12 @@ function wordsOf(text: string) {
     if (/^pontos?$/u.test(at(next))) next += 1;
     return Number.isFinite(value) ? { value, next } : null;
   };
+  /** Whether somebody comes after it: "8 para o 3", and not "do 4 para 5", which is a change. */
+  const isTo = (index: number) => {
+    const who = at(index + 1);
+    const isSomebody = BEFORE_WHO.has(who) || REST.has(who) || who.startsWith('#');
+    return GIVEN_TO.has(at(index)) && (isSomebody || /^pros?$/u.test(at(index)));
+  };
   /** Where a grade begins after whom it is of: over the "tirou", when there is one. */
   const afterWho = ({ next, rest }: Who) => {
     if (GETS.has(at(next)) || (rest && GET.has(at(next)))) return next + 1;
@@ -261,11 +265,7 @@ function wordsOf(text: string) {
       if (from > who.next || who.isNamed || isAlone) return { who, grade: got, next: got.next };
     }
     const grade = gradeAt(index);
-    const isGiven =
-      grade &&
-      GIVEN_TO.has(at(grade.next)) &&
-      TO_WHOM.test(`${at(grade.next)} ${at(grade.next + 1)}`);
-    const given = isGiven ? whoAt(grade.next + 1) : null;
+    const given = grade && isTo(grade.next) ? whoAt(grade.next + 1) : null;
     return grade && given && { who: given, grade, next: given.next };
   };
   /** From one comma to the other around a word. */
