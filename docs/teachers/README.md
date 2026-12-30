@@ -92,10 +92,24 @@ Como o do WhatsApp: segurar grava, soltar envia, arrastar para a esquerda cancel
 
 Escolhida em **Painel › Assistente › Quem escreve o que ele fala**. O portal grava em Opus, a 24 mil bits por segundo (15 KB a cada cinco segundos), e manda tudo ao soltar para `POST /api/gradebook/teachers-voice` (`voice-v1.ts`), que chama o Whisper pela ligação `AI` do `wrangler.jsonc`. Esse arquivo tem de continuar JSON puro, sem vírgula final: o deploy o lê assim.
 
-- **O que ele sabe antes de ouvir** (`expected.ts`): os primeiros nomes da turma aberta, as avaliações, as turmas e três frases de professor. O modelo só usa as últimas 224 peças do texto, e por isso os nomes vêm primeiro e só os da turma na tela.
+- **O que ele sabe antes de ouvir** (`expected.ts`): só os primeiros nomes da turma aberta. Com frases de exemplo ele acertava um pouco mais, mas no barulho as escrevia como se alguém as tivesse dito, e uma delas era uma nota. Silêncio e chiado voltam vazios. Não acrescente exemplo sem medir com barulho.
 - **O que muda para quem fala:** o texto não aparece enquanto se fala, só depois de soltar, e não há outros palpites. A pausa longa não interrompe.
 - **Limites:** dois minutos por fala, 30 por pessoa no dia. Falhou, demorou ou acabou: a tela diz, e o Painel volta ao navegador na hora.
 - **Para comparar:** cartão "Quem ouve melhor", com a mediana de cada um.
+- **Medido em 30/12/2026**, pelo site, com as mesmas gravações (voz sintética, duas vozes) e o mesmo robô. O navegador é o Edge do computador; o do celular é outro e só o uso dirá:
+
+| | Navegador | Cloudflare |
+|---|---|---|
+| 544 frases: certas na hora | 421 | 465 |
+| certas com um toque | 71 | 35 |
+| erradas sem perguntar | 7 | 12 |
+| 136 delas em fala normal, na hora | 128 | 136 |
+| 136 com barulho: na hora e com um toque | 111 | 109 |
+| 504 nomes difíceis: aluno certo | 448 | 472 |
+| Do soltar ao texto, a metade em até | 0,35 s | 2 s |
+| nove em cada dez em até | 0,4 s | 4 s |
+
+As erradas são quase todas de letra de turma que se perdeu. Da espera da Cloudflare, só 0,25 s é o banco da escola; o resto é a própria transcrição, que varia muito. O arquivo que o iPhone grava (`audio/mp4`) funciona.
 
 ## O robô com o Claude (BN-DEC-159, 161 e 163)
 
