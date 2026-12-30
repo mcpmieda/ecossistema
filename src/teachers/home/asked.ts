@@ -61,7 +61,8 @@ function classLine(group: SchoolClass, { grades, termOf }: Known): string {
     const who = students.filter((_, at) => of(at) === best).map(({ number }) => number);
     if (!best) return 'ninguém';
     const first = who.slice(0, 3).map((number) => `{${group.label}:${number}}`);
-    return `${first.join(', ')}${who.length > 3 ? ` e mais ${who.length - 3}` : ''} com ${pointsText(best)}`;
+    const others = who.length > 3 ? ` e mais ${who.length - 3}` : '';
+    return `${first.join(', ')}${others} com ${pointsText(best)}`;
   };
   const pending = [...term.parts]
     .map((part) => ({ name: part.name, left: withoutMark(students, part) }))
@@ -98,7 +99,7 @@ export function factsFor(known: Known, shown: ClassTerm): string[] {
     .filter(([day]) => day >= isoOf(SCHOOL.today.date))
     .sort(([one], [other]) => one.localeCompare(other))
     .slice(0, 6)
-    .map(([day, text]) => `${shortDay(day)}${text ? ` ${text}` : ''}`);
+    .map(([day, text]) => [shortDay(day), text].filter(Boolean).join(' '));
   return [
     `Ano de ${SCHOOL.year}: vale ${pointsText(annualMaximumMilli / 1000)} pontos, e o mínimo para passar é ${pointsText(minimumApprovalMilli / 1000)}.`,
     ...SCHOOL.terms.map(({ name, max, min, state, closesOn }) => {

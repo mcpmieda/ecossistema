@@ -276,7 +276,22 @@ function lostLine(
   if (asked?.state === 'away') return 'Não consegui ler o pedido agora. Tente de novo.';
   if (!reading) return `Não entendi. ${HOW}`;
   const said = text.length > SHORT ? reading.unread : text;
-  return `Não entendi ${said ? `“${said}”` : 'o pedido'}, então não lancei nada. ${HOW}`;
+  const what = said ? `“${said}”` : 'o pedido';
+  return `Não entendi ${what}, então não lancei nada. ${HOW}`;
+}
+/** The class and the trimester a reading is for; none when it says neither. */
+const classFor = ({ booking, open }: Reading): SchoolClass | undefined => {
+  const chosen = booking?.class ?? open?.class;
+  return SCHOOL.classes.find(({ id }) => id === chosen);
+};
+/** Why what was asked for cannot open, or not with these grades. */
+function shutLine({ open }: Reading, given: Given, shown: ClassTerm): string | null {
+  const term = open?.term ?? null;
+  if (given.length && term !== null && term !== shown.id)
+    return `Abra antes o ${term}º trimestre: as notas vão no que está na tela.`;
+  return term === 4 && SCHOOL.recovery.state === 'ahead'
+    ? 'A recuperação final ainda não abriu.'
+    : null;
 }
 /** Why the grades of a request cannot go in: with one that cannot, none does. */
 function refusalOf(given: Given, { target, term, part }: Aim): string | null {
@@ -338,7 +353,7 @@ export function useAssistant({
   onBook: (
     booking: Omit<NonNullable<Reading['booking']>, 'class'>,
     group: SchoolClass | null,
-  ) => { line: string; undo?: Answer['action'] };
+  ) => { line: string; undo?: NonNullable<Answer['action']> };
 }) {
   const [shown, setShown] = useState(shownBefore);
   const [answer, setAnswer] = useState<Answer>(REST);
@@ -449,7 +464,7 @@ export function useAssistant({
     {
       answer: rehearsed,
       isSpoken = false,
-    }: { answer?: Example['answer']; isSpoken?: boolean } = {},
+    }: { answer?: NonNullable<Example['answer']>; isSpoken?: boolean } = {},
   ): Promise<boolean> => {
     call.current?.abort();
     const wanted = bare(text);
@@ -485,18 +500,20 @@ export function useAssistant({
     const line = citedIn(read!.line, target);
     if (asked) remember(text.trim(), line);
     const reading = { ...read!, line: withNames(line, grades) };
-    const chosen = reading.booking?.class ?? reading.open?.class;
-    const other = SCHOOL.classes.find(({ id }) => id === chosen);
-    if (reading.booking) {
-      const isAny = reading.booking.gives && !other && request === text;
-      const why = book(reading.booking, isAny ? null : (other ?? target));
-      return why === null || fail(why);
+    const why = put(reading, { ...aim, part: at }, request !== text);
+    return why === null || fail(why);
+  };
+  /** Does what was understood; why not, when it cannot. */
+  const put = (reading: Reading, aim: Aim, isClassSaid: boolean): string | null => {
+    const { booking, marks, doubts } = reading;
+    const other = classFor(reading);
+    if (booking) {
+      const isAny = booking.gives && !other && !isClassSaid;
+      return book(booking, isAny ? null : (other ?? aim.target));
     }
     // Grades are of the class they were said of, whatever else is to be opened.
-    const isElsewhere =
-      other && other !== target && !reading.marks.length && !reading.doubts.length;
-    const why = land(reading, isElsewhere ? aimAt(other) : { ...aim, part: at });
-    return why === null || fail(why);
+    const isElsewhere = other && other !== aim.target && !marks.length && !doubts.length;
+    return land(reading, isElsewhere ? aimAt(other) : aim);
   };
   /** Books what was asked for a lesson of the class, or gives it back; why not, when it could not. */
   const book = (
@@ -515,15 +532,10 @@ export function useAssistant({
     const { target, part: at, students } = aim;
     const given = givenIn(reading, students);
     const before = waits(latest.current) ? latest.current : null;
-    const { term = null, student = null } = reading.open ?? {};
-    if (given.length && term !== null && term !== aim.term.id)
-      return `Abra antes o ${term}º trimestre: as notas vão no que está na tela.`;
     const why =
+      shutLine(reading, given, aim.term) ??
       refusalOf(given, aim) ??
-      firstLine(before, given, reading, aim) ??
-      (term === 4 && SCHOOL.recovery.state === 'ahead'
-        ? 'A recuperação final ainda não abriu.'
-        : null);
+      firstLine(before, given, reading, aim);
     if (why !== null) return why;
 
     const list = given.flatMap(({ students: who, value }) =>
@@ -545,22 +557,25 @@ export function useAssistant({
         from: list.length ? start.marks.size : 0,
       });
     else if (!before) show(null);
-    // Grades are seen in the room or in the sheet, and a student beside their class; from another page,
-    // in the room.
-    const isAside = student !== null && !['sala', 'mapa', 'notas'].includes(page);
-    const where = (inPlace && page !== 'notas') || reading.lens || isAside ? 'sala' : undefined;
-    const goes = reading.page ?? where;
+    const goes = pageFor(reading, inPlace);
     onOpen({
       group: target.id,
       page: goes,
       lens: reading.lens ?? undefined,
       part: list.length ? at?.id : undefined,
-      student: student === null ? undefined : idsOf(students, student)[0],
-      term: term ?? undefined,
+      student: idsOf(students, reading.open?.student ?? 0)[0],
+      term: reading.open?.term ?? undefined,
     });
     if (given.length) rest();
     else tellFound(reading, aim, { isFound: found.size > 0, goes });
     return null;
+  };
+  /** The page asked for or, without one, where it is seen: grades in the room or in the sheet, and a
+   * student beside their class. */
+  const pageFor = ({ page: asked, lens, open }: Reading, inPlace: boolean): Page | undefined => {
+    const isAside = open?.student && !['sala', 'mapa', 'notas'].includes(page);
+    const isInRoom = lens !== null || isAside || (inPlace && page !== 'notas');
+    return asked ?? (isInRoom ? 'sala' : undefined);
   };
   /** Says what was found, or that the page or the lens asked for is there. */
   const tellFound = (

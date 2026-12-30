@@ -288,7 +288,7 @@ async function readRequestV1(
 export function isOfWhoWasSaidV1({ marks }: AssistantReadingV1, said: string): boolean {
   // The one of "8A" is a class.
   const numbersIn = (words: string) =>
-    (words.match(/\d+(?!\d|[ºª°]?[A-Ha-h]\b)/gu) ?? []).map(Number);
+    (words.replace(/\b\d[ºª°]?[a-h]\b/giu, ' ').match(/\d+/gu) ?? []).map(Number);
   const groups = (said.match(/#\d+(?:\|#\d+)+/gu) ?? []).map(numbersIn);
   // A student of another class ("{8A:4}") is not the one with the same number here.
   const alone = new Set(numbersIn(said.replace(/#\d+(?:\|#\d+)+|\{\w+:\d+\}/gu, ' ')));
