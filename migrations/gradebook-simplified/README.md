@@ -170,4 +170,4 @@ A #662 restaurou o artefato lógico V2 em PostgreSQL local descartável: 28 rela
 
 ## 0044 — Quem escreve o que o professor fala (30/12/2026)
 
-`0044_assistant_ears_v1.sql` (BN-DEC-170) acrescenta `painel_professores.assistente_ouvinte` (`navegador`, o inicial, ou `cloudflare`), `assistente_pedido.ouvinte`, para comparar os dois, e `assistente_uso.voz_segundos`, para o limite do dia; um dia pode ter só fala, sem pedido à IA. Aditiva. **Aplicar antes** do deploy, depois da `0043`: o Painel e o portal leem as colunas.
+`0044_assistant_ears_v1.sql` (BN-DEC-170) acrescenta `painel_professores.assistente_ouvinte` (`navegador`, o inicial, ou `cloudflare`), `assistente_pedido.ouvinte`, para comparar os dois, e `assistente_uso.voz_segundos`, para o limite do dia; um dia pode ter só fala, sem pedido à IA. Aditiva. **Aplicar antes** do deploy, depois da `0043`: o Painel e o portal leem as colunas. **Aplicada em produção em 30/12/2026** (`20261230143453`), antes do deploy.
