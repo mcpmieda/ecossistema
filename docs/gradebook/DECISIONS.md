@@ -3863,3 +3863,30 @@ grátis, se foi a IA que fez [...] o tempo [...] tentar treinar para poder essas
 - O portal não mostra aviso ao professor. O responsável avisa cada um ao liberar a conta ("Não precisa do aviso curto ao professor.
   Vamos falar isso para cada um quando liberarmos as contas").
 - **Migration:** `gradebook-simplified/0043`, a aplicar ANTES do deploy.
+
+## BN-DEC-168 - A pessoa segue com a senha que recebeu, e toda conta tem grupo
+
+**Data:** 30/12/2026. **Origem:** responsável (#1744): "eu quero que a gente marque a opção, na verdade que já venha marcada da gente
+criar uma senha sem precisar a pessoa de criar uma nova. Assim como tenha essa mesma opção lá no Admin 360 da Microsoft"; "coloca que vai
+ser obrigatório entrar em um grupo [...] para poder ninguém ficar sem grupo".
+
+- **Nova conta e Trocar senha** têm a opção "A pessoa não precisa criar outra senha", já marcada. Desmarcada, a Microsoft pede uma nova no
+  primeiro acesso, como antes.
+- **A senha que fica tem seis números** ("Janela482715"); a que só abre o primeiro acesso, quatro. As palavras e o formato são públicos no
+  código, e uma senha que dura precisa ser mais difícil de adivinhar.
+- **Quem é da Secretaria sempre cria a própria**, sem opção: quem aprova o pedido vê a senha gerada, e seguir com ela desfaria a regra das
+  duas pessoas da BN-DEC-164.
+- **O MFA continua obrigatório** no primeiro acesso de todos.
+- **Pelo menos um grupo é obrigatório** na conta nova, do cargo ou marcado, e mudar de cargo não deixa ninguém sem nenhum. Os grupos da
+  tela são os seis que existem no Entra; só BIBLIOTECA não tem cargo com regra no Power Automate, porque é marcada à mão.
+- **Substitui**, da BN-DEC-166, a senha provisória como única forma.
+
+## BN-DEC-169 - Quem perde a conta perde o Centro e o Portal do Professor na hora
+
+**Data:** 30/12/2026. **Origem:** responsável (#1744): "quando a gente excluir alguém, essa pessoa não ter mais acesso ao portal, não ter
+mais acesso ao centro. Tem que ser rápido, não pode ficar demorando não".
+
+- Excluir, desativar, encerrar sessões ou trocar a senha pelo Centro encerra tudo o que a pessoa tem aberto, em qualquer aparelho, em até
+  30 segundos. Tirar alguém de um grupo que dá papel faz o mesmo: o que estava aberto ainda era daquele papel.
+- Quem é reativado entra de novo normalmente.
+- **Substitui**, para o que é feito pelo Centro, a espera de até 8 horas da #1530. Para o que é feito direto na Microsoft, ela continua.

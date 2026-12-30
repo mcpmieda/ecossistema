@@ -166,4 +166,4 @@ A #662 restaurou o artefato lógico V2 em PostgreSQL local descartável: 28 rela
 
 ## 0043 — Os pedidos ao robô, por professor (30/12/2026)
 
-`0043_assistant_asked_v1.sql` (BN-DEC-167) cria `gradebook.assistente_pedido`: o que foi pedido, o que o robô respondeu, quem entendeu, quanto custou e quanto demorou, por 90 dias. Acrescenta `painel_professores.assistente_registro`, que liga e desliga (nasce ligado). Aditiva. **Aplicar antes** do deploy, depois da `0042`: o Painel e o portal leem a tabela e a coluna. **Aplicada em produção em 30/12/2026** (`20261230125815`), antes do deploy.
+`0043_assistant_asked_v1.sql` (BN-DEC-167) cria `gradebook.assistente_pedido`: o que foi pedido, o que o robô respondeu, quem entendeu, quanto custou e quanto demorou, por 90 dias. Acrescenta `painel_professores.assistente_registro`, que liga e desliga (nasce ligado). Aditiva. **Aplicar antes** do deploy, depois da `0042`: o Painel e o portal leem a tabela e a coluna. **Aplicada em produção em 30/12/2026** (`20261230125815` e, para a permissão da sequência, `20261230132352`), antes do deploy.

@@ -165,7 +165,12 @@ function changeV1(
       return ok({ operation: 'set-enabled' });
     case 'reset-password':
       record({ action: 'reset-password', account: account.email });
-      return ok({ operation: 'reset-password', account, password: samplePassword() });
+      return ok({
+        operation: 'reset-password',
+        account,
+        password: samplePassword(),
+        mustChange: input.mustChange || leadsToAdmin(account.jobTitle ?? ''),
+      });
     case 'end-sessions':
       record({ action: 'end-sessions', account: account.email });
       return ok({ operation: 'end-sessions' });
@@ -207,6 +212,8 @@ function restoreV1(accountId: string): PreviewReplyV1 {
 
 function createV1(input: Extract<AccountsRequestV1, { operation: 'create' }>): PreviewReplyV1 {
   if (accounts.some(({ email }) => email === input.email)) return refuse(409, 'email-taken');
+  if (groupsOf(input.jobTitle).length + (input.groups?.length ?? 0) === 0)
+    return refuse(400, 'group-required');
   const account = person(input.name, input.jobTitle || null, {
     email: input.email,
     department: input.department || null,
@@ -218,6 +225,7 @@ function createV1(input: Extract<AccountsRequestV1, { operation: 'create' }>): P
     operation: 'create',
     account,
     password: samplePassword(),
+    mustChange: input.mustChange || account.titleGroups.some(({ id }) => id === SECRETARIA),
     licenceRefused: false,
     notJoined: [],
   });

@@ -17,6 +17,7 @@ import { ACCOUNT_EMAIL_PATTERN_V1 } from '../../../shared/platform-access-v1';
 import { capabilitiesForSession, requireCapability } from '../../auth/capabilities';
 import { AuthorizationError } from '../../auth/roles';
 import { AuthenticationError, requireAuth, type Session } from '../../auth/session';
+import { endSessionsOfV1 } from '../../auth/session-revocation-v1';
 import type { RuntimeEnv } from '../../env';
 import {
   enforceOfficialOrigin,
@@ -368,6 +369,8 @@ export async function removeMemberV1(
       throw new GroupsRefusalV1('group-not-found', 404);
     return answer;
   });
+  // The group gave a role, and what is open on their screen still has it.
+  if (reach.role && result === 'removed') await endSessionsOfV1(env, input.personId);
   if (reach.role === 'ADMINISTRADOR' && result === 'removed')
     context.later(
       tellSecretariaV1(

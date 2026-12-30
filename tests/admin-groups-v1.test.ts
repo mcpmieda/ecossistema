@@ -10,6 +10,7 @@ import { setAccessGrantsPortForTestsV1 } from '../server/auth/access-grants-v1';
 import { seal } from '../server/auth/sealed';
 import { createApplicationSession, SESSION_COOKIE } from '../server/auth/session';
 import { setSessionDirectoryPortForTestsV1 } from '../server/auth/session-directory-v1';
+import { personSessionsIdV1 } from '../server/auth/session-revocation-v1';
 import { classifyAdminOperationV1 } from '../server/http/admin-rate-limit-v1';
 import type { RuntimeEnv } from '../server/env';
 import {
@@ -181,12 +182,14 @@ async function groups(body: unknown, cookie?: string, environment = env) {
 
 let entra: ReturnType<typeof fakeEntra>;
 let store: ReturnType<typeof memoryStore>;
+/** Whose sessions were ended. */
+let ended: string[];
 beforeEach(() => {
   entra = fakeEntra();
   store = memoryStore();
   setGroupsGraphForTestsV1(entra.port);
   setGroupsStoreForTestsV1(store.port);
-  openSessionsV1();
+  ended = openSessionsV1();
   vouchedSecretariaV1();
 });
 afterEach(() => {
@@ -314,6 +317,14 @@ describe('#1513 Grupos: only the Secretaria manages, and only the reachable grou
     expect(await groups(remove)).toMatchObject({ status: 200, body: { result: 'removed' } });
     expect(await groups(remove)).toMatchObject({ status: 200, body: { result: 'not-member' } });
     expect(store.changes.map((change) => change.outcome)).toEqual(['done', 'unchanged']);
+    // #1744: the teachers' portal open on their screen ends with it, and once.
+    expect(ended).toEqual([await personSessionsIdV1(person.id)]);
+
+    // A group that gives no role has nothing to end.
+    store.managed.push({ id: createdId, name: 'Biblioteca', createdBy: 'X', createdAt: '' });
+    entra.members.set(createdId, new Set([person.id]));
+    expect((await groups({ ...remove, groupId: createdId })).body.result).toBe('removed');
+    expect(ended).toHaveLength(1);
   });
 
   it('#1530 S5: the self-removal guard holds with the ids in capitals', async () => {

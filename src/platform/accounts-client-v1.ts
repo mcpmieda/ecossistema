@@ -47,6 +47,7 @@ export const ACCOUNTS_FAILURE_TEXT_V1: Record<AccountsClientStateV1, string> = {
   'name-mismatch': 'O nome digitado não é o da conta.',
   'email-taken': 'Já existe uma conta com esse e-mail.',
   'email-refused': 'A Microsoft não aceitou esse e-mail.',
+  'group-required': 'A conta precisa ficar em pelo menos um grupo.',
   'microsoft-refused':
     'A Microsoft recusou. Confira a chave, as permissões e o papel do app Contas.',
 };

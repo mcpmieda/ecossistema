@@ -28,6 +28,7 @@ ALTER TABLE gradebook.assistente_pedido ENABLE ROW LEVEL SECURITY;
 CREATE POLICY gradebook_app_backend_v1 ON gradebook.assistente_pedido FOR ALL TO gradebook_app USING (true) WITH CHECK (true);
 REVOKE ALL ON gradebook.assistente_pedido FROM PUBLIC;
 GRANT SELECT, INSERT, DELETE ON gradebook.assistente_pedido TO gradebook_app;
+GRANT USAGE, SELECT ON SEQUENCE gradebook.assistente_pedido_id_seq TO gradebook_app;
 
 ALTER TABLE gradebook.painel_professores ADD COLUMN assistente_registro boolean NOT NULL DEFAULT true;
 COMMIT;
