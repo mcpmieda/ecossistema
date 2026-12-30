@@ -182,10 +182,12 @@ function Grades({
           <span aria-hidden="true">Aluno</span>
           {blocks.map(({ name, parts }) => (
             <strong key={name} aria-hidden="true" style={{ gridColumn: `span ${parts.length}` }}>
-              {name}
-              {name === 'Paralela' ? null : (
-                <small>{pointsText(worthOf[name as 'Avaliações'])}</small>
-              )}
+              <span>
+                {name}
+                {name === 'Paralela' ? null : (
+                  <small>{pointsText(worthOf[name as keyof typeof worthOf])}</small>
+                )}
+              </span>
             </strong>
           ))}
           {columns.map((part) => (

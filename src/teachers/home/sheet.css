@@ -85,7 +85,7 @@
   --sum: 72px;
   /* The columns share what the name leaves, never so narrow that a grade is cramped. */
   --grade: clamp(
-    68px,
+    74px,
     (100cqw - var(--lead) - 250px - var(--blocks) * var(--gap) - var(--sums) * var(--sum)) /
       var(--columns),
     112px
@@ -171,10 +171,9 @@
 }
 .ts-head strong {
   display: flex;
-  overflow: hidden;
+  overflow: clip;
   align-items: center;
   justify-content: center;
-  gap: 6px;
   margin-left: var(--gap);
   border-radius: 9px 9px 0 0;
   background: #dfe4f7;
@@ -184,7 +183,15 @@
   grid-row: 1;
   white-space: nowrap;
 }
+/* In sight while any of its columns is. */
+.ts-head strong > span {
+  position: sticky;
+  right: calc(var(--sum) + 8px);
+  left: calc(var(--lead) + 8px);
+}
 .ts-head strong small {
+  display: inline;
+  margin-left: 6px;
   color: inherit;
   opacity: 0.75;
 }
@@ -192,9 +199,11 @@
   display: grid;
   min-width: 0;
   align-content: center;
-  padding: 0 3px;
+  padding: 0 1px;
   background: #f1f3fa;
+  font-size: 12px;
   grid-row: 2;
+  letter-spacing: -0.03em;
 }
 .ts-head [data-begins='true'] {
   margin-left: var(--gap);
@@ -203,9 +212,10 @@
   position: relative;
   display: block;
   width: 100%;
-  padding: 3px;
+  padding: 3px 0;
   border-radius: 8px;
   font: inherit;
+  letter-spacing: inherit;
   text-align: center;
   transition: background-color 0.2s;
 }
@@ -283,14 +293,14 @@
   font-size: 11px;
   text-align: center;
 }
-/* How the student is, around the photo. */
-.ts-body .avatar {
+.ts-grades .avatar {
   --size: 28px;
 
   width: var(--size);
   height: var(--size);
   flex: none;
 }
+/* How the student is, around the photo. */
 .ts-body tr[data-tone] .avatar {
   box-shadow:
     0 0 0 1.5px #fff,
@@ -764,9 +774,8 @@
     top: calc(var(--bars) - 48px);
   }
   .ts-head [data-kind] {
-    padding: 0 1px;
-    font-size: 11px;
-    letter-spacing: -0.03em;
+    font-size: 10.5px;
+    letter-spacing: -0.04em;
   }
   .ts-head > div {
     font-size: 11.5px;
