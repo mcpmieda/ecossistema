@@ -192,9 +192,10 @@ async function run(seed: number) {
   const labelNow = () => document.querySelector('.ts-sheet h1')!.firstChild!.textContent!;
   /** Every field of the table, by the line and the column it is seen in. */
   const inTable = () =>
-    [...document.querySelectorAll('.ts-half')].flatMap((table) => {
-      const heads = [...table.querySelectorAll('thead th')].map(
-        (head) => head.querySelector('span')?.textContent,
+    [...document.querySelectorAll('.ts-grades')].flatMap((table) => {
+      // After the number and the name.
+      const heads = [null, null, ...document.querySelectorAll('.ts-head [data-part] small')].map(
+        (worth) => worth?.previousElementSibling?.textContent,
       );
       return [...table.querySelectorAll('tbody tr')].flatMap((row) => {
         const name = row.querySelector('th button > span:not([class])')!.textContent!;
@@ -353,7 +354,7 @@ async function run(seed: number) {
     } else if (isOnCard && act < 0.7) await press(document.querySelector('[aria-label="Voltar"]')!);
     else if (!isOnCard && act < 0.45) await typeIn(pick(inTable()));
     else if (!isOnCard && act < 0.52) {
-      const lines = [...document.querySelectorAll('.ts-half tbody th button')];
+      const lines = [...document.querySelectorAll('.ts-grades tbody th button')];
       await press(pick(lines));
       await typeIn(pick(inPanel()));
       // On the phone it is over the table until it is closed.

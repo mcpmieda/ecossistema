@@ -569,7 +569,7 @@ describe('the robot’s field', () => {
         [...document.querySelectorAll('.tr-field[data-waiting]')].map(
           (cell) => cell.closest('tr')!.querySelector('th')!.textContent,
         ),
-      ).toEqual(['BLBreno Figueira Lima', 'DLDavi Figueira Lima']);
+      ).toEqual(['Breno Figueira Lima', 'Davi Figueira Lima']);
     });
     it('obeys the school when it does not want grades by the robot', async () => {
       SCHOOL.assistant = { ...SCHOOL.assistant, grades: false };
@@ -590,14 +590,25 @@ describe('the grades', () => {
   const levelOf = (name: string, column: string) =>
     field(name, column).closest<HTMLElement>('.tr-field')!.dataset.level;
 
-  it('has the whole class in one look, numbered as in the call', () => {
+  /** The number of the call, beside the photo. */
+  const numbersOf = (lines: readonly Element[]) =>
+    lines.map((line) => line.querySelector('td small')!.textContent);
+  it('has the class numbered as in the call, and the columns in the blocks of the workbook', () => {
     open('notas');
-    const lines = [...document.querySelectorAll('.ts-half tbody tr')];
-    expect(lines).toHaveLength(28);
-    expect(document.querySelectorAll('.ts-half')).toHaveLength(2);
-    expect(lines.map((line) => line.firstElementChild!.textContent)).toEqual(
-      Array.from({ length: 28 }, (_, index) => String(index + 1)),
-    );
+    const lines = [...document.querySelectorAll('.ts-grades tbody tr')];
+    expect(numbersOf(lines)).toEqual(Array.from({ length: 28 }, (_, index) => String(index + 1)));
+    const heads = [...document.querySelectorAll('.ts-head :is(strong, [data-part])')];
+    expect(heads.map((head) => head.textContent)).toEqual([
+      expect.stringMatching(/^Avaliações/u),
+      'Paralela',
+      expect.stringMatching(/^Atividades/u),
+      expect.stringMatching(/^Prova/u),
+      expect.stringMatching(/^Simulado/u),
+      expect.stringMatching(/^PRL/u),
+      expect.stringMatching(/^Caderno/u),
+    ]);
+    // Said in full by the table itself, whose header is not what is seen.
+    expect(screen.getByRole('columnheader', { name: /^Caderno, vale 5,0/u })).toBeTruthy();
   });
   it('shows a grade with its decimal, and only what is needed to type it', async () => {
     open('notas');
@@ -854,7 +865,7 @@ describe('the grades', () => {
   });
   it('goes down the column with Enter and the arrows, never along the line', () => {
     open('notas');
-    const [first, second, third] = [...document.querySelectorAll('.ts-half tbody th button')].map(
+    const [first, second, third] = [...document.querySelectorAll('.ts-grades tbody th button')].map(
       (button) => button.lastElementChild!.textContent!,
     ) as [string, string, string];
     const press = (key: string) => fireEvent.keyDown(document.activeElement!, { key });
@@ -865,31 +876,26 @@ describe('the grades', () => {
     expect(document.activeElement).toBe(field(third, CADERNO));
     press('ArrowUp');
     expect(document.activeElement).toBe(field(second, CADERNO));
-    // From the last of the first half to the first of the second.
-    act(() => document.querySelector<HTMLElement>('.ts-half tr:last-child .tp-field')!.focus());
-    press('Enter');
-    expect(document.activeElement!.getAttribute('data-grade')).toMatch(/ 1015$/u);
   });
   it('keeps the numbers of the call when only some are shown', () => {
     open('notas');
     fireEvent.click(screen.getByRole('row', { name: /Abaixo de 60%/u }));
-    const lines = [...document.querySelectorAll<HTMLElement>('.ts-half tbody tr')];
+    const lines = [...document.querySelectorAll<HTMLElement>('.ts-grades tbody tr')];
     // Who had 3 in the Prova, and who did not do the Caderno.
-    expect(lines.map((line) => Number(line.firstElementChild!.textContent))).toEqual([
-      1, 4, 5, 9, 11, 13, 17, 18, 21, 25,
-    ]);
+    expect(numbersOf(lines).map(Number)).toEqual([1, 4, 5, 9, 11, 13, 17, 18, 21, 25]);
     for (const line of lines) expect(line.dataset.tone).toBe('below');
   });
   it('shows the absences of the month when they come, in a column that was there', async () => {
     open('notas');
-    expect(screen.getAllByTitle('Faltas no mês')).toHaveLength(2);
-    const last = () => field('Elisa Barreto Prado', PROVA).closest('tr')!.lastElementChild!;
-    expect(last().textContent).toBe('–');
-    await vi.waitFor(() => expect(last().textContent).toBe('6'));
+    expect(screen.getByRole('columnheader', { name: 'Faltas no mês' })).toBeTruthy();
+    const absences = () =>
+      field('Elisa Barreto Prado', PROVA).closest('tr')!.querySelector('td[data-many]')!;
+    expect(absences().textContent).toBe('–');
+    await vi.waitFor(() => expect(absences().textContent).toBe('6'));
   });
   it('opens a student beside the sheet', () => {
     open('notas');
-    const button = document.querySelector<HTMLElement>('.ts-half tbody th button')!;
+    const button = document.querySelector<HTMLElement>('.ts-grades tbody th button')!;
     const name = button.lastElementChild!.textContent!;
     fireEvent.click(button);
     expect(screen.getByRole('heading', { name })).toBeTruthy();
@@ -1076,7 +1082,7 @@ describe('the menu of the right button', () => {
       ),
     );
     fireEvent.click(screen.getByRole('button', { name: 'Fechar' }));
-    await over(document.querySelector(`th[data-part="${CADERNO}"]`)!);
+    await over(document.querySelector(`.ts-head [data-part="${CADERNO}"]`)!);
     await choose('Histórico da avaliação');
     await vi.waitFor(() =>
       expect([...document.querySelectorAll('.tl ol strong')].map((one) => one.textContent)).toEqual(

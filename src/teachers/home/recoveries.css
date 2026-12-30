@@ -30,7 +30,7 @@
     opacity: 0.45;
   }
 }
-.ts-rec .ts-half {
+.ts-rec .ts-grades {
   --line: 42px;
 }
 .ts-rec tbody th > span {
@@ -96,13 +96,13 @@
     flex-basis: 100%;
     order: 3;
   }
-  .ts-rec .ts-half {
+  .ts-rec .ts-grades {
     --line: 62px;
   }
-  .ts-rec .ts-half thead th:nth-child(2) {
+  .ts-rec .ts-grades thead th:nth-child(2) {
     width: auto;
   }
-  .ts-rec .ts-half thead th:nth-child(n + 3) {
+  .ts-rec .ts-grades thead th:nth-child(n + 3) {
     width: 50px;
   }
   /* The name over what is done with it, and each grade over its recovery. */

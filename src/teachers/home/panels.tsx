@@ -28,6 +28,7 @@ import { VersionsButton } from './history';
 import {
   averageShare,
   byShare,
+  inBlocks,
   MANY_ABSENCES,
   markItems,
   passingShare,
@@ -298,7 +299,7 @@ export function StudentPanel({
       </DeskStatsV1>
       <DeskGroupV1 label="Notas">
         <ul className="tr-marks">
-          {[...term.parts, ...(term.parallel ? [term.parallel] : [])].map((part) => (
+          {inBlocks(term).map((part) => (
             <li key={part.id} data-mark-column="ficha">
               <span>
                 {part.name}

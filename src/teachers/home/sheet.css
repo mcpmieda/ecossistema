@@ -1,6 +1,6 @@
 /*
- * The grades: the whole class in one look, as the Desempenho of the Centro. A line is as low as it has
- * to be for the last student to be over the edge of the screen, and never lower than can be read.
+ * The grades, as the teacher's own workbook has them: the assessments, the parallel test and the
+ * activities, each block apart. Lines are as tall as a finger or a tired eye needs.
  */
 .ts {
   display: grid;
@@ -19,14 +19,11 @@
   align-self: stretch;
 }
 .ts-sheet {
-  --line: clamp(
-    24px,
-    (100 * var(--svh) - var(--bars) - 184px - var(--moved) * 36px) / var(--lines),
-    42px
-  );
-  --text: clamp(12.5px, var(--line) * 0.39, 15px);
+  --line: 40px;
+  --text: 15px;
 
   min-width: 0;
+  container-type: inline-size;
   padding: 8px 12px 10px;
   border-radius: 20px;
   background: #fff;
@@ -76,20 +73,230 @@
   font-variant-numeric: tabular-nums;
   font-weight: 700;
 }
-.ts-halves {
-  display: grid;
-  align-items: start;
-  gap: 14px;
-  grid-auto-columns: minmax(0, 1fr);
-  grid-auto-flow: column;
-  animation: tr-appear 0.35s ease both;
-}
-.ts-halves > p {
+.ts-none {
   padding: 40px;
   color: var(--quiet);
   text-align: center;
 }
-.ts-half {
+.ts-slides {
+  --lead: 64px;
+  --name: 200px;
+  --gap: 10px;
+  --sum: 72px;
+  /* The columns share what the name leaves, never so narrow that a grade is cramped. */
+  --grade: clamp(
+    68px,
+    (100cqw - var(--lead) - 250px - var(--blocks) * var(--gap) - var(--sums) * var(--sum)) /
+      var(--columns),
+    112px
+  );
+  --least: calc(
+    var(--lead) + var(--name) + var(--columns) * var(--grade) + var(--blocks) * var(--gap) +
+      var(--sums) * var(--sum)
+  );
+
+  animation: tr-appear 0.35s ease both;
+}
+/* The names of the columns, always on top of the grades. */
+.ts-head {
+  position: sticky;
+  z-index: 4;
+  top: var(--bars);
+  overflow: hidden;
+  background: #fff;
+}
+.ts-head > div {
+  display: grid;
+  width: max(100%, var(--least));
+  color: #4a4e70;
+  font-size: 12.5px;
+  font-weight: 600;
+  grid-template-rows: 26px 50px;
+  line-height: 1.2;
+  text-align: center;
+}
+.ts-head :is(span, small) {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* The name of an activity is the teacher's own, in as many as two lines. */
+.ts-head [data-kind] span span,
+.ts-head [data-kind] button > span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  hyphens: auto;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.ts-head small {
+  color: var(--quiet);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}
+/* The number, the name and the totals go down both lines. */
+.ts-head > div > span {
+  align-self: end;
+  padding: 0 4px 7px;
+  background: #fff;
+  grid-row: span 2;
+}
+.ts-head > div > span:nth-child(-n + 2) {
+  grid-row: 1 / span 2;
+}
+.ts-head > div > span:first-child {
+  position: sticky;
+  z-index: 1;
+  left: 0;
+  height: 100%;
+  box-sizing: border-box;
+  align-content: end;
+  padding-left: 2px;
+  text-align: left;
+}
+.ts-head > div > span:nth-child(2) {
+  text-align: left;
+}
+.ts-head > div > span:last-child {
+  position: sticky;
+  z-index: 1;
+  right: 0;
+  height: 100%;
+  box-sizing: border-box;
+  align-content: end;
+  color: var(--ink);
+}
+.ts-head strong {
+  display: flex;
+  overflow: hidden;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin-left: var(--gap);
+  border-radius: 9px 9px 0 0;
+  background: #dfe4f7;
+  color: #23286e;
+  font-size: 12.5px;
+  font-weight: 700;
+  grid-row: 1;
+  white-space: nowrap;
+}
+.ts-head strong small {
+  color: inherit;
+  opacity: 0.75;
+}
+.ts-head [data-kind] {
+  display: grid;
+  min-width: 0;
+  align-content: center;
+  padding: 0 3px;
+  background: #f1f3fa;
+  grid-row: 2;
+}
+.ts-head [data-begins='true'] {
+  margin-left: var(--gap);
+}
+.ts-head [data-kind] button {
+  position: relative;
+  display: block;
+  width: 100%;
+  padding: 3px;
+  border-radius: 8px;
+  font: inherit;
+  text-align: center;
+  transition: background-color 0.2s;
+}
+.ts-head button:is(:hover, :focus-visible) {
+  background: #dfe4f7;
+  color: var(--accent);
+}
+.ts-head svg {
+  position: absolute;
+  right: 3px;
+  bottom: 4px;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+.ts-head button:is(:hover, :focus-visible) svg {
+  opacity: 1;
+}
+/* What a field scrolls to when it is entered is never under the photo or the total. */
+.ts-body {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-padding-inline: var(--lead) var(--sum);
+  scrollbar-width: thin;
+}
+.ts-body .ts-grades {
+  width: max(100%, var(--least));
+}
+.ts-body col {
+  width: var(--grade);
+}
+.ts-body col:first-child {
+  width: var(--lead);
+}
+.ts-body col:nth-child(2) {
+  width: auto;
+}
+.ts-body col[data-begins='true'] {
+  width: calc(var(--grade) + var(--gap));
+}
+.ts-body col[data-sum] {
+  width: var(--sum);
+}
+.ts-body .ts-grades thead th {
+  overflow: hidden;
+  height: 0;
+  font-size: 0;
+  line-height: 0;
+}
+.ts-body td[data-begins='true'] {
+  padding-left: var(--gap);
+}
+/* The photo stays, and the total. */
+.ts-body tbody :is(td:first-child, td:last-child) {
+  position: sticky;
+  z-index: 2;
+  background: #fff;
+}
+.ts-body tbody td:first-child {
+  left: 0;
+}
+.ts-body tbody td:last-child {
+  right: 0;
+  box-shadow: -1px 0 #e3e6f3;
+}
+.ts-body td:first-child button {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  align-items: center;
+  gap: 5px;
+}
+.ts-body td:first-child small {
+  width: 20px;
+  flex: none;
+  font-size: 11px;
+  text-align: center;
+}
+/* How the student is, around the photo. */
+.ts-body .avatar {
+  --size: 28px;
+
+  width: var(--size);
+  height: var(--size);
+  flex: none;
+}
+.ts-body tr[data-tone] .avatar {
+  box-shadow:
+    0 0 0 1.5px #fff,
+    0 0 0 3.5px rgb(var(--tone));
+}
+.ts-grades {
   width: 100%;
   border-collapse: separate;
   border-spacing: 0;
@@ -97,11 +304,12 @@
   font-variant-numeric: tabular-nums;
   table-layout: fixed;
 }
-.ts-half :is(th, td) {
+.ts-grades :is(th, td) {
   padding: 0;
   text-align: center;
 }
-.ts-half thead th {
+/* The header of the final recoveries, which stays in its table. */
+.ts-rec thead th {
   height: 34px;
   background: #f1f3fa;
   color: #4a4e70;
@@ -110,99 +318,62 @@
   line-height: 1.15;
   white-space: nowrap;
 }
-.ts-half thead th:first-child {
+.ts-rec thead th:first-child {
   width: 26px;
   border-radius: 10px 0 0 10px;
 }
-.ts-half thead th:nth-child(2) {
+.ts-rec thead th:nth-child(2) {
   width: 30%;
   padding-left: 6px;
   text-align: left;
 }
-.ts-half thead th:last-child {
+.ts-rec thead th:last-child {
   border-radius: 0 10px 10px 0;
 }
-.ts-half thead i {
+.ts-rec thead i {
   font-style: normal;
 }
-.ts-half thead small {
+.ts-rec thead small {
   display: block;
   color: var(--quiet);
   font-size: 10.5px;
   font-weight: 500;
   letter-spacing: -0.02em;
 }
-/* An assessment: its name, as much of it as fits, over what it is worth. The teacher's own opens to
- * be changed. */
-.ts-half thead th[data-kind] {
-  padding: 0 4px;
-  font-size: 11px;
-  letter-spacing: -0.02em;
-}
-.ts-half thead th[data-kind] :is(span, small) {
-  display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.ts-half thead th[data-kind] button {
-  position: relative;
-  display: block;
-  width: 100%;
-  padding: 0 3px;
-  border-radius: 8px;
-  font: inherit;
-  letter-spacing: inherit;
-  text-align: center;
-  transition: background-color 0.2s;
-}
-.ts-half thead th[data-kind] button:is(:hover, :focus-visible) {
-  background: #dfe4f7;
-  color: var(--accent);
-}
-.ts-half thead th[data-kind] svg {
-  position: absolute;
-  right: 3px;
-  bottom: 4px;
-  opacity: 0;
-  transition: opacity 0.2s;
-}
-.ts-half thead th[data-kind] button:is(:hover, :focus-visible) svg {
-  opacity: 1;
-}
-.ts-half tbody :is(td, th) {
+.ts-grades tbody :is(td, th) {
   height: var(--line);
   border-bottom: 1px solid #eceef6;
   background: var(--tint, none);
   transition: background-color 0.15s;
 }
-.ts-half tbody tr:last-child :is(td, th) {
+.ts-grades tbody tr:last-child :is(td, th) {
   border-bottom: 0;
 }
 /* The line in its colour, fading before the grades. */
-.ts-half tr[data-tone] {
+.ts-grades tr[data-tone] {
   --tone: 15 150 90;
 }
-.ts-half tr[data-tone='below'] {
+.ts-grades tr[data-tone='below'] {
   --tone: 225 50 70;
 }
-.ts-half tr[data-tone='waiting'] {
+.ts-grades tr[data-tone='waiting'] {
   --tone: 222 160 20;
 }
-.ts-half tr[data-tone] td:first-child {
+.ts-grades tr[data-tone] td:first-child {
   border-radius: 7px 0 0 7px;
-  background: rgb(var(--tone) / 0.16);
+  background: color-mix(in srgb, rgb(var(--tone)) 16%, #fff);
 }
-.ts-half tr[data-tone] th {
+.ts-grades tr[data-tone] th {
   background: linear-gradient(90deg, rgb(var(--tone) / 0.16), rgb(var(--tone) / 0));
 }
-.ts-half tbody tr:hover :is(td, th) {
+.ts-grades tbody tr:hover :is(td, th) {
   background-color: rgb(69 83 214 / 0.07);
 }
-.ts-half td:first-child {
+.ts-grades td:first-child {
   color: var(--quiet);
   font-size: 11px;
 }
-.ts-half tbody th button {
+.ts-grades tbody th button {
   display: flex;
   width: 100%;
   height: 100%;
@@ -213,25 +384,18 @@
   letter-spacing: -0.01em;
   text-align: left;
 }
-.ts-half tbody th button > span:not(.avatar) {
+.ts-grades tbody th button > span {
   overflow: hidden;
   min-width: 0;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-.ts-half th .avatar {
-  --size: min(30px, var(--line) - 5px);
-
-  width: var(--size);
-  height: var(--size);
-  flex: none;
 }
 /* A grade and a total, as in the Banco de Notas: a small chip, softly in the colour of what it says. The
  * grade is a field as soon as its place is touched. */
 .tr-field {
   /* Of the chip, as it is seen. */
   --wide: calc(4 * (var(--text) - 1.5px));
-  --tall: calc(1.6 * (var(--text) - 1.5px));
+  --tall: calc(1.9 * (var(--text) - 1.5px));
 
   position: relative;
   display: grid;
@@ -246,19 +410,19 @@
   left: calc(50% + var(--wide) / 2 - 8px);
 }
 .tr-field .tp-field,
-.ts-half td b {
+.ts-grades td b {
   --chip: calc(var(--text) - 1.5px);
 
   width: 4em;
-  height: 1.6em;
+  height: 1.9em;
   box-sizing: border-box;
   padding: 0;
-  border-radius: 0.55em;
+  border-radius: 0.6em;
   background: var(--passing-soft);
   color: var(--passing);
   font-size: var(--chip);
   font-weight: 600;
-  line-height: 1.6;
+  line-height: 1.9;
 }
 .tr-field .tp-field {
   max-width: 100%;
@@ -322,36 +486,36 @@
   pointer-events: none;
   white-space: nowrap;
 }
-.ts-half td b {
+.ts-grades td b {
   display: inline-block;
   font-weight: 750;
 }
-.ts-half td b[data-level='none'] {
+.ts-grades td b[data-level='none'] {
   background: none;
   color: var(--quiet);
 }
-.ts-half td b[data-level='below'] {
+.ts-grades td b[data-level='below'] {
   background: var(--below-soft);
   color: var(--below);
 }
-.ts-half :is(td[data-quiet], .ts-spared) {
+.ts-grades :is(td[data-quiet], .ts-spared) {
   color: var(--quiet);
 }
-.ts-half td[data-far='true'],
-.ts-half td[data-many='true'] {
+.ts-grades td[data-far='true'],
+.ts-grades td[data-many='true'] {
   color: var(--below);
   font-weight: 700;
 }
 
 /* Who changed class with the lessons going. The total is of the two classes. */
-.ts-half th svg {
+.ts-grades th svg {
   flex: none;
   color: var(--quiet);
 }
-.ts-half tr[data-gone='true'] :is(th, td:not(:has(.tr-field))) {
+.ts-grades tr[data-gone='true'] :is(th, td:not(:has(.tr-field))) {
   opacity: 0.5;
 }
-.ts-half td b[data-both='true'] {
+.ts-grades td b[data-both='true'] {
   outline: 1.5px solid currentcolor;
   outline-offset: -3.5px;
 }
@@ -547,22 +711,6 @@
 }
 
 @media (min-width: 760px) and (max-width: 1180px) {
-  /* The second half goes on under the first. */
-  .ts-halves {
-    grid-auto-flow: row;
-    gap: 0;
-  }
-  /* Its header only keeps the columns in line. */
-  .ts-half + .ts-half thead {
-    visibility: collapse;
-  }
-  .ts-sheet {
-    --line: clamp(
-      24px,
-      (100 * var(--svh) - var(--bars) - 184px - var(--moved) * 36px) / var(--all),
-      36px
-    );
-  }
   .ts {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -576,8 +724,8 @@
     grid-template-columns: minmax(0, 1fr);
   }
   .ts-sheet {
-    --line: 32px;
-    --text: 12.5px;
+    --line: 46px;
+    --text: 13px;
 
     padding: 6px 6px 8px;
   }
@@ -605,60 +753,58 @@
     height: 36px;
     min-width: 36px;
   }
-  .ts-half thead {
-    position: sticky;
-    z-index: 2;
+  .ts-slides {
+    --lead: 52px;
+    --name: 114px;
+    --gap: 7px;
+    --sum: 58px;
+    --grade: 58px;
+  }
+  .ts-head {
     top: calc(var(--bars) - 48px);
   }
-  .ts-half thead th {
-    font-size: 10.5px;
+  .ts-head [data-kind] {
+    padding: 0 1px;
+    font-size: 11px;
+    letter-spacing: -0.03em;
   }
-  .ts-half thead th:first-child {
-    width: 20px;
+  .ts-head > div {
+    font-size: 11.5px;
+    grid-template-rows: 24px 46px;
   }
-  /* The name gives its room to the columns, and only with many of them does the table slide. */
-  .ts-half thead th:nth-child(2) {
-    width: max(76px, 100 * var(--vw) - 48px - (var(--columns) + 1) * 46px);
+  .ts-head small {
+    font-size: 10px;
   }
-  .ts-sheet[data-tight='true'] :is(tbody th .avatar, thead i) {
-    display: none;
+  /* The whole name, in two lines. */
+  .ts-body tbody th button {
+    padding: 0 2px 0 5px;
+    font-size: 12.5px;
+    line-height: 15px;
   }
-  .ts-half [data-quiet] {
-    display: none;
+  .ts-body tbody th button > span {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    white-space: normal;
   }
-  .ts-half thead th:nth-last-child(1 of :not([data-quiet])) {
-    border-radius: 0 10px 10px 0;
+  .ts-body td:first-child button {
+    gap: 2px;
   }
-  .ts-sheet[data-wide='true'] .ts-halves {
-    overflow-x: auto;
+  .ts-body td:first-child small {
+    width: 18px;
   }
-  /* What slides sideways cannot also hold its header to the top of the page. */
-  .ts-sheet[data-wide='true'] .ts-half thead {
-    top: 0;
+  /* Something goes on under it. */
+  .ts-body tbody td:last-child {
+    box-shadow: -10px 0 10px -10px rgb(20 24 84 / 0.35);
   }
-  .ts-sheet[data-wide='true'] .ts-half {
-    min-width: calc(96px + (var(--columns) + 1) * 40px);
-  }
-  .ts-sheet[data-wide='true'] .ts-half :is(tbody th, thead th:nth-child(2)) {
-    position: sticky;
-    z-index: 1;
-    left: 0;
-    background-color: #fff;
-  }
-  .ts-half th button {
-    gap: 5px;
-    padding-left: 4px;
-    font-size: 12px;
-  }
-  .ts-half th .avatar {
-    --size: 20px;
-  }
-  .ts-half th .avatar__fallback {
-    font-size: 9px;
+  .ts-body td b {
+    --chip: 13.5px;
+
+    width: 3.7em;
   }
   .tr-field {
-    --wide: 41px;
-    --tall: 19px;
+    --wide: 48px;
+    --tall: 26px;
 
     padding: 0;
   }
@@ -666,7 +812,7 @@
    * is only seen smaller until then. */
   .tr-field .tp-field {
     --chip: var(--typed);
-    --rest: 0.66;
+    --rest: 0.84;
 
     width: 3.5em;
     max-width: none;
@@ -674,7 +820,7 @@
     scale: var(--rest);
   }
   .tr-field .tp-field[data-state='absent'] {
-    --rest: 0.72;
+    --rest: 0.84;
 
     width: 4.4em;
     letter-spacing: -0.04em;

@@ -11,7 +11,14 @@ import {
   Undo2,
   type LucideIcon,
 } from 'lucide-react';
-import { useMemo, useState, type CSSProperties, type ReactNode } from 'react';
+import {
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+  type RefObject,
+} from 'react';
 import { FilterTagsV1 } from '../../shared/ui/filter-tags-v1';
 import { MarkField } from '../grades';
 import {
@@ -36,25 +43,18 @@ import { written, type Shown } from './assistant';
 import { movedLine, stoppedLine } from './changes';
 import type { SetMark } from './panels';
 import {
+  blocksOf,
   firstName,
   hasStarted,
+  inBlocks,
   levelIn,
   MANY_ABSENCES,
   meanOf,
-  parallelOf,
   partToType,
   passingShare,
   standingOf,
   type Standing,
 } from './standing';
-
-/** With more students than this, a wide screen shows the class in two halves, side by side: all in
- * sight. With more columns than this there is no room for two. */
-const ONE_COLUMN = 16;
-const HALF_COLUMNS = 6;
-/** On a phone, more columns than these leave room for the name alone, and then slide under it. */
-const TIGHT_COLUMNS = 3;
-const PHONE_COLUMNS = 6;
 
 type Filter = 'todos' | 'baixo' | 'falta';
 type Line = { student: Student; standing: Standing };
@@ -78,13 +78,19 @@ const about = ({ name, max, from, to }: Part) =>
     .filter(Boolean)
     .join(', ');
 
-function Half({
+/** Beside the total: what is missing for it to be enough and, of this year, the absences. */
+const SUMS = [
+  { id: 'falta', name: 'Falta', of: ({ min }: ClassTerm) => `para ${pointsText(min)}` },
+  { id: 'faltas', name: 'Faltas', of: () => 'no mês' },
+] as const;
+
+/** The class in one table, in blocks. Too wide for the screen it slides sideways: the name goes away and
+ * the photo stays, with the colour of how the student is around it, and so does the total. */
+function Grades({
   group,
   lines,
-  from,
   students,
   term,
-  columns,
   locked,
   shown,
   phone,
@@ -96,12 +102,9 @@ function Half({
   /** The class, by its id. */
   group: string;
   lines: Line[];
-  /** How many lines are in the half before it. */
-  from: number;
   /** The whole class, for the averages over the columns. */
   students: Student[];
   term: ClassTerm;
-  columns: readonly Part[];
   /** The trimester does not take grades now. */
   locked: boolean;
   shown: Shown | null;
@@ -112,9 +115,17 @@ function Half({
   /** Opens what is the teacher's to change in a column. */
   onPart: (part: Part) => void;
 }>) {
+  const head = useRef<HTMLDivElement>(null);
+  const body = useRef<HTMLDivElement>(null);
+  const blocks = blocksOf(term);
+  const columns = inBlocks(term);
+  const begins = new Set(blocks.map(({ parts }) => parts[0]!.id));
+  /** What each block is worth together. */
+  const worthOf = { Avaliações: term.max - term.activities, Atividades: term.activities };
   /** They come after the page is open: the column is there from the beginning, and nothing moves. Of a
    * year that is over there are none of this month. */
   const hasAbsences = SCHOOL.today.date.getFullYear() === SCHOOL.year;
+  const sums = phone ? [] : SUMS.filter(({ id }) => id === 'falta' || hasAbsences);
   const toCome = columns.find(({ id, kind }) => kind === 'primeira' && hasStarted(students, id));
   const waiting = [...(shown?.marks.keys() ?? []), ...(shown?.wrong.keys() ?? [])];
   /** The grades that wait for the teacher's yes come in one after the other. */
@@ -128,144 +139,221 @@ function Half({
       style: { '--wait': `${Math.max(0, order - shown.from) * 45}ms` } as CSSProperties,
     };
   };
+  /** The names of the columns stay on top of the page, which what slides sideways cannot do: they are
+   * apart, and go where the grades go. */
+  const follow =
+    (from: RefObject<HTMLDivElement | null>, to: RefObject<HTMLDivElement | null>) => () => {
+      to.current!.scrollLeft = from.current!.scrollLeft;
+    };
+  const nameOf = (part: Part) => {
+    const mean = meanOf(students, part);
+    const worth = part.max === null ? 'sem valor' : `de ${pointsText(part.max)}`;
+    return (
+      <>
+        <span>{shortName(part)}</span>
+        <small>{mean === null ? worth : `média ${pointsText(mean)}`}</small>
+      </>
+    );
+  };
   return (
-    <table className="ts-half">
-      <thead>
-        <tr>
-          <th scope="col">Nº</th>
-          <th scope="col">Aluno</th>
-          {columns.map((part) => {
-            const mean = meanOf(students, part);
-            const worth = part.max === null ? 'sem valor' : `de ${pointsText(part.max)}`;
-            const words = (
-              <>
-                <span>{shortName(part)}</span>
-                <small>
-                  {mean === null ? (
-                    worth
-                  ) : (
-                    <>
-                      <i>{phone ? 'méd ' : 'média '}</i>
-                      {pointsText(mean)}
-                    </>
-                  )}
-                </small>
-              </>
-            );
-            return (
-              <th
-                key={part.id}
-                scope="col"
-                title={about(part)}
-                data-kind={part.kind}
-                data-part={part.id}
-              >
-                {!locked && isTeachers(part) ? (
-                  <button
-                    type="button"
-                    aria-label={
-                      part.kind === 'atividade'
-                        ? `Mudar a atividade ${part.name}`
-                        : `Mudar o valor de ${part.name}`
-                    }
-                    onClick={() => onPart(part)}
-                  >
-                    {words}
-                    <Pencil size={10} aria-hidden="true" />
-                  </button>
-                ) : (
-                  words
-                )}
-              </th>
-            );
-          })}
-          <th scope="col">
-            Total<small>de {pointsText(term.max)}</small>
-          </th>
-          <th
-            scope="col"
-            data-quiet="true"
-            title={`Pontos que faltam para ${pointsText(term.min)}`}
-          >
-            Falta<small>para {pointsText(term.min)}</small>
-          </th>
-          {hasAbsences ? (
-            <th scope="col" data-quiet="true" title="Faltas no mês">
-              Faltas<small>no mês</small>
-            </th>
-          ) : null}
-        </tr>
-      </thead>
-      <tbody>
-        {lines.map((line, index) => {
-          const { student, standing } = line;
-          const isGone = student.move?.way === 'to';
-          const shut = locked && !isLate(student, term);
-          return (
-            <tr
-              key={student.id}
-              data-student={student.id}
-              data-tone={lineTone(line, toCome)}
-              data-gone={isGone}
+    <div
+      className="ts-slides"
+      style={
+        {
+          '--columns': columns.length,
+          '--blocks': blocks.length,
+          '--sums': sums.length + 1,
+        } as CSSProperties
+      }
+    >
+      <div className="ts-head" ref={head} onScroll={follow(head, body)}>
+        <div
+          style={{
+            gridTemplateColumns: [
+              'var(--lead) minmax(0, 1fr)',
+              ...columns.map(({ id }) =>
+                begins.has(id) ? 'calc(var(--grade) + var(--gap))' : 'var(--grade)',
+              ),
+              `repeat(${sums.length + 1}, var(--sum))`,
+            ].join(' '),
+          }}
+        >
+          <span aria-hidden="true">Nº</span>
+          <span aria-hidden="true">Aluno</span>
+          {blocks.map(({ name, parts }) => (
+            <strong key={name} aria-hidden="true" style={{ gridColumn: `span ${parts.length}` }}>
+              {name}
+              {name === 'Paralela' ? null : (
+                <small>{pointsText(worthOf[name as 'Avaliações'])}</small>
+              )}
+            </strong>
+          ))}
+          {columns.map((part) => (
+            <div
+              key={part.id}
+              title={about(part)}
+              data-kind={part.kind}
+              data-part={part.id}
+              data-begins={begins.has(part.id)}
             >
-              <td>{isGone ? '' : student.number}</td>
-              <th scope="row">
-                <button type="button" onClick={() => onStudent(student.id)}>
-                  <Face student={student} size="sm" />
-                  <span>{student.name}</span>
-                  {student.move ? (
-                    <ArrowRightLeft size={12} aria-label="Trocou de turma" role="img" />
-                  ) : null}
+              {!locked && isTeachers(part) ? (
+                <button
+                  type="button"
+                  aria-label={
+                    part.kind === 'atividade'
+                      ? `Mudar a atividade ${part.name}`
+                      : `Mudar o valor de ${part.name}`
+                  }
+                  onClick={() => onPart(part)}
+                >
+                  {nameOf(part)}
+                  <Pencil size={10} aria-hidden="true" />
                 </button>
-              </th>
-              {columns.map((part, column) => {
-                const mark = markOf(student, part.id);
-                if (shut && standing.spared && part.kind === 'paralela')
-                  return (
-                    <td key={part.id} className="ts-spared" title="Não precisou da prova paralela">
-                      –
-                    </td>
-                  );
-                return (
-                  <td key={part.id} onFocus={() => onMark(part.id)}>
-                    <label
-                      className="tr-field"
-                      data-mark-column={part.id}
-                      data-level={levelIn(mark, part, term)}
-                      {...waitOf(student.id, part.id)}
-                    >
-                      <MarkField
-                        student={student}
-                        at={{ column, line: from + index }}
-                        place={{ group, part: part.id, student: student.id }}
-                        mark={(shown?.part === part.id && shown.wrong.get(student.id)) || mark}
-                        absent={phone && columns.length > TIGHT_COLUMNS ? 'N/F' : undefined}
-                        max={part.max}
-                        locked={shut}
-                        onMark={(who: string, value: Mark) => onSetMark(who, part.id, value)}
-                      />
-                    </label>
-                  </td>
-                );
-              })}
-              <td>
-                <b data-level={standing.level} data-both={elsewhereOf(student, term.id).length > 0}>
-                  {standing.sum === null ? '–' : pointsText(standing.sum)}
-                </b>
-              </td>
-              <td data-quiet="true" data-far={standing.missing > standing.left}>
-                {standing.missing === 0 ? '✓' : pointsText(standing.missing)}
-              </td>
-              {hasAbsences ? (
-                <td data-quiet="true" data-many={(student.absences ?? 0) >= MANY_ABSENCES}>
-                  {student.absences || '–'}
-                </td>
-              ) : null}
+              ) : (
+                <span aria-hidden="true">{nameOf(part)}</span>
+              )}
+            </div>
+          ))}
+          {sums.map(({ id, name, of }) => (
+            <span key={id} aria-hidden="true">
+              {name}
+              <small>{of(term)}</small>
+            </span>
+          ))}
+          <span aria-hidden="true">
+            Total<small>de {pointsText(term.max)}</small>
+          </span>
+        </div>
+      </div>
+      <div className="ts-body" ref={body} onScroll={follow(body, head)}>
+        <table className="ts-grades">
+          <colgroup>
+            <col />
+            <col />
+            {columns.map(({ id }) => (
+              <col key={id} data-begins={begins.has(id)} />
+            ))}
+            {[...sums, null].map((sum) => (
+              <col key={sum?.id ?? 'total'} data-sum="true" />
+            ))}
+          </colgroup>
+          {/* Said and not seen: what is seen is over the table. */}
+          <thead>
+            <tr>
+              <th scope="col">Nº</th>
+              <th scope="col">Aluno</th>
+              {columns.map((part) => (
+                <th key={part.id} scope="col">
+                  {about(part)}
+                </th>
+              ))}
+              {sums.map(({ id, name, of }) => (
+                <th key={id} scope="col">{`${name} ${of(term)}`}</th>
+              ))}
+              <th scope="col">Total de {pointsText(term.max)}</th>
             </tr>
-          );
-        })}
-      </tbody>
-    </table>
+          </thead>
+          <tbody>
+            {lines.map((line, index) => {
+              const { student, standing } = line;
+              const isGone = student.move?.way === 'to';
+              const shut = locked && !isLate(student, term);
+              return (
+                <tr
+                  key={student.id}
+                  data-student={student.id}
+                  data-tone={lineTone(line, toCome)}
+                  data-gone={isGone}
+                >
+                  <td>
+                    {/* The name, right after it, is the button that is said. */}
+                    <button
+                      type="button"
+                      tabIndex={-1}
+                      aria-hidden="true"
+                      onClick={() => onStudent(student.id)}
+                    >
+                      <small>{isGone ? '' : student.number}</small>
+                      <Face student={student} size="sm" />
+                    </button>
+                  </td>
+                  <th scope="row">
+                    <button type="button" onClick={() => onStudent(student.id)}>
+                      <span>{student.name}</span>
+                      {student.move ? (
+                        <ArrowRightLeft size={12} aria-label="Trocou de turma" role="img" />
+                      ) : null}
+                    </button>
+                  </th>
+                  {columns.map((part, column) => {
+                    const mark = markOf(student, part.id);
+                    if (shut && standing.spared && part.kind === 'paralela')
+                      return (
+                        <td
+                          key={part.id}
+                          className="ts-spared"
+                          data-begins="true"
+                          title="Não precisou da prova paralela"
+                        >
+                          –
+                        </td>
+                      );
+                    return (
+                      <td
+                        key={part.id}
+                        data-begins={begins.has(part.id)}
+                        onFocus={() => onMark(part.id)}
+                      >
+                        <label
+                          className="tr-field"
+                          data-mark-column={part.id}
+                          data-level={levelIn(mark, part, term)}
+                          {...waitOf(student.id, part.id)}
+                        >
+                          <MarkField
+                            student={student}
+                            at={{ column, line: index }}
+                            place={{ group, part: part.id, student: student.id }}
+                            mark={(shown?.part === part.id && shown.wrong.get(student.id)) || mark}
+                            absent={phone ? 'N/F' : undefined}
+                            max={part.max}
+                            locked={shut}
+                            onMark={(who: string, value: Mark) => onSetMark(who, part.id, value)}
+                          />
+                        </label>
+                      </td>
+                    );
+                  })}
+                  {sums.map(({ id }) =>
+                    id === 'falta' ? (
+                      <td key={id} data-quiet="true" data-far={standing.missing > standing.left}>
+                        {standing.missing === 0 ? '✓' : pointsText(standing.missing)}
+                      </td>
+                    ) : (
+                      <td
+                        key={id}
+                        data-quiet="true"
+                        data-many={(student.absences ?? 0) >= MANY_ABSENCES}
+                      >
+                        {student.absences || '–'}
+                      </td>
+                    ),
+                  )}
+                  <td>
+                    <b
+                      data-level={standing.level}
+                      data-both={elsewhereOf(student, term.id).length > 0}
+                    >
+                      {standing.sum === null ? '–' : pointsText(standing.sum)}
+                    </b>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </div>
   );
 }
 
@@ -367,8 +455,6 @@ export function Sheet({
   saving: ReactNode;
 }>) {
   const locked = !takesGrades(term, group);
-  const parallel = parallelOf([...students, ...gone], term);
-  const columns = parallel ? [...term.parts, parallel] : term.parts;
   const least = `${Math.round(passingShare(term))}%`;
   const [filter, setFilter] = useState<Filter>('todos');
   const lineOf = (student: Student) => ({ student, standing: standingOf(student, term) });
@@ -389,26 +475,8 @@ export function Sheet({
     ...(filter === 'todos' ? gone.map(lineOf) : []),
   ];
   const moved = [...students.filter(({ move }) => move), ...gone];
-  // Counting the parallel test before anybody needs it: a field never changes tables as it is typed in.
-  const most = term.parts.length + (term.parallel ? 1 : 0);
-  const halved = !phone && students.length > ONE_COLUMN && most <= HALF_COLUMNS;
-  const split = halved ? Math.ceil(lines.length / 2) : lines.length;
-  const halves = { left: lines.slice(0, split), right: lines.slice(split) };
   return (
-    <section
-      className="ts-sheet"
-      aria-label={`Notas do ${group.label}`}
-      data-tight={columns.length > TIGHT_COLUMNS}
-      data-wide={columns.length > PHONE_COLUMNS}
-      style={
-        {
-          '--lines': Math.max(split, 12),
-          '--all': Math.max(lines.length, 12),
-          '--moved': moved.length,
-          '--columns': columns.length,
-        } as CSSProperties
-      }
-    >
+    <section className="ts-sheet" aria-label={`Notas do ${group.label}`}>
       <header>
         <h1>
           {group.label}
@@ -461,29 +529,24 @@ export function Sheet({
           </Button>
         ) : null}
       </header>
-      <div className="ts-halves" key={filter}>
-        {Object.entries(halves).map(([side, half]) =>
-          half.length ? (
-            <Half
-              key={side}
-              group={group.id}
-              lines={half}
-              from={side === 'left' ? 0 : split}
-              students={students}
-              term={term}
-              columns={columns}
-              locked={locked}
-              shown={shown}
-              phone={phone}
-              onSetMark={onSetMark}
-              onStudent={onStudent}
-              onMark={onMark}
-              onPart={onPart}
-            />
-          ) : null,
-        )}
-        {lines.length ? null : <p>Ninguém aqui. Tudo em dia.</p>}
-      </div>
+      {lines.length ? (
+        <Grades
+          key={filter}
+          group={group.id}
+          lines={lines}
+          students={students}
+          term={term}
+          locked={locked}
+          shown={shown}
+          phone={phone}
+          onSetMark={onSetMark}
+          onStudent={onStudent}
+          onMark={onMark}
+          onPart={onPart}
+        />
+      ) : (
+        <p className="ts-none">Ninguém aqui. Tudo em dia.</p>
+      )}
       {moved.length ? (
         <ul className="ts-moved" aria-label="Trocas de turma">
           {moved.map((student) => (
