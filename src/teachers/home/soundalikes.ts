@@ -191,12 +191,17 @@ const isPlace = (piece: Piece) => {
   return isAt || inside.some(isYear);
 };
 /** Where somebody is named: before what they got, or after "o" and "como está". */
-const BEFORE_NAME =
-  /^(?:[ao]s?|[nd][ao]|de|e|ao|pr[ao]|para|com|como|est[aá]|t[aá]|foi|anda|cad[eê]|ficha|nota)$/iu;
-const AFTER_NAME = /^(?:\d+|n[aã]o|ficou|faltou|passou|precisa|est[aá]|t[aá]|vai|tem)$/iu;
+const BEFORE_NAME = new Set(
+  'o a os as do da no na de e ao pro pra para com como esta ta foi anda cade ficha nota'.split(' '),
+);
+const AFTER_NAME = new Set('nao ficou faltou passou precisa esta ta vai tem'.split(' '));
 const isName = ({ inside, sounds, before, after }: Piece) =>
   !inside.every(({ isPlain }) => isPlain) &&
-  (GOT.test(sounds) || isGetting(after) || AFTER_NAME.test(after) || BEFORE_NAME.test(before));
+  (GOT.test(sounds) ||
+    isGetting(after) ||
+    /^\d/u.test(after) ||
+    AFTER_NAME.has(plainV1(after)) ||
+    BEFORE_NAME.has(plainV1(before)));
 
 /** A piece of what was heard, from one word to another, and what it sounds like: up to 1 it is that for
  * sure, and up to twice it the teacher says. */
@@ -243,7 +248,8 @@ export function swapsIn(
     const left = leftOf(piece.text);
     return left === piece.text || wordsIn(left).some(({ word }) => !isPlain(word));
   };
-  const pieces = wordsIn(clean).length > WORDS ? [] : piecesOf(clean, hasClass ? rest : clean);
+  if (wordsIn(clean).length > WORDS) return [];
+  const pieces = piecesOf(clean, hasClass ? rest : clean);
   const swaps = pieces.flatMap((piece): Swap[] => {
     const { text, sounds, from, to, inside } = piece;
     const at = { piece: text, from, to, hasNumber: /\d/u.test(text) };

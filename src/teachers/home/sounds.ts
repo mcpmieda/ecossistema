@@ -65,11 +65,11 @@ const SOUNDS = 'abdefgijklmNnoprstuvx';
 const WEIGHTS = new Float64Array(CODES).fill(1);
 const CHANGES = new Float64Array(CODES * CODES).fill(1);
 for (const one of SOUNDS) {
-  WEIGHTS[one.charCodeAt(0)] = weightOf(one);
+  WEIGHTS[one.codePointAt(0)!] = weightOf(one);
   for (const other of SOUNDS)
-    CHANGES[one.charCodeAt(0) * CODES + other.charCodeAt(0)] = changeOf(one, other);
+    CHANGES[one.codePointAt(0)! * CODES + other.codePointAt(0)!] = changeOf(one, other);
 }
-const weightAt = (sounds: string, at: number) => WEIGHTS[sounds.charCodeAt(at)]!;
+const weightAt = (sounds: string, at: number) => WEIGHTS[sounds.codePointAt(at)!]!;
 /** How far some sounds are from others: 0 when they are the same, and 1 with nothing of them there, or when
  * it is more than `most` for sure. */
 export function apart(one: string, other: string, most = 1): number {
@@ -81,13 +81,13 @@ export function apart(one: string, other: string, most = 1): number {
   const longest = Math.max(all, before.at(-1)!, 1);
   if (Math.abs(all - before.at(-1)!) > most * longest) return 1;
   for (let from = 0; from < one.length; from += 1) {
-    const [row, weight] = [one.charCodeAt(from) * CODES, weightAt(one, from)];
+    const [row, weight] = [one.codePointAt(from)! * CODES, weightAt(one, from)];
     let last = before[0]! + weight;
     let least = last;
     const now = [last];
     for (let to = 0; to < other.length; to += 1) {
       last = Math.min(
-        before[to]! + CHANGES[row + other.charCodeAt(to)]!,
+        before[to]! + CHANGES[row + other.codePointAt(to)!]!,
         before[to + 1]! + weight,
         last + weightAt(other, to),
       );

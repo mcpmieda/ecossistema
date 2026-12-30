@@ -43,21 +43,28 @@ const OF_LESSONS = setOf(
 const PLEASE = /\bpor favor\b/u;
 const WHY = /\b(?:e )?(?:por ?que|(?:qual )?o? ?motivo)\b/u;
 const YEAR = /\b(?:n?[do] |de )?ano(?: (?:todo|inteiro|letivo))?\b|\banual\b|\bdireto\b/u;
-const TERM =
-  /\b(?:n?d?o )?(?:([123])\s?[ºo°]?|(primeiro|segundo|terceiro)) (?:tri(?:mestre)?|unidade)\b/u;
+/** "1º", "segundo", and what of. */
+const NTH = String.raw`(?:([123])\s?[ºo°]?|(primeiro|segundo|terceiro))`;
+const UNIT = '(?: (?:tri(?:mestre)?|unidade))';
+const TERM = new RegExp(String.raw`\b(?:n?d?o )?${NTH}${UNIT}\b`, 'u');
 const THIS_TERM = /\b(?:n?d?[eo]s[st]e|n?d?o) trimestre(?: atual)?\b/u;
 const THIS_MONTH = /\b(?:n?d?es[st]e|n?d?o) mes\b/u;
 const EVERYWHERE = /\b(?:todas )?(?:as )?minhas turmas(?: todas)?\b|\btodas as turmas\b/u;
 const SCHOOL_YEARS = ['sexto', 'setimo', 'oitavo', 'nono'];
 const SCHOOL_YEAR = /\b(?:([6-9])[ºo°]? anos?|(sexto|setimo|oitavo|nono)(?:s|s? anos?))\b/u;
 /** "Do 1º pro 2º trimestre": what changed in the second of them. */
-const SPAN =
-  /\b(?:d?o )?(?:([123])\s?[ºo°]?|(primeiro|segundo|terceiro))(?: (?:tri(?:mestre)?|unidade))? (?:para|pra|pro|ao)(?: o)? (?:([123])\s?[ºo°]?|(primeiro|segundo|terceiro))(?: (?:tri(?:mestre)?|unidade))?\b/u;
+const SPAN = new RegExp(
+  String.raw`\b(?:d?o )?${NTH}${UNIT}? (?:para|pra|pro|ao)(?: o)? ${NTH}${UNIT}?\b`,
+  'u',
+);
 const TOP = /\b(?:os|as|top) (\d{1,2})\b/u;
 const ABSENT = /\bmais de (\d{1,2}) faltas?\b/u;
 /** "Tirou mais de 8", and not "60%". */
-const SCORE =
-  /\b(?:tir(?:ou|aram)|fic(?:ou|aram) com|(?:com )?nota)(?: (mais|menos|acima|abaixo|maior|menor) (?:de|do que|que))? (\d{1,2}(?:[.,]\d+)?)(?: pontos?)?\b(?!\s?%)/u;
+const THAN = '(mais|menos|acima|abaixo|maior|menor) (?:de|do que|que)';
+const SCORE = new RegExp(
+  String.raw`\b(?:tirou|tiraram|com|nota)(?: ${THAN})? (\d{1,2}(?:[.,]\d+)?)(?: pontos?)?\b(?!\s?%)`,
+  'u',
+);
 const OF_WHOM = /\b(?:quem|qua(?:l|is)|quantos|alunos?|alguem)\b/u;
 const SIGNS: Record<string, '>' | '<'> = {
   mais: '>',
