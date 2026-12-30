@@ -231,59 +231,63 @@
 }
 
 /* Whoever used the robot leads to what they asked of it. */
-.tpanel-who {
+.tpanel-users button {
   display: flex;
   width: 100%;
-  min-height: 2.75rem;
+  min-height: 3.2rem;
   align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
+  gap: 0.75rem;
+  padding: 0.35rem 0.4rem;
   border: 0;
   border-radius: var(--radius-xl);
   background: none;
   color: inherit;
   cursor: pointer;
   font: inherit;
+  font-size: 0.85rem;
   text-align: start;
 }
 
-.tpanel-who:hover {
+.tpanel-users button:hover {
   background: var(--surface-secondary);
 }
 
-/* A request in its line: what was asked, what was answered and how long each step took. */
-.tpanel-asked .table__cell {
-  vertical-align: top;
+.tpanel-users button > :first-child {
+  min-width: 0;
+  flex: 1;
 }
 
-.tpanel-asked small,
-.tpanel-asked strong,
-.tpanel-asked .table__cell > span:not(.desk-value) {
-  display: block;
+/* A request: who understood it, what was asked, what was answered and how long each step took. */
+.tpanel-asked {
+  font-size: 0.85rem;
 }
 
-.tpanel-asked small,
-.tpanel-asked dt {
-  color: var(--muted);
-  font-size: 0.72rem;
+.tpanel-asked li {
+  display: grid;
+  gap: 0.2rem;
+  padding: 0.7rem 0.4rem;
+}
+
+.tpanel-asked li + li {
+  border-top: 1px solid var(--separator);
+}
+
+.tpanel-asked header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.2rem 0.5rem;
+}
+
+.tpanel-asked time {
+  margin-inline-start: auto;
 }
 
 .tpanel-asked strong {
   font-weight: 600;
 }
 
-.tpanel-asked .table__cell:nth-child(2) {
-  min-width: 16rem;
-  white-space: normal;
-}
-
-.tpanel-asked dl {
-  display: grid;
-  gap: 0.1rem;
-}
-
-.tpanel-asked dl div {
-  display: flex;
-  justify-content: space-between;
-  gap: 0.75rem;
+.tpanel-asked :is(small, time) {
+  color: var(--muted);
+  font-size: 0.75rem;
 }

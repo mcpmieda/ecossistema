@@ -2,15 +2,13 @@ import { useState } from 'react';
 import { Button } from '@heroui/react';
 import { ArrowLeft, MessagesSquare } from 'lucide-react';
 import type { AskedLineV1 } from '../../../shared/teachers/assistant-v1';
-import {
-  DeskCardV1,
-  DeskChoiceV1,
-  DeskTableV1,
-  DeskValueV1,
-  type DeskToneV1,
-} from '../../shared/ui/desk-v1';
-import { firstNames, useAsked, usePanel } from './panel-data';
+import { DeskCardV1, DeskChoiceV1, DeskValueV1, type DeskToneV1 } from '../../shared/ui/desk-v1';
+import { useAsked, usePanel } from './panel-data';
 import { nameOf, PagedLines, when } from './parts';
+
+/** Whoever is none of the teachers was in the place of one. */
+export const askerOf = (teachers: Parameters<typeof nameOf>[0], oid: string) =>
+  teachers.some((one) => one.oid === oid) ? nameOf(teachers, oid) : 'Administração';
 
 type By = AskedLineV1['by'];
 const BY: Readonly<Record<By, { label: string; tone: DeskToneV1 }>> = {
@@ -36,12 +34,32 @@ const seconds = (ms: number) => `${(ms / 1000).toFixed(1).replace('.', ',')} s`;
 /** How long each step took: the first three are only of who spoke. */
 const timesOf = ({ opened, spoken, written, answered }: AskedLineV1) =>
   [
-    ['Abriu o microfone', opened],
-    ['Fala', spoken],
-    ['Escreveu', written],
-    ['Respondeu', answered],
-  ].filter((step): step is [string, number] => step[1] !== null);
+    ['abriu', opened],
+    ['falou', spoken],
+    ['escreveu', written],
+    ['respondeu', answered],
+  ].flatMap(([step, ms]) => (typeof ms === 'number' ? [`${step} ${seconds(ms)}`] : []));
 
+function Asked({ line }: Readonly<{ line: AskedLineV1 }>) {
+  const { label, tone } = BY[line.by];
+  return (
+    <li>
+      <header>
+        <DeskValueV1 tone={tone}>
+          {label}
+          {line.cost ? ` ${price(line.cost)}` : null}
+        </DeskValueV1>
+        <small>
+          {FROM[line.from]} em {line.where}
+        </small>
+        <time dateTime={line.at}>{when(line.at)}</time>
+      </header>
+      <strong>{line.text}</strong>
+      <p>{line.said}</p>
+      <small>{timesOf(line).join(' · ')}</small>
+    </li>
+  );
+}
 /** What a teacher asked of the robot, from the newest: what was heard and answered, who understood it, for
  * how much and how fast. */
 export function AskedOf({ oid, onBack }: Readonly<{ oid: string; onBack: () => void }>) {
@@ -51,7 +69,7 @@ export function AskedOf({ oid, onBack }: Readonly<{ oid: string; onBack: () => v
   return (
     <DeskCardV1
       icon={MessagesSquare}
-      title={`Pedidos de ${firstNames(nameOf(panel.teachers, oid))}`}
+      title={`Pedidos de ${askerOf(panel.teachers, oid)}`}
       actions={
         <Button size="sm" variant="secondary" onPress={onBack}>
           <ArrowLeft size={16} />
@@ -72,39 +90,11 @@ export function AskedOf({ oid, onBack }: Readonly<{ oid: string; onBack: () => v
         failed="Não foi possível ler os pedidos."
       >
         {(lines) => (
-          <DeskTableV1
-            label="Pedidos ao robô"
-            region="O que foi pedido e respondido"
-            columns={['Quando', 'Pedido e resposta', 'Quem entendeu', 'Tempo']}
-          >
+          <ul className="tpanel-asked">
             {lines.map((line) => (
-              <tr key={line.id} className="table__row desk-line tpanel-asked">
-                <td className="table__cell">
-                  {when(line.at)}
-                  <small>{line.where}</small>
-                </td>
-                <td className="table__cell">
-                  <small>{FROM[line.from]}</small>
-                  <strong>{line.text}</strong>
-                  <span>{line.said}</span>
-                </td>
-                <td className="table__cell">
-                  <DeskValueV1 tone={BY[line.by].tone}>{BY[line.by].label}</DeskValueV1>
-                  {line.cost ? <small>{price(line.cost)}</small> : null}
-                </td>
-                <td className="table__cell">
-                  <dl>
-                    {timesOf(line).map(([step, ms]) => (
-                      <div key={step}>
-                        <dt>{step}</dt>
-                        <dd>{seconds(ms)}</dd>
-                      </div>
-                    ))}
-                  </dl>
-                </td>
-              </tr>
+              <Asked key={line.id} line={line} />
             ))}
-          </DeskTableV1>
+          </ul>
         )}
       </PagedLines>
     </DeskCardV1>

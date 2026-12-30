@@ -296,10 +296,12 @@ it('shows what a teacher asked of the robot, who understood it and for how much'
   pages = [[line], []];
   const user = await open('assistente', 'Quem usou');
   expect(screen.getByText('75% grátis')).toBeTruthy();
-  await user.click(screen.getByRole('button', { name: 'Ver os pedidos de Helena Duarte' }));
-  const [row] = (await screen.findAllByText('quem melhorou mais')).map((one) => one.closest('tr')!);
-  expect(row!.textContent).toMatch(/Falou.*Ninguém ainda\..*IA.*US\$\s0,0026/u);
-  expect(row!.textContent).toMatch(/microfone0,1 sFala2,1 sEscreveu0,3 sRespondeu2,5 s/u);
+  await user.click(screen.getByRole('button', { name: /Helena Duarte.*4 pedidos · 75% grátis/u }));
+  const asked = (await screen.findByText('quem melhorou mais')).closest('li')!;
+  expect(asked.textContent).toMatch(/^IA US\$\s0,0026Falou em 6A, sala.*Ninguém ainda\./u);
+  expect(asked.textContent).toContain(
+    'abriu 0,1 s · falou 2,1 s · escreveu 0,3 s · respondeu 2,5 s',
+  );
   await user.click(screen.getByRole('tab', { name: 'Não entendidos' }));
   expect(await screen.findByText('Nenhum pedido.')).toBeTruthy();
   expect(wanted.map((one) => [one.get('pedidos'), one.get('quem')])).toEqual([
