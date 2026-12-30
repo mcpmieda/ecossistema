@@ -347,7 +347,10 @@ export function isOfWhoWasSaidV1(
   const numbers = numbersIn(now.digits);
   /** "A 9", "do 9", "número 9": without it the nine may be the grade, and not who has it. */
   const isCalled = (number: string) => {
-    const called = new RegExp(String.raw`\b(?:(?:[adn]|pr|pel)?[oa]|n|numero)[ºª°.]? ?${number}\b`, 'u');
+    const called = new RegExp(
+      String.raw`\b(?:(?:[adn]|pr|pel)?[oa]|n|numero)[ºª°.]? ?${number}\b`,
+      'u',
+    );
     return [...before, now].some(({ digits }) => called.test(digits));
   };
   return (
