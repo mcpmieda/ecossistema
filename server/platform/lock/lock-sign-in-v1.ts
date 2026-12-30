@@ -3,7 +3,6 @@ import {
   type LockFailureStateV1,
   type LockSignInResultV1,
 } from '../../../shared/platform-lock-v1';
-import { encodeBase64Url } from '../../auth/base64url';
 import { capabilitiesForSession } from '../../auth/capabilities';
 import { readCookie, secureCookie } from '../../auth/cookies';
 import {
@@ -18,7 +17,7 @@ import {
 import { seal, unseal } from '../../auth/sealed';
 import { AuthenticationError, requireAuth, type Session } from '../../auth/session';
 import { standsInRoleNowV1 } from '../../auth/session-directory-v1';
-import { newSessionIdV1, takeOnceV1 } from '../../auth/session-revocation-v1';
+import { hashedIdV1, newSessionIdV1, takeOnceV1 } from '../../auth/session-revocation-v1';
 import type { RuntimeEnv } from '../../env';
 import { sameIdV1 } from '../groups/group-rules-graph-v1';
 
@@ -44,11 +43,6 @@ type SignedInV1 = { id: string; oid: string; sid: string; exp: number; act: stri
 const CLOCK_SECONDS_V1 = 5;
 
 const nowV1 = () => Math.floor(Date.now() / 1000);
-/** One password typed, as an id: who typed it, and when. */
-async function typedIdV1(oid: string, at: number): Promise<string> {
-  const text = new TextEncoder().encode(`lock-typed:${oid.toLowerCase()}:${at}`);
-  return encodeBase64Url(new Uint8Array(await crypto.subtle.digest('SHA-256', text)).slice(0, 16));
-}
 
 /** What the lock refuses, in any of the APIs it stands before. */
 export class LockRefusalV1 extends Error {
@@ -151,7 +145,7 @@ export async function handleLockSignInCallbackV1(
     if (claims.auth_time < askedAt - CLOCK_SECONDS_V1) return finishV1('recusado', 'old-sign-in');
     // Whoever comes back without typing it again brings the same hour. It is kept for as long as a
     // sign-in asked before it may still end.
-    const typed = await typedIdV1(claims.oid, claims.auth_time);
+    const typed = await hashedIdV1(`lock-typed:${claims.oid.toLowerCase()}:${claims.auth_time}`);
     const until = claims.auth_time + CLOCK_SECONDS_V1 + NEW_SIGN_IN_SECONDS_V1;
     if (!(await takeOnceV1(env, typed, until))) return finishV1('recusado', 'used-sign-in');
   } catch (cause) {

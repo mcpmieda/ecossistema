@@ -32,6 +32,10 @@ Configurações › Contas: a Secretaria cria, edita, desativa, exclui e restaur
 - **Quem é da Secretaria sempre cria a própria senha** no primeiro acesso, sem opção: quem aprova o pedido vê a que foi gerada, e seguir com ela juntaria duas pessoas numa só.
 - **Histórico** de quem fez o quê, em qual conta e como terminou, por cinco meses. Num pedido, aparecem os dois nomes.
 
+## Quem perde a conta perde o acesso
+
+Excluir, desativar, encerrar as sessões ou trocar a senha pelo Centro, e tirar alguém de um grupo que dá papel, encerra tudo o que a pessoa tem aberto no **Centro** e no **Portal do Professor**, em qualquer aparelho, em até **30 segundos** (BN-DEC-169). Os dois usam o mesmo login. Se a conta for reativada, é só entrar de novo.
+
 ## O fim do SMS, e como entrar
 
 A partir de **1º de fevereiro de 2027** a Microsoft desliga o código por SMS e por voz ([página oficial](https://learn.microsoft.com/pt-br/entra/identity/authentication/concept-sms-voice-retirement)). Quem só tem SMS precisa cadastrar a **chave de acesso** (entrar com a digital ou o rosto) para continuar entrando; Administradores Globais têm até 1º de julho. É de graça, e a Microsoft já a ligou para todos na escola e convida a cadastrar no login.
@@ -151,7 +155,9 @@ Conferido na documentação pública em 29 e 30/12/2026.
 
 ## Limites conhecidos
 
-- **Quem já está com o Centro aberto** continua até completar 8 horas do login, mesmo desativado, excluído ou com as sessões encerradas; depois disso cai em até 10 minutos. É a regra da sessão do Centro (`session-directory-v1.ts`). Mudar contas não espera: é conferido na hora.
+- **Mudança feita fora do Centro**, direto na Microsoft, demora mais para derrubar quem já está com o Centro ou o Portal do Professor aberto: até 8 horas do login e, depois disso, até 10 minutos (`session-directory-v1.ts`). Exclua e desative pelo Centro.
+- **Outlook, Teams e OneDrive** são cortados pela própria Microsoft: em geral em até 15 minutos e, em alguns aplicativos, como o OneDrive do computador, em até uma hora e meia. Quem é reativado pode esperar até 40 minutos pelo e-mail.
+- **Conselho ao vivo:** a tela da reunião que já estava aberta com alguém da Secretaria continua mostrando aquela reunião, mas não aceita mais nenhum comando dela.
 - Um cargo mudado fora do Centro, no Entra ou no Microsoft 365, espera a automação, em até 5 minutos.
 - Sem A1 livre, a conta é criada sem licença, a tela avisa, e a licença é dada depois em Editar.
 - Com uma pessoa só na Secretaria, ninguém aprova. Numa urgência, um Administrador Global faz direto no Entra.

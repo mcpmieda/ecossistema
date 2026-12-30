@@ -17,6 +17,7 @@ import { setAccessGrantsPortForTestsV1 } from '../server/auth/access-grants-v1';
 import { exchangeCode, verifyIdToken } from '../server/auth/oidc';
 import { seal } from '../server/auth/sealed';
 import { createApplicationSession, SESSION_COOKIE, type Session } from '../server/auth/session';
+import { personSessionsIdV1 } from '../server/auth/session-revocation-v1';
 import { validateEnv, type RuntimeEnv } from '../server/env';
 import { classifyAdminOperationV1 } from '../server/http/admin-rate-limit-v1';
 import { LOCK_SIGNED_IN_COOKIE_V1 } from '../server/platform/lock/lock-sign-in-v1';
@@ -224,6 +225,8 @@ let session: Session;
 /** What was told to the Secretaria by e-mail, and what the answers left running. */
 let notices: string[];
 let later: Promise<unknown>[];
+/** Whose sessions of the Centro and of the teachers' portal were ended. */
+let ended: string[];
 
 beforeAll(async () => {
   const { GRAPH_CREDENTIAL_A: credential } = await syntheticGraphEnvV1();
@@ -268,7 +271,7 @@ beforeEach(() => {
     history: async () => [],
   });
   setGroupsStoreForTestsV1(null);
-  openSessionsV1();
+  ended = openSessionsV1();
   signInAs(ACTOR, 'Ana Secretaria');
 });
 afterEach(() => {
@@ -797,6 +800,46 @@ describe('#1744 Contas: the job title gives and takes access', () => {
       ['Conta Administradora', 'admin'],
       ['Olga Secretaria', null],
     ]);
+  });
+});
+
+describe('#1744 Contas: who loses the account loses the Centro and the teachers’ portal', () => {
+  it('deleted, disabled, with another password or out of the group: at once, and only then', async () => {
+    const [teacher, other] = await Promise.all([TEACHER, OTHER].map(personSessionsIdV1));
+    /** Whose sessions this change ended. */
+    const endedBy = async (body: object) => {
+      ended.length = 0;
+      expect((await accounts(body)).status).toBe(200);
+      return [...ended];
+    };
+    const on = (operation: string, more: object = {}) => ({
+      operation,
+      accountId: TEACHER,
+      ...more,
+    });
+    for (const body of [
+      on('set-enabled', { enabled: false }),
+      on('reset-password'),
+      on('end-sessions'),
+    ])
+      expect(await endedBy(body)).toEqual([teacher]);
+    for (const body of [
+      on('set-enabled', { enabled: true }),
+      on('reset-mfa'),
+      edit({ department: 'Artes' }),
+    ])
+      expect(await endedBy(body)).toEqual([]);
+    // Out of the Secretaria by the new job title: what is open on their screen was still of it.
+    const moved = { accountId: OTHER, name: 'Olga Secretaria', jobTitle: 'professor' };
+    expect(await endedBy(edit({ ...moved, leaveGroups: [SECRETARIA] }))).toEqual([other]);
+    // What Entra refused took nothing away.
+    graph.fails.set('DELETE /users/', 403);
+    const remove = on('delete', { confirmName: 'Bruno Professor' });
+    ended.length = 0;
+    expect((await accounts(remove)).status).toBe(503);
+    expect(ended).toEqual([]);
+    graph.fails.clear();
+    expect(await endedBy(remove)).toEqual([teacher]);
   });
 });
 

@@ -107,7 +107,7 @@ export async function readSession(request: Request, env: RuntimeEnv): Promise<Se
   if (!session) return null;
   const exp = session.exp;
   if (exp <= Math.floor(Date.now() / 1000)) return null;
-  if (await isSessionRevokedV1(env, session.sid, exp)) return null;
+  if (await isSessionRevokedV1(env, session)) return null;
   // Past its first hours, a session lasts only while Entra still vouches for the person.
   if (!(await isVouchedByDirectoryV1(env, session))) return null;
   // The administrator has every area; anyone else gets what was opened to them.

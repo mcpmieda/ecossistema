@@ -33,6 +33,12 @@ import { testEnv } from './fixtures';
 
 const env = { ...testEnv, PROD_DB: { connectionString: 'postgres://synthetic' } } as never;
 const exp = Math.floor(Date.now() / 1000) + 3600;
+const session = (sid: string) => ({
+  sid,
+  oid: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+  authenticatedAt: exp - 3600,
+  exp,
+});
 
 afterEach(() => {
   table.clear();
@@ -44,10 +50,10 @@ it('SEG-005: "Sair" recorded in the database is read as revoked by another insta
   await expect(revokeSessionV1(env, sid, exp)).resolves.toBe(true);
   // Another instance: nothing cached, only the database knows.
   setSessionRevocationPortForTestsV1(undefined);
-  await expect(isSessionRevokedV1(env, sid, exp)).resolves.toBe(true);
+  await expect(isSessionRevokedV1(env, session(sid))).resolves.toBe(true);
 });
 
 it('a sid the database does not have is not revoked', async () => {
   table.add('B'.repeat(22));
-  await expect(isSessionRevokedV1(env, 'C'.repeat(22), exp)).resolves.toBe(false);
+  await expect(isSessionRevokedV1(env, session('C'.repeat(22)))).resolves.toBe(false);
 });
