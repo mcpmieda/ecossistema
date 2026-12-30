@@ -36,7 +36,7 @@ import { firstName, partToType, standingOf, withoutMark, type Lens } from './sta
 import { TimeLeft } from './time-left';
 import { almostThere, NEAR, type Tip } from './tips';
 import { classIn, NOTHING, understand, type Page, type Reading } from './understand';
-import { ListeningRow, MicButton, useVoice, type Unheard } from './voice';
+import { AskingRow, ListeningRow, MicButton, useVoice, type Unheard } from './voice';
 import './assistant.css';
 
 /** What a request puts on the page itself. The grades are seen where they will be, and are only the
@@ -368,7 +368,8 @@ export function useAssistant({
   const tell = ({ line, label, act }: Tip, mood: Mood = 'show') =>
     setAnswer({ kind: 'said', line, mood, tip: true, action: { label, act } });
   /** Something the robot has to say of itself. */
-  const note = (line: string, mood: Mood) => setAnswer({ kind: 'said', line, mood, tip: true });
+  const note = (line: string, mood: Mood, read = false) =>
+    setAnswer({ kind: 'said', line, mood, tip: true, read });
 
   /** Whether it was one of the short answers, already obeyed. */
   const answers = (wanted: string): boolean => {
@@ -770,13 +771,20 @@ const UNHEARD: Record<Unheard, string> = {
   touch: 'Segure o microfone enquanto fala e solte para enviar.',
   silence: 'Não ouvi nada. Segure o microfone e fale de novo.',
   dropped: 'Áudio cancelado. Nada foi enviado.',
-  refused: 'Este navegador não liberou o microfone. Escreva o pedido aqui.',
+  let: 'Microfone liberado. Segure de novo para falar.',
+  refused: 'Sem a permissão não dá para ouvir. Segure o microfone para pedir de novo.',
+  blocked:
+    'O navegador bloqueou o microfone. Libere no ícone ao lado do endereço do site e segure de novo.',
+  unavailable: 'Este navegador não consegue ouvir. Escreva o pedido aqui.',
 };
 const UNHEARD_MOODS: Record<Unheard, Mood> = {
   touch: 'hear',
   silence: 'sorry',
   dropped: 'back',
+  let: 'cheer',
   refused: 'sorry',
+  blocked: 'sorry',
+  unavailable: 'sorry',
 };
 /** The browser's listening is not the school's: only when the school says yes. */
 const DICTATION = SCHOOL.assistant.voice ? browserDictation() : null;
@@ -819,7 +827,8 @@ export function AssistantBar({
   const voice = useVoice(DICTATION, {
     write: setText,
     send: (said) => void send(said, true),
-    unheard: (why) => assistant.note(UNHEARD[why], UNHEARD_MOODS[why]),
+    // How to let it again waits to be read.
+    unheard: (why) => assistant.note(UNHEARD[why], UNHEARD_MOODS[why], why === 'blocked'),
   });
   const submit = () => (voice.listening ? voice.finish(false) : void send(text));
   /** A suggestion is written as the teacher would, and then goes by itself. */
@@ -879,7 +888,7 @@ export function AssistantBar({
     }, GREETS_AFTER);
     return () => clearTimeout(timer);
   }, [greets]);
-  const [mood, word] = moodOf(assistant, open, voice.listening);
+  const [mood, word] = moodOf(assistant, open, voice.listening || voice.asking);
 
   const types = examples.some(({ id }) => id === LAUNCH);
   const hint =
@@ -889,9 +898,10 @@ export function AssistantBar({
     ? 'Corrigir: “Davi tirou 5” ou “o 4 tirou 5”'
     : `Peça: “${hint}”`;
   if (voice.listening) placeholder = 'Ouvindo…';
-  const row = voice.listening ? <ListeningRow voice={voice} /> : rowOf(assistant, grades);
+  let row = rowOf(assistant, grades);
   let step: string = row ? answer.kind : 'nada';
-  if (voice.listening) step = 'ouvindo';
+  if (voice.asking) [row, step] = [<AskingRow key="pedindo" />, 'pedindo'];
+  if (voice.listening) [row, step] = [<ListeningRow key="ouvindo" voice={voice} />, 'ouvindo'];
   if (reading) step = 'lendo';
 
   return (

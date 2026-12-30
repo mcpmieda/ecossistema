@@ -1,10 +1,13 @@
-/** Whoever turns speech into words. */
+/** Whoever turns speech into words. It is `asking` while the browser waits for a yes to the microphone:
+ * nothing said until then is heard, and the yes itself (`let`) only opens it for the next time. */
 export type Dictation = {
   start: (options: { language: string }) => Promise<void>;
   stop: () => Promise<void>;
   onPartial: (handler: (event: { text: string }) => void) => () => void;
   onFinal: (handler: (event: { text: string }) => void) => () => void;
-  onState: (handler: (event: { state: string; reason?: string }) => void) => () => void;
+  onState: (
+    handler: (event: { state: 'asking' | 'listening' | 'idle'; reason?: string }) => void,
+  ) => () => void;
 };
 
 type Heard = { isFinal: boolean; 0: { transcript: string } };
@@ -14,6 +17,8 @@ type Recognition = {
   interimResults: boolean;
   start: () => void;
   stop: () => void;
+  abort: () => void;
+  onstart: (() => void) | null;
   onresult: ((event: { resultIndex: number; results: ArrayLike<Heard> }) => void) | null;
   onerror: ((event: { error: string }) => void) | null;
   onend: (() => void) | null;
@@ -46,6 +51,17 @@ const REFUSED: Record<string, string> = {
   network: 'unavailable',
 };
 
+/** Nobody answers the browser faster than this: when it starts sooner, it had nothing to ask. */
+const ANSWERED_MS = 400;
+/** What this page may do with the microphone; null where the browser does not say. */
+const microphone = async (): Promise<PermissionStatus | null> => {
+  try {
+    return await navigator.permissions.query({ name: 'microphone' as PermissionName });
+  } catch {
+    return null;
+  }
+};
+
 /** The browser's own; none where it has none. Its maker, and not the school, does the listening. */
 export function browserDictation(): Dictation | null {
   const { SpeechRecognition, webkitSpeechRecognition } = window as Voice;
@@ -53,16 +69,36 @@ export function browserDictation(): Dictation | null {
   if (!Listener) return null;
   const partial = handlers<{ text: string }>();
   const final = handlers<{ text: string }>();
-  const state = handlers<{ state: string; reason?: string }>();
+  const state = handlers<{ state: 'asking' | 'listening' | 'idle'; reason?: string }>();
   let listener: Recognition | null = null;
+  let isLet = false;
+  void microphone().then((status) => {
+    if (!status) return;
+    const read = () => {
+      isLet = status.state === 'granted';
+    };
+    read();
+    status.onchange = read;
+  });
   return {
     start: async ({ language }) => {
       let refused: string | undefined;
+      let asks = !isLet;
+      const began = performance.now();
       const own = new Listener();
       own.lang = language;
       own.interimResults = true;
       // On Android each of a long listening's results repeats the ones before.
       own.continuous = !/Android/u.test(navigator.userAgent);
+      own.onstart = () => {
+        if (!asks) return;
+        asks = false;
+        isLet = true;
+        if (performance.now() - began < ANSWERED_MS) return state.tell({ state: 'listening' });
+        // Whoever said yes to the browser is not holding the button any more.
+        refused = 'let';
+        own.abort();
+      };
       own.onresult = ({ resultIndex, results }) => {
         let coming = '';
         for (const result of Array.from(results).slice(resultIndex))
@@ -77,11 +113,16 @@ export function browserDictation(): Dictation | null {
         // It stops by itself at a pause: whoever still holds the button is still speaking.
         if (listener === own && !refused) return own.start();
         listener = null;
-        state.tell({ state: 'idle', reason: refused ?? 'stopped' });
+        const end = (reason: string) => state.tell({ state: 'idle', reason });
+        if (refused !== 'not_granted') return end(refused ?? 'stopped');
+        // Said no for good, the browser does not ask again; closed without an answer, it does.
+        void microphone().then((status) =>
+          end(status?.state === 'denied' ? 'blocked' : 'not_granted'),
+        );
       };
-      own.start();
       listener = own;
-      state.tell({ state: 'listening' });
+      state.tell({ state: asks ? 'asking' : 'listening' });
+      own.start();
     },
     stop: async () => {
       const own = listener;

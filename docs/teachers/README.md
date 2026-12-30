@@ -62,7 +62,7 @@ Desenho aprovado pelo responsável em 29/12/2026: parede azul com branco e verme
 - **3D** (`school-scene.ts`, `robot/`): só enfeita. Sem WebGL, com movimento reduzido ou antes de chegar, a página funciona igual: as turmas viram botões. O robô vive num worker e para quando a aba some.
 - **A escola em 3D** (`assets/escola.bin`, um glb com gzip) fica pronta enquanto ninguém espera e não é refeita a cada abertura; o voo dura 1,3 s. O modelo vem do repositório `videos`: telhados lisos com a textura das telhas assada numa imagem e móveis simplificados, 125 mil triângulos no lugar de 453 mil. Trocar o modelo pede conferir os oito pousos (`LANDINGS`, `school-rooms.ts`) sobre as fotos das salas. `plans.ts` guarda as medidas de todas as vistas das salas, para trocar de vista sem medir de novo (pedido do responsável).
 - **Imagens das salas e da escola:** sem pessoas, placas de carro, marcas ou trabalho de aluno.
-- **Robô:** entende sozinho os pedidos simples, no próprio navegador, e só propõe; quem grava é o professor. O que não entende vai ao Claude, quando há chave (abaixo). O microfone usa o reconhecimento de voz do navegador.
+- **Robô:** entende sozinho os pedidos simples, no próprio navegador, e só propõe; quem grava é o professor. O que não entende vai ao Claude, quando há chave (abaixo). O microfone usa o reconhecimento de voz do navegador; o primeiro toque só pede a permissão, e a gravação começa no seguinte. Quem clica em "Bloquear" precisa liberar no próprio navegador: nenhum site pode perguntar de novo.
 
 ## O robô com o Claude (BN-DEC-159)
 
