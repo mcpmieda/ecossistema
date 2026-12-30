@@ -13,7 +13,7 @@ import { actionSchemaV1 } from './assistant-v1';
 import { enterPortalV1, type PortalPersonV1 } from './portal-v1';
 
 /*
- * What was asked of the robot, kept for a while in the school's own database (BN-DEC-166): with it the
+ * What was asked of the robot, kept for a while in the school's own database (BN-DEC-167): with it the
  * school sees what went to Claude, or was not understood, and teaches the page to do it for nothing.
  */
 const FROM = { voice: 'voz', typed: 'texto', card: 'cartao' } as const;
@@ -89,9 +89,9 @@ export async function readAskedV1(
 ): Promise<AskedLineV1[]> {
   const rows = await tx.query<Record<string, unknown>>(
     `SELECT id::text AS id,to_char(em AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS"Z"') AS at,origem,texto,resposta,entendeu,onde,
-      custo_micros,abriu_ms,falou_ms,escreveu_ms,respondeu_ms FROM gradebook.assistente_pedido
+      custo_micros,abriu_ms,falou_ms,escreveu_ms,respondeu_ms FROM gradebook.assistente_pedido p
     WHERE oid=$1::uuid AND ($2::bigint IS NULL OR id<$2) AND ($3::text IS NULL OR entendeu=$3)
-    ORDER BY id DESC LIMIT ${ASKED_PAGE_V1}`,
+    ORDER BY p.id DESC LIMIT ${ASKED_PAGE_V1}`,
     [oid, before, by && BY[by]],
   );
   return rows.map((row) => ({

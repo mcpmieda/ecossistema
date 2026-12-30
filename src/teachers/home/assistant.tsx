@@ -39,7 +39,7 @@ import type { Known } from './answers';
 import { askedOf, LONGEST, numbersFor, withNames } from './asked';
 import { browserDictation } from './dictation';
 import { aimAt, hear, type Aim, type Hearing } from './hearing';
-import { nameOf, together } from './measures';
+import { capital, nameOf, together } from './measures';
 import type { SetMark } from './panels';
 import type { Mood } from './robot/moods';
 import { Robot } from './robot/robot';
@@ -618,7 +618,7 @@ export function useAssistant({
         from: how.spoken ? 'voice' : (isTouched && 'card') || 'typed',
         text: text.trim().slice(0, LONGEST),
         said: withNames(came.said, grades).slice(0, LONGEST),
-        where: [inSight && nameOf(group), page].filter(Boolean).join(', '),
+        where: capital([inSight && nameOf(group), page].filter(Boolean).join(', ')),
         opened,
         spoken,
         written,

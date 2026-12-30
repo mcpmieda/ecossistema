@@ -1,25 +1,26 @@
-/** Read aloud and typed on a phone without doubt: no 0 and O, no 1, l and I. */
-const LETTERS_V1 = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';
-/** Bytes from here on would make the first letters likelier: they are thrown away. */
-const FAIR_V1 = 256 - (256 % LETTERS_V1.length);
+/** Things everybody knows how to spell: no accent, no animal and no name, so none is taken as a remark
+ * on who gets it. */
+const WORDS_V1 = `
+Abacate Abacaxi Acerola Apito Areia Balde Bandeira Barco Barraca Batata Bicicleta Borracha Bronze
+Cacau Cadeira Caderno Caminho Camisa Campo Caneta Carteira Casaco Castelo Cenoura Chave Chuva
+Cidade Cinema Cinto Colher Cometa Corda Cortina Degrau Desenho Envelope Escada Escova Espelho
+Espuma Esquina Estojo Estrada Farol Flauta Floresta Foguete Fogueira Folha Garfo Garrafa Girassol
+Globo Goiaba Grama Guitarra Janela Jardim Jornal Lagoa Lanterna Livro Madeira Manga Martelo
+Medalha Melancia Mercado Mochila Moeda Moldura Montanha Morango Motor Museu Navio Nuvem Oceano
+Padaria Palco Panela Papel Parafuso Parede Parque Patinete Pedra Perfume Piano Pincel Pipoca
+Piscina Placar Planeta Ponte Porta Praia Prata Prato Quadra Quadro Quintal Raquete Revista
+Sabonete Sapato Semente Tambor Tapete Teatro Teclado Telhado Tesoura Tijolo Tinta Toalha Tomate
+Torre Trilha Tronco Varanda Vassoura Vento Viagem Vidro Violino Volante
+`
+  .trim()
+  .split(/\s+/u);
 
 /**
- * A provisional password, "aB3d-Ef6h-jK9m": twelve letters by chance (70 bits), with the three kinds
- * of character Entra asks for. Entra makes the person change it on the first sign-in.
+ * A provisional password that is easy to say and to type on a phone: a word and four digits, as
+ * "Janela4827". There are over a million, Entra locks the account after ten wrong tries, and it opens
+ * only the first sign-in, where the person makes their own.
  */
 export function provisionalPasswordV1(): string {
-  for (;;) {
-    const letters = [...crypto.getRandomValues(new Uint8Array(32))]
-      .filter((byte) => byte < FAIR_V1)
-      .slice(0, 12)
-      .map((byte) => LETTERS_V1[byte % LETTERS_V1.length])
-      .join('');
-    if (
-      letters.length === 12 &&
-      /[a-z]/u.test(letters) &&
-      /[A-Z]/u.test(letters) &&
-      /\d/u.test(letters)
-    )
-      return letters.replace(/(.{4})(.{4})(.{4})/u, '$1-$2-$3');
-  }
+  const [word, digits] = crypto.getRandomValues(new Uint32Array(2));
+  return WORDS_V1[word! % WORDS_V1.length]! + String(digits! % 10_000).padStart(4, '0');
 }

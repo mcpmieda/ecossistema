@@ -1,5 +1,5 @@
 -- What was asked of the robot of the teachers' portal, what it answered and who understood it: the page by
--- itself, for nothing, or Claude, and at what cost (BN-DEC-166). The school trains the robot with it, reads it
+-- itself, for nothing, or Claude, and at what cost (BN-DEC-167). The school trains the robot with it, reads it
 -- in the Painel dos Professores and keeps it for 90 days (asked-v1.ts), or not at all (`assistente_registro`).
 -- Additive. Apply BEFORE the deploy, after 0042.
 BEGIN;

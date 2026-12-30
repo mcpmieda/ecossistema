@@ -417,7 +417,7 @@ describe('the robot’s field', () => {
       said: 'Você quis dizer? 9A',
       by: 'page',
       did: null,
-      where: 'hoje',
+      where: 'Hoje',
       cost: 0,
     });
     for (const ms of [spoken!.opened, spoken!.spoken, spoken!.written, spoken!.answered])

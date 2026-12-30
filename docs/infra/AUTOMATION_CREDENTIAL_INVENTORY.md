@@ -21,7 +21,7 @@ This file records names, consumers and authority boundaries only. It must never 
 | `ENTRA_MAINTENANCE_CLIENT_ID` | `.github/workflows/entra-maintenance.yml` | OIDC Maintenance identity. |
 | `WEB_APPLICATION_OBJECT_ID` | Entra Operations and Maintenance | Exact Web Application object target. |
 | `GRAPH_APPLICATION_OBJECT_ID` | Entra Operations and Maintenance | Exact Graph Backend Application object target. |
-| `CONTAS_APPLICATION_OBJECT_ID` | Entra Operations and Maintenance | Exact Contas Application object target. **Not created yet**: absent until the app exists (`CONTAS.md`). |
+| `CONTAS_APPLICATION_OBJECT_ID` | Entra Operations and Maintenance | Exact Contas Application object target, since 30/12/2026 (`CONTAS.md`). |
 | `ENTRA_SHAREPOINT_AUDIT_ENABLED` | Entra Operations | Enables selected-site read + negative isolation proof. |
 
 ## Items retired or approved for removal
@@ -82,7 +82,7 @@ The matching public certificates are stored on the Entra Application objects. Ru
 
 - Authentication: GitHub OIDC in environment `maintenance`; no client secret.
 - Microsoft Graph application permission: only `Application.ReadWrite.OwnedBy`.
-- Ownership scope: only the official Web and Graph Backend Application objects, and Contas once it exists.
+- Ownership scope: only the official Web, Graph Backend and Contas Application objects.
 - Web A rotation: Maintenance `35452436869`, deploy `35452473324`, finalize `35452614518`.
 - Graph B rotation: Maintenance `35452726038`, deploy `35452761978`, finalize `35452975216`.
 - Recovery proof: orphan repair `35452309279`.

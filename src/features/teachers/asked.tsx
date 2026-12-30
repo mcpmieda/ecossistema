@@ -50,7 +50,7 @@ function Asked({ line }: Readonly<{ line: AskedLineV1 }>) {
           {line.cost ? ` ${price(line.cost)}` : null}
         </DeskValueV1>
         <small>
-          {FROM[line.from]} em {line.where}
+          {FROM[line.from]} · {line.where}
         </small>
         <time dateTime={line.at}>{when(line.at)}</time>
       </header>

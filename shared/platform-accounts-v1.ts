@@ -37,6 +37,8 @@ export type AccountViewV1 = {
 
 /** A job title with an active rule of the flow "Grupos por Cargo", and the group it leads to. */
 export type AccountJobTitleV1 = { title: string; groupId: string; role: GroupRoleV1 | null };
+/** A group of the Centro, which a new account may enter as it is made. */
+export type AccountGroupV1 = { id: string; name: string; role: GroupRoleV1 | null };
 
 export type DeletedAccountV1 = {
   id: string;
@@ -103,6 +105,8 @@ export type AccountsRequestV1 =
       jobTitle: string;
       department: string;
       licence: AccountLicenceV1 | null;
+      /** Besides the ones its job title leads to. */
+      groups: string[];
     }
   | {
       contractVersion: 1;
@@ -142,6 +146,7 @@ export type AccountsResponseV1 =
       connected: boolean;
       accounts: AccountViewV1[];
       jobTitles: AccountJobTitleV1[];
+      groups: AccountGroupV1[];
     }
   | { contractVersion: 1; state: 'ok'; operation: 'deleted'; accounts: DeletedAccountV1[] }
   | { contractVersion: 1; state: 'ok'; operation: 'history'; changes: AccountChangeV1[] }
@@ -162,6 +167,8 @@ export type AccountsResponseV1 =
       password: string;
       /** Asked for, and Microsoft did not give it: none left, usually. */
       licenceRefused: boolean;
+      /** Names of the groups it could not be put in. */
+      notJoined: string[];
     }
   | {
       contractVersion: 1;
@@ -170,6 +177,7 @@ export type AccountsResponseV1 =
       account: AccountViewV1;
       /** Names of the groups it could not be taken out of. */
       notLeft: string[];
+      notJoined: string[];
       licenceRefused: boolean;
     }
   | { contractVersion: 1; state: 'ok'; operation: 'set-enabled' | 'end-sessions' | 'delete' }

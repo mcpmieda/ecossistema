@@ -2,6 +2,7 @@ import {
   ACCOUNTS_READ_OPERATIONS_V1,
   REDONE_METHODS_V1,
   type AccountChangeV1,
+  type AccountGroupV1,
   type AccountJobTitleV1,
   type AccountMethodV1,
   type AccountsRequestV1,
@@ -28,6 +29,11 @@ const GROUP_NAMES = new Map([
   ['10000000-0000-4000-8000-000000000003', 'ALUNOS'],
   ['10000000-0000-4000-8000-000000000004', 'EQUIPE DE APOIO'],
 ]);
+const groups: AccountGroupV1[] = [...GROUP_NAMES].map(([id, name]) => ({
+  id,
+  name,
+  role: jobTitles.find(({ groupId }) => groupId === id)?.role ?? null,
+}));
 const groupsOf = (jobTitle: string | null) =>
   jobTitles
     .filter(({ title }) => cargoKeyV1(title) === cargoKeyV1(jobTitle ?? ''))
@@ -109,8 +115,8 @@ const record = (change: Pick<AccountChangeV1, 'action' | 'account'> & Partial<Ac
     ...change,
   });
 /** Not a password of anything: the preview has no Microsoft behind it. */
-const samplePassword = () =>
-  Array.from({ length: 3 }, () => crypto.randomUUID().slice(0, 4)).join('-');
+let samples = 4826;
+const samplePassword = () => `Exemplo${++samples}`;
 
 function changeV1(
   input: Extract<AccountsRequestV1, { accountId: string }>,
@@ -149,6 +155,7 @@ function changeV1(
           titleGroups: groupsOf(jobTitle),
         }),
         notLeft: [],
+        notJoined: [],
         licenceRefused: false,
       });
     }
@@ -204,8 +211,6 @@ function createV1(input: Extract<AccountsRequestV1, { operation: 'create' }>): P
     email: input.email,
     department: input.department || null,
     licensed: input.licence !== null,
-    // The flow puts the person in the group minutes later.
-    titleGroups: [],
   });
   accounts = [...accounts, account];
   record({ action: 'create', account: account.email, detail: account.jobTitle });
@@ -214,6 +219,7 @@ function createV1(input: Extract<AccountsRequestV1, { operation: 'create' }>): P
     account,
     password: samplePassword(),
     licenceRefused: false,
+    notJoined: [],
   });
 }
 
@@ -235,6 +241,8 @@ function heldV1(
   });
   if (input.operation === 'create' && leadsToAdmin(input.jobTitle))
     return held('create', input, input.jobTitle);
+  if (input.operation === 'create' && input.groups.includes(SECRETARIA))
+    return held('create', input, `${input.jobTitle} e no grupo da Secretaria`);
   if (!account) return null;
   if (input.operation === 'edit' && input.jobTitle !== undefined && leadsToAdmin(input.jobTitle))
     return held('edit', account, `${account.jobTitle ?? 'sem cargo'} → ${input.jobTitle}`);
@@ -264,7 +272,7 @@ export function previewAccountsV1(body: string, approved = false): PreviewReplyV
   if (stopped) return stopped;
   switch (input.operation) {
     case 'list':
-      return ok({ operation: 'list', connected: connected(), accounts, jobTitles });
+      return ok({ operation: 'list', connected: connected(), accounts, jobTitles, groups });
     case 'deleted':
       return ok({ operation: 'deleted', accounts: deleted });
     case 'history':

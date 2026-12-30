@@ -439,6 +439,14 @@ describe('what is asked of the robot', () => {
     );
     expect(kept.rows[0]!.acao).toEqual(did);
   });
+  it('is read in its order, a page after the other, also from the tenth on', async () => {
+    const all = Array.from({ length: 12 }, (_, at) => `pedido ${at + 1}`);
+    for (const text of all) await keep({ text });
+    const lines = await read();
+    expect(lines.map(({ text }) => text)).toEqual([...all].reverse());
+    const older = await read({ before: lines[4]!.id });
+    expect(older.map(({ text }) => text)).toEqual(all.slice(0, 7).reverse());
+  });
   it('is counted by each person in the month, with what Claude was paid', async () => {
     await keep();
     await keep({ by: 'nobody' });

@@ -298,7 +298,7 @@ it('shows what a teacher asked of the robot, who understood it and for how much'
   expect(screen.getByText('75% grátis')).toBeTruthy();
   await user.click(screen.getByRole('button', { name: /Helena Duarte.*4 pedidos · 75% grátis/u }));
   const asked = (await screen.findByText('quem melhorou mais')).closest('li')!;
-  expect(asked.textContent).toMatch(/^IA US\$\s0,0026Falou em 6A, sala.*Ninguém ainda\./u);
+  expect(asked.textContent).toMatch(/^IA US\$\s0,0026Falou · 6A, sala.*Ninguém ainda\./u);
   expect(asked.textContent).toContain(
     'abriu 0,1 s · falou 2,1 s · escreveu 0,3 s · respondeu 2,5 s',
   );
