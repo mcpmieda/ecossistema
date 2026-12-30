@@ -1,3 +1,4 @@
+import type { z } from 'zod';
 import { SPOKEN_PATH_V1 } from '../../../shared/teachers/assistant-v1';
 import {
   TEACHER_PHOTO_PATH_V1,
@@ -94,6 +95,16 @@ async function readOfV1(
     ? readAbsencesV1(database, person)
     : readTeachersPortalV1(database, person);
 }
+/** What was sent, in the form it has to have. */
+async function sentV1<Form extends z.ZodType>(
+  request: Request,
+  form: Form,
+  most = 65_536,
+): Promise<z.output<Form>> {
+  const sent = form.safeParse(await readBoundedJson(request, most));
+  if (!sent.success) throw new HttpError(400, 'Invalid request');
+  return sent.data;
+}
 function failureOfV1(cause: unknown): Response {
   if (cause instanceof TeachersPortalClosedV1) return answer({ state: 'closed' }, cause.status);
   if (cause instanceof RefusedV1)
@@ -118,26 +129,21 @@ export async function handleTeachersPortalRequestV1(
     );
     if (url.pathname === TEACHER_PHOTO_PATH_V1) return await photoAnswerV1(env, database, person);
     if (url.pathname === SPOKEN_PATH_V1) {
-      const spoken = spokenSchemaV1.safeParse(await readBoundedJson(request, SPOKEN_MOST_V1));
-      if (!spoken.success) throw new HttpError(400, 'Invalid request');
-      return answer(await writeDownV1(database, env.AI as EarV1 | undefined, person, spoken.data));
+      const spoken = await sentV1(request, spokenSchemaV1, SPOKEN_MOST_V1);
+      return answer(await writeDownV1(database, env.AI as EarV1 | undefined, person, spoken));
     }
     if (request.method === 'GET') return answer(await readOfV1(database, person, url.searchParams));
-    const body = await readBoundedJson(request, 65_536);
     // A request of the robot: it changes nothing.
     if (url.searchParams.has('pedido')) {
-      const asked = assistantRequestSchemaV1.safeParse(body);
-      if (!asked.success) throw new HttpError(400, 'Invalid request');
-      return answer(await askAssistantV1(database, env.ANTHROPIC_API_KEY, person, asked.data));
+      const asked = await sentV1(request, assistantRequestSchemaV1);
+      return answer(await askAssistantV1(database, env.ANTHROPIC_API_KEY, person, asked));
     }
     // What came of a request of the robot, for the school to train it with.
     if (url.searchParams.has('registro')) {
-      const asked = askedSchemaV1.safeParse(body);
-      if (!asked.success) throw new HttpError(400, 'Invalid request');
-      await keepAskedV1(database, person, asked.data);
+      await keepAskedV1(database, person, await sentV1(request, askedSchemaV1));
       return answer({ state: 'kept' });
     }
-    const change = teachersPortalChangeSchemaV1.safeParse(body);
+    const change = teachersPortalChangeSchemaV1.safeParse(await readBoundedJson(request, 65_536));
     if (!change.success)
       return answer({ state: 'refused', reason: 'invalid' } satisfies TeachersPortalAnswerV1, 400);
     const result = await changeTeachersPortalV1(database, person, change.data);

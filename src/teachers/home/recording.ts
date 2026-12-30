@@ -46,7 +46,7 @@ function listenFor(stream: MediaStream, tell: () => void): () => void {
 const inBase64 = (sound: Blob) =>
   new Promise<string>((done, fail) => {
     const reader = new FileReader();
-    reader.onload = () => done(String(reader.result).split(',')[1]!);
+    reader.onload = () => done((reader.result as string).split(',')[1]!);
     reader.onerror = () => fail(reader.error as Error);
     reader.readAsDataURL(sound);
   });
