@@ -15,7 +15,7 @@ import {
   type Student,
 } from '../school';
 import { subjectName } from '../subjects';
-import { ALL, classTold, type Known } from './answers';
+import { ALL, classTold, roomsOf, type Known } from './answers';
 import { nameOf } from './measures';
 import { nameIn, standingOf } from './standing';
 import { classIn } from './understand';
@@ -58,9 +58,10 @@ const PAGES: Readonly<Record<string, string>> = {
 function nowLines(known: Known, page: string, part: Part | undefined): string[] {
   const { grades, group, termOf, inSight, now, booked } = known;
   const { date, weekday } = SCHOOL.today;
-  const many = SCHOOL.classes.map((one) => grades[one.id]!.length);
+  const manyIn = (one: SchoolClass) => grades[one.id]!.length;
+  const everyone = roomsOf(SCHOOL.classes).reduce((sum, one) => sum + manyIn(one), 0);
   const subjects = [...new Set(SCHOOL.classes.map(({ subject }) => subjectName(subject)))];
-  const classes = SCHOOL.classes.map((one, at) => `${nameOf(one)} (${many[at]})`);
+  const classes = SCHOOL.classes.map((one) => `${nameOf(one)} (${manyIn(one)})`);
   const held = booked
     .slice(0, 10)
     .map(
@@ -75,7 +76,7 @@ function nowLines(known: Known, page: string, part: Part | undefined): string[] 
   return [
     // In digits: "março" is also the name of a student.
     `Agora: ${DAY_NAMES[weekday]}, ${shortDay(isoOf(date))}/${date.getFullYear()}, ${clock(now)}.`,
-    `Turmas do professor, de ${subjects.join(' e ')} (turma e quantos alunos; ${many.reduce((sum, one) => sum + one, 0)} ao todo): ${classes.join(', ')}.`,
+    `Turmas do professor, de ${subjects.join(' e ')} (turma e quantos alunos; ${everyone} ao todo): ${classes.join(', ')}.`,
     `Reservas do professor: ${held.join('; ') || 'nenhuma'}. Recursos para reservar (id, nome): ${lent.join('; ') || 'nenhum'}.`,
     inSight
       ? `Na tela: ${PAGES[page]} do ${nameOf(group)}, no ${term.name}. Avaliações dele (nome e valor): ${parts.join(', ') || 'nenhuma'}. O professor está em ${part?.name ?? 'nenhuma'}.`
