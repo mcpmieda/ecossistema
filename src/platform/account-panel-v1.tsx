@@ -168,7 +168,7 @@ export function AccountPanelV1({
             {account.enabled ? (
               <Button variant="secondary" className="w-full justify-start" onPress={onQr}>
                 <QrCode className="size-4" aria-hidden="true" />
-                QR para entrar
+                QR para o celular
               </Button>
             ) : null}
             {connected && account.locked === null ? (

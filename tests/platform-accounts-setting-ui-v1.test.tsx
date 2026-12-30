@@ -127,7 +127,7 @@ it('#1744 Contas: a new account asks for the password at Microsoft, in a small w
   const given = await screen.findByRole('dialog', { name: 'Senha provisória' });
   const value = within(given).getByRole('status').textContent!;
   expect(value).toMatch(/^\w{4}-\w{4}-\w{4}$/u);
-  expect(within(given).getByRole('img', { name: /^QR para entrar com bruno/u })).toBeTruthy();
+  expect(within(given).getByRole('img', { name: /^QR: Entrar, bruno/u })).toBeTruthy();
   expect(password.open).toHaveBeenCalledTimes(1);
   expect(password.close).toHaveBeenCalled();
   // The page stayed where it was.
@@ -185,7 +185,7 @@ it('#1744 Pedidos: the second person approves with a password of its own, and se
   expect(await screen.findByText('Nenhum pedido.')).toBeTruthy();
 });
 
-it('#1744 Contas: finds who only has the SMS, and shows the QR to sign in', async () => {
+it('#1744 Contas: finds who only has the SMS, and shows the QRs to sign in and to register', async () => {
   const user = userEvent.setup();
   render(<AccountsSettingV1 />);
   await user.click(await screen.findByRole('radio', { name: 'Só SMS · 5' }));
@@ -199,13 +199,15 @@ it('#1744 Contas: finds who only has the SMS, and shows the QR to sign in', asyn
   ]);
   expect(screen.getByText(/desliga o SMS a partir de 1º\/02\/2027/u)).toBeTruthy();
   const panel = await openAccount(user, /Bruno Fictício/u);
-  await user.click(within(panel).getByRole('button', { name: 'QR para entrar' }));
-  const qr = await screen.findByRole('img', {
-    name: 'QR para entrar com bruno.ficticio@escola.example',
-  });
+  await user.click(within(panel).getByRole('button', { name: 'QR para o celular' }));
   // Read as a phone does: Microsoft's own address, the e-mail and nothing else.
-  expect(readQr(qr)).toBe(
-    'https://www.office.com/login?login_hint=bruno.ficticio%40escola.example',
+  const hint = '?login_hint=bruno.ficticio%40escola.example';
+  expect(readQr(await screen.findByRole('img', { name: /^QR: Entrar, bruno/u }))).toBe(
+    `https://www.office.com/login${hint}`,
+  );
+  await user.click(screen.getByRole('radio', { name: 'Cadastrar o MFA' }));
+  expect(readQr(await screen.findByRole('img', { name: /^QR: Cadastrar o MFA, bruno/u }))).toBe(
+    `https://mysignins.microsoft.com/security-info${hint}`,
   );
 });
 
