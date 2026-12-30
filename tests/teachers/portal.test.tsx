@@ -174,6 +174,7 @@ beforeEach(() => {
   address('');
   localStorage.clear();
   sent.length = 0;
+  claude = { state: 'off' };
   onLeave.mockClear();
   openYear.mockClear();
 });

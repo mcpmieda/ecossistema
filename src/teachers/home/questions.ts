@@ -138,8 +138,16 @@ const OF_CLASSES: readonly (readonly [words: RegExp, asked: OfClasses])[] = [
     { of: 'share', first: 'least', isAll: true },
   ],
   [
-    // "Como está o 8A", without the class.
-    /\bcomo (?:esta|ta|vai|anda|foi)(?: (?:a |essa |esta )?turma\b|(?: [oa])?[\s.?!]*$)|\b(?:media|resumo|aproveitamento) da turma\b/u,
+    /\bcomo (?:esta|ta|vai|anda|foi) (?:a |essa |esta )?turma\b|\b(?:media|resumo|aproveitamento) da turma\b/u,
+    { of: 'share', first: 'least', isAll: false },
+  ],
+  // "Como está o 8A", without the class, and "qual a média do 8A".
+  [
+    /\bcomo (?:esta|ta|vai|anda|foi)(?: [oa])?[\s.?!]*$/u,
+    { of: 'share', first: 'least', isAll: false },
+  ],
+  [
+    /^ *(?:(?:qual|quanto|me|diz|diga|mostra|ver|foi|e|a|o) )*(?:media|resumo|aproveitamento) d[oa]\b/u,
     { of: 'share', first: 'least', isAll: false },
   ],
 ];
@@ -200,9 +208,10 @@ function placesIn(text: Pieces, named: string): string[] {
   if (named) return [named];
   if (text.take(EVERYWHERE)) return [ALL];
   const said = text.take(SCHOOL_YEAR);
-  const year = said && (said[1] ?? String(SCHOOL_YEARS.indexOf(said[2]!) + 6));
-  return [...new Set(SCHOOL.classes.map(({ label }) => label))].filter(
-    (label) => label[0] === year,
+  if (!said) return [];
+  const year = said[1] ?? String(SCHOOL_YEARS.indexOf(said[2]!) + 6);
+  return [...new Set(SCHOOL.classes.map(({ label }) => label))].filter((label) =>
+    label.startsWith(year),
   );
 }
 
@@ -299,7 +308,10 @@ function againIn(said: string, { named, shown, last }: At): AssistantActionV1 | 
 function studentsIn(said: string, { named, shown }: At): AssistantActionV1 | null {
   const text = pieces(said);
   // Of the classes, or beside what the class has: Claude reads it.
-  if (text.has(/\b(?:qual|quais|que) turmas?\b|\bmedia d[ae] (?:turma|sala|classe)\b/u))
+  if (
+    text.has(/\b(?:qual|quais|que) turmas?\b|\bmedia d[ae] (?:turma|sala|classe)\b/u) ||
+    text.has(/\bqua(?:l|is) dos (?:sexto|setimo|oitavo|nono)s\b/u)
+  )
     return null;
   const [classes, when] = [placesIn(text, named), whenIn(text, shown)];
   const isOfMonth = text.take(THIS_MONTH) !== null;

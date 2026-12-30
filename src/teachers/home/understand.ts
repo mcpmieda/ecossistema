@@ -78,11 +78,16 @@ function without(text: string, words: string): string | null {
 
 const YEARS: Record<string, string> = { sexto: '6', setimo: '7', oitavo: '8', nono: '9' };
 /** "6a", "turma 6º A", "6º ano b", "sexto A". Apart from the number an "a" or an "e" is a class only with
- * its capital, or at the end after the year in words: "do 6 a 9" is about students. */
+ * its capital, or with nothing after it: "do 6 a 9" is about students. */
 const CLASS_SAID = [
   /\b(?:turma\s)?([6-9])[ºo°]?([a-h])\b/iu,
   /\b(?:[Tt]urma\s)?([6-9])[ºo°]?\s(?:ano,?\s)?([A-H]|[bcdfgh])\b/u,
-  /\b(?:[Tt]urma\s)?([Ss]exto|[Ss][ée]timo|[Oo]itavo|[Nn]ono|[6-9](?:º|[o°]? ano)),?\s(?:ano,?\s)?([A-H]|[bcdfgh]|(?:[ae]|d[eê])(?=[\s.,?!]*$))(?![\p{L}\d])/u,
+  /\b(?:[Tt]urma\s)?([Ss]exto|[Ss][ée]timo|[Oo]itavo|[Nn]ono),?\s(?:ano,?\s)?([A-H]|[bcdfgh])\b/u,
+  /\b(sexto|s[ée]timo|oitavo|nono),?\s(?:ano,?\s)?([ae]|d[eê])(?=[\s.,?!]*$)/iu,
+  /\b([6-9])(?:º|[o°]? ano),?\s(?:ano,?\s)?([ae]|d[eê])(?=[\s.,?!]*$)/iu,
+  // "Mostra o 7 a", and "do sexto ano a no terceiro trimestre".
+  /\b([6-9])\s(a)(?=[\s.,?!]*$)/iu,
+  /\b(sexto|s[ée]timo|oitavo|nono|[6-9]º?)\sano,?\s(a)(?=\s(?:n[ao]|d[ao]|em|est[aá]|t[aá]|com)\b)/iu,
 ];
 /** The class a request is about, and the request without it: the one it names, of the subject it names,
  * or the open one. None when it names one that is not of this teacher. */
@@ -265,12 +270,13 @@ const BUT = new Set(['menos', 'exceto', 'fora', 'tirando']);
 const FILLERS = new Set(
   `a as o os e em de da do das dos na no nas nos para pra que nota notas numero n º °
   aluno aluna alunos alunas lanca lancar lance coloca colocar coloque poe por ponha favor
-  anota anotar anote marca marcar marque registra registrar registre agora tambem ai ja
+  anota anotar anote marca marcar marque registra registrar registre agora tambem ai ja mas
   , ; . : ! - " “ ”`.split(/\s+/u),
 );
 
 type Who = { numbers: number[]; rest?: string; isNamed: boolean; next: number };
 type Grade = { value: Mark; next: number };
+type Step = { who?: Who; grade?: Grade; out?: number[]; next: number };
 /** The words of a request one by one, a number never in pieces, and what may be read from each. */
 function wordsOf(text: string) {
   const words = [...text.matchAll(/#\d+(?:\|#\d+)*|\d+(?:\.\d+)?|[a-z]+|\S/gu)];
@@ -288,8 +294,10 @@ function wordsOf(text: string) {
   /** "8", "7.5", "sete e meio", "7 vírgula 5", "faltou" or "não fez". */
   const gradeAt = (index: number): Grade | null => {
     if (MISSED.has(at(index))) return { value: 'NF', next: index + 1 };
-    if (at(index) === 'nao' && /^(fez|fizeram)$/u.test(at(index + 1)))
-      return { value: 'NF', next: index + 2 };
+    // "Não o fez" is how the microphone writes it.
+    const did = index + 1 + Number(at(index + 1) === 'o');
+    if (at(index) === 'nao' && /^(fez|fizeram)$/u.test(at(did)))
+      return { value: 'NF', next: did + 1 };
     let value = numberOf(at(index));
     if (value === undefined) return null;
     let next = index + 1;
@@ -338,6 +346,24 @@ function wordsOf(text: string) {
     const given = grade && isTo(grade.next) ? whoAt(grade.next + 1) : null;
     return grade && given && { who: given, grade, next: given.next };
   };
+  /** "Menos o 4 e o 7": whoever the grade of the rest is not of. In "menos o 4, que não fez" it is a grade of
+   * theirs, and of several with one nobody here says whose it is. */
+  const butAt = (index: number): Step | null => {
+    if (!BUT.has(at(index))) return null;
+    const out: number[] = [];
+    let next = index + 1;
+    for (let who = whoAt(next); who?.numbers.length === 1 && !pairAt(next); who = whoAt(next)) {
+      out.push(who.numbers[0]!);
+      next = who.next + Number(/^[e,]$/u.test(at(who.next)));
+    }
+    return out.length && pairAt(next) ? null : { out, next };
+  };
+  /** What is there: a grade and whose it is, who is left out, or a word that changes nothing. */
+  const stepAt = (index: number): Step | null => {
+    const step = pairAt(index) ?? butAt(index);
+    if (step) return step;
+    return FILLERS.has(at(index)) ? { next: index + 1 } : null;
+  };
   /** From one comma to the other around a word. */
   const clauseAt = (index: number): readonly [from: number, to: number] => {
     let [from, to] = [index, index];
@@ -346,7 +372,7 @@ function wordsOf(text: string) {
     return [words[from]!.index, words[to]!.index + at(to).length];
   };
   const isGrades = /[#\d]/u.test(text) || words.some((_, index) => pairAt(index) !== null);
-  return { at, whoAt, pairAt, clauseAt, isGrades, count: words.length };
+  return { stepAt, clauseAt, isGrades, count: words.length };
 }
 
 /** The most of a request that is said back. */
@@ -387,43 +413,35 @@ function gradesIn(
   students: readonly Student[],
   part: Part | undefined,
 ): (Given & Pick<Reading, 'unread'>) | null {
-  const { at, whoAt, pairAt, clauseAt, isGrades, count } = wordsOf(text);
+  const { stepAt, clauseAt, isGrades, count } = wordsOf(text);
   if (!isGrades) return null;
   const given: Given = { marks: [], doubts: [] };
   const rests: { rest: string; value: Mark }[] = [];
   const out: number[] = [];
-  let index = 0;
-  while (index < count) {
-    const pair = pairAt(index);
-    // "Menos o 4", and "menos o 4, que não fez", which is a grade of theirs.
-    if (rests.length && (BUT.has(at(index)) || (out.length && at(index) === 'e'))) {
-      index += 1;
-      const who = pairAt(index) ? null : whoAt(index);
-      if (who?.numbers.length === 1) {
-        out.push(who.numbers[0]!);
-        index = who.next;
-      }
-      continue;
-    }
-    if (!pair && !FILLERS.has(at(index)))
-      return {
-        marks: [],
-        doubts: [],
-        unread: asSaid(request.slice(...clauseAt(index)), students),
-      };
-    index = pair?.next ?? index + 1;
-    if (!pair) continue;
-    const { numbers, rest } = pair.who;
-    const { value } = pair.grade;
+  const take = ({ numbers, rest }: Who, { value }: Grade) => {
     if (rest) rests.push({ rest, value });
     else if (numbers.length > 1) given.doubts.push({ numbers, value });
     else given.marks.push({ number: numbers[0]!, value });
+  };
+  for (let index = 0; index < count;) {
+    const step = stepAt(index);
+    if (!step) {
+      const unread = asSaid(request.slice(...clauseAt(index)), students);
+      return { marks: [], doubts: [], unread };
+    }
+    index = step.next;
+    out.push(...(step.out ?? []));
+    if (step.who && step.grade) take(step.who, step.grade);
   }
-  if (given.marks.length + given.doubts.length + rests.length === 0)
-    return { ...given, unread: request.trim().slice(0, LONGEST) };
+  const isNone = given.marks.length + given.doubts.length + rests.length === 0;
+  if (isNone || (out.length && !rests.length))
+    return { marks: [], doubts: [], unread: request.trim().slice(0, LONGEST) };
   for (const { rest, value } of rests)
-    for (const { number } of restOf(given, rest, students, part))
-      if (!out.includes(number)) given.marks.push({ number, value });
+    given.marks.push(
+      ...restOf(given, rest, students, part)
+        .filter(({ number }) => !out.includes(number))
+        .map(({ number }) => ({ number, value })),
+    );
   return { ...given, unread: null };
 }
 
