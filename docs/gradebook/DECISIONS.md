@@ -3735,3 +3735,16 @@ pontuação do filtro, até 7. Fontes: [treino](https://privacy.claude.com/en/ar
 [prazos](https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-organization-s-data) e
 [termos comerciais](https://www.anthropic.com/legal/commercial-terms). Elas não falam de dados de menores: o acordo com a
 Secretaria de Educação vem antes de abrir o portal aos professores.
+
+## BN-DEC-160 - A tabela de notas do professor em blocos, como na planilha
+
+Pedido do responsável em 30/12/2026, com o portal aberto no celular: "Primeiro vem as 2 avaliações, aí vem a paralela e depois o
+campo de 10 atividades" e "à medida que eu vou arrastando, o nome vai indo embora e fica só a bolinha com a cor do aluno [...] pra
+não ficar aquelas notas lá muito achatadas".
+
+- **Ordem:** avaliações, paralela e atividades, cada bloco com o seu título e separado do outro, no celular e no computador. A
+  ficha do aluno segue a mesma ordem. A coluna da paralela está sempre lá: se ela aparecesse só quando alguém precisa, as
+  atividades mudariam de lugar.
+- **O nome recolhe:** ao arrastar, ficam o número e a foto, com um anel na cor da situação do aluno, e o Total na direita. Os
+  nomes das colunas continuam no topo ao descer a página.
+- **Uma lista só:** a turma deixou de ser dividida em duas metades no computador, que apertavam as linhas. Agora a página rola.

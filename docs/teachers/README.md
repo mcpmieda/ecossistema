@@ -2,7 +2,7 @@
 
 Antes de alterar algo aqui, leia o [`AGENTS.md`](../../AGENTS.md): regras de código, testes no final e sugestões. Nas telas, também o [`INTERFACES.md`](../INTERFACES.md); no cálculo e nas notas, o [`README` do Banco](../gradebook/README.md).
 
-De 2027 em diante a nota é lançada pelo professor, num site só dele, direto nas tabelas que o Centro e o Portal do Aluno já leem (BN-DEC-150 a 159). 2026 e os anos anteriores continuam com as planilhas, e o professor os vê só para consulta.
+De 2027 em diante a nota é lançada pelo professor, num site só dele, direto nas tabelas que o Centro e o Portal do Aluno já leem (BN-DEC-150 a 160). 2026 e os anos anteriores continuam com as planilhas, e o professor os vê só para consulta.
 
 | O quê | Onde | Quem entra |
 |---|---|---|

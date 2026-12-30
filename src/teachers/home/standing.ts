@@ -174,6 +174,17 @@ export function partToType(students: readonly Student[], { parts }: ClassTerm): 
   const open = parts.filter((part) => part.max !== null && withoutMark(students, part));
   return open.find(({ id }) => hasStarted(students, id)) ?? open[0] ?? parts[0];
 }
+/** What a class is graded in, block by block, as in the teacher's own workbook: the two assessments, the
+ * parallel test, which takes their place, and then the activities. */
+export const blocksOf = ({ parts, parallel }: ClassTerm) => {
+  const isActivity = ({ kind }: Part) => kind === 'atividade';
+  return [
+    { name: 'Avaliações', parts: parts.filter((part) => !isActivity(part)) },
+    { name: 'Paralela', parts: parallel ? [parallel] : [] },
+    { name: 'Atividades', parts: parts.filter(isActivity) },
+  ].filter((block) => block.parts.length > 0);
+};
+export const inBlocks = (term: ClassTerm): Part[] => blocksOf(term).flatMap(({ parts }) => parts);
 /** The parallel test is of whoever did not get enough in the two assessments. It only comes in sight
  * when somebody needs it or already has a grade in it: the workbooks say "Não fez" of everybody else. */
 export function parallelOf(students: readonly Student[], term: ClassTerm): Part | undefined {

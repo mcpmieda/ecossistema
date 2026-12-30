@@ -177,7 +177,7 @@ export function Recoveries({
         </Button>
       </header>
       {students?.length ? (
-        <table className="ts-half">
+        <table className="ts-grades">
           <thead>
             <tr>
               <th scope="col">Nº</th>
