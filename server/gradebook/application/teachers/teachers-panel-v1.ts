@@ -6,6 +6,7 @@ import type {
 import { assessmentLabelV1 } from '../../../../shared/gradebook-contracts/settings/assessment-names-v1';
 import { quantitativeMilliV1 } from '../../../../shared/gradebook-contracts/settings/year-points-v1';
 import { isReportYearV1 } from '../../../../shared/student-identity/report-year-v1';
+import type { AssistantModelV1 } from '../../../../shared/teachers/assistant-v1';
 import type { TeacherAccountV1 } from '../../../platform/groups/teachers-group-v1';
 import {
   lockResetWriterV1,
@@ -107,7 +108,7 @@ async function readPanelV1(tx: TxV1, year: number): Promise<TeachersPanelV1> {
   const { offers, smecel } = await teachingV1(tx, year);
   const [settings] = await all(
     tx,
-    `SELECT portal_aberto::int AS open,anos_anteriores::int AS past,${ASSISTANT_COLUMNS_V1},pedidos_por_dia,gasto_por_mes
+    `SELECT portal_aberto::int AS open,anos_anteriores::int AS past,${ASSISTANT_COLUMNS_V1},assistente_modelo,pedidos_por_dia,gasto_por_mes
     FROM gradebook.painel_professores`,
   );
   const years = await all(
@@ -198,6 +199,7 @@ async function readPanelV1(tx: TxV1, year: number): Promise<TeachersPanelV1> {
     notices: await noticesV1(tx),
     assistant: {
       ...assistantOfV1(settings),
+      model: settings!.assistente_modelo as AssistantModelV1,
       perDay: Number(settings?.pedidos_por_dia),
       monthLimit: Number(settings?.gasto_por_mes),
       spent: used.reduce((sum, row) => sum + Number(row.micros), 0) / 1_000_000,
@@ -254,6 +256,7 @@ const ASSISTANT = {
   grades: 'assistente_notas',
   bookings: 'assistente_reservas',
   voice: 'assistente_voz',
+  model: 'assistente_modelo',
   perDay: 'pedidos_por_dia',
   monthLimit: 'gasto_por_mes',
 } as const;
@@ -397,9 +400,11 @@ async function applyV1(
       for (const [key, column] of Object.entries(ASSISTANT)) {
         const value = change[key as keyof typeof ASSISTANT];
         if (value === undefined) continue;
-        const cast = typeof value === 'boolean' ? '::integer::boolean' : '::integer';
+        const cast = { boolean: '::integer::boolean', number: '::integer', string: '' }[
+          typeof value as 'boolean' | 'number' | 'string'
+        ];
         await must(tx, `UPDATE gradebook.painel_professores SET ${column}=$1${cast}`, [
-          Number(value),
+          typeof value === 'string' ? value : Number(value),
         ]);
       }
     }

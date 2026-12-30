@@ -1,3 +1,4 @@
+import type { AssistantModelV1 } from './assistant-v1';
 import type { MarkChangeV1, MarkV1 } from './portal-v1';
 
 /** What the Painel dos Professores shows and changes: who teaches, where, until when the grades are
@@ -78,6 +79,7 @@ type AssistantV1 = {
   grades: boolean;
   bookings: boolean;
   voice: boolean;
+  model: AssistantModelV1;
   perDay: number;
   monthLimit: number;
   /** In US$, this month. */

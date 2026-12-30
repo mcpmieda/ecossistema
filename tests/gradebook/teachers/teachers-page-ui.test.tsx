@@ -90,6 +90,7 @@ beforeEach(() => {
       grades: true,
       bookings: true,
       voice: true,
+      model: 'opus',
       perDay: 30,
       monthLimit: 20,
       spent: 0,
@@ -236,6 +237,13 @@ it('asks before a teacher’s booking goes, and publishes no notice of a day gon
   await waitFor(() => expect(sent).toEqual([{ operation: 'unbook', id: 'reserva' }]));
   await user.type(screen.getByRole('textbox', { name: 'Aviso' }), 'Reunião');
   expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Publicar' }).disabled).toBe(true);
+});
+
+it('asks the model of Claude the school touches', async () => {
+  const user = await open('assistente', 'Modelo');
+  expect(screen.getByRole('tab', { name: 'Opus 5.6' }).getAttribute('aria-selected')).toBe('true');
+  await user.click(screen.getByRole('tab', { name: 'Haiku 5.5' }));
+  await waitFor(() => expect(sent).toEqual([{ operation: 'assistant', model: 'haiku' }]));
 });
 
 it('takes only limits the school can have', async () => {

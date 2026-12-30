@@ -4,6 +4,14 @@ import type { PartV1 } from './portal-v1';
  * What the robot of the teachers' portal asks of Claude when it does not understand a request by itself
  * (BN-DEC-159). No name of a student goes: the server changes each one for the number in the call.
  */
+/** The models of Claude the school may choose for it. */
+export const ASSISTANT_MODELS_V1 = {
+  opus: 'Opus 5.6',
+  sonnet: 'Sonnet 5.6',
+  haiku: 'Haiku 5.5',
+} as const;
+export type AssistantModelV1 = keyof typeof ASSISTANT_MODELS_V1;
+
 /** A student as Claude sees them: the number, and how they are in the trimester of the page. */
 export type AskedStudentV1 = {
   number: number;

@@ -396,10 +396,12 @@ describe('changing the panel', () => {
       operation: 'assistant',
       on: true,
       voice: true,
+      model: 'haiku',
       perDay: 12,
     });
     expect(assistant).toMatchObject({
       on: true,
+      model: 'haiku',
       voice: true,
       grades: true,
       perDay: 12,

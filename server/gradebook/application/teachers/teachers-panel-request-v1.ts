@@ -42,6 +42,7 @@ export const teachersPanelChangeSchemaV1 = z.discriminatedUnion('operation', [
     grades: z.boolean().optional(),
     bookings: z.boolean().optional(),
     voice: z.boolean().optional(),
+    model: z.enum(['opus', 'sonnet', 'haiku']).optional(),
     perDay: z.number().int().min(1).max(500).optional(),
     monthLimit: z.number().int().min(0).max(1000).optional(),
   }),

@@ -1,8 +1,10 @@
 import { useState } from 'react';
 import { Button } from '@heroui/react';
 import { Bot, Gauge, KeyRound, MessagesSquare, Wallet } from 'lucide-react';
+import { ASSISTANT_MODELS_V1, type AssistantModelV1 } from '../../../shared/teachers/assistant-v1';
 import {
   DeskCardV1,
+  DeskChoiceV1,
   DeskEmptyV1,
   DeskGroupV1,
   DeskPanelV1,
@@ -15,6 +17,10 @@ import {
 import { nameOf, NumberBox, numberIn, TeacherAvatar, Toggle } from './parts';
 import { usePanel } from './panel-data';
 
+const MODELS = (Object.keys(ASSISTANT_MODELS_V1) as AssistantModelV1[]).map((id) => ({
+  id,
+  label: ASSISTANT_MODELS_V1[id],
+}));
 const money = (value: number) =>
   value.toLocaleString('pt-BR', { style: 'currency', currency: 'USD' });
 
@@ -90,6 +96,16 @@ export function AssistantSection() {
               value={assistant.on}
               isDisabled={busy}
               onChange={(on) => void change({ operation: 'assistant', on })}
+            />
+          </DeskGroupV1>
+          <DeskGroupV1 label="Modelo">
+            <DeskChoiceV1<AssistantModelV1>
+              label="Modelo da inteligência artificial"
+              vertical
+              items={MODELS}
+              value={assistant.model}
+              disabled={busy}
+              onChange={(model) => void change({ operation: 'assistant', model })}
             />
           </DeskGroupV1>
           <DeskGroupV1 label="O professor pode pedir">

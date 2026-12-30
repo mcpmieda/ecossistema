@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type {
   AssistantAnswerV1,
+  AssistantModelV1,
   AssistantReadingV1,
   AssistantRequestV1,
 } from '../../../../shared/teachers/assistant-v1';
@@ -17,9 +18,13 @@ import { enterPortalV1, type PortalPersonV1 } from './portal-v1';
  * student leaves the school, and what was asked is not kept.
  */
 type Row = Record<string, unknown>;
-const MODEL = 'claude-opus-5-6';
-/** In US$ for a million tokens, which is also millionths of a dollar for each one. */
-const PRICE = { input: 4, output: 20 };
+/** What each model costs is in US$ for a million tokens, which is also millionths of a dollar for each
+ * one. A request declined by a safety check goes to another model by itself where that exists. */
+const MODELS = {
+  opus: { id: 'claude-opus-5-6', input: 4, output: 20, fallbacks: 'default' },
+  sonnet: { id: 'claude-sonnet-5-6', input: 2, output: 10, fallbacks: 'default' },
+  haiku: { id: 'claude-haiku-5-5', input: 0.1, output: 0.5 },
+} as const satisfies Record<AssistantModelV1, object>;
 const TOO_LONG_MS = 20_000;
 
 const point = z.number().min(0).max(1000);
@@ -107,14 +112,14 @@ async function takeTurnV1(
   person: PortalPersonV1,
   request: AssistantRequestV1,
 ): Promise<
-  | { students: { number: number; name: string }[] }
+  | { model: AssistantModelV1; students: { number: number; name: string }[] }
   | Exclude<AssistantAnswerV1, { reading: AssistantReadingV1 }>
 > {
   return database.transaction(async (tx) => {
     const entry = await enterPortalV1(tx, person, Number(request.id));
     const { classId } = await subjectV1(tx, entry, request.id);
     const [rule] = await tx.query<Row>(
-      `SELECT assistente::int AS "on",pedidos_por_dia,gasto_por_mes*1000000::bigint<=(SELECT COALESCE(sum(custo_micros),0)
+      `SELECT assistente::int AS "on",assistente_modelo,pedidos_por_dia,gasto_por_mes*1000000::bigint<=(SELECT COALESCE(sum(custo_micros),0)
         FROM gradebook.assistente_uso WHERE dia>=date_trunc('month',${SCHOOL_TODAY_SQL_V1})) AS spent
       FROM gradebook.painel_professores`,
       [],
@@ -133,13 +138,15 @@ async function takeTurnV1(
       [classId],
     );
     return {
+      model: rule!.assistente_modelo as AssistantModelV1,
       students: rows.map((row) => ({ number: Number(row.numero), name: String(row.nome) })),
     };
   });
 }
 
 /** What Claude reads in a request, and what it cost: also when nothing of the answer can be used. */
-async function readRequestV1(apiKey: string, content: string) {
+async function readRequestV1(apiKey: string, chosen: AssistantModelV1, content: string) {
+  const { id: model, input, output, ...more } = MODELS[chosen];
   let micros = 0;
   try {
     // Only here: the rest of the Centro starts without the library.
@@ -149,17 +156,16 @@ async function readRequestV1(apiKey: string, content: string) {
     ]);
     const client = new Anthropic({ apiKey, timeout: TOO_LONG_MS, maxRetries: 1 });
     const answer = await client.beta.messages.create({
-      model: MODEL,
+      ...more,
+      model,
       max_tokens: 8000,
-      // Declined by a safety check, the request goes to another model by itself.
       betas: ['server-side-fallback-2026-07-01'],
-      fallbacks: 'default',
       system: RULES,
       output_config: { effort: 'low', format: betaZodOutputFormat(readingSchema) },
       messages: [{ role: 'user', content }],
     });
     const { input_tokens: read, output_tokens: written } = answer.usage;
-    micros = Math.ceil(read * PRICE.input + written * PRICE.output);
+    micros = Math.ceil(read * input + written * output);
     // Cut off, declined or out of its schema.
     if (answer.stop_reason !== 'end_turn') throw new Error(String(answer.stop_reason));
     const said = answer.content.flatMap((block) => (block.type === 'text' ? [block.text] : []));
@@ -203,6 +209,7 @@ export async function askAssistantV1(
   const said = withoutNamesV1(request.text.normalize('NFC'), turn.students);
   const { micros, reading } = await readRequestV1(
     apiKey,
+    turn.model,
     `${classOf(request)}\n\nPedido do professor:\n${said}`,
   );
   if (micros)
