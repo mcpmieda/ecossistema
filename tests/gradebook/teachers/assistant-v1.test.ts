@@ -35,6 +35,7 @@ const person: PortalPersonV1 = { oid: HELENA.id, name: HELENA.name, admin: false
 const NOTHING: AssistantReadingV1 = {
   page: null,
   lens: null,
+  open: null,
   part: null,
   marks: [],
   found: [],
@@ -73,6 +74,7 @@ const ask = (
 ) =>
   askAssistantV1(database(), key, person, {
     text,
+    isSpoken: false,
     before: [],
     now: 'quarta-feira, 10 de março de 2027, 08:52',
     facts: ['Aulas do professor hoje: 08:30 6A Português.'],
@@ -160,7 +162,18 @@ describe('a request that Claude reads', () => {
   });
   it('is not used when it gives a grade to who was not said', async () => {
     back = () => said({ ...NOTHING, marks: [{ students: [2], value: 8 }] });
-    expect(await ask('a Thessalya merece oito')).toEqual({ state: 'away' });
+    const answer = await ask('a Thessalya merece oito');
+    expect(answer).toMatchObject({ state: 'read', reading: { marks: [], unread: '' } });
+  });
+  it('is not told the name of whoever left the class, or is of another teacher', async () => {
+    await school.exec(`UPDATE gradebook.vinculo SET situacao=3 WHERE aluno_id=${YEAR}0002;
+      INSERT INTO gradebook.turma(ano,codigo,nome,etapa,turno) VALUES(${YEAR},'9Z','9º Z',9,'M');
+      INSERT INTO gradebook.aluno(id,ano,nome) VALUES(${YEAR}0077,${YEAR},'WALDEMAR QUINTELA');
+      INSERT INTO gradebook.vinculo(ano,turma_id,numero,aluno_id)
+        SELECT ano,id,5,${YEAR}0077 FROM gradebook.turma WHERE codigo='9Z'`);
+    await ask('o Breno e o waldemar quintela mudaram de turma?');
+    const { text } = sentOf().messages[0]!.content.at(-1)!;
+    expect(text).toContain('o {6A:2} e o {9Z:5} mudaram de turma?');
   });
   it('is not used when it is cut off, out of its form or Claude is away, and costs what it cost', async () => {
     back = () => said({ ...NOTHING }, { stop_reason: 'max_tokens' });
@@ -241,6 +254,14 @@ describe('whose each grade is', () => {
     expect(fits('o 4 tirou 8', { students: [4], value: 8 })).toBe(true);
     expect(fits('#4 tirou 8 e o resto 6', { students: [5], value: 6 })).toBe(true);
   });
+  it('is not the number of a class', () => {
+    expect(fits('no 8A, #4 tirou 9', { students: [8], value: 9 })).toBe(false);
+    expect(fits('no 8º a, #4 tirou 9', { students: [4], value: 9 })).toBe(true);
+  });
+  it('is taken away only from who was said', () => {
+    expect(fits('apaga a de #4', { students: [4], value: 'apagar' })).toBe(true);
+    expect(fits('apaga a de todos', { students: [5], value: 'apagar' })).toBe(false);
+  });
   it('is not the one with the same number in another class', () => {
     expect(fits('{8A:4} tirou 9', { students: [4], value: 9 })).toBe(false);
     expect(fits('{8A:4} e #4 tiraram 9', { students: [4], value: 9 })).toBe(true);
@@ -257,6 +278,7 @@ it('takes only what the page sends, with no room for anything else of a student'
   const fits = (student: object) =>
     assistantRequestSchemaV1.safeParse({
       text: 'oi',
+      isSpoken: false,
       before: [],
       now: 'hoje',
       facts: [],

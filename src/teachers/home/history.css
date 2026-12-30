@@ -355,8 +355,10 @@
   color: var(--quiet);
 }
 @media (max-width: 759px) {
+  /* As tall while it is read as after, whatever comes. */
   .tl {
     width: 100%;
     max-width: none;
+    height: calc(72 * var(--svh));
   }
 }

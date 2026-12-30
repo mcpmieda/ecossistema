@@ -8,6 +8,7 @@ import {
   clock,
   comingLessons,
   DAY_NAMES,
+  isoOf,
   lessonsToday,
   longDay,
   markOf,
@@ -17,13 +18,14 @@ import {
   whenIs,
   type ClassTerm,
   type Grades,
+  type Mark,
   type Part,
   type SchoolClass,
   type Student,
 } from '../school';
 import { subjectName } from '../subjects';
 import type { BookingsState } from './bookings';
-import { averageShare, nameIn, standingOf, stillToType } from './standing';
+import { averageShare, nameIn, standingOf, stillToType, withoutMark } from './standing';
 import type { Reading } from './understand';
 
 /*
@@ -50,15 +52,33 @@ function classLine(group: SchoolClass, { grades, termOf }: Known): string {
   const standings = students.map((student) => standingOf(student, term));
   const share = averageShare(standings);
   const many = (level: string) => standings.filter((one) => one.level === level).length;
+  /** They come after the page, or not at all. */
+  const hasAbsences = students.some((one) => one.absences !== null);
   const absences = students.reduce((sum, one) => sum + (one.absences ?? 0), 0);
+  /** Who has the most of something, and how much. */
+  const most = (of: (at: number) => number | null) => {
+    const best = Math.max(0, ...students.map((_, at) => of(at) ?? 0));
+    const who = students.filter((_, at) => of(at) === best).map(({ number }) => number);
+    if (!best) return 'ninguém';
+    const first = who.slice(0, 3).map((number) => `{${group.label}:${number}}`);
+    const others = who.length > 3 ? ` e mais ${who.length - 3}` : '';
+    return `${first.join(', ')}${others} com ${pointsText(best)}`;
+  };
+  const pending = [...term.parts]
+    .map((part) => ({ name: part.name, left: withoutMark(students, part) }))
+    .filter(({ left }) => left > 0)
+    .map(({ name, left }) => `${name} ${left}`);
   return [
     `Turma ${group.id}, ${nameOf(group)}: ${students.length} alunos`,
     share === null ? 'nenhuma nota ainda' : `aproveitamento médio ${Math.round(share)}%`,
     `${many('passing')} com a média`,
     `${many('below')} abaixo`,
     `${standings.filter(({ needsHelp }) => needsHelp).length} precisam de ajuda`,
-    `${stillToType(group, students, term)} notas por lançar`,
-    `${absences} faltas no mês`,
+    `notas por lançar: ${stillToType(group, students, term) ? pending.join(', ') : 'nenhuma'}`,
+    `maior soma: ${most((at) => standings[at]!.sum)}`,
+    hasAbsences
+      ? `${absences} faltas no mês; quem mais faltou: ${most((at) => students[at]!.absences)}`
+      : 'faltas do mês: sem dado',
   ].join('; ');
 }
 /** The year, the lessons and every class of the teacher, a line each. */
@@ -75,6 +95,11 @@ export function factsFor(known: Known, shown: ClassTerm): string[] {
       ({ lesson, day, resource }) =>
         `${resource.name} em ${shortDay(day)}, ${clock(lesson.start)}, ${lesson.group.label}`,
     );
+  const off = [...SCHOOL.daysOff]
+    .filter(([day]) => day >= isoOf(SCHOOL.today.date))
+    .sort(([one], [other]) => one.localeCompare(other))
+    .slice(0, 6)
+    .map(([day, text]) => [shortDay(day), text].filter(Boolean).join(' '));
   return [
     `Ano de ${SCHOOL.year}: vale ${pointsText(annualMaximumMilli / 1000)} pontos, e o mínimo para passar é ${pointsText(minimumApprovalMilli / 1000)}.`,
     ...SCHOOL.terms.map(({ name, max, min, state, closesOn }) => {
@@ -84,7 +109,9 @@ export function factsFor(known: Known, shown: ClassTerm): string[] {
     `Na tela está o ${shown.name}: as notas e as contas abaixo são dele.`,
     `Aulas do professor hoje: ${today.join('; ') || 'nenhuma'}.`,
     `Próximas aulas: ${coming.join('; ') || 'nenhuma nas próximas duas semanas'}.`,
+    `Próximos dias sem aula: ${off.join('; ') || 'nenhum marcado'}.`,
     `Reservas do professor: ${booked.join('; ') || 'nenhuma'}.`,
+    `Avisos da escola no sino: ${SCHOOL.notices.length}.`,
     ...SCHOOL.classes.map((group) => classLine(group, known)),
   ];
 }
@@ -113,9 +140,11 @@ export function askedClass(group: SchoolClass, { grades, termOf }: Known): Asked
     }),
   };
 }
+/** As much as the server takes of a request, and of each fact. */
+export const LONGEST = 1000;
 /** The request with all it is answered with; `look` are the other classes Claude asked to see. */
 export function askedOf(
-  text: string,
+  { text, isSpoken }: { text: string; isSpoken: boolean },
   { target, term, part }: { target: SchoolClass; term: ClassTerm; part: Part | undefined },
   known: Known,
   before: AssistantRequestV1['before'],
@@ -124,16 +153,19 @@ export function askedOf(
   const { date, weekday } = SCHOOL.today;
   const others = SCHOOL.classes.filter(({ id }) => id !== target.id && look.includes(id));
   return {
-    text,
+    text: text.slice(0, LONGEST),
+    isSpoken,
     before,
     now: `${DAY_NAMES[weekday]}, ${longDay(date)} de ${date.getFullYear()}, ${clock(known.now)}`,
-    facts: factsFor(known, term),
+    facts: factsFor(known, term).map((fact) => fact.slice(0, LONGEST)),
     classes: [target, ...others.slice(0, 3)].map((group) => askedClass(group, known)),
     part: part?.id ?? null,
     resources: SCHOOL.resources.map(({ id, name }) => ({ id, name })),
   };
 }
 
+const markIn = (value: AssistantReadingV1['marks'][number]['value']): Mark =>
+  value === 'apagar' ? null : value;
 /** What Claude read, as the page reads a request by itself. */
 export const readingOf = ({
   marks,
@@ -143,10 +175,10 @@ export const readingOf = ({
 }: AssistantReadingV1): Reading => ({
   ...rest,
   marks: marks.flatMap(({ students: [number, ...others], value }) =>
-    number === undefined || others.length ? [] : [{ number, value }],
+    number === undefined || others.length ? [] : [{ number, value: markIn(value) }],
   ),
   doubts: marks.flatMap(({ students: numbers, value }) =>
-    numbers.length > 1 ? [{ numbers, value }] : [],
+    numbers.length > 1 ? [{ numbers, value: markIn(value) }] : [],
   ),
 });
 

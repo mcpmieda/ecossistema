@@ -304,7 +304,6 @@ export function StudentPanel({
                 {part.name}
                 <small>{part.max === null ? 'sem valor' : `vale ${pointsText(part.max)}`}</small>
               </span>
-              <VersionsButton name={part.name} onPress={() => onVersions(student, part)} />
               {locked && standing.spared && part.kind === 'paralela' ? (
                 <em>Não precisou</em>
               ) : (
@@ -318,6 +317,7 @@ export function StudentPanel({
                   onMark={(who, value) => onSetMark(who, part.id, value)}
                 />
               )}
+              <VersionsButton name={part.name} onPress={() => onVersions(student, part)} />
             </li>
           ))}
         </ul>

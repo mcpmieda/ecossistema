@@ -19,6 +19,7 @@ import {
   type Part,
   type SchoolClass,
   type Student,
+  type Term,
 } from '../school';
 import { readAgain, REFUSALS, saveChange } from '../server';
 import { openYear } from '../session';
@@ -35,7 +36,7 @@ import {
   withMark,
   withShown,
 } from './assistant';
-import { nameOf, placeFor, useBookings } from './bookings';
+import { heldFor, nameOf, placeFor, useBookings } from './bookings';
 import { stoppedLine } from './changes';
 import { ClassBar, classesBeside, SubjectChoices, TermChoices } from './class-bar';
 import { ClassroomPage, GradesPage } from './class-pages';
@@ -259,14 +260,37 @@ export function HomePortal({
         setClassId(to.group);
         forget();
       }
+      if (to.term) pickTerm(SCHOOL.terms.find(({ id }) => id === to.term));
       if (to.part) setPartId(to.part);
       setLens(to.lens ?? 'todos');
-      setStudentId(null);
-      if (to.page && to.page !== tab) go(to.page);
+      setStudentId(to.student ?? null);
+      if (!to.page || to.page === tab) return;
+      coming.current = to.student ?? null;
+      if (to.page === 'escola') flight.open();
+      else go(to.page);
     },
     onSave: setMarks,
     onUndo: undo,
-    onBook: (wish, target, weekday) => {
+    onBook: ({ wish, weekday, gives }, group) => {
+      const about = ({ resource, ...place }: (typeof bookings.mine)[number]) =>
+        `${resource.name}, ${place.lesson.group.label}, ${whenIs(place).toLowerCase()}, ${clock(place.lesson.start)}`;
+      if (gives) {
+        const [held, ...others] = heldFor(bookings, wish, { group: group?.id, weekday, now });
+        go('semana');
+        if (!held) return { line: 'Você não tem essa reserva.' };
+        if (others.length)
+          return { line: `Você tem ${others.length + 1} reservas assim. Diga o dia ou a turma.` };
+        bookings.book(held.resource.id, held, false);
+        setLesson(held);
+        return {
+          line: `Devolvido: ${about(held)}.`,
+          undo: {
+            label: 'Reservar de novo',
+            act: () => bookings.book(held.resource.id, held, true),
+          },
+        };
+      }
+      const target = group!;
       const place = placeFor(bookings, wish, { group: target.id, weekday, now });
       if (place === 'none') return { line: `O ${target.label} não tem aula sua nesse dia.` };
       if (place === 'taken')
@@ -276,7 +300,7 @@ export function HomePortal({
       go('semana');
       return {
         line: `Reservado: ${nameOf(place.resource)} para o ${target.label}, ${whenIs(place).toLowerCase()}, ${clock(place.lesson.start)}.`,
-        undo: () => bookings.book(place.resource, place, false),
+        undo: { label: 'Devolver', act: () => bookings.book(place.resource, place, false) },
       };
     },
   });
@@ -346,6 +370,13 @@ export function HomePortal({
   const pickLens = (next: Lens) => {
     setLens(next);
     setStudentId(null);
+  };
+  /** Without one, the final recoveries, after the last. */
+  const pickTerm = (next: Term | undefined) => {
+    forget();
+    setRecovers(!next);
+    setTerm(next ?? SCHOOL.terms.at(-1)!);
+    pickLens('todos');
   };
   /** Touched on the page: who a grade is of, while the robot asks, or the student to open. */
   const pickStudent = (id: string | null) =>
@@ -419,19 +450,7 @@ export function HomePortal({
     tell,
   );
   const subjects = <SubjectChoices group={group} onChange={pickClass} />;
-  const terms = (
-    <TermChoices
-      tab={tab}
-      term={term}
-      recovering={recovering}
-      onChange={(next) => {
-        forget();
-        setRecovers(!next);
-        setTerm(next ?? SCHOOL.terms.at(-1)!);
-        pickLens('todos');
-      }}
-    />
-  );
+  const terms = <TermChoices tab={tab} term={term} recovering={recovering} onChange={pickTerm} />;
   const finder = (
     <Finder grades={grades} onClass={(id) => openClassroom(id)} onStudent={openStudent} />
   );
@@ -619,7 +638,7 @@ export function HomePortal({
       go('sala');
     },
     onWeek: () => go('semana'),
-    onAlmost: () => almost && void assistant.ask(almost.text, almost.answer),
+    onAlmost: () => almost && void assistant.ask(almost.text, { answer: almost.answer }),
   });
   return (
     <Answers value={saving}>

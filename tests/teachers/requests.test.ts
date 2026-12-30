@@ -57,6 +57,19 @@ describe('who a request is about', () => {
     expect(withoutNames('Raíça tirou 7', heard)).toBe('Raíça tirou 7');
     expect(withoutNames('Raysa tirou 7', heard)).toBe('#7|#8 tirou 7');
   });
+  it('is everybody who sounds the same, when the browser is who wrote the name', () => {
+    const two = [student(5, 'Sofia Reis'), student(6, 'Sophia Lima'), student(7, 'João Victor')];
+    expect(withoutNames('Sofia tirou 8', two)).toBe('#5 tirou 8');
+    expect(withoutNames('Sofia tirou 8', two, { heard: true })).toBe('#5|#6 tirou 8');
+    expect(withoutNames('Sofia Lima tirou 8', two, { heard: true })).toBe('#6 tirou 8');
+    // Nothing of a name is left behind for being written another way.
+    expect(withoutNames('João Vitor tirou 8', two)).toBe('#7 tirou 8');
+  });
+  it('is found with an apostrophe or a hyphen in the name', () => {
+    const named = [student(8, "Lia D'Ávila Prado"), student(9, 'Ana-Clara Reis')];
+    expect(withoutNames("Lia D'Ávila tirou 8", named)).not.toMatch(/vila|lia/iu);
+    expect(withoutNames('Ana Clara tirou 8', named)).toBe('#9 tirou 8');
+  });
   it('is not a last name that is also a word, without its capital letter', () => {
     const named = [student(9, 'Melina Rocha Dias'), student(10, 'Hugo Vale')];
     expect(withoutNames('faltam quantos dias? a prova vale 8', named)).toBe(
@@ -122,6 +135,8 @@ describe('the grades of a request', () => {
     'na prova o 3 tirou 8 e no caderno o 1 tirou 4',
     'no 2º trimestre o 3 tirou 8',
     'o 3 tirou 8,1 tirou 7',
+    // A change of the grade of the 4, and not a 4 for the 5.
+    'coloca a nota do 4 para 5',
     'o 3 tirou 8 e reserva o projetor',
     'Quem está quase nos 18,0?',
   ])('are none when something is not understood: %s', (text) => {
@@ -151,6 +166,20 @@ describe('what is not of grades', () => {
   });
 });
 
+describe('where to go', () => {
+  it('is a trimester, with the page when it is said', () => {
+    const term = (text: string) => [said(text).open?.term, said(text).page];
+    expect(term('2 tri')).toEqual([2, null]);
+    expect(term('abre as notas do 1º trimestre')).toEqual([1, 'notas']);
+    expect(term('vai para o terceiro trimestre')).toEqual([3, null]);
+    expect(term('recuperação final')).toEqual([4, 'notas']);
+  });
+  it('is not a question about the trimester, nor grades in it', () => {
+    expect(said('quem passou no 2º trimestre').open ?? null).toBeNull();
+    expect(said('no 1 tri o 3 tirou 8').open ?? null).toBeNull();
+  });
+});
+
 describe('bookings', () => {
   const free = { at: () => ({}) };
   const all = (booking: Booking, ...things: string[]) => ({
@@ -160,9 +189,18 @@ describe('bookings', () => {
   const ask = (text: string) => said(text).booking ?? undefined;
 
   it('understands the thing and the day', () => {
-    expect(ask('Reserve o projetor 2 para quinta')).toEqual({ wish: 'projetor-2', weekday: 4 });
-    expect(ask('quero a sala de vídeo amanhã')).toEqual({ wish: 'sala', weekday: 4 });
-    expect(ask('agendar um projetor')).toEqual({ wish: 'projetor', weekday: null });
+    const wish = (what: string, weekday: number | null, gives = false) => ({
+      wish: what,
+      weekday,
+      class: null,
+      gives,
+    });
+    expect(ask('Reserve o projetor 2 para quinta')).toEqual(wish('projetor-2', 4));
+    expect(ask('quero a sala de vídeo amanhã')).toEqual(wish('sala', 4));
+    expect(ask('agendar um projetor')).toEqual(wish('projetor', null));
+    // It says "reserva" too, and is the other way round.
+    expect(ask('cancela a reserva do projetor de quinta')).toEqual(wish('projetor', 4, true));
+    expect(ask('não vou usar a sala de vídeo')).toEqual(wish('sala', null, true));
     expect(ask('o projetor queimou')).toBeUndefined();
   });
   it('takes the next lesson of the class, and never one that is over', () => {

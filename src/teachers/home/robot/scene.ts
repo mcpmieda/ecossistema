@@ -176,6 +176,8 @@ function drawEye(
   texture.needsUpdate = true;
 }
 
+/** How much taller the picture is than the robot's place on the page (`.tb-robot canvas`). */
+const ROOM = 1.2;
 /** The robot alive on a canvas: springs in its joints, a mood that says where they go, and a life of
  * its own in between. With `still` it only takes each pose, without moving. */
 export function mountRobot(
@@ -294,7 +296,7 @@ export function mountRobot(
     drawEye(robot.eye, { x: eye.x, y: eye.y, pupil: pose.pupil, lids: pose.lids, joy: pose.joy });
     drawScreen(robot.screen, { word, beat, voice: mood === 'hear' });
     // From only the head to the waist, always with its foot on the edge of the picture.
-    const tall = mix(0.4, 0.86, pose.near);
+    const tall = mix(0.4, 0.86, pose.near) * ROOM;
     const low = mix(EYE_AT - 0.2, EYE_AT - 0.56, pose.near);
     camera.position.set(0.16, low + tall / 2 + 0.16, FAR);
     camera.lookAt(0, low + tall / 2, 0);

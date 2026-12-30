@@ -91,22 +91,35 @@ export const saveChange: SaveChange = async (change, { leaving = false } = {}) =
   }
 };
 
-/** What Claude reads in a request the robot did not understand; null when the school was not reached. */
+/** Claude reads a request in some seconds; twice this is more than anybody waits for. */
+const READING_MS = 45_000;
+/** What Claude reads in a request the robot did not understand; `offline` when the school was not reached. */
 export async function askClaude(
   request: AssistantRequestV1,
   signal: AbortSignal,
-): Promise<AssistantAnswerV1 | null> {
+): Promise<AssistantAnswerV1 | { state: 'offline' }> {
+  const control = new AbortController();
+  const stop = () => control.abort();
+  signal.addEventListener('abort', stop);
+  let isLate = false;
+  const timer = setTimeout(() => {
+    isLate = true;
+    stop();
+  }, READING_MS);
   try {
     const response = await fetch(address({ pedido: '1' }), {
       method: 'POST',
       credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(request),
-      signal,
+      signal: control.signal,
     });
-    return response.ok ? ((await response.json()) as AssistantAnswerV1) : null;
+    return response.ok ? ((await response.json()) as AssistantAnswerV1) : { state: 'away' };
   } catch {
-    return null;
+    return { state: isLate ? 'away' : 'offline' };
+  } finally {
+    clearTimeout(timer);
+    signal.removeEventListener('abort', stop);
   }
 }
 
