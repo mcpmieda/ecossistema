@@ -79,14 +79,31 @@ export const assistantRequestSchemaV1 = z
   .strict() satisfies z.ZodType<AssistantRequestV1>;
 
 const readingSchema = z.object({
-  page: z.enum(['hoje', 'sala', 'mapa', 'notas', 'semana']).nullable(),
+  page: z.enum(['hoje', 'sala', 'mapa', 'notas', 'semana', 'escola']).nullable(),
   lens: z.enum(['ajuda', 'falta', 'regua']).nullable(),
+  open: z
+    .object({
+      class: z.string().nullable(),
+      student: z.number().nullable(),
+      term: z.number().nullable(),
+    })
+    .nullable(),
   part: z.string().nullable(),
   marks: z.array(
-    z.object({ students: z.array(z.number()), value: z.union([z.number(), z.literal('NF')]) }),
+    z.object({
+      students: z.array(z.number()),
+      value: z.union([z.number(), z.enum(['NF', 'apagar'])]),
+    }),
   ),
   found: z.array(z.object({ number: z.number(), text: z.string() })),
-  booking: z.object({ wish: z.string(), weekday: z.number().nullable() }).nullable(),
+  booking: z
+    .object({
+      wish: z.string(),
+      weekday: z.number().nullable(),
+      class: z.string().nullable(),
+      gives: z.boolean(),
+    })
+    .nullable(),
   line: z.string(),
   unread: z.string().nullable(),
   look: z.array(z.string()),
@@ -105,14 +122,24 @@ Como responder, em "line":
 - Fale só dos dados. Nada de opinião sobre a vida, a saúde ou o caráter de um aluno.
 
 Os outros campos:
-- marks: as notas que o professor mandou lançar, na primeira turma, uma por aluno. Em "students" vai o número do aluno; para "#1|#2", os dois. "Não fez", "faltou" e "NF" são "NF". "O resto", "os outros" e "todos" são os alunos ainda sem nota na avaliação e não citados. Nunca invente, some ou arredonde uma nota.
+- marks: as notas que o professor mandou lançar, na primeira turma e no trimestre da tela, uma por aluno. Em "students" vai o número do aluno; para "#1|#2", os dois. "Não fez", "faltou" e "NF" são "NF". Se ele mandar apagar a nota de um aluno que ele citou, "apagar". "O resto", "os outros" e "todos" são os alunos ainda sem nota na avaliação e não citados. Nunca invente, some ou arredonde uma nota.
 - part: o id da avaliação das notas, quando o pedido diz uma. Sem dizer, null.
 - unread: só para notas. O trecho que você não entendeu, quando faltar a nota ou o aluno, quando um nome não virou número ou quando a nota for de outra turma. Com ele, deixe o resto vazio: meia nota pode ser de outro aluno.
-- found: os alunos da primeira turma que respondem à pergunta, com um detalhe curto de cada um ("−1,5", "4 faltas"), do mais importante para o menos. Eles acendem na tela.
-- page: a página que ele quer abrir. hoje, sala, mapa (lugares da sala), notas (tabela), semana (agenda e reservas).
+- found: os alunos que respondem à pergunta, com um detalhe curto de cada um ("−1,5", "4 faltas"), do mais importante para o menos. Eles acendem na tela. São da turma de "open" ou, sem ela, da primeira.
+- page: a página que ele quer abrir. hoje, sala, mapa (lugares da sala), notas (tabela), semana (agenda e reservas), escola (a escola em 3D, com a sala de cada turma).
+- open: o que ele quer ver. Em "class", o id de uma turma dele; em "student", o número do aluno cuja ficha abre; em "term", o trimestre, 1, 2 ou 3, ou 4 para a recuperação final. O que ele não pediu fica null. "Abre a turma que está pior", "mostra a ficha da Ana" e "vai para o 2º trimestre" usam este campo. Numa pergunta que só pede uma resposta, deixe tudo null.
 - lens: na sala, "ajuda" mostra quem precisa de ajuda, "falta" quem está sem nota, "regua" todos numa régua de pontos. Só quando ele quer ver a sala assim.
-- booking: reserva de projetor ou sala de vídeo que ele pediu agora. Em "wish", o id do recurso, ou "projetor" para qualquer um deles. Em "weekday", o dia da semana de 1 (segunda) a 5 (sexta), ou null para a próxima aula.
+- booking: a reserva que ele mandou fazer ou cancelar agora. Em "wish", o id do recurso, ou "projetor" para qualquer um deles. Em "weekday", o dia da semana de 1 (segunda) a 5 (sexta), ou null sem dia dito. Em "class", o id da turma, ou null sem turma dita. "gives" é true só para cancelar ou devolver.
 - look: os ids de até três outras turmas, quando só os alunos delas respondem à pergunta e eles não vieram. A página manda e pergunta de novo. Se o resumo das turmas já basta, deixe vazio.
+
+O que o professor faz no portal, para quando ele perguntar como:
+- Lançar nota: em Notas ou na ficha do aluno, tocar no campo e digitar; salva sozinho. Ou dizer a você: "na prova, Davi tirou 8 e o 4 não fez".
+- Atividade nova, ou o nome, o valor e o prazo de uma: em Notas, tocar em Nova atividade ou no nome da coluna.
+- Ver quem mudou uma nota e voltar atrás: o relógio ao lado dela, ou Histórico, em Notas.
+- Arrumar os lugares da turma: em Mapa de Sala, arrastar o aluno.
+- Reservar projetor ou sala de vídeo: em Semana, tocar na aula. Ou pedir a você.
+- Segurar o dedo, ou o botão direito do mouse, abre as opções de um aluno, uma nota ou uma turma.
+- O que não se faz aqui: frequência, ocorrências, boletim e cadastro de aluno são com a secretaria.
 
 Use só os dados que vieram e faça as contas passo a passo antes de dar um número. Se o dado não veio, diga que não o tem.`;
 
@@ -251,15 +278,18 @@ async function readRequestV1(
 /** Whether every grade is of who was said: one student named alone, all of whom a name may be of or, with
  * "o resto", anybody else. Claude never chooses between two of the same name. */
 export function isOfWhoWasSaidV1({ marks }: AssistantReadingV1, said: string): boolean {
-  const numbersIn = (words: string) => (words.match(/\d+/gu) ?? []).map(Number);
+  // The one of "8A" is a class.
+  const numbersIn = (words: string) =>
+    (words.match(/\d+(?!\d|[ºª°]?[A-Ha-h]\b)/gu) ?? []).map(Number);
   const groups = (said.match(/#\d+(?:\|#\d+)+/gu) ?? []).map(numbersIn);
   // A student of another class ("{8A:4}") is not the one with the same number here.
   const alone = new Set(numbersIn(said.replace(/#\d+(?:\|#\d+)+|\{\w+:\d+\}/gu, ' ')));
   const isRest = /\b(?:resto|outr[oa]s|demais|tod[oa]s)\b/iu.test(said);
-  return marks.every(({ students }) => {
+  return marks.every(({ students, value }) => {
     const [one, ...others] = students;
+    // A grade is only taken away from who was said.
     if (one !== undefined && !others.length)
-      return alone.has(one) || (isRest && !groups.flat().includes(one));
+      return alone.has(one) || (isRest && value !== 'apagar' && !groups.flat().includes(one));
     return groups.some(
       (group) =>
         group.length === students.length && group.every((number) => students.includes(number)),

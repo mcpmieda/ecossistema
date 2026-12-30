@@ -4,7 +4,7 @@
  */
 .ta {
   --ta-w: 480px;
-  --beside: calc(var(--robot) * var(--robot-small) + 4px);
+  --beside: calc(var(--robot) * var(--robot-small) + 16px);
 
   position: fixed;
   z-index: 25;
@@ -139,9 +139,9 @@
 }
 /* Clear of the lock, while there is one. */
 .ta-hearing:only-child {
-  padding-right: 40px;
+  padding-right: 46px;
 }
-.ta-hearing strong {
+.ta-answer .ta-hearing strong {
   display: flex;
   align-items: center;
   gap: 5px;
@@ -168,7 +168,7 @@
   color: #181d62;
 }
 /* Nobody holds it any more, and it still listens: said in words, with the whole box in red. */
-.ta .ta-send-voice {
+.ta form .ta-send-voice {
   display: flex;
   width: auto;
   align-items: center;
@@ -564,14 +564,15 @@
     height: 38px;
     flex: none;
   }
+  /* As much as the field takes with an answer over it: what is last on the page is never under it. */
   .tr:has(.ta) > main {
-    padding-bottom: calc(138px + var(--under));
+    padding-bottom: calc(204px + var(--under));
   }
   .tr[data-page='hoje'] > main {
     padding: 0;
   }
   .th-page {
-    padding-bottom: calc(150px + var(--under));
+    padding-bottom: calc(216px + var(--under));
   }
   .tr-room {
     scroll-margin-top: calc(var(--bars) - 44px);

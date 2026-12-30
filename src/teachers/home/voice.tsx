@@ -221,7 +221,7 @@ export function ListeningRow({ voice: { locked, finish } }: Readonly<{ voice: Vo
     return () => clearInterval(timer);
   }, []);
   const left = Math.max(0, LONGEST_S - passed);
-  let next = '‹ cancela · ⌃ grava sem segurar';
+  let next = '← cancela · ↑ trava';
   if (locked) next = 'Fale à vontade e toque em Enviar';
   if (left <= ENDS_S) next = `Envia sozinho em ${left} s`;
   return (

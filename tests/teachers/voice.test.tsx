@@ -54,6 +54,7 @@ function Box({ dictation }: Readonly<{ dictation: ReturnType<typeof browserDicta
     <>
       <output>{state || 'parado'}</output>
       {voice.offered ? <MicButton voice={voice} /> : null}
+      {voice.locked ? <button onClick={() => voice.finish(true)}>Cancelar</button> : null}
     </>
   );
 }
@@ -162,6 +163,17 @@ it('goes on by itself when it is dragged up, even let go in the same instant', a
   await act(async () => ears.at(-1)!.say('Davi tirou 8'));
   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Enviar' })));
   expect(sent.mock.calls).toEqual([['Davi tirou 8']]);
+});
+
+it('sends nothing of what was locked and given up', async () => {
+  permission = 'granted';
+  await open();
+  await act(async () => void screen.getByRole('button').dispatchEvent(at('pointerdown', 300, 700)));
+  await act(async () => void screen.getByRole('button').dispatchEvent(at('pointermove', 300, 600)));
+  await act(async () => ears.at(-1)!.say('Davi tirou 8'));
+  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Cancelar' })));
+  expect(unheard).toHaveBeenLastCalledWith('dropped');
+  expect(sent).not.toHaveBeenCalled();
 });
 
 it('is also locked by a short way up, and only by a way up', async () => {

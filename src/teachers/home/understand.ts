@@ -12,17 +12,25 @@ import { subjectName } from '../subjects';
 import { RESOURCES } from './bookings';
 import type { Lens } from './standing';
 
-export type Page = 'hoje' | 'sala' | 'mapa' | 'notas' | 'semana';
+export type Page = 'hoje' | 'sala' | 'mapa' | 'notas' | 'semana' | 'escola';
 /** What was understood of a request, before the page checks it against the class. */
 export type Reading = {
   page: Page | null;
   lens: Lens | null;
+  /** A class of the teacher, a student of it and a trimester, to be opened. */
+  open: { class: string | null; student: number | null; term: number | null } | null;
   marks: { number: number; value: Mark }[];
   /** The names that are of more than one student, and the grade waiting for one of them. */
   doubts: { numbers: number[]; value: Mark }[];
   found: { number: number; text: string }[];
-  /** A projector or the video room asked for a lesson, on a day or on the next one there is. */
-  booking: { wish: string; weekday: number | null } | null;
+  /** A projector or the video room asked for a lesson, on a day or on the next one there is, or given
+   * back (`gives`): then without the day, or the class, it is any of theirs. */
+  booking: {
+    wish: string;
+    weekday: number | null;
+    class: string | null;
+    gives: boolean;
+  } | null;
   line: string;
   /** What was said and is not understood. Then nothing of the request is taken: half of it could be the
    * grade of somebody else. */
@@ -31,6 +39,7 @@ export type Reading = {
 export const NOTHING: Reading = {
   page: null,
   lens: null,
+  open: null,
   marks: [],
   doubts: [],
   found: [],
@@ -129,7 +138,8 @@ const DAY_WORDS = ['domingo', 'segunda', 'terca', 'quarta', 'quinta', 'sexta', '
 /** "Reserve o projetor 2 para quinta": what is wanted and the day, when one is said. */
 function wished(text: string): Reading['booking'] {
   const said = /(projetor|data ?show)\s*(\d)?|sala de video/u.exec(text);
-  if (!said || !/reserv|agend|marc|quero|preciso|separ/u.test(text)) return null;
+  const gives = /cancel|desmarc|devolv|desist|nao (quero|preciso|vou usar)/u.test(text);
+  if (!said || !(gives || /reserv|agend|marc|quero|preciso|separ/u.test(text))) return null;
   const numbered = RESOURCES.find(
     ({ kind, name }) => kind === 'projetor' && name.at(-1) === said[2],
   );
@@ -138,7 +148,31 @@ function wished(text: string): Reading['booking'] {
   let weekday = named > 0 && named < 6 ? named : null;
   if (/\bamanha\b/u.test(text)) weekday = SCHOOL.today.weekday + 1;
   if (/\bhoje\b/u.test(text)) weekday = SCHOOL.today.weekday;
-  return { wish, weekday };
+  return { wish, weekday, class: null, gives };
+}
+
+const PAGES = ['hoje', 'sala', 'mapa', 'notas', 'semana', 'escola'] as const;
+const TERM_SAID = /\b(?:([123])\s?[ºo°]?|(primeiro|segundo|terceiro))\s?tri(?:m|mestre)?\b/u;
+const RECOVERY_SAID = /\brecup(?:eracao|eracoes)?(?: final| finais)?\b/u;
+const TERM_WORDS = ['primeiro', 'segundo', 'terceiro'];
+/** What may be said around where to go. */
+const ON_THE_WAY = new Set(
+  `a o as os e em de da do no na para pra pro me quero ver abre abrir abra mostra mostrar mostre vai vamos
+  ir volta voltar troca trocar muda mudar pagina tabela turma ${PAGES.join(' ')}`.split(/\s+/u),
+);
+/** "7A 2 tri", "notas do 1º trimestre": the trimester to open, when nothing else is said. */
+function wayIn(text: string): Partial<Reading> | null {
+  const said = TERM_SAID.exec(text) ?? RECOVERY_SAID.exec(text);
+  if (!said) return null;
+  const rest: string[] = text.replace(said[0], ' ').match(/[a-z\d#]+/gu) ?? [];
+  if (!rest.every((word) => ON_THE_WAY.has(word))) return null;
+  // After the three of them, the final recovery.
+  const [, number, word] = said;
+  const term = word ? TERM_WORDS.indexOf(word) + 1 : Number(number ?? 4);
+  return {
+    page: PAGES.find((page) => rest.includes(page)) ?? (term === 4 ? 'notas' : null),
+    open: { class: null, student: null, term },
+  };
 }
 
 const NUMBERS: Record<string, number> = {
@@ -329,13 +363,13 @@ export function understand(
     const unread = isMore ? text.trim().slice(0, LONGEST) : null;
     return { reading: { ...NOTHING, booking: isMore ? null : booking, unread }, part };
   }
+  const way = wayIn(words);
+  if (way) return { reading: { ...NOTHING, ...way }, part };
   const grades = gradesIn(request, words, students, part);
   if (grades) return { reading: { ...NOTHING, ...grades }, part };
   const plainest = (): Partial<Reading> | null => {
     const page = /\b(abr|mostr|vai|ver|volt)/u.test(words)
-      ? (['hoje', 'sala', 'mapa', 'notas', 'semana'] as const).find((name) =>
-          new RegExp(String.raw`\b${name}\b`, 'u').test(words),
-        )
+      ? PAGES.find((name) => new RegExp(String.raw`\b${name}\b`, 'u').test(words))
       : undefined;
     if (page) return { page };
     if (/ajuda|abaixo/u.test(words)) return { lens: 'ajuda' };

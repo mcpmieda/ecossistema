@@ -151,6 +151,20 @@ describe('what is not of grades', () => {
   });
 });
 
+describe('where to go', () => {
+  it('is a trimester, with the page when it is said', () => {
+    const term = (text: string) => [said(text).open?.term, said(text).page];
+    expect(term('2 tri')).toEqual([2, null]);
+    expect(term('abre as notas do 1º trimestre')).toEqual([1, 'notas']);
+    expect(term('vai para o terceiro trimestre')).toEqual([3, null]);
+    expect(term('recuperação final')).toEqual([4, 'notas']);
+  });
+  it('is not a question about the trimester, nor grades in it', () => {
+    expect(said('quem passou no 2º trimestre').open ?? null).toBeNull();
+    expect(said('no 1 tri o 3 tirou 8').open ?? null).toBeNull();
+  });
+});
+
 describe('bookings', () => {
   const free = { at: () => ({}) };
   const all = (booking: Booking, ...things: string[]) => ({
@@ -160,9 +174,18 @@ describe('bookings', () => {
   const ask = (text: string) => said(text).booking ?? undefined;
 
   it('understands the thing and the day', () => {
-    expect(ask('Reserve o projetor 2 para quinta')).toEqual({ wish: 'projetor-2', weekday: 4 });
-    expect(ask('quero a sala de vídeo amanhã')).toEqual({ wish: 'sala', weekday: 4 });
-    expect(ask('agendar um projetor')).toEqual({ wish: 'projetor', weekday: null });
+    const wish = (what: string, weekday: number | null, gives = false) => ({
+      wish: what,
+      weekday,
+      class: null,
+      gives,
+    });
+    expect(ask('Reserve o projetor 2 para quinta')).toEqual(wish('projetor-2', 4));
+    expect(ask('quero a sala de vídeo amanhã')).toEqual(wish('sala', 4));
+    expect(ask('agendar um projetor')).toEqual(wish('projetor', null));
+    // It says "reserva" too, and is the other way round.
+    expect(ask('cancela a reserva do projetor de quinta')).toEqual(wish('projetor', 4, true));
+    expect(ask('não vou usar a sala de vídeo')).toEqual(wish('sala', null, true));
     expect(ask('o projetor queimou')).toBeUndefined();
   });
   it('takes the next lesson of the class, and never one that is over', () => {

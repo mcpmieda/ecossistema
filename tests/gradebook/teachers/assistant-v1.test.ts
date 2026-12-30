@@ -35,6 +35,7 @@ const person: PortalPersonV1 = { oid: HELENA.id, name: HELENA.name, admin: false
 const NOTHING: AssistantReadingV1 = {
   page: null,
   lens: null,
+  open: null,
   part: null,
   marks: [],
   found: [],
@@ -240,6 +241,14 @@ describe('whose each grade is', () => {
     // By the number itself, as good as by the name.
     expect(fits('o 4 tirou 8', { students: [4], value: 8 })).toBe(true);
     expect(fits('#4 tirou 8 e o resto 6', { students: [5], value: 6 })).toBe(true);
+  });
+  it('is not the number of a class', () => {
+    expect(fits('no 8A, #4 tirou 9', { students: [8], value: 9 })).toBe(false);
+    expect(fits('no 8º a, #4 tirou 9', { students: [4], value: 9 })).toBe(true);
+  });
+  it('is taken away only from who was said', () => {
+    expect(fits('apaga a de #4', { students: [4], value: 'apagar' })).toBe(true);
+    expect(fits('apaga a de todos', { students: [5], value: 'apagar' })).toBe(false);
   });
   it('is not the one with the same number in another class', () => {
     expect(fits('{8A:4} tirou 9', { students: [4], value: 9 })).toBe(false);

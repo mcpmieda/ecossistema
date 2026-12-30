@@ -310,11 +310,11 @@ describe('the robot’s field', () => {
     await say('abrir a semana');
     expect(location.hash).toBe('#notas');
     await act(async () => {
-      fireEvent.click(screen.getByLabelText('Enviar o áudio'));
+      fireEvent.click(screen.getByRole('button', { name: 'Enviar' }));
     });
     await vi.waitFor(() => expect(location.hash).toBe('#semana'), 3000);
   });
-  it('sends by itself what was said when the thirty seconds are over', async () => {
+  it('sends by itself what was said when its minute is over', async () => {
     open('notas');
     const microphone = await screen.findByLabelText('Segure para falar');
     vi.useFakeTimers();
@@ -322,12 +322,13 @@ describe('the robot’s field', () => {
       await act(async () => {
         fireEvent.pointerDown(microphone, { button: 0 });
       });
-      expect(document.querySelector('.ta-hearing strong')!.textContent).toBe('30');
+      const row = document.querySelector('.ta-hearing')!;
+      expect(row.textContent).toContain('0:00');
       await say('abrir a semana');
-      await act(() => vi.advanceTimersByTimeAsync(29_000));
-      expect(document.querySelector('.ta-hearing strong')!.textContent).toBe('1');
+      await act(() => vi.advanceTimersByTimeAsync(55_000));
+      expect(row.textContent).toMatch(/0:55.*Envia sozinho em 5 s/u);
       expect(location.hash).toBe('#notas');
-      await act(() => vi.advanceTimersByTimeAsync(3000));
+      await act(() => vi.advanceTimersByTimeAsync(7000));
       expect(location.hash).toBe('#semana');
     } finally {
       vi.useRealTimers();
@@ -374,6 +375,7 @@ describe('the robot’s field', () => {
     const reading = {
       page: null,
       lens: null,
+      open: null,
       part: null,
       marks: [],
       found: [],
@@ -432,6 +434,37 @@ describe('the robot’s field', () => {
           said: 'Quem mais faltou foi {6A:2}, e no 9A foi {9A:1}.',
         },
       ]);
+    });
+    it('opens what it is told to: a class, a student of it and the trimester', async () => {
+      claude = {
+        state: 'read',
+        reading: { ...reading, open: { class: '3', student: 1, term: 1 }, line: 'É {9A:1}.' },
+        left,
+      };
+      open('sala');
+      await ask('abre a ficha de quem está pior nas minhas turmas, no primeiro');
+      expect(await screen.findByText(/^É Alana/u)).toBeTruthy();
+      expect(document.querySelector('.tr-side')?.textContent).toMatch(/Alana.*9A, número 1/u);
+      expect(document.querySelector('.tr-side [data-mark-column]')).toBeTruthy();
+    });
+    it('goes to a trimester of another class by itself', async () => {
+      open('notas');
+      await ask('9a 2 tri');
+      expect(await screen.findByText('9A, 2º trimestre.')).toBeTruthy();
+      expect(asked).toHaveLength(0);
+    });
+    it('takes a grade away only after the teacher says so', async () => {
+      claude = {
+        state: 'read',
+        reading: { ...reading, part: '111', marks: [{ students: [1], value: 'apagar' }] },
+        left,
+      };
+      open('notas');
+      await ask('tira a nota da Alana na prova, foi engano');
+      const save = await screen.findByRole('button', { name: 'Gravar' });
+      expect(sent).toHaveLength(0);
+      fireEvent.click(save);
+      expect(await screen.findByText(/1 nota apagada/u)).toBeTruthy();
     });
     it('shows it the students of another class when it asks to see them', async () => {
       claude = { state: 'read', reading: { ...reading, look: ['3'], line: 'Vou ver.' }, left };
@@ -1164,6 +1197,17 @@ describe('the week', () => {
       expect(location.hash).toBe('#semana');
       expect(isBooked(/Sala de vídeo/u)).toBe('true');
       fireEvent.click(screen.getByRole('button', { name: 'Devolver' }));
+      expect(isBooked(/Sala de vídeo/u)).toBe('false');
+      fireEvent.click(book(/Sala de vídeo/u));
+      await act(() => vi.advanceTimersByTimeAsync(0));
+      expect(isBooked(/Sala de vídeo/u)).toBe('true');
+      // "Cancela a reserva" says "reserva" too, and is the other way round.
+      fireEvent.change(screen.getByLabelText('Peça ao portal'), {
+        target: { value: 'cancela a reserva da sala de vídeo' },
+      });
+      fireEvent.click(screen.getByLabelText('Enviar'));
+      await act(() => vi.advanceTimersByTimeAsync(2000));
+      expect(screen.getByText(/^Devolvido: Sala de vídeo, 9A, amanhã/iu)).toBeTruthy();
       expect(isBooked(/Sala de vídeo/u)).toBe('false');
     } finally {
       vi.useRealTimers();

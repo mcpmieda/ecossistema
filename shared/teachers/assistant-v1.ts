@@ -49,15 +49,23 @@ export type AssistantRequestV1 = {
 };
 /** What was understood, before the page checks it against the class and the teacher says yes. */
 export type AssistantReadingV1 = {
-  page: 'hoje' | 'sala' | 'mapa' | 'notas' | 'semana' | null;
+  page: 'hoje' | 'sala' | 'mapa' | 'notas' | 'semana' | 'escola' | null;
   lens: 'ajuda' | 'falta' | 'regua' | null;
+  /** What opens on the page: a class, by its id, a student of it and the trimester. */
+  open: { class: string | null; student: number | null; term: number | null } | null;
   /** The assessment the grades are of; null for the one the teacher is at. */
   part: string | null;
   /** Each grade and whom it may be of: more than one when the name is of several. */
-  marks: { students: number[]; value: number | 'NF' }[];
-  /** Of the first class. */
+  marks: { students: number[]; value: number | 'NF' | 'apagar' }[];
+  /** Of the class that opens or, without one, of the first. */
   found: { number: number; text: string }[];
-  booking: { wish: string; weekday: number | null } | null;
+  /** What is wanted for a lesson of a class, or given back: null is any day, and any class of theirs. */
+  booking: {
+    wish: string;
+    weekday: number | null;
+    class: string | null;
+    gives: boolean;
+  } | null;
   /** The answer. A student is "{6A:4}": the page writes the name. */
   line: string;
   /** What was said of a grade and is not understood: then nothing of the request is taken. */

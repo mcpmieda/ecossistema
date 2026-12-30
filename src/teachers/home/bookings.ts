@@ -106,11 +106,11 @@ export function useBookings(onProblem: (line: string) => void) {
       else if (held) unwanted.current.add(`${time} ${resource}`);
     },
     /** What this teacher has booked from today on, in order. */
-    mine: comingLessons(0, 35).flatMap(({ lesson, day }) =>
+    mine: comingLessons(0, 35).flatMap((coming) =>
       RESOURCES.filter(({ id }) => {
-        const held = at(day, lesson)[id];
-        return held && !held.teacher && held.label === lesson.group.label;
-      }).map((resource) => ({ lesson, day, resource })),
+        const held = at(coming.day, coming.lesson)[id];
+        return held && !held.teacher && held.label === coming.lesson.group.label;
+      }).map((resource) => ({ ...coming, resource })),
     ),
   };
 }
@@ -134,3 +134,17 @@ export function placeFor(
   }
   return ahead.length ? 'taken' : 'none';
 }
+/** Which of the teacher's bookings is to be given back: of what is wished and, when they are said, of the
+ * day and of the class. */
+export const heldFor = (
+  { mine }: Pick<BookingsState, 'mine'>,
+  wish: string,
+  { group, weekday, now }: { group: string | undefined; weekday: number | null; now: number },
+) =>
+  mine.filter(
+    (place) =>
+      [place.resource.id, place.resource.kind].includes(wish) &&
+      (weekday === null || place.lesson.weekday === weekday) &&
+      (group === undefined || place.lesson.group.id === group) &&
+      !isOver(place, now),
+  );
