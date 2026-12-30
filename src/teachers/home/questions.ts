@@ -225,7 +225,9 @@ function pieces(said: string) {
       if (found) text = found.rest;
       return found?.part.name ?? '';
     },
+    // "Diz os nomes", and "no nome", which is how the microphone writes "no nono".
     knows: (...known: readonly ReadonlySet<string>[]) =>
+      !/\b[nd][ao] nome\b/u.test(text) &&
       (text.match(/[a-z\d]+/gu) ?? []).every((word) => known.some((words) => words.has(word))),
     has: (words: RegExp) => words.test(text),
   };

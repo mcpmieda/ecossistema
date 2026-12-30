@@ -3903,11 +3903,14 @@ mais acesso ao centro. Tem que ser rápido, não pode ficar demorando não".
 
 - Em Painel dos Professores › Assistente, **Quem escreve o que ele fala** troca entre **Navegador**, que continua sendo o normal, e
   **Cloudflare**. Vale na hora, para todos, sem publicar nada.
-- Na Cloudflare, o portal grava a fala e o modelo Whisper a escreve, sabendo os nomes da turma aberta, as avaliações e as turmas do
-  professor. A gravação não fica guardada, nem na escola nem na Cloudflare, e não treina nada. No navegador, a voz vai ao Google ou à
-  Microsoft, como já ia.
+- Na Cloudflare, o portal grava a fala e o modelo Whisper a escreve, sabendo só os primeiros nomes da turma aberta. A gravação não fica
+  guardada, nem na escola nem na Cloudflare, e não treina nada. No navegador, a voz vai ao Google ou à Microsoft, como já ia.
 - O Painel mostra os dois lado a lado, com as falas de verdade: quantas saíram grátis, em quanto tempo o microfone abre e em quanto tempo
   o texto aparece.
 - **Custo:** US$ 0,0005 por minuto, com cerca de 200 minutos grátis por dia para a escola. Entra no teto do mês. Cada pessoa tem 30
   minutos de fala por dia.
+- **Resultado do teste, no mesmo dia**, com 1.048 gravações de voz sintética mandadas pelo site: a Cloudflare acerta mais os nomes (472 de
+  504, contra 448) e a fala enrolada, e empata com barulho, onde erra um pouco mais. Demora uns 2 segundos para escrever, contra 0,35 do
+  navegador. **O navegador continua sendo o normal**, até o responsável comparar no celular dele. Os números estão em
+  `docs/teachers/README.md`.
 - **Migration:** `gradebook-simplified/0044`, a aplicar ANTES do deploy.

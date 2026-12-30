@@ -115,6 +115,7 @@ describe('what a request is about', () => {
     expect(classIn('quem do nono e do oitavo passou', third).isSaid).toBe(false);
     expect(classIn('do 6 a 9 tiraram 5', second).group).toBe(second);
     expect(classIn('às 8 h eu tenho aula', first).isSaid).toBe(false);
+    expect(classIn('Davi tirou 9,6B', first).isSaid).toBe(false);
   });
   it('is none when the class is not of this teacher, and never the open one', () => {
     expect(classIn('7B: o 3 tirou 7', first)).toMatchObject({ group: undefined, label: '7B' });

@@ -1,6 +1,9 @@
 import './invented-school';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import type { Known } from '../../src/teachers/home/answers';
+import { expectedWords } from '../../src/teachers/home/expected';
 import { recordedDictation } from '../../src/teachers/home/recording';
+import { SCHOOL } from '../../src/teachers/school';
 
 /** A microphone and a recorder of the browser, which the test holds. */
 const track = { stop: vi.fn() };
@@ -145,6 +148,14 @@ it('asks once more when it did not get there, and then says so', async () => {
     again.stop();
     await last(`idle ${why}`);
   }
+});
+it('is told whom it may hear of in the class in sight, and nothing that a noise could turn into a request', () => {
+  const [group] = SCHOOL.classes;
+  const grades = Object.fromEntries(SCHOOL.classes.map(({ id, students }) => [id, [...students]]));
+  const known = { group, grades, inSight: true } as unknown as Known;
+  const first = [...new Set(group!.students.map(({ name }) => name.split(' ')[0]))];
+  expect(expectedWords(known)).toBe(`Alunos: ${first.join(', ')}.`);
+  expect(expectedWords({ ...known, inSight: false })).toBe('');
 });
 it('is not there where the browser does not record', () => {
   vi.unstubAllGlobals();
