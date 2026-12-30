@@ -12,6 +12,8 @@ import {
   type TermIdV1,
 } from '../../../shared/teachers/panel-v1';
 
+/** Longer than this, on a phone, it will not come. */
+const PATIENCE_MS = 30_000;
 /** The whole panel comes in one answer, and so does what it became after each change. */
 export async function askPanel(
   year: number,
@@ -19,6 +21,7 @@ export async function askPanel(
 ): Promise<TeachersPanelV1> {
   const response = await fetch(`${TEACHERS_PANEL_PATH_V1}?ano=${year}`, {
     credentials: 'same-origin',
+    signal: AbortSignal.timeout(PATIENCE_MS),
     ...(change && {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },

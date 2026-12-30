@@ -11,7 +11,7 @@ import {
   Switch,
   TextField,
 } from '@heroui/react';
-import { X, type LucideIcon } from 'lucide-react';
+import { Pencil, X, type LucideIcon } from 'lucide-react';
 import type { TeacherV1 } from '../../../shared/teachers/panel-v1';
 import { teacherPhotoSrcV1 } from '../../../shared/teachers/portal-v1';
 import { DeskEmptyV1, DeskLinesSkeletonV1 } from '../../shared/ui/desk-v1';
@@ -189,15 +189,29 @@ export function Confirm({
   );
 }
 
-/** A line of a short list, with the button that takes it away. */
+/** A line of a short list, with the button that takes it away and, where it is written here, the one that
+ * puts it right. */
 export function Line({
   children,
+  edit,
+  onEdit,
   remove,
   onRemove,
-}: Readonly<{ children: ReactNode; remove: string; onRemove: () => void }>) {
+}: Readonly<{
+  children: ReactNode;
+  edit?: string;
+  onEdit?: () => void;
+  remove: string;
+  onRemove: () => void;
+}>) {
   return (
     <li>
       <span>{children}</span>
+      {onEdit ? (
+        <Button isIconOnly size="sm" variant="ghost" aria-label={edit} onPress={onEdit}>
+          <Pencil size={15} aria-hidden="true" />
+        </Button>
+      ) : null}
       <Button isIconOnly size="sm" variant="ghost" aria-label={remove} onPress={onRemove}>
         <X size={16} aria-hidden="true" />
       </Button>
