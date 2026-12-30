@@ -589,6 +589,8 @@ body {
   min-width: 0;
   flex: 1;
   grid-auto-columns: minmax(max-content, 1fr);
+  /* In the middle, the first ones would be out of reach when they do not fit. */
+  justify-content: start;
   scrollbar-width: none;
 }
 .tp-one > header .button--ghost {

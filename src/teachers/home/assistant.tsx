@@ -1253,7 +1253,8 @@ export function examplesFor(known: Known): readonly Example[] {
     where: ActionV1<'students'>['where'],
     first: 'most' | 'least' = 'most',
   ): Example[] => {
-    const when = String(term.id) as '1' | '2' | '3';
+    // The absences are only of the month.
+    const when = of === 'absences' ? '' : (String(term.id) as '1' | '2' | '3');
     const what = { classes: [], when, of, part: '', first, top: 0, where, open: false };
     const action: AssistantActionV1 = { do: 'students', ...what };
     const read = readAction(action, known);

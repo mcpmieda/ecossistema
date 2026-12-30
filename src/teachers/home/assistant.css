@@ -85,6 +85,8 @@
   background: #fff;
   color: #181d62;
   touch-action: none;
+  /* It grows to where there is room, off the edge of the screen and the bar of the pages. */
+  transform-origin: 74% 88%;
   transition:
     background-color 0.2s,
     scale 0.3s cubic-bezier(0.3, 1.25, 0.4, 1),
@@ -112,8 +114,8 @@
 /* Up there it goes on by itself. */
 .ta-lock {
   position: absolute;
-  bottom: calc(100% + 32px);
-  left: 50%;
+  bottom: calc(100% + 34px);
+  left: calc(50% - 6px);
   display: grid;
   width: 42px;
   padding: 12px 0 7px;
@@ -598,7 +600,8 @@
     --held: 2.1;
   }
   .ta-lock {
-    bottom: calc(100% + 44px);
+    bottom: calc(100% + 58px);
+    left: calc(50% - 13px);
   }
   .ta form {
     min-height: 60px;
