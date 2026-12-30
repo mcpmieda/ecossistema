@@ -1,0 +1,276 @@
+import { invented, NOW } from './invented-school';
+import { afterAll, describe, expect, it } from 'vitest';
+import type { ActionV1, AssistantActionV1 } from '../../shared/teachers/assistant-v1';
+import { readAction } from '../../src/teachers/home/actions';
+import type { Known } from '../../src/teachers/home/answers';
+import { numbersFor, withNames } from '../../src/teachers/home/asked';
+import { partToType, standingOf } from '../../src/teachers/home/standing';
+import type { Reading } from '../../src/teachers/home/understand';
+import { classTerm, openSchool, SCHOOL, type Grades } from '../../src/teachers/school';
+
+/** The same school with two trimesters: in the second one the marks are the first one's, but for the first
+ * student of each class, who has the most of all in it. */
+const twoTerms = () => {
+  const school = invented({
+    terms: [
+      { id: 1, from: '2027-02-08', to: '2027-05-14', closesOn: '2027-05-14', state: 'closed' },
+      { id: 2, from: '2027-05-17', to: '2027-09-03', closesOn: '2027-09-03', state: 'open' },
+      { id: 3, from: '2027-09-06', to: '2027-12-17', closesOn: null, state: 'ahead' },
+    ],
+    daysOff: [{ day: '2027-03-15', text: 'Feriado da cidade' }],
+  });
+  return {
+    ...school,
+    classes: school.classes.map((group) => ({
+      ...group,
+      students: group.students.map((student) => {
+        const prova = student.marks[`${group.id}11`];
+        const first = { [`${group.id}21`]: 8.5, [`${group.id}22`]: 5 };
+        const again =
+          student.number === 1 ? first : prova !== undefined && { [`${group.id}21`]: prova };
+        return { ...student, marks: { ...student.marks, ...again } };
+      }),
+    })),
+  };
+};
+const known = (page: 'hoje' | 'sala', group = SCHOOL.classes[0]!, term = 1): Known => {
+  const grades: Grades = Object.fromEntries(
+    SCHOOL.classes.map(({ id, students }) => [
+      id,
+      students.map((student) => ({ ...student, absences: student.number % 7 })),
+    ]),
+  );
+  const termOf = (id: string) =>
+    classTerm(SCHOOL.terms[term - 1]!, SCHOOL.classes.find((one) => one.id === id)!.parts);
+  return {
+    grades,
+    termOf,
+    group,
+    inSight: page === 'sala',
+    now: NOW,
+    booked: [],
+    partOf: (one) => partToType(grades[one.id]!, termOf(one.id)),
+  };
+};
+const STUDENTS: ActionV1<'students'> = {
+  do: 'students',
+  classes: [],
+  when: '',
+  of: 'sum',
+  part: '',
+  first: 'most',
+  top: 0,
+  where: [],
+  open: false,
+};
+const CLASSES: ActionV1<'classes'> = {
+  do: 'classes',
+  classes: [],
+  when: '',
+  of: 'share',
+  part: '',
+  first: 'least',
+  why: false,
+  open: false,
+};
+const read = (action: AssistantActionV1, at: Known) => {
+  const reading = readAction(action, at);
+  if (typeof reading === 'string') throw new Error(reading);
+  return reading;
+};
+const BELOW = [{ of: 'below', part: '', is: '=', value: 1 }] as const;
+const cardsOf = ({ cards }: Reading) => cards.map(({ label }) => label);
+
+afterAll(() => openSchool(invented()));
+
+describe('who has the most', () => {
+  it('is asked of every class when none is in sight, and nothing opens', () => {
+    openSchool(twoTerms());
+    const at = known('hoje', SCHOOL.classes[0]!, 2);
+    const doubt = read(STUDENTS, at);
+    expect(doubt.line).toBe('Do 2º trimestre ou do ano todo?');
+    expect(cardsOf(doubt)).toEqual(['2º trimestre', 'Ano todo']);
+    // Touched, a card has all it takes.
+    const year = read(doubt.cards[1]!.action!, at);
+    expect(year.line).toBe(
+      'Maior soma no ano, nas suas 3 turmas: {6A:1} (6A), {8A:1} (8A) e {9A:1} (9A), com 20,5; ' +
+        '{6A:2} (6A) e {6A:3} (6A), com 18,0; e mais 41 com o mesmo.',
+    );
+    expect([year.target, year.open, year.page, year.cards]).toEqual([undefined, null, null, []]);
+  });
+  it('is of the class in sight, which lights them, with the year a touch away', () => {
+    openSchool(twoTerms());
+    const reading = read(STUDENTS, known('sala', SCHOOL.classes[1]!, 2));
+    expect(reading.line).toMatch(/^Maior soma no 2º trimestre, no 8A: \{8A:1\}, com 13,5; /u);
+    expect(reading.target!.label).toBe('8A');
+    expect(reading.found[0]).toEqual({ number: 1, text: '13,5' });
+    expect(cardsOf(reading)).toEqual(['Ano todo']);
+  });
+  it('is counted as the sheet counts it', () => {
+    openSchool(invented());
+    const at = known('sala');
+    const { found } = read({ ...STUDENTS, top: 28 }, at);
+    const term = at.termOf('1');
+    const sums = at.grades[1]!.map((one) => standingOf(one, term).sum!);
+    expect(found.map(({ text }) => Number(text.replace(',', '.')))).toEqual(
+      [...sums].sort((a, b) => b - a),
+    );
+  });
+});
+
+describe('who is in some way', () => {
+  it('is counted out of everybody, by every condition', () => {
+    openSchool(invented());
+    const at = known('sala');
+    const term = at.termOf('1');
+    const below = at.grades[1]!.filter((one) => standingOf(one, term).level === 'below');
+    const { line, found } = read({ ...STUDENTS, of: 'missing', where: [...BELOW] }, at);
+    expect(line).toMatch(
+      new RegExp(`^Abaixo do mínimo no 1º trimestre, no 6A: ${below.length} de 28 alunos\\. `, 'u'),
+    );
+    expect(found).toHaveLength(below.length);
+    const absent = { of: 'absences', part: '', is: '>', value: 5 } as const;
+    const both = below.filter(({ absences }) => absences! > 5);
+    expect(read({ ...STUDENTS, of: 'missing', where: [...BELOW, absent] }, at).line).toContain(
+      `Abaixo do mínimo e com faltas no mês acima de 5 no 1º trimestre, no 6A: ${both.length} de 28`,
+    );
+  });
+  it('is nobody, and that is said', () => {
+    openSchool(invented());
+    const full = { of: 'mark', part: 'prova', is: '>', value: 8 } as const;
+    expect(
+      read({ ...STUDENTS, of: 'mark', part: 'prova', where: [full] }, known('sala')).line,
+    ).toBe('Ninguém com nota em Prova acima de 8,0 no 1º trimestre, no 6A.');
+  });
+  it('is not made up without what it takes', () => {
+    openSchool(invented());
+    const at = known('sala');
+    expect(readAction({ ...STUDENTS, of: 'mark', part: 'maquete' }, at)).toBe(
+      'Não achei “maquete” no 1º trimestre.',
+    );
+    expect(readAction({ ...STUDENTS, when: '2' }, at)).toBe('O 2º trimestre ainda não começou.');
+    expect(readAction({ ...STUDENTS, classes: ['7C'] }, at)).toBe('7C não é uma turma sua.');
+    for (const one of Object.values(at.grades).flat()) one.absences = null;
+    expect(readAction({ ...STUDENTS, of: 'absences' }, at)).toBe(
+      'As faltas do mês ainda não chegaram.',
+    );
+  });
+});
+
+describe('a student', () => {
+  it('has each trimester, the year and the absences, and the names only when it is shown', () => {
+    openSchool(twoTerms());
+    const at = known('hoje');
+    const { line } = read({ do: 'student', who: ['8A:1'], when: '', part: '', open: false }, at);
+    expect(line).toBe(
+      '{8A:1} (8A): 7,0 no 1º e 13,5 no 2º trimestre. No ano, 20,5 de 100,0, faltam 39,5 para o mínimo. 1 falta no mês.',
+    );
+    expect(withNames(line, at.grades)).toMatch(/^Alana \w+ \(8A\): /u);
+  });
+  it('is chosen by the teacher when the name is of two, and opens when asked for', () => {
+    openSchool(invented());
+    const who = ['6A:1|9A:1'];
+    const doubt = read({ do: 'student', who, when: '', part: '', open: true }, known('hoje'));
+    expect([doubt.line, ...cardsOf(doubt)]).toEqual([
+      'De quem você fala?',
+      '{6A:1} (6A)',
+      '{9A:1} (9A)',
+    ]);
+    // Too many to choose from with a touch.
+    const nine = Array.from({ length: 9 }, (_, at) => `9A:${at + 1}`).join('|');
+    const many = read(
+      { do: 'student', who: [nine], when: '', part: '', open: false },
+      known('hoje'),
+    );
+    expect([many.line, many.cards]).toEqual(['São 9 alunos com esse nome. De qual turma?', []]);
+    const chosen = read(doubt.cards[1]!.action!, known('hoje'));
+    expect(chosen.target!.label).toBe('9A');
+    expect(chosen.open).toEqual({ class: '3', student: 1, term: null });
+  });
+});
+
+describe('the classes', () => {
+  it('are side by side, or one of them in full', () => {
+    openSchool(invented());
+    const all = read({ ...CLASSES, classes: ['todas'] }, known('sala'));
+    expect(all.line).toMatch(/^Aproveitamento no 1º trimestre, nas suas 3 turmas: .*8A, \d+%/u);
+    const one = read({ ...CLASSES, why: true }, known('sala'));
+    expect(one.line).toMatch(
+      /^6A no 1º trimestre: 28 alunos, aproveitamento de \d+%\. \d+ com o mínimo ou mais e \d+ abaixo.*Falta lançar 3 notas\. \d+ faltas no mês\. O que mais pesa no 6A: Caderno, média 3,4 de 5,0; 4 alunos sem fazer/u,
+    );
+  });
+});
+
+describe('the lessons', () => {
+  const day = (day: number, name = '') =>
+    read({ do: 'lessons', day, class: name }, known('hoje')).line;
+  it('are the ones of the day and, without school, the usual ones too', () => {
+    openSchool(twoTerms());
+    expect(day(1)).toBe(
+      'Segunda-feira, 15 de março, não há aula (Feriado da cidade). No horário normal, você tem 1 aula: 08:30 6A.',
+    );
+    expect(day(3)).toBe('Quarta-feira, 10 de março, você tem 2 aulas: 08:30 6A e 10:15 8A.');
+    expect(day(6)).toBe('Sábado, 13 de março, você não tem aula.');
+    expect(day(0, '9A')).toBe(
+      'Próxima aula: amanhã, 07:00, 9A. Na semana normal, 2 aulas no 9A: terça 07:00, quinta 07:00.',
+    );
+  });
+});
+
+describe('grades, wherever the teacher is', () => {
+  const GRADE: ActionV1<'grade'> = {
+    do: 'grade',
+    class: '',
+    part: 'prova',
+    when: '',
+    marks: [],
+    rest: null,
+    doubt: '',
+  };
+  const mark = (who: string) => ({ ...GRADE, marks: [{ who, value: 7 }] });
+  it('are of the class of whoever was named', () => {
+    openSchool(invented());
+    const reading = read(mark('8A:22'), known('sala'));
+    expect([reading.target!.label, reading.part!.name]).toEqual(['8A', 'Prova']);
+    expect(reading.marks).toEqual([{ number: 22, value: 7 }]);
+    expect(read(mark('6A:1|6A:9'), known('sala')).doubts).toEqual([{ numbers: [1, 9], value: 7 }]);
+    expect(cardsOf(read(mark('6A:1|8A:1'), known('hoje')))).toHaveLength(2);
+  });
+  it('are of the rest only for whoever has none in that assessment', () => {
+    openSchool(invented());
+    const rest = read({ ...mark('8A:22'), rest: 5 }, known('sala')).marks;
+    expect(rest).toEqual([
+      { number: 22, value: 7 },
+      { number: 23, value: 5 },
+      { number: 24, value: 5 },
+    ]);
+  });
+  it('go nowhere else than where it was said', () => {
+    openSchool(twoTerms());
+    const at = known('sala', SCHOOL.classes[0]!, 2);
+    expect(readAction({ ...mark('6A:1'), part: 'maquete' }, at)).toMatch(/^Não achei “maquete”/u);
+    const other = read({ ...mark('6A:1'), when: '1' }, at);
+    expect(other.marks).toEqual([]);
+    expect(other.line).toContain('As notas vão no trimestre que está na tela, o 2º.');
+    const two = { ...GRADE, marks: [...mark('6A:1').marks, ...mark('8A:1').marks] };
+    expect(readAction(two, at)).toMatch(/turmas diferentes/u);
+  });
+});
+
+it('gives Claude the numbers it asks for, and nobody’s name', () => {
+  openSchool(twoTerms());
+  const study = { do: 'study', classes: ['8A'], who: [], when: '' } as const;
+  const lines = numbersFor({ ...study, classes: ['8A'], who: [] }, known('hoje'));
+  expect(lines.slice(0, 2)).toEqual([
+    expect.stringMatching(/^8A no 1º trimestre: 24 alunos/u),
+    expect.stringMatching(/^8A no 2º trimestre: 24 alunos/u),
+  ]);
+  expect(lines).toHaveLength(26);
+  expect(lines.join('\n')).not.toMatch(/alana|breno|camila/iu);
+  // Of all of them, only how each class is.
+  expect(numbersFor({ ...study, classes: [], who: [] }, known('hoje'))).toHaveLength(6 + 81);
+  const [one] = numbersFor({ ...study, classes: [], who: ['8A:1'] }, known('hoje'));
+  expect(one).toBe(
+    '{8A:1}: 1º 7,0 (Caderno 4,0, Prova 3,0); 2º 13,5 (Prova 8,5, Simulado 5,0); 3º sem nota; faltas no mês 1',
+  );
+});

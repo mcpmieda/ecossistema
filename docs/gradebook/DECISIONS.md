@@ -3720,9 +3720,8 @@ numeros é muito perigoso errar"; e, em seguida, "o professor pode pedir pelo nu
 
 - **O robô conversa** (responsável, no mesmo dia: "Nem um oi que eu dou. Poderia ser mais agentico [...] não tagarelando mas sim
   fornecendo as informações"): cumprimenta, responde com os números e no máximo um fato a mais, em até três frases, e lembra
-  das últimas três perguntas. Sabe do ano e dos prazos, das aulas e reservas do professor, de como está cada turma dele, dos
-  três trimestres de cada aluno da turma aberta e de quantos alunos a escola tem. Para responder sobre os alunos de outra
-  turma, pede para ver a turma, e isso conta como outra pergunta. Não opina sobre a vida, a saúde ou o jeito de um aluno.
+  das últimas três perguntas. Como ele responde sobre notas e turmas mudou na BN-DEC-161. Não opina sobre a vida, a saúde ou o
+  jeito de um aluno.
 - **O robô com mais poder** (responsável: "Ele tem que ter mais poder no portal"): abre uma turma, a ficha de um aluno, um
   trimestre ("7A 2 tri") ou a escola em 3D, reserva e cancela, e propõe apagar uma nota, só de quem foi citado. Gravar
   continua sendo do professor. A nota vai no trimestre que está na tela, e a faixa diz qual é.
@@ -3748,3 +3747,22 @@ não ficar aquelas notas lá muito achatadas".
 - **O nome recolhe:** ao arrastar, ficam o número e a foto, com um anel na cor da situação do aluno, e o Total na direita. Os
   nomes das colunas continuam no topo ao descer a página.
 - **Uma lista só:** a turma deixou de ser dividida em duas metades no computador, que apertavam as linhas. Agora a página rola.
+
+## BN-DEC-161 - O robô do professor não calcula: ele entende, e a página responde
+
+**Data:** 30/12/2026. **Origem:** responsável, usando o robô no celular: "as vezes quando tô em uma turma ela só encherga aquela
+turma"; "Ele poderia ter perguntado e aparecido 2 cartões pra pessoa clicar e responder"; "é como se tivesse esquecido o contexto";
+"usar nossos sistemas para talvez ja deixar pronto um dado em que ele não precise procurar demais"; e, sobre as aulas de segunda nas
+férias, "poderia ter respondido como complemento que já segunda tinha x aulas".
+
+- **O Claude só diz o que o professor quer;** a conta e o texto da resposta são da página, com o mesmo cálculo da tabela e sobre
+  todas as turmas dele. Número de IA não aparece em resposta de nota. Só conselho, tendência e resumo levam os números ao Claude, e
+  sem nome.
+- **A pergunta é de todas as turmas** quando nenhuma está na tela, e a página não muda de lugar para responder. Com uma turma na
+  tela, é dela; "todas as turmas" e o nome de outra valem de qualquer lugar.
+- **Na dúvida entre o trimestre e o ano, ele pergunta com dois cartões.** Com uma turma, responde pelo trimestre da tela e deixa o ano
+  a um toque.
+- **A resposta diz o que contou:** a medida, o período, as turmas e de quantos alunos. A soma do ano é a dos trimestres, sem a
+  recuperação final, e ele nunca diz que alguém está aprovado.
+- **Aulas:** sem aula no dia, ele diz o motivo e o horário normal.
+- O que as perguntas comuns pedem é entendido no próprio portal, sem custo.

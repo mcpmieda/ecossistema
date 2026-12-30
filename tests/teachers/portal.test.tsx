@@ -7,7 +7,12 @@ import { RELEASE_MS_V1 } from '../../src/platform/back-closes-overlay-v1';
 import { GradesPhone } from '../../src/teachers/grades';
 import { factsOf } from '../../src/teachers/home/facts';
 import { classTerm, openSchool, SCHOOL } from '../../src/teachers/school';
-import type { AssistantAnswerV1, AssistantRequestV1 } from '../../shared/teachers/assistant-v1';
+import type {
+  ActionV1,
+  AssistantActionV1,
+  AssistantAnswerV1,
+  AssistantRequestV1,
+} from '../../shared/teachers/assistant-v1';
 import type {
   ClassHistoryV1,
   TeachersPortalAnswerV1,
@@ -57,6 +62,8 @@ let school = invented();
 const asked: AssistantRequestV1[] = [];
 /** Nothing is that the school is not reached. */
 let claude: AssistantAnswerV1 | null = { state: 'off' };
+/** And with the grades it asked to see. */
+let thought: AssistantAnswerV1 | null = null;
 /** While it reads. */
 let reads: Promise<void> | undefined;
 /** What was changed in the 6A, from the newest. */
@@ -106,10 +113,11 @@ globalThis.fetch = vi.fn(async (address: RequestInfo | URL, options?: RequestIni
   const url = String(address);
   if (!url.includes('/teachers-portal')) return new Response(null, { status: 404 });
   if (url.includes('pedido')) {
-    asked.push(JSON.parse(String(options!.body)) as AssistantRequestV1);
+    const request = JSON.parse(String(options!.body)) as AssistantRequestV1;
+    asked.push(request);
     await reads;
     if (!claude) throw new TypeError('offline');
-    return Response.json(claude);
+    return Response.json((request.numbers.length > 0 && thought) || claude);
   }
   if (options?.method !== 'POST') {
     if (url.includes('historico')) return Response.json(HISTORY);
@@ -269,6 +277,26 @@ describe('the robot’s field', () => {
       expect(screen.getByLabelText('Peça ao portal')).toBeTruthy();
     }
   });
+  it('answers of every class from the first page, stays there and goes on from it', async () => {
+    asked.length = 0;
+    open('hoje');
+    await ask('quais alunos tiveram a maior nota?');
+    expect(
+      await screen.findByText(
+        /^Maior soma no 1º trimestre, nas suas 3 turmas: .*\(6A\).*com 11,0/u,
+      ),
+    ).toBeTruthy();
+    expect(location.hash).toBe('#hoje');
+    await ask('e no 8A?');
+    expect(await screen.findByText(/^Maior soma no 1º trimestre, no 8A: /u)).toBeTruthy();
+    await ask('quem mais faltou nas minhas turmas?');
+    expect(
+      await screen.findByText(
+        'Mais faltas no mês, nas suas 3 turmas: Elisa Barreto (6A), 6 faltas.',
+      ),
+    ).toBeTruthy();
+    expect(asked).toHaveLength(0);
+  });
   it('goes into a class when it is told to, from a page of every class, and asks nobody', async () => {
     asked.length = 0;
     open('semana');
@@ -420,20 +448,22 @@ describe('the robot’s field', () => {
 
   describe('with Claude', () => {
     beforeEach(() => void (asked.length = 0));
-    afterEach(() => void (claude = { state: 'off' }));
-    const reading = {
-      page: null,
-      lens: null,
-      open: null,
-      part: null,
-      marks: [],
-      found: [],
-      booking: null,
-      line: '',
-      unread: null,
-      look: [],
-    };
+    afterEach(() => {
+      claude = { state: 'off' };
+      thought = null;
+    });
     const left = { many: 40, until: 'day' as const, ending: false };
+    const answers = (action: AssistantActionV1) => void (claude = { state: 'read', action, left });
+    const say = (line: string) => answers({ do: 'say', line });
+    const GRADE: ActionV1<'grade'> = {
+      do: 'grade',
+      class: '',
+      part: 'prova',
+      when: '',
+      marks: [],
+      rest: null,
+      doubt: '',
+    };
 
     it('asks it only what the robot does not understand', async () => {
       open('notas');
@@ -442,96 +472,107 @@ describe('the robot’s field', () => {
       expect(asked).toHaveLength(0);
     });
     it('puts what it read on the page, and saves nothing before the teacher says so', async () => {
-      claude = {
-        state: 'read',
-        reading: { ...reading, part: '111', marks: [{ students: [2], value: 6.5 }] },
-        left,
-      };
+      answers({ ...GRADE, marks: [{ who: '6A:2', value: 6.5 }] });
       open('notas');
       await ask('a Breno mandou bem, dá seis e meio pra ele na prova');
       await screen.findByRole('button', { name: 'Gravar' });
-      expect(asked[0]).toMatchObject({ before: [], part: '111', classes: [{ id: '1' }] });
-      expect(asked[0]!.now).toMatch(/^quarta-feira, 10 de março de 2027, 08:5/u);
-      expect(asked[0]!.classes[0]!.students[0]).toMatchObject({
-        number: 1,
-        terms: [7, null, null],
-        missing: 11,
-        marks: { 111: 3, 114: 4 },
-      });
-      // A line of each class of the teacher, and nobody's name in any.
-      expect(asked[0]!.facts.filter((fact) => fact.startsWith('Turma '))).toHaveLength(3);
-      expect(JSON.stringify({ ...asked[0], text: '' })).not.toMatch(/alana|breno|camila|helena/iu);
+      const [request] = asked;
+      expect(request).toMatchObject({ before: [], about: '1', numbers: [] });
+      expect(request!.now[0]).toMatch(/^Agora: quarta-feira, 10 de março de 2027, 08:5/u);
+      expect(request!.now.join('\n')).toMatch(/6A \(28\), 8A \(24\), 9A \(29\)/u);
+      expect(request!.now.at(-1)).toMatch(
+        /a tabela de notas do 6A, no 1º trimestre.*Prova \(8,5\)/u,
+      );
+      // Nobody's name goes, nor any grade.
+      expect(JSON.stringify({ ...request, text: '' })).not.toMatch(/alana|breno|camila|helena/iu);
       expect(sent).toHaveLength(0);
     });
-    it('answers a question, and says when the requests are over', async () => {
-      claude = {
-        state: 'read',
-        reading: { ...reading, line: 'Quem mais faltou foi {6A:2}, e no 9A foi {9A:1}.' },
-        left,
-      };
+    it('takes a grade to the class of whoever was named, whatever is in sight', async () => {
+      answers({ ...GRADE, marks: [{ who: '9A:29', value: 7 }] });
       open('notas');
-      await ask('quem mais faltou?');
-      // The names are put back here.
-      expect(await screen.findByText(/^Quem mais faltou foi Breno.*foi Alana/u)).toBeTruthy();
+      await ask('o último da chamada do nono merece sete na prova');
+      await screen.findByRole('button', { name: 'Gravar' });
+      expect(document.querySelector('.ta-answer strong')?.textContent).toBe('1 nota do 9A');
+      expect(document.querySelector('.ts-sheet h1')?.textContent).toMatch(/^9A/u);
+    });
+    it('answers a question, and says when the requests are over', async () => {
+      say('A recuperação final começa em dezembro.');
+      open('notas');
+      await ask('quando é a recuperação?');
+      expect(await screen.findByText(/começa em dezembro/u)).toBeTruthy();
       claude = { state: 'over', left: { many: 0, until: 'day', ending: true } };
-      await ask('e no mês passado?');
+      await ask('e a do ano passado, quando foi?');
       expect(await screen.findByText(/Voltam à meia-noite/u)).toBeTruthy();
-      // The next question goes with what was said, by the class and the number.
+      // The next question goes with what was asked, done and said.
       expect(asked[1]!.before).toEqual([
         {
-          asked: 'quem mais faltou?',
-          said: 'Quem mais faltou foi {6A:2}, e no 9A foi {9A:1}.',
+          asked: 'quando é a recuperação?',
+          did: { do: 'say', line: 'A recuperação final começa em dezembro.' },
+          said: 'A recuperação final começa em dezembro.',
         },
       ]);
+    });
+    it('sees the grades only when it asks for them, by the number, and then answers', async () => {
+      answers({ do: 'study', classes: [], who: ['6A:2'], when: '' });
+      thought = { state: 'read', action: { do: 'say', line: 'A Prova pesa em {6A:2}.' }, left };
+      open('notas');
+      await ask('o que eu faço pra ajudar o Breno Lima?');
+      expect(await screen.findByText('A Prova pesa em Breno Barreto.')).toBeTruthy();
+      expect(asked.map(({ numbers }) => numbers.length)).toEqual([0, 1]);
+      expect(asked[1]!.numbers[0]).toMatch(/^\{6A:2\}: 1º 11,0 \(Caderno 4,0, Prova 7,0\)/u);
+      // It may never answer: that is said, and nothing is made up.
+      thought = null;
+      await ask('e o que eu faço com a Camila Esteves?');
+      expect(await screen.findByText(/^Não consegui ler essas notas agora/u)).toBeTruthy();
+    });
+    it('asks back with ways to go on, and takes the one that is touched', async () => {
+      answers({ do: 'ask', line: 'Lançar ou ver?', choices: ['Abre as notas do 9A', 'Nada'] });
+      open('hoje');
+      await ask('as notas do nono, por gentileza, se der');
+      expect(await screen.findByText('Lançar ou ver?')).toBeTruthy();
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Abre as notas do 9A' }));
+      });
+      await vi.waitFor(() => expect(location.hash).toBe('#notas'), 3000);
+      expect(asked).toHaveLength(1);
     });
     it('says that there is no internet, and keeps what was asked', async () => {
       claude = null;
       open('notas');
-      await ask('quem mais faltou nas minhas turmas?');
+      await ask('como eu ajudo quem vai mal?');
       expect(await screen.findByText(/^Sem internet/u)).toBeTruthy();
       expect(screen.getByLabelText<HTMLTextAreaElement>('Peça ao portal').value).toBe(
-        'quem mais faltou nas minhas turmas?',
+        'como eu ajudo quem vai mal?',
       );
     });
     it('lets go of a request when another class is chosen while it is read', async () => {
-      claude = {
-        state: 'read',
-        reading: { ...reading, part: '111', marks: [{ students: [2], value: 6 }] },
-        left,
-      };
+      answers({ ...GRADE, marks: [{ who: '6A:2', value: 6 }] });
       open('notas');
-      let answers = () => {};
-      reads = new Promise((done) => (answers = done));
+      let isRead = () => {};
+      reads = new Promise((done) => (isRead = done));
       await ask('dá seis pra segunda da chamada, na prova');
       fireEvent.click(screen.getByRole('radio', { name: /^9A/u }));
       reads = undefined;
-      await act(async () => answers());
+      await act(async () => isRead());
       expect(screen.queryByRole('button', { name: 'Gravar' })).toBeNull();
       expect(document.querySelector('.ta-answer')?.textContent).toBe('');
     });
     it('goes on saying its answer on the page it opened', async () => {
-      claude = {
-        state: 'read',
-        reading: { ...reading, open: { class: null, student: 1, term: null }, line: 'Está bem.' },
-        left,
-      };
       open('hoje');
-      await ask('abre a ficha da Alana, como ela está neste trimestre?');
-      await screen.findByText('Está bem.', {}, { timeout: 3000 });
-      await go('sala');
-      expect(screen.getByText('Está bem.')).toBeTruthy();
-    });
-    it('opens what it is told to: a class, a student of it and the trimester', async () => {
-      claude = {
-        state: 'read',
-        reading: { ...reading, open: { class: '3', student: 1, term: 1 }, line: 'É {9A:1}.' },
-        left,
-      };
-      open('sala');
-      await ask('abre a ficha de quem está pior nas minhas turmas, no primeiro');
-      expect(await screen.findByText(/^É Alana/u)).toBeTruthy();
-      expect(document.querySelector('.tr-side')?.textContent).toMatch(/Alana.*9A, número 1/u);
-      expect(document.querySelector('.tr-side [data-mark-column]')).toBeTruthy();
+      await ask('abre a ficha da Alana Prado do 6A');
+      const line = await screen.findByText(/^De quem você fala\?/u, {}, { timeout: 3000 });
+      expect(line).toBeTruthy();
+      await act(async () => {
+        fireEvent.click(screen.getAllByRole('button', { name: /^Alana .*\(6A\)/u })[0]!);
+      });
+      await vi.waitFor(
+        () =>
+          expect(document.querySelector('.tr-side')?.textContent).toMatch(/Alana.*6A, número 1/u),
+        3000,
+      );
+      expect(location.hash).toBe('#sala');
+      expect(screen.getByText(/^Alana Barreto \(6A\): /u)).toBeTruthy();
+      expect(asked).toHaveLength(0);
     });
     it('goes to a trimester of another class by itself', async () => {
       open('notas');
@@ -540,24 +581,13 @@ describe('the robot’s field', () => {
       expect(asked).toHaveLength(0);
     });
     it('takes a grade away only after the teacher says so', async () => {
-      claude = {
-        state: 'read',
-        reading: { ...reading, part: '111', marks: [{ students: [1], value: 'apagar' }] },
-        left,
-      };
+      answers({ ...GRADE, marks: [{ who: '6A:1', value: 'apagar' }] });
       open('notas');
       await ask('tira a nota da Alana na prova, foi engano');
       const save = await screen.findByRole('button', { name: 'Gravar' });
       expect(sent).toHaveLength(0);
       fireEvent.click(save);
       expect(await screen.findByText(/1 nota apagada/u)).toBeTruthy();
-    });
-    it('shows it the students of another class when it asks to see them', async () => {
-      claude = { state: 'read', reading: { ...reading, look: ['3'], line: 'Vou ver.' }, left };
-      open('notas');
-      await ask('qual turma tem mais gente perto de passar?');
-      await vi.waitFor(() => expect(asked).toHaveLength(2), 3000);
-      expect(asked.map(({ classes }) => classes.map(({ id }) => id))).toEqual([['1'], ['1', '3']]);
     });
     it('greets back by the name, with something to know, and asks nobody', async () => {
       open('notas');
@@ -566,19 +596,19 @@ describe('the robot’s field', () => {
       expect(asked).toHaveLength(0);
     });
     it('says in the suggestions that the requests are ending, and only then', async () => {
-      claude = { state: 'read', reading: { ...reading, line: 'Certo.' }, left };
+      say('Certo.');
       open('notas');
       const suggestions = () => {
         act(() => screen.getByLabelText('Peça ao portal').blur());
         fireEvent.focus(screen.getByLabelText('Peça ao portal'));
         return document.querySelector('.ta-examples')?.textContent;
       };
-      await ask('quem vai bem?');
+      await ask('me conta uma novidade');
       await screen.findByText('Certo.');
       fireEvent.click(screen.getByLabelText('Fechar'));
       expect(suggestions()).not.toMatch(/perguntas à IA/u);
       claude = { ...claude, left: { many: 9, until: 'day', ending: true } } as AssistantAnswerV1;
-      await ask('quem vai bem?');
+      await ask('me conta uma novidade');
       await screen.findByText('Certo.');
       fireEvent.click(screen.getByLabelText('Fechar'));
       expect(suggestions()).toMatch(/Restam 9 perguntas à IA hoje/u);

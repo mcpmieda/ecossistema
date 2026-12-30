@@ -1,9 +1,9 @@
-import type { PartV1 } from './portal-v1';
-
 /*
  * What the robot of the teachers' portal asks of Claude when it does not understand a request by itself
- * (BN-DEC-159). No name of a student goes: the server changes each one for the class and the number in the
- * call, and the page puts the names back in what is said.
+ * (BN-DEC-159 and 161). Claude says what is wanted, as one action, and sees no grade for it: the page has
+ * them all, does the counting and answers. Only what takes thinking over the grades goes with them, in a
+ * second request (`study`). No name of a student goes: each one is the class and the number in the call
+ * ("8A:4"), and the page puts the names back.
  */
 /** The models of Claude the school may choose for it. */
 export const ASSISTANT_MODELS_V1 = {
@@ -13,73 +13,89 @@ export const ASSISTANT_MODELS_V1 = {
 } as const;
 export type AssistantModelV1 = keyof typeof ASSISTANT_MODELS_V1;
 
-/** A student as Claude sees them. */
-export type AskedStudentV1 = {
-  number: number;
-  /** What each trimester adds up to until now; null while nothing of it is graded. */
-  terms: readonly (number | null)[];
-  /** The points to the least to pass in the trimester of the page. */
-  missing: number;
-  absences: number | null;
-  /** By the part's id, in the trimester of the page; a blank one is not here. */
-  marks: Readonly<Record<string, number | 'NF'>>;
+/** A trimester or the whole year; nothing when it was not said. */
+export type WhenV1 = '' | '1' | '2' | '3' | 'year';
+/** What students and classes are compared by: the points and what is missing to the least of them, whether
+ * who has them is below it for what was graded so far (1), the share of what was graded, how much it
+ * changed since the trimester before, the grade of one assessment, what was not done, what is still to be
+ * typed and the absences of the month. `part` is an assessment as the teacher calls it, or nothing. */
+export type MeasureV1 = {
+  of: 'sum' | 'missing' | 'below' | 'share' | 'change' | 'mark' | 'undone' | 'blank' | 'absences';
+  part: string;
 };
-export type AskedClassV1 = {
-  /** Of the subject in the class. */
-  id: string;
-  /** "6A Português". */
-  name: string;
-  parts: readonly Pick<PartV1, 'id' | 'name' | 'max'>[];
-  students: readonly AskedStudentV1[];
-};
+/** What the teacher wants, before the page checks it against the classes. A class is as the page called it,
+ * and a student "8A:4" or, when the name is of more than one, "8A:1|8A:2". Whatever was not said is empty
+ * or zero. */
+export type AssistantActionV1 =
+  | (MeasureV1 & {
+      do: 'students';
+      /** None: the one in sight or, with none in sight, all. "todas" are all, whatever is in sight. */
+      classes: string[];
+      when: WhenV1;
+      first: 'most' | 'least';
+      /** As many as were asked for. */
+      top: number;
+      where: (MeasureV1 & { is: '>' | '>=' | '<' | '<=' | '='; value: number })[];
+      open: boolean;
+    })
+  | { do: 'student'; who: string[]; when: WhenV1; part: string; open: boolean }
+  | (MeasureV1 & {
+      do: 'classes';
+      classes: string[];
+      when: WhenV1;
+      first: 'most' | 'least';
+      why: boolean;
+      open: boolean;
+    })
+  /** From 1, a Monday, to 7; without a day it is the week, with the next lesson. */
+  | { do: 'lessons'; day: number; class: string }
+  /** `rest` is the grade of whoever was not named, and with a `doubt` none is taken: half of the request
+   * could be the grade of somebody else. */
+  | {
+      do: 'grade';
+      class: string;
+      part: string;
+      when: WhenV1;
+      marks: { who: string; value: number | 'NF' | 'apagar' }[];
+      rest: number | 'NF' | null;
+      doubt: string;
+    }
+  | { do: 'book'; wish: string; day: number; class: string; gives: boolean }
+  | {
+      do: 'open';
+      page: '' | 'hoje' | 'sala' | 'mapa' | 'notas' | 'semana' | 'escola';
+      class: string;
+      /** The final recovery is the fourth. */
+      term: number;
+      lens: '' | 'ajuda' | 'falta' | 'regua';
+    }
+  | { do: 'study'; classes: string[]; who: string[]; when: WhenV1 }
+  | { do: 'ask'; line: string; choices: string[] }
+  | { do: 'say'; line: string };
+export type ActionV1<Do extends AssistantActionV1['do']> = Extract<AssistantActionV1, { do: Do }>;
+
 export type AssistantRequestV1 = {
   /** As the teacher said it, with the names. */
   text: string;
   /** Out loud: how a name is written is the browser's guess. */
   isSpoken: boolean;
-  /** What was asked and answered just before, the oldest first. */
-  before: readonly { asked: string; said: string }[];
-  /** The day and the hour, as they are said. */
-  now: string;
-  /** The year, the trimesters, the lessons and how each class of the teacher is, a line each. */
-  facts: readonly string[];
-  /** The class it is about and, when Claude asked to see them, others. */
-  classes: readonly AskedClassV1[];
-  /** The assessment the teacher is at. */
-  part: string | null;
-  resources: readonly { id: string; name: string }[];
-};
-/** What was understood, before the page checks it against the class and the teacher says yes. */
-export type AssistantReadingV1 = {
-  page: 'hoje' | 'sala' | 'mapa' | 'notas' | 'semana' | 'escola' | null;
-  lens: 'ajuda' | 'falta' | 'regua' | null;
-  /** What opens on the page: a class, by its id, a student of it and the trimester. */
-  open: { class: string | null; student: number | null; term: number | null } | null;
-  /** The assessment the grades are of; null for the one the teacher is at. */
-  part: string | null;
-  /** Each grade and whom it may be of: more than one when the name is of several. */
-  marks: { students: number[]; value: number | 'NF' | 'apagar' }[];
-  /** Of the class that opens or, without one, of the first. */
-  found: { number: number; text: string }[];
-  /** What is wanted for a lesson of a class, or given back: null is any day, and any class of theirs. */
-  booking: {
-    wish: string;
-    weekday: number | null;
-    class: string | null;
-    gives: boolean;
-  } | null;
-  /** The answer. A student is "{6A:4}": the page writes the name. */
-  line: string;
-  /** What was said of a grade and is not understood: then nothing of the request is taken. */
-  unread: string | null;
-  /** The classes whose students Claude has to see before it answers, by their ids. */
-  look: string[];
+  /** What was asked just before, what was done for it and what was answered, the oldest first. */
+  before: readonly { asked: string; did: AssistantActionV1 | null; said: string }[];
+  /** The same for every teacher in the day, a line each: the year, its trimesters and the days off. */
+  school: readonly string[];
+  /** The teacher's classes and bookings, what is in sight and the hour. */
+  now: readonly string[];
+  /** The class it is about, by its id: the one that was named or, without it, the one in sight; none on a
+   * page of all of them. A name is first of a student of it. */
+  about: string | null;
+  /** What Claude asked to see of the grades, to answer now. */
+  numbers: readonly string[];
 };
 /** How many more requests there are, and when they come back: the person's own at midnight, the
  * school's with the month. They are `ending` from nine in ten on: before it nobody is told. */
 export type AsksLeftV1 = { many: number; until: 'day' | 'month'; ending: boolean };
 export type AssistantAnswerV1 =
-  | { state: 'read'; reading: AssistantReadingV1; left: AsksLeftV1 }
+  | { state: 'read'; action: AssistantActionV1; left: AsksLeftV1 }
   | { state: 'over'; left: AsksLeftV1 }
   /** Claude did not answer, or not in a way that can be used. */
   | { state: 'away' }

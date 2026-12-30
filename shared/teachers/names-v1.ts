@@ -33,6 +33,15 @@ const ORDINARY = new Set(
   'branco claro dias feliz flor franco leal luz nova paz rosa vale'.split(' '),
 );
 
+/** What was said with no name in it: each is first of somebody of the first circle and, when it is of
+ * nobody there, of the next ones. */
+export const maskV1 = <Named extends NamedV1>(
+  text: string,
+  circles: readonly (readonly Named[])[],
+  options: { refOf: (student: Named) => string; heard: boolean },
+) =>
+  circles.reduce((known, people) => withoutNamesV1(known, people, options), text.normalize('NFC'));
+
 /** The request with each student's name changed for the number in the call ("#4"); a name of more than
  * one student becomes all of them ("#1|#2"). A name written another way is found by its sound.
  * `refOf` writes the student another way. Of what was `heard` who wrote the name is the browser: "Sofia"

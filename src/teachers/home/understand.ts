@@ -1,3 +1,4 @@
+import type { AssistantActionV1 } from '../../../shared/teachers/assistant-v1';
 import { plainV1, withoutNamesV1 } from '../../../shared/teachers/names-v1';
 import {
   isMissing,
@@ -13,8 +14,13 @@ import { RESOURCES } from './bookings';
 import type { Lens } from './standing';
 
 export type Page = 'hoje' | 'sala' | 'mapa' | 'notas' | 'semana' | 'escola';
+/** Another way to go on, to be touched: something else to do or, without it, a request to make. */
+export type Card = { label: string; action: AssistantActionV1 | null };
 /** What was understood of a request, before the page checks it against the class. */
 export type Reading = {
+  /** The class it is about, when it is not the one the request was made to, and the assessment. */
+  target?: SchoolClass;
+  part?: Part;
   page: Page | null;
   lens: Lens | null;
   /** A class of the teacher, a student of it and a trimester, to be opened. */
@@ -32,6 +38,7 @@ export type Reading = {
     gives: boolean;
   } | null;
   line: string;
+  cards: readonly Card[];
   /** What was said and is not understood. Then nothing of the request is taken: half of it could be the
    * grade of somebody else. */
   unread: string | null;
@@ -45,6 +52,7 @@ export const NOTHING: Reading = {
   found: [],
   booking: null,
   line: '',
+  cards: [],
   unread: null,
 };
 
@@ -134,6 +142,14 @@ export function partIn(
   return rest !== null && activities.length === 1 ? { part: activities[0]!, rest } : undefined;
 }
 
+/** An assessment by what somebody called it: also a piece of its name, when it is of one alone. */
+export function partCalled(name: string, term: ClassTerm): Part | undefined {
+  const words = plainV1(name).match(/[a-z\d]+/gu) ?? [];
+  const all = term.parallel ? [...term.parts, term.parallel] : term.parts;
+  const found = all.filter((part) => words.every((word) => plainV1(part.name).includes(word)));
+  return partIn(name, term)?.part ?? (words.length && found.length === 1 ? found[0] : undefined);
+}
+
 const DAY_WORDS = ['domingo', 'segunda', 'terca', 'quarta', 'quinta', 'sexta', 'sabado'];
 /** "Reserve o projetor 2 para quinta": what is wanted and the day, when one is said. */
 function wished(text: string): Reading['booking'] {
@@ -151,14 +167,25 @@ function wished(text: string): Reading['booking'] {
   return { wish, weekday, class: null, gives };
 }
 
-const PAGES = ['hoje', 'sala', 'mapa', 'notas', 'semana', 'escola'] as const;
+/** "O mapa de sala" is the map: it comes before the room. */
+const PAGES = ['hoje', 'mapa', 'sala', 'notas', 'semana', 'escola'] as const;
+/** What else teachers call them. */
+const ALSO: Record<string, Page> = {
+  inicio: 'hoje',
+  lugares: 'mapa',
+  tabela: 'notas',
+  agenda: 'semana',
+  '3d': 'escola',
+};
 const TERM_SAID = /\b(?:([123])\s?[ºo°]?|(primeiro|segundo|terceiro))\s?tri(?:m|mestre)?\b/u;
 const RECOVERY_SAID = /\brecup(?:eracao|eracoes)?(?: final| finais)?\b/u;
 const TERM_WORDS = ['primeiro', 'segundo', 'terceiro'];
 /** What may be said around where to go. */
 const ON_THE_WAY = new Set(
   `a o as os e em de da do no na para pra pro me quero ver abre abrir abra mostra mostrar mostre vai vamos
-  ir volta voltar troca trocar muda mudar pagina tabela turma ${PAGES.join(' ')}`.split(/\s+/u),
+  ir volta voltar troca trocar muda mudar agora minha pagina turma ${[...PAGES, ...Object.keys(ALSO)].join(' ')}`.split(
+    /\s+/u,
+  ),
 );
 const wordsIn = (text: string): string[] => plainV1(text).match(/[a-z\d#]+/gu) ?? [];
 /** "Abre o", "vai para a turma": nothing is asked but to go there. */
@@ -169,7 +196,9 @@ function wayIn(text: string): Partial<Reading> | null {
   const said = TERM_SAID.exec(text) ?? RECOVERY_SAID.exec(text);
   const rest = said ? text.replace(said[0], ' ') : text;
   if (!isOnTheWay(rest)) return null;
-  const page = PAGES.find((name) => wordsIn(rest).includes(name)) ?? null;
+  const words = wordsIn(rest);
+  const page =
+    PAGES.find((name) => words.some((word) => word === name || ALSO[word] === name)) ?? null;
   if (!said) return page && { page };
   // After the three of them, the final recovery.
   const [, number, word] = said;
@@ -301,7 +330,7 @@ function asSaid(piece: string, students: readonly Student[]): string {
 type Given = Pick<Reading, 'marks' | 'doubts'>;
 /** Who "o resto" is: nobody already named and, unless the whole class has one or all are said, nobody
  * who already has a grade. */
-function restOf(
+export function restOf(
   { marks, doubts }: Given,
   rest: string,
   students: readonly Student[],
@@ -368,6 +397,7 @@ export function understand(
     // "O 4 é 5": without its accent it would be the "e" between two students.
     .replace(/(^|\s)é(?=\s)/giu, '$1=')
     .replace(/(\d),(?=\d)/gu, '$1.')
+    .replace(/\btodo mundo\b/giu, 'todos')
     .replaceAll('\n', ';');
   const words = plainV1(request);
   const booking = wished(words);

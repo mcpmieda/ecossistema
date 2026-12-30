@@ -1,0 +1,193 @@
+import type { ActionV1, MeasureV1, WhenV1 } from '../../../shared/teachers/assistant-v1';
+import {
+  classTerm,
+  isMissing,
+  markOf,
+  pointsText,
+  SCHOOL,
+  type ClassTerm,
+  type SchoolClass,
+  type Student,
+} from '../school';
+import { subjectName } from '../subjects';
+import { hasStarted, passingShare, standingOf } from './standing';
+import { partCalled } from './understand';
+
+/*
+ * What students are compared by, in a trimester or in the whole year, and how each measure is said. A
+ * student is written "{6A:4}" until the line is shown, so that no name is in what is remembered.
+ */
+export const together = new Intl.ListFormat('pt-BR');
+export const total = (values: readonly number[]) => values.reduce((sum, value) => sum + value, 0);
+export const round = (value: number) => Math.round(value * 100) / 100;
+export const many = (value: number, one: string) => `${value} ${one}${value === 1 ? '' : 's'}`;
+export const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
+/** A class as the teacher calls it: with the subject only when they have more than one there. */
+export const nameOf = ({ label, subject }: SchoolClass) =>
+  SCHOOL.classes.filter((group) => group.label === label).length > 1
+    ? `${label} ${subjectName(subject)}`
+    : label;
+export const refOf = ({ label }: SchoolClass, { number }: Pick<Student, 'number'>) =>
+  `{${label}:${number}}`;
+
+export type Period = Exclude<WhenV1, ''>;
+export const begun = () => SCHOOL.terms.filter(({ state }) => state !== 'ahead');
+export function inPeriod(period: Period, of?: MeasureV1['of']): string {
+  if (of === 'change') {
+    const [from, to] = [begun()[0]!.id, begun().at(-1)!.id];
+    return period === 'year'
+      ? `do ${from}º para o ${to}º trimestre`
+      : `do ${Number(period) - 1}º para o ${period}º trimestre`;
+  }
+  return period === 'year' ? 'no ano' : `no ${period}º trimestre`;
+}
+/** The trimesters of a period as a class has them; of a change, with the one before. */
+export const termsOf = ({ parts }: SchoolClass, period: Period, of?: MeasureV1['of']) => {
+  const last = Number(period);
+  const isOf = (id: number) => id === last || (of === 'change' && id === last - 1);
+  return begun()
+    .filter(({ id }) => period === 'year' || isOf(id))
+    .map((term) => classTerm(term, parts));
+};
+
+/** What a student has in some trimesters together; null while nothing is graded. Whoever is `below` is so
+ * for what was graded until now, and `missing` is always to the least of all of it. */
+export function sumOf(student: Student, terms: readonly ClassTerm[]) {
+  const graded = terms
+    .map((term) => ({ term, standing: standingOf(student, term) }))
+    .filter(({ standing }) => standing.sum !== null);
+  if (!graded.length) return null;
+  const sum = round(total(graded.map(({ standing }) => standing.sum!)));
+  const worth = total(graded.map(({ term, standing }) => term.max - standing.left));
+  const [min, max] = [total(terms.map((term) => term.min)), total(terms.map((term) => term.max))];
+  const share = worth ? Math.min(100, (sum / worth) * 100) : 100;
+  return {
+    sum,
+    share,
+    missing: Math.max(0, round(min - sum)),
+    below: share < passingShare({ min, max }) ? 1 : 0,
+  };
+}
+
+export type Somebody = {
+  group: SchoolClass;
+  student: Student;
+  /** The whole class. */
+  students: readonly Student[];
+};
+/** What a student has of something in a period; null while there is nothing. */
+export function valueOf(
+  { group, student, students }: Somebody,
+  { of, part }: MeasureV1,
+  period: Period,
+): number | null {
+  const terms = termsOf(group, period, of);
+  const parts = terms.flatMap((term) => (part ? (partCalled(part, term) ?? []) : term.parts));
+  switch (of) {
+    case 'absences':
+      return student.absences;
+    case 'mark': {
+      const marks = parts.map(({ id }) => markOf(student, id)).filter((mark) => mark !== null);
+      return marks.length ? round(total(marks.map((mark) => (mark === 'NF' ? 0 : mark)))) : null;
+    }
+    case 'undone':
+      return parts.filter(({ id }) => markOf(student, id) === 'NF').length;
+    case 'blank':
+      return parts.filter((one) => hasStarted(students, one.id) && isMissing(student, one)).length;
+    case 'change': {
+      const [before, after] = [terms.slice(0, 1), terms.slice(-1)].map((one) =>
+        sumOf(student, one),
+      );
+      return terms.length > 1 && before && after ? after.share - before.share : null;
+    }
+    default:
+      return sumOf(student, terms)?.[of] ?? null;
+  }
+}
+
+/** How a measure is said: over a list, from the most and from the least; as what is counted; and by
+ * itself, as it is lit over a student. */
+type Words = { most: string; least: string; noun: string; text: (value: number) => string };
+export const WORDS: Record<MeasureV1['of'], Words> = {
+  sum: { most: 'Maior soma', least: 'Menor soma', noun: 'soma', text: pointsText },
+  missing: {
+    most: 'Mais longe do mínimo',
+    least: 'Mais perto do mínimo',
+    noun: 'pontos que faltam',
+    text: (value) => `−${pointsText(value)}`,
+  },
+  below: {
+    most: 'Abaixo do mínimo',
+    least: 'Com o mínimo',
+    noun: 'abaixo do mínimo',
+    text: String,
+  },
+  share: {
+    most: 'Maior aproveitamento',
+    least: 'Menor aproveitamento',
+    noun: 'aproveitamento',
+    text: (value) => `${Math.round(value)}%`,
+  },
+  change: {
+    most: 'Quem mais subiu',
+    least: 'Quem mais caiu',
+    noun: 'mudança no aproveitamento',
+    text: (value) => `${value < 0 ? '−' : '+'}${Math.abs(Math.round(value))}%`,
+  },
+  mark: { most: 'Maior nota', least: 'Menor nota', noun: 'nota', text: pointsText },
+  undone: {
+    most: 'Mais avaliações sem fazer',
+    least: 'Menos avaliações sem fazer',
+    noun: 'avaliações sem fazer',
+    text: (value) => `${value} sem fazer`,
+  },
+  blank: {
+    most: 'Mais notas em branco',
+    least: 'Menos notas em branco',
+    noun: 'notas em branco',
+    text: (value) => `${value} em branco`,
+  },
+  absences: {
+    most: 'Mais faltas no mês',
+    least: 'Menos faltas no mês',
+    noun: 'faltas no mês',
+    text: (value) => many(value, 'falta'),
+  },
+};
+export const ofPart = (part: string) => (part ? ` em ${part}` : '');
+/** After a name: "com 38,0", "faltam 2,0", "4 faltas". */
+export function told(of: MeasureV1['of'], value: number): string {
+  if (of === 'missing') return `${value === 1 ? 'falta' : 'faltam'} ${pointsText(value)}`;
+  const text = WORDS[of].text(value);
+  return ['sum', 'share', 'mark'].includes(of) ? `com ${text}` : text;
+}
+
+export type Condition = ActionV1<'students'>['where'][number];
+/** `words` go before a value, and `far` before the points to the least. */
+type Sign = { words: string; far: string; holds: (has: number, value: number) => boolean };
+const SIGNS: Record<Condition['is'], Sign> = {
+  '>': { words: 'acima de', far: 'a mais de', holds: (has, value) => has > value },
+  '>=': { words: 'de pelo menos', far: 'a pelo menos', holds: (has, value) => has >= value },
+  '<': { words: 'abaixo de', far: 'a menos de', holds: (has, value) => has < value },
+  '<=': { words: 'de até', far: 'a até', holds: (has, value) => has <= value },
+  '=': { words: 'igual a', far: 'a', holds: (has, value) => has === value },
+};
+export const holds = ({ is, value }: Condition, has: number | null) =>
+  has !== null && SIGNS[is].holds(has, value);
+/** What is counted, and not measured in points or shares. */
+const isCount = (of: MeasureV1['of']) => ['undone', 'blank', 'absences'].includes(of);
+/** "Abaixo do mínimo", "sem fazer Prova", "com nota em Prova acima de 8,0". */
+export function conditionOf(condition: Condition): string {
+  const { of, part, is, value } = condition;
+  /** Only whether there is any. */
+  const isSome = !holds(condition, 0) && holds(condition, 1);
+  if (of === 'below') return holds(condition, 1) ? 'abaixo do mínimo' : 'com o mínimo ou mais';
+  if (of === 'missing')
+    return isSome ? 'abaixo do mínimo' : `${SIGNS[is].far} ${pointsText(value)} do mínimo`;
+  if (of === 'undone' && isSome) return part ? `sem fazer ${part}` : 'com avaliação sem fazer';
+  if (of === 'blank' && isSome) return part ? `sem nota em ${part}` : 'com nota em branco';
+  if (of === 'change' && value === 0) return is.startsWith('<') ? 'em queda' : 'em alta';
+  const limit = isCount(of) ? String(value) : WORDS[of].text(value);
+  return `com ${WORDS[of].noun}${ofPart(part)} ${SIGNS[is].words} ${limit}`;
+}
