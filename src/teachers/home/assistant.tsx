@@ -36,7 +36,7 @@ import { deviceStore, reducedMotion } from './device';
 import { firstName, partToType, standingOf, withoutMark, type Lens } from './standing';
 import { TimeLeft } from './time-left';
 import { almostThere, NEAR, type Tip } from './tips';
-import { classIn, NOTHING, understand, type Page, type Reading } from './understand';
+import { classIn, isOnTheWay, NOTHING, understand, type Page, type Reading } from './understand';
 import { AskingRow, ListeningRow, MicButton, useVoice, type Unheard } from './voice';
 import './assistant.css';
 
@@ -243,10 +243,10 @@ async function readIn(
   const { reading } = own;
   const isGrades = reading && reading.marks.length + reading.doubts.length > 0;
   const isShort = (request.match(/\p{L}+/gu) ?? []).length <= PLAIN_WORDS;
-  // Only the class was said, or all of it was understood: nobody else has to read it.
+  // Only the class to open was said, or all of it was understood: nobody else has to read it.
   const isRead = reading
     ? reading.unread === null && (isGrades || (reading.booking ?? reading.open) !== null || isShort)
-    : !/\p{L}/u.test(request);
+    : isOnTheWay(request);
   if (isRead) return { ...own, asked: null };
   const ask = (look?: readonly string[]) =>
     askClaude(askedOf({ text, isSpoken }, { ...aim, part: own.part }, known, before, look), signal);
@@ -488,9 +488,10 @@ export function useAssistant({
       unhurried(),
     ]);
     if (control.signal.aborted) return false;
-    // Only the class was said.
-    if (!read && !asked && target.id !== group.id) {
-      onOpen({ group: target.id });
+    // Only the class to open was said.
+    if (!read && !asked && request !== text) {
+      const open = { class: target.id, student: null, term: null };
+      onOpen({ group: target.id, page: pageFor({ ...NOTHING, open }, false) });
       close();
       return true;
     }
@@ -571,10 +572,11 @@ export function useAssistant({
     return null;
   };
   /** The page asked for or, without one, where it is seen: grades in the room or in the sheet, and a
-   * student beside their class. */
+   * class, or a student beside it, in the room when no page of a class is open. */
   const pageFor = ({ page: asked, lens, open }: Reading, inPlace: boolean): Page | undefined => {
-    const isAside = open?.student && !['sala', 'mapa', 'notas'].includes(page);
-    const isInRoom = lens !== null || isAside || (inPlace && page !== 'notas');
+    const isAway = !['sala', 'mapa', 'notas'].includes(page);
+    const opens = (open?.class ?? open?.student ?? null) !== null;
+    const isInRoom = lens !== null || (opens && isAway) || (inPlace && page !== 'notas');
     return asked ?? (isInRoom ? 'sala' : undefined);
   };
   /** Says what was found, or that the page or the lens asked for is there. */

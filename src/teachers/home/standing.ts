@@ -185,6 +185,8 @@ export const blocksOf = ({ parts, parallel }: ClassTerm) => {
   ].filter((block) => block.parts.length > 0);
 };
 export const inBlocks = (term: ClassTerm): Part[] => blocksOf(term).flatMap(({ parts }) => parts);
+/** The same without the parallel test, which is not for everybody. */
+export const forAll = (term: ClassTerm): Part[] => inBlocks({ ...term, parallel: undefined });
 /** The parallel test is of whoever did not get enough in the two assessments. It only comes in sight
  * when somebody needs it or already has a grade in it: the workbooks say "Não fez" of everybody else. */
 export function parallelOf(students: readonly Student[], term: ClassTerm): Part | undefined {
@@ -204,8 +206,8 @@ export function parallelOf(students: readonly Student[], term: ClassTerm): Part 
     : undefined;
 }
 /** The assessments as a choice, each with how many marks it still waits for. */
-export const markItems = (students: readonly Student[], { parts }: ClassTerm) =>
-  parts.map((part) => {
+export const markItems = (students: readonly Student[], term: ClassTerm) =>
+  forAll(term).map((part) => {
     const started = hasStarted(students, part.id);
     return {
       id: part.id,

@@ -182,6 +182,12 @@ export function useSchoolFlight({
     /** Asked for, and still on the ground. */
     isTakingOff: flying?.way === 'out' && !flight,
     open,
+    /** Into a class of the school in sight, as with a touch on its sign. */
+    enter: (to: SchoolClass) => {
+      if (!flying && flyTo(to)) return;
+      onClass(to.id);
+      go('sala');
+    },
     stop,
     /** Over the page of the room it lands on, until the room is in sight. */
     school:

@@ -1,6 +1,14 @@
 import type { CSSProperties } from 'react';
 import { markOf, pointsText, type ClassTerm, type Student } from '../school';
-import { hasStarted, levelIn, meanOf, passingShare, standingOf, type Level } from './standing';
+import {
+  forAll,
+  hasStarted,
+  levelIn,
+  meanOf,
+  passingShare,
+  standingOf,
+  type Level,
+} from './standing';
 
 /** Of each assessment, how many students are at the least to pass or more, how many below and how many
  * still have no grade: a line for each, that a class with many of them, and long names, still fits. */
@@ -9,7 +17,7 @@ export function MarkBars({
   term,
   onMark,
 }: Readonly<{ students: Student[]; term: ClassTerm; onMark: (part: string) => void }>) {
-  const bars = term.parts
+  const bars = forAll(term)
     .filter(({ id }) => hasStarted(students, id))
     .map((part) => ({
       id: part.id,

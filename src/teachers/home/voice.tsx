@@ -229,6 +229,8 @@ export function MicButton({
     if (listening && up > left && up > LOCKS_LET_GO) lock();
     else finish(false);
   };
+  /** The phone took the finger away: nobody asked to send it yet, nor to lose it. */
+  const taken = () => (listening ? lock() : finish(false));
   return (
     <span className="ta-hold" data-on={listening}>
       <span className="ta-lock" aria-hidden="true">
@@ -245,7 +247,7 @@ export function MicButton({
         onPointerDown={down}
         onPointerMove={drag}
         onPointerUp={letGo}
-        onPointerCancel={letGo}
+        onPointerCancel={taken}
         onContextMenu={(event) => event.preventDefault()}
         // From the keyboard, the space bar is what is held.
         onKeyDown={(event) => {

@@ -38,7 +38,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { CAMERA, SCHOOL_ROOMS, type Floor, type Ground, type Landing } from './school-rooms';
 import type { Plan, Point } from './plans';
-import { reducedMotion } from './device';
+import { FINGER, reducedMotion } from './device';
 
 /** Where a room's sign is on the screen, in px: its foot in the room and its head. */
 export type Sign = { foot: Vector2; head: Vector2; depth: number };
@@ -326,9 +326,11 @@ async function makeSchool(url: string, onLost: () => void): Promise<SchoolScene>
   const model = (await loader.parseAsync(await new Response(open).arrayBuffer(), '')).scene;
   await breathe();
   const canvas = document.createElement('canvas');
-  // Without the graphics card's own smoothing, which took half of its time: at rest it is drawn with more
-  // points than the screen has, and on the way nobody sees the difference.
-  const renderer = new WebGLRenderer({ canvas, antialias: false, alpha: true });
+  // On a computer without the graphics card's own smoothing, which took half of its time: at rest it is
+  // drawn with more points than the screen has, and on the way nobody sees the difference. A phone's has
+  // it for next to nothing, and its screen has too many points for the school to have more.
+  const isSmoothed = FINGER.matches;
+  const renderer = new WebGLRenderer({ canvas, antialias: isSmoothed, alpha: true });
   renderer.toneMapping = NeutralToneMapping;
   renderer.toneMappingExposure = 0.92;
   renderer.shadowMap.enabled = true;
@@ -498,18 +500,19 @@ async function makeSchool(url: string, onLost: () => void): Promise<SchoolScene>
   let last = 0;
   /** The canvas on the page, measured once: asked for at each step, the page would be laid out again. */
   let [wide, high] = [0, 0];
-  /** The points it is drawn with for each of the page's. At rest, as many as the screen has and more, up
+  /** The points it is drawn with for each of the page's. At rest, as many as the screen has, and more up
    * to what takes an old computer a blink; on the way, the screen's own and, when it does not keep up,
-   * fewer. */
+   * fewer. Past three of them nobody tells one from the next. */
   let sized = 0;
   let ofScreen = 1;
   let keepsUp = 1;
   let rhythm = 16;
   const AT_REST = 4_400_000;
+  const ON_THE_WAY = isSmoothed ? 2 : 1.5;
   const sharp = (isTravelling: boolean) => {
     const points = isTravelling
-      ? Math.min(ofScreen, 1.5) * keepsUp
-      : Math.min(2, Math.max(ofScreen, Math.sqrt(AT_REST / (wide * high))));
+      ? Math.min(ofScreen, ON_THE_WAY) * keepsUp
+      : Math.max(Math.min(ofScreen, 3), Math.min(2, Math.sqrt(AT_REST / (wide * high))));
     if (points === sized) return;
     sized = points;
     renderer.setPixelRatio(points);

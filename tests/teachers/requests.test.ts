@@ -174,6 +174,11 @@ describe('where to go', () => {
     expect(term('vai para o terceiro trimestre')).toEqual([3, null]);
     expect(term('recuperação final')).toEqual([4, 'notas']);
   });
+  it('is a page by its name alone, and never one of a question', () => {
+    expect(said('mudar as notas do').page).toBe('notas');
+    expect(said('a semana').page).toBe('semana');
+    expect(said('quem não tem notas').page ?? null).toBeNull();
+  });
   it('is not a question about the trimester, nor grades in it', () => {
     expect(said('quem passou no 2º trimestre').open ?? null).toBeNull();
     expect(said('no 1 tri o 3 tirou 8').open ?? null).toBeNull();
