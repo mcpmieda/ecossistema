@@ -15,6 +15,7 @@ import {
   readBoundedJson,
 } from '../../http/security';
 import { readAbsencesV1 } from '../application/teachers/absences-v1';
+import { askedSchemaV1, keepAskedV1 } from '../application/teachers/asked-v1';
 import { askAssistantV1, assistantRequestSchemaV1 } from '../application/teachers/assistant-v1';
 import { readClassHistoryV1 } from '../application/teachers/class-history-v1';
 import { changeTeachersPortalV1 } from '../application/teachers/portal-changes-v1';
@@ -116,6 +117,13 @@ export async function handleTeachersPortalRequestV1(
       const asked = assistantRequestSchemaV1.safeParse(body);
       if (!asked.success) throw new HttpError(400, 'Invalid request');
       return answer(await askAssistantV1(database, env.ANTHROPIC_API_KEY, person, asked.data));
+    }
+    // What came of a request of the robot, for the school to train it with.
+    if (url.searchParams.has('registro')) {
+      const asked = askedSchemaV1.safeParse(body);
+      if (!asked.success) throw new HttpError(400, 'Invalid request');
+      await keepAskedV1(database, person, asked.data);
+      return answer({ state: 'kept' });
     }
     const change = teachersPortalChangeSchemaV1.safeParse(body);
     if (!change.success)

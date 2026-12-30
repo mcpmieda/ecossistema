@@ -6,6 +6,12 @@ import {
   assistantRequestSchemaV1,
   isOfWhoWasSaidV1,
 } from '../../../server/gradebook/application/teachers/assistant-v1';
+import {
+  askedOfSchemaV1,
+  askedSchemaV1,
+  keepAskedV1,
+  readAskedV1,
+} from '../../../server/gradebook/application/teachers/asked-v1';
 import { RULES_V1 } from '../../../server/gradebook/application/teachers/assistant-rules-v1';
 import {
   readTeachersPortalV1,
@@ -17,10 +23,14 @@ import {
   syncSmecelTeachersV1,
   writeOffersV1,
 } from '../../../server/gradebook/application/teachers/sync-teachers-v1';
-import { changeTeachersPanelV1 } from '../../../server/gradebook/application/teachers/teachers-panel-v1';
+import {
+  changeTeachersPanelV1,
+  openTeachersPanelV1,
+} from '../../../server/gradebook/application/teachers/teachers-panel-v1';
 import { lockResetWriterV1 } from '../../../server/student-portal/integration/year-reset/writer-v1';
 import type {
   ActionV1,
+  AskedV1,
   AssistantActionV1,
   AssistantRequestV1,
 } from '../../../shared/teachers/assistant-v1';
@@ -138,7 +148,12 @@ describe('a request that Claude reads', () => {
         before: [{ asked: 'e a Thessalya?', did: SAY, said: 'Está com {6A:1} bem, e o Breno.' }],
         numbers: ['{6A:1}: 1º 7,0; Thessalya Moura Prado'],
       }),
-    ).toEqual({ state: 'read', action, left: { many: 29, until: 'day', ending: false } });
+    ).toEqual({
+      state: 'read',
+      action,
+      left: { many: 29, until: 'day', ending: false },
+      cost: 6000,
+    });
     const [school, request] = sentOf().messages[0]!.content;
     expect(request!.text).toContain('dá sete e meio pra {6A:1}, e o {6A:2}?');
     expect(request!.text).toContain('o professor disse: e a {6A:1}?\nVocê fez: {"do":"say"');
@@ -380,4 +395,80 @@ it('takes only what the page sends, with no room for anything else', () => {
   expect(fits({})).toBe(true);
   expect(fits({ students: ['Ana'] })).toBe(false);
   expect(fits({ before: [{ asked: 'oi', did: { do: 'apagar tudo' }, said: 'olá' }] })).toBe(false);
+});
+
+describe('what is asked of the robot', () => {
+  const ASKED: AskedV1 = {
+    from: 'voice',
+    text: 'quem vai bem',
+    said: 'Dois alunos.',
+    by: 'page',
+    did: SAY,
+    where: '6A, sala',
+    cost: 0,
+    opened: 90,
+    spoken: 1800,
+    written: 320,
+    answered: 1000,
+  };
+  const keep = (more: Partial<AskedV1> = {}) =>
+    keepAskedV1(database(), person, askedSchemaV1.parse({ ...ASKED, ...more }));
+  const read = (more: object = {}) =>
+    database().transaction((tx) =>
+      readAskedV1(tx, askedOfSchemaV1.parse({ oid: person.oid, before: null, by: null, ...more })),
+    );
+  it('is kept with who understood it, its price and its times, and read from the newest', async () => {
+    await keep();
+    await keep({
+      from: 'typed',
+      by: 'claude',
+      cost: 2600,
+      opened: null,
+      spoken: null,
+      written: null,
+    });
+    const [last, first] = await read();
+    expect(last).toMatchObject({ from: 'typed', by: 'claude', cost: 2600, opened: null });
+    const { did, ...told } = ASKED;
+    expect(first).toMatchObject(told);
+    expect(await read({ by: 'claude' })).toHaveLength(1);
+    expect(await read({ before: last!.id })).toEqual([first]);
+    expect(await read({ oid: '99999999-9999-4999-8999-999999999999' })).toEqual([]);
+    const kept = await school.query<{ acao: object }>(
+      'SELECT acao FROM gradebook.assistente_pedido',
+    );
+    expect(kept.rows[0]!.acao).toEqual(did);
+  });
+  it('is read in its order, a page after the other, also from the tenth on', async () => {
+    const all = Array.from({ length: 12 }, (_, at) => `pedido ${at + 1}`);
+    for (const text of all) await keep({ text });
+    const lines = await read();
+    expect(lines.map(({ text }) => text)).toEqual([...all].reverse());
+    const older = await read({ before: lines[4]!.id });
+    expect(older.map(({ text }) => text)).toEqual(all.slice(0, 7).reverse());
+  });
+  it('is counted by each person in the month, with what Claude was paid', async () => {
+    await keep();
+    await keep({ by: 'nobody' });
+    await ask('quem vai bem?');
+    const { assistant } = await openTeachersPanelV1(database(), YEAR, null);
+    expect(assistant.used).toEqual([
+      { oid: person.oid, free: 1, claude: 1, nobody: 1, spent: 0.006 },
+    ]);
+  });
+  it('is not kept when the school says so, nor for longer than it says', async () => {
+    await keep();
+    await school.exec(`UPDATE gradebook.assistente_pedido SET em=now()-interval '91 days'`);
+    await keep({ text: 'quem faltou' });
+    expect((await read()).map(({ text }) => text)).toEqual(['quem faltou']);
+    await school.exec('UPDATE gradebook.painel_professores SET assistente_registro=false');
+    await keep({ text: 'quem passou' });
+    expect(await read()).toHaveLength(1);
+  });
+  it('is of nobody who cannot come in, and of nothing out of its form', async () => {
+    await school.exec('UPDATE gradebook.professor_conta SET acesso=false');
+    await expect(keep()).rejects.toThrow();
+    for (const wrong of [{ text: ' ' }, { cost: -1 }, { answered: 1.5 }, { by: 'ninguem' }])
+      expect(askedSchemaV1.safeParse({ ...ASKED, ...wrong }).success).toBe(false);
+  });
 });

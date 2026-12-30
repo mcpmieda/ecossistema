@@ -1,4 +1,8 @@
-import type { AssistantAnswerV1, AssistantRequestV1 } from '../../shared/teachers/assistant-v1';
+import type {
+  AskedV1,
+  AssistantAnswerV1,
+  AssistantRequestV1,
+} from '../../shared/teachers/assistant-v1';
 import {
   TEACHERS_PORTAL_PATH_V1,
   type ClassHistoryV1,
@@ -121,6 +125,18 @@ export async function askClaude(
     clearTimeout(timer);
     signal.removeEventListener('abort', stop);
   }
+}
+
+/** Tells the school of a request and what came of it, to train the robot with. Nobody waits for it: it
+ * goes on also when the page closes, and one that does not get there is not missed. */
+export function tellAsked(asked: AskedV1): void {
+  void fetch(address({ registro: '1' }), {
+    method: 'POST',
+    credentials: 'same-origin',
+    keepalive: true,
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(asked),
+  }).catch(() => undefined);
 }
 
 /** Why the school did not take something, in plain words. */

@@ -16,6 +16,7 @@ import type {
   GradebookPostgresTransactionalPortV1,
   GradebookPostgresTransactionV1,
 } from '../../persistence/postgres/postgres-database-v1';
+import { SCHOOL_TIME_ZONE_V1 } from '../../../../shared/school-time-zone-v1';
 import { SCHOOL_TODAY_SQL_V1 } from '../school-year-v1';
 import {
   ASSISTANT_COLUMNS_V1,
@@ -147,8 +148,13 @@ async function readPanelV1(tx: TxV1, year: number): Promise<TeachersPanelV1> {
     : [];
   const used = await all(
     tx,
-    `SELECT oid::text,sum(pedidos)::int AS many,sum(custo_micros)::text AS micros FROM gradebook.assistente_uso
-    WHERE dia>=date_trunc('month',${SCHOOL_TODAY_SQL_V1}) GROUP BY oid ORDER BY many DESC,oid`,
+    // What went to Claude is counted where it was paid, also with nothing kept of it.
+    `SELECT oid::text,sum(free)::int AS free,sum(claude)::int AS claude,sum(nobody)::int AS nobody,sum(micros)::text AS micros FROM (
+      SELECT oid,0 AS free,pedidos AS claude,0 AS nobody,custo_micros AS micros FROM gradebook.assistente_uso
+      WHERE dia>=date_trunc('month',${SCHOOL_TODAY_SQL_V1})
+      UNION ALL SELECT oid,(entendeu='portal')::int,0,(entendeu='ninguem')::int,0 FROM gradebook.assistente_pedido
+      WHERE em>=date_trunc('month',${SCHOOL_TODAY_SQL_V1})::timestamp AT TIME ZONE '${SCHOOL_TIME_ZONE_V1}'
+    ) u GROUP BY oid ORDER BY sum(free+claude+nobody) DESC,oid`,
   );
   return {
     year,
@@ -204,7 +210,13 @@ async function readPanelV1(tx: TxV1, year: number): Promise<TeachersPanelV1> {
       perDay: Number(settings?.pedidos_por_dia),
       monthLimit: Number(settings?.gasto_por_mes),
       spent: used.reduce((sum, row) => sum + Number(row.micros), 0) / 1_000_000,
-      used: used.map((row) => ({ oid: String(row.oid), requests: Number(row.many) })),
+      used: used.map((row) => ({
+        oid: String(row.oid),
+        free: Number(row.free),
+        claude: Number(row.claude),
+        nobody: Number(row.nobody),
+        spent: Number(row.micros) / 1_000_000,
+      })),
     },
   };
 }
@@ -257,6 +269,7 @@ const ASSISTANT = {
   grades: 'assistente_notas',
   bookings: 'assistente_reservas',
   voice: 'assistente_voz',
+  keeps: 'assistente_registro',
   model: 'assistente_modelo',
   lessons: 'assistente_ensino',
   perDay: 'pedidos_por_dia',
