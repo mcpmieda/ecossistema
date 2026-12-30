@@ -73,7 +73,29 @@ it('does not open with a kept identity whose session already ended, or a malform
   stored.set(KEPT, '{"authenticated":true}');
   expect(renderHook(usePlatformIdentityV1).result.current.identity).toBeNull();
 });
-it('rechecks on return without polling or repeated focus reads', async () => {
+it('#1744 leaves the screen by itself when the account is taken away, and asks nothing while hidden', async () => {
+  fetcher.mockImplementation(async () =>
+    Response.json(identity('synthetic-session', now + 3_600_000)),
+  );
+  const { result } = renderHook(usePlatformIdentityV1);
+  await flush();
+  const shown = result.current.identity;
+  Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'hidden' });
+  await advance(300_000);
+  expect(fetcher).toHaveBeenCalledTimes(1);
+  Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'visible' });
+  await advance(30_000);
+  expect(fetcher).toHaveBeenCalledTimes(2);
+  // The server away for a moment takes nobody out; its refusal does.
+  fetcher.mockResolvedValueOnce(new Response(null, { status: 503 }));
+  await advance(30_000);
+  expect(result.current.identity).toBe(shown);
+  fetcher.mockResolvedValueOnce(new Response(null, { status: 401 }));
+  await advance(30_000);
+  expect(result.current.identity).toEqual({ authenticated: false });
+  expect(stored.has(KEPT)).toBe(false);
+});
+it('rechecks on return without repeated focus reads', async () => {
   const { result } = renderHook(usePlatformIdentityV1);
   await flush();
   expect(result.current.identity?.identityKey).toBe('synthetic-session');
@@ -137,7 +159,8 @@ it('bounds the full body read and ignores a late response after the deadline', a
   await act(async () => resolve(identity()));
   await flush();
   expect(result.current.identity).toBeNull();
-  expect(vi.getTimerCount()).toBe(0);
+  // The read left none behind: this is the one that asks again while on screen.
+  expect(vi.getTimerCount()).toBe(1);
 });
 it('clears pagehide content and rechecks before showing a restored page', async () => {
   const { result } = renderHook(usePlatformIdentityV1);
