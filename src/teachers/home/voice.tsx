@@ -12,8 +12,15 @@ const LOCKS = 64;
 /** As much as one request takes: then what was said goes by itself. */
 const LONGEST_S = 30;
 
-/** Why nothing came of it. */
-export type Unheard = 'touch' | 'silence' | 'refused' | 'dropped';
+/** Why nothing came of it: `let` is the yes to the microphone, which is not yet a request. */
+export type Unheard =
+  'touch' | 'silence' | 'dropped' | 'let' | 'refused' | 'blocked' | 'unavailable';
+const REASONS: Record<string, Unheard> = {
+  let: 'let',
+  not_granted: 'refused',
+  blocked: 'blocked',
+  unavailable: 'unavailable',
+};
 type Told = {
   /** What has been understood until now. */
   write: (text: string) => void;
@@ -25,6 +32,8 @@ type Told = {
  * where nobody listens. */
 export function useVoice(dictation: Dictation | null, told: Told) {
   const [voice, setVoice] = useState(dictation);
+  /** The browser waits for a yes to the microphone. */
+  const [asking, setAsking] = useState(false);
   const [listening, setListening] = useState(false);
   const [locked, setLocked] = useState(false);
   const now = useRef({ said: '', coming: '', began: 0, held: false, dropped: false });
@@ -35,13 +44,15 @@ export function useVoice(dictation: Dictation | null, told: Told) {
     const ended = (reason?: string) => {
       const { said, coming, began, dropped } = now.current;
       const text = (said + coming).trim();
+      const why = REASONS[reason ?? ''];
       now.current.held = false;
+      setAsking(false);
       setListening(false);
       setLocked(false);
-      if (reason === 'unavailable' || reason === 'not_granted') {
-        if (reason === 'unavailable') setVoice(null);
+      if (why) {
+        if (why === 'unavailable') setVoice(null);
         last.current.write('');
-        last.current.unheard('refused');
+        last.current.unheard(why);
       } else if (dropped) {
         last.current.write('');
         last.current.unheard('dropped');
@@ -58,32 +69,35 @@ export function useVoice(dictation: Dictation | null, told: Told) {
         now.current.coming = '';
         last.current.write(now.current.said);
       }),
-      dictation.onState(({ state, reason }) => state === 'idle' && ended(reason)),
+      dictation.onState(({ state, reason }) => {
+        if (state === 'idle') return ended(reason);
+        setAsking(state === 'asking');
+        setListening(state === 'listening');
+        // Let go before it began.
+        if (state === 'listening' && !now.current.held) void dictation.stop();
+      }),
     ];
     return () => {
-      if (now.current.held) void dictation.stop();
+      void dictation.stop();
       for (const stop of off) stop();
     };
   }, [dictation]);
 
   const start = () => {
-    if (!voice || listening) return;
+    if (!voice || listening || asking) return;
     now.current = { said: '', coming: '', began: performance.now(), held: true, dropped: false };
-    setListening(true);
-    voice.start({ language: 'pt-BR' }).then(
-      // Let go while the browser still asked for the microphone.
-      () => now.current.held || void voice.stop(),
-      () => {
-        setListening(false);
-        last.current.unheard('refused');
-      },
-    );
+    voice.start({ language: 'pt-BR' }).catch(() => {
+      setAsking(false);
+      setListening(false);
+      last.current.unheard('unavailable');
+    });
   };
   const finish = (dropped: boolean) => {
     if (!now.current.held) return;
     now.current.held = false;
     now.current.dropped = dropped;
-    void voice?.stop();
+    // The browser's question stays until it is answered.
+    if (!asking) void voice?.stop();
   };
   const latest = useRef(finish);
   latest.current = finish;
@@ -92,7 +106,15 @@ export function useVoice(dictation: Dictation | null, told: Told) {
     const timer = setTimeout(() => latest.current(false), LONGEST_S * 1000);
     return () => clearTimeout(timer);
   }, [listening]);
-  return { offered: voice !== null, listening, locked, lock: () => setLocked(true), start, finish };
+  return {
+    offered: voice !== null,
+    asking,
+    listening,
+    locked,
+    lock: () => setLocked(true),
+    start,
+    finish,
+  };
 }
 export type Voice = ReturnType<typeof useVoice>;
 
@@ -162,6 +184,13 @@ export function MicButton({
     </span>
   );
 }
+
+/** While the browser asks for the microphone. */
+export const AskingRow = () => (
+  <p>
+    <strong>Permita o microfone</strong> no aviso do navegador
+  </p>
+);
 
 /** While it listens: the seconds still left, and what can be done. */
 export function ListeningRow({ voice: { locked, finish } }: Readonly<{ voice: Voice }>) {

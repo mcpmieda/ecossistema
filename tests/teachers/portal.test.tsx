@@ -34,9 +34,11 @@ vi.mock('../../src/teachers/session', () => ({
 
 /** The browser's own listening, which the test speaks through. */
 const ears = {
+  onstart: () => undefined,
   onresult: (_event: object) => undefined,
   onend: () => undefined,
-  start: () => undefined,
+  // The microphone was let before: the browser has nothing to ask.
+  start: () => ears.onstart(),
   stop: () => ears.onend(),
 };
 function Listener() {
