@@ -77,10 +77,10 @@ export function factsFor(known: Known, shown: ClassTerm): string[] {
     );
   return [
     `Ano de ${SCHOOL.year}: vale ${pointsText(annualMaximumMilli / 1000)} pontos, e o mínimo para passar é ${pointsText(minimumApprovalMilli / 1000)}.`,
-    ...SCHOOL.terms.map(
-      ({ name, max, min, state, closesOn }) =>
-        `${name}: vale ${pointsText(max)}, mínimo ${pointsText(min)}, ${STATES[state]}${closesOn ? `, notas até ${shortDay(closesOn)}` : ''}.`,
-    ),
+    ...SCHOOL.terms.map(({ name, max, min, state, closesOn }) => {
+      const until = closesOn ? `, notas até ${shortDay(closesOn)}` : '';
+      return `${name}: vale ${pointsText(max)}, mínimo ${pointsText(min)}, ${STATES[state]}${until}.`;
+    }),
     `Na tela está o ${shown.name}: as notas e as contas abaixo são dele.`,
     `Aulas do professor hoje: ${today.join('; ') || 'nenhuma'}.`,
     `Próximas aulas: ${coming.join('; ') || 'nenhuma nas próximas duas semanas'}.`,
