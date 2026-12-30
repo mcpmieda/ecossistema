@@ -14,17 +14,20 @@ export type Dictation = {
   /** And with this, none is. */
   abort: () => void;
   onPartial: (handler: (event: { text: string }) => void) => () => void;
-  onFinal: (handler: (event: { text: string }) => void) => () => void;
+  /** Some words that change no more, and what else they may be. */
+  onFinal: (handler: (event: { text: string; others: string[] }) => void) => () => void;
   /** Somebody, or something, is heard, before any word is understood. */
   onSound: (handler: (event: object) => void) => () => void;
   onState: (handler: (event: Hearing) => void) => () => void;
 };
 
-type Heard = { isFinal: boolean; 0: { transcript: string } };
+/** The likeliest first. */
+type Heard = { isFinal: boolean; 0: { transcript: string } } & ArrayLike<{ transcript: string }>;
 type Recognition = {
   lang: string;
   continuous: boolean;
   interimResults: boolean;
+  maxAlternatives: number;
   start: () => void;
   stop: () => void;
   abort: () => void;
@@ -66,6 +69,8 @@ const REFUSED: Record<string, string> = {
 
 /** Nobody answers the browser faster than this: when it starts sooner, it had nothing to ask. */
 const ANSWERED_MS = 400;
+/** As many guesses of the same words as are worth reading. */
+const GUESSES = 5;
 /** A browser that does not say when the microphone opens has it open by then. */
 const OPENS_MS = 1500;
 /** What this page may do with the microphone; null where the browser does not say. */
@@ -83,7 +88,7 @@ export function browserDictation(): Dictation | null {
   const Listener = SpeechRecognition ?? webkitSpeechRecognition;
   if (!Listener) return null;
   const partial = handlers<{ text: string }>();
-  const final = handlers<{ text: string }>();
+  const final = handlers<{ text: string; others: string[] }>();
   const sound = handlers<object>();
   const state = handlers<Hearing>();
   let listener: Recognition | null = null;
@@ -120,6 +125,7 @@ export function browserDictation(): Dictation | null {
     };
     own.lang = language;
     own.interimResults = true;
+    own.maxAlternatives = GUESSES;
     // On Android each of a long listening's results repeats the ones before.
     own.continuous = !/Android/u.test(navigator.userAgent);
     const began = performance.now();
@@ -147,8 +153,10 @@ export function browserDictation(): Dictation | null {
       if (!isOpen || isOver()) return;
       let coming = '';
       for (const result of Array.from(results).slice(resultIndex))
-        if (result.isFinal) final.tell({ text: `${result[0].transcript.trim()} ` });
-        else coming += result[0].transcript;
+        if (result.isFinal) {
+          const [text, ...others] = Array.from(result, (one) => `${one.transcript.trim()} `);
+          final.tell({ text: text!, others });
+        } else coming += result[0].transcript;
       if (coming) partial.tell({ text: coming });
     };
     own.onerror = ({ error }) => {

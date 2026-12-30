@@ -50,16 +50,22 @@ class Listener {
   abort() {
     this.stop();
   }
-  say(transcript: string) {
+  /** What it understood, the likeliest first. */
+  say(...guesses: string[]) {
+    const result = guesses.map((transcript) => ({ transcript }));
     if (this.isOn)
-      this.onresult?.({ resultIndex: 0, results: [{ isFinal: true, 0: { transcript } }] });
+      this.onresult?.({ resultIndex: 0, results: [Object.assign(result, { isFinal: true })] });
   }
 }
 
-const sent = vi.fn<(text: string) => void>();
+const sent = vi.fn<(...texts: string[]) => void>();
 const unheard = vi.fn<(why: Unheard) => void>();
 function Box({ dictation }: Readonly<{ dictation: ReturnType<typeof browserDictation> }>) {
-  const voice = useVoice(dictation, { write: (text) => heard.push(text), send: sent, unheard });
+  const voice = useVoice(dictation, {
+    write: (text) => heard.push(text),
+    send: (text, others) => sent(text, ...others),
+    unheard,
+  });
   const { asking, listening, open, ending, silent } = voice;
   const state =
     (asking && 'pedindo') ||
@@ -387,4 +393,17 @@ it('says that it hears nothing, until it does', async () => {
   expect(state()).toBe('sem som');
   await act(async () => ears.at(-1)!.onsoundstart?.());
   expect(state()).toBe('ouvindo');
+});
+
+it('sends what else it may have heard, one piece at a time', async () => {
+  permission = 'granted';
+  await open();
+  await press();
+  await act(async () => ears.at(-1)!.say('abre pra mim', 'abre para mim'));
+  await act(async () => ears.at(-1)!.say('eu não sei', 'o nono C'));
+  await release();
+  await wait(300);
+  expect(sent.mock.calls).toEqual([
+    ['abre pra mim eu não sei', 'abre para mim eu não sei', 'abre pra mim o nono C'],
+  ]);
 });

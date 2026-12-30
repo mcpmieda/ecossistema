@@ -49,9 +49,33 @@ const REASONS: Record<string, Unheard> = {
 type Told = {
   /** What has been understood until now. */
   write: (text: string) => void;
-  send: (text: string) => void;
+  /** With what else may have been said. */
+  send: (text: string, others: readonly string[]) => void;
   unheard: (why: Unheard) => void;
 };
+
+/** What was heard until now, and how it goes. */
+type Now = {
+  said: string;
+  /** The same with a piece of it as it may also have been. */
+  others: readonly string[];
+  coming: string;
+  from: number;
+  held: boolean;
+  dropped: boolean;
+  cut: boolean;
+};
+const NOTHING_SAID: Now = {
+  said: '',
+  others: [],
+  coming: '',
+  from: 0,
+  held: false,
+  dropped: false,
+  cut: false,
+};
+/** Of so many the rest is noise. */
+const OTHERS = 6;
 
 /** Touched, it is `opening` until the microphone hears, also after each pause where the browser stops by
  * itself. It is `asking` while the browser waits for a yes, and `ending` while only the last words are
@@ -69,7 +93,7 @@ export function useVoice(dictation: Dictation | null, told: Told) {
   /** It heard something already, or could have. */
   const [began, setBegan] = useState(false);
   const [silent, setSilent] = useState(false);
-  const now = useRef({ said: '', coming: '', from: 0, held: false, dropped: false, cut: false });
+  const now = useRef<Now>({ ...NOTHING_SAID });
   /** Ends it once, whoever says so first: the browser or the clock. */
   const end = useRef<(reason?: string) => void>(() => undefined);
   const timers = useRef({ tail: 0, last: 0, silence: 0 });
@@ -88,7 +112,7 @@ export function useVoice(dictation: Dictation | null, told: Told) {
       if (!isOn) return;
       isOn = false;
       for (const timer of Object.values(timers.current)) clearTimeout(timer);
-      const { said, coming, from, dropped, cut } = now.current;
+      const { said, others, coming, from, dropped, cut } = now.current;
       const text = (said + coming).trim();
       const why = REASONS[reason ?? ''];
       now.current.held = false;
@@ -107,7 +131,11 @@ export function useVoice(dictation: Dictation | null, told: Told) {
         write('');
         return unheard(why ?? 'dropped');
       }
-      if (text) return send(text);
+      if (text)
+        return send(
+          text,
+          others.map((other) => (other + coming).trim()),
+        );
       return unheard(performance.now() - from < HELD_MS * 2 ? 'touch' : 'silence');
     };
     const isHeard = () => {
@@ -121,9 +149,15 @@ export function useVoice(dictation: Dictation | null, told: Told) {
         now.current.coming = text;
         last.current.write(now.current.said + text);
       }),
-      dictation.onFinal(({ text }) => {
+      dictation.onFinal(({ text, others }) => {
         isHeard();
-        now.current.said = (now.current.said + text).trimStart();
+        const { said, others: before } = now.current;
+        // One piece of it at a time was heard in another way.
+        now.current.others = [
+          ...before.map((other) => other + text),
+          ...others.map((other) => said + other),
+        ].slice(0, OTHERS);
+        now.current.said = (said + text).trimStart();
         now.current.coming = '';
         last.current.write(now.current.said);
       }),
@@ -159,7 +193,7 @@ export function useVoice(dictation: Dictation | null, told: Told) {
   const start = () => {
     if (!voice || step !== 'off') return;
     const from = performance.now();
-    now.current = { said: '', coming: '', from, held: true, dropped: false, cut: false };
+    now.current = { ...NOTHING_SAID, from, held: true };
     voice.start({ language: 'pt-BR' }).catch(() => {
       setStep('off');
       last.current.unheard('unavailable');

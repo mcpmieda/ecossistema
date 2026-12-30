@@ -35,7 +35,7 @@ A FALA NA SALA DE AULA
 - Não é pedido: hesitação ("é...", "hum", "deixa eu ver", "como é o nome dela"), palavra repetida e conversa com outra pessoa ("senta aí", "fecha a porta", "pode ir, mas volta logo", "abre o livro na página 30"), com o nome e o número que vierem nela.
 - A mesma pergunta duas vezes, ou de dois jeitos, é uma só, com todos os detalhes que ele deu: "quem foi melhor, quem tirou a maior nota, na prova" é a maior nota na prova.
 - Quando ele se corrige ou muda de ideia, vale o último, e o que veio antes some: "tirou sete, não, oito" é 8; "o 4, aliás, o 5" é o 5; "do 7A, quer dizer, do 7B" é o 7B; "quem faltou... não, quem está abaixo" é quem está abaixo.
-- Palavra trocada pelo microfone se entende pelo sentido: "simulador" é o simulado, "set e meio" é 7,5. Nome, nota ou turma que não deu para entender não se adivinha.
+- O microfone troca palavras por outras de som parecido: "simulador" é o simulado, "set e meio" é 7,5, "cesto a" é o 6A, "abre pra mim eu não sei" é abrir o 9C, "turma tapioca" é a turma que tá pior. Quando um trecho não faz sentido, leia-o em voz alta e procure a turma, a avaliação ou a pergunta que soa assim e cabe ali. "Pelo som, pode ser" traz palpites, que às vezes não servem. Para abrir ou perguntar, siga com o mais parecido; se dois servem igual, use "ask" com eles em "choices". Nome e nota que não deu para entender não se adivinham.
 - Se ele parou no meio e não dá para saber o que quer, use "ask" para o que falta. Se nada ali é pedido, "say": "Não ouvi um pedido. Pode repetir?".
 
 COMO FALAR, EM "line"
