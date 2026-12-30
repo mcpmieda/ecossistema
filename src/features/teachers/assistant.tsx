@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Button, Label, TextArea, TextField } from '@heroui/react';
+import { Button, Chip, Label, TextArea, TextField } from '@heroui/react';
 import {
   Bot,
   ChevronRight,
@@ -29,7 +29,7 @@ import {
   DeskV1,
 } from '../../shared/ui/desk-v1';
 import { AskedOf, askerOf, EarsTried } from './asked';
-import { NumberBox, numberIn, TeacherAvatar, Toggle } from './parts';
+import { Confirm, Line, NumberBox, numberIn, TeacherAvatar, Toggle } from './parts';
 import { usePanel } from './panel-data';
 
 const MODELS = (Object.keys(ASSISTANT_MODELS_V1) as AssistantModelV1[]).map((id) => ({
@@ -94,30 +94,114 @@ function Limits() {
   );
 }
 
-const LESSONS = `AV1 é a Prova e AV2 é o Simulado.
-Quem perguntar de ocorrência deve procurar a coordenação.
-“Fechar a caderneta” é ver quem ficou abaixo no ano.`;
-/** What the school teaches the robot, in its own words. */
+/** The rules of what is kept, a line each. */
+const rulesIn = (lessons: string) => [
+  ...new Set(
+    lessons
+      .split('\n')
+      .map((rule) => rule.trim())
+      .filter(Boolean),
+  ),
+];
+const KEPT = {
+  saved: { label: 'Salvo', color: 'success' },
+  saving: { label: 'Salvando…', color: 'warning' },
+  failed: { label: 'Não salvo', color: 'danger' },
+} as const;
+/** What the school teaches the robot, in its own words, a rule at a time. */
 function Lessons() {
-  const { panel, busy, change } = usePanel();
+  const { panel, change } = usePanel();
   const { lessons } = panel.assistant;
-  const [text, setText] = useState(lessons);
-  const wanted = text.trim();
+  const rules = rulesIn(lessons);
+  const [text, setText] = useState('');
+  /** The rule that is being written again, and the one to be taken away. */
+  const [old, setOld] = useState<string | null>(null);
+  const [leaving, setLeaving] = useState<string | null>(null);
+  const [kept, setKept] = useState<keyof typeof KEPT>('saved');
+  const keep = async (next: readonly string[]) => {
+    setKept('saving');
+    const isKept = await change({ operation: 'assistant', lessons: next.join('\n') });
+    setKept(isKept ? 'saved' : 'failed');
+    return isKept;
+  };
+  const teach = async () => {
+    setText('');
+    setOld(null);
+    const next = rules.includes(old!)
+      ? rules.map((rule) => (rule === old ? text : rule))
+      : [text, ...rules];
+    // What the school did not keep is back in the box, to be sent again.
+    if (!(await keep(rulesIn(next.join('\n'))))) setText((now) => now || text);
+  };
+  const room = LESSONS_MOST_V1 - lessons.length + (old?.length ?? -1);
   return (
-    <DeskCardV1 icon={GraduationCap} title="Ensinar o robô">
+    <DeskCardV1
+      icon={GraduationCap}
+      title="Ensinar o robô"
+      count={rules.length}
+      actions={
+        rules.length || kept !== 'saved' ? (
+          <Chip size="sm" color={KEPT[kept].color} variant="soft">
+            <Chip.Label aria-live="polite">{KEPT[kept].label}</Chip.Label>
+          </Chip>
+        ) : null
+      }
+    >
       <div className="tpanel-form">
         <TextField className="tpanel-lessons" value={text} onChange={setText}>
-          <Label>Uma regra por linha, sem nome de aluno. Vale na pergunta seguinte.</Label>
-          <TextArea rows={6} maxLength={LESSONS_MOST_V1} placeholder={LESSONS} />
+          <Label>
+            {old === null ? 'Regra nova' : 'Mudar a regra'}, sem nome de aluno. Vale no próximo
+            pedido que for à IA.
+          </Label>
+          <TextArea
+            rows={2}
+            maxLength={Math.max(0, room)}
+            placeholder="AV1 é a Prova e AV2 é o Simulado."
+          />
         </TextField>
-        <Button
-          variant="primary"
-          isDisabled={busy || wanted === lessons}
-          onPress={() => void change({ operation: 'assistant', lessons: wanted })}
-        >
+        <Button variant="primary" isDisabled={!text.trim()} onPress={() => void teach()}>
           Ensinar
         </Button>
+        {old === null ? null : (
+          <Button
+            variant="ghost"
+            onPress={() => {
+              setText('');
+              setOld(null);
+            }}
+          >
+            Voltar
+          </Button>
+        )}
       </div>
+      {rules.length ? (
+        <ul className="tpanel-lines" aria-label="O que ele aprendeu">
+          {rules.map((rule) => (
+            <Line
+              key={rule}
+              edit={`Mudar a regra: ${rule}`}
+              onEdit={() => {
+                setText(rule);
+                setOld(rule);
+              }}
+              remove={`Tirar a regra: ${rule}`}
+              onRemove={() => setLeaving(rule)}
+            >
+              {rule}
+            </Line>
+          ))}
+        </ul>
+      ) : null}
+      {leaving === null ? null : (
+        <Confirm
+          title="Tirar esta regra?"
+          yes="Tirar"
+          onYes={() => void keep(rules.filter((rule) => rule !== leaving))}
+          onClose={() => setLeaving(null)}
+        >
+          {leaving}
+        </Confirm>
+      )}
     </DeskCardV1>
   );
 }
@@ -205,7 +289,7 @@ export function AssistantSection() {
           share={assistant.spent / Math.max(1, assistant.monthLimit)}
         />
       </DeskStatsV1>
-      <Lessons key={assistant.lessons} />
+      <Lessons />
       <Limits key={`${assistant.perDay} ${assistant.monthLimit}`} />
       {assistant.tried.length ? <EarsTried tried={assistant.tried} /> : null}
       {whose ? (

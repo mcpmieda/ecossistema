@@ -31,15 +31,25 @@ export function TeachersPage({ section }: Readonly<{ section: string }>) {
   const [busy, setBusy] = useState(false);
   /** An answer of a year no longer on screen is left out. */
   const asked = useRef(0);
+  /** What the school has, as it last said, and what it was asked: one thing after the other. */
+  const kept = useRef<TeachersPanelV1 | null>(null);
+  const queue = useRef<Promise<unknown>>(Promise.resolve());
   const ask = useCallback(
     async (change?: TeachersPanelChangeV1) => {
       if (year === null) return false;
       asked.current += 1;
       const mine = asked.current;
-      setBusy(true);
       setFailed(null);
+      // How the robot is stands on the page at once, and nothing waits for the school to keep it.
+      if (change?.operation === 'assistant') {
+        const { operation: _, ...now } = change;
+        setPanel((was) => was && { ...was, assistant: { ...was.assistant, ...now } });
+      } else setBusy(true);
+      const coming = queue.current.then(() => askPanel(year, change));
+      queue.current = coming.catch(() => undefined);
       try {
-        const answer = await askPanel(year, change);
+        const answer = await coming;
+        kept.current = answer;
         if (mine === asked.current) setPanel(answer);
         if (change) {
           notifyLiveChangeV1('gradebook');
@@ -47,7 +57,8 @@ export function TeachersPage({ section }: Readonly<{ section: string }>) {
         }
         return true;
       } catch {
-        if (mine === asked.current) setFailed(change ? 'save' : 'read');
+        if (change || mine === asked.current) setFailed(change ? 'save' : 'read');
+        if (change && mine === asked.current) setPanel(kept.current);
         return false;
       } finally {
         if (mine === asked.current) setBusy(false);
