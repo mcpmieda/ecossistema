@@ -1104,7 +1104,7 @@ export function AssistantBar({
     send: (said) => void send(said, true),
     unheard: (why) => assistant.note(UNHEARD[why], UNHEARD_MOODS[why], TO_READ.has(why)),
   });
-  const submit = () => (voice.listening ? voice.finish(false) : void send(text));
+  const submit = () => (voice.listening ? voice.finish('send') : void send(text));
   /** A suggestion is written as the teacher would, and then goes by itself. */
   const show = (example: Example) => {
     clearInterval(typing.current);
@@ -1136,7 +1136,7 @@ export function AssistantBar({
   const onKey = (event: KeyboardEvent) => {
     if (event.key === 'Escape') {
       setOpen(false);
-      if (voice.listening) return voice.finish(true);
+      if (voice.listening) return voice.finish('drop');
       close();
     }
     if (event.key !== 'Enter' || event.shiftKey) return;
@@ -1167,7 +1167,7 @@ export function AssistantBar({
   let placeholder = shown?.marks.size
     ? 'Corrigir: “Davi tirou 5” ou “o 4 tirou 5”'
     : `Peça: “${hint}”`;
-  if (voice.listening) placeholder = 'Ouvindo…';
+  if (voice.listening) placeholder = voice.open ? 'Ouvindo…' : 'Abrindo o microfone…';
   let row = rowOf({ ...assistant, close }, grades);
   let step: string = row ? answer.kind : 'nada';
   if (voice.asking) [row, step] = [<AskingRow key="pedindo" />, 'pedindo'];

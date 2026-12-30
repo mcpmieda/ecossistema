@@ -79,6 +79,8 @@
 }
 /* Held, it is under a finger, which neither scrolls nor selects anything. */
 .ta-mic {
+  --held: 1.7;
+
   position: relative;
   background: #fff;
   color: #181d62;
@@ -91,12 +93,15 @@
   -webkit-touch-callout: none;
   -webkit-user-select: none;
 }
+/* Large at once, under the finger, and red only when it hears. */
 .ta-mic[aria-pressed='true'] {
   z-index: 3;
+  scale: var(--held);
+  transition-property: background-color, scale;
+}
+.ta-mic[data-open='true'] {
   background: var(--crimson, #d32f3e);
   color: #fff;
-  scale: 1.7;
-  transition-property: background-color, scale;
   animation: tr-pulse 1.6s infinite;
 }
 .ta-hold {
@@ -107,7 +112,7 @@
 /* Up there it goes on by itself. */
 .ta-lock {
   position: absolute;
-  bottom: calc(100% + 24px);
+  bottom: calc(100% + 32px);
   left: 50%;
   display: grid;
   width: 42px;
@@ -155,6 +160,9 @@
   width: 9px;
   height: 9px;
   border-radius: 50%;
+  background: rgb(255 255 255 / 0.5);
+}
+.ta-hearing[data-open='true'] i {
   background: #ff5a62;
   animation: ta-blink 1.1s ease-in-out infinite;
 }
@@ -583,11 +591,18 @@
     font-size: var(--typed);
   }
   .ta :is(.ta-mic, .ta-send) {
-    width: 38px;
-    height: 38px;
+    width: 48px;
+    height: 48px;
+  }
+  .ta-mic {
+    --held: 2.1;
+  }
+  .ta-lock {
+    bottom: calc(100% + 44px);
   }
   .ta form {
-    min-height: 50px;
+    min-height: 60px;
+    align-items: center;
   }
   .ta-answer .button {
     height: 40px;
