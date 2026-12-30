@@ -56,7 +56,7 @@ import {
   type Page,
   type Reading,
 } from './understand';
-import { AskingRow, ListeningRow, MicButton, useVoice, type Unheard } from './voice';
+import { AskingRow, ListeningRow, MicButton, useVoice, type Unheard, type Voice } from './voice';
 import './assistant.css';
 
 /** What a request puts on the page itself. The grades are seen where they will be, and are only the
@@ -1046,6 +1046,11 @@ function Suggestions({
   );
 }
 
+/** What is in the empty field: what may be asked now, or that it listens. */
+function placeholderOf({ listening, open }: Voice, shown: Shown | null, hint: string): string {
+  if (listening) return open ? 'Ouvindo…' : 'Abrindo o microfone…';
+  return shown?.marks.size ? 'Corrigir: “Davi tirou 5” ou “o 4 tirou 5”' : `Peça: “${hint}”`;
+}
 /** One field, always in the same place, with the class's robot at its end. What it understood, asks
  * or did comes right over it. */
 export function AssistantBar({
@@ -1165,10 +1170,6 @@ export function AssistantBar({
   const hint =
     examples.find(({ action }) => action)?.label.toLowerCase() ??
     (types ? 'Davi tirou 8, o 4 tirou 7…' : 'quem precisa de ajuda?');
-  let placeholder = shown?.marks.size
-    ? 'Corrigir: “Davi tirou 5” ou “o 4 tirou 5”'
-    : `Peça: “${hint}”`;
-  if (voice.listening) placeholder = voice.open ? 'Ouvindo…' : 'Abrindo o microfone…';
   let row = rowOf({ ...assistant, close }, grades);
   let step: string = row ? answer.kind : 'nada';
   if (voice.asking) [row, step] = [<AskingRow key="pedindo" />, 'pedindo'];
@@ -1209,7 +1210,7 @@ export function AssistantBar({
             value={text}
             readOnly={reading || voice.listening}
             aria-label="Peça ao portal"
-            placeholder={placeholder}
+            placeholder={placeholderOf(voice, shown, hint)}
             onFocus={() => setOpen(true)}
             onChange={(event) => setText(event.target.value)}
             onKeyDown={onKey}
