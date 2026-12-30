@@ -286,7 +286,7 @@ describe('what the school lets it cost', () => {
       { operation: 'assistant', perDay: 9 },
       OFFICE,
     );
-    expect(assistant).toMatchObject({ spent: 1, used: [{ oid: HELENA.id, requests: 1 }] });
+    expect(assistant).toMatchObject({ spent: 1, used: [{ oid: HELENA.id, claude: 1 }] });
   });
   it('says that they are ending from nine in ten on, of the day or of the month', async () => {
     const after = async (asked: number, micros: number, byOthers = 1) => {
