@@ -86,7 +86,16 @@ function finderV1<Named extends NamedV1>(students: readonly Named[], heard: bool
  * is the browser: "Sofia" may be the Sophia, and is both. */
 export function maskerV1<Named extends NamedV1>(
   circles: readonly (readonly Named[])[],
-  { refOf, heard }: { refOf: (student: Named) => string; heard: boolean },
+  {
+    refOf,
+    heard,
+    isWhole = false,
+  }: {
+    refOf: (student: Named) => string;
+    heard: boolean;
+    /** Only of whoever is called by more than one of their names. */
+    isWhole?: boolean;
+  },
 ): (said: string) => string {
   const finders = circles.map((students) => finderV1(students, heard));
   const nameAt = (words: readonly SaidV1[], at: number) => {
@@ -97,9 +106,9 @@ export function maskerV1<Named extends NamedV1>(
     if (!near) return null;
     // "João e Pedro" are two of the class, and not the João Pedro of another one.
     const isApart = (said: SaidV1) => said.word === 'e' || near.finder.isFirst(said);
-    const isWhole = ({ last }: typeof near) =>
+    const isLonger = ({ last }: typeof near) =>
       last > near.last && !words.slice(near.last + 1, last + 1).some(isApart);
-    return far.find(isWhole) ?? near;
+    return far.find(isLonger) ?? near;
   };
   return (said) => {
     const text = said.normalize('NFC');
@@ -114,7 +123,7 @@ export function maskerV1<Named extends NamedV1>(
     for (const [at, { index }] of words.entries()) {
       // Still in the name before.
       const name = index < done ? null : nameAt(words, at);
-      if (!name) continue;
+      if (!name || (isWhole && name.last === at)) continue;
       result += text.slice(done, index) + name.who.map(refOf).join('|');
       done = words[name.last]!.end;
     }

@@ -3783,3 +3783,15 @@ férias, "poderia ter respondido como complemento que já segunda tinha x aulas"
 - A gravação dura até dois minutos: uma turma de 33 alunos leva pouco mais de um.
 - **Gravar no portal e transcrever num servidor da escola** resolveria as pausas e o iPhone, mas muda para onde a voz vai e usa um
   recurso novo da Cloudflare. Fica para quando o responsável decidir.
+
+## BN-DEC-163 - A escola ensina o robô no Painel, com as próprias palavras
+
+**Data:** 30/12/2026. **Origem:** responsável: "Depois quero que me explique como eu ensino essas coisas que te pedi a ele e onde guardo
+esse ensinamento".
+
+- Em Painel dos Professores › Assistente, o cartão **Ensinar o robô** guarda até 3.000 letras, uma regra por linha: como a escola chama
+  as avaliações, quem procurar em cada assunto, o que uma expressão quer dizer. Vale para todos os professores, na pergunta seguinte.
+- Fica no banco da escola, com os outros ajustes do Painel, e entra na cópia de segurança.
+- Vai junto com as regras do robô, no trecho que a Anthropic guarda por uma hora: quase não muda o preço.
+- Nome completo de aluno escrito ali não sai da escola: é trocado pela turma e pelo número, como nos pedidos.
+- O que o portal já entende sozinho, sem IA, não passa pelo ensinamento.

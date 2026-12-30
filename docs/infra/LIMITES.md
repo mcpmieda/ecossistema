@@ -40,9 +40,11 @@ Passando do incluído, a Cloudflare cobra (US$ 0,30 por milhão de pedidos) e n�
 
 ## Claude, do robô do Portal do Professor (pago por uso)
 
-Só o pedido que o robô não entende sozinho vai ao Claude. O modelo é escolhido em Painel dos Professores › Assistente. Medido em 30/12/2026, no site, no Opus 5.6: **US$ 0,026 por pedido numa turma de verdade** e US$ 0,011 numa inventada de oito alunos, porque a turma inteira vai em cada pedido. Pelo preço de tabela, o Sonnet 5.6 custa a metade e o Haiku 5.5, um quarenta avos.
+Só o pedido que o robô não entende sozinho vai ao Claude: num banco de 130 perguntas de professor, quatro em cada dez são respondidas no próprio portal, e das 60 mais comuns, 47. O modelo é escolhido em Painel dos Professores › Assistente.
 
-Com 17 professores e 5 pedidos por dia de aula, uns US$ 45 por mês no Opus. Os tetos ficam na mesma tela: 30 pedidos por dia para cada um e US$ 100 por mês para a escola. No teto, o robô continua com o que entende sozinho.
+Medido em 30/12/2026, no site, com 116 pedidos seguidos no Sonnet 5.6: **US$ 0,0027 por pedido**, em 2,1 segundos. O primeiro de cada hora custa mais, US$ 0,03, porque guarda as regras para os seguintes. Antes da BN-DEC-161 a média era de US$ 0,012. Pelo preço de tabela, o Opus 5.6 custa o dobro do Sonnet, e o Haiku 5.5, um vigésimo.
+
+Com 17 professores e 5 pedidos à IA por dia de aula, uns US$ 12 por mês no Sonnet. Os tetos ficam na mesma tela, por professor no dia e para a escola no mês. No teto, o robô continua com o que entende sozinho.
 
 ## Supabase (plano gratuito)
 

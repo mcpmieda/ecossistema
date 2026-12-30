@@ -1,7 +1,11 @@
 import { useState } from 'react';
-import { Button } from '@heroui/react';
-import { Bot, Gauge, KeyRound, MessagesSquare, Wallet } from 'lucide-react';
-import { ASSISTANT_MODELS_V1, type AssistantModelV1 } from '../../../shared/teachers/assistant-v1';
+import { Button, Label, TextArea, TextField } from '@heroui/react';
+import { Bot, Gauge, GraduationCap, KeyRound, MessagesSquare, Wallet } from 'lucide-react';
+import {
+  ASSISTANT_MODELS_V1,
+  LESSONS_MOST_V1,
+  type AssistantModelV1,
+} from '../../../shared/teachers/assistant-v1';
 import {
   DeskCardV1,
   DeskChoiceV1,
@@ -74,6 +78,34 @@ function Limits() {
   );
 }
 
+const LESSONS = `AV1 é a Prova e AV2 é o Simulado.
+Quem perguntar de ocorrência deve procurar a coordenação.
+“Fechar a caderneta” é ver quem ficou abaixo no ano.`;
+/** What the school teaches the robot, in its own words. */
+function Lessons() {
+  const { panel, busy, change } = usePanel();
+  const { lessons } = panel.assistant;
+  const [text, setText] = useState(lessons);
+  const wanted = text.trim();
+  return (
+    <DeskCardV1 icon={GraduationCap} title="Ensinar o robô">
+      <div className="tpanel-form">
+        <TextField className="tpanel-lessons" value={text} onChange={setText}>
+          <Label>Uma regra por linha, sem nome de aluno. Vale na pergunta seguinte.</Label>
+          <TextArea rows={6} maxLength={LESSONS_MOST_V1} placeholder={LESSONS} />
+        </TextField>
+        <Button
+          variant="primary"
+          isDisabled={busy || wanted === lessons}
+          onPress={() => void change({ operation: 'assistant', lessons: wanted })}
+        >
+          Ensinar
+        </Button>
+      </div>
+    </DeskCardV1>
+  );
+}
+
 export function AssistantSection() {
   const { panel, busy, change } = usePanel();
   const { assistant } = panel;
@@ -135,6 +167,7 @@ export function AssistantSection() {
           share={assistant.spent / Math.max(1, assistant.monthLimit)}
         />
       </DeskStatsV1>
+      <Lessons key={assistant.lessons} />
       <Limits key={`${assistant.perDay} ${assistant.monthLimit}`} />
       <DeskCardV1 icon={MessagesSquare} title="Quem usou" count={assistant.used.length}>
         {assistant.used.length ? (

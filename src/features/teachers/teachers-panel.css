@@ -96,6 +96,10 @@
   flex: 3 1 16rem;
 }
 
+.tpanel-form > .tpanel-lessons {
+  flex: 1 1 100%;
+}
+
 .tpanel-form :is(.label, label) {
   color: var(--muted);
   font-size: 0.75rem;

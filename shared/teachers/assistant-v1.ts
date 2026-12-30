@@ -12,6 +12,8 @@ export const ASSISTANT_MODELS_V1 = {
   haiku: 'Haiku 5.5',
 } as const;
 export type AssistantModelV1 = keyof typeof ASSISTANT_MODELS_V1;
+/** The most the school writes to teach it, in letters. */
+export const LESSONS_MOST_V1 = 3000;
 
 /** A trimester or the whole year; nothing when it was not said. */
 export type WhenV1 = '' | '1' | '2' | '3' | 'year';

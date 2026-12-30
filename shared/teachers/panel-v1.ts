@@ -80,6 +80,8 @@ type AssistantV1 = {
   bookings: boolean;
   voice: boolean;
   model: AssistantModelV1;
+  /** What the school teaches it, a rule in each line. */
+  lessons: string;
   perDay: number;
   monthLimit: number;
   /** In US$, this month. */

@@ -91,6 +91,7 @@ beforeEach(() => {
       bookings: true,
       voice: true,
       model: 'opus',
+      lessons: '',
       perDay: 30,
       monthLimit: 20,
       spent: 0,
@@ -244,6 +245,20 @@ it('asks the model of Claude the school touches', async () => {
   expect(screen.getByRole('tab', { name: 'Opus 5.6' }).getAttribute('aria-selected')).toBe('true');
   await user.click(screen.getByRole('tab', { name: 'Haiku 5.5' }));
   await waitFor(() => expect(sent).toEqual([{ operation: 'assistant', model: 'haiku' }]));
+});
+
+it('teaches the robot what the school writes', async () => {
+  const user = await open('assistente', 'Ensinar o robô');
+  const teach = screen.getByRole<HTMLButtonElement>('button', { name: 'Ensinar' });
+  expect(teach.disabled).toBe(true);
+  await user.type(
+    screen.getByRole('textbox', { name: /^Uma regra por linha/u }),
+    'AV1 é a Prova. ',
+  );
+  await user.click(teach);
+  await waitFor(() =>
+    expect(sent).toEqual([{ operation: 'assistant', lessons: 'AV1 é a Prova.' }]),
+  );
 });
 
 it('takes only limits the school can have', async () => {
