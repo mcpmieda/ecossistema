@@ -213,6 +213,7 @@ describe('what is left for Claude', () => {
     // It asks for something else, or for less.
     'quem faltou hoje',
     'a novata tirou 7 na prova',
+    'quem mais faltou do nome lá',
     'quem tirou mais de 8',
     'quem tirou mais de 8 na prova e faltou',
     'quem tirou mais de 60% na prova',

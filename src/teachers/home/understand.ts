@@ -84,7 +84,8 @@ const YEARS: Record<string, string> = { sexto: '6', setimo: '7', oitavo: '8', no
 /** "6a", "turma 6º A", "6º ano b", "sexto A". Apart from the number an "a" or an "e" is a class only with
  * its capital, or with nothing after it: "do 6 a 9" is about students. */
 const CLASS_SAID = [
-  /\b(?:turma\s)?([6-9])[ºo°]?([a-h])\b/iu,
+  // "9,6B" is a grade that was not heard well.
+  /(?<!\d[.,])\b(?:turma\s)?([6-9])[ºo°]?([a-h])\b/iu,
   /\b(?:[Tt]urma\s)?([6-9])[ºo°]?\s(?:ano,?\s)?([A-H]|[bcdfgh])\b/u,
   /\b(?:[Tt]urma\s)?([Ss]exto|[Ss][ée]timo|[Oo]itavo|[Nn]ono),?\s(?:ano,?\s)?([A-H]|[bcdfgh])\b/u,
   /\b(sexto|s[ée]timo|oitavo|nono),?\s(?:ano,?\s)?([ae]|d[eê])(?=[\s.,?!]*$)/iu,

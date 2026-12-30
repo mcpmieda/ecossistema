@@ -141,6 +141,8 @@ describe('what is heard right', () => {
     'cancela',
     'quem é o diretor?',
     'qual é a minha turma mais falante',
+    'quem mais faltou no nome lá',
+    'Irnitrou 9,6.',
   ])('is not taken for a class, nor for a student: %s', (said) => {
     const { opens, marks = [], choices, isRead, did } = made(said);
     expect({ opens, marks, choices }).toEqual({ opens: null, marks: [], choices: [] });

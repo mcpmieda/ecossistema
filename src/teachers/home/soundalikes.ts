@@ -164,8 +164,8 @@ const isTaken = ({ inside }: Piece) =>
   IS_ASKED.test(inside[0]!.word) ||
   inside.every(({ isUsual }) => isUsual) ||
   inside.some(({ word }) => isGetting(word));
-/** "9", "nove e" and "9 e meio" are no class. */
-const IS_NUMBER = /^(?:\d+|sete?|seis|oito|nove)(?: [ae](?: mei[oa])?)?$/iu;
+/** "9", "nove e", "9 e meio" and "9,6" are no class. */
+const IS_NUMBER = /^(?:\d+|sete?|seis|oito|nove)(?: [ae](?: mei[oa])?)?$|\d[.,]\d/iu;
 /** What comes before a class, or opens one. */
 const BEFORE_CLASS = /^(?:[nd][ao]|pr[ao]|ao|turma)$/iu;
 const FEW = 3;
@@ -265,8 +265,10 @@ export function swapsIn(
       saying: at.hasNumber ? 0 : most,
     };
     const own = taught.get(lessonOf(about, text));
+    // "Mais faltou no" has "mais faltou" in it already.
+    const isThere = (name: string) => ` ${plainV1(text)} `.includes(` ${plainV1(name)} `);
     const near = things
-      .filter(({ kind, name }) => mostOf[kind] > 0 && plainV1(text) !== plainV1(name))
+      .filter(({ kind, name }) => mostOf[kind] > 0 && !isThere(name))
       .map((thing) => ({ ...at, ...nearness(piece, thing, mostOf[thing.kind], own) }))
       .filter(({ kind, far }) => far <= mostOf[kind]);
     const isThing = near.some(({ kind }) => kind !== 'saying') && isFree(piece);
