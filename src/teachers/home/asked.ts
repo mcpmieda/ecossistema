@@ -15,8 +15,8 @@ import {
   type Student,
 } from '../school';
 import { subjectName } from '../subjects';
-import { ALL, classTold, roomsOf, type Known } from './answers';
-import { nameOf } from './measures';
+import { ALL, classTold, endOf, roomsOf, type Known } from './answers';
+import { begun, endTold, isEnding, nameOf, type Period } from './measures';
 import { nameIn, standingOf } from './standing';
 import { classIn } from './understand';
 
@@ -89,8 +89,8 @@ const written = (student: Student, { id, name }: Part) => {
   if (mark === null) return [];
   return [`${name} ${mark === 'NF' ? 'não fez' : pointsText(mark)}`];
 };
-/** A student in a line: each trimester and the absences and, one by one, the grades. */
-function studentLine(group: SchoolClass, student: Student, isWhole: boolean): string {
+/** A student in a line: each trimester, the absences and how the year ended and, one by one, the grades. */
+function studentLine(group: SchoolClass, student: Student, known: Known, isWhole: boolean): string {
   const terms = SCHOOL.terms.map((term) => classTerm(term, group.parts));
   const sums = terms.map((term) => {
     const { sum } = standingOf(student, term);
@@ -98,18 +98,20 @@ function studentLine(group: SchoolClass, student: Student, isWhole: boolean): st
     const detail = grades.length ? ` (${grades.join(', ')})` : '';
     return `${term.id}º ${sum === null ? 'sem nota' : pointsText(sum)}${detail}`;
   });
-  return `{${group.label}:${student.number}}: ${sums.join('; ')}; faltas no mês ${student.absences ?? 'sem dado'}`;
+  const end = endOf(group, student, known);
+  const ended = end ? `; fim do ano: ${endTold(end)}` : '';
+  return `{${group.label}:${student.number}}: ${sums.join('; ')}; faltas no mês ${student.absences ?? 'sem dado'}${ended}`;
 }
 /** As many classes as go student by student. */
 const FEW = 3;
-/** What Claude asked to see: each class in the trimesters there are and, of a few, its students; or only
- * the students it named, grade by grade. */
+/** What Claude asked to see: each class in the trimesters there are, and in the year once it ends, and, of a
+ * few, its students; or only the students it named, grade by grade. */
 export function numbersFor({ classes, who }: ActionV1<'study'>, known: Known): string[] {
   const named = who.flatMap((name) =>
     [...name.matchAll(REFS_V1)].flatMap(([, label, number]) => {
       const group = SCHOOL.classes.find((one) => one.label === label);
       const student = group && known.grades[group.id]!.find((one) => one.number === Number(number));
-      return student ? [studentLine(group, student, true)] : [];
+      return student ? [studentLine(group, student, known, true)] : [];
     }),
   );
   if (named.length) return named;
@@ -119,14 +121,15 @@ export function numbersFor({ classes, who }: ActionV1<'study'>, known: Known): s
   });
   const here = known.inSight && !classes.includes(ALL) ? [known.group] : SCHOOL.classes;
   const groups = asked.length ? asked : here;
-  const periods = SCHOOL.terms.flatMap(({ id, state }) =>
-    state === 'ahead' ? [] : [String(id) as '1' | '2' | '3'],
-  );
+  const periods = [
+    ...begun().map(({ id }) => String(id) as Period),
+    ...(isEnding() ? (['year'] as const) : []),
+  ];
   return groups.flatMap((group) => [
     ...periods.map((period) => classTold(group, period, known)),
     ...(groups.length > FEW
       ? []
-      : known.grades[group.id]!.map((student) => studentLine(group, student, false))),
+      : known.grades[group.id]!.map((student) => studentLine(group, student, known, false))),
   ]);
 }
 

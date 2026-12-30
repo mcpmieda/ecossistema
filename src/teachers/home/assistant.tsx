@@ -32,10 +32,10 @@ import {
   type SchoolClass,
   type Student,
 } from '../school';
-import { askClaude, tellAsked } from '../server';
+import { askClaude, readFinals, tellAsked } from '../server';
 import { Face } from '../ui';
 import { readAction } from './actions';
-import type { Known } from './answers';
+import { Unread, type Known } from './answers';
 import { askedOf, LONGEST, numbersFor, withNames } from './asked';
 import { browserDictation } from './dictation';
 import { expectedWords } from './expected';
@@ -268,6 +268,15 @@ type Made = {
 };
 /** What came of a request; with nothing `said` it was only a yes, a no or a thank you. */
 type Came = Pick<AskedV1, 'said' | 'by' | 'did' | 'cost'> & { isDone: boolean };
+/** The same, with how the year ended when it takes that: it is only read then. */
+async function withEnd<Got>(known: Known, get: (known: Known) => Got): Promise<Got> {
+  try {
+    return get(known);
+  } catch (cause) {
+    if (!(cause instanceof Unread)) throw cause;
+    return get({ ...known, finals: await readFinals() });
+  }
+}
 /** What a request says: what the robot understands alone or, when it does not, what Claude reads in it,
  * which may first ask to see the grades. */
 async function readIn(
@@ -306,12 +315,12 @@ async function readIn(
   const isOpen = did.do === 'grade' && !did.class && named !== null && !exact;
   const meant = isOpen ? { ...did, class: named.label } : did;
   const { cost } = first;
-  if (meant.do !== 'study')
-    return { reading: readAction(meant, known, exact), did: meant, asked: first, cost };
-  const asked = await ask(numbersFor(meant, known));
+  const doing = (action: AssistantActionV1) =>
+    withEnd(known, (seen) => readAction(action, seen, exact));
+  if (meant.do !== 'study') return { reading: await doing(meant), did: meant, asked: first, cost };
+  const asked = await ask(await withEnd(known, (seen) => numbersFor(meant, seen)));
   if (asked.state !== 'read') return { reading: null, did, asked, cost };
-  const reads = readAction(asked.action, known, exact);
-  return { reading: reads, did, asked, cost: cost + asked.cost };
+  return { reading: await doing(asked.action), did, asked, cost: cost + asked.cost };
 }
 /** An answer that comes at once is not seen to be one. */
 const unhurried = () => soon(reducedMotion() ? 0 : 900);
@@ -596,10 +605,14 @@ export function useAssistant({
     await soon(30);
     if (control.signal.aborted) return null;
     const last = talk.current.at(-1)?.did ?? null;
-    const hearing = hear([text, ...others], how, known, last);
+    const hearing = await withEnd(known, (seen) => hear([text, ...others], how, seen, last));
+    if (control.signal.aborted) return null;
     const { is, heard } = hearing;
     const read = async (): Promise<Read> => {
-      if (action) return { ...UNREAD, reading: readAction(action, known), did: action };
+      if (action) {
+        const reading = await withEnd(known, (seen) => readAction(action, seen));
+        return { ...UNREAD, reading, did: action };
+      }
       if (is === 'doubt') return UNREAD;
       if (heard.isLost) return { ...UNREAD, reading: `${heard.label} não é uma turma sua.` };
       return readIn(hearing, { known, page, before: talk.current, others }, control.signal);

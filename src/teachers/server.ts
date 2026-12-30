@@ -12,6 +12,7 @@ import {
   type ClassRecoveriesV1,
   type PortalRefusalV1,
   type TeachersAbsencesV1,
+  type TeachersFinalsV1,
   type TeachersPortalAnswerV1,
   type TeachersPortalChangeV1,
   type TeachersPortalV1,
@@ -37,8 +38,8 @@ function address(what: Record<string, string> = {}, path = TEACHERS_PORTAL_PATH_
   }
   return `${path}?${query}`;
 }
-async function read<What>(from: string): Promise<What> {
-  const response = await fetch(from, { credentials: 'same-origin', cache: 'no-store' });
+async function read<What>(from: string, signal?: AbortSignal): Promise<What> {
+  const response = await fetch(from, { credentials: 'same-origin', cache: 'no-store', signal });
   if (!response.ok) throw new PortalAwayError(response.status);
   return (await response.json()) as What;
 }
@@ -64,6 +65,20 @@ export async function readRecoveries(id: string): Promise<ClassRecoveriesV1 | nu
   const found = await read<ClassRecoveriesV1>(address({ recuperacao: id })).catch(() => null);
   return moves === before || !found ? found : readRecoveries(id);
 }
+let finals: { read: TeachersFinalsV1; at: number } | null = null;
+/** How the year ended in every class: read when somebody asks, and once while nothing changes; null when it
+ * could not be. */
+export async function readFinals(): Promise<TeachersFinalsV1 | null> {
+  if (finals?.at === moves) return finals.read;
+  const at = moves;
+  const found = await read<TeachersFinalsV1>(
+    address({ finais: '1' }),
+    AbortSignal.timeout(TOO_LONG_MS),
+  ).catch(() => null);
+  if (!found) return null;
+  finals = { read: found, at };
+  return readFinals();
+}
 /** What was changed in a class, by whom and when; null when it could not be read. */
 export const readHistory = (id: string) =>
   read<ClassHistoryV1>(address({ historico: id })).catch(() => null);
@@ -71,6 +86,7 @@ export const readHistory = (id: string) =>
  * meanwhile: what came may be from before it. */
 export async function readAgain(): Promise<TeachersPortalV1 | null> {
   const before = moves;
+  finals = null;
   const portal = await readPortal().catch(() => null);
   return moves === before ? portal : null;
 }

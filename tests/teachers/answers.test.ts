@@ -1,8 +1,9 @@
 import { invented, NOW } from './invented-school';
 import { afterAll, describe, expect, it } from 'vitest';
 import type { ActionV1, AssistantActionV1 } from '../../shared/teachers/assistant-v1';
+import type { FinalV1 } from '../../shared/teachers/portal-v1';
 import { readAction } from '../../src/teachers/home/actions';
-import type { Known } from '../../src/teachers/home/answers';
+import { Unread, type Known } from '../../src/teachers/home/answers';
 import { numbersFor, withNames } from '../../src/teachers/home/asked';
 import { partToType, standingOf } from '../../src/teachers/home/standing';
 import type { Reading } from '../../src/teachers/home/understand';
@@ -138,7 +139,7 @@ describe('who is in some way', () => {
     const absent = { of: 'absences', part: '', is: '>', value: 5 } as const;
     const both = below.filter(({ absences }) => absences! > 5);
     expect(read({ ...STUDENTS, of: 'missing', where: [...BELOW, absent] }, at).line).toContain(
-      `Abaixo de 60% e com faltas no mês acima de 5 no 1º trimestre, no 6A: ${both.length} de 28`,
+      `Com faltas no mês acima de 5 e abaixo de 60% no 1º trimestre, no 6A: ${both.length} de 28`,
     );
   });
   it('is nobody, and that is said', () => {
@@ -364,6 +365,123 @@ describe('a student', () => {
     const chosen = read(doubt.cards[1]!.action!, known('hoje'));
     expect(chosen.target!.label).toBe('9A');
     expect(chosen.open).toEqual({ class: '3', student: 1, term: null });
+  });
+});
+
+describe('how the year ended', () => {
+  const ENDS: Record<string, FinalV1> = {
+    1: { result: 'passed', total: 62 },
+    2: { result: 'failed', total: 48.5 },
+    3: { result: 'missed', total: 40 },
+    4: { result: 'to-come', total: 30 },
+    5: { result: 'regiment', total: 20 },
+  };
+  const DIRECT: FinalV1 = { result: 'direct', total: 75 };
+  /** The first of the 6A in each way it may end, and everybody else with 75,0. */
+  const ending = (state: 'ahead' | 'closed' = 'closed') => {
+    openSchool({ ...twoTerms(), recovery: { closesOn: null, state } });
+    return Object.fromEntries(
+      SCHOOL.classes.map(({ id, students }) => [
+        id,
+        Object.fromEntries(
+          students.map((one) => [one.id, (id === '1' && ENDS[one.number]) || DIRECT]),
+        ),
+      ]),
+    );
+  };
+  const of = (of: 'recovery' | 'failed' | 'pending', value: 0 | 1) =>
+    ({ of, part: '', is: '=', value }) as const;
+  const who = (...where: ActionV1<'students'>['where']): ActionV1<'students'> => ({
+    ...STUDENTS,
+    of: 'final',
+    where,
+  });
+  const at = (finals: Known['finals'], page: 'hoje' | 'sala' = 'hoje'): Known => ({
+    ...known(page, SCHOOL.classes[0]!, 2),
+    finals,
+  });
+
+  it('is read only when it takes it', () => {
+    ending();
+    expect(() => readAction(who(of('failed', 0)), at(undefined))).toThrow(Unread);
+    expect(() =>
+      numbersFor({ do: 'study', classes: [], who: [], when: '' }, at(undefined)),
+    ).toThrow(Unread);
+    expect(read({ ...STUDENTS, of: 'absences' }, at(undefined)).line).toMatch(/^Mais faltas/u);
+    expect(readAction(who(of('failed', 0)), at(null))).toBe(
+      'Não consegui ler a recuperação final agora. Tente de novo.',
+    );
+    expect(readAction(who(of('failed', 0)), at({}))).toBe('O ano ainda não tem resultado.');
+    ending('ahead');
+    expect(readAction(who(of('failed', 0)), at(undefined))).toBe(
+      'A recuperação final ainda não abriu.',
+    );
+  });
+  it('is who took the final recovery, and what came of each', () => {
+    const seen = at(ending());
+    expect(read(who(of('recovery', 1)), seen).line).toBe(
+      'De recuperação final, nas suas 3 turmas: 4 de 81 alunos, 1 aprovado, 2 reprovados e 1 sem nota. ' +
+        '{6A:1} (6A), com 62,0; {6A:2} (6A), com 48,5; {6A:3} (6A), N/C; {6A:4} (6A), sem nota. ' +
+        'Reprovados pelo regimento, sem recuperação: 1.',
+    );
+    expect(read(who(of('recovery', 1), of('failed', 0)), seen).line).toBe(
+      'De recuperação final e aprovados na matéria, nas suas 3 turmas: 1 de 81 alunos. {6A:1} (6A), com 62,0.',
+    );
+    expect(read(who(of('failed', 1)), seen).line).toMatch(
+      /^Reprovados na matéria, nas suas 3 turmas: 3 de 81 alunos\. /u,
+    );
+    // Without a grade it is not known who failed.
+    expect(read(who(of('failed', 0)), seen).line).toMatch(/: 77 de 81 alunos\. /u);
+    expect(read(who(of('pending', 1)), seen).line).toBe(
+      'Sem nota na recuperação final, nas suas 3 turmas: 2 de 81 alunos. {6A:3} (6A), N/C; {6A:4} (6A), sem nota.',
+    );
+    // Asked as a measure, or with the recovery as an assessment, it is the same.
+    const asMeasure = { ...STUDENTS, of: 'recovery', part: 'recuperação final' } as const;
+    expect(read(asMeasure, seen).line).toBe(read(who(of('recovery', 1)), seen).line);
+  });
+  it('lights them where the class is in sight, and has the trimester beside what is of it', () => {
+    const seen = at(ending(), 'sala');
+    expect(read(who(of('recovery', 1)), seen).found).toEqual([
+      { number: 1, text: '62,0' },
+      { number: 2, text: '48,5' },
+      { number: 3, text: 'N/C' },
+      { number: 4, text: 'sem nota' },
+    ]);
+    expect(read({ ...who(BELOW[0], of('failed', 1)), when: '2' }, seen).line).toBe(
+      'Reprovados na matéria e abaixo de 60% no 2º trimestre, no 6A: 1 de 28 alunos. {6A:5}, com 20,0.',
+    );
+  });
+  it('is what is said of a student, of a class in the year and to Claude', () => {
+    const seen = at(ending());
+    const one = (number: number) =>
+      read({ do: 'student', who: [`6A:${number}`], when: '', part: '', open: false }, seen).line;
+    expect(one(1)).toBe(
+      '{6A:1} (6A): passou na recuperação final, com 62,0. 7,0 no 1º e 13,5 no 2º trimestre, 20,5 ao todo. 1 falta no mês.',
+    );
+    expect(one(3)).toMatch(/^\{6A:3\} \(6A\): não passou: N\/C na recuperação final\. /u);
+    expect(one(6)).toMatch(/^\{6A:6\} \(6A\): passou sem recuperação\. /u);
+    const year = read({ ...CLASSES, classes: ['6A'], when: 'year' }, seen).line;
+    expect(year).toMatch(
+      /De recuperação final: 4 alunos, 1 aprovado, 2 reprovados e 1 sem nota\. Reprovados pelo regimento, sem recuperação: 1\.$/u,
+    );
+    const study = numbersFor({ do: 'study', classes: ['6A'], who: [], when: '' }, seen);
+    expect(study).toContain(year);
+    expect(study.find((line) => line.startsWith('{6A:5}'))).toMatch(
+      /; fim do ano: não passou, pelo regimento, sem recuperação final$/u,
+    );
+  });
+  it('is counted class by class, and in one of them by its students', () => {
+    const seen = at(ending());
+    const failed = { ...CLASSES, of: 'failed', first: 'most', classes: ['todas'] } as const;
+    expect(read(failed, seen).line).toBe(
+      'Reprovados na matéria, nas suas 3 turmas: 6A, 3 alunos; 8A e 9A, 0 alunos.',
+    );
+    expect(read({ ...failed, of: 'final' }, seen).line).toMatch(
+      /^Pontos no fim do ano, nas suas 3 turmas: 8A e 9A, média 75,0; 6A, média 68,\d+\.$/u,
+    );
+    expect(read({ ...failed, classes: ['6A'] }, seen).line).toMatch(
+      /^Reprovados na matéria, no 6A: 3 de 28 alunos\. /u,
+    );
   });
 });
 

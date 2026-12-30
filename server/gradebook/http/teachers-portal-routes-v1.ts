@@ -32,7 +32,7 @@ import {
   type PortalPersonV1,
 } from '../application/teachers/portal-v1';
 import { RefusedV1 } from '../application/teachers/portal-scope-v1';
-import { readRecoveriesV1 } from '../application/teachers/recoveries-v1';
+import { readFinalsV1, readRecoveriesV1 } from '../application/teachers/recoveries-v1';
 import { teacherPhotoV1 } from '../application/teachers/teacher-photo-v1';
 import {
   SPOKEN_MOST_V1,
@@ -50,8 +50,9 @@ const KEPT_A_DAY = { 'Cache-Control': 'private, max-age=86400' };
 const answer = (value: unknown, status = 200) =>
   Response.json(value, { status, headers: NO_STORE_HEADERS_V1 });
 
-/** What is read of one class, by its name in the address. */
+/** What is read of one class, and of all of them, by its name in the address. */
 const OF_A_CLASS_V1 = { recuperacao: readRecoveriesV1, historico: readClassHistoryV1 };
+const OF_ALL_V1 = { faltas: readAbsencesV1, finais: readFinalsV1 };
 
 /** A teacher or, in the place of the one asked for (`professor`), an administrator, in the year asked for
  * (`ano`) or in the one the portal opens on. */
@@ -79,7 +80,7 @@ async function photoAnswerV1(
     headers: { ...KEPT_A_DAY, 'Content-Type': photo.type },
   });
 }
-/** Something of one class, how much each student was absent or, when neither is asked for, the portal. */
+/** Something of one class or of all of them or, when neither is asked for, the portal. */
 async function readOfV1(
   database: DatabaseV1,
   person: PortalPersonV1,
@@ -91,9 +92,8 @@ async function readOfV1(
     if (!id.success) throw new HttpError(400, 'Invalid request');
     return readOf(database, person, id.data);
   }
-  return asked.has('faltas')
-    ? readAbsencesV1(database, person)
-    : readTeachersPortalV1(database, person);
+  const all = Object.entries(OF_ALL_V1).find(([name]) => asked.has(name));
+  return (all?.[1] ?? readTeachersPortalV1)(database, person);
 }
 /** What was sent, in the form it has to have. */
 async function sentV1<Form extends z.ZodType>(
