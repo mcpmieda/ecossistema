@@ -23,13 +23,11 @@ import {
   type AccountViewV1,
 } from '../../shared/platform-accounts-v1';
 import { cargoKeyV1 } from '../../shared/platform-groups-v1';
-import {
-  AccountsClientErrorV1,
-  accountsFailureV1,
-  proposedEmailV1,
-  requestAccountsV1,
-} from './accounts-client-v1';
-import { NoticeV1 } from './groups-setting-v1';
+import { LoginQrV1 } from './access-qr-v1';
+import { accountsFailureV1, proposedEmailV1, requestAccountsV1 } from './accounts-client-v1';
+import { NoticeV1, type Notice } from './groups-setting-v1';
+import { askedNoticeV1 } from './lock-requests-v1';
+import type { AskPasswordV1 } from './password-window-v1';
 
 const LICENCE_LABELS_V1: Record<AccountLicenceV1 | 'none', string> = {
   faculty: 'A1 de professores e equipe',
@@ -107,16 +105,21 @@ export function AccountFormV1({
   accounts,
   jobTitles,
   isOpen,
+  askPassword,
   onClose,
   onSaved,
+  onAsked,
 }: Readonly<{
   /** Null for a new one. */
   account: AccountViewV1 | null;
   accounts: readonly AccountViewV1[];
   jobTitles: readonly AccountJobTitleV1[];
   isOpen: boolean;
+  askPassword: AskPasswordV1;
   onClose: () => void;
   onSaved: (saved: AccountSavedV1) => void;
+  /** The job title makes an administrator: it waits for a second person. */
+  onAsked: (notice: Notice) => void;
 }>) {
   const [name, setName] = useState(account?.name ?? '');
   const [typedEmail, setTypedEmail] = useState<string | null>(null);
@@ -124,35 +127,34 @@ export function AccountFormV1({
   const [department, setDepartment] = useState(account?.department ?? '');
   const [chosenLicence, setChosenLicence] = useState<AccountLicenceV1 | 'none' | null>(null);
   const [staysIn, setStaysIn] = useState<ReadonlySet<string>>(new Set());
-  const [adminConfirmed, setAdminConfirmed] = useState(false);
-  // A rule saved meanwhile, which only the server knew of.
-  const [adminFound, setAdminFound] = useState('');
   const [saving, setSaving] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
 
   const titleKey = cargoKeyV1(jobTitle);
   const effects = titleEffectsV1(jobTitle, account, jobTitles);
-  const givesAdmin = effects.givesAdmin || (adminFound !== '' && adminFound === titleKey);
   const email = typedEmail ?? proposedEmailV1(name, accounts);
   const licence = chosenLicence ?? (account ? 'none' : effects.byTitle);
   const complete =
     account !== null || (titleKey !== '' && NEW_ACCOUNT_EMAIL_PATTERN_V1.test(email));
-  const valid = name.trim() !== '' && complete && (!givesAdmin || adminConfirmed);
+  const valid = name.trim() !== '' && complete;
 
   async function save(event: FormEvent) {
     event.preventDefault();
     if (!valid || saving) return;
     setSaving(true);
     setFailure(null);
+    const notConfirmed = await askPassword();
+    if (notConfirmed !== null) {
+      setFailure(notConfirmed);
+      setSaving(false);
+      return;
+    }
     const typed = {
       name: name.trim(),
       jobTitle: jobTitle.trim(),
       department: department.trim(),
     };
-    const person = {
-      licence: licence === 'none' ? null : licence,
-      ...(givesAdmin ? { confirmAdmin: adminConfirmed } : {}),
-    };
+    const person = { licence: licence === 'none' ? null : licence };
     try {
       const saved = account
         ? await requestAccountsV1({
@@ -174,14 +176,14 @@ export function AccountFormV1({
         licenceRefused: person.licence !== null && !saved.account.licensed,
       });
     } catch (error) {
-      if (error instanceof AccountsClientErrorV1 && error.state === 'admin-confirmation')
-        setAdminFound(titleKey);
+      const asked = askedNoticeV1(error);
+      if (asked) return onAsked(asked);
       setFailure(accountsFailureV1(error));
       setSaving(false);
     }
   }
 
-  const heading = account ? 'Editar conta' : 'Nova conta';
+  const [heading, saves] = account ? ['Editar conta', 'Salvar'] : ['Nova conta', 'Criar conta'];
   return (
     <Modal.Backdrop
       isOpen={isOpen}
@@ -233,16 +235,15 @@ export function AccountFormV1({
                   </ListBox>
                 </ComboBox.Popover>
               </ComboBox>
-              {givesAdmin ? (
+              {effects.givesAdmin ? (
                 <Alert status="warning">
                   <Alert.Indicator />
-                  <Alert.Content className="grid gap-2">
+                  <Alert.Content>
                     <Alert.Title>Este cargo dá acesso de administrador ao Centro.</Alert.Title>
-                    <CheckV1
-                      label="Dar acesso de administrador"
-                      isSelected={adminConfirmed}
-                      onChange={setAdminConfirmed}
-                    />
+                    <Alert.Description>
+                      Outra pessoa da Secretaria precisa aprovar.
+                      {account ? '' : ' É ela que recebe a senha provisória.'}
+                    </Alert.Description>
                   </Alert.Content>
                 </Alert>
               ) : null}
@@ -299,7 +300,7 @@ export function AccountFormV1({
                 Cancelar
               </Button>
               <Button type="submit" variant="primary" isPending={saving} isDisabled={!valid}>
-                {account ? 'Salvar' : 'Criar conta'}
+                {effects.givesAdmin ? 'Pedir aprovação' : saves}
               </Button>
             </Modal.Footer>
           </form>
@@ -316,7 +317,7 @@ export function ProvisionalPasswordV1({
   licenceRefused,
   onClose,
 }: Readonly<{
-  account: AccountViewV1;
+  account: Pick<AccountViewV1, 'name' | 'email'>;
   password: string;
   licenceRefused: boolean;
   onClose: () => void;
@@ -343,6 +344,7 @@ export function ProvisionalPasswordV1({
               {password}
             </output>
             <p className="text-sm">Ela só aparece agora. A pessoa cria a própria ao entrar.</p>
+            <LoginQrV1 email={account.email} />
             {licenceRefused ? (
               <NoticeV1
                 notice={{

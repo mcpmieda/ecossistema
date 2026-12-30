@@ -358,7 +358,13 @@ export async function resetPasswordV1(
       passwordProfile: { password, forceChangePasswordNextSignIn: true },
     }),
   );
-  return { contractVersion: 1, state: 'ok', operation: 'reset-password', password };
+  return {
+    contractVersion: 1,
+    state: 'ok',
+    operation: 'reset-password',
+    account: { name: account.name, email: account.email },
+    password,
+  };
 }
 
 export async function endSessionsV1(

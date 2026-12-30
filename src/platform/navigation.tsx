@@ -64,6 +64,8 @@ import {
   teachersHref,
   teachersSectionFromHash,
 } from '../features/teachers/sections';
+import { usePlatformCapabilitiesV1 } from './capabilities-context-v1';
+import { useLockRequestsCountV1 } from './lock-requests-v1';
 import { guardDraftLinkV1, SectionLinksV1 } from './section-links-v1';
 
 /*
@@ -330,6 +332,10 @@ export function ShellSidebarV3({
     readsAudit ? auditCount : null,
     readsReconciliation ? reconciliationCount : null,
   );
+  const toApprove = useLockRequestsCountV1(
+    usePlatformCapabilitiesV1()?.includes('platform.accounts.manage') ?? false,
+    visit,
+  );
   const groupsBox = useRef<HTMLDivElement>(null);
   const tab = useRef<HTMLSpanElement>(null);
   const slideTo = useSlidingTabV1(groupsBox, tab, areas.find((area) => area.open)?.id ?? null);
@@ -363,6 +369,12 @@ export function ShellSidebarV3({
                         <span className="shell-side__count">
                           {pending}
                           <span className="sr-only"> pendências</span>
+                        </span>
+                      )}
+                      {module.route === 'configuracoes' && toApprove && (
+                        <span className="shell-side__count">
+                          {toApprove}
+                          <span className="sr-only"> para aprovar</span>
                         </span>
                       )}
                       {module.route === 'operacao' && health && health !== 'unknown' && (

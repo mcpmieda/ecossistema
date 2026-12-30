@@ -26,6 +26,8 @@ import {
 } from '../../shared/platform-groups-v1';
 import { ACCOUNT_EMAIL_PATTERN_V1 } from '../../shared/platform-access-v1';
 import { failureTextV1, requestGroupsV1 } from './groups-client-v1';
+import { askedNoticeV1, useLockApprovalsV1 } from './lock-requests-v1';
+import { usePasswordV1, type AskPasswordV1 } from './password-window-v1';
 import { takeReturnV1 } from './platform-call-v1';
 import { formatDate } from './presentation';
 
@@ -102,6 +104,8 @@ export function GroupsSettingV1() {
   const [creating, setCreating] = useState(false);
   const [canDelete, setCanDelete] = useState(false);
   const [deleteNotice, setDeleteNotice] = useState<Notice>(takeDeleteResultV1);
+  const password = usePasswordV1();
+  const approvals = useLockApprovalsV1();
 
   const load = useCallback(async (signal?: AbortSignal) => {
     try {
@@ -117,7 +121,7 @@ export function GroupsSettingV1() {
     const controller = new AbortController();
     void load(controller.signal);
     return () => controller.abort();
-  }, [load]);
+  }, [load, approvals]);
   // Back from a deletion without reloading the page (the address changes only after the '#').
   useEffect(() => {
     const onHash = () => {
@@ -197,12 +201,15 @@ export function GroupsSettingV1() {
             key={current.id}
             group={current}
             canDelete={canDelete && current.role === null}
+            approvals={approvals}
+            askPassword={password.ask}
             onCountChange={updateCount}
           />
         ) : null}
       </Card.Content>
       <CreateGroupV1
         isOpen={creating}
+        askPassword={password.ask}
         onClose={() => setCreating(false)}
         onCreated={(group) => {
           setGroups((list) => [...(list ?? []), group]);
@@ -210,15 +217,22 @@ export function GroupsSettingV1() {
           setCreating(false);
         }}
       />
+      {password.dialog}
     </Card>
   );
 }
 
 function CreateGroupV1({
   isOpen,
+  askPassword,
   onClose,
   onCreated,
-}: Readonly<{ isOpen: boolean; onClose: () => void; onCreated: (group: GroupViewV1) => void }>) {
+}: Readonly<{
+  isOpen: boolean;
+  askPassword: AskPasswordV1;
+  onClose: () => void;
+  onCreated: (group: GroupViewV1) => void;
+}>) {
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [saving, setSaving] = useState(false);
@@ -238,6 +252,12 @@ function CreateGroupV1({
   async function create() {
     setSaving(true);
     setNotice(null);
+    const notConfirmed = await askPassword();
+    if (notConfirmed !== null) {
+      setNotice({ tone: 'danger', text: notConfirmed });
+      setSaving(false);
+      return;
+    }
     try {
       const answer = await requestGroupsV1({
         operation: 'create-group',
@@ -306,10 +326,15 @@ function CreateGroupV1({
 function GroupDetailV1({
   group,
   canDelete,
+  approvals,
+  askPassword,
   onCountChange,
 }: Readonly<{
   group: GroupViewV1;
   canDelete: boolean;
+  /** Goes up when a request is approved: the members may be others. */
+  approvals: number;
+  askPassword: AskPasswordV1;
   onCountChange: (groupId: string, delta: number) => void;
 }>) {
   const [members, setMembers] = useState<GroupPersonV1[] | null>(null);
@@ -331,7 +356,7 @@ function GroupDetailV1({
         if (!(error instanceof DOMException && error.name === 'AbortError')) setFailed(true);
       });
     return () => controller.abort();
-  }, [group.id]);
+  }, [group.id, approvals]);
 
   const memberIds = useMemo(() => new Set(members?.map((member) => member.id)), [members]);
   const shown = useMemo(() => {
@@ -344,9 +369,19 @@ function GroupDetailV1({
     );
   }, [members, filter]);
 
-  async function add(email: string): Promise<boolean> {
-    setBusy(email);
+  /** The password first; what stopped it is told, and nothing is done. */
+  async function begin(target: string): Promise<boolean> {
+    setBusy(target);
     setNotice(null);
+    const notConfirmed = await askPassword();
+    if (notConfirmed === null) return true;
+    setNotice({ tone: 'danger', text: notConfirmed });
+    setBusy(null);
+    return false;
+  }
+
+  async function add(email: string): Promise<boolean> {
+    if (!(await begin(email))) return false;
     try {
       const answer = await requestGroupsV1({ operation: 'add-member', groupId: group.id, email });
       const name = answer.person.name ?? answer.person.email ?? email;
@@ -364,16 +399,16 @@ function GroupDetailV1({
       setHistoryVersion((value) => value + 1);
       return true;
     } catch (error) {
-      setNotice({ tone: 'danger', text: failureTextV1(error) });
-      return false;
+      const asked = askedNoticeV1(error);
+      setNotice(asked ?? { tone: 'danger', text: failureTextV1(error) });
+      return asked !== null;
     } finally {
       setBusy(null);
     }
   }
 
   async function remove(person: GroupPersonV1) {
-    setBusy(person.id);
-    setNotice(null);
+    if (!(await begin(person.id))) return;
     try {
       const answer = await requestGroupsV1({
         operation: 'remove-member',
@@ -507,7 +542,12 @@ function GroupDetailV1({
           </Button>
         ) : null}
       </div>
-      <DeleteGroupV1 group={group} isOpen={deleting} onClose={() => setDeleting(false)} />
+      <DeleteGroupV1
+        group={group}
+        isOpen={deleting}
+        askPassword={askPassword}
+        onClose={() => setDeleting(false)}
+      />
 
       <AlertDialog.Backdrop
         isOpen={removeOpen}
@@ -726,8 +766,14 @@ function GroupHistoryV1({ groupId, version }: Readonly<{ groupId: string; versio
 function DeleteGroupV1({
   group,
   isOpen,
+  askPassword,
   onClose,
-}: Readonly<{ group: GroupViewV1; isOpen: boolean; onClose: () => void }>) {
+}: Readonly<{
+  group: GroupViewV1;
+  isOpen: boolean;
+  askPassword: AskPasswordV1;
+  onClose: () => void;
+}>) {
   const [typed, setTyped] = useState('');
   const [sending, setSending] = useState(false);
   const [notice, setNotice] = useState<Notice>(null);
@@ -747,6 +793,12 @@ function DeleteGroupV1({
   async function start() {
     setSending(true);
     setNotice(null);
+    const notConfirmed = await askPassword();
+    if (notConfirmed !== null) {
+      setNotice({ tone: 'danger', text: notConfirmed });
+      setSending(false);
+      return;
+    }
     try {
       const answer = await requestGroupsV1({
         operation: 'delete-start',

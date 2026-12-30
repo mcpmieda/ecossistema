@@ -44,6 +44,7 @@ if (typeof window !== 'undefined') {
 }
 import { formatDate, PageHeader } from './presentation';
 import { AccessGrantsSettingV1 } from './access-grants-setting-v1';
+import { LockRequestsSettingV1 } from './lock-requests-setting-v1';
 import { SchoolLetterheadSettingV1 } from './school-letterhead-setting-v1';
 import { GroupsSettingV1 } from './groups-setting-v1';
 import { GroupRulesSettingV1 } from './group-rules-setting-v1';
@@ -258,6 +259,7 @@ function SettingsPage() {
       <SchoolYearsSettingV1 />
       <SessionDurationSetting />
       <SchoolLetterheadSettingV1 />
+      <LockRequestsSettingV1 />
       <AccessGrantsSettingV1 />
       <Suspense
         // As tall as Contas, so Grupos below stays where it is.

@@ -1,3 +1,5 @@
+import { forgetPasswordV1 } from './password-kept-v1';
+
 /**
  * One call to an API of the Centro that answers `{ state: 'ok', ... }` or the state it refused with.
  * `session-ended`: the Centro's sign-in ended (401), so only signing in again helps.
@@ -23,6 +25,7 @@ export async function callPlatformV1(
   }
   if (response.status === 401) return { ok: false, state: 'session-ended' };
   const body = (await response.json().catch(() => null)) as { state?: unknown } | null;
+  if (body?.state === 'sign-in-required') forgetPasswordV1();
   return response.ok && body?.state === 'ok'
     ? { ok: true, body }
     : { ok: false, state: body?.state };

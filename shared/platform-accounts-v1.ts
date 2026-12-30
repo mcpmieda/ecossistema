@@ -170,7 +170,13 @@ export type AccountsResponseV1 =
       notLeft: string[];
     }
   | { contractVersion: 1; state: 'ok'; operation: 'set-enabled' | 'end-sessions' | 'delete' }
-  | { contractVersion: 1; state: 'ok'; operation: 'reset-password'; password: string }
+  | {
+      contractVersion: 1;
+      state: 'ok';
+      operation: 'reset-password';
+      account: Pick<AccountViewV1, 'name' | 'email'>;
+      password: string;
+    }
   /** `remaining`: what Microsoft did not let the Centro take away. */
   | { contractVersion: 1; state: 'ok'; operation: 'reset-mfa'; remaining: AccountMethodV1[] }
   /** `account` is null while Entra does not show the restored account yet. */
