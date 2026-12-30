@@ -1,7 +1,7 @@
 import { Button } from '@heroui/react';
 import { ArrowUp, ClipboardCheck, PencilLine, TriangleAlert, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
-import type { AssistantAnswerV1, AssistantReadingV1 } from '../../../shared/teachers/assistant-v1';
+import type { AsksLeftV1, AssistantRequestV1 } from '../../../shared/teachers/assistant-v1';
 import { plainV1 as plain } from '../../../shared/teachers/names-v1';
 import {
   DeskGroupV1,
@@ -14,6 +14,7 @@ import { MarkField } from '../grades';
 import {
   classOf,
   isMissing,
+  longDay,
   markOf,
   pointsText,
   SCHOOL,
@@ -27,6 +28,7 @@ import {
 } from '../school';
 import { askClaude } from '../server';
 import { Face } from '../ui';
+import { askedOf, citedIn, readingOf, withNames, type Known } from './asked';
 import { browserDictation } from './dictation';
 import type { SetMark } from './panels';
 import type { Mood } from './robot/moods';
@@ -168,7 +170,19 @@ const NO = [
   /^(nao |pode )?(descart|cancel|apag)\w*( tudo)?$/u,
 ];
 const BACK = [/^(desfa\w*|volta( atras)?)( tudo)?$/u];
+/** Good manners, answered at once: they ask for nothing. */
+const HELLO = [
+  /^(oi+|ola|opa|e ai|alo|hey|hello|bom dia|boa tarde|boa noite|tudo (bem|bom))( (robo|robozinho|amigo|tudo (bem|bom)|bom dia|boa tarde|boa noite))*$/u,
+];
+const THANKS = [
+  /^(muito )?(obrigad[oa]|valeu|brigad[oa]|show|otimo|perfeito|legal|beleza)( robo)?$/u,
+];
 const says = (answers: readonly RegExp[], text: string) => answers.some((one) => one.test(text));
+/** Only the words, as `says` compares them. */
+const bare = (text: string) =>
+  plain(text)
+    .replace(/[^a-z\d]+/gu, ' ')
+    .trim();
 
 /** The most of a request that is said back whole. */
 const SHORT = 60;
@@ -199,61 +213,49 @@ const givenIn = ({ marks, doubts }: Reading, students: readonly Student[]) => [
   })),
 ];
 type Given = ReturnType<typeof givenIn>;
-/** The class as Claude is told of it, in the trimester of the page: no name goes with the numbers. */
-const askedOf = (text: string, { target, term, part, students }: Aim) => {
-  const parts = term.parallel ? [...term.parts, term.parallel] : term.parts;
-  return {
-    id: target.id,
-    text,
-    max: term.max,
-    min: term.min,
-    parts: parts.map(({ id, name, max }) => ({ id, name, max })),
-    part: part?.id ?? null,
-    students: students.map((student) => {
-      const { sum, missing } = standingOf(student, term);
-      const marks = parts.flatMap(({ id }) => {
-        const mark = markOf(student, id);
-        return mark === null ? [] : [[id, mark] as const];
-      });
-      return {
-        number: student.number,
-        sum,
-        missing,
-        absences: student.absences,
-        marks: Object.fromEntries(marks),
-      };
-    }),
-    resources: SCHOOL.resources.map(({ id, name }) => ({ id, name })),
-    weekday: SCHOOL.today.weekday,
-  };
-};
-const readingOf = ({ marks, ...rest }: AssistantReadingV1): Reading => ({
-  ...rest,
-  marks: marks.flatMap(({ students: [number, ...others], value }) =>
-    number === undefined || others.length ? [] : [{ number, value }],
-  ),
-  doubts: marks.flatMap(({ students: numbers, value }) =>
-    numbers.length > 1 ? [{ numbers, value }] : [],
-  ),
-});
-/** Why Claude was not asked, when there is something the teacher can know of it. */
-const OVER: Partial<Record<AssistantAnswerV1['state'], string>> = {
-  'day-over': 'Não entendi, e os seus pedidos de hoje à inteligência artificial acabaram.',
-  'month-over': 'Não entendi, e os pedidos da escola à inteligência artificial acabaram neste mês.',
-};
-/** What a request says: what the robot understands alone or, when it does not, what Claude reads in it. */
-async function readIn(request: string, aim: Aim, signal: AbortSignal) {
+/** When what is over comes back. */
+function backAt({ until }: AsksLeftV1): string {
+  if (until === 'day') return 'à meia-noite';
+  const { date } = SCHOOL.today;
+  return `em ${longDay(new Date(date.getFullYear(), date.getMonth() + 1, 1))}`;
+}
+/** That the requests to Claude are ending, or ended; nothing while there are plenty. */
+export function leftLine(left: AsksLeftV1 | undefined): string | null {
+  if (!left?.ending && left?.many !== 0) return null;
+  if (left.many === 0) return `Acabaram as perguntas à IA. Voltam ${backAt(left)}.`;
+  const whose = left.until === 'day' ? 'hoje' : 'para a escola neste mês';
+  return left.many === 1
+    ? `Resta 1 pergunta à IA ${whose}`
+    : `Restam ${left.many} perguntas à IA ${whose}`;
+}
+/** A longer one is seldom only "abre as notas": it may ask something else. */
+const PLAIN_WORDS = 6;
+/** What a request says: what the robot understands alone or, when it does not, what Claude reads in it,
+ * which may first ask to see the students of other classes. */
+async function readIn(
+  request: string,
+  aim: Aim,
+  { known, before }: { known: Known; before: AssistantRequestV1['before'] },
+  signal: AbortSignal,
+) {
   const own = understand(request, aim.students, aim.term, aim.part);
+  const { reading } = own;
+  const isGrades = reading && reading.marks.length + reading.doubts.length > 0;
+  const isShort = (request.match(/\p{L}+/gu) ?? []).length <= PLAIN_WORDS;
   // Only the class was said, or all of it was understood: nobody else has to read it.
-  const isRead = own.reading ? own.reading.unread === null : !/\p{L}/u.test(request);
-  if (isRead) return { ...own, over: undefined };
-  const asked = await askClaude(askedOf(request, { ...aim, part: own.part }), signal);
-  if (asked?.state !== 'read') return { ...own, over: asked ? OVER[asked.state] : undefined };
-  const { reading } = asked;
+  const isRead = reading
+    ? reading.unread === null && (isGrades || reading.booking !== null || isShort)
+    : !/\p{L}/u.test(request);
+  if (isRead) return { ...own, asked: null };
+  const ask = (look?: readonly string[]) =>
+    askClaude(askedOf(request, { ...aim, part: own.part }, known, before, look), signal);
+  let asked = await ask();
+  if (asked?.state === 'read' && asked.reading.look.length) asked = await ask(asked.reading.look);
+  if (asked?.state !== 'read') return { ...own, asked };
   return {
-    reading: readingOf(reading),
-    part: partOf(aim.target.id, reading.part ?? '') ?? own.part,
-    over: undefined,
+    reading: readingOf(asked.reading),
+    part: partOf(aim.target.id, asked.reading.part ?? '') ?? own.part,
+    asked,
   };
 }
 /** Why the grades of a request cannot go in: with one that cannot, none does. */
@@ -283,6 +285,8 @@ export function useAssistant({
   termOf,
   part,
   page,
+  now,
+  booked,
   onOpen,
   onSave,
   onUndo,
@@ -295,6 +299,9 @@ export function useAssistant({
   /** The assessment chosen on the page. */
   part: Part | undefined;
   page: string;
+  /** The minute of the day, and what this teacher has booked. */
+  now: number;
+  booked: Known['booked'];
   onOpen: (to: { group: string; page?: Page; lens?: Lens; part?: string }) => void;
   onSave: (group: string, part: string, marks: ReadonlyMap<string, Mark>) => void;
   onUndo?: () => void;
@@ -316,6 +323,9 @@ export function useAssistant({
     setShown(next);
   };
   const call = useRef<AbortController | null>(null);
+  /** What was just talked about: the next question may be of it. */
+  const talk = useRef<AssistantRequestV1['before']>([]);
+  const [left, setLeft] = useState(SCHOOL.asks);
   useEffect(() => () => call.current?.abort(), []);
 
   const rest = () => setAnswer(REST);
@@ -377,6 +387,7 @@ export function useAssistant({
     if (current?.marks.size && says(YES, wanted)) save();
     else if (waits(current) && says(NO, wanted)) drop();
     else if (says(BACK, wanted)) undo();
+    else if (says(THANKS, wanted)) setAnswer({ kind: 'said', line: 'De nada!', mood: 'cheer' });
     else return false;
     return true;
   };
@@ -390,9 +401,7 @@ export function useAssistant({
   /** Whether it was understood: the grades of a request, or the page or the booking it asks for. */
   const ask = async (text: string, rehearsed?: Example['answer']): Promise<boolean> => {
     call.current?.abort();
-    const wanted = plain(text)
-      .replace(/[^a-z\d]+/gu, ' ')
-      .trim();
+    const wanted = bare(text);
     if (!wanted) return false;
     if (answers(wanted)) return true;
     const fail = (line: string) => {
@@ -408,14 +417,22 @@ export function useAssistant({
     setAnswer({ kind: 'reading', line: 'Entendendo' });
     const control = new AbortController();
     call.current = control;
-    const [{ reading, part: at, over }] = await Promise.all([
+    const known = { grades, termOf, now, booked };
+    const [{ reading: read, part: at, asked }] = await Promise.all([
       rehearsed
-        ? { ...aim, reading: rehearsed(), over: undefined }
-        : readIn(request, aim, control.signal),
+        ? { ...aim, reading: rehearsed(), asked: null }
+        : readIn(request, aim, { known, before: talk.current }, control.signal),
       soon(reducedMotion() ? 0 : 900),
     ]);
     if (control.signal.aborted) return false;
-    if (over) return fail(`${over} ${HOW}`);
+    if (asked && 'left' in asked) setLeft(asked.left);
+    // What the robot understands alone goes on, whatever is left to ask.
+    if (asked?.state === 'over' && read?.unread !== null)
+      return fail(`${leftLine(asked.left)} As notas eu continuo entendendo: “Davi tirou 8”.`);
+    const line = citedIn(read?.line ?? '', target);
+    if (asked && line)
+      talk.current = [...talk.current.slice(-2), { asked: text.trim(), said: line }];
+    const reading = read && { ...read, line: withNames(line, grades) };
     if (!reading && target.id !== group.id) {
       onOpen({ group: target.id });
       close();
@@ -530,6 +547,7 @@ export function useAssistant({
     finished,
     tell,
     note,
+    left,
   };
 }
 type Assistant = ReturnType<typeof useAssistant>;
@@ -816,10 +834,30 @@ export function AssistantBar({
   const reading = answer.kind === 'reading';
   useEffect(() => () => clearInterval(typing.current), []);
 
+  /** Each thing is told once before any comes again. */
+  const told = useRef(new Set<string>());
+  const tellNext = (mood?: Mood, hello = '') => {
+    if (tips.every(({ id }) => told.current.has(id))) told.current.clear();
+    const tip = tips.find(({ id }) => !told.current.has(id));
+    if (!tip) return false;
+    told.current.add(tip.id);
+    assistant.tell({ ...tip, line: hello + tip.line }, mood);
+    return true;
+  };
+  /** A greeting comes back with what is most pressing now. */
+  const greet = () => {
+    const hello = `Oi, ${SCHOOL.teacher.first}! `;
+    if (!tellNext('greet', hello))
+      assistant.note(`${hello}Pergunte das suas turmas ou diga as notas.`, 'greet');
+  };
   const send = async (request: string, isSpoken = false) => {
     if (!request.trim() || reading) return;
     setOpen(false);
     field.current?.blur();
+    if (says(HELLO, bare(request))) {
+      setText('');
+      return greet();
+    }
     const example = examples.find((one) => plain(one.text) === plain(request.trim()));
     // What was typed and not understood stays there, to be put right.
     if ((await assistant.ask(request, example?.answer)) || isSpoken) setText('');
@@ -865,15 +903,6 @@ export function AssistantBar({
     submit();
   };
 
-  /** Each thing is told once before any comes again. */
-  const told = useRef(new Set<string>());
-  const tellNext = (mood?: Mood) => {
-    if (tips.every(({ id }) => told.current.has(id))) told.current.clear();
-    const tip = tips.find(({ id }) => !told.current.has(id));
-    if (!tip) return;
-    told.current.add(tip.id);
-    assistant.tell(tip, mood);
-  };
   const busy = shown !== null || (answer.kind !== 'rest' && !answer.tip);
   const hello = useRef(tellNext);
   hello.current = tellNext;
@@ -890,6 +919,7 @@ export function AssistantBar({
   }, [greets]);
   const [mood, word] = moodOf(assistant, open, voice.listening || voice.asking);
 
+  const ending = leftLine(assistant.left);
   const types = examples.some(({ id }) => id === LAUNCH);
   const hint =
     examples.find(({ answer: ready }) => ready)?.label.toLowerCase() ??
@@ -912,7 +942,7 @@ export function AssistantBar({
       data-row={row !== null}
       onBlur={(event) => event.currentTarget.contains(event.relatedTarget) || setOpen(false)}
     >
-      {open && !row && !text && examples.length ? (
+      {open && !row && !text && (examples.length || ending) ? (
         // The field keeps the focus, and a phone its keyboard, while one is touched.
         <div className="ta-examples" onPointerDown={(event) => event.preventDefault()}>
           {examples.map((example) => (
@@ -920,6 +950,7 @@ export function AssistantBar({
               {example.label}
             </button>
           ))}
+          {ending ? <p>{ending}</p> : null}
         </div>
       ) : null}
       <div className="ta-box">

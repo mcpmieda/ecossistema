@@ -252,6 +252,8 @@ export function HomePortal({
     termOf,
     part,
     page: tab,
+    now,
+    booked: bookings.mine,
     onOpen: (to) => {
       if (to.group !== classId) {
         setClassId(to.group);

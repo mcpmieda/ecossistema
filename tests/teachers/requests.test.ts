@@ -57,6 +57,13 @@ describe('who a request is about', () => {
     expect(withoutNames('Raíça tirou 7', heard)).toBe('Raíça tirou 7');
     expect(withoutNames('Raysa tirou 7', heard)).toBe('#7|#8 tirou 7');
   });
+  it('is not a last name that is also a word, without its capital letter', () => {
+    const named = [student(9, 'Melina Rocha Dias'), student(10, 'Hugo Vale')];
+    expect(withoutNames('faltam quantos dias? a prova vale 8', named)).toBe(
+      'faltam quantos dias? a prova vale 8',
+    );
+    expect(withoutNames('a Dias tirou 7', named)).toBe('a #9 tirou 7');
+  });
   it('is every student a name may be of', () => {
     expect(withoutNames('Ana tirou 5', people)).toBe('#1|#2 tirou 5');
     expect(said('Ana tirou 8 e o Davi 7')).toMatchObject({

@@ -380,7 +380,9 @@ describe('the robot’s field', () => {
       booking: null,
       line: '',
       unread: null,
+      look: [],
     };
+    const left = { many: 40, until: 'day' as const, ending: false };
 
     it('asks it only what the robot does not understand', async () => {
       open('notas');
@@ -392,28 +394,75 @@ describe('the robot’s field', () => {
       claude = {
         state: 'read',
         reading: { ...reading, part: '111', marks: [{ students: [2], value: 6.5 }] },
+        left,
       };
       open('notas');
       await ask('a Breno mandou bem, dá seis e meio pra ele na prova');
       await screen.findByRole('button', { name: 'Gravar' });
-      expect(asked[0]).toMatchObject({ id: '1', max: 30, min: 18, weekday: 3 });
-      expect(asked[0]!.students[0]).toEqual({
+      expect(asked[0]).toMatchObject({ before: [], part: '111', classes: [{ id: '1' }] });
+      expect(asked[0]!.now).toMatch(/^quarta-feira, 10 de março de 2027, 08:5/u);
+      expect(asked[0]!.classes[0]!.students[0]).toMatchObject({
         number: 1,
-        sum: 7,
+        terms: [7, null, null],
         missing: 11,
-        absences: null,
         marks: { 111: 3, 114: 4 },
       });
+      // A line of each class of the teacher, and nobody's name in any.
+      expect(asked[0]!.facts.filter((fact) => fact.startsWith('Turma '))).toHaveLength(3);
+      expect(JSON.stringify({ ...asked[0], text: '' })).not.toMatch(/alana|breno|camila|helena/iu);
       expect(sent).toHaveLength(0);
     });
     it('answers a question, and says when the requests are over', async () => {
-      claude = { state: 'read', reading: { ...reading, line: 'A média da Prova é 6,0.' } };
+      claude = {
+        state: 'read',
+        reading: { ...reading, line: 'Quem mais faltou foi {6A:2}, e no 9A foi {9A:1}.' },
+        left,
+      };
       open('notas');
-      await ask('qual a média?');
-      expect(await screen.findByText('A média da Prova é 6,0.')).toBeTruthy();
-      claude = { state: 'day-over' };
-      await ask('qual a média?');
-      expect(await screen.findByText(/seus pedidos de hoje/u)).toBeTruthy();
+      await ask('quem mais faltou?');
+      // The names are put back here.
+      expect(await screen.findByText(/^Quem mais faltou foi Breno.*foi Alana/u)).toBeTruthy();
+      claude = { state: 'over', left: { many: 0, until: 'day', ending: true } };
+      await ask('e no mês passado?');
+      expect(await screen.findByText(/Voltam à meia-noite/u)).toBeTruthy();
+      // The next question goes with what was said, by the class and the number.
+      expect(asked[1]!.before).toEqual([
+        {
+          asked: 'quem mais faltou?',
+          said: 'Quem mais faltou foi {6A:2}, e no 9A foi {9A:1}.',
+        },
+      ]);
+    });
+    it('shows it the students of another class when it asks to see them', async () => {
+      claude = { state: 'read', reading: { ...reading, look: ['3'], line: 'Vou ver.' }, left };
+      open('notas');
+      await ask('qual turma tem mais gente perto de passar?');
+      await vi.waitFor(() => expect(asked).toHaveLength(2), 3000);
+      expect(asked.map(({ classes }) => classes.map(({ id }) => id))).toEqual([['1'], ['1', '3']]);
+    });
+    it('greets back by the name, with something to know, and asks nobody', async () => {
+      open('notas');
+      await ask('Oi, bom dia!');
+      expect(await screen.findByText(/^Oi, Helena! \S+/u)).toBeTruthy();
+      expect(asked).toHaveLength(0);
+    });
+    it('says in the suggestions that the requests are ending, and only then', async () => {
+      claude = { state: 'read', reading: { ...reading, line: 'Certo.' }, left };
+      open('notas');
+      const suggestions = () => {
+        act(() => screen.getByLabelText('Peça ao portal').blur());
+        fireEvent.focus(screen.getByLabelText('Peça ao portal'));
+        return document.querySelector('.ta-examples')?.textContent;
+      };
+      await ask('quem vai bem?');
+      await screen.findByText('Certo.');
+      fireEvent.click(screen.getByLabelText('Fechar'));
+      expect(suggestions()).not.toMatch(/perguntas à IA/u);
+      claude = { ...claude, left: { many: 9, until: 'day', ending: true } };
+      await ask('quem vai bem?');
+      await screen.findByText('Certo.');
+      fireEvent.click(screen.getByLabelText('Fechar'));
+      expect(suggestions()).toMatch(/Restam 9 perguntas à IA hoje/u);
     });
   });
 

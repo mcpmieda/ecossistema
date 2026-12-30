@@ -160,11 +160,11 @@ it('signs in on 2027, still without marks, and reads 2026 with everything it had
   const answers = phone(await card(2027, student));
   const user = await firstAccess();
   const tabs = await screen.findByRole('tablist', { name: 'Ano letivo' });
-  expect(
-    within(tabs)
-      .getAllByRole('tab')
-      .map((tab) => tab.textContent),
-  ).toEqual(['2027', '2026']);
+  // The list is drawn a moment before its tabs.
+  expect((await within(tabs).findAllByRole('tab')).map((tab) => tab.textContent)).toEqual([
+    '2027',
+    '2026',
+  ]);
   expect(screen.getByText('Notas ainda não publicadas')).toBeTruthy();
   for (const page of ['frequency', 'schedule', 'incidents'])
     await waitFor(() => expect(answers).toContain(`200 /api/student/${page}?year=2027`));

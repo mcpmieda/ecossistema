@@ -158,4 +158,4 @@ A #662 restaurou o artefato lógico V2 em PostgreSQL local descartável: 28 rela
 
 ## 0041 — O modelo do robô do portal (30/12/2026)
 
-`0041_assistant_model_v1.sql` (BN-DEC-159) acrescenta `gradebook.painel_professores.assistente_modelo` (`opus`, o inicial, `sonnet` ou `haiku`), escolhido no Painel. Aditiva. **Aplicar antes** do deploy, depois da `0040`: o Painel e o robô leem a coluna.
+`0041_assistant_model_v1.sql` (BN-DEC-159) acrescenta `gradebook.painel_professores.assistente_modelo` (`opus`, o inicial, `sonnet` ou `haiku`), escolhido no Painel. Aditiva. **Aplicar antes** do deploy, depois da `0040`: o Painel e o robô leem a coluna. **Aplicada em produção em 30/12/2026** (`20261230022411`), antes do deploy do #1802.
