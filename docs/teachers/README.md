@@ -66,3 +66,5 @@ Desenho aprovado pelo responsável em 29/12/2026: parede azul com branco e verme
 ## Prévia
 
 `npm run dev:admin-preview` (porta 4175) abre o Centro e o portal (`/professores-preview.html`) sobre um banco local com uma escola inventada. **A prévia não aplica a política de segurança do site (CSP)**: antes de publicar imagem, modelo 3D, som ou worker novos, confira a versão de produção com os cabeçalhos de `public/_headers`.
+
+**A escola inventada é mais fácil que a de verdade:** 22 alunos por turma e avaliações de nome curto. Em 29/12/2026, com os dados reais de 2026 no site, apareceram em uma hora defeitos que ela escondia. Antes de dar uma tela por pronta, veja também com: avaliação de nome comprido e em maiúsculas, sete por trimestre; turma de 33 alunos numa sala desenhada para 24; três alunos com o mesmo primeiro nome; prova paralela "Não fez" para a turma inteira; semana sem aula; e a barra de rolagem do Windows, que o navegador sem janela não mostra.
