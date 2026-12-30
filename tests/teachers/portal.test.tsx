@@ -55,7 +55,10 @@ const absences = { 1: { 1005: 6 } };
 let school = invented();
 /** What Claude was asked, and what it answers. */
 const asked: AssistantRequestV1[] = [];
-let claude: AssistantAnswerV1 = { state: 'off' };
+/** Nothing is that the school is not reached. */
+let claude: AssistantAnswerV1 | null = { state: 'off' };
+/** While it reads. */
+let reads: Promise<void> | undefined;
 /** What was changed in the 6A, from the newest. */
 const HISTORY = ((): ClassHistoryV1 => {
   const helena = { name: 'Helena Duarte', as: 'self' as const, oid: 'helena' };
@@ -104,6 +107,8 @@ globalThis.fetch = vi.fn(async (address: RequestInfo | URL, options?: RequestIni
   if (!url.includes('/teachers-portal')) return new Response(null, { status: 404 });
   if (url.includes('pedido')) {
     asked.push(JSON.parse(String(options!.body)) as AssistantRequestV1);
+    await reads;
+    if (!claude) throw new TypeError('offline');
     return Response.json(claude);
   }
   if (options?.method !== 'POST') {
@@ -369,6 +374,33 @@ describe('the robot’s field', () => {
     expect(screen.queryByText(/^Não entendi/u)).toBeNull();
   });
 
+  it('clears the field with the answer when it is closed', async () => {
+    open('notas');
+    await ask('qual a média?');
+    await screen.findByText(/^Não entendi/u);
+    fireEvent.click(screen.getByLabelText('Fechar'));
+    expect(screen.getByLabelText<HTMLTextAreaElement>('Peça ao portal').value).toBe('');
+  });
+  it('says where the grades that wait go, and takes none to a trimester out of sight', async () => {
+    open('notas');
+    await ask('na prova o 1 tirou 7');
+    expect(await screen.findByText(/Prova, 1º tri/u)).toBeTruthy();
+    fireEvent.click(screen.getByRole('radio', { name: /^2º/u }));
+    await ask('o 2 tirou 6');
+    expect(
+      await screen.findByText(/não recebe notas agora|Antes, grave ou descarte/u),
+    ).toBeTruthy();
+  });
+  it('offers no way back when nothing was new', async () => {
+    open('notas');
+    // As it already is.
+    await ask('na prova o 1 tirou 3');
+    fireEvent.click(await screen.findByRole('button', { name: 'Gravar' }));
+    expect(await screen.findByText('Essas notas já estavam lançadas.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Desfazer' })).toBeNull();
+    expect(sent).toHaveLength(0);
+  });
+
   describe('with Claude', () => {
     beforeEach(() => void (asked.length = 0));
     afterEach(() => void (claude = { state: 'off' }));
@@ -435,6 +467,43 @@ describe('the robot’s field', () => {
         },
       ]);
     });
+    it('says that there is no internet, and keeps what was asked', async () => {
+      claude = null;
+      open('notas');
+      await ask('quem mais faltou nas minhas turmas?');
+      expect(await screen.findByText(/^Sem internet/u)).toBeTruthy();
+      expect(screen.getByLabelText<HTMLTextAreaElement>('Peça ao portal').value).toBe(
+        'quem mais faltou nas minhas turmas?',
+      );
+    });
+    it('lets go of a request when another class is chosen while it is read', async () => {
+      claude = {
+        state: 'read',
+        reading: { ...reading, part: '111', marks: [{ students: [2], value: 6 }] },
+        left,
+      };
+      open('notas');
+      let answers = () => {};
+      reads = new Promise((done) => (answers = done));
+      await ask('dá seis pra segunda da chamada, na prova');
+      fireEvent.click(screen.getByRole('radio', { name: /^9A/u }));
+      reads = undefined;
+      await act(async () => answers());
+      expect(screen.queryByRole('button', { name: 'Gravar' })).toBeNull();
+      expect(document.querySelector('.ta-answer')?.textContent).toBe('');
+    });
+    it('goes on saying its answer on the page it opened', async () => {
+      claude = {
+        state: 'read',
+        reading: { ...reading, open: { class: null, student: 1, term: null }, line: 'Está bem.' },
+        left,
+      };
+      open('hoje');
+      await ask('abre a ficha da Alana, como ela está neste trimestre?');
+      await screen.findByText('Está bem.', {}, { timeout: 3000 });
+      await go('sala');
+      expect(screen.getByText('Está bem.')).toBeTruthy();
+    });
     it('opens what it is told to: a class, a student of it and the trimester', async () => {
       claude = {
         state: 'read',
@@ -491,7 +560,7 @@ describe('the robot’s field', () => {
       await screen.findByText('Certo.');
       fireEvent.click(screen.getByLabelText('Fechar'));
       expect(suggestions()).not.toMatch(/perguntas à IA/u);
-      claude = { ...claude, left: { many: 9, until: 'day', ending: true } };
+      claude = { ...claude, left: { many: 9, until: 'day', ending: true } } as AssistantAnswerV1;
       await ask('quem vai bem?');
       await screen.findByText('Certo.');
       fireEvent.click(screen.getByLabelText('Fechar'));

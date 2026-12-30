@@ -3723,6 +3723,9 @@ numeros é muito perigoso errar"; e, em seguida, "o professor pode pedir pelo nu
   das últimas três perguntas. Sabe do ano e dos prazos, das aulas e reservas do professor, de como está cada turma dele, dos
   três trimestres de cada aluno da turma aberta e de quantos alunos a escola tem. Para responder sobre os alunos de outra
   turma, pede para ver a turma, e isso conta como outra pergunta. Não opina sobre a vida, a saúde ou o jeito de um aluno.
+- **O robô com mais poder** (responsável: "Ele tem que ter mais poder no portal"): abre uma turma, a ficha de um aluno, um
+  trimestre ("7A 2 tri") ou a escola em 3D, reserva e cancela, e propõe apagar uma nota, só de quem foi citado. Gravar
+  continua sendo do professor. A nota vai no trimestre que está na tela, e a faixa diz qual é.
 - **O fim das perguntas** (responsável: "por exemplo, 90 de 100, pra nao avisar toda hora"): de 90% do limite do dia ou do mês
   em diante, as sugestões dizem quantas restam. Quando acabam, o robô diz quando voltam: à meia-noite, ou no dia 1º.
 

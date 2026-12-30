@@ -52,6 +52,8 @@ function classLine(group: SchoolClass, { grades, termOf }: Known): string {
   const standings = students.map((student) => standingOf(student, term));
   const share = averageShare(standings);
   const many = (level: string) => standings.filter((one) => one.level === level).length;
+  /** They come after the page, or not at all. */
+  const hasAbsences = students.some((one) => one.absences !== null);
   const absences = students.reduce((sum, one) => sum + (one.absences ?? 0), 0);
   /** Who has the most of something, and how much. */
   const most = (of: (at: number) => number | null) => {
@@ -73,7 +75,9 @@ function classLine(group: SchoolClass, { grades, termOf }: Known): string {
     `${standings.filter(({ needsHelp }) => needsHelp).length} precisam de ajuda`,
     `notas por lançar: ${stillToType(group, students, term) ? pending.join(', ') : 'nenhuma'}`,
     `maior soma: ${most((at) => standings[at]!.sum)}`,
-    `${absences} faltas no mês; quem mais faltou: ${most((at) => students[at]!.absences)}`,
+    hasAbsences
+      ? `${absences} faltas no mês; quem mais faltou: ${most((at) => students[at]!.absences)}`
+      : 'faltas do mês: sem dado',
   ].join('; ');
 }
 /** The year, the lessons and every class of the teacher, a line each. */
@@ -135,9 +139,11 @@ export function askedClass(group: SchoolClass, { grades, termOf }: Known): Asked
     }),
   };
 }
+/** As much as the server takes of a request, and of each fact. */
+export const LONGEST = 1000;
 /** The request with all it is answered with; `look` are the other classes Claude asked to see. */
 export function askedOf(
-  text: string,
+  { text, isSpoken }: { text: string; isSpoken: boolean },
   { target, term, part }: { target: SchoolClass; term: ClassTerm; part: Part | undefined },
   known: Known,
   before: AssistantRequestV1['before'],
@@ -146,10 +152,11 @@ export function askedOf(
   const { date, weekday } = SCHOOL.today;
   const others = SCHOOL.classes.filter(({ id }) => id !== target.id && look.includes(id));
   return {
-    text,
+    text: text.slice(0, LONGEST),
+    isSpoken,
     before,
     now: `${DAY_NAMES[weekday]}, ${longDay(date)} de ${date.getFullYear()}, ${clock(known.now)}`,
-    facts: factsFor(known, term),
+    facts: factsFor(known, term).map((fact) => fact.slice(0, LONGEST)),
     classes: [target, ...others.slice(0, 3)].map((group) => askedClass(group, known)),
     part: part?.id ?? null,
     resources: SCHOOL.resources.map(({ id, name }) => ({ id, name })),

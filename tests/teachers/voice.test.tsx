@@ -192,3 +192,54 @@ it('is also locked by a short way up, and only by a way up', async () => {
   await drag(300, 670);
   expect(state()).toBe('ouvindo');
 });
+
+it('keeps what was said, and the microphone, when the internet breaks halfway', async () => {
+  permission = 'granted';
+  await open();
+  await press();
+  await act(async () => ears.at(-1)!.say('na prova o Davi tirou 8'));
+  await act(async () => {
+    ears.at(-1)!.onerror?.({ error: 'network' });
+    ears.at(-1)!.stop();
+  });
+  expect(unheard).toHaveBeenLastCalledWith('cut');
+  expect(heard.at(-1)).toBe('na prova o Davi tirou 8');
+  expect(sent).not.toHaveBeenCalled();
+  // And with nothing said yet, it says why.
+  await press();
+  await act(async () => {
+    ears.at(-1)!.onerror?.({ error: 'audio-capture' });
+    ears.at(-1)!.stop();
+  });
+  expect(unheard).toHaveBeenLastCalledWith('taken');
+  expect(screen.getByRole('button')).toBeTruthy();
+});
+
+it('sends what it has when the browser never says that it is over, and only once', async () => {
+  permission = 'granted';
+  await open();
+  await press();
+  const ear = ears.at(-1)!;
+  await act(async () => ear.say('Davi tirou 8'));
+  const late = ear.stop.bind(ear);
+  ear.stop = () => undefined;
+  await release();
+  expect(state()).toBe('ouvindo');
+  await wait(4000);
+  expect(sent.mock.calls).toEqual([['Davi tirou 8']]);
+  await act(async () => late());
+  expect(sent).toHaveBeenCalledTimes(1);
+  expect(state()).toBe('parado');
+});
+
+it('does not send what was said when the page went out of sight', async () => {
+  permission = 'granted';
+  await open();
+  await press();
+  await act(async () => ears.at(-1)!.say('Davi tirou 8'));
+  const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+  await act(async () => void document.dispatchEvent(new Event('visibilitychange')));
+  hidden.mockRestore();
+  expect(unheard).toHaveBeenLastCalledWith('cut');
+  expect(sent).not.toHaveBeenCalled();
+});

@@ -42,13 +42,14 @@ function handlers<T>() {
     },
   };
 }
-/** What ends the listening for good; anything else, as a silence, only makes it start again. */
+/** What ends the listening; anything else, as a silence, only makes it start again. The internet and a
+ * microphone some other app has taken come back: only the rest is of a browser that cannot listen. */
 const REFUSED: Record<string, string> = {
   'not-allowed': 'not_granted',
   'service-not-allowed': 'unavailable',
-  'audio-capture': 'unavailable',
   'language-not-supported': 'unavailable',
-  network: 'unavailable',
+  'audio-capture': 'taken',
+  network: 'offline',
 };
 
 /** Nobody answers the browser faster than this: when it starts sooner, it had nothing to ask. */
@@ -99,7 +100,10 @@ export function browserDictation(): Dictation | null {
         refused = 'let';
         own.abort();
       };
+      /** Another one listens by now: what this one still has to say is of no use. */
+      const isOver = () => listener !== null && listener !== own;
       own.onresult = ({ resultIndex, results }) => {
+        if (isOver()) return;
         let coming = '';
         for (const result of Array.from(results).slice(resultIndex))
           if (result.isFinal) final.tell({ text: `${result[0].transcript.trim()} ` });
@@ -110,6 +114,7 @@ export function browserDictation(): Dictation | null {
         refused = REFUSED[error] ?? refused;
       };
       own.onend = () => {
+        if (isOver()) return;
         // It stops by itself at a pause: whoever still holds the button is still speaking.
         if (listener === own && !refused) return own.start();
         listener = null;

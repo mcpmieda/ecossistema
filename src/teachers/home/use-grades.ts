@@ -253,9 +253,10 @@ export function useGrades(onTell: Tell) {
     const { grades } = latest.current;
     show({ grades: { ...grades, [group]: grades[group]!.filter(({ id }) => id !== student) } });
   };
-  const setMarks = (group: string, part: string, values: ReadonlyMap<string, Mark>) => {
+  /** Whether any of them was another before. */
+  const setMarks = (group: string, part: string, values: ReadonlyMap<string, Mark>): boolean => {
     const old = change({ group, part, values });
-    if (!old) return;
+    if (!old) return false;
     const { changes } = latest.current;
     const last = changes.at(-1);
     // The digits of one grade are one change.
@@ -266,6 +267,7 @@ export function useGrades(onTell: Tell) {
       old.values.size === 1 &&
       last.values.has([...old.values.keys()][0]!);
     if (!same) show({ changes: [...changes.slice(1 - CHANGES), old] });
+    return true;
   };
   const setRecovery = (group: string, student: string, term: TermIdV1, to: RecoveryMarkV1) => {
     const place = { group, part: recoveryPart(term), student };
