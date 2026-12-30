@@ -1,5 +1,5 @@
 -- Who writes down what is said to the robot of the teachers' portal, chosen in the Painel dos Professores: the
--- browser's own maker or Whisper on Cloudflare, which the school pays (BN-DEC-167). Of each request it is kept
+-- browser's own maker or Whisper on Cloudflare, which the school pays (BN-DEC-170). Of each request it is kept
 -- which of them it was, and of each day how many seconds were written down: a day may have only that.
 -- Additive. Apply BEFORE the deploy, after 0043.
 BEGIN;

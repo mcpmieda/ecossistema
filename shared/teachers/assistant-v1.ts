@@ -113,7 +113,7 @@ export type AssistantAnswerV1 =
   /** Without the key, or switched off in the Painel: the robot goes on with what it understands alone. */
   | { state: 'off' };
 
-/** What a teacher said, to be written down (BN-DEC-167): the recording, in base64, and words that may be in
+/** What a teacher said, to be written down (BN-DEC-170): the recording, in base64, and words that may be in
  * it, as the page understands them best. */
 export const SPOKEN_PATH_V1 = '/api/gradebook/teachers-voice';
 export type SpokenV1 = { audio: string; words: string };

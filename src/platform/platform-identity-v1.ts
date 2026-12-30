@@ -25,6 +25,8 @@ const identityResponse = z.discriminatedUnion('authenticated', [
 const FORBIDDEN = Symbol('identity-forbidden');
 /** How long before the known end of the session the server is asked again. */
 const ASK_BEFORE_END_MS_V1 = 30_000;
+/** How often it is asked with the Centro on screen: whoever lost the account does not go on looking. */
+const ASK_ON_SCREEN_EVERY_MS_V1 = 30_000;
 const isCurrent = (identity: PlatformIdentityV1 | null) =>
   identity?.authenticated === true &&
   (identity.expiresAt === undefined || Date.parse(identity.expiresAt) > Date.now());
@@ -166,10 +168,12 @@ export function usePlatformIdentityV1() {
     window.addEventListener('pagehide', hide);
     window.addEventListener('pageshow', show);
     document.addEventListener('visibilitychange', focus);
+    const onScreen = setInterval(focus, ASK_ON_SCREEN_EVERY_MS_V1);
     void refresh(true);
     return () => {
       mounted.current = false;
       stop();
+      clearInterval(onScreen);
       window.removeEventListener('focus', focus);
       window.removeEventListener('online', focus);
       window.removeEventListener('pagehide', hide);

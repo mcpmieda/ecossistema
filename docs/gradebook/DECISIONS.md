@@ -3834,8 +3834,27 @@ termos. Cria algo bem robusto e inteligente e barato".
 - **Nome de aluno** (responsável, no mesmo dia, com um aluno cujo nome o microfone trocava pelo de alunos de outras turmas): quem é da
   turma aberta vem primeiro. Na dúvida, o robô pergunta com ele na frente, e o que o professor toca vale da próxima vez, no aparelho
   dele. Dois nomes que se falam igual na mesma turma são sempre perguntados.
+- **Depois de uma revisão independente, no mesmo dia:** nota com ponto de interrogação é perguntada; duas notas para o mesmo aluno num
+  pedido não entram; palavra comum ("ele", "caiu") nunca vira aluno; e o que foi ouvido certo não é desviado para outra turma.
+- **Mais pedidos de graça** (responsável: "acho que podemos explorar mais isso"): "muda a nota do Davi pra 8", "tirou 8 o Davi", "o doze
+  tirou 8", "como está o número 5?", "quem melhorou mais do 1º pro 2º trimestre", "quem piorou", "quem tirou mais de 8 na prova", "quem
+  está quase passando" e "qual turma mais cresceu".
 
-## BN-DEC-166 - Os pedidos ao robô ficam no Painel, por professor, para treinar
+## BN-DEC-166 - A conta entra no grupo na hora do cadastro, e a senha provisória é fácil
+
+**Data:** 30/12/2026. **Origem:** responsável (#1744): "Não sei se estão brigando ou se o Power Automate ainda está fazendo isso. Vê
+talvez se o centro de administração consegue já colocar a pessoa dentro do grupo que a gente especificar na hora que cadastrar"; "Essa senha tá muito difícil. Preciso de senha fácil".
+
+- **Nova conta** tem a lista dos grupos do Centro. O do cargo já vem marcado e não sai, porque a automação o devolveria; os outros são de
+  livre escolha. A conta entra neles na hora, com registro no histórico de cada grupo.
+- **Mudou o cargo** pelo Centro: entra na hora no grupo do cargo novo.
+- **O grupo da Secretaria**, pelo cargo ou marcado à mão, espera a segunda pessoa, como na BN-DEC-164.
+- **Senha provisória:** uma palavra comum e quatro números, como "Janela4827", no lugar de doze letras misturadas. Só abre o primeiro
+  acesso, em que a pessoa cria a própria.
+- **O Power Automate continua ligado.** Só ele vê um cargo mudado fora do Centro, e ele cobre uma falha da Microsoft. Os dois não disputam:
+  quem já está no grupo não é mexido.
+
+## BN-DEC-167 - Os pedidos ao robô ficam no Painel, por professor, para treinar
 
 **Data:** 30/12/2026. **Origem:** responsável: "por enquanto, nesse primeiro momento, eu queria que toda a transcrição ela fosse para o
 painel do professor, para a gente treinar. [...] A gente clicava no professor X. Aí apareceria todas as falas dele na frente, se foi
@@ -3849,3 +3868,46 @@ grátis, se foi a IA que fez [...] o tempo [...] tentar treinar para poder essas
 - O portal não mostra aviso ao professor. O responsável avisa cada um ao liberar a conta ("Não precisa do aviso curto ao professor.
   Vamos falar isso para cada um quando liberarmos as contas").
 - **Migration:** `gradebook-simplified/0043`, a aplicar ANTES do deploy.
+
+## BN-DEC-168 - A pessoa segue com a senha que recebeu, e toda conta tem grupo
+
+**Data:** 30/12/2026. **Origem:** responsável (#1744): "eu quero que a gente marque a opção, na verdade que já venha marcada da gente
+criar uma senha sem precisar a pessoa de criar uma nova. Assim como tenha essa mesma opção lá no Admin 360 da Microsoft"; "coloca que vai
+ser obrigatório entrar em um grupo [...] para poder ninguém ficar sem grupo".
+
+- **Nova conta e Trocar senha** têm a opção "A pessoa não precisa criar outra senha", já marcada. Desmarcada, a Microsoft pede uma nova no
+  primeiro acesso, como antes.
+- **A senha que fica tem seis números** ("Janela482715"); a que só abre o primeiro acesso, quatro. As palavras e o formato são públicos no
+  código, e uma senha que dura precisa ser mais difícil de adivinhar.
+- **Quem é da Secretaria sempre cria a própria**, sem opção: quem aprova o pedido vê a senha gerada, e seguir com ela desfaria a regra das
+  duas pessoas da BN-DEC-164.
+- **O MFA continua obrigatório** no primeiro acesso de todos.
+- **Pelo menos um grupo é obrigatório** na conta nova, do cargo ou marcado, e mudar de cargo não deixa ninguém sem nenhum. Os grupos da
+  tela são os seis que existem no Entra; só BIBLIOTECA não tem cargo com regra no Power Automate, porque é marcada à mão.
+- **Substitui**, da BN-DEC-166, a senha provisória como única forma.
+
+## BN-DEC-169 - Quem perde a conta perde o Centro e o Portal do Professor na hora
+
+**Data:** 30/12/2026. **Origem:** responsável (#1744): "quando a gente excluir alguém, essa pessoa não ter mais acesso ao portal, não ter
+mais acesso ao centro. Tem que ser rápido, não pode ficar demorando não".
+
+- Excluir, desativar, encerrar sessões ou trocar a senha pelo Centro encerra tudo o que a pessoa tem aberto, em qualquer aparelho, em até
+  30 segundos. Tirar alguém de um grupo que dá papel faz o mesmo: o que estava aberto ainda era daquele papel.
+- A tela do Centro que já estava aberta também fecha sozinha, em até um minuto.
+- Quem é reativado entra de novo normalmente.
+- **Substitui**, para o que é feito pelo Centro, a espera de até 8 horas da #1530. Para o que é feito direto na Microsoft, ela continua.
+
+## BN-DEC-170 - Quem escreve o que o professor fala: o navegador ou a Cloudflare, em teste
+
+**Data:** 30/12/2026. **Origem:** responsável: "Vamos fazer um teste com a cloudflare e depois comparar os números. Pode começar."
+
+- Em Painel dos Professores › Assistente, **Quem escreve o que ele fala** troca entre **Navegador**, que continua sendo o normal, e
+  **Cloudflare**. Vale na hora, para todos, sem publicar nada.
+- Na Cloudflare, o portal grava a fala e o modelo Whisper a escreve, sabendo os nomes da turma aberta, as avaliações e as turmas do
+  professor. A gravação não fica guardada, nem na escola nem na Cloudflare, e não treina nada. No navegador, a voz vai ao Google ou à
+  Microsoft, como já ia.
+- O Painel mostra os dois lado a lado, com as falas de verdade: quantas saíram grátis, em quanto tempo o microfone abre e em quanto tempo
+  o texto aparece.
+- **Custo:** US$ 0,0005 por minuto, com cerca de 200 minutos grátis por dia para a escola. Entra no teto do mês. Cada pessoa tem 30
+  minutos de fala por dia.
+- **Migration:** `gradebook-simplified/0044`, a aplicar ANTES do deploy.

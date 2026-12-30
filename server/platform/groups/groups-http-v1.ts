@@ -17,6 +17,7 @@ import { ACCOUNT_EMAIL_PATTERN_V1 } from '../../../shared/platform-access-v1';
 import { capabilitiesForSession, requireCapability } from '../../auth/capabilities';
 import { AuthorizationError } from '../../auth/roles';
 import { AuthenticationError, requireAuth, type Session } from '../../auth/session';
+import { endSessionsOfV1 } from '../../auth/session-revocation-v1';
 import type { RuntimeEnv } from '../../env';
 import {
   enforceOfficialOrigin,
@@ -287,13 +288,47 @@ async function recordedV1<T>(
   }
 }
 
+/**
+ * Puts a person in a group and writes it in its history. The groups of Entra take some seconds to know
+ * an account just made, and answer that it does not exist: it is tried again after each of `waits`.
+ */
+export async function joinGroupV1(
+  context: ContextV1,
+  group: { id: string; name: string | null },
+  person: { id: string; email: string },
+  waits: readonly number[] = [],
+): Promise<'added' | 'already-member'> {
+  const { graph } = context;
+  const join = async ([wait, ...later]: readonly number[]): Promise<'added' | 'already-member'> => {
+    try {
+      return await graph.addMember(group.id, person.id);
+    } catch (error) {
+      const status = error instanceof GraphError ? error.status : 0;
+      if (status === 404 && wait !== undefined) {
+        await new Promise((resolve) => setTimeout(resolve, wait));
+        return join(later);
+      }
+      // A lost answer (timeout, 5xx) may hide that Entra did it.
+      if (status >= 500 && (await graph.isMember(group.id, person.id).catch(() => false)))
+        return 'added';
+      return groupGoneV1(error);
+    }
+  };
+  const change = {
+    action: 'add-member' as const,
+    groupId: group.id,
+    groupName: group.name,
+    target: person.email,
+  };
+  return recordedV1(context, change, 'added', () => join(waits));
+}
+
 async function addMemberV1(
   context: ContextV1,
   input: { groupId: string; email: string; personId?: string },
 ): Promise<GroupsResponseV1> {
-  const { graph } = context;
   const reach = await reachableV1(context, input.groupId);
-  const person = await graph.person(input.email);
+  const person = await context.graph.person(input.email);
   // Approved for one person, the e-mail may be of another account by now.
   if (!person || (input.personId && !sameIdV1(person.id, input.personId)))
     throw new GroupsRefusalV1('person-not-found', 404);
@@ -304,19 +339,10 @@ async function addMemberV1(
       subject: `${person.name ?? '—'} (${person.email ?? input.email})`,
       detail: null,
     });
-  const change = {
-    action: 'add-member' as const,
-    groupId: input.groupId,
-    groupName: reach.name ?? reach.role,
-    target: person.email ?? input.email,
-  };
-  const result = await recordedV1(context, change, 'added', () =>
-    graph.addMember(input.groupId, person.id).catch(async (error: unknown) => {
-      // A lost answer (timeout, 5xx) may hide that Entra did it.
-      const isLost = error instanceof GraphError && error.status >= 500;
-      const isThere = isLost && (await graph.isMember(input.groupId, person.id).catch(() => false));
-      return isThere ? ('added' as const) : groupGoneV1(error);
-    }),
+  const result = await joinGroupV1(
+    context,
+    { id: input.groupId, name: reach.name ?? reach.role },
+    { id: person.id, email: person.email ?? input.email },
   );
   return { contractVersion: 1, state: 'ok', operation: 'add-member', result, person };
 }
@@ -343,6 +369,8 @@ export async function removeMemberV1(
       throw new GroupsRefusalV1('group-not-found', 404);
     return answer;
   });
+  // The group gave a role, and what is open on their screen still has it.
+  if (reach.role && result === 'removed') await endSessionsOfV1(env, input.personId);
   if (reach.role === 'ADMINISTRADOR' && result === 'removed')
     context.later(
       tellSecretariaV1(

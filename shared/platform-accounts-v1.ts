@@ -37,6 +37,8 @@ export type AccountViewV1 = {
 
 /** A job title with an active rule of the flow "Grupos por Cargo", and the group it leads to. */
 export type AccountJobTitleV1 = { title: string; groupId: string; role: GroupRoleV1 | null };
+/** A group of the Centro, which a new account may enter as it is made. */
+export type AccountGroupV1 = { id: string; name: string; role: GroupRoleV1 | null };
 
 export type DeletedAccountV1 = {
   id: string;
@@ -103,6 +105,10 @@ export type AccountsRequestV1 =
       jobTitle: string;
       department: string;
       licence: AccountLicenceV1 | null;
+      /** Besides the ones its job title leads to. */
+      groups: string[];
+      /** The person makes a password of their own on the first sign-in. */
+      mustChange: boolean;
     }
   | {
       contractVersion: 1;
@@ -118,7 +124,7 @@ export type AccountsRequestV1 =
       leaveGroups: string[];
     }
   | { contractVersion: 1; operation: 'set-enabled'; accountId: string; enabled: boolean }
-  | { contractVersion: 1; operation: 'reset-password'; accountId: string }
+  | { contractVersion: 1; operation: 'reset-password'; accountId: string; mustChange: boolean }
   | { contractVersion: 1; operation: 'end-sessions'; accountId: string }
   | { contractVersion: 1; operation: 'reset-mfa'; accountId: string }
   | { contractVersion: 1; operation: 'delete'; accountId: string; confirmName: string }
@@ -142,6 +148,7 @@ export type AccountsResponseV1 =
       connected: boolean;
       accounts: AccountViewV1[];
       jobTitles: AccountJobTitleV1[];
+      groups: AccountGroupV1[];
     }
   | { contractVersion: 1; state: 'ok'; operation: 'deleted'; accounts: DeletedAccountV1[] }
   | { contractVersion: 1; state: 'ok'; operation: 'history'; changes: AccountChangeV1[] }
@@ -160,8 +167,12 @@ export type AccountsResponseV1 =
       operation: 'create';
       account: AccountViewV1;
       password: string;
+      /** Always so for somebody of the Secretaria, whatever was asked. */
+      mustChange: boolean;
       /** Asked for, and Microsoft did not give it: none left, usually. */
       licenceRefused: boolean;
+      /** Names of the groups it could not be put in. */
+      notJoined: string[];
     }
   | {
       contractVersion: 1;
@@ -170,6 +181,7 @@ export type AccountsResponseV1 =
       account: AccountViewV1;
       /** Names of the groups it could not be taken out of. */
       notLeft: string[];
+      notJoined: string[];
       licenceRefused: boolean;
     }
   | { contractVersion: 1; state: 'ok'; operation: 'set-enabled' | 'end-sessions' | 'delete' }
@@ -179,6 +191,7 @@ export type AccountsResponseV1 =
       operation: 'reset-password';
       account: Pick<AccountViewV1, 'name' | 'email'>;
       password: string;
+      mustChange: boolean;
     }
   /** `remaining`: what Microsoft did not let the Centro take away. */
   | { contractVersion: 1; state: 'ok'; operation: 'reset-mfa'; remaining: AccountMethodV1[] }
@@ -205,4 +218,5 @@ export type AccountsFailureStateV1 =
   | 'name-mismatch'
   | 'email-taken'
   | 'email-refused'
+  | 'group-required'
   | 'microsoft-refused';

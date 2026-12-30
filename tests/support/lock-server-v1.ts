@@ -27,18 +27,22 @@ export async function passwordCookieV1(
   return `${LOCK_SIGNED_IN_COOKIE_V1}=${sealed}`;
 }
 
-/** Nothing ended, and what serves once is kept until its hour, as in the database. */
-export function openSessionsV1(): void {
+/** Nothing ended, and what serves once is kept until its hour, as in the database. The answer is the
+ * people whose sessions were ended, by their id there. */
+export function openSessionsV1(): string[] {
   const taken = new Map<string, number>();
+  const ended: string[] = [];
   setSessionRevocationPortForTestsV1({
     isRevoked: async () => false,
     revoke: async () => undefined,
+    endPerson: async (person) => void ended.push(person),
     takeOnce: async (id, until) => {
       if ((taken.get(id) ?? 0) * 1000 > Date.now()) return false;
       taken.set(id, until);
       return true;
     },
   });
+  return ended;
 }
 /** Entra vouches for whoever asks as somebody of the Secretaria. */
 export function vouchedSecretariaV1(): void {

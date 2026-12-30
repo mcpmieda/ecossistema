@@ -17,6 +17,7 @@ import {
   type AccountMethodV1,
   type AccountViewV1,
 } from '../../shared/platform-accounts-v1';
+import { KeepsPasswordV1 } from './account-form-v1';
 import { accountsFailureV1, methodTextV1, requestAccountsV1 } from './accounts-client-v1';
 import { NoticeV1, type Notice } from './groups-setting-v1';
 
@@ -46,24 +47,25 @@ export function AccountChipsV1({ account }: Readonly<{ account: AccountViewV1 }>
   );
 }
 
-/** The ways the person proves who they are; read when the panel opens and after the MFA is redone. */
+/** The ways the person proves who they are, read when the panel opens. */
 function AccountMethodsV1({
   accountId,
-  version,
+  left,
   children,
 }: Readonly<{
   accountId: string;
-  version: number;
+  /** What was left of the MFA just redone: Entra goes on telling the others for some seconds. */
+  left: AccountMethodV1[] | null;
   /** The button, given whether there is something to redo. */
   children: (redoable: boolean) => ReactNode;
 }>) {
-  const [methods, setMethods] = useState<AccountMethodV1[] | null>(null);
+  const [read, setRead] = useState<AccountMethodV1[] | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   useEffect(() => {
     const controller = new AbortController();
     requestAccountsV1({ operation: 'methods', accountId }, controller.signal)
       .then((answer) => {
-        setMethods(answer.methods);
+        setRead(answer.methods);
         setFailure(null);
       })
       .catch((error: unknown) => {
@@ -71,7 +73,11 @@ function AccountMethodsV1({
           setFailure(accountsFailureV1(error));
       });
     return () => controller.abort();
-  }, [accountId, version]);
+  }, [accountId]);
+  const methods =
+    read && left
+      ? [...read.filter(({ kind }) => !REDONE_METHODS_V1.includes(kind)), ...left]
+      : read;
 
   return (
     <section className="grid gap-3" aria-label="MFA">
@@ -102,7 +108,7 @@ export function AccountPanelV1({
   connected,
   notice,
   busy,
-  methodsVersion,
+  methodsLeft,
   isOpen,
   onClose,
   onEdit,
@@ -114,7 +120,8 @@ export function AccountPanelV1({
   connected: boolean;
   notice: Notice;
   busy: boolean;
-  methodsVersion: number;
+  /** What was left of the MFA just redone; null when it was not. */
+  methodsLeft: AccountMethodV1[] | null;
   isOpen: boolean;
   onClose: () => void;
   onEdit: () => void;
@@ -207,7 +214,7 @@ export function AccountPanelV1({
                     </Button>
                   )}
                 </section>
-                <AccountMethodsV1 accountId={account.id} version={methodsVersion}>
+                <AccountMethodsV1 accountId={account.id} left={methodsLeft}>
                   {(redoable) => (
                     <Button
                       variant="secondary"
@@ -270,25 +277,29 @@ const ASKS_V1: Record<AccountAskV1, { title: string; body: string; confirm: stri
 export function AccountConfirmV1({
   ask,
   account,
+  isOfSecretaria,
   isOpen,
   onClose,
   onConfirm,
 }: Readonly<{
   ask: AccountAskV1;
   account: AccountViewV1;
+  /** Somebody of the Secretaria always makes a password of their own. */
+  isOfSecretaria: boolean;
   isOpen: boolean;
   onClose: () => void;
   /** Resolves with why it did not work, or null. */
-  onConfirm: (confirmName: string) => Promise<string | null>;
+  onConfirm: (typed: { confirmName: string; mustChange: boolean }) => Promise<string | null>;
 }>) {
   const [typed, setTyped] = useState('');
+  const [keepsPassword, setKeepsPassword] = useState(true);
   const [sending, setSending] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const { title, body, confirm } = ASKS_V1[ask];
   const send = async () => {
     setSending(true);
     setFailure(null);
-    setFailure(await onConfirm(typed));
+    setFailure(await onConfirm({ confirmName: typed, mustChange: !keepsPassword }));
     setSending(false);
   };
   return (
@@ -310,6 +321,9 @@ export function AccountConfirmV1({
                 <Label>Digite o nome da conta</Label>
                 <Input autoComplete="off" spellCheck={false} />
               </TextField>
+            ) : null}
+            {ask === 'reset-password' && !isOfSecretaria ? (
+              <KeepsPasswordV1 isSelected={keepsPassword} onChange={setKeepsPassword} />
             ) : null}
             <NoticeV1 notice={failure ? { tone: 'danger', text: failure } : null} />
           </AlertDialog.Body>

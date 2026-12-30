@@ -6,7 +6,7 @@ import { yesV1 } from './agenda-v1';
 import { enterPortalV1, type PortalPersonV1 } from './portal-v1';
 
 /*
- * What a teacher says to the robot, written down by Whisper on Cloudflare's own network (BN-DEC-167). The
+ * What a teacher says to the robot, written down by Whisper on Cloudflare's own network (BN-DEC-170). The
  * recording stays nowhere, here or there, and trains nothing.
  */
 const MODEL = '@cf/openai/whisper-large-v3-turbo';

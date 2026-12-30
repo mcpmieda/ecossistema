@@ -18,6 +18,7 @@ import {
   ACCOUNT_LICENCES_V1,
   ACCOUNT_NAME_MAX_V1,
   NEW_ACCOUNT_EMAIL_PATTERN_V1,
+  type AccountGroupV1,
   type AccountJobTitleV1,
   type AccountLicenceV1,
   type AccountsResponseV1,
@@ -39,7 +40,7 @@ const LICENCE_LABELS_V1: Record<AccountLicenceV1 | 'none', string> = {
 /** What the form leaves once Microsoft took it. */
 export type AccountSavedV1 = Extract<AccountsResponseV1, { operation: 'create' | 'edit' }>;
 
-/** What a job title brings: administrator access, the groups of the old one to leave, a licence. */
+/** What a job title brings: the groups to enter, the ones of the old title to leave, a licence. */
 function titleEffectsV1(
   jobTitle: string,
   account: AccountViewV1 | null,
@@ -47,10 +48,11 @@ function titleEffectsV1(
 ) {
   const key = cargoKeyV1(jobTitle);
   if (key === cargoKeyV1(account?.jobTitle ?? ''))
-    return { givesAdmin: false, leaving: [], byTitle: 'faculty' as const };
+    return { givesAdmin: false, entering: [], leaving: [], byTitle: 'faculty' as const };
   const leadsTo = jobTitles.filter(({ title }) => cargoKeyV1(title) === key);
   return {
     givesAdmin: leadsTo.some(({ role }) => role === 'ADMINISTRADOR'),
+    entering: leadsTo.map(({ groupId }) => groupId),
     leaving: (account?.titleGroups ?? []).filter(
       ({ id }) => !leadsTo.some(({ groupId }) => groupId === id),
     ),
@@ -76,14 +78,29 @@ function knownTitlesV1(
   return [...titles];
 }
 
+/** The next set, with this id in it or not. */
+const withV1 = (id: string, isIn: boolean) => (current: ReadonlySet<string>) =>
+  new Set(isIn ? [...current, id] : [...current].filter((other) => other !== id));
+
 /** One check on its own line. */
 function CheckV1({
   label,
   isSelected,
+  isDisabled = false,
   onChange,
-}: Readonly<{ label: string; isSelected: boolean; onChange: (selected: boolean) => void }>) {
+}: Readonly<{
+  label: string;
+  isSelected: boolean;
+  isDisabled?: boolean;
+  onChange: (selected: boolean) => void;
+}>) {
   return (
-    <Checkbox variant="secondary" isSelected={isSelected} onChange={onChange}>
+    <Checkbox
+      variant="secondary"
+      isSelected={isSelected}
+      isDisabled={isDisabled}
+      onChange={onChange}
+    >
       <Checkbox.Content>
         <Checkbox.Control>
           <Checkbox.Indicator />
@@ -94,11 +111,18 @@ function CheckV1({
   );
 }
 
+/** The same choice as in Microsoft's own screen: here it comes ticked, and the person goes on with the
+ * password given. */
+export const KeepsPasswordV1 = (
+  props: Readonly<{ isSelected: boolean; onChange: (selected: boolean) => void }>,
+) => <CheckV1 label="A pessoa não precisa criar outra senha" {...props} />;
+
 /** A new account, or the name, job title and department of one. */
 export function AccountFormV1({
   account,
   accounts,
   jobTitles,
+  groups,
   isOpen,
   askPassword,
   onClose,
@@ -109,6 +133,7 @@ export function AccountFormV1({
   account: AccountViewV1 | null;
   accounts: readonly AccountViewV1[];
   jobTitles: readonly AccountJobTitleV1[];
+  groups: readonly AccountGroupV1[];
   isOpen: boolean;
   askPassword: AskPasswordV1;
   onClose: () => void;
@@ -122,6 +147,8 @@ export function AccountFormV1({
   const [department, setDepartment] = useState(account?.department ?? '');
   const [chosenLicence, setChosenLicence] = useState<AccountLicenceV1 | 'none' | null>(null);
   const [staysIn, setStaysIn] = useState<ReadonlySet<string>>(new Set());
+  const [chosenGroups, setChosenGroups] = useState<ReadonlySet<string>>(new Set());
+  const [keepsPassword, setKeepsPassword] = useState(true);
   const [saving, setSaving] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
 
@@ -129,8 +156,12 @@ export function AccountFormV1({
   const effects = titleEffectsV1(jobTitle, account, jobTitles);
   const email = typedEmail ?? proposedEmailV1(name, accounts);
   const licence = chosenLicence ?? (account ? 'none' : effects.byTitle);
+  const givesAdmin =
+    effects.givesAdmin ||
+    groups.some(({ id, role }) => role === 'ADMINISTRADOR' && chosenGroups.has(id));
+  const isInGroup = groups.some(({ id }) => effects.entering.includes(id) || chosenGroups.has(id));
   const complete =
-    account !== null || (titleKey !== '' && NEW_ACCOUNT_EMAIL_PATTERN_V1.test(email));
+    account !== null || (titleKey !== '' && isInGroup && NEW_ACCOUNT_EMAIL_PATTERN_V1.test(email));
   const valid = name.trim() !== '' && complete;
 
   async function save(event: FormEvent) {
@@ -163,7 +194,14 @@ export function AccountFormV1({
             }),
             leaveGroups: effects.leaving.map(({ id }) => id).filter((id) => !staysIn.has(id)),
           })
-        : await requestAccountsV1({ operation: 'create', ...typed, ...person, email });
+        : await requestAccountsV1({
+            operation: 'create',
+            ...typed,
+            ...person,
+            email,
+            groups: [...chosenGroups],
+            mustChange: !keepsPassword,
+          });
       onSaved(saved);
     } catch (error) {
       const asked = askedNoticeV1(error);
@@ -225,11 +263,11 @@ export function AccountFormV1({
                   </ListBox>
                 </ComboBox.Popover>
               </ComboBox>
-              {effects.givesAdmin ? (
+              {givesAdmin ? (
                 <Alert status="warning">
                   <Alert.Indicator />
                   <Alert.Content>
-                    <Alert.Title>Este cargo dá acesso de administrador ao Centro.</Alert.Title>
+                    <Alert.Title>A conta terá acesso de administrador ao Centro.</Alert.Title>
                     <Alert.Description>
                       Outra pessoa da Secretaria precisa aprovar.
                       {account ? '' : ' É ela que recebe a senha provisória.'}
@@ -242,18 +280,27 @@ export function AccountFormV1({
                   key={group.id}
                   label={`Tirar de ${group.name}`}
                   isSelected={!staysIn.has(group.id)}
-                  onChange={(selected) =>
-                    setStaysIn(
-                      (current) =>
-                        new Set(
-                          selected
-                            ? [...current].filter((id) => id !== group.id)
-                            : [...current, group.id],
-                        ),
-                    )
-                  }
+                  onChange={(selected) => setStaysIn(withV1(group.id, !selected))}
                 />
               ))}
+              {account || groups.length === 0 ? null : (
+                <fieldset className="grid gap-2 sm:grid-cols-2">
+                  <legend className="label label--required mb-2">Grupos</legend>
+                  {groups.map((group) => {
+                    // The flow would put the person back in the ones of the job title.
+                    const isOfTitle = effects.entering.includes(group.id);
+                    return (
+                      <CheckV1
+                        key={group.id}
+                        label={group.name}
+                        isSelected={isOfTitle || chosenGroups.has(group.id)}
+                        isDisabled={isOfTitle}
+                        onChange={(selected) => setChosenGroups(withV1(group.id, selected))}
+                      />
+                    );
+                  })}
+                </fieldset>
+              )}
               <TextField fullWidth value={department} onChange={setDepartment}>
                 <Label>Setor</Label>
                 <Input maxLength={ACCOUNT_DEPARTMENT_MAX_V1} autoComplete="off" />
@@ -283,6 +330,9 @@ export function AccountFormV1({
                   </Select.Popover>
                 </Select>
               )}
+              {account || givesAdmin ? null : (
+                <KeepsPasswordV1 isSelected={keepsPassword} onChange={setKeepsPassword} />
+              )}
               <NoticeV1 notice={failure ? { tone: 'danger', text: failure } : null} />
             </Modal.Body>
             <Modal.Footer>
@@ -290,7 +340,7 @@ export function AccountFormV1({
                 Cancelar
               </Button>
               <Button type="submit" variant="primary" isPending={saving} isDisabled={!valid}>
-                {effects.givesAdmin ? 'Pedir aprovação' : saves}
+                {givesAdmin ? 'Pedir aprovação' : saves}
               </Button>
             </Modal.Footer>
           </form>
@@ -300,19 +350,24 @@ export function AccountFormV1({
   );
 }
 
-/** A provisional password: on this screen once, and nowhere else. */
-export function ProvisionalPasswordV1({
+/** The password of an account: on this screen once, and nowhere else. */
+export function GivenPasswordV1({
   account,
   password,
-  licenceRefused,
+  mustChange,
+  undone,
   onClose,
 }: Readonly<{
   account: Pick<AccountViewV1, 'name' | 'email'>;
   password: string;
-  licenceRefused: boolean;
+  /** It opens only the first sign-in. */
+  mustChange: boolean;
+  /** What of the new account Microsoft did not do. */
+  undone: string | null;
   onClose: () => void;
 }>) {
   const [copied, setCopied] = useState(false);
+  const heading = mustChange ? 'Senha provisória' : 'Senha da conta';
   return (
     <Modal.Backdrop
       isOpen
@@ -321,9 +376,9 @@ export function ProvisionalPasswordV1({
       onOpenChange={(open) => (open ? undefined : onClose())}
     >
       <Modal.Container size="sm" placement="center">
-        <Modal.Dialog aria-label="Senha provisória">
+        <Modal.Dialog aria-label={heading}>
           <Modal.Header>
-            <Modal.Heading>Senha provisória</Modal.Heading>
+            <Modal.Heading>{heading}</Modal.Heading>
           </Modal.Header>
           <Modal.Body className="grid gap-3">
             <div>
@@ -333,16 +388,14 @@ export function ProvisionalPasswordV1({
             <output className="block rounded-xl border border-border px-4 py-3 text-center font-mono text-xl tracking-wide text-foreground select-all">
               {password}
             </output>
-            <p className="text-sm">Ela só aparece agora. A pessoa cria a própria ao entrar.</p>
+            <p className="text-sm">
+              Ela só aparece agora.{' '}
+              {mustChange
+                ? 'A pessoa cria a própria ao entrar.'
+                : 'A pessoa entra com ela, sem criar outra.'}
+            </p>
             <LoginQrV1 email={account.email} />
-            {licenceRefused ? (
-              <NoticeV1
-                notice={{
-                  tone: 'warning',
-                  text: 'A Microsoft não deu a licença. Confira se há A1 livre e tente em Editar.',
-                }}
-              />
-            ) : null}
+            <NoticeV1 notice={undone ? { tone: 'warning', text: undone } : null} />
           </Modal.Body>
           <Modal.Footer>
             <Button

@@ -291,7 +291,7 @@ describe('what the school lets it cost', () => {
       { operation: 'assistant', perDay: 9 },
       OFFICE,
     );
-    expect(assistant).toMatchObject({ spent: 1, used: [{ oid: HELENA.id, requests: 1 }] });
+    expect(assistant).toMatchObject({ spent: 1, used: [{ oid: HELENA.id, claude: 1 }] });
   });
   it('says that they are ending from nine in ten on, of the day or of the month', async () => {
     const after = async (asked: number, micros: number, byOthers = 1) => {
@@ -445,6 +445,14 @@ describe('what is asked of the robot', () => {
       'SELECT acao FROM gradebook.assistente_pedido',
     );
     expect(kept.rows[0]!.acao).toEqual(did);
+  });
+  it('is read in its order, a page after the other, also from the tenth on', async () => {
+    const all = Array.from({ length: 12 }, (_, at) => `pedido ${at + 1}`);
+    for (const text of all) await keep({ text });
+    const lines = await read();
+    expect(lines.map(({ text }) => text)).toEqual([...all].reverse());
+    const older = await read({ before: lines[4]!.id });
+    expect(older.map(({ text }) => text)).toEqual(all.slice(0, 7).reverse());
   });
   it('is counted by each person in the month, with what Claude was paid', async () => {
     await keep();

@@ -13,8 +13,12 @@ import {
   DeskValueV1,
   type DeskToneV1,
 } from '../../shared/ui/desk-v1';
-import { firstNames, useAsked, usePanel } from './panel-data';
+import { useAsked, usePanel } from './panel-data';
 import { nameOf, PagedLines, when } from './parts';
+
+/** Whoever is none of the teachers was in the place of one. */
+export const askerOf = (teachers: Parameters<typeof nameOf>[0], oid: string) =>
+  teachers.some((one) => one.oid === oid) ? nameOf(teachers, oid) : 'Administração';
 
 type By = AskedLineV1['by'];
 const BY: Readonly<Record<By, { label: string; tone: DeskToneV1 }>> = {
@@ -40,12 +44,31 @@ const seconds = (ms: number) => `${(ms / 1000).toFixed(1).replace('.', ',')} s`;
 /** How long each step took: the first three are only of who spoke. */
 const timesOf = ({ opened, spoken, written, answered }: AskedLineV1) =>
   [
-    ['Abriu o microfone', opened],
-    ['Fala', spoken],
-    ['Escreveu', written],
-    ['Respondeu', answered],
-  ].filter((step): step is [string, number] => step[1] !== null);
+    ['abriu', opened],
+    ['falou', spoken],
+    ['escreveu', written],
+    ['respondeu', answered],
+  ].flatMap(([step, ms]) => (typeof ms === 'number' ? [`${step} ${seconds(ms)}`] : []));
 
+function Asked({ line }: Readonly<{ line: AskedLineV1 }>) {
+  const { label, tone } = BY[line.by];
+  const how = [FROM[line.from], line.where, line.ears && ASSISTANT_EARS_V1[line.ears]];
+  return (
+    <li>
+      <header>
+        <DeskValueV1 tone={tone}>
+          {label}
+          {line.by !== 'page' && line.cost ? ` ${price(line.cost)}` : null}
+        </DeskValueV1>
+        <small>{how.filter(Boolean).join(' · ')}</small>
+        <time dateTime={line.at}>{when(line.at)}</time>
+      </header>
+      <strong>{line.text}</strong>
+      <p>{line.said}</p>
+      <small>{timesOf(line).join(' · ')}</small>
+    </li>
+  );
+}
 /** What a teacher asked of the robot, from the newest: what was heard and answered, who understood it, for
  * how much and how fast. */
 export function AskedOf({ oid, onBack }: Readonly<{ oid: string; onBack: () => void }>) {
@@ -55,7 +78,7 @@ export function AskedOf({ oid, onBack }: Readonly<{ oid: string; onBack: () => v
   return (
     <DeskCardV1
       icon={MessagesSquare}
-      title={`Pedidos de ${firstNames(nameOf(panel.teachers, oid))}`}
+      title={`Pedidos de ${askerOf(panel.teachers, oid)}`}
       actions={
         <Button size="sm" variant="secondary" onPress={onBack}>
           <ArrowLeft size={16} />
@@ -76,65 +99,40 @@ export function AskedOf({ oid, onBack }: Readonly<{ oid: string; onBack: () => v
         failed="Não foi possível ler os pedidos."
       >
         {(lines) => (
-          <DeskTableV1
-            label="Pedidos ao robô"
-            region="O que foi pedido e respondido"
-            columns={['Quando', 'Pedido e resposta', 'Quem entendeu', 'Tempo']}
-          >
+          <ul className="tpanel-asked">
             {lines.map((line) => (
-              <tr key={line.id} className="table__row desk-line tpanel-asked">
-                <td className="table__cell">
-                  {when(line.at)}
-                  <small>{line.where}</small>
-                </td>
-                <td className="table__cell">
-                  <small>
-                    {[FROM[line.from], line.ears && ASSISTANT_EARS_V1[line.ears]]
-                      .filter(Boolean)
-                      .join(', ')}
-                  </small>
-                  <strong>{line.text}</strong>
-                  <span>{line.said}</span>
-                </td>
-                <td className="table__cell">
-                  <DeskValueV1 tone={BY[line.by].tone}>{BY[line.by].label}</DeskValueV1>
-                  {line.cost ? <small>{price(line.cost)}</small> : null}
-                </td>
-                <td className="table__cell">
-                  <dl>
-                    {timesOf(line).map(([step, ms]) => (
-                      <div key={step}>
-                        <dt>{step}</dt>
-                        <dd>{seconds(ms)}</dd>
-                      </div>
-                    ))}
-                  </dl>
-                </td>
-              </tr>
+              <Asked key={line.id} line={line} />
             ))}
-          </DeskTableV1>
+          </ul>
         )}
       </PagedLines>
     </DeskCardV1>
   );
 }
 
-/** Those who write down what is said to the robot, side by side: the middle one of all the times. */
+/** What is measured of who writes down what is said to the robot: the middle one of all the times. */
+const MEASURES: readonly (readonly [label: string, of: (one: EarsTriedV1) => string])[] = [
+  ['Falas', ({ many }) => String(many)],
+  ['Saíram grátis', ({ many, free }) => `${Math.round((free / many) * 100)}%`],
+  ['Abre o microfone em', ({ opened }) => seconds(opened)],
+  ['Escreve em', ({ written }) => seconds(written)],
+];
 export function EarsTried({ tried }: Readonly<{ tried: readonly EarsTriedV1[] }>) {
   return (
     <DeskCardV1 icon={Mic} title="Quem ouve melhor">
       <DeskTableV1
         label="Quem ouve melhor"
         region="Navegador e Cloudflare, lado a lado"
-        columns={['Quem escreve', 'Falas', 'Saíram grátis', 'Abre o microfone', 'Escreve em']}
+        columns={['Medida', ...tried.map(({ ears }) => ASSISTANT_EARS_V1[ears])]}
       >
-        {tried.map(({ ears, many, free, opened, written }) => (
-          <tr key={ears} className="table__row desk-line">
-            <td className="table__cell">{ASSISTANT_EARS_V1[ears]}</td>
-            <td className="table__cell">{many}</td>
-            <td className="table__cell">{Math.round((free / many) * 100)}%</td>
-            <td className="table__cell">{seconds(opened)}</td>
-            <td className="table__cell">{seconds(written)}</td>
+        {MEASURES.map(([label, of]) => (
+          <tr key={label} className="table__row desk-line">
+            <td className="table__cell">{label}</td>
+            {tried.map((one) => (
+              <td key={one.ears} className="table__cell">
+                {of(one)}
+              </td>
+            ))}
           </tr>
         ))}
       </DeskTableV1>

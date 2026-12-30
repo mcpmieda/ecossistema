@@ -73,7 +73,7 @@ Escopo fora da linha de base num consentimento da organização (`unexpected-org
 
 ### App Contas (#1744)
 
-Enquanto o app não existe, a auditoria só procura um service principal chamado `Ecossistema Escolar - Contas` e, sem achar, segue verde. Quando ele existir, a variável `CONTAS_APPLICATION_OBJECT_ID` liga a conferência completa: as nove permissões exatas, nenhum consentimento delegado, nenhum segredo, certificado em dia e um único papel de diretório (lido em `memberOf`, que a própria `Application.Read.All` permite). App criado sem a variável é drift **crítico** (`application-object-id-missing`): ninguém o esquece. A Operations vê que há um papel, mas não qual: isso exigiria `RoleManagement.Read.Directory`, e a conferência fica manual.
+O app existe desde 30/12/2026, e a variável `CONTAS_APPLICATION_OBJECT_ID` liga a conferência completa: as nove permissões exatas, nenhum consentimento delegado, nenhum segredo, certificado em dia e um único papel de diretório, o Administrador de Usuários. O papel é lido em `memberOf`, que a própria `Application.Read.All` permite, e conferido pelo ID, porque a Operations não vê o nome dele. O app sem a variável é drift **crítico** (`application-object-id-missing`): ninguém o esquece.
 
 ### Administradores Globais
 

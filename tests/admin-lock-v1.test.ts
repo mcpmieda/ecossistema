@@ -2,7 +2,13 @@
 import { readFileSync } from 'node:fs';
 import { PGlite } from '@electric-sql/pglite';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { revokeSessionV1, takeOnceV1 } from '../server/auth/session-revocation-v1';
+import {
+  endSessionsOfV1,
+  isSessionRevokedV1,
+  revokeSessionV1,
+  setSessionRevocationPortForTestsV1,
+  takeOnceV1,
+} from '../server/auth/session-revocation-v1';
 import { lockRequestsV1, type HeldChangeV1 } from '../server/platform/lock/lock-requests-v1';
 import { testEnv } from './fixtures';
 
@@ -168,6 +174,31 @@ describe('#1744 the lock in the database', () => {
     expect(rows).toHaveLength(1);
     await pg.exec(rows[0]!.command);
     expect(await count()).toBe(before - 1);
+  });
+
+  it('ends every session a person had, by the hour each began, and nobody else’s', async () => {
+    const now = Math.floor(Date.now() / 1000);
+    /** Asked by another instance, that knows nothing yet. */
+    const isOut = (sid: string, oid: string, authenticatedAt: number) => {
+      setSessionRevocationPortForTestsV1(undefined);
+      return isSessionRevokedV1(env, {
+        sid: sid.repeat(22),
+        oid,
+        authenticatedAt,
+        exp: now + 3600,
+      });
+    };
+    expect(await isOut('a', ANA.oid, now - 60)).toBe(false);
+    // The second time, the last hour is the one that counts.
+    for (const oid of [ANA.oid, ANA.oid.toUpperCase()]) await endSessionsOfV1(env, oid);
+    expect(await isOut('a', ANA.oid, now - 60)).toBe(true);
+    expect(await isOut('b', ANA.oid, now + 60)).toBe(false);
+    expect(await isOut('c', BIA.oid, now - 60)).toBe(false);
+    // Kept for as long as the longest session could last.
+    const { rows } = await pg.query(
+      `SELECT expires_at > now() + interval '29 days' AS lasts FROM admin_session.revoked_v1`,
+    );
+    expect(rows).toEqual([{ lasts: true }]);
   });
 
   it('a password typed for one change serves once, on every instance', async () => {

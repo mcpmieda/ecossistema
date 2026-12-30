@@ -47,6 +47,7 @@ export const ACCOUNTS_FAILURE_TEXT_V1: Record<AccountsClientStateV1, string> = {
   'name-mismatch': 'O nome digitado não é o da conta.',
   'email-taken': 'Já existe uma conta com esse e-mail.',
   'email-refused': 'A Microsoft não aceitou esse e-mail.',
+  'group-required': 'A conta precisa ficar em pelo menos um grupo.',
   'microsoft-refused':
     'A Microsoft recusou. Confira a chave, as permissões e o papel do app Contas.',
 };
@@ -67,14 +68,33 @@ export const methodTextV1 = ({ kind, ending }: AccountMethodV1) =>
 
 /** What of a change Microsoft did not do, to tell after it; null when it did all of it. */
 export function undoneV1(done: AccountsResponseV1 | GroupsResponseV1): string | null {
-  if (done.operation === 'reset-mfa' && done.remaining.length > 0)
-    return `A Microsoft não deixou tirar: ${done.remaining.map(methodTextV1).join(', ')}. Um administrador tira no portal do Entra, em Métodos de autenticação.`;
-  if (done.operation !== 'edit') return null;
-  const missed = [
-    ...done.notLeft.map((group) => `continua no grupo ${group}`),
-    ...(done.licenceRefused ? ['a Microsoft não deu a licença'] : []),
-  ];
-  return missed.length === 0 ? null : `Conta salva, mas ${missed.join(' e ')}.`;
+  switch (done.operation) {
+    case 'create': {
+      const missed = [
+        ...(done.licenceRefused
+          ? ['A Microsoft não deu a licença. Confira se há A1 livre e tente em Editar.']
+          : []),
+        ...(done.notJoined.length > 0
+          ? [`Não entrou em ${done.notJoined.join(', ')}. Confira em Grupos daqui a 5 minutos.`]
+          : []),
+      ];
+      return missed.join(' ') || null;
+    }
+    case 'edit': {
+      const missed = [
+        ...done.notLeft.map((group) => `continua no grupo ${group}`),
+        ...done.notJoined.map((group) => `não entrou no grupo ${group}`),
+        ...(done.licenceRefused ? ['a Microsoft não deu a licença'] : []),
+      ];
+      return missed.length === 0 ? null : `Conta salva, mas ${missed.join(' e ')}.`;
+    }
+    case 'reset-mfa':
+      return done.remaining.length === 0
+        ? null
+        : `A Microsoft não deixou tirar: ${done.remaining.map(methodTextV1).join(', ')}. Um administrador tira no portal do Entra, em Métodos de autenticação.`;
+    default:
+      return null;
+  }
 }
 
 /** Text compared without accents and without case. */

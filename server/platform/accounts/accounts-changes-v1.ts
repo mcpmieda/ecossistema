@@ -1,18 +1,21 @@
 import {
   REDONE_METHODS_V1,
   type AccountChangeActionV1,
+  type AccountGroupV1,
   type AccountLicenceV1,
   type AccountsResponseV1,
   type AccountViewV1,
 } from '../../../shared/platform-accounts-v1';
 import { cargoKeyV1 } from '../../../shared/platform-groups-v1';
+import { endSessionsOfV1 } from '../../auth/session-revocation-v1';
 import { GraphError } from '../../graph/client';
 import { sameIdV1 } from '../groups/group-rules-graph-v1';
 import { findUserByEmailV1, statusOfV1 } from '../groups/groups-graph-v1';
-import { removeMemberV1, sameNameV1 } from '../groups/groups-http-v1';
+import { joinGroupV1, removeMemberV1, sameNameV1 } from '../groups/groups-http-v1';
 import { tellSecretariaV1 } from '../lock/lock-notice-v1';
 import { needSecondPersonV1 } from '../lock/lock-requests-v1';
 import {
+  accountGroupsV1,
   AccountsRefusalV1,
   recordAccountV1,
   titleRulesV1,
@@ -25,7 +28,7 @@ import {
   type EntraAccountV1,
   type EntraMethodV1,
 } from './accounts-graph-v1';
-import { provisionalPasswordV1 } from './provisional-password-v1';
+import { easyPasswordV1 } from './easy-password-v1';
 
 /** The account as the screen shows it, with what keeps it from being changed. */
 export function accountViewV1(
@@ -91,16 +94,16 @@ const subjectV1 = ({ name, email }: Pick<EntraAccountV1, 'name' | 'email'>) => `
 /**
  * The password or the MFA of somebody of the Secretaria, with which one person would act as two, and
  * an account that comes back as one of it. Out of the group but with a title that leads there counts
- * too: the flow puts the person back in minutes.
+ * too: the flow puts the person back in minutes. The answer is whether the account is of the Secretaria.
  */
 async function keepTwoPeopleV1(
   context: AccountsContextV1,
   change: 'reset-password' | 'reset-mfa' | 'enable' | 'restore',
   account: Pick<EntraAccountV1, 'id' | 'name' | 'email' | 'jobTitle'>,
   isMember: boolean,
-): Promise<void> {
+): Promise<boolean> {
   if (!isMember && !givesAdminV1(context, await titleRulesV1(context.env), account.jobTitle))
-    return;
+    return false;
   const operation =
     change === 'enable' ? { operation: 'set-enabled', enabled: true } : { operation: change };
   await needSecondPersonV1(context.groups, {
@@ -109,6 +112,7 @@ async function keepTwoPeopleV1(
     subject: subjectV1(account),
     detail: null,
   });
+  return true;
 }
 const isOfSecretariaV1 = ({ env }: AccountsContextV1, { places }: TargetV1) =>
   places.ids.has(env.GROUP_ADMIN_ID.toLowerCase());
@@ -121,6 +125,14 @@ const NOTICES_V1: Partial<Record<AccountChangeActionV1, string>> = {
   'reset-password': 'trocou a senha de',
   'reset-mfa': 'refez o MFA de',
 };
+
+/** What takes the person out of Microsoft takes them out of the Centro and of the teachers' portal. */
+const ENDS_SESSIONS_V1: ReadonlySet<AccountChangeActionV1> = new Set([
+  'disable',
+  'delete',
+  'end-sessions',
+  'reset-password',
+]);
 
 /** Runs a change and writes it to the history: `partial` tells an answer that did not do it all. */
 async function recordedV1<T>(
@@ -142,6 +154,7 @@ async function recordedV1<T>(
     await recordAccountV1(context, { ...line, outcome: 'failed' });
     throw error;
   }
+  if (ENDS_SESSIONS_V1.has(change.action)) await endSessionsOfV1(context.env, change.account.id);
   await recordAccountV1(context, { ...line, outcome: partial(result) ? 'partial' : 'done' });
   const notice = NOTICES_V1[change.action];
   const { approved, later } = context.groups;
@@ -197,6 +210,36 @@ async function licensedV1(
   }
 }
 
+/** Puts the account in these groups at once, without waiting for the flow; the answer is the ones it
+ * did not enter. */
+async function joinGroupsV1(
+  context: AccountsContextV1,
+  { id, email }: Pick<EntraAccountV1, 'id' | 'email'>,
+  groups: readonly AccountGroupV1[],
+  waits?: readonly number[],
+): Promise<AccountGroupV1[]> {
+  const entered = await Promise.all(
+    groups.map((group) =>
+      joinGroupV1(context.groups, group, { id, email }, waits).then(
+        () => true,
+        (error: unknown) => {
+          console.error(
+            JSON.stringify({
+              event: 'accounts_group_not_joined',
+              correlationId: context.groups.correlationId,
+              graphStatus: statusOfV1(error),
+            }),
+          );
+          return false;
+        },
+      ),
+    ),
+  );
+  return groups.filter((_, index) => !entered[index]);
+}
+/** The groups of Entra take some seconds to know an account just made. */
+const NEW_ACCOUNT_WAITS_MS_V1 = [1000, 2000, 4000];
+
 export async function createAccountV1(
   context: AccountsContextV1,
   input: {
@@ -205,21 +248,35 @@ export async function createAccountV1(
     jobTitle: string;
     department: string;
     licence: AccountLicenceV1 | null;
+    groups: string[];
+    mustChange: boolean;
   },
 ): Promise<AccountsResponseV1> {
   const { env } = context;
-  const rules = input.jobTitle ? await titleRulesV1(env) : [];
+  const rules = await titleRulesV1(env);
+  const known = await accountGroupsV1(context, rules);
+  if (!input.groups.every((groupId) => known.some(({ id }) => id === groupId)))
+    throw new AccountsRefusalV1('invalid-request', 400);
+  const titleKey = cargoKeyV1(input.jobTitle);
+  const groups = known.filter(
+    ({ id }) => input.groups.includes(id) || leadsToV1(rules, titleKey, id),
+  );
+  if (groups.length === 0) throw new AccountsRefusalV1('group-required', 400);
   if (await findUserByEmailV1<{ id: string }>(env, input.email, 'id'))
     throw new AccountsRefusalV1('email-taken', 409);
-  if (givesAdminV1(context, rules, input.jobTitle))
+  const byTitle = givesAdminV1(context, rules, input.jobTitle);
+  const isOfSecretaria = byTitle || groups.some(({ role }) => role === 'ADMINISTRADOR');
+  if (isOfSecretaria)
     await needSecondPersonV1(context.groups, {
       change: 'create',
       input,
       subject: subjectV1(input),
-      detail: input.jobTitle,
+      detail: byTitle ? input.jobTitle : `${input.jobTitle} e no grupo da Secretaria`,
     });
 
-  const password = provisionalPasswordV1();
+  // Whoever approves sees it: somebody of the Secretaria always makes one of their own.
+  const mustChange = input.mustChange || isOfSecretaria;
+  const password = easyPasswordV1(mustChange);
   const line = { action: 'create', account: input.email, detail: input.jobTitle || null } as const;
   let account: EntraAccountV1;
   try {
@@ -229,26 +286,34 @@ export async function createAccountV1(
       jobTitle: input.jobTitle || null,
       department: input.department || null,
       password,
+      mustChange,
     });
   } catch (error) {
     await recordAccountV1(context, { ...line, accountId: null, outcome: 'failed' });
     if (statusOfV1(error) === 400) throw new AccountsRefusalV1('email-refused', 400);
     throw error;
   }
-  if (input.licence) account.licensed = await licensedV1(context, account.id, input.licence);
-  const licenceRefused = input.licence !== null && !account.licensed;
+  const [licensed, missed] = await Promise.all([
+    input.licence !== null && licensedV1(context, account.id, input.licence),
+    joinGroupsV1(context, account, groups, NEW_ACCOUNT_WAITS_MS_V1),
+  ]);
+  account.licensed = licensed;
+  const licenceRefused = input.licence !== null && !licensed;
   await recordAccountV1(context, {
     ...line,
     accountId: account.id,
-    outcome: licenceRefused ? 'partial' : 'done',
+    outcome: licenceRefused || missed.length > 0 ? 'partial' : 'done',
   });
+  const ids = new Set(groups.filter((group) => !missed.includes(group)).map(({ id }) => id));
   return {
     contractVersion: 1,
     state: 'ok',
     operation: 'create',
-    account: accountViewV1(context, account, { ids: new Set(), admin: false }, rules),
+    account: accountViewV1(context, account, { ids, admin: false }, rules),
     password,
+    mustChange,
     licenceRefused,
+    notJoined: missed.map(({ name }) => name),
   };
 }
 
@@ -355,27 +420,42 @@ export async function editAccountV1(
       subject: subjectV1(account),
       detail: titles.join(' → '),
     });
+  // Without the list of the groups, the flow puts the person in them within minutes.
+  const known = titleChanged ? await accountGroupsV1(context, rules).catch(() => []) : [];
+  const enters = known.filter(({ id }) => leadsToV1(rules, keys[1], id) && !places.ids.has(id));
+  const staysIn = known.filter(({ id }) => places.ids.has(id) && !leaveGroups.includes(id));
+  if (leaveGroups.length > 0 && known.length > 0 && enters.length + staysIn.length === 0)
+    throw new AccountsRefusalV1('group-required', 409);
   let kept: string[] = [];
+  let missed: AccountGroupV1[] = [];
   // Saved without a change: nothing goes to Entra, nor to the history.
   if (Object.keys(fields).length > 0 || licence || leaveGroups.length > 0)
-    kept = await recordedV1(
+    [kept, missed] = await recordedV1(
       context,
       { action: 'edit', account, detail: titleChanged ? titles.join(' → ') : null },
       async () => {
         if (Object.keys(fields).length > 0) await updateV1(context, changed, fields);
         if (licence) changed.licensed = await licensedV1(context, account.id, licence);
         // After the new title is there: before it, the flow would put the person back.
-        return leaveGroupsV1(context, account.id, leaveGroups);
+        return Promise.all([
+          leaveGroupsV1(context, account.id, leaveGroups),
+          joinGroupsV1(context, account, enters),
+        ]);
       },
-      (notLeft) => notLeft.length > 0 || (licence !== null && !changed.licensed),
+      ([notLeft, notJoined]) =>
+        notLeft.length > 0 || notJoined.length > 0 || (licence !== null && !changed.licensed),
     );
-  const ids = [...places.ids].filter((id) => !leaveGroups.includes(id) || kept.includes(id));
+  const ids = new Set([
+    ...[...places.ids].filter((id) => !leaveGroups.includes(id) || kept.includes(id)),
+    ...enters.filter((group) => !missed.includes(group)).map(({ id }) => id),
+  ]);
   return {
     contractVersion: 1,
     state: 'ok',
     operation: 'edit',
-    account: accountViewV1(context, changed, { ids: new Set(ids), admin: false }, rules),
+    account: accountViewV1(context, changed, { ids, admin: false }, rules),
     notLeft: kept.map((id) => rules.find((rule) => rule.groupId === id)?.groupName ?? id),
+    notJoined: missed.map(({ name }) => name),
     licenceRefused: licence !== null && !changed.licensed,
   };
 }
@@ -397,15 +477,17 @@ export async function setAccountEnabledV1(
 
 export async function resetPasswordV1(
   context: AccountsContextV1,
-  accountId: string,
+  input: { accountId: string; mustChange: boolean },
 ): Promise<AccountsResponseV1> {
-  const target = await targetV1(context, accountId);
+  const target = await targetV1(context, input.accountId);
   const { account } = target;
-  await keepTwoPeopleV1(context, 'reset-password', account, isOfSecretariaV1(context, target));
-  const password = provisionalPasswordV1();
+  const isMember = isOfSecretariaV1(context, target);
+  const isOfSecretaria = await keepTwoPeopleV1(context, 'reset-password', account, isMember);
+  const mustChange = input.mustChange || isOfSecretaria;
+  const password = easyPasswordV1(mustChange);
   await recordedV1(context, { action: 'reset-password', account }, () =>
     context.graph.update(account.id, {
-      passwordProfile: { password, forceChangePasswordNextSignIn: true },
+      passwordProfile: { password, forceChangePasswordNextSignIn: mustChange },
     }),
   );
   return {
@@ -414,6 +496,7 @@ export async function resetPasswordV1(
     operation: 'reset-password',
     account: { name: account.name, email: account.email },
     password,
+    mustChange,
   };
 }
 

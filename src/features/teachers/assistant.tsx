@@ -26,11 +26,10 @@ import {
   DeskPersonV1,
   DeskStatsV1,
   DeskStatV1,
-  DeskTableV1,
   DeskV1,
 } from '../../shared/ui/desk-v1';
-import { AskedOf, EarsTried } from './asked';
-import { nameOf, NumberBox, numberIn, TeacherAvatar, Toggle } from './parts';
+import { AskedOf, askerOf, EarsTried } from './asked';
+import { NumberBox, numberIn, TeacherAvatar, Toggle } from './parts';
 import { usePanel } from './panel-data';
 
 const MODELS = (Object.keys(ASSISTANT_MODELS_V1) as AssistantModelV1[]).map((id) => ({
@@ -41,6 +40,7 @@ const EARS = (Object.keys(ASSISTANT_EARS_V1) as AssistantEarsV1[]).map((id) => (
   id,
   label: ASSISTANT_EARS_V1[id],
 }));
+const share = (value: number) => `${Math.round(value * 100)}%`;
 const money = (value: number) =>
   value.toLocaleString('pt-BR', { style: 'currency', currency: 'USD' });
 
@@ -193,7 +193,7 @@ export function AssistantSection() {
           icon={MessagesSquare}
           label="Pedidos no mês"
           value={requests}
-          note={`${Math.round(free * 100)}% grátis`}
+          note={`${share(free)} grátis`}
           share={free}
         />
         <DeskStatV1
@@ -213,38 +213,24 @@ export function AssistantSection() {
       ) : (
         <DeskCardV1 icon={MessagesSquare} title="Quem usou" count={assistant.used.length}>
           {assistant.used.length ? (
-            <DeskTableV1
-              label="Quem usou"
-              region="Pedidos de cada professor no mês"
-              columns={['Professor', 'Pedidos no mês', 'Grátis', 'IA', 'Não entendidos', 'Gasto']}
-            >
+            <ul className="tpanel-users">
               {assistant.used.map((one) => {
-                const name = nameOf(panel.teachers, one.oid);
+                const [name, many] = [askerOf(panel.teachers, one.oid), manyOf(one)];
                 return (
-                  <tr key={one.oid} className="table__row desk-line">
-                    <td className="table__cell">
-                      <button
-                        type="button"
-                        className="tpanel-who"
-                        aria-label={`Ver os pedidos de ${name}`}
-                        onClick={() => setWhose(one.oid)}
-                      >
-                        <DeskPersonV1
-                          photo={<TeacherAvatar oid={one.oid} name={name} />}
-                          name={name}
-                        />
-                        <ChevronRight size={16} aria-hidden="true" />
-                      </button>
-                    </td>
-                    <td className="table__cell">{manyOf(one)}</td>
-                    <td className="table__cell">{one.free}</td>
-                    <td className="table__cell">{one.claude}</td>
-                    <td className="table__cell">{one.nobody}</td>
-                    <td className="table__cell">{money(one.spent)}</td>
-                  </tr>
+                  <li key={one.oid}>
+                    <button type="button" onClick={() => setWhose(one.oid)}>
+                      <DeskPersonV1
+                        photo={<TeacherAvatar oid={one.oid} name={name} />}
+                        name={name}
+                        note={`${many} ${many === 1 ? 'pedido' : 'pedidos'} · ${share(one.free / many)} grátis`}
+                      />
+                      <span>{money(one.spent)}</span>
+                      <ChevronRight size={16} aria-hidden="true" />
+                    </button>
+                  </li>
                 );
               })}
-            </DeskTableV1>
+            </ul>
           ) : (
             <DeskEmptyV1 icon={MessagesSquare}>Ninguém usou neste mês.</DeskEmptyV1>
           )}

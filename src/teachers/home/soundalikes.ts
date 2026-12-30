@@ -1,5 +1,5 @@
-import { plainV1 } from '../../../shared/teachers/names-v1';
-import { SCHOOL, type SchoolClass } from '../school';
+import { isCommonV1, plainV1 } from '../../../shared/teachers/names-v1';
+import { SCHOOL, type SchoolClass, type Student } from '../school';
 import type { Known } from './answers';
 import { deviceStore, keepIn } from './device';
 import type { Aim, Heard } from './hearing';
@@ -48,13 +48,20 @@ const thingCalled = (kind: Thing['kind'], name: string): Thing => {
   const other = soundsOf(name.replace(/w/giu, 'v'));
   return { kind, name, sounds: [sounds, other], sure: sounds.length < NAME_FROM ? 0.05 : 0.2 };
 };
-/** Each by the first name and, where others have the same, by the next one too. */
-function calledIn(names: readonly string[]): string[] {
-  const all = names.map((name) => name.split(' '));
-  const isShared = (first: string) => all.filter((one) => one[0] === first).length > 1;
-  return all.flatMap(([first, second]) =>
+/** Each student by the first name and, where others of the class have the same, by the next one too. Read once:
+ * the class is the same until a grade changes. */
+const CALLED = new WeakMap<readonly Student[], readonly Thing[]>();
+function calledIn(students: readonly Student[]): readonly Thing[] {
+  const read = CALLED.get(students);
+  if (read) return read;
+  const names = students.map(({ name }) => name.split(' '));
+  const isShared = (first: string) => names.filter((one) => one[0] === first).length > 1;
+  const all = names.flatMap(([first, second]) =>
     second && isShared(first!) ? [first!, `${first} ${second}`] : [first!],
   );
+  const called = [...new Set(all)].map((name) => thingCalled('student', name));
+  CALLED.set(students, called);
+  return called;
 }
 /** The teacher's classes and, of the ones a request may be about, the assessments and the students. */
 export function thingsOf(
@@ -62,13 +69,12 @@ export function thingsOf(
   about: SchoolClass | null,
   { grades }: Known,
 ): Thing[] {
-  const people = about ? students : SCHOOL.classes.flatMap(({ id }) => grades[id]!);
+  const people = about ? [students] : Object.values(grades);
+  const called = new Map(people.flatMap(calledIn).map((one) => [one.name, one]));
   return [
     ...[...new Set(SCHOOL.classes.map(({ label }) => label))].map(classThing),
     ...term.parts.map(({ name }) => thingCalled('part', name)),
-    ...[...new Set(calledIn(people.map(({ name }) => name)))].map((name) =>
-      thingCalled('student', name),
-    ),
+    ...called.values(),
     ...SAYINGS,
   ];
 }
@@ -77,7 +83,14 @@ export function thingsOf(
 export type Lesson = readonly [heard: string, name: string];
 const LESSONS = 60;
 const lessonsName = () => `portal-do-professor-nomes ${SCHOOL.teacher.oid}`;
-const lessons = () => JSON.parse(deviceStore()?.getItem(lessonsName()) ?? '[]') as Lesson[];
+function lessons(): Lesson[] {
+  try {
+    return JSON.parse(deviceStore()?.getItem(lessonsName()) ?? '[]') as Lesson[];
+  } catch {
+    // Something else is written there: it is learned again.
+    return [];
+  }
+}
 export const learn = (lesson: Lesson) =>
   keepIn(
     deviceStore(),
@@ -92,29 +105,44 @@ export const lessonOf = (about: SchoolClass | null, piece: string) =>
 /** No thing takes more words, or sounds, than this. */
 const PIECE = 5;
 const LONGEST = 24;
-type Word = ReturnType<typeof wordsIn>[number] & { isUsual: boolean };
-/** Some words that follow one another, and the ones before them. */
+/** A word that a request is asked with, or one that is said of anything. */
+const isUsual = (word: string) => isAsking(word) || isOnTheWay(word);
+const isPlain = (word: string) => isUsual(word) || isCommonV1(word) || /\d/u.test(word);
+type Word = ReturnType<typeof wordsIn>[number] & { isUsual: boolean; isPlain: boolean };
+/** Some words that follow one another, the ones beside them, and whether something was to open before. */
 type Piece = {
   text: string;
   sounds: string;
   from: number;
   to: number;
   inside: readonly Word[];
-  before: readonly Word[];
-  isLast: boolean;
+  before: string;
+  after: string;
+  isOpened: boolean;
 };
+const OPENS = /^(?:abr|mostr|vai|vamos|ver$|ouvir|volt|ir$)/iu;
 /** Every piece of what was heard. The class it says stays as it is: `rest` has blanks there. */
 function piecesOf(text: string, rest: string): Piece[] {
   const words = wordsIn(text).map((one) => ({
     ...one,
-    isUsual: isAsking(one.word) || isOnTheWay(one.word),
+    isUsual: isUsual(one.word),
+    isPlain: isPlain(one.word),
   }));
+  const opener = words.findIndex(({ word }) => OPENS.test(word));
   const isSaid = ({ index, end }: Word) => !rest.slice(index, end).trim();
   const pieceOf = (from: number, to: number): Piece => {
     const inside = words.slice(from, to + 1);
     const piece = text.slice(inside[0]!.index, inside.at(-1)!.end);
-    const [before, isLast] = [words.slice(0, from), to === words.length - 1];
-    return { text: piece, sounds: soundsOf(piece), from, to, inside, before, isLast };
+    return {
+      text: piece,
+      sounds: soundsOf(piece),
+      from,
+      to,
+      inside,
+      before: words[from - 1]?.word ?? '',
+      after: words[to + 1]?.word ?? '',
+      isOpened: opener >= 0 && opener < from,
+    };
   };
   return words.flatMap((_, from) => {
     const next = words.slice(from, from + PIECE);
@@ -126,6 +154,8 @@ function piecesOf(text: string, rest: string): Piece[] {
   });
 }
 
+/** "Rua antiro" is the Ruan who "tirou". */
+const GOT = /tiro?u?$/u;
 /** Where no class and no name begins. */
 const IS_ASKED = /^(?:quem|qual|quais|que|quant[oa]s?|como|onde|quando)$/iu;
 /** A thing is where something was not understood: "a prova" and "a Ana" are what they are. */
@@ -137,26 +167,36 @@ const isTaken = ({ inside }: Piece) =>
 /** "9", "nove e" and "9 e meio" are no class. */
 const IS_NUMBER = /^(?:\d+|sete?|seis|oito|nove)(?: [ae](?: mei[oa])?)?$/iu;
 /** What comes before a class, or opens one. */
-const BEFORE_CLASS = /^(?:[ao]|[nd][ao]|pr[ao]|ao|turma)$/iu;
-const OPENS = /^(?:abr|mostr|vai|vamos|ver$|ouvir|volt|troc|mud|ir$)/iu;
+const BEFORE_CLASS = /^(?:[nd][ao]|pr[ao]|ao|turma)$/iu;
 const FEW = 3;
 /** "Nono", "6" and what sounds like them. */
 const YEAR_SOUNDS = ['6º', '7º', '8º', '9º', '6', '7', '8', '9'].map(soundsOf);
 const isYear = ({ word, isUsual }: Word) =>
   !isUsual && YEAR_SOUNDS.some((year) => apart(soundsOf(word).slice(0, year.length), year) <= 0.2);
-const isOpening = ({ before }: Piece) => before.some(({ word }) => OPENS.test(word));
-/** "Mostra o 7 a": with nothing after it, it is the class. */
-const isWhole = ({ text, before, isLast }: Piece) =>
-  isLast && / [ae]$/iu.test(text) && BEFORE_CLASS.test(before.at(-1)?.word ?? '');
+/** With nothing after it, it is what opens. */
+const isOpening = ({ isOpened, after }: Piece) => isOpened && !after;
+/** "Mostra o 7 a". */
+const isWhole = (piece: Piece) =>
+  isOpening(piece) && / [ae]$/iu.test(piece.text) && /^[nd]?[ao]$/iu.test(piece.before);
 const isClassHere = (piece: Piece) =>
-  !isGetting(piece.before.at(-1)?.word ?? '') &&
-  (!IS_NUMBER.test(piece.text) || (isWhole(piece) && isOpening(piece)));
-/** Where a class is said, also one far from what was heard. */
-const isPlace = (piece: Piece) =>
-  piece.inside.length <= FEW &&
-  (BEFORE_CLASS.test(piece.before.at(-1)?.word ?? '') ||
-    piece.inside.some(isYear) ||
-    (piece.isLast && isOpening(piece)));
+  !isGetting(piece.before) && (!IS_NUMBER.test(piece.text) || isWhole(piece));
+/** Where a class is said, also one far from what was heard. Of words that are said of anything, as in "abre
+ * pra mim eu não sei", only where there is nothing else it may be. */
+const isPlace = (piece: Piece) => {
+  const { inside, text, before, after } = piece;
+  if (inside.length > FEW) return false;
+  const isAt = BEFORE_CLASS.test(before) || isOpening(piece);
+  if (inside.every(({ isPlain }) => isPlain))
+    return isAt && !after && inside.length > 1 && !/\d/u.test(text);
+  return isAt || inside.some(isYear);
+};
+/** Where somebody is named: before what they got, or after "o" and "como está". */
+const BEFORE_NAME =
+  /^(?:[ao]s?|[nd][ao]|de|e|ao|pr[ao]|para|com|como|est[aá]|t[aá]|foi|anda|cad[eê]|ficha|nota)$/iu;
+const AFTER_NAME = /^(?:\d+|n[aã]o|ficou|faltou|passou|precisa|est[aá]|t[aá]|vai|tem)$/iu;
+const isName = ({ inside, sounds, before, after }: Piece) =>
+  !inside.every(({ isPlain }) => isPlain) &&
+  (GOT.test(sounds) || isGetting(after) || AFTER_NAME.test(after) || BEFORE_NAME.test(before));
 
 /** A piece of what was heard, from one word to another, and what it sounds like: up to 1 it is that for
  * sure, and up to twice it the teacher says. */
@@ -172,10 +212,8 @@ const UNSURE = 2;
 export const HALF_SAID = 1.5;
 /** Of so many the rest is noise. */
 const SWAPS = 16;
-/** "Rua antiro" is the Ruan who "tirou". */
-const GOT = /tiro?u?$/u;
 /** How far a piece is from a thing, and what is there then. */
-function nearness({ sounds, text }: Piece, thing: Thing, most: number, taught: string | undefined) {
+function nearness({ sounds }: Piece, thing: Thing, most: number, taught: string | undefined) {
   const isStudent = thing.kind === 'student';
   const isGot = isStudent && GOT.test(sounds);
   const heard = isGot ? sounds.replace(GOT, '') : sounds;
@@ -183,46 +221,50 @@ function nearness({ sounds, text }: Piece, thing: Thing, most: number, taught: s
   // Longer than what it would be, there is something else in it.
   const isMore = thing.kind === 'saying' && sounds.length > thing.sounds[0]!.length * 1.2;
   return {
-    piece: text,
+    kind: thing.kind,
     name: isGot ? `${thing.name} tirou` : thing.name,
     far: isStudent && taught === thing.name ? 0 : (isMore && Infinity) || far / thing.sure,
   };
 }
+/** Nobody asks for something with more words than this: a phone would take too long over them. */
+const WORDS = 120;
 /** What of the school each piece of what was heard may be, the nearest first. */
 export function swapsIn(
   { clean, rest, about, said }: Heard,
   things: readonly Thing[],
-  /** Whether some words are already something there. */
-  isKnown: (words: string) => boolean,
+  /** What is left of some words without what they already are there. */
+  leftOf: (words: string) => string,
 ): Swap[] {
   const hasClass = said.named !== null;
   const taught = new Map(lessons());
-  const swaps = piecesOf(clean, hasClass ? rest : clean).flatMap((piece): Swap[] => {
+  /** In "Rua antiro" there is the Ruan, and still something else. */
+  const isFree = (piece: Piece) => {
+    if (isTaken(piece)) return false;
+    const left = leftOf(piece.text);
+    return left === piece.text || wordsIn(left).some(({ word }) => !isPlain(word));
+  };
+  const pieces = wordsIn(clean).length > WORDS ? [] : piecesOf(clean, hasClass ? rest : clean);
+  const swaps = pieces.flatMap((piece): Swap[] => {
     const { text, sounds, from, to, inside } = piece;
-    const hasNumber = /\d/u.test(text);
-    const isFree = !isTaken(piece) && !isKnown(text);
-    const isStrange = inside.some(({ isUsual }) => !isUsual);
+    const at = { piece: text, from, to, hasNumber: /\d/u.test(text) };
     const isOne = !hasClass && isClassHere(piece);
-    const ofYear = isFree && isOne ? things.filter(({ year }) => year?.includes(sounds)) : [];
-    if (ofYear.length)
-      return ofYear.map(({ kind, name }) => {
-        const said = { kind, name, piece: text, from, to, hasNumber };
-        return { ...said, far: HALF_SAID };
-      });
-    const mostOf = ({ kind }: Thing) =>
-      isStrange && (kind !== 'class' || isPlace(piece)) ? UNSURE : 1;
-    return (isFree ? things : SAYINGS)
-      .filter(({ kind }) => (kind === 'class' ? isOne : !hasNumber))
-      .filter(({ name }) => plainV1(text) !== plainV1(name))
-      .map((thing) => ({
-        kind: thing.kind,
-        from,
-        to,
-        hasNumber,
-        most: mostOf(thing),
-        ...nearness(piece, thing, mostOf(thing), taught.get(lessonOf(about, text))),
-      }))
-      .filter(({ far, most }) => far <= most);
+    const ofYear = isOne ? things.filter(({ year }) => year?.includes(sounds)) : [];
+    if (ofYear.length && isFree(piece))
+      return ofYear.map(({ kind, name }) => ({ ...at, kind, name, far: HALF_SAID }));
+    const most = inside.some(({ isUsual }) => !isUsual) ? UNSURE : 1;
+    const mostOf = {
+      class: isOne ? (isPlace(piece) && UNSURE) || 1 : 0,
+      student: !at.hasNumber && isName(piece) ? UNSURE : 0,
+      part: at.hasNumber ? 0 : most,
+      saying: at.hasNumber ? 0 : most,
+    };
+    const own = taught.get(lessonOf(about, text));
+    const near = things
+      .filter(({ kind, name }) => mostOf[kind] > 0 && plainV1(text) !== plainV1(name))
+      .map((thing) => ({ ...at, ...nearness(piece, thing, mostOf[thing.kind], own) }))
+      .filter(({ kind, far }) => far <= mostOf[kind]);
+    const isThing = near.some(({ kind }) => kind !== 'saying') && isFree(piece);
+    return isThing ? near : near.filter(({ kind }) => kind === 'saying');
   });
   swaps.sort((one, other) => one.far - other.far);
   return swaps.slice(0, SWAPS);

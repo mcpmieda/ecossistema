@@ -14,10 +14,13 @@ import { ChevronRight, History, IdCard, Plus, RotateCcw } from 'lucide-react';
 import {
   DELETED_ACCOUNT_DAYS_V1,
   hasOnlySmsV1,
+  REDONE_METHODS_V1,
   SMS_ENDS_V1,
   type AccountChangeV1,
+  type AccountGroupV1,
   type AccountJobTitleV1,
   type AccountMethodKindV1,
+  type AccountMethodV1,
   type AccountViewV1,
   type DeletedAccountV1,
 } from '../../shared/platform-accounts-v1';
@@ -26,7 +29,7 @@ import { cargoKeyV1 } from '../../shared/platform-groups-v1';
 import { lockActV1 } from '../../shared/platform-lock-v1';
 import { SCHOOL_TIME_ZONE_V1 } from '../../shared/school-time-zone-v1';
 import { AccessQrV1 } from './access-qr-v1';
-import { AccountFormV1, ProvisionalPasswordV1, type AccountSavedV1 } from './account-form-v1';
+import { AccountFormV1, GivenPasswordV1, type AccountSavedV1 } from './account-form-v1';
 import {
   AccountChipsV1,
   AccountConfirmV1,
@@ -83,7 +86,18 @@ function inSituationV1(account: AccountViewV1, situation: SituationV1, mfa: MfaV
 const ALL_TITLES_V1 = 'todos';
 const NO_TITLE_V1 = 'sem-cargo';
 
-type DataV1 = { connected: boolean; accounts: AccountViewV1[]; jobTitles: AccountJobTitleV1[] };
+type DataV1 = {
+  connected: boolean;
+  accounts: AccountViewV1[];
+  jobTitles: AccountJobTitleV1[];
+  groups: AccountGroupV1[];
+};
+/** Its job title put it in the group whose members administer the Centro. */
+const isOfSecretariaV1 = (account: AccountViewV1, groups: readonly AccountGroupV1[]) =>
+  groups.some(
+    ({ id, role }) =>
+      role === 'ADMINISTRADOR' && account.titleGroups.some((group) => group.id === id),
+  );
 const sortedV1 = (accounts: readonly AccountViewV1[]) =>
   [...accounts].sort((left, right) => PT_BR_COLLATOR_V1.compare(left.name, right.name));
 
@@ -93,7 +107,7 @@ export function AccountsSettingV1() {
   const [failed, setFailed] = useState(false);
   const [notice, setNotice] = useState<Notice>(null);
   const [busy, setBusy] = useState(false);
-  const [methodsVersion, setMethodsVersion] = useState(0);
+  const [methodsLeft, setMethodsLeft] = useState<AccountMethodV1[] | null>(null);
   const [historyVersion, setHistoryVersion] = useState(0);
   const [mfa, setMfa] = useState<MfaV1>({});
   const password = usePasswordV1();
@@ -104,7 +118,7 @@ export function AccountsSettingV1() {
   const qr = useWindowV1<AccountViewV1>();
   // The password just given: forgotten as soon as its window closes.
   const [given, setGiven] = useState<Omit<
-    ComponentProps<typeof ProvisionalPasswordV1>,
+    ComponentProps<typeof GivenPasswordV1>,
     'onClose'
   > | null>(null);
 
@@ -130,7 +144,7 @@ export function AccountsSettingV1() {
       .then((answer) => setMfa(answer.accounts))
       .catch(() => undefined);
     return () => controller.abort();
-  }, [connected, methodsVersion, approvals]);
+  }, [connected, approvals]);
 
   const put = (account: AccountViewV1) =>
     setData(
@@ -167,7 +181,11 @@ export function AccountsSettingV1() {
   }
 
   /** What was confirmed is done here; the answer is why it did not work, or null. */
-  async function run(ask: AccountAskV1, account: AccountViewV1, confirmName: string) {
+  async function run(
+    ask: AccountAskV1,
+    account: AccountViewV1,
+    { confirmName, mustChange }: { confirmName: string; mustChange: boolean },
+  ) {
     const accountId = account.id;
     const notConfirmed = await password.ask(
       ask === 'disable' || ask === 'end-sessions' ? null : lockActV1(ask, accountId),
@@ -176,8 +194,8 @@ export function AccountsSettingV1() {
     try {
       if (ask === 'disable') await setEnabled(account, false);
       if (ask === 'reset-password') {
-        const answer = await requestAccountsV1({ operation: ask, accountId });
-        setGiven({ account, password: answer.password, licenceRefused: false });
+        const answer = await requestAccountsV1({ operation: ask, accountId, mustChange });
+        setGiven({ ...answer, undone: null });
         changed(null);
       }
       if (ask === 'end-sessions') {
@@ -185,8 +203,16 @@ export function AccountsSettingV1() {
         changed({ tone: 'success', text: 'Sessões encerradas.' });
       }
       if (ask === 'reset-mfa') {
-        const undone = undoneV1(await requestAccountsV1({ operation: ask, accountId }));
-        setMethodsVersion((version) => version + 1);
+        const answer = await requestAccountsV1({ operation: ask, accountId });
+        const undone = undoneV1(answer);
+        setMethodsLeft(answer.remaining);
+        setMfa(({ [accountId]: kinds = [], ...others }) => ({
+          ...others,
+          [accountId]: [
+            ...kinds.filter((kind) => !REDONE_METHODS_V1.includes(kind)),
+            ...answer.remaining.map(({ kind }) => kind),
+          ],
+        }));
         changed(
           undone
             ? { tone: 'warning', text: undone }
@@ -219,12 +245,12 @@ export function AccountsSettingV1() {
   function saved(answer: AccountSavedV1) {
     form.close();
     put(answer.account);
+    const undone = undoneV1(answer);
     if (answer.operation === 'create') {
-      setGiven(answer);
+      setGiven({ ...answer, undone });
       changed(null);
       return;
     }
-    const undone = undoneV1(answer);
     changed(undone ? { tone: 'warning', text: undone } : { tone: 'success', text: 'Conta salva.' });
   }
 
@@ -287,6 +313,7 @@ export function AccountsSettingV1() {
               askPassword={password.ask}
               onOpen={(account) => {
                 setNotice(null);
+                setMethodsLeft(null);
                 panel.open(account.id);
               }}
               onRestored={(name, account) => {
@@ -307,7 +334,7 @@ export function AccountsSettingV1() {
           connected={data.connected}
           notice={notice}
           busy={busy}
-          methodsVersion={methodsVersion}
+          methodsLeft={methodsLeft}
           isOpen={panel.isOpen}
           onClose={() => {
             setNotice(null);
@@ -325,6 +352,7 @@ export function AccountsSettingV1() {
           key={confirm.shown.key}
           ask={confirm.shown.ask}
           account={confirm.shown.account}
+          isOfSecretaria={isOfSecretariaV1(confirm.shown.account, data?.groups ?? [])}
           isOpen={confirm.isOpen}
           onClose={confirm.close}
           onConfirm={(typed) => run(confirm.shown!.ask, confirm.shown!.account, typed)}
@@ -336,6 +364,7 @@ export function AccountsSettingV1() {
           account={form.shown.account}
           accounts={data.accounts}
           jobTitles={data.jobTitles}
+          groups={data.groups}
           isOpen={form.isOpen}
           askPassword={password.ask}
           onClose={form.close}
@@ -346,7 +375,7 @@ export function AccountsSettingV1() {
           }}
         />
       ) : null}
-      {given ? <ProvisionalPasswordV1 {...given} onClose={() => setGiven(null)} /> : null}
+      {given ? <GivenPasswordV1 {...given} onClose={() => setGiven(null)} /> : null}
       {password.dialog}
     </Card>
   );
