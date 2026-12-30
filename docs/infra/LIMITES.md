@@ -40,9 +40,19 @@ Passando do incluído, a Cloudflare cobra (US$ 0,30 por milhão de pedidos) e n�
 
 ## Claude, do robô do Portal do Professor (pago por uso)
 
-Só o pedido que o robô não entende sozinho vai ao Claude. O modelo é escolhido em Painel dos Professores › Assistente. Medido em 30/12/2026, no site, no Opus 5.6: **US$ 0,026 por pedido numa turma de verdade** e US$ 0,011 numa inventada de oito alunos, porque a turma inteira vai em cada pedido. Pelo preço de tabela, o Sonnet 5.6 custa a metade e o Haiku 5.5, um quarenta avos.
+Só o pedido que o robô não entende sozinho vai ao Claude: num banco de 130 perguntas de professor, quatro em cada dez são respondidas no próprio portal, e das 60 mais comuns, 47. O modelo é escolhido em Painel dos Professores › Assistente.
 
-Com 17 professores e 5 pedidos por dia de aula, uns US$ 45 por mês no Opus. Os tetos ficam na mesma tela: 30 pedidos por dia para cada um e US$ 100 por mês para a escola. No teto, o robô continua com o que entende sozinho.
+Medido em 30/12/2026, no site, com pedidos de professor numa escola inventada, 35 deles com hesitação, repetição ou conversa do lado:
+
+| Modelo | Pedidos | Entendidos certo | Tempo | Custo por pedido | O primeiro de cada hora |
+|---|---|---|---|---|---|
+| Opus 5.6 | 65 | 64 | 1,7 s | US$ 0,0038 | US$ 0,045 |
+| Sonnet 5.6 | 116 | 115 | 2,1 s | US$ 0,0026 | US$ 0,02  |
+| Haiku 5.5 | 116 | 109 | 2,1 s | US$ 0,0002 | US$ 0,001 |
+
+O primeiro de cada hora custa mais porque guarda as regras para os seguintes. No Sonnet foram 109 certos na primeira rodada; seis dos outros sete foram corrigidos no servidor e nas regras, e passaram na repetição. O erro comum aos três é recusado sem lançar nota ("o segundo", para escolher entre dois alunos de mesmo nome). O Haiku ainda se perde quando o professor muda de ideia no meio da frase. Antes da BN-DEC-161 a média era de US$ 0,012.
+
+Com 17 professores e 5 pedidos à IA por dia de aula, uns US$ 16 por mês no Opus, US$ 10 no Sonnet e menos de US$ 1 no Haiku. Os tetos ficam na mesma tela, por professor no dia e para a escola no mês. No teto, o robô continua com o que entende sozinho.
 
 ## Supabase (plano gratuito)
 

@@ -397,11 +397,13 @@ describe('changing the panel', () => {
       on: true,
       voice: true,
       model: 'haiku',
+      lessons: 'AV1 é a Prova.\nAV2 é o Simulado.',
       perDay: 12,
     });
     expect(assistant).toMatchObject({
       on: true,
       model: 'haiku',
+      lessons: 'AV1 é a Prova.\nAV2 é o Simulado.',
       voice: true,
       grades: true,
       perDay: 12,

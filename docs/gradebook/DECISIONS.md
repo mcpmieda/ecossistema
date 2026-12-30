@@ -3770,3 +3770,28 @@ férias, "poderia ter respondido como complemento que já segunda tinha x aulas"
   caso alguém conversar do lado e pegar um pedaço da fala, pra ele separar só o que é assunto da escola"). O robô ignora hesitação,
   repetição e conversa com outra pessoa; quando o professor se corrige, vale o último; e nota que não ficou clara não é lançada.
 - O que as perguntas comuns pedem é entendido no próprio portal, sem custo.
+
+## BN-DEC-162 - O botão de gravar só fica vermelho quando está ouvindo
+
+**Data:** 30/12/2026. **Origem:** responsável, com um vídeo do WhatsApp: "gravei como é o botão no WhatsApp, de gravação, para você ver";
+"Veja também a questão do atraso na gravação para o professor não começar falar algo e só pegar uma parte".
+
+- O botão cresce no toque, branco, e fica vermelho, com vibração e "Pode falar", quando o microfone está mesmo ouvindo. Depois de uma
+  pausa em que o navegador para sozinho, é igual.
+- Ao soltar, ele ouve mais 0,3 s. Cancelar é na hora.
+- Solto a meio caminho de cancelar, ou com o portal fora da tela, nada é enviado: o que foi dito fica na caixa.
+- A gravação dura até dois minutos: uma turma de 33 alunos leva pouco mais de um.
+- **Gravar no portal e transcrever num servidor da escola** resolveria as pausas e o iPhone, mas muda para onde a voz vai e usa um
+  recurso novo da Cloudflare. Fica para quando o responsável decidir.
+
+## BN-DEC-163 - A escola ensina o robô no Painel, com as próprias palavras
+
+**Data:** 30/12/2026. **Origem:** responsável: "Depois quero que me explique como eu ensino essas coisas que te pedi a ele e onde guardo
+esse ensinamento".
+
+- Em Painel dos Professores › Assistente, o cartão **Ensinar o robô** guarda até 3.000 letras, uma regra por linha: como a escola chama
+  as avaliações, quem procurar em cada assunto, o que uma expressão quer dizer. Vale para todos os professores, na pergunta seguinte.
+- Fica no banco da escola, com os outros ajustes do Painel, e entra na cópia de segurança.
+- Vai junto com as regras do robô, no trecho que a Anthropic guarda por uma hora: quase não muda o preço.
+- Nome completo de aluno escrito ali não sai da escola: é trocado pela turma e pelo número, como nos pedidos.
+- O que o portal já entende sozinho, sem IA, não passa pelo ensinamento.

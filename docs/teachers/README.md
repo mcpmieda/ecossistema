@@ -2,7 +2,7 @@
 
 Antes de alterar algo aqui, leia o [`AGENTS.md`](../../AGENTS.md): regras de código, testes no final e sugestões. Nas telas, também o [`INTERFACES.md`](../INTERFACES.md); no cálculo e nas notas, o [`README` do Banco](../gradebook/README.md).
 
-De 2027 em diante a nota é lançada pelo professor, num site só dele, direto nas tabelas que o Centro e o Portal do Aluno já leem (BN-DEC-150 a 161). 2026 e os anos anteriores continuam com as planilhas, e o professor os vê só para consulta.
+De 2027 em diante a nota é lançada pelo professor, num site só dele, direto nas tabelas que o Centro e o Portal do Aluno já leem (BN-DEC-150 a 163). 2026 e os anos anteriores continuam com as planilhas, e o professor os vê só para consulta.
 
 | O quê | Onde | Quem entra |
 |---|---|---|
@@ -64,9 +64,31 @@ Desenho aprovado pelo responsável em 29/12/2026: parede azul com branco e verme
 - **Nitidez do 3D:** no computador a escola parada tem o dobro dos pontos da tela, sem a suavização da placa, que ali custava metade do tempo. No celular é o contrário: a placa suaviza as bordas quase de graça, e a escola tem os pontos da tela.
 - **A tabela de notas desliza em uma peça só** (`.ts-slides`), com os títulos dentro; quem os mantém no topo da página é o próprio navegador (`view-timeline`). Um script que faça uma parte seguir a outra chega atrasado no celular, e a tabela treme. Navegador sem esse recurso mostra os títulos no começo da tabela.
 - **Imagens das salas e da escola:** sem pessoas, placas de carro, marcas ou trabalho de aluno.
-- **Robô:** entende sozinho os pedidos simples, no próprio navegador, e só propõe; quem grava é o professor. O que não entende vai ao Claude, quando há chave (abaixo). O microfone usa o reconhecimento de voz do navegador; o primeiro toque só pede a permissão, e a gravação começa no seguinte. Segurar grava, soltar envia, arrastar para a esquerda cancela e para cima trava, por até um minuto. O que já foi dito não se perde: se a internet cair ou o portal sair da tela, fica na caixa, para conferir e enviar. Quem clica em "Bloquear" precisa liberar no próprio navegador: nenhum site pode perguntar de novo.
+- **Robô:** entende sozinho os pedidos simples, no próprio navegador, e só propõe; quem grava é o professor. O que não entende vai ao Claude, quando há chave (abaixo). O microfone usa o reconhecimento de voz do navegador (abaixo).
 
-## O robô com o Claude (BN-DEC-159 e 161)
+## O botão de gravar (BN-DEC-162)
+
+Como o do WhatsApp: segurar grava, soltar envia, arrastar para a esquerda cancela e para cima trava, por até dois minutos. Quem ouve é o reconhecimento de voz do navegador, e não a escola (`dictation.ts`); o botão é o `voice.tsx`.
+
+**O botão cresce no toque e só fica vermelho quando o microfone está mesmo ouvindo** (`audiostart`). O aviso anterior do navegador (`start`) sai antes de o microfone abrir, e o que se dizia nesse meio segundo se perdia. O celular vibra, e a tela diz "Pode falar".
+
+| Situação | O que acontece |
+|---|---|
+| Toque rápido | ensina a segurar |
+| Solta no meio da última palavra | ouve mais 0,3 s antes de parar |
+| Pausa longa, no Android | o navegador para sozinho; o botão fica branco até ele voltar a ouvir |
+| Arrasta para a esquerda até o fim | cancela na hora, sem esperar o navegador |
+| Arrasta para a esquerda, até a metade, e solta | não envia: o que foi dito fica na caixa |
+| O celular tira o dedo (aviso, gesto) | trava, em vez de enviar; no caminho de cancelar, fica na caixa |
+| Outro dedo na tela | não faz nada |
+| Portal fora da tela, internet caída, dois minutos | nada se perde; fora da tela e sem internet, fica na caixa para conferir |
+| Quatro segundos sem som | "Não estou ouvindo" |
+| Travada | a tela do celular não apaga |
+| Primeira vez | o toque só pede a permissão, e a gravação começa no seguinte |
+| O navegador demora a começar e não perguntou nada (iPhone) | começa travada, porque não se sabe se o dedo ainda está lá |
+| "Bloquear" no aviso do navegador | só o professor libera, no próprio navegador: nenhum site pode perguntar de novo |
+
+## O robô com o Claude (BN-DEC-159, 161 e 163)
 
 **Quem calcula é a página, e não a IA.** O pedido vira uma ação (`AssistantActionV1`, `shared/teachers/assistant-v1.ts`): "os alunos, por soma, do maior para o menor, no ano". A página, que tem as notas de todas as turmas do professor, faz a conta com o mesmo cálculo da tabela e escreve a resposta. O caminho de um pedido (`readIn`, em `assistant.tsx`):
 
@@ -74,14 +96,15 @@ Desenho aprovado pelo responsável em 29/12/2026: parede azul com branco e verme
 2. **O Claude escolhe a ação** (`askAssistantV1`, `POST /api/gradebook/teachers-portal?pedido=1`). Ele recebe as regras, a escola, os nomes das turmas, o que está na tela, as três últimas trocas e o pedido, e **nenhuma nota**.
 3. **Só quando é preciso pensar sobre as notas** (`study`: conselho, tendência, resumo para reunião), a página manda os números que ele pediu e pergunta de novo. Conta como dois pedidos.
 
-- **O que ele aprende fica em `assistant-rules-v1.ts`:** as ações, como os professores falam, como se responde, como se usa o portal e os exemplos. Para ensinar um jeito novo de pedir, escreva ali a regra e um exemplo; para ele responder algo que hoje não calcula, a conta nova vai em `measures.ts` ou `answers.ts`. O texto é o mesmo para todos: nada de professor, turma, aluno ou dia, porque isso desfaz o cache.
+- **O que ele aprende está em dois lugares.** O que é da escola, o responsável escreve em **Painel dos Professores › Assistente › Ensinar o robô**, uma regra por linha, e vale na pergunta seguinte (`painel_professores.assistente_ensino`). O que é do portal fica em `assistant-rules-v1.ts`: as ações, como os professores falam, o formato e os exemplos. Para ele responder algo que hoje não calcula, a conta nova vai em `measures.ts` ou `answers.ts`. Os dois textos são os mesmos para todos: nada de professor, turma, aluno ou dia, porque isso desfaz o cache. O que o portal entende sozinho não passa por eles.
+- **O formato da resposta está nas regras e é conferido no servidor** (`actionIn`): o que a Anthropic confere por nós recusa tantas ações diferentes no Haiku. Fora do formato, ele pergunta mais uma vez.
 - **De onde é a pergunta:** da turma citada, da que está na tela ou, na página inicial, na semana e no mapa da escola, de todas. Um nome é procurado primeiro nela, depois nas turmas do professor e depois na escola.
 - **Trimestre ou ano:** sem turma na tela e sem dizer qual, o robô pergunta, com dois cartões. Com uma turma, responde pelo trimestre da tela, e o ano fica num toque. Tocar num cartão não gasta IA: ele já leva a ação pronta, com as turmas da pergunta.
 - **A conversa continua:** cada troca guarda o pedido, a ação e a resposta, sem nome de aluno. "Do ano", "e no 8A?", "e a Ana?" repetem a ação de antes com aquilo mudado. Pergunta que diz o que quer medir é outra e não herda nada; só "8A", ou "as notas do 8A", é uma turma para abrir.
 - **Fala com travas e conversa do lado:** o que é som ou repetição sai no próprio portal. O que foi dito a outra pessoa, a correção ("sete, não, oito") e a mudança de ideia são separados pelo Claude, pela seção "A fala na sala de aula" das regras. Numa nota, pedaço que pode ser aluno ou valor vira dúvida, e nada é lançado.
 - **O preço:** o que é igual para todos fica guardado por 1 hora na Anthropic (`cache_control`, `ttl: '1h'`) e é relido por um vigésimo do preço. Gravar custa o dobro, uma vez por hora para a escola inteira.
 - **De quem é o nome:** o servidor troca os de todos os alunos do ano, de qualquer turma, inclusive os de quem saiu (`maskerV1`). O nome completo de um aluno de outra turma vence o primeiro nome de um da turma aberta. No pedido falado, quem escreve o nome é o navegador: "Sofia" e "Sophia" viram os dois, e o robô pergunta qual.
-- **De quem é a nota:** o servidor recusa a resposta que dê nota a quem não foi citado (`isOfWhoWasSaidV1`), e a página confere turma, avaliação, trimestre e valor. A nota vai para a turma de quem foi citado e só no trimestre que está na tela.
+- **De quem é a nota:** o servidor recusa a resposta que dê nota a quem não foi citado no pedido ou nas trocas de antes (`isOfWhoWasSaidV1`), e a página confere turma, avaliação, trimestre e valor. A nota vai para a turma de quem foi citado e só no trimestre que está na tela.
 - **Limites conhecidos:** um nome tão diferente que nem o som acha vai como foi escrito. A soma do ano não inclui a recuperação final, que a página só lê turma por turma. Uma avaliação por pedido.
 - **Falhou, demorou ou recusou:** o robô diz se foi a internet ou a IA, e o pedido fica na caixa para tentar de novo. No log fica só o tipo da falha.
 - **Modelo e custo:** o modelo é escolhido no Painel, entre os de `MODELS`, que guarda o nome e o preço de cada um. Mudou a versão, mude ali e em `ASSISTANT_MODELS_V1`. O gasto fica em `gradebook.assistente_uso`.
@@ -101,6 +124,6 @@ Para desligar: "Assistente ligado", no Painel, na hora; ou apague a chave na Cla
 
 **No celular de verdade,** para provar o teclado e o Voltar antes das aulas, com a escola inventada: `npm run dev:admin-preview -- --host`, e no celular, na mesma rede, o endereço "Network" que aparece, com `/professores-preview.html`. O microfone não funciona assim, porque o navegador só o libera em `https`. Quem estiver na rede também abre: use só durante o teste.
 
-**Gesto de dedo** (segurar, arrastar, deslizar) se confere no aparelho ou com o toque do próprio navegador (`Input.dispatchTouchEvent`, com o Edge sem janela): o evento que um script dispara não passa pela rolagem da página. Em 30/12/2026 ela tomava o dedo do microfone, e a trava, que passava nos testes, nunca ligou no celular. O que se arrasta tem `touch-action: none` na regra dele.
+**Gesto de dedo** (segurar, arrastar, deslizar) se confere no aparelho ou com o toque do próprio navegador (`Input.dispatchTouchEvent`, com o Edge sem janela): o evento que um script dispara não passa pela rolagem da página. Em 30/12/2026 ela tomava o dedo do microfone, e a trava, que passava nos testes, nunca ligou no celular. O que se arrasta tem `touch-action: none` na regra dele. Desenho que passa do próprio botão, como o robô, tem `pointer-events: none`, e só o corpo dele recebe o toque.
 
 **A escola inventada é mais fácil que a de verdade:** 22 alunos por turma e avaliações de nome curto. Em 29/12/2026, com os dados reais de 2026 no site, apareceram em uma hora defeitos que ela escondia. Antes de dar uma tela por pronta, veja também com: avaliação de nome comprido e em maiúsculas, sete por trimestre; turma de 33 alunos numa sala desenhada para 24; três alunos com o mesmo primeiro nome; prova paralela "Não fez" para a turma inteira; semana sem aula; e a barra de rolagem do Windows, que o navegador sem janela não mostra.
