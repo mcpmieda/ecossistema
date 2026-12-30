@@ -3684,3 +3684,13 @@ privacidade mesmo".
 
 **Decisão:** "Meus lembretes" são anotações pessoais. Quem abre o portal no lugar do professor não os vê nem os muda, e o
 servidor não os envia. Notas, turmas, agenda, reservas e histórico continuam à vista da Secretaria.
+
+## BN-DEC-158 - O ano novo nasce com as salas do anterior
+
+**Data:** 30/12/2026. **Origem:** responsável, ao aceitar a sugestão da #1799: "sim, seja autonomo ate concluir o serviço".
+
+**Decisão:** de 2027 em diante, a turma que a lista de alunos cria já vem na sala que a mesma turma tinha no ano anterior,
+se for no mesmo turno. Mudou de turno, ou não existia: vem sem sala, e a Secretaria marca. A sala continua a mudar em
+Painel dos Professores › Turmas e salas, e a lista seguinte não desfaz o que foi marcado.
+
+**Escolha do agente, para o responsável rever:** só no mesmo turno, porque no outro aquela sala pode ser de outra turma.
