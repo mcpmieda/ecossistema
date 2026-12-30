@@ -15,7 +15,7 @@ import { RoomScreen, useStage } from './room';
 import star from './assets/estrela-xerife.webp';
 import { planOf, seatsFor, type Point } from './plans';
 import { seatName, type Desks, type Seating } from './seating';
-import { firstName } from './standing';
+import { nameIn } from './standing';
 
 /** From this many px a press on a student is a drag. */
 const DRAG_FROM = 6;
@@ -87,8 +87,8 @@ export function SeatingMap({
     onMove(from, to);
     setNews(
       other
-        ? `${firstName(student)} e ${firstName(other)} trocaram de lugar.`
-        : `${firstName(student)} foi para a ${seatName(to, desks)}.`,
+        ? `${nameIn(student, students)} e ${nameIn(other, students)} trocaram de lugar.`
+        : `${nameIn(student, students)} foi para a ${seatName(to, desks)}.`,
     );
   };
   const choose = (seat: number) => {
@@ -145,7 +145,7 @@ export function SeatingMap({
     ? 'Arraste um aluno, ou toque nele e depois na carteira.'
     : 'Arraste um aluno, ou clique nele e depois na carteira.';
   const text = heldStudent
-    ? `Agora escolha a carteira de ${firstName(heldStudent)}.`
+    ? `Agora escolha a carteira de ${nameIn(heldStudent, students)}.`
     : news || hint;
   return (
     <section className="tr-hero desk">
@@ -259,7 +259,7 @@ export function SeatingMap({
                   style={{ left: `${x}%`, top: `${y}%`, zIndex: seat === moving ? 50 : seat }}
                 >
                   <Face student={student} size="sm" />
-                  <span>{firstName(student)}</span>
+                  <span>{nameIn(student, students)}</span>
                 </li>
               );
             })}

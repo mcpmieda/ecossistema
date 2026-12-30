@@ -372,7 +372,8 @@ export async function readTeachersPortalV1(
         (SELECT days_json::text FROM student_portal.school_calendar_v1 WHERE academic_year=$1) AS calendar,
         (SELECT lembretes::text FROM gradebook.professor_conta WHERE oid=$2::uuid) AS reminders
       FROM gradebook.painel_professores`,
-      [year, oid],
+      // The teacher's own notes are not for whoever is in their place.
+      [year, oid === person.oid ? oid : null],
     );
     return {
       year,

@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from
 import {
   isMissing,
   pointsText,
-  twoNames,
+  takesGrades,
   type ClassTerm,
   type Part,
   type SchoolClass,
@@ -19,27 +19,20 @@ import { desksOf, planOf, ROOM_VIEW, seatsFor, type Plan } from './plans';
 import { RoomScreen, useStage } from './room';
 import { seated as seatedIn, type Seating } from './seating';
 import { reducedMotion } from './device';
-import { firstName, passingShare, standingOf, type Lens, type Standing } from './standing';
+import { firstName, nameIn, passingShare, standingOf, type Lens, type Standing } from './standing';
 
 type Seated = { student: Student; standing: Standing };
 
-/** The ruler, its width for its height, the px between two students of a pile and how many numbers
- * fit on it. */
+/** The ruler, its width for its height, the px between two students of a pile, how many numbers as wide
+ * as a 30,0 fit on it and how far from its ends one is still whole, in thousandths of its width. */
 const RULERS = {
-  desk: { ratio: 12.05, rise: 31, numbers: 31, ticks: 10 },
-  phone: { ratio: 6.08, rise: 23, numbers: 7, ticks: 5 },
+  desk: { ratio: 12.05, rise: 31, numbers: 16, edge: 31, ticks: 10 },
+  phone: { ratio: 6.08, rise: 23, numbers: 7, edge: 58, ticks: 5 },
 };
 /** How many piles there is room for on it. */
 const PILES = 15;
 /** The spotlight's radius, across and down, in % of the picture. */
 const SPOT = [9.6, 8.4] as const;
-/** The first name, and the second when another in the class has the same. */
-const nameIn = (student: Student, students: readonly Student[]) => {
-  const first = firstName(student);
-  return students.some((other) => other !== student && firstName(other) === first)
-    ? twoNames(student.name)
-    : first;
-};
 
 /** Where a number of points is along the ruler, in %, with a margin at both ends. */
 const rulerX = (points: number, max: number) =>
@@ -50,7 +43,7 @@ function Ruler({
   term: { max, min },
   size,
 }: Readonly<{ term: ClassTerm; size: 'desk' | 'phone' }>) {
-  const { ratio, numbers, ticks } = RULERS[size];
+  const { ratio, numbers, edge, ticks } = RULERS[size];
   const height = 1000 / ratio;
   const step = [1, 2, 5, 10, 20, 50, 100].find((each) => max / each <= numbers)!;
   const at = (points: number) => rulerX(points, max) * 10;
@@ -72,7 +65,12 @@ function Ruler({
       />
       <path data-least="true" d={line(min, 0.42)} />
       {[...labels, min].map((points) => (
-        <text key={points} x={at(points)} y={height * 0.78} data-least={points === min}>
+        <text
+          key={points}
+          x={Math.min(1000 - edge, Math.max(edge, at(points)))}
+          y={height * 0.78}
+          data-least={points === min}
+        >
           {pointsText(points)}
         </text>
       ))}
@@ -172,8 +170,16 @@ function Caption({
   lens,
   part,
   term,
+  locked,
   shown,
-}: Readonly<{ lens: Lens; part: Part | undefined; term: ClassTerm; shown: Shown | null }>) {
+}: Readonly<{
+  lens: Lens;
+  part: Part | undefined;
+  term: ClassTerm;
+  /** The trimester does not take grades now. */
+  locked: boolean;
+  shown: Shown | null;
+}>) {
   const least = `${Math.round(passingShare(term))}%`;
   if (shown?.doubts.length) return <p className="tr-caption">Toque no aluno certo.</p>;
   if (shown && shown.marks.size + shown.wrong.size > 0)
@@ -184,12 +190,14 @@ function Caption({
         O número é quanto falta para {pointsText(term.min)}. Toque no aluno para ver as notas.
       </p>
     );
-  if (lens === 'falta')
+  if (lens === 'falta') {
+    const asked = locked ? 'Quem ficou sem nota' : 'Toque no aluno para lançar';
     return (
       <p className="tr-caption">
-        {part ? `Toque no aluno para lançar: ${part.name}.` : 'Nenhuma avaliação neste trimestre.'}
+        {part ? `${asked}: ${part.name}.` : 'Nenhuma avaliação neste trimestre.'}
       </p>
     );
+  }
   return (
     <p className="tr-caption">
       <span data-level="passing">{least} ou mais</span>
@@ -470,7 +478,13 @@ export function Classroom({
             </Slider.Track>
           </Slider>
         ) : (
-          <Caption lens={lens} part={part} term={term} shown={shown} />
+          <Caption
+            lens={lens}
+            part={part}
+            term={term}
+            locked={!takesGrades(term, group)}
+            shown={shown}
+          />
         )}
         <Button size="sm" variant="secondary" onPress={draw} isDisabled={spotlight !== null}>
           <Shuffle size={15} aria-hidden="true" />

@@ -408,6 +408,11 @@
   text-align: left;
 }
 
+/* And so does the thin bar of one of them. */
+.desk-stats:has(.desk-bar) .desk-stat > :not(:has(.desk-bar)) {
+  padding-bottom: calc(1rem + 3px);
+}
+
 .desk-stat > button {
   cursor: pointer;
   transition:

@@ -15,11 +15,11 @@ export type Desks = ReturnType<typeof desksOf>;
 export function seated(
   arranged: Seating,
   students: readonly Student[],
-  { across, seats: desks, sheriff }: Desks,
+  { seats: desks, sheriff }: Desks,
 ): Seating {
   const enrolled = new Set(students.map(({ id }) => id));
-  // A class larger than its room, with the sheriff's desk, brings more rows.
-  const length = Math.max(desks, Math.ceil((students.length + 1) / across) * across);
+  // A class larger than its room, with the sheriff's desk, takes the floor before the desks too.
+  const length = Math.max(desks, students.length + 1);
   const seats = Array.from({ length }, (_, seat) => {
     const id = arranged[seat] ?? null;
     return id !== null && enrolled.has(id) ? id : null;
@@ -35,7 +35,8 @@ export const moved = (seating: Seating, from: number, to: number): Seating =>
     return seat === to ? seating[from]! : id;
   });
 /** As the school says it: a line goes from the front to the back, and the first is by the door. */
-export const seatName = (seat: number, { across, sheriff }: Desks) => {
+export const seatName = (seat: number, { across, seats, sheriff }: Desks) => {
+  if (seat >= seats) return `${seat - seats + 1}ª vaga à frente das carteiras`;
   const line = Math.abs((seat % across) - sheriff) + 1;
   const place = `${Math.floor(seat / across) + 1}ª carteira da`;
   return line === 1 ? `${place} fila da porta` : `${place} ${line}ª fila`;

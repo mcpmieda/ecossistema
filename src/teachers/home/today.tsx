@@ -27,7 +27,7 @@ import {
   type Student,
 } from '../school';
 import { SchoolPicture } from '../school-picture';
-import { saveChange } from '../server';
+import { inPlaceOf, saveChange } from '../server';
 import { subjectName, subjectObjects } from '../subjects';
 import { Face } from '../ui';
 import mug from './assets/caneca.webp';
@@ -475,7 +475,7 @@ export function Today({
             ))}
           </div>
         </Part>
-        <Reminders />
+        {inPlaceOf() ? null : <Reminders />}
       </div>
     </div>
   );

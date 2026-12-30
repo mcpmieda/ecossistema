@@ -13,7 +13,7 @@ De 2027 em diante a nota é lançada pelo professor, num site só dele, direto n
 
 Os professores entram em **`pro.escolaieda.com`**; `professor.escolaieda.com` leva para o mesmo lugar (responsável, 29/12/2026). É o mesmo site do Centro: nesse endereço só respondem o portal e a entrada dele (`envAtV1`, `server/http/teachers-address-v1.ts`), e nada do Centro, nem para a Secretaria.
 
-O que fica fora do repositório, feito uma vez:
+O que fica fora do repositório, feito em 29/12/2026:
 
 1. **Cloudflare › Workers e Pages › `ecossistema-escola` › Domínios personalizados:** `pro.escolaieda.com`. O registro de DNS nasce junto.
 2. **Cloudflare › DNS:** `professor`, AAAA `100::`, com proxy. Só existe para a regra abaixo.
@@ -23,9 +23,10 @@ O que fica fora do repositório, feito uma vez:
 ## Quem vê e lança o quê
 
 - **Turmas e matérias** vêm da grade do Smecel (BN-DEC-149). `professor_smecel` diz qual conta é cada professor; o nome igual liga sozinho, e o resto a Secretaria escolhe. Toda leitura e gravação do portal parte de `MINE_SQL_V1`: só as matérias de quem está na sessão, que `enterPortalV1` resolve na entrada.
-- **A Secretaria entra no lugar do professor** (`/professores?professor=<conta>`), também com o portal fechado, e o histórico guarda o nome dela.
+- **A Secretaria entra no lugar do professor** (`/professores?professor=<conta>`), também com o portal fechado, e o histórico guarda o nome dela. Só não vê nem muda os lembretes, que são do professor (BN-DEC-157).
 - **Fotos dos alunos:** só dos alunos das próprias turmas, com as regras do Centro (`teachesAllV1` e a mesma guarda de fotos): ficam no navegador de quem entrou, só são pedidas de novo se mudaram, e somem ao sair, ao vencer a sessão ou se outra pessoa entrar. O tom do boneco sai da própria foto, no navegador, e não é guardado.
-- **Faltas do mês:** só na própria matéria, lidas à parte (`?faltas=1`) para não atrasar a abertura.
+- **Faltas do mês:** só na própria matéria, lidas à parte (`?faltas=1`) para não atrasar a abertura, e só o mês, não o ano: é a leitura mais pesada da escola.
+- **Prova paralela** de quem não precisou aparece como "–", com a regra do Banco: nas planilhas ela vem "Não fez" para a turma inteira.
 
 ## Os anos
 

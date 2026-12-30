@@ -32,6 +32,11 @@
   font-size: 13px;
 }
 
+/* In a teacher's place their notes are not seen. */
+.th-work:not(:has(> .th-notes)) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 /* The classes: boxes whose objects step out of the lid. */
 .th-classes > div {
   display: grid;

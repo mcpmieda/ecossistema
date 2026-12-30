@@ -3086,6 +3086,11 @@ describe('frequency V2 private PostgreSQL service', () => {
     ]);
     // The route's own reading brings the same.
     expect((await sheets())[0]?.subjects).toEqual((await years([uid])).get(uid)?.subjects);
+    // From a day on, for whoever needs no more than the month: the same of it, and nothing before.
+    const since = async (day: string) =>
+      (await database.transaction((db) => readStudentYearsV2(db, 2026, 101, [uid], [], day))).years;
+    expect((await since('2026-01-01')).get(uid)).toEqual((await years([uid])).get(uid));
+    expect((await since('2026-01-06')).has(uid)).toBe(false);
     // The absence falls on a lesson the grid does not name: no subject takes it, so the month is
     // not given by subject at all (its subjects would not add up to its absences).
     await pg.exec(

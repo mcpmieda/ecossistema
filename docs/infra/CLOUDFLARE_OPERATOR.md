@@ -62,7 +62,7 @@ Both existing tokens are tested against a fixed allowlist:
 
 The GraphQL call is a query, never a mutation. No raw analytics values are published by the capability probe.
 
-DNS for the school remains authoritative at GoDaddy. Zone visibility is informational only and does not imply changing nameservers or DNS authority.
+Since 12/12/2026 the school's DNS is at Cloudflare (zone `escolaieda.com`, records copied from GoDaddy). Zone visibility is informational only: this operator never changes a record.
 
 ## Portal diagnostic
 

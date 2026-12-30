@@ -146,18 +146,6 @@ export function factsOf({
   const today = comingLessons(now, 1).length;
   const tomorrow = comingLessons(now, 2).length - today;
   const facts: Partial<Record<FactId, Fact>> = {
-    aulas: {
-      big: String(SCHOOL.lessons.length),
-      name: 'aulas',
-      children: (
-        <Words
-          title="aulas na sua semana"
-          detail={`Hoje ainda são ${today} e amanhã, ${tomorrow}.`}
-          action="Ver a semana"
-          onPress={onWeek}
-        />
-      ),
-    },
     alunos: {
       big: String(people.length),
       name: 'alunos',
@@ -170,6 +158,20 @@ export function factsOf({
       ),
     },
   };
+  // Not with the school closed, on holiday or with the year over.
+  if (comingLessons(now, 7).length)
+    facts.aulas = {
+      big: String(SCHOOL.lessons.length),
+      name: 'aulas',
+      children: (
+        <Words
+          title="aulas na sua semana"
+          detail={`Hoje ainda são ${today} e amanhã, ${tomorrow}.`}
+          action="Ver a semana"
+          onPress={onWeek}
+        />
+      ),
+    };
   if (term.days !== null)
     facts.dias = {
       big: String(term.days),

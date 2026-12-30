@@ -307,8 +307,8 @@ const FREQUENCY_STAMP_SQL_V1 = `SELECT COALESCE(sum(n_tup_ins + n_tup_upd + n_tu
     .join(' OR ')}`;
 /** The attendance of each class as last calculated, with what it was calculated from and when, in
  * this server's memory only (never stored): read again when any of its tables changed, the terms
- * are others, the day turned or it is older than FREQUENCY_KEPT_MS_V1. One per class; the least
- * recent goes past the limit. */
+ * are others, the day turned or it is older than FREQUENCY_KEPT_MS_V1. One per class, and one of its
+ * month alone; the least recent goes past the limit. */
 const FREQUENCY_KEPT_V1 = new Map<
   string,
   { readonly from: string; readonly at: number; readonly value: FrequencyV1 }
@@ -333,18 +333,25 @@ export async function readKeptFrequencyV1(
   year: number,
   classId: number,
   dates: TermRangesV2 | Promise<TermRangesV2>,
-  now: () => number = Date.now,
+  {
+    since,
+    now = Date.now,
+  }: {
+    /** The day to begin at, for whoever does not need the whole year. */
+    readonly since?: string;
+    readonly now?: () => number;
+  } = {},
 ): Promise<FrequencyV1> {
   const row = (await db.query<Row>(FREQUENCY_STAMP_SQL_V1, []))[0];
   const terms = await dates;
   const stamp = stampOfV1(row?.stamp);
   const today = typeof row?.today === 'string' ? row.today : '';
-  if (stamp === '0' || !today) return readFrequencyV1(db, year, classId, terms);
-  const at = `${year}:${classId}`;
+  if (stamp === '0' || !today) return readFrequencyV1(db, year, classId, terms, since);
+  const at = [year, classId, since].join(':');
   const from = JSON.stringify([today, stamp, terms]);
   const kept = FREQUENCY_KEPT_V1.get(at);
   if (kept?.from === from && now() - kept.at < FREQUENCY_KEPT_MS_V1) return kept.value;
-  const value = await readFrequencyV1(db, year, classId, terms);
+  const value = await readFrequencyV1(db, year, classId, terms, since);
   FREQUENCY_KEPT_V1.delete(at);
   FREQUENCY_KEPT_V1.set(at, { from, at: now(), value });
   const oldest =
@@ -359,6 +366,7 @@ async function readFrequencyV1(
   year: number,
   classId: number,
   terms: TermRangesV2,
+  since: string | undefined,
 ): Promise<FrequencyV1> {
   const years = new Map<number, StudentYearV2>();
   await takeAttendanceTurnV1(db);
@@ -375,6 +383,7 @@ async function readFrequencyV1(
     classId,
     students.map((row) => String(row.student_uid)),
     terms,
+    since,
   );
   for (const row of students) {
     const found = read.years.get(String(row.student_uid));

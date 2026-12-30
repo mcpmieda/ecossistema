@@ -112,8 +112,9 @@ function Half({
   /** Opens what is the teacher's to change in a column. */
   onPart: (part: Part) => void;
 }>) {
-  /** The attendance does not say anything yet. */
-  const unknown = students.every(({ absences }) => absences === null);
+  /** They come after the page is open: the column is there from the beginning, and nothing moves. Of a
+   * year that is over there are none of this month. */
+  const hasAbsences = SCHOOL.today.date.getFullYear() === SCHOOL.year;
   const toCome = columns.find(({ id, kind }) => kind === 'primeira' && hasStarted(students, id));
   const waiting = [...(shown?.marks.keys() ?? []), ...(shown?.wrong.keys() ?? [])];
   /** The grades that wait for the teacher's yes come in one after the other. */
@@ -188,11 +189,11 @@ function Half({
           >
             Falta<small>para {pointsText(term.min)}</small>
           </th>
-          {unknown ? null : (
+          {hasAbsences ? (
             <th scope="col" data-quiet="true" title="Faltas no mês">
               Faltas<small>no mês</small>
             </th>
-          )}
+          ) : null}
         </tr>
       </thead>
       <tbody>
@@ -219,6 +220,12 @@ function Half({
               </th>
               {columns.map((part, column) => {
                 const mark = markOf(student, part.id);
+                if (shut && standing.spared && part.kind === 'paralela')
+                  return (
+                    <td key={part.id} className="ts-spared" title="Não precisou da prova paralela">
+                      –
+                    </td>
+                  );
                 return (
                   <td key={part.id} onFocus={() => onMark(part.id)}>
                     <label
@@ -232,6 +239,7 @@ function Half({
                         at={{ column, line: from + index }}
                         place={{ group, part: part.id, student: student.id }}
                         mark={(shown?.part === part.id && shown.wrong.get(student.id)) || mark}
+                        absent={phone && columns.length > TIGHT_COLUMNS ? 'N/F' : undefined}
                         max={part.max}
                         locked={shut}
                         onMark={(who: string, value: Mark) => onSetMark(who, part.id, value)}
@@ -248,11 +256,11 @@ function Half({
               <td data-quiet="true" data-far={standing.missing > standing.left}>
                 {standing.missing === 0 ? '✓' : pointsText(standing.missing)}
               </td>
-              {unknown ? null : (
+              {hasAbsences ? (
                 <td data-quiet="true" data-many={(student.absences ?? 0) >= MANY_ABSENCES}>
                   {student.absences || '–'}
                 </td>
-              )}
+              ) : null}
             </tr>
           );
         })}

@@ -60,7 +60,7 @@ Estado preservado do piloto:3contas, nascimento2000 não confirmado e calendári
 
 ## Recursos existentes
 
-Worker student-portal-production, CPU1000ms, plano Workers Paid já existente; nenhum plano novo. Entrada Pages student-portal-edge em aluno.escolaieda.com; GoDaddy CNAME para student-portal-edge.pages.dev, NS preservados. ADM permanece em admin.escolaieda.com. PORTAL_SELF alcança somente PortalSelfEntrypoint; PORTAL_SERVICE do ADM, somente PortalAdminEntrypoint. Sem dados/bindings/secrets em preview. Workers.dev e preview URLs desativados.
+Worker student-portal-production, CPU1000ms, plano Workers Paid já existente; nenhum plano novo. Entrada Pages student-portal-edge em aluno.escolaieda.com; CNAME para student-portal-edge.pages.dev, no DNS da Cloudflare desde 12/12/2026 (antes, GoDaddy). ADM permanece em admin.escolaieda.com. PORTAL_SELF alcança somente PortalSelfEntrypoint; PORTAL_SERVICE do ADM, somente PortalAdminEntrypoint. Sem dados/bindings/secrets em preview. Workers.dev e preview URLs desativados.
 
 Supabase knzzyqgafdkwzjmdrfea, PG17.6 Free; migrations Portal0001–0007 aplicadas, sem reaplicação. PORTAL_DB Hyperdrive46ac2fcb25ad4ad5b5662d536ccd968a sem cache, limite origem5, TLS require, papel student_portal_app. Papel limita10 conexões, statement5s/lock1,5s/idle transaction10s, sem DDL nem escrita acadêmica. PROD_DB ADM476b417597c84b4c994bd36f1a65cb70 preservado.
 

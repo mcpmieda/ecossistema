@@ -14,6 +14,7 @@ import {
   pointsText,
   SCHOOL,
   takesGrades,
+  twoNames,
   type ClassTerm,
   type Mark,
   type Part,
@@ -25,6 +26,13 @@ import {
 export type Lens = 'todos' | 'ajuda' | 'falta' | 'regua';
 
 export const firstName = ({ name }: Pick<Student, 'name'>) => name.split(' ')[0]!;
+/** The first name, and the second when another in the class has the same. */
+export const nameIn = (student: Student, students: readonly Student[]) => {
+  const first = firstName(student);
+  return students.some((other) => other !== student && firstName(other) === first)
+    ? twoNames(student.name)
+    : first;
+};
 
 /** Absences in the month from which a student needs a word, whatever the grades. */
 export const MANY_ABSENCES = 5;
@@ -38,9 +46,12 @@ export function levelIn(mark: Mark, part: Part, term: ClassTerm): Level {
   if (mark === null || part.max === null) return 'none';
   return (pointsOf(mark) / part.max) * 100 < passingShare(term) ? 'below' : 'passing';
 }
-/** The average of an assessment among whoever has a grade in it, to one decimal. */
+/** The average of an assessment among whoever has a grade in it, to one decimal. A "Não fez" counts as
+ * a zero, but not in the parallel test, which is not for everybody. */
 export function meanOf(students: readonly Student[], part: Part): number | null {
-  const typed = students.map((student) => markOf(student, part.id)).filter((mark) => mark !== null);
+  const typed = students
+    .map((student) => markOf(student, part.id))
+    .filter((mark) => mark !== null && (mark !== 'NF' || part.kind !== 'paralela'));
   const sum = typed.reduce<number>((total, mark) => total + pointsOf(mark), 0);
   return typed.length ? Math.round((sum / typed.length) * 10) / 10 : null;
 }
@@ -52,10 +63,12 @@ const SLOTS = { first: 1, second: 2, parallel: 3, activities: BROUGHT_ACTIVITIES
 function pointsIn(student: Student, { id, parts, parallel, activities }: ClassTerm) {
   const fact = (slot: number, part: Part) => {
     const mark = markOf(student, part.id);
+    // "Não fez" the parallel test is no grade in it: a zero would say that the student needed it.
+    const isBlank = mark === null || (mark === 'NF' && part.kind === 'paralela');
     return {
       slot: slot as SimplifiedInstrumentSlotV1,
       maximumMilli: part.max === null ? null : milli(part.max),
-      valueMilli: mark === null ? null : milli(pointsOf(mark)),
+      valueMilli: isBlank ? null : milli(pointsOf(mark)),
     };
   };
   const slots = { primeira: 1, segunda: 2, paralela: 3 };
@@ -69,7 +82,7 @@ function pointsIn(student: Student, { id, parts, parallel, activities }: ClassTe
     valueMilli: milli(pointsOf(points)),
   }));
   const sum = withBroughtMarksV1<SimplifiedInstrumentFactV1>(own, brought, milli(activities));
-  const { roundedMilli } = resolveSimplifiedTermV1({
+  const { roundedMilli, parallelApplicable } = resolveSimplifiedTermV1({
     term: id,
     points: SCHOOL.points,
     instruments: sum.activities ? [...sum.own, sum.activities] : sum.own,
@@ -77,6 +90,7 @@ function pointsIn(student: Student, { id, parts, parallel, activities }: ClassTe
   const isStopped = ({ part }: ElsewhereV1) => sum.stopped.includes(SLOTS[part]);
   return {
     points: roundedMilli / 1000,
+    parallelApplicable,
     stopped: elsewhereOf(student, id)
       .filter(isStopped)
       .map(({ part }) => part),
@@ -93,7 +107,7 @@ export function standingOf(student: Student, term: ClassTerm) {
   );
   const assessments = term.parts.filter((part) => !isActivity(part) && !isMissing(student, part));
   const parallel = term.parallel ? markOf(student, term.parallel.id) : null;
-  const { points, stopped } = pointsIn(student, term);
+  const { points, stopped, parallelApplicable } = pointsIn(student, term);
   const any = activities.length + assessments.length + elsewhere.length > 0 || parallel !== null;
   const sum = any ? points : null;
   /** What was graded already, here or in the other class. */
@@ -125,6 +139,8 @@ export function standingOf(student: Student, term: ClassTerm) {
     reason,
     /** The parts where this class and the other one together went over the most, and stopped. */
     stopped,
+    /** "Não fez" the parallel test because there was no need to. */
+    spared: parallel === 'NF' && !parallelApplicable,
   };
 }
 export type Standing = ReturnType<typeof standingOf>;
@@ -155,7 +171,7 @@ export function partToType(students: readonly Student[], { parts }: ClassTerm): 
   return open.find(({ id }) => hasStarted(students, id)) ?? open[0] ?? parts[0];
 }
 /** The parallel test is of whoever did not get enough in the two assessments. It only comes in sight
- * when somebody needs it or already has a grade in it. */
+ * when somebody needs it or already has a grade in it: the workbooks say "Não fez" of everybody else. */
 export function parallelOf(students: readonly Student[], term: ClassTerm): Part | undefined {
   const { parallel, parts } = term;
   const assessments = parts.filter(({ kind }) => kind !== 'atividade');
@@ -168,7 +184,7 @@ export function parallelOf(students: readonly Student[], term: ClassTerm): Part 
     return share * 100 < passingShare(term);
   };
   return parallel &&
-    students.some((student) => markOf(student, parallel.id) !== null || needs(student))
+    students.some((student) => typeof markOf(student, parallel.id) === 'number' || needs(student))
     ? parallel
     : undefined;
 }

@@ -1854,7 +1854,7 @@ describe('student records (Ficha)', () => {
     expect(state.reads).toBe(4);
     // However quiet the tables, calculated again once it is five minutes old.
     let clock = 0;
-    const timed = () => readKeptFrequencyV1(db, 2026, 9002, [], () => clock);
+    const timed = () => readKeptFrequencyV1(db, 2026, 9002, [], { now: () => clock });
     await timed();
     clock += 4 * 60_000;
     await timed();

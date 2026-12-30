@@ -3676,3 +3676,11 @@ completa de configurar isso no painel admin".
 
 **Escolhas do agente, para o responsável rever:** quem ainda não tem turma no ano novo continua abrindo no anterior; num
 ano que acabou, o trimestre sem dia em "Lançar até" fica fechado.
+
+## BN-DEC-157 - Os lembretes são só do professor
+
+**Data:** 29/12/2026. **Origem:** responsável, ao abrir o portal de uma professora pelo Painel: "melhor manter a
+privacidade mesmo".
+
+**Decisão:** "Meus lembretes" são anotações pessoais. Quem abre o portal no lugar do professor não os vê nem os muda, e o
+servidor não os envia. Notas, turmas, agenda, reservas e histórico continuam à vista da Secretaria.
