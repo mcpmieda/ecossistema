@@ -17,9 +17,9 @@ const setOf = (words: string) => new Set(words.split(/\s+/u));
 /** What may be said around a question without changing it. */
 const AROUND = setOf(
   `quem quais qual que quanto quantos quantas o a os as um uma e eh eu me mim foi foram sao esta estao ta tao
-  tem tenho teve tiveram tirou tiraram ficou ficaram com de do da dos das no na nos nas em pra pro para agora
+  tem tenho teve tiveram tirou tiraram ficou ficaram com de do da dos das no nu na nos nas em pra pro para agora
   ainda aqui daqui cade diga diz fala fale mostra mostre mostrar lista liste listar ver veja quero queria
-  saber aluno alunos alguem turma turmas gente ai la entao robo voce pode poderia dizer falar nome nomes`,
+  saber aluno alunos alguem turma turmas gente ai la entao robo voce pode poderia dizer falar nome nomes mas`,
 );
 /** And around what goes on from the question before: "eu falo da nota do ano". */
 const AGAIN = setOf(
@@ -45,6 +45,8 @@ const TERM =
 const THIS_TERM = /\b(?:n?d?[eo]s[st]e|n?d?o) trimestre(?: atual)?\b/u;
 const THIS_MONTH = /\b(?:n?d?es[st]e|n?d?o) mes\b/u;
 const EVERYWHERE = /\b(?:todas )?(?:as )?minhas turmas(?: todas)?\b|\btodas as turmas\b/u;
+const SCHOOL_YEARS = ['sexto', 'setimo', 'oitavo', 'nono'];
+const SCHOOL_YEAR = /\b(?:([6-9])[ºo°]? anos?|(sexto|setimo|oitavo|nono)(?:s|s? anos?))\b/u;
 const TOP = /\b(?:os|as|top) (\d{1,2}|dois|tres|quatro|cinco|dez)\b/u;
 const ABSENT = /\bmais de (\d{1,2}|dois|tres|quatro|cinco|dez) faltas?\b/u;
 const NUMBERS: Record<string, number> = { dois: 2, tres: 3, quatro: 4, cinco: 5, dez: 10 };
@@ -136,7 +138,8 @@ const OF_CLASSES: readonly (readonly [words: RegExp, asked: OfClasses])[] = [
     { of: 'share', first: 'least', isAll: true },
   ],
   [
-    /\bcomo (?:esta|ta|vai|anda|foi) (?:a |essa |esta )?turma\b|\b(?:media|resumo|aproveitamento) da turma\b/u,
+    // "Como está o 8A", without the class.
+    /\bcomo (?:esta|ta|vai|anda|foi)(?: (?:a |essa |esta )?turma\b|(?: [oa])?[\s.?!]*$)|\b(?:media|resumo|aproveitamento) da turma\b/u,
     { of: 'share', first: 'least', isAll: false },
   ],
 ];
@@ -191,10 +194,16 @@ function dayIn(text: Pieces): number {
   const found = DAYS.findIndex((day) => text.take(new RegExp(String.raw`\b${day}s?\b`, 'u')));
   return found + 1;
 }
-/** With a class that was said, "todas as turmas" stays there, and nobody here knows it. */
+/** With a class that was said, "todas as turmas" stays there, and nobody here knows it. "No nono ano" is
+ * every class of theirs of that year. It is taken before the period: "ano" would be the whole of this one. */
 function placesIn(text: Pieces, named: string): string[] {
   if (named) return [named];
-  return text.take(EVERYWHERE) ? [ALL] : [];
+  if (text.take(EVERYWHERE)) return [ALL];
+  const said = text.take(SCHOOL_YEAR);
+  const year = said && (said[1] ?? String(SCHOOL_YEARS.indexOf(said[2]!) + 6));
+  return [...new Set(SCHOOL.classes.map(({ label }) => label))].filter(
+    (label) => label[0] === year,
+  );
 }
 
 function ofSomebody(said: string, who: string[], { shown, last }: At): AssistantActionV1 | null {
@@ -238,12 +247,12 @@ function classesIn(said: string, { named, shown }: At): AssistantActionV1 | null
   const text = pieces(said);
   const asked = OF_CLASSES.find(([words]) => text.take(words))?.[1];
   if (!asked) return null;
-  const why = text.take(WHY) !== null;
-  const [when, part] = [whenIn(text, shown), text.part(shown)];
   const { of, first, isAll } = asked;
+  const why = text.take(WHY) !== null;
+  const classes = isAll ? [ALL] : placesIn(text, named);
+  const [when, part] = [whenIn(text, shown), text.part(shown)];
   // Of an assessment there is the average.
   if ((part && of !== 'share') || (isAll && named) || !text.knows(AROUND)) return null;
-  const classes = isAll ? [ALL] : placesIn(text, named);
   return { do: 'classes', classes, when, of: part ? 'mark' : of, part, first, why, open: false };
 }
 type Question = ActionV1<'students'> | ActionV1<'classes'>;
@@ -275,10 +284,10 @@ function againIn(said: string, { named, shown, last }: At): AssistantActionV1 | 
   if (last?.do !== 'students' && last?.do !== 'classes' && last?.do !== 'student') return null;
   const text = pieces(said);
   if (isAnother(text, last)) return null;
+  const classes = placesIn(text, named);
   const [when, part] = [whenIn(text, shown) || last.when, text.part(shown)];
   // "8A", alone, is a class to open.
   if (named && !text.has(/[a-z]/u)) return null;
-  const classes = placesIn(text, named);
   const end = ENDS.find(([words]) => text.take(words))?.[1].first;
   const isChanged = when !== last.when || part || classes.length || end;
   if (!isChanged || !text.knows(AGAIN)) return null;
@@ -292,7 +301,7 @@ function studentsIn(said: string, { named, shown }: At): AssistantActionV1 | nul
   // Of the classes, or beside what the class has: Claude reads it.
   if (text.has(/\b(?:qual|quais|que) turmas?\b|\bmedia d[ae] (?:turma|sala|classe)\b/u))
     return null;
-  const [when, classes] = [whenIn(text, shown), placesIn(text, named)];
+  const [classes, when] = [placesIn(text, named), whenIn(text, shown)];
   const isOfMonth = text.take(THIS_MONTH) !== null;
   const top = text.take(TOP)?.[1];
   const absent = text.take(ABSENT)?.[1];
@@ -319,6 +328,16 @@ function studentsIn(said: string, { named, shown }: At): AssistantActionV1 | nul
     open: false,
   };
 }
+
+/** What the questions above look for. */
+const LOOKED_FOR = setOf(
+  `maior maiores melhor melhores menor menores pior piores mais menos alta altas baixa baixas abaixo acima vermelho
+  vermelha azul ajuda faltou faltaram fez fizeram sem passaram lancar trimestre tri unidade mes ano primeiro segundo
+  terceiro ${DAYS.join(' ')} hoje amanha essa esse nessa nesse dessa desse`,
+);
+/** Whether a word is one of those a question is asked with. */
+export const isAsking = (word: string) =>
+  [AROUND, AGAIN, OF_SOMEBODY, OF_LESSONS, LOOKED_FOR].some((words) => words.has(plainV1(word)));
 
 /** The question of a request, with every name as "{6A:4}" and without its class; null when it is none of
  * these. */

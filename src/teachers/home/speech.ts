@@ -31,6 +31,8 @@ export function fluent(text: string): string {
   const words =
     text
       .normalize('NFC')
+      // "O oitavo", written as a fraction.
+      .replace(/\b1\/([6-9])\b/gu, '$1º')
       .replace(THINKING, ' ')
       .match(/\S+\s*/gu) ?? [];
   const plain = words.map((word) => plainV1(word).replace(/[^a-z\d]/gu, ''));

@@ -70,6 +70,7 @@ const said = (action: unknown, more: object = {}) =>
 const REQUEST: AssistantRequestV1 = {
   text: 'quem vai bem?',
   isSpoken: false,
+  maybe: [],
   before: [],
   school: ['Ano de 2027: vale 100,0 pontos, e o mínimo para passar é 60,0.'],
   now: ['Agora: quarta-feira, 10 de março de 2027, 08:52.', 'Na tela: a tabela de notas do 6A.'],
@@ -145,6 +146,16 @@ describe('a request that Claude reads', () => {
     expect(school!.text).toContain('A escola inteira tem 2 alunos em 1 turmas.');
     expect(out[0]).not.toMatch(/thessalya|tessália|breno|lima|moura|prado|reis|helena/iu);
     expect(await used()).toEqual([{ pedidos: 1, cost: 6000 }]);
+  });
+  it('goes with what else may have been said, by the sound, and without the names in it', async () => {
+    await ask('como está o Brasil?', { isSpoken: true, maybe: ['como está o Breno?', '6A'] });
+    const [, request] = sentOf().messages[0]!.content;
+    expect(request!.text).toContain('Pelo som, pode ser: como está o {6A:2}?; 6A.');
+    await ask('como está o Brasil?');
+    expect(sentOf(1).messages[0]!.content[1]!.text).not.toContain('Pelo som');
+    // A page that was open before it goes on asking without it.
+    const { maybe, ...before } = REQUEST;
+    expect(assistantRequestSchemaV1.parse(before).maybe).toEqual(maybe);
   });
   it('is kept for an hour in what is the same for everybody, and pays for it once', async () => {
     back = () =>

@@ -83,6 +83,9 @@ export type AssistantRequestV1 = {
   text: string;
   /** Out loud: how a name is written is the browser's guess. */
   isSpoken: boolean;
+  /** What else may have been said, by the sound: the microphone's other guesses, and what of the school
+   * sounds like a piece of it. */
+  maybe: readonly string[];
   /** What was asked just before, what was done for it and what was answered, the oldest first. */
   before: readonly { asked: string; did: AssistantActionV1 | null; said: string }[];
   /** The same for every teacher in the day, a line each: the year, its trimesters and the days off. */

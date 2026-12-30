@@ -80,6 +80,15 @@ function finderV1<Named extends NamedV1>(students: readonly Named[], heard: bool
   return { isFirst, nameAt };
 }
 
+/** Some people are looked for again and again: their names are read once. */
+const READ = new WeakMap<readonly NamedV1[], Map<boolean, unknown>>();
+function finderOfV1<Named extends NamedV1>(students: readonly Named[], heard: boolean) {
+  const own = READ.get(students) ?? new Map<boolean, unknown>();
+  READ.set(students, own);
+  if (!own.has(heard)) own.set(heard, finderV1(students, heard));
+  return own.get(heard) as ReturnType<typeof finderV1<Named>>;
+}
+
 /** Takes the names out of what is said, one text after the other. Each is of somebody of the first circle
  * or, when it is of nobody there, of the next ones: also when only there somebody has the whole of it, as
  * the Davi Rocha of another class beside a Davi Lima of this one. Of what was `heard` who wrote the name
@@ -97,7 +106,7 @@ export function maskerV1<Named extends NamedV1>(
     isWhole?: boolean;
   },
 ): (said: string) => string {
-  const finders = circles.map((students) => finderV1(students, heard));
+  const finders = circles.map((students) => finderOfV1(students, heard));
   const nameAt = (words: readonly SaidV1[], at: number) => {
     const found = finders
       .map((finder) => ({ ...finder.nameAt(words, at), finder }))

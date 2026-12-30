@@ -3795,3 +3795,17 @@ esse ensinamento".
 - Vai junto com as regras do robô, no trecho que a Anthropic guarda por uma hora: quase não muda o preço.
 - Nome completo de aluno escrito ali não sai da escola: é trocado pela turma e pelo número, como nos pedidos.
 - O que o portal já entende sozinho, sem IA, não passa pelo ensinamento.
+
+## BN-DEC-165 - O robô corrige pelo som o que o microfone escreveu errado
+
+**Data:** 30/12/2026. **Origem:** responsável: 'eu pedi ele "abre pra mim o nono ano C" e transcreveu no final "eu não sei" por conta da
+pronúncia ser parecida. Como podemos resolver? Nem todo mundo tem dicção boa'; e, em seguida, "não só com 'não sei' mas com outros
+termos. Cria algo bem robusto e inteligente e barato".
+
+- Um trecho que não faz sentido vira a turma, a avaliação, o aluno ou a pergunta que soa como ele, desde que o pedido inteiro passe a
+  fazer sentido. É feito na própria página, sem IA e sem custo.
+- Muito parecido, o robô faz. Na dúvida, abrir uma turma segue a mais parecida, com as outras num toque; o resto ele pergunta.
+- Nota nunca é adivinhada: o número é o que foi dito, e nada é gravado sem o professor confirmar.
+- "Outra coisa" manda o pedido para a IA, com os palpites.
+- Medido em 288 gravações: antes, 84 resolvidas sem IA; agora, 230 na hora e 33 com um toque, e nenhuma entendida errado. As regras
+  foram ajustadas nestas mesmas gravações; o número com fala de verdade vem do uso.

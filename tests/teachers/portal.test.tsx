@@ -346,10 +346,11 @@ describe('the robot’s field', () => {
       const microphone = screen.getByLabelText('Solte para enviar');
       fireEvent(microphone, finger('pointermove', clientX, clientY));
     });
-  const say = (transcript: string) =>
-    act(async () =>
-      ears.onresult({ resultIndex: 0, results: [{ isFinal: true, 0: { transcript } }] }),
-    );
+  const say = (...guesses: string[]) =>
+    act(async () => {
+      const result = guesses.map((transcript) => ({ transcript }));
+      ears.onresult({ resultIndex: 0, results: [Object.assign(result, { isFinal: true })] });
+    });
   it('listens while the microphone is held, through a pause, and sends when it is let go', async () => {
     open('notas');
     await hold();
@@ -360,6 +361,40 @@ describe('the robot’s field', () => {
     const microphone = screen.getByLabelText('Solte para enviar');
     await act(async () => void fireEvent(microphone, finger('pointerup')));
     await vi.waitFor(() => expect(location.hash).toBe('#semana'), 3000);
+  });
+  const speak = async (...guesses: string[]) => {
+    await hold();
+    await say(...guesses);
+    const microphone = screen.getByLabelText('Solte para enviar');
+    await act(async () => void fireEvent(microphone, finger('pointerup')));
+  };
+  const touch = async (name: string) => {
+    const card = await screen.findByRole('button', { name }, { timeout: 3000 });
+    await act(async () => void fireEvent.click(card));
+  };
+  it('does what the microphone was not sure of, when only that makes sense', async () => {
+    open('notas');
+    await speak('abrir a cimeira', 'abrir a semana');
+    await vi.waitFor(() => expect(location.hash).toBe('#semana'), 3000);
+    expect(asked).toHaveLength(0);
+  });
+  it('asks what was meant, by the sound, and nobody else has to read what is touched', async () => {
+    open('hoje');
+    await speak('Quem não fez a prova no norma água?');
+    expect(await screen.findByText('Você quis dizer?', {}, { timeout: 3000 })).toBeTruthy();
+    await touch('Quem não fez a prova no 9A?');
+    expect(await screen.findByText(/no 9A/u, {}, { timeout: 3000 })).toBeTruthy();
+    expect(asked).toHaveLength(0);
+  });
+  it('gives what was heard to Claude when it was none of those', async () => {
+    open('hoje');
+    await speak('Quem não fez a prova no norma água?');
+    const left = { many: 40, until: 'day' as const, ending: false };
+    claude = { state: 'read', action: { do: 'say', line: 'Não achei.' }, left };
+    await touch('Outra coisa');
+    await vi.waitFor(() => expect(asked).toHaveLength(1), 3000);
+    expect(asked[0]).toMatchObject({ text: 'Quem não fez a prova no norma água?', isSpoken: true });
+    expect(asked[0]!.maybe).toContain('9A');
   });
   it('sends nothing when the microphone is dragged to the left', async () => {
     open('notas');

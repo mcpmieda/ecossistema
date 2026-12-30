@@ -90,6 +90,11 @@ describe('what a request is about', () => {
   it('is the class it names, or the open one', () => {
     expect(classIn('prova do 9a: 3 tirou 7', first).group).toBe(third);
     expect(classIn('no sexto A o 3 tirou 7', third).group).toBe(first);
+    // As it is typed in a hurry, or as the microphone writes it.
+    for (const said of ['abre o sexto a', 'abre o 6º ano a.', 'sexto ano, a?', '6º a'])
+      expect(classIn(said, third).group).toBe(first);
+    expect(classIn('sétimo ano de?', third).label).toBe('7D');
+    expect(classIn('do 6 a 9 tirou 7', third).isSaid).toBe(false);
     expect(classIn('do 6 a 9 tiraram 5', second).group).toBe(second);
   });
   it('is none when the class is not of this teacher, and never the open one', () => {
@@ -150,6 +155,16 @@ describe('the grades of a request', () => {
   it('are of the rest only for whoever has none in that assessment', () => {
     expect(gradesOf('na prova 3 tirou 4 e o resto 5')).toEqual(['3=4', '2=5']);
     expect(gradesOf('caderno: o resto 5')).toHaveLength(people.length);
+    // All of them but one, who may have another.
+    expect(gradesOf('todo mundo tirou 4, menos o 3')).toEqual(['1=4', '2=4', '4=4', '12=4']);
+    expect(gradesOf('todos tiraram 4 menos o 3 e o 12')).toEqual(['1=4', '2=4', '4=4']);
+    expect(gradesOf('todo mundo tirou 4, menos o 3, que não fez')).toEqual([
+      '3=NF',
+      '1=4',
+      '2=4',
+      '4=4',
+      '12=4',
+    ]);
   });
   it('are of everyone when all are said', () => {
     expect(gradesOf('todos tiraram 5')).toEqual(people.map(({ number }) => `${number}=5`));

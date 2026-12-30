@@ -14,8 +14,9 @@ import { RESOURCES } from './bookings';
 import type { Lens } from './standing';
 
 export type Page = 'hoje' | 'sala' | 'mapa' | 'notas' | 'semana' | 'escola';
-/** Another way to go on, to be touched: something else to do or, without it, a request to make. */
-export type Card = { label: string; action: AssistantActionV1 | null };
+/** Another way to go on, to be touched: something else to do or, without it, a request to make. What was
+ * `heard` goes to who reads better: it was none of the others. */
+export type Card = { label: string; action: AssistantActionV1 | null; heard?: string };
 /** What was understood of a request, before the page checks it against the class. */
 export type Reading = {
   /** The class it is about, when it is not the one the request was made to, and the assessment. */
@@ -69,12 +70,12 @@ function without(text: string, words: string): string | null {
 }
 
 const YEARS: Record<string, string> = { sexto: '6', setimo: '7', oitavo: '8', nono: '9' };
-/** "6a", "turma 6º A", "6º ano A", "sexto A". Apart from the number only a capital letter is a class:
- * "do 6 a 9" is about students. */
+/** "6a", "turma 6º A", "6º ano b", "sexto A". Apart from the number an "a" or an "e" is a class only with
+ * its capital, or at the end after the year in words: "do 6 a 9" is about students. */
 const CLASS_SAID = [
   /\b(?:turma\s)?([6-9])[ºo°]?([a-h])\b/iu,
-  /\b(?:[Tt]urma\s)?([6-9])[ºo°]?\s(?:ano\s)?([A-H])\b/u,
-  /\b(?:[Tt]urma\s)?([Ss]exto|[Ss][ée]timo|[Oo]itavo|[Nn]ono)\s(?:ano\s)?([A-H])\b/u,
+  /\b(?:[Tt]urma\s)?([6-9])[ºo°]?\s(?:ano,?\s)?([A-H]|[bcdfgh])\b/u,
+  /\b(?:[Tt]urma\s)?([Ss]exto|[Ss][ée]timo|[Oo]itavo|[Nn]ono|[6-9](?:º|[o°]? ano)),?\s(?:ano,?\s)?([A-H]|[bcdfgh]|(?:[ae]|d[eê])(?=[\s.,?!]*$))(?![\p{L}\d])/u,
 ];
 /** The class a request is about, and the request without it: the one it names, of the subject it names,
  * or the open one. None when it names one that is not of this teacher. */
@@ -94,7 +95,7 @@ export function classIn(
   let [label, rest] = [open.label, text];
   if (said) {
     const [{ length }, year, letter] = said as unknown as [string, string, string];
-    label = `${YEARS[plainV1(year)] ?? year}${letter.toUpperCase()}`;
+    label = `${YEARS[plainV1(year)] ?? year[0]!}${letter[0]!.toUpperCase()}`;
     rest = text.slice(0, said.index) + ' '.repeat(length) + text.slice(said.index + length);
   }
   const subjects = [...new Set(SCHOOL.classes.map(({ subject }) => subject))];
@@ -191,11 +192,13 @@ const ALSO: Record<string, Page> = {
 const TERM_SAID = /\b(?:([123])\s?[ºo°]?|(primeiro|segundo|terceiro))\s?tri(?:m|mestre)?\b/u;
 const RECOVERY_SAID = /\brecup(?:eracao|eracoes)?(?: final| finais)?\b/u;
 const TERM_WORDS = ['primeiro', 'segundo', 'terceiro'];
-/** What may be said around where to go. */
+/** What may be said around where to go, also as the microphone hears it: "abriu", "abril". */
 const ON_THE_WAY = new Set(
-  `a o as os e em de da do no na para pra pro me quero ver abre abrir abra mostra mostrar mostre vai vamos
-  ir volta voltar troca trocar muda mudar agora minha pagina turma por favor ai la aqui pode poderia voce
-  ${[...PAGES, ...Object.keys(ALSO)].join(' ')}`.split(/\s+/u),
+  `a o as os um e em de da do no na para pra pro me mim eu quero queria ver ouvir abre abrir abra abri abriu
+  abril mostra mostrar mostre mostrou vai vamos ir volta voltar troca trocar muda mudar agora minha pagina turma
+  por favor ai la aqui pode poderia voce ${[...PAGES, ...Object.keys(ALSO)].join(' ')}`.split(
+    /\s+/u,
+  ),
 );
 const wordsIn = (text: string): string[] => plainV1(text).match(/[a-z\d#]+/gu) ?? [];
 /** "Abre o", "vai para a turma": nothing is asked but to go there. */
@@ -239,11 +242,28 @@ const MISSED = new Set(['nf', 'faltou', 'faltaram']);
 /** Whoever was not named. */
 const REST = new Set(['resto', 'outros', 'demais', 'todos']);
 const BEFORE_WHO = new Set(['o', 'a', 'os', 'as', 'aluno', 'aluna', 'numero', 'n', 'º', '°']);
-const GETS = new Set(['tirou', 'fez', 'com', 'foi', 'teve', 'levou', '=', ':']);
+/** "Tiro" and "tira" are how the microphone hears it. */
+const GETS = new Set([
+  'tirou',
+  'tiro',
+  'tira',
+  'atirou',
+  'fez',
+  'com',
+  'foi',
+  'teve',
+  'levou',
+  '=',
+  ':',
+]);
+/** Whether a word comes between who and the grade. */
+export const isGetting = (word: string) => GETS.has(plainV1(word));
 /** Of several: after one number, the others would be who else got the grade. */
 const GET = new Set(['tiraram', 'fizeram']);
 const GIVEN_TO = new Set(['para', 'pra', 'pro', 'pros', 'pras']);
 const BETWEEN = new Set([',', ';']);
+/** Whoever the grade of the rest is not of: "todo mundo tirou 10, menos o 4". */
+const BUT = new Set(['menos', 'exceto', 'fora', 'tirando']);
 /** What may be said around the grades without changing them. Any other word may. */
 const FILLERS = new Set(
   `a as o os e em de da do das dos na no nas nos para pra que nota notas numero n º °
@@ -294,8 +314,15 @@ function wordsOf(text: string) {
   };
   /** Where a grade begins after whom it is of: over the "tirou", when there is one. */
   const afterWho = ({ next, rest }: Who) => {
-    if (GETS.has(at(next)) || (rest && GET.has(at(next)))) return next + 1;
-    return /^(ficou|ficaram)$/u.test(at(next)) && at(next + 1) === 'com' ? next + 2 : next;
+    // "O 5, que tirou 3", and the comma of who only stopped to breathe.
+    const comma = next + Number(at(next) === ',');
+    const from = comma + Number(at(comma) === 'que');
+    if (at(from) === 'nao') return from;
+    let got = next;
+    if (GETS.has(at(from)) || (rest && GET.has(at(from)))) got = from + 1;
+    else if (/^(ficou|ficaram)$/u.test(at(from)) && at(from + 1) === 'com') got = from + 2;
+    // "Tirou o 7", "tirou, 7": it is what the microphone makes of "tirou".
+    return got > from && /^(os?|,)$/u.test(at(got)) ? got + 1 : got;
   };
   const isEnd = (word: string) => word === '' || BETWEEN.has(word);
   /** "O 3 tirou 8", "Davi 8", "8 para o 3" or, alone between commas, "3 8". */
@@ -322,7 +349,7 @@ function wordsOf(text: string) {
     return [words[from]!.index, words[to]!.index + at(to).length];
   };
   const isGrades = /[#\d]/u.test(text) || words.some((_, index) => pairAt(index) !== null);
-  return { at, pairAt, clauseAt, isGrades, count: words.length };
+  return { at, whoAt, pairAt, clauseAt, isGrades, count: words.length };
 }
 
 /** The most of a request that is said back. */
@@ -363,13 +390,24 @@ function gradesIn(
   students: readonly Student[],
   part: Part | undefined,
 ): (Given & Pick<Reading, 'unread'>) | null {
-  const { at, pairAt, clauseAt, isGrades, count } = wordsOf(text);
+  const { at, whoAt, pairAt, clauseAt, isGrades, count } = wordsOf(text);
   if (!isGrades) return null;
   const given: Given = { marks: [], doubts: [] };
   const rests: { rest: string; value: Mark }[] = [];
+  const out: number[] = [];
   let index = 0;
   while (index < count) {
     const pair = pairAt(index);
+    // "Menos o 4", and "menos o 4, que não fez", which is a grade of theirs.
+    if (rests.length && (BUT.has(at(index)) || (out.length && at(index) === 'e'))) {
+      index += 1;
+      const who = pairAt(index) ? null : whoAt(index);
+      if (who?.numbers.length === 1) {
+        out.push(who.numbers[0]!);
+        index = who.next;
+      }
+      continue;
+    }
     if (!pair && !FILLERS.has(at(index)))
       return {
         marks: [],
@@ -388,7 +426,7 @@ function gradesIn(
     return { ...given, unread: request.trim().slice(0, LONGEST) };
   for (const { rest, value } of rests)
     for (const { number } of restOf(given, rest, students, part))
-      given.marks.push({ number, value });
+      if (!out.includes(number)) given.marks.push({ number, value });
   return { ...given, unread: null };
 }
 
