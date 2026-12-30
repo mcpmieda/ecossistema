@@ -128,7 +128,8 @@ type GroupsRequestV1 = z.infer<typeof requestSchemaV1>;
 const reply = (value: GroupsResponseV1 | { contractVersion: 1; state: string }, status = 200) =>
   withSecurityHeaders(Response.json(value, { status }), true);
 
-const sameName = (left: string, right: string) =>
+/** Names that read the same: case, accents and signs that are not seen do not tell them apart. */
+export const sameNameV1 = (left: string, right: string) =>
   left.trim().localeCompare(right.trim(), 'pt-BR', { sensitivity: 'base' }) === 0;
 
 async function viewV1(
@@ -346,7 +347,7 @@ async function createGroupV1(
     roleGroupsV1(env).map(([groupId]) => graph.group(groupId).catch(() => null)),
   );
   const taken = [...managed.map((group) => group.name), ...roleNames.map((g) => g?.name)];
-  if (taken.some((name) => name && sameName(name, input.name)))
+  if (taken.some((name) => name && sameNameV1(name, input.name)))
     throw new GroupsRefusalV1('name-taken', 409);
   const created = await createInEntraV1(context, input, ownerId);
   // The history keeps the new group's id even if the Centro cannot keep the group itself.

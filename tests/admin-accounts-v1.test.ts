@@ -922,6 +922,14 @@ describe('#1744 the lock: a second person of the Secretaria', () => {
     expect((await accounts(edit({ jobTitle: 'diretor' }))).status).toBe(200);
   });
 
+  it('a title written to look different here is still one of the Secretaria', async () => {
+    const rows = memoryLockRequestsV1();
+    const titles = ['SECRETAR\u0130A', 'secretaria\u200B', 'Secret\u00E1ria', 'DIRETOR\u00AD'];
+    for (const jobTitle of titles) expect(await accounts(edit({ jobTitle }))).toMatchObject(asked);
+    expect(rows).toHaveLength(titles.length);
+    expect(graph.changes()).toEqual([]);
+  });
+
   it('the password and the MFA of somebody of the Secretaria are not of one person alone', async () => {
     const rows = memoryLockRequestsV1();
     for (const operation of ['reset-password', 'reset-mfa'])

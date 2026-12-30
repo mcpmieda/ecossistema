@@ -9,7 +9,7 @@ import { cargoKeyV1 } from '../../../shared/platform-groups-v1';
 import { GraphError } from '../../graph/client';
 import { sameIdV1 } from '../groups/group-rules-graph-v1';
 import { findUserByEmailV1, statusOfV1 } from '../groups/groups-graph-v1';
-import { removeMemberV1 } from '../groups/groups-http-v1';
+import { removeMemberV1, sameNameV1 } from '../groups/groups-http-v1';
 import { tellSecretariaV1 } from '../lock/lock-notice-v1';
 import { needSecondPersonV1 } from '../lock/lock-requests-v1';
 import {
@@ -72,6 +72,18 @@ async function keepSecretariaV1(context: AccountsContextV1, accountId: string): 
 
 const leadsToV1 = (rules: readonly TitleRuleV1[], titleKey: string, groupId: string) =>
   rules.some((rule) => rule.cargoKey === titleKey && sameIdV1(rule.groupId, groupId));
+
+/** A title that reads as one of the Secretaria: the flow has its own way to compare them, and one
+ * written to look different here must not go by without the second person. */
+const givesAdminV1 = (
+  { env }: AccountsContextV1,
+  rules: readonly TitleRuleV1[],
+  jobTitle: string | null,
+) =>
+  jobTitle !== null &&
+  rules.some(
+    (rule) => sameIdV1(rule.groupId, env.GROUP_ADMIN_ID) && sameNameV1(rule.cargoKey, jobTitle),
+  );
 
 /** Who an account is, for whoever approves a change of it: two may have the same name. */
 const subjectV1 = ({ name, email }: Pick<EntraAccountV1, 'name' | 'email'>) => `${name} (${email})`;
@@ -167,7 +179,7 @@ export async function createAccountV1(
   const rules = input.jobTitle ? await titleRulesV1(env) : [];
   if (await findUserByEmailV1<{ id: string }>(env, input.email, 'id'))
     throw new AccountsRefusalV1('email-taken', 409);
-  if (leadsToV1(rules, cargoKeyV1(input.jobTitle), env.GROUP_ADMIN_ID))
+  if (givesAdminV1(context, rules, input.jobTitle))
     await needSecondPersonV1(context.groups, {
       change: 'create',
       input,
@@ -302,7 +314,7 @@ export async function editAccountV1(
 
   const fields = changedFieldsV1(account, changed);
   const titles = [account.jobTitle, changed.jobTitle].map((title) => title ?? 'sem cargo');
-  if (titleChanged && leadsToV1(rules, keys[1], env.GROUP_ADMIN_ID))
+  if (titleChanged && givesAdminV1(context, rules, changed.jobTitle))
     await needSecondPersonV1(context.groups, {
       change: 'edit',
       input,
