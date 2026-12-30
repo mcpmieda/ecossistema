@@ -3,6 +3,8 @@
  * the number before anybody else reads the request.
  */
 type NamedV1 = { readonly number: number; readonly name: string };
+/** A student as each request has them, by the class and the number in the call: "8A:4". */
+export const REFS_V1 = /\b(\w+):(\d+)/gu;
 
 /** Letter by letter the same size as the text, so what is found in one is in the same place in the
  * other. */

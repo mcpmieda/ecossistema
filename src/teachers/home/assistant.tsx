@@ -248,7 +248,7 @@ function leftLine(left: AsksLeftV1 | undefined): string | null {
     : `Restam ${left.many} perguntas à IA ${whose}`;
 }
 /** Where the class of the pages is in sight. */
-const OF_CLASS = ['sala', 'mapa', 'notas'];
+const OF_CLASS: ReadonlySet<string> = new Set(['sala', 'mapa', 'notas']);
 /** A request as it was said, and what of it is known before it is read. */
 type Said = {
   text: string;
@@ -503,7 +503,7 @@ export function useAssistant({
     const term = termOf(target.id);
     return { target, term, part: usualPart(target, students, term), students };
   };
-  const inSight = OF_CLASS.includes(page);
+  const inSight = OF_CLASS.has(page);
   const known: Known = {
     grades,
     termOf,
