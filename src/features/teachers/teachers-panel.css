@@ -229,3 +229,61 @@
   align-items: center;
   gap: 0.4rem;
 }
+
+/* Whoever used the robot leads to what they asked of it. */
+.tpanel-who {
+  display: flex;
+  width: 100%;
+  min-height: 2.75rem;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  border: 0;
+  border-radius: var(--radius-xl);
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  text-align: start;
+}
+
+.tpanel-who:hover {
+  background: var(--surface-secondary);
+}
+
+/* A request in its line: what was asked, what was answered and how long each step took. */
+.tpanel-asked .table__cell {
+  vertical-align: top;
+}
+
+.tpanel-asked small,
+.tpanel-asked strong,
+.tpanel-asked .table__cell > span:not(.desk-value) {
+  display: block;
+}
+
+.tpanel-asked small,
+.tpanel-asked dt {
+  color: var(--muted);
+  font-size: 0.72rem;
+}
+
+.tpanel-asked strong {
+  font-weight: 600;
+}
+
+.tpanel-asked .table__cell:nth-child(2) {
+  min-width: 16rem;
+  white-space: normal;
+}
+
+.tpanel-asked dl {
+  display: grid;
+  gap: 0.1rem;
+}
+
+.tpanel-asked dl div {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+}

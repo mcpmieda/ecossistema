@@ -128,7 +128,7 @@ export const invented = (change: Partial<TeachersPortalV1> = {}): TeachersPortal
   ],
   notices: [],
   reminders: [],
-  assistant: { on: true, grades: true, bookings: true, voice: true },
+  assistant: { on: true, grades: true, bookings: true, voice: true, keeps: true },
   ...change,
 });
 

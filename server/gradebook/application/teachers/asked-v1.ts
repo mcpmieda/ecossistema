@@ -1,0 +1,111 @@
+import { z } from 'zod';
+import {
+  ASKED_DAYS_V1,
+  ASKED_PAGE_V1,
+  type AskedLineV1,
+  type AskedV1,
+} from '../../../../shared/teachers/assistant-v1';
+import type {
+  GradebookPostgresTransactionalPortV1,
+  GradebookPostgresTransactionV1,
+} from '../../persistence/postgres/postgres-database-v1';
+import { actionSchemaV1 } from './assistant-v1';
+import { enterPortalV1, type PortalPersonV1 } from './portal-v1';
+
+/*
+ * What was asked of the robot, kept for a while in the school's own database (BN-DEC-166): with it the
+ * school sees what went to Claude, or was not understood, and teaches the page to do it for nothing.
+ */
+const FROM = { voice: 'voz', typed: 'texto', card: 'cartao' } as const;
+const BY = { page: 'portal', claude: 'ia', nobody: 'ninguem' } as const;
+const text = (most: number) => z.string().trim().min(1).max(most);
+/** Nobody waits for longer than this. */
+const ms = z.number().int().min(0).max(600_000);
+export const askedSchemaV1 = z
+  .object({
+    from: z.enum(['voice', 'typed', 'card']),
+    text: text(2000),
+    said: text(2000),
+    by: z.enum(['page', 'claude', 'nobody']),
+    did: actionSchemaV1.nullable(),
+    where: z.string().max(80),
+    cost: z.number().int().min(0).max(10_000_000),
+    opened: ms.nullable(),
+    spoken: ms.nullable(),
+    written: ms.nullable(),
+    answered: ms,
+  })
+  .strict() satisfies z.ZodType<AskedV1>;
+
+/** Keeps a request, unless the school does not, and lets go of the old ones. */
+export const keepAskedV1 = (
+  database: GradebookPostgresTransactionalPortV1,
+  person: PortalPersonV1,
+  { from, text: asked, said, by, did, where, cost, ...times }: AskedV1,
+): Promise<void> =>
+  database.transaction(async (tx) => {
+    await enterPortalV1(tx, person);
+    await tx.executeNative(
+      `INSERT INTO gradebook.assistente_pedido(oid,origem,texto,resposta,entendeu,acao,onde,custo_micros,abriu_ms,falou_ms,escreveu_ms,respondeu_ms)
+      SELECT $1::uuid,$2,$3,$4,$5,$6::text::jsonb,$7,$8::integer,$9::integer,$10::integer,$11::integer,$12::integer
+      FROM gradebook.painel_professores WHERE assistente_registro`,
+      [
+        person.oid,
+        FROM[from],
+        asked,
+        said,
+        BY[by],
+        did && JSON.stringify(did),
+        where,
+        cost,
+        times.opened,
+        times.spoken,
+        times.written,
+        times.answered,
+      ],
+    );
+    await tx.executeNative(
+      `DELETE FROM gradebook.assistente_pedido WHERE em<now()-interval '${ASKED_DAYS_V1} days'`,
+      [],
+    );
+  });
+
+const keyOf = <Key extends string>(names: Record<Key, string>, value: unknown) =>
+  (Object.keys(names) as Key[]).find((key) => names[key] === value)!;
+const msOf = (value: unknown) => (value === null ? null : Number(value));
+/** What of it is asked for (`?pedidos`): whose, before which one and only what was understood by whom. */
+export const askedOfSchemaV1 = z.object({
+  oid: z.guid(),
+  before: z
+    .string()
+    .regex(/^[1-9]\d{0,17}$/u)
+    .nullable(),
+  by: z.enum(['page', 'claude', 'nobody']).nullable(),
+});
+/** What a teacher asked of the robot, from the newest. */
+export async function readAskedV1(
+  tx: GradebookPostgresTransactionV1,
+  { oid, before, by }: z.output<typeof askedOfSchemaV1>,
+): Promise<AskedLineV1[]> {
+  const rows = await tx.query<Record<string, unknown>>(
+    `SELECT id::text AS id,to_char(em AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS"Z"') AS at,origem,texto,resposta,entendeu,onde,
+      custo_micros,abriu_ms,falou_ms,escreveu_ms,respondeu_ms FROM gradebook.assistente_pedido
+    WHERE oid=$1::uuid AND ($2::bigint IS NULL OR id<$2) AND ($3::text IS NULL OR entendeu=$3)
+    ORDER BY id DESC LIMIT ${ASKED_PAGE_V1}`,
+    [oid, before, by && BY[by]],
+  );
+  return rows.map((row) => ({
+    id: String(row.id),
+    at: String(row.at),
+    from: keyOf(FROM, row.origem),
+    text: String(row.texto),
+    said: String(row.resposta),
+    by: keyOf(BY, row.entendeu),
+    where: String(row.onde),
+    cost: Number(row.custo_micros),
+    opened: msOf(row.abriu_ms),
+    spoken: msOf(row.falou_ms),
+    written: msOf(row.escreveu_ms),
+    answered: Number(row.respondeu_ms),
+  }));
+}

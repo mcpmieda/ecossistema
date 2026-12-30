@@ -102,10 +102,11 @@ export async function releasesV1(tx: TxV1, year: number): Promise<ReleaseV1[]> {
 }
 /** What the assistant may do, as the Painel dos Professores says. */
 export const ASSISTANT_COLUMNS_V1 = `assistente::int AS "on",assistente_notas::int AS grades,
-  assistente_reservas::int AS bookings,assistente_voz::int AS voice`;
+  assistente_reservas::int AS bookings,assistente_voz::int AS voice,assistente_registro::int AS keeps`;
 export const assistantOfV1 = (row: Row | undefined) => ({
   on: yesV1(row?.on),
   grades: yesV1(row?.grades),
   bookings: yesV1(row?.bookings),
   voice: yesV1(row?.voice),
+  keeps: yesV1(row?.keeps),
 });

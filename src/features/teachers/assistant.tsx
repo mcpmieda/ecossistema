@@ -1,7 +1,16 @@
 import { useState } from 'react';
 import { Button, Label, TextArea, TextField } from '@heroui/react';
-import { Bot, Gauge, GraduationCap, KeyRound, MessagesSquare, Wallet } from 'lucide-react';
 import {
+  Bot,
+  ChevronRight,
+  Gauge,
+  GraduationCap,
+  KeyRound,
+  MessagesSquare,
+  Wallet,
+} from 'lucide-react';
+import {
+  ASKED_DAYS_V1,
   ASSISTANT_MODELS_V1,
   LESSONS_MOST_V1,
   type AssistantModelV1,
@@ -18,6 +27,7 @@ import {
   DeskTableV1,
   DeskV1,
 } from '../../shared/ui/desk-v1';
+import { AskedOf } from './asked';
 import { nameOf, NumberBox, numberIn, TeacherAvatar, Toggle } from './parts';
 import { usePanel } from './panel-data';
 
@@ -109,8 +119,12 @@ function Lessons() {
 export function AssistantSection() {
   const { panel, busy, change } = usePanel();
   const { assistant } = panel;
-  const requests = assistant.used.reduce((sum, item) => sum + item.requests, 0);
-  const rule = (label: string, key: 'grades' | 'bookings' | 'voice') => (
+  const [whose, setWhose] = useState<string | null>(null);
+  const manyOf = ({ free, claude, nobody }: (typeof assistant.used)[number]) =>
+    free + claude + nobody;
+  const requests = assistant.used.reduce((sum, one) => sum + manyOf(one), 0);
+  const free = assistant.used.reduce((sum, one) => sum + one.free, 0) / Math.max(1, requests);
+  const rule = (label: string, key: 'grades' | 'bookings' | 'voice' | 'keeps') => (
     <Toggle
       label={label}
       value={assistant[key]}
@@ -147,6 +161,9 @@ export function AssistantSection() {
               {rule('Falar no microfone', 'voice')}
             </div>
           </DeskGroupV1>
+          <DeskGroupV1 label="Treino">
+            {rule(`Guardar os pedidos por ${ASKED_DAYS_V1} dias`, 'keeps')}
+          </DeskGroupV1>
         </DeskPanelV1>
       }
     >
@@ -157,7 +174,13 @@ export function AssistantSection() {
           label="Inteligência artificial"
           value={assistant.ready ? 'Pronta' : 'Sem chave'}
         />
-        <DeskStatV1 icon={MessagesSquare} label="Pedidos no mês" value={requests} />
+        <DeskStatV1
+          icon={MessagesSquare}
+          label="Pedidos no mês"
+          value={requests}
+          note={`${Math.round(free * 100)}% grátis`}
+          share={free}
+        />
         <DeskStatV1
           icon={Wallet}
           tone={assistant.spent >= assistant.monthLimit * 0.8 ? 'warning' : 'accent'}
@@ -169,29 +192,48 @@ export function AssistantSection() {
       </DeskStatsV1>
       <Lessons key={assistant.lessons} />
       <Limits key={`${assistant.perDay} ${assistant.monthLimit}`} />
-      <DeskCardV1 icon={MessagesSquare} title="Quem usou" count={assistant.used.length}>
-        {assistant.used.length ? (
-          <DeskTableV1
-            label="Quem usou"
-            region="Pedidos de cada professor no mês"
-            columns={['Professor', 'Pedidos no mês']}
-          >
-            {assistant.used.map(({ oid, requests: many }) => (
-              <tr key={oid} className="table__row desk-line">
-                <td className="table__cell">
-                  <DeskPersonV1
-                    photo={<TeacherAvatar oid={oid} name={nameOf(panel.teachers, oid)} />}
-                    name={nameOf(panel.teachers, oid)}
-                  />
-                </td>
-                <td className="table__cell">{many}</td>
-              </tr>
-            ))}
-          </DeskTableV1>
-        ) : (
-          <DeskEmptyV1 icon={MessagesSquare}>Ninguém usou neste mês.</DeskEmptyV1>
-        )}
-      </DeskCardV1>
+      {whose ? (
+        <AskedOf key={whose} oid={whose} onBack={() => setWhose(null)} />
+      ) : (
+        <DeskCardV1 icon={MessagesSquare} title="Quem usou" count={assistant.used.length}>
+          {assistant.used.length ? (
+            <DeskTableV1
+              label="Quem usou"
+              region="Pedidos de cada professor no mês"
+              columns={['Professor', 'Pedidos no mês', 'Grátis', 'IA', 'Não entendidos', 'Gasto']}
+            >
+              {assistant.used.map((one) => {
+                const name = nameOf(panel.teachers, one.oid);
+                return (
+                  <tr key={one.oid} className="table__row desk-line">
+                    <td className="table__cell">
+                      <button
+                        type="button"
+                        className="tpanel-who"
+                        aria-label={`Ver os pedidos de ${name}`}
+                        onClick={() => setWhose(one.oid)}
+                      >
+                        <DeskPersonV1
+                          photo={<TeacherAvatar oid={one.oid} name={name} />}
+                          name={name}
+                        />
+                        <ChevronRight size={16} aria-hidden="true" />
+                      </button>
+                    </td>
+                    <td className="table__cell">{manyOf(one)}</td>
+                    <td className="table__cell">{one.free}</td>
+                    <td className="table__cell">{one.claude}</td>
+                    <td className="table__cell">{one.nobody}</td>
+                    <td className="table__cell">{money(one.spent)}</td>
+                  </tr>
+                );
+              })}
+            </DeskTableV1>
+          ) : (
+            <DeskEmptyV1 icon={MessagesSquare}>Ninguém usou neste mês.</DeskEmptyV1>
+          )}
+        </DeskCardV1>
+      )}
     </DeskV1>
   );
 }

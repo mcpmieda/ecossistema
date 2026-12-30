@@ -1,4 +1,5 @@
-import { createContext, useContext } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { ASKED_PAGE_V1, type AskedLineV1 } from '../../../shared/teachers/assistant-v1';
 import {
   MARK_HISTORY_PAGE_V1,
   TEACHERS_PANEL_PATH_V1,
@@ -40,20 +41,68 @@ export async function askSecondAssessment(
   return (await response.json()) as SecondAssessmentClassV1[];
 }
 
-/** A page of the history of the grades, and whether there is more before it. */
-export async function askHistory(
-  year: number,
-  asked: { turma: string | null; materia: string | null; antes: string | null },
-): Promise<{ lines: MarkHistoryV1[]; more: boolean }> {
-  const query = new URLSearchParams({ ano: String(year), historico: '1' });
+/** Lines that come a page at a time, from the newest. */
+async function askLines<Line>(year: number, asked: Record<string, string | null>): Promise<Line[]> {
+  const query = new URLSearchParams({ ano: String(year) });
   for (const [name, value] of Object.entries(asked)) if (value !== null) query.set(name, value);
   const response = await fetch(`${TEACHERS_PANEL_PATH_V1}?${query}`, {
     credentials: 'same-origin',
   });
   if (!response.ok) throw new Error(`teachers-panel ${response.status}`);
-  const lines = (await response.json()) as MarkHistoryV1[];
-  return { lines, more: lines.length === MARK_HISTORY_PAGE_V1 };
+  return (await response.json()) as Line[];
 }
+export type Pages<Line> = {
+  /** Null while the first ones are on their way. */
+  lines: readonly Line[] | null;
+  failed: boolean;
+  /** There are others before the last one. */
+  more: boolean;
+  next: () => void;
+};
+/** The pages of a list, begun again when what is asked for changes. */
+function usePages<Line extends { id: string }>(
+  asked: Record<string, string | null>,
+  size: number,
+): Pages<Line> {
+  const { year } = usePanel().panel;
+  const [found, setFound] = useState<{ lines: Line[]; more: boolean } | null>(null);
+  const [failed, setFailed] = useState(false);
+  /** An answer of a choice no longer on screen is left out. */
+  const turn = useRef(0);
+  const what = JSON.stringify(asked);
+  const ask = useCallback(
+    async (before: Line[]) => {
+      turn.current += 1;
+      const mine = turn.current;
+      setFailed(false);
+      try {
+        const of = JSON.parse(what) as typeof asked;
+        const page = await askLines<Line>(year, { ...of, antes: before.at(-1)?.id ?? null });
+        if (mine === turn.current)
+          setFound({ lines: [...before, ...page], more: page.length === size });
+      } catch {
+        if (mine === turn.current) setFailed(true);
+      }
+    },
+    [year, what, size],
+  );
+  useEffect(() => {
+    setFound(null);
+    void ask([]);
+  }, [ask]);
+  return {
+    lines: found?.lines ?? null,
+    failed,
+    more: found?.more ?? false,
+    next: () => void ask(found?.lines ?? []),
+  };
+}
+/** The history of the grades: of a class, of a subject or of all. */
+export const useMarkHistory = (turma: string | null, materia: string | null) =>
+  usePages<MarkHistoryV1>({ historico: '1', turma, materia }, MARK_HISTORY_PAGE_V1);
+/** What a teacher asked of the robot, and only what was understood by whom. */
+export const useAsked = (oid: string, quem: AskedLineV1['by'] | null) =>
+  usePages<AskedLineV1>({ pedidos: oid, quem }, ASKED_PAGE_V1);
 
 export type PanelValue = {
   panel: TeachersPanelV1;
