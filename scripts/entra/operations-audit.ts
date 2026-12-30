@@ -109,8 +109,8 @@ export type EntraApplicationAudit = {
       createdDateTime: string | null;
     }>;
     delegatedGrants: EntraDelegatedGrants;
-    /** How many directory roles it holds, asked only of Contas; null when they could not be read. */
-    directoryRoles?: number | null;
+    /** Ids of the directory roles it holds, asked only of Contas; null when they could not be read. */
+    directoryRoles?: string[] | null;
   } | null;
 };
 
@@ -334,16 +334,22 @@ function applicationDrift(
   }
 }
 
-/** One directory role and no more: User Administrator, which Microsoft asks for to change a password.
- * shortcut: Operations sees that it is a role, not which one; pin its object id once Contas exists. */
+/** User Administrator in this directory, which Microsoft asks for to change a password. Operations sees
+ * only the id of a role, and not its name. */
+const CONTAS_DIRECTORY_ROLE_ID = '8449a52b-be31-4b9d-94eb-fe255d9aa4c9';
+/** That directory role, and no other. */
 function directoryRoleDrift(
   label: EntraTargetV1,
-  roles: number | null,
+  roles: readonly string[] | null,
   add: AddDriftFinding,
 ): void {
-  if (roles === null) add(label, 'warning', 'directory-roles-unreadable');
-  else if (roles === 0) add(label, 'critical', 'directory-role-missing');
-  else if (roles > 1) add(label, 'critical', 'unexpected-directory-role');
+  if (roles === null) {
+    add(label, 'warning', 'directory-roles-unreadable');
+    return;
+  }
+  if (!roles.includes(CONTAS_DIRECTORY_ROLE_ID)) add(label, 'critical', 'directory-role-missing');
+  if (roles.some((id) => id !== CONTAS_DIRECTORY_ROLE_ID))
+    add(label, 'critical', 'unexpected-directory-role');
 }
 
 /** Delegated consents against the app's baseline; unreadable ones are a warning. */
@@ -554,14 +560,14 @@ async function readDelegatedGrants(
   }));
 }
 
-/** How many directory roles the app holds, or null when this identity may not read them (403). */
+/** The directory roles the app holds, or null when this identity may not read them (403). */
 async function readDirectoryRoles(
   fetcher: GraphFetcher,
   token: string,
   servicePrincipalId: string,
   stage: string,
-): Promise<number | null> {
-  let places: Collection<{ '@odata.type'?: string }>;
+): Promise<string[] | null> {
+  let places: Collection<{ '@odata.type'?: string; id?: string }>;
   try {
     places = await graphJson(
       fetcher,
@@ -573,9 +579,9 @@ async function readDirectoryRoles(
     if (error instanceof EntraOperationsAuditError && error.status === 403) return null;
     throw error;
   }
-  return singlePage(places, stage).filter(
-    (place) => place['@odata.type'] === '#microsoft.graph.directoryRole',
-  ).length;
+  return singlePage(places, stage)
+    .filter((place) => place['@odata.type'] === '#microsoft.graph.directoryRole')
+    .map(({ id }) => id?.toLowerCase() ?? '');
 }
 
 /** A Contas app that exists without its object id here would escape its baseline: told by its name. */
@@ -731,7 +737,7 @@ function sanitizeApplication(
   servicePrincipal: ServicePrincipalResponse | null,
   appRoleAssignments: AppRoleAssignmentResponse[],
   delegatedGrants: EntraDelegatedGrants,
-  directoryRoles: number | null | undefined,
+  directoryRoles: string[] | null | undefined,
 ): EntraApplicationAudit {
   if (!app.id || !app.appId || !app.displayName)
     throw new EntraOperationsAuditError('invalid-application-response');

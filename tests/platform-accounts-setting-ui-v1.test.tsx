@@ -119,8 +119,13 @@ it('#1744 Contas: a new account asks for the password at Microsoft, in a small w
   const email = within(dialog).getByRole<HTMLInputElement>('textbox', { name: /E-mail/u });
   expect(email.value).toBe('bruno.costa.ficticio@escola.example');
   const title = within(dialog).getByRole('combobox', { name: /Cargo/u });
+  const group = (name: string) => within(dialog).getByRole<HTMLInputElement>('checkbox', { name });
+  expect(group('PROFESSORES').checked).toBe(false);
   // The list of suggestions closes before the rest of the window can be used.
   await user.type(title, 'professor{Escape}');
+  // The group of the title comes with it; any other is chosen.
+  expect([group('PROFESSORES').checked, group('PROFESSORES').disabled]).toEqual([true, true]);
+  await user.click(group('EQUIPE DE APOIO'));
   expect(password.open).not.toHaveBeenCalled();
   await user.click(within(dialog).getByRole('button', { name: 'Criar conta' }));
 
@@ -133,7 +138,12 @@ it('#1744 Contas: a new account asks for the password at Microsoft, in a small w
   // The page stayed where it was.
   expect(window.location.hash).toBe('#/configuracoes');
   expect(sent('create')).toMatchObject([
-    { name: 'Bruno da Costa Fictício', jobTitle: 'professor', licence: 'faculty' },
+    {
+      name: 'Bruno da Costa Fictício',
+      jobTitle: 'professor',
+      licence: 'faculty',
+      groups: ['10000000-0000-4000-8000-000000000004'],
+    },
   ]);
   await user.click(within(given).getByRole('button', { name: 'Já anotei' }));
   await waitFor(() => expect(screen.queryByText(value)).toBeNull());
@@ -146,8 +156,20 @@ it('#1744 Contas: a title that makes an administrator is asked for, and is not t
   await user.click(await screen.findByRole('button', { name: 'Nova conta' }));
   const dialog = await screen.findByRole('dialog', { name: 'Nova conta' });
   await user.type(within(dialog).getByRole('textbox', { name: /Nome/u }), 'Gilda Nova');
-  await user.type(within(dialog).getByRole('combobox', { name: /Cargo/u }), 'Secretaria{Escape}');
-  expect(within(dialog).getByText('Este cargo dá acesso de administrador ao Centro.')).toBeTruthy();
+  const title = within(dialog).getByRole('combobox', { name: /Cargo/u });
+  const warned = () =>
+    within(dialog).queryByText('A conta terá acesso de administrador ao Centro.') !== null;
+  // By the group, chosen by hand, or by the job title.
+  await user.type(title, 'professor{Escape}');
+  const secretaria = within(dialog).getByRole('checkbox', { name: 'GRUPO DA SECRETARIA' });
+  expect(warned()).toBe(false);
+  await user.click(secretaria);
+  expect(warned()).toBe(true);
+  await user.click(secretaria);
+  expect(warned()).toBe(false);
+  await user.clear(title);
+  await user.type(title, 'Secretaria{Escape}');
+  expect(warned()).toBe(true);
   await user.click(within(dialog).getByRole('button', { name: 'Pedir aprovação' }));
   expect(await screen.findByText(/^Pedido enviado\./u)).toBeTruthy();
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
@@ -317,10 +339,15 @@ it('#1744 Contas: before the Contas app exists the list is only to look at', asy
 
 it('tells what of a change Microsoft did not do, also after it was approved', () => {
   const undone = (answer: object) => undoneV1(answer as Parameters<typeof undoneV1>[0]);
-  const edited = { operation: 'edit', notLeft: [], licenceRefused: false };
+  const edited = { operation: 'edit', notLeft: [], notJoined: [], licenceRefused: false };
   expect(undone(edited)).toBeNull();
-  expect(undone({ ...edited, notLeft: ['PROFESSORES'], licenceRefused: true })).toBe(
-    'Conta salva, mas continua no grupo PROFESSORES e a Microsoft não deu a licença.',
+  expect(undone({ ...edited, notLeft: ['PROFESSORES'], notJoined: ['ALUNOS'] })).toBe(
+    'Conta salva, mas continua no grupo PROFESSORES e não entrou no grupo ALUNOS.',
+  );
+  const made = { ...edited, operation: 'create' };
+  expect(undone(made)).toBeNull();
+  expect(undone({ ...made, notJoined: ['PROFESSORES', 'BIBLIOTECA'], licenceRefused: true })).toBe(
+    'A Microsoft não deu a licença. Confira se há A1 livre e tente em Editar. Não entrou em PROFESSORES, BIBLIOTECA. Confira em Grupos daqui a 5 minutos.',
   );
   expect(undone({ operation: 'reset-mfa', remaining: [] })).toBeNull();
   const kept = { operation: 'reset-mfa', remaining: [{ kind: 'passkey', ending: null }] };

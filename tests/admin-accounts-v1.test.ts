@@ -28,7 +28,10 @@ import {
 import { provisionalPasswordV1 } from '../server/platform/accounts/provisional-password-v1';
 import type { GroupRulesPortV1 } from '../server/platform/groups/group-rules-graph-v1';
 import { setGroupRulesForTestsV1 } from '../server/platform/groups/group-rules-v1';
-import { setGroupsStoreForTestsV1 } from '../server/platform/groups/groups-store-v1';
+import {
+  setGroupsStoreForTestsV1,
+  type GroupsStorePortV1,
+} from '../server/platform/groups/groups-store-v1';
 import { testEnv } from './fixtures';
 import { syntheticGraphEnvV1 } from './gradebook/onedrive-sync/graph-env-fixture-v1';
 import {
@@ -102,7 +105,8 @@ function fakeGraph() {
   ]);
   const calls: { app: 'graph' | 'contas'; method: string; path: string; body: unknown }[] = [];
   const fails = new Map<string, number>();
-  const hooks = { membersRead: () => undefined as void };
+  /** `unknownFor`: how many times the groups still answer that an account just made does not exist. */
+  const hooks = { membersRead: () => undefined as void, unknownFor: 0 };
   const json = (value: unknown, status = 200) => Response.json(value, { status });
   const places = (userId: string) => ({
     value: [
@@ -134,8 +138,14 @@ function fakeGraph() {
         }),
       });
     if (collection === 'groups') {
-      const people = members.get(key)!;
+      const people = members.get(key) ?? members.set(key, new Set()).get(key)!;
       if (method === 'DELETE') return people.delete(rest[1]!) ? json(null) : json({}, 404);
+      if (method === 'POST') {
+        const person = String(body['@odata.id']).split('/').at(-1)!;
+        if (!users.has(person) || hooks.unknownFor-- > 0) return json({}, 404);
+        people.add(person);
+        return json(null);
+      }
       if (action !== 'members') return json({ id: key, displayName: 'Grupo' });
       hooks.membersRead();
       return json({ value: [...people].map((person) => users.get(person)) });
@@ -460,7 +470,12 @@ describe('#1744 Contas: the key of its own', () => {
     await accounts({ operation: 'deleted' });
     await accounts({ operation: 'restore', accountId: TEACHER });
     const of = (app: string) => graph.calls.filter((item) => item.app === app);
-    expect(of('graph').filter((item) => graph.changes().includes(item))).toEqual([]);
+    // The groups were the Graph Backend's already.
+    expect(
+      of('graph').filter(
+        (item) => graph.changes().includes(item) && !item.path.startsWith('/groups/'),
+      ),
+    ).toEqual([]);
     expect(new Set(of('contas').map((item) => item.method))).toEqual(
       new Set(['GET', 'POST', 'PATCH', 'DELETE']),
     );
@@ -653,7 +668,9 @@ describe('#1744 Contas: a new account and its password', () => {
         passwordProfile: { password, forceChangePasswordNextSignIn: true },
       },
     });
-    expect(graph.changes()[1]).toMatchObject({ path: `/users/${NEW}/assignLicense` });
+    expect(graph.changes()).toContainEqual(
+      expect.objectContaining({ app: 'contas', path: `/users/${NEW}/assignLicense` }),
+    );
     expect(history).toEqual([
       {
         action: 'create',
@@ -735,11 +752,17 @@ describe('#1744 Contas: the job title gives and takes access', () => {
     );
     expect(answer).toMatchObject({
       status: 200,
-      body: { notLeft: [], account: { titleGroups: [] } },
+      body: {
+        notLeft: [],
+        notJoined: [],
+        account: { titleGroups: [{ id: TEACHERS, name: 'PROFESSORES' }] },
+      },
     });
-    expect(graph.changes().map(({ method, path }) => `${method} ${path}`)).toEqual([
-      `PATCH /users/${OTHER}`,
+    const [saved, ...moved] = graph.changes().map(({ method, path }) => `${method} ${path}`);
+    expect(saved).toBe(`PATCH /users/${OTHER}`);
+    expect(moved.sort()).toEqual([
       `DELETE /groups/${SECRETARIA}/members/${OTHER}/$ref`,
+      `POST /groups/${TEACHERS}/members/$ref`,
     ]);
     // Only what the old title gave and the new one does not: nothing else is reachable from here.
     for (const body of [
@@ -769,6 +792,114 @@ describe('#1744 Contas: the job title gives and takes access', () => {
       ['Conta Administradora', 'admin'],
       ['Olga Secretaria', null],
     ]);
+  });
+});
+
+describe('#1744 Contas: an account enters its groups as it is made', () => {
+  const LIBRARY = id(20);
+  let lines: object[];
+  beforeEach(() => {
+    lines = [];
+    setGroupsStoreForTestsV1({
+      managedGroups: async () => [{ id: LIBRARY.toUpperCase(), name: 'BIBLIOTECA' }],
+      record: async (line: object) => void lines.push(line),
+      close: async () => undefined,
+    } as unknown as GroupsStorePortV1);
+  });
+  const groupsOf = (person: string) =>
+    [...graph.members].filter(([, people]) => people.has(person)).map(([group]) => group);
+  /** Runs at once what waits, and keeps how long it would have waited. */
+  const withoutWaiting = () => {
+    const waits: number[] = [];
+    vi.spyOn(globalThis, 'setTimeout').mockImplementation(((run: () => void, wait = 0) => {
+      waits.push(wait);
+      queueMicrotask(run);
+      return 0;
+    }) as unknown as typeof setTimeout);
+    return waits;
+  };
+
+  it('the ones of the job title and the ones chosen, each written in its history', async () => {
+    const { body } = await accounts({ operation: 'list' });
+    expect((body.groups as { name: string }[]).map(({ name }) => name)).toEqual([
+      'GRUPO DA SECRETARIA',
+      'PROFESSORES',
+      'ALUNO',
+      'APOIO',
+      'VISITANTE',
+      'BIBLIOTECA',
+    ]);
+    expect((await accounts({ ...NEW_ACCOUNT, groups: [LIBRARY] })).body).toMatchObject({
+      notJoined: [],
+      account: { titleGroups: [{ id: TEACHERS, name: 'PROFESSORES' }] },
+    });
+    expect(groupsOf(NEW)).toEqual([TEACHERS, LIBRARY]);
+    const line = { action: 'add-member', target: NEW_ACCOUNT.email, outcome: 'done' };
+    expect(lines).toMatchObject([
+      { ...line, groupName: 'PROFESSORES' },
+      { ...line, groupName: 'BIBLIOTECA' },
+    ]);
+    // A group that is not of the Centro: nothing is made.
+    graph.users.delete(NEW);
+    expect((await accounts({ ...NEW_ACCOUNT, groups: [id(30)] })).status).toBe(400);
+    expect(graph.users.has(NEW)).toBe(false);
+  });
+
+  it('insists while the groups do not know the account yet, and tells the one it did not enter', async () => {
+    const waits = withoutWaiting();
+    graph.hooks.unknownFor = 2;
+    expect((await accounts(NEW_ACCOUNT)).body.notJoined).toEqual([]);
+    expect(waits.filter((wait) => wait === 1000 || wait === 2000)).toEqual([1000, 2000]);
+    expect(lines).toMatchObject([{ outcome: 'done' }]);
+
+    graph.users.delete(NEW);
+    graph.members.get(TEACHERS)!.delete(NEW);
+    graph.hooks.unknownFor = 99;
+    expect(await accounts(NEW_ACCOUNT)).toMatchObject({
+      status: 200,
+      body: { notJoined: ['PROFESSORES'], account: { id: NEW, titleGroups: [] } },
+    });
+    expect(history.at(-1)).toMatchObject({ action: 'create', outcome: 'partial' });
+    expect(lines.at(-1)).toMatchObject({ outcome: 'failed' });
+  });
+
+  it('a new job title enters its group as it is saved; the same one asks nothing', async () => {
+    const teacher = graph.users.get(TEACHER)!;
+    const away = () => {
+      teacher.jobTitle = 'zelador';
+      graph.members.get(TEACHERS)!.clear();
+    };
+    away();
+    expect((await accounts(edit({ jobTitle: 'Professor' }))).body).toMatchObject({
+      notJoined: [],
+      account: { titleGroups: [{ id: TEACHERS }] },
+    });
+    expect(groupsOf(TEACHER)).toEqual([TEACHERS]);
+    const before = graph.changes().length;
+    await accounts(edit({ jobTitle: 'professor', department: 'Artes' }));
+    expect(graph.changes()).toHaveLength(before + 1);
+
+    away();
+    graph.fails.set('POST /groups/', 403);
+    expect((await accounts(edit({ jobTitle: 'professor' }))).body.notJoined).toEqual([
+      'PROFESSORES',
+    ]);
+    expect(teacher.jobTitle).toBe('professor');
+    expect(history.at(-1)).toMatchObject({ action: 'edit', outcome: 'partial' });
+  });
+
+  it('the Secretaria chosen by hand waits for the second person, and then the account is there', async () => {
+    const rows = memoryLockRequestsV1();
+    expect((await accounts({ ...NEW_ACCOUNT, groups: [SECRETARIA] })).status).toBe(202);
+    expect(notices[0]).toContain('com o cargo professor e no grupo da Secretaria.');
+    expect(graph.users.has(NEW)).toBe(false);
+    signInAs(OTHER, 'Olga Secretaria');
+    const requestId = rows[0]!.id;
+    const act = lockActV1('approve', requestId);
+    expect(
+      (await call(LOCK_PATH_V1, { operation: 'approve', requestId }, { act })).body.answer,
+    ).toMatchObject({ notJoined: [] });
+    expect(groupsOf(NEW)).toEqual([SECRETARIA, TEACHERS]);
   });
 });
 
@@ -934,6 +1065,9 @@ describe('#1744 the lock: a second person of the Secretaria', () => {
     expect(password).toMatch(/^\w{4}-\w{4}-\w{4}$/u);
     expect((await lock('approve', waiting[1]!.id)).status).toBe(200);
     expect(graph.users.get(TEACHER)!.jobTitle).toBe('Diretor');
+    // Both are in the Secretaria at once, without waiting for the flow.
+    for (const person of [NEW, TEACHER])
+      expect(graph.members.get(SECRETARIA)!.has(person)).toBe(true);
     expect(history).toMatchObject([
       {
         action: 'create',

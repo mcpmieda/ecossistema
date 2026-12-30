@@ -79,7 +79,7 @@ const CONTAS_OBJECT = '33333333-3333-4333-8333-333333333333';
 const CONTAS_APP_ID = '44444444-4444-4444-8444-444444444444';
 const CONTAS_PRINCIPAL = '77777777-7777-4777-8777-777777777777';
 /** `roles`: how many directory roles it holds, or the status that refuses to tell. */
-type ContasV1 = { permissions: readonly string[]; roles: number };
+type ContasV1 = { permissions: readonly string[]; roles: readonly string[] | 403 };
 /** The ones of docs/infra/CONTAS.md. */
 const CONTAS_PERMISSIONS = [
   '741f803b-c850-494e-b5df-cde7c675a1ca',
@@ -158,9 +158,9 @@ const audit = (graphRoles: readonly string[], contas?: ContasV1) =>
           : json({
               value: [
                 { '@odata.type': '#microsoft.graph.group', id: crypto.randomUUID() },
-                ...Array.from({ length: contas!.roles }, () => ({
+                ...contas!.roles.map((id) => ({
                   '@odata.type': '#microsoft.graph.directoryRole',
-                  id: crypto.randomUUID(),
+                  id,
                 })),
               ],
             });
@@ -712,17 +712,28 @@ describe('Entra operations read-only audit', () => {
       contasByName = [];
     }
     const permissions = CONTAS_PERMISSIONS;
-    expect(await drift({ permissions, roles: 1 })).toEqual({ status: 'ok', findings: [] });
+    const [userAdministrator, another] = [
+      '8449a52b-be31-4b9d-94eb-fe255d9aa4c9',
+      crypto.randomUUID(),
+    ];
+    const roles = [userAdministrator];
+    expect(await drift({ permissions, roles })).toEqual({ status: 'ok', findings: [] });
     // UserAuthenticationMethod.ReadWrite.All, which could create a Temporary Access Pass.
     const pass = '50483e42-d915-4231-9639-7fdb7fd190e5';
-    expect(await drift({ permissions: [...permissions, pass], roles: 1 })).toEqual(
+    expect(await drift({ permissions: [...permissions, pass], roles })).toEqual(
       finding('unexpected-application-permission'),
     );
-    expect(await drift({ permissions: permissions.slice(1), roles: 1 })).toEqual(
+    expect(await drift({ permissions: permissions.slice(1), roles })).toEqual(
       finding('expected-application-permission-missing'),
     );
-    expect(await drift({ permissions, roles: 0 })).toEqual(finding('directory-role-missing'));
-    expect(await drift({ permissions, roles: 2 })).toEqual(finding('unexpected-directory-role'));
+    expect(await drift({ permissions, roles: [] })).toEqual(finding('directory-role-missing'));
+    expect(await drift({ permissions, roles: [...roles, another] })).toEqual(
+      finding('unexpected-directory-role'),
+    );
+    // One role, and not the one it needs: how many it holds would not tell.
+    expect(
+      (await drift({ permissions, roles: [another] })).findings.map(({ code }) => code),
+    ).toEqual(['directory-role-missing', 'unexpected-directory-role']);
     expect(await drift({ permissions, roles: 403 })).toEqual(
       finding('directory-roles-unreadable', 'warning'),
     );

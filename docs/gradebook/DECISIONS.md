@@ -3817,3 +3817,15 @@ acessar a conta mais rápido"; "Opção de copiar qr na área de transferência"
 - **Continua de fora** ligar e desligar o MFA por pessoa: a trava protege a tela, e não a chave roubada, e a proteção padrão da escola
   exige MFA de todos.
 - **Substitui**, da #1744, a caixa "Dar acesso de administrador" e a edição sem senha. O guia é `docs/infra/CONTAS.md`.
+
+## BN-DEC-166 - A conta entra no grupo na hora do cadastro
+
+**Data:** 30/12/2026. **Origem:** responsável (#1744): "Não sei se estão brigando ou se o Power Automate ainda está fazendo isso. Vê
+talvez se o centro de administração consegue já colocar a pessoa dentro do grupo que a gente especificar na hora que cadastrar".
+
+- **Nova conta** tem a lista dos grupos do Centro. O do cargo já vem marcado e não sai, porque a automação o devolveria; os outros são de
+  livre escolha. A conta entra neles na hora, com registro no histórico de cada grupo.
+- **Mudou o cargo** pelo Centro: entra na hora no grupo do cargo novo.
+- **O grupo da Secretaria**, pelo cargo ou marcado à mão, espera a segunda pessoa, como na BN-DEC-164.
+- **O Power Automate continua ligado.** Só ele vê um cargo mudado fora do Centro, e ele cobre uma falha da Microsoft. Os dois não disputam:
+  quem já está no grupo não é mexido.

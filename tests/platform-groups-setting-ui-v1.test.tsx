@@ -78,6 +78,24 @@ it('#1513 Grupos: opens a group, adds by search, removes after confirming, and k
   ]);
 });
 
+it('#1744 Grupos: members that could not be read are asked for again', async () => {
+  const answered = vi.mocked(fetch).getMockImplementation()!;
+  let isDown = true;
+  vi.mocked(fetch).mockImplementation(async (input, init) =>
+    isDown && String(init?.body).includes('"members"')
+      ? Response.json({ contractVersion: 1, state: 'unavailable' }, { status: 503 })
+      : answered(input, init),
+  );
+  const user = userEvent.setup();
+  render(<GroupsSettingV1 />);
+  await user.click(await screen.findByRole('button', { name: /PROFESSORES.*3 membros/u }));
+  expect(await screen.findByText('Membros indisponíveis')).toBeTruthy();
+  isDown = false;
+  await user.click(screen.getByRole('button', { name: 'Tentar novamente' }));
+  expect(await screen.findByRole('grid', { name: 'Membros de PROFESSORES' })).toBeTruthy();
+  expect(screen.queryByText('Membros indisponíveis')).toBeNull();
+});
+
 it('#1530 P1: removing someone kept by a job-title rule warns that the flow adds them back', async () => {
   const user = userEvent.setup();
   render(<GroupsSettingV1 />);

@@ -347,16 +347,20 @@ function GroupDetailV1({
   const [historyOpen, setHistoryOpen] = useState(false);
   const [historyVersion, setHistoryVersion] = useState(0);
   const [deleting, setDeleting] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
     requestGroupsV1({ operation: 'members', groupId: group.id }, controller.signal)
-      .then((answer) => setMembers(answer.members))
+      .then((answer) => {
+        setMembers(answer.members);
+        setFailed(false);
+      })
       .catch((error: unknown) => {
         if (!(error instanceof DOMException && error.name === 'AbortError')) setFailed(true);
       });
     return () => controller.abort();
-  }, [group.id, approvals]);
+  }, [group.id, approvals, attempt]);
 
   const memberIds = useMemo(() => new Set(members?.map((member) => member.id)), [members]);
   const shown = useMemo(() => {
@@ -453,6 +457,16 @@ function GroupDetailV1({
           <Alert.Content>
             <Alert.Title>Membros indisponíveis</Alert.Title>
           </Alert.Content>
+          <Button
+            size="sm"
+            variant="secondary"
+            onPress={() => {
+              setFailed(false);
+              setAttempt((value) => value + 1);
+            }}
+          >
+            Tentar novamente
+          </Button>
         </Alert>
       ) : null}
       {members ? (
