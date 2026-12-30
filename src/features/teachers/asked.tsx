@@ -1,7 +1,11 @@
 import { useState } from 'react';
 import { Button } from '@heroui/react';
-import { ArrowLeft, MessagesSquare } from 'lucide-react';
-import type { AskedLineV1 } from '../../../shared/teachers/assistant-v1';
+import { ArrowLeft, MessagesSquare, Mic } from 'lucide-react';
+import {
+  ASSISTANT_EARS_V1,
+  type AskedLineV1,
+  type EarsTriedV1,
+} from '../../../shared/teachers/assistant-v1';
 import {
   DeskCardV1,
   DeskChoiceV1,
@@ -84,7 +88,11 @@ export function AskedOf({ oid, onBack }: Readonly<{ oid: string; onBack: () => v
                   <small>{line.where}</small>
                 </td>
                 <td className="table__cell">
-                  <small>{FROM[line.from]}</small>
+                  <small>
+                    {[FROM[line.from], line.ears && ASSISTANT_EARS_V1[line.ears]]
+                      .filter(Boolean)
+                      .join(', ')}
+                  </small>
                   <strong>{line.text}</strong>
                   <span>{line.said}</span>
                 </td>
@@ -107,6 +115,29 @@ export function AskedOf({ oid, onBack }: Readonly<{ oid: string; onBack: () => v
           </DeskTableV1>
         )}
       </PagedLines>
+    </DeskCardV1>
+  );
+}
+
+/** Those who write down what is said to the robot, side by side: the middle one of all the times. */
+export function EarsTried({ tried }: Readonly<{ tried: readonly EarsTriedV1[] }>) {
+  return (
+    <DeskCardV1 icon={Mic} title="Quem ouve melhor">
+      <DeskTableV1
+        label="Quem ouve melhor"
+        region="Navegador e Cloudflare, lado a lado"
+        columns={['Quem escreve', 'Falas', 'Saíram grátis', 'Abre o microfone', 'Escreve em']}
+      >
+        {tried.map(({ ears, many, free, opened, written }) => (
+          <tr key={ears} className="table__row desk-line">
+            <td className="table__cell">{ASSISTANT_EARS_V1[ears]}</td>
+            <td className="table__cell">{many}</td>
+            <td className="table__cell">{Math.round((free / many) * 100)}%</td>
+            <td className="table__cell">{seconds(opened)}</td>
+            <td className="table__cell">{seconds(written)}</td>
+          </tr>
+        ))}
+      </DeskTableV1>
     </DeskCardV1>
   );
 }

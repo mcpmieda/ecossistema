@@ -11,8 +11,10 @@ import {
 } from 'lucide-react';
 import {
   ASKED_DAYS_V1,
+  ASSISTANT_EARS_V1,
   ASSISTANT_MODELS_V1,
   LESSONS_MOST_V1,
+  type AssistantEarsV1,
   type AssistantModelV1,
 } from '../../../shared/teachers/assistant-v1';
 import {
@@ -27,13 +29,17 @@ import {
   DeskTableV1,
   DeskV1,
 } from '../../shared/ui/desk-v1';
-import { AskedOf } from './asked';
+import { AskedOf, EarsTried } from './asked';
 import { nameOf, NumberBox, numberIn, TeacherAvatar, Toggle } from './parts';
 import { usePanel } from './panel-data';
 
 const MODELS = (Object.keys(ASSISTANT_MODELS_V1) as AssistantModelV1[]).map((id) => ({
   id,
   label: ASSISTANT_MODELS_V1[id],
+}));
+const EARS = (Object.keys(ASSISTANT_EARS_V1) as AssistantEarsV1[]).map((id) => ({
+  id,
+  label: ASSISTANT_EARS_V1[id],
 }));
 const money = (value: number) =>
   value.toLocaleString('pt-BR', { style: 'currency', currency: 'USD' });
@@ -154,6 +160,15 @@ export function AssistantSection() {
               onChange={(model) => void change({ operation: 'assistant', model })}
             />
           </DeskGroupV1>
+          <DeskGroupV1 label="Quem escreve o que ele fala">
+            <DeskChoiceV1<AssistantEarsV1>
+              label="Quem escreve o que o professor fala"
+              items={EARS}
+              value={assistant.ears}
+              disabled={busy || !assistant.voice}
+              onChange={(ears) => void change({ operation: 'assistant', ears })}
+            />
+          </DeskGroupV1>
           <DeskGroupV1 label="O professor pode pedir">
             <div className="tpanel-toggles">
               {rule('Lançar notas', 'grades')}
@@ -192,6 +207,7 @@ export function AssistantSection() {
       </DeskStatsV1>
       <Lessons key={assistant.lessons} />
       <Limits key={`${assistant.perDay} ${assistant.monthLimit}`} />
+      {assistant.tried.length ? <EarsTried tried={assistant.tried} /> : null}
       {whose ? (
         <AskedOf key={whose} oid={whose} onBack={() => setWhose(null)} />
       ) : (
