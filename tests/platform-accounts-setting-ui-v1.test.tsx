@@ -168,29 +168,30 @@ it('#1744 Contas: a new account has to be in a group, by its job title or chosen
   expect(isReady()).toBe(true);
 });
 
-it('#1744 Contas: a new password for the person to change, or to go on with, except the Secretaria', async () => {
+/** What is asked before the password of an account is changed. */
+async function askNewPassword(name: RegExp) {
   const user = userEvent.setup();
   render(<AccountsSettingV1 />);
-  const ask = async (name: RegExp) => {
-    const panel = await openAccount(user, name);
-    await user.click(within(panel).getByRole('button', { name: 'Trocar senha' }));
-    return screen.findByRole('alertdialog');
-  };
-  const choice = { name: 'A pessoa não precisa criar outra senha' };
-  const teacher = await ask(/Bruno Fictício/u);
-  const keeps = within(teacher).getByRole<HTMLInputElement>('checkbox', choice);
+  const panel = await openAccount(user, name);
+  await user.click(within(panel).getByRole('button', { name: 'Trocar senha' }));
+  return { user, dialog: await screen.findByRole('alertdialog') };
+}
+const KEEPS = { name: 'A pessoa não precisa criar outra senha' };
+
+it('#1744 Contas: a new password for the person to go on with, or to change when it is unticked', async () => {
+  const { user, dialog } = await askNewPassword(/Bruno Fictício/u);
+  const keeps = within(dialog).getByRole<HTMLInputElement>('checkbox', KEEPS);
   expect(keeps.checked).toBe(true);
   await user.click(keeps);
-  await user.click(within(teacher).getByRole('button', { name: 'Trocar senha' }));
+  await user.click(within(dialog).getByRole('button', { name: 'Trocar senha' }));
   const given = await screen.findByRole('dialog', { name: 'Senha provisória' });
   expect(within(given).getByText(/A pessoa cria a própria ao entrar\./u)).toBeTruthy();
   expect(sent('reset-password')).toMatchObject([{ mustChange: true }]);
-  await user.click(within(given).getByRole('button', { name: 'Já anotei' }));
-  await user.keyboard('{Escape}');
-  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+});
 
-  const secretaria = await ask(/Ana Exemplo/u);
-  expect(within(secretaria).queryByRole('checkbox', choice)).toBeNull();
+it('#1744 Contas: somebody of the Secretaria always makes a password of their own', async () => {
+  const { dialog } = await askNewPassword(/Ana Exemplo/u);
+  expect(within(dialog).queryByRole('checkbox', KEEPS)).toBeNull();
 });
 
 it('#1744 Contas: a title that makes an administrator is asked for, and is not there yet', async () => {
