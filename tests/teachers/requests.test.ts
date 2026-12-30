@@ -57,6 +57,19 @@ describe('who a request is about', () => {
     expect(withoutNames('Raíça tirou 7', heard)).toBe('Raíça tirou 7');
     expect(withoutNames('Raysa tirou 7', heard)).toBe('#7|#8 tirou 7');
   });
+  it('is everybody who sounds the same, when the browser is who wrote the name', () => {
+    const two = [student(5, 'Sofia Reis'), student(6, 'Sophia Lima'), student(7, 'João Victor')];
+    expect(withoutNames('Sofia tirou 8', two)).toBe('#5 tirou 8');
+    expect(withoutNames('Sofia tirou 8', two, { heard: true })).toBe('#5|#6 tirou 8');
+    expect(withoutNames('Sofia Lima tirou 8', two, { heard: true })).toBe('#6 tirou 8');
+    // Nothing of a name is left behind for being written another way.
+    expect(withoutNames('João Vitor tirou 8', two)).toBe('#7 tirou 8');
+  });
+  it('is found with an apostrophe or a hyphen in the name', () => {
+    const named = [student(8, "Lia D'Ávila Prado"), student(9, 'Ana-Clara Reis')];
+    expect(withoutNames("Lia D'Ávila tirou 8", named)).not.toMatch(/vila|lia/iu);
+    expect(withoutNames('Ana Clara tirou 8', named)).toBe('#9 tirou 8');
+  });
   it('is not a last name that is also a word, without its capital letter', () => {
     const named = [student(9, 'Melina Rocha Dias'), student(10, 'Hugo Vale')];
     expect(withoutNames('faltam quantos dias? a prova vale 8', named)).toBe(
@@ -122,6 +135,8 @@ describe('the grades of a request', () => {
     'na prova o 3 tirou 8 e no caderno o 1 tirou 4',
     'no 2º trimestre o 3 tirou 8',
     'o 3 tirou 8,1 tirou 7',
+    // A change of the grade of the 4, and not a 4 for the 5.
+    'coloca a nota do 4 para 5',
     'o 3 tirou 8 e reserva o projetor',
     'Quem está quase nos 18,0?',
   ])('are none when something is not understood: %s', (text) => {

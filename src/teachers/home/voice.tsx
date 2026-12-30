@@ -14,15 +14,29 @@ const LOCKS_LET_GO = 22;
 const LONGEST_S = 60;
 /** The end is told from here. */
 const ENDS_S = 10;
+/** The browser takes this long, at the most, to give the last words; then what came is all there is. */
+const LAST_WORDS_MS = 4000;
 
 /** Why nothing came of it: `let` is the yes to the microphone, which is not yet a request. */
 export type Unheard =
-  'touch' | 'silence' | 'dropped' | 'let' | 'refused' | 'blocked' | 'unavailable';
+  | 'touch'
+  | 'silence'
+  | 'dropped'
+  | 'let'
+  | 'refused'
+  | 'blocked'
+  | 'unavailable'
+  | 'offline'
+  | 'taken'
+  /** It stopped halfway, and what had been said is in the field, to be checked. */
+  | 'cut';
 const REASONS: Record<string, Unheard> = {
   let: 'let',
   not_granted: 'refused',
   blocked: 'blocked',
   unavailable: 'unavailable',
+  offline: 'offline',
+  taken: 'taken',
 };
 type Told = {
   /** What has been understood until now. */
@@ -39,28 +53,42 @@ export function useVoice(dictation: Dictation | null, told: Told) {
   const [asking, setAsking] = useState(false);
   const [listening, setListening] = useState(false);
   const [locked, setLocked] = useState(false);
-  const now = useRef({ said: '', coming: '', began: 0, held: false, dropped: false });
+  /** Let go: only the last words are waited for. */
+  const [ending, setEnding] = useState(false);
+  const now = useRef({ said: '', coming: '', began: 0, held: false, dropped: false, cut: false });
+  /** Ends it once, whoever says so first: the browser or the clock. */
+  const end = useRef<(reason?: string) => void>(() => undefined);
+  const lastWords = useRef(0);
   const last = useRef(told);
   last.current = told;
   useEffect(() => {
     if (!dictation) return;
-    const ended = (reason?: string) => {
-      const { said, coming, began, dropped } = now.current;
+    let isOn = false;
+    end.current = (reason) => {
+      if (!isOn) return;
+      isOn = false;
+      clearTimeout(lastWords.current);
+      const { said, coming, began, dropped, cut } = now.current;
       const text = (said + coming).trim();
       const why = REASONS[reason ?? ''];
       now.current.held = false;
       setAsking(false);
       setListening(false);
       setLocked(false);
-      if (why) {
-        if (why === 'unavailable') setVoice(null);
-        last.current.write('');
-        last.current.unheard(why);
-      } else if (dropped) {
-        last.current.write('');
-        last.current.unheard('dropped');
-      } else if (text) last.current.send(text);
-      else last.current.unheard(performance.now() - began < HELD_MS * 2 ? 'touch' : 'silence');
+      setEnding(false);
+      if (why === 'unavailable') setVoice(null);
+      const { write, send, unheard } = last.current;
+      // Nothing that was said is lost with what broke it off.
+      if (text && !dropped && (cut || why)) {
+        write(text);
+        return unheard('cut');
+      }
+      if (why || dropped) {
+        write('');
+        return unheard(why ?? 'dropped');
+      }
+      if (text) return send(text);
+      return unheard(performance.now() - began < HELD_MS * 2 ? 'touch' : 'silence');
     };
     const off = [
       dictation.onPartial(({ text }) => {
@@ -73,7 +101,8 @@ export function useVoice(dictation: Dictation | null, told: Told) {
         last.current.write(now.current.said);
       }),
       dictation.onState(({ state, reason }) => {
-        if (state === 'idle') return ended(reason);
+        if (state === 'idle') return end.current(reason);
+        isOn = true;
         setAsking(state === 'asking');
         setListening(state === 'listening');
         // Let go before it began.
@@ -88,7 +117,14 @@ export function useVoice(dictation: Dictation | null, told: Told) {
 
   const start = () => {
     if (!voice || listening || asking) return;
-    now.current = { said: '', coming: '', began: performance.now(), held: true, dropped: false };
+    now.current = {
+      said: '',
+      coming: '',
+      began: performance.now(),
+      held: true,
+      dropped: false,
+      cut: false,
+    };
     voice.start({ language: 'pt-BR' }).catch(() => {
       setAsking(false);
       setListening(false);
@@ -96,23 +132,38 @@ export function useVoice(dictation: Dictation | null, told: Told) {
     });
   };
   const finish = (dropped: boolean) => {
+    // Given up also while the last words are waited for.
+    if (dropped) now.current.dropped = true;
     if (!now.current.held) return;
     now.current.held = false;
-    now.current.dropped = dropped;
     // The browser's question stays until it is answered.
-    if (!asking) void voice?.stop();
+    if (asking) return;
+    setEnding(true);
+    lastWords.current = window.setTimeout(() => end.current(), LAST_WORDS_MS);
+    void voice?.stop();
   };
   const latest = useRef(finish);
   latest.current = finish;
   useEffect(() => {
     if (!listening) return;
     const timer = setTimeout(() => latest.current(false), LONGEST_S * 1000);
-    return () => clearTimeout(timer);
+    /** Out of sight, the room goes on talking: what was said waits, and does not go by itself. */
+    const hidden = () => {
+      if (!document.hidden) return;
+      now.current.cut = true;
+      latest.current(false);
+    };
+    document.addEventListener('visibilitychange', hidden);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener('visibilitychange', hidden);
+    };
   }, [listening]);
   return {
     offered: voice !== null,
     asking,
     listening,
+    ending,
     locked,
     lock: () => {
       setLocked(true);
@@ -126,7 +177,7 @@ export function useVoice(dictation: Dictation | null, told: Told) {
 export type Voice = ReturnType<typeof useVoice>;
 
 export function MicButton({
-  voice: { listening, locked, lock, start, finish },
+  voice: { listening, ending, locked, lock, start, finish },
 }: Readonly<{ voice: Voice }>) {
   const from = useRef({ x: 0, y: 0 });
   /** How far the finger went from there, to the left and up. */
@@ -149,7 +200,12 @@ export function MicButton({
   }, [listening]);
   if (locked)
     return (
-      <button type="button" className="ta-send ta-send-voice" onClick={() => finish(false)}>
+      <button
+        type="button"
+        className="ta-send ta-send-voice"
+        disabled={ending}
+        onClick={() => finish(false)}
+      >
         Enviar
         <ArrowUp size={18} strokeWidth={2.4} />
       </button>
@@ -214,16 +270,18 @@ export const AskingRow = () => (
 );
 
 /** While it listens: for how long already, and what can be done. */
-export function ListeningRow({ voice: { locked, finish } }: Readonly<{ voice: Voice }>) {
+export function ListeningRow({ voice: { locked, ending, finish } }: Readonly<{ voice: Voice }>) {
   const [passed, setPassed] = useState(0);
   useEffect(() => {
     const timer = setInterval(() => setPassed((before) => before + 1), 1000);
     return () => clearInterval(timer);
   }, []);
   const left = Math.max(0, LONGEST_S - passed);
+  let title = locked ? 'Gravação travada' : 'Solte para enviar';
   let next = '← cancela · ↑ trava';
   if (locked) next = 'Fale à vontade e toque em Enviar';
   if (left <= ENDS_S) next = `Envia sozinho em ${left} s`;
+  if (ending) [title, next] = ['Enviando', 'Só falta ouvir o fim'];
   return (
     <>
       <p className="ta-hearing" data-ending={left <= ENDS_S}>
@@ -232,17 +290,12 @@ export function ListeningRow({ voice: { locked, finish } }: Readonly<{ voice: Vo
           <span aria-hidden="true">
             {Math.floor(passed / 60)}:{String(passed % 60).padStart(2, '0')}
           </span>
-          {locked ? (
-            <>
-              <Lock size={15} strokeWidth={2.6} aria-hidden="true" /> Gravação travada
-            </>
-          ) : (
-            'Solte para enviar'
-          )}
+          {locked ? <Lock size={15} strokeWidth={2.6} aria-hidden="true" /> : null}
+          {title}
         </strong>
         {next}
       </p>
-      {locked ? (
+      {locked || ending ? (
         <Button
           isIconOnly
           size="sm"

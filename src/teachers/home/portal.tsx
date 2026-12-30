@@ -264,12 +264,10 @@ export function HomePortal({
       if (to.part) setPartId(to.part);
       setLens(to.lens ?? 'todos');
       setStudentId(to.student ?? null);
-      // A student opens beside their class.
-      const page = to.page ?? (to.student && !isOfClass ? 'sala' : tab);
-      if (page === tab) return;
+      if (!to.page || to.page === tab) return;
       coming.current = to.student ?? null;
-      if (page === 'escola') flight.open();
-      else go(page);
+      if (to.page === 'escola') flight.open();
+      else go(to.page);
     },
     onSave: setMarks,
     onUndo: undo,
@@ -640,7 +638,7 @@ export function HomePortal({
       go('sala');
     },
     onWeek: () => go('semana'),
-    onAlmost: () => almost && void assistant.ask(almost.text, almost.answer),
+    onAlmost: () => almost && void assistant.ask(almost.text, { answer: almost.answer }),
   });
   return (
     <Answers value={saving}>

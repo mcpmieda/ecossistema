@@ -17,6 +17,7 @@ const LINKS = new Set(['da', 'das', 'de', 'do', 'dos', 'e']);
 const soundOf = (word: string) =>
   word
     .replaceAll('ph', 'f')
+    .replace(/[cp]t/gu, 't')
     .replaceAll('h', '')
     .replaceAll('y', 'i')
     .replaceAll('w', 'v')
@@ -34,17 +35,22 @@ const ORDINARY = new Set(
 
 /** The request with each student's name changed for the number in the call ("#4"); a name of more than
  * one student becomes all of them ("#1|#2"). A name written another way is found by its sound.
- * `refOf` writes the student another way. */
+ * `refOf` writes the student another way. Of what was `heard` who wrote the name is the browser: "Sofia"
+ * may be the Sophia, and is both. */
 export function withoutNamesV1<Named extends NamedV1>(
   text: string,
   students: readonly Named[],
-  refOf: (student: Named) => string = ({ number }) => `#${number}`,
+  {
+    refOf = ({ number }) => `#${number}`,
+    heard = false,
+  }: { refOf?: (student: Named) => string; heard?: boolean } = {},
 ): string {
   const people = students.map((student) => ({
     ref: refOf(student),
     names: plainV1(student.name)
-      .split(' ')
-      .filter((word) => !LINKS.has(word)),
+      // As the words of the request: "D'Ávila" is said "Ávila".
+      .split(/[^a-z]+/u)
+      .filter((word) => word.length > 1 && !LINKS.has(word)),
   }));
   const words = [...text.matchAll(/\p{L}+/gu)].map(({ 0: word, index }) => ({
     word: plainV1(word),
@@ -57,7 +63,9 @@ export function withoutNamesV1<Named extends NamedV1>(
   /** Who a name that begins at this word may be of: by the first name, by any other or by the sound of
    * the first. */
   const calledBy = ({ word, isSmall }: (typeof words)[number]) => {
-    const first = people.filter(({ names }) => names[0] === word);
+    const first = people.filter(({ names }) =>
+      heard ? isSaid(word)(names[0]!) : names[0] === word,
+    );
     if (first.length || (isSmall && ORDINARY.has(word))) return first;
     const any = people.filter(({ names }) => names.includes(word));
     return any.length ? any : people.filter(({ names }) => isSaid(word)(names[0]!));

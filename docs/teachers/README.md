@@ -62,7 +62,7 @@ Desenho aprovado pelo responsável em 29/12/2026: parede azul com branco e verme
 - **3D** (`school-scene.ts`, `robot/`): só enfeita. Sem WebGL, com movimento reduzido ou antes de chegar, a página funciona igual: as turmas viram botões. O robô vive num worker e para quando a aba some.
 - **A escola em 3D** (`assets/escola.bin`, um glb com gzip) fica pronta enquanto ninguém espera e não é refeita a cada abertura; o voo dura 1,3 s. O modelo vem do repositório `videos`: telhados lisos com a textura das telhas assada numa imagem e móveis simplificados, 125 mil triângulos no lugar de 453 mil. Trocar o modelo pede conferir os oito pousos (`LANDINGS`, `school-rooms.ts`) sobre as fotos das salas. `plans.ts` guarda as medidas de todas as vistas das salas, para trocar de vista sem medir de novo (pedido do responsável).
 - **Imagens das salas e da escola:** sem pessoas, placas de carro, marcas ou trabalho de aluno.
-- **Robô:** entende sozinho os pedidos simples, no próprio navegador, e só propõe; quem grava é o professor. O que não entende vai ao Claude, quando há chave (abaixo). O microfone usa o reconhecimento de voz do navegador; o primeiro toque só pede a permissão, e a gravação começa no seguinte. Quem clica em "Bloquear" precisa liberar no próprio navegador: nenhum site pode perguntar de novo.
+- **Robô:** entende sozinho os pedidos simples, no próprio navegador, e só propõe; quem grava é o professor. O que não entende vai ao Claude, quando há chave (abaixo). O microfone usa o reconhecimento de voz do navegador; o primeiro toque só pede a permissão, e a gravação começa no seguinte. Segurar grava, soltar envia, arrastar para a esquerda cancela e para cima trava, por até um minuto. O que já foi dito não se perde: se a internet cair ou o portal sair da tela, fica na caixa, para conferir e enviar. Quem clica em "Bloquear" precisa liberar no próprio navegador: nenhum site pode perguntar de novo.
 
 ## O robô com o Claude (BN-DEC-159)
 
@@ -70,8 +70,10 @@ Desenho aprovado pelo responsável em 29/12/2026: parede azul com branco e verme
 
 - **O que não vai ao Claude:** a nota dita de um jeito simples, os pedidos curtos que o robô conhece, o "oi" e o "obrigado".
 - **O que se repete sai mais barato:** a escola e a turma ficam guardadas na Anthropic por uns 5 minutos, e a pergunta seguinte as lê por uma fração do preço (`cache_control`).
-- **Limite conhecido:** um nome tão diferente que nem o som acha vai como foi escrito, sozinho e sem dizer de quem é. O robô responde que não entendeu.
-- **Falhou, demorou ou recusou:** o robô diz que não entendeu, como antes. No log fica só o tipo da falha.
+- **De quem é o nome:** o servidor troca os de todos os alunos do ano, de qualquer turma, inclusive os de quem saiu. No pedido falado, quem escreve o nome é o navegador: "Sofia" e "Sophia" viram os dois, e o robô pergunta qual.
+- **Limite conhecido:** um nome tão diferente que nem o som acha vai como foi escrito. O robô responde que não entendeu.
+- **O que o robô faz na tela:** abre página, turma, ficha do aluno, trimestre e a escola em 3D (`open` e `page`), reserva e cancela (`booking.gives`), e propõe apagar a nota de quem foi citado (`apagar`). Nota só vai no trimestre que está na tela. Trocar de turma ou de trimestre durante a leitura cancela o pedido.
+- **Falhou, demorou ou recusou:** o robô diz se foi a internet ou a IA, e o pedido fica na caixa para tentar de novo. No log fica só o tipo da falha.
 - **Modelo e custo:** o modelo é escolhido no Painel, entre os de `MODELS`, que guarda o nome e o preço de cada um. Mudou a versão, mude ali e em `ASSISTANT_MODELS_V1`. O gasto fica em `gradebook.assistente_uso`.
 
 **A chave, como foi feita em 30/12/2026.** Ela é como uma senha: quem gera e cola é o responsável, e nunca passa por conversa, issue ou commit. Para trocar:

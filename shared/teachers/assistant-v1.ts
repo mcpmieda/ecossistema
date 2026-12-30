@@ -35,6 +35,8 @@ export type AskedClassV1 = {
 export type AssistantRequestV1 = {
   /** As the teacher said it, with the names. */
   text: string;
+  /** Out loud: how a name is written is the browser's guess. */
+  isSpoken: boolean;
   /** What was asked and answered just before, the oldest first. */
   before: readonly { asked: string; said: string }[];
   /** The day and the hour, as they are said. */

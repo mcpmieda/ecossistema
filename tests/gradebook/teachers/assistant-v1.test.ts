@@ -74,6 +74,7 @@ const ask = (
 ) =>
   askAssistantV1(database(), key, person, {
     text,
+    isSpoken: false,
     before: [],
     now: 'quarta-feira, 10 de março de 2027, 08:52',
     facts: ['Aulas do professor hoje: 08:30 6A Português.'],
@@ -161,7 +162,18 @@ describe('a request that Claude reads', () => {
   });
   it('is not used when it gives a grade to who was not said', async () => {
     back = () => said({ ...NOTHING, marks: [{ students: [2], value: 8 }] });
-    expect(await ask('a Thessalya merece oito')).toEqual({ state: 'away' });
+    const answer = await ask('a Thessalya merece oito');
+    expect(answer).toMatchObject({ state: 'read', reading: { marks: [], unread: '' } });
+  });
+  it('is not told the name of whoever left the class, or is of another teacher', async () => {
+    await school.exec(`UPDATE gradebook.vinculo SET situacao=3 WHERE aluno_id=${YEAR}0002;
+      INSERT INTO gradebook.turma(ano,codigo,nome,etapa,turno) VALUES(${YEAR},'9Z','9º Z',9,'M');
+      INSERT INTO gradebook.aluno(id,ano,nome) VALUES(${YEAR}0077,${YEAR},'WALDEMAR QUINTELA');
+      INSERT INTO gradebook.vinculo(ano,turma_id,numero,aluno_id)
+        SELECT ano,id,5,${YEAR}0077 FROM gradebook.turma WHERE codigo='9Z'`);
+    await ask('o Breno e o waldemar quintela mudaram de turma?');
+    const { text } = sentOf().messages[0]!.content.at(-1)!;
+    expect(text).toContain('o {6A:2} e o {9Z:5} mudaram de turma?');
   });
   it('is not used when it is cut off, out of its form or Claude is away, and costs what it cost', async () => {
     back = () => said({ ...NOTHING }, { stop_reason: 'max_tokens' });
@@ -266,6 +278,7 @@ it('takes only what the page sends, with no room for anything else of a student'
   const fits = (student: object) =>
     assistantRequestSchemaV1.safeParse({
       text: 'oi',
+      isSpoken: false,
       before: [],
       now: 'hoje',
       facts: [],
