@@ -3817,3 +3817,20 @@ acessar a conta mais rápido"; "Opção de copiar qr na área de transferência"
 - **Continua de fora** ligar e desligar o MFA por pessoa: a trava protege a tela, e não a chave roubada, e a proteção padrão da escola
   exige MFA de todos.
 - **Substitui**, da #1744, a caixa "Dar acesso de administrador" e a edição sem senha. O guia é `docs/infra/CONTAS.md`.
+
+## BN-DEC-165 - O robô corrige pelo som o que o microfone escreveu errado
+
+**Data:** 30/12/2026. **Origem:** responsável: 'eu pedi ele "abre pra mim o nono ano C" e transcreveu no final "eu não sei" por conta da
+pronúncia ser parecida. Como podemos resolver? Nem todo mundo tem dicção boa'; e, em seguida, "não só com 'não sei' mas com outros
+termos. Cria algo bem robusto e inteligente e barato".
+
+- Um trecho que não faz sentido vira a turma, a avaliação, o aluno ou a pergunta que soa como ele, desde que o pedido inteiro passe a
+  fazer sentido. É feito na própria página, sem IA e sem custo.
+- Muito parecido, o robô faz. Na dúvida, abrir uma turma segue a mais parecida, com as outras num toque; o resto ele pergunta.
+- Nota nunca é adivinhada: o número é o que foi dito, e nada é gravado sem o professor confirmar.
+- "Outra coisa" manda o pedido para a IA, com os palpites.
+- Medido em 256 gravações de frases que não entraram no ajuste: antes, 56 resolvidas sem IA; agora, 191 na hora e 31 com um toque. O
+  número com a fala dos professores vem do uso.
+- **Nome de aluno** (responsável, no mesmo dia, com um aluno cujo nome o microfone trocava pelo de alunos de outras turmas): quem é da
+  turma aberta vem primeiro. Na dúvida, o robô pergunta com ele na frente, e o que o professor toca vale da próxima vez, no aparelho
+  dele. Dois nomes que se falam igual na mesma turma são sempre perguntados.

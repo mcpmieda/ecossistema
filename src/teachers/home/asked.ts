@@ -134,7 +134,12 @@ export function numbersFor({ classes, who }: ActionV1<'study'>, known: Known): s
 export const LONGEST = 2000;
 /** The request with what Claude needs to say what is wanted; `numbers` are what it asked to see. */
 export function askedOf(
-  { text, isSpoken, about }: { text: string; isSpoken: boolean; about: SchoolClass | null },
+  {
+    text,
+    isSpoken,
+    maybe,
+    about,
+  }: { text: string; isSpoken: boolean; maybe: readonly string[]; about: SchoolClass | null },
   { known, page, part }: { known: Known; page: string; part: Part | undefined },
   before: AssistantRequestV1['before'],
   numbers: readonly string[] = [],
@@ -142,6 +147,7 @@ export function askedOf(
   return {
     text: text.slice(0, LONGEST),
     isSpoken,
+    maybe: maybe.map((one) => one.slice(0, LONGEST)),
     before,
     school: schoolLines(),
     now: nowLines(known, page, part),

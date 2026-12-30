@@ -8,7 +8,7 @@ import type {
   AssistantRequestV1,
   WhenV1,
 } from '../../../shared/teachers/assistant-v1';
-import { maskerV1, plainV1 as plain } from '../../../shared/teachers/names-v1';
+import { plainV1 as plain } from '../../../shared/teachers/names-v1';
 import {
   DeskGroupV1,
   DeskPanelV1,
@@ -37,25 +37,18 @@ import { readAction } from './actions';
 import type { Known } from './answers';
 import { askedOf, LONGEST, numbersFor, withNames } from './asked';
 import { browserDictation } from './dictation';
+import { aimAt, hear, type Aim, type Hearing } from './hearing';
 import { nameOf, together } from './measures';
 import type { SetMark } from './panels';
-import { questionIn } from './questions';
 import type { Mood } from './robot/moods';
 import { Robot } from './robot/robot';
 import { deviceStore, reducedMotion } from './device';
+import { learn } from './soundalikes';
 import { fluent } from './speech';
 import { firstName, partToType, standingOf, withoutMark, type Lens } from './standing';
 import { TimeLeft } from './time-left';
 import { NEAR, type Tip } from './tips';
-import {
-  classIn,
-  isOnTheWay,
-  NOTHING,
-  understand,
-  type Card,
-  type Page,
-  type Reading,
-} from './understand';
+import { NOTHING, type Card, type Page, type Reading } from './understand';
 import { AskingRow, ListeningRow, MicButton, useVoice, type Unheard, type Voice } from './voice';
 import './assistant.css';
 
@@ -214,13 +207,6 @@ function helpLine({ label }: SchoolClass, students: readonly Student[], term: Cl
   return `${count(many, 'aluno')} do ${label} ${many === 1 ? 'precisa' : 'precisam'} de ajuda.`;
 }
 
-/** What a request is about: the class and the assessment, with whoever is in it. */
-type Aim = {
-  target: SchoolClass;
-  term: ClassTerm;
-  part: Part | undefined;
-  students: readonly Student[];
-};
 const idsOf = (students: readonly Student[], number: number) =>
   students.filter((one) => one.number === number).map(({ id }) => id);
 /** The grades of a request, each with everybody it may be of. */
@@ -250,24 +236,10 @@ function leftLine(left: AsksLeftV1 | undefined): string | null {
 }
 /** Where the class of the pages is in sight. */
 const OF_CLASS: ReadonlySet<string> = new Set(['sala', 'mapa', 'notas']);
-/** A request as it was said, and what of it is known before it is read. */
-type Said = {
-  text: string;
-  isSpoken: boolean;
-  /** The same without the class, and that class. */
-  request: string;
-  named: SchoolClass | null;
-  /** The same, unless the teacher has other subjects there and it is not known which one it is of. */
-  exact: SchoolClass | null;
-  /** With each name as "{6A:4}": first of the class it is about, then of any of the teacher's. */
-  masked: string;
-  /** Those it names, or may name, are of more than one class, or it is not known of what subject. */
-  isApart: boolean;
-};
 type Asked = Awaited<ReturnType<typeof askClaude>>;
 /** What was understood, or why nothing can be done; the action it came from; and what came of asking
  * Claude, when it was asked. */
-type Heard = {
+type Read = {
   reading: Reading | string | null;
   did: AssistantActionV1 | null;
   asked: Asked | null;
@@ -275,38 +247,32 @@ type Heard = {
 /** What a request says: what the robot understands alone or, when it does not, what Claude reads in it,
  * which may first ask to see the grades. */
 async function readIn(
-  said: Said,
-  aim: Aim,
+  { heard, aim, alone, near }: Hearing,
   {
     known,
     page,
-    about,
     before,
+    others,
   }: {
     known: Known;
     page: string;
-    about: SchoolClass | null;
     before: AssistantRequestV1['before'];
+    others: readonly string[];
   },
   signal: AbortSignal,
-): Promise<Heard> {
-  const { text, isSpoken, request, named, exact, masked, isApart } = said;
-  const question = questionIn(masked, {
-    named: exact ? nameOf(exact) : (named?.label ?? ''),
-    shown: aim.term,
-    last: before.at(-1)?.did ?? null,
-  });
-  if (question) return { reading: readAction(question, known, exact), did: question, asked: null };
-  const own = isApart
-    ? { reading: null, part: undefined }
-    : understand(request, aim.students, aim.term, aim.part, isSpoken);
-  const { reading } = own;
-  // Only the class to open was said, or all of it was understood: nobody else has to read it.
-  const isRead = reading ? reading.unread === null : isOnTheWay(request);
-  if (isRead) return { reading: reading && { ...reading, part: own.part }, did: null, asked: null };
+): Promise<Read> {
+  const { reading, did: own, isRead } = alone;
+  if (isRead) return { reading, did: own, asked: null };
+  const { about, said } = heard;
+  const { text, isSpoken, named, exact } = said;
   const ask = (numbers?: readonly string[]) =>
     askClaude(
-      askedOf({ text, isSpoken, about }, { known, page, part: aim.part }, before, numbers),
+      askedOf(
+        { text, isSpoken, maybe: [...others, ...near], about },
+        { known, page, part: aim.part },
+        before,
+        numbers,
+      ),
       signal,
     );
   const first = await ask();
@@ -324,7 +290,7 @@ async function readIn(
 /** An answer that comes at once is not seen to be one. */
 const unhurried = () => soon(reducedMotion() ? 0 : 900);
 /** What to say when nothing can be done with a request, for now or as it was said. */
-function lostLine({ reading, asked }: Heard, text: string): string | null {
+function lostLine({ reading, asked }: Read, text: string): string | null {
   if (typeof reading === 'string') return reading;
   // What the robot understands alone goes on, whatever happens to the rest.
   if (reading?.unread === null) return null;
@@ -505,11 +471,6 @@ export function useAssistant({
     if (waiting && waiting.term === term.id) return waiting;
     return target.id === group.id ? part : partToType(students, term);
   };
-  const aimAt = (target: SchoolClass): Aim => {
-    const students = grades[target.id]!;
-    const term = termOf(target.id);
-    return { target, term, part: usualPart(target, students, term), students };
-  };
   const inSight = OF_CLASS.has(page);
   const known: Known = {
     grades,
@@ -520,84 +481,90 @@ export function useAssistant({
     booked,
     partOf: (one) => usualPart(one, grades[one.id]!, termOf(one.id)),
   };
-  /** A request with each name as "{6A:4}", and the class it is of: the one it names, the one of whoever it
-   * names or the one the pages are on. None is chosen between two. */
-  const heardIn = (text: string, isSpoken: boolean) => {
-    const clean = fluent(text);
-    const found = classIn(clean, group);
-    // The subject alone is of the class in sight. On a page of every class it says none.
-    const isNamed = found.isSaid || (inSight && found.rest !== clean);
-    const isOfAll = new Set(SCHOOL.classes.map(({ subject }) => subject)).size === 1;
-    const named = isNamed ? (found.group ?? null) : null;
-    const request = isNamed || isOfAll ? found.rest : clean;
-    const everyone = [...new Set(SCHOOL.classes.map((one) => one.label))].flatMap((code) =>
-      grades[SCHOOL.classes.find((one) => one.label === code)!.id]!.map(({ number, name }) => ({
-        code,
-        number,
-        name,
-      })),
-    );
-    const about = named ?? (inSight ? group : null);
-    const masked = maskerV1([everyone.filter(({ code }) => code === about?.label), everyone], {
-      refOf: ({ code, number }) => `{${code}:${number}}`,
-      heard: isSpoken,
-    })(request);
-    const codes = new Set([...masked.matchAll(/\{(\w+):/gu)].map(([, code]) => code!));
-    const theirs = codes.size === 1 ? classIn([...codes][0]!, group).group! : null;
-    const target = named ?? theirs ?? group;
-    // The class was said, or is of who was, on a page of all of them: with two subjects there, it is not
-    // known of which one.
-    const isOne =
-      inSight ||
-      found.isOfSubject ||
-      (!named && !theirs) ||
-      SCHOOL.classes.filter((one) => one.label === target.label).length === 1;
-    return {
-      /** The class it names is not one of theirs. */
-      isLost: isNamed && !named,
-      label: found.label,
-      target,
-      about: about ?? theirs,
-      said: {
-        text,
-        isSpoken,
-        request,
-        named,
-        exact: isOne ? named : null,
-        masked,
-        isApart: codes.size > 1 || !isOne,
-      },
-    };
-  };
   const remember = (asked: string, did: AssistantActionV1 | null, said: string) => {
     const now = { asked: asked.slice(0, LONGEST), did, said: said.slice(0, LONGEST) };
     talk.current = [...talk.current.slice(-2), now];
   };
+  const fail = (line: string) => {
+    setAnswer({ kind: 'failed', line });
+    return false;
+  };
+  /** The page a class opens on. */
+  const pageOf = ({ id }: SchoolClass) =>
+    pageFor({ ...NOTHING, open: { class: id, student: null, term: null } }, false);
+  /** What else a request may have been, to be touched. */
+  const offer = (line: string, text: string, { choices }: Hearing, goes?: Page) =>
+    setAnswer({
+      kind: 'said',
+      line,
+      mood: 'ask',
+      read: true,
+      goes,
+      cards: [
+        ...choices.map((choice) => ({ ...choice, action: null })),
+        { label: 'Outra coisa', action: null, says: text, isElse: true },
+      ],
+    });
+  /** Does what was read of a request: whether it could. */
+  const settle = (
+    text: string,
+    { aim, heard }: Hearing,
+    { reading, did, asked }: Read,
+  ): boolean => {
+    const { target, said } = heard;
+    // Only the class to open was said.
+    if (!reading && !asked && said.named) {
+      onOpen({ group: target.id, page: pageOf(target) });
+      remember(text, null, `Abri o ${nameOf(target)}.`);
+      close();
+      return true;
+    }
+    const lost = lostLine({ reading, did, asked }, text);
+    // What was understood is what was last talked about, also when it has no answer.
+    if (lost !== null && did) remember(text, did, lost);
+    if (lost !== null) return fail(lost);
+    const done = put(reading as Reading, aim, said.named !== null);
+    if ('why' in done) return fail(done.why);
+    remember(text, did, done.said);
+    return true;
+  };
+  /** How a request was made: what else the microphone may have heard (`others`), and that it was none of
+   * what the robot took it for (`isElse`). */
+  type How = {
+    action?: AssistantActionV1;
+    isSpoken?: boolean;
+    others?: readonly string[];
+    isElse?: boolean;
+  };
   /** Whether it was understood: the grades of a request, an answer or what it asks for. */
   const ask = async (
     text: string,
-    { action, isSpoken = false }: { action?: AssistantActionV1; isSpoken?: boolean } = {},
+    { action, isSpoken = false, others = [], isElse = false }: How = {},
   ): Promise<boolean> => {
     call.current?.abort();
     if (!text.trim()) return false;
-    const fail = (line: string) => {
-      setAnswer({ kind: 'failed', line });
-      return false;
-    };
     const wanted = bare(fluent(text));
     if (!wanted) return fail('Não ouvi um pedido. Pode repetir?');
     if (!action && answers(wanted)) return true;
-    const { isLost, label, target, about, said } = heardIn(text, isSpoken);
-    if (isLost && !action) return fail(`${label} não é uma turma sua.`);
-    const aim = aimAt(target);
+    const spoken = isElse ? 'else' : 'spoken';
+    const last = talk.current.at(-1)?.did ?? null;
+    const hearing = hear([text, ...others], isSpoken ? spoken : 'typed', known, last);
+    const { is, heard } = hearing;
+    if (heard.isLost && !action && is !== 'doubt')
+      return fail(`${heard.label} não é uma turma sua.`);
     setAnswer({ kind: 'reading', line: 'Entendendo' });
     const control = new AbortController();
     call.current = control;
-    const read = async (): Promise<Heard> =>
-      action
-        ? { reading: readAction(action, known), did: action, asked: null }
-        : readIn(said, aim, { known, page, about, before: talk.current }, control.signal);
-    const [heard] = await Promise.all([
+    const read = async (): Promise<Read> => {
+      if (action) return { reading: readAction(action, known), did: action, asked: null };
+      if (is === 'doubt') return { reading: null, did: null, asked: null };
+      return readIn(
+        hearing,
+        { known, page, before: talk.current, others: isSpoken ? others : [] },
+        control.signal,
+      );
+    };
+    const [found] = await Promise.all([
       read().catch((cause: unknown) => {
         // The robot does not stay at a request it cannot get through.
         fail('Não consegui ler o pedido agora. Tente de novo.');
@@ -606,23 +573,15 @@ export function useAssistant({
       unhurried(),
     ]);
     if (control.signal.aborted) return false;
-    if (heard.asked && 'left' in heard.asked) setLeft(heard.asked.left);
-    // Only the class to open was said.
-    if (!heard.reading && !heard.asked && said.named) {
-      const open = { class: target.id, student: null, term: null };
-      onOpen({ group: target.id, page: pageFor({ ...NOTHING, open }, false) });
-      remember(text.trim(), null, `Abri o ${nameOf(target)}.`);
-      close();
+    if (found.asked && 'left' in found.asked) setLeft(found.asked.left);
+    if (is === 'doubt') {
+      offer('Você quis dizer?', text, hearing);
       return true;
     }
-    const lost = lostLine(heard, text.trim());
-    // What was understood is what was last talked about, also when it has no answer.
-    if (lost !== null && heard.did) remember(text.trim(), heard.did, lost);
-    if (lost !== null) return fail(lost);
-    const done = put(heard.reading as Reading, aim, said.named !== null);
-    if ('why' in done) return fail(done.why);
-    remember(text.trim(), heard.did, done.said);
-    return true;
+    const isDone = settle(text.trim(), hearing, found);
+    if (is === 'guess')
+      offer(`Abri o ${nameOf(heard.target)}. Era outra?`, text, hearing, pageOf(heard.target));
+    return isDone;
   };
   /** Does what was understood, and what was said of it; or why not, when it cannot. */
   type Done = { said: string } | { why: string };
@@ -633,7 +592,7 @@ export function useAssistant({
       const isAny = booking.gives && !other && !isClassSaid;
       return book(booking, isAny ? null : (other ?? aim.target));
     }
-    const there = other && other !== aim.target ? aimAt(other) : aim;
+    const there = other && other !== aim.target ? aimAt(other, known) : aim;
     const isGrades = marks.length + doubts.length > 0;
     return land(reading, isGrades && reading.part ? { ...there, part: reading.part } : there);
   };
@@ -985,7 +944,11 @@ const saidRow = ({ answer, close, rest, ask }: Assistant): Row => {
           {cards.map((card) => (
             <Button
               key={card.label}
-              onPress={() => void ask(card.label, { action: card.action ?? undefined })}
+              onPress={() => {
+                const { label, says = label, action, isElse, teaches } = card;
+                if (teaches) learn(teaches);
+                void ask(says, { action: action ?? undefined, isSpoken: isElse, isElse });
+              }}
             >
               {card.label}
             </Button>
@@ -1114,7 +1077,7 @@ export function AssistantBar({
     if (!tellNext('greet', hello))
       assistant.note(`${hello}Pergunte das suas turmas ou diga as notas.`, 'greet');
   };
-  const send = async (request: string, isSpoken = false) => {
+  const send = async (request: string, isSpoken = false, others: readonly string[] = []) => {
     if (!request.trim() || reading) return;
     setOpen(false);
     field.current?.blur();
@@ -1124,12 +1087,12 @@ export function AssistantBar({
     }
     const example = examples.find((one) => plain(one.text) === plain(request.trim()));
     // What was not understood stays there, to be put right or sent again.
-    if (await assistant.ask(request, { action: example?.action, isSpoken })) setText('');
+    if (await assistant.ask(request, { action: example?.action, isSpoken, others })) setText('');
     else setText(request);
   };
   const voice = useVoice(DICTATION, {
     write: setText,
-    send: (said) => void send(said, true),
+    send: (said, others) => void send(said, true, others),
     unheard: (why) => assistant.note(UNHEARD[why], UNHEARD_MOODS[why], TO_READ.has(why)),
   });
   const submit = () => (voice.listening ? voice.finish('send') : void send(text));

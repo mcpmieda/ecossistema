@@ -107,6 +107,8 @@ export const assistantRequestSchemaV1 = z
   .object({
     text: text(2000),
     isSpoken: z.boolean(),
+    // A page from before this field goes on without it.
+    maybe: z.array(text(2000)).max(12).default([]),
     before: z
       .array(
         z.object({ asked: text(2000), did: actionSchema.nullable(), said: text(2000) }).strict(),
@@ -408,6 +410,7 @@ export async function askAssistantV1(
         .join('\n'),
     ),
     `Pedido do professor:\n${said}`,
+    request.maybe.length && `Pelo som, pode ser: ${request.maybe.map(mask).join('; ')}.`,
     request.numbers.length &&
       `Os números que você pediu. Responda agora com "say":\n${request.numbers.map(mask).join('\n')}`,
   ];

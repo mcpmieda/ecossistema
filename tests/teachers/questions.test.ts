@@ -44,6 +44,24 @@ describe('a question that needs nobody else', () => {
     ['quantas aulas tenho na segunda?', ['lessons', 1, '']],
     ['qual minha próxima aula', ['lessons', 0, '']],
   ])('%s', (said, wanted) => expect(brief(said)).toEqual(wanted));
+  it('is of every class of a year, and of how the one it names is', () => {
+    expect(brief('quem mais faltou no nono ano')?.slice(1, 4)).toEqual(['9A', '', 'absences']);
+    expect(brief('quem tá abaixo no 8º ano no 1º tri')?.slice(1, 3)).toEqual(['8A', '1']);
+    expect(brief('como está o ?', null, '8A')).toEqual(['classes', '8A', '', 'share', '', 'least']);
+    expect(brief('qual a média do no 1º tri', null, '8A')?.slice(1, 4)).toEqual([
+      '8A',
+      '1',
+      'share',
+    ]);
+    expect(brief('qual a média da prova')?.slice(3, 5)).toEqual(['mark', 'Prova']);
+    expect(brief('quem tá abaixo da média do', null, '8A')?.[0]).toBe('students');
+    // Which class is it, and not which students.
+    expect(brief('qual dos sextos mais faltou')).toBeNull();
+    const best = asked('quem tirou a maior nota?')!;
+    expect(brief('só dos oitavos', best)?.slice(1, 4)).toEqual(['8A', '', 'sum']);
+    // The year of the school is another one.
+    expect(brief('quem tirou a maior nota do ano')?.slice(1, 3)).toEqual(['', 'year']);
+  });
   it('is of who it names, and of the class it names', () => {
     expect(brief('como tá o {6A:4}?')).toEqual(['student', '{6A:4}', '', '']);
     expect(brief('quanto a {6A:4} tirou na prova')).toEqual(['student', '{6A:4}', '', 'Prova']);
