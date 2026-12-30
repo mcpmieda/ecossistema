@@ -7,6 +7,7 @@ import {
   type AccountViewV1,
 } from '../../../shared/platform-accounts-v1';
 import { cargoKeyV1 } from '../../../shared/platform-groups-v1';
+import { endSessionsOfV1 } from '../../auth/session-revocation-v1';
 import { GraphError } from '../../graph/client';
 import { sameIdV1 } from '../groups/group-rules-graph-v1';
 import { findUserByEmailV1, statusOfV1 } from '../groups/groups-graph-v1';
@@ -125,6 +126,14 @@ const NOTICES_V1: Partial<Record<AccountChangeActionV1, string>> = {
   'reset-mfa': 'refez o MFA de',
 };
 
+/** What takes the person out of Microsoft takes them out of the Centro and of the teachers' portal. */
+const ENDS_SESSIONS_V1: ReadonlySet<AccountChangeActionV1> = new Set([
+  'disable',
+  'delete',
+  'end-sessions',
+  'reset-password',
+]);
+
 /** Runs a change and writes it to the history: `partial` tells an answer that did not do it all. */
 async function recordedV1<T>(
   context: AccountsContextV1,
@@ -145,6 +154,7 @@ async function recordedV1<T>(
     await recordAccountV1(context, { ...line, outcome: 'failed' });
     throw error;
   }
+  if (ENDS_SESSIONS_V1.has(change.action)) await endSessionsOfV1(context.env, change.account.id);
   await recordAccountV1(context, { ...line, outcome: partial(result) ? 'partial' : 'done' });
   const notice = NOTICES_V1[change.action];
   const { approved, later } = context.groups;

@@ -9,6 +9,7 @@ import {
   SESSION_COOKIE,
 } from '../server/auth/session';
 import {
+  endSessionsOfV1,
   FAILURE_CACHE_MS_V1,
   isSessionRevokedV1,
   NOT_REVOKED_CACHE_MS_V1,
@@ -22,15 +23,19 @@ import { testEnv } from './fixtures';
 
 const oid = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 
+const asked = (sid: string) => ({ sid, oid, authenticatedAt: 1, exp: 2_000_000_000 });
+
 /** The database table, in memory; `reads` counts the questions asked. */
 function memoryPort() {
   const revoked = new Map<string, number>();
+  const people = new Map<string, number>();
   let reads = 0;
   const port: SessionRevocationPortV1 = {
-    async isRevoked(sid) {
+    async isRevoked(sid, person, startedAt) {
       reads += 1;
-      return revoked.has(sid);
+      return revoked.has(sid) || (people.get(person) ?? 0) >= startedAt;
     },
+    endPerson: async (person) => void people.set(person, Math.floor(Date.now() / 1000)),
     async revoke(sid, expiresAt) {
       revoked.set(sid, expiresAt);
       // Like the table: each "Sair" deletes the ids whose recorded expiry has passed.
@@ -130,6 +135,7 @@ describe('A25: "Sair" ends the ADM session on the server', () => {
     const failing: SessionRevocationPortV1 = {
       isRevoked: () => Promise.reject(new Error('database down')),
       revoke: () => Promise.reject(new Error('database down')),
+      endPerson: () => Promise.reject(new Error('database down')),
       takeOnce: () => Promise.reject(new Error('database down')),
     };
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
@@ -147,7 +153,7 @@ describe('A25: "Sair" ends the ADM session on the server', () => {
     setSessionRevocationPortForTestsV1(memory.port);
     const sid = 'a'.repeat(22);
     const answers = await Promise.all(
-      Array.from({ length: 5 }, () => isSessionRevokedV1(testEnv, sid, 2_000_000_000)),
+      Array.from({ length: 5 }, () => isSessionRevokedV1(testEnv, asked(sid))),
     );
     expect(answers).toEqual([false, false, false, false, false]);
     expect(memory.reads()).toBe(1);
@@ -168,19 +174,20 @@ describe('A25: "Sair" ends the ADM session on the server', () => {
             });
       },
       revoke: async () => undefined,
+      endPerson: async () => undefined,
       takeOnce: async () => true,
     });
     const sid = 'b'.repeat(22);
-    await expect(isSessionRevokedV1(testEnv, sid, 2_000_000_000)).resolves.toBe(false);
-    await expect(isSessionRevokedV1(testEnv, sid, 2_000_000_000)).resolves.toBe(false);
+    await expect(isSessionRevokedV1(testEnv, asked(sid))).resolves.toBe(false);
+    await expect(isSessionRevokedV1(testEnv, asked(sid))).resolves.toBe(false);
     expect(reads).toBe(1);
     vi.advanceTimersByTime(FAILURE_CACHE_MS_V1 + 1);
-    const pending = isSessionRevokedV1(testEnv, sid, 2_000_000_000);
-    expect(reads).toBe(2);
+    const pending = isSessionRevokedV1(testEnv, asked(sid));
+    await vi.waitFor(() => expect(reads).toBe(2));
     await revokeSessionV1(testEnv, sid, 2_000_000_000);
     release(false);
     await pending;
-    await expect(isSessionRevokedV1(testEnv, sid, 2_000_000_000)).resolves.toBe(true);
+    await expect(isSessionRevokedV1(testEnv, asked(sid))).resolves.toBe(true);
     warn.mockRestore();
   });
 
@@ -193,18 +200,58 @@ describe('A25: "Sair" ends the ADM session on the server', () => {
         return reads === 1 ? new Promise<boolean>(() => undefined) : Promise.resolve(false);
       },
       revoke: async () => undefined,
+      endPerson: async () => undefined,
       takeOnce: async () => true,
     });
     const sid = 'c'.repeat(22);
-    void isSessionRevokedV1(testEnv, sid, 2_000_000_000);
+    void isSessionRevokedV1(testEnv, asked(sid));
     // A request at the same moment joins the read, and asks on its own once the wait is over.
-    const joined = isSessionRevokedV1(testEnv, sid, 2_000_000_000);
+    const joined = isSessionRevokedV1(testEnv, asked(sid));
     await vi.advanceTimersByTimeAsync(PENDING_SHARE_MS_V1 + 1);
     await expect(joined).resolves.toBe(false);
     expect(reads).toBe(2);
     // A later request does not wait on the dead read at all.
-    await expect(isSessionRevokedV1(testEnv, sid, 2_000_000_000)).resolves.toBe(false);
+    await expect(isSessionRevokedV1(testEnv, asked(sid))).resolves.toBe(false);
     expect(reads).toBe(3);
+  });
+
+  it('#1744 whoever loses the access is out at once, on every device, and may sign in again', async () => {
+    vi.useFakeTimers();
+    const memory = memoryPort();
+    setSessionRevocationPortForTestsV1(memory.port);
+    const signIn = async (who: string) => {
+      const session = createApplicationSession({ oid: who, name: 'Pessoa', roles: ['PROFESSOR'] });
+      return request(await cookieFor(session));
+    };
+    const other = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+    // Two devices of the same person, and somebody else.
+    const [phone, computer, colleague] = [
+      await signIn(oid),
+      await signIn(oid),
+      await signIn(other),
+    ];
+    const isIn = async (cookie: Request) => (await readSession(cookie, testEnv)) !== null;
+    for (const cookie of [phone, computer, colleague]) expect(await isIn(cookie)).toBe(true);
+    // The answer just kept for each session does not hold it here; elsewhere it lasts 30 s, as for "Sair".
+    await endSessionsOfV1(testEnv, oid.toUpperCase());
+    expect([await isIn(phone), await isIn(computer), await isIn(colleague)]).toEqual([
+      false,
+      false,
+      true,
+    ]);
+    // Enabled again, the next sign-in is a session like any other.
+    vi.advanceTimersByTime(1000);
+    expect(await isIn(await signIn(oid))).toBe(true);
+
+    // The change in Entra is not undone when the database is away: it is only logged.
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    setSessionRevocationPortForTestsV1({
+      ...memory.port,
+      endPerson: () => Promise.reject(new Error('database down')),
+    });
+    await expect(endSessionsOfV1(testEnv, oid)).resolves.toBeUndefined();
+    expect(error).toHaveBeenCalledOnce();
+    error.mockRestore();
   });
 
   it('a cookie without an id is not a session', async () => {
