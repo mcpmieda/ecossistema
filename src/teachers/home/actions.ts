@@ -4,6 +4,7 @@ import {
   askWho,
   classesTold,
   groupCalled,
+  groupsCalled,
   lessonsTold,
   peopleOf,
   studentsTold,
@@ -13,7 +14,7 @@ import {
   type Told,
 } from './answers';
 import { nameOf } from './measures';
-import { NOTHING, partCalled, restOf, type Reading } from './understand';
+import { classIn, NOTHING, partCalled, restOf, type Reading } from './understand';
 
 /** The grades of a request, in the class that was said or, without it, the one of whoever they are of. */
 function gradesRead(action: ActionV1<'grade'>, known: Known, named: SchoolClass | null): Told {
@@ -37,6 +38,14 @@ function gradesRead(action: ActionV1<'grade'>, known: Known, named: SchoolClass 
   if (groups.size > 1)
     throw new Unanswered('São alunos de turmas diferentes. Diga as notas de uma turma por vez.');
   const target = said ?? [...groups][0] ?? known.group;
+  // Of a class with two subjects of theirs, and none said nor in sight, the teacher says which.
+  const isOne = named || (name ? classIn(name, known.group).isOfSubject : !people.length);
+  const both = isOne ? [target] : groupsCalled(target.label, known);
+  if (both.length > 1)
+    return {
+      line: 'De qual matéria?',
+      cards: both.map((one) => ({ label: nameOf(one), action: { ...action, class: nameOf(one) } })),
+    };
   const term = known.termOf(target.id);
   if (Number(when) && when !== String(term.id))
     return {
@@ -106,7 +115,7 @@ function toldOf(action: AssistantActionV1, known: Known, named: SchoolClass | nu
     case 'students':
       return studentsTold(action, known);
     case 'student':
-      return studentTold(action, named ? { ...known, group: named } : known);
+      return studentTold(action, named ? { ...known, group: named, inSight: true } : known);
     case 'classes':
       return classesTold(action, known);
     case 'lessons':

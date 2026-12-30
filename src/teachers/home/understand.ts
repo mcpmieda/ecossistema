@@ -87,6 +87,8 @@ export function classIn(
   rest: string;
   /** The class was said, and not only the subject. */
   isSaid: boolean;
+  /** The subject was said. */
+  isOfSubject: boolean;
 } {
   const said = CLASS_SAID.map((words) => words.exec(text)).find((found) => found !== null);
   let [label, rest] = [open.label, text];
@@ -106,6 +108,7 @@ export function classIn(
     label: subject ? `${label} de ${subjectName(subject)}` : label,
     rest,
     isSaid: said !== undefined,
+    isOfSubject: subject !== undefined,
   };
 }
 
