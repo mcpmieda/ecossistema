@@ -3914,3 +3914,17 @@ mais acesso ao centro. Tem que ser rápido, não pode ficar demorando não".
   navegador. **O navegador continua sendo o normal**, até o responsável comparar no celular dele. Os números estão em
   `docs/teachers/README.md`.
 - **Migration:** `gradebook-simplified/0044`, a aplicar ANTES do deploy.
+
+## BN-DEC-171 - O robô diz quem foi aprovado depois da recuperação final
+
+**Data:** 30/12/2026. **Origem:** responsável, no portal: "quantos alunos ficaram de recuperação em 2026" e, em seguida, "desses alunos aí
+quem foi aprovado". O robô não via o resultado da recuperação final; perguntado se podia aprender, o responsável respondeu que sim.
+
+- O robô responde quem ficou de recuperação final, quem passou nela, quem não passou, quem teve N/C, quem aguarda nota, quem passou
+  direto, qual turma teve mais ou menos e o resumo do fim do ano. De graça, inclusive "desses, quem foi aprovado?".
+- Com a recuperação final aberta ou fechada, "passou", "aprovado" e "reprovou" são do fim do ano. Com um trimestre dito, ou antes de ela
+  abrir, continuam sendo quem está na média ou abaixo.
+- **Aprovado é na matéria do professor**, pelas notas, igual à tela da recuperação dele. O resultado do ano depende das outras matérias e
+  do Conselho, que o portal não mostra; a resposta diz "na matéria".
+- **Quem foi reprovado pelo regimento** não faz recuperação (BN-DEC-068): fica fora da conta de quem ficou de recuperação e aparece à parte.
+- Para a IA vão só os números dessas respostas, sem nome, e só quando ela precisa pensar sobre as notas (BN-DEC-161).

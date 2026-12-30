@@ -1,7 +1,10 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { PGlite } from '@electric-sql/pglite';
 import { changeTeachersPortalV1 } from '../../../server/gradebook/application/teachers/portal-changes-v1';
-import { readRecoveriesV1 } from '../../../server/gradebook/application/teachers/recoveries-v1';
+import {
+  readFinalsV1,
+  readRecoveriesV1,
+} from '../../../server/gradebook/application/teachers/recoveries-v1';
 import { teachesAllV1 } from '../../../server/gradebook/application/teachers/own-students-v1';
 import { readMarkHistoryV1 } from '../../../server/gradebook/application/teachers/mark-history-v1';
 import { readClassHistoryV1 } from '../../../server/gradebook/application/teachers/class-history-v1';
@@ -822,6 +825,36 @@ describe('the final recoveries', () => {
     ]);
   });
 
+  it('is known of everybody at once, by the same calculation, and only in their own classes', async () => {
+    const finals = (person = teacher(HELENA)) => readFinalsV1(database(), person);
+    await grade();
+    expect(await finals()).toEqual({});
+    await closeTerm(3, schoolDayV1(-1));
+    const { classes } = await read();
+    const { id } = await portuguese();
+    const bia = { result: 'direct', total: 60 };
+    const now = async () => (await finals())[id];
+    expect(Object.keys(await finals()).sort()).toEqual(classes.map((one) => one.id).sort());
+    const ana = (result: string, total: number, ...marks: RecoveryMarkV1[]) => ({
+      [ANA]: { result, total, taken: marks.map((mark, at) => ({ term: at + 2, mark })) },
+      [BIA]: bia,
+    });
+    expect(await now()).toEqual(ana('to-come', 48, null, null));
+    await recover(2, null, 30);
+    await recover(3, null, 12);
+    expect(await now()).toEqual(ana('passed', 60, 30, 12));
+    await recover(3, 12, 11.5);
+    expect(await now()).toEqual(ana('failed', 59.5, 30, 11.5));
+    await recover(3, 11.5, 'NC');
+    expect(await now()).toEqual(ana('missed', 48, 30, 'NC'));
+    expect(Object.keys(await finals(teacher(MARCOS)))).not.toContain(id);
+    // Who is "Não reprova" passes with any grade, and an assisted student has no end by the grades.
+    await school.exec(`UPDATE gradebook.vinculo SET situacao=1 WHERE aluno_id=${ANA}`);
+    await school.exec(`UPDATE gradebook.vinculo SET situacao=2 WHERE aluno_id=${BIA}`);
+    expect(await now()).toEqual({ [ANA]: { result: 'direct', total: 48 } });
+    expect(await recoveries()).toEqual([]);
+  });
+
   it('never writes over what somebody else typed, and stops on its own day', async () => {
     await grade();
     await closeTerm(3, schoolDayV1(-1));
@@ -853,6 +886,11 @@ describe('the final recoveries', () => {
     expect(await recoveries()).toEqual([
       { ...ana, terms: [{ grade: 18 }, { grade: 10 }, { grade: 20 }], result: 'regiment' },
     ]);
+    const { id } = await portuguese();
+    expect((await readFinalsV1(database(), teacher(HELENA)))[id]![ANA]).toEqual({
+      result: 'regiment',
+      total: 48,
+    });
     expect(await recover(2, null, 20)).toEqual({ state: 'refused', reason: 'no-recovery' });
   });
 });

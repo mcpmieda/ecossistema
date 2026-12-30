@@ -1,11 +1,12 @@
 import { z } from 'zod';
-import type {
-  ActionV1,
-  AsksLeftV1,
-  AssistantActionV1,
-  AssistantAnswerV1,
-  AssistantModelV1,
-  AssistantRequestV1,
+import {
+  MEASURES_V1,
+  type ActionV1,
+  type AsksLeftV1,
+  type AssistantActionV1,
+  type AssistantAnswerV1,
+  type AssistantModelV1,
+  type AssistantRequestV1,
 } from '../../../../shared/teachers/assistant-v1';
 import { maskerV1, plainV1, REFS_V1 } from '../../../../shared/teachers/names-v1';
 import { inDigitsV1 } from '../../../../shared/teachers/numbers-v1';
@@ -49,10 +50,7 @@ const flag = or(z.boolean(), false);
 const list = <Kind extends z.ZodType>(kind: Kind) => or(z.array(kind), []);
 const when = or(z.coerce.string().pipe(z.enum(['', '1', '2', '3', 'year'])), '' as const);
 const first = or(z.enum(['most', 'least']), 'most' as const);
-const measure = {
-  of: z.enum(['sum', 'missing', 'below', 'share', 'change', 'mark', 'undone', 'blank', 'absences']),
-  part: words,
-};
+const measure = { of: z.enum(MEASURES_V1), part: words };
 export const actionSchemaV1 = z.union([
   z.object({
     do: z.literal('students'),

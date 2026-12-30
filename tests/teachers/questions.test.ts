@@ -1,9 +1,9 @@
-import './invented-school';
-import { describe, expect, it } from 'vitest';
+import { invented } from './invented-school';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { ActionV1, AssistantActionV1 } from '../../shared/teachers/assistant-v1';
 import { questionIn } from '../../src/teachers/home/questions';
 import { fluent } from '../../src/teachers/home/speech';
-import { classTerm, SCHOOL } from '../../src/teachers/school';
+import { classTerm, openSchool, SCHOOL } from '../../src/teachers/school';
 
 const shown = classTerm(SCHOOL.terms[0]!, SCHOOL.classes[0]!.parts);
 const asked = (said: string, last: AssistantActionV1 | null = null, named = '') =>
@@ -32,7 +32,11 @@ describe('a question that needs nobody else', () => {
       ['students', '', '', 'absences', '', 'most', 'absences>5'],
     ],
     ['quem tá no vermelho no 2º tri', ['students', '', '2', 'missing', '', 'most', 'below=1']],
-    ['quem passou direto?', ['students', '', 'year', 'sum', '', 'most', 'below=0']],
+    ['quem passou direto?', ['students', '', 'year', 'final', '', 'most', 'passed=1']],
+    ['quem foi aprovado em 2027', ['students', '', 'year', 'final', '', 'most', 'passed=1']],
+    ['quem não foi aprovado no 1º tri', ['students', '', '1', 'final', '', 'least', 'failed=1']],
+    ['quem vai ficar de recuperação?', ['students', '', '', 'final', '', 'most', 'recovery=1']],
+    ['qual turma tem mais gente de recuperação', ['classes', 'todas', '', 'recovery', '', 'most']],
     ['quem num fez o simulado', ['students', '', '', 'undone', 'Simulado', 'most', 'undone>0']],
     ['quem tá sem nota no caderno', ['students', '', '', 'blank', 'Caderno', 'most', 'blank>0']],
     ['de todas as turmas, quem é o melhor aluno', ['students', 'todas', '', 'sum', '', 'most']],
@@ -91,6 +95,144 @@ describe('a question that needs nobody else', () => {
     expect(asked('qual turma tá pior e por quê?')).toMatchObject({ do: 'classes', why: true });
     // Of one class it is not of all of them.
     expect(asked('como estão minhas turmas do', null, '8A')).toBeNull();
+  });
+});
+
+describe('how the year ended', () => {
+  beforeAll(() => openSchool(invented({ recovery: { closesOn: null, state: 'closed' } })));
+  afterAll(() => openSchool(invented()));
+  const [took, none, passed, failed] = ['recovery=1', 'recovery=0', 'passed=1', 'failed=1'];
+  const [waits, missed] = ['pending=1', 'missed=1'];
+  const ended = (where: string[], when = '', named = '') => [
+    ...['students', named, when, 'final', '', where.at(-1) === failed ? 'least' : 'most'],
+    ...where,
+  ];
+  const all = (named = '') => ['classes', named, '', 'final', '', 'most'];
+  const byClass = (of: string, first = 'most') => ['classes', 'todas', '', of, '', first];
+  it.each([
+    ['quantos alunos ficaram de recuperação em 2027', ended([took])],
+    ['e os de recuperação?', ended([took])],
+    ['como foi a recuperação?', ended([took])],
+    ['quem passou na recuperação final?', ended([took, passed])],
+    ['quem passou na final', ended([took, passed])],
+    ['quem não conseguiu passar na recuperação', ended([took, failed])],
+    ['quais alunos foram aprovados depois da prova de recuperação', ended([took, passed])],
+    ['quem passou?', ended([passed])],
+    ['quem já passou este ano', ended([passed])],
+    ['todo mundo passou?', ended([passed])],
+    ['quantos eu reprovei no ano', ended([failed])],
+    ['quem num foi aprovado', ended([failed])],
+    ['quem perdeu o ano', ended([failed])],
+    ['quem são os 3 reprovados', ended([failed])],
+    ['quem passou direto', ended([none, passed])],
+    ['quem passou por média', ended([none, passed])],
+    ['quem reprovou pelo regimento', ended([none, failed])],
+    ['quem se salvou na recuperação', ended([took, passed])],
+    ['quem não ficou de recuperação', ended([none])],
+    ['quem não foi pra recuperação', ended([none])],
+    ['quem não foi na recuperação', ended([missed])],
+    ['quem num fez a recuperação', ended([missed])],
+    ['quem ficou com N/C', ended([missed])],
+    ['quem tá sem nota na recuperação', ended([waits])],
+    ['quem ainda não fez a recuperação', ended([waits])],
+    ['quem está aguardando nota', ended([waits])],
+    // Each thing that is asked apart is one, and not who is all of them.
+    ['quantos passaram e quantos ficaram de recuperação', all()],
+    ['quantos passaram, quantos ficaram de recuperação e quantos reprovaram', all()],
+    ['quem passou direto e quem não passou', all()],
+    ['quantos passaram e reprovaram', all()],
+    ['qual o resultado final?', all()],
+    ['quem passou e quem não passou na recuperação', ended([took])],
+    ['quem ficou de recuperação e passou', ended([took, passed])],
+    ['quem é que passou na recuperação', ended([took, passed])],
+    ['qual turma teve mais alunos de recuperação?', byClass('recovery')],
+    ['que turma mais reprovou', byClass('failed')],
+    ['qual turma teve mais aprovados', byClass('passed')],
+    ['quantos reprovaram em cada turma', byClass('failed')],
+    // Of a trimester it is who is below in it, which the answer says.
+    ['quem passou no 1º trimestre', ended([passed], '1')],
+    ['quem ficou de recuperação no 1º tri', ended([took], '1')],
+    ['a {6A:4} passou na recuperação?', ['student', '{6A:4}', '', '']],
+    ['a {6A:4} fez a prova de recuperação?', ['student', '{6A:4}', '', '']],
+  ])('%s', (said, wanted) => expect(brief(said)).toEqual(wanted));
+  it('is not of an assessment, of what is to be opened or of who only passes by', () => {
+    for (const said of [
+      'quem passou na prova',
+      'mostra a recuperação do 8A',
+      'vai pra recuperação final',
+      'qual a maior nota da recuperação',
+      'como foi a recuperação do 1º trimestre',
+      'a {6A:4} passou na recuperação do simulado',
+      'a {6A:4} passou mal',
+      'pode passar',
+      'quem ainda pode passar',
+      'quem não passou direto',
+    ])
+      expect(asked(said)).toBeNull();
+    expect(asked('quem são os 3 reprovados')).toMatchObject({ top: 3 });
+  });
+  it('is of whoever the question before is of, when that is said', () => {
+    const recovery = asked('quantos alunos ficaram de recuperação', null, '8A')!;
+    const inIt = (...where: string[]) => ended(where, '', '8A');
+    expect(brief('desses alunos aí quem foi aprovado', recovery)).toEqual(inIt(took, passed));
+    // Who failed is not one of those who passed: it is of the ones before.
+    const best = asked('desses alunos aí quem foi aprovado', recovery)!;
+    expect(brief('e desses, quem reprovou?', best)).toEqual(inIt(took, failed));
+    // "E", heard as "é" too, after who took it, and the ones that were just counted.
+    for (const said of ['e quem não passou?', 'É quem não passou', 'quem são os 2 reprovados'])
+      expect(brief(said, recovery)).toEqual(inIt(took, failed));
+    expect(brief('e quem não?', best)).toEqual(inIt(took, failed));
+    expect(brief('e quem ficou sem nota', recovery)).toEqual(inIt(waits));
+    expect(brief('quem não fez', recovery)).toEqual(inIt(missed));
+    expect(brief('quem não passou?', recovery)).toEqual(ended([failed]));
+    expect(brief('quais deles são do', recovery, '9A')).toEqual(ended([took], '', '9A'));
+    expect(brief('e quem mais faltou?', recovery)?.slice(3)).toEqual(['absences', '', 'most']);
+    expect(brief('desses quem mais faltou', recovery)?.slice(3)).toEqual([
+      ...['absences', '', 'most'],
+      took,
+    ]);
+    // "E" goes on in the same class.
+    const all8A = asked('quantos reprovaram', null, '8A')!;
+    expect(brief('e quem passou', all8A)).toEqual(inIt(passed));
+    expect(brief('quem são os aprovados', all8A)).toEqual(inIt(passed));
+    expect(brief('e na recuperação?', all8A)).toEqual(inIt(took, failed));
+    expect(brief('e no 1º trimestre', all8A)).toEqual(ended([failed], '1', '8A'));
+    const ana = asked('como está a {6A:4}')!;
+    expect(brief('e na recuperação', ana)).toEqual(['student', '{6A:4}', '', '']);
+  });
+  it('is of who was below in a trimester, and never of who both is and is not', () => {
+    const below = asked('quem reprovou no 1º tri', null, '8A')!;
+    expect(brief('deles, quem passou?', below)).toEqual([
+      ...['students', '8A', '1', 'final', '', 'most'],
+      ...['below=1', passed],
+    ]);
+    // Of two trimesters at once, or of nobody that was said, Claude reads it.
+    for (const said of ['desses, quem ficou abaixo no ano', 'desses quem melhorou'])
+      expect(asked(said, below)).toBeNull();
+    expect(asked('desses, quem passou', asked('quem tirou a maior nota')!)).toBeNull();
+    expect(asked('desses, quem passou')).toBeNull();
+  });
+});
+it('waits for no other grade while the final recovery is open', () => {
+  openSchool(invented({ recovery: { closesOn: '2027-12-29', state: 'open' } }));
+  expect(brief('de quem ainda falta nota?')?.slice(3)).toEqual(['final', '', 'most', 'pending=1']);
+  expect(brief('quem tá sem nota na prova')?.at(-1)).toBe('blank>0');
+  openSchool(invented());
+});
+describe('who passes, before the year ends', () => {
+  it('is who is not below so far, and nothing more', () => {
+    const below = asked('quem está abaixo da média')!;
+    for (const said of [
+      'quem passou na recuperação',
+      'como foi a recuperação',
+      'quantos passaram e quantos reprovaram',
+      'vai pra recuperação',
+    ])
+      expect(asked(said)).toBeNull();
+    expect(asked('desses, quem passou', below)).toBeNull();
+    // Who is to take the final one is so by the whole year.
+    expect(brief('quem vai pra recuperação final')?.[2]).toBe('year');
+    expect(brief('quem está abaixo no segundo?')?.[2]).toBe('2');
   });
 });
 

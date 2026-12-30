@@ -1,8 +1,11 @@
+import type { PerformanceResponseV2 } from '../../../../shared/gradebook-contracts/performance/relational-performance-v2';
 import type {
   ClassRecoveriesV1,
+  FinalV1,
   RecoveryChangeV1,
   RecoveryMarkV1,
   RecoveryStudentV1,
+  TeachersFinalsV1,
   TeachersPortalAnswerV1,
 } from '../../../../shared/teachers/portal-v1';
 import type { SimplifiedRecoveryValueV1 } from '../../../../src/gradebook-domain/calculations/simplified/resolve-simplified-academic-engine-v1';
@@ -11,53 +14,86 @@ import type {
   GradebookPostgresTransactionalPortV1,
   GradebookPostgresTransactionV1,
 } from '../../persistence/postgres/postgres-database-v1';
-import { readRelationalPerformanceV2 } from '../read-models/performance/relational-performance-v2';
+import {
+  readRelationalPerformanceV2,
+  readRelationalPerformanceYearV2,
+} from '../read-models/performance/relational-performance-v2';
 import type { PerformanceProjectionV2 } from '../results/relational-performance-facts-v2';
-import { releasesV1 } from './agenda-v1';
+import { MINE_SQL_V1, releasesV1 } from './agenda-v1';
 import { refuse, subjectV1, withAuthorsV1, type ScopeV1 } from './portal-scope-v1';
 import { enterPortalV1, portalYearV1, type PortalPersonV1 } from './portal-v1';
 
 type TxV1 = GradebookPostgresTransactionV1;
 const TERMS = [1, 2, 3] as const;
 const RESULTS = {
+  'approved-direct': 'direct',
   'recovery-pending': 'to-come',
   'approved-after-recovery': 'passed',
   'not-approved': 'failed',
   'failed-no-show': 'missed',
   'failed-repeat': 'regiment',
-} as const satisfies Record<string, RecoveryStudentV1['result']>;
+} as const satisfies Record<string, FinalV1['result']>;
+/** Of a class, whoever has the year decided by the grades, and who is "Não reprova", who passes with any. */
+const matrixOf = (year: number, classId: number) => ({
+  transportVersion: 2 as const,
+  operation: 'matrix' as const,
+  year,
+  classId,
+  period: 'annual' as const,
+  mode: 'regular' as const,
+  statuses: [null, 1 as const, 7 as const],
+});
+type CollectV1 = NonNullable<Parameters<typeof readRelationalPerformanceV2>[2]>;
+/** Each of them, with what the calculation of the Centro has of a subject, over every subject of the class. */
+async function calculatedV1(read: (options: CollectV1) => Promise<PerformanceResponseV2>) {
+  let projections: ReadonlyMap<number, readonly PerformanceProjectionV2[]> = new Map();
+  const matrix = await read({ collect: (values) => (projections = values) });
+  if (matrix.state !== 'ready' || matrix.operation !== 'matrix')
+    throw new Error(`teachers-recoveries-${matrix.state}`);
+  return matrix.rows.map(({ student }) => ({
+    student,
+    inOffer: (id: number) => projections.get(student.id)?.find(({ offerId }) => offerId === id),
+  }));
+}
 const typedOf = (value: SimplifiedRecoveryValueV1): RecoveryMarkV1 => {
   if (value === null || value === 'RR') return null;
   return value === 'NC' ? 'NC' : value / 1000;
 };
 
-/** Who takes a final recovery of the subject, in which trimesters, and how each year ends: as the
- * calculation of the Centro has it, over every subject of the class. */
+/** The final recoveries a student takes in a subject, each with its grade: whom the regimento failed takes
+ * none. */
+const takenOf = ({ recovery, closing }: PerformanceProjectionV2) =>
+  TERMS.filter(
+    (term) =>
+      recovery?.recoveryTerms[term].applicable && recovery.classification !== 'failed-repeat',
+  ).map((term) => ({ term, mark: typedOf(closing.rec[term - 1]!) }));
+/** How the year ended in a subject; nothing while it is under way. */
+function finalOf(projection: PerformanceProjectionV2 | undefined): FinalV1 | null {
+  const recovery = projection?.recovery;
+  if (!recovery || recovery.classification === 'in-progress') return null;
+  const taken = takenOf(projection);
+  return {
+    result: RESULTS[recovery.classification],
+    total: (recovery.postRecoveryTotalMilli ?? recovery.originalTotalMilli) / 1000,
+    ...(taken.length > 0 && { taken }),
+  };
+}
+
+/** Who takes a final recovery of the subject, in which trimesters, and how each year ends. */
 async function classRecoveriesV1(
   tx: TxV1,
   { entry, of }: Pick<ScopeV1, 'entry' | 'of'>,
 ): Promise<ClassRecoveriesV1> {
-  let projections: ReadonlyMap<number, readonly PerformanceProjectionV2[]> = new Map();
-  const matrix = await readRelationalPerformanceV2(
-    tx,
-    {
-      transportVersion: 2,
-      operation: 'matrix',
-      year: entry.year,
-      classId: of.classId,
-      period: 'annual',
-      mode: 'regular',
-      statuses: [null, 7],
-    },
-    { collect: (values) => (projections = values) },
+  const everyone = await calculatedV1((options) =>
+    readRelationalPerformanceV2(tx, matrixOf(entry.year, of.classId), options),
   );
-  if (matrix.state !== 'ready' || matrix.operation !== 'matrix')
-    throw new Error(`teachers-recoveries-${matrix.state}`);
-  return matrix.rows.flatMap(({ student }): RecoveryStudentV1[] => {
-    const own = projections.get(student.id)?.find(({ offerId }) => offerId === of.offerId);
+  return everyone.flatMap(({ student, inOffer }): RecoveryStudentV1[] => {
+    const own = inOffer(of.offerId);
     const recovery = own?.recovery;
     if (!recovery?.recoveryRequired) return [];
-    const result = RESULTS[recovery.classification as keyof typeof RESULTS];
+    const taken = new Map(takenOf(own!).map(({ term, mark }) => [term, mark]));
+    const result =
+      RESULTS[recovery.classification as Exclude<keyof typeof RESULTS, 'approved-direct'>];
     return [
       {
         id: String(student.id),
@@ -65,8 +101,7 @@ async function classRecoveriesV1(
         name: student.name,
         terms: TERMS.map((term) => ({
           grade: own!.terms[term - 1]!.roundedMilli / 1000,
-          ...(recovery.recoveryTerms[term].applicable &&
-            result !== 'regiment' && { recovery: typedOf(own!.closing.rec[term - 1]!) }),
+          ...(taken.has(term) && { recovery: taken.get(term)! }),
         })),
         total: recovery.originalTotalMilli / 1000,
         after:
@@ -89,6 +124,39 @@ export async function readRecoveriesV1(
     const { recovery } = await portalYearV1(tx, entry.year);
     if (recovery.state === 'ahead') return [];
     return classRecoveriesV1(tx, { entry, of: await subjectV1(tx, entry, id) });
+  });
+}
+
+/** How the year ended for each student of the teacher, by the same calculation: the whole school in one
+ * reading, and nothing before the final recovery begins. */
+export async function readFinalsV1(
+  database: GradebookPostgresTransactionalPortV1,
+  person: PortalPersonV1,
+): Promise<TeachersFinalsV1> {
+  return database.transaction(async (tx) => {
+    await tx.executeNative('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY', []);
+    const entry = await enterPortalV1(tx, person);
+    if ((await portalYearV1(tx, entry.year)).recovery.state === 'ahead') return {};
+    const mine = await tx.query<Record<string, unknown>>(
+      `SELECT id,turma_id FROM (${MINE_SQL_V1}) m ORDER BY id`,
+      [entry.year, entry.offers],
+    );
+    const school = await readRelationalPerformanceYearV2(tx, entry.year);
+    if (typeof school === 'string') throw new Error(`teachers-recoveries-${school}`);
+    const found: Record<string, Record<string, FinalV1>> = {};
+    for (const classId of new Set(mine.map((row) => Number(row.turma_id)))) {
+      const everyone = await calculatedV1((options) =>
+        school.matrix(matrixOf(entry.year, classId), options),
+      );
+      for (const { id } of mine.filter((row) => Number(row.turma_id) === classId))
+        found[String(id)] = Object.fromEntries(
+          everyone.flatMap(({ student, inOffer }) => {
+            const final = finalOf(inOffer(Number(id)));
+            return final ? [[String(student.id), final] as const] : [];
+          }),
+        );
+    }
+    return found;
   });
 }
 

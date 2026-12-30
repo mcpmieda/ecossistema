@@ -119,6 +119,18 @@ export type RecoveryStudentV1 = {
 };
 /** Of one class of the teacher (`?recuperacao=<id>`). */
 export type ClassRecoveriesV1 = readonly RecoveryStudentV1[];
+/** How the year of a student ended in the subject, without a final recovery (`direct`) or after it, with how
+ * many points, which are those before it while they are not known after, and with what grade in the recovery
+ * of each trimester they took. */
+export type FinalV1 = {
+  result: RecoveryStudentV1['result'] | 'direct';
+  total: number;
+  taken?: readonly { term: TermIdV1; mark: RecoveryMarkV1 }[];
+};
+/** The end of the year in every class of the teacher (`PortalClassV1.id`), by student, once the final
+ * recovery begins (`?finais=1`). Whoever is not here has none yet, or has it by their status and not by
+ * the grades. */
+export type TeachersFinalsV1 = Readonly<Record<string, Readonly<Record<string, FinalV1>>>>;
 
 export type PortalBookingV1 = BookingV1 & { teacher: string; code: string };
 type ReminderV1 = { text: string; done: boolean };

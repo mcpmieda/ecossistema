@@ -196,6 +196,8 @@ function wished(text: string): Reading['booking'] {
   let weekday = named > 0 && named < 6 ? named : null;
   if (/\bamanha\b/u.test(text)) weekday = SCHOOL.today.weekday + 1;
   if (/\bhoje\b/u.test(text)) weekday = SCHOOL.today.weekday;
+  // "Pro dia da recuperação": nobody here knows which one it is.
+  if (weekday === null && (RECOVERY_SAID.test(text) || /\bdia d[ao]\b/u.test(text))) return null;
   return { wish, weekday, class: null, gives };
 }
 
@@ -489,7 +491,8 @@ export function understand(
     const unread = isMore ? text.trim().slice(0, LONGEST) : null;
     return { reading: { ...NOTHING, booking: isMore ? null : booking, unread }, part };
   }
-  const way = wayIn(words);
+  // "A recuperação paralela" is not the final one.
+  const way = said && RECOVERY_SAID.test(words) ? null : wayIn(words);
   if (way) return { reading: { ...NOTHING, ...way }, part };
   const grades = gradesIn(request, words, students, part, heard);
   if (grades) return { reading: { ...NOTHING, ...grades }, part };

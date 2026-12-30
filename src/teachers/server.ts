@@ -12,6 +12,7 @@ import {
   type ClassRecoveriesV1,
   type PortalRefusalV1,
   type TeachersAbsencesV1,
+  type TeachersFinalsV1,
   type TeachersPortalAnswerV1,
   type TeachersPortalChangeV1,
   type TeachersPortalV1,
@@ -37,8 +38,8 @@ function address(what: Record<string, string> = {}, path = TEACHERS_PORTAL_PATH_
   }
   return `${path}?${query}`;
 }
-async function read<What>(from: string): Promise<What> {
-  const response = await fetch(from, { credentials: 'same-origin', cache: 'no-store' });
+async function read<What>(from: string, signal?: AbortSignal): Promise<What> {
+  const response = await fetch(from, { credentials: 'same-origin', cache: 'no-store', signal });
   if (!response.ok) throw new PortalAwayError(response.status);
   return (await response.json()) as What;
 }
@@ -64,6 +65,28 @@ export async function readRecoveries(id: string): Promise<ClassRecoveriesV1 | nu
   const found = await read<ClassRecoveriesV1>(address({ recuperacao: id })).catch(() => null);
   return moves === before || !found ? found : readRecoveries(id);
 }
+/** Longer than the school takes to read how the year ended. */
+const ENDING_MS = 10_000;
+let ending: { at: number; read: Promise<TeachersFinalsV1 | null> } | null = null;
+/** How the year ended in every class: read when somebody asks, and once while nothing is sent; null when it
+ * could not be. */
+export async function readFinals(): Promise<TeachersFinalsV1 | null> {
+  const asked =
+    ending?.at === moves
+      ? ending
+      : {
+          at: moves,
+          read: read<TeachersFinalsV1>(
+            address({ finais: '1' }),
+            AbortSignal.timeout(ENDING_MS),
+          ).catch(() => null),
+        };
+  ending = asked;
+  const found = await asked.read;
+  // What failed is asked for again by whoever comes next, and what is from before something was sent, now.
+  if (!found && ending === asked) ending = null;
+  return found && asked.at !== moves ? readFinals() : found;
+}
 /** What was changed in a class, by whom and when; null when it could not be read. */
 export const readHistory = (id: string) =>
   read<ClassHistoryV1>(address({ historico: id })).catch(() => null);
@@ -71,6 +94,7 @@ export const readHistory = (id: string) =>
  * meanwhile: what came may be from before it. */
 export async function readAgain(): Promise<TeachersPortalV1 | null> {
   const before = moves;
+  ending = null;
   const portal = await readPortal().catch(() => null);
   return moves === before ? portal : null;
 }

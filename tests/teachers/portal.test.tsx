@@ -1,12 +1,13 @@
 // @vitest-environment jsdom
 import { invented, NOW } from './invented-school';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import type { ComponentType } from 'react';
 import { RELEASE_MS_V1 } from '../../src/platform/back-closes-overlay-v1';
 import { GradesPhone } from '../../src/teachers/grades';
 import { factsOf } from '../../src/teachers/home/facts';
 import { classTerm, openSchool, SCHOOL } from '../../src/teachers/school';
+import { readAgain } from '../../src/teachers/server';
 import type {
   ActionV1,
   AskedV1,
@@ -62,6 +63,11 @@ const answer = vi.fn((change: TeachersPortalChangeV1): TeachersPortalAnswerV1 =>
   change.operation === 'book' ? { state: 'saved', booking: 'nova' } : { state: 'saved' },
 );
 const absences = { 1: { 1005: 6 } };
+/** How the year ended, each time the page reads it. */
+const ENDED = {
+  1: { 1001: { result: 'passed', total: 62 }, 1002: { result: 'failed', total: 40 } },
+};
+const finals = vi.fn((): object | Promise<object> => ENDED);
 /** What the school has, when the page reads it again. */
 let school = invented();
 /** What the school was told of each request. */
@@ -133,6 +139,7 @@ globalThis.fetch = vi.fn(async (address: RequestInfo | URL, options?: RequestIni
   }
   if (options?.method !== 'POST') {
     if (url.includes('historico')) return Response.json(HISTORY);
+    if (url.includes('finais')) return Response.json(await finals());
     return Response.json(url.includes('faltas') ? absences : school);
   }
   const change = JSON.parse(String(options.body)) as TeachersPortalChangeV1;
@@ -310,6 +317,64 @@ describe('the robot’s field', () => {
       ),
     ).toBeTruthy();
     expect(asked).toHaveLength(0);
+  });
+  /** The final recovery is over, and nobody read how the year ended yet. */
+  const endYear = async () => {
+    openSchool(invented({ recovery: { closesOn: null, state: 'closed' } }));
+    onTestFinished(() => openSchool(invented()));
+    await readAgain();
+    finals.mockClear();
+    asked.length = 0;
+  };
+  it('reads how the year ended when somebody asks, and again only once something is sent', async () => {
+    await endYear();
+    open('hoje');
+    await ask('quem tirou a maior nota?');
+    expect(await screen.findByText(/^Maior soma no 1º trimestre/u)).toBeTruthy();
+    expect(finals).not.toHaveBeenCalled();
+    await ask('quantos alunos ficaram de recuperação em 2027');
+    expect(
+      await screen.findByText(
+        /^De recuperação final, nas suas 3 turmas: 2 de 81 alunos, 1 aprovado e 1 reprovado\. No fim do ano: Alana/u,
+      ),
+    ).toBeTruthy();
+    await ask('desses alunos aí quem foi aprovado');
+    expect(
+      await screen.findByText(
+        /^De recuperação final e aprovados na matéria, .*: 1 de 81 alunos\./u,
+      ),
+    ).toBeTruthy();
+    expect(finals).toHaveBeenCalledOnce();
+    expect(asked).toHaveLength(0);
+    await go('notas');
+    type(LATE, PROVA, '7');
+    await vi.waitFor(() => expect(sent).toHaveLength(1), 3000);
+    await ask('quem reprovou na recuperação?');
+    expect(
+      await screen.findByText(/^De recuperação final e reprovados na matéria, no 6A: 1 de 28/u),
+    ).toBeTruthy();
+    expect(finals).toHaveBeenCalledTimes(2);
+  });
+  it('gives up on it at once, takes nothing that is typed next, and does not read it twice', async () => {
+    await endYear();
+    let arrive = (_: object) => {};
+    finals.mockImplementationOnce(() => new Promise((done) => (arrive = done)));
+    open('hoje');
+    await ask('quem passou?');
+    await act(
+      async () => void fireEvent.click(await screen.findByRole('button', { name: 'Parar' })),
+    );
+    const box = screen.getByLabelText<HTMLTextAreaElement>('Peça ao portal');
+    await vi.waitFor(() => expect(box.value).toBe('quem passou?'), 3000);
+    fireEvent.change(box, { target: { value: 'na prova o Davi tirou 8' } });
+    await ask('quem reprovou?');
+    await vi.waitFor(() => expect(finals).toHaveBeenCalled(), 3000);
+    await act(async () => arrive(ENDED));
+    expect(
+      await screen.findByText(/^Reprovados na matéria, nas suas 3 turmas: 1 de/u),
+    ).toBeTruthy();
+    expect(finals).toHaveBeenCalledOnce();
+    expect(box.value).toBe('');
   });
   it('takes a request out of the hesitation of who speaks, and has none in the sound alone', async () => {
     asked.length = 0;
