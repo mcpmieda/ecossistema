@@ -66,6 +66,7 @@ Desenho aprovado pelo responsável em 29/12/2026: parede azul com branco e verme
 - **A tabela de notas desliza em uma peça só** (`.ts-slides`), com os títulos dentro; quem os mantém no topo da página é o próprio navegador (`view-timeline`). Um script que faça uma parte seguir a outra chega atrasado no celular, e a tabela treme. Navegador sem esse recurso mostra os títulos no começo da tabela.
 - **Imagens das salas e da escola:** sem pessoas, placas de carro, marcas ou trabalho de aluno.
 - **Robô:** entende sozinho os pedidos simples, no próprio navegador, e só propõe; quem grava é o professor. O que não entende vai ao Claude, quando há chave (abaixo). O microfone usa o reconhecimento de voz do navegador (abaixo).
+- **A resposta do robô não prende a tela (BN-DEC-172):** ela sai quando o professor deixa a guia, troca de tela, atualiza a página ou toca em qualquer outro lugar (`useInSight`, em `assistant.tsx`). Na sala, tocar num aluno é olhar de perto, e ela fica; tocar no chão a tira. O que chega com a guia escondida espera ser visto. Só a resposta sai: a nota que espera o "Gravar" e o que está sendo escrito ficam, e a conversa continua ("e no 7B?").
 
 ## O botão de gravar (BN-DEC-162)
 

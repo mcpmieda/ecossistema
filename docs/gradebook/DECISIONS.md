@@ -3928,3 +3928,13 @@ quem foi aprovado". O robô não via o resultado da recuperação final; pergunt
   do Conselho, que o portal não mostra; a resposta diz "na matéria".
 - **Quem foi reprovado pelo regimento** não faz recuperação (BN-DEC-068): fica fora da conta de quem ficou de recuperação e aparece à parte.
 - Para a IA vão só os números dessas respostas, sem nome, e só quando ela precisa pensar sobre as notas (BN-DEC-161).
+
+## BN-DEC-172 - A resposta do robô sai da tela quando o professor segue adiante
+
+**Data:** 30/12/2026. **Origem:** responsável: "se a página atualizar ou ela sair da guia e voltar, a resposta dele some, algo do tipo pra
+não ficar lá o tempo todo pra o professor não precisar ficar o tempo todo apertando no x? Só a visualização."
+
+- A resposta sai quando o professor deixa a guia, atualiza a página, troca de tela ou toca em qualquer outro lugar. O X continua.
+- Na sala, com os alunos da resposta acesos, tocar num aluno não a tira; tocar no chão, sim.
+- **Só a resposta sai.** Nota que espera o "Gravar" fica até ele gravar ou descartar, e a pergunta seguinte ainda pode ser "e no 7B?".
+- Não há tempo contado para a resposta longa: cada um lê no seu ritmo. Aviso curto continua saindo em 9 segundos.
