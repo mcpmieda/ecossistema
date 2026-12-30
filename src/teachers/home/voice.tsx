@@ -46,11 +46,19 @@ const REASONS: Record<string, Unheard> = {
   offline: 'offline',
   taken: 'taken',
 };
+/** What is known of what was said out loud. */
+export type Spoken = {
+  /** What else it may have been. */
+  others: readonly string[];
+  /** How long it took, in ms, for the microphone to open, to be spoken and to be written. */
+  opened: number;
+  spoken: number;
+  written: number;
+};
 type Told = {
   /** What has been understood until now. */
   write: (text: string) => void;
-  /** With what else may have been said. */
-  send: (text: string, others: readonly string[]) => void;
+  send: (text: string, spoken: Spoken) => void;
   unheard: (why: Unheard) => void;
 };
 
@@ -60,7 +68,10 @@ type Now = {
   /** The same with a piece of it as it may also have been. */
   others: readonly string[];
   coming: string;
+  /** When it was touched, began to hear and was let go. */
   from: number;
+  heard: number;
+  over: number;
   held: boolean;
   dropped: boolean;
   cut: boolean;
@@ -70,6 +81,8 @@ const NOTHING_SAID: Now = {
   others: [],
   coming: '',
   from: 0,
+  heard: 0,
+  over: 0,
   held: false,
   dropped: false,
   cut: false,
@@ -112,7 +125,7 @@ export function useVoice(dictation: Dictation | null, told: Told) {
       if (!isOn) return;
       isOn = false;
       for (const timer of Object.values(timers.current)) clearTimeout(timer);
-      const { said, others, coming, from, dropped, cut } = now.current;
+      const { said, others, coming, from, heard, over, dropped, cut } = now.current;
       const text = (said + coming).trim();
       const why = REASONS[reason ?? ''];
       now.current.held = false;
@@ -132,10 +145,12 @@ export function useVoice(dictation: Dictation | null, told: Told) {
         return unheard(why ?? 'dropped');
       }
       if (text)
-        return send(
-          text,
-          others.map((other) => (other + coming).trim()),
-        );
+        return send(text, {
+          others: others.map((other) => (other + coming).trim()),
+          opened: Math.round(heard - from),
+          spoken: Math.round(over - heard),
+          written: Math.round(performance.now() - over),
+        });
       return unheard(performance.now() - from < HELD_MS * 2 ? 'touch' : 'silence');
     };
     const isHeard = () => {
@@ -177,6 +192,7 @@ export function useVoice(dictation: Dictation | null, told: Told) {
         if (isAlone) lock();
         if (hasBegun) return;
         hasBegun = true;
+        now.current.heard = performance.now();
         setBegan(true);
         navigator.vibrate?.(20);
         timers.current.silence = window.setTimeout(() => setSilent(true), SILENT_MS);
@@ -208,6 +224,7 @@ export function useVoice(dictation: Dictation | null, told: Told) {
     }
     if (!now.current.held) return;
     now.current.held = false;
+    now.current.over = performance.now();
     now.current.cut ||= how === 'keep';
     // The browser's question stays until it is answered.
     if (asking) return;

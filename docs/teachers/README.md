@@ -113,6 +113,14 @@ Como o do WhatsApp: segurar grava, soltar envia, arrastar para a esquerda cancel
 - **Falhou, demorou ou recusou:** o robô diz se foi a internet ou a IA, e o pedido fica na caixa para tentar de novo. No log fica só o tipo da falha.
 - **Modelo e custo:** o modelo é escolhido no Painel, entre os de `MODELS`, que guarda o nome e o preço de cada um. Mudou a versão, mude ali e em `ASSISTANT_MODELS_V1`. O gasto fica em `gradebook.assistente_uso`.
 
+**Os pedidos guardados (BN-DEC-167).** Cada pedido vai para `gradebook.assistente_pedido` quando a resposta aparece (`tellAsked`, `POST …?registro=1`), sem ninguém esperar por ele: o que foi pedido, a resposta como o professor leu, quem entendeu, a ação, o custo e os tempos (abrir o microfone, falar, escrever, responder). "Obrigado", "gravar" e "desfazer" não vão. Apaga sozinho depois de 90 dias. Para treinar, comece pelo Painel, em "IA" e "Não entendidos":
+
+- a mesma pergunta muitas vezes na IA: ensine em `questions.ts` ou `understand.ts`, e ela passa a sair de graça;
+- palavra trocada pelo microfone que o som não resolveu: `SAYINGS`, em `hearing.ts`;
+- jeito de falar que é só desta escola: "Ensinar o robô".
+
+Os textos têm nome de aluno: leia no banco ou no Painel, e nunca copie para o repositório.
+
 **A chave, como foi feita em 30/12/2026.** Ela é como uma senha: quem gera e cola é o responsável, e nunca passa por conversa, issue ou commit. Para trocar:
 
 1. Em `platform.claude.com`, na organização onde cai o crédito do plano Team (claude.ai › Configurações da organização › Cobrança › Créditos da API diz qual): **Chaves de API › Criar chave › Em outro lugar**. Conta vinculada: a conta de serviço `portal-do-professor`, com a função Desenvolvedor. Escopo: espaço de trabalho padrão.

@@ -52,7 +52,7 @@ const measure = {
   of: z.enum(['sum', 'missing', 'below', 'share', 'change', 'mark', 'undone', 'blank', 'absences']),
   part: words,
 };
-const actionSchema = z.union([
+export const actionSchemaV1 = z.union([
   z.object({
     do: z.literal('students'),
     classes: list(z.string()),
@@ -101,7 +101,7 @@ const actionSchema = z.union([
   z.object({ do: z.literal('ask'), line: z.string(), choices: list(z.string()) }),
   z.object({ do: z.literal('say'), line: z.string() }),
 ]) satisfies z.ZodType<AssistantActionV1>;
-const answerSchema = z.object({ action: actionSchema });
+const answerSchema = z.object({ action: actionSchemaV1 });
 
 export const assistantRequestSchemaV1 = z
   .object({
@@ -111,7 +111,7 @@ export const assistantRequestSchemaV1 = z
     maybe: z.array(text(2000)).max(12).default([]),
     before: z
       .array(
-        z.object({ asked: text(2000), did: actionSchema.nullable(), said: text(2000) }).strict(),
+        z.object({ asked: text(2000), did: actionSchemaV1.nullable(), said: text(2000) }).strict(),
       )
       .max(4),
     school: z.array(text(1000)).max(20),
@@ -433,5 +433,6 @@ export async function askAssistantV1(
     state: 'read',
     action: isTheirs ? action : { ...action, marks: [], rest: null, doubt: ' ' },
     left: turn.left,
+    cost: micros,
   };
 }

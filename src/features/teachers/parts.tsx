@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import {
+  Alert,
   AlertDialog,
   Avatar,
   Button,
@@ -10,10 +11,11 @@ import {
   Switch,
   TextField,
 } from '@heroui/react';
-import { X } from 'lucide-react';
+import { X, type LucideIcon } from 'lucide-react';
 import type { TeacherV1 } from '../../../shared/teachers/panel-v1';
 import { teacherPhotoSrcV1 } from '../../../shared/teachers/portal-v1';
-import { firstNames, initials } from './panel-data';
+import { DeskEmptyV1, DeskLinesSkeletonV1 } from '../../shared/ui/desk-v1';
+import { firstNames, initials, type Pages } from './panel-data';
 
 /** A choice from a list, on one line. */
 export function Pick<Id extends string>({
@@ -200,5 +202,53 @@ export function Line({
         <X size={16} aria-hidden="true" />
       </Button>
     </li>
+  );
+}
+
+/** The day and the hour of something. */
+export const when = (iso: string) =>
+  new Date(iso).toLocaleString('pt-BR', {
+    day: '2-digit',
+    month: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+/** A list that comes a page at a time: its lines, that there are none or that they could not be read, and
+ * the way to the ones before. */
+export function PagedLines<Line>({
+  pages: { lines, failed, more, next },
+  icon,
+  empty,
+  failed: why,
+  children,
+}: Readonly<{
+  pages: Pages<Line>;
+  icon: LucideIcon;
+  empty: string;
+  failed: string;
+  children: (lines: readonly Line[]) => ReactNode;
+}>) {
+  return (
+    <>
+      {failed ? (
+        <Alert status="danger">
+          <Alert.Indicator />
+          <Alert.Content>
+            <Alert.Title>{why}</Alert.Title>
+          </Alert.Content>
+          <Button size="sm" variant="secondary" onPress={next}>
+            Tentar de novo
+          </Button>
+        </Alert>
+      ) : null}
+      {lines?.length ? children(lines) : null}
+      {lines?.length === 0 ? <DeskEmptyV1 icon={icon}>{empty}</DeskEmptyV1> : null}
+      {lines || failed ? null : <DeskLinesSkeletonV1 lines={4} />}
+      {more ? (
+        <Button size="sm" variant="secondary" onPress={next}>
+          Mostrar mais
+        </Button>
+      ) : null}
+    </>
   );
 }

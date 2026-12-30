@@ -102,9 +102,38 @@ export type AssistantRequestV1 = {
  * school's with the month. They are `ending` from nine in ten on: before it nobody is told. */
 export type AsksLeftV1 = { many: number; until: 'day' | 'month'; ending: boolean };
 export type AssistantAnswerV1 =
-  | { state: 'read'; action: AssistantActionV1; left: AsksLeftV1 }
+  /** What it `cost` is in millionths of a dollar. */
+  | { state: 'read'; action: AssistantActionV1; left: AsksLeftV1; cost: number }
   | { state: 'over'; left: AsksLeftV1 }
   /** Claude did not answer, or not in a way that can be used. */
   | { state: 'away' }
   /** Without the key, or switched off in the Painel: the robot goes on with what it understands alone. */
   | { state: 'off' };
+
+/** A request as the school keeps it for a while, to train the robot with: what was asked, what came of it
+ * and who understood it. */
+export type AskedV1 = {
+  /** Out loud, written or touched in a card. */
+  from: 'voice' | 'typed' | 'card';
+  text: string;
+  /** What the robot answered, as the teacher read it. */
+  said: string;
+  /** The page by itself, for nothing, Claude, or neither of them. */
+  by: 'page' | 'claude' | 'nobody';
+  did: AssistantActionV1 | null;
+  /** The class and the page in sight. */
+  where: string;
+  /** In millionths of a dollar. */
+  cost: number;
+  /** In milliseconds: until the microphone was open, while somebody spoke, until the words came and, for
+   * every request, until the answer. */
+  opened: number | null;
+  spoken: number | null;
+  written: number | null;
+  answered: number;
+};
+/** `at` is ISO. */
+export type AskedLineV1 = Omit<AskedV1, 'did'> & { id: string; at: string };
+/** As many as come at once, from the newest, and for how many days each is kept. */
+export const ASKED_PAGE_V1 = 50;
+export const ASKED_DAYS_V1 = 90;

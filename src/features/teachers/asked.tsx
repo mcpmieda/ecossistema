@@ -1,0 +1,102 @@
+import { useState } from 'react';
+import { Button } from '@heroui/react';
+import { ArrowLeft, MessagesSquare } from 'lucide-react';
+import type { AskedLineV1 } from '../../../shared/teachers/assistant-v1';
+import { DeskCardV1, DeskChoiceV1, DeskValueV1, type DeskToneV1 } from '../../shared/ui/desk-v1';
+import { useAsked, usePanel } from './panel-data';
+import { nameOf, PagedLines, when } from './parts';
+
+/** Whoever is none of the teachers was in the place of one. */
+export const askerOf = (teachers: Parameters<typeof nameOf>[0], oid: string) =>
+  teachers.some((one) => one.oid === oid) ? nameOf(teachers, oid) : 'Administração';
+
+type By = AskedLineV1['by'];
+const BY: Readonly<Record<By, { label: string; tone: DeskToneV1 }>> = {
+  page: { label: 'Grátis', tone: 'success' },
+  claude: { label: 'IA', tone: 'accent' },
+  nobody: { label: 'Não entendeu', tone: 'warning' },
+};
+const SHOWN: readonly { id: By | 'all'; label: string }[] = [
+  { id: 'all', label: 'Todos' },
+  { id: 'page', label: 'Grátis' },
+  { id: 'claude', label: 'IA' },
+  { id: 'nobody', label: 'Não entendidos' },
+];
+const FROM = { voice: 'Falou', typed: 'Escreveu', card: 'Tocou' } as const;
+/** So little of a dollar takes four places. */
+const price = (micros: number) =>
+  (micros / 1_000_000).toLocaleString('pt-BR', {
+    style: 'currency',
+    currency: 'USD',
+    minimumFractionDigits: 4,
+  });
+const seconds = (ms: number) => `${(ms / 1000).toFixed(1).replace('.', ',')} s`;
+/** How long each step took: the first three are only of who spoke. */
+const timesOf = ({ opened, spoken, written, answered }: AskedLineV1) =>
+  [
+    ['abriu', opened],
+    ['falou', spoken],
+    ['escreveu', written],
+    ['respondeu', answered],
+  ].flatMap(([step, ms]) => (typeof ms === 'number' ? [`${step} ${seconds(ms)}`] : []));
+
+function Asked({ line }: Readonly<{ line: AskedLineV1 }>) {
+  const { label, tone } = BY[line.by];
+  return (
+    <li>
+      <header>
+        <DeskValueV1 tone={tone}>
+          {label}
+          {line.cost ? ` ${price(line.cost)}` : null}
+        </DeskValueV1>
+        <small>
+          {FROM[line.from]} · {line.where}
+        </small>
+        <time dateTime={line.at}>{when(line.at)}</time>
+      </header>
+      <strong>{line.text}</strong>
+      <p>{line.said}</p>
+      <small>{timesOf(line).join(' · ')}</small>
+    </li>
+  );
+}
+/** What a teacher asked of the robot, from the newest: what was heard and answered, who understood it, for
+ * how much and how fast. */
+export function AskedOf({ oid, onBack }: Readonly<{ oid: string; onBack: () => void }>) {
+  const { panel } = usePanel();
+  const [shown, setShown] = useState<By | 'all'>('all');
+  const pages = useAsked(oid, shown === 'all' ? null : shown);
+  return (
+    <DeskCardV1
+      icon={MessagesSquare}
+      title={`Pedidos de ${askerOf(panel.teachers, oid)}`}
+      actions={
+        <Button size="sm" variant="secondary" onPress={onBack}>
+          <ArrowLeft size={16} />
+          Voltar
+        </Button>
+      }
+    >
+      <DeskChoiceV1
+        label="Quem entendeu"
+        items={SHOWN.map(({ id, label }) => ({ id, label }))}
+        value={shown}
+        onChange={setShown}
+      />
+      <PagedLines
+        pages={pages}
+        icon={MessagesSquare}
+        empty="Nenhum pedido."
+        failed="Não foi possível ler os pedidos."
+      >
+        {(lines) => (
+          <ul className="tpanel-asked">
+            {lines.map((line) => (
+              <Asked key={line.id} line={line} />
+            ))}
+          </ul>
+        )}
+      </PagedLines>
+    </DeskCardV1>
+  );
+}

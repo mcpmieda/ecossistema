@@ -9,6 +9,7 @@ import { factsOf } from '../../src/teachers/home/facts';
 import { classTerm, openSchool, SCHOOL } from '../../src/teachers/school';
 import type {
   ActionV1,
+  AskedV1,
   AssistantActionV1,
   AssistantAnswerV1,
   AssistantRequestV1,
@@ -63,6 +64,8 @@ const answer = vi.fn((change: TeachersPortalChangeV1): TeachersPortalAnswerV1 =>
 const absences = { 1: { 1005: 6 } };
 /** What the school has, when the page reads it again. */
 let school = invented();
+/** What the school was told of each request. */
+const told: AskedV1[] = [];
 /** What Claude was asked, and what it answers. */
 const asked: AssistantRequestV1[] = [];
 /** Nothing is that the school is not reached. */
@@ -117,6 +120,10 @@ const HISTORY = ((): ClassHistoryV1 => {
 globalThis.fetch = vi.fn(async (address: RequestInfo | URL, options?: RequestInit) => {
   const url = String(address);
   if (!url.includes('/teachers-portal')) return new Response(null, { status: 404 });
+  if (url.includes('registro')) {
+    told.push(JSON.parse(String(options!.body)) as AskedV1);
+    return Response.json({ state: 'kept' });
+  }
   if (url.includes('pedido')) {
     const request = JSON.parse(String(options!.body)) as AssistantRequestV1;
     asked.push(request);
@@ -174,6 +181,7 @@ beforeEach(() => {
   address('');
   localStorage.clear();
   sent.length = 0;
+  told.length = 0;
   claude = { state: 'off' };
   onLeave.mockClear();
   openYear.mockClear();
@@ -391,11 +399,50 @@ describe('the robot’s field', () => {
     open('hoje');
     await speak('Quem não fez a prova no norma água?');
     const left = { many: 40, until: 'day' as const, ending: false };
-    claude = { state: 'read', action: { do: 'say', line: 'Não achei.' }, left };
+    claude = { state: 'read', action: { do: 'say', line: 'Não achei.' }, left, cost: 1 };
     await touch('Outra coisa');
     await vi.waitFor(() => expect(asked).toHaveLength(1), 3000);
     expect(asked[0]).toMatchObject({ text: 'Quem não fez a prova no norma água?', isSpoken: true });
     expect(asked[0]!.maybe).toContain('9A');
+  });
+  it('tells the school what was asked, who understood it, for how much and how fast', async () => {
+    open('hoje');
+    await speak('Quem não fez a prova no norma água?');
+    await touch('9A');
+    await vi.waitFor(() => expect(told).toHaveLength(2), 3000);
+    const [spoken, card] = told;
+    expect(spoken).toMatchObject({
+      from: 'voice',
+      text: 'Quem não fez a prova no norma água?',
+      said: 'Você quis dizer? 9A',
+      by: 'page',
+      did: null,
+      where: 'Hoje',
+      cost: 0,
+    });
+    for (const ms of [spoken!.opened, spoken!.spoken, spoken!.written, spoken!.answered])
+      expect(ms).toBeGreaterThanOrEqual(0);
+    expect(card).toMatchObject({ from: 'card', by: 'page', opened: null, cost: 0 });
+    expect(card!.said).toMatch(/no 9A/u);
+    // What Claude reads costs, and has the names back.
+    const left = { many: 40, until: 'day' as const, ending: false };
+    claude = {
+      state: 'read',
+      action: { do: 'say', line: 'Fale com {6A:2}.' },
+      left,
+      cost: 2600,
+    };
+    await ask('com quem eu falo disso');
+    await vi.waitFor(() => expect(told).toHaveLength(3), 3000);
+    expect(told[2]).toMatchObject({ from: 'typed', by: 'claude', cost: 2600 });
+    expect(told[2]!.said).toMatch(/^Fale com Breno/u);
+    claude = { state: 'off' };
+    await ask('com quem eu falo disso agora');
+    await vi.waitFor(() => expect(told).toHaveLength(4), 3000);
+    expect(told[3]).toMatchObject({ by: 'nobody', cost: 0 });
+    // Good manners teach nothing.
+    await ask('obrigado');
+    expect(told).toHaveLength(4);
   });
   it('sends nothing when the microphone is dragged to the left', async () => {
     open('notas');
@@ -504,7 +551,8 @@ describe('the robot’s field', () => {
       thought = null;
     });
     const left = { many: 40, until: 'day' as const, ending: false };
-    const answers = (action: AssistantActionV1) => void (claude = { state: 'read', action, left });
+    const answers = (action: AssistantActionV1) =>
+      void (claude = { state: 'read', action, left, cost: 1 });
     const say = (line: string) => answers({ do: 'say', line });
     const GRADE: ActionV1<'grade'> = {
       do: 'grade',
@@ -567,7 +615,12 @@ describe('the robot’s field', () => {
     });
     it('sees the grades only when it asks for them, by the number, and then answers', async () => {
       answers({ do: 'study', classes: [], who: ['6A:2'], when: '' });
-      thought = { state: 'read', action: { do: 'say', line: 'A Prova pesa em {6A:2}.' }, left };
+      thought = {
+        state: 'read',
+        action: { do: 'say', line: 'A Prova pesa em {6A:2}.' },
+        left,
+        cost: 1,
+      };
       open('notas');
       await ask('o que eu faço pra ajudar o Breno Lima?');
       expect(await screen.findByText('A Prova pesa em Breno Barreto.')).toBeTruthy();
