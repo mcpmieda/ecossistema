@@ -76,7 +76,10 @@ export type Heard = {
 /** A name, with everybody it may be of. */
 const NAMED = /\{\w+:\d+\}(?:\|\{\w+:\d+\})*/gu;
 /** Somebody by the number in the call. */
-const NUMBERED = /(?<!\p{L})(?:n[uú]mero|alun[oa](?: n[uú]mero)?) (\d{1,2})(?!\d)/giu;
+const NUMBERED = new RegExp(
+  String.raw`(?<!\p{L})(?:n(?:[uú]mero|[º°.])?|alun[oa](?: n[uú]mero)?) (\d{1,2})(?!\d)`,
+  'giu',
+);
 /** Everybody in the teacher's classes, each class once: the same until a grade changes. */
 type Somebody = { code: string; number: number; name: string };
 const EVERYBODY = new WeakMap<Known['grades'], readonly Somebody[]>();
@@ -162,12 +165,14 @@ function listener({ grades, group, inSight }: Known, isSpoken: boolean) {
 /** What was understood of a request, or why it cannot be done, and the action it came from. Without
  * `isRead` it is not all of it, and somebody else has to read it. */
 type Alone = { isRead: boolean; reading: Reading | string | null; did: AssistantActionV1 | null };
+/** What was done for the request before, and whether its answer is still on the page. */
+type Talk = { last: AssistantActionV1 | null; isGoingOn?: boolean };
 const UNREAD: Alone = { isRead: false, reading: null, did: null };
 function aloneIn(
   { isSpoken, request, named, isSaid, exact, masked, isApart }: Said,
   { students, term, part }: Aim,
   known: Known,
-  last: AssistantActionV1 | null,
+  { last, isGoingOn }: Talk,
 ): Alone {
   const question = questionIn(masked, {
     named: exact ? nameOf(exact) : (named?.label ?? ''),
@@ -175,6 +180,7 @@ function aloneIn(
     inSight: known.inSight,
     shown: term,
     last,
+    isGoingOn,
   });
   if (question) return { isRead: true, reading: readAction(question, known, exact), did: question };
   // Only the class to open was said.
@@ -313,17 +319,12 @@ const NEARLY = 0.5;
 /** What a request is, from each way it may have been heard: the first that the robot understands alone or,
  * with none, what it understands with a piece of it changed for what sounds like it. A class only opens:
  * between two it is the nearest, and the other is a touch away. */
-export function hear(
-  texts: readonly string[],
-  how: How,
-  known: Known,
-  last: AssistantActionV1 | null,
-): Hearing {
+export function hear(texts: readonly string[], how: How, known: Known, talk: Talk): Hearing {
   const { listen, withoutNames } = listener(known, how !== 'typed');
   const read = (text: string): Read => {
     const heard = listen(text);
     const aim = aimAt(heard.target, known);
-    return { heard, aim, alone: aloneIn(heard.said, aim, known, last) };
+    return { heard, aim, alone: aloneIn(heard.said, aim, known, talk) };
   };
   const all = texts.map(read);
   const understood = all.filter((one) => isUnderstood(one) && isAsHeard(one, all[0]!));

@@ -45,7 +45,7 @@ beforeAll(() => {
 });
 /** What is made of what was heard: the class it opens, the question, the grades or what may be touched. */
 const made = (heard: string | string[], last: AssistantActionV1 | null = null) => {
-  const { alone, heard: found, is, choices } = hear([heard].flat(), 'heard', known, last);
+  const { alone, heard: found, is, choices } = hear([heard].flat(), 'heard', known, { last });
   const { reading, did, isRead } = alone;
   const marks = typeof reading === 'object' ? reading?.marks : undefined;
   return {
@@ -123,7 +123,9 @@ describe('what is heard right', () => {
       'apaga tudo aí',
       'bota todo mundo na mesa',
       'que dia eu tenho aula com essa turma mesmo',
-      'sexta eu largo que horas',
+      'sexta eu largo antes de vocês',
+      // Said to who is in the room: it does not sound like "sem nota".
+      'número 4 senta por favor',
     ])
       expect(made(said)).toMatchObject({ is: 'sure', isRead: false, choices: [] });
   });
@@ -188,9 +190,9 @@ describe('what is heard right', () => {
     expect(choices).toContain('9B');
   });
   it('is not changed when it was typed, nor when the teacher said it was something else', () => {
-    const typed = hear(['abre o cesto a'], 'typed', known, null);
+    const typed = hear(['abre o cesto a'], 'typed', known, { last: null });
     expect(typed.alone.isRead).toBe(false);
-    const other = hear(['abre pra mim eu não sei'], 'else', known, null);
+    const other = hear(['abre pra mim eu não sei'], 'else', known, { last: null });
     expect(other).toMatchObject({ is: 'sure', choices: [], alone: { isRead: false } });
     // Who reads it next knows what else it sounds like, and none of what it is not.
     expect(other.near).not.toContain('9C');
@@ -218,7 +220,7 @@ describe('a name as the microphone writes it', () => {
     const others = Object.fromEntries(SCHOOL.classes.map(({ id }) => [id, []]));
     const grades = { ...others, [there.id]: peopleOf(THERE), [here.id]: peopleOf(HERE) };
     const at = { ...known, group: here, grades };
-    const { is, choices, alone, near } = hear([heard], how, at, null);
+    const { is, choices, alone, near } = hear([heard], how, at, { last: null });
     const { did, reading } = alone;
     const marks = typeof reading === 'object' ? reading?.marks : undefined;
     const doubts = typeof reading === 'object' ? reading?.doubts : undefined;

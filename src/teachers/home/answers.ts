@@ -29,6 +29,7 @@ import {
   type Part,
   type SchoolClass,
   type Student,
+  type Term,
 } from '../school';
 import { subjectName } from '../subjects';
 import type { BookingsState } from './bookings';
@@ -365,7 +366,9 @@ function besides(
   const [missed, waiting] = [manyOf(ENDED_AS.missed), manyOf(ENDED_AS.pending)];
   const others = (value: number, text: string) => (value ? ` ${text}: ${value}.` : '');
   if (only.of === 'pending') return { went: '', also: others(missed, 'Fora esses, com N/C') };
-  if (only.of !== 'recovery') return { went: '', also: others(waiting, capital(WAITING)) };
+  const hasPassed = only.of === 'failed' && manyOf(ENDED_AS.failed) > 0;
+  const passed = hasPassed ? others(manyOf(ENDED_AS.passed), 'Aprovados') : '';
+  if (only.of !== 'recovery') return { went: '', also: passed + others(waiting, capital(WAITING)) };
   const failed: Way = [manyOf(['failed', 'missed']), missed, 'com N/C'];
   const went = waysTold([manyOf(['passed']), 0, ''], failed, waiting);
   // With two subjects in a class the same student may be in both.
@@ -422,6 +425,27 @@ function countTold(
   const whom = isOfIt ? `${all} que ${all === 1 ? 'ficou' : 'ficaram'} nela` : many(all, 'aluno');
   return `${fits} de ${whom} (${percentOf(fits, all)})`;
 }
+/** The first of them, each with what they have. Whoever has no grade in the final recovery has no points to
+ * tell. */
+function whoTold(
+  rows: readonly { who: string; text: string; ref: string }[],
+  { of, where, top }: ActionV1<'students'>,
+): string {
+  const [only, ...more] = where;
+  if (only && !more.length && NO_GRADE.includes(only.of) && holds(only, 1))
+    return `${fewOf(rows.map(({ who }) => who))}.`;
+  if (!only) return listed(rows, top || FEW, false);
+  const points = of === 'final' ? 'No fim do ano: ' : '';
+  // Of two subjects in a class, the same student is there twice.
+  const uniqueIn = (some: typeof rows) => new Set(some.map(({ ref }) => ref)).size;
+  const left = uniqueIn(rows) - uniqueIn(rows.slice(0, top || FEW));
+  return points + listed(rows, top || FEW, true, left);
+}
+/** Whoever answers is lit in the class that is in sight, or that opens. */
+function litIn(group: SchoolClass, open: boolean, { inSight, group: near }: Known) {
+  if (open) return opening(group);
+  return inSight && group === near ? { target: group } : null;
+}
 /** Of what changed, the period is two of them. */
 const changesFirst = (one: MeasureV1, other: MeasureV1) =>
   Number(other.of === 'change') - Number(one.of === 'change');
@@ -461,41 +485,26 @@ export function studentsTold(asked: ActionV1<'students'>, known: Known): Told {
     return { line: `Ninguém ${nobody || 'para mostrar'}${at}.${isLast}`, cards };
   }
 
-  const top = action.top || FEW;
-  const whoIs = ({ group, student }: Row) =>
-    refOf(group, student) + (groups.length > 1 ? ` (${calledIn(group)})` : '');
-  // They have no points to tell.
-  const uniqueIn = (some: readonly Row[]) =>
-    new Set(some.map(({ group, student }) => refOf(group, student))).size;
-  const fits = uniqueIn(rows);
-  const isBare = where.length === 1 && NO_GRADE.includes(where[0]!.of) && holds(where[0]!, 1);
-  const list = isBare
-    ? `${fewOf(rows.map(whoIs))}.`
-    : listed(
-        rows.map((one) => ({
-          who: whoIs(one),
-          text: insteadOf(one, action, period) ?? told(of, one.value),
-        })),
-        top,
-        where.length > 0,
-        // Of two subjects in a class, the same student is there twice.
-        where.length ? fits - uniqueIn(rows.slice(0, top)) : undefined,
-      );
+  const textOf = (one: Row) => insteadOf(one, action, period);
+  const named = rows.map((one) => {
+    const ref = refOf(one.group, one.student);
+    const who = groups.length > 1 ? `${ref} (${calledIn(one.group)})` : ref;
+    return { ref, who, text: textOf(one) ?? told(of, one.value) };
+  });
+  const fits = new Set(named.map(({ ref }) => ref)).size;
   // Of an assessment, the year is the three of them together.
-  const title = of === 'mark' && period === 'year' ? WORDS.sum[first] : WORDS[of][first];
-  const points = of === 'final' && !isBare ? 'No fim do ano: ' : '';
+  const title = WORDS[of === 'mark' && period === 'year' ? 'sum' : of][first];
   const head = where.length
-    ? `${capital(conditions)}${at}: ${countTold(fits, where, groups, known)}${went}. ${points}`
+    ? `${capital(conditions)}${at}: ${countTold(fits, where, groups, known)}${went}. `
     : `${title}${ofPart(nameIn(part))}${at}: `;
-  const isLit = groups.length === 1 && (open || (known.inSight && only === known.group));
   return {
-    line: head + list + isLast,
+    line: head + whoTold(named, action) + isLast,
     cards,
-    found: rows.slice(0, where.length ? undefined : top).map((one) => ({
+    found: rows.slice(0, where.length ? undefined : action.top || FEW).map((one) => ({
       number: one.student.number,
-      text: insteadOf(one, action, period) ?? WORDS[of].text(one.value),
+      text: textOf(one) ?? WORDS[of].text(one.value),
     })),
-    ...(isLit && (open ? opening(only!) : { target: only! })),
+    ...(groups.length === 1 && litIn(groups[0]!, open, known)),
   };
 }
 
@@ -816,21 +825,33 @@ function asBelow(action: ActionV1<'classes'>): ActionV1<'classes'> {
 const RECOVERY: MeasureV1 = { of: 'recovery', part: '' };
 /** Whoever has no grade in the final recovery yet. */
 const TO_COME = { of: 'pending', part: '', is: '=', value: 1 } as const;
+/** What says it better than a measure of each class, when something does. */
+function toldApart(
+  asked: ActionV1<'classes'>,
+  groups: readonly SchoolClass[],
+  known: Known,
+): Told | null {
+  const action = asBelow(asked);
+  const { of, part, when } = action;
+  const isOne = groups.length === 1;
+  if (of === 'final') return yearTold(groups, known);
+  if (asked.of === 'size') return sizesTold(groups, known);
+  const students = { ...action, do: 'students', top: 0 } as const;
+  // With the trimesters closed, only a final recovery still waits for a grade.
+  if (of === 'blank' && !part && !when && SCHOOL.recovery.state === 'open')
+    return isOne
+      ? studentsTold({ ...students, of: 'final', where: [TO_COME] }, known)
+      : classesTold({ ...action, of: 'pending' }, known);
+  // Who passed in one class is told one by one.
+  return isOne && isOfEnd(action) ? studentsTold({ ...students, where: [] }, known) : null;
+}
 export function classesTold(asked: ActionV1<'classes'>, known: Known): Told {
   const action = asBelow(asked);
   const { of, part, first, why, open } = action;
   const all = groupsOf(action.classes, known);
   const isOne = all.length === 1;
-  if (of === 'final') return yearTold(all, known);
-  if (asked.of === 'size') return sizesTold(all, known);
-  // With the trimesters closed, only a final recovery still waits for a grade.
-  if (of === 'blank' && !part && !action.when && SCHOOL.recovery.state === 'open')
-    return isOne
-      ? studentsTold({ ...action, do: 'students', of: 'final', top: 0, where: [TO_COME] }, known)
-      : classesTold({ ...action, of: 'pending' }, known);
-  // Who passed in one class is told one by one.
-  if (isOne && isOfEnd(action))
-    return studentsTold({ ...action, do: 'students', top: 0, where: [] }, known);
+  const apart = toldApart(asked, all, known);
+  if (apart) return apart;
   const period = periodOf(action.when, [action], known, isOne || known.inSight);
   if (!period) return askPeriod(action, all, known);
   const having = groupsWith([action], all, period, known);
@@ -938,37 +959,57 @@ function dayTold(day: string): string {
   const away = ['hoje', 'amanhã'][days] ?? (days > 0 && `daqui a ${days} dias`);
   return longDay(dateOf(day)) + (away ? `, ${away}` : '');
 }
-/** Whether a trimester, or the final recovery (4), takes grades, and from when and until when. */
-function termTold(id: number): string {
-  const term = SCHOOL.terms[id - 1];
-  const { state, closesOn } = term ?? SCHOOL.recovery;
-  const { from = null, to = null } = term ?? {};
-  const [name, isOpen] = term
-    ? [`O ${term.name}`, 'está aberto']
-    : ['A recuperação final', 'está aberta'];
-  if (state === 'ahead' && !term) return `${name} abre quando o 3º trimestre fechar.`;
-  if (state === 'ahead') {
-    const until = to ? `, e vai até ${longDay(dateOf(to))}` : '';
-    return `${name} ainda não começou${from ? `: começa em ${dayTold(from)}${until}` : ''}.`;
-  }
-  if (state === 'open') {
-    const since = from ? ` desde ${longDay(dateOf(from))}` : '';
-    const days = [
-      ...(to && to !== closesOn && daysTo(to) >= 0 ? [`aulas até ${longDay(dateOf(to))}`] : []),
-      ...(closesOn ? [`notas até ${dayTold(closesOn)}`] : []),
-    ];
-    return `${name} ${isOpen}${since}${days.length ? `, com ${together.format(days)}` : ''}.`;
-  }
+type Span = Pick<Term, 'name' | 'from' | 'to' | 'closesOn'> & { isOpen: string };
+/** It takes grades: since when, and until when there are lessons and grades. */
+function openTold({ name, isOpen, closesOn, from, to }: Span): string {
+  const since = from ? ` desde ${longDay(dateOf(from))}` : '';
+  const hasLessons = to !== null && to !== closesOn && daysTo(to) >= 0;
+  const days = [
+    ...(hasLessons ? [`aulas até ${longDay(dateOf(to))}`] : []),
+    ...(closesOn ? [`notas até ${dayTold(closesOn)}`] : []),
+  ];
+  return `${name} ${isOpen}${since}${days.length ? `, com ${together.format(days)}` : ''}.`;
+}
+/** It takes none any more, but in the classes that have it `again`. */
+function closedTold({ name, isOpen, closesOn, from, to }: Span, again: readonly SchoolClass[]) {
   const lasted = from && to ? ` foi de ${longDay(dateOf(from))} a ${longDay(dateOf(to))} e` : '';
-  const again = SCHOOL.classes.filter((one) => (term ? takesGrades(term, one) : recoversIn(one)));
   // Closed by the school before its day, that day tells nothing.
   const isPast = closesOn !== null && daysTo(closesOn) < 0;
   const until = isPast ? `: as notas foram até ${dayTold(closesOn)}` : '';
-  return `${name}${lasted} já fechou${until}.${again.length ? ` Mas ${isOpen} ${placeOf(again)}.` : ''}`;
+  const still = again.length ? ` Mas ${isOpen} ${placeOf(again)}.` : '';
+  return `${name}${lasted} já fechou${until}.${still}`;
 }
-/** Of the one asked for or, without it, of the one that is on and what comes after it. */
+/** Whether a trimester takes grades, and from when and until when. */
+function termTold(term: Term): string {
+  const { from, to, state, closesOn } = term;
+  const name = `O ${term.name}`;
+  const span = { name, isOpen: 'está aberto', closesOn, from, to };
+  if (state === 'open') return openTold(span);
+  if (state === 'closed')
+    return closedTold(
+      span,
+      SCHOOL.classes.filter((one) => takesGrades(term, one)),
+    );
+  const until = to ? `, e vai até ${longDay(dateOf(to))}` : '';
+  return `${name} ainda não começou${from ? `: começa em ${dayTold(from)}${until}` : ''}.`;
+}
+/** The same of the final recovery. */
+function recoveryTold(): string {
+  const { state, closesOn } = SCHOOL.recovery;
+  const name = 'A recuperação final';
+  const span = { name, isOpen: 'está aberta', closesOn, from: null, to: null };
+  if (state === 'open') return openTold(span);
+  if (state === 'closed') return closedTold(span, SCHOOL.classes.filter(recoversIn));
+  return `${name} abre quando o ${SCHOOL.terms.at(-1)!.name} fechar.`;
+}
+/** Of the one asked for, where the last one is the final recovery, or of the one that is on and what comes
+ * after it. */
 export function termsTold(id: number | null): string {
-  if (id) return termTold(id);
+  const toldOf = (at: number) => {
+    const term = SCHOOL.terms[at - 1];
+    return term ? termTold(term) : recoveryTold();
+  };
+  if (id) return toldOf(id);
   const now = termNow().id;
-  return `${termTold(now)} ${termTold(now + 1)}`;
+  return `${toldOf(now)} ${toldOf(now + 1)}`;
 }

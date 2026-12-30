@@ -208,6 +208,9 @@ describe('what is counted, and of whom', () => {
     expect(read({ ...STUDENTS, where: [done] }, known('hoje')).line).toMatch(
       /no 1º trimestre, no 6A: 24 de 28 alunos \(86%\)\./u,
     );
+    // To be seen, it is that one that opens.
+    const seen = read({ ...STUDENTS, where: [done], open: true }, known('hoje'));
+    expect(seen.open?.class).toBe(first!.id);
   });
   it('is to the least of the whole year, in a list and of one student alike', () => {
     openSchool(twoTerms());
@@ -598,7 +601,12 @@ describe('what is still to be typed', () => {
     openSchool(twoTerms());
     expect(blank(['6A'], 1)).toMatch(/^3 notas em branco no 1º trimestre, que já fechou, no 6A: /u);
     openSchool(invented());
-    const prova = { ...CLASSES, of: 'blank', part: 'prova', classes: ['todas'] } as const;
+    const prova: ActionV1<'classes'> = {
+      ...CLASSES,
+      of: 'blank',
+      part: 'prova',
+      classes: ['todas'],
+    };
     expect(read(prova, known('hoje')).line).toMatch(
       /^Faltam \d+ notas em Prova no 1º trimestre, nas suas 3 turmas: .*6A, 3/u,
     );

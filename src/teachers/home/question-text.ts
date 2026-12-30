@@ -1,0 +1,178 @@
+import type { AssistantActionV1, WhenV1 } from '../../../shared/teachers/assistant-v1';
+import { plainV1 } from '../../../shared/teachers/names-v1';
+import { SCHOOL, type ClassTerm } from '../school';
+import { ALL } from './answers';
+import { partIn } from './understand';
+
+/*
+ * How a question is read: the classes and the period it is of, and its pieces, taken one by one. What is
+ * left has to be known.
+ */
+export const setOf = (words: string) => new Set(words.split(/\s+/u));
+/** What may be said around a question without changing it. */
+export const AROUND = setOf(
+  `quem quais qual que quanto quantos quantas o a os as um uma e eh eu me mim foi foram sao esta estao ta tao
+  tem tenho teve tiveram tirou tiraram ficou ficaram com de do da dos das no nu na nos nas em pra pro para agora
+  ainda aqui daqui cade diga diz fala fale mostra mostre mostrar lista liste listar ver veja quero queria
+  saber sera meus aluno alunos alguem turma turmas gente ai la entao robo voce pode poderia dizer falar nome nomes mas`,
+);
+/** And around what goes on from the question before: "eu falo da nota do ano". */
+export const AGAIN = setOf(
+  `e mas nao eu quis dizer falo falei digo assim em relacao a o as os nota notas seria era sobre agora entao
+  quero queria de do da dos das no na nos nas so com isso mesmo quanto qual quais como fica ficou sao`,
+);
+
+const PLEASE = /\bpor favor\b/u;
+export const asWords = (some: string) => new RegExp(String.raw`\b(?:${some})\b`, 'u');
+const YEAR = asWords('(?:(?:n?[do]|n?es[st]e|de) )?ano(?: (?:todo|inteiro|letivo))?|anual|direto');
+/** "Em 2026", in 2026. */
+const thisYear = () => new RegExp(String.raw`\b(?:em |de )?${SCHOOL.year}\b`, 'u');
+/** "1º", "segundo", and what of. */
+const NTH = String.raw`(?:([123])\s?[ºo°]?|(primeiro|segundo|terceiro))`;
+const UNIT = '(?: (?:tri(?:mestre)?|unidade))';
+export const TERM = new RegExp(String.raw`\b(?:n?d?o )?${NTH}${UNIT}\b`, 'u');
+/** "No terceiro", with nothing after it. */
+export const NTH_ALONE = /\b[dn]?o (?:([123])[ºo°]|(primeiro|segundo|terceiro))(?=[\s.?!]*$)/u;
+const THIS_TERM = /\b(?:n?d?[eo]s[st]e|n?d?o) tri(?:mestre)?(?: atual)?\b/u;
+/** The one in sight, as when none is said. */
+const THIS_CLASS = /\b[nd]?es[st]a (?:turma|sala)\b/u;
+/** Each apart from the others. */
+export const EACH = /\b(?:por|(?:em |de |na )?cada) (?:turma|sala|classe)\b/u;
+const EVERYWHERE =
+  /\b(?:todas )?(?:as )?minhas turmas(?: todas)?\b|\btodas as turmas\b|\bem alguma turma\b/u;
+const SCHOOL_YEARS = ['sexto', 'setimo', 'oitavo', 'nono'];
+const SCHOOL_YEAR = asWords(
+  '(?:(?:[dn]?[oa]s?|de|em) )?(?:([6-9])[ºo°]? anos?|(sexto|setimo|oitavo|nono)(?:s? anos?|s))',
+);
+/** "Do 1º pro 2º trimestre": what changed in the second of them. */
+const SPAN = new RegExp(
+  String.raw`\b(?:d?o )?${NTH}${UNIT}? (?:para|pra|pro|ao)(?: o)? ${NTH}${UNIT}?\b`,
+  'u',
+);
+const ORDER = ['primeiro', 'segundo', 'terceiro'];
+/** The final recovery, which is "a final" too. */
+export const FINAL = '(?:recuperac(?:ao|oes)(?: fina(?:l|is))?|(?:[nd]?a|pra|prova) final)';
+export const RECOVERY = asWords(`(?:prova d[ae] )?${FINAL}`);
+/** Each thing that is asked has its own, and "quem é que" is one. */
+export const ASKS = /\b(?:quem|quant[oa]s|qua(?:l|is))\b(?! (?:e )?que)/u;
+/** Out loud "e" is often heard as "é". And "os 2 reprovados", "o aprovado", "quantos passaram", are of the
+ * ones that were just told. */
+export const GOES_ON = /^\s*(?:(?:t[aá]|a[ií]|ok|ent[aã]o|certo)[\s,]+)?[eé]\s/iu;
+export const COUNTED = [
+  /\b(?:quem|qua(?:l|is)) (?:(?:[eé]|foi|foram|s[aã]o) )?[oa]s?\s/iu,
+  /\b[oa]s \d{1,2}\b/iu,
+  /^\s*(?:quantos|quais) (?!(?:alun|estudant|turm|por\b|os\b))/iu,
+];
+export const isSaid = (said: string, ways: readonly RegExp[]) =>
+  ways.some((words) => words.test(said));
+
+/** Who is ill, or gave something, passed nothing. */
+const NOT_PASSED = /\bpass(?:ou|aram|ando) (?:mal|aqui|a lista)\b(?! nes)/u;
+/** A text that gives its pieces one by one: what is left has to be known. */
+export function pieces(said: string) {
+  let text = ` ${plainV1(said)
+    .replace(/\bnum (?=f[ei]z|fo[ir]|pass|ve[im]|apar)/gu, 'nao ')
+    .replace(/\b(primeir|segund|terceir)a (?=unidade\b)/gu, '$1o ')
+    .replace(PLEASE, ' ')} `;
+  const isOther = NOT_PASSED.test(text);
+  return {
+    /** What was found, and `mark` in its place. */
+    take: (words: RegExp, mark = '') => {
+      const found = words.exec(text);
+      // Said again it is the same, unless it is with another number.
+      const isSame = (again: readonly unknown[]) =>
+        found!.slice(1).every((value, at) => again[at + 1] === value);
+      if (found)
+        text = text.replace(new RegExp(words, 'gu'), (...again) =>
+          isSame(again) ? ` ${mark} ` : String(again[0]),
+        );
+      return found;
+    },
+    /** An assessment of the trimester, by its name. */
+    part: (term: ClassTerm) => {
+      const found = partIn(text, term);
+      if (found) text = found.rest;
+      return found?.part.name ?? '';
+    },
+    // "Diz os nomes", and "no nome", which is how the microphone writes "no nono".
+    knows: (...known: readonly ReadonlySet<string>[]) =>
+      !isOther &&
+      !/\b[nd][ao] nome\b/u.test(text) &&
+      (text.match(/[a-z\d]+/gu) ?? []).every((word) => known.some((words) => words.has(word))),
+    has: (words: RegExp) => words.test(text),
+    /** The whole of it, word after word, without what goes before a class or a piece that was taken. */
+    is: (ways: RegExp) => {
+      const whole = text.replace(/\s(?:[dn]?[oa]s?|de|em|pr[oa])(?=\s{2,})/gu, ' ');
+      return !isOther && ways.test((whole.match(/[a-z\d]+/gu) ?? []).join(' '));
+    },
+    many: (words: RegExp) => [...text.matchAll(new RegExp(words, 'gu'))].length,
+  };
+}
+export type Pieces = ReturnType<typeof pieces>;
+/** What a request is asked with. */
+export type At = {
+  /** The class it names. */
+  named: string;
+  /** Only the subject was said of it, and it is the one in sight. */
+  isOfSubject?: boolean;
+  /** A class is in sight, and not a page of all of them. */
+  inSight: boolean;
+  shown: ClassTerm;
+  /** What was done for the question before. */
+  last: AssistantActionV1 | null;
+  /** Its answer is still on the page. */
+  isGoingOn?: boolean;
+};
+export const termOf = (number: string | undefined, word: string | undefined) =>
+  word ? ORDER.indexOf(word) + 1 : Number(number);
+export function whenIn(text: Pieces, shown: ClassTerm): WhenV1 {
+  // "No ano de 2026" says it twice.
+  if ([YEAR, thisYear()].filter((words) => text.take(words)).length) return 'year';
+  const said = text.take(TERM) ?? text.take(NTH_ALONE);
+  if (said) return String(termOf(said[1], said[2])) as WhenV1;
+  return text.take(THIS_TERM) ? (String(shown.id) as WhenV1) : '';
+}
+/** When something changed: in a trimester, from the one before. Of others, or of the year, Claude reads it. */
+export function changedIn(text: Pieces, shown: ClassTerm): WhenV1 | null {
+  const said = text.take(SPAN);
+  const when = whenIn(text, shown);
+  if (!said) return when === 'year' ? null : when;
+  const last = termOf(said[3], said[4]);
+  return !when && last === termOf(said[1], said[2]) + 1 ? (String(last) as WhenV1) : null;
+}
+/** The classes of a question: with none, the one in sight or all of them. Null when "nessa turma" is of
+ * nobody's. With a class that was said, "todas as turmas" stays there, and nobody here knows it. "No nono
+ * ano" is every class of theirs of that year or, with none, a class they do not have. It is taken before the
+ * period: "ano" would be the whole of this one. */
+export function placesIn(text: Pieces, { named, inSight, last }: At): string[] | null {
+  if (named) return [named];
+  if (text.take(THIS_CLASS)) return inSight ? [] : spokenOf(last);
+  const isAll = text.take(EVERYWHERE) !== null;
+  const said = text.take(SCHOOL_YEAR);
+  if (!said) return isAll ? [ALL] : [];
+  const year = said[1] ?? String(SCHOOL_YEARS.indexOf(said[2]!) + 6);
+  const labels = [...new Set(SCHOOL.classes.map(({ label }) => label))];
+  const ofYear = labels.filter((label) => label.startsWith(year));
+  return ofYear.length ? ofYear : [`${year}º ano`];
+}
+/** The classes that were just talked about. */
+function talkedOf(last: AssistantActionV1 | null): string[] {
+  if (last?.do === 'lessons') return last.class ? [last.class] : [];
+  return last?.do === 'students' || last?.do === 'classes' ? last.classes : [];
+}
+/** The one class that was just talked about, and null when there was none or more than one. */
+export function spokenOf(last: AssistantActionV1 | null): string[] | null {
+  const classes = talkedOf(last);
+  return classes.length === 1 && classes[0] !== ALL ? classes : null;
+}
+/** "E quem passou?", "quem são os reprovados", are of the class the question before is of. On a page of all
+ * of them so is any other, while that answer is there. */
+export function samePlaces(
+  said: string,
+  places: string[],
+  { inSight, last, isGoingOn }: At,
+  ways: readonly RegExp[] = [GOES_ON, ...COUNTED],
+): string[] {
+  const isSame = (!inSight && isGoingOn) || isSaid(said, ways);
+  return isSame && !places.length ? talkedOf(last) : places;
+}

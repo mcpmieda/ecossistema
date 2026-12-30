@@ -102,6 +102,10 @@ export const ENDED_AS = {
 } as const satisfies Partial<Record<MeasureV1['of'], readonly End[]>>;
 /** What is of the end of the year, whatever the trimester. */
 export const isOfEnd = ({ of }: Pick<MeasureV1, 'of'>) => of === 'final' || of in ENDED_AS;
+/** Whoever is one of these took the final recovery. */
+export const IN_IT = new Set<MeasureV1['of']>(['recovery', 'pending', 'missed']);
+export const tookIt = ({ of, value }: ActionV1<'students'>['where'][number]) =>
+  IN_IT.has(of) && value === 1;
 /** What a student has of something in a period; null while there is nothing, or the class has not that
  * assessment. */
 export function valueOf(
@@ -285,6 +289,7 @@ export function conditionOf(condition: Condition): string {
   if (of === 'change' && value === 0) return is.startsWith('<') ? 'em queda' : 'em alta';
   const some = hasOne && !holds(condition, 0) ? someOf(condition) : null;
   if (some) return some;
+  if (of === 'missing' && !value && is === '=') return 'com o mínimo';
   if (of === 'missing') return `${SIGNS[is].far} ${pointsText(value)} do mínimo`;
   const limit = isCount(of) ? String(value) : WORDS[of].text(value);
   return `com ${WORDS[of].noun}${ofPart(part)} ${SIGNS[is].words} ${limit}`;
