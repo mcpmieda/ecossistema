@@ -84,17 +84,20 @@ const points = (value: number | 'NF' | null | undefined) =>
   typeof value === 'number' ? value.toLocaleString('pt-BR') : (value ?? 'sem nota');
 /** The class in lines Claude reads, with nobody's name. */
 function classOf({ parts, part, students, resources, min, max, weekday }: AssistantRequestV1) {
+  const worth = parts.map(({ id: of, name, max: most }) => `${of}, ${name}, ${points(most)}`);
+  const lent = resources.map(({ id: of, name }) => `${of}, ${name}`);
+  const lines = students.map(({ number, sum, missing, absences, marks }) => {
+    const grades = parts.map(({ id: of, name }) => `${name} ${points(marks[of])}`).join(', ');
+    return `#${number}: soma ${points(sum)}; faltam ${points(missing)} para o mínimo; faltas no mês ${absences ?? 'sem dado'}; ${grades}`;
+  });
   return [
     `Hoje é o dia ${weekday} da semana (0 é domingo).`,
     `O trimestre vale ${points(max)} pontos; o mínimo é ${points(min)}.`,
-    `Avaliações (id, nome, quanto vale): ${parts.map((one) => `${one.id}, ${one.name}, ${points(one.max)}`).join('; ') || 'nenhuma'}.`,
+    `Avaliações (id, nome, quanto vale): ${worth.join('; ') || 'nenhuma'}.`,
     `O professor está na avaliação ${part ?? 'nenhuma'}.`,
-    `Recursos (id, nome): ${resources.map((one) => `${one.id}, ${one.name}`).join('; ') || 'nenhum'}.`,
+    `Recursos (id, nome): ${lent.join('; ') || 'nenhum'}.`,
     'Alunos:',
-    ...students.map(
-      (one) =>
-        `#${one.number}: soma ${points(one.sum)}; faltam ${points(one.missing)} para o mínimo; faltas no mês ${one.absences ?? 'sem dado'}; ${parts.map(({ id: of, name }) => `${name} ${points(one.marks[of])}`).join(', ')}`,
-    ),
+    ...lines,
   ].join('\n');
 }
 

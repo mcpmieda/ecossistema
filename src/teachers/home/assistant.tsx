@@ -241,6 +241,21 @@ const OVER: Partial<Record<AssistantAnswerV1['state'], string>> = {
   'day-over': 'Não entendi, e os seus pedidos de hoje à inteligência artificial acabaram.',
   'month-over': 'Não entendi, e os pedidos da escola à inteligência artificial acabaram neste mês.',
 };
+/** What a request says: what the robot understands alone or, when it does not, what Claude reads in it. */
+async function readIn(request: string, aim: Aim, signal: AbortSignal) {
+  const own = understand(request, aim.students, aim.term, aim.part);
+  // Only the class was said, or all of it was understood: nobody else has to read it.
+  const isRead = own.reading ? own.reading.unread === null : !/\p{L}/u.test(request);
+  if (isRead) return { ...own, over: undefined };
+  const asked = await askClaude(askedOf(request, { ...aim, part: own.part }), signal);
+  if (asked?.state !== 'read') return { ...own, over: asked ? OVER[asked.state] : undefined };
+  const { reading } = asked;
+  return {
+    reading: readingOf(reading),
+    part: partOf(aim.target.id, reading.part ?? '') ?? own.part,
+    over: undefined,
+  };
+}
 /** Why the grades of a request cannot go in: with one that cannot, none does. */
 function refusalOf(given: Given, { target, term, part }: Aim): string | null {
   if (!given.length) return null;
@@ -387,28 +402,18 @@ export function useAssistant({
     if (!target) return fail(`${label} não é uma turma sua.`);
     const students = grades[target.id]!;
     const term = termOf(target.id);
-    const usual = usualPart(target, students, term);
-    let { reading, part: at } = rehearsed
-      ? { reading: rehearsed(), part: usual }
-      : understand(request, students, term, usual);
+    const aim = { target, term, part: usualPart(target, students, term), students };
 
     setAnswer({ kind: 'reading', line: 'Entendendo' });
     const control = new AbortController();
     call.current = control;
-    // Only the class was said, or all of it was understood: nobody else has to read it.
-    const isRead = reading ? reading.unread === null : !/\p{L}/u.test(request);
-    const [asked] = await Promise.all([
-      isRead
-        ? null
-        : askClaude(askedOf(request, { target, term, part: at, students }), control.signal),
+    const [{ reading, part: at, over }] = await Promise.all([
+      rehearsed
+        ? { ...aim, reading: rehearsed(), over: undefined }
+        : readIn(request, aim, control.signal),
       soon(reducedMotion() ? 0 : 900),
     ]);
     if (control.signal.aborted) return false;
-    if (asked?.state === 'read') {
-      reading = readingOf(asked.reading);
-      at = partOf(target.id, asked.reading.part ?? '') ?? at;
-    }
-    const over = asked && OVER[asked.state];
     if (over) return fail(`${over} ${HOW}`);
     if (!reading && target.id !== group.id) {
       onOpen({ group: target.id });
@@ -422,7 +427,7 @@ export function useAssistant({
     }
     const why = reading.booking
       ? book(reading.booking, target)
-      : land(reading, { target, term, part: at, students });
+      : land(reading, { ...aim, part: at });
     return why === null || fail(why);
   };
   /** Books what was asked for a lesson of the class; why not, when it could not. */

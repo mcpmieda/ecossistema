@@ -16,12 +16,12 @@ const LINKS = new Set(['da', 'das', 'de', 'do', 'dos', 'e']);
 /** As it is heard: "Thessalya" and "Tessália", "Jhenny" and "Jeni" are the same. */
 const soundOf = (word: string) =>
   word
-    .replace(/ph/gu, 'f')
-    .replace(/h/gu, '')
-    .replace(/y/gu, 'i')
-    .replace(/w/gu, 'v')
+    .replaceAll('ph', 'f')
+    .replaceAll('h', '')
+    .replaceAll('y', 'i')
+    .replaceAll('w', 'v')
     .replace(/qu|k|q/gu, 'c')
-    .replace(/z/gu, 's')
+    .replaceAll('z', 's')
     .replace(/g(?=[ei])/gu, 'j')
     .replace(/n$/u, 'm')
     .replace(/(.)\1+/gu, '$1');
