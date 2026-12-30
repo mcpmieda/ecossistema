@@ -26,7 +26,7 @@ export const soundsOf = (text: string): string =>
   wordsIn(text.toLowerCase())
     .map(({ word }) => wordSound(word))
     .join('')
-    .replace(/(.)\1+/gu, '$1');
+    .replace(/[^a-zN]|(.)(?=\1)/gu, '');
 
 const VOWELS = 'aeiou';
 /** Easily taken one for the other: "di" is said almost as "gi", "ti" as "tchi", and a W as either. */
@@ -59,33 +59,43 @@ const changeOf = (one: string, other: string) => {
   if (VOWELS.includes(one) && VOWELS.includes(other)) return isNear ? 0.15 : 0.4;
   return isNear ? 0.4 : Math.min(1, weightOf(one) + weightOf(other));
 };
-/** Each sound with its weight, and from each to each what changes, read once. */
+/** The weight of each sound, by its code, and what changes from each to each, read once. */
+const CODES = 128;
 const SOUNDS = 'abdefgijklmNnoprstuvx';
-const WEIGHTS = new Map([...SOUNDS].map((sound) => [sound, weightOf(sound)]));
-const CHANGES = new Map(
-  [...SOUNDS].flatMap((one) => [...SOUNDS].map((other) => [one + other, changeOf(one, other)])),
-);
-const whole = (sounds: string) =>
-  [...sounds].reduce((sum, sound) => sum + (WEIGHTS.get(sound) ?? 1), 0);
+const WEIGHTS = new Float64Array(CODES).fill(1);
+const CHANGES = new Float64Array(CODES * CODES).fill(1);
+for (const one of SOUNDS) {
+  WEIGHTS[one.charCodeAt(0)] = weightOf(one);
+  for (const other of SOUNDS)
+    CHANGES[one.charCodeAt(0) * CODES + other.charCodeAt(0)] = changeOf(one, other);
+}
+const weightAt = (sounds: string, at: number) => WEIGHTS[sounds.charCodeAt(at)]!;
 /** How far some sounds are from others: 0 when they are the same, and 1 with nothing of them there, or when
  * it is more than `most` for sure. */
 export function apart(one: string, other: string, most = 1): number {
-  const [all, against] = [whole(one), whole(other)];
-  const longest = Math.max(all, against, 1);
-  if (Math.abs(all - against) / longest > most) return 1;
+  // From nothing to each piece of the other one.
   let before = [0];
-  for (const sound of other) before.push(before.at(-1)! + (WEIGHTS.get(sound) ?? 1));
-  for (const sound of one) {
-    const weight = WEIGHTS.get(sound) ?? 1;
-    const now = [before[0]! + weight];
-    for (let at = 0; at < other.length; at += 1)
-      now.push(
-        Math.min(
-          before[at]! + (CHANGES.get(sound + other[at]!) ?? 1),
-          before[at + 1]! + weight,
-          now[at]! + (WEIGHTS.get(other[at]!) ?? 1),
-        ),
+  for (let at = 0; at < other.length; at += 1) before.push(before[at]! + weightAt(other, at));
+  let all = 0;
+  for (let at = 0; at < one.length; at += 1) all += weightAt(one, at);
+  const longest = Math.max(all, before.at(-1)!, 1);
+  if (Math.abs(all - before.at(-1)!) > most * longest) return 1;
+  for (let from = 0; from < one.length; from += 1) {
+    const [row, weight] = [one.charCodeAt(from) * CODES, weightAt(one, from)];
+    let last = before[0]! + weight;
+    let least = last;
+    const now = [last];
+    for (let to = 0; to < other.length; to += 1) {
+      last = Math.min(
+        before[to]! + CHANGES[row + other.charCodeAt(to)]!,
+        before[to + 1]! + weight,
+        last + weightAt(other, to),
       );
+      least = Math.min(least, last);
+      now.push(last);
+    }
+    // It only grows from here on.
+    if (least > most * longest) return 1;
     before = now;
   }
   return before.at(-1)! / longest;

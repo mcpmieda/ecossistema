@@ -395,6 +395,13 @@ describe('the robot’s field', () => {
     expect(await screen.findByText(/no 9A/u, {}, { timeout: 3000 })).toBeTruthy();
     expect(asked).toHaveLength(0);
   });
+  it('opens what it heard, on the page that was said, and still asks if it was another class', async () => {
+    open('sala');
+    await speak('Abre as notas do nono ano árabe');
+    await vi.waitFor(() => expect(location.hash).toBe('#notas'), 3000);
+    await go('notas');
+    expect(await screen.findByText('Abri o 9A. Era outra?')).toBeTruthy();
+  });
   it('gives what was heard to Claude when it was none of those', async () => {
     open('hoje');
     await speak('Quem não fez a prova no norma água?');

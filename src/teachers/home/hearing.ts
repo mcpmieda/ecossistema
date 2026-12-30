@@ -16,7 +16,15 @@ import {
 } from './soundalikes';
 import { wordsIn } from './sounds';
 import { fluent } from './speech';
-import { classIn, isOnTheWay, partIn, understand, type Reading } from './understand';
+import {
+  classIn,
+  isOnTheWay,
+  partIn,
+  understand,
+  type Card,
+  type How,
+  type Reading,
+} from './understand';
 
 /*
  * What the robot makes of a request alone: at once, and for nothing. The microphone often writes other
@@ -37,7 +45,7 @@ export const aimAt = (target: SchoolClass, { grades, termOf, partOf }: Known): A
   students: grades[target.id]!,
 });
 /** A request as it was said, and what of it is known before it is read. */
-export type Said = {
+type Said = {
   text: string;
   isSpoken: boolean;
   /** The same without the class, and that class. */
@@ -65,6 +73,8 @@ export type Heard = {
 };
 /** A name, with everybody it may be of. */
 const NAMED = /\{\w+:\d+\}(?:\|\{\w+:\d+\})*/gu;
+/** Somebody by the number in the call. */
+const NUMBERED = /(?<!\p{L})(?:n[uú]mero|alun[oa](?: n[uú]mero)?) (\d{1,2})(?!\d)/giu;
 /** Everybody in the teacher's classes, each class once: the same until a grade changes. */
 type Somebody = { code: string; number: number; name: string };
 const EVERYBODY = new WeakMap<Known['grades'], readonly Somebody[]>();
@@ -101,7 +111,11 @@ function listener({ grades, group, inSight }: Known, isSpoken: boolean) {
     const named = isNamed ? (found.group ?? null) : null;
     const request = isNamed || isOfAll ? found.rest : clean;
     const about = named ?? (inSight ? group : null);
-    const masked = maskerOf(about?.label)(request);
+    const isThere = (number: string) =>
+      about !== null && grades[about.id]!.some((student) => student.number === Number(number));
+    const masked = maskerOf(about?.label)(request).replace(NUMBERED, (who, number: string) =>
+      isThere(number) ? `{${about!.label}:${number}}` : who,
+    );
     const codes = new Set([...masked.matchAll(/\{(\w+):/gu)].map(([, code]) => code!));
     const theirs = codes.size === 1 ? classIn([...codes][0]!, group).group! : null;
     const target = named ?? theirs ?? group;
@@ -134,17 +148,18 @@ function listener({ grades, group, inSight }: Known, isSpoken: boolean) {
       },
     };
   };
-  /** Whether some words are of a student already: of the class it is about, where it is of one. */
-  const isSomebody = (words: string, label: string | undefined) => {
+  /** Some words without the students in them: of the class it is about, where it is of one. */
+  const withoutNames = (words: string, label: string | undefined) => {
     const who = maskerOf(label)(words);
-    return who !== words && (!label || who.includes(`{${label}:`));
+    return !label || who.includes(`{${label}:`) ? who.replace(NAMED, ' ') : words;
   };
-  return { listen, isSomebody };
+  return { listen, withoutNames };
 }
 
 /** What was understood of a request, or why it cannot be done, and the action it came from. Without
  * `isRead` it is not all of it, and somebody else has to read it. */
 type Alone = { isRead: boolean; reading: Reading | string | null; did: AssistantActionV1 | null };
+const UNREAD: Alone = { isRead: false, reading: null, did: null };
 function aloneIn(
   { isSpoken, request, named, exact, masked, isApart }: Said,
   { students, term, part }: Aim,
@@ -157,11 +172,12 @@ function aloneIn(
     last,
   });
   if (question) return { isRead: true, reading: readAction(question, known, exact), did: question };
-  if (isApart) return { isRead: isOnTheWay(request), reading: null, did: null };
+  // Only the class to open was said.
+  const isOpened = named !== null && isOnTheWay(request);
+  if (isApart) return { ...UNREAD, isRead: isOpened };
   const own = understand(request, students, term, part, isSpoken);
-  // Only the class to open was said, or all of it was understood.
   return {
-    isRead: own.reading ? own.reading.unread === null : isOnTheWay(request),
+    isRead: own.reading ? own.reading.unread === null : isOpened,
     reading: own.reading && { ...own.reading, part: own.part },
     did: null,
   };
@@ -178,23 +194,50 @@ const isUnderstood = ({ heard, alone: { isRead, reading } }: Read) =>
   isRead &&
   typeof reading !== 'string' &&
   (reading !== null || heard.said.named !== null);
+/** Whoever has a grade in it, each by the number or, when the name is of several, by all of theirs. */
+const gradedIn = ({ alone: { reading } }: Read): string[] =>
+  typeof reading === 'object' && reading
+    ? [
+        ...reading.marks.map(({ number }) => String(number)),
+        ...reading.doubts.map(({ numbers }) => numbers.join()),
+      ]
+    : [];
+/** Whom it names, and its numbers. */
+const givenIn = ({ heard: { said } }: Read): string[] =>
+  said.masked.match(/\{\w+:\d+\}|\d+(?:[.,]\d+)?/gu) ?? [];
+const numbersIn = (one: Read) => givenIn(one).filter((given) => !given.startsWith('{'));
+/** The microphone thinks of more than one way it may have been. A grade is the number of the first one, and
+ * of whoever is named there. */
+const isAsHeard = (one: Read, first: Read) =>
+  gradedIn(one).length === 0 ||
+  (givenIn(first).every((given) => givenIn(one).includes(given)) &&
+    numbersIn(one).length === numbersIn(first).length);
+/** "O Davi tirou 8?" may be his grade, or a question about it: nobody hears a question mark. */
+const isAsked = (one: Read) => gradedIn(one).length > 0 && one.heard.clean.includes('?');
+
 /** What it may be with some pieces of it changed for what they sound like, and how far that is. */
 type Meant = Read & { mix: readonly Swap[]; far: number };
 /** What a grade may be far from what was said, and still be of who sounds like it. */
 const OF_GRADE = 1.7;
-/** A grade is the number that was said, and of somebody who sounds much like it. */
-const isLoose = ({ alone: { reading }, mix }: Meant) =>
-  typeof reading === 'object' &&
-  (reading?.marks.length ?? 0) > 0 &&
-  mix.some(({ hasNumber, far }) => hasNumber || far > OF_GRADE);
+/** A grade is the number that was said, and of somebody who sounds much like it and has none there yet. */
+const isLoose = (one: Meant) => {
+  const graded = gradedIn(one);
+  return (
+    graded.length > 0 &&
+    (new Set(graded).size < graded.length ||
+      one.mix.some(({ hasNumber, far }) => hasNumber || far > OF_GRADE))
+  );
+};
 /** Only a class or a page opens. */
 const isOpening = ({ alone: { did, reading }, mix }: Meant) =>
   !did &&
   (reading === null || (typeof reading === 'object' && isPage(reading))) &&
   mix.every(({ far }) => far !== HALF_SAID);
 
-/** One is it for sure when no other is this near. */
-const MARGIN = 0.2;
+/** One is it for sure when no other is this near. To open a class it is enough to be ahead: the other one is
+ * a touch away. */
+const MARGIN = 0.3;
+const AHEAD = 0.1;
 const CHOICES = 4;
 /** What makes sense of a request, the nearest to what was heard first: as few as tell which one it is. */
 function meantOf(
@@ -224,18 +267,24 @@ function meantOf(
   return [...meant.values()];
 }
 
-/** What a request may have been: what is different in it, how it would be asked and, once it is touched,
- * whom it teaches. */
-type Choice = { label: string; says: string; teaches?: Lesson };
+/** What a request may have been, to be touched: what is different in it, how it would be asked and whom it
+ * teaches. A name goes on as heard, and stays of everybody it may be of. */
+type Choice = Omit<Card, 'action'> & { says: string };
+/** A grade is told, and not asked. */
+const choiceOf = (one: Read): Choice => {
+  const { clean } = one.heard;
+  const says = capital(isAsked(one) ? clean.replaceAll('?', '').trim() : clean);
+  return { label: says, says, how: 'heard' };
+};
 /** Each way of it, by what is different where that tells one from the other. */
 function choicesOf(meant: readonly Meant[], { about, clean, isElsewhere }: Heard): Choice[] {
-  const choices = meant.map(({ mix, heard }): Choice => {
-    const says = capital(heard.clean);
-    const [thing, ...more] = mix.filter(({ kind }) => kind !== 'saying');
-    if (!thing || more.length) return { label: says, says };
+  const choices = meant.map((one): Choice => {
+    const choice = choiceOf(one);
+    const [thing, ...more] = one.mix.filter(({ kind }) => kind !== 'saying');
+    if (!thing || more.length) return choice;
     const label = thing.name.replace(/ tirou$/u, '');
     const teaches: Lesson = [lessonOf(about, thing.piece), label];
-    return { label, says, ...(thing.kind === 'student' && { teaches }) };
+    return { ...choice, label, ...(thing.kind === 'student' && { teaches }) };
   });
   if (new Set(choices.map(({ label }) => label)).size < choices.length)
     return choices.map((one) => ({ ...one, label: one.says }));
@@ -261,41 +310,47 @@ const NEARLY = 0.5;
  * between two it is the nearest, and the other is a touch away. */
 export function hear(
   texts: readonly string[],
-  how: 'typed' | 'spoken' | 'else',
+  how: How,
   known: Known,
   last: AssistantActionV1 | null,
 ): Hearing {
-  const { listen, isSomebody } = listener(known, how !== 'typed');
+  const { listen, withoutNames } = listener(known, how !== 'typed');
   const read = (text: string): Read => {
     const heard = listen(text);
     const aim = aimAt(heard.target, known);
     return { heard, aim, alone: aloneIn(heard.said, aim, known, last) };
   };
   const all = texts.map(read);
+  const understood = all.filter((one) => isUnderstood(one) && isAsHeard(one, all[0]!));
   // Whoever is of the class in sight comes before somebody of the same name elsewhere.
-  const clear =
-    all.find((one) => isUnderstood(one) && !one.heard.isElsewhere) ?? all.find(isUnderstood);
+  const clear = understood.find(({ heard }) => !heard.isElsewhere) ?? understood[0];
   const first = clear ?? all[0]!;
   const { about, isLost, isElsewhere } = first.heard;
   const plain: Hearing = { ...first, is: 'sure', choices: [], near: [] };
-  if (how === 'typed' || (clear && !isElsewhere)) return plain;
+  if (how === 'typed') return plain;
+  if (clear && !isElsewhere && how === 'heard')
+    return isAsked(clear) ? { ...plain, is: 'doubt', choices: [choiceOf(clear)] } : plain;
 
   const here = about ? aimAt(about, known) : first.aim;
-  const isKnown = (words: string) =>
-    partIn(words, here.term) !== undefined || isSomebody(words, about?.label);
-  const swaps = swapsIn(first.heard, thingsOf(here, about, known), isKnown);
-  const near = [...new Set(swaps.map(({ name }) => name))].slice(0, CHOICES);
-  // The teacher said already that it is none of these.
-  if (how === 'else') return { ...plain, near };
+  const leftOf = (words: string) =>
+    withoutNames(partIn(words, here.term)?.rest ?? words, about?.label);
+  const swaps = swapsIn(first.heard, thingsOf(here, about, known), leftOf);
   const isSure = ({ mix }: Meant) =>
     !isLost && mix.every(({ far }) => far <= (isElsewhere ? NEARLY : 1));
   const meant = meantOf(first, swaps, read, isSure);
+  // The teacher said already that it is none of these.
+  const refused = new Set(how === 'else' ? meant.flatMap(({ mix }) => mix) : []);
+  const near = [
+    ...new Set(swaps.filter((swap) => !refused.has(swap)).map(({ name }) => name)),
+  ].slice(0, CHOICES);
+  if (how === 'else') return { ...plain, alone: UNREAD, near };
   const [best, next] = meant;
   if (!best) return { ...plain, near };
-  const isApart = !next || next.far > best.far + MARGIN;
-  if (isApart && isSure(best)) return { ...best, is: 'sure', choices: [], near };
+  const lead = next ? next.far - best.far : Infinity;
+  if (lead > MARGIN && isSure(best) && !isAsked(best))
+    return { ...best, is: 'sure', choices: [], near };
   const choices = choicesOf(meant, first.heard);
-  return isApart && !clear && !isLost && isOpening(best)
+  return lead > AHEAD && !clear && !isLost && isOpening(best)
     ? { ...best, is: 'guess', choices: choices.slice(1), near }
     : { ...first, is: 'doubt', choices, near };
 }

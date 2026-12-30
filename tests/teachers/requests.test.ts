@@ -2,6 +2,7 @@ import { NOW } from './invented-school';
 import { describe, expect, it } from 'vitest';
 import { isOver, placeFor, type Booking } from '../../src/teachers/home/bookings';
 import { withoutNamesV1 as withoutNames } from '../../shared/teachers/names-v1';
+import { fluent } from '../../src/teachers/home/speech';
 import { tipsFor } from '../../src/teachers/home/tips';
 import { classIn, partIn, understand, type Reading } from '../../src/teachers/home/understand';
 import { classTerm, comingLessons, SCHOOL, type Student } from '../../src/teachers/school';
@@ -31,13 +32,13 @@ const people = [
   student(12, 'Zilda Rocha', { [PROVA]: 5 }),
 ];
 /** The request understood with the Prova chosen on the page. */
-const said = (text: string) => {
-  const { reading, part } = understand(text, people, TERM, TERM.parts[1]);
+const said = (text: string, heard = false) => {
+  const { reading, part } = understand(fluent(text), people, TERM, TERM.parts[1], heard);
   return { ...(reading ?? ({} as Partial<Reading>)), part: part?.id, isNone: reading === null };
 };
 /** Each grade as "student=grade". */
-const gradesOf = (text: string) =>
-  said(text).marks?.map(({ number, value }) => `${number}=${value}`) ?? [];
+const gradesOf = (text: string, heard = false) =>
+  said(text, heard).marks?.map(({ number, value }) => `${number}=${value}`) ?? [];
 
 describe('who a request is about', () => {
   it('is each student by their name', () => {
@@ -56,6 +57,20 @@ describe('who a request is about', () => {
     expect(withoutNames('Rayssa tirou 7', heard)).toBe('#8 tirou 7');
     expect(withoutNames('Raíça tirou 7', heard)).toBe('Raíça tirou 7');
     expect(withoutNames('Raysa tirou 7', heard)).toBe('#7|#8 tirou 7');
+  });
+  it.each([
+    ['Micael', 'Michael'],
+    ['Nicolas', 'Nicholas'],
+    ['Raquel', 'Rachel'],
+    ['Kauan', 'Kauã'],
+  ])('is found also as %s, of who is called %s', (said, name) => {
+    expect(withoutNames(`${said} tirou 7`, [student(5, `${name} Lima`)])).toBe('#5 tirou 7');
+  });
+  it('is nobody in a word that everybody says', () => {
+    const like = [student(5, 'Caio Lima'), student(6, 'Eli Reis'), student(7, 'Mel Prado')];
+    for (const text of ['quem caiu?', 'ele tirou 8', 'meu horário'])
+      expect(withoutNames(text, like, { heard: true })).toBe(text);
+    expect(withoutNames('caio tirou 8', like, { heard: true })).toBe('#5 tirou 8');
   });
   it('is everybody who sounds the same, when the browser is who wrote the name', () => {
     const two = [student(5, 'Sofia Reis'), student(6, 'Sophia Lima'), student(7, 'João Victor')];
@@ -99,6 +114,7 @@ describe('what a request is about', () => {
     expect(classIn('do 6 a 9 tirou 7', third).isSaid).toBe(false);
     expect(classIn('quem do nono e do oitavo passou', third).isSaid).toBe(false);
     expect(classIn('do 6 a 9 tiraram 5', second).group).toBe(second);
+    expect(classIn('às 8 h eu tenho aula', first).isSaid).toBe(false);
   });
   it('is none when the class is not of this teacher, and never the open one', () => {
     expect(classIn('7B: o 3 tirou 7', first)).toMatchObject({ group: undefined, label: '7B' });
@@ -125,12 +141,17 @@ describe('the grades of a request', () => {
     ['1 8, 2 7,5', ['1=8', '2=7.5']],
     ['a nota do Davi é 8 e a do João Pedro é 0', ['3=8', '4=0']],
     ['o Davi não fez, o 12 faltou', ['3=NF', '12=NF']],
-    // As the microphone writes "tirou" and "não fez".
-    ['o 3, tiro 8, o 12 tira o 7 e meio', ['3=8', '12=7.5']],
     ['o 3 não o fez', ['3=NF']],
+    ['o doze tirou oito', ['12=8']],
+    ['número um tirou vinte e cinco', ['1=25']],
   ])('are the ones that were said: %s', (text, grades) => {
     expect(gradesOf(text)).toEqual(grades);
     expect(said(text).unread).toBeNull();
+  });
+  it('are the same as the microphone writes "tirou", which typed may be to take them away', () => {
+    expect(gradesOf('o 3, tiro 8, o 12 tira o 7 e meio', true)).toEqual(['3=8', '12=7.5']);
+    for (const text of ['do Davi tira o 7', 'põe o Davi com o 4', 'o Davi foi o 1º'])
+      expect(said(text).marks ?? []).toEqual([]);
   });
   // Half of a request may be the grade of somebody else: it is all understood, or none of it is taken.
   it.each([

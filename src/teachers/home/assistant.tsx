@@ -49,7 +49,7 @@ import { fluent } from './speech';
 import { firstName, partToType, standingOf, withoutMark, type Lens } from './standing';
 import { TimeLeft } from './time-left';
 import { NEAR, type Tip } from './tips';
-import { NOTHING, type Card, type Page, type Reading } from './understand';
+import { NOTHING, type Card, type How, type Page, type Reading } from './understand';
 import {
   AskingRow,
   ListeningRow,
@@ -256,13 +256,13 @@ type Read = {
   cost: number;
 };
 const UNREAD: Read = { reading: null, did: null, asked: null, cost: 0 };
-/** How a request was made: out loud, by touching a card (`isCard`), or as the one that was none of what
- * the robot took it for (`isElse`). */
-type How = {
+/** How a request was made: out loud, or by touching a card (`isCard`), which may say how it is to be read. */
+type Made = {
   action?: AssistantActionV1;
   spoken?: Spoken;
   isCard?: boolean;
-  isElse?: boolean;
+  how?: How;
+  others?: readonly string[];
 };
 /** What came of a request; with nothing `said` it was only a yes, a no or a thank you. */
 type Came = Pick<AskedV1, 'said' | 'by' | 'did' | 'cost'> & { isDone: boolean };
@@ -339,7 +339,7 @@ const shutLine = ({ open }: Reading) =>
     ? 'A recuperação final ainda não abriu.'
     : null;
 /** Why the grades of a request cannot go in: with one that cannot, none does. */
-function refusalOf(given: Given, { target, term, part }: Aim): string | null {
+function refusalOf(given: Given, { target, term, part, students }: Aim): string | null {
   if (!given.length) return null;
   if (!SCHOOL.assistant.grades) return 'A escola desligou o lançamento de notas por aqui.';
   if (!takesGrades(term, target))
@@ -347,6 +347,15 @@ function refusalOf(given: Given, { target, term, part }: Aim): string | null {
   const nobody = given.filter((one) => !one.students.length).map(({ number }) => `${number}`);
   if (nobody.length)
     return `O ${target.label} não tem o número ${together.format(nobody)}, então não lancei nada.`;
+  // Two names that sound the same, or a grade that was put right halfway.
+  const own = given.filter((one) => one.students.length === 1);
+  const twice = own.find(({ number, value }, at) =>
+    own.slice(0, at).some((one) => one.number === number && one.value !== value),
+  );
+  if (twice) {
+    const who = students.find(({ number }) => number === twice.number)!;
+    return `${firstName(who)} apareceu com duas notas, então não lancei nada. Diga de novo.`;
+  }
   if (!part) return `O ${term.name} do ${target.label} ainda não tem avaliação.`;
   return part.max === null ? `Diga antes, na tabela, quanto vale ${part.name}.` : null;
 }
@@ -527,7 +536,12 @@ export function useAssistant({
   const pageOf = ({ id }: SchoolClass) =>
     pageFor({ ...NOTHING, open: { class: id, student: null, term: null } }, false);
   /** What else a request may have been, to be touched. */
-  const offer = (line: string, text: string, { choices }: Hearing, goes?: Page): Came => {
+  const offer = (
+    line: string,
+    text: string,
+    { choices, others }: Pick<Hearing, 'choices'> & { others: readonly string[] },
+    goes?: Page,
+  ): Came => {
     setAnswer({
       kind: 'said',
       line,
@@ -536,7 +550,7 @@ export function useAssistant({
       goes,
       cards: [
         ...choices.map((choice) => ({ ...choice, action: null })),
-        { label: 'Outra coisa', action: null, says: text, isElse: true },
+        { label: 'Outra coisa', action: null, says: text, how: 'else', others },
       ],
     });
     return cameOf([line, choices.map(({ label }) => label).join(', ')].join(' '), UNREAD, true);
@@ -565,26 +579,27 @@ export function useAssistant({
   /** Reads a request and does it: what came of it, or nothing when it was given up on. */
   const take = async (
     text: string,
-    { action, spoken, isElse = false }: How,
+    { action, spoken, how = spoken ? 'heard' : 'typed', others = spoken?.others ?? [] }: Made,
   ): Promise<Came | null> => {
     call.current?.abort();
     if (!text.trim()) return null;
     const wanted = bare(fluent(text));
     if (!wanted) return fail('Não ouvi um pedido. Pode repetir?');
     if (!action && answers(wanted)) return cameOf('', UNREAD, true);
-    const others = spoken?.others ?? [];
-    const heardAs = (isElse && 'else') || (spoken && 'spoken') || 'typed';
-    const last = talk.current.at(-1)?.did ?? null;
-    const hearing = hear([text, ...others], heardAs, known, last);
-    const { is, heard } = hearing;
-    if (heard.isLost && !action && is !== 'doubt')
-      return fail(`${heard.label} não é uma turma sua.`);
     setAnswer({ kind: 'reading', line: 'Entendendo' });
     const control = new AbortController();
     call.current = control;
+    const paused = unhurried();
+    // The robot is seen to think before it does: with every class to look into, a phone takes its time.
+    await soon(30);
+    if (control.signal.aborted) return null;
+    const last = talk.current.at(-1)?.did ?? null;
+    const hearing = hear([text, ...others], how, known, last);
+    const { is, heard } = hearing;
     const read = async (): Promise<Read> => {
       if (action) return { ...UNREAD, reading: readAction(action, known), did: action };
       if (is === 'doubt') return UNREAD;
+      if (heard.isLost) return { ...UNREAD, reading: `${heard.label} não é uma turma sua.` };
       return readIn(hearing, { known, page, before: talk.current, others }, control.signal);
     };
     const [found] = await Promise.all([
@@ -593,29 +608,31 @@ export function useAssistant({
         fail('Não consegui ler o pedido agora. Tente de novo.');
         throw cause;
       }),
-      unhurried(),
+      paused,
     ]);
     if (control.signal.aborted) return null;
     if (found.asked && 'left' in found.asked) setLeft(found.asked.left);
-    if (is === 'doubt') return offer('Você quis dizer?', text, hearing);
+    const ways = { ...hearing, others };
+    if (is === 'doubt') return offer('Você quis dizer?', text, ways);
     const came = settle(text.trim(), hearing, found);
+    if (is !== 'guess' || !came.isDone) return came;
     const { target } = heard;
-    return is === 'guess'
-      ? offer(`Abri o ${nameOf(target)}. Era outra?`, text, hearing, pageOf(target))
-      : came;
+    const opened = found.reading as Reading | null;
+    const goes = opened ? pageFor(opened, false) : pageOf(target);
+    return offer(`Abri o ${nameOf(target)}. Era outra?`, text, ways, goes);
   };
   /** Whether it was understood: the grades of a request, an answer or what it asks for. What came of it
    * goes to the school, to train the robot with. */
-  const ask = async (text: string, how: How = {}): Promise<boolean> => {
+  const ask = async (text: string, made: Made = {}): Promise<boolean> => {
     const from = performance.now();
-    const came = await take(text, how);
+    const came = await take(text, made);
     if (came?.said && SCHOOL.assistant.keeps) {
       const { isDone: _, ...told } = came;
-      const { opened = null, spoken = null, written = null } = how.spoken ?? {};
-      const isTouched = how.isCard ?? how.action !== undefined;
+      const { opened = null, spoken = null, written = null } = made.spoken ?? {};
+      const isTouched = made.isCard ?? made.action !== undefined;
       tellAsked({
         ...told,
-        from: how.spoken ? 'voice' : (isTouched && 'card') || 'typed',
+        from: made.spoken ? 'voice' : (isTouched && 'card') || 'typed',
         text: text.trim().slice(0, LONGEST),
         said: withNames(came.said, grades).slice(0, LONGEST),
         where: capital([inSight && nameOf(group), page].filter(Boolean).join(', ')),
@@ -989,9 +1006,9 @@ const saidRow = ({ answer, close, rest, ask }: Assistant): Row => {
             <Button
               key={card.label}
               onPress={() => {
-                const { label, says = label, action, isElse, teaches } = card;
+                const { label, says = label, action, how, others, teaches } = card;
                 if (teaches) learn(teaches);
-                void ask(says, { action: action ?? undefined, isCard: true, isElse });
+                void ask(says, { action: action ?? undefined, isCard: true, how, others });
               }}
             >
               {card.label}

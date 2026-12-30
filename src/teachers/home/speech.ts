@@ -24,22 +24,21 @@ const SOUNDS = [
   'vamos ver',
 ];
 const THINKING = new RegExp(String.raw`(?<![\p{L}\d])(?:${SOUNDS.join('|')})(?![\p{L}\d])`, 'giu');
-const NUMBERS = new Set('zero um dois tres quatro cinco seis sete oito nove dez meio'.split(' '));
+const NUMBER = /^(?:um|meio)$/u;
 
-/** A request as who thinks before speaking would make it. What is said twice in a row is there once, but
- * for a number: that may be the student, and then the grade. */
+/** A request as who thinks before speaking would make it, with its numbers in digits. What is said twice in
+ * a row is there once, but for a number: that may be the student, and then the grade. */
 export function fluent(text: string): string {
-  const words =
-    text
-      .normalize('NFC')
-      // "O oitavo", written as a fraction.
-      .replace(/\b1\/([6-9])\b/gu, '$1º')
-      // "Tirou oito", said in one breath.
-      .replace(/\b[tg]iroito\b/giu, 'tirou 8')
-      .replace(THINKING, ' ')
-      .match(/\S+\s*/gu) ?? [];
+  const said = text
+    .normalize('NFC')
+    // "O oitavo", written as a fraction.
+    .replace(/\b1\/([6-9])\b/gu, '$1º')
+    // "Tirou oito", said in one breath.
+    .replace(/\b[tg]iroito\b/giu, 'tirou 8')
+    .replace(THINKING, ' ');
+  const words = inDigitsV1(said).match(/\S+\s*/gu) ?? [];
   const plain = words.map((word) => plainV1(word).replace(/[^a-z\d]/gu, ''));
-  const isWord = (word: string) => /[a-z]/u.test(word) && !NUMBERS.has(word);
+  const isWord = (word: string) => /[a-z]/u.test(word) && !NUMBER.test(word);
   for (let size = Math.floor(words.length / 2); size > 0; size -= 1)
     for (let at = words.length - 2 * size; at >= 0; at -= 1) {
       const piece = plain.slice(at, at + size);

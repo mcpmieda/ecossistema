@@ -46,6 +46,9 @@ describe('a question that needs nobody else', () => {
   ])('%s', (said, wanted) => expect(brief(said)).toEqual(wanted));
   it('is of every class of a year, and of how the one it names is', () => {
     expect(brief('quem mais faltou no nono ano')?.slice(1, 4)).toEqual(['9A', '', 'absences']);
+    // Of a year they do not have, it is not of the class in sight.
+    expect(brief('quem mais faltou no sétimo ano')?.[1]).toBe('7º ano');
+    expect(brief('qual a melhor turma do sexto ano')?.slice(0, 2)).toEqual(['classes', '6A']);
     expect(brief('quem tá abaixo no 8º ano no 1º tri')?.slice(1, 3)).toEqual(['8A', '1']);
     expect(brief('como está o ?', null, '8A')).toEqual(['classes', '8A', '', 'share', '', 'least']);
     expect(brief('qual a média do no 1º tri', null, '8A')?.slice(1, 4)).toEqual([
@@ -158,10 +161,10 @@ describe('a teacher who thinks out loud', () => {
     ['Quem tirou a maior nota? Quem tirou a maior nota?', 'Quem tirou a maior nota?'],
     [
       'peraí tipo assim na na prova o o Davi tirou é sete e meio',
-      'na prova o Davi tirou é sete e meio',
+      'na prova o Davi tirou é 7 e meio',
     ],
     // What may be somebody's number and then the grade stays, and so do the lines of a list.
-    ['o 8 8, o dois dois', 'o 8 8, o dois dois'],
+    ['o 8 8, o dois dois', 'o 8 8, o 2 2'],
     ['o 1 tirou 8\no 2 tirou 7', 'o 1 tirou 8\no 2 tirou 7'],
     // Words that only look like it.
     ['é a Ana, há uma e o Beto não fez', 'é a Ana, há uma e o Beto não fez'],

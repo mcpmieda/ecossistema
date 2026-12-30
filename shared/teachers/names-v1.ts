@@ -48,7 +48,8 @@ const COMMON = new Set(
   trabalho atividade simulado caderno ponto pontos falta faltas ano anos mes meses dia dias semana hora horas trimestre final
   numero numeros maior menor melhor pior maiores menores melhores piores alto alta baixo baixa acima abaixo primeiro primeira
   segundo segunda terceiro terceira ultimo ultima proximo proxima gente pessoal menino menina meninos meninas filho filha pai
-  mae cara coisa vez vezes jeito lado lugar parte resto analise lista tabela mapa escola nome nomes boa bom boas bons`.split(
+  mae cara coisa vez vezes jeito lado lugar parte resto analise lista tabela mapa escola nome nomes boa bom boas bons
+  certo certa errado errada diretor diretora coordenador coordenadora secretaria conselho reuniao boletim tela vale rua lua`.split(
     /\s+/u,
   ),
 );
@@ -76,22 +77,35 @@ function finderV1<Named extends NamedV1>(students: readonly Named[], heard: bool
         .map(wordV1),
     }))
     .filter(({ names }) => names.length > 0);
-  const from = SOUNDS_FROM[heard ? 'heard' : 'typed'];
-  const isSameV1 = (said: WordV1) => {
-    const isHeard = said.word.length >= from && !COMMON.has(said.word);
-    return (name: WordV1) =>
-      name.word === said.word || (isHeard && name.sounds.some((one) => said.sounds.includes(one)));
+  type Person = (typeof people)[number];
+  const byKey = (keysOf: (person: Person) => readonly string[]) => {
+    const found = new Map<string, Person[]>();
+    for (const person of people)
+      for (const key of new Set(keysOf(person)))
+        found.set(key, [...(found.get(key) ?? []), person]);
+    return (key: string): readonly Person[] => found.get(key) ?? [];
   };
-  const isFirst = (said: WordV1) => people.some(({ names }) => isSameV1(said)(names[0]!));
+  const byFirst = byKey(({ names }) => [names[0]!.word]);
+  const byFirstSound = byKey(({ names }) => names[0]!.sounds);
+  const byAny = byKey(({ names }) => names.map(({ word }) => word));
+  const from = SOUNDS_FROM[heard ? 'heard' : 'typed'];
+  const isHeard = ({ word }: WordV1) => word.length >= from && !COMMON.has(word);
+  const isSame = (said: WordV1, name: WordV1) =>
+    name.word === said.word ||
+    (isHeard(said) && name.sounds.some((one) => said.sounds.includes(one)));
+  /** Everybody whose first name is written or sounds so, in the order of the class. */
+  const firstLike = (said: WordV1): readonly Person[] => {
+    if (!isHeard(said)) return byFirst(said.word);
+    const found = new Set([...byFirst(said.word), ...said.sounds.flatMap(byFirstSound)]);
+    return found.size > 1 ? people.filter((person) => found.has(person)) : [...found];
+  };
+  const isFirst = (said: WordV1) => firstLike(said).length > 0;
   /** By the first name, by any other or by the sound of the first. */
-  const calledBy = (said: SaidV1) => {
-    const isWritten = ({ word }: WordV1) => word === said.word;
-    const first = people.filter(({ names }) =>
-      heard ? isSameV1(said)(names[0]!) : isWritten(names[0]!),
-    );
+  const calledBy = (said: SaidV1): readonly Person[] => {
+    const first = heard ? firstLike(said) : byFirst(said.word);
     if (first.length || (said.isSmall && ORDINARY.has(said.word))) return first;
-    const any = people.filter(({ names }) => names.some(isWritten));
-    return any.length ? any : people.filter(({ names }) => isSameV1(said)(names[0]!));
+    const any = byAny(said.word);
+    return any.length ? any : firstLike(said);
   };
   const nameAt = (words: readonly SaidV1[], at: number) => {
     let who = calledBy(words[at]!);
@@ -99,7 +113,9 @@ function finderV1<Named extends NamedV1>(students: readonly Named[], heard: bool
     for (;;) {
       const next = last + (LINKS.has(words[last + 1]?.word ?? '') ? 2 : 1);
       const said = words[next];
-      const still = said ? who.filter(({ names }) => names.slice(1).some(isSameV1(said))) : [];
+      const still = said
+        ? who.filter(({ names }) => names.slice(1).some((name) => isSame(said, name)))
+        : [];
       if (!still.length) return { who: who.map(({ student }) => student), last };
       who = still;
       last = next;
@@ -147,10 +163,17 @@ export function maskerV1<Named extends NamedV1>(
       last > near.last && !words.slice(near.last + 1, last + 1).some(isApart);
     return far.find(isLonger) ?? near;
   };
+  /** The same words come again in each way a request may be read. */
+  const known = new Map<string, WordV1>();
+  const read = (word: string): WordV1 => {
+    const own = known.get(word) ?? wordV1(plainV1(word));
+    known.set(word, own);
+    return own;
+  };
   return (said) => {
     const text = said.normalize('NFC');
     const words = [...text.matchAll(/\p{L}+/gu)].map(({ 0: word, index }) => ({
-      ...wordV1(plainV1(word)),
+      ...read(word),
       isSmall: word === word.toLowerCase(),
       index,
       end: index + word.length,
