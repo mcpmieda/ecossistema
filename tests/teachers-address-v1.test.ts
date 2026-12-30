@@ -61,6 +61,21 @@ describe('the address of the teachers’ portal', () => {
     ])
       expect((await ask(TEACHERS + path, { headers: { Cookie } })).status, path).toBe(421);
   });
+  it('tells a page that is open whether the person is still in, without the database', async () => {
+    // There is none to be reached: what reads it is refused.
+    const at = { ...env, GRADEBOOK_STORAGE_PROVIDER: 'postgres' } as RuntimeEnv;
+    const status = async (query: string, init?: RequestInit) =>
+      (await invoke(new Request(TEACHERS + TEACHERS_PORTAL_PATH_V1 + query, init), at)).status;
+    const Cookie = await adminSessionCookieV1({
+      oid: '22222222-2222-4222-8222-000000000001',
+      name: 'Helena Duarte',
+      roles: ['PROFESSOR'],
+    });
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    expect(await status('', { headers: { Cookie } })).toBe(503);
+    expect(await status('?presente=1', { headers: { Cookie } })).toBe(200);
+    expect(await status('?presente=1')).toBe(401);
+  });
   it('passes the door every request of the site goes through, with the teacher’s own quota', async () => {
     const next = vi.fn(async () => new Response('ok'));
     const Cookie = await adminSessionCookieV1({

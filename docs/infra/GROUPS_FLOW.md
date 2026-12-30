@@ -4,6 +4,8 @@ Flow do Power Automate (ambiente Default, recorrência de 5 min) que coloca cada
 
 **O Centro e o flow não disputam.** Uma conta criada pelo Centro, ou com o cargo mudado por ele, entra no grupo na hora (BN-DEC-166); na rodada seguinte o flow a encontra lá e não faz nada. Ele continua sendo o único a ver um cargo mudado fora do Centro, e a rede de segurança de quando a Microsoft falha.
 
+**Regra nova para um cargo que já existe:** quem já tinha o cargo só entra no grupo na reverificação do dia, em até 24 horas (`04_Assinaturas_Estado` só repete antes disso quem está em `ERRO` ou `PENDENTE_GRUPO`). Para valer na hora, adicione a pessoa pela tela de grupos. Conta criada ou editada pelo Centro não espera.
+
 Listas usadas: REGRAS (regras), `AUTOMAÇÃO - ESTADO DOS USUÁRIOS` (última situação de cada pessoa) e `AUTOMAÇÃO - LOG DE GRUPOS` (registro). O Centro lê as três; só escreve em REGRAS.
 
 ## Versão `V1-PRODUCAO-R3` (17/11/2026, entrega 6 da #1513)
