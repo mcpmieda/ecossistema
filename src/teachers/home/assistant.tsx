@@ -892,11 +892,16 @@ export function AssistantBar({
       window.setTimeout(() => void send(example.text), 350);
     }, 34);
   };
+  /** Closed, the answer goes with what was written for it. */
+  const close = () => {
+    setText('');
+    assistant.close();
+  };
   const onKey = (event: KeyboardEvent) => {
     if (event.key === 'Escape') {
       setOpen(false);
       if (voice.listening) return voice.finish(true);
-      assistant.close();
+      close();
     }
     if (event.key !== 'Enter' || event.shiftKey) return;
     event.preventDefault();
@@ -928,7 +933,7 @@ export function AssistantBar({
     ? 'Corrigir: “Davi tirou 5” ou “o 4 tirou 5”'
     : `Peça: “${hint}”`;
   if (voice.listening) placeholder = 'Ouvindo…';
-  let row = rowOf(assistant, grades);
+  let row = rowOf({ ...assistant, close }, grades);
   let step: string = row ? answer.kind : 'nada';
   if (voice.asking) [row, step] = [<AskingRow key="pedindo" />, 'pedindo'];
   if (voice.listening) [row, step] = [<ListeningRow key="ouvindo" voice={voice} />, 'ouvindo'];

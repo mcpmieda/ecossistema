@@ -26,6 +26,7 @@
     inset 0 0 0 1px rgb(255 255 255 / 0.2),
     0 18px 44px -14px rgb(6 8 40 / 0.85);
   backdrop-filter: blur(14px);
+  transition: background-color 0.25s;
 }
 /* The words leave the robot its place, which grows with it. */
 .ta[data-row='true'] {
@@ -106,11 +107,11 @@
 /* Up there it goes on by itself. */
 .ta-lock {
   position: absolute;
-  bottom: calc(100% + 26px);
+  bottom: calc(100% + 24px);
   left: 50%;
   display: grid;
-  width: 32px;
-  padding: 9px 0 5px;
+  width: 42px;
+  padding: 12px 0 7px;
   border-radius: 99px;
   background: #fff;
   box-shadow: 0 8px 20px -4px rgb(8 10 46 / 0.6);
@@ -141,6 +142,9 @@
   padding-right: 40px;
 }
 .ta-hearing strong {
+  display: flex;
+  align-items: center;
+  gap: 5px;
   font-variant-numeric: tabular-nums;
 }
 .ta-hearing[data-ending='true'] strong {
@@ -150,7 +154,6 @@
   display: inline-block;
   width: 9px;
   height: 9px;
-  margin-right: 5px;
   border-radius: 50%;
   background: #ff5a62;
   animation: ta-blink 1.1s ease-in-out infinite;
@@ -163,6 +166,29 @@
 .ta-send {
   background: #fff;
   color: #181d62;
+}
+/* Nobody holds it any more, and it still listens: said in words, with the whole box in red. */
+.ta .ta-send-voice {
+  display: flex;
+  width: auto;
+  align-items: center;
+  gap: 5px;
+  padding: 0 12px 0 16px;
+  border-radius: 99px;
+  font-size: 14px;
+  font-weight: 650;
+  animation: ta-locked 0.45s cubic-bezier(0.3, 1.5, 0.4, 1);
+}
+@keyframes ta-locked {
+  from {
+    scale: 0.4;
+  }
+}
+.ta-box:has(.ta-send-voice) {
+  background: rgb(112 16 40 / 0.96);
+  box-shadow:
+    inset 0 0 0 2px #ff5a62,
+    0 18px 44px -14px rgb(6 8 40 / 0.85);
 }
 .ta-send:disabled {
   background: var(--glass);

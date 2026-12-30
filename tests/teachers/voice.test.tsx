@@ -66,6 +66,9 @@ const wait = (ms: number) => act(async () => vi.advanceTimersByTimeAsync(ms));
 const press = () =>
   act(async () => void fireEvent.pointerDown(screen.getByRole('button'), { button: 0 }));
 const release = () => act(async () => void fireEvent.pointerUp(screen.getByRole('button')));
+/** jsdom has no coordinates in its pointer events. */
+const at = (type: string, clientX: number, clientY: number) =>
+  Object.assign(new Event(type, { bubbles: true }), { button: 0, pointerId: 1, clientX, clientY });
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
@@ -143,4 +146,37 @@ it('listens at once where it was let before, or where the browser had nothing to
   await act(async () => ears.at(-1)!.say('abrir a semana'));
   await release();
   expect(sent.mock.calls).toEqual([['abrir a semana']]);
+});
+
+it('goes on by itself when it is dragged up, even let go in the same instant', async () => {
+  permission = 'granted';
+  await open();
+  const mic = screen.getByRole('button');
+  await act(async () => void mic.dispatchEvent(at('pointerdown', 300, 700)));
+  await act(async () => {
+    mic.dispatchEvent(at('pointermove', 292, 630));
+    mic.dispatchEvent(at('pointerup', 292, 630));
+  });
+  expect(state()).toBe('ouvindo');
+  expect(sent).not.toHaveBeenCalled();
+  await act(async () => ears.at(-1)!.say('Davi tirou 8'));
+  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Enviar' })));
+  expect(sent.mock.calls).toEqual([['Davi tirou 8']]);
+});
+
+it('is also locked by a short way up, and only by a way up', async () => {
+  permission = 'granted';
+  await open();
+  const drag = async (x: number, y: number) => {
+    const mic = screen.getByRole('button');
+    await act(async () => void mic.dispatchEvent(at('pointerdown', 300, 700)));
+    await act(async () => void mic.dispatchEvent(at('pointermove', x, y)));
+    await act(async () => void mic.dispatchEvent(at('pointerup', x, y)));
+  };
+  await drag(300, 695);
+  expect(state()).toBe('parado');
+  await drag(180, 690);
+  expect(unheard).toHaveBeenLastCalledWith('dropped');
+  await drag(300, 670);
+  expect(state()).toBe('ouvindo');
 });

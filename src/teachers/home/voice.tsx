@@ -7,10 +7,13 @@ import type { Dictation } from './dictation';
 const HELD_MS = 350;
 /** How far to the left the button is dragged to give up, in px. */
 const GIVES_UP = 90;
-/** And up, for it to go on listening with nobody holding it. */
-const LOCKS = 64;
-/** As much as one request takes: then what was said goes by itself. */
-const LONGEST_S = 30;
+/** And up, for it to go on listening with nobody holding it; let go on the way there, it stays too. */
+const LOCKS = 56;
+const LOCKS_LET_GO = 22;
+/** The grades of a whole class take about this long: then what was said goes by itself. */
+const LONGEST_S = 60;
+/** The end is told from here. */
+const ENDS_S = 10;
 
 /** Why nothing came of it: `let` is the yes to the microphone, which is not yet a request. */
 export type Unheard =
@@ -111,7 +114,11 @@ export function useVoice(dictation: Dictation | null, told: Told) {
     asking,
     listening,
     locked,
-    lock: () => setLocked(true),
+    lock: () => {
+      setLocked(true);
+      // Felt under the finger, which is over it; not every browser has it.
+      navigator.vibrate?.(30);
+    },
     start,
     finish,
   };
@@ -122,18 +129,28 @@ export function MicButton({
   voice: { listening, locked, lock, start, finish },
 }: Readonly<{ voice: Voice }>) {
   const from = useRef({ x: 0, y: 0 });
+  /** How far the finger went from there, to the left and up. */
+  const gone = useRef({ left: 0, up: 0 });
   const button = useRef<HTMLButtonElement>(null);
+  /** It goes with the finger, one way or the other, and does as soon as it is far enough. */
+  const follow = () => {
+    const { left, up } = gone.current;
+    button.current!.style.translate = left > up ? `${-left}px` : `0 ${-Math.min(up, LOCKS)}px`;
+    if (left > up && left > GIVES_UP) finish(true);
+    else if (up > left && up > LOCKS) lock();
+  };
+  const latest = useRef(follow);
+  latest.current = follow;
   useEffect(() => {
-    if (!listening && button.current) button.current.style.translate = '';
+    if (!button.current) return;
+    // The finger may be up there before it began.
+    if (listening) latest.current();
+    else button.current.style.translate = '';
   }, [listening]);
   if (locked)
     return (
-      <button
-        type="button"
-        className="ta-send"
-        aria-label="Enviar o áudio"
-        onClick={() => finish(false)}
-      >
+      <button type="button" className="ta-send ta-send-voice" onClick={() => finish(false)}>
+        Enviar
         <ArrowUp size={18} strokeWidth={2.4} />
       </button>
     );
@@ -141,22 +158,26 @@ export function MicButton({
     if (event.button) return;
     event.currentTarget.setPointerCapture(event.pointerId);
     from.current = { x: event.clientX, y: event.clientY };
+    gone.current = { left: 0, up: 0 };
     start();
   };
-  /** It goes with the finger, one way or the other, and does as soon as it is far enough. */
   const drag = (event: PointerEvent<HTMLButtonElement>) => {
-    if (!listening) return;
-    const left = Math.max(0, from.current.x - event.clientX);
-    const up = Math.max(0, from.current.y - event.clientY);
-    event.currentTarget.style.translate = left > up ? `${-left}px` : `0 ${-up}px`;
-    if (left > up && left > GIVES_UP) finish(true);
-    else if (up > left && up > LOCKS) lock();
+    gone.current = {
+      left: Math.max(0, from.current.x - event.clientX),
+      up: Math.max(0, from.current.y - event.clientY),
+    };
+    if (listening) follow();
+  };
+  const letGo = () => {
+    const { left, up } = gone.current;
+    if (listening && up > left && up > LOCKS_LET_GO) lock();
+    else finish(false);
   };
   return (
     <span className="ta-hold" data-on={listening}>
       <span className="ta-lock" aria-hidden="true">
-        <Lock size={14} strokeWidth={2.4} />
-        <ChevronUp size={14} />
+        <Lock size={17} strokeWidth={2.4} />
+        <ChevronUp size={16} />
       </span>
       <button
         ref={button}
@@ -167,8 +188,8 @@ export function MicButton({
         aria-pressed={listening}
         onPointerDown={down}
         onPointerMove={drag}
-        onPointerUp={() => finish(false)}
-        onPointerCancel={() => finish(false)}
+        onPointerUp={letGo}
+        onPointerCancel={letGo}
         onContextMenu={(event) => event.preventDefault()}
         // From the keyboard, the space bar is what is held.
         onKeyDown={(event) => {
@@ -192,33 +213,44 @@ export const AskingRow = () => (
   </p>
 );
 
-/** While it listens: the seconds still left, and what can be done. */
+/** While it listens: for how long already, and what can be done. */
 export function ListeningRow({ voice: { locked, finish } }: Readonly<{ voice: Voice }>) {
-  const [left, setLeft] = useState(LONGEST_S);
+  const [passed, setPassed] = useState(0);
   useEffect(() => {
-    const timer = setInterval(() => setLeft((before) => Math.max(0, before - 1)), 1000);
+    const timer = setInterval(() => setPassed((before) => before + 1), 1000);
     return () => clearInterval(timer);
   }, []);
+  const left = Math.max(0, LONGEST_S - passed);
+  let next = '‹ cancela · ⌃ grava sem segurar';
+  if (locked) next = 'Fale à vontade e toque em Enviar';
+  if (left <= ENDS_S) next = `Envia sozinho em ${left} s`;
   return (
     <>
-      <p className="ta-hearing" data-ending={left <= 5}>
+      <p className="ta-hearing" data-ending={left <= ENDS_S}>
         <strong>
           <i aria-hidden="true" />
-          <span aria-hidden="true">{left}</span>
+          <span aria-hidden="true">
+            {Math.floor(passed / 60)}:{String(passed % 60).padStart(2, '0')}
+          </span>
+          {locked ? (
+            <>
+              <Lock size={15} strokeWidth={2.6} aria-hidden="true" /> Gravação travada
+            </>
+          ) : (
+            'Solte para enviar'
+          )}
         </strong>
-        {locked
-          ? 'Travado: pode soltar e falar. Toque na seta para enviar'
-          : 'Solte para enviar. ‹ Arraste para cancelar'}
+        {next}
       </p>
       {locked ? (
         <Button
           isIconOnly
           size="sm"
-          variant="ghost"
+          variant="secondary"
           aria-label="Cancelar o áudio"
           onPress={() => finish(true)}
         >
-          <Trash2 size={17} />
+          <Trash2 size={18} />
         </Button>
       ) : null}
     </>
