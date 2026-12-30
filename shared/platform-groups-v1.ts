@@ -69,6 +69,9 @@ export type GroupRuleV1 = {
   etag: string | null;
 };
 export const GROUP_RULE_CARGO_MAX_V1 = 120;
+/** What is seen of a text, without the signs that are not (a name pasted from a message brings some):
+ * the flow and the Centro do not trim or compare them alike, and a title would look like another. */
+export const seenTextV1 = (text: string) => text.replaceAll(/\p{C}/gu, '').trim();
 /** The job title as the flow compares it: `toLower(trim(...))`, inner spaces kept. */
 export const cargoKeyV1 = (cargo: string) => cargo.trim().toLowerCase();
 export const GROUP_RULE_NOTE_MAX_V1 = 300;

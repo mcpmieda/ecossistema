@@ -3,6 +3,7 @@ import {
   type LockFailureStateV1,
   type LockSignInResultV1,
 } from '../../../shared/platform-lock-v1';
+import { encodeBase64Url } from '../../auth/base64url';
 import { capabilitiesForSession } from '../../auth/capabilities';
 import { readCookie, secureCookie } from '../../auth/cookies';
 import {
@@ -28,20 +29,26 @@ import { sameIdV1 } from '../groups/group-rules-graph-v1';
  * permission is asked; the proof is a cookie of this session. It serves the ordinary changes for ten
  * minutes and, when it was asked for one change (`act`), that one, once.
  */
-const LOCK_SIGN_IN_V1: NewSignInKindV1 = {
+const LOCK_SIGN_IN_V1 = {
   cookie: '__Host-ecossistema_lock_sign_in',
   purpose: 'lock-sign-in',
   scope: 'openid profile',
   prompt: 'login',
   // A page of its own, in the small window: it tells the Centro how it ended and closes.
   returnTo: '/senha-confirmada#',
-};
+  statePrefix: 'senha.',
+} as const satisfies NewSignInKindV1;
 export const LOCK_SIGNED_IN_COOKIE_V1 = '__Host-ecossistema_lock_signed_in';
 type SignedInV1 = { id: string; oid: string; sid: string; exp: number; act: string | null };
 /** Clocks of Microsoft and of this server may disagree this much. */
-const CLOCK_SECONDS_V1 = 60;
+const CLOCK_SECONDS_V1 = 5;
 
 const nowV1 = () => Math.floor(Date.now() / 1000);
+/** One password typed, as an id: who typed it, and when. */
+async function typedIdV1(oid: string, at: number): Promise<string> {
+  const text = new TextEncoder().encode(`lock-typed:${oid.toLowerCase()}:${at}`);
+  return encodeBase64Url(new Uint8Array(await crypto.subtle.digest('SHA-256', text)).slice(0, 16));
+}
 
 /** What the lock refuses, in any of the APIs it stands before. */
 export class LockRefusalV1 extends Error {
@@ -112,7 +119,14 @@ export async function handleLockSignInCallbackV1(
     url,
     LOCK_SIGN_IN_V1,
   );
-  if (!transaction) return null;
+  if (!transaction) {
+    if (!url.searchParams.get('state')?.startsWith(LOCK_SIGN_IN_V1.statePrefix)) return null;
+    // It took too long, or another tab asked after it: the small window still has to tell, and the
+    // cookie of the other one stays.
+    const told = finishV1('falhou', 'no-transaction');
+    told.headers.delete('Set-Cookie');
+    return told;
+  }
   const answer = newSignInCodeV1(transaction, url, nowV1());
   if ('ended' in answer) return finishV1(answer.ended, answer.stage);
 
@@ -135,6 +149,11 @@ export async function handleLockSignInCallbackV1(
     if (claims.auth_time === undefined) return finishV1('falhou', 'no-auth-time');
     const askedAt = transaction.exp - NEW_SIGN_IN_SECONDS_V1;
     if (claims.auth_time < askedAt - CLOCK_SECONDS_V1) return finishV1('recusado', 'old-sign-in');
+    // Whoever comes back without typing it again brings the same hour. It is kept for as long as a
+    // sign-in asked before it may still end.
+    const typed = await typedIdV1(claims.oid, claims.auth_time);
+    const until = claims.auth_time + CLOCK_SECONDS_V1 + NEW_SIGN_IN_SECONDS_V1;
+    if (!(await takeOnceV1(env, typed, until))) return finishV1('recusado', 'used-sign-in');
   } catch (cause) {
     return finishV1('falhou', `token:${cause instanceof Error ? cause.name : 'unknown'}`);
   }

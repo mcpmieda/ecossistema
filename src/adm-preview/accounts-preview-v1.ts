@@ -149,6 +149,7 @@ function changeV1(
           titleGroups: groupsOf(jobTitle),
         }),
         notLeft: [],
+        licenceRefused: false,
       });
     }
     case 'set-enabled':
@@ -208,11 +209,20 @@ function createV1(input: Extract<AccountsRequestV1, { operation: 'create' }>): P
   });
   accounts = [...accounts, account];
   record({ action: 'create', account: account.email, detail: account.jobTitle });
-  return ok({ operation: 'create', account, password: samplePassword() });
+  return ok({
+    operation: 'create',
+    account,
+    password: samplePassword(),
+    licenceRefused: false,
+  });
 }
 
 /** What waits for a second person: a job title of the Secretaria, or the account of one of it. */
-function heldV1(input: AccountsRequestV1, account: AccountViewV1 | undefined, body: string) {
+function heldV1(
+  input: AccountsRequestV1,
+  account: Pick<AccountViewV1, 'name' | 'email' | 'jobTitle'> | undefined,
+  body: string,
+) {
   const held = (
     change: LockRequestViewV1['change'],
     { name, email }: Pick<AccountViewV1, 'name' | 'email'>,
@@ -228,16 +238,18 @@ function heldV1(input: AccountsRequestV1, account: AccountViewV1 | undefined, bo
   if (!account) return null;
   if (input.operation === 'edit' && input.jobTitle !== undefined && leadsToAdmin(input.jobTitle))
     return held('edit', account, `${account.jobTitle ?? 'sem cargo'} → ${input.jobTitle}`);
-  return (input.operation === 'reset-password' || input.operation === 'reset-mfa') &&
-    leadsToAdmin(account.jobTitle ?? '')
-    ? held(input.operation, account)
-    : null;
+  const change =
+    input.operation === 'set-enabled' && input.enabled
+      ? 'enable'
+      : (['restore', 'reset-password', 'reset-mfa'] as const).find((is) => is === input.operation);
+  return change && leadsToAdmin(account.jobTitle ?? '') ? held(change, account) : null;
 }
 /** Before a change, the lock; it is not there for one a second person approved. */
 function stoppedV1(input: AccountsRequestV1, body: string): PreviewReplyV1 | null {
   if (ACCOUNTS_READ_OPERATIONS_V1.includes(input.operation)) return null;
   const { operation } = input;
-  const account = 'accountId' in input && accounts.find(({ id }) => id === input.accountId);
+  const account =
+    'accountId' in input && [...accounts, ...deleted].find(({ id }) => id === input.accountId);
   const act =
     operation === 'delete' || operation === 'reset-password' || operation === 'reset-mfa'
       ? lockActV1(operation, input.accountId)

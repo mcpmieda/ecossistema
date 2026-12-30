@@ -83,10 +83,12 @@ export const attendanceBackupV1 = (
   });
 
 /** Without what is not the school's to keep for years, the trail of who changed each access or account
- * (it has its own term); without a photo being saved at the moment; the Portal gives its own table of the photos. */
+ * and of who asked for it (each has its own term); without a photo being saved at the moment; the
+ * Portal gives its own table of the photos. */
 const SCHOOL_TABLES_V1 = `n.nspname IN ('gradebook','library','admin_preferences')
   OR n.nspname='admin_access'
-    AND c.relname NOT IN ('account_change_v1','area_grant_change_v1','group_change_v1')
+    AND c.relname NOT IN
+      ('account_change_v1','area_grant_change_v1','group_change_v1','lock_request_v1')
   OR n.nspname='student_photos' AND c.relname NOT IN ('portal_delivery_v1','write_payload_v1')`;
 
 const AFTER_SCHOOL_V1 = [

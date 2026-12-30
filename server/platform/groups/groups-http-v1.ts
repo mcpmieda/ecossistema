@@ -7,6 +7,7 @@ import {
   GROUP_RULE_NOTE_MAX_V1,
   GROUPS_PATH_V1,
   GROUPS_READ_OPERATIONS_V1,
+  seenTextV1,
   type GroupRoleV1,
   type GroupsFailureStateV1,
   type GroupsResponseV1,
@@ -24,6 +25,7 @@ import {
   readBoundedJson,
   withSecurityHeaders,
 } from '../../http/security';
+import { tellSecretariaV1 } from '../lock/lock-notice-v1';
 import { needSecondPersonV1, type LockContextV1 } from '../lock/lock-requests-v1';
 import { LockRefusalV1, requireUnlockedV1 } from '../lock/lock-sign-in-v1';
 import {
@@ -72,6 +74,8 @@ const requestSchemaV1 = z.discriminatedUnion('operation', [
       operation: z.literal('add-member'),
       groupId: id,
       email: z.string().trim().toLowerCase().regex(ACCOUNT_EMAIL_PATTERN_V1),
+      /** Whose the e-mail was when a second person was asked. */
+      personId: id.optional(),
     })
     .strict(),
   z
@@ -108,7 +112,7 @@ const requestSchemaV1 = z.discriminatedUnion('operation', [
         .regex(/^\d{1,9}$/u)
         .optional(),
       etag: z.string().max(200).optional(),
-      cargo: z.string().trim().min(1).max(GROUP_RULE_CARGO_MAX_V1),
+      cargo: z.string().overwrite(seenTextV1).min(1).max(GROUP_RULE_CARGO_MAX_V1),
       action: z.enum(['ADICIONAR', 'IGNORAR']),
       groupId: id.optional(),
       active: z.boolean(),
@@ -285,16 +289,18 @@ async function recordedV1<T>(
 
 async function addMemberV1(
   context: ContextV1,
-  input: { groupId: string; email: string },
+  input: { groupId: string; email: string; personId?: string },
 ): Promise<GroupsResponseV1> {
   const { graph } = context;
   const reach = await reachableV1(context, input.groupId);
   const person = await graph.person(input.email);
-  if (!person) throw new GroupsRefusalV1('person-not-found', 404);
+  // Approved for one person, the e-mail may be of another account by now.
+  if (!person || (input.personId && !sameIdV1(person.id, input.personId)))
+    throw new GroupsRefusalV1('person-not-found', 404);
   if (reach.role === 'ADMINISTRADOR')
     await needSecondPersonV1(context, {
       change: 'add-member',
-      input,
+      input: { ...input, personId: person.id },
       subject: `${person.name ?? '—'} (${person.email ?? input.email})`,
       detail: null,
     });
@@ -305,7 +311,12 @@ async function addMemberV1(
     target: person.email ?? input.email,
   };
   const result = await recordedV1(context, change, 'added', () =>
-    graph.addMember(input.groupId, person.id).catch(groupGoneV1),
+    graph.addMember(input.groupId, person.id).catch(async (error: unknown) => {
+      // A lost answer (timeout, 5xx) may hide that Entra did it.
+      const isLost = error instanceof GraphError && error.status >= 500;
+      const isThere = isLost && (await graph.isMember(input.groupId, person.id).catch(() => false));
+      return isThere ? ('added' as const) : groupGoneV1(error);
+    }),
   );
   return { contractVersion: 1, state: 'ok', operation: 'add-member', result, person };
 }
@@ -332,6 +343,14 @@ export async function removeMemberV1(
       throw new GroupsRefusalV1('group-not-found', 404);
     return answer;
   });
+  if (reach.role === 'ADMINISTRADOR' && result === 'removed')
+    context.later(
+      tellSecretariaV1(
+        env,
+        'Mudança na Secretaria',
+        `${session.name} tirou ${change.target} da Secretaria.`,
+      ),
+    );
   return { contractVersion: 1, state: 'ok', operation: 'remove-member', result };
 }
 

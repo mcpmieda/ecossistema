@@ -13,6 +13,7 @@ import {
   type AccountsRequestV1,
   type AccountsResponseV1,
 } from '../../../shared/platform-accounts-v1';
+import { seenTextV1 } from '../../../shared/platform-groups-v1';
 import { lockActV1 } from '../../../shared/platform-lock-v1';
 import { capabilitiesForSession, requireCapability } from '../../auth/capabilities';
 import { AuthorizationError } from '../../auth/roles';
@@ -55,10 +56,11 @@ const id = z
   .transform((value) => value.toLowerCase());
 const base = z.object({ contractVersion: z.literal(1) }).strict();
 const onAccount = base.extend({ accountId: id });
+const text = z.string().overwrite(seenTextV1);
 const person = {
-  name: z.string().trim().min(1).max(ACCOUNT_NAME_MAX_V1),
-  jobTitle: z.string().trim().max(ACCOUNT_JOB_TITLE_MAX_V1),
-  department: z.string().trim().max(ACCOUNT_DEPARTMENT_MAX_V1),
+  name: text.min(1).max(ACCOUNT_NAME_MAX_V1),
+  jobTitle: text.max(ACCOUNT_JOB_TITLE_MAX_V1),
+  department: text.max(ACCOUNT_DEPARTMENT_MAX_V1),
   licence: z.enum(ACCOUNT_LICENCES_V1).nullable(),
 };
 const requestSchemaV1 = z.discriminatedUnion('operation', [

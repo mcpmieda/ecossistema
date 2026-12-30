@@ -591,6 +591,9 @@ describe('#1744 the lock: the password is typed before a change', () => {
     expect((await callback(code, cookie, { oid: ACTOR, auth_time: now() - 3600 })).result).toBe(
       'recusado',
     );
+    // Microsoft gives the hour of before to whoever comes back without typing it again.
+    const early = await callback(code, cookie, { oid: ACTOR, auth_time: now() - 45 });
+    expect(early.result).toBe('recusado');
     // Without the hour the password was typed, somebody may have gone by without it.
     const unknown = await callback(code, cookie, { oid: ACTOR });
     expect(unknown.result).toBe('falhou');
@@ -599,8 +602,32 @@ describe('#1744 the lock: the password is typed before a change', () => {
     const cancelled = await callback(`error=access_denied&state=${state}`, cookie);
     expect(cancelled.result).toBe('cancelado');
     expect(cancelled.cookies.join()).not.toContain(LOCK_SIGNED_IN_COOKIE_V1);
-    // An ordinary sign-in is not taken for this one.
+    // An ordinary sign-in is not taken for this one. One whose cookie another tab took still ends in
+    // its own page, and leaves the cookie to the other.
     expect((await callback('code=abc&state=other', cookie)).result).toBeUndefined();
+    const older = await callback('code=abc&state=senha.other', cookie);
+    expect(older).toEqual({ result: 'falhou', cookies: [] });
+  });
+
+  it('each password typed opens one thing, also of the sign-ins asked before it', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      const [first, second] = [await start(), await start(lockActV1('delete', TEACHER))];
+      vi.setSystemTime(Date.now() + 599_000);
+      const third = await start(lockActV1('delete', TEACHER));
+      const typed = { oid: ACTOR, auth_time: now() };
+      const end = ({ state, cookie }: typeof first) =>
+        callback(`code=abc&state=${state}`, cookie, typed);
+      expect((await end(first)).result).toBe('confirmado');
+      expect((await end(second)).result).toBe('recusado');
+      // Not even once the first one is long over.
+      vi.setSystemTime(Date.now() + 590_000);
+      const last = await end(third);
+      expect(last.result).toBe('recusado');
+      expect(last.cookies.join()).not.toContain(LOCK_SIGNED_IN_COOKIE_V1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 
@@ -924,10 +951,109 @@ describe('#1744 the lock: a second person of the Secretaria', () => {
 
   it('a title written to look different here is still one of the Secretaria', async () => {
     const rows = memoryLockRequestsV1();
-    const titles = ['SECRETAR\u0130A', 'secretaria\u200B', 'Secret\u00E1ria', 'DIRETOR\u00AD'];
+    const titles = ['SECRETAR\u0130A', 'Secret\u00E1ria', 'DIRETOR'];
     for (const jobTitle of titles) expect(await accounts(edit({ jobTitle }))).toMatchObject(asked);
     expect(rows).toHaveLength(titles.length);
+    // What is not seen goes before anything else: the flow does not trim or compare it alike.
+    for (const jobTitle of ['secretaria\u200B', 'secretaria\u0085', 'secre\u00ADtaria'])
+      expect(await accounts(edit({ jobTitle }))).toMatchObject(asked);
+    expect(rows.at(-1)!.input).toMatchObject({ jobTitle: 'secretaria' });
     expect(graph.changes()).toEqual([]);
+    const pasted = { name: '\u2068Bruno\u2069 Pasted ', department: '\u200B' };
+    expect((await accounts(edit(pasted))).body.account).toMatchObject({
+      name: 'Bruno Pasted',
+      department: null,
+    });
+  });
+
+  it('out of the group for a moment, somebody of the Secretaria is still not of one person alone', async () => {
+    // One person takes the colleague out; the flow puts them back in minutes, by the title.
+    graph.members.get(SECRETARIA)!.delete(OTHER);
+    memoryLockRequestsV1();
+    for (const operation of ['reset-password', 'reset-mfa'])
+      expect(await accounts({ operation, accountId: OTHER })).toMatchObject(asked);
+    // The same between an approved title and the group.
+    graph.users.get(TEACHER)!.jobTitle = 'Diretor';
+    const reset = { operation: 'reset-password', accountId: TEACHER };
+    expect(await accounts(reset)).toMatchObject(asked);
+    expect(graph.changes()).toEqual([]);
+  });
+
+  it('an account that comes back as one of the Secretaria waits too; any other does not', async () => {
+    const rows = memoryLockRequestsV1();
+    const enable = { operation: 'set-enabled', accountId: OTHER, enabled: true };
+    graph.users.get(OTHER)!.accountEnabled = false;
+    expect(await accounts(enable)).toMatchObject(asked);
+    // By the title alone, out of the group; and in the group, whatever the title.
+    graph.members.get(SECRETARIA)!.delete(OTHER);
+    expect(await accounts(enable)).toMatchObject(asked);
+    graph.members.get(SECRETARIA)!.add(OTHER);
+    graph.users.get(OTHER)!.jobTitle = null;
+    expect(await accounts(enable)).toMatchObject(asked);
+    expect(rows).toHaveLength(1);
+
+    graph.users.get(OTHER)!.jobTitle = 'secretaria';
+    const away = { operation: 'delete', accountId: OTHER, confirmName: 'Olga Secretaria' };
+    expect((await accounts(away)).status).toBe(200);
+    expect(await accounts({ operation: 'restore', accountId: OTHER })).toMatchObject(asked);
+    expect(rows.map(({ change }) => change)).toEqual(['enable', 'restore']);
+    expect(graph.users.has(OTHER)).toBe(false);
+    // As in Entra, who is deleted is in no group.
+    graph.members.get(SECRETARIA)!.delete(OTHER);
+
+    const teacher = { accountId: TEACHER, confirmName: 'Bruno Professor' };
+    expect((await accounts({ operation: 'delete', ...teacher })).status).toBe(200);
+    expect((await accounts({ operation: 'restore', accountId: TEACHER })).status).toBe(200);
+    expect(notices.at(-1)).toContain('restaurou a conta de Bruno Professor');
+  });
+
+  it('approved by the other one, the account comes back', async () => {
+    const rows = memoryLockRequestsV1();
+    const teacher = { accountId: TEACHER, confirmName: 'Bruno Professor' };
+    graph.users.get(TEACHER)!.jobTitle = 'Diretor';
+    const set = (enabled: boolean) =>
+      accounts({ operation: 'set-enabled', accountId: TEACHER, enabled });
+    // To go, nobody else is needed, and the Secretaria is told.
+    expect((await set(false)).status).toBe(200);
+    expect(notices.at(-1)).toContain('desativou a conta de Bruno Professor');
+    expect(await set(true)).toMatchObject(asked);
+    signInAs(OTHER, 'Olga Secretaria');
+    expect((await lock('approve', rows[0]!.id)).status).toBe(200);
+    expect(graph.users.get(TEACHER)!.accountEnabled).toBe(true);
+
+    expect((await accounts({ operation: 'delete', ...teacher })).status).toBe(200);
+    expect(await accounts({ operation: 'restore', accountId: TEACHER })).toMatchObject(asked);
+    signInAs(ACTOR, 'Ana Secretaria');
+    expect(await lock('approve', rows[1]!.id)).toMatchObject({
+      status: 200,
+      body: { answer: { operation: 'restore', account: { id: TEACHER, jobTitle: 'Diretor' } } },
+    });
+    expect(history.map(({ action, actorName }) => [action, actorName])).toEqual([
+      ['disable', 'Ana Secretaria'],
+      ['enable', 'Olga Secretaria, a pedido de Ana Secretaria'],
+      ['delete', 'Olga Secretaria'],
+      ['restore', 'Ana Secretaria, a pedido de Olga Secretaria'],
+    ]);
+  });
+
+  it('an approved change whose answer was lost is told as done, and one that failed waits again', async () => {
+    const rows = memoryLockRequestsV1();
+    await accounts(edit(director));
+    signInAs(OTHER, 'Olga Secretaria');
+    const { fetcher } = graph;
+    let isDone = false;
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (init?.method !== 'PATCH') return fetcher(input, init);
+      if (isDone) await fetcher(input, init);
+      return new Response(null, { status: 504 });
+    });
+    expect((await lock('approve', rows[0]!.id)).status).toBe(503);
+    expect(rows[0]!.answer).toBeNull();
+    isDone = true;
+    expect((await lock('approve', rows[0]!.id)).status).toBe(200);
+    expect(rows[0]!.answer).toBe('approved');
+    expect(graph.users.get(TEACHER)!.jobTitle).toBe('Diretor');
+    expect(history.at(-1)).toMatchObject({ action: 'edit', outcome: 'done' });
   });
 
   it('the password and the MFA of somebody of the Secretaria are not of one person alone', async () => {
@@ -985,6 +1111,7 @@ describe('#1744 the lock: a second person of the Secretaria', () => {
     for (const body of [disable!, reset!, redo!, remove!])
       expect((await accounts(body)).status).toBe(200);
     expect(notices.map((notice) => notice.split('\n')[0])).toEqual([
+      'Mudança em conta da escola: Ana Secretaria desativou a conta de Bruno Professor (bruno.professor@escola.example).',
       'Mudança em conta da escola: Ana Secretaria trocou a senha de Bruno Professor (bruno.professor@escola.example).',
       'Mudança em conta da escola: Ana Secretaria refez o MFA de Bruno Professor (bruno.professor@escola.example).',
       'Mudança em conta da escola: Ana Secretaria excluiu a conta de Bruno Professor (bruno.professor@escola.example).',

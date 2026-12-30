@@ -27,13 +27,17 @@ export async function passwordCookieV1(
   return `${LOCK_SIGNED_IN_COOKIE_V1}=${sealed}`;
 }
 
-/** Nothing ended, and each password for one change serves once, as in the database. */
+/** Nothing ended, and what serves once is kept until its hour, as in the database. */
 export function openSessionsV1(): void {
-  const taken = new Set<string>();
+  const taken = new Map<string, number>();
   setSessionRevocationPortForTestsV1({
     isRevoked: async () => false,
     revoke: async () => undefined,
-    takeOnce: async (id) => !taken.has(id) && taken.add(id).has(id),
+    takeOnce: async (id, until) => {
+      if ((taken.get(id) ?? 0) * 1000 > Date.now()) return false;
+      taken.set(id, until);
+      return true;
+    },
   });
 }
 /** Entra vouches for whoever asks as somebody of the Secretaria. */
@@ -70,6 +74,7 @@ export function memoryLockRequestsV1() {
           change,
           subject,
           detail,
+          isFresh: false,
         })),
     answer: async (id, approve, { oid }) => {
       const row = rows.find((item) => item.id === id && item.answer === null);

@@ -88,24 +88,36 @@ const givesAdminV1 = (
 /** Who an account is, for whoever approves a change of it: two may have the same name. */
 const subjectV1 = ({ name, email }: Pick<EntraAccountV1, 'name' | 'email'>) => `${name} (${email})`;
 
-/** The password or the MFA of somebody of the Secretaria: with it, one person would act as two. */
+/**
+ * The password or the MFA of somebody of the Secretaria, with which one person would act as two, and
+ * an account that comes back as one of it. Out of the group but with a title that leads there counts
+ * too: the flow puts the person back in minutes.
+ */
 async function keepTwoPeopleV1(
   context: AccountsContextV1,
-  operation: 'reset-password' | 'reset-mfa',
-  { account, places }: TargetV1,
+  change: 'reset-password' | 'reset-mfa' | 'enable' | 'restore',
+  account: Pick<EntraAccountV1, 'id' | 'name' | 'email' | 'jobTitle'>,
+  isMember: boolean,
 ): Promise<void> {
-  if (places.ids.has(context.env.GROUP_ADMIN_ID.toLowerCase()))
-    await needSecondPersonV1(context.groups, {
-      change: operation,
-      input: { contractVersion: 1, operation, accountId: account.id },
-      subject: subjectV1(account),
-      detail: null,
-    });
+  if (!isMember && !givesAdminV1(context, await titleRulesV1(context.env), account.jobTitle))
+    return;
+  const operation =
+    change === 'enable' ? { operation: 'set-enabled', enabled: true } : { operation: change };
+  await needSecondPersonV1(context.groups, {
+    change,
+    input: { contractVersion: 1, ...operation, accountId: account.id },
+    subject: subjectV1(account),
+    detail: null,
+  });
 }
+const isOfSecretariaV1 = ({ env }: AccountsContextV1, { places }: TargetV1) =>
+  places.ids.has(env.GROUP_ADMIN_ID.toLowerCase());
 
 /** What the Secretaria is told by e-mail, unless a second person has just approved it. */
 const NOTICES_V1: Partial<Record<AccountChangeActionV1, string>> = {
+  disable: 'desativou a conta de',
   delete: 'excluiu a conta de',
+  restore: 'restaurou a conta de',
   'reset-password': 'trocou a senha de',
   'reset-mfa': 'refez o MFA de',
 };
@@ -142,6 +154,26 @@ async function recordedV1<T>(
       ),
     );
   return result;
+}
+
+/** A lost answer (timeout, 5xx) may hide a change Entra did make: the account is read back. */
+async function updateV1(
+  { graph }: AccountsContextV1,
+  after: EntraAccountV1,
+  fields: object,
+): Promise<void> {
+  try {
+    await graph.update(after.id, fields);
+  } catch (error) {
+    const isLost = error instanceof GraphError && error.status >= 500;
+    const now = isLost ? await graph.account(after.id).catch(() => null) : null;
+    const isDone =
+      now !== null &&
+      (['name', 'jobTitle', 'department', 'enabled'] as const).every(
+        (field) => now[field] === after[field],
+      );
+    if (!isDone) throw error;
+  }
 }
 
 /** The licence, or false when Microsoft did not give it (none left, usually): the account stays. */
@@ -204,10 +236,11 @@ export async function createAccountV1(
     throw error;
   }
   if (input.licence) account.licensed = await licensedV1(context, account.id, input.licence);
+  const licenceRefused = input.licence !== null && !account.licensed;
   await recordAccountV1(context, {
     ...line,
     accountId: account.id,
-    outcome: input.licence && !account.licensed ? 'partial' : 'done',
+    outcome: licenceRefused ? 'partial' : 'done',
   });
   return {
     contractVersion: 1,
@@ -215,6 +248,7 @@ export async function createAccountV1(
     operation: 'create',
     account: accountViewV1(context, account, { ids: new Set(), admin: false }, rules),
     password,
+    licenceRefused,
   };
 }
 
@@ -295,7 +329,7 @@ export async function editAccountV1(
     leaveGroups: string[];
   },
 ): Promise<AccountsResponseV1> {
-  const { env, graph } = context;
+  const { env } = context;
   const { licence, leaveGroups } = input;
   const { account, places } = await targetV1(context, input.accountId);
   if (licence && account.licensed) throw new AccountsRefusalV1('invalid-request', 400);
@@ -328,7 +362,7 @@ export async function editAccountV1(
       context,
       { action: 'edit', account, detail: titleChanged ? titles.join(' → ') : null },
       async () => {
-        if (Object.keys(fields).length > 0) await graph.update(account.id, fields);
+        if (Object.keys(fields).length > 0) await updateV1(context, changed, fields);
         if (licence) changed.licensed = await licensedV1(context, account.id, licence);
         // After the new title is there: before it, the flow would put the person back.
         return leaveGroupsV1(context, account.id, leaveGroups);
@@ -342,6 +376,7 @@ export async function editAccountV1(
     operation: 'edit',
     account: accountViewV1(context, changed, { ids: new Set(ids), admin: false }, rules),
     notLeft: kept.map((id) => rules.find((rule) => rule.groupId === id)?.groupName ?? id),
+    licenceRefused: licence !== null && !changed.licensed,
   };
 }
 
@@ -349,10 +384,13 @@ export async function setAccountEnabledV1(
   context: AccountsContextV1,
   input: { accountId: string; enabled: boolean },
 ): Promise<AccountsResponseV1> {
-  const { account } = await targetV1(context, input.accountId);
-  if (!input.enabled) await keepSecretariaV1(context, account.id);
+  const target = await targetV1(context, input.accountId);
+  const { account } = target;
+  if (input.enabled)
+    await keepTwoPeopleV1(context, 'enable', account, isOfSecretariaV1(context, target));
+  else await keepSecretariaV1(context, account.id);
   await recordedV1(context, { action: input.enabled ? 'enable' : 'disable', account }, () =>
-    context.graph.update(account.id, { accountEnabled: input.enabled }),
+    updateV1(context, { ...account, enabled: input.enabled }, { accountEnabled: input.enabled }),
   );
   return { contractVersion: 1, state: 'ok', operation: 'set-enabled' };
 }
@@ -362,8 +400,8 @@ export async function resetPasswordV1(
   accountId: string,
 ): Promise<AccountsResponseV1> {
   const target = await targetV1(context, accountId);
-  await keepTwoPeopleV1(context, 'reset-password', target);
   const { account } = target;
+  await keepTwoPeopleV1(context, 'reset-password', account, isOfSecretariaV1(context, target));
   const password = provisionalPasswordV1();
   await recordedV1(context, { action: 'reset-password', account }, () =>
     context.graph.update(account.id, {
@@ -401,8 +439,8 @@ export async function resetMfaV1(
 ): Promise<AccountsResponseV1> {
   const { graph } = context;
   const target = await targetV1(context, accountId);
-  await keepTwoPeopleV1(context, 'reset-mfa', target);
   const { account } = target;
+  await keepTwoPeopleV1(context, 'reset-mfa', account, isOfSecretariaV1(context, target));
   const remaining = await recordedV1(
     context,
     { action: 'reset-mfa', account },
@@ -462,6 +500,8 @@ export async function restoreAccountV1(
   const { env, graph } = context;
   const deleted = (await graph.deleted()).find(({ id }) => id === accountId);
   if (!deleted) throw new AccountsRefusalV1('account-not-found', 404);
+  // Of a deleted account Entra tells the title, and not the groups it comes back to.
+  await keepTwoPeopleV1(context, 'restore', deleted, false);
   const account = { ...deleted, department: null, enabled: true, licensed: false };
   await recordedV1(context, { action: 'restore', account }, async () => {
     try {

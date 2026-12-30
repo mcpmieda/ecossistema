@@ -11,12 +11,14 @@ Configurações › Contas: a Secretaria cria, edita, desativa, exclui e restaur
 | Ver listas, históricos e pedidos | Só o login |
 | Criar, editar, desativar, reativar e restaurar conta, encerrar sessões, mexer em grupos, regras e acessos | A senha da Microsoft, que vale por 10 minutos |
 | Excluir conta, trocar senha, refazer o MFA, aprovar um pedido | A senha a cada vez, só para aquela conta e aquela ação |
-| Pôr alguém na Secretaria (pelo grupo, pelo cargo ou por uma regra); trocar a senha ou refazer o MFA de quem é da Secretaria | A senha **e** o sim de outra pessoa da Secretaria |
+| Pôr alguém na Secretaria (pelo grupo, pelo cargo ou por uma regra); reativar ou restaurar quem volta a ela; trocar a senha ou refazer o MFA de quem é da Secretaria | A senha **e** o sim de outra pessoa da Secretaria |
+
+"Da Secretaria" é quem está no grupo **ou tem um cargo que leva a ele**: tirada do grupo, a pessoa volta em minutos pela automação.
 
 - **A senha é digitada na Microsoft**, numa janela pequena por cima do Centro, que fecha sozinha. Ela nunca passa pela nossa página. Se o navegador segurar a janela, um botão a abre.
-- **A hora da senha é obrigatória.** O pedido de senha viaja pelo navegador, e um vírus poderia tirá-lo do endereço e passar com a Microsoft já aberta. Por isso o Centro só aceita quando a Microsoft diz a que horas a senha foi digitada (passo 1). Sem essa informação, ninguém muda nada.
-- **O pedido** fica em Configurações › Pedidos para aprovar por três dias, com um número no menu. Quem pediu pode desistir, mas não aprovar: o próprio banco recusa. Quem aprova faz a mudança acontecer e é quem vê a senha provisória.
-- **E-mail** para `secretaria@escolaieda.com` a cada pedido, aprovação e recusa, e a cada conta excluída, senha trocada ou MFA refeito. Sai pelo Worker do Portal, que já manda os avisos do sistema.
+- **A hora da senha é obrigatória.** O pedido de senha viaja pelo navegador, e um vírus poderia tirá-lo do endereço e passar com a Microsoft já aberta. Por isso o Centro só aceita quando a Microsoft diz a que horas a senha foi digitada (passo 1). Sem essa informação, ninguém muda nada. Cada senha digitada abre uma coisa só: voltar da Microsoft com a mesma hora não vale.
+- **O pedido** fica em Configurações › Pedidos para aprovar por três dias, com um número no menu. Quem pediu pode desistir, mas não aprovar: o próprio banco recusa. Quem aprova faz a mudança acontecer e é quem vê a senha provisória. Se a conta é nova, ou teve a senha ou o MFA trocados pelo Centro nos últimos 7 dias, a tela manda confirmar com a pessoa antes: quem trocou pode ser quem entra nela. A aprovação vale para aquela conta, e não para outra criada depois com o mesmo e-mail.
+- **E-mail** para `secretaria@escolaieda.com` a cada pedido, aprovação e recusa, e a cada conta desativada, excluída ou restaurada, senha trocada, MFA refeito ou pessoa tirada da Secretaria. Sai pelo Worker do Portal, que já manda os avisos do sistema.
 - **O que ela não segura:** um vírus no computador de alguém da Secretaria ainda vê o que a pessoa vê, e pode agir nos 10 minutos depois da senha. Antivírus, nenhuma extensão desconhecida, senha fora do navegador e Sair ao terminar.
 
 ## Como protege
@@ -151,4 +153,5 @@ Conferido na documentação pública em 29 e 30/12/2026.
 - A conta nova entra no grupo do cargo quando a automação passa, em até 5 minutos.
 - Sem A1 livre, a conta é criada sem licença, a tela avisa, e a licença é dada depois em Editar.
 - Com uma pessoa só na Secretaria, ninguém aprova. Numa urgência, um Administrador Global faz direto no Entra.
+- De uma conta excluída a Microsoft só diz o cargo, e não os grupos a que ela volta. Quem estava na Secretaria sem ter o cargo é restaurado por uma pessoa só, e o e-mail avisa.
 - Ficam de fora, por decisão do responsável: ligar e desligar o MFA por pessoa, Passe de Acesso Temporário e contas de alunos em massa.

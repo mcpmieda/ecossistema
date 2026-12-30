@@ -5,7 +5,7 @@ import jsQR from 'jsqr';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { AccountViewV1 } from '../shared/platform-accounts-v1';
 import { LOCK_PATH_V1 } from '../shared/platform-lock-v1';
-import { proposedEmailV1 } from '../src/platform/accounts-client-v1';
+import { proposedEmailV1, undoneV1 } from '../src/platform/accounts-client-v1';
 import { AccountsSettingV1 } from '../src/platform/accounts-setting-v1';
 import { LockRequestsSettingV1 } from '../src/platform/lock-requests-setting-v1';
 import { passwordWindowV1 } from './support/lock-window-v1';
@@ -177,6 +177,8 @@ it('#1744 Pedidos: the second person approves with a password of its own, and se
   await user.click(within(given).getByRole('button', { name: 'Já anotei' }));
   // The list below is read again: the account is there.
   await waitFor(async () => expect(await names()).toHaveLength(9));
+  // An account of a moment ago: whoever approves is told to ask the person.
+  expect(await screen.findByText(/Confirme com a pessoa antes de aprovar\./u)).toBeTruthy();
   // The other one does not happen: it says why, and goes on waiting for an answer.
   await user.click(await screen.findByRole('button', { name: 'Aprovar' }));
   expect(await screen.findByText('Já existe uma conta com esse e-mail.')).toBeTruthy();
@@ -277,6 +279,31 @@ it('#1744 Contas: tells what Microsoft kept of the MFA, and deletes only with th
   ]);
 });
 
+it('#1744 Contas: an administrator that comes back is asked for, and is not back yet', async () => {
+  const user = userEvent.setup();
+  render(<AccountsSettingV1 />);
+  const panel = await openAccount(user, /Ana Exemplo/u);
+  const confirmed = async (name: string) =>
+    user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name }));
+  await user.click(within(panel).getByRole('button', { name: 'Desativar' }));
+  await confirmed('Desativar');
+  await user.click(await within(panel).findByRole('button', { name: 'Reativar' }));
+  expect(await screen.findByText(/^Pedido enviado\./u)).toBeTruthy();
+  expect(within(panel).getByRole('button', { name: 'Reativar' })).toBeTruthy();
+
+  await user.click(within(panel).getByRole('button', { name: 'Excluir conta' }));
+  await user.type(
+    within(await screen.findByRole('alertdialog')).getByRole('textbox'),
+    'Ana Exemplo',
+  );
+  await confirmed('Excluir');
+  await waitFor(() => expect(screen.queryByText(/^Pedido enviado\./u)).toBeNull());
+  await user.click(await screen.findByRole('radio', { name: 'Excluídas' }));
+  await user.click(await screen.findByRole('button', { name: 'Restaurar Ana Exemplo' }));
+  expect(await screen.findByText(/^Pedido enviado\./u)).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Restaurar Ana Exemplo' })).toBeTruthy();
+});
+
 it('#1744 Contas: before the Contas app exists the list is only to look at', async () => {
   window.history.replaceState(null, '', '/?contas=desligadas#/configuracoes');
   const user = userEvent.setup();
@@ -286,6 +313,19 @@ it('#1744 Contas: before the Contas app exists the list is only to look at', asy
   expect(screen.queryByRole('radio', { name: /Só SMS/u })).toBeNull();
   const panel = await openAccount(user, /Bruno Fictício/u);
   expect(within(panel).getAllByRole('button')).toHaveLength(2);
+});
+
+it('tells what of a change Microsoft did not do, also after it was approved', () => {
+  const undone = (answer: object) => undoneV1(answer as Parameters<typeof undoneV1>[0]);
+  const edited = { operation: 'edit', notLeft: [], licenceRefused: false };
+  expect(undone(edited)).toBeNull();
+  expect(undone({ ...edited, notLeft: ['PROFESSORES'], licenceRefused: true })).toBe(
+    'Conta salva, mas continua no grupo PROFESSORES e a Microsoft não deu a licença.',
+  );
+  expect(undone({ operation: 'reset-mfa', remaining: [] })).toBeNull();
+  const kept = { operation: 'reset-mfa', remaining: [{ kind: 'passkey', ending: null }] };
+  expect(undone(kept)).toContain('A Microsoft não deixou tirar: Chave de acesso.');
+  expect(undone({ operation: 'add-member' })).toBeNull();
 });
 
 it('proposes the e-mail as the school writes them', () => {

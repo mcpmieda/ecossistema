@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { App } from '../App';
 import '../styles.css';
 import { ACCOUNTS_PATH_V1 } from '../../shared/platform-accounts-v1';
+import { GROUPS_PATH_V1 } from '../../shared/platform-groups-v1';
 import { LOCK_PATH_V1 } from '../../shared/platform-lock-v1';
 import { PLATFORM_CAPABILITIES } from '../../shared/platform-contract';
 import { SCHOOL_LETTERHEAD_PATH_V1 } from '../../shared/school-letterhead-v1';
@@ -185,21 +186,21 @@ function previewLetterheadV1(init: RequestInit | undefined): Response {
   return new Response(null, { status: 204 });
 }
 
+/** The parts of Configurações that take one request and answer it. */
+const SETTINGS_V1 = new Map<string, (body: string) => { status: number; value: object }>([
+  [GROUPS_PATH_V1, (body) => previewGroupsV1(body)],
+  [ACCOUNTS_PATH_V1, (body) => previewAccountsV1(body)],
+  [LOCK_PATH_V1, previewLockApiV1],
+]);
+
 /** The synthetic answer for an API path, or null when this preview has none. */
 function answerV1(request: PreviewRequestV1): Promise<Response> | Response | null {
   const { init, path } = request;
   if (path === '/api/me') return json(identity);
   if (path === '/api/platform/access') return previewAccessV1(init);
-  if (path === '/api/platform/groups' && typeof init?.body === 'string') {
-    const answer = previewGroupsV1(init.body);
-    return json(answer.value, answer.status);
-  }
-  if (path === ACCOUNTS_PATH_V1 && typeof init?.body === 'string') {
-    const answer = previewAccountsV1(init.body);
-    return json(answer.value, answer.status);
-  }
-  if (path === LOCK_PATH_V1 && typeof init?.body === 'string') {
-    const answer = previewLockApiV1(init.body);
+  const settings = SETTINGS_V1.get(path);
+  if (settings && typeof init?.body === 'string') {
+    const answer = settings(init.body);
     return json(answer.value, answer.status);
   }
   if (path.startsWith('/api/student-photos/')) return previewPhotosV1(nativeFetch, path, init);

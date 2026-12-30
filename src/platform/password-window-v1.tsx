@@ -9,7 +9,7 @@ import { lockFailureV1, requestLockV1 } from './lock-client-v1';
 import { keepPasswordV1, passwordServesV1 } from './password-kept-v1';
 
 /** The page the small window ends on (public/senha-confirmada.js) speaks here. */
-export const PASSWORD_CHANNEL_V1 = 'ecossistema-senha';
+export const SMALL_WINDOW_V1 = 'ecossistema-senha';
 
 const NOT_CONFIRMED_V1: Record<LockSignInResultV1, string | null> = {
   confirmado: null,
@@ -25,7 +25,7 @@ function openSmallV1(url: string): Window | null {
   const top = window.screenY + Math.max(0, (window.outerHeight - height) / 2);
   return window.open(
     url,
-    PASSWORD_CHANNEL_V1,
+    SMALL_WINDOW_V1,
     `popup,width=${width},height=${height},left=${left},top=${top}`,
   );
 }
@@ -52,7 +52,7 @@ export function usePasswordV1(): { ask: AskPasswordV1; dialog: ReactNode } {
       // Typed minutes ago, in another tab.
       if (authorizeUrl === null) return null;
       const result = await new Promise<LockSignInResultV1>((resolve) => {
-        const channel = new BroadcastChannel(PASSWORD_CHANNEL_V1);
+        const channel = new BroadcastChannel(SMALL_WINDOW_V1);
         end.current = (how) => {
           channel.close();
           resolve(how);

@@ -7,6 +7,7 @@ import {
   type AccountsResponseV1,
   type AccountViewV1,
 } from '../../shared/platform-accounts-v1';
+import type { GroupsResponseV1 } from '../../shared/platform-groups-v1';
 import { LOCK_FAILURE_TEXT_V1 } from './lock-client-v1';
 import { callPlatformV1, knownRefusalV1 } from './platform-call-v1';
 
@@ -63,6 +64,18 @@ const METHOD_LABELS_V1: Record<AccountMethodKindV1, string> = {
 };
 export const methodTextV1 = ({ kind, ending }: AccountMethodV1) =>
   METHOD_LABELS_V1[kind] + (ending ? ` com final ${ending}` : '');
+
+/** What of a change Microsoft did not do, to tell after it; null when it did all of it. */
+export function undoneV1(done: AccountsResponseV1 | GroupsResponseV1): string | null {
+  if (done.operation === 'reset-mfa' && done.remaining.length > 0)
+    return `A Microsoft não deixou tirar: ${done.remaining.map(methodTextV1).join(', ')}. Um administrador tira no portal do Entra, em Métodos de autenticação.`;
+  if (done.operation !== 'edit') return null;
+  const missed = [
+    ...done.notLeft.map((group) => `continua no grupo ${group}`),
+    ...(done.licenceRefused ? ['a Microsoft não deu a licença'] : []),
+  ];
+  return missed.length === 0 ? null : `Conta salva, mas ${missed.join(' e ')}.`;
+}
 
 /** Text compared without accents and without case. */
 export const plainTextV1 = (value: string) =>

@@ -1,4 +1,5 @@
 import {
+  LOCK_FRESH_DAYS_V1,
   LOCK_REQUEST_HOURS_V1,
   lockRequestTextV1,
   type LockRequestChangeV1,
@@ -70,27 +71,35 @@ export function postgresLockRequestsV1(
     waiting: (by) =>
       run(async (db) => {
         const rows = await db.query<
-          Omit<LockRequestViewV1, 'askedAt' | 'askedBy' | 'mine'> & {
+          Omit<LockRequestViewV1, 'askedAt' | 'askedBy' | 'mine' | 'isFresh'> & {
             asked_at: string;
             asked_by: string;
             mine: number;
+            fresh: number;
           }
         >(
           `SELECT id::text AS id, asked_at, asked_by, asked_by_oid = $1::uuid AS mine,
-                  change, subject, detail
+                  change, subject, detail, EXISTS (
+                    SELECT 1 FROM admin_access.account_change_v1 AS done
+                     WHERE done.account_id = coalesce(input->>'accountId', input->>'personId')::uuid
+                       AND done.action IN ('create', 'reset-password', 'reset-mfa')
+                       AND done.outcome <> 'failed'
+                       AND done.at > statement_timestamp() - interval '${LOCK_FRESH_DAYS_V1} days'
+                  ) AS fresh
              FROM admin_access.lock_request_v1
             WHERE ${WAITS_V1}
             ORDER BY asked_at`,
           [by.oid],
         );
-        return rows.map(({ id, asked_at: askedAt, asked_by: askedBy, mine, ...request }) => ({
-          id,
-          askedAt: new Date(askedAt).toISOString(),
-          askedBy,
-          mine: mine === 1,
-          change: request.change,
-          subject: request.subject,
-          detail: request.detail,
+        return rows.map((row) => ({
+          id: row.id,
+          askedAt: new Date(row.asked_at).toISOString(),
+          askedBy: row.asked_by,
+          mine: row.mine === 1,
+          change: row.change,
+          subject: row.subject,
+          detail: row.detail,
+          isFresh: row.fresh === 1,
         }));
       }),
     answer: (id, approve, by) =>

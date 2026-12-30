@@ -93,8 +93,15 @@ async function approveV1(
     );
     return { contractVersion: 1, state: 'ok', operation: 'approve', answer };
   } catch (error) {
-    // It did not happen: somebody tries again, or refuses it.
-    await requests.reopen(requestId);
+    // It did not happen: somebody tries again, or refuses it. Left as answered, it is asked again.
+    await requests.reopen(requestId).catch((cause: unknown) =>
+      console.error(
+        JSON.stringify({
+          event: 'lock_reopen_failed',
+          message: cause instanceof Error ? cause.name : 'unknown',
+        }),
+      ),
+    );
     throw error;
   }
 }

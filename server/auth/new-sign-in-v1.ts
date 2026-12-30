@@ -24,6 +24,8 @@ export type NewSignInKindV1 = {
   readonly prompt?: 'login';
   /** The page that reads how it ended, which goes right after it. */
   readonly returnTo: `/${string}`;
+  /** Tells its way back apart even when its cookie is gone. */
+  readonly statePrefix?: string;
 };
 type NewSignInV1 = AuthTransaction & { oid: string };
 /** As long as the transaction itself lasts (newAuthTransaction). */
@@ -35,7 +37,8 @@ export async function startNewSignInV1(
   kind: NewSignInKindV1,
   data: object = {},
 ): Promise<{ authorizeUrl: string; cookie: string }> {
-  const { challenge, ...transaction } = await newAuthTransaction();
+  const { challenge, ...fresh } = await newAuthTransaction();
+  const transaction = { ...fresh, state: `${kind.statePrefix ?? ''}${fresh.state}` };
   const sealed = await seal(
     { ...transaction, oid: session.oid, ...data },
     env.SESSION_SECRET,

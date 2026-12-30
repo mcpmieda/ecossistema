@@ -160,6 +160,8 @@ export type AccountsResponseV1 =
       operation: 'create';
       account: AccountViewV1;
       password: string;
+      /** Asked for, and Microsoft did not give it: none left, usually. */
+      licenceRefused: boolean;
     }
   | {
       contractVersion: 1;
@@ -168,6 +170,7 @@ export type AccountsResponseV1 =
       account: AccountViewV1;
       /** Names of the groups it could not be taken out of. */
       notLeft: string[];
+      licenceRefused: boolean;
     }
   | { contractVersion: 1; state: 'ok'; operation: 'set-enabled' | 'end-sessions' | 'delete' }
   | {

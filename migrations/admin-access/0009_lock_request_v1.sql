@@ -21,7 +21,7 @@ CREATE TABLE admin_access.lock_request_v1 (
   asked_by_oid uuid NOT NULL,
   asked_by text NOT NULL CHECK (char_length(asked_by) BETWEEN 1 AND 200),
   change text NOT NULL CHECK (change IN (
-    'add-member', 'save-rule', 'create', 'edit', 'reset-password', 'reset-mfa'
+    'add-member', 'save-rule', 'create', 'edit', 'enable', 'restore', 'reset-password', 'reset-mfa'
   )),
   input jsonb NOT NULL CHECK (jsonb_typeof(input) = 'object'),
   subject text NOT NULL CHECK (char_length(subject) BETWEEN 1 AND 320),

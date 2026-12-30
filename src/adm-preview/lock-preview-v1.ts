@@ -12,16 +12,17 @@ type ReplyV1 = { status: number; value: object };
 type HeldV1 = Pick<LockRequestViewV1, 'change' | 'subject' | 'detail'> & { run: () => ReplyV1 };
 const requests: (LockRequestViewV1 & HeldV1)[] = [];
 let nextId = 1;
-const keep = (held: HeldV1, askedBy: string, mine: boolean) =>
+const keep = (held: HeldV1, askedBy: string, mine: boolean, isFresh = false) =>
   requests.push({
     ...held,
+    isFresh,
     id: `50000000-0000-4000-8000-${String(nextId++).padStart(12, '0')}`,
     askedAt: new Date().toISOString(),
     askedBy,
     mine,
   });
-/** A request somebody else made, so there is one to approve. */
-export const previewAskedV1 = (held: HeldV1) => keep(held, 'Ana Exemplo', false);
+/** A request somebody else made, so there is one to approve; for an account changed a moment ago. */
+export const previewAskedV1 = (held: HeldV1) => keep(held, 'Ana Exemplo', false, true);
 
 let asked: { act: string | null } | null = null;
 let proof: { act: string | null; until: number } | null = null;

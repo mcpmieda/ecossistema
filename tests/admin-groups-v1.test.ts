@@ -747,6 +747,27 @@ describe('#1744 Grupos: the lock', () => {
     expect(await answer('approve', rows[0]!.id)).toMatchObject(gone);
   });
 
+  it('approved for one person, the e-mail does not serve for another account', async () => {
+    const rows = memoryLockRequestsV1();
+    await groups(add(testEnv.GROUP_ADMIN_ID));
+    expect(rows[0]!.input).toMatchObject({ personId: person.id });
+    // Deleted and made again with the same e-mail meanwhile.
+    vi.mocked(entra.port.person).mockResolvedValueOnce({ ...person, id: createdId });
+    expect(await answer('approve', rows[0]!.id)).toMatchObject({
+      status: 404,
+      body: { state: 'person-not-found' },
+    });
+    expect(entra.port.addMember).not.toHaveBeenCalled();
+    // An answer that was lost, of a change Entra did make.
+    vi.mocked(entra.port.addMember).mockImplementationOnce(async (groupId, id) => {
+      entra.members.get(groupId)!.add(id);
+      throw new GraphError(504, 'synthetic');
+    });
+    expect((await answer('approve', rows[0]!.id)).body).toMatchObject({
+      answer: { result: 'added' },
+    });
+  });
+
   it('refused, it does not happen', async () => {
     const rows = memoryLockRequestsV1();
     await groups(add(testEnv.GROUP_ADMIN_ID));

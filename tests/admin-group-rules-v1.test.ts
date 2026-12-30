@@ -204,6 +204,9 @@ describe('#1513 Regras por cargo', () => {
     expect(await call(lead({ ruleId: '3', cargo: 'professor' }))).toMatchObject(asked);
     expect(rows.map(({ subject }) => subject)).toEqual(['“Zelador”', '“professor”']);
     expect(written).toEqual([]);
+    // What is not seen would make it look like another title.
+    await call(lead({ cargo: 'zelador\u0085' }));
+    expect(rows.at(-1)!.input).toMatchObject({ cargo: 'zelador' });
     // Off, it leads nobody anywhere.
     expect((await call(lead({ active: false }))).status).toBe(200);
 
@@ -211,7 +214,7 @@ describe('#1513 Regras por cargo', () => {
     rules[0] = { ...rules[0]!, groupId: testEnv.GROUP_ADMIN_ID.toUpperCase() };
     const note = lead({ ruleId: '3', cargo: 'professor', note: 'Conferida' });
     expect((await call(note)).status).toBe(200);
-    expect(rows).toHaveLength(2);
+    expect(rows).toHaveLength(3);
   });
 
   it('lists the rules, the people to review and the flow log', async () => {

@@ -33,12 +33,7 @@ import {
   AccountPanelV1,
   type AccountAskV1,
 } from './account-panel-v1';
-import {
-  accountsFailureV1,
-  methodTextV1,
-  plainTextV1,
-  requestAccountsV1,
-} from './accounts-client-v1';
+import { accountsFailureV1, plainTextV1, requestAccountsV1, undoneV1 } from './accounts-client-v1';
 import { NoticeV1, type Notice } from './groups-setting-v1';
 import { askedNoticeV1, useLockApprovalsV1 } from './lock-requests-v1';
 import { usePasswordV1, type AskPasswordV1 } from './password-window-v1';
@@ -165,7 +160,7 @@ export function AccountsSettingV1() {
       if (notConfirmed === null) await setEnabled(account, true);
       else setNotice({ tone: 'danger', text: notConfirmed });
     } catch (error) {
-      setNotice({ tone: 'danger', text: accountsFailureV1(error) });
+      setNotice(askedNoticeV1(error) ?? { tone: 'danger', text: accountsFailureV1(error) });
     } finally {
       setBusy(false);
     }
@@ -190,15 +185,12 @@ export function AccountsSettingV1() {
         changed({ tone: 'success', text: 'Sessões encerradas.' });
       }
       if (ask === 'reset-mfa') {
-        const { remaining } = await requestAccountsV1({ operation: ask, accountId });
+        const undone = undoneV1(await requestAccountsV1({ operation: ask, accountId }));
         setMethodsVersion((version) => version + 1);
         changed(
-          remaining.length === 0
-            ? { tone: 'success', text: 'No próximo login a pessoa cadastra o MFA de novo.' }
-            : {
-                tone: 'warning',
-                text: `A Microsoft não deixou tirar: ${remaining.map(methodTextV1).join(', ')}. Um administrador tira no portal do Entra, em Métodos de autenticação.`,
-              },
+          undone
+            ? { tone: 'warning', text: undone }
+            : { tone: 'success', text: 'No próximo login a pessoa cadastra o MFA de novo.' },
         );
       }
       if (ask === 'delete') {
@@ -224,23 +216,16 @@ export function AccountsSettingV1() {
     }
   }
 
-  function saved({ account, password: provisional, notLeft, licenceRefused }: AccountSavedV1) {
+  function saved(answer: AccountSavedV1) {
     form.close();
-    put(account);
-    if (provisional) {
-      setGiven({ account, password: provisional, licenceRefused });
+    put(answer.account);
+    if (answer.operation === 'create') {
+      setGiven(answer);
       changed(null);
       return;
     }
-    const missed = [
-      ...notLeft.map((group) => `continua no grupo ${group}`),
-      ...(licenceRefused ? ['a Microsoft não deu a licença'] : []),
-    ];
-    changed(
-      missed.length === 0
-        ? { tone: 'success', text: 'Conta salva.' }
-        : { tone: 'warning', text: `Conta salva, mas ${missed.join(' e ')}.` },
-    );
+    const undone = undoneV1(answer);
+    changed(undone ? { tone: 'warning', text: undone } : { tone: 'success', text: 'Conta salva.' });
   }
 
   // Kept while the panel closes on a deleted account.
@@ -309,6 +294,7 @@ export function AccountsSettingV1() {
                 if (account) put(account);
                 else void load();
               }}
+              onAsked={changed}
             />
             <AccountHistoryV1 version={historyVersion} />
           </>
@@ -377,6 +363,7 @@ function AccountListV1({
   askPassword,
   onOpen,
   onRestored,
+  onAsked,
 }: Readonly<{
   accounts: readonly AccountViewV1[];
   connected: boolean;
@@ -385,6 +372,8 @@ function AccountListV1({
   onOpen: (account: AccountViewV1) => void;
   /** The account is null while Entra does not show it yet. */
   onRestored: (name: string, account: AccountViewV1 | null) => void;
+  /** Coming back makes an administrator: it waits for a second person. */
+  onAsked: (notice: Notice) => void;
 }>) {
   const [text, setText] = useState('');
   const [title, setTitle] = useState(ALL_TITLES_V1);
@@ -486,6 +475,7 @@ function AccountListV1({
           matches={matches}
           askPassword={askPassword}
           onRestored={onRestored}
+          onAsked={onAsked}
         />
       ) : (
         <ul
@@ -538,11 +528,13 @@ function DeletedAccountsV1({
   matches,
   askPassword,
   onRestored,
+  onAsked,
 }: Readonly<{
   connected: boolean;
   matches: (account: DeletedAccountV1) => boolean;
   askPassword: AskPasswordV1;
   onRestored: (name: string, account: AccountViewV1 | null) => void;
+  onAsked: (notice: Notice) => void;
 }>) {
   const [accounts, setAccounts] = useState<DeletedAccountV1[] | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
@@ -572,7 +564,9 @@ function DeletedAccountsV1({
       setAccounts((list) => list?.filter((account) => account.id !== id) ?? null);
       onRestored(name, answer.account);
     } catch (error) {
-      setFailure(accountsFailureV1(error));
+      const asked = askedNoticeV1(error);
+      if (asked) onAsked(asked);
+      else setFailure(accountsFailureV1(error));
     } finally {
       setRestoring(null);
     }

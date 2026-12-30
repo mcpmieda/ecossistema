@@ -3805,10 +3805,11 @@ acessar a conta mais rápido"; "Opção de copiar qr na área de transferência"
 - **Toda mudança** em Contas, Grupos, Regras por cargo e Acessos pede a senha da Microsoft de quem faz, numa janela pequena da própria
   Microsoft, por cima do Centro. Vale por 10 minutos. A senha nunca passa pelo Centro, e não existe uma senha própria dele.
 - **Excluir conta, trocar senha e refazer o MFA** pedem a senha a cada vez, e ela só serve para aquela conta e aquela ação.
-- **Duas pessoas** da Secretaria para o que faz alguém administrador do Centro (pelo grupo, pelo cargo ou por uma regra) e para trocar a
-  senha ou refazer o MFA de quem é da Secretaria. O pedido espera três dias em Configurações › Pedidos para aprovar. Quem aprova vê a
-  senha provisória.
-- **E-mail** para a Secretaria a cada pedido, aprovação, recusa, conta excluída, senha trocada e MFA refeito.
+- **Duas pessoas** da Secretaria para o que faz alguém administrador do Centro (pelo grupo, pelo cargo, por uma regra, ou uma conta que
+  volta) e para trocar a senha ou refazer o MFA de quem é da Secretaria, ou tem um cargo que leva a ela. O pedido espera três dias em
+  Configurações › Pedidos para aprovar. Quem aprova vê a senha provisória.
+- **E-mail** para a Secretaria a cada pedido, aprovação, recusa, conta desativada, excluída ou restaurada, senha trocada, MFA refeito e
+  pessoa tirada da Secretaria.
 - **MFA:** o Centro mostra quem só tem SMS, que a Microsoft desliga a partir de 01/02/2027, e refaz o MFA, tirando também a chave de
   acesso. A chave do app Contas só apaga jeitos de entrar: não cadastra nenhum.
 - **QR para o celular:** um abre o login da Microsoft, outro a página de cadastrar o MFA, os dois com o e-mail preenchido e sem senha.

@@ -1,10 +1,10 @@
 import { vi } from 'vitest';
 import type { LockSignInResultV1 } from '../../shared/platform-lock-v1';
-import { PASSWORD_CHANNEL_V1 } from '../../src/platform/password-window-v1';
+import { SMALL_WINDOW_V1 } from '../../src/platform/password-window-v1';
 
 /** What the page the small window ends on tells the Centro (public/senha-confirmada.js). */
 export function tellPasswordV1(result: string): void {
-  const channel = new BroadcastChannel(PASSWORD_CHANNEL_V1);
+  const channel = new BroadcastChannel(SMALL_WINDOW_V1);
   channel.postMessage(result);
   setTimeout(() => channel.close(), 50);
 }

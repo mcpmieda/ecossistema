@@ -59,6 +59,7 @@ describe('#1744 the lock in the database', () => {
     await pg.exec(`CREATE SCHEMA cron; CREATE TABLE cron.job(name text, schedule text, command text);
       CREATE FUNCTION cron.schedule(text, text, text) RETURNS void LANGUAGE sql
         AS 'INSERT INTO cron.job VALUES ($1, $2, $3)';`);
+    await pg.exec(sql('admin-access/0008_account_history_v1.sql'));
     await pg.exec(sql('admin-access/0009_lock_request_v1.sql'));
     database.run = (query, parameters) =>
       as('gradebook_app', () => pg.query(query, [...parameters]));
@@ -106,6 +107,35 @@ describe('#1744 the lock in the database', () => {
     await requests.answer(await onlyId(), false, BIA);
   });
 
+  it('tells the approver of an account that is new, or had its password or MFA changed', async () => {
+    const person = '20000000-0000-4000-8000-000000000001';
+    const isFresh = async () => (await requests.waiting(BIA)).map((request) => request.isFresh);
+    const change = (action: string, outcome: string, days: number) =>
+      pg.exec(`TRUNCATE admin_access.account_change_v1;
+        INSERT INTO admin_access.account_change_v1
+          (at, actor_oid, actor_name, action, account_id, account, outcome)
+        VALUES (now() - interval '${days} days', '${ANA.oid}', 'Ana', '${action}', '${person}',
+          'c@escola.example', '${outcome}')`);
+    // By the person of a group, by the account of a change, and with nobody yet.
+    await requests.add({ ...held, input: { personId: person } }, ANA);
+    await requests.add({ ...held, change: 'edit', input: { accountId: person } }, ANA);
+    await requests.add({ ...held, change: 'create', input: { name: 'x' } }, ANA);
+    expect(await isFresh()).toEqual([false, false, false]);
+    for (const action of ['create', 'reset-password', 'reset-mfa']) {
+      await change(action, 'done', 6);
+      expect(await isFresh()).toEqual([true, true, false]);
+    }
+    for (const [action, outcome, days] of [
+      ['reset-password', 'failed', 1],
+      ['reset-password', 'done', 8],
+      ['disable', 'done', 1],
+    ] as const) {
+      await change(action, outcome, days);
+      expect(await isFresh()).toEqual([false, false, false]);
+    }
+    for (const { id } of await requests.waiting(BIA)) await requests.answer(id, false, BIA);
+  });
+
   it('the database itself asks for two people, and keeps what was asked as it was', async () => {
     await requests.add(held, ANA);
     const approve = (by: string) =>
@@ -132,7 +162,9 @@ describe('#1744 the lock in the database', () => {
     const before = await count();
     await pg.exec(`UPDATE ${TABLE} SET asked_at = now() - interval '5 months 1 day'
       WHERE id = (SELECT id FROM ${TABLE} LIMIT 1)`);
-    const { rows } = await pg.query<{ command: string }>('SELECT command FROM cron.job');
+    const { rows } = await pg.query<{ command: string }>(
+      "SELECT command FROM cron.job WHERE name LIKE '%lock-request%'",
+    );
     expect(rows).toHaveLength(1);
     await pg.exec(rows[0]!.command);
     expect(await count()).toBe(before - 1);

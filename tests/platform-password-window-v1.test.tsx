@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { LockSignInResultV1 } from '../shared/platform-lock-v1';
 import { forgetPasswordV1 } from '../src/platform/password-kept-v1';
-import { PASSWORD_CHANNEL_V1, usePasswordV1 } from '../src/platform/password-window-v1';
+import { SMALL_WINDOW_V1, usePasswordV1 } from '../src/platform/password-window-v1';
 import { passwordWindowV1, tellPasswordV1 } from './support/lock-window-v1';
 
 /** #1744: the password typed at Microsoft, in a small window over the Centro. */
@@ -121,7 +121,7 @@ it('the page the small window ends on is there, and speaks on the same channel',
   const page = readFileSync('public/senha-confirmada.html', 'utf8');
   expect(page).toContain('<script src="/senha-confirmada.js">');
   const script = readFileSync('public/senha-confirmada.js', 'utf8');
-  expect(script).toContain(`BroadcastChannel('${PASSWORD_CHANNEL_V1}')`);
+  expect(script).toContain(`BroadcastChannel('${SMALL_WINDOW_V1}')`);
   const server = readFileSync('server/platform/lock/lock-sign-in-v1.ts', 'utf8');
   expect(server).toContain("returnTo: '/senha-confirmada#'");
 });

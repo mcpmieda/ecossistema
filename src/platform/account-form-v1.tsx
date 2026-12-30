@@ -20,6 +20,7 @@ import {
   NEW_ACCOUNT_EMAIL_PATTERN_V1,
   type AccountJobTitleV1,
   type AccountLicenceV1,
+  type AccountsResponseV1,
   type AccountViewV1,
 } from '../../shared/platform-accounts-v1';
 import { cargoKeyV1 } from '../../shared/platform-groups-v1';
@@ -35,14 +36,8 @@ const LICENCE_LABELS_V1: Record<AccountLicenceV1 | 'none', string> = {
   none: 'Sem licença',
 };
 
-/** What the form leaves once Microsoft took it: a password only for a new account. */
-export type AccountSavedV1 = {
-  account: AccountViewV1;
-  password: string | null;
-  /** Names of the groups the account could not be taken out of. */
-  notLeft: string[];
-  licenceRefused: boolean;
-};
+/** What the form leaves once Microsoft took it. */
+export type AccountSavedV1 = Extract<AccountsResponseV1, { operation: 'create' | 'edit' }>;
 
 /** What a job title brings: administrator access, the groups of the old one to leave, a licence. */
 function titleEffectsV1(
@@ -156,7 +151,7 @@ export function AccountFormV1({
     };
     const person = { licence: licence === 'none' ? null : licence };
     try {
-      const saved = account
+      const saved: AccountSavedV1 = account
         ? await requestAccountsV1({
             operation: 'edit',
             accountId: account.id,
@@ -169,12 +164,7 @@ export function AccountFormV1({
             leaveGroups: effects.leaving.map(({ id }) => id).filter((id) => !staysIn.has(id)),
           })
         : await requestAccountsV1({ operation: 'create', ...typed, ...person, email });
-      onSaved({
-        account: saved.account,
-        password: 'password' in saved ? saved.password : null,
-        notLeft: 'notLeft' in saved ? saved.notLeft : [],
-        licenceRefused: person.licence !== null && !saved.account.licensed,
-      });
+      onSaved(saved);
     } catch (error) {
       const asked = askedNoticeV1(error);
       if (asked) return onAsked(asked);

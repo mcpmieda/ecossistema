@@ -22,6 +22,8 @@ export const LOCK_REQUEST_CHANGES_V1 = [
   'save-rule',
   'create',
   'edit',
+  'enable',
+  'restore',
   'reset-password',
   'reset-mfa',
 ] as const;
@@ -37,7 +39,12 @@ export type LockRequestViewV1 = {
   subject: string;
   /** The job title of a new account, or the one before and after. */
   detail: string | null;
+  /** The account is new, or had its password or MFA changed by the Centro in the last days: whoever
+   * did it may be who signs in with it. */
+  isFresh: boolean;
 };
+/** How long an account counts as fresh. */
+export const LOCK_FRESH_DAYS_V1 = 7;
 /** What is asked for, on the screen and in the e-mail. */
 export function lockRequestTextV1({
   change,
@@ -53,6 +60,10 @@ export function lockRequestTextV1({
       return `Criar a conta de ${subject}, com o cargo ${detail}`;
     case 'edit':
       return `Mudar o cargo de ${subject}: ${detail}`;
+    case 'enable':
+      return `Reativar a conta de ${subject}`;
+    case 'restore':
+      return `Restaurar a conta de ${subject}`;
     case 'reset-password':
       return `Trocar a senha de ${subject}`;
     case 'reset-mfa':

@@ -4,12 +4,13 @@ import { UserRoundCheck } from 'lucide-react';
 import type { AccountsResponseV1 } from '../../shared/platform-accounts-v1';
 import type { GroupsResponseV1 } from '../../shared/platform-groups-v1';
 import {
+  LOCK_FRESH_DAYS_V1,
   lockActV1,
   lockRequestTextV1,
   type LockRequestViewV1,
 } from '../../shared/platform-lock-v1';
 import { ProvisionalPasswordV1 } from './account-form-v1';
-import { ACCOUNTS_FAILURE_TEXT_V1 } from './accounts-client-v1';
+import { ACCOUNTS_FAILURE_TEXT_V1, undoneV1 } from './accounts-client-v1';
 import { GROUPS_FAILURE_TEXT_V1 } from './groups-client-v1';
 import { NoticeV1, type Notice } from './groups-setting-v1';
 import { lockFailureV1, requestLockV1 } from './lock-client-v1';
@@ -63,13 +64,12 @@ export function LockRequestsSettingV1() {
       const done = (await requestLockV1({ operation: 'approve', requestId: request.id })).answer as
         AccountsResponseV1 | GroupsResponseV1;
       tellLockApprovedV1();
-      if (done.operation === 'create' || done.operation === 'reset-password')
-        setGiven({
-          account: done.account,
-          password: done.password,
-          licenceRefused: false,
-        });
-      return { tone: 'success', text: 'Pedido aprovado.' };
+      if (done.operation === 'create') setGiven(done);
+      if (done.operation === 'reset-password') setGiven({ ...done, licenceRefused: false });
+      const undone = undoneV1(done);
+      return undone
+        ? { tone: 'warning', text: `Pedido aprovado. ${undone}` }
+        : { tone: 'success', text: 'Pedido aprovado.' };
     });
   const refuse = (request: LockRequestViewV1) =>
     answer(request, async () => {
@@ -106,6 +106,12 @@ export function LockRequestsSettingV1() {
                   <p className="mt-1 text-xs text-muted">
                     {request.mine ? 'Seu pedido' : request.askedBy} · {formatDate(request.askedAt)}
                   </p>
+                  {request.isFresh && !request.mine ? (
+                    <p className="mt-1 text-sm text-warning-soft-foreground">
+                      Conta nova, ou com a senha ou o MFA trocados nos últimos {LOCK_FRESH_DAYS_V1}{' '}
+                      dias. Confirme com a pessoa antes de aprovar.
+                    </p>
+                  ) : null}
                 </div>
                 <div className="flex gap-2">
                   <Button
