@@ -3065,7 +3065,7 @@ decisões na PR #1779.
   é só do administrador: vale para quem tem acesso ao Centro (23/12/2026), pela área Painel do Aluno, onde
   ele fica.
 - **Um ano só no topo do Centro.** O seletor vale para o Banco, a Importação e o Painel do Aluno, avisa
-  "Sem calendário" ou "Sem alunos", e a aba guarda só o ano que a pessoa escolheu. O Centro abre no ano em
+  "Faltam dias" (calendário sem os 200 dias) ou "Sem alunos", e a aba guarda só o ano que a pessoa escolheu. O Centro abre no ano em
   curso, o mais novo cujas aulas já começaram; quem cria um ano passa para ele.
 - **A conta é da pessoa.** Segue com o aluno de um ano para o outro e nasce com o primeiro cartão. Sem
   cartão, o aluno aparece no Painel como "Sem cartão". O bloqueio, a senha e o cartão valem para todos os
@@ -3538,3 +3538,141 @@ ultrapassar nem gastar esse limite"), e "pode fazer essas mudanças que sugeriu"
 `take-collection` e `finish-collection`, e o status do Coletor ganha `requests` e `noticeTicket`. Um Coletor de
 antes ignora os campos novos; um Coletor novo com o servidor de antes não pergunta nada. **Migration:**
 `attendance/0040`, a aplicar ANTES do deploy.
+
+## BN-DEC-149 - O professor de cada matéria vem com a grade de horários
+
+**Data:** 27/12/2026. **Origem:** responsável: turmas e disciplinas de cada professor são definidas no Smecel e
+lidas pelo Coletor (22/12/2026, F3), e "quem pega é quem tem o nome igual no Smecel" (27/12/2026).
+
+**Conferido no Smecel em 27/12/2026,** só lendo: o professor está na própria página da grade, pelo código em cada
+aula e pelo nome embaixo da tabela. A página busca cada turma por código e ano, e já responde por 2027.
+
+**Decisão.**
+
+- O professor vai junto com a grade, na mesma leitura e no mesmo envio (`schedule-collect`): sem operação, tabela
+  nem agenda próprias. Vale para todo ano cuja grade é lida.
+- O Centro guarda só quem dá a matéria agora, com o código e o nome do Smecel. Trocar de professor não cria outra
+  versão do horário. Dois professores na mesma matéria são duas linhas; matéria sem professor fica fora da lista.
+- O Coletor pede a grade por turma e ano. A do ano novo é lida assim que a escola a publica, sem esperar o Smecel
+  virar o ano.
+- Ligar o professor do Smecel à conta dele, e o que ele pode lançar, é da etapa 5. Nenhuma tela mostra isto ainda.
+
+**Substitui.** Da BN-DEC-145, que a grade do ano novo depende de o Smecel já estar nele. Da decisão de 22/10/2026
+(`attendance/0010`), que o professor não é lido.
+
+**Limites.** O Coletor de antes não manda o professor, e o que já se sabe fica como está. O Coletor novo com o
+servidor de antes teria a grade recusada, sem parar a frequência: publica-se primeiro o Centro.
+
+**Contratos alterados (BN-DEC-051):** `frequency-v2`, em `schedule-collect`, ganha `teachers` por turma, opcional.
+**Migration:** `attendance/0041`, a aplicar ANTES do deploy.
+
+## BN-DEC-150 - De 2027 em diante, o professor lança as notas no Portal do Professor
+
+**Data:** 29/12/2026. **Origem:** responsável, aprovando as oito regras propostas para a etapa 5 (#1796) e os pedidos do
+mesmo dia, na PR #1797.
+
+**Decisão.**
+
+- O professor lança num site só dele (`/professores`), direto nas tabelas do Banco. O que ele grava aparece no
+  Desempenho, na Ficha, no Conselho, no Boletim e, publicado, no Portal do Aluno.
+- O cálculo do sistema é o oficial nesses anos. As planilhas deixam de valer neles, sem desligar as funções delas: o
+  importador recusa o ano do portal, e 2026 continua como está.
+- **Histórico:** cada nota guarda quem mudou, quando e como era. A mesma nota mudada por duas pessoas nunca é trocada
+  em silêncio: o aviso diz o nome, o que fez e por quê.
+- **Prazo:** cada trimestre fecha no dia marcado no Painel dos Professores. A Secretaria libera a correção de uma matéria
+  de uma turma até uma data, e também lança no lugar do professor.
+- **Em branco não é "Não fez":** só vira se o professor marcar.
+- O professor cria as próprias atividades, com nome, valor e período (uma data só vale como o dia), em várias turmas de
+  uma vez. O saldo de pontos só aparece nessa janela. As atividades que a escola deixa prontas são opcionais.
+- **Quem entra:** a conta do grupo PROFESSORES com o acesso ligado no Painel; as turmas e matérias vêm do Smecel
+  (BN-DEC-149). A foto do professor é a da conta Microsoft dele.
+
+**Substitui,** só nos anos lançados no portal: BN-DEC-025 (a configuração docente vem da planilha), BN-DEC-038 (a planilha é
+a fotografia atual) e BN-DEC-039 (sem histórico de nota).
+
+**Migrations:** `gradebook-simplified/0038` e `0039`, `student-portal/0059` a `0061`, a aplicar ANTES do deploy.
+
+## BN-DEC-151 - Os valores das notas são de cada ano e mudam em Configurações
+
+**Data:** 29/12/2026. **Origem:** responsável: "os valores de notas não podem mais estar em código, em nenhum lugar".
+
+**Decisão.** O que o ano vale, o mínimo que aprova, cada trimestre, o qualitativo (as atividades) e o quantitativo (as
+duas avaliações) são do ano, em Banco de Notas › Configurações. O ano novo nasce com os do anterior. A tela recusa valor
+que não soma ou fora da realidade, e valor abaixo de nota já lançada. Os anos de planilha mostram os seus, sem mudar.
+
+- **Chave das avaliações,** ligada em todo ano: a escola define quanto vale cada uma das duas. Desligada, cada professor
+  define nas suas turmas, sempre somando o quantitativo.
+- **Paralela:** vale o quantitativo inteiro. A recuperação final entra no lugar do trimestre e vale o trimestre inteiro.
+- "Simulado" é só o nome da 2ª avaliação.
+
+Regras técnicas em [CONTRACTS.md](CONTRACTS.md), "Valores das notas por ano letivo".
+
+## BN-DEC-152 - "Em curso" até o trimestre fechar
+
+**Data:** 29/12/2026. **Origem:** responsável: "sim, no primeiro e segundo. No terceiro, começa a valer os resultados finais
+já na primeira nota da turma".
+
+**Decisão,** nos anos lançados no portal: o 1º e o 2º trimestre só têm resultado depois do dia em que fecham; antes, o total
+é o das notas até ali, neutro e fora dos indicadores. O 3º vale desde a primeira nota da turma. A reprovação pelo regimento
+só conta com o 3º fechado. Para a família, cada trimestre aparece quando fecha, e o resultado do ano, quando o 3º fecha.
+Sem a data em "Lançar até", o 1º e o 2º ficam em curso até a primeira nota da turma no 3º.
+
+## BN-DEC-153 - O aluno que troca de turma leva as notas
+
+**Data:** 29/12/2026. **Origem:** responsável.
+
+**Decisão,** nos anos lançados no portal: a nota da turma antiga soma na nova, na mesma matéria e na mesma parte
+(atividades, 1ª, 2ª ou paralela), e para no que a parte vale; os dois professores veem quando parou. O professor antigo
+vê o aluno esmaecido até o fim do trimestre da troca, ou até dizer que não tem mais nota dele. Quem vem de outra escola
+tem os trimestres já fechados lançados pelo professor novo. Nada é copiado: a nota continua onde foi lançada
+(`nota_trazida_v1`).
+
+## BN-DEC-154 - Recuperação final pelo professor e simulado de uma vez
+
+**Data:** 29/12/2026. **Origem:** responsável (regra 3 da BN-DEC-150 e "termino o que falta").
+
+**Decisão.**
+
+- A **recuperação final** abre para o professor quando o 3º trimestre fecha, com prazo próprio no Painel, só para quem o
+  cálculo manda e nos trimestres abaixo do mínimo. "Faltou" grava N/C depois de confirmar: um só reprova o ano
+  (BN-DEC-099). Quem o regimento reprovou não faz.
+- O **simulado** pode ser enviado de uma vez pela Secretaria: a lista sai do Painel com turma, número, aluno e uma coluna
+  por matéria, e volta preenchida. Antes de gravar, a tela mostra as notas novas, as que mudam e o que não entra, com o
+  motivo. Entra tudo ou nada. O professor vê e ainda pode corrigir, com histórico.
+
+## BN-DEC-155 - A nota digitada nunca se perde nem cai em outro aluno
+
+**Data:** 29/12/2026. **Origem:** responsável: "nota cair em outro aluno é gravíssimo. Isso não pode acontecer nunca
+jamais. Muito menos nota digitada sumir. Garanta isso e prove para mim".
+
+**Decisão,** no Portal do Professor:
+
+- **Garantia e prova.** A nota anda com a avaliação e o aluno dela, do campo ao banco, e fica guardada na página até o
+  banco responder. Os testes digitam ao acaso com todo tipo de falha e conferem nota por nota; continuam no CI.
+- **Confirmação.** Um V pequeno por 3 segundos quando o banco gravou, e um X se der problema, em todo campo de nota, sem
+  clique e sem atrapalhar.
+- **Histórico em linha do tempo,** da turma, do aluno ou de uma nota só, com foto, por categoria: notas, atividades,
+  valor das avaliações, prazos, mapa de sala, sala e trocas de turma. Cada mudança tem **Desfazer** enquanto o prazo
+  permite; desfazer é uma mudança nova, também no histórico, e nunca passa por cima do que outra pessoa fez depois.
+- **Menu do botão direito** do portal, com copiar, recortar, colar e o histórico daquilo, e o do navegador por último.
+- **Enter desce** pela coluna, no computador e no celular. **O Voltar do celular** volta pelas telas e páginas.
+- A sigla da paralela é **PRL**.
+
+**Escolhas do agente, para o responsável rever:** quem vem de outra escola tem os trimestres fechados lançados até o 3º
+fechar; o texto colado com mais de uma nota é recusado, em vez de adivinhado.
+
+## BN-DEC-156 - O ano do Portal do Professor
+
+**Data:** 29/12/2026. **Origem:** responsável: "coloca um seletorzinho de ano, para ele ver anos anteriores"; "tipo 2 de
+janeiro de 2027 o portal do professor já pode virar sozinho, se no adm já tiver criado o ano de 2027, mas com opção
+completa de configurar isso no painel admin".
+
+**Decisão,** no Portal do Professor:
+
+- **Vira sozinho em 2 de janeiro** para o ano novo já criado. Até 1º de janeiro continua no ano em curso, mesmo com o
+  seguinte criado. O Painel dos Professores marca outro dia para cada ano e diz se os professores veem os anteriores.
+- **Anos anteriores** só para consulta, por um seletor no topo. 2026, das planilhas, é o primeiro.
+- **Os professores de 2026** são os da grade do Smecel, e não os nomes das planilhas.
+
+**Escolhas do agente, para o responsável rever:** quem ainda não tem turma no ano novo continua abrindo no anterior; num
+ano que acabou, o trimestre sem dia em "Lançar até" fica fechado.

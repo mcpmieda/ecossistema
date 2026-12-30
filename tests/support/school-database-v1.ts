@@ -7,6 +7,8 @@ import {
 import { SCHOOL_TIME_ZONE_V1 } from '../../shared/school-time-zone-v1';
 import { DEFAULT_RISK_V1 } from '../../shared/student-portal-contracts/policy-v1';
 import type { StudentPortalPostgresSqlV1 } from '../../server/student-portal/persistence/postgres-persistence-v1';
+import type { YearPointsV1 } from '../../shared/gradebook-contracts/settings/year-points-v1';
+import { POINTS_V1 } from './year-points-v1';
 
 type DatabaseV1 = { exec(sql: string): Promise<unknown> };
 
@@ -44,9 +46,11 @@ const ORDER = [
   ['attendance', '0037'],
   ['student-photos', '0008'],
   ['student-portal', '0057'],
-  ['attendance', '0038', '0040'],
+  ['attendance', '0038', '0041'],
   ['gradebook-simplified', '0036', '0037'],
   ['student-portal', '0058'],
+  ['gradebook-simplified', '0038', '0039'],
+  ['student-portal', '0059', '0061'],
 ] as const;
 
 /** The numbered migrations of a folder, as `folder/file`. */
@@ -82,6 +86,27 @@ const tolerantRolesV1 = (sql: string) =>
       `DO $role$ BEGIN ${statement} EXCEPTION WHEN duplicate_object THEN NULL; END $role$;`,
   );
 
+const column = (part: keyof YearPointsV1['terms'][number]) =>
+  `'{${POINTS_V1.terms.map((term) => term[part]).join(',')}}'`;
+/** What an invented year is graded with when the test does not say it: each column and its value.
+ * Production has no default: a year takes the points of the one before. */
+const INVENTED_POINTS = [
+  ['total_anual integer', POINTS_V1.annualMaximumMilli],
+  ['trimestre_total integer[]', column('maximumMilli')],
+  ['trimestre_qualitativo integer[]', column('qualitativeMilli')],
+  ['trimestre_avaliacao1 integer[]', column('firstAssessmentMilli')],
+] as const;
+const INVENTED_POINTS_SQL = `ALTER TABLE gradebook.ano_letivo
+  ALTER COLUMN minimo_aprovacao SET DEFAULT ${POINTS_V1.minimumApprovalMilli},
+  ${INVENTED_POINTS.map(([name, value]) => `ALTER COLUMN ${name.split(' ')[0]} SET DEFAULT ${value}`).join(',')};`;
+/** The same on a database with the first migrations alone, whose years are of workbooks: none of their
+ * trimesters closes. */
+export const YEAR_POINTS_COLUMNS_SQL_V1 = `ALTER TABLE gradebook.ano_letivo
+  ADD COLUMN notas_no_site boolean NOT NULL DEFAULT false,
+  ADD COLUMN avaliacoes_da_escola boolean NOT NULL DEFAULT true,
+  ${INVENTED_POINTS.map(([name, value]) => `ADD COLUMN ${name} NOT NULL DEFAULT ${value}`).join(',')};
+  CREATE TABLE gradebook.prazo_lancamento(ano smallint,trimestre smallint,fecha_em date);`;
+
 /** The school's schema on an empty disposable database, as production has it: the whole, or as it
  * was before the later migrations. */
 export async function installSchoolSchemaV1(
@@ -96,6 +121,8 @@ export async function installSchoolSchemaV1(
     await applyMigrationV1(database, path);
     if (path === 'gradebook-simplified/0001_current_schema.sql')
       await database.exec(read('gradebook-simplified/application_role_grants.sql'));
+    if (path === 'gradebook-simplified/0038_teachers_panel_v1.sql')
+      await database.exec(INVENTED_POINTS_SQL);
   }
 }
 
@@ -165,16 +192,34 @@ export async function seedYearV1(
       year,
       `${
         rows.length === 0
-          ? `INSERT INTO gradebook.ano_letivo(ano,minimo_aprovacao,max_componentes_conselho) VALUES (${year},60000,2);`
+          ? `INSERT INTO gradebook.ano_letivo(ano,minimo_aprovacao,max_componentes_conselho) VALUES (${year},${POINTS_V1.minimumApprovalMilli},2);`
           : `SELECT student_portal.open_school_year_v1(${year}::smallint);`
       }
       INSERT INTO gradebook.turma(id,ano,codigo,nome,etapa,turno)
         VALUES (${year},${year},'6A','6º ANO A',6,'MATUTINO');
       INSERT INTO student_portal.school_calendar_v1(academic_year,days_json,version,updated_by,starts_on)
         VALUES (${year},'[]',1,gen_random_uuid(),${startsOn === null ? 'NULL' : `'${startsOn}'`})
-        ON CONFLICT (academic_year) DO UPDATE SET starts_on=EXCLUDED.starts_on;`,
+        ON CONFLICT (academic_year) DO UPDATE SET starts_on=EXCLUDED.starts_on;
+      -- As in production, 2026 has its grades in workbooks. Before 0038 no year says where they are.
+      DO $where$ BEGIN
+        IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='gradebook'
+          AND table_name='ano_letivo' AND column_name='notas_no_site') THEN
+          UPDATE gradebook.ano_letivo SET notas_no_site=${year > 2026} WHERE ano=${year};
+        END IF;
+      END $where$;`,
     ),
   );
+}
+
+/** A year of the Portal by itself, whichever it is: the Portal's first is 2026, and it opens each of
+ * the others from the one before. */
+export async function seedSchoolYearV1(
+  database: PGlite,
+  year: number,
+  startsOn: string | null,
+): Promise<void> {
+  if (year > 2026) await seedYearV1(database, 2026, null);
+  await seedYearV1(database, year, startsOn);
 }
 
 /**
@@ -277,6 +322,40 @@ export async function seedAttendanceV1(database: DatabaseV1, uid: string, year: 
         current_version_id,source_ids_json,observation_ids_json)
       SELECT ${incident},${year},'1','1','${uid}',${year},${version},${evidence};
     DROP TABLE seen;
+    SET session_replication_role=origin;`);
+}
+
+type GridLessonV1 = readonly [
+  subject: string,
+  ...teachers: readonly { readonly sourceId: string; readonly name: string }[],
+];
+let gridsRead = 0;
+/** The week of the year's class (or of another one) as the Coletor read it from the Smecel: a lesson of
+ * each subject on Monday, in the order given; without `teachers`, a reading that did not bring them. */
+export function seedGridV1(
+  database: DatabaseV1,
+  year: number,
+  lessons: readonly GridLessonV1[],
+  teachers = true,
+  classId = year,
+) {
+  gridsRead += 1;
+  const id = `'33333333-3333-4333-8333-${String(gridsRead).padStart(12, '0')}'`;
+  const grid = JSON.stringify(
+    lessons.map(([subject], slot) => ({ weekday: 1, slot: slot + 1, subject })),
+  );
+  const people = JSON.stringify(
+    lessons.flatMap(([subject, ...list]) => list.map((person) => ({ subject, ...person }))),
+  );
+  return database.exec(`SET session_replication_role=replica;
+    INSERT INTO attendance.schedule_version_v2(id,academic_year,class_id,source_version,source_class_id,source_class_label,
+        content_hash,lessons_json,observed_at,actor_id,device_id)
+      VALUES (${id},${year},${classId},'sha256:'||repeat('a',64),'${classId}','6A',lpad('${gridsRead}',43,'a'),'${grid}',now(),
+        gen_random_uuid(),gen_random_uuid());
+    INSERT INTO attendance.schedule_state_v2(academic_year,class_id,current_version_id,last_observed_at,last_received_at,teachers_json)
+      VALUES (${year},${classId},${id},now(),now(),${teachers ? `'${people}'` : 'NULL'})
+      ON CONFLICT(academic_year,class_id) DO UPDATE SET current_version_id=EXCLUDED.current_version_id,
+        teachers_json=EXCLUDED.teachers_json;
     SET session_replication_role=origin;`);
 }
 

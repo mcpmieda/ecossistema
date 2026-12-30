@@ -97,7 +97,7 @@ describe('Configurações › Ano letivo', () => {
     };
     open();
     expect(await screen.findByText('Para criar 2028, complete o calendário de 2027.')).toBeTruthy();
-    expect(screen.getByText('Sem calendário')).toBeTruthy();
+    expect(screen.getByText('Calendário incompleto')).toBeTruthy();
   });
 
   it('shows 31 December of each year until another day is saved, for that year alone', async () => {
@@ -125,7 +125,7 @@ describe('Configurações › Ano letivo', () => {
     open();
     const field = (year: number) =>
       screen.getByLabelText<HTMLInputElement>(`Coletor lê a lista de alunos de ${year} até`);
-    await screen.findByText('Sem calendário');
+    await screen.findByText('Calendário incompleto');
     expect([field(2026).value, field(2027).value]).toEqual(['2026-12-31', '2027-12-31']);
     expect(screen.queryByRole('button', { name: 'Salvar' })).toBeNull();
     // Only the list that is the school's roster stops with the classes.
@@ -163,7 +163,7 @@ describe('Configurações › Ano letivo', () => {
     await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
     expect(asked('open')).toEqual([{ contractVersion: 1, operation: 'open', year: 2027 }]);
     expect(refreshYears).toHaveBeenCalledWith(2027);
-    expect(await screen.findByText('Sem calendário')).toBeTruthy();
+    expect(await screen.findByText('Calendário incompleto')).toBeTruthy();
   });
 
   it.each([
@@ -188,7 +188,7 @@ describe('Configurações › Ano letivo', () => {
       within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Criar 2027' }),
     );
     await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
-    expect(await screen.findByText('Sem calendário')).toBeTruthy();
+    expect(await screen.findByText('Calendário incompleto')).toBeTruthy();
     expect(asked('open')).toHaveLength(1);
   });
 

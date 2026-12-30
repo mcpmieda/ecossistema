@@ -18,6 +18,15 @@
 /conselho.html
   Cache-Control: no-cache
 
+# The teachers' portal is spoken to: the only page here that listens.
+/professores
+  Cache-Control: no-cache
+  ! Permissions-Policy
+  Permissions-Policy: camera=(), microphone=(self), geolocation=(), payment=(), usb=()
+
+/professores.html
+  Cache-Control: no-cache
+
 # Vite emits content-hashed file names; a new build never reuses a URL. Kept a week (the
 # responsável's choice, 07/12/2026): the phones of the Conselho and the Centro do not download
 # them again within it, and nothing older stays in them.

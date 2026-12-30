@@ -8,6 +8,8 @@ import { validateEnv } from '../server/env';
 import { handleSystemHealthRequestV1 } from '../server/platform/system-health-http-v1';
 import { handleAccessRequestV1 } from '../server/platform/access-http-v1';
 import { handleSchoolLetterheadRequestV1 } from '../server/platform/school-letterhead-http-v1';
+import { handleAccountsRequestV1 } from '../server/platform/accounts/accounts-http-v1';
+import { handleAccountsSignInCallbackV1 } from '../server/platform/accounts/accounts-sign-in-v1';
 import { handleGroupsRequestV1 } from '../server/platform/groups/groups-http-v1';
 import { handleGroupDeleteCallbackV1 } from '../server/platform/groups/groups-delete-v1';
 import { handlePublicDemoRequestV1 } from '../server/platform/public-demo-http-v1';
@@ -47,6 +49,7 @@ import {
   readBoundedJson,
   withSecurityHeaders,
 } from '../server/http/security';
+import { envAtV1 } from '../server/http/teachers-address-v1';
 import { requestErrorStatusV1 } from '../server/http/request-error-v1';
 import { handleCouncilWorkspaceRequestV1 } from '../server/gradebook/http/council-routes-v1';
 import { handleCouncilLiveRequestV1 } from '../server/gradebook/http/council-live-routes-v1';
@@ -62,6 +65,9 @@ import { handleAssessmentNamesRequestV1 } from '../server/gradebook/http/assessm
 import { handleRegistrationsRequestV1 } from '../server/gradebook/http/registrations-routes-v1';
 import { handleViewPreferencesRequestV1 } from '../server/gradebook/http/view-preferences-routes-v1';
 import { handleSchoolYearRequestV1 } from '../server/gradebook/http/school-year-routes-v1';
+import { handleTeachersPanelRequestV1 } from '../server/gradebook/http/teachers-panel-routes-v1';
+import { handleTeachersPortalRequestV1 } from '../server/gradebook/http/teachers-portal-routes-v1';
+import { TEACHER_PHOTO_PATH_V1 } from '../shared/teachers/portal-v1';
 import { handleOneDriveSyncRequestV1 } from '../server/gradebook/http/onedrive-sync-routes-v1';
 import { withOfficialGradebookDatabaseV1 } from '../server/gradebook/persistence/postgres/official-gradebook-database-v1';
 import { collectorSignInReturnV1, handleCollectorRequestV1 } from '../server/collector/routes-v1';
@@ -69,11 +75,26 @@ import { handleFrequencyAdminRequestV2 } from '../server/collector/frequency-htt
 
 type Context = EventContext<RuntimeEnv, string, unknown>;
 
+/** The pages of their own a sign-in, a failed one and a sign-out may come back to, by the name the
+ * address gives them (`?para=`): never an address of whoever asks. */
+const OWN_PAGES_V1 = { professores: '/professores' } as const;
+type OwnPageV1 = keyof typeof OWN_PAGES_V1;
+const isOwnPageV1 = (value: unknown): value is OwnPageV1 =>
+  typeof value === 'string' && Object.hasOwn(OWN_PAGES_V1, value);
+function askedPageV1(request: Request): OwnPageV1 | undefined {
+  const asked = new URL(request.url).searchParams.get('para');
+  return isOwnPageV1(asked) ? asked : undefined;
+}
+/** The Centro or, when asked for, that page of its own. */
+const backToV1 = (env: RuntimeEnv, page: OwnPageV1 | undefined) =>
+  page ? new URL(OWN_PAGES_V1[page], env.OFFICIAL_ORIGIN).toString() : env.OFFICIAL_ORIGIN;
+
 type StoredAuthTransaction = {
   state: string;
   nonce: string;
   verifier: string;
   exp: number;
+  page?: OwnPageV1;
 };
 
 type AuthTransactionEnvelope = {
@@ -117,7 +138,8 @@ function isStoredAuthTransaction(value: unknown): value is StoredAuthTransaction
     typeof transaction.state === 'string' &&
     typeof transaction.nonce === 'string' &&
     typeof transaction.verifier === 'string' &&
-    typeof transaction.exp === 'number'
+    typeof transaction.exp === 'number' &&
+    (transaction.page === undefined || isOwnPageV1(transaction.page))
   );
 }
 
@@ -157,6 +179,7 @@ function authFailureResponse({
   status,
   cause,
   authCookie,
+  page,
 }: {
   env: RuntimeEnv;
   correlationId: string;
@@ -165,6 +188,7 @@ function authFailureResponse({
   status: number;
   cause: string;
   authCookie: string;
+  page?: OwnPageV1;
 }): Response {
   const log = JSON.stringify({
     message: 'authentication_failed',
@@ -177,7 +201,7 @@ function authFailureResponse({
   if (status >= 500) console.error(log);
   else console.warn(log);
 
-  const location = new URL(env.OFFICIAL_ORIGIN);
+  const location = new URL(backToV1(env, page));
   location.searchParams.set('authError', '1');
   location.searchParams.set('correlationId', correlationId);
   const headers = new Headers({ Location: location.toString() });
@@ -201,6 +225,11 @@ async function routeOfficialGradebookRequestV1(
 
   const schoolYearResponse = await handleSchoolYearRequestV1(request, env, afterCommit);
   if (schoolYearResponse) return schoolYearResponse;
+
+  const teachersPanelResponse = await handleTeachersPanelRequestV1(request, env, afterCommit);
+  if (teachersPanelResponse) return teachersPanelResponse;
+  const teachersPortalResponse = await handleTeachersPortalRequestV1(request, env);
+  if (teachersPortalResponse) return teachersPortalResponse;
 
   const oneDriveSyncResponse = await handleOneDriveSyncRequestV1(request, env);
   if (oneDriveSyncResponse) return oneDriveSyncResponse;
@@ -236,13 +265,14 @@ async function serveAuthLoginV1(request: Request, env: ValidEnvV1): Promise<Resp
   const transaction = await newAuthTransaction();
   const existing = await readAuthTransactions(request, env.SESSION_SECRET);
   const { state, nonce, verifier, exp } = transaction;
+  const page = askedPageV1(request);
   return new Response(null, {
     status: 302,
     headers: {
       Location: authorizationUrl(env, transaction),
       // The new transaction is live, so this is always the sealed cookie, never a clear one.
       'Set-Cookie': await temporaryAuthCookie(
-        [...existing, { state, nonce, verifier, exp }],
+        [...existing, { state, nonce, verifier, exp, ...(page && { page }) }],
         env.SESSION_SECRET,
       ),
     },
@@ -277,6 +307,7 @@ async function serveAuthCallbackV1(
       status: 401,
       cause: 'identity_provider_returned_error',
       authCookie: remainingAuthCookie,
+      page: transaction?.page,
     });
   }
   if (!code || !transaction || transaction.exp <= now) {
@@ -288,6 +319,7 @@ async function serveAuthCallbackV1(
       status: 401,
       cause: 'missing_expired_or_mismatched_transaction',
       authCookie: remainingAuthCookie,
+      page: transaction?.page,
     });
   }
 
@@ -303,6 +335,7 @@ async function serveAuthCallbackV1(
       status: 502,
       cause: 'identity_provider_exchange_rejected',
       authCookie: remainingAuthCookie,
+      page: transaction?.page,
     });
   }
 
@@ -318,6 +351,7 @@ async function serveAuthCallbackV1(
       status: 401,
       cause: 'id_token_failed_validation',
       authCookie: remainingAuthCookie,
+      page: transaction?.page,
     });
   }
 
@@ -331,6 +365,7 @@ async function serveAuthCallbackV1(
       status: 403,
       cause: 'no_recognized_institutional_role',
       authCookie: remainingAuthCookie,
+      page: transaction?.page,
     });
   }
 
@@ -354,7 +389,9 @@ async function serveAuthCallbackV1(
   const session = await seal(applicationSession, env.SESSION_SECRET, 'admin-session');
   // A sign-in asked by the collector's authorization page goes back to it.
   const collectorReturn = await collectorSignInReturnV1(request, env);
-  const headers = new Headers({ Location: collectorReturn?.location ?? env.OFFICIAL_ORIGIN });
+  const headers = new Headers({
+    Location: collectorReturn?.location ?? backToV1(env, transaction.page),
+  });
   headers.append(
     'Set-Cookie',
     secureCookie(SESSION_COOKIE, session, { maxAge: applicationSession.exp - authenticatedAt }),
@@ -376,7 +413,7 @@ async function serveAuthLogoutV1(request: Request, env: ValidEnvV1): Promise<Res
       session.sid,
       Math.max(session.exp, session.authenticatedAt + LONGEST_SESSION_SECONDS_V1),
     );
-  const headers = new Headers({ Location: env.OFFICIAL_ORIGIN });
+  const headers = new Headers({ Location: backToV1(env, askedPageV1(request)) });
   headers.append('Set-Cookie', clearCookie(SESSION_COOKIE));
   headers.append('Set-Cookie', clearCookie(AUTH_COOKIE));
   return new Response(null, { status: 303, headers });
@@ -472,6 +509,10 @@ async function routeServicesV1(
   if (demoResponse) return demoResponse;
   const groupsResponse = await handleGroupsRequestV1(request, env);
   if (groupsResponse) return groupsResponse;
+  const accountsResponse = await handleAccountsRequestV1(request, env, (work) =>
+    context.waitUntil(work),
+  );
+  if (accountsResponse) return accountsResponse;
   const accessResponse = await handleAccessRequestV1(request, env);
   if (accessResponse) return accessResponse;
   const letterheadResponse = await handleSchoolLetterheadRequestV1(request, env);
@@ -505,6 +546,7 @@ async function routeSessionV1(
   if (url.pathname === '/auth/callback')
     return (
       (await handleGroupDeleteCallbackV1(request, env, url)) ??
+      (await handleAccountsSignInCallbackV1(request, env, url)) ??
       serveAuthCallbackV1(request, env, url, correlationId)
     );
   if (url.pathname === '/auth/logout') return serveAuthLogoutV1(request, env);
@@ -548,8 +590,8 @@ async function routeGradebookV1(
 }
 
 async function route(context: Context, correlationId: string): Promise<Response> {
-  const env = validateEnv(context.env);
   const request = context.request;
+  const env = envAtV1(validateEnv(context.env), request);
   const url = new URL(request.url);
   enforceOfficialOrigin(request, env);
   const response =
@@ -570,7 +612,7 @@ export const onRequest: PagesFunction<RuntimeEnv> = async (context) => {
   try {
     const pathname = new URL(context.request.url).pathname;
     const noStore =
-      pathname.startsWith('/api/') ||
+      (pathname.startsWith('/api/') && pathname !== TEACHER_PHOTO_PATH_V1) ||
       pathname.startsWith('/auth/') ||
       pathname.startsWith('/frequency-collector/');
     const response = await route(context as Context, correlationId);

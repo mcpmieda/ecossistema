@@ -1648,10 +1648,12 @@ async function finishCollection(
   return { waiting: await collectionWaiting(tx) };
 }
 /** What the Centro shows beside the button, asked again every few seconds while someone waits: the
- * last request of each kind and whether a computer is there to answer it. */
+ * last request of each kind and whether a computer is there to answer it. One under way shows in every
+ * year; how it ended, only in the year it was asked in, which its receipt tells for eight days. */
 async function collectionRequests(
   tx: Tx,
   actor: FrequencyActorV2,
+  academicYear: number,
 ): Promise<FrequencyCollectionRequestsV2> {
   const requests = await tx.query<Row>(
     `SELECT r.kind,r.requested_at::text,r.finished_at::text,r.code,CASE
@@ -1659,8 +1661,11 @@ async function collectionRequests(
       WHEN ${COLLECTION_RUNNING_SQL_V2} THEN 'collecting'
       WHEN ${COLLECTION_WAITING_SQL_V2} THEN 'waiting'
       WHEN r.taken_at IS NOT NULL THEN 'failed' ELSE 'expired' END AS state
-    FROM attendance.collection_request_v2 r ORDER BY r.kind`,
-    [],
+    FROM attendance.collection_request_v2 r
+    WHERE ${COLLECTION_RUNNING_SQL_V2} OR ${COLLECTION_WAITING_SQL_V2}
+      OR EXISTS(SELECT 1 FROM attendance.receipt_v2 a WHERE a.academic_year=$1 AND a.request_id=r.id)
+    ORDER BY r.kind`,
+    [academicYear],
   );
   const [computers] = await tx.query<Row>(
     `SELECT count(*) FILTER(WHERE d.state<>'login-required')::integer AS ready,count(*)::integer AS online FROM (
@@ -1893,8 +1898,8 @@ async function classesUnchanged(
 /**
  * The school's weekly grid: one capture of the Smecel "Grade de horários" with every linked class.
  * A class whose grid changed gets a new version (the history stays); an unchanged one only moves
- * its freshness. A class not linked in the Centro, or a
- * capture older than the class's last one, rejects the whole capture.
+ * its freshness. Its teachers, when they come, take the place of the last ones. A class not linked
+ * in the Centro, or a capture older than the class's last one, rejects the whole capture.
  */
 async function collectSchedule(
   tx: Tx,
@@ -1907,19 +1912,30 @@ async function collectSchedule(
   for (const item of input.classes) {
     await matchSourceClass(tx, { academicYear: input.academicYear, ...item });
     const contentHash = await frequencyScheduleHashV2(item);
+    // In one order: the Smecel lists the same teachers in another from one reading to the next.
+    const teachers =
+      item.teachers === undefined
+        ? null
+        : JSON.stringify(
+            [...item.teachers].sort(
+              (a, b) => a.subject.localeCompare(b.subject) || a.sourceId.localeCompare(b.sourceId),
+            ),
+          );
     const [state] = await tx.query<Row>(
-      `SELECT s.last_observed_at::text,v.content_hash FROM attendance.schedule_state_v2 s
-      JOIN attendance.schedule_version_v2 v ON v.id=s.current_version_id
+      `SELECT s.last_observed_at::text,v.content_hash,
+        COALESCE($3::text::jsonb,s.teachers_json) IS DISTINCT FROM s.teachers_json AS teachers_changed
+      FROM attendance.schedule_state_v2 s JOIN attendance.schedule_version_v2 v ON v.id=s.current_version_id
       WHERE s.academic_year=$1 AND s.class_id=$2 FOR UPDATE OF s`,
-      [input.academicYear, item.classId],
+      [input.academicYear, item.classId, teachers],
     );
     rejectOlderObservation(state?.last_observed_at, input.observedAt);
     if (state && text(state.content_hash) === contentHash) {
       await tx.executeNative(
-        `UPDATE attendance.schedule_state_v2 SET last_observed_at=$3::timestamptz,last_received_at=clock_timestamp() WHERE academic_year=$1 AND class_id=$2`,
-        [input.academicYear, item.classId, input.observedAt],
+        `UPDATE attendance.schedule_state_v2 SET last_observed_at=$3::timestamptz,last_received_at=clock_timestamp(),
+          teachers_json=COALESCE($4::text::jsonb,teachers_json) WHERE academic_year=$1 AND class_id=$2`,
+        [input.academicYear, item.classId, input.observedAt, teachers],
       );
-      classes.push({ classId: item.classId, changed: false });
+      classes.push({ classId: item.classId, changed: truth(state.teachers_changed) });
       continue;
     }
     const lessons = [...item.lessons].sort((a, b) => a.weekday - b.weekday || a.slot - b.slot);
@@ -1942,11 +1958,12 @@ async function collectSchedule(
       )
     ).rows;
     await tx.executeNative(
-      `INSERT INTO attendance.schedule_state_v2(academic_year,class_id,current_version_id,last_observed_at,last_received_at)
-      VALUES($1,$2,$3::uuid,$4::timestamptz,clock_timestamp())
+      `INSERT INTO attendance.schedule_state_v2 AS s(academic_year,class_id,current_version_id,last_observed_at,last_received_at,teachers_json)
+      VALUES($1,$2,$3::uuid,$4::timestamptz,clock_timestamp(),$5::text::jsonb)
       ON CONFLICT(academic_year,class_id) DO UPDATE SET current_version_id=EXCLUDED.current_version_id,
-        last_observed_at=EXCLUDED.last_observed_at,last_received_at=EXCLUDED.last_received_at`,
-      [input.academicYear, item.classId, text(version!.id), input.observedAt],
+        last_observed_at=EXCLUDED.last_observed_at,last_received_at=EXCLUDED.last_received_at,
+        teachers_json=COALESCE(EXCLUDED.teachers_json,s.teachers_json)`,
+      [input.academicYear, item.classId, text(version!.id), input.observedAt, teachers],
     );
     classes.push({ classId: item.classId, changed: true });
   }
@@ -2541,7 +2558,8 @@ async function runOperation(
   operation: (context: Context, input: Mutation) => Promise<Row> = mutate,
 ): Promise<Row | FrequencyStatusV2 | FrequencyCollectionRequestsV2> {
   if (input.operation === 'status') return statusRead(tx, input, actor);
-  if (input.operation === 'collection-requests') return collectionRequests(tx, actor);
+  if (input.operation === 'collection-requests')
+    return collectionRequests(tx, actor, input.academicYear);
   const years = await yearsWrittenV2(tx, input);
   let row: Row;
   if (UNLEASED.has(input.operation)) row = await lockUnleased(tx, input.academicYear, actor);

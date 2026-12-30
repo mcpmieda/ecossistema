@@ -46,6 +46,7 @@ import {
 } from '../../../shared/ui/desk-v1';
 import { usePlatformCapabilitiesV1 } from '../../../platform/capabilities-context-v1';
 import { useGradebookYear } from '../../../platform/gradebook-year-context';
+import { GradesOnSiteCardV1, useGradesOnSiteV1 } from '../settings/grades-on-site-v1';
 import { FIRST_PORTAL_YEAR_V1 } from '../../../../shared/student-portal-contracts/core-v1';
 import { auditHrefV1 } from '../../../platform/notes-module';
 import type {
@@ -962,6 +963,7 @@ export function NotesImportPanel({
     },
   );
   const flow = useWorkbookImportV1();
+  const onSite = useGradesOnSiteV1(year);
   const [frequencyControls, setFrequencyControls] = useState<HTMLDivElement | null>(null);
   const collecting = area === 'frequency';
   // Both areas stay mounted: a running import and an open draft survive the change of area.
@@ -997,6 +999,7 @@ export function NotesImportPanel({
       }
     >
       <div className="contents" hidden={collecting}>
+        {onSite ? <GradesOnSiteCardV1 year={year!} /> : null}
         <WorkbookFilesV1 flow={flow} />
       </div>
       {frequency ? (

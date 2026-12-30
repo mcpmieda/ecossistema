@@ -19,8 +19,9 @@ import { policyScopeKeyV1 } from '../../../shared/student-portal-contracts/polic
 type ScopedSummaryValueV2 = Awaited<ReturnType<typeof scopedSummaryV2>>;
 type PublicationPeriodV2 = ScopedSummaryValueV2['items'][number]['period'];
 
-/** The source must be the one reviewed, the period must have data, and an update needs a published
- * period with a pending update. */
+/** The source must be the one reviewed, unless what is published follows the newest by itself: with the
+ * teachers typing, it is another one every few seconds. The period must have data, and an update needs
+ * a published period with a pending update. */
 function checkPublicationDecisionV2(
   summary: ScopedSummaryValueV2,
   command: {
@@ -33,7 +34,8 @@ function checkPublicationDecisionV2(
   if (
     !removed &&
     'targetDataVersion' in command &&
-    command.targetDataVersion !== summary.dataVersion
+    command.targetDataVersion !== summary.dataVersion &&
+    !summary.followsNewest
   )
     throw new Error('student-portal-publication-source-conflict');
   const periodState = summary.items.find((item) => item.period === command.period);

@@ -10,7 +10,9 @@ import type {
 } from '../../../../shared/gradebook-contracts/settings/assessment-names-v1';
 
 /** A request that never throws: a network failure reads as unavailable. */
-const askV1 = (input: AssessmentNamesRequestV1): Promise<AssessmentNamesResponseV1> =>
+export const askYearSettingsV1 = (
+  input: AssessmentNamesRequestV1,
+): Promise<AssessmentNamesResponseV1> =>
   requestAssessmentNamesV1(input).catch(() => ({ contractVersion: 1, state: 'unavailable' }));
 
 export type YearSettingStateV1<T> =
@@ -45,7 +47,7 @@ export function useYearSettingV1<T extends number | boolean>({
   const load = useCallback(async () => {
     if (reading.current || saving.current) return;
     reading.current = true;
-    const response = await askV1({ contractVersion: 1, operation: 'read', year });
+    const response = await askYearSettingsV1({ contractVersion: 1, operation: 'read', year });
     reading.current = false;
     if (response.state === 'not-authorized') onAuthorizationLost();
     if (saving.current) return;
@@ -67,7 +69,7 @@ export function useYearSettingV1<T extends number | boolean>({
     if ('saved' in state && state.saved === value) return;
     saving.current = true;
     setState({ phase: 'saving', saved: value });
-    const response = await askV1(request(value));
+    const response = await askYearSettingsV1(request(value));
     saving.current = false;
     if (response.state === 'not-authorized') onAuthorizationLost();
     if (response.state !== 'ready') {

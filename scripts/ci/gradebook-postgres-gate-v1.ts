@@ -8,6 +8,7 @@ import {
   applyReconciliationCandidateSchemaV1,
   assertCurrentGradebookSchemaV1,
   assertReconciliationCandidateSchemaV1,
+  GRADEBOOK_CANDIDATE_SEQUENCE_NAMES_V1,
   GRADEBOOK_CANDIDATE_TABLES_V1,
   GRADEBOOK_CURRENT_CATALOG_V1,
   GRADEBOOK_CURRENT_SEQUENCE_NAMES_V1,
@@ -65,6 +66,8 @@ type GradebookAclV1 = {
 const READ_DELETE_ONLY_TABLES_V1 = new Set<string>(['instrumento_historico', 'nota_historico']);
 
 const APPEND_DELETE_ONLY_TABLES_V1 = new Set<string>([
+  'nota_mudanca',
+  'turma_mudanca',
   'student_source_observation_v1',
   'student_reconciliation_decision_v1',
 ]);
@@ -174,7 +177,10 @@ async function assertGradebookTableAclV1(candidate = false): Promise<number> {
   return tableRows.length;
 }
 
-async function assertGradebookSequenceAclV1(): Promise<number> {
+async function assertGradebookSequenceAclV1(candidate = false): Promise<number> {
+  const expectedSequences: readonly string[] = candidate
+    ? GRADEBOOK_CANDIDATE_SEQUENCE_NAMES_V1
+    : GRADEBOOK_CURRENT_SEQUENCE_NAMES_V1;
   const sequenceRows = Array.from(
     await sql.unsafe(`
     SELECT
@@ -187,16 +193,13 @@ async function assertGradebookSequenceAclV1(): Promise<number> {
     ORDER BY sequencename
   `),
   ) as Record<string, unknown>[];
-  if (sequenceRows.length !== GRADEBOOK_CURRENT_SEQUENCE_NAMES_V1.length) {
+  if (sequenceRows.length !== expectedSequences.length) {
     throw new Error('gradebook-ci-acl-sequence-count-mismatch');
   }
   for (const row of sequenceRows) {
     const name = stringField(row, 'sequencename');
-    const known = GRADEBOOK_CURRENT_SEQUENCE_NAMES_V1.includes(
-      name as (typeof GRADEBOOK_CURRENT_SEQUENCE_NAMES_V1)[number],
-    );
     if (
-      !known ||
+      !expectedSequences.includes(name) ||
       booleanField(row, 'can_usage') !== true ||
       booleanField(row, 'can_select') !== true ||
       booleanField(row, 'can_update') !== false
@@ -283,8 +286,14 @@ async function assertPortalCoordinationAclV1(candidate = false): Promise<number>
     );
   }
 
+  // The teachers' portal reads the bells of the school (0039), and nothing else of the Portal.
   const portalTables = await firstRow(`
-    SELECT count(*)::integer AS count
+    SELECT COALESCE(string_agg(table_name,',' ORDER BY table_name),'') AS names,
+      COALESCE(bool_or(
+        has_table_privilege('gradebook_app', format('%I.%I',table_schema,table_name), 'INSERT')
+        OR has_table_privilege('gradebook_app', format('%I.%I',table_schema,table_name), 'UPDATE')
+        OR has_table_privilege('gradebook_app', format('%I.%I',table_schema,table_name), 'DELETE')
+      ),false) AS written
     FROM information_schema.tables
     WHERE table_schema='student_portal'
       AND (
@@ -294,8 +303,11 @@ async function assertPortalCoordinationAclV1(candidate = false): Promise<number>
         OR has_table_privilege('gradebook_app', format('%I.%I',table_schema,table_name), 'DELETE')
       )
   `);
-  if (Number(portalTables.count) !== 0) {
-    throw new Error('gradebook-ci-acl-portal-table-grant');
+  if (
+    portalTables.names !== (candidate ? 'school_bells_v1' : '') ||
+    booleanField(portalTables, 'written')
+  ) {
+    throw new Error(`gradebook-ci-acl-portal-table-grant:${String(portalTables.names)}`);
   }
   return portalCoordinationFunctions.length;
 }
@@ -451,7 +463,7 @@ async function assertCurrentGradebookAclV1(candidate = false): Promise<{
   await assertGradebookSchemaAclV1();
   const [tables, sequences, functions, portalCoordinationFunctions, defaults] = await Promise.all([
     assertGradebookTableAclV1(candidate),
-    assertGradebookSequenceAclV1(),
+    assertGradebookSequenceAclV1(candidate),
     assertGradebookFunctionAclV1(candidate),
     assertPortalCoordinationAclV1(candidate),
     readGradebookDefaultAclV1(),

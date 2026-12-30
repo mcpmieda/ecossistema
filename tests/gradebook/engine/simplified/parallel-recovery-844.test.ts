@@ -5,6 +5,7 @@ import {
   type SimplifiedAcademicTermV1,
   type SimplifiedInstrumentFactV1,
 } from '../../../../src/gradebook-domain/calculations/simplified/resolve-simplified-academic-engine-v1';
+import { POINTS_V1 } from '../../../support/year-points-v1';
 
 // Synthetic vectors only; no student, class, offer or production mark fixtures.
 function facts(
@@ -30,6 +31,7 @@ function calculate(
 ) {
   return resolveSimplifiedTermV1({
     term,
+    points: POINTS_V1,
     instruments: facts(term, av1, av2, parallel, qualitative),
   });
 }
@@ -43,7 +45,7 @@ describe('parallel recovery, corrected by BN-DEC-035', () => {
     ] as const) {
       const instruments = facts(term, av1, av2, 7000, 12000);
       const before = structuredClone(instruments);
-      const result = resolveSimplifiedTermV1({ term, instruments });
+      const result = resolveSimplifiedTermV1({ term, instruments, points: POINTS_V1 });
       expect(result.parallelApplicable).toBe(true);
       expect(result.quantitativeOriginalMilli).toBe((av1 ?? 0) + (av2 ?? 0));
       expect(result.quantitativeConsideredMilli).toBe(7000);
@@ -131,13 +133,15 @@ describe('parallel recovery, corrected by BN-DEC-035', () => {
     const instruments = facts(1, 7000, 0, null, 0).map((fact) =>
       fact.slot === 1 || fact.slot === 2 ? { ...fact, maximumMilli: 5000 } : fact,
     );
-    const result = resolveSimplifiedTermV1({ term: 1, instruments });
+    const result = resolveSimplifiedTermV1({ term: 1, instruments, points: POINTS_V1 });
     expect(result.parallelApplicable).toBe(true);
     expect(result.quantitativeMaximumMilli).toBe(10_000);
   });
 
   it('still refuses missing structural assessment definitions', () => {
-    expect(() => resolveSimplifiedTermV1({ term: 1, instruments: [] })).toThrow(/AV1 and AV2/);
+    expect(() => resolveSimplifiedTermV1({ term: 1, instruments: [], points: POINTS_V1 })).toThrow(
+      /AV1 and AV2/,
+    );
   });
 
   it('matches an independent integer reference across normal and exceptional cases', () => {
@@ -164,7 +168,7 @@ describe('parallel recovery, corrected by BN-DEC-035', () => {
                 q * 5n < BigInt(term === 3 ? 18000 : 13500) * 3n &&
                 (q + l) * 5n < BigInt(term === 3 ? 40000 : 30000) * 3n;
               const considered = parallel !== null && BigInt(parallel) > q ? BigInt(parallel) : q;
-              const result = resolveSimplifiedTermV1({ term, instruments });
+              const result = resolveSimplifiedTermV1({ term, instruments, points: POINTS_V1 });
               expect(result.parallelApplicable).toBe(eligible || parallel !== null);
               expect(result.quantitativeOriginalMilli).toBe(Number(q));
               expect(result.quantitativeConsideredMilli).toBe(Number(considered));

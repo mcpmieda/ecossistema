@@ -139,6 +139,20 @@ it('takes the brush instead of the main date about to be marked', async () => {
   expect(screen.queryByText(/^Clique no dia de/u)).toBeNull();
 });
 
+it('goes to the main date after the one marked, never back to one left behind', async () => {
+  await edit();
+  fireEvent.click(screen.getByRole('button', { name: /^Início do ano letivo/u }));
+  fireEvent.pointerDown(day('10/03'));
+  lift();
+  expect(screen.getByText('Clique no dia de: Fim do 1º trimestre.')).toBeTruthy();
+  // The last one of the year: nothing is asked, though the enrollment is still pending.
+  fireEvent.click(screen.getByRole('button', { name: /^Fim do ano letivo/u }));
+  fireEvent.pointerDown(day('10/12'));
+  lift();
+  expect(screen.queryByText(/^Clique no dia de/u)).toBeNull();
+  expect(screen.getByRole('button', { name: 'Início das matrículas: Pendente' })).toBeTruthy();
+});
+
 it('undoes the marks and what the last click answered', async () => {
   await edit();
   fireEvent.pointerDown(day('10/03'));

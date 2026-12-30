@@ -8,6 +8,10 @@ export type RuntimeSecrets = {
   WEB_CREDENTIAL_B?: string;
   GRAPH_CREDENTIAL_A?: string;
   GRAPH_CREDENTIAL_B?: string;
+  /** The Contas app (#1744), kept apart from the Graph Backend: only server/platform/accounts reads it. */
+  CONTAS_CLIENT_ID?: string;
+  CONTAS_CREDENTIAL_A?: string;
+  CONTAS_CREDENTIAL_B?: string;
   PHOTO_STORAGE_SERVICE_KEY?: string;
   SESSION_SECRET: string;
 };
@@ -15,6 +19,7 @@ export type RuntimeSecrets = {
 export type RuntimeEnv = Omit<
   Cloudflare.Env,
   | 'GRADEBOOK_STORAGE_PROVIDER'
+  | 'GRAPH_CLIENT_ID'
   | 'OFFICIAL_ORIGIN'
   | 'PROD_DB'
   | 'COUNCIL_ROOM'
@@ -24,7 +29,11 @@ export type RuntimeEnv = Omit<
   | 'RUNTIME_ENVIRONMENT'
 > &
   RuntimeSecrets & {
+    /** Of the app the Graph client speaks for: the Graph Backend, or Contas in its module. */
+    GRAPH_CLIENT_ID: string;
     OFFICIAL_ORIGIN: string;
+    /** The teachers' portal at an address of its own (teachers-address-v1). */
+    TEACHERS_ORIGIN?: string;
     RUNTIME_ENVIRONMENT?: RuntimeEnvironment;
     GRADEBOOK_STORAGE_PROVIDER?: 'd1' | 'postgres';
     GRADEBOOK_DATABASE?: unknown;
@@ -47,6 +56,7 @@ export type RuntimeEnv = Omit<
   };
 
 const PRODUCTION_ORIGIN = 'https://admin.escolaieda.com';
+const PRODUCTION_TEACHERS_ORIGIN = 'https://pro.escolaieda.com';
 
 const envSchema = z
   .object({
@@ -60,10 +70,15 @@ const envSchema = z
     GROUP_APOIO_ID: z.string().uuid(),
     GROUP_VISITANTE_ID: z.string().uuid(),
     OFFICIAL_ORIGIN: z.string().url(),
+    TEACHERS_ORIGIN: z.literal(PRODUCTION_TEACHERS_ORIGIN).optional(),
     WEB_CREDENTIAL_A: z.string().min(256).optional(),
     WEB_CREDENTIAL_B: z.string().min(256).optional(),
     GRAPH_CREDENTIAL_A: z.string().min(256).optional(),
     GRAPH_CREDENTIAL_B: z.string().min(256).optional(),
+    // Of any shape: a value pasted wrong leaves Contas off, never the whole Centro down.
+    CONTAS_CLIENT_ID: z.string().optional(),
+    CONTAS_CREDENTIAL_A: z.string().optional(),
+    CONTAS_CREDENTIAL_B: z.string().optional(),
     PHOTO_STORAGE_SERVICE_KEY: z.string().min(40).optional(),
     SESSION_SECRET: z.string().min(43),
     GRADEBOOK_STORAGE_PROVIDER: z.enum(['d1', 'postgres']).optional(),

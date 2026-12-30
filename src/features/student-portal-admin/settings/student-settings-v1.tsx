@@ -41,7 +41,7 @@ import {
 import { useDraftNavigationGuardV1 } from '../../../shared/forms/draft-navigation-v1';
 import {
   AccessPlanCardV1,
-  AccessPlanSummaryV1,
+  AccessReviewSummaryV1,
   accessPlanOfSettingsV1,
   schoolClosedV1,
 } from './access-plan-v1';
@@ -143,7 +143,8 @@ function ReviewChangeV1({
     return (
       <>
         <p>Como vai ficar:</p>
-        <AccessPlanSummaryV1
+        <AccessReviewSummaryV1
+          year={settings.scope.academicYear}
           plan={{
             enabled: review.value.accessEnabled ?? false,
             schedule: review.value.accessSchedule ?? [],

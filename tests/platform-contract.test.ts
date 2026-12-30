@@ -45,10 +45,11 @@ describe('Centro de Administração module contract', () => {
     expect(panel.find((module) => module.route === 'banco-de-notas')?.capabilities).toEqual([
       'area.painel-do-aluno',
     ]);
-    // The year settings come only with the administrator's capability, never with an area alone.
-    expect(
-      modulesForCapabilitiesV1(['platform.snapshot.read', 'gradebook.persistence.admin']),
-    ).toEqual([]);
+    // The Painel dos Professores is of the administrator's capability itself. The year settings come
+    // only with it too, never with an area alone.
+    expect(routes(['platform.snapshot.read', 'gradebook.persistence.admin'])).toEqual([
+      'professores',
+    ]);
     expect(
       modulesForCapabilitiesV1(['area.desempenho', 'gradebook.persistence.admin']).find(
         (module) => module.route === 'banco-de-notas',

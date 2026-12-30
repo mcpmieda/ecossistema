@@ -19,6 +19,7 @@ import {
   recordFrequencyFailureV2,
   type FrequencyFailureOriginV2,
 } from '../attendance/failure-log-v2';
+import { bringTeachersV1 } from '../gradebook/application/teachers/teachers-panel-v1';
 import type { GradebookPostgresDatabaseV1 } from '../gradebook/persistence/postgres/postgres-database-v1';
 import { withOfficialGradebookDatabaseV1 } from '../gradebook/persistence/postgres/official-gradebook-database-v1';
 import { CollectorAccessErrorV1, type CollectorAccessServiceV1 } from './access-service-v1';
@@ -82,6 +83,17 @@ function classOf(payload: FrequencyRequestV2): number | null {
   return 'classId' in payload && typeof payload.classId === 'number' ? payload.classId : null;
 }
 
+/** The week just read may bring a class a subject, or a subject another teacher. The reading is kept
+ * already: a failure here leaves it for the next one, or for the Painel dos Professores. */
+async function bringSubjects(db: GradebookPostgresDatabaseV1, year: number): Promise<void> {
+  try {
+    await bringTeachersV1(db, year);
+  } catch (error) {
+    const name = error instanceof Error ? error.name : 'unknown';
+    console.warn(JSON.stringify({ event: 'class_subjects_unavailable', error: name }));
+  }
+}
+
 /** Runs one authorized operation; a failure is recorded after its transaction rolled back. */
 async function execute(
   env: RuntimeEnv,
@@ -98,6 +110,7 @@ async function execute(
         return reply(await collectStudentReportV2(db, execution, payload, actor));
       const answer = await createFrequencyServiceV2(db).execute(payload, actor);
       if ('waiting' in answer) waiting = answer.waiting;
+      if (payload.operation === 'schedule-collect') await bringSubjects(db, payload.academicYear);
       return reply(
         payload.operation === 'status' && actor.deviceId
           ? { ...answer, noticeTicket: await collectionNoticeTicketV1(env, actor.deviceId) }

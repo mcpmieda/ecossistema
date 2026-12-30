@@ -5,14 +5,19 @@ import { defineConfig, type Plugin } from 'vite';
 import { admPreviewGradebookV1 } from './build/adm-preview-gradebook-v1';
 import { browserBoundaryV1 } from './build/browser-boundary-v1';
 
-/** The preview opens on the Centro and a teacher's phone side by side (lado-a-lado.html). */
-function sideBySideHome(): Plugin {
+/** The preview opens on the Centro and a teacher's phone side by side (lado-a-lado.html), and its own
+ * page takes the place of the teachers' portal. */
+function previewPages(): Plugin {
   return {
-    name: 'side-by-side-home',
+    name: 'preview-pages',
     configureServer(server) {
       server.middlewares.use((request, response, next) => {
-        if (request.url !== '/') return next();
-        response.writeHead(302, { Location: '/lado-a-lado.html' }).end();
+        const Location =
+          request.url === '/'
+            ? '/lado-a-lado.html'
+            : request.url?.replace(/^\/professores(?=\?|$)/u, '/professores-preview.html');
+        if (!Location || Location === request.url) return next();
+        response.writeHead(302, { Location }).end();
       });
     },
   };
@@ -20,14 +25,19 @@ function sideBySideHome(): Plugin {
 
 export default defineConfig({
   plugins: [
-    sideBySideHome(),
+    previewPages(),
     admPreviewGradebookV1(),
     react(),
     tailwindcss(),
     browserBoundaryV1('admin'),
   ],
-  server: { host: '127.0.0.1', port: 4175, strictPort: true },
+  // Only this folder, never the other copies of the repository inside it (.claude/worktrees).
+  server: {
+    host: '127.0.0.1',
+    port: 4175,
+    strictPort: true,
+    watch: { ignored: ['**/.claude/**'] },
+  },
   resolve: { alias: { '@': path.resolve(import.meta.dirname, './src') } },
-  // The pages of this folder only, never those of other copies of the repository inside it.
   optimizeDeps: { entries: '*.html' },
 });

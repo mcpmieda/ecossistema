@@ -10,6 +10,16 @@
 - UI/parser: cabeçalhos e células sintéticos, modalidades, erros por linha, prepare→apply, paginação, decisões e ficha somente leitura. O comando manual de nascimento permanece rejeitado.
 - Lint/tipos/build, suítes existentes, PostgreSQL nativo e gates do head final continuam obrigatórios. [Contrato e limites](../student-identity/RECONCILIATION_V1.md).
 
+## Painel dos Professores e Portal do Professor - BN-DEC-150 a 155
+
+- Banco descartável, com as migrations de verdade (`tests/gradebook/teachers/`): quem entra e o que alcança, nota nova, trocada e apagada com histórico, conflito entre duas pessoas, prazo e liberação, atividades e saldo, chave das avaliações, troca de turma, recuperação final, simulado de todas as turmas, faltas, reservas, matérias vindas da grade, histórico da turma com Desfazer, pedido repetido sem duplicar e fotos só dos próprios alunos; os anos: a virada no dia marcado, os anteriores só para ver, o de planilhas pela grade do Smecel e a nota no ano da turma dela.
+- Nota que nunca se perde: `tests/teachers/never-lost.test.ts` (o guardador, contra um banco de mentira que falha) e `never-lost-on-screen.test.tsx` (as telas de verdade, tecla por tecla como o navegador as entrega). Rodadas a mais com `NOTAS_RODADAS`.
+- Carga: só a edição do aluno da nota é refeita, e a da turma quando o regimento muda (`publication-capture-scope-v1.test.ts`, `teachers-portal-v1.test.ts`).
+- Painel (`teachers-page-ui.test.tsx`): o que apaga algo pede confirmação, ligar e desligar do Smecel, ano de planilhas, o dia em que o portal abre em cada ano e histórico por filtro.
+- Em curso, regimento e valores do ano: `tests/gradebook/performance/under-way-v1.test.ts`, `tests/gradebook/settings/year-points-v1.test.ts` e `tests/student-portal/academic/portal-year-v1.test.ts`; 2026 continua coberto pelas suítes de antes, sem mudança de resultado.
+- Portal (`tests/teachers/`), sobre uma escola inventada: nota digitada, salva sozinha, sem conexão, sessão encerrada, recusada sem levar as outras; vírgula, máximo e filtros; recuperação; reservas; microfone e pedidos ao robô, que não levam nome de aluno.
+- Na versão de produção, com os cabeçalhos de `public/_headers`: as cinco telas, o robô e a escola em 3D com as cores.
+
 ## Retirada de Relatórios - #1271 / BN-DEC-043
 
 - Menu/busca/abas não anunciam Relatórios; URL antiga, hashchange, voltar/avançar e recarga normalizam para Importação, preservando lote em andamento.
@@ -105,10 +115,10 @@ Todo teste versionado usa dados sintéticos ou anonimizados. Arquivos reais são
 
 ## ENG — Motor nativo
 
-- `ENG-001`: máximos trimestrais 30, 30 e 40.
-- `ENG-002`: composição 45% quantitativo / 55% qualitativo conforme perfil vigente.
-- `ENG-003`: arredondamento em 0,24; 0,25; 0,74; 0,75 e valores negativos.
-- `ENG-004`: paralela em 59,9%, 60% e 60,1% do quantitativo.
+- `ENG-001`: máximos trimestrais do ano, com os de 2026 (30, 30 e 40) e com outros (60, 60 e 80).
+- `ENG-002`: composição quantitativo / qualitativo conforme os valores do ano.
+- `ENG-003`: arredondamento em 0,29; 0,30; 0,74; 0,75 e valores negativos.
+- `ENG-004`: paralela logo abaixo, no mínimo e logo acima dele, no quantitativo e no trimestre.
 - `ENG-005`: quantitativo considerado preserva original e aplica a maior paralela conforme regra.
 - `ENG-006`: recuperação final substitui o trimestre aplicável mesmo quando menor.
 - `ENG-007`: total anual antes e depois da recuperação.
@@ -160,7 +170,7 @@ Todo teste versionado usa dados sintéticos ou anonimizados. Arquivos reais são
 - `PERF-006`: sinal analítico nunca altera estado acadêmico.
 - `PERF-007`: payload e latência são medidos em cenário documentado; evidência autenticada da #668 passa as metas sem convertê-las em SLA universal.
 - `PERF-008`: clicar fora fecha o Select aberto; trocar diretamente entre Selects fecha o anterior e abre o próximo em um único clique.
-- `PERF-009`: Resultado classifica toda soma numérica pelo limite proporcional de 60%, preservando ausência como ausência; as lentes de composição continuam exigindo completude.
+- `PERF-009`: Resultado classifica toda soma numérica pelo limite proporcional do ano, preservando ausência como ausência; as lentes de composição continuam exigindo completude.
 - `PERF-010`: clicar em qualquer barra azul/vermelha substitui o gráfico, no mesmo espaço, pela lista rolável dos alunos abaixo do mínimo daquele componente, sem filtrar a matriz; rótulos não são cortados na altura máxima.
 - `PERF-011`: a classificação dos dez maiores somatórios inicia recolhida e só ocupa espaço quando o usuário a expande.
 - `PERF-012`: a matriz mantém linhas compactas e reserva uma linha para a Situação; o status histórico usa exatamente `ESTAVA NO <turma>` recebido da Relação.

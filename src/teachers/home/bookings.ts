@@ -1,0 +1,136 @@
+import { Clapperboard, Projector } from 'lucide-react';
+import { useRef, useState } from 'react';
+import { comingLessons, isoOf, SCHOOL, type Coming, type Lesson } from '../school';
+import { REFUSALS, saveChange } from '../server';
+
+/** What the school lends for a lesson: one class at a time has each. */
+export const RESOURCES = SCHOOL.resources.map(({ id, name, kind }) => ({
+  id,
+  name,
+  kind,
+  icon: kind === 'sala' ? Clapperboard : Projector,
+}));
+export const nameOf = (id: string) => RESOURCES.find((item) => item.id === id)?.name ?? '';
+
+/** A lesson on its day. */
+export type Place = Pick<Coming, 'lesson' | 'day'>;
+/** Who has it at a time: the class and, when it is not this teacher, whose it is. Without an id it is
+ * still on its way to the school. */
+export type Booking = { id: string | null; label: string; teacher?: string };
+/** By time (`timeOf`), then by what is lent. */
+type Bookings = Readonly<Record<string, Readonly<Record<string, Booking>>>>;
+const timeOf = (day: string, { shift, slot }: Pick<Lesson, 'shift' | 'slot'>) =>
+  `${day} ${shift} ${slot}`;
+
+const SHIFTS = { M: 'matutino', T: 'vespertino' } as const;
+const first = (): Bookings =>
+  SCHOOL.bookings.reduce<Bookings>(
+    (all, { id, resource, day, shift, lesson, oid, code, teacher }) => {
+      const time = timeOf(day, { shift: SHIFTS[shift], slot: lesson });
+      const whose = oid === SCHOOL.teacher.oid ? {} : { teacher: teacher.split(' ')[0]! };
+      return { ...all, [time]: { ...all[time], [resource]: { id, label: code, ...whose } } };
+    },
+    {},
+  );
+
+/** A lesson that has ended cannot have anything booked any more. */
+export const isOver = ({ lesson, day }: Place, now: number) => {
+  const today = isoOf(SCHOOL.today.date);
+  return day < today || (day === today && lesson.end <= now);
+};
+
+/** What is booked, from this week on. A booking shows at once and goes back if the school says that
+ * another teacher was faster (`onProblem` tells it). */
+export function useBookings(onProblem: (line: string) => void) {
+  const [bookings, setBookings] = useState<Bookings>(first);
+  const latest = useRef(bookings);
+  /** Given back before the school answered that they were booked. */
+  const unwanted = useRef(new Set<string>());
+  const put = (time: string, resource: string, booking: Booking | null) => {
+    const { [resource]: _, ...rest } = latest.current[time] ?? {};
+    const next = booking ? { ...rest, [resource]: booking } : rest;
+    latest.current = { ...latest.current, [time]: next };
+    setBookings(latest.current);
+  };
+  const lend = async (time: string, resource: string, { lesson, day }: Place) => {
+    const { id, label } = lesson.group;
+    put(time, resource, { id: null, label });
+    const answer = await saveChange({
+      operation: 'book',
+      id,
+      resource,
+      day,
+      lesson: lesson.slot,
+    }).catch(() => null);
+    const isUnwanted = unwanted.current.delete(`${time} ${resource}`);
+    if (answer?.state === 'saved') {
+      const held = { id: answer.booking!, label };
+      put(time, resource, held);
+      if (isUnwanted) void giveBack(time, resource, held);
+      return;
+    }
+    put(time, resource, null);
+    if (!answer) return onProblem('Sem internet: a reserva não foi feita.');
+    onProblem(
+      answer.reason === 'taken'
+        ? `${nameOf(resource)} já está com outra turma nessa aula.`
+        : REFUSALS[answer.reason],
+    );
+  };
+  const giveBack = async (time: string, resource: string, held: Booking & { id: string }) => {
+    put(time, resource, null);
+    const answer = await saveChange({ operation: 'unbook', booking: held.id }).catch(() => null);
+    // Refused, it was not theirs any more.
+    if (answer) return;
+    put(time, resource, held);
+    onProblem('Sem internet: a reserva continua com você.');
+  };
+  const at = (day: string, lesson: Pick<Lesson, 'shift' | 'slot'>) =>
+    bookings[timeOf(day, lesson)] ?? {};
+  return {
+    at,
+    /** After the school was read again. */
+    renew: () => {
+      latest.current = first();
+      setBookings(latest.current);
+    },
+    /** Books it for the lesson or gives it back: without `wanted`, the other of the two. What is
+     * another teacher's stays theirs. */
+    book: (resource: string, place: Place, wanted?: boolean) => {
+      const time = timeOf(place.day, place.lesson);
+      const held = latest.current[time]?.[resource];
+      if (held?.teacher) return;
+      if (wanted ?? !held) {
+        if (!held) void lend(time, resource, place);
+      } else if (held?.id) void giveBack(time, resource, { ...held, id: held.id });
+      else if (held) unwanted.current.add(`${time} ${resource}`);
+    },
+    /** What this teacher has booked from today on, in order. */
+    mine: comingLessons(0, 35).flatMap(({ lesson, day }) =>
+      RESOURCES.filter(({ id }) => {
+        const held = at(day, lesson)[id];
+        return held && !held.teacher && held.label === lesson.group.label;
+      }).map((resource) => ({ lesson, day, resource })),
+    ),
+  };
+}
+export type BookingsState = ReturnType<typeof useBookings>;
+
+/** The next lesson of a class that a wish can be booked for, and what is free then: the thing itself
+ * or, of the projectors, the first nobody has. Without a lesson ahead, `none`; all taken, `taken`. */
+export function placeFor(
+  { at }: Pick<BookingsState, 'at'>,
+  /** The id of what is wanted, or any of a kind. */
+  wish: string,
+  { group, weekday, now }: { group: string; weekday: number | null; now: number },
+): (Coming & { resource: string }) | 'none' | 'taken' {
+  const wanted = RESOURCES.filter(({ id, kind }) => wish === kind || wish === id);
+  const ahead = comingLessons(now).filter(
+    ({ lesson }) => lesson.group.id === group && (weekday === null || lesson.weekday === weekday),
+  );
+  for (const coming of ahead) {
+    const free = wanted.find(({ id }) => !at(coming.day, coming.lesson)[id]);
+    if (free) return { ...coming, resource: free.id };
+  }
+  return ahead.length ? 'taken' : 'none';
+}

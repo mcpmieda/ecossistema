@@ -7,7 +7,11 @@ import {
 } from '../../../shared/student-portal-contracts/self-v1';
 import { academicVersionSchemaV1 } from '../../../shared/gradebook-contracts/student-portal/academic-revision-v1';
 import { compareSourceSubjectPresentationV1 } from '../../../shared/gradebook-contracts/source/subject-abbreviations-v1';
-import { AcademicStudentReaderPostgresV1, academicToSelfV1 } from '../academic/academic-reader-v1';
+import {
+  AcademicStudentReaderPostgresV1,
+  academicToSelfV1,
+  pointsToSelfV1,
+} from '../academic/academic-reader-v1';
 import { accessGateV1, applyPublishedVisibilityV1 } from '../policies/calendar-v1';
 import type { StudentPortalPostgresQueryV1 } from '../persistence/postgres-persistence-v1';
 import type { publicationContextV1 } from './self-projection-reader-v1';
@@ -73,6 +77,8 @@ function preparedSourceV2(
   const accountId = context.account.id;
   const source = reader.projectPreparedSourceV2(context.profile.link, revision, {
     ...preparedPayloadV2.parse(row.payload_json),
+    year_points: row.year_points,
+    closed_terms: row.closed_terms,
     account_id: accountId,
     data_version: revision,
   });
@@ -286,6 +292,7 @@ export async function scopedSelfV2(
         finalAuthority && finalSource ? finalSource.student.profile.result : context.profile.result,
       ...(annualSituation === undefined ? {} : { annualSituation }),
     },
+    ...(finalSource?.points ? { points: pointsToSelfV1(finalSource.points) } : {}),
     subjects: ordered,
     generatedAt: context.now.toISOString(),
     revisions: {
@@ -349,7 +356,11 @@ async function closingSourceV2(
   try {
     const revision = academicVersionSchemaV1.parse(latest.revision);
     const { source } = preparedSourceV2(
-      { payload_json: latest.payload_json } as ScopedRowV2,
+      {
+        payload_json: latest.payload_json,
+        year_points: latest.year_points,
+        closed_terms: latest.closed_terms,
+      } as ScopedRowV2,
       revision,
       reader,
       decoded,

@@ -202,7 +202,6 @@ export async function readStudentDetailV1(
     detail: true,
   }).catch(() => null);
   if (response?.state !== 'ready' || response.operation !== 'student-detail') return new Map();
-  const minimum = response.context.minimumApprovalMilli;
   const term = (read: TermReadV1): TermDetailV1 => ({
     ...read,
     instruments: read.instruments.map((item) =>
@@ -210,7 +209,7 @@ export async function readStudentDetailV1(
         ? item
         : {
             ...item,
-            low: !meetsAnnualMinimumMilliV1(item.valueMilli, item.maximumMilli, minimum),
+            low: !meetsAnnualMinimumMilliV1(item.valueMilli, item.maximumMilli, response.context),
           },
     ),
   });
@@ -329,7 +328,7 @@ export function liveCardV1(input: {
 }
 
 /** The student's photo as the Conselho shows it, made small for the phones (a JPEG of 160 px,
- * encoded at once: see AGENTS.md on `toBlob`); none while it has not arrived or when it is too
+ * encoded at once: see docs/INTERFACES.md on `toBlob`); none while it has not arrived or when it is too
  * heavy. The queue shows every student's photo, so it is usually there before the card is. */
 export function screenPhotoV1(studentId: number): string | null {
   const image = [

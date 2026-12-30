@@ -1,0 +1,262 @@
+// @vitest-environment jsdom
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import type {
+  MarkHistoryV1,
+  TeachersPanelChangeV1,
+  TeachersPanelV1,
+} from '../../../shared/teachers/panel-v1';
+import { TeachersPage } from '../../../src/features/teachers/teachers-page';
+
+const scope = vi.hoisted(() => ({
+  now: { year: 2027 as number | null, failure: null as string | null },
+}));
+vi.mock('../../../src/platform/gradebook-year-context', async (original) => ({
+  ...(await original<object>()),
+  useGradebookYear: () => ({ ...scope.now, retryAuthorization: vi.fn(), refreshYears: vi.fn() }),
+}));
+
+const [HELENA, CECILIA] = ['oid-helena', 'oid-cecilia'];
+const teacher = (oid: string, name: string) => ({
+  oid,
+  name,
+  email: '',
+  access: true,
+  lastSeen: null,
+});
+const group = (id: string, code: string, subject: string, code_: string) => ({
+  id,
+  code,
+  shift: 'M' as const,
+  room: null,
+  offers: [{ subject, teachers: [code_] }],
+});
+let panel: TeachersPanelV1;
+let sent: TeachersPanelChangeV1[];
+let history: { asked: URLSearchParams; answer: () => Response }[];
+
+beforeEach(() => {
+  scope.now = { year: 2027, failure: null };
+  sent = [];
+  history = [];
+  panel = {
+    year: 2027,
+    open: true,
+    // The day of the last one never comes while this test is here.
+    portalYears: [
+      { year: 2028, since: '2028-12-02' },
+      { year: 2026, since: '2026-01-02' },
+      { year: 2025, since: '2025-01-02' },
+    ],
+    pastYears: true,
+    source: 'portal',
+    sourceLocked: false,
+    teachers: [teacher(HELENA, 'Helena Duarte'), teacher(CECILIA, 'Cecília Barros')],
+    smecel: [
+      { code: '101', name: 'HELENA DUARTE', oid: HELENA },
+      { code: '103', name: 'CECILIA DE BARROS LIMA', oid: null },
+    ],
+    classes: [group('1', '6A', 'PORTUGUÊS', '101'), group('2', '7A', 'ARTE', '103')],
+    terms: ([1, 2, 3] as const).map((id) => ({
+      id,
+      closesOn: null,
+      begun: id === 1,
+      total: 30,
+      activities: 16.5,
+      first: 8.5,
+      second: 5,
+      secondName: 'Simulado',
+    })),
+    recoveryClosesOn: null,
+    assessmentsBySchool: true,
+    missing: [],
+    releases: [],
+    resources: [{ id: 'p1', name: 'Projetor 1', kind: 'projetor', active: true }],
+    bookings: [
+      {
+        id: 'reserva',
+        resource: 'p1',
+        day: '2027-03-01',
+        shift: 'M',
+        lesson: 2,
+        classId: '1',
+        oid: HELENA,
+      },
+    ],
+    notices: [],
+    assistant: {
+      on: true,
+      grades: true,
+      bookings: true,
+      voice: true,
+      perDay: 30,
+      monthLimit: 20,
+      spent: 0,
+      used: [],
+    },
+  };
+  vi.stubGlobal('fetch', async (address: string, init?: RequestInit) => {
+    const asked = new URL(address, 'https://centro.invalid').searchParams;
+    if (asked.has('historico')) {
+      const next = history.shift();
+      return next ? next.answer() : Response.json([]);
+    }
+    if (init?.method === 'POST') sent.push(JSON.parse(String(init.body)) as TeachersPanelChangeV1);
+    return Response.json(panel);
+  });
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+const open = async (section: string, waits: string) => {
+  render(<TeachersPage section={section} />);
+  await screen.findAllByText(waits);
+  return userEvent.setup();
+};
+/** Says yes in the window that asks. */
+const say = async (user: ReturnType<typeof userEvent.setup>, name: string) =>
+  user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name }));
+const pick = async (user: ReturnType<typeof userEvent.setup>, label: RegExp, option: string) => {
+  await user.click(screen.getByRole('button', { name: label }));
+  await user.click(await screen.findByRole('option', { name: option }));
+};
+
+it('links a teacher of the Smecel only when told to, and undoes the link after a yes', async () => {
+  const user = await open('professores', 'CECILIA DE BARROS LIMA');
+  await pick(user, /Conta de CECILIA/u, 'Cecília Barros');
+  expect(sent).toEqual([]);
+  await user.click(screen.getByRole('button', { name: 'Ligar' }));
+  expect(sent).toEqual([{ operation: 'link', code: '103', oid: CECILIA }]);
+
+  cleanup();
+  panel = { ...panel, smecel: panel.smecel.map((item) => ({ ...item, oid: item.oid ?? CECILIA })) };
+  await open('professores', 'Cecília Barros');
+  // Helena has the same name on both sides: that link would be made again by itself.
+  const [unlink, another] = screen.getAllByRole('button', { name: /^Desligar de/u });
+  expect(another).toBeUndefined();
+  await user.click(unlink!);
+  await say(user, 'Voltar');
+  expect(sent).toHaveLength(1);
+  await user.click(unlink!);
+  await say(user, 'Desligar');
+  await waitFor(() => expect(sent.at(-1)).toEqual({ operation: 'link', code: '103', oid: null }));
+});
+
+it('has the day the portal opens on each year still to come, and on the one it is on', async () => {
+  const user = await open('professores', 'Ano do portal');
+  const lineOf = (year: string) => screen.getByText(year, { selector: 'strong' }).closest('li')!;
+  expect(lineOf('2026').textContent).toMatch(/Aberto desde/u);
+  expect(within(lineOf('2028')).getByText('Entra em')).toBeTruthy();
+  // Nobody asks for one that is over.
+  expect(screen.queryByText('2025')).toBeNull();
+  const [day] = within(lineOf('2028')).getAllByRole('spinbutton');
+  await user.click(day!);
+  await user.keyboard('{ArrowUp}');
+  expect(sent).toEqual([]);
+  await user.click(within(lineOf('2028')).getByRole('button', { name: 'Salvar' }));
+  await waitFor(() =>
+    expect(sent).toEqual([{ operation: 'since', year: 2028, since: '2028-12-03' }]),
+  );
+  await user.click(screen.getByRole('switch', { name: 'Ver anos anteriores' }));
+  await waitFor(() => expect(sent.at(-1)).toEqual({ operation: 'past-years', on: false }));
+});
+
+it('has no deadlines in a year of workbooks: they would do nothing', async () => {
+  panel = { ...panel, source: 'planilhas' };
+  await open('lancamento', 'Notas de 2027');
+  expect(screen.queryByText('Trimestres')).toBeNull();
+  expect(screen.queryByText('Correções liberadas')).toBeNull();
+});
+
+it('says what goes away before the grades change place', async () => {
+  const user = await open('lancamento', 'Trimestres');
+  await user.click(screen.getByRole('tab', { name: 'Planilhas' }));
+  expect(await screen.findByText(/são apagados e não voltam/u)).toBeTruthy();
+  expect(sent).toEqual([]);
+  await say(user, 'Mudar');
+  await waitFor(() => expect(sent).toEqual([{ operation: 'source', source: 'planilhas' }]));
+});
+
+it('begins the history again with each class, and never keeps a subject the class does not have', async () => {
+  const line = (id: string, student: string): MarkHistoryV1 => ({
+    id,
+    at: '2027-03-01T12:00:00Z',
+    by: 'Helena Duarte',
+    office: false,
+    code: '6A',
+    subject: 'PORTUGUÊS',
+    term: 1,
+    part: '1ª avaliação',
+    student,
+    before: null,
+    after: 7,
+  });
+  const answers = (...answer: (() => Response)[]) =>
+    history.push(...answer.map((one) => ({ asked: new URLSearchParams(), answer: one })));
+  const asked: (string | null)[][] = [];
+  const real = globalThis.fetch;
+  vi.stubGlobal('fetch', async (address: string, init?: RequestInit) => {
+    const { searchParams } = new URL(address, 'https://centro.invalid');
+    if (searchParams.has('historico'))
+      asked.push(['turma', 'materia', 'antes'].map((name) => searchParams.get(name)));
+    return real(address, init);
+  });
+  answers(
+    () => Response.json([line('9', 'ALUNO DO SEXTO')]),
+    () => Response.json([line('8', 'ALUNO DO SEXTO')]),
+    () => new Response(null, { status: 503 }),
+    () => Response.json([line('7', 'ALUNA DO SETIMO')]),
+  );
+  const user = await open('lancamento', 'ALUNO DO SEXTO');
+  const [, card] = screen.getAllByRole('button', { name: /Matéria/u });
+  await user.click(card!);
+  await user.click(await screen.findByRole('option', { name: 'PORTUGUÊS' }));
+  await waitFor(() => expect(asked).toHaveLength(2));
+  const classes = screen.getAllByRole('button', { name: /Turma/u });
+  await user.click(classes.at(-1)!);
+  await user.click(await screen.findByRole('option', { name: '7A' }));
+  // The class has no PORTUGUÊS: all of its subjects, and nothing of the one before stays on screen.
+  await user.click(await screen.findByRole('button', { name: 'Tentar de novo' }));
+  await screen.findByText('ALUNA DO SETIMO');
+  expect(screen.queryByText('ALUNO DO SEXTO')).toBeNull();
+  expect(asked.slice(1)).toEqual([
+    [null, 'PORTUGUÊS', null],
+    ['2', null, null],
+    ['2', null, null],
+  ]);
+});
+
+it('asks before a teacher’s booking goes, and publishes no notice of a day gone by', async () => {
+  const user = await open('agenda', 'Projetor 1');
+  await user.click(screen.getByRole('button', { name: /^Cancelar Projetor 1/u }));
+  expect(sent).toEqual([]);
+  await say(user, 'Cancelar reserva');
+  await waitFor(() => expect(sent).toEqual([{ operation: 'unbook', id: 'reserva' }]));
+  await user.type(screen.getByRole('textbox', { name: 'Aviso' }), 'Reunião');
+  expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Publicar' }).disabled).toBe(true);
+});
+
+it('takes only limits the school can have', async () => {
+  const user = await open('assistente', 'Limites');
+  const perDay = screen.getByRole<HTMLInputElement>('textbox', { name: /Pedidos por dia/u });
+  const save = () => screen.getByRole<HTMLButtonElement>('button', { name: 'Salvar' }).disabled;
+  for (const [typed, isShut] of [
+    ['0', true],
+    ['12,5', true],
+    ['501', true],
+    ['40', false],
+  ] as const) {
+    await user.clear(perDay);
+    await user.type(perDay, typed);
+    expect([typed, save()]).toEqual([typed, isShut]);
+  }
+});
+
+it('says when the school year could not be read', async () => {
+  scope.now = { year: null, failure: 'Não foi possível ler os anos letivos.' };
+  render(<TeachersPage section="professores" />);
+  expect(await screen.findByText('Não foi possível ler os anos letivos.')).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Tentar novamente' })).toBeTruthy();
+});

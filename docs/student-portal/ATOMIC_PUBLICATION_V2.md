@@ -8,7 +8,7 @@ A preparação da fonte e a autorização de leitura são operações separadas.
 
 ## Fluxo
 
-1. No commit de uma revisão acadêmica de um ano com controle de publicação, o PostgreSQL prepara uma edição imutável dos insumos individuais. A preparação usa referências acadêmicas, não contas de login. Um constraint trigger diferido vê as alterações finais da transação e confirma fonte/revisão juntas. Rollback preserva ambas. Insumos inalterados não são copiados novamente.
+1. No commit de uma revisão acadêmica de um ano com controle de publicação, o PostgreSQL prepara uma edição imutável dos insumos individuais. A preparação usa referências acadêmicas, não contas de login. Um constraint trigger diferido vê as alterações finais da transação e confirma fonte/revisão juntas. Rollback preserva ambas. Insumos inalterados não são copiados novamente. Num ano lançado no site, quem grava a nota nomeia os alunos que ela muda e só as edições deles são refeitas; nas planilhas, a turma inteira.
 2. Publicar/atualizar/retirar grava uma linha por escola, turma ou aluno e período, em cada ano letivo. Um controle de versão por ano, exclusivo da publicação, serializa somente essas decisões curtas. Não há advisory lock anual, bloqueio de contas ou criação de jobs no comando. Decisão, auditoria e recibo idempotente são atômicos; resposta perdida pode ser confirmada com os mesmos bytes/chave.
 3. A consulta Self valida sessão, revogação, vínculo e políticas vigentes. Busca somente as edições autorizadas daquele aluno. A projeção reutiliza o motor TypeScript existente; SQL não calcula notas ou cria outra regra acadêmica. O DTO não recebe os insumos privados nem dados de outros alunos.
 
@@ -24,7 +24,7 @@ A migration 0009 recusa INSERT/UPDATE de publicações legadas (`publication`) e
 
 **Rollback:** não desligar o modo nem publicar um runtime anterior que ignore decisões V2: isso poderia ignorar uma retirada recente. Preferir correção compatível mantendo a autoridade V2. Um retorno estrutural exige primeiro fechar o serviço e migrar explicitamente todas as decisões/revogações; restaurar uma versão antiga por si só não é seguro. As migrations não são removidas para reverter código.
 
-Schema privado, grants mínimos e ausência de acesso anon/authenticated permanecem. PORTAL_DB deve continuar sem cache de consultas; no-store continua nos dados HTTP. Não guardar snapshots de notas no navegador. A limpeza da noite (`prune_publication_source_v1`) apaga, um ano por vez, só as edições que ninguém mais alcança.
+Schema privado, grants mínimos e ausência de acesso anon/authenticated permanecem. PORTAL_DB deve continuar sem cache de consultas; no-store continua nos dados HTTP. Não guardar snapshots de notas no navegador. A limpeza de hora em hora (`prune_publication_source_v1`) apaga, um ano por vez, as edições que ninguém mais alcança: de cada aluno ficam a mais nova, as que alguma liberação ainda mostra e a da última aprovação automática dele, seja de que turma for (o aluno pode voltar para ela). Uma edição que acabou de ser substituída espera 10 minutos: quem libera a mais nova a lê um instante antes, sem trava.
 
 ## Validação e limites
 

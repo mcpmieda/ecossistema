@@ -8,9 +8,11 @@ import {
   GradebookYearContext,
   type GradebookYearContextValue,
 } from '../../../src/platform/gradebook-year-context';
+import { POINTS_V1 } from '../../support/year-points-v1';
 const context = (year = 2026): GradebookYearContextValue => ({
   year,
   years: [],
+  currentYear: 2026,
   loading: false,
   epoch: 1,
   failure: null,
@@ -28,6 +30,11 @@ const ready = (year = 2026, version = 0, names = {}) => ({
   regimentLimit: 18,
   councilLimit: 2,
   previousCouncilRule: false,
+  points: POINTS_V1,
+  assessmentsBySchool: true,
+  activities: [],
+  gradesOnSite: true,
+  graded: false,
 });
 afterEach(() => {
   cleanup();

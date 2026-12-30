@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { YEAR_POINTS_COLUMNS_SQL_V1 } from '../support/school-database-v1';
 
 /** Empty disposable databases only. All people and devices below are synthetic. */
 export function frequencySyntheticSetupSqlV2(): string[] {
@@ -20,6 +21,7 @@ export function frequencySyntheticSetupSqlV2(): string[] {
   return [
     readFileSync('migrations/gradebook-simplified/0001_current_schema.sql', 'utf8'),
     readFileSync('migrations/gradebook-simplified/0037_student_list_until_v1.sql', 'utf8'),
+    YEAR_POINTS_COLUMNS_SQL_V1,
     `CREATE ROLE gradebook_app NOLOGIN NOSUPERUSER NOBYPASSRLS;
    CREATE ROLE anon;CREATE ROLE authenticated;CREATE ROLE student_portal_app;
    CREATE TABLE gradebook.student_identity(id uuid PRIMARY KEY);
@@ -63,6 +65,7 @@ export function frequencySyntheticSetupSqlV2(): string[] {
     readFileSync('migrations/attendance/0032_frequency_trail_cleanup_v2.sql', 'utf8'),
     readFileSync('migrations/attendance/0034_drop_device_last_lease_v2.sql', 'utf8'),
     readFileSync('migrations/attendance/0040_collection_request_v2.sql', 'utf8'),
+    readFileSync('migrations/attendance/0041_schedule_teachers_v2.sql', 'utf8'),
     `${validity} REVOKE ALL ON FUNCTION gradebook.reconciliation_evidence_valid_v2(smallint,uuid,integer,jsonb,jsonb) FROM PUBLIC; GRANT EXECUTE ON FUNCTION gradebook.reconciliation_evidence_valid_v2(smallint,uuid,integer,jsonb,jsonb) TO gradebook_app;`,
     `CREATE FUNCTION attendance.record_reset_write_v2(smallint) RETURNS text LANGUAGE sql AS $$ UPDATE student_portal.frequency_test_coordination SET counter=counter+1 WHERE year=$1 RETURNING 'frequency:'||counter::text $$;
    REVOKE ALL ON FUNCTION attendance.record_reset_write_v2(smallint) FROM PUBLIC;

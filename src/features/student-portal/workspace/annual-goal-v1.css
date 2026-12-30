@@ -130,7 +130,6 @@
   position: absolute;
   top: -0.25rem;
   bottom: -0.25rem;
-  left: 60%;
   width: 1.5px;
   background: #0f2747;
   transform: translateX(-50%);
@@ -194,9 +193,6 @@
   width: 1px;
   height: 0.3rem;
   background: #f59e0b;
-}
-.pa-annual-goal-scale-goal {
-  left: 60%;
 }
 /* The year's total, at the end of the track. */
 .pa-annual-goal-scale-end {

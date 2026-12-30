@@ -1,0 +1,869 @@
+// @vitest-environment node
+import { readFileSync } from 'node:fs';
+import { PGlite } from '@electric-sql/pglite';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+
+vi.mock('../server/auth/oidc', async (original) => ({
+  ...(await original<typeof import('../server/auth/oidc')>()),
+  exchangeCode: vi.fn(),
+  verifyIdToken: vi.fn(),
+}));
+
+import { onRequest } from '../functions/[[path]]';
+import { ACCOUNTS_PATH_V1 } from '../shared/platform-accounts-v1';
+import { ACCESS_AREA_IDS } from '../shared/platform-contract';
+import { setAccessGrantsPortForTestsV1 } from '../server/auth/access-grants-v1';
+import { exchangeCode, verifyIdToken } from '../server/auth/oidc';
+import { seal } from '../server/auth/sealed';
+import { createApplicationSession, SESSION_COOKIE, type Session } from '../server/auth/session';
+import { setSessionRevocationPortForTestsV1 } from '../server/auth/session-revocation-v1';
+import { validateEnv, type RuntimeEnv } from '../server/env';
+import { classifyAdminOperationV1 } from '../server/http/admin-rate-limit-v1';
+import { ACCOUNTS_SIGNED_IN_COOKIE_V1 } from '../server/platform/accounts/accounts-sign-in-v1';
+import {
+  postgresAccountsStoreV1,
+  setAccountsStoreForTestsV1,
+  type AccountChangeRecordV1,
+} from '../server/platform/accounts/accounts-store-v1';
+import { provisionalPasswordV1 } from '../server/platform/accounts/provisional-password-v1';
+import type { GroupRulesPortV1 } from '../server/platform/groups/group-rules-graph-v1';
+import { setGroupRulesForTestsV1 } from '../server/platform/groups/group-rules-v1';
+import { setGroupsStoreForTestsV1 } from '../server/platform/groups/groups-store-v1';
+import { testEnv } from './fixtures';
+import { syntheticGraphEnvV1 } from './gradebook/onedrive-sync/graph-env-fixture-v1';
+import { gradebookDatabaseV1 } from './support/school-database-v1';
+
+/** #1744: the ten guards of the accounts module, over a Graph that answers in memory. */
+const CONTAS_CLIENT = 'c0c0c0c0-0000-4000-8000-000000000001';
+const id = (last: number) => `50000000-0000-4000-8000-${String(last).padStart(12, '0')}`;
+const [ACTOR, OTHER, TEACHER, ADMIN, NEW] = [id(1), id(2), id(3), id(4), id(9)];
+const SECRETARIA = testEnv.GROUP_ADMIN_ID;
+const TEACHERS = testEnv.GROUP_PROFESSOR_ID;
+const now = () => Math.floor(Date.now() / 1000);
+
+type UserV1 = {
+  id: string;
+  displayName: string;
+  userPrincipalName: string;
+  jobTitle: string | null;
+  department: string | null;
+  accountEnabled: boolean;
+  assignedLicenses: unknown[];
+  signInSessionsValidFromDateTime: string;
+  [field: string]: unknown;
+};
+const user = (userId: string, displayName: string, jobTitle: string | null): UserV1 => ({
+  id: userId,
+  displayName,
+  userPrincipalName: `${displayName.toLowerCase().replaceAll(' ', '.')}@escola.example`,
+  jobTitle,
+  department: null,
+  accountEnabled: true,
+  assignedLicenses: [{ skuId: 'x' }],
+  signInSessionsValidFromDateTime: '2026-01-01T00:00:00Z',
+});
+
+/** Entra as Graph answers it. `calls` keeps which app asked for what; `fails` makes one path fail. */
+function fakeGraph() {
+  const users = new Map<string, UserV1>(
+    [
+      user(ACTOR, 'Ana Secretaria', 'secretaria'),
+      user(OTHER, 'Olga Secretaria', 'secretaria'),
+      user(TEACHER, 'Bruno Professor', 'professor'),
+      user(ADMIN, 'Conta Administradora', 'administrador global'),
+    ].map((item) => [item.id, item]),
+  );
+  const deleted = new Map<string, UserV1 & { deletedDateTime: string }>();
+  const members = new Map<string, Set<string>>([
+    [SECRETARIA, new Set([ACTOR, OTHER])],
+    [TEACHERS, new Set([TEACHER])],
+  ]);
+  const roles = new Map([[ADMIN, ['role-1']]]);
+  const methods = new Map([
+    [
+      TEACHER,
+      [
+        { '@odata.type': '#microsoft.graph.passwordAuthenticationMethod', id: 'p' },
+        {
+          '@odata.type': '#microsoft.graph.phoneAuthenticationMethod',
+          id: 'phone',
+          phoneNumber: '+55 73999991234',
+        },
+        { '@odata.type': '#microsoft.graph.microsoftAuthenticatorAuthenticationMethod', id: 'app' },
+        { '@odata.type': '#microsoft.graph.fido2AuthenticationMethod', id: 'key' },
+      ],
+    ],
+  ]);
+  const calls: { app: 'graph' | 'contas'; method: string; path: string; body: unknown }[] = [];
+  const fails = new Map<string, number>();
+  const hooks = { membersRead: () => undefined as void };
+  const json = (value: unknown, status = 200) => Response.json(value, { status });
+  const places = (userId: string) => ({
+    value: [
+      ...[...members]
+        .filter(([, people]) => people.has(userId))
+        .map(([group]) => ({ '@odata.type': '#microsoft.graph.group', id: group })),
+      ...(roles.get(userId) ?? []).map((role) => ({
+        '@odata.type': '#microsoft.graph.directoryRole',
+        id: role,
+      })),
+    ],
+  });
+  const find = (key: string) =>
+    users.get(key) ?? [...users.values()].find((item) => item.userPrincipalName === key);
+
+  function answer(method: string, path: string, body: Record<string, unknown>): Response {
+    const [, collection, key = '', ...rest] = path
+      .split('?')[0]!
+      .split('/')
+      .map(decodeURIComponent);
+    const action = rest.join('/');
+    if (path === '/$batch')
+      return json({
+        responses: (body.requests as { id: string }[]).map((request) =>
+          users.has(request.id)
+            ? { id: request.id, status: 200, body: places(request.id) }
+            : { id: request.id, status: 404 },
+        ),
+      });
+    if (collection === 'groups') {
+      const people = members.get(key)!;
+      if (method === 'DELETE') return people.delete(rest[1]!) ? json(null) : json({}, 404);
+      if (action !== 'members') return json({ id: key, displayName: 'Grupo' });
+      hooks.membersRead();
+      return json({ value: [...people].map((person) => users.get(person)) });
+    }
+    if (collection === 'directory') {
+      if (method === 'GET') return json({ value: [...deleted.values()] });
+      const back = deleted.get(rest[0]!)!;
+      deleted.delete(back.id);
+      users.set(back.id, { ...back, userPrincipalName: back.userPrincipalName.slice(32) });
+      return json({ id: back.id });
+    }
+    if (method === 'POST' && !key) {
+      users.set(NEW, { ...user(NEW, '', null), ...body, assignedLicenses: [] } as UserV1);
+      return json({ id: NEW }, 201);
+    }
+    if (!key) return json({ value: path.includes('filter=mail') ? [] : [...users.values()] });
+    const person = find(key);
+    if (!person) return json({ error: { code: 'Request_ResourceNotFound' } }, 404);
+    if (action === 'checkMemberGroups')
+      return json({
+        value: (body.groupIds as string[]).filter((group) => members.get(group)?.has(person.id)),
+      });
+    if (action === 'assignLicense') person.assignedLicenses = body.addLicenses as unknown[];
+    if (action === 'authentication/methods') return json({ value: methods.get(person.id) ?? [] });
+    if (action.startsWith('authentication/')) {
+      const kept = methods.get(person.id)!;
+      // Microsoft keeps the default method (the phone) while there is another one of the MFA.
+      if (rest[2] === 'phone' && kept.some((item) => item.id === 'app')) return json({}, 400);
+      methods.set(
+        person.id,
+        kept.filter((item) => item.id !== rest[2]),
+      );
+    }
+    if (method === 'PATCH') Object.assign(person, body);
+    if (method === 'DELETE' && !action) {
+      users.delete(person.id);
+      deleted.set(person.id, {
+        ...person,
+        userPrincipalName: person.id.replaceAll('-', '') + person.userPrincipalName,
+        deletedDateTime: '2026-12-20T12:00:00Z',
+      });
+    }
+    return method === 'GET' ? json(person) : json({});
+  }
+
+  const fetcher = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = new URL(String(input));
+    if (url.host === 'login.microsoftonline.com') {
+      const client = (init!.body as URLSearchParams).get('client_id');
+      return json({ access_token: `token-${client}`, expires_in: 3600 });
+    }
+    const app =
+      new Headers(init?.headers).get('Authorization') === `Bearer token-${CONTAS_CLIENT}`
+        ? ('contas' as const)
+        : ('graph' as const);
+    const path = url.pathname.slice('/v1.0'.length) + url.search;
+    const method = init?.method ?? 'GET';
+    const body = init?.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : {};
+    calls.push({ app, method, path, body });
+    const failing = [...fails].find(([prefix]) => `${method} ${path}`.startsWith(prefix));
+    return failing ? json({ error: {} }, failing[1]) : answer(method, path, body);
+  });
+  /** What changed something in Entra. */
+  const changes = () =>
+    calls.filter(
+      ({ method, path }) => method !== 'GET' && !/checkMemberGroups|\$batch/u.test(path),
+    );
+  return { users, deleted, members, roles, methods, calls, fails, hooks, fetcher, changes };
+}
+
+let env: RuntimeEnv;
+let graph: ReturnType<typeof fakeGraph>;
+let history: AccountChangeRecordV1[];
+let logs: string[];
+let session: Session;
+
+beforeAll(async () => {
+  const { GRAPH_CREDENTIAL_A: credential } = await syntheticGraphEnvV1();
+  env = {
+    ...testEnv,
+    GRAPH_CREDENTIAL_A: credential,
+    GRAPH_CREDENTIAL_B: undefined,
+    CONTAS_CLIENT_ID: CONTAS_CLIENT,
+    CONTAS_CREDENTIAL_A: credential,
+  };
+});
+beforeEach(() => {
+  graph = fakeGraph();
+  history = [];
+  logs = [];
+  vi.stubGlobal('fetch', graph.fetcher);
+  for (const level of ['log', 'error', 'warn'] as const)
+    vi.spyOn(console, level).mockImplementation((line) => void logs.push(String(line)));
+  const rule = (cargo: string, groupId: string, groupName: string) => ({
+    cargo,
+    cargoKey: cargo,
+    groupId: groupId.toUpperCase(),
+    groupName,
+    action: 'ADICIONAR',
+    active: true,
+  });
+  setGroupRulesForTestsV1({
+    rules: async () => [
+      rule('secretaria', SECRETARIA, 'GRUPO DA SECRETARIA'),
+      rule('diretor', SECRETARIA, 'GRUPO DA SECRETARIA'),
+      rule('professor', TEACHERS, 'PROFESSORES'),
+    ],
+  } as unknown as GroupRulesPortV1);
+  setAccountsStoreForTestsV1({
+    record: async (change) => void history.push(change),
+    history: async () => [],
+  });
+  setGroupsStoreForTestsV1(null);
+  setSessionRevocationPortForTestsV1(null);
+  session = createApplicationSession({
+    oid: ACTOR,
+    name: 'Ana Secretaria',
+    username: 'ana@escola.example',
+    roles: ['ADMINISTRADOR'],
+  });
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+  setGroupRulesForTestsV1(undefined);
+  setAccountsStoreForTestsV1(undefined);
+  setGroupsStoreForTestsV1(undefined);
+  setSessionRevocationPortForTestsV1(undefined);
+  setAccessGrantsPortForTestsV1(undefined);
+});
+
+const proof = (data: object = {}) =>
+  seal(
+    { oid: ACTOR, sid: session.sid, exp: now() + 600, ...data },
+    testEnv.SESSION_SECRET,
+    'accounts-signed-in',
+  );
+async function serve(path: string, init: RequestInit, cookies: string[], environment = env) {
+  const sealed = await seal(session, testEnv.SESSION_SECRET, 'admin-session');
+  return onRequest({
+    request: new Request(`${testEnv.OFFICIAL_ORIGIN}${path}`, {
+      ...init,
+      headers: {
+        Cookie: [`${SESSION_COOKIE}=${sealed}`, ...cookies].join('; '),
+        Origin: testEnv.OFFICIAL_ORIGIN,
+        'Content-Type': 'application/json',
+      },
+    }),
+    env: environment,
+    waitUntil: () => undefined,
+  } as unknown as Parameters<typeof onRequest>[0]);
+}
+/** One call to the module; with `signedIn`, right after the person confirmed their password. */
+async function accounts(body: object, { signedIn = true, environment = env } = {}) {
+  const response = await serve(
+    ACCOUNTS_PATH_V1,
+    { method: 'POST', body: JSON.stringify({ contractVersion: 1, ...body }) },
+    signedIn ? [`${ACCOUNTS_SIGNED_IN_COOKIE_V1}=${await proof()}`] : [],
+    environment,
+  );
+  return {
+    status: response.status,
+    body: (await response.json()) as Record<string, unknown>,
+    cookie: response.headers.get('Set-Cookie'),
+  };
+}
+const NEW_ACCOUNT = {
+  operation: 'create',
+  name: 'Carla Nova',
+  email: 'carla.nova@escola.example',
+  jobTitle: 'professor',
+  department: '',
+  licence: 'faculty',
+};
+const edit = (more: object = {}) => ({
+  operation: 'edit',
+  accountId: TEACHER,
+  name: 'Bruno Professor',
+  jobTitle: 'professor',
+  department: '',
+  licence: null,
+  leaveGroups: [],
+  ...more,
+});
+/** Every change that can be asked for one account. */
+const changesOf = (accountId: string) => [
+  edit({ accountId }),
+  { operation: 'set-enabled', accountId, enabled: false },
+  { operation: 'reset-password', accountId },
+  { operation: 'end-sessions', accountId },
+  { operation: 'reset-mfa', accountId },
+  { operation: 'delete', accountId, confirmName: graph.users.get(accountId)!.displayName },
+];
+
+describe('#1744 Contas: who may change an account', () => {
+  it('refuses whoever is not of the Secretaria, even with every area, before Entra is asked', async () => {
+    setAccessGrantsPortForTestsV1({
+      areasFor: async () => [...ACCESS_AREA_IDS],
+      list: async () => [],
+      change: async () => 'saved' as const,
+      history: async () => [],
+    });
+    session = createApplicationSession({ oid: TEACHER, name: 'Bruno', roles: ['APOIO'] });
+    for (const body of [{ operation: 'list' }, NEW_ACCOUNT, ...changesOf(OTHER)])
+      expect(await accounts(body)).toMatchObject({
+        status: 403,
+        body: { state: 'not-authorized' },
+      });
+    expect(graph.calls).toEqual([]);
+  });
+
+  it('asks Entra now: a session of the Secretaria is not enough for who left it, was disabled or had the sessions ended', async () => {
+    const [actor, group] = [graph.users.get(ACTOR)!, graph.members.get(SECRETARIA)!];
+    const disable = { operation: 'set-enabled', accountId: TEACHER, enabled: false };
+    group.delete(ACTOR);
+    expect((await accounts(disable)).status).toBe(401);
+    group.add(ACTOR);
+    actor.accountEnabled = false;
+    expect((await accounts(disable)).status).toBe(401);
+    actor.accountEnabled = true;
+    actor.signInSessionsValidFromDateTime = new Date(Date.now() + 5000).toISOString();
+    expect((await accounts(disable)).status).toBe(401);
+    // Entra away: nobody passes.
+    graph.fails.set(`POST /users/${ACTOR}/checkMemberGroups`, 500);
+    expect((await accounts(disable)).status).toBe(503);
+    expect(graph.changes()).toEqual([]);
+    expect(history).toEqual([]);
+  });
+
+  it('an account with any directory role, and the own account, are only read', async () => {
+    for (const body of changesOf(ADMIN))
+      expect(await accounts(body)).toMatchObject({ status: 403, body: { state: 'admin-account' } });
+    // The ways the administrator proves who they are stay out of the screen too.
+    expect((await accounts({ operation: 'methods', accountId: ADMIN })).status).toBe(403);
+    for (const body of changesOf(ACTOR))
+      expect(await accounts({ ...body, accountId: ACTOR.toUpperCase() })).toMatchObject({
+        status: 409,
+        body: { state: 'own-account' },
+      });
+    expect(graph.changes()).toEqual([]);
+  });
+
+  it('never leaves the Secretaria without an active member', async () => {
+    // Between the check of who asks and this one, the asker was disabled by somebody else.
+    graph.hooks.membersRead = () => {
+      graph.users.get(ACTOR)!.accountEnabled = false;
+    };
+    const refused = { status: 409, body: { state: 'last-admin' } };
+    for (const body of [
+      { operation: 'set-enabled', accountId: OTHER, enabled: false },
+      { operation: 'delete', accountId: OTHER, confirmName: 'Olga Secretaria' },
+      edit({ accountId: OTHER, name: 'Olga Secretaria', leaveGroups: [SECRETARIA] }),
+    ]) {
+      graph.users.get(ACTOR)!.accountEnabled = true;
+      expect(await accounts(body)).toMatchObject(refused);
+    }
+    expect(graph.changes()).toEqual([]);
+    graph.hooks.membersRead = () => undefined;
+    graph.users.get(ACTOR)!.accountEnabled = true;
+    expect(
+      (await accounts({ operation: 'set-enabled', accountId: OTHER, enabled: false })).status,
+    ).toBe(200);
+  });
+
+  it('counts reads apart from changes in the request limiter', () => {
+    const kind = (operation: string) =>
+      classifyAdminOperationV1(ACCOUNTS_PATH_V1, 'POST', { operation });
+    expect(['list', 'deleted', 'history', 'methods', 'sign-in'].map(kind)).toEqual(
+      Array(5).fill('read'),
+    );
+    expect(['create', 'edit', 'delete', 'restore', 'reset-password'].map(kind)).toEqual(
+      Array(5).fill('write'),
+    );
+  });
+});
+
+describe('#1744 Contas: the key of its own', () => {
+  it('without the Contas app the list is shown, nothing changes, and the Centro stays up', async () => {
+    const off = { ...env, CONTAS_CLIENT_ID: undefined, CONTAS_CREDENTIAL_A: undefined };
+    expect(await accounts({ operation: 'list' }, { environment: off })).toMatchObject({
+      status: 200,
+      body: { connected: false },
+    });
+    expect(await accounts(NEW_ACCOUNT, { environment: off })).toMatchObject({
+      status: 503,
+      body: { state: 'not-connected' },
+    });
+    // Pasted wrong: only the module is off, and the log says so without the value.
+    const wrong = { ...env, CONTAS_CLIENT_ID: 'x', CONTAS_CREDENTIAL_A: '{"private' };
+    expect(() => validateEnv(wrong)).not.toThrow();
+    expect((await accounts({ operation: 'list' }, { environment: wrong })).body.connected).toBe(
+      false,
+    );
+    expect(logs.join()).toContain('accounts_identity_invalid');
+    expect(logs.join()).not.toContain('{"private');
+    expect(graph.changes()).toEqual([]);
+  });
+
+  it('reads with the Graph Backend and changes only with Contas', async () => {
+    await accounts({ operation: 'list' });
+    await accounts(NEW_ACCOUNT);
+    for (const body of changesOf(TEACHER)) await accounts(body);
+    await accounts({ operation: 'deleted' });
+    await accounts({ operation: 'restore', accountId: TEACHER });
+    const of = (app: string) => graph.calls.filter((call) => call.app === app);
+    expect(of('graph').filter((call) => graph.changes().includes(call))).toEqual([]);
+    expect(new Set(of('contas').map((call) => call.method))).toEqual(
+      new Set(['GET', 'POST', 'PATCH', 'DELETE']),
+    );
+    // The only thing Contas reads is the MFA.
+    expect(
+      of('contas')
+        .filter(({ method }) => method === 'GET')
+        .map(({ path }) => path),
+    ).toEqual([`/users/${TEACHER}/authentication/methods`]);
+  });
+
+  it('says it is Microsoft that refuses, so a missing permission is not taken for a failure', async () => {
+    graph.fails.set(`PATCH /users/${TEACHER}`, 403);
+    expect(await accounts({ operation: 'reset-password', accountId: TEACHER })).toMatchObject({
+      status: 503,
+      body: { state: 'microsoft-refused' },
+    });
+    expect(history).toMatchObject([{ action: 'reset-password', outcome: 'failed' }]);
+  });
+
+  it('an app turned off in Entra is told as such, not as an e-mail or a method refused', async () => {
+    // Its token is refused with the same 400 that a bad e-mail gets.
+    const off = { ...env, CONTAS_CLIENT_ID: CONTAS_CLIENT.replace(/1$/u, '2') };
+    const { fetcher } = graph;
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) =>
+      init?.body instanceof URLSearchParams && init.body.get('client_id') === off.CONTAS_CLIENT_ID
+        ? Response.json({ error: 'unauthorized_client' }, { status: 400 })
+        : fetcher(input, init),
+    );
+    for (const body of [NEW_ACCOUNT, { operation: 'reset-mfa', accountId: TEACHER }])
+      expect(await accounts(body, { environment: off })).toMatchObject({
+        status: 503,
+        body: { state: 'microsoft-refused' },
+      });
+    expect(graph.changes()).toEqual([]);
+  });
+});
+
+describe('#1744 Contas: the password is asked again before a sensitive change', () => {
+  const callback = async (query: string, cookie: string, claims: object = { oid: ACTOR }) => {
+    vi.mocked(exchangeCode).mockResolvedValue({
+      access_token: 'unused',
+      id_token: 'id-token',
+      expires_in: 3600,
+    });
+    vi.mocked(verifyIdToken).mockResolvedValue(claims as Awaited<ReturnType<typeof verifyIdToken>>);
+    const response = await serve(`/auth/callback?${query}`, { method: 'GET' }, [cookie]);
+    return {
+      result: /contas=([a-z]+)/u.exec(response.headers.get('Location') ?? '')?.[1],
+      cookies: response.headers.getSetCookie(),
+    };
+  };
+  const start = async () => {
+    const { body, cookie } = await accounts({ operation: 'sign-in' }, { signedIn: false });
+    const url = new URL(String(body.authorizeUrl));
+    return { url, state: url.searchParams.get('state')!, cookie: cookie!.split(';')[0]! };
+  };
+
+  it('refuses each one without it, also with the proof of another session or of eleven minutes ago', async () => {
+    for (const body of [NEW_ACCOUNT, ...changesOf(TEACHER).slice(2)])
+      expect(await accounts(body, { signedIn: false })).toMatchObject({
+        status: 403,
+        body: { state: 'sign-in-required' },
+      });
+    for (const old of [{ sid: 'x'.repeat(22) }, { oid: OTHER }, { exp: now() - 1 }]) {
+      const cookie = `${ACCOUNTS_SIGNED_IN_COOKIE_V1}=${await proof(old)}`;
+      const body = { contractVersion: 1, operation: 'end-sessions', accountId: TEACHER };
+      const answer = await serve(ACCOUNTS_PATH_V1, { method: 'POST', body: JSON.stringify(body) }, [
+        cookie,
+      ]);
+      expect(answer.status).toBe(403);
+    }
+    expect(graph.changes()).toEqual([]);
+    // Editing and disabling can be undone on the spot: they do not ask.
+    expect((await accounts(edit({ department: 'Artes' }), { signedIn: false })).status).toBe(200);
+  });
+
+  it('goes to Microsoft asking for the password and no permission, and the proof opens the change', async () => {
+    const { url, state, cookie } = await start();
+    expect(url.searchParams.get('prompt')).toBe('login');
+    expect(url.searchParams.get('scope')).toBe('openid profile');
+    expect(url.searchParams.get('login_hint')).toBe('ana@escola.example');
+    const back = await callback(`code=abc&state=${state}`, cookie, {
+      oid: ACTOR,
+      auth_time: now(),
+    });
+    expect(back.result).toBe('confirmado');
+    const signedIn = back.cookies.find((line) => line.startsWith(ACCOUNTS_SIGNED_IN_COOKIE_V1))!;
+    expect(signedIn).toMatch(/HttpOnly; Secure; SameSite=Lax; Max-Age=600$/u);
+    const answer = await serve(
+      ACCOUNTS_PATH_V1,
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          contractVersion: 1,
+          operation: 'end-sessions',
+          accountId: TEACHER,
+        }),
+      },
+      [signedIn.split(';')[0]!],
+    );
+    expect(answer.status).toBe(200);
+    // While it lasts, nobody is sent to Microsoft again.
+    expect((await accounts({ operation: 'sign-in' })).body.authorizeUrl).toBeNull();
+  });
+
+  it('proves nothing with another account, a sign-in of before, a cancel or another state', async () => {
+    const { state, cookie } = await start();
+    const code = `code=abc&state=${state}`;
+    expect((await callback(code, cookie, { oid: OTHER })).result).toBe('recusado');
+    expect((await callback(code, cookie, { oid: ACTOR, auth_time: now() - 3600 })).result).toBe(
+      'recusado',
+    );
+    const cancelled = await callback(`error=access_denied&state=${state}`, cookie);
+    expect(cancelled.result).toBe('cancelado');
+    expect(cancelled.cookies.join()).not.toContain(ACCOUNTS_SIGNED_IN_COOKIE_V1);
+    // An ordinary sign-in is not taken for this one.
+    expect((await callback('code=abc&state=other', cookie)).result).toBeUndefined();
+  });
+});
+
+describe('#1744 Contas: a new account and its password', () => {
+  it('creates with a provisional password that is shown once and kept nowhere', async () => {
+    const answer = await accounts(NEW_ACCOUNT);
+    expect(answer).toMatchObject({
+      status: 200,
+      body: { account: { id: NEW, email: NEW_ACCOUNT.email, licensed: true, locked: null } },
+    });
+    const password = String(answer.body.password);
+    expect(password).toMatch(/^[\w]{4}-[\w]{4}-[\w]{4}$/u);
+    const created = graph.changes()[0]!;
+    expect(created).toMatchObject({
+      path: '/users',
+      body: {
+        displayName: 'Carla Nova',
+        givenName: 'Carla',
+        surname: 'Nova',
+        mailNickname: 'carla.nova',
+        usageLocation: 'BR',
+        jobTitle: 'professor',
+        passwordProfile: { password, forceChangePasswordNextSignIn: true },
+      },
+    });
+    expect(graph.changes()[1]).toMatchObject({ path: `/users/${NEW}/assignLicense` });
+    expect(history).toEqual([
+      {
+        action: 'create',
+        actorOid: ACTOR,
+        actorName: 'Ana Secretaria',
+        accountId: NEW,
+        account: NEW_ACCOUNT.email,
+        detail: 'professor',
+        outcome: 'done',
+        correlationId: expect.any(String) as string,
+      },
+    ]);
+    const reset = await accounts({ operation: 'reset-password', accountId: TEACHER });
+    const second = String(reset.body.password);
+    expect(second).not.toBe(password);
+    // The same request again: the account exists, and no password comes back.
+    const repeated = await accounts(NEW_ACCOUNT);
+    expect(repeated).toMatchObject({ status: 409, body: { state: 'email-taken' } });
+    for (const kept of [logs.join('\n'), JSON.stringify(history), JSON.stringify(repeated)])
+      for (const secret of [password, second]) expect(kept).not.toContain(secret);
+  });
+
+  it('keeps the account when Microsoft gives no licence, and finds the one of a lost answer', async () => {
+    graph.fails.set(`POST /users/${NEW}/assignLicense`, 400);
+    expect(await accounts(NEW_ACCOUNT)).toMatchObject({
+      status: 200,
+      body: { account: { licensed: false }, password: expect.any(String) as string },
+    });
+    expect(history.at(-1)).toMatchObject({ action: 'create', outcome: 'partial' });
+
+    graph.users.delete(NEW);
+    const { fetcher } = graph;
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+      const answer = await fetcher(input, init);
+      const lost = init?.method === 'POST' && String(input).endsWith('/users');
+      return lost ? new Response(null, { status: 504 }) : answer;
+    });
+    const found = await accounts(NEW_ACCOUNT);
+    expect(found).toMatchObject({ status: 200, body: { account: { id: NEW } } });
+    expect(graph.users.get(NEW)!.passwordProfile).toMatchObject({ password: found.body.password });
+  });
+
+  it('makes passwords Entra takes, with no letter that is read two ways', () => {
+    const passwords = Array.from({ length: 300 }, provisionalPasswordV1);
+    expect(new Set(passwords).size).toBe(300);
+    for (const password of passwords) {
+      for (const kind of [/[a-z]/u, /[A-Z]/u, /\d/u]) expect(password).toMatch(kind);
+      expect(password).not.toMatch(/[0O1lI]/u);
+    }
+  });
+});
+
+describe('#1744 Contas: the job title gives and takes access', () => {
+  it('asks to confirm the title that makes an administrator, on a new account and on an edit', async () => {
+    const refused = { status: 409, body: { state: 'admin-confirmation' } };
+    const director = { jobTitle: ' Diretor ' };
+    expect(await accounts({ ...NEW_ACCOUNT, ...director })).toMatchObject(refused);
+    expect(await accounts(edit(director))).toMatchObject(refused);
+    expect(graph.changes()).toEqual([]);
+    expect((await accounts(edit({ ...director, confirmAdmin: true }))).status).toBe(200);
+    expect(graph.users.get(TEACHER)!.jobTitle).toBe('Diretor');
+    expect(history.at(-1)).toMatchObject({ action: 'edit', detail: 'professor → Diretor' });
+    // The same title again is no news.
+    expect((await accounts(edit({ jobTitle: 'diretor' }))).status).toBe(200);
+  });
+
+  it('changes only what was changed in the form: the title somebody else gave meanwhile stays', async () => {
+    graph.users.get(TEACHER)!.jobTitle = 'coordenador';
+    const { name: _name, jobTitle: _title, ...form } = edit({ department: 'Anexo' });
+    expect((await accounts(form)).body.account).toMatchObject({
+      name: 'Bruno Professor',
+      jobTitle: 'coordenador',
+      department: 'Anexo',
+    });
+    expect(graph.changes().map(({ body }) => body)).toEqual([{ department: 'Anexo' }]);
+  });
+
+  it('takes the person out of what the old title gave, after the new title is there', async () => {
+    const list = await accounts({ operation: 'list' });
+    const other = (list.body.accounts as { id: string }[]).find((item) => item.id === OTHER);
+    expect(other).toMatchObject({
+      locked: null,
+      titleGroups: [{ id: SECRETARIA, name: 'GRUPO DA SECRETARIA' }],
+    });
+    const answer = await accounts(
+      edit({
+        accountId: OTHER,
+        name: 'Olga Secretaria',
+        jobTitle: 'professor',
+        leaveGroups: [SECRETARIA],
+      }),
+    );
+    expect(answer).toMatchObject({
+      status: 200,
+      body: { notLeft: [], account: { titleGroups: [] } },
+    });
+    expect(graph.changes().map(({ method, path }) => `${method} ${path}`)).toEqual([
+      `PATCH /users/${OTHER}`,
+      `DELETE /groups/${SECRETARIA}/members/${OTHER}/$ref`,
+    ]);
+    // Only what the old title gave and the new one does not: nothing else is reachable from here.
+    for (const body of [
+      edit({ jobTitle: 'zelador', leaveGroups: [SECRETARIA] }),
+      edit({ leaveGroups: [TEACHERS] }),
+      edit({ accountId: OTHER, name: 'Olga', jobTitle: 'professor', leaveGroups: [TEACHERS] }),
+    ])
+      expect((await accounts(body)).status).toBe(400);
+    expect(graph.members.get(TEACHERS)!.has(TEACHER)).toBe(true);
+  });
+
+  it('the list marks who is only read, and an account deleted a moment ago does not break it', async () => {
+    const { fetcher } = graph;
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+      const answer = await fetcher(input, init);
+      if (String(input).includes('/users?$select')) graph.users.delete(TEACHER);
+      return answer;
+    });
+    const { body } = await accounts({ operation: 'list' });
+    expect(
+      (body.accounts as { name: string; locked: string | null }[]).map(({ name, locked }) => [
+        name,
+        locked,
+      ]),
+    ).toEqual([
+      ['Ana Secretaria', 'self'],
+      ['Conta Administradora', 'admin'],
+      ['Olga Secretaria', null],
+    ]);
+  });
+});
+
+describe('#1744 Contas: the MFA, deleting and restoring', () => {
+  it('shows the end of the phone only, and redoes the MFA with the default method last', async () => {
+    const read = await accounts({ operation: 'methods', accountId: TEACHER });
+    expect(read.body.methods).toEqual([
+      { kind: 'phone', ending: '34' },
+      { kind: 'authenticator', ending: null },
+      { kind: 'passkey', ending: null },
+    ]);
+    expect(JSON.stringify(read)).not.toContain('99999');
+    expect(await accounts({ operation: 'reset-mfa', accountId: TEACHER })).toMatchObject({
+      status: 200,
+      body: { remaining: [] },
+    });
+    expect(graph.methods.get(TEACHER)!.map((item) => item.id)).toEqual(['p', 'key']);
+    expect(history.at(-1)).toMatchObject({ action: 'reset-mfa', outcome: 'done' });
+  });
+
+  it('tells what Microsoft did not let go', async () => {
+    graph.fails.set(`DELETE /users/${TEACHER}/authentication/phoneMethods/`, 400);
+    expect(await accounts({ operation: 'reset-mfa', accountId: TEACHER })).toMatchObject({
+      status: 200,
+      body: { remaining: [{ kind: 'phone', ending: '34' }] },
+    });
+    expect(history.at(-1)).toMatchObject({ action: 'reset-mfa', outcome: 'partial' });
+  });
+
+  it('tells what stayed when Microsoft fails halfway, and a failure only when nothing changed', async () => {
+    let asked = 0;
+    vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
+      const isPhone = init?.method === 'DELETE' && String(input).includes('/phoneMethods/');
+      asked += Number(isPhone);
+      // The phone waits for the app to go; asked again, it fails.
+      return isPhone && asked === 2
+        ? new Response(null, { status: 403 })
+        : graph.fetcher(input, init);
+    });
+    expect(await accounts({ operation: 'reset-mfa', accountId: TEACHER })).toMatchObject({
+      status: 200,
+      body: { remaining: [{ kind: 'phone', ending: '34' }] },
+    });
+    expect(history.at(-1)).toMatchObject({ action: 'reset-mfa', outcome: 'partial' });
+    graph.fails.set(`DELETE /users/${TEACHER}/authentication/phoneMethods/`, 403);
+    expect((await accounts({ operation: 'reset-mfa', accountId: TEACHER })).status).toBe(503);
+    expect(history.at(-1)).toMatchObject({ action: 'reset-mfa', outcome: 'failed' });
+  });
+
+  it('takes an account as deleted, or restored, when only the answer was lost', async () => {
+    const lost = async (method: string, path: string, body: object) => {
+      vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
+        const answer = await graph.fetcher(input, init);
+        return init?.method === method && String(input).endsWith(path)
+          ? new Response(null, { status: 504 })
+          : answer;
+      });
+      return (await accounts(body)).status;
+    };
+    const remove = { operation: 'delete', accountId: TEACHER, confirmName: 'Bruno Professor' };
+    expect(await lost('DELETE', `/users/${TEACHER}`, remove)).toBe(200);
+    const restore = { operation: 'restore', accountId: TEACHER };
+    expect(await lost('POST', `/${TEACHER}/restore`, restore)).toBe(200);
+    expect(history.map(({ action, outcome }) => [action, outcome])).toEqual([
+      ['delete', 'done'],
+      ['restore', 'done'],
+    ]);
+  });
+
+  it('deletes only with the name typed, shows the deleted one and brings it back', async () => {
+    const remove = { operation: 'delete', accountId: TEACHER };
+    expect(await accounts({ ...remove, confirmName: 'bruno professor' })).toMatchObject({
+      status: 400,
+      body: { state: 'name-mismatch' },
+    });
+    expect(graph.users.has(TEACHER)).toBe(true);
+    expect((await accounts({ ...remove, confirmName: ' Bruno Professor ' })).status).toBe(200);
+    expect(graph.users.has(TEACHER)).toBe(false);
+    expect((await accounts({ operation: 'deleted' })).body.accounts).toEqual([
+      {
+        id: TEACHER,
+        name: 'Bruno Professor',
+        email: 'bruno.professor@escola.example',
+        jobTitle: 'professor',
+        deletedAt: '2026-12-20T12:00:00Z',
+      },
+    ]);
+    const restore = { operation: 'restore', accountId: TEACHER };
+    graph.fails.set('POST /directory/deletedItems/', 400);
+    expect(await accounts(restore)).toMatchObject({ status: 409, body: { state: 'email-taken' } });
+    graph.fails.clear();
+    expect(await accounts(restore)).toMatchObject({
+      status: 200,
+      body: { account: { id: TEACHER, enabled: true } },
+    });
+    expect(history.map(({ action, account, outcome }) => [action, account, outcome])).toEqual([
+      ['delete', 'bruno.professor@escola.example', 'done'],
+      ['restore', 'bruno.professor@escola.example', 'failed'],
+      ['restore', 'bruno.professor@escola.example', 'done'],
+    ]);
+  });
+});
+
+describe('#1744 Contas: the history in the database', () => {
+  it('the Centro only adds and reads it, nobody else reaches it, and it lasts five months', async () => {
+    const sql = (file: string) => readFileSync(`migrations/admin-access/${file}`, 'utf8');
+    const pg = new PGlite();
+    try {
+      await pg.exec('CREATE ROLE gradebook_app; CREATE ROLE student_portal_app; CREATE ROLE anon;');
+      await pg.exec(sql('0001_area_grant_v1.sql'));
+      // Supabase's scheduler: here it only keeps what it was asked to run.
+      await pg.exec(`CREATE SCHEMA cron; CREATE TABLE cron.job(name text, schedule text, command text);
+        CREATE FUNCTION cron.schedule(text, text, text) RETURNS void LANGUAGE sql
+          AS 'INSERT INTO cron.job VALUES ($1, $2, $3)';`);
+      await pg.exec(sql('0008_account_history_v1.sql'));
+
+      const store = postgresAccountsStoreV1((work) => work(gradebookDatabaseV1(pg)));
+      const line: AccountChangeRecordV1 = {
+        actorOid: ACTOR,
+        actorName: 'Ana Secretaria',
+        action: 'edit',
+        accountId: TEACHER,
+        account: 'bruno.professor@escola.example',
+        detail: 'professor → diretor',
+        outcome: 'done',
+        correlationId: 'synthetic',
+      };
+      await store.record(line);
+      await store.record({
+        ...line,
+        action: 'create',
+        accountId: null,
+        detail: null,
+        outcome: 'failed',
+      });
+      expect(await store.history(10)).toMatchObject([
+        { action: 'create', detail: null, outcome: 'failed' },
+        { actor: 'Ana Secretaria', account: line.account, detail: line.detail, outcome: 'done' },
+      ]);
+
+      const as = (role: string, statement: string) =>
+        pg
+          .exec(`BEGIN; SET LOCAL ROLE ${role}; ${statement}; COMMIT;`)
+          .finally(() => pg.exec('ROLLBACK;'));
+      const table = 'admin_access.account_change_v1';
+      for (const statement of [`DELETE FROM ${table}`, `UPDATE ${table} SET actor_name='x'`])
+        await expect(as('gradebook_app', statement)).rejects.toThrow(/permission denied/u);
+      for (const role of ['student_portal_app', 'anon'])
+        await expect(as(role, `SELECT 1 FROM ${table}`)).rejects.toThrow(/permission denied/u);
+
+      await pg.exec(`UPDATE ${table} SET at=now()-interval '5 months 1 day' WHERE outcome='done'`);
+      const { rows } = await pg.query<{ command: string }>('SELECT command FROM cron.job');
+      expect(rows).toHaveLength(1);
+      await pg.exec(rows[0]!.command);
+      expect((await store.history(10)).map(({ outcome }) => outcome)).toEqual(['failed']);
+    } finally {
+      await pg.close();
+    }
+  });
+});

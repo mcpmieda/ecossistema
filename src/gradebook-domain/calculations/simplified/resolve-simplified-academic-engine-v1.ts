@@ -1,20 +1,32 @@
-export type SimplifiedAcademicTermV1 = 1 | 2 | 3;
+import type {
+  YearMinimumV1,
+  YearPointsV1,
+} from '../../../../shared/gradebook-contracts/settings/year-points-v1';
+import { meetsAnnualMinimumMilliV1 } from './resolve-student-mark-presentation-v1';
 
-export const SIMPLIFIED_TERM_MAXIMUM_MILLI_V1 = Object.freeze({
-  1: 30_000,
-  2: 30_000,
-  3: 40_000,
-} as const);
-export const SIMPLIFIED_ANNUAL_MAXIMUM_MILLI_V1 =
-  SIMPLIFIED_TERM_MAXIMUM_MILLI_V1[1] +
-  SIMPLIFIED_TERM_MAXIMUM_MILLI_V1[2] +
-  SIMPLIFIED_TERM_MAXIMUM_MILLI_V1[3];
+export type SimplifiedAcademicTermV1 = 1 | 2 | 3;
 
 const SIMPLIFIED_ROUNDING_LOWER_MILLI_V1 = 300 as const;
 const SIMPLIFIED_ROUNDING_UPPER_MILLI_V1 = 750 as const;
 
+/** The activities a student who changed class brings, together: not one of the class's, so in a place
+ * of their own (`withBroughtMarksV1`). */
+export const BROUGHT_ACTIVITIES_SLOT_V1 = 21;
 export const SIMPLIFIED_INSTRUMENT_SLOTS_V1 = [
-  1, 2, 3, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20,
+  1,
+  2,
+  3,
+  11,
+  12,
+  13,
+  14,
+  15,
+  16,
+  17,
+  18,
+  19,
+  20,
+  BROUGHT_ACTIVITIES_SLOT_V1,
 ] as const;
 export type SimplifiedInstrumentSlotV1 = (typeof SIMPLIFIED_INSTRUMENT_SLOTS_V1)[number];
 
@@ -22,6 +34,8 @@ export interface SimplifiedInstrumentFactV1 {
   readonly slot: SimplifiedInstrumentSlotV1;
   readonly maximumMilli: number | null;
   readonly valueMilli: number | null;
+  /** With no value: the teacher marked it as not done. */
+  readonly observed?: boolean;
 }
 
 export interface SimplifiedCoverageV1 {
@@ -35,10 +49,15 @@ export interface SimplifiedCoverageV1 {
 interface SimplifiedTermInputV1 {
   readonly term: SimplifiedAcademicTermV1;
   readonly instruments: readonly SimplifiedInstrumentFactV1[];
+  readonly points: YearPointsV1;
+  /** Its grades are still being typed, in a year graded in the teachers' portal: what it adds up to
+   * is the total so far, which no minimum judges. */
+  readonly underWay?: boolean;
 }
 
 export interface SimplifiedTermOutcomeV1 {
   readonly term: SimplifiedAcademicTermV1;
+  readonly underWay: boolean;
   readonly termMaximumMilli: number;
   readonly expectedQuantitativeMaximumMilli: number;
   readonly expectedQualitativeMaximumMilli: number;
@@ -65,7 +84,7 @@ interface SimplifiedComponentRecoveryInputV1 {
     SimplifiedTermOutcomeV1,
   ];
   readonly recovery: Readonly<Record<SimplifiedAcademicTermV1, SimplifiedRecoveryValueV1>>;
-  readonly minimumApprovalMilli: number;
+  readonly points: YearMinimumV1;
   /** What the Conselho recorded for a recovery the sheet left blank: missed (N/C). It counts only
    * where the recovery applies and is blank: a grade in the sheet always wins. */
   readonly missingRecovery?: 'NC';
@@ -77,6 +96,7 @@ interface SimplifiedComponentRecoveryInputV1 {
 }
 
 export const SIMPLIFIED_COMPONENT_CLASSIFICATIONS_V1 = [
+  'in-progress',
   'approved-direct',
   'recovery-pending',
   'approved-after-recovery',
@@ -118,18 +138,6 @@ function assertMilli(value: number, label: string, allowZero = true): void {
       `${label} must be a ${allowZero ? 'non-negative' : 'positive'} safe integer`,
     );
   }
-}
-
-function termMaximum(term: SimplifiedAcademicTermV1): number {
-  return SIMPLIFIED_TERM_MAXIMUM_MILLI_V1[term];
-}
-
-function expectedQuantitativeMaximum(term: SimplifiedAcademicTermV1): number {
-  return (termMaximum(term) * 45) / 100;
-}
-
-function expectedQualitativeMaximum(term: SimplifiedAcademicTermV1): number {
-  return (termMaximum(term) * 55) / 100;
 }
 
 export function roundSimplifiedGradeMilliV1(valueMilli: number): number {
@@ -181,9 +189,10 @@ export function simplifiedQualitativeRecordedMaximumV1(
 }
 
 export function resolveSimplifiedTermV1(input: SimplifiedTermInputV1): SimplifiedTermOutcomeV1 {
-  const maximum = termMaximum(input.term);
-  const expectedQuantitative = expectedQuantitativeMaximum(input.term);
-  const expectedQualitative = expectedQualitativeMaximum(input.term);
+  const underWay = input.underWay === true;
+  const { maximumMilli: maximum, qualitativeMilli: expectedQualitative } =
+    input.points.terms[input.term - 1]!;
+  const expectedQuantitative = maximum - expectedQualitative;
   const facts = instrumentMap(input.instruments);
   const av1 = facts.get(1);
   const av2 = facts.get(2);
@@ -202,8 +211,11 @@ export function resolveSimplifiedTermV1(input: SimplifiedTermInputV1): Simplifie
   const parallel = facts.get(3)?.valueMilli ?? null;
   // BN-DEC-035: normal eligibility is evaluated BEFORE PARA and rounding.
   // A recorded numeric PARA (including zero) is the sole exception to eligibility.
+  // While the trimester goes on, an assessment still blank is one to come, not one not done.
   const parallelEligible =
-    quantitativeOriginal * 5 < expectedQuantitative * 3 && totalBeforeParallel * 5 < maximum * 3;
+    (!underWay || [av1, av2].every((fact) => fact.valueMilli !== null || fact.observed)) &&
+    !meetsAnnualMinimumMilliV1(quantitativeOriginal, expectedQuantitative, input.points) &&
+    !meetsAnnualMinimumMilliV1(totalBeforeParallel, maximum, input.points);
   const parallelApplicable = parallelEligible || parallel !== null;
   // BN-DEC-035: considered = max(Q, P); an absent PARA does not take part.
   const quantitativeConsidered = Math.max(quantitativeOriginal, parallel ?? 0);
@@ -227,6 +239,7 @@ export function resolveSimplifiedTermV1(input: SimplifiedTermInputV1): Simplifie
 
   return {
     term: input.term,
+    underWay,
     termMaximumMilli: maximum,
     expectedQuantitativeMaximumMilli: expectedQuantitative,
     expectedQualitativeMaximumMilli: expectedQualitative,
@@ -277,9 +290,10 @@ function recoveryReplacementV1(
   return typeof source === 'number' ? source : null;
 }
 
-/** The regimento first, then direct approval, NC, a pending recovery, and the total. Every term
- * result is final as it stands (BN-DEC-042), so the year is never incomplete. */
+/** The year still under way, then the regimento, direct approval, NC, a pending recovery, and the
+ * total. Every term result no longer under way is final as it stands (BN-DEC-042). */
 function componentClassificationV1(facts: {
+  underWay: boolean;
   failsRegiment: boolean;
   recoveryRequired: boolean;
   hasNc: boolean;
@@ -287,6 +301,7 @@ function componentClassificationV1(facts: {
   postRecoveryTotal: number | null;
   minimumApprovalMilli: number;
 }): SimplifiedComponentClassificationV1 {
+  if (facts.underWay) return 'in-progress';
   if (facts.failsRegiment) return 'failed-repeat';
   if (!facts.recoveryRequired) return 'approved-direct';
   if (facts.hasNc) return 'failed-no-show';
@@ -299,10 +314,14 @@ function componentClassificationV1(facts: {
 export function resolveSimplifiedComponentRecoveryV1(
   input: SimplifiedComponentRecoveryInputV1,
 ): SimplifiedComponentRecoveryOutcomeV1 {
-  assertMilli(input.minimumApprovalMilli, 'minimumApprovalMilli', false);
+  const { minimumApprovalMilli } = input.points;
+  assertMilli(minimumApprovalMilli, 'minimumApprovalMilli', false);
   const terms = orderedTerms(input.terms);
   const originalTotal = terms[1].roundedMilli + terms[2].roundedMilli + terms[3].roundedMilli;
-  const recoveryRequired = input.special !== true && originalTotal < input.minimumApprovalMilli;
+  // Until every trimester has its result the year has none, and no recovery is known to apply.
+  const underWay = input.terms.some((term) => term.underWay);
+  const recoveryRequired =
+    !underWay && input.special !== true && originalTotal < minimumApprovalMilli;
 
   const recoveryTerms = {} as Record<SimplifiedAcademicTermV1, SimplifiedRecoveryTermOutcomeV1>;
   let failsRegiment = false;
@@ -310,7 +329,9 @@ export function resolveSimplifiedComponentRecoveryV1(
     const term = terms[termNumber];
     const recorded = input.recovery[termNumber];
     if (typeof recorded === 'number') assertMilli(recorded, `recovery[${termNumber}]`);
-    const applicable = recoveryRequired && term.roundedMilli * 5 < term.termMaximumMilli * 3;
+    const applicable =
+      recoveryRequired &&
+      !meetsAnnualMinimumMilliV1(term.roundedMilli, term.termMaximumMilli, input.points);
     // The source is what the sheet holds, "R/R" typed in it included: that is only how the
     // recovery reads, and counts as one still to come. A recovery still to come that the Conselho
     // recorded as missed is N/C, blank or "R/R" alike: the Portal, which never sees "R/R", reads it
@@ -346,12 +367,13 @@ export function resolveSimplifiedComponentRecoveryV1(
       : null;
 
   const classification = componentClassificationV1({
+    underWay,
     failsRegiment,
     recoveryRequired,
     hasNc,
     missingApplicableRecovery,
     postRecoveryTotal,
-    minimumApprovalMilli: input.minimumApprovalMilli,
+    minimumApprovalMilli,
   });
 
   return {
@@ -381,7 +403,7 @@ export const specialStudentV1 = (status: number | null): boolean => status === 1
 
 /**
  * The regimento: a student whose year leaves at least `limit` trimester recoveries (the terms
- * below 60% in the components that closed the year below the minimum) fails without taking them.
+ * below the minimum in the components that closed the year below it) fails without taking them.
  * A limit of 0 means no such rule; it counts only once the class has every component's 3º
  * trimestre (`ready`), since before that the year's totals are not closed.
  */

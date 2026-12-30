@@ -4,7 +4,7 @@ const READ_PATHS = [
   /^\/servicePrincipals$/u,
   new RegExp(`^/applications/${GUID}$`, 'iu'),
   new RegExp(
-    `^/servicePrincipals/${GUID}/(?:appRoleAssignments|ownedObjects|oauth2PermissionGrants)$`,
+    `^/servicePrincipals/${GUID}/(?:appRoleAssignments|memberOf|ownedObjects|oauth2PermissionGrants)$`,
     'iu',
   ),
   new RegExp(String.raw`^/sites/eduieda\.sharepoint\.com%2C${GUID}%2C${GUID}(?:/lists)?$`, 'iu'),
@@ -39,7 +39,7 @@ export function graphReadUrlV1(path: string): string {
 export const ENTRA_UUID_V1 =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
 
-/** The two App Registrations the maintenance and audit scripts may touch. */
+/** The App Registrations the maintenance and audit scripts may touch. */
 export const ENTRA_TARGETS_V1 = {
   web: {
     appId: '78185e20-c824-4acc-9ccd-41b9f7509a6f',
@@ -49,7 +49,22 @@ export const ENTRA_TARGETS_V1 = {
     appId: '7d565352-1f77-4a7c-a4a4-4ae1b55b5c0c',
     displayName: 'Ecossistema Escolar - Graph Backend',
   },
+  // Contas (#1744) is created by the school when it turns the module on: until its client id is
+  // written here, the app is told by its object id and its name.
+  contas: {
+    appId: null,
+    displayName: 'Ecossistema Escolar - Contas',
+  },
 } as const;
+export type EntraTargetV1 = keyof typeof ENTRA_TARGETS_V1;
+/** The application read is the one expected, as far as it is known. */
+export const isEntraTargetV1 = (
+  target: EntraTargetV1,
+  app: { appId?: string; displayName?: string },
+): boolean => {
+  const { appId, displayName } = ENTRA_TARGETS_V1[target];
+  return (appId === null || app.appId === appId) && app.displayName === displayName;
+};
 
 /** One allowlisted Graph GET; every failure is the caller's sanitized error with its stage. */
 export async function graphGetJsonV1<T>(

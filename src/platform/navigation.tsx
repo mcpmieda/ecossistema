@@ -7,11 +7,14 @@ import {
   type RefObject,
 } from 'react';
 import {
+  Bot,
   BookMarked,
   BookOpen,
+  CalendarDays,
   ChartColumn,
   Circle,
   ClipboardCheck,
+  ClipboardPen,
   CloudCog,
   Gavel,
   IdCard,
@@ -19,6 +22,7 @@ import {
   LayoutDashboard,
   type LucideIcon,
   MonitorSmartphone,
+  School,
   Settings2,
   ShieldCheck,
   SlidersHorizontal,
@@ -55,6 +59,11 @@ import {
   libraryHref,
   librarySectionFromHash,
 } from '../features/library/sections';
+import {
+  TEACHERS_SECTIONS,
+  teachersHref,
+  teachersSectionFromHash,
+} from '../features/teachers/sections';
 import { guardDraftLinkV1, SectionLinksV1 } from './section-links-v1';
 
 /*
@@ -132,6 +141,13 @@ export function serviceSectionsV2(route: PlatformRoute): ServiceSectionV2[] {
       href: libraryHref(section.id),
       icon: LIBRARY_SECTION_ICONS[section.id] ?? Circle,
     }));
+  if (route === 'professores')
+    return TEACHERS_SECTIONS.map((section) => ({
+      id: section.id,
+      label: section.label,
+      href: teachersHref(section.id),
+      icon: TEACHERS_SECTION_ICONS[section.id] ?? Circle,
+    }));
   return [];
 }
 const LIBRARY_SECTION_ICONS: Record<string, LucideIcon> = {
@@ -142,11 +158,19 @@ const LIBRARY_SECTION_ICONS: Record<string, LucideIcon> = {
   relatorios: ChartColumn,
   cadastros: Settings2,
 };
+const TEACHERS_SECTION_ICONS: Record<string, LucideIcon> = {
+  professores: Users,
+  turmas: School,
+  lancamento: ClipboardPen,
+  agenda: CalendarDays,
+  assistente: Bot,
+};
 /** The section in the address; each service falls back to its own first section. */
 export function serviceSectionFromHashV2(route: PlatformRoute, hash: string): string {
   // The platform's SharePoint Auditoria was retired: Saúde is the only section.
   if (route === 'operacao') return 'health';
   if (route === 'biblioteca') return librarySectionFromHash(hash);
+  if (route === 'professores') return teachersSectionFromHash(hash);
   if (route === 'painel-do-aluno') return portalSectionFromHash(hash);
   const requested = new URLSearchParams(hash.split('?')[1] ?? '').get('area');
   return notesSections.some((section) => section.id === requested)
@@ -157,6 +181,7 @@ export function serviceSectionFromHashV2(route: PlatformRoute, hash: string): st
 const TOP_ORDER_V2: readonly PlatformRoute[] = [
   'banco-de-notas',
   'painel-do-aluno',
+  'professores',
   'biblioteca',
   'operacao',
   'configuracoes',
@@ -333,7 +358,7 @@ export function ShellSidebarV3({
                       }}
                     >
                       <Icon className="size-4 shrink-0" aria-hidden />
-                      <span className="truncate">{module.name}</span>
+                      <span className="min-w-0 leading-tight">{module.name}</span>
                       {module.id === 'navigation.import' && pending && (
                         <span className="shell-side__count">
                           {pending}

@@ -1,0 +1,212 @@
+/* The windows of what has a grade. An activity: its name, what it is worth against what is left to give,
+ * and its days, each part of a date in a shaded box of its own. The two assessments: what each one takes
+ * of what they are worth together. */
+.ac {
+  --ink: #17193f;
+  --quiet: #5c5f7e;
+  --accent: #2d3290;
+  --accent-foreground: #fff;
+  --box: #e8ebf7;
+
+  max-width: 28.5rem;
+  color: var(--ink);
+}
+.ac output {
+  display: block;
+}
+.ac :is(.modal__header, .modal__body) :is(p, output) {
+  color: var(--quiet);
+  font-size: 13px;
+}
+.ac form {
+  display: grid;
+  padding: 2px 3px;
+  gap: 16px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.ac-worth {
+  display: grid;
+  align-items: end;
+  gap: 16px;
+  grid-template-columns: 6.5rem 1fr;
+}
+.ac-both {
+  display: grid;
+  gap: 14px 16px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.ac-both > .ac-balance {
+  grid-column: 1 / -1;
+}
+.ac-both > .ac-balance > div {
+  height: 14px;
+}
+:is(.ac-worth, .ac-both) input {
+  font-size: 20px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  text-align: center;
+}
+.ac-balance strong {
+  color: var(--accent);
+  font-size: 20px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+.ac-balance[data-over='true'] :is(strong, output) {
+  color: #c5283a;
+}
+.ac-balance > div {
+  display: flex;
+  overflow: hidden;
+  height: 9px;
+  margin: 5px 0 4px;
+  border-radius: 9px;
+  background: var(--box);
+  gap: 2px;
+}
+.ac-balance i {
+  width: var(--share);
+  background: #aab2dc;
+  transition: width 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.ac-balance i[data-this] {
+  background: var(--accent);
+}
+.ac-balance[data-over='true'] i[data-this] {
+  background: #c5283a;
+}
+.ac-balance small {
+  color: var(--quiet);
+  font-size: 11.5px;
+}
+.ac-period {
+  display: grid;
+  gap: 8px 14px;
+  grid-template-columns: 1fr 1fr;
+}
+.ac-period > output {
+  min-height: 1.4em;
+  grid-column: 1 / -1;
+}
+.ac-period > output[data-problem='true'],
+.ac-problem {
+  color: #c5283a !important;
+  font-weight: 600;
+}
+.ac-also {
+  display: grid;
+  gap: 6px;
+}
+.ac-also > p {
+  display: flex;
+  align-items: center;
+  min-height: 32px;
+  gap: 10px;
+}
+.ac-also > p > span {
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 500;
+}
+.ac-also > p > .button {
+  margin-left: auto;
+}
+.ac-also .tp-choices {
+  justify-content: flex-start;
+}
+.ac-also .toggle-button {
+  height: 38px;
+  min-width: 54px;
+  border-radius: 12px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.ac-day {
+  min-width: 0;
+}
+.ac-day > span {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 14px;
+  font-weight: 500;
+}
+.ac-day > span small {
+  margin-left: 6px;
+  color: var(--quiet);
+  font-size: 12px;
+  font-weight: 400;
+}
+.ac-day > div {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.ac-day :is(input, b) {
+  width: 44px;
+  height: 44px;
+  border: 2px solid transparent;
+  border-radius: 12px;
+  background: var(--box);
+  color: var(--ink);
+  font-size: 17px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  line-height: 40px;
+  text-align: center;
+  transition:
+    background 0.2s,
+    border-color 0.2s;
+}
+.ac-day b {
+  width: 52px;
+  background: #f4f5fb;
+  color: var(--quiet);
+  font-size: 15px;
+  font-weight: 600;
+}
+.ac-day input::placeholder {
+  color: #9a9dba;
+  font-size: 13px;
+  font-weight: 500;
+}
+.ac-day input:hover {
+  background: #dde2f3;
+}
+.ac-day input:focus {
+  border-color: var(--accent);
+  background: #fff;
+  outline: none;
+}
+.ac-day input[aria-invalid='true'] {
+  border-color: #c5283a;
+  background: #ffe9eb;
+}
+.ac-calendar {
+  padding: 10px;
+}
+.ac-drop {
+  margin-right: auto;
+  color: #c5283a;
+}
+@media (max-width: 480px) {
+  .ac input {
+    font-size: var(--typed);
+  }
+  .ac-period {
+    grid-template-columns: 1fr;
+  }
+  .ac-day {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .ac-day > span {
+    margin: 0;
+  }
+  .ac-day > span small {
+    display: block;
+    margin: 0;
+  }
+}

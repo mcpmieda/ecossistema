@@ -1,0 +1,396 @@
+/* The school with its classrooms open, over the whole wall, under the page's own bar and letters. */
+.sm {
+  position: fixed;
+  z-index: 5;
+  overflow: clip;
+  color: #fff;
+  inset: 0;
+}
+.sm > .tr-letters {
+  position: absolute;
+  z-index: -1;
+  top: calc(var(--bars) + 12px);
+  left: 20px;
+}
+.sm > canvas {
+  position: absolute;
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+  touch-action: none;
+}
+.sm[data-flew='false'] > canvas {
+  animation: tr-appear 0.4s both;
+}
+/* The words and the buttons come once the school is there, and leave as it flies. */
+.sm > :not(canvas) {
+  animation: tr-appear 0.35s both;
+}
+.sm[data-flying='in'] > :not(canvas) {
+  animation: sm-leave 0.25s both;
+}
+.sm[data-flying='out'] > :not(canvas) {
+  animation: none;
+  opacity: 0;
+}
+@keyframes sm-leave {
+  to {
+    opacity: 0;
+  }
+}
+/* The signs measure from the canvas's own corner. */
+.sm-view {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.sm[data-room='true'] > canvas {
+  cursor: pointer;
+}
+.sm > canvas[data-held='true'] {
+  cursor: grabbing;
+}
+.sm-view > svg {
+  position: absolute;
+  overflow: visible;
+  width: 100%;
+  height: 100%;
+  inset: 0;
+  pointer-events: none;
+}
+.sm-view g {
+  color: #fff;
+}
+.sm-view path {
+  fill: none;
+  filter: drop-shadow(0 1px 1px rgb(8 10 46 / 0.7));
+  stroke: currentcolor;
+  stroke-linecap: round;
+  stroke-width: 2.5px;
+}
+.sm-view circle {
+  fill: currentcolor;
+  stroke: var(--navy);
+  stroke-width: 1.5px;
+}
+.sm-view > ul {
+  position: absolute;
+  padding: 0;
+  margin: 0;
+  inset: 0;
+  list-style: none;
+  pointer-events: none;
+}
+.sm-view li {
+  position: absolute;
+  top: 0;
+  left: 0;
+  will-change: transform;
+}
+.sm-view li[hidden] {
+  display: none;
+}
+/* A sign: white and large, to be found at once, with the room's two classes, the morning's first. */
+.sm-sign {
+  display: grid;
+  grid-template-columns: repeat(2, auto);
+  justify-content: center;
+  padding: 3px 3px 5px;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 8px 20px -4px rgb(8 10 46 / 0.6);
+  color: var(--navy);
+  pointer-events: auto;
+  transform-origin: 50% 100%;
+  transition: scale 0.2s var(--ease);
+}
+.sm-sign[data-lit='true'] {
+  scale: 1.1;
+}
+.sm-view li:has([data-lit='true']) {
+  z-index: 2;
+}
+.sm-sign button {
+  position: relative;
+  padding: 3px 7px;
+  border-radius: 11px;
+  cursor: pointer;
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: -0.045em;
+  line-height: 1.1;
+  transition:
+    background-color 0.2s,
+    color 0.2s;
+}
+.sm-sign button:only-of-type {
+  grid-column: 1 / -1;
+  justify-self: center;
+}
+.sm-sign button + button {
+  margin-left: 5px;
+}
+.sm-sign button + button::before {
+  position: absolute;
+  top: 50%;
+  left: -4.5px;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--navy);
+  content: '';
+  translate: 0 -50%;
+}
+/* The class the portal is on. */
+.sm-sign button[data-open='true'] {
+  background: var(--crimson);
+  color: #fff;
+}
+.sm-sign button:is(:hover, :focus-visible) {
+  background: var(--wall-light);
+  color: #fff;
+}
+.sm-sign i {
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  width: 7px;
+  height: 7px;
+  border: 1.5px solid #fff;
+  border-radius: 50%;
+  background: #ff4d5e;
+}
+.sm-sign span {
+  grid-column: 1 / -1;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.2;
+  text-align: center;
+  white-space: nowrap;
+}
+.sm-view > :is(p, output) {
+  position: absolute;
+  top: calc(var(--bars) + 14px);
+  right: 68px;
+  display: flex;
+  width: max-content;
+  max-width: calc(100% - 32px);
+  align-items: center;
+  gap: 7px;
+  padding: 6px 14px;
+  border-radius: 99px;
+  background: rgb(20 25 84 / 0.8);
+  color: #fff;
+  font-size: 13px;
+  pointer-events: none;
+}
+/* Only if it takes long: it is ready before it is asked for. */
+.sm-view > output {
+  animation: tr-appear 0.3s 0.5s both;
+}
+/* Said once, and gone by itself. */
+.sm-view > .sm-hint {
+  animation: sm-hint 7s 1.6s ease both;
+}
+@keyframes sm-hint {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  8%,
+  90% {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .sm-hint svg {
+    animation: sm-drag 1.8s 2.2s ease-in-out infinite;
+  }
+}
+@keyframes sm-drag {
+  50% {
+    transform: translateX(7px);
+  }
+  0%,
+  100% {
+    transform: translateX(-3px);
+  }
+}
+.sm > .sm-close {
+  position: absolute;
+  z-index: 3;
+  top: calc(var(--bars) + 10px);
+  right: 20px;
+  background: var(--glass);
+  color: #fff;
+}
+.sm-foot {
+  position: absolute;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  /* Over the field, which is always there. */
+  padding: 6px 12px 72px;
+  inset: auto 0 0;
+  pointer-events: none;
+}
+
+.sm-foot > * {
+  pointer-events: auto;
+}
+.sm-foot :is(.tabs__list-container, .toggle-button:not([data-selected='true'])) {
+  background: rgb(20 25 84 / 0.78);
+}
+
+/* A room's page is over the school during the flight to it or from it: the students and the screen go
+ * with the room, and the words and the panel come and go at the room's end. Its picture only shows
+ * there too, when the school is the same as it is. */
+.tr:not([data-flight]) .sm[data-flying] > canvas {
+  opacity: 0;
+}
+/* The bar grows with the classes of a room's page, and is short over the school. */
+.tr[data-flight='in'] .th-top::before {
+  animation: th-short 0.35s reverse both;
+}
+.tr[data-flight='out'] .th-top::before {
+  animation: th-short 0.35s both;
+}
+@keyframes th-short {
+  to {
+    clip-path: inset(0 0 calc(100% - 50px));
+  }
+}
+/* Nothing on the page of a room that was flown to makes its entrance again. */
+.tr[data-flown='true']
+  :is(.tr-hero .tr-letters, .tr-stage, .tr-school, .tr-screen img, .tr-screen p) {
+  animation: none;
+}
+.tr[data-flight] .tr-hero {
+  position: relative;
+  z-index: 6;
+}
+/* The room's picture and the same room in the school pass softly from one to the other. */
+.tr[data-flight] .tr-hero .tr-picture:not(.tr-dark) {
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.tr[data-flight='in'] .tr-hero .tr-picture:not(.tr-dark) {
+  transition: none;
+}
+.tr[data-flight='down'] .tr-hero .tr-picture:not(.tr-dark) {
+  opacity: 1;
+}
+/* The school round it is seen through: it is there with the flight's own, or without it. */
+.tr[data-flight] .tr-hero .tr-school {
+  opacity: 0;
+  transition: none;
+}
+/* Drawn once each and only moved: painted again at every step, the flight fell to half its pace. */
+.tr[data-flight] .tr-students li {
+  will-change: transform;
+}
+/* Everybody stays still, as they are, and is only there near the room (`NEAR`). */
+.tr[data-flight] .tr-figure * {
+  animation-play-state: paused;
+}
+.tr[data-flight='in'] :is(.tr-students, .tr-frame) {
+  animation: tr-appear 0.4s 0.6s both;
+}
+.tr[data-flight='in'] :is(.tr-hero .tr-letters, .tr-about, .tr-lenses, .tr-side, .tr-foot) {
+  animation: tr-appear 0.45s 0.8s both;
+}
+.tr[data-flight='in'] .tp-where {
+  animation: tr-appear 0.35s both;
+}
+.tr[data-flight='out'] :is(.tr-students, .tr-frame) {
+  animation: tr-appear 0.35s 0.3s reverse both;
+}
+.tr[data-flight='out']
+  :is(.tr-hero .tr-letters, .tr-about, .tr-lenses, .tr-side, .tr-foot, .tp-where) {
+  animation: tr-appear 0.3s reverse both;
+}
+
+/* A device without 3D: the signs themselves are the way in. */
+.sm[data-state='failed'] .sm-view {
+  display: grid;
+  place-content: center;
+}
+.sm[data-state='failed'] .sm-view > ul {
+  position: static;
+  display: flex;
+  max-width: 560px;
+  flex-wrap: wrap;
+  justify-content: center;
+  padding: 0 16px;
+  gap: 12px;
+}
+.sm[data-state='failed'] .sm-view li {
+  position: static;
+}
+.sm[data-state='failed'] :is(.sm-view > svg, .tr-lenses) {
+  display: none;
+}
+
+/* With room to spare they share the school's foot. */
+@media (min-width: 1101px) {
+  .sm-foot {
+    justify-content: flex-start;
+    padding: 6px 20px 16px;
+    margin-right: 480px;
+  }
+  .tr[data-page='escola'] .ta {
+    left: calc(100 * var(--vw) - 240px);
+    width: 440px;
+  }
+}
+@media (max-width: 759px) {
+  .sm > .tr-letters {
+    top: calc(var(--bars) + 8px);
+    left: 12px;
+    font-size: 62px;
+  }
+  .sm > .sm-close {
+    right: 12px;
+  }
+  .sm-view > :is(p, output) {
+    top: calc(var(--bars) + 64px);
+    right: auto;
+    left: 12px;
+    padding: 5px 12px;
+    font-size: 12px;
+  }
+  .sm-foot {
+    gap: 6px;
+    /* Over the field and the pages' bar. */
+    padding: 4px 8px calc(128px + var(--under));
+  }
+  .sm-foot .tp-choices--subjects {
+    flex: 1 0 100%;
+    justify-content: center;
+  }
+  .sm-foot .tr-lenses .tabs__tab {
+    height: 36px;
+  }
+  .sm-sign {
+    padding: 2px 2px 3px;
+    border-radius: 11px;
+  }
+  .sm-sign button {
+    padding: 3px 5px 1px;
+    border-radius: 9px;
+    font-size: 15px;
+  }
+  /* A finger has all its half of the sign, and a little round it. */
+  .sm-sign button::after {
+    position: absolute;
+    inset: -7px -3px -17px;
+    content: '';
+  }
+  .sm-sign span {
+    font-size: 9.5px;
+    line-height: 1.1;
+  }
+}

@@ -1,7 +1,4 @@
-import {
-  calculatedAnnualLabelV2,
-  performanceResultCountsV2,
-} from '../../../../shared/gradebook-contracts/performance/relational-performance-v2';
+import { calculatedAnnualLabelV2 } from '../../../../shared/gradebook-contracts/performance/relational-performance-v2';
 import { Accordion, Button, Card, Chip, Meter } from '@heroui/react';
 import {
   ArrowDown,
@@ -99,9 +96,7 @@ function studentHighlightsV1(
   cells: PerformanceAnalyticsV6['students'][number]['cells'],
   offers: ReadonlyMap<number, string>,
 ): Highlight[] {
-  const complete = cells.filter(
-    (cell) => performanceResultCountsV2(cell.result.state) && cell.percent !== null,
-  );
+  const complete = cells.filter((cell) => cell.percent !== null);
   const compared = complete.filter((cell) => cell.deltaPP !== null);
   const byPercent = [...complete].sort((a, b) => (b.percent ?? 0) - (a.percent ?? 0));
   const best = byPercent[0];

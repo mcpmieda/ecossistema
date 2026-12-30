@@ -3,6 +3,12 @@ import { z } from 'zod';
 import type { RuntimeEnv } from '../../env';
 import type { AccessArea } from '../../../shared/platform-contract';
 import { centroFetchAllowedV1 } from '../../http/security';
+import { readSession } from '../../auth/session';
+import { teachesAllV1 } from '../../gradebook/application/teachers/own-students-v1';
+import {
+  TeachersPortalClosedV1,
+  type PortalPersonV1,
+} from '../../gradebook/application/teachers/portal-v1';
 import { verifiedPagesContextV1 } from '../../student-portal/admin-client/pages-context-v1';
 import { PHOTO_AREAS_V1, PHOTO_VIEW_AREAS_V1 } from '../photo-areas-v1';
 import { studentUidV1 } from '../../../shared/student-identity/student-identity-v1';
@@ -61,6 +67,7 @@ const privateHeaders = {
 function json(value: unknown, status = 200) {
   return Response.json(value, { status, headers: privateHeaders });
 }
+type PhotoConnectionV1 = Awaited<ReturnType<typeof openPhotoDatabaseV1>>;
 class AccessDenied extends Error {
   constructor(readonly status: 401 | 403) {
     super('photo-access-denied');
@@ -117,9 +124,8 @@ async function mayWriteV1(
   );
 }
 
-/** The image and the avatars are read with the view areas; the rest keep the photo areas. */
-const areasForV1 = (path: string) =>
-  path === paths.image || path === paths.avatars ? PHOTO_VIEW_AREAS_V1 : PHOTO_AREAS_V1;
+/** The image is read with the view areas, as the avatars; the rest keep the photo areas. */
+const areasForV1 = (path: string) => (path === paths.image ? PHOTO_VIEW_AREAS_V1 : PHOTO_AREAS_V1);
 
 /** The signed-in reader of the Pages session; a missing or refused one is denied (401 or 403). */
 async function requirePagesContextV1(
@@ -135,14 +141,42 @@ async function requirePagesContextV1(
   return context;
 }
 
-type PagesContextV1 = Awaited<ReturnType<typeof requirePagesContextV1>>;
+/** Who reads avatars: the Centro's people, anybody's; or a teacher (`teacher`), those of the students of
+ * their own classes, once the portal is open to them. */
+type AvatarReaderV1 = { actorId: string; tenantId: string; teacher?: PortalPersonV1 };
+async function avatarReaderV1(
+  request: Request,
+  env: RuntimeEnv,
+  traceId: string,
+): Promise<AvatarReaderV1> {
+  const context = await verifiedPagesContextV1(request, env, false, traceId, PHOTO_VIEW_AREAS_V1);
+  if (typeof context !== 'string') return context;
+  const session = await readSession(request, env);
+  if (context === 'unauthenticated' || !session) throw new AccessDenied(401);
+  if (!session.roles.includes('PROFESSOR')) throw new AccessDenied(403);
+  const { oid, name } = session;
+  return { actorId: oid, tenantId: env.TENANT_ID, teacher: { oid, name, admin: false } };
+}
+
+/** Who asks, by what they ask for, before a database connection opens or any image byte is received. */
+const readerOfV1 = (
+  request: Request,
+  env: RuntimeEnv,
+  path: string,
+  write: boolean,
+  traceId: string,
+): Promise<AvatarReaderV1> =>
+  path === paths.avatars
+    ? avatarReaderV1(request, env, traceId)
+    : requirePagesContextV1(request, env, write, traceId, areasForV1(path));
 
 /** The joint avatar read: read-only, the same reader checked again before each image goes out. */
 async function serveAvatarBatchV1(
   request: Request,
   env: RuntimeEnv,
   repository: PhotoCatalogRepositoryV1,
-  initial: PagesContextV1,
+  gradebook: PhotoConnectionV1['gradebook'],
+  initial: AvatarReaderV1,
   traceId: string,
 ) {
   const batch = photoAvatarBatchRequestV1.parse(await readPhotoJsonV1(request, request.signal));
@@ -158,16 +192,11 @@ async function serveAvatarBatchV1(
       read: (asset, signal) => storage.read(asset, signal),
       authorize: async () => {
         request.signal.throwIfAborted();
-        const current = await requirePagesContextV1(
-          request,
-          env,
-          false,
-          traceId,
-          PHOTO_VIEW_AREAS_V1,
-        );
+        const current = await avatarReaderV1(request, env, traceId);
         if (
           current.actorId.toLowerCase() !== initial.actorId.toLowerCase() ||
-          current.tenantId !== initial.tenantId
+          current.tenantId !== initial.tenantId ||
+          (current.teacher && !(await teachesAllV1(gradebook, current.teacher, batch.subjects)))
         )
           throw new AccessDenied(403);
       },
@@ -242,7 +271,7 @@ function photoFailureV1(error: unknown, image: boolean, signal: AbortSignal, tra
       : error.name;
     console.error('student-photo-image-unavailable', reason);
   }
-  if (error instanceof AccessDenied)
+  if (error instanceof AccessDenied || error instanceof TeachersPortalClosedV1)
     return json(
       { state: error.status === 401 ? 'unauthenticated' : 'forbidden', traceId },
       error.status,
@@ -271,10 +300,9 @@ export async function servePhotoRuntimeV1(
   if (!requestAllowed(request, env, image)) return json({ state: 'forbidden', traceId }, 403);
   const write = editPath || path === paths.open || path === paths.recover;
   const areas = areasForV1(path);
-  let connection: Awaited<ReturnType<typeof openPhotoDatabaseV1>> | undefined;
+  let connection: PhotoConnectionV1 | undefined;
   try {
-    // Authenticate before opening a database connection or receiving any image bytes.
-    const initial = await requirePagesContextV1(request, env, write, traceId, areas);
+    const initial = await readerOfV1(request, env, path, write, traceId);
     request.signal.throwIfAborted();
     connection = await openPhotoDatabaseV1(env);
     const repository = new PhotoCatalogRepositoryV1(connection.database);
@@ -289,7 +317,14 @@ export async function servePhotoRuntimeV1(
             .edit,
       });
     if (path === paths.avatars)
-      return await serveAvatarBatchV1(request, env, repository, initial, traceId);
+      return await serveAvatarBatchV1(
+        request,
+        env,
+        repository,
+        connection.gradebook,
+        initial,
+        traceId,
+      );
     const parsedImage = image ? readImageQuery(url) : null;
     const raw: unknown = image ? null : await readPhotoJsonV1(request, request.signal);
     const input = image ? null : photoRequestInputV1(path, raw);

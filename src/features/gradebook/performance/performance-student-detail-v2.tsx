@@ -485,6 +485,7 @@ function assessmentMarkV2(
   const meets = resolveStudentMarkPresentationV1({
     valueMilli,
     maximumMilli,
+    annualMaximumMilli: detail.context.annualMaximumMilli,
     minimumApprovalMilli: detail.context.minimumApprovalMilli,
     special: specialStudentV1(detail.student.status),
   });

@@ -35,9 +35,10 @@ const ORIGIN = 'http://127.0.0.1:4175';
 // three students do well in everything, so the charts also show students at or above the minimum.
 const SPREAD = "(abs(hashtext(i.id::text || ':' || v.aluno_id::text)) % 1000)";
 const SEED = `
+  -- As in production, 2026 has its grades in workbooks.
   INSERT INTO gradebook.ano_letivo
-    (ano,minimo_aprovacao,max_componentes_conselho,max_recuperacoes_regimento,bloquear_conselho_anterior)
-    VALUES (2026,60000,2,18,true);
+    (ano,max_componentes_conselho,max_recuperacoes_regimento,bloquear_conselho_anterior,notas_no_site)
+    VALUES (2026,2,18,true,false);
   INSERT INTO gradebook.turma (id,ano,codigo,nome,etapa,turno)
     SELECT row_number() OVER (ORDER BY g, l),2026,g || l,g || 'º ANO ' || l,g,
       CASE WHEN l IN ('A','C','E') THEN 'M' ELSE 'T' END
@@ -67,9 +68,11 @@ const SEED = `
     FROM generate_series(1,17) t CROSS JOIN generate_series(1,22) n;
   INSERT INTO gradebook.instrumento (id,oferta_id,trimestre,slot,maximo,descricao)
     SELECT o.id*100+tri*20+s,o.id,tri,s,
-      CASE WHEN s=11 THEN CASE WHEN tri=3 THEN 22000 ELSE 16500 END ELSE CASE WHEN tri=3 THEN 9000 ELSE 6750 END END,
+      CASE s WHEN 1 THEN y.trimestre_avaliacao1[tri] WHEN 11 THEN y.trimestre_qualitativo[tri]
+        ELSE y.trimestre_total[tri]-y.trimestre_qualitativo[tri]-y.trimestre_avaliacao1[tri] END,
       CASE WHEN s=1 THEN 'TRABALHO' WHEN s=2 THEN 'ATIVIDADE' ELSE 'PROVA' END
-    FROM gradebook.oferta o CROSS JOIN generate_series(1,3) tri CROSS JOIN (VALUES (1),(2),(11)) slots(s);
+    FROM gradebook.oferta o JOIN gradebook.ano_letivo y ON y.ano=o.ano CROSS JOIN generate_series(1,3) tri
+      CROSS JOIN (VALUES (1),(2),(11)) slots(s);
   INSERT INTO gradebook.nota (instrumento_id,aluno_id,valor)
     SELECT i.id,v.aluno_id,(i.maximo * (CASE WHEN v.aluno_id % 3 <> 1 THEN 680 + ${SPREAD} * 32 / 100
       ELSE 350 + ${SPREAD} * 65 / 100 END) / 1000 / 250) * 250
@@ -227,6 +230,116 @@ const LIBRARY_SEED = `
   DROP TABLE reader;
 `;
 
+/** 2027, the first year of the teachers' portal: fifteen classes in the school's eight rooms, and
+ * the week of each as the Coletor reads it from the Smecel. The subjects, and whose they are, come
+ * from it when the Painel dos Professores opens. One teacher has another name in the Smecel, one
+ * class has no room and two share one. */
+const PORTAL_YEAR_SEED = `
+  INSERT INTO gradebook.turma (id,ano,codigo,nome,etapa,turno,sala)
+    SELECT 200+n,2027,codigo,left(codigo,1)||'º ANO '||right(codigo,1),left(codigo,1)::int,
+      CASE WHEN right(codigo,1) IN ('A','B') THEN 'M' ELSE 'T' END,sala
+    FROM (VALUES (1,'6A',3),(2,'6B',5),(3,'6C',4),(4,'6D',1),(5,'7A',6),(6,'7B',1),(7,'7C',2),(8,'7D',7),
+                 (9,'8A',2),(10,'8B',8),(11,'8C',3),(12,'8D',4),(13,'9A',4),(14,'9B',7),(15,'9C',NULL)) c(n,codigo,sala);
+  INSERT INTO gradebook.aluno (id,ano,nome)
+    SELECT 20000+t*100+n,2027,
+      (ARRAY['ALANA','BERNARDO','CAMILA','DAVI','EDUARDA','FELIPE','GIOVANA','HEITOR','ISADORA','JOÃO PEDRO',
+             'LARISSA','MIGUEL','NATÁLIA','OTÁVIO','PAULA','RAFAEL','SOFIA','THIAGO','VITÓRIA','YASMIN','YURI','ZULMIRA'])[n]
+      || ' ' ||
+      (ARRAY['AMARAL','BARRETO','CAMPELO','DANTAS','ESTEVES','FIGUEIRA','GUIMARÃES'])[((t*3+n*5) % 7)+1]
+      || ' ' ||
+      (ARRAY['HOLANDA','JUNQUEIRA','LACERDA','MACEDO','NOVAES','PEIXOTO','QUEIROZ','REZENDE','SAMPAIO'])[((n*7+t) % 9)+1]
+    FROM generate_series(1,15) t CROSS JOIN generate_series(1,22) n;
+  INSERT INTO gradebook.vinculo (ano,turma_id,numero,aluno_id)
+    SELECT 2027,200+t,n,20000+t*100+n FROM generate_series(1,15) t CROSS JOIN generate_series(1,22) n;
+  -- With the lessons going one student went from the 9C to the 9A and another one the other way, and
+  -- the last of the 6A came from outside the school.
+  UPDATE gradebook.vinculo SET situacao=6,turma_relacionada_id=428-turma_id
+    WHERE (turma_id,numero) IN ((215,1),(213,10));
+  INSERT INTO gradebook.vinculo (ano,turma_id,numero,aluno_id,situacao,turma_relacionada_id)
+    SELECT 2027,turma_relacionada_id,23,aluno_id,7,turma_id FROM gradebook.vinculo WHERE ano=2027 AND situacao=6;
+  INSERT INTO gradebook.entrada_turma (aluno_id,turma_id,de_turma_id,em)
+    SELECT aluno_id,turma_id,turma_relacionada_id,current_date-9 FROM gradebook.vinculo WHERE ano=2027 AND situacao=7
+    UNION ALL SELECT aluno_id,turma_id,NULL,current_date-12 FROM gradebook.vinculo WHERE turma_id=201 AND numero=22;
+  SET session_replication_role=replica;
+  -- Ten rounds of lessons, the same in 2026: at each time a class is in the next one, so nobody is in two
+  -- classes at once. A round of two subjects has them by turns. Each has its teacher in the morning and in
+  -- the afternoon.
+  WITH person(code,name) AS (VALUES ('301','HELENA DUARTE'),('302','MARCOS TAVARES'),('303','LÍVIA NOGUEIRA'),
+      ('304','RAFAEL PIMENTEL'),('305','CECILIA DE BARROS LIMA'),('306','OTÁVIO LACERDA'),('307','RENATA FONTES'),
+      ('308','SÉRGIO AMARAL'),('309','PAULO VILELA'),('310','TÂNIA MOURA')),
+  round(n,subject,other,morning,afternoon) AS (VALUES (0,'LÍNGUA PORTUGUESA','LÍNGUA PORTUGUESA','301','303'),
+      (1,'MATEMÁTICA','MATEMÁTICA','302','306'),(2,'HISTÓRIA','HISTÓRIA','304','304'),(3,'GEOGRAFIA','GEOGRAFIA','307','310'),
+      (4,'CIÊNCIAS','CIÊNCIAS','305','308'),(5,'REDAÇÃO','REDAÇÃO','303','301'),(6,'ARTE','ENSINO RELIGIOSO','309','307'),
+      (7,'LÍNGUA INGLESA','LÍNGUA INGLESA','306','302'),(8,'COMPUTAÇÃO','ÉTICA','310','309'),
+      (9,'EDUCAÇÃO FÍSICA','EDUCAÇÃO FÍSICA','308','305')),
+  lesson AS (SELECT t.ano,t.id AS class_id,place,CASE left(t.turno,1) WHEN 'M' THEN r.morning ELSE r.afternoon END AS code,
+      CASE row_number() OVER (PARTITION BY t.id,r.n ORDER BY place)%2 WHEN 1 THEN r.subject ELSE r.other END AS subject
+    FROM gradebook.turma t CROSS JOIN generate_series(0,24) place JOIN round r ON r.n=(place+t.id)%10),
+  grid AS (SELECT ano,class_id,md5('grid'||class_id)::uuid AS id,
+      jsonb_agg(jsonb_build_object('weekday',place/5+1,'slot',place%5+1,'subject',subject) ORDER BY place) AS lessons,
+      jsonb_agg(DISTINCT jsonb_build_object('subject',subject,'sourceId',code,'name',person.name)) AS teachers
+    FROM lesson JOIN person USING (code) GROUP BY ano,class_id),
+  version AS (INSERT INTO attendance.schedule_version_v2(id,academic_year,class_id,source_version,source_class_id,
+      source_class_label,content_hash,lessons_json,observed_at,actor_id,device_id)
+    SELECT id,ano,class_id,'sha256:'||repeat('a',64),class_id::text,class_id::text,repeat('a',43),lessons,now(),
+      '${ACTOR}','${ACTOR}' FROM grid)
+  INSERT INTO attendance.schedule_state_v2(academic_year,class_id,current_version_id,last_observed_at,last_received_at,teachers_json)
+    SELECT ano,class_id,id,now(),now(),teachers FROM grid;
+  -- Everybody registered in the Smecel, whose form says who is a boy and who is a girl.
+  INSERT INTO gradebook.student_reconciliation_scope_v1(academic_year,generation,revision,name_source)
+    VALUES (2027,gen_random_uuid(),1,'report') ON CONFLICT DO NOTHING;
+  INSERT INTO gradebook.student_source_record_v1(id,academic_year,current_observation_id,last_batch_id,review_required)
+    SELECT md5('r'||id)::uuid,ano,md5('o'||id)::uuid,md5('list27')::uuid,false FROM gradebook.aluno WHERE ano=2027;
+  INSERT INTO gradebook.student_source_observation_v1(id,academic_year,source_id,version,batch_id,report_class_id,name,name_key,
+      birth_date,enrollment_hash,shift,shift_key,status,status_key)
+    SELECT md5('o'||id)::uuid,ano,md5('r'||id)::uuid,1,md5('list27')::uuid,md5('list27')::uuid,nome,nome,'2015-05-10',
+      md5(id::text)||md5(id::text),'MATUTINO','MATUTINO','MATRICULADO','MATRICULADO' FROM gradebook.aluno WHERE ano=2027;
+  INSERT INTO gradebook.student_source_link_v1(academic_year,source_id,student_uid,version,decision_id)
+    SELECT ano,md5('r'||id)::uuid,student_uid,1,gen_random_uuid() FROM gradebook.aluno WHERE ano=2027;
+  INSERT INTO gradebook.student_report_profile_v1(academic_year,student_uid,source_id,observation_id,version)
+    SELECT ano,student_uid,md5('r'||id)::uuid,md5('o'||id)::uuid,1 FROM gradebook.aluno WHERE ano=2027;
+  INSERT INTO attendance.student_report_profile_v2(academic_year,enrollment_hash,profile_json,observed_at,received_at)
+    SELECT ano,md5(id::text)||md5(id::text),
+      jsonb_build_object('sex',CASE WHEN nome ~ '^([A-ZÀ-Ú]+A|YASMIN) ' THEN 'FEMININO' ELSE 'MASCULINO' END),now(),now()
+    FROM gradebook.aluno WHERE ano=2027;
+  SET session_replication_role=origin;
+  -- The PROFESSORES group: the preview has no Entra.
+  INSERT INTO gradebook.professor_conta (oid,nome,email,acesso)
+    SELECT md5(nome)::uuid,nome,replace(lower(translate(nome,'áéíóúâêôãõç','aeiouaeoaoc')),' ','.')||'@escola.example',n<4
+    FROM (VALUES (1,'Helena Duarte'),(2,'Marcos Tavares'),(3,'Lívia Nogueira'),(4,'Rafael Pimentel'),(5,'Cecília Barros'),
+      (6,'Otávio Lacerda'),(7,'Renata Fontes'),(8,'Sérgio Amaral'),(9,'Beatriz Coutinho'),(10,'Paulo Vilela'),
+      (11,'Tânia Moura')) p(n,nome);
+`;
+
+/** The 1º trimestre of 2027 already going: two activities, the 1ª avaliação typed in part of the
+ * classes and nothing of the 2ª. The portal is open to who has access. */
+const PORTAL_GRADES_SEED = `
+  INSERT INTO student_portal.school_calendar_v1(academic_year,days_json,version,updated_by,starts_on)
+    VALUES (2027,'[]',1,'${ACTOR}',current_date-60)
+    ON CONFLICT (academic_year) DO UPDATE SET starts_on=EXCLUDED.starts_on;
+  INSERT INTO gradebook.prazo_lancamento VALUES (2027,1,'2027-05-14') ON CONFLICT DO NOTHING;
+  UPDATE gradebook.painel_professores SET portal_aberto=true,assistente=true,assistente_voz=true;
+  UPDATE gradebook.ano_letivo SET portal_desde='2026-12-01',nomes_avaliacoes='{"1:1":"1ª avaliação","1:2":"Simulado",
+    "2:1":"1ª avaliação","2:2":"Simulado","3:1":"1ª avaliação","3:2":"Simulado"}' WHERE ano=2027;
+  INSERT INTO gradebook.aviso_professor(texto,ate,por)
+    VALUES ('Reunião pedagógica na sexta, às 17h30.',current_date+20,'${ACTOR}');
+  INSERT INTO gradebook.instrumento(oferta_id,trimestre,slot,maximo,descricao,inicio,fim)
+    SELECT o.id,1,a.slot,a.maximo,a.nome,a.inicio::date,a.fim::date FROM gradebook.oferta o
+    CROSS JOIN (VALUES (11,5000,'Caderno','2027-03-02','2027-04-30'),(12,6500,'Seminário','2027-04-16','2027-04-16'))
+      a(slot,maximo,nome,inicio,fim) WHERE o.ano=2027 AND (a.slot=11 OR o.id%3<>0);
+  INSERT INTO gradebook.nota(instrumento_id,aluno_id,valor)
+    SELECT i.id,v.aluno_id,CASE WHEN ${SPREAD}%31=0 THEN NULL
+      ELSE (i.maximo*(350+(abs(hashtext(v.aluno_id::text))%450)+${SPREAD}/5)/1000/500)*500 END
+    FROM gradebook.oferta o JOIN gradebook.instrumento i ON i.oferta_id=o.id AND i.trimestre=1 AND i.slot IN (1,11,12)
+    JOIN gradebook.vinculo v ON v.turma_id=o.turma_id
+    WHERE o.ano=2027 AND (i.slot=11 OR (i.slot=12 AND o.id%2=0) OR (i.slot=1 AND v.numero<=(o.id*7)%23));
+  -- The one who came to the 9A did it all, in both classes: together it is more than there is.
+  UPDATE gradebook.nota n SET valor=i.maximo FROM gradebook.instrumento i
+    WHERE i.id=n.instrumento_id AND n.aluno_id=21501;
+  SELECT student_portal.record_gradebook_change_v1(gen_random_uuid(),2027::smallint,'marks',true,
+    ARRAY[]::integer[],statement_timestamp());
+`;
+
 type LoadV1 = <Module>(file: string) => Promise<Module>;
 type Handler = (
   request: Request,
@@ -246,6 +359,8 @@ const ROUTES = [
   ['student-records-routes-v1', 'handleReportCardSealsRequestV1'],
   ['student-records-routes-v1', 'handleReportCardNoticeRequestV1'],
   ['council-live-routes-v1', 'handleCouncilLiveRequestV1'],
+  ['teachers-panel-routes-v1', 'handleTeachersPanelRequestV1'],
+  ['teachers-portal-routes-v1', 'handleTeachersPortalRequestV1'],
 ] as const;
 /** What this preview answers by itself; everything else is synthetic (src/adm-preview). */
 const SERVED =
@@ -254,7 +369,11 @@ const SERVED =
 /** One folder per schema and seed: a change in a migration or in the seed starts a new database
  * instead of reading one built for another schema. */
 function storeKey(): string {
-  const hash = createHash('sha256').update(SEED).update(LIBRARY_SEED);
+  const hash = createHash('sha256')
+    .update(SEED)
+    .update(LIBRARY_SEED)
+    .update(PORTAL_YEAR_SEED)
+    .update(PORTAL_GRADES_SEED);
   hash.update(readFileSync(path.join(ROOT, SCHOOL)));
   for (const file of readdirSync(MIGRATIONS, { recursive: true, encoding: 'utf8' })
     .filter((name) => name.endsWith('.sql'))
@@ -264,7 +383,7 @@ function storeKey(): string {
 }
 
 /** The schema and the invented data, once for each new database. */
-async function buildDatabase(pg: PGlite, school: SchoolV1): Promise<void> {
+async function buildDatabase(pg: PGlite, school: SchoolV1, load: LoadV1): Promise<void> {
   await school.installSchoolSchemaV1(pg);
   await pg.exec(SEED);
   await pg.exec(LIBRARY_SEED);
@@ -279,6 +398,20 @@ async function buildDatabase(pg: PGlite, school: SchoolV1): Promise<void> {
     END LOOP;
   END $$;`);
   await school.openPortalV1(pg, 2026);
+  await pg.exec(
+    school.inYearSqlV1(2027, 'SELECT student_portal.open_school_year_v1(2027::smallint);'),
+  );
+  await pg.exec(PORTAL_YEAR_SEED);
+  const { openTeachersPanelV1 } = await load<
+    typeof import('../server/gradebook/application/teachers/teachers-panel-v1')
+  >('/server/gradebook/application/teachers/teachers-panel-v1.ts');
+  // The subjects of the classes, as the panel makes them from the Smecel's week.
+  await openTeachersPanelV1(school.gradebookDatabaseV1(pg), 2027, null);
+  await pg.exec(school.inYearSqlV1(2027, PORTAL_GRADES_SEED));
+  // As the autovacuum does in production a minute later. PGlite has nobody to do it, and without it a
+  // new year reads for seconds and a change of the year's rules, which publishes the whole school
+  // again, takes minutes.
+  await pg.exec('ANALYZE');
 }
 
 /** The Painel do Aluno's service as the Portal's Worker composes it (composition/admin-v1.ts), with
@@ -410,7 +543,7 @@ async function createBackend(server: ViteDevServer) {
     await pg.waitReady;
   }
   open[OPEN] = pg;
-  if (fresh) await buildDatabase(pg, school);
+  if (fresh) await buildDatabase(pg, school, load);
   const portal = await createPortal(
     load,
     school.roleSqlV1(pg, 'student_portal_app'),
@@ -462,7 +595,8 @@ async function createBackend(server: ViteDevServer) {
     ...testEnv,
     OFFICIAL_ORIGIN: ORIGIN,
     RUNTIME_ENVIRONMENT: 'local',
-    // No Entra here: the Biblioteca lists no teachers instead of calling Graph.
+    // No Entra here: the Biblioteca lists no teachers and the Painel dos Professores keeps the
+    // invented ones, instead of calling Graph.
     GROUP_PROFESSOR_ID: '',
     GRADEBOOK_STORAGE_PROVIDER: 'postgres',
     GRADEBOOK_DATABASE: school.gradebookDatabaseV1(pg),
@@ -536,6 +670,19 @@ async function createBackend(server: ViteDevServer) {
               [classId],
             )
           ).rows.map((row) => ({ id: row.id, count: row.numero % 4 })),
+        );
+      // Nothing was read from the Smecel in the preview.
+      if (search.includes('faltas=1'))
+        return Response.json(
+          Object.fromEntries(
+            (
+              await pg.query<{ id: string; counts: Record<string, number> }>(
+                `SELECT o.id::text AS id,json_object_agg(v.aluno_id,
+                  CASE WHEN v.aluno_id%3=0 THEN (v.aluno_id*7+o.disciplina_id)%8 ELSE 0 END) AS counts
+                FROM gradebook.oferta o JOIN gradebook.vinculo v ON v.turma_id=o.turma_id WHERE o.ano=2027 GROUP BY o.id`,
+              )
+            ).rows.map(({ id, counts }) => [id, counts]),
+          ),
         );
       for (const route of routes) {
         const response = await route(request(), env, () => undefined);

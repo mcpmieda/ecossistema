@@ -1,0 +1,286 @@
+import { Surface } from '@heroui/react';
+import { useState, type ReactNode } from 'react';
+import { DeskChoiceV1 } from '../../shared/ui/desk-v1';
+import { GradesPhone } from '../grades';
+import { takesGrades, type ClassTerm, type Part, type SchoolClass, type Student } from '../school';
+import { subjectName } from '../subjects';
+import { ClosedTerm } from '../ui';
+import type { Shown } from './assistant';
+import { ClassRing, MarkBars } from './charts';
+import { Classroom } from './classroom';
+import { go } from './pages';
+import { ClassPanel, type SetMark } from './panels';
+import type { Seating } from './seating';
+import { Sheet } from './sheet';
+import type { Lens } from './standing';
+
+/*
+ * The two pages of a class: its room and its grades, each with the panel at the side.
+ */
+const LENSES: { id: Lens; label: string }[] = [
+  { id: 'todos', label: 'Todos' },
+  { id: 'ajuda', label: 'Precisam de ajuda' },
+  { id: 'falta', label: 'Falta nota' },
+  { id: 'regua', label: 'Régua' },
+];
+
+/** Beside the sheet while no student is open: the class in numbers and the keys that help. */
+function SheetPanel({
+  students,
+  term,
+  types,
+  onMark,
+}: Readonly<{
+  students: Student[];
+  term: ClassTerm;
+  /** Grades are typed in it. */
+  types: boolean;
+  onMark: (part: string) => void;
+}>) {
+  return (
+    <aside className="desk-panel ts-panel" aria-label="A turma em números">
+      <h2>A turma no trimestre</h2>
+      <ClassRing students={students} term={term} />
+      <h2>Por avaliação</h2>
+      <MarkBars students={students} term={term} onMark={onMark} />
+      {types ? (
+        <ul aria-label="Para digitar rápido">
+          <li>
+            <kbd>75</kbd> vira 7,5 sozinho
+          </li>
+          <li>
+            <kbd>Enter</kbd> vai para o próximo aluno
+          </li>
+          <li>
+            <kbd>N</kbd> marca “Não fez”
+          </li>
+        </ul>
+      ) : null}
+    </aside>
+  );
+}
+
+type ClassPageProps = Readonly<{
+  group: SchoolClass;
+  students: Student[];
+  term: ClassTerm;
+  phone: boolean;
+  /** The assessment the teacher is at; none while the trimester has none. */
+  part: Part | undefined;
+  onMark: (part: string) => void;
+  studentId: string | null;
+  onStudent: (id: string | null) => void;
+  /** Who sits where, as the teacher arranged it. */
+  seating: Seating;
+  /** The open student's marks, if one is. */
+  studentPanel: ReactNode;
+}>;
+
+/** The class in its room, with how it is, or the open student, at the side. */
+export function ClassroomPage({
+  group,
+  students,
+  term,
+  phone,
+  part,
+  onMark,
+  studentId,
+  onStudent,
+  studentPanel,
+  seating,
+  when,
+  lens,
+  onLens,
+  shown,
+  review,
+}: ClassPageProps &
+  Readonly<{
+    when: { text: string; now: boolean };
+    lens: Lens;
+    onLens: (lens: Lens) => void;
+    shown: Shown | null;
+    /** The grades that wait, one by one, in place of how the class is. */
+    review: ReactNode;
+  }>) {
+  /** Whose name the mouse is over in the panel. */
+  const [pointed, setPointed] = useState<string | null>(null);
+  let side = studentPanel;
+  if (term.state === 'ahead')
+    side = (
+      <Surface className="tr-closed">
+        <ClosedTerm term={term} />
+      </Surface>
+    );
+  else if (review && (phone || !side)) side = review;
+  else if (phone || !side)
+    side = (
+      <ClassPanel
+        group={group}
+        students={students}
+        term={term}
+        part={part}
+        onMark={onMark}
+        lens={lens}
+        onLens={(next) => {
+          onLens(next);
+          if (phone) scrollTo({ top: 0, behavior: 'smooth' });
+        }}
+        onPoint={setPointed}
+        onStudent={(id) => {
+          setPointed(null);
+          onStudent(id);
+        }}
+        onSheet={() => go('notas')}
+      />
+    );
+  return (
+    <section className="tr-hero desk">
+      <div className="tr-scene">
+        <header>
+          <h1 key={group.id} className="tr-letters">
+            {group.label}
+          </h1>
+          <div className="tr-about">
+            <strong>{subjectName(group.subject)}</strong>
+            <p data-now={when.now}>{when.text}</p>
+            {group.room ? <p>Sala {group.room}</p> : null}
+          </div>
+          {term.state !== 'ahead' ? (
+            <div className="tr-lenses" data-off={shown !== null}>
+              <DeskChoiceV1
+                label="Ver na sala"
+                strong
+                items={LENSES}
+                value={lens}
+                onChange={onLens}
+              />
+            </div>
+          ) : null}
+        </header>
+        <Classroom
+          key={String(phone)}
+          group={group}
+          students={students}
+          seating={seating}
+          term={term}
+          lens={lens}
+          part={part}
+          chosen={studentId}
+          pointed={pointed}
+          onStudent={onStudent}
+          phone={phone}
+          shown={shown}
+        />
+      </div>
+      <div className="tr-side dark" data-student={studentPanel ? studentId : undefined}>
+        {side}
+      </div>
+    </section>
+  );
+}
+
+/** The class's grades: the sheet or, on a phone, also one student at a time. */
+export function GradesPage({
+  group,
+  students,
+  term,
+  phone,
+  part,
+  onMark,
+  studentId,
+  onStudent,
+  studentPanel,
+  oneByOne,
+  onOneByOne,
+  onSetMark,
+  onVersions,
+  onHistory,
+  onUndo,
+  onPart,
+  gone,
+  onSettle,
+  saving,
+  shown,
+}: ClassPageProps &
+  Readonly<{
+    shown: Shown | null;
+    gone: Student[];
+    onSettle?: (student: string) => void;
+    /** The assessment typed one student at a time, on a phone. */
+    oneByOne: Part | undefined;
+    onOneByOne: (part: string | null) => void;
+    onSetMark: SetMark;
+    /** What a grade was before and, of the class, all that changed, and who did it. */
+    onVersions: (student: Student, part: Part) => void;
+    onHistory: () => void;
+    onUndo?: () => void;
+    /** Opens what is the teacher's to change in a column or, without one, a new activity. */
+    onPart: (part?: Part) => void;
+    saving: ReactNode;
+  }>) {
+  if (oneByOne)
+    return (
+      <GradesPhone
+        key={`${group.id}-${oneByOne.id}`}
+        group={group.id}
+        students={students}
+        term={term}
+        part={oneByOne}
+        saving={saving}
+        onPart={onOneByOne}
+        onMark={(student, value) => onSetMark(student, oneByOne.id, value)}
+        onVersions={onVersions}
+        onBack={() => onOneByOne(null)}
+      />
+    );
+  if (term.state === 'ahead')
+    return (
+      <div className="ts">
+        <section className="ts-sheet ts-closed">
+          <ClosedTerm term={term} />
+        </section>
+      </div>
+    );
+  /** The column of an assessment, from its bars. */
+  const goTo = (id: string) => {
+    onMark(id);
+    const fields = document.querySelectorAll<HTMLInputElement>(
+      `.ts-sheet [data-mark-column="${id}"] .tp-field`,
+    );
+    ([...fields].find(({ value }) => !value) ?? fields[0])?.focus();
+  };
+  return (
+    <div className="ts">
+      <Sheet
+        key={group.id}
+        group={group}
+        students={students}
+        term={term}
+        phone={phone}
+        onSetMark={onSetMark}
+        onStudent={onStudent}
+        onMark={onMark}
+        onUndo={onUndo}
+        onHistory={onHistory}
+        onPart={onPart}
+        gone={gone}
+        onSettle={onSettle}
+        saving={saving}
+        onOneByOne={() => onOneByOne(part!.id)}
+        shown={shown}
+      />
+      {phone ? null : (
+        <div className="tr-side dark" data-student={studentPanel ? studentId : undefined}>
+          {studentPanel ?? (
+            <SheetPanel
+              students={students}
+              term={term}
+              types={takesGrades(term, group)}
+              onMark={goTo}
+            />
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

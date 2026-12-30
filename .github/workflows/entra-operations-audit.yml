@@ -89,6 +89,8 @@ jobs:
         env:
           WEB_APPLICATION_OBJECT_ID: ${{ vars.WEB_APPLICATION_OBJECT_ID }}
           GRAPH_APPLICATION_OBJECT_ID: ${{ vars.GRAPH_APPLICATION_OBJECT_ID }}
+          # Empty until the Contas app exists (docs/infra/CONTAS.md).
+          CONTAS_APPLICATION_OBJECT_ID: ${{ vars.CONTAS_APPLICATION_OBJECT_ID }}
           ENTRA_OPERATIONS_CLIENT_ID: ${{ vars.ENTRA_OPERATIONS_CLIENT_ID }}
           ENTRA_SHAREPOINT_AUDIT_ENABLED: ${{ vars.ENTRA_SHAREPOINT_AUDIT_ENABLED }}
         run: |
@@ -125,6 +127,11 @@ jobs:
               "- Graph: " + .applications.graph.displayName +
               " — certs: " + ((.applications.graph.keyCredentials | length) | tostring) +
               ", password credentials: " + ((.applications.graph.passwordCredentials | length) | tostring),
+              "- Contas: " + (if .applications.contas == null then "not created"
+                else "certs: " + ((.applications.contas.keyCredentials | length) | tostring) +
+                     ", permissions: " +
+                     ((.applications.contas.servicePrincipal.appRoleAssignments // [] | length) | tostring)
+                end),
               "- Operations identity: permissions: " +
               ((.operationsIdentity.appRoleAssignments | length) | tostring),
               "- Drift: " + .drift.status +

@@ -8,6 +8,10 @@ import type {
 import { reportNumberV3 } from '../council/council-marks-v3';
 
 export { analyticsGradeV6 as gradeText } from './analytics-format-v6';
+/** The total so far of a trimester, or of the year, still under way: no colour, for no minimum judges
+ * it yet. */
+const isUnderWayV2 = ({ valueMilli, level }: PerformanceCellV2) =>
+  valueMilli !== null && level === 'not-classified';
 const stateText: Record<PerformanceCellV2['state'], string> = {
   complete: 'Completo',
   partial: 'Parcial',
@@ -36,6 +40,7 @@ const toneOfV2 = (
 /** What a table's mark says only to screen readers: the level when complete, else the state's word
  * (none for N/C and R/R, which the mark itself shows). */
 function spokenV2(cell: PerformanceCellV2): string | null {
+  if (isUnderWayV2(cell)) return 'Em curso';
   if (cell.state === 'complete')
     return cell.level === 'below' ? 'Abaixo do limite' : 'No limite ou acima';
   if (cell.state === 'partial') return 'Resultado parcial';
@@ -119,14 +124,15 @@ export function CouncilTotalMarkV2({ valueMilli }: { readonly valueMilli: number
 
 /** A grade on its own, large, with its state's word under it when it is not complete. */
 export function GradeValue({ cell }: { readonly cell: PerformanceCellV2 }) {
+  const underWay = isUnderWayV2(cell);
   return (
     <span className={`inline-flex flex-col items-center gap-0.5 ${toneOfV2(cell.level)}`}>
       <span className="text-4xl font-semibold tracking-tight tabular-nums">{figuresV2(cell)}</span>
-      {cell.state === 'complete' ? (
+      {cell.state === 'complete' && !underWay ? (
         <span className="sr-only">{spokenV2(cell)}</span>
       ) : (
         <Chip size="sm" color={cell.state === 'partial' ? 'warning' : 'default'} variant="soft">
-          <Chip.Label>{stateText[cell.state]}</Chip.Label>
+          <Chip.Label>{underWay ? 'Em curso' : stateText[cell.state]}</Chip.Label>
         </Chip>
       )}
     </span>

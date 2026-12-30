@@ -33,15 +33,16 @@ const row = (index: number, seals: number | null, changes: Record<string, unknow
   class_id: 3,
   counted: true,
   revision,
-  fingerprint: sealCacheFingerprintV1(student(index), revision),
+  fingerprint: sealCacheFingerprintV1(student(index), revision, 0),
   seals,
+  closed_terms: 0,
   now,
   ...changes,
 });
 const write = (index: number, seals: number | null, edition: string | null = revision) => ({
   accountId: ids[index]!,
   academicYear: 2026,
-  fingerprint: sealCacheFingerprintV1(student(index), edition),
+  fingerprint: sealCacheFingerprintV1(student(index), edition, 0),
   seals,
   computedAt: now.toISOString(),
 });

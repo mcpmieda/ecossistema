@@ -32,6 +32,7 @@ const rowsV1 = z.array(
     revision: z.string().nullable(),
     fingerprint: z.string().nullable(),
     seals: z.number().int().nonnegative().safe().nullable(),
+    closed_terms: z.number().int().nullable(),
     now: z.coerce.date(),
   }),
 );
@@ -55,8 +56,10 @@ export async function countSealsV1(
     Array.from(
       await tx.unsafe(
         `SELECT s.account_id,s.academic_year,s.student_id,s.class_id,${SEALS_COUNTED_SQL_V1} AS counted,
-          h.generation||':'||e.revision::text AS revision,c.fingerprint,c.seals,statement_timestamp() AS now
+          h.generation||':'||e.revision::text AS revision,c.fingerprint,c.seals,y.closed_terms,
+          statement_timestamp() AS now
         FROM student_portal.student_year_v1 s
+        LEFT JOIN student_portal.academic_year_policy_v1 y ON y.academic_year=s.academic_year
         LEFT JOIN student_portal.account a ON a.id=s.account_id
         LEFT JOIN student_portal.publication_source_head_v2 h ON h.academic_year=s.academic_year
         LEFT JOIN LATERAL (SELECT revision,prepared_at FROM student_portal.publication_source_v2
@@ -78,7 +81,7 @@ export async function countSealsV1(
     if (!row.counted || row.class_id === null) return [];
     const student = students[index]!;
     const counted = { ...student, classId: row.class_id };
-    const fingerprint = sealCacheFingerprintV1(counted, row.revision);
+    const fingerprint = sealCacheFingerprintV1(counted, row.revision, row.closed_terms ?? 0);
     if (row.fingerprint !== fingerprint) return [{ row, student, counted, fingerprint }];
     student.seals = row.seals;
     return [];

@@ -1,0 +1,175 @@
+/* A student at the desk. All in metres (--m) from the middle of the head, which is on the seat's own
+ * mark: the layers were drawn in the camera of the room's picture. */
+.tr-sitting {
+  position: relative;
+  display: block;
+  width: var(--face);
+  height: var(--face);
+}
+.tr-figure {
+  --wide: 1.02;
+  --high: 1.3;
+  --left: -0.6;
+  --top: -0.25;
+  --hip: 61.8% 56.7%;
+  --shoulder: 59.8% 40%;
+  --lower: -0.065;
+  --behind: 0.07;
+
+  position: absolute;
+  /* The mark is over the chair's middle, a little lower than this head. */
+  top: calc(50% + var(--lower) * var(--m) * 1px);
+  left: calc(50% + var(--behind) * var(--m) * 1px);
+  width: calc(var(--wide) * var(--m) * 1px);
+  height: calc(var(--high) * var(--m) * 1px);
+  margin: calc(var(--top) * var(--m) * 1px) 0 0 calc(var(--left) * var(--m) * 1px);
+}
+.tr-figure[data-size='behind'] {
+  --wide: 0.72;
+  --high: 1.46;
+  --left: -0.36;
+  --top: -0.36;
+  --hip: 50% 57.5%;
+  --shoulder: 68.7% 38%;
+  --lower: -0.17;
+  --behind: 0;
+}
+.tr-figure[data-size='phone'] {
+  --wide: 0.72;
+  --high: 1.38;
+  --left: -0.36;
+  --top: -0.42;
+  --hip: 50% 59%;
+  --shoulder: 68.7% 41%;
+  --lower: -0.1;
+  --behind: 0;
+}
+.tr-figure img,
+.tr-body,
+.tr-arm {
+  position: absolute;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  inset: 0;
+  user-select: none;
+}
+.tr-body {
+  animation: tr-sway 7s var(--late) ease-in-out infinite;
+  transform-origin: var(--hip);
+}
+/* From the door the arm is in front of the body; from behind, on the other side of it. */
+.tr-figure[data-size='side'] .tr-arm {
+  z-index: 1;
+}
+.tr-arm {
+  animation: tr-write 3.4s var(--late) ease-in-out infinite;
+  transform-origin: var(--shoulder);
+}
+.tr-head {
+  position: absolute;
+  z-index: 2;
+  top: calc(var(--top) * -100% / var(--high));
+  left: calc(var(--left) * -100% / var(--wide));
+  width: 0;
+  height: 0;
+  animation: tr-look 11s var(--late) ease-in-out infinite;
+}
+.tr-head > * {
+  position: absolute;
+  top: calc(var(--face) / -2);
+  left: calc(var(--face) / -2);
+}
+.tr-figure[data-way='1'] .tr-body {
+  animation-duration: 8.6s;
+}
+.tr-figure[data-way='1'] .tr-arm {
+  animation-duration: 5.2s;
+}
+.tr-figure[data-way='2'] .tr-body {
+  animation-duration: 6.1s;
+  animation-direction: reverse;
+}
+.tr-figure[data-way='2'] .tr-head {
+  animation-duration: 14s;
+  animation-direction: reverse;
+}
+@keyframes tr-sway {
+  50% {
+    transform: rotate(-2.2deg) scaleY(1.012);
+  }
+}
+@keyframes tr-write {
+  30% {
+    transform: rotate(-3deg);
+  }
+  60% {
+    transform: rotate(1.5deg);
+  }
+}
+@keyframes tr-look {
+  12%,
+  30% {
+    transform: translate(calc(var(--m) * -0.018px), calc(var(--m) * 0.014px)) rotate(-7deg);
+  }
+  46%,
+  62% {
+    transform: translate(calc(var(--m) * 0.014px), 0) rotate(6deg);
+  }
+  78% {
+    transform: none;
+  }
+}
+
+.tr-room[data-figures='true'] .tr-students button {
+  --face: calc(var(--m) * 0.31px);
+
+  top: calc(var(--face) / -2);
+}
+.tr-room[data-figures='true'] .tr-students .avatar {
+  box-shadow:
+    0 0 0 1.5px #fff,
+    0 0 0 3.5px var(--level);
+}
+/* The name is at the body's back, over the chair: whoever is in front has their head at the other
+ * side of it. */
+.tr-room[data-figures='true'] .tr-students button > span + span {
+  z-index: 3;
+  align-self: flex-start;
+  margin: calc(var(--m) * 0.17px) 0 0 calc(38px - var(--m) * 0.04px);
+  font-size: clamp(9.5px, var(--m) * 0.16px, 12px);
+}
+/* Seen from behind, the row in front would cover it there: it goes beside the head. */
+.tr-room[data-figures='true'] .tr-students button:has([data-size='behind']) > span + span {
+  margin: calc(var(--face) * -0.5 - 7px) 0 0 calc(40px + var(--face) * 0.5);
+}
+.tr-students button:has([data-size='behind']) b {
+  right: calc(50% + var(--face) * 0.42);
+  left: auto;
+}
+@media (max-width: 759px) {
+  .tr-room[data-figures='true'] .tr-students {
+    --name: 9px;
+  }
+  .tr-room[data-figures='true'] .tr-students button {
+    --face: calc(var(--m) * 0.35px);
+  }
+  .tr-room[data-figures='true'] .tr-students .avatar {
+    box-shadow:
+      0 0 0 1px #fff,
+      0 0 0 2.5px var(--level);
+  }
+  /* A larger body for its place, or it would hardly be seen. */
+  .tr-figure {
+    scale: 1.2;
+    transform-origin: 50% 30.4%;
+  }
+  .tr-figure .tr-head {
+    scale: 0.8333;
+  }
+  .tr-room[data-figures='true'] .tr-students button > span + span {
+    padding: 0 4px;
+    margin: calc(var(--m) * 0.05px) 0 0 calc(31px + var(--m) * 0.13px);
+    font-size: 9px;
+  }
+}

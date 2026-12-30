@@ -171,8 +171,15 @@ const editions = async () =>
   Number(
     (await owner.unsafe('SELECT count(*) AS n FROM student_portal.publication_source_v2'))[0]!.n,
   );
-const prune = async () =>
-  Number((await portal.unsafe('SELECT student_portal.prune_publication_source_v1() AS n'))[0]!.n);
+/** The hourly pruning, an hour after the last edition: one just taken the place of stays a while. */
+const prune = async () => {
+  await owner.unsafe(
+    "UPDATE student_portal.publication_source_v2 SET prepared_at=prepared_at-interval '1 hour'",
+  );
+  return Number(
+    (await portal.unsafe('SELECT student_portal.prune_publication_source_v1() AS n'))[0]!.n,
+  );
+};
 const count = async (table: string) =>
   Number((await owner.unsafe('SELECT count(*) AS n FROM student_portal.' + table))[0]!.n);
 
@@ -732,10 +739,12 @@ it('uses exactly the existing canonical academic engine for the prepared source'
   const link = { academicYear: 2026 as const, studentId: 746001 };
   const expected = await readLiveSourceV1(portal, link, revision);
   const raw = await owner.unsafe(
-    'SELECT payload_json FROM student_portal.publication_source_v2 WHERE student_id=746001 ORDER BY revision DESC LIMIT 1',
+    `SELECT payload_json,(SELECT points FROM student_portal.academic_year_policy_v1 WHERE academic_year=2026) AS year_points
+    FROM student_portal.publication_source_v2 WHERE student_id=746001 ORDER BY revision DESC LIMIT 1`,
   );
   const actual = reader.projectPreparedSourceV2(link, revision, {
     ...raw[0]!.payload_json,
+    year_points: raw[0]!.year_points,
     account_id: own,
     data_version: revision,
   });

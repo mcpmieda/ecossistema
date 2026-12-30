@@ -306,7 +306,7 @@ export async function graphDownloadWorkbookV1(
 }
 
 /** The body, read up to `maxBytes`: without a Content-Length a huge file is refused, not held in memory. */
-async function readBoundedV1(response: Response, maxBytes: number): Promise<ArrayBuffer> {
+export async function readBoundedV1(response: Response, maxBytes: number): Promise<ArrayBuffer> {
   const reader = response.body?.getReader();
   if (!reader) return new ArrayBuffer(0);
   const chunks: Uint8Array[] = [];

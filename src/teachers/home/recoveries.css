@@ -1,0 +1,126 @@
+/* The final recoveries: the sheet of the class with who takes them, each trimester's grade and, beside
+ * it, the one that takes its place. */
+.ts-rec > header > p {
+  display: flex;
+  flex: 1;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.ts-rec > header small {
+  color: var(--quiet);
+  font-size: 12.5px;
+  font-weight: 500;
+}
+.ts-rec > p {
+  padding: 40px;
+  color: var(--quiet);
+  text-align: center;
+}
+.ts-rec__wait {
+  display: block;
+  height: calc(var(--line) * 4);
+  border-radius: 12px;
+  animation: ts-rec-wait 1.2s ease-in-out infinite alternate;
+  background: #f1f3fa;
+}
+@keyframes ts-rec-wait {
+  to {
+    opacity: 0.45;
+  }
+}
+.ts-rec .ts-half {
+  --line: 42px;
+}
+.ts-rec tbody th > span {
+  display: flex;
+  height: 100%;
+  align-items: center;
+  gap: 7px;
+  padding: 0 4px 0 6px;
+  font-weight: 550;
+  letter-spacing: -0.01em;
+  text-align: left;
+}
+.ts-rec tbody th > span > span:last-of-type {
+  overflow: hidden;
+  min-width: 0;
+  flex: 1;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ts-rec tbody th button {
+  width: auto;
+  height: 26px;
+  flex: none;
+  padding: 0 10px;
+  border-radius: 8px;
+  background: #eceef6;
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 600;
+  transition: background-color 0.2s;
+}
+.ts-rec tbody th button:hover {
+  background: #dfe3f2;
+}
+.ts-rec td > div {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.ts-rec td > div > .tr-field {
+  height: var(--line);
+}
+.ts-rec em {
+  padding: 3px 9px;
+  border-radius: 8px;
+  background: #faf0d9;
+  color: #8a5a00;
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.ts-rec em[data-tone='passing'] {
+  background: var(--passing-soft);
+  color: var(--passing);
+}
+.ts-rec em[data-tone='below'] {
+  background: var(--below-soft);
+  color: var(--below);
+}
+@media (max-width: 759px) {
+  .ts-rec > header > p {
+    flex-basis: 100%;
+    order: 3;
+  }
+  .ts-rec .ts-half {
+    --line: 62px;
+  }
+  .ts-rec .ts-half thead th:nth-child(2) {
+    width: auto;
+  }
+  .ts-rec .ts-half thead th:nth-child(n + 3) {
+    width: 50px;
+  }
+  /* The name over what is done with it, and each grade over its recovery. */
+  .ts-rec tbody th > span {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 3px;
+  }
+  .ts-rec tbody th > span > span:last-of-type {
+    width: 100%;
+    flex: none;
+  }
+  .ts-rec td > div {
+    flex-direction: column;
+    gap: 5px;
+  }
+  .ts-rec td > div > .tr-field {
+    height: 26px;
+  }
+}

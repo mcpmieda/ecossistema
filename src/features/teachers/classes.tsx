@@ -1,0 +1,163 @@
+import { useState } from 'react';
+import { DoorOpen, School, TriangleAlert } from 'lucide-react';
+import { compareSourceSubjectPresentationV1 } from '../../../shared/gradebook-contracts/source/subject-abbreviations-v1';
+import {
+  SCHOOL_ROOMS_V1,
+  type OfferV1,
+  type SchoolClassV1,
+  type ShiftV1,
+} from '../../../shared/teachers/panel-v1';
+import {
+  DeskCardV1,
+  DeskChoiceV1,
+  DeskGroupV1,
+  DeskPanelV1,
+  DeskStatsV1,
+  DeskStatV1,
+  DeskTableV1,
+  DeskV1,
+  DeskValueV1,
+} from '../../shared/ui/desk-v1';
+import { byCode, crowdedRooms, usePanel } from './panel-data';
+import { Pick } from './parts';
+
+const SHIFTS = { M: 'Manhã', T: 'Tarde' } as const;
+const ROOMS = SCHOOL_ROOMS_V1.map((room) => ({ id: String(room), name: `Sala ${room}` }));
+/** Of a room, by how many classes are in it; more than one is too many. */
+const ROOM_STATES = ['free', 'used'] as const;
+
+/** Who teaches it, by the name the Smecel has, or what is wrong. */
+function OfferCell({ offer }: Readonly<{ offer: OfferV1 | undefined }>) {
+  const { panel } = usePanel();
+  const names = (offer?.teachers ?? []).map((code) => {
+    const item = panel.smecel.find((teacher) => teacher.code === code);
+    const account = panel.teachers.find(({ oid }) => oid === item?.oid);
+    return { name: account?.name ?? item?.name ?? code, known: account !== undefined };
+  });
+  const [first] = names;
+  if (!first) return <DeskValueV1 tone="danger">Falta</DeskValueV1>;
+  if (names.length > 1)
+    return (
+      <span title={names.map(({ name }) => name).join(' e ')}>
+        <DeskValueV1 tone="danger">{names.length} nomes</DeskValueV1>
+      </span>
+    );
+  return (
+    <span title={first.name} data-known={first.known}>
+      {first.name.split(' ')[0]!.toLowerCase()}
+    </span>
+  );
+}
+
+export function ClassesSection() {
+  const { panel, busy, change } = usePanel();
+  const [shift, setShift] = useState<ShiftV1>('M');
+  const crowded = crowdedRooms(panel.classes);
+  const classes = panel.classes.filter((item) => item.shift === shift).sort(byCode);
+  const subjects = [
+    ...new Set(panel.classes.flatMap(({ offers }) => offers.map(({ subject }) => subject))),
+  ].sort(compareSourceSubjectPresentationV1);
+  const offers = panel.classes.flatMap((item) => item.offers);
+  const without = offers.filter(({ teachers }) => !teachers.length).length;
+  const doubled = offers.filter(({ teachers }) => teachers.length > 1).length;
+  const roomless = panel.classes.filter(({ room }) => room === null).length;
+  const inRoom = (room: number): SchoolClassV1[] => classes.filter((item) => item.room === room);
+  return (
+    <DeskV1
+      panel={
+        <DeskPanelV1
+          icon={School}
+          title="Turmas e salas"
+          note={`${panel.classes.length} turmas em ${SCHOOL_ROOMS_V1.length} salas`}
+        >
+          <DeskGroupV1 label="Turno" columns={2}>
+            <DeskChoiceV1<ShiftV1>
+              label="Turno"
+              strong
+              value={shift}
+              onChange={setShift}
+              items={[
+                { id: 'M', label: SHIFTS.M },
+                { id: 'T', label: SHIFTS.T },
+              ]}
+            />
+          </DeskGroupV1>
+          <DeskGroupV1 label="Salas">
+            <ul className="tpanel-rooms">
+              {SCHOOL_ROOMS_V1.map((room) => {
+                const here = inRoom(room);
+                return (
+                  <li key={room} data-state={ROOM_STATES[here.length] ?? 'crowded'}>
+                    <small>Sala {room}</small>
+                    <strong>{here.map(({ code }) => code).join(' e ') || '–'}</strong>
+                  </li>
+                );
+              })}
+            </ul>
+          </DeskGroupV1>
+        </DeskPanelV1>
+      }
+    >
+      <DeskStatsV1 label="Para resolver">
+        <DeskStatV1
+          icon={TriangleAlert}
+          tone={without ? 'danger' : 'neutral'}
+          label="Matérias sem professor"
+          value={without}
+        />
+        <DeskStatV1
+          icon={TriangleAlert}
+          tone={doubled ? 'danger' : 'neutral'}
+          label="Com mais de um professor"
+          value={doubled}
+        />
+        <DeskStatV1
+          icon={DoorOpen}
+          tone={roomless + crowded.size ? 'warning' : 'neutral'}
+          label="Turmas sem sala ou juntas"
+          value={roomless + crowded.size}
+        />
+      </DeskStatsV1>
+      <DeskCardV1
+        icon={School}
+        title={`Turmas da ${SHIFTS[shift].toLowerCase()}`}
+        count={classes.length}
+      >
+        <div className="tpanel-grid">
+          <DeskTableV1
+            label={`Turmas da ${SHIFTS[shift].toLowerCase()}`}
+            region="Salas e professores de cada turma"
+            columns={['Turma', 'Sala', ...subjects]}
+          >
+            {classes.map((item) => (
+              <tr key={item.id} className="table__row desk-line">
+                <th scope="row" className="table__cell">
+                  {item.code}
+                </th>
+                <td className="table__cell">
+                  <Pick
+                    label={`Sala do ${item.code}`}
+                    hidden
+                    items={ROOMS}
+                    value={item.room === null ? null : String(item.room)}
+                    empty="Escolher"
+                    tone={item.room === null || crowded.has(item.id) ? 'warning' : undefined}
+                    isDisabled={busy}
+                    onChange={(room) =>
+                      void change({ operation: 'room', classId: item.id, room: Number(room) })
+                    }
+                  />
+                </td>
+                {subjects.map((subject) => (
+                  <td key={subject} className="table__cell">
+                    <OfferCell offer={item.offers.find((offer) => offer.subject === subject)} />
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </DeskTableV1>
+        </div>
+      </DeskCardV1>
+    </DeskV1>
+  );
+}

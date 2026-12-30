@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { gradebookAcademicYearSchemaV2 as year } from '../academic-year-v2';
+import { MOST_ACTIVITIES_V1, yearPointsProblemsV1, yearPointsSchemaV1 } from './year-points-v1';
 
 const ASSESSMENT_NAME_KEYS_V1 = ['1:1', '1:2', '2:1', '2:2', '3:1', '3:2'] as const;
 const name = z
@@ -31,6 +32,26 @@ const version = z.number().int().nonnegative().safe();
 const regimentLimit = z.number().int().min(0).max(999);
 /** Disciplinas abaixo do mínimo após a recuperação que ainda vão ao Conselho; 0, sem limite. */
 const councilLimit = z.number().int().min(0).max(999);
+const term = z.union([z.literal(1), z.literal(2), z.literal(3)]);
+/** The activities the school leaves ready: with a name, a maximum or both, one in each place. */
+const activities = z
+  .array(
+    z
+      .object({
+        term,
+        position: z.number().int().min(1).max(MOST_ACTIVITIES_V1),
+        name: name.nullable(),
+        maximumMilli: z.number().int().positive().max(1_000_000).nullable(),
+      })
+      .strict()
+      .refine((value) => value.name !== null || value.maximumMilli !== null, 'Empty activity'),
+  )
+  .max(3 * MOST_ACTIVITIES_V1)
+  .refine(
+    (values) =>
+      new Set(values.map((item) => `${item.term}:${item.position}`)).size === values.length,
+    'Two activities in one place',
+  );
 export const assessmentNamesRequestSchemaV1 = z.discriminatedUnion('operation', [
   z.object({ contractVersion: z.literal(1), operation: z.literal('read'), year }).strict(),
   z
@@ -66,6 +87,17 @@ export const assessmentNamesRequestSchemaV1 = z.discriminatedUnion('operation', 
       previousCouncilRule: z.boolean(),
     })
     .strict(),
+  z
+    .object({
+      contractVersion: z.literal(1),
+      operation: z.literal('save-points'),
+      year,
+      points: yearPointsSchemaV1,
+      assessmentsBySchool: z.boolean(),
+      activities,
+    })
+    .strict()
+    .refine((value) => !yearPointsProblemsV1(value.points, value.activities).length, 'Points'),
 ]);
 export const assessmentNamesResponseSchemaV1 = z.union([
   z
@@ -78,12 +110,25 @@ export const assessmentNamesResponseSchemaV1 = z.union([
       regimentLimit,
       councilLimit,
       previousCouncilRule: z.boolean(),
+      points: yearPointsSchemaV1,
+      /** Whether what each assessment is worth is the school's, for every class. Otherwise each teacher
+       * says it, in each class's subject, within what the two are worth together. */
+      assessmentsBySchool: z.boolean(),
+      activities,
+      /** Whether the grades of the year are typed in the site: the points of a year of workbooks are
+       * its workbooks'. */
+      gradesOnSite: z.boolean(),
+      /** Whether the year already has a grade, which other points calculate again. */
+      graded: z.boolean(),
     })
     .strict(),
   z
     .object({
       contractVersion: z.literal(1),
       state: z.enum(['invalid-request', 'not-authorized', 'not-found', 'conflict', 'unavailable']),
+      /** With `conflict`: a grade or an activity of the trimester is already above what the points
+       * would give it. */
+      term: term.optional(),
     })
     .strict(),
 ]);

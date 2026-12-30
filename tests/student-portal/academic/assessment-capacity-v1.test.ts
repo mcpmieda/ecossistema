@@ -17,7 +17,8 @@ const subject = (length: number) => ({
     { period: 'T1' as const, final: { kind: 'absent' as const }, partials: partials(length) },
   ],
 });
-it.each([0, 12, 13])(
+// The two assessments, the parallel test, ten activities and those of the class the student left.
+it.each([0, 13, 14])(
   'preserves all %s legitimate assessments in both sides of the academic boundary',
   (length) => {
     const academic = academicSubjectSchemaV1.parse({
@@ -29,10 +30,10 @@ it.each([0, 12, 13])(
     expect(self.periods[0]?.partials).toHaveLength(length);
   },
 );
-it('rejects a fourteenth assessment instead of allowing unbounded input', () => {
+it('rejects one more instead of allowing unbounded input', () => {
   expect(
-    academicSubjectSchemaV1.safeParse({ ...subject(14), officialAnnual: { kind: 'absent' } })
+    academicSubjectSchemaV1.safeParse({ ...subject(15), officialAnnual: { kind: 'absent' } })
       .success,
   ).toBe(false);
-  expect(subjectV1.safeParse(subject(14)).success).toBe(false);
+  expect(subjectV1.safeParse(subject(15)).success).toBe(false);
 });

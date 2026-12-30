@@ -1,0 +1,674 @@
+/* What the scene on stage stands on: its own colour, deeper, which the stage melts into and the rest
+   of the page continues. It changes with the scene, at the same pace. */
+@property --ground {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #10307e;
+}
+.th-page {
+  --ground-aula: #10307e;
+  --ground-ajuda: #6d1120;
+  --ground-escola: #2a5fb4;
+  --ground: var(--ground-aula);
+
+  min-height: calc(100 * var(--svh));
+  background: linear-gradient(transparent 60%, rgb(5 8 40 / 0.3)) var(--ground);
+  transition: --ground 0.8s ease-in-out;
+}
+.th-page:has([data-light='tarde']) {
+  --ground-aula: #17465a;
+  --ground-escola: #7d4470;
+}
+.th-page:has([data-light='noite']) {
+  --ground-aula: #0a1a3a;
+  --ground-escola: #14184f;
+}
+.th-page:has([data-scene='ajuda'][data-state='in']) {
+  --ground: var(--ground-ajuda);
+}
+.th-page:has([data-scene='escola'][data-state='in']) {
+  --ground: var(--ground-escola);
+}
+/* The stage: from side to side of the page, as tall as leaves the whole day in sight. */
+.th-stage {
+  --x: 0;
+  --y: 0;
+
+  position: relative;
+  display: grid;
+  overflow: hidden;
+  height: clamp(380px, min(100 * var(--svh) - 268px, 50 * var(--vw) + 50px), 690px);
+}
+.tr {
+  /* The foot of the stage, where the line of the day goes. */
+  --foot: 32px;
+}
+.th-scene {
+  /* It melts into its ground, already there where the line of the day is read. */
+  --melt: linear-gradient(
+    transparent calc(100% - var(--foot) - 76px),
+    color-mix(in srgb, var(--own) 26%, transparent) calc(100% - var(--foot) - 38px),
+    color-mix(in srgb, var(--own) 78%, transparent) calc(100% - var(--foot) + 4px),
+    var(--own) calc(100% - 12px)
+  );
+
+  display: grid;
+  overflow: hidden;
+  padding: 50px 24px var(--foot);
+  column-gap: 26px;
+  grid-area: 1 / 1;
+  grid-template-columns: minmax(0, 1fr) 272px;
+  /* Out of sight but already drawn: hidden, its pictures would be read only when it comes in, and
+     the first time stuttered (measured 28/12/2026: a frame of 350 ms, now 50). */
+  opacity: 0;
+}
+.th-scene[data-state='in'] {
+  opacity: 1;
+}
+/* The scene that leaves stays in front and fades away over the next one. */
+.th-scene[data-state='out'] {
+  z-index: 1;
+  animation: th-leave 0.8s ease-in-out both;
+}
+@keyframes th-leave {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+/* The light of the lesson, by the hour: the sun coming up over turquoise, the afternoon turning to
+   gold and, at night, a lamp over the object. Where the words are it is always deeper. */
+.th-scene[data-scene='aula'] {
+  --own: var(--ground-aula);
+  --sky: #1138a0, #0a74c6 40%, #14aac6 74%, #1c93b4;
+  --sun: #fffbe0, rgb(255 236 138 / 0.94) 18%, rgb(140 232 200 / 0.6) 46%, transparent 78%;
+  --sun-at: 54% 72% at 43% 84%;
+  --words: rgb(8 34 116 / 0.62);
+  --words-to: 90deg;
+
+  background:
+    var(--melt), linear-gradient(var(--words-to), transparent 38%, 60%, var(--words) 74%),
+    radial-gradient(var(--sun-at), var(--sun)), linear-gradient(var(--sky));
+}
+.th-stage[data-light='tarde'] .th-scene[data-scene='aula'] {
+  --sky: #0e2b66, #13648a 34%, #4b9c8c 60%, #f0ae48 88%;
+  --sun: #fff8da, rgb(255 218 110) 20%, rgb(255 172 54 / 0.72) 46%, transparent 80%;
+  --words: rgb(6 32 64 / 0.68);
+}
+.th-stage[data-light='noite'] .th-scene[data-scene='aula'] {
+  --sky: #040916, #081a3c 56%, #061026;
+  --sun:
+    rgb(255 226 168 / 0.9), rgb(255 170 74 / 0.54) 30%, rgb(222 92 20 / 0.24) 58%, transparent 82%;
+  --sun-at: 38% 82% at 28% 46%;
+  --words: rgb(34 96 176 / 0.38);
+}
+.th-scene[data-scene='ajuda'] {
+  --own: var(--ground-ajuda);
+
+  background:
+    var(--melt), radial-gradient(48% 80% at 46% 60%, #e0485a, transparent),
+    linear-gradient(#7c1424, #b52639 60%, #6d1120);
+}
+.th-scene[data-scene='escola'] {
+  --own: var(--ground-escola);
+
+  background:
+    var(--melt), radial-gradient(46% 64% at 54% 90%, #d8ebff, transparent),
+    linear-gradient(#2a62c8, #6aa8f0 72%, #4c8fe0);
+}
+.th-stage[data-light='tarde'] .th-scene[data-scene='escola'] {
+  background:
+    var(--melt), radial-gradient(56% 70% at 46% 86%, #ffd9a0, transparent),
+    linear-gradient(#3b3f94, #c9718a 66%, #e59a72);
+}
+.th-stage[data-light='noite'] .th-scene[data-scene='escola'] {
+  background:
+    var(--melt), radial-gradient(50% 60% at 46% 82%, #3d3a8a, transparent),
+    linear-gradient(#080a2b, #1a1f63);
+}
+
+/* The object at the left and, behind it, the letters at the right. */
+.th-set {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  flex-direction: row-reverse;
+  align-items: flex-end;
+  container-type: size;
+  justify-content: safe center;
+  perspective: 1100px;
+}
+.th-big {
+  --step: 44px;
+
+  flex: none;
+  margin-bottom: 11cqh;
+  font-size: min(84cqh, 56cqw / var(--ems));
+  font-weight: 900;
+  letter-spacing: -0.06em;
+  line-height: 0.72;
+  white-space: nowrap;
+  translate: calc(var(--x) * 22px) calc(var(--y) * 12px);
+  transition: translate 0.5s ease-out;
+}
+/* It gives way when the letters are wide, and hides only their edge. */
+.th-object {
+  --lap: 18cqh;
+  --step: 70px;
+
+  z-index: 1;
+  min-width: 0;
+  height: 101cqh;
+  flex: 0 1 auto;
+  margin: 0 calc(var(--lap) * -1) 1cqh 0;
+  object-fit: contain;
+  object-position: 50% 100%;
+  rotate: y calc(var(--x) * 7deg);
+  translate: calc(var(--x) * -34px) calc(var(--y) * -14px);
+  transition:
+    translate 0.5s ease-out,
+    rotate 0.5s ease-out;
+}
+/* A short step from the left to the right: what arrives comes from just behind and what leaves goes
+   just ahead, both in transparency. The object, nearer, moves a little more than the letters
+   (`--step`). */
+.th-scene[data-state='in'] :is(.th-big, .th-object) {
+  animation: th-come 0.9s 0.3s cubic-bezier(0.22, 0.7, 0.3, 1) both;
+}
+.th-scene[data-state='in'] .th-info {
+  animation: th-come 0.8s 0.42s cubic-bezier(0.22, 0.7, 0.3, 1) both;
+}
+.th-scene[data-state='out'] :is(.th-big, .th-object, .th-info) {
+  animation: th-pass 0.45s cubic-bezier(0.4, 0, 0.8, 0.7) both;
+}
+@keyframes th-come {
+  from {
+    opacity: 0;
+    transform: translateX(calc(var(--step) * -1)) scale(0.97);
+  }
+}
+@keyframes th-pass {
+  to {
+    opacity: 0;
+    transform: translateX(var(--step)) scale(1.03);
+  }
+}
+/* A name in giant letters coming up, in the other pages. */
+@keyframes th-rise {
+  from {
+    opacity: 0;
+    transform: translateY(26%);
+  }
+}
+.th-school {
+  --lap: 0px;
+
+  height: auto;
+  flex-basis: min(70cqw, 158cqh);
+}
+/* The long shadow of the afternoon dies away before the stage ends. */
+.th-school[data-light='tarde'] img {
+  mask-image: linear-gradient(#000 59%, transparent 66%);
+}
+
+/* The room, with the lights going down. The number stands beside it: 28px is how much the two come
+   closer when the pointer is at the far left. */
+.th-scene[data-scene='ajuda'] .th-big {
+  font-size: min(84cqh, 42cqw / var(--ems));
+}
+.th-room {
+  --lap: calc(-28px - 3cqh);
+
+  position: relative;
+  height: auto;
+  flex-basis: min(72cqw, 96cqh * var(--ratio));
+  aspect-ratio: var(--ratio);
+}
+.th-room img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.th-room img + img {
+  filter: brightness(0.34) saturate(0.6);
+}
+.th-scene[data-state='in'] .th-room img + img {
+  animation: th-dim 0.9s 1.4s ease both;
+}
+.th-room i {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  margin: -6px 0 0 -6px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: #17a06a;
+  box-shadow: 0 3px 5px rgb(0 0 0 / 0.4);
+}
+.th-room i[data-level='below'] {
+  background: #f0344b;
+}
+.th-room i[data-level='none'] {
+  background: #9aa0b8;
+}
+.th-room i[data-help='true'] {
+  transform: scale(1.45);
+}
+.th-room i[data-help='false'] {
+  opacity: 0.14;
+}
+.th-scene[data-state='in'] .th-room i[data-help='true'] {
+  animation: th-call 0.6s 1.6s var(--ease) both;
+}
+.th-scene[data-state='in'] .th-room i[data-help='false'] {
+  animation: th-fade 0.8s 1.4s ease both;
+}
+@keyframes th-dim {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes th-call {
+  from {
+    transform: none;
+  }
+}
+@keyframes th-fade {
+  from {
+    opacity: 1;
+  }
+}
+
+/* What the letters mean. */
+.th-info {
+  --step: 20px;
+
+  display: grid;
+  align-content: end;
+  justify-items: start;
+  gap: 8px;
+  padding-bottom: 72px;
+}
+.th-info h2 {
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.035em;
+  line-height: 1.08;
+  text-wrap: balance;
+}
+/* The letters already say the class. */
+.th-info h2 > span {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+}
+.th-info p {
+  font-size: 14px;
+  line-height: 1.35;
+  opacity: 0.92;
+}
+.th-info > div {
+  display: flex;
+  gap: 6px;
+  margin-top: 4px;
+}
+.th-info em {
+  padding: 2px 10px;
+  border-radius: 99px;
+  background: rgb(255 255 255 / 0.18);
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 600;
+}
+.th-info em[data-now='true'] {
+  background: var(--crimson);
+}
+.th-faces {
+  display: grid;
+  width: 100%;
+  padding: 0;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  list-style: none;
+}
+.th-faces button {
+  display: grid;
+  width: 100%;
+  justify-items: center;
+  gap: 1px;
+  padding: 4px 0;
+  border-radius: 12px;
+  font-size: 12px;
+}
+.th-faces button:hover {
+  background: rgb(255 255 255 / 0.14);
+}
+.th-faces small {
+  font-size: 12px;
+  font-weight: 700;
+}
+.th-weeks {
+  display: flex;
+  width: 100%;
+  gap: 3px;
+}
+.th-weeks i {
+  height: 8px;
+  flex: 1;
+  border-radius: 3px;
+  background: rgb(255 255 255 / 0.32);
+}
+.th-weeks i[data-past='true'] {
+  background: #fff;
+}
+
+.th-hello {
+  z-index: 2;
+  width: 272px;
+  margin: 60px 24px 0;
+  align-self: start;
+  grid-area: 1 / 1;
+  justify-self: end;
+  pointer-events: none;
+}
+.th-hello h1 {
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.2;
+}
+.th-hello p {
+  font-size: 13px;
+  opacity: 0.86;
+}
+
+/* The three scenes in small, always in sight. */
+.th-acts {
+  z-index: 3;
+  display: grid;
+  width: 272px;
+  margin: 0 24px calc(var(--foot) + 12px);
+  align-self: end;
+  gap: 5px;
+  grid-area: 1 / 1;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+  justify-self: end;
+}
+.th-acts button {
+  position: relative;
+  display: grid;
+  overflow: hidden;
+  height: 44px;
+  align-content: center;
+  padding: 0 10px 2px;
+  border-radius: 12px;
+  background: rgb(255 255 255 / 0.14);
+  text-align: left;
+  transition: background-color 0.2s;
+}
+.th-acts button:hover {
+  background: rgb(255 255 255 / 0.24);
+}
+.th-acts button[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 2px rgb(255 255 255 / 0.45);
+}
+.th-acts strong {
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  line-height: 1.1;
+}
+.th-acts span {
+  font-size: 11px;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+/* A new number and its name, when the school has something else to tell. */
+.th-acts :is(strong, span) {
+  animation: th-swap 0.5s ease;
+}
+@keyframes th-swap {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+/* Round the scene on stage, the time it still has; none while the mouse or the keyboard is there, and
+   it starts over when they leave. */
+.th-time {
+  --out: -1px;
+
+  position: absolute;
+  z-index: 1;
+  overflow: visible;
+  width: calc(100% + 2 * var(--out));
+  height: calc(100% + 2 * var(--out));
+  fill: none;
+  inset: calc(-1 * var(--out));
+  pointer-events: none;
+  stroke: #fff;
+  stroke-dasharray: 100;
+  stroke-linecap: round;
+  stroke-width: 2px;
+}
+.th-time rect {
+  animation: th-timer 9s linear both;
+  rx: 11px;
+}
+@media (hover: hover) {
+  .th-stage:hover .th-time {
+    display: none;
+  }
+}
+.th-stage:has(:focus-visible) .th-time {
+  display: none;
+}
+@keyframes th-timer {
+  from {
+    stroke-dashoffset: 100;
+  }
+}
+
+/* The day, a detail at the foot of the stage: a short hairline, thicker where there is a lesson, and
+   the class over it. */
+.th-day {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  width: min(480px, 100% - 48px);
+  height: var(--foot);
+  margin: calc(var(--foot) * -1) 24px 0;
+  color: #fff;
+  gap: 16px;
+  grid-template-columns: 1fr 1fr;
+}
+.th-shift {
+  --line: 18px;
+
+  position: relative;
+  height: 26px;
+}
+.th-shift::before {
+  position: absolute;
+  top: calc(var(--line) + 1px);
+  width: 100%;
+  height: 1px;
+  background: linear-gradient(90deg, #fff var(--gone), rgb(255 255 255 / 0.3) 0);
+  content: '';
+}
+.th-shift button {
+  position: absolute;
+  top: 0;
+  display: flex;
+  height: 100%;
+}
+/* The lesson on the line, filled as it goes by. */
+.th-shift button::before {
+  position: absolute;
+  top: var(--line);
+  right: 2px;
+  left: 0;
+  height: 2px;
+  border-radius: 3px;
+  background: linear-gradient(90deg, #fff var(--done), rgb(255 255 255 / 0.58) 0);
+  content: '';
+}
+@media (prefers-reduced-motion: no-preference) {
+  .th-shift button::before {
+    transition: scale 0.2s;
+  }
+}
+.th-shift button:hover::before {
+  scale: 1 2;
+}
+.th-shift strong {
+  height: 15px;
+  padding: 0 5px;
+  border-radius: 99px;
+  margin-left: -5px;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 15px;
+  transition: background-color 0.2s;
+}
+.th-shift button:hover strong {
+  background: rgb(255 255 255 / 0.18);
+}
+.th-shift button[data-when='past'] strong {
+  opacity: 0.76;
+}
+.th-shift button[aria-pressed='true'] strong {
+  background: #fff;
+  color: var(--navy);
+  opacity: 1;
+}
+/* Where the day is. */
+.th-shift i {
+  position: absolute;
+  top: calc(var(--line) - 3px);
+  left: var(--gone);
+  width: 8px;
+  height: 8px;
+  border: 1.5px solid #fff;
+  border-radius: 50%;
+  margin-left: -4px;
+  background: var(--crimson);
+  box-shadow: 0 0 8px 1px rgb(255 255 255 / 0.45);
+  box-sizing: border-box;
+  pointer-events: none;
+}
+
+/* In a short window, the greeting and the words closer together. */
+@media (min-width: 760px) and (max-height: 680px) {
+  .th-hello {
+    margin-top: 52px;
+  }
+  .th-info {
+    gap: 6px;
+    padding-bottom: 66px;
+  }
+}
+@media (max-width: 759px) {
+  .th-stage {
+    height: auto;
+  }
+  .th-scene {
+    /* The words under the object are already on the ground. */
+    --melt: linear-gradient(
+      transparent calc(100% - var(--foot) - 330px),
+      color-mix(in srgb, var(--own) 70%, transparent) calc(100% - var(--foot) - 215px),
+      var(--own) calc(100% - var(--foot) - 130px)
+    );
+
+    padding: 142px 16px var(--foot);
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(calc(68 * var(--vw)), 1fr) auto;
+  }
+  .th-stage[data-light] .th-scene[data-scene='aula'] {
+    --sun-at: 92% 34% at 50% 42%;
+    --words-to: 180deg;
+  }
+  /* The letters across the screen, and the object under them, over their feet. */
+  .th-set {
+    display: block;
+  }
+  .th-big {
+    position: absolute;
+    top: 2cqh;
+    margin: 0;
+    font-size: min(60cqh, 92cqw / var(--ems));
+    inset-inline: 0;
+    text-align: center;
+  }
+  .th-scene[data-scene='ajuda'] .th-big {
+    top: 0;
+    font-size: min(44cqh, 92cqw / var(--ems));
+  }
+  .th-object {
+    position: absolute;
+    bottom: 0;
+    width: 100%;
+    height: 65cqh;
+    margin: 0;
+  }
+  .th-room {
+    --wide: min(86cqw, 66cqh * var(--ratio));
+
+    height: auto;
+    left: calc(50% - var(--wide) / 2);
+    width: var(--wide);
+  }
+  .th-info {
+    display: flex;
+    flex-wrap: wrap;
+    align-content: start;
+    align-items: center;
+    padding: 12px 0 70px;
+  }
+  .th-info h2 {
+    font-size: 21px;
+  }
+  .th-info :is(p, div) {
+    width: 100%;
+  }
+  .th-info .button {
+    height: 38px;
+    padding-inline: 14px;
+  }
+  .th-hello {
+    width: auto;
+    margin: 96px 16px 0;
+    justify-self: start;
+  }
+  .th-hello h1 {
+    font-size: 18px;
+  }
+  .th-acts {
+    width: auto;
+    margin: 0 16px calc(var(--foot) + 10px);
+    justify-self: stretch;
+  }
+  .th-acts button {
+    height: 48px;
+  }
+  .th-day {
+    width: auto;
+    margin-inline: 16px;
+  }
+  /* A finger needs more than the line. */
+  .th-shift button::after {
+    position: absolute;
+    inset: -8px 0;
+    content: '';
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .th-time {
+    display: none;
+  }
+}

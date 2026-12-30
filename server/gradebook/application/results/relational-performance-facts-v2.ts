@@ -1,10 +1,9 @@
 import { performanceResultCountsV2 } from '../../../../shared/gradebook-contracts/performance/relational-performance-v2';
 import {
+  BROUGHT_ACTIVITIES_SLOT_V1,
   resolveSimplifiedTermV1,
   resolveSimplifiedComponentRecoveryV1,
   recoveryToComeV1,
-  SIMPLIFIED_ANNUAL_MAXIMUM_MILLI_V1,
-  SIMPLIFIED_TERM_MAXIMUM_MILLI_V1,
   type SimplifiedAcademicTermV1,
   type SimplifiedInstrumentFactV1,
   type SimplifiedTermOutcomeV1,
@@ -16,13 +15,13 @@ import type {
   PerformanceModeV2,
   PerformancePeriodV2,
 } from '../../../../shared/gradebook-contracts/performance/relational-performance-v2';
+import type { YearPointsV1 } from '../../../../shared/gradebook-contracts/settings/year-points-v1';
 import { councilTotalMilliV1 } from '../../../../src/gradebook-domain/calculations/simplified/resolve-simplified-annual-outcome-v1';
 import { resolveStudentMarkPresentationV1 } from '../../../../src/gradebook-domain/calculations/simplified/resolve-student-mark-presentation-v1';
 
 export interface PerformanceFactV2 extends SimplifiedInstrumentFactV1 {
   readonly term: SimplifiedAcademicTermV1;
   readonly label: string;
-  readonly observed?: boolean;
 }
 export interface PerformanceClosingV2 {
   readonly am: readonly [number | null, number | null, number | null];
@@ -40,7 +39,10 @@ export const EMPTY_PERFORMANCE_CLOSING_V2: PerformanceClosingV2 = {
 };
 export interface PerformanceProjectionV2 {
   readonly offerId: number;
+  /** Of the class's own instruments. */
   readonly facts: readonly PerformanceFactV2[];
+  /** The activities brought from the class the student left, one a trimester. */
+  readonly brought: readonly PerformanceFactV2[];
   readonly terms: readonly [
     SimplifiedTermOutcomeV1 | null,
     SimplifiedTermOutcomeV1 | null,
@@ -48,7 +50,7 @@ export interface PerformanceProjectionV2 {
   ];
   readonly recovery: SimplifiedComponentRecoveryOutcomeV1 | null;
   readonly closing: PerformanceClosingV2;
-  readonly minimumApprovalMilli: number;
+  readonly points: YearPointsV1;
   /** A special student's component (`specialStudentV1`): no recovery, every grade in blue. */
   readonly special?: boolean;
 }
@@ -59,25 +61,34 @@ export function performanceRecoveryCellIsRelevantV2(cell: PerformanceCellV2): bo
 
 const TERMS = [1, 2, 3] as const;
 
+/** What of the student, or of the class, enters the calculation beside the marks. */
+interface PerformanceRulesV2 {
+  /** The Conselho recorded the blank recoveries as missed. */
+  readonly missingRecovery?: 'NC';
+  readonly regiment?: boolean;
+  readonly special?: boolean;
+  /** How many trimesters have their result, from the first; the others are under way. */
+  readonly settledTerms?: number;
+}
+
 /** No academic formula here: incomplete structural definitions remain unavailable. */
 export function projectPerformanceFactsV2(
   offerId: number,
-  facts: readonly PerformanceFactV2[],
+  /** Those of the class and, in their own place, the activities the student brings from another. */
+  all: readonly PerformanceFactV2[],
   closing: PerformanceClosingV2,
-  minimumApprovalMilli: number,
-  missingRecovery?: 'NC',
-  regiment = false,
-  special = false,
+  points: YearPointsV1,
+  { missingRecovery, regiment = false, special = false, settledTerms = 3 }: PerformanceRulesV2 = {},
 ): PerformanceProjectionV2 {
   const terms = TERMS.map((term) => {
-    const instruments = facts.filter((fact) => fact.term === term);
+    const instruments = all.filter((fact) => fact.term === term);
     if (
       ![1, 2].every((slot) =>
         instruments.some((fact) => fact.slot === slot && fact.maximumMilli !== null),
       )
     )
       return null;
-    return resolveSimplifiedTermV1({ term, instruments });
+    return resolveSimplifiedTermV1({ term, instruments, points, underWay: term > settledTerms });
   }) as unknown as PerformanceProjectionV2['terms'];
   const [t1, t2, t3] = terms;
   const recovery =
@@ -85,17 +96,48 @@ export function projectPerformanceFactsV2(
       ? resolveSimplifiedComponentRecoveryV1({
           terms: [t1, t2, t3],
           recovery: { 1: closing.rec[0], 2: closing.rec[1], 3: closing.rec[2] },
-          minimumApprovalMilli,
+          points,
           missingRecovery,
           regiment,
           special,
         })
       : null;
-  return { offerId, facts, closing, terms, recovery, minimumApprovalMilli, special };
+  const isBrought = ({ slot }: PerformanceFactV2) => slot === BROUGHT_ACTIVITIES_SLOT_V1;
+  return {
+    offerId,
+    facts: all.filter((fact) => !isBrought(fact)),
+    brought: all.filter(isBrought),
+    closing,
+    terms,
+    recovery,
+    points,
+    special,
+  };
 }
+
+/** A value of the component against its maximum and the year's minimum. */
+const meetsMinimumV2 = (
+  { points, special }: PerformanceProjectionV2,
+  valueMilli: number | null,
+  maximumMilli: number,
+) =>
+  resolveStudentMarkPresentationV1({
+    valueMilli,
+    maximumMilli,
+    annualMaximumMilli: points.annualMaximumMilli,
+    minimumApprovalMilli: points.minimumApprovalMilli,
+    special: special === true,
+  });
 
 type TermOutcomeV2 = PerformanceProjectionV2['terms'][number];
 type CellResultV2 = { state: PerformanceCellV2['state']; valueMilli: number | null };
+
+/** Whether the trimester, or some trimester of the year, is still under way. */
+export const underWayV2 = ({ terms }: PerformanceProjectionV2, period: PerformancePeriodV2) =>
+  terms.some((term) => term?.underWay && (period === 'annual' || period === term.term));
+/** Whether an instrument already says something of the student: a mark, or that it was not done. */
+export const isGradedV2 = ({ valueMilli, observed }: PerformanceFactV2) =>
+  valueMilli !== null || observed === true;
 
 /** The source's own result to compare with: U for the annual recovery, AM for a regular term. */
 function sourceReferenceV2(
@@ -115,10 +157,16 @@ function regularResultV2(
 ): CellResultV2 {
   const outcomes = period === 'annual' ? projection.terms : [term];
   if (!outcomes.every((value) => value !== null)) return { state: 'unavailable', valueMilli: null };
-  // BN-DEC-042: every result counts. "partial" only marks that some instrument is blank.
-  const state = outcomes.every((value) => value!.coverage.missingSlots.length === 0)
-    ? 'complete'
-    : 'partial';
+  const underWay = underWayV2(projection, period);
+  const graded = [...projection.facts, ...projection.brought].filter(isGradedV2);
+  if (underWay && !graded.some((fact) => period === 'annual' || period === fact.term))
+    return { state: 'not-recorded', valueMilli: null };
+  // BN-DEC-042: every result counts. "partial" only marks that some instrument is blank: in what is
+  // still under way, it is one to come.
+  const state =
+    underWay || outcomes.every((value) => value!.coverage.missingSlots.length === 0)
+      ? 'complete'
+      : 'partial';
   return {
     state,
     valueMilli: period === 'annual' ? projection.recovery!.originalTotalMilli : term!.roundedMilli,
@@ -192,14 +240,18 @@ function provisionalTotalV2(
 ): PerformanceCellV2['provisional'] | undefined {
   const valueMilli = projection.recovery?.provisionalTotalMilli ?? null;
   if (valueMilli === null) return undefined;
-  const meets = resolveStudentMarkPresentationV1({
-    valueMilli,
-    maximumMilli: SIMPLIFIED_ANNUAL_MAXIMUM_MILLI_V1,
-    minimumApprovalMilli: projection.minimumApprovalMilli,
-    special: projection.special === true,
-  });
+  const meets = meetsMinimumV2(projection, valueMilli, projection.points.annualMaximumMilli);
   return { valueMilli, level: meets ? 'at-or-above' : 'below' };
 }
+
+/** The year's total the Council decision in force raises, if one does. */
+const councilTotalV2 = (
+  { recovery, points }: PerformanceProjectionV2,
+  decision: number | null | undefined,
+) =>
+  recovery === null || decision == null
+    ? null
+    : councilTotalMilliV1(decision, recovery, points.minimumApprovalMilli);
 
 export function performanceCellV2(
   projection: PerformanceProjectionV2,
@@ -221,8 +273,8 @@ export function performanceCellV2(
   const recovery = projection.recovery;
   const maximumMilli =
     period === 'annual'
-      ? SIMPLIFIED_ANNUAL_MAXIMUM_MILLI_V1
-      : SIMPLIFIED_TERM_MAXIMUM_MILLI_V1[period];
+      ? projection.points.annualMaximumMilli
+      : projection.points.terms[period - 1]!.maximumMilli;
   const applicable =
     period === 'annual'
       ? (recovery?.recoveryRequired ?? null)
@@ -238,13 +290,8 @@ export function performanceCellV2(
       ? regularResultV2(projection, period, term)
       : recoveryResultV2(projection, period, applicable);
   const meetsMinimum =
-    state === 'complete' || state === 'partial'
-      ? resolveStudentMarkPresentationV1({
-          valueMilli,
-          maximumMilli,
-          minimumApprovalMilli: projection.minimumApprovalMilli,
-          special: projection.special === true,
-        })
+    performanceResultCountsV2(state) && !underWayV2(projection, period)
+      ? meetsMinimumV2(projection, valueMilli, maximumMilli)
       : null;
   const provisional =
     options.provisional === true && period === 'annual' && state === 'recovery-pending'
@@ -257,9 +304,7 @@ export function performanceCellV2(
     recovery !== null &&
     Object.values(recovery.recoveryTerms).some(recoveryToComeV1);
   const councilTotalMilli =
-    period === 'annual' && recovery !== null && options.councilDecision != null
-      ? councilTotalMilliV1(options.councilDecision, recovery, projection.minimumApprovalMilli)
-      : null;
+    period === 'annual' ? councilTotalV2(projection, options.councilDecision) : null;
   return {
     ...base,
     state,

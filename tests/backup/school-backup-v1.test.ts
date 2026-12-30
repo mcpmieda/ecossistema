@@ -44,8 +44,8 @@ const text = async (zip: ZipPackageV1, name: string) =>
   new TextDecoder('utf-8', { ignoreBOM: true }).decode((await readZipEntryV1(zip, name))!);
 const tablesOf = (zip: ZipPackageV1) =>
   zipEntryNamesV1(zip).flatMap((name) => /^tabelas\/(.+)\.csv$/u.exec(name)?.[1] ?? []);
-const sheet = async (name: string, tab: string) => {
-  const book = XLSX.read(await readZipEntryV1(copy, name), { type: 'array' });
+const sheet = async (name: string, tab: string, zip = copy) => {
+  const book = XLSX.read(await readZipEntryV1(zip, name), { type: 'array' });
   return XLSX.utils.sheet_to_json<Record<string, unknown>>(book.Sheets[tab]!);
 };
 const ACCOUNT = 'aaaaaaaa-0000-4000-8000-000000000001';
@@ -200,6 +200,7 @@ describe('the copy of the school', () => {
         'student_portal.auth_challenge',
         'student_portal.session',
         // The trails of who changed what: each has its own term.
+        'admin_access.account_change_v1',
         'admin_access.area_grant_change_v1',
         'admin_access.group_change_v1',
         'student_portal.audit_event',
@@ -256,6 +257,31 @@ describe('the copy of the school', () => {
       },
     ]);
   });
+
+  it('keeps what a student did in the class they left', async () => {
+    const moved = await schoolDatabaseV1();
+    await seedYearV1(moved, 2026, '2026-02-23');
+    await seedStudentV1(moved, 1, { 2026: null });
+    await seedMarksV1(moved, 2026, 13);
+    await moved.exec(`INSERT INTO gradebook.turma(id,ano,codigo,nome,etapa,turno) VALUES (900,2026,'6B','6º ANO B',6,'MATUTINO');
+      INSERT INTO gradebook.oferta(id,ano,turma_id,professor_id,disciplina_id) VALUES (900,2026,900,2026,2026);
+      UPDATE gradebook.vinculo SET situacao=6,turma_relacionada_id=900;
+      INSERT INTO gradebook.vinculo(ano,turma_id,numero,aluno_id,situacao,turma_relacionada_id) VALUES (2026,900,1,20260001,7,2026)`);
+    const portal = await backupTablesV1({} as never);
+    const own = readZipPackageV1(
+      await schoolBackupV1(gradebookDatabaseV1(moved), '2026-12-24', async () => portal),
+    );
+    expect(await sheet('Notas 2026/6A.xlsx', '6A', own)).toMatchObject([
+      {
+        Aluno: 'ESTUDANTE INVENTADO 1',
+        Situação: 'Foi para outra turma',
+        '1º tri: Avaliação': 6.5,
+      },
+    ]);
+    expect(await sheet('Notas 2026/6B.xlsx', '6B', own)).toMatchObject([
+      { Aluno: 'ESTUDANTE INVENTADO 1', Situação: 'Estava em outra turma' },
+    ]);
+  }, 60_000);
 
   it('knows the photos the system shows, and which were there before a day', async () => {
     const database = gradebookDatabaseV1(school);

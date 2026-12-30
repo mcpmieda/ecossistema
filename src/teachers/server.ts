@@ -1,0 +1,106 @@
+import {
+  TEACHERS_PORTAL_PATH_V1,
+  type ClassHistoryV1,
+  type ClassRecoveriesV1,
+  type PortalRefusalV1,
+  type TeachersAbsencesV1,
+  type TeachersPortalAnswerV1,
+  type TeachersPortalChangeV1,
+  type TeachersPortalV1,
+} from '../../shared/teachers/portal-v1';
+
+/** The school did not take the request: no session, the portal closed to this person, or away. */
+export class PortalAwayError extends Error {
+  constructor(readonly status: number) {
+    super(`teachers-portal ${status}`);
+  }
+}
+
+/** The administration types in the place of the teacher the address names (`?professor=`). */
+export const inPlaceOf = () => new URLSearchParams(location.search).get('professor');
+/** With what the page's own address asks for: that teacher, and a year that is not the one the portal opens
+ * on by itself (`?ano=`). */
+function address(what: Record<string, string> = {}): string {
+  const page = new URLSearchParams(location.search);
+  const query = new URLSearchParams(what);
+  for (const name of ['professor', 'ano']) {
+    const asked = page.get(name);
+    if (asked) query.set(name, asked);
+  }
+  return `${TEACHERS_PORTAL_PATH_V1}?${query}`;
+}
+async function read<What>(from: string): Promise<What> {
+  const response = await fetch(from, { credentials: 'same-origin', cache: 'no-store' });
+  if (!response.ok) throw new PortalAwayError(response.status);
+  return (await response.json()) as What;
+}
+
+export const readPortal = () => read<TeachersPortalV1>(address());
+/** The absences of the month; none when they could not be read, and the page goes on without them. */
+export const readAbsences = () =>
+  read<TeachersAbsencesV1>(address({ faltas: '1' })).catch((): TeachersAbsencesV1 => ({}));
+
+/** Goes up as something is sent to the school and as it answers. */
+let moves = 0;
+/** The final recoveries of a class, as they are after whatever was sent meanwhile; null when they could
+ * not be read. */
+export async function readRecoveries(id: string): Promise<ClassRecoveriesV1 | null> {
+  const before = moves;
+  const found = await read<ClassRecoveriesV1>(address({ recuperacao: id })).catch(() => null);
+  return moves === before || !found ? found : readRecoveries(id);
+}
+/** What was changed in a class, by whom and when; null when it could not be read. */
+export const readHistory = (id: string) =>
+  read<ClassHistoryV1>(address({ historico: id })).catch(() => null);
+/** The school as it is now, read again; nothing when it could not be, or when something was sent
+ * meanwhile: what came may be from before it. */
+export async function readAgain(): Promise<TeachersPortalV1 | null> {
+  const before = moves;
+  const portal = await readPortal().catch(() => null);
+  return moves === before ? portal : null;
+}
+
+export type SaveChange = (
+  change: TeachersPortalChangeV1,
+  /** The page is closing: the request goes on without it. */
+  options?: { leaving?: boolean },
+) => Promise<TeachersPortalAnswerV1>;
+/** Longer than the school ever takes: without an answer by then, the request is lost. */
+const TOO_LONG_MS = 25_000;
+/** What the school answered, saved or refused. When it cannot be reached nothing is known: it fails. */
+export const saveChange: SaveChange = async (change, { leaving = false } = {}) => {
+  moves += 1;
+  const control = new AbortController();
+  const timer = setTimeout(() => control.abort(), TOO_LONG_MS);
+  try {
+    const response = await fetch(address(), {
+      method: 'POST',
+      credentials: 'same-origin',
+      keepalive: leaving,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(change),
+      signal: control.signal,
+    });
+    if (!response.ok && response.status !== 409 && response.status !== 400)
+      throw new PortalAwayError(response.status);
+    return (await response.json()) as TeachersPortalAnswerV1;
+  } finally {
+    clearTimeout(timer);
+    moves += 1;
+  }
+};
+
+/** Why the school did not take something, in plain words. */
+export const REFUSALS: Readonly<Record<PortalRefusalV1, string>> = {
+  closed: 'O prazo já fechou. Para corrigir, fale com a secretaria.',
+  'not-started': 'O prazo ainda não começou.',
+  'not-yours': 'Esta turma mudou. Atualize a página.',
+  'over-maximum': 'Já há nota maior que esse valor.',
+  'over-balance': 'Passa dos pontos que ainda dá para distribuir.',
+  full: 'Já são dez atividades neste trimestre.',
+  'has-grades': 'A atividade já tem nota. Apague as notas antes de excluir.',
+  'by-school': 'O valor das avaliações é a escola que define.',
+  'no-recovery': 'O aluno não tem mais essa recuperação. Atualize a página.',
+  taken: 'Outro professor foi mais rápido.',
+  invalid: 'Confira o nome, o valor e as datas.',
+};

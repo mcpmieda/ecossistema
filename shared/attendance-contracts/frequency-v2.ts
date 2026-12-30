@@ -228,6 +228,15 @@ const scheduleLesson = z
   })
   .strict();
 const smecelId = z.string().regex(/^[1-9]\d{0,11}$/u);
+/** Who teaches a subject of the class now: the teacher's code and name in the Smecel. Two teachers are
+ * two entries; a subject of the grid without one here has none. */
+const scheduleTeacher = z
+  .object({
+    subject: scheduleLesson.shape.subject,
+    sourceId: smecelId,
+    name: z.string().trim().min(1).max(200),
+  })
+  .strict();
 /**
  * One Smecel "Ocorrência" as its student's page shows it. Only a suspension has a leave; the Smecel
  * leaves its dates or its days blank at times (null), never all three.
@@ -428,6 +437,14 @@ export const frequencyRequestV2 = z.discriminatedUnion('operation', [
                 .array(scheduleLesson)
                 .max(30)
                 .refine((v) => new Set(v.map((l) => `${l.weekday}:${l.slot}`)).size === v.length),
+              // Absent from a Coletor of before BN-DEC-149, which says nothing of them.
+              teachers: z
+                .array(scheduleTeacher)
+                .max(30)
+                .refine(
+                  (v) => new Set(v.map((t) => `${t.sourceId}:${t.subject}`)).size === v.length,
+                )
+                .optional(),
             })
             .strict(),
         )

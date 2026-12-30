@@ -1,0 +1,689 @@
+/*
+ * The grades: the whole class in one look, as the Desempenho of the Centro. A line is as low as it has
+ * to be for the last student to be over the edge of the screen, and never lower than can be read.
+ */
+.ts {
+  display: grid;
+  padding: 0 20px 76px;
+  align-items: start;
+  gap: 14px;
+  grid-template-columns: minmax(0, 1fr) 15.5rem;
+}
+.ts-alone {
+  grid-template-columns: minmax(0, 1fr);
+}
+.ts > .tr-side {
+  min-height: 430px;
+  align-self: stretch;
+}
+.ts-sheet {
+  --line: clamp(
+    24px,
+    (100 * var(--svh) - var(--bars) - 184px - var(--moved) * 36px) / var(--lines),
+    42px
+  );
+  --text: clamp(12.5px, var(--line) * 0.39, 15px);
+
+  min-width: 0;
+  padding: 8px 12px 10px;
+  border-radius: 20px;
+  background: #fff;
+  box-shadow: 0 24px 60px -24px rgb(6 8 40 / 0.75);
+  color: var(--ink);
+  animation: tr-enter 0.55s var(--ease) both;
+}
+.ts-sheet > header {
+  display: flex;
+  min-height: 34px;
+  align-items: center;
+  gap: 6px 14px;
+  padding: 0 4px 6px;
+}
+.ts-sheet h1 {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  font-size: 24px;
+  font-weight: 850;
+  letter-spacing: -0.05em;
+  line-height: 1;
+}
+.ts-sheet h1 small {
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+.ts-sheet .filter-tags-v1 {
+  min-width: 0;
+  flex: 1;
+}
+.ts-sheet .filter-tags-v1 > .label {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+}
+.ts-sheet .filter-tags-v1 .tag-group__list {
+  gap: 4px;
+}
+.ts-sheet .filter-tags-v1 .tag {
+  gap: 5px;
+}
+.ts-sheet .filter-tags-v1__count {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+.ts-halves {
+  display: grid;
+  align-items: start;
+  gap: 14px;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  animation: tr-appear 0.35s ease both;
+}
+.ts-halves > p {
+  padding: 40px;
+  color: var(--quiet);
+  text-align: center;
+}
+.ts-half {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: var(--text);
+  font-variant-numeric: tabular-nums;
+  table-layout: fixed;
+}
+.ts-half :is(th, td) {
+  padding: 0;
+  text-align: center;
+}
+.ts-half thead th {
+  height: 34px;
+  background: #f1f3fa;
+  color: #4a4e70;
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+.ts-half thead th:first-child {
+  width: 26px;
+  border-radius: 10px 0 0 10px;
+}
+.ts-half thead th:nth-child(2) {
+  width: 30%;
+  padding-left: 6px;
+  text-align: left;
+}
+.ts-half thead th:last-child {
+  border-radius: 0 10px 10px 0;
+}
+.ts-half thead i {
+  font-style: normal;
+}
+.ts-half thead small {
+  display: block;
+  color: var(--quiet);
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}
+/* An assessment: its name, as much of it as fits, over what it is worth. The teacher's own opens to
+ * be changed. */
+.ts-half thead th[data-kind] {
+  padding: 0 1px;
+  font-size: 11px;
+  letter-spacing: -0.02em;
+}
+.ts-half thead th[data-kind] :is(span, small) {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ts-half thead th[data-kind] button {
+  position: relative;
+  display: block;
+  width: 100%;
+  padding: 0 3px;
+  border-radius: 8px;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: center;
+  transition: background-color 0.2s;
+}
+.ts-half thead th[data-kind] button:is(:hover, :focus-visible) {
+  background: #dfe4f7;
+  color: var(--accent);
+}
+.ts-half thead th[data-kind] svg {
+  position: absolute;
+  right: 3px;
+  bottom: 4px;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+.ts-half thead th[data-kind] button:is(:hover, :focus-visible) svg {
+  opacity: 1;
+}
+.ts-half tbody :is(td, th) {
+  height: var(--line);
+  border-bottom: 1px solid #eceef6;
+  background: var(--tint, none);
+  transition: background-color 0.15s;
+}
+.ts-half tbody tr:last-child :is(td, th) {
+  border-bottom: 0;
+}
+/* The line in its colour, fading before the grades. */
+.ts-half tr[data-tone] {
+  --tone: 15 150 90;
+}
+.ts-half tr[data-tone='below'] {
+  --tone: 225 50 70;
+}
+.ts-half tr[data-tone='waiting'] {
+  --tone: 222 160 20;
+}
+.ts-half tr[data-tone] td:first-child {
+  border-radius: 7px 0 0 7px;
+  background: rgb(var(--tone) / 0.16);
+}
+.ts-half tr[data-tone] th {
+  background: linear-gradient(90deg, rgb(var(--tone) / 0.16), rgb(var(--tone) / 0));
+}
+.ts-half tbody tr:hover :is(td, th) {
+  background-color: rgb(69 83 214 / 0.07);
+}
+.ts-half td:first-child {
+  color: var(--quiet);
+  font-size: 11px;
+}
+.ts-half tbody th button {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  align-items: center;
+  gap: 7px;
+  padding: 0 4px 0 6px;
+  font-weight: 550;
+  letter-spacing: -0.01em;
+  text-align: left;
+}
+.ts-half tbody th button > span:not(.avatar) {
+  overflow: hidden;
+  min-width: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ts-half th .avatar {
+  --size: min(30px, var(--line) - 5px);
+
+  width: var(--size);
+  height: var(--size);
+  flex: none;
+}
+/* A grade and a total, as in the Banco de Notas: a small chip, softly in the colour of what it says. The
+ * grade is a field as soon as its place is touched. */
+.tr-field {
+  /* Of the chip, as it is seen. */
+  --wide: calc(4 * (var(--text) - 1.5px));
+  --tall: calc(1.6 * (var(--text) - 1.5px));
+
+  position: relative;
+  display: grid;
+  height: 100%;
+  align-items: center;
+  padding: 0 3px;
+  cursor: text;
+  justify-items: center;
+}
+.tr-field .tp-answer {
+  top: calc(50% - var(--tall) / 2 - 6px);
+  left: calc(50% + var(--wide) / 2 - 8px);
+}
+.tr-field .tp-field,
+.ts-half td b {
+  --chip: calc(var(--text) - 1.5px);
+
+  width: 4em;
+  height: 1.6em;
+  box-sizing: border-box;
+  padding: 0;
+  border-radius: 0.55em;
+  background: var(--passing-soft);
+  color: var(--passing);
+  font-size: var(--chip);
+  font-weight: 600;
+  line-height: 1.6;
+}
+.tr-field .tp-field {
+  max-width: 100%;
+  box-shadow: none;
+  transition:
+    background-color 0.25s,
+    color 0.25s,
+    box-shadow 0.15s,
+    scale 0.15s var(--ease);
+}
+.tr-field[data-level='below'] .tp-field {
+  background: var(--below-soft);
+  color: var(--below);
+}
+.tr-field[data-level='none'] .tp-field {
+  background: #fafbfe;
+  box-shadow: inset 0 0 0 1px #d8dced;
+  color: var(--ink);
+}
+.tr-field .tp-field:hover {
+  box-shadow: inset 0 0 0 1.5px currentcolor;
+}
+.tr-field .tp-field:focus {
+  position: relative;
+  z-index: 3;
+  background: #fff;
+  box-shadow: 0 0 0 2px var(--accent);
+  color: var(--ink);
+  outline: none;
+  scale: 1.15;
+}
+.tr-field .tp-field[aria-invalid='true'] {
+  box-shadow: 0 0 0 2px #e0364a;
+  color: #e0364a;
+}
+.tr-field .tp-field:read-only {
+  box-shadow: none;
+  cursor: default;
+  scale: none;
+}
+.tr-field[data-level='none'] .tp-field:read-only {
+  background: #f1f3fa;
+}
+.tr-field .tp-field[data-state='absent'] {
+  width: 5em;
+  height: 2em;
+  font-size: calc(var(--chip) * 0.8);
+  letter-spacing: -0.02em;
+}
+/* Above what it is worth: how much it can be, by the field. */
+.tr-field .tp-most {
+  position: absolute;
+  z-index: 4;
+  top: calc(50% + 1.4em);
+  padding: 2px 7px;
+  border-radius: 7px;
+  background: #c5283a;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 600;
+  pointer-events: none;
+  white-space: nowrap;
+}
+.ts-half td b {
+  display: inline-block;
+  font-weight: 750;
+}
+.ts-half td b[data-level='none'] {
+  background: none;
+  color: var(--quiet);
+}
+.ts-half td b[data-level='below'] {
+  background: var(--below-soft);
+  color: var(--below);
+}
+.ts-half td[data-quiet] {
+  color: var(--quiet);
+}
+.ts-half td[data-far='true'],
+.ts-half td[data-many='true'] {
+  color: var(--below);
+  font-weight: 700;
+}
+
+/* Who changed class with the lessons going. The total is of the two classes. */
+.ts-half th svg {
+  flex: none;
+  color: var(--quiet);
+}
+.ts-half tr[data-gone='true'] :is(th, td:not(:has(.tr-field))) {
+  opacity: 0.5;
+}
+.ts-half td b[data-both='true'] {
+  outline: 1.5px solid currentcolor;
+  outline-offset: -3.5px;
+}
+.ts-moved {
+  display: grid;
+  gap: 4px;
+  padding: 8px 4px 0;
+  margin: 6px 0 0;
+  border-top: 1px solid #eceef6;
+  font-size: 13px;
+  list-style: none;
+}
+.ts-moved li {
+  display: flex;
+  min-height: 32px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+.ts-moved svg {
+  flex: none;
+  color: var(--accent);
+}
+.ts-moved p {
+  min-width: min(260px, 100%);
+  flex: 1;
+}
+.ts-moved strong {
+  color: var(--below);
+  font-weight: 650;
+}
+
+/* The class in numbers, at the side. */
+.ts-panel {
+  display: grid;
+  gap: 10px;
+}
+.ts-panel h2,
+.tw-panel h3 {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin: 0;
+  font-size: 13px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+.ts-panel ul {
+  display: grid;
+  padding: 10px 0 0;
+  border-top: 1px solid rgb(255 255 255 / 0.14);
+  color: var(--quiet);
+  font-size: 12px;
+  gap: 6px;
+  list-style: none;
+}
+.ts-panel kbd {
+  display: inline-block;
+  min-width: 20px;
+  box-sizing: border-box;
+  padding: 0 6px;
+  border-radius: 6px;
+  background: var(--glass);
+  color: #fff;
+  font: inherit;
+  font-weight: 600;
+  text-align: center;
+}
+.tc-bars {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 4px;
+}
+.tc-bars button {
+  display: grid;
+  justify-items: center;
+  padding: 4px 0;
+  border-radius: 12px;
+  font-size: 12px;
+  line-height: 1.3;
+  transition: background-color 0.2s;
+}
+.tc-bars button:hover {
+  background: rgb(255 255 255 / 0.1);
+}
+.tc-bars button > span {
+  display: flex;
+  height: 112px;
+  align-items: flex-end;
+  gap: 4px;
+  padding-top: 16px;
+  margin-bottom: 4px;
+}
+.tc-bars i {
+  position: relative;
+  width: 15px;
+  height: calc(var(--tall) * 96px);
+  min-height: 4px;
+  border-radius: 99px 99px 4px 4px;
+  background: var(--dot, #4d9bff);
+  transform-origin: bottom;
+  animation: tc-rise 0.7s var(--ease) both;
+  transition: height 0.5s var(--ease);
+}
+/* How many, on the top of its bar. */
+.tc-bars em {
+  position: absolute;
+  bottom: calc(100% + 3px);
+  left: 50%;
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 700;
+  line-height: 1;
+  translate: -50%;
+}
+.tc-bars small {
+  color: var(--quiet);
+  font-size: 11px;
+}
+.tc-bars [data-level='below'],
+.tc-ring [data-level='below'] {
+  --dot: #ff6b7a;
+}
+.tc-bars [data-level='none'],
+.tc-ring [data-level='none'] {
+  --dot: #f2c14e;
+}
+@keyframes tc-rise {
+  from {
+    transform: scaleY(0);
+  }
+}
+.tc-ring {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 0;
+}
+.tc-ring > div {
+  position: relative;
+  z-index: 0;
+  display: grid;
+  width: 92px;
+  height: 92px;
+  flex: none;
+  align-content: center;
+  border-radius: 50%;
+  background: conic-gradient(
+    #4d9bff 0 var(--good),
+    #ff6b7a var(--good) var(--below),
+    #f2c14e var(--below)
+  );
+  font-size: 10.5px;
+  line-height: 1.15;
+  text-align: center;
+}
+.tc-ring > div::before {
+  position: absolute;
+  z-index: -1;
+  border-radius: 50%;
+  background: #171b5c;
+  content: '';
+  inset: 11px;
+}
+.tc-ring strong {
+  font-size: 21px;
+  font-weight: 800;
+  letter-spacing: -0.05em;
+}
+.tc-ring figcaption {
+  display: grid;
+  gap: 3px;
+  font-size: 12.5px;
+}
+.tc-ring figcaption span {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+.tc-ring figcaption span::before {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--dot, #4d9bff);
+  content: '';
+}
+
+/* A trimester that has not opened. */
+.ts-closed {
+  width: min(480px, 100%);
+  box-sizing: border-box;
+  padding: 36px 24px;
+  margin: calc(12 * var(--svh)) auto 0;
+  grid-column: 1 / -1;
+}
+
+@media (min-width: 760px) and (max-width: 1180px) {
+  /* The second half goes on under the first. */
+  .ts-halves {
+    grid-auto-flow: row;
+    gap: 0;
+  }
+  /* Its header only keeps the columns in line. */
+  .ts-half + .ts-half thead {
+    visibility: collapse;
+  }
+  .ts-sheet {
+    --line: clamp(
+      24px,
+      (100 * var(--svh) - var(--bars) - 184px - var(--moved) * 36px) / var(--all),
+      36px
+    );
+  }
+  .ts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ts .tr-side {
+    display: none;
+  }
+}
+@media (max-width: 759px) {
+  .ts {
+    padding: 0 8px 8px;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ts-sheet {
+    --line: 32px;
+    --text: 12.5px;
+
+    padding: 6px 6px 8px;
+  }
+  .ts-sheet > header {
+    flex-wrap: wrap;
+    gap: 6px 8px;
+    padding-bottom: 6px;
+  }
+  /* The subject, already in the choice above, gives its room to what is told beside it. */
+  .ts-sheet h1 {
+    min-width: 0;
+    flex: 1 1 0;
+  }
+  .ts-sheet h1 small {
+    overflow: hidden;
+    line-height: 1.3;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .ts-sheet .filter-tags-v1 {
+    order: 3;
+    flex-basis: 100%;
+  }
+  .ts-sheet header .button {
+    height: 36px;
+    min-width: 36px;
+  }
+  .ts-half thead {
+    position: sticky;
+    z-index: 2;
+    top: calc(var(--bars) - 48px);
+  }
+  .ts-half thead th {
+    font-size: 10.5px;
+  }
+  .ts-half thead th:first-child {
+    width: 20px;
+  }
+  /* The name gives its room to the columns, and only with many of them does the table slide. */
+  .ts-half thead th:nth-child(2) {
+    width: max(76px, 100 * var(--vw) - 48px - (var(--columns) + 1) * 46px);
+  }
+  .ts-sheet[data-tight='true'] :is(tbody th .avatar, thead i) {
+    display: none;
+  }
+  .ts-half [data-quiet] {
+    display: none;
+  }
+  .ts-half thead th:nth-last-child(1 of :not([data-quiet])) {
+    border-radius: 0 10px 10px 0;
+  }
+  .ts-sheet[data-wide='true'] .ts-halves {
+    overflow-x: auto;
+  }
+  /* What slides sideways cannot also hold its header to the top of the page. */
+  .ts-sheet[data-wide='true'] .ts-half thead {
+    top: 0;
+  }
+  .ts-sheet[data-wide='true'] .ts-half {
+    min-width: calc(96px + (var(--columns) + 1) * 40px);
+  }
+  .ts-sheet[data-wide='true'] .ts-half :is(tbody th, thead th:nth-child(2)) {
+    position: sticky;
+    z-index: 1;
+    left: 0;
+    background-color: #fff;
+  }
+  .ts-half th button {
+    gap: 5px;
+    padding-left: 4px;
+    font-size: 12px;
+  }
+  .ts-half th .avatar {
+    --size: 20px;
+  }
+  .ts-half th .avatar__fallback {
+    font-size: 9px;
+  }
+  .tr-field {
+    --wide: 41px;
+    --tall: 19px;
+
+    padding: 0;
+  }
+  /* Under 16px on the glass a phone brings the page closer when the field is touched: it has them, and
+   * is only seen smaller until then. */
+  .tr-field .tp-field {
+    --chip: var(--typed);
+    --rest: 0.66;
+
+    width: 3.5em;
+    max-width: none;
+    margin: 0 -1em;
+    scale: var(--rest);
+  }
+  .tr-field .tp-field[data-state='absent'] {
+    --rest: 0.72;
+
+    width: 4.4em;
+    letter-spacing: -0.04em;
+  }
+  .tr-field .tp-field:read-only {
+    scale: var(--rest);
+  }
+  .tr-field .tp-field:focus:not(:read-only) {
+    scale: 1;
+  }
+}

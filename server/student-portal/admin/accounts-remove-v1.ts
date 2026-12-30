@@ -54,6 +54,8 @@ async function approvedV1(
     const revision = academicVersionSchemaV1.parse(row.revision);
     const source = reader.projectPreparedSourceV2({ academicYear, studentId }, revision, {
       ...z.record(z.string(), z.unknown()).parse(row.payload_json),
+      year_points: row.year_points,
+      closed_terms: row.closed_terms,
       account_id: accountId,
       data_version: revision,
     });

@@ -69,7 +69,7 @@ export async function saveSchoolLetterheadV1(
     context.fillStyle = '#fff';
     context.fillRect(0, 0, canvas.width, canvas.height);
     context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-    // One picture, once: the delay of JPEG encoding (AGENTS.md) is not felt here.
+    // One picture, once: the delay of JPEG encoding (docs/INTERFACES.md) is not felt here.
     const image = await new Promise<Blob | null>((resolve) =>
       canvas.toBlob(resolve, 'image/jpeg', 0.88),
     );

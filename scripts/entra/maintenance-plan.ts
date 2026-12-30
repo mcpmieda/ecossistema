@@ -1,6 +1,11 @@
 import process from 'node:process';
 import { pathToFileURL } from 'node:url';
-import { ENTRA_TARGETS_V1, ENTRA_UUID_V1 as UUID, graphGetJsonV1 } from './graph-read-url-v1.ts';
+import {
+  ENTRA_UUID_V1 as UUID,
+  graphGetJsonV1,
+  isEntraTargetV1,
+  type EntraTargetV1,
+} from './graph-read-url-v1.ts';
 
 const APPLICATION_READWRITE_OWNED_BY = '18a4783c-866b-4cc7-a460-3d5e5662c884';
 const EXPECTED_MAINTENANCE_NAME = 'Ecossistema Maintenance - GitHub OIDC';
@@ -76,6 +81,8 @@ export type EntraMaintenancePlan = {
   targets: {
     web: MaintenanceTargetPlan;
     graph: MaintenanceTargetPlan;
+    /** Only once the Contas app exists (#1744). */
+    contas?: MaintenanceTargetPlan;
   };
 };
 
@@ -208,7 +215,7 @@ async function readTarget(
   fetcher: GraphFetcher,
   token: string,
   objectId: string,
-  label: keyof typeof ENTRA_TARGETS_V1,
+  label: EntraTargetV1,
 ): Promise<MaintenanceTargetPlan> {
   const select = 'id,appId,displayName,keyCredentials,passwordCredentials';
   const app = await graphJson<Application>(
@@ -217,12 +224,7 @@ async function readTarget(
     `/applications/${encodeURIComponent(objectId)}?$select=${encodeURIComponent(select)}`,
     `${label}-application`,
   );
-  const expected = ENTRA_TARGETS_V1[label];
-  if (
-    app.id !== objectId ||
-    app.appId !== expected.appId ||
-    app.displayName !== expected.displayName
-  ) {
+  if (app.id !== objectId || !app.appId || !app.displayName || !isEntraTargetV1(label, app)) {
     throw new EntraMaintenancePlanError(`${label}-application-mismatch`);
   }
   const rawKeyCredentials = app.keyCredentials ?? [];
@@ -257,6 +259,8 @@ export async function buildMaintenancePlan(input: {
   maintenanceClientId: string;
   webApplicationObjectId: string;
   graphApplicationObjectId: string;
+  /** Empty while the Contas app does not exist. */
+  contasApplicationObjectId?: string;
   fetcher?: GraphFetcher;
   now?: () => Date;
 }): Promise<EntraMaintenancePlan> {
@@ -265,7 +269,11 @@ export async function buildMaintenancePlan(input: {
   const maintenanceClientId = requiredUuid(input.maintenanceClientId, 'maintenance-client-id');
   const webObjectId = requiredUuid(input.webApplicationObjectId, 'web-object-id');
   const graphObjectId = requiredUuid(input.graphApplicationObjectId, 'graph-object-id');
-  if (webObjectId === graphObjectId)
+  const contasObjectId = input.contasApplicationObjectId?.trim()
+    ? requiredUuid(input.contasApplicationObjectId, 'contas-object-id')
+    : null;
+  const objectIds = [webObjectId, graphObjectId, ...(contasObjectId ? [contasObjectId] : [])];
+  if (new Set(objectIds).size !== objectIds.length)
     throw new EntraMaintenancePlanError('duplicate-target-object-id');
 
   const fetcher = input.fetcher ?? fetch;
@@ -275,11 +283,12 @@ export async function buildMaintenancePlan(input: {
     fetcher,
     accessToken,
     identity.servicePrincipalId,
-    [webObjectId, graphObjectId],
+    objectIds,
   );
-  const [web, graph] = await Promise.all([
+  const [web, graph, contas] = await Promise.all([
     readTarget(fetcher, accessToken, webObjectId, 'web'),
     readTarget(fetcher, accessToken, graphObjectId, 'graph'),
+    contasObjectId ? readTarget(fetcher, accessToken, contasObjectId, 'contas') : null,
   ]);
 
   return {
@@ -292,7 +301,7 @@ export async function buildMaintenancePlan(input: {
       applicationPermissions: ['Application.ReadWrite.OwnedBy'],
       ownedApplicationObjectIds,
     },
-    targets: { web, graph },
+    targets: { web, graph, ...(contas ? { contas } : {}) },
   };
 }
 
@@ -302,6 +311,7 @@ async function main(): Promise<void> {
     maintenanceClientId: process.env.ENTRA_MAINTENANCE_CLIENT_ID ?? '',
     webApplicationObjectId: process.env.WEB_APPLICATION_OBJECT_ID ?? '',
     graphApplicationObjectId: process.env.GRAPH_APPLICATION_OBJECT_ID ?? '',
+    contasApplicationObjectId: process.env.CONTAS_APPLICATION_OBJECT_ID,
   });
   process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
 }

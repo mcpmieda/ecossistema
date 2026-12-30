@@ -15,6 +15,7 @@ import {
   type GradebookPostgresSqlV1,
 } from '../../../server/gradebook/persistence/postgres/postgres-database-v1';
 import {
+  EARLIER_YEAR_SQL_V1,
   installResetSchemaFixtureV1,
   installReconciliationSchemaFixtureV1,
 } from '../../student-portal/year-reset/schema-fixture';
@@ -39,6 +40,7 @@ beforeAll(async () => {
     await pg.exec(readFileSync(`migrations/gradebook-simplified/${file}`, 'utf8'));
   await installResetSchemaFixtureV1(pg);
   await installReconciliationSchemaFixtureV1(pg);
+  await pg.exec(EARLIER_YEAR_SQL_V1);
   await pg.exec(readFileSync('migrations/student-photos/0001_private_delivery_v1.sql', 'utf8'));
   const migration = readFileSync(
     'migrations/student-portal/0039_reconciliation_revision_without_reset_v1.sql',

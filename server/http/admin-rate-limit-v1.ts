@@ -8,9 +8,12 @@ import {
   RECONCILIATION_ROUTE_V1,
 } from '../../shared/student-identity/reconciliation-v1';
 import { PUBLIC_DEMO_ADMIN_PATH_V1 } from '../../shared/public-demo-control-v1';
+import { ACCOUNTS_PATH_V1, ACCOUNTS_READ_OPERATIONS_V1 } from '../../shared/platform-accounts-v1';
 import { GROUPS_PATH_V1, GROUPS_READ_OPERATIONS_V1 } from '../../shared/platform-groups-v1';
 import { REGISTRATIONS_READ_OPERATIONS_V1 } from '../../shared/gradebook-contracts/registrations/registrations-v1';
 import { SCHOOL_LETTERHEAD_PATH_V1 } from '../../shared/school-letterhead-v1';
+import { TEACHERS_PANEL_PATH_V1 } from '../../shared/teachers/panel-v1';
+import { TEACHER_PHOTO_PATH_V1, TEACHERS_PORTAL_PATH_V1 } from '../../shared/teachers/portal-v1';
 import type {
   AdminOperationV1,
   PortalAdminServiceBindingV1,
@@ -44,6 +47,7 @@ export const ADMIN_OPERATION_ROUTES_V1: Readonly<Record<string, RouteV1>> = {
   // The picture is read, bounded, by its own handler.
   [SCHOOL_LETTERHEAD_PATH_V1]: { methods: ['GET', 'PUT'], operation: 'write' },
   [GROUPS_PATH_V1]: { methods: ['POST'], operation: 'write', bodyBytes: 2048 },
+  [ACCOUNTS_PATH_V1]: { methods: ['POST'], operation: 'write', bodyBytes: 2048 },
   '/api/platform/system-health': { methods: ['POST'], operation: 'read' },
   '/api/platform/system-health/history': { methods: ['POST'], operation: 'read' },
   '/api/platform/system-health/signals': { methods: ['POST'], operation: 'read' },
@@ -57,6 +61,10 @@ export const ADMIN_OPERATION_ROUTES_V1: Readonly<Record<string, RouteV1>> = {
     operation: 'read',
     bodyBytes: 16384,
   },
+  // The second assessment of the whole school comes in one request: its own handler reads it, bounded.
+  [TEACHERS_PANEL_PATH_V1]: { methods: ['GET', 'POST'], operation: 'write' },
+  [TEACHERS_PORTAL_PATH_V1]: { methods: ['GET', 'POST'], operation: 'write', bodyBytes: 65_536 },
+  [TEACHER_PHOTO_PATH_V1]: { methods: ['GET'], operation: 'read' },
   '/api/gradebook/performance': { methods: ['POST'], operation: 'read', bodyBytes: 32768 },
   '/api/gradebook/student-records': { methods: ['POST'], operation: 'read', bodyBytes: 1024 },
   '/api/gradebook/report-card-qr': { methods: ['POST'], operation: 'export', bodyBytes: 4096 },
@@ -169,6 +177,7 @@ const READ_OPERATIONS_V1: Readonly<Record<string, readonly unknown[]>> = {
   '/api/gradebook/assessment-names': ['read'],
   '/api/gradebook/registrations': REGISTRATIONS_READ_OPERATIONS_V1,
   [GROUPS_PATH_V1]: GROUPS_READ_OPERATIONS_V1,
+  [ACCOUNTS_PATH_V1]: ACCOUNTS_READ_OPERATIONS_V1,
   [SCHOOL_YEAR_ROUTE_V1]: ['list', 'preview-removal'],
   '/api/gradebook/frequency/v2': ['status'],
   '/api/gradebook/council-live': ['state', 'mine'],

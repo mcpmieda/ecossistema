@@ -1,9 +1,10 @@
-import type {
-  GroupFlowLogV1,
-  GroupRuleActionV1,
-  GroupRulePersonV1,
-  GroupRuleStatusV1,
-  GroupRuleV1,
+import {
+  cargoKeyV1,
+  type GroupFlowLogV1,
+  type GroupRuleActionV1,
+  type GroupRulePersonV1,
+  type GroupRuleStatusV1,
+  type GroupRuleV1,
 } from '../../../shared/platform-groups-v1';
 import type { RuntimeEnv } from '../../env';
 import { GraphError, graphRequest } from '../../graph/client';
@@ -64,9 +65,6 @@ type RuleFieldsV1 = {
 
 const text = (value: unknown) =>
   typeof value === 'string' && value.trim() !== '' ? value.trim() : null;
-
-/** The job title as the flow compares it: `toLower(trim(...))`, inner spaces kept. */
-export const cargoKeyV1 = (cargo: string) => cargo.trim().toLowerCase();
 
 /** Entra ids compared the way Entra does, without case. */
 export const sameIdV1 = (left: string | null | undefined, right: string | null | undefined) =>

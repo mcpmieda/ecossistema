@@ -39,6 +39,20 @@ const environment = (limitOperation = vi.fn(async () => null as unknown)): Runti
 afterEach(() => vi.restoreAllMocks());
 
 describe('Pages ADM quota boundary', () => {
+  it('lets the second assessment of the whole school through, in one request', async () => {
+    const marks = Array.from({ length: 6000 }, (_, index) => ({
+      part: String(index + 1),
+      student: '20270001',
+      from: null,
+      to: 4.5,
+    }));
+    const body = { operation: 'second-assessment', term: 1, marks };
+    const limitOperation = vi.fn(async () => null);
+    const sent = await request('/api/gradebook/teachers-panel?ano=2027', 'POST', body);
+    await expect(guardAdminOperationV1(sent, environment(limitOperation))).resolves.toBeNull();
+    expect(limitOperation).toHaveBeenCalledWith(expect.anything(), 'write');
+    expect(sent.bodyUsed).toBe(false);
+  });
   it('uses the verified actor, not public headers, and leaves the handler authorization intact', async () => {
     const limitOperation = vi.fn(async () => null);
     const req = await request();

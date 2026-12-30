@@ -1,0 +1,1077 @@
+/*
+ * The Portal do Professor: HeroUI's components, with only what the page uses, the colours of the
+ * school and the pieces every page shares. The crimson is only for what is happening right now.
+ */
+@layer theme, base, components, utilities;
+@import 'tailwindcss' source(none);
+/* The windows' entering and leaving. */
+@import 'tw-animate-css';
+@import '@fontsource-variable/geist/wght.css';
+@import '@heroui/styles/base' layer(base);
+@import '@heroui/styles/components/avatar.css' layer(components);
+@import '@heroui/styles/components/button.css' layer(components);
+@import '@heroui/styles/components/close-button.css' layer(components);
+@import '@heroui/styles/components/drawer.css' layer(components);
+@import '@heroui/styles/components/label.css' layer(components);
+@import '@heroui/styles/components/menu.css' layer(components);
+@import '@heroui/styles/components/menu-item.css' layer(components);
+@import '@heroui/styles/components/popover.css' layer(components);
+@import '@heroui/styles/components/toggle-button.css' layer(components);
+@import '@heroui/styles/components/toggle-button-group.css' layer(components);
+@import '@heroui/styles/themes/default' layer(theme);
+@import '@heroui/styles/utilities';
+@import '@heroui/styles/variants';
+@source './*.tsx';
+
+/* The whole portal a little smaller, as a browser at 90%, so more of it fits (owner request of
+ * 29/12/2026). On a phone the page itself opens so (the viewport of professores.html), and nothing is
+ * done here. What follows the size of the window follows the larger one that a 90% has. */
+:root {
+  --zoom: 1;
+  --svh: calc(1svh / var(--zoom));
+  --vw: calc(1vw / var(--zoom));
+  /* What is typed on a phone, 16px on the glass. */
+  --typed: 17.8px;
+  /* What the phone keeps at the foot of the screen for a bar of its own, in the px of a page at 90%:
+   * whatever ends there goes up this much. */
+  --under: calc(env(safe-area-inset-bottom) / 0.9);
+  /* Sheets of glass over the wall. */
+  --glass-thin: rgb(255 255 255 / 0.13);
+  --glass: rgb(255 255 255 / 0.16);
+  --glass-lit: rgb(255 255 255 / 0.24);
+  --accent: #2d3290;
+  --accent-foreground: #fff;
+  --focus: #4249c4;
+  --ink: #17193f;
+  --quiet: #5c5f7e;
+  --line: #e6e8f0;
+  --mist: #f4f5f9;
+  --live: #b0232a;
+  --good: #0f7a4d;
+  /* The colours of a grade in the Banco de Notas. */
+  --passing: color-mix(in oklab, oklch(0.6204 0.195 253.83) 78%, #18181b);
+  --passing-soft: color-mix(in oklab, oklch(0.6204 0.195 253.83) 14%, transparent);
+  --below: color-mix(in oklab, oklch(0.6532 0.2328 25.74) 82%, #18181b);
+  --below-soft: color-mix(in oklab, oklch(0.6532 0.2328 25.74) 15%, transparent);
+  --lift: 0 1px 2px rgb(23 25 63 / 0.05), 0 10px 28px -14px rgb(23 25 63 / 0.2);
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  color-scheme: light;
+  background: var(--mist);
+  color: var(--ink);
+  font-family: 'Geist Variable', system-ui, sans-serif;
+  -webkit-text-size-adjust: 100%;
+}
+@media (hover: hover) {
+  @supports (zoom: 0.9) {
+    :root {
+      --zoom: 0.9;
+    }
+    .tp-app,
+    .tp-door,
+    .tp-notices,
+    .tp-years,
+    .tr-drawer,
+    .tw-drawer,
+    .tl,
+    .ac {
+      zoom: var(--zoom);
+    }
+  }
+}
+body {
+  margin: 0;
+  background: var(--mist);
+  -webkit-tap-highlight-color: transparent;
+}
+.tp-app button,
+.tp-door button {
+  touch-action: manipulation;
+}
+.tp-app button:not(:disabled) {
+  cursor: pointer;
+}
+.tp-app :is(h1, h2, h3, p, ul, ol) {
+  margin: 0;
+}
+:is(.tp-app, .tp-door) :focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* ---- The way in ------------------------------------------------------------------------- */
+.tp-door {
+  position: relative;
+  display: grid;
+  overflow: hidden;
+  min-height: calc(100 * var(--svh));
+  align-items: end;
+  padding: 0 24px 38px;
+  box-sizing: border-box;
+  justify-items: center;
+}
+.tp-door__sky,
+.tp-door__sky i {
+  position: absolute;
+  inset: 0;
+}
+.tp-door__sky i {
+  opacity: 0;
+  transition: opacity 1.2s ease;
+}
+.tp-door[data-light='manha'] [data-light='manha'],
+.tp-door[data-light='tarde'] [data-light='tarde'],
+.tp-door[data-light='noite'] [data-light='noite'] {
+  opacity: 1;
+}
+.tp-door__sky [data-light='manha'] {
+  background:
+    radial-gradient(50vmax 34vmax at 50% 100%, rgb(230 243 255 / 0.95), transparent 70%),
+    linear-gradient(#2a62c8, #6aa8f0 62%, #a9d0fb);
+}
+.tp-door__sky [data-light='tarde'] {
+  background:
+    radial-gradient(54vmax 34vmax at 50% 100%, rgb(255 217 160 / 0.95), transparent 70%),
+    linear-gradient(#3b3f94, #c9718a 62%, #e9a37c);
+}
+.tp-door__sky [data-light='noite'] {
+  background:
+    radial-gradient(70vmax 40vmax at 68% 74%, rgb(255 190 110 / 0.2), transparent 70%),
+    linear-gradient(#090b2a, #1c2160 62%, #343a80);
+}
+/* The stars. */
+.tp-door__sky [data-light='noite']::before {
+  position: absolute;
+  inset: 0;
+  content: '';
+  background:
+    radial-gradient(1.5px 1.5px at 12% 18%, #fff, transparent),
+    radial-gradient(1px 1px at 27% 9%, #dfe3ff, transparent),
+    radial-gradient(1.5px 1.5px at 41% 24%, #fff, transparent),
+    radial-gradient(1px 1px at 55% 7%, #fff, transparent),
+    radial-gradient(1.5px 1.5px at 68% 15%, #dfe3ff, transparent),
+    radial-gradient(1px 1px at 79% 6%, #fff, transparent),
+    radial-gradient(1.5px 1.5px at 92% 20%, #fff, transparent),
+    radial-gradient(1px 1px at 6% 42%, #dfe3ff, transparent);
+}
+/* The greeting across the sky, behind the school's roof. */
+.tp-door__scene {
+  position: absolute;
+  display: grid;
+  inset: 0 0 92px;
+  align-content: center;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+}
+.tp-door__scene h1 {
+  margin: 0 0 -0.36em;
+  color: #fff;
+  font-size: min(40 * var(--svh), 178 * var(--vw) / var(--letters));
+  font-weight: 900;
+  letter-spacing: -0.06em;
+  line-height: 0.95;
+  white-space: nowrap;
+  word-spacing: 0.05em;
+  translate: calc(var(--x, 0) * 26px) calc(var(--y, 0) * 14px);
+  transition:
+    translate 0.6s var(--ease),
+    opacity 0.4s;
+  animation: tp-arrive 0.9s var(--ease) both;
+}
+.tp-door__school {
+  width: min(66 * var(--vw), 96 * var(--svh));
+  translate: calc(var(--x, 0) * -30px) calc(var(--y, 0) * -16px);
+  transition: translate 0.6s var(--ease);
+  animation: tp-arrive 1.1s 0.15s var(--ease) both;
+  /* The gate, where the way in goes. */
+  transform-origin: 55% 62%;
+}
+@keyframes tp-arrive {
+  from {
+    opacity: 0;
+    transform: translateY(46px) scale(0.94);
+  }
+}
+.tp-door__window {
+  position: relative;
+  display: grid;
+  align-items: center;
+  gap: 2px 32px;
+  padding: 12px 14px 12px 18px;
+  border-radius: 24px;
+  background: #fff;
+  box-shadow: 0 30px 80px -24px rgb(12 14 48 / 0.6);
+  grid-template-columns: auto auto auto;
+  animation: tp-arrive 0.8s 0.3s var(--ease) both;
+}
+.tp-door__window > :is(header, .tp-door__time) {
+  grid-row: 1 / 3;
+}
+/* The robot stands on the window. */
+.tp-door__window .tb-robot {
+  --robot: 168px;
+  --robot-small: 0.72;
+
+  bottom: 100%;
+  left: 14px;
+  border-radius: 0;
+}
+.tp-door__window p {
+  margin: 0;
+}
+.tp-door__window header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.tp-door__window header p {
+  display: grid;
+  font-size: 14px;
+  line-height: 1.35;
+}
+.tp-door__window header span {
+  color: var(--quiet);
+  font-size: 12px;
+}
+.tp-door__time {
+  color: var(--quiet);
+  font-size: 13px;
+}
+.tp-door__time time {
+  display: block;
+  color: var(--ink);
+  font-size: 20px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+}
+.tp-door__button {
+  height: 42px;
+  border-radius: 14px;
+  font-size: 14px;
+}
+.tp-door__button svg {
+  padding: 3px;
+  border-radius: 5px;
+  background: #fff;
+  box-sizing: content-box;
+}
+.tp-door__note {
+  color: var(--quiet);
+  font-size: 11px;
+  text-align: center;
+}
+/* Signing in: the window steps aside and the school comes closer until its door fills the page. */
+.tp-door[data-entering='true'] .tp-door__window {
+  opacity: 0;
+  transform: translateY(40px);
+  transition:
+    opacity 0.35s ease,
+    transform 0.5s ease;
+  animation: none;
+}
+.tp-door[data-entering='true'] h1 {
+  opacity: 0;
+  animation: none;
+}
+.tp-door[data-entering='true'] .tp-door__school {
+  transform: scale(6);
+  transition: transform 1s cubic-bezier(0.7, 0, 0.6, 1);
+  animation: none;
+}
+.tp-door::after {
+  position: absolute;
+  inset: 0;
+  background: #222a8c;
+  content: '';
+  opacity: 0;
+  pointer-events: none;
+}
+.tp-door[data-entering='true']::after {
+  opacity: 1;
+  transition: opacity 0.4s 0.6s ease;
+}
+
+/* ---- The frame -------------------------------------------------------------------------- */
+.tp-bell {
+  position: relative;
+}
+.tp-bell > i {
+  position: absolute;
+  top: 8px;
+  right: 9px;
+  width: 8px;
+  height: 8px;
+  border: 2px solid var(--mist);
+  border-radius: 50%;
+  background: var(--live);
+  box-sizing: content-box;
+}
+.tp-notices {
+  display: grid;
+  width: 320px;
+  gap: 16px;
+}
+.tp-years {
+  display: grid;
+  gap: 10px;
+}
+.tp-notices article {
+  display: grid;
+  gap: 2px 12px;
+  grid-template-columns: 1fr auto;
+  font-size: 14px;
+}
+.tp-notices :is(time, p) {
+  margin: 0;
+  color: var(--quiet);
+  font-size: 13px;
+}
+
+/* ---- Pieces ----------------------------------------------------------------------------- */
+.tp-face .avatar__fallback {
+  background: #e4e7f7;
+  color: #2d3290;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.tp-face[data-tint='1'] .avatar__fallback {
+  background: #dbe6f6;
+  color: #1f4a7a;
+}
+.tp-face[data-tint='2'] .avatar__fallback {
+  background: #e8ebf4;
+  color: #3c4166;
+}
+.tp-face[data-tint='3'] .avatar__fallback {
+  background: #dde2fb;
+  color: #3b41a8;
+}
+.tp-face[data-tint='4'] .avatar__fallback {
+  background: #dbe8f0;
+  color: #22506e;
+}
+.tp-face[data-tint='5'] .avatar__fallback {
+  background: #e6e6f5;
+  color: #47447f;
+}
+/* Every choice in sight: the class and the trimester in the bars, the rest where they act. */
+.tp-choices {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.tp-choices .toggle-button {
+  --toggle-button-bg: #fff;
+  --toggle-button-bg-hover: #e9ebf6;
+  --toggle-button-bg-pressed: #dfe2f3;
+  --toggle-button-bg-selected: var(--accent);
+  --toggle-button-bg-selected-hover: var(--accent);
+  --toggle-button-bg-selected-pressed: var(--accent);
+  --toggle-button-fg-selected: #fff;
+
+  height: 40px;
+  border-radius: 14px;
+}
+.tp-choices .toggle-button:not([data-selected='true']) {
+  box-shadow: inset 0 0 0 1px #dfe1ec;
+}
+.tp-choices--even {
+  display: grid;
+  width: 100%;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+}
+.tp-choices--even .toggle-button {
+  width: 100%;
+  padding: 0 6px;
+  font-size: 13px;
+}
+.tp-where {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+}
+.tp-choices--classes {
+  justify-content: flex-start;
+}
+:is(.tp-choices--classes, .tp-choices--terms) .toggle-button {
+  height: 46px;
+}
+.tp-choices--classes .toggle-button {
+  gap: 9px;
+  padding: 0 14px 0 5px;
+}
+.tp-choices--classes p {
+  display: grid;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: left;
+}
+.tp-choices--classes small {
+  color: var(--quiet);
+  font-size: 11.5px;
+  font-weight: 400;
+}
+.tp-choices--classes [data-selected='true'] small {
+  color: #c9ccf0;
+}
+.tp-choices--terms {
+  flex: none;
+  padding-left: 14px;
+  border-left: 1px solid #d5d8e6;
+}
+.tp-choices--subjects .toggle-button {
+  gap: 7px;
+  padding: 0 12px 0 4px;
+  font-size: 14px;
+  font-weight: 600;
+}
+/* The subject and the trimester in a line, and all the classes in the one below. */
+.tp-where[data-subjects='true'] {
+  flex-wrap: wrap;
+  row-gap: 6px;
+}
+.tp-where[data-subjects='true'] .toggle-button {
+  height: 34px;
+}
+.tp-where[data-subjects='true'] .tp-choices--classes {
+  display: grid;
+  width: 100%;
+  order: 1;
+  gap: 4px;
+  grid-template-columns: repeat(auto-fit, minmax(43px, 1fr));
+}
+.tp-where[data-subjects='true'] .tp-choices--classes .toggle-button {
+  width: 100%;
+  padding: 0;
+  font-weight: 600;
+}
+.tp-closed {
+  display: grid;
+  gap: 4px;
+  padding: 28px 24px;
+  color: var(--quiet);
+  font-size: 14.5px;
+  justify-items: center;
+  text-align: center;
+}
+.tp-closed strong {
+  color: var(--ink);
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.tp-closed svg {
+  width: 28px;
+  height: 28px;
+  margin-bottom: 6px;
+  color: var(--accent);
+}
+
+/* ---- Notas ------------------------------------------------------------------------------ */
+.tp-field {
+  width: 92px;
+  height: 36px;
+  border: 0;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: inset 0 0 0 1px #d8dbea;
+  font: inherit;
+  font-weight: 600;
+  text-align: center;
+  transition: box-shadow 0.15s ease;
+}
+.tp-field[data-state='empty'] {
+  box-shadow: inset 0 0 0 1.5px #b9bee6;
+}
+.tp-field[data-state='absent'] {
+  background: #eceef4;
+  color: var(--quiet);
+  font-size: 13.5px;
+  font-weight: 500;
+}
+.tp-app .tp-field:focus {
+  box-shadow: inset 0 0 0 2px var(--accent);
+  outline: 4px solid rgb(66 73 196 / 0.16);
+  outline-offset: 0;
+}
+.tp-app .tp-field[aria-invalid='true'] {
+  box-shadow: inset 0 0 0 2px var(--live);
+  color: var(--live);
+}
+
+/* What the school answered of a grade, in its corner: over the page, and out of the way of the finger. */
+.tp-answer {
+  position: absolute;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  color: var(--quiet);
+  font-size: 12.5px;
+  font-weight: 600;
+  gap: 5px;
+  pointer-events: none;
+}
+.tp-answer i {
+  display: grid;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: #0e854a;
+  box-shadow: 0 0 0 1.5px #fff;
+  color: #fff;
+  place-items: center;
+}
+.tp-answer svg {
+  width: 9px;
+  height: 9px;
+  stroke-width: 4;
+}
+.tp-answer[data-kind='failed'] i {
+  background: #d3283c;
+}
+/* The tick goes away by itself (`SEEN_MS`). */
+.tp-answer[data-kind='saved'] {
+  animation: tp-answer 3s linear both;
+}
+@keyframes tp-answer {
+  0% {
+    opacity: 0;
+    scale: 0.4;
+  }
+  6% {
+    opacity: 1;
+    scale: 1.15;
+  }
+  10%,
+  88% {
+    opacity: 1;
+    scale: 1;
+  }
+  100% {
+    opacity: 0;
+    scale: 1;
+  }
+}
+
+/* One student at a time, for the thumb. */
+.tp-app[data-typing='true'] {
+  display: flex;
+  height: calc(100 * var(--svh));
+  flex-direction: column;
+}
+.tp-app[data-typing='true'] > main {
+  width: 100%;
+  min-height: 0;
+  flex: 1;
+  padding: 0;
+}
+.tp-one {
+  display: flex;
+  height: 100%;
+  flex-direction: column;
+  padding: 0 16px calc(12px + var(--under));
+}
+.tp-one > header {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-top: 8px;
+}
+/* Many assessments slide between the two buttons, which stay in reach. */
+.tp-one > header .tp-choices {
+  overflow-x: auto;
+  min-width: 0;
+  flex: 1;
+  grid-auto-columns: minmax(max-content, 1fr);
+  scrollbar-width: none;
+}
+.tp-one > header .button--ghost {
+  --default-foreground: #fff;
+
+  color: #fff;
+}
+.tp-one > header .toggle-button {
+  --toggle-button-bg: rgb(255 255 255 / 0.14);
+  --toggle-button-bg-hover: rgb(255 255 255 / 0.24);
+  --toggle-button-bg-pressed: rgb(255 255 255 / 0.3);
+  --toggle-button-bg-selected: #fff;
+  --toggle-button-bg-selected-hover: #fff;
+  --toggle-button-bg-selected-pressed: #fff;
+  --toggle-button-fg-selected: #181d62;
+
+  box-shadow: none;
+  color: #fff;
+}
+.tp-one > header .toggle-button[data-selected='true'] {
+  color: #181d62;
+}
+.tp-one__progress {
+  display: flex;
+  min-height: 34px;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  margin: 8px 4px 0 !important;
+  color: rgb(255 255 255 / 0.8);
+  font-size: 13px;
+}
+.tp-one__progress i {
+  overflow: hidden;
+  height: 5px;
+  flex: 1 0 100%;
+  border-radius: 5px;
+  background: linear-gradient(#fff 0 0) 0 / calc(var(--share) * 100%) 100% no-repeat
+    rgb(255 255 255 / 0.2);
+  transition: background-size 0.4s var(--ease);
+}
+.tp-one__card {
+  position: relative;
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 12px 20px;
+  margin: 10px 0;
+  border-radius: 28px;
+  background: #fff;
+  box-shadow: var(--lift);
+  text-align: center;
+}
+.tp-one__card > .tp-answer {
+  top: 12px;
+  right: 14px;
+}
+.tp-one__card > .tp-answer i {
+  width: 18px;
+  height: 18px;
+}
+.tp-one__card > .tp-answer svg {
+  width: 12px;
+  height: 12px;
+}
+.tp-one__card header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+}
+.tp-one__card h1 {
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+}
+.tp-one__card header p {
+  color: var(--quiet);
+  font-size: 13.5px;
+}
+.tp-one__card output {
+  display: grid;
+  height: 1em;
+  place-items: center;
+  margin-top: clamp(4px, 2 * var(--svh), 18px);
+  font-size: clamp(64px, 13 * var(--svh), 104px);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1;
+}
+/* Nothing typed yet: the cursor waits. */
+.tp-one__card output[data-empty='true']::before {
+  display: inline-block;
+  width: 4px;
+  height: 0.72em;
+  border-radius: 4px;
+  animation: tp-wait 1.1s steps(2, jump-none) infinite;
+  background: var(--accent);
+  content: '';
+}
+@keyframes tp-wait {
+  to {
+    opacity: 0;
+  }
+}
+.tp-one__card output[data-word='true'] {
+  height: clamp(64px, 13 * var(--svh), 104px);
+  color: var(--quiet);
+  font-size: 44px;
+  letter-spacing: -0.04em;
+}
+.tp-one__card output[data-invalid='true'],
+.tp-one__card output[data-invalid='true'] + small {
+  color: var(--live);
+}
+.tp-one__card small {
+  display: block;
+  margin-top: 4px;
+  color: var(--quiet);
+  font-size: 14px;
+}
+.tp-one__keys {
+  display: grid;
+  gap: 6px;
+  grid-template-columns: repeat(3, 1fr);
+}
+.tp-one__keys button {
+  display: grid;
+  height: clamp(44px, 7.2 * var(--svh), 58px);
+  border-radius: 18px;
+  background: #fff;
+  font-size: 24px;
+  font-weight: 500;
+  place-items: center;
+}
+.tp-one__keys button:active {
+  background: #dfe2f6;
+}
+.tp-one footer {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: 54px 1fr 1.5fr;
+  margin-top: 10px;
+}
+.tp-one footer .button {
+  width: 100%;
+  height: 54px;
+  border-radius: 18px;
+  font-size: 16px;
+}
+.tp-one__list {
+  overflow-y: auto;
+  flex: 1;
+  padding: 8px;
+  margin-top: 12px !important;
+  border-radius: 24px;
+  background: #fff;
+  list-style: none;
+}
+.tp-one__list button {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 10px;
+  text-align: left;
+}
+.tp-one__list button > span:not(.avatar) {
+  overflow: hidden;
+  flex: 1;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tp-one__list b {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.tp-one__list b[data-empty='true'] {
+  color: var(--accent);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+/* ---- Between a notebook and a phone ----------------------------------------------------- */
+@media (max-width: 1099px) {
+  /* The photo and the name say which class; the subject stays in its page. */
+  .tp-choices--classes small {
+    display: none;
+  }
+}
+
+/* ---- The phone -------------------------------------------------------------------------- */
+@media (max-width: 759px) {
+  .tp-door {
+    padding: 0;
+  }
+  .tp-door__scene {
+    inset: 0 0 230px;
+  }
+  .tp-door__school {
+    width: calc(112 * var(--vw));
+  }
+  .tp-door__window {
+    width: 100%;
+    gap: 16px;
+    padding: 22px 20px calc(22px + var(--under));
+    border-radius: 28px 28px 0 0;
+    box-sizing: border-box;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .tp-door__window > :is(header, .tp-door__time) {
+    grid-row: auto;
+  }
+  .tp-door__button {
+    width: 100%;
+    height: 50px;
+  }
+  .tp-door__note {
+    margin-top: -8px !important;
+    font-size: 12px;
+  }
+  .tp-door__window .tb-robot {
+    --robot: 138px;
+  }
+  .tp-door[data-entering='true'] .tp-door__window {
+    transform: translateY(60px);
+  }
+  /* The name of the site leaves with the page; the classes and trimesters stay. */
+  .tp-where {
+    display: grid;
+    gap: 6px;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .tp-choices--classes {
+    display: grid;
+    width: 100%;
+    gap: 4px;
+    grid-template-columns: repeat(auto-fit, minmax(38px, 1fr));
+  }
+  .tp-choices--classes .toggle-button {
+    width: 100%;
+    height: 42px;
+    padding: 0;
+  }
+  .tp-where[data-subjects='true'] {
+    display: flex;
+    gap: 6px;
+  }
+  .tp-where[data-subjects='true'] .tp-choices--classes {
+    grid-template-columns: repeat(auto-fit, minmax(38px, 1fr));
+  }
+  .tp-choices--subjects {
+    flex: 1;
+    flex-wrap: nowrap;
+    gap: 4px;
+  }
+  .tp-choices--subjects .toggle-button {
+    flex: 1 1 auto;
+    padding: 0 8px;
+    font-size: 13px;
+  }
+  .tp-where[data-subjects='true'] .tp-choices--terms span span:last-child,
+  .tp-where[data-subjects='true'] .tp-choices--terms:has(> :nth-child(4)) span span {
+    display: none;
+  }
+  .tp-choices--terms {
+    display: grid;
+    width: 100%;
+    gap: 5px;
+    grid-template-columns: repeat(3, 1fr);
+    padding-left: 0;
+    border-left: 0;
+  }
+  .tp-where[data-subjects='true'] .tp-choices--terms {
+    width: 152px;
+    gap: 4px;
+  }
+  .tp-choices--terms .toggle-button {
+    width: 100%;
+    height: 38px;
+    padding: 0;
+    font-size: 13px;
+  }
+  /* Where the last lines go up to, over the keyboard (`useClearOfKeyboard`). */
+  .tp-app {
+    padding-bottom: var(--keyboard, 0);
+  }
+}
+
+/* A short phone: the student and the grade side by side, so the keypad keeps its size. */
+@media (max-width: 759px) and (max-height: 720px) {
+  .tp-one__card {
+    flex-direction: row;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 8px 18px;
+    margin: 8px 0;
+    border-radius: 22px;
+  }
+  .tp-one__card header {
+    min-width: 0;
+  }
+  .tp-one__card h1 {
+    font-size: 17px;
+    line-height: 1.2;
+  }
+  .tp-one__card > div {
+    flex: none;
+    min-width: 96px;
+  }
+  .tp-one__card output {
+    margin: 0;
+    font-size: 52px;
+  }
+  .tp-one__card output[data-word='true'] {
+    height: 52px;
+    font-size: 26px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* Whether what was typed is with the school. */
+.tp-saving {
+  display: inline-flex;
+  height: 25px;
+  align-items: center;
+  font-size: 12.5px;
+  font-weight: 500;
+  gap: 5px;
+  opacity: 0.75;
+  white-space: nowrap;
+}
+.tp-saving small {
+  margin-left: -5px;
+  font-size: inherit;
+}
+.tp-saving[data-kind='saved'] svg {
+  color: #12a15a;
+}
+.tp-saving[data-kind='saving'] svg {
+  animation: tp-turn 0.9s linear infinite;
+}
+.tp-saving:is([data-kind='away'], [data-kind='out'], [data-kind='stuck']) {
+  padding: 0 10px;
+  border-radius: 99px;
+  background: #ffe1a8;
+  color: #5b3b00;
+  opacity: 1;
+}
+.tp-saving[data-kind='out'] small {
+  margin-left: 0;
+}
+.tp-saving button {
+  font-weight: 700;
+  text-decoration: underline;
+}
+@keyframes tp-turn {
+  to {
+    rotate: 360deg;
+  }
+}
+/* What the school did not take, or somebody else changed, until the teacher reads it: over the page,
+ * which stays where it is. */
+.tp-app .tp-alert {
+  position: fixed;
+  z-index: 30;
+  top: calc(var(--bars) + 6px);
+  right: 12px;
+  left: 12px;
+  display: flex;
+  width: fit-content;
+  max-width: 860px;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 6px 6px 16px;
+  margin: 0 auto;
+  border-radius: 14px;
+  box-shadow: 0 16px 40px -14px rgb(6 8 40 / 0.6);
+  background: #ffe9eb;
+  color: #8c1425;
+  font-size: 14px;
+  font-weight: 550;
+  animation: tp-arrive 0.4s var(--ease) both;
+}
+.tp-app .tp-alert[data-news='true'] {
+  background: #e4edff;
+  color: #123a8c;
+}
+/* Grades typed that did not go in, over everything until the teacher decides. */
+.tp-app .tp-stuck {
+  position: fixed;
+  z-index: 40;
+  top: calc(var(--bars) + 6px);
+  right: 12px;
+  left: 12px;
+  display: grid;
+  overflow: hidden;
+  max-width: 860px;
+  max-height: calc(70 * var(--svh));
+  grid-template-rows: auto minmax(0, 1fr);
+  margin: 0 auto;
+  border-radius: 18px;
+  box-shadow: 0 20px 60px -14px rgb(6 8 40 / 0.7);
+  background: #fff;
+  color: var(--ink);
+  font-size: 14px;
+  animation: tp-arrive 0.4s var(--ease) both;
+}
+.tp-stuck > header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  background: #ffe9eb;
+  color: #8c1425;
+}
+.tp-stuck > header strong {
+  flex: 1 1 14em;
+}
+.tp-stuck ul {
+  overflow-y: auto;
+  padding: 4px 14px 10px;
+  margin: 0;
+  list-style: none;
+  overscroll-behavior: contain;
+}
+.tp-stuck li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 10px 0;
+}
+.tp-stuck li + li {
+  border-top: 1px solid #eceef6;
+}
+.tp-stuck li p {
+  display: grid;
+  flex: 1 1 16em;
+  gap: 2px;
+}
+.tp-stuck li p span {
+  color: var(--quiet);
+  font-size: 13px;
+}
+.drawer__dialog {
+  padding-bottom: max(24px, var(--under));
+}
+/* A phone opens the page at 90% (professores.html), which React Aria takes off the height it says is in
+ * sight: without this the windows would end above the foot of the screen. */
+@media (hover: none) {
+  .drawer__backdrop,
+  .drawer__content,
+  .modal__backdrop,
+  .modal__container {
+    height: min(var(--visual-viewport-height) / 0.9, 100dvh);
+  }
+}
+@media (max-width: 759px) {
+  /* Beside the buttons there is room for the least of it: the grades themselves have their cross. */
+  :is(.ts-sheet, .th-bar) .tp-saving[data-kept='true'] small {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  /* It goes away by itself all the same. */
+  .tp-answer[data-kind='saved'] {
+    animation: tp-answer-away 3s step-end both !important;
+  }
+}
+@keyframes tp-answer-away {
+  to {
+    opacity: 0;
+  }
+}

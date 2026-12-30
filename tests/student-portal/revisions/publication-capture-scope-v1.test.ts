@@ -6,6 +6,7 @@ import {
   installSchoolSchemaV1,
   schoolMigrationsV1,
 } from '../../support/school-database-v1';
+import { POINTS_V1 } from '../../support/year-points-v1';
 
 // The publication the Portal shows, built before the Portal by school year and then after it (0055)
 // on the same synthetic school: two classes, marks, blanks and closings.
@@ -28,10 +29,12 @@ async function sources(students: string) {
   return new Map(rows.rows.map((row) => [row.student_id, row.source]));
 }
 
-async function metrics() {
+async function metrics(year = 2026) {
   return (
     await pg.query<{ mode: string; scanned_students: number; written_sources: number }>(
-      'SELECT mode,scanned_students,written_sources FROM student_portal.publication_preparation_metrics_v3',
+      `SELECT mode,scanned_students,written_sources FROM student_portal.publication_preparation_metrics_v3
+      WHERE academic_year=$1`,
+      [year],
     )
   ).rows[0];
 }
@@ -84,7 +87,14 @@ async function editions(studentId: number) {
   ).rows[0]!.n;
 }
 
-const prune = async () =>
+/** The hourly pruning, an hour after the last edition: one just taken the place of stays a while. */
+const prune = async () => {
+  await pg.exec(
+    "UPDATE student_portal.publication_source_v2 SET prepared_at=prepared_at-interval '1 hour'",
+  );
+  return pruneNow();
+};
+const pruneNow = async () =>
   (
     await pg.query<{ removed: number }>(
       'SELECT student_portal.prune_publication_source_v1() AS removed',
@@ -256,7 +266,14 @@ it('prepares and prunes each school year on its own, one year at a time', async 
       year,
     );
   expect((await latest(751027))?.bindings).toMatchObject([{ academicYear: 2027, classId: 751027 }]);
+  // The points of a year go with its editions when the grades are typed in the site; 2026 has them
+  // in workbooks.
+  expect(await latest(751027)).toMatchObject({ points: POINTS_V1 });
+  expect(await latest(751001)).not.toHaveProperty('points');
   const [before, next] = [await editions(751001), await editions(751027)];
+  // Who releases an edition read it a moment before: the last ones wait for the next hour.
+  while (await pruneNow());
+  expect(await editions(751027)).toBe(next);
   expect(await prune()).toBeGreaterThan(0);
   expect(await editions(751001)).toBeLessThan(before);
   expect(await editions(751027)).toBe(next);
@@ -264,4 +281,52 @@ it('prepares and prunes each school year on its own, one year at a time', async 
   expect(await editions(751027)).toBe(1);
   expect((await latest(751027))?.decision).toBe(3);
   expect(await prune()).toBe(0);
+});
+
+it('builds a grade typed in the site for its student alone, and one who changes class with both classes', async () => {
+  await write(
+    `INSERT INTO gradebook.aluno(id,ano,nome) VALUES (751028,2027,'ALUNO SINTETICO 2028');
+    INSERT INTO gradebook.vinculo(ano,turma_id,numero,aluno_id) VALUES (2027,751027,2,751028);`,
+    [['relation', [751028]]],
+    2027,
+  );
+  expect(await metrics(2027)).toMatchObject({ mode: 'incremental', scanned_students: 2 });
+  await write(
+    `INSERT INTO gradebook.professor(id,ano,nome) VALUES (751027,2027,'DOCENTE SINTETICO');
+    INSERT INTO gradebook.disciplina(id,ano,nome) VALUES (751027,2027,'MATEMATICA');
+    INSERT INTO gradebook.oferta(id,ano,turma_id,professor_id,disciplina_id) VALUES (751027,2027,751027,751027,751027);
+    INSERT INTO gradebook.instrumento(id,oferta_id,trimestre,slot,maximo) VALUES (751027,751027,1,1,10000);`,
+    [['marks', [751027, 751028]]],
+    2027,
+  );
+  await write(
+    'INSERT INTO gradebook.nota(instrumento_id,aluno_id,valor) VALUES (751027,751028,7000)',
+    [['marks', [751028]]],
+    2027,
+  );
+  expect(await metrics(2027)).toEqual({
+    mode: 'incremental',
+    scanned_students: 1,
+    written_sources: 1,
+  });
+});
+
+it('lets go of the events of more than three months, once captured', async () => {
+  const events = async () =>
+    (
+      await pg.query<{ old: number; recent: number }>(
+        `SELECT count(*) FILTER (WHERE occurred_at<now()-interval '90 days')::integer AS old,
+          count(*) FILTER (WHERE occurred_at>=now()-interval '90 days')::integer AS recent
+        FROM student_portal.revision_event`,
+      )
+    ).rows[0]!;
+  await pg.exec(`UPDATE student_portal.revision_event SET occurred_at=now()-interval '91 days'
+    WHERE academic_year=2026`);
+  const before = await events();
+  expect(before.old).toBeGreaterThan(0);
+  while (await prune());
+  expect(await events()).toEqual({ old: 0, recent: before.recent });
+  // The next grade is captured as before.
+  await write('UPDATE gradebook.nota SET valor=9500 WHERE aluno_id=751002', [['marks', [751002]]]);
+  expect(await metrics()).toMatchObject({ mode: 'incremental' });
 });

@@ -50,6 +50,7 @@ import {
 } from '../../../shared/gradebook-contracts/performance/relational-performance-v2';
 import { adminSessionCookieV1, testEnv } from '../../fixtures';
 import type { RuntimeEnv } from '../../../server/env';
+import { YEAR_POINTS_COLUMNS_SQL_V1 } from '../../support/school-database-v1';
 
 let pg: PGlite;
 let database: GradebookPostgresDatabaseV1;
@@ -84,6 +85,7 @@ const dashboardRequest = (extra: Record<string, unknown> = {}) => ({
 beforeAll(async () => {
   pg = new PGlite();
   await pg.exec(readFileSync('migrations/gradebook-simplified/0001_current_schema.sql', 'utf8'));
+  await pg.exec(YEAR_POINTS_COLUMNS_SQL_V1);
   await pg.exec(readFileSync('tests/gradebook/fixtures/student-presentation-relation.sql', 'utf8'));
   await pg.exec(
     'ALTER TABLE gradebook.fechamento ADD COLUMN rec_rr_mask SMALLINT NOT NULL DEFAULT 0;',

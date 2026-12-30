@@ -167,7 +167,7 @@ export function AnalyticsTimelineV6({
           {schoolLanguage ? (
             <AnalyticsHintV6 label="Sobre Trajetória trimestral">
               <AnalyticsHintBodyV6
-                what="A nota média da turma em cada trimestre, de 0 a 100."
+                what="A nota média da turma em cada trimestre, em porcentagem."
                 steps={[
                   'Em cada trimestre, cada nota final vira uma porcentagem. Exemplo: 7 em 10 vale 70%.',
                   'Somam-se as porcentagens e divide-se pelo número de notas daquele trimestre.',

@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { PGlite } from '@electric-sql/pglite';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import {
+  EARLIER_YEAR_SQL_V1,
   installCurrentGradebookSchemaV1,
   installResetSchemaFixtureV1,
   installReconciliationSchemaFixtureV1,
@@ -93,6 +94,7 @@ beforeAll(async () => {
   await installCurrentGradebookSchemaV1(pg);
   await installResetSchemaFixtureV1(pg);
   await installReconciliationSchemaFixtureV1(pg);
+  await pg.exec(EARLIER_YEAR_SQL_V1);
   for (const n of [
     '0008_atomic_publication_v2.sql',
     '0009_publication_cutover_guard_v2.sql',

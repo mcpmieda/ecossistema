@@ -5,6 +5,10 @@ import {
   EntraOperationsAuditError,
 } from '../../scripts/entra/operations-audit';
 
+const CALLBACKS = [
+  'https://admin.escolaieda.com/auth/callback',
+  'https://pro.escolaieda.com/auth/callback',
+];
 const WEB_OBJECT = '11111111-1111-4111-8111-111111111111';
 const GRAPH_OBJECT = '22222222-2222-4222-8222-222222222222';
 const WEB_APP_ID = '78185e20-c824-4acc-9ccd-41b9f7509a6f';
@@ -41,7 +45,11 @@ function json(value: unknown, status = 200) {
 const SIGN_IN = 'openid profile email offline_access User.Read';
 let delegatedOverride: ((url: string) => Response | null) | null = null;
 const GRAPH_RESOURCE = 'c0c0c0c0-c0c0-4c0c-8c0c-c0c0c0c0c0c0';
+/** The tenant's Contas app, looked for by its name while its object id is not given (#1744). */
+let contasByName: object[] = [];
 function delegatedGrants(url: string): Response | null {
+  if (new URL(url).searchParams.get('$filter') === "displayName eq 'Ecossistema Escolar - Contas'")
+    return json({ value: contasByName });
   // Microsoft Graph's own service principal, the API the scopes belong to.
   if (url.includes('00000003-0000-0000-c000-000000000000'))
     return json({ value: [{ id: GRAPH_RESOURCE }] });
@@ -67,6 +75,102 @@ function delegatedGrants(url: string): Response | null {
   return json({ value: [] });
 }
 
+const CONTAS_OBJECT = '33333333-3333-4333-8333-333333333333';
+const CONTAS_APP_ID = '44444444-4444-4444-8444-444444444444';
+const CONTAS_PRINCIPAL = '77777777-7777-4777-8777-777777777777';
+/** `roles`: how many directory roles it holds, or the status that refuses to tell. */
+type ContasV1 = { permissions: readonly string[]; roles: number };
+/** The eight of docs/infra/CONTAS.md. */
+const CONTAS_PERMISSIONS = [
+  '741f803b-c850-494e-b5df-cde7c675a1ca',
+  'eccc023d-eccf-4e7b-9683-8813ab36cecc',
+  'cc117bb9-00cf-4eb8-b580-ea2a878fe8f7',
+  '77f3a031-c388-4f99-b373-dc68676a979e',
+  '38d9df27-64da-44fd-b7c5-a6fbac20248f',
+  '6e85d483-7092-4375-babe-0a94a8213a58',
+  'c833c349-a1ab-4b6d-94a2-fa9a8674420c',
+  '787442d4-3c6e-4e99-aa95-8ccca20a48ff',
+];
+/** The audit of a tenant whose Graph Backend holds these permissions and, once it exists, whose
+ * Contas app is this one. */
+const audit = (graphRoles: readonly string[], contas?: ContasV1) =>
+  auditEntraOperations({
+    accessToken: TOKEN,
+    webApplicationObjectId: WEB_OBJECT,
+    graphApplicationObjectId: GRAPH_OBJECT,
+    contasApplicationObjectId: contas ? CONTAS_OBJECT : '',
+    operationsClientId: OPS_APP_ID,
+    fetcher: vi.fn<typeof fetch>(async (input) => {
+      const url = String(input);
+      for (const [object, appId, displayName, web] of [
+        [WEB_OBJECT, WEB_APP_ID, 'Ecossistema Escolar - Web', CALLBACKS],
+        [GRAPH_OBJECT, GRAPH_APP_ID, 'Ecossistema Escolar - Graph Backend', []],
+        [CONTAS_OBJECT, CONTAS_APP_ID, 'Ecossistema Escolar - Contas', []],
+      ] as const) {
+        if (url.includes(`/applications/${object}`))
+          return json({
+            id: object,
+            appId,
+            displayName,
+            signInAudience: 'AzureADMyOrg',
+            web: { redirectUris: web },
+            keyCredentials: [{ keyId: crypto.randomUUID(), endDateTime: '2027-12-31T00:00:00Z' }],
+          });
+      }
+      for (const [appId, principal] of [
+        [WEB_APP_ID, '88888888-8888-4888-8888-888888888888'],
+        [GRAPH_APP_ID, '99999999-9999-4999-8999-999999999999'],
+        [CONTAS_APP_ID, CONTAS_PRINCIPAL],
+        [OPS_APP_ID, 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee'],
+      ] as const) {
+        if (url.includes('servicePrincipals') && url.includes(encodeURIComponent(appId)))
+          return json({
+            value: [
+              {
+                id: principal,
+                appId,
+                displayName: appId === OPS_APP_ID ? 'Ecossistema Operations - GitHub OIDC' : 'SP',
+                accountEnabled: true,
+                servicePrincipalType: 'Application',
+              },
+            ],
+          });
+      }
+      if (
+        url.includes('/servicePrincipals/99999999-9999-4999-8999-999999999999/appRoleAssignments')
+      )
+        return 'paged' in graphRoles
+          ? json({
+              value: graphRoles.map((appRoleId) => ({ id: crypto.randomUUID(), appRoleId })),
+              '@odata.nextLink': 'https://graph.microsoft.com/v1.0/next',
+            })
+          : roleAssignments(graphRoles);
+      if (
+        url.includes('/servicePrincipals/aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee/appRoleAssignments')
+      )
+        return roleAssignments([APPLICATION_READ_ALL]);
+      if (url.includes(`/servicePrincipals/${CONTAS_PRINCIPAL}/appRoleAssignments`))
+        return roleAssignments(contas!.permissions);
+      if (url.includes(`/servicePrincipals/${CONTAS_PRINCIPAL}/memberOf`))
+        return contas!.roles === 403
+          ? json({ error: 'denied' }, 403)
+          : json({
+              value: [
+                { '@odata.type': '#microsoft.graph.group', id: crypto.randomUUID() },
+                ...Array.from({ length: contas!.roles }, () => ({
+                  '@odata.type': '#microsoft.graph.directoryRole',
+                  id: crypto.randomUUID(),
+                })),
+              ],
+            });
+      if (url.includes('/appRoleAssignments')) return roleAssignments([]);
+      const grants = delegatedGrants(url);
+      if (grants) return grants;
+      throw new Error(`Unexpected URL: ${url}`);
+    }),
+    now: () => new Date('2026-11-17T00:00:00Z'),
+  });
+
 describe('Entra operations read-only audit', () => {
   it('reads only the two exact applications and sanitizes credential metadata', async () => {
     const fetcher = vi.fn<typeof fetch>(async (input, init) => {
@@ -80,7 +184,7 @@ describe('Entra operations read-only audit', () => {
           appId: WEB_APP_ID,
           displayName: 'Ecossistema Escolar - Web',
           signInAudience: 'AzureADMyOrg',
-          web: { redirectUris: ['https://admin.escolaieda.com/auth/callback'] },
+          web: { redirectUris: CALLBACKS },
           keyCredentials: [
             {
               keyId: '55555555-5555-4555-8555-555555555555',
@@ -212,12 +316,10 @@ describe('Entra operations read-only audit', () => {
       now: () => new Date('2026-09-19T00:00:00Z'),
     });
 
-    expect(fetcher).toHaveBeenCalledTimes(12);
+    expect(fetcher).toHaveBeenCalledTimes(13);
     expect(result.generatedAt).toBe('2026-09-19T00:00:00.000Z');
     expect(result.applications.web.servicePrincipal?.accountEnabled).toBe(true);
-    expect(result.applications.web.redirectUris.web).toEqual([
-      'https://admin.escolaieda.com/auth/callback',
-    ]);
+    expect(result.applications.web.redirectUris.web).toEqual(CALLBACKS);
     expect(result.applications.web.servicePrincipal?.appRoleAssignments).toHaveLength(1);
     expect(result.operationsIdentity).toMatchObject({
       appId: OPS_APP_ID,
@@ -258,7 +360,7 @@ describe('Entra operations read-only audit', () => {
           appId: WEB_APP_ID,
           displayName: 'Ecossistema Escolar - Web',
           signInAudience: 'AzureADMyOrg',
-          web: { redirectUris: ['https://admin.escolaieda.com/auth/callback'] },
+          web: { redirectUris: CALLBACKS },
           keyCredentials: [
             {
               keyId: '11111111-aaaa-4111-8111-111111111111',
@@ -373,7 +475,7 @@ describe('Entra operations read-only audit', () => {
       now: () => new Date('2026-09-19T00:00:00Z'),
     });
 
-    expect(fetcher).toHaveBeenCalledTimes(15);
+    expect(fetcher).toHaveBeenCalledTimes(16);
     expect(result.drift.status).toBe('ok');
     expect(result.sharePoint).toEqual({
       enabled: true,
@@ -400,7 +502,7 @@ describe('Entra operations read-only audit', () => {
           appId: WEB_APP_ID,
           displayName: 'Ecossistema Escolar - Web',
           signInAudience: 'AzureADMyOrg',
-          web: { redirectUris: ['https://admin.escolaieda.com/auth/callback'] },
+          web: { redirectUris: CALLBACKS },
           keyCredentials: [{ keyId: crypto.randomUUID(), endDateTime: '2027-12-31T00:00:00Z' }],
         });
       }
@@ -497,79 +599,6 @@ describe('Entra operations read-only audit', () => {
   });
 
   it('#1513 holds the Graph Backend to its exact application permissions', async () => {
-    const audit = (graphRoles: readonly string[]) =>
-      auditEntraOperations({
-        accessToken: TOKEN,
-        webApplicationObjectId: WEB_OBJECT,
-        graphApplicationObjectId: GRAPH_OBJECT,
-        operationsClientId: OPS_APP_ID,
-        fetcher: vi.fn<typeof fetch>(async (input) => {
-          const url = String(input);
-          for (const [object, appId, displayName, web] of [
-            [
-              WEB_OBJECT,
-              WEB_APP_ID,
-              'Ecossistema Escolar - Web',
-              ['https://admin.escolaieda.com/auth/callback'],
-            ],
-            [GRAPH_OBJECT, GRAPH_APP_ID, 'Ecossistema Escolar - Graph Backend', []],
-          ] as const) {
-            if (url.includes(`/applications/${object}`))
-              return json({
-                id: object,
-                appId,
-                displayName,
-                signInAudience: 'AzureADMyOrg',
-                web: { redirectUris: web },
-                keyCredentials: [
-                  { keyId: crypto.randomUUID(), endDateTime: '2027-12-31T00:00:00Z' },
-                ],
-              });
-          }
-          for (const [appId, principal] of [
-            [WEB_APP_ID, '88888888-8888-4888-8888-888888888888'],
-            [GRAPH_APP_ID, '99999999-9999-4999-8999-999999999999'],
-            [OPS_APP_ID, 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee'],
-          ] as const) {
-            if (url.includes('servicePrincipals') && url.includes(encodeURIComponent(appId)))
-              return json({
-                value: [
-                  {
-                    id: principal,
-                    appId,
-                    displayName:
-                      appId === OPS_APP_ID ? 'Ecossistema Operations - GitHub OIDC' : 'SP',
-                    accountEnabled: true,
-                    servicePrincipalType: 'Application',
-                  },
-                ],
-              });
-          }
-          if (
-            url.includes(
-              '/servicePrincipals/99999999-9999-4999-8999-999999999999/appRoleAssignments',
-            )
-          )
-            return 'paged' in graphRoles
-              ? json({
-                  value: graphRoles.map((appRoleId) => ({ id: crypto.randomUUID(), appRoleId })),
-                  '@odata.nextLink': 'https://graph.microsoft.com/v1.0/next',
-                })
-              : roleAssignments(graphRoles);
-          if (
-            url.includes(
-              '/servicePrincipals/aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee/appRoleAssignments',
-            )
-          )
-            return roleAssignments([APPLICATION_READ_ALL]);
-          if (url.includes('/appRoleAssignments')) return roleAssignments([]);
-          const grants = delegatedGrants(url);
-          if (grants) return grants;
-          throw new Error(`Unexpected URL: ${url}`);
-        }),
-        now: () => new Date('2026-11-17T00:00:00Z'),
-      });
-
     expect((await audit(GRAPH_BACKEND_ROLES)).drift).toEqual({ status: 'ok', findings: [] });
 
     // Group.ReadWrite.All granted by mistake.
@@ -665,6 +694,37 @@ describe('Entra operations read-only audit', () => {
       status: 'warning',
       findings: [{ application: 'web', severity: 'warning', code: 'delegated-grants-unreadable' }],
     });
+  });
+
+  it('#1744 stays green without the Contas app and, once it exists, demands exactly its baseline', async () => {
+    const finding = (code: string, severity = 'critical') => ({
+      status: severity,
+      findings: [{ application: 'contas', severity, code }],
+    });
+    const drift = async (contas?: ContasV1) => (await audit(GRAPH_BACKEND_ROLES, contas)).drift;
+    expect(await drift()).toEqual({ status: 'ok', findings: [] });
+    // Created, and nobody told the audit which one it is.
+    contasByName = [{ id: CONTAS_PRINCIPAL }];
+    try {
+      expect(await drift()).toEqual(finding('application-object-id-missing'));
+    } finally {
+      contasByName = [];
+    }
+    const permissions = CONTAS_PERMISSIONS;
+    expect(await drift({ permissions, roles: 1 })).toEqual({ status: 'ok', findings: [] });
+    // UserAuthenticationMethod.ReadWrite.All, which could create a Temporary Access Pass.
+    const pass = '50483e42-d915-4231-9639-7fdb7fd190e5';
+    expect(await drift({ permissions: [...permissions, pass], roles: 1 })).toEqual(
+      finding('unexpected-application-permission'),
+    );
+    expect(await drift({ permissions: permissions.slice(1), roles: 1 })).toEqual(
+      finding('expected-application-permission-missing'),
+    );
+    expect(await drift({ permissions, roles: 0 })).toEqual(finding('directory-role-missing'));
+    expect(await drift({ permissions, roles: 2 })).toEqual(finding('unexpected-directory-role'));
+    expect(await drift({ permissions, roles: 403 })).toEqual(
+      finding('directory-roles-unreadable', 'warning'),
+    );
   });
 
   it('fails closed with a sanitized error instead of provider response content', async () => {

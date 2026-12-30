@@ -5,6 +5,7 @@ import {
   ENTRA_UUID_V1 as UUID,
   graphGetJsonV1,
   graphReadUrlV1,
+  type EntraTargetV1,
 } from './graph-read-url-v1.ts';
 
 type GraphFetcher = typeof fetch;
@@ -108,12 +109,14 @@ export type EntraApplicationAudit = {
       createdDateTime: string | null;
     }>;
     delegatedGrants: EntraDelegatedGrants;
+    /** How many directory roles it holds, asked only of Contas; null when they could not be read. */
+    directoryRoles?: number | null;
   } | null;
 };
 
 export type EntraDriftFinding = {
   severity: 'warning' | 'critical';
-  application: 'web' | 'graph' | 'operations' | 'sharepoint';
+  application: EntraTargetV1 | 'operations' | 'sharepoint';
   code: string;
 };
 
@@ -152,6 +155,8 @@ export type EntraOperationsAudit = {
   applications: {
     web: EntraApplicationAudit;
     graph: EntraApplicationAudit;
+    /** Null while the Contas app does not exist (#1744). */
+    contas: EntraApplicationAudit | null;
   };
   operationsIdentity: EntraOperationsIdentityAudit;
   sharePoint: EntraSharePointAudit;
@@ -179,13 +184,26 @@ const EXPECTED_APPLICATIONS = {
     ...ENTRA_TARGETS_V1.web,
     signInAudience: 'AzureADMyOrg',
     redirectUris: {
-      web: ['https://admin.escolaieda.com/auth/callback'],
+      // The Centro, and the Portal do Professor at its own address: the same site.
+      web: [
+        'https://admin.escolaieda.com/auth/callback',
+        'https://pro.escolaieda.com/auth/callback',
+      ],
       spa: [],
       publicClient: [],
     },
   },
   graph: {
     ...ENTRA_TARGETS_V1.graph,
+    signInAudience: 'AzureADMyOrg',
+    redirectUris: {
+      web: [],
+      spa: [],
+      publicClient: [],
+    },
+  },
+  contas: {
+    ...ENTRA_TARGETS_V1.contas,
     signInAudience: 'AzureADMyOrg',
     redirectUris: {
       web: [],
@@ -209,7 +227,7 @@ const DELEGATED_GRANT_READ_ROLE_ID = '81b4724a-58aa-41c1-8a55-84ef97466587';
  */
 const SIGN_IN_SCOPES = ['openid', 'profile', 'email', 'offline_access', 'User.Read'];
 const EXPECTED_DELEGATED_SCOPES: Record<
-  'web' | 'graph' | 'operations',
+  EntraTargetV1 | 'operations',
   { allPrincipals: ReadonlySet<string>; principal: ReadonlySet<string> }
 > = {
   web: {
@@ -217,6 +235,7 @@ const EXPECTED_DELEGATED_SCOPES: Record<
     principal: new Set([...SIGN_IN_SCOPES, 'Group.ReadWrite.All']),
   },
   graph: { allPrincipals: new Set(), principal: new Set() },
+  contas: { allPrincipals: new Set(), principal: new Set() },
   operations: { allPrincipals: new Set(['User.Read']), principal: new Set() },
 };
 
@@ -228,10 +247,11 @@ const SHAREPOINT_ISOLATION_PROBE_SITE_ID =
 /**
  * The exact Microsoft Graph application permissions each app may hold (#1513). The Web app signs
  * people in with delegated scopes only; the Graph Backend reads the selected SharePoint sites and
- * lists, the users, and manages the members of the Centro's groups. Any other one is critical
- * drift; a missing one breaks a module and is critical too.
+ * lists, the users, and manages the members of the Centro's groups; Contas changes the accounts
+ * (#1744, docs/infra/CONTAS.md) and never holds the one of the Temporary Access Pass. Any other one
+ * is critical drift; a missing one breaks a module and is critical too.
  */
-const EXPECTED_APPLICATION_ROLES: Record<'web' | 'graph', ReadonlySet<string>> = {
+const EXPECTED_APPLICATION_ROLES: Record<EntraTargetV1, ReadonlySet<string>> = {
   web: new Set(),
   graph: new Set([
     '883ea226-0bf2-4a8f-9f9d-92c9162a727d', // Sites.Selected
@@ -239,6 +259,16 @@ const EXPECTED_APPLICATION_ROLES: Record<'web' | 'graph', ReadonlySet<string>> =
     'df021288-bdef-4463-88db-98f22de89214', // User.Read.All
     'bf7b1a76-6e77-406b-b258-bf5c7720e98f', // Group.Create
     'dbaae8cf-10b5-4b86-a4a1-f871c94c6695', // GroupMember.ReadWrite.All
+  ]),
+  contas: new Set([
+    '741f803b-c850-494e-b5df-cde7c675a1ca', // User.ReadWrite.All
+    'eccc023d-eccf-4e7b-9683-8813ab36cecc', // User.DeleteRestore.All
+    'cc117bb9-00cf-4eb8-b580-ea2a878fe8f7', // User-PasswordProfile.ReadWrite.All
+    '77f3a031-c388-4f99-b373-dc68676a979e', // User.RevokeSessions.All
+    '38d9df27-64da-44fd-b7c5-a6fbac20248f', // UserAuthenticationMethod.Read.All
+    '6e85d483-7092-4375-babe-0a94a8213a58', // UserAuthMethod-Phone.ReadWrite.All
+    'c833c349-a1ab-4b6d-94a2-fa9a8674420c', // UserAuthMethod-MicrosoftAuthApp.ReadWrite.All
+    '787442d4-3c6e-4e99-aa95-8ccca20a48ff', // UserAuthMethod-SoftwareOATH.ReadWrite.All
   ]),
 };
 
@@ -268,14 +298,15 @@ type AddDriftFinding = (
 
 /** Identity, audience, redirect URIs, service principal, credentials and broad permissions. */
 function applicationDrift(
-  label: 'web' | 'graph',
+  label: EntraTargetV1,
   actual: EntraApplicationAudit,
   now: Date,
   add: AddDriftFinding,
 ): void {
   const expected = EXPECTED_APPLICATIONS[label];
 
-  if (actual.appId !== expected.appId) add(label, 'critical', 'app-id-mismatch');
+  if (expected.appId !== null && actual.appId !== expected.appId)
+    add(label, 'critical', 'app-id-mismatch');
   if (actual.displayName !== expected.displayName) add(label, 'warning', 'display-name-drift');
   if (actual.signInAudience !== expected.signInAudience)
     add(label, 'critical', 'sign-in-audience-drift');
@@ -297,12 +328,26 @@ function applicationDrift(
   if (actual.servicePrincipal) {
     permissionDrift(label, actual.servicePrincipal, add);
     delegatedDrift(label, actual.servicePrincipal.delegatedGrants, add);
+    if (actual.servicePrincipal.directoryRoles !== undefined)
+      directoryRoleDrift(label, actual.servicePrincipal.directoryRoles, add);
   }
+}
+
+/** One directory role and no more: User Administrator, which Microsoft asks for to change a password.
+ * shortcut: Operations sees that it is a role, not which one; pin its object id once Contas exists. */
+function directoryRoleDrift(
+  label: EntraTargetV1,
+  roles: number | null,
+  add: AddDriftFinding,
+): void {
+  if (roles === null) add(label, 'warning', 'directory-roles-unreadable');
+  else if (roles === 0) add(label, 'critical', 'directory-role-missing');
+  else if (roles > 1) add(label, 'critical', 'unexpected-directory-role');
 }
 
 /** Delegated consents against the app's baseline; unreadable ones are a warning. */
 function delegatedDrift(
-  label: 'web' | 'graph' | 'operations',
+  label: EntraTargetV1 | 'operations',
   grants: EntraDelegatedGrants,
   add: AddDriftFinding,
 ): void {
@@ -329,7 +374,7 @@ function delegatedDrift(
 
 /** Application permissions against the exact baseline of the app. */
 function permissionDrift(
-  label: 'web' | 'graph',
+  label: EntraTargetV1,
   servicePrincipal: NonNullable<EntraApplicationAudit['servicePrincipal']>,
   add: AddDriftFinding,
 ): void {
@@ -349,7 +394,7 @@ function permissionDrift(
 
 /** Certificates already expired, expiring within 45 days, or with an unreadable date. */
 function certificateDrift(
-  label: 'web' | 'graph',
+  label: EntraTargetV1,
   actual: EntraApplicationAudit,
   now: Date,
   add: AddDriftFinding,
@@ -399,7 +444,8 @@ function operationsDrift(
 }
 
 function auditDrift(
-  applications: { web: EntraApplicationAudit; graph: EntraApplicationAudit },
+  applications: EntraOperationsAudit['applications'],
+  contasUnwatched: boolean,
   operationsIdentity: EntraOperationsIdentityAudit,
   sharePointAuditEnabled: boolean,
   now: Date,
@@ -411,8 +457,11 @@ function auditDrift(
     code: string,
   ) => findings.push({ application, severity, code });
 
-  for (const label of ['web', 'graph'] as const)
-    applicationDrift(label, applications[label], now, add);
+  for (const label of ['web', 'graph', 'contas'] as const) {
+    const application = applications[label];
+    if (application) applicationDrift(label, application, now, add);
+  }
+  if (contasUnwatched) add('contas', 'critical', 'application-object-id-missing');
   operationsDrift(operationsIdentity, sharePointAuditEnabled, add);
 
   let status: 'critical' | 'warning' | 'ok';
@@ -502,6 +551,42 @@ async function readDelegatedGrants(
     graphResource: grant.resourceId === graphServicePrincipalId,
     scopes: (grant.scope ?? '').split(/\s+/u).filter(Boolean),
   }));
+}
+
+/** How many directory roles the app holds, or null when this identity may not read them (403). */
+async function readDirectoryRoles(
+  fetcher: GraphFetcher,
+  token: string,
+  servicePrincipalId: string,
+  stage: string,
+): Promise<number | null> {
+  let places: Collection<{ '@odata.type'?: string }>;
+  try {
+    places = await graphJson(
+      fetcher,
+      token,
+      `/servicePrincipals/${encodeURIComponent(servicePrincipalId)}/memberOf`,
+      stage,
+    );
+  } catch (error) {
+    if (error instanceof EntraOperationsAuditError && error.status === 403) return null;
+    throw error;
+  }
+  return singlePage(places, stage).filter(
+    (place) => place['@odata.type'] === '#microsoft.graph.directoryRole',
+  ).length;
+}
+
+/** A Contas app that exists without its object id here would escape its baseline: told by its name. */
+async function isContasUnwatched(fetcher: GraphFetcher, token: string): Promise<boolean> {
+  const filter = `displayName eq '${ENTRA_TARGETS_V1.contas.displayName}'`;
+  const principals = await graphJson<Collection<{ id?: string }>>(
+    fetcher,
+    token,
+    `/servicePrincipals?$filter=${encodeURIComponent(filter)}&$select=id&$top=1`,
+    'contas-service-principal',
+  );
+  return (principals.value ?? []).length > 0;
 }
 
 function sanitizedAssignments(
@@ -645,6 +730,7 @@ function sanitizeApplication(
   servicePrincipal: ServicePrincipalResponse | null,
   appRoleAssignments: AppRoleAssignmentResponse[],
   delegatedGrants: EntraDelegatedGrants,
+  directoryRoles: number | null | undefined,
 ): EntraApplicationAudit {
   if (!app.id || !app.appId || !app.displayName)
     throw new EntraOperationsAuditError('invalid-application-response');
@@ -686,6 +772,7 @@ function sanitizeApplication(
             servicePrincipalType: servicePrincipal.servicePrincipalType ?? null,
             appRoleAssignments: sanitizedAssignments(appRoleAssignments),
             delegatedGrants,
+            directoryRoles,
           }
         : null,
   };
@@ -695,7 +782,7 @@ async function readExactApplication(
   fetcher: GraphFetcher,
   token: string,
   objectId: string,
-  label: 'web' | 'graph',
+  label: EntraTargetV1,
   graphServicePrincipalId: string,
 ): Promise<EntraApplicationAudit> {
   const select = [
@@ -746,11 +833,16 @@ async function readExactApplication(
         graphServicePrincipalId,
       )
     : [];
+  const directoryRoles =
+    label === 'contas' && servicePrincipal?.id
+      ? await readDirectoryRoles(fetcher, token, servicePrincipal.id, `${label}-directory-roles`)
+      : undefined;
   return sanitizeApplication(
     app,
     servicePrincipal,
     singlePage(assignments, `${label}-app-role-assignments`),
     delegatedGrants,
+    directoryRoles,
   );
 }
 
@@ -758,6 +850,8 @@ export async function auditEntraOperations(input: {
   accessToken: string;
   webApplicationObjectId: string;
   graphApplicationObjectId: string;
+  /** Empty while the Contas app does not exist. */
+  contasApplicationObjectId?: string;
   operationsClientId: string;
   sharePointAuditEnabled?: boolean;
   fetcher?: GraphFetcher;
@@ -768,26 +862,46 @@ export async function auditEntraOperations(input: {
   const webObjectId = requiredUuid(input.webApplicationObjectId, 'web-object-id');
   const graphObjectId = requiredUuid(input.graphApplicationObjectId, 'graph-object-id');
   const operationsClientId = requiredUuid(input.operationsClientId, 'operations-client-id');
-  if (webObjectId === graphObjectId) throw new EntraOperationsAuditError('duplicate-object-id');
+  const contasObjectId = input.contasApplicationObjectId?.trim()
+    ? requiredUuid(input.contasApplicationObjectId, 'contas-object-id')
+    : null;
+  if ([webObjectId, contasObjectId].includes(graphObjectId) || webObjectId === contasObjectId)
+    throw new EntraOperationsAuditError('duplicate-object-id');
 
   const fetcher = input.fetcher ?? fetch;
   const sharePointAuditEnabled = input.sharePointAuditEnabled === true;
   const graphServicePrincipalId = await readGraphServicePrincipalId(fetcher, accessToken);
-  const [web, graph, operationsIdentity, sharePoint] = await Promise.all([
+  const [web, graph, contas, contasUnwatched, operationsIdentity, sharePoint] = await Promise.all([
     readExactApplication(fetcher, accessToken, webObjectId, 'web', graphServicePrincipalId),
     readExactApplication(fetcher, accessToken, graphObjectId, 'graph', graphServicePrincipalId),
+    contasObjectId
+      ? readExactApplication(
+          fetcher,
+          accessToken,
+          contasObjectId,
+          'contas',
+          graphServicePrincipalId,
+        )
+      : null,
+    contasObjectId ? false : isContasUnwatched(fetcher, accessToken),
     readOperationsIdentity(fetcher, accessToken, operationsClientId, graphServicePrincipalId),
     auditSharePoint(fetcher, accessToken, sharePointAuditEnabled),
   ]);
 
   const now = (input.now ?? (() => new Date()))();
-  const applications = { web, graph };
+  const applications = { web, graph, contas };
   return {
     generatedAt: now.toISOString(),
     applications,
     operationsIdentity,
     sharePoint,
-    drift: auditDrift(applications, operationsIdentity, sharePointAuditEnabled, now),
+    drift: auditDrift(
+      applications,
+      contasUnwatched,
+      operationsIdentity,
+      sharePointAuditEnabled,
+      now,
+    ),
   };
 }
 
@@ -801,6 +915,7 @@ async function main(): Promise<void> {
     accessToken,
     webApplicationObjectId,
     graphApplicationObjectId,
+    contasApplicationObjectId: process.env.CONTAS_APPLICATION_OBJECT_ID,
     operationsClientId,
     sharePointAuditEnabled,
   });

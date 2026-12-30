@@ -19,15 +19,21 @@ const writesV1 = z.array(writeV1).max(400);
 
 /**
  * One student's total holds while the newest prepared edition and the class stay the same: a
- * teacher's mark for another student, a policy, a date or a release changes nothing here.
+ * teacher's mark for another student, a policy, a date or a release changes nothing here. In a year
+ * typed in the teachers' portal it changes with the day a trimester closes, without a new edition.
  */
-export const sealCacheFingerprintV1 = (student: SealStudentV1, revision: string | null) =>
+export const sealCacheFingerprintV1 = (
+  student: SealStudentV1,
+  revision: string | null,
+  closedTerms: number,
+) =>
   publicationDigestV1([
     RULE_VERSION_V1,
     student.accountId,
     student.studentId,
     student.classId,
     revision,
+    ...(closedTerms ? [closedTerms] : []),
   ]);
 
 /** Cache failures never change a successful response. */

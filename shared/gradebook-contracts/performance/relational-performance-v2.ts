@@ -3,6 +3,7 @@ import { gradebookAcademicYearSchemaV2 as year } from '../academic-year-v2';
 import { SIMPLIFIED_INSTRUMENT_SLOTS_V1 } from '../../../src/gradebook-domain/calculations/simplified/resolve-simplified-academic-engine-v1';
 import { SIMPLIFIED_VISIBLE_ANNUAL_RESULTS_V1 } from '../../../src/gradebook-domain/calculations/simplified/resolve-simplified-annual-outcome-v1';
 import { INSTRUMENT_DESCRIPTION_MAX_CHARS_V9 } from '../imports/import-persistence-transport-v9';
+import { yearPointsSchemaV1 } from '../settings/year-points-v1';
 
 /** Calculated read preview, not an authorization to emit official results. */
 /** BN-DEC-042: a result with blank instruments is final as it stands and counts in every
@@ -133,13 +134,10 @@ const offer = z
     teacher: reference,
   })
   .strict();
-const context = z
-  .object({
-    year,
-    minimumApprovalMilli: milli.positive(),
-    maxCouncilComponents: z.number().int().min(0).max(32767),
-  })
-  .strict();
+const context = yearPointsSchemaV1.extend({
+  year,
+  maxCouncilComponents: z.number().int().min(0).max(32767),
+});
 const comparison = z.enum(['match', 'mismatch', 'unavailable']);
 const cell = z
   .object({
@@ -156,6 +154,8 @@ const cell = z
       'no-show',
       'repeat-failure',
     ]),
+    /** `not-classified` with a value: a trimester, or the year, still under way in the teachers'
+     * portal. It is the total so far, which no minimum judges. */
     level: z.enum(['at-or-above', 'below', 'not-classified']),
     sourceReferenceMilli: milli.nullable(),
     sourceComparison: comparison,
@@ -191,7 +191,7 @@ const cell = z
       ctx.addIssue({ code: 'custom', message: 'pending recoveries only on N/C' });
     if (value.recovered && value.recoveryApplicable !== true)
       ctx.addIssue({ code: 'custom', message: 'total after a recovery not taken' });
-    if (classified === (value.level === 'not-classified'))
+    if (!classified && value.level !== 'not-classified')
       ctx.addIssue({ code: 'custom', message: 'cell classification mismatch' });
     if (value.state === 'repeat-failure' && value.level !== 'below')
       ctx.addIssue({ code: 'custom', message: 'repeat failure must be below' });
@@ -202,6 +202,12 @@ const cell = z
       ctx.addIssue({ code: 'custom', message: 'unavailable comparison' });
   });
 export type PerformanceCellV2 = z.infer<typeof cell>;
+/** Whether a cell has a result that enters the indicators: a total still under way is none yet. */
+export const performanceCellCountsV2 = ({
+  state,
+  level,
+}: Pick<PerformanceCellV2, 'state' | 'level'>): boolean =>
+  performanceResultCountsV2(state) && level !== 'not-classified';
 const annual = z
   .object({
     state: z.enum(['no-result', 'in-progress', 'recovery', 'final', 'council-eligible']),
@@ -289,7 +295,7 @@ const termDetail = z
             'Observation/value mismatch',
           ),
       )
-      .max(13),
+      .max(SIMPLIFIED_INSTRUMENT_SLOTS_V1.length),
   })
   .strict();
 const failure = z

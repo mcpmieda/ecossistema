@@ -82,10 +82,11 @@ export const attendanceBackupV1 = (
     yield* tableFilesV1([ownTablesV1(db, "n.nspname='attendance'")], 'attendance.batch_v2');
   });
 
-/** Without what is not the school's to keep for years, the trail of who changed each access (it has its
- * own term); without a photo being saved at the moment; the Portal gives its own table of the photos. */
+/** Without what is not the school's to keep for years, the trail of who changed each access or account
+ * (it has its own term); without a photo being saved at the moment; the Portal gives its own table of the photos. */
 const SCHOOL_TABLES_V1 = `n.nspname IN ('gradebook','library','admin_preferences')
-  OR n.nspname='admin_access' AND c.relname NOT IN ('area_grant_change_v1','group_change_v1')
+  OR n.nspname='admin_access'
+    AND c.relname NOT IN ('account_change_v1','area_grant_change_v1','group_change_v1')
   OR n.nspname='student_photos' AND c.relname NOT IN ('portal_delivery_v1','write_payload_v1')`;
 
 const AFTER_SCHOOL_V1 = [
@@ -273,13 +274,15 @@ interface MarksRowV1 extends Record<string, unknown> {
 const TERMS_V1 = [1, 2, 3] as const;
 const STATUS_V1: Readonly<Record<number, string>> = {
   ...STUDENT_STATUS_LABELS_V1,
+  6: 'Foi para outra turma',
   7: 'Estava em outra turma',
 };
 const SLOTS_V1: Readonly<Record<number, string>> = { 1: 'Avaliação', 2: 'Simulado', 3: 'Paralela' };
 const slotNameV1 = (slot: number) => SLOTS_V1[slot] ?? `Atividade ${slot - 10}`;
 
 /** Every mark of a year as it was given, and the totals the teacher's workbook brought: a row per
- * student and subject. Nothing is calculated here. */
+ * student and subject; of the class a student left, only the subjects with a mark. Nothing is
+ * calculated here. */
 const marksV1 = (db: GradebookPostgresReadPortV1, year: number) =>
   db.query<MarksRowV1>(
     `SELECT t.codigo AS class_name,v.numero AS number,COALESCE(p.name,a.nome) AS student,
@@ -296,7 +299,9 @@ const marksV1 = (db: GradebookPostgresReadPortV1, year: number) =>
     JOIN gradebook.disciplina d ON d.id=o.disciplina_id
     JOIN gradebook.professor pr ON pr.id=o.professor_id
     LEFT JOIN gradebook.fechamento f ON f.oferta_id=o.id AND f.aluno_id=a.id
-    WHERE v.ano=$1 AND v.situacao IS DISTINCT FROM 6 ORDER BY t.codigo,v.numero,d.nome`,
+    WHERE v.ano=$1 AND (v.situacao IS DISTINCT FROM 6 OR EXISTS(SELECT 1 FROM gradebook.instrumento i
+      JOIN gradebook.nota n ON n.instrumento_id=i.id AND n.aluno_id=a.id WHERE i.oferta_id=o.id))
+    ORDER BY t.codigo,v.numero,d.nome`,
     [year],
   );
 

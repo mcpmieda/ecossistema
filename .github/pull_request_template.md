@@ -1,6 +1,6 @@
-## Issue
+## Origem
 
-Closes #
+Pedido do responsável, com a data, ou issue (só quando o assunto durar mais de uma PR):
 
 ## Entrega
 
@@ -17,19 +17,25 @@ Descreva o resultado funcional e o que muda para o usuário.
 - Consumidos:
 - Alterados/criados:
 - Compatibilidade/adaptador:
-- Issue de contrato, quando aplicável:
 
 ## Decisões oficiais
 
 - BN-DEC relacionadas:
 - Existe divergência: não / link para `[BN][DECISÃO]`
 
-## Testes
+## Etapa final (`AGENTS.md`, "Testes no final")
 
-- [ ] `npm run verify`
-- [ ] Testes específicos da issue
+- [ ] Diff inteiro relido; sobras das tentativas apagadas
+- [ ] Testes adaptados e novos; os novos falham com o código antigo
+- [ ] `npm run verify`/CI no último commit, sem `[skip ci]`, e Sonar sem apontamento novo
+- [ ] Telas conferidas no computador e no celular; migrations num banco descartável
 - [ ] IDs aplicáveis de `docs/gradebook/TEST_MATRIX.md`
 - Evidências:
+- Não conferido:
+
+## Sugestões
+
+O que faria melhor, no código, no desenho ou nas regras, e por quê:
 
 ## Segurança e privacidade
 

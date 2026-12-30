@@ -1,0 +1,46 @@
+/* The box is the school's own size: its photo is a larger sheet, for the shadow, and goes past it. */
+.ts-school {
+  position: relative;
+  display: block;
+  aspect-ratio: 3000 / 1994;
+}
+.ts-school > * {
+  position: absolute;
+  max-width: none;
+  height: auto;
+  pointer-events: none;
+}
+.ts-school img {
+  top: -2.01%;
+  left: -3%;
+  width: 125%;
+  transition: opacity 0.35s ease;
+}
+/* The low sun draws a long shadow, which dies away instead of ending with the sheet. */
+.ts-school[data-light='tarde'] img {
+  left: -4%;
+  width: 130%;
+  mask-image: linear-gradient(#000 62%, transparent 92%);
+}
+.ts-school canvas {
+  top: -4.35%;
+  left: -1.89%;
+  width: 103.11%;
+  opacity: 0;
+}
+.ts-school[data-turned='true'] img {
+  opacity: 0;
+}
+.ts-school[data-turned='true'] canvas {
+  opacity: 1;
+}
+.ts-school[role='slider'] {
+  cursor: grab;
+  /* The page still scrolls under the finger. */
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.ts-school[role='slider']:active {
+  cursor: grabbing;
+}

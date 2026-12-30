@@ -34,7 +34,7 @@ A R3 continua guardada para voltar, se preciso. Depois da troca, as execuções 
 - Um grupo criado pelo Centro não é excluído enquanto uma regra ativa adiciona pessoas a ele (`group-has-rules`, conferido de novo na volta da Microsoft).
 - A lista de membros marca "Por cargo" quem tem conta ativa e um cargo com regra ativa para o grupo; remover essa pessoa dura só até a próxima verificação do flow.
 - O "Registro da automação" pede ao SharePoint só as 50 linhas mais novas (`DataHora` é indexada).
-- Por decisão do responsável (18/11/2026), uma regra pode ter o grupo da Secretaria (ADMINISTRADOR) como destino: diretor, secretaria e coordenação entram nele pelo cargo. Quem consegue mudar `jobTitle` no Entra concede esse acesso em até 5 minutos.
+- Por decisão do responsável (18/11/2026), uma regra pode ter o grupo da Secretaria (ADMINISTRADOR) como destino: diretor, secretaria e coordenação entram nele pelo cargo. Quem consegue mudar `jobTitle` no Entra concede esse acesso em até 5 minutos. Pelo Centro, Configurações › Contas avisa e pede confirmação antes ([`CONTAS.md`](CONTAS.md)).
 
 Limites conhecidos da tela: membros até 50 páginas de 999; busca de pessoas com 15 resultados; um e-mail que pertence a duas contas responde "Nenhuma conta com esse e-mail."; membros que não são usuários (grupos aninhados, dispositivos) não aparecem e são removidos só pelo Entra.
 

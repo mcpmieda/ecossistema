@@ -18,7 +18,7 @@ npm ci
 npm run verify
 ```
 
-O fluxo verifica lint, tipos, testes e build. PRs passam pelo workflow de qualidade; publicação oficial ocorre pela `main`, após autorização de integração.
+O `verify` confere lint, tipos, testes e build. Roda na etapa final da entrega, não a cada mudança. PRs passam pelo workflow de qualidade; publicação oficial ocorre pela `main`, após autorização de integração.
 
 ## Forma de entrega e validação
 
@@ -26,9 +26,14 @@ Diretriz do responsável em 23/09/2026 (#1128): **estratégia e escopo final →
 
 Evitar ambientes paralelos e baterias sintéticas extensas que dupliquem trabalho. Reutilizar verificações técnicas essenciais e gates existentes, sem remover controles de segurança ou testar destrutivamente em dados reais. **Implementação concluída e validação real concluída são registros separados.** A orientação completa está em [`AGENTS.md`](AGENTS.md#entrega-completa-e-validação-real).
 
-## Código: substituir, não sobrepor
+## Regras para quem programa aqui, pessoa ou IA
 
-Orientação do responsável em 09/12/2026 (PR #1640): uma mudança reescreve o código que existe no lugar dele, como se fosse o original. Não se acrescentam regras, `!important`, classes ou componentes por cima do que já existe para mudar o resultado. A regra completa, junto com a escada de simplicidade, está em [`AGENTS.md`](AGENTS.md#código-mínimo-escada-de-simplicidade).
+Leia [`AGENTS.md`](AGENTS.md) inteiro antes da primeira alteração. Em resumo:
+
+- **[Código mínimo](AGENTS.md#código-mínimo-escada-de-simplicidade):** o menor código que resolve a tarefa inteira. A mudança reescreve o código antigo no lugar dele, sem camada por cima.
+- **[Testes no final](AGENTS.md#testes-no-final):** construir primeiro; adaptar os testes, rodar tudo e conferir a fundo antes de integrar. Cálculo de notas e banco de dados são testados ao fim de cada parte.
+- **[Telas](docs/INTERFACES.md):** textos, alinhamento, carregamento, estilos e imagens.
+- **[Iniciativa e franqueza](AGENTS.md#iniciativa-e-franqueza):** sugerir algo melhor é obrigatório, e nenhuma regra se segue às cegas.
 
 ## Banco de Notas — programa final
 

@@ -25,6 +25,8 @@ export default defineConfig({
       input: {
         index: path.resolve(import.meta.dirname, 'index.html'),
         conselho: path.resolve(import.meta.dirname, 'conselho.html'),
+        // So is the teachers' portal, with its own sign-in.
+        professores: path.resolve(import.meta.dirname, 'professores.html'),
       },
       output: {
         codeSplitting: {

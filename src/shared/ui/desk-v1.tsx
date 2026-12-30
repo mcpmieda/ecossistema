@@ -38,12 +38,15 @@ export function DeskV1({
 /** The card of the choices: the page's name, what it is about now, and its groups. */
 export function DeskPanelV1({
   icon: Icon,
+  photo,
   title,
   note,
   action,
   children,
 }: Readonly<{
   icon: LucideIcon;
+  /** Of the person it is about, in the place of the icon. */
+  photo?: ReactNode;
   title: string;
   note?: ReactNode;
   /** At the right of the title: a round button, a state. */
@@ -53,9 +56,11 @@ export function DeskPanelV1({
   return (
     <aside className="desk-panel" aria-label={`Controles de ${title}`}>
       <header className="desk-panel__head">
-        <span className="desk-icon" aria-hidden="true">
-          <Icon size={18} />
-        </span>
+        {photo ?? (
+          <span className="desk-icon" aria-hidden="true">
+            <Icon size={18} />
+          </span>
+        )}
         <div className="desk-panel__title">
           <h2>{title}</h2>
           {note ? <p>{note}</p> : null}

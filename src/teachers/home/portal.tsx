@@ -1,0 +1,710 @@
+import { Button, Drawer } from '@heroui/react';
+import { X } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import type { TeachersPortalV1 } from '../../../shared/teachers/portal-v1';
+import { useBackClosesOverlayV1 } from '../../platform/back-closes-overlay-v1';
+import {
+  classOf,
+  classTerm,
+  clock,
+  comingLessons,
+  isMissing,
+  isoOf,
+  lessonsToday,
+  recoversIn,
+  SCHOOL,
+  takesGrades,
+  termNow,
+  whenIs,
+  type Part,
+  type SchoolClass,
+  type Student,
+} from '../school';
+import { readAgain, REFUSALS, saveChange } from '../server';
+import { openYear } from '../session';
+import { subjectName } from '../subjects';
+import { toneOf } from '../ui';
+import { ActivityDialog, AssessmentsDialog, type ClassHere } from './activity';
+import { Answers } from './answered';
+import {
+  AssistantBar,
+  examplesFor,
+  ReviewPanel,
+  useAssistant,
+  useInSight,
+  withMark,
+  withShown,
+} from './assistant';
+import { nameOf, placeFor, useBookings } from './bookings';
+import { stoppedLine } from './changes';
+import { ClassBar, classesBeside, SubjectChoices, TermChoices } from './class-bar';
+import { ClassroomPage, GradesPage } from './class-pages';
+import { Finder } from './finder';
+import { HistoryDrawer, WHOLE_CLASS, type HistoryOf } from './history';
+import type { Here, Undo } from './history-undo';
+import { recoveryTerm, type Place } from './keeper';
+import { useClearOfKeyboard } from './keyboard';
+import { offerAt } from './offers';
+import { usePageMenu } from './page-menu';
+import { go, tabNow } from './pages';
+import { StudentPanel, type SetMark } from './panels';
+import { Recoveries } from './recoveries';
+import { Saving } from './saving';
+import { SchoolButton, useSchoolFlight } from './school-flight';
+import { useSeating } from './seating';
+import { SeatingMap } from './seating-map';
+import { isTeachers } from './sheet';
+import { partToType, type Lens } from './standing';
+import { StuckGrades } from './stuck';
+import { tipsFor } from './tips';
+import { Today } from './today';
+import { MainBar, Tabs, useBarsHeight } from './top-bar';
+import { UNSENT, useGrades, type Tell } from './use-grades';
+import { useWayOut } from './way-out';
+import { nextLesson, Week, type Deadline } from './week';
+import './home.css';
+
+const PHONE = matchMedia('(max-width: 759px)');
+/** Back on the page after this long, the school is read again: this same teacher may have typed on
+ * another device, and the teacher of another class for who came from it. */
+const AGAIN_MS = 60_000;
+const usePhone = () =>
+  useSyncExternalStore(
+    (changed) => {
+      PHONE.addEventListener('change', changed);
+      return () => PHONE.removeEventListener('change', changed);
+    },
+    () => PHONE.matches,
+  );
+const LEAVING = 'Aperte Voltar outra vez para sair do portal.';
+const currentLesson = (now: number) =>
+  lessonsToday().find(({ start, end }) => start <= now && now < end);
+/** When the class is seen: now, or the day and time of its next lesson. */
+const whenOf = (group: string, now: number) => {
+  const current = currentLesson(now);
+  if (current?.group.id === group)
+    return { text: `Em aula agora, até ${clock(current.end)}`, now: true };
+  const next = comingLessons(now).find(({ lesson }) => lesson.group.id === group);
+  if (!next) return { text: '', now: false };
+  return {
+    text: `Próxima aula: ${whenIs(next).toLowerCase()}, ${clock(next.lesson.start)}`,
+    now: false,
+  };
+};
+/** As many classes as are named one by one. */
+const FEW_CLASSES = 4;
+/** What closes next: the teacher's activities, each with its classes, and the trimester. */
+function deadlinesOf(parts: Readonly<Record<string, readonly Part[]>>): Deadline[] {
+  const today = isoOf(SCHOOL.today.date);
+  const found = new Map<string, Deadline & { labels: string[] }>();
+  for (const { id, label } of SCHOOL.classes)
+    for (const { name, kind, to } of parts[id]!) {
+      if (kind !== 'atividade' || !to || to < today) continue;
+      const key = `${to} ${name}`;
+      const same = found.get(key);
+      const labels = [...(same?.labels ?? []), label];
+      const detail = labels.length > FEW_CLASSES ? `${labels.length} turmas` : labels.join(', ');
+      found.set(key, { id: key, day: to, title: name, detail, labels });
+    }
+  const closing = SCHOOL.terms.flatMap(({ id, name, state, closesOn }) =>
+    state === 'open' && closesOn
+      ? [
+          {
+            id: `trimestre ${id}`,
+            day: closesOn,
+            title: `Fecha o ${name}`,
+            detail: 'Último dia para notas',
+          },
+        ]
+      : [],
+  );
+  return [...found.values(), ...closing].sort((a, b) => a.day.localeCompare(b.day)).slice(0, 3);
+}
+
+/** Reads the school again for who comes back to the page, and gives a way to read it now. */
+function useReadAgain(renew: (portal: TeachersPortalV1) => void): () => Promise<void> {
+  const latest = useRef(renew);
+  useEffect(() => {
+    latest.current = renew;
+  });
+  const read = async () => {
+    const portal = await readAgain();
+    if (portal) latest.current(portal);
+  };
+  useEffect(() => {
+    let last = Date.now();
+    const back = () => {
+      if (document.visibilityState === 'hidden' || Date.now() - last < AGAIN_MS) return;
+      last = Date.now();
+      void read();
+    };
+    document.addEventListener('visibilitychange', back);
+    return () => document.removeEventListener('visibilitychange', back);
+  }, []);
+  return read;
+}
+
+type ToldLine = { line: string; isNews: boolean };
+/** What the teacher is told, over the page, until they close it. */
+function Told({ told, onClose }: Readonly<{ told: ToldLine | null; onClose: () => void }>) {
+  if (!told) return null;
+  return (
+    <p className="tp-alert" role="alert" data-news={told.isNews}>
+      {told.line}
+      <Button isIconOnly size="sm" variant="ghost" aria-label="Fechar aviso" onPress={onClose}>
+        <X size={16} />
+      </Button>
+    </p>
+  );
+}
+
+/** The open student, over a page that has no place beside it. */
+function StudentDrawer({
+  isOpen,
+  phone,
+  children,
+  onClose,
+}: Readonly<{ isOpen: boolean; phone: boolean; children: ReactNode; onClose: () => void }>) {
+  return (
+    <Drawer.Backdrop isOpen={isOpen} onOpenChange={(open) => open || onClose()}>
+      <Drawer.Content placement={phone ? 'bottom' : 'right'}>
+        <Drawer.Dialog className="desk tr-drawer" aria-label="Ficha do aluno">
+          {phone ? <Drawer.Handle /> : null}
+          <Drawer.CloseTrigger aria-label="Fechar" />
+          <Drawer.Body>{children}</Drawer.Body>
+        </Drawer.Dialog>
+      </Drawer.Content>
+    </Drawer.Backdrop>
+  );
+}
+
+/**
+ * The teachers' portal opening on the lesson of now, on stage, with the classroom, the grade sheet
+ * and the week in their own pages.
+ */
+export function HomePortal({
+  now,
+  onLeave,
+}: Readonly<{
+  /** The minute of the day. */
+  now: number;
+  onLeave: () => void;
+}>) {
+  const phone = usePhone();
+  useClearOfKeyboard();
+  const [tab, setTab] = useState(tabNow);
+  const [told, setTold] = useState<ToldLine | null>(null);
+  const tell: Tell = (line, isNews = false) => setTold({ line, isNews });
+  const {
+    grades: saved,
+    parts,
+    saving,
+    setMarks,
+    setParts,
+    undo,
+    forget,
+    ...marks
+  } = useGrades(tell);
+  useEffect(() => {
+    if (saving.kind !== 'saved') return;
+    setTold((now) => (now && Object.values(UNSENT).includes(now.line) ? null : now));
+  }, [saving.kind]);
+  const [classId, setClassId] = useState(
+    () => (nextLesson(now)?.lesson.group ?? SCHOOL.classes[0]!).id,
+  );
+  const [term, setTerm] = useState(termNow);
+  /** The grades page is on the final recoveries, once they opened. */
+  const [recovers, setRecovers] = useState(SCHOOL.recovery.state === 'open');
+  const recovering = recovers && tab === 'notas' && SCHOOL.recovery.state !== 'ahead';
+  const termOf = useMemo(() => {
+    const terms = new Map(SCHOOL.classes.map(({ id }) => [id, classTerm(term, parts[id]!)]));
+    return (id: string) => terms.get(id)!;
+  }, [term, parts]);
+  const [partId, setPartId] = useState<string | null>(null);
+  const [lens, setLens] = useState<Lens>('todos');
+  const [studentId, setStudentId] = useState<string | null>(null);
+  /** The assessment typed one student at a time: only the teacher changes it. */
+  const [oneByOne, setOneByOne] = useState<string | null>(null);
+  const bars = useBarsHeight();
+  /** The student who opens with the page the teacher is going to. */
+  const coming = useRef<string | null>(null);
+  const group = classOf(classId);
+  const here = termOf(classId);
+  const gone = marks.gone[classId]!.filter(
+    ({ move }) => move?.way === 'to' && move.term === here.id,
+  );
+  const seating = useSeating(group, saved[classId]!);
+  const bookings = useBookings(tell);
+  /** The lesson chosen in the week. */
+  const [lesson, setLesson] = useState(() => nextLesson(now));
+  const part =
+    [...here.parts, here.parallel].find((item) => item?.id === partId) ??
+    partToType(saved[classId]!, here);
+  /** The history that is open, of the whole class or of something in it, and the one it came from. */
+  const [past, setPast] = useState<readonly HistoryOf[]>([]);
+  const openPast = (of: HistoryOf) => setPast([of]);
+  const showVersions = (student: Student, part: Part) => openPast({ student, part });
+  /** The column open to change, or a new activity. */
+  const [changing, setChanging] = useState<{ part?: Part } | null>(null);
+  const assistant = useAssistant({
+    grades: saved,
+    group,
+    termOf,
+    part,
+    page: tab,
+    onOpen: (to) => {
+      if (to.group !== classId) {
+        setClassId(to.group);
+        forget();
+      }
+      if (to.part) setPartId(to.part);
+      setLens(to.lens ?? 'todos');
+      setStudentId(null);
+      if (to.page && to.page !== tab) go(to.page);
+    },
+    onSave: setMarks,
+    onUndo: undo,
+    onBook: (wish, target, weekday) => {
+      const place = placeFor(bookings, wish, { group: target.id, weekday, now });
+      if (place === 'none') return { line: `O ${target.label} não tem aula sua nesse dia.` };
+      if (place === 'taken')
+        return { line: `Já está tudo reservado nas próximas aulas do ${target.label}.` };
+      bookings.book(place.resource, place, true);
+      setLesson(place);
+      go('semana');
+      return {
+        line: `Reservado: ${nameOf(place.resource)} para o ${target.label}, ${whenIs(place).toLowerCase()}, ${clock(place.lesson.start)}.`,
+        undo: () => bookings.book(place.resource, place, false),
+      };
+    },
+  });
+  const { shown: asked, answer } = assistant;
+  const readNow = useReadAgain(
+    (portal) => !assistant.isWaiting && marks.renew(portal) && bookings.renew(),
+  );
+  useInSight(assistant, tab, phone);
+
+  /** With the grades that wait already in their places. */
+  const grades = withShown(saved, asked);
+  const setMarkHere: SetMark = (student, id, value) => {
+    if (assistant.has(classId, id, student)) return assistant.fix(student, value);
+    // The robot's "Desfazer" is of what it saved, not of what is typed after it.
+    if (answer.kind === 'saved') assistant.rest();
+    const typed = [...here.parts, here.parallel].find((item) => item?.id === id)!;
+    const waiting = saved[classId]!.filter((item) => isMissing(item, typed));
+    setMarks(classId, id, new Map([[student, value]]));
+    // With the grades of the other class it may go over what the part is worth.
+    const both = [...saved[classId]!, ...gone].find((item) => item.id === student && item.move);
+    const line = both && stoppedLine(withMark(both, id, value), here);
+    if (line && line !== stoppedLine(both, here)) tell(line);
+    if (value !== null && waiting.length === 1 && waiting[0]!.id === student)
+      assistant.finished(group, id);
+  };
+  const shownHere = asked?.group === classId ? asked : null;
+  const placeName = ({ group: id, part: what, student: who }: Place) => {
+    const own = SCHOOL.classes.find((item) => item.id === id);
+    // Typed on this device in the page of another year, or before the class went to another teacher.
+    if (!own) return 'Turma de outro ano, ou que não é mais sua';
+    const recovery = recoveryTerm(what);
+    const everyone = [
+      ...(saved[id] ?? []),
+      ...(marks.gone[id] ?? []),
+      ...(marks.recoveries[id] ?? []),
+    ];
+    const found = everyone.find((item) => item.id === who);
+    const typedIn = parts[id]?.find((item) => item.id === what);
+    let about = 'avaliação apagada';
+    if (typedIn) about = `${typedIn.name}, ${typedIn.term}º trimestre`;
+    if (recovery) about = `recuperação do ${recovery}º trimestre`;
+    return [
+      `${own.label} ${subjectName(own.subject)}`,
+      // The whole name: two of the class may have the first and the last ones alike.
+      found?.name ?? 'aluno que saiu da turma',
+      about,
+    ].join(' · ');
+  };
+  const students = grades[group.id]!;
+  const classes = classesBeside(group);
+  const current = currentLesson(now)?.group.id;
+  const typedPart =
+    phone && tab === 'notas' && takesGrades(here, group)
+      ? [...here.parts, here.parallel].find((item) => item?.id === oneByOne)
+      : undefined;
+  const typing = typedPart !== undefined;
+  const besideRoom = !phone && ['sala', 'notas'].includes(tab);
+  /** The day and the week are of every class. */
+  const isOfClass = !['hoje', 'semana', 'escola'].includes(tab);
+
+  const pickClass = (id: string) => {
+    setClassId(id);
+    setStudentId(null);
+    forget();
+    if (lens === 'regua') setLens('todos');
+  };
+  const pickLens = (next: Lens) => {
+    setLens(next);
+    setStudentId(null);
+  };
+  /** Touched on the page: who a grade is of, while the robot asks, or the student to open. */
+  const pickStudent = (id: string | null) =>
+    id && shownHere?.doubts[0]?.students.includes(id) ? assistant.choose(id) : setStudentId(id);
+  const openStudent = (id: string, student: string) => {
+    pickClass(id);
+    setStudentId(student);
+  };
+  const openClassroom = (id: string, next: Lens = 'todos') => {
+    pickClass(id);
+    setLens(next);
+    go('sala');
+  };
+  const openGrades = (id: string) => {
+    pickClass(id);
+    go('notas');
+  };
+  const listed = [students, gone].find((list) => list.some(({ id }) => id === studentId));
+  const student = listed?.find(({ id }) => id === studentId);
+  const studentPanel = student ? (
+    <StudentPanel
+      group={group}
+      student={student}
+      students={listed!}
+      term={here}
+      onSetMark={setMarkHere}
+      onVersions={showVersions}
+      onStudent={setStudentId}
+      onClose={besideRoom ? () => setStudentId(null) : undefined}
+    />
+  ) : null;
+  /** Goes back on one change of the history; what went wrong, if it did. */
+  const goBack = async (undo: Undo): Promise<string | null> => {
+    if (undo.kind === 'mark') return marks.goBack(undo.place, undo.to);
+    if (undo.kind === 'seats')
+      return (await seating.onArrange(undo.seats)) ? null : 'Não deu para desfazer. Tente de novo.';
+    const answer = await saveChange(undo.change).catch(() => null);
+    if (answer?.state !== 'saved')
+      return answer ? REFUSALS[answer.reason] : 'Sem conexão: não deu para desfazer.';
+    if (answer.parts) setParts(answer.parts);
+    else await readNow();
+    return null;
+  };
+  const inPlace: Here = { group, term: here, valueAt: marks.valueAt };
+  useBackClosesOverlayV1();
+  useWayOut(
+    () => {
+      if (tabNow() !== 'hoje') location.replace('#hoje');
+      tell(LEAVING, true);
+    },
+    () => told?.line === LEAVING && setTold(null),
+  );
+  const takes = takesGrades(here, group);
+  const { page: root, ...pageMenu } = usePageMenu(
+    (target) =>
+      offerAt(target, {
+        group: isOfClass ? group : null,
+        term: here,
+        students: [...students, ...gone, ...((recovering && marks.recoveries[classId]) || [])],
+        onHistory: openPast,
+        onStudent: recovering ? undefined : pickStudent,
+        onPart: takes && !recovering ? (chosen) => setChanging({ part: chosen }) : undefined,
+        isTeachers,
+        onUndo: undo && assistant.undo,
+        onClass: (id, where) => {
+          pickClass(id);
+          if (where === 'historico') openPast(WHOLE_CLASS);
+          else go(where);
+        },
+      }),
+    tell,
+  );
+  const subjects = <SubjectChoices group={group} onChange={pickClass} />;
+  const terms = (
+    <TermChoices
+      tab={tab}
+      term={term}
+      recovering={recovering}
+      onChange={(next) => {
+        forget();
+        setRecovers(!next);
+        setTerm(next ?? SCHOOL.terms.at(-1)!);
+        pickLens('todos');
+      }}
+    />
+  );
+  const finder = (
+    <Finder grades={grades} onClass={(id) => openClassroom(id)} onStudent={openStudent} />
+  );
+
+  const flight = useSchoolFlight({
+    tab,
+    phone,
+    group,
+    classes,
+    current,
+    subjects,
+    isRoomFree: asked === null && answer.kind !== 'reading',
+    onClass: pickClass,
+    onPlainRoom: () => pickLens('todos'),
+  });
+  useEffect(() => {
+    const change = () => {
+      const next = tabNow();
+      setTab(next);
+      if (next !== 'sala') flight.stop();
+      setStudentId(coming.current);
+      coming.current = null;
+      setOneByOne(null);
+      scrollTo(0, 0);
+    };
+    addEventListener('hashchange', change);
+    return () => removeEventListener('hashchange', change);
+  }, []);
+  const schoolButton = (
+    <SchoolButton isShort={isOfClass} isWaiting={flight.isTakingOff} onPress={flight.open} />
+  );
+
+  const shared = {
+    group,
+    students,
+    term: here,
+    phone,
+    part,
+    studentId,
+    studentPanel,
+    seating: seating.seating,
+  };
+  const savingIn = (takesAny: boolean) => (
+    <Saving state={saving} isClosed={!takesAny} onComeIn={marks.comeIn} />
+  );
+  /** The school is of its own (`flight.school`), and over the room's page while it flies. */
+  const pageNow = () => {
+    switch (tab) {
+      case 'hoje':
+        return (
+          <Today
+            now={now}
+            grades={grades}
+            termOf={termOf}
+            classes={classes}
+            subjects={subjects}
+            school={schoolButton}
+            finder={phone ? finder : null}
+            onPick={pickClass}
+            onClassroom={openClassroom}
+            onGrades={openGrades}
+            onWeek={() => go('semana')}
+            onStudent={openStudent}
+          />
+        );
+      case 'sala':
+        return (
+          <ClassroomPage
+            key={term.id}
+            {...shared}
+            when={whenOf(classId, now)}
+            lens={lens}
+            onLens={pickLens}
+            onMark={setPartId}
+            onStudent={pickStudent}
+            shown={shownHere}
+            review={
+              shownHere && shownHere.marks.size + shownHere.wrong.size > 0 ? (
+                <ReviewPanel
+                  group={group}
+                  students={students}
+                  saved={saved[classId]!}
+                  shown={shownHere}
+                  onSetMark={setMarkHere}
+                />
+              ) : null
+            }
+          />
+        );
+      case 'mapa':
+        return (
+          <SeatingMap
+            key={group.label}
+            group={group}
+            students={students}
+            phone={phone}
+            {...seating}
+          />
+        );
+      case 'notas':
+        return recovering ? (
+          <div className="ts ts-alone">
+            <Recoveries
+              key={group.id}
+              group={group}
+              students={marks.recoveries[group.id]}
+              phone={phone}
+              saving={savingIn(recoversIn(group))}
+              onAsk={() => void marks.askRecoveries(group.id)}
+              onAgain={() => marks.forgetRecoveries(group.id)}
+              onSet={(student, term, mark) => marks.setRecovery(group.id, student, term, mark)}
+              onHistory={() => openPast(WHOLE_CLASS)}
+            />
+          </div>
+        ) : (
+          <GradesPage
+            {...shared}
+            oneByOne={typedPart}
+            onOneByOne={setOneByOne}
+            onMark={setPartId}
+            onStudent={pickStudent}
+            onSetMark={setMarkHere}
+            onVersions={showVersions}
+            onHistory={() => openPast(WHOLE_CLASS)}
+            onUndo={undo && assistant.undo}
+            onPart={(chosen) => setChanging({ part: chosen })}
+            gone={gone}
+            onSettle={saving.kind === 'saved' ? (id) => void marks.settle(classId, id) : undefined}
+            saving={savingIn(takes)}
+            shown={shownHere}
+          />
+        );
+      case 'semana':
+        return (
+          <Week
+            now={now}
+            phone={phone}
+            picked={lesson}
+            bookings={bookings}
+            deadlines={deadlinesOf(parts)}
+            onPick={setLesson}
+            onClassroom={openClassroom}
+          />
+        );
+      case 'escola':
+        return null;
+    }
+  };
+  /** The window of a column, with the teacher's other classes where the same can be done. */
+  const partWindow = ({ part: chosen }: { part?: Part }) => {
+    const inClass = (item: SchoolClass): ClassHere => ({
+      group: item,
+      students: [...saved[item.id]!, ...marks.gone[item.id]!],
+      term: termOf(item.id),
+    });
+    const window = {
+      here: inClass(group),
+      others: SCHOOL.classes
+        .filter((item) => item !== group && item.subject === group.subject)
+        .filter((item) => takesGrades(here, item))
+        .map(inClass),
+      onSaved: setParts,
+      onClose: () => setChanging(null),
+    };
+    return chosen && chosen.kind !== 'atividade' ? (
+      <AssessmentsDialog {...window} />
+    ) : (
+      <ActivityDialog part={chosen} {...window} />
+    );
+  };
+  const examples = examplesFor(group, students, here);
+  const almost = examples.find(({ id }) => id === 'quase');
+  const tips = tipsFor({
+    now,
+    page: tab,
+    group,
+    grades,
+    termOf,
+    onClassroom: openClassroom,
+    onGrades: openGrades,
+    onStudent: (id, who) => {
+      openStudent(id, who);
+      if (tab === 'sala') return;
+      coming.current = who;
+      go('sala');
+    },
+    onWeek: () => go('semana'),
+    onAlmost: () => almost && void assistant.ask(almost.text, almost.answer),
+  });
+  return (
+    <Answers value={saving}>
+      <div
+        ref={root}
+        className="tp-app tr"
+        data-page={tab}
+        data-flight={flight.flight ?? undefined}
+        data-flown={flight.hasFlown}
+        data-typing={typing}
+        style={toneOf(group.subject)}
+        onContextMenu={pageMenu.onContextMenu}
+      >
+        <header className="th-top shell-topbar" ref={bars}>
+          {typing ? null : (
+            <>
+              <MainBar
+                tab={tab}
+                phone={phone}
+                saving={saving}
+                onComeIn={marks.comeIn}
+                onYear={async (year) => (await marks.finish()) && openYear(year)}
+                onLeave={async () => (await marks.finish()) && onLeave()}
+              >
+                {finder}
+                {terms}
+              </MainBar>
+              <ClassBar
+                tab={tab}
+                phone={phone}
+                isOfClass={isOfClass}
+                group={group}
+                grades={saved}
+                termOf={termOf}
+                current={current}
+                terms={terms}
+                onChange={pickClass}
+              >
+                {schoolButton}
+              </ClassBar>
+            </>
+          )}
+        </header>
+
+        <StuckGrades items={saving.stuck} nameOf={placeName} onDecide={marks.decide} />
+        <Told told={told} onClose={() => setTold(null)} />
+        <main>
+          {pageNow()}
+          {flight.school}
+        </main>
+        {changing ? partWindow(changing) : null}
+        {past.length ? (
+          <HistoryDrawer
+            here={inPlace}
+            recovers={recovering}
+            of={past.at(-1)!}
+            isInside={past.length > 1}
+            phone={phone}
+            onRead={() => marks.askHistory(group.id)}
+            onUndo={goBack}
+            onOf={(of) => setPast(of === past[0] ? [of] : [past[0]!, of])}
+            onClose={() => setPast([])}
+          />
+        ) : null}
+        {pageMenu.menu}
+        {typing || !SCHOOL.assistant.on ? null : (
+          <AssistantBar
+            assistant={assistant}
+            grades={grades}
+            examples={examples}
+            tips={tips}
+            greets={tab === 'hoje'}
+          />
+        )}
+        {phone && !typing ? (
+          <nav className="tp-bar" aria-label="Páginas">
+            <Tabs tab={tab} short />
+          </nav>
+        ) : null}
+        <StudentDrawer
+          isOpen={!besideRoom && !typing && studentPanel !== null}
+          phone={phone}
+          onClose={() => setStudentId(null)}
+        >
+          {studentPanel}
+        </StudentDrawer>
+      </div>
+    </Answers>
+  );
+}

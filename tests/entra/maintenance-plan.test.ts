@@ -9,6 +9,7 @@ const MAINTENANCE_CLIENT_ID = '33333333-3333-4333-8333-333333333333';
 const MAINTENANCE_SP_ID = '44444444-4444-4444-8444-444444444444';
 const WEB_OBJECT_ID = '11111111-1111-4111-8111-111111111111';
 const GRAPH_OBJECT_ID = '22222222-2222-4222-8222-222222222222';
+const CONTAS_OBJECT_ID = '66666666-6666-4666-8666-666666666666';
 const OWNED_BY = '18a4783c-866b-4cc7-a460-3d5e5662c884';
 const TOKEN = 'synthetic-maintenance-token-must-not-leak';
 
@@ -44,6 +45,7 @@ function fetcherFor(
   options: {
     assignments?: Array<{ id: string; appRoleId: string; resourceId: string }>;
     ownedIds?: string[];
+    contasName?: string;
   } = {},
 ) {
   const assignments = options.assignments ?? [
@@ -92,6 +94,9 @@ function fetcherFor(
           'Ecossistema Escolar - Graph Backend',
         ),
       );
+    }
+    if (url.includes(`/applications/${CONTAS_OBJECT_ID}`)) {
+      return json(target(CONTAS_OBJECT_ID, crypto.randomUUID(), options.contasName ?? ''));
     }
     throw new Error(`Unexpected URL: ${url}`);
   });
@@ -256,6 +261,32 @@ describe('Entra Maintenance dry-run', () => {
       }),
     ).rejects.toMatchObject({
       stage: 'maintenance-ownership-mismatch',
+    });
+  });
+
+  it('#1744 plans the Contas app only once its object id is given, owned and with its name', async () => {
+    const plan = (options: Parameters<typeof fetcherFor>[0]) =>
+      buildMaintenancePlan({
+        accessToken: TOKEN,
+        maintenanceClientId: MAINTENANCE_CLIENT_ID,
+        webApplicationObjectId: WEB_OBJECT_ID,
+        graphApplicationObjectId: GRAPH_OBJECT_ID,
+        contasApplicationObjectId: CONTAS_OBJECT_ID,
+        fetcher: fetcherFor(options),
+      });
+    const ownedIds = [WEB_OBJECT_ID, GRAPH_OBJECT_ID, CONTAS_OBJECT_ID];
+    const contasName = 'Ecossistema Escolar - Contas';
+    const ready = await plan({ ownedIds, contasName });
+    expect(ready.identity.ownedApplicationObjectIds).toHaveLength(3);
+    expect(ready.targets.contas).toMatchObject({
+      objectId: CONTAS_OBJECT_ID,
+      allCertificateMaterialReadable: true,
+    });
+    await expect(plan({ contasName })).rejects.toMatchObject({
+      stage: 'maintenance-ownership-mismatch',
+    });
+    await expect(plan({ ownedIds, contasName: 'Outro app' })).rejects.toMatchObject({
+      stage: 'contas-application-mismatch',
     });
   });
 

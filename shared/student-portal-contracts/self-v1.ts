@@ -17,8 +17,8 @@ export const markV1 = z.discriminatedUnion('kind', [
       value: z.number().finite().nonnegative(),
       maximum: z.number().finite().nonnegative().nullable(),
       meetsMinimum: z.boolean().nullable(),
-      // The trimester's passing mark in points, from the BN's minimum (never worked out in the
-      // browser); null when not exact. Accepted first, emitted by the server in a later deploy.
+      // The passing mark in points of a trimester, its recovery or the year, from the BN's minimum
+      // (never worked out in the browser).
       minimum: z.number().finite().nonnegative().nullable().optional(),
     })
     .strict(),
@@ -38,7 +38,8 @@ export const subjectV1 = z
           .object({
             period: periodV1,
             final: markV1,
-            // AV1, AV2, parallel recovery and ten qualitative activities are all legitimate.
+            // AV1, AV2, parallel recovery, ten qualitative activities and those of the class the
+            // student left are all legitimate.
             partials: z
               .array(
                 z
@@ -59,7 +60,7 @@ export const subjectV1 = z
                     'Observation/value mismatch',
                   ),
               )
-              .max(13)
+              .max(14)
               .optional(),
           })
           .strict(),
@@ -90,6 +91,9 @@ export const subjectV1 = z
       .refine((v) => new Set(v.map((c) => c.period)).size === v.length, 'Duplicate closing')
       .optional(),
   })
+  .strict();
+const worthV1 = z
+  .object({ maximum: z.number().finite().positive(), minimum: z.number().finite().positive() })
   .strict();
 export const selfResponseV1 = z
   .object({
@@ -133,6 +137,10 @@ export const selfResponseV1 = z
       .strict(),
     revisions: revisionsV1,
     generatedAt: instantV1,
+    // What the year and each trimester are worth, in points, and the mark that passes each: for what
+    // no mark on the page says yet (the goal of the year, a trimester without marks). As the edition
+    // was made with them; absent in the years of workbooks, whose editions do not carry them.
+    points: worthV1.extend({ T1: worthV1, T2: worthV1, T3: worthV1 }).optional(),
     subjects: z.array(subjectV1).max(100),
     // One summary per trimester with closings, oldest first; never two for the same trimester.
     closingSummaries: z
@@ -243,10 +251,15 @@ export function annualTotalV1(input: {
   const scores = terms.filter(
     (mark): mark is Extract<MarkV1, { kind: 'score' }> => mark?.kind === 'score',
   );
-  const maximum =
-    scores.length === 3 && scores.every((mark) => mark.maximum !== null)
-      ? scores.reduce((total, mark) => total + mark.maximum!, 0)
+  // The year is its three trimesters added up, in what it is worth and in the mark that passes it.
+  // Thousandths, as the BN adds them, so 18.5 + 16.3 never reads 34.800000000000004.
+  const year = (of: (mark: (typeof scores)[number]) => number | null | undefined) =>
+    scores.length === 3 && scores.every((mark) => of(mark) != null)
+      ? scores.reduce((total, mark) => total + Math.round(of(mark)! * 1000), 0) / 1000
       : null;
+  const maximum = year((mark) => mark.maximum);
+  const passing = year((mark) => mark.minimum);
+  const minimum = passing === null ? {} : { minimum: passing };
   let meetsMinimum: boolean | null = null;
   if (input.situation === 'approved-direct' || input.situation === 'approved-after-recovery')
     meetsMinimum = true;
@@ -254,11 +267,9 @@ export function annualTotalV1(input: {
   if (input.released) {
     const official = input.official;
     return official?.kind === 'score'
-      ? { kind: 'score', value: official.value, maximum, meetsMinimum }
+      ? { kind: 'score', value: official.value, maximum, meetsMinimum, ...minimum }
       : undefined;
   }
-  if (scores.length !== 3) return undefined;
-  // Thousandths, as the BN adds them, so 18.5 + 16.3 never reads 34.800000000000004.
-  const value = scores.reduce((total, mark) => total + Math.round(mark.value * 1000), 0) / 1000;
-  return { kind: 'score', value, maximum, meetsMinimum };
+  const value = year((mark) => mark.value);
+  return value === null ? undefined : { kind: 'score', value, maximum, meetsMinimum, ...minimum };
 }

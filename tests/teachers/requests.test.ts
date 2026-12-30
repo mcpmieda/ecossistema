@@ -1,0 +1,201 @@
+import { NOW } from './invented-school';
+import { describe, expect, it } from 'vitest';
+import { isOver, placeFor, type Booking } from '../../src/teachers/home/bookings';
+import { tipsFor } from '../../src/teachers/home/tips';
+import {
+  classIn,
+  partIn,
+  understand,
+  withoutNames,
+  type Reading,
+} from '../../src/teachers/home/understand';
+import { classTerm, comingLessons, SCHOOL, type Student } from '../../src/teachers/school';
+
+const [first, second, third] = SCHOOL.classes as [
+  (typeof SCHOOL.classes)[number],
+  (typeof SCHOOL.classes)[number],
+  (typeof SCHOOL.classes)[number],
+];
+const termOf = (id: string, term = SCHOOL.terms[0]!) =>
+  classTerm(term, SCHOOL.classes.find((group) => group.id === id)!.parts);
+const TERM = termOf(first.id);
+const [CADERNO, PROVA, SIMULADO] = TERM.parts.map(({ id }) => id) as [string, string, string];
+const student = (number: number, name: string, marks: Student['marks'] = {}): Student => ({
+  id: `s${number}`,
+  number,
+  name,
+  sex: 'F',
+  absences: 0,
+  marks,
+});
+const people = [
+  student(1, 'Ana Clara Dantas', { [PROVA]: 7 }),
+  student(2, 'Ana Luíza Prado'),
+  student(3, 'Davi de Moura'),
+  student(4, 'João Pedro Lima', { [PROVA]: 'NF' }),
+  student(12, 'Zilda Rocha', { [PROVA]: 5 }),
+];
+/** The request understood with the Prova chosen on the page. */
+const said = (text: string) => {
+  const { reading, part } = understand(text, people, TERM, TERM.parts[1]);
+  return { ...(reading ?? ({} as Partial<Reading>)), part: part?.id, isNone: reading === null };
+};
+/** Each grade as "student=grade". */
+const gradesOf = (text: string) =>
+  said(text).marks?.map(({ number, value }) => `${number}=${value}`) ?? [];
+
+describe('who a request is about', () => {
+  it('is each student by their name', () => {
+    expect(withoutNames('Davi tirou 7 e joão pedro 8', people)).toBe('#3 tirou 7 e #4 8');
+    expect(withoutNames('Ana Luíza tirou 5', people)).toBe('#2 tirou 5');
+  });
+  it('is every student a name may be of', () => {
+    expect(withoutNames('Ana tirou 5', people)).toBe('#1|#2 tirou 5');
+    expect(said('Ana tirou 8 e o Davi 7')).toMatchObject({
+      doubts: [{ numbers: [1, 2], value: 8 }],
+      marks: [{ number: 3, value: 7 }],
+    });
+  });
+});
+
+describe('what a request is about', () => {
+  it('is the class it names, or the open one', () => {
+    expect(classIn('prova do 9a: 3 tirou 7', first).group).toBe(third);
+    expect(classIn('no sexto A o 3 tirou 7', third).group).toBe(first);
+    expect(classIn('do 6 a 9 tiraram 5', second).group).toBe(second);
+  });
+  it('is none when the class is not of this teacher, and never the open one', () => {
+    expect(classIn('7B: o 3 tirou 7', first)).toMatchObject({ group: undefined, label: '7B' });
+    expect(classIn('sétimo B: o 3 tirou 7', first).group).toBeUndefined();
+  });
+  it('is the assessment by its name or by what teachers call it', () => {
+    const named = (text: string) => partIn(text, TERM)?.part.id;
+    expect(named('o caderno do 3 é 4')).toBe(CADERNO);
+    expect(named('a avaliação 2 do 3 é 4')).toBe(SIMULADO);
+    expect(named('no teste o 3 tirou 4')).toBe(PROVA);
+    expect(named('o 3 tirou 4')).toBeUndefined();
+  });
+});
+
+describe('the grades of a request', () => {
+  it.each([
+    ['o 12 tirou 8', ['12=8']],
+    ['o 12 tirou dez', ['12=10']],
+    ['o 12 é 7,5', ['12=7.5']],
+    ['o 12 tirou sete e meio', ['12=7.5']],
+    ['o 3 tirou 7 vírgula 5', ['3=7.5']],
+    ['nota 8 para o 12', ['12=8']],
+    ['8 para o 12 e 7 para o 3', ['12=8', '3=7']],
+    ['1 8, 2 7,5', ['1=8', '2=7.5']],
+    ['a nota do Davi é 8 e a do João Pedro é 0', ['3=8', '4=0']],
+    ['o Davi não fez, o 12 faltou', ['3=NF', '12=NF']],
+  ])('are the ones that were said: %s', (text, grades) => {
+    expect(gradesOf(text)).toEqual(grades);
+    expect(said(text).unread).toBeNull();
+  });
+  // Half of a request may be the grade of somebody else: it is all understood, or none of it is taken.
+  it.each([
+    'o 1 2 e 3 tiraram 8',
+    '1, 2 e 3 tirou 8',
+    'do 1 ao 3 tiraram 8',
+    'todos menos o 3 tiraram 8',
+    'o 3 não tirou 8',
+    'o 3 com 2 faltas',
+    'Davi Souza tirou 8',
+    'Xavier tirou 8 e o 3 tirou 7',
+    'no trabalho o 3 tirou 8',
+    'na prova o 3 tirou 8 e no caderno o 1 tirou 4',
+    'no 2º trimestre o 3 tirou 8',
+    'o 3 tirou 8,1 tirou 7',
+    'o 3 tirou 8 e reserva o projetor',
+    'Quem está quase nos 18,0?',
+  ])('are none when something is not understood: %s', (text) => {
+    expect(gradesOf(text)).toEqual([]);
+    expect(said(text).unread).toBeTruthy();
+  });
+  it('go to the assessment that was named', () => {
+    expect(said('simulado: o 3 tirou 5').part).toBe(SIMULADO);
+    expect(said('o 3 tirou 5').part).toBe(PROVA);
+  });
+  it('are of the rest only for whoever has none in that assessment', () => {
+    expect(gradesOf('na prova 3 tirou 4 e o resto 5')).toEqual(['3=4', '2=5']);
+    expect(gradesOf('caderno: o resto 5')).toHaveLength(people.length);
+  });
+  it('are of everyone when all are said', () => {
+    expect(gradesOf('todos tiraram 5')).toEqual(people.map(({ number }) => `${number}=5`));
+  });
+});
+
+describe('what is not of grades', () => {
+  it('opens a page or shows the class', () => {
+    expect(said('volta para a sala').page).toBe('sala');
+    expect(said('quem precisa de ajuda?').lens).toBe('ajuda');
+  });
+  it('is not understood without guessing', () => {
+    expect(said('bom dia').isNone).toBe(true);
+  });
+});
+
+describe('bookings', () => {
+  const free = { at: () => ({}) };
+  const all = (booking: Booking, ...things: string[]) => ({
+    at: () => Object.fromEntries(things.map((id) => [id, booking])),
+  });
+  const marcos: Booking = { id: 'b', label: '7B', teacher: 'Marcos' };
+  const ask = (text: string) => said(text).booking ?? undefined;
+
+  it('understands the thing and the day', () => {
+    expect(ask('Reserve o projetor 2 para quinta')).toEqual({ wish: 'projetor-2', weekday: 4 });
+    expect(ask('quero a sala de vídeo amanhã')).toEqual({ wish: 'sala', weekday: 4 });
+    expect(ask('agendar um projetor')).toEqual({ wish: 'projetor', weekday: null });
+    expect(ask('o projetor queimou')).toBeUndefined();
+  });
+  it('takes the next lesson of the class, and never one that is over', () => {
+    const place = placeFor(free, 'sala', { group: second.id, weekday: null, now: NOW });
+    expect(place).toMatchObject({ day: '2027-03-10', resource: 'video', lesson: { slot: 5 } });
+    const [lesson] = comingLessons(NOW);
+    expect(isOver(lesson!, NOW)).toBe(false);
+    expect(isOver(lesson!, lesson!.lesson.end)).toBe(true);
+    expect(isOver({ ...lesson!, day: '2027-03-09' }, NOW)).toBe(true);
+  });
+  it('goes to the next projector when the first is taken', () => {
+    const taken = all(marcos, 'projetor-1');
+    const place = placeFor(taken, 'projetor', { group: second.id, weekday: null, now: NOW });
+    expect(place).toMatchObject({ resource: 'projetor-2' });
+  });
+  it('says when there is no lesson and when all is taken', () => {
+    expect(placeFor(free, 'video', { group: third.id, weekday: 1, now: NOW })).toBe('none');
+    const taken = all(marcos, 'video');
+    expect(placeFor(taken, 'video', { group: third.id, weekday: null, now: NOW })).toBe('taken');
+  });
+});
+
+describe('what the robot has to tell', () => {
+  const nothing = () => undefined;
+  const grades = Object.fromEntries(SCHOOL.classes.map(({ id, students }) => [id, students]));
+  const tell = (page: string, now = NOW, term = SCHOOL.terms[0]!) =>
+    tipsFor({
+      now,
+      page,
+      group: first,
+      grades,
+      termOf: (id) => termOf(id, term),
+      onClassroom: nothing,
+      onGrades: nothing,
+      onStudent: nothing,
+      onWeek: nothing,
+      onAlmost: nothing,
+    }).map(({ id }) => id.split(' ')[0]);
+
+  it('starts with the lesson of now', () => {
+    expect(tell('hoje')[0]).toBe('aula');
+  });
+  it('never leads to where the teacher already is', () => {
+    expect(tell('sala')).not.toContain('aula');
+    expect(tell('hoje')).toContain('prazo');
+    expect(tell('semana')).not.toContain('prazo');
+  });
+  it('has nothing of grades while the trimester is closed', () => {
+    expect(tell('hoje', 19 * 60, SCHOOL.terms[1]!)).toEqual([]);
+  });
+});

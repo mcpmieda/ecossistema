@@ -9,10 +9,15 @@ import {
   type AnalysisReadingV3,
 } from '../../../../../shared/gradebook-contracts/performance/performance-analysis-v3';
 
+import type { YearMinimumV1 } from '../../../../../shared/gradebook-contracts/settings/year-points-v1';
+import { broughtQualitativeMaximumV1 } from '../../../../../src/gradebook-domain/calculations/simplified/brought-marks-v1';
 import { simplifiedQualitativeRecordedMaximumV1 } from '../../../../../src/gradebook-domain/calculations/simplified/resolve-simplified-academic-engine-v1';
 import { meetsAnnualMinimumMilliV1 } from '../../../../../src/gradebook-domain/calculations/simplified/resolve-student-mark-presentation-v1';
 import {
+  isGradedV2,
   performanceRecoveryCellIsRelevantV2,
+  underWayV2,
+  type PerformanceFactV2,
   type PerformanceProjectionV2,
 } from '../../results/relational-performance-facts-v2';
 
@@ -52,6 +57,8 @@ function dimension(
   );
   if (factsByTerm.some((facts) => facts.length === 0)) return empty();
   // Completude da dimensão é cobertura dos slots do núcleo, não um novo resultado final.
+  if (underWayV2(projection, request.period) && !factsByTerm.flat().some(isGradedV2))
+    return empty('not-recorded');
   const resolved = factsByTerm.flatMap((facts, index) =>
     facts.map((fact) => outcomes[index]!.coverage.resolvedSlots.includes(fact.slot)),
   );
@@ -59,7 +66,16 @@ function dimension(
   const state = resolved.every(Boolean) ? 'complete' : 'partial';
   const maximumMilli = quantitative
     ? sum(outcomes.map((value) => value!.quantitativeMaximumMilli))
-    : simplifiedQualitativeRecordedMaximumV1(factsByTerm.flat());
+    : simplifiedQualitativeRecordedMaximumV1(
+        factsByTerm.flatMap((facts, index): Pick<PerformanceFactV2, 'slot' | 'maximumMilli'>[] => {
+          const brought = projection.brought.find((fact) => fact.term === terms[index]);
+          if (!brought) return facts;
+          const { expectedQualitativeMaximumMilli: most } = outcomes[index]!;
+          return [
+            { slot: brought.slot, maximumMilli: broughtQualitativeMaximumV1(facts, brought, most) },
+          ];
+        }),
+      );
   return {
     state,
     recordedMilli: null,
@@ -96,10 +112,12 @@ function reading(
   raw: RawReading,
   key: string,
   eligible: boolean,
-  minimum: number,
+  /** A total so far: it is shown, and nothing judges it. */
+  underWay: boolean,
+  year: YearMinimumV1,
 ): AnalysisReadingV3 {
   // BN-DEC-042: complete and partial readings are both classified, in every lens.
-  const classificationReady = performanceResultCountsV2(raw.state);
+  const classificationReady = performanceResultCountsV2(raw.state) && !underWay;
   const percent =
     classificationReady && raw.valueMilli !== null && raw.maximumMilli !== null
       ? (raw.valueMilli / raw.maximumMilli) * 100
@@ -115,7 +133,7 @@ function reading(
     bucket = 'incomplete';
   } else if (percent === null) {
     bucket = 'unscaled';
-  } else if (meetsAnnualMinimumMilliV1(raw.valueMilli!, raw.maximumMilli!, minimum)) {
+  } else if (meetsAnnualMinimumMilliV1(raw.valueMilli!, raw.maximumMilli!, year)) {
     bucket = 'above';
   } else {
     bucket = 'below';
@@ -197,7 +215,11 @@ export function buildPerformanceAnalysisV3(
           column.key,
           row.student.indicatorEligible &&
             (matrix.mode === 'regular' || performanceRecoveryCellIsRelevantV2(cell)),
-          matrix.context.minimumApprovalMilli,
+          // An assessment's own grade is what it is as soon as it is typed.
+          request.lens !== 'assessments' &&
+            projection !== undefined &&
+            underWayV2(projection, request.period),
+          matrix.context,
         );
       }),
     };

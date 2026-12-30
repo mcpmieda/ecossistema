@@ -3,6 +3,7 @@ export const PLATFORM_ROUTES = [
   'banco-de-notas',
   'painel-do-aluno',
   'biblioteca',
+  'professores',
   'configuracoes',
 ] as const;
 
@@ -11,6 +12,7 @@ export const PLATFORM_CAPABILITIES = [
   'platform.settings.read',
   'platform.settings.write',
   'platform.groups.manage',
+  'platform.accounts.manage',
   'gradebook.persistence.admin',
   'area.desempenho',
   'area.importacao',

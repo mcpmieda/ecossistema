@@ -1,0 +1,83 @@
+# Limites da Cloudflare e do Supabase
+
+Estudo pedido pelo responsável em 29/12/2026, "para nos precavermos de qualquer coisa", com a chegada do lançamento de notas pelo site. Medido na produção nesse dia, só com leituras.
+
+**Resumo:** cabe com folga na Cloudflare. No Supabase gratuito, o espaço aguenta 2027 inteiro e chega ao teto no fim de 2028. O que pedia cuidado era outra coisa, a fila para gravar notas, e foi corrigido antes de publicar.
+
+## O que cada nota custa
+
+1. O professor digita e a página espera uma pausa curta; o que foi digitado junto vai junto, num pedido só.
+2. O banco grava a nota, o histórico e a página do aluno numa transação, e só então responde.
+3. O **V** verde é essa resposta. Não existe consulta a mais para confirmar: **confirmar custa zero**. O **X** aparece quando a resposta não vem ou é uma recusa, e a nota continua guardada na página até entrar.
+
+São umas 95 mil notas por ano. Mesmo que cada uma fosse um pedido, seria 1% do que a Cloudflare inclui num único mês.
+
+## A fila para gravar
+
+Quem grava nota espera a vez: uma gravação por vez em cada ano letivo, para o cálculo nunca ver uma turma pela metade. O que importa é quanto cada uma demora.
+
+| | Antes | Agora |
+|---|---|---|
+| Alunos refeitos a cada nota | a turma inteira | só o aluno da nota |
+| Tempo de cada gravação (escola de teste com 448 alunos) | 525 ms | 48 ms |
+| Gravações por segundo, sem fila | 2 | 20 |
+
+Com 20 professores digitando ao mesmo tempo no fim do trimestre, são de 4 a 7 gravações por segundo. Antes, a fila só cresceria. A turma inteira ainda é refeita quando precisa: na primeira nota de uma matéria no 3º trimestre (o regimento passa a valer), na troca de turma e quando uma atividade muda.
+
+O pior caso é criar uma atividade em muitas turmas de uma vez: com 14 turmas, são 448 páginas refeitas numa gravação só, perto de 6 segundos em que as outras esperam. Uma nota que espere mais de 5 segundos mostra o X, fica guardada e vai sozinha em seguida. Acontece poucas vezes por trimestre; se incomodar, o caminho é gravar uma turma por vez.
+
+## Cloudflare (Workers pago, US$ 5 por mês)
+
+| Limite | Incluído | Nosso uso | Folga |
+|---|---|---|---|
+| Pedidos | 10 milhões por mês | as notas somam uns 95 mil **por ano** | enorme |
+| Processamento | 30 milhões de ms por mês | poucos ms por pedido | grande |
+| Arquivos do site e imagens | sem limite | a escola em 3D tem 1,2 MB, baixada uma vez por aparelho | – |
+| Consultas ao banco pelo Hyperdrive | sem limite | 33 das 60 conexões do banco reservadas | grande |
+| Cópias de segurança no R2 | 10 GB | menos de 300 MB, com teto de 1 GB no código | grande |
+
+Passando do incluído, a Cloudflare cobra (US$ 0,30 por milhão de pedidos) e não derruba o site.
+
+## Supabase (plano gratuito)
+
+| Limite | Teto | Hoje | O que acontece ao passar |
+|---|---|---|---|
+| Espaço do banco | 500 MB | **185 MB** | aviso, prazo e depois o banco fica só para leitura |
+| Dados que saem do banco | 5 GB por mês | cópias: 0,7 GB; o resto **falta conferir** (veja abaixo) | o projeto pode ser suspenso |
+| Cópia de segurança | não tem | a nossa, todo dia, no R2 ([BACKUP.md](BACKUP.md)) | – |
+| Projeto parado por 7 dias | é pausado | as rotinas de cada minuto o mantêm ativo, também nas férias | – |
+
+### Para onde vai o espaço
+
+| | Hoje | Por ano, a partir de 2027 |
+|---|---|---|
+| Frequência (os 207 dias de 2026) | 94 MB | +95 MB |
+| Notas | 15 MB (2025 de teste e 2026) | +8 MB |
+| Histórico de quem mudou cada nota | – | +22 MB |
+| Páginas prontas do Portal do Aluno | 21 MB | uns 10 MB, sempre os mesmos |
+| Avisos entre o Banco e o Portal | 2,5 MB | no máximo 17 MB (só os últimos 3 meses) |
+| Auditoria, entradas e saúde do sistema | 8 MB | +10 MB |
+
+Fim de 2027: perto de 345 MB. Fim de 2028: perto dos 500 MB. A Frequência é mais da metade do crescimento.
+
+Cada nota lançada deixa para trás a página anterior do aluno, de uns 7 KB. Elas saem de hora em hora; de todas as páginas ficam só a mais nova e a que cada família ainda vê. Sem essa limpeza, um ano de notas passaria de 600 MB sozinho.
+
+## O que sugiro
+
+1. **Conferir a saída de dados** (só quem tem a conta vê): Supabase › a organização › *Usage* › *Egress*. Acima de 3,5 GB num mês comum, o plano pago deixa de ser luxo.
+2. **Passar ao plano Pro (US$ 25 por mês) quando as aulas de 2027 começarem**, ou no mais tardar em 2028: 8 GB de espaço, 250 GB de saída, cópia diária da própria Supabase e projeto que nunca é pausado. É decisão do responsável, porque tem custo. O sistema funciona nos dois; o Pro tira o risco de o banco virar "só leitura" no meio de um trimestre.
+3. **Guardar a Frequência antiga fora do banco** quando ela passar de dois anos, se ficar no gratuito. São 95 MB por ano que quase ninguém consulta.
+
+## Quando olhar de novo
+
+Uma vez por trimestre, ou se as notas demorarem a ganhar o V:
+
+```sql
+SELECT pg_size_pretty(pg_database_size(current_database()));
+SELECT academic_year, mode, scanned_students, round(elapsed_ms) AS ms
+FROM student_portal.publication_preparation_metrics_v3;
+```
+
+`scanned_students` deve ser 1 depois de uma nota comum, e `ms` ficar abaixo de 100.
+
+Preços e tetos conferidos nas páginas oficiais em 29/12/2026: mudam, confira de novo antes de decidir.

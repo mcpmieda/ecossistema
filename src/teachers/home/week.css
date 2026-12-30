@@ -1,0 +1,723 @@
+/* The week: a sheet with every lesson in its line, what the school lends under it, and the chosen
+ * lesson at the side, all on the wall. */
+.tw {
+  max-width: 1600px;
+  box-sizing: border-box;
+  padding: 0 20px 76px;
+  margin: 0 auto;
+  color: #fff;
+}
+.tw-head {
+  display: flex;
+  height: 74px;
+  align-items: flex-start;
+  gap: 18px;
+  padding-top: 10px;
+}
+.tw-head .tr-letters {
+  font-size: 66px;
+}
+.tw-week {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.tr .tw-week .button {
+  color: #fff;
+}
+.tw-week p {
+  min-width: 9.5rem;
+  padding-top: 2px;
+  text-align: center;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+.tw-week p span {
+  display: block;
+  font-size: 12.5px;
+  font-weight: 400;
+  opacity: 0.8;
+}
+.tw-head ul {
+  display: flex;
+  gap: 6px;
+  padding: 0;
+  margin-left: auto;
+  list-style: none;
+}
+.tw-head li {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 5px 13px 5px 9px;
+  border-radius: 13px;
+  background: rgb(255 255 255 / 0.12);
+  font-size: 12px;
+  line-height: 1.3;
+}
+.tw-head time {
+  display: grid;
+  justify-items: center;
+  font-size: 10.5px;
+  line-height: 1.05;
+}
+.tw-head time b {
+  font-size: 17px;
+  letter-spacing: -0.04em;
+}
+.tw-head li strong {
+  display: block;
+  font-size: 13px;
+}
+.tw-body {
+  display: grid;
+  align-items: start;
+  gap: 14px;
+  grid-template-columns: minmax(0, 1fr) 17rem;
+}
+.tw-sheet {
+  min-width: 0;
+  padding: 8px 14px 12px;
+  border-radius: 20px;
+  background: #fff;
+  box-shadow: 0 24px 60px -24px rgb(6 8 40 / 0.75);
+  color: var(--ink);
+  animation: tr-enter 0.55s var(--ease) both;
+}
+.tw-days,
+.tw-row {
+  display: grid;
+  gap: 6px;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+.tw-days {
+  min-width: 0;
+  padding: 0 0 4px 30px;
+}
+.tw-days button {
+  display: flex;
+  height: 30px;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border-radius: 10px;
+  color: #4a4e70;
+  font-size: 13px;
+  font-weight: 500;
+  transition:
+    background-color 0.2s,
+    color 0.2s;
+}
+.tw-days button:hover {
+  background: #eef0fa;
+}
+.tw-days b {
+  font-size: 15px;
+  letter-spacing: -0.03em;
+}
+.tw-days small {
+  color: var(--quiet);
+  font-size: 11px;
+}
+.tw-days button[data-off='true'] {
+  opacity: 0.55;
+}
+.tw-days button[data-today='true'] b {
+  padding: 0 6px;
+  border-radius: 99px;
+  background: var(--crimson);
+  color: #fff;
+}
+.tw-days button[aria-pressed='true'] {
+  background: #e7eaff;
+  color: var(--navy);
+  font-weight: 650;
+}
+.tw-row {
+  /* Ten lessons and what is lent, all in one look, and taller where there is room. */
+  --tall: clamp(28px, (100 * var(--svh) - 408px) / 10, 44px);
+
+  position: relative;
+  height: calc(var(--tall) + 3px);
+  padding-left: 30px;
+}
+.tw-row > span {
+  position: absolute;
+  left: 2px;
+  color: var(--quiet);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  line-height: var(--tall);
+}
+.tw-row > div {
+  position: relative;
+  height: var(--tall);
+  border-radius: 9px;
+  background: #f7f8fc;
+  transition: background-color 0.3s;
+}
+.tw-row > div[data-day='true'] {
+  background: #edf0fd;
+}
+.tw-shift + .tw-shift {
+  margin-top: 6px;
+  padding-top: 7px;
+  border-top: 1px dashed #d9dcec;
+}
+.tw-lesson {
+  position: relative;
+  display: flex;
+  overflow: hidden;
+  width: 100%;
+  height: 100%;
+  align-items: center;
+  gap: 6px;
+  padding: 0 40px 0 10px;
+  border-radius: 9px;
+  background: #dfe5ff;
+  color: var(--navy);
+  font-size: 12px;
+  text-align: left;
+  white-space: nowrap;
+  transition:
+    background-color 0.25s,
+    color 0.25s,
+    box-shadow 0.25s,
+    transform 0.25s var(--ease);
+}
+.tw-lesson:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 14px -6px rgb(24 29 98 / 0.5);
+}
+.tw-lesson strong {
+  font-size: 14.5px;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+}
+.tw-lesson > span:not(.tw-signs) {
+  overflow: hidden;
+  min-width: 0;
+  flex: 1;
+  text-overflow: ellipsis;
+}
+.tw-lesson time {
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.66;
+}
+.tw-lesson img {
+  position: absolute;
+  right: 3px;
+  bottom: 0;
+  width: 36px;
+  height: 27px;
+  object-fit: contain;
+  object-position: 100% 100%;
+}
+.tw-lesson[data-over='true'] {
+  background: #ebedf5;
+  color: #565a78;
+}
+.tw-lesson[data-over='true'] img {
+  opacity: 0.45;
+}
+.tw-lesson[aria-pressed='true'] {
+  background: var(--accent);
+  color: #fff;
+  box-shadow:
+    0 0 0 2px #fff,
+    0 0 0 4px var(--accent);
+}
+.tw-lesson[data-now='true'] {
+  background: var(--crimson);
+  color: #fff;
+}
+.tw-lesson[data-now='true'][aria-pressed='true'] {
+  box-shadow:
+    0 0 0 2px #fff,
+    0 0 0 4px var(--crimson);
+}
+.tw-signs {
+  display: flex;
+  flex: none;
+  gap: 3px;
+}
+.tw-signs i {
+  display: flex;
+  height: 17px;
+  align-items: center;
+  gap: 2px;
+  padding: 0 5px;
+  border-radius: 99px;
+  background: #fff;
+  color: var(--navy);
+  font-size: 10.5px;
+  font-style: normal;
+  font-weight: 750;
+  animation: tw-sign 0.4s var(--ease) both;
+}
+@keyframes tw-sign {
+  from {
+    opacity: 0;
+    transform: scale(0.5);
+  }
+}
+
+.tw-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  padding-top: 10px;
+  margin-top: 8px !important;
+  border-top: 1px solid #e6e8f2;
+  font-size: 13.5px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+.tw-title > svg {
+  margin-right: -6px;
+  color: var(--accent);
+}
+.tw-title span {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--quiet);
+  font-size: 11.5px;
+  font-weight: 500;
+}
+.tw-title span:first-of-type {
+  margin-left: auto;
+}
+.tw-title span::before {
+  width: 9px;
+  height: 9px;
+  box-sizing: border-box;
+  border-radius: 4px;
+  background: var(--dot, none);
+  content: '';
+}
+.tw-title span[data-free='true']::before {
+  border: 1.5px dashed #8b93d8;
+}
+.tw-lent table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 4px 3px;
+  table-layout: fixed;
+}
+.tw-lent :is(th, td) {
+  height: 25px;
+  padding: 0;
+  font-size: 11.5px;
+  font-weight: 500;
+  text-align: center;
+}
+.tw-lent thead th {
+  height: 18px;
+  color: var(--quiet);
+  transition: color 0.3s;
+}
+.tw-lent thead th:first-child {
+  width: 118px;
+  color: var(--ink);
+  font-size: 12.5px;
+  text-align: left;
+}
+.tw-lent thead th[data-picked='true'] {
+  color: var(--accent);
+  font-weight: 750;
+}
+.tw-lent :is(th, td)[data-first='true'] {
+  padding-left: 10px;
+}
+.tw-lent tbody th {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+.tw-lent tbody th svg {
+  color: var(--accent);
+}
+.tw-lent td > * {
+  display: grid;
+  width: 100%;
+  height: 100%;
+  place-items: center;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  transition:
+    background-color 0.25s,
+    color 0.25s,
+    box-shadow 0.25s;
+}
+.tw-lent [data-held='none'] {
+  background: radial-gradient(circle, #d5d8e8 1.5px, transparent 2px);
+}
+.tw-lent [data-held='other'] {
+  background: #e3e5ef;
+  color: #565a78;
+}
+.tw-lent [data-held='mine'] {
+  background: var(--accent);
+  color: #fff;
+}
+.tw-lent [data-held='free'] {
+  box-shadow: inset 0 0 0 1.5px #c3c9f2;
+  color: #6973cf;
+}
+.tw-lent [data-held='free']:not(:disabled):hover {
+  background: #e7eaff;
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+}
+.tw-lent button:disabled {
+  opacity: 0.38;
+}
+.tw-lent td[data-picked='true'] > * {
+  box-shadow:
+    0 0 0 1.5px #fff,
+    0 0 0 3px rgb(69 83 214 / 0.42);
+}
+
+/* The lesson chosen, on glass as the panels of the other pages. */
+.tw-panel {
+  display: grid;
+  gap: 9px;
+  padding: 13px;
+  border-radius: 20px;
+  background: rgb(20 24 84 / 0.86);
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 0.16),
+    0 24px 60px -20px rgb(8 10 46 / 0.7);
+}
+.tw-panel header {
+  position: relative;
+  min-height: 96px;
+  animation: tr-appear 0.45s ease both;
+}
+.tw-panel header strong {
+  display: block;
+  font-size: 58px;
+  font-weight: 900;
+  letter-spacing: -0.06em;
+  line-height: 0.95;
+}
+.tw-panel header img {
+  position: absolute;
+  top: -8px;
+  right: -4px;
+  width: 128px;
+  height: 78px;
+  object-fit: contain;
+  object-position: 100% 50%;
+}
+.tw-panel header p {
+  font-size: 13px;
+  line-height: 1.45;
+}
+.tw-panel header em {
+  padding: 0 7px;
+  border-radius: 99px;
+  margin-right: 5px;
+  background: var(--crimson);
+  font-size: 11.5px;
+  font-style: normal;
+  font-weight: 650;
+}
+.tw-panel h3 {
+  padding-top: 9px;
+  border-top: 1px solid rgb(255 255 255 / 0.14);
+}
+.tw-panel h3 b {
+  color: var(--quiet);
+}
+.tw-panel ul {
+  display: grid;
+  padding: 0;
+  list-style: none;
+}
+.tw-book {
+  gap: 5px;
+}
+.tw-book button {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 9px;
+  border-radius: 12px;
+  background: rgb(255 255 255 / 0.09);
+  text-align: left;
+  transition: background-color 0.25s;
+}
+.tw-book button:not(:disabled):hover {
+  background: rgb(255 255 255 / 0.18);
+}
+.tw-book span {
+  display: grid;
+  flex: 1;
+  line-height: 1.25;
+}
+.tw-book b {
+  font-size: 13px;
+  font-weight: 600;
+}
+.tw-book small {
+  color: var(--quiet);
+  font-size: 11.5px;
+  animation: tr-appear 0.4s ease both;
+}
+.tw-book i {
+  display: flex;
+  width: 34px;
+  height: 20px;
+  flex: none;
+  align-items: center;
+  border-radius: 99px;
+  background: rgb(255 255 255 / 0.2);
+  transition: background-color 0.25s;
+}
+.tw-book i::before {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  margin-left: 2px;
+  background: #fff;
+  content: '';
+  transition: translate 0.3s var(--ease);
+}
+.tw-book i svg {
+  margin-left: -16px;
+  color: #17914f;
+  translate: 15px 0;
+}
+.tw-book button[aria-checked='true'] {
+  background: rgb(255 255 255 / 0.2);
+}
+.tw-book button[aria-checked='true'] i {
+  background: #27b56a;
+}
+.tw-book button[aria-checked='true'] i::before {
+  translate: 14px 0;
+}
+.tw-book button:disabled {
+  cursor: default;
+}
+.tw-book button:disabled i {
+  opacity: 0.35;
+}
+.tw-book button[data-taken='true'] {
+  opacity: 0.66;
+}
+.tw-mine li {
+  display: flex;
+  align-items: center;
+}
+.tw-mine li > button:first-child {
+  display: flex;
+  min-width: 0;
+  height: 28px;
+  flex: 1;
+  align-items: center;
+  gap: 7px;
+  padding: 0 7px;
+  border-radius: 9px;
+  font-size: 12.5px;
+}
+.tw-mine button:hover {
+  background: rgb(255 255 255 / 0.12);
+}
+.tw-mine small {
+  margin-left: auto;
+  color: var(--quiet);
+  font-size: 11.5px;
+}
+.tw-mine li > button + button {
+  display: grid;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  place-items: center;
+}
+.tw-mine li[data-over='true'] {
+  opacity: 0.5;
+}
+
+/* The field goes under the lesson chosen, clear of what is lent. */
+@media (min-width: 1101px) {
+  .tr[data-page='semana'] .ta {
+    --ta-w: 17rem;
+    --robot: 104px;
+    --robot-small: 0.72;
+
+    right: max(20px, (100 * var(--vw) - 1600px) / 2 + 20px);
+    left: auto;
+    translate: none;
+  }
+}
+@media (min-width: 760px) and (max-width: 1100px) {
+  .tw-head ul,
+  .tw-days small,
+  .tw-lesson time,
+  .tw-lesson img {
+    display: none;
+  }
+  .tw-lesson {
+    padding-right: 8px;
+  }
+}
+@media (max-width: 759px) {
+  .tw {
+    padding: 0 8px 8px;
+  }
+  .tw-head {
+    height: auto;
+    flex-wrap: wrap;
+    gap: 6px 14px;
+    padding: 8px 4px;
+  }
+  .tw-head .tr-letters {
+    padding-bottom: 6px;
+    font-size: 56px;
+  }
+  .tw-head ul {
+    overflow-x: auto;
+    width: calc(100 * var(--vw));
+    flex: none;
+    padding: 0 12px;
+    margin: 0 -12px;
+    scrollbar-width: none;
+  }
+  .tw-head li {
+    flex: none;
+  }
+  .tw-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .tw-sheet {
+    padding: 8px;
+  }
+  .tw-days {
+    padding: 0;
+    gap: 4px;
+  }
+  .tw-days button {
+    display: grid;
+    height: 58px;
+    align-content: center;
+    gap: 0;
+    justify-items: center;
+    border-radius: 14px;
+    line-height: 1.2;
+  }
+  .tw-days b {
+    font-size: 19px;
+  }
+  .tw-list {
+    display: grid;
+    gap: 5px;
+    padding: 8px 0 0;
+    animation: tr-appear 0.35s ease both;
+    list-style: none;
+  }
+  .tw-list li {
+    display: grid;
+    align-items: center;
+    grid-template-columns: 46px minmax(0, 1fr);
+  }
+  .tw-list li > time {
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+    font-weight: 650;
+    line-height: 1.2;
+  }
+  .tw-list time small {
+    display: block;
+    color: var(--quiet);
+    font-size: 11px;
+    font-weight: 500;
+  }
+  .tw-lesson {
+    height: 44px;
+    padding: 0 62px 0 13px;
+    border-radius: 13px;
+    font-size: 13.5px;
+  }
+  .tw-lesson strong {
+    font-size: 19px;
+  }
+  .tw-lesson img {
+    right: 5px;
+    width: 54px;
+    height: 41px;
+  }
+  .tw-lent table {
+    border-spacing: 2px 4px;
+  }
+  .tw-lent :is(th, td) {
+    height: 32px;
+  }
+  .tw-lent thead th {
+    height: 16px;
+    font-size: 10.5px;
+  }
+  .tw-lent thead th:first-child {
+    width: 62px;
+    font-size: 11px;
+  }
+  .tw-lent :is(th, td)[data-first='true'] {
+    padding-left: 4px;
+  }
+  .tw-lent tbody th {
+    font-size: 10.5px;
+    gap: 0;
+    line-height: 1.15;
+    white-space: normal;
+  }
+  .tw-lent tbody th svg {
+    display: none;
+  }
+  .tw-lent td > * {
+    border-radius: 7px;
+    font-size: 10.5px;
+  }
+  .tw-title {
+    gap: 4px 9px;
+  }
+  .tw-title span:first-of-type {
+    margin-left: 0;
+  }
+  /* It opens outside the page, where the wall's colours are not at hand. */
+  .tw-drawer {
+    --crimson: #d32f3e;
+    --navy: #181d62;
+
+    background: var(--navy);
+    color: #fff;
+  }
+  .tw-drawer .tw-panel {
+    --quiet: rgb(255 255 255 / 0.68);
+    --accent: #fff;
+    --accent-foreground: var(--navy);
+
+    padding: 0 0 12px;
+    background: none;
+    box-shadow: none;
+  }
+  .tw-drawer .tw-book button {
+    min-height: 48px;
+  }
+  .tw-drawer .tw-mine li > button {
+    min-height: 40px;
+  }
+  .tw-drawer .button {
+    height: 44px;
+  }
+}

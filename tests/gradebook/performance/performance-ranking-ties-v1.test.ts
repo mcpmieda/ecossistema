@@ -1,11 +1,24 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import {
+  dashboardRankingV5,
   rankingCutV5,
   rankingPlacesV5,
 } from '../../../shared/gradebook-contracts/performance/performance-dashboard-v5';
 
 describe('ranking with equal totals v1', () => {
+  it('ranks nobody by a trimester that still takes grades', () => {
+    type RowsV1 = Parameters<typeof dashboardRankingV5>[0];
+    const row = (id: number, valueMilli: number, level: string) => ({
+      student: { id, number: id, indicatorEligible: true },
+      cells: [{ state: 'partial', valueMilli, level }],
+    });
+    const ranked = (level: string) =>
+      dashboardRankingV5([row(1, 4000, level), row(2, 3000, level)] as unknown as RowsV1);
+    expect(ranked('below')?.map(({ studentId }) => studentId)).toEqual([1, 2]);
+    expect(ranked('not-classified')).toEqual([]);
+  });
+
   it('equal totals share a place and the next one skips as many', () => {
     expect(rankingPlacesV5([300, 290, 290, 280])).toEqual([1, 2, 2, 4]);
     expect(rankingPlacesV5([300, 300, 300, 250, 250, 200])).toEqual([1, 1, 1, 4, 4, 6]);

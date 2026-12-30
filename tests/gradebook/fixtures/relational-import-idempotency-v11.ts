@@ -7,6 +7,7 @@ import {
 } from '../../../server/gradebook/persistence/postgres/postgres-database-v1';
 import type { GradebookImportPersistenceRequestV9 } from '../../../shared/gradebook-contracts/imports/import-persistence-transport-v9';
 import {
+  EARLIER_YEAR_SQL_V1,
   installCurrentGradebookSchemaV1,
   installResetSchemaFixtureV1,
   installReconciliationSchemaFixtureV1,
@@ -48,6 +49,7 @@ export async function createRelationalImportIdempotencyFixtureV11() {
   await installCurrentGradebookSchemaV1(pg);
   await installResetSchemaFixtureV1(pg);
   await installReconciliationSchemaFixtureV1(pg);
+  await pg.exec(EARLIER_YEAR_SQL_V1);
 
   let counts = emptyCounts();
   let failure: IdempotencyFailureV11 = 'none';

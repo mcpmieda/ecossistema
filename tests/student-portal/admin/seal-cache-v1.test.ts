@@ -12,14 +12,16 @@ const student = { accountId, academicYear: 2026, studentId: 9901, classId: 3 };
 
 describe('versioned private seal cache', () => {
   it("changes only with the student's own newest edition, class or account", () => {
-    const kept = sealCacheFingerprintV1(student, revision);
-    expect(sealCacheFingerprintV1({ ...student }, revision)).toBe(kept);
+    const kept = sealCacheFingerprintV1(student, revision, 0);
+    expect(sealCacheFingerprintV1({ ...student }, revision, 0)).toBe(kept);
     for (const other of [
-      sealCacheFingerprintV1(student, `${'8'.repeat(32)}:2`),
-      sealCacheFingerprintV1(student, null),
-      sealCacheFingerprintV1({ ...student, classId: 4 }, revision),
-      sealCacheFingerprintV1({ ...student, studentId: 9902 }, revision),
-      sealCacheFingerprintV1({ ...student, accountId: accountId.replace('1', '2') }, revision),
+      sealCacheFingerprintV1(student, `${'8'.repeat(32)}:2`, 0),
+      sealCacheFingerprintV1(student, null, 0),
+      // A trimester of the teachers' portal closed: its marks are now of a whole trimester.
+      sealCacheFingerprintV1(student, revision, 1),
+      sealCacheFingerprintV1({ ...student, classId: 4 }, revision, 0),
+      sealCacheFingerprintV1({ ...student, studentId: 9902 }, revision, 0),
+      sealCacheFingerprintV1({ ...student, accountId: accountId.replace('1', '2') }, revision, 0),
     ])
       expect(other).not.toBe(kept);
   });

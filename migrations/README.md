@@ -1,8 +1,10 @@
 # Migrations: revisão e aplicação explícitas
 
+Antes de alterar algo aqui, leia o [`AGENTS.md`](../AGENTS.md): regras de código, testes no final e sugestões.
+
 Os arquivos SQL em `migrations/` são as fontes canônicas por módulo. A presença
 de um arquivo no Git não autoriza sua execução nem comprova aplicação remota.
-Consulte o README do módulo, a issue responsável e os respectivos preflights e
+Consulte o README do módulo, a PR ou issue responsável e os respectivos preflights e
 postflights antes de planejar qualquer alteração no banco.
 
 Cabeçalhos como "Candidate only" ou "CANDIDATO NAO APLICADO" (por exemplo
@@ -66,7 +68,7 @@ um fluxo automático de migrations, confirmar a política efetiva no Dashboard.
    aprovação do código. Aplicar somente o SQL pendente revisado pelo mecanismo
    autorizado, na ordem de compatibilidade acordada. Este documento não autoriza
    nenhuma execução.
-4. Registrar na issue e no postflight o commit, hash do SQL, versão efetivamente
+4. Registrar na PR ou issue e no postflight o commit, hash do SQL, versão efetivamente
    registrada no ledger, verificações e limitações. Separar aplicação do schema,
    publicação do código e validação funcional.
 
@@ -92,6 +94,7 @@ Acessos por área, grupos do Microsoft 365, histórico de mudanças e regras por
 no schema `admin_access`. Cada arquivo foi aplicado uma vez, na ordem, com autorização do responsável:
 `0001` acessos por área, `0002` grupos criados pelo Centro e histórico, `0003` exclusão de grupo,
 `0004` regras por cargo no histórico e `0005` acesso pela pessoa (oid) com histórico próprio.
+`0008` é o histórico das contas (#1744): **ainda não aplicada**; aplicar antes do deploy de Contas.
 As tabelas são do `gradebook_app`, com RLS e sem acesso de `anon`, `authenticated`, `service_role`
 ou `student_portal_app`; os históricos aceitam só leitura e inclusão.
 

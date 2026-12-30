@@ -1,0 +1,388 @@
+/*
+ * The portal painted as the school: a blue wall behind every page. What stands before it, a subject's
+ * objects, a room or a sheet of paper, brings the other colours.
+ */
+/* Also past the ends of the page, where a phone pulls it. */
+:root {
+  --mist: #f2f4fb;
+
+  background: #181d62;
+}
+body {
+  background: none;
+}
+.tr {
+  --crimson: #d32f3e;
+  --navy: #181d62;
+  --wall: #222a8c;
+  --wall-light: #4553d6;
+
+  /* What steps out of its place never makes the page slide. */
+  overflow-x: clip;
+  min-height: calc(100 * var(--svh));
+}
+/* What is dark on white elsewhere is white on the wall. */
+.th-top,
+.th-page,
+.sm,
+.tr-scene {
+  --accent-hover: #e4e8ff;
+  --accent-soft-foreground: #fff;
+  --default: rgb(255 255 255 / 0.15);
+  --default-hover: rgb(255 255 255 / 0.27);
+  --default-foreground: #fff;
+  --focus: #fff;
+
+  color: #fff;
+}
+.th-page {
+  --accent: #fff;
+  --accent-foreground: var(--navy);
+}
+
+/* The bar over the wall: the pages, the search, the trimesters. */
+.th-top {
+  position: sticky;
+  z-index: 20;
+  top: 0;
+}
+.tr:not([data-page='hoje']) .th-top::before {
+  position: absolute;
+  z-index: -1;
+  background: var(--navy);
+  content: '';
+  inset: 0;
+}
+.tr[data-page='hoje'] .th-top {
+  position: absolute;
+  right: 0;
+  left: 0;
+}
+.th-bar {
+  display: flex;
+  height: 50px;
+  align-items: center;
+  gap: 6px;
+  padding: 0 20px;
+}
+.th-brand {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+.th-tabs {
+  display: flex;
+  gap: 2px;
+  margin: 0 auto 0 10px;
+}
+.th-tabs button {
+  display: flex;
+  height: 32px;
+  align-items: center;
+  gap: 6px;
+  padding: 0 12px;
+  border-radius: 99px;
+  color: rgb(255 255 255 / 0.82);
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  transition: background-color 0.2s;
+}
+.th-tabs button svg {
+  width: 15px;
+  height: 15px;
+}
+.th-tabs button:hover {
+  background: var(--glass-thin);
+  color: #fff;
+}
+.th-tabs button[aria-current] {
+  background: #fff;
+  color: var(--navy);
+  font-weight: 600;
+}
+.th-tabs button > i {
+  display: none;
+}
+.th-top .tp-bell > i {
+  top: 5px;
+  right: 6px;
+  border-color: var(--wall);
+  background: #ff4d5e;
+}
+.th-top .button--ghost {
+  flex: none;
+}
+/* The year of the page: a plain number while it is the only one, and lit when it is not the one in course. */
+.th-year {
+  padding: 0 8px;
+  color: rgb(255 255 255 / 0.9);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.th-top button.th-year {
+  height: 30px;
+  gap: 3px;
+  padding: 0 7px 0 11px;
+  border-radius: 99px;
+  background: var(--glass-thin);
+}
+.th-top button.th-year[data-past='true'] {
+  background: #ffe1a8;
+  color: #5b3b00;
+}
+.th-me {
+  width: 30px;
+  height: 30px;
+  flex: none;
+  box-shadow: 0 0 0 1.5px rgb(255 255 255 / 0.6);
+}
+.th-me .avatar__fallback {
+  background: var(--glass);
+  color: #fff;
+  font-size: 11.5px;
+}
+
+/* Every choice on the wall is glass; the chosen one is white. */
+:is(.th-top, .th-work, .sm) .tp-choices .toggle-button {
+  --toggle-button-bg: rgb(255 255 255 / 0.13);
+  --toggle-button-bg-hover: rgb(255 255 255 / 0.24);
+  --toggle-button-bg-pressed: rgb(255 255 255 / 0.3);
+  --toggle-button-bg-selected: #fff;
+  --toggle-button-bg-selected-hover: #fff;
+  --toggle-button-bg-selected-pressed: #fff;
+  --toggle-button-fg-selected: var(--navy);
+
+  border-radius: 99px;
+}
+:is(.th-top, .th-work, .sm) .tp-choices .toggle-button:not([data-selected='true']) {
+  box-shadow: none;
+}
+.th-top .tp-choices--terms {
+  flex-wrap: nowrap;
+  gap: 3px;
+  padding: 0;
+  border: 0;
+}
+.th-bar .tp-choices--terms .toggle-button {
+  height: 30px;
+  padding-inline: 10px;
+  font-size: 13px;
+}
+.th-bar .tp-choices--terms span span:last-child {
+  display: none;
+}
+
+/* The finder. */
+.th-finder {
+  position: relative;
+  z-index: 5;
+  width: 190px;
+}
+.th-finder .search-field__group {
+  --field-placeholder: rgb(255 255 255 / 0.72);
+
+  height: 30px;
+  border: 0;
+  border-radius: 99px;
+  background: var(--glass-thin);
+  box-shadow: none;
+  color: #fff;
+}
+.th-finder .search-field__group:is(:hover, :focus-within) {
+  background: rgb(255 255 255 / 0.22);
+}
+.th-finder input {
+  min-width: 0;
+  font-size: 13px;
+  /* The field around it shows the focus. */
+  outline: none;
+}
+.th-finder ul {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  width: max(100%, 280px);
+  padding: 6px;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 24px 50px -16px rgb(10 13 50 / 0.6);
+  color: var(--ink);
+  list-style: none;
+}
+.th-finder li button {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 9px;
+  padding: 5px 7px;
+  border-radius: 12px;
+  text-align: left;
+}
+.th-finder li button:hover,
+.th-finder li:first-child button {
+  background: var(--mist);
+}
+.th-finder li img:not(.avatar img) {
+  width: 32px;
+  height: 32px;
+  flex: none;
+  border-radius: 8px;
+  background: var(--wall);
+  object-fit: contain;
+}
+.th-finder li button > span:last-child {
+  line-height: 1.25;
+}
+.th-finder li strong {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+}
+.th-finder li small {
+  display: block;
+  color: var(--quiet);
+  font-size: 12px;
+}
+.th-none {
+  color: var(--quiet);
+  font-size: 13px;
+}
+.th-finder .th-none {
+  padding: 10px;
+}
+
+/* Between one year and another: the wall and, when it takes a while, the number of the year. */
+.tp-turning {
+  display: grid;
+  min-height: 100svh;
+  animation: th-rise 0.7s var(--ease) 0.25s both;
+  color: #fff;
+  font-size: clamp(120px, 30vw, 380px);
+  font-weight: 900;
+  letter-spacing: -0.06em;
+  place-items: center;
+}
+
+@media (min-width: 760px) {
+  .tr-drawer {
+    width: 360px;
+    max-width: calc(94 * var(--vw));
+  }
+  .th-brand span {
+    display: none;
+  }
+}
+/* A tablet, or a narrow window. */
+@media (min-width: 760px) and (max-width: 1000px) {
+  .th-tabs {
+    margin-left: 4px;
+  }
+  .th-tabs button {
+    padding: 0 8px;
+  }
+  .th-tabs button svg {
+    display: none;
+  }
+  .th-finder {
+    width: 142px;
+  }
+  .th-bar .tp-choices--terms .toggle-button {
+    padding-inline: 8px;
+  }
+}
+@media (min-width: 1240px) {
+  .th-brand span {
+    display: inline;
+  }
+  .th-finder {
+    width: 240px;
+  }
+  .th-bar .tp-choices--terms span span:last-child {
+    display: inline;
+  }
+}
+@media (max-width: 759px) {
+  .th-top {
+    top: -48px;
+    padding-bottom: 8px;
+  }
+  .tr[data-page='hoje'] .th-top {
+    top: 0;
+  }
+  .th-bar {
+    height: 48px;
+    gap: 4px;
+    padding: 0 8px 0 12px;
+  }
+  .th-brand {
+    margin-right: auto;
+  }
+  .th-top .tp-choices--terms {
+    display: grid;
+    width: 100%;
+    grid-auto-flow: column;
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .th-top .tp-choices--terms .toggle-button {
+    width: 100%;
+    height: 36px;
+    font-size: 13px;
+  }
+  .tr[data-typing='true'] .th-top {
+    top: 0;
+    padding-top: calc(10px + env(safe-area-inset-top) / 0.9);
+  }
+  /* The pages at the foot, in the wall's own glass. */
+  .tp-bar {
+    position: fixed;
+    z-index: 30;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    display: grid;
+    padding: 6px 6px calc(6px + var(--under));
+    background: rgb(20 25 84 / 0.82);
+    backdrop-filter: blur(18px) saturate(1.6);
+    box-shadow: 0 -1px rgb(255 255 255 / 0.12);
+    grid-template-columns: repeat(5, 1fr);
+  }
+  /* Over the day, in the colour of the scene. */
+  .tr[data-page='hoje'] .tp-bar {
+    background: rgb(6 8 38 / 0.42);
+  }
+  .tp-bar button {
+    display: grid;
+    padding: 5px 0;
+    border-radius: 16px;
+    color: rgb(255 255 255 / 0.76);
+    font-size: 12px;
+    font-weight: 500;
+    gap: 3px;
+    justify-items: center;
+  }
+  .tp-bar svg {
+    width: 23px;
+    height: 23px;
+  }
+  .tp-bar button[aria-current] {
+    background: var(--glass);
+    color: #fff;
+    font-weight: 600;
+  }
+  .th-finder {
+    width: auto;
+  }
+  .th-finder .search-field__group {
+    height: 40px;
+  }
+  .th-finder input {
+    font-size: var(--typed);
+  }
+}

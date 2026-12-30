@@ -8,6 +8,7 @@ import {
 } from '../../../server/gradebook/persistence/postgres/postgres-database-v1';
 import { createRelationalPerformanceV2 } from '../../../server/gradebook/application/read-models/performance/relational-performance-v2';
 import { createPerformanceDashboardV5 } from '../../../server/gradebook/application/read-models/performance/performance-dashboard-v5';
+import { YEAR_POINTS_COLUMNS_SQL_V1 } from '../../support/school-database-v1';
 
 let pg: PGlite;
 let database: GradebookPostgresDatabaseV1;
@@ -17,6 +18,7 @@ const scope = { year: 2026, classId: 848001, period: 2, mode: 'regular' } as con
 beforeAll(async () => {
   pg = new PGlite();
   await pg.exec(readFileSync('migrations/gradebook-simplified/0001_current_schema.sql', 'utf8'));
+  await pg.exec(YEAR_POINTS_COLUMNS_SQL_V1);
   await pg.exec(readFileSync('tests/gradebook/fixtures/student-presentation-relation.sql', 'utf8'));
   // Disposable roles and the canonical migration chain, never a production connection.
   await pg.exec(

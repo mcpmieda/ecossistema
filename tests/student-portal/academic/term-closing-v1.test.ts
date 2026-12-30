@@ -19,8 +19,9 @@ import {
   termClosingV1,
 } from '../../../shared/student-portal-contracts/term-closing-v1';
 import { selfResponseV1 } from '../../../shared/student-portal-contracts/self-v1';
+import { POINTS_V1 } from '../../support/year-points-v1';
 
-// Synthetic T1 shaped like production: AV1 8.5 + AV2 5 (45%) and qualitative 16.5 (55%).
+// Synthetic T1 shaped like production: AV1 8.5 + AV2 5 and qualitative 16.5.
 type FactV1 = readonly [
   slot: number,
   maximum: number | null,
@@ -34,6 +35,7 @@ function term1(
   const term = extra.term ?? 1;
   const outcome = resolveSimplifiedTermV1({
     term,
+    points: POINTS_V1,
     instruments: facts.map(([slot, maximum, value]) => ({
       slot: slot as SimplifiedInstrumentSlotV1,
       maximumMilli: maximum,
@@ -50,7 +52,7 @@ function term1(
       value,
       observed: observed ?? true,
     })),
-    minimumApprovalMilli: 60_000,
+    points: POINTS_V1,
     recoveryPending: extra.recoveryPending ?? false,
   });
 }
@@ -88,6 +90,7 @@ describe('Fechamento do trimestre engine (#1132)', () => {
     });
     const outcome = resolveSimplifiedTermV1({
       term: 1,
+      points: POINTS_V1,
       instruments: facts.map(([slot, maximum, value]) => ({
         slot: slot as SimplifiedInstrumentSlotV1,
         maximumMilli: maximum,
@@ -105,13 +108,13 @@ describe('Fechamento do trimestre engine (#1132)', () => {
           value,
           observed: true,
         })),
-        minimumApprovalMilli: 60_000,
+        points: POINTS_V1,
         recoveryPending: false,
       })?.conclusion,
     ).toBe('progress.line.good');
   });
 
-  it('falls back to the 55% ceiling only when a qualitative maximum is unknown', () => {
+  it('falls back to the ceiling of the trimester only when a qualitative maximum is unknown', () => {
     const result = term1([
       [1, 8500, 7500],
       [2, 5000, 4500],
@@ -236,6 +239,7 @@ describe('Acompanhamento: the trimester in progress (termClosingConclusive off)'
   const progress = (facts: readonly FactV1[]) => {
     const outcome = resolveSimplifiedTermV1({
       term: 2,
+      points: POINTS_V1,
       instruments: facts.map(([slot, maximum, value]) => ({
         slot: slot as SimplifiedInstrumentSlotV1,
         maximumMilli: maximum,
@@ -252,7 +256,7 @@ describe('Acompanhamento: the trimester in progress (termClosingConclusive off)'
         value,
         observed: observed ?? value !== null,
       })),
-      minimumApprovalMilli: 60_000,
+      points: POINTS_V1,
       recoveryPending: false,
     });
   };

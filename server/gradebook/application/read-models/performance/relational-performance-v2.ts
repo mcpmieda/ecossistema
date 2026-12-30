@@ -10,6 +10,7 @@ import {
   compareSourceSubjectPresentationV1,
   sourceSubjectAbbreviationV1,
 } from '../../../../../shared/gradebook-contracts/source/subject-abbreviations-v1';
+import { withBroughtMarksV1 } from '../../../../../src/gradebook-domain/calculations/simplified/brought-marks-v1';
 import { termRecoveryVisibilityV1 } from '../../../../../src/gradebook-domain/calculations/simplified/term-recovery-visibility-v1';
 import {
   performanceRequestSchemaV2,
@@ -43,6 +44,8 @@ import {
   transactionalDatabaseV1,
 } from '../../../persistence/postgres/postgres-database-v1';
 
+import { SCHOOL_TODAY_SQL_V1 } from '../../school-year-v1';
+import { YEAR_POINTS_SQL_V1, yearPointsOfV1 } from '../../settings/year-points-v1';
 import {
   projectPerformanceFactsV2,
   performanceCellV2,
@@ -208,7 +211,7 @@ async function readClassesV2(
     transportVersion: 2;
     state: 'ready';
     authority: 'calculated-preview';
-    context: { year: number; minimumApprovalMilli: number; maxCouncilComponents: number };
+    context: PerformanceMatrixV2['context'];
     readAt: string;
   },
 ): Promise<PerformanceResponseV2> {
@@ -265,13 +268,15 @@ function enrolmentFilterV2(query: ReturnType<typeof parameters>, scope: Performa
   ].join(' AND ');
 }
 
-/** The classes of the scope, each with whether its regimento already counts. */
+/** The classes of the scope, each with what its grades of the 3º trimestre start to count. */
 async function readClassRowsV2(db: GradebookPostgresReadPortV1, scope: PerformanceScopeV2) {
   const query = parameters();
   const classFilter = scope.classId === undefined ? '' : `AND t.id = ${query.param(scope.classId)}`;
   return all(
     db,
-    `SELECT t.id, t.codigo, t.nome, ${THIRD_TERM_READY_SQL_V2} AS third_term_ready
+    `SELECT t.id, t.codigo, t.nome, ${THIRD_TERM_READY_SQL_V2} AS third_term_ready,
+      EXISTS (SELECT 1 FROM gradebook.oferta o JOIN gradebook.instrumento i ON i.oferta_id=o.id AND i.trimestre=3
+        JOIN gradebook.nota n ON n.instrumento_id=i.id AND n.valor IS NOT NULL WHERE o.turma_id=t.id) AS third_term_begun
     FROM gradebook.turma t WHERE t.ano = ${query.param(scope.year)} ${classFilter}`,
     query.values,
   );
@@ -342,6 +347,50 @@ type PerformanceMarksV2 = {
 const NO_MARKS_V2: PerformanceMarksV2 = { facts: new Map(), closings: new Map() };
 const marksKeyV2 = (studentId: number, offerId: number) => `${studentId}:${offerId}`;
 
+/** What the students who changed class with the lessons going have in the one they left goes to the
+ * same subject of the new one. */
+async function bringMarksV2(
+  db: GradebookPostgresReadPortV1,
+  scope: PerformanceScopeV2,
+  { common }: PerformanceYearContextV2,
+  facts: Map<string, PerformanceFactV2[]>,
+) {
+  const query = parameters();
+  const rows = await all(
+    db,
+    `SELECT b.aluno_id,b.oferta_id,b.trimestre,b.slot,b.maximo,b.valor,b.turmas
+    FROM gradebook.vinculo v JOIN gradebook.oferta o ON o.ano=v.ano AND o.turma_id=v.turma_id
+    JOIN gradebook.nota_trazida_v1 b ON b.oferta_id=o.id AND b.aluno_id=v.aluno_id
+    WHERE ${enrolmentFilterV2(query, scope)}`,
+    query.values,
+  );
+  const brought = new Map<string, PerformanceFactV2[]>();
+  for (const row of rows) {
+    const key = marksKeyV2(integer(row.aluno_id), integer(row.oferta_id));
+    const fact = {
+      term: integer(row.trimestre) as SimplifiedAcademicTermV1,
+      slot: integer(row.slot) as SimplifiedInstrumentSlotV1,
+      maximumMilli: nullable(row.maximo),
+      valueMilli: nullable(row.valor),
+      observed: true,
+      label: `Atividades do ${text(row.turmas)}`,
+    };
+    brought.set(key, [...(brought.get(key) ?? []), fact]);
+  }
+  for (const [key, came] of brought) {
+    const mine = facts.get(key) ?? [];
+    const terms = TERMS.flatMap((term) => {
+      const { own, activities } = withBroughtMarksV1(
+        mine.filter((fact) => fact.term === term),
+        came.filter((fact) => fact.term === term),
+        common.context.terms[term - 1]!.qualitativeMilli,
+      );
+      return activities ? [...own, activities] : own;
+    });
+    facts.set(key, terms);
+  }
+}
+
 /** Every instrument, mark and closing of the bounded scope. A detail restricts SQL to its student,
  * not just its response. The marks of a student in a component come in one row: one row for each
  * took twice the bytes, and this is the reading that brings the most from the database. The closing is read on its own: joined to every instrument row it was
@@ -351,7 +400,7 @@ async function readMarksV2(
   db: GradebookPostgresReadPortV1,
   scope: PerformanceScopeV2,
   description: (query: ReturnType<typeof parameters>) => string,
-  assessmentNames: ReturnType<typeof assessmentNamesSchemaV1.parse>,
+  context: PerformanceYearContextV2,
 ): Promise<PerformanceMarksV2> {
   const factsQuery = parameters();
   const descriptionColumn = description(factsQuery);
@@ -381,7 +430,7 @@ async function readMarksV2(
         label: assessmentLabelV1(
           slot,
           term,
-          assessmentNames,
+          context.assessmentNames,
           typeof descricao === 'string' ? descricao : null,
         ),
       };
@@ -389,6 +438,7 @@ async function readMarksV2(
     group.sort((a, b) => a.term - b.term || a.slot - b.slot);
     facts.set(marksKeyV2(integer(row.aluno_id), integer(row.oferta_id)), group);
   }
+  if (context.onSite) await bringMarksV2(db, scope, context, facts);
   const closingsQuery = parameters();
   const closings = await all(
     db,
@@ -424,7 +474,7 @@ function cellDetailTermsV2(projection: PerformanceProjectionV2) {
       qualitativeMilli: outcome?.qualitativeOperationalMilli ?? null,
       parallelMilli: outcome?.parallelMilli ?? null,
       parallelApplicable: outcome?.parallelApplicable ?? null,
-      instruments: projection.facts
+      instruments: [...projection.facts, ...projection.brought]
         .filter((value) => value.term === term)
         .map(({ slot, label, maximumMilli, valueMilli, observed }) => ({
           slot,
@@ -491,15 +541,26 @@ type PerformanceReadOptionsV2 = PerformanceOptionsV2 & {
   readonly collect?: (values: ReadonlyMap<number, readonly PerformanceProjectionV2[]>) => void;
 };
 
+/** The trimesters that closed. Those of a year of workbooks count from their first grade on, as if they
+ * had. In one typed in the teachers' portal, where each grade comes as it is given, a trimester closes
+ * the day after the last one its grades are typed, and those before it with it. */
+const CLOSED_TERMS_SQL_V2 = `CASE WHEN y.notas_no_site THEN COALESCE((SELECT max(p.trimestre)
+    FROM gradebook.prazo_lancamento p WHERE p.ano=y.ano AND p.trimestre<4 AND p.fecha_em<${SCHOOL_TODAY_SQL_V1}),0) ELSE 3 END`;
+/** Those that have their results from the class's first grade of the 3º on (BN-DEC-152): all but the 1º or
+ * the 2º that still takes grades until a day to come, and what comes after it. */
+const BEGUN_TERMS_SQL_V2 = `COALESCE((SELECT min(p.trimestre)-1 FROM gradebook.prazo_lancamento p
+    WHERE p.ano=y.ano AND p.trimestre<3 AND p.fecha_em>=${SCHOOL_TODAY_SQL_V1}),3)`;
+
 /** The year as every reading of it starts: its rules, and the moment of the snapshot. */
 async function readYearContextV2(db: GradebookPostgresReadPortV1, yearId: number) {
   const yearQuery = parameters();
   const [year] = await all(
     db,
-    `SELECT ano, minimo_aprovacao, max_componentes_conselho,
+    `SELECT ano, max_componentes_conselho, ${YEAR_POINTS_SQL_V1} AS points_json,
     COALESCE(to_jsonb(y)->'nomes_avaliacoes','{}'::jsonb) AS assessment_names,
     COALESCE((to_jsonb(y)->>'max_recuperacoes_regimento')::integer,0) AS regiment_limit,
     COALESCE((to_jsonb(y)->>'bloquear_conselho_anterior')::boolean,false) AS previous_council_rule,
+    y.notas_no_site::int AS on_site, ${CLOSED_TERMS_SQL_V2} AS closed_terms, ${BEGUN_TERMS_SQL_V2} AS begun_terms,
     to_char(transaction_timestamp() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS read_at
     FROM gradebook.ano_letivo y WHERE ano = ${yearQuery.param(yearId)}`,
     yearQuery.values,
@@ -507,13 +568,17 @@ async function readYearContextV2(db: GradebookPostgresReadPortV1, yearId: number
   if (!year) return null;
   return {
     assessmentNames: assessmentNamesSchemaV1.parse(year.assessment_names ?? {}),
+    /** The grades are typed in the teachers' portal: who changes class brings theirs along. */
+    onSite: integer(year.on_site) === 1,
+    closedTerms: integer(year.closed_terms),
+    begunTerms: integer(year.begun_terms),
     common: {
       transportVersion: 2,
       state: 'ready',
       authority: 'calculated-preview',
       context: {
+        ...yearPointsOfV1(year.points_json),
         year: integer(year.ano),
-        minimumApprovalMilli: integer(year.minimo_aprovacao),
         maxCouncilComponents: integer(year.max_componentes_conselho),
       },
       readAt: text(year.read_at),
@@ -581,7 +646,7 @@ export async function readRelationalPerformanceV2(
           db,
           scope,
           (query) => factsDescriptionV2(query, named, descriptionOptions),
-          context.assessmentNames,
+          context,
         )
       : NO_MARKS_V2;
   return performanceOfClassV2(db, request, options, context, { classRow, students, offers }, marks);
@@ -605,7 +670,7 @@ export async function readRelationalPerformanceYearV2(
     offers.length >= scopeLimitV2(scope, PERFORMANCE_LIMITS_V2.offers)
   )
     return 'scope-too-large';
-  const marks = await readMarksV2(db, scope, () => 'NULL::text', context.assessmentNames);
+  const marks = await readMarksV2(db, scope, () => 'NULL::text', context);
   const byClass = (rows: readonly Row[]) => {
     const grouped = new Map<number, Row[]>();
     for (const row of rows) {
@@ -649,7 +714,7 @@ async function performanceOfClassV2(
   db: GradebookPostgresReadPortV1,
   request: PerformanceDetailRequestV2,
   options: PerformanceReadOptionsV2,
-  { common, previousCouncilRule, regimentLimit }: PerformanceYearContextV2,
+  { common, closedTerms, begunTerms, previousCouncilRule, regimentLimit }: PerformanceYearContextV2,
   { classRow, students, offers }: PerformanceClassRowsV2,
   marks: PerformanceMarksV2,
 ): Promise<PerformanceResponseV2> {
@@ -664,10 +729,16 @@ async function performanceOfClassV2(
   };
   const asked =
     request.operation === 'cell-detail' ? offers.findIndex(({ id }) => id === request.offerId) : 0;
+  const isTrue = (value: unknown) => value === true || value === 1;
   const regiment = {
     limit: regimentLimit,
-    ready: classRow.third_term_ready === true || classRow.third_term_ready === 1,
+    ready: isTrue(classRow.third_term_ready) && closedTerms === 3,
   };
+  // The 1º and the 2º trimestre have their results as they close; those of the year begin with the
+  // class's first grade of the 3º (owner decision of 29/12/2026).
+  const settledTerms = isTrue(classRow.third_term_begun)
+    ? Math.max(closedTerms, begunTerms)
+    : closedTerms;
   const project = (value: Row) => {
     // A recovery the sheet left blank and the Conselho recorded as missed (N/C) enters the
     // calculation of every component of the student.
@@ -680,10 +751,8 @@ async function performanceOfClassV2(
           offering.id,
           marks.facts.get(key) ?? [],
           marks.closings.get(key) ?? EMPTY_PERFORMANCE_CLOSING_V2,
-          common.context.minimumApprovalMilli,
-          missingRecovery,
-          failsRegiment,
-          special,
+          common.context,
+          { missingRecovery, regiment: failsRegiment, special, settledTerms },
         );
       });
     const projections = projectAll(false);

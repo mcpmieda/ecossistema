@@ -1,4 +1,5 @@
 import {
+  performanceCellCountsV2,
   performanceResultCountsV2,
   type PerformanceMatrixV2,
   type PerformancePeriodV2,
@@ -14,8 +15,10 @@ import {
 } from '../../../../../shared/gradebook-contracts/performance/performance-analytics-v6';
 
 import type { AnalysisReadingV3 } from '../../../../../shared/gradebook-contracts/performance/performance-analysis-v3';
-import { SIMPLIFIED_ANNUAL_MAXIMUM_MILLI_V1 } from '../../../../../src/gradebook-domain/calculations/simplified/resolve-simplified-academic-engine-v1';
-import { meetsAnnualMinimumMilliV1 } from '../../../../../src/gradebook-domain/calculations/simplified/resolve-student-mark-presentation-v1';
+import {
+  meetsAnnualMinimumMilliV1,
+  passingMarkMilliV1,
+} from '../../../../../src/gradebook-domain/calculations/simplified/resolve-student-mark-presentation-v1';
 import {
   performanceCellV2,
   type PerformanceProjectionV2,
@@ -34,7 +37,6 @@ import {
 } from './performance-learning-v1';
 
 const TERMS = [1, 2, 3] as const;
-const ANNUAL_MAXIMUM = SIMPLIFIED_ANNUAL_MAXIMUM_MILLI_V1;
 const ratio = (value: number | null, maximum: number | null) =>
   value !== null && maximum !== null && maximum > 0 ? (value / maximum) * 100 : null;
 /** The trimester before (T2 → T1, T3 → T2); none for T1 or the year. */
@@ -87,11 +89,12 @@ type Pair = {
   direction: -1 | 0 | 1 | null;
 };
 function dimensions(reading: AnalysisReadingV3): Cell['quantitative'] {
+  const complete = performanceResultCountsV2(reading.state) && reading.bucket !== 'incomplete';
   return {
     valueMilli: reading.valueMilli,
     maximumMilli: reading.maximumMilli,
-    percent: performanceResultCountsV2(reading.state) ? reading.percent : null,
-    complete: performanceResultCountsV2(reading.state),
+    percent: complete ? reading.percent : null,
+    complete,
   };
 }
 function recoveryState(
@@ -237,11 +240,9 @@ function summarize(
   studentIds: readonly number[],
 ): PerformanceAnalyticsSummaryV6 {
   const selectedTerms = period === 'annual' ? TERMS : [period];
-  const results = pairs.filter((pair) => performanceResultCountsV2(pair.cell.result.state));
-  const below = pairs.filter(
-    (pair) =>
-      performanceResultCountsV2(pair.cell.result.state) && pair.cell.result.level === 'below',
-  );
+  const results = pairs.filter((pair) => performanceCellCountsV2(pair.cell.result));
+  const below = results.filter((pair) => pair.cell.result.level === 'below');
+  const unavailable = pairs.filter((pair) => pair.cell.result.state === 'unavailable').length;
   const studentsBelow = new Set(below.map((pair) => pair.studentId)).size;
   const studentsAtOrAbove = studentsAtOrAboveV6(pairs, studentIds);
   const facts = pairs.flatMap((pair) =>
@@ -271,8 +272,9 @@ function summarize(
     // equal to the readings, which is what clients opened before this rule validate; the
     // blank-instrument marker is read from each cell's state.
     partial: 0,
-    missing: pairs.filter((pair) => pair.cell.result.state === 'not-recorded').length,
-    unavailable: pairs.filter((pair) => pair.cell.result.state === 'unavailable').length,
+    // No mark yet, or a total still under way.
+    missing: pairs.length - results.length - unavailable,
+    unavailable,
     above: results.length - below.length,
     below: below.length,
     studentsBelow,
@@ -356,7 +358,7 @@ function instrumentSummaries(
       const percentages = numeric(
         recorded.map(({ fact }) => ratio(fact.valueMilli, effectiveMaximum)),
       );
-      const minimum = entries[0]!.pair.projection.minimumApprovalMilli;
+      const { points } = entries[0]!.pair.projection;
       return {
         key,
         term: first.term,
@@ -374,7 +376,7 @@ function instrumentSummaries(
             ? 0
             : recorded.filter(
                 ({ fact }) =>
-                  !meetsAnnualMinimumMilliV1(fact.valueMilli!, effectiveMaximum, minimum),
+                  !meetsAnnualMinimumMilliV1(fact.valueMilli!, effectiveMaximum, points),
               ).length,
         notApplicable: entries.length - applicable.length,
       };
@@ -407,7 +409,10 @@ export function buildPerformanceAnalyticsV6(
     ...dimensionRequest,
     lens: 'qualitative',
   });
-  const minimumPercent = (matrix.context.minimumApprovalMilli / ANNUAL_MAXIMUM) * 100;
+  const minimumPercent = ratio(
+    matrix.context.minimumApprovalMilli,
+    matrix.context.annualMaximumMilli,
+  )!;
   const pairs: Pair[] = matrix.rows.flatMap((row, index) => {
     const byOffer = new Map(
       (projections.get(row.student.id) ?? []).map((projection) => [projection.offerId, projection]),
@@ -417,23 +422,18 @@ export function buildPerformanceAnalyticsV6(
       if (!projection) throw new Error('analytics-missing-projection');
       const timeline = TERMS.map((term) => {
         const cell = performanceCellV2(projection, term, 'regular');
-        return performanceResultCountsV2(cell.state)
-          ? ratio(cell.valueMilli, cell.maximumMilli)
-          : null;
+        return performanceCellCountsV2(cell) ? ratio(cell.valueMilli, cell.maximumMilli) : null;
       });
       const reference =
         period === 2 || period === 3
           ? performanceCellV2(projection, (period - 1) as 1 | 2, 'regular')
           : null;
-      const comparable =
-        performanceResultCountsV2(result.state) &&
-        reference !== null &&
-        performanceResultCountsV2(reference.state);
+      const counts = performanceCellCountsV2(result);
+      const comparable = counts && reference !== null && performanceCellCountsV2(reference);
       const comparison = comparable
         ? BigInt(result.valueMilli!) * BigInt(reference!.maximumMilli) -
           BigInt(reference!.valueMilli!) * BigInt(result.maximumMilli)
         : null;
-      const percent = ratio(result.valueMilli, result.maximumMilli);
       return {
         studentId: row.student.id,
         projection,
@@ -442,22 +442,13 @@ export function buildPerformanceAnalyticsV6(
         cell: {
           offerId: result.offerId,
           result,
-          percent,
-          gapMilli:
-            result.valueMilli === null
-              ? null
-              : (() => {
-                  const numerator =
-                    BigInt(result.maximumMilli) * BigInt(matrix.context.minimumApprovalMilli) -
-                    BigInt(result.valueMilli) * BigInt(ANNUAL_MAXIMUM);
-                  const difference =
-                    numerator <= 0n
-                      ? 0n
-                      : (numerator + BigInt(ANNUAL_MAXIMUM) - 1n) / BigInt(ANNUAL_MAXIMUM);
-                  if (difference > BigInt(Number.MAX_SAFE_INTEGER))
-                    throw new Error('analytics-overflow');
-                  return Number(difference);
-                })(),
+          percent: counts ? ratio(result.valueMilli, result.maximumMilli) : null,
+          gapMilli: counts
+            ? Math.max(
+                0,
+                passingMarkMilliV1(result.maximumMilli, matrix.context) - result.valueMilli!,
+              )
+            : null,
           deltaPP:
             comparison === null
               ? null

@@ -72,6 +72,7 @@ export function createAssessmentNamesRequestHandlerV1() {
     try {
       const value = await createAssessmentNamesServiceV1(
         env.GRADEBOOK_DATABASE as GradebookPostgresWritePortV1,
+        session,
       ).execute(payload);
       const parsed = assessmentNamesRequestSchemaV1.safeParse(payload);
       if (
@@ -80,6 +81,7 @@ export function createAssessmentNamesRequestHandlerV1() {
         (parsed.data.operation === 'save-regiment' ||
           parsed.data.operation === 'save-council-limit' ||
           parsed.data.operation === 'save-previous-council-rule' ||
+          parsed.data.operation === 'save-points' ||
           (parsed.data.operation === 'save' && value.version > parsed.data.expectedVersion))
       )
         afterCommit?.(session);

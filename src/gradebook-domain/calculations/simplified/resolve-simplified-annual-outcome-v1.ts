@@ -198,7 +198,8 @@ export function resolveSimplifiedAnnualOutcomeV1(
     };
   }
 
-  if (input.components.length === 0) {
+  // No component yet, or the year still under way in all of them.
+  if (input.components.every((component) => component.classification === 'in-progress')) {
     return {
       ...base,
       state: 'in-progress',

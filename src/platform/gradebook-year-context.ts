@@ -4,6 +4,8 @@ import type { WorkspaceYearV2 } from '../../shared/gradebook-contracts/operation
 export interface GradebookYearContextValue {
   readonly year: number | null;
   readonly years: readonly WorkspaceYearV2[];
+  /** The one whose classes began last; null while none did. */
+  readonly currentYear: number | null;
   readonly loading: boolean;
   readonly epoch: number;
   readonly failure: string | null;

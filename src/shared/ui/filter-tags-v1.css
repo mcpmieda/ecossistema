@@ -1,0 +1,22 @@
+/* The label on the left, the tags wrapping beside it. */
+.filter-tags-v1 {
+  min-width: 0;
+}
+.filter-tags-v1 .tag-group__list {
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+.filter-tags-v1 .tag {
+  gap: 0.3rem;
+}
+.filter-tags-v1--inline {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 0.45rem;
+}
+.filter-tags-v1--inline > .label {
+  color: var(--muted);
+  font-size: 0.8rem;
+  white-space: nowrap;
+}

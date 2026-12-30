@@ -9,10 +9,8 @@ import type {
   ReaderDetail,
   Status,
 } from '../../shared/library/library';
-import { healthDeadlineV1 } from '../../shared/health-io-v1';
 import type { RuntimeEnv } from '../env';
-import { createSharedReadCacheV1 } from '../http/shared-flight-v1';
-import { graphGroupsPortV1 } from '../platform/groups/groups-graph-v1';
+import { teachersGroupV1 } from '../platform/groups/teachers-group-v1';
 import {
   CLASS_NAME,
   fold,
@@ -32,37 +30,10 @@ import {
 
 type Teacher = { id: string; name: string };
 
-/** How long the group is waited for, and how long what it answered, or its silence, is kept. */
-const GROUP_WAIT_MS = 3_000;
-const GROUP_KEPT_MS = 5 * 60_000;
-const GROUP_AWAY_MS = 10_000;
-// Joined for a little longer than a read lasts: who waits with it takes its answer, not another wait.
-const groupReads = createSharedReadCacheV1<Teacher[] | null>(GROUP_WAIT_MS + 500);
-
-/**
- * The PROFESSORES group of Microsoft 365, kept for some minutes. Null when it cannot be read (no
- * group configured, Entra away or slow): unknown, never taken for an empty group.
- */
+/** The PROFESSORES group, named as the Biblioteca writes people. */
 async function teachers(env: RuntimeEnv): Promise<Teacher[] | null> {
-  const group = env.GROUP_PROFESSOR_ID;
-  if (!group) return null;
-  return groupReads.read(
-    group,
-    Date.now(),
-    async () => {
-      const read = () => graphGroupsPortV1(env).members(group);
-      return (await healthDeadlineV1(read, GROUP_WAIT_MS))
-        .filter((member) => member.name)
-        .map((member) => ({ id: member.id.toLowerCase(), name: member.name!.toUpperCase() }))
-        .sort((left, right) => left.name.localeCompare(right.name, 'pt-BR'));
-    },
-    (outcome) => {
-      if ('value' in outcome) return { value: outcome.value, until: Date.now() + GROUP_KEPT_MS };
-      const error = (outcome.error as Error).name;
-      console.warn(JSON.stringify({ event: 'library_teachers_unavailable', error }));
-      return { value: null, until: Date.now() + GROUP_AWAY_MS };
-    },
-  );
+  const staff = await teachersGroupV1(env);
+  return staff && staff.map(({ id, name }) => ({ id, name: name.toUpperCase() }));
 }
 
 /** Why a teacher was not found: the group that was read does not have them, or it was not read. */

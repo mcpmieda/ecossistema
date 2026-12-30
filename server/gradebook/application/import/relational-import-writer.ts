@@ -653,12 +653,24 @@ async function persistRelation(
     request.ano,
   ]);
   if (!year) {
-    await changedRun(
+    // With the rules of the nearest year, as a year opened in Configurações takes the last one's.
+    const created = await changedRun(
       database,
       state,
-      `INSERT INTO gradebook.ano_letivo (ano, minimo_aprovacao, max_componentes_conselho) VALUES ($1, 60000, 2)`,
+      `INSERT INTO gradebook.ano_letivo (ano,notas_no_site,minimo_aprovacao,max_componentes_conselho,
+        nomes_avaliacoes,max_recuperacoes_regimento,bloquear_conselho_anterior,
+        total_anual,trimestre_total,trimestre_qualitativo,trimestre_avaliacao1)
+      SELECT $1::smallint,false,minimo_aprovacao,max_componentes_conselho,
+        nomes_avaliacoes,max_recuperacoes_regimento,bloquear_conselho_anterior,
+        total_anual,trimestre_total,trimestre_qualitativo,trimestre_avaliacao1
+      FROM gradebook.ano_letivo ORDER BY abs(ano-$1),ano LIMIT 1`,
       [request.ano],
     );
+    if (created === 0)
+      throw new RelationalImportErrorV9(
+        'blocked',
+        `O Banco não tem nenhum ano letivo de onde ${request.ano} copie os valores das notas.`,
+      );
   }
 
   const classes = await resolveRelationClasses(database, state, request, classRows);
@@ -1062,37 +1074,22 @@ function preparedOffersV9(
   return prepared;
 }
 
-async function persistNotes(
-  database: GradebookPostgresWritePortV1,
-  request: GradebookNotesImportRequestV9,
-  state: ImportStateV9,
-): Promise<void> {
-  const year = await first<Row>(database, `SELECT ano FROM gradebook.ano_letivo WHERE ano = $1`, [
-    request.ano,
-  ]);
-  if (!year) {
-    throw missingFromListV9(
-      request.ano,
-      `Relação ${request.ano} ainda não foi importada.`,
-      yearToOpenV1(request.ano),
-    );
-  }
-  const classRows = await all<Row>(
+/** The classes of the year by their code and, in each, who has every number of the call. */
+async function rosterOfV9(database: GradebookPostgresWritePortV1, year: number) {
+  const classes = new Map<string, number>();
+  for (const row of await all<Row>(
     database,
     `SELECT id, codigo FROM gradebook.turma WHERE ano = $1`,
-    [request.ano],
-  );
-  const classes = new Map<string, number>();
-  for (const row of classRows)
+    [year],
+  ))
     classes.set(classKey(String(row.codigo)), asNumber(row.id, 'turma-id'));
-  const bindingRows = await all<Row>(
-    database,
-    `SELECT turma_id, numero, aluno_id FROM gradebook.vinculo WHERE ano = $1`,
-    [request.ano],
-  );
   const bindings = new Map<string, number>();
   const classStudents = new Map<number, Set<number>>();
-  for (const row of bindingRows) {
+  for (const row of await all<Row>(
+    database,
+    `SELECT turma_id, numero, aluno_id FROM gradebook.vinculo WHERE ano = $1`,
+    [year],
+  )) {
     const turmaId = asNumber(row.turma_id, 'turma-id');
     const numero = asNumber(row.numero, 'numero');
     const alunoId = asNumber(row.aluno_id, 'aluno-id');
@@ -1101,6 +1098,35 @@ async function persistNotes(
     students.add(alunoId);
     classStudents.set(turmaId, students);
   }
+  return { classes, bindings, classStudents };
+}
+
+/** Refuses the workbooks of a year that is not there, or whose grades are typed in the site. */
+async function requireWorkbookYearV9(
+  database: GradebookPostgresWritePortV1,
+  year: number,
+): Promise<void> {
+  const found = await first<Row>(
+    database,
+    `SELECT ano, notas_no_site::int AS from_portal FROM gradebook.ano_letivo WHERE ano = $1`,
+    [year],
+  );
+  if (!found)
+    throw missingFromListV9(year, `Relação ${year} ainda não foi importada.`, yearToOpenV1(year));
+  if (isReportYearV1(year) && asNumber(found.from_portal, 'from-portal') === 1)
+    throw new RelationalImportErrorV9(
+      'blocked',
+      `As notas de ${year} são lançadas no Portal do Professor.`,
+    );
+}
+
+async function persistNotes(
+  database: GradebookPostgresWritePortV1,
+  request: GradebookNotesImportRequestV9,
+  state: ImportStateV9,
+): Promise<void> {
+  await requireWorkbookYearV9(database, request.ano);
+  const { classes, bindings, classStudents } = await rosterOfV9(database, request.ano);
   const professorId = await resolveProfessor(database, state, request);
   const prepared = preparedOffersV9(request, classes);
   // Until 2026 only a change of a result is registered. From 2027 on the first workbook is too, even
