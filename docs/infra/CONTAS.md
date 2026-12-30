@@ -34,7 +34,7 @@ Configurações › Contas: a Secretaria cria, edita, desativa, exclui e restaur
 
 ## Quem perde a conta perde o acesso
 
-Excluir, desativar, encerrar as sessões ou trocar a senha pelo Centro, e tirar alguém de um grupo que dá papel, encerra tudo o que a pessoa tem aberto no **Centro** e no **Portal do Professor**, em qualquer aparelho, em até **30 segundos** (BN-DEC-169). Os dois usam o mesmo login. Se a conta for reativada, é só entrar de novo.
+Excluir, desativar, encerrar as sessões ou trocar a senha pelo Centro, e tirar alguém de um grupo que dá papel, encerra tudo o que a pessoa tem aberto no **Centro** e no **Portal do Professor**, em qualquer aparelho, em até **30 segundos** (BN-DEC-169). Os dois usam o mesmo login. No Centro, a tela que já estava aberta também fecha sozinha, em até um minuto. Se a conta for reativada, é só entrar de novo.
 
 ## O fim do SMS, e como entrar
 
