@@ -23,11 +23,11 @@ import { firstName, nameIn, passingShare, standingOf, type Lens, type Standing }
 
 type Seated = { student: Student; standing: Standing };
 
-/** The ruler, its width for its height, the px between two students of a pile and how many numbers
- * fit on it. */
+/** The ruler, its width for its height, the px between two students of a pile, how many numbers as wide
+ * as a 30,0 fit on it and how far from its ends one is still whole, in thousandths of its width. */
 const RULERS = {
-  desk: { ratio: 12.05, rise: 31, numbers: 31, ticks: 10 },
-  phone: { ratio: 6.08, rise: 23, numbers: 7, ticks: 5 },
+  desk: { ratio: 12.05, rise: 31, numbers: 16, edge: 31, ticks: 10 },
+  phone: { ratio: 6.08, rise: 23, numbers: 7, edge: 58, ticks: 5 },
 };
 /** How many piles there is room for on it. */
 const PILES = 15;
@@ -43,7 +43,7 @@ function Ruler({
   term: { max, min },
   size,
 }: Readonly<{ term: ClassTerm; size: 'desk' | 'phone' }>) {
-  const { ratio, numbers, ticks } = RULERS[size];
+  const { ratio, numbers, edge, ticks } = RULERS[size];
   const height = 1000 / ratio;
   const step = [1, 2, 5, 10, 20, 50, 100].find((each) => max / each <= numbers)!;
   const at = (points: number) => rulerX(points, max) * 10;
@@ -65,7 +65,12 @@ function Ruler({
       />
       <path data-least="true" d={line(min, 0.42)} />
       {[...labels, min].map((points) => (
-        <text key={points} x={at(points)} y={height * 0.78} data-least={points === min}>
+        <text
+          key={points}
+          x={Math.min(1000 - edge, Math.max(edge, at(points)))}
+          y={height * 0.78}
+          data-least={points === min}
+        >
           {pointsText(points)}
         </text>
       ))}

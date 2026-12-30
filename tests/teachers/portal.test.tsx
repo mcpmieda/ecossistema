@@ -720,11 +720,12 @@ describe('the grades', () => {
     ]);
     for (const line of lines) expect(line.dataset.tone).toBe('below');
   });
-  it('shows the absences of the month when they come', async () => {
+  it('shows the absences of the month when they come, in a column that was there', async () => {
     open('notas');
-    expect(await screen.findAllByTitle('Faltas no mês')).toHaveLength(2);
-    const line = field('Elisa Barreto Prado', PROVA).closest('tr')!;
-    expect(line.lastElementChild!.textContent).toBe('6');
+    expect(screen.getAllByTitle('Faltas no mês')).toHaveLength(2);
+    const last = () => field('Elisa Barreto Prado', PROVA).closest('tr')!.lastElementChild!;
+    expect(last().textContent).toBe('–');
+    await vi.waitFor(() => expect(last().textContent).toBe('6'));
   });
   it('opens a student beside the sheet', () => {
     open('notas');
