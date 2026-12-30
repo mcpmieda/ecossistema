@@ -183,7 +183,9 @@ const OF_STUDENTS: readonly (readonly [words: RegExp, asked: OfStudents])[] = [
   [endOf('maior|melhor', 'alt'), BEST],
   [endOf('menor|pior', 'baix'), WORST],
   [
-    /\babaixo(?: d[ao] (?:media|minimo))?\b|\bno vermelho\b|\bnotas? vermelhas?\b|\bsem media\b|\bprecis(?:a|am|ando) de (?:ajuda|notas?)\b/u,
+    asWords(
+      'abaixo(?: d[ao] (?:media|minimo))?|no vermelho|notas? vermelhas?|sem media|precis(?:a|am|ando) de (?:ajuda|notas?)',
+    ),
     BELOW,
   ],
   [/\b(?:na|acima da|com a) media\b|\bnotas? azu(?:l|is)\b/u, ABOVE],
