@@ -258,7 +258,8 @@ async function readRequestV1(
 }
 
 /** The students of a piece of text, in no order. */
-const refsIn = (words: string) => (words.match(REFS_V1) ?? []).sort((a, b) => a.localeCompare(b));
+const refsIn = (words: string) =>
+  [...words.matchAll(REFS_V1)].map(([ref]) => ref).sort((a, b) => a.localeCompare(b));
 const UNITS =
   `zero um dois tres quatro cinco seis sete oito nove dez onze doze treze quatorze quinze
   dezesseis dezessete dezoito dezenove`.split(/\s+/u);
