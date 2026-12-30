@@ -363,6 +363,8 @@ export function HomePortal({
   const isOfClass = !['hoje', 'semana', 'escola'].includes(tab);
 
   const pickClass = (id: string) => {
+    // What the robot said was of the class that was there.
+    assistant.close();
     setClassId(id);
     setStudentId(null);
     forget();
@@ -622,7 +624,8 @@ export function HomePortal({
       <ActivityDialog part={chosen} {...window} />
     );
   };
-  const examples = examplesFor(group, students, here);
+  // Every class is counted for them: only when something of it changes.
+  const examples = useMemo(() => examplesFor(assistant.known), [saved, termOf, group, tab]);
   const almost = examples.find(({ id }) => id === 'quase');
   const tips = tipsFor({
     now,
@@ -639,7 +642,7 @@ export function HomePortal({
       go('sala');
     },
     onWeek: () => go('semana'),
-    onAlmost: () => almost && void assistant.ask(almost.text, { answer: almost.answer }),
+    onAlmost: () => almost && void assistant.ask(almost.text, { action: almost.action }),
   });
   return (
     <Answers value={saving}>

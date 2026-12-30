@@ -270,6 +270,47 @@
 .ta-answer .ta-yes:hover {
   background: #e4e8ff;
 }
+/* Ways to go on, under the words. What only looks at it another way is there for whoever wants it; what
+ * the robot has to know is asked in cards, white and as wide as there is room. */
+.ta-answer > div:has(.ta-cards) {
+  flex-wrap: wrap;
+}
+.ta-answer > div:has(.ta-cards) p {
+  flex-basis: calc(100% - 48px);
+}
+.ta-cards {
+  display: flex;
+  flex: 1 0 100%;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 2px 6px 6px 0;
+}
+.ta-answer .ta-cards .button {
+  background: rgb(255 255 255 / 0.18);
+}
+.ta-cards[data-asks='true'] {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(116px, 1fr));
+}
+.ta-answer .ta-cards[data-asks='true'] .button {
+  width: 100%;
+  height: auto;
+  min-height: 46px;
+  padding-block: 6px;
+  border-radius: 14px;
+  background: #fff;
+  color: #181d62;
+  font-size: 15px;
+  font-weight: 650;
+  line-height: 1.2;
+  white-space: normal;
+}
+.ta-answer .ta-cards .button:hover {
+  background: rgb(255 255 255 / 0.3);
+}
+.ta-answer .ta-cards[data-asks='true'] .button:hover {
+  background: #e4e8ff;
+}
 /* A notice goes by itself, and waits while somebody is at it. */
 .ta-box .th-time rect {
   animation-duration: 15s;
