@@ -126,7 +126,8 @@ describe('how the year ended', () => {
     ['quem são os 3 reprovados', ended([failed])],
     ['quem passou direto', ended([none, passed])],
     ['quem passou por média', ended([none, passed])],
-    ['quem reprovou direto', ended([none, failed])],
+    ['quem reprovou pelo regimento', ended([none, failed])],
+    ['quem se salvou na recuperação', ended([took, passed])],
     ['quem não ficou de recuperação', ended([none])],
     ['quem não foi pra recuperação', ended([none])],
     ['quem não foi na recuperação', ended([missed])],
@@ -180,6 +181,7 @@ describe('how the year ended', () => {
     // "E", heard as "é" too, after who took it, and the ones that were just counted.
     for (const said of ['e quem não passou?', 'É quem não passou', 'quem são os 2 reprovados'])
       expect(brief(said, recovery)).toEqual(inIt(took, failed));
+    expect(brief('e quem não?', best)).toEqual(inIt(took, failed));
     expect(brief('e quem ficou sem nota', recovery)).toEqual(inIt(waits));
     expect(brief('quem não fez', recovery)).toEqual(inIt(missed));
     expect(brief('quem não passou?', recovery)).toEqual(ended([failed]));
@@ -192,6 +194,7 @@ describe('how the year ended', () => {
     // "E" goes on in the same class.
     const all8A = asked('quantos reprovaram', null, '8A')!;
     expect(brief('e quem passou', all8A)).toEqual(inIt(passed));
+    expect(brief('quem são os aprovados', all8A)).toEqual(inIt(passed));
     expect(brief('e na recuperação?', all8A)).toEqual(inIt(took, failed));
     expect(brief('e no 1º trimestre', all8A)).toEqual(ended([failed], '1', '8A'));
     const ana = asked('como está a {6A:4}')!;
@@ -210,6 +213,12 @@ describe('how the year ended', () => {
     expect(asked('desses, quem passou')).toBeNull();
   });
 });
+it('waits for no other grade while the final recovery is open', () => {
+  openSchool(invented({ recovery: { closesOn: '2027-12-29', state: 'open' } }));
+  expect(brief('de quem ainda falta nota?')?.slice(3)).toEqual(['final', '', 'most', 'pending=1']);
+  expect(brief('quem tá sem nota na prova')?.at(-1)).toBe('blank>0');
+  openSchool(invented());
+});
 describe('who passes, before the year ends', () => {
   it('is who is not below so far, and nothing more', () => {
     const below = asked('quem está abaixo da média')!;
@@ -221,6 +230,9 @@ describe('who passes, before the year ends', () => {
     ])
       expect(asked(said)).toBeNull();
     expect(asked('desses, quem passou', below)).toBeNull();
+    // Who is to take the final one is so by the whole year.
+    expect(brief('quem vai pra recuperação final')?.[2]).toBe('year');
+    expect(brief('quem está abaixo no segundo?')?.[2]).toBe('2');
   });
 });
 

@@ -835,14 +835,18 @@ describe('the final recoveries', () => {
     const bia = { result: 'direct', total: 60 };
     const now = async () => (await finals())[id];
     expect(Object.keys(await finals()).sort()).toEqual(classes.map((one) => one.id).sort());
-    expect(await now()).toEqual({ [ANA]: { result: 'to-come', total: 48 }, [BIA]: bia });
+    const ana = (result: string, total: number, ...marks: RecoveryMarkV1[]) => ({
+      [ANA]: { result, total, taken: marks.map((mark, at) => ({ term: at + 2, mark })) },
+      [BIA]: bia,
+    });
+    expect(await now()).toEqual(ana('to-come', 48, null, null));
     await recover(2, null, 30);
     await recover(3, null, 12);
-    expect(await now()).toEqual({ [ANA]: { result: 'passed', total: 60 }, [BIA]: bia });
+    expect(await now()).toEqual(ana('passed', 60, 30, 12));
     await recover(3, 12, 11.5);
-    expect(await now()).toEqual({ [ANA]: { result: 'failed', total: 59.5 }, [BIA]: bia });
+    expect(await now()).toEqual(ana('failed', 59.5, 30, 11.5));
     await recover(3, 11.5, 'NC');
-    expect(await now()).toEqual({ [ANA]: { result: 'missed', total: 48 }, [BIA]: bia });
+    expect(await now()).toEqual(ana('missed', 48, 30, 'NC'));
     expect(Object.keys(await finals(teacher(MARCOS)))).not.toContain(id);
     // Who is "Não reprova" passes with any grade, and an assisted student has no end by the grades.
     await school.exec(`UPDATE gradebook.vinculo SET situacao=1 WHERE aluno_id=${ANA}`);

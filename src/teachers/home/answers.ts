@@ -322,7 +322,7 @@ function endsOf(groups: readonly SchoolClass[], known: Known) {
 const WAITING = 'aguardando nota';
 /** How many, and how some of them did. */
 type Way = readonly [value: number, some: number, how: string];
-/** "25 aprovados (1 nela), 3 reprovados (1 pelo regimento) e 1 aguardando nota". */
+/** "25 aprovados (1 na recuperação), 3 reprovados (1 pelo regimento) e 1 aguardando nota". */
 function waysTold(passed: Way, failed: Way, waiting: number): string {
   const told = ([value, some, how]: Way, text: string) =>
     value ? [many(value, text) + (some ? ` (${some} ${how})` : '')] : [];
@@ -339,7 +339,9 @@ function besides(
   groups: readonly SchoolClass[],
   known: Known,
 ): { went: string; also: string } {
-  if (!only || more.length || !isOfEnd(only) || !holds(only, 1)) return { went: '', also: '' };
+  const isMet = only && holds(only, 1);
+  if (!only || more.length || !isOfEnd(only) || !(isMet || only.of === 'recovery'))
+    return { went: '', also: '' };
   const manyOf = endsOf(groups, known);
   const [missed, waiting] = [manyOf(ENDED_AS.missed), manyOf(ENDED_AS.pending)];
   const others = (value: number, text: string) => (value ? ` ${text}: ${value}.` : '');
@@ -351,7 +353,7 @@ function besides(
   // With two subjects in a class the same student may be in both.
   const isOnce = roomsOf(groups).length === groups.length;
   return {
-    went: isOnce && went ? `, ${went}` : '',
+    went: isMet && isOnce && went ? `, ${went}` : '',
     also: others(manyOf(['regiment']), 'Reprovados pelo regimento, sem recuperação'),
   };
 }
@@ -362,7 +364,7 @@ function endingOf(groups: readonly SchoolClass[], known: Known): { took: number;
   return {
     took: manyOf(ENDED_AS.recovery),
     ways: waysTold(
-      [manyOf(ENDED_AS.passed), manyOf(['passed']), 'nela'],
+      [manyOf(ENDED_AS.passed), manyOf(['passed']), 'na recuperação'],
       [manyOf(ENDED_AS.failed), manyOf(['regiment']), 'pelo regimento'],
       manyOf(ENDED_AS.pending),
     ),
@@ -523,15 +525,17 @@ function yearLine(student: Student, terms: readonly ClassTerm[], end?: FinalV1):
     const { sum } = standingOf(student, term);
     return sum === null ? [] : [`${pointsText(sum)} no ${term.id}º`];
   });
-  const least = all.missing ? `, ${told('missing', all.missing)} para o mínimo` : '';
+  const least = all.missing
+    ? `, ${told('missing', all.missing)} para o mínimo`
+    : ', e já tem o mínimo para passar';
   if (end) {
     const left = end.result === 'to-come' ? least : '';
-    const whole = `${pointsText(all.sum)} ao todo${left}`;
-    return `${endTold(end)}. ${together.format(sums)} trimestre, ${whole}`;
+    const before = `${together.format(sums)} trimestre, ${pointsText(all.sum)} ao todo${left}`;
+    return `${endTold(end)}. ${end.taken ? 'Antes dela: ' : ''}${before}`;
   }
   const far = now?.below ? `, a ${pointsText(now.missing)} do mínimo` : '';
   // It could not be read, or the year of this one is not decided by the grades.
-  const isShort = least && isEnding();
+  const isShort = all.missing > 0 && isEnding();
   const worth = pointsText(SCHOOL.points.annualMaximumMilli / 1000);
   return (
     `${together.format(sums)} trimestre${far}. ` +
@@ -711,8 +715,9 @@ export function classesTold(asked: ActionV1<'classes'>, known: Known): Told {
     const line = own + classTold(head.group, period, known) + reason;
     return { line: line + onlyOfMonth(action), ...more };
   }
-  const last = rows.length > FEW ? rows.at(-1)! : null;
-  const end = last ? ` No fim, ${last.who}, ${last.text}.` : '';
+  const last = rows.at(-1)!;
+  const isFar = rows.length > FEW && last.text !== rows[FEW - 1]!.text;
+  const end = isFar ? ` Por último, ${last.who}, ${last.text}.` : '';
   const title = capital(of === 'mark' ? `média${ofPart(name)}` : WORDS[of].noun);
   const at = isTimeless(action) ? '' : ` ${inPeriod(period, of)}`;
   return {
@@ -745,7 +750,7 @@ export function lessonsTold({ day, class: name }: ActionV1<'lessons'>, known: Kn
     );
     const first = next
       ? `Próxima aula: ${whenIs(next).toLowerCase()}, ${clock(next.lesson.start)}, ${nameOf(next.lesson.group)}.`
-      : `Não há mais aula${at} marcada.`;
+      : `Não há mais aula marcada${at}.`;
     const week = each.map(
       ({ weekday, lessons }) => `${weekday} ${only ? together.format(lessons) : lessons.length}`,
     );

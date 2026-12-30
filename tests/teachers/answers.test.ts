@@ -1,7 +1,7 @@
 import { invented, NOW } from './invented-school';
 import { afterAll, describe, expect, it } from 'vitest';
 import type { ActionV1, AssistantActionV1 } from '../../shared/teachers/assistant-v1';
-import type { FinalV1 } from '../../shared/teachers/portal-v1';
+import type { FinalV1, TeachersPortalV1 } from '../../shared/teachers/portal-v1';
 import { readAction } from '../../src/teachers/home/actions';
 import { Unread, type Known } from '../../src/teachers/home/answers';
 import { numbersFor, withNames } from '../../src/teachers/home/asked';
@@ -346,6 +346,17 @@ describe('a student', () => {
     );
     expect(withNames(line, at.grades)).toMatch(/^Alana \w+ \(8A\): /u);
   });
+  it('has what it takes to pass once the points are there, whatever is still to come', () => {
+    const school = twoTerms();
+    openSchool({
+      ...school,
+      points: { ...school.points, minimumApprovalMilli: 20_000 },
+    });
+    const student = { do: 'student', who: ['8A:1'], when: '', part: '', open: false } as const;
+    expect(read({ ...student, who: ['8A:1'] }, known('hoje')).line).toContain(
+      'No ano, 20,5 de 100,0, e já tem o mínimo para passar.',
+    );
+  });
   it('is chosen by the teacher when the name is of two, and opens when asked for', () => {
     openSchool(invented());
     const who = ['6A:1|9A:1'];
@@ -370,15 +381,22 @@ describe('a student', () => {
 
 describe('how the year ended', () => {
   const ENDS: Record<string, FinalV1> = {
-    1: { result: 'passed', total: 62 },
+    1: {
+      result: 'passed',
+      total: 62,
+      taken: [
+        { term: 1, mark: 28.5 },
+        { term: 2, mark: 20 },
+      ],
+    },
     2: { result: 'failed', total: 48.5 },
-    3: { result: 'missed', total: 40 },
-    4: { result: 'to-come', total: 30 },
+    3: { result: 'missed', total: 40, taken: [{ term: 1, mark: 'NC' }] },
+    4: { result: 'to-come', total: 30, taken: [{ term: 2, mark: null }] },
     5: { result: 'regiment', total: 20 },
   };
   const DIRECT: FinalV1 = { result: 'direct', total: 75 };
   /** The first of the 6A in each way it may end, and everybody else with 75,0. */
-  const ending = (school = twoTerms(), state: 'ahead' | 'closed' = 'closed') => {
+  const ending = (school: TeachersPortalV1 = twoTerms(), state: 'ahead' | 'closed' = 'closed') => {
     openSchool({ ...school, recovery: { closesOn: null, state } });
     return Object.fromEntries(
       SCHOOL.classes.map(({ id, label, students }) => [
@@ -480,14 +498,19 @@ describe('how the year ended', () => {
   it('is what is said of a student, of a class in the year and to Claude', () => {
     const seen = at(ending());
     expect(one(1, seen)).toBe(
-      '{6A:1} (6A): passou na recuperação final, com 62,0 no fim do ano. 7,0 no 1º e 13,5 no 2º trimestre, 20,5 ao todo. 1 falta no mês.',
+      '{6A:1} (6A): passou na recuperação final (28,5 no 1º e 20,0 no 2º trimestre), com 62,0 no fim do ano. ' +
+        'Antes dela: 7,0 no 1º e 13,5 no 2º trimestre, 20,5 ao todo. 1 falta no mês.',
     );
-    expect(one(3, seen)).toMatch(/^\{6A:3\} \(6A\): não passou: N\/C na recuperação final\. /u);
-    expect(one(4, seen)).toMatch(/ ao todo, faltam \d+,\d para o mínimo\. /u);
+    expect(one(3, seen)).toMatch(
+      /^\{6A:3\} \(6A\): não passou: N\/C na recuperação final \(N\/C no 1º trimestre\)\. /u,
+    );
+    expect(one(4, seen)).toMatch(
+      /, e falta nota \(sem nota no 2º trimestre\)\. Antes dela: .* ao todo, faltam \d+,\d para o mínimo\. /u,
+    );
     expect(one(6, seen)).toMatch(/^\{6A:6\} \(6A\): passou sem recuperação\. /u);
     const year = line({ ...CLASSES, classes: ['6A'], when: 'year' }, seen);
     expect(year).toMatch(
-      / De recuperação final: 4\. No fim do ano, na matéria: 24 aprovados \(1 nela\), 3 reprovados \(1 pelo regimento\) e 1 aguardando nota\.$/u,
+      / De recuperação final: 4\. No fim do ano, na matéria: 24 aprovados \(1 na recuperação\), 3 reprovados \(1 pelo regimento\) e 1 aguardando nota\.$/u,
     );
     const study = numbersFor({ do: 'study', classes: ['6A'], who: [], when: '' }, seen);
     expect(study).toContain(year);
@@ -504,7 +527,7 @@ describe('how the year ended', () => {
       first: 'most',
     };
     expect(line({ ...failed, of: 'final' }, seen)).toBe(
-      'De recuperação final, nas suas 3 turmas: 4 de 81 alunos. No fim do ano, na matéria: 77 aprovados (1 nela), 3 reprovados (1 pelo regimento) e 1 aguardando nota.',
+      'De recuperação final, nas suas 3 turmas: 4 de 81 alunos. No fim do ano, na matéria: 77 aprovados (1 na recuperação), 3 reprovados (1 pelo regimento) e 1 aguardando nota.',
     );
     expect(line(failed, seen)).toBe(
       'Reprovados na matéria, nas suas 3 turmas: 6A, 3 alunos; 8A e 9A, 0 alunos.',

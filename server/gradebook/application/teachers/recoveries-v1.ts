@@ -60,16 +60,22 @@ const typedOf = (value: SimplifiedRecoveryValueV1): RecoveryMarkV1 => {
   return value === 'NC' ? 'NC' : value / 1000;
 };
 
+/** The final recoveries a student takes in a subject, each with its grade: whom the regimento failed takes
+ * none. */
+const takenOf = ({ recovery, closing }: PerformanceProjectionV2) =>
+  TERMS.filter(
+    (term) =>
+      recovery?.recoveryTerms[term].applicable && recovery.classification !== 'failed-repeat',
+  ).map((term) => ({ term, mark: typedOf(closing.rec[term - 1]!) }));
 /** How the year ended in a subject; nothing while it is under way. */
-function finalOf({
-  classification,
-  originalTotalMilli,
-  postRecoveryTotalMilli,
-}: NonNullable<PerformanceProjectionV2['recovery']>): FinalV1 | null {
-  if (classification === 'in-progress') return null;
+function finalOf(projection: PerformanceProjectionV2 | undefined): FinalV1 | null {
+  const recovery = projection?.recovery;
+  if (!recovery || recovery.classification === 'in-progress') return null;
+  const taken = takenOf(projection);
   return {
-    result: RESULTS[classification],
-    total: (postRecoveryTotalMilli ?? originalTotalMilli) / 1000,
+    result: RESULTS[recovery.classification],
+    total: (recovery.postRecoveryTotalMilli ?? recovery.originalTotalMilli) / 1000,
+    ...(taken.length > 0 && { taken }),
   };
 }
 
@@ -85,6 +91,7 @@ async function classRecoveriesV1(
     const own = inOffer(of.offerId);
     const recovery = own?.recovery;
     if (!recovery?.recoveryRequired) return [];
+    const taken = new Map(takenOf(own!).map(({ term, mark }) => [term, mark]));
     const result =
       RESULTS[recovery.classification as Exclude<keyof typeof RESULTS, 'approved-direct'>];
     return [
@@ -94,8 +101,7 @@ async function classRecoveriesV1(
         name: student.name,
         terms: TERMS.map((term) => ({
           grade: own!.terms[term - 1]!.roundedMilli / 1000,
-          ...(recovery.recoveryTerms[term].applicable &&
-            result !== 'regiment' && { recovery: typedOf(own!.closing.rec[term - 1]!) }),
+          ...(taken.has(term) && { recovery: taken.get(term)! }),
         })),
         total: recovery.originalTotalMilli / 1000,
         after:
@@ -145,8 +151,7 @@ export async function readFinalsV1(
       for (const { id } of mine.filter((row) => Number(row.turma_id) === classId))
         found[String(id)] = Object.fromEntries(
           everyone.flatMap(({ student, inOffer }) => {
-            const recovery = inOffer(Number(id))?.recovery;
-            const final = recovery ? finalOf(recovery) : null;
+            const final = finalOf(inOffer(Number(id)));
             return final ? [[String(student.id), final] as const] : [];
           }),
         );

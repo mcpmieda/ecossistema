@@ -1,5 +1,5 @@
 import type { ActionV1, MeasureV1, WhenV1 } from '../../../shared/teachers/assistant-v1';
-import type { FinalV1 } from '../../../shared/teachers/portal-v1';
+import type { FinalV1, RecoveryMarkV1 } from '../../../shared/teachers/portal-v1';
 import {
   classTerm,
   isMissing,
@@ -224,10 +224,20 @@ const END_WORDS: Readonly<Record<End, string>> = {
   'to-come': 'está de recuperação final, e falta nota',
   regiment: 'não passou, pelo regimento, sem recuperação final',
 };
-export const endTold = ({ result, total: points }: FinalV1) =>
-  result === 'passed' || result === 'failed'
-    ? `${END_WORDS[result]}, com ${pointsText(points)} no fim do ano`
-    : END_WORDS[result];
+function recoveryTold(mark: RecoveryMarkV1): string {
+  if (mark === null) return 'sem nota';
+  return mark === 'NC' ? 'N/C' : pointsText(mark);
+}
+/** "Passou na recuperação final (30,0 no 2º trimestre), com 60,0 no fim do ano". */
+export function endTold({ result, total: points, taken = [] }: FinalV1): string {
+  const each = together.format(taken.map(({ term, mark }) => `${recoveryTold(mark)} no ${term}º`));
+  const isKnown = result === 'passed' || result === 'failed';
+  return (
+    END_WORDS[result] +
+    (each && ` (${each} trimestre)`) +
+    (isKnown ? `, com ${pointsText(points)} no fim do ano` : '')
+  );
+}
 /** After a name: "com 38,0", "faltam 2,0", "4 faltas". */
 export function told(of: MeasureV1['of'], value: number): string {
   if (of === 'missing') return `${value === 1 ? 'falta' : 'faltam'} ${pointsText(value)}`;
