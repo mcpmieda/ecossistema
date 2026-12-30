@@ -268,13 +268,20 @@ type Made = {
 };
 /** What came of a request; with nothing `said` it was only a yes, a no or a thank you. */
 type Came = Pick<AskedV1, 'said' | 'by' | 'did' | 'cost'> & { isDone: boolean };
+/** Nothing, once the request is given up on. */
+const givenUp = (signal: AbortSignal) =>
+  new Promise<null>((done) => signal.addEventListener('abort', () => done(null), { once: true }));
 /** The same, with how the year ended when it takes that: it is only read then. */
-async function withEnd<Got>(known: Known, get: (known: Known) => Got): Promise<Got> {
+async function withEnd<Got>(
+  known: Known,
+  get: (known: Known) => Got,
+  signal: AbortSignal,
+): Promise<Got> {
   try {
     return get(known);
   } catch (cause) {
     if (!(cause instanceof Unread)) throw cause;
-    return get({ ...known, finals: await readFinals() });
+    return get({ ...known, finals: await Promise.race([readFinals(), givenUp(signal)]) });
   }
 }
 /** What a request says: what the robot understands alone or, when it does not, what Claude reads in it,
@@ -316,9 +323,9 @@ async function readIn(
   const meant = isOpen ? { ...did, class: named.label } : did;
   const { cost } = first;
   const doing = (action: AssistantActionV1) =>
-    withEnd(known, (seen) => readAction(action, seen, exact));
+    withEnd(known, (seen) => readAction(action, seen, exact), signal);
   if (meant.do !== 'study') return { reading: await doing(meant), did: meant, asked: first, cost };
-  const asked = await ask(await withEnd(known, (seen) => numbersFor(meant, seen)));
+  const asked = await ask(await withEnd(known, (seen) => numbersFor(meant, seen), signal));
   if (asked.state !== 'read') return { reading: null, did, asked, cost };
   return { reading: await doing(asked.action), did, asked, cost: cost + asked.cost };
 }
@@ -599,23 +606,25 @@ export function useAssistant({
     if (!action && answers(wanted)) return cameOf('', UNREAD, true);
     setAnswer({ kind: 'reading', line: 'Entendendo' });
     const control = new AbortController();
+    const { signal } = control;
     call.current = control;
     const paused = unhurried();
     // The robot is seen to think before it does: with every class to look into, a phone takes its time.
     await soon(30);
-    if (control.signal.aborted) return null;
+    if (signal.aborted) return null;
     const last = talk.current.at(-1)?.did ?? null;
-    const hearing = await withEnd(known, (seen) => hear([text, ...others], how, seen, last));
-    if (control.signal.aborted) return null;
+    const said = [text, ...others];
+    const hearing = await withEnd(known, (seen) => hear(said, how, seen, last), signal);
+    if (signal.aborted) return null;
     const { is, heard } = hearing;
     const read = async (): Promise<Read> => {
       if (action) {
-        const reading = await withEnd(known, (seen) => readAction(action, seen));
+        const reading = await withEnd(known, (seen) => readAction(action, seen), signal);
         return { ...UNREAD, reading, did: action };
       }
       if (is === 'doubt') return UNREAD;
       if (heard.isLost) return { ...UNREAD, reading: `${heard.label} não é uma turma sua.` };
-      return readIn(hearing, { known, page, before: talk.current, others }, control.signal);
+      return readIn(hearing, { known, page, before: talk.current, others }, signal);
     };
     const [found] = await Promise.all([
       read().catch((cause: unknown) => {
@@ -625,7 +634,7 @@ export function useAssistant({
       }),
       paused,
     ]);
-    if (control.signal.aborted) return null;
+    if (signal.aborted) return null;
     if (found.asked && 'left' in found.asked) setLeft(found.asked.left);
     const ways = { ...hearing, others };
     if (is === 'doubt') return offer('Você quis dizer?', text, ways);

@@ -24,11 +24,13 @@ import {
   type SchoolClass,
   type Student,
 } from '../school';
+import { subjectName } from '../subjects';
 import type { BookingsState } from './bookings';
 import {
   begun,
   capital,
   conditionOf,
+  ENDED_AS,
   endTold,
   holds,
   inPeriod,
@@ -91,7 +93,7 @@ export function endOf(
   return finals?.[id]?.[student.id];
 }
 /** Everybody in a class, with what they are compared by. */
-function everybodyIn(group: SchoolClass, known: Known): Somebody[] {
+function eachIn(group: SchoolClass, known: Known): Somebody[] {
   const students = known.grades[group.id]!;
   return students.map((student) => ({
     group,
@@ -217,9 +219,7 @@ function groupsWith(
     throw new Unanswered('Ainda não há dois trimestres para comparar.');
   const found = groups.filter((group) => looks.every(({ part }) => isThere(group, part)));
   const hasAny = (look: MeasureV1) =>
-    found.some((group) =>
-      everybodyIn(group, known).some((one) => valueOf(one, look, period) !== null),
-    );
+    found.some((group) => eachIn(group, known).some((one) => valueOf(one, look, period) !== null));
   const empty = looks.find((look) => !hasAny(look));
   if (empty?.of === 'absences') throw new Unanswered('As faltas do mês ainda não chegaram.');
   if (empty && isOfEnd(empty)) throw new Unanswered(noEnd(known));
@@ -275,6 +275,26 @@ export function asCondition(action: ActionV1<'students'>): ActionV1<'students'> 
     where: isSaid ? where : [...where, own],
   };
 }
+/** Of a trimester, or before the final recovery begins, who is to recover and who failed is below, and who
+ * passed is not. */
+const IS_LOW: Partial<Record<MeasureV1['of'], boolean>> = {
+  recovery: true,
+  failed: true,
+  passed: false,
+};
+const isOfTerm = ({ when }: InPeriod) => !isEnding() || Number(when) > 0;
+/** The same of the trimester, unless that is of another condition. */
+export function inTerm(action: ActionV1<'students'>): ActionV1<'students'> {
+  const { where } = action;
+  const [look, ...more] = where.filter(isOfEnd);
+  const isLow = look && IS_LOW[look.of];
+  if (isLow === undefined || more.length || !isOfTerm(action) || !where.every(isTimeless))
+    return action;
+  const value = holds(look!, 1) === isLow ? 1 : 0;
+  const below = { of: 'below', part: '', is: '=', value } as const;
+  const own = action.of === 'final' && ({ of: value ? 'missing' : 'sum', first: 'most' } as const);
+  return { ...action, ...own, where: where.map((one) => (one === look ? below : one)) };
+}
 type Row = Somebody & { value: number };
 /** Everybody a request is of who fits it, in its order, each with what they have. */
 function rowsOf(
@@ -285,7 +305,7 @@ function rowsOf(
 ): Row[] {
   const { where, first } = action;
   return groups
-    .flatMap((group) => everybodyIn(group, known))
+    .flatMap((group) => eachIn(group, known))
     .filter((one) => where.every((look) => holds(look, valueOf(one, look, period))))
     .flatMap((one) => {
       const value = valueOf(one, action, period);
@@ -293,32 +313,69 @@ function rowsOf(
     })
     .sort((a, b) => (first === 'most' ? b.value - a.value : a.value - b.value));
 }
-/** How the final recovery of some classes went: how many took it, what came of them and whom the regimento
- * left out of it. */
-function recoveryOf(groups: readonly SchoolClass[], known: Known) {
-  const ends = groups.flatMap((group) => everybodyIn(group, known)).map(({ end }) => end()?.result);
-  const manyOf = (...results: FinalV1['result'][]) =>
-    ends.filter((one) => one && results.includes(one)).length;
-  const [passed, failed] = [manyOf('passed'), manyOf('failed', 'missed')];
-  const [left, out] = [manyOf('to-come'), manyOf('regiment')];
+/** How many of some classes ended the year in some ways. */
+function endsOf(groups: readonly SchoolClass[], known: Known) {
+  const ends = groups.flatMap((group) => eachIn(group, known)).map(({ end }) => end()?.result);
+  return (ways: readonly FinalV1['result'][]) =>
+    ends.filter((one) => one && ways.includes(one)).length;
+}
+const WAITING = 'aguardando nota';
+/** How many, and how some of them did. */
+type Way = readonly [value: number, some: number, how: string];
+/** "25 aprovados (1 nela), 3 reprovados (1 pelo regimento) e 1 aguardando nota". */
+function waysTold(passed: Way, failed: Way, waiting: number): string {
+  const told = ([value, some, how]: Way, text: string) =>
+    value ? [many(value, text) + (some ? ` (${some} ${how})` : '')] : [];
+  return together.format([
+    ...told(passed, 'aprovado'),
+    ...told(failed, 'reprovado'),
+    ...(waiting ? [`${waiting} ${WAITING}`] : []),
+  ]);
+}
+/** What goes with a question of the end of the year alone: what came of whoever took the final recovery, and
+ * who is not in the answer. */
+function besides(
+  [only, ...more]: ActionV1<'students'>['where'],
+  groups: readonly SchoolClass[],
+  known: Known,
+): { went: string; also: string } {
+  if (!only || more.length || !isOfEnd(only) || !holds(only, 1)) return { went: '', also: '' };
+  const manyOf = endsOf(groups, known);
+  const [missed, waiting] = [manyOf(ENDED_AS.missed), manyOf(ENDED_AS.pending)];
+  const others = (value: number, text: string) => (value ? ` ${text}: ${value}.` : '');
+  if (only.of === 'pending')
+    return { went: '', also: others(missed, 'Com N/C na recuperação final') };
+  if (only.of !== 'recovery') return { went: '', also: others(waiting, capital(WAITING)) };
+  const failed: Way = [manyOf(['failed', 'missed']), missed, 'com N/C'];
+  const went = waysTold([manyOf(['passed']), 0, ''], failed, waiting);
+  // With two subjects in a class the same student may be in both.
+  const isOnce = roomsOf(groups).length === groups.length;
   return {
-    took: passed + failed + left,
-    went: together.format([
-      ...(passed ? [many(passed, 'aprovado')] : []),
-      ...(failed ? [many(failed, 'reprovado')] : []),
-      ...(left ? [`${left} sem nota`] : []),
-    ]),
-    out: out ? `Reprovados pelo regimento, sem recuperação: ${out}` : '',
+    went: isOnce && went ? `, ${went}` : '',
+    also: others(manyOf(['regiment']), 'Reprovados pelo regimento, sem recuperação'),
   };
 }
-/** Whoever took the final recovery, whatever came of it. */
-const isOfRecovery = ([only, ...more]: ActionV1<'students'>['where']) =>
-  only?.of === 'recovery' && holds(only, 1) && !more.length;
+/** How the year ended in some classes, all together: how many took the final recovery and what came of
+ * everybody, which is nothing while it did not end. */
+function endingOf(groups: readonly SchoolClass[], known: Known): { took: number; ways: string } {
+  const manyOf = endsOf(groups, known);
+  return {
+    took: manyOf(ENDED_AS.recovery),
+    ways: waysTold(
+      [manyOf(ENDED_AS.passed), manyOf(['passed']), 'nela'],
+      [manyOf(ENDED_AS.failed), manyOf(['regiment']), 'pelo regimento'],
+      manyOf(ENDED_AS.pending),
+    ),
+  };
+}
+const NO_POINTS: Partial<Record<FinalV1['result'], string>> = {
+  missed: 'N/C',
+  'to-come': 'falta nota',
+};
 /** What stands in the place of a number: of whoever did not do it, and of who has no grade in the final
  * recovery. */
 function insteadOf(one: Row, { of, part }: MeasureV1, period: Period): string | null {
-  if (of === 'final')
-    return { missed: 'N/C', 'to-come': 'sem nota' }[one.end()!.result as string] ?? null;
+  if (of === 'final') return NO_POINTS[one.end()!.result] ?? null;
   const isUndone = of === 'mark' && !one.value && valueOf(one, { of: 'undone', part }, period);
   return isUndone ? 'não fez' : null;
 }
@@ -326,7 +383,7 @@ function insteadOf(one: Row, { of, part }: MeasureV1, period: Period): string | 
 const changesFirst = (one: MeasureV1, other: MeasureV1) =>
   Number(other.of === 'change') - Number(one.of === 'change');
 export function studentsTold(asked: ActionV1<'students'>, known: Known): Told {
-  const action = asCondition({ ...asMeasure(asked), where: asked.where.map(asMeasure) });
+  const action = inTerm(asCondition({ ...asMeasure(asked), where: asked.where.map(asMeasure) }));
   const { of, part, first, where, open } = action;
   const all = groupsOf(action.classes, known);
   const looks = [action, ...where];
@@ -352,10 +409,12 @@ export function studentsTold(asked: ActionV1<'students'>, known: Known): Told {
   const conditions = together.format(
     said.map((look) => conditionOf({ ...look, part: nameIn(look.part) })),
   );
-  const recovery = isOfRecovery(where) ? recoveryOf(groups, known) : null;
-  const isLast = onlyOfMonth(action) + (recovery?.out ? ` ${recovery.out}.` : '');
-  if (!rows.length)
-    return { line: `Ninguém ${conditions || 'para mostrar'}${at}.${isLast}`, cards };
+  const { went, also } = besides(where, groups, known);
+  const isLast = onlyOfMonth(action) + also;
+  if (!rows.length) {
+    const nobody = conditions.replace(/ados na matéria/gu, 'ado na matéria');
+    return { line: `Ninguém ${nobody || 'para mostrar'}${at}.${isLast}`, cards };
+  }
 
   const top = action.top || FEW;
   const list = listed(
@@ -370,9 +429,9 @@ export function studentsTold(asked: ActionV1<'students'>, known: Known): Told {
   const fits = new Set(rows.map(({ group, student }) => refOf(group, student))).size;
   // Of an assessment, the year is the three of them together.
   const title = of === 'mark' && period === 'year' ? WORDS.sum[first] : WORDS[of][first];
-  const went = recovery ? `, ${recovery.went}` : '';
+  const points = of === 'final' ? 'No fim do ano: ' : '';
   const head = where.length
-    ? `${capital(conditions)}${at}: ${fits} de ${many(everyone, 'aluno')}${went}. `
+    ? `${capital(conditions)}${at}: ${fits} de ${many(everyone, 'aluno')}${went}. ${points}`
     : `${title}${ofPart(nameIn(part))}${at}: `;
   const isLit = groups.length === 1 && (open || (known.inSight && only === known.group));
   return {
@@ -464,14 +523,19 @@ function yearLine(student: Student, terms: readonly ClassTerm[], end?: FinalV1):
     const { sum } = standingOf(student, term);
     return sum === null ? [] : [`${pointsText(sum)} no ${term.id}º`];
   });
-  if (end)
-    return `${endTold(end)}. ${together.format(sums)} trimestre, ${pointsText(all.sum)} ao todo`;
-  const far = now?.below ? `, a ${pointsText(now.missing)} do mínimo` : '';
   const least = all.missing ? `, ${told('missing', all.missing)} para o mínimo` : '';
+  if (end) {
+    const left = end.result === 'to-come' ? least : '';
+    const whole = `${pointsText(all.sum)} ao todo${left}`;
+    return `${endTold(end)}. ${together.format(sums)} trimestre, ${whole}`;
+  }
+  const far = now?.below ? `, a ${pointsText(now.missing)} do mínimo` : '';
+  // It could not be read, or the year of this one is not decided by the grades.
+  const isShort = least && isEnding();
   const worth = pointsText(SCHOOL.points.annualMaximumMilli / 1000);
   return (
     `${together.format(sums)} trimestre${far}. ` +
-    `No ano, ${pointsText(all.sum)} de ${worth}${least}`
+    `No ano, ${pointsText(all.sum)} de ${worth}${isShort ? ', sem contar a recuperação final' : least}`
   );
 }
 const absentLine = ({ absences }: Student): string => {
@@ -515,7 +579,7 @@ export function studentTold(action: ActionV1<'student'>, known: Known): Told {
 function classValue(group: SchoolClass, look: MeasureV1, period: Period, known: Known) {
   const [own] = termsOf(group, period).flatMap((term) => partCalled(look.part, term) ?? []);
   if (look.of === 'mark') return own ? meanOf(known.grades[group.id]!, own) : null;
-  const values = everybodyIn(group, known).flatMap((one) => valueOf(one, look, period) ?? []);
+  const values = eachIn(group, known).flatMap((one) => valueOf(one, look, period) ?? []);
   if (!values.length) return null;
   if (look.of === 'undone') return values.filter(Boolean).length;
   const sum = total(values);
@@ -561,14 +625,13 @@ export function classTold(group: SchoolClass, period: Period, known: Known): str
     .map(({ who, of }) => `${who}, ${told('missing', of.missing)}`);
   const who = below.length && below.length <= FEW ? ` (${below.join('; ')})` : '';
   const absences = classValue(group, { of: 'absences', part: '' }, period, known);
-  const { took, went, out } = recoveryOf(period === 'year' ? [group] : [], known);
+  const { took, ways } = endingOf(period === 'year' ? [group] : [], known);
   const lines = [
     `${head}, aproveitamento de ${Math.round(share)}%`,
     `${rows.length - below.length} com ${passing()} ou mais e ${below.length} abaixo${who}`,
     ...blankLine(group, period, known),
     ...(absences === null ? [] : [`${capital(many(absences, 'falta'))} no mês`]),
-    ...(took ? [`De recuperação final: ${many(took, 'aluno')}, ${went}`] : []),
-    ...(out ? [out] : []),
+    ...(ways ? [`De recuperação final: ${took}`, `No fim do ano, na matéria: ${ways}`] : []),
   ];
   return `${lines.join('. ')}.`;
 }
@@ -588,13 +651,35 @@ function whyOf(group: SchoolClass, period: Period, known: Known): string {
   const more = undone ? `; ${many(undone, 'aluno')} sem fazer alguma avaliação` : '';
   return ` O que mais pesa no ${nameOf(group)}: ${name}, média ${pointsText(mean)} de ${pointsText(max)}${more}.`;
 }
+/** How the year ended in the classes, by the subject of each. */
+function yearTold(groups: readonly SchoolClass[], known: Known): Told {
+  const subjects = [...new Set(groups.map(({ subject }) => subject))];
+  const lines = subjects.flatMap((subject) => {
+    const own = groups.filter((group) => group.subject === subject);
+    const { took, ways } = endingOf(own, known);
+    const everyone = many(total(own.map(({ id }) => known.grades[id]!.length)), 'aluno');
+    const at = subjects.length > 1 ? `em ${subjectName(subject)}` : placeOf(own);
+    const all = `De recuperação final, ${at}: ${took} de ${everyone}.`;
+    return ways ? [`${all} No fim do ano, na matéria: ${ways}.`] : [];
+  });
+  if (!lines.length) throw new Unanswered(noEnd(known));
+  return { line: lines.join(' ') };
+}
+/** Who asks for the class with more to recover, or for who passed in a trimester, asks for who is below. */
+function asBelow(action: ActionV1<'classes'>): ActionV1<'classes'> {
+  if (action.of === 'missing') return { ...action, of: 'below' };
+  const isLow = IS_LOW[action.of];
+  if (isLow === undefined || !isOfTerm(action)) return asMeasure(action);
+  const first = isLow === (action.first === 'most') ? 'most' : 'least';
+  return { ...action, of: 'below', first };
+}
 export function classesTold(asked: ActionV1<'classes'>, known: Known): Told {
-  // The class with more to recover is the one with more students below.
-  const action = asked.of === 'missing' ? { ...asked, of: 'below' as const } : asMeasure(asked);
+  const action = asBelow(asked);
   const { of, part, first, why, open } = action;
   const all = groupsOf(action.classes, known);
   const isOne = all.length === 1;
-  // How the year ended in one class is who passed there, and who did not.
+  if (of === 'final') return yearTold(all, known);
+  // Who passed in one class is told one by one.
   if (isOne && isOfEnd(action))
     return studentsTold({ ...action, do: 'students', top: 0, where: [] }, known);
   const period = periodOf(action.when, [action], known, isOne || known.inSight);

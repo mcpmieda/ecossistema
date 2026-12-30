@@ -85,18 +85,17 @@ export type Somebody = {
   /** How their year ended in the subject; nothing while it did not. */
   end: () => FinalV1 | undefined;
 };
-/** What each end of a year is, 1 or 0: of whoever took the final recovery, who failed and who has no grade in
- * it. Whom the regimento failed takes none. */
-const ENDS = {
-  direct: { recovery: 0, failed: 0, pending: 0 },
-  passed: { recovery: 1, failed: 0, pending: 0 },
-  failed: { recovery: 1, failed: 1, pending: 0 },
-  missed: { recovery: 1, failed: 1, pending: 1 },
-  'to-come': { recovery: 1, failed: null, pending: 1 },
-  regiment: { recovery: 0, failed: 1, pending: 0 },
-} as const satisfies Record<FinalV1['result'], object>;
+type End = FinalV1['result'];
+/** The ends of a year that each of them is. Whom the regimento failed takes no final recovery. */
+export const ENDED_AS = {
+  recovery: ['passed', 'failed', 'missed', 'to-come'],
+  passed: ['direct', 'passed'],
+  failed: ['failed', 'missed', 'regiment'],
+  pending: ['to-come'],
+  missed: ['missed'],
+} as const satisfies Partial<Record<MeasureV1['of'], readonly End[]>>;
 /** What is of the end of the year, whatever the trimester. */
-export const isOfEnd = ({ of }: Pick<MeasureV1, 'of'>) => of === 'final' || of in ENDS.direct;
+export const isOfEnd = ({ of }: Pick<MeasureV1, 'of'>) => of === 'final' || of in ENDED_AS;
 /** What a student has of something in a period; null while there is nothing, or the class has not that
  * assessment. */
 export function valueOf(
@@ -116,10 +115,13 @@ export function valueOf(
     case 'final':
       return end()?.total ?? null;
     case 'recovery':
+    case 'passed':
     case 'failed':
-    case 'pending': {
+    case 'pending':
+    case 'missed': {
+      const ends: readonly End[] = ENDED_AS[of];
       const ended = end();
-      return ended ? ENDS[ended.result][of] : null;
+      return ended ? Number(ends.includes(ended.result)) : null;
     }
     case 'mark': {
       const marks = parts.map(({ id }) => markOf(student, id)).filter((mark) => mark !== null);
@@ -147,7 +149,7 @@ export function valueOf(
  * itself, as it is lit over a student. */
 type Words = { most: string; least: string; noun: string; text: (value: number) => string };
 /** Of what is met or not, `most` is of who meets it. */
-const met = (most: string, least: string, noun: string): Words => ({
+const met = (most: string, least: string, noun = `alunos ${small(most)}`): Words => ({
   most,
   least,
   noun,
@@ -161,7 +163,7 @@ export const WORDS: Record<MeasureV1['of'], Words> = {
     noun: 'pontos que faltam',
     text: (value) => `−${pointsText(value)}`,
   },
-  below: met('Abaixo', 'Na média', 'alunos abaixo'),
+  below: met('Abaixo', 'Na média'),
   share: {
     most: 'Maior aproveitamento',
     least: 'Menor aproveitamento',
@@ -199,16 +201,14 @@ export const WORDS: Record<MeasureV1['of'], Words> = {
     noun: 'pontos no fim do ano',
     text: pointsText,
   },
-  recovery: met('De recuperação final', 'Sem recuperação final', 'alunos de recuperação final'),
-  failed: met('Reprovados na matéria', 'Aprovados na matéria', 'reprovados na matéria'),
-  pending: met(
-    'Sem nota na recuperação final',
-    'Com nota na recuperação final',
-    'alunos sem nota na recuperação final',
-  ),
+  recovery: met('De recuperação final', 'Sem recuperação final'),
+  passed: met('Aprovados na matéria', 'Não aprovados na matéria', 'aprovados na matéria'),
+  failed: met('Reprovados na matéria', 'Não reprovados na matéria', 'reprovados na matéria'),
+  pending: met('Aguardando nota da recuperação final', 'Sem nota da recuperação final a aguardar'),
+  missed: met('Com N/C na recuperação final', 'Sem N/C na recuperação final'),
 };
 /** Whether a student only is it, or is not. */
-export const isEither = ({ of }: Pick<MeasureV1, 'of'>) => of === 'below' || of in ENDS.direct;
+export const isEither = ({ of }: Pick<MeasureV1, 'of'>) => of === 'below' || of in ENDED_AS;
 /** "60%": what a student needs of what was graded so far. */
 export const passing = () => {
   const { minimumApprovalMilli: min, annualMaximumMilli: max } = SCHOOL.points;
@@ -216,18 +216,18 @@ export const passing = () => {
 };
 export const ofPart = (part: string) => (part ? ` em ${part}` : '');
 /** How the year ended, as it is said of a student. */
-const ENDED: Readonly<Record<FinalV1['result'], string>> = {
+const END_WORDS: Readonly<Record<End, string>> = {
   direct: 'passou sem recuperação',
   passed: 'passou na recuperação final',
   failed: 'não passou na recuperação final',
   missed: 'não passou: N/C na recuperação final',
-  'to-come': 'está de recuperação final, ainda sem nota',
+  'to-come': 'está de recuperação final, e falta nota',
   regiment: 'não passou, pelo regimento, sem recuperação final',
 };
 export const endTold = ({ result, total: points }: FinalV1) =>
   result === 'passed' || result === 'failed'
-    ? `${ENDED[result]}, com ${pointsText(points)}`
-    : ENDED[result];
+    ? `${END_WORDS[result]}, com ${pointsText(points)} no fim do ano`
+    : END_WORDS[result];
 /** After a name: "com 38,0", "faltam 2,0", "4 faltas". */
 export function told(of: MeasureV1['of'], value: number): string {
   if (of === 'missing') return `${value === 1 ? 'falta' : 'faltam'} ${pointsText(value)}`;

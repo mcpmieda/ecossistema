@@ -844,6 +844,11 @@ describe('the final recoveries', () => {
     await recover(3, 11.5, 'NC');
     expect(await now()).toEqual({ [ANA]: { result: 'missed', total: 48 }, [BIA]: bia });
     expect(Object.keys(await finals(teacher(MARCOS)))).not.toContain(id);
+    // Who is "Não reprova" passes with any grade, and an assisted student has no end by the grades.
+    await school.exec(`UPDATE gradebook.vinculo SET situacao=1 WHERE aluno_id=${ANA}`);
+    await school.exec(`UPDATE gradebook.vinculo SET situacao=2 WHERE aluno_id=${BIA}`);
+    expect(await now()).toEqual({ [ANA]: { result: 'direct', total: 48 } });
+    expect(await recoveries()).toEqual([]);
   });
 
   it('never writes over what somebody else typed, and stops on its own day', async () => {

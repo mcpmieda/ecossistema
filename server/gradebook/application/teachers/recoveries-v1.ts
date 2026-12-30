@@ -26,13 +26,14 @@ import { enterPortalV1, portalYearV1, type PortalPersonV1 } from './portal-v1';
 type TxV1 = GradebookPostgresTransactionV1;
 const TERMS = [1, 2, 3] as const;
 const RESULTS = {
+  'approved-direct': 'direct',
   'recovery-pending': 'to-come',
   'approved-after-recovery': 'passed',
   'not-approved': 'failed',
   'failed-no-show': 'missed',
   'failed-repeat': 'regiment',
-} as const satisfies Record<string, RecoveryStudentV1['result']>;
-/** Of a class, whoever has the year decided by the grades. */
+} as const satisfies Record<string, FinalV1['result']>;
+/** Of a class, whoever has the year decided by the grades, and who is "Não reprova", who passes with any. */
 const matrixOf = (year: number, classId: number) => ({
   transportVersion: 2 as const,
   operation: 'matrix' as const,
@@ -40,7 +41,7 @@ const matrixOf = (year: number, classId: number) => ({
   classId,
   period: 'annual' as const,
   mode: 'regular' as const,
-  statuses: [null, 7 as const],
+  statuses: [null, 1 as const, 7 as const],
 });
 type CollectV1 = NonNullable<Parameters<typeof readRelationalPerformanceV2>[2]>;
 /** Each of them, with what the calculation of the Centro has of a subject, over every subject of the class. */
@@ -67,7 +68,7 @@ function finalOf({
 }: NonNullable<PerformanceProjectionV2['recovery']>): FinalV1 | null {
   if (classification === 'in-progress') return null;
   return {
-    result: classification === 'approved-direct' ? 'direct' : RESULTS[classification],
+    result: RESULTS[classification],
     total: (postRecoveryTotalMilli ?? originalTotalMilli) / 1000,
   };
 }
@@ -84,7 +85,8 @@ async function classRecoveriesV1(
     const own = inOffer(of.offerId);
     const recovery = own?.recovery;
     if (!recovery?.recoveryRequired) return [];
-    const result = RESULTS[recovery.classification as keyof typeof RESULTS];
+    const result =
+      RESULTS[recovery.classification as Exclude<keyof typeof RESULTS, 'approved-direct'>];
     return [
       {
         id: String(student.id),

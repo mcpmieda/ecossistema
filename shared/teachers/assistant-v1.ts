@@ -24,8 +24,8 @@ export type WhenV1 = '' | '1' | '2' | '3' | 'year';
  * who has them is below it for what was graded so far (1), the share of what was graded, how much it
  * changed since the trimester before, the grade of one assessment, what was not done, what is still to be
  * typed and the absences of the month. Once the final recovery begins there is also how the year ended in
- * the subject: the points after it, whether they took it (1), whether they failed the year (1) and whether
- * they have no grade in it (1). `part` is an assessment as the teacher calls it, or nothing. */
+ * the subject: the points after it and, as 1 or 0, whether they took it, passed the year, failed it, still wait
+ * for a grade in it or did not come to it. `part` is an assessment as the teacher calls it, or nothing. */
 export const MEASURES_V1 = [
   'sum',
   'missing',
@@ -38,8 +38,10 @@ export const MEASURES_V1 = [
   'absences',
   'final',
   'recovery',
+  'passed',
   'failed',
   'pending',
+  'missed',
 ] as const;
 export type MeasureV1 = { of: (typeof MEASURES_V1)[number]; part: string };
 /** What the teacher wants, before the page checks it against the classes. A class is as the page called it,
