@@ -832,6 +832,10 @@ body {
   .platform-shell--v2:not([data-side='collapsed']) .shell-side {
     padding-right: 0.35rem;
   }
+  /* The longest name, Configurações, keeps clear of its number. */
+  .platform-shell--v2:not([data-side='collapsed']) .shell-side__area:has(> .shell-side__count) {
+    padding-right: 0.3rem;
+  }
   /* The side column collapsed to its icons. Names stay for assistive technology and as the native
      hint of each link. The column snaps open or shut in one layout: animating the grid track
      would lay out the whole page, matrices included, on every frame. */

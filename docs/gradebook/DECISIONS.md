@@ -3795,3 +3795,25 @@ esse ensinamento".
 - Vai junto com as regras do robô, no trecho que a Anthropic guarda por uma hora: quase não muda o preço.
 - Nome completo de aluno escrito ali não sai da escola: é trocado pela turma e pelo número, como nos pedidos.
 - O que o portal já entende sozinho, sem IA, não passa pelo ensinamento.
+
+## BN-DEC-164 - A trava de Contas, Grupos e Acessos: senha da Microsoft e segunda pessoa
+
+**Data:** 30/12/2026. **Origem:** responsável (#1744): "E se a gente criasse uma trava boa? Tipo, senha para criar usuário, excluir, ou
+editar"; "já podemos incluir então configurar o mfa de cada funcionário pelo centro?"; "dá pra gente gerar um qr code para o funcionário
+acessar a conta mais rápido"; "Opção de copiar qr na área de transferência"; "Ótimo. Faça tudo".
+
+- **Toda mudança** em Contas, Grupos, Regras por cargo e Acessos pede a senha da Microsoft de quem faz, numa janela pequena da própria
+  Microsoft, por cima do Centro. Vale por 10 minutos. A senha nunca passa pelo Centro, e não existe uma senha própria dele.
+- **Excluir conta, trocar senha e refazer o MFA** pedem a senha a cada vez, e ela só serve para aquela conta e aquela ação.
+- **Duas pessoas** da Secretaria para o que faz alguém administrador do Centro (pelo grupo, pelo cargo, por uma regra, ou uma conta que
+  volta) e para trocar a senha ou refazer o MFA de quem é da Secretaria, ou tem um cargo que leva a ela. O pedido espera três dias em
+  Configurações › Pedidos para aprovar. Quem aprova vê a senha provisória.
+- **E-mail** para a Secretaria a cada pedido, aprovação, recusa, conta desativada, excluída ou restaurada, senha trocada, MFA refeito e
+  pessoa tirada da Secretaria.
+- **MFA:** o Centro mostra quem só tem SMS, que a Microsoft desliga a partir de 01/02/2027, e refaz o MFA, tirando também a chave de
+  acesso. A chave do app Contas só apaga jeitos de entrar: não cadastra nenhum.
+- **QR para o celular:** um abre o login da Microsoft, outro a página de cadastrar o MFA, os dois com o e-mail preenchido e sem senha.
+  Podem ser copiados como imagem. O QR que o aplicativo de códigos lê só a Microsoft gera.
+- **Continua de fora** ligar e desligar o MFA por pessoa: a trava protege a tela, e não a chave roubada, e a proteção padrão da escola
+  exige MFA de todos.
+- **Substitui**, da #1744, a caixa "Dar acesso de administrador" e a edição sem senha. O guia é `docs/infra/CONTAS.md`.

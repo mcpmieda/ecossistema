@@ -27,8 +27,10 @@ import {
   type GroupViewV1,
 } from '../../shared/platform-groups-v1';
 import { failureTextV1, GroupsClientErrorV1, requestGroupsV1 } from './groups-client-v1';
+import { askedNoticeV1, useLockApprovalsV1 } from './lock-requests-v1';
+import { usePasswordV1, type AskPasswordV1 } from './password-window-v1';
 import { formatDate } from './presentation';
-import { NoticeV1 } from './groups-setting-v1';
+import { NoticeV1, type Notice } from './groups-setting-v1';
 
 const STATUS_LABELS_V1: Record<GroupRuleStatusV1, string> = {
   PENDENTE_CARGO: 'Sem cargo',
@@ -52,7 +54,6 @@ const staleV1 = (error: unknown) =>
   error instanceof GroupsClientErrorV1 &&
   (error.state === 'rule-not-found' || error.state === 'rule-changed');
 
-type Notice = { tone: 'success' | 'danger'; text: string } | null;
 type DraftV1 = {
   ruleId?: string;
   etag?: string | null;
@@ -82,6 +83,8 @@ export function GroupRulesSettingV1() {
   const [removingId, setRemovingId] = useState<string | null>(null);
   const [notice, setNotice] = useState<Notice>(null);
   const [logOpen, setLogOpen] = useState(false);
+  const password = usePasswordV1();
+  const approvals = useLockApprovalsV1();
 
   const load = useCallback(async (signal?: AbortSignal) => {
     try {
@@ -96,11 +99,17 @@ export function GroupRulesSettingV1() {
     const controller = new AbortController();
     void load(controller.signal);
     return () => controller.abort();
-  }, [load]);
+  }, [load, approvals]);
 
   async function remove(rule: GroupRuleV1) {
     setNotice(null);
     setRemovingId(rule.id);
+    const notConfirmed = await password.ask();
+    if (notConfirmed !== null) {
+      setNotice({ tone: 'danger', text: notConfirmed });
+      setRemovingId(null);
+      return;
+    }
     try {
       await requestGroupsV1({ operation: 'delete-rule', ruleId: rule.id });
       setNotice({ tone: 'success', text: `Regra "${rule.cargo}" removida.` });
@@ -283,10 +292,11 @@ export function GroupRulesSettingV1() {
       {draft ? (
         <RuleEditorV1
           draft={draft}
+          askPassword={password.ask}
           onClose={() => setDraft(null)}
-          onSaved={(rule) => {
+          onSaved={(saved) => {
             setDraft(null);
-            setNotice({ tone: 'success', text: `Regra "${rule.cargo}" salva.` });
+            setNotice(saved);
             void load();
           }}
           onStale={() => void load()}
@@ -322,6 +332,7 @@ export function GroupRulesSettingV1() {
           </AlertDialog.Dialog>
         </AlertDialog.Container>
       </AlertDialog.Backdrop>
+      {password.dialog}
     </Card>
   );
 }
@@ -352,13 +363,16 @@ function FlowLogV1({ log }: Readonly<{ log: GroupFlowLogV1[] }>) {
 
 function RuleEditorV1({
   draft: initial,
+  askPassword,
   onClose,
   onSaved,
   onStale,
 }: Readonly<{
   draft: DraftV1;
+  askPassword: AskPasswordV1;
   onClose: () => void;
-  onSaved: (rule: GroupRuleV1) => void;
+  /** Saved, or sent to a second person. */
+  onSaved: (notice: Notice) => void;
   onStale: () => void;
 }>) {
   const [draft, setDraft] = useState(initial);
@@ -388,6 +402,12 @@ function RuleEditorV1({
   async function save() {
     setSaving(true);
     setNotice(null);
+    const notConfirmed = await askPassword();
+    if (notConfirmed !== null) {
+      setNotice({ tone: 'danger', text: notConfirmed });
+      setSaving(false);
+      return;
+    }
     try {
       const answer = await requestGroupsV1({
         operation: 'save-rule',
@@ -399,8 +419,10 @@ function RuleEditorV1({
         active: draft.active,
         ...(draft.note.trim() ? { note: draft.note.trim() } : {}),
       });
-      onSaved(answer.rule);
+      onSaved({ tone: 'success', text: `Regra "${answer.rule.cargo}" salva.` });
     } catch (error) {
+      const asked = askedNoticeV1(error);
+      if (asked) return onSaved(asked);
       setNotice({ tone: 'danger', text: failureTextV1(error) });
       setSaving(false);
       if (staleV1(error)) onStale();

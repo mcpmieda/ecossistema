@@ -17,8 +17,8 @@ export type SealPurposeV1 =
   | 'portal-bulk-proof'
   | 'portal-bulk-cursor'
   | 'group-delete'
-  | 'accounts-sign-in'
-  | 'accounts-signed-in';
+  | 'lock-sign-in'
+  | 'lock-signed-in';
 
 const envelopeSchema = z.object({
   v: z.literal(2),

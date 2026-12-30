@@ -10,6 +10,7 @@ import {
 import { PUBLIC_DEMO_ADMIN_PATH_V1 } from '../../shared/public-demo-control-v1';
 import { ACCOUNTS_PATH_V1, ACCOUNTS_READ_OPERATIONS_V1 } from '../../shared/platform-accounts-v1';
 import { GROUPS_PATH_V1, GROUPS_READ_OPERATIONS_V1 } from '../../shared/platform-groups-v1';
+import { LOCK_PATH_V1, LOCK_READ_OPERATIONS_V1 } from '../../shared/platform-lock-v1';
 import { REGISTRATIONS_READ_OPERATIONS_V1 } from '../../shared/gradebook-contracts/registrations/registrations-v1';
 import { SCHOOL_LETTERHEAD_PATH_V1 } from '../../shared/school-letterhead-v1';
 import { TEACHERS_PANEL_PATH_V1 } from '../../shared/teachers/panel-v1';
@@ -48,6 +49,7 @@ export const ADMIN_OPERATION_ROUTES_V1: Readonly<Record<string, RouteV1>> = {
   [SCHOOL_LETTERHEAD_PATH_V1]: { methods: ['GET', 'PUT'], operation: 'write' },
   [GROUPS_PATH_V1]: { methods: ['POST'], operation: 'write', bodyBytes: 2048 },
   [ACCOUNTS_PATH_V1]: { methods: ['POST'], operation: 'write', bodyBytes: 2048 },
+  [LOCK_PATH_V1]: { methods: ['POST'], operation: 'write', bodyBytes: 256 },
   '/api/platform/system-health': { methods: ['POST'], operation: 'read' },
   '/api/platform/system-health/history': { methods: ['POST'], operation: 'read' },
   '/api/platform/system-health/signals': { methods: ['POST'], operation: 'read' },
@@ -178,6 +180,7 @@ const READ_OPERATIONS_V1: Readonly<Record<string, readonly unknown[]>> = {
   '/api/gradebook/registrations': REGISTRATIONS_READ_OPERATIONS_V1,
   [GROUPS_PATH_V1]: GROUPS_READ_OPERATIONS_V1,
   [ACCOUNTS_PATH_V1]: ACCOUNTS_READ_OPERATIONS_V1,
+  [LOCK_PATH_V1]: LOCK_READ_OPERATIONS_V1,
   [SCHOOL_YEAR_ROUTE_V1]: ['list', 'preview-removal'],
   '/api/gradebook/frequency/v2': ['status'],
   '/api/gradebook/council-live': ['state', 'mine'],

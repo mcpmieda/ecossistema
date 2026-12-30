@@ -4,6 +4,7 @@ import {
   type GroupsRequestV1,
   type GroupsResponseV1,
 } from '../../shared/platform-groups-v1';
+import { LOCK_FAILURE_TEXT_V1 } from './lock-client-v1';
 import { callPlatformV1, knownRefusalV1 } from './platform-call-v1';
 
 type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
@@ -32,9 +33,8 @@ export async function requestGroupsV1<C extends GroupsCallV1>(
   return answer.body as AnswerOf<C['operation']>;
 }
 
-const GROUPS_FAILURE_TEXT_V1: Record<GroupsClientStateV1, string> = {
-  'invalid-request': 'Dados inválidos.',
-  'not-authorized': 'Sem permissão para gerenciar grupos.',
+export const GROUPS_FAILURE_TEXT_V1: Record<GroupsClientStateV1, string> = {
+  ...LOCK_FAILURE_TEXT_V1,
   'not-allowed': 'Este grupo não é gerenciado pelo Centro.',
   'person-not-found': 'Nenhuma conta com esse e-mail.',
   'self-removal': 'Você não pode se remover do grupo da Secretaria.',
@@ -47,8 +47,6 @@ const GROUPS_FAILURE_TEXT_V1: Record<GroupsClientStateV1, string> = {
   'group-has-rules': 'Remova ou desative as regras deste grupo antes de excluí-lo.',
   'group-not-found': 'Este grupo não existe mais no Microsoft 365.',
   'group-unrecorded': 'O grupo foi criado, mas não entrou na lista do Centro. Não o crie de novo.',
-  'session-ended': 'Sua sessão terminou. Entre novamente.',
-  unavailable: 'Não foi possível concluir agora. Tente de novo.',
 };
 
 export const failureTextV1 = (error: unknown) =>

@@ -22,6 +22,9 @@ import {
   type AccessGrantsResponseV1,
   type AccessGrantViewV1,
 } from '../../shared/platform-access-v1';
+import { LOCK_FAILURE_TEXT_V1 } from './lock-client-v1';
+import { forgetPasswordV1 } from './password-kept-v1';
+import { usePasswordV1 } from './password-window-v1';
 import { formatDate } from './presentation';
 
 type StateV1 =
@@ -32,11 +35,10 @@ type StateV1 =
 const areaLabel = (area: AccessArea) => ACCESS_AREAS.find((item) => item.id === area)?.label;
 type AccessClientStateV1 = AccessFailureStateV1 | 'session-ended';
 const FAILURE_TEXT_V1: Record<AccessClientStateV1, string> = {
-  'invalid-request': 'Dados inválidos.',
+  ...LOCK_FAILURE_TEXT_V1,
   refused: 'Sem permissão para alterar acessos.',
   'account-not-found': 'Nenhuma conta com esse e-mail.',
   changed: 'O acesso foi alterado por outra pessoa. Confira e salve de novo.',
-  'session-ended': 'Sua sessão terminou. Entre novamente.',
   unavailable: 'Não foi possível salvar o acesso.',
 };
 
@@ -57,6 +59,7 @@ async function requestGrantsV1(init?: RequestInit): Promise<AccessGrantsResponse
     AccessGrantsResponseV1 | { state?: AccessFailureStateV1 } | null;
   if (!response.ok || !body || !('grants' in body)) {
     const state = body && 'state' in body ? body.state : undefined;
+    if (state === 'sign-in-required') forgetPasswordV1();
     throw new AccessClientErrorV1(state && state in FAILURE_TEXT_V1 ? state : 'unavailable');
   }
   return body;
@@ -80,6 +83,7 @@ export function AccessGrantsSettingV1() {
   const [removeOpen, setRemoveOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const emailField = useRef<HTMLInputElement>(null);
+  const password = usePasswordV1();
 
   const load = (signal?: AbortSignal) =>
     requestGrantsV1({ signal })
@@ -103,6 +107,12 @@ export function AccessGrantsSettingV1() {
   ) {
     setSaving(target);
     setFailure(null);
+    const notConfirmed = await password.ask();
+    if (notConfirmed !== null) {
+      setFailure(notConfirmed);
+      setSaving(null);
+      return;
+    }
     const change: AccessGrantChangeRequestV1 = {
       email: target,
       areas: [...chosen],
@@ -334,6 +344,7 @@ export function AccessGrantsSettingV1() {
           </AlertDialog.Dialog>
         </AlertDialog.Container>
       </AlertDialog.Backdrop>
+      {password.dialog}
     </Card>
   );
 }

@@ -72,7 +72,9 @@ export type AccountsGraphPortV1 = {
   restore(id: string): Promise<void>;
   endSessions(id: string): Promise<void>;
   methods(id: string): Promise<EntraMethodV1[]>;
-  /** False when Microsoft keeps the method for now (it is the person's default one). */
+  /** What each account has registered; one Microsoft did not answer for is left out. */
+  methodKinds(ids: readonly string[]): Promise<Record<string, AccountMethodKindV1[]>>;
+  /** False when Microsoft keeps the method: for now, as the person's default one, or from this app. */
   removeMethod(id: string, method: EntraMethodV1): Promise<boolean>;
 };
 
@@ -124,6 +126,23 @@ const placesFromGraphV1 = (items: readonly GraphPlaceV1[]): AccountPlacesV1 => (
 const placesPathV1 = (id: string) => `/users/${id}/transitiveMemberOf?$select=id&$top=999`;
 /** What one JSON batch of Graph takes. */
 const BATCH_V1 = 20;
+type BatchAnswerV1<T> = { id: string; status: number; body?: T };
+/** The same read for every account, 20 a batch, each with the status it was answered with. */
+async function eachAccountV1<T>(
+  send: (body: object) => Promise<{ responses: BatchAnswerV1<T>[] }>,
+  ids: readonly string[],
+  url: (id: string) => string,
+): Promise<BatchAnswerV1<T>[]> {
+  const batches = Array.from({ length: Math.ceil(ids.length / BATCH_V1) }, (_, index) =>
+    ids.slice(index * BATCH_V1, (index + 1) * BATCH_V1),
+  );
+  const answers = await Promise.all(
+    batches.map((batch) =>
+      send({ requests: batch.map((id) => ({ id, method: 'GET', url: url(id) })) }),
+    ),
+  );
+  return answers.flatMap(({ responses }) => responses);
+}
 
 const METHODS_V1: Readonly<Record<string, readonly [AccountMethodKindV1, path?: string]>> = {
   '#microsoft.graph.phoneAuthenticationMethod': ['phone', 'phoneMethods'],
@@ -133,11 +152,17 @@ const METHODS_V1: Readonly<Record<string, readonly [AccountMethodKindV1, path?: 
   ],
   '#microsoft.graph.softwareOathAuthenticationMethod': ['code-app', 'softwareOathMethods'],
   '#microsoft.graph.emailAuthenticationMethod': ['email'],
-  '#microsoft.graph.fido2AuthenticationMethod': ['passkey'],
+  '#microsoft.graph.fido2AuthenticationMethod': ['passkey', 'fido2Methods'],
   '#microsoft.graph.windowsHelloForBusinessAuthenticationMethod': ['windows'],
 };
 const PASSWORD_METHOD_V1 = '#microsoft.graph.passwordAuthenticationMethod';
 type GraphMethodV1 = { '@odata.type'?: string; id: string; phoneNumber?: string | null };
+const methodsPathV1 = (id: string) => `/users/${id}/authentication/methods`;
+const kindOfV1 = (method: GraphMethodV1): AccountMethodKindV1 =>
+  METHODS_V1[method['@odata.type'] ?? '']?.[0] ?? 'other';
+/** Everybody has a password: it is not one of the ways told. */
+const registeredV1 = (page: PageV1<GraphMethodV1>) =>
+  page.value.filter((method) => method['@odata.type'] !== PASSWORD_METHOD_V1);
 
 /** The public ids of Office 365 A1 (Microsoft's list of product names and service plans). */
 const LICENCE_SKUS_V1: Readonly<Record<AccountLicenceV1, string>> = {
@@ -199,26 +224,24 @@ export function graphAccountsPortV1(
     async places(ids) {
       const found = new Map<string, AccountPlacesV1>();
       const again: string[] = [];
-      const batches = Array.from({ length: Math.ceil(ids.length / BATCH_V1) }, (_, index) =>
-        ids.slice(index * BATCH_V1, (index + 1) * BATCH_V1),
+      const answers = await eachAccountV1<PageV1<GraphPlaceV1>>(
+        async (body) =>
+          (
+            await graphRequest<{ responses: BatchAnswerV1<PageV1<GraphPlaceV1>>[] }>({
+              env,
+              method: 'POST',
+              path: '/$batch',
+              body,
+            })
+          ).data,
+        ids,
+        placesPathV1,
       );
-      await Promise.all(
-        batches.map(async (batch) => {
-          const { data } = await graphRequest<{
-            responses: { id: string; status: number; body?: PageV1<GraphPlaceV1> }[];
-          }>({
-            env,
-            method: 'POST',
-            path: '/$batch',
-            body: { requests: batch.map((id) => ({ id, method: 'GET', url: placesPathV1(id) })) },
-          });
-          for (const { id, status, body } of data.responses)
-            if (status === 200 && body && !body['@odata.nextLink'])
-              found.set(id, placesFromGraphV1(body.value));
-            // 404: deleted a moment ago, while the list of accounts still brings it.
-            else if (status !== 404) again.push(id);
-        }),
-      );
+      for (const { id, status, body } of answers)
+        if (status === 200 && body && !body['@odata.nextLink'])
+          found.set(id, placesFromGraphV1(body.value));
+        // 404: deleted a moment ago, while the list of accounts still brings it.
+        else if (status !== 404) again.push(id);
       // One the batch refused, or cut short, is asked by itself, with the retries of any request.
       for (const id of again)
         found.set(id, placesFromGraphV1(await allPagesV1<GraphPlaceV1>(env, placesPathV1(id))));
@@ -286,17 +309,24 @@ export function graphAccountsPortV1(
     restore: (id) => change('POST', `/directory/deletedItems/${id}/restore`),
     endSessions: (id) => change('POST', `/users/${id}/revokeSignInSessions`),
     async methods(id) {
-      const page = await change<PageV1<GraphMethodV1>>(
-        'GET',
-        `/users/${id}/authentication/methods`,
+      const page = await change<PageV1<GraphMethodV1>>('GET', methodsPathV1(id));
+      return registeredV1(page).map((method) => ({
+        id: method.id,
+        kind: kindOfV1(method),
+        ending: /(\d{2})\D*$/u.exec(method.phoneNumber ?? '')?.[1] ?? null,
+      }));
+    },
+    async methodKinds(ids) {
+      const answers = await eachAccountV1<PageV1<GraphMethodV1>>(
+        (body) => change('POST', '/$batch', body),
+        ids,
+        methodsPathV1,
       );
-      return page.value
-        .filter((method) => method['@odata.type'] !== PASSWORD_METHOD_V1)
-        .map((method) => ({
-          id: method.id,
-          kind: METHODS_V1[method['@odata.type'] ?? '']?.[0] ?? 'other',
-          ending: /(\d{2})\D*$/u.exec(method.phoneNumber ?? '')?.[1] ?? null,
-        }));
+      return Object.fromEntries(
+        answers.flatMap(({ id, status, body }) =>
+          status === 200 && body ? [[id, registeredV1(body).map(kindOfV1)]] : [],
+        ),
+      );
     },
     async removeMethod(id, method) {
       const path = Object.values(METHODS_V1).find(([kind]) => kind === method.kind)?.[1];
@@ -310,7 +340,8 @@ export function graphAccountsPortV1(
       } catch (error) {
         const status = statusOfV1(error);
         if (status === 404) return true;
-        if (status === 400) return false;
+        // Of the access keys the app may only have the permission to delete, which is new.
+        if (status === 400 || (status === 403 && method.kind === 'passkey')) return false;
         throw error;
       }
     },

@@ -1,9 +1,11 @@
 import {
   cargoKeyV1,
   type GroupRuleActionV1,
+  type GroupRuleV1,
   type GroupsResponseV1,
 } from '../../../shared/platform-groups-v1';
 import type { RuntimeEnv } from '../../env';
+import { needSecondPersonV1 } from '../lock/lock-requests-v1';
 import { GroupsRefusalV1, recordV1, roleGroupsV1, type ContextV1 } from './groups-context-v1';
 import { RuleLockUnreachableV1 } from './groups-store-v1';
 import { groupRulesGraphPortV1, sameIdV1, type GroupRulesPortV1 } from './group-rules-graph-v1';
@@ -128,6 +130,21 @@ async function writeRuleV1(
     rules.some((rule) => rule.active && rule.cargoKey === cargoKey && rule.id !== input.ruleId)
   )
     throw new GroupsRefusalV1('rule-duplicate', 409);
+  // The title that starts leading to the Secretaria; one that already did only has its note changed.
+  const leadsToAdmin = (rule: Pick<GroupRuleV1, 'active' | 'action' | 'groupId'>) =>
+    rule.active &&
+    rule.action === 'ADICIONAR' &&
+    sameIdV1(rule.groupId, context.env.GROUP_ADMIN_ID);
+  if (
+    leadsToAdmin({ ...input, groupId: input.groupId ?? null }) &&
+    !rules.some((rule) => rule.cargoKey === cargoKey && leadsToAdmin(rule))
+  )
+    await needSecondPersonV1(context, {
+      change: 'save-rule',
+      input,
+      subject: `“${cargo}”`,
+      detail: null,
+    });
 
   const fields = {
     cargo,

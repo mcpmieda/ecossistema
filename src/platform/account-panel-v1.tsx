@@ -1,8 +1,19 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { AlertDialog, Button, Chip, Drawer, Input, Label, Spinner, TextField } from '@heroui/react';
-import { KeyRound, LogOut, Pencil, ShieldCheck, Trash2, UserCheck, UserX } from 'lucide-react';
 import {
+  KeyRound,
+  LogOut,
+  Pencil,
+  QrCode,
+  ShieldCheck,
+  Trash2,
+  UserCheck,
+  UserX,
+} from 'lucide-react';
+import {
+  hasOnlySmsV1,
   REDONE_METHODS_V1,
+  SMS_ENDS_V1,
   type AccountMethodV1,
   type AccountViewV1,
 } from '../../shared/platform-accounts-v1';
@@ -75,6 +86,11 @@ function AccountMethodsV1({
           {methods.length === 0 ? <li className="text-muted">Nada cadastrado.</li> : null}
         </ul>
       ) : null}
+      {hasOnlySmsV1(methods?.map(({ kind }) => kind) ?? []) ? (
+        <p className="text-sm text-muted">
+          O SMS acaba a partir de {SMS_ENDS_V1}. Falta a chave de acesso.
+        </p>
+      ) : null}
       {children(methods?.some(({ kind }) => REDONE_METHODS_V1.includes(kind)) ?? false)}
     </section>
   );
@@ -92,6 +108,7 @@ export function AccountPanelV1({
   onEdit,
   onEnable,
   onAsk,
+  onQr,
 }: Readonly<{
   account: AccountViewV1;
   connected: boolean;
@@ -103,6 +120,7 @@ export function AccountPanelV1({
   onEdit: () => void;
   onEnable: () => void;
   onAsk: (ask: AccountAskV1) => void;
+  onQr: () => void;
 }>) {
   const facts = [
     ['Cargo', account.jobTitle ?? '—'],
@@ -146,6 +164,12 @@ export function AccountPanelV1({
             ) : null}
             {account.locked === 'self' ? (
               <p className="text-sm text-muted">Outra pessoa da Secretaria faz as mudanças.</p>
+            ) : null}
+            {account.enabled ? (
+              <Button variant="secondary" className="w-full justify-start" onPress={onQr}>
+                <QrCode className="size-4" aria-hidden="true" />
+                QR para o celular
+              </Button>
             ) : null}
             {connected && account.locked === null ? (
               <>

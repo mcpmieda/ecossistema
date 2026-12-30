@@ -5,6 +5,7 @@ import type {
 } from '../../../shared/platform-groups-v1';
 import type { Session } from '../../auth/session';
 import type { RuntimeEnv } from '../../env';
+import type { LockContextV1 } from '../lock/lock-requests-v1';
 import { sameIdV1 } from './group-rules-graph-v1';
 import { graphGroupsPortV1, type GroupsGraphPortV1 } from './groups-graph-v1';
 import { groupsStoreV1, type GroupsStorePortV1 } from './groups-store-v1';
@@ -35,7 +36,7 @@ export function roleGroupsV1(env: RuntimeEnv): ReadonlyArray<readonly [string, G
     [env.GROUP_VISITANTE_ID, 'VISITANTE'],
   ];
 }
-export type ContextV1 = {
+export type ContextV1 = LockContextV1 & {
   env: RuntimeEnv;
   session: Session;
   graph: GroupsGraphPortV1;
@@ -44,7 +45,12 @@ export type ContextV1 = {
   correlationId: string;
 };
 /** A context for this request. */
-export const groupsContextV1 = (env: RuntimeEnv, session: Session): ContextV1 => ({
+export const groupsContextV1 = (
+  env: RuntimeEnv,
+  session: Session,
+  lock: LockContextV1,
+): ContextV1 => ({
+  ...lock,
   env,
   session,
   graph: groupsGraphV1(env),

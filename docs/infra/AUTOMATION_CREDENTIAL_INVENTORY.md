@@ -74,7 +74,7 @@ The matching public certificates are stored on the Entra Application objects. Ru
 ### Entra Contas (#1744, not created yet)
 
 - Authentication: A/B certificates, only in Cloudflare Pages; no client secret.
-- Microsoft Graph application permissions: the eight of `CONTAS.md` and no other, checked daily by Operations. Never `UserAuthenticationMethod.ReadWrite.All`, `UserAuthMethod-TAP.*` or `Policy.ReadWrite.AuthenticationMethod`.
+- Microsoft Graph application permissions: the nine of `CONTAS.md` and no other, checked daily by Operations. Of the ways to sign in it only reads and deletes: never `UserAuthenticationMethod.ReadWrite.All`, `UserAuthMethod-Passkey.ReadWrite.All`, `UserAuthMethod-TAP.*`, `UserAuthMethod-QR.*` or `Policy.ReadWrite.AuthenticationMethod`.
 - Directory role: User Administrator, on this app only; Microsoft asks for it to change a password.
 - With this key one can create, delete and change the password of any account without a privileged role: the server only lets the Secretaria use it, and never on an account with a directory role.
 

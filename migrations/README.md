@@ -93,8 +93,8 @@ sobre o banco existente. Consulte os READMEs de
 Acessos por área, grupos do Microsoft 365, histórico de mudanças e regras por cargo (#1513, #1530),
 no schema `admin_access`. Cada arquivo foi aplicado uma vez, na ordem, com autorização do responsável:
 `0001` acessos por área, `0002` grupos criados pelo Centro e histórico, `0003` exclusão de grupo,
-`0004` regras por cargo no histórico, `0005` acesso pela pessoa (oid) com histórico próprio e `0008`
-histórico das contas (#1744).
+`0004` regras por cargo no histórico, `0005` acesso pela pessoa (oid) com histórico próprio, `0008`
+histórico das contas (#1744) e `0009` pedidos que esperam a segunda pessoa da Secretaria (BN-DEC-164).
 As tabelas são do `gradebook_app`, com RLS e sem acesso de `anon`, `authenticated`, `service_role`
 ou `student_portal_app`; os históricos aceitam só leitura e inclusão.
 
