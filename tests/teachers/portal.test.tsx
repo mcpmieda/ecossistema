@@ -7,6 +7,7 @@ import { RELEASE_MS_V1 } from '../../src/platform/back-closes-overlay-v1';
 import { GradesPhone } from '../../src/teachers/grades';
 import { factsOf } from '../../src/teachers/home/facts';
 import { classTerm, openSchool, SCHOOL } from '../../src/teachers/school';
+import type { AssistantAnswerV1, AssistantRequestV1 } from '../../shared/teachers/assistant-v1';
 import type {
   ClassHistoryV1,
   TeachersPortalAnswerV1,
@@ -50,6 +51,9 @@ const answer = vi.fn((change: TeachersPortalChangeV1): TeachersPortalAnswerV1 =>
 const absences = { 1: { 1005: 6 } };
 /** What the school has, when the page reads it again. */
 let school = invented();
+/** What Claude was asked, and what it answers. */
+const asked: AssistantRequestV1[] = [];
+let claude: AssistantAnswerV1 = { state: 'off' };
 /** What was changed in the 6A, from the newest. */
 const HISTORY = ((): ClassHistoryV1 => {
   const helena = { name: 'Helena Duarte', as: 'self' as const, oid: 'helena' };
@@ -96,6 +100,10 @@ const HISTORY = ((): ClassHistoryV1 => {
 globalThis.fetch = vi.fn(async (address: RequestInfo | URL, options?: RequestInit) => {
   const url = String(address);
   if (!url.includes('/teachers-portal')) return new Response(null, { status: 404 });
+  if (url.includes('pedido')) {
+    asked.push(JSON.parse(String(options!.body)) as AssistantRequestV1);
+    return Response.json(claude);
+  }
   if (options?.method !== 'POST') {
     if (url.includes('historico')) return Response.json(HISTORY);
     return Response.json(url.includes('faltas') ? absences : school);
@@ -356,6 +364,55 @@ describe('the robot’s field', () => {
     );
     fireEvent.click(screen.getByLabelText('Fechar'));
     expect(screen.queryByText(/^Não entendi/u)).toBeNull();
+  });
+
+  describe('with Claude', () => {
+    beforeEach(() => void (asked.length = 0));
+    afterEach(() => void (claude = { state: 'off' }));
+    const reading = {
+      page: null,
+      lens: null,
+      part: null,
+      marks: [],
+      found: [],
+      booking: null,
+      line: '',
+      unread: null,
+    };
+
+    it('asks it only what the robot does not understand', async () => {
+      open('notas');
+      await ask('na prova o 1 tirou 7');
+      await screen.findByRole('button', { name: 'Gravar' });
+      expect(asked).toHaveLength(0);
+    });
+    it('puts what it read on the page, and saves nothing before the teacher says so', async () => {
+      claude = {
+        state: 'read',
+        reading: { ...reading, part: '111', marks: [{ students: [2], value: 6.5 }] },
+      };
+      open('notas');
+      await ask('a Breno mandou bem, dá seis e meio pra ele na prova');
+      await screen.findByRole('button', { name: 'Gravar' });
+      expect(asked[0]).toMatchObject({ id: '1', max: 30, min: 18, weekday: 3 });
+      expect(asked[0]!.students[0]).toEqual({
+        number: 1,
+        sum: 7,
+        missing: 11,
+        absences: null,
+        marks: { 111: 3, 114: 4 },
+      });
+      expect(sent).toHaveLength(0);
+    });
+    it('answers a question, and says when the requests are over', async () => {
+      claude = { state: 'read', reading: { ...reading, line: 'A média da Prova é 6,0.' } };
+      open('notas');
+      await ask('qual a média?');
+      expect(await screen.findByText('A média da Prova é 6,0.')).toBeTruthy();
+      claude = { state: 'day-over' };
+      await ask('qual a média?');
+      expect(await screen.findByText(/seus pedidos de hoje/u)).toBeTruthy();
+    });
   });
 
   describe('with grades that were said', () => {

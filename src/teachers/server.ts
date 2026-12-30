@@ -1,3 +1,4 @@
+import type { AssistantAnswerV1, AssistantRequestV1 } from '../../shared/teachers/assistant-v1';
 import {
   TEACHERS_PORTAL_PATH_V1,
   type ClassHistoryV1,
@@ -89,6 +90,25 @@ export const saveChange: SaveChange = async (change, { leaving = false } = {}) =
     moves += 1;
   }
 };
+
+/** What Claude reads in a request the robot did not understand; null when the school was not reached. */
+export async function askClaude(
+  request: AssistantRequestV1,
+  signal: AbortSignal,
+): Promise<AssistantAnswerV1 | null> {
+  try {
+    const response = await fetch(address({ pedido: '1' }), {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(request),
+      signal,
+    });
+    return response.ok ? ((await response.json()) as AssistantAnswerV1) : null;
+  } catch {
+    return null;
+  }
+}
 
 /** Why the school did not take something, in plain words. */
 export const REFUSALS: Readonly<Record<PortalRefusalV1, string>> = {

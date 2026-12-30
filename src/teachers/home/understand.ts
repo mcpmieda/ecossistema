@@ -1,3 +1,4 @@
+import { plainV1, withoutNamesV1 } from '../../../shared/teachers/names-v1';
 import {
   isMissing,
   SCHOOL,
@@ -38,21 +39,14 @@ export const NOTHING: Reading = {
   unread: null,
 };
 
-/** Letter by letter the same size as the text, so what is found in one is in the same place in the
- * other. */
-export const plain = (text: string) =>
-  text
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/gu, '')
-    .toLowerCase();
 const isEdge = (letter = ' ') => !/[a-z\d]/u.test(letter);
 /** The text without some words of it, everywhere they are whole, and with as many blanks in their
  * place; null when they are not there. */
 function without(text: string, words: string): string | null {
-  const said = plain(words);
+  const said = plainV1(words);
   let rest = text;
-  for (let at = plain(text).indexOf(said); at >= 0; at = plain(text).indexOf(said, at + 1))
-    if (isEdge(plain(text)[at - 1]) && isEdge(plain(text)[at + said.length]))
+  for (let at = plainV1(text).indexOf(said); at >= 0; at = plainV1(text).indexOf(said, at + 1))
+    if (isEdge(plainV1(text)[at - 1]) && isEdge(plainV1(text)[at + said.length]))
       rest = rest.slice(0, at) + ' '.repeat(said.length) + rest.slice(at + said.length);
   return rest === text ? null : rest;
 }
@@ -75,7 +69,7 @@ export function classIn(
   let [label, rest] = [open.label, text];
   if (said) {
     const [{ length }, year, letter] = said as unknown as [string, string, string];
-    label = `${YEARS[plain(year)] ?? year}${letter.toUpperCase()}`;
+    label = `${YEARS[plainV1(year)] ?? year}${letter.toUpperCase()}`;
     rest = text.slice(0, said.index) + ' '.repeat(length) + text.slice(said.index + length);
   }
   const subjects = [...new Set(SCHOOL.classes.map(({ subject }) => subject))];
@@ -89,48 +83,6 @@ export function classIn(
     label: subject ? `${label} de ${subjectName(subject)}` : label,
     rest,
   };
-}
-
-const LINKS = new Set(['da', 'das', 'de', 'do', 'dos', 'e']);
-/** The request with each student's name changed for the number in the call ("#4"); a name of more than
- * one student becomes all of them ("#1|#2"). */
-export function withoutNames(text: string, students: readonly Student[]): string {
-  const people = students.map(({ number, name }) => ({
-    number,
-    names: plain(name)
-      .split(' ')
-      .filter((word) => !LINKS.has(word)),
-  }));
-  const words = [...text.matchAll(/\p{L}+/gu)].map(({ 0: word, index }) => ({
-    word: plain(word),
-    index,
-    end: index + word.length,
-  }));
-  /** Who a name that begins at this word may be of, and the last word of it. */
-  const nameAt = (at: number) => {
-    const { word } = words[at]!;
-    const first = people.filter(({ names }) => names[0] === word);
-    let who = first.length ? first : people.filter(({ names }) => names.includes(word));
-    let last = at;
-    for (;;) {
-      const next = last + (LINKS.has(words[last + 1]?.word ?? '') ? 2 : 1);
-      const still = who.filter(({ names }) => names.includes(words[next]?.word ?? ''));
-      if (!still.length) return { who, last };
-      who = still;
-      last = next;
-    }
-  };
-  let result = '';
-  let done = 0;
-  for (const [at, { index }] of words.entries()) {
-    // Still in the name before.
-    if (index < done) continue;
-    const { who, last } = nameAt(at);
-    if (!who.length) continue;
-    result += text.slice(done, index) + who.map(({ number }) => `#${number}`).join('|');
-    done = words[last]!.end;
-  }
-  return result + text.slice(done);
 }
 
 /** What teachers call each kind of assessment. */
@@ -362,7 +314,7 @@ export function understand(
   term: ClassTerm,
   usual: Part | undefined,
 ): { reading: Reading | null; part: Part | undefined } {
-  const named = withoutNames(text.normalize('NFC'), students);
+  const named = withoutNamesV1(text.normalize('NFC'), students);
   const said = partIn(named, term);
   const part = said?.part ?? usual;
   const request = (said?.rest ?? named)
@@ -370,7 +322,7 @@ export function understand(
     .replace(/(^|\s)é(?=\s)/giu, '$1=')
     .replace(/(\d),(?=\d)/gu, '$1.')
     .replaceAll('\n', ';');
-  const words = plain(request);
+  const words = plainV1(request);
   const booking = wished(words);
   if (booking) {
     const isMore = /[#\d]/u.test(words.replace(/(projetor|data ?show)\s*\d/u, ''));

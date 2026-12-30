@@ -1,14 +1,9 @@
 import { NOW } from './invented-school';
 import { describe, expect, it } from 'vitest';
 import { isOver, placeFor, type Booking } from '../../src/teachers/home/bookings';
+import { withoutNamesV1 as withoutNames } from '../../shared/teachers/names-v1';
 import { tipsFor } from '../../src/teachers/home/tips';
-import {
-  classIn,
-  partIn,
-  understand,
-  withoutNames,
-  type Reading,
-} from '../../src/teachers/home/understand';
+import { classIn, partIn, understand, type Reading } from '../../src/teachers/home/understand';
 import { classTerm, comingLessons, SCHOOL, type Student } from '../../src/teachers/school';
 
 const [first, second, third] = SCHOOL.classes as [
@@ -48,6 +43,19 @@ describe('who a request is about', () => {
   it('is each student by their name', () => {
     expect(withoutNames('Davi tirou 7 e joão pedro 8', people)).toBe('#3 tirou 7 e #4 8');
     expect(withoutNames('Ana Luíza tirou 5', people)).toBe('#2 tirou 5');
+  });
+  it('is found by the sound when the name is written another way', () => {
+    const heard = [
+      student(5, 'Thessalya Reis'),
+      student(6, 'Jhenny Lima'),
+      student(7, 'Raissa Prado'),
+      student(8, 'Rayssa Moura'),
+    ];
+    expect(withoutNames('Tessália tirou 7 e Jeni 8', heard)).toBe('#5 tirou 7 e #6 8');
+    // Of two, the one written like that; heard as both, the teacher says which.
+    expect(withoutNames('Rayssa tirou 7', heard)).toBe('#8 tirou 7');
+    expect(withoutNames('Raíça tirou 7', heard)).toBe('Raíça tirou 7');
+    expect(withoutNames('Raysa tirou 7', heard)).toBe('#7|#8 tirou 7');
   });
   it('is every student a name may be of', () => {
     expect(withoutNames('Ana tirou 5', people)).toBe('#1|#2 tirou 5');

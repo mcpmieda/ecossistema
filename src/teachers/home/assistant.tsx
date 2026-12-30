@@ -1,6 +1,8 @@
 import { Button } from '@heroui/react';
 import { ArrowUp, ClipboardCheck, PencilLine, TriangleAlert, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import type { AssistantAnswerV1, AssistantReadingV1 } from '../../../shared/teachers/assistant-v1';
+import { plainV1 as plain } from '../../../shared/teachers/names-v1';
 import {
   DeskGroupV1,
   DeskPanelV1,
@@ -23,6 +25,7 @@ import {
   type SchoolClass,
   type Student,
 } from '../school';
+import { askClaude } from '../server';
 import { Face } from '../ui';
 import { browserDictation } from './dictation';
 import type { SetMark } from './panels';
@@ -32,7 +35,7 @@ import { deviceStore, reducedMotion } from './device';
 import { firstName, partToType, standingOf, withoutMark, type Lens } from './standing';
 import { TimeLeft } from './time-left';
 import { almostThere, NEAR, type Tip } from './tips';
-import { classIn, NOTHING, plain, understand, type Page, type Reading } from './understand';
+import { classIn, NOTHING, understand, type Page, type Reading } from './understand';
 import { ListeningRow, MicButton, useVoice, type Unheard } from './voice';
 import './assistant.css';
 
@@ -169,7 +172,7 @@ const says = (answers: readonly RegExp[], text: string) => answers.some((one) =>
 
 /** The most of a request that is said back whole. */
 const SHORT = 60;
-const HOW = 'Diga o número ou o nome e a nota: “1 tirou 8, Davi tirou 7,5”.';
+const HOW = 'Diga o nome ou o número e a nota: “Davi tirou 7,5, o 4 tirou 8”.';
 const together = new Intl.ListFormat('pt-BR');
 function helpLine({ label }: SchoolClass, students: readonly Student[], term: ClassTerm): string {
   const many = students.filter((one) => standingOf(one, term).needsHelp).length;
@@ -196,6 +199,48 @@ const givenIn = ({ marks, doubts }: Reading, students: readonly Student[]) => [
   })),
 ];
 type Given = ReturnType<typeof givenIn>;
+/** The class as Claude is told of it, in the trimester of the page: no name goes with the numbers. */
+const askedOf = (text: string, { target, term, part, students }: Aim) => {
+  const parts = term.parallel ? [...term.parts, term.parallel] : term.parts;
+  return {
+    id: target.id,
+    text,
+    max: term.max,
+    min: term.min,
+    parts: parts.map(({ id, name, max }) => ({ id, name, max })),
+    part: part?.id ?? null,
+    students: students.map((student) => {
+      const { sum, missing } = standingOf(student, term);
+      const marks = parts.flatMap(({ id }) => {
+        const mark = markOf(student, id);
+        return mark === null ? [] : [[id, mark] as const];
+      });
+      return {
+        number: student.number,
+        sum,
+        missing,
+        absences: student.absences,
+        marks: Object.fromEntries(marks),
+      };
+    }),
+    resources: SCHOOL.resources.map(({ id, name }) => ({ id, name })),
+    weekday: SCHOOL.today.weekday,
+  };
+};
+const readingOf = ({ marks, ...rest }: AssistantReadingV1): Reading => ({
+  ...rest,
+  marks: marks.flatMap(({ students: [number, ...others], value }) =>
+    number === undefined || others.length ? [] : [{ number, value }],
+  ),
+  doubts: marks.flatMap(({ students: numbers, value }) =>
+    numbers.length > 1 ? [{ numbers, value }] : [],
+  ),
+});
+/** Why Claude was not asked, when there is something the teacher can know of it. */
+const OVER: Partial<Record<AssistantAnswerV1['state'], string>> = {
+  'day-over': 'Não entendi, e os seus pedidos de hoje à inteligência artificial acabaram.',
+  'month-over': 'Não entendi, e os pedidos da escola à inteligência artificial acabaram neste mês.',
+};
 /** Why the grades of a request cannot go in: with one that cannot, none does. */
 function refusalOf(given: Given, { target, term, part }: Aim): string | null {
   if (!given.length) return null;
@@ -343,15 +388,28 @@ export function useAssistant({
     const students = grades[target.id]!;
     const term = termOf(target.id);
     const usual = usualPart(target, students, term);
-    const { reading, part: at } = rehearsed
+    let { reading, part: at } = rehearsed
       ? { reading: rehearsed(), part: usual }
       : understand(request, students, term, usual);
 
     setAnswer({ kind: 'reading', line: 'Entendendo' });
     const control = new AbortController();
     call.current = control;
-    await soon(reducedMotion() ? 0 : 900);
+    // Only the class was said, or all of it was understood: nobody else has to read it.
+    const isRead = reading ? reading.unread === null : !/\p{L}/u.test(request);
+    const [asked] = await Promise.all([
+      isRead
+        ? null
+        : askClaude(askedOf(request, { target, term, part: at, students }), control.signal),
+      soon(reducedMotion() ? 0 : 900),
+    ]);
     if (control.signal.aborted) return false;
+    if (asked?.state === 'read') {
+      reading = readingOf(asked.reading);
+      at = partOf(target.id, asked.reading.part ?? '') ?? at;
+    }
+    const over = asked && OVER[asked.state];
+    if (over) return fail(`${over} ${HOW}`);
     if (!reading && target.id !== group.id) {
       onOpen({ group: target.id });
       close();
@@ -821,8 +879,10 @@ export function AssistantBar({
   const types = examples.some(({ id }) => id === LAUNCH);
   const hint =
     examples.find(({ answer: ready }) => ready)?.label.toLowerCase() ??
-    (types ? '1 tirou 8…' : 'quem precisa de ajuda?');
-  let placeholder = shown?.marks.size ? 'Corrigir: “o 4 tirou 5”' : `Peça: “${hint}”`;
+    (types ? 'Davi tirou 8, o 4 tirou 7…' : 'quem precisa de ajuda?');
+  let placeholder = shown?.marks.size
+    ? 'Corrigir: “Davi tirou 5” ou “o 4 tirou 5”'
+    : `Peça: “${hint}”`;
   if (voice.listening) placeholder = 'Ouvindo…';
   const row = voice.listening ? <ListeningRow voice={voice} /> : rowOf(assistant, grades);
   let step: string = row ? answer.kind : 'nada';

@@ -151,3 +151,7 @@ A #662 restaurou o artefato lógico V2 em PostgreSQL local descartável: 28 rela
 ## 0039 — Notas lançadas pelo professor (29/12/2026)
 
 `0039_teacher_grades_v1.sql` (BN-DEC-150 e 153 a 155) cria `nota_mudanca` (o histórico de cada nota), `turma_mudanca` (o das atividades, dos valores, dos prazos, da sala e do mapa, com a atividade de que se trata, para o Desfazer), `entrada_turma`, `mudanca_encerrada` e a view `nota_trazida_v1` (a troca de turma), `mapa_sala` e a foto e os lembretes do professor. `previous_council_v1` passa a ver também a nota mudada no portal depois do voto. Aditiva. **Aplicar antes** do deploy, depois da `0038`.
+
+## 0040 — O que o robô do portal pediu ao Claude (30/12/2026)
+
+`0040_assistant_use_v1.sql` (BN-DEC-159) cria `gradebook.assistente_uso`: quantos pedidos cada pessoa fez em cada dia e quanto custaram, em milionésimos de dólar. O que foi pedido não é guardado. Aditiva. **Aplicar antes** do deploy, depois da `0039`: o Painel dos Professores lê a tabela ao abrir.

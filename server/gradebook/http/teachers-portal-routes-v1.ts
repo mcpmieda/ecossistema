@@ -15,6 +15,7 @@ import {
   readBoundedJson,
 } from '../../http/security';
 import { readAbsencesV1 } from '../application/teachers/absences-v1';
+import { askAssistantV1, assistantRequestSchemaV1 } from '../application/teachers/assistant-v1';
 import { readClassHistoryV1 } from '../application/teachers/class-history-v1';
 import { changeTeachersPortalV1 } from '../application/teachers/portal-changes-v1';
 import {
@@ -109,7 +110,14 @@ export async function handleTeachersPortalRequestV1(
     );
     if (url.pathname === TEACHER_PHOTO_PATH_V1) return await photoAnswerV1(env, database, person);
     if (request.method === 'GET') return answer(await readOfV1(database, person, url.searchParams));
-    const change = teachersPortalChangeSchemaV1.safeParse(await readBoundedJson(request, 65_536));
+    const body = await readBoundedJson(request, 65_536);
+    // A request of the robot: it changes nothing.
+    if (url.searchParams.has('pedido')) {
+      const asked = assistantRequestSchemaV1.safeParse(body);
+      if (!asked.success) throw new HttpError(400, 'Invalid request');
+      return answer(await askAssistantV1(database, env.ANTHROPIC_API_KEY, person, asked.data));
+    }
+    const change = teachersPortalChangeSchemaV1.safeParse(body);
     if (!change.success)
       return answer({ state: 'refused', reason: 'invalid' } satisfies TeachersPortalAnswerV1, 400);
     const result = await changeTeachersPortalV1(database, person, change.data);
