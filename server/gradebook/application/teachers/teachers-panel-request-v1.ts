@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { LESSONS_MOST_V1 } from '../../../../shared/teachers/assistant-v1';
 import type { TeachersPanelChangeV1 } from '../../../../shared/teachers/panel-v1';
 import { marksSchemaV1, portalIdSchemaV1 as classId } from './portal-request-v1';
 
@@ -43,6 +44,7 @@ export const teachersPanelChangeSchemaV1 = z.discriminatedUnion('operation', [
     bookings: z.boolean().optional(),
     voice: z.boolean().optional(),
     model: z.enum(['opus', 'sonnet', 'haiku']).optional(),
+    lessons: z.string().trim().max(LESSONS_MOST_V1).optional(),
     perDay: z.number().int().min(1).max(500).optional(),
     monthLimit: z.number().int().min(0).max(1000).optional(),
   }),

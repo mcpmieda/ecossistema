@@ -2,7 +2,7 @@
 
 Antes de alterar algo aqui, leia o [`AGENTS.md`](../../AGENTS.md): regras de código, testes no final e sugestões. Nas telas, também o [`INTERFACES.md`](../INTERFACES.md); no cálculo e nas notas, o [`README` do Banco](../gradebook/README.md).
 
-De 2027 em diante a nota é lançada pelo professor, num site só dele, direto nas tabelas que o Centro e o Portal do Aluno já leem (BN-DEC-150 a 162). 2026 e os anos anteriores continuam com as planilhas, e o professor os vê só para consulta.
+De 2027 em diante a nota é lançada pelo professor, num site só dele, direto nas tabelas que o Centro e o Portal do Aluno já leem (BN-DEC-150 a 163). 2026 e os anos anteriores continuam com as planilhas, e o professor os vê só para consulta.
 
 | O quê | Onde | Quem entra |
 |---|---|---|
@@ -88,7 +88,7 @@ Como o do WhatsApp: segurar grava, soltar envia, arrastar para a esquerda cancel
 | O navegador demora a começar e não perguntou nada (iPhone) | começa travada, porque não se sabe se o dedo ainda está lá |
 | "Bloquear" no aviso do navegador | só o professor libera, no próprio navegador: nenhum site pode perguntar de novo |
 
-## O robô com o Claude (BN-DEC-159 e 161)
+## O robô com o Claude (BN-DEC-159, 161 e 163)
 
 **Quem calcula é a página, e não a IA.** O pedido vira uma ação (`AssistantActionV1`, `shared/teachers/assistant-v1.ts`): "os alunos, por soma, do maior para o menor, no ano". A página, que tem as notas de todas as turmas do professor, faz a conta com o mesmo cálculo da tabela e escreve a resposta. O caminho de um pedido (`readIn`, em `assistant.tsx`):
 
@@ -96,14 +96,15 @@ Como o do WhatsApp: segurar grava, soltar envia, arrastar para a esquerda cancel
 2. **O Claude escolhe a ação** (`askAssistantV1`, `POST /api/gradebook/teachers-portal?pedido=1`). Ele recebe as regras, a escola, os nomes das turmas, o que está na tela, as três últimas trocas e o pedido, e **nenhuma nota**.
 3. **Só quando é preciso pensar sobre as notas** (`study`: conselho, tendência, resumo para reunião), a página manda os números que ele pediu e pergunta de novo. Conta como dois pedidos.
 
-- **O que ele aprende fica em `assistant-rules-v1.ts`:** as ações, como os professores falam, como se responde, como se usa o portal e os exemplos. Para ensinar um jeito novo de pedir, escreva ali a regra e um exemplo; para ele responder algo que hoje não calcula, a conta nova vai em `measures.ts` ou `answers.ts`. O texto é o mesmo para todos: nada de professor, turma, aluno ou dia, porque isso desfaz o cache.
+- **O que ele aprende está em dois lugares.** O que é da escola, o responsável escreve em **Painel dos Professores › Assistente › Ensinar o robô**, uma regra por linha, e vale na pergunta seguinte (`painel_professores.assistente_ensino`). O que é do portal fica em `assistant-rules-v1.ts`: as ações, como os professores falam, o formato e os exemplos. Para ele responder algo que hoje não calcula, a conta nova vai em `measures.ts` ou `answers.ts`. Os dois textos são os mesmos para todos: nada de professor, turma, aluno ou dia, porque isso desfaz o cache. O que o portal entende sozinho não passa por eles.
+- **O formato da resposta está nas regras e é conferido no servidor** (`actionIn`): o que a Anthropic confere por nós recusa tantas ações diferentes no Haiku. Fora do formato, ele pergunta mais uma vez.
 - **De onde é a pergunta:** da turma citada, da que está na tela ou, na página inicial, na semana e no mapa da escola, de todas. Um nome é procurado primeiro nela, depois nas turmas do professor e depois na escola.
 - **Trimestre ou ano:** sem turma na tela e sem dizer qual, o robô pergunta, com dois cartões. Com uma turma, responde pelo trimestre da tela, e o ano fica num toque. Tocar num cartão não gasta IA: ele já leva a ação pronta, com as turmas da pergunta.
 - **A conversa continua:** cada troca guarda o pedido, a ação e a resposta, sem nome de aluno. "Do ano", "e no 8A?", "e a Ana?" repetem a ação de antes com aquilo mudado. Pergunta que diz o que quer medir é outra e não herda nada; só "8A", ou "as notas do 8A", é uma turma para abrir.
 - **Fala com travas e conversa do lado:** o que é som ou repetição sai no próprio portal. O que foi dito a outra pessoa, a correção ("sete, não, oito") e a mudança de ideia são separados pelo Claude, pela seção "A fala na sala de aula" das regras. Numa nota, pedaço que pode ser aluno ou valor vira dúvida, e nada é lançado.
 - **O preço:** o que é igual para todos fica guardado por 1 hora na Anthropic (`cache_control`, `ttl: '1h'`) e é relido por um vigésimo do preço. Gravar custa o dobro, uma vez por hora para a escola inteira.
 - **De quem é o nome:** o servidor troca os de todos os alunos do ano, de qualquer turma, inclusive os de quem saiu (`maskerV1`). O nome completo de um aluno de outra turma vence o primeiro nome de um da turma aberta. No pedido falado, quem escreve o nome é o navegador: "Sofia" e "Sophia" viram os dois, e o robô pergunta qual.
-- **De quem é a nota:** o servidor recusa a resposta que dê nota a quem não foi citado (`isOfWhoWasSaidV1`), e a página confere turma, avaliação, trimestre e valor. A nota vai para a turma de quem foi citado e só no trimestre que está na tela.
+- **De quem é a nota:** o servidor recusa a resposta que dê nota a quem não foi citado no pedido ou nas trocas de antes (`isOfWhoWasSaidV1`), e a página confere turma, avaliação, trimestre e valor. A nota vai para a turma de quem foi citado e só no trimestre que está na tela.
 - **Limites conhecidos:** um nome tão diferente que nem o som acha vai como foi escrito. A soma do ano não inclui a recuperação final, que a página só lê turma por turma. Uma avaliação por pedido.
 - **Falhou, demorou ou recusou:** o robô diz se foi a internet ou a IA, e o pedido fica na caixa para tentar de novo. No log fica só o tipo da falha.
 - **Modelo e custo:** o modelo é escolhido no Painel, entre os de `MODELS`, que guarda o nome e o preço de cada um. Mudou a versão, mude ali e em `ASSISTANT_MODELS_V1`. O gasto fica em `gradebook.assistente_uso`.

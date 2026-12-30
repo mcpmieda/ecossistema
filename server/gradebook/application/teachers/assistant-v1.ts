@@ -39,10 +39,15 @@ const KEPT = 2;
 const TOO_LONG_MS = 20_000;
 
 const text = (most: number) => z.string().trim().min(1).max(most);
-/** Of Claude's own answer: how long each may be is not said to it. */
-const words = z.string();
-const when = z.enum(['', '1', '2', '3', 'year']);
-const first = z.enum(['most', 'least']);
+/** Of Claude's own answer, where what it leaves out is what was not said. */
+const or = <Kind extends z.ZodType, Empty>(kind: Kind, empty: Empty) =>
+  kind.nullish().transform((value): z.output<Kind> | Empty => value ?? empty);
+const words = or(z.string(), '');
+const whole = or(z.number(), 0);
+const flag = or(z.boolean(), false);
+const list = <Kind extends z.ZodType>(kind: Kind) => or(z.array(kind), []);
+const when = or(z.coerce.string().pipe(z.enum(['', '1', '2', '3', 'year'])), '' as const);
+const first = or(z.enum(['most', 'least']), 'most' as const);
 const measure = {
   of: z.enum(['sum', 'missing', 'below', 'share', 'change', 'mark', 'undone', 'blank', 'absences']),
   part: words,
@@ -50,57 +55,51 @@ const measure = {
 const actionSchema = z.union([
   z.object({
     do: z.literal('students'),
-    classes: z.array(words),
+    classes: list(z.string()),
     when,
     ...measure,
     first,
-    top: z.number(),
-    where: z.array(
+    top: whole,
+    where: list(
       z.object({ ...measure, is: z.enum(['>', '>=', '<', '<=', '=']), value: z.number() }),
     ),
-    open: z.boolean(),
+    open: flag,
   }),
-  z.object({ do: z.literal('student'), who: z.array(words), when, part: words, open: z.boolean() }),
+  z.object({ do: z.literal('student'), who: list(z.string()), when, part: words, open: flag }),
   z.object({
     do: z.literal('classes'),
-    classes: z.array(words),
+    classes: list(z.string()),
     when,
     ...measure,
     first,
-    why: z.boolean(),
-    open: z.boolean(),
+    why: flag,
+    open: flag,
   }),
-  z.object({ do: z.literal('lessons'), day: z.number(), class: words }),
+  z.object({ do: z.literal('lessons'), day: whole, class: words }),
   z.object({
     do: z.literal('grade'),
     class: words,
     part: words,
     when,
-    marks: z.array(
-      z.object({ who: words, value: z.union([z.number(), z.enum(['NF', 'apagar'])]) }),
+    marks: list(
+      z.object({ who: z.string(), value: z.union([z.number(), z.enum(['NF', 'apagar'])]) }),
     ),
-    rest: z.union([z.number(), z.literal('NF'), z.null()]),
-    all: z.boolean(),
-    except: z.array(words),
+    rest: or(z.union([z.number(), z.literal('NF')]), null),
+    all: flag,
+    except: list(z.string()),
     doubt: words,
   }),
-  z.object({
-    do: z.literal('book'),
-    wish: words,
-    day: z.number(),
-    class: words,
-    gives: z.boolean(),
-  }),
+  z.object({ do: z.literal('book'), wish: words, day: whole, class: words, gives: flag }),
   z.object({
     do: z.literal('open'),
-    page: z.enum(['', 'hoje', 'sala', 'mapa', 'notas', 'semana', 'escola']),
+    page: or(z.enum(['', 'hoje', 'sala', 'mapa', 'notas', 'semana', 'escola']), '' as const),
     class: words,
-    term: z.number(),
-    lens: z.enum(['', 'ajuda', 'falta', 'regua']),
+    term: whole,
+    lens: or(z.enum(['', 'ajuda', 'falta', 'regua']), '' as const),
   }),
-  z.object({ do: z.literal('study'), classes: z.array(words), who: z.array(words), when }),
-  z.object({ do: z.literal('ask'), line: words, choices: z.array(words) }),
-  z.object({ do: z.literal('say'), line: words }),
+  z.object({ do: z.literal('study'), classes: list(z.string()), who: list(z.string()), when }),
+  z.object({ do: z.literal('ask'), line: z.string(), choices: list(z.string()) }),
+  z.object({ do: z.literal('say'), line: z.string() }),
 ]) satisfies z.ZodType<AssistantActionV1>;
 const answerSchema = z.object({ action: actionSchema });
 
@@ -125,6 +124,7 @@ export const assistantRequestSchemaV1 = z
 
 type SchoolV1 = {
   model: AssistantModelV1;
+  lessons: string;
   left: AsksLeftV1;
   /** Everybody of the year, also who left: a name is of a student whoever teaches them. */
   students: { classId: number; code: string; number: number; name: string; isHere: boolean }[];
@@ -177,7 +177,7 @@ async function takeTurnV1(
   return database.transaction(async (tx) => {
     const entry = await enterPortalV1(tx, person, about === null ? undefined : Number(about));
     const of = about === null ? null : (await subjectV1(tx, entry, about)).classId;
-    const { on, model, leftAfter } = await asksV1(tx, person.oid);
+    const { on, model, lessons, leftAfter } = await asksV1(tx, person.oid);
     if (!on) return { state: 'off' };
     if (!leftAfter(0).many) return { state: 'over', left: leftAfter(0) };
     await tx.executeNative(
@@ -191,6 +191,7 @@ async function takeTurnV1(
     ]);
     return {
       model,
+      lessons,
       left: leftAfter(1),
       about: of,
       own: new Set(own.map((row) => Number(row.turma_id))),
@@ -199,22 +200,37 @@ async function takeTurnV1(
   });
 }
 
+/** The action in what was answered; nothing when it was cut off or declined, or is out of its form. The form
+ * is in the rules, and is checked here: the one the service enforces does not take so many kinds of action
+ * in every model. */
+function actionIn({
+  stop_reason: end,
+  content,
+}: {
+  stop_reason: string | null;
+  content: readonly { type: string; text?: string }[];
+}): AssistantActionV1 | null {
+  const said = content.map(({ type, text: piece }) => (type === 'text' ? piece : '')).join('');
+  if (end !== 'end_turn') return null;
+  try {
+    const form = said.slice(said.indexOf('{'), said.lastIndexOf('}') + 1);
+    return answerSchema.parse(JSON.parse(form)).action;
+  } catch {
+    return null;
+  }
+}
 /** What Claude says is wanted, and what it cost: also when nothing of it can be used. The rules and the
  * school, the same for whoever asks next, are kept by it for an hour. */
 async function readRequestV1(
   apiKey: string,
   chosen: AssistantModelV1,
-  school: string,
-  request: string,
+  { rules, school, request }: { rules: string; school: string; request: string },
 ) {
   const { id: model, input, again, output, ...more } = MODELS[chosen];
   let micros = 0;
   try {
     // Only here: the rest of the Centro starts without the library.
-    const [{ default: Anthropic }, { betaZodOutputFormat }] = await Promise.all([
-      import('@anthropic-ai/sdk'),
-      import('@anthropic-ai/sdk/helpers/beta/zod'),
-    ]);
+    const { default: Anthropic } = await import('@anthropic-ai/sdk');
     const client = new Anthropic({ apiKey, timeout: TOO_LONG_MS, maxRetries: 1 });
     const ask = async () => {
       const answer = await client.beta.messages.create({
@@ -222,8 +238,8 @@ async function readRequestV1(
         model,
         max_tokens: 8000,
         betas: ['server-side-fallback-2026-07-01'],
-        system: RULES_V1,
-        output_config: { effort: 'low', format: betaZodOutputFormat(answerSchema) },
+        system: rules,
+        output_config: { effort: 'low' },
         messages: [
           {
             role: 'user',
@@ -242,13 +258,11 @@ async function readRequestV1(
       );
       return answer;
     };
-    let answer = await ask();
+    const answer = await ask();
+    let action = actionIn(answer);
     // Out of its form, which seldom happens, it is asked once more.
-    if (answer.stop_reason === 'schema_enforcement_failed') answer = await ask();
-    // Cut off, declined or out of its form.
-    if (answer.stop_reason !== 'end_turn') throw new Error(String(answer.stop_reason));
-    const said = answer.content.flatMap((block) => (block.type === 'text' ? [block.text] : []));
-    return { micros, action: answerSchema.parse(JSON.parse(said.join(''))).action };
+    if (!action && answer.stop_reason === 'end_turn') action = actionIn(await ask());
+    return { micros, action };
   } catch (cause) {
     // What failed, and nothing of the request.
     const { status, name } = cause as Error & { status?: number };
@@ -285,47 +299,72 @@ const inDigits = (words: string) =>
 /** "8A", "8º a" or, with nothing but a space between them, only with its capital: "o 4 e o 5" are two
  * students. */
 const CLASS_SAID = [/\b(\d)(?:[ºª°]\s?(?:ano\s)?)?([a-h])\b/iu, /\b(\d)\s(?:ano\s)?([A-H])\b/u];
+/** "Do 1 ao 6" says each of them. */
+const RANGE = /\b(\d{1,2}) (?:a|ao|ate|ate o) (\d{1,2})\b/gu;
+const numbersIn = (digits: string) =>
+  new Set([
+    ...(digits.match(/\d+/gu) ?? []),
+    ...[...digits.matchAll(RANGE)].flatMap(([, from, to]) =>
+      Array.from({ length: Math.max(0, Number(to) - Number(from)) }, (_, at) =>
+        String(Number(from) + at),
+      ),
+    ),
+  ]);
+/** A piece of the conversation: who is named in it, the class it says, and the rest with its numbers in
+ * digits. */
+function heardIn(said: string) {
+  const names = (said.match(/\{\w+:\d+\}(?:\|\{\w+:\d+\})*/gu) ?? []).map(refsIn);
+  const plain = said.replace(/\{[^{}]*\}/gu, ' ');
+  const [whole = '', year, letter] =
+    CLASS_SAID.map((one) => one.exec(plain)).find((found) => found !== null) ?? [];
+  return {
+    names,
+    code: year ? `${year}${letter!.toUpperCase()}` : undefined,
+    // The one of "8A" is a class.
+    digits: inDigits(whole ? plain.replaceAll(whole, ' ') : plain),
+  };
+}
+const REST =
+  /\b(?:resto|outr[oa]s|demais|tod[oa]s|todo mundo|turma (?:toda|inteira)|quem (?:n[aã]o|falt\w+))\b/iu;
 /** Whether every grade is of who was said: one student named alone or by the number, of the class of the
  * request, or all of whom a name may be of; and the one of the rest, only when the rest was said. Claude
- * never chooses between two of the same name. */
+ * never chooses between two of the same name. "Errei, foi 7" is of who was said just before. */
 export function isOfWhoWasSaidV1(
   { marks, rest }: Pick<ActionV1<'grade'>, 'marks' | 'rest'>,
   said: string,
   /** The class in sight. */
   code: string | undefined,
+  /** What was asked before it. */
+  earlier: readonly string[] = [],
 ): boolean {
-  const named = (said.match(/\{\w+:\d+\}(?:\|\{\w+:\d+\})*/gu) ?? []).map(refsIn);
-  const names = new Set(named.map((refs) => refs.join()));
+  const now = heardIn(said);
+  const before = earlier.map(heardIn);
+  const all = [...before, now].flatMap(({ names }) => names);
+  const names = new Set(all.map((refs) => refs.join()));
   /** Of a name that is not of one alone. */
-  const doubtful = new Set(named.filter(({ length }) => length > 1).flat());
-  const plain = said.replace(/\{[^{}]*\}/gu, ' ');
-  const [whole = '', year, letter] =
-    CLASS_SAID.map((words) => words.exec(plain)).find((found) => found !== null) ?? [];
-  const about = year ? `${year}${letter!.toUpperCase()}` : code;
-  // The one of "8A" is a class.
-  const digits = inDigits(whole ? plain.replaceAll(whole, ' ') : plain);
-  const numbers = new Set(digits.match(/\d+/gu) ?? []);
-  /** "A 9", "número 9": without it the nine may be the grade, and not which of the two. */
-  const isCalled = (number: string) =>
-    new RegExp(String.raw`\b(?:[oa]|n|numero)[ºª°.]? ?${number}\b`, 'u').test(digits);
-  const isRest = /\b(?:resto|outr[oa]s|demais|tod[oa]s|todo mundo|turma (?:toda|inteira))\b/iu.test(
-    said,
-  );
+  const doubtful = new Set(all.filter(({ length }) => length > 1).flat());
+  const about = now.code ?? before.flatMap((one) => one.code ?? []).at(-1) ?? code;
+  const numbers = numbersIn(now.digits);
+  /** "A 9", "do 9", "número 9": without it the nine may be the grade, and not who has it. */
+  const isCalled = (number: string) => {
+    const called = new RegExp(String.raw`\b(?:(?:[adn]|pr|pel)?[oa]|n|numero)[ºª°.]? ?${number}\b`, 'u');
+    return [...before, now].some(({ digits }) => called.test(digits));
+  };
   return (
-    (rest === null || isRest) &&
+    (rest === null || REST.test(said)) &&
     marks.every(({ who }) => {
       if (names.has(refsIn(who).join())) return true;
       const [, of, number] = /^(\w+):(\d+)$/u.exec(who) ?? [];
-      if (number === undefined || of !== about || !numbers.has(number)) return false;
-      return !doubtful.has(who) || isCalled(number);
+      if (number === undefined || of !== about) return false;
+      return isCalled(number) || (numbers.has(number) && !doubtful.has(who));
     })
   );
 }
 
 /** What was said with no name in it: each is first of a student of the class it is about, then of any of
  * the teacher's and then of anybody in the school. */
+const refOf = ({ code, number }: SchoolV1['students'][number]) => `{${code}:${number}}`;
 const maskOf = ({ students, about, own }: SchoolV1, heard: boolean) => {
-  const refOf = ({ code, number }: SchoolV1['students'][number]) => `{${code}:${number}}`;
   const here = students.filter(({ isHere }) => isHere);
   const circles = [
     here.filter(({ classId }) => classId === about),
@@ -334,6 +373,13 @@ const maskOf = ({ students, about, own }: SchoolV1, heard: boolean) => {
   ];
   return maskerV1(circles, { refOf, heard });
 };
+
+/** The rules of the robot and, after them, what the school taught it, the same for every teacher. It is
+ * asked for no student's name, and a whole one does not go. */
+const rulesOf = ({ lessons, students }: SchoolV1): string =>
+  lessons
+    ? `${RULES_V1}\n\nENSINADO POR ESTA ESCOLA\n${maskerV1([students], { refOf, heard: false, isWhole: true })(lessons)}`
+    : RULES_V1;
 
 /** What a request asks for, as Claude reads it: one more of today's, and what it cost in the month. */
 export async function askAssistantV1(
@@ -347,28 +393,26 @@ export async function askAssistantV1(
   if ('state' in turn) return turn;
   const mask = maskOf(turn, request.isSpoken);
   const said = mask(request.text);
-  const { micros, action } = await readRequestV1(
-    apiKey,
-    turn.model,
-    [...turn.facts, ...request.school].join('\n'),
-    [
-      request.now.map(mask).join('\n'),
-      ...request.before.map(({ asked, did, said: answered }) =>
-        [
-          `Antes, o professor disse: ${mask(asked)}`,
-          did && `Você fez: ${mask(JSON.stringify(did))}`,
-          `A resposta foi: ${mask(answered)}`,
-        ]
-          .filter(Boolean)
-          .join('\n'),
-      ),
-      `Pedido do professor:\n${said}`,
-      request.numbers.length &&
-        `Os números que você pediu. Responda agora com "say":\n${request.numbers.map(mask).join('\n')}`,
-    ]
-      .filter(Boolean)
-      .join('\n\n'),
-  );
+  const lines = [
+    request.now.map(mask).join('\n'),
+    ...request.before.map(({ asked, did, said: answered }) =>
+      [
+        `Antes, o professor disse: ${mask(asked)}`,
+        did && `Você fez: ${mask(JSON.stringify(did))}`,
+        `A resposta foi: ${mask(answered)}`,
+      ]
+        .filter(Boolean)
+        .join('\n'),
+    ),
+    `Pedido do professor:\n${said}`,
+    request.numbers.length &&
+      `Os números que você pediu. Responda agora com "say":\n${request.numbers.map(mask).join('\n')}`,
+  ];
+  const { micros, action } = await readRequestV1(apiKey, turn.model, {
+    rules: rulesOf(turn),
+    school: [...turn.facts, ...request.school].join('\n'),
+    request: lines.filter(Boolean).join('\n\n'),
+  });
   if (micros)
     await database.executeNative(
       `UPDATE gradebook.assistente_uso SET custo_micros=custo_micros+$2::bigint WHERE dia=${SCHOOL_TODAY_SQL_V1} AND oid=$1::uuid`,
@@ -377,7 +421,8 @@ export async function askAssistantV1(
   if (!action) return { state: 'away' };
   const code = turn.students.find(({ classId }) => classId === turn.about)?.code;
   // A grade of somebody else is as good as a request that was not understood: none of it is taken.
-  const isTheirs = action.do !== 'grade' || isOfWhoWasSaidV1(action, said, code);
+  const earlier = request.before.map(({ asked }) => mask(asked));
+  const isTheirs = action.do !== 'grade' || isOfWhoWasSaidV1(action, said, code, earlier);
   return {
     state: 'read',
     action: isTheirs ? action : { ...action, marks: [], rest: null, doubt: ' ' },

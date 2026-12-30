@@ -108,8 +108,8 @@ async function readPanelV1(tx: TxV1, year: number): Promise<TeachersPanelV1> {
   const { offers, smecel } = await teachingV1(tx, year);
   const [settings] = await all(
     tx,
-    `SELECT portal_aberto::int AS open,anos_anteriores::int AS past,${ASSISTANT_COLUMNS_V1},assistente_modelo,pedidos_por_dia,gasto_por_mes
-    FROM gradebook.painel_professores`,
+    `SELECT portal_aberto::int AS open,anos_anteriores::int AS past,${ASSISTANT_COLUMNS_V1},assistente_modelo,assistente_ensino,
+      pedidos_por_dia,gasto_por_mes FROM gradebook.painel_professores`,
   );
   const years = await all(
     tx,
@@ -200,6 +200,7 @@ async function readPanelV1(tx: TxV1, year: number): Promise<TeachersPanelV1> {
     assistant: {
       ...assistantOfV1(settings),
       model: settings!.assistente_modelo as AssistantModelV1,
+      lessons: String(settings!.assistente_ensino),
       perDay: Number(settings?.pedidos_por_dia),
       monthLimit: Number(settings?.gasto_por_mes),
       spent: used.reduce((sum, row) => sum + Number(row.micros), 0) / 1_000_000,
@@ -257,6 +258,7 @@ const ASSISTANT = {
   bookings: 'assistente_reservas',
   voice: 'assistente_voz',
   model: 'assistente_modelo',
+  lessons: 'assistente_ensino',
   perDay: 'pedidos_por_dia',
   monthLimit: 'gasto_por_mes',
 } as const;

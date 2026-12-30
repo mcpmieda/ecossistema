@@ -6,6 +6,7 @@ import {
   assistantRequestSchemaV1,
   isOfWhoWasSaidV1,
 } from '../../../server/gradebook/application/teachers/assistant-v1';
+import { RULES_V1 } from '../../../server/gradebook/application/teachers/assistant-rules-v1';
 import {
   readTeachersPortalV1,
   type PortalPersonV1,
@@ -84,6 +85,7 @@ const sentOf = (at = 0) =>
   JSON.parse(out[at]!) as {
     model: string;
     fallbacks?: string;
+    system: string;
     messages: { content: { text: string; cache_control?: object }[] }[];
   };
 const used = async () =>
@@ -168,9 +170,26 @@ describe('a request that Claude reads', () => {
   });
   it('is asked once more when it comes out of its form, and costs both', async () => {
     let times = 0;
-    back = () => said(SAY, (times += 1) === 1 ? { stop_reason: 'schema_enforcement_failed' } : {});
+    const text = (words: string) => ({ content: [{ type: 'text', text: words }] });
+    back = () => said(SAY, (times += 1) === 1 ? text('Não sei dizer.') : {});
     expect(await ask('quem vai bem?')).toMatchObject({ state: 'read', action: SAY });
     expect(await used()).toEqual([{ pedidos: 1, cost: 12_000 }]);
+    // With something around it, or without what was not said, it is in its form.
+    const form = '```json\n{"action":{"do":"students","of":"sum","when":3,"class":null}}\n```';
+    back = () => said(SAY, text(form));
+    const { do: name, ...rest } = { do: 'students', of: 'sum', when: '3' } as const;
+    expect(await ask('quem vai bem?')).toMatchObject({
+      action: { do: name, ...rest, classes: [], part: '', first: 'most', top: 0, where: [] },
+    });
+  });
+  it('goes with what the school taught, and no whole name of a student in it', async () => {
+    await ask('quem vai bem?');
+    expect(sentOf().system).not.toContain('ENSINADO');
+    await school.exec(
+      `UPDATE gradebook.painel_professores SET assistente_ensino='AV1 é a Prova. Breno de Lima fica fora.'`,
+    );
+    await ask('quem vai bem?');
+    expect(sentOf(1).system.endsWith('\nAV1 é a Prova. {6A:2} fica fora.')).toBe(true);
   });
   it('goes to the model the school chose, at its own price', async () => {
     const asks = async (model: string) => {
@@ -204,12 +223,13 @@ describe('a request that Claude reads', () => {
   it('is not used when it is cut off, out of its form or Claude is away, and costs what it cost', async () => {
     back = () => said(SAY, { stop_reason: 'max_tokens' });
     expect(await ask('quem vai bem?')).toEqual({ state: 'away' });
+    // Asked twice.
     back = () => said({ do: 'say' });
     expect(await ask('quem vai bem?')).toEqual({ state: 'away' });
     back = () =>
       Response.json({ type: 'error', error: { type: 'authentication_error' } }, { status: 401 });
     expect(await ask('quem vai bem?')).toEqual({ state: 'away' });
-    expect(await used()).toEqual([{ pedidos: 3, cost: 12_000 }]);
+    expect(await used()).toEqual([{ pedidos: 3, cost: 18_000 }]);
   });
 });
 
@@ -297,6 +317,22 @@ describe('whose each grade is', () => {
     expect(fits('dá um 8 pra ela', one('6A:1'))).toBe(false);
     expect(fits('o 7A tirou 8', one('7A:7'))).toBe(false);
   });
+  it('is of each of those from one number to the other', () => {
+    const six = [1, 2, 3, 4, 5, 6].map((number) => ({ who: `6A:${number}`, value: 2 }));
+    expect(fits('do 1 ao 6 foi tudo 2 no mapa', six)).toBe(true);
+    expect(fits('do 1 ao 6 foi tudo 2 no mapa', one('6A:7', 2))).toBe(false);
+    expect(fits('quem não entregou fica com zero', [], 0)).toBe(true);
+  });
+  it('is also of who was said just before', () => {
+    const after = (said: string, marks: ActionV1<'grade'>['marks'], ...earlier: string[]) =>
+      isOfWhoWasSaidV1({ ...GRADE, marks }, said, '6A', earlier);
+    expect(after('errei, foi 7', one('6A:4', 7), '{6A:4} tirou 8 na prova')).toBe(true);
+    expect(after('errei, foi 7', one('6A:9', 7), 'na prova o 9 tirou 8')).toBe(true);
+    expect(after('três e meio', one('8A:9', 3.5), 'no 8A, o caderno do 9')).toBe(true);
+    // The eight was a grade, and of two with the same name it is still nobody alone.
+    expect(after('errei, foi 7', one('6A:8', 7), 'na prova o 9 tirou 8')).toBe(false);
+    expect(after('foi 7', one('6A:1', 7), 'a {6A:1}|{6A:2} tirou 8')).toBe(false);
+  });
   it('is taken away only from who was said', () => {
     expect(fits('apaga a de {6A:4}', one('6A:4', 'apagar'))).toBe(true);
     expect(fits('apaga a de todos', one('6A:5', 'apagar'))).toBe(false);
@@ -315,6 +351,18 @@ describe('whose each grade is', () => {
   });
 });
 
+it('is taught with examples that are in their form', () => {
+  const examples = RULES_V1.slice(RULES_V1.indexOf('\nEXEMPLOS\n'))
+    .split('\n')
+    .flatMap((line) => line.split(' → ')[1] ?? []);
+  expect(examples.length).toBeGreaterThan(10);
+  for (const example of examples) {
+    const { action } = JSON.parse(example) as { action: AssistantActionV1 };
+    const before = [{ asked: 'antes', did: action, said: 'depois' }];
+    const read = assistantRequestSchemaV1.parse({ ...REQUEST, before });
+    expect(read.before[0]!.did).toEqual(action);
+  }
+});
 it('takes only what the page sends, with no room for anything else', () => {
   const fits = (more: object) =>
     assistantRequestSchemaV1.safeParse({ ...REQUEST, ...more }).success;
