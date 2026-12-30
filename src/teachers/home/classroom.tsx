@@ -208,6 +208,30 @@ function Caption({
   );
 }
 
+/** Under the ruler: where each one would be with this share, in %, of what is still to be graded. */
+function Guess({ share, onShare }: Readonly<{ share: number; onShare: (share: number) => void }>) {
+  return (
+    <Slider
+      className="tr-guess"
+      value={share}
+      minValue={0}
+      maxValue={100}
+      step={5}
+      onChange={(value) => onShare(Number(value))}
+    >
+      <Label>
+        {share
+          ? `Se cada um fizer ${share}% do que ainda vale`
+          : 'Hoje. Arraste para ver se cada um for bem no que ainda vale'}
+      </Label>
+      <Slider.Track>
+        <Slider.Fill />
+        <Slider.Thumb aria-label="Quanto cada um faz do que ainda vale" />
+      </Slider.Track>
+    </Slider>
+  );
+}
+
 /** The school around the room, where the picture of the room ends. */
 function SchoolAround({ plan, isDark }: Readonly<{ plan: Plan; isDark: boolean }>) {
   if (!plan.school) return null;
@@ -459,24 +483,7 @@ export function Classroom({
       </div>
       <div className="tr-foot">
         {places && term.state !== 'closed' ? (
-          <Slider
-            className="tr-guess"
-            value={guess}
-            minValue={0}
-            maxValue={100}
-            step={5}
-            onChange={(value) => setGuess(Number(value))}
-          >
-            <Label>
-              {guess
-                ? `Se cada um fizer ${guess}% do que ainda vale`
-                : 'Hoje. Arraste para ver se cada um for bem no que ainda vale'}
-            </Label>
-            <Slider.Track>
-              <Slider.Fill />
-              <Slider.Thumb aria-label="Quanto cada um faz do que ainda vale" />
-            </Slider.Track>
-          </Slider>
+          <Guess share={guess} onShare={setGuess} />
         ) : (
           <Caption
             lens={lens}
