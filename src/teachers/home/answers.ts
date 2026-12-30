@@ -1,8 +1,10 @@
 import type { ActionV1, MeasureV1, WhenV1 } from '../../../shared/teachers/assistant-v1';
 import {
+  broughtTo,
   clock,
   comingLessons,
   DAY_NAMES,
+  elsewhereOf,
   hasSchool,
   isoOf,
   lessonsOn,
@@ -13,7 +15,9 @@ import {
   takesGrades,
   whenIs,
   type ClassTerm,
+  type Coming,
   type Grades,
+  type Mark,
   type Part,
   type SchoolClass,
   type Student,
@@ -28,6 +32,7 @@ import {
   many,
   nameOf,
   ofPart,
+  passing,
   refOf,
   round,
   sumOf,
@@ -40,7 +45,7 @@ import {
   type Period,
   type Somebody,
 } from './measures';
-import { forAll, meanOf, standingOf } from './standing';
+import { forAll, hasStarted, meanOf, standingOf } from './standing';
 import { classIn, partCalled, type Card, type Reading } from './understand';
 
 /*
@@ -66,8 +71,8 @@ export type Told = Pick<Reading, 'line'> & Partial<Reading>;
 export class Unanswered extends Error {}
 
 export const groupCalled = (name: string, { group }: Known): SchoolClass => {
-  const { group: found } = classIn(name, group);
-  if (!found) throw new Unanswered(`${name} não é uma turma sua.`);
+  const { group: found, isSaid } = classIn(name, group);
+  if (!found || !isSaid) throw new Unanswered(`${name} não é uma turma sua.`);
   return found;
 };
 /** Every class of the teacher, whatever is in sight. */
@@ -90,8 +95,14 @@ const opening = (group: SchoolClass, student: number | null = null) => ({
 
 type InPeriod = ActionV1<'students'> | ActionV1<'classes'>;
 const shownIn = ({ termOf, group }: Known) => String(termOf(group.id).id) as Period;
+const periods = () => begun().map(({ id }) => String(id) as Period);
 /** What the trimester and the year say differently. */
 const isOfPoints = ({ of }: MeasureV1) => ['sum', 'missing', 'below', 'share'].includes(of);
+/** The grade of one assessment: of the year they would be three. */
+const isOfOne = ({ of, part }: MeasureV1) => of === 'mark' && part !== '';
+/** A grade that is of no assessment is the sum of them. */
+const asMeasure = <Look extends MeasureV1>(look: Look): Look =>
+  look.of === 'mark' && !look.part ? { ...look, of: 'sum' } : look;
 /** The period a request is about; null when it was not said and changes the answer. Of one class, in sight
  * or named, it is the trimester in sight, and the year is a touch away. */
 function periodOf(
@@ -100,46 +111,73 @@ function periodOf(
   known: Known,
   isOne: boolean,
 ): Period | null {
-  const isBegun = when === 'year' || begun().some(({ id }) => String(id) === when);
+  const isBegun = when === 'year' || periods().some((id) => id === when);
   if (when && !isBegun) throw new Unanswered(`O ${when}º trimestre ainda não começou.`);
+  if (when === 'year' && looks.some(isOfOne)) return periods().length > 1 ? null : shownIn(known);
   if (when) return when;
-  const isDoubtful = !isOne && begun().length > 1 && looks.some(isOfPoints);
+  const isDoubtful = !isOne && periods().length > 1 && looks.some(isOfPoints);
   return isDoubtful ? null : shownIn(known);
 }
-const inOther = (action: InPeriod, periods: readonly Period[]): Card[] =>
-  periods.map((when) => ({
+/** The same request in other periods, to be touched: of the same classes, whatever is in sight by then. */
+const inOther = (
+  action: InPeriod,
+  groups: readonly SchoolClass[],
+  others: readonly Period[],
+): Card[] =>
+  others.map((when) => ({
     label: when === 'year' ? 'Ano todo' : `${when}º trimestre`,
-    action: { ...action, when },
+    action: {
+      ...action,
+      classes: groups.length === SCHOOL.classes.length ? [ALL] : groups.map(nameOf),
+      when,
+    },
   }));
-const askPeriod = (action: InPeriod, known: Known): Told => ({
-  line: `Do ${shownIn(known)}º trimestre ou do ano todo?`,
-  cards: inOther(action, [shownIn(known), 'year']),
-});
-/** The same in another period, for whoever did not say which: of an assessment, in each other trimester. */
-function otherwise(action: InPeriod, period: Period): Card[] {
-  if (action.when || begun().length < 2) return [];
-  if (isOfPoints(action)) return inOther(action, ['year']);
-  if (action.of === 'absences' || action.of === 'change') return [];
-  const others = begun().map(({ id }) => String(id) as Period);
-  return inOther(
-    action,
-    others.filter((one) => one !== period),
-  );
+function askPeriod(action: InPeriod, groups: readonly SchoolClass[], known: Known): Told {
+  if (action.when) return { line: 'De qual trimestre?', cards: inOther(action, groups, periods()) };
+  return {
+    line: `Do ${shownIn(known)}º trimestre ou do ano todo?`,
+    cards: inOther(action, groups, [shownIn(known), 'year']),
+  };
 }
-/** Nothing is said of an assessment that is not there, nor of absences that did not come. */
-function check(
+/** The same in another period, for whoever did not say which: of an assessment, in each other trimester. */
+function otherwise(action: InPeriod, groups: readonly SchoolClass[], period: Period): Card[] {
+  if (action.when || periods().length < 2) return [];
+  if (isOfPoints(action)) return inOther(action, groups, ['year']);
+  if (action.of === 'absences' || action.of === 'change') return [];
+  const others = periods().filter((one) => one !== period);
+  return inOther(action, groups, others);
+}
+/** The absences are only of the month, whatever was asked. */
+const onlyOfMonth = ({ of, when }: InPeriod) =>
+  of === 'absences' && when ? ' Só tenho as faltas do mês.' : '';
+/** The classes that have all that is asked for. When none has, why nothing can be said. */
+function groupsWith(
   looks: readonly MeasureV1[],
   groups: readonly SchoolClass[],
   period: Period,
   { grades }: Known,
-): void {
-  const isThere = (part: string) =>
-    groups.some((group) => termsOf(group, period).some((term) => partCalled(part, term)));
-  const lost = looks.find(({ part }) => part && !isThere(part));
+): readonly SchoolClass[] {
+  const isThere = (group: SchoolClass, part: string) =>
+    !part || termsOf(group, period).some((term) => partCalled(part, term));
+  const lost = looks.find(({ part }) => !groups.some((group) => isThere(group, part)));
   if (lost) throw new Unanswered(`Não achei “${lost.part}” ${inPeriod(period)}.`);
-  const isCounted = groups.some(({ id }) => grades[id]!.some(({ absences }) => absences !== null));
-  if (!isCounted && looks.some(({ of }) => of === 'absences'))
-    throw new Unanswered('As faltas do mês ainda não chegaram.');
+  if (looks.some(({ of }) => of === 'change') && (periods().length < 2 || period === '1'))
+    throw new Unanswered('Ainda não há dois trimestres para comparar.');
+  const found = groups.filter((group) => looks.every(({ part }) => isThere(group, part)));
+  const hasAny = (look: MeasureV1) =>
+    found.some((group) => {
+      const students = grades[group.id]!;
+      return students.some(
+        (student) => valueOf({ group, student, students }, look, period) !== null,
+      );
+    });
+  const empty = looks.find((look) => !hasAny(look));
+  if (empty?.of === 'absences') throw new Unanswered('As faltas do mês ainda não chegaram.');
+  if (empty)
+    throw new Unanswered(
+      `Ainda não há nota${ofPart(partName(empty.part, groups, period))} ${inPeriod(period)}, ${placeOf(groups)}.`,
+    );
+  return found;
 }
 
 /** An assessment as the class calls it; of several classes, as the teacher did. */
@@ -170,7 +208,8 @@ function listed(
 /** Who has none of it, or went the other way, is not among the first. */
 function isWorth({ of, first }: ActionV1<'students'>, value: number): boolean {
   if (of === 'change') return first === 'most' ? value > 0 : value < 0;
-  return ['missing', 'undone', 'blank', 'absences'].includes(of) ? value > 0 : true;
+  const isCounted = ['missing', 'undone', 'blank', 'absences'].includes(of);
+  return !isCounted || first === 'least' || value > 0;
 }
 /** "Quem está abaixo", asked as a measure: it is a condition. */
 const asCondition = (action: ActionV1<'students'>): ActionV1<'students'> => {
@@ -208,17 +247,17 @@ function rowsOf(
 const changesFirst = (one: MeasureV1, other: MeasureV1) =>
   Number(other.of === 'change') - Number(one.of === 'change');
 export function studentsTold(asked: ActionV1<'students'>, known: Known): Told {
-  const action = asCondition(asked);
+  const action = asCondition({ ...asMeasure(asked), where: asked.where.map(asMeasure) });
   const { of, part, first, where, open } = action;
-  const groups = groupsOf(action.classes, known);
+  const all = groupsOf(action.classes, known);
   const looks = [action, ...where];
-  const only = groups.length === 1 || known.inSight ? groups[0]! : null;
+  const only = all.length === 1 || known.inSight ? all[0]! : null;
   const period = periodOf(action.when, looks, known, only !== null);
-  if (!period) return askPeriod(action, known);
-  check(looks, groups, period, known);
+  if (!period) return askPeriod(action, all, known);
+  const groups = groupsWith(looks, all, period, known);
   const rows = rowsOf(action, groups, period, known);
   const nameIn = (called: string) => partName(called, groups, period);
-  const cards = otherwise(action, period);
+  const cards = otherwise(action, all, period);
   const [timed] = looks.filter((look) => look.of !== 'absences').sort(changesFirst);
   const at = `${timed ? ` ${inPeriod(period, timed.of)}` : ''}, ${placeOf(groups)}`;
   // Who is close to the least is below it: once is enough.
@@ -227,7 +266,9 @@ export function studentsTold(asked: ActionV1<'students'>, known: Known): Told {
   const conditions = together.format(
     said.map((look) => conditionOf({ ...look, part: nameIn(look.part) })),
   );
-  if (!rows.length) return { line: `Ninguém ${conditions || 'para mostrar'}${at}.`, cards };
+  const isLast = onlyOfMonth(action);
+  if (!rows.length)
+    return { line: `Ninguém ${conditions || 'para mostrar'}${at}.${isLast}`, cards };
 
   const top = action.top || FEW;
   const isUndone = (one: Somebody) =>
@@ -248,7 +289,7 @@ export function studentsTold(asked: ActionV1<'students'>, known: Known): Told {
     : `${title}${ofPart(nameIn(part))}${at}: `;
   const isLit = groups.length === 1 && (open || (known.inSight && only === known.group));
   return {
-    line: head + list,
+    line: head + list + isLast,
     cards,
     found: rows
       .slice(0, where.length ? undefined : top)
@@ -257,7 +298,8 @@ export function studentsTold(asked: ActionV1<'students'>, known: Known): Told {
   };
 }
 
-/** Each person who was named, with everybody the name may be of. */
+/** Each person who was named, with everybody the name may be of. Of a teacher with two subjects in a class,
+ * it is the one of the subject that is on the page or was said. */
 export const peopleOf = (who: readonly string[], { group: near, grades }: Known) =>
   who.map((name) => {
     const found = [...name.matchAll(/(\w+):(\d+)/gu)].flatMap(([, label, number]) => {
@@ -290,45 +332,56 @@ export function askWho(
   };
 }
 
-const gradeOf = (student: Student, { id, max }: Part): string => {
-  const mark = markOf(student, id);
-  if (mark === null) return 'sem nota';
-  return mark === 'NF' ? 'não fez' : `${pointsText(mark)} de ${pointsText(max ?? 0)}`;
-};
+const outOf = (mark: Mark, worth: number | null): string =>
+  mark === 'NF' ? 'não fez' : `${pointsText(mark ?? 0)} de ${pointsText(worth ?? 0)}`;
+/** A grade as it was typed here or came from the class the student was in; nothing while it is blank. */
+function gradeOf(student: Student, part: Part): string {
+  const mark = markOf(student, part.id);
+  if (mark !== null) return outOf(mark, part.max);
+  // Of the activities the other class says only the sum.
+  const brought = part.kind === 'atividade' ? undefined : broughtTo(student, part);
+  return brought ? `${outOf(brought.points, brought.worth)}, da outra turma` : '';
+}
 /** The grades of a student in one assessment, trimester by trimester. */
 function markLine(student: Student, group: SchoolClass, part: string, period: Period): string {
   const marks = termsOf(group, period).flatMap((term) => {
     const own = partCalled(part, term);
-    return own ? [`${gradeOf(student, own)} em ${own.name}, no ${term.name}`] : [];
+    return own ? [`${gradeOf(student, own) || 'sem nota'} em ${own.name}, no ${term.name}`] : [];
   });
   if (!marks.length) throw new Unanswered(`Não achei “${part}” ${inPeriod(period)}.`);
   return marks.join('; ');
 }
 /** A trimester of a student, grade by grade. */
 function termLine(student: Student, term: ClassTerm): string {
-  const of = sumOf(student, [term]);
+  const of = sumOf(student, [term], String(term.id) as Period);
   if (!of) return `ainda sem nota no ${term.name}`;
-  const grades = forAll(term)
-    .filter(({ id }) => markOf(student, id) !== null)
-    .map((part) => `${part.name} ${gradeOf(student, part)}`);
+  const isSpared = standingOf(student, term).spared;
+  const parts = [...forAll(term), ...(term.parallel && !isSpared ? [term.parallel] : [])];
+  const grades = parts.flatMap((part) => {
+    const grade = gradeOf(student, part);
+    return grade ? [`${part.name} ${grade}`] : [];
+  });
+  const brought = elsewhereOf(student, term.id).find(({ part }) => part === 'activities');
+  if (brought) grades.push(`atividades da outra turma ${outOf(brought.points, brought.worth)}`);
   const far = of.below ? `, a ${pointsText(of.missing)} do mínimo` : '';
   return `${pointsText(of.sum)} de ${pointsText(term.max)} no ${term.name}${far}. ${grades.join(', ')}`;
 }
 /** Each trimester of a student and the year. */
 function yearLine(student: Student, terms: readonly ClassTerm[]): string {
-  const { annualMaximumMilli, minimumApprovalMilli } = SCHOOL.points;
-  const [all, now] = [sumOf(student, terms), sumOf(student, terms.slice(-1))];
+  const all = sumOf(student, terms, 'year');
   if (!all) return 'ainda sem nota';
+  const last = terms.at(-1)!;
+  const now = sumOf(student, [last], String(last.id) as Period);
   const sums = terms.flatMap((term) => {
     const { sum } = standingOf(student, term);
     return sum === null ? [] : [`${pointsText(sum)} no ${term.id}º`];
   });
   const far = now?.below ? `, a ${pointsText(now.missing)} do mínimo` : '';
-  const missing = round(minimumApprovalMilli / 1000 - all.sum);
-  const least = missing > 0 ? `, ${told('missing', missing)} para o mínimo` : '';
+  const least = all.missing ? `, ${told('missing', all.missing)} para o mínimo` : '';
+  const worth = pointsText(SCHOOL.points.annualMaximumMilli / 1000);
   return (
     `${together.format(sums)} trimestre${far}. ` +
-    `No ano, ${pointsText(all.sum)} de ${pointsText(annualMaximumMilli / 1000)}${least}`
+    `No ano, ${pointsText(all.sum)} de ${worth}${least}`
   );
 }
 const absentLine = ({ absences }: Student): string => {
@@ -337,6 +390,7 @@ const absentLine = ({ absences }: Student): string => {
 };
 export function studentTold(action: ActionV1<'student'>, known: Known): Told {
   const { who, when, part, open } = action;
+  if (!who.length) throw new Unanswered('Diga o nome ou o número do aluno.');
   const people = peopleOf(who, known);
   const doubt = people.find(({ found }) => found.length > 1);
   if (doubt) return askWho(doubt, action);
@@ -363,8 +417,8 @@ function classValue(group: SchoolClass, look: MeasureV1, period: Period, { grade
   const values = students.flatMap(
     (student) => valueOf({ group, student, students }, look, period) ?? [],
   );
-  if (look.of === 'undone') return values.filter(Boolean).length;
   if (!values.length) return null;
+  if (look.of === 'undone') return values.filter(Boolean).length;
   const sum = total(values);
   return ['below', 'blank', 'absences'].includes(look.of) ? sum : sum / values.length;
 }
@@ -377,16 +431,24 @@ function classText(of: MeasureV1['of'], value: number): string {
 /** What is still to be typed in a class or, with the trimester closed, was never. */
 function blankLine(group: SchoolClass, period: Period, known: Known): string[] {
   const blank = classValue(group, { of: 'blank', part: '' }, period, known) ?? 0;
-  const isOpen = termsOf(group, period).some((term) => takesGrades(term, group));
-  if (isOpen) return [blank ? `Falta lançar ${many(blank, 'nota')}` : 'Nenhuma nota por lançar'];
-  return blank ? [`${capital(many(blank, 'nota'))} em branco`] : [];
+  const open = termsOf(group, period).filter((term) => takesGrades(term, group));
+  if (!open.length) return blank ? [`${capital(many(blank, 'nota'))} em branco`] : [];
+  const none = open
+    .flatMap(({ parts }) => parts)
+    .filter(({ id }) => !hasStarted(known.grades[group.id]!, id))
+    .map(({ name }) => name);
+  const lines = [
+    ...(blank ? [`Falta lançar ${many(blank, 'nota')}`] : []),
+    ...(none.length ? [`Ainda sem nenhuma nota: ${together.format(none)}`] : []),
+  ];
+  return lines.length ? lines : ['Nenhuma nota por lançar'];
 }
 /** The whole of a class in a period: how many, how they are, what is still to be typed and the absences. */
 export function classTold(group: SchoolClass, period: Period, known: Known): string {
   const students = known.grades[group.id]!;
   const terms = termsOf(group, period);
   const rows = students.flatMap((student) => {
-    const of = sumOf(student, terms);
+    const of = sumOf(student, terms, period);
     return of ? [{ who: refOf(group, student), of }] : [];
   });
   const head = `${nameOf(group)} ${inPeriod(period)}: ${many(students.length, 'aluno')}`;
@@ -400,7 +462,7 @@ export function classTold(group: SchoolClass, period: Period, known: Known): str
   const absences = classValue(group, { of: 'absences', part: '' }, period, known);
   const lines = [
     `${head}, aproveitamento de ${Math.round(share)}%`,
-    `${rows.length - below.length} com o mínimo ou mais e ${below.length} abaixo${who}`,
+    `${rows.length - below.length} com ${passing()} ou mais e ${below.length} abaixo${who}`,
     ...blankLine(group, period, known),
     ...(absences === null ? [] : [`${capital(many(absences, 'falta'))} no mês`]),
   ];
@@ -424,14 +486,14 @@ function whyOf(group: SchoolClass, period: Period, known: Known): string {
 }
 export function classesTold(asked: ActionV1<'classes'>, known: Known): Told {
   // The class with more to recover is the one with more students below.
-  const action = asked.of === 'missing' ? { ...asked, of: 'below' as const } : asked;
+  const action = asked.of === 'missing' ? { ...asked, of: 'below' as const } : asMeasure(asked);
   const { of, part, first, why, open } = action;
-  const groups = groupsOf(action.classes, known);
-  const isOne = groups.length === 1;
+  const all = groupsOf(action.classes, known);
+  const isOne = all.length === 1;
   const period = periodOf(action.when, [action], known, isOne || known.inSight);
-  if (!period) return askPeriod(action, known);
-  check([action], groups, period, known);
-  const cards = otherwise(action, period);
+  if (!period) return askPeriod(action, all, known);
+  const groups = groupsWith([action], all, period, known);
+  const cards = otherwise(action, all, period);
   const rows = groups
     .flatMap((group) => {
       const value = classValue(group, action, period, known);
@@ -440,8 +502,7 @@ export function classesTold(asked: ActionV1<'classes'>, known: Known): Told {
         : [{ group, who: nameOf(group), text: classText(of, value), value }];
     })
     .sort((a, b) => (first === 'most' ? b.value - a.value : a.value - b.value));
-  const [head] = rows;
-  if (!head) return { line: `Ainda não há nota ${inPeriod(period)}, ${placeOf(groups)}.`, cards };
+  const head = rows[0]!;
   const more = {
     cards,
     ...(open && opening(head.group)),
@@ -453,14 +514,15 @@ export function classesTold(asked: ActionV1<'classes'>, known: Known): Told {
     const own = ['mark', 'change', 'undone'].includes(of)
       ? `${capital(head.text)}${ofPart(name)} ${inPeriod(period, of)}. `
       : '';
-    return { line: own + classTold(head.group, period, known) + reason, ...more };
+    const line = own + classTold(head.group, period, known) + reason;
+    return { line: line + onlyOfMonth(action), ...more };
   }
   const last = rows.length > FEW ? rows.at(-1)! : null;
   const end = last ? ` No fim, ${last.who}, ${last.text}.` : '';
   const title = capital(of === 'mark' ? `média${ofPart(name)}` : WORDS[of].noun);
   const at = of === 'absences' ? '' : ` ${inPeriod(period, of)}`;
   return {
-    line: `${title}${at}, ${placeOf(groups)}: ${listed(rows, FEW, false)}${end}${reason}`,
+    line: `${title}${at}, ${placeOf(groups)}: ${listed(rows, FEW, false)}${end}${reason}${onlyOfMonth(action)}`,
     ...more,
   };
 }
@@ -477,7 +539,13 @@ export function lessonsTold({ day, class: name }: ActionV1<'lessons'>, known: Kn
       .filter(({ group }) => isOf(group))
       .map(({ start, group }) => (only ? clock(start) : `${clock(start)} ${nameOf(group)}`));
   if (!day) {
-    const next = comingLessons(known.now, 90).find(({ lesson }) => isOf(lesson.group));
+    const coming = comingLessons(known.now, 90).filter(({ lesson }) => isOf(lesson.group));
+    const isOn = ({ away, lesson }: Coming) => away === 0 && lesson.start <= known.now;
+    const next = coming.find((one) => !isOn(one));
+    const [current] = coming.filter(isOn);
+    const now = current
+      ? `Agora, ${nameOf(current.lesson.group)}, até ${clock(current.lesson.end)}. `
+      : '';
     const each = WEEK.map((weekday, index) => ({ weekday, lessons: usual(index + 1) })).filter(
       ({ lessons }) => lessons.length > 0,
     );
@@ -488,7 +556,9 @@ export function lessonsTold({ day, class: name }: ActionV1<'lessons'>, known: Kn
       ({ weekday, lessons }) => `${weekday} ${only ? together.format(lessons) : lessons.length}`,
     );
     const all = total(each.map(({ lessons }) => lessons.length));
-    return { line: `${first} Na semana normal, ${many(all, 'aula')}${at}: ${week.join(', ')}.` };
+    return {
+      line: `${now}${first} Na semana normal, ${many(all, 'aula')}${at}: ${week.join(', ')}.`,
+    };
   }
   const { date } = SCHOOL.today;
   const away = (day - date.getDay() + 7) % 7;

@@ -81,7 +81,13 @@ const CLASS_SAID = [
 export function classIn(
   text: string,
   open: SchoolClass,
-): { group: SchoolClass | undefined; label: string; rest: string } {
+): {
+  group: SchoolClass | undefined;
+  label: string;
+  rest: string;
+  /** The class was said, and not only the subject. */
+  isSaid: boolean;
+} {
   const said = CLASS_SAID.map((words) => words.exec(text)).find((found) => found !== null);
   let [label, rest] = [open.label, text];
   if (said) {
@@ -99,6 +105,7 @@ export function classIn(
       : (ofLabel.find((group) => group.subject === open.subject) ?? ofLabel[0]),
     label: subject ? `${label} de ${subjectName(subject)}` : label,
     rest,
+    isSaid: said !== undefined,
   };
 }
 
@@ -155,7 +162,8 @@ const DAY_WORDS = ['domingo', 'segunda', 'terca', 'quarta', 'quinta', 'sexta', '
 function wished(text: string): Reading['booking'] {
   const said = /(projetor|data ?show)\s*(\d)?|sala de video/u.exec(text);
   const gives = /cancel|desmarc|devolv|desist|nao (quero|preciso|vou usar)/u.test(text);
-  if (!said || !(gives || /reserv|agend|marc|quero|preciso|separ/u.test(text))) return null;
+  const isAsked = /reserv|agend|marc|quero|preciso|separ/u.test(text) && !/\bnao\b/u.test(text);
+  if (!said || !(gives || isAsked)) return null;
   const numbered = RESOURCES.find(
     ({ kind, name }) => kind === 'projetor' && name.at(-1) === said[2],
   );
@@ -183,9 +191,8 @@ const TERM_WORDS = ['primeiro', 'segundo', 'terceiro'];
 /** What may be said around where to go. */
 const ON_THE_WAY = new Set(
   `a o as os e em de da do no na para pra pro me quero ver abre abrir abra mostra mostrar mostre vai vamos
-  ir volta voltar troca trocar muda mudar agora minha pagina turma ${[...PAGES, ...Object.keys(ALSO)].join(' ')}`.split(
-    /\s+/u,
-  ),
+  ir volta voltar troca trocar muda mudar agora minha pagina turma por favor ai la aqui pode poderia voce
+  ${[...PAGES, ...Object.keys(ALSO)].join(' ')}`.split(/\s+/u),
 );
 const wordsIn = (text: string): string[] => plainV1(text).match(/[a-z\d#]+/gu) ?? [];
 /** "Abre o", "vai para a turma": nothing is asked but to go there. */
@@ -193,6 +200,8 @@ export const isOnTheWay = (text: string) => wordsIn(text).every((word) => ON_THE
 /** "7A 2 tri", "notas do 1º trimestre", "a semana": the page and the trimester to open, when nothing else
  * is said. */
 function wayIn(text: string): Partial<Reading> | null {
+  const ruler = text.replace(/\bregua\b/u, ' ');
+  if (ruler !== text) return isOnTheWay(ruler) ? { lens: 'regua' } : null;
   const said = TERM_SAID.exec(text) ?? RECOVERY_SAID.exec(text);
   const rest = said ? text.replace(said[0], ' ') : text;
   if (!isOnTheWay(rest)) return null;
@@ -410,15 +419,5 @@ export function understand(
   if (way) return { reading: { ...NOTHING, ...way }, part };
   const grades = gradesIn(request, words, students, part);
   if (grades) return { reading: { ...NOTHING, ...grades }, part };
-  const plainest = (): Partial<Reading> | null => {
-    const page = /\b(abr|mostr|vai|ver|volt)/u.test(words)
-      ? PAGES.find((name) => new RegExp(String.raw`\b${name}\b`, 'u').test(words))
-      : undefined;
-    if (page) return { page };
-    if (/ajuda|abaixo/u.test(words)) return { lens: 'ajuda' };
-    if (/sem nota|falta(m)? (a |as )?nota|falta lancar/u.test(words)) return { lens: 'falta' };
-    return /regua/u.test(words) ? { lens: 'regua' } : null;
-  };
-  const found = plainest();
-  return { reading: found && { ...NOTHING, ...found }, part };
+  return { reading: null, part };
 }

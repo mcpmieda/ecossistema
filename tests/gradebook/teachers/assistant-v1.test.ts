@@ -44,6 +44,8 @@ const GRADE: ActionV1<'grade'> = {
   when: '',
   marks: [],
   rest: null,
+  all: false,
+  except: [],
   doubt: '',
 };
 
@@ -278,12 +280,22 @@ describe('whose each grade is', () => {
   });
   it('is of the rest only when the rest was said', () => {
     expect(fits('{6A:4} tirou 8 e o resto 6', one('6A:4'), 6)).toBe(true);
+    expect(fits('todo mundo tirou 6', [], 6)).toBe(true);
     expect(fits('{6A:4} tirou 8', one('6A:4'), 6)).toBe(false);
   });
   it('is not the number of a class, and is of the class that was said', () => {
     expect(fits('no 8A, {8A:4} tirou 9', one('8A:8', 9))).toBe(false);
     expect(fits('no 8º a, o 4 tirou 9', one('8A:4', 9))).toBe(true);
     expect(fits('no 8º a, o 4 tirou 9', one('6A:4', 9))).toBe(false);
+  });
+  it('is of each of two students, and not of a class', () => {
+    const both = [...one('6A:4', 7), ...one('6A:5', 7)];
+    expect(fits('o 4 e o 5 tiraram 7 na prova', both)).toBe(true);
+    expect(fits('O QUATRO E O CINCO tiraram sete', both)).toBe(true);
+    expect(fits('o vinte e três tirou 8 e o um 8', [...one('6A:23'), ...one('6A:1')])).toBe(true);
+    // "Um" is not always one, and "o 7A" is nobody.
+    expect(fits('dá um 8 pra ela', one('6A:1'))).toBe(false);
+    expect(fits('o 7A tirou 8', one('7A:7'))).toBe(false);
   });
   it('is taken away only from who was said', () => {
     expect(fits('apaga a de {6A:4}', one('6A:4', 'apagar'))).toBe(true);
@@ -297,6 +309,9 @@ describe('whose each grade is', () => {
     expect(fits('{6A:1}|{6A:2} tirou 8', one('6A:1|6A:2'))).toBe(true);
     expect(fits('{6A:1}|{6A:2} tirou 8', one('6A:2|6A:1'))).toBe(true);
     expect(fits('{6A:1}|{6A:2} tirou 8', one('6A:1'))).toBe(false);
+    // The nine is the grade, until it is said to be somebody.
+    expect(fits('a {6A:1}|{6A:9} tirou 9', one('6A:9', 9))).toBe(false);
+    expect(fits('a {6A:1}|{6A:9}, a 9, tirou 8', one('6A:9'))).toBe(true);
   });
 });
 

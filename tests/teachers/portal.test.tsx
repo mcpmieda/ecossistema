@@ -297,6 +297,22 @@ describe('the robot’s field', () => {
     ).toBeTruthy();
     expect(asked).toHaveLength(0);
   });
+  it('takes a request out of the hesitation of who speaks, and has none in the sound alone', async () => {
+    asked.length = 0;
+    open('hoje');
+    await ask('éeee quem quem é que tá abaixo da média no 8A, quem tá abaixo da média');
+    expect(await screen.findByText(/^Abaixo de 60% no 1º trimestre, no 8A: /u)).toBeTruthy();
+    await ask('éee... hum');
+    expect(await screen.findByText('Não ouvi um pedido. Pode repetir?')).toBeTruthy();
+    expect(asked).toHaveLength(0);
+  });
+  it('closes what it said of a class when the teacher goes to another one', async () => {
+    open('sala');
+    await ask('quem tirou a maior nota?');
+    expect(await screen.findByText(/^Maior soma no 1º trimestre, no 6A: /u)).toBeTruthy();
+    fireEvent.click(screen.getByRole('radio', { name: /^9A/u }));
+    expect(screen.queryByText(/^Maior soma/u)).toBeNull();
+  });
   it('goes into a class when it is told to, from a page of every class, and asks nobody', async () => {
     asked.length = 0;
     open('semana');
@@ -462,6 +478,8 @@ describe('the robot’s field', () => {
       when: '',
       marks: [],
       rest: null,
+      all: false,
+      except: [],
       doubt: '',
     };
 
@@ -478,7 +496,7 @@ describe('the robot’s field', () => {
       await screen.findByRole('button', { name: 'Gravar' });
       const [request] = asked;
       expect(request).toMatchObject({ before: [], about: '1', numbers: [] });
-      expect(request!.now[0]).toMatch(/^Agora: quarta-feira, 10 de março de 2027, 08:5/u);
+      expect(request!.now[0]).toMatch(/^Agora: quarta-feira, 10\/03\/2027, 08:5/u);
       expect(request!.now.join('\n')).toMatch(/6A \(28\), 8A \(24\), 9A \(29\)/u);
       expect(request!.now.at(-1)).toMatch(
         /a tabela de notas do 6A, no 1º trimestre.*Prova \(8,5\)/u,

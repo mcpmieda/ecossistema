@@ -7,7 +7,7 @@ import type {
   AssistantModelV1,
   AssistantRequestV1,
 } from '../../../../shared/teachers/assistant-v1';
-import { maskV1 } from '../../../../shared/teachers/names-v1';
+import { maskerV1, plainV1 } from '../../../../shared/teachers/names-v1';
 import type {
   GradebookPostgresTransactionalPortV1,
   GradebookPostgresTransactionV1,
@@ -80,6 +80,8 @@ const actionSchema = z.union([
       z.object({ who: words, value: z.union([z.number(), z.enum(['NF', 'apagar'])]) }),
     ),
     rest: z.union([z.number(), z.literal('NF'), z.null()]),
+    all: z.boolean(),
+    except: z.array(words),
     doubt: words,
   }),
   z.object({
@@ -117,7 +119,7 @@ export const assistantRequestSchemaV1 = z
       .string()
       .regex(/^[1-9]\d{0,9}$/u)
       .nullable(),
-    numbers: z.array(text(1000)).max(140),
+    numbers: z.array(text(2000)).max(140),
   })
   .strict() satisfies z.ZodType<AssistantRequestV1>;
 
@@ -255,34 +257,70 @@ async function readRequestV1(
   }
 }
 
-const REF = /(\w+):(\d+)/gu;
+const REF = /\w+:\d+/gu;
 /** The students of a piece of text, in no order. */
-const refsIn = (words: string) =>
-  (words.match(REF) ?? []).sort((a, b) => a.localeCompare(b)).join();
+const refsIn = (words: string) => (words.match(REF) ?? []).sort((a, b) => a.localeCompare(b));
+const UNITS =
+  `zero um dois tres quatro cinco seis sete oito nove dez onze doze treze quatorze quinze
+  dezesseis dezessete dezoito dezenove`.split(/\s+/u);
+const TENS = ['vinte', 'trinta', 'quarenta'];
+/** With each number in digits, as the browser also writes them in words: "o vinte e três". "Um" is one only
+ * as somebody's number. */
+const inDigits = (words: string) =>
+  plainV1(words)
+    .replace(/\bcatorze\b/gu, 'quatorze')
+    .replace(
+      new RegExp(
+        String.raw`\b(${TENS.join('|')})(?: e (${UNITS.slice(1, 10).join('|')}))?\b`,
+        'gu',
+      ),
+      (_, ten: string, unit?: string) =>
+        String((TENS.indexOf(ten) + 2) * 10 + (unit ? UNITS.indexOf(unit) : 0)),
+    )
+    .replace(/(?<=\b(?:[oa]|numero) )um\b/gu, '1')
+    .replace(/\b[a-z]+\b/gu, (word) => {
+      const value = word === 'um' ? -1 : UNITS.indexOf(word);
+      return value < 0 ? word : String(value);
+    });
+/** "8A", "8º a" or, with nothing but a space between them, only with its capital: "o 4 e o 5" are two
+ * students. */
+const CLASS_SAID = [
+  /\b(\d)(?:[ºª°]\s?(?:ano\s)?)?([a-h])\b/iu,
+  /\b(\d)\s(?:ano\s)?([A-H])\b/u,
+];
 /** Whether every grade is of who was said: one student named alone or by the number, of the class of the
  * request, or all of whom a name may be of; and the one of the rest, only when the rest was said. Claude
  * never chooses between two of the same name. */
 export function isOfWhoWasSaidV1(
-  { marks, rest }: ActionV1<'grade'>,
+  { marks, rest }: Pick<ActionV1<'grade'>, 'marks' | 'rest'>,
   said: string,
   /** The class in sight. */
   code: string | undefined,
 ): boolean {
-  const named = new Set((said.match(/\{\w+:\d+\}(?:\|\{\w+:\d+\})*/gu) ?? []).map(refsIn));
-  const classes = /\b(\d)[ºª°]?\s?([a-h])\b/giu;
+  const named = (said.match(/\{\w+:\d+\}(?:\|\{\w+:\d+\})*/gu) ?? []).map(refsIn);
+  const names = new Set(named.map((refs) => refs.join()));
+  /** Of a name that is not of one alone. */
+  const doubtful = new Set(named.filter(({ length }) => length > 1).flat());
   const plain = said.replace(/\{[^}]*\}/gu, ' ');
-  const [, year, letter] = classes.exec(plain) ?? [];
+  const [whole = '', year, letter] =
+    CLASS_SAID.map((words) => words.exec(plain)).find((found) => found !== null) ?? [];
   const about = year ? `${year}${letter!.toUpperCase()}` : code;
   // The one of "8A" is a class.
-  const numbers = new Set(plain.replace(classes, ' ').match(/\d+/gu) ?? []);
-  const isRest = /\b(?:resto|outr[oa]s|demais|tod[oa]s)\b/iu.test(said);
+  const digits = inDigits(whole ? plain.replaceAll(whole, ' ') : plain);
+  const numbers = new Set(digits.match(/\d+/gu) ?? []);
+  /** "A 9", "número 9": without it the nine may be the grade, and not which of the two. */
+  const isCalled = (number: string) =>
+    new RegExp(String.raw`\b(?:[oa]|n|numero)[ºª°.]? ?${number}\b`, 'u').test(digits);
+  const isRest = /\b(?:resto|outr[oa]s|demais|tod[oa]s|todo mundo|turma (?:toda|inteira))\b/iu.test(
+    said,
+  );
   return (
     (rest === null || isRest) &&
     marks.every(({ who }) => {
+      if (names.has(refsIn(who).join())) return true;
       const [, of, number] = /^(\w+):(\d+)$/u.exec(who) ?? [];
-      return (
-        named.has(refsIn(who)) || (number !== undefined && of === about && numbers.has(number))
-      );
+      if (number === undefined || of !== about || !numbers.has(number)) return false;
+      return !doubtful.has(who) || isCalled(number);
     })
   );
 }
@@ -297,7 +335,7 @@ const maskOf = ({ students, about, own }: SchoolV1, heard: boolean) => {
     here.filter(({ classId }) => own.has(classId)),
     students,
   ];
-  return (text: string) => maskV1(text, circles, { refOf, heard });
+  return maskerV1(circles, { refOf, heard });
 };
 
 /** What a request asks for, as Claude reads it: one more of today's, and what it cost in the month. */

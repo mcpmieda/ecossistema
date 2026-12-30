@@ -1,7 +1,8 @@
 import './invented-school';
 import { describe, expect, it } from 'vitest';
-import type { AssistantActionV1 } from '../../shared/teachers/assistant-v1';
+import type { ActionV1, AssistantActionV1 } from '../../shared/teachers/assistant-v1';
 import { questionIn } from '../../src/teachers/home/questions';
+import { fluent } from '../../src/teachers/home/speech';
 import { classTerm, SCHOOL } from '../../src/teachers/school';
 
 const shown = classTerm(SCHOOL.terms[0]!, SCHOOL.classes[0]!.parts);
@@ -36,6 +37,9 @@ describe('a question that needs nobody else', () => {
     ['quem tá sem nota no caderno', ['students', '', '', 'blank', 'Caderno', 'most', 'blank>0']],
     ['de todas as turmas, quem é o melhor aluno', ['students', 'todas', '', 'sum', '', 'most']],
     ['qual turma tá pior?', ['classes', 'todas', '', 'share', '', 'least']],
+    ['qual turma mais faltou?', ['classes', 'todas', '', 'absences', '', 'most']],
+    ['qual turma tem a maior nota?', ['classes', 'todas', '', 'share', '', 'most']],
+    ['que turma tem mais alunos no vermelho', ['classes', 'todas', '', 'below', '', 'most']],
     ['qual a média da turma na prova', ['classes', '', '', 'mark', 'Prova', 'least']],
     ['quantas aulas tenho na segunda?', ['lessons', 1, '']],
     ['qual minha próxima aula', ['lessons', 0, '']],
@@ -45,6 +49,9 @@ describe('a question that needs nobody else', () => {
     expect(brief('quanto a {6A:4} tirou na prova')).toEqual(['student', '{6A:4}', '', 'Prova']);
     expect(brief('quem mais faltou no', null, '8A')?.[1]).toBe('8A');
     expect(asked('os 10 melhores alunos')).toMatchObject({ top: 10 });
+    expect(asked('qual turma tá pior e por quê?')).toMatchObject({ do: 'classes', why: true });
+    // Of one class it is not of all of them.
+    expect(asked('como estão minhas turmas do', null, '8A')).toBeNull();
   });
 });
 
@@ -67,6 +74,31 @@ describe('what goes on from the question before', () => {
       'undone>0',
     ]);
   });
+  it('is another question when it has a measure of its own', () => {
+    const absent = asked('quem mais faltou?')!;
+    expect(brief('qual a maior nota?', absent)?.slice(1)).toEqual(['', '', 'sum', '', 'most']);
+    const undone = asked('quem não fez a prova?')!;
+    const best = ['students', '', '', 'mark', 'Prova', 'most'];
+    expect(brief('maior nota da prova', undone)).toEqual(best);
+    expect(brief('melhores notas da prova', asked('quem está abaixo da média?')!)).toEqual(best);
+    expect(brief('qual a maior nota na prova?', asked('como tá o {6A:4}?')!)).toEqual(best);
+    expect(brief('e o melhor?', asked('quem está abaixo da média?')!)).toEqual([
+      'students',
+      '',
+      '',
+      'sum',
+      '',
+      'most',
+    ]);
+  });
+  it('is not when it is a class or a page to open', () => {
+    const best = asked('quem tirou a maior nota?')!;
+    for (const said of ['', ' 1 tri', 'quero ver as notas do', 'quais as notas do'])
+      expect(asked(said, best, '8A')).toBeNull();
+    expect(asked('quais as notas do', asked('aulas de segunda')!, '8A')).toBeNull();
+    // But it goes on when that is what is said.
+    expect(brief('eu falo das notas do', best, '8A')?.slice(1, 3)).toEqual(['8A', '']);
+  });
   it('is of somebody else, or of another day', () => {
     const one = asked('como tá o {6A:4} no 2º trimestre?')!;
     expect(brief('e a {6A:7}?', one)).toEqual(['student', '{6A:7}', '2', '']);
@@ -76,7 +108,16 @@ describe('what goes on from the question before', () => {
     const doubt = asked('como tá o {6A:4}|{8A:2}|{8A:9}?')!;
     expect(brief('do', doubt, '8A')).toEqual(['student', '{8A:2}|{8A:9}', '', '']);
     const marks = [{ who: '6A:4|8A:2', value: 7 }];
-    const grade = { do: 'grade', class: '', part: '', when: '', rest: null, doubt: '' } as const;
+    const grade: Omit<ActionV1<'grade'>, 'marks'> = {
+      do: 'grade',
+      class: '',
+      part: '',
+      when: '',
+      rest: null,
+      all: false,
+      except: [],
+      doubt: '',
+    };
     expect(asked('é do', { ...grade, marks }, '8A')).toEqual({
       ...grade,
       marks: [{ who: '8A:2', value: 7 }],
@@ -91,6 +132,43 @@ describe('what goes on from the question before', () => {
   });
 });
 
+describe('a teacher who thinks out loud', () => {
+  it.each([
+    ['éeee quem tirou a maior nota', 'quem tirou a maior nota'],
+    ['hum, deixa eu ver... quem tá tá abaixo', ', ... quem tá abaixo'],
+    ['quem quem é que tá abaixo né', 'quem é que tá abaixo'],
+    ['Quem tirou a maior nota? Quem tirou a maior nota?', 'Quem tirou a maior nota?'],
+    [
+      'peraí tipo assim na na prova o o Davi tirou é sete e meio',
+      'na prova o Davi tirou é sete e meio',
+    ],
+    // What may be somebody's number and then the grade stays, and so do the lines of a list.
+    ['o 8 8, o dois dois', 'o 8 8, o dois dois'],
+    ['o 1 tirou 8\no 2 tirou 7', 'o 1 tirou 8\no 2 tirou 7'],
+    // Words that only look like it.
+    ['é a Ana, há uma e o Beto não fez', 'é a Ana, há uma e o Beto não fez'],
+    ['éeee... hum', '...'],
+  ])('%s', (said, clean) => expect(fluent(said).replace(/ +/gu, ' ')).toBe(clean));
+  it.each<[said: string, ...unknown[]]>([
+    [
+      'éeee quem quem tirou a maior nota no ano, a maior nota do ano',
+      '',
+      'year',
+      'sum',
+      '',
+      'most',
+    ],
+    ['quem foi o melhor, quem tirou a maior nota', '', '', 'sum', '', 'most'],
+    ['quem tá abaixo, quem não passou', '', '', 'missing', '', 'most', 'below=1'],
+  ])('%s', (said, ...question) => expect(brief(fluent(said))).toEqual(['students', ...question]));
+  it.each([
+    // Something else was said in the middle, or it was put right.
+    'quem tirou a maior nota não a menor',
+    'quem tirou a maior nota no 1º trimestre no 2º trimestre',
+    'quem fecha a porta menino tirou a maior nota',
+  ])('leaves the rest for Claude: %s', (said) => expect(brief(fluent(said))).toBeNull());
+});
+
 describe('what is left for Claude', () => {
   it.each([
     // It asks for something else, or for less.
@@ -101,6 +179,15 @@ describe('what is left for Claude', () => {
     'quem está na média na prova',
     'maior nota do mês',
     'compara a turma com a de maior nota',
+    'quem não está abaixo da média?',
+    'quem está acima da média da turma?',
+    'em que turma está o melhor aluno?',
+    'qual a melhor aluna?',
+    'falta mais alguém?',
+    'o que mais falta?',
+    'qual a minha segunda aula?',
+    'quem está abaixo e por quê?',
+    'pode tirar a nota da prova do {6A:4}',
     // It is a grade, and not a question.
     '{6A:4} tirou 8',
     '{6A:4} faltou',

@@ -3764,5 +3764,9 @@ férias, "poderia ter respondido como complemento que já segunda tinha x aulas"
   a um toque.
 - **A resposta diz o que contou:** a medida, o período, as turmas e de quantos alunos. A soma do ano é a dos trimestres, sem a
   recuperação final, e ele nunca diz que alguém está aprovado.
+- **"Abaixo" é abaixo de 60% do que já foi avaliado**, com as palavras da tela; o que falta em pontos é até o mínimo do período inteiro, o mesmo na lista e na ficha.
 - **Aulas:** sem aula no dia, ele diz o motivo e o horário normal.
+- **A fala do professor vem com travas** (responsável, no mesmo dia: "situações onde o professor 'trava' na pergunta, tipo, 'éeee' ou se
+  caso alguém conversar do lado e pegar um pedaço da fala, pra ele separar só o que é assunto da escola"). O robô ignora hesitação,
+  repetição e conversa com outra pessoa; quando o professor se corrige, vale o último; e nota que não ficou clara não é lançada.
 - O que as perguntas comuns pedem é entendido no próprio portal, sem custo.

@@ -363,6 +363,8 @@ export function HomePortal({
   const isOfClass = !['hoje', 'semana', 'escola'].includes(tab);
 
   const pickClass = (id: string) => {
+    // What the robot said was of the class that was there.
+    assistant.close();
     setClassId(id);
     setStudentId(null);
     forget();

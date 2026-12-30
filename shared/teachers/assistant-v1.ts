@@ -49,8 +49,8 @@ export type AssistantActionV1 =
     })
   /** From 1, a Monday, to 7; without a day it is the week, with the next lesson. */
   | { do: 'lessons'; day: number; class: string }
-  /** `rest` is the grade of whoever was not named, and with a `doubt` none is taken: half of the request
-   * could be the grade of somebody else. */
+  /** `rest` is the grade of whoever was not named and has none or, with `all`, of the whole class but for
+   * the `except`. With a `doubt` none is taken: half of the request could be the grade of somebody else. */
   | {
       do: 'grade';
       class: string;
@@ -58,6 +58,8 @@ export type AssistantActionV1 =
       when: WhenV1;
       marks: { who: string; value: number | 'NF' | 'apagar' }[];
       rest: number | 'NF' | null;
+      all: boolean;
+      except: string[];
       doubt: string;
     }
   | { do: 'book'; wish: string; day: number; class: string; gives: boolean }

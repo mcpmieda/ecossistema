@@ -15,21 +15,28 @@ import {
 import { nameOf } from './measures';
 import { NOTHING, partCalled, restOf, type Reading } from './understand';
 
-/** The grades of a request, in the class of whoever they are of: `about` is the one of the request. */
-function gradesRead(action: ActionV1<'grade'>, known: Known, about: SchoolClass): Told {
-  const { class: name, part: called, when, marks, rest, doubt } = action;
+/** The grades of a request, in the class that was said or, without it, the one of whoever they are of. */
+function gradesRead(action: ActionV1<'grade'>, known: Known, named: SchoolClass | null): Told {
+  const { class: name, part: called, when, marks, rest, all, except, doubt } = action;
   if (doubt) return { line: '', unread: doubt.trim() };
+  const said = name ? groupCalled(name, known) : named;
+  const near = said ? { ...known, group: said } : known;
   const people = peopleOf(
     marks.map(({ who }) => who),
-    known,
-  );
+    near,
+  ).map(({ name: who, found }) => ({
+    name: who,
+    found: said ? found.filter(({ group }) => group === said) : found,
+  }));
+  if (people.some(({ found }) => !found.length))
+    throw new Unanswered(`Esse aluno não é do ${nameOf(said!)}, então não lancei nada.`);
   // Of two with the same name in a class the teacher touches one, there; of two classes, a card says which.
   const apart = people.find(({ found }) => new Set(found.map(({ group }) => group)).size > 1);
   if (apart) return askWho(apart, action);
   const groups = new Set(people.map(({ found }) => found[0]!.group));
   if (groups.size > 1)
     throw new Unanswered('São alunos de turmas diferentes. Diga as notas de uma turma por vez.');
-  const target = [...groups][0] ?? (name ? groupCalled(name, known) : about);
+  const target = said ?? [...groups][0] ?? known.group;
   const term = known.termOf(target.id);
   if (Number(when) && when !== String(term.id))
     return {
@@ -44,25 +51,33 @@ function gradesRead(action: ActionV1<'grade'>, known: Known, about: SchoolClass)
   const part = called ? partCalled(called, term) : known.partOf(target);
   if (called && !part)
     throw new Unanswered(`Não achei “${called}” no ${term.name} do ${nameOf(target)}.`);
-  const each = people.map(({ found }, at) => ({
-    numbers: found.map(({ student }) => student.number),
-    value: marks[at]!.value,
-  }));
-  const valueIn = (value: (typeof each)[number]['value']) => (value === 'apagar' ? null : value);
+  const numbersOf = ({ found }: (typeof people)[number]) =>
+    found.map(({ student }) => student.number);
+  const each = people.map((one, at) => {
+    const { value } = marks[at]!;
+    return { numbers: numbersOf(one), value: value === 'apagar' ? null : value };
+  });
   const given = {
     marks: each
       .filter(({ numbers }) => numbers.length === 1)
-      .map(({ numbers, value }) => ({ number: numbers[0]!, value: valueIn(value) })),
-    doubts: each
-      .filter(({ numbers }) => numbers.length > 1)
-      .map(({ numbers, value }) => ({ numbers, value: valueIn(value) })),
+      .map(({ numbers, value }) => ({ number: numbers[0]!, value })),
+    doubts: each.filter(({ numbers }) => numbers.length > 1),
   };
-  const others = rest === null ? [] : restOf(given, 'resto', known.grades[target.id]!, part);
+  const out = peopleOf(except, { ...known, group: target }).map(numbersOf);
+  if (out.some(({ length }) => length > 1))
+    throw new Unanswered('Diga o nome inteiro, ou o número, de quem fica de fora.');
+  const others =
+    rest === null ? [] : restOf(given, all ? 'todos' : 'resto', known.grades[target.id]!, part);
   return {
     line: '',
     target,
     part,
-    marks: [...given.marks, ...others.map(({ number }) => ({ number, value: rest }))],
+    marks: [
+      ...given.marks,
+      ...others
+        .filter(({ number }) => !out.flat().includes(number))
+        .map(({ number }) => ({ number, value: rest })),
+    ],
     doubts: given.doubts,
   };
 }
@@ -86,18 +101,18 @@ const bookRead = ({ wish, day, class: name, gives }: ActionV1<'book'>, known: Kn
     gives,
   },
 });
-function toldOf(action: AssistantActionV1, known: Known, about: SchoolClass): Told {
+function toldOf(action: AssistantActionV1, known: Known, named: SchoolClass | null): Told {
   switch (action.do) {
     case 'students':
       return studentsTold(action, known);
     case 'student':
-      return studentTold(action, known);
+      return studentTold(action, named ? { ...known, group: named } : known);
     case 'classes':
       return classesTold(action, known);
     case 'lessons':
       return lessonsTold(action, known);
     case 'grade':
-      return gradesRead(action, known, about);
+      return gradesRead(action, known, named);
     case 'open':
       return openRead(action, known);
     case 'book':
@@ -111,15 +126,15 @@ function toldOf(action: AssistantActionV1, known: Known, about: SchoolClass): To
   }
 }
 
-/** What is to be done with an action, and what the robot says of it; or why nothing can be. `about` is the
- * class the request names or, without it, the one the pages are on. */
+/** What is to be done with an action, and what the robot says of it; or why nothing can be. `named` is the
+ * class the request says. */
 export function readAction(
   action: AssistantActionV1,
   known: Known,
-  about = known.group,
+  named: SchoolClass | null = null,
 ): Reading | string {
   try {
-    return { ...NOTHING, ...toldOf(action, known, about) };
+    return { ...NOTHING, ...toldOf(action, known, named) };
   } catch (cause) {
     if (cause instanceof Unanswered) return cause.message;
     throw cause;

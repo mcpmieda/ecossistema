@@ -4,7 +4,6 @@ import {
   clock,
   DAY_NAMES,
   isoOf,
-  longDay,
   markOf,
   pointsText,
   SCHOOL,
@@ -15,7 +14,7 @@ import {
   type Student,
 } from '../school';
 import { subjectName } from '../subjects';
-import { classTold, type Known } from './answers';
+import { ALL, classTold, type Known } from './answers';
 import { nameOf } from './measures';
 import { nameIn, standingOf } from './standing';
 import { classIn } from './understand';
@@ -73,7 +72,8 @@ function nowLines(known: Known, page: string, part: Part | undefined): string[] 
   );
   const lent = SCHOOL.resources.map(({ id, name }) => `${id}, ${name}`);
   return [
-    `Agora: ${DAY_NAMES[weekday]}, ${longDay(date)} de ${date.getFullYear()}, ${clock(now)}.`,
+    // In digits: "março" is also the name of a student.
+    `Agora: ${DAY_NAMES[weekday]}, ${shortDay(isoOf(date))}/${date.getFullYear()}, ${clock(now)}.`,
     `Turmas do professor, de ${subjects.join(' e ')} (turma e quantos alunos; ${many.reduce((sum, one) => sum + one, 0)} ao todo): ${classes.join(', ')}.`,
     `Reservas do professor: ${held.join('; ') || 'nenhuma'}. Recursos para reservar (id, nome): ${lent.join('; ') || 'nenhum'}.`,
     inSight
@@ -111,8 +111,11 @@ export function numbersFor({ classes, who }: ActionV1<'study'>, known: Known): s
     }),
   );
   if (named.length) return named;
-  const asked = classes.flatMap((name) => classIn(name, known.group).group ?? []);
-  const here = known.inSight ? [known.group] : SCHOOL.classes;
+  const asked = classes.flatMap((name) => {
+    const { group, isSaid } = classIn(name, known.group);
+    return isSaid && group ? [group] : [];
+  });
+  const here = known.inSight && !classes.includes(ALL) ? [known.group] : SCHOOL.classes;
   const groups = asked.length ? asked : here;
   const periods = SCHOOL.terms.flatMap(({ id, state }) =>
     state === 'ahead' ? [] : [String(id) as '1' | '2' | '3'],
@@ -125,8 +128,9 @@ export function numbersFor({ classes, who }: ActionV1<'study'>, known: Known): s
   ]);
 }
 
-/** As much as the server takes of a request. */
+/** As much as the server takes of a request, and of a line with the grades. */
 export const LONGEST = 1000;
+const LONGEST_LINE = 2000;
 /** The request with what Claude needs to say what is wanted; `numbers` are what it asked to see. */
 export function askedOf(
   { text, isSpoken, about }: { text: string; isSpoken: boolean; about: SchoolClass | null },
@@ -141,7 +145,7 @@ export function askedOf(
     school: schoolLines(),
     now: nowLines(known, page, part),
     about: about?.id ?? null,
-    numbers: numbers.map((line) => line.slice(0, LONGEST)),
+    numbers: numbers.map((line) => line.slice(0, LONGEST_LINE)),
   };
 }
 

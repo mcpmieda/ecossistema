@@ -7,7 +7,7 @@ import type {
   AssistantActionV1,
   AssistantRequestV1,
 } from '../../../shared/teachers/assistant-v1';
-import { maskV1, plainV1 as plain } from '../../../shared/teachers/names-v1';
+import { maskerV1, plainV1 as plain } from '../../../shared/teachers/names-v1';
 import {
   DeskGroupV1,
   DeskPanelV1,
@@ -42,6 +42,7 @@ import { questionIn } from './questions';
 import type { Mood } from './robot/moods';
 import { Robot } from './robot/robot';
 import { deviceStore, reducedMotion } from './device';
+import { fluent } from './speech';
 import { firstName, partToType, standingOf, withoutMark, type Lens } from './standing';
 import { TimeLeft } from './time-left';
 import { NEAR, type Tip } from './tips';
@@ -246,8 +247,6 @@ function leftLine(left: AsksLeftV1 | undefined): string | null {
     ? `Resta 1 pergunta à IA ${whose}`
     : `Restam ${left.many} perguntas à IA ${whose}`;
 }
-/** A longer one is seldom only "abre as notas": it may ask something else. */
-const PLAIN_WORDS = 6;
 /** Where the class of the pages is in sight. */
 const OF_CLASS = ['sala', 'mapa', 'notas'];
 /** A request as it was said, and what of it is known before it is read. */
@@ -294,17 +293,13 @@ async function readIn(
     shown: aim.term,
     last: before.at(-1)?.did ?? null,
   });
-  if (question) return { reading: readAction(question, known), did: question, asked: null };
+  if (question) return { reading: readAction(question, known, named), did: question, asked: null };
   const own = isApart
     ? { reading: null, part: undefined }
     : understand(request, aim.students, aim.term, aim.part, isSpoken);
   const { reading } = own;
-  const isGrades = reading && reading.marks.length + reading.doubts.length > 0;
-  const isShort = (request.match(/\p{L}+/gu) ?? []).length <= PLAIN_WORDS;
   // Only the class to open was said, or all of it was understood: nobody else has to read it.
-  const isRead = reading
-    ? reading.unread === null && (isGrades || (reading.booking ?? reading.open) !== null || isShort)
-    : isOnTheWay(request);
+  const isRead = reading ? reading.unread === null : isOnTheWay(request);
   if (isRead) return { reading: reading && { ...reading, part: own.part }, did: null, asked: null };
   const ask = (numbers?: readonly string[]) =>
     askClaude(
@@ -314,10 +309,10 @@ async function readIn(
   const first = await ask();
   if (first.state !== 'read') return { reading, did: null, asked: first };
   const did = first.action;
-  if (did.do !== 'study') return { reading: readAction(did, known, aim.target), did, asked: first };
+  if (did.do !== 'study') return { reading: readAction(did, known, named), did, asked: first };
   const asked = await ask(numbersFor(did, known));
   if (asked.state !== 'read') return { reading: null, did, asked };
-  return { reading: readAction(asked.action, known, aim.target), did, asked };
+  return { reading: readAction(asked.action, known, named), did, asked };
 }
 /** An answer that comes at once is not seen to be one. */
 const unhurried = () => soon(reducedMotion() ? 0 : 900);
@@ -521,8 +516,13 @@ export function useAssistant({
   /** A request with each name as "{6A:4}", and the class it is of: the one it names, the one of whoever it
    * names or the one the pages are on. None is chosen between two. */
   const heardIn = (text: string, isSpoken: boolean) => {
-    const { group: found, label, rest: request } = classIn(text, group);
-    const named = request === text ? null : (found ?? null);
+    const clean = fluent(text);
+    const found = classIn(clean, group);
+    // The subject alone is of the class in sight. On a page of every class it says none.
+    const isNamed = found.isSaid || (inSight && found.rest !== clean);
+    const isOfAll = new Set(SCHOOL.classes.map(({ subject }) => subject)).size === 1;
+    const named = isNamed ? (found.group ?? null) : null;
+    const request = isNamed || isOfAll ? found.rest : clean;
     const everyone = [...new Set(SCHOOL.classes.map((one) => one.label))].flatMap((code) =>
       grades[SCHOOL.classes.find((one) => one.label === code)!.id]!.map(({ number, name }) => ({
         code,
@@ -531,24 +531,24 @@ export function useAssistant({
       })),
     );
     const about = named ?? (inSight ? group : null);
-    const masked = maskV1(
-      request,
-      [everyone.filter(({ code }) => code === about?.label), everyone],
-      { refOf: ({ code, number }) => `{${code}:${number}}`, heard: isSpoken },
-    );
+    const masked = maskerV1([everyone.filter(({ code }) => code === about?.label), everyone], {
+      refOf: ({ code, number }) => `{${code}:${number}}`,
+      heard: isSpoken,
+    })(request);
     const codes = new Set([...masked.matchAll(/\{(\w+):/gu)].map(([, code]) => code!));
     const theirs = codes.size === 1 ? classIn([...codes][0]!, group).group! : null;
     return {
       /** The class it names is not one of theirs. */
-      isLost: !found,
-      label,
+      isLost: isNamed && !named,
+      label: found.label,
       target: named ?? theirs ?? group,
       about: about ?? theirs,
       said: { text, isSpoken, request, named, masked, isApart: codes.size > 1 },
     };
   };
   const remember = (asked: string, did: AssistantActionV1 | null, said: string) => {
-    talk.current = [...talk.current.slice(-2), { asked, did, said }];
+    const now = { asked: asked.slice(0, LONGEST), did, said: said.slice(0, LONGEST) };
+    talk.current = [...talk.current.slice(-2), now];
   };
   /** Whether it was understood: the grades of a request, an answer or what it asks for. */
   const ask = async (
@@ -556,23 +556,30 @@ export function useAssistant({
     { action, isSpoken = false }: { action?: AssistantActionV1; isSpoken?: boolean } = {},
   ): Promise<boolean> => {
     call.current?.abort();
-    const wanted = bare(text);
-    if (!wanted) return false;
-    if (!action && answers(wanted)) return true;
+    if (!text.trim()) return false;
     const fail = (line: string) => {
       setAnswer({ kind: 'failed', line });
       return false;
     };
+    const wanted = bare(fluent(text));
+    if (!wanted) return fail('Não ouvi um pedido. Pode repetir?');
+    if (!action && answers(wanted)) return true;
     const { isLost, label, target, about, said } = heardIn(text, isSpoken);
     if (isLost && !action) return fail(`${label} não é uma turma sua.`);
     const aim = aimAt(target);
     setAnswer({ kind: 'reading', line: 'Entendendo' });
     const control = new AbortController();
     call.current = control;
-    const [heard] = await Promise.all([
+    const read = async (): Promise<Heard> =>
       action
         ? { reading: readAction(action, known), did: action, asked: null }
-        : readIn(said, aim, { known, page, about, before: talk.current }, control.signal),
+        : readIn(said, aim, { known, page, about, before: talk.current }, control.signal);
+    const [heard] = await Promise.all([
+      read().catch((cause: unknown) => {
+        // The robot does not stay at a request it cannot get through.
+        fail('Não consegui ler o pedido agora. Tente de novo.');
+        throw cause;
+      }),
       unhurried(),
     ]);
     if (control.signal.aborted) return false;
@@ -586,6 +593,8 @@ export function useAssistant({
       return true;
     }
     const lost = lostLine(heard, text.trim());
+    // What was understood is what was last talked about, also when it has no answer.
+    if (lost !== null && heard.did) remember(text.trim(), heard.did, lost);
     if (lost !== null) return fail(lost);
     const done = put(heard.reading as Reading, aim, said.named !== null);
     if ('why' in done) return fail(done.why);
@@ -643,7 +652,7 @@ export function useAssistant({
         found,
         from: list.length ? start.marks.size : 0,
       });
-    else if (!before) show(null);
+    else show(before && { ...before, found: EMPTY.found });
     const goes = pageFor(reading, inPlace);
     if (inPlace || goes || reading.open || reading.lens)
       onOpen({
@@ -912,7 +921,7 @@ const waitingRow = ({ drop, save }: Assistant, { group, part, marks, wrong }: Sh
       <p>
         <strong>
           {marks.size
-            ? `${count(marks.size)} do ${classOf(group).label}`
+            ? `${count(marks.size)} do ${nameOf(classOf(group))}`
             : `${count(wrong.size)} para corrigir`}
         </strong>{' '}
         {next}

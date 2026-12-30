@@ -159,7 +159,11 @@ describe('the grades of a request', () => {
 describe('what is not of grades', () => {
   it('opens a page or shows the class', () => {
     expect(said('volta para a sala').page).toBe('sala');
-    expect(said('quem precisa de ajuda?').lens).toBe('ajuda');
+    expect(said('mostra a régua, por favor').lens).toBe('regua');
+    // With a word that nobody knows it may be anything else.
+    expect(said('a escola vai abrir amanhã?').isNone).toBe(true);
+    expect(said('vai ter aula hoje?').isNone).toBe(true);
+    expect(said('não precisa reservar o projetor').isNone).toBe(true);
   });
   it('is not understood without guessing', () => {
     expect(said('bom dia').isNone).toBe(true);
