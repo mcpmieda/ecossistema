@@ -153,8 +153,10 @@ async function peopleV1(tx: TxV1, year: number, offers: string) {
   );
   const inShift = (shift: string) => classes.filter(({ turno }) => shiftOfV1(turno) === shift);
   const manyOf = (rows: readonly Row[]) => rows.reduce((sum, { many }) => sum + Number(many), 0);
-  const lineOf = (name: string, rows: readonly Row[]) =>
-    `${name}: ${manyOf(rows)} alunos (${rows.map((row) => `${String(row.codigo)} ${String(row.many)}`).join(', ')})`;
+  const lineOf = (name: string, rows: readonly Row[]) => {
+    const each = rows.map(({ codigo, many }) => `${String(codigo)} ${String(many)}`);
+    return `${name}: ${manyOf(rows)} alunos (${each.join(', ')})`;
+  };
   return {
     students: taught.map((row) => ({
       offer: Number(row.id),
@@ -289,13 +291,14 @@ export async function askAssistantV1(
   const [target, ...others] = request.classes;
   const mask = maskOf(turn, Number(target!.id));
   const said = mask.said(request.text);
+  const lent = request.resources.map((one) => `${one.id}, ${one.name}`);
   const { micros, reading } = await readRequestV1(
     apiKey,
     turn.model,
     [
       ...turn.facts,
       ...request.facts,
-      `Recursos para reservar (id, nome): ${request.resources.map((one) => `${one.id}, ${one.name}`).join('; ') || 'nenhum'}.`,
+      `Recursos para reservar (id, nome): ${lent.join('; ') || 'nenhum'}.`,
       ...linesOf(target!),
     ].join('\n'),
     [

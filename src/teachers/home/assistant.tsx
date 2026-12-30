@@ -171,9 +171,8 @@ const NO = [
 ];
 const BACK = [/^(desfa\w*|volta( atras)?)( tudo)?$/u];
 /** Good manners, answered at once: they ask for nothing. */
-const HELLO = [
-  /^(oi+|ola|opa|e ai|alo|hey|hello|bom dia|boa tarde|boa noite|tudo (bem|bom))( (robo|robozinho|amigo|tudo (bem|bom)|bom dia|boa tarde|boa noite))*$/u,
-];
+const GREETINGS = 'oi+|ola|opa|e ai|alo|bom dia|boa tarde|boa noite|tudo bem|tudo bom|robo';
+const HELLO = [new RegExp(`^(?:(?:${GREETINGS})(?: |$))+$`, 'u')];
 const THANKS = [
   /^(muito )?(obrigad[oa]|valeu|brigad[oa]|show|otimo|perfeito|legal|beleza)( robo)?$/u,
 ];
@@ -220,7 +219,7 @@ function backAt({ until }: AsksLeftV1): string {
   return `em ${longDay(new Date(date.getFullYear(), date.getMonth() + 1, 1))}`;
 }
 /** That the requests to Claude are ending, or ended; nothing while there are plenty. */
-export function leftLine(left: AsksLeftV1 | undefined): string | null {
+function leftLine(left: AsksLeftV1 | undefined): string | null {
   if (!left?.ending && left?.many !== 0) return null;
   if (left.many === 0) return `Acabaram as perguntas à IA. Voltam ${backAt(left)}.`;
   const whose = left.until === 'day' ? 'hoje' : 'para a escola neste mês';
@@ -257,6 +256,17 @@ async function readIn(
     part: partOf(aim.target.id, asked.reading.part ?? '') ?? own.part,
     asked,
   };
+}
+/** An answer that comes at once is not seen to be one. */
+const unhurried = () => soon(reducedMotion() ? 0 : 900);
+/** What to say when nothing can be done with a request, for now or as it was said. */
+function lostLine(reading: Reading | null, left: AsksLeftV1 | null, text: string): string | null {
+  if (reading?.unread === null) return null;
+  // What the robot understands alone goes on, whatever is left to ask.
+  if (left) return `${leftLine(left)} As notas eu continuo entendendo: “Davi tirou 8”.`;
+  if (!reading) return `Não entendi. ${HOW}`;
+  const said = text.length > SHORT ? reading.unread : text;
+  return `Não entendi “${said}”, então não lancei nada. ${HOW}`;
 }
 /** Why the grades of a request cannot go in: with one that cannot, none does. */
 function refusalOf(given: Given, { target, term, part }: Aim): string | null {
@@ -398,6 +408,9 @@ export function useAssistant({
     if (waits(current) && current.group === target.id) return partOf(target.id, current.part);
     return target.id === group.id ? part : partToType(students, term);
   };
+  const remember = (asked: string, said: string) => {
+    if (said) talk.current = [...talk.current.slice(-2), { asked, said }];
+  };
   /** Whether it was understood: the grades of a request, or the page or the booking it asks for. */
   const ask = async (text: string, rehearsed?: Example['answer']): Promise<boolean> => {
     call.current?.abort();
@@ -422,27 +435,21 @@ export function useAssistant({
       rehearsed
         ? { ...aim, reading: rehearsed(), asked: null }
         : readIn(request, aim, { known, before: talk.current }, control.signal),
-      soon(reducedMotion() ? 0 : 900),
+      unhurried(),
     ]);
     if (control.signal.aborted) return false;
-    if (asked && 'left' in asked) setLeft(asked.left);
-    // What the robot understands alone goes on, whatever is left to ask.
-    if (asked?.state === 'over' && read?.unread !== null)
-      return fail(`${leftLine(asked.left)} As notas eu continuo entendendo: “Davi tirou 8”.`);
-    const line = citedIn(read?.line ?? '', target);
-    if (asked && line)
-      talk.current = [...talk.current.slice(-2), { asked: text.trim(), said: line }];
-    const reading = read && { ...read, line: withNames(line, grades) };
-    if (!reading && target.id !== group.id) {
+    const over = asked?.state === 'over' ? asked.left : null;
+    if (!read && !over && target.id !== group.id) {
       onOpen({ group: target.id });
       close();
       return true;
     }
-    if (!reading) return fail(`Não entendi. ${HOW}`);
-    if (reading.unread !== null) {
-      const said = text.trim().length > SHORT ? reading.unread : text.trim();
-      return fail(`Não entendi “${said}”, então não lancei nada. ${HOW}`);
-    }
+    const lost = lostLine(read, over, text.trim());
+    if (asked && 'left' in asked) setLeft(asked.left);
+    if (lost !== null) return fail(lost);
+    const line = citedIn(read!.line, target);
+    if (asked) remember(text.trim(), line);
+    const reading = { ...read!, line: withNames(line, grades) };
     const why = reading.booking
       ? book(reading.booking, target)
       : land(reading, { ...aim, part: at });
@@ -809,6 +816,30 @@ const DICTATION = SCHOOL.assistant.voice ? browserDictation() : null;
 /** How long after the page opens the robot says hello. */
 const GREETS_AFTER = 1600;
 
+/** What is worth asking, over the field while it is touched, and how much may still be asked. */
+function Suggestions({
+  examples,
+  ending,
+  onShow,
+}: Readonly<{
+  examples: readonly Example[];
+  ending: string | null;
+  onShow: (example: Example) => void;
+}>) {
+  if (!examples.length && !ending) return null;
+  return (
+    // The field keeps the focus, and a phone its keyboard, while one is touched.
+    <div className="ta-examples" onPointerDown={(event) => event.preventDefault()}>
+      {examples.map((example) => (
+        <button key={example.id} type="button" onClick={() => onShow(example)}>
+          {example.label}
+        </button>
+      ))}
+      {ending ? <p>{ending}</p> : null}
+    </div>
+  );
+}
+
 /** One field, always in the same place, with the class's robot at its end. What it understood, asks
  * or did comes right over it. */
 export function AssistantBar({
@@ -924,7 +955,6 @@ export function AssistantBar({
   }, [greets]);
   const [mood, word] = moodOf(assistant, open, voice.listening || voice.asking);
 
-  const ending = leftLine(assistant.left);
   const types = examples.some(({ id }) => id === LAUNCH);
   const hint =
     examples.find(({ answer: ready }) => ready)?.label.toLowerCase() ??
@@ -947,16 +977,8 @@ export function AssistantBar({
       data-row={row !== null}
       onBlur={(event) => event.currentTarget.contains(event.relatedTarget) || setOpen(false)}
     >
-      {open && !row && !text && (examples.length || ending) ? (
-        // The field keeps the focus, and a phone its keyboard, while one is touched.
-        <div className="ta-examples" onPointerDown={(event) => event.preventDefault()}>
-          {examples.map((example) => (
-            <button key={example.id} type="button" onClick={() => show(example)}>
-              {example.label}
-            </button>
-          ))}
-          {ending ? <p>{ending}</p> : null}
-        </div>
+      {open && !row && !text ? (
+        <Suggestions examples={examples} ending={leftLine(assistant.left)} onShow={show} />
       ) : null}
       <div className="ta-box">
         {reading ? (
