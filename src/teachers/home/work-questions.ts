@@ -435,7 +435,8 @@ function roomsAgain(
 ): AssistantActionV1 | null {
   // "8A", alone, is a class to open.
   const isSaid = day > 0 || (places.length > 0 && text.has(/[a-z]/u));
-  const isOther = text.has(HOW_IS_IT) || text.has(/\bnotas?\b/u);
+  // "Quais são as minhas turmas?" asks for something else.
+  const isOther = text.has(HOW_IS_IT) || text.has(ASKS) || text.has(/\bnotas?\b/u);
   if (last?.do !== 'rooms' || !isSaid || isOther || !text.knows(AGAIN)) return null;
   return places.length ? roomsBy(places) : lessonRooms(day);
 }

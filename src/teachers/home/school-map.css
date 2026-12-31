@@ -104,7 +104,9 @@
   color: var(--navy);
   pointer-events: auto;
   transform-origin: 50% 100%;
-  transition: scale 0.2s var(--ease);
+  transition:
+    scale 0.2s var(--ease),
+    opacity 0.35s;
 }
 .sm-sign[data-lit='true'] {
   scale: 1.1;
@@ -147,6 +149,26 @@
 .sm-sign button[data-open='true'] {
   background: var(--crimson);
   color: #fff;
+}
+/* The rooms the robot was asked for: they shine, each with the class it was, and the others stay back. */
+.sm[data-asked='true'] :is(.sm-sign, g):not([data-asked='true'], [data-lit='true']) {
+  opacity: 0.38;
+}
+.sm-view li:has(.sm-sign[data-asked='true']) {
+  z-index: 1;
+}
+.sm-view g[data-asked='true'] {
+  color: #ffd27a;
+}
+.sm-sign[data-asked='true'] {
+  box-shadow:
+    0 0 0 3px #ffd27a,
+    0 0 34px 6px rgb(255 210 122 / 0.6);
+  scale: 1.12;
+}
+.sm-sign button[data-asked='true'] {
+  background: #ffd27a;
+  color: var(--navy);
 }
 .sm-sign button:is(:hover, :focus-visible) {
   background: var(--wall-light);

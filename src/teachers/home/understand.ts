@@ -28,6 +28,8 @@ export type Card = {
   how?: How;
   others?: readonly string[];
   refused?: string;
+  /** What is done before it with the grades that wait. */
+  first?: 'save' | 'drop';
   /** Whom it is of, as "{6A:4}". */
   who?: string;
   /** Whom the teacher means when it is heard so, once they touch it. */
@@ -51,6 +53,8 @@ export type Reading = {
   column?: string;
   /** The lessons it is about: of a day, or one of them. */
   lessons?: { day: string; id?: string };
+  /** The classes whose rooms are lit in the school. */
+  rooms?: readonly string[];
   /** A projector or the video room asked for a lesson, on a day or on the next one there is, or given
    * back (`gives`): then without the day, or the class, it is any of theirs. */
   booking: {

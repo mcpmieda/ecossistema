@@ -256,6 +256,11 @@ export function HomePortal({
     now,
     booked: bookings.mine,
     onOpen: (to) => {
+      // The school is seen from where the teacher is, and they come back to it as it was.
+      if (to.page === 'escola') {
+        if (tab !== 'escola') flight.open();
+        return;
+      }
       if (to.group !== classId) {
         forget();
         showClass(to.group, to.page);
@@ -267,8 +272,7 @@ export function HomePortal({
       if (to.lessons) setLesson((now) => lessonIn(to.lessons!) ?? now);
       if (!to.page || to.page === tab) return;
       coming.current = to.student ?? null;
-      if (to.page === 'escola') flight.open();
-      else if (tab === 'escola' && to.page === 'sala' && !to.lens) flight.enter(classOf(to.group));
+      if (tab === 'escola' && to.page === 'sala' && !to.lens) flight.enter(classOf(to.group));
       else go(to.page);
     },
     onSave: setMarks,
@@ -411,6 +415,7 @@ export function HomePortal({
     classes,
     current,
     subjects,
+    lit: answer.rooms,
     asked,
     isReading: answer.kind === 'reading',
     onPick: pickClass,
