@@ -373,6 +373,8 @@ describe('bookings', () => {
       'reserva a sala de vídeo na próxima quarta',
       'reserva o projetor pra sexta da semana que vem',
       'preciso do datashow amanhã na segunda aula',
+      'reserva o projetor pra prova',
+      'preciso da sala de vídeo pro simulado',
       'reserva o projetor pra minha última aula de hoje',
       'reserva o projetor pra amanhã e pra sexta',
       'reserva o projetor e a sala de vídeo pra sexta',

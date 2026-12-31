@@ -191,8 +191,7 @@ function isNext(request: string): boolean {
 }
 /** "Entendeu, Davi?", "peraí, Davi": with nothing else said of them, it is said to them. */
 const TO_THEM = /\b(?:hein|ne|entendeu|(?:es)?perai?)\b/u;
-const isGrades = ({ marks, doubts }: Pick<Reading, 'marks' | 'doubts'>) =>
-  marks.length + doubts.length > 0;
+const isGrades = ({ marks, doubts }: Reading) => marks.length + doubts.length > 0;
 /** Where the class was. */
 const GAP = /\s{4,}/u;
 const ALL_OF_THEM = /\b(?:todos|todo mundo|resto|outros|demais)\b/iu;
@@ -209,13 +208,13 @@ function isToThem(masked: string, text: string): boolean {
  * list, "zero pra todos"; and, with one class for two of them, "o 3 tirou 8 e no 7A o 5 tirou 9", "todos 10, no 7A
  * também". */
 function isOfWhom(
+  reading: Reading,
   { request, isSaid, named, masked }: Said,
   { inSight }: Known,
   { last, isGoingOn }: Talk,
   readOf: (words: string) => Reading | null,
 ): boolean {
-  const { booking, ...reading } = readOf(request) ?? NOTHING;
-  if (booking) return !booking.gives && !inSight && !named;
+  if (reading.booking) return !reading.booking.gives && !inSight && !named;
   if (!isGrades(reading)) return false;
   if (!inSight && !named && !masked.includes('{')) return true;
   if (isGoingOn && last?.do === 'students' && ALL_OF_THEM.test(request)) return true;
@@ -243,7 +242,8 @@ function aloneIn(said: Said, { students, term, part }: Aim, known: Known, talk: 
   const reading = isOpened && own.reading?.page === 'hoje' ? null : own.reading;
   // "E hoje?", after an answer, goes on from it, and is no page to open.
   if (talk.isGoingOn && reading && isPage(reading) && isNext(request)) return UNREAD;
-  if (isOfWhom(said, known, talk, (words) => readOf(words).reading)) return UNREAD;
+  if (reading && isOfWhom(reading, said, known, talk, (words) => readOf(words).reading))
+    return UNREAD;
   return {
     isRead: reading ? reading.unread === null : isOpened,
     reading: reading && { ...reading, part: own.part },

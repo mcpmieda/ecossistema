@@ -677,7 +677,8 @@ export function understand(
     .replaceAll('\n', ';');
   // Out loud nobody says where a question ends: the microphone guesses it.
   const words = plainV1(heard ? request.replace(/[?!]/gu, ' ') : request);
-  const lent = lentIn(words);
+  // "Pra prova" is of a day that nobody here knows.
+  const lent = said ? null : lentIn(words);
   if (lent) return { reading: lent, part };
   const way = wayIn(words);
   // "A recuperação paralela" is not the final one, and "ver o caderno hoje" is no page.
