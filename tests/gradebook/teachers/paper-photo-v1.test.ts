@@ -32,9 +32,10 @@ const copied = (more: object = {}) =>
     content: [{ type: 'text', text: LIST }],
     ...more,
   });
+type Roles = Parameters<typeof adminSessionCookieV1>[0]['roles'];
 async function send(
   sent: unknown,
-  { key = 'chave-inventada', roles = ['PROFESSOR'] }: { key?: string; roles?: string[] } = {},
+  { key = 'chave-inventada', roles = ['PROFESSOR'] }: { key?: string; roles?: Roles } = {},
 ) {
   const cookie = await adminSessionCookieV1({ oid: HELENA, name: 'Helena Duarte', roles });
   const response = await handleTeachersPortalRequestV1(

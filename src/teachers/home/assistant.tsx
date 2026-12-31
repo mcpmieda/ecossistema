@@ -348,7 +348,9 @@ async function readIn(
   return { reading: await doing(asked.action), did, asked, cost: cost + asked.cost };
 }
 /** An answer that comes at once is not seen to be one. */
-const unhurried = () => soon(reducedMotion() ? 0 : 500);
+const unhurried = (ms = 500) => soon(reducedMotion() ? 0 : ms);
+/** The robot takes a paper and goes once down it. */
+const ONCE_DOWN = 1500;
 /** What to say when nothing can be done with a request, for now or as it was said. */
 function lostLine({ reading, asked }: Read, text: string): string | null {
   if (typeof reading === 'string') return reading;
@@ -791,8 +793,10 @@ export function useAssistant({
     const from = performance.now();
     let came: Came;
     try {
+      const paused = unhurried(ONCE_DOWN);
       const { readFile } = await import('./papers/open');
       const paper = await readFile(file, signal);
+      await paused;
       if (signal.aborted) return;
       const { copied } = paper;
       came = { ...(await readSheet.current(paper, {})), file: paper.file };
@@ -1209,7 +1213,7 @@ function moodOf({ shown, answer }: Assistant, open: boolean, listening: boolean)
   if (listening) return ['hear'];
   const waiting = shown?.marks.size ?? 0;
   const wrong = shown?.wrong.size ?? 0;
-  if (answer.kind === 'reading') return ['think'];
+  if (answer.kind === 'reading') return [answer.of ? 'read' : 'think'];
   if (answer.kind === 'failed') return ['sorry', '?'];
   if (answer.kind === 'said') {
     const found = shown?.found.size ?? 0;

@@ -101,7 +101,8 @@ async function photographed(page: PDFPageProxy): Promise<string> {
     width: Math.round(viewport.width),
     height: Math.round(viewport.height),
   });
-  await page.render({ canvas, viewport }).promise;
+  // Drawn to be printed, it does not stop while the page is out of sight.
+  await page.render({ canvas, viewport, intent: 'print' }).promise;
   return pictureOf(canvas, canvas);
 }
 

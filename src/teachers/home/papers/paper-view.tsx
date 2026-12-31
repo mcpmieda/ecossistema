@@ -10,10 +10,8 @@ export function PaperView({ pictures }: Readonly<{ pictures: readonly string[] }
     const { current } = frame;
     if (!current || !near) return;
     const [across, down] = near;
-    current.scrollTo(
-      current.scrollWidth * across - current.clientWidth / 2,
-      current.scrollHeight * down - current.clientHeight / 2,
-    );
+    current.scrollLeft = current.scrollWidth * across - current.clientWidth / 2;
+    current.scrollTop = current.scrollHeight * down - current.clientHeight / 2;
   }, [near]);
   const touch = ({ clientX, clientY, currentTarget }: MouseEvent) => {
     const { left, top, width, height } = currentTarget.getBoundingClientRect();
