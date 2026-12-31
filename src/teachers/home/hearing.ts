@@ -19,6 +19,7 @@ import { fluent } from './speech';
 import {
   classIn,
   isOnTheWay,
+  listIn,
   NOTHING,
   partIn,
   understand,
@@ -58,6 +59,8 @@ type Said = {
   exact: SchoolClass | null;
   /** With each name as "{6A:4}": first of the class it is about, then of any of the teacher's. */
   masked: string;
+  /** Of several classes, "o 7A, o 7B e o 8C", with nobody named: all of them, and what is asked. */
+  list: { labels: string[]; rest: string } | null;
   /** Those it names, or may name, are of more than one class, or it is not known of what subject. */
   isApart: boolean;
 };
@@ -134,6 +137,7 @@ export function listener(
     const masked = maskerOf(about?.label)(request).replace(NUMBERED, (who, number: string) =>
       isThere(number) ? `{${about!.label}:${number}}` : who,
     );
+    const list = found.isSaid && !masked.includes('{') ? listIn(clean) : null;
     const codes = new Set([...masked.matchAll(/\{(\w+):/gu)].map(([, code]) => code!));
     const theirs = codes.size === 1 ? classIn([...codes][0]!, group).group! : null;
     const target = named ?? theirs ?? group;
@@ -163,6 +167,7 @@ export function listener(
         isSaid: found.isSaid,
         exact: isOne ? named : null,
         masked,
+        list,
         isApart: codes.size > 1 || !isOne,
       },
     };
@@ -223,10 +228,12 @@ function isOfWhom(
   return isGiven(before) && (after.some(isGiven) || THEN.test(request));
 }
 function aloneIn(said: Said, { students, term, part }: Aim, known: Known, talk: Talk): Alone {
-  const { isSpoken, request, named, isSaid, exact, masked, isApart } = said;
+  const { isSpoken, request, named, isSaid, exact, masked, list, isApart } = said;
   if (isToThem(masked, said.text)) return UNREAD;
-  const question = questionIn(masked, {
-    named: exact ? nameOf(exact) : (named?.label ?? ''),
+  const label = exact ? nameOf(exact) : (named?.label ?? '');
+  const question = questionIn(list?.rest ?? masked, {
+    named: label,
+    all: list?.labels.map((one) => label.replace(/^\S+/u, one)),
     isOfSubject: named !== null && !isSaid,
     inSight: known.inSight,
     shown: term,

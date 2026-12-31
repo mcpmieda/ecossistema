@@ -369,7 +369,8 @@ function lessonsIn(said: string, given: At): AssistantActionV1 | null {
   const at = given.isOfSubject ? { ...given, named: '' } : given;
   const { last } = at;
   const text = pieces(said);
-  if (isOfOne(at) || isNotOfLessons(text, said, at)) return null;
+  // Of one class at a time.
+  if (at.all || isOfOne(at) || isNotOfLessons(text, said, at)) return null;
   const named = classThere(text, at);
   if (named === null) return null;
   const isAsked = asksLessons(text, named);
@@ -421,7 +422,12 @@ const GOES_TO = inWays(
 );
 /** And so does "onde eu vou", without a time. */
 const GOES_WHERE = inWays(`(?:(?:pra|para) )?onde ${GO}`);
-const OF_A_CLASS = [ROOM_OF, WHERE_IS, TAUGHT_IN, LESSON_IN, GOES_TO];
+/** "São na mesma sala?", "a sala é a mesma?", of two of them. */
+const SAME_ROOM = inWays(
+  `(?:${STAYS} )?(?:n?a )?mesma ${ROOM}`,
+  `(?:as? )?${ROOM} ${STAYS} (?:as? )?mesmas?`,
+);
+const OF_A_CLASS = [ROOM_OF, WHERE_IS, TAUGHT_IN, LESSON_IN, GOES_TO, SAME_ROOM];
 const ROOM_OR_WHERE = asWords(`${ROOM}|onde`);
 const THIS_ONE = /\bes[st]a\b(?! turma)/u;
 const THE_CLASSES = /(?<!todas )\bas turmas\b/u;
@@ -439,10 +445,10 @@ const lessonRooms = (day: number): ActionV1<'lessons'> => ({
 function roomsAgain(
   text: Pieces,
   { day, places }: { day: number; places: string[] },
-  { last }: At,
+  { all, last }: At,
 ): AssistantActionV1 | null {
   // "8A", alone, is a class to open.
-  const isSaid = day > 0 || (places.length > 0 && text.has(/[a-z]/u));
+  const isSaid = day > 0 || all !== undefined || (places.length > 0 && text.has(/[a-z]/u));
   // "Quais são as minhas turmas?" asks for something else.
   const isOther = text.has(HOW_IS_IT) || text.has(ASKS) || text.has(/\bnotas?\b/u);
   if (last?.do !== 'rooms' || !isSaid || isOther || !text.knows(AGAIN)) return null;
@@ -505,7 +511,8 @@ function theirRooms(
 ): AssistantActionV1 | null {
   text.take(/\bagora\b/u);
   // "Onde é a aula do 8A?" is only where, and not when.
-  const isOfLessons = !day && !text.has(ASKS_WHEN_TOO) && lessonsIn(said, at) !== null;
+  const isOfLessons =
+    !day && !text.has(ASKS_WHEN_TOO) && lessonsIn(said, { ...at, all: undefined }) !== null;
   const isOfThem = isAsked || isOfLessons || OF_A_CLASS.some((ways) => text.is(ways));
   return isOfThem ? roomsBy(places) : null;
 }
@@ -514,8 +521,8 @@ export function roomsIn(said: string, at: At): AssistantActionV1 | null {
   const asked = ofRoom(said, at);
   if (!asked) return null;
   const { text, isTold, isHere, places } = asked;
-  // "A sala dos nonos" is of each of them, and no page to open.
-  const isWhole = places.length > 0 && places[0] !== at.named;
+  // "A sala dos nonos", or "do 7A e do 7B", is of each of them, and no page to open.
+  const isWhole = places.length > 1 || (places.length > 0 && places[0] !== at.named);
   if (!isTold && !text.has(ROOM_OR_WHERE)) return roomsAgain(text, asked, at);
   if (!isTold && !isWhole && !text.has(ASKS_ROOM)) return null;
   const isAsked = text.is(ROOM_OF) || ((isTold || isWhole) && text.is(ROOM_TOLD));

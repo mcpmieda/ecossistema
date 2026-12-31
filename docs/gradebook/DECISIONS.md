@@ -4090,3 +4090,14 @@ mais feias, números mais feios [...] Pra você treinar"; "Nessa animação aqui
 - PDF que é só a imagem da folha é lido como foto.
 - A escola guarda a foto por 90 dias, como os outros arquivos (BN-DEC-179), já diminuída. A que não é de uma turma do professor, não.
 - **Não entra:** foto com mais de 25 MB, vídeo, e PDF com mais de seis páginas em foto.
+
+## BN-DEC-183 - O robô responde sobre várias turmas de uma vez
+
+**Responsável, 31/12/2026**, sobre a sugestão da PR #1845: "Sim, até mais de 2".
+
+- Uma pergunta pode citar duas, três ou mais turmas, ou anos ("os sextos e os sétimos"), e a resposta sai na hora, sem IA. Vale para as
+  salas, as médias, quem está abaixo, as faltas, quantos alunos, o que falta lançar e a recuperação.
+- Só quando as turmas estão numa lista. Se cada uma tem a sua pergunta, a IA lê.
+- Nota, reserva e turma para abrir continuam sendo de uma turma por vez aqui: com duas, a IA lê. Uma nota na turma errada é o pior erro.
+- No mapa da escola, com as salas acesas pelo robô: girar não apaga, e um toque fora do mapa apaga. Pedido do responsável, no mesmo dia:
+  "girar com ela acesa e clicar em algum lugar fora do mapa para poder apagar".

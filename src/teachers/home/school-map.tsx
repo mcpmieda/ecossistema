@@ -177,6 +177,7 @@ export default function SchoolMap({
   current,
   subjects,
   onClass,
+  onAway,
   flying,
   risesFrom,
   onFly,
@@ -193,6 +194,8 @@ export default function SchoolMap({
   current?: string;
   subjects?: ReactNode;
   onClass: (id: string) => void;
+  /** A touch out of the school. */
+  onAway: () => void;
   /** The way it is flying, with a room's page under it. */
   flying: Flying | null;
   /** A room with no flight of its own, to rise from. */
@@ -229,7 +232,8 @@ export default function SchoolMap({
     else onClass(group.id);
   };
   /** A touch on the room itself, which has two classes, is for the one of the shift in sight. */
-  const pickRoom = (room: number) => {
+  const pickRoom = (room: number | null) => {
+    if (room === null) return onAway();
     const both = here.get(room) ?? [];
     pick(both.find(({ shift }) => shift === open.shift) ?? both[0]);
   };

@@ -293,9 +293,12 @@ const OF_CLASSES: readonly (readonly [words: RegExp, asked: OfClasses])[] = [
     asStart('(?:(?:e|a|qual|como|ta|esta|mostra|ver|quero) )*presenca'),
     { of: 'absences', first: 'most', isAll: false },
   ],
-  // "Como está o 8A", without the class, and "qual a média do 8A".
+  // "Como está o 8A", without the class, "como estão o 8A e o 8B" and "qual a média do 8A".
   [
-    new RegExp(String.raw`\bcomo ${IS}(?: indo)?(?: [oa])?(?=\s{2,}|[\s.?!]*$)`, 'u'),
+    new RegExp(
+      String.raw`\bcomo (?:${IS}(?: indo)?(?: [oa])?(?=\s{2,}|[\s.?!]*$)|${ARE}(?: indo)?(?: [oa]s?)?(?=\s{2,}))`,
+      'u',
+    ),
     { of: 'share', first: 'least', isAll: false },
   ],
   [
@@ -439,8 +442,8 @@ function ofSomebody(said: string, who: string[], at: At): AssistantActionV1 | nu
   return { do: 'student', who, when, part, of: part ? '' : onlyOf(text, said, last), open };
 }
 /** "Do 7C", after a name that is of students of several classes: whoever of them is of that one. */
-function whoseIn(said: string, { named, last }: At): AssistantActionV1 | null {
-  if (!named || !pieces(said).knows(AGAIN)) return null;
+function whoseIn(said: string, { named, all, last }: At): AssistantActionV1 | null {
+  if (!named || all || !pieces(said).knows(AGAIN)) return null;
   const [label] = named.split(' ');
   const ofIt = (who: string) =>
     who
@@ -492,21 +495,23 @@ function classesIn(said: string, at: At): AssistantActionV1 | null {
   if (when === null || isOther || !text.knows(AROUND)) return null;
   return { do: 'classes', classes, when, of: part ? 'mark' : of, part, first, why, open: false };
 }
-/** What is said around two classes: "o 7A tá melhor que o 7B?", "compara o 7A com o 7B". */
-const OF_TWO = setOf(
+/** What is said around classes side by side: "o 7A tá melhor que o 7B?", "compara o 7A, o 7B e o 7C". */
+const OF_SOME_CLASSES = setOf(
   `a o as os e ou com que do da de entre qual quais quem foi ta esta vai melhor pior maior menor compara compare comparar
   comparando turma turmas nota notas media na no em`,
 );
 const COMPARED = /\b(?:melhor|pior|compar\w+|ou|entre)\b/u;
-/** Two classes side by side, the best first or, for who asks for it, the worst. */
-function bothIn(said: string, { named, shown }: At): AssistantActionV1 | null {
-  const other = named ? classIn(said, SCHOOL.classes[0]!) : null;
-  if (!other?.isSaid || !other.group) return null;
+/** Classes side by side, the best first or, for who asks for it, the worst. */
+function comparedIn(said: string, { named, all, shown }: At): AssistantActionV1 | null {
+  if (!named) return null;
+  const classes = [...(all ?? [named])];
+  let other = classIn(said, SCHOOL.classes[0]!);
+  for (; other.isSaid && other.group; other = classIn(other.rest, SCHOOL.classes[0]!))
+    classes.push(named.replace(/^\S+/u, other.label));
   const text = pieces(other.rest);
   const [when, part] = [whenIn(text, shown), text.part(shown)];
-  if (!text.has(COMPARED) || !text.knows(OF_TWO)) return null;
+  if (classes.length < 2 || !text.has(COMPARED) || !text.knows(OF_SOME_CLASSES)) return null;
   const first = text.has(/\bpior\b/u) ? 'least' : 'most';
-  const classes = [named, named.replace(/^\S+/u, other.label)];
   const of = part ? 'mark' : 'share';
   return { do: 'classes', classes, when, of, part, first, why: false, open: false };
 }
@@ -566,7 +571,7 @@ const THE_CLASS = setOf('turma');
 /** Only when, where, of what assessment or from the other end: the same question, changed by it, and
  * nothing of it in another one. */
 function againIn(said: string, at: At): AssistantActionV1 | null {
-  const { named, shown, last } = at;
+  const { named, all, shown, last } = at;
   if (last?.do !== 'students' && last?.do !== 'classes' && last?.do !== 'student') return null;
   // "Não, no 8A" puts it right, and "não no 8A" is what is not to be shown.
   const text = pieces(said.replace(/^\s*n[aã]o(?=\s*[,.]|\s+eu\s)/iu, ' '));
@@ -577,7 +582,7 @@ function againIn(said: string, at: At): AssistantActionV1 | null {
   const classes = placesIn(text, at);
   const [when, part] = [whenIn(text, shown) || last.when, text.part(shown)];
   // "8A", alone, is a class to open, and "e a sala do 8A?" is of it.
-  const isToOpen = named !== '' && !text.has(/[a-z]/u);
+  const isToOpen = named !== '' && !all && !text.has(/[a-z]/u);
   const end = ENDS.find(([words]) => text.take(words))?.[1].first;
   const isChanged = when !== last.when || part || classes?.length || end;
   if (!classes || isToOpen || !isChanged || !text.knows(AGAIN, THE_CLASS)) return null;
@@ -981,7 +986,7 @@ function askedIn(said: string, at: At): AssistantActionV1 | null {
   return (
     whoseIn(rest, at) ??
     shareIn(rest, at) ??
-    bothIn(rest, at) ??
+    comparedIn(rest, at) ??
     workIn(rest, at) ??
     classesIn(rest, at) ??
     againIn(rest, at) ??

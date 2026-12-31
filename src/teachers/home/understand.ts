@@ -120,6 +120,12 @@ const CLASS_SAID = [
   /\b(sexto|s[ée]timo|oitavo|nono|[6-9]º?)\s(a)(?=\s(?:hoje|amanh|agora|n[ao]\s))/iu,
   /\b(sexto|s[ée]timo|oitavo|nono|[6-9]º?)\sano,?\s(a)(?=\s(?:n[ao]|d[ao]|em|est[aá]|t[aá]|com)\b)/iu,
 ];
+/** The subject of theirs that a request names, and the request without it. */
+function subjectIn(text: string) {
+  const subjects = [...new Set(SCHOOL.classes.map(({ subject }) => subject))];
+  const subject = subjects.find((id) => without(text, subjectName(id)) !== null);
+  return { subject, rest: subject ? without(text, subjectName(subject))! : text };
+}
 /** The class a request is about, and the request without it: the one it names, of the subject it names,
  * or the open one. None when it names one that is not of this teacher. */
 export function classIn(
@@ -138,15 +144,13 @@ export function classIn(
   const said = CLASS_SAID.map((words) => words.exec(text)).find(
     (found) => found && found[2] !== 'h',
   );
-  let [label, rest] = [open.label, text];
+  let [label, whole] = [open.label, text];
   if (said) {
     const [{ length }, year, letter] = said as unknown as [string, string, string];
     label = `${YEARS[plainV1(year)] ?? year[0]!}${letter[0]!.toUpperCase()}`;
-    rest = text.slice(0, said.index) + ' '.repeat(length) + text.slice(said.index + length);
+    whole = text.slice(0, said.index) + ' '.repeat(length) + text.slice(said.index + length);
   }
-  const subjects = [...new Set(SCHOOL.classes.map(({ subject }) => subject))];
-  const subject = subjects.find((id) => without(rest, subjectName(id)) !== null);
-  if (subject) rest = without(rest, subjectName(subject))!;
+  const { subject, rest } = subjectIn(whole);
   const ofLabel = SCHOOL.classes.filter((group) => group.label === label);
   return {
     group: subject
@@ -157,6 +161,46 @@ export function classIn(
     isSaid: said !== undefined,
     isOfSubject: subject !== undefined,
   };
+}
+
+/** A class of a list, where "7 a e o 7 b" can be of nobody. In "7 e 8B" the "e" is no class. */
+const LISTED = String.raw`(?:turma\s+)?(?:[6-9]|sexto|s[eé]timo|oitavo|nono)[ºo°ª]?(?:\s?(?:ano\s)?[a-dfgh]|e)(?![\p{L}\d]|\s(?:aula|hor[aá]rio))`;
+const AND = String.raw`(?:\s*[,;/+]\s*(?:e\s+)?|\s+e\s+(?:tamb[eé]m\s+)?)`;
+/** "7A, o 7B e a do 8C", and "7A, B e C". */
+const NEXT_LISTED = [
+  String.raw`(?:${AND}(?:[ao]s?\s+)?|\s+(?:os?\s+)?)(?:(?:[dn][ao]s?|de|em)\s+)?${LISTED}`,
+  String.raw`${AND}(?:[dn]?[ao]\s+)?[b-dfgh](?![\p{L}\d]|\s+(?:nota|falta|mais|menos))`,
+].join('|');
+const LIST = new RegExp(String.raw`(?<![\p{L}\d])${LISTED}(?:${NEXT_LISTED})+`, 'iu');
+/** "A sala do 7A e a sala do 7B": what is said again before the next one. */
+const SAID_AGAIN = new RegExp(
+  String.raw`(?<!\S)((?:[^\s,;]+\s+){1,7})(${LISTED}(?:${NEXT_LISTED})*)(${AND})\1(?=${LISTED})`,
+  'iu',
+);
+/** The classes of "o 7A, o 7B e o 8C", when that is all there is between them, and the request without them. With
+ * anything else they are of two things: "o 7A passou o 7B". */
+export function listIn(text: string): { labels: string[]; rest: string } | null {
+  let said = text;
+  while (SAID_AGAIN.test(said)) said = said.replace(SAID_AGAIN, '$1$2$3');
+  const list = LIST.exec(said);
+  if (!list) return null;
+  const labels = new Set<string>();
+  let [year, isNew] = ['', false];
+  for (const [piece, named] of list[0].matchAll(
+    // "º" is a letter too, and of no case.
+    /([6-9]|sexto|s[eé]timo|oitavo|nono)|(?<!\p{Lu}|\p{Ll})[a-h](?!\p{L})/giu,
+  )) {
+    if (named) [year, isNew] = [YEARS[plainV1(named)] ?? named, true];
+    // Without its number, an "a" or an "e" joins them.
+    else if (isNew || !/[ae]/iu.test(piece)) {
+      labels.add(year + piece.toUpperCase());
+      isNew = false;
+    }
+  }
+  const { index } = list;
+  const end = index + list[0].length;
+  const { rest } = subjectIn(said.slice(0, index) + ' '.repeat(end - index) + said.slice(end));
+  return labels.size > 1 ? { labels: [...labels], rest } : null;
 }
 
 /** What teachers call each kind of assessment. */

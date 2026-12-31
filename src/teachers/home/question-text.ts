@@ -49,8 +49,14 @@ const EVERYWHERE = asWords(
 /** Where who was just told is: "quem mais faltou lá?". */
 const THERE = /\bla[\s?.!]*$/u;
 const SCHOOL_YEARS = ['sexto', 'setimo', 'oitavo', 'nono'];
+const NTH_YEAR = `(?:${SCHOOL_YEARS.join('|')})`;
+const OF_YEAR = '(?:(?:[dn]?[oa]s?|de|em) )?';
+/** Beside another one it does not have to say that it is a year: "o sexto e o sétimo ano". */
+const YEAR_BESIDE = `(?:[6-9](?:[ºo°](?: anos?)?| anos?)|${NTH_YEAR}s?(?: anos?)?)`;
+const AND_YEAR = `e (?:[oa]s? )?${OF_YEAR}`;
+/** One of them, or "os sextos, os sétimos e os oitavos". */
 const SCHOOL_YEAR = asWords(
-  '(?:(?:[dn]?[oa]s?|de|em) )?(?:([6-9])[ºo°]? anos?|(sexto|setimo|oitavo|nono)(?:s? anos?|s))',
+  `(${OF_YEAR}(?:${YEAR_BESIDE} (?:${AND_YEAR})?)*(?:[6-9][ºo°]? anos?|${NTH_YEAR}(?:s? anos?|s))(?: ${AND_YEAR}${YEAR_BESIDE})*)`,
 );
 /** "Do 1º pro 2º trimestre": what changed in the second of them. */
 const SPAN = new RegExp(
@@ -135,6 +141,8 @@ export type Pieces = ReturnType<typeof pieces>;
 export type At = {
   /** The class it names. */
   named: string;
+  /** Of several, "o 7A, o 7B e o 8C", every one of them. */
+  all?: readonly string[];
   /** Only the subject was said of it, and it is the one in sight. */
   isOfSubject?: boolean;
   /** A class is in sight, and not a page of all of them. */
@@ -174,17 +182,20 @@ export function changedIn(text: Pieces, shown: ClassTerm): WhenV1 | null {
  * nobody's. With a class that was said, "todas as turmas" stays there, and nobody here knows it. "No nono
  * ano" is every class of theirs of that year or, with none, a class they do not have. It is taken before the
  * period: "ano" would be the whole of this one. */
-export function placesIn(text: Pieces, { named, inSight, last }: At): string[] | null {
-  if (named) return [named];
+export function placesIn(text: Pieces, { named, all, inSight, last }: At): string[] | null {
+  if (named) return [...(all ?? [named])];
   if (text.take(THIS_CLASS)) return inSight ? [] : spokenOf(last);
   if (last && text.take(THERE)) return spokenOf(last);
   const isAll = text.take(EVERYWHERE) !== null;
   const said = text.take(SCHOOL_YEAR);
   if (!said) return isAll ? [ALL] : [];
-  const year = said[1] ?? String(SCHOOL_YEARS.indexOf(said[2]!) + 6);
   const labels = [...new Set(SCHOOL.classes.map(({ label }) => label))];
-  const ofYear = labels.filter((label) => label.startsWith(year));
-  return ofYear.length ? ofYear : [`${year}º ano`];
+  const years = said[1]!.match(new RegExp(`[6-9]|${NTH_YEAR}`, 'gu'))!;
+  return [...new Set(years)].flatMap((one) => {
+    const year = Number(one) || SCHOOL_YEARS.indexOf(one) + 6;
+    const ofYear = labels.filter((label) => label.startsWith(String(year)));
+    return ofYear.length ? ofYear : [`${year}º ano`];
+  });
 }
 /** The classes that were just talked about. */
 function talkedOf(last: AssistantActionV1 | null): string[] {

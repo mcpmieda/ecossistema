@@ -417,6 +417,8 @@ export function HomePortal({
     isReading: answer.kind === 'reading',
     onPick: pickClass,
     onClass: setClassId,
+    // It is turned with the rooms lit, and a touch out of it puts them out.
+    onAway: () => answer.rooms && assistant.close(),
   });
   const openId = flight.still(studentId);
   const shownHere = flight.still(asked?.group === classId ? asked : null);
