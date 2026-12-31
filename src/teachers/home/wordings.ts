@@ -304,16 +304,19 @@ const WAYS: readonly (readonly [read: string, ...said: string[]])[] = [
 ];
 const EACH = WAYS.map(([, ...ways]) => `(${ways.join('|')})`).join('|');
 const SAID = new RegExp(String.raw`(?<![a-z\d])(?:${EACH})(?![a-z\d])`, 'gu');
+/** What says nothing goes with the space after it: more than one of them is where the class was. */
+const GONE = '\0';
 let [lastSaid, lastRead] = ['', ''];
 /** A request, in small letters and without accents, in the words that are read here. Each question reads the same
  * one again: it is put in them once. */
 export function plainly(text: string): string {
   if (text !== lastSaid) {
     lastSaid = text;
-    lastRead = text.replace(
+    const read = text.replace(
       SAID,
-      (...found) => WAYS[found.slice(1).findIndex((way) => way !== undefined)]![0],
+      (...found) => WAYS[found.slice(1).findIndex((way) => way !== undefined)]![0] || GONE,
     );
+    lastRead = read.replaceAll(`${GONE} `, '').replaceAll(GONE, '');
   }
   return lastRead;
 }

@@ -79,6 +79,12 @@ describe('a question that needs nobody else', () => {
     expect(brief('qual a melhor turma do sexto ano')?.slice(0, 2)).toEqual(['classes', '6A']);
     expect(brief('quem tá abaixo no 8º ano no 1º tri')?.slice(1, 3)).toEqual(['8A', '1']);
     expect(brief('como está o ?', null, '8A')).toEqual(['classes', '8A', '', 'share', '', 'least']);
+    expect(brief('você poderia me dar um resumo do  ?', null, '8A')?.slice(0, 4)).toEqual([
+      'classes',
+      '8A',
+      '',
+      'share',
+    ]);
     expect(brief('qual a média do no 1º tri', null, '8A')?.slice(1, 4)).toEqual([
       '8A',
       '1',
@@ -191,6 +197,7 @@ describe('the many ways of the same question', () => {
       'como tão os alunos?',
       'como é que tá essa sala',
       'me fala da turma',
+      'fala como tá o desempenho da turma',
     ],
     [
       'qual turma está pior?',

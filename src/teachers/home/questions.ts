@@ -274,7 +274,7 @@ const OF_CLASSES: readonly (readonly [words: RegExp, asked: OfClasses])[] = [
   ],
   [
     new RegExp(
-      String.raw`\b(?:(?:media|resumo|aproveitamento) da )?como (?:${IS}|${ARE})(?: indo)? (?:(?:[ao]s?|es[st]a|minha|meus) )?(?:turma|alunos)\b|\b(?:media|resumo|aproveitamento) da (?:minha )?turma\b`,
+      String.raw`\b(?:(?:media|resumo|aproveitamento) da )?como (?:${IS}|${ARE})(?: indo)? (?:(?:[ao]s?|es[st]a|minha|meus) )?(?:turma|alunos)\b|\b(?:como (?:esta|ta) [oa] )?(?:media|resumo|aproveitamento) da (?:minha )?turma\b`,
       'u',
     ),
     { of: 'share', first: 'least', isAll: false },
@@ -296,7 +296,7 @@ const OF_CLASSES: readonly (readonly [words: RegExp, asked: OfClasses])[] = [
   ],
   [
     asStart(
-      '(?:(?:qual|quanto|me|diz|diga|mostra|ver|quero|queria|voce|pode|poderia|como|esta|ta|faz|faca|foi|e|a|o|um|uma) )*(?:media(?: geral)?|resumo|aproveitamento)(?! mais| alta| baixa| final)',
+      '(?:(?:qual|quanto|me|diz|diga|fala|mostra|ver|quero|queria|voce|pode|poderia|como|esta|ta|da|dar|faz|faca|foi|e|a|o|um|uma) )*(?:media(?: geral)?|resumo|aproveitamento)(?! mais| alta| baixa| final)',
     ),
     { of: 'share', first: 'least', isAll: false },
   ],

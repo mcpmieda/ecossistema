@@ -233,7 +233,8 @@ function lentIn(words: string, text: string): Reading | null {
   if (booking && isMore) return { ...NOTHING, unread: text.trim().slice(0, LONGEST) };
   if (booking) return { ...NOTHING, booking };
   const isAsked = [LENT, OF_LENDING, ASKS_OF_IT].every((some) => some.test(words));
-  return isAsked && !isMore ? { ...NOTHING, page: 'semana' } : null;
+  const line = 'As reservas estão aqui: as suas, as de outros professores e o que está livre.';
+  return isAsked && !isMore ? { ...NOTHING, page: 'semana', line } : null;
 }
 
 /** "O mapa de sala" is the map: it comes before the room. And "as notas de hoje" are the grades. */
