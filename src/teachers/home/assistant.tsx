@@ -94,7 +94,7 @@ export type Shown = {
     students: readonly string[];
     value: Mark;
     name?: string;
-    place?: Place | undefined;
+    place?: Place;
   }>[];
   /** Who answers a question, and with what. */
   found: ReadonlyMap<string, string>;

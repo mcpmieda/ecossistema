@@ -914,7 +914,7 @@ describe('a photo', () => {
     // On a phone: a frame of 400 by 300, with a photo as wide as it, and taller.
     Object.defineProperty(paper, 'clientHeight', { value: 300 });
     paper.getBoundingClientRect = () => new DOMRect(0, 100, 400, 300);
-    const zoom = () => Number(paper.style.getPropertyValue('--zoom') || 1);
+    const zoom = () => Number(paper.style.getPropertyValue('--nearer') || 1);
     page.getBoundingClientRect = () =>
       new DOMRect(-paper.scrollLeft, 100 - paper.scrollTop, 400 * zoom(), 600 * zoom());
     const control = new AbortController();

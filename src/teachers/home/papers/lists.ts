@@ -19,7 +19,7 @@ export type Line = {
   number: number | null;
   name: string;
   cells: readonly string[];
-  place?: Place | undefined;
+  place?: Place;
 };
 export type List = {
   /** What is written over it, and the name of its sheet. */

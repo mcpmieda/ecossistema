@@ -10,7 +10,7 @@ type Grip = { page: Element; across: number; down: number };
 
 /** Until the signal. It gives what a touch does. */
 export function zoomOver(paper: HTMLElement, signal: AbortSignal) {
-  const zoom = () => Number(paper.style.getPropertyValue('--zoom') || 1);
+  const zoom = () => Number(paper.style.getPropertyValue('--nearer') || 1);
   const gripAt = ({ x, y }: Point): Grip => {
     const pages = [...paper.querySelectorAll('.tp-page')];
     const page = pages.find((one) => one.getBoundingClientRect().bottom > y) ?? pages.at(-1)!;
@@ -18,7 +18,7 @@ export function zoomOver(paper: HTMLElement, signal: AbortSignal) {
     return { page, across: (x - left) / width, down: (y - top) / height };
   };
   const see = (near: number, { page, across, down }: Grip, { x, y }: Point) => {
-    paper.style.setProperty('--zoom', String(near));
+    paper.style.setProperty('--nearer', String(near));
     paper.dataset.near = String(near > 1);
     const { left, top, width, height } = page.getBoundingClientRect();
     paper.scrollLeft += left + width * across - x;

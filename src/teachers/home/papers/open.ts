@@ -1,6 +1,6 @@
 import { kindOf, LOCKED, NotRead, type Kind } from './file-kind';
 import type { Grid } from './lists';
-import type { Picture } from './photo';
+import { fileOf, shrunk, type Picture } from './photo';
 import { readPictures, type Copied } from './pictures';
 
 /** What a file has: the lists of a document or, of a paper that was photographed, the photos. And itself, to be kept:
@@ -10,14 +10,11 @@ type Reader = (file: File) => Promise<Omit<Opened, 'file'> & Partial<Opened>>;
 
 const BROKEN = 'Não consegui abrir esse arquivo. Ele pode estar com defeito.';
 const OFFLINE = 'Sem internet: não consegui abrir o arquivo. Tente de novo daqui a pouco.';
-/** What reads each kind of file: it only comes when there is one to read. */
+/** What reads each kind of document only comes when there is one to read. */
 const READERS: Readonly<Record<Kind, () => Promise<Reader>>> = {
-  photo: async () => {
-    const { fileOf, shrunk } = await import('./photo');
-    return async (file) => {
-      const picture = await shrunk(file);
-      return { grids: [], pictures: [picture], file: fileOf(picture, file.name) };
-    };
+  photo: async () => async (file) => {
+    const picture = await shrunk(file);
+    return { grids: [], pictures: [picture], file: fileOf(picture, file.name) };
   },
   pdf: async () => {
     const { pagesOfPdf } = await import('./pdf');

@@ -2,6 +2,8 @@
  * The paper beside the grades that came from it: it is read, and so nothing is over it but the robot and its own light.
  */
 .tp-paper {
+  --nearer: 1;
+
   overflow: auto;
   width: 100%;
   max-height: calc(62 * var(--svh));
@@ -27,7 +29,7 @@
   position: relative;
   display: block;
   overflow: hidden;
-  width: calc(var(--zoom, 1) * min(100%, 62 * var(--svh) * var(--wide)));
+  width: calc(var(--nearer) * min(100%, 62 * var(--svh) * var(--wide)));
   aspect-ratio: var(--wide);
   margin-inline: auto;
   container-type: inline-size;
@@ -36,6 +38,10 @@
   display: block;
   width: 100%;
   height: 100%;
+}
+/* The name of the class is over the frame, and under a photo seen from near. */
+.tr-scene:has(.tp-paper) .tr-letters {
+  position: relative;
 }
 /* Over the line of a student, with the rest of the paper in its shade, in widths of the photo. It is there at once, with
    nothing on the way, and in a layer of its own: the photo is not drawn again for it to move. */
@@ -77,7 +83,7 @@
     scroll-margin-top: var(--at);
   }
   .tp-page {
-    width: calc(var(--zoom, 1) * 100%);
+    width: calc(var(--nearer) * 100%);
   }
   /* What is found from the paper stops between it and the robot's box. */
   .tr-hero:has(.tp-paper) .tr-side [data-student] {

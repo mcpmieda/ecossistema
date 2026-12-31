@@ -17,10 +17,9 @@ const soundOf = (name = '') => soundsOf(name.trim().split(/\s/u)[0]!);
 function linesIn(said: string, { width }: Picture, page: number): Seen[] {
   return said.split('\n').flatMap((line) => {
     const [where = '', name] = line.split('|');
-    const [x = NaN, y = NaN, toX = NaN, toY = NaN] = where
-      .split(',')
-      .map((number) => Number(number) / width);
-    if (Number.isNaN(x + y + toX + toY)) return [];
+    const ends = where.split(',').map((number) => Number(number) / width);
+    if (ends.length < 4 || ends.some((end) => Number.isNaN(end))) return [];
+    const [x, y, toX, toY] = ends as [number, number, number, number];
     return [{ sound: soundOf(name), place: { page, from: { x, y }, to: { x: toX, y: toY } } }];
   });
 }
@@ -43,21 +42,26 @@ export function placed(grid: Grid, said: string, picture: Picture, page: number)
     names[row] === undefined ? Infinity : apart(names[row], seen[at]!.sound);
   /** Of so many lines of each, how far they are from each other at the least. */
   const least = [[0, ...seen.map((_, at) => (at + 1) * ALONE)]];
+  /** With these two as the same line, or with only one of them. */
+  const waysTo = (row: number, at: number) =>
+    [
+      least[row]![at]! + far(row, at),
+      least[row]![at + 1]! + ALONE,
+      least[row + 1]![at]! + ALONE,
+    ] as const;
   for (const row of names.keys()) {
-    const [before, now] = [least[row]!, [(row + 1) * ALONE]];
-    for (const at of seen.keys())
-      now.push(Math.min(before[at]! + far(row, at), before[at + 1]! + ALONE, now[at]! + ALONE));
-    least.push(now);
+    least.push([(row + 1) * ALONE]);
+    for (const at of seen.keys()) least[row + 1]!.push(Math.min(...waysTo(row, at)));
   }
   const places = names.map((): Place | undefined => undefined);
   let [row, at] = [names.length - 1, seen.length - 1];
   while (row >= 0 && at >= 0) {
-    const own = least[row + 1]![at + 1]!;
-    if (own === least[row]![at]! + far(row, at)) {
+    const [same, copied, found] = waysTo(row, at);
+    if (same <= Math.min(copied, found)) {
       places[row] = seen[at]!.place;
       row -= 1;
       at -= 1;
-    } else if (own === least[row]![at + 1]! + ALONE) row -= 1;
+    } else if (copied <= found) row -= 1;
     else at -= 1;
   }
   return { ...grid, places };
