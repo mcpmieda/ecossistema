@@ -14,17 +14,20 @@ import {
 const KEY = 'ano-teste';
 const WEEK_MS = 7 * 86_400_000;
 
+/** Of an address or of the tab: anything but a number of weeks is no test year. */
+const weeksOfV1 = (text: string | null) =>
+  text !== null && /^\d{1,3}$/u.test(text) ? Number(text) : null;
 function openedInV1(): number | null {
-  const address = new URL(location.href);
-  const asked = address.searchParams.get(TEST_YEAR_PARAMETER_V1);
   try {
-    if (asked !== null) {
-      sessionStorage.setItem(KEY, asked);
-      address.searchParams.delete(TEST_YEAR_PARAMETER_V1);
-      history.replaceState(history.state, '', address);
-    }
-    const kept = asked ?? sessionStorage.getItem(KEY);
-    return kept !== null && /^\d{1,3}$/u.test(kept) ? Number(kept) : null;
+    const address = new URL(location.href);
+    if (!address.searchParams.has(TEST_YEAR_PARAMETER_V1))
+      return weeksOfV1(sessionStorage.getItem(KEY));
+    const asked = weeksOfV1(address.searchParams.get(TEST_YEAR_PARAMETER_V1));
+    if (asked === null) sessionStorage.removeItem(KEY);
+    else sessionStorage.setItem(KEY, String(asked));
+    address.searchParams.delete(TEST_YEAR_PARAMETER_V1);
+    history.replaceState(history.state, '', address);
+    return asked;
   } catch {
     // A browser that keeps nothing of a tab has no test year.
     return null;
@@ -38,7 +41,7 @@ if (isInTestYearV1) {
   const ask = window.fetch.bind(window);
   window.fetch = (input, init) => {
     const from = input instanceof Request ? input : null;
-    if (new URL(from?.url ?? String(input), location.href).origin !== location.origin)
+    if (new URL(from?.url ?? (input as string | URL), location.href).origin !== location.origin)
       return ask(input, init);
     const headers = new Headers(init?.headers ?? from?.headers);
     headers.set(TEST_YEAR_HEADER_V1, '1');

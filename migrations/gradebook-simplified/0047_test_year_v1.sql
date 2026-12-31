@@ -68,7 +68,7 @@ BEGIN
   LOCK TABLE ano_teste.estado IN EXCLUSIVE MODE;
   DROP SCHEMA IF EXISTS teste_gradebook, teste_student_portal, teste_attendance, teste_student_photos,
     teste_library CASCADE;
-  DELETE FROM ano_teste.estado;
+  DELETE FROM ano_teste.estado WHERE unico;
 END $$;
 
 -- The structure, still without rows, indexes or what ties one table to another. Everything belongs to the owner of
@@ -183,7 +183,7 @@ DECLARE v_ano smallint := (SELECT ano FROM ano_teste.estado);
   item record;
 BEGIN
   UPDATE teste_gradebook.ano_letivo SET notas_no_site=true WHERE ano=v_ano;
-  UPDATE teste_gradebook.painel_professores SET portal_aberto=false;
+  UPDATE teste_gradebook.painel_professores SET portal_aberto=false WHERE unico;
   DELETE FROM teste_gradebook.nota n USING teste_gradebook.instrumento i, teste_gradebook.oferta o
     WHERE i.id=n.instrumento_id AND o.id=i.oferta_id AND o.ano=v_ano AND i.trimestre=3;
   DELETE FROM teste_gradebook.instrumento i USING teste_gradebook.oferta o
@@ -230,8 +230,8 @@ BEGIN
     INTO v_semanas FROM student_portal.setting s
     WHERE s.scope_kind='school' AND s.field_key='calendar' AND s.academic_year=v_ano;
   v_semanas := least(greatest(coalesce(v_semanas,0),0),104);
-  EXECUTE format('CREATE OR REPLACE FUNCTION ano_teste.atraso_v1() RETURNS interval LANGUAGE sql IMMUTABLE PARALLEL SAFE
-    AS ''SELECT interval ''''%s days''''''', v_semanas*7);
+  EXECUTE format('CREATE OR REPLACE FUNCTION ano_teste.atraso_v1() RETURNS interval LANGUAGE sql IMMUTABLE '
+    'PARALLEL SAFE AS %L', format('SELECT interval ''%s days''', v_semanas*7));
   PERFORM ano_teste.montar_v1();
   INSERT INTO ano_teste.estado(ano,semanas,passos,por)
     SELECT v_ano,v_semanas,count(*)+3,quem FROM ano_teste.tabela_v1;
@@ -251,7 +251,7 @@ BEGIN
     END IF;
     v_estado.feitos := v_estado.feitos+1;
   END LOOP;
-  UPDATE ano_teste.estado SET feitos=v_estado.feitos;
+  UPDATE ano_teste.estado SET feitos=v_estado.feitos WHERE unico;
   RETURN v_estado;
 END $$;
 

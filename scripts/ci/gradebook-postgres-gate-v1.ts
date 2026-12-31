@@ -552,6 +552,7 @@ async function completePortalBaseline(): Promise<void> {
 async function applyCandidatesAsProductionMigratorV1(): Promise<void> {
   await sql.unsafe(`DO $$ DECLARE statement text; BEGIN
     CREATE ROLE gradebook_ci_migrator_v1 NOLOGIN CREATEROLE NOSUPERUSER BYPASSRLS;
+    EXECUTE format('GRANT CREATE ON DATABASE %I TO gradebook_ci_migrator_v1',current_database());
     FOR statement IN
       SELECT format('ALTER SCHEMA %I OWNER TO gradebook_ci_migrator_v1',nspname)
         FROM pg_namespace WHERE nspname IN ('gradebook','student_portal')

@@ -7,7 +7,7 @@ import { TEST_YEAR_HEADER_V1, TEST_YEAR_PATH_V1, type TestYearV1 } from '../shar
 const READY: TestYearV1 = { year: 2026, weeks: 15, done: 9, steps: 9 };
 /** What the school was asked, and what it answers to each. */
 const asked: Request[] = [];
-let answer: (request: Request) => Promise<unknown>;
+let answer: (address: string) => Promise<unknown>;
 /** The page opened at an address, as a new one: where it is, is read once. */
 async function open(address: string) {
   vi.resetModules();
@@ -21,7 +21,7 @@ beforeEach(() => {
   window.fetch = async (input, init) => {
     const request = new Request(new URL(String(input), location.href), init);
     asked.push(request);
-    const said = await answer(request.clone());
+    const said = await answer(request.url);
     return said === undefined ? new Response(null, { status: 503 }) : Response.json(said);
   };
 });
@@ -105,7 +105,7 @@ const years = {
 };
 async function openSelector(address: string) {
   await open(address);
-  answer = async ({ url }) => (url.endsWith(TEST_YEAR_PATH_V1) ? { testYear: READY } : years);
+  answer = async (url) => (url.endsWith(TEST_YEAR_PATH_V1) ? { testYear: READY } : years);
   const { GradebookYearProvider, GradebookYearSelectV1 } =
     await import('../src/platform/gradebook-year-provider');
   render(

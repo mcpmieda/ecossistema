@@ -16,7 +16,7 @@ const unmarkedV1 = (value: string) => (isMarked(value) ? value.slice(0, -MARK.le
 
 const SCHEMAS = 'gradebook|student_portal|attendance|student_photos|library';
 const NAMED = new RegExp(String.raw`\b(${SCHEMAS})\.`, 'gu');
-const COMPARED = new RegExp(String.raw`((?:nspname|schemaname) ?= ?)'(${SCHEMAS})'`, 'gu');
+const COMPARED = new RegExp(`((?:nspname|schemaname) ?= ?)'(${SCHEMAS})'`, 'gu');
 const TODAY = /\b(now|clock_timestamp)\(\) AT TIME ZONE 'America\/Bahia'/gu;
 /** A statement of the school on the copy, as `ano_teste.trocar_v1` has it: the schemas by their names there,
  * and the school's day some weeks behind. */
@@ -60,12 +60,10 @@ export function openSchoolSqlV1<Client>(
  * be worth looking for. */
 export const storageKeyV1 = (key: string) => ({ key: unmarkedV1(key), removes: !isMarked(key) });
 
-type BindingV1 = { readonly connectionString: string } | undefined;
+type BindingV1 = { readonly connectionString: string };
 type RoomsV1 = { idFromName(name: string): unknown; get(id: never): unknown };
 const markedDatabaseV1 = (binding: unknown) =>
-  binding
-    ? { connectionString: markedV1((binding as NonNullable<BindingV1>).connectionString) }
-    : undefined;
+  binding ? { connectionString: markedV1((binding as BindingV1).connectionString) } : undefined;
 const markedKeyV1 = (key: string | undefined) => (key ? markedV1(key) : undefined);
 /** The same rooms, but the ones `apart` names. */
 const roomsApartV1 = (binding: unknown, apart: (name: string) => string) => {

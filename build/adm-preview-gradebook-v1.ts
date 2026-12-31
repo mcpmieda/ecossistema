@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync
 import path from 'node:path';
 import type { IncomingMessage } from 'node:http';
 import type { PGlite } from '@electric-sql/pglite';
-import { TEST_YEAR_HEADER_V1 } from '../shared/test-year-v1';
+import { TEST_YEAR_HEADER_V1, TEST_YEAR_PATH_V1 } from '../shared/test-year-v1';
 import type { Plugin, ViteDevServer } from 'vite';
 import type { PortalCompositionEnvV1 } from '../server/student-portal/composition/config-v1';
 import type { StudentPortalPostgresSqlV1 } from '../server/student-portal/persistence/postgres-persistence-v1';
@@ -645,6 +645,16 @@ async function createBackend(server: ViteDevServer) {
     GRADEBOOK_DATABASE: school.testYearDatabaseV1(pg),
     PORTAL_SERVICE: { ...schoolEnv.PORTAL_SERVICE, ...testPortal.service },
   };
+  const testYearAnswer = async (method: string, body: Buffer) => {
+    const db = schoolEnv.GRADEBOOK_DATABASE;
+    const testYear =
+      method === 'GET'
+        ? await readTestYearV1(db)
+        : await changeTestYearV1(db, JSON.parse(body.toString()).operation, ACTOR, (work) =>
+            work(testYearEnv.GRADEBOOK_DATABASE),
+          );
+    return Response.json({ testYear });
+  };
   return {
     async handle(
       pathname: string,
@@ -674,21 +684,11 @@ async function createBackend(server: ViteDevServer) {
           },
           body: method === 'GET' || method === 'HEAD' ? undefined : new Uint8Array(body),
         });
-      if (pathname === '/api/platform/test-year') {
-        const db = schoolEnv.GRADEBOOK_DATABASE;
-        const testYear =
-          method === 'GET'
-            ? await readTestYearV1(db)
-            : await changeTestYearV1(db, JSON.parse(body.toString()).operation, ACTOR, (work) =>
-                work(testYearEnv.GRADEBOOK_DATABASE),
-              );
-        return Response.json({ testYear });
-      }
-      const inTestYear = asksTestYearV1(request());
-      const env = inTestYear ? testYearEnv : schoolEnv;
+      if (pathname === TEST_YEAR_PATH_V1) return testYearAnswer(method, body);
+      const env = asksTestYearV1(request()) ? testYearEnv : schoolEnv;
       if (pathname.startsWith('/api/library/')) return serveLibrary(request(), env);
       if (pathname.startsWith('/api/student-portal/admin/'))
-        return servePortalAdminV1(request(), env, (inTestYear ? testPortal : portal).service);
+        return servePortalAdminV1(request(), env, env.PORTAL_SERVICE);
       if (pathname === '/api/student-reconciliation/v1')
         return handleStudentReconciliationRequestV1(request(), env, () => undefined);
       if (pathname === '/api/gradebook/import-persistence')

@@ -52,8 +52,9 @@ export async function changeTestYearV1(
   if (operation === 'continue') {
     await db.executeNative('SELECT ano_teste.continuar_v1()', []);
     const now = await readTestYearV1(db);
-    if (now && now.done === now.steps - 1) {
-      await onCopy((copy) => finishV1(copy, now.year));
+    const left = now ? now.steps - now.done : 0;
+    if (left === 1) {
+      await onCopy((copy) => finishV1(copy, now!.year));
       await db.executeNative('SELECT ano_teste.concluir_v1()', []);
     }
   }
