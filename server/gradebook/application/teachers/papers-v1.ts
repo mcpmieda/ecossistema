@@ -8,7 +8,7 @@ import { keepAskedV1 } from './asked-v1';
 import { enterPortalV1, type PortalPersonV1 } from './portal-v1';
 
 /*
- * What the teachers send to the robot by the clip, for as long as the school keeps what was asked of it (BN-DEC-178):
+ * What the teachers send to the robot by the clip, for as long as the school keeps what was asked of it (BN-DEC-179):
  * in a private bucket of its own storage, and opened only in the Painel dos Professores.
  */
 const STORAGE = 'https://knzzyqgafdkwzjmdrfea.supabase.co/storage/v1/object';
@@ -47,6 +47,8 @@ const BEGINS: readonly (readonly [begins: RegExp, ends: readonly [PaperEndV1, ..
     [/^PK\p{Cc}{2}/u, ['xlsx', 'xlsm', 'xlsb', 'docx']],
     [/^ÐÏ\p{Cc}à/u, ['xls']],
     [/^ÿØÿ/u, ['jpg']],
+    // A page of a system that calls itself a workbook, and that only Excel is to open.
+    [/^(?:ï»¿)?\s*</u, ['xls']],
   ];
 /** Where a PDF may still begin, after what some programs put before it. */
 const HEAD = 1024;

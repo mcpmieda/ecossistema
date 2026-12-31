@@ -1,7 +1,16 @@
 import { Blob } from 'node:buffer';
-import { NOW } from './invented-school';
-import { degrees, PDFDocument, StandardFonts, type PDFFont, type PDFPage } from 'pdf-lib';
-import { describe, expect, it, vi } from 'vitest';
+import { invented, NOW } from './invented-school';
+import {
+  degrees,
+  PDFDocument,
+  PDFString,
+  setTextRenderingMode,
+  StandardFonts,
+  TextRenderingMode,
+  type PDFFont,
+  type PDFPage,
+} from 'pdf-lib';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { utils, write, type WorkSheet } from 'xlsx';
 import { zipFilesV1 } from '../../server/gradebook/onedrive-sync/links/zip-package-v1';
 import type { Known } from '../../src/teachers/home/answers';
@@ -10,7 +19,7 @@ import type { Grid } from '../../src/teachers/home/papers/lists';
 import { openFile } from '../../src/teachers/home/papers/open';
 import { readPaper, type Choices, type Paper } from '../../src/teachers/home/papers/paper';
 import { finderOf } from '../../src/teachers/home/papers/who';
-import { classTerm, SCHOOL, type Student } from '../../src/teachers/school';
+import { classTerm, openSchool, SCHOOL, type Student } from '../../src/teachers/school';
 
 // The page asks the site for it, and here it is in the disk.
 vi.mock('pdfjs-dist/legacy/build/pdf.worker.min.mjs?url', async () => {
@@ -75,20 +84,25 @@ describe('what is in the place of a grade', () => {
     ['F', 'NF'],
     ['Faltou', 'NF'],
     ['não fez', 'NF'],
+    ['8,5.', 8.5],
   ])('%s is %s', (text, value) => {
     expect(cellOf(text)).toEqual({ is: 'mark', value });
   });
   it.each(['', ' ', '-', '—', '.....', '____'])('nothing in “%s”', (text) => {
     expect(cellOf(text)).toEqual({ is: 'blank' });
   });
-  it.each(['8/10', '#DIV/0!', 'ver', '8,0?', '85%', '-7', '1O', '10/8/26', '7,'])(
-    'only the teacher knows what is in %s',
-    (text) => {
-      expect(cellOf(text)).toEqual({ is: 'odd', text, marks: [] });
-    },
-  );
-  it('may be either of two', () => {
-    expect(cellOf('1,0 ou 7,0')).toEqual({ is: 'odd', text: '1,0 ou 7,0', marks: [1, 7] });
+  it.each([
+    ['1,0 ou 7,0', [1, 7]],
+    ['8/10', [8, 10]],
+    ['5,5 (rec)', [5.5]],
+    ['8,0?', [8]],
+    ['85%', [85]],
+    ['-7', [7]],
+    ['ver', []],
+    ['1O', []],
+    ['7,', []],
+  ])('only the teacher knows what is in %s', (text, marks) => {
+    expect(cellOf(text)).toEqual({ is: 'odd', text, marks });
   });
 });
 
@@ -126,12 +140,30 @@ describe('whose a name in a list is', () => {
     expect(who('Pedro')).toBe('5?');
     expect(who('Eduarda')).toBe('4,6?');
   });
+  it('is asked when what is shortened, or sounds the same, may be of another', () => {
+    const { find: findOther } = finderOf([
+      student(1, 'João Paulo Santos'),
+      student(2, 'João Pedro Santos Oliveira'),
+      student(3, 'Nicolly Ramos'),
+      student(4, 'Nicole Matos Ramos'),
+    ]);
+    const other = (name: string) =>
+      findOther(name)
+        .students.map(({ number }) => number)
+        .sort();
+    expect([other('João P. Santos'), other('Nicole Ramos')]).toEqual([
+      [1, 2],
+      [3, 4],
+    ]);
+    expect(findOther('João Paulo Santos')).toMatchObject({ isSure: true });
+  });
   it('is of nobody when it is another person’s', () => {
     expect(who('Ricardo Nunes')).toBe('?');
     expect(who('Davi Silva Moura')).toBe('?');
   });
 });
 
+const partOf = (paper: Paper) => (paper.is === 'grades' ? paper.part.id : paper.line);
 describe('the grades of a paper', () => {
   it('go each to whom it is of, and to the assessment in sight', () => {
     const paper = read([['Turma: 6º ano A'], ['Nº', 'Aluno', 'Nota'], ...LIST]);
@@ -146,6 +178,37 @@ describe('the grades of a paper', () => {
       ['SIMULADO (5,0)', SIMULADO],
     ] as const)
       expect(read([['', 'Aluno', head], ...LIST])).toMatchObject({ part: { id } });
+  });
+  it('are of the assessment written over the list, or on its sheet, and not of the one in sight', () => {
+    const plain = [['Nº', 'Aluno', 'Nota'], ...LIST];
+    expect(partOf(read([['NOTAS DO SIMULADO - 6º ANO A'], ...plain]))).toBe(SIMULADO);
+    expect(partOf(read([['Prova paralela'], ...plain]))).toBe('113');
+    expect(partOf(readPaper([grid(plain, 'AV2')], known))).toBe(SIMULADO);
+    expect(partOf(read([['Avaliação do 1º trimestre'], ...plain]))).toBe(PROVA);
+    const which = 'De qual avaliação são essas notas?';
+    expect(partOf(read([['Recuperação'], ...plain]))).toBe(which);
+    expect(partOf(read([['Prova e simulado'], ...plain]))).toBe(which);
+    const two = [
+      ['', '', 'PROVA', 'PROVA', 'SIMULADO', 'SIMULADO'],
+      ['Nº', 'Aluno', 'Nota', 'Faltas', 'Nota', 'Faltas'],
+      ...linesOf(people, () => ['6,0', '2', '4,0', '1']),
+    ];
+    const paper = read(two);
+    expect(cardsOf(paper)).toEqual(['PROVA', 'SIMULADO']);
+    expect(partOf(read(two, { column: 2 }))).toBe(SIMULADO);
+  });
+  it('are asked when only a piece of what is over them is known', () => {
+    const over = (head: string) => partOf(read([['', 'Aluno', head], ...LIST]));
+    for (const head of [
+      'Prova 2,0',
+      'PROVA 12/03',
+      'Prova 1º TRI',
+      'Nota da prova',
+      'NOTA DO 6º ANO A',
+    ])
+      expect(over(head)).toBe(PROVA);
+    for (const head of ['3ª AVALIAÇÃO', 'REC. AV1', 'Avaliação qualitativa', 'Atividade 3', 'M'])
+      expect(over(head)).toBe(`De qual avaliação são as notas de “${head}”?`);
   });
   it('are asked of what they are when nobody here knows it', () => {
     const rows = [['', 'Aluno', 'Redação'], ...LIST];
@@ -190,11 +253,30 @@ describe('the grades of a paper', () => {
     expect(told(readPaper(both, today))).toBe('De qual turma é para lançar?');
     expect(cardsOf(readPaper(both, today))).toEqual(['6A', '8A']);
   });
+  it('are of the subject and of the class written over the list, when that is another', () => {
+    const [first, ...others] = invented().classes;
+    const parts = first!.parts.map((part) => ({ ...part, id: `9${part.id}` }));
+    const sciences = { ...first!, id: '9', subject: 'CIÊNCIAS', parts };
+    openSchool(invented({ classes: [first!, sciences, ...others] }));
+    onTestFinished(() => openSchool(invented()));
+    const on = { ...known, grades: { ...known.grades, 9: people } };
+    const titled = (title: string) => read([[title], ['', 'Aluno', 'Nota'], ...LIST], {}, on);
+    expect(told(titled('CIÊNCIAS - 6º ANO A'))).toBe(
+      'Essa lista é de Ciências, e não de Português. Lançar lá?',
+    );
+    expect(told(titled('PORTUGUÊS - 6º ANO A'))).toEqual(WHOLE);
+    // With only first names it could be of either.
+    const some = SECOND.students.slice(0, 5).map(({ name }) => [name.split(' ')[0]!, '7,0']);
+    expect(told(read([['RECUPERAÇÃO - 8º ANO A'], ...some], {}, on))).toBe(
+      'Essa lista é do 8A, e não do 6A. Lançar lá?',
+    );
+  });
   it('go to the trimester in sight only when they are of it, or when the teacher says so', () => {
     const other = [['3º TRIMESTRE'], ['Nº', 'Aluno', 'Nota'], ...LIST];
-    expect(told(read(other))).toBe(
-      'Essa lista é de outro trimestre. Lançar no 1º trimestre, que está na tela?',
-    );
+    for (const title of ['3º TRIMESTRE', 'TRIMESTRE: 3º', 'Unidade: III', '3.º trimestre'])
+      expect(told(read([[title], ...other.slice(1)]))).toBe(
+        'Essa lista é de outro trimestre. Lançar no 1º trimestre, que está na tela?',
+      );
     expect(told(read(other, { isHere: true }))).toEqual(WHOLE);
     const year = [
       ['', '', '1º TRIMESTRE', '2º TRIMESTRE'],
@@ -231,7 +313,7 @@ describe('the grades of a paper', () => {
     expect(
       paper.unsure.map(({ student: { number }, text, marks }) => [number, text, marks]),
     ).toEqual([
-      [3, '8/10', []],
+      [3, '8/10', [8]],
       [5, '7,0 ou 1,0', [7, 1]],
     ]);
     expect(told(paper)).not.toContain('3=8');
@@ -268,6 +350,74 @@ describe('the grades of a paper', () => {
       ([, name, mark]: string[]) => `${mark} ${name}`,
     ])
       expect(told(read(LIST.map((one) => [line(one)])))).toEqual(WHOLE);
+  });
+  it('are only of who is in the line, whatever else there is in it', () => {
+    // The number in the call after the name is no grade of whoever has none.
+    const after = people.map(({ name, number }, index) => [
+      `${name} - ${number}`,
+      index % 3 ? markAt(index) : '',
+    ]);
+    const paper = read([['Aluno', 'Prova'], ...after]) as Extract<Paper, { is: 'grades' }>;
+    expect(told(paper)).toEqual(WHOLE.filter((_, index) => index % 3));
+    expect(paper.unsure[0]).toMatchObject({ text: '1 ?', marks: [1] });
+    const texts = LIST.map(([number, name, mark]) => `${number}. ${name}: ${mark}`);
+    const cut = (index: number, text: string) => texts[index]!.replace(/[^:]+$/u, ` ${text}`);
+    Object.assign(texts, {
+      0: cut(0, '8/10'),
+      1: cut(1, '5,5 (rec)'),
+      2: cut(2, '6,0 pts.'),
+      3: cut(3, 'não fez'),
+    });
+    const line = read(texts.map((text) => [text])) as Extract<Paper, { is: 'grades' }>;
+    expect(line.unsure.map(({ student: { number } }) => number)).toEqual([1, 2]);
+    expect(told(line).slice(0, 3)).toEqual(['3=6', '4=NF', WHOLE[4]]);
+    // A grade before the name, without decimals, looks like the number in the call.
+    const before = LIST.map(([, name], index) => [`${index === 2 ? '10' : markAt(index)} ${name}`]);
+    expect((read(before) as typeof line).unsure).toMatchObject([{ text: '10 ?', marks: [] }]);
+    const noted = LIST.map((one) => [one[0]!, `${one[1]} (transf. 12/05)`, one[2]!]);
+    expect(told(read(noted))).toEqual(WHOLE);
+    expect(
+      told(read([['Prova', 'Aluno'], ...LIST.map(([, name, mark]) => [mark!, name!])])),
+    ).toEqual(WHOLE);
+  });
+  it('are not read when nobody knows of whom they are', () => {
+    const other = people.map((_, index) => people[(index + 5) % people.length]!.name);
+    const two = LIST.map(([, name, mark], index) => [name!, other[index]!, mark!]);
+    expect(told(read([['Aluno', 'Corrigido por', 'Prova'], ...two]))).toMatch(/dois nomes/u);
+    const apart = LIST.flatMap(([number, name, mark], index) =>
+      index < 6
+        ? [
+            [number!, name!, ''],
+            ['', '', mark!],
+          ]
+        : [[number!, name!, mark!]],
+    );
+    expect(told(read(apart))).toMatch(/não estão na linha dos nomes/u);
+  });
+  it('are of a part of the class when each part has its own', () => {
+    const heads = (head: string) => ['Nº', 'Aluno', head];
+    const apart = [heads('Prova'), ...LIST.slice(0, 20), heads('Paralela'), ...LIST.slice(20)];
+    expect(told(read(apart))).toBe('Achei 2 listas do 6A. Qual delas?');
+    // What is written under each student does not make another list of the next one.
+    const noted = LIST.flatMap((line) => [
+      [...line, ''],
+      ['', 'obs.: trouxe a tarefa', '', ''],
+    ]);
+    noted[0]![3] = '2';
+    expect(told(read([['Nº', 'Aluno', 'Prova', 'Faltas'], ...noted]))).toEqual(WHOLE);
+    // The second half is a lot shorter, and its grades have no decimals.
+    const whole = people.map(({ number, name }) => [
+      String(number),
+      name,
+      String(5 + (number % 4)),
+    ]);
+    const halves = whole.slice(0, 22).map((line, index) => [...line, ...(whole[22 + index] ?? [])]);
+    expect(told(read(halves))).toEqual(people.map(({ number }) => `${number}=${5 + (number % 4)}`));
+  });
+  it('are of any column that says so, and of a cell seen in two of them only once', () => {
+    const heads = ['Nº', 'Aluno', 'PROVA - DATA 12/03', 'PROVA - DATA 12/03', '2ª chamada'];
+    const rows = [heads, ...linesOf(people, (index) => [markAt(index), markAt(index), '7,0'])];
+    expect(cardsOf(read(rows))).toEqual(['PROVA - DATA 12/03', '2ª chamada']);
   });
   it('are none in a list of who came, in one with no grade, in a list of prices and in a letter', () => {
     const nobody = 'Achei 28 alunos do 6A, mas nenhuma nota ao lado.';
@@ -306,6 +456,8 @@ const docx = async (body: string) =>
 const paragraph = (text: string) => `<w:p><w:r><w:t>${text}</w:t></w:r></w:p>`;
 const cell = (text: string, more = '') => `<w:tc><w:tcPr>${more}</w:tcPr>${paragraph(text)}</w:tc>`;
 const row = (...cells: string[]) => `<w:tr>${cells.join('')}</w:tr>`;
+const DOT =
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
 type Put = (text: string, x: number, y: number) => void;
 async function pdf(draw: (page: PDFPage, line: Put, font: PDFFont) => void) {
   const book = await PDFDocument.create();
@@ -320,7 +472,8 @@ describe('a workbook', () => {
     const sheet = utils.aoa_to_sheet([
       ['Turma 6A', null, null, null],
       ['Nº', 'Aluno', 'Antiga', 'Nota'],
-      [1, 'Alana', 2, 8.3333],
+      // An average of 9,05, as it is kept there.
+      [1, 'Alana', 2, 9.049999999999999],
       [2, 'Breno', 2, '7,5'],
       [3, 'Saiu', 2, 1],
       [4, 'Davi', 2, 6],
@@ -342,10 +495,18 @@ describe('a workbook', () => {
     const texts = first!.rows.map((cells) => cells.filter(Boolean));
     expect(texts[0]).toEqual(['Turma 6A', 'Turma 6A', 'Turma 6A']);
     expect(texts.slice(2)).toEqual([
-      ['1', 'Alana', '8.3'],
+      ['1', 'Alana', '9.1'],
       ['2', 'Breno', '7,5'],
       ['4', 'Davi', '6'],
     ]);
+  });
+});
+
+describe('a page of a system that calls itself a workbook', () => {
+  it('is read as it is written: "8,0" is eight', async () => {
+    const page = `<html><table><tr><td>1</td><td>Alana</td><td>8,0</td></tr></table></html>`;
+    const [first] = await openFile(file(page, 'notas.xls'));
+    expect(first!.rows).toEqual([['1', 'Alana', '8,0']]);
   });
 });
 
@@ -382,9 +543,53 @@ describe('a Word document', () => {
         <w:p><w:r><mc:AlternateContent><mc:Choice>${box}</mc:Choice><mc:Fallback>${box}</mc:Fallback></mc:AlternateContent></w:r></w:p>`,
       ),
     );
-    expect(body!.rows[0]).toEqual(['Alana', '8,0']);
+    expect(body!.rows[0]).toEqual(['Alana\t8,0']);
     expect(inBox!.rows).toEqual([['Davi: 9,0']]);
     expect(others).toEqual([]);
+  });
+});
+
+describe('a Word document, as teachers make it', () => {
+  const read6A = async (body: string, choices: Choices = {}) =>
+    readPaper(await openFile(await docx(body)), known, choices);
+  const struck = (text: string) => `<w:r><w:rPr><w:strike/></w:rPr><w:t>${text}</w:t></w:r>`;
+  const table = (lines: readonly string[][], cellAt = (text: string) => cell(text)) =>
+    `<w:tbl>${lines.map((line) => row(...line.map((text) => cellAt(text)))).join('')}</w:tbl>`;
+  it('has the trimester in a table of its own, over the one with the list', async () => {
+    const title = table([['Escola Inventada', '3º TRIMESTRE']]);
+    expect(told(await read6A(title + paragraph('') + table(LIST)))).toMatch(/de outro trimestre/u);
+  });
+  it('has as many tabs as it takes a name to come under the heads', async () => {
+    const lines = LIST.map(([, name, mark], index) =>
+      [name, '\t'.repeat(index % 2 ? 1 : 3), mark, '\t', index ? '3,0' : ''].join(''),
+    );
+    const body = ['Aluno\t\t\tAV1\tAV2', ...lines]
+      .map((line) => paragraph(line.replaceAll('\t', '</w:t><w:tab/><w:t>')))
+      .join('');
+    const paper = await read6A(body);
+    expect(cardsOf(paper)).toEqual(['AV1', 'AV2']);
+    const first = (await read6A(body, { column: 0 })) as Extract<Paper, { is: 'grades' }>;
+    expect(told(first)).toEqual(WHOLE.slice(1));
+    // Only one of the two grades is there, and nobody knows which.
+    expect(first.unsure).toMatchObject([{ text: '5,0 ?', marks: [5] }]);
+  });
+  it('has cells to be filled in, and grades that were struck out', async () => {
+    const field = (inside: string) => `<w:sdt><w:sdtContent>${inside}</w:sdtContent></w:sdt>`;
+    const change = (index: number) =>
+      [
+        `<w:tc><w:p>${struck('1,0')}</w:p></w:tc>`,
+        `<w:tc><w:p>${struck('1,0')}<w:r><w:t>5,5</w:t></w:r></w:p></w:tc>`,
+        field(cell('6,0')),
+      ][index];
+    const lines = LIST.map(([number, name, mark], index) =>
+      row(cell(number!), cell(name!), change(index) ?? cell(mark!)),
+    );
+    const paper = (await read6A(`<w:tbl>${lines.join('')}</w:tbl>`)) as Extract<
+      Paper,
+      { is: 'grades' }
+    >;
+    expect(told(paper)).toEqual(WHOLE.slice(1));
+    expect(paper.unsure).toMatchObject([{ text: '1,0 (riscado)', marks: [1] }]);
   });
 });
 
@@ -422,11 +627,70 @@ describe('a PDF', () => {
     );
     expect(page!.rows).toEqual(columns);
   });
+  it('has the heads where a workbook puts them: at the left of each cell, with the numbers at its right', async () => {
+    const [page] = await openFile(
+      await pdf((_, line) => {
+        for (const [text, x] of [
+          ['Nota', 200] as const,
+          ['Faltas', 250] as const,
+          ['AV2', 300] as const,
+        ])
+          line(text, x, 700);
+        for (const [index, { name }] of people.slice(0, 12).entries()) {
+          line(`${index + 1}`, index > 8 ? 44 : 50, 680 - index * 18);
+          line(name, 58, 680 - index * 18);
+          line(markAt(index), 230, 680 - index * 18);
+          line(`${index % 3}`, 288, 680 - index * 18);
+        }
+      }),
+    );
+    // Nobody has the second assessment yet.
+    expect(told(readPaper([page!], known))).toEqual(WHOLE.slice(0, 12));
+  });
+  it('has a name in two lines with its grade halfway, a call to a note, and what was put over it', async () => {
+    const book = await PDFDocument.load(
+      await (
+        await pdf((page, line) => {
+          for (const [index, { name, number }] of people.slice(0, 6).entries()) {
+            const y = 700 - index * 30;
+            const [first, ...others] = name.split(' ');
+            line(first!, 80, y + 6);
+            line(others.join(' '), 80, y - 6.5);
+            line(String(number), 50, y);
+            if (index) line(markAt(index), 300, y);
+          }
+          page.drawText('1', { x: 317, y: 674, size: 7 });
+        })
+      ).arrayBuffer(),
+    );
+    const note = { Type: 'Annot', Subtype: 'FreeText', Rect: [298, 697, 330, 710], F: 4 };
+    const text = { Contents: PDFString.of('5,0'), DA: PDFString.of('/Helv 11 Tf 0 g') };
+    book.getPage(0).node.addAnnot(book.context.register(book.context.obj({ ...note, ...text })));
+    const paper = readPaper(await openFile(file(await book.save())), known);
+    expect(told(paper)).toEqual(WHOLE.slice(0, 6).filter((_, index) => index !== 1));
+    expect(paper).toMatchObject({ unsure: [{ text: '5,5*', marks: [5.5] }] });
+  });
+  it('is not read when a page of it is a photo, whatever a program guessed is written in it', async () => {
+    const book = await PDFDocument.create();
+    const font = await book.embedFont(StandardFonts.Helvetica);
+    const picture = await book.embedPng(DOT);
+    const [first, second] = [book.addPage([595, 842]), book.addPage([595, 842])];
+    const write = (page: PDFPage) => {
+      for (const [index, [number, name, mark]] of LIST.entries())
+        page.drawText(`${number} ${name} ${mark}`, { x: 50, y: 800 - index * 18, size: 11, font });
+    };
+    write(first);
+    second.pushOperators(setTextRenderingMode(TextRenderingMode.Invisible));
+    write(second);
+    for (const y of [0, 210, 420, 630])
+      second.drawImage(picture, { x: 0, y, width: 595, height: 211 });
+    await expect(openFile(file(await book.save()))).rejects.toThrow(
+      'A página 2 desse PDF é uma foto',
+    );
+  });
   it('is not read when it is only a photo of the paper', async () => {
     const book = await PDFDocument.create();
-    const picture = await book.embedPng(
-      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
-    );
+    const picture = await book.embedPng(DOT);
     book.addPage([595, 842]).drawImage(picture, { x: 0, y: 0, width: 595, height: 842 });
     await expect(openFile(file(await book.save()))).rejects.toThrow('Esse PDF é uma foto');
   });

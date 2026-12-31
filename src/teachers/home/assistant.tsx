@@ -47,7 +47,7 @@ import type { Grid } from './papers/lists';
 import type { Choices, Sheet, Unsure } from './papers/paper';
 import { isInFront, Pointing, usePointing } from './pointing';
 import { recordedDictation } from './recording';
-import { chosenIn } from './replies';
+import { agreedIn, chosenIn } from './replies';
 import type { Mood } from './robot/moods';
 import { Robot } from './robot/robot';
 import { deviceStore, reducedMotion } from './device';
@@ -275,15 +275,18 @@ type Read = {
 };
 const UNREAD: Read = { reading: null, did: null, asked: null, cost: 0 };
 /** How a request was made: out loud, or by choosing a card (`isCard`), which may say how it is to be read. */
-type Made = Pick<Card, 'how' | 'others' | 'teaches' | 'act'> & {
+type Made = Pick<Card, 'how' | 'others' | 'refused' | 'teaches' | 'act'> & {
   action?: AssistantActionV1;
   spoken?: Spoken;
   isCard?: boolean;
   /** What was sent, when it is what the request is. */
   file?: File;
 };
-const requestOf = ({ label, says = label, action, how, others, teaches, act }: Card) =>
-  [says, { action: action ?? undefined, isCard: true, how, others, teaches, act }] as const;
+const requestOf = ({ label, says = label, action, how, others, refused, teaches, act }: Card) =>
+  [
+    says,
+    { action: action ?? undefined, isCard: true, how, others, refused, teaches, act },
+  ] as const;
 /** Nothing, once the request is given up on. */
 const givenUp = (signal: AbortSignal) =>
   new Promise<null>((done) => signal.addEventListener('abort', () => done(null), { once: true }));
@@ -309,10 +312,10 @@ async function readIn(
     page,
     before,
     others,
-  }: {
+    refused,
+  }: Pick<AssistantRequestV1, 'before' | 'refused'> & {
     known: Known;
     page: string;
-    before: AssistantRequestV1['before'];
     others: readonly string[];
   },
   signal: AbortSignal,
@@ -324,7 +327,7 @@ async function readIn(
   const ask = (numbers?: readonly string[]) =>
     askClaude(
       askedOf(
-        { text, isSpoken, maybe: [...others, ...near], about },
+        { text, isSpoken, maybe: [...others, ...near], refused, about },
         { known, page, part: aim.part },
         before,
         numbers,
@@ -615,6 +618,7 @@ export function useAssistant({
     { choices, others }: Pick<Hearing, 'choices'> & { others: readonly string[] },
     goes?: Page,
   ): Came => {
+    const asked = [line, choices.map(({ label }) => label).join(', ')].join(' ');
     setAnswer({
       kind: 'said',
       line,
@@ -623,10 +627,10 @@ export function useAssistant({
       goes,
       cards: [
         ...choices.map((choice) => ({ ...choice, action: null })),
-        { label: 'Outra coisa', action: null, says: text, how: 'else', others },
+        { label: 'Outra coisa', action: null, says: text, how: 'else', others, refused: asked },
       ],
     });
-    return cameOf([line, choices.map(({ label }) => label).join(', ')].join(' '), UNREAD, true);
+    return cameOf(asked, UNREAD, true);
   };
   /** Does what was read of a request, or says why it cannot. */
   const settle = (text: string, { aim, heard }: Hearing, read: Read): Came => {
@@ -658,6 +662,7 @@ export function useAssistant({
       teaches,
       how = spoken ? 'heard' : 'typed',
       others = spoken?.others ?? [],
+      refused = '',
     }: Made,
   ): Promise<Came | null> => {
     call.current?.abort();
@@ -687,7 +692,7 @@ export function useAssistant({
       }
       if (is === 'doubt') return UNREAD;
       if (heard.isLost) return { ...UNREAD, reading: `${heard.label} não é uma turma sua.` };
-      return readIn(hearing, { known, page, before: talk.current, others }, signal);
+      return readIn(hearing, { known, page, before: talk.current, others, refused }, signal);
     };
     const [found] = await Promise.all([
       read().catch((cause: unknown) => {
@@ -794,14 +799,16 @@ export function useAssistant({
     report(file.name, came, from, { file });
   };
   /** A card of a question of the robot, said in a few words instead of touched. When it may be more than one of them,
-   * it goes on asking. */
+   * it goes on asking, and when it is none it is over. */
   const cardSaid = (texts: readonly string[], isSpoken: boolean) => {
     const { cards = [], line } = answer;
-    const some = line.endsWith('?') ? chosenIn(texts, cards, known, { isSpoken }) : null;
-    if (!some?.length) return null;
+    if (!cards.length || !line.endsWith('?')) return null;
+    const some = agreedIn(texts, { line, cards }) ?? chosenIn(texts, cards, known, { isSpoken });
+    if (!some) return null;
     const [first, ...others] = some.map((at) => cards[at]!);
-    if (!others.length) return first!.act?.() ?? take(...requestOf(first!));
-    setAnswer({ ...answer, cards: [first!, ...others] });
+    if (first && !others.length) return first.act?.() ?? take(...requestOf(first));
+    if (first) setAnswer({ ...answer, cards: [first, ...others] });
+    else close();
     return cameOf('', UNREAD, true);
   };
   /** The same of whose a grade is. */
@@ -1063,6 +1070,15 @@ export const wrongTold = (wrong: Wrong, max: number) =>
     ? `${pointsText(wrong)} passa de ${pointsText(max)}`
     : `Na folha: “${wrong.text}”`;
 export const wrongMark = (wrong: Wrong): Mark => (typeof wrong === 'number' ? wrong : null);
+/** Whoever of the class has nothing in the paper the grades came from. */
+function leftOut({ marks, wrong, doubts, lost }: Shown, students: readonly Student[]): string[] {
+  const said = new Set([
+    ...[...marks.keys(), ...wrong.keys()],
+    ...doubts.flatMap((doubt) => doubt.students),
+  ]);
+  const left = students.filter(({ id }) => !said.has(id));
+  return lost ? left.map((student) => nameIn(student, students)) : [];
+}
 /** Beside the room while grades wait: each as it was understood, to fix by hand. */
 export function ReviewPanel({
   group,
@@ -1086,6 +1102,7 @@ export function ReviewPanel({
     ...students.filter(({ id }) => first.has(id)),
     ...students.filter(({ id }) => who.includes(id) && !first.has(id)),
   ];
+  const left = leftOut(shown, students);
   return (
     <DeskPanelV1
       icon={ClipboardCheck}
@@ -1104,6 +1121,11 @@ export function ReviewPanel({
       {shown.lost?.length ? (
         <DeskGroupV1 label={`Não são do ${group.label}`}>
           <p className="ta-lost">{shown.lost.join(', ')}</p>
+        </DeskGroupV1>
+      ) : null}
+      {left.length ? (
+        <DeskGroupV1 label="Sem nota na folha">
+          <p className="ta-lost">{left.join(', ')}</p>
         </DeskGroupV1>
       ) : null}
       <DeskGroupV1 label="Uma por uma">

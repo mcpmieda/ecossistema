@@ -8,31 +8,30 @@ export type Cell =
   | { is: 'blank' }
   | { is: 'mark'; value: Given }
   | { is: 'odd'; text: string; marks: readonly Given[] };
-const BLANK: Cell = { is: 'blank' };
 
 /** A dash, or dots to be written over, are no grade. */
 const NOTHING = /^[\s.…\-–—_*]*$/u;
 /** Whoever did not do it, as teachers write it in a list. */
-const MISSED = /^(?:n ?\/? ?f|f|falt(?:a|ou)|ausente|n(?:ao)? (?:fez|compareceu))$/u;
+const MISSED = /^(?:n ?\/? ?f|f|falt(?:a|ou)|ausente|n(?:ao)? (?:fez|veio|compareceu))$/u;
 const POINTS = /^\d{1,3}(?:[.,]\d+)?$/u;
-
-const EITHER = ' ou ';
-const choicesIn = (text: string): Given[] =>
-  text.includes(EITHER)
-    ? text.split(EITHER).flatMap((one) => {
-        const cell = cellOf(one);
-        return cell.is === 'mark' ? cell.value : [];
-      })
-    : [];
-/** A cell of a list as a grade. More than two decimals, of an average, are rounded to what a grade takes. */
+/** A grade as it is written; more than two decimals, of an average, are rounded to what a grade takes. */
+function markIn(said: string): Given | null {
+  if (MISSED.test(said.replaceAll('.', ''))) return 'NF';
+  return POINTS.test(said) ? Math.round(Number(said.replace(',', '.')) * 100) / 100 : null;
+}
+/** The grades in what is not only one: "1,0 ou 7,0", "8/10", "5,5 (rec)". */
+const choicesIn = (said: string): Given[] => [
+  ...new Set(said.split(/[^\da-z.,]+|\bou\b/u).flatMap((one) => markIn(one) ?? [])),
+];
+/** A cell of a list as a grade. */
 export function cellOf(written: string): Cell {
   const text = written.replace(/\s+/gu, ' ').trim();
-  if (NOTHING.test(text)) return BLANK;
+  if (NOTHING.test(text)) return { is: 'blank' };
   const said = plain(text)
     .replace(/ ?½/gu, ',5')
     .replace(/(?<=\d) ?([.,]) ?(?=\d)/gu, '$1')
-    .replace(/ ?(?:pts?|pontos?)\.?$/u, '');
-  if (MISSED.test(said.replaceAll('.', ''))) return { is: 'mark', value: 'NF' };
-  if (!POINTS.test(said)) return { is: 'odd', text, marks: choicesIn(text) };
-  return { is: 'mark', value: Math.round(Number(said.replace(',', '.')) * 100) / 100 };
+    .replace(/ ?(?:pts?|pontos?)\.?$/u, '')
+    .replace(/(?<=\d)\.$/u, '');
+  const value = markIn(said);
+  return value === null ? { is: 'odd', text, marks: choicesIn(said) } : { is: 'mark', value };
 }
