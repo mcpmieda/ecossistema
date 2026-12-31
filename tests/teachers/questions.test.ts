@@ -305,7 +305,15 @@ describe('the many ways of the same question', () => {
       '',
       'most',
     ]);
-    expect(asked('quantas faltas', asked('como tá o {6A:4}?'))).toBeNull();
+    // Of them, when the class is not said.
+    const student = asked('como tá o {6A:4}?');
+    for (const said of ['quantas faltas?', 'e as faltas?', 'quantas faltas tem?'])
+      expect([said, asked(said, student)]).toEqual([said, { ...student, of: 'absences' }]);
+    expect(asked('quantas faltas tem a turma?', student)).toMatchObject({
+      do: 'classes',
+      of: 'absences',
+    });
+    expect(asked('quem tem mais faltas?', student)).toMatchObject({ do: 'students' });
     expect(brief('qual turma tem menos faltas')?.slice(3)).toEqual(['absences', '', 'least']);
   });
   it('is how somebody is, whatever is asked of them', () => {
@@ -352,6 +360,11 @@ describe('the many ways of the same question', () => {
     const absent = asked('quantas faltas o {6A:4} tem?');
     expect(asked('e a {6A:5}?', absent)).toMatchObject({ who: ['{6A:5}'], of: 'absences' });
     expect(of('e na prova?', absent)).toEqual(['', '', 'Prova']);
+    expect(of('e a nota?', absent)).toEqual(['', '', '']);
+    expect(of('e a nota no 2º trimestre?', absent)).toEqual(['', '2', '']);
+    expect(of('e o {6A:4}?', asked('quem mais faltou?'))).toEqual(['absences', '', '']);
+    expect(of('e o {6A:4}?', asked('quem tirou a maior nota?'))).toEqual(['', '', '']);
+    expect(of('como tá o {6A:4}?', asked('quem mais faltou?'))).toEqual(['', '', '']);
     expect(of('e as faltas dele?', asked('como tá o {6A:4}?'))).toEqual(['absences', '', '']);
   });
   it('is of the lessons', () => {
