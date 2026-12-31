@@ -60,7 +60,7 @@ Criar o environment `maintenance` antes da primeira execução real.
 Configuração esperada:
 
 - permitir deploy somente da branch `main`;
-- exigir revisão manual para a execução de Maintenance quando o plano permitir;
+- não exigir revisão manual: a troca automática pararia esperando por ela;
 - não armazenar private key de certificado como secret permanente do job.
 
 Repository Variable adicional:
@@ -71,7 +71,7 @@ As variáveis `ENTRA_TENANT_ID`, `WEB_APPLICATION_OBJECT_ID` e `GRAPH_APPLICATIO
 
 ## Fase A — dry-run
 
-O workflow `.github/workflows/entra-maintenance.yml` é manual e:
+O workflow `.github/workflows/entra-maintenance.yml`, à mão ou aos domingos:
 
 1. obtém assertion OIDC do GitHub;
 2. troca por token Graph de curta duração;
@@ -125,6 +125,12 @@ Executar uma rotação por alvo por vez: `rotate` → conferir run/deploy → `f
 ### Prazo e aviso
 
 Cada certificado vale 180 dias, e o servidor usa o mais novo do alvo. Vencidos os dois do Web, ninguém entra no Centro nem no Portal do Professor. A auditoria diária só anota "vence em breve" no resumo de uma execução verde do GitHub, que ninguém da escola vê; por isso a **Saúde do Centro** mostra até quando vale o primeiro alvo a vencer (cartão "Chaves da Microsoft") e fica amarela 45 dias antes e vermelha 10 dias antes, na página e no ponto da coluna lateral (responsável, 31/12/2026).
+
+### Troca automática (BN-DEC-181)
+
+Aos domingos, às 4h20, o mesmo workflow lê os prazos. Se o certificado mais antigo de algum alvo vence em até 60 dias, ele faz sozinho o `rotate` e o `finalize` do que vence primeiro, pelos mesmos passos e provas da troca à mão, um por semana (`scripts/entra/maintenance-due.ts`). Se falhar, tenta de novo no domingo seguinte. Com uma troca anterior pela metade, não faz nada e falha, até alguém olhar.
+
+Ela não acontece em dois casos, e aí quem avisa é o cartão da Saúde: o GitHub desliga os agendamentos de um repositório público parado há 60 dias, e a publicação usa os arquivos testados da última PR, guardados por 90 dias. Para parar a troca automática: GitHub › Actions › Entra Maintenance › Disable workflow.
 
 ## Reparo de certificado órfão
 
