@@ -1,6 +1,12 @@
 import { NOW } from './invented-school';
 import { describe, expect, it } from 'vitest';
-import { isOver, otherFor, placeFor, type Booking, type Free } from '../../src/teachers/home/bookings';
+import {
+  isOver,
+  otherFor,
+  placeFor,
+  type Booking,
+  type Free,
+} from '../../src/teachers/home/bookings';
 import { withoutNamesV1 as withoutNames } from '../../shared/teachers/names-v1';
 import { fluent } from '../../src/teachers/home/speech';
 import { tipsFor } from '../../src/teachers/home/tips';
