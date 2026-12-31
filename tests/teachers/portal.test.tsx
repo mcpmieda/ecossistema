@@ -72,8 +72,9 @@ const ENDED = {
 const finals = vi.fn((): object | Promise<object> => ENDED);
 /** What the school has, when the page reads it again. */
 let school = invented();
-/** What the school was told of each request. */
+/** What the school was told of each request, and the papers it was shown. */
 const told: AskedV1[] = [];
+const papers: File[] = [];
 /** What Claude was asked, and what it answers. */
 const asked: AssistantRequestV1[] = [];
 /** Nothing is that the school is not reached. */
@@ -127,6 +128,12 @@ const HISTORY = ((): ClassHistoryV1 => {
 })();
 globalThis.fetch = vi.fn(async (address: RequestInfo | URL, options?: RequestInit) => {
   const url = String(address);
+  if (url.includes('/teachers-paper?registro=1')) {
+    const form = options!.body as FormData;
+    told.push(JSON.parse(form.get('pedido') as string) as AskedV1);
+    papers.push(form.get('arquivo') as File);
+    return Response.json({ state: 'kept' });
+  }
   if (!url.includes('/teachers-portal')) return new Response(null, { status: 404 });
   if (url.includes('registro')) {
     told.push(JSON.parse(String(options!.body)) as AskedV1);
@@ -191,6 +198,7 @@ beforeEach(() => {
   localStorage.clear();
   sent.length = 0;
   told.length = 0;
+  papers.length = 0;
   claude = { state: 'off' };
   onLeave.mockClear();
   openYear.mockClear();
@@ -1069,6 +1077,14 @@ describe('the robot’s field', () => {
 });
 
 describe('a paper with the grades of the class', () => {
+  // What reads one only comes with the first, and takes longer than a question waits here.
+  beforeAll(() =>
+    Promise.all(
+      ['open', 'paper', 'workbook'].map(
+        (name) => import(`../../src/teachers/home/papers/${name}.ts`),
+      ),
+    ),
+  );
   const people = () => SCHOOL.classes[0]!.students;
   /** A workbook, as the teacher picks it from the clip. */
   const send = async (rows: (string | number | null)[][], name = 'notas.xlsx') => {
@@ -1132,7 +1148,29 @@ describe('a paper with the grades of the class', () => {
     expect(await screen.findByText('28 notas do 6A')).toBeTruthy();
     expect(within(row(BRENO)).getByRole<HTMLInputElement>('textbox').value).toBe('5,0');
   });
-  it('says why it is not read, and puts nothing on the page', async () => {
+  it('is shown to the school with what was read of it, and so is each answer about it', async () => {
+    open('sala');
+    await send([
+      ['Nº', 'Aluno', 'AV1', 'AV2'],
+      ...list((index) => [index ? 7 : '8/10', 4]),
+      [null, 'Ricardo Nunes', 9, 4],
+    ]);
+    await act(async () => void fireEvent.click(await screen.findByRole('button', { name: 'AV1' })));
+    await vi.waitFor(() => expect(told).toHaveLength(2));
+    expect(told[0]).toMatchObject({
+      from: 'paper',
+      text: 'notas.xlsx',
+      said: 'Qual coluna eu lanço? AV1, AV2',
+      by: 'page',
+      where: '6A, sala',
+    });
+    expect(told[1]).toMatchObject({ from: 'card', text: 'AV1', by: 'page' });
+    expect(told[1]!.said).toMatch(
+      /^Prova do 6A: Breno Barreto Lima 7,0; .* Não ficou claro: Alana Barreto Prado “8\/10”\. Fora da turma: Ricardo Nunes\.$/u,
+    );
+    expect(papers.map(({ name }) => name)).toEqual(['notas.xlsx']);
+  });
+  it('says why it is not read, puts nothing on the page and does not leave the device', async () => {
     open('sala');
     await sendFile(new File(['%PDF'], 'notas.pdf', { type: 'video/mp4' }));
     expect(await screen.findByText(/^Esse tipo de arquivo eu não leio/u)).toBeTruthy();
@@ -1144,6 +1182,30 @@ describe('a paper with the grades of the class', () => {
     expect(await screen.findByText('Não achei uma lista com notas de uma turma sua.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Gravar' })).toBeNull();
     expect(sent).toHaveLength(0);
+    // Nor does its name, which may say what it is.
+    expect(told.map(({ text, by }) => [text, by])).toEqual([
+      ['Arquivo .pdf', 'nobody'],
+      ['Arquivo .xlsx', 'nobody'],
+    ]);
+    expect(papers).toHaveLength(0);
+  });
+  it('leaves the device, with only some names of the class, when the teacher says that it is of it', async () => {
+    open('sala');
+    await send([
+      ['Alana', 7],
+      ['Breno', 8],
+      ['Ricardo Nunes', 5],
+      ['Sílvia Prates', 6],
+    ]);
+    expect(await screen.findByText(/^Só 2 dos 4 nomes dessa lista são do 6A/u)).toBeTruthy();
+    expect(told.map(({ text }) => text)).toEqual(['Arquivo .xlsx']);
+    expect(papers).toHaveLength(0);
+    const card = within(screen.getByLabelText('Pedir ao portal')).getByRole('button', {
+      name: '6A',
+    });
+    await act(async () => void fireEvent.click(card));
+    await vi.waitFor(() => expect(papers.map(({ name }) => name)).toEqual(['notas.xlsx']));
+    expect(told[1]).toMatchObject({ from: 'paper', text: 'notas.xlsx' });
   });
   it('is not taken over grades that wait in another assessment, nor where grades are closed', async () => {
     open('sala');
