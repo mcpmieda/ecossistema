@@ -95,11 +95,11 @@ it('keeps absent data unknown while the first read is pending', async () => {
   expect(readHealth.mock.calls[0]![1]?.signal?.aborted).toBe(true);
 });
 
-it('shows until when the key of the sign-in lasts, and says so before it ends', async () => {
+it('shows until when the keys at Microsoft last, and says so before the first ends', async () => {
   render(page());
   await flush();
   expect(readHealth.mock.calls[0]![1]?.body).toBe('{"keys":true}');
-  expect(metric('Chave do login').getByText('Sem dados', { selector: 'h3' })).toBeTruthy();
+  expect(metric('Chaves da Microsoft').getByText('Sem dados', { selector: 'h3' })).toBeTruthy();
   expect(screen.getByRole('heading', { name: 'Verificações básicas normais' })).toBeTruthy();
   readHealth.mockImplementation(async () =>
     Response.json({ ...sample(), microsoftKeysUntil: '2026-10-21T02:00:00.000Z' }),
@@ -107,8 +107,8 @@ it('shows until when the key of the sign-in lasts, and says so before it ends', 
   await advance(5_000);
   fireEvent.click(screen.getByRole('button', { name: 'Atualizar' }));
   await flush();
-  expect(metric('Chave do login').getByText('Até 20/10/2026')).toBeTruthy();
-  expect(metric('Chave do login').getByText('Atenção')).toBeTruthy();
+  expect(metric('Chaves da Microsoft').getByText('Até 20/10/2026')).toBeTruthy();
+  expect(metric('Chaves da Microsoft').getByText('Atenção')).toBeTruthy();
   expect(screen.getByRole('heading', { name: 'Há pontos de atenção' })).toBeTruthy();
 });
 

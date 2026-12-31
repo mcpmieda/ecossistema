@@ -288,14 +288,14 @@ function MicrosoftKeysMetric({
   return (
     <Metric
       icon={KeyRound}
-      title="Chave do login"
+      title="Chaves da Microsoft"
       value={
         until
           ? `Até ${schoolIsoDateV1(new Date(until)).split('-').reverse().join('/')}`
           : 'Sem dados'
       }
       state={microsoftKeysStateV1(until, now)}
-      detail="A chave com que o Centro fala com a Microsoft. Se vencer sem ser trocada, ninguém entra no Centro nem no Portal do Professor. O aviso começa 45 dias antes."
+      detail="A primeira a vencer das três chaves com que o Centro fala com a Microsoft: a do login, a que lê contas e grupos e a que muda contas. Sem a do login, ninguém entra no Centro nem no Portal do Professor. O aviso começa 45 dias antes."
     />
   );
 }
