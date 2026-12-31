@@ -5,7 +5,7 @@ import { payAskV1, takeAskV1 } from './asks-v1';
 import { enterPortalV1, type PortalPersonV1 } from './portal-v1';
 
 /*
- * The photo of a list of grades, copied by Claude (BN-DEC-181). It only writes down what is on the paper: the page finds
+ * The photo of a list of grades, copied by Claude (BN-DEC-182). It only writes down what is on the paper: the page finds
  * whose each grade is, and none is saved before the teacher says yes. The model is not the one chosen for the requests:
  * of all that were measured, it is the one that does not put a grade on the line of another student.
  */

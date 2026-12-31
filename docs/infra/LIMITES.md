@@ -55,7 +55,7 @@ O primeiro de cada hora custa mais porque guarda as regras para os seguintes. No
 
 Com 17 professores e 5 pedidos à IA por dia de aula, uns US$ 16 por mês no Opus, US$ 10 no Sonnet e menos de US$ 1 no Haiku. Os tetos ficam na mesma tela, por professor no dia e para a escola no mês. No teto, o robô continua com o que entende sozinho.
 
-### A foto da lista (BN-DEC-181)
+### A foto da lista (BN-DEC-182)
 
 Medido em 31/12/2026, no site, com 139 folhas inventadas e 5.170 notas: impressas, cadernos e diários, 48 delas com letra feia ou corrida e 4 fotografadas de lado. "Trocadas" são as notas que iriam erradas para conferir; "perguntou", as que viram pergunta.
 

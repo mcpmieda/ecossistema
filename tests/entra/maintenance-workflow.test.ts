@@ -6,6 +6,7 @@ describe('Entra Maintenance workflow', () => {
   it.each([
     'validate-runtime-credential',
     'maintenance-plan',
+    'maintenance-due',
     'maintenance-rotate',
     'certificate-validity',
   ])('loads scripts/entra/%s.ts under Node strip-only TypeScript', (name) => {

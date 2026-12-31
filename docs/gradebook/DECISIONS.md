@@ -4046,15 +4046,42 @@ aparece as mensagens que ele mandou para o robo? Pra gente conferir."
 - "Quem usou" mostra quem tem pedido guardado, também dos meses anteriores: no dia 1º a lista ficava vazia.
 - **Migration:** `gradebook-simplified/0046`, a aplicar ANTES do deploy.
 
-## BN-DEC-181 - A foto da lista é copiada pelo Claude, e o robô pega a folha para ler
+## BN-DEC-180 - O robô diz em que sala fica cada turma
+
+**Responsável, 31/12/2026**, ao autorizar a sugestão da PR #1839.
+
+- O robô responde na hora, sem IA, em que sala fica uma turma, em que salas o professor dá aula num dia e a sala da aula de agora e da
+  próxima. Vale a sala que a Secretaria põe em Painel › Turmas e salas.
+- A resposta abre o mapa da escola e acende as salas perguntadas; o resto escurece. "Quais são as minhas turmas?" faz o mesmo e, quando
+  são de todas as salas, a escola inteira acende. Pedidos do responsável, no mesmo dia: "ele poderia abrir o mapa da escola e acender a
+  sala, ou então as salas que o professor pediu" e "se for toda a escola, acende toda escola".
+- Com notas ditas ao robô e ainda não gravadas, ele pergunta antes se é para gravar ou descartar. Sem resposta, nada muda: a página fica
+  e as notas continuam esperando.
+- Quando ninguém pergunta da sala, a lista de aulas de um dia continua sem ela.
+- "Sala" também quer dizer turma na fala da escola. Só é a sala da escola quando o professor pergunta qual é, em que sala ou onde fica.
+
+## BN-DEC-181 - As chaves da Microsoft são trocadas sozinhas, aos domingos
+
+**Responsável, 31/12/2026**: "eu pensei que já tinha automação pra renovar essa chave sozinho" e, com ela pronta, "pode ligar" (PR #1844).
+
+- São três as chaves com que o sistema fala com a Microsoft: a do login, a que lê contas e grupos e a que muda contas. Cada uma vale 180
+  dias. Aos domingos, às 4h20, o GitHub troca a que vence primeiro, se faltam até 60 dias, uma por semana, e publica o site de novo.
+- A chave nova é feita ali na hora, vai direto para a Cloudflare e não fica guardada no GitHub. Antes de valer, ela é provada na Microsoft;
+  a anterior continua de reserva.
+- A Saúde mostra até quando vale a primeira e avisa 45 dias antes. É o que resta se a troca falhar, ou se o GitHub desligar o agendamento,
+  o que ele faz num repositório público parado há 60 dias.
+- Guia: `docs/infra/ENTRA_MAINTENANCE_OIDC.md`.
+
+## BN-DEC-182 - A foto da lista é copiada pelo Claude, e o robô pega a folha para ler
 
 **Data:** 31/12/2026. **Origem:** responsável: "o professor consegue mandar uma foto com a lista da turma e as notas e a ia insere e pede
 para confirmar. Essa foto deve reconhecer letra escrita a mão, foto de impressao, texto escrito a mão"; "Procura na Internet umas letras
 mais feias, números mais feios [...] Pra você treinar"; "Nessa animação aqui de lendo, o robô pega um papel e escaneia com o olho até ler".
 
 - O clipe abre três escolhas: **Tirar foto**, no celular, com a câmera dele; **Escolher foto**; e **Documento**.
-- **É a exceção à BN-DEC-161:** a foto leva para fora da escola o nome e a nota de quem está na folha. Ela fica até 30 dias na Anthropic e
-  não treina nada. Nos pedidos ao robô continua sem sair nenhum nome.
+- **É a exceção à BN-DEC-161, escolhida pelo responsável** ("1. Claude", em 31/12/2026) entre ler no Claude, ler na Cloudflare e cobrir os
+  nomes: a foto leva para fora da escola o nome e a nota de quem está na folha. Ela fica até 30 dias na Anthropic e não treina nada. Nos
+  pedidos ao robô continua sem sair nenhum nome.
 - **O Claude só copia a folha.** De quem é cada nota, quem diz é o portal, com as regras dos documentos (BN-DEC-177), e nada é gravado sem o
   "Gravar". Enquanto o professor confere, a foto fica ao lado da lista.
 - **O modelo é o Opus**, qualquer que seja o do Painel: em 139 folhas inventadas foi o que não trocou nenhuma nota que uma pessoa consegue

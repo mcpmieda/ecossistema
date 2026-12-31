@@ -178,9 +178,8 @@ const IS_ITSELF = new Set(
   atestado ata edital seminario seminarios aniversario aniversarios conteudo conteudos calendario portal projetores
   projeto projetos diretoria secretaria tela proximo ultimo ultima mesma patio ginasio mochila cadeado ventilador desenho receita
   exercicio assunto resposta monitor inspetor extintor folhas dias fila botas silencio animada desanimada atenta boa
-  doida otima agitada quieta cheia vazia ansiosa nervosa intimidada estimulada estressada esquisita`.split(
-    /\s+/u,
-  ),
+  doida otima agitada quieta cheia vazia ansiosa nervosa intimidada estimulada estressada esquisita
+  sextos setimos oitavos nonos salas certeza`.split(/\s+/u),
 );
 /** What comes before a class, or opens one. */
 const BEFORE_CLASS = /^(?:[nd][ao]|pr[ao]|ao|turma)$/iu;

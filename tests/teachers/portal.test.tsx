@@ -776,7 +776,9 @@ describe('the robot’s field', () => {
       const [request] = asked;
       expect(request).toMatchObject({ before: [], about: '1', numbers: [] });
       expect(request!.now[0]).toMatch(/^Agora: quarta-feira, 10\/03\/2027, 08:5/u);
-      expect(request!.now.join('\n')).toMatch(/6A \(28\), 8A \(24\), 9A \(29\)/u);
+      expect(request!.now.join('\n')).toMatch(
+        /6A \(28, sala 6\), 8A \(24, sala 8\), 9A \(29, sala 3\)/u,
+      );
       expect(request!.now.at(-1)).toMatch(
         /a tabela de notas do 6A, no 1º trimestre.*Prova \(8,5\)/u,
       );
@@ -1023,6 +1025,58 @@ describe('the robot’s field', () => {
       expect(document.querySelector('.ts-sheet h1')!.textContent).toMatch(/^6A/u);
       fireEvent.click(screen.getByLabelText('Fechar'));
       expect(waiting()).toBe('1 nota do 6A');
+    });
+    describe('before the school opens, which is another page', () => {
+      const asks =
+        /^O 8A fica na sala 8\. Antes de abrir o mapa, quer gravar ou descartar as 2 notas/u;
+      const askRoom = async () => {
+        open('notas');
+        await say('na prova o 26 tirou 8 e o 27 tirou 7', '2 notas do 6A');
+        await ask('qual é a sala do 8A?');
+        expect(await screen.findByText(asks)).toBeTruthy();
+        expect([location.hash, sent]).toEqual(['#notas', []]);
+      };
+      const shines = () =>
+        [...document.querySelectorAll('.sm-sign button[data-asked="true"]')].map(
+          (one) => one.textContent,
+        );
+      it.each(['Gravar', 'pode gravar'])('saves them, and can go back on it: %s', async (yes) => {
+        await askRoom();
+        await (yes === 'Gravar' ? press(yes) : ask(yes));
+        expect(await screen.findByText('2 notas lançadas. O 8A fica na sala 8.')).toBeTruthy();
+        await vi.waitFor(() => expect(sent).toHaveLength(1), 3000);
+        await go('escola');
+        await act(async () => void (await import('../../src/teachers/home/school-map')));
+        await vi.waitFor(() => expect(shines()).toEqual(['8A']), 3000);
+        await press('Desfazer');
+        expect(await screen.findByText(/^Desfeito/u)).toBeTruthy();
+        expect(shines()).toEqual([]);
+      });
+      it.each(['Descartar', 'descarta as notas'])('gives up on them: %s', async (no) => {
+        await askRoom();
+        await (no === 'Descartar' ? press(no) : ask(no));
+        expect(await screen.findByText('O 8A fica na sala 8.')).toBeTruthy();
+        expect(location.hash).toBe('#escola');
+        expect(sent).toEqual([]);
+        await go('notas');
+        expect(document.querySelector('.tr-field[data-waiting]')).toBeNull();
+      });
+      it.each(['não', 'deixa pra lá', 'cancela'])('keeps them waiting, there: %s', async (none) => {
+        await askRoom();
+        await ask(none);
+        await vi.waitFor(() => expect(waiting()).toBe('2 notas do 6A'));
+        expect([location.hash, sent]).toEqual(['#notas', []]);
+      });
+      it('stays with the one that cannot be saved as it is', async () => {
+        open('notas');
+        await say('na prova o 26 tirou 8 e o 27 tirou 70', '1 nota do 6A');
+        await ask('onde fica o 8A?');
+        await screen.findByText(/quer gravar ou descartar as 2 notas/u);
+        await press('Gravar');
+        await vi.waitFor(() => expect(sent).toHaveLength(1), 3000);
+        expect(location.hash).toBe('#notas');
+        expect(document.querySelectorAll('.tr-field[data-waiting="wrong"]')).toHaveLength(1);
+      });
     });
     it('does not mix them with those of another assessment', async () => {
       open('notas');
