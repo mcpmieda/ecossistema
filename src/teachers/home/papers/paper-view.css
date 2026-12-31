@@ -1,0 +1,28 @@
+/*
+ * The paper beside the grades that came from it: it is read, and so nothing is over it.
+ */
+.tp-paper {
+  overflow: auto;
+  max-height: 74svh;
+  border-radius: 18px;
+  background: rgb(8 10 46 / 0.45);
+  overscroll-behavior: contain;
+}
+.tp-paper button {
+  display: block;
+  width: 100%;
+  cursor: zoom-in;
+}
+.tp-paper img {
+  display: block;
+  width: 100%;
+  max-height: 74svh;
+  object-fit: contain;
+}
+.tp-paper[data-near='true'] button {
+  width: 220%;
+  cursor: zoom-out;
+}
+.tp-paper[data-near='true'] img {
+  max-height: none;
+}

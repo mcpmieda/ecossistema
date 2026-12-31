@@ -320,6 +320,21 @@ function partOfPaper(
   );
 }
 
+/** The grades of every column of a paper that is of a class, for another reading of it to be compared with. */
+export function columnsFor(
+  grids: readonly Grid[],
+  known: Known,
+  { id, label }: SchoolClass,
+): Pick<Sheet, 'marks' | 'doubts' | 'unsure' | 'lost'>[] {
+  const finder = finderOf(known.grades[id]!);
+  const lists = grids
+    .flatMap((grid) => listsIn(grid, finder))
+    .filter((list) => ofClass(list, new Map([[label, finder]]), known.group));
+  return joined(lists, finder).flatMap((list) =>
+    columnsOf(list).map(({ at }) => gradesOf(list, at, finder)),
+  );
+}
+
 /** Reads the grades of a paper, with what was already answered about it. */
 export function readPaper(grids: readonly Grid[], known: Known, choices: Choices = {}): Paper {
   const classes = classesOf(known);
