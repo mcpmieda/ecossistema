@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AskedLineV1 } from '../../../shared/teachers/assistant-v1';
 import type {
   MarkHistoryV1,
@@ -283,18 +283,83 @@ it('has who writes down what is said chosen by the school, with how each of them
   await waitFor(() => expect(sent).toEqual([{ operation: 'assistant', ears: 'cloudflare' }]));
 });
 
-it('teaches the robot what the school writes', async () => {
-  const user = await open('assistente', 'Ensinar o robô');
-  const teach = screen.getByRole<HTMLButtonElement>('button', { name: 'Ensinar' });
-  expect(teach.disabled).toBe(true);
-  await user.type(
-    screen.getByRole('textbox', { name: /^Uma regra por linha/u }),
-    'AV1 é a Prova. ',
-  );
-  await user.click(teach);
-  await waitFor(() =>
-    expect(sent).toEqual([{ operation: 'assistant', lessons: 'AV1 é a Prova.' }]),
-  );
+describe('what the school teaches the robot', () => {
+  const [PROVA, CARD] = ['AV1 é a Prova.', 'Ver a nota de um aluno é abrir o cartão dele.'];
+  /** The school's answers to what is taught: each comes only when it is let. */
+  let answers: (() => void)[];
+  let isAway: boolean;
+  const box = () =>
+    screen.getByRole<HTMLTextAreaElement>('textbox', { name: /sem nome de aluno/u });
+  const rules = () =>
+    within(screen.getByRole('list', { name: 'O que ele aprendeu' }))
+      .getAllByRole('listitem')
+      .map(({ textContent }) => textContent);
+  const begin = async (lessons = '') => {
+    panel = { ...panel, assistant: { ...panel.assistant, lessons } };
+    const read = fetch;
+    vi.stubGlobal('fetch', async (address: string, init?: RequestInit) => {
+      if (init?.method !== 'POST') return read(address, init);
+      const { operation: _, ...now } = JSON.parse(String(init.body)) as Extract<
+        TeachersPanelChangeV1,
+        { operation: 'assistant' }
+      >;
+      sent.push({ operation: 'assistant', ...now });
+      await new Promise<void>((done) => answers.push(done));
+      if (isAway) return new Response(null, { status: 503 });
+      panel = { ...panel, assistant: { ...panel.assistant, ...now } };
+      return Response.json(panel);
+    });
+    return open('assistente', 'Ensinar o robô');
+  };
+  beforeEach(() => void ([answers, isAway] = [[], false]));
+
+  it('is in the list at once, and says when the school has it', async () => {
+    const user = await begin(PROVA);
+    const teach = screen.getByRole<HTMLButtonElement>('button', { name: 'Ensinar' });
+    expect(teach.disabled).toBe(true);
+    await user.type(box(), `${CARD} `);
+    await user.click(teach);
+    expect(rules()).toEqual([CARD, PROVA]);
+    expect(box().value).toBe('');
+    expect(screen.getByText('Salvando…')).toBeTruthy();
+    // Nothing else waits for it.
+    await user.click(screen.getByRole('switch', { name: 'Reservar' }));
+    expect(screen.getByRole<HTMLInputElement>('switch', { name: 'Reservar' }).checked).toBe(false);
+    expect(sent).toEqual([{ operation: 'assistant', lessons: `${CARD}\n${PROVA}` }]);
+    answers.shift()!();
+    await screen.findByText('Salvo');
+    // One change after the other: the answer to the first would undo the second.
+    await waitFor(() => expect(sent.at(-1)).toEqual({ operation: 'assistant', bookings: false }));
+    answers.shift()!();
+    await waitFor(() => expect(panel.assistant.bookings).toBe(false));
+    expect(rules()).toEqual([CARD, PROVA]);
+  });
+  it('is back in the box when the school did not keep it', async () => {
+    isAway = true;
+    const user = await begin(PROVA);
+    await user.type(box(), CARD);
+    await user.click(screen.getByRole('button', { name: 'Ensinar' }));
+    answers.shift()!();
+    expect(await screen.findByText('Não salvo')).toBeTruthy();
+    expect(rules()).toEqual([PROVA]);
+    expect(box().value).toBe(CARD);
+  });
+  it('is put right where it is, or taken away once the school says yes', async () => {
+    const user = await begin(`${CARD}\n${PROVA}`);
+    await user.click(screen.getByRole('button', { name: `Mudar a regra: ${PROVA}` }));
+    expect(box().value).toBe(PROVA);
+    await user.clear(box());
+    await user.type(box(), 'AV1 é o Teste.');
+    await user.click(screen.getByRole('button', { name: 'Ensinar' }));
+    expect(rules()).toEqual([CARD, 'AV1 é o Teste.']);
+    answers.shift()!();
+    await screen.findByText('Salvo');
+    await user.click(screen.getByRole('button', { name: `Tirar a regra: ${CARD}` }));
+    expect(sent).toHaveLength(1);
+    await say(user, 'Tirar');
+    await waitFor(() => expect(rules()).toEqual(['AV1 é o Teste.']));
+    expect(sent.at(-1)).toEqual({ operation: 'assistant', lessons: 'AV1 é o Teste.' });
+  });
 });
 
 it('shows what a teacher asked of the robot, who understood it and for how much', async () => {
