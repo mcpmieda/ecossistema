@@ -4,9 +4,10 @@ import react from '@vitejs/plugin-react';
 import { version as pdfjs } from 'pdfjs-dist/package.json';
 import { defineConfig } from 'vite';
 import { browserBoundaryV1 } from './build/browser-boundary-v1';
+import { openAgainV1 } from './build/open-again-v1';
 
 export default defineConfig({
-  plugins: [react(), tailwindcss(), browserBoundaryV1('admin')],
+  plugins: [react(), tailwindcss(), browserBoundaryV1('admin'), openAgainV1()],
   resolve: {
     alias: {
       '@': path.resolve(import.meta.dirname, './src'),

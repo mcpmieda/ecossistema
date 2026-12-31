@@ -66,7 +66,7 @@ beforeAll(async () => {
       SELECT '${account}',student_uid,'pending-activation' FROM gradebook.aluno;
     INSERT INTO student_portal.audit_event(event_id,occurred_at,actor_id,scope_json,kind,result,request_id,version,raw_ip,ip_expires_at)
       VALUES(gen_random_uuid(),statement_timestamp()-interval '1 day','${account}','{}','login','success',gen_random_uuid(),0,
-        '192.0.2.69',statement_timestamp()-interval '1 minute'),
+        '192.0.2.69',statement_timestamp()-interval '20 minutes'),
       (gen_random_uuid(),statement_timestamp()-interval '13 months','${account}','{}','login','success',gen_random_uuid(),0,NULL,NULL);
     INSERT INTO student_portal.live_event_outbox_v1(source_event_id,audience,domain,academic_year,version,account_id,occurred_at,next_attempt_at,attempts,delivered_at)
       VALUES(gen_random_uuid(),'admin','portal',2026,'synthetic:live:1','${account}',statement_timestamp(),statement_timestamp()-interval '6 minutes',2,NULL),

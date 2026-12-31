@@ -1,10 +1,7 @@
 import { cleanupPortalLiveEventsV1 } from '../live/live-outbox-v1';
-import { cleanupPortalV1 } from '../maintenance/retention-v1';
+import { cleanupPortalV1, PORTAL_CLEANUP_EVERY_MINUTES_V1 } from '../maintenance/retention-v1';
 import type { PortalCompositionEnvV1 } from './config-v1';
 import { portalDatabaseV1 } from './database-v1';
-
-/** The retention cleanups run every this many minutes (the scheduled minute itself runs every minute). */
-export const PORTAL_CLEANUP_EVERY_MINUTES_V1 = 10;
 
 /** The pruning runs on the hour: each grade typed in the teachers' portal leaves an edition behind, of
  * some 7 KB, and a day of the end of a trimester has thousands (docs/infra/LIMITES.md). */

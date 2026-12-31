@@ -1,6 +1,7 @@
 import type { RuntimeEnv } from '../env';
 import { requireAuth, AuthenticationError, SESSION_COOKIE } from '../auth/session';
 import { AuthorizationError } from '../auth/roles';
+import { graphCredentials, webCredentials } from '../auth/technical-identity';
 import { capabilitiesForSession, requireCapability } from '../auth/capabilities';
 import {
   centroApiRequestAllowedV1,
@@ -11,6 +12,7 @@ import {
 } from '../http/security';
 import type { TrustedAdminContextV1 } from '../../shared/student-portal-contracts/ports-v1';
 import { healthDeadlineV1, readHealthJsonV1 } from '../../shared/health-io-v1';
+import { isPlainRecordV1 } from '../../shared/plain-record-v1';
 import {
   emptyPortalHistoryV1,
   isHistoryRequestV1,
@@ -31,6 +33,7 @@ import {
   PROVIDER_HEALTH_ROUTE_V1,
   isPublicProviderHealthV1,
 } from '../../shared/public-provider-health-v1';
+import { accountsIdentityV1 } from './accounts/accounts-graph-v1';
 import { readPublicProviderHealthV1 } from './system-health-providers-v1';
 import { collectSystemHealthV1, createSystemHealthCacheV1 } from './system-health-source-v1';
 type MonitorBindingV1 = {
@@ -109,11 +112,30 @@ async function monitorReplyV1(
   if (!valid(snapshot)) throw new Error('health-monitor-unavailable');
   return reply(snapshot);
 }
+/** Every certificate is made for this long (entra-maintenance.yml and docs/infra/CONTAS.md). */
+const CERTIFICATE_MS_V1 = 180 * 86_400_000;
+/**
+ * When the first of the school's keys at Microsoft ends: the sign-in's, the one that reads accounts
+ * and groups, and the one that changes accounts, each by its newest slot, which is the one used.
+ * Null where they are not set (a local run).
+ */
+function microsoftKeysUntilV1(env: RuntimeEnv): string | null {
+  try {
+    const accounts = accountsIdentityV1(env);
+    const newest = [webCredentials(env), graphCredentials(env)]
+      .concat(accounts ? [graphCredentials(accounts)] : [])
+      .map(([credential]) => Date.parse(credential!.createdAt));
+    return new Date(Math.min(...newest) + CERTIFICATE_MS_V1).toISOString();
+  } catch {
+    return null;
+  }
+}
 async function currentReplyV1(
   path: string,
   binding: MonitorBindingV1 | undefined,
   context: TrustedAdminContextV1,
   env: RuntimeEnv,
+  asksKeys: boolean,
 ): Promise<Response> {
   if (path === CAPACITY_ROUTE_V1)
     return monitorReplyV1(
@@ -138,16 +160,17 @@ async function currentReplyV1(
   }
   // Auth is checked on EVERY call, including cache hits. Only anonymous aggregates are cached.
   const cache = snapshotCacheV1(binding ?? absentBindingCacheKey, env);
+  const snapshot = await cache(() =>
+    collectSystemHealthV1({
+      production: (env.RUNTIME_ENVIRONMENT ?? 'production') === 'production',
+      readPortal:
+        binding && typeof binding.monitoring === 'function'
+          ? () => binding.monitoring(context)
+          : undefined,
+    }),
+  );
   return reply(
-    await cache(() =>
-      collectSystemHealthV1({
-        production: (env.RUNTIME_ENVIRONMENT ?? 'production') === 'production',
-        readPortal:
-          binding && typeof binding.monitoring === 'function'
-            ? () => binding.monitoring(context)
-            : undefined,
-      }),
-    ),
+    asksKeys ? { ...snapshot, microsoftKeysUntil: microsoftKeysUntilV1(env) } : snapshot,
   );
 }
 /** The history or signals page the Portal monitor answers, or an empty one without it. */
@@ -207,9 +230,10 @@ export async function handleSystemHealthRequestV1(
     };
     const binding = env.PORTAL_SERVICE as unknown as MonitorBindingV1 | undefined;
     if (history || signals) return await pageReplyV1(history, binding, context, body);
-    if (!body || typeof body !== 'object' || Array.isArray(body) || Object.keys(body).length !== 0)
+    const asksKeys = isPlainRecordV1(body) && body.keys === true;
+    if (!isPlainRecordV1(body) || Object.keys(body).length !== (asksKeys ? 1 : 0))
       throw new HttpError(400, 'health-invalid-body');
-    return await currentReplyV1(path, binding, context, env);
+    return await currentReplyV1(path, binding, context, env, asksKeys);
   } catch (error) {
     return errorReplyV1(error);
   }

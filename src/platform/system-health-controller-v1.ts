@@ -100,7 +100,7 @@ export function createHealthMonitorV1(options: OptionsV1 = {}) {
         (signal) =>
           postHealthV1(
             '/api/platform/system-health',
-            {},
+            { keys: true },
             isSystemHealthSnapshotV1,
             signal,
             undefined,

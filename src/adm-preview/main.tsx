@@ -71,6 +71,9 @@ function syntheticHealth(): SystemHealthSnapshotV1 {
             },
     },
     publicEntry: { outcome: 'ok', status: 200, durationMs: 120, observedAt: at },
+    microsoftKeysUntil: new Date(
+      Date.now() + (status === 'chave' ? 30 : 150) * 86_400_000,
+    ).toISOString(),
   };
 }
 

@@ -46,8 +46,8 @@ O ledger `revision_event` e a autoridade de revisões são dados de integridade,
 
 | Sinal | Limiar | Reação |
 |---|---|---|
-| IP expirado/auditoria antiga | qualquer pendência | attention; executar mais passagens de cleanup e confirmar redução |
-| IP expirado há mais de5min | qualquer pendência | intervention; restabelecer expurgo, investigar falha de cron e verificar retenção |
+| IP expirado/auditoria antiga | há mais de 15 min (passou uma limpeza, que roda a cada 10 min, sem levar) | attention; executar mais passagens de cleanup e confirmar redução |
+| IP expirado | há mais de 35 min (passaram três limpezas) | intervention; restabelecer expurgo, investigar falha de cron e verificar retenção |
 | Consulta aguardando lock | idade da consulta≥1000ms | attention; verificar operação concorrente; não retirar locks nem excluir ano para liberar |
 | Lock timeout/statement timeout | contador>0 | observar SQLSTATE agregado55P03/57014, reduzir concorrência e investigar; resposta deve continuar503 sem detalhes do driver |
 | Falha de chave, driver ou integridade | unavailable | manter fail-closed; conferir configuração/versões, sem fallback ou reativação |
