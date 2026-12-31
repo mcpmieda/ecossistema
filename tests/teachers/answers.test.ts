@@ -317,7 +317,11 @@ describe('a teacher with two subjects in a class', () => {
     // The absences are the same, whatever the subject.
     const absent = { of: 'absences', part: '', is: '>', value: 5 } as const;
     expect(read({ ...STUDENTS, of: 'absences', where: [absent] }, at).line).toMatch(
-      /: 11 de 81 alunos \(14%\)\. \{6A:6\} \(6A\), \{6A:13\} \(6A\)/u,
+      /: 11 de 81 alunos \(14%\)\. Por turma: 6A, 4; 8A, 3; 9A, 4\. \{6A:6\} \(6A\), \{6A:13\} \(6A\)/u,
+    );
+    // One class is no list of them, whatever the subjects.
+    expect(read({ ...STUDENTS, classes: ['6A'], where: [...BELOW] }, at).line).not.toMatch(
+      /Por turma/u,
     );
   });
   it('is only of the absences of the month when only they are asked for', () => {

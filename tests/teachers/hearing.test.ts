@@ -277,6 +277,67 @@ describe('what is heard right', () => {
   });
 });
 
+describe('several classes at once', () => {
+  const alone = (said: string, last: AssistantActionV1 | null = null) =>
+    hear([said], 'typed', known, { last, isGoingOn: last !== null }).alone;
+  const asked = (said: string, last: AssistantActionV1 | null = null) => {
+    const { did } = alone(said, last);
+    return did && 'classes' in did ? `${did.do} ${did.classes.join(' ')}` : did;
+  };
+  it.each([
+    ['onde ficam o 7A e o 7B?', 'rooms 7A 7B'],
+    ['qual a sala do 6A, 7B e 9C', 'rooms 6A 7B 9C'],
+    ['qual sala fica o 6A o 6B o 6C e o 7D', 'rooms 6A 6B 6C 7D'],
+    ['a sala do 7A e a do 7B', 'rooms 7A 7B'],
+    ['O 7ºA, B E C FICAM ONDE', 'rooms 7A 7B 7C'],
+    ['qual a sala do sétimo a e do sétimo b', 'rooms 7A 7B'],
+    // What is asked of each of them is said again.
+    ['a sala do 7A, a sala do 7B e a sala do 8C', 'rooms 7A 7B 8C'],
+    ['em que sala fica o 7A e em que sala fica o 7B', 'rooms 7A 7B'],
+    ['o 7C e o 7D são na mesma sala?', 'rooms 7C 7D'],
+    ['quais as salas dos oitavos e dos nonos', 'rooms 8A 8B 8C 8D 9A 9B 9C'],
+    ['quem tá abaixo no 7A, no 7B e no 8A?', 'students 7A 7B 8A'],
+    ['quem mais faltou no 7a e b', 'students 7A 7B'],
+    ['quem passou no sexto, sétimo e nono ano', 'students 6A 6B 6C 7A 7B 7C 7D 9A 9B 9C'],
+    ['quantos alunos tem o 6A e o 6B?', 'classes 6A 6B'],
+    ['quantos alunos tem o sexto ano e o nono', 'classes 6A 6B 6C 9A 9B 9C'],
+    ['o que falta lançar no 6a e no 7a', 'classes 6A 7A'],
+    ['como estão o 7A e o 7B?', 'classes 7A 7B'],
+    ['compara o 7A, o 7B e o 7C', 'classes 7A 7B 7C'],
+    // Whatever is between them, none is left out.
+    ['qual é melhor, 7A, 7B ou 7C?', 'classes 7A 7B 7C'],
+    ['o 7A tá melhor que o 7B e o 7C?', 'classes 7B 7C 7A'],
+  ])('is of all of them: %s', (said, wanted) => expect(asked(said)).toBe(wanted));
+  it('goes on to others, and from them', () => {
+    const { did } = alone('quem tá abaixo no 7B?');
+    expect(asked('e no 8A e no 8B?', did)).toBe('students 8A 8B');
+    expect(asked('8A e 8B', did)).toBe('students 8A 8B');
+    expect(asked('e o 7C e o 7D?', alone('onde fica o 7B?').did)).toBe('rooms 7C 7D');
+    expect(asked('e quem mais faltou?', alone('quem tá abaixo no 7A e no 7B?').did)).toBe(
+      'students 7A 7B',
+    );
+  });
+  it.each([
+    // Never more than one class for a grade, a booking or a page.
+    'todos do 7A e do 7B tiraram 10',
+    'o 3 do 7A e o 5 do 7B tiraram 8',
+    'reserva o projetor pro 7A e pro 7B',
+    'abre o 7A e o 7B',
+    'que dia eu dou aula no 7A e no 7B?',
+    // Each of them has its own question, or something else is between them.
+    'quem passou no 7A e quem reprovou no 7B',
+    'qual a sala do 7A e a média do 7B?',
+    'quem saiu do 7A e foi pro 7B',
+    'não é a sala do 7B é a do 8A',
+    'quem tá abaixo do 6A ao 7D',
+    'quem tá abaixo nos sextos e quem passou nos nonos',
+    // It is a grade, or the place in the call.
+    'quem tirou 7 e 8 no sexto ano',
+  ])('is for Claude: %s', (said) =>
+    expect(alone(said)).toMatchObject({ isRead: false, did: null }),
+  );
+});
+
 describe('a name as the microphone writes it', () => {
   /** Of the 9A, in sight, and of the 6A. */
   const HERE = ['Walisson Prado', 'Mikael Lima', 'Ruan Reis', 'Tales Moura', 'Thalles Prado'];

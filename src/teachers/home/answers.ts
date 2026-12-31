@@ -427,6 +427,18 @@ function countTold(
   const whom = isOfIt ? `${all} que ${stayed} nela` : many(all, 'aluno');
   return `${fits} de ${whom} (${percentOf(fits, all)})`;
 }
+/** How many are in each of a few classes, when not everybody is named, with the class. */
+function eachTold(
+  rows: readonly Row[],
+  groups: readonly SchoolClass[],
+  calledIn: (group: SchoolClass) => string,
+): string {
+  if (roomsOf(groups).length < 2 || groups.length > FEW || rows.length <= FEW) return '';
+  const each = groups.map(
+    (group) => `${calledIn(group)}, ${rows.filter((one) => one.group === group).length}`,
+  );
+  return `Por turma: ${each.join('; ')}. `;
+}
 /** The first of them, each with what they have. Whoever has no grade in the final recovery has no points to
  * tell. */
 function whoTold(
@@ -502,14 +514,8 @@ export function studentsTold(asked: ActionV1<'students'>, known: Known): Told {
   const fits = new Set(named.map(({ ref }) => ref)).size;
   // Of an assessment, the year is the three of them together.
   const title = WORDS[of === 'mark' && period === 'year' ? 'sum' : of][first];
-  // Of a few classes, how many in each.
-  const isEach = groups.length > 1 && groups.length <= FEW;
-  const counts = groups.map(
-    (group) => `${calledIn(group)}, ${rows.filter((one) => one.group === group).length}`,
-  );
-  const each = isEach ? `Por turma: ${counts.join('; ')}. ` : '';
   const head = where.length
-    ? `${capital(conditions)}${at}: ${countTold(fits, where, groups, known)}${went}. ${each}`
+    ? `${capital(conditions)}${at}: ${countTold(fits, where, groups, known)}${went}. ${eachTold(rows, groups, calledIn)}`
     : `${title}${ofPart(nameIn(part))}${at}: `;
   return {
     line: head + whoTold(named, action) + isLast,
