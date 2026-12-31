@@ -1,5 +1,6 @@
 import type { RuntimeEnv } from '../env';
 import { HttpError } from '../http/security';
+import { storageKeyV1 } from '../platform/test-year-v1';
 import { ISBN, naturalName, upper } from '../../shared/library/library';
 import { one, Refusal, rows, today, type Db, type Tx } from './db';
 
@@ -8,8 +9,8 @@ const STORAGE = 'https://knzzyqgafdkwzjmdrfea.supabase.co/storage/v1/object/libr
 export const PHOTO_MAX_BYTES = 1024 * 1024;
 
 function storageHeaders(env: RuntimeEnv, extra: Record<string, string> = {}): Headers {
-  const key = env.PHOTO_STORAGE_SERVICE_KEY;
-  if (!key) throw new HttpError(503, 'Unavailable');
+  if (!env.PHOTO_STORAGE_SERVICE_KEY) throw new HttpError(503, 'Unavailable');
+  const { key } = storageKeyV1(env.PHOTO_STORAGE_SERVICE_KEY);
   return new Headers({ apikey: key, Authorization: `Bearer ${key}`, ...extra });
 }
 
@@ -109,7 +110,7 @@ export async function deletePhoto(db: Db, env: RuntimeEnv, id: number): Promise<
 
 /** Removes files from Storage. A failure only leaves an unreachable file behind: it is logged. */
 export async function removeFiles(env: RuntimeEnv, paths: string[]): Promise<void> {
-  if (!paths.length) return;
+  if (!paths.length || !storageKeyV1(env.PHOTO_STORAGE_SERVICE_KEY ?? '').removes) return;
   try {
     const response = await fetch(STORAGE, {
       method: 'DELETE',

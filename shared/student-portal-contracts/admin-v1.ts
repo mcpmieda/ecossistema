@@ -53,6 +53,8 @@ export const trustedAdminContextV1 = z
     authenticatedAt: instantV1,
     capability: z.enum(['platform.settings.read', 'platform.settings.write']),
     clientIp: z.union([z.ipv4(), z.ipv6()]).nullable().optional(),
+    /** Asked by a page in the school year of test (BN-DEC-187). */
+    testYear: z.literal(true).optional(),
   })
   .strict();
 

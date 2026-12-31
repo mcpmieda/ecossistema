@@ -147,7 +147,8 @@ async function keepOfV1(
   return answer({ state: 'kept' });
 }
 function failureOfV1(cause: unknown): Response {
-  if (cause instanceof TeachersPortalClosedV1) return answer({ state: 'closed' }, cause.status);
+  if (cause instanceof TeachersPortalClosedV1)
+    return answer({ state: 'closed', testWeeks: cause.testWeeks }, cause.status);
   if (cause instanceof RefusedV1)
     return answer({ state: 'refused', reason: cause.reason } satisfies TeachersPortalAnswerV1, 409);
   return answer({ state: 'unavailable' }, requestErrorStatusV1(cause, 503));

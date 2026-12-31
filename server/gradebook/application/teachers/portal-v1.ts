@@ -64,9 +64,13 @@ export type PortalPersonV1 = {
   /** The year asked for, when it is not the one the portal opens on by itself. */
   readonly year?: number;
 };
-/** The portal is not open to this person: closed for everybody, or without access to it. */
+/** The portal is not open to this person: closed for everybody, or without access to it. With the one of the
+ * test year open to them (BN-DEC-187), how far behind its day is. */
 export class TeachersPortalClosedV1 extends Error {
   readonly status = 403;
+  constructor(readonly testWeeks: number | null = null) {
+    super('teachers-portal-closed');
+  }
 }
 
 /** SQL: the day from which the portal opens on a year (`y`): 2 January, unless the school says another. */
@@ -156,8 +160,13 @@ export async function enterPortalV1(
     FROM gradebook.painel_professores p LEFT JOIN gradebook.professor_conta c ON c.oid=$1::uuid AND c.no_grupo`,
     [oid, offer ?? null],
   );
-  if (!person.admin && !(yesV1(row?.open) && yesV1(row?.access)))
-    throw new TeachersPortalClosedV1();
+  if (!person.admin && !(yesV1(row?.open) && yesV1(row?.access))) {
+    const [test] = await tx.query<{ semanas: number }>(
+      'SELECT semanas FROM ano_teste.estado WHERE ano_teste.aberto_v1($1::uuid)',
+      [oid],
+    );
+    throw new TeachersPortalClosedV1(test?.semanas);
+  }
   const all = JSON.parse(row!.years as string) as (YearTaughtV1 & { come: boolean })[];
   const come = all.filter((one) => one.come).slice(0, yesV1(row!.past) ? undefined : 1);
   const asked = offer === undefined ? person.year : row!.of_offer;

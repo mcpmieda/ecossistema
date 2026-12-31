@@ -1,3 +1,6 @@
+import { isInTestYearV1 } from '../../shared/test-year/test-year-v1';
+import { SCHOOL } from '../school';
+
 const orNothing = (store: () => Storage) => () => {
   try {
     return store();
@@ -9,6 +12,8 @@ const orNothing = (store: () => Storage) => () => {
 export const deviceStore = orNothing(() => localStorage);
 /** What stays in this tab, through other pages. */
 export const tabStore = orNothing(() => sessionStorage);
+/** Whose what is kept on this device is: what a teacher types in the test year never meets what is theirs in the school. */
+export const deviceOwner = () => (isInTestYearV1 ? 'teste-' : '') + SCHOOL.teacher.oid;
 /** Written down where there is room for it. */
 export const keepIn = (store: Storage | null, name: string, value: string): void => {
   try {

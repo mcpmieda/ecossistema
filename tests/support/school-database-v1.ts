@@ -4,6 +4,7 @@ import {
   createGradebookPostgresDatabaseFromSqlV1,
   type GradebookPostgresDatabaseV1,
 } from '../../server/gradebook/persistence/postgres/postgres-database-v1';
+import { markedV1, openSchoolSqlV1 } from '../../server/platform/test-year-v1';
 import { SCHOOL_TIME_ZONE_V1 } from '../../shared/school-time-zone-v1';
 import { DEFAULT_RISK_V1 } from '../../shared/student-portal-contracts/policy-v1';
 import type { StudentPortalPostgresSqlV1 } from '../../server/student-portal/persistence/postgres-persistence-v1';
@@ -51,7 +52,7 @@ const ORDER = [
   ['student-portal', '0058'],
   ['gradebook-simplified', '0038', '0041'],
   ['student-portal', '0059', '0061'],
-  ['gradebook-simplified', '0042', '0046'],
+  ['gradebook-simplified', '0042', '0047'],
 ] as const;
 
 /** The numbered migrations of a folder, as `folder/file`. */
@@ -169,6 +170,11 @@ export const gradebookDatabaseV1 = (database: PGlite): GradebookPostgresDatabase
     ...roleSqlV1(database, 'gradebook_app'),
     end: async () => undefined,
   });
+/** The same on the copy of the test year. */
+export const testYearDatabaseV1 = (database: PGlite): GradebookPostgresDatabaseV1 =>
+  createGradebookPostgresDatabaseFromSqlV1(
+    openSchoolSqlV1(markedV1(''), () => roleSqlV1(database, 'gradebook_app')),
+  );
 
 const DAY = 86_400_000;
 /** The school's day, so many days from today. */

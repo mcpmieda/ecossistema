@@ -22,7 +22,7 @@ import {
 import { readAbsences, readHistory, readRecoveries, REFUSALS, saveChange } from '../server';
 import { withMark } from './assistant';
 import { newsOf } from './changes';
-import { deviceStore } from './device';
+import { deviceOwner, deviceStore } from './device';
 import {
   createKeeper,
   keyOf,
@@ -165,7 +165,7 @@ export function useGrades(onTell: Tell) {
     createKeeper({
       save: saveChange,
       store: deviceStore(),
-      owner: SCHOOL.teacher.oid,
+      owner: deviceOwner(),
       onState: setSaving,
       onNow: (place, now) => {
         become([{ ...place, to: now }]);

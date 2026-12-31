@@ -1,6 +1,8 @@
 import { StrictMode, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { forgetPhotoStoreV1 } from '../features/student-photos/photo-store-v1';
+import { schoolNowV1 } from '../shared/test-year/test-year-v1';
+import { TestYearBarV1 } from '../shared/test-year/test-year-bar-v1';
 import { TeachersApp } from './app';
 import { isoOf } from './school';
 import { backInPlace, signIn, signOut } from './session';
@@ -13,13 +15,14 @@ addEventListener('pageshow', (event) => {
 });
 
 function useClock() {
-  const [date, setDate] = useState(() => new Date());
+  const [date, setDate] = useState(schoolNowV1);
   useEffect(() => {
-    const opened = isoOf(new Date());
-    const timer = setInterval(() => setDate(new Date()), 10_000);
+    const opened = isoOf(schoolNowV1());
+    const timer = setInterval(() => setDate(schoolNowV1()), 10_000);
     // The portal of a day is not the one of the next: a page left open overnight starts again.
     const seen = () => {
-      if (document.visibilityState === 'visible' && isoOf(new Date()) !== opened) location.reload();
+      if (document.visibilityState === 'visible' && isoOf(schoolNowV1()) !== opened)
+        location.reload();
     };
     document.addEventListener('visibilitychange', seen);
     return () => {
@@ -49,6 +52,7 @@ function TeachersPage() {
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
+    <TestYearBarV1 />
     <TeachersPage />
   </StrictMode>,
 );

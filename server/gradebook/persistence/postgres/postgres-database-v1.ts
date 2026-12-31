@@ -1,5 +1,6 @@
 import type { GradebookPostgresValueV1, GradebookPostgresScalarV1 } from './postgres-values-v1';
 import { scalarTextV1 } from '../../../../shared/scalar-text-v1';
+import { openSchoolSqlV1 } from '../../../platform/test-year-v1';
 export type { GradebookPostgresScalarV1 } from './postgres-values-v1';
 
 type PostgresFactoryV1 = typeof import('postgres');
@@ -241,20 +242,22 @@ export async function createGradebookPostgresDatabaseV1(
     throw new Error('gradebook-postgres-connection-string-missing');
   }
   const postgres = postgresModuleDefault(await import('postgres'));
-  const sql: GradebookPostgresSqlV1 = postgres(connectionString, {
-    max: options.maximumConnections ?? 5,
-    fetch_types: false,
-    prepare: true,
-    connect_timeout: options.connectTimeoutSeconds ?? 10,
-    idle_timeout: options.idleTimeoutSeconds ?? 2,
-    max_lifetime: options.maximumLifetimeSeconds ?? 60,
-    connection: {
-      application_name: 'ecossistema-escola-gradebook',
-      statement_timeout: options.statementTimeoutMilliseconds ?? 30_000,
-      lock_timeout: options.lockTimeoutMilliseconds ?? 5000,
-      idle_in_transaction_session_timeout: options.idleInTransactionTimeoutMilliseconds ?? 30_000,
-    },
-  });
+  const sql = openSchoolSqlV1<GradebookPostgresSqlV1>(connectionString, (address) =>
+    postgres(address, {
+      max: options.maximumConnections ?? 5,
+      fetch_types: false,
+      prepare: true,
+      connect_timeout: options.connectTimeoutSeconds ?? 10,
+      idle_timeout: options.idleTimeoutSeconds ?? 2,
+      max_lifetime: options.maximumLifetimeSeconds ?? 60,
+      connection: {
+        application_name: 'ecossistema-escola-gradebook',
+        statement_timeout: options.statementTimeoutMilliseconds ?? 30_000,
+        lock_timeout: options.lockTimeoutMilliseconds ?? 5000,
+        idle_in_transaction_session_timeout: options.idleInTransactionTimeoutMilliseconds ?? 30_000,
+      },
+    }),
+  );
   return createGradebookPostgresDatabaseFromSqlV1(sql);
 }
 

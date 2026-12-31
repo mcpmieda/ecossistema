@@ -75,11 +75,10 @@ async function yearV1(tx: TxV1, year: number): Promise<YearV1> {
     [year],
   );
   if (!row) throw new TeachersPanelRefusalV1(404);
-  // The years of before the Smecel list never had their grades in the portal.
-  const report = isReportYearV1(year);
   return {
-    fromPortal: report && yesV1(row.from_portal),
-    locked: !report || yesV1(row.locked),
+    fromPortal: yesV1(row.from_portal),
+    // The years of before the Smecel list have their grades where they always had.
+    locked: !isReportYearV1(year) || yesV1(row.locked),
   };
 }
 

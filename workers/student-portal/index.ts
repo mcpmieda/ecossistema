@@ -36,6 +36,8 @@ import { portalDatabaseV1 } from '../../server/student-portal/composition/databa
 import type { PortalCompositionEnvV1 } from '../../server/student-portal/composition/config-v1';
 import { allowPortalLiveDrainV1 } from '../../server/student-portal/composition/live-drain-v1';
 import { dispatchPortalLiveEventsV1 } from '../../server/student-portal/live/live-outbox-v1';
+import { portalOnTestYearV1 } from '../../server/platform/test-year-v1';
+import { TEST_YEAR_HEADER_V1, TEST_YEAR_PARAMETER_V1 } from '../../shared/test-year-v1';
 type PortalEnvV1 = PortalWorkerEnv &
   PortalCompositionEnvV1 & {
     /** 'notas-onedrive-sync': that Worker runs the minute's work next to the database; the cron here rests. */
@@ -43,6 +45,10 @@ type PortalEnvV1 = PortalWorkerEnv &
     /** Notices to the school's mailbox (production only; restricted sender and recipient). */
     readonly ALERT_EMAIL?: AlertEmailBindingV1;
   };
+
+/** The school or, for a request of the Centro that says so, its test year (BN-DEC-187). */
+const envForV1 = (env: PortalEnvV1, context: unknown): PortalEnvV1 =>
+  (context as { testYear?: unknown } | null)?.testYear === true ? portalOnTestYearV1(env) : env;
 
 /** The minute's scheduled work (retention, live outbox, health history, signals and seal totals). */
 async function scheduledWorkV1(env: PortalEnvV1, scheduledTime: number): Promise<void> {
@@ -83,7 +89,14 @@ export class PortalSelfEntrypoint extends WorkerEntrypoint<
   PortalWorkerEnv & PortalCompositionEnvV1
 > {
   override fetch(request: Request): Promise<Response> {
-    return servePortalSelfV1(request, this.env, this.ctx);
+    const isInTestYear =
+      request.headers.has(TEST_YEAR_HEADER_V1) ||
+      new URL(request.url).searchParams.has(TEST_YEAR_PARAMETER_V1);
+    return servePortalSelfV1(
+      request,
+      isInTestYear ? portalOnTestYearV1(this.env) : this.env,
+      this.ctx,
+    );
   }
 }
 export class PortalAdminEntrypoint extends WorkerEntrypoint<PortalEnvV1> {
@@ -105,7 +118,9 @@ export class PortalAdminEntrypoint extends WorkerEntrypoint<PortalEnvV1> {
   }
   async drainLive(context: unknown): Promise<boolean> {
     if (!allowPortalLiveDrainV1(this.env, context)) return false;
-    this.ctx.waitUntil(dispatchPortalLiveEventsV1(this.env).catch(() => undefined));
+    this.ctx.waitUntil(
+      dispatchPortalLiveEventsV1(envForV1(this.env, context)).catch(() => undefined),
+    );
     return true;
   }
   async monitoring(context: unknown) {
@@ -124,20 +139,21 @@ export class PortalAdminEntrypoint extends WorkerEntrypoint<PortalEnvV1> {
     return portalHealthReviewRpcV1(this.env, context);
   }
   async query(context: unknown, request: unknown) {
-    return portalAdminRpcV1(this.env, 'query', context, request);
+    return portalAdminRpcV1(envForV1(this.env, context), 'query', context, request);
   }
   /** The Banco's printed report cards: the students' active QR, read only. */
   async reportCardQrs(context: unknown, request: unknown) {
-    return portalReportCardQrRpcV1(this.env, context, request);
+    return portalReportCardQrRpcV1(envForV1(this.env, context), context, request);
   }
   /** The Banco's report cards: the students' selos brilhantes, as the Painel do Aluno counts them. */
   async reportCardSeals(context: unknown, request: unknown) {
-    return portalReportCardSealsRpcV1(this.env, context, request);
+    return portalReportCardSealsRpcV1(envForV1(this.env, context), context, request);
   }
   async command(context: unknown, request: unknown) {
-    const result = await portalAdminRpcV1(this.env, 'command', context, request);
+    const env = envForV1(this.env, context);
+    const result = await portalAdminRpcV1(env, 'command', context, request);
     if (['committed', 'qr'].includes(result.state))
-      this.ctx.waitUntil(dispatchPortalLiveEventsV1(this.env).catch(() => undefined));
+      this.ctx.waitUntil(dispatchPortalLiveEventsV1(env).catch(() => undefined));
     return result;
   }
 }

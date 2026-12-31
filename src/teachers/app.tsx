@@ -1,5 +1,6 @@
 import { useEffect, useState, type ComponentType } from 'react';
 import { forgetPhotoStoreV1, openPhotoStoreV1 } from '../features/student-photos/photo-store-v1';
+import { isInTestYearV1, openTestYearV1 } from '../shared/test-year/test-year-v1';
 import { Entrance } from './entrance';
 import { openSchool } from './school';
 import { inPlaceOf, isOut, PortalAwayError, readPortal } from './server';
@@ -36,7 +37,12 @@ async function enter(): Promise<At> {
     if (!inPlaceOf()) await keptPhotos(portal.teacher.oid);
     return { kind: 'in', Pages: (await import('./home/portal')).HomePortal };
   } catch (cause) {
-    const status = cause instanceof PortalAwayError ? cause.status : 0;
+    const { status, testWeeks } = cause instanceof PortalAwayError ? cause : new PortalAwayError(0);
+    if (testWeeks !== null || (isInTestYearV1 && status !== 401 && status !== 0)) {
+      // Into the test year, which is open to them, or out of it, closed by now.
+      openTestYearV1(testWeeks);
+      return { kind: 'asking' };
+    }
     if (status === 401 || status === 403) void forgetPhotoStoreV1();
     if (status === 401) return { kind: 'signed-out' };
     return { kind: 'refused', problem: PROBLEMS[status] ?? AWAY };

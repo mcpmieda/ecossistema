@@ -7,6 +7,8 @@ import { GROUPS_PATH_V1 } from '../../shared/platform-groups-v1';
 import { LOCK_PATH_V1 } from '../../shared/platform-lock-v1';
 import { PLATFORM_CAPABILITIES } from '../../shared/platform-contract';
 import { SCHOOL_LETTERHEAD_PATH_V1 } from '../../shared/school-letterhead-v1';
+import { TEST_YEAR_PATH_V1 } from '../../shared/test-year-v1';
+import { TestYearBarV1 } from '../shared/test-year/test-year-bar-v1';
 import type { SystemHealthSnapshotV1 } from '../../shared/system-health-v1';
 import type { PlatformIdentityV1 } from '../platform/platform-identity-v1';
 import { previewAuditV1 } from './audit-preview-v1';
@@ -212,7 +214,8 @@ function answerV1(request: PreviewRequestV1): Promise<Response> | Response | nul
     return json(previewOneDriveSyncV1(init.body));
   if (path === '/api/gradebook/import-diagnostics' && (init?.method ?? 'GET') === 'GET')
     return json(previewAuditV1());
-  if (LOCAL_SERVER.test(path)) return nativeFetch(request.input, init);
+  if (LOCAL_SERVER.test(path) || path === TEST_YEAR_PATH_V1)
+    return nativeFetch(request.input, init);
   // A healthy system; `?saude=attention` or `?saude=critical` in the address shows the others.
   if (path === '/api/platform/system-health') return json(syntheticHealth());
   return null;
@@ -250,6 +253,7 @@ const root = document.getElementById('root');
 if (!root) throw new Error('Preview root missing');
 createRoot(root).render(
   <StrictMode>
+    <TestYearBarV1 />
     <App />
   </StrictMode>,
 );

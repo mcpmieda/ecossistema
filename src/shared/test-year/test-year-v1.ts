@@ -1,0 +1,74 @@
+import {
+  TEST_YEAR_HEADER_V1,
+  TEST_YEAR_PARAMETER_V1,
+  TEST_YEAR_PATH_V1,
+  type TestYearAnswerV1,
+  type TestYearOperationV1,
+} from '../../../shared/test-year-v1';
+
+/*
+ * The school year of test (BN-DEC-187) on this side: it is of the tab, from the moment its page opens until
+ * it leaves, and every request of that page says so. Another tab, or this one after the page is closed, is in the
+ * school. An address with `?teste=` and how far behind the day is opens in it.
+ */
+const KEY = 'ano-teste';
+const WEEK_MS = 7 * 86_400_000;
+
+function openedInV1(): number | null {
+  const address = new URL(location.href);
+  const asked = address.searchParams.get(TEST_YEAR_PARAMETER_V1);
+  try {
+    if (asked !== null) {
+      sessionStorage.setItem(KEY, asked);
+      address.searchParams.delete(TEST_YEAR_PARAMETER_V1);
+      history.replaceState(history.state, '', address);
+    }
+    const kept = asked ?? sessionStorage.getItem(KEY);
+    return kept !== null && /^\d{1,3}$/u.test(kept) ? Number(kept) : null;
+  } catch {
+    // A browser that keeps nothing of a tab has no test year.
+    return null;
+  }
+}
+/** How many weeks behind the school's day is in the test year this page is in; null in the school. */
+export const TEST_WEEKS_V1 = openedInV1();
+export const isInTestYearV1 = TEST_WEEKS_V1 !== null;
+
+if (isInTestYearV1) {
+  const ask = window.fetch.bind(window);
+  window.fetch = (input, init) => {
+    const request = new Request(input, init);
+    if (new URL(request.url).origin === location.origin)
+      request.headers.set(TEST_YEAR_HEADER_V1, '1');
+    return ask(request);
+  };
+}
+
+/** The day and the time at the school. */
+export const schoolNowV1 = () => new Date(Date.now() - (TEST_WEEKS_V1 ?? 0) * WEEK_MS);
+
+/** Opens this tab again in the test year or, with null, in the school. */
+export function openTestYearV1(weeks: number | null): void {
+  if (weeks === null) sessionStorage.removeItem(KEY);
+  else sessionStorage.setItem(KEY, String(weeks));
+  location.reload();
+}
+
+/** The copy there is, or what became of it; undefined when the school did not answer. */
+export async function requestTestYearV1(
+  operation?: TestYearOperationV1,
+): Promise<TestYearAnswerV1['testYear'] | undefined> {
+  try {
+    const response = await fetch(TEST_YEAR_PATH_V1, {
+      cache: 'no-store',
+      ...(operation && {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ operation }),
+      }),
+    });
+    return response.ok ? ((await response.json()) as TestYearAnswerV1).testYear : undefined;
+  } catch {
+    return undefined;
+  }
+}

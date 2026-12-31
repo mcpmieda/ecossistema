@@ -1,4 +1,5 @@
 import postgres from 'postgres';
+import { openSchoolSqlV1 } from '../../platform/test-year-v1';
 import { PortalRateLimitErrorV1 } from '../observability/operation-burst-v1';
 import type { StudentPortalPostgresSqlV1 } from '../persistence/postgres-persistence-v1';
 import { PortalYearErrorV1 } from './http-v1';
@@ -18,21 +19,25 @@ type PortalSqlLifecycleObserverV1 = (sample: PortalSqlLifecycleSampleV1) => void
 class PortalWrongRoleV1 extends Error {}
 
 const createPortalSqlClientV1: PortalSqlClientFactoryV1 = (connectionString) =>
-  postgres(connectionString, {
-    max: 1,
-    fetch_types: false,
-    prepare: true,
-    connect_timeout: 5,
-    idle_timeout: 5,
-    max_lifetime: 60,
-    connection: {
-      application_name: 'student-portal-v1',
-      statement_timeout: 5000,
-      lock_timeout: 1500,
-      idle_in_transaction_session_timeout: 10000,
-    },
-    onnotice: () => undefined,
-  }) as unknown as PortalSqlClientV1;
+  openSchoolSqlV1(
+    connectionString,
+    (address) =>
+      postgres(address, {
+        max: 1,
+        fetch_types: false,
+        prepare: true,
+        connect_timeout: 5,
+        idle_timeout: 5,
+        max_lifetime: 60,
+        connection: {
+          application_name: 'student-portal-v1',
+          statement_timeout: 5000,
+          lock_timeout: 1500,
+          idle_in_transaction_session_timeout: 10000,
+        },
+        onnotice: () => undefined,
+      }) as unknown as PortalSqlClientV1,
+  );
 
 async function closePortalSqlClientV1(sql: PortalSqlClientV1 | undefined): Promise<void> {
   await sql?.end({ timeout: 1 }).catch(() => undefined);

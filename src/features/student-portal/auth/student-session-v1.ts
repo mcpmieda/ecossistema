@@ -5,6 +5,8 @@ import { askedYearV1 } from '../shared/school-year-v1';
 import type { PortalSelfClientV1, PortalSelfV1 } from '../shared/self-client-v1';
 import { PortalClientErrorV1 } from '../shared/transport-v1';
 import { createStudentSecurityV1 } from './student-security-v1';
+import { TEST_YEAR_PARAMETER_V1 } from '../../../../shared/test-year-v1';
+import { isInTestYearV1 } from '../../../shared/test-year/test-year-v1';
 
 export type LogoutStateV1 = 'idle' | 'pending' | 'failed' | 'done';
 export function createStudentSessionV1(
@@ -242,6 +244,7 @@ export function useStudentSessionV1(client: PortalSelfClientV1) {
         url.searchParams.set('purpose', 'security');
         url.searchParams.set('accountId', securityAccountId);
         url.searchParams.set('connectionId', connectionId);
+        if (isInTestYearV1) url.searchParams.set(TEST_YEAR_PARAMETER_V1, '1');
         return new window.WebSocket(url);
       },
       authorize: current.authorizeSecurity,

@@ -1,7 +1,7 @@
 import { isCommonV1, plainV1 } from '../../../shared/teachers/names-v1';
 import { SCHOOL, type SchoolClass, type Student } from '../school';
 import type { Known } from './answers';
-import { deviceStore, keepIn } from './device';
+import { deviceOwner, deviceStore, keepIn } from './device';
 import type { Aim, Heard } from './hearing';
 import { isAsking } from './questions';
 import { apart, soundsOf, wordsIn } from './sounds';
@@ -82,7 +82,7 @@ export function thingsOf(
 /** Whom the teacher said they meant, in each class, by how it was heard: it will be heard so again. */
 export type Lesson = readonly [heard: string, name: string];
 const LESSONS = 60;
-const lessonsName = () => `portal-do-professor-nomes ${SCHOOL.teacher.oid}`;
+const lessonsName = () => `portal-do-professor-nomes ${deviceOwner()}`;
 function lessons(): Lesson[] {
   try {
     return JSON.parse(deviceStore()?.getItem(lessonsName()) ?? '[]') as Lesson[];

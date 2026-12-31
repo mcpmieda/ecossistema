@@ -8,6 +8,7 @@ import {
   type Condition,
   type InventoryRow,
 } from '../../../shared/library/library';
+import { isInTestYearV1 } from '../../shared/test-year/test-year-v1';
 import {
   DeskCardV1,
   DeskChoiceV1,
@@ -44,7 +45,7 @@ type Marks = Record<number, Mark>;
 type Show = 'todos' | 'faltam' | 'achados';
 
 /** A check stays in this browser until finished, so a long shelf can be done in parts. */
-const draftKey = (place: string) => `library-inventory:${place}`;
+const draftKey = (place: string) => `library-inventory${isInTestYearV1 ? '-teste' : ''}:${place}`;
 const readDraft = (place: string): Marks => {
   try {
     return JSON.parse(localStorage.getItem(draftKey(place)) ?? '{}') as Marks;

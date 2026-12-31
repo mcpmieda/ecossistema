@@ -5,6 +5,7 @@ import {
 import type { RuntimeEnv } from '../../../server/env';
 import { readBoundedTextV1 } from '../../../server/http/bounded-text-v1';
 import { validateEnv } from '../../../server/env';
+import { envAtV1 } from '../../../server/http/teachers-address-v1';
 import { requireAuth } from '../../../server/auth/session';
 import { failureStateOfV1, requestErrorStatusV1 } from '../../../server/http/request-error-v1';
 import { authorizeGradebookRuntimeV1 } from '../../../server/gradebook/authorization-v1';
@@ -205,7 +206,7 @@ export const onRequest: PagesFunction<RuntimeEnv> = async (context) => {
   const started = performance.now();
   const observation = createImportObservationV1();
   try {
-    const env = validateEnv((context as Context).env);
+    const env = envAtV1(validateEnv((context as Context).env), context.request);
     const routed = await withOfficialGradebookDatabaseV1(env, (executionEnv) =>
       handleGradebookImportPersistenceV9(
         (context as Context).request,
