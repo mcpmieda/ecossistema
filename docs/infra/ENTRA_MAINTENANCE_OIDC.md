@@ -126,7 +126,7 @@ Executar uma rotação por alvo por vez: `rotate` → conferir run/deploy → `f
 
 Cada certificado vale 180 dias, e o servidor usa o mais novo do alvo. Vencidos os dois do Web, ninguém entra no Centro nem no Portal do Professor. A auditoria diária só anota "vence em breve" no resumo de uma execução verde do GitHub, que ninguém da escola vê; por isso a **Saúde do Centro** mostra até quando vale o primeiro alvo a vencer (cartão "Chaves da Microsoft") e fica amarela 45 dias antes e vermelha 10 dias antes, na página e no ponto da coluna lateral (responsável, 31/12/2026).
 
-### Troca automática
+### Troca automática (BN-DEC-181)
 
 Aos domingos, às 4h20, o mesmo workflow lê os prazos. Se o certificado mais antigo de algum alvo vence em até 60 dias, ele faz sozinho o `rotate` e o `finalize` do que vence primeiro, pelos mesmos passos e provas da troca à mão, um por semana (`scripts/entra/maintenance-due.ts`). Se falhar, tenta de novo no domingo seguinte. Com uma troca anterior pela metade, não faz nada e falha, até alguém olhar.
 
