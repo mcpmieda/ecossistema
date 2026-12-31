@@ -3998,3 +3998,14 @@ sairia"; na sala, "pode ser sim com essa luz" de cima do aluno.
   barra, a busca e o robô. Quem escolhe outra turma no meio do caminho não espera; duas turmas da mesma sala trocam sem movimento.
 - Cada aluno com espaço em volta e o nome embaixo do rosto.
 - **Substitui** o pedido de 28/12/2026 de guardar as medidas de todas as vistas: as do fundo e na diagonal saíram.
+
+## BN-DEC-178 - Só as faltas quando perguntam das faltas, e "sim" ou "não" ao que o robô pergunta
+
+**Responsável, 31/12/2026**, ao autorizar duas sugestões da PR #1836.
+
+- Quem pergunta só das faltas de um aluno recebe só as faltas do mês, e não o cartão inteiro. De uma turma, quantas são no mês e quem
+  mais faltou. O portal só tem as do mês: quando o professor diz um trimestre ou o ano, a resposta avisa. Vale para o que a página
+  responde sozinha e para o que passa pela IA.
+- "Você quis dizer?" aceita "sim", "não" ou o que está escrito no cartão, falado ou digitado. Com mais de um cartão o "sim" não
+  escolhe por ele. O "sim" dado a uma pergunta nunca grava as notas que esperam.
+- **Completa** a BN-DEC-174.

@@ -61,7 +61,15 @@ export type AssistantActionV1 =
       where: (MeasureV1 & { is: '>' | '>=' | '<' | '<=' | '='; value: number })[];
       open: boolean;
     })
-  | { do: 'student'; who: string[]; when: WhenV1; part: string; open: boolean }
+  /** `of` is what alone was asked of them: the absences. */
+  | {
+      do: 'student';
+      who: string[];
+      when: WhenV1;
+      part: string;
+      of: '' | 'absences';
+      open: boolean;
+    }
   | (MeasureV1 & {
       do: 'classes';
       classes: string[];

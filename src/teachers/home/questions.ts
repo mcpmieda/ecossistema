@@ -395,6 +395,24 @@ const isOfOthers = (text: Pieces, said: string) =>
   said.includes('!') ||
   // "Bom dia, Davi."
   (!text.has(/[a-z]/u) && /\p{L}/u.test(said));
+/** Only of the absences of somebody, and not "como tá o Davi, e as faltas?". */
+const OF_ABSENCES = /\b(?:faltas|faltou|faltado|faltosos|presenca|sumiu|de falta)\b/u;
+const OF_THEM_ALL = asWords(
+  'notas?|media|pontos?|situacao|resumo|bem|mal|pass[a-z]+|abaixo|quase|aprov[a-z]+|reprov[a-z]+|boletim|cartao|ficha|soma|tudo|precisa|(?<!de )falta|(?<=[a-z] +)e (?:as |quantas )?faltas',
+);
+/** Also "e o Davi?", after who is absent the most. */
+function onlyOf(text: Pieces, said: string, last: At['last']): '' | 'absences' {
+  const isOfThat = text.has(OF_ABSENCES) && !text.has(OF_THEM_ALL);
+  const isSame = last !== null && 'of' in last && last.of === 'absences';
+  return isOfThat || (isSame && GOES_ON.test(said) && text.knows(AGAIN)) ? 'absences' : '';
+}
+/** The same of a student, in another period or of an assessment: then it is no more of the absences. */
+const goneOn = (last: ActionV1<'student'>, when: WhenV1, part: string): typeof last => ({
+  ...last,
+  when: when || last.when,
+  part: part || last.part,
+  of: part ? '' : last.of,
+});
 /** "A Camila do 8A", where there is none. */
 const isElsewhere = (who: readonly string[], named: string) =>
   who.some((one) => !one.includes(named.split(' ')[0]!));
@@ -412,15 +430,13 @@ function ofSomebody(said: string, who: string[], at: At): AssistantActionV1 | nu
   if (isOther) return null;
   // "E a Ana?": the same of somebody else.
   if (last?.do === 'student' && !isOfRecovery && text.knows(AGAIN))
-    return { ...last, who, when: when || last.when, part: part || last.part };
+    return { ...goneOn(last, when, part), who };
   // Whoever asks to see it sees the student's card.
   const open = text.has(TO_SEE);
   const isAsked = said.includes('?') || !text.has(/\bnao\b/u);
   const known = [AROUND, OF_SOMEBODY, ...(isAsked ? [DID] : [])];
-  // There are only the absences of the month, whatever the period: the whole card says so.
-  const isOfAbsences = !part && text.has(/\bfalt(?:as|ou|osos)\b/u);
   if (!text.knows(...known)) return null;
-  return { do: 'student', who, when: isOfAbsences ? '' : when, part, open };
+  return { do: 'student', who, when, part, of: part ? '' : onlyOf(text, said, last), open };
 }
 /** "Do 7C", after a name that is of students of several classes: whoever of them is of that one. */
 function whoseIn(said: string, { named, last }: At): AssistantActionV1 | null {
@@ -468,8 +484,9 @@ function classesIn(said: string, at: At): AssistantActionV1 | null {
   const all = places.length ? places : [ALL];
   const classes = isAll ? all : samePlaces(said, places, at);
   const when = of === 'change' ? changedIn(text, shown) : whenIn(text, shown);
-  // "Quantas faltas?", after a student, is of them.
-  const isOfStudent = at.last?.do === 'student' && of === 'absences' && !isAll && !named;
+  // "Quantas faltas?", after a student, is of them, and "quantas faltas tem a turma?" is not.
+  const isOfStudent =
+    at.last?.do === 'student' && of === 'absences' && !named && !OF_CLASS.test(said);
   // Of an assessment there is the average.
   const isOther = (part && of !== 'share') || (isAll && named) || isOfStudent;
   if (when === null || isOther || !text.knows(AROUND)) return null;
@@ -495,8 +512,8 @@ function bothIn(said: string, { named, shown }: At): AssistantActionV1 | null {
 }
 type Question = ActionV1<'students'> | ActionV1<'classes'>;
 /** With a measure of its own it is another question, and "as notas do 8A" are a page to open. */
-function isAnother(text: Pieces, last: Question | ActionV1<'student'>): boolean {
-  const isOfGrades = last.do === 'student' || !['absences', 'undone', 'blank'].includes(last.of);
+function isAnother(text: Pieces, last: Question): boolean {
+  const isOfGrades = !['absences', 'undone', 'blank'].includes(last.of);
   // How many there are, and what is to be typed, say nothing of how a class is.
   const isOfWork = last.do === 'classes' && ['size', 'blank'].includes(last.of);
   return (
@@ -525,7 +542,7 @@ function changedBy(
   const own = where.map((one) => (part && one.part ? { ...one, part } : one));
   return { ...last, when, first, of, part: part || last.part, where: own };
 }
-/** "E na prova?", "e no 2º?", "e na recuperação?", of the student before. */
+/** "E na prova?", "e no 2º?", "e na recuperação?", "quantas faltas?", of the student before. */
 function againOf(
   last: ActionV1<'student'>,
   text: Pieces,
@@ -534,9 +551,16 @@ function againOf(
   if (named) return null;
   const isOfEnding = isEnding() && text.take(RECOVERY) !== null;
   const [when, part] = [whenIn(text, shown), text.part(shown)];
+  // "Qual deles faltou mais?" is of more than one.
+  const isOfOther = part !== '' || [OF_MANY, OF_CLASS, /\bqual\b/u].some((one) => text.has(one));
+  if (!isOfOther && text.has(OF_ABSENCES) && text.knows(AROUND, OF_SOMEBODY))
+    return { ...last, when, part, of: 'absences' };
   if (!text.knows(AGAIN)) return null;
-  if (isOfEnding) return when || part ? null : { ...last, when, part };
-  return when || part ? { ...last, when: when || last.when, part: part || last.part } : null;
+  if (isOfEnding) return when || part ? null : { ...last, when, part, of: '' };
+  // "E a nota?", after the absences.
+  const isOfGrades = last.of !== '' && text.has(/\bnotas?\b/u);
+  if (isOfGrades) return { ...goneOn(last, when, part), of: '' };
+  return when || part ? goneOn(last, when, part) : null;
 }
 /** Only when, where, of what assessment or from the other end: the same question, changed by it, and
  * nothing of it in another one. */
@@ -545,8 +569,8 @@ function againIn(said: string, at: At): AssistantActionV1 | null {
   if (last?.do !== 'students' && last?.do !== 'classes' && last?.do !== 'student') return null;
   // "Não, no 8A" puts it right, and "não no 8A" is what is not to be shown.
   const text = pieces(said.replace(/^\s*n[aã]o(?=\s*[,.]|\s+eu\s)/iu, ' '));
-  if (isAnother(text, last)) return null;
   if (last.do === 'student') return againOf(last, text, at);
+  if (isAnother(text, last)) return null;
   // "E no trimestre?", after an assessment, is of all of them.
   if (last.part && text.has(/\bno tri(?:mestre)?\b/u)) return null;
   const classes = placesIn(text, at);
@@ -699,6 +723,7 @@ function endingAsked(
   return { do: 'classes', classes: all, of, first: 'most', why: false, ...rest };
 }
 const OF_MANY = /\b(?:quem|quantos|quais|alunos?)\b/u;
+const OF_CLASS = /\b(?:turma|sala|classe)\b/iu;
 const WHICH_TERM = /\b(?:qual|quais|que) (?:(?:e|foi) )?(?:o )?(?:tri(?:mestre)?|unidade)\b/u;
 const RESULT = `(?:${PASSED}|${FAILED}|aprovac(?:ao|oes)|reprovac(?:ao|oes))`;
 const OF_RESULT = asWords(RESULT);

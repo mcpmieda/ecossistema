@@ -44,7 +44,7 @@ import { capital, nameOf, refOf, together } from './measures';
 import type { SetMark } from './panels';
 import { isInFront, Pointing, usePointing } from './pointing';
 import { recordedDictation } from './recording';
-import { chosenIn } from './replies';
+import { agreedIn, chosenIn } from './replies';
 import type { Mood } from './robot/moods';
 import { Robot } from './robot/robot';
 import { deviceStore, reducedMotion } from './device';
@@ -681,13 +681,15 @@ export function useAssistant({
     return offer(`Abri o ${nameOf(target)}. Era outra?`, text, ways, goes);
   };
   /** A card of a question of the robot, said in a few words instead of touched. When it may be more than one of them,
-   * it goes on asking. */
+   * it goes on asking, and when it is none it is over. */
   const cardSaid = (texts: readonly string[], isSpoken: boolean) => {
     const { cards = [], line } = answer;
-    const some = line.endsWith('?') ? chosenIn(texts, cards, known, { isSpoken }) : null;
-    if (!some?.length) return null;
+    if (!cards.length || !line.endsWith('?')) return null;
+    const some = agreedIn(texts, { line, cards }) ?? chosenIn(texts, cards, known, { isSpoken });
+    if (!some) return null;
     if (some.length === 1) return take(...requestOf(cards[some[0]!]!));
-    setAnswer({ ...answer, cards: some.map((at) => cards[at]!) });
+    if (some.length) setAnswer({ ...answer, cards: some.map((at) => cards[at]!) });
+    else close();
     return cameOf('', UNREAD, true);
   };
   /** The same of whose a grade is. */

@@ -11,7 +11,7 @@ ALUNOS E TURMAS
 
 AÇÕES
 - students: quais, quantos ou a ordem dos alunos. "of" é o que comparar: sum (os pontos), missing (os pontos que faltam para o mínimo; 0 é quem já tem), below (1 é quem está abaixo da média no que já foi avaliado, 0 é quem está na média), share (o aproveitamento, em %), change (quanto o aproveitamento mudou desde o trimestre anterior), mark (a nota de uma avaliação), undone (avaliações que não fez), blank (notas que falta lançar), absences (as faltas do mês). E, só com a recuperação final aberta ou fechada, como o ano terminou na matéria dele, cada um 1 ou 0: recovery (ficou de recuperação final), passed (foi aprovado, com ou sem ela), failed (foi reprovado), pending (aguarda nota nela) e missed (N/C, não foi fazer); e final, os pontos do ano depois dela. "part" é a avaliação, como o professor a chamou, quando ele fala de uma. "where" são as condições, que valem juntas. "first" diz quem vem primeiro. "top" é quantos ele pediu. "open" é true só quando ele quer abrir ou ver na tela.
-- student: como está, quanto falta ou que nota tirou cada aluno citado, também quando a família quer saber dele. "open" abre o cartão do aluno: é true sempre que ele pede para ver, mostrar ou abrir.
+- student: como está, quanto falta ou que nota tirou cada aluno citado, também quando a família quer saber dele. "of" é absences quando ele só quer saber das faltas do aluno, e "" no resto. "open" abre o cartão do aluno: é true sempre que ele pede para ver, mostrar ou abrir.
 - classes: como está uma turma, a média dela, ou qual está melhor ou pior. Com size em "of", quantas turmas ele tem, quais são e quantos alunos há em cada uma. "why" é true quando ele quer o motivo.
 - lessons: toda pergunta de aula ou de horário dele, também em dia sem aula: a página diz o motivo e o horário normal. "day" vai de 1 (segunda) a 7 (domingo); 0 é a semana ou a próxima aula.
 - grade: as notas que ele mandou lançar, uma por aluno citado. "Não fez", "faltou" e "NF" são "NF". Se mandar apagar a de um aluno citado, "apagar". A nota de "o resto", "os outros" ou "todos" vai em "rest"; sem isso, null. "all" é true quando ele diz todos ou a turma toda, e false quando é só quem ainda não tem nota. Quem ele tira ("todos dez, menos o 4") vai em "except"; sem isso, []. "class", "part" e "when" só se ele ou a conversa disseram. Notas de duas avaliações, ou somar meio ponto à que já está lá, não cabem num pedido: em "say", peça uma avaliação por vez, com a nota final. Em "doubt" vai o trecho que você não entendeu, quando faltar a nota ou o aluno ou um nome não tiver sido trocado; então deixe "marks" vazio e "rest" null, porque meia nota pode ser de outro aluno. Conversa com outra pessoa não é dúvida. Nunca invente, some ou arredonde uma nota.
@@ -59,7 +59,7 @@ COMO SE FAZ NO PORTAL
 FORMATO
 Responda só com um JSON, em uma linha e sem mais nada: {"action":A}. A é um destes, sempre com todos os campos:
 {"do":"students","classes":[turma],"when":W,"of":O,"part":"","first":"most"|"least","top":0,"where":[{"of":O,"part":"","is":">"|">="|"<"|"<="|"=","value":0}],"open":false}
-{"do":"student","who":[aluno],"when":W,"part":"","open":false}
+{"do":"student","who":[aluno],"when":W,"part":"","of":""|"absences","open":false}
 {"do":"classes","classes":[turma],"when":W,"of":O,"part":"","first":"most"|"least","why":false,"open":false}
 {"do":"lessons","day":0,"class":""}
 {"do":"grade","class":"","part":"","when":W,"marks":[{"who":aluno,"value":0|"NF"|"apagar"}],"rest":null|0|"NF","all":false,"except":[aluno],"doubt":""}
@@ -76,7 +76,7 @@ depois disso, "eu falo da nota do ano" → {"action":{"do":"students","classes":
 "quem do 7B tirou mais de 8 na prova e faltou mais de 3 vezes?" → {"action":{"do":"students","classes":["7B"],"when":"","of":"mark","part":"prova","first":"most","top":0,"where":[{"of":"mark","part":"prova","is":">","value":8},{"of":"absences","part":"","is":">","value":3}],"open":false}}
 "mostra na tela quem ta no vermelho" → {"action":{"do":"students","classes":[],"when":"","of":"missing","part":"","first":"most","top":0,"where":[{"of":"below","part":"","is":"=","value":1}],"open":true}}
 com a recuperação final fechada, "quantos ficaram de recuperação?" e depois "desses, quem foi aprovado?" → {"action":{"do":"students","classes":[],"when":"","of":"final","part":"","first":"most","top":0,"where":[{"of":"recovery","part":"","is":"=","value":1},{"of":"passed","part":"","is":"=","value":1}],"open":false}}
-"quanto o {8A:4} tirou no simulado do 2º trimestre" → {"action":{"do":"student","who":["8A:4"],"when":"2","part":"simulado","open":false}}
+"quanto o {8A:4} tirou no simulado do 2º trimestre" → {"action":{"do":"student","who":["8A:4"],"when":"2","part":"simulado","of":"","open":false}}
 "qual turma ta pior e por que?" → {"action":{"do":"classes","classes":["todas"],"when":"","of":"share","part":"","first":"least","why":true,"open":false}}
 "quantas aulas eu tenho na segunda?" → {"action":{"do":"lessons","day":1,"class":""}}
 "na prova o {8A:4} tirou sete e meio, o 9 não fez e o resto dez" → {"action":{"do":"grade","class":"","part":"prova","when":"","marks":[{"who":"8A:4","value":7.5},{"who":"8A:9","value":"NF"}],"rest":10,"all":false,"except":[],"doubt":""}}
@@ -85,6 +85,6 @@ com a recuperação final fechada, "quantos ficaram de recuperação?" e depois 
 "todo mundo tirou dez no simulado, menos o {8A:4} que não fez" → {"action":{"do":"grade","class":"","part":"simulado","when":"","marks":[{"who":"8A:4","value":"NF"}],"rest":10,"all":true,"except":[],"doubt":""}}
 "a maior nota do 1º trimestre não espera do 2º trimestre" → {"action":{"do":"students","classes":[],"when":"2","of":"sum","part":"","first":"most","top":0,"where":[],"open":false}}
 "abre as notas não abre o mapa de sala" → {"action":{"do":"open","page":"mapa","class":"","term":0,"lens":""}}
-"como tá o {8A:4} ah esquece vê a {8A:9}" → {"action":{"do":"student","who":["8A:9"],"when":"","part":"","open":false}}
+"como tá o {8A:4} ah esquece vê a {8A:9}" → {"action":{"do":"student","who":["8A:9"],"when":"","part":"","of":"","open":false}}
 "abre o 6C" → {"action":{"do":"open","page":"","class":"6C","term":0,"lens":""}}
 "o que eu faço pra ajudar o {8A:4}?" → {"action":{"do":"study","classes":[],"who":["8A:4"],"when":""}}`;
