@@ -141,8 +141,11 @@ export function askedOf(
     text,
     isSpoken,
     maybe,
+    refused,
     about,
-  }: { text: string; isSpoken: boolean; maybe: readonly string[]; about: SchoolClass | null },
+  }: Pick<AssistantRequestV1, 'text' | 'isSpoken' | 'maybe' | 'refused'> & {
+    about: SchoolClass | null;
+  },
   { known, page, part }: { known: Known; page: string; part: Part | undefined },
   before: AssistantRequestV1['before'],
   numbers: readonly string[] = [],
@@ -151,6 +154,7 @@ export function askedOf(
     text: text.slice(0, LONGEST),
     isSpoken,
     maybe: maybe.map((one) => one.slice(0, LONGEST)),
+    refused: refused.slice(0, LONGEST),
     before,
     school: schoolLines(),
     now: nowLines(known, page, part),

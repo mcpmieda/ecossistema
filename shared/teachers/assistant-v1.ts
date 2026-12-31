@@ -115,6 +115,8 @@ export type AssistantRequestV1 = {
   /** What else may have been said, by the sound: the microphone's other guesses, and what of the school
    * sounds like a piece of it. */
   maybe: readonly string[];
+  /** What the page asked whether it was, and the teacher said that it is not; nothing when it did not ask. */
+  refused: string;
   /** What was asked just before, what was done for it and what was answered, the oldest first. */
   before: readonly { asked: string; did: AssistantActionV1 | null; said: string }[];
   /** The same for every teacher in the day, a line each: the year, its trimesters and the days off. */
