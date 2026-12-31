@@ -15,7 +15,7 @@ type Option = Partial<Pick<Card, 'label' | 'who'>>;
 const AROUND = setOf(
   `e eh foi era seria eu quis dizer falo falei to falando digo quero acho que o a de do da dos das dois duas pro pra
   para sim isso esse essa desses dessas deles delas mesmo mesma ai lista opcao aluno aluna numero n por favor viu oxe
-  pode lanca lancar coloca colocar bota botar poe marca`,
+  pode lanca lancar coloca colocar bota botar poe marca reserva reservar reserve`,
 );
 const WORDS = /\d[\d.,]*(?:\s?[ºª°]|[oa]\b)?|[a-z]+/gu;
 const wordsIn = (text: string): string[] => plainV1(text).match(WORDS) ?? [];
@@ -81,12 +81,12 @@ function chosenOf(
 }
 /** "Sim" and "não", as they are said out loud: "é isso mesmo", "não, nenhum dos dois". */
 const IS_YES = setOf(
-  'sim isso exato exatamente certo claro ok aham uhum positivo pode certeza quis foi e eh',
+  'sim isso exato exatamente certo claro ok aham uhum positivo pode certeza quis foi e eh reserva reservar reserve',
 );
 const AROUND_YES = setOf('mesmo ai por favor esse essa viu robo ser com eu dizer sera');
 const IS_NO = setOf('nao nenhum nenhuma nada negativo');
 const AROUND_NO = setOf(
-  `e eh era foi isso esse essa disso quis dizer eu outra outro coisa mesmo robo obrigado obrigada quero deixa pra la dos das
+  `e eh era foi isso esse essa disso quis dizer eu outra outro coisa mesmo robo obrigado obrigada quero deixa pra la reserva reservar dos das
   dois duas deles delas desses dessas`,
 );
 /** Whether it is a yes or a no, and nothing else. */

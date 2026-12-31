@@ -185,6 +185,8 @@ function shownBefore(): Shown | null {
   return waits(shown) ? shown : null;
 }
 
+/** What came of a booking, and how to go back on it. */
+type Booked = { line: string; undo?: { label: string; act: () => void } };
 type Answer = {
   kind: 'rest' | 'reading' | 'saved' | 'said' | 'failed';
   line: string;
@@ -510,12 +512,12 @@ export function useAssistant({
   /** Whether any of them was another before. */
   onSave: (group: string, part: string, marks: ReadonlyMap<string, Mark>) => boolean;
   onUndo?: () => void;
-  /** Books what was asked for the class's lesson, or gives it back, and says so with how to go back on
-   * it; without that, it could not. Without a class, what is given back is of any. */
+  /** Finds the class's lesson for what was asked, with the ways to book it, or gives it back; without either, it
+   * could not. Without a class, what is given back is of any. */
   onBook: (
     booking: Omit<NonNullable<Reading['booking']>, 'class'>,
     group: SchoolClass | null,
-  ) => { line: string; undo?: NonNullable<Answer['action']> };
+  ) => Booked & { ways?: readonly { label: string; book: () => Booked }[] };
 }) {
   const [shown, setShown] = useState(shownBefore);
   const [answer, setAnswer] = useState<Answer>(REST);
@@ -987,12 +989,34 @@ export function useAssistant({
       return land({ ...reading, open: null, found: [] }, aim);
     return land(reading, isGrades && reading.part ? { ...there, part: reading.part } : there);
   };
-  /** Books what was asked for a lesson of the class, or gives it back; why not, when it could not. */
+  /** One of the ways to book, to be touched. */
+  const wayCard = ({ label, book: bookIt }: { label: string; book: () => Booked }): Card => ({
+    label,
+    action: null,
+    act: async () => {
+      const { line, undo: action } = bookIt();
+      if (!action) return fail(line, UNREAD, true);
+      setAnswer({ kind: 'said', line, mood: 'project', action });
+      remember(label, null, line);
+      return cameOf(line, UNREAD, true);
+    },
+  });
+  const refuse = async (): Promise<Came> => {
+    close();
+    return cameOf('', UNREAD, true);
+  };
+  /** Asks before it books what was asked for a lesson of the class: it is of the whole school. What is given back is
+   * done at once. Why not, when it could not. */
   const book = (booking: NonNullable<Reading['booking']>, target: SchoolClass | null): Done => {
     if (!SCHOOL.assistant.bookings) return { why: 'A escola desligou as reservas por aqui.' };
-    const { line, undo: action } = onBook(booking, target);
+    const { line, undo: action, ways } = onBook(booking, target);
+    if (ways) {
+      const cards = [...ways.map(wayCard), { label: 'Não', action: null, act: refuse }];
+      setAnswer({ kind: 'said', line, mood: 'ask', read: true, cards, goes: 'semana' });
+      return { said: line };
+    }
     if (!action) return { why: line };
-    setAnswer({ kind: 'said', line, mood: booking.gives ? 'back' : 'project', action });
+    setAnswer({ kind: 'said', line, mood: 'back', action });
     return { said: line };
   };
   /** Puts what was understood on the page: grades and students in their places, and where to look. When
