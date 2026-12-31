@@ -680,15 +680,10 @@ export function useAssistant({
       how = spoken ? 'heard' : 'typed',
       others = spoken?.others ?? [],
       refused = '',
-      first,
     }: Made,
   ): Promise<Came | null> => {
     call.current?.abort();
     if (!text.trim()) return null;
-    const saved = first === 'save' ? save() : '';
-    if (first === 'drop') drop();
-    // What cannot be saved as it is goes on waiting, and is seen.
-    if (first && waits(latest.current)) return cameOf('', UNREAD, true);
     if (teaches) learn(teaches);
     const wanted = bare(fluent(text));
     if (!wanted) return fail('Não ouvi um pedido. Pode repetir?');
@@ -729,17 +724,28 @@ export function useAssistant({
     const ways = { ...hearing, others };
     if (is === 'doubt') return offer('Você quis dizer?', text, ways);
     const came = settle(text.trim(), hearing, found);
-    if (saved)
-      setAnswer((now) => ({
-        ...now,
-        line: `${saved}. ${now.line}`,
-        action: { label: 'Desfazer', act: () => latestUndo.current() },
-      }));
     if (is !== 'guess' || !came.isDone) return came;
     const { target } = heard;
     const opened = found.reading as Reading | null;
     const goes = opened ? pageFor(opened, false) : pageOf(target);
     return offer(`Abri o ${nameOf(target)}. Era outra?`, text, ways, goes);
+  };
+  /** The same, with what comes `first` done to the grades that wait: what was saved is said with the answer. */
+  const takeAfter = async (text: string, made: Made): Promise<Came | null> => {
+    const { first } = made;
+    if (!first) return take(text, made);
+    const saved = first === 'save' ? save() : '';
+    if (first === 'drop') drop();
+    // What cannot be saved as it is goes on waiting, and is seen.
+    if (waits(latest.current)) return cameOf('', UNREAD, true);
+    const came = await take(text, made);
+    if (saved && came)
+      setAnswer((now) => ({
+        ...now,
+        line: `${saved}. ${now.line}`,
+        action: { label: 'Desfazer', act: () => latestUndo.current() },
+      }));
+    return came;
   };
   /** A card of a question of the robot, said in a few words instead of touched. When it may be more than one of them,
    * it goes on asking, and when it is none it is over. */
@@ -751,7 +757,7 @@ export function useAssistant({
       agreedIn(texts, { line, cards }) ??
       chosenIn(texts, cards, known, { isSpoken });
     if (!some) return null;
-    if (some.length === 1) return take(...requestOf(cards[some[0]!]!));
+    if (some.length === 1) return takeAfter(...requestOf(cards[some[0]!]!));
     if (some.length) setAnswer({ ...answer, cards: some.map((at) => cards[at]!) });
     else close();
     return cameOf('', UNREAD, true);
@@ -781,7 +787,7 @@ export function useAssistant({
    * goes to the school, to train the robot with. */
   const ask = async (text: string, made: Made = {}): Promise<boolean> => {
     const from = performance.now();
-    const came = await (replied(text, made) ?? take(text, made));
+    const came = await (replied(text, made) ?? takeAfter(text, made));
     if (came?.said && SCHOOL.assistant.keeps) {
       const { isDone: _, ...told } = came;
       const { opened = null, spoken = null, written = null, ears = null } = made.spoken ?? {};

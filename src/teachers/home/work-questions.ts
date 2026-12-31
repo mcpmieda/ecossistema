@@ -506,7 +506,8 @@ export function roomsIn(said: string, at: At): AssistantActionV1 | null {
   const asked = ofRoom(said, at);
   if (!asked) return null;
   const { text, isTold, isHere, places } = asked;
-  const isWhole = places.length > 1 || places[0] === ALL;
+  // "A sala dos nonos" is of each of them, and no page to open.
+  const isWhole = places.length > 0 && places[0] !== at.named;
   if (!isTold && !text.has(ROOM_OR_WHERE)) return roomsAgain(text, asked, at);
   if (!isTold && !isWhole && !text.has(ASKS_ROOM)) return null;
   const isAsked = text.is(ROOM_OF) || ((isTold || isWhole) && text.is(ROOM_TOLD));

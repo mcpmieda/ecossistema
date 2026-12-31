@@ -162,7 +162,7 @@ export function useSchoolFlight({
   }, [tab, group.id, phone, flying]);
 
   const open = () => {
-    if (flying) return;
+    if (flying || tab === 'escola') return;
     cameFrom.current = tab === 'hoje' ? 'sala' : tab;
     const from = tab === 'sala' && !asked && !isReading ? planFor(group, phone) : null;
     if (from) {

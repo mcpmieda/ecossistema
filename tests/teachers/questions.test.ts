@@ -15,7 +15,6 @@ const brief = (said: string, last: AssistantActionV1 | null = null, named = '') 
   if (!action) return null;
   if (action.do === 'student') return ['student', action.who.join(), action.when, action.part];
   if (action.do === 'lessons') return ['lessons', action.day, action.class];
-  if (action.do === 'rooms') return ['rooms', action.classes.join(), action.day];
   if (action.do !== 'students' && action.do !== 'classes') return [action.do];
   const { classes, when, of, part, first } = action;
   const where =
@@ -370,7 +369,6 @@ describe('the many ways of the same question', () => {
   });
   it('is of the lessons', () => {
     for (const [said, day] of [
-      ['onde eu dou aula agora', 0],
       ['meu dia amanhã', 4],
       ['minha sexta feira', 5],
       ['amanhã começo em que turma', 4],
@@ -381,6 +379,7 @@ describe('the many ways of the same question', () => {
     for (const [said, day, last] of [
       ['qual é a minha última aula?', 3, null],
       ['que horas a gente sai?', 3, null],
+      ['quais as aulas da tarde?', 3, null],
       ['aula 6a feira', 5, null],
       ['e a última aula?', 4, tomorrow],
       ['quantas aulas são?', 4, tomorrow],
@@ -393,6 +392,12 @@ describe('the many ways of the same question', () => {
 });
 
 describe('the room', () => {
+  const said = (text: string, last: AssistantActionV1 | null = null, named = '', more = {}) => {
+    const action = asked(fluent(text), last, named, more);
+    if (action?.do === 'rooms') return `salas ${action.classes.join() || 'da turma da tela'}`;
+    if (action?.do !== 'lessons') return action?.do ?? null;
+    return `aulas ${action.day} ${action.class}${action.rooms ? ' com as salas' : ''}`;
+  };
   it.each([
     'qual é a sala do  ?',
     'em que sala fica o  ?',
@@ -400,67 +405,92 @@ describe('the room', () => {
     'a sala do   é qual?',
     'a sala do   fica onde?',
     'me diz a sala do  ',
+    'me passa a sala do  ',
+    'não sei qual é a sala do  ',
+    'esqueci a sala do  ',
     'número da sala do  ',
     'onde fica o  ?',
+    'aonde fica o  ?',
     'onde é a sala do  ?',
     'em que sala eu dou aula no  ?',
     'em que sala o   tem aula agora?',
-    'onde é a aula do   na segunda?',
-  ])('of a class: %s', (said) => expect(brief(said, null, '8A')).toEqual(['rooms', '8A', 0]));
+    'onde é a aula do  ?',
+  ])('of a class: %s', (text) => expect(said(text, null, '8A')).toBe('salas 8A'));
   it.each([
-    ['qual é a sala dessa turma?', '', 0],
-    ['que sala é essa?', '', 0],
-    ['qual a sala de cada turma?', 'todas', 0],
-    ['me fala as salas das minhas turmas', 'todas', 0],
-    ['onde ficam as minhas turmas?', 'todas', 0],
-    ['em que salas eu dou aula?', 'todas', 0],
-    ['em que sala eu dou aula na segunda?', '', 1],
-    ['onde eu dou aula hoje?', '', 3],
-    ['que aulas eu tenho amanhã e em que sala?', '', 4],
-    ['pra que sala eu vou na sexta?', '', 5],
-  ])('of all of them or of a day: %s', (said, classes, day) =>
-    expect(brief(said)).toEqual(['rooms', classes, day]),
-  );
-  it.each([
-    'em que sala eu dou aula agora?',
-    'pra que sala eu vou agora?',
-    'onde eu vou depois?',
-    'onde é minha próxima aula?',
-    'qual é a minha próxima sala?',
-    'que horas é a próxima aula e em que sala?',
-  ])('of the next lesson, which says it: %s', (said) =>
-    expect(brief(said)).toEqual(['lessons', 0, '']),
-  );
+    ['qual é a sala dessa turma?', 'salas da turma da tela'],
+    ['que sala é essa?', 'salas da turma da tela'],
+    ['qual a sala de cada turma?', 'salas todas'],
+    ['me fala as salas das minhas turmas', 'salas todas'],
+    ['onde ficam as minhas turmas?', 'salas todas'],
+    ['em que sala ficam as turmas?', 'salas todas'],
+    ['em que salas eu dou aula?', 'salas todas'],
+    ['onde eu dou aula essa semana?', 'salas todas'],
+    ['quais são as salas?', 'salas todas'],
+    ['em que sala ficam os oitavos anos?', 'salas 8A'],
+    ['sala dos nonos', 'salas 9A'],
+    ['em que sala eu dou aula na segunda?', 'aulas 1  com as salas'],
+    ['em que sala eu to na segunda que vem?', 'aulas 1  com as salas'],
+    ['onde eu dou aula hoje?', 'aulas 3  com as salas'],
+    ['em que sala é minha aula de tarde?', 'aulas 3  com as salas'],
+    ['sala da primeira aula de amanhã', 'aulas 4  com as salas'],
+    ['meu horário de amanhã com as salas', 'aulas 4  com as salas'],
+    ['que aulas eu tenho amanhã e em que sala?', 'aulas 4  com as salas'],
+    ['amanhã eu to em que sala?', 'aulas 4  com as salas'],
+    ['pra que sala eu vou na sexta?', 'aulas 5  com as salas'],
+    ['em que sala eu dou aula agora?', 'aulas 0  com as salas'],
+    ['pra que sala eu vou agora?', 'aulas 0  com as salas'],
+    ['onde eu vou depois?', 'aulas 0  com as salas'],
+    ['onde vai ser minha próxima aula?', 'aulas 0  com as salas'],
+    ['qual é a minha próxima sala?', 'aulas 0  com as salas'],
+  ])('of all of them, or of the lessons: %s', (text, meant) => expect(said(text)).toBe(meant));
+  it('is told with when it is, when both are asked', () => {
+    for (const text of ['em que sala eu dou aula no   e que dia?', 'quando é a aula do   e onde?'])
+      expect([text, said(text, null, '8A')]).toEqual([text, 'aulas 0 8A com as salas']);
+    expect(said('amanhã eu dou aula no   em que sala?', null, '8A')).toBe(
+      'aulas 4 8A com as salas',
+    );
+    // And with anything else, nobody here answers half of it.
+    for (const text of ['qual a sala do   e a média da turma?', 'qual a sala do   e as faltas?'])
+      expect([text, said(text, null, '8A')]).toEqual([text, null]);
+  });
   it('goes on from what was just talked about', () => {
-    const [room, day] = [
-      asked('qual é a sala do  ?', null, '8A'),
-      asked('minhas aulas de segunda'),
-    ];
-    expect(brief('e o  ?', room, '9A')).toEqual(['rooms', '9A', 0]);
-    expect(brief('e a sala do  ?', room, '9A')).toEqual(['rooms', '9A', 0]);
-    expect(brief('e na terça?', asked('em que sala eu dou aula na segunda?'))).toEqual([
-      'rooms',
-      '',
-      2,
-    ]);
-    for (const said of ['e as salas?', 'e em que sala?'])
-      expect([said, brief(said, day)]).toEqual([said, ['rooms', '', 1]]);
+    const room = asked('qual é a sala do  ?', null, '8A');
+    const day = asked('em que sala eu dou aula na segunda?');
+    expect(said('e o  ?', room, '9A')).toBe('salas 9A');
+    expect(said('e a sala do  ?', room, '9A')).toBe('salas 9A');
+    expect(said('e os nonos?', room)).toBe('salas 9A');
+    expect(said('e na terça?', day)).toBe('aulas 2  com as salas');
+    expect(said('e quais horários?', day)).toBe('aulas 1  com as salas');
+    expect(said('e amanhã?', asked('em que sala eu to agora?'))).toBe('aulas 4  com as salas');
+    expect(said('que dia eu dou aula lá?', room)).toBe('aulas 0 8A');
+    for (const text of ['e as salas?', 'e em que sala?', 'onde fica?'])
+      expect([text, said(text, asked('aulas de segunda'), '', { isGoingOn: true })]).toEqual([
+        text,
+        'aulas 1  com as salas',
+      ]);
     // Of the class before, and not of the one in sight.
-    expect(brief('qual a sala?', asked('como tá o  ?', null, '8A'))).toEqual(['rooms', '8A', 0]);
-    expect(brief('e quem tá abaixo?', room)?.slice(0, 2)).toEqual(['students', '8A']);
+    const before = { isGoingOn: true };
+    expect(said('em que sala fica?', asked('como tá o  ?', null, '8A'), '', before)).toBe(
+      'salas 8A',
+    );
+    expect(asked('e quem tá abaixo?', room)).toMatchObject({ do: 'students', classes: ['8A'] });
+    expect(said('quais são as minhas turmas?', room)).toBe('classes');
+    // After "quem falta mais?" and what Claude answered, it is of that.
+    for (const last of [asked('qual turma mais faltou?'), { do: 'say', line: 'Às 14h.' } as const])
+      expect(said('em que sala?', last, '', before)).toBeNull();
     // On a page of all of them "essa turma" is nobody's before one was talked about.
-    expect(asked('que sala é essa?', null, '', { inSight: false })).toBeNull();
+    expect(said('que sala é essa?', null, '', { inSight: false })).toBeNull();
   });
   it('is not asked for where "sala" is the class, a page or something else', () => {
-    for (const [said, first] of [
+    for (const [text, meant] of [
       ['qual é a melhor sala?', 'classes'],
       ['qual sala tem mais faltas?', 'classes'],
       ['quantas salas eu tenho?', 'classes'],
+      ['em quantas salas eu dou aula?', 'classes'],
       ['quais são as minhas salas?', 'classes'],
-      ['quantas salas eu tenho na segunda?', 'lessons'],
     ] as const)
-      expect([said, brief(said)?.[0]]).toEqual([said, first]);
-    for (const said of [
+      expect([text, said(text)]).toEqual([text, meant]);
+    for (const text of [
       'onde fica a sala de vídeo?',
       'onde fica o mapa de sala?',
       'onde fica?',
@@ -470,10 +500,19 @@ describe('the room', () => {
       'que sala bagunceira!',
       'que sala tá livre agora?',
       'em que sala o {6A:4} senta?',
+      'que sala eu tenho na segunda aula?',
     ])
-      expect([said, asked(said)]).toEqual([said, null]);
-    for (const said of ['abre a sala do  ', 'sala do  ', 'em que sala o   fez a prova?'])
-      expect([said, asked(said, null, '8A')]).toEqual([said, null]);
+      expect([text, said(text)]).toEqual([text, null]);
+    for (const text of ['abre a sala do  ', 'sala do  ', 'que sala eu vou depois do  ?'])
+      expect([text, said(text, null, '8A')]).toEqual([text, null]);
+  });
+  it('is of the class, and asked of it too, where "sala" is one of another question', () => {
+    const [mean, absent] = [asked('qual a média do  ?', null, '6A'), asked('quem mais faltou?')];
+    expect(asked('e a sala do  ?', mean, '8A')).toMatchObject({ do: 'classes', classes: ['8A'] });
+    expect(asked('e na sala do  ?', absent, '8A')).toMatchObject({
+      of: 'absences',
+      classes: ['8A'],
+    });
   });
 });
 

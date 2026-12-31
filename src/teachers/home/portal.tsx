@@ -257,10 +257,7 @@ export function HomePortal({
     booked: bookings.mine,
     onOpen: (to) => {
       // The school is seen from where the teacher is, and they come back to it as it was.
-      if (to.page === 'escola') {
-        if (tab !== 'escola') flight.open();
-        return;
-      }
+      if (to.page === 'escola') return flight.open();
       if (to.group !== classId) {
         forget();
         showClass(to.group, to.page);
