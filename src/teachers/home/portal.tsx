@@ -36,7 +36,7 @@ import {
   withMark,
   withShown,
 } from './assistant';
-import { heldFor, nameOf, placeFor, useBookings } from './bookings';
+import { heldFor, nameOf, otherFor, placeFor, useBookings, type Free } from './bookings';
 import { stoppedLine } from './changes';
 import { ClassBar, classesBeside, SubjectChoices, TermChoices } from './class-bar';
 import { ClassroomPage, GradesPage } from './class-pages';
@@ -293,17 +293,39 @@ export function HomePortal({
           },
         };
       }
-      const target = group!;
-      const place = placeFor(bookings, wish, { group: target.id, weekday, now });
-      if (place === 'none') return { line: `O ${target.label} não tem aula sua nesse dia.` };
-      if (place === 'taken')
-        return { line: `Já está tudo reservado nas próximas aulas do ${target.label}.` };
-      bookings.book(place.resource, place, true);
+      const { id, label } = group!;
+      const when = { group: id, weekday, now };
+      const found = placeFor(bookings, wish, when);
+      if (found === 'none') return { line: `O ${label} não tem aula sua nesse dia.` };
+      const other = otherFor(bookings, wish, when, found);
+      const place = found === 'taken' ? other : found;
+      if (!place) return { line: `Já está tudo reservado nas próximas aulas do ${label}.` };
+      const wished = nameOf(wish) || (wish === 'sala' ? 'Sala de vídeo' : 'Projetor');
+      const isTaken =
+        found === 'taken' && `${wished} sem horário livre nas próximas aulas do ${label}. `;
+      const told = (free: Free) =>
+        `${nameOf(free.resource)} para o ${label}, ${whenIs(free).toLowerCase()}, ${clock(free.lesson.start)}`;
+      const wayTo = (free: Free, name: string) => ({
+        label: name,
+        book: () =>
+          bookings.book(free.resource, free, true)
+            ? {
+                line: `Reservado: ${told(free)}.`,
+                undo: {
+                  label: 'Devolver',
+                  act: () => bookings.book(free.resource, free, false),
+                },
+              }
+            : { line: `${nameOf(free.resource)} acabou de ser reservado por outra pessoa.` },
+      });
       setLesson(place);
       go('semana');
       return {
-        line: `Reservado: ${nameOf(place.resource)} para o ${target.label}, ${whenIs(place).toLowerCase()}, ${clock(place.lesson.start)}.`,
-        undo: { label: 'Devolver', act: () => bookings.book(place.resource, place, false) },
+        line: `${isTaken || ''}${told(place)}. Posso reservar?`,
+        ways: [
+          wayTo(place, 'Sim, reservar'),
+          ...(other && other !== place ? [wayTo(other, `Reservar ${nameOf(other.resource)}`)] : []),
+        ],
       };
     },
   });
@@ -417,6 +439,8 @@ export function HomePortal({
     isReading: answer.kind === 'reading',
     onPick: pickClass,
     onClass: setClassId,
+    // It is turned with the rooms lit, and a touch out of it puts them out.
+    onAway: () => answer.rooms && assistant.close(),
   });
   const openId = flight.still(studentId);
   const shownHere = flight.still(asked?.group === classId ? asked : null);

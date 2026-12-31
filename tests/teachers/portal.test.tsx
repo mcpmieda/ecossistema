@@ -1067,6 +1067,21 @@ describe('the robot’s field', () => {
         await vi.waitFor(() => expect(waiting()).toBe('2 notas do 6A'));
         expect([location.hash, sent]).toEqual(['#notas', []]);
       });
+      it('has the rooms lit until something out of it is touched', async () => {
+        open('escola');
+        await act(async () => void (await import('../../src/teachers/home/school-map')));
+        for (const [touched, stays] of [
+          [() => screen.getByRole('heading', { name: 'Turmas' }), ['8A']],
+          [() => screen.getByRole('tab', { name: 'Embaixo' }), ['8A']],
+          [() => screen.getByRole('radio', { name: /^1º/u }), []],
+        ] as const) {
+          await ask('onde fica o 8A?');
+          await vi.waitFor(() => expect(shines()).toEqual(['8A']), 3000);
+          fireEvent.click(touched());
+          await act(async () => undefined);
+          expect(shines()).toEqual(stays);
+        }
+      });
       it('stays with the one that cannot be saved as it is', async () => {
         open('notas');
         await say('na prova o 26 tirou 8 e o 27 tirou 70', '1 nota do 6A');
@@ -2044,20 +2059,43 @@ describe('the week', () => {
       daysOff.clear();
     }
   });
-  it('is booked by asking, and shows where', async () => {
+  it('is booked by asking, once the teacher agrees with where it is', async () => {
     vi.useFakeTimers();
     try {
       open('hoje');
-      fireEvent.change(screen.getByLabelText('Peça ao portal'), {
-        target: { value: 'reserve a sala de vídeo para o 9A' },
-      });
-      fireEvent.click(screen.getByLabelText('Enviar'));
-      await act(async () => {
-        await vi.advanceTimersByTimeAsync(2000);
-        window.dispatchEvent(new HashChangeEvent('hashchange'));
-      });
-      expect(screen.getByText(/Reservado: Sala de vídeo para o 9A, amanhã/iu)).toBeTruthy();
+      const say = async (value: string) => {
+        fireEvent.change(screen.getByLabelText('Peça ao portal'), { target: { value } });
+        fireEvent.click(screen.getByLabelText('Enviar'));
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(2000);
+          window.dispatchEvent(new HashChangeEvent('hashchange'));
+        });
+      };
+      const touch = async (name: string) => {
+        fireEvent.click(screen.getByRole('button', { name }));
+        await act(() => vi.advanceTimersByTimeAsync(0));
+      };
+      // Nothing is booked before the yes, and a no leaves it so.
+      await say('reserve a sala de vídeo para o 9A');
+      expect(
+        screen.getByText(/^Sala de vídeo para o 9A, amanhã.*Posso reservar\?$/iu),
+      ).toBeTruthy();
       expect(location.hash).toBe('#semana');
+      expect(isBooked(/Sala de vídeo/u)).toBe('false');
+      expect(sent.some(({ operation }) => operation === 'book')).toBe(false);
+      await touch('Não');
+      expect(screen.queryByText(/Posso reservar/u)).toBeNull();
+      expect(isBooked(/Sala de vídeo/u)).toBe('false');
+      // The other thing the school lends is a touch away, for the same lesson.
+      await say('reserve a sala de vídeo para o 9A');
+      await touch('Reservar Projetor 1');
+      expect(screen.getByText(/^Reservado: Projetor 1 para o 9A, amanhã/iu)).toBeTruthy();
+      expect(isBooked(/Projetor 1/u)).toBe('true');
+      expect(isBooked(/Sala de vídeo/u)).toBe('false');
+      // And it is agreed with in a few words.
+      await say('reserve a sala de vídeo para o 9A');
+      await say('pode reservar');
+      expect(screen.getByText(/^Reservado: Sala de vídeo para o 9A, amanhã/iu)).toBeTruthy();
       expect(isBooked(/Sala de vídeo/u)).toBe('true');
       fireEvent.click(screen.getByRole('button', { name: 'Devolver' }));
       expect(isBooked(/Sala de vídeo/u)).toBe('false');

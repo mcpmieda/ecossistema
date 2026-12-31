@@ -317,7 +317,11 @@ describe('a teacher with two subjects in a class', () => {
     // The absences are the same, whatever the subject.
     const absent = { of: 'absences', part: '', is: '>', value: 5 } as const;
     expect(read({ ...STUDENTS, of: 'absences', where: [absent] }, at).line).toMatch(
-      /: 11 de 81 alunos \(14%\)\. \{6A:6\} \(6A\), \{6A:13\} \(6A\)/u,
+      /: 11 de 81 alunos \(14%\)\. Por turma: 6A, 4; 8A, 3; 9A, 4\. \{6A:6\} \(6A\), \{6A:13\} \(6A\)/u,
+    );
+    // One class is no list of them, whatever the subjects.
+    expect(read({ ...STUDENTS, classes: ['6A'], where: [...BELOW] }, at).line).not.toMatch(
+      /Por turma/u,
     );
   });
   it('is only of the absences of the month when only they are asked for', () => {
@@ -620,6 +624,46 @@ describe('the classes', () => {
     expect(one.line).toMatch(
       /^6A no 1º trimestre: 28 alunos, aproveitamento de \d+%\. \d+ com 60% ou mais e \d+ abaixo.*Falta lançar 3 notas\. Ainda sem nenhuma nota: Simulado\. \d+ faltas no mês\. O que mais pesa no 6A: Caderno, média 3,4 de 5,0; 4 alunos sem fazer/u,
     );
+  });
+});
+
+describe('the classes that were named', () => {
+  const LABELS = ['6A', '6B', '7A', '7B', '8A', '8B', '9A'];
+  /** Seven of them, all with the same grades but the last, which has the lowest ones. */
+  const alike = () => {
+    const [first] = invented().classes;
+    const low = first!.students.map((one) => ({
+      ...one,
+      marks: Object.fromEntries(Object.keys(one.marks).map((part) => [part, 1])),
+    }));
+    openSchool(
+      invented({
+        classes: LABELS.map((code, at) => ({
+          ...first!,
+          id: String(at + 1),
+          classId: code,
+          code,
+          students: code === '9A' ? low : first!.students,
+        })),
+      }),
+    );
+  };
+  const line = (action: AssistantActionV1) => read(action, known('sala')).line;
+  it('are told one by one, however many and with the same number', () => {
+    alike();
+    const absent = line({ ...CLASSES, of: 'absences', classes: ['6A', '6B'] });
+    expect(absent).toMatch(/em 6A e 6B: 6A, (\d+) faltas; 6B, \1 faltas\.$/u);
+    const share = line({ ...CLASSES, classes: LABELS });
+    for (const label of LABELS) expect(share).toMatch(new RegExp(`${label}, \\d+%`, 'u'));
+    // Of all of them, the ones with the same go together.
+    expect(line({ ...CLASSES, classes: ['todas'] })).toContain('e mais 2 com o mesmo');
+  });
+  it('have each one its first student, also when others have more', () => {
+    alike();
+    const best = { ...STUDENTS, classes: ['6A', '9A'] };
+    expect(line(best)).toMatch(/ No 9A, \{9A:\d+\}, com [\d,]+\.$/u);
+    expect(line({ ...best, classes: ['6A'] })).not.toContain(' No 6A, ');
+    expect(line({ ...best, classes: ['todas'] })).not.toContain(' No 9A, ');
   });
 });
 

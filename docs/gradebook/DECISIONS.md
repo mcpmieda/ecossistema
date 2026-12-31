@@ -4105,3 +4105,28 @@ instantâneo"; "No celular vai ter como dar zoom in zoom out na visualização d
 - **O lugar das linhas é perguntado uma vez, junto com a leitura**, e custa mais ou menos 1 centavo de dólar por foto. Passar o mouse não
   pergunta nada. Se a resposta não vem, a conferência segue sem a luz: ela só ajuda a olhar e não decide nenhuma nota.
 - **Não entra:** a luz em Excel, Word e PDF com texto, que não mostram a folha.
+
+## BN-DEC-184 - O robô responde sobre várias turmas de uma vez
+
+**Responsável, 31/12/2026**, sobre a sugestão da PR #1845: "Sim, até mais de 2".
+
+- Uma pergunta pode citar duas, três ou mais turmas, ou anos ("os sextos e os sétimos"), e a resposta sai na hora, sem IA. Vale para as
+  salas, as médias, quem está abaixo, as faltas, quantos alunos, o que falta lançar e a recuperação.
+- Só quando as turmas estão numa lista. Se cada uma tem a sua pergunta, a IA lê.
+- A resposta traz todas as turmas pedidas, uma por uma, e a conversa continua nelas.
+- Nota, reserva e turma para abrir continuam sendo de uma turma por vez aqui: com duas, a IA lê. Uma nota na turma errada é o pior erro.
+- Falado só o ano ("nota 8 pra todo mundo do sétimo"), o robô pergunta qual turma, e nunca escolhe uma. Até esta entrega, ele propunha a
+  nota para o 7A inteiro, "o três tirou oito no nono a e no b" ia só para o 9B, e "no 7A e no C amanhã" reservava só para o 7A.
+- No mapa da escola, com as salas acesas pelo robô: girar não apaga, e um toque fora do mapa apaga. Pedido do responsável, no mesmo dia:
+  "girar com ela acesa e clicar em algum lugar fora do mapa para poder apagar".
+
+## BN-DEC-185 - O robô confirma, com botão, antes de reservar
+
+**Responsável, 31/12/2026**, sobre a reserva do projetor pelo robô: "ele pede confirmação com botao quando ele acha onde vai agendar o
+projetor? além disso tem que ter a opção de agendar sala de video também".
+
+- O robô diz o que achou (o quê, a turma, o dia e a hora) e só reserva depois do sim, com um toque ou falado. Até esta entrega, ele
+  reservava na hora e mostrava "Devolver".
+- No mesmo cartão fica a outra opção: a sala de vídeo para quem pediu o projetor, e o projetor para quem pediu a sala, se estiver livre
+  naquela aula.
+- Cancelar continua na hora, com "Reservar de novo".

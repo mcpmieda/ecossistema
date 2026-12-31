@@ -79,6 +79,7 @@ export function useSchoolFlight({
   isReading,
   onPick,
   onClass,
+  onAway,
 }: {
   tab: Tab;
   phone: boolean;
@@ -96,6 +97,8 @@ export function useSchoolFlight({
   onPick: (id: string) => void;
   /** The page is of this class from now on. */
   onClass: (id: string) => void;
+  /** A touch out of the school. */
+  onAway: () => void;
 }) {
   /** The page the school was opened from: the class chosen there opens on it. */
   const cameFrom = useRef<Tab>('sala');
@@ -249,6 +252,7 @@ export function useSchoolFlight({
             onPick(id);
             go(cameFrom.current);
           }}
+          onAway={onAway}
           flying={flying}
           risesFrom={risesFrom}
           onFly={flyTo}
