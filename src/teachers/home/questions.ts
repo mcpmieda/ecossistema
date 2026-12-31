@@ -32,7 +32,7 @@ import {
 import { NEAR } from './tips';
 import { classIn } from './understand';
 import { asStart, asWords, TO_PASS } from './wordings';
-import { DAYS, OF_LESSONS, workIn } from './work-questions';
+import { DAYS, isOfRoomToo, OF_LESSONS, roomsIn, workIn } from './work-questions';
 
 /*
  * What teachers ask the most, understood here: at once and for nothing. As with the grades, every word has
@@ -562,6 +562,7 @@ function againOf(
   if (isOfGrades) return { ...goneOn(last, when, part), of: '' };
   return when || part ? goneOn(last, when, part) : null;
 }
+const THE_CLASS = setOf('turma');
 /** Only when, where, of what assessment or from the other end: the same question, changed by it, and
  * nothing of it in another one. */
 function againIn(said: string, at: At): AssistantActionV1 | null {
@@ -575,11 +576,11 @@ function againIn(said: string, at: At): AssistantActionV1 | null {
   if (last.part && text.has(/\bno tri(?:mestre)?\b/u)) return null;
   const classes = placesIn(text, at);
   const [when, part] = [whenIn(text, shown) || last.when, text.part(shown)];
-  // "8A", alone, is a class to open.
+  // "8A", alone, is a class to open, and "e a sala do 8A?" is of it.
   const isToOpen = named !== '' && !text.has(/[a-z]/u);
   const end = ENDS.find(([words]) => text.take(words))?.[1].first;
   const isChanged = when !== last.when || part || classes?.length || end;
-  if (!classes || isToOpen || !isChanged || !text.knows(AGAIN)) return null;
+  if (!classes || isToOpen || !isChanged || !text.knows(AGAIN, THE_CLASS)) return null;
   // Of one class there is no other end.
   if (end && last.do === 'classes' && last.classes[0] !== ALL && last.classes.length < 2)
     return null;
@@ -975,6 +976,8 @@ function askedIn(said: string, at: At): AssistantActionV1 | null {
   if (at.last?.do === 'student' && alone !== rest) return ofSomebody(alone, at.last.who, at);
   // "Essa turma", with none in sight, nor just talked about.
   if (!at.named && !at.inSight && THIS_CLASS_SAID.test(rest) && !spokenOf(at.last)) return null;
+  const rooms = roomsIn(rest, at);
+  if (rooms || isOfRoomToo(rest, at)) return rooms;
   return (
     whoseIn(rest, at) ??
     shareIn(rest, at) ??

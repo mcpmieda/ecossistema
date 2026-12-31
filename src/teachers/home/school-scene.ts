@@ -1,6 +1,8 @@
 import {
+  AdditiveBlending,
   BasicShadowMap,
   Box3,
+  BufferAttribute,
   BufferGeometry,
   CanvasTexture,
   DepthTexture,
@@ -73,6 +75,9 @@ export type SchoolScene = {
   /** Lifts the floor over the two rooms below, or puts it back. */
   show: (floor: Floor) => void;
   light: (room: number | null) => void;
+  /** The rooms that were asked for: each with a light up from it and, unless they are all of them, the rest of
+   * the school in the dark. */
+  shine: (rooms: readonly number[]) => void;
   /** Goes into a room, and then says so. */
   enter: (room: number, then: () => void) => void;
   /** Stands where a room's picture was taken from, with the school just as in it; false when the page
@@ -133,9 +138,27 @@ const FRAMES: Record<Floor, readonly Ground[]> = {
 };
 const OPEN = new Color('#ff5a62');
 const PLAIN = new Color('#5b78ff');
+/** The light of the rooms that were asked for, how high it goes, and how strong the day is round them. */
+const LAMP = new Color('#ffd27a');
+const BEAM = 8;
+const DAY = { sky: 2.5, sun: 3.2 };
+const NIGHT = { sky: 0.7, sun: 0.45 };
 
 const shapeOf = (points: readonly Ground[]) =>
   new Shape(points.map(([x, z]) => new Vector2(x, -z)));
+/** The light up from a room: all of it on its floor, and round it less and less on the way up. */
+function beamOf(shape: Shape, floor: number): BufferGeometry {
+  const beam = new ExtrudeGeometry(shape, { depth: BEAM, steps: 10, bevelEnabled: false });
+  beam.rotateX(-Math.PI / 2);
+  const { position, normal } = beam.attributes;
+  const paint = Array.from({ length: position!.count }, (_, at) => {
+    const left = 1 - position!.getY(at) / BEAM;
+    const isFlat = Math.abs(normal!.getY(at)) > 0.5;
+    return [1, 1, 1, isFlat ? left : 0.75 * left ** 2];
+  });
+  beam.setAttribute('color', new BufferAttribute(new Float32Array(paint.flat()), 4));
+  return beam.translate(0, floor + 0.08, 0);
+}
 const ease = (t: number) => 1 - (1 - t) ** 3;
 /** Slow at both ends, and soon on its way: a flight takes off and lands. */
 const glide = (t: number) => t * t * (3 - 2 * t);
@@ -400,8 +423,9 @@ async function makeSchool(url: string, onLost: () => void): Promise<SchoolScene>
   const camera = new PerspectiveCamera(LENS, 1, 1, 400);
 
   // The light of the morning, on the side of the street as in the school's own photo.
-  scene.add(new HemisphereLight('#e6efff', '#b9a184', 2.5));
-  const sun = new DirectionalLight('#fff0d2', 3.2);
+  const sky = new HemisphereLight('#e6efff', '#b9a184', DAY.sky);
+  const sun = new DirectionalLight('#fff0d2', DAY.sun);
+  scene.add(sky);
   sun.position.set(-26, 36, 24);
   sun.target.position.set(-11, -3, -13);
   sun.castShadow = true;
@@ -525,13 +549,26 @@ async function makeSchool(url: string, onLost: () => void): Promise<SchoolScene>
     flat.translate(0, room.y + 0.06, 0);
     const paint = new MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false });
     const plate = new Mesh(flat, paint);
-    whole.add(plate);
+    const glow = new MeshBasicMaterial({
+      blending: AdditiveBlending,
+      color: LAMP,
+      depthWrite: false,
+      opacity: 0,
+      side: DoubleSide,
+      transparent: true,
+      vertexColors: true,
+    });
+    const beam = new Mesh(beamOf(shape, room.y), glow);
+    // After the floor over the two rooms below, which fades and so is painted late.
+    beam.renderOrder = 1;
+    beam.visible = false;
+    whole.add(plate, beam);
     const middle = new Vector3(
       room.corners.reduce((sum, [x]) => sum + x, 0) / 4,
       room.y,
       room.corners.reduce((sum, [, z]) => sum + z, 0) / 4,
     );
-    return { id: Number(id), ...room, box, plate, paint, middle };
+    return { id: Number(id), ...room, box, plate, paint, beam, glow, middle };
   });
   const roomOf = (id: number) => rooms.find((room) => room.id === id)!;
 
@@ -550,6 +587,9 @@ async function makeSchool(url: string, onLost: () => void): Promise<SchoolScene>
   let offered = new Set<number>();
   let opened: number | undefined;
   let lit: number | null = null;
+  let shining = new Set<number>();
+  /** How dark it is round the rooms that shine, up to 1. */
+  let dusk = 0;
   /** On its way to a room's picture, or from it. */
   let landing = false;
   let moving: {
@@ -736,6 +776,23 @@ async function makeSchool(url: string, onLost: () => void): Promise<SchoolScene>
     if (Math.abs(distance - side.radius) > 0.05)
       place(controls.target, near(side.radius, distance), side.theta, side.phi);
   };
+  const darken = (share: number) => {
+    dusk = share;
+    sky.intensity = between(DAY.sky, NIGHT.sky, dusk);
+    sun.intensity = between(DAY.sun, NIGHT.sun, dusk);
+  };
+  /** The light up from the rooms that were asked for, and the dark round them. */
+  const shineRooms = (near: Near) => {
+    const isSome = shining.size > 0 && shining.size < rooms.length;
+    const wanted = isSome && !landing ? 1 : 0;
+    if (dusk !== wanted) darken(near(dusk, wanted));
+    for (const { id, beam, glow, floor: its } of rooms) {
+      // From below, it would come out through the rooms over it.
+      const isSeen = its === floor && !landing;
+      glow.opacity = near(glow.opacity, shining.has(id) && isSeen ? 0.62 : 0);
+      beam.visible = glow.opacity > 0;
+    }
+  };
   /** The floor of each room there is to choose, and of the open and the pointed one a little more. */
   const lightRooms = (near: Near) => {
     for (const { id, paint, plate, floor: its } of rooms) {
@@ -772,6 +829,7 @@ async function makeSchool(url: string, onLost: () => void): Promise<SchoolScene>
     const wanted = floor === 'baixo' ? 1 : 0;
     if (lifted !== wanted) lift(near(lifted, wanted));
     lightRooms(near);
+    shineRooms(near);
     if (travels) watchPace(passed);
     if (!isSteady) sharp(travels || landing);
     isSteady = landing;
@@ -1143,6 +1201,8 @@ async function makeSchool(url: string, onLost: () => void): Promise<SchoolScene>
       events = its;
       rest();
       lift(0);
+      darken(0);
+      shining = new Set();
       [floor, moving, zoomed, lit, opened, offered] = [
         'cima',
         null,
@@ -1176,6 +1236,10 @@ async function makeSchool(url: string, onLost: () => void): Promise<SchoolScene>
     },
     light: (room) => {
       lit = room;
+      wake();
+    },
+    shine: (list) => {
+      shining = new Set(list);
       wake();
     },
     enter: (id, then) => {

@@ -1,7 +1,7 @@
 import { Button } from '@heroui/react';
 import { School, X } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import type { SchoolClass } from '../school';
+import { SCHOOL, type SchoolClass } from '../school';
 import { go, type Tab } from './pages';
 import { roomOn, type Plan } from './plans';
 import type { Flying } from './school-map';
@@ -74,6 +74,7 @@ export function useSchoolFlight({
   classes,
   current,
   subjects,
+  lit = [],
   asked,
   isReading,
   onPick,
@@ -86,6 +87,8 @@ export function useSchoolFlight({
   classes: SchoolClass[];
   current: string | undefined;
   subjects: ReactNode;
+  /** The classes the robot was asked about, by their labels: their rooms are lit. */
+  lit?: readonly string[];
   /** With something asked over the room, or about to be answered, the camera does not leave from it. */
   asked: object | null;
   isReading: boolean;
@@ -126,6 +129,13 @@ export function useSchoolFlight({
     setFlying(its);
   };
 
+  /** The ones of another subject of the teacher have their rooms there too. */
+  const elsewhere = SCHOOL.classes.filter(
+    ({ label }, at, all) =>
+      lit.includes(label) &&
+      !classes.some((one) => one.label === label) &&
+      all.findIndex((one) => one.label === label) === at,
+  );
   const isOpen = tab === 'escola' || (flying !== null && tab === 'sala');
   const SchoolMap = useSchoolMap(isOpen);
   /** Another subject has other classes, and the school is opened anew for them; never on the way. */
@@ -152,7 +162,7 @@ export function useSchoolFlight({
   }, [tab, group.id, phone, flying]);
 
   const open = () => {
-    if (flying) return;
+    if (flying || tab === 'escola') return;
     cameFrom.current = tab === 'hoje' ? 'sala' : tab;
     const from = tab === 'sala' && !asked && !isReading ? planFor(group, phone) : null;
     if (from) {
@@ -230,8 +240,9 @@ export function useSchoolFlight({
       SchoolMap && isOpen ? (
         <SchoolMap
           key={its.current}
-          classes={classes}
+          classes={[...classes, ...elsewhere]}
           open={group}
+          asked={lit}
           current={current}
           subjects={subjects}
           onClass={(id) => {

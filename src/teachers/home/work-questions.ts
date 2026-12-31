@@ -4,6 +4,7 @@ import type {
   MeasureV1,
   WhenV1,
 } from '../../../shared/teachers/assistant-v1';
+import { plainV1 } from '../../../shared/teachers/names-v1';
 import { SCHOOL } from '../school';
 import { ALL, termsTold } from './answers';
 import { tookIt } from './measures';
@@ -29,8 +30,8 @@ import {
 import { asWords } from './wordings';
 
 /*
- * What teachers ask of their own work: the classes and the students they have, their lessons, what is
- * still to be typed and until when. Most of these are only taken in the ways they are asked, each word in
+ * What teachers ask of their own work: the classes and the students they have, their lessons, the rooms they
+ * are in, what is still to be typed and until when. Most of these are only taken in the ways they are asked, each word in
  * its place: with the same words in another order the teacher asks for something else.
  */
 const LEAD =
@@ -51,6 +52,8 @@ const SIZE_IN_ALL = inWays(`quantos ${STUDENTS}(?: (?:tem|sao))? (?:ao todo|no t
 const SIZE_OF_ALL = new RegExp(`${SIZE.source}|${SIZE_IN_ALL.source}`, 'u');
 const SIZES = inWays(
   `(?:eu )?(?:tenho )?quant[oa]s (?:turmas?|salas?)(?: (?:que )?(?:sao|eu ${TEACH}|${TEACH}))?${IN_ALL}`,
+  // Without the teacher in it, "em quantas turmas?" is of what was asked before.
+  `(?:em|pra|para) quant[oa]s turmas? (?:que )?(?:eu )?${TEACH}|(?:eu )?dou aulas? (?:em|pra|para) quant[oa]s turmas?`,
   `(?:em )?(?:quais|que) turmas?(?: que)? eu ${TEACH}|quais turmas (?:eu )?tenho`,
   `(?:quais |quantas )?(?:sao )?(?:as )?minhas turmas(?: sao)?|quais turmas sao (?:as )?minhas`,
   `(?:qua(?:l|is)|que) (?:e |sao )?(?:as? )?(?:minhas? )?${TAUGHT}(?: (?:que )?eu ${TEACH})?`,
@@ -176,6 +179,10 @@ function whereIn(text: Pieces, at: At): { places: string[]; isHere: boolean } | 
   const places = isHere ? near : placesIn(text, own);
   return places && { places, isHere };
 }
+/** "Quais são as minhas turmas?" is to see them, and not "qual é a maior?" or "quantos alunos eu tenho?". */
+const isToSee = (said: string): boolean =>
+  /\b(?:turmas|salas)\b/iu.test(said) &&
+  !/\b(?:alun[oa]s?|estudantes?|maior|menor|mais|menos)\b/iu.test(said);
 /** How many classes and students there are, and which. */
 function sizesIn(said: string, at: At): AssistantActionV1 | null {
   const { last } = at;
@@ -193,7 +200,8 @@ function sizesIn(said: string, at: At): AssistantActionV1 | null {
   // What is taught in one class is of its hours, and the largest is of them all.
   if (isHere || (places.length > 0 && places[0] !== ALL))
     return text.is(SIZE) || text.is(COUNTED_IN) ? classesBy('size', places) : null;
-  if (isSizes || text.is(SIZES) || (isAll && text.is(SIZE_OF_ALL))) return classesBy('size', [ALL]);
+  if (isSizes || text.is(SIZES) || (isAll && text.is(SIZE_OF_ALL)))
+    return { ...classesBy('size', [ALL]), open: isToSee(said) };
   return sizeAround(text, said, at);
 }
 /** "Quantos alunos tem?" goes on from the class before; "ao todo", of the class or of them all. */
@@ -260,7 +268,8 @@ function termsIn(said: string, { named, last }: At): AssistantActionV1 | null {
 export const OF_LESSONS = setOf(
   `aula aulas horario horarios minha minhas meu meus proxima proximas quando semana feira dia dou pego hora horas
   comeca comecam comeco termina terminam termino acaba acabam acabo saio entro chego largo primeira ultima por
-  estou to manha tarde noite cedo falta tempo dias turmas acabar terminar volta voltam onde como essa nessa dessa rotina agenda`,
+  estou to manha tarde noite cedo falta tempo dias turmas acabar terminar volta voltam onde como essa nessa dessa rotina agenda
+  vai ser vem`,
 );
 export const DAYS = ['segunda', 'terca', 'quarta', 'quinta', 'sexta', 'sabado', 'domingo'];
 const MY_DAY = '(?:saio|entro|chego|largo|comeco|termino|acabo)';
@@ -282,7 +291,7 @@ const TURN = asWords(
   `(?:qual|quais|que|quantas) turmas? (?:e )?(?:que )?(?:eu )?(?:estou|to|tenho|dou|pego|vou ter|e)|tenho (?:qual|quais|que|quantas) turmas?|minhas? turmas?|(?:qual|que) turma(?= agora)|${MY_DAY} (?:em|com|n[ao]) (?:qual|que) turma|(?:estou|to) com (?:quem|(?:qual|que) turma)`,
 );
 const IN_A_MOMENT = /\b(?:agora|depois|em seguida)\b/u;
-const WILL_HAVE = /\bvou ter\b/u;
+const WILL_HAVE = /\bvou (?:ter|dar)\b/u;
 const OF_A_DAY = asWords(`hoje|amanha|(?:na|de|da|toda) (?:${DAYS.join('|')})s?`);
 /** "E como ficou o 6A?" is of its grades, whatever came before. */
 const HOW_IS_IT = /\bcomo\b|\bfic(?:a|ou|aram)\b/u;
@@ -294,11 +303,13 @@ function dayIn(text: Pieces): number {
   const found = DAYS.findIndex((day) => text.take(new RegExp(String.raw`\b${day}s?\b`, 'u')));
   return found + 1;
 }
+/** "A segunda aula" is the one after the first. */
+const NTH_LESSON = /\b(?:segunda|terceira|quarta|quinta|sexta|\da?) (?:aula|turma)\b/u;
 /** Of whoever else is in it, or two questions at once: Claude reads it. */
 function isNotOfLessons(text: Pieces, said: string, { named, last }: At): boolean {
   return (
-    // "A segunda aula" is the one after the first.
-    text.has(/\b(?:segunda|terceira|quarta|quinta|sexta|\da?) (?:aula|turma)\b|\bnotas?\b/u) ||
+    text.has(NTH_LESSON) ||
+    text.has(/\bnotas?\b/u) ||
     text.has(NOT_LESSONS) ||
     text.has(HERE) ||
     text.many(ASKS) > 1 ||
@@ -329,28 +340,192 @@ function asksLessons(text: Pieces, named: string): boolean {
   const isThere = text.has(HOUR) || (isOfDay && text.has(/\b(?:tenho|pego)\b/u));
   return text.has(LESSONS) || isTurn || (named !== '' && isThere);
 }
+/** "Que dia eu dou aula lá?" is of the class just talked about. */
+const THERE = /\bla(?=[\s?.!]*$|\s+(?:hoje|amanha|n[ao]|de)\b)/u;
+/** The class the lessons are of; null when it is not known which one. */
+function classThere(text: Pieces, { named, last }: At): string | null {
+  if (named || !text.take(THERE)) return named;
+  return spokenOf(last)?.[0] ?? null;
+}
+/** "De tarde" is in what there is in the day. */
+const OF_SHIFT = /\b(?:manha|tarde|noite)\b/u;
+/** The day that is not said: "e que horas eu saio?" and "quantas aulas são?" are of the one before and, without it,
+ * of today. None for the next lesson. */
+function dayMeant(text: Pieces, said: string, named: string, last: At['last']): number {
+  const isSame = GOES_ON.test(said) || text.has(/\bquantas aulas sao\b/u);
+  const before = last?.do === 'lessons' && isSame ? last.day : 0;
+  const isOfShift = named === '' && text.has(OF_SHIFT) && !text.has(/\bproxima\b/u);
+  // Of a class, what is asked is when the next one is.
+  const isOfDay = isOfShift || (named === '' && text.has(OF_THE_DAY));
+  const isOfHours = text.has(/\bhorarios?\b/u) && !text.has(/\bsemana\b/u);
+  const isOfThatDay =
+    isOfShift || isOfHours || text.has(HOUR) || text.has(/\b(?:primeira|ultima|quantas)\b/u);
+  if (!isOfThatDay) return 0;
+  return before || (isOfDay ? today() : 0);
+}
+const SAYS_ROOM = /\bsalas?\b|\ba?onde\b/iu;
 /** The lessons of the teacher: of a day, of a class, or the next one. */
 function lessonsIn(said: string, given: At): AssistantActionV1 | null {
   const at = given.isOfSubject ? { ...given, named: '' } : given;
-  const { named, last } = at;
+  const { last } = at;
   const text = pieces(said);
   if (isOfOne(at) || isNotOfLessons(text, said, at)) return null;
-  const isHour = text.has(HOUR);
+  const named = classThere(text, at);
+  if (named === null) return null;
   const isAsked = asksLessons(text, named);
-  // Of a class, what is asked is when the next one is.
-  const isOfDay = named === '' && text.has(OF_THE_DAY);
+  const usual = dayMeant(text, said, named, last);
   text.take(WILL_HAVE);
   if (text.has(/\b(?:qual|que)\b/u)) text.take(IN_A_MOMENT);
   const day = dayIn(text);
   if (!isAsked) return lessonsAgain(text, day, at);
   if (!text.knows(AROUND, OF_LESSONS)) return null;
-  // "E que horas eu saio?", "quantas aulas são?", are of the day before, and without one of today.
-  const isSame = GOES_ON.test(said) || text.has(/\bquantas aulas sao\b/u);
-  const before = last?.do === 'lessons' && isSame ? last.day : 0;
-  const usual = before || (isOfDay ? today() : 0);
-  const isOfThatDay = isHour || text.has(/\b(?:primeira|ultima|quantas)\b/u);
-  return { do: 'lessons', day: day || (isOfThatDay ? usual : 0), class: named };
+  const isSame = last?.do === 'lessons' && GOES_ON.test(said);
+  const rooms = SAYS_ROOM.test(said) || (isSame && last.rooms);
+  return { do: 'lessons', day: day || usual, class: named, rooms };
 }
+
+/** "Sala" is mostly the class itself, and is read with the same word. Here it is the room it is in, in the ways
+ * only a room is asked for. */
+const ROOM = 'sss';
+const SAID_ROOM = /\bsalas?\b/giu;
+const WHICH_ROOM = `(?:qua(?:l|is)|que) ${ROOM}`;
+const ASKS_ROOM = asWords(
+  `onde|(?:qua(?:l|is)|que) (?:(?:e|sao|as?|o|minhas?|proximas?|es[st]a|numero|da) )*${ROOM}|${ROOM} .*(?:qual|onde)|numero da ${ROOM}`,
+);
+/** "Me diz a sala do 8A": to show it is to open it. */
+const TELLS_ROOM = asWords(
+  '(?:saber|esqueci|lembro|di(?:z|ga|zer)|fal(?:a|e|ar)|(?:pass|mand|inform)(?:a|e|ar)|me d[ae]) (?:as?|o numero da) salas?',
+);
+const NOT_KNOWN = /^\s*(?:eu\s+)?(?:n[aã]o\s+(?:sei|lembro)|esqueci|preciso\s+saber)(?=\s)/iu;
+const AND_ROOMS = /^\s*e as? salas?\b/iu;
+const STAYS = '(?:e|sao|ficam?|esta|estao|ta|tao|estudam?|usam?)';
+/** "Qual é a sala do 8A", "em que sala fica", "a sala do 8A é qual". */
+const ROOM_OF = inWays(
+  `(?:qua(?:l|is)|que) (?:(?:e|sao) )?(?:as? |(?:o )?numero da )?${ROOM}(?: (?:que )?${STAYS})?`,
+  `em ${WHICH_ROOM}(?: (?:que )?${STAYS})?|${STAYS} (?:em )?${WHICH_ROOM}`,
+  `${ROOM} (?:qual(?: e)?|${STAYS} (?:qual|onde))|numero da ${ROOM}`,
+);
+const ROOM_TOLD = inWays(`(?:(?:pass|mand|inform)(?:a|e|ar) )?(?:as? )?${ROOM}`);
+/** "Onde fica" may be of anything: it has to say of which class, or go on from one. */
+const WHERE_IS = inWays(`onde (?:que )?${STAYS}(?: (?:a )?(?:${ROOM}|turma))?|${STAYS} onde`);
+const TAUGHT_IN = inWays(
+  `(?:em )?${WHICH_ROOM} (?:e que |que )?(?:eu )?(?:dou|tenho|vou dar) aulas?`,
+);
+const LESSON_IN = inWays(
+  `(?:em )?${WHICH_ROOM} tem aulas?|(?:qual )?(?:e )?(?:a )?${ROOM} da aula`,
+);
+const GO = '(?:e que |que )?(?:eu )?(?:vou|entro|tenho que (?:ir|entrar|estar)|devo ir)';
+const AM = '(?:eu )?(?:estou|to|fico)';
+const GOES_TO = inWays(
+  `(?:(?:em|pra|para) )?${WHICH_ROOM} (?:${GO}|${AM})|(?:${GO}|${AM}) (?:(?:em|pra|para) )?${WHICH_ROOM}`,
+);
+/** And so does "onde eu vou", without a time. */
+const GOES_WHERE = inWays(`(?:(?:pra|para) )?onde ${GO}`);
+const OF_A_CLASS = [ROOM_OF, WHERE_IS, TAUGHT_IN, LESSON_IN, GOES_TO];
+const ROOM_OR_WHERE = asWords(`${ROOM}|onde`);
+const THIS_ONE = /\bes[st]a\b(?! turma)/u;
+const THE_CLASSES = /(?<!todas )\bas turmas\b/u;
+const OF_THE_WEEK = /\b(?:n?es[st]a semana|semana que vem|(?:n?a|por|toda) semana)\b/u;
+const TAUGHT_WHERE = inWays('onde (?:e que |que )?(?:eu )?(?:dou|tenho|vou dar) aulas?');
+const ASKS_WHEN_TOO = /\b(?:quando|que dias?|horas?|horarios?)\b/u;
+const roomsBy = (classes: string[]): ActionV1<'rooms'> => ({ do: 'rooms', classes });
+const lessonRooms = (day: number): ActionV1<'lessons'> => ({
+  do: 'lessons',
+  day,
+  class: '',
+  rooms: true,
+});
+/** "E o 8A?", "e os nonos?", "e na terça?", after other rooms. */
+function roomsAgain(
+  text: Pieces,
+  { day, places }: { day: number; places: string[] },
+  { last }: At,
+): AssistantActionV1 | null {
+  // "8A", alone, is a class to open.
+  const isSaid = day > 0 || (places.length > 0 && text.has(/[a-z]/u));
+  // "Quais são as minhas turmas?" asks for something else.
+  const isOther = text.has(HOW_IS_IT) || text.has(ASKS) || text.has(/\bnotas?\b/u);
+  if (last?.do !== 'rooms' || !isSaid || isOther || !text.knows(AGAIN)) return null;
+  return places.length ? roomsBy(places) : lessonRooms(day);
+}
+/** "Em que sala?", alone, is of what was just talked about, when that is of a class or of lessons: of anything else that is
+ * still on the page, Claude reads it. */
+function roomsOfThose(goesOn: boolean, isMany: boolean, at: At): AssistantActionV1 | null {
+  const { last, inSight } = at;
+  if (goesOn && last?.do === 'lessons') return { ...last, rooms: true };
+  // After "quantas turmas eu tenho?" too. After whose grade is missing, they are the classes.
+  const isOfAll = last?.do === 'rooms' || (last?.do === 'classes' && last.of === 'size');
+  if (isMany && (!goesOn || isOfAll)) return roomsBy([ALL]);
+  const near = goesOn ? spokenOf(last) : [];
+  const isInSight = inSight && last !== null && 'classes' in last && !last.classes.length;
+  return near || isInSight ? roomsBy(near ?? []) : null;
+}
+/** What is said of a room: of which classes, or when; and that it is to be told. */
+type OfRoom = {
+  text: Pieces;
+  isTold: boolean;
+  day: number;
+  isOfWeek: boolean;
+  isHere: boolean;
+  places: string[];
+};
+function ofRoom(said: string, at: At): OfRoom | null {
+  const text = pieces(said.replace(NOT_KNOWN, ' ').replace(SAID_ROOM, ROOM));
+  if (isOfOne(at) || text.has(NTH_LESSON)) return null;
+  const isAgain = at.last?.do === 'lessons' || at.last?.do === 'rooms';
+  const isTold = TELLS_ROOM.test(plainV1(said)) || (isAgain && AND_ROOMS.test(said));
+  const day = dayIn(text);
+  const isOfWeek = text.take(OF_THE_WEEK) !== null;
+  const isEach = [EACH, THE_CLASSES].some((words) => text.take(words) !== null);
+  text.take(THIS_ONE, 'aqui');
+  const found = whereIn(text, at);
+  return found && { text, isTold, day, isOfWeek, ...found, ...(isEach && { places: [ALL] }) };
+}
+/** With no class said: the rooms of a day, of all of theirs or of what was just talked about. */
+function ownRooms(
+  { text, day, isOfWeek }: OfRoom,
+  isAsked: boolean,
+  said: string,
+  at: At,
+): AssistantActionV1 | null {
+  const isTimed = text.take(IN_A_MOMENT) !== null || day > 0;
+  if (text.is(GOES_TO) || (isTimed && (isAsked || text.is(GOES_WHERE)))) return lessonRooms(day);
+  if (isTimed) return null;
+  if (text.is(TAUGHT_IN) || (isOfWeek && text.is(TAUGHT_WHERE))) return roomsBy([ALL]);
+  const goesOn = at.isGoingOn === true || GOES_ON.test(said);
+  const isOfThose = isAsked || (goesOn && text.is(WHERE_IS));
+  return isOfThose ? roomsOfThose(goesOn, /\bsalas\b/iu.test(said), at) : null;
+}
+/** The rooms of the classes that are said, or pointed at. */
+function theirRooms(
+  { text, day, places }: OfRoom,
+  isAsked: boolean,
+  said: string,
+  at: At,
+): AssistantActionV1 | null {
+  text.take(/\bagora\b/u);
+  // "Onde é a aula do 8A?" is only where, and not when.
+  const isOfLessons = !day && !text.has(ASKS_WHEN_TOO) && lessonsIn(said, at) !== null;
+  const isOfThem = isAsked || isOfLessons || OF_A_CLASS.some((ways) => text.is(ways));
+  return isOfThem ? roomsBy(places) : null;
+}
+/** The room each class is in, and the ones of the lessons of a day. */
+export function roomsIn(said: string, at: At): AssistantActionV1 | null {
+  const asked = ofRoom(said, at);
+  if (!asked) return null;
+  const { text, isTold, isHere, places } = asked;
+  // "A sala dos nonos" is of each of them, and no page to open.
+  const isWhole = places.length > 0 && places[0] !== at.named;
+  if (!isTold && !text.has(ROOM_OR_WHERE)) return roomsAgain(text, asked, at);
+  if (!isTold && !isWhole && !text.has(ASKS_ROOM)) return null;
+  const isAsked = text.is(ROOM_OF) || ((isTold || isWhole) && text.is(ROOM_TOLD));
+  const roomsOf = isHere || places.length > 0 ? theirRooms : ownRooms;
+  return roomsOf(asked, isAsked, said, at);
+}
+/** "Qual a sala do 8A e a média?": who does not know the whole of it does not answer half. */
+const ROOM_AND_MORE = asWords('qua(?:l|is) (?:e )?(?:a |o numero da )?sala d[aeo]s?');
+export const isOfRoomToo = (said: string, { named }: At): boolean =>
+  named !== '' && ROOM_AND_MORE.test(plainV1(said)) && !/\baulas?\b/iu.test(said);
 
 export const workIn = (said: string, at: At): AssistantActionV1 | null =>
   sizesIn(said, at) ?? lessonsIn(said, at) ?? blanksIn(said, at) ?? termsIn(said, at);

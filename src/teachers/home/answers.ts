@@ -25,6 +25,7 @@ import {
   type ClassTerm,
   type Coming,
   type Grades,
+  type Lesson,
   type Mark,
   type Part,
   type SchoolClass,
@@ -458,7 +459,7 @@ const changesFirst = (one: MeasureV1, other: MeasureV1) =>
   Number(other.of === 'change') - Number(one.of === 'change');
 export function studentsTold(asked: ActionV1<'students'>, known: Known): Told {
   if (asked.of === 'size' && !asked.where.length)
-    return sizesTold(groupsOf(asked.classes, known), known);
+    return sizesTold(groupsOf(asked.classes, known), known, false);
   const action = inTerm(asCondition({ ...asMeasure(asked), where: asked.where.map(asMeasure) }));
   const { of, part, first, where, open } = action;
   const all = groupsOf(action.classes, known);
@@ -824,7 +825,7 @@ function yearTold(groups: readonly SchoolClass[], known: Known): Told {
   return { line: lines.join(' ') };
 }
 /** The classes, what is taught there and how many students they have; of one of them, only how many. */
-function sizesTold(groups: readonly SchoolClass[], known: Known): Told {
+function sizesTold(groups: readonly SchoolClass[], known: Known, isShown: boolean): Told {
   const rooms = roomsOf(groups).map(({ label, id }) => ({
     label,
     size: known.grades[id]!.length,
@@ -846,6 +847,7 @@ function sizesTold(groups: readonly SchoolClass[], known: Known): Told {
   const each = rooms.map(({ label, size }) => `${label}, ${size}`).join('; ');
   return {
     line: `${isAll ? 'Você tem' : 'São'} ${many(rooms.length, 'turma')} de ${together.format(subjects)}, com ${many(total(sizes), 'aluno')}${ends}${each}.`,
+    ...(isAll && isShown && inSchool(groups)),
   };
 }
 /** Who asks for the class with more to recover, or for who passed in a trimester, asks for who is below. */
@@ -876,7 +878,7 @@ function toldApart(
   const { of, part, when } = action;
   const isOne = groups.length === 1;
   if (of === 'final') return yearTold(groups, known);
-  if (asked.of === 'size') return sizesTold(groups, known);
+  if (asked.of === 'size') return sizesTold(groups, known, asked.open);
   const students = { ...action, do: 'students', top: 0 } as const;
   // With the trimesters closed, only a final recovery still waits for a grade.
   if (of === 'blank' && !part && !when && SCHOOL.recovery.state === 'open')
@@ -945,17 +947,53 @@ export function classesTold(asked: ActionV1<'classes'>, known: Known): Told {
 }
 
 const WEEK = ['segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
+const roomOf = ({ room }: SchoolClass) => (room ? ` (sala ${room})` : '');
+const withRoom = (group: SchoolClass) => nameOf(group) + roomOf(group);
+/** The classes the school has not put in a room yet. */
+function lostRooms(groups: readonly SchoolClass[]): string {
+  const labels = roomsOf(groups)
+    .filter(({ room }) => !room)
+    .map(({ label }) => label);
+  if (!labels.length) return '';
+  const of = labels.length > 1 ? 'de' : 'do';
+  return ` A Secretaria ainda não informou a sala ${of} ${together.format(labels)}.`;
+}
+/** Seen in the school, each class in its room; not when none has one yet. */
+function inSchool(groups: readonly SchoolClass[]) {
+  const rooms = roomsOf(groups)
+    .filter(({ room }) => room)
+    .map(({ label }) => label);
+  return rooms.length ? ({ page: 'escola', rooms } as const) : null;
+}
+/** The room of each class. */
+export function roomsTold({ classes }: ActionV1<'rooms'>, known: Known): Told {
+  const groups = roomsOf(groupsOf(classes, known));
+  const each = groups
+    .filter(({ room }) => room)
+    .map(({ label, room }) => `${label} (sala ${room})`);
+  const [only] = groups;
+  const told =
+    groups.length === 1 && only!.room
+      ? `O ${only!.label} fica na sala ${only!.room}.`
+      : each.length && `${together.format(each)}.`;
+  return { line: ((told || '') + lostRooms(groups)).trim(), ...inSchool(groups) };
+}
+
 /** The lessons that are asked for: all of the teacher's or, of a class, only its own, and how that is said. */
 type Asked = {
   only: readonly SchoolClass[] | null;
   at: string;
-  /** What there is in a day of the week, each with its hour. */
+  /** Also where they are, and the room of that class. */
+  rooms: boolean;
+  where: string;
+  /** What there is in a day of the week, and the same with its hour. */
+  lessonsOf: (weekday: number) => Lesson[];
   usual: (weekday: number) => string[];
 };
 /** Seen in the week. */
 const inWeek = (day: string, id?: string) => ({ page: 'semana', lessons: { day, id } }) as const;
 /** The lesson that is on, the next one and how many there are in the week. */
-function weekTold({ only, at, usual }: Asked, { now }: Known): Told {
+function weekTold({ only, at, rooms, where, usual }: Asked, { now }: Known): Told {
   const isOf = ({ lesson }: Coming) => !only || only.includes(lesson.group);
   const coming = comingLessons(now, 90).filter(isOf);
   const isOn = ({ away, lesson }: Coming) => away === 0 && lesson.start <= now;
@@ -963,11 +1001,11 @@ function weekTold({ only, at, usual }: Asked, { now }: Known): Told {
   const current = coming.find(isOn);
   const free = only || !lessonsToday().length ? '' : 'Agora, nenhuma aula. ';
   const on = current
-    ? `Agora, ${nameOf(current.lesson.group)}, até ${clock(current.lesson.end)}. `
+    ? `Agora, ${withRoom(current.lesson.group)}, até ${clock(current.lesson.end)}. `
     : free;
   const first = next
-    ? `Próxima aula: ${whenIs(next).toLowerCase()}, das ${clock(next.lesson.start)} às ${clock(next.lesson.end)}, ${nameOf(next.lesson.group)}.`
-    : `Não há mais aula marcada${at}.`;
+    ? `Próxima aula: ${whenIs(next).toLowerCase()}, das ${clock(next.lesson.start)} às ${clock(next.lesson.end)}, ${withRoom(next.lesson.group)}.`
+    : `Não há mais aula marcada${at}${where}.`;
   const each = WEEK.map((weekday, index) => ({ weekday, lessons: usual(index + 1) })).filter(
     ({ lessons }) => lessons.length > 0,
   );
@@ -975,25 +1013,14 @@ function weekTold({ only, at, usual }: Asked, { now }: Known): Told {
     ({ weekday, lessons }) => `${weekday} ${only ? together.format(lessons) : lessons.length}`,
   );
   const all = total(each.map(({ lessons }) => lessons.length));
+  const told = [current, next].flatMap((one) => one?.lesson.group ?? []);
   return {
-    line: `${on}${first} Na semana normal, ${many(all, 'aula')}${at}: ${week.join(', ')}.`,
-    ...(next && inWeek(next.day, next.lesson.id)),
+    line: `${on}${first} Na semana normal, ${many(all, 'aula')}${at}: ${week.join(', ')}.${rooms ? lostRooms(told) : ''}`,
+    ...(rooms ? inSchool(told) : next && inWeek(next.day, next.lesson.id)),
   };
 }
-/** The lessons of a day, or the week with the next one. Without school the usual day is told too. */
-export function lessonsTold({ day, class: name }: ActionV1<'lessons'>, known: Known): Told {
-  if (!SCHOOL.lessons.length) throw new Unanswered('O seu horário ainda não chegou.');
-  const only = name ? groupsCalled(name, known) : null;
-  const at = only ? ` ${placeOf(only)}` : '';
-  const isOf = (group: SchoolClass) => !only || only.includes(group);
-  if (only && !SCHOOL.lessons.some(({ group }) => isOf(group)))
-    throw new Unanswered(`Não há aula sua ${placeOf(only)} no horário.`);
-  const lessonsOf = (weekday: number) => lessonsOn(weekday).filter(({ group }) => isOf(group));
-  const usual = (weekday: number) =>
-    lessonsOf(weekday).map(({ start, group }) =>
-      only ? clock(start) : `${clock(start)} ${nameOf(group)}`,
-    );
-  if (!day) return weekTold({ only, at, usual }, known);
+/** The lessons of a day. Without school the usual ones are told too. */
+function lessonDayTold(day: number, { at, rooms, where, lessonsOf, usual }: Asked): Told {
   const { date } = SCHOOL.today;
   const away = (day - date.getDay() + 7) % 7;
   const that = new Date(date.getFullYear(), date.getMonth(), date.getDate() + away);
@@ -1001,14 +1028,35 @@ export function lessonsTold({ day, class: name }: ActionV1<'lessons'>, known: Kn
   const [first, last] = [lessons[0], lessons.at(-1)];
   const has =
     first && last
-      ? `você tem ${many(lessons.length, 'aula')}${at}, das ${clock(first.start)} às ${clock(last.end)}: ${together.format(usual(day % 7))}`
-      : `você não tem aula${at}`;
+      ? `você tem ${many(lessons.length, 'aula')}${at}${where}, das ${clock(first.start)} às ${clock(last.end)}: ${together.format(usual(day % 7))}`
+      : `você não tem aula${at}${where}`;
   const when = `${capital(DAY_NAMES[day % 7]!)}, ${longDay(that)}`;
+  const groups = lessons.map(({ group }) => group);
+  const lost = rooms ? lostRooms(groups) : '';
+  const seen = rooms ? inSchool(groups) : null;
   if (hasSchool(isoOf(that)))
-    return { line: `${when}, ${has}.`, ...(first && inWeek(isoOf(that))) };
+    return { line: `${when}, ${has}.${lost}`, ...(seen ?? (first && inWeek(isoOf(that)))) };
   const reason = SCHOOL.daysOff.get(isoOf(that));
   const why = reason ? ` (${reason})` : '';
-  return { line: `${when}, não há aula${why}. No horário normal, ${has}.` };
+  return { line: `${when}, não há aula${why}. No horário normal, ${has}.${lost}`, ...seen };
+}
+/** The lessons of a day, or the week with the next one. */
+export function lessonsTold({ day, class: name, rooms }: ActionV1<'lessons'>, known: Known): Told {
+  if (!SCHOOL.lessons.length) throw new Unanswered('O seu horário ainda não chegou.');
+  const only = name ? groupsCalled(name, known) : null;
+  const at = only ? ` ${placeOf(only)}` : '';
+  const isOf = (group: SchoolClass) => !only || only.includes(group);
+  if (only && !SCHOOL.lessons.some(({ group }) => isOf(group)))
+    throw new Unanswered(`Não há aula sua ${placeOf(only)} no horário.`);
+  const called = rooms ? withRoom : nameOf;
+  const lessonsOf = (weekday: number) => lessonsOn(weekday).filter(({ group }) => isOf(group));
+  const usual = (weekday: number) =>
+    lessonsOf(weekday).map(({ start, group }) =>
+      only ? clock(start) : `${clock(start)} ${called(group)}`,
+    );
+  const where = rooms && only ? roomOf(only[0]!) : '';
+  const asked = { only, at, rooms, where, lessonsOf, usual };
+  return day ? lessonDayTold(day, asked) : weekTold(asked, known);
 }
 
 /** "28 de agosto, daqui a 12 dias". */

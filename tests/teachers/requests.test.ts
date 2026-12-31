@@ -296,6 +296,9 @@ describe('where to go', () => {
       ['me leva pra planilha de notas', 'notas'],
       ['quero lançar as notas', 'notas'],
       ['cadê o mapa de sala', 'mapa'],
+      ['abre o mapa de salas', 'mapa'],
+      ['as notas da sala', 'notas'],
+      ['abre a sala', 'sala'],
       ['onde cada aluno senta', 'mapa'],
       ['como faço pra ver a minha agenda', 'semana'],
       // Today is when, and not where.

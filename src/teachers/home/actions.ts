@@ -6,6 +6,7 @@ import {
   groupCalled,
   groupsCalled,
   lessonsTold,
+  roomsTold,
   peopleOf,
   studentsTold,
   studentTold,
@@ -124,6 +125,8 @@ function toldOf(action: AssistantActionV1, known: Known, named: SchoolClass | nu
       return classesTold(action, known);
     case 'lessons':
       return lessonsTold(action, known);
+    case 'rooms':
+      return roomsTold(action, known);
     case 'grade':
       return gradesRead(action, known, named);
     case 'open':
