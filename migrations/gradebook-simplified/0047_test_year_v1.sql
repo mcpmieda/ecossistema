@@ -62,7 +62,7 @@ BEGIN
   END LOOP;
 END $$;
 
-CREATE FUNCTION ano_teste.apagar_v1() RETURNS void LANGUAGE plpgsql SECURITY DEFINER
+CREATE FUNCTION ano_teste.apagar_v1() RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET client_min_messages = warning
 SET search_path = pg_catalog AS $$
 BEGIN
   LOCK TABLE ano_teste.estado IN EXCLUSIVE MODE;

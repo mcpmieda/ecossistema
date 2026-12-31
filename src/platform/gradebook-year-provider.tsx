@@ -126,6 +126,8 @@ export function GradebookYearProvider({
         return;
       }
       if (response.state !== 'ready' || response.operation !== 'bootstrap') {
+        // The test year this page was in may have been deleted: then it is in the school again.
+        if (isInTestYearV1 && (await requestTestYearV1()) === null) return openTestYearV1(null);
         setFailure('Não foi possível carregar os anos letivos disponíveis.');
         setLoading(false);
         return;

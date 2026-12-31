@@ -179,3 +179,9 @@ A #662 restaurou o artefato lógico V2 em PostgreSQL local descartável: 28 rela
 ## 0046 — O arquivo que o professor manda ao robô (31/12/2026)
 
 `0046_assistant_papers_v1.sql` (BN-DEC-179) acrescenta `assistente_pedido.arquivo`, o endereço do arquivo de que o pedido trata, e a origem `arquivo`, e cria no Supabase o bucket privado `teacher-papers` (até 10 MB; PDF, Excel, Word e JPEG). Sem política nenhuma em `storage.objects`: só a chave do servidor lê e grava. Aditiva. **Aplicar antes** do deploy, depois da `0045`: o Painel e o portal leem a coluna. **Aplicada em produção em 31/12/2026** (`20261231100644`), antes do deploy.
+
+## 0047 — O ano de teste (31/12/2026)
+
+`0047_test_year_v1.sql` (BN-DEC-187) cria o esquema `ano_teste`: a tabela `estado` (que cópia existe e até onde foi) e as funções que fazem a cópia da escola (`criar_v1`, `continuar_v1`, alguns segundos por chamada, e `concluir_v1`), a excluem (`apagar_v1`) e dizem se um professor está liberado nela (`aberto_v1`). Só `gradebook_app` as chama. A cópia são cinco esquemas com o prefixo `teste_`, lidos do catálogo: **tabela, índice, regra, função ou permissão nova entra nela sozinha**, sem mudar esta migration. O que ela não conhece: um esquema novo da escola (a lista está aqui, em `trocar_v1`, e em `server/platform/test-year-v1.ts`), uma sequência que não seja de coluna `IDENTITY`, e outro jeito de dizer o dia de hoje que não `now()`/`clock_timestamp() AT TIME ZONE 'America/Bahia'`. Uma migration aplicada com a cópia feita não chega a ela: **criar o teste de novo** em Configurações.
+
+Aditiva: nada muda nos cinco esquemas da escola. **Aplicar antes** do deploy, depois da `0046`: o Centro pergunta pela cópia ao abrir.

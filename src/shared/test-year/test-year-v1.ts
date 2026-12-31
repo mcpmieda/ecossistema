@@ -37,10 +37,12 @@ export const isInTestYearV1 = TEST_WEEKS_V1 !== null;
 if (isInTestYearV1) {
   const ask = window.fetch.bind(window);
   window.fetch = (input, init) => {
-    const request = new Request(input, init);
-    if (new URL(request.url).origin === location.origin)
-      request.headers.set(TEST_YEAR_HEADER_V1, '1');
-    return ask(request);
+    const from = input instanceof Request ? input : null;
+    if (new URL(from?.url ?? String(input), location.href).origin !== location.origin)
+      return ask(input, init);
+    const headers = new Headers(init?.headers ?? from?.headers);
+    headers.set(TEST_YEAR_HEADER_V1, '1');
+    return ask(input, { ...init, headers });
   };
 }
 
