@@ -55,6 +55,8 @@ export type Finder = {
   /** Whether it is the name of somebody here, or the beginning of it. */
   has: (name: string) => boolean;
   find: (name: string) => Found;
+  /** Who is called the same, or almost, by the first name: the rest may be a mistake, and only the teacher knows. */
+  like: (name: string) => readonly Student[];
 };
 /** Finds the students of a class, or of many, by how somebody else wrote their names. */
 export function finderOf(students: readonly Student[]): Finder {
@@ -82,6 +84,12 @@ export function finderOf(students: readonly Student[]): Finder {
   });
   return {
     has: (name) => having(wordsOf(name)).length > 0,
+    like: (name) => {
+      const [first] = wordsOf(name);
+      if (!first || first.isShort) return [];
+      const some = people.filter(({ words }) => apart(first.sound, words[0]!.sound, NEAR) <= NEAR);
+      return some.length > FEW ? [] : some.map(({ student }) => student);
+    },
     find: (name) => {
       const words = wordsOf(name);
       const some = having(words);

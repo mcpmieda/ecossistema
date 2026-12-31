@@ -289,19 +289,21 @@ function namedIn(title: string, target: SchoolClass, term: ClassTerm): Part[] | 
 }
 
 type OfLine = Found & { line: Line };
-/** The lines of a list with whom each is of. The number in the call says which of two it is only when it is right
- * in every other line. */
+/** The lines of a list with whom each is of. The number in the call says which of two it is only when it is right in every
+ * other line, and in one after it as well: from somebody who left on, the others may all have the one of before. */
 function peopleIn(lines: readonly Line[], finder: Finder): OfLine[] {
   const found = lines.map((line): OfLine => ({ line, ...finder.find(line.name) }));
-  const counted = found.filter(({ line, isSure }) => isSure && line.number !== null);
-  const isInStep =
-    counted.length > 2 && counted.every(({ line, students: [one] }) => line.number === one!.number);
+  const counted = found.flatMap(({ line, students: [one], isSure }, index) =>
+    isSure && line.number !== null ? { index, isRight: line.number === one!.number } : [],
+  );
+  const isInStep = counted.length > 2 && counted.every(({ isRight }) => isRight);
+  const last = isInStep ? counted.at(-1)!.index : -1;
   const taken = new Set(found.flatMap(({ students, isSure }) => (isSure ? students : [])));
-  return found.map((one) => {
+  return found.map((one, index) => {
     const { line, students, isSure, isFirst } = one;
     if (isSure) return one;
     const called = students.filter(({ number }) => number === line.number);
-    if (isInStep && called.length === 1) return { line, students: called, isSure: true };
+    if (index < last && called.length === 1) return { line, students: called, isSure: true };
     const [first, ...others] = students;
     const isLeft = isFirst && !taken.has(first!) && others.every((other) => taken.has(other));
     return isLeft ? { line, students: [first!], isSure: true } : one;
@@ -344,7 +346,8 @@ function gradesOf({ lines }: List, at: number, finder: Finder) {
   const lost: string[] = [];
   for (const { line, students, cell } of people.filter((one) => !one.isSure)) {
     // Whoever has a line of their own is not whoever this one is of.
-    const left = students.filter((student) => !own.has(student));
+    const may = students.length ? students : finder.like(line.name);
+    const left = may.filter((student) => !own.has(student));
     const name = line.name ? personName(line.name) : `Linha sem nome (${told(cell)})`;
     if (cell.is === 'mark' && left.length) doubts.push({ name, students: left, value: cell.value });
     else if (cell.is !== 'blank') lost.push(name);
