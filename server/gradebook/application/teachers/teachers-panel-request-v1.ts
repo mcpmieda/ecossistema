@@ -47,7 +47,7 @@ export const teachersPanelChangeSchemaV1 = z.discriminatedUnion('operation', [
     ears: z.enum(['browser', 'cloudflare']).optional(),
     model: z.enum(['opus', 'sonnet', 'haiku']).optional(),
     lessons: z.string().trim().max(LESSONS_MOST_V1).optional(),
-    perDay: z.number().int().min(1).max(500).optional(),
+    perDay: z.int32().min(1).optional(),
     monthLimit: z.number().int().min(0).max(1000).optional(),
   }),
 ]) satisfies z.ZodType<TeachersPanelChangeV1>;

@@ -50,17 +50,14 @@ function Limits() {
   const [day, setDay] = useState(String(perDay));
   const [month, setMonth] = useState(String(monthLimit));
   const wanted = { perDay: numberIn(day), monthLimit: numberIn(month) };
-  const isWhole = (value: number | null, least: number, most: number) =>
+  const isWhole = (value: number | null, least: number, most = Infinity) =>
     value !== null && Number.isInteger(value) && value >= least && value <= most;
-  const [dayFits, monthFits] = [
-    isWhole(wanted.perDay, 1, 500),
-    isWhole(wanted.monthLimit, 0, 1000),
-  ];
+  const [dayFits, monthFits] = [isWhole(wanted.perDay, 1), isWhole(wanted.monthLimit, 0, 1000)];
   return (
     <DeskCardV1 icon={Gauge} title="Limites">
       <div className="tpanel-form">
         <NumberBox
-          label="Pedidos por dia, por professor (1 a 500)"
+          label="Pedidos por dia, por professor"
           value={day}
           isWrong={!dayFits}
           onChange={setDay}

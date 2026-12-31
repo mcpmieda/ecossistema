@@ -415,8 +415,8 @@ it('takes only limits the school can have', async () => {
   for (const [typed, isShut] of [
     ['0', true],
     ['12,5', true],
-    ['501', true],
     ['40', false],
+    ['50000', false],
   ] as const) {
     await user.clear(perDay);
     await user.type(perDay, typed);
