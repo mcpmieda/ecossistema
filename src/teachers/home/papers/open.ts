@@ -1,10 +1,11 @@
 import { kindOf, LOCKED, NotRead, type Kind } from './file-kind';
 import type { Grid } from './lists';
+import type { Picture } from './photo';
 import { readPictures, type Copied } from './pictures';
 
 /** What a file has: the lists of a document or, of a paper that was photographed, the photos. And itself, to be kept:
  * of a photo, as it was made small. */
-export type Opened = { grids: Grid[]; pictures: string[]; file: File };
+export type Opened = { grids: Grid[]; pictures: Picture[]; file: File };
 type Reader = (file: File) => Promise<Omit<Opened, 'file'> & Partial<Opened>>;
 
 const BROKEN = 'Não consegui abrir esse arquivo. Ele pode estar com defeito.';

@@ -1,16 +1,26 @@
 import { plainV1 as plain } from '../../../../shared/teachers/names-v1';
 import { SUBJECTS } from '../../subjects';
 import { cellOf } from './cells';
+import type { Place } from './where';
 import type { Finder } from './who';
 
 /*
  * Where the lists are in a sheet, a table, a page or a photo, whatever it came from: the lines of somebody, what is
  * beside each name and what is written over it.
  */
-/** Rows of cells, each as it is read by whoever opens it. */
-export type Grid = { name: string; rows: readonly (readonly string[])[] };
+/** Rows of cells, each as it is read by whoever opens it, and where it is, in a photo. */
+export type Grid = {
+  name: string;
+  rows: readonly (readonly string[])[];
+  places?: readonly (Place | undefined)[];
+};
 /** The cells are as many in every line of a list. A grade in a line of nobody has no name. */
-export type Line = { number: number | null; name: string; cells: readonly string[] };
+export type Line = {
+  number: number | null;
+  name: string;
+  cells: readonly string[];
+  place?: Place | undefined;
+};
 export type List = {
   /** What is written over it, and the name of its sheet. */
   title: string;
@@ -281,7 +291,7 @@ const withColumns = ({ heads, lines, ...list }: List, groups: readonly (readonly
   })),
 });
 /** The lists of a grid. Anything else written between two lines ends one, and is over the next. */
-export function listsIn({ name: sheet, rows }: Grid, everyone: Finder): List[] {
+export function listsIn({ name: sheet, rows, places }: Grid, everyone: Finder): List[] {
   const pieces = rows.map((cells) => cells.map(pieceOf));
   return halvesIn(rows, namesIn(pieces, everyone)).flatMap((half) => {
     const { lines, columns } = linesOf(rows, pieces, everyone, half);
@@ -297,7 +307,7 @@ export function listsIn({ name: sheet, rows }: Grid, everyone: Finder): List[] {
           lines: [],
           isOfTwo: half.isOfTwo,
         });
-      lists.at(-1)!.lines.push(line);
+      lists.at(-1)!.lines.push({ ...line, place: places?.[row] });
       last = row;
     }
     const groups = joinedIn(lists);
