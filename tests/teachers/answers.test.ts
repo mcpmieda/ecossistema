@@ -657,10 +657,14 @@ describe('where an answer is seen', () => {
   it('opens the class of a list, and has no place in the grades of another trimester', () => {
     openSchool(twoTerms());
     const [near, other] = SCHOOL.classes;
-    const most = { ...STUDENTS, classes: ['8A'], of: 'mark', part: 'prova' } as const;
-    const there = read({ ...most, when: '2' }, known('sala', near, 2));
+    const most = (when: '1' | '2') =>
+      read(
+        { ...STUDENTS, classes: ['8A'], of: 'mark', part: 'prova', when },
+        known('sala', near, 2),
+      );
+    const there = most('2');
     expect(there).toMatchObject({ target: other, open: { class: other!.id }, column: '221' });
-    const before = read({ ...most, when: '1' }, known('sala', near, 2));
+    const before = most('1');
     expect([before.target, before.column]).toEqual([other, undefined]);
     expect(read({ ...CLASSES, classes: ['8A'] }, known('hoje')).open).toMatchObject({
       class: other!.id,
