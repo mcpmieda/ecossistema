@@ -62,6 +62,10 @@ export function planOf(room: number | undefined, view: RoomView): Plan {
   };
 }
 
+/** The room on this screen, from its door. */
+export const roomOn = (phone: boolean, room: number | undefined) =>
+  planOf(room, phone ? 'phone' : 'door');
+
 /** The desks of a room, the same from wherever it is seen. */
 export const desksOf = (room: number | undefined) => ({
   across: LINES,
@@ -80,12 +84,14 @@ export function seatsFor({ desks }: Pick<Plan, 'desks'>, count: number): readonl
     placeAt(Math.floor(seat / LINES), seat % LINES),
   );
   const middle = (LINES - 1) / 2;
-  for (let line = 0; places.length < count; line += 1) {
+  let line = 0;
+  while (places.length < count) {
     const gap = line % 2 ? 0 : 0.5;
     const columns = Array.from({ length: LINES - 2 * gap }, (_, column) => column + gap);
     // From the walls to the middle, where the teacher's desk is.
     columns.sort((a, b) => Math.abs(b - middle) - Math.abs(a - middle));
     for (const column of columns) places.push(placeAt(-1 - line * LINE, column));
+    line += 1;
   }
   return places.slice(0, Math.max(count, SEATS));
 }

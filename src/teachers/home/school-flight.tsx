@@ -3,7 +3,7 @@ import { School, X } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { SchoolClass } from '../school';
 import { go, type Tab } from './pages';
-import { planOf, type Plan } from './plans';
+import { roomOn, type Plan } from './plans';
 import type { Flying } from './school-map';
 
 /** The 3D comes by itself while nobody is waiting for anything, or when it is opened. */
@@ -61,7 +61,7 @@ export const SchoolButton = ({
 
 /** The room's own picture, for the camera to fly to; none while the class has no room. */
 const planFor = ({ room }: SchoolClass, phone: boolean) =>
-  room === undefined ? null : planOf(room, phone ? 'phone' : 'door');
+  room === undefined ? null : roomOn(phone, room);
 
 /**
  * The school seen from above, where a class is chosen by its room, and the camera's way between it and
@@ -209,8 +209,9 @@ export function useSchoolFlight({
     /** What is opened, asked or lit over a room: nothing while the camera flies, when the room has its
      * students and is as in its picture. */
     still: <What,>(what: What): What | null => (flying ? null : what),
-    /** Chosen, and not on the page yet. */
-    next,
+    /** Chosen last: on the page, or on the way to it. */
+    chosen: next ?? group,
+    isLeaving: next !== null,
     slide,
     /** Asked for, and still on the ground. */
     isTakingOff: flying?.way === 'out' && !flight,

@@ -662,7 +662,7 @@ export function HomePortal({
         data-page={tab}
         data-flight={flight.flight ?? undefined}
         data-flown={flight.hasFlown}
-        data-leaving={flight.next !== null}
+        data-leaving={flight.isLeaving}
         data-typing={typing}
         data-robot={hasRobot}
         style={toneOf(group.subject)}
@@ -686,7 +686,7 @@ export function HomePortal({
                 tab={tab}
                 phone={phone}
                 isOfClass={isOfClass}
-                group={flight.next ?? group}
+                group={flight.chosen}
                 grades={saved}
                 termOf={termOf}
                 current={current}

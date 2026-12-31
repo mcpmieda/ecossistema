@@ -284,7 +284,7 @@ export default function SchoolMap({
   useEffect(() => {
     if (!flying || state === 'coming') return;
     let isOver = false;
-    const page = section.current!.closest('.tr');
+    const { dataset } = section.current!.closest<HTMLElement>('.tr')!;
     if (flying.way !== 'out') void scene.current?.bring(flying.to);
     const travel = async (school: SchoolScene) => {
       const landing = ({ room }: Plan) => landingIn(room, flying.phone);
@@ -304,7 +304,7 @@ export default function SchoolMap({
         await school.fly(landing(flying.to), {
           ...along,
           follow: (...where) => {
-            page?.toggleAttribute('data-near', true);
+            dataset.near = 'true';
             follow(...where);
           },
         });
@@ -318,7 +318,7 @@ export default function SchoolMap({
     });
     return () => {
       isOver = true;
-      page?.removeAttribute('data-near');
+      delete dataset.near;
     };
   }, [flying, state]);
   const rooms = [...here.keys()].join();

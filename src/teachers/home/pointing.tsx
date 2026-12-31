@@ -19,8 +19,8 @@ function isInSight(place: Element): boolean {
 /** The robot goes to what it shows and holds its torch to it, and a light runs round it for a while. `at` is where
  * that is, as the page marks it: the page may still be opening. These are the places in the light now. It stops
  * nothing: the page scrolls, and with a touch the light goes. */
-export function usePointing(at: readonly string[] | undefined): readonly Element[] {
-  const [places, setPlaces] = useState<readonly Element[]>([]);
+export function usePointing(at: readonly string[] | undefined): readonly HTMLElement[] {
+  const [places, setPlaces] = useState<readonly HTMLElement[]>([]);
   useEffect(() => {
     if (!at?.length) return;
     let next = 0;
@@ -30,7 +30,7 @@ export function usePointing(at: readonly string[] | undefined): readonly Element
     const look = () => {
       // In the order they were told.
       const found = at
-        .flatMap((where) => [...document.querySelectorAll(where)])
+        .flatMap((where) => [...document.querySelectorAll<HTMLElement>(where)])
         .filter((one) => one.getClientRects().length > 0);
       if (!found.length) {
         if (performance.now() < until) next = requestAnimationFrame(look);
@@ -38,7 +38,7 @@ export function usePointing(at: readonly string[] | undefined): readonly Element
       }
       setPlaces(found);
       over = window.setTimeout(end, ON_MS);
-      const [first] = found as [Element];
+      const [first] = found as [HTMLElement];
       const behavior = reducedMotion() ? 'auto' : 'smooth';
       const block = isInSight(first) ? 'nearest' : 'center';
       first.scrollIntoView({ behavior, block, inline: 'center' });
@@ -156,13 +156,13 @@ function Beam({ places }: Readonly<{ places: readonly Element[] }>) {
 }
 
 /** The torch, and another light that runs round every place at once. */
-export function Pointing({ places }: Readonly<{ places: readonly Element[] }>) {
+export function Pointing({ places }: Readonly<{ places: readonly HTMLElement[] }>) {
   // Its place measures the light. Found by the style itself (`:has`), it would be looked for all over the
   // page at every change of anything in it.
   useLayoutEffect(() => {
-    for (const place of places) place.toggleAttribute('data-lantern', true);
+    for (const { dataset } of places) dataset.lantern = 'true';
     return () => {
-      for (const place of places) place.removeAttribute('data-lantern');
+      for (const { dataset } of places) delete dataset.lantern;
     };
   }, [places]);
   return (

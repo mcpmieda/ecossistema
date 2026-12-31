@@ -15,7 +15,7 @@ import { Face } from '../ui';
 import wood from './assets/madeira.webp';
 import { written, type Shown } from './assistant';
 import { Figure, figuresIn } from './figure';
-import { desksOf, planOf, seatsFor, type Plan } from './plans';
+import { desksOf, roomOn, seatsFor, type Plan } from './plans';
 import { RoomScreen, useStage } from './room';
 import { seated as seatedIn, type Seating } from './seating';
 import { reducedMotion } from './device';
@@ -281,7 +281,7 @@ export function Classroom({
   phone: boolean;
 }>) {
   const size = phone ? 'phone' : 'desk';
-  const plan = planOf(group.room, phone ? 'phone' : 'door');
+  const plan = roomOn(phone, group.room);
   const { ratio, rise } = RULERS[size];
   const floor = 100 - (100 * plan.width) / plan.height / ratio;
   const order = seatedIn(seating, students, desksOf(group.room));
