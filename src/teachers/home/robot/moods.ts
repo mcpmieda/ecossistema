@@ -10,8 +10,9 @@ export type Mood =
   /** The field is open, or the teacher speaks. */
   | 'listen'
   | 'hear'
-  /** Understanding, and writing down the grades that come. */
+  /** Understanding, reading a paper it was sent, and writing down the grades that come. */
   | 'think'
+  | 'read'
   | 'work'
   /** There is something to look at, to choose or to check. */
   | 'show'
@@ -71,6 +72,8 @@ const STILL = {
   /** How much its look follows what is on the page, and the hand at the right points there. */
   gaze: 1,
   aim: 0,
+  /** How far down the paper it holds the light of its eye is: at 0 it has none. */
+  scan: 0,
 };
 export type Joint = keyof typeof STILL;
 export type Pose = Record<Joint, number>;
@@ -240,6 +243,37 @@ export const WAYS: Record<Mood, Way> = {
   think: {
     acts: [(t, luck) => think(t, side(luck))],
     heart: 1.6,
+  },
+  // Takes the paper from under the box and goes down it, and up again, with the light of its eye.
+  read: {
+    acts: [
+      (t) => {
+        const low = 1 - from(t, 0, 0.5);
+        const scan = low ? 0 : 0.52 - 0.48 * cos((t - 0.5) * 2.9);
+        const held = [
+          [0.142, 0.13 - 0.22 * low, 0.235],
+          [-0.3, 0.82, 0.42],
+        ] as const;
+        return {
+          ...hand(-1, ...held, 0.12),
+          ...hand(1, ...held, 0.12),
+          px: 0,
+          py: 0.25 - 0.4 * low,
+          pz: 0.3,
+          scan,
+          nod: 0.1 + 0.14 * scan,
+          cock: 0.03 * sin(t * 1.3),
+          pupil: 0.86,
+          lids: 0,
+          near: 1,
+          gaze: 0,
+        };
+      },
+    ],
+    props: ['sheet'],
+    // However long it takes, it is the same paper.
+    lasts: [90, 90],
+    heart: 1.7,
   },
   // At the laptop, with its phones on, writing what comes.
   work: {

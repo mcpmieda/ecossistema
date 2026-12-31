@@ -10,6 +10,7 @@ import { ClassRing, MarkBars } from './charts';
 import { Classroom } from './classroom';
 import { go } from './pages';
 import { ClassPanel, type SetMark } from './panels';
+import { PaperView } from './papers/paper-view';
 import type { Seating } from './seating';
 import { Sheet } from './sheet';
 import type { Lens } from './standing';
@@ -107,6 +108,8 @@ export function ClassroomPage({
   }>) {
   /** Whose name the mouse is over in the panel. */
   const [pointed, setPointed] = useState<string | null>(null);
+  /** Of the paper whose grades wait: it is beside them, and not the room. */
+  const pictures = (review && shown?.pictures) || [];
   let side = studentPanel;
   if (term.state === 'ahead')
     side = (
@@ -148,7 +151,7 @@ export function ClassroomPage({
             <p data-now={when.now}>{when.text}</p>
             {group.room ? <p>Sala {group.room}</p> : null}
           </div>
-          {term.state !== 'ahead' ? (
+          {term.state !== 'ahead' && !pictures.length ? (
             <div className="tr-lenses" data-off={shown !== null}>
               <DeskChoiceV1
                 label="Ver na sala"
@@ -160,20 +163,24 @@ export function ClassroomPage({
             </div>
           ) : null}
         </header>
-        <Classroom
-          key={String(phone)}
-          group={group}
-          students={students}
-          seating={seating}
-          term={term}
-          lens={lensNow}
-          part={part}
-          chosen={studentId}
-          pointed={pointed}
-          onStudent={onStudent}
-          phone={phone}
-          shown={shown}
-        />
+        {pictures.length ? (
+          <PaperView pictures={pictures} />
+        ) : (
+          <Classroom
+            key={String(phone)}
+            group={group}
+            students={students}
+            seating={seating}
+            term={term}
+            lens={lensNow}
+            part={part}
+            chosen={studentId}
+            pointed={pointed}
+            onStudent={onStudent}
+            phone={phone}
+            shown={shown}
+          />
+        )}
       </div>
       <div className="tr-side dark" data-student={studentPanel ? studentId : undefined}>
         {side}
