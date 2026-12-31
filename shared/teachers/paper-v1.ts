@@ -16,10 +16,11 @@ export const PAPER_TYPES_V1 = {
 export type PaperEndV1 = keyof typeof PAPER_TYPES_V1;
 /** The heaviest of them: the list of a class has less than 1 MB, and what is over ten has a lot more than lists. */
 export const PAPER_BYTES_V1 = 10 * 1024 * 1024;
-/** A photo of one, a JPEG in base64, to be read. */
-export type PaperPhotoV1 = { photo: string };
-/** What is written in it, a line for each line of the paper and a bar between the columns. What it `cost` is in
- * millionths of a dollar. */
+/** A photo of one, a JPEG in base64, to be read; and the same one, `small`, to see where its lines are. */
+export type PaperPhotoV1 = { photo: string; small: string };
+/** What is written in it, a line for each line of the paper and a bar between the columns; and `places`, where each
+ * line of somebody is in the small one, "x1,y1,x2,y2 | first name", or nothing. What it `cost` is in millionths of a
+ * dollar. */
 export type PaperReadV1 =
-  | { state: 'read'; text: string; left: AsksLeftV1; cost: number }
+  | { state: 'read'; text: string; places: string; left: AsksLeftV1; cost: number }
   | Exclude<AssistantAnswerV1, { state: 'read' }>;

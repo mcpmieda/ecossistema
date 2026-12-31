@@ -11,6 +11,7 @@ import { Classroom } from './classroom';
 import { go } from './pages';
 import { ClassPanel, type SetMark } from './panels';
 import { PaperView } from './papers/paper-view';
+import type { Place } from './papers/where';
 import type { Seating } from './seating';
 import { Sheet } from './sheet';
 import type { Lens } from './standing';
@@ -77,6 +78,7 @@ type ClassPageProps = Readonly<{
   studentPanel: ReactNode;
 }>;
 
+const NOWHERE = new Map<string, Place>();
 /** The class in its room, with how it is, or the open student, at the side. */
 export function ClassroomPage({
   group,
@@ -164,7 +166,11 @@ export function ClassroomPage({
           ) : null}
         </header>
         {pictures.length ? (
-          <PaperView pictures={pictures} />
+          <PaperView
+            pictures={pictures}
+            places={shown?.places ?? NOWHERE}
+            asked={shown?.doubts[0]?.place}
+          />
         ) : (
           <Classroom
             key={String(phone)}

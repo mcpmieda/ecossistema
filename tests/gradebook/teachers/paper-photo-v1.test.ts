@@ -15,12 +15,18 @@ import {
 const YEAR = Number(schoolDayV1(-1).slice(0, 4));
 const HELENA = '22222222-2222-4222-8222-000000000001';
 const LIST = 'Nº | Nome | Nota\n1 | Alana Prado | 8,0\n2 | Breno Lima | 1,0 ou 7,0';
+const PLACES = '40,200,700,204 | Alana\n41,230,702,235 | Breno';
 const PHOTO = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2]).toString('base64');
+const SMALL = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 3]).toString('base64');
+/** What the reading costs, and what seeing where the lines are does. */
+const [READ, FOUND] = [4500 * 4 + 800 * 20, 1500 * 2 + 600 * 10];
 
 let school: PGlite;
-/** What went out of the school, and what comes back. */
-const out: string[] = [];
+type Asked = { model: string; messages: { content: [{ source: object }, { text: string }] }[] };
+/** What went out of the school, and what comes back: of the photo, and of the small one. */
+const out: Asked[] = [];
 let back: () => Response;
+let found: () => Response | Promise<Response>;
 const copied = (more: object = {}) =>
   Response.json({
     id: 'msg_1',
@@ -31,6 +37,12 @@ const copied = (more: object = {}) =>
     usage: { input_tokens: 4500, output_tokens: 800 },
     content: [{ type: 'text', text: LIST }],
     ...more,
+  });
+const seen = () =>
+  copied({
+    model: 'claude-sonnet-5-6',
+    usage: { input_tokens: 1500, output_tokens: 600 },
+    content: [{ type: 'text', text: PLACES }],
   });
 type Roles = Parameters<typeof adminSessionCookieV1>[0]['roles'];
 async function send(
@@ -63,9 +75,11 @@ beforeEach(async () => {
     UPDATE gradebook.painel_professores SET portal_aberto=true,assistente=true`);
   out.length = 0;
   back = copied;
+  found = seen;
   vi.stubGlobal('fetch', async (_: unknown, options: RequestInit) => {
-    out.push(String(options.body));
-    return back();
+    const asked = JSON.parse(String(options.body)) as Asked;
+    out.push(asked);
+    return asked.model === 'claude-opus-5-6' ? back() : found();
   });
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
 }, 60_000);
@@ -76,34 +90,40 @@ afterEach(() => {
 
 describe('the photo of a list', () => {
   it('is copied by Claude as it is written, and is one more request, paid in the month', async () => {
-    const cost = 4500 * 4 + 800 * 20;
-    expect(await send({ photo: PHOTO })).toEqual({
+    expect(await send({ photo: PHOTO, small: SMALL })).toEqual({
       status: 200,
       read: {
         state: 'read',
         text: LIST,
+        places: PLACES,
         left: { many: 29, until: 'day', ending: false },
-        cost,
+        cost: READ + FOUND,
       },
     });
-    expect(await used()).toEqual([{ pedidos: 1, cost }]);
-    const { model, messages } = JSON.parse(out[0]!) as {
-      model: string;
-      messages: { content: [{ source: object }, unknown] }[];
-    };
-    expect(model).toBe('claude-opus-5-6');
-    expect(messages[0]!.content[0].source).toEqual({
-      type: 'base64',
-      media_type: 'image/jpeg',
-      data: PHOTO,
-    });
+    expect(await used()).toEqual([{ pedidos: 1, cost: READ + FOUND }]);
+    // What is written in the photo, and where each line is in the small one.
+    const jpeg = { type: 'base64', media_type: 'image/jpeg' };
+    expect(out.map(({ model, messages }) => [model, messages[0]!.content[0].source])).toEqual([
+      ['claude-opus-5-6', { ...jpeg, data: PHOTO }],
+      ['claude-sonnet-5-6', { ...jpeg, data: SMALL }],
+    ]);
+  });
+  it('has its grades without the light when nobody says where the lines are, or late', async () => {
+    const dark = { state: 'read', text: LIST, places: '', cost: READ };
+    // Of a page from before the light.
+    expect((await send({ photo: PHOTO })).read).toMatchObject(dark);
+    expect(out).toHaveLength(1);
+    found = () => Response.json({ type: 'error' }, { status: 529 });
+    expect((await send({ photo: PHOTO, small: SMALL })).read).toMatchObject(dark);
+    found = () => new Promise(() => undefined);
+    expect((await send({ photo: PHOTO, small: SMALL })).read).toMatchObject(dark);
   });
   it('is not taken by halves, and costs what it cost', async () => {
     back = () => copied({ stop_reason: 'max_tokens' });
     expect((await send({ photo: PHOTO })).read).toEqual({ state: 'away' });
     back = () => copied({ stop_reason: 'refusal', content: [] });
     expect((await send({ photo: PHOTO })).read).toEqual({ state: 'away' });
-    expect(await used()).toEqual([{ pedidos: 2, cost: 2 * (4500 * 4 + 800 * 20) }]);
+    expect(await used()).toEqual([{ pedidos: 2, cost: 2 * READ }]);
     back = () => Response.json({ type: 'error' }, { status: 400 });
     expect((await send({ photo: PHOTO })).read).toEqual({ state: 'away' });
     // Only what failed is told, and nothing of what is in the photo.
@@ -123,7 +143,13 @@ describe('the photo of a list', () => {
   });
   it('is only a JPEG, of a size the page sends, by who may come in', async () => {
     const png = Buffer.from([0x89, 0x50, 0x4e, 0x47]).toString('base64');
-    for (const wrong of [{ photo: png }, { photo: '/9j/ä' }, {}, { photo: PHOTO, rules: 'outras' }])
+    for (const wrong of [
+      { photo: png },
+      { photo: '/9j/ä' },
+      {},
+      { photo: PHOTO, small: png },
+      { photo: PHOTO, rules: 'outras' },
+    ])
       expect((await send(wrong)).status).toBe(400);
     expect((await send({ photo: PHOTO.padEnd(PHOTO_MOST_V1 + 4, 'A') })).status).toBe(413);
     expect((await send({ photo: PHOTO }, { roles: ['ALUNO'] })).status).toBe(403);

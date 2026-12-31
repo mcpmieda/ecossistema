@@ -17,7 +17,7 @@
 - Carga: só a edição do aluno da nota é refeita, e a da turma quando o regimento muda (`publication-capture-scope-v1.test.ts`, `teachers-portal-v1.test.ts`).
 - Painel (`teachers-page-ui.test.tsx`): o que apaga algo pede confirmação, ligar e desligar do Smecel, ano de planilhas, o dia em que o portal abre em cada ano e histórico por filtro.
 - Em curso, regimento e valores do ano: `tests/gradebook/performance/under-way-v1.test.ts`, `tests/gradebook/settings/year-points-v1.test.ts` e `tests/student-portal/academic/portal-year-v1.test.ts`; 2026 continua coberto pelas suítes de antes, sem mudança de resultado.
-- Portal (`tests/teachers/`), sobre uma escola inventada: nota digitada, salva sozinha, sem conexão, sessão encerrada, recusada sem levar as outras; vírgula, máximo e filtros; recuperação; reservas; microfone e pedidos ao robô, que não levam nome de aluno; documentos e fotos com notas (`papers.test.ts`), do arquivo à nota que espera o "Gravar".
+- Portal (`tests/teachers/`), sobre uma escola inventada: nota digitada, salva sozinha, sem conexão, sessão encerrada, recusada sem levar as outras; vírgula, máximo e filtros; recuperação; reservas; microfone e pedidos ao robô, que não levam nome de aluno; documentos e fotos com notas (`papers.test.ts`), do arquivo à nota que espera o "Gravar", e a luz e o zoom com que se confere a foto.
 - Na versão de produção, com os cabeçalhos de `public/_headers`: as cinco telas, o robô e a escola em 3D com as cores.
 
 ## Retirada de Relatórios - #1271 / BN-DEC-043

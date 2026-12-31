@@ -1280,6 +1280,15 @@ describe('a paper with the grades of the class', () => {
       ['Nº | Nome | Nota', ...list((index) => [mark(index)]).map((line) => line.join(' | '))].join(
         '\n',
       );
+    /** In the small photo, of 825 by 1100: a line each 30 px, from 200 down. */
+    const heightOf = (index: number) => 200 + index * 30;
+    const seen = () =>
+      people()
+        .map(
+          ({ name }, index) =>
+            `80,${heightOf(index)},700,${heightOf(index)} | ${name.split(' ')[0]}`,
+        )
+        .join('\n');
     beforeEach(() => {
       const picture = { width: 1500, height: 2000, close: () => undefined };
       vi.stubGlobal('createImageBitmap', async () => picture);
@@ -1293,6 +1302,7 @@ describe('a paper with the grades of the class', () => {
       copied = {
         state: 'read',
         text: written((index) => (index ? '7,0' : '1,0 ou 7,0')),
+        places: '',
         left: LEFT,
         cost: 31_500,
       };
@@ -1305,8 +1315,12 @@ describe('a paper with the grades of the class', () => {
       // Nobody chose between two digits: the teacher does, with the paper in sight.
       expect(within(row(ALANA)).getByText('Na folha: “1,0 ou 7,0”')).toBeTruthy();
       fireEvent.click(within(row(ALANA)).getByRole('button', { name: '1,0' }));
-      fireEvent.click(await screen.findByRole('button', { name: 'Ver de perto' }));
-      expect(screen.getByRole('button', { name: 'Ver a folha inteira' })).toBeTruthy();
+      // From near with a touch, and whole with another.
+      const paper = photo.closest<HTMLElement>('.tp-paper')!;
+      fireEvent.click(screen.getByRole('button', { name: 'Ver a folha de perto ou inteira' }));
+      expect(paper.dataset.near).toBe('true');
+      fireEvent.click(photo);
+      expect(paper.dataset.near).toBe('false');
       // The school sees who read it, for how much, and the photo as it was sent to be read.
       expect(told).toMatchObject([
         { from: 'paper', text: 'IMG_1.jpg', by: 'claude', cost: 31_500 },
@@ -1317,13 +1331,78 @@ describe('a paper with the grades of the class', () => {
       await vi.waitFor(() => expect(sent).toHaveLength(1), 3000);
       expect(screen.queryByAltText('A lista que você mandou')).toBeNull();
     });
+    it('has the line of who is pointed at in the light, and who is in the line pointed at', async () => {
+      copied = {
+        state: 'read',
+        // The second is of one of two, and who that is only the teacher knows.
+        text: written(() => '7,0').replace(/\d+ \| Breno Barreto Lima/u, ' | Breno Lima'),
+        places: seen(),
+        left: LEFT,
+        cost: 39_500,
+      };
+      const box = {
+        left: 0,
+        top: 0,
+        x: 0,
+        y: 0,
+        width: 825,
+        height: 1100,
+        right: 825,
+        bottom: 1100,
+      };
+      vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(box as DOMRect);
+      open('sala');
+      await sendFile(taken());
+      const photo = await screen.findByAltText('A lista que você mandou');
+      const light = document.querySelector<HTMLElement>('.tp-light')!;
+      /** The line in the light, from the top, or none. */
+      const lit = () =>
+        light.dataset.on === 'true'
+          ? (Number(light.style.getPropertyValue('--y')) * 825 - heightOf(0)) / 30
+          : null;
+      const pointed = () => document.querySelector('[data-pointed]')?.querySelector('strong');
+      const mouse = { pointerType: 'mouse' };
+      // While the robot asks whose it is, it is on that line.
+      expect(await screen.findByText(/^Quem é “Breno Lima”/u)).toBeTruthy();
+      expect(lit()).toBeCloseTo(1);
+      fireEvent.pointerOver(row(ALANA), mouse);
+      expect(lit()).toBeCloseTo(0);
+      expect(pointed()!.textContent).toBe(ALANA);
+      // Between one and the next of the list it stays, and out of the list it goes back to the question.
+      fireEvent.pointerOver(row(ALANA).parentElement!, mouse);
+      expect(lit()).toBeCloseTo(0);
+      fireEvent.pointerLeave(document.querySelector('.tr-hero')!, mouse);
+      expect(lit()).toBeCloseTo(1);
+      expect(pointed()).toBeUndefined();
+      await act(
+        async () => void fireEvent.click(screen.getByRole('button', { name: 'Breno Barreto' })),
+      );
+      expect(await screen.findByText('28 notas do 6A')).toBeTruthy();
+      expect(lit()).toBeNull();
+      fireEvent.focusIn(within(row(BRENO)).getByRole('textbox'));
+      expect(lit()).toBeCloseTo(1);
+      // The other way around, with the mouse, and with a finger only where it touches.
+      const at = (index: number) => ({ clientX: 400, clientY: heightOf(index) + 5 });
+      fireEvent.pointerMove(photo, { ...mouse, ...at(4) });
+      expect(lit()).toBeCloseTo(4);
+      expect(pointed()!.textContent).toBe(people()[4]!.name);
+      fireEvent.pointerMove(photo, { pointerType: 'touch', ...at(7) });
+      expect(lit()).toBeCloseTo(4);
+      fireEvent.click(photo, at(7));
+      expect(pointed()!.textContent).toBe(people()[7]!.name);
+      fireEvent.pointerMove(photo, { ...mouse, clientX: 790, clientY: heightOf(7) });
+      expect([lit(), pointed()]).toEqual([null, undefined]);
+    });
     it('that is not read says why, and leaves nothing on the page', async () => {
       open('sala');
       for (const [state, line] of [
         [{ state: 'away' }, 'Não consegui ler a foto agora. Tente de novo.'],
         [{ state: 'over', left: { ...LEFT, many: 0 } }, /^Acabaram as leituras de foto/u],
         [{ state: 'off' }, /^A escola desligou a leitura de fotos/u],
-        [{ state: 'read', text: 'NADA', left: LEFT, cost: 9000 }, /^Não achei uma lista/u],
+        [
+          { state: 'read', text: 'NADA', places: '', left: LEFT, cost: 9000 },
+          /^Não achei uma lista/u,
+        ],
       ] as const) {
         copied = state;
         await sendFile(taken());
