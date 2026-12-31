@@ -10,7 +10,12 @@ const DOCUMENTS = [
   'application/vnd.ms-excel',
   'application/vnd.ms-excel.sheet.binary.macroEnabled.12',
   'application/vnd.ms-excel.sheet.macroEnabled.12',
-  ...['.pdf', '.docx', '.xlsx', '.xls', '.xlsb', '.xlsm'],
+  '.pdf',
+  '.docx',
+  '.xlsx',
+  '.xls',
+  '.xlsb',
+  '.xlsm',
 ].join(',');
 
 /** The clip in the robot's box: a document with the grades of a class, for it to read. */

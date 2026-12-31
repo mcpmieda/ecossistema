@@ -1043,7 +1043,8 @@ export const wrongMark = (wrong: Wrong): Mark => (typeof wrong === 'number' ? wr
 /** Whoever of the class has nothing in the paper the grades came from. */
 function leftOut({ marks, wrong, doubts, lost }: Shown, students: readonly Student[]): string[] {
   const said = new Set([
-    ...[...marks.keys(), ...wrong.keys()],
+    ...marks.keys(),
+    ...wrong.keys(),
     ...doubts.flatMap((doubt) => doubt.students),
   ]);
   const left = students.filter(({ id }) => !said.has(id));

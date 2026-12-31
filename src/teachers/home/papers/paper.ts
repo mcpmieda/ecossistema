@@ -100,13 +100,20 @@ function ofClass(list: List, classes: Classes, near: SchoolClass): OfClass | nul
 }
 
 const ORDER: Readonly<Record<string, number>> = {
-  ...{ 1: 1, 2: 2, 3: 3, i: 1, ii: 2, iii: 3 },
-  ...{ primeiro: 1, primeira: 1, segundo: 2, segunda: 2, terceiro: 3, terceira: 3 },
+  1: 1,
+  2: 2,
+  3: 3,
+  i: 1,
+  ii: 2,
+  iii: 3,
+  primeir: 1,
+  segund: 2,
+  terceir: 3,
 };
 /** How a trimester is said, which other schools call by other names. */
 const TERMS = [
-  /\b([123]|[a-z]+)[ºª°oa.]* ?(?:tri(?:mestre)?|unidade|etapa)\b/gu,
-  /\b(?:trimestre|unidade|etapa)[\s:.-]*([123]|i{1,3})(?![a-z\d])/gu,
+  /\b([123]|i{1,3}|primeir|segund|terceir)[ºª°oa.]{0,2} ?(?:tri|trimestre|unidade|etapa)\b/gu,
+  /\b(?:trimestre|unidade|etapa)[ :.-]{0,3}([123]|i{1,3})(?![a-z\d])/gu,
 ];
 const termsIn = (text: string): number[] =>
   TERMS.flatMap((way) => [...plain(text).matchAll(way)].flatMap(([, said]) => ORDER[said!] ?? []));
@@ -117,8 +124,8 @@ const isOfAnother = (texts: readonly string[], term: ClassTerm) => {
 };
 
 /** Where the columns of a list are in another one: by what is over each or, when nothing is, one after the other. */
-function placesIn(one: List, other: List): number[] | null {
-  const [mine, theirs] = [one, other].map(({ heads }) =>
+function placesIn(into: List, from: List): number[] | null {
+  const [mine, theirs] = [into, from].map(({ heads }) =>
     heads.map(([head = '']) => plain(head)),
   ) as [string[], string[]];
   const isSame = theirs.every((head, at) => !head || !mine[at] || head === mine[at]);
@@ -218,7 +225,8 @@ function labelsOf(columns: readonly Column[]): string[] {
   });
   return names.map(([first, next], index) => {
     const isOnly = !names.some(([other], at) => at !== index && other === first);
-    return short(isOnly ? first! : `${first} (${next ?? `${index + 1}ª coluna`})`);
+    const which = next ?? `${index + 1}ª coluna`;
+    return short(isOnly ? first! : `${first} (${which})`);
   });
 }
 
@@ -235,8 +243,9 @@ const SHORT: readonly (readonly [written: RegExp, whole: string])[] = [
 const WITH = [
   ...TERMS,
   /\b\d{1,2}\/\d{1,2}(?:\/\d{2,4})?\b/gu,
-  /\(\s*\d{1,3}(?:[.,]\d+)?\s*(?:pts?|pontos?)?\.?\s*\)/gu,
-  /\b(?:vale|valor|peso):? ?\d{1,3}(?:[.,]\d+)?|\b\d{1,3}[.,]\d+/gu,
+  /\( ?\d{1,3}(?:[.,]\d+)? ?(?:pts?|pontos?)?\.? ?\)/gu,
+  /\b(?:vale|valor|peso):? ?\d{1,3}\b/gu,
+  /[.,]?\b\d{1,3}[.,]\d+/gu,
 ];
 const FILLER = /\b(?:n|notas?|d[aeo]s?|em|data|resultado|valor|vale|peso|pts?|pontos?)\b/gu;
 /** Some words without the class, the subject and what goes with any assessment, each of them said in full. */
