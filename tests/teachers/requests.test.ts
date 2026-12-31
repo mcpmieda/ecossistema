@@ -434,7 +434,7 @@ describe('bookings', () => {
     expect(otherFor(free, 'video', when, found)).toMatchObject({ resource: 'projetor-1', day });
     // Taken in that lesson, it is not offered for another one.
     const once = {
-      at: (at: string, { slot }: { slot: number }) =>
+      at: (at: string, { slot }: { slot: number }): Record<string, Booking> =>
         at === day && slot === lesson.slot ? { video: marcos } : {},
     };
     expect(otherFor(once, 'projetor', when, found)).toBeNull();

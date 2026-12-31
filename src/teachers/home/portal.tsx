@@ -289,7 +289,7 @@ export function HomePortal({
           line: `Devolvido: ${about(held)}.`,
           undo: {
             label: 'Reservar de novo',
-            act: () => void bookings.book(held.resource.id, held, true),
+            act: () => bookings.book(held.resource.id, held, true),
           },
         };
       }
@@ -313,7 +313,7 @@ export function HomePortal({
                 line: `Reservado: ${told(free)}.`,
                 undo: {
                   label: 'Devolver',
-                  act: () => void bookings.book(free.resource, free, false),
+                  act: () => bookings.book(free.resource, free, false),
                 },
               }
             : { line: `${nameOf(free.resource)} acabou de ser reservado por outra pessoa.` },
