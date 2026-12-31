@@ -751,13 +751,7 @@ export function HomePortal({
         ) : null}
         {pageMenu.menu}
         {hasRobot ? (
-          <AssistantBar
-            assistant={assistant}
-            grades={grades}
-            examples={examples}
-            tips={tips}
-            greets={tab === 'hoje'}
-          />
+          <AssistantBar assistant={assistant} grades={grades} examples={examples} tips={tips} />
         ) : null}
         {phone && !typing ? (
           <nav className="tp-bar" aria-label="Páginas">

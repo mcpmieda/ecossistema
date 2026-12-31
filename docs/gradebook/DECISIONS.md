@@ -4130,3 +4130,13 @@ projetor? além disso tem que ter a opção de agendar sala de video também".
 - No mesmo cartão fica a outra opção: a sala de vídeo para quem pediu o projetor, e o projetor para quem pediu a sala, se estiver livre
   naquela aula.
 - Cancelar continua na hora, com "Reservar de novo".
+
+## BN-DEC-186 - O robô não dá sugestão que ninguém pediu
+
+**Responsável, 31/12/2026**, com o print de um "oi" respondido com "Maria, do 6C, é quem mais precisa de ajuda agora": "não colocar
+essas sugestões sem pedir".
+
+- A página abre com o robô calado, e o cumprimento é respondido só com o cumprimento.
+- Tocar no robô continua contando algo, uma coisa por vez: aí a pessoa pediu.
+- No computador, o cursor continua no campo depois do envio ("depois que o professor enviar uma mensagem, manter o ponteiro no chat para
+  ele enviar mais coisas"). No celular ele sai, para o teclado não cobrir a resposta.

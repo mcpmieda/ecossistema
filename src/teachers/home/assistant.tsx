@@ -60,7 +60,7 @@ import { recordedDictation } from './recording';
 import { agreedIn, chosenIn } from './replies';
 import type { Mood } from './robot/moods';
 import { Robot } from './robot/robot';
-import { deviceStore, reducedMotion } from './device';
+import { deviceStore, FINGER, reducedMotion } from './device';
 import { learn } from './soundalikes';
 import { fluent } from './speech';
 import { firstName, nameIn, partToType, standingOf, withoutMark, type Lens } from './standing';
@@ -594,8 +594,8 @@ export function useAssistant({
       line: `${partOf(id, at)?.name ?? 'Avaliação'} do ${label}: todas as notas lançadas.`,
       mood: 'award',
     });
-  const tell = ({ line, label, act }: Tip, mood: Mood = 'show') =>
-    setAnswer({ kind: 'said', line, mood, tip: true, action: { label, act } });
+  const tell = ({ line, label, act }: Tip) =>
+    setAnswer({ kind: 'said', line, mood: 'show', tip: true, action: { label, act } });
   /** Something the robot has to say of itself. */
   const note = (line: string, mood: Mood, read = false) =>
     setAnswer({ kind: 'said', line, mood, tip: true, read });
@@ -1525,8 +1525,6 @@ const dictationOf = ({ voice, ears }: typeof SCHOOL.assistant) => {
   return (ears === 'cloudflare' ? recordedDictation() : null) ?? browserDictation();
 };
 const DICTATION = dictationOf(SCHOOL.assistant);
-/** How long after the page opens the robot says hello. */
-const GREETS_AFTER = 1600;
 
 /** What is worth asking, over the field while it is touched, and how much may still be asked. */
 function Suggestions({
@@ -1597,14 +1595,12 @@ export function AssistantBar({
   grades,
   examples,
   tips,
-  greets,
 }: Readonly<{
   assistant: Assistant;
   grades: Grades;
   examples: readonly Example[];
-  /** What the robot has to tell when it is touched, and once by itself. */
+  /** What the robot has to tell, only when it is touched. */
   tips: readonly Tip[];
-  greets: boolean;
 }>) {
   const { shown, answer } = assistant;
   const [text, setText] = useState('');
@@ -1619,27 +1615,23 @@ export function AssistantBar({
 
   /** Each thing is told once before any comes again. */
   const told = useRef(new Set<string>());
-  const tellNext = (mood?: Mood, hello = '') => {
+  const tellNext = () => {
     if (tips.every(({ id }) => told.current.has(id))) told.current.clear();
     const tip = tips.find(({ id }) => !told.current.has(id));
-    if (!tip) return false;
+    if (!tip) return;
     told.current.add(tip.id);
-    assistant.tell({ ...tip, line: hello + tip.line }, mood);
-    return true;
-  };
-  /** A greeting comes back with what is most pressing now. */
-  const greet = () => {
-    const hello = `Oi, ${SCHOOL.teacher.first}! `;
-    if (!tellNext('greet', hello))
-      assistant.note(`${hello}Pergunte das suas turmas ou diga as notas.`, 'greet');
+    assistant.tell(tip);
   };
   const send = async (request: string, made: Pick<Made, 'spoken' | 'action'> = {}) => {
     if (!request.trim() || reading) return;
+    // On a computer the cursor stays for the next request. On a phone the keyboard would be over the answer.
+    if (made.spoken || FINGER.matches) field.current?.blur();
+    else field.current?.focus({ preventScroll: true });
     setOpen(false);
-    field.current?.blur();
     if (says(HELLO, bare(request))) {
       setText('');
-      return greet();
+      const line = `Oi, ${SCHOOL.teacher.first}! Pergunte das suas turmas ou diga as notas.`;
+      return assistant.note(line, 'greet');
     }
     // What was not understood stays there, to be put right or sent again.
     const isDone = await assistant.ask(request, made);
@@ -1698,19 +1690,6 @@ export function AssistantBar({
   };
 
   const busy = shown !== null || (answer.kind !== 'rest' && !answer.tip);
-  const hello = useRef(tellNext);
-  hello.current = tellNext;
-  const quiet = useRef(true);
-  quiet.current = answer.kind === 'rest' && shown === null && !text && !open;
-  const greeted = useRef(false);
-  useEffect(() => {
-    if (!greets || greeted.current) return;
-    const timer = setTimeout(() => {
-      greeted.current = true;
-      if (quiet.current) hello.current('greet');
-    }, GREETS_AFTER);
-    return () => clearTimeout(timer);
-  }, [greets]);
   const lit = usePointing(answer.at);
   const [mood, word] = lit.length
     ? (['light'] as const)
