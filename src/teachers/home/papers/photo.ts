@@ -12,7 +12,6 @@ const NOT_OPENED = 'Este aparelho não abre essa foto. Tire uma por aqui, ou man
 type Size = Readonly<{ width: number; height: number }>;
 /** The photo of a paper: as it is read and shown and, with the size it says, as its lines are looked for. */
 export type Picture = Size & Readonly<{ whole: string; small: string }>;
-/** In JPEG, as a `data:` address. It comes at once: `toBlob` takes a second (docs/INTERFACES.md). */
 function drawn(source: CanvasImageSource, { width, height }: Size, side: number) {
   const scale = Math.min(1, side / Math.max(width, height));
   const canvas = Object.assign(document.createElement('canvas'), {
@@ -22,15 +21,14 @@ function drawn(source: CanvasImageSource, { width, height }: Size, side: number)
   const context = canvas.getContext('2d')!;
   context.imageSmoothingQuality = 'high';
   context.drawImage(source, 0, 0, canvas.width, canvas.height);
-  return {
-    url: canvas.toDataURL('image/jpeg', QUALITY),
-    width: canvas.width,
-    height: canvas.height,
-  };
+  return canvas;
 }
+/** In JPEG, as a `data:` address. It comes at once: `toBlob` takes a second (docs/INTERFACES.md). */
+const urlOf = (canvas: HTMLCanvasElement) => canvas.toDataURL('image/jpeg', QUALITY);
 export function pictureOf(source: CanvasImageSource, size: Size): Picture {
-  const { url: small, width, height } = drawn(source, size, SMALL_SIDE);
-  return { whole: drawn(source, size, SIDE).url, small, width, height };
+  const whole = drawn(source, size, SIDE);
+  const small = drawn(whole, whole, SMALL_SIDE);
+  return { whole: urlOf(whole), small: urlOf(small), width: small.width, height: small.height };
 }
 /** What is in a `data:` address, in base64. */
 export const inside = (address: string) => address.slice(address.indexOf(',') + 1);

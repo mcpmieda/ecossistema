@@ -67,7 +67,9 @@ Medido em 31/12/2026, no site, com 139 folhas inventadas e 5.170 notas: impressa
 
 As 12 do Opus são algarismos que nem uma pessoa decide, e que ele escreveu sem avisar. Os outros foram medidos só nas 40 primeiras folhas (1.512 notas) e trocaram mais: Qwen 42, Haiku 5.5 173 e Gemma 180, quase sempre por pular uma linha. Dois leitores juntos não acertaram mais do que o Opus sozinho. As 10 fotos que não eram lista foram recusadas por todos, e em quatro PDFs de scanner, um deles em preto e branco, o Opus leu certas as 120 notas.
 
-Com 170 fotos por mês, uns US$ 5. Na Anthropic, a foto fica até 30 dias e não treina nada.
+**A luz (BN-DEC-183)** é uma segunda pergunta por foto, ao Sonnet e com a foto menor: onde está cada linha. São mais US$ 0,008 e 4 s, ao mesmo tempo que a leitura. Em 71 folhas (1.939 linhas), ela caiu na linha certa em 1.927, na errada em 5 e em nenhuma em 7. Perguntar na própria leitura levava de 7 a 9 s; o Haiku errava as linhas dos cadernos.
+
+Com 170 fotos por mês, uns US$ 7. Na Anthropic, a foto fica até 30 dias e não treina nada.
 
 ## Supabase (plano gratuito)
 

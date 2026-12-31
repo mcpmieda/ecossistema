@@ -32,44 +32,50 @@ function besideOf({ x, y, turn }: Point & { turn: number }, to: Point) {
     across: abs(down * cos(turn) - right * sin(turn)),
   };
 }
+/** As tall as the lines are apart, whatever is written in each. */
+function tallIn(places: readonly Place[]): number {
+  const steps = places.slice(1).map((place, index) => {
+    const before = places[index]!;
+    return besideOf({ ...before.from, turn: turnOf(before) }, place.from).across;
+  });
+  steps.sort((a, b) => a - b);
+  return steps[Math.floor(steps.length / 2)] ?? TALL;
+}
 export function linesOf(places: ReadonlyMap<string, Place>, asked: Place | undefined): Line[] {
   const all = [...places, ...(asked ? [[null, asked] as const] : [])];
-  return all.map(([id, place]) => {
-    const { page, from, to } = place;
-    const turn = turnOf(place);
-    // As tall as the lines are apart, whatever is written in each.
-    const steps = [...places.values()]
-      .filter((one) => one.page === page)
-      .flatMap((one, index, own) => {
-        const before = own[index - 1];
-        return before ? besideOf({ ...before.from, turn: turnOf(before) }, one.from).across : [];
-      })
-      .sort((a, b) => a - b);
-    return {
-      id,
-      page,
-      turn,
-      x: from.x - MORE * cos(turn),
-      y: from.y - MORE * sin(turn),
-      long: hypot(to.x - from.x, to.y - from.y) + 2 * MORE,
-      tall: steps[Math.floor(steps.length / 2)] ?? TALL,
-    };
+  return [...new Set(all.map(([, { page }]) => page))].flatMap((page) => {
+    const here = all.filter(([, place]) => place.page === page);
+    const tall = tallIn(here.map(([, place]) => place));
+    return here.map(([id, place]) => {
+      const { from, to } = place;
+      const turn = turnOf(place);
+      return {
+        id,
+        page,
+        turn,
+        tall,
+        x: from.x - MORE * cos(turn),
+        y: from.y - MORE * sin(turn),
+        long: hypot(to.x - from.x, to.y - from.y) + 2 * MORE,
+      };
+    });
   });
 }
 /** The line that is there, if one is. */
 export function lineAt(lines: readonly Line[], page: number, at: Point): Line | undefined {
-  const near = lines.flatMap((line) => {
+  let [found, least]: [Line | undefined, number] = [undefined, Infinity];
+  for (const line of lines) {
     const { along, across } = besideOf(line, at);
     const isThere = along > 0 && along < line.long && across < line.tall * 0.6;
-    return line.page === page && isThere ? [{ line, across }] : [];
-  });
-  return near.sort((a, b) => a.across - b.across)[0]?.line;
+    if (line.page === page && isThere && across < least) [found, least] = [line, across];
+  }
+  return found;
 }
 
 const studentAt = ({ target }: Event) =>
   (target as Element).closest<HTMLElement>('[data-student]')?.dataset.student;
-/** Until the signal, and with nobody pointed at on the line the robot asks about. It gives the way to point at the paper
- * itself, which finds the student in the list. */
+/** Until the signal, and with nobody pointed at on the line the robot asks about. Of a mouse or a touch on the paper it
+ * gives the line, to be lit when the paper has gone where that takes it, and its student found in the list. */
 export function lightOver(paper: HTMLElement, lines: readonly Line[], signal: AbortSignal) {
   const stage = paper.closest<HTMLElement>('.tr-hero')!;
   const lights = [...paper.querySelectorAll<HTMLElement>('.tp-light')];
@@ -94,8 +100,8 @@ export function lightOver(paper: HTMLElement, lines: readonly Line[], signal: Ab
     ] as const) {
       const from = light![start] - box![start];
       const room = box![size] - light![size];
-      if (room < 0 ? from > box![size] || from < -light![size] : from < 0 || from > room)
-        paper[scroll] += from - room / 2;
+      const isIn = room < 0 ? from < box![size] && from > -light![size] : from >= 0 && from <= room;
+      if (!isIn) paper[scroll] += from - room / 2;
     }
   };
   const pointed = () => stage.querySelector('[data-pointed]');
@@ -109,9 +115,11 @@ export function lightOver(paper: HTMLElement, lines: readonly Line[], signal: Ab
   };
   /** From the list. */
   const pointAt = (id: string | undefined) => {
-    point(id === undefined ? undefined : lines.find((line) => line.id === id));
+    const before = now;
+    point(lines.find((line) => line.id === id));
     const lit = now ?? asked;
-    if (lit) bringIn(lit);
+    // Pointed at once more, it comes back from where the paper was taken to.
+    if (lit && (id !== undefined || now !== before)) bringIn(lit);
   };
 
   stage.addEventListener(
@@ -152,12 +160,13 @@ export function lightOver(paper: HTMLElement, lines: readonly Line[], signal: Ab
     const at = { x: (event.clientX - left) / width, y: (event.clientY - top) / width };
     const line = lineAt(lines, page, at);
     return () => {
-      const isOther = line !== now;
+      if (line === now && event.type !== 'click') return;
       point(line);
+      const student = pointed();
+      const list = student?.closest('.desk-panel');
       // The mouse alone moves the list, where it goes by itself, and never the page from under it.
-      const { scrollHeight, clientHeight } = stage.querySelector('.tr-side > .desk-panel')!;
-      if (event.type === 'click' || (isOther && scrollHeight > clientHeight))
-        pointed()?.scrollIntoView({ block: 'nearest' });
+      if (list && (event.type === 'click' || list.scrollHeight > list.clientHeight))
+        student!.scrollIntoView({ block: 'nearest' });
     };
   };
 }

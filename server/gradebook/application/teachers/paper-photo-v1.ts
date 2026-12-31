@@ -125,8 +125,12 @@ export async function readPhotoV1(
   if ('state' in asks) return asks;
   const copying = askV1(apiKey, COPY, photo);
   const finding = small ? askV1(apiKey, FIND, small) : NOTHING;
+  // With nothing read there is nothing to light.
   const late = copying.then(
-    () => new Promise<SaidV1>((done) => setTimeout(() => done(NOTHING), LATE_MS)),
+    ({ text }) =>
+      new Promise<SaidV1>((done) => {
+        setTimeout(done, text === null ? 0 : LATE_MS, NOTHING);
+      }),
   );
   const [{ text, cost: copied }, { text: places, cost: found }] = await Promise.all([
     copying,

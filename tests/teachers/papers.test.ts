@@ -15,11 +15,14 @@ import { utils, write, type WorkSheet } from 'xlsx';
 import { zipFilesV1 } from '../../server/gradebook/onedrive-sync/links/zip-package-v1';
 import type { Known } from '../../src/teachers/home/answers';
 import { cellOf } from '../../src/teachers/home/papers/cells';
+import { lineAt, linesOf as linesOfPaper } from '../../src/teachers/home/papers/light';
 import type { Grid } from '../../src/teachers/home/papers/lists';
 import { openFile } from '../../src/teachers/home/papers/open';
 import { readPaper, type Choices, type Paper } from '../../src/teachers/home/papers/paper';
 import { gridOf } from '../../src/teachers/home/papers/pictures';
+import { placed } from '../../src/teachers/home/papers/where';
 import { finderOf } from '../../src/teachers/home/papers/who';
+import { zoomOver } from '../../src/teachers/home/papers/zoom';
 import { classTerm, openSchool, SCHOOL, type Student } from '../../src/teachers/school';
 
 // The page asks the site for it, and here it is in the disk.
@@ -749,9 +752,9 @@ describe('a PDF', () => {
       const sent = file(await book.save());
       const { grids, pictures, file: kept } = await openFile(sent);
       expect(grids.map(({ rows }) => rows.length)).toEqual([LIST.length]);
-      expect(pictures).toEqual([DRAWN]);
+      expect(pictures).toMatchObject([{ whole: DRAWN, small: DRAWN }]);
       // As sharp as a photo, and lying down as the page does.
-      expect(drawn).toEqual([{ width: 2000, height: 1413 }]);
+      expect(drawn[0]).toEqual({ width: 2000, height: 1413 });
       expect(kept).toBe(sent);
     });
     it('is not a book', async () => {
@@ -790,8 +793,9 @@ describe('a photo', () => {
     opening(async () => ({ width: 3000, height: 4000, close }));
     // Heavier than any document may be.
     const { grids, pictures, file: kept } = await openFile(taken(12 * 1024 * 1024));
-    expect([grids, pictures]).toEqual([[], [DRAWN]]);
-    expect(drawn).toEqual([{ width: 1500, height: 2000 }]);
+    const small = { width: 825, height: 1100 };
+    expect([grids, pictures]).toEqual([[], [{ whole: DRAWN, small: DRAWN, ...small }]]);
+    expect(drawn).toEqual([{ width: 1500, height: 2000 }, small]);
     expect(close).toHaveBeenCalledOnce();
     expect([kept.name, kept.type, kept.size]).toEqual(['IMG_1.jpg', 'image/jpeg', 6]);
   });
@@ -814,6 +818,132 @@ describe('a photo', () => {
     expect(told(readPaper([gridOf('NADA')], known))).toBe(
       'Não achei uma lista com notas de uma turma sua.',
     );
+  });
+
+  describe('has where its lines are', () => {
+    const SMALL = { width: 1000, height: 1400, whole: '', small: '' };
+    /** The line that comes in this place, from the top. */
+    const place = (index: number, page = 0) => ({
+      page,
+      from: { x: 0.05, y: (100 + index * 40) / 1000 },
+      to: { x: 0.95, y: (110 + index * 40) / 1000 },
+    });
+    const said = (names: readonly string[]) =>
+      names
+        .map((name, index) => `50,${100 + index * 40},950,${110 + index * 40} | ${name}`)
+        .join('\n');
+    const PAPER = gridOf(
+      [
+        'ALANA DE TODOS OS ANOS',
+        'Nota | Nº | Nome',
+        '7,0 | 1 | Alana Prado',
+        'NF | 2 | Breno Lima',
+        '5,0 | 3 | Alana Reis',
+        ' | 4 | Caio Nunes',
+      ].join('\n'),
+    );
+    it.each([
+      ['as they are', said(['Alana', 'Breno', 'Alana', 'Caio']), [0, 1, 2, 3]],
+      ['with a name spelled otherwise', said(['ALLANA', 'Brenno', 'Alanna', 'Kaio']), [0, 1, 2, 3]],
+      ['without one that was not seen', said(['Alana', 'Alana', 'Caio']), [0, null, 1, 2]],
+      [
+        'without one that nobody copied',
+        said(['Alana', 'Breno', 'Yuri', 'Alana', 'Caio']),
+        [0, 1, 3, 4],
+      ],
+      [
+        'among what is no line',
+        `Aqui:\n${said(['Alana', 'Breno'])}\n12,30 | Alana`,
+        [0, 1, null, null],
+      ],
+      ['when none was', 'NADA', [null, null, null, null]],
+    ])('by the first names, in their order: %s', (_, places, lines) => {
+      expect(placed(PAPER, places, SMALL, 0).places).toEqual([
+        undefined,
+        undefined,
+        ...lines.map((index) => (index === null ? undefined : place(index))),
+      ]);
+    });
+    it('each of its student: also who has no grade in it, and who it may be', () => {
+      const [first, second] = people as [Student, Student];
+      const rows = [
+        ['Nº', 'Nome', 'Prova'],
+        ['', first.name, ''],
+        // Of two of the class.
+        ['', 'Breno Lima', '6,0'],
+        ...LIST.slice(2),
+      ];
+      const names = rows.slice(1).map(([, name]) => name!.split(' ')[0]!);
+      const paper = readPaper([placed(grid(rows), said(names), SMALL, 1)], known);
+      expect(paper).toMatchObject({ is: 'grades', doubts: [{ value: 6, place: place(1, 1) }] });
+      const { places } = paper as Extract<Paper, { is: 'grades' }>;
+      expect(places.get(first.id)).toEqual(place(0, 1));
+      expect(places.has(second.id)).toBe(false);
+      expect(places.get(people[5]!.id)).toEqual(place(5, 1));
+    });
+  });
+
+  it.each([
+    ['straight', 0],
+    ['tilted', 0.25],
+    ['lying down', -Math.PI / 2],
+  ])('has a light as long as a line, wherever it lies: %s', (_, turn) => {
+    const at = (along: number, down: number) => ({
+      x: 0.5 + along * Math.cos(turn) - down * Math.sin(turn),
+      y: 0.5 + along * Math.sin(turn) + down * Math.cos(turn),
+    });
+    const places = new Map(
+      ['ana', 'bia', 'caio'].map((id, index) => [
+        id,
+        { page: 1, from: at(-0.4, index * 0.05), to: at(0.4, index * 0.05) },
+      ]),
+    );
+    const lines = linesOfPaper(places, undefined);
+    expect(lines[0]!.turn).toBeCloseTo(turn);
+    expect(lines[0]!.tall).toBeCloseTo(0.05);
+    const idAt = (along: number, down: number, page = 1) =>
+      lineAt(lines, page, at(along, down))?.id;
+    expect([idAt(0, 0), idAt(-0.39, 0.05), idAt(0.39, 0.12)]).toEqual(['ana', 'bia', 'caio']);
+    expect([idAt(0.5, 0), idAt(0, 0.2), idAt(0, 0, 0)]).toEqual([undefined, undefined, undefined]);
+  });
+
+  it('is brought near by two fingers and by a touch, with what is under them kept there', () => {
+    const [paper, page] = [document.createElement('div'), document.createElement('span')];
+    page.className = 'tp-page';
+    paper.appendChild(page);
+    // On a phone: a frame of 400 by 300, with a photo as wide as it, and taller.
+    Object.defineProperty(paper, 'clientHeight', { value: 300 });
+    paper.getBoundingClientRect = () => new DOMRect(0, 100, 400, 300);
+    const zoom = () => Number(paper.style.getPropertyValue('--zoom') || 1);
+    page.getBoundingClientRect = () =>
+      new DOMRect(-paper.scrollLeft, 100 - paper.scrollTop, 400 * zoom(), 600 * zoom());
+    const control = new AbortController();
+    const touch = zoomOver(paper, control.signal);
+    /** So many pixels apart, at the same height, with 150 and 200 between them. */
+    const fingers = (name: string, apart?: number) => {
+      const ends = apart ? [150 - apart / 2, 150 + apart / 2] : [150];
+      const touches = ends.map((clientX) => ({ clientX, clientY: 200 }));
+      const event = Object.assign(new Event(name, { cancelable: true }), { touches });
+      paper.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    // One finger takes the paper somewhere, and two do not take the page.
+    expect([fingers('touchstart'), fingers('touchstart', 100)]).toEqual([false, true]);
+    fingers('touchmove', 200);
+    expect([zoom(), paper.scrollLeft, paper.scrollTop]).toEqual([2, 150, 100]);
+    fingers('touchmove', 5000);
+    expect(zoom()).toBe(6);
+    fingers('touchmove', 1);
+    expect(zoom()).toBe(0.5);
+    fingers('touchend');
+    touch({ clientX: 0, clientY: 100 } as MouseEvent);
+    expect(zoom()).toBe(2.2);
+    touch({ clientX: 0, clientY: 100 } as MouseEvent);
+    expect(zoom()).toBe(1);
+    control.abort();
+    fingers('touchstart', 100);
+    fingers('touchmove', 200);
+    expect(zoom()).toBe(1);
   });
 });
 

@@ -3,7 +3,7 @@ import type { Grid } from './lists';
 import type { Picture } from './photo';
 
 /*
- * Where each line of a photo is, for a light to go to it (BN-DEC-182). Whoever copies the photo and whoever sees where
+ * Where each line of a photo is, for a light to go to it (BN-DEC-183). Whoever copies the photo and whoever sees where
  * its lines are are asked at the same time, each of only one thing: what one says is put beside what the other does by
  * the first names, in their order.
  */
@@ -17,14 +17,20 @@ const soundOf = (name = '') => soundsOf(name.trim().split(/\s/u)[0]!);
 function linesIn(said: string, { width }: Picture, page: number): Seen[] {
   return said.split('\n').flatMap((line) => {
     const [where = '', name] = line.split('|');
-    const [x, y, toX, toY] = where.split(',').map((number) => Number(number) / width);
-    if (!x || !y || !toX || !toY) return [];
+    const [x = NaN, y = NaN, toX = NaN, toY = NaN] = where
+      .split(',')
+      .map((number) => Number(number) / width);
+    if (Number.isNaN(x + y + toX + toY)) return [];
     return [{ sound: soundOf(name), place: { page, from: { x, y }, to: { x: toX, y: toY } } }];
   });
 }
-/** The name in a line that was copied, or in the heads of the columns; nothing in what is written over the list. */
-const nameIn = (cells: readonly string[]) =>
-  cells.length > 1 ? cells.find((cell) => /\p{L}{2}/u.test(cell)) : undefined;
+/** Of a line that was copied. The name is what has more letters in it, for before it there may be an "NF"; and what is
+ * written over the list has no columns, and is no line. */
+function soundIn(cells: readonly string[]): string | undefined {
+  if (cells.length < 2) return undefined;
+  const lettersOf = (cell: string) => cell.replaceAll(/\P{L}/gu, '').length;
+  return soundOf(cells.reduce((a, b) => (lettersOf(b) > lettersOf(a) ? b : a), ''));
+}
 
 /** What it costs that a line is only in one of them: two that are nothing alike are the same line only between others
  * that are. */
@@ -32,9 +38,9 @@ const ALONE = 0.55;
 /** The same grid, with where each of its lines is, when it was seen. */
 export function placed(grid: Grid, said: string, picture: Picture, page: number): Grid {
   const seen = linesIn(said, picture, page);
-  const names = grid.rows.map((cells) => soundOf(nameIn(cells)));
+  const names = grid.rows.map((cells) => soundIn(cells));
   const far = (row: number, at: number) =>
-    names[row] && seen[at]!.sound ? apart(names[row], seen[at]!.sound) : Infinity;
+    names[row] === undefined ? Infinity : apart(names[row], seen[at]!.sound);
   /** Of so many lines of each, how far they are from each other at the least. */
   const least = [[0, ...seen.map((_, at) => (at + 1) * ALONE)]];
   for (const row of names.keys()) {
