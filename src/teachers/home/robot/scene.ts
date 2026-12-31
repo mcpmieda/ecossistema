@@ -8,7 +8,7 @@ import {
   WebGLRenderer,
 } from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { buildRobot, EYE_AT, type Board, type Prop } from './body';
+import { buildRobot, type Board, type Prop } from './body';
 import {
   AT_REST,
   bagOf,
@@ -20,6 +20,7 @@ import {
   type Mood,
   type Pose,
 } from './moods';
+import { seenAt } from './sizes';
 
 export type RobotScene = {
   /** What it goes through, and the word on its chest: none is its heart. */
@@ -41,7 +42,18 @@ export type RobotScene = {
 const PULL = 95;
 const HOLD = 13.5;
 /** What arrives without a swing. */
-const CALM = new Set<Joint>(['near', 'lids', 'joy', 'pupil', 'mouth', 'gaze', 'px', 'py', 'pz']);
+const CALM = new Set<Joint>([
+  'near',
+  'lids',
+  'joy',
+  'pupil',
+  'mouth',
+  'gaze',
+  'aim',
+  'px',
+  'py',
+  'pz',
+]);
 /** Pictures a second: fewer while it only breathes, and fewer still while it sleeps. */
 const LIVELY = 60;
 const QUIET = 30;
@@ -176,8 +188,6 @@ function drawEye(
   texture.needsUpdate = true;
 }
 
-/** How much taller the picture is than the robot's place on the page (`.tb-robot canvas`). */
-const ROOM = 1.2;
 /** The robot alive on a canvas: springs in its joints, a mood that says where they go, and a life of
  * its own in between. With `still` it only takes each pose, without moving. */
 export function mountRobot(
@@ -249,6 +259,9 @@ export function mountRobot(
       wanted.nod += (y / far) * 0.4 * wanted.gaze;
       eye.toX = (x / far) * 0.9;
       eye.toY = (y / far) * 0.9;
+      const long = Math.hypot(x, y) || 1;
+      wanted.ru = mix(wanted.ru, x / long, wanted.aim);
+      wanted.rv = mix(wanted.rv, -y / long, wanted.aim);
     } else if (clock > eye.next) {
       // With nothing to look at, the eye jumps a little from one thing to another.
       eye.next = clock + 0.5 + Math.random() * 2.4;
@@ -280,7 +293,7 @@ export function mountRobot(
       pose.ro,
     );
     for (const [name, prop] of Object.entries(props))
-      if (name !== 'phones') prop.position.set(pose.px, pose.py, pose.pz);
+      if (name !== 'phones' && name !== 'torch') prop.position.set(pose.px, pose.py, pose.pz);
     antenna.rotation.z = sway.angle;
     robot.knob.rotation.z = -pose.near * 2.2;
     robot.bulb.emissiveIntensity = 0.3 + pose.near * 0.9 * (0.6 + 0.4 * Math.sin(clock * 5));
@@ -296,8 +309,7 @@ export function mountRobot(
     drawEye(robot.eye, { x: eye.x, y: eye.y, pupil: pose.pupil, lids: pose.lids, joy: pose.joy });
     drawScreen(robot.screen, { word, beat, voice: mood === 'hear' });
     // From only the head to the waist, always with its foot on the edge of the picture.
-    const tall = mix(0.4, 0.86, pose.near) * ROOM;
-    const low = mix(EYE_AT - 0.2, EYE_AT - 0.56, pose.near);
+    const { tall, low } = seenAt(pose.near);
     camera.position.set(0.16, low + tall / 2 + 0.16, FAR);
     camera.lookAt(0, low + tall / 2, 0);
     camera.zoom = (2 * FAR * Math.tan((camera.fov * Math.PI) / 360)) / tall;

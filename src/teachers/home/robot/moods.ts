@@ -1,4 +1,5 @@
 import type { Prop } from './body';
+import { TORCH_HAND } from './sizes';
 
 /** What is going on in the portal, as the robot sees it. */
 export type Mood =
@@ -18,13 +19,14 @@ export type Mood =
   | 'ask'
   | 'check'
   /** What was asked for has its own way: who has something, who was away or has no grade, who needs
-   * help, the ruler, a projector, another page. */
+   * help, the ruler, a projector, another page, or a place in this one, in the light of its torch. */
   | 'seek'
   | 'call'
   | 'care'
   | 'measure'
   | 'project'
   | 'lead'
+  | 'light'
   /** How it ended. */
   | 'cheer'
   | 'award'
@@ -66,8 +68,9 @@ const STILL = {
   px: 0,
   py: 0.2,
   pz: 0.24,
-  /** How much its look follows what is on the page. */
+  /** How much its look follows what is on the page, and the hand at the right points there. */
   gaze: 1,
+  aim: 0,
 };
 export type Joint = keyof typeof STILL;
 export type Pose = Record<Joint, number>;
@@ -444,6 +447,24 @@ export const WAYS: Record<Mood, Way> = {
         };
       },
     ],
+  },
+  // Takes its torch and holds it to what it shows, wherever that is.
+  light: {
+    acts: [
+      (t) => ({
+        ...hand(1, TORCH_HAND, [0.3, 0.9, 0.2], -0.14),
+        ...hand(-1, [0.235, 0.13, 0.12], [0.3, -0.7, 0.4], 0.12),
+        aim: from(t, 0.1, 0.45),
+        nod: -0.16,
+        cock: -0.06 + 0.02 * sin(t * 2),
+        joy: 0.3,
+        pupil: 1.15,
+        near: 1,
+        gaze: 1.2,
+      }),
+    ],
+    props: ['torch'],
+    heart: 1.4,
   },
   cheer: { acts: [cheer], heart: 2.2 },
   // The star goes up and comes down to its chest.

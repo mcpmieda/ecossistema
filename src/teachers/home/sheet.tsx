@@ -119,6 +119,8 @@ function Grades({
   const sums = phone ? [] : SUMS.filter(({ id }) => id === 'falta' || hasAbsences);
   const toCome = columns.find(({ id, kind }) => kind === 'primeira' && hasStarted(students, id));
   const waiting = [...(shown?.marks.keys() ?? []), ...(shown?.wrong.keys() ?? [])];
+  /** Whoever answers what was asked is in the light, and the others are not. */
+  const found = shown?.found.size ? shown.found : null;
   /** The grades that wait for the teacher's yes come in one after the other. */
   const waitOf = (student: string, part: string) => {
     const order = shown?.part === part ? waiting.indexOf(student) : -1;
@@ -249,6 +251,7 @@ function Grades({
                 data-student={student.id}
                 data-tone={lineTone(line, toCome)}
                 data-gone={isGone}
+                data-found={found?.has(student.id)}
               >
                 <td>
                   {/* The name, right after it, is the button that is said. */}
@@ -324,7 +327,7 @@ function Grades({
                     </td>
                   ),
                 )}
-                <td>
+                <td data-mark-column="total">
                   <b
                     data-level={standing.level}
                     data-both={elsewhereOf(student, term.id).length > 0}
@@ -454,9 +457,11 @@ export function Sheet({
     () => new Set(matching(filter).map(({ student }) => student.id)),
     [filter, group.id, term.id],
   );
+  /** Whoever answers is there, whatever is filtered. */
+  const isWhole = filter === 'todos' || (shown !== null && shown.found.size > 0);
   const lines = [
-    ...all.filter(({ student }) => filter === 'todos' || kept.has(student.id)),
-    ...(filter === 'todos' ? gone.map(lineOf) : []),
+    ...all.filter(({ student }) => isWhole || kept.has(student.id)),
+    ...(isWhole ? gone.map(lineOf) : []),
   ];
   const moved = [...students.filter(({ move }) => move), ...gone];
   return (

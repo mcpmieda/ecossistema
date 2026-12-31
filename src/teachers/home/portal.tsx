@@ -62,7 +62,7 @@ import { Today } from './today';
 import { MainBar, Tabs, useBarsHeight } from './top-bar';
 import { UNSENT, useGrades, type Tell } from './use-grades';
 import { useWayOut } from './way-out';
-import { nextLesson, Week, type Deadline } from './week';
+import { lessonIn, nextLesson, Week, type Deadline } from './week';
 import './home.css';
 
 const PHONE = matchMedia('(max-width: 759px)');
@@ -264,6 +264,7 @@ export function HomePortal({
       if (to.part) setPartId(to.part);
       setLens(to.lens ?? 'todos');
       setStudentId(to.student ?? null);
+      if (to.lessons) setLesson((now) => lessonIn(to.lessons!) ?? now);
       if (!to.page || to.page === tab) return;
       coming.current = to.student ?? null;
       if (to.page === 'escola') flight.open();

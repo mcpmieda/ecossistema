@@ -3969,3 +3969,19 @@ ensinar". Na comparação dos modelos da IA, "o segundo" foi o único pedido que
 - Número sem "º" é o da chamada, como em qualquer nota. Se a ordem apontar para outro aluno, o robô continua perguntando.
 - Dita de novo por inteiro, com a mesma nota ("o Davi Rocha tirou 8"), a nota é dele e a pergunta sai da tela.
 - A nota continua esperando o "Gravar".
+
+## BN-DEC-175 - O professor pede, e a página mostra
+
+**Data:** 31/12/2026. **Origem:** responsável: "O professor pede uma coisa, aparece na página [...] ao invés de só texto"; "se ele fosse lá no
+aluno e fizesse uma marcaçãozinha, tipo alguma coisa rodando ao redor da nota"; "ele poderia pegar tipo uma lanterna e mostrar com a lanterna
+mesmo [...] não poderia atrapalhar a questão de rolar a página, nem clicar em nada. Seria um efeito rápido. E se a pessoa clicar, o efeito
+sairia"; na sala, "pode ser sim com essa luz" de cima do aluno.
+
+- A resposta sobre um aluno, uma lista de uma turma, uma turma ou as aulas abre a página onde aquilo está. O texto continua, no balão.
+- **Na sala,** a luz de cima fica em quem responde, com o valor sobre a cabeça. **Na tabela, no cartão do aluno e na agenda,** o robô ergue a
+  lanterna, e uma luz roda em volta do que foi pedido. Dura uns 4 segundos; numa lista, passeia por até cinco. Um clique apaga, e a página rola
+  e recebe toques o tempo todo.
+- Pergunta de várias turmas continua só em texto. Pergunta de outro trimestre não troca o que está na tela, para nenhuma nota ir ao
+  trimestre errado.
+- **Substitui**, da BN-DEC-173, ""Quanto a Ana tirou?" só responde": agora também mostra. Pedir para ver continua abrindo o cartão.
+- O que o robô diz fica num balão de outra cor, separado do campo de digitar, para o professor ver onde escreve. O campo diz só "Peça algo aqui".

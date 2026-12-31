@@ -1,0 +1,116 @@
+/*
+ * What the robot shows: the light of its torch goes there, over the page, which gets darker for a moment, and
+ * another one runs round it. None of it is touched, nor stops the page from scrolling.
+ */
+:root {
+  /* As long as the light is on: `ON_MS`. */
+  --on: 4.6s;
+}
+/* The page gets darker under the robot's box, and the light comes out over it. */
+.tl-dark,
+.tl-beam {
+  position: fixed;
+  z-index: 24;
+  width: 100%;
+  height: 100%;
+  animation: tl-on var(--on) linear both;
+  inset: 0;
+  pointer-events: none;
+}
+.tl-beam {
+  z-index: 26;
+}
+:is(.tl-dark, .tl-beam)[data-off] {
+  display: none;
+}
+:where(:has(> .tl-light)) {
+  position: relative;
+}
+.tl-light {
+  --out: 5px;
+
+  position: absolute;
+  z-index: 3;
+  top: calc(-1 * var(--out));
+  left: calc(-1 * var(--out));
+  overflow: visible;
+  width: calc(100% + 2 * var(--out));
+  height: calc(100% + 2 * var(--out));
+  animation: tl-on var(--on) linear both;
+  fill: none;
+  filter: drop-shadow(0 0 5px rgb(255 160 20 / 0.75));
+  pointer-events: none;
+  stroke: #ff9d14;
+  stroke-linecap: round;
+  stroke-width: 3px;
+}
+.tl-light rect {
+  width: 100%;
+  height: 100%;
+  rx: 13px;
+  stroke-dasharray: 30 70;
+  animation: tl-run 1.4s linear infinite;
+}
+.tl-light rect:first-child {
+  animation: none;
+  opacity: 0.3;
+  stroke-dasharray: none;
+  stroke-width: 2px;
+}
+@keyframes tl-run {
+  to {
+    stroke-dashoffset: -100;
+  }
+}
+/* Once the torch is up, it is switched on. */
+@keyframes tl-on {
+  0%,
+  9% {
+    opacity: 0;
+  }
+  10.5% {
+    opacity: 0.8;
+  }
+  12% {
+    opacity: 0.25;
+  }
+  15%,
+  92% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tl-dark,
+  .tl-beam,
+  .tl-light,
+  .tl-light rect {
+    animation: none;
+  }
+}
+
+/* The card of a student, on a phone, is in front of the robot: it comes over it with its torch, alone, and is in
+ * the way of nothing. */
+.tl-dark[data-front='true'] {
+  z-index: 98;
+}
+.ta[data-front='true'] {
+  z-index: 99;
+}
+.tl-beam[data-front='true'] {
+  z-index: 100;
+}
+.ta[data-front='true'],
+.ta[data-front='true'] .tb-robot::after {
+  pointer-events: none;
+}
+.ta[data-front='true'] .ta-box {
+  background: none;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+.ta[data-front='true'] :is(.ta-answer, form, .ta-examples) {
+  visibility: hidden;
+}

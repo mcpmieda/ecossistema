@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import poster from '../assets/robo.webp';
 import { robotAwake, wakeRobot } from './awake';
 import type { Mood } from './moods';
+import { torchTo } from './sizes';
 import './robot.css';
 
 /** With nobody touching the page for this long, it falls asleep. */
@@ -84,9 +85,16 @@ export function Robot({
       awake();
     };
     const looks = window.setInterval(() => {
+      const box = robot.canvas.getBoundingClientRect();
+      // What it holds its torch to comes first.
+      const lit = document.querySelector<SVGSVGElement>('.tl-beam[data-x]')?.dataset;
+      if (lit) {
+        const [x, y] = [Number(lit.x), Number(lit.y)];
+        const { hand } = torchTo({ x, y }, box);
+        return robot.look({ x: x - hand.x, y: y - hand.y });
+      }
       const recent = performance.now() - pointer.at < LOOKS_FOR;
       const to = recent ? pointer : worthLooking();
-      const box = robot.canvas.getBoundingClientRect();
       robot.look(
         to && {
           x: to.x - (box.left + box.width / 2),
