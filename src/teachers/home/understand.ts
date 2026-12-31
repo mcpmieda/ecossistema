@@ -120,6 +120,12 @@ const CLASS_SAID = [
   /\b(sexto|s[ée]timo|oitavo|nono|[6-9]º?)\s(a)(?=\s(?:hoje|amanh|agora|n[ao]\s))/iu,
   /\b(sexto|s[ée]timo|oitavo|nono|[6-9]º?)\sano,?\s(a)(?=\s(?:n[ao]|d[ao]|em|est[aá]|t[aá]|com)\b)/iu,
 ];
+/** The subject of theirs that a request names, and the request without it. */
+function subjectIn(text: string) {
+  const subjects = [...new Set(SCHOOL.classes.map(({ subject }) => subject))];
+  const subject = subjects.find((id) => without(text, subjectName(id)) !== null);
+  return { subject, rest: subject ? without(text, subjectName(subject))! : text };
+}
 /** The class a request is about, and the request without it: the one it names, of the subject it names,
  * or the open one. None when it names one that is not of this teacher. */
 export function classIn(
@@ -138,15 +144,13 @@ export function classIn(
   const said = CLASS_SAID.map((words) => words.exec(text)).find(
     (found) => found && found[2] !== 'h',
   );
-  let [label, rest] = [open.label, text];
+  let [label, whole] = [open.label, text];
   if (said) {
     const [{ length }, year, letter] = said as unknown as [string, string, string];
     label = `${YEARS[plainV1(year)] ?? year[0]!}${letter[0]!.toUpperCase()}`;
-    rest = text.slice(0, said.index) + ' '.repeat(length) + text.slice(said.index + length);
+    whole = text.slice(0, said.index) + ' '.repeat(length) + text.slice(said.index + length);
   }
-  const subjects = [...new Set(SCHOOL.classes.map(({ subject }) => subject))];
-  const subject = subjects.find((id) => without(rest, subjectName(id)) !== null);
-  if (subject) rest = without(rest, subjectName(subject))!;
+  const { subject, rest } = subjectIn(whole);
   const ofLabel = SCHOOL.classes.filter((group) => group.label === label);
   return {
     group: subject
@@ -157,6 +161,129 @@ export function classIn(
     isSaid: said !== undefined,
     isOfSubject: subject !== undefined,
   };
+}
+
+/** What follows the letter of a class. */
+const NO_MORE = String.raw`(?![\p{L}\d]|\s(?:aula|hor[aá]rio))`;
+/** "Dê" too, as the microphone writes it. */
+const LETTER = String.raw`(?:\s?(?:ano\s)?(?:[a-dfgh]|[bcdg]ê)|e)${NO_MORE}`;
+/** "A oitava b" too. A "sexta" may be the day. */
+const YEAR = '(?:[6-9]|sexto|s[eé]tim[oa]|oitav[oa]|non[oa])';
+/** A class of a list, where "7 a e o 7 b" can be of nobody. In "7 e 8B" the "e" is no class. */
+const LISTED = String.raw`(?:turma\s+)?${YEAR}[ºo°ª]?${LETTER}`;
+const OR = String.raw`\s+(?:ou|x|vs|versus|com)\s+`;
+const AND = String.raw`(?:\s*[,;/+]\s*(?:e\s+)?|\s+e\s+(?:tamb[eé]m\s+)?|${OR})`;
+/** The letter alone. "A" is one after "do", "no" and "o", or with nothing of its own after it: "7B e A". */
+const LETTER_ALONE = [
+  String.raw`(?:[dn]?[ao]\s+|pr[ao]\s+)?(?:[b-dfgh]|[bcdg]ê)(?![\p{L}\d]|\s+(?:nota|falta|mais|menos))`,
+  String.raw`(?:[dn][ao]|pr[ao]|o)\s+(?:a|de)(?![\p{L}\d])`,
+  String.raw`a(?=[\s.,?!]*$|\s+(?:hoje|amanh|agora|n[ao]\s|est[aã]|t[aá]\s|t[aã]o\s|tir(?:ou|aram)|foram|fic|passaram|junt))`,
+].join('|');
+/** "7A, o 7B e a do 8C", "7A, B e C" and, out loud, "7 A B e C". */
+const NEXT_LISTED = [
+  String.raw`(?:${AND}(?:[ao]s?\s+)?|\s+(?:os?\s+)?)(?:(?:[dn][ao]s?|de|em)\s+)?${LISTED}`,
+  `${AND}(?:${LETTER_ALONE})`,
+  String.raw`\s+[b-dfgh](?![\p{L}\d/]|\s+(?:nota|falta|mais|menos))`,
+].join('|');
+const LIST = new RegExp(String.raw`(?<![\p{L}\d])${LISTED}(?:${NEXT_LISTED})+`, 'iu');
+/** "A sala do 7A e a sala do 7B": what is said again before the next one. */
+const SAID_AGAIN = new RegExp(
+  String.raw`(?<!\S)((?:[^\s,;]+\s+){1,7})(${LISTED}(?:${NEXT_LISTED})*)(${AND})\1(?=${LISTED})`,
+  'iu',
+);
+/** "Do 6A ao 6D". */
+const RANGE = new RegExp(
+  String.raw`(?<![\p{L}\d])d[oe]\s+(${LISTED})\s+(?:ao|at[eé](?:\s+o)?)\s+(${LISTED}|(?:[b-dfgh]|[bcdg]ê)${NO_MORE})`,
+  'iu',
+);
+const yearOf = (said: string) => YEARS[plainV1(said).replace(/a$/u, 'o')] ?? said;
+/** A class of a range; of the last one the letter may be alone: "do 7A ao D". */
+const labelOf = (said: string, first = '') => {
+  const plain = plainV1(said);
+  const [year = first] = /[6-9]|sexto|(?:setim|oitav|non)[oa]/u.exec(plain) ?? [];
+  const [letter = ''] = /[a-h](?=e?$)/u.exec(plain) ?? [];
+  return yearOf(year) + letter.toUpperCase();
+};
+/** The classes of theirs from one to the other, when both are. */
+function rangeIn(text: string): Listed | null {
+  const range = RANGE.exec(text);
+  if (!range) return null;
+  const first = labelOf(range[1]!);
+  const last = labelOf(range[2]!, first[0]);
+  const all = [...new Set(SCHOOL.classes.map(({ label }) => label))].sort((one, other) =>
+    one.localeCompare(other),
+  );
+  if (first >= last || !all.includes(first) || !all.includes(last)) return null;
+  const labels = all.filter((label) => label >= first && label <= last);
+  return { labels, rest: subjectIn(text.replace(RANGE, ' '.repeat(range[0].length))).rest };
+}
+/** Any class, also one that is only told apart by its sound, "a oitava b", and beside it another one, however they
+ * are joined: "do 7A e do C", "o 7A em vez do B", "o 7A e a minha turma". */
+const ANY_CLASS = String.raw`(?:turma\s+)?(?:${YEAR}|sexta)[ºo°ª]?${LETTER}`;
+const JOINING = String.raw`(?:\s*[,;/+]\s*|\s+)(?:(?:[eé]|ou|x|vs|versus|com|nem|n[aã]o|mas|menos|mais|exceto|ao?|at[eé]|pel[ao]|s[oó]|tamb[eé]m|depois|em\s+vez|no\s+lugar)\s+)*`;
+const OF_IT = String.raw`(?:(?:[dn]?[ao]s?|pr[ao]s?|para|em|de)\s+)*`;
+/** A number alone may be of a student, and "sexta" the day. */
+const ANY_YEAR = String.raw`(?:(?:sextos?|sextas?(?=\s+s[eé]rie)|(?:s[eé]tim|oitav|non)[oa]s?)(?:\s+(?:anos?|s[eé]ries?))?|[6-9][ºo°ª]?\s+(?:ano|s[eé]rie))`;
+const THIS_ONE = String.raw`(?:(?:minha|es[st]a)\s+(?:turma|sala)|d?aqui)`;
+const SEVERAL = new RegExp(
+  [
+    String.raw`(?<![\p{L}\d])${ANY_CLASS}${JOINING}(?:${OF_IT}${ANY_CLASS}|${LETTER_ALONE})`,
+    String.raw`(?<![\p{L}\d])${ANY_CLASS}(?:\s*,|\s+(?:e|ou))\s+${OF_IT}${THIS_ONE}(?!\p{L})`,
+    String.raw`(?<!\p{L})(?:${THIS_ONE}|[dn]?a\s+turma)\s+(?:e|ou)\s+${OF_IT}${ANY_CLASS}`,
+    // "O 7A tirou 8, e no B também."
+    String.raw`(?:,|\se)\s+(?:[dn][ao]|pr[ao])\s+(?:[a-h]|[bcdg]ê)\s+tamb[eé]m`,
+  ].join('|'),
+  'iu',
+);
+const YEARS_SAID = new RegExp(
+  String.raw`(?<!\p{L})${ANY_YEAR}(?:\s*,|\s+(?:e|ou|ao?|at[eé]))\s+${OF_IT}${ANY_YEAR}(?!\p{L})`,
+  'iu',
+);
+/** "O sexto e o sétimo", "do sexto ao nono". */
+export const isOfYears = (text: string) => YEARS_SAID.test(text);
+/** Whether it names more than one class, in any way: then it is no grade, no booking and no page of one of them. */
+export const isOfSeveral = (text: string) => SEVERAL.test(text);
+/** A year, or a letter, with the space after it when it goes before the next one: "a do 8C". */
+const PIECES = new RegExp(
+  String.raw`(${YEAR})|(?<!\p{Lu}|\p{Ll})(?:[a-h]|[bcdg]ê|(?<=[dn]o\s+)de)(?!\p{L})(?:\s+(?=d[aeo]s?\s|turma|${YEAR}))?`,
+  'giu',
+);
+const LETTERS = 'ABCDEFGH';
+/** Each class of a list; null when a letter alone, "7A D", may be from one to the other. */
+function labelsIn(list: string): string[] | null {
+  const labels = new Set<string>();
+  let [year, isNew, end, before] = ['', false, 0, ''];
+  // "º" is a letter too, and of no case.
+  for (const { 0: piece, 1: named, index } of list.matchAll(PIECES)) {
+    if (named) [year, isNew] = [yearOf(named), true];
+    // Without its number an "e" joins them, and an "a" is of the next one: "7B e a do 8C".
+    else if (isNew || !/^(?:e|a\s)/iu.test(piece)) {
+      const letter = piece[0]!.toUpperCase();
+      const isBeside = !isNew && !list.slice(end, index).trim();
+      // "7 A B e C" goes on letter by letter.
+      if (isBeside && !LETTERS.includes(before + letter)) return null;
+      labels.add(year + letter);
+      [isNew, end, before] = [false, index + piece.length, letter];
+    }
+  }
+  return labels.size > 1 ? [...labels] : null;
+}
+type Listed = { labels: string[]; rest: string };
+/** The classes of "o 7A, o 7B e o 8C", when that is all there is between them, and the request without them. With
+ * anything else they are of two things: "o 7A passou o 7B". */
+export function listIn(text: string): Listed | null {
+  const range = rangeIn(text);
+  if (range) return range;
+  let said = text;
+  while (SAID_AGAIN.test(said)) said = said.replace(SAID_AGAIN, '$1$2$3');
+  const [list] = LIST.exec(said) ?? [];
+  const labels = list ? labelsIn(list) : null;
+  if (!list || !labels) return null;
+  // "Qual é melhor, 7A ou 7B?" and "compara o 7A com o 7B" are still of one beside the other.
+  const [how] = /\s(?:ou|x|vs|versus|com)\s/iu.exec(list) ?? [];
+  const between = how && (/com/iu.test(how) ? ' com ' : ' ou ');
+  const { rest } = subjectIn(said.replace(list, `    ${between ?? ''}    `));
+  return { labels, rest };
 }
 
 /** What teachers call each kind of assessment. */
@@ -236,7 +363,10 @@ const OF_BOOKING = new Set(
 );
 const ASIDE = /\b(?:(?:sera que )?tem como|proxima aula|bo[am] (?:dia|tarde|noite))\b/gu;
 /** "Na segunda aula" is of no Monday, and "é preciso reservar?", "por que reservar?", are no order. */
-const NO_ORDER = /\b(?:segunda|quarta|quinta|sexta) aula\b|= preciso\b|\b(?:por|para|pra) ?que\b/u;
+const NO_ORDER = asWords(
+  // And "a sexta A" may be the 6A, "e reserva", "e o de sexta" are one more.
+  String.raw`(?:segunda|quarta|quinta|sexta) aula|(?<== )preciso|(?:por|para|pra) ?que|sexta a(?= *$| n[ao] | amanha| hoje)|e (?:[oa]s? (?:de|da) |reserv(?:a|e|ar)|agend(?:a|e|ar)|marc(?:a|ar|que)|cancel|desmarc)\w*`,
+);
 /** Whether it is an order to book, or to give back. "Não cancela" is neither. */
 function orderIn(text: string): 'takes' | 'gives' | null {
   if (NOT_OFF.test(text)) return null;

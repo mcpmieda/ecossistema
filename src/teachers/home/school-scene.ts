@@ -61,7 +61,8 @@ type SchoolEvents = {
   /** What the page's own words and buttons take of the picture, over and under, in px. */
   taken: () => { over: number; under: number };
   onHover: (room: number | null) => void;
-  onPick: (room: number) => void;
+  /** A room was touched or, with none, where there is nothing of the school. */
+  onPick: (room: number | null) => void;
   onSigns: (signs: ReadonlyMap<number, Sign>) => void;
 };
 export type SchoolScene = {
@@ -883,8 +884,9 @@ async function makeSchool(url: string, onLost: () => void): Promise<SchoolScene>
     if (pressed?.id !== event.pointerId) return;
     const still = Math.hypot(event.clientX - pressed.x, event.clientY - pressed.y) < 8;
     pressed = null;
-    const id = still ? roomUnder(event) : null;
-    if (id !== null) events.onPick(id);
+    if (!still) return;
+    const id = roomUnder(event);
+    if (id !== null || !ray.intersectObject(model).length) events.onPick(id);
   });
   canvas.addEventListener('wheel', () => (zoomed = true), { passive: true });
   controls.addEventListener('change', wake);

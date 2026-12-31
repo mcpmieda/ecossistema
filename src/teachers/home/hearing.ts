@@ -4,6 +4,7 @@ import { SCHOOL, type ClassTerm, type Part, type SchoolClass, type Student } fro
 import { readAction } from './actions';
 import type { Known } from './answers';
 import { capital, nameOf } from './measures';
+import { severalOf } from './question-text';
 import { questionIn } from './questions';
 import {
   HALF_SAID,
@@ -18,7 +19,10 @@ import { wordsIn } from './sounds';
 import { fluent } from './speech';
 import {
   classIn,
+  isOfSeveral,
+  isOfYears,
   isOnTheWay,
+  listIn,
   NOTHING,
   partIn,
   understand,
@@ -58,7 +62,13 @@ type Said = {
   exact: SchoolClass | null;
   /** With each name as "{6A:4}": first of the class it is about, then of any of the teacher's. */
   masked: string;
-  /** Those it names, or may name, are of more than one class, or it is not known of what subject. */
+  /** Of several classes, "o 7A, o 7B e o 8C", with nobody named: all of them, and what is asked. */
+  list: { labels: string[]; rest: string } | null;
+  /** It names more than one class, in a list or not, or more than one year: only a question may be of them. */
+  isOfSeveral: boolean;
+  isOfYears: boolean;
+  /** It names more than one class, or those it names, or may name, are of more than one, or it is not known of what
+   * subject. */
   isApart: boolean;
 };
 export type Heard = {
@@ -122,7 +132,9 @@ export function listener(
   };
   const listen = (text: string): Heard => {
     const clean = fluent(text);
-    const found = classIn(clean, group);
+    const all = listIn(clean);
+    // In "no sétimo a e no b" the first one is no class by itself.
+    const found = classIn(all ? `${all.labels[0]} ${clean}` : clean, group);
     // The subject alone is of the class in sight. On a page of every class it says none.
     const isNamed = found.isSaid || (inSight && found.rest !== clean);
     const isOfAll = new Set(SCHOOL.classes.map(({ subject }) => subject)).size === 1;
@@ -139,6 +151,8 @@ export function listener(
     const target = named ?? theirs ?? group;
     // The class was said, or is of who was, on a page of all of them: with two subjects there, it is not
     // known of which one.
+    const hasYears = isOfYears(clean);
+    const isMany = all !== null || hasYears || isOfSeveral(clean);
     const isOne =
       inSight ||
       found.isOfSubject ||
@@ -146,7 +160,7 @@ export function listener(
       SCHOOL.classes.filter(({ label }) => label === target.label).length === 1;
     return {
       clean,
-      rest: found.isSaid ? found.rest : clean,
+      rest: found.isSaid && !all ? found.rest : clean,
       isLost: isNamed && !named,
       isElsewhere:
         !named &&
@@ -163,7 +177,10 @@ export function listener(
         isSaid: found.isSaid,
         exact: isOne ? named : null,
         masked,
-        isApart: codes.size > 1 || !isOne,
+        list: masked.includes('{') ? null : all,
+        isOfSeveral: isMany,
+        isOfYears: hasYears,
+        isApart: codes.size > 1 || !isOne || isMany,
       },
     };
   };
@@ -189,6 +206,7 @@ function isNext(request: string): boolean {
     /^(?:e|[dn][ao])$/u.test(words[0] ?? '') && words.slice(0, -1).every((one) => SMALL.has(one))
   );
 }
+const AND_IT = /^\s*e\s/iu;
 /** "Entendeu, Davi?", "peraí, Davi": with nothing else said of them, it is said to them. */
 const TO_THEM = /\b(?:hein|ne|entendeu|(?:es)?perai?)\b/u;
 const isGrades = ({ marks, doubts }: Reading) => marks.length + doubts.length > 0;
@@ -217,24 +235,31 @@ function isOfWhom(
   if (reading.booking) return !reading.booking.gives && !inSight && !named;
   if (!isGrades(reading)) return false;
   if (!inSight && !named && !masked.includes('{')) return true;
-  if (isGoingOn && last?.do === 'students' && ALL_OF_THEM.test(request)) return true;
+  const isOfList = last?.do === 'students' || severalOf(last) !== null;
+  if (isGoingOn && isOfList && ALL_OF_THEM.test(request)) return true;
   const isGiven = (words: string) => isGrades(readOf(words) ?? NOTHING);
   const [before = '', ...after] = isSaid ? request.split(GAP) : [];
   return isGiven(before) && (after.some(isGiven) || THEN.test(request));
 }
+/** Only the class to open was said. A grade, a booking and a page are of one class: of several, nobody here knows
+ * which. And "e pro 7B", after an answer, is the same of it. */
+const isToOpen = ({ named, request, isOfSeveral }: Said, { isGoingOn }: Talk): boolean =>
+  named !== null && !isOfSeveral && isOnTheWay(request) && !(isGoingOn && AND_IT.test(request));
 function aloneIn(said: Said, { students, term, part }: Aim, known: Known, talk: Talk): Alone {
-  const { isSpoken, request, named, isSaid, exact, masked, isApart } = said;
+  const { isSpoken, request, named, isSaid, exact, masked, list, isApart } = said;
   if (isToThem(masked, said.text)) return UNREAD;
-  const question = questionIn(masked, {
-    named: exact ? nameOf(exact) : (named?.label ?? ''),
+  const label = exact ? nameOf(exact) : (named?.label ?? '');
+  const question = questionIn(list?.rest ?? masked, {
+    named: label,
+    all: list?.labels.map((one) => label.replace(/^\S+/u, one)),
+    isOfSeveral: said.isOfSeveral && !said.isOfYears,
     isOfSubject: named !== null && !isSaid,
     inSight: known.inSight,
     shown: term,
     ...talk,
   });
   if (question) return { isRead: true, reading: readAction(question, known, exact), did: question };
-  // Only the class to open was said.
-  const isOpened = named !== null && isOnTheWay(request);
+  const isOpened = isToOpen(said, talk);
   if (isApart) return { ...UNREAD, isRead: isOpened };
   const readOf = (words: string) => understand(words, students, term, part, isSpoken);
   const own = readOf(request);
@@ -305,16 +330,18 @@ const AHEAD = 0.1;
 const CHOICES = 4;
 /** What makes sense of a request, the nearest to what was heard first: as few as tell which one it is. */
 function meantOf(
-  { heard: { clean, isElsewhere } }: Read,
+  { heard: { clean, isElsewhere, said } }: Read,
   swaps: readonly Swap[],
   read: (text: string) => Read,
   isSure: (one: Meant) => boolean,
 ): Meant[] {
+  // Of several classes, what sounds like one of them would leave the others out.
+  if (said.isOfSeveral) return [];
   const words = wordsIn(clean);
   const changed = (mix: readonly Swap[]) =>
     mix.reduceRight(
-      (said, { from, to, name }) =>
-        said.slice(0, words[from]!.index) + name + said.slice(words[to]!.end),
+      (text, { from, to, name }) =>
+        text.slice(0, words[from]!.index) + name + text.slice(words[to]!.end),
       clean,
     );
   const meant = new Map<string, Meant>();
@@ -325,7 +352,12 @@ function meantOf(
     const now = { ...read(changed(mix)), mix, far };
     const { did, reading } = now.alone;
     const what = JSON.stringify([now.heard.target.id, did ?? reading]);
-    const isOut = isLoose(now) || meant.has(what) || (isElsewhere && now.heard.isElsewhere);
+    const isOut =
+      isLoose(now) ||
+      meant.has(what) ||
+      // The class it sounds like, beside a letter that was heard, is no list.
+      now.heard.said.isOfSeveral ||
+      (isElsewhere && now.heard.isElsewhere);
     if (isUnderstood(now) && !isOut) meant.set(what, now);
   }
   return [...meant.values()];

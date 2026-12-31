@@ -20,6 +20,7 @@ import {
   RECOVERY,
   samePlaces,
   setOf,
+  severalOf,
   spokenOf,
   TERM,
   termOf,
@@ -36,7 +37,8 @@ import { asWords } from './wordings';
  */
 const LEAD =
   '(?:(?:e|ai|entao|mas|ok|se|robo|oi|olha|me|diz|diga|dizer|fala|fale|falar|mostra|mostre|mostrar|lista|liste|listar|ver|quero|queria|saber|sabe|voce|pode|poderia|sera que|d?n?[oa]) )*';
-const TAIL = '(?: (?:robo|ai|entao|hein|mesmo|n?es[st]e ano|em|(?:[dn]|pel)?[oa]s?))*';
+const TAIL =
+  '(?: (?:robo|ai|entao|hein|mesmo|n?es[st]e ano|junt[oa]s|cada(?: uma?)?|em|(?:[dn]|pel)?[oa]s?))*';
 const inWays = (...ways: string[]) => new RegExp(`^${LEAD}(?:${ways.join('|')})${TAIL}$`, 'u');
 const TAUGHT = '(?:disciplina|materia)s?';
 const TEACH = '(?:tenho|dou aulas?|dou|pego|ensino|leciono|atendo)';
@@ -183,6 +185,9 @@ function whereIn(text: Pieces, at: At): { places: string[]; isHere: boolean } | 
 const isToSee = (said: string): boolean =>
   /\b(?:turmas|salas)\b/iu.test(said) &&
   !/\b(?:alun[oa]s?|estudantes?|maior|menor|mais|menos)\b/iu.test(said);
+/** "E no total?", after some of them, is of those. */
+const allOf = (isAgain: boolean, last: AssistantActionV1 | null): string[] =>
+  (isAgain && severalOf(last)) || [ALL];
 /** How many classes and students there are, and which. */
 function sizesIn(said: string, at: At): AssistantActionV1 | null {
   const { last } = at;
@@ -201,7 +206,7 @@ function sizesIn(said: string, at: At): AssistantActionV1 | null {
   if (isHere || (places.length > 0 && places[0] !== ALL))
     return text.is(SIZE) || text.is(COUNTED_IN) ? classesBy('size', places) : null;
   if (isSizes || text.is(SIZES) || (isAll && text.is(SIZE_OF_ALL)))
-    return { ...classesBy('size', [ALL]), open: isToSee(said) };
+    return { ...classesBy('size', allOf(isAgain, last)), open: isToSee(said) };
   return sizeAround(text, said, at);
 }
 /** "Quantos alunos tem?" goes on from the class before; "ao todo", of the class or of them all. */
@@ -309,7 +314,8 @@ const NTH_LESSON = /\b(?:segunda|terceira|quarta|quinta|sexta|\da?) (?:aula|turm
 function isNotOfLessons(text: Pieces, said: string, { named, last }: At): boolean {
   return (
     text.has(NTH_LESSON) ||
-    text.has(/\bnotas?\b/u) ||
+    // "A aula da sexta A" may be of the 6A.
+    text.has(/\b(?:notas?|medias?|como estao as minhas turmas)\b|\bsexta a(?=[\s?.!]*$)/u) ||
     text.has(NOT_LESSONS) ||
     text.has(HERE) ||
     text.many(ASKS) > 1 ||
@@ -369,7 +375,8 @@ function lessonsIn(said: string, given: At): AssistantActionV1 | null {
   const at = given.isOfSubject ? { ...given, named: '' } : given;
   const { last } = at;
   const text = pieces(said);
-  if (isOfOne(at) || isNotOfLessons(text, said, at)) return null;
+  // Of one class at a time.
+  if (at.all || isOfOne(at) || isNotOfLessons(text, said, at)) return null;
   const named = classThere(text, at);
   if (named === null) return null;
   const isAsked = asksLessons(text, named);
@@ -421,7 +428,12 @@ const GOES_TO = inWays(
 );
 /** And so does "onde eu vou", without a time. */
 const GOES_WHERE = inWays(`(?:(?:pra|para) )?onde ${GO}`);
-const OF_A_CLASS = [ROOM_OF, WHERE_IS, TAUGHT_IN, LESSON_IN, GOES_TO];
+/** "São na mesma sala?", "a sala é a mesma?", of two of them. */
+const SAME_ROOM = inWays(
+  `(?:${STAYS} )?(?:n?a )?mesm[ao] ${ROOM}`,
+  `(?:as? )?${ROOM} ${STAYS} (?:as? )?mesmas?`,
+);
+const OF_A_CLASS = [ROOM_OF, WHERE_IS, TAUGHT_IN, LESSON_IN, GOES_TO, SAME_ROOM];
 const ROOM_OR_WHERE = asWords(`${ROOM}|onde`);
 const THIS_ONE = /\bes[st]a\b(?! turma)/u;
 const THE_CLASSES = /(?<!todas )\bas turmas\b/u;
@@ -439,10 +451,10 @@ const lessonRooms = (day: number): ActionV1<'lessons'> => ({
 function roomsAgain(
   text: Pieces,
   { day, places }: { day: number; places: string[] },
-  { last }: At,
+  { all, last }: At,
 ): AssistantActionV1 | null {
   // "8A", alone, is a class to open.
-  const isSaid = day > 0 || (places.length > 0 && text.has(/[a-z]/u));
+  const isSaid = day > 0 || all !== undefined || (places.length > 0 && text.has(/[a-z]/u));
   // "Quais são as minhas turmas?" asks for something else.
   const isOther = text.has(HOW_IS_IT) || text.has(ASKS) || text.has(/\bnotas?\b/u);
   if (last?.do !== 'rooms' || !isSaid || isOther || !text.knows(AGAIN)) return null;
@@ -479,7 +491,9 @@ function ofRoom(said: string, at: At): OfRoom | null {
   const isEach = [EACH, THE_CLASSES].some((words) => text.take(words) !== null);
   text.take(THIS_ONE, 'aqui');
   const found = whereIn(text, at);
-  return found && { text, isTold, day, isOfWeek, ...found, ...(isEach && { places: [ALL] }) };
+  // "As turmas do 8º ano" are the ones of it.
+  const isOfAll = isEach && !found?.places.length;
+  return found && { text, isTold, day, isOfWeek, ...found, ...(isOfAll && { places: [ALL] }) };
 }
 /** With no class said: the rooms of a day, of all of theirs or of what was just talked about. */
 function ownRooms(
@@ -505,7 +519,8 @@ function theirRooms(
 ): AssistantActionV1 | null {
   text.take(/\bagora\b/u);
   // "Onde é a aula do 8A?" is only where, and not when.
-  const isOfLessons = !day && !text.has(ASKS_WHEN_TOO) && lessonsIn(said, at) !== null;
+  const isOfLessons =
+    !day && !text.has(ASKS_WHEN_TOO) && lessonsIn(said, { ...at, all: undefined }) !== null;
   const isOfThem = isAsked || isOfLessons || OF_A_CLASS.some((ways) => text.is(ways));
   return isOfThem ? roomsBy(places) : null;
 }
@@ -514,8 +529,8 @@ export function roomsIn(said: string, at: At): AssistantActionV1 | null {
   const asked = ofRoom(said, at);
   if (!asked) return null;
   const { text, isTold, isHere, places } = asked;
-  // "A sala dos nonos" is of each of them, and no page to open.
-  const isWhole = places.length > 0 && places[0] !== at.named;
+  // "A sala dos nonos", or "do 7A e do 7B", is of each of them, and no page to open.
+  const isWhole = places.length > 1 || (places.length > 0 && places[0] !== at.named);
   if (!isTold && !text.has(ROOM_OR_WHERE)) return roomsAgain(text, asked, at);
   if (!isTold && !isWhole && !text.has(ASKS_ROOM)) return null;
   const isAsked = text.is(ROOM_OF) || ((isTold || isWhole) && text.is(ROOM_TOLD));

@@ -1157,8 +1157,10 @@ export function useInSight({ shown, answer, close }: Assistant, page: string, ph
     const touched = ({ target }: MouseEvent) => {
       const at = target as Element;
       if (at.closest('.ta')) return;
-      // In the room a student is touched to be looked at, and the floor to see everybody again.
-      if (stays ? at.closest('.tr-room') && !at.closest('button') : remains) close();
+      // In the room a student is touched to be looked at, and the floor to see everybody again. The school says
+      // itself when the touch is out of it.
+      const isOut = rooms ? !at.closest('.sm') : at.closest('.tr-room') && !at.closest('button');
+      if (stays ? isOut : remains) close();
     };
     document.addEventListener('visibilitychange', left);
     document.addEventListener('click', touched, true);

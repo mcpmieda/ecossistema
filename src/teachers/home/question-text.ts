@@ -1,4 +1,4 @@
-import type { AssistantActionV1, WhenV1 } from '../../../shared/teachers/assistant-v1';
+import type { AssistantActionV1, MeasureV1, WhenV1 } from '../../../shared/teachers/assistant-v1';
 import { plainV1 } from '../../../shared/teachers/names-v1';
 import { SCHOOL, type ClassTerm } from '../school';
 import { ALL } from './answers';
@@ -41,16 +41,33 @@ const LAST_TERM = /\b(?:tri(?:mestre)?|unidade) (?:passad[oa]|anterior)\b/u;
 /** The one in sight, as when none is said. */
 const THIS_CLASS = /\b[nd]?es[st]a turma\b/u;
 export const THIS_CLASS_SAID = /\b[nd]?es[st]a (?:turma|sala)\b/iu;
+/** "Na turma A do sexto e do sétimo" is of one class of each. */
+const LETTER_OF = [
+  /\b(?:turma|sala) [a-h] d[eo]s? /u,
+  /\b(?:turmas|salas|tod[oa]s [oa]s) [a-dfgh](?=[\s?.!]*$| n[ao] )/u,
+];
+/** The ones that were just told: "quem tá abaixo nessas duas?". */
+const THESE_CLASSES =
+  /\b[dn]?es[st]as (?:(?:duas|tres|quatro|cinco|\d) (?:turmas|salas)|duas|tres|quatro|cinco|turmas|salas)\b/u;
 /** Each apart from the others. */
 export const EACH = /\b(?:por|(?:em |de |na )?cada) turma\b/u;
 const EVERYWHERE = asWords(
-  '(?:todas )?(?:as )?minhas turmas(?: todas)?|todas as turmas|em alguma turma|[nd]as turmas',
+  '(?:todas )?(?:as )?minhas turmas(?: todas)?|todas as turmas|em alguma turma|[nd]as turmas|em todas(?: elas)?(?=[ ?.!]*$)',
 );
 /** Where who was just told is: "quem mais faltou lá?". */
 const THERE = /\bla[\s?.!]*$/u;
 const SCHOOL_YEARS = ['sexto', 'setimo', 'oitavo', 'nono'];
+const NTH_YEAR = `(?:${SCHOOL_YEARS.join('|')})`;
+const OF_YEAR = '(?:(?:(?:de|em) )?tod[oa]s )?(?:(?:[dn]?[oa]s?|de|em) )?';
+/** "Os sextos", "o sétimo ano", with nothing of what goes before. */
+export const WHOLE_YEAR = `(?:[6-9][ºo°]?|${NTH_YEAR}s?) anos?|${NTH_YEAR}s`;
+const EACH_YEAR = new RegExp(`[6-9]|${NTH_YEAR}`, 'gu');
+/** Beside another one it does not have to say that it is a year: "o sexto e o sétimo ano". */
+const YEAR_BESIDE = `(?:[6-9](?:[ºo°](?: anos?)?| anos?)|${NTH_YEAR}s?(?: anos?)?)`;
+const AND_YEAR = `e (?:[oa]s? )?${OF_YEAR}`;
+/** One of them, or "os sextos, os sétimos e os oitavos". */
 const SCHOOL_YEAR = asWords(
-  '(?:(?:[dn]?[oa]s?|de|em) )?(?:([6-9])[ºo°]? anos?|(sexto|setimo|oitavo|nono)(?:s? anos?|s))',
+  `(${OF_YEAR}(?:${YEAR_BESIDE} (?:${AND_YEAR})?)*(?:[6-9][ºo°]? anos?|${NTH_YEAR}(?:s? anos?|s))(?: ${AND_YEAR}${YEAR_BESIDE})*|(?:${OF_YEAR}${NTH_YEAR} )+${AND_YEAR}${NTH_YEAR})`,
 );
 /** "Do 1º pro 2º trimestre": what changed in the second of them. */
 const SPAN = new RegExp(
@@ -135,6 +152,10 @@ export type Pieces = ReturnType<typeof pieces>;
 export type At = {
   /** The class it names. */
   named: string;
+  /** Of several, "o 7A, o 7B e o 8C", every one of them. */
+  all?: readonly string[];
+  /** Of several, and not only in such a list: "o 7A em vez do 7B". */
+  isOfSeveral?: boolean;
   /** Only the subject was said of it, and it is the one in sight. */
   isOfSubject?: boolean;
   /** A class is in sight, and not a page of all of them. */
@@ -149,13 +170,14 @@ export type At = {
 };
 export const termOf = (number: string | undefined, word: string | undefined) =>
   word ? ORDER.indexOf(word) + 1 : Number(number);
-export function whenIn(text: Pieces, shown: ClassTerm): WhenV1 {
+/** The period that is said or, without one, the `usual` one. */
+export function whenIn(text: Pieces, shown: ClassTerm, usual: WhenV1 = ''): WhenV1 {
   // "No ano de 2026" says it twice.
   if ([YEAR, thisYear()].filter((words) => text.take(words)).length) return 'year';
   const said = text.take(TERM) ?? text.take(IN_NTH);
   if (said) return String(termOf(said[1], said[2])) as WhenV1;
   if (shown.id > 1 && text.take(LAST_TERM)) return String(shown.id - 1) as WhenV1;
-  return text.take(THIS_TERM) ? (String(shown.id) as WhenV1) : '';
+  return text.take(THIS_TERM) ? (String(shown.id) as WhenV1) : usual;
 }
 /** When something changed: in a trimester, from the one before. Of others, or of the year, Claude reads it. */
 export function changedIn(text: Pieces, shown: ClassTerm): WhenV1 | null {
@@ -174,17 +196,27 @@ export function changedIn(text: Pieces, shown: ClassTerm): WhenV1 | null {
  * nobody's. With a class that was said, "todas as turmas" stays there, and nobody here knows it. "No nono
  * ano" is every class of theirs of that year or, with none, a class they do not have. It is taken before the
  * period: "ano" would be the whole of this one. */
-export function placesIn(text: Pieces, { named, inSight, last }: At): string[] | null {
-  if (named) return [named];
+export function placesIn(text: Pieces, { named, all, inSight, last }: At): string[] | null {
+  if (named) return [...(all ?? [named])];
   if (text.take(THIS_CLASS)) return inSight ? [] : spokenOf(last);
+  if (text.take(THESE_CLASSES)) return severalOf(last);
   if (last && text.take(THERE)) return spokenOf(last);
+  if (LETTER_OF.some(text.has)) return null;
   const isAll = text.take(EVERYWHERE) !== null;
   const said = text.take(SCHOOL_YEAR);
   if (!said) return isAll ? [ALL] : [];
-  const year = said[1] ?? String(SCHOOL_YEARS.indexOf(said[2]!) + 6);
   const labels = [...new Set(SCHOOL.classes.map(({ label }) => label))];
-  const ofYear = labels.filter((label) => label.startsWith(year));
-  return ofYear.length ? ofYear : [`${year}º ano`];
+  const years = Array.from(said[1]!.matchAll(EACH_YEAR), ([one]) => one);
+  return [...new Set(years)].flatMap((one) => {
+    const year = Number(one) || SCHOOL_YEARS.indexOf(one) + 6;
+    const ofYear = labels.filter((label) => label.startsWith(String(year)));
+    return ofYear.length ? ofYear : [`${year}º ano`];
+  });
+}
+/** The period of the question before, when this one goes on from it: "e a média?", after the 2nd trimester. */
+export function sameWhen(said: string, { last }: At, of?: MeasureV1['of']): WhenV1 {
+  const isOfPeriod = (last?.do === 'students' || last?.do === 'classes') && of !== 'absences';
+  return isOfPeriod && GOES_ON.test(said) ? last.when : '';
 }
 /** The classes that were just talked about. */
 function talkedOf(last: AssistantActionV1 | null): string[] {
@@ -197,15 +229,21 @@ export function spokenOf(last: AssistantActionV1 | null): string[] | null {
   const classes = talkedOf(last);
   return classes.length === 1 && classes[0] !== ALL ? classes : null;
 }
+/** The classes that were just talked about, when they are some of theirs. */
+export function severalOf(last: AssistantActionV1 | null): string[] | null {
+  const classes = talkedOf(last);
+  return classes.length > 1 ? classes : null;
+}
 /** "E quem passou?", "quem são os reprovados", are of the class the question before is of. On a page of all
- * of them so is any other, while that answer is there. */
+ * of them so is any other, while that answer is there, and so it is after several classes. */
 export function samePlaces(
   said: string,
   places: string[],
   { inSight, last, isGoingOn }: At,
   ways: readonly RegExp[] = [GOES_ON, ...COUNTED],
 ): string[] {
-  const isHere = inSight && THIS_CLASS_SAID.test(said);
-  const isSame = !isHere && ((!inSight && isGoingOn) || isSaid(said, ways));
+  const isHere = inSight && (THIS_CLASS_SAID.test(said) || /\baqui\b/iu.test(said));
+  const isThere = isGoingOn && (!inSight || severalOf(last) !== null);
+  const isSame = !isHere && (isThere || isSaid(said, ways));
   return isSame && !places.length ? talkedOf(last) : places;
 }
