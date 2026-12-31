@@ -531,6 +531,10 @@
   flex: 1;
   overflow-wrap: anywhere;
 }
+.tr-marks li > div {
+  display: grid;
+  flex: none;
+}
 .tr-marks small {
   display: block;
   color: var(--quiet);

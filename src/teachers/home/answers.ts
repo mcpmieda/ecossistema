@@ -441,10 +441,16 @@ function whoTold(
   const left = uniqueIn(rows) - uniqueIn(rows.slice(0, top || FEW));
   return points + listed(rows, top || FEW, true, left);
 }
-/** Whoever answers is lit in the class that is in sight, or that opens. */
-function litIn(group: SchoolClass, open: boolean, { inSight, group: near }: Known) {
-  if (open) return opening(group);
-  return inSight && group === near ? { target: group } : null;
+/** Whoever answers is lit in their class, which opens when it is not the one in sight. */
+const litIn = (group: SchoolClass, open: boolean, { inSight, group: near }: Known) =>
+  !open && inSight && group === near ? { target: group } : opening(group);
+/** Where the page has it, of the trimester in sight. */
+function columnOf({ of, part }: MeasureV1, period: Period, group: SchoolClass, known: Known) {
+  if (of === 'absences') return of;
+  const term = known.termOf(group.id);
+  if (period !== String(term.id)) return undefined;
+  if (part) return partCalled(part, term)?.id;
+  return isOfPoints({ of, part }) || of === 'mark' ? 'total' : undefined;
 }
 /** Of what changed, the period is two of them. */
 const changesFirst = (one: MeasureV1, other: MeasureV1) =>
@@ -504,7 +510,10 @@ export function studentsTold(asked: ActionV1<'students'>, known: Known): Told {
       number: one.student.number,
       text: textOf(one) ?? WORDS[of].text(one.value),
     })),
-    ...(groups.length === 1 && litIn(groups[0]!, open, known)),
+    ...(groups.length === 1 && {
+      ...litIn(groups[0]!, open, known),
+      column: columnOf(action, period, groups[0]!, known),
+    }),
   };
 }
 
@@ -608,6 +617,22 @@ const absentLine = ({ absences }: Student): string => {
   if (absences === null) return '';
   return absences ? ` ${many(absences, 'falta')} no mês.` : ' Nenhuma falta no mês.';
 };
+type One = { group: SchoolClass; student: Student };
+/** A student alone in the light, with what was asked of them over their head. */
+function lit({ group, student }: One, { when, part }: ActionV1<'student'>, known: Known) {
+  const period = Number(when) ? (when as Period) : shownIn(known);
+  const look = { of: part ? 'mark' : 'sum', part } as const;
+  const [own] = termsOf(group, period).flatMap((term) => partCalled(part, term) ?? []);
+  const one = eachIn(group, known).find((each) => each.student === student)!;
+  const value = valueOf(one, look, period);
+  const isUndone = part !== '' && own !== undefined && markOf(student, own.id) === 'NF';
+  const text = value === null ? '–' : pointsText(value);
+  return {
+    target: group,
+    found: [{ number: student.number, text: isUndone ? 'NF' : text }],
+    column: columnOf(look, period, group, known),
+  };
+}
 export function studentTold(action: ActionV1<'student'>, known: Known): Told {
   const { who, when, part, open } = action;
   if (!who.length) throw new Unanswered('Diga o nome ou o número do aluno.');
@@ -616,12 +641,12 @@ export function studentTold(action: ActionV1<'student'>, known: Known): Told {
   if (doubt) return askWho(doubt, action);
   const period = periodOf(when, [], known, true)!;
   /** The same student in each subject, with no class in sight. */
-  const everywhere = ({ group, student }: (typeof people)[number]['found'][number]) =>
+  const everywhere = ({ group, student }: One) =>
     groupsCalled(known.inSight ? nameOf(group) : group.label, known).flatMap((one) => {
       const same = known.grades[one.id]!.find(({ number }) => number === student.number);
       return same ? [{ group: one, student: same }] : [];
     });
-  const lineOf = ({ group, student }: (typeof people)[number]['found'][number]) => {
+  const lineOf = ({ group, student }: One) => {
     const who = `${refOf(group, student)} (${nameOf(group)})`;
     if (part) return `${who}: ${markLine(student, group, part, period)}.`;
     const terms = termsOf(group, when || 'year');
@@ -637,6 +662,7 @@ export function studentTold(action: ActionV1<'student'>, known: Known): Told {
       .flatMap(({ found }) => everywhere(found[0]!))
       .map(lineOf)
       .join(' '),
+    ...(people.length === 1 && lit(first!, action, known)),
     ...(open && opening(first!.group, first!.student.number)),
   };
 }
@@ -870,9 +896,10 @@ export function classesTold(asked: ActionV1<'classes'>, known: Known): Told {
     })
     .sort((a, b) => (first === 'most' ? b.value - a.value : a.value - b.value));
   const head = rows[0]!;
+  // Of one class, it is there to be seen.
   const more = {
     cards,
-    ...(open && opening(head.group)),
+    ...((open || isOne) && opening(head.group)),
   };
   if (of === 'blank') return { line: blanksTold(having, period, known, part), ...more };
   const reason = why ? whyOf(head.group, period, known) : '';
@@ -908,6 +935,8 @@ type Asked = {
   /** What there is in a day of the week, each with its hour. */
   usual: (weekday: number) => string[];
 };
+/** Seen in the week. */
+const inWeek = (day: string, id?: string) => ({ page: 'semana', lessons: { day, id } }) as const;
 /** The lesson that is on, the next one and how many there are in the week. */
 function weekTold({ only, at, usual }: Asked, { now }: Known): Told {
   const isOf = ({ lesson }: Coming) => !only || only.includes(lesson.group);
@@ -931,6 +960,7 @@ function weekTold({ only, at, usual }: Asked, { now }: Known): Told {
   const all = total(each.map(({ lessons }) => lessons.length));
   return {
     line: `${on}${first} Na semana normal, ${many(all, 'aula')}${at}: ${week.join(', ')}.`,
+    ...(next && inWeek(next.day, next.lesson.id)),
   };
 }
 /** The lessons of a day, or the week with the next one. Without school the usual day is told too. */
@@ -957,7 +987,8 @@ export function lessonsTold({ day, class: name }: ActionV1<'lessons'>, known: Kn
       ? `você tem ${many(lessons.length, 'aula')}${at}, das ${clock(first.start)} às ${clock(last.end)}: ${together.format(usual(day % 7))}`
       : `você não tem aula${at}`;
   const when = `${capital(DAY_NAMES[day % 7]!)}, ${longDay(that)}`;
-  if (hasSchool(isoOf(that))) return { line: `${when}, ${has}.` };
+  if (hasSchool(isoOf(that)))
+    return { line: `${when}, ${has}.`, ...(first && inWeek(isoOf(that))) };
   const reason = SCHOOL.daysOff.get(isoOf(that));
   const why = reason ? ` (${reason})` : '';
   return { line: `${when}, não há aula${why}. No horário normal, ${has}.` };

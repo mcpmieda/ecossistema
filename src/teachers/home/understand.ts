@@ -43,6 +43,11 @@ export type Reading = {
   /** The names that are of more than one student, and the grade waiting for one of them. */
   doubts: { numbers: number[]; value: Mark }[];
   found: { number: number; text: string }[];
+  /** Where in the grades of whoever answers that is: an assessment, by its id, `total` or `absences`. Nothing
+   * when it is of another trimester than the one in sight. */
+  column?: string;
+  /** The lessons it is about: of a day, or one of them. */
+  lessons?: { day: string; id?: string };
   /** A projector or the video room asked for a lesson, on a day or on the next one there is, or given
    * back (`gives`): then without the day, or the class, it is any of theirs. */
   booking: {

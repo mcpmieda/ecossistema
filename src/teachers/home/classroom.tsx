@@ -323,8 +323,9 @@ export function Classroom({
 
   const screen = (): [string, string] => {
     if (spotlight) return ['Quem será?', ''];
-    if (shown) return headlineOf(shown);
-    const one = seated.find(({ student }) => student.id === alone);
+    const [only] = shown?.found.size === 1 ? shown.found.keys() : [];
+    if (shown && !only) return headlineOf(shown);
+    const one = seated.find(({ student }) => student.id === (only ?? alone));
     if (one) {
       const { sum } = one.standing;
       return [

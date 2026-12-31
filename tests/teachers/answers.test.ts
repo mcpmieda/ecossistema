@@ -636,6 +636,51 @@ describe('when a trimester closes', () => {
   });
 });
 
+describe('where an answer is seen', () => {
+  const PROVA = '111';
+  it('has a student in the light of their class, with what was asked over them', () => {
+    openSchool(invented());
+    const of = (who: string, part = '') =>
+      read({ do: 'student', who: [who], when: '', part, open: false }, known('hoje'));
+    expect(of('6A:2')).toMatchObject({
+      target: SCHOOL.classes[0],
+      found: [{ number: 2, text: '11,0' }],
+      column: 'total',
+      open: null,
+    });
+    expect(of('6A:2', 'prova')).toMatchObject({
+      found: [{ number: 2, text: '7,0' }],
+      column: PROVA,
+    });
+    expect(of('6A:4', 'caderno').found).toEqual([{ number: 4, text: 'NF' }]);
+  });
+  it('opens the class of a list, and has no place in the grades of another trimester', () => {
+    openSchool(twoTerms());
+    const [near, other] = SCHOOL.classes;
+    const most = (when: '1' | '2') =>
+      read(
+        { ...STUDENTS, classes: ['8A'], of: 'mark', part: 'prova', when },
+        known('sala', near, 2),
+      );
+    const there = most('2');
+    expect(there).toMatchObject({ target: other, open: { class: other!.id }, column: '221' });
+    const before = most('1');
+    expect([before.target, before.column]).toEqual([other, undefined]);
+    expect(read({ ...CLASSES, classes: ['8A'] }, known('hoje')).open).toMatchObject({
+      class: other!.id,
+    });
+  });
+  it('is in the week when it is of the lessons', () => {
+    openSchool(invented());
+    const lessons = (day: number) =>
+      read({ do: 'lessons', day, class: '' }, known('hoje')) as Reading;
+    expect(lessons(1)).toMatchObject({ page: 'semana', lessons: { day: '2027-03-15' } });
+    // The next one is still today.
+    expect(lessons(0).lessons).toMatchObject({ day: '2027-03-10', id: expect.any(String) });
+    expect(lessons(6).page).toBeNull();
+  });
+});
+
 describe('the lessons', () => {
   const day = (day: number, name = '') =>
     read({ do: 'lessons', day, class: name }, known('hoje')).line;

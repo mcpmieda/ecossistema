@@ -42,6 +42,7 @@ import { expectedWords } from './expected';
 import { aimAt, hear, type Aim, type Hearing } from './hearing';
 import { capital, nameOf, refOf, together } from './measures';
 import type { SetMark } from './panels';
+import { isInFront, Pointing, usePointing } from './pointing';
 import { recordedDictation } from './recording';
 import { chosenIn } from './replies';
 import type { Mood } from './robot/moods';
@@ -173,6 +174,8 @@ type Answer = {
   stays?: boolean;
   /** All of the answer is the line: it waits for whoever asked to read it and go on. */
   read?: boolean;
+  /** Where on the page it is, for the robot to show. */
+  at?: readonly string[];
 };
 const REST: Answer = { kind: 'rest', line: '' };
 const soon = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
@@ -352,6 +355,26 @@ const classFor = ({ target, booking, open }: Reading): SchoolClass | undefined =
   const chosen = booking?.class ?? open?.class;
   return target ?? SCHOOL.classes.find(({ id }) => id === chosen);
 };
+/** As many lines of the grades as the light goes round at once. */
+const LIT_LINES = 12;
+/** Where on the page an answer is, as the page marks it: in the week, in the card of whoever it opens or in the
+ * grades. In the room whoever answers has a light of their own. */
+function pointsOf(
+  { open, column, lessons }: Reading,
+  found: readonly string[],
+  page: string,
+): readonly string[] | undefined {
+  if (lessons)
+    return [`.tw-lesson[data-at${lessons.id ? '' : '^'}="${lessons.day} ${lessons.id ?? ''}"]`];
+  const isPart = column !== undefined && column !== 'total' && column !== 'absences';
+  if (open?.student)
+    return [isPart ? `.tr-marks [data-part="${column}"]` : '[aria-label="Como está o aluno"] > li'];
+  if (page === 'sala' && !found.length && open?.class) return ['.tr-score'];
+  if (page !== 'notas') return undefined;
+  // The name, when what was asked is not in the grades.
+  const cell = isPart || column === 'total' ? `[data-mark-column="${column}"]` : 'th';
+  return found.slice(0, LIT_LINES).map((id) => `.ts-grades [data-student="${id}"] ${cell}`);
+}
 /** Why what was asked for cannot open. */
 const shutLine = ({ open }: Reading) =>
   open?.term === 4 && SCHOOL.recovery.state === 'ahead'
@@ -417,6 +440,7 @@ export function useAssistant({
     part?: string;
     student?: string;
     term?: number;
+    lessons?: NonNullable<Reading['lessons']>;
   }) => void;
   /** Whether any of them was another before. */
   onSave: (group: string, part: string, marks: ReadonlyMap<string, Mark>) => boolean;
@@ -723,6 +747,11 @@ export function useAssistant({
     }
     const there = other && other !== aim.target ? aimAt(other, known) : aim;
     const isGrades = marks.length + doubts.length > 0;
+    const { current } = latest;
+    const isAway = waits(current) && current.group !== there.target.id;
+    // While grades wait in another class, what is only asked is only said: the page stays with them.
+    if (isAway && !isGrades && reading.line && !reading.open?.student)
+      return land({ ...reading, open: null, found: [] }, aim);
     return land(reading, isGrades && reading.part ? { ...there, part: reading.part } : there);
   };
   /** Books what was asked for a lesson of the class, or gives it back; why not, when it could not. */
@@ -776,8 +805,9 @@ export function useAssistant({
         part: list.length ? at?.id : undefined,
         student: idsOf(students, reading.open?.student ?? 0)[0],
         term: reading.open?.term ?? undefined,
+        lessons: reading.lessons,
       });
-    if (!given.length) return { said: tellFound(reading, aim, { isFound: found.size > 0, goes }) };
+    if (!given.length) return { said: tellFound(reading, aim, { found: [...found.keys()], goes }) };
     rest();
     return { said: `${count(given.length)} de ${at!.name} do ${nameOf(target)} para gravar.` };
   };
@@ -792,10 +822,11 @@ export function useAssistant({
   const tellFound = (
     reading: Reading,
     { target, term, students }: Aim,
-    { isFound, goes }: { isFound: boolean; goes: Page | undefined },
+    { found, goes }: { found: readonly string[]; goes: Page | undefined },
   ) => {
     const { lens, open, cards } = reading;
-    const stays = lens !== null || isFound;
+    const at = pointsOf(reading, found, goes ?? page);
+    const stays = lens !== null || (found.length > 0 && (goes ?? page) === 'sala');
     const opened = SCHOOL.terms.find(({ id }) => id === open?.term);
     const plain = opened ? `${nameOf(target)}, ${opened.name}.` : 'Pronto.';
     const line = (lens === 'ajuda' ? helpLine(target, students, term) : reading.line) || plain;
@@ -803,9 +834,11 @@ export function useAssistant({
       kind: 'said',
       line: withNames(line, grades),
       cards: cards.map((card) => ({ ...card, label: withNames(card.label, grades) })),
-      mood: gestureOf(reading),
+      // With its torch in hand, it takes nothing else before nor after.
+      mood: at ? 'show' : gestureOf(reading),
       stays,
       goes,
+      at,
       // A page that opens is its own answer, and one with something to choose waits for it.
       read: !stays && (cards.length > 0 || (reading.page === null && line !== plain)),
     });
@@ -1200,10 +1233,10 @@ function Suggestions({
   );
 }
 
-/** What is in the empty field: what may be asked now, or that it listens. */
-function placeholderOf({ listening, open }: Voice, shown: Shown | null, hint: string): string {
+/** What is in the empty field: that it is where to ask, or that it listens. */
+function placeholderOf({ listening, open }: Voice): string {
   if (listening) return open ? 'Ouvindo…' : 'Abrindo o microfone…';
-  return shown?.marks.size ? 'Corrigir: “Davi tirou 5” ou “o 4 tirou 5”' : `Peça: “${hint}”`;
+  return 'Peça algo aqui';
 }
 /** One field, always in the same place, with the class's robot at its end. What it understood, asks
  * or did comes right over it. */
@@ -1326,12 +1359,11 @@ export function AssistantBar({
     }, GREETS_AFTER);
     return () => clearTimeout(timer);
   }, [greets]);
-  const [mood, word] = moodOf(assistant, open, voice.listening || voice.asking);
+  const lit = usePointing(answer.at);
+  const [mood, word] = lit.length
+    ? (['light'] as const)
+    : moodOf(assistant, open, voice.listening || voice.asking);
 
-  const types = examples.some(({ id }) => id === LAUNCH);
-  const hint =
-    examples.find(({ action }) => action)?.label.toLowerCase() ??
-    (types ? 'Davi tirou 8, o 4 tirou 7…' : 'quem precisa de ajuda?');
   let row = rowOf({ ...assistant, close }, grades);
   let step: string = row ? answer.kind : 'nada';
   if (voice.asking) [row, step] = [<AskingRow key="pedindo" />, 'pedindo'];
@@ -1344,6 +1376,7 @@ export function AssistantBar({
       aria-label="Pedir ao portal"
       data-reading={reading}
       data-row={row !== null}
+      data-front={isInFront(lit[0])}
       onBlur={(event) => event.currentTarget.contains(event.relatedTarget) || setOpen(false)}
     >
       {open && !row && !text ? (
@@ -1372,7 +1405,7 @@ export function AssistantBar({
             value={text}
             readOnly={reading || voice.listening}
             aria-label="Peça ao portal"
-            placeholder={placeholderOf(voice, shown, hint)}
+            placeholder={placeholderOf(voice)}
             onFocus={() => setOpen(true)}
             onChange={(event) => setText(event.target.value)}
             onKeyDown={onKey}
@@ -1397,6 +1430,7 @@ export function AssistantBar({
           onTouch={() => busy || tellNext()}
         />
       </div>
+      <Pointing places={lit} />
     </section>
   );
 }
