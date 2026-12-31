@@ -78,10 +78,10 @@ export type AssistantActionV1 =
       why: boolean;
       open: boolean;
     })
-  /** From 1, a Monday, to 7; without a day it is the week, with the next lesson. */
-  | { do: 'lessons'; day: number; class: string }
-  /** The school's room each class is in or, with a day, the ones of the lessons of that day. */
-  | { do: 'rooms'; classes: string[]; day: number }
+  /** From 1, a Monday, to 7; without a day it is the week, with the next lesson. With `rooms`, where they are. */
+  | { do: 'lessons'; day: number; class: string; rooms: boolean }
+  /** The school's room each class is in. */
+  | { do: 'rooms'; classes: string[] }
   /** `rest` is the grade of whoever was not named and has none or, with `all`, of the whole class but for
    * the `except`. With a `doubt` none is taken: half of the request could be the grade of somebody else. */
   | {

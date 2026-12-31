@@ -264,6 +264,7 @@ const WAYS: readonly (readonly [read: string, ...said: string[]])[] = [
     String.raw`${FIRST}[oa] {2,}(?:(?:esta|ta|vai|anda|foi|indo) )+${VERY}(?:bem|mal)(?: ou (?:(?:foi|ta|esta|vai) )?(?:bem|mal))?(?=[\s?.!]*$| n[ao] )`,
   ],
   ['como', 'como e que'],
+  ['onde', 'aonde'],
   ['qual', 'qual que e|qual e que'],
   ['quem faltou', 'falt(?:ou|aram) quem'],
   ['precisa', 'precis(?:a|aria) (?:de )?tirar'],
@@ -283,7 +284,8 @@ const WAYS: readonly (readonly [read: string, ...said: string[]])[] = [
     return [`eu ${mine}`, `(?<=que horas? (?:e )?(?:que )?)${we}|${we}(?= (?:a |de )?que horas?)`];
   }),
   ['resumo da turma', `(?:me )?(?:fal[ae]|cont[ae]) (?:da|sobre a) ${ROOM}`],
-  ['resumo do', '(?:me )?(?:fal[ae]|cont[ae]) (?:d[ao]|sobre [ao])(?= {2})'],
+  // "Qual a fala do 8A" is its "sala", as the microphone writes it.
+  ['resumo do', '(?<!qual (?:e )?a )(?:me )?(?:fal[ae]|cont[ae]) (?:d[ao]|sobre [ao])(?= {2})'],
   ['resumo da', `${WHOLE} da`],
   ['resumo do', `${WHOLE} do`],
   [

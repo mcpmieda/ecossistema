@@ -82,8 +82,8 @@ export const actionSchemaV1 = z.union([
     why: flag,
     open: flag,
   }),
-  z.object({ do: z.literal('lessons'), day: whole, class: words }),
-  z.object({ do: z.literal('rooms'), classes: list(z.string()), day: whole }),
+  z.object({ do: z.literal('lessons'), day: whole, class: words, rooms: flag }),
+  z.object({ do: z.literal('rooms'), classes: list(z.string()) }),
   z.object({
     do: z.literal('grade'),
     class: words,

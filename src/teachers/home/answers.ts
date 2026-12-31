@@ -25,6 +25,7 @@ import {
   type ClassTerm,
   type Coming,
   type Grades,
+  type Lesson,
   type Mark,
   type Part,
   type SchoolClass,
@@ -945,19 +946,45 @@ export function classesTold(asked: ActionV1<'classes'>, known: Known): Told {
 }
 
 const WEEK = ['segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
+const roomOf = ({ room }: SchoolClass) => (room ? ` (sala ${room})` : '');
+const withRoom = (group: SchoolClass) => nameOf(group) + roomOf(group);
+/** The classes the school has not put in a room yet. */
+function lostRooms(groups: readonly SchoolClass[]): string {
+  const labels = roomsOf(groups)
+    .filter(({ room }) => !room)
+    .map(({ label }) => label);
+  if (!labels.length) return '';
+  const of = labels.length > 1 ? 'de' : 'do';
+  return ` A Secretaria ainda não informou a sala ${of} ${together.format(labels)}.`;
+}
+/** The room of each class. */
+export function roomsTold({ classes }: ActionV1<'rooms'>, known: Known): Told {
+  const groups = roomsOf(groupsOf(classes, known));
+  const each = groups
+    .filter(({ room }) => room)
+    .map(({ label, room }) => `${label} (sala ${room})`);
+  const [only] = groups;
+  const told =
+    groups.length === 1 && only!.room
+      ? `O ${only!.label} fica na sala ${only!.room}.`
+      : each.length && `${together.format(each)}.`;
+  return { line: ((told || '') + lostRooms(groups)).trim() };
+}
+
 /** The lessons that are asked for: all of the teacher's or, of a class, only its own, and how that is said. */
 type Asked = {
   only: readonly SchoolClass[] | null;
   at: string;
-  /** What there is in a day of the week, each with its hour. */
+  /** Also where they are. */
+  rooms: boolean;
+  /** What there is in a day of the week, and the same with its hour. */
+  lessonsOf: (weekday: number) => Lesson[];
   usual: (weekday: number) => string[];
 };
-const withRoom = (group: SchoolClass) =>
-  nameOf(group) + (group.room ? ` (sala ${group.room})` : '');
 /** Seen in the week. */
 const inWeek = (day: string, id?: string) => ({ page: 'semana', lessons: { day, id } }) as const;
 /** The lesson that is on, the next one and how many there are in the week. */
-function weekTold({ only, at, usual }: Asked, { now }: Known): Told {
+function weekTold({ only, at, rooms, usual }: Asked, { now }: Known): Told {
   const isOf = ({ lesson }: Coming) => !only || only.includes(lesson.group);
   const coming = comingLessons(now, 90).filter(isOf);
   const isOn = ({ away, lesson }: Coming) => away === 0 && lesson.start <= now;
@@ -969,7 +996,7 @@ function weekTold({ only, at, usual }: Asked, { now }: Known): Told {
     : free;
   const first = next
     ? `Próxima aula: ${whenIs(next).toLowerCase()}, das ${clock(next.lesson.start)} às ${clock(next.lesson.end)}, ${withRoom(next.lesson.group)}.`
-    : `Não há mais aula marcada${at}.`;
+    : `Não há mais aula marcada${at}${rooms && only ? roomOf(only[0]!) : ''}.`;
   const each = WEEK.map((weekday, index) => ({ weekday, lessons: usual(index + 1) })).filter(
     ({ lessons }) => lessons.length > 0,
   );
@@ -977,70 +1004,48 @@ function weekTold({ only, at, usual }: Asked, { now }: Known): Told {
     ({ weekday, lessons }) => `${weekday} ${only ? together.format(lessons) : lessons.length}`,
   );
   const all = total(each.map(({ lessons }) => lessons.length));
+  const told = [current, next].flatMap((one) => one?.lesson.group ?? []);
   return {
-    line: `${on}${first} Na semana normal, ${many(all, 'aula')}${at}: ${week.join(', ')}.`,
+    line: `${on}${first} Na semana normal, ${many(all, 'aula')}${at}: ${week.join(', ')}.${rooms ? lostRooms(told) : ''}`,
     ...(next && inWeek(next.day, next.lesson.id)),
   };
 }
-/** The lessons of a day, or the week with the next one. Without school the usual day is told too. */
-export function lessonsTold(
-  { day, class: name }: Omit<ActionV1<'lessons'>, 'do'>,
-  known: Known,
-  called = nameOf,
-): Told {
+/** The lessons of a day. Without school the usual ones are told too. */
+function lessonDayTold(day: number, { only, at, rooms, lessonsOf, usual }: Asked): Told {
+  const { date } = SCHOOL.today;
+  const away = (day - date.getDay() + 7) % 7;
+  const that = new Date(date.getFullYear(), date.getMonth(), date.getDate() + away);
+  const lessons = lessonsOf(day % 7);
+  const [first, last] = [lessons[0], lessons.at(-1)];
+  const where = rooms && only ? roomOf(only[0]!) : '';
+  const has =
+    first && last
+      ? `você tem ${many(lessons.length, 'aula')}${at}${where}, das ${clock(first.start)} às ${clock(last.end)}: ${together.format(usual(day % 7))}`
+      : `você não tem aula${at}${where}`;
+  const when = `${capital(DAY_NAMES[day % 7]!)}, ${longDay(that)}`;
+  const lost = rooms ? lostRooms(lessons.map(({ group }) => group)) : '';
+  if (hasSchool(isoOf(that)))
+    return { line: `${when}, ${has}.${lost}`, ...(first && inWeek(isoOf(that))) };
+  const reason = SCHOOL.daysOff.get(isoOf(that));
+  const why = reason ? ` (${reason})` : '';
+  return { line: `${when}, não há aula${why}. No horário normal, ${has}.${lost}` };
+}
+/** The lessons of a day, or the week with the next one. */
+export function lessonsTold({ day, class: name, rooms }: ActionV1<'lessons'>, known: Known): Told {
   if (!SCHOOL.lessons.length) throw new Unanswered('O seu horário ainda não chegou.');
   const only = name ? groupsCalled(name, known) : null;
   const at = only ? ` ${placeOf(only)}` : '';
   const isOf = (group: SchoolClass) => !only || only.includes(group);
   if (only && !SCHOOL.lessons.some(({ group }) => isOf(group)))
     throw new Unanswered(`Não há aula sua ${placeOf(only)} no horário.`);
+  const called = rooms ? withRoom : nameOf;
   const lessonsOf = (weekday: number) => lessonsOn(weekday).filter(({ group }) => isOf(group));
   const usual = (weekday: number) =>
     lessonsOf(weekday).map(({ start, group }) =>
       only ? clock(start) : `${clock(start)} ${called(group)}`,
     );
-  if (!day) return weekTold({ only, at, usual }, known);
-  const { date } = SCHOOL.today;
-  const away = (day - date.getDay() + 7) % 7;
-  const that = new Date(date.getFullYear(), date.getMonth(), date.getDate() + away);
-  const lessons = lessonsOf(day % 7);
-  const [first, last] = [lessons[0], lessons.at(-1)];
-  const has =
-    first && last
-      ? `você tem ${many(lessons.length, 'aula')}${at}, das ${clock(first.start)} às ${clock(last.end)}: ${together.format(usual(day % 7))}`
-      : `você não tem aula${at}`;
-  const when = `${capital(DAY_NAMES[day % 7]!)}, ${longDay(that)}`;
-  if (hasSchool(isoOf(that)))
-    return { line: `${when}, ${has}.`, ...(first && inWeek(isoOf(that))) };
-  const reason = SCHOOL.daysOff.get(isoOf(that));
-  const why = reason ? ` (${reason})` : '';
-  return { line: `${when}, não há aula${why}. No horário normal, ${has}.` };
-}
-/** The classes the school has not put in a room yet. */
-function withoutRoom(groups: readonly SchoolClass[]): string {
-  const labels = groups.filter(({ room }) => !room).map(({ label }) => label);
-  if (!labels.length) return '';
-  const of = labels.length > 1 ? 'de' : 'do';
-  return `A Secretaria ainda não informou a sala ${of} ${together.format(labels)}.`;
-}
-/** The room of each class or, with a day, of each lesson of it. */
-export function roomsTold({ classes, day }: ActionV1<'rooms'>, known: Known): Told {
-  const isOfDay = day > 0 && classes.every((name) => name === ALL);
-  const told = isOfDay ? lessonsTold({ day, class: '' }, known, withRoom) : null;
-  const groups = roomsOf(
-    told ? lessonsOn(day % 7).map(({ group }) => group) : groupsOf(classes, known),
-  );
-  const having = groups.filter(({ room }) => room);
-  const [only] = having;
-  const each = having.map(({ label, room }) => `${label} (sala ${room})`);
-  const line =
-    groups.length === 1 && only
-      ? `O ${only.label} fica na sala ${only.room}.`
-      : each.length && `${together.format(each)}.`;
-  return {
-    ...told,
-    line: [told?.line ?? line, withoutRoom(groups)].filter(Boolean).join(' '),
-  };
+  const asked = { only, at, rooms, lessonsOf, usual };
+  return day ? lessonDayTold(day, asked) : weekTold(asked, known);
 }
 
 /** "28 de agosto, daqui a 12 dias". */
