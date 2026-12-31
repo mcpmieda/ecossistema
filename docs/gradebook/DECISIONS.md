@@ -3999,6 +3999,24 @@ sairia"; na sala, "pode ser sim com essa luz" de cima do aluno.
 - Cada aluno com espaço em volta e o nome embaixo do rosto.
 - **Substitui** o pedido de 28/12/2026 de guardar as medidas de todas as vistas: as do fundo e na diagonal saíram.
 
+## BN-DEC-177 - O professor manda a lista em Excel, Word ou PDF, e o portal põe as notas nos lugares
+
+**Data:** 31/12/2026. **Origem:** responsável: "o professor consegue mandar uma foto com a lista da turma e as notas e a ia insere e pede
+para confirmar [...] possibilidade de mandar foto, documento (em PDF ou Word ou Excel) [...] Todos esses devem aparecer quando clicar em um
+clipe que fica na caixinha de mensagens mesmo. Tudo deve ser leve rápido e confiável e se possível, tentar maneiras gratuitas [...] Não deve
+aceitar arquivos muito pesados, nem vídeos, nem arquivos que não condizem com pedido."
+
+- O documento com texto é lido no próprio navegador, de graça e sem IA. **A foto vem depois:** ela leva o nome dos alunos para fora do
+  aparelho, e isso o responsável decide à parte.
+- **Nada é gravado sem o "Gravar".** As notas esperam nos lugares, como as que o professor dita, e a lista para conferir fica ao lado.
+- **Nota errada é o pior erro:** o que pode ser duas coisas vira pergunta (de quem, quanto, de qual turma, matéria, coluna, trimestre ou
+  avaliação), e o que está escrito aparece ao lado. Quem não é da turma é mostrado, e não lançado, e quem é da turma e ficou sem nota também
+  aparece.
+- O portal casa o nome com a turma, sem IA. O número da chamada sozinho não diz de quem é a nota.
+- Uma avaliação de cada vez.
+- **Não entra:** arquivo com mais de 10 MB, vídeo, foto, PDF que é só a imagem da folha, arquivo com senha, Word antigo (`.doc`) e o que não
+  tem uma lista de alunos com notas. O portal diz o motivo e o que fazer.
+
 ## BN-DEC-178 - Só as faltas quando perguntam das faltas, e "sim" ou "não" ao que o robô pergunta
 
 **Responsável, 31/12/2026**, ao autorizar duas sugestões da PR #1836.
@@ -4010,6 +4028,23 @@ sairia"; na sala, "pode ser sim com essa luz" de cima do aluno.
   escolhe por ele. O "sim" dado a uma pergunta nunca grava as notas que esperam.
 - O "não", falado ou no toque em "Outra coisa", vai junto com o pedido: a IA recebe o que foi negado e não responde com isso.
 - **Completa** a BN-DEC-174.
+
+## BN-DEC-179 - O arquivo que o professor manda ao robô aparece no Painel
+
+**Data:** 31/12/2026. **Origem:** responsável: "Tem como o anexo do professor aparecer pra gente lá no painel do professor admin, igual
+aparece as mensagens que ele mandou para o robo? Pra gente conferir."
+
+- Em Painel dos Professores › Assistente › **Quem usou**, junto dos pedidos do professor, o arquivo aparece com o nome, o botão **Abrir o
+  arquivo** e o que o robô leu nele: cada aluno com a nota, o que não ficou claro e quem não é da turma. O PDF abre em outra guia; o Excel e
+  o Word são baixados.
+- Vale o mesmo dos pedidos (BN-DEC-167): fica só com a escola, por 90 dias, só a administração vê, e o portal não mostra aviso ao professor.
+  Desliga no mesmo lugar, em "Guardar os pedidos e os arquivos por 90 dias".
+- **O arquivo sem ninguém das turmas do professor não sai do aparelho**, e o nome dele também não: pode ser um documento particular
+  escolhido sem querer. No Painel aparece só o tipo ("Arquivo .pdf") e o motivo da recusa. Com só alguns nomes da turma, ele espera o
+  professor dizer de qual turma é.
+- **90 dias valem também na cópia de segurança:** ela deixou de levar os pedidos ao robô, que ali ficariam até 5 anos.
+- "Quem usou" mostra quem tem pedido guardado, também dos meses anteriores: no dia 1º a lista ficava vazia.
+- **Migration:** `gradebook-simplified/0046`, a aplicar ANTES do deploy.
 
 ## BN-DEC-180 - O robô diz em que sala fica cada turma
 

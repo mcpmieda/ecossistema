@@ -1,6 +1,6 @@
 import type { z } from 'zod';
 import { SPOKEN_PATH_V1 } from '../../../shared/teachers/assistant-v1';
-import { PAPER_PATH_V1 } from '../../../shared/teachers/paper-v1';
+import { PAPER_BYTES_V1, PAPER_PATH_V1 } from '../../../shared/teachers/paper-v1';
 import {
   TEACHER_PHOTO_PATH_V1,
   TEACHERS_PORTAL_PATH_V1,
@@ -15,6 +15,7 @@ import {
   enforceWriteOrigin,
   HttpError,
   NO_STORE_HEADERS_V1,
+  readBoundedBytes,
   readBoundedJson,
 } from '../../http/security';
 import { readAbsencesV1 } from '../application/teachers/absences-v1';
@@ -26,6 +27,7 @@ import {
   paperTrialSchemaV1,
   tryReaderV1,
 } from '../application/teachers/paper-trial-v1';
+import { forgetAskedV1, keepPaperV1 } from '../application/teachers/papers-v1';
 import { changeTeachersPortalV1 } from '../application/teachers/portal-changes-v1';
 import {
   portalIdSchemaV1,
@@ -111,6 +113,39 @@ async function sentV1<Form extends z.ZodType>(
   if (!sent.success) throw new HttpError(400, 'Invalid request');
   return sent.data;
 }
+/** A paper and what came of it, in one form. */
+async function paperOfV1(request: Request) {
+  const type = 'multipart/form-data';
+  const body = await readBoundedBytes(request, {
+    maxBytes: PAPER_BYTES_V1 + 65_536,
+    allowedContentTypes: [type],
+  });
+  try {
+    const headers = { 'Content-Type': request.headers.get('Content-Type') ?? type };
+    const form = await new Response(new Uint8Array(body), { headers }).formData();
+    const paper = form.get('arquivo') as Blob;
+    return {
+      asked: askedSchemaV1.parse(JSON.parse(form.get('pedido') as string)),
+      bytes: new Uint8Array(await paper.arrayBuffer()),
+    };
+  } catch {
+    throw new HttpError(400, 'Invalid request');
+  }
+}
+/** Keeps what came of a request of the robot, for the school to train it with, and the paper it was about. */
+async function keepOfV1(
+  request: Request,
+  env: RuntimeEnv,
+  database: DatabaseV1,
+  person: PortalPersonV1,
+): Promise<Response> {
+  if (new URL(request.url).pathname === PAPER_PATH_V1) {
+    const { asked, bytes } = await paperOfV1(request);
+    await keepPaperV1(env, database, person, asked, bytes);
+  } else await keepAskedV1(database, person, await sentV1(request, askedSchemaV1));
+  await forgetAskedV1(env, database);
+  return answer({ state: 'kept' });
+}
 function failureOfV1(cause: unknown): Response {
   if (cause instanceof TeachersPortalClosedV1) return answer({ state: 'closed' }, cause.status);
   if (cause instanceof RefusedV1)
@@ -140,6 +175,7 @@ export async function handleTeachersPortalRequestV1(
     const database = requireTransactionDatabaseV1(
       env.GRADEBOOK_DATABASE as GradebookPostgresWritePortV1,
     );
+    if (url.searchParams.has('registro')) return await keepOfV1(request, env, database, person);
     if (url.pathname === TEACHER_PHOTO_PATH_V1) return await photoAnswerV1(env, database, person);
     if (url.pathname === SPOKEN_PATH_V1) {
       const spoken = await sentV1(request, spokenSchemaV1, SPOKEN_MOST_V1);
@@ -156,11 +192,6 @@ export async function handleTeachersPortalRequestV1(
     if (url.searchParams.has('pedido')) {
       const asked = await sentV1(request, assistantRequestSchemaV1);
       return answer(await askAssistantV1(database, env.ANTHROPIC_API_KEY, person, asked));
-    }
-    // What came of a request of the robot, for the school to train it with.
-    if (url.searchParams.has('registro')) {
-      await keepAskedV1(database, person, await sentV1(request, askedSchemaV1));
-      return answer({ state: 'kept' });
     }
     const change = teachersPortalChangeSchemaV1.safeParse(await readBoundedJson(request, 65_536));
     if (!change.success)
