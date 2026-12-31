@@ -440,7 +440,7 @@ export function useAssistant({
     part?: string;
     student?: string;
     term?: number;
-    lessons?: Reading['lessons'];
+    lessons?: NonNullable<Reading['lessons']>;
   }) => void;
   /** Whether any of them was another before. */
   onSave: (group: string, part: string, marks: ReadonlyMap<string, Mark>) => boolean;
