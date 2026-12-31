@@ -360,7 +360,8 @@ function dayMeant(text: Pieces, said: string, named: string, last: At['last']): 
   const isOfHours = text.has(/\bhorarios?\b/u) && !text.has(/\bsemana\b/u);
   const isOfThatDay =
     isOfShift || isOfHours || text.has(HOUR) || text.has(/\b(?:primeira|ultima|quantas)\b/u);
-  return isOfThatDay ? before || (isOfDay ? today() : 0) : 0;
+  if (!isOfThatDay) return 0;
+  return before || (isOfDay ? today() : 0);
 }
 const SAYS_ROOM = /\bsalas?\b|\ba?onde\b/iu;
 /** The lessons of the teacher: of a day, of a class, or the next one. */
@@ -475,7 +476,7 @@ function ofRoom(said: string, at: At): OfRoom | null {
   const isTold = TELLS_ROOM.test(plainV1(said)) || (isAgain && AND_ROOMS.test(said));
   const day = dayIn(text);
   const isOfWeek = text.take(OF_THE_WEEK) !== null;
-  const isEach = [EACH, THE_CLASSES].filter((words) => text.take(words)).length > 0;
+  const isEach = [EACH, THE_CLASSES].some((words) => text.take(words) !== null);
   text.take(THIS_ONE, 'aqui');
   const found = whereIn(text, at);
   return found && { text, isTold, day, isOfWeek, ...found, ...(isEach && { places: [ALL] }) };
@@ -522,10 +523,9 @@ export function roomsIn(said: string, at: At): AssistantActionV1 | null {
   return roomsOf(asked, isAsked, said, at);
 }
 /** "Qual a sala do 8A e a média?": who does not know the whole of it does not answer half. */
+const ROOM_AND_MORE = asWords('qua(?:l|is) (?:e )?(?:a |o numero da )?sala d[aeo]s?');
 export const isOfRoomToo = (said: string, { named }: At): boolean =>
-  named !== '' &&
-  /\bqua(?:l|is)\s+(?:[eé]\s+)?(?:a\s+|o\s+n[uú]mero\s+da\s+)?sala\s+d[aeo]s?\s/iu.test(said) &&
-  !/\baulas?\b/iu.test(said);
+  named !== '' && ROOM_AND_MORE.test(plainV1(said)) && !/\baulas?\b/iu.test(said);
 
 export const workIn = (said: string, at: At): AssistantActionV1 | null =>
   sizesIn(said, at) ?? lessonsIn(said, at) ?? blanksIn(said, at) ?? termsIn(said, at);

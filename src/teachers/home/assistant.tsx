@@ -544,9 +544,8 @@ export function useAssistant({
       return (mark ?? null) !== null;
     });
     const done = [...current.marks.values()].every((mark) => mark === null) ? 'apagada' : 'lançada';
-    const line = isNew
-      ? `${count(size)} ${done}${size === 1 ? '' : 's'}`
-      : 'Essas notas já estavam lançadas';
+    const ending = size === 1 ? '' : 's';
+    const line = isNew ? `${count(size)} ${done}${ending}` : 'Essas notas já estavam lançadas';
     setAnswer(
       isNew
         ? { kind: 'saved', line, mood: whole ? 'award' : 'cheer' }

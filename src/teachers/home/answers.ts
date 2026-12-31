@@ -983,8 +983,9 @@ export function roomsTold({ classes }: ActionV1<'rooms'>, known: Known): Told {
 type Asked = {
   only: readonly SchoolClass[] | null;
   at: string;
-  /** Also where they are. */
+  /** Also where they are, and the room of that class. */
   rooms: boolean;
+  where: string;
   /** What there is in a day of the week, and the same with its hour. */
   lessonsOf: (weekday: number) => Lesson[];
   usual: (weekday: number) => string[];
@@ -992,7 +993,7 @@ type Asked = {
 /** Seen in the week. */
 const inWeek = (day: string, id?: string) => ({ page: 'semana', lessons: { day, id } }) as const;
 /** The lesson that is on, the next one and how many there are in the week. */
-function weekTold({ only, at, rooms, usual }: Asked, { now }: Known): Told {
+function weekTold({ only, at, rooms, where, usual }: Asked, { now }: Known): Told {
   const isOf = ({ lesson }: Coming) => !only || only.includes(lesson.group);
   const coming = comingLessons(now, 90).filter(isOf);
   const isOn = ({ away, lesson }: Coming) => away === 0 && lesson.start <= now;
@@ -1004,7 +1005,7 @@ function weekTold({ only, at, rooms, usual }: Asked, { now }: Known): Told {
     : free;
   const first = next
     ? `Próxima aula: ${whenIs(next).toLowerCase()}, das ${clock(next.lesson.start)} às ${clock(next.lesson.end)}, ${withRoom(next.lesson.group)}.`
-    : `Não há mais aula marcada${at}${rooms && only ? roomOf(only[0]!) : ''}.`;
+    : `Não há mais aula marcada${at}${where}.`;
   const each = WEEK.map((weekday, index) => ({ weekday, lessons: usual(index + 1) })).filter(
     ({ lessons }) => lessons.length > 0,
   );
@@ -1019,13 +1020,12 @@ function weekTold({ only, at, rooms, usual }: Asked, { now }: Known): Told {
   };
 }
 /** The lessons of a day. Without school the usual ones are told too. */
-function lessonDayTold(day: number, { only, at, rooms, lessonsOf, usual }: Asked): Told {
+function lessonDayTold(day: number, { at, rooms, where, lessonsOf, usual }: Asked): Told {
   const { date } = SCHOOL.today;
   const away = (day - date.getDay() + 7) % 7;
   const that = new Date(date.getFullYear(), date.getMonth(), date.getDate() + away);
   const lessons = lessonsOf(day % 7);
   const [first, last] = [lessons[0], lessons.at(-1)];
-  const where = rooms && only ? roomOf(only[0]!) : '';
   const has =
     first && last
       ? `você tem ${many(lessons.length, 'aula')}${at}${where}, das ${clock(first.start)} às ${clock(last.end)}: ${together.format(usual(day % 7))}`
@@ -1054,7 +1054,8 @@ export function lessonsTold({ day, class: name, rooms }: ActionV1<'lessons'>, kn
     lessonsOf(weekday).map(({ start, group }) =>
       only ? clock(start) : `${clock(start)} ${called(group)}`,
     );
-  const asked = { only, at, rooms, lessonsOf, usual };
+  const where = rooms && only ? roomOf(only[0]!) : '';
+  const asked = { only, at, rooms, where, lessonsOf, usual };
   return day ? lessonDayTold(day, asked) : weekTold(asked, known);
 }
 
