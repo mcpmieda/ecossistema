@@ -95,6 +95,13 @@
 .ta form .ta-clip:hover {
   background: rgb(255 255 255 / 0.18);
 }
+/* What may be sent, each as tall as a finger. */
+.ta-ways .menu-item {
+  min-height: 46px;
+  padding-inline: 12px;
+  gap: 12px;
+  font-size: 15px;
+}
 /* Held, it is under a finger, which neither scrolls nor selects anything. */
 .ta-mic {
   --held: 1.7;

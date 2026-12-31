@@ -14,6 +14,7 @@ const PHOTO_BYTES = 25 * 1024 * 1024;
 /** A sheet painted to its last line is small until it is open, and then a phone cannot hold it. */
 const MOST_OPEN = 60 * 1024 * 1024;
 const HEAVY = 'Esse arquivo é pesado demais. Mande só a lista da turma.';
+const HEAVY_PHOTO = 'Essa foto é pesada demais. Mande uma menor.';
 const OTHER = 'Esse tipo de arquivo eu não leio. Mande uma foto, Excel, Word ou PDF.';
 const VIDEO = 'Vídeo eu não leio. Mande uma foto da lista, ou Excel, Word ou PDF.';
 export const LOCKED = 'Esse arquivo tem senha. Tire a senha e mande de novo.';
@@ -59,8 +60,12 @@ export async function kindOf(file: Blob): Promise<Kind> {
   const head = await lettersOf(file.slice(0, HEAD));
   const is = BEGINS.find(([begins]) => begins.test(head))?.[1] ?? new NotRead(OTHER);
   if (is instanceof NotRead) throw is;
-  if (file.size > (is === 'photo' ? PHOTO_BYTES : PAPER_BYTES_V1)) throw new NotRead(HEAVY);
-  if (is === 'photo' || is === 'pdf') return is;
+  if (is === 'photo') {
+    if (file.size > PHOTO_BYTES) throw new NotRead(HEAVY_PHOTO);
+    return is;
+  }
+  if (file.size > PAPER_BYTES_V1) throw new NotRead(HEAVY);
+  if (is === 'pdf') return is;
   if (is === 'page') return 'excel';
   return is === 'zip' ? insideZip(file) : insideOld(file);
 }

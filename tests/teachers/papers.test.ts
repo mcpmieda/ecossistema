@@ -798,7 +798,7 @@ describe('a photo', () => {
   it('is refused when the device does not open it, or too heavy', async () => {
     opening(() => Promise.reject(new DOMException('The source image cannot be decoded')));
     await expect(openFile(taken())).rejects.toThrow('Este aparelho não abre essa foto');
-    await expect(openFile(taken(25 * 1024 * 1024 + 1))).rejects.toThrow('pesado demais');
+    await expect(openFile(taken(25 * 1024 * 1024 + 1))).rejects.toThrow('pesada demais');
   });
   it('is a list as Claude writes it down: a line for each line, and a bar between the columns', () => {
     const lines = LIST.map(([number, name, mark], index) =>

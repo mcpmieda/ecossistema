@@ -41,7 +41,7 @@ export function Clip({
         >
           <Paperclip size={18} />
         </Button>
-        <Dropdown.Popover placement="top end">
+        <Dropdown.Popover placement="top end" className="ta-ways">
           <Dropdown.Menu aria-label="Mandar as notas" onAction={choose}>
             {WAYS.map(({ id, label, icon: Icon }) => (
               <Dropdown.Item key={id} id={id} textValue={label}>
