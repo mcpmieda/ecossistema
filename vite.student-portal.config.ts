@@ -3,11 +3,12 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 import { browserBoundaryV1 } from './build/browser-boundary-v1.ts';
+import { openAgainV1 } from './build/open-again-v1.ts';
 
 export default defineConfig({
   root: path.resolve(import.meta.dirname, 'src/student-portal'),
   publicDir: false,
-  plugins: [react(), tailwindcss(), browserBoundaryV1('student')],
+  plugins: [react(), tailwindcss(), browserBoundaryV1('student'), openAgainV1()],
   resolve: { alias: { '@': path.resolve(import.meta.dirname, 'src') } },
   server: { host: '127.0.0.1', port: 4174, strictPort: true },
   build: {

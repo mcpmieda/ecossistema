@@ -126,6 +126,27 @@ test('existing intervention and HTTP errors are critical checks', () => {
   h.publicEntry = { ...h.publicEntry, outcome: 'http-error', status: 503 };
   assert.equal(systemHealthStateV1(h, NOW), 'critical');
 });
+test('the end of the Microsoft keys is optional, and warns before the last days', () => {
+  const inDays = (days: number) => ({
+    ...snapshot(),
+    microsoftKeysUntil: new Date(NOW + days * 86_400_000).toISOString(),
+  });
+  for (const [days, state] of [
+    [179, 'normal'],
+    [46, 'normal'],
+    [45, 'attention'],
+    [11, 'attention'],
+    [10, 'critical'],
+    [-1, 'critical'],
+  ] as const) {
+    assert.ok(isSystemHealthSnapshotV1(inDays(days)));
+    assert.equal(systemHealthStateV1(inDays(days), NOW), state, `${days}`);
+  }
+  // Not known: the rest is judged as before.
+  assert.ok(isSystemHealthSnapshotV1({ ...snapshot(), microsoftKeysUntil: null }));
+  assert.equal(systemHealthStateV1({ ...snapshot(), microsoftKeysUntil: null }, NOW), 'normal');
+  assert.equal(isSystemHealthSnapshotV1({ ...snapshot(), microsoftKeysUntil: 'soon' }), false);
+});
 test('saturated counts are not displayed as exact totals', () => {
   assert.equal(cappedHealthCountV1(1001), '1.000+');
   assert.equal(cappedHealthCountV1(101, 101), '100+');
