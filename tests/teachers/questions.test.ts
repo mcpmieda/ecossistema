@@ -160,6 +160,7 @@ describe('the many ways of the same question', () => {
       'todos fizeram a prova?',
       'qm n fez a prova',
       'quem não compareceu na prova de ontem',
+      'faltou quem na prova?',
     ],
     [
       'quem está quase na média?',
@@ -196,6 +197,7 @@ describe('the many ways of the same question', () => {
       'panorama geral da turma',
       'como tão os alunos?',
       'como é que tá essa sala',
+      'bom dia, tudo bem? como tá a turma hoje?',
       'me fala da turma',
       'fala como tá o desempenho da turma',
     ],
@@ -272,6 +274,28 @@ describe('the many ways of the same question', () => {
     // How many have any, and not who has the most.
     expect(brief('quantos têm falta?')?.at(-1)).toBe('absences>0');
   });
+  it('is of two classes side by side', () => {
+    const both = ['classes', '6A,8A', '', 'share', ''];
+    for (const said of [
+      'o   tá melhor que o 8A?',
+      'compara o   com o 8A',
+      '  ou 8A, qual tá melhor?',
+    ])
+      expect([said, brief(said, null, '6A')]).toEqual([said, [...both, 'most']]);
+    expect(brief('o   tá pior que o oitavo A?', null, '6A')).toEqual([...both, 'least']);
+    expect(brief('o   foi melhor que o 8A na prova?', null, '6A')?.slice(1, 5)).toEqual([
+      '6A,8A',
+      '',
+      'mark',
+      'Prova',
+    ]);
+    expect(asked('o   e o 8A', null, '6A')).toBeNull();
+  });
+  it('is of everybody who was told, on the page', () => {
+    const last = asked('quem tá abaixo da média?')!;
+    for (const said of ['quem são os outros?', 'e os outros 3?', 'mostra todos'])
+      expect([said, asked(said, last)]).toEqual([said, { ...last, open: true }]);
+  });
   it('is of the class when it is how many absences it has, but not after a student', () => {
     expect(brief('quantas faltas tem a turma')).toEqual([
       'classes',
@@ -292,6 +316,11 @@ describe('the many ways of the same question', () => {
       'quantas vezes o {6A:4} faltou',
       'como o {6A:4} tá indo',
       'o {6A:4} sumiu? vê as faltas dele',
+      'quanto o {6A:4} precisa tirar pra passar',
+      'o {6A:4} já passou?',
+      'o {6A:4} conseguiu passar?',
+      // There are only the ones of the month.
+      'quantas faltas o {6A:4} teve no 1º trimestre',
     ])
       expect([said, brief(said)]).toEqual([said, ['student', '{6A:4}', '', '']]);
     expect(brief('o {6A:4} entregou o caderno')).toEqual(['student', '{6A:4}', '', 'Caderno']);
@@ -731,6 +760,8 @@ describe('what goes on from the question before', () => {
     expect(asked('quem é melhor?', asked('como tão o {6A:4} e a {6A:5}?'))).toBeNull();
     expect(asked('e no trimestre?', asked('quem foi mal na prova?'))).toBeNull();
     expect(asked('ele tá aí?', asked('como tá o {6A:4}?'))).toBeNull();
+    // Of a class without anybody of that name.
+    expect(asked('a {6A:4} do   passou?', null, '8A')).toBeNull();
   });
   it('is another question when it has a measure of its own', () => {
     const absent = asked('quem mais faltou?')!;
@@ -890,6 +921,7 @@ describe('what is left for Claude', () => {
     'fala pro {6A:4} que ele foi bem',
     'fala com o {6A:4} que ele ficou de recuperação',
     'foi o {6A:4}',
+    'o {6A:4} me dá muito trabalho',
     'o {6A:4} tá aí?',
     'não mostra o {6A:4}',
     // What, in what, for whom, or than what.
@@ -914,7 +946,14 @@ describe('what is left for Claude', () => {
     'qual a menor turma do 6º ano?',
     'qual é a minha segunda turma?',
     'que horas é a sexta aula?',
+    'quem é o maior da turma?',
+    'qual o maior aluno da sala',
+    'quem perdeu o caderno?',
+    'quem passou pro 9º ano?',
+    'a prova do {6A:4} sumiu',
+    'quanto falta pro {6A:4} na prova?',
     // It is a grade, and not a question.
+    'os alunos tiraram 8 na prova',
     '{6A:4} tirou 8',
     '{6A:4} faltou',
     '{6A:4} não fez',

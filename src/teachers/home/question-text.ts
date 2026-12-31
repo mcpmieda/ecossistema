@@ -81,8 +81,10 @@ export const COUNTED = [
 export const isSaid = (said: string, ways: readonly RegExp[]) =>
   ways.some((words) => words.test(said));
 
-/** Who is ill, or gave something, passed nothing. */
-const NOT_PASSED = /\bpass(?:ou|aram|ando) (?:mal|aqui|a lista)\b(?! nes)/u;
+/** Who is ill, gave something or went on to another year passed nothing of this one. */
+const NOT_PASSED = asWords(
+  'pass(?:ou|aram|ando) (?:mal|aqui|a lista)(?! nes)|(?:pass(?:ou|aram|ando)|aprovad[oa]s?) (?:pr[ao]|para)(?! (?:a )?(?:recup|final))',
+);
 /** A text that gives its pieces one by one: what is left has to be known. */
 export function pieces(said: string) {
   let text = ` ${plainly(

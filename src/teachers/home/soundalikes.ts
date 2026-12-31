@@ -164,7 +164,7 @@ const isTaken = ({ inside, before, text }: Piece) =>
   IS_ASKED.test(inside[0]!.word) ||
   /\bde novo\b/iu.test(`${before} ${text}`) ||
   inside.every(({ isUsual }) => isUsual) ||
-  inside.some(({ word }) => isGetting(word) || IS_ITSELF.has(plainV1(word)));
+  inside.some(({ word }) => isGetting(word));
 /** "9", "nove e", "9 e meio", "9,6", "8 é do", "8 não 9" and "errei, é 9" are no class: its letter comes last. */
 const NUMBERS = [
   /^(?:\d+|sete?|seis|oito|nove)(?: (?:[ae]|[ae] mei[oa]|é|é d[ao]))?$/iu,
@@ -175,9 +175,12 @@ const NUMBERS = [
  * nothing here of "os avisos". */
 const IS_ITSELF = new Set(
   `outro outra outros outras chamada aviso avisos video videos slide slides sistema site camera foto fotos menu youtube
-  atestado ata edital seminario seminarios aniversario aniversarios conteudo conteudos calendario portal projetor
-  projetores diretoria secretaria tela proximo ultimo mesma animada atenta boa doida otima agitada quieta cheia
-  vazia`.split(/\s+/u),
+  atestado ata edital seminario seminarios aniversario aniversarios conteudo conteudos calendario portal projetores
+  projeto projetos diretoria secretaria tela proximo ultimo ultima mesma patio ginasio mochila cadeado ventilador desenho receita
+  exercicio assunto resposta monitor inspetor extintor folhas dias fila botas silencio animada desanimada atenta boa
+  doida otima agitada quieta cheia vazia ansiosa nervosa intimidada estimulada estressada esquisita`.split(
+    /\s+/u,
+  ),
 );
 /** What comes before a class, or opens one. */
 const BEFORE_CLASS = /^(?:[nd][ao]|pr[ao]|ao|turma)$/iu;
@@ -268,7 +271,8 @@ export function swapsIn(
   const pieces = piecesOf(clean, hasClass ? rest : clean);
   const swaps = pieces.flatMap((piece): Swap[] => {
     const { text, sounds, from, to, inside } = piece;
-    if (inside.some(({ word }) => TO_THE_ROOM.test(word))) return [];
+    if (inside.some(({ word }) => TO_THE_ROOM.test(word) || IS_ITSELF.has(plainV1(word))))
+      return [];
     const at = { piece: text, from, to, hasNumber: /\d/u.test(text) };
     const isOne = !hasClass && isClassHere(piece);
     const ofYear = isOne ? things.filter(({ year }) => year?.includes(sounds)) : [];

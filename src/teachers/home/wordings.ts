@@ -76,14 +76,15 @@ const WAYS: readonly (readonly [read: string, ...said: string[]])[] = [
   // Good manners, and what is of every request.
   [
     '',
-    'por (?:favor|gentileza)|(?:muito )?obrigad[oa]|bo[am] (?:dia|tarde|noite)|oi|ola|opa|robo(?:zinho)?',
+    'por (?:favor|gentileza)|(?:muito )?obrigad[oa]|robo(?:zinho)?',
+    '(?:bo[am] (?:dia|tarde|noite)|oi|ola|opa)(?: robo(?:zinho)?)?(?: tudo (?:bem|bom))?',
     '(?:na|da|em|pra|com a) minha (?:materia|disciplina)|na (?:materia|disciplina)|comigo',
     'ate (?:agora|o momento|aqui)|n(?:o|esse|este) momento|atualmente|por enquanto',
     '(?:(?:voce )?(?:pode|poderia|consegue|tem como) )?(?:me )?(?:verificar|verifique|verifica|conferir|checar|checa)(?: (?:para|pra) mim)?(?: se)?|tem como|da (?:pra|para)(?= (?:voce|me|eu|ver|mostrar|dizer|saber) )|(?:da|de) uma olhada(?: em)?',
-    'me (?:da|dar|de|passa|passe|passar|manda|mande|mandar|informa|informe|informar|traz|traga|conta|conte|contar)|me lembr[ae](?= (?:o que|quem|quais|qual) )',
+    'me (?:da|dar|de|passa|passe|passar|manda|mande|mandar|informa|informe|informar|traz|traga|conta|conte|contar)(?! (?:(?:muito|tanto|bastante) )?trabalho)|me lembr[ae](?= (?:o que|quem|quais|qual) )',
     '(?<=(?:prova|teste|simulado) )de (?:ontem|hoje|anteontem)|(?<=notas?(?: mais [a-z]+)? )de tod[oa]s(?! [oa]s)|ou (?:ta |esta |ainda )*falt(?:a|ando) (?:alguma|alguma coisa|algo)',
     '(?:puxa|busca|procura|confere|confira|olha)(?: ai)?(?: (?:para|pra) mim)?(?= (?:quem|quais|qual|quantos|os|as|a lista|o nome|se|como) )|a relacao(?= d(?:os|as|e) )',
-    'tod[oa]s?(?= (?:os que|os nomes|quem|os alunos que) )',
+    'tod[oa]s?(?= (?:os que|os nomes|quem|os alunos que) )|so(?= (?:os|as|quem) )',
   ],
   // What changed is from the trimester before to this one. Nothing else is.
   ['desde antes', `${SINCE}|compar(?:a|e|ando) os (?:trimestres|tris)(?: e)?`],
@@ -263,6 +264,11 @@ const WAYS: readonly (readonly [read: string, ...said: string[]])[] = [
     String.raw`${FIRST}[oa] {2,}(?:(?:esta|ta|vai|anda|foi|indo) )+${VERY}(?:bem|mal)(?: ou (?:(?:foi|ta|esta|vai) )?(?:bem|mal))?(?=[\s?.!]*$| n[ao] )`,
   ],
   ['como', 'como e que'],
+  ['qual', 'qual que e|qual e que'],
+  ['quem faltou', 'falt(?:ou|aram) quem'],
+  ['precisa', 'precis(?:a|aria) (?:de )?tirar'],
+  ['nota do ano', 'nota final'],
+  ['passou', 'consegu(?:iu|iram) passar'],
   // "Que horas a gente sai?" is of the teacher's own lessons.
   ...[
     'saio sai',

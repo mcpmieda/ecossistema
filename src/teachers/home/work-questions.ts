@@ -128,7 +128,7 @@ const ONE = `(?:(?:o|a|esse|este|essa) )?(?:proximo )?(?:${T}|${R})`;
 const OF_ONE = `(?: (?:(?:[dn][oa]|desse|deste) )?(?:${T}|${R}))?`;
 const TURNS =
   '(?:(?:vai )?(?:fecham?|fechar|acabam?|acabar|terminam?|terminar|encerram?|encerrar|comecam?|comecar|abrem?|abrir)|fechou|acabou|terminou|encerrou|comecou|abriu)';
-const CHANGE = '(?:lancar|digitar|mudar|alterar|corrigir)';
+const CHANGE = '(?:lancar|digitar|mudar|alterar|corrigir|fechar)';
 const LET = '(?:eu )?(?:ainda )?(?:posso|podemos|da (?:pra|para)|tenho (?:pra|para))';
 const TERMS = inWays(
   `(?:quando|(?:em )?que dia|que data) (?:e que |que )?(?:${TURNS} (?:${ONE}|as notas)|${ONE} ${TURNS}|(?:e|vai ser|foi) (?:${ONE}|o (?:prazo|fechamento)(?: das notas)?${OF_ONE}))`,

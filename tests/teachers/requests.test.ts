@@ -169,6 +169,7 @@ describe('the grades of a request', () => {
     ['errei a do Davi, troca por 7,5', ['3=7.5']],
     ['a nota do Davi é 6 e não 9', ['3=6']],
     ['coloca 8 no Davi', ['3=8']],
+    ['acabei de corrigir a prova: Davi 8, o 12 tirou 7', ['3=8', '12=7']],
   ])('are the ones that were said: %s', (text, grades) => {
     expect(gradesOf(text)).toEqual(grades);
     expect(said(text).unread).toBeNull();
@@ -236,7 +237,12 @@ describe('the grades of a request', () => {
     expect(said(text).unread).toBeTruthy();
   });
   it('are none in what is asked, in what was done nor in what is taken away', () => {
-    for (const text of ['por que o Davi tirou 8', 'o Davi faltou por quê', 'o Davi fez 2 provas'])
+    for (const text of [
+      'por que o Davi tirou 8',
+      'o Davi faltou por quê',
+      'o que o Davi não fez',
+      'o Davi fez 2 provas',
+    ])
       expect([text, said(text).isNone]).toEqual([text, true]);
     expect(gradesOf('do Davi tira 2 pontos', true)).toEqual([]);
   });
@@ -342,6 +348,41 @@ describe('bookings', () => {
     expect(ask('agenda o projetor pra amanhã')).toEqual(wish('projetor', 4));
     expect(ask('tem como reservar o projetor amanhã?')).toEqual(wish('projetor', 4));
     expect(ask('o projetor queimou')).toBeUndefined();
+    // As it is said, and as the microphone writes it.
+    expect(ask('oi robô, já reserva o projetor pra amanhã por favor')).toEqual(wish('projetor', 4));
+    expect(ask('vou precisar da sala de vídeo na segunda-feira')).toEqual(wish('sala', 1));
+    expect(ask('reserva o projeto amanhã')).toEqual(wish('projetor', 4));
+    expect(ask('não vou usar o projetor amanhã, pode cancelar')).toEqual(wish('projetor', 4, true));
+  });
+  it('is only what was ordered, with every word of it known', () => {
+    for (const text of [
+      // Not yet, not here, or not to the robot.
+      'reserva o projetor só se chover amanhã',
+      'me lembra de reservar o projetor amanhã',
+      'acabei de reservar o projetor pra amanhã',
+      'devo reservar o projetor amanhã?',
+      'é preciso reservar o projetor?',
+      'por que reservar o projetor',
+      'fala pra Marta reservar o projetor',
+      // Of the thing itself.
+      'preciso do cabo do projetor',
+      'preciso devolver o projetor amanhã',
+      'quero comprar um projetor',
+      // Another day, another lesson, or more than one.
+      'reserva o projetor pra depois de amanhã',
+      'reserva a sala de vídeo na próxima quarta',
+      'reserva o projetor pra sexta da semana que vem',
+      'preciso do datashow amanhã na segunda aula',
+      'reserva o projetor pra minha última aula de hoje',
+      'reserva o projetor pra amanhã e pra sexta',
+      'reserva o projetor e a sala de vídeo pra sexta',
+      'não quero o projetor, quero a sala de vídeo amanhã',
+      // Kept, and not given back.
+      'não cancela o projetor de amanhã',
+      'não é pra cancelar o projetor',
+      'cancela o projetor da Marta amanhã',
+    ])
+      expect([text, ask(text)]).toEqual([text, undefined]);
   });
   it('takes nothing when it is only asked about: it shows them', () => {
     for (const text of [

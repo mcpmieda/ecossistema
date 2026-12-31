@@ -166,6 +166,8 @@ describe('what is heard right', () => {
     '8 pros dois.',
     'O 6 é do Davi.',
     'O Davi tirou 8 não 9.',
+    'Quero o projeto pronto na sexta.',
+    'Preciso do projeto de ciências amanhã.',
     // Said to him.
     'Entendeu, Davi?',
     'Peraí, Davi.',
@@ -179,6 +181,19 @@ describe('what is heard right', () => {
     expect(made('Abre o 7A hoje.')).toMatchObject({ opens: '7A', isRead: true });
     const { alone } = hear(['abre o 7A hoje'], 'typed', known, { last: null });
     expect(alone.reading).toBeNull();
+    expect(made('Como tá o nono a hoje?').did).toMatchObject({ do: 'classes', classes: ['9A'] });
+  });
+  it('is booked for the class that was said or is in sight, and for none without one', () => {
+    const booked = (said: string, inSight = true) => {
+      const { alone, heard } = hear([said], 'typed', { ...known, inSight }, { last: null });
+      const { reading, isRead } = alone;
+      const booking = typeof reading === 'object' ? reading?.booking : null;
+      return isRead && booking ? [heard.target.label, booking.weekday] : null;
+    };
+    expect(booked('reserva o projetor pra amanhã')).toEqual(['6A', 4]);
+    expect(booked('reserva o projetor pro nono a amanhã')).toEqual(['9A', 4]);
+    expect(booked('reserva o projetor pra amanhã', false)).toBeNull();
+    expect(booked('reserva o projetor pro 7B amanhã', false)).toEqual(['7B', 4]);
   });
   it('is a grade of nobody without a class, or after a list', () => {
     expect(made('O 5 tirou 8.').marks).toEqual(['5=8']);

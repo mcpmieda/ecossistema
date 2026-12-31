@@ -101,6 +101,8 @@ const CLASS_SAID = [
   // "Mostra o 7 a", and "do sexto ano a no terceiro trimestre".
   /\b([6-9])\s(a)(?=[\s.,?!]*$)/iu,
   /\b(sexto|s[ée]timo|oitavo|nono|[6-9]º?)\s(a)(?=\s(?:est[aã]o|t[aã]o|foram|ficou|ficaram|passou|passaram)\b)/iu,
+  // "Do nono a hoje", "no oitavo a na quinta".
+  /\b(sexto|s[ée]timo|oitavo|nono|[6-9]º?)\s(a)(?=\s(?:hoje|amanh|agora|n[ao]\s))/iu,
   /\b(sexto|s[ée]timo|oitavo|nono|[6-9]º?)\sano,?\s(a)(?=\s(?:n[ao]|d[ao]|em|est[aá]|t[aá]|com)\b)/iu,
 ];
 /** The class a request is about, and the request without it: the one it names, of the subject it names,
@@ -191,47 +193,69 @@ export function partCalled(name: string, term: ClassTerm): Part | undefined {
 }
 
 const DAY_WORDS = ['domingo', 'segunda', 'terca', 'quarta', 'quinta', 'sexta', 'sabado'];
-const LENT = /(projetor|data ?show)\s*(\d)?|sala de video/u;
+const DAY_SAID = /\b(?:hoje|amanha|segunda|terca|quarta|quinta|sexta)\b/gu;
+const dayOf = (word: string) =>
+  ({ hoje: SCHOOL.today.weekday, amanha: SCHOOL.today.weekday + 1 })[word] ??
+  DAY_WORDS.indexOf(word);
+const LENT = /(projetor|data ?show)\s*([1-9])?|sala de video/u;
+/** "Reserva o projeto" is how the microphone writes it. */
+const MISHEARD = /(?<=\breserv\w{1,2} (?:[ou]m? )?)projeto\b/u;
 /** Said as an order: "a reserva" is one there is already, and "a agenda" the page of them. */
-const TAKES = asWords(
-  String.raw`(?<!\b(?:a|as|da|na|minha) )(?:reserva|agenda)|reserv(?:ar|e)|agend(?:ar|e)|marc(?:a|ar|que)|separ(?:a|ar|e)|quero|preciso`,
+const BOOKS = asWords(
+  String.raw`(?<!\b(?:a|as|da|na|minha) )(?:reserva|agenda)|reserv(?:ar|e)|agend(?:ar|e)|marc(?:a|ar|que)|separ(?:a|ar|e)`,
 );
-const GIVES = asWords(
-  'cancel(?:a|ar|e)|desmarc(?:a|ar|que)|devolv(?:a|e|er)|desist[io]r?|nao (?:quero|preciso|vou usar)',
+const WANTS = /\b(?:quero|queria|preciso|precisar|querer)\b/u;
+const CALLS_OFF = asWords(
+  'cancel(?:a|ar|e)|desmarc(?:a|ar|que)|liber(?:a|ar|e)|devolv[ea]|desist[io]',
 );
-/** By asking whose it is, or whether it is free, nothing is taken and nothing is given back. */
-const ASKS_OF_IT = asWords(
-  String.raw`quem|quando|qua(?:l|is)|que (?:dia|hora|aula)s?|(?<!tem )como|cade|tem(?! como)|t[ei]nh[oa]|consegui|ver|saber|mostr\w+|abr(?:e|a|ir)|reserv(?:as|ad[oa]s?|ei|ou)|livres?`,
+/** "Não é pra cancelar", and not "não vou usar, pode cancelar". */
+const NOT_OFF = /\bnao (?:[a-z]+ ){0,2}(?:cancel|desmarc|liber|devolv|desist)/u;
+const NOT_WANTED = /\bnao (?:quero|preciso|vou (?:usar|precisar|querer))\b/u;
+/** What may be said around it. */
+const OF_BOOKING = new Set(
+  `a o as os um uma e de da do no na em com para pra pro por eu me mim voce pode poderia consegue quero queria preciso
+  precisar querer vou usar mais nao ai la favor gentileza robo turma sala aula essa esta minha feira reserva reservar
+  reserve agenda agendar agende marca marcar marque separa separar separe cancela cancelar cancele desmarca desmarcar
+  desmarque libera liberar libere devolve devolva desisto desisti que ja dessa desta nessa nesta aquela aquele oi ola
+  obrigado obrigada meu`.split(/\s+/u),
 );
-const OF_LENDING = /\b(?:reserv\w+|agenda|livres?|disponive(?:l|is)|ocupad[oa]s?)\b/u;
-/** "Reserve o projetor 2 para quinta": what is wanted and the day, when one is said. */
+const ASIDE = /\b(?:(?:sera que )?tem como|proxima aula|bo[am] (?:dia|tarde|noite))\b/gu;
+/** "Na segunda aula" is of no Monday, and "é preciso reservar?", "por que reservar?", are no order. */
+const NO_ORDER = /\b(?:segunda|quarta|quinta|sexta) aula\b|= preciso\b|\b(?:por|para|pra) ?que\b/u;
+/** Whether it is an order to book, or to give back. "Não cancela" is neither. */
+function orderIn(text: string): 'takes' | 'gives' | null {
+  if (NOT_OFF.test(text)) return null;
+  if (/\bnao\b/u.test(text)) return NOT_WANTED.test(text) && !BOOKS.test(text) ? 'gives' : null;
+  if (CALLS_OFF.test(text)) return 'gives';
+  return BOOKS.test(text) || WANTS.test(text) ? 'takes' : null;
+}
+/** "Reserve o projetor 2 para quinta": what is wanted and the day, when one is said. It is done at once, so that every
+ * word of it has to be known: "o cabo do projetor", "só se chover" and "depois de amanhã" are something else. */
 function wished(text: string): Reading['booking'] {
-  const said = LENT.exec(text);
-  const gives = GIVES.test(text);
-  const isAsked = TAKES.test(text) && !/\bnao\b/u.test(text);
-  if (!said || ASKS_OF_IT.test(text) || !(gives || isAsked)) return null;
+  const order = orderIn(text);
+  const [said, ...others] = text.matchAll(new RegExp(LENT, 'gu'));
+  const [weekday = null, ...more] = new Set((text.match(DAY_SAID) ?? []).map(dayOf));
+  if (!order || !said || others.length + more.length > 0 || NO_ORDER.test(text)) return null;
+  const around = text.replace(LENT, ' ').replace(DAY_SAID, ' ').replace(ASIDE, ' ');
+  if (!wordsIn(around).every((word) => OF_BOOKING.has(word))) return null;
   const numbered = RESOURCES.find(
     ({ kind, name }) => kind === 'projetor' && name.at(-1) === said[2],
   );
   const wish = said[1] ? (numbered?.id ?? 'projetor') : 'sala';
-  const named = DAY_WORDS.findIndex((day) => text.includes(day));
-  let weekday = named > 0 && named < 6 ? named : null;
-  if (/\bamanha\b/u.test(text)) weekday = SCHOOL.today.weekday + 1;
-  if (/\bhoje\b/u.test(text)) weekday = SCHOOL.today.weekday;
-  // "Pro dia da recuperação": nobody here knows which one it is.
-  if (weekday === null && (RECOVERY_SAID.test(text) || /\bdia d[ao]\b/u.test(text))) return null;
-  return { wish, weekday, class: null, gives };
+  return { wish, weekday, class: null, gives: order === 'gives' };
 }
-
-/** The most of a request that is said back. */
-const LONGEST = 60;
+/** By asking whose it is, or whether it is free, nothing is taken and nothing is given back. */
+const ASKS_OF_IT = asWords(
+  String.raw`quem|quando|qua(?:l|is)|que (?:dia|hora|aula)s?|onde|como|cade|tem|t[ei]nh[oa]|consegui|ver|saber|mostr\w+|abr(?:e|a|ir)|reserv(?:as|ad[oa]s?|ei|ou)|livres?`,
+);
+const OF_LENDING = /\b(?:reserv\w+|agenda|livres?|disponive(?:l|is)|ocupad[oa]s?)\b/u;
 /** What is asked of the projectors and of the video room: one of them or, when it is of whose they are, the page
  * where that is. */
-function lentIn(words: string, text: string): Reading | null {
+function lentIn(text: string): Reading | null {
+  const words = text.replace(MISHEARD, 'projetor');
   const booking = wished(words);
-  const isMore = /[#\d]/u.test(words.replace(LENT, ''));
-  if (booking && isMore) return { ...NOTHING, unread: text.trim().slice(0, LONGEST) };
   if (booking) return { ...NOTHING, booking };
+  const isMore = /[#\d]/u.test(words.replace(LENT, ''));
   const isAsked = [LENT, OF_LENDING, ASKS_OF_IT].every((some) => some.test(words));
   const line = 'As reservas estão aqui: as suas, as de outros professores e o que está livre.';
   return isAsked && !isMore ? { ...NOTHING, page: 'semana', line } : null;
@@ -272,8 +296,8 @@ const ON_THE_WAY = new Set(
   `a o as os um e em de da do das dos no na nos nas para pra pro me mim eu quero queria preciso gostaria ver
   ouvir como faco abre abrir abra abri abriu abril mostra mostrar mostre mostrou vai vamos ir volta voltar
   troca trocar muda mudar leva leve levar entra entre entrar bota bote botar coloca coloque colocar escolhe
-  escolher seleciona selecionar acessa acessar mexer arrumar cade agora minha pagina tela turma nota ja
-  por favor gentileza ai la aqui pode poderia voce
+  escolher seleciona selecionar acessa acessar mexer arrumar cade agora minha pagina tela turma nota ja pras pros
+  robo por favor gentileza ai la aqui pode poderia voce
   ${[...PAGES, ...Object.keys(ALSO)].join(' ')}`.split(/\s+/u),
 );
 const wordsIn = (text: string): string[] => plainV1(text).match(/[a-z\d#]+/gu) ?? [];
@@ -335,7 +359,7 @@ const FILLERS = new Set(
   gentileza aluno aluna alunos alunas lanca lancar lance coloca colocar coloque poe por ponha bota botar bote favor
   anota anotar anote marca marcar marque registra registrar registre agora tambem ai ja mas
   muda mudar mude corrige corrigir corrija altera alterar altere atualiza atualizar atualize arruma arrumar arrume
-  pode poderia voce eu quero queria preciso vou dou
+  pode poderia voce eu quero queria preciso vou dou acabei terminei
   , ; . : ! - " “ ”`.split(/\s+/u),
 );
 
@@ -555,6 +579,8 @@ function wordsOf(text: string, heard: boolean) {
   return { stepAt, clauseAt, isGrades, count: words.length };
 }
 
+/** The most of a request that is said back. */
+const LONGEST = 60;
 /** A piece of the request as the teacher said it, with the names back. */
 function asSaid(piece: string, students: readonly Student[]): string {
   const said = piece
@@ -626,7 +652,7 @@ function gradesIn(
 
 /** What asks about a grade, and how many things somebody did: "o Davi fez 2 trabalhos". */
 const NO_GRADE = asWords(
-  String.raw`(?:por|para|pra) ?que|(?:fez|fizeram|levou|entregou|trouxe) \d{1,2} (?:trabalho|prova|caderno|atividade|tarefa|teste|simulado)s?`,
+  String.raw`(?:o|em|por|para|pra) ?que|(?:fez|fizeram|levou|entregou|trouxe) \d{1,2} (?:trabalho|prova|caderno|atividade|tarefa|teste|simulado)s?`,
 );
 /** What a request says, once its class is known: only the plainest ones, and nothing when it is none of
  * them. The grades are of the assessment it names or of the usual one. */
@@ -651,7 +677,7 @@ export function understand(
     .replaceAll('\n', ';');
   // Out loud nobody says where a question ends: the microphone guesses it.
   const words = plainV1(heard ? request.replace(/[?!]/gu, ' ') : request);
-  const lent = lentIn(words, text);
+  const lent = lentIn(words);
   if (lent) return { reading: lent, part };
   const way = wayIn(words);
   // "A recuperação paralela" is not the final one, and "ver o caderno hoje" is no page.
