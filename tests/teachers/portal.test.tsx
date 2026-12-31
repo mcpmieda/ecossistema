@@ -335,13 +335,13 @@ describe('the robot’s field', () => {
     await ask('quantos alunos ficaram de recuperação em 2027');
     expect(
       await screen.findByText(
-        /^De recuperação final, nas suas 3 turmas: 2 de 81 alunos, 1 aprovado e 1 reprovado\. No fim do ano: Alana/u,
+        /^De recuperação final, nas suas 3 turmas: 2 de 81 alunos \(2%\), 1 aprovado e 1 reprovado\. No fim do ano: Alana/u,
       ),
     ).toBeTruthy();
     await ask('desses alunos aí quem foi aprovado');
     expect(
       await screen.findByText(
-        /^De recuperação final e aprovados na matéria, .*: 1 de 81 alunos\./u,
+        /^De recuperação final e aprovados na matéria, .*: 1 de 2 que ficaram nela \(50%\)\./u,
       ),
     ).toBeTruthy();
     expect(finals).toHaveBeenCalledOnce();
@@ -351,7 +351,9 @@ describe('the robot’s field', () => {
     await vi.waitFor(() => expect(sent).toHaveLength(1), 3000);
     await ask('quem reprovou na recuperação?');
     expect(
-      await screen.findByText(/^De recuperação final e reprovados na matéria, no 6A: 1 de 28/u),
+      await screen.findByText(
+        /^De recuperação final e reprovados na matéria, no 6A: 1 de 2 que ficaram nela/u,
+      ),
     ).toBeTruthy();
     expect(finals).toHaveBeenCalledTimes(2);
   });
@@ -731,19 +733,19 @@ describe('the robot’s field', () => {
       expect(document.querySelector('.ts-sheet h1')?.textContent).toMatch(/^9A/u);
     });
     it('answers a question, and says when the requests are over', async () => {
-      say('A recuperação final começa em dezembro.');
+      say('A festa da escola é em dezembro.');
       open('notas');
-      await ask('quando é a recuperação?');
-      expect(await screen.findByText(/começa em dezembro/u)).toBeTruthy();
+      await ask('quando é a festa da escola?');
+      expect(await screen.findByText(/é em dezembro/u)).toBeTruthy();
       claude = { state: 'over', left: { many: 0, until: 'day', ending: true } };
       await ask('e a do ano passado, quando foi?');
       expect(await screen.findByText(/Voltam à meia-noite/u)).toBeTruthy();
       // The next question goes with what was asked, done and said.
       expect(asked[1]!.before).toEqual([
         {
-          asked: 'quando é a recuperação?',
-          did: { do: 'say', line: 'A recuperação final começa em dezembro.' },
-          said: 'A recuperação final começa em dezembro.',
+          asked: 'quando é a festa da escola?',
+          did: { do: 'say', line: 'A festa da escola é em dezembro.' },
+          said: 'A festa da escola é em dezembro.',
         },
       ]);
     });

@@ -3,7 +3,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 import type { ActionV1, AssistantActionV1 } from '../../shared/teachers/assistant-v1';
 import type { FinalV1, TeachersPortalV1 } from '../../shared/teachers/portal-v1';
 import { readAction } from '../../src/teachers/home/actions';
-import { Unread, type Known } from '../../src/teachers/home/answers';
+import { termsTold, Unread, type Known } from '../../src/teachers/home/answers';
 import { numbersFor, withNames } from '../../src/teachers/home/asked';
 import { partToType, standingOf } from '../../src/teachers/home/standing';
 import type { Reading } from '../../src/teachers/home/understand';
@@ -133,7 +133,10 @@ describe('who is in some way', () => {
     const below = at.grades[1]!.filter((one) => standingOf(one, term).level === 'below');
     const { line, found } = read({ ...STUDENTS, of: 'missing', where: [...BELOW] }, at);
     expect(line).toMatch(
-      new RegExp(`^Abaixo de 60% no 1º trimestre, no 6A: ${below.length} de 28 alunos\\. `, 'u'),
+      new RegExp(
+        `^Abaixo de 60% no 1º trimestre, no 6A: ${below.length} de 28 alunos \\(\\d+%\\)\\. `,
+        'u',
+      ),
     );
     expect(found).toHaveLength(below.length);
     const absent = { of: 'absences', part: '', is: '>', value: 5 } as const;
@@ -173,7 +176,9 @@ describe('what is counted, and of whom', () => {
       { ...STUDENTS, of: 'blank', part: 'simulado', where: [blank] },
       known('sala'),
     );
-    expect(line).toMatch(/^Sem nota em Simulado no 1º trimestre, no 6A: 28 de 28 alunos\./u);
+    expect(line).toMatch(
+      /^Sem nota em Simulado no 1º trimestre, no 6A: 28 de 28 alunos \(100%\)\./u,
+    );
     expect(readAction({ ...STUDENTS, of: 'mark', part: 'simulado' }, known('sala'))).toBe(
       'Ainda não há nota em Simulado no 1º trimestre, no 6A.',
     );
@@ -201,8 +206,11 @@ describe('what is counted, and of whom', () => {
     });
     const done = { of: 'undone', part: 'caderno', is: '=', value: 0 } as const;
     expect(read({ ...STUDENTS, where: [done] }, known('hoje')).line).toMatch(
-      /no 1º trimestre, no 6A: 24 de 28 alunos\./u,
+      /no 1º trimestre, no 6A: 24 de 28 alunos \(86%\)\./u,
     );
+    // To be seen, it is that one that opens.
+    const seen = read({ ...STUDENTS, where: [done], open: true }, known('hoje'));
+    expect(seen.open?.class).toBe(first!.id);
   });
   it('is to the least of the whole year, in a list and of one student alike', () => {
     openSchool(twoTerms());
@@ -226,7 +234,7 @@ describe('what is counted, and of whom', () => {
     ]);
     // It is of the class it was asked of, whatever is in sight when the card is touched.
     expect(read(doubt.cards[1]!.action!, known('hoje')).line).toMatch(
-      /^Com nota em Prova acima de 8,0 no 2º trimestre, no 8A: 1 de 24 alunos\./u,
+      /^Com nota em Prova acima de 8,0 no 2º trimestre, no 8A: 1 de 24 alunos \(4%\)\./u,
     );
   });
   it('does not count as not done a parallel test that nobody needed', () => {
@@ -249,7 +257,7 @@ describe('what is counted, and of whom', () => {
     const at = known('sala');
     const needed = at.grades[1]!.filter((one) => !standingOf(one, at.termOf('1')).spared).length;
     expect(needed).toBeGreaterThan(0);
-    expect(line).toContain(`: ${needed} de 28 alunos.`);
+    expect(line).toContain(`: ${needed} de 28 alunos (`);
   });
   it('is not made up without a trimester before, or a class of theirs', () => {
     openSchool(invented());
@@ -291,12 +299,12 @@ describe('a teacher with two subjects in a class', () => {
     openSchool(twoSubjects());
     const at = known('hoje');
     expect(read({ ...STUDENTS, where: [...BELOW] }, at).line).toMatch(
-      /nas suas 3 turmas: \d+ de 81 alunos\. .*\(6A (?:Português|Redação)\)/u,
+      /nas suas 3 turmas: \d+ de 81 alunos \(\d+%\)\. .*\(6A (?:Português|Redação)\)/u,
     );
     // The absences are the same, whatever the subject.
     const absent = { of: 'absences', part: '', is: '>', value: 5 } as const;
     expect(read({ ...STUDENTS, of: 'absences', where: [absent] }, at).line).toMatch(
-      /: 11 de 81 alunos\. \{6A:6\} \(6A\), \{6A:13\} \(6A\)/u,
+      /: 11 de 81 alunos \(14%\)\. \{6A:6\} \(6A\), \{6A:13\} \(6A\)/u,
     );
   });
   it('is answered of both, when it is not said of which', () => {
@@ -442,20 +450,22 @@ describe('how the year ended', () => {
   it('is who took the final recovery, and what came of each', () => {
     const seen = at(ending());
     expect(line(who(of('recovery')), seen)).toBe(
-      'De recuperação final, nas suas 3 turmas: 4 de 81 alunos, 1 aprovado, 2 reprovados (1 com N/C) e 1 aguardando nota. ' +
+      'De recuperação final, nas suas 3 turmas: 4 de 81 alunos (5%), 1 aprovado, 2 reprovados (1 com N/C) e 1 aguardando nota. ' +
         'No fim do ano: {6A:1} (6A), com 62,0; {6A:2} (6A), com 48,5; {6A:3} (6A), N/C; {6A:4} (6A), falta nota. ' +
         'Reprovados pelo regimento, sem recuperação: 1.',
     );
     expect(line(who(of('recovery'), of('passed')), seen)).toBe(
-      'De recuperação final e aprovados na matéria, nas suas 3 turmas: 1 de 81 alunos. No fim do ano: {6A:1} (6A), com 62,0.',
+      'De recuperação final e aprovados na matéria, nas suas 3 turmas: 1 de 4 que ficaram nela (25%). No fim do ano: {6A:1} (6A), com 62,0.',
     );
     // Whoever waits for a grade did not pass, nor fail.
-    expect(line(who(of('passed')), seen)).toMatch(/: 77 de 81 alunos\. .* Aguardando nota: 1\.$/u);
+    expect(line(who(of('passed')), seen)).toMatch(
+      /: 77 de 81 alunos \(95%\)\. .* Aguardando nota: 1\.$/u,
+    );
     expect(line(who(of('failed')), seen)).toMatch(
-      /^Reprovados na matéria, nas suas 3 turmas: 3 de 81 alunos\. .* Aguardando nota: 1\.$/u,
+      /^Reprovados na matéria, nas suas 3 turmas: 3 de 81 alunos \(4%\)\. .* Aguardando nota: 1\.$/u,
     );
     expect(line(who(of('pending')), seen)).toBe(
-      'Aguardando nota da recuperação final, nas suas 3 turmas: 1 de 81 alunos. No fim do ano: {6A:4} (6A), falta nota. Com N/C na recuperação final: 1.',
+      'Aguardando nota da recuperação final, nas suas 3 turmas: 1 de 4 que ficaram nela (25%). {6A:4} (6A). Fora esses, com N/C: 1.',
     );
     expect(line({ ...who(of('failed')), classes: ['8A'] }, seen)).toBe(
       'Ninguém reprovado na matéria, no 8A.',
@@ -481,7 +491,7 @@ describe('how the year ended', () => {
       /^Com 60% ou mais no 2º trimestre, no 6A: /u,
     );
     expect(line({ ...who(BELOW[0], of('failed')), when: '2' }, seen)).toBe(
-      'Reprovados na matéria e abaixo de 60% no 2º trimestre, no 6A: 1 de 28 alunos. No fim do ano: {6A:5}, com 20,0.',
+      'Reprovados na matéria e abaixo de 60% no 2º trimestre, no 6A: 1 de 28 alunos (4%). No fim do ano: {6A:5}, com 20,0.',
     );
     const most: ActionV1<'classes'> = {
       ...CLASSES,
@@ -510,7 +520,7 @@ describe('how the year ended', () => {
     expect(one(6, seen)).toMatch(/^\{6A:6\} \(6A\): passou sem recuperação\. /u);
     const year = line({ ...CLASSES, classes: ['6A'], when: 'year' }, seen);
     expect(year).toMatch(
-      / De recuperação final: 4\. No fim do ano, na matéria: 24 aprovados \(1 na recuperação\), 3 reprovados \(1 pelo regimento\) e 1 aguardando nota\.$/u,
+      / De recuperação final: 4\. No fim do ano, na matéria: 24 aprovados \(86%, 1 na recuperação\), 3 reprovados \(11%, 1 pelo regimento\) e 1 aguardando nota\.$/u,
     );
     const study = numbersFor({ do: 'study', classes: ['6A'], who: [], when: '' }, seen);
     expect(study).toContain(year);
@@ -527,22 +537,22 @@ describe('how the year ended', () => {
       first: 'most',
     };
     expect(line({ ...failed, of: 'final' }, seen)).toBe(
-      'De recuperação final, nas suas 3 turmas: 4 de 81 alunos. No fim do ano, na matéria: 77 aprovados (1 na recuperação), 3 reprovados (1 pelo regimento) e 1 aguardando nota.',
+      'De recuperação final, nas suas 3 turmas: 4 de 81 alunos (5%). No fim do ano, na matéria: 77 aprovados (95%, 1 na recuperação), 3 reprovados (4%, 1 pelo regimento) e 1 aguardando nota.',
     );
     expect(line(failed, seen)).toBe(
-      'Reprovados na matéria, nas suas 3 turmas: 6A, 3 alunos; 8A e 9A, 0 alunos.',
+      'Reprovados na matéria, nas suas 3 turmas: 6A, 3 (11%); 8A, 0; 9A, 0.',
     );
     expect(line({ ...failed, classes: ['6A'] }, seen)).toMatch(
-      /^Reprovados na matéria, no 6A: 3 de 28 alunos\. /u,
+      /^Reprovados na matéria, no 6A: 3 de 28 alunos \(11%\)\. /u,
     );
   });
   it('is of each subject, and counts nobody twice', () => {
     const seen = at(ending(twoSubjects()));
     expect(line({ ...who(of('recovery')), classes: ['6A'] }, seen)).toMatch(
-      /, em 6A Português e 6A Redação: 4 de 28 alunos\. No fim do ano: /u,
+      /, em 6A Português e 6A Redação: 4 de 28 alunos \(14%\)\. No fim do ano: /u,
     );
     expect(line({ ...CLASSES, of: 'final', classes: ['6A'] }, seen)).toMatch(
-      /^De recuperação final, em Português: 4 de 28 alunos\. .* De recuperação final, em Redação: 4 de 28 alunos\. /u,
+      /^De recuperação final, em Português: 4 de 28 alunos \(14%\)\. .* De recuperação final, em Redação: 4 de 28 alunos \(14%\)\. /u,
     );
   });
 });
@@ -559,21 +569,92 @@ describe('the classes', () => {
   });
 });
 
+describe('how many there are', () => {
+  const size = (classes: string[], page: 'hoje' | 'sala' = 'hoje') =>
+    read({ ...CLASSES, of: 'size', classes }, known(page)).line;
+  it('is of all the classes, each once, or of one', () => {
+    openSchool(twoSubjects());
+    expect(size(['todas'])).toBe(
+      'Você tem 3 turmas de Português e Redação, com 81 alunos: 6A, 28; 8A, 24; 9A, 29.',
+    );
+    expect(size([], 'sala')).toBe('O 6A tem 28 alunos.');
+    // Asked as if they were compared by it, it is the same.
+    expect(read({ ...STUDENTS, of: 'size', classes: ['8A'] }, known('hoje')).line).toBe(
+      'O 8A tem 24 alunos.',
+    );
+  });
+});
+
+describe('what is still to be typed', () => {
+  const blank = (classes: string[], term: number, when: ActionV1<'classes'>['when'] = '') =>
+    read({ ...CLASSES, of: 'blank', classes, when }, known('hoje', SCHOOL.classes[0]!, term)).line;
+  it('is counted class by class and, in one of them, is whose grade in what', () => {
+    openSchool(invented());
+    expect(blank([], 1)).toMatch(
+      /^Faltam \d+ notas no 1º trimestre, nas suas 3 turmas: .*6A, 3.*\. Ainda sem nenhuma nota: Simulado, em 6A/u,
+    );
+    expect(blank(['6A'], 1)).toBe(
+      'Faltam 3 notas no 1º trimestre, no 6A: Prova, de {6A:26}, {6A:27} e {6A:28}. Ainda sem nenhuma nota: Simulado.',
+    );
+  });
+  it('is of one assessment when it is said, and says when the trimester closed', () => {
+    openSchool(twoTerms());
+    expect(blank(['6A'], 1)).toMatch(/^3 notas em branco no 1º trimestre, que já fechou, no 6A: /u);
+    openSchool(invented());
+    const prova: ActionV1<'classes'> = {
+      ...CLASSES,
+      of: 'blank',
+      part: 'prova',
+      classes: ['todas'],
+    };
+    expect(read(prova, known('hoje')).line).toMatch(
+      /^Faltam \d+ notas em Prova no 1º trimestre, nas suas 3 turmas: .*6A, 3/u,
+    );
+  });
+});
+
+describe('when a trimester closes', () => {
+  it('is said of the one asked for or, without it, of the one that is on and the next', () => {
+    openSchool(twoTerms());
+    const next =
+      'O 3º trimestre ainda não começou: começa em 6 de setembro, daqui a 180 dias, e vai até 17 de dezembro.';
+    expect(termsTold(null)).toBe(
+      `O 2º trimestre está aberto desde 17 de maio, com notas até 3 de setembro, daqui a 177 dias. ${next}`,
+    );
+    expect(termsTold(3)).toBe(next);
+    expect(termsTold(1)).toBe('O 1º trimestre foi de 8 de fevereiro a 14 de maio e já fechou.');
+    expect(termsTold(4)).toBe('A recuperação final abre quando o 3º trimestre fechar.');
+    const [first] = SCHOOL.classes;
+    openSchool({
+      ...twoTerms(),
+      today: '2027-06-01',
+      releases: [{ term: 1, classId: first!.classId, subject: 'PORTUGUÊS', until: '2027-06-04' }],
+    });
+    expect(termsTold(1)).toBe(
+      'O 1º trimestre foi de 8 de fevereiro a 14 de maio e já fechou: as notas foram até 14 de maio. Mas está aberto no 6A.',
+    );
+  });
+});
+
 describe('the lessons', () => {
   const day = (day: number, name = '') =>
     read({ do: 'lessons', day, class: name }, known('hoje')).line;
   it('are the ones of the day and, without school, the usual ones too', () => {
     openSchool(twoTerms());
     expect(day(1)).toBe(
-      'Segunda-feira, 15 de março, não há aula (Feriado da cidade). No horário normal, você tem 1 aula: 08:30 6A.',
+      'Segunda-feira, 15 de março, não há aula (Feriado da cidade). No horário normal, você tem 1 aula, das 08:30 às 09:15: 08:30 6A.',
     );
-    expect(day(3)).toBe('Quarta-feira, 10 de março, você tem 2 aulas: 08:30 6A e 10:15 8A.');
+    expect(day(3)).toBe(
+      'Quarta-feira, 10 de março, você tem 2 aulas, das 08:30 às 11:00: 08:30 6A e 10:15 8A.',
+    );
     expect(day(6)).toBe('Sábado, 13 de março, você não tem aula.');
     expect(day(0, '9A')).toBe(
-      'Próxima aula: amanhã, 07:00, 9A. Na semana normal, 2 aulas no 9A: terça 07:00, quinta 07:00.',
+      'Próxima aula: amanhã, das 07:00 às 07:45, 9A. Na semana normal, 2 aulas no 9A: terça 07:00, quinta 07:00.',
     );
     // At 08:52 the one that is on is not the next one.
-    expect(day(0)).toMatch(/^Agora, 6A, até 09:15\. Próxima aula: hoje, 10:15, 8A\. /u);
+    expect(day(0)).toMatch(
+      /^Agora, 6A, até 09:15\. Próxima aula: hoje, das 10:15 às 11:00, 8A\. /u,
+    );
   });
 });
 

@@ -360,7 +360,7 @@ const maskOf = ({ students, about, own }: SchoolV1, heard: boolean) => {
  * asked for no student's name, and a whole one does not go. */
 const rulesOf = ({ lessons, students }: SchoolV1): string =>
   lessons
-    ? `${RULES_V1}\n\nENSINADO POR ESTA ESCOLA\n${maskerV1([students], { refOf, heard: false, isWhole: true })(lessons)}`
+    ? `${RULES_V1}\n\nENSINADO POR ESTA ESCOLA, a regra mais nova primeiro. Se duas se contradizem, vale a de cima.\n${maskerV1([students], { refOf, heard: false, isWhole: true })(lessons)}`
     : RULES_V1;
 
 /** What a request asks for, as Claude reads it: one more of today's, and what it cost in the month. */

@@ -169,6 +169,8 @@ const IS_NUMBER = /^(?:\d+|sete?|seis|oito|nove)(?: [ae](?: mei[oa])?)?$|\d[.,]\
 /** What comes before a class, or opens one. */
 const BEFORE_CLASS = /^(?:[nd][ao]|pr[ao]|ao|turma)$/iu;
 const FEW = 3;
+/** Said to somebody in the room: "senta" is not "sem nota". */
+const TO_THE_ROOM = /^(?:sent|levant)/iu;
 /** "Nono", "6" and what sounds like them. */
 const YEAR_SOUNDS = ['6º', '7º', '8º', '9º', '6', '7', '8', '9'].map(soundsOf);
 const isYear = ({ word, isUsual }: Word) =>
@@ -252,6 +254,7 @@ export function swapsIn(
   const pieces = piecesOf(clean, hasClass ? rest : clean);
   const swaps = pieces.flatMap((piece): Swap[] => {
     const { text, sounds, from, to, inside } = piece;
+    if (inside.some(({ word }) => TO_THE_ROOM.test(word))) return [];
     const at = { piece: text, from, to, hasNumber: /\d/u.test(text) };
     const isOne = !hasClass && isClassHere(piece);
     const ofYear = isOne ? things.filter(({ year }) => year?.includes(sounds)) : [];

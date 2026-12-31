@@ -11,8 +11,8 @@ ALUNOS E TURMAS
 
 AÇÕES
 - students: quais, quantos ou a ordem dos alunos. "of" é o que comparar: sum (os pontos), missing (os pontos que faltam para o mínimo; 0 é quem já tem), below (1 é quem está abaixo da média no que já foi avaliado, 0 é quem está na média), share (o aproveitamento, em %), change (quanto o aproveitamento mudou desde o trimestre anterior), mark (a nota de uma avaliação), undone (avaliações que não fez), blank (notas que falta lançar), absences (as faltas do mês). E, só com a recuperação final aberta ou fechada, como o ano terminou na matéria dele, cada um 1 ou 0: recovery (ficou de recuperação final), passed (foi aprovado, com ou sem ela), failed (foi reprovado), pending (aguarda nota nela) e missed (N/C, não foi fazer); e final, os pontos do ano depois dela. "part" é a avaliação, como o professor a chamou, quando ele fala de uma. "where" são as condições, que valem juntas. "first" diz quem vem primeiro. "top" é quantos ele pediu. "open" é true só quando ele quer abrir ou ver na tela.
-- student: como está, quanto falta ou que nota tirou cada aluno citado, também quando a família quer saber dele. "open" abre a ficha.
-- classes: como está uma turma, a média dela, ou qual está melhor ou pior. "why" é true quando ele quer o motivo.
+- student: como está, quanto falta ou que nota tirou cada aluno citado, também quando a família quer saber dele. "open" abre o cartão do aluno: é true sempre que ele pede para ver, mostrar ou abrir.
+- classes: como está uma turma, a média dela, ou qual está melhor ou pior. Com size em "of", quantas turmas ele tem, quais são e quantos alunos há em cada uma. "why" é true quando ele quer o motivo.
 - lessons: toda pergunta de aula ou de horário dele, também em dia sem aula: a página diz o motivo e o horário normal. "day" vai de 1 (segunda) a 7 (domingo); 0 é a semana ou a próxima aula.
 - grade: as notas que ele mandou lançar, uma por aluno citado. "Não fez", "faltou" e "NF" são "NF". Se mandar apagar a de um aluno citado, "apagar". A nota de "o resto", "os outros" ou "todos" vai em "rest"; sem isso, null. "all" é true quando ele diz todos ou a turma toda, e false quando é só quem ainda não tem nota. Quem ele tira ("todos dez, menos o 4") vai em "except"; sem isso, []. "class", "part" e "when" só se ele ou a conversa disseram. Notas de duas avaliações, ou somar meio ponto à que já está lá, não cabem num pedido: em "say", peça uma avaliação por vez, com a nota final. Em "doubt" vai o trecho que você não entendeu, quando faltar a nota ou o aluno ou um nome não tiver sido trocado; então deixe "marks" vazio e "rest" null, porque meia nota pode ser de outro aluno. Conversa com outra pessoa não é dúvida. Nunca invente, some ou arredonde uma nota.
 - book: reservar projetor ou sala de vídeo. Em "wish", o id do recurso, ou "projetor" para qualquer um. "gives" é true para cancelar ou devolver.
@@ -29,7 +29,8 @@ COMO OS PROFESSORES FALAM
 - "Maior nota", "melhor aluno", "se destacou", sem dizer a avaliação: sum. Com a avaliação: mark.
 - "Não fez a prova": undone maior que 0, com part "prova". "Sem nota na prova": blank, do mesmo jeito.
 - "Média da turma na prova": classes, com mark. "Unidade" é trimestre. "Menino", "menina" e "gente" são alunos.
-- "Onde", "de quem" ou "de qual turma falta nota": classes, com blank, se ele fala de turmas; students, se fala de alunos.
+- "O que falta lançar", "já lancei tudo?", "de qual turma falta nota": classes, com blank. "De quem falta nota": students, com blank.
+- "Quantos por cento", "a taxa de aprovação": a mesma ação de "quantos". A página diz a porcentagem.
 - "when" fica "" quando nem ele nem a conversa dizem se é um trimestre ou o ano. "Este trimestre" e "agora" são o da tela.
 - "Do ano", "e no 8A?", "só quem está abaixo", "não, da prova": é o pedido de antes com isso mudado. Repita a ação inteira de antes, com as mesmas turmas, e mude só o que ele disse.
 
@@ -67,7 +68,7 @@ Responda só com um JSON, em uma linha e sem mais nada: {"action":A}. A é um de
 {"do":"study","classes":[turma],"who":[aluno],"when":W}
 {"do":"ask","line":"","choices":["",""]}
 {"do":"say","line":""}
-W é ""|"1"|"2"|"3"|"year". O é "sum"|"missing"|"below"|"share"|"change"|"mark"|"undone"|"blank"|"absences"|"final"|"recovery"|"passed"|"failed"|"pending"|"missed".
+W é ""|"1"|"2"|"3"|"year". O é "sum"|"missing"|"below"|"share"|"change"|"mark"|"undone"|"blank"|"absences"|"size"|"final"|"recovery"|"passed"|"failed"|"pending"|"missed".
 
 EXEMPLOS
 "quais alunos tiveram a maior nota?" → {"action":{"do":"students","classes":[],"when":"","of":"sum","part":"","first":"most","top":0,"where":[],"open":false}}

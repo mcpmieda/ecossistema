@@ -3938,3 +3938,20 @@ não ficar lá o tempo todo pra o professor não precisar ficar o tempo todo ape
 - Na sala, com os alunos da resposta acesos, tocar num aluno não a tira; tocar no chão, sim.
 - **Só a resposta sai.** Nota que espera o "Gravar" fica até ele gravar ou descartar, e a pergunta seguinte ainda pode ser "e no 7B?".
 - Não há tempo contado para a resposta longa: cada um lê no seu ritmo. Aviso curto continua saindo em 9 segundos.
+
+## BN-DEC-173 - Perguntas simples saem de graça, e pedir para ver um aluno abre o cartão dele
+
+**Data:** 30/12/2026. **Origem:** responsável: à pergunta "Posso ensinar essas a sair de graça?", respondeu "Sim"; e ensinou ao robô, no
+Painel: "Quando o professor pedir pra ver a nota de um aluno, abrir no cartão desse aluno."
+
+- A página responde sozinha: quantas turmas e alunos o professor tem, o que falta lançar, quando o trimestre e a recuperação final abrem
+  e fecham, a que horas ele entra e sai e com que turma está, e a porcentagem de tudo o que conta.
+- A porcentagem é de todos os alunos da turma ou das turmas. Do que aconteceu na recuperação final, é de quem ficou nela.
+- **"Quantos meninos" e "quantas alunas" continuam sem resposta:** o robô não separa por sexo.
+- Pedir para ver, mostrar ou abrir a nota de um aluno abre o cartão dele, com a nota dita junto. "Quanto a Ana tirou?" só responde.
+- Na página de todas as turmas, a pergunta que não diz a turma é da turma da resposta que ainda está na tela. Fechada a resposta, é de todas.
+- Antes do fim do ano, "quem já passou" é quem já tem o mínimo do ano. "Quem vai reprovar" e, no último trimestre, "quem vai ficar de
+  recuperação" são pela soma do ano, e não pela do trimestre.
+- "Quem passou e quem reprovou" traz os nomes de quem reprovou e quantos passaram.
+- As regras escritas em "Ensinar o robô" valem só para o pedido que vai à IA. O que for para todos os pedidos entra também no portal. Se
+  duas se contradizem, vale a mais nova, que é a de cima da lista.

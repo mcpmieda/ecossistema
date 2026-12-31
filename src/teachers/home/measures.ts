@@ -23,6 +23,12 @@ export const together = new Intl.ListFormat('pt-BR');
 export const total = (values: readonly number[]) => values.reduce((sum, value) => sum + value, 0);
 export const round = (value: number) => Math.round(value * 100) / 100;
 export const many = (value: number, one: string) => `${value} ${one}${value === 1 ? '' : 's'}`;
+/** "96%" and, of next to none or of nearly all, "0,3%". */
+export function percentOf(some: number, all: number): string {
+  const share = (some / all) * 100;
+  const digits = share < 1 || share > 99 ? 1 : 0;
+  return `${share.toLocaleString('pt-BR', { maximumFractionDigits: digits })}%`;
+}
 export const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 const small = (text: string) => text.charAt(0).toLowerCase() + text.slice(1);
 
@@ -96,6 +102,10 @@ export const ENDED_AS = {
 } as const satisfies Partial<Record<MeasureV1['of'], readonly End[]>>;
 /** What is of the end of the year, whatever the trimester. */
 export const isOfEnd = ({ of }: Pick<MeasureV1, 'of'>) => of === 'final' || of in ENDED_AS;
+/** Whoever is one of these took the final recovery. */
+export const IN_IT = new Set<MeasureV1['of']>(['recovery', 'pending', 'missed']);
+export const tookIt = ({ of, value }: ActionV1<'students'>['where'][number]) =>
+  IN_IT.has(of) && value === 1;
 /** What a student has of something in a period; null while there is nothing, or the class has not that
  * assessment. */
 export function valueOf(
@@ -112,6 +122,8 @@ export function valueOf(
   switch (of) {
     case 'absences':
       return student.absences;
+    case 'size':
+      return 1;
     case 'final':
       return end()?.total ?? null;
     case 'recovery':
@@ -132,7 +144,8 @@ export function valueOf(
     case 'blank':
       // One that nobody has yet is only still to be typed when it is the one asked for.
       return parts.filter(
-        (one) => (part || hasStarted(students, one.id)) && isMissing(student, one),
+        (one) =>
+          (part || hasStarted(students, one.id)) && isMissing(student, one) && !isSpared(one),
       ).length;
     case 'change': {
       const [before, after] = [terms.slice(0, 1), terms.slice(-1)].map((one) =>
@@ -195,6 +208,7 @@ export const WORDS: Record<MeasureV1['of'], Words> = {
     noun: 'faltas no mês',
     text: (value) => (value ? many(value, 'falta') : 'nenhuma falta'),
   },
+  size: { most: 'Mais alunos', least: 'Menos alunos', noun: 'alunos', text: String },
   final: {
     most: 'Mais pontos no fim do ano',
     least: 'Menos pontos no fim do ano',
@@ -266,6 +280,9 @@ function someOf({ of, part }: MeasureV1): string | null {
   if (of === 'blank') return part ? `sem nota em ${part}` : 'com nota em branco';
   return null;
 }
+/** How far from the least and, with nothing missing to it, "com o mínimo". */
+const toLeast = ({ is, value }: Condition) =>
+  is === '=' && !value ? 'com o mínimo' : `${SIGNS[is].far} ${pointsText(value)} do mínimo`;
 /** "Abaixo de 60%", "sem fazer Prova", "com nota em Prova acima de 8,0". */
 export function conditionOf(condition: Condition): string {
   const { of, part, is, value } = condition;
@@ -275,7 +292,7 @@ export function conditionOf(condition: Condition): string {
   if (of === 'change' && value === 0) return is.startsWith('<') ? 'em queda' : 'em alta';
   const some = hasOne && !holds(condition, 0) ? someOf(condition) : null;
   if (some) return some;
-  if (of === 'missing') return `${SIGNS[is].far} ${pointsText(value)} do mínimo`;
+  if (of === 'missing') return toLeast(condition);
   const limit = isCount(of) ? String(value) : WORDS[of].text(value);
   return `com ${WORDS[of].noun}${ofPart(part)} ${SIGNS[is].words} ${limit}`;
 }
