@@ -172,7 +172,7 @@ const IS_YEAR = new RegExp(`^${YEAR}$`, 'u');
 /** "O sétimo na prova", "o sexto pra eu ver", "o oitavo tem": what comes next is a word, and no letter. With "a" said,
  * nothing more is of the class. */
 const NO_LETTER = new RegExp(
-  `^${YEAR} (?:a .*|(?:n[ao]s?|em|pr[ao]s?|para|por|com|hoje|amanha|agora|ja|ainda|ai|e|que|quem|como|tem|teve|ta|esta|estao|foi|vai|anda|fic\\w+|ganh\\w+|precis\\w+|quant\\w+)(?: .*)?)$`,
+  String.raw`^${YEAR} (?:a .*|(?:n[ao]s?|em|pr[ao]s?|para|por|com|hoje|amanha|agora|ja|ainda|ai|e|que|quem|como|tem|teve|ta|esta|estao|foi|vai|anda|fic\w+|ganh\w+|precis\w+|quant\w+)(?: .*)?)$`,
   'u',
 );
 /** "Da nona": the "da" is no piece of it. */
