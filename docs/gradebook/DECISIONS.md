@@ -3985,3 +3985,16 @@ sairia"; na sala, "pode ser sim com essa luz" de cima do aluno.
   trimestre errado.
 - **Substitui**, da BN-DEC-173, ""Quanto a Ana tirou?" só responde": agora também mostra. Pedir para ver continua abrindo o cartão.
 - O que o robô diz fica num balão de outra cor, separado do campo de digitar, para o professor ver onde escreve. O campo diz só "Peça algo aqui".
+
+## BN-DEC-176 - A sala é vista da porta, com cadeira para todos e a escola em volta
+
+**Responsável, 31/12/2026**, sobre a tela da Sala do Portal do Professor.
+
+- A sala aparece sempre da porta, no computador e no celular: é o que se vê primeiro ao entrar. No celular a câmera fica mais alta,
+  para caber na tela em pé. O Mapa de Sala continua visto de cima, com o quadro no alto, porque serve para arrumar os lugares.
+- Toda sala tem 36 carteiras, em seis filas de seis. A maior turma de 2026 tem 35 alunos, e a carteira do xerife continua vazia.
+- O resto da escola aparece esmaecido em volta da sala, também no celular.
+- Trocar de turma na Sala não pisca nem sobe à visão da escola: a sala apaga, a câmera desliza até a outra e ela acende. Vale para a
+  barra, a busca e o robô. Quem escolhe outra turma no meio do caminho não espera; duas turmas da mesma sala trocam sem movimento.
+- Cada aluno com espaço em volta e o nome embaixo do rosto.
+- **Substitui** o pedido de 28/12/2026 de guardar as medidas de todas as vistas: as do fundo e na diagonal saíram.

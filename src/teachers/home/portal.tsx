@@ -257,8 +257,8 @@ export function HomePortal({
     booked: bookings.mine,
     onOpen: (to) => {
       if (to.group !== classId) {
-        setClassId(to.group);
         forget();
+        if ((to.page ?? tab) !== tab || !flight.slide(classOf(to.group))) setClassId(to.group);
       }
       if (to.term) pickTerm(SCHOOL.terms.find(({ id }) => id === to.term));
       if (to.part) setPartId(to.part);
@@ -328,7 +328,6 @@ export function HomePortal({
     if (value !== null && waiting.length === 1 && waiting[0]!.id === student)
       assistant.finished(group, id);
   };
-  const shownHere = asked?.group === classId ? asked : null;
   const placeName = ({ group: id, part: what, student: who }: Place) => {
     const own = SCHOOL.classes.find((item) => item.id === id);
     // Typed on this device in the page of another year, or before the class went to another teacher.
@@ -366,10 +365,10 @@ export function HomePortal({
   const pickClass = (id: string) => {
     // What the robot said was of the class that was there.
     assistant.close();
-    setClassId(id);
     setStudentId(null);
     forget();
     if (lens === 'regua') setLens('todos');
+    if (!flight.slide(classOf(id))) setClassId(id);
   };
   const pickLens = (next: Lens) => {
     setLens(next);
@@ -398,8 +397,24 @@ export function HomePortal({
     pickClass(id);
     go('notas');
   };
-  const listed = [students, gone].find((list) => list.some(({ id }) => id === studentId));
-  const student = listed?.find(({ id }) => id === studentId);
+  const terms = <TermChoices tab={tab} term={term} recovering={recovering} onChange={pickTerm} />;
+  const subjects = <SubjectChoices group={group} onChange={pickClass} />;
+  const flight = useSchoolFlight({
+    tab,
+    phone,
+    group,
+    classes,
+    current,
+    subjects,
+    isRoomFree: asked === null && answer.kind !== 'reading',
+    onPick: pickClass,
+    onClass: setClassId,
+  });
+  /** Nobody is open, asked for or lit while the camera flies: the room is as in its picture. */
+  const openId = flight.isFlying ? null : studentId;
+  const shownHere = !flight.isFlying && asked?.group === classId ? asked : null;
+  const listed = [students, gone].find((list) => list.some(({ id }) => id === openId));
+  const student = listed?.find(({ id }) => id === openId);
   const studentPanel = student ? (
     <StudentPanel
       group={group}
@@ -453,28 +468,17 @@ export function HomePortal({
       }),
     tell,
   );
-  const subjects = <SubjectChoices group={group} onChange={pickClass} />;
-  const terms = <TermChoices tab={tab} term={term} recovering={recovering} onChange={pickTerm} />;
   const finder = (
     <Finder grades={grades} onClass={(id) => openClassroom(id)} onStudent={openStudent} />
   );
 
-  const flight = useSchoolFlight({
-    tab,
-    phone,
-    group,
-    classes,
-    current,
-    subjects,
-    isRoomFree: asked === null && answer.kind !== 'reading',
-    onClass: pickClass,
-    onPlainRoom: () => pickLens('todos'),
-  });
+  const stopFlight = useRef(flight.stop);
+  stopFlight.current = flight.stop;
   useEffect(() => {
     const change = () => {
       const next = tabNow();
       setTab(next);
-      if (next !== 'sala') flight.stop();
+      if (next !== 'sala') stopFlight.current();
       setStudentId(coming.current);
       coming.current = null;
       setOneByOne(null);
@@ -493,7 +497,7 @@ export function HomePortal({
     term: here,
     phone,
     part,
-    studentId,
+    studentId: openId,
     studentPanel,
     seating: seating.seating,
   };
@@ -526,7 +530,7 @@ export function HomePortal({
             key={term.id}
             {...shared}
             when={whenOf(classId, now)}
-            lens={lens}
+            lens={flight.isFlying ? 'todos' : lens}
             onLens={pickLens}
             onMark={setPartId}
             onStudent={pickStudent}
@@ -653,7 +657,9 @@ export function HomePortal({
         data-page={tab}
         data-flight={flight.flight ?? undefined}
         data-flown={flight.hasFlown}
+        data-leaving={flight.next !== null}
         data-typing={typing}
+        data-robot={!typing && SCHOOL.assistant.on}
         style={toneOf(group.subject)}
         onContextMenu={pageMenu.onContextMenu}
       >
@@ -675,7 +681,7 @@ export function HomePortal({
                 tab={tab}
                 phone={phone}
                 isOfClass={isOfClass}
-                group={group}
+                group={flight.next ?? group}
                 grades={saved}
                 termOf={termOf}
                 current={current}

@@ -14,8 +14,8 @@ import { subjectName } from '../subjects';
 import { Face } from '../ui';
 import wood from './assets/madeira.webp';
 import { written, type Shown } from './assistant';
-import { Figure, metreAt, sizeIn } from './figure';
-import { desksOf, planOf, ROOM_VIEW, seatsFor, type Plan } from './plans';
+import { Figure, figuresIn } from './figure';
+import { desksOf, planOf, seatsFor, type Plan } from './plans';
 import { RoomScreen, useStage } from './room';
 import { seated as seatedIn, type Seating } from './seating';
 import { reducedMotion } from './device';
@@ -281,15 +281,13 @@ export function Classroom({
   phone: boolean;
 }>) {
   const size = phone ? 'phone' : 'desk';
-  const plan = planOf(group.room, phone ? 'phone' : ROOM_VIEW);
+  const plan = planOf(group.room, phone ? 'phone' : 'door');
   const { ratio, rise } = RULERS[size];
   const floor = 100 - (100 * plan.width) / plan.height / ratio;
   const order = seatedIn(seating, students, desksOf(group.room));
   const seats = seatsFor(plan, order.length);
   const seatOf = (student: Student) => order.indexOf(student.id);
-  /** The students are drawn at the desks from the cameras they were drawn for. */
-  const figures = phone || ROOM_VIEW === 'door';
-  const figureSize = sizeIn(plan, phone);
+  const { drawn, metreAt } = figuresIn(plan, phone);
   const { stage, scale } = useStage(phone ? 0.38 : 0.9);
   const [guess, setGuess] = useState(0);
   /** The picture that has come: until it is the room's own, nobody sits in the air. */
@@ -353,12 +351,7 @@ export function Classroom({
   if (spotlight) state = 'sorteio';
 
   return (
-    <div
-      className="tr-room"
-      data-lens={state}
-      data-figures={figures && !places}
-      data-view={phone ? undefined : ROOM_VIEW}
-    >
+    <div className="tr-room" data-lens={state} data-figures={!places} data-drawn={drawn}>
       <div
         className="tr-place"
         data-come={come === plan.light}
@@ -370,11 +363,7 @@ export function Classroom({
         }
       >
         <SchoolAround plan={plan} isDark={dark} />
-        <div
-          className="tr-stage"
-          ref={stage}
-          style={{ '--scale': scale, '--row': plan.row } as CSSProperties}
-        >
+        <div className="tr-stage" ref={stage} style={{ '--scale': scale } as CSSProperties}>
           <img
             ref={picture}
             className="tr-picture"
@@ -429,7 +418,7 @@ export function Classroom({
               const seat = seatOf(student);
               const [x, y] = seats[seat]!;
               /** Whoever is over the room's desks has no chair to be drawn on. */
-              const figure = figures && !places && seat < plan.seats.length;
+              const figure = !places && seat < plan.seats.length;
               const place = places?.get(student.id);
               const spot = spots?.get(student.id);
               const graded = spot?.tone === 'new' || spot?.tone === 'wrong' ? spot : undefined;
@@ -447,7 +436,7 @@ export function Classroom({
                   data-picked={picked}
                   style={
                     {
-                      '--m': figures ? metreAt(plan, figureSize, y) * scale : undefined,
+                      '--m': metreAt(y) * scale,
                       '--wait': `${spot?.wait ?? (index % 9) * 15}ms`,
                       left: `${place?.x ?? x}%`,
                       top: place ? `calc(${floor}% - ${(place.pile + 0.5) * rise + 3}px)` : `${y}%`,
@@ -464,7 +453,7 @@ export function Classroom({
                     onClick={() => onStudent(picked ? null : student.id)}
                   >
                     {figure ? (
-                      <Figure student={student} size={figureSize} index={index}>
+                      <Figure student={student} drawn={drawn} index={index}>
                         <TurningFace student={student} grade={graded} />
                       </Figure>
                     ) : (

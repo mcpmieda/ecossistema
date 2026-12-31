@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { reducedMotion } from './device';
 import { torchTo } from './robot/sizes';
@@ -157,6 +157,14 @@ function Beam({ places }: Readonly<{ places: readonly Element[] }>) {
 
 /** The torch, and another light that runs round every place at once. */
 export function Pointing({ places }: Readonly<{ places: readonly Element[] }>) {
+  // Its place measures the light. Found by the style itself (`:has`), it would be looked for all over the
+  // page at every change of anything in it.
+  useLayoutEffect(() => {
+    for (const place of places) place.toggleAttribute('data-lantern', true);
+    return () => {
+      for (const place of places) place.removeAttribute('data-lantern');
+    };
+  }, [places]);
   return (
     <>
       {places.map((place, index) =>

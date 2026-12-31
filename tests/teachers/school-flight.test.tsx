@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { NOW } from './invented-school';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, beforeAll, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { ComponentProps, ComponentType } from 'react';
 import type SchoolMap from '../../src/teachers/home/school-map';
 import { SCHOOL } from '../../src/teachers/school';
@@ -28,6 +28,7 @@ vi.mock('../../src/teachers/home/school-map', async () => {
       return <p>A escola</p>;
     },
     prepareSchool: async () => undefined,
+    isSchoolReady: () => true,
   };
 });
 let Portal: ComponentType<{ now: number; onLeave: () => void }>;
@@ -99,4 +100,53 @@ it('flies into the class the robot is told to open, as with a touch on it', asyn
   await vi.waitFor(() => expect(location.hash).toBe('#sala'), 3000);
   expect(school.flying).toMatchObject({ way: 'in' });
   expect(school.open.id).toBe(group.id);
+});
+
+describe('from the room of a class to another', () => {
+  const [near, other] = SCHOOL.classes.filter(({ room }) => room !== undefined);
+  const letters = () => document.querySelector('.tr-letters')!.textContent;
+  const pick = (label: string) =>
+    act(async () => void fireEvent.click(screen.getByRole('radio', { name: new RegExp(label) })));
+  const open = async () => {
+    history.replaceState(null, '', '#sala');
+    render(<Portal now={NOW} onLeave={() => undefined} />);
+    await pick(near!.label);
+    // Its files are read once, by the first flight.
+    await act(async () => void (await import('../../src/teachers/home/school-map')));
+  };
+
+  it('goes over the school, and the page is of it once the camera leaves', async () => {
+    const { subject } = other!;
+    // One flight all the way, also to a class of another subject, whose school is another.
+    Object.assign(other!, { subject: 'ciencias' });
+    opened.mockClear();
+    await open();
+    expect(letters()).toBe(near!.label);
+    await pick(other!.label);
+    expect(school.flying).toMatchObject({
+      way: 'across',
+      from: { room: near!.room },
+      to: { room: other!.room },
+    });
+    expect(letters()).toBe(near!.label);
+    await act(async () => school.onTakeOff());
+    expect(letters()).toBe(other!.label);
+    await act(async () => school.onLanded());
+    await vi.waitFor(() => expect(screen.queryByText('A escola')).toBeNull());
+    expect(letters()).toBe(other!.label);
+    expect(opened).toHaveBeenCalledTimes(1);
+    Object.assign(other!, { subject });
+  });
+  it('has the class on the page whoever goes to another one, or to another page, on the way', async () => {
+    await open();
+    await pick(other!.label);
+    await go('notas');
+    expect(screen.getByRole('radio', { name: new RegExp(other!.label) }).ariaChecked).toBe('true');
+    await go('sala');
+    expect(letters()).toBe(other!.label);
+    await pick(near!.label);
+    await pick(other!.label);
+    expect(screen.queryByText('A escola')).toBeNull();
+    expect(letters()).toBe(other!.label);
+  });
 });

@@ -3,21 +3,18 @@ import { School, X } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { SchoolClass } from '../school';
 import { go, type Tab } from './pages';
-import { planOf, ROOM_VIEW } from './plans';
+import { planOf, type Plan } from './plans';
 import type { Flying } from './school-map';
 
 /** The 3D comes by itself while nobody is waiting for anything, or when it is opened. */
-let SchoolMapHere: SchoolMap | undefined;
-const bringSchool = async () => {
-  const school = await import('./school-map');
-  SchoolMapHere = school.default;
-  return school;
-};
-type SchoolMap = Awaited<ReturnType<typeof bringSchool>>['default'];
+const bringSchool = async () => (schoolHere = await import('./school-map'));
+type SchoolFiles = typeof import('./school-map');
+type SchoolMap = SchoolFiles['default'];
+let schoolHere: SchoolFiles | undefined;
 /** Drawn at once when it is there: React's own waiting would hold it back a moment more. */
 function useSchoolMap(isAsked: boolean): SchoolMap | undefined {
   const [found, setFound] = useState<SchoolMap>();
-  const known = found ?? SchoolMapHere;
+  const known = found ?? schoolHere?.default;
   useEffect(() => {
     if (isAsked && !known)
       bringSchool().then(
@@ -63,15 +60,12 @@ export const SchoolButton = ({
 );
 
 /** The room's own picture, for the camera to fly to; none while the class has no room. */
-const landingOf = ({ room }: SchoolClass, phone: boolean) =>
-  // The preview's other ways of seeing a room have their own cameras.
-  room === undefined || (!phone && ROOM_VIEW !== 'door')
-    ? null
-    : { plan: planOf(room, phone ? 'phone' : 'door'), phone };
+const planFor = ({ room }: SchoolClass, phone: boolean) =>
+  room === undefined ? null : planOf(room, phone ? 'phone' : 'door');
 
 /**
  * The school seen from above, where a class is chosen by its room, and the camera's way between it and
- * a room: the room's page is under it from one end of the flight to the other.
+ * a room, or from one room to another: the room's page is under it from one end to the other.
  */
 export function useSchoolFlight({
   tab,
@@ -81,8 +75,8 @@ export function useSchoolFlight({
   current,
   subjects,
   isRoomFree,
+  onPick,
   onClass,
-  onPlainRoom,
 }: {
   tab: Tab;
   phone: boolean;
@@ -93,16 +87,19 @@ export function useSchoolFlight({
   subjects: ReactNode;
   /** Nothing is asked or answered over the room: the camera may leave from it. */
   isRoomFree: boolean;
+  /** A class was chosen in the school. */
+  onPick: (id: string) => void;
+  /** The page is of this class from now on. */
   onClass: (id: string) => void;
-  /** The room with its students and nothing else, as the camera sees it. */
-  onPlainRoom: () => void;
 }) {
   /** The page the school was opened from: the class chosen there opens on it. */
   const cameFrom = useRef<Tab>('sala');
   /** The camera is on its way over the school to this room or from it, with the room's page over it. */
   const [flying, setFlying] = useState<Flying | null>(null);
   /** Where in the flight it is: the page and the school change places at each end. */
-  const [flight, setFlight] = useState<'in' | 'down' | 'out' | null>(null);
+  const [flight, setFlight] = useState<'in' | 'across' | 'down' | 'out' | null>(null);
+  /** The class it goes to from the room of another, until the page is of it. */
+  const [next, setNext] = useState<SchoolClass | null>(null);
   /** The room the school rises from, when that room has no flight of its own. */
   const [risesFrom, setRisesFrom] = useState<number>();
   /** The class whose room it flew to: its picture does not come closer again. */
@@ -116,28 +113,35 @@ export function useSchoolFlight({
     clearTimeout(landing.current);
     if (isOnTheWay.current) setBroken((times) => times + 1);
     isOnTheWay.current = false;
+    // Whoever chose a class and went on to another page has it there.
+    if (next) onClass(next.id);
     setFlying(null);
     setFlight(null);
+    setNext(null);
   };
-  const flyBy = (way: Flying['way'], to: SchoolClass, landing: Omit<Flying, 'way'>) => {
+  const fly = (its: Flying) => {
     isOnTheWay.current = true;
-    onPlainRoom();
-    setFlownTo(to.id);
-    setFlying({ way, ...landing });
+    setFlying(its);
   };
 
   const isOpen = tab === 'escola' || (flying !== null && tab === 'sala');
   const SchoolMap = useSchoolMap(isOpen);
-  /** Where it may fly from here: to every room of the classes or, from one of them, out of it. */
-  const landings = (tab === 'escola' ? classes : [group]).map((one) => landingOf(one, phone));
+  /** Another subject has other classes, and the school is opened anew for them; never on the way. */
+  const its = useRef('');
+  if (!flying) its.current = `${group.subject} ${broken}`;
   useEffect(() => {
     if (!['hoje', 'sala', 'escola'].includes(tab) || flying) return;
     // Whoever asked the browser to spend little gets it when it is asked for.
     if ((navigator as { connection?: { saveData?: boolean } }).connection?.saveData) return;
-    const plans = landings.flatMap((landing) => (landing ? [landing.plan] : []));
+    const others = new Map<number, Plan>();
+    if (tab !== 'hoje')
+      for (const one of classes) {
+        const plan = planFor(one, phone);
+        if (plan) others.set(plan.room, plan);
+      }
     const prepare = () =>
       void bringSchool()
-        .then(({ prepareSchool }) => prepareSchool(plans))
+        .then(({ prepareSchool }) => prepareSchool(planFor(group, phone), [...others.values()]))
         .catch(() => undefined);
     // With the school open, the next thing is to go into one of its rooms.
     const pause = tab === 'escola' ? 0 : PAUSE_MS;
@@ -148,21 +152,44 @@ export function useSchoolFlight({
   const open = () => {
     if (flying) return;
     cameFrom.current = tab === 'hoje' ? 'sala' : tab;
-    const from = tab === 'sala' && isRoomFree ? landingOf(group, phone) : null;
-    if (from) return flyBy('out', group, from);
+    const from = tab === 'sala' && isRoomFree ? planFor(group, phone) : null;
+    if (from) {
+      setFlownTo(group.id);
+      return fly({ way: 'out', from, phone });
+    }
     setRisesFrom(tab === 'sala' ? group.room : undefined);
     go('escola');
   };
   /** Into the room of a class; not where it has no picture of its own to land on. */
   const flyTo = (to: SchoolClass): boolean => {
-    const landing = cameFrom.current === 'sala' ? landingOf(to, phone) : null;
-    if (!landing) return false;
-    onClass(to.id);
-    flyBy('in', to, landing);
+    const plan = cameFrom.current === 'sala' ? planFor(to, phone) : null;
+    if (!plan) return false;
+    onPick(to.id);
+    setFlownTo(to.id);
+    fly({ way: 'in', to: plan, phone });
     setFlight('in');
     // The signs start to leave before the room's page is drawn, which takes a phone a moment.
     requestAnimationFrame(() => setTimeout(() => go('sala')));
     return true;
+  };
+  /** From the open class's room to another's, over the school and at the same height (owner request of
+   * 31/12/2026). False where it does not fly, and the page is to change at once. */
+  const slide = (to: SchoolClass): boolean => {
+    // Whoever is going through the classes does not wait for each one.
+    if (flying) stop();
+    const [from, plan] = [planFor(group, phone), planFor(to, phone)];
+    const isFar = from && plan && from.room !== plan.room;
+    if (tab !== 'sala' || flying || !isFar || !schoolHere?.isSchoolReady()) return false;
+    setNext(to);
+    fly({ way: 'across', from, to: plan, phone, since: performance.now() });
+    return true;
+  };
+  const takeOff = () => {
+    if (!next) return setFlight('out');
+    onClass(next.id);
+    setFlownTo(next.id);
+    setFlight('across');
+    setNext(null);
   };
   const land = () => {
     const arrive = () => (isOnTheWay.current = false);
@@ -179,13 +206,18 @@ export function useSchoolFlight({
   return {
     flight,
     hasFlown: flownTo === group.id,
+    /** The room has its students and nothing else, as the camera sees it. */
+    isFlying: flying !== null,
+    /** Chosen, and not on the page yet. */
+    next,
+    slide,
     /** Asked for, and still on the ground. */
     isTakingOff: flying?.way === 'out' && !flight,
     open,
     /** Into a class of the school in sight, as with a touch on its sign. */
     enter: (to: SchoolClass) => {
       if (!flying && flyTo(to)) return;
-      onClass(to.id);
+      onPick(to.id);
       go('sala');
     },
     stop,
@@ -193,19 +225,19 @@ export function useSchoolFlight({
     school:
       SchoolMap && isOpen ? (
         <SchoolMap
-          key={`${group.subject} ${broken}`}
+          key={its.current}
           classes={classes}
           open={group}
           current={current}
           subjects={subjects}
           onClass={(id) => {
-            onClass(id);
+            onPick(id);
             go(cameFrom.current);
           }}
           flying={flying}
           risesFrom={risesFrom}
           onFly={flyTo}
-          onTakeOff={() => setFlight('out')}
+          onTakeOff={takeOff}
           onLanded={land}
           onClose={() => (history.length > 1 ? history.back() : go('sala'))}
         />

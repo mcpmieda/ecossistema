@@ -121,36 +121,29 @@ export const SCHOOL_ROOMS: Readonly<Record<number, Room>> = {
   },
 };
 
-/** The camera a room's picture was taken with, so that the flight over the school ends exactly on
+/** The camera the picture of a room was taken with, so that the flight over the school ends exactly on
  * it. Angles in degrees, lengths in metres. */
 export type Landing = {
-  /** The wall at the back of the picture. */
+  /** The wall at the back of the picture, across from the door. */
   facing: Wall;
   board: Wall;
   over: number;
   side: number;
   /** How much the camera looks up, in widths of the frame. */
   shift: number;
-  /** How much wider the whole school was made, along the wall at the back. */
-  wider: number;
-  /** How high over the floor its seats were marked. */
-  heads: number;
+  /** How much it saw across, and the shape of what it saw, before the room was cut out. */
+  across: number;
+  ratio: number;
 };
-/** How far every one of them was, how much it saw across at that distance, and the shape of what it
- * saw, before the room was cut out. */
-export const CAMERA = { away: 17.5, across: 24, height: 0.5, ratio: 2 };
+/** How far every one of them was, and how high over the floor it looked at. */
+export const CAMERA = { away: 17.5, height: 0.5 };
+/** How high over the floor the seats were marked: at the faces. */
+export const HEADS = 1.13;
 const ACROSS: Record<Wall, Wall> = { front: 'back', back: 'front', left: 'right', right: 'left' };
-/** On a computer a room is seen from its door; on a phone, from the back, with the board ahead. */
+/** From higher up on a phone, which is taller than it is wide. */
+const DOOR = { over: 42, side: 4, shift: 0.022, across: 24, ratio: 2 };
+const PHONE = { over: 58, side: 0, shift: 0.033, across: 13.5, ratio: 0.75 };
 export const landingIn = (room: number, phone: boolean): Landing => {
   const { board, door } = SCHOOL_ROOMS[room]!;
-  const facing = phone ? board : ACROSS[door];
-  return {
-    ...(phone
-      ? { over: 52, side: 0, shift: 0, wider: 1 }
-      : { over: 36, side: 4, shift: 0.022, wider: 1.22 }),
-    facing,
-    board,
-    // Where the board is at the side, the seats were marked at the faces.
-    heads: facing === board ? 0.85 : 1.05,
-  };
+  return { facing: ACROSS[door], board, ...(phone ? PHONE : DOOR) };
 };

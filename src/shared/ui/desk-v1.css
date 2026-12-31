@@ -408,8 +408,9 @@
   text-align: left;
 }
 
-/* And so does the thin bar of one of them. */
-.desk-stats:has(.desk-bar) .desk-stat > :not(:has(.desk-bar)) {
+/* And so does the thin bar of one of them. By its name: with any child here, a change anywhere on a page
+ * would have the style of all of it worked out again. */
+.desk-stats:has(.desk-bar) .desk-stat__tile:not(:has(.desk-bar)) {
   padding-bottom: calc(1rem + 3px);
 }
 

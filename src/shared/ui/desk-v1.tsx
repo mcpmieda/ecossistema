@@ -299,11 +299,17 @@ export function DeskStatV1({
   return (
     <li className="desk-stat" data-tone={tone}>
       {onOpen ? (
-        <button type="button" aria-pressed={pressed} disabled={disabled} onClick={onOpen}>
+        <button
+          type="button"
+          className="desk-stat__tile"
+          aria-pressed={pressed}
+          disabled={disabled}
+          onClick={onOpen}
+        >
           {inside}
         </button>
       ) : (
-        <div>{inside}</div>
+        <div className="desk-stat__tile">{inside}</div>
       )}
     </li>
   );
