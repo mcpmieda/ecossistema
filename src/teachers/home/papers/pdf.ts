@@ -11,7 +11,7 @@ import 'pdfjs-dist/wasm/openjpeg_nowasm_fallback.js?url';
 import { LOCKED, NotRead } from './file-kind';
 import type { Grid } from './lists';
 import type { Opened } from './open';
-import { pictureOf, SIDE } from './photo';
+import { pictureOf, SIDE, type Picture } from './photo';
 import { rowsIn, type Piece } from './places';
 
 GlobalWorkerOptions.workerSrc = worker;
@@ -94,7 +94,7 @@ async function isPhoto(page: PDFPageProxy): Promise<boolean> {
   return covered > COVERED && letters < LETTERS;
 }
 
-async function photographed(page: PDFPageProxy): Promise<string> {
+async function photographed(page: PDFPageProxy): Promise<Picture> {
   const { width, height } = page.getViewport({ scale: 1 });
   const viewport = page.getViewport({ scale: SIDE / Math.max(width, height) });
   const canvas = Object.assign(document.createElement('canvas'), {
@@ -114,7 +114,7 @@ export async function pagesOfPdf(bytes: ArrayBuffer): Promise<Omit<Opened, 'file
   const task = getDocument({ data: bytes, useWasm: false, wasmUrl: DECODERS });
   try {
     const file = await task.promise;
-    const [grids, pictures]: [Grid[], string[]] = [[], []];
+    const [grids, pictures]: [Grid[], Picture[]] = [[], []];
     for (let number = 1; number <= Math.min(file.numPages, PAGES); number += 1) {
       const page = await file.getPage(number);
       if (await isPhoto(page)) {

@@ -2,7 +2,8 @@ import type { AsksLeftV1 } from '../../../../shared/teachers/assistant-v1';
 import { readPhoto } from '../../server';
 import { NotRead } from './file-kind';
 import type { Grid } from './lists';
-import { inside } from './photo';
+import { inside, type Picture } from './photo';
+import { placed } from './where';
 
 const WHY = {
   over: 'Acabaram as leituras de foto por enquanto. Excel, Word e PDF com texto continuam.',
@@ -25,18 +26,20 @@ export function gridOf(text: string): Grid {
  * still be asked. */
 export type Copied = { grids: Grid[]; cost: number; left: AsksLeftV1 };
 export async function readPictures(
-  pictures: readonly string[],
+  pictures: readonly Picture[],
   signal: AbortSignal,
 ): Promise<Copied> {
   const pages = await Promise.all(
-    pictures.map(async (picture) => {
-      const read = await readPhoto({ photo: inside(picture) }, signal);
+    pictures.map(async ({ whole, small }) => {
+      const read = await readPhoto({ photo: inside(whole), small: inside(small) }, signal);
       if (read.state !== 'read') throw new NotRead(WHY[read.state]);
       return read;
     }),
   );
   return {
-    grids: pages.map(({ text }) => gridOf(text)),
+    grids: pages.map(({ text, places }, page) =>
+      placed(gridOf(text), places, pictures[page]!, page),
+    ),
     cost: pages.reduce((sum, { cost }) => sum + cost, 0),
     left: pages.at(-1)!.left,
   };

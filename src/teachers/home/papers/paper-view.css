@@ -1,30 +1,70 @@
 /*
- * The paper beside the grades that came from it: it is read, and so nothing is over it but the robot.
+ * The paper beside the grades that came from it: it is read, and so nothing is over it but the robot and its own light.
  */
 .tp-paper {
+  --nearer: 1;
+
   overflow: auto;
+  width: 100%;
   max-height: calc(62 * var(--svh));
+  /* As tall as its photos are when they are whole, however near they are seen. */
+  aspect-ratio: 1 / var(--tall);
   border-radius: 18px;
   background: rgb(8 10 46 / 0.45);
   overscroll-behavior: contain;
+  scrollbar-color: rgb(255 255 255 / 0.4) transparent;
+  scrollbar-width: thin;
+  /* Two fingers are of the paper, and not of the page. */
+  touch-action: pan-x pan-y;
 }
 .tp-paper button {
   display: block;
   width: 100%;
   cursor: zoom-in;
 }
-.tp-paper img {
-  display: block;
-  width: 100%;
-  max-height: calc(62 * var(--svh));
-  object-fit: contain;
-}
 .tp-paper[data-near='true'] button {
-  width: 220%;
   cursor: zoom-out;
 }
-.tp-paper[data-near='true'] img {
-  max-height: none;
+.tp-page {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  width: calc(var(--nearer) * min(100%, 62 * var(--svh) * var(--wide)));
+  aspect-ratio: var(--wide);
+  margin-inline: auto;
+  container-type: inline-size;
+}
+.tp-page img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+/* The name of the class is over the frame, and under a photo seen from near. */
+.tr-scene:has(.tp-paper) .tr-letters {
+  position: relative;
+}
+/* Over the line of a student, with the rest of the paper in its shade, in widths of the photo. It is there at once, with
+   nothing on the way, and in a layer of its own: the photo is not drawn again for it to move. */
+.tp-light {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: calc(var(--long) * 100cqw);
+  height: calc(var(--tall) * 100cqw);
+  border-radius: 7px;
+  box-shadow:
+    0 0 0 2px #ffd873,
+    0 0 12px 3px rgb(255 216 115 / 0.6),
+    0 0 0 100vmax rgb(8 10 46 / 0.46);
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(calc(var(--x) * 100cqw), calc(var(--y) * 100cqw)) rotate(var(--turn))
+    translateY(-50%);
+  transform-origin: 0 0;
+  will-change: transform, opacity;
+}
+.tp-light[data-on='true'] {
+  opacity: 1;
 }
 /* Over the list, it stays in sight, under the bar, while the grades go by under it. */
 @media (max-width: 1000px) {
@@ -38,11 +78,16 @@
     z-index: 4;
     top: var(--at);
     max-height: calc(36 * var(--svh));
+    background: rgb(20 24 84);
     box-shadow: 0 10px 24px rgb(8 10 46 / 0.55);
     scroll-margin-top: var(--at);
   }
-  .tp-paper img {
-    max-height: none;
+  .tp-page {
+    width: calc(var(--nearer) * 100%);
+  }
+  /* What is found from the paper stops between it and the robot's box. */
+  .tr-hero:has(.tp-paper) .tr-side [data-student] {
+    scroll-margin: calc(var(--bars) + 37 * var(--svh)) 0 220px;
   }
 }
 @media (max-width: 759px) {

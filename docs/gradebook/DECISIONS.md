@@ -4091,7 +4091,22 @@ mais feias, números mais feios [...] Pra você treinar"; "Nessa animação aqui
 - A escola guarda a foto por 90 dias, como os outros arquivos (BN-DEC-179), já diminuída. A que não é de uma turma do professor, não.
 - **Não entra:** foto com mais de 25 MB, vídeo, e PDF com mais de seis páginas em foto.
 
-## BN-DEC-183 - O robô responde sobre várias turmas de uma vez
+## BN-DEC-183 - Conferindo a foto, uma luz liga cada aluno à linha dele na folha
+
+**Data:** 31/12/2026. **Origem:** responsável: "quando o professor passar o mouse sobre o aluno da lista da direita [...] poderia passar uma
+luz no documento para o professor conferir visualmente se está batendo. [...] E vice versa, passar o mouse sobre o nome ou nota de aluno, na
+lista aparecer um foco visual"; "tem que ser rápido e barato para o sistema. Não pode ficar travando ao passar mouse. Tem que ser
+instantâneo"; "No celular vai ter como dar zoom in zoom out na visualização da imagem? Pq nem sempre cabe".
+
+- **Do aluno para a folha:** a linha dele fica acesa, e o resto, escuro. **Da folha para o aluno:** ele fica destacado, e a lista rola até
+  ele. No celular é com um toque. A luz também mostra quem está sem nota na folha, o campo em que se digita e a linha do "Quem é?".
+- **Sem deslize nem atraso:** ela aparece direto na linha.
+- **Zoom:** um toque na folha aproxima, e outro volta. No celular, dois dedos aproximam e afastam, até a folha caber inteira.
+- **O lugar das linhas é perguntado uma vez, junto com a leitura**, e custa mais ou menos 1 centavo de dólar por foto. Passar o mouse não
+  pergunta nada. Se a resposta não vem, a conferência segue sem a luz: ela só ajuda a olhar e não decide nenhuma nota.
+- **Não entra:** a luz em Excel, Word e PDF com texto, que não mostram a folha.
+
+## BN-DEC-184 - O robô responde sobre várias turmas de uma vez
 
 **Responsável, 31/12/2026**, sobre a sugestão da PR #1845: "Sim, até mais de 2".
 

@@ -15,6 +15,7 @@ import { many, nameOf } from '../measures';
 import { classIn, partIn } from '../understand';
 import { cellOf, type Cell } from './cells';
 import { listsIn, type Grid, type Line, type List } from './lists';
+import type { Place } from './where';
 import { finderOf, type Finder, type Found } from './who';
 
 /*
@@ -39,7 +40,12 @@ export type Ask = {
 /** What is written, and the grades it may be. */
 export type Unsure = { student: Student; text: string; marks: readonly Mark[] };
 type Given = { student: Student; value: Mark };
-type Doubt = { name: string; students: readonly Student[]; value: Mark };
+type Doubt = {
+  name: string;
+  students: readonly Student[];
+  value: Mark;
+  place: Place | undefined;
+};
 /** The grades of one assessment, each of whom it is of for sure, and what is left for the teacher to say. */
 export type Sheet = {
   is: 'grades';
@@ -52,6 +58,8 @@ export type Sheet = {
   unsure: readonly Unsure[];
   /** As written, of nobody in the class. */
   lost: readonly string[];
+  /** Of a photo, where the line of each student is, also of whoever has no grade there. */
+  places: ReadonlyMap<string, Place>;
 };
 type Refused = { is: 'refused'; line: string; isForeign: boolean };
 /** It `isForeign` with nobody of the teacher's classes or, until the teacher says of which it is, with only some: it may
@@ -350,6 +358,11 @@ function gradesOf({ lines }: List, at: number, finder: Finder) {
   const own = new Map<Student, Cell[]>();
   for (const { students, isSure, cell } of people)
     if (isSure) own.set(students[0]!, [...(own.get(students[0]!) ?? []), cell]);
+  const places = new Map(
+    people.flatMap(({ line: { place }, students: [one], isSure }) =>
+      isSure && place ? [[one!.id, place] as const] : [],
+    ),
+  );
   const doubts: Doubt[] = [];
   const lost: string[] = [];
   for (const { line, students, cell } of people.filter((one) => !one.isSure)) {
@@ -357,10 +370,11 @@ function gradesOf({ lines }: List, at: number, finder: Finder) {
     const may = students.length ? students : finder.like(line.name);
     const left = may.filter((student) => !own.has(student));
     const name = line.name ? personName(line.name) : `Linha sem nome (${told(cell)})`;
-    if (cell.is === 'mark' && left.length) doubts.push({ name, students: left, value: cell.value });
+    if (cell.is === 'mark' && left.length)
+      doubts.push({ name, students: left, value: cell.value, place: line.place });
     else if (cell.is !== 'blank') lost.push(name);
   }
-  return { ...settled(own), doubts, lost };
+  return { ...settled(own), doubts, lost, places };
 }
 
 const LONG = 28;

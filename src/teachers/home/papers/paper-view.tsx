@@ -1,31 +1,70 @@
-import { useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
+import { useEffect, useMemo, useRef, type CSSProperties } from 'react';
+import { lightOver, linesOf } from './light';
+import type { Picture } from './photo';
+import type { Place } from './where';
+import { zoomOver } from './zoom';
 import './paper-view.css';
 
 /** The paper the grades came from, in the place of the room while they are checked: whole or, where it is touched,
  * from near. */
-export function PaperView({ pictures }: Readonly<{ pictures: readonly string[] }>) {
-  const [near, setNear] = useState<readonly [across: number, down: number] | null>(null);
+export function PaperView({
+  pictures,
+  places,
+  asked,
+}: Readonly<{
+  pictures: readonly Picture[];
+  /** Where each student is in it. */
+  places: ReadonlyMap<string, Place>;
+  /** Where the name is that nobody knows of whom it is. */
+  asked: Place | undefined;
+}>) {
   const frame = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    const { current } = frame;
-    if (!current || !near) return;
-    const [across, down] = near;
-    current.scrollLeft = current.scrollWidth * across - current.clientWidth / 2;
-    current.scrollTop = current.scrollHeight * down - current.clientHeight / 2;
-  }, [near]);
-  const touch = ({ clientX, clientY, currentTarget }: MouseEvent) => {
-    const { left, top, width, height } = currentTarget.getBoundingClientRect();
-    setNear(near ? null : [(clientX - left) / width, (clientY - top) / height]);
-  };
+  const lines = useMemo(() => linesOf(places, asked), [places, asked]);
+  useEffect(() => {
+    const paper = frame.current!;
+    const control = new AbortController();
+    const { signal } = control;
+    const pointFrom = lightOver(paper, lines, signal);
+    const touch = zoomOver(paper, signal);
+    paper.addEventListener(
+      'pointermove',
+      (event) => {
+        // A finger that moves is taking the paper somewhere.
+        if (event.pointerType !== 'touch') pointFrom(event)();
+      },
+      { signal },
+    );
+    paper.addEventListener(
+      'click',
+      (event) => {
+        const point = pointFrom(event);
+        touch(event);
+        point();
+      },
+      { signal },
+    );
+    return () => control.abort();
+  }, [lines]);
   return (
-    <div className="tp-paper" ref={frame} data-near={near !== null}>
-      <button
-        type="button"
-        aria-label={near ? 'Ver a folha inteira' : 'Ver de perto'}
-        onClick={touch}
-      >
-        {pictures.map((picture) => (
-          <img key={picture} src={picture} alt="A lista que você mandou" draggable={false} />
+    <div
+      className="tp-paper"
+      ref={frame}
+      style={
+        {
+          '--tall': pictures.reduce((sum, { width, height }) => sum + height / width, 0),
+        } as CSSProperties
+      }
+    >
+      <button type="button" aria-label="Ver a folha de perto ou inteira">
+        {pictures.map(({ whole, width, height }) => (
+          <span
+            key={whole}
+            className="tp-page"
+            style={{ '--wide': width / height } as CSSProperties}
+          >
+            <img src={whole} alt="A lista que você mandou" draggable={false} />
+            <i className="tp-light" aria-hidden="true" />
+          </span>
         ))}
       </button>
     </div>

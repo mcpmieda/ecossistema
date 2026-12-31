@@ -51,6 +51,7 @@ const THERE = /\bla[\s?.!]*$/u;
 const SCHOOL_YEARS = ['sexto', 'setimo', 'oitavo', 'nono'];
 const NTH_YEAR = `(?:${SCHOOL_YEARS.join('|')})`;
 const OF_YEAR = '(?:(?:[dn]?[oa]s?|de|em) )?';
+const EACH_YEAR = new RegExp(`[6-9]|${NTH_YEAR}`, 'gu');
 /** Beside another one it does not have to say that it is a year: "o sexto e o sétimo ano". */
 const YEAR_BESIDE = `(?:[6-9](?:[ºo°](?: anos?)?| anos?)|${NTH_YEAR}s?(?: anos?)?)`;
 const AND_YEAR = `e (?:[oa]s? )?${OF_YEAR}`;
@@ -190,7 +191,7 @@ export function placesIn(text: Pieces, { named, all, inSight, last }: At): strin
   const said = text.take(SCHOOL_YEAR);
   if (!said) return isAll ? [ALL] : [];
   const labels = [...new Set(SCHOOL.classes.map(({ label }) => label))];
-  const years = said[1]!.match(new RegExp(`[6-9]|${NTH_YEAR}`, 'gu'))!;
+  const years = Array.from(said[1]!.matchAll(EACH_YEAR), ([one]) => one);
   return [...new Set(years)].flatMap((one) => {
     const year = Number(one) || SCHOOL_YEARS.indexOf(one) + 6;
     const ofYear = labels.filter((label) => label.startsWith(String(year)));

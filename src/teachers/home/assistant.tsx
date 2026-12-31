@@ -1,6 +1,14 @@
 import { Button } from '@heroui/react';
 import { ArrowUp, ClipboardCheck, PencilLine, TriangleAlert, X } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import {
+  Fragment,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+} from 'react';
 import type {
   ActionV1,
   AsksLeftV1,
@@ -45,6 +53,8 @@ import { Clip } from './papers/clip';
 import { NotRead } from './papers/file-kind';
 import type { Opened } from './papers/open';
 import type { Choices, Sheet, Unsure } from './papers/paper';
+import type { Picture } from './papers/photo';
+import type { Place } from './papers/where';
 import { isInFront, Pointing, usePointing } from './pointing';
 import { recordedDictation } from './recording';
 import { agreedIn, chosenIn } from './replies';
@@ -79,15 +89,22 @@ export type Shown = {
   /** Grades that cannot go in as they were said and, of a paper, what is written there and is no grade. */
   wrong: ReadonlyMap<string, Wrong>;
   /** Who each name may be of, one name after the other until the teacher touches one, and the grade
-   * waiting for them. Of a paper, as it is written there. */
-  doubts: readonly Readonly<{ students: readonly string[]; value: Mark; name?: string }>[];
+   * waiting for them. Of a paper, as it is written there and, of a photo, where. */
+  doubts: readonly Readonly<{
+    students: readonly string[];
+    value: Mark;
+    name?: string;
+    place?: Place;
+  }>[];
   /** Who answers a question, and with what. */
   found: ReadonlyMap<string, string>;
   /** How many were already in sight before the last ones came. */
   from: number;
-  /** Of the papers they came from: the names that are of nobody in the class, and the photos to compare them with. */
+  /** Of the papers they came from: the names that are of nobody in the class, the photos to compare them with and
+   * where each student is in them. */
   lost?: readonly string[];
-  pictures?: readonly string[];
+  pictures?: readonly Picture[];
+  places?: ReadonlyMap<string, Place>;
 };
 const EMPTY = {
   marks: new Map(),
@@ -777,8 +794,8 @@ export function useAssistant({
     return came;
   };
   /** Puts the grades of a paper in their places, to be checked beside it; why not, when they cannot go in. */
-  const putSheet = (sheet: Sheet, pictures: readonly string[]): string | null => {
-    const { target, part, marks, doubts, unsure, lost } = sheet;
+  const putSheet = (sheet: Sheet, pictures: readonly Picture[]): string | null => {
+    const { target, part, marks, doubts, unsure, lost, places } = sheet;
     const given: Given = [
       ...marks.map(({ student, value }) => ({ student, value, students: [student] })),
       ...doubts.map(({ students, value }) => ({ student: students[0]!, value, students })),
@@ -797,10 +814,13 @@ export function useAssistant({
       start,
       marks.map(({ student, value }) => [student.id, value]),
     );
-    const own = doubts.map(({ name, students, value }) => ({
-      name,
+    // After the photos that were already there.
+    const pages = start.pictures ?? [];
+    const after = (place: Place) => ({ ...place, page: place.page + pages.length });
+    const own = doubts.map(({ students, place, ...doubt }) => ({
+      ...doubt,
       students: students.map(({ id }) => id),
-      value,
+      place: place && after(place),
     }));
     show({
       ...next,
@@ -809,7 +829,11 @@ export function useAssistant({
       found: EMPTY.found,
       from: start.marks.size,
       lost: [...(start.lost ?? []), ...lost],
-      pictures: [...(start.pictures ?? []), ...pictures],
+      pictures: [...pages, ...pictures],
+      places: new Map([
+        ...(start.places ?? []),
+        ...[...places].map(([id, place]) => [id, after(place)] as const),
+      ]),
     });
     onOpen({ group: target.id, page: 'sala', part: part.id });
     rest();
@@ -1062,11 +1086,13 @@ export function useAssistant({
     const { current } = latest;
     const [doubt, ...doubts] = current?.doubts ?? [];
     if (!current || !doubt) return;
+    const { place } = doubt;
+    const found = place ? students.map((one) => [one, place] as const) : [];
     const next =
       students.length > 1
         ? { ...current, doubts: [{ ...doubt, students }, ...doubts] }
         : withGrades(
-            { ...current, doubts },
+            { ...current, doubts, places: new Map([...(current.places ?? []), ...found]) },
             students.map((one) => [one, doubt.value] as const),
           );
     show(waits(next) ? next : null);
@@ -1159,14 +1185,13 @@ export const wrongTold = (wrong: Wrong, max: number) =>
     : `Na folha: “${wrong.text}”`;
 export const wrongMark = (wrong: Wrong): Mark => (typeof wrong === 'number' ? wrong : null);
 /** Whoever of the class has nothing in the paper the grades came from. */
-function leftOut({ marks, wrong, doubts, lost }: Shown, students: readonly Student[]): string[] {
+function leftOut({ marks, wrong, doubts, lost }: Shown, students: readonly Student[]): Student[] {
   const said = new Set([
     ...marks.keys(),
     ...wrong.keys(),
     ...doubts.flatMap((doubt) => doubt.students),
   ]);
-  const left = students.filter(({ id }) => !said.has(id));
-  return lost ? left.map((student) => nameIn(student, students)) : [];
+  return lost ? students.filter(({ id }) => !said.has(id)) : [];
 }
 /** Beside the room while grades wait: each as it was understood, to fix by hand. */
 export function ReviewPanel({
@@ -1214,7 +1239,14 @@ export function ReviewPanel({
       ) : null}
       {left.length ? (
         <DeskGroupV1 label="Sem nota na folha">
-          <p className="ta-lost">{left.join(', ')}</p>
+          <p className="ta-lost">
+            {left.map((student, index) => (
+              <Fragment key={student.id}>
+                {index ? ', ' : null}
+                <span data-student={student.id}>{nameIn(student, students)}</span>
+              </Fragment>
+            ))}
+          </p>
         </DeskGroupV1>
       ) : null}
       <DeskGroupV1 label="Uma por uma">
@@ -1227,7 +1259,12 @@ export function ReviewPanel({
             if (over !== undefined) note = wrongTold(over, max);
             const may = typeof over === 'object' ? over.marks : [];
             return (
-              <li key={student.id} data-mark-column="conferir" data-wrong={over !== undefined}>
+              <li
+                key={student.id}
+                data-student={student.id}
+                data-mark-column="conferir"
+                data-wrong={over !== undefined}
+              >
                 <DeskPersonV1
                   photo={<Face student={student} size="sm" />}
                   name={student.name}
