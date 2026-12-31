@@ -313,7 +313,7 @@ const ON_THE_WAY = new Set(
   `a o as os um e em de da do das dos no na nos nas para pra pro me mim eu quero queria preciso gostaria ver
   ouvir como faco abre abrir abra abri abriu abril mostra mostrar mostre mostrou vai vamos ir volta voltar
   troca trocar muda mudar leva leve levar entra entre entrar bota bote botar coloca coloque colocar escolhe
-  escolher seleciona selecionar acessa acessar mexer arrumar cade agora minha pagina tela turma nota ja pras pros
+  escolher seleciona selecionar acessa acessar mexer arrumar cade agora minha pagina tela turma salas nota ja pras pros
   robo por favor gentileza ai la aqui pode poderia voce
   ${[...PAGES, ...Object.keys(ALSO)].join(' ')}`.split(/\s+/u),
 );
