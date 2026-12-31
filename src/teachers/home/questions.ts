@@ -495,13 +495,13 @@ const IN_IT_SAID = asWords(`${RESULT} na ${FINAL}`);
 const OF_SOME = asWords(
   String.raw`d[eoa]s? (?:quem|que|turmas)|d[oa]s (?:nao )?(?:aprov|reprov|passa)\w*`,
 );
-/** Whether a share is plainly of everybody in some classes: after a list it may be of whoever is in it, and
- * "aprovação e recuperação" are two things. */
-const isOfAll = (text: Pieces, said: string, { last }: At): boolean =>
+/** Whether a share is plainly of everybody in some classes: after a list, without a class, it may be of
+ * whoever is in it, and "aprovação e recuperação" are two things. */
+const isOfAll = (text: Pieces, said: string, { named, last }: At): boolean =>
   !text.has(OF_SOME) &&
   text.many(ASKS) < 2 &&
   (text.has(IN_IT_SAID) || !text.has(RECOVERY) || !text.has(OF_RESULT)) &&
-  !(last?.do === 'students' && last.where.length > 0 && !GOES_ON.test(said));
+  (named !== '' || GOES_ON.test(said) || last?.do !== 'students' || !last.where.length);
 /** Who, or how many, is asked; null when it is of the classes, or how much of something else. */
 function manyIn(request: string, at: At) {
   const { said, isShare } = countIn(request);
@@ -616,7 +616,8 @@ function amongIn(said: string, at: At): AssistantActionV1 | null {
   const rest = said.replace(OF_THESE, ' ');
   const isOfThese = rest !== said;
   const isOfIt = last.where.some(tookIt);
-  const goesOn = isOfIt && isSaid(said, [GOES_ON, ...COUNTED, NOT_DONE]);
+  // After "ninguém", it is of the class again.
+  const goesOn = isOfIt && !at.isNobody && isSaid(said, [GOES_ON, ...COUNTED, NOT_DONE]);
   if (!last.where.length || !(isOfThese || goesOn)) return null;
   // The share is of everybody or, of what came of the final recovery, of whoever took it.
   if (countIn(said).isShare && last.where.some(({ of }) => of !== 'recovery')) return null;

@@ -368,8 +368,9 @@ describe('how the year ended', () => {
       'quantos por cento das turmas foram aprovadas?',
     ])
       expect(asked(said)).toBeNull();
-    // And after a list it may be of whoever is in it.
+    // And after a list it may be of whoever is in it, unless a class is said.
     expect(asked('quantos por cento passou?', inIt)).toBeNull();
+    expect(brief('taxa de aprovação do', inIt, '6A')).toEqual(ended([passed], '', '6A'));
     const ana = asked('como está a {6A:4}?')!;
     expect(asked('já tá de recuperação?', ana)).toBeNull();
   });
@@ -404,8 +405,12 @@ describe('how the year ended', () => {
     expect(brief('e quem ficou sem nota', recovery)).toEqual(inIt(waits));
     expect(brief('quem não fez', recovery)).toEqual(inIt(missed));
     expect(brief('quem não passou?', recovery)).toEqual(ended([failed]));
-    // Without saying who: of those.
+    // Without saying who: of those. And of the class, when there was nobody.
     expect(brief('quantos passaram?', recovery)).toEqual(inIt(took, passed));
+    for (const said of ['quantos passaram?', 'e quem passou?'])
+      expect(asked(said, recovery, '', { isNobody: true })).toEqual(
+        asked('quem passou no', null, '8A'),
+      );
     expect(brief('quantos alunos passaram?', recovery)).toEqual(ended([passed]));
     expect(brief('quais deles são do', recovery, '9A')).toEqual(ended([took], '', '9A'));
     expect(brief('e quem mais faltou?', recovery)?.slice(3)).toEqual(['absences', '', 'most']);
