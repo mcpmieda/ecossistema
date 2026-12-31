@@ -280,6 +280,9 @@ function someOf({ of, part }: MeasureV1): string | null {
   if (of === 'blank') return part ? `sem nota em ${part}` : 'com nota em branco';
   return null;
 }
+/** How far from the least and, with nothing missing to it, "com o mínimo". */
+const toLeast = ({ is, value }: Condition) =>
+  is === '=' && !value ? 'com o mínimo' : `${SIGNS[is].far} ${pointsText(value)} do mínimo`;
 /** "Abaixo de 60%", "sem fazer Prova", "com nota em Prova acima de 8,0". */
 export function conditionOf(condition: Condition): string {
   const { of, part, is, value } = condition;
@@ -289,8 +292,7 @@ export function conditionOf(condition: Condition): string {
   if (of === 'change' && value === 0) return is.startsWith('<') ? 'em queda' : 'em alta';
   const some = hasOne && !holds(condition, 0) ? someOf(condition) : null;
   if (some) return some;
-  if (of === 'missing' && !value && is === '=') return 'com o mínimo';
-  if (of === 'missing') return `${SIGNS[is].far} ${pointsText(value)} do mínimo`;
+  if (of === 'missing') return toLeast(condition);
   const limit = isCount(of) ? String(value) : WORDS[of].text(value);
   return `com ${WORDS[of].noun}${ofPart(part)} ${SIGNS[is].words} ${limit}`;
 }

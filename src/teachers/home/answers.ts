@@ -393,7 +393,7 @@ function endingOf(groups: readonly SchoolClass[], known: Known): { took: number;
   };
 }
 /** Whoever has no grade in the final recovery: it is still to come, or they did not. */
-const NO_GRADE: readonly MeasureV1['of'][] = ['pending', 'missed'];
+const NO_GRADE = new Set<MeasureV1['of']>(['pending', 'missed']);
 const NO_POINTS: Partial<Record<FinalV1['result'], string>> = {
   missed: 'N/C',
   'to-come': 'falta nota',
@@ -414,15 +414,15 @@ function countTold(
   known: Known,
 ): string {
   const isOfIt = where.some(
-    ({ of, value }) =>
-      value === 1 && (NO_GRADE.includes(of) || (of === 'recovery' && where.length > 1)),
+    ({ of, value }) => value === 1 && (NO_GRADE.has(of) || (of === 'recovery' && where.length > 1)),
   );
   const took: readonly FinalV1['result'][] = ENDED_AS.recovery;
   const everyone = groups
     .flatMap((group) => eachIn(group, known))
     .filter(({ end }) => !isOfIt || took.includes(end()?.result ?? 'direct'));
   const all = new Set(everyone.map(({ group, student }) => refOf(group, student))).size;
-  const whom = isOfIt ? `${all} que ${all === 1 ? 'ficou' : 'ficaram'} nela` : many(all, 'aluno');
+  const stayed = all === 1 ? 'ficou' : 'ficaram';
+  const whom = isOfIt ? `${all} que ${stayed} nela` : many(all, 'aluno');
   return `${fits} de ${whom} (${percentOf(fits, all)})`;
 }
 /** The first of them, each with what they have. Whoever has no grade in the final recovery has no points to
@@ -432,7 +432,7 @@ function whoTold(
   { of, where, top }: ActionV1<'students'>,
 ): string {
   const [only, ...more] = where;
-  if (only && !more.length && NO_GRADE.includes(only.of) && holds(only, 1))
+  if (only && !more.length && NO_GRADE.has(only.of) && holds(only, 1))
     return `${fewOf(rows.map(({ who }) => who))}.`;
   if (!only) return listed(rows, top || FEW, false);
   const points = of === 'final' ? 'No fim do ano: ' : '';
@@ -863,7 +863,7 @@ export function classesTold(asked: ActionV1<'classes'>, known: Known): Told {
       const value = classValue(group, action, period, known);
       if (value === null) return [];
       // Of what came of the final recovery, everybody is whoever took it.
-      const took = NO_GRADE.includes(of) && classValue(group, RECOVERY, period, known);
+      const took = NO_GRADE.has(of) && classValue(group, RECOVERY, period, known);
       const text = classText(action, value, took || known.grades[group.id]!.length);
       return [{ group, who: calledIn(group), text, value }];
     })
@@ -887,9 +887,8 @@ export function classesTold(asked: ActionV1<'classes'>, known: Known): Told {
   const last = rows.at(-1)!;
   // How many of each class it is: each of them, one by one.
   const isEach = isEither(action);
-  const list = isEach
-    ? `${rows.map(({ who, text }) => `${who}, ${text}`).join('; ')}.`
-    : listed(rows, FEW, false);
+  const each = rows.map(({ who, text }) => `${who}, ${text}`).join('; ');
+  const list = isEach ? `${each}.` : listed(rows, FEW, false);
   const isFar = !isEach && rows.length > FEW && last.text !== rows[FEW - 1]!.text;
   const end = isFar ? ` Por último, ${last.who}, ${last.text}.` : '';
   const title = capital(of === 'mark' ? `média${ofPart(name)}` : WORDS[of].noun);
@@ -901,42 +900,52 @@ export function classesTold(asked: ActionV1<'classes'>, known: Known): Told {
 }
 
 const WEEK = ['segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
+/** The lessons that are asked for: all of the teacher's or, of a class, only its own, and how that is said. */
+type Asked = {
+  only: readonly SchoolClass[] | null;
+  at: string;
+  /** What there is in a day of the week, each with its hour. */
+  usual: (weekday: number) => string[];
+};
+/** The lesson that is on, the next one and how many there are in the week. */
+function weekTold({ only, at, usual }: Asked, { now }: Known): Told {
+  const isOf = ({ lesson }: Coming) => !only || only.includes(lesson.group);
+  const coming = comingLessons(now, 90).filter(isOf);
+  const isOn = ({ away, lesson }: Coming) => away === 0 && lesson.start <= now;
+  const next = coming.find((one) => !isOn(one));
+  const current = coming.find(isOn);
+  const free = only || !lessonsToday().length ? '' : 'Agora, nenhuma aula. ';
+  const on = current
+    ? `Agora, ${nameOf(current.lesson.group)}, até ${clock(current.lesson.end)}. `
+    : free;
+  const first = next
+    ? `Próxima aula: ${whenIs(next).toLowerCase()}, das ${clock(next.lesson.start)} às ${clock(next.lesson.end)}, ${nameOf(next.lesson.group)}.`
+    : `Não há mais aula marcada${at}.`;
+  const each = WEEK.map((weekday, index) => ({ weekday, lessons: usual(index + 1) })).filter(
+    ({ lessons }) => lessons.length > 0,
+  );
+  const week = each.map(
+    ({ weekday, lessons }) => `${weekday} ${only ? together.format(lessons) : lessons.length}`,
+  );
+  const all = total(each.map(({ lessons }) => lessons.length));
+  return {
+    line: `${on}${first} Na semana normal, ${many(all, 'aula')}${at}: ${week.join(', ')}.`,
+  };
+}
 /** The lessons of a day, or the week with the next one. Without school the usual day is told too. */
 export function lessonsTold({ day, class: name }: ActionV1<'lessons'>, known: Known): Told {
   if (!SCHOOL.lessons.length) throw new Unanswered('O seu horário ainda não chegou.');
   const only = name ? groupsCalled(name, known) : null;
   const at = only ? ` ${placeOf(only)}` : '';
   const isOf = (group: SchoolClass) => !only || only.includes(group);
+  if (only && !SCHOOL.lessons.some(({ group }) => isOf(group)))
+    throw new Unanswered(`Não há aula sua ${placeOf(only)} no horário.`);
   const lessonsOf = (weekday: number) => lessonsOn(weekday).filter(({ group }) => isOf(group));
   const usual = (weekday: number) =>
     lessonsOf(weekday).map(({ start, group }) =>
       only ? clock(start) : `${clock(start)} ${nameOf(group)}`,
     );
-  if (only && !SCHOOL.lessons.some(({ group }) => isOf(group)))
-    throw new Unanswered(`Não há aula sua ${placeOf(only)} no horário.`);
-  if (!day) {
-    const coming = comingLessons(known.now, 90).filter(({ lesson }) => isOf(lesson.group));
-    const isOn = ({ away, lesson }: Coming) => away === 0 && lesson.start <= known.now;
-    const next = coming.find((one) => !isOn(one));
-    const current = coming.find(isOn);
-    const free = only || !lessonsToday().length ? '' : 'Agora, nenhuma aula. ';
-    const now = current
-      ? `Agora, ${nameOf(current.lesson.group)}, até ${clock(current.lesson.end)}. `
-      : free;
-    const each = WEEK.map((weekday, index) => ({ weekday, lessons: usual(index + 1) })).filter(
-      ({ lessons }) => lessons.length > 0,
-    );
-    const first = next
-      ? `Próxima aula: ${whenIs(next).toLowerCase()}, das ${clock(next.lesson.start)} às ${clock(next.lesson.end)}, ${nameOf(next.lesson.group)}.`
-      : `Não há mais aula marcada${at}.`;
-    const week = each.map(
-      ({ weekday, lessons }) => `${weekday} ${only ? together.format(lessons) : lessons.length}`,
-    );
-    const all = total(each.map(({ lessons }) => lessons.length));
-    return {
-      line: `${now}${first} Na semana normal, ${many(all, 'aula')}${at}: ${week.join(', ')}.`,
-    };
-  }
+  if (!day) return weekTold({ only, at, usual }, known);
   const { date } = SCHOOL.today;
   const away = (day - date.getDay() + 7) % 7;
   const that = new Date(date.getFullYear(), date.getMonth(), date.getDate() + away);
@@ -968,7 +977,8 @@ function openTold({ name, isOpen, closesOn, from, to }: Span): string {
     ...(hasLessons ? [`aulas até ${longDay(dateOf(to))}`] : []),
     ...(closesOn ? [`notas até ${dayTold(closesOn)}`] : []),
   ];
-  return `${name} ${isOpen}${since}${days.length ? `, com ${together.format(days)}` : ''}.`;
+  const until = days.length ? `, com ${together.format(days)}` : '';
+  return `${name} ${isOpen}${since}${until}.`;
 }
 /** It takes none any more, but in the classes that have it `again`. */
 function closedTold({ name, isOpen, closesOn, from, to }: Span, again: readonly SchoolClass[]) {
@@ -991,7 +1001,8 @@ function termTold(term: Term): string {
       SCHOOL.classes.filter((one) => takesGrades(term, one)),
     );
   const until = to ? `, e vai até ${longDay(dateOf(to))}` : '';
-  return `${name} ainda não começou${from ? `: começa em ${dayTold(from)}${until}` : ''}.`;
+  const begins = from ? `: começa em ${dayTold(from)}${until}` : '';
+  return `${name} ainda não começou${begins}.`;
 }
 /** The same of the final recovery. */
 function recoveryTold(): string {

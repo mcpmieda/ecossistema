@@ -268,7 +268,7 @@ const HOUR = /\bque horas?\b/u;
 const OF_THE_DAY = /\b(?:saio|entro|chego|largo|primeira|ultima)\b/u;
 /** Whoever is in it, what was, and when the year of lessons ends: Claude reads it. */
 const NOT_LESSONS = asWords(
-  '(?<!(?:com|pra|para) )quem|alunos?|alguem|foi|foram|falt(?:ou|am|aram|as)|falta(?! (?:pra|para))|aulas? falta|(?:pra|para) (?:a )?turma|quando (?:acab|termin|comec)\\w+|depois d[oa]',
+  String.raw`(?<!(?:com|pra|para) )quem|alunos?|alguem|foi|foram|falt(?:ou|am|aram|as)|falta(?! (?:pra|para))|aulas? falta|(?:pra|para) (?:a )?turma|quando (?:acab|termin|comec)\w+|depois d[oa]`,
 );
 /** Without asking, "a aula acaba agora" is said to the class. */
 const ENDS_OR_BEGINS = /\b(?:acab|termin|comec)\w+/u;

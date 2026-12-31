@@ -64,10 +64,8 @@ const SCORE = new RegExp(
 );
 const OF_WHOM = /\b(?:quem|qua(?:l|is)|quantos|alunos?|alguem)\b/u;
 /** Shown on the page, and not only told: "bota na tela". */
-const ON_SCREEN = new RegExp(
-  String.raw`(?:(?:bot|coloc|jog|mostr|abr)[ae]\s+(?:a[ií]\s+)?)?(?<![\p{L}\d])na tela(?![\p{L}\d])`,
-  'iu',
-);
+const ON_SCREEN =
+  /(?:(?:bot|coloc|jog|mostr|abr)[ae]\s+(?:a[ií]\s+)?)?(?<![\p{L}\d])na tela(?![\p{L}\d])/iu;
 /** "Quantos por cento", "qual a taxa de": every count says how much of everybody it is. */
 const PART_OF = '(?:porcentage(?:m|ns)|percentua(?:l|is)|taxas?|indices?)';
 const SHARE = new RegExp(
@@ -494,7 +492,9 @@ const OF_RESULT = asWords(RESULT);
 /** "Passou na recuperação": of whoever took it. "Aprovação com a recuperação" is of everybody. */
 const IN_IT_SAID = asWords(`${RESULT} na ${FINAL}`);
 /** "Dos aprovados", "de quem ficou de recuperação": of some, and not of everybody. */
-const OF_SOME = asWords(`d[eoa]s? (?:quem|que|turmas)|d[oa]s (?:nao )?(?:aprov|reprov|passa)\\w*`);
+const OF_SOME = asWords(
+  String.raw`d[eoa]s? (?:quem|que|turmas)|d[oa]s (?:nao )?(?:aprov|reprov|passa)\w*`,
+);
 /** Whether a share is plainly of everybody in some classes: after a list it may be of whoever is in it, and
  * "aprovação e recuperação" are two things. */
 const isOfAll = (text: Pieces, said: string, { last }: At): boolean =>
