@@ -13,11 +13,12 @@ import { plainly } from './wordings';
 export const setOf = (words: string) => new Set(words.split(/\s+/u));
 /** What may be said around a question without changing it. */
 export const AROUND = setOf(
-  `quem quais qual que quanto quantos quantas o a os as um uma e eh eu me mim foi foram sao esta estao ta tao
-  tem tenho teve tiveram tirou tiraram ficou ficaram com de do da dos das no nu na nos nas em pra pro para agora
+  `quem quais qual que quanto quantos quantas o a os as um uma e eh eu me mim foi foram sao esta estao ta tao tem
+  tenho teve tiveram tirou tiraram ficou ficaram com de do da dos das no nu na nos nas em pra pro para agora
   ainda aqui daqui cade diga diz fala fale mostra mostre mostrar lista liste listar ver ve veja quero queria
-  saber sera meu minha meus minhas aluno alunos alguem aqueles turma turmas gente ai la entao se robo voce pode poderia
-  consegue gostaria preciso dizer falar nome nomes mas so ha algum alguma alguns algumas existe existem ali anda andam muito muita muitos muitas bastante demais`,
+  saber sera meu minha meus minhas aluno alunos alguem aqueles turma turmas gente ai la entao se robo voce
+  pode poderia consegue gostaria preciso dizer falar nome nomes mas so ha algum alguma alguns algumas existe
+  existem ali anda andam muito muita muitos muitas bastante demais`,
 );
 /** And around what goes on from the question before: "eu falo da nota do ano". */
 export const AGAIN = setOf(

@@ -41,9 +41,10 @@ import { DAYS, OF_LESSONS, workIn } from './work-questions';
 const CLEARS_UP = /\b(?:fal[eo]i?|digo|quis|relacao)\b/u;
 /** And with the name of a student: never what may be a grade of theirs, or of what to do with one. */
 const OF_SOMEBODY = setOf(
-  `como vai indo situacao resumo falta faltam faltas faltando faltado faltosos passar passando passou nao ou precisa pontos ponto nota
-  notas media abaixo quase subiu caiu soma tudo ficha cartao boletim abre abra abrir aluna bem mal fica ficar passaram
-  aprovado aprovada aprovados reprovado reprovada reprovados reprovou reprovaram`,
+  `como vai indo situacao resumo falta faltam faltas faltando faltado faltosos passar passando passou nao ou
+  precisa pontos ponto nota notas media abaixo quase subiu caiu soma tudo ficha cartao boletim abre abra abrir
+  aluna bem mal fica ficar passaram aprovado aprovada aprovados reprovado reprovada reprovados reprovou
+  reprovaram`,
 );
 const TO_SEE = /\b(?:abr\w+|ficha|cartao|boletim|ver|veja|mostr\w+)\b/u;
 /** Unless it says that they did not, which may be the grade: "a Ana não fez a prova". */

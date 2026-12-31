@@ -219,7 +219,9 @@ describe('the many ways of the same question', () => {
       'poderia conferir se eu já lancei todas as notas?',
     ],
   ])('%s', (same, ...ways) => {
-    for (const said of ways) expect([said, brief(fluent(said))]).toEqual([said, brief(same)]);
+    const read = brief(same);
+    expect(read).not.toBeNull();
+    for (const said of ways) expect([said, brief(fluent(said))]).toEqual([said, read]);
   });
   it.each([
     // Of one assessment, below is below what it is worth.

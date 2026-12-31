@@ -398,7 +398,7 @@ describe('the robot’s field', () => {
     const box = () => screen.getByLabelText<HTMLTextAreaElement>('Peça ao portal');
     const said = () => document.querySelector('.ta-answer p')?.textContent ?? '';
     const lose = async () => {
-      await ask('qual a média?');
+      await ask('quem vai viajar?');
       await vi.waitFor(() => expect(said()).toMatch(/^Não entendi/u), 3000);
     };
     const leave = (isAway: boolean) => {
@@ -642,12 +642,12 @@ describe('the robot’s field', () => {
     fireEvent.click(screen.getByLabelText(/^Robô da turma/u));
     expect(document.querySelector('.ta .th-time')).toBeTruthy();
 
-    await ask('qual a média?');
+    await ask('quem vai viajar?');
     expect(await screen.findByText(/^Não entendi/u)).toBeTruthy();
     expect(document.querySelector('.ta .th-time')).toBeNull();
     // What was typed is still there, to be put right.
     expect(screen.getByLabelText<HTMLTextAreaElement>('Peça ao portal').value).toBe(
-      'qual a média?',
+      'quem vai viajar?',
     );
     fireEvent.click(screen.getByLabelText('Fechar'));
     expect(screen.queryByText(/^Não entendi/u)).toBeNull();
@@ -655,7 +655,7 @@ describe('the robot’s field', () => {
 
   it('clears the field with the answer when it is closed', async () => {
     open('notas');
-    await ask('qual a média?');
+    await ask('quem vai viajar?');
     await screen.findByText(/^Não entendi/u);
     fireEvent.click(screen.getByLabelText('Fechar'));
     expect(screen.getByLabelText<HTMLTextAreaElement>('Peça ao portal').value).toBe('');

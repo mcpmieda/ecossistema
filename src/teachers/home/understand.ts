@@ -234,12 +234,12 @@ const RECOVERY_SAID = /\brecup(?:eracao|eracoes)?(?: final| finais)?\b/u;
 const TERM_WORDS = ['primeiro', 'segundo', 'terceiro'];
 /** What may be said around where to go, also as the microphone hears it: "abriu", "abril". */
 const ON_THE_WAY = new Set(
-  `a o as os um e em de da do das dos no na nos nas para pra pro me mim eu quero queria preciso gostaria ver ouvir como faco
-  abre abrir abra abri abriu abril mostra mostrar mostre mostrou vai vamos ir volta voltar troca trocar muda mudar
-  leva leve levar entra entre entrar bota bote botar coloca coloque colocar escolhe escolher seleciona selecionar
-  acessa acessar mexer arrumar cade agora minha pagina tela turma nota onde cada aluno por favor gentileza ai la aqui pode poderia voce ${[...PAGES, ...Object.keys(ALSO)].join(' ')}`.split(
-    /\s+/u,
-  ),
+  `a o as os um e em de da do das dos no na nos nas para pra pro me mim eu quero queria preciso gostaria ver
+  ouvir como faco abre abrir abra abri abriu abril mostra mostrar mostre mostrou vai vamos ir volta voltar
+  troca trocar muda mudar leva leve levar entra entre entrar bota bote botar coloca coloque colocar escolhe
+  escolher seleciona selecionar acessa acessar mexer arrumar cade agora minha pagina tela turma nota onde
+  cada aluno por favor gentileza ai la aqui pode poderia voce
+  ${[...PAGES, ...Object.keys(ALSO)].join(' ')}`.split(/\s+/u),
 );
 const wordsIn = (text: string): string[] => plainV1(text).match(/[a-z\d#]+/gu) ?? [];
 /** "Abre o", "vai para a turma": nothing is asked but to go there. */
