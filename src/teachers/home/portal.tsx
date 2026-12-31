@@ -303,7 +303,6 @@ export function HomePortal({
       return {
         line: `Reservado: ${nameOf(place.resource)} para o ${target.label}, ${whenIs(place).toLowerCase()}, ${clock(place.lesson.start)}.`,
         undo: { label: 'Devolver', act: () => bookings.book(place.resource, place, false) },
-        lessons: { day: place.day, id: place.lesson.id },
       };
     },
   });

@@ -355,8 +355,6 @@ const classFor = ({ target, booking, open }: Reading): SchoolClass | undefined =
   const chosen = booking?.class ?? open?.class;
   return target ?? SCHOOL.classes.find(({ id }) => id === chosen);
 };
-const lessonsAt = (lessons: Reading['lessons']) =>
-  lessons && [`.tw-lesson[data-at${lessons.id ? '' : '^'}="${lessons.day} ${lessons.id ?? ''}"]`];
 /** As many lines of the grades as the light goes round at once. */
 const LIT_LINES = 12;
 /** Where on the page an answer is, as the page marks it: in the week, in the card of whoever it opens or in the
@@ -366,7 +364,8 @@ function pointsOf(
   found: readonly string[],
   page: string,
 ): readonly string[] | undefined {
-  if (lessons) return lessonsAt(lessons);
+  if (lessons)
+    return [`.tw-lesson[data-at${lessons.id ? '' : '^'}="${lessons.day} ${lessons.id ?? ''}"]`];
   const isPart = column !== undefined && column !== 'total' && column !== 'absences';
   if (open?.student)
     return [isPart ? `.tr-marks [data-part="${column}"]` : '[aria-label="Como está o aluno"] > li'];
@@ -451,7 +450,7 @@ export function useAssistant({
   onBook: (
     booking: Omit<NonNullable<Reading['booking']>, 'class'>,
     group: SchoolClass | null,
-  ) => { line: string; undo?: NonNullable<Answer['action']>; lessons?: Reading['lessons'] };
+  ) => { line: string; undo?: NonNullable<Answer['action']> };
 }) {
   const [shown, setShown] = useState(shownBefore);
   const [answer, setAnswer] = useState<Answer>(REST);
@@ -758,10 +757,9 @@ export function useAssistant({
   /** Books what was asked for a lesson of the class, or gives it back; why not, when it could not. */
   const book = (booking: NonNullable<Reading['booking']>, target: SchoolClass | null): Done => {
     if (!SCHOOL.assistant.bookings) return { why: 'A escola desligou as reservas por aqui.' };
-    const { line, undo: action, lessons } = onBook(booking, target);
+    const { line, undo: action } = onBook(booking, target);
     if (!action) return { why: line };
-    const mood = booking.gives ? 'back' : 'project';
-    setAnswer({ kind: 'said', line, mood, action, at: lessonsAt(lessons) });
+    setAnswer({ kind: 'said', line, mood: booking.gives ? 'back' : 'project', action });
     return { said: line };
   };
   /** Puts what was understood on the page: grades and students in their places, and where to look. When
@@ -836,7 +834,8 @@ export function useAssistant({
       kind: 'said',
       line: withNames(line, grades),
       cards: cards.map((card) => ({ ...card, label: withNames(card.label, grades) })),
-      mood: gestureOf(reading),
+      // With its torch in hand, it takes nothing else before nor after.
+      mood: at ? 'show' : gestureOf(reading),
       stays,
       goes,
       at,
