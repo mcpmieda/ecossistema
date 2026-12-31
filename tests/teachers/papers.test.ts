@@ -334,16 +334,28 @@ describe('the grades of a paper', () => {
       both.includes(people[index]!) ? [line[0]!, name!, line[2]!] : line,
     );
     expect(told(read(rows))).toEqual(expect.arrayContaining(WHOLE));
-    // From somebody who left on, everybody has another number, and there may be nobody after to tell it.
+    // From somebody who left to somebody who came, everybody has the number of another.
     const sounds = [
       ...people.slice(0, 5),
       student(6, 'Tales Valverde Dutra'),
       student(7, 'Thalles Sales Valverde'),
+      student(8, 'Veio Depois'),
+      student(9, 'Zilda Prado'),
     ];
     const names = [...sounds.slice(0, 5).map((one) => one.name), 'Saiu Daqui', 'Tales Valverde'];
-    const left = names.map((one, index) => [String(index + 1), one, index === 5 ? '' : '1,0']);
+    const left = [...names, 'Thalles Valverde', 'Zilda Prado'].map((one, index) => [
+      String(index + 1),
+      one,
+      index === 5 ? '' : '1,0',
+    ]);
     const on = { ...known, grades: { ...known.grades, [FIRST.id]: sounds } };
-    expect(read(left, {}, on)).toMatchObject({ doubts: [{ students: sounds.slice(5) }] });
+    for (const some of [left, left.slice(0, 7)])
+      expect(read(some, {}, on)).toMatchObject({
+        doubts: [
+          { name: 'Tales Valverde' },
+          ...some.slice(7, 8).map(() => ({ name: 'Thalles Valverde' })),
+        ],
+      });
     const old = rows.map(([number, ...line], index) => [
       String(Number(number) + Number(index > 9)),
       ...line,
