@@ -395,6 +395,18 @@ const isOfOthers = (text: Pieces, said: string) =>
   said.includes('!') ||
   // "Bom dia, Davi."
   (!text.has(/[a-z]/u) && /\p{L}/u.test(said));
+/** Only of the absences of somebody, and not "como tá o Davi, e as faltas?". */
+const OF_ABSENCES = /\b(?:faltas|faltou|faltado|faltosos|presenca|sumiu|de falta)\b/u;
+const OF_THEM_ALL = asWords(
+  'notas?|media|pontos?|situacao|resumo|bem|mal|pass[a-z]+|abaixo|quase|aprov[a-z]+|reprov[a-z]+|boletim|cartao|ficha|soma|tudo|precisa|(?<!de )falta|(?<=[a-z] +)e (?:as |quantas )?faltas',
+);
+/** The same of a student, in another period or of an assessment: then it is no more of the absences. */
+const goneOn = (last: ActionV1<'student'>, when: WhenV1, part: string): typeof last => ({
+  ...last,
+  when: when || last.when,
+  part: part || last.part,
+  of: part ? '' : last.of,
+});
 /** "A Camila do 8A", where there is none. */
 const isElsewhere = (who: readonly string[], named: string) =>
   who.some((one) => !one.includes(named.split(' ')[0]!));
@@ -412,15 +424,14 @@ function ofSomebody(said: string, who: string[], at: At): AssistantActionV1 | nu
   if (isOther) return null;
   // "E a Ana?": the same of somebody else.
   if (last?.do === 'student' && !isOfRecovery && text.knows(AGAIN))
-    return { ...last, who, when: when || last.when, part: part || last.part };
+    return { ...goneOn(last, when, part), who };
   // Whoever asks to see it sees the student's card.
   const open = text.has(TO_SEE);
   const isAsked = said.includes('?') || !text.has(/\bnao\b/u);
   const known = [AROUND, OF_SOMEBODY, ...(isAsked ? [DID] : [])];
-  // There are only the absences of the month, whatever the period: the whole card says so.
-  const isOfAbsences = !part && text.has(/\bfalt(?:as|ou|osos)\b/u);
+  const isOfAbsences = !part && text.has(OF_ABSENCES) && !text.has(OF_THEM_ALL);
   if (!text.knows(...known)) return null;
-  return { do: 'student', who, when: isOfAbsences ? '' : when, part, open };
+  return { do: 'student', who, when, part, of: isOfAbsences ? 'absences' : '', open };
 }
 /** "Do 7C", after a name that is of students of several classes: whoever of them is of that one. */
 function whoseIn(said: string, { named, last }: At): AssistantActionV1 | null {
@@ -496,7 +507,7 @@ function bothIn(said: string, { named, shown }: At): AssistantActionV1 | null {
 type Question = ActionV1<'students'> | ActionV1<'classes'>;
 /** With a measure of its own it is another question, and "as notas do 8A" are a page to open. */
 function isAnother(text: Pieces, last: Question | ActionV1<'student'>): boolean {
-  const isOfGrades = last.do === 'student' || !['absences', 'undone', 'blank'].includes(last.of);
+  const isOfGrades = !['absences', 'undone', 'blank'].includes(last.of);
   // How many there are, and what is to be typed, say nothing of how a class is.
   const isOfWork = last.do === 'classes' && ['size', 'blank'].includes(last.of);
   return (
@@ -535,8 +546,8 @@ function againOf(
   const isOfEnding = isEnding() && text.take(RECOVERY) !== null;
   const [when, part] = [whenIn(text, shown), text.part(shown)];
   if (!text.knows(AGAIN)) return null;
-  if (isOfEnding) return when || part ? null : { ...last, when, part };
-  return when || part ? { ...last, when: when || last.when, part: part || last.part } : null;
+  if (isOfEnding) return when || part ? null : { ...last, when, part, of: '' };
+  return when || part ? goneOn(last, when, part) : null;
 }
 /** Only when, where, of what assessment or from the other end: the same question, changed by it, and
  * nothing of it in another one. */

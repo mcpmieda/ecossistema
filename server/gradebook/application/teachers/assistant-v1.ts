@@ -64,7 +64,15 @@ export const actionSchemaV1 = z.union([
     ),
     open: flag,
   }),
-  z.object({ do: z.literal('student'), who: list(z.string()), when, part: words, open: flag }),
+  z.object({
+    do: z.literal('student'),
+    who: list(z.string()),
+    when,
+    part: words,
+    // A page from before this field, and Claude with another measure there, ask for the whole of them.
+    of: z.enum(['', 'absences']).catch(''),
+    open: flag,
+  }),
   z.object({
     do: z.literal('classes'),
     classes: list(z.string()),

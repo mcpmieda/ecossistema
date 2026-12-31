@@ -319,13 +319,40 @@ describe('the many ways of the same question', () => {
       'quanto o {6A:4} precisa tirar pra passar',
       'o {6A:4} já passou?',
       'o {6A:4} conseguiu passar?',
-      // There are only the ones of the month.
-      'quantas faltas o {6A:4} teve no 1º trimestre',
     ])
       expect([said, brief(said)]).toEqual([said, ['student', '{6A:4}', '', '']]);
     expect(brief('o {6A:4} entregou o caderno')).toEqual(['student', '{6A:4}', '', 'Caderno']);
     // That is the grade of somebody.
     expect(asked('o {6A:4} não entregou o caderno')).toBeNull();
+  });
+  it('is only of the absences of somebody, when nothing else is asked of them', () => {
+    const of = (said: string, last: AssistantActionV1 | null = null) => {
+      const action = asked(said, last);
+      return action?.do === 'student' ? [action.of, action.when, action.part] : action;
+    };
+    for (const said of [
+      'quantas faltas o {6A:4} tem?',
+      'faltas do {6A:4}',
+      'o {6A:4} tá faltando muito',
+      'quantas vezes o {6A:4} faltou',
+      'como tá o {6A:4} de falta?',
+      'frequência do {6A:4}',
+      'o {6A:4} sumiu?',
+    ])
+      expect([said, of(said)]).toEqual([said, ['absences', '', '']]);
+    for (const said of [
+      'como tá o {6A:4}, e as faltas dele?',
+      'notas e faltas do {6A:4}',
+      'o {6A:4} tá bem? ele faltou muito?',
+      'quanto falta pro {6A:4}',
+    ])
+      expect([said, of(said)]).toEqual([said, ['', '', '']]);
+    expect(of('quantas faltas o {6A:4} teve no 1º trimestre')).toEqual(['absences', '1', '']);
+    // It goes on being so, until an assessment is asked for.
+    const absent = asked('quantas faltas o {6A:4} tem?');
+    expect(asked('e a {6A:5}?', absent)).toMatchObject({ who: ['{6A:5}'], of: 'absences' });
+    expect(of('e na prova?', absent)).toEqual(['', '', 'Prova']);
+    expect(of('e as faltas dele?', asked('como tá o {6A:4}?'))).toEqual(['absences', '', '']);
   });
   it('is of the lessons', () => {
     for (const [said, day] of [

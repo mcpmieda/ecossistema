@@ -207,7 +207,7 @@ function otherwise(action: InPeriod, groups: readonly SchoolClass[], period: Per
   return inOther(action, groups, others);
 }
 /** The absences are only of the month, whatever was asked. */
-const onlyOfMonth = ({ of, when }: InPeriod) =>
+const onlyOfMonth = ({ of, when }: { of: string; when: WhenV1 }) =>
   of === 'absences' && when ? ' Só tenho as faltas do mês.' : '';
 /** Why nothing can be said of how the year ended. */
 function noEnd({ finals }: Known): string {
@@ -614,20 +614,22 @@ function yearLine(student: Student, terms: readonly ClassTerm[], end?: FinalV1):
     `No ano, ${pointsText(all.sum)} de ${worth}${isShort ? ', sem contar a recuperação final' : least}`
   );
 }
-const absentLine = ({ absences }: Student): string => {
-  if (absences === null) return '';
-  return absences ? ` ${many(absences, 'falta')} no mês.` : ' Nenhuma falta no mês.';
-};
+const absentIn = ({ absences }: Student): string =>
+  absences === null
+    ? 'as faltas do mês ainda não chegaram'
+    : `${WORDS.absences.text(absences)} no mês`;
+const absentLine = (student: Student): string =>
+  student.absences === null ? '' : ` ${capital(absentIn(student))}.`;
 type One = { group: SchoolClass; student: Student };
 /** A student alone in the light, with what was asked of them over their head. */
-function lit({ group, student }: One, { when, part }: ActionV1<'student'>, known: Known) {
+function lit({ group, student }: One, { when, part, of }: ActionV1<'student'>, known: Known) {
   const period = Number(when) ? (when as Period) : shownIn(known);
-  const look = { of: part ? 'mark' : 'sum', part } as const;
+  const look: MeasureV1 = { of: part ? 'mark' : of || 'sum', part };
   const [own] = termsOf(group, period).flatMap((term) => partCalled(part, term) ?? []);
   const one = eachIn(group, known).find((each) => each.student === student)!;
   const value = valueOf(one, look, period);
   const isUndone = part !== '' && own !== undefined && markOf(student, own.id) === 'NF';
-  const text = value === null ? '–' : pointsText(value);
+  const text = value === null ? '–' : WORDS[look.of].text(value);
   return {
     target: group,
     found: [{ number: student.number, text: isUndone ? 'NF' : text }],
@@ -635,7 +637,7 @@ function lit({ group, student }: One, { when, part }: ActionV1<'student'>, known
   };
 }
 export function studentTold(action: ActionV1<'student'>, known: Known): Told {
-  const { who, when, part, open } = action;
+  const { who, when, part, of, open } = action;
   if (!who.length) throw new Unanswered('Diga o nome ou o número do aluno.');
   const people = peopleOf(who, known);
   const doubt = people.find(({ found }) => found.length > 1);
@@ -647,8 +649,11 @@ export function studentTold(action: ActionV1<'student'>, known: Known): Told {
       const same = known.grades[one.id]!.find(({ number }) => number === student.number);
       return same ? [{ group: one, student: same }] : [];
     });
+  const isOfAbsences = of === 'absences' && !part;
   const lineOf = ({ group, student }: One) => {
-    const who = `${refOf(group, student)} (${nameOf(group)})`;
+    // The absences are of the student, and not of a subject.
+    const who = `${refOf(group, student)} (${isOfAbsences ? group.label : nameOf(group)})`;
+    if (isOfAbsences) return `${who}: ${absentIn(student)}.`;
     if (part) return `${who}: ${markLine(student, group, part, period)}.`;
     const terms = termsOf(group, when || 'year');
     const line =
@@ -659,10 +664,11 @@ export function studentTold(action: ActionV1<'student'>, known: Known): Told {
   };
   const [first] = people[0]!.found;
   return {
-    line: people
-      .flatMap(({ found }) => everywhere(found[0]!))
-      .map(lineOf)
-      .join(' '),
+    line:
+      people
+        .flatMap(({ found }) => (isOfAbsences ? [found[0]!] : everywhere(found[0]!)))
+        .map(lineOf)
+        .join(' ') + (isOfAbsences ? onlyOfMonth(action) : ''),
     ...(people.length === 1 && lit(first!, action, known)),
     ...(open && opening(first!.group, first!.student.number)),
   };
@@ -853,6 +859,13 @@ function asBelow(action: ActionV1<'classes'>): ActionV1<'classes'> {
 const RECOVERY: MeasureV1 = { of: 'recovery', part: '' };
 /** Whoever has no grade in the final recovery yet. */
 const TO_COME = { of: 'pending', part: '', is: '=', value: 1 } as const;
+function absencesTold(group: SchoolClass, action: ActionV1<'classes'>, known: Known): Told {
+  const sum = classValue(group, action, 'year', known);
+  if (sum === 0)
+    return { line: `Nenhuma falta no mês, ${placeOf([group])}.${onlyOfMonth(action)}` };
+  const most = studentsTold({ ...action, do: 'students', first: 'most', top: 0, where: [] }, known);
+  return { ...most, line: `${many(sum ?? 0, 'falta')} no mês. ${most.line}` };
+}
 /** What says it better than a measure of each class, when something does. */
 function toldApart(
   asked: ActionV1<'classes'>,
@@ -870,6 +883,9 @@ function toldApart(
     return isOne
       ? studentsTold({ ...students, of: 'final', where: [TO_COME] }, known)
       : classesTold({ ...action, of: 'pending' }, known);
+  // "Quantas faltas tem a turma?" is how many, and who has the most.
+  const [room, ...others] = roomsOf(groups);
+  if (of === 'absences' && !others.length) return absencesTold(room!, action, known);
   // Who passed in one class is told one by one.
   return isOne && isOfEnd(action) ? studentsTold({ ...students, where: [] }, known) : null;
 }
