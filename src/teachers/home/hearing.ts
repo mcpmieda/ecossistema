@@ -166,14 +166,14 @@ type Alone = { isRead: boolean; reading: Reading | string | null; did: Assistant
 const isPage = ({ page, open, lens, marks, doubts, booking }: Reading) =>
   (page ?? open ?? lens) !== null && !booking && marks.length + doubts.length === 0;
 const NEXT = /^\s*[eé]\s+(?:[ao]s?\s+)?\p{L}+[\s.?!]*$/iu;
-/** What was done for the request before, and whether its answer is still on the page. */
-type Talk = { last: AssistantActionV1 | null; isGoingOn?: boolean };
+/** What was done for the request before, whether its answer is still on the page, and if it had nobody. */
+type Talk = { last: AssistantActionV1 | null; isGoingOn?: boolean; isNobody?: boolean };
 const UNREAD: Alone = { isRead: false, reading: null, did: null };
 function aloneIn(
   { isSpoken, request, named, isSaid, exact, masked, isApart }: Said,
   { students, term, part }: Aim,
   known: Known,
-  { last, isGoingOn }: Talk,
+  { last, isGoingOn, isNobody }: Talk,
 ): Alone {
   const question = questionIn(masked, {
     named: exact ? nameOf(exact) : (named?.label ?? ''),
@@ -182,6 +182,7 @@ function aloneIn(
     shown: term,
     last,
     isGoingOn,
+    isNobody,
   });
   if (question) return { isRead: true, reading: readAction(question, known, exact), did: question };
   // Only the class to open was said.

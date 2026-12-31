@@ -612,10 +612,9 @@ export function useAssistant({
     // The robot is seen to think before it does: with every class to look into, a phone takes its time.
     await soon(30);
     if (signal.aborted) return null;
-    const before = {
-      last: talk.current.at(-1)?.did ?? null,
-      isGoingOn: answer.kind === 'said' && !answer.tip,
-    };
+    const { did: last = null, said: answered = '' } = talk.current.at(-1) ?? {};
+    const isGoingOn = answer.kind === 'said' && !answer.tip;
+    const before = { last, isGoingOn, isNobody: answered.startsWith('Ninguém') };
     const said = [text, ...others];
     const hearing = await withEnd(known, (seen) => hear(said, how, seen, before), signal);
     if (signal.aborted) return null;

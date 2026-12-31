@@ -122,6 +122,8 @@ export type At = {
   last: AssistantActionV1 | null;
   /** Its answer is still on the page. */
   isGoingOn?: boolean;
+  /** And there was nobody in it. */
+  isNobody?: boolean;
 };
 export const termOf = (number: string | undefined, word: string | undefined) =>
   word ? ORDER.indexOf(word) + 1 : Number(number);
