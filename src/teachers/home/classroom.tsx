@@ -142,7 +142,8 @@ function spotsOf({ marks, wrong, doubts, found, from }: Shown): Map<string, Spot
   const put = (id: string, tone: Spot['tone'], text: string) =>
     spots.set(id, { tone, text, wait: Math.max(0, spots.size - from) * 45 });
   for (const [id, value] of marks) put(id, 'new', written(value));
-  for (const [id, value] of wrong) put(id, 'wrong', written(value));
+  for (const [id, value] of wrong)
+    put(id, 'wrong', typeof value === 'number' ? written(value) : '?');
   // In the order in which they may be said: "o segundo".
   for (const [at, id] of (doubts[0]?.students ?? []).entries()) put(id, 'doubt', `${at + 1}º`);
   for (const [id, text] of found) put(id, 'found', text);

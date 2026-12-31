@@ -30,6 +30,8 @@ export type Card = {
   who?: string;
   /** Whom the teacher means when it is heard so, once they touch it. */
   teaches?: readonly [heard: string, name: string];
+  /** What it answers, when it is no request. */
+  act?: () => void;
 };
 /** What was understood of a request, before the page checks it against the class. */
 export type Reading = {

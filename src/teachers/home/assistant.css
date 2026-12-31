@@ -84,6 +84,17 @@
     color 0.2s,
     opacity 0.2s;
 }
+/* Beside whoever sends, as in any conversation. */
+.ta form .ta-clip {
+  width: 34px;
+  height: 34px;
+  flex: none;
+  border-radius: 50%;
+  color: #fff;
+}
+.ta form .ta-clip:hover {
+  background: rgb(255 255 255 / 0.18);
+}
 /* Held, it is under a finger, which neither scrolls nor selects anything. */
 .ta-mic {
   --held: 1.7;
@@ -553,6 +564,13 @@
   }
 }
 
+/* Who is in the paper and not in the class. */
+.ta-lost {
+  padding: 2px 6px 6px;
+  color: rgb(255 255 255 / 0.86);
+  font-size: 13px;
+  line-height: 1.4;
+}
 /* The list to check, beside the room. */
 .ta-list li {
   display: flex;
@@ -564,6 +582,24 @@
 }
 .ta-list li + li {
   margin-top: 1px;
+}
+/* The grades it may be, to be touched, under whom it is of. */
+.ta-list li:has(.ta-either) {
+  flex-wrap: wrap;
+}
+.ta-list li:has(.ta-either) > .desk-person {
+  min-width: 0;
+  flex: 1 1 60%;
+}
+.ta-either {
+  display: flex;
+  flex: 1 0 100%;
+  gap: 6px;
+  padding: 0 0 4px 40px;
+}
+.ta-either .button {
+  min-width: 54px;
+  flex: none;
 }
 .ta-list .tp-field {
   width: 54px;

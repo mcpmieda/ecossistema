@@ -2,7 +2,9 @@
 import { invented, NOW } from './invented-school';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
+import { Blob } from 'node:buffer';
 import type { ComponentType } from 'react';
+import { utils, write } from 'xlsx';
 import { RELEASE_MS_V1 } from '../../src/platform/back-closes-overlay-v1';
 import { GradesPhone } from '../../src/teachers/grades';
 import { factsOf } from '../../src/teachers/home/facts';
@@ -1014,6 +1016,101 @@ describe('the robot’s field', () => {
         SCHOOL.assistant = { ...SCHOOL.assistant, grades: true };
       }
     });
+  });
+});
+
+describe('a paper with the grades of the class', () => {
+  const people = () => SCHOOL.classes[0]!.students;
+  /** A workbook, as the teacher picks it from the clip. */
+  const send = async (rows: (string | number | null)[][], name = 'notas.xlsx') => {
+    const book = utils.book_new();
+    utils.book_append_sheet(book, utils.aoa_to_sheet(rows), 'Notas');
+    const bytes = write(book, { type: 'array', bookType: 'xlsx' }) as ArrayBuffer;
+    await sendFile(new File([bytes], name));
+  };
+  const sendFile = async (file: File) => {
+    const clip = screen.getByLabelText<HTMLInputElement>('Documento com as notas');
+    await act(async () => void fireEvent.change(clip, { target: { files: [file] } }));
+  };
+  const list = (more: (index: number) => (string | number | null)[]) =>
+    people().map(({ number, name }, index) => [number, name, ...more(index)]);
+  const row = (name: string) => screen.getByText(name).closest('li')!;
+  const [ALANA, BRENO] = ['Alana Barreto Prado', 'Breno Barreto Lima'];
+  beforeEach(() => vi.stubGlobal('Blob', Blob));
+  afterEach(() => void vi.unstubAllGlobals());
+
+  it('waits to be checked, and only what the teacher says yes to is saved', async () => {
+    open('hoje');
+    await send([['Nº', 'Aluno', 'Nota'], ...list((index) => [index ? 6.5 : '8/10'])]);
+    // From the day it goes to the room, with every grade as it was read.
+    expect(await screen.findByText('27 notas do 6A')).toBeTruthy();
+    expect(within(row(ALANA)).getByText('Na folha: “8/10”')).toBeTruthy();
+    expect(within(row(BRENO)).getByText('era 7,0')).toBeTruthy();
+    expect(sent).toHaveLength(0);
+    fireEvent.change(within(row(ALANA)).getByRole('textbox'), { target: { value: '8' } });
+    fireEvent.click(await screen.findByRole('button', { name: 'Gravar' }));
+    await vi.waitFor(() => expect(sent).toHaveLength(1), 3000);
+    const { marks } = sent[0] as Extract<TeachersPortalChangeV1, { operation: 'marks' }>;
+    expect(marks).toHaveLength(28);
+    expect(marks).toContainEqual({ part: PROVA, student: '1001', from: 3, to: 8 });
+    expect(new Set(marks.slice(1).map(({ to }) => to))).toEqual(new Set([6.5]));
+  });
+  it('asks with a touch what it cannot know, one thing after the other', async () => {
+    open('sala');
+    await send([['Nº', 'Aluno', 'AV1', 'Redação'], ...list(() => [7, 4])]);
+    expect(await screen.findByText('Qual coluna eu lanço?')).toBeTruthy();
+    await act(async () => void fireEvent.click(screen.getByRole('button', { name: 'Redação' })));
+    expect(await screen.findByText('De qual avaliação são as notas de “Redação”?')).toBeTruthy();
+    await act(async () => void fireEvent.click(screen.getByRole('button', { name: 'Simulado' })));
+    expect(await screen.findByText('28 notas do 6A')).toBeTruthy();
+    expect(screen.getByText('Simulado do 6A, vale 5,0')).toBeTruthy();
+    expect(sent).toHaveLength(0);
+  });
+  it('is answered by voice as well, and takes one of two grades with a touch', async () => {
+    open('sala');
+    await send([
+      ['Nº', 'Aluno', 'AV1', 'AV2'],
+      ...list(() => [7, 4]),
+      [null, BRENO, 5, 4],
+      [null, 'Ricardo Nunes', 9, 4],
+    ]);
+    await screen.findByText('Qual coluna eu lanço?');
+    fireEvent.change(screen.getByLabelText('Peça ao portal'), { target: { value: 'a primeira' } });
+    await act(async () => void fireEvent.click(screen.getByLabelText('Enviar')));
+    expect(await screen.findByText('Ricardo Nunes')).toBeTruthy();
+    expect(within(row(BRENO)).getByText('Na folha: “7,0 ou 5,0”')).toBeTruthy();
+    fireEvent.click(within(row(BRENO)).getByRole('button', { name: '5,0' }));
+    expect(await screen.findByText('28 notas do 6A')).toBeTruthy();
+    expect(within(row(BRENO)).getByRole<HTMLInputElement>('textbox').value).toBe('5,0');
+  });
+  it('says why it is not read, and puts nothing on the page', async () => {
+    open('sala');
+    await sendFile(new File(['%PDF'], 'notas.pdf', { type: 'video/mp4' }));
+    expect(await screen.findByText(/^Esse tipo de arquivo eu não leio/u)).toBeTruthy();
+    await send([
+      ['Produto', 'Preço'],
+      ['Arroz', 25.9],
+      ['Feijão', 8.5],
+    ]);
+    expect(await screen.findByText('Não achei uma lista com notas de uma turma sua.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Gravar' })).toBeNull();
+    expect(sent).toHaveLength(0);
+  });
+  it('is not taken over grades that wait in another assessment, nor where grades are closed', async () => {
+    open('sala');
+    await send([['Nº', 'Aluno', 'AV1'], ...list(() => [7])]);
+    await screen.findByText('28 notas do 6A');
+    await send([['Nº', 'Aluno', 'AV2'], ...list(() => [4])]);
+    expect(
+      await screen.findByText('Antes, grave ou descarte as notas de Prova do 6A que esperam.'),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByLabelText('Fechar'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Descartar' }));
+    SCHOOL.assistant.grades = false;
+    onTestFinished(() => void (SCHOOL.assistant.grades = true));
+    cleanup();
+    open('sala');
+    expect(screen.queryByLabelText('Documento com as notas')).toBeNull();
   });
 });
 
