@@ -256,6 +256,14 @@ describe('what is heard right', () => {
     expect(other).toMatchObject({ is: 'sure', choices: [], alone: { isRead: false } });
     // Who reads it next knows what else it sounds like, and none of what it is not.
     expect(other.near).not.toContain('9C');
+    // Not even where another piece of it sounds like that too.
+    const [asks, refuses] = (['heard', 'else'] as const).map((how) =>
+      hear(['quem precisa de ajuda no sexto verde?'], how, known, { last: null }),
+    );
+    const labels = asks!.choices.map(({ label }) => label);
+    expect(labels).toContain('6B');
+    expect(refuses!.near).not.toHaveLength(0);
+    expect(refuses!.near.filter((name) => labels.includes(name))).toEqual([]);
   });
   it('gives nobody a second grade by the sound', () => {
     expect(made('Thessalya tirou 8').marks).toEqual(['9=8']);

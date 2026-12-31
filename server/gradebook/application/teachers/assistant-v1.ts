@@ -114,8 +114,9 @@ export const assistantRequestSchemaV1 = z
   .object({
     text: text(2000),
     isSpoken: z.boolean(),
-    // A page from before this field goes on without it.
+    // A page from before these two fields goes on without them.
     maybe: z.array(text(2000)).max(12).default([]),
+    refused: z.string().trim().max(2000).default(''),
     before: z
       .array(
         z.object({ asked: text(2000), did: actionSchemaV1.nullable(), said: text(2000) }).strict(),
@@ -396,6 +397,8 @@ export async function askAssistantV1(
     ),
     `Pedido do professor:\n${said}`,
     request.maybe.length && `Pelo som, pode ser: ${request.maybe.map(mask).join('; ')}.`,
+    request.refused &&
+      `A página já perguntou “${mask(request.refused)}”, e o professor disse que não é nada disso. Não responda com nenhuma dessas opções: procure outro sentido e, sem achar, pergunte com "ask".`,
     request.numbers.length &&
       `Os números que você pediu. Responda agora com "say":\n${request.numbers.map(mask).join('\n')}`,
   ];

@@ -4008,4 +4008,5 @@ sairia"; na sala, "pode ser sim com essa luz" de cima do aluno.
   responde sozinha e para o que passa pela IA.
 - "Você quis dizer?" aceita "sim", "não" ou o que está escrito no cartão, falado ou digitado. Com mais de um cartão o "sim" não
   escolhe por ele. O "sim" dado a uma pergunta nunca grava as notas que esperam.
+- O "não", falado ou no toque em "Outra coisa", vai junto com o pedido: a IA recebe o que foi negado e não responde com isso.
 - **Completa** a BN-DEC-174.

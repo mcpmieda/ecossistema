@@ -541,7 +541,10 @@ describe('the robot’s field', () => {
     await doubt();
     await speak('Não.');
     await vi.waitFor(() => expect(asked).toHaveLength(1), 3000);
-    expect(asked[0]!.text).toBe('Quem não fez a prova no norma água?');
+    expect(asked[0]).toMatchObject({
+      text: 'Quem não fez a prova no norma água?',
+      refused: 'Você quis dizer? 9A',
+    });
   });
   it('keeps the class it opened when the teacher says that it was no other', async () => {
     asked.length = 0;
@@ -569,8 +572,12 @@ describe('the robot’s field', () => {
     claude = { state: 'read', action: { do: 'say', line: 'Não achei.' }, left, cost: 1 };
     await touch('Outra coisa');
     await vi.waitFor(() => expect(asked).toHaveLength(1), 3000);
-    expect(asked[0]).toMatchObject({ text: 'Quem não fez a prova no norma água?', isSpoken: true });
-    expect(asked[0]!.maybe).toContain('9A');
+    expect(asked[0]).toMatchObject({
+      text: 'Quem não fez a prova no norma água?',
+      isSpoken: true,
+      refused: 'Você quis dizer? 9A',
+    });
+    expect(asked[0]!.maybe).not.toContain('9A');
   });
   it('tells the school what was asked, who understood it, for how much and how fast', async () => {
     open('hoje');
