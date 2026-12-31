@@ -126,14 +126,20 @@ describe('authenticated system-health HTTP boundary', () => {
       expect(monitoring).not.toHaveBeenCalled();
     },
   );
-  it.each(['{"actorId":"untrusted"}', '[]', 'null', '"text"', 'x', ' '.repeat(65) + '{}'])(
-    'rejects nonempty or invalid bounded bodies',
-    async (body) => {
-      const { env, monitoring } = fixture();
-      expect((await handleSystemHealthRequestV1(request({ body }), env))?.status).toBe(400);
-      expect(monitoring).not.toHaveBeenCalled();
-    },
-  );
+  it.each([
+    '{"actorId":"untrusted"}',
+    '{"keys":false}',
+    '{"keys":true,"actorId":"untrusted"}',
+    '[]',
+    'null',
+    '"text"',
+    'x',
+    ' '.repeat(65) + '{}',
+  ])('rejects nonempty or invalid bounded bodies', async (body) => {
+    const { env, monitoring } = fixture();
+    expect((await handleSystemHealthRequestV1(request({ body }), env))?.status).toBe(400);
+    expect(monitoring).not.toHaveBeenCalled();
+  });
   it('rejects unsupported media type and method', async () => {
     const { env, monitoring } = fixture();
     expect(
@@ -148,6 +154,38 @@ describe('authenticated system-health HTTP boundary', () => {
       (await handleSystemHealthRequestV1(request({ method: 'GET', body: null }), env))?.status,
     ).toBe(405);
     expect(monitoring).not.toHaveBeenCalled();
+  });
+  it('tells when the first of the Microsoft keys ends, by the newest slot of each, only to who asks', async () => {
+    const { env } = fixture();
+    const read = async (body: string) =>
+      (await (await handleSystemHealthRequestV1(request({ body }), env))!.json()) as object;
+    // A local run has no key at all.
+    expect(await read('{"keys":true}')).toMatchObject({ microsoftKeysUntil: null });
+    const key = (createdAt: string) =>
+      JSON.stringify({
+        privateKeyPkcs8: 'k'.repeat(300),
+        certificateThumbprint: 't'.repeat(27),
+        keyId: actor,
+        createdAt,
+      });
+    Object.assign(env, {
+      WEB_CREDENTIAL_A: key('2026-01-01T00:00:00.000Z'),
+      WEB_CREDENTIAL_B: key('2026-06-01T00:00:00.000Z'),
+      GRAPH_CREDENTIAL_A: key('2026-04-01T00:00:00.000Z'),
+    });
+    const answer = await read('{"keys":true}');
+    if (!isSystemHealthSnapshotV1(answer)) throw new Error('Invalid health response');
+    expect(answer.microsoftKeysUntil).toBe('2026-09-28T00:00:00.000Z');
+    // The app that changes accounts has its own key.
+    Object.assign(env, {
+      CONTAS_CLIENT_ID: tenant,
+      CONTAS_CREDENTIAL_B: key('2026-02-01T00:00:00.000Z'),
+    });
+    expect(await read('{"keys":true}')).toMatchObject({
+      microsoftKeysUntil: '2026-07-31T00:00:00.000Z',
+    });
+    // A page opened before this publication refuses a field it does not know.
+    expect(await read('{}')).not.toHaveProperty('microsoftKeysUntil');
   });
   it('reports an older backend as unconfigured, never fabricates a success', async () => {
     const { env } = fixture();

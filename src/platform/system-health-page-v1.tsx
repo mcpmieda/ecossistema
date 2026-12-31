@@ -1,4 +1,8 @@
-import { PT_BR_UP_TO_1_DECIMAL_V1, schoolDateTimeTextV1 } from '../../shared/locale-format-v1';
+import {
+  PT_BR_UP_TO_1_DECIMAL_V1,
+  schoolDateTimeTextV1,
+  schoolIsoDateV1,
+} from '../../shared/locale-format-v1';
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { Button, Card, Chip, Surface, Table } from '@heroui/react';
 import {
@@ -6,6 +10,7 @@ import {
   Database,
   Globe,
   HeartPulse,
+  KeyRound,
   RefreshCw,
   ShieldCheck,
   TriangleAlert,
@@ -13,6 +18,7 @@ import {
 import {
   cappedHealthCountV1,
   healthSnapshotFreshV1,
+  microsoftKeysStateV1,
   PORTAL_LOCK_WAIT_ATTENTION_MS_V1,
   systemHealthStateV1,
   type HealthStateV1,
@@ -275,6 +281,24 @@ function LockMetric({ maintenance }: Readonly<{ maintenance: PortalMaintenanceSa
     />
   );
 }
+function MicrosoftKeysMetric({
+  until,
+  now,
+}: Readonly<{ until: string | null | undefined; now: number }>) {
+  return (
+    <Metric
+      icon={KeyRound}
+      title="Chaves da Microsoft"
+      value={
+        until
+          ? `Até ${schoolIsoDateV1(new Date(until)).split('-').reverse().join('/')}`
+          : 'Sem dados'
+      }
+      state={microsoftKeysStateV1(until, now)}
+      detail="A primeira a vencer das três chaves com que o Centro fala com a Microsoft: a do login, a que lê contas e grupos e a que muda contas. Sem a do login, ninguém entra no Centro nem no Portal do Professor. O aviso começa 45 dias antes."
+    />
+  );
+}
 function QueueTable({ maintenance }: Readonly<{ maintenance: PortalMaintenanceSampleV1 | null }>) {
   const queueRows = [
     {
@@ -383,6 +407,7 @@ function Workspace({ onDenied }: Readonly<{ onDenied: () => void }>) {
         <DatabaseMetric portal={portal} />
         <LiveMetric maintenance={maintenance} />
         <LockMetric maintenance={maintenance} />
+        <MicrosoftKeysMetric until={current?.microsoftKeysUntil} now={monitor.now} />
       </div>
       <QueueTable maintenance={maintenance} />
       <CleanupNotice maintenance={maintenance} />

@@ -89,7 +89,12 @@ const readHealthStateV1 = async (signal: AbortSignal) =>
   systemHealthStateV1(
     await healthDeadlineV1(
       (deadline) =>
-        postHealthV1('/api/platform/system-health', {}, isSystemHealthSnapshotV1, deadline),
+        postHealthV1(
+          '/api/platform/system-health',
+          { keys: true },
+          isSystemHealthSnapshotV1,
+          deadline,
+        ),
       12_000,
       signal,
     ),

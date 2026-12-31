@@ -1,6 +1,12 @@
 import { z } from 'zod';
+import { PORTAL_CLEANUP_EVERY_MINUTES_V1 } from '../maintenance/retention-v1';
 import type { StudentPortalPostgresQueryV1 } from '../persistence/postgres-persistence-v1';
 import { PORTAL_LOCK_WAIT_ATTENTION_MS_V1 } from '../../../shared/system-health-v1';
+
+/** What expires waits for the next cleanup, and that is no failure: it is late once a cleanup went by
+ * without taking it, and the cleanup has stopped once three did. */
+const LATE_V1 = `interval '${PORTAL_CLEANUP_EVERY_MINUTES_V1 + 5} minutes'`;
+const STOPPED_V1 = `interval '${3 * PORTAL_CLEANUP_EVERY_MINUTES_V1 + 5} minutes'`;
 
 const liveOutboxPresenceV1 = z.object({ live_outbox: z.boolean() });
 const healthRowV1 = z.object({
@@ -62,11 +68,11 @@ export async function portalMaintenanceHealthV1(tx: StudentPortalPostgresQueryV1
 
   const rows = await tx.unsafe(`SELECT
     (SELECT count(*)::integer FROM (SELECT 1 FROM student_portal.audit_event WHERE raw_ip IS NOT NULL
-      AND (ip_expires_at<=statement_timestamp() OR occurred_at<=statement_timestamp()-interval '90 days') LIMIT 101) q) AS expired_ip,
+      AND (ip_expires_at<=statement_timestamp()-${LATE_V1} OR occurred_at<=statement_timestamp()-interval '90 days'-${LATE_V1}) LIMIT 101) q) AS expired_ip,
     (SELECT count(*)::integer FROM (SELECT 1 FROM student_portal.audit_event
-      WHERE occurred_at<=statement_timestamp()-interval '12 months' LIMIT 101) q) AS expired_audit,
+      WHERE occurred_at<=statement_timestamp()-interval '12 months'-${LATE_V1} LIMIT 101) q) AS expired_audit,
     EXISTS(SELECT 1 FROM student_portal.audit_event WHERE raw_ip IS NOT NULL
-      AND (ip_expires_at<=statement_timestamp()-interval '5 minutes' OR occurred_at<=statement_timestamp()-interval '90 days 5 minutes')) AS overdue_ip,
+      AND (ip_expires_at<=statement_timestamp()-${STOPPED_V1} OR occurred_at<=statement_timestamp()-interval '90 days'-${STOPPED_V1})) AS overdue_ip,
     ${liveColumns}
     (SELECT count(*)::integer FROM pg_stat_activity WHERE usename=current_user AND application_name='student-portal-v1'
       AND wait_event_type='Lock') AS waiting_connections,

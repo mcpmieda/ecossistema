@@ -120,13 +120,11 @@ Invariantes do apply:
 10. publicação usa somente o workflow oficial de produção, preservando os gates/proveniência da `main`;
 11. `finalize` exige prova de deploy oficial verde posterior ao certificado novo.
 
-Estado inicial comprovado em 2026-09-19:
+Executar uma rotação por alvo por vez: `rotate` → conferir run/deploy → `finalize` → próximo alvo. O slot a girar é o mais antigo dos dois; nenhum merge na `main` até o `finalize` terminar.
 
-- Web: B é o slot mais novo; primeira rotação deve usar `target=web`, `slot=A`;
-- Graph: A é o slot mais novo; primeira rotação deve usar `target=graph`, `slot=B`.
+### Prazo e aviso
 
-Executar uma rotação por alvo por vez: `rotate` → conferir run/deploy → `finalize` → próximo alvo.
-
+Cada certificado vale 180 dias, e o servidor usa o mais novo do alvo. Vencidos os dois do Web, ninguém entra no Centro nem no Portal do Professor. A auditoria diária só anota "vence em breve" no resumo de uma execução verde do GitHub, que ninguém da escola vê; por isso a **Saúde do Centro** mostra até quando vale o primeiro alvo a vencer (cartão "Chaves da Microsoft") e fica amarela 45 dias antes e vermelha 10 dias antes, na página e no ponto da coluna lateral (responsável, 31/12/2026).
 
 ## Reparo de certificado órfão
 

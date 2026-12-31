@@ -5,7 +5,11 @@ import {
   cloudflareClientIpV1,
   withAuditSqlV1,
 } from '../../../server/student-portal/observability/audit-context-v1';
-import { cleanupPortalV1 } from '../../../server/student-portal/maintenance/retention-v1';
+import {
+  cleanupPortalV1,
+  PORTAL_CLEANUP_EVERY_MINUTES_V1,
+} from '../../../server/student-portal/maintenance/retention-v1';
+import { portalMaintenanceHealthV1 } from '../../../server/student-portal/observability/maintenance-health-v1';
 import { type StudentPortalPostgresSqlV1 } from '../../../server/student-portal/persistence/postgres-persistence-v1';
 import { storeTransactionV1 } from '../support/store-transaction-v1';
 import { roleSqlV1, schoolDatabaseV1 } from '../../support/school-database-v1';
@@ -105,6 +109,39 @@ it('bounds physical retention and repeats safely without deleting current audit 
   expect((await cleanupPortalV1(sql, 2)).audit).toBe(1);
   expect((await cleanupPortalV1(sql, 2)).audit).toBe(0);
   await expect(cleanupPortalV1(sql, 101)).rejects.toThrow();
+});
+
+it('what expires waits for the next cleanup without an alarm, and asks for it once cleanups fail to come', async () => {
+  await pg.exec('TRUNCATE student_portal.audit_event');
+  await storeTransactionV1(withAuditSqlV1(sql, '192.0.2.10'), (tx) => tx.appendAudit(event()));
+  const expiredFor = async (minutes: number) => {
+    await pg.query(
+      `UPDATE student_portal.audit_event SET occurred_at=statement_timestamp()-interval '90 days'-$1*interval '1 minute',
+        ip_expires_at=statement_timestamp()-$1*interval '1 minute'`,
+      [minutes],
+    );
+    const { status, expiredIp } = await portalMaintenanceHealthV1(sql);
+    return [status, expiredIp];
+  };
+  const every = PORTAL_CLEANUP_EVERY_MINUTES_V1;
+  // The minute itself takes some seconds, and the wait is as long as the interval.
+  expect(await expiredFor(1)).toEqual(['normal', 0]);
+  expect(await expiredFor(every + 1)).toEqual(['normal', 0]);
+  expect(await expiredFor(2 * every)).toEqual(['attention', 1]);
+  expect(await expiredFor(3 * every)).toEqual(['attention', 1]);
+  expect(await expiredFor(4 * every)).toEqual(['intervention', 1]);
+  // The events of a year ago, whose IP left long before, wait the same way.
+  const yearOld = async (minutes: number) => {
+    await pg.query(
+      `UPDATE student_portal.audit_event SET raw_ip=NULL,ip_expires_at=NULL,
+        occurred_at=statement_timestamp()-interval '12 months'-$1*interval '1 minute'`,
+      [minutes],
+    );
+    const { status, expiredAudit } = await portalMaintenanceHealthV1(sql);
+    return [status, expiredAudit];
+  };
+  expect(await yearOld(every + 1)).toEqual(['normal', 0]);
+  expect(await yearOld(2 * every)).toEqual(['attention', 1]);
 });
 
 it('removes Portal entries 5 months after the login only once they are revoked or expired', async () => {
