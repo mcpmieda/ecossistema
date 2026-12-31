@@ -290,20 +290,27 @@ function namedIn(title: string, target: SchoolClass, term: ClassTerm): Part[] | 
 
 type OfLine = Found & { line: Line };
 /** The lines of a list with whom each is of. The number in the call says which of two it is only when it is right in every
- * other line, and in one after it as well: from somebody who left on, the others may all have the one of before. */
+ * other line, one of them after it, with nobody else in between: from somebody who left to somebody who came, everybody
+ * may have the number of another. */
 function peopleIn(lines: readonly Line[], finder: Finder): OfLine[] {
   const found = lines.map((line): OfLine => ({ line, ...finder.find(line.name) }));
   const counted = found.flatMap(({ line, students: [one], isSure }, index) =>
     isSure && line.number !== null ? { index, isRight: line.number === one!.number } : [],
   );
   const isInStep = counted.length > 2 && counted.every(({ isRight }) => isRight);
-  const last = isInStep ? counted.at(-1)!.index : -1;
+  const isCounted = (index: number) => {
+    const next = counted.find((one) => one.index > index)?.index ?? 0;
+    const before = counted.filter((one) => one.index < index).at(-1)?.index ?? 0;
+    return (
+      isInStep && next > 0 && found.slice(before, next).every(({ students }) => students.length)
+    );
+  };
   const taken = new Set(found.flatMap(({ students, isSure }) => (isSure ? students : [])));
   return found.map((one, index) => {
     const { line, students, isSure, isFirst } = one;
     if (isSure) return one;
     const called = students.filter(({ number }) => number === line.number);
-    if (index < last && called.length === 1) return { line, students: called, isSure: true };
+    if (called.length === 1 && isCounted(index)) return { line, students: called, isSure: true };
     const [first, ...others] = students;
     const isLeft = isFirst && !taken.has(first!) && others.every((other) => taken.has(other));
     return isLeft ? { line, students: [first!], isSure: true } : one;
