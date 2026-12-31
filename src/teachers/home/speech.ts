@@ -75,11 +75,12 @@ const IN_SHORT = new RegExp(
 );
 
 /** "Mapa d sala", "alunos c nota baixa", "quem n fez", "n lança", "a Camila n", "7 d 10": but for the letter of a
- * class, and "aluno n 5". */
-const BEFORE_LETTER = 'ano|turma|sala|sexto|s[eé]timo|oitavo|nono|alun[oa]';
+ * class, "no 7A e no C amanhã", and "aluno n 5". */
+const BEFORE_LETTER =
+  '[dn][ao]|pr[ao]|ano|turma|sala|sexto|s[eé]tim[oa]|oitav[oa]|non[oa]|alun[oa]';
 const LETTER = new RegExp(
   [
-    String.raw`(?<=\p{L}{2} )(?<!(?:${BEFORE_LETTER}) )[cdn](?= \p{L}{2})`,
+    String.raw`(?<=\p{L}{2} )(?<!(?<!\p{L})(?:${BEFORE_LETTER}) )[cdn](?= \p{L}{2})`,
     String.raw`(?<=^|, ?| e )n(?= \p{L}{2})`,
     String.raw`(?<=\p{L}{2} )n(?=\s*(?:[,.;!?]|$))`,
     String.raw`(?<=\d )d(?= \d)`,

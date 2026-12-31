@@ -126,6 +126,9 @@ export function groupsCalled(name: string, known: Known): readonly SchoolClass[]
 }
 /** Every class of the teacher, whatever is in sight. */
 export const ALL = 'todas';
+/** Some of them were said, one by one. */
+const isNamed = ({ classes }: { classes: readonly string[] }) =>
+  classes.length > 0 && !classes.includes(ALL);
 /** The classes a request names; without one the class in sight or, with none in sight, all. */
 function groupsOf(names: readonly string[], known: Known): readonly SchoolClass[] {
   if (names.includes(ALL)) return SCHOOL.classes;
@@ -455,6 +458,20 @@ function whoTold(
   const left = uniqueIn(rows) - uniqueIn(rows.slice(0, top || FEW));
   return points + listed(rows, top || FEW, true, left);
 }
+/** Of a few classes that were named, the first of each one that has nobody among the ones that were told. */
+function firstsTold(
+  named: readonly { label: string; ref: string; text: string }[],
+  action: ActionV1<'students'>,
+  groups: readonly SchoolClass[],
+): string {
+  if (action.where.length || !isNamed(action) || roomsOf(groups).length > FEW) return '';
+  const told = new Set(named.slice(0, action.top || FEW).map(({ label }) => label));
+  return roomsOf(groups)
+    .filter(({ label }) => !told.has(label))
+    .flatMap(({ label }) => named.find((one) => one.label === label) ?? [])
+    .map(({ label, ref, text }) => ` No ${label}, ${ref}, ${text}.`)
+    .join('');
+}
 /** Whoever answers is lit in their class, which opens when it is not the one in sight. */
 const litIn = (group: SchoolClass, open: boolean, { inSight, group: near }: Known) =>
   !open && inSight && group === near ? { target: group } : opening(group);
@@ -509,7 +526,7 @@ export function studentsTold(asked: ActionV1<'students'>, known: Known): Told {
   const named = rows.map((one) => {
     const ref = refOf(one.group, one.student);
     const who = groups.length > 1 ? `${ref} (${calledIn(one.group)})` : ref;
-    return { ref, who, text: textOf(one) ?? told(of, one.value) };
+    return { ref, who, label: one.group.label, text: textOf(one) ?? told(of, one.value) };
   });
   const fits = new Set(named.map(({ ref }) => ref)).size;
   // Of an assessment, the year is the three of them together.
@@ -518,7 +535,7 @@ export function studentsTold(asked: ActionV1<'students'>, known: Known): Told {
     ? `${capital(conditions)}${at}: ${countTold(fits, where, groups, known)}${went}. ${eachTold(rows, groups, calledIn)}`
     : `${title}${ofPart(nameIn(part))}${at}: `;
   return {
-    line: head + whoTold(named, action) + isLast,
+    line: head + whoTold(named, action) + firstsTold(named, action, groups) + isLast,
     cards,
     found: rows.slice(0, where.length ? undefined : action.top || FEW).map((one) => ({
       number: one.student.number,
@@ -903,6 +920,16 @@ function toldApart(
   // Who passed in one class is told one by one.
   return isOne && isOfEnd(action) ? studentsTold({ ...students, where: [] }, known) : null;
 }
+type ClassRow = { who: string; text: string };
+/** How many of each class it is, or the classes that were named: each of them, one by one. */
+const eachOf = (rows: readonly ClassRow[]) =>
+  `${rows.map(({ who, text }) => `${who}, ${text}`).join('; ')}.`;
+/** Of all of them, the first ones and the last one. */
+function endsTold(rows: readonly ClassRow[]): string {
+  const last = rows.at(-1)!;
+  const isFar = rows.length > FEW && last.text !== rows[FEW - 1]!.text;
+  return listed(rows, FEW, false) + (isFar ? ` Por último, ${last.who}, ${last.text}.` : '');
+}
 export function classesTold(asked: ActionV1<'classes'>, known: Known): Told {
   const action = asBelow(asked);
   const { of, part, first, why, open } = action;
@@ -943,17 +970,11 @@ export function classesTold(asked: ActionV1<'classes'>, known: Known): Told {
     const line = own + classTold(head.group, period, known) + reason;
     return { line: line + onlyOfMonth(action), ...more };
   }
-  const last = rows.at(-1)!;
-  // How many of each class it is: each of them, one by one.
-  const isEach = isEither(action);
-  const each = rows.map(({ who, text }) => `${who}, ${text}`).join('; ');
-  const list = isEach ? `${each}.` : listed(rows, FEW, false);
-  const isFar = !isEach && rows.length > FEW && last.text !== rows[FEW - 1]!.text;
-  const end = isFar ? ` Por último, ${last.who}, ${last.text}.` : '';
+  const list = isEither(action) || isNamed(action) ? eachOf(rows) : endsTold(rows);
   const title = capital(of === 'mark' ? `média${ofPart(name)}` : WORDS[of].noun);
   const at = isTimeless(action) ? '' : ` ${inPeriod(period, of)}`;
   return {
-    line: `${title}${at}, ${placeOf(groups)}: ${list}${end}${reason}${onlyOfMonth(action)}`,
+    line: `${title}${at}, ${placeOf(groups)}: ${list}${reason}${onlyOfMonth(action)}`,
     ...more,
   };
 }

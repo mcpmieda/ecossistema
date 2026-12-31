@@ -41,6 +41,11 @@ const LAST_TERM = /\b(?:tri(?:mestre)?|unidade) (?:passad[oa]|anterior)\b/u;
 /** The one in sight, as when none is said. */
 const THIS_CLASS = /\b[nd]?es[st]a turma\b/u;
 export const THIS_CLASS_SAID = /\b[nd]?es[st]a (?:turma|sala)\b/iu;
+/** "Na turma A do sexto e do sétimo" is of one class of each. */
+const LETTER_OF = /\b(?:turma|sala) [a-h] d[eo]s? /u;
+/** The ones that were just told: "quem tá abaixo nessas duas?". */
+const THESE_CLASSES =
+  /\b[dn]?es[st]as (?:(?:duas|tres|quatro|cinco|\d) (?:turmas|salas)|duas|tres|quatro|cinco|turmas|salas)\b/u;
 /** Each apart from the others. */
 export const EACH = /\b(?:por|(?:em |de |na )?cada) turma\b/u;
 const EVERYWHERE = asWords(
@@ -50,14 +55,16 @@ const EVERYWHERE = asWords(
 const THERE = /\bla[\s?.!]*$/u;
 const SCHOOL_YEARS = ['sexto', 'setimo', 'oitavo', 'nono'];
 const NTH_YEAR = `(?:${SCHOOL_YEARS.join('|')})`;
-const OF_YEAR = '(?:(?:[dn]?[oa]s?|de|em) )?';
+const OF_YEAR = '(?:(?:(?:de|em) )?tod[oa]s )?(?:(?:[dn]?[oa]s?|de|em) )?';
+/** "Os sextos", "o sétimo ano", with nothing of what goes before. */
+export const WHOLE_YEAR = `(?:[6-9][ºo°]?|${NTH_YEAR}s?) anos?|${NTH_YEAR}s`;
 const EACH_YEAR = new RegExp(`[6-9]|${NTH_YEAR}`, 'gu');
 /** Beside another one it does not have to say that it is a year: "o sexto e o sétimo ano". */
 const YEAR_BESIDE = `(?:[6-9](?:[ºo°](?: anos?)?| anos?)|${NTH_YEAR}s?(?: anos?)?)`;
 const AND_YEAR = `e (?:[oa]s? )?${OF_YEAR}`;
 /** One of them, or "os sextos, os sétimos e os oitavos". */
 const SCHOOL_YEAR = asWords(
-  `(${OF_YEAR}(?:${YEAR_BESIDE} (?:${AND_YEAR})?)*(?:[6-9][ºo°]? anos?|${NTH_YEAR}(?:s? anos?|s))(?: ${AND_YEAR}${YEAR_BESIDE})*)`,
+  `(${OF_YEAR}(?:${YEAR_BESIDE} (?:${AND_YEAR})?)*(?:[6-9][ºo°]? anos?|${NTH_YEAR}(?:s? anos?|s))(?: ${AND_YEAR}${YEAR_BESIDE})*|(?:${OF_YEAR}${NTH_YEAR} )+${AND_YEAR}${NTH_YEAR})`,
 );
 /** "Do 1º pro 2º trimestre": what changed in the second of them. */
 const SPAN = new RegExp(
@@ -144,6 +151,8 @@ export type At = {
   named: string;
   /** Of several, "o 7A, o 7B e o 8C", every one of them. */
   all?: readonly string[];
+  /** Of several, and not only in such a list: "o 7A em vez do 7B". */
+  isOfSeveral?: boolean;
   /** Only the subject was said of it, and it is the one in sight. */
   isOfSubject?: boolean;
   /** A class is in sight, and not a page of all of them. */
@@ -186,7 +195,9 @@ export function changedIn(text: Pieces, shown: ClassTerm): WhenV1 | null {
 export function placesIn(text: Pieces, { named, all, inSight, last }: At): string[] | null {
   if (named) return [...(all ?? [named])];
   if (text.take(THIS_CLASS)) return inSight ? [] : spokenOf(last);
+  if (text.take(THESE_CLASSES)) return severalOf(last);
   if (last && text.take(THERE)) return spokenOf(last);
+  if (text.has(LETTER_OF)) return null;
   const isAll = text.take(EVERYWHERE) !== null;
   const said = text.take(SCHOOL_YEAR);
   if (!said) return isAll ? [ALL] : [];
@@ -209,15 +220,21 @@ export function spokenOf(last: AssistantActionV1 | null): string[] | null {
   const classes = talkedOf(last);
   return classes.length === 1 && classes[0] !== ALL ? classes : null;
 }
+/** The classes that were just talked about, when they are some of theirs. */
+export function severalOf(last: AssistantActionV1 | null): string[] | null {
+  const classes = talkedOf(last);
+  return classes.length > 1 ? classes : null;
+}
 /** "E quem passou?", "quem são os reprovados", are of the class the question before is of. On a page of all
- * of them so is any other, while that answer is there. */
+ * of them so is any other, while that answer is there, and so it is after several classes. */
 export function samePlaces(
   said: string,
   places: string[],
   { inSight, last, isGoingOn }: At,
   ways: readonly RegExp[] = [GOES_ON, ...COUNTED],
 ): string[] {
-  const isHere = inSight && THIS_CLASS_SAID.test(said);
-  const isSame = !isHere && ((!inSight && isGoingOn) || isSaid(said, ways));
+  const isHere = inSight && (THIS_CLASS_SAID.test(said) || /\baqui\b/iu.test(said));
+  const isThere = isGoingOn && (!inSight || severalOf(last) !== null);
+  const isSame = !isHere && (isThere || isSaid(said, ways));
   return isSame && !places.length ? talkedOf(last) : places;
 }

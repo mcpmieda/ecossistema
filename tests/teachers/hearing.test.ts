@@ -307,6 +307,24 @@ describe('several classes at once', () => {
     // Whatever is between them, none is left out.
     ['qual é melhor, 7A, 7B ou 7C?', 'classes 7A 7B 7C'],
     ['o 7A tá melhor que o 7B e o 7C?', 'classes 7B 7C 7A'],
+    ['compara o 7A com o 7B', 'classes 7A 7B'],
+    ['7A x 7B quem tá melhor', 'classes 7A 7B'],
+    // An "a" at the end is one of them, and before the next one it is not.
+    ['quem tá abaixo no 8B e A?', 'students 8B 8A'],
+    ['a sala do 8B e a do 9A', 'rooms 8B 9A'],
+    ['quem tá abaixo na sétima a e na oitava b', 'students 7A 8B'],
+    // The years, and only the ones that were said.
+    ['onde ficam as turmas do 8 ano', 'rooms 8A 8B 8C 8D'],
+    ['a sala de cada turma do sexto e do nono', 'rooms 6A 6B 6C 9A 9B 9C'],
+    ['quem tá abaixo em todos os sextos?', 'students 6A 6B 6C'],
+    ['médias dos nonos', 'classes 9A 9B 9C'],
+    ['quem tá abaixo do 6B ao 7B?', 'students 6B 6C 7A 7B'],
+    // Who is the best there, and which of them is.
+    ['quem é o melhor do 6A e do 6B?', 'students 6A 6B'],
+    ['quem tá melhor, o 6A ou o 6B?', 'classes 6A 6B'],
+    ['total de alunos do 8a e 8b juntos', 'classes 8A 8B'],
+    ['onde é que ficam o 7A e o 7B', 'rooms 7A 7B'],
+    ['me diz uma coisa, como que tá o 7A e o 7B', 'classes 7A 7B'],
   ])('is of all of them: %s', (said, wanted) => expect(asked(said)).toBe(wanted));
   it('goes on to others, and from them', () => {
     const { did } = alone('quem tá abaixo no 7B?');
@@ -316,6 +334,51 @@ describe('several classes at once', () => {
     expect(asked('e quem mais faltou?', alone('quem tá abaixo no 7A e no 7B?').did)).toBe(
       'students 7A 7B',
     );
+    // Also with another one in sight, unless it is of that one.
+    expect(asked('quem são os piores?', alone('como estão o 7A e o 7B?').did)).toBe(
+      'students 7A 7B',
+    );
+    expect(asked('quem falta mais aqui?', did)).toBe('students ');
+    const { did: rooms } = alone('qual a sala do 7D e do 8A?');
+    expect(asked('e a média deles?', rooms)).toBe('classes 7D 8A');
+    expect(asked('quem tá abaixo nessas duas?', rooms)).toBe('students 7D 8A');
+    expect(asked('e no total?', alone('quantos alunos tem o 7A e o 7B?').did)).toBe(
+      'classes 7A 7B',
+    );
+    expect(asked('e com o 7C?', alone('compara o 7A e o 7B').did)).toBe('classes 7A 7B 7C');
+  });
+  it.each([
+    ['falta nota no sétimo a e no b', ['7A', '7B']],
+    ['quem tá abaixo no sétimo a b c e d', ['7A', '7B', '7C', '7D']],
+    ['qual a média do 9 a e do b', ['9A', '9B']],
+  ])('is of all of them out loud: %s', (said, classes) =>
+    expect(made(said)).toMatchObject({ is: 'sure', did: { classes } }),
+  );
+  it.each([
+    'o três tirou oito no nono a e no b',
+    'o três do oitavo a e do b tirou oito',
+    'o três tirou oito no sétimo b e no a',
+    'todo mundo do nono a e b tirou dez',
+    'o três tirou oito no sexto a ou no c',
+    'reserva o projetor pro sétimo a e c amanhã',
+    'reserva o projetor pro oitavo a não pro b',
+    'cancela o projetor do nono a e do c',
+    'reserva o projetor pra minha turma e pro 7A amanhã',
+    'reserva o projetor no 7A e no C amanhã',
+    'abre o sexto a e o c',
+    'mostra as notas do oitavo a e do b',
+    'quando é a aula do nono a e do c',
+  ])('is of none of them alone: %s', (said) => {
+    expect(made(said)).toMatchObject({ isRead: false, did: null, choices: [], opens: null });
+    expect(alone(said)).toMatchObject({ isRead: false, did: null });
+  });
+  it('is still one class, with other letters and numbers around', () => {
+    expect(made('7A: o 3 tirou 8 e o 5 tirou 7')).toMatchObject({
+      opens: '7A',
+      marks: ['3=8', '5=7'],
+    });
+    expect(made('o 6 e o 7 do 7B tiraram 8')).toMatchObject({ opens: '7B', marks: ['6=8', '7=8'] });
+    expect(made('abre o sétimo a')).toMatchObject({ opens: '7A' });
   });
   it.each([
     // Never more than one class for a grade, a booking or a page.
@@ -329,8 +392,14 @@ describe('several classes at once', () => {
     'qual a sala do 7A e a média do 7B?',
     'quem saiu do 7A e foi pro 7B',
     'não é a sala do 7B é a do 8A',
-    'quem tá abaixo do 6A ao 7D',
     'quem tá abaixo nos sextos e quem passou nos nonos',
+    'quem tá abaixo no 7A e aqui?',
+    'quem tá abaixo na turma A do sexto e do sétimo?',
+    'quem tá abaixo no 7A D?',
+    // Of how many they are, or of somebody, and not of how they are.
+    'qual é a maior turma, o 7A ou o 7B?',
+    'a maior nota é do 7A ou do 7B?',
+    '7A ou 7B?',
     // It is a grade, or the place in the call.
     'quem tirou 7 e 8 no sexto ano',
   ])('is for Claude: %s', (said) =>

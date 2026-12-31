@@ -163,13 +163,26 @@ export function classIn(
   };
 }
 
+/** What follows the letter of a class. */
+const NO_MORE = String.raw`(?![\p{L}\d]|\s(?:aula|hor[aá]rio))`;
+const LETTER = String.raw`(?:\s?(?:ano\s)?[a-dfgh]|e)${NO_MORE}`;
+/** "A oitava b" too. A "sexta" may be the day. */
+const YEAR = '(?:[6-9]|sexto|s[eé]tim[oa]|oitav[oa]|non[oa])';
 /** A class of a list, where "7 a e o 7 b" can be of nobody. In "7 e 8B" the "e" is no class. */
-const LISTED = String.raw`(?:turma\s+)?(?:[6-9]|sexto|s[eé]timo|oitavo|nono)[ºo°ª]?(?:\s?(?:ano\s)?[a-dfgh]|e)(?![\p{L}\d]|\s(?:aula|hor[aá]rio))`;
-const AND = String.raw`(?:\s*[,;/+]\s*(?:e\s+)?|\s+e\s+(?:tamb[eé]m\s+)?)`;
-/** "7A, o 7B e a do 8C", and "7A, B e C". */
+const LISTED = String.raw`(?:turma\s+)?${YEAR}[ºo°ª]?${LETTER}`;
+const OR = String.raw`\s+(?:ou|x|vs|versus|com)\s+`;
+const AND = String.raw`(?:\s*[,;/+]\s*(?:e\s+)?|\s+e\s+(?:tamb[eé]m\s+)?|${OR})`;
+/** The letter alone. "A" is one after "do", "no" and "o", or with nothing of its own after it: "7B e A". */
+const LETTER_ALONE = [
+  String.raw`(?:[dn]?[ao]\s+|pr[ao]\s+)?[b-dfgh](?![\p{L}\d]|\s+(?:nota|falta|mais|menos))`,
+  String.raw`(?:[dn][ao]|pr[ao]|o)\s+a(?![\p{L}\d])`,
+  String.raw`a(?=[\s.,?!]*$|\s+(?:hoje|amanh|agora|n[ao]\s|est[aã]|t[aá]\s|t[aã]o\s|tir(?:ou|aram)|foram|fic|passaram|junt))`,
+].join('|');
+/** "7A, o 7B e a do 8C", "7A, B e C" and, out loud, "7 A B e C". */
 const NEXT_LISTED = [
   String.raw`(?:${AND}(?:[ao]s?\s+)?|\s+(?:os?\s+)?)(?:(?:[dn][ao]s?|de|em)\s+)?${LISTED}`,
-  String.raw`${AND}(?:[dn]?[ao]\s+)?[b-dfgh](?![\p{L}\d]|\s+(?:nota|falta|mais|menos))`,
+  String.raw`${AND}(?:${LETTER_ALONE})`,
+  String.raw`\s+[b-dfgh](?![\p{L}\d/]|\s+(?:nota|falta|mais|menos))`,
 ].join('|');
 const LIST = new RegExp(String.raw`(?<![\p{L}\d])${LISTED}(?:${NEXT_LISTED})+`, 'iu');
 /** "A sala do 7A e a sala do 7B": what is said again before the next one. */
@@ -177,30 +190,83 @@ const SAID_AGAIN = new RegExp(
   String.raw`(?<!\S)((?:[^\s,;]+\s+){1,7})(${LISTED}(?:${NEXT_LISTED})*)(${AND})\1(?=${LISTED})`,
   'iu',
 );
-/** The classes of "o 7A, o 7B e o 8C", when that is all there is between them, and the request without them. With
- * anything else they are of two things: "o 7A passou o 7B". */
-export function listIn(text: string): { labels: string[]; rest: string } | null {
-  let said = text;
-  while (SAID_AGAIN.test(said)) said = said.replace(SAID_AGAIN, '$1$2$3');
-  const list = LIST.exec(said);
-  if (!list) return null;
+/** "Do 6A ao 6D". */
+const RANGE = new RegExp(
+  String.raw`(?<![\p{L}\d])d[oe]\s+(${LISTED})\s+(?:ao|at[eé](?:\s+o)?)\s+(${LISTED})`,
+  'iu',
+);
+const yearOf = (said: string) => YEARS[plainV1(said).replace(/a$/u, 'o')] ?? said;
+const labelOf = (said: string) => {
+  const [year = '', letter = ''] =
+    plainV1(said).match(/[6-9]|sexto|(?:setim|oitav|non)[oa]|(?<![a-z])[a-h](?![a-z])/gu) ?? [];
+  return yearOf(year) + letter.toUpperCase();
+};
+/** The classes of theirs from one to the other, when both are. */
+function rangeIn(text: string): Listed | null {
+  const range = RANGE.exec(text);
+  if (!range) return null;
+  const [first, last] = [labelOf(range[1]!), labelOf(range[2]!)];
+  const all = [...new Set(SCHOOL.classes.map(({ label }) => label))].sort();
+  if (first >= last || !all.includes(first) || !all.includes(last)) return null;
+  const labels = all.filter((label) => label >= first && label <= last);
+  return { labels, rest: subjectIn(text.replace(RANGE, ' '.repeat(range[0].length))).rest };
+}
+/** Any class, also one that is only told apart by its sound, "a oitava b", and beside it another one, however they
+ * are joined: "do 7A e do C", "o 7A em vez do B", "o 7A e a minha turma". */
+const ANY_CLASS = String.raw`(?:turma\s+)?(?:${YEAR}|sexta)[ºo°ª]?${LETTER}`;
+const JOINING = String.raw`(?:\s*[,;/+]\s*|\s+)(?:(?:[eé]|ou|x|vs|versus|com|nem|n[aã]o|mas|menos|mais|exceto|ao?|at[eé]|pel[ao]|s[oó]|tamb[eé]m|depois|em\s+vez|no\s+lugar)\s+)*`;
+const OF_IT = String.raw`(?:(?:[dn]?[ao]s?|pr[ao]s?|para|em|de)\s+)*`;
+const THIS_ONE = String.raw`(?:(?:minha|es[st]a)\s+(?:turma|sala)|d?aqui)`;
+const SEVERAL = new RegExp(
+  [
+    String.raw`(?<![\p{L}\d])${ANY_CLASS}${JOINING}(?:${OF_IT}${ANY_CLASS}|${LETTER_ALONE})`,
+    String.raw`(?<![\p{L}\d])${ANY_CLASS}(?:\s*,|\s+(?:e|ou))\s+${OF_IT}${THIS_ONE}(?!\p{L})`,
+    String.raw`(?<!\p{L})(?:${THIS_ONE}|[dn]?a\s+turma)\s+(?:e|ou)\s+${OF_IT}${ANY_CLASS}`,
+  ].join('|'),
+  'iu',
+);
+/** Whether it names more than one class, in any way: then it is no grade, no booking and no page of one of them. */
+export const isOfSeveral = (text: string) => SEVERAL.test(text);
+/** A year, or a letter, with the space after it when it goes before the next one: "a do 8C". */
+const PIECES = new RegExp(
+  String.raw`(${YEAR})|(?<!\p{Lu}|\p{Ll})[a-h](?!\p{L})(?:\s+(?=d[aeo]s?\s|turma|${YEAR}))?`,
+  'giu',
+);
+/** Each class of a list; null when a letter alone, "7A D", may be from one to the other. */
+function labelsIn(list: string): string[] | null {
   const labels = new Set<string>();
-  let [year, isNew] = ['', false];
-  for (const [piece, named] of list[0].matchAll(
-    // "º" is a letter too, and of no case.
-    /([6-9]|sexto|s[eé]timo|oitavo|nono)|(?<!\p{Lu}|\p{Ll})[a-h](?!\p{L})/giu,
-  )) {
-    if (named) [year, isNew] = [YEARS[plainV1(named)] ?? named, true];
-    // Without its number, an "a" or an "e" joins them.
-    else if (isNew || !/[ae]/iu.test(piece)) {
-      labels.add(year + piece.toUpperCase());
-      isNew = false;
+  let [year, isNew, end, before] = ['', false, 0, ''];
+  // "º" is a letter too, and of no case.
+  for (const { 0: piece, 1: named, index } of list.matchAll(PIECES)) {
+    if (named) [year, isNew] = [yearOf(named), true];
+    // Without its number an "e" joins them, and an "a" is of the next one: "7B e a do 8C".
+    else if (isNew || !/e|a\s/iu.test(piece)) {
+      const letter = piece.trim().toUpperCase();
+      const isBeside = !isNew && !list.slice(end, index).trim();
+      // "7 A B e C" goes on letter by letter.
+      if (isBeside && letter.charCodeAt(0) !== before.charCodeAt(0) + 1) return null;
+      labels.add(year + letter);
+      [isNew, end, before] = [false, index + piece.length, letter];
     }
   }
-  const { index } = list;
-  const end = index + list[0].length;
-  const { rest } = subjectIn(said.slice(0, index) + ' '.repeat(end - index) + said.slice(end));
-  return labels.size > 1 ? { labels: [...labels], rest } : null;
+  return labels.size > 1 ? [...labels] : null;
+}
+type Listed = { labels: string[]; rest: string };
+/** The classes of "o 7A, o 7B e o 8C", when that is all there is between them, and the request without them. With
+ * anything else they are of two things: "o 7A passou o 7B". */
+export function listIn(text: string): Listed | null {
+  const range = rangeIn(text);
+  if (range) return range;
+  let said = text;
+  while (SAID_AGAIN.test(said)) said = said.replace(SAID_AGAIN, '$1$2$3');
+  const [list] = LIST.exec(said) ?? [];
+  const labels = list ? labelsIn(list) : null;
+  if (!list || !labels) return null;
+  // "Qual é melhor, 7A ou 7B?" and "compara o 7A com o 7B" are still of one beside the other.
+  const [how] = /\s(?:ou|x|vs|versus|com)\s/iu.exec(list) ?? [];
+  const between = how && (/com/iu.test(how) ? ' com ' : ' ou ');
+  const { rest } = subjectIn(said.replace(list, `    ${between ?? ''}    `));
+  return { labels, rest };
 }
 
 /** What teachers call each kind of assessment. */

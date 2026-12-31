@@ -20,6 +20,7 @@ import {
   RECOVERY,
   samePlaces,
   setOf,
+  severalOf,
   spokenOf,
   TERM,
   termOf,
@@ -36,7 +37,8 @@ import { asWords } from './wordings';
  */
 const LEAD =
   '(?:(?:e|ai|entao|mas|ok|se|robo|oi|olha|me|diz|diga|dizer|fala|fale|falar|mostra|mostre|mostrar|lista|liste|listar|ver|quero|queria|saber|sabe|voce|pode|poderia|sera que|d?n?[oa]) )*';
-const TAIL = '(?: (?:robo|ai|entao|hein|mesmo|n?es[st]e ano|em|(?:[dn]|pel)?[oa]s?))*';
+const TAIL =
+  '(?: (?:robo|ai|entao|hein|mesmo|n?es[st]e ano|junt[oa]s|cada(?: uma?)?|em|(?:[dn]|pel)?[oa]s?))*';
 const inWays = (...ways: string[]) => new RegExp(`^${LEAD}(?:${ways.join('|')})${TAIL}$`, 'u');
 const TAUGHT = '(?:disciplina|materia)s?';
 const TEACH = '(?:tenho|dou aulas?|dou|pego|ensino|leciono|atendo)';
@@ -183,6 +185,9 @@ function whereIn(text: Pieces, at: At): { places: string[]; isHere: boolean } | 
 const isToSee = (said: string): boolean =>
   /\b(?:turmas|salas)\b/iu.test(said) &&
   !/\b(?:alun[oa]s?|estudantes?|maior|menor|mais|menos)\b/iu.test(said);
+/** "E no total?", after some of them, is of those. */
+const allOf = (isAgain: boolean, last: AssistantActionV1 | null): string[] =>
+  (isAgain && severalOf(last)) || [ALL];
 /** How many classes and students there are, and which. */
 function sizesIn(said: string, at: At): AssistantActionV1 | null {
   const { last } = at;
@@ -201,7 +206,7 @@ function sizesIn(said: string, at: At): AssistantActionV1 | null {
   if (isHere || (places.length > 0 && places[0] !== ALL))
     return text.is(SIZE) || text.is(COUNTED_IN) ? classesBy('size', places) : null;
   if (isSizes || text.is(SIZES) || (isAll && text.is(SIZE_OF_ALL)))
-    return { ...classesBy('size', [ALL]), open: isToSee(said) };
+    return { ...classesBy('size', allOf(isAgain, last)), open: isToSee(said) };
   return sizeAround(text, said, at);
 }
 /** "Quantos alunos tem?" goes on from the class before; "ao todo", of the class or of them all. */
@@ -424,7 +429,7 @@ const GOES_TO = inWays(
 const GOES_WHERE = inWays(`(?:(?:pra|para) )?onde ${GO}`);
 /** "São na mesma sala?", "a sala é a mesma?", of two of them. */
 const SAME_ROOM = inWays(
-  `(?:${STAYS} )?(?:n?a )?mesma ${ROOM}`,
+  `(?:${STAYS} )?(?:n?a )?mesm[ao] ${ROOM}`,
   `(?:as? )?${ROOM} ${STAYS} (?:as? )?mesmas?`,
 );
 const OF_A_CLASS = [ROOM_OF, WHERE_IS, TAUGHT_IN, LESSON_IN, GOES_TO, SAME_ROOM];
@@ -485,7 +490,9 @@ function ofRoom(said: string, at: At): OfRoom | null {
   const isEach = [EACH, THE_CLASSES].some((words) => text.take(words) !== null);
   text.take(THIS_ONE, 'aqui');
   const found = whereIn(text, at);
-  return found && { text, isTold, day, isOfWeek, ...found, ...(isEach && { places: [ALL] }) };
+  // "As turmas do 8º ano" are the ones of it.
+  const isOfAll = isEach && !found?.places.length;
+  return found && { text, isTold, day, isOfWeek, ...found, ...(isOfAll && { places: [ALL] }) };
 }
 /** With no class said: the rooms of a day, of all of theirs or of what was just talked about. */
 function ownRooms(

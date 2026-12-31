@@ -627,6 +627,46 @@ describe('the classes', () => {
   });
 });
 
+describe('the classes that were named', () => {
+  const LABELS = ['6A', '6B', '7A', '7B', '8A', '8B', '9A'];
+  /** Seven of them, all with the same grades but the last, which has the lowest ones. */
+  const alike = () => {
+    const [first] = invented().classes;
+    const low = first!.students.map((one) => ({
+      ...one,
+      marks: Object.fromEntries(Object.keys(one.marks).map((part) => [part, 1])),
+    }));
+    openSchool(
+      invented({
+        classes: LABELS.map((code, at) => ({
+          ...first!,
+          id: String(at + 1),
+          classId: code,
+          code,
+          students: code === '9A' ? low : first!.students,
+        })),
+      }),
+    );
+  };
+  const line = (action: AssistantActionV1) => read(action, known('sala')).line;
+  it('are told one by one, however many and with the same number', () => {
+    alike();
+    const absent = line({ ...CLASSES, of: 'absences', classes: ['6A', '6B'] });
+    expect(absent).toMatch(/em 6A e 6B: 6A, (\d+) faltas; 6B, \1 faltas\.$/u);
+    const share = line({ ...CLASSES, classes: LABELS });
+    for (const label of LABELS) expect(share).toMatch(new RegExp(`${label}, \\d+%`, 'u'));
+    // Of all of them, the ones with the same go together.
+    expect(line({ ...CLASSES, classes: ['todas'] })).toContain('e mais 2 com o mesmo');
+  });
+  it('have each one its first student, also when others have more', () => {
+    alike();
+    const best = { ...STUDENTS, classes: ['6A', '9A'] };
+    expect(line(best)).toMatch(/ No 9A, \{9A:\d+\}, com [\d,]+\.$/u);
+    expect(line({ ...best, classes: ['6A'] })).not.toContain(' No 6A, ');
+    expect(line({ ...best, classes: ['todas'] })).not.toContain(' No 9A, ');
+  });
+});
+
 describe('how many there are', () => {
   const size = (classes: string[], page: 'hoje' | 'sala' = 'hoje') =>
     read({ ...CLASSES, of: 'size', classes }, known(page)).line;
