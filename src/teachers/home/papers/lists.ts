@@ -33,20 +33,24 @@ type Piece = {
   isGradeFirst: boolean;
   hasRest: boolean;
 };
-const NUMBER = /^(\d{1,3})(?:\s*[.)\-–:ºª°]+\s*|\s+)(?=\p{L})/u;
-const GRADE_FIRST = /^(\d{1,3}[.,]\d{1,2})\s*[-–:]?\s*(?=\p{L})/u;
+const NUMBER = /^(\d{1,3})(?: ?[.)\-–:ºª°]+ ?| )(?=\p{L})/u;
+const GRADE_FIRST = /^(\d{1,3}[.,]\d{1,2}) ?[-–:]? ?(?=\p{L})/u;
 /** A grade at the end. "F", which may also begin a surname, only after a mark of its own. */
 const GRADES_LAST = [
-  /[\s.…_\-–—=:>→|(]+(\d{1,3}(?:\s?[.,]\s?\d{1,3})?)\)?$/u,
-  /[\s.…_\-–—=:>→|(]+(n\/?f|faltou|falta|n[ãa]o (?:fez|veio))\)?$/iu,
-  /\s?[.…_\-–—=:>→|]+\s*(f)$/iu,
+  /(?<=[\s.…_\-–—=:>→|(])(\d{1,3}(?: ?[.,] ?\d{1,3})?)\)?$/u,
+  /(?<=[\s.…_\-–—=:>→|(])(n\/?f|faltou|falta|n[ãa]o (?:fez|veio))\)?$/iu,
+  /(?<=[.…_\-–—=:>→|] ?)(f)$/iu,
 ];
 const UNITS = /(?<=\d) ?(?:pts?|pontos?)?\.?$/u;
 /** What is written by the name and is not of it: "(novato)". */
-const BESIDE = /\s*\([^)]*\)?/gu;
-/** Anything else with a number, "8/10", is of the grade as well. */
-const REST = /[\s.…_\-–—=:>→|]*\d.*$/u;
-const ENDS = /[\s.…_\-–—=:>→|]+$/u;
+const BESIDE = /\([^)]*\)?/gu;
+/** Without what leads from a name to its grade. */
+const LEADS = new Set(' .…_-–—=:>→|(');
+function nameOnly(text: string): string {
+  let end = text.length;
+  while (end > 0 && LEADS.has(text[end - 1]!)) end -= 1;
+  return text.slice(0, end);
+}
 function pieceOf(cell: string): Piece {
   const after: string[] = [];
   let name = cell.replace(/\s+/gu, ' ').trim().replace(UNITS, '');
@@ -58,19 +62,19 @@ function pieceOf(cell: string): Piece {
     const last = GRADES_LAST.map((grade) => grade.exec(name)).find((found) => found !== null);
     if (!last || !/\p{L}/u.test(name.slice(0, last.index))) break;
     after.unshift(last[1]!);
-    name = name.slice(0, last.index);
+    name = nameOnly(name.slice(0, last.index));
   }
-  const alone = name.replace(BESIDE, '');
-  const rest = REST.exec(alone);
-  // "5,5 (rec)" is not only a grade.
-  if (rest) after.unshift(`${rest[0].replace(/^\D+/u, '')}${name === alone ? '' : ' (…)'}`);
+  const alone = name.replace(BESIDE, ' ');
+  // Anything else with a number, "8/10", is of the grade as well; and "5,5 (rec)" is not only a grade.
+  const at = alone.search(/\d/u);
+  if (at >= 0) after.unshift(alone.slice(at).trim() + (name === alone ? '' : ' (…)'));
   if (before) after.unshift(before[1]!);
   return {
     number: digits ? Number(digits) : null,
-    name: alone.slice(0, rest?.index).replace(ENDS, ''),
+    name: nameOnly(at < 0 ? alone : alone.slice(0, at)).replace(/ {2,}/gu, ' '),
     after,
     isGradeFirst: before !== null,
-    hasRest: rest !== null,
+    hasRest: at >= 0,
   };
 }
 
@@ -127,7 +131,7 @@ function halvesIn(rows: Grid['rows'], names: readonly number[]): Half[] {
   });
   // Names with nothing between them share what comes after the last one.
   const isAlone = ({ at, to }: Half, index: number) => index < halves.length - 1 && to === at + 1;
-  const twos = halves.map(isAlone);
+  const twos = halves.map((half, index) => isAlone(half, index));
   return halves
     .map((half, index) => ({ ...half, isOfTwo: index > 0 && twos[index - 1]! }))
     .filter((_, index) => !twos[index]);
@@ -190,7 +194,7 @@ function linesOf(
     const piece = pieces[row]![at];
     if (!piece || !isName(piece.name)) return [];
     const beside = (cells[at + 1] ?? '').trim();
-    const counted = cells.slice(from, at).filter(isNumber).at(-1);
+    const counted = cells.slice(from, at).reverse().find(isNumber);
     const number = piece.number ?? (counted ? Number.parseInt(counted, 10) : null);
     // The surnames may have a column of their own.
     const whole = `${piece.name} ${beside}`.trim();
@@ -245,7 +249,7 @@ function headsIn(over: Grid['rows'], at: number, columns: number[] | null, insid
         return text && !isGrade(text) && text !== row[at]?.trim() ? [text] : [];
       }),
     );
-  const words = (near[0]?.[at] ?? '').split(/\t+|\s{2,}|\s*\|\s*/u).filter(told);
+  const words = (near[0]?.[at] ?? '').split(/[\t|]+|\s{2,}/u).filter(told);
   const own = words.length > inside ? words.slice(-inside) : [];
   return range(0, inside).map((index) => own.slice(index, index + 1));
 }
@@ -267,6 +271,15 @@ function joinedIn(lists: readonly Pick<List, 'heads' | 'lines'>[]): number[][] {
   }
   return groups.filter((group) => group.some(isFull));
 }
+/** A list with the columns that some of the sheet make. */
+const withColumns = ({ heads, lines, ...list }: List, groups: readonly (readonly number[])[]) => ({
+  ...list,
+  heads: groups.map((group) => group.flatMap((at) => heads[at]!)),
+  lines: lines.map(({ cells, ...line }) => ({
+    ...line,
+    cells: groups.map((group) => group.map((at) => cells[at]).find(Boolean) ?? ''),
+  })),
+});
 /** The lists of a grid. Anything else written between two lines ends one, and is over the next. */
 export function listsIn({ name: sheet, rows }: Grid, everyone: Finder): List[] {
   const pieces = rows.map((cells) => cells.map(pieceOf));
@@ -288,13 +301,6 @@ export function listsIn({ name: sheet, rows }: Grid, everyone: Finder): List[] {
       last = row;
     }
     const groups = joinedIn(lists);
-    return lists.map((list) => ({
-      ...list,
-      heads: groups.map((group) => group.flatMap((at) => list.heads[at]!)),
-      lines: list.lines.map((line) => ({
-        ...line,
-        cells: groups.map((group) => group.map((at) => line.cells[at]).find(Boolean) ?? ''),
-      })),
-    }));
+    return lists.map((list) => withColumns(list, groups));
   });
 }

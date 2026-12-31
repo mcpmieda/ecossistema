@@ -38,7 +38,7 @@ export function gridsOfWorkbook(bytes: ArrayBuffer): Grid[] {
     range.e.c = Math.min(range.e.c, COLUMNS);
     rounded(sheet);
     spread(sheet);
-    const rows = utils.sheet_to_json<unknown[]>(sheet, {
+    const rows = utils.sheet_to_json<(string | undefined)[]>(sheet, {
       header: 1,
       range,
       raw: false,
@@ -46,6 +46,6 @@ export function gridsOfWorkbook(bytes: ArrayBuffer): Grid[] {
       defval: '',
       skipHidden: true,
     });
-    return [{ name, rows: rows.map((row) => Array.from(row, (cell) => String(cell ?? ''))) }];
+    return [{ name, rows: rows.map((row) => Array.from(row, (cell) => cell ?? '')) }];
   });
 }

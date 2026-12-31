@@ -102,13 +102,20 @@ function ofClass(list: List, classes: Classes, near: SchoolClass): OfClass | nul
 }
 
 const ORDER: Readonly<Record<string, number>> = {
-  ...{ 1: 1, 2: 2, 3: 3, i: 1, ii: 2, iii: 3 },
-  ...{ primeiro: 1, primeira: 1, segundo: 2, segunda: 2, terceiro: 3, terceira: 3 },
+  1: 1,
+  2: 2,
+  3: 3,
+  i: 1,
+  ii: 2,
+  iii: 3,
+  primeir: 1,
+  segund: 2,
+  terceir: 3,
 };
 /** How a trimester is said, which other schools call by other names. */
 const TERMS = [
-  /\b([123]|[a-z]+)[ºª°oa.]* ?(?:tri(?:mestre)?|unidade|etapa)\b/gu,
-  /\b(?:trimestre|unidade|etapa)[\s:.-]*([123]|i{1,3})(?![a-z\d])/gu,
+  /\b([123]|i{1,3}|primeir|segund|terceir)[ºª°oa.]{0,2} ?(?:tri|trimestre|unidade|etapa)\b/gu,
+  /\b(?:trimestre|unidade|etapa)[ :.-]{0,3}([123]|i{1,3})(?![a-z\d])/gu,
 ];
 const termsIn = (text: string): number[] =>
   TERMS.flatMap((way) => [...plain(text).matchAll(way)].flatMap(([, said]) => ORDER[said!] ?? []));
@@ -119,8 +126,8 @@ const isOfAnother = (texts: readonly string[], term: ClassTerm) => {
 };
 
 /** Where the columns of a list are in another one: by what is over each or, when nothing is, one after the other. */
-function placesIn(one: List, other: List): number[] | null {
-  const [mine, theirs] = [one, other].map(({ heads }) =>
+function placesIn(into: List, from: List): number[] | null {
+  const [mine, theirs] = [into, from].map(({ heads }) =>
     heads.map(([head = '']) => plain(head)),
   ) as [string[], string[]];
   const isSame = theirs.every((head, at) => !head || !mine[at] || head === mine[at]);
@@ -220,7 +227,8 @@ function labelsOf(columns: readonly Column[]): string[] {
   });
   return names.map(([first, next], index) => {
     const isOnly = !names.some(([other], at) => at !== index && other === first);
-    return short(isOnly ? first! : `${first} (${next ?? `${index + 1}ª coluna`})`);
+    const which = next ?? `${index + 1}ª coluna`;
+    return short(isOnly ? first! : `${first} (${which})`);
   });
 }
 
@@ -237,8 +245,9 @@ const SHORT: readonly (readonly [written: RegExp, whole: string])[] = [
 const WITH = [
   ...TERMS,
   /\b\d{1,2}\/\d{1,2}(?:\/\d{2,4})?\b/gu,
-  /\(\s*\d{1,3}(?:[.,]\d+)?\s*(?:pts?|pontos?)?\.?\s*\)/gu,
-  /\b(?:vale|valor|peso):? ?\d{1,3}(?:[.,]\d+)?|\b\d{1,3}[.,]\d+/gu,
+  /\( ?\d{1,3}(?:[.,]\d+)? ?(?:pts?|pontos?)?\.? ?\)/gu,
+  /\b(?:vale|valor|peso):? ?\d{1,3}\b/gu,
+  /[.,]?\b\d{1,3}[.,]\d+/gu,
 ];
 const FILLER = /\b(?:n|notas?|d[aeo]s?|em|data|resultado|valor|vale|peso|pts?|pontos?)\b/gu;
 /** Some words without the class, the subject and what goes with any assessment, each of them said in full. */
@@ -280,19 +289,21 @@ function namedIn(title: string, target: SchoolClass, term: ClassTerm): Part[] | 
 }
 
 type OfLine = Found & { line: Line };
-/** The lines of a list with whom each is of. The number in the call says which of two it is only when it is right
- * in every other line. */
+/** The lines of a list with whom each is of. The number in the call says which of two it is only when it is right in every
+ * other line, and in one after it as well: from somebody who left on, the others may all have the one of before. */
 function peopleIn(lines: readonly Line[], finder: Finder): OfLine[] {
   const found = lines.map((line): OfLine => ({ line, ...finder.find(line.name) }));
-  const counted = found.filter(({ line, isSure }) => isSure && line.number !== null);
-  const isInStep =
-    counted.length > 2 && counted.every(({ line, students: [one] }) => line.number === one!.number);
+  const counted = found.flatMap(({ line, students: [one], isSure }, index) =>
+    isSure && line.number !== null ? { index, isRight: line.number === one!.number } : [],
+  );
+  const isInStep = counted.length > 2 && counted.every(({ isRight }) => isRight);
+  const last = isInStep ? counted.at(-1)!.index : -1;
   const taken = new Set(found.flatMap(({ students, isSure }) => (isSure ? students : [])));
-  return found.map((one) => {
+  return found.map((one, index) => {
     const { line, students, isSure, isFirst } = one;
     if (isSure) return one;
     const called = students.filter(({ number }) => number === line.number);
-    if (isInStep && called.length === 1) return { line, students: called, isSure: true };
+    if (index < last && called.length === 1) return { line, students: called, isSure: true };
     const [first, ...others] = students;
     const isLeft = isFirst && !taken.has(first!) && others.every((other) => taken.has(other));
     return isLeft ? { line, students: [first!], isSure: true } : one;
@@ -335,7 +346,8 @@ function gradesOf({ lines }: List, at: number, finder: Finder) {
   const lost: string[] = [];
   for (const { line, students, cell } of people.filter((one) => !one.isSure)) {
     // Whoever has a line of their own is not whoever this one is of.
-    const left = students.filter((student) => !own.has(student));
+    const may = students.length ? students : finder.like(line.name);
+    const left = may.filter((student) => !own.has(student));
     const name = line.name ? personName(line.name) : `Linha sem nome (${told(cell)})`;
     if (cell.is === 'mark' && left.length) doubts.push({ name, students: left, value: cell.value });
     else if (cell.is !== 'blank') lost.push(name);

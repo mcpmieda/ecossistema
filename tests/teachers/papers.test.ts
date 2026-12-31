@@ -157,9 +157,17 @@ describe('whose a name in a list is', () => {
     ]);
     expect(findOther('João Paulo Santos')).toMatchObject({ isSure: true });
   });
-  it('is of nobody when it is another person’s', () => {
+  it('is of nobody when it is another person’s, who may be called almost the same', () => {
     expect(who('Ricardo Nunes')).toBe('?');
     expect(who('Davi Silva Moura')).toBe('?');
+    const { like } = finderOf(some);
+    const called = (name: string) => like(name).map(({ number }) => number);
+    expect([
+      called('Ricardo Nunes'),
+      called('Davi S.'),
+      called('Davl M.'),
+      called('D. Moura'),
+    ]).toEqual([[], [3], [3], []]);
   });
 });
 
@@ -326,6 +334,16 @@ describe('the grades of a paper', () => {
       both.includes(people[index]!) ? [line[0]!, name!, line[2]!] : line,
     );
     expect(told(read(rows))).toEqual(expect.arrayContaining(WHOLE));
+    // From somebody who left on, everybody has another number, and there may be nobody after to tell it.
+    const sounds = [
+      ...people.slice(0, 5),
+      student(6, 'Tales Valverde Dutra'),
+      student(7, 'Thalles Sales Valverde'),
+    ];
+    const names = [...sounds.slice(0, 5).map((one) => one.name), 'Saiu Daqui', 'Tales Valverde'];
+    const left = names.map((one, index) => [String(index + 1), one, index === 5 ? '' : '1,0']);
+    const on = { ...known, grades: { ...known.grades, [FIRST.id]: sounds } };
+    expect(read(left, {}, on)).toMatchObject({ doubts: [{ students: sounds.slice(5) }] });
     const old = rows.map(([number, ...line], index) => [
       String(Number(number) + Number(index > 9)),
       ...line,
