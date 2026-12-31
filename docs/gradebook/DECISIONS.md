@@ -4114,7 +4114,8 @@ instantâneo"; "No celular vai ter como dar zoom in zoom out na visualização d
   salas, as médias, quem está abaixo, as faltas, quantos alunos, o que falta lançar e a recuperação.
 - Só quando as turmas estão numa lista. Se cada uma tem a sua pergunta, a IA lê.
 - A resposta traz todas as turmas pedidas, uma por uma, e a conversa continua nelas.
-- Nota, reserva e turma para abrir continuam sendo de uma turma por vez aqui: com duas, a IA lê. Uma nota na turma errada é o pior erro. Antes desta
-  entrega, falado, "o três tirou oito no nono a e no b" propunha a nota só no 9B, e "no 7A e no C" reservava só para o 7A.
+- Nota, reserva e turma para abrir continuam sendo de uma turma por vez aqui: com duas, a IA lê. Uma nota na turma errada é o pior erro.
+- Falado só o ano ("nota 8 pra todo mundo do sétimo"), o robô pergunta qual turma, e nunca escolhe uma. Até esta entrega, ele dava a nota
+  ao 7A inteiro, "o três tirou oito no nono a e no b" propunha a nota só no 9B, e "no 7A e no C amanhã" reservava só para o 7A.
 - No mapa da escola, com as salas acesas pelo robô: girar não apaga, e um toque fora do mapa apaga. Pedido do responsável, no mesmo dia:
   "girar com ela acesa e clicar em algum lugar fora do mapa para poder apagar".

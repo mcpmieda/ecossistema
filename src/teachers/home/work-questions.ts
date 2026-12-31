@@ -314,7 +314,8 @@ const NTH_LESSON = /\b(?:segunda|terceira|quarta|quinta|sexta|\da?) (?:aula|turm
 function isNotOfLessons(text: Pieces, said: string, { named, last }: At): boolean {
   return (
     text.has(NTH_LESSON) ||
-    text.has(/\bnotas?\b/u) ||
+    // "A aula da sexta A" may be of the 6A.
+    text.has(/\b(?:notas?|medias?|como estao as minhas turmas)\b|\bsexta a(?=[\s?.!]*$)/u) ||
     text.has(NOT_LESSONS) ||
     text.has(HERE) ||
     text.many(ASKS) > 1 ||

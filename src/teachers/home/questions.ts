@@ -22,6 +22,7 @@ import {
   placesIn,
   RECOVERY,
   samePlaces,
+  sameWhen,
   setOf,
   severalOf,
   spokenOf,
@@ -298,7 +299,7 @@ const OF_CLASSES: readonly (readonly [words: RegExp, asked: OfClasses])[] = [
   // "Como está o 8A", without the class, "como estão o 8A e o 8B" and "qual a média do 8A".
   [
     new RegExp(
-      String.raw`\bcomo (?:${IS}(?: indo)?(?: [oa])?(?=\s{2,}|[\s.?!]*$|\s(?:${WHOLE_YEAR})\b)|${ARE}(?: indo)?(?: [oa]s?)?(?=\s{2,}|\s(?:${WHOLE_YEAR})\b))`,
+      String.raw`\bcomo (?:${IS}(?: indo)?(?: [oa])?(?=\s{2,}|[\s.?!]*$|\s(?:${WHOLE_YEAR})\b)|${ARE}(?: indo)?(?: [oa]s?)?(?=\s{2,}|[\s.?!]*$|\s(?:${WHOLE_YEAR})\b))`,
       'u',
     ),
     { of: 'share', first: 'least', isAll: false },
@@ -489,7 +490,8 @@ function classesIn(said: string, at: At): AssistantActionV1 | null {
   if (!places) return null;
   const all = places.length ? places : [ALL];
   const classes = isAll ? all : samePlaces(said, places, at);
-  const when = of === 'change' ? changedIn(text, shown) : whenIn(text, shown);
+  const before = sameWhen(said, at, of);
+  const when = of === 'change' ? changedIn(text, shown) : whenIn(text, shown, before);
   // "Quantas faltas?", after a student, is of them, and "quantas faltas tem a turma?" is not.
   const isOfStudent =
     at.last?.do === 'student' && of === 'absences' && !named && !OF_CLASS.test(said);
@@ -808,8 +810,10 @@ function endedIn(asked: string, at: At): Question | null {
   if (!places) return null;
   const top = topIn(text);
   const isToTake = text.has(END.toTake);
+  // The final recovery is of no trimester, whatever was asked before.
+  const usual = text.has(RECOVERY) ? '' : sameWhen(said, at);
   const where = endingIn(text, isEach);
-  const when = whenIn(text, at.shown);
+  const when = whenIn(text, at.shown, usual);
   const isLate = isEnding() && MAY_STILL.test(plainV1(said));
   if (!where || isLate || !text.knows(AROUND, OF_THE_END)) return null;
   if (!isTold(where, when, { isEach, isToTake })) return null;
@@ -988,7 +992,8 @@ const THEM = /(?<!\p{L})d?el[ea](?!\p{L})/giu;
 /** After several classes, "deles" are they. */
 const THEM_ALL = /(?<!\p{L})([dn]?)el[ea]s(?!\p{L})/giu;
 /** "O Davi e o 7A" are two things. */
-const AND_ONE = /\}\s*(?:e|ou)\s+(?:[dn]?[ao]\s)?\s{2,}|\s{3,}(?:e|ou)\s+(?:[dn]?[ao]\s+)?\{/iu;
+const AND_ONE =
+  /\}\s*(?:e|ou)\s+(?:[dn]?[ao]\s)?\s{2,}|^[^{]*\s{3,}(?:e|ou)\s+(?:[dn]?[ao]\s+)?\{/iu;
 const WITH_THEM = /(?<!\p{L})(?:el[ea] e|e el[ea])(?!\p{L})/iu;
 const withClasses = (said: string, { last }: At): string =>
   last?.do !== 'students' && severalOf(last) ? said.replace(THEM_ALL, '$1essas turmas') : said;

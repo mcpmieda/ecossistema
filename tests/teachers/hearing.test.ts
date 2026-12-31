@@ -346,11 +346,33 @@ describe('several classes at once', () => {
       'classes 7A 7B',
     );
     expect(asked('e com o 7C?', alone('compara o 7A e o 7B').did)).toBe('classes 7A 7B 7C');
+    // In the same trimester, but in the final recovery there is none.
+    const second = alone('quem tá abaixo no 7A e no 7B no 2º trimestre?').did;
+    expect(alone('e a média?', second).did).toMatchObject({ when: '2', of: 'share' });
+  });
+  it('is no grade and no page after them, but for whom it is said', () => {
+    const { did } = alone('quantos alunos tem o 7A e o 7B?');
+    expect(alone('todo mundo tirou dez', did)).toMatchObject({ isRead: false });
+    expect(alone('e pro 7B', did)).toMatchObject({ isRead: false, did: null });
+    expect(alone('7B', did)).toMatchObject({ isRead: true, did: null });
+  });
+  it('is not of somebody who sounds like it, when the class was heard', () => {
+    const [here, other] = [SCHOOL.classes[4]!, SCHOOL.classes[3]!];
+    const students = known.grades[here.id]!.map((one, at) =>
+      at ? one : { ...one, name: 'Mikaelly Prado' },
+    );
+    const grades = { ...known.grades, [here.id]: students };
+    expect(other.label).toBe('7A');
+    const { marks } = made('a mikaelly do sétimo a tirou oito', null, { grades, group: here });
+    expect(marks ?? []).toEqual([]);
   });
   it.each([
     ['falta nota no sétimo a e no b', ['7A', '7B']],
     ['quem tá abaixo no sétimo a b c e d', ['7A', '7B', '7C', '7D']],
     ['qual a média do 9 a e do b', ['9A', '9B']],
+    ['média do sétimo cê com o dê', ['7C', '7D']],
+    ['quem tá abaixo do sétimo a ao dê', ['7A', '7B', '7C', '7D']],
+    ['quem tá abaixo no 7-A e 7-B', ['7A', '7B']],
   ])('is of all of them out loud: %s', (said, classes) =>
     expect(made(said)).toMatchObject({ is: 'sure', did: { classes } }),
   );
@@ -368,10 +390,35 @@ describe('several classes at once', () => {
     'abre o sexto a e o c',
     'mostra as notas do oitavo a e do b',
     'quando é a aula do nono a e do c',
+    // The letter as it is said, and years.
+    'reserva o projetor pro sétimo cê e pro dê amanhã',
+    'todo mundo do sétimo cê e do dê tirou oito',
+    'reserva o projetor pro sexto e pro sétimo amanhã',
+    'todo mundo do sexto e sétimo ano tirou oito',
+    // Two orders, and a "sexta" that is the 6A or the day.
+    'cancela o projetor do 7A e reserva na sexta',
+    'cancela o projetor da sexta A',
   ])('is of none of them alone: %s', (said) => {
     expect(made(said)).toMatchObject({ isRead: false, did: null, choices: [], opens: null });
     expect(alone(said)).toMatchObject({ isRead: false, did: null });
   });
+  it.each([
+    'reserva o projetor pro sétimo amanhã',
+    'reserva o projetor pro sétimo ano na terça',
+    'o três tirou oito no sétimo na prova',
+    // What comes after the year is a word, and no letter.
+    'nota oito pra todo mundo do sétimo na prova',
+    'todo mundo da sétima série tirou oito na prova',
+    'todo mundo da sétima tirou oito na prova',
+    'cancela o projetor da sétima',
+    'abre o sétimo pra lançar nota',
+    'quantos alunos o sétimo tem',
+  ])('is asked which one, when only the year was said: %s', (said) =>
+    expect(made(said, null, { inSight: false })).toMatchObject({
+      is: 'doubt',
+      choices: ['7A', '7B', '7C', '7D'],
+    }),
+  );
   it('is still one class, with other letters and numbers around', () => {
     expect(made('7A: o 3 tirou 8 e o 5 tirou 7')).toMatchObject({
       opens: '7A',

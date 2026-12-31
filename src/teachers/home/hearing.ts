@@ -4,6 +4,7 @@ import { SCHOOL, type ClassTerm, type Part, type SchoolClass, type Student } fro
 import { readAction } from './actions';
 import type { Known } from './answers';
 import { capital, nameOf } from './measures';
+import { severalOf } from './question-text';
 import { questionIn } from './questions';
 import {
   HALF_SAID,
@@ -19,6 +20,7 @@ import { fluent } from './speech';
 import {
   classIn,
   isOfSeveral,
+  isOfYears,
   isOnTheWay,
   listIn,
   NOTHING,
@@ -62,8 +64,9 @@ type Said = {
   masked: string;
   /** Of several classes, "o 7A, o 7B e o 8C", with nobody named: all of them, and what is asked. */
   list: { labels: string[]; rest: string } | null;
-  /** It names more than one class, in a list or not: only a question may be of them. */
+  /** It names more than one class, in a list or not, or more than one year: only a question may be of them. */
   isOfSeveral: boolean;
+  isOfYears: boolean;
   /** It names more than one class, or those it names, or may name, are of more than one, or it is not known of what
    * subject. */
   isApart: boolean;
@@ -148,7 +151,8 @@ export function listener(
     const target = named ?? theirs ?? group;
     // The class was said, or is of who was, on a page of all of them: with two subjects there, it is not
     // known of which one.
-    const isMany = all !== null || isOfSeveral(clean);
+    const hasYears = isOfYears(clean);
+    const isMany = all !== null || hasYears || isOfSeveral(clean);
     const isOne =
       inSight ||
       found.isOfSubject ||
@@ -175,6 +179,7 @@ export function listener(
         masked,
         list: masked.includes('{') ? null : all,
         isOfSeveral: isMany,
+        isOfYears: hasYears,
         isApart: codes.size > 1 || !isOne || isMany,
       },
     };
@@ -201,6 +206,7 @@ function isNext(request: string): boolean {
     /^(?:e|[dn][ao])$/u.test(words[0] ?? '') && words.slice(0, -1).every((one) => SMALL.has(one))
   );
 }
+const AND_IT = /^\s*e\s/iu;
 /** "Entendeu, Davi?", "peraí, Davi": with nothing else said of them, it is said to them. */
 const TO_THEM = /\b(?:hein|ne|entendeu|(?:es)?perai?)\b/u;
 const isGrades = ({ marks, doubts }: Reading) => marks.length + doubts.length > 0;
@@ -229,11 +235,16 @@ function isOfWhom(
   if (reading.booking) return !reading.booking.gives && !inSight && !named;
   if (!isGrades(reading)) return false;
   if (!inSight && !named && !masked.includes('{')) return true;
-  if (isGoingOn && last?.do === 'students' && ALL_OF_THEM.test(request)) return true;
+  const isOfList = last?.do === 'students' || severalOf(last) !== null;
+  if (isGoingOn && isOfList && ALL_OF_THEM.test(request)) return true;
   const isGiven = (words: string) => isGrades(readOf(words) ?? NOTHING);
   const [before = '', ...after] = isSaid ? request.split(GAP) : [];
   return isGiven(before) && (after.some(isGiven) || THEN.test(request));
 }
+/** Only the class to open was said. A grade, a booking and a page are of one class: of several, nobody here knows
+ * which. And "e pro 7B", after an answer, is the same of it. */
+const isToOpen = ({ named, request, isOfSeveral }: Said, { isGoingOn }: Talk): boolean =>
+  named !== null && !isOfSeveral && isOnTheWay(request) && !(isGoingOn && AND_IT.test(request));
 function aloneIn(said: Said, { students, term, part }: Aim, known: Known, talk: Talk): Alone {
   const { isSpoken, request, named, isSaid, exact, masked, list, isApart } = said;
   if (isToThem(masked, said.text)) return UNREAD;
@@ -241,16 +252,14 @@ function aloneIn(said: Said, { students, term, part }: Aim, known: Known, talk: 
   const question = questionIn(list?.rest ?? masked, {
     named: label,
     all: list?.labels.map((one) => label.replace(/^\S+/u, one)),
-    isOfSeveral: said.isOfSeveral,
+    isOfSeveral: said.isOfSeveral && !said.isOfYears,
     isOfSubject: named !== null && !isSaid,
     inSight: known.inSight,
     shown: term,
     ...talk,
   });
   if (question) return { isRead: true, reading: readAction(question, known, exact), did: question };
-  // Only the class to open was said. A grade, a booking and a page are of one class: of several, nobody here knows
-  // which.
-  const isOpened = named !== null && !said.isOfSeveral && isOnTheWay(request);
+  const isOpened = isToOpen(said, talk);
   if (isApart) return { ...UNREAD, isRead: isOpened };
   const readOf = (words: string) => understand(words, students, term, part, isSpoken);
   const own = readOf(request);

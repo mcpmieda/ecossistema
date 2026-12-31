@@ -99,6 +99,8 @@ export function fluent(text: string): string {
     .normalize('NFC')
     // "O oitavo", written as a fraction.
     .replace(/\b1\/([6-9])\b/gu, '$1º')
+    // "7-A".
+    .replace(/(?<![\p{L}\d])([6-9][ºo°ª]?)-(?=[a-h](?![\p{L}\d]))/giu, '$1')
     // "Tirou oito", said in one breath.
     .replace(/\b[tg]iroito\b/giu, 'tirou 8')
     .replace(/\b([1-3])(?=tri)/giu, '$1 ')

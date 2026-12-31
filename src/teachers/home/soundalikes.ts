@@ -165,6 +165,20 @@ const isTaken = ({ inside, before, text }: Piece) =>
   /\bde novo\b/iu.test(`${before} ${text}`) ||
   inside.every(({ isUsual }) => isUsual) ||
   inside.some(({ word }) => isGetting(word));
+/** A year with nothing of its letter: "o sétimo ano", "a oitava", "a sexta série". A "sexta" may be the day. */
+const YEAR =
+  '(?:(?:[6-9][ºo°]?|sexto|setimo|oitavo|nono)(?: ano)?|(?:sext|setim|oitav|non)a serie|setima|oitava|nona)';
+const IS_YEAR = new RegExp(`^${YEAR}$`, 'u');
+/** "O sétimo na prova", "o sexto pra eu ver", "o oitavo tem": what comes next is a word, and no letter. With "a" said,
+ * nothing more is of the class. */
+const NO_LETTER = new RegExp(
+  `^${YEAR} (?:a .*|(?:n[ao]s?|em|pr[ao]s?|para|por|com|hoje|amanha|agora|ja|ainda|ai|e|que|quem|como|tem|teve|ta|esta|estao|foi|vai|anda|fic\\w+|ganh\\w+|precis\\w+|quant\\w+)(?: .*)?)$`,
+  'u',
+);
+/** "Da nona": the "da" is no piece of it. */
+const TO_YEAR = new RegExp(`^(?:[dn]?[ao]|pr[ao]) ${YEAR}$`, 'u');
+/** "Sétimo a" is the 7A, and nothing that sounds like it. */
+const IS_FIRST = new RegExp(`^${YEAR} a$`, 'u');
 /** "9", "nove e", "9 e meio", "9,6", "8 é do", "8 não 9" and "errei, é 9" are no class: its letter comes last. */
 const NUMBERS = [
   /^(?:\d+|sete?|seis|oito|nove)(?: (?:[ae]|[ae] mei[oa]|é|é d[ao]))?$/iu,
@@ -179,7 +193,7 @@ const IS_ITSELF = new Set(
   projeto projetos diretoria secretaria tela proximo ultimo ultima mesma patio ginasio mochila cadeado ventilador desenho receita
   exercicio assunto resposta monitor inspetor extintor folhas dias fila botas silencio animada desanimada atenta boa
   doida otima agitada quieta cheia vazia ansiosa nervosa intimidada estimulada estressada esquisita
-  sextos setimos oitavos nonos salas certeza`.split(/\s+/u),
+  sextos setimos oitavos nonos setimas oitavas nonas salas certeza`.split(/\s+/u),
 );
 /** What comes before a class, or opens one. */
 const BEFORE_CLASS = /^(?:[nd][ao]|pr[ao]|ao|turma)$/iu;
@@ -196,7 +210,14 @@ const isOpening = ({ isOpened, after }: Piece) => isOpened && !after;
 const isWhole = (piece: Piece) =>
   isOpening(piece) && / [ae]$/iu.test(piece.text) && /^[nd]?[ao]$/iu.test(piece.before);
 const isClassHere = (piece: Piece) =>
-  !isGetting(piece.before) && (!NUMBERS.some((one) => one.test(piece.text)) || isWhole(piece));
+  !isGetting(piece.before) &&
+  ![NO_LETTER, TO_YEAR].some((one) => one.test(plainV1(piece.text))) &&
+  (!NUMBERS.some((one) => one.test(piece.text)) || isWhole(piece));
+/** "A sétima" and "a sétima série" sound like the year too. */
+function yearSounds({ text, sounds }: Piece): string {
+  const said = plainV1(text);
+  return IS_YEAR.test(said) ? soundsOf(said.replace(/a(?: serie)?$/u, 'o')) : sounds;
+}
 /** Where a class is said, also one far from what was heard. Of words that are said of anything, as in "abre
  * pra mim eu não sei", only where there is nothing else it may be. */
 const isPlace = (piece: Piece) => {
@@ -252,12 +273,12 @@ function nearness({ sounds }: Piece, thing: Thing, most: number, taught: string 
 const WORDS = 120;
 /** What of the school each piece of what was heard may be, the nearest first. */
 export function swapsIn(
-  { clean, rest, about, said }: Heard,
+  { clean, rest, about, said: { named } }: Heard,
   things: readonly Thing[],
   /** What is left of some words without what they already are there. */
   leftOf: (words: string) => string,
 ): Swap[] {
-  const hasClass = said.named !== null;
+  const hasClass = named !== null;
   const taught = new Map(lessons());
   /** In "Rua antiro" there is the Ruan, and still something else. */
   const isFree = (piece: Piece) => {
@@ -269,12 +290,12 @@ export function swapsIn(
   if (wordsIn(clean).length > WORDS || isOnTheWay(clean)) return [];
   const pieces = piecesOf(clean, hasClass ? rest : clean);
   const swaps = pieces.flatMap((piece): Swap[] => {
-    const { text, sounds, from, to, inside } = piece;
+    const { text, from, to, inside } = piece;
     if (inside.some(({ word }) => TO_THE_ROOM.test(word) || IS_ITSELF.has(plainV1(word))))
       return [];
     const at = { piece: text, from, to, hasNumber: /\d/u.test(text) };
     const isOne = !hasClass && isClassHere(piece);
-    const ofYear = isOne ? things.filter(({ year }) => year?.includes(sounds)) : [];
+    const ofYear = isOne ? things.filter(({ year }) => year?.includes(yearSounds(piece))) : [];
     if (ofYear.length && isFree(piece))
       return ofYear.map(({ kind, name }) => ({ ...at, kind, name, far: HALF_SAID }));
     const most = inside.some(({ isUsual }) => !isUsual) ? UNSURE : 1;
@@ -287,8 +308,10 @@ export function swapsIn(
     const own = taught.get(lessonOf(about, text));
     // "Mais faltou no" has "mais faltou" in it already.
     const isThere = (name: string) => ` ${plainV1(text)} `.includes(` ${plainV1(name)} `);
+    const isFirst = IS_FIRST.test(plainV1(text));
     const near = things
       .filter(({ kind, name }) => mostOf[kind] > 0 && !isThere(name))
+      .filter(({ kind, name }) => !isFirst || kind !== 'class' || name.endsWith('A'))
       .map((thing) => ({ ...at, ...nearness(piece, thing, mostOf[thing.kind], own) }))
       .filter(({ kind, far }) => far <= mostOf[kind]);
     const isThing = near.some(({ kind }) => kind !== 'saying') && isFree(piece);

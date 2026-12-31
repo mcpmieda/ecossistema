@@ -1,4 +1,4 @@
-import type { AssistantActionV1, WhenV1 } from '../../../shared/teachers/assistant-v1';
+import type { AssistantActionV1, MeasureV1, WhenV1 } from '../../../shared/teachers/assistant-v1';
 import { plainV1 } from '../../../shared/teachers/names-v1';
 import { SCHOOL, type ClassTerm } from '../school';
 import { ALL } from './answers';
@@ -42,14 +42,15 @@ const LAST_TERM = /\b(?:tri(?:mestre)?|unidade) (?:passad[oa]|anterior)\b/u;
 const THIS_CLASS = /\b[nd]?es[st]a turma\b/u;
 export const THIS_CLASS_SAID = /\b[nd]?es[st]a (?:turma|sala)\b/iu;
 /** "Na turma A do sexto e do sétimo" is of one class of each. */
-const LETTER_OF = /\b(?:turma|sala) [a-h] d[eo]s? /u;
+const LETTER_OF =
+  /\b(?:turma|sala) [a-h] d[eo]s? |\b(?:turmas|salas|tod[oa]s [oa]s) [a-dfgh](?=[\s?.!]*$| n[ao] )/u;
 /** The ones that were just told: "quem tá abaixo nessas duas?". */
 const THESE_CLASSES =
   /\b[dn]?es[st]as (?:(?:duas|tres|quatro|cinco|\d) (?:turmas|salas)|duas|tres|quatro|cinco|turmas|salas)\b/u;
 /** Each apart from the others. */
 export const EACH = /\b(?:por|(?:em |de |na )?cada) turma\b/u;
 const EVERYWHERE = asWords(
-  '(?:todas )?(?:as )?minhas turmas(?: todas)?|todas as turmas|em alguma turma|[nd]as turmas',
+  '(?:todas )?(?:as )?minhas turmas(?: todas)?|todas as turmas|em alguma turma|[nd]as turmas|em todas(?: elas)?(?=[ ?.!]*$)',
 );
 /** Where who was just told is: "quem mais faltou lá?". */
 const THERE = /\bla[\s?.!]*$/u;
@@ -167,13 +168,14 @@ export type At = {
 };
 export const termOf = (number: string | undefined, word: string | undefined) =>
   word ? ORDER.indexOf(word) + 1 : Number(number);
-export function whenIn(text: Pieces, shown: ClassTerm): WhenV1 {
+/** The period that is said or, without one, the `usual` one. */
+export function whenIn(text: Pieces, shown: ClassTerm, usual: WhenV1 = ''): WhenV1 {
   // "No ano de 2026" says it twice.
   if ([YEAR, thisYear()].filter((words) => text.take(words)).length) return 'year';
   const said = text.take(TERM) ?? text.take(IN_NTH);
   if (said) return String(termOf(said[1], said[2])) as WhenV1;
   if (shown.id > 1 && text.take(LAST_TERM)) return String(shown.id - 1) as WhenV1;
-  return text.take(THIS_TERM) ? (String(shown.id) as WhenV1) : '';
+  return text.take(THIS_TERM) ? (String(shown.id) as WhenV1) : usual;
 }
 /** When something changed: in a trimester, from the one before. Of others, or of the year, Claude reads it. */
 export function changedIn(text: Pieces, shown: ClassTerm): WhenV1 | null {
@@ -208,6 +210,11 @@ export function placesIn(text: Pieces, { named, all, inSight, last }: At): strin
     const ofYear = labels.filter((label) => label.startsWith(String(year)));
     return ofYear.length ? ofYear : [`${year}º ano`];
   });
+}
+/** The period of the question before, when this one goes on from it: "e a média?", after the 2nd trimester. */
+export function sameWhen(said: string, { last }: At, of?: MeasureV1['of']): WhenV1 {
+  const isOfPeriod = (last?.do === 'students' || last?.do === 'classes') && of !== 'absences';
+  return isOfPeriod && GOES_ON.test(said) ? last.when : '';
 }
 /** The classes that were just talked about. */
 function talkedOf(last: AssistantActionV1 | null): string[] {
