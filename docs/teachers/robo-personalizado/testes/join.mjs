@@ -1,0 +1,2 @@
+import { createCanvas, loadImage } from '@napi-rs/canvas'; import fs from 'fs';
+const [, , out, ...all] = process.argv; const l = await Promise.all(all.map((n) => loadImage(n))); const cols = 2; let y = [0, 0]; const at = l.map((i) => { const c = y[0] <= y[1] ? 0 : 1; const p = [c * 880, y[c]]; y[c] += i.height + 8; return p; }); const c = createCanvas(1760, Math.max(...y)), x = c.getContext('2d'); x.fillStyle = '#111'; x.fillRect(0, 0, 9999, 9999); l.forEach((i, k) => x.drawImage(i, ...at[k])); fs.writeFileSync(out, c.toBuffer('image/png'));

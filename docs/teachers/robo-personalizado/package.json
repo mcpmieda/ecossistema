@@ -1,0 +1,24 @@
+{
+  "name": "robo-personalizado",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "tipos": "tsc -p .",
+    "pagina": "node build.mjs",
+    "testes": "node testes/studio.test.mjs && node testes/shelf.test.mjs && node testes/page.test.mjs && node testes/figuras.test.mjs && node testes/guardar.test.mjs && node testes/vivo.test.mjs"
+  },
+  "dependencies": {
+    "react": "^19.3.1",
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "@fontsource-variable/geist": "^6.0.2",
+    "@napi-rs/canvas": "^1.2.1",
+    "@types/react": "^19.3.4",
+    "@types/three": "^0.188.0",
+    "esbuild": "^0.28.2",
+    "gl": "^10.0.0-rc.4",
+    "jsdom": "^31.3.0",
+    "typescript": "^5.9.3"
+  }
+}

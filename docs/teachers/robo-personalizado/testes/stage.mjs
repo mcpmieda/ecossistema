@@ -1,0 +1,7 @@
+// node testes/stage.mjs WxH out-prefix look:focus:turn:scene … : the stage of the dressing room, with its place behind.
+import { alive, pass, createCanvas, loadImage, fs, errors } from './scene.mjs';
+const M = await import('./out/entry.mjs'), S = await import('./out/scenery.mjs'); const [, , size, out, ...list] = process.argv; const [w, h] = size.split('x').map(Number), DENSE = w > 600 ? 1 : 2;
+const s = await alive(M, w, h, DENSE); let i = 0;
+for (const one of list) { const [id, focus, turn = '0', scene] = one.split(':'); const look = M.READY_LOOKS.find((r) => r.id === id).look, where = scene || look.worn.cenario[0]; s.robot.wear(M.keepLook(look)); await new Promise((r) => setTimeout(r, i ? 30 : 1500)); pass(1.6); s.robot.show(null); s.robot.show({ focus, turn: +turn, floor: S.SCENES[where].floor }); pass(1.2);
+  const c = createCanvas(w * DENSE, h * DENSE), x = c.getContext('2d'); const side = Math.max(w, h) * DENSE; const im = await loadImage(Buffer.from(S.sceneSvg(where).replace('<svg ', `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="800" `))); x.drawImage(im, (w * DENSE - side) / 2, h * DENSE - side, side, side); const g = x.createRadialGradient(w * DENSE / 2, h * DENSE * .52, 0, w * DENSE / 2, h * DENSE * .52, side * .62); g.addColorStop(.4, 'rgba(9,11,48,0)'); g.addColorStop(1, 'rgba(9,11,48,.46)'); x.fillStyle = g; x.fillRect(0, 0, 9999, 9999); x.drawImage(s.take(), 0, 0); fs.writeFileSync(`${out}${i++}.png`, c.toBuffer('image/png')); }
+console.log([...new Set(errors)].slice(0, 4)); process.exit();

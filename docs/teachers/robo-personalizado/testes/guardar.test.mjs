@@ -1,0 +1,19 @@
+// node testes/guardar.test.mjs : each choice is on the device at once, and the server gets the last one, without a request for each touch.
+import { JSDOM } from 'jsdom'; import assert from 'node:assert/strict'; import { build } from 'esbuild';
+const { window } = new JSDOM('', { url: 'https://example.test/' }); Object.assign(globalThis, { window, document: window.document, localStorage: window.localStorage, sessionStorage: window.sessionStorage, matchMedia: () => ({ matches: false }), addEventListener: window.addEventListener.bind(window), removeEventListener: window.removeEventListener.bind(window) });
+await build({ entryPoints: ['para-o-portal/src/teachers/home/robot/studio/keep.ts'], outfile: 'testes/out/keep.mjs', bundle: true, format: 'esm', logLevel: 'error' }); const { keeper } = await import('./out/keep.mjs');
+const wait = (ms) => new Promise((r) => setTimeout(r, ms)), look = (n) => ({ v: 1, name: 'n' + n }), device = (who = 'a') => JSON.parse(localStorage.getItem('portal-do-professor-robo-por-enviar:' + who) ?? 'null')?.look?.name ?? null; const hide = (on) => { Object.defineProperty(document, 'hidden', { value: on, configurable: true }); document.dispatchEvent(new window.Event('visibilitychange')); };
+/* 1. forty touches in a row: on the device at each one, and few requests; the last one is what the server has */
+const server = []; let net = async () => {}; const send = async (l, at) => { server.push([l.name, at]); await net(); }; let box = keeper({ who: 'a', send }); let done = 0; for (let i = 0; i < 40; i++) { box.keep(look(i)).then(() => done++); assert.equal(device(), 'n' + i); await wait(50); } assert.equal(server.length, 0); await wait(1000); assert.deepEqual(server.map(([n]) => n), ['n39']); assert.equal(done, 40); assert.equal(device(), null);
+/* 2. somebody who does not stop: it goes every five seconds at most */
+server.length = 0; for (let i = 0; i < 70; i++) { box.keep(look(i)); await wait(100); } await wait(1100); assert.ok(server.length === 2, 'requests ' + server.length); assert.equal(server.at(-1)[0], 'n69');
+/* 3. closes the page right after a touch: it goes at once */
+server.length = 0; box.keep(look('x')); hide(true); await wait(0); assert.equal(server[0]?.[0], 'nx'); hide(false); await wait(20); assert.equal(device(), null);
+/* 4. closes it while another is on its way: the last one goes too, and is the newer */
+server.length = 0; let free; net = () => new Promise((r) => (free = r)); box.keep(look('y')); await wait(1000); assert.equal(server.length, 1); const first = free; box.keep(look('z')); window.dispatchEvent(new window.Event('pagehide')); await wait(0); assert.deepEqual(server.map(([n]) => n), ['ny', 'nz']); assert.ok(server[1][1] > server[0][1], 'newer'); free(); first(); net = async () => {}; await wait(30); assert.equal(device(), null);
+/* 5. no net: it stays on the device, is tried again, and goes when the net is back */
+server.length = 0; net = async () => { throw new Error('net'); }; let ok = false; box.keep(look('w')).then(() => (ok = true)); await wait(1000); assert.equal(ok, false); assert.equal(device(), 'nw'); net = async () => {}; window.dispatchEvent(new window.Event('online')); await wait(20); assert.equal(ok, true); assert.equal(device(), null);
+/* 6. the page ended before it got there: the next time it is what the teacher sees, and it goes */
+net = async () => { throw new Error('net'); }; box.keep(look('v')); await box.end(); server.length = 0; net = async () => {}; const other = keeper({ who: 'b', send }); assert.equal(other.left, null); await other.end(); box = keeper({ who: 'a', send }); assert.equal(box.left.name, 'nv'); await wait(1000); assert.deepEqual(server.map(([n]) => n), ['nv']); assert.equal(device(), null); await box.end();
+/* 7. something else is written there */
+localStorage.setItem('portal-do-professor-robo-por-enviar:a', '{"a'); assert.equal(keeper({ who: 'a', send }).left, null); console.log('ok'); process.exit();

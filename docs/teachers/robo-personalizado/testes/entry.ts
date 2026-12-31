@@ -1,0 +1,12 @@
+export * as T from 'three';
+export { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+export { buildRobot } from '../para-o-portal/src/teachers/home/robot/body';
+export * from '../para-o-portal/src/teachers/home/robot/moods';
+export { mountRobot } from '../para-o-portal/src/teachers/home/robot/scene';
+export * from '../para-o-portal/src/teachers/home/robot/wardrobe/dress';
+export * from '../para-o-portal/src/teachers/home/robot/wardrobe/look';
+export * from '../para-o-portal/src/teachers/home/robot/wardrobe/catalog';
+export * from '../para-o-portal/src/teachers/home/robot/wardrobe/face';
+export * from '../para-o-portal/src/teachers/home/robot/wardrobe/fabric';
+export { DATES, dateOn } from '../para-o-portal/src/teachers/home/robot/wardrobe/dates';
+export * from '../para-o-portal/src/teachers/home/robot/wardrobe/quality';
