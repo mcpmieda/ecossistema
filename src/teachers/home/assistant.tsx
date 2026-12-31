@@ -280,8 +280,6 @@ type Made = Pick<Card, 'how' | 'others' | 'refused' | 'teaches' | 'act'> & {
   action?: AssistantActionV1;
   spoken?: Spoken;
   isCard?: boolean;
-  /** What was sent, when it is what the request is. */
-  file?: File;
 };
 const requestOf = ({ label, says = label, action, how, others, refused, teaches, act }: Card) =>
   [
@@ -764,7 +762,7 @@ export function useAssistant({
       const why = putSheet(read, paper.pictures);
       return why === null ? cameOf(toldSheet(read), UNREAD, true) : fail(why, UNREAD, true);
     }
-    const { line, cards } = read;
+    const { line, cards, isForeign } = read;
     setAnswer({
       kind: 'said',
       line,
@@ -773,10 +771,15 @@ export function useAssistant({
       cards: cards.map(({ label, choice }) => ({
         label,
         action: null,
-        act: () => readSheet.current(paper, { ...choices, ...choice }),
+        act: async () => ({
+          ...(await readSheet.current(paper, { ...choices, ...choice })),
+          // Now that the teacher says that it is of the class.
+          file: isForeign ? paper.file : undefined,
+        }),
       })),
     });
-    return cameOf([line, cards.map(({ label }) => label).join(', ')].join(' '), UNREAD, true);
+    const asked = [line, cards.map(({ label }) => label).join(', ')].join(' ');
+    return { ...cameOf(asked, UNREAD, true), isForeign };
   };
   /** Reads the grades in what the teacher sent. Only a photo leaves the device for it. */
   const attach = async (file: File) => {
@@ -787,14 +790,12 @@ export function useAssistant({
     setAnswer({ kind: 'reading', line: 'Lendo', of: file.name });
     const from = performance.now();
     let came: Came;
-    let kept = file;
     try {
       const { readFile } = await import('./papers/open');
       const paper = await readFile(file, signal);
       if (signal.aborted) return;
       const { copied } = paper;
-      kept = paper.file ?? file;
-      came = await readSheet.current(paper, {});
+      came = { ...(await readSheet.current(paper, {})), file: paper.file };
       if (copied) {
         setLeft(copied.left);
         came = { ...came, by: 'claude', cost: copied.cost };
@@ -803,9 +804,9 @@ export function useAssistant({
       if (signal.aborted) return;
       const line =
         cause instanceof NotRead ? cause.message : 'Não consegui ler agora. Tente de novo.';
-      came = { ...fail(line), isForeign: true };
+      came = { ...fail(line), file, isForeign: true };
     }
-    report(file.name, came, from, { file: kept });
+    report(file.name, came, from);
   };
   /** A card of a question of the robot, said in a few words instead of touched. When it may be more than one of them,
    * it goes on asking, and when it is none it is over. */
@@ -842,20 +843,21 @@ export function useAssistant({
       : studentSaid(texts, spoken !== undefined);
   };
   /** What came of a request goes to the school, to train the robot with, and so does the paper it was about. */
-  const report = (text: string, came: Came, from: number, made: Made) => {
+  const report = (text: string, came: Came, from: number, made: Made = {}) => {
     if (!came.said || !SCHOOL.assistant.keeps) return;
-    const { isDone: _, isForeign, ...told } = came;
+    const { isDone: _, isForeign, file, ...told } = came;
     const { opened = null, spoken = null, written = null, ears = null } = made.spoken ?? {};
     const isTouched = made.isCard ?? made.action !== undefined;
     const way = made.spoken ? 'voice' : (isTouched && 'card') || 'typed';
+    const name = file?.name ?? text;
     // Of what may be private, only what kind of file it was.
-    const asked = isForeign ? `Arquivo ${/\.\w+$/u.exec(text)?.[0] ?? ''}` : text;
+    const asked = isForeign ? `Arquivo ${/\.\w+$/u.exec(name)?.[0] ?? ''}` : name;
     tellAsked(
       {
         ...told,
         ears,
         cost: told.cost + (made.spoken?.cost ?? 0),
-        from: made.file ? 'paper' : way,
+        from: file ? 'paper' : way,
         text: asked.trim().slice(0, LONGEST),
         said: withNames(came.said, grades).slice(0, LONGEST),
         where: capital([inSight && nameOf(group), page].filter(Boolean).join(', ')),
@@ -864,7 +866,7 @@ export function useAssistant({
         written,
         answered: Math.round(performance.now() - from),
       },
-      isForeign ? undefined : made.file,
+      isForeign ? undefined : file,
     );
   };
   /** Whether it was understood: the grades of a request, an answer or what it asks for. */

@@ -1077,6 +1077,14 @@ describe('the robot’s field', () => {
 });
 
 describe('a paper with the grades of the class', () => {
+  // What reads one only comes with the first, and takes longer than a question waits here.
+  beforeAll(() =>
+    Promise.all(
+      ['open', 'paper', 'workbook'].map(
+        (name) => import(`../../src/teachers/home/papers/${name}.ts`),
+      ),
+    ),
+  );
   const people = () => SCHOOL.classes[0]!.students;
   /** A workbook, as the teacher picks it from the clip. */
   const send = async (rows: (string | number | null)[][], name = 'notas.xlsx') => {
@@ -1180,6 +1188,24 @@ describe('a paper with the grades of the class', () => {
       ['Arquivo .xlsx', 'nobody'],
     ]);
     expect(papers).toHaveLength(0);
+  });
+  it('leaves the device, with only some names of the class, when the teacher says that it is of it', async () => {
+    open('sala');
+    await send([
+      ['Alana', 7],
+      ['Breno', 8],
+      ['Ricardo Nunes', 5],
+      ['Sílvia Prates', 6],
+    ]);
+    expect(await screen.findByText(/^Só 2 dos 4 nomes dessa lista são do 6A/u)).toBeTruthy();
+    expect(told.map(({ text }) => text)).toEqual(['Arquivo .xlsx']);
+    expect(papers).toHaveLength(0);
+    const card = within(screen.getByLabelText('Pedir ao portal')).getByRole('button', {
+      name: '6A',
+    });
+    await act(async () => void fireEvent.click(card));
+    await vi.waitFor(() => expect(papers.map(({ name }) => name)).toEqual(['notas.xlsx']));
+    expect(told[1]).toMatchObject({ from: 'paper', text: 'notas.xlsx' });
   });
   it('is not taken over grades that wait in another assessment, nor where grades are closed', async () => {
     open('sala');

@@ -42,15 +42,19 @@ const latin = (text: string) => Uint8Array.from(text, (letter) => letter.codePoi
 const WORKBOOK = latin('PK\u0003\u0004 as notas');
 
 let school: PGlite;
-/** The school's storage, by the address of each file, and whether it answers. */
+/** The school's storage, by the address of each file, whether it answers and what happens as a file gets there. */
 const stored = new Map<string, Uint8Array>();
 let isAway = false;
+let onStored = async () => 200;
 const STORAGE = /^https:\/\/\w+\.supabase\.co\/storage\/v1\/object\/(?:authenticated\/)?/u;
 async function storage(address: string, { method = 'GET', body, headers }: RequestInit = {}) {
   expect((headers as Record<string, string>).apikey).toBe(KEY);
   if (isAway) return new Response(null, { status: 500 });
   const path = address.replace(STORAGE, '');
-  if (method === 'POST') stored.set(path, new Uint8Array(await new Response(body).arrayBuffer()));
+  if (method === 'POST') {
+    stored.set(path, new Uint8Array(await new Response(body).arrayBuffer()));
+    return new Response(null, { status: await onStored() });
+  }
   if (method === 'DELETE')
     for (const one of (JSON.parse(body as string) as { prefixes: string[] }).prefixes)
       stored.delete(`${path}/${one}`);
@@ -96,6 +100,7 @@ beforeEach(async () => {
     UPDATE gradebook.painel_professores SET portal_aberto=true,assistente=true`);
   stored.clear();
   isAway = false;
+  onStored = async () => 200;
   vi.stubGlobal('fetch', storage);
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
 }, 60_000);
@@ -104,7 +109,7 @@ afterEach(() => vi.unstubAllGlobals());
 describe('a paper sent to the robot', () => {
   it('is kept with what came of it, and opened as it was sent, only by the administration', async () => {
     expect(await send(WORKBOOK)).toBe(200);
-    expect(await send(latin('%PDF-1.7'), { text: 'lista' })).toBe(200);
+    expect(await send(latin('%PDF-1.7'), { text: "lista d'Ávila" })).toBe(200);
     const [pdf, workbook] = await lines();
     expect(workbook).toMatchObject({ from: 'paper', text: 'Notas do 6º A.xlsx', file: 'xlsx' });
     expect([...stored.keys()].every((path) => path.startsWith(`teacher-papers/${HELENA}/`))).toBe(
@@ -118,7 +123,7 @@ describe('a paper sent to the robot', () => {
     );
     expect(opened.headers.get('Cache-Control')).toContain('no-store');
     expect((await panel(`arquivo=${pdf!.id}`)).headers.get('Content-Disposition')).toBe(
-      "inline; filename*=UTF-8''lista.pdf",
+      "inline; filename*=UTF-8''lista%20d%27%C3%81vila.pdf",
     );
     // What is only called a workbook is never opened as a page of the site.
     expect(await send(latin('<table>'), { text: 'sistema.html' })).toBe(200);
@@ -141,6 +146,20 @@ describe('a paper sent to the robot', () => {
     expect(await lines()).toHaveLength(1);
     expect(stored.size).toBe(0);
   });
+  it('is not left where nobody would find it', async () => {
+    // It got there, and the storage did not say so.
+    onStored = async () => 504;
+    expect(await send(WORKBOOK)).toBe(200);
+    expect(await lines()).toMatchObject([{ text: 'Notas do 6º A.xlsx', file: null }]);
+    // The school stops keeping them in the meantime.
+    onStored = async () => {
+      await school.exec('UPDATE gradebook.painel_professores SET assistente_registro=false');
+      return 200;
+    };
+    expect(await send(WORKBOOK)).toBe(200);
+    expect(await lines()).toHaveLength(1);
+    expect(stored.size).toBe(0);
+  });
   it('is only a document or a photo, of a size the page sends, by who may come in', async () => {
     expect(await send(latin('MZ um programa'))).toBe(400);
     expect(await send(new Uint8Array())).toBe(400);
@@ -154,14 +173,21 @@ describe('a paper sent to the robot', () => {
     expect(stored.size).toBe(0);
   });
   it('goes after its days, and its line only once the file is gone', async () => {
+    const age = () =>
+      school.exec("UPDATE gradebook.assistente_pedido SET em=now()-interval '91 days'");
     await send(WORKBOOK);
-    await school.exec("UPDATE gradebook.assistente_pedido SET em=now()-interval '91 days'");
+    await age();
     isAway = true;
-    await send(WORKBOOK, { text: 'outra.xlsx' });
+    expect(await send(WORKBOOK, { text: 'outra.xlsx' })).toBe(200);
     expect(await lines()).toHaveLength(2);
     isAway = false;
     await send(WORKBOOK, { text: 'mais uma.xlsx' });
     expect((await lines()).map(({ text }) => text)).toEqual(['mais uma.xlsx', 'outra.xlsx']);
     expect(stored.size).toBe(1);
+    // In the holidays nobody asks the robot for anything, and they go when the panel is opened.
+    await age();
+    expect((await panel('')).status).toBe(200);
+    expect(await lines()).toHaveLength(0);
+    expect(stored.size).toBe(0);
   });
 });

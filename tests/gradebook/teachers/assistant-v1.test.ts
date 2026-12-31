@@ -472,14 +472,21 @@ describe('what is asked of the robot', () => {
     expect(assistant.used).toEqual([
       { oid: person.oid, free: 1, claude: 1, nobody: 1, spent: 0.006 },
     ]);
+    // What is kept of the months before is still there to be looked at.
+    await school.exec(`DELETE FROM gradebook.assistente_uso;
+      UPDATE gradebook.assistente_pedido SET em=now()-interval '40 days'`);
+    expect((await openTeachersPanelV1(database(), YEAR, null)).assistant.used).toEqual([
+      { oid: person.oid, free: 0, claude: 0, nobody: 0, spent: 0 },
+    ]);
   });
-  it('is not kept when the school says so, nor for longer than it says', async () => {
+  it('is not kept when the school says so, nor with the robot turned off', async () => {
     await keep();
-    await school.exec(`UPDATE gradebook.assistente_pedido SET em=now()-interval '91 days'`);
-    await keep({ text: 'quem faltou' });
-    expect((await read()).map(({ text }) => text)).toEqual(['quem faltou']);
     await school.exec('UPDATE gradebook.painel_professores SET assistente_registro=false');
     await keep({ text: 'quem passou' });
+    await school.exec(
+      'UPDATE gradebook.painel_professores SET assistente_registro=true,assistente=false',
+    );
+    await keep({ text: 'quem faltou' });
     expect(await read()).toHaveLength(1);
   });
   it('is of nobody who cannot come in, and of nothing out of its form', async () => {

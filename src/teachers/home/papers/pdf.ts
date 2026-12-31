@@ -109,7 +109,7 @@ async function photographed(page: PDFPageProxy): Promise<string> {
 const PHOTOS = 6;
 const MANY = 'Esse PDF tem páginas demais em foto. Mande só as da lista.';
 /** The pages of a PDF: of each its lines and columns or, of one that is a photo, the photo. */
-export async function pagesOfPdf(bytes: ArrayBuffer): Promise<Opened> {
+export async function pagesOfPdf(bytes: ArrayBuffer): Promise<Omit<Opened, 'file'>> {
   const task = getDocument({ data: bytes, useWasm: false, wasmUrl: DECODERS });
   try {
     const file = await task.promise;

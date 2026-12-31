@@ -193,6 +193,8 @@ describe('the copy of the school', () => {
     const copied = new Set([...tablesOf(copy), ...tablesOf(attendance)]);
     expect(rows.map(({ name }) => name).filter((name) => !copied.has(name))).toEqual(
       [
+        // What was asked of the robot goes after its days.
+        'gradebook.assistente_pedido',
         // A photo on its way.
         'student_photos.write_payload_v1',
         // Who entered.
