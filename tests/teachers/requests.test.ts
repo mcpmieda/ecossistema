@@ -1,6 +1,6 @@
 import { NOW } from './invented-school';
 import { describe, expect, it } from 'vitest';
-import { isOver, placeFor, type Booking } from '../../src/teachers/home/bookings';
+import { isOver, otherFor, placeFor, type Booking, type Free } from '../../src/teachers/home/bookings';
 import { withoutNamesV1 as withoutNames } from '../../shared/teachers/names-v1';
 import { fluent } from '../../src/teachers/home/speech';
 import { tipsFor } from '../../src/teachers/home/tips';
@@ -419,6 +419,22 @@ describe('bookings', () => {
     expect(placeFor(free, 'video', { group: third.id, weekday: 1, now: NOW })).toBe('none');
     const taken = all(marcos, 'video');
     expect(placeFor(taken, 'video', { group: third.id, weekday: null, now: NOW })).toBe('taken');
+  });
+  it('offers the other thing for the same lesson or, with all taken, for the next one', () => {
+    const when = { group: second.id, weekday: null, now: NOW };
+    const found = placeFor(free, 'projetor', when) as Free;
+    const { day, lesson } = found;
+    expect(otherFor(free, 'projetor', when, found)).toMatchObject({ resource: 'video', day });
+    expect(otherFor(free, 'video', when, found)).toMatchObject({ resource: 'projetor-1', day });
+    // Taken in that lesson, it is not offered for another one.
+    const once = {
+      at: (at: string, { slot }: { slot: number }) =>
+        at === day && slot === lesson.slot ? { video: marcos } : {},
+    };
+    expect(otherFor(once, 'projetor', when, found)).toBeNull();
+    expect(otherFor(once, 'projetor', when, 'taken')).toMatchObject({ resource: 'video' });
+    expect(otherFor(all(marcos, 'video'), 'projetor', when, 'taken')).toBeNull();
+    expect(otherFor(free, 'cabo', when, 'taken')).toBeNull();
   });
 });
 

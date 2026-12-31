@@ -4119,3 +4119,14 @@ instantâneo"; "No celular vai ter como dar zoom in zoom out na visualização d
   nota para o 7A inteiro, "o três tirou oito no nono a e no b" ia só para o 9B, e "no 7A e no C amanhã" reservava só para o 7A.
 - No mapa da escola, com as salas acesas pelo robô: girar não apaga, e um toque fora do mapa apaga. Pedido do responsável, no mesmo dia:
   "girar com ela acesa e clicar em algum lugar fora do mapa para poder apagar".
+
+## BN-DEC-185 - O robô confirma, com botão, antes de reservar
+
+**Responsável, 31/12/2026**, sobre a reserva do projetor pelo robô: "ele pede confirmação com botao quando ele acha onde vai agendar o
+projetor? além disso tem que ter a opção de agendar sala de video também".
+
+- O robô diz o que achou (o quê, a turma, o dia e a hora) e só reserva depois do sim, com um toque ou falado. Até esta entrega, ele
+  reservava na hora e mostrava "Devolver".
+- No mesmo cartão fica a outra opção: a sala de vídeo para quem pediu o projetor, e o projetor para quem pediu a sala, se estiver livre
+  naquela aula.
+- Cancelar continua na hora, com "Reservar de novo".
