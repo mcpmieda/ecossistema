@@ -89,6 +89,7 @@ const BLANKS = inWays(
   `(?:quais|que|quantas)(?: sao)?(?: as)? notas? (?:que )?(?:eu )?(?:ainda )?${LACKS}(?: eu)?(?: ainda)?(?: ${PUT})?`,
   `(?:quais|que|quantas) notas? (?:que )?(?:ficou|ficaram|estao|tao|ta|esta) (?:${BLANK}|faltando)`,
   `(?:ainda )?${LACKS} (?:${PUT} )?(?:quantas |quais |(?:mais )?alguma |algumas |mais |muitas? |as? )?notas?(?: (?:pra|para) (?:eu )?${PUT})?(?: de (?:algum alunos?|alguem))?`,
+  `tem (?:alguma )?notas? que (?:eu )?(?:ainda )?nao ${TYPED}(?: ainda)?`,
   `(?:ainda )?(?:tem|tenho) (?:alguma )?notas? (?:faltando|${BLANK}|(?:pra|para|por) (?:eu )?${PUT})(?: ainda)?`,
   `(?:as )?notas (?:${BLANK}|faltando|que (?:ainda )?${LACKS}|por ${PUT})`,
   // "Já lancei tudo", "tá tudo lançado", "o que eu tenho que lançar".
@@ -104,7 +105,7 @@ const BLANKS = inWays(
 /** Which classes, of all of theirs. */
 const BLANKS_WHERE = inWays(
   `(?:em |de )?(?:qual|quais|que) turmas? (?:que )?(?:ainda )?${LACKS}(?: eu)?(?: ${PUT})?(?: mais| alguma| as?)? ?(?:notas?)?`,
-  `(?:em )?(?:qual|quais|que) turmas? (?:que )?(?:ta|esta|estao|tao|ficou|ficaram|tem|ainda tem)(?: com)? (?:notas? )?(?:${BLANK}|faltando)`,
+  `(?:em )?(?:qual|quais|que) turmas? (?:que )?(?:ainda )?(?:ta|esta|estao|tao|ficou|ficaram|tem)(?: com)? (?:notas? )?(?:${BLANK}|faltando)`,
   `(?:em )?(?:qual|quais|que) turmas? (?:que )?(?:ainda )?(?:eu )?(?:tem|tenho) notas? (?:pra|para|por) ${PUT}`,
   `(?:em )?(?:qual|quais|que) turmas? (?:que )?(?:eu )?(?:ainda )?nao (?:terminei(?: de ${PUT})?|${TYPED})(?: (?:tudo|as notas))?`,
   `(?:em |de )?onde (?:e que )?(?:ainda )?${LACKS}(?: ${PUT})? notas?|${LACKS}(?: ${PUT})?(?: [oa]s?)?(?: notas?)? (?:em|de) (?:qual|quais|que) turmas?`,
@@ -258,12 +259,12 @@ function termsIn(said: string, { named, last }: At): AssistantActionV1 | null {
 export const OF_LESSONS = setOf(
   `aula aulas horario horarios minha minhas meu meus proxima proximas quando semana feira dia dou pego hora horas
   comeca comecam comeco termina terminam termino acaba acabam acabo saio entro chego largo primeira ultima por
-  estou to manha tarde noite cedo falta tempo dias acabar terminar volta voltam onde como essa nessa dessa rotina agenda dar`,
+  estou to manha tarde noite cedo falta tempo dias acabar terminar volta voltam onde como essa nessa dessa rotina agenda`,
 );
 export const DAYS = ['segunda', 'terca', 'quarta', 'quinta', 'sexta', 'sabado', 'domingo'];
 const MY_DAY = '(?:saio|entro|chego|largo|comeco|termino|acabo)';
 const LESSONS = asWords(
-  `aulas?|horarios?|pego|proxima turma|que horas? (?:e )?a proxima|meu dia|minha (?:rotina|agenda)(?= (?:d[eao] |n[ao] )?(?:hoje|amanha|semana|${DAYS.join('|')}))|que horas? (?:e )?(?:que )?(?:eu )?${MY_DAY}|${MY_DAY} (?:a |de )?que horas?`,
+  `aulas?|horarios?|pego|proxima turma|que horas? (?:e )?a proxima|meu dia|minha (?:${DAYS.join('|')})|minha (?:rotina|agenda)(?= (?:d[eao] |n[ao] )?(?:hoje|amanha|semana|${DAYS.join('|')}))|que horas? (?:e )?(?:que )?(?:eu )?${MY_DAY}|${MY_DAY} (?:a |de )?que horas?`,
 );
 const HOUR = /\bque horas?\b/u;
 /** Of the whole day, and not of the next lesson. */
@@ -274,7 +275,7 @@ const NOT_LESSONS = asWords(
 );
 /** Without asking, "a aula acaba agora" is said to the class. */
 const ENDS_OR_BEGINS = /\b(?:acab|termin|comec)\w+/u;
-const ASKS_WHEN = /\bque horas?\b|\bquanto tempo\b|\bqua(?:l|is)\b|\bquantas?\b/u;
+const ASKS_WHEN = /\bque (?:horas?|turma)\b|\bquanto tempo\b|\bqua(?:l|is)\b|\bquantas?\b/u;
 /** "Com que turma eu estou agora", "quais turmas eu tenho hoje": the classes are of the lessons. */
 const TURN = asWords(
   `(?:qual|quais|que|quantas) turmas? (?:e )?(?:que )?(?:eu )?(?:estou|to|tenho|dou|pego|vou ter|e)|tenho (?:qual|quais|que|quantas) turmas?|minhas? turmas?|(?:qual|que) turma(?= agora)|${MY_DAY} (?:em|com|n[ao]) (?:qual|que) turma|(?:estou|to) com (?:quem|(?:qual|que) turma)`,
@@ -318,6 +319,13 @@ function lessonsAgain(text: Pieces, day: number, { named, last }: At): Assistant
     ? { ...last, day: day || last.day, class: named || last.class }
     : null;
 }
+/** "Tenho aula", "que turma eu pego hoje", "que horas entro no 8B", "tenho o 8B hoje?". */
+function asksLessons(text: Pieces, named: string): boolean {
+  const isOfDay = text.has(OF_A_DAY);
+  const isTurn = text.has(TURN) && (isOfDay || text.has(IN_A_MOMENT));
+  const isThere = text.has(HOUR) || (isOfDay && text.has(/\b(?:tenho|pego)\b/u));
+  return text.has(LESSONS) || isTurn || (named !== '' && isThere);
+}
 /** The lessons of the teacher: of a day, of a class, or the next one. */
 function lessonsIn(said: string, given: At): AssistantActionV1 | null {
   const at = given.isOfSubject ? { ...given, named: '' } : given;
@@ -325,8 +333,7 @@ function lessonsIn(said: string, given: At): AssistantActionV1 | null {
   const text = pieces(said);
   if (isOfOne(at) || isNotOfLessons(text, said, at)) return null;
   const isHour = text.has(HOUR);
-  const isTurn = text.has(TURN) && (text.has(OF_A_DAY) || text.has(IN_A_MOMENT));
-  const isAsked = text.has(LESSONS) || isTurn || (isHour && named !== '');
+  const isAsked = asksLessons(text, named);
   // Of a class, what is asked is when the next one is.
   const isOfDay = named === '' && text.has(OF_THE_DAY);
   text.take(WILL_HAVE);

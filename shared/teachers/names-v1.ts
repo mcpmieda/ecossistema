@@ -48,7 +48,7 @@ const COMMON = new Set(
   trabalho atividade simulado caderno ponto pontos falta faltas ano anos mes meses dia dias semana hora horas trimestre final
   numero numeros maior menor melhor pior maiores menores melhores piores alto alta baixo baixa acima abaixo primeiro primeira
   segundo segunda terceiro terceira ultimo ultima proximo proxima gente pessoal menino menina meninos meninas filho filha pai
-  mae cara coisa vez vezes jeito lado lugar parte resto analise lista tabela mapa escola nome nomes boa bom boas bons
+  mae cara coisa coisas vez vezes jeito lado lugar parte resto analise lista tabela mapa escola nome nomes boa bom boas bons
   certo certa errado errada diretor diretora coordenador coordenadora secretaria conselho reuniao boletim tela vale rua lua`.split(
     /\s+/u,
   ),

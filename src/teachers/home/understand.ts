@@ -295,7 +295,7 @@ const FILLERS = new Set(
   gentileza aluno aluna alunos alunas lanca lancar lance coloca colocar coloque poe por ponha bota botar bote favor
   anota anotar anote marca marcar marque registra registrar registre agora tambem ai ja mas
   muda mudar mude corrige corrigir corrija altera alterar altere atualiza atualizar atualize arruma arrumar arrume
-  troca trocar troque errei errado errada pode poderia voce eu quero queria preciso vou dou
+  errei errado errada pode poderia voce eu quero queria preciso vou dou
   , ; . : ! - " “ ”`.split(/\s+/u),
 );
 
@@ -344,6 +344,12 @@ function wordsOf(text: string, heard: boolean) {
     const isSomebody = BEFORE_WHO.has(who) || REST.has(who) || who.startsWith('#');
     return GIVEN_TO.has(at(index)) && (isSomebody || /^pros?$/u.test(at(index)));
   };
+  /** Where the grade is in "coloca 8", after whom it is of, and not in "coloca 8 pra Camila", which is of her. */
+  const putAt = (index: number): number | null => {
+    const next = index + 1 + Number(/^(?:por|para|pra)$/u.test(at(index + 1)));
+    const grade = PUTS.test(at(index)) ? gradeAt(next) : null;
+    return grade && !isTo(grade.next) ? next : null;
+  };
   /** Where a grade begins after whom it is of: over the "tirou", when there is one. */
   const afterWho = ({ next, rest, isNamed }: Who, isOfGrade: boolean) => {
     // "O 5, que tirou 3", and the comma of who only stopped to breathe.
@@ -357,10 +363,8 @@ function wordsOf(text: string, heard: boolean) {
     // "Tirou o 7", "tirou, 7": it is what the microphone makes of "tirou".
     if (heard && HEARD_GETS.has(at(from))) return got + Number(/^(os?|,)$/u.test(at(got)));
     if (isGot(at(from)) || (rest && GET.has(at(from)))) return got;
-    // "O Davi, coloca 8", and not "Davi, coloca 8 pra Camila".
-    const put = got + Number(/^(?:por|para|pra)$/u.test(at(got)));
-    const given = PUTS.test(at(from)) ? gradeAt(put) : null;
-    if (given && !isTo(given.next)) return put;
+    const put = putAt(from);
+    if (put) return put;
     return /^(ficou|ficaram)$/u.test(at(from)) && at(got) === 'com' ? got + 1 : next;
   };
   const isEnd = (word: string) => word === '' || BETWEEN.has(word);
@@ -412,6 +416,14 @@ function wordsOf(text: string, heard: boolean) {
     const { whom, next } = tooAt(who.next + 1);
     return { whom: [who, ...whom], next };
   };
+  /** "8 para o 3", "8 pro Davi e pra Camila". */
+  const givenAt = (index: number): Pair | null => {
+    const grade = gradeAt(index);
+    const who = grade && isTo(grade.next) ? whoAt(grade.next + 1) : null;
+    if (!grade || !who) return null;
+    const { whom, next } = othersAt(who.next);
+    return { whom: [who, ...whom], grade, next };
+  };
   /** "O 3 tirou 8", "Davi 8", "8 para o 3" or, alone between commas, "3 8". */
   const pairAt = (index: number): Pair | null => {
     const who = whoAt(index);
@@ -429,17 +441,13 @@ function wordsOf(text: string, heard: boolean) {
         return { whom: [who, ...whom], grade: got, next };
       }
     }
-    const grade = isOfGrade ? null : gradeAt(index);
-    const given = grade && isTo(grade.next) ? whoAt(grade.next + 1) : null;
-    if (!grade || !given) return lastAt(index);
-    // "8 pro Davi e pra Camila": of both.
-    const { whom, next } = given.rest ? { whom: [], next: given.next } : othersAt(given.next);
-    return { whom: [given, ...whom], grade, next };
+    return (isOfGrade ? null : givenAt(index)) ?? lastAt(index);
   };
   /** "Menos o 4 e o 7": whoever the grade of the rest is not of. In "menos o 4, que não fez" it is a grade of
    * theirs, and of several with one nobody here says whose it is. */
   const butAt = (index: number): Step | null => {
-    if (!BUT.has(at(index))) return null;
+    // "Menos 2 pro Davi" takes them away from what he has.
+    if (!BUT.has(at(index)) || givenAt(index + 1)) return null;
     const out: number[] = [];
     let next = index + 1;
     for (let who = whoAt(next); who?.numbers.length === 1 && !pairAt(next); who = whoAt(next)) {
@@ -453,8 +461,14 @@ function wordsOf(text: string, heard: boolean) {
     const step = severalAt(index) ?? pairAt(index) ?? butAt(index);
     if (step) return step;
     // "É 6, e não 9": what it was.
-    if (at(index) === 'nao' && numberOf(at(index + 1)) !== undefined) return { next: index + 2 };
-    return FILLERS.has(at(index)) ? { next: index + 1 } : null;
+    const old = index + 1 + Number(at(index + 1) === '=');
+    if (at(index) === 'nao' && numberOf(at(old)) !== undefined) return { next: old + 1 };
+    // "Troca a nota do Davi", and not "troca 3 com 4".
+    const isOfGrade =
+      /^troc(?:a|ar|ue)$/u.test(at(index)) &&
+      at(index + 1) === 'a' &&
+      /^(?:nota|d[ao])$/u.test(at(index + 2));
+    return FILLERS.has(at(index)) || isOfGrade ? { next: index + 1 } : null;
   };
   /** From one comma to the other around a word. */
   const clauseAt = (index: number): readonly [from: number, to: number] => {

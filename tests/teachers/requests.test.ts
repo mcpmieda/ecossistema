@@ -156,6 +156,19 @@ describe('the grades of a request', () => {
     ['coloca 8 na nota do Davi', ['3=8']],
     ['o doze tirou oito', ['12=8']],
     ['número um tirou vinte e cinco', ['1=25']],
+    // The same for several, each named.
+    ['o Davi e o 12 tiraram 8', ['3=8', '12=8']],
+    ['8 pro Davi e pro 12', ['3=8', '12=8']],
+    ['8 pro Davi, João Pedro e pro 12', ['3=8', '4=8', '12=8']],
+    ['8 pro Davi e 7 pro 12', ['3=8', '12=7']],
+    ['8 na prova do Davi e do João Pedro', ['3=8', '4=8']],
+    ['o Davi e o João Pedro não fizeram, o 12 tirou 5', ['3=NF', '4=NF', '12=5']],
+    ['o Davi tirou 8 e o João Pedro também', ['3=8', '4=8']],
+    // Put right.
+    ['o Davi, coloca 8', ['3=8']],
+    ['errei a do Davi, troca por 7,5', ['3=7.5']],
+    ['a nota do Davi é 6 e não 9', ['3=6']],
+    ['coloca 8 no Davi', ['3=8']],
   ])('are the ones that were said: %s', (text, grades) => {
     expect(gradesOf(text)).toEqual(grades);
     expect(said(text).unread).toBeNull();
@@ -183,6 +196,11 @@ describe('the grades of a request', () => {
     'coloca a nota do 4 para o 5',
     '4 para 5',
     'troca 3 com 4',
+    'troca o Davi com o João Pedro',
+    'Davi, coloca 8 pro João Pedro',
+    // Of both, or was the first one not heard?
+    'o Davi e o João Pedro 8',
+    'menos 2 pro Davi',
     'muda o Davi para o 8',
     // Whose is the one in the middle?
     'tirou 8 o Davi tirou 7',
@@ -240,6 +258,16 @@ describe('where to go', () => {
     expect(term('abre as notas do 1º trimestre')).toEqual([1, 'notas']);
     expect(term('vai para o terceiro trimestre')).toEqual([3, null]);
     expect(term('recuperação final')).toEqual([4, 'notas']);
+  });
+  it('is a page by what teachers call it', () => {
+    for (const [text, page] of [
+      ['me leva pra planilha de notas', 'notas'],
+      ['quero lançar as notas', 'notas'],
+      ['cadê o mapa de sala', 'mapa'],
+      ['onde cada aluno senta', 'mapa'],
+      ['como faço pra ver a minha agenda', 'semana'],
+    ] as const)
+      expect([text, said(text).page]).toEqual([text, page]);
   });
   it('is a page by its name alone, and never one of a question', () => {
     expect(said('mudar as notas do').page).toBe('notas');

@@ -19,6 +19,7 @@ const SOUNDS = [
   'assim',
   'sabe',
   'entendeu',
+  'hein',
   '(?:es)?pera(?: ?a?[ií])?',
   'deixa(?: eu| me)? (?:ver|pensar|lembrar)',
   'vamos ver',
@@ -65,6 +66,7 @@ const SHORT: Readonly<Record<string, string>> = {
   rec: 'recuperação',
   trab: 'trabalho',
   trim: 'trimestre',
+  prox: 'próxima',
   'tri mestre': 'trimestre',
 };
 const IN_SHORT = new RegExp(
@@ -73,8 +75,11 @@ const IN_SHORT = new RegExp(
 );
 
 /** "Mapa d sala", "alunos c nota baixa", "quem n fez": but for the letter of a class, and "aluno n 5". */
-const LETTER =
-  /(?<=\p{L}{2} )(?<!(?:ano|turma|sala|sexto|s[eé]timo|oitavo|nono|alun[oa]) )[cdn](?= \p{L}{2})/giu;
+const BEFORE_LETTER = 'ano|turma|sala|sexto|s[eé]timo|oitavo|nono|alun[oa]';
+const LETTER = new RegExp(
+  String.raw`(?<=\p{L}{2} )(?<!(?:${BEFORE_LETTER}) )[cdn](?= \p{L}{2})`,
+  'giu',
+);
 const LETTERS: Readonly<Record<string, string>> = { c: 'com', d: 'de', n: 'não' };
 
 /** A request as who thinks before speaking would make it, with its numbers in digits. What is said twice in

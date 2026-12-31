@@ -75,8 +75,16 @@ export type Heard = {
 };
 /** A name, with everybody it may be of. */
 export const NAMED = /\{\w+:\d+\}(?:\|\{\w+:\d+\})*/gu;
-/** Somebody by the number in the call. */
-const NUMBERED = /(?<!\p{L})(?:n(?:[uú]mero|[º°.])?|alun[oa](?: n[uú]mero)?) (\d{1,2})(?!\d)/giu;
+/** Somebody by the number in the call: "o número 7", and "quantas faltas o 7 tem". */
+const BY_NUMBER = [
+  'n(?:[uú]mero|[º°.])?',
+  'alun[oa](?: n[uú]mero)?',
+  String.raw`(?<=\bfaltas )[oa](?= \d+ te(?:m|ve)\b)`,
+];
+const NUMBERED = new RegExp(
+  String.raw`(?<!\p{L})(?:${BY_NUMBER.join('|')}) (\d{1,2})(?!\d)`,
+  'giu',
+);
 /** Everybody in the teacher's classes, each class once: the same until a grade changes. */
 type Somebody = { code: string; number: number; name: string };
 const EVERYBODY = new WeakMap<Known['grades'], readonly Somebody[]>();

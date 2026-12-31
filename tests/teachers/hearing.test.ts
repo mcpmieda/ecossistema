@@ -155,6 +155,7 @@ describe('what is heard right', () => {
     expect(made('como está o número 4?').did).toMatchObject({ do: 'student', who: ['{6A:4}'] });
     expect(made('o aluno 4 passou?').did).toMatchObject({ do: 'student', who: ['{6A:4}'] });
     expect(made('o número 4 tirou 8').marks).toEqual(['4=8']);
+    expect(made('quantas faltas o 4 tem?').did).toMatchObject({ do: 'student', who: ['{6A:4}'] });
     // There are ten of them.
     expect(made('como está o número 14?')).toMatchObject({ did: null, isRead: false });
   });

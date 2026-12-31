@@ -26,6 +26,8 @@ export const AGAIN = setOf(
 );
 
 export const asWords = (some: string) => new RegExp(String.raw`\b(?:${some})\b`, 'u');
+/** With nothing before it. */
+export const asStart = (some: string) => new RegExp(String.raw`^ *(?:${some})\b`, 'u');
 const YEAR = asWords('(?:(?:n?[do]|n?es[st]e|de) )?ano(?: (?:todo|inteiro|letivo))?|anual|direto');
 /** "Em 2026", in 2026. */
 const thisYear = () => new RegExp(String.raw`\b(?:em |de )?${SCHOOL.year}\b`, 'u');

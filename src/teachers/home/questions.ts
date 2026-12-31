@@ -12,6 +12,7 @@ import {
   AGAIN,
   AROUND,
   ASKS,
+  asStart,
   asWords,
   changedIn,
   COUNTED,
@@ -55,16 +56,23 @@ const OF_THE_END = setOf(
 
 const WHY = /\b(?:e )?(?:por ?que|(?:qual )?o? ?motivo)\b/u;
 const THIS_MONTH = /\b(?:n?d?es[st]e|n?d?o) mes\b/u;
-const TOP = /\b(?:os|as|top) (\d{1,2})\b/u;
+const TOP =
+  /\b(?:os |as |top )?(\d{1,2})(?= (?:melhor|pior|maior|menor)es\b)|\b(?:os|as|top) (\d{1,2})\b/u;
+/** "Os 10 melhores", "3 piores", "top 5": as many as were asked for. */
+const topIn = (text: Pieces) => {
+  const [, first, other] = text.take(TOP) ?? [];
+  return Number(first ?? other ?? 0);
+};
 const ABSENT = /\b(?:falt(?:ou|aram) )?mais de (\d{1,2}) (?:faltas?|vezes|dias|aulas)\b/u;
 /** "Falta 1 ponto", "precisa de até 3 pontos pra passar". */
 const FAR = new RegExp(
-  String.raw`\b(?:fic(?:ou|aram) por|(?:esta|ta|estao|tao|fic(?:ou|aram)) a|(?:falt|precis)(?:a|am|ando|ou|aram))(?: (?:de|so|ate|uns|umas|apenas|no maximo|menos de|(mais) de))* (\d{1,2}(?:[.,]\d+)?|um|meio) (?:pontos?|pontinhos?)\b(?:${TO_PASS}\b)?`,
+  String.raw`\b(?:fic(?:ou|aram) por|(?:esta|ta|estao|tao|fic(?:ou|aram)) a|(?:falt|precis)(?:a|am|ando|ou|aram))(?: (?:de|so|ate|uns|umas|apenas|no maximo|menos de|(mais) de))* (?:(?:um|\d) ou )?(\d{1,2}(?:[.,]\d+)?|um|meio) (?:pontos?|pontinhos?)\b(?:${TO_PASS}\b)?`,
   'u',
 );
 /** Said of an assessment, of whoever did not do it: "faltou na prova", "perdeu o simulado". */
-const MISSED =
-  /\b(?:perd(?:eu|eram) [ao]s?|(?:falt(?:ou|aram)|nao (?:veio|vieram|foi|foram|compareceu|compareceram)) (?:n?[ao]s?|pra|pro))(?= )/u;
+const MISSED = asWords(
+  'perd(?:eu|eram) [ao]s?|(?:falt(?:ou|aram)|nao (?:veio|vieram|foi|foram|compareceu|compareceram)) (?:n?[ao]s?|pra|pro)',
+);
 /** "Tirou mais de 8", and not "60%". */
 const THAN = '(mais|menos|acima|abaixo|maior|menor) (?:de|do que|que)';
 const SCORE = new RegExp(
@@ -170,7 +178,7 @@ const OF_STUDENTS: readonly (readonly [words: RegExp, asked: OfStudents])[] = [
   [/\bna media\b/u, ABOVE],
   [/\bnao fez(?: (?:(?:as?|alguma) )?(?:atividades?|tarefas?))?\b/u, UNDONE],
   [
-    /\bsem nota\b|\bfalt(?:a|am|ando) (?:lancar )?(?:as? )?notas?\b|\bfalta lancar\b/u,
+    /\bsem nota\b|\bem branco\b|\bfalt(?:a|am|ando) (?:lancar )?(?:as? )?notas?\b|\bfalta lancar\b/u,
     by('blank', 'most', is('blank', 0, '>')),
   ],
   [/\bzer(?:ou|aram)\b/u, by('mark', 'most', is('mark', 0))],
@@ -208,7 +216,10 @@ const OF_CLASSES: readonly (readonly [words: RegExp, asked: OfClasses])[] = [
     { of: 'share', first: 'least', isAll: true },
   ],
   [
-    new RegExp(String.raw`${WHICH}(?:alunos? )?(?:(?:estao|tao) )?(?:faltosos|mais falta)\b`, 'u'),
+    new RegExp(
+      String.raw`${WHICH}(?:alunos? )?(?:(?:esta|ta|estao|tao) )?(?:faltosos|mais falta)\b`,
+      'u',
+    ),
     { of: 'absences', first: 'most', isAll: true },
   ],
   [
@@ -258,7 +269,9 @@ const OF_CLASSES: readonly (readonly [words: RegExp, asked: OfClasses])[] = [
     { of: 'share', first: 'least', isAll: false },
   ],
   [
-    /^ *(?:(?:quantas )?faltas (?:(?:teve|tem|houve|foram) )?(?:d?es[st]e|nes[st]e|[dn]?o) mes|quantas faltas)\b/u,
+    asStart(
+      '(?:quantas )?faltas (?:(?:teve|tem|houve|foram) )?(?:d?es[st]e|nes[st]e|[dn]?o) mes|quantas faltas',
+    ),
     { of: 'absences', first: 'most', isAll: false },
   ],
   // "Como está o 8A", without the class, and "qual a média do 8A".
@@ -267,7 +280,9 @@ const OF_CLASSES: readonly (readonly [words: RegExp, asked: OfClasses])[] = [
     { of: 'share', first: 'least', isAll: false },
   ],
   [
-    /^ *(?:(?:qual|quanto|me|diz|diga|mostra|ver|quero|queria|voce|pode|poderia|faz|faca|foi|e|a|o|um|uma) )*(?:media(?: geral)?|resumo|aproveitamento)\b(?! mais| alta| baixa| final)/u,
+    asStart(
+      '(?:(?:qual|quanto|me|diz|diga|mostra|ver|quero|queria|voce|pode|poderia|como|esta|ta|faz|faca|foi|e|a|o|um|uma) )*(?:media(?: geral)?|resumo|aproveitamento)(?! mais| alta| baixa| final)',
+    ),
     { of: 'share', first: 'least', isAll: false },
   ],
 ];
@@ -582,7 +597,7 @@ function endedIn(asked: string, at: At): Question | null {
   const isEach = text.take(EACH) !== null;
   const places = placesIn(text, at);
   if (!places) return null;
-  const top = Number(text.take(TOP)?.[1] ?? 0);
+  const top = topIn(text);
   const isToTake = text.has(END.toTake);
   const where = endingIn(text, isEach);
   const when = whenIn(text, at.shown);
@@ -610,7 +625,7 @@ function studentsIn(request: string, at: At): Question | null {
   const { said, text, isShare, isOfStudent } = many;
   const places = placesIn(text, at);
   const isOfMonth = text.take(THIS_MONTH) !== null;
-  const top = Number(text.take(TOP)?.[1] ?? 0);
+  const top = topIn(text);
   const part = text.part(shown);
   // "Top 5" is of who has the most.
   const measure = measureIn(text, part) ?? (top ? BEST : undefined);
@@ -701,6 +716,8 @@ const LOOKED_FOR = setOf(
   falta faltam faltando lancar lancei lancado lancadas digitar pendencias branco devendo terminei prazo limite fecha
   fechou fechar acaba acabou termina terminou abre abriu comeca comecou aberto fechado estamos dias semanas tempo
   aprovadas reprovado reprovados reprovou reprovaram passou direto desses dessas deles delas resultado
+  faltoso faltosos faltando sumido sumidos dificuldade dificuldades reforco risco destaque destaques ranking perto pouco
+  pontinhos entregou entregaram apresentou apresentaram devendo queda rendimento desempenho resumo situacao compara
   terceiro ${DAYS.join(' ')} hoje amanha essa esse nessa nesse dessa desse`,
 );
 /** Whether a word is one of those a question is asked with. */
