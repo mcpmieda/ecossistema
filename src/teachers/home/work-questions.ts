@@ -51,7 +51,9 @@ const SIZE = inWays(
 const SIZE_IN_ALL = inWays(`quantos ${STUDENTS}(?: (?:tem|sao))? (?:ao todo|no total)`);
 const SIZE_OF_ALL = new RegExp(`${SIZE.source}|${SIZE_IN_ALL.source}`, 'u');
 const SIZES = inWays(
-  `(?:eu )?(?:(?:tenho|dou aulas?) )?(?:(?:em|pra|para) )?quant[oa]s (?:turmas?|salas?)(?: (?:que )?(?:sao|eu ${TEACH}|${TEACH}))?${IN_ALL}`,
+  `(?:eu )?(?:tenho )?quant[oa]s (?:turmas?|salas?)(?: (?:que )?(?:sao|eu ${TEACH}|${TEACH}))?${IN_ALL}`,
+  // Without the teacher in it, "em quantas turmas?" is of what was asked before.
+  `(?:em|pra|para) quant[oa]s turmas? (?:que )?(?:eu )?${TEACH}|(?:eu )?dou aulas? (?:em|pra|para) quant[oa]s turmas?`,
   `(?:em )?(?:quais|que) turmas?(?: que)? eu ${TEACH}|quais turmas (?:eu )?tenho`,
   `(?:quais |quantas )?(?:sao )?(?:as )?minhas turmas(?: sao)?|quais turmas sao (?:as )?minhas`,
   `(?:qua(?:l|is)|que) (?:e |sao )?(?:as? )?(?:minhas? )?${TAUGHT}(?: (?:que )?eu ${TEACH})?`,

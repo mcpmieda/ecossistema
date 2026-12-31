@@ -475,6 +475,7 @@ describe('the room', () => {
     );
     expect(asked('e quem tá abaixo?', room)).toMatchObject({ do: 'students', classes: ['8A'] });
     expect(said('quais são as minhas turmas?', room)).toBe('classes');
+    expect(said('em quantas turmas?', asked('quem reprovou?'))).toBeNull();
     // After "quem falta mais?" and what Claude answered, it is of that.
     for (const last of [asked('qual turma mais faltou?'), { do: 'say', line: 'Às 14h.' } as const])
       expect(said('em que sala?', last, '', before)).toBeNull();
@@ -487,6 +488,7 @@ describe('the room', () => {
       ['qual sala tem mais faltas?', 'classes'],
       ['quantas salas eu tenho?', 'classes'],
       ['em quantas salas eu dou aula?', 'classes'],
+      ['dou aula em quantas salas?', 'classes'],
       ['quais são as minhas salas?', 'classes'],
     ] as const)
       expect([text, said(text)]).toEqual([text, meant]);
