@@ -2059,20 +2059,43 @@ describe('the week', () => {
       daysOff.clear();
     }
   });
-  it('is booked by asking, and shows where', async () => {
+  it('is booked by asking, once the teacher agrees with where it is', async () => {
     vi.useFakeTimers();
     try {
       open('hoje');
-      fireEvent.change(screen.getByLabelText('Peça ao portal'), {
-        target: { value: 'reserve a sala de vídeo para o 9A' },
-      });
-      fireEvent.click(screen.getByLabelText('Enviar'));
-      await act(async () => {
-        await vi.advanceTimersByTimeAsync(2000);
-        window.dispatchEvent(new HashChangeEvent('hashchange'));
-      });
-      expect(screen.getByText(/Reservado: Sala de vídeo para o 9A, amanhã/iu)).toBeTruthy();
+      const say = async (value: string) => {
+        fireEvent.change(screen.getByLabelText('Peça ao portal'), { target: { value } });
+        fireEvent.click(screen.getByLabelText('Enviar'));
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(2000);
+          window.dispatchEvent(new HashChangeEvent('hashchange'));
+        });
+      };
+      const touch = async (name: string) => {
+        fireEvent.click(screen.getByRole('button', { name }));
+        await act(() => vi.advanceTimersByTimeAsync(0));
+      };
+      // Nothing is booked before the yes, and a no leaves it so.
+      await say('reserve a sala de vídeo para o 9A');
+      expect(
+        screen.getByText(/^Sala de vídeo para o 9A, amanhã.*Posso reservar\?$/iu),
+      ).toBeTruthy();
       expect(location.hash).toBe('#semana');
+      expect(isBooked(/Sala de vídeo/u)).toBe('false');
+      expect(sent.some(({ operation }) => operation === 'book')).toBe(false);
+      await touch('Não');
+      expect(screen.queryByText(/Posso reservar/u)).toBeNull();
+      expect(isBooked(/Sala de vídeo/u)).toBe('false');
+      // The other thing the school lends is a touch away, for the same lesson.
+      await say('reserve a sala de vídeo para o 9A');
+      await touch('Reservar Projetor 1');
+      expect(screen.getByText(/^Reservado: Projetor 1 para o 9A, amanhã/iu)).toBeTruthy();
+      expect(isBooked(/Projetor 1/u)).toBe('true');
+      expect(isBooked(/Sala de vídeo/u)).toBe('false');
+      // And it is agreed with in a few words.
+      await say('reserve a sala de vídeo para o 9A');
+      await say('pode reservar');
+      expect(screen.getByText(/^Reservado: Sala de vídeo para o 9A, amanhã/iu)).toBeTruthy();
       expect(isBooked(/Sala de vídeo/u)).toBe('true');
       fireEvent.click(screen.getByRole('button', { name: 'Devolver' }));
       expect(isBooked(/Sala de vídeo/u)).toBe('false');
