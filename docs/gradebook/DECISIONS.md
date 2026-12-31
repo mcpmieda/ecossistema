@@ -3713,7 +3713,8 @@ numeros é muito perigoso errar"; e, em seguida, "o professor pode pedir pelo nu
 - **O Claude só lê.** A nota aparece na tela, com nome e foto, e só é gravada quando o professor confirma. O servidor recusa
   a resposta que dê nota a quem não foi citado ou que escolha entre dois de mesmo nome.
 - Limites de pedidos por dia e de gasto por mês no Painel dos Professores › Assistente. Sem a chave, ou desligado, o robô
-  fica como era.
+  fica como era. O de pedidos aceita qualquer número (responsável, no mesmo dia: "Porque o código tem esse limite de 500? nao
+  lembro de ter solicitado" e "Pode tirar"): quem segura o dinheiro é o gasto do mês. Migration `gradebook-simplified/0045`.
 
 - **O modelo é escolhido no Painel** (responsável, no mesmo dia: "coloca opus 5.6 haiku e sonnet 5.6"): Opus 5.6, que é o
   inicial, Sonnet 5.6 ou Haiku 5.5. Vale no pedido seguinte.
