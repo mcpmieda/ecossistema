@@ -74,7 +74,7 @@ const WAYS: readonly (readonly [read: string, ...said: string[]])[] = [
   ],
   [
     'quase',
-    `quase(?! n[oa]s? \\d| nao )(?: (?:que|la|ali))?(?:${TO_PASS})?|nao (?:pass(?:ou|aram)|fo(?:i|ram)) por ${LITTLE}`,
+    String.raw`quase(?! n[oa]s? \d| nao )(?: (?:que|la|ali))?(?:${TO_PASS})?|nao (?:pass(?:ou|aram)|fo(?:i|ram)) por ${LITTLE}`,
     `(?:fic(?:ou|aram) )?por (?:muito )?${LITTLE}(?: que)?(?: nao)?(?:${TO_PASS})?`,
     `(?:por um triz|raspando|beirando|(?:na|no|pela) (?:beira|beirinha|porta|limite|trave|risca)|bat(?:eu|eram|endo) na trave)(?:${TO_PASS})?`,
     `${VERY}(?:mais )?(?:perto|pertinho|proxim[oa]s?)${TO_PASS}|pertinho|cheg(?:ou|aram) ${VERY}perto(?:${TO_PASS})?(?:%? mas nao [a-z]+)?`,
@@ -84,7 +84,7 @@ const WAYS: readonly (readonly [read: string, ...said: string[]])[] = [
     'faltosos',
     '(?:(?:mais|os|as) )*(?:faltos[oa]s?|infrequentes?|ausentes?|sumid[oa]s?|desaparecid[oa]s?)',
     `(?:sum|desaparec)(?:iu|iram|indo|eu|eram)${AT_SCHOOL}|(?:vive|vivem|anda|andam) faltando${AT_SCHOOL}`,
-    `(?:mais falt(?:ou|aram)|(?<!(?<![a-z])o que )mais (?:faltam?|(?:esta|estao|ta|tao) faltando)|(?:tem )?falt(?:ou|aram|am?|ando|ado) (?:mais(?! de \\d)|muito|demais|bastante|direto|sempre|tanto))${NOT_WORK}${AT_SCHOOL}`,
+    String.raw`(?:mais falt(?:ou|aram)|(?<!(?<![a-z])o que )mais (?:faltam?|(?:esta|estao|ta|tao) faltando)|(?:tem )?falt(?:ou|aram|am?|ando|ado) (?:mais(?! de \d)|muito|demais|bastante|direto|sempre|tanto))${NOT_WORK}${AT_SCHOOL}`,
     `nao (?:esta|ta|estao|tao) (?:vindo|aparecendo|frequentando)${AT_SCHOOL}`,
     '(?:tem|teve|tiveram|com) (?:mais|muita|bastante|tanta) (?:falta|ausencia)s?|(?:(?:tem|teve|tiveram|com) )?(?:(?:mais|muitas|tantas|bastantes?|excesso de) (?:falta|ausencia)s|(?:falta|ausencia)s? demais)',
     '(?:com )?(?:o )?(?:maior|alto) (?:numero|indice|quantidade) de (?:faltas?|ausencias?)',
@@ -176,13 +176,13 @@ const WAYS: readonly (readonly [read: string, ...said: string[]])[] = [
     '(?:(?:tirou|tiraram|fez|fizeram|tem|com|somou|somaram) )?mais pontos?|pontu(?:ou|aram) mais|mais pontu(?:ou|aram)',
     '(?:(?:com|tirou|tiraram|tem|fechou com|fecharam com) )?(?:notas? (?:(?:muito|bem|tao) )?(?:altas?|boas?|otimas?|excelentes?)|(?:boas|otimas) notas)|notas? (?:esta|ta|estao|tao|sao|foram) mais (?:altas?|boas?)',
     '(?:as )?(?:notas )?(?:(?:em )?orde(?:m|na|ne|nar) )?d[ao] maior (?:nota )?(?:para|pra|pro) (?:[ao] )?menor(?: nota)?',
-    '(?:(?:em|no) )?primeir[oa]s? (?:lugar|lugares|colocad[oa]s?)|primeiros(?= d[ao] (?:turma|sala|classe)|[\\s?.!]*$)',
+    String.raw`(?:(?:em|no) )?primeir[oa]s? (?:lugar|lugares|colocad[oa]s?)|primeiros(?= d[ao] (?:turma|sala|classe)|[\s?.!]*$)`,
     'destaques?|(?:mais )?se destac(?:ou|aram|am?)|na frente|em primeir[oa](?! (?:tri|unidade|aula|dia))|lider(?:am?|es|ando)?|(?:tirou|tiraram) mais(?! (?:de|que|do) )|arras(?:ou|aram|ando)|arrebent(?:ou|aram|ando)|brilh(?:ou|aram|ando)|voando|feras?|craques?',
   ],
   [
     'menor nota',
     '(?:(?:tirou|tiraram|fez|fizeram|tem|com|somou|somaram) )?menos pontos?|pontu(?:ou|aram) menos|menos pontu(?:ou|aram)',
-    'notas? (?:(?:esta|ta|estao|tao|sao|foram) mais (?:baixas?|fracas?|ruim|ruins)|mais (?:fracas?|ruim|ruins))|(?:la )?embaixo(?: na (?:lista|classificacao))?|(?:em )?ultim[oa]s? (?:lugar|lugares|colocad[oa]s?)|em ultimo|(?:tirou|tiraram) menos(?! (?:de|que|do) )|ultimos(?= d[ao] (?:turma|sala|classe)|[\\s?.!]*$)',
+    String.raw`notas? (?:(?:esta|ta|estao|tao|sao|foram) mais (?:baixas?|fracas?|ruim|ruins)|mais (?:fracas?|ruim|ruins))|(?:la )?embaixo(?: na (?:lista|classificacao))?|(?:em )?ultim[oa]s? (?:lugar|lugares|colocad[oa]s?)|em ultimo|(?:tirou|tiraram) menos(?! (?:de|que|do) )|ultimos(?= d[ao] (?:turma|sala|classe)|[\s?.!]*$)`,
     'lantern(?:as?|inhas?)|(?:as )?(?:notas )?(?:(?:em )?orde(?:m|na|ne|nar) )?d[ao] menor (?:nota )?(?:para|pra|pro) (?:[ao] )?maior(?: nota)?',
   ],
   // The classes.
@@ -197,7 +197,7 @@ const WAYS: readonly (readonly [read: string, ...said: string[]])[] = [
     'como ta a turma',
     `(?:(?:a|essa|minha) )?${ROOM} (?:como (?:esta|ta|vai|anda)|(?:esta|ta|vai|anda) como)`,
     `como (?:e )?(?:que )?(?:(?:(?:a|essa|minha) )?${ROOM}|o(?= {2})) *(?:(?:esta|ta|vai|anda|foi|ficou|indo|se saiu) ?)+(?![a-z])`,
-    `(?:(?:[ao]|essa|esta|minha) )?(?:${ROOM} )? *(?:(?:esta|ta|vai|anda|foi|indo) )+${VERY}(?:bem|mal)(?: ou (?:(?:foi|ta|esta|vai) )?(?:bem|mal))?(?=[\\s?.!]*$| n[ao] )`,
+    String.raw`(?:(?:[ao]|essa|esta|minha) )?(?:${ROOM} )? *(?:(?:esta|ta|vai|anda|foi|indo) )+${VERY}(?:bem|mal)(?: ou (?:(?:foi|ta|esta|vai) )?(?:bem|mal))?(?=[\s?.!]*$| n[ao] )`,
   ],
   ['como', 'como e que'],
   ['resumo da turma', `(?:me )?(?:fal[ae]|cont[ae]) (?:da|sobre a) ${ROOM}`],
@@ -224,12 +224,10 @@ const WAYS: readonly (readonly [read: string, ...said: string[]])[] = [
     'pesso(?:al|as)|povo|galera|meninada|garotada|criancada|criancas?|estudantes?|(?<!(?:quantos|mais|menos) )meninos|jovens',
   ],
   ['turmas', '(?:salas|classes)(?! d[ei])'],
-  ['turma', '(?:sala|classe)(?! (?:de |\\d))|turminha'],
+  ['turma', String.raw`(?:sala|classe)(?! (?:de |\d))|turminha`],
 ];
-const SAID = new RegExp(
-  String.raw`(?<![a-z\d])(?:${WAYS.map(([, ...ways]) => `(${ways.join('|')})`).join('|')})(?![a-z\d])`,
-  'gu',
-);
+const EACH = WAYS.map(([, ...ways]) => `(${ways.join('|')})`).join('|');
+const SAID = new RegExp(String.raw`(?<![a-z\d])(?:${EACH})(?![a-z\d])`, 'gu');
 /** A request, in small letters and without accents, in the words that are read here. */
 export const plainly = (text: string) =>
   text.replace(SAID, (...found) => WAYS[found.slice(1).findIndex((way) => way !== undefined)]![0]);

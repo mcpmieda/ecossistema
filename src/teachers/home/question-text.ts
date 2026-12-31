@@ -39,8 +39,7 @@ export const TERM = new RegExp(String.raw`\b(?:n?d?o )?${NTH}${UNIT}\b`, 'u');
 /** "No terceiro", with nothing after it. */
 export const NTH_ALONE = /\b[dn]?o (?:([123])[ºo°]|(primeiro|segundo|terceiro))(?=[\s.?!]*$)/u;
 const THIS_TERM = /\b(?:n?d?[eo]s[st]e|n?d?o) tri(?:mestre)?(?: atual)?\b/u;
-const LAST_TERM =
-  /\b(?:n?d?[eo]s[st]e |n?d?o )?(?:ultimo )?(?:tri(?:mestre)?|unidade) (?:passado|passada|anterior)\b/u;
+const LAST_TERM = /\b(?:tri(?:mestre)?|unidade) (?:passad[oa]|anterior)\b/u;
 /** The one in sight, as when none is said. */
 const THIS_CLASS = /\b[nd]?es[st]a turma\b/u;
 /** Each apart from the others. */

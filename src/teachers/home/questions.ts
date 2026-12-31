@@ -57,13 +57,10 @@ const OF_THE_END = setOf(
 
 const WHY = /\b(?:e )?(?:por ?que|(?:qual )?o? ?motivo)\b/u;
 const THIS_MONTH = /\b(?:n?d?es[st]e|n?d?o) mes\b/u;
-const TOP =
-  /\b(?:os |as |top )?(\d{1,2})(?= (?:melhor|pior|maior|menor)es\b)|\b(?:os|as|top) (\d{1,2})\b/u;
+const TOP = /\b(?:os|as|top) (\d{1,2})\b/u;
+const TOP_ALONE = /\b(\d{1,2})(?= (?:melhor|pior|maior|menor)es\b)/u;
 /** "Os 10 melhores", "3 piores", "top 5": as many as were asked for. */
-const topIn = (text: Pieces) => {
-  const [, first, other] = text.take(TOP) ?? [];
-  return Number(first ?? other ?? 0);
-};
+const topIn = (text: Pieces) => Number((text.take(TOP) ?? text.take(TOP_ALONE))?.[1] ?? 0);
 const ABSENT = /\b(?:falt(?:ou|aram) )?mais de (\d{1,2}) (?:faltas?|vezes|dias|aulas)\b/u;
 /** "Falta 1 ponto", "precisa de até 3 pontos pra passar". */
 const FAR = new RegExp(
