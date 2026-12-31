@@ -8,6 +8,7 @@ import { utils, write } from 'xlsx';
 import { RELEASE_MS_V1 } from '../../src/platform/back-closes-overlay-v1';
 import { GradesPhone } from '../../src/teachers/grades';
 import { factsOf } from '../../src/teachers/home/facts';
+import { Stage } from '../../src/teachers/home/stage';
 import { classTerm, openSchool, SCHOOL } from '../../src/teachers/school';
 import { readAgain } from '../../src/teachers/server';
 import type {
@@ -2113,6 +2114,32 @@ describe('the week', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe('what opens the first page', () => {
+  it('has something on stage when what it was telling is no more, as with the absences read late', () => {
+    const fact = (id: string) =>
+      ({ id, look: 'escola', big: id, name: id, picture: null, children: null }) as const;
+    const stage = (...facts: string[]) => (
+      <Stage
+        act={{ id: 'escola', scenes: [], facts: facts.map(fact) }}
+        light="noite"
+        chosen={false}
+      >
+        Boa noite
+      </Stage>
+    );
+    const onStage = () =>
+      [...document.querySelectorAll('.th-scene[data-state="in"] .th-big')].map(
+        ({ textContent }) => textContent,
+      );
+    const { rerender } = render(stage('alunos', 'dias'));
+    expect(onStage()).toEqual(['alunos']);
+    rerender(stage('faltas'));
+    expect(onStage()).toEqual(['faltas']);
+    rerender(stage('dias', 'faltas'));
+    expect(onStage()).toHaveLength(1);
   });
 });
 
