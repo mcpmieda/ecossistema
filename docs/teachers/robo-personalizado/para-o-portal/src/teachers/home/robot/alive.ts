@@ -224,7 +224,7 @@ export async function steady(
     if (wrong) void remake();
   };
 
-  /** Whether its pictures reach the page: it never stands so still that two of them are the same. */
+  /** Whether its pictures reach the page: it hardly ever stands so still that two of them are the same. */
   function check() {
     clearTimeout(later);
     if (still || where !== 'apart') return;
@@ -246,6 +246,15 @@ export async function steady(
       body.ask((asks += 1));
       await pause(300);
       if (!isFit() || drawn - from < 20 || print(body.canvas) !== first) return;
+      // It may only be standing still. Turned a little, its picture has to change.
+      const view = asked.show?.[0];
+      if (view) {
+        body.show({ ...view, turn: view.turn + 0.2 });
+        await pause(700);
+        const isTheSame = print(body.canvas) === first;
+        if (mine === made) body.show(...asked.show!);
+        if (!isFit() || !isTheSame) return;
+      }
       wrong = { cause: 'T', what: '' };
       void remake();
     }, 900);

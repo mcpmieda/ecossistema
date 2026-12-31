@@ -121,7 +121,7 @@ No celular do responsável, em 31/12/2026, o robô congelou na tela: as escolhas
 
 `alive.ts` cuida disso, também na entrada e no chat do portal:
 
-- pergunta ao robô, a cada segundo, se está vivo e se está desenhando, e confere se as primeiras trocas chegaram à tela;
+- pergunta ao robô, a cada segundo, se está vivo e se está desenhando, e confere se as primeiras trocas chegaram à tela. Se a imagem parece parada, ele vira o robô um pouquinho antes de dar alarme: parado de verdade não é defeito;
 - quando não, põe outro no lugar, vestido igual, na mesma posição da tela. Depois de duas vezes, desenha junto com a página e com menos pontos;
 - quando nem assim, a tela avisa, com botão de tentar de novo. As escolhas continuam sendo salvas;
 - um dedo na tela sempre acorda o robô, mesmo que o aparelho diga que a página está escondida.
