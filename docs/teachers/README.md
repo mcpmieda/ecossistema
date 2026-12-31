@@ -190,13 +190,16 @@ Para desligar: "Assistente ligado", no Painel, na hora; ou apague a chave na Cla
 
 ## O clipe: as notas de um documento (BN-DEC-177)
 
-O clipe, na caixa do robô, recebe um Excel, Word ou PDF com a lista da turma. Quem lê é o próprio navegador (`src/teachers/home/papers/`), sem IA e sem custo. Cada nota fica no lugar, à espera do "Gravar", como as que o professor dita.
+O clipe, na caixa do robô, abre três escolhas: **Tirar foto** (só no celular, com a câmera dele), **Escolher foto** e **Documento**. Excel, Word e PDF com texto são lidos no próprio navegador (`src/teachers/home/papers/`), sem IA e sem custo. A foto, e a página de PDF que é foto, o Claude copia (BN-DEC-181). Cada nota fica no lugar, à espera do "Gravar", como as que o professor dita. Enquanto lê, o robô pega a folha e passa a luz do olho pelas linhas (`read`, em `robot/moods.ts`); o documento, que é lido na hora, espera uma passada.
 
 | Peça | O que faz |
 |---|---|
-| `clip.tsx` | o botão, que abre direto a escolha do arquivo |
+| `clip.tsx` | o botão e as três escolhas |
 | `open.ts`, `file-kind.ts` | dizem o que o arquivo é pelos primeiros bytes, e não pelo nome, e recusam o resto |
 | `workbook.ts`, `word.ts`, `pdf.ts` | transformam cada tipo em linhas e colunas de texto (`Grid`): o Excel com o SheetJS, o Word com o `zip.ts`, o PDF com o pdf.js e a posição de cada palavra na página (`places.ts`) |
+| `photo.ts`, `pictures.ts` | deixam a foto em pé e com 2.000 px no lado maior, ainda no aparelho, pedem a cópia e a transformam em linhas e colunas |
+| `paper-photo-v1.ts` (servidor) | o que o Claude deve copiar, quem pode pedir e quanto custou |
+| `paper-view.tsx` | a foto no lugar da sala enquanto as notas são conferidas; um toque aproxima, e no celular ela fica parada sobre a lista |
 | `lists.ts` | acha as listas: nomes, número da chamada, título das colunas, metades lado a lado |
 | `who.ts`, `cells.ts` | de quem é o nome e o que está escrito na célula |
 | `paper.ts` | a turma, o trimestre, a coluna e a avaliação |
@@ -204,12 +207,15 @@ O clipe, na caixa do robô, recebe um Excel, Word ou PDF com a lista da turma. Q
 - **Vale o que está escrito, e não o que está na tela.** A avaliação, o trimestre, a matéria e a turma vêm da coluna, do título ou do nome da aba. A tela só responde quando a folha não diz nada.
 - **O que não é certo vira pergunta.** Nome que serve para dois ("Quem é “Ana” (8,0)?"), mais de uma coluna de nota, coluna que só em parte é conhecida ("REC. AV1", "3ª avaliação"), lista de outra turma, matéria ou trimestre, menos de sete nomes em cada dez da turma. "8/10", "7 ou 8", nota riscada sozinha e duas notas para o mesmo aluno ficam em "Para corrigir", com o que está escrito e as opções para tocar. Nota acima do máximo, também.
 - **O nome** é certo quando todas as palavras escritas estão no nome do aluno, na ordem, a partir da primeira, e em nenhum outro da turma. Acento e som igual ("Thiago" e "Tiago") não contam; letra trocada ("Tigao") e sobrenome que não bate são sempre pergunta. O número da chamada só desempata quando está certo em todas as outras linhas e não há ninguém de fora por perto: entre quem saiu e quem chegou, cada um pode estar com o número de outro.
-- **Ninguém some calado.** Antes da lista aparecem "Não são do 6A", com os nomes que ninguém reconheceu, e "Sem nota na folha", com quem é da turma e não tem nota ali. Folha com dois nomes por linha, notas fora da linha dos nomes ou uma página que é foto não é lida, e o portal diz por quê.
+- **Ninguém some calado.** Antes da lista aparecem "Não são do 6A", com os nomes que ninguém reconheceu, e "Sem nota na folha", com quem é da turma e não tem nota ali. Folha com dois nomes por linha ou com notas fora da linha dos nomes não é lida, e o portal diz por quê.
+- **A foto (BN-DEC-181)** sai do aparelho em JPEG, com umas centenas de KB (`POST /api/gradebook/teachers-paper`). O Claude só copia a folha, uma linha para cada linha e sem adivinhar; de quem é cada nota, quem diz é o portal, com as mesmas regras dos documentos. Algarismo que pode ser dois vem com os dois ("1,0 ou 7,0") e fica em "Para corrigir". O modelo é sempre o Opus, e não o do Painel: dos sete medidos, é o que não troca nota de linha ([`LIMITES.md`](../infra/LIMITES.md)). Cada foto conta como um pedido do dia e entra no teto do mês. O log guarda só o tipo da falha.
+- **PDF de scanner:** a página que é foto vira imagem no aparelho (`isPhoto`, `photographed`), até seis por arquivo. O preto e branco das impressoras precisa de um decodificador do pdf.js, que a CSP só deixa rodar em JavaScript (`useWasm: false`); ele é achado pelo nome, em `assets/pdfjs-<versão>/` (`vite.config.ts`).
 - **O arquivo no Painel (BN-DEC-179):** o que veio de cada arquivo é guardado como qualquer pedido (`tellAsked`), e o arquivo vai junto (`POST /api/gradebook/teachers-paper?registro=1`, `papers-v1.ts`), para o bucket privado `teacher-papers`, no armazenamento do Supabase. Só o Painel abre (`GET …teachers-panel?arquivo=`). Depois de 90 dias saem os dois, quando alguém faz um pedido ao robô ou a administração abre o Painel: antes o arquivo, e a linha só quando ele já saiu. Nenhum pedido vai para a cópia de segurança, que guarda por anos. Sem ninguém das turmas do professor (`isForeign`), nada sai do aparelho; com só alguns nomes da turma, só depois que ele diz de qual turma é.
 - **Uma avaliação de cada vez.** Com três colunas, o professor manda o arquivo de novo para a segunda.
-- **Limites:** 10 MB por arquivo, porque a lista de uma turma não chega a 1 MB, e 60 MB depois de aberto, porque uma planilha pintada até a última linha é pequena no disco e trava o celular. De cada planilha, as primeiras 400 linhas e 80 colunas.
-- **Peso:** nada disso é baixado antes de alguém escolher um arquivo. Depois, 160 KB para o Excel, 10 KB para o Word e 560 KB para o PDF, uma vez por semana.
+- **Limites:** 25 MB por foto, porque ela é diminuída no aparelho e a dos melhores celulares não passa disso; 10 MB por documento, porque a lista de uma turma não chega a 1 MB, e 60 MB depois de aberto, porque uma planilha pintada até a última linha é pequena no disco e trava o celular. De cada planilha, as primeiras 400 linhas e 80 colunas.
+- **Peso:** nada disso é baixado antes de alguém escolher um arquivo. Depois, 160 KB para o Excel, 10 KB para o Word, 560 KB para o PDF e até 190 KB a mais para o de scanner, uma vez por semana. A foto não baixa nada.
 - **Banco de documentos inventados:** `.claude/doc-banco`, no computador do responsável, com 88 arquivos feitos pelo Excel, pelo Word e pelo navegador, e a resposta de cada um. Em 31/12/2026, nenhuma nota foi para o aluno errado. Um revisor independente achou outros 12 jeitos de errar calado, quase todos no título da lista e nas colunas do PDF; os casos ficaram em `tests/teachers/papers.test.ts`. Mudou a leitura, rode os dois.
+- **Banco de fotos inventadas:** `.claude/foto-banco`, com 149 fotos e o que está em cada uma: folha impressa, caderno e diário, torta, com sombra, de lado, foto de tela, rasura, e 48 com algarismos e letra corrida de coleções públicas de gente escrevendo mal. As leituras de cada modelo ficam em `medir/`, para conferir uma mudança nas regras sem pagar de novo.
 
 ## Prévia
 

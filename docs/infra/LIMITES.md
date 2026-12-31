@@ -55,6 +55,20 @@ O primeiro de cada hora custa mais porque guarda as regras para os seguintes. No
 
 Com 17 professores e 5 pedidos à IA por dia de aula, uns US$ 16 por mês no Opus, US$ 10 no Sonnet e menos de US$ 1 no Haiku. Os tetos ficam na mesma tela, por professor no dia e para a escola no mês. No teto, o robô continua com o que entende sozinho.
 
+### A foto da lista (BN-DEC-181)
+
+Medido em 31/12/2026, no site, com 139 folhas inventadas e 5.170 notas: impressas, cadernos e diários, 48 delas com letra feia ou corrida e 4 fotografadas de lado. "Trocadas" são as notas que iriam erradas para conferir; "perguntou", as que viram pergunta.
+
+| Leitor | Certas | Trocadas | Perguntou | Não leu | Tempo | Custo por foto |
+|---|---|---|---|---|---|---|
+| Opus 5.6 | 5.023 | 12 | 128 | 7 | 5 s | US$ 0,031 |
+| Sonnet 5.6 | 5.005 | 25 | 119 | 21 | 5 s | US$ 0,017 |
+| DeepSeek V4.1 Flash, na Cloudflare | 4.302 de 5.024 | 170 | 324 | 231 | 3,5 s | US$ 0,001 |
+
+As 12 do Opus são algarismos que nem uma pessoa decide, e que ele escreveu sem avisar. Os outros foram medidos só nas 40 primeiras folhas (1.512 notas) e trocaram mais: Qwen 42, Haiku 5.5 173 e Gemma 180, quase sempre por pular uma linha. Dois leitores juntos não acertaram mais do que o Opus sozinho.
+
+Com 170 fotos por mês, uns US$ 5. Na Anthropic, a foto fica até 30 dias e não treina nada.
+
 ## Supabase (plano gratuito)
 
 | Limite | Teto | Hoje | O que acontece ao passar |
