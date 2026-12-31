@@ -636,6 +636,7 @@ async function createBackend(server: ViteDevServer) {
       body: Buffer,
       /** The page's own cookies (a phone's seat in the Conselho ao vivo). */
       cookies = '',
+      type = 'application/json',
     ) {
       const cookie = await adminSessionCookieV1({
         oid: ACTOR,
@@ -648,7 +649,7 @@ async function createBackend(server: ViteDevServer) {
           method,
           headers: {
             Origin: ORIGIN,
-            'Content-Type': 'application/json',
+            'Content-Type': type,
             Cookie: [cookie, cookies].filter(Boolean).join('; '),
           },
           body: method === 'GET' || method === 'HEAD' ? undefined : new Uint8Array(body),
@@ -817,6 +818,7 @@ export function admPreviewGradebookV1(): Plugin {
               request.method ?? 'GET',
               await readBody(request),
               request.headers.cookie ?? '',
+              request.headers['content-type'],
             );
             if (!result) return fail(503, 'sem manipulador sintético');
             // Set-Cookie may come more than once; the plain object would keep only one.

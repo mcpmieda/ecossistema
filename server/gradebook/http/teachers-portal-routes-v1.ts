@@ -125,7 +125,7 @@ async function paperOfV1(request: Request) {
     const form = await new Response(new Uint8Array(body), { headers }).formData();
     const paper = form.get('arquivo') as Blob;
     return {
-      asked: askedSchemaV1.parse(JSON.parse(String(form.get('pedido')))),
+      asked: askedSchemaV1.parse(JSON.parse(form.get('pedido') as string)),
       bytes: new Uint8Array(await paper.arrayBuffer()),
     };
   } catch {

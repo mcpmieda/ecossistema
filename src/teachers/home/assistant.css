@@ -598,6 +598,7 @@
   padding: 0 0 4px 40px;
 }
 .ta-either .button {
+  width: auto;
   min-width: 54px;
   flex: none;
 }

@@ -299,11 +299,10 @@ function peopleIn(lines: readonly Line[], finder: Finder): OfLine[] {
   );
   const isInStep = counted.length > 2 && counted.every(({ isRight }) => isRight);
   const isCounted = (index: number) => {
-    const next = counted.find((one) => one.index > index)?.index ?? 0;
-    const before = counted.filter((one) => one.index < index).at(-1)?.index ?? 0;
-    return (
-      isInStep && next > 0 && found.slice(before, next).every(({ students }) => students.length)
-    );
+    const at = counted.findIndex((one) => one.index > index);
+    if (!isInStep || at < 0) return false;
+    const between = found.slice(counted[at - 1]?.index ?? 0, counted[at]!.index);
+    return between.every(({ students }) => students.length > 0);
   };
   const taken = new Set(found.flatMap(({ students, isSure }) => (isSure ? students : [])));
   return found.map((one, index) => {
