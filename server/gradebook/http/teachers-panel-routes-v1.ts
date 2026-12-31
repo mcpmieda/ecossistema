@@ -12,7 +12,7 @@ import {
 import { teachersGroupV1 } from '../../platform/groups/teachers-group-v1';
 import { askedIdSchemaV1, askedOfSchemaV1, readAskedV1 } from '../application/teachers/asked-v1';
 import { readMarkHistoryV1 } from '../application/teachers/mark-history-v1';
-import { openPaperV1 } from '../application/teachers/papers-v1';
+import { forgetAskedV1, openPaperV1 } from '../application/teachers/papers-v1';
 import { readSecondAssessmentV1 } from '../application/teachers/second-assessment-v1';
 import {
   markHistorySchemaV1,
@@ -69,7 +69,9 @@ async function readOfV1(
     if (!id.success) return answer({ state: 'invalid-request' }, 400);
     return openPaperV1(env, database, id.data);
   }
-  return panelAnswer(env, await openTeachersPanelV1(database, year, await teachersGroupV1(env)));
+  // Also while nobody asks the robot for anything, as in the holidays, what is old goes.
+  const [group] = await Promise.all([teachersGroupV1(env), forgetAskedV1(env, database)]);
+  return panelAnswer(env, await openTeachersPanelV1(database, year, group));
 }
 
 /** The Painel dos Professores: only of the administrator. */

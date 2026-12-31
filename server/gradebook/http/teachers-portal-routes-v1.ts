@@ -27,7 +27,7 @@ import {
   paperTrialSchemaV1,
   tryReaderV1,
 } from '../application/teachers/paper-trial-v1';
-import { forgetPapersV1, keepPaperV1 } from '../application/teachers/papers-v1';
+import { forgetAskedV1, keepPaperV1 } from '../application/teachers/papers-v1';
 import { changeTeachersPortalV1 } from '../application/teachers/portal-changes-v1';
 import {
   portalIdSchemaV1,
@@ -143,7 +143,7 @@ async function keepOfV1(
     const { asked, bytes } = await paperOfV1(request);
     await keepPaperV1(env, database, person, asked, bytes);
   } else await keepAskedV1(database, person, await sentV1(request, askedSchemaV1));
-  await forgetPapersV1(env, database);
+  await forgetAskedV1(env, database);
   return answer({ state: 'kept' });
 }
 function failureOfV1(cause: unknown): Response {

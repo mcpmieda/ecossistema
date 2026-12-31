@@ -21,7 +21,8 @@ export type How = 'typed' | 'heard' | 'else';
 /** What came of a request, as the school is told of it; with nothing `said` it was only a yes, a no or a thank you. */
 export type Came = Pick<AskedV1, 'said' | 'by' | 'did' | 'cost'> & {
   isDone: boolean;
-  /** What was sent has nobody of the teacher's classes in it: it may be private, and does not leave the device. */
+  /** What was sent for it. It does not leave the device while it may be private (`isForeign`). */
+  file?: File;
   isForeign?: boolean;
 };
 /** Another way to go on, to be touched: something else to do or, without it, a request to make, which is

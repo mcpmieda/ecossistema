@@ -297,13 +297,16 @@ export function AssistantSection() {
             <ul className="tpanel-users">
               {assistant.used.map((one) => {
                 const [name, many] = [askerOf(panel.teachers, one.oid), manyOf(one)];
+                const asked = `${many} ${many === 1 ? 'pedido' : 'pedidos'}`;
                 return (
                   <li key={one.oid}>
                     <button type="button" onClick={() => setWhose(one.oid)}>
                       <DeskPersonV1
                         photo={<TeacherAvatar oid={one.oid} name={name} />}
                         name={name}
-                        note={`${many} ${many === 1 ? 'pedido' : 'pedidos'} · ${share(one.free / many)} grátis`}
+                        note={
+                          many ? `${asked} · ${share(one.free / many)} grátis` : 'Nada neste mês'
+                        }
                       />
                       <span>{money(one.spent)}</span>
                       <ChevronRight size={16} aria-hidden="true" />
@@ -313,7 +316,7 @@ export function AssistantSection() {
               })}
             </ul>
           ) : (
-            <DeskEmptyV1 icon={MessagesSquare}>Ninguém usou neste mês.</DeskEmptyV1>
+            <DeskEmptyV1 icon={MessagesSquare}>Ninguém usou ainda.</DeskEmptyV1>
           )}
         </DeskCardV1>
       )}

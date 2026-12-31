@@ -31,6 +31,9 @@ async function storageV1(
   await response.body?.cancel();
   throw new HttpError(502, `Paper storage: ${response.status}`);
 }
+/** What failed, and nothing of whose it is. */
+const failedV1 = (what: 'stored' | 'removed', cause: unknown) =>
+  console.error(JSON.stringify({ event: `teacher_paper_not_${what}`, error: String(cause) }));
 async function removeV1(env: RuntimeEnv, paths: readonly string[]): Promise<void> {
   const response = await storageV1(env, BUCKET, {
     method: 'DELETE',
@@ -74,7 +77,7 @@ export async function keepPaperV1(
   const isKept = await database.transaction(async (tx) => {
     await enterPortalV1(tx, person);
     const [row] = await tx.query<Record<string, unknown>>(
-      'SELECT assistente_registro::int AS keeps FROM gradebook.painel_professores',
+      'SELECT (assistente AND assistente_registro)::int AS keeps FROM gradebook.painel_professores',
       [],
     );
     return yesV1(row!.keeps);
@@ -89,33 +92,41 @@ export async function keepPaperV1(
     });
     await stored.body?.cancel();
   } catch (cause) {
-    console.error(JSON.stringify({ event: 'teacher_paper_not_stored', error: String(cause) }));
-    return keepAskedV1(database, person, asked);
+    failedV1('stored', cause);
+    // It may have got there all the same, and nobody would ever find it.
+    await removeV1(env, [path]).catch(() => undefined);
+    await keepAskedV1(database, person, asked);
+    return;
   }
+  let isTold = false;
   try {
-    await keepAskedV1(database, person, asked, path);
-  } catch (cause) {
-    await removeV1(env, [path]);
-    throw cause;
+    isTold = await keepAskedV1(database, person, asked, path);
+  } finally {
+    if (!isTold) await removeV1(env, [path]);
   }
 }
 
-/** Lets go of those as old as the school keeps them: what came of one goes only once the file is gone. */
-export async function forgetPapersV1(
+/** Lets go of what was asked as long ago as the school keeps it: what came of a paper goes only once the paper is
+ * gone. What cannot go now goes with the next. */
+export async function forgetAskedV1(
   env: RuntimeEnv,
   database: GradebookPostgresTransactionalPortV1,
 ): Promise<void> {
-  const old = await database.query<{ path: string }>(
-    `SELECT arquivo AS path FROM gradebook.assistente_pedido
-    WHERE arquivo IS NOT NULL AND em<now()-interval '${ASKED_DAYS_V1} days' ORDER BY em LIMIT ${GOING}`,
+  const old = await database.query<{ id: string; path: string | null }>(
+    `SELECT id::text AS id,arquivo AS path FROM gradebook.assistente_pedido
+    WHERE em<now()-interval '${ASKED_DAYS_V1} days' ORDER BY em LIMIT ${GOING}`,
     [],
   );
   if (!old.length) return;
-  const paths = old.map(({ path }) => path);
-  await removeV1(env, paths);
+  const paths = old.flatMap(({ path }) => path ?? []);
+  try {
+    if (paths.length) await removeV1(env, paths);
+  } catch (cause) {
+    return failedV1('removed', cause);
+  }
   await database.executeNative(
-    `DELETE FROM gradebook.assistente_pedido WHERE arquivo IN(SELECT jsonb_array_elements_text($1::text::jsonb))`,
-    [JSON.stringify(paths)],
+    'DELETE FROM gradebook.assistente_pedido WHERE id IN(SELECT jsonb_array_elements_text($1::text::jsonb)::bigint)',
+    [JSON.stringify(old.map(({ id }) => id))],
   );
 }
 
@@ -134,12 +145,14 @@ export async function openPaperV1(
   if (!kept) throw new HttpError(404, 'Not found');
   const end = kept.path.split('.').at(-1) as PaperEndV1;
   const name = kept.name.toLowerCase().endsWith(`.${end}`) ? kept.name : `${kept.name}.${end}`;
+  // An apostrophe has a meaning there: "Notas d'Ávila.xlsx".
+  const called = encodeURIComponent(name).replaceAll("'", '%27');
   const { body } = await storageV1(env, `authenticated/${BUCKET}/${kept.path}`);
   return new Response(body, {
     headers: {
       ...NO_STORE_HEADERS_V1,
       'Content-Type': PAPER_TYPES_V1[end],
-      'Content-Disposition': `${SHOWN.has(end) ? 'inline' : 'attachment'}; filename*=UTF-8''${encodeURIComponent(name)}`,
+      'Content-Disposition': `${SHOWN.has(end) ? 'inline' : 'attachment'}; filename*=UTF-8''${called}`,
     },
   });
 }

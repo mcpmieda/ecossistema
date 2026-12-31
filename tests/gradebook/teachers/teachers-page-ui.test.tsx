@@ -367,7 +367,11 @@ it('shows what a teacher asked of the robot, who understood it and for how much'
     ...panel,
     assistant: {
       ...panel.assistant,
-      used: [{ oid: HELENA, free: 3, claude: 1, nobody: 0, spent: 0.0026 }],
+      used: [
+        { oid: HELENA, free: 3, claude: 1, nobody: 0, spent: 0.0026 },
+        // Only with something kept of the months before.
+        { oid: '99999999-9999-4999-8999-999999999999', free: 0, claude: 0, nobody: 0, spent: 0 },
+      ],
     },
   };
   const line: AskedLineV1 = {
@@ -400,6 +404,7 @@ it('shows what a teacher asked of the robot, who understood it and for how much'
   pages = [[line, paper], []];
   const user = await open('assistente', 'Quem usou');
   expect(screen.getByText('75% grátis')).toBeTruthy();
+  expect(screen.getByRole('button', { name: /Administração.*Nada neste mês/u })).toBeTruthy();
   await user.click(screen.getByRole('button', { name: /Helena Duarte.*4 pedidos · 75% grátis/u }));
   const asked = (await screen.findByText('quem melhorou mais')).closest('li')!;
   expect(asked.textContent).toMatch(

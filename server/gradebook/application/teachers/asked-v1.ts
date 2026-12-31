@@ -1,6 +1,5 @@
 import { z } from 'zod';
 import {
-  ASKED_DAYS_V1,
   ASKED_PAGE_V1,
   type AskedLineV1,
   type AskedV1,
@@ -42,20 +41,19 @@ export const askedSchemaV1 = z
   })
   .strict() satisfies z.ZodType<AskedV1>;
 
-/** Keeps a request, unless the school does not, and lets go of the old ones: of those with a file, once it is gone
- * (forgetPapersV1). */
+/** Keeps a request, unless the school does not: whether it did. */
 export const keepAskedV1 = (
   database: GradebookPostgresTransactionalPortV1,
   person: PortalPersonV1,
   { from, ears, text: asked, said, by, did, where, cost, ...times }: AskedV1,
   path: string | null = null,
-): Promise<void> =>
+): Promise<boolean> =>
   database.transaction(async (tx) => {
     await enterPortalV1(tx, person);
-    await tx.executeNative(
+    const { changes } = await tx.executeNative(
       `INSERT INTO gradebook.assistente_pedido(oid,origem,texto,resposta,entendeu,acao,onde,custo_micros,abriu_ms,falou_ms,escreveu_ms,respondeu_ms,ouvinte,arquivo)
       SELECT $1::uuid,$2,$3,$4,$5,$6::text::jsonb,$7,$8::integer,$9::integer,$10::integer,$11::integer,$12::integer,$13,$14
-      FROM gradebook.painel_professores WHERE assistente_registro`,
+      FROM gradebook.painel_professores WHERE assistente AND assistente_registro`,
       [
         person.oid,
         FROM[from],
@@ -73,10 +71,7 @@ export const keepAskedV1 = (
         path,
       ],
     );
-    await tx.executeNative(
-      `DELETE FROM gradebook.assistente_pedido WHERE arquivo IS NULL AND em<now()-interval '${ASKED_DAYS_V1} days'`,
-      [],
-    );
+    return changes > 0;
   });
 
 const keyOf = <Key extends string>(names: Record<Key, string>, value: unknown) =>

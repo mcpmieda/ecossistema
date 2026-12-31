@@ -34,6 +34,7 @@ export type Ask = {
   is: 'ask';
   line: string;
   cards: readonly { label: string; choice: Choices }[];
+  isForeign?: boolean;
 };
 /** What is written, and the grades it may be. */
 export type Unsure = { student: Student; text: string; marks: readonly Mark[] };
@@ -52,12 +53,13 @@ export type Sheet = {
   /** As written, of nobody in the class. */
   lost: readonly string[];
 };
-/** `isForeign` is without anybody of the teacher's classes. */
 type Refused = { is: 'refused'; line: string; isForeign: boolean };
+/** It `isForeign` with nobody of the teacher's classes or, until the teacher says of which it is, with only some: it may
+ * be something else, and private. */
 export type Paper = Refused | Ask | Sheet;
 
 const refused = (line: string, isForeign = false): Paper => ({ is: 'refused', line, isForeign });
-const ask = (line: string, cards: Ask['cards']): Paper => ({ is: 'ask', line, cards });
+const ask = (line: string, cards: Ask['cards']): Ask => ({ is: 'ask', line, cards });
 const NO_LIST = 'Não achei uma lista com notas de uma turma sua.';
 const TWO_NAMES = 'Cada linha dessa lista tem dois nomes. Deixe só o do aluno ao lado da nota.';
 const APART = 'As notas dessa lista não estão na linha dos nomes. Confira o arquivo.';
@@ -366,12 +368,19 @@ const short = (text: string) =>
   text.length > LONG ? `${text.slice(0, LONG - 1).trimEnd()}…` : text;
 const isPaper = (one: object): one is Paper => 'is' in one;
 
+/** How many names of a paper are of a class, and how many there are in its lists. */
+function manyOf(found: readonly OfClass[], label: string) {
+  const lists = found.filter((one) => one.label === label);
+  const sum = (of: 'own' | 'all') => lists.reduce((before, one) => before + one[of], 0);
+  const [own, all] = [sum('own'), sum('all')];
+  return { own, all, isEnough: own / all >= ENOUGH };
+}
 /** Which of the teacher's classes it is of, or what to ask for it. */
 function classOfPaper(
   found: readonly OfClass[],
   { group, inSight }: Known,
   choice: string | undefined,
-): SchoolClass | Paper {
+): SchoolClass | Ask {
   const chosen = SCHOOL.classes.find(({ id }) => id === choice);
   if (chosen) return chosen;
   const isOf = ({ label, subject }: SchoolClass) =>
@@ -391,12 +400,10 @@ function classOfPaper(
     return ask(`Essa lista é ${theirs}, e não ${ours}. Lançar lá?`, cards);
   }
   if (others.length) return ask(`De qual matéria do ${label} são as notas?`, cards);
-  const lists = found.filter((one) => one.label === label);
-  const own = lists.reduce((sum, one) => sum + one.own, 0);
-  const all = lists.reduce((sum, one) => sum + one.all, 0);
-  return own / all < ENOUGH
-    ? ask(`Só ${own} dos ${all} nomes dessa lista são do ${label}. É essa turma mesmo?`, cards)
-    : only!;
+  const { own, all, isEnough } = manyOf(found, label);
+  return isEnough
+    ? only!
+    : ask(`Só ${own} dos ${all} nomes dessa lista são do ${label}. É essa turma mesmo?`, cards);
 }
 
 type Read = { list: List; columns: Column[] };
@@ -479,7 +486,8 @@ export function readPaper(grids: readonly Grid[], known: Known, choices: Choices
     .flatMap((list) => ofClass(list, classes, known.group) ?? []);
   if (!found.length) return refused(NO_LIST, true);
   const target = classOfPaper(found, known, choices.group);
-  if (isPaper(target)) return target;
+  if (isPaper(target))
+    return { ...target, isForeign: !found.some(({ label }) => manyOf(found, label).isEnough) };
   const finder = classes.get(target.label)!;
   const own = found.flatMap(({ list, label }) => (label === target.label ? [list] : []));
   const read = listOfPaper(joined(own, finder), known.termOf(target.id), target.label, choices);

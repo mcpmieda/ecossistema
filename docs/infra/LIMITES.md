@@ -60,7 +60,7 @@ Com 17 professores e 5 pedidos à IA por dia de aula, uns US$ 16 por mês no Opu
 | Limite | Teto | Hoje | O que acontece ao passar |
 |---|---|---|---|
 | Espaço do banco | 500 MB | **185 MB** | aviso, prazo e depois o banco fica só para leitura |
-| Arquivos (fotos e o que os professores mandam ao robô) | 1 GB | 26 MB de fotos; os dos professores ficam 90 dias: 17 professores com 30 arquivos de 100 KB somam 50 MB | não aceita arquivo novo |
+| Arquivos (fotos e o que os professores mandam ao robô) | 1 GB | 26 MB de fotos; os dos professores ficam 90 dias: 17 professores com 30 arquivos de 100 KB somam 50 MB | aviso, prazo e depois nenhum arquivo entra nem abre, também as fotos |
 | Dados que saem do banco | 5 GB por mês | cópias: 0,7 GB; o resto **falta conferir** (veja abaixo) | o projeto pode ser suspenso |
 | Cópia de segurança | não tem | a nossa, todo dia, no R2 ([BACKUP.md](BACKUP.md)) | – |
 | Projeto parado por 7 dias | é pausado | as rotinas de cada minuto o mantêm ativo, também nas férias | – |

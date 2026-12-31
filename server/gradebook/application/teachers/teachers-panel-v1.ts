@@ -150,12 +150,14 @@ async function readPanelV1(tx: TxV1, year: number): Promise<TeachersPanelV1> {
     : [];
   const used = await all(
     tx,
-    // What went to Claude is counted where it was paid, also with nothing kept of it.
+    // What went to Claude is counted where it was paid, also with nothing kept of it. Whoever has something kept
+    // of the months before is there too, to be looked at.
     `SELECT oid::text,sum(free)::int AS free,sum(claude)::int AS claude,sum(nobody)::int AS nobody,sum(micros)::text AS micros FROM (
       SELECT oid,0 AS free,pedidos AS claude,0 AS nobody,custo_micros AS micros FROM gradebook.assistente_uso
       WHERE dia>=date_trunc('month',${SCHOOL_TODAY_SQL_V1})
-      UNION ALL SELECT oid,(entendeu='portal')::int,0,(entendeu='ninguem')::int,0 FROM gradebook.assistente_pedido
-      WHERE em>=date_trunc('month',${SCHOOL_TODAY_SQL_V1})::timestamp AT TIME ZONE '${SCHOOL_TIME_ZONE_V1}'
+      UNION ALL SELECT oid,(isnow AND entendeu='portal')::int,0,(isnow AND entendeu='ninguem')::int,0 FROM (
+        SELECT oid,entendeu,em>=date_trunc('month',${SCHOOL_TODAY_SQL_V1})::timestamp AT TIME ZONE '${SCHOOL_TIME_ZONE_V1}' AS isnow
+        FROM gradebook.assistente_pedido) kept
     ) u GROUP BY oid ORDER BY sum(free+claude+nobody) DESC,oid`,
   );
   return {

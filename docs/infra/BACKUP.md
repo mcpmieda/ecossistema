@@ -19,7 +19,7 @@ Tudo o que é essencial fica também no R2 da Cloudflare, no bucket privado `eco
 
 - as chaves dos cartões e das senhas dos alunos (`QR_HMAC_KEYS` e `PASSWORD_PEPPER`), que só existem na Cloudflare. Os cartões e as senhas estão na cópia, mas sem elas não servem para entrar nem mostram a senha de ninguém;
 - as sessões e os registros de quem mudou o quê (Auditoria do Painel, histórico de acessos), que têm prazo próprio para sair do sistema;
-- os arquivos que os professores mandam ao robô, que só ficam 90 dias no sistema;
+- os pedidos que os professores fazem ao robô e os arquivos que mandam a ele, que só ficam 90 dias no sistema;
 - o que o sistema refaz sozinho: as publicações do Portal e o histórico de saúde;
 - a autorização dos computadores do Coletor, que se faz de novo em cada um.
 
