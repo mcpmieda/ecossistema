@@ -156,7 +156,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
           # Only the weekly run renews, and it fails while an earlier renewal has not ended.
           if [ "$GITHUB_EVENT_NAME" = "schedule" ]; then
-            due="$(node --experimental-strip-types scripts/entra/maintenance-due.ts "$output")"
+            due="$(node --experimental-strip-types scripts/entra/maintenance-due.ts < "$output")"
             echo "due=$due" >> "$GITHUB_OUTPUT"
             echo "- To renew now: ${due:-none}" >> "$GITHUB_STEP_SUMMARY"
           fi

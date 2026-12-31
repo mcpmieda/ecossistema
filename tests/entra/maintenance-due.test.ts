@@ -1,8 +1,5 @@
 // @vitest-environment node
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
 import { expect, it } from 'vitest';
 import { renewalDue } from '../../scripts/entra/maintenance-due';
 import type { EntraMaintenancePlan } from '../../scripts/entra/maintenance-plan';
@@ -58,9 +55,7 @@ it('renews nothing while an earlier renewal has not ended, or by a name it does 
 });
 
 it('answers the workflow with the target and the slot, or with nothing', () => {
-  const folder = mkdtempSync(path.join(tmpdir(), 'maintenance-due-'));
   const answer = (days: Record<string, Record<string, number>>) => {
-    const plan = path.join(folder, 'plan.json');
     // Counted from today, as the script does.
     const shift = (Date.now() - NOW.getTime()) / DAY;
     const today = Object.fromEntries(
@@ -69,19 +64,14 @@ it('answers the workflow with the target and the slot, or with nothing', () => {
         Object.fromEntries(Object.entries(slots).map(([slot, ends]) => [slot, ends + shift])),
       ]),
     );
-    writeFileSync(plan, JSON.stringify({ targets: targets(today) }));
     const run = spawnSync(
       process.execPath,
-      ['--experimental-strip-types', 'scripts/entra/maintenance-due.ts', plan],
-      { encoding: 'utf8' },
+      ['--experimental-strip-types', 'scripts/entra/maintenance-due.ts'],
+      { encoding: 'utf8', input: JSON.stringify({ targets: targets(today) }) },
     );
     return [run.status, run.stdout];
   };
-  try {
-    expect(answer({ web: { A: 20, B: 156 }, graph: { A: 108, B: 109 } })).toEqual([0, 'web A\n']);
-    expect(answer({ web: { A: 90, B: 156 }, graph: { A: 108, B: 109 } })).toEqual([0, '']);
-    expect(answer({ web: { A: 20 } })).toEqual([1, '']);
-  } finally {
-    rmSync(folder, { recursive: true, force: true });
-  }
+  expect(answer({ web: { A: 20, B: 156 }, graph: { A: 108, B: 109 } })).toEqual([0, 'web A\n']);
+  expect(answer({ web: { A: 90, B: 156 }, graph: { A: 108, B: 109 } })).toEqual([0, '']);
+  expect(answer({ web: { A: 20 } })).toEqual([1, '']);
 });
