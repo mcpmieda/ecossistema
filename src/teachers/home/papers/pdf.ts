@@ -14,20 +14,21 @@ GlobalWorkerOptions.workerSrc = worker;
 
 /** The lists of a teacher's classes; a book is something else. */
 const PAGES = 40;
-/** What was typed in the fields of a form, where it is seen. */
+/** What was typed in the fields of a form, or put over the page, where it is seen. */
+type Note = {
+  fieldValue?: unknown;
+  subtype?: string;
+  contentsObj?: { str: string };
+  rect: number[];
+};
 async function filledIn(page: PDFPageProxy) {
-  const fields = (await page.getAnnotations()) as { fieldValue?: unknown; rect: number[] }[];
-  return fields.flatMap(({ fieldValue, rect: [left, down, right, up] }) =>
-    typeof fieldValue === 'string'
-      ? [
-          {
-            str: fieldValue,
-            transform: [up! - down!, 0, 0, up! - down!, left, down],
-            width: right! - left!,
-          },
-        ]
-      : [],
-  );
+  const notes = (await page.getAnnotations()) as Note[];
+  return notes.flatMap(({ fieldValue, subtype, contentsObj, rect: [left, down, right, up] }) => {
+    const text = subtype === 'FreeText' ? contentsObj?.str : fieldValue;
+    if (typeof text !== 'string') return [];
+    const size = up! - down!;
+    return [{ str: text, transform: [size, 0, 0, size, left, down], width: right! - left! }];
+  });
 }
 const quarter = Math.PI / 2;
 /** Where each piece of text is, read as whoever turns the page to read it. */
@@ -55,42 +56,58 @@ async function piecesOf(page: PDFPageProxy): Promise<Piece[]> {
     });
 }
 
-/** A picture over more of the page than this is a scanned one. Text that a program guessed under it is not read: a digit
- * of it may be another one. */
-const SCANNED = 0.5;
+/** With pictures over more of it than this, and fewer letters than these seen over them, a page is the photo of a paper.
+ * What a program guessed is in the photo, and wrote where nobody sees it, is not read: a digit of it may be another. */
+const [COVERED, LETTERS] = [0.5, 100];
 const PICTURES = new Set([
   OPS.paintImageXObject,
   OPS.paintInlineImageXObject,
   OPS.paintImageMaskXObject,
 ]);
-async function isScanned(page: PDFPageProxy): Promise<boolean> {
+const UNSEEN = 3;
+async function isPhoto(page: PDFPageProxy): Promise<boolean> {
   const { fnArray, argsArray } = await page.getOperatorList();
   const { width, height } = page.getViewport({ scale: 1, rotation: 0 });
   let now = [1, 0, 0, 1, 0, 0];
   const before: number[][] = [];
-  return fnArray.some((operation, at) => {
+  let [covered, letters, way] = [0, 0, 0];
+  for (const [at, operation] of fnArray.entries()) {
+    const [first] = (argsArray[at] as unknown[]) ?? [];
     if (operation === OPS.save) before.push(now);
     else if (operation === OPS.restore) now = before.pop() ?? now;
     else if (operation === OPS.transform) now = Util.transform(now, argsArray[at] as number[]);
-    if (!PICTURES.has(operation)) return false;
+    else if (operation === OPS.setTextRenderingMode) way = first as number;
+    else if (operation === OPS.showText && way !== UNSEEN) letters += (first as unknown[]).length;
+    if (!PICTURES.has(operation)) continue;
     const [a, b, c, d] = now as [number, number, number, number];
-    return Math.abs(a * d - b * c) > SCANNED * width * height;
-  });
+    const share = Math.abs(a * d - b * c) / (width * height);
+    covered += share;
+    // What was written before a picture of the page is under it.
+    if (share > COVERED) letters = 0;
+  }
+  return covered > COVERED && letters < LETTERS;
 }
 
-const PICTURE = 'Esse PDF é uma foto da folha, sem texto. Mande Excel, Word ou PDF com texto.';
+const PHOTO = 'Esse PDF é uma foto da folha, sem texto. Mande Excel, Word ou PDF com texto.';
 /** The pages of a PDF, each with its lines and columns. */
 export async function gridsOfPdf(bytes: ArrayBuffer): Promise<Grid[]> {
   const task = getDocument({ data: bytes });
   try {
     const file = await task.promise;
     const grids: Grid[] = [];
+    const photos: number[] = [];
     for (let number = 1; number <= Math.min(file.numPages, PAGES); number += 1) {
       const page = await file.getPage(number);
-      if (!(await isScanned(page))) grids.push({ name: '', rows: rowsIn(await piecesOf(page)) });
+      if (await isPhoto(page)) photos.push(number);
+      else grids.push({ name: '', rows: rowsIn(await piecesOf(page)) });
       page.cleanup();
     }
-    if (!grids.length) throw new NotRead(PICTURE);
+    if (!grids.length) throw new NotRead(PHOTO);
+    // Whoever is in it would be left out, and nobody would know.
+    if (photos.length)
+      throw new NotRead(
+        `A página ${photos[0]} desse PDF é uma foto. Mande a lista toda com texto.`,
+      );
     return grids;
   } catch (cause) {
     throw (cause as Error).name === 'PasswordException' ? new NotRead(LOCKED) : cause;

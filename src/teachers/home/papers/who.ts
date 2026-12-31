@@ -85,8 +85,12 @@ export function finderOf(students: readonly Student[]): Finder {
     find: (name) => {
       const words = wordsOf(name);
       const some = having(words);
-      // "Maria Clara Souza" is who has just that name, beside a Maria Clara Souza Lima.
-      const whole = some.filter((one) => one.words.length === words.length);
+      // "Maria Clara Souza" is who has just that name, letter by letter, beside a Maria Clara Souza Lima.
+      const whole = some.filter(
+        (one) =>
+          one.words.length === words.length &&
+          one.words.every(({ text }, at) => text === words[at]!.text),
+      );
       const own = whole.length === 1 ? whole : some;
       const [only] = words;
       const also =

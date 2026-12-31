@@ -398,10 +398,12 @@ export function hear(texts: readonly string[], how: How, known: Known, talk: Tal
     !isLost && mix.every(({ far }) => far <= (isElsewhere ? NEARLY : 1));
   const meant = meantOf(first, swaps, read, isSure);
   // The teacher said already that it is none of these.
-  const refused = new Set(how === 'else' ? meant.flatMap(({ mix }) => mix) : []);
-  const near = [
-    ...new Set(swaps.filter((swap) => !refused.has(swap)).map(({ name }) => name)),
-  ].slice(0, CHOICES);
+  const refused = new Set(
+    how === 'else' ? meant.flatMap(({ mix }) => mix.map(({ name }) => name)) : [],
+  );
+  const near = [...new Set(swaps.map(({ name }) => name))]
+    .filter((name) => !refused.has(name))
+    .slice(0, CHOICES);
   if (how === 'else') return { ...plain, alone: UNREAD, near };
   const [best, next] = meant;
   if (!best) return { ...plain, near };

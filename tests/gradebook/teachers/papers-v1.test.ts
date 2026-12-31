@@ -16,8 +16,9 @@ import {
 
 const YEAR = Number(schoolDayV1(-1).slice(0, 4));
 const HELENA = '22222222-2222-4222-8222-000000000001';
-const TEACHER = { oid: HELENA, name: 'Helena Duarte', roles: ['PROFESSOR'] };
-const OFFICE = {
+type Who = Parameters<typeof adminSessionCookieV1>[0];
+const TEACHER: Who = { oid: HELENA, name: 'Helena Duarte', roles: ['PROFESSOR'] };
+const OFFICE: Who = {
   oid: '11111111-1111-4111-8111-111111111111',
   name: 'Secretaria Inventada',
   roles: ['ADMINISTRADOR'],
@@ -63,11 +64,11 @@ const env = () =>
     PHOTO_STORAGE_SERVICE_KEY: KEY,
     GRADEBOOK_DATABASE: gradebookDatabaseV1(school),
   }) as never;
-async function send(bytes: Uint8Array, more: Partial<AskedV1> = {}, who: object = TEACHER) {
+async function send(bytes: Uint8Array, more: Partial<AskedV1> = {}, who: Who = TEACHER) {
   const body = new FormData();
   body.append('pedido', JSON.stringify({ ...ASKED, ...more }));
   body.append('arquivo', new Blob([new Uint8Array(bytes)]), 'arquivo');
-  const cookie = await adminSessionCookieV1(who as typeof OFFICE);
+  const cookie = await adminSessionCookieV1(who);
   const response = await handleTeachersPortalRequestV1(
     new Request(`${testEnv.OFFICIAL_ORIGIN}${PAPER_PATH_V1}?registro=1`, {
       method: 'POST',
@@ -78,8 +79,8 @@ async function send(bytes: Uint8Array, more: Partial<AskedV1> = {}, who: object 
   );
   return response!.status;
 }
-async function panel(what: string, who: object = OFFICE): Promise<Response> {
-  const cookie = await adminSessionCookieV1(who as typeof OFFICE);
+async function panel(what: string, who: Who = OFFICE): Promise<Response> {
+  const cookie = await adminSessionCookieV1(who);
   const address = `${testEnv.OFFICIAL_ORIGIN}${TEACHERS_PANEL_PATH_V1}?ano=${YEAR}&${what}`;
   return (await handleTeachersPanelRequestV1(
     new Request(address, { headers: { cookie } }),
@@ -119,6 +120,13 @@ describe('a paper sent to the robot', () => {
     expect((await panel(`arquivo=${pdf!.id}`)).headers.get('Content-Disposition')).toBe(
       "inline; filename*=UTF-8''lista.pdf",
     );
+    // What is only called a workbook is never opened as a page of the site.
+    expect(await send(latin('<table>'), { text: 'sistema.html' })).toBe(200);
+    const page = (await panel(`arquivo=${(await lines())[0]!.id}`)).headers;
+    expect([page.get('Content-Type'), page.get('Content-Disposition')]).toEqual([
+      'application/vnd.ms-excel',
+      "attachment; filename*=UTF-8''sistema.html.xls",
+    ]);
     expect((await panel(`arquivo=${workbook!.id}`, TEACHER)).status).toBe(403);
     expect((await panel('arquivo=999')).status).toBe(404);
     expect((await panel('arquivo=1;2')).status).toBe(400);

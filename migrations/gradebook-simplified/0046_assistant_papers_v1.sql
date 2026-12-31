@@ -1,5 +1,5 @@
 -- What a teacher sends to the robot of the portal by the clip is opened in the Painel dos Professores, beside what
--- the robot made of it (BN-DEC-178): the request says where the file is, in a private bucket, and both go after the
+-- the robot made of it (BN-DEC-179): the request says where the file is, in a private bucket, and both go after the
 -- same 90 days (papers-v1.ts). Additive. Apply BEFORE the deploy, after 0045.
 BEGIN;
 SET LOCAL lock_timeout = '5s';

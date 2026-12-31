@@ -9,9 +9,10 @@ import {
   type SchoolClass,
   type Student,
 } from '../../school';
+import { subjectName } from '../../subjects';
 import type { Known } from '../answers';
 import { many, nameOf } from '../measures';
-import { classIn, partCalled } from '../understand';
+import { classIn, partIn } from '../understand';
 import { cellOf, type Cell } from './cells';
 import { listsIn, type Grid, type Line, type List } from './lists';
 import { finderOf, type Finder, type Found } from './who';
@@ -58,6 +59,8 @@ export type Paper = Refused | Ask | Sheet;
 const refused = (line: string, isForeign = false): Paper => ({ is: 'refused', line, isForeign });
 const ask = (line: string, cards: Ask['cards']): Paper => ({ is: 'ask', line, cards });
 const NO_LIST = 'Não achei uma lista com notas de uma turma sua.';
+const TWO_NAMES = 'Cada linha dessa lista tem dois nomes. Deixe só o do aluno ao lado da nota.';
+const APART = 'As notas dessa lista não estão na linha dos nomes. Confira o arquivo.';
 
 /** The finder of each class of the teacher, by its label: the same people in every subject. */
 type Classes = ReadonlyMap<string, Finder>;
@@ -66,74 +69,130 @@ const classesOf = ({ grades }: Known): Classes =>
 
 /** With less of its names in a class than the first a list is not of it, and with less than the other it is asked. */
 const [LEAST, ENOUGH] = [0.4, 0.7];
-type OfClass = { list: List; label: string; own: number };
+/** `subject` when it says so. */
+type OfClass = { list: List; label: string; own: number; all: number; subject?: string };
+/** "6º ANO A" as anybody else writes it: the letter of a class is the only one that is a capital by itself. */
+const calm = (text: string) => text.replace(/\p{Lu}{2,}/gu, (word) => word.toLowerCase());
 /** The class of a list: the one with the most of its names and, of two alike, the one written over it or in sight. */
 function ofClass(list: List, classes: Classes, near: SchoolClass): OfClass | null {
-  const said = classIn(list.title, near);
-  const [best] = [...classes]
-    .map(([label, finder]) => {
-      const own = list.lines.filter(({ name }) => finder.has(name)).length;
-      const isSaid = said.isSaid && said.label === label;
-      const share = own / list.lines.length;
-      return {
-        label,
-        own,
-        share,
-        rank: share + Number(isSaid) / 5 + Number(label === near.label) / 10,
-      };
-    })
-    .sort((a, b) => b.rank - a.rank);
-  return best && best.share >= LEAST ? { list, label: best.label, own: best.own } : null;
+  const said = classIn(calm(list.title), near);
+  const names = list.lines.flatMap(({ name }) => name || []);
+  const rankOf = (isOwn: (finder: Finder, name: string) => boolean) =>
+    [...classes]
+      .map(([label, finder]) => {
+        const own = names.filter((name) => isOwn(finder, name)).length;
+        const isSaid = said.isSaid && said.label.startsWith(label);
+        const share = own / names.length;
+        const rank = share + Number(isSaid) / 5 + Number(label === near.label) / 10;
+        return { label, own, share, rank };
+      })
+      .sort((a, b) => b.rank - a.rank)[0]!;
+  let best = rankOf((finder, name) => finder.has(name));
+  // The side of a photo, or of a column, may have cut where the names begin.
+  if (best.share < LEAST) best = rankOf((finder, name) => finder.find(name).students.length > 0);
+  if (best.share < LEAST) return null;
+  const { label, own } = best;
+  return {
+    list,
+    label,
+    own,
+    all: names.length,
+    subject: said.isOfSubject ? said.group?.subject : undefined,
+  };
 }
 
 const ORDER: Readonly<Record<string, number>> = {
   ...{ 1: 1, 2: 2, 3: 3, i: 1, ii: 2, iii: 3 },
   ...{ primeiro: 1, primeira: 1, segundo: 2, segunda: 2, terceiro: 3, terceira: 3 },
 };
-/** The trimesters some words say, which other schools call by other names. */
+/** How a trimester is said, which other schools call by other names. */
+const TERMS = [
+  /\b([123]|[a-z]+)[ºª°oa.]* ?(?:tri(?:mestre)?|unidade|etapa)\b/gu,
+  /\b(?:trimestre|unidade|etapa)[\s:.-]*([123]|i{1,3})(?![a-z\d])/gu,
+];
 const termsIn = (text: string): number[] =>
-  [...plain(text).matchAll(/\b([123]|[a-z]+)[ºª°oa]? ?(?:tri|unidade|etapa)/gu)].flatMap(
-    ([, said]) => ORDER[said!] ?? [],
-  );
+  TERMS.flatMap((way) => [...plain(text).matchAll(way)].flatMap(([, said]) => ORDER[said!] ?? []));
 /** They say a trimester, only one, and not this one. */
 const isOfAnother = (texts: readonly string[], term: ClassTerm) => {
   const said = new Set(texts.flatMap(termsIn));
   return said.size === 1 && !said.has(term.id);
 };
 
-/** One list after the other, when they are the same one: a page of it, or half of it. */
+/** Where the columns of a list are in another one: by what is over each or, when nothing is, one after the other. */
+function placesIn(one: List, other: List): number[] | null {
+  const [mine, theirs] = [one, other].map(({ heads }) =>
+    heads.map(([head = '']) => plain(head)),
+  ) as [string[], string[]];
+  const isSame = theirs.every((head, at) => !head || !mine[at] || head === mine[at]);
+  if (mine.length === theirs.length && isSame) return [...theirs.keys()];
+  let last = -1;
+  const places = theirs.map((head) => {
+    last = head ? mine.indexOf(head, last + 1) : -1;
+    return last;
+  });
+  return places.includes(-1) ? null : places;
+}
+/** Two lists as the same one, when they are a page of it, or half of it, each. */
+function asOne(one: List, other: List): List | null {
+  const put = (into: List, from: List, places: readonly number[]): List => {
+    const lines = from.lines.map(({ cells, ...line }) => ({
+      ...line,
+      cells: into.heads.map((_, at) => cells[places.indexOf(at)] ?? ''),
+    }));
+    const heads = into.heads.map((head, at) =>
+      head.length ? head : (from.heads[places.indexOf(at)] ?? []),
+    );
+    return { ...into, title: one.title, heads, lines: [...into.lines, ...lines] };
+  };
+  const places = placesIn(one, other);
+  if (places) return put(one, other, places);
+  const back = placesIn(other, one);
+  return back && put(other, one, back);
+}
+/** One list after the other, as one when nobody is in both. */
 function joined(lists: readonly List[], finder: Finder): List[] {
   const all: { list: List; names: Set<string> }[] = [];
   const nameOfLine = ({ name }: Line) => {
+    if (!name) return [];
     const { students, isSure } = finder.find(name);
     return isSure ? students[0]!.id : plain(name);
   };
   for (const list of lists) {
-    const names = new Set(list.lines.map(nameOfLine));
+    const names = new Set(list.lines.flatMap(nameOfLine));
     const same = all.find(
-      (one) =>
-        one.list.heads.length === list.heads.length &&
-        ![...names].some((name) => one.names.has(name)),
+      (one) => ![...names].some((name) => one.names.has(name)) && asOne(one.list, list),
     );
     if (!same) {
       all.push({ list, names });
       continue;
     }
-    const heads = same.list.heads.map((head, at) => (head.length ? head : list.heads[at]!));
-    same.list = { ...same.list, heads, lines: [...same.list.lines, ...list.lines] };
+    same.list = asOne(same.list, list)!;
     for (const name of names) same.names.add(name);
   }
   return all.map(({ list }) => list);
 }
 
-/** What has numbers and no grade, by what is over it, and what never has one, at any height over it. */
-const ASIDE = new Set(
-  `idade nasc nascimento data tel telefone celular matr matricula cod codigo inep cpf rg ordem chamada numero serie
-  ano`.split(/\s+/u),
+const setOf = (words: string) => new Set(words.split(/\s+/u));
+/** What has numbers and no grade, by what is right over it, and what never has one, at any height over it. */
+const ASIDE =
+  setOf(`idade nasc nascimento data tel telefone celular matr matricula cod codigo inep cpf rg ordem chamada
+  numero serie ano`);
+const ABSENCES = setOf('falta faltas freq frequencia presenca presencas');
+/** Unless it also says that they are grades: "PROVA - DATA 12/03", "2ª chamada". */
+const GRADED = setOf(
+  `nota notas prova provas avaliacao avaliacoes aval av simulado trabalho teste media paralela`,
 );
-const ABSENCES = new Set('falta faltas freq frequencia presenca presencas'.split(' '));
-const says = (head: string, words: ReadonlySet<string>) =>
-  (plain(head).match(/[a-z]+/gu) ?? []).some((word) => words.has(word));
+const AGAIN = /\b(?:2|segunda)[ºª°a]? chamada\b/u;
+function says(head: string, words: ReadonlySet<string>): boolean {
+  const said = plain(head).match(/[a-z]+/gu) ?? [];
+  return said.some((word) => words.has(word)) && !said.some((word) => GRADED.has(word));
+}
+/** The number in the call, or of the line. */
+const COUNT = /^n[º°.]/u;
+const isAside = ([own = '', ...above]: readonly string[]) =>
+  (says(own, ASIDE) && !AGAIN.test(plain(own))) ||
+  COUNT.test(plain(own)) ||
+  [own, ...above].some((head) => says(head, ABSENCES));
 type Column = { at: number; heads: readonly string[] };
 /** The columns of a list with grades in them. */
 function columnsOf({ heads, lines }: List): Column[] {
@@ -143,26 +202,82 @@ function columnsOf({ heads, lines }: List): Column[] {
     const odd = cells.filter(({ is }) => is === 'odd').length;
     // With only "F" in it, it is a list of who came.
     const isOfGrades = marks.some((mark) => mark !== 'NF') && marks.length >= odd;
-    const isAside = says(own[0] ?? '', ASIDE) || own.some((head) => says(head, ABSENCES));
-    return isOfGrades && !isAside ? [{ at, heads: own }] : [];
+    // A cell over two columns of the sheet is seen in both.
+    const isAgain =
+      own.join() === heads[at - 1]?.join() &&
+      lines.every(({ cells: all }) => all[at] === all[at - 1]);
+    return isOfGrades && !isAside(own) && !isAgain ? [{ at, heads: own }] : [];
+  });
+}
+/** It says only that there are grades there. */
+const PLAIN_HEAD = /^(?:n|notas?|valor|pontos?|pts|resultado)?[\s:.]*$/u;
+/** What each column is called: by the nearest thing over it that says something and, with two of the same name, also by
+ * what comes over it. */
+function labelsOf(columns: readonly Column[]): string[] {
+  const names = columns.map(({ heads, at }) => {
+    const own = heads.filter((head) => !PLAIN_HEAD.test(plain(head)));
+    return own.length ? own : [heads[0] ?? `Coluna ${at + 1}`];
+  });
+  return names.map(([first, next], index) => {
+    const isOnly = !names.some(([other], at) => at !== index && other === first);
+    return short(isOnly ? first! : `${first} (${next ?? `${index + 1}ª coluna`})`);
   });
 }
 
 /** How the assessments are shortened over a column. */
 const SHORT: readonly (readonly [written: RegExp, whole: string])[] = [
-  [/\b(?:av|aval|avaliacao|prova|p) ?\.? ?([12])\b/u, 'avaliacao $1'],
-  [/\b([12]) ?[ªaº°]? ?(?:av|aval|avaliacao|prova)\b/u, 'avaliacao $1'],
-  [/\bav(?:al)?\b\.?/u, 'avaliacao'],
-  [/\bsim(?:ul)?\b\.?/u, 'simulado'],
-  [/\bparal\b\.?/u, 'paralela'],
+  [/\b(?:prova|avaliacao|recuperacao|rec\.?) (?:da )?paralela\b/gu, 'paralela'],
+  [/\b(?:av|aval|avaliacao|prova|p) ?\.? ?([12])\b/gu, 'avaliacao $1'],
+  [/\b([12]) ?[ªaº°]? ?(?:av|aval|avaliacao|prova)\b/gu, 'avaliacao $1'],
+  [/\bav(?:al)?\b\.?/gu, 'avaliacao'],
+  [/\bsim(?:ul)?\b\.?/gu, 'simulado'],
+  [/\bparal\b\.?/gu, 'paralela'],
 ];
-const calledIn = (head: string, term: ClassTerm) =>
-  partCalled(
-    SHORT.reduce((text, [written, whole]) => text.replace(written, whole), plain(head)),
-    term,
+/** What is with the name of an assessment and is not of it: the trimester, the day and what it is worth. */
+const WITH = [
+  ...TERMS,
+  /\b\d{1,2}\/\d{1,2}(?:\/\d{2,4})?\b/gu,
+  /\(\s*\d{1,3}(?:[.,]\d+)?\s*(?:pts?|pontos?)?\.?\s*\)/gu,
+  /\b(?:vale|valor|peso):? ?\d{1,3}(?:[.,]\d+)?|\b\d{1,3}[.,]\d+/gu,
+];
+const FILLER = /\b(?:n|notas?|d[aeo]s?|em|data|resultado|valor|vale|peso|pts?|pontos?)\b/gu;
+/** Some words without the class, the subject and what goes with any assessment, each of them said in full. */
+const bareOf = (text: string, target: SchoolClass) =>
+  [...WITH.map((way) => [way, ' '] as const), ...SHORT].reduce(
+    (said, [written, whole]) => said.replace(written, whole),
+    plain(classIn(calm(text), target).rest),
   );
-/** It says only that there are grades there. */
-const PLAIN_HEAD = /^(?:n|notas?|valor|pontos?|pts|resultado)?[\s:.]*$/u;
+const wordsOf = (some: string) => some.replace(FILLER, ' ').match(/[a-z\d]+/gu) ?? [];
+/** The assessment a head says, and nothing else: "Prova", "AV1 (10,0)", and not "REC. da prova". */
+function calledIn(head: string, target: SchoolClass, term: ClassTerm): Part | undefined {
+  const text = bareOf(head, target);
+  const named = partIn(text, term);
+  if (named) return wordsOf(named.rest).length ? undefined : named.part;
+  // A piece of its name, when it is of one alone.
+  const words = wordsOf(text);
+  const isIn = ({ name }: Part) =>
+    words.every(
+      (word) =>
+        word.length > 2 &&
+        (plain(name).match(/[a-z\d]+/gu) ?? []).some((own) => own.startsWith(word)),
+    );
+  const found = partsOf(term).filter(isIn);
+  return words.length && found.length === 1 ? found[0] : undefined;
+}
+const partsOf = ({ parts, parallel }: ClassTerm) => (parallel ? [...parts, parallel] : parts);
+/** What is no assessment of the trimester by itself, and says that these are not the grades of just any. */
+const OTHER =
+  /\b(?:recuperacao|rec|chamada|trabalho|atividade|teste|seminario|projeto|pesquisa|final)\b/u;
+/** The assessments that a title names. "Avaliação", alone, is any of them. */
+function namedIn(title: string, target: SchoolClass, term: ClassTerm): Part[] | null {
+  const found = new Set<Part>();
+  let left = bareOf(title, target).replace(/\bavaliac(?:ao|oes)\b(?! [12])/gu, ' ');
+  for (let named = partIn(left, term); named; named = partIn(left, term)) {
+    found.add(named.part);
+    left = named.rest;
+  }
+  return !found.size && OTHER.test(left) ? null : [...found];
+}
 
 type OfLine = Found & { line: Line };
 /** The lines of a list with whom each is of. The number in the call says which of two it is only when it is right
@@ -221,7 +336,7 @@ function gradesOf({ lines }: List, at: number, finder: Finder) {
   for (const { line, students, cell } of people.filter((one) => !one.isSure)) {
     // Whoever has a line of their own is not whoever this one is of.
     const left = students.filter((student) => !own.has(student));
-    const name = personName(line.name);
+    const name = line.name ? personName(line.name) : `Linha sem nome (${told(cell)})`;
     if (cell.is === 'mark' && left.length) doubts.push({ name, students: left, value: cell.value });
     else if (cell.is !== 'blank') lost.push(name);
   }
@@ -231,7 +346,6 @@ function gradesOf({ lines }: List, at: number, finder: Finder) {
 const LONG = 28;
 const short = (text: string) =>
   text.length > LONG ? `${text.slice(0, LONG - 1).trimEnd()}…` : text;
-const headOf = ({ heads, at }: Column) => heads[0] ?? `Coluna ${at + 1}`;
 const isPaper = (one: object): one is Paper => 'is' in one;
 
 /** Which of the teacher's classes it is of, or what to ask for it. */
@@ -242,20 +356,26 @@ function classOfPaper(
 ): SchoolClass | Paper {
   const chosen = SCHOOL.classes.find(({ id }) => id === choice);
   if (chosen) return chosen;
-  const labels = [...new Set(found.map(({ label }) => label))];
-  const isHere = inSight && labels.includes(group.label);
-  const options = isHere ? [group] : SCHOOL.classes.filter(({ label }) => labels.includes(label));
+  const isOf = ({ label, subject }: SchoolClass) =>
+    found.some((one) => one.label === label && (one.subject ?? subject) === subject);
+  const isHere = inSight && isOf(group);
+  const options = isHere ? [group] : SCHOOL.classes.filter(isOf);
   const cards = options.map((one) => ({ label: nameOf(one), choice: { group: one.id } }));
   const [only, ...others] = options;
   if (new Set(options.map(({ label }) => label)).size > 1)
     return ask('De qual turma é para lançar?', cards);
-  const { label } = only!;
-  if (inSight && !isHere)
-    return ask(`Essa lista é do ${label}, e não do ${group.label}. Lançar lá?`, cards);
+  const { label, subject } = only!;
+  if (inSight && !isHere) {
+    const isOfSubject = label === group.label;
+    const [theirs, ours] = isOfSubject
+      ? [`de ${subjectName(subject)}`, `de ${subjectName(group.subject)}`]
+      : [`do ${label}`, `do ${group.label}`];
+    return ask(`Essa lista é ${theirs}, e não ${ours}. Lançar lá?`, cards);
+  }
   if (others.length) return ask(`De qual matéria do ${label} são as notas?`, cards);
   const lists = found.filter((one) => one.label === label);
   const own = lists.reduce((sum, one) => sum + one.own, 0);
-  const all = lists.reduce((sum, { list }) => sum + list.lines.length, 0);
+  const all = lists.reduce((sum, one) => sum + one.all, 0);
   return own / all < ENOUGH
     ? ask(`Só ${own} dos ${all} nomes dessa lista são do ${label}. É essa turma mesmo?`, cards)
     : only!;
@@ -269,6 +389,7 @@ function listOfPaper(
   label: string,
   { isHere = false, list: choice }: Choices,
 ): Read | Paper {
+  if (lists.some(({ isOfTwo }) => isOfTwo)) return refused(TWO_NAMES);
   const graded = lists
     .map((list): Read => ({ list, columns: columnsOf(list) }))
     .filter(({ columns }) => columns.length > 0);
@@ -298,26 +419,35 @@ function listOfPaper(
   );
 }
 
-/** The assessment of a column, by what is over it or, when that says nothing, the one the page is at. */
+/** The assessment of a column: what is over it or over the list says it or, when neither does, it is the one the page
+ * is at. */
 function partOfPaper(
-  { heads: [head = ''] }: Column,
+  { heads: [head = '', ...above] }: Column,
+  title: string,
   target: SchoolClass,
   known: Known,
   choice: string | undefined,
 ): Part | Paper {
   const term = known.termOf(target.id);
-  const all = term.parallel ? [...term.parts, term.parallel] : term.parts;
+  const all = partsOf(term);
   if (!all.length) return refused(`O ${term.name} do ${target.label} ainda não tem avaliação.`);
-  const usual = PLAIN_HEAD.test(plain(head)) ? known.partOf(target) : undefined;
-  return (
-    all.find(({ id }) => id === choice) ??
-    calledIn(head, term) ??
-    usual ??
+  const chosen = all.find(({ id }) => id === choice);
+  if (chosen) return chosen;
+  const which = (line: string) =>
     ask(
-      `De qual avaliação são as notas de “${short(head)}”?`,
+      line,
       all.map(({ id, name }) => ({ label: name, choice: { part: id } })),
-    )
-  );
+    );
+  if (wordsOf(bareOf(head, target)).length)
+    return (
+      calledIn(head, target, term) ?? which(`De qual avaliação são as notas de “${short(head)}”?`)
+    );
+  const over = above.map((one) => calledIn(one, target, term)).find((part) => part !== undefined);
+  if (over) return over;
+  const named = namedIn([...above, title].join(' '), target, term);
+  const [only, ...others] = named ?? [];
+  const usual = named?.length ? only : named && known.partOf(target);
+  return (!others.length && usual) || which('De qual avaliação são essas notas?');
 }
 
 /** The grades of every column of a paper that is of a class, for another reading of it to be compared with. */
@@ -335,6 +465,8 @@ export function columnsFor(
   );
 }
 
+/** Lines without a name and with a grade, up to which only they are not read. */
+const NAMELESS = 2;
 /** Reads the grades of a paper, with what was already answered about it. */
 export function readPaper(grids: readonly Grid[], known: Known, choices: Choices = {}): Paper {
   const classes = classesOf(known);
@@ -351,15 +483,21 @@ export function readPaper(grids: readonly Grid[], known: Known, choices: Choices
   if (isPaper(read)) return read;
   const { list, columns } = read;
   const column = columns.length > 1 ? columns.find(({ at }) => at === choices.column) : columns[0];
-  if (!column)
+  if (!column) {
+    const labels = labelsOf(columns);
     return ask(
       'Qual coluna eu lanço?',
-      columns.map((one) => ({ label: short(headOf(one)), choice: { column: one.at } })),
+      columns.map(({ at }, index) => ({ label: labels[index]!, choice: { column: at } })),
     );
-  const part = partOfPaper(column, target, known, choices.part);
+  }
+  const part = partOfPaper(column, list.title, target, known, choices.part);
   if (isPaper(part)) return part;
+  const nameless = list.lines.filter(({ name, cells }) => !name && cells[column.at]);
+  if (nameless.length > NAMELESS) return refused(APART);
   const grades = gradesOf(list, column.at, finder);
   const isNone = !(grades.marks.length + grades.doubts.length + grades.unsure.length);
   if (isNone) return refused(`Nenhuma nota dessa coluna é de um aluno do ${target.label}.`);
-  return { is: 'grades', target, part, ...grades };
+  const fits = (mark: Mark) => typeof mark !== 'number' || mark <= (part.max ?? mark);
+  const unsure = grades.unsure.map((one) => ({ ...one, marks: one.marks.filter(fits) }));
+  return { is: 'grades', target, part, ...grades, unsure };
 }

@@ -1,7 +1,7 @@
 import { invented, NOW } from './invented-school';
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { Known } from '../../src/teachers/home/answers';
-import { chosenIn } from '../../src/teachers/home/replies';
+import { agreedIn, chosenIn } from '../../src/teachers/home/replies';
 import { classTerm, openSchool, SCHOOL } from '../../src/teachers/school';
 
 /** Of the 6A, in sight, and of the 7B. */
@@ -134,7 +134,58 @@ describe('the answer to a question with cards', () => {
       );
     expect(among('a segunda', ['Maior nota?', 'Pior nota?', 'Outra coisa'])).toEqual([1]);
     expect(among('o segundo', ['3º trimestre', 'Ano todo'])).toBeNull();
-    expect(among('segunda', ['Segunda', 'Quarta'])).toBeNull();
     expect(among('o 2', ['Projetor 2', 'Projetor 3'])).toBeNull();
+    // Said as it is written, it is that one.
+    expect(among('segunda', ['Segunda', 'Quarta'])).toEqual([0]);
+    const cards = ['6A', '7B', 'Bruno', 'Outra coisa'];
+    for (const [said, at] of [
+      ['Sexto A.', 0],
+      ['é a do 7B', 1],
+      ['o Bruno', 2],
+      ['outra coisa', 3],
+    ] as const)
+      expect([said, among(said, cards)]).toEqual([said, [at]]);
+    expect(among('8C', cards)).toBeNull();
+    expect(among('o Bruno tirou 8', cards)).toBeNull();
   });
+});
+
+describe('a yes or a no to what the robot asks', () => {
+  const asks = (said: string | string[], labels: readonly string[], line = 'Você quis dizer?') =>
+    agreedIn([said].flat(), { line, cards: labels.map((label) => ({ label })) });
+  it.each([
+    'sim',
+    'Sim!',
+    'isso mesmo',
+    'É.',
+    'foi isso',
+    'pode ser',
+    'com certeza',
+    'sim por favor',
+  ])('is the only thing it asks about: %s', (said) =>
+    expect(asks(said, ['Jhenny', 'Outra coisa'])).toEqual([0]),
+  );
+  it.each(['não', 'Não.', 'não é isso', 'nada disso', 'nenhum dos dois', 'não, é outra coisa'])(
+    'is something else: %s',
+    (said) => expect(asks(said, ['9A', '9B', 'Outra coisa'])).toEqual([2]),
+  );
+  it('goes on being asked while a yes may be of more than one', () => {
+    expect(asks('sim', ['9A', '9B', 'Outra coisa'])).toEqual([0, 1, 2]);
+    expect(asks('sim', ['3º trimestre', 'Ano todo'])).toEqual([0, 1]);
+  });
+  it('is over with a no, when there is nothing else to be, or when it was right', () => {
+    expect(asks('não', ['3º trimestre', 'Ano todo'])).toEqual([]);
+    const opened = 'Abri o 9A. Era outra?';
+    expect(asks('não', ['9B', 'Outra coisa'], opened)).toEqual([]);
+    expect(asks('sim', ['9B', 'Outra coisa'], opened)).toEqual([0]);
+  });
+  it('is the card that says it, and any of the ways it was heard', () => {
+    expect(asks('sim', ['Sim, abra', 'Não'])).toEqual([0]);
+    expect(asks('não', ['Sim, abra', 'Não'])).toEqual([1]);
+    expect(asks(['cinco', 'sim'], ['Jhenny', 'Outra coisa'])).toEqual([0]);
+  });
+  it.each(['sim, o Davi tirou 8', 'não, o 4 tirou 8', 'não grava', 'isso é da prova', 'cancela'])(
+    'is another request: %s',
+    (said) => expect(asks(said, ['Jhenny', 'Outra coisa'])).toBeNull(),
+  );
 });

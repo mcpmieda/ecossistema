@@ -178,4 +178,4 @@ A #662 restaurou o artefato lógico V2 em PostgreSQL local descartável: 28 rela
 
 ## 0046 — O arquivo que o professor manda ao robô (31/12/2026)
 
-`0046_assistant_papers_v1.sql` (BN-DEC-178) acrescenta `assistente_pedido.arquivo`, o endereço do arquivo de que o pedido trata, e a origem `arquivo`, e cria no Supabase o bucket privado `teacher-papers` (até 10 MB; PDF, Excel, Word e JPEG). Sem política nenhuma em `storage.objects`: só a chave do servidor lê e grava. Aditiva. **Aplicar antes** do deploy, depois da `0045`: o Painel e o portal leem a coluna.
+`0046_assistant_papers_v1.sql` (BN-DEC-179) acrescenta `assistente_pedido.arquivo`, o endereço do arquivo de que o pedido trata, e a origem `arquivo`, e cria no Supabase o bucket privado `teacher-papers` (até 10 MB; PDF, Excel, Word e JPEG). Sem política nenhuma em `storage.objects`: só a chave do servidor lê e grava. Aditiva. **Aplicar antes** do deploy, depois da `0045`: o Painel e o portal leem a coluna.
