@@ -4010,3 +4010,12 @@ sairia"; na sala, "pode ser sim com essa luz" de cima do aluno.
   escolhe por ele. O "sim" dado a uma pergunta nunca grava as notas que esperam.
 - O "não", falado ou no toque em "Outra coisa", vai junto com o pedido: a IA recebe o que foi negado e não responde com isso.
 - **Completa** a BN-DEC-174.
+
+## BN-DEC-180 - O robô diz em que sala fica cada turma
+
+**Responsável, 31/12/2026**, ao autorizar a sugestão da PR #1839.
+
+- O robô responde na hora, sem IA, em que sala fica uma turma, em que salas o professor dá aula num dia e a sala da aula de agora e da
+  próxima. Vale a sala que a Secretaria põe em Painel › Turmas e salas.
+- Quando ninguém pergunta da sala, a lista de aulas de um dia continua sem ela.
+- "Sala" também quer dizer turma na fala da escola. Só é a sala da escola quando o professor pergunta qual é, em que sala ou onde fica.

@@ -4,6 +4,7 @@ import type {
   MeasureV1,
   WhenV1,
 } from '../../../shared/teachers/assistant-v1';
+import { plainV1 } from '../../../shared/teachers/names-v1';
 import { SCHOOL } from '../school';
 import { ALL, termsTold } from './answers';
 import { tookIt } from './measures';
@@ -29,8 +30,8 @@ import {
 import { asWords } from './wordings';
 
 /*
- * What teachers ask of their own work: the classes and the students they have, their lessons, what is
- * still to be typed and until when. Most of these are only taken in the ways they are asked, each word in
+ * What teachers ask of their own work: the classes and the students they have, their lessons, the rooms they
+ * are in, what is still to be typed and until when. Most of these are only taken in the ways they are asked, each word in
  * its place: with the same words in another order the teacher asks for something else.
  */
 const LEAD =
@@ -352,5 +353,101 @@ function lessonsIn(said: string, given: At): AssistantActionV1 | null {
   return { do: 'lessons', day: day || (isOfThatDay ? usual : 0), class: named };
 }
 
+/** "Sala" is mostly the class itself, and is read with the same word. Here it is the room it is in, in the ways
+ * only a room is asked for. */
+const ROOM = 'sss';
+const SAID_ROOM = /\bsalas?\b/giu;
+const ASKS_ROOM = asWords(
+  'onde|(?:qua(?:l|is)|que) (?:(?:e|sao|as?|o|minhas?|proximas?|es[st]a|numero|da) )*salas?|sala .*(?:qual|onde)|numero da sala',
+);
+/** "Me diz a sala do 8A": to show it is to open it. */
+const TELLS_ROOM = asWords('(?:saber|di(?:z|ga|zer)|fal(?:a|e|ar)) (?:as?|o numero da) salas?');
+/** After the lessons, or after other rooms. */
+const AND_ROOMS = /^\s*e as? salas?\b/u;
+const AFTER_WHICH: ReadonlySet<string | undefined> = new Set(['lessons', 'rooms']);
+const WHICH_ROOM = `(?:qua(?:l|is)|que) ${ROOM}`;
+const STAYS = '(?:e|sao|ficam?|esta|estao|ta|tao|estudam?|usam?)';
+/** "Qual é a sala do 8A", "em que sala fica", "a sala do 8A é qual". */
+const ROOM_OF = inWays(
+  `(?:qua(?:l|is)|que) (?:(?:e|sao) )?(?:as? |(?:o )?numero da )?${ROOM}(?: (?:que )?${STAYS})?`,
+  `em ${WHICH_ROOM}(?: (?:que )?${STAYS})?|${STAYS} (?:em )?${WHICH_ROOM}`,
+  `${ROOM} (?:qual(?: e)?|${STAYS} (?:qual|onde))|numero da ${ROOM}`,
+);
+const ROOM_TOLD = inWays(`(?:as )?${ROOM}`);
+const TAUGHT_IN = `(?:em )?${WHICH_ROOM} (?:e que |que )?(?:eu )?(?:dou|tenho|vou dar) aulas?`;
+const GO = '(?:e que |que )?(?:eu )?(?:vou|entro|tenho que (?:ir|entrar|estar)|devo ir)';
+const GOES_TO = `(?:(?:em|pra|para) )?${WHICH_ROOM} (?:${GO}|(?:eu )?(?:estou|to|fico))`;
+/** "Onde fica" may be of anything: it has to say of which class. */
+const PLACE_OF = inWays(
+  `onde (?:que )?${STAYS}(?: (?:a )?(?:${ROOM}|turma))?|${STAYS} onde`,
+  `(?:em )?${WHICH_ROOM} tem aulas?`,
+  TAUGHT_IN,
+  GOES_TO,
+);
+const MINE = inWays(TAUGHT_IN);
+const MY_NEXT = inWays(GOES_TO);
+/** And so does "onde eu vou". */
+const MY_NEXT_AT = inWays(`(?:(?:pra|para) )?onde ${GO}`);
+const THIS_ONE = /\bes[st]a\b(?! turma)/u;
+const roomsBy = (classes: string[], day = 0): ActionV1<'rooms'> => ({ do: 'rooms', classes, day });
+/** Where some lessons are. What is said of the next one has its room already. */
+function whereAre(lessons: ActionV1<'lessons'>): AssistantActionV1 {
+  if (lessons.class) return roomsBy([lessons.class]);
+  return lessons.day ? roomsBy([], lessons.day) : lessons;
+}
+/** "Em que sala eu dou aula na segunda?" is of its lessons, and "que horas e em que sala", of the next one. */
+function lessonRooms(said: string, at: At): AssistantActionV1 | null {
+  const lessons = lessonsIn(said, at);
+  if (lessons?.do !== 'lessons') return null;
+  return HOUR.test(plainV1(said)) && lessons.class ? lessons : whereAre(lessons);
+}
+/** "E o 8A?", "e na terça?", after other rooms. */
+function roomsAgain(text: Pieces, day: number, { named, last }: At): AssistantActionV1 | null {
+  const isSaid = day > 0 || (named !== '' && text.has(/[a-z]/u));
+  const isOther = text.has(HOW_IS_IT) || text.has(/\bnotas?\b/u);
+  if (last?.do !== 'rooms' || !isSaid || isOther || !text.knows(AGAIN)) return null;
+  return named ? roomsBy([named]) : roomsBy([], day);
+}
+/** With no class said: the rooms of a day, of all of theirs or of what was just talked about. */
+function ownRooms(
+  text: Pieces,
+  said: string,
+  { day, isAsked }: { day: number; isAsked: boolean },
+  at: At,
+): AssistantActionV1 | null {
+  const { last } = at;
+  const isTimed = text.take(IN_A_MOMENT) !== null || day > 0;
+  const isMine = text.is(MINE);
+  if (text.is(MY_NEXT) || (isTimed && (isAsked || isMine || text.is(MY_NEXT_AT))))
+    return whereAre({ do: 'lessons', day, class: '' });
+  if (isMine) return roomsBy([ALL]);
+  if (!isAsked) return null;
+  if (last?.do === 'lessons' && (at.isGoingOn || GOES_ON.test(said))) return whereAre(last);
+  return roomsBy((at.isGoingOn && spokenOf(last)) || samePlaces(said, [], at));
+}
+/** The room each class is in, and the ones of the lessons of a day. */
+function roomsIn(said: string, at: At): AssistantActionV1 | null {
+  const plain = plainV1(said);
+  const text = pieces(said.replace(SAID_ROOM, ROOM));
+  const day = dayIn(text);
+  const isTold = TELLS_ROOM.test(plain) || (AFTER_WHICH.has(at.last?.do) && AND_ROOMS.test(plain));
+  if (isOfOne(at)) return null;
+  if (!isTold && !ASKS_ROOM.test(plain)) return roomsAgain(text, day, at);
+  const isEach = text.take(EACH) !== null;
+  text.take(THIS_ONE, 'aqui');
+  const found = whereIn(text, at);
+  if (!found) return null;
+  const places = isEach ? [ALL] : found.places;
+  const isAsked = text.is(ROOM_OF) || (isTold && text.is(ROOM_TOLD));
+  if (!found.isHere && !places.length)
+    return ownRooms(text, said, { day, isAsked }, at) ?? lessonRooms(said, at);
+  text.take(IN_A_MOMENT);
+  return isAsked || text.is(ROOM_OF) || text.is(PLACE_OF) ? roomsBy(places) : lessonRooms(said, at);
+}
+
 export const workIn = (said: string, at: At): AssistantActionV1 | null =>
-  sizesIn(said, at) ?? lessonsIn(said, at) ?? blanksIn(said, at) ?? termsIn(said, at);
+  roomsIn(said, at) ??
+  sizesIn(said, at) ??
+  lessonsIn(said, at) ??
+  blanksIn(said, at) ??
+  termsIn(said, at);

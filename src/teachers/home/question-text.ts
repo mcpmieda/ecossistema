@@ -189,7 +189,8 @@ export function placesIn(text: Pieces, { named, inSight, last }: At): string[] |
 /** The classes that were just talked about. */
 function talkedOf(last: AssistantActionV1 | null): string[] {
   if (last?.do === 'lessons') return last.class ? [last.class] : [];
-  return last?.do === 'students' || last?.do === 'classes' ? last.classes : [];
+  const isOfClasses = last?.do === 'students' || last?.do === 'classes' || last?.do === 'rooms';
+  return isOfClasses ? last.classes : [];
 }
 /** The one class that was just talked about, and null when there was none or more than one. */
 export function spokenOf(last: AssistantActionV1 | null): string[] | null {

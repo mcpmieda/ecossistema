@@ -755,7 +755,9 @@ describe('the robot’s field', () => {
       const [request] = asked;
       expect(request).toMatchObject({ before: [], about: '1', numbers: [] });
       expect(request!.now[0]).toMatch(/^Agora: quarta-feira, 10\/03\/2027, 08:5/u);
-      expect(request!.now.join('\n')).toMatch(/6A \(28\), 8A \(24\), 9A \(29\)/u);
+      expect(request!.now.join('\n')).toMatch(
+        /6A \(28, sala 6\), 8A \(24, sala 8\), 9A \(29, sala 3\)/u,
+      );
       expect(request!.now.at(-1)).toMatch(
         /a tabela de notas do 6A, no 1º trimestre.*Prova \(8,5\)/u,
       );

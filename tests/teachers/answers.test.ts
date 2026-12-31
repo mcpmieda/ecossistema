@@ -748,12 +748,46 @@ describe('the lessons', () => {
     );
     expect(day(6)).toBe('Sábado, 13 de março, você não tem aula.');
     expect(day(0, '9A')).toBe(
-      'Próxima aula: amanhã, das 07:00 às 07:45, 9A. Na semana normal, 2 aulas no 9A: terça 07:00, quinta 07:00.',
+      'Próxima aula: amanhã, das 07:00 às 07:45, 9A (sala 3). Na semana normal, 2 aulas no 9A: terça 07:00, quinta 07:00.',
     );
     // At 08:52 the one that is on is not the next one.
     expect(day(0)).toMatch(
-      /^Agora, 6A, até 09:15\. Próxima aula: hoje, das 10:15 às 11:00, 8A\. /u,
+      /^Agora, 6A \(sala 6\), até 09:15\. Próxima aula: hoje, das 10:15 às 11:00, 8A \(sala 8\)\. /u,
     );
+  });
+});
+
+describe('the rooms', () => {
+  const at = (classes: string[], day = 0, page: 'hoje' | 'sala' = 'hoje') =>
+    read({ do: 'rooms', classes, day }, known(page)).line;
+  it('are the one of a class, the one in sight or all of them', () => {
+    openSchool(invented());
+    expect(at(['8A'])).toBe('O 8A fica na sala 8.');
+    expect(at([], 0, 'sala')).toBe('O 6A fica na sala 6.');
+    expect(at([])).toBe('6A (sala 6), 8A (sala 8) e 9A (sala 3).');
+    expect(at(['8A', '9A'])).toBe('8A (sala 8) e 9A (sala 3).');
+  });
+  it('are, of a day, the ones of its lessons, there to be seen in the week', () => {
+    openSchool(twoTerms());
+    expect(at([], 3)).toBe(
+      'Quarta-feira, 10 de março, você tem 2 aulas, das 08:30 às 11:00: 08:30 6A (sala 6) e 10:15 8A (sala 8).',
+    );
+    expect(read({ do: 'rooms', classes: ['todas'], day: 3 }, known('hoje'))).toMatchObject({
+      page: 'semana',
+      lessons: { day: '2027-03-10' },
+    });
+    // The class does not change its room with the day.
+    expect(at(['8A'], 3)).toBe('O 8A fica na sala 8.');
+  });
+  it('are said to be missing until the school puts the class in one', () => {
+    const [first, second, third] = invented().classes;
+    const nowhere = { ...second!, room: null };
+    openSchool(invented({ classes: [first!, nowhere, third!] }));
+    expect(at(['8A'])).toBe('A Secretaria ainda não informou a sala do 8A.');
+    expect(at([])).toBe('6A (sala 6) e 9A (sala 3). A Secretaria ainda não informou a sala do 8A.');
+    expect(at([], 3)).toMatch(/08:30 6A \(sala 6\) e 10:15 8A\. A Secretaria .* a sala do 8A\.$/u);
+    openSchool(invented({ classes: [first!, nowhere, { ...third!, room: null }] }));
+    expect(at(['8A', '9A'])).toBe('A Secretaria ainda não informou a sala de 8A e 9A.');
   });
 });
 
