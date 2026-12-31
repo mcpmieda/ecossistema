@@ -559,9 +559,12 @@ async function makeSchool(url: string, onLost: () => void): Promise<SchoolScene>
       vertexColors: true,
     });
     const beam = new Mesh(beamOf(shape, room.y), glow);
-    // After the floor over the two rooms below, which fades and so is painted late.
-    beam.renderOrder = 1;
     beam.visible = false;
+    // The floor over the two rooms below fades, and so is painted late: what is on it comes after, whatever
+    // side it is seen from, and what is under it before.
+    const order = room.floor === 'cima' ? 1 : -1;
+    plate.renderOrder = order;
+    beam.renderOrder = order;
     whole.add(plate, beam);
     const middle = new Vector3(
       room.corners.reduce((sum, [x]) => sum + x, 0) / 4,
@@ -800,6 +803,8 @@ async function makeSchool(url: string, onLost: () => void): Promise<SchoolScene>
       let to = mine ? 0.14 : 0;
       if (id === opened && mine) to = 0.46;
       if (id === lit) to = 0.66;
+      // A room that shines has its own light, and in the dark the others are back.
+      to *= shining.has(id) ? 0 : 1 - 0.6 * dusk;
       paint.color.copy(id === opened ? OPEN : PLAIN);
       paint.opacity = near(paint.opacity, to);
       plate.visible = paint.opacity > 0 && (its === 'baixo' || lifted < 0.5);
