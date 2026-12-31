@@ -10,6 +10,7 @@ import {
   ExtrudeGeometry,
   Group,
   HemisphereLight,
+  ImageBitmapLoader,
   Mesh,
   MeshBasicMaterial,
   MeshLambertMaterial,
@@ -23,6 +24,7 @@ import {
   Shape,
   ShapeGeometry,
   Spherical,
+  Texture,
   TextureLoader,
   Vector2,
   Vector3,
@@ -32,11 +34,10 @@ import {
   Matrix4,
   type Material,
   type MeshStandardMaterial,
-  type Texture,
 } from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { CAMERA, SCHOOL_ROOMS, type Floor, type Ground, type Landing } from './school-rooms';
+import { CAMERA, HEADS, SCHOOL_ROOMS, type Floor, type Ground, type Landing } from './school-rooms';
 import type { Plan, Point } from './plans';
 import { FINGER, reducedMotion } from './device';
 
@@ -74,15 +75,39 @@ export type SchoolScene = {
   light: (room: number | null) => void;
   /** Goes into a room, and then says so. */
   enter: (room: number, then: () => void) => void;
-  /** Flies to where a room's picture was taken from, and stops with the room over the picture; or
-   * leaves from there, up to the whole school. */
-  fly: (
-    way: 'in' | 'out',
-    room: number,
-    landing: Landing,
-    picture: Picture,
-    then: { begun?: () => void; done: () => void },
-  ) => Promise<void>;
+  /** Stands where a room's picture was taken from, with the school just as in it; false when the page
+   * went away meanwhile. */
+  stand: (landing: Landing, picture: Picture) => Promise<boolean>;
+  /** Flies to a room's picture and stops with the room over it: from the whole school or, standing at
+   * another room, over the school from the one to the other. */
+  fly: (landing: Landing, picture: Picture) => Promise<void>;
+  /** Leaves the room it stands at, up to the whole school. */
+  leave: () => Promise<void>;
+};
+/** Where the camera is and to where it looks, its lens and how far the picture is moved, in px, and how
+ * the school is stretched, round which place. */
+type Stand = {
+  target: Vector3;
+  side: Spherical;
+  focus: number;
+  x: number;
+  y: number;
+  middle: Vector3;
+  stretch: Matrix4;
+};
+/** An end of a flight: the picture of a room, and the camera it was taken with. */
+type End = {
+  floor: Floor;
+  /** Where the camera has the school just under the picture, with the page as it is now. */
+  at: () => Stand;
+  /** Of the picture's camera, in the picture's own points. */
+  lens: number;
+  /** Has this picture thrown over the school from now on, and no other. */
+  take: () => void;
+  /** The wall ahead of the room, which sinks, as the school is measured. */
+  edge: Vector3;
+  /** Has the students and the screen of the page where they are in the school. */
+  follow: (focus: number) => void;
 };
 
 const WALLS = 2.7;
@@ -116,12 +141,37 @@ const ease = (t: number) => 1 - (1 - t) ** 3;
 const glide = (t: number) => t * t * (3 - 2 * t);
 /** Long enough to be followed, and no longer (owner request of 29/12/2026). */
 const FLIGHT_MS = 1300;
+/** From a room to another, at the same height. */
+const SLIDE_MS = 900;
+/** From how near to a room, from 0 to 1, its picture comes over it and how near it is all there; from
+ * where the school of the picture comes round it, and the wall ahead of it sinks. */
+type Coming = { photo: readonly [number, number]; round: number; sink: number };
+const SLIDING: Coming = { photo: [0.55, 0.95], round: 0.5, sink: 0.5 };
+/** From above, by how much it has to turn: from far round the picture would show its other side. */
+const landingBy = (turn: number): Coming => ({
+  photo: Math.abs(turn) > 1 ? [0.55, 0.88] : [0.1, 0.5],
+  round: 0.45,
+  sink: 0.3,
+});
 /** How much of the way in from which the class is seen in its room: before it, nobody is moved. */
 const NEAR = 0.4;
 const LENS = 30;
 /** How far from a room without a flight of its own it stops, or starts. */
 const CLOSE = 11;
+const RADIANS = Math.PI / 180;
 const between = (a: number, b: number, share: number) => a + (b - a) * share;
+/** How much of the way from `a` to `b` is made, from 0 to 1. */
+const partOf = (share: number, a: number, b: number) =>
+  Math.min(1, Math.max(0, (share - a) / (b - a)));
+/** By the shortest way round. */
+const turnBetween = (from: Spherical, to: Spherical) =>
+  Math.atan2(Math.sin(to.theta - from.theta), Math.cos(to.theta - from.theta));
+/** Stretches round a place, which stays where it is. */
+const stretchedRound = (middle: Vector3, stretch: Matrix4) =>
+  new Matrix4()
+    .makeTranslation(middle)
+    .multiply(stretch)
+    .multiply(new Matrix4().makeTranslation(middle.clone().negate()));
 /** The wall between the camera and the room it lands in goes down: what is ahead of it, over this
  * height, is not drawn. Beyond the wall, the corridor stays up to a parapet. */
 const sinking = {
@@ -153,6 +203,8 @@ const projector = {
   far: { value: 0 },
   share: { value: 0 },
   round: { value: 0 },
+  /** The model as faint and blue as the school of the page's pictures: from a room to another. */
+  faint: { value: 0 },
 };
 /* Every texture is read with its level given: read otherwise, the whole of this would run for each point of
  * the screen even while nothing is thrown. */
@@ -167,6 +219,7 @@ uniform vec2 projectorRange;
 uniform float projectorFar;
 uniform float projectorShare;
 uniform float projectorRound;
+uniform float projectorFaint;
 bool within(vec2 at) {
   return all(greaterThan(at, vec2(0.0))) && all(lessThan(at, vec2(1.0)));
 }
@@ -175,7 +228,7 @@ vec2 thrownAt() {
 }
 vec4 roomAt(vec2 at) {
   vec2 inside = (vec2(at.x, 1.0 - at.y) * projectorFrame - projectorCut.xy) / projectorCut.zw;
-  return within(inside) ? textureLod(projectorRoom, vec2(inside.x, 1.0 - inside.y), projectorFar) : vec4(0.0);
+  return within(inside) ? textureLod(projectorRoom, inside, projectorFar) : vec4(0.0);
 }
 vec4 aroundAt(vec2 at) {
   return within(at) ? textureLod(projectorAround, at, 0.0) : vec4(0.0);
@@ -183,6 +236,10 @@ vec4 aroundAt(vec2 at) {
 `;
 const PROJECTED = /* glsl */ `
 if (projectorShare > 0.0) {
+  float solid = gl_FragColor.a;
+  float light = dot(gl_FragColor.rgb, vec3(0.2126, 0.7152, 0.0722));
+  vec3 faint = mix(vec3(light), gl_FragColor.rgb, 0.42) * 0.34 + light * vec3(0.1, 0.13, 0.3);
+  gl_FragColor = mix(gl_FragColor, vec4(faint, 0.74 * solid), projectorFaint);
   vec2 at = thrownAt();
   float near = projectorRange.x, far = projectorRange.y;
   float deep = textureLod(projectorDepth, at, 0.0).x * 2.0 - 1.0;
@@ -191,7 +248,7 @@ if (projectorShare > 0.0) {
   float shown = max(vThrown.w > first + 0.22 ? 0.0 : 1.0, smoothstep(0.9, 1.0, projectorRound));
   vec4 room = roomAt(at);
   float isRoom = step(0.5, room.a);
-  gl_FragColor.rgb = mix(gl_FragColor.rgb, room.rgb, projectorShare * shown * isRoom);
+  gl_FragColor = mix(gl_FragColor, vec4(room.rgb, solid), projectorShare * shown * isRoom);
   gl_FragColor = mix(gl_FragColor, aroundAt(at), projectorRound * (1.0 - isRoom));
 }
 `;
@@ -216,14 +273,14 @@ uniform vec2 projectorFrame;
 uniform vec4 projectorCut;
 uniform vec3 projectorShade;
 void main() {
-  vec4 school = texture2D(projectorSchool, vAt);
+  vec4 school = texture2D(projectorSchool, vec2(vAt.x, 1.0 - vAt.y));
   vec2 inside = (vec2(vAt.x, 1.0 - vAt.y) * projectorFrame - projectorCut.xy) / projectorCut.zw;
   float shade = 0.0;
   for (int i = -1; i <= 1; i++)
     for (int j = -1; j <= 1; j++) {
       vec2 at = inside - vec2(0.0, projectorShade.x) + vec2(i, j) * projectorShade.yz * 1.2;
       if (all(greaterThan(at, vec2(0.0))) && all(lessThan(at, vec2(1.0))))
-        shade += textureLod(projectorRoom, vec2(at.x, 1.0 - at.y), 4.0).a;
+        shade += textureLod(projectorRoom, at, 4.0).a;
     }
   shade *= 0.32 / 9.0;
   gl_FragColor = vec4(school.rgb * school.a * (1.0 - shade), school.a + shade * (1.0 - school.a));
@@ -243,6 +300,7 @@ const THROWN = {
   projectorFar: projector.far,
   projectorShare: projector.share,
   projectorRound: projector.round,
+  projectorFaint: projector.faint,
 };
 const SINKING = {
   sinkFrom: sinking.from,
@@ -403,8 +461,13 @@ async function makeSchool(url: string, onLost: () => void): Promise<SchoolScene>
     }),
   );
   composing.frustumCulled = false;
-  const around = new WebGLRenderTarget(1200, 600, { depthBuffer: false });
-  const seenFirst = new WebGLRenderTarget(1400, 700, { depthTexture: new DepthTexture(1400, 700) });
+  /** What is seen from the picture at an end of a flight: the school of its page, and how far everything is. */
+  const viewFrom = () => ({
+    around: new WebGLRenderTarget(1200, 600, { depthBuffer: false }),
+    first: new WebGLRenderTarget(1400, 700, { depthTexture: new DepthTexture(1400, 700) }),
+  });
+  type View = ReturnType<typeof viewFrom>;
+  const views = { from: viewFrom(), to: viewFrom() };
 
   const upper = model.getObjectByName('cima') ?? new Group();
   /** The upper floor has its own materials, to fade by itself. */
@@ -507,6 +570,9 @@ async function makeSchool(url: string, onLost: () => void): Promise<SchoolScene>
   let ofScreen = 1;
   let keepsUp = 1;
   let rhythm = 16;
+  /** A flight keeps the points it left with: with others on the way, everything would stop to have the
+   * canvas made again. */
+  let isSteady = false;
   const AT_REST = 4_400_000;
   const ON_THE_WAY = isSmoothed ? 2 : 1.5;
   const sharp = (isTravelling: boolean) => {
@@ -549,6 +615,7 @@ async function makeSchool(url: string, onLost: () => void): Promise<SchoolScene>
     const top = taken.over + high * 0.015;
     const bottom = high * 0.985 - taken.under;
     const eye = camera.clone();
+    eye.fov = LENS;
     eye.setViewOffset(wide, high, 0, 0, wide, high);
     const spanFrom = (distance: number) => {
       eye.position.setFromSpherical(new Spherical(distance, over, around)).add(target);
@@ -706,7 +773,8 @@ async function makeSchool(url: string, onLost: () => void): Promise<SchoolScene>
     if (lifted !== wanted) lift(near(lifted, wanted));
     lightRooms(near);
     if (travels) watchPace(passed);
-    sharp(travels);
+    if (!isSteady) sharp(travels || landing);
+    isSteady = landing;
     renderer.render(scene, camera);
     if (!landing) signs();
     // Once it is seen where it was going to.
@@ -758,23 +826,31 @@ async function makeSchool(url: string, onLost: () => void): Promise<SchoolScene>
   canvas.addEventListener('wheel', () => (zoomed = true), { passive: true });
   controls.addEventListener('change', wake);
 
-  /** Each picture is read once, and stays with the school. */
+  /** The pictures of the last three rooms: a phone has no place in its graphics card for all of them. They
+   * are read away from the page, which goes on meanwhile, and so their first line is the top one. */
   const pictures = new Map<string, Promise<Texture | null>>();
   const pictureOf = (address: string | undefined) => {
     if (!address) return Promise.resolve(null);
-    if (!pictures.has(address))
-      pictures.set(
-        address,
-        new TextureLoader().loadAsync(address).then(
-          (texture) => {
-            texture.anisotropy = 4;
-            renderer.initTexture(texture);
-            return texture;
-          },
-          () => null,
-        ),
+    const picture =
+      pictures.get(address) ??
+      new ImageBitmapLoader().loadAsync(address).then(
+        (image) => {
+          const texture = Object.assign(new Texture(image), { anisotropy: 4, flipY: false });
+          texture.needsUpdate = true;
+          renderer.initTexture(texture);
+          return texture;
+        },
+        () => null,
       );
-    return pictures.get(address)!;
+    // The last asked for is the last to go.
+    pictures.delete(address);
+    pictures.set(address, picture);
+    if (pictures.size > 6) {
+      const [oldest, its] = [...pictures][0]!;
+      pictures.delete(oldest);
+      void its.then((texture) => texture?.dispose());
+    }
+    return picture;
   };
   const blank = new CanvasTexture(document.createElement('canvas'));
   /** The room it is seen from at first, rising from it, and whether it already was. */
@@ -783,7 +859,7 @@ async function makeSchool(url: string, onLost: () => void): Promise<SchoolScene>
   const fit = () => {
     [wide, high] = [canvas.clientWidth, canvas.clientHeight];
     ofScreen = devicePixelRatio * (canvas.getBoundingClientRect().width / wide);
-    sized = 0;
+    [sized, isSteady] = [0, false];
     camera.aspect = wide / high;
     taken = events.taken();
     raise(camera.view?.offsetY ?? 0);
@@ -803,25 +879,30 @@ async function makeSchool(url: string, onLost: () => void): Promise<SchoolScene>
     } else if (!moving) limit(standFor(floor, controls.getAzimuthalAngle(), 0.78).distance);
     wake();
   });
+  /** The room it stands at, and the one whose picture is thrown over the school now. */
+  let stood: End | null = null;
+  let thrown: End | null = null;
   /** Out of a flight: the school by itself again, for a finger to turn. */
   const rest = () => {
-    landing = false;
+    landing = isSteady = false;
+    [stood, thrown] = [null, null];
     dress('still');
     whole.matrix.identity();
     whole.matrixWorldNeedsUpdate = true;
-    projector.share.value = projector.round.value = sinking.share.value = 0;
+    projector.share.value = projector.round.value = projector.faint.value = 0;
+    sinking.share.value = 0;
     carpet.visible = false;
     camera.fov = LENS;
     Object.assign(controls, { enabled: true, minPolarAngle: 0.12, maxPolarAngle: 1.12 });
   };
   /** What the projector sees first, once, so that nothing behind it is painted. */
-  const measure = (from: PerspectiveCamera, isUp: boolean) => {
+  const measure = (from: PerspectiveCamera, isUp: boolean, { around, first }: View) => {
     const wasUp = upper.visible;
     upper.visible = isUp;
     carpet.visible = false;
     for (const { plate } of rooms) plate.visible = false;
     scene.overrideMaterial = measuring;
-    renderer.setRenderTarget(seenFirst);
+    renderer.setRenderTarget(first);
     renderer.render(scene, from);
     scene.overrideMaterial = null;
     renderer.setRenderTarget(around);
@@ -830,10 +911,217 @@ async function makeSchool(url: string, onLost: () => void): Promise<SchoolScene>
     upper.visible = wasUp;
   };
 
+  const focusOf = (fov: number) => high / 2 / Math.tan((fov * RADIANS) / 2);
+  /** An end of a flight, with the pictures of the room at hand. None when the page went away meanwhile. */
+  const endAt = async (
+    landed: Landing,
+    { box, plan, places, follow }: Picture,
+    view: View,
+  ): Promise<End | null> => {
+    landing = true;
+    const watching = events;
+    const [photo, school] = await Promise.all([pictureOf(plan.light), pictureOf(plan.school)]);
+    // The school may already be another page's.
+    if (events !== watching) return null;
+    Object.assign(controls, {
+      enabled: false,
+      minDistance: 0,
+      maxDistance: Infinity,
+      minPolarAngle: 0,
+      maxPolarAngle: Math.PI,
+    });
+    lit = null;
+    events.onSigns(new Map());
+    const { facing, board: boardAt, over, side, shift, across: sees, ratio } = landed;
+    const [wider, deeper] = plan.grown;
+    const { floor: its, corners, middle } = roomOf(plan.room);
+    /** The frame the picture was cut from, and where in it, in the picture's own points. */
+    const across = (plan.around[2] / 100) * plan.width;
+    const tall = across / ratio;
+    const [x, y] = [(-plan.around[0] / 100) * plan.width, (-plan.around[1] / 100) * plan.height];
+
+    const along = (from: Ground, to: Ground) => new Vector3(to[0] - from[0], 0, to[1] - from[1]);
+    const front = along(corners[0], corners[1]);
+    const deep = along(corners[0], corners[3]);
+    const [back, right] = {
+      front: [deep.clone().negate(), front.clone().negate()],
+      back: [deep.clone(), front.clone()],
+      left: [front.clone().negate(), deep.clone()],
+      right: [front.clone(), deep.clone().negate()],
+    }[facing] as [Vector3, Vector3];
+    const [halfDeep, halfWide] = [back.length() / 2, right.length() / 2];
+    back.normalize();
+    right.normalize();
+    const up = new Vector3(0, 1, 0);
+    const axes = new Matrix4().makeBasis(right, up, right.clone().cross(up));
+    const stretch = axes
+      .clone()
+      .multiply(new Matrix4().makeScale(wider, 1, deeper))
+      .multiply(axes.clone().invert());
+    const target = middle.clone().setY(middle.y + CAMERA.height);
+    const eye = right
+      .clone()
+      .multiplyScalar(Math.sin(side * RADIANS))
+      .addScaledVector(back, -Math.cos(side * RADIANS))
+      .multiplyScalar(Math.cos(over * RADIANS))
+      .setY(Math.sin(over * RADIANS))
+      .multiplyScalar(CAMERA.away);
+
+    // The projector: the camera the picture was taken with, in its own points.
+    const lens = (across * CAMERA.away) / sees;
+    const photographer = new PerspectiveCamera(
+      (2 * Math.atan(tall / 2 / lens)) / RADIANS,
+      ratio,
+      1,
+      400,
+    );
+    photographer.setViewOffset(across, tall, 0, -shift * across, across, tall);
+    photographer.position.copy(target).add(eye);
+    photographer.lookAt(target);
+    photographer.updateMatrixWorld();
+    const landedOn = stretchedRound(middle, stretch);
+    const backTo = landedOn.clone().invert();
+    const edge = middle.clone().addScaledVector(back, 0.012 / deeper - halfDeep);
+
+    /** Where a mark of the picture is in the school, as it is measured. */
+    const placeOf = ([left, top]: Point, on: Vector3, facingTo: Vector3) => {
+      const ray3 = new Vector3(
+        ((x + (left / 100) * plan.width) / across) * 2 - 1,
+        1 - ((y + (top / 100) * plan.height) / tall) * 2,
+        0.5,
+      )
+        .unproject(photographer)
+        .sub(photographer.position);
+      const reach = on.clone().sub(photographer.position).dot(facingTo) / ray3.dot(facingTo);
+      return photographer.position.clone().addScaledVector(ray3, reach).applyMatrix4(backTo);
+    };
+    const ground = [
+      [0, 0],
+      [across, 0],
+      [0, tall],
+      [across, tall],
+    ].map(([left, top]) =>
+      placeOf([((left! - x) / plan.width) * 100, ((top! - y) / plan.height) * 100], middle, up),
+    );
+    const faces = middle.clone().setY(middle.y + HEADS);
+    const seats = places.map((seat) => placeOf(seat, faces, up));
+    const farOf = seats.map((seat) =>
+      seat.clone().applyMatrix4(landedOn).distanceTo(photographer.position),
+    );
+    const board =
+      boardAt === facing
+        ? { on: middle.clone().addScaledVector(back, halfDeep * deeper), facing: back }
+        : { on: middle.clone().addScaledVector(right, -halfWide * wider), facing: right };
+    const screen = plan.screen.map((corner) => placeOf(corner, board.on, board.facing));
+
+    const thrownBy = new Matrix4()
+      .multiplyMatrices(photographer.projectionMatrix, photographer.matrixWorldInverse)
+      .multiply(landedOn);
+    const end: End = {
+      floor: its,
+      lens,
+      edge,
+      at: () => {
+        const seen = box();
+        const scale = seen.width / plan.width;
+        return {
+          target,
+          side: new Spherical().setFromVector3(eye),
+          focus: lens * scale,
+          x: wide / 2 - seen.left - (across / 2 - x) * scale,
+          y: high / 2 - seen.top - (tall / 2 + shift * across - y) * scale,
+          middle,
+          stretch,
+        };
+      },
+      take: () => {
+        const { width: seenWide, height: seenHigh } = box();
+        projector.room.value = photo ?? blank;
+        projector.school.value = school ?? blank;
+        projector.around.value = view.around.texture;
+        projector.depth.value = view.first.depthTexture;
+        projector.view.value.copy(thrownBy);
+        projector.frame.value.set(across, tall);
+        projector.cut.value.set(x, y, plan.width, plan.height);
+        projector.shade.value.set(26 / seenHigh, 13 / seenWide, 13 / seenHigh);
+        sinking.ahead.value.copy(back).negate();
+        carpet.geometry.setFromPoints(ground).setIndex([0, 1, 2, 2, 1, 3]);
+      },
+      follow: (focus) => {
+        const seen = box();
+        const scale = seen.width / plan.width;
+        const now = (point: Vector3) => point.clone().applyMatrix4(whole.matrix);
+        follow(
+          seen,
+          seats.map((seat, index) => {
+            const place3 = now(seat);
+            const size = focus / place3.distanceTo(camera.position);
+            const { x: left, y: top } = onScreen(place3.x, place3.y, place3.z);
+            return { x: left, y: top, scale: size / ((lens * scale) / farOf[index]!) };
+          }),
+          screen.map((corner) => {
+            const { x: left, y: top, z } = now(corner);
+            return onScreen(left, top, z);
+          }),
+        );
+      },
+    };
+    // In the shape of the picture's frame, as large on its longer side.
+    const [wideAs, highAs] = ratio > 1 ? [1, 1 / ratio] : [ratio, 1];
+    view.around.setSize(1200 * wideAs, 1200 * highAs);
+    view.first.setSize(1400 * wideAs, 1400 * highAs);
+    end.take();
+    whole.matrix.copy(landedOn);
+    whole.matrixWorldNeedsUpdate = true;
+    sinking.from.value.copy(edge).applyMatrix4(landedOn);
+    sinking.share.value = 1;
+    measure(photographer, its === 'cima', view);
+    thrown = null;
+    dress('flying');
+    return end;
+  };
+  /** One moment of a flight: so near to a room's picture, from 0 to 1, on the way from another stand. */
+  const moment = (other: Stand, end: End, near: number, { photo, round, sink }: Coming) => {
+    const to = end.at();
+    const part = (a: number, b: number) => between(a, b, near);
+    const middle = other.middle.clone().lerp(to.middle, near);
+    const stretch = to.stretch.elements.map((value, at) =>
+      part(other.stretch.elements[at]!, value),
+    );
+    whole.matrix.copy(stretchedRound(middle, new Matrix4().fromArray(stretch)));
+    whole.matrixWorldNeedsUpdate = true;
+    const focus = other.focus * (to.focus / other.focus) ** near;
+    camera.fov = (2 * Math.atan(high / 2 / focus)) / RADIANS;
+    camera.setViewOffset(wide, high, part(other.x, to.x), part(other.y, to.y), wide, high);
+    const away = other.side.radius * (to.side.radius / other.side.radius) ** near;
+    place(
+      other.target.clone().lerp(to.target, near),
+      away,
+      other.side.theta + turnBetween(other.side, to.side) * near,
+      part(other.side.phi, to.side.phi),
+    );
+    camera.updateMatrixWorld();
+    if (thrown !== end) end.take();
+    thrown = end;
+    projector.measured.value.copy(whole.matrix).invert();
+    projector.share.value = Math.max(0.0001, partOf(near, ...photo));
+    projector.round.value = partOf(near, round, 1);
+    projector.far.value = Math.max(
+      0,
+      -Math.log2((focus / away) * (CAMERA.away / end.lens) * sized),
+    );
+    carpet.visible = projector.round.value > 0;
+    sinking.from.value.copy(end.edge).applyMatrix4(whole.matrix);
+    sinking.share.value = partOf(near, sink, 0.9);
+    return focus;
+  };
+  const travel = (ms: number, step: (share: number) => void) =>
+    new Promise<void>((done) => move(ms, step, done, glide));
+
   // Every paint is prepared, and all of it is in the graphics card, before anybody asks to see it.
   projector.room.value = projector.school.value = blank;
-  projector.around.value = around.texture;
-  projector.depth.value = seenFirst.depthTexture;
+  projector.around.value = views.to.around.texture;
+  projector.depth.value = views.to.first.depthTexture;
   renderer.setSize(8, 8, false);
   renderer.shadowMap.needsUpdate = true;
   for (const paint of ['still', 'flying'] as const) {
@@ -845,7 +1133,7 @@ async function makeSchool(url: string, onLost: () => void): Promise<SchoolScene>
     renderer.render(scene, camera);
     await breathe();
   }
-  measure(camera, true);
+  for (const view of Object.values(views)) measure(camera, true, view);
   rest();
 
   return {
@@ -908,230 +1196,98 @@ async function makeSchool(url: string, onLost: () => void): Promise<SchoolScene>
         then,
       );
     },
-    fly: async (way, id, landed, { box, plan, places, follow }, { begun, done }) => {
-      const { facing, board: boardAt, over, side, shift, wider, heads } = landed;
-      const { floor: its, corners, middle } = roomOf(id);
-      landing = true;
-      const watching = events;
-      const [photo, school] = await Promise.all([pictureOf(plan.light), pictureOf(plan.school)]);
-      // The page went away meanwhile, and the school may already be another's.
-      if (events !== watching) return;
-      const across2 = (plan.around[2] / 100) * plan.width;
-      const high2 = across2 / CAMERA.ratio;
-      const [x, y] = [(-plan.around[0] / 100) * plan.width, (-plan.around[1] / 100) * plan.height];
+    stand: async (landed, picture) => {
+      const end = await endAt(landed, picture, views.from);
+      if (!end) return false;
+      stood = end;
+      floor = end.floor;
+      if (floor === 'baixo') lift(1);
+      shaped = true;
+      fit();
+      sharp(true);
+      isSteady = true;
+      moment(end.at(), end, 1, landingBy(0));
+      renderer.render(scene, camera);
+      return true;
+    },
+    fly: async (landed, picture) => {
+      const from = stood;
+      const end = await endAt(landed, picture, views.to);
+      if (!end) return;
       // A room downstairs is under another: the upper floor goes on the way in, and comes back.
-      floor = way === 'in' ? its : 'cima';
-      if (way === 'out') {
-        if (its === 'baixo') lift(1);
-        shaped = true;
-        fit();
-        const { target, distance, shift: up1 } = standFor('cima', firstSide(), 0.78);
-        raise(up1);
-        place(target, distance, firstSide(), 0.78);
+      floor = end.floor;
+      if (from) {
+        projector.faint.value = 1;
+        await travel(SLIDE_MS, (share) => {
+          // The page is already of the room it goes to: whoever was in the other one is not in it.
+          if (share < 0.5) moment(end.at(), from, 1 - share, SLIDING);
+          else end.follow(moment(from.at(), end, share, SLIDING));
+        });
+        return;
       }
-      Object.assign(controls, {
-        enabled: false,
-        minDistance: 0,
-        maxDistance: Infinity,
-        minPolarAngle: 0,
-        maxPolarAngle: Math.PI,
-      });
-      lit = null;
-      events.onSigns(new Map());
-      const along = (from: Ground, to: Ground) => new Vector3(to[0] - from[0], 0, to[1] - from[1]);
-      const across = along(corners[0], corners[1]);
-      const deep = along(corners[0], corners[3]);
-      const [back, right] = {
-        front: [deep.clone().negate(), across.clone().negate()],
-        back: [deep.clone(), across.clone()],
-        left: [across.clone().negate(), deep.clone()],
-        right: [across.clone(), deep.clone().negate()],
-      }[facing] as [Vector3, Vector3];
-      const [halfDeep, halfWide] = [back.length() / 2, right.length() / 2];
-      back.normalize();
-      right.normalize();
-      sinking.ahead.value.copy(back).negate();
-      sinking.from.value.copy(middle).addScaledVector(back, -halfDeep + 0.012);
-
-      const radians = Math.PI / 180;
-      const up = new Vector3(0, 1, 0);
-      const target = middle.clone().setY(middle.y + CAMERA.height);
-      const eye = right
-        .clone()
-        .multiplyScalar(Math.sin(side * radians))
-        .addScaledVector(back, -Math.cos(side * radians))
-        .multiplyScalar(Math.cos(over * radians))
-        .setY(Math.sin(over * radians))
-        .multiplyScalar(CAMERA.away);
-      const to = new Spherical().setFromVector3(eye);
-      const there = new Matrix4()
-        .makeTranslation(middle)
-        .multiply(new Matrix4().makeBasis(right, up, right.clone().cross(up)));
-      const home = there.clone().invert();
-      const stretched = (share: number) =>
-        there
-          .clone()
-          .multiply(new Matrix4().makeScale(between(1, wider, share), 1, 1))
-          .multiply(home);
-
-      // The projector: the camera the picture was taken with, in its own points.
-      const lens = (across2 * CAMERA.away) / CAMERA.across;
-      const eyeOfPhoto = new PerspectiveCamera(
-        (2 * Math.atan(high2 / 2 / lens)) / radians,
-        across2 / high2,
-        1,
-        400,
-      );
-      eyeOfPhoto.setViewOffset(across2, high2, 0, -shift * across2, across2, high2);
-      eyeOfPhoto.position.copy(target).add(eye);
-      eyeOfPhoto.lookAt(target);
-      eyeOfPhoto.updateMatrixWorld();
-      const wide3 = stretched(1);
-      const { width: seenWide, height: seenHigh } = box();
-      projector.room.value = photo ?? blank;
-      projector.school.value = school ?? blank;
-      projector.view.value
-        .multiplyMatrices(eyeOfPhoto.projectionMatrix, eyeOfPhoto.matrixWorldInverse)
-        .multiply(wide3);
-      projector.frame.value.set(across2, high2);
-      projector.cut.value.set(x, y, plan.width, plan.height);
-      projector.shade.value.set(26 / seenHigh, 13 / seenWide, 13 / seenHigh);
-      whole.matrix.copy(wide3);
-      whole.matrixWorldNeedsUpdate = true;
-      sinking.share.value = 1;
-      measure(eyeOfPhoto, its === 'cima');
-      sinking.share.value = 0;
-      dress('flying');
-
-      // Where the marks of the picture are in the school, as it is measured.
-      const backTo = wide3.clone().invert();
-      const placeOf = ([left, top]: Point, on: Vector3, facingTo: Vector3) => {
-        const ray3 = new Vector3(
-          ((x + (left / 100) * plan.width) / across2) * 2 - 1,
-          1 - ((y + (top / 100) * plan.height) / high2) * 2,
-          0.5,
-        )
-          .unproject(eyeOfPhoto)
-          .sub(eyeOfPhoto.position);
-        const reach = on.clone().sub(eyeOfPhoto.position).dot(facingTo) / ray3.dot(facingTo);
-        return eyeOfPhoto.position.clone().addScaledVector(ray3, reach).applyMatrix4(backTo);
-      };
-      const ground = [
-        [0, 0],
-        [across2, 0],
-        [0, high2],
-        [across2, high2],
-      ].map(([left, top]) =>
-        placeOf([((left! - x) / plan.width) * 100, ((top! - y) / plan.height) * 100], middle, up),
-      );
-      carpet.geometry.setFromPoints(ground).setIndex([0, 1, 2, 2, 1, 3]);
-      const seats = places.map((seat) => placeOf(seat, middle.clone().setY(middle.y + heads), up));
-      const farOf = seats.map((seat) =>
-        seat.clone().applyMatrix4(wide3).distanceTo(eyeOfPhoto.position),
-      );
-      const board =
-        boardAt === facing
-          ? { on: middle.clone().addScaledVector(back, halfDeep), facing: back }
-          : { on: middle.clone().addScaledVector(right, -halfWide * wider), facing: right };
-      const screen = plan.screen.map((corner) => placeOf(corner, board.on, board.facing));
-
-      const start = {
+      const start: Stand = {
+        ...end.at(),
         target: controls.target.clone(),
         side: new Spherical().setFromVector3(camera.position.clone().sub(controls.target)),
-        focus: high / 2 / Math.tan((camera.fov * radians) / 2),
+        focus: focusOf(LENS),
         x: camera.view?.offsetX ?? 0,
         y: camera.view?.offsetY ?? 0,
+        stretch: new Matrix4(),
       };
-      // By the shortest way round.
-      const turn = Math.atan2(
-        Math.sin(to.theta - start.side.theta),
-        Math.cos(to.theta - start.side.theta),
-      );
-      /** From this far round the picture would show its other side. */
-      const [from, whole2] = Math.abs(turn) > 1 ? [0.55, 0.88] : [0.1, 0.5];
-      const part = (share: number, a: number, b: number) =>
-        Math.min(1, Math.max(0, (share - a) / (b - a)));
-      const step = (share: number) => {
-        // How the picture's own camera falls on this canvas, with the page as it is now.
-        const seen1 = box();
-        const scale = seen1.width / plan.width;
-        const focus = lens * scale;
-        const centre = {
-          x: seen1.left + (across2 / 2 - x) * scale,
-          y: seen1.top + (high2 / 2 + shift * across2 - y) * scale,
-        };
-        whole.matrix.copy(stretched(share));
-        whole.matrixWorldNeedsUpdate = true;
-        projector.measured.value.copy(whole.matrix).invert();
-        projector.share.value = Math.max(0.0001, part(share, from, whole2));
-        projector.round.value = part(share, 0.45, 1);
-        carpet.visible = projector.round.value > 0;
-        sinking.share.value = part(share, 0.3, 0.9);
-        const now = start.focus * (focus / start.focus) ** share;
-        camera.fov = (2 * Math.atan(high / 2 / now)) / radians;
-        camera.setViewOffset(
-          wide,
-          high,
-          between(start.x, wide / 2 - centre.x, share),
-          between(start.y, high / 2 - centre.y, share),
-          wide,
-          high,
-        );
-        const away = start.side.radius * (to.radius / start.side.radius) ** share;
-        place(
-          start.target.clone().lerp(target, share),
-          away,
-          start.side.theta + turn * share,
-          between(start.side.phi, to.phi, share),
-        );
-        camera.updateMatrixWorld();
-        projector.far.value = Math.max(0, -Math.log2((now / away) * (CAMERA.away / lens) * sized));
-        if (share < NEAR) return;
-        const seen = (point: Vector3) => {
-          const now3 = point.clone().applyMatrix4(whole.matrix);
-          return { now3, at: onScreen(now3.x, now3.y, now3.z) };
-        };
-        follow(
-          seen1,
-          seats.map((seat, index) => {
-            const { now3, at: spot } = seen(seat);
-            const size1 = now / now3.distanceTo(camera.position);
-            return { x: spot.x, y: spot.y, scale: size1 / (focus / farOf[index]!) };
-          }),
-          screen.map((corner) => seen(corner).at),
-        );
+      const coming = landingBy(turnBetween(start.side, end.at().side));
+      await travel(FLIGHT_MS, (share) => {
+        const focus = moment(start, end, share, coming);
+        if (share >= NEAR) end.follow(focus);
+      });
+    },
+    leave: async () => {
+      const from = stood!;
+      floor = 'cima';
+      const { target, distance, shift } = standFor('cima', firstSide(), 0.78);
+      const up: Stand = {
+        ...from.at(),
+        target,
+        side: new Spherical(distance, 0.78, firstSide()),
+        focus: focusOf(LENS),
+        x: 0,
+        y: shift,
+        stretch: new Matrix4(),
       };
-      if (way === 'in') return move(FLIGHT_MS, step, done, glide);
-      step(1);
-      sharp(false);
-      renderer.render(scene, camera);
-      begun?.();
-      move(
-        FLIGHT_MS,
-        (share) => step(1 - share),
-        () => {
-          rest();
-          limit(start.side.radius);
-          done();
-          wake();
-        },
-        glide,
-      );
+      const coming = landingBy(turnBetween(up.side, from.at().side));
+      await travel(FLIGHT_MS, (share) => {
+        const focus = moment(up, from, 1 - share, coming);
+        if (1 - share >= NEAR) from.follow(focus);
+      });
+      rest();
+      limit(distance);
+      wake();
     },
   };
 }
 /** The school is made once, before it is asked for when there is time, and waits for the next time it
  * is opened. If the browser takes it out of the graphics card, it is made again. */
 let made: Promise<SchoolScene> | undefined;
+/** It is made, and may be asked for with nothing to wait for. */
+let isMade = false;
+export const isSchoolReady = () => isMade;
 /** Asked once: a browser that has no 3D does not get it later, and the model would be read for nothing. */
 let has3D: boolean | undefined;
 export const theSchool = (url: string): Promise<SchoolScene> => {
   has3D ??= document.createElement('canvas').getContext('webgl2') !== null;
   if (!has3D) return Promise.reject(new Error('This browser has no 3D'));
-  const forget = () => (made = undefined);
-  made ??= makeSchool(url, forget).catch((cause: unknown) => {
-    forget();
-    throw cause;
-  });
+  const forget = () => {
+    made = undefined;
+    isMade = false;
+  };
+  made ??= makeSchool(url, forget).then(
+    (school) => {
+      isMade = true;
+      return school;
+    },
+    (cause: unknown) => {
+      forget();
+      throw cause;
+    },
+  );
   return made;
 };

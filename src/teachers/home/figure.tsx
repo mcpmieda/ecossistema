@@ -2,33 +2,28 @@ import type { CSSProperties, ReactNode } from 'react';
 import { usePhoto, useShade } from '../photo';
 import type { Student } from '../school';
 import type { Plan } from './plans';
-import { landingIn } from './school-rooms';
+import { CAMERA, landingIn } from './school-rooms';
 import './figure.css';
 
 const LAYERS = import.meta.glob<string>('./assets/alunos/*.webp', {
   eager: true,
   import: 'default',
 });
-/** The cameras the rooms were drawn with: a metre at the middle of the room, and how far down the
- * picture something is twice as near, both in the picture's own points. */
-const CAMERAS = {
-  side: { file: 'porta', metre: 116.7, near: 1483 },
-  behind: { file: 'atras', metre: 116.7, near: 1483 },
-  phone: { file: 'celular', metre: 100, near: 2240 },
-};
-type FigureSize = keyof typeof CAMERAS;
-/** From the door the class is seen from the side or, where the board is ahead, from behind. */
-export const sizeIn = ({ room }: Plan, phone: boolean): FigureSize => {
-  if (phone) return 'phone';
-  const { facing, board } = landingIn(room, false);
-  return facing === board ? 'behind' : 'side';
-};
-
-/** How many points a metre has at a seat, so that whoever is nearer is larger. */
-export function metreAt(plan: Plan, size: FigureSize, y: number) {
-  const { metre, near } = CAMERAS[size];
-  const middle = plan.seats.reduce((sum, [, at]) => sum + at, 0) / plan.seats.length;
-  return (metre / plan.width) * 1000 * (1 + ((y - middle) / 100) * (plan.height / near));
+/** How the students of a room are drawn, in the camera of its picture: from the side or, where the
+ * board is across from the door, from behind. */
+export function figuresIn(plan: Plan, phone: boolean) {
+  const { facing, board, across, over } = landingIn(plan.room, phone);
+  /** Of the picture's own points: a metre at the middle of the room, and how far down something is
+   * twice as near. */
+  const metre = (plan.around[2] / 100) * (plan.width / across);
+  const near = metre * CAMERA.away * Math.tan((over * Math.PI) / 180);
+  const middle = plan.desks.reduce((sum, [, y]) => sum + y, 0) / plan.desks.length;
+  return {
+    drawn: `${phone ? 'celular' : 'porta'}-${facing === board ? 'atras' : 'lado'}`,
+    /** How many points a metre has at a seat, so that whoever is nearer is larger. */
+    metreAt: (y: number) =>
+      (metre / plan.width) * 1000 * (1 + ((y - middle) / 100) * (plan.height / near)),
+  };
 }
 
 /** Shades of skin and the hair that shows round the photo, so that no two look like copies. A boy's
@@ -51,24 +46,19 @@ function lookOf({ id, sex }: Student) {
  * move on their own, slowly and out of step with the others. */
 export function Figure({
   student,
-  size,
+  drawn,
   index,
   children,
-}: Readonly<{ student: Student; size: FigureSize; index: number; children: ReactNode }>) {
+}: Readonly<{ student: Student; drawn: string; index: number; children: ReactNode }>) {
   const { skin: lot, hair } = lookOf(student);
   const skin = useShade(usePhoto(student)) ?? lot;
   const layer = (name: string) => (
-    <img
-      src={LAYERS[`./assets/alunos/${CAMERAS[size].file}-${name}.webp`]}
-      alt=""
-      draggable={false}
-    />
+    <img src={LAYERS[`./assets/alunos/${drawn}-${name}.webp`]} alt="" draggable={false} />
   );
   return (
     <span className="tr-sitting">
       <span
         className="tr-figure"
-        data-size={size}
         data-way={index % 3}
         style={{ '--late': `${-((index * 2.7) % 11)}s` } as CSSProperties}
       >

@@ -1,5 +1,5 @@
 /* A student at the desk. All in metres (--m) from the middle of the head, which is on the seat's own
- * mark: the layers were drawn in the camera of the room's picture. */
+ * mark: the layers were drawn in the camera of the room's picture, which is one of four. */
 .tr-sitting {
   position: relative;
   display: block;
@@ -7,42 +7,44 @@
   height: var(--face);
 }
 .tr-figure {
-  --wide: 1.02;
-  --high: 1.3;
-  --left: -0.6;
-  --top: -0.25;
-  --hip: 61.8% 56.7%;
-  --shoulder: 59.8% 40%;
-  --lower: -0.065;
-  --behind: 0.07;
-
   position: absolute;
-  /* The mark is over the chair's middle, a little lower than this head. */
-  top: calc(50% + var(--lower) * var(--m) * 1px);
-  left: calc(50% + var(--behind) * var(--m) * 1px);
+  top: 50%;
+  left: 50%;
   width: calc(var(--wide) * var(--m) * 1px);
   height: calc(var(--high) * var(--m) * 1px);
   margin: calc(var(--top) * var(--m) * 1px) 0 0 calc(var(--left) * var(--m) * 1px);
 }
-.tr-figure[data-size='behind'] {
-  --wide: 0.72;
-  --high: 1.46;
-  --left: -0.36;
-  --top: -0.36;
-  --hip: 50% 57.5%;
-  --shoulder: 68.7% 38%;
-  --lower: -0.17;
-  --behind: 0;
+.tr-room[data-drawn='porta-lado'] {
+  --wide: 0.8;
+  --high: 1.16;
+  --left: -0.5;
+  --top: -0.225;
+  --hip: 66.2% 58%;
+  --shoulder: 62.6% 42.3%;
 }
-.tr-figure[data-size='phone'] {
-  --wide: 0.72;
-  --high: 1.38;
-  --left: -0.36;
-  --top: -0.42;
-  --hip: 50% 59%;
-  --shoulder: 68.7% 41%;
-  --lower: -0.1;
-  --behind: 0;
+.tr-room[data-drawn='porta-atras'] {
+  --wide: 0.54;
+  --high: 0.9;
+  --left: -0.261;
+  --top: -0.213;
+  --hip: 48% 75.4%;
+  --shoulder: 73.2% 44.5%;
+}
+.tr-room[data-drawn='celular-lado'] {
+  --wide: 0.78;
+  --high: 0.96;
+  --left: -0.48;
+  --top: -0.219;
+  --hip: 65.4% 55.9%;
+  --shoulder: 62.8% 47.7%;
+}
+.tr-room[data-drawn='celular-atras'] {
+  --wide: 0.52;
+  --high: 0.56;
+  --left: -0.26;
+  --top: -0.202;
+  --hip: 50% 97.4%;
+  --shoulder: 76% 59.9%;
 }
 .tr-figure img,
 .tr-body,
@@ -58,8 +60,8 @@
   animation: tr-sway 7s var(--late) ease-in-out infinite;
   transform-origin: var(--hip);
 }
-/* From the door the arm is in front of the body; from behind, on the other side of it. */
-.tr-figure[data-size='side'] .tr-arm {
+/* From the side the arm is in front of the body; from behind, on the other side of it. */
+.tr-room[data-drawn$='lado'] .tr-arm {
   z-index: 1;
 }
 .tr-arm {
@@ -122,7 +124,7 @@
 }
 
 .tr-room[data-figures='true'] .tr-students button {
-  --face: calc(var(--m) * 0.31px);
+  --face: calc(var(--m) * 0.34px);
 
   top: calc(var(--face) / -2);
 }
@@ -131,48 +133,27 @@
     0 0 0 1.5px #fff,
     0 0 0 3.5px var(--level);
 }
-/* The name is at the body's back, as high as it can be: under it is the head of whoever is in front. */
+/* Under the face and clear of the row in front, with the shoulders in sight. */
 .tr-room[data-figures='true'] .tr-students button > span + span {
-  align-self: flex-start;
-  margin: calc(var(--m) * 0.06px) 0 0 calc(38px - var(--m) * 0.04px);
+  margin-top: calc(var(--m) * 0.07px);
   font-size: clamp(9.5px, var(--m) * 0.16px, 12px);
 }
-/* Seen from behind, the row in front would cover it there: it goes beside the head. */
-.tr-room[data-figures='true'] .tr-students button:has([data-size='behind']) > span + span {
-  margin: calc(var(--face) * -0.5 - 7px) 0 0 calc(40px + var(--face) * 0.5);
-}
-/* With no desk, and so no body, it is right under the face. */
-.tr-room[data-figures='true'] .tr-students button:not(:has(.tr-figure)) > span + span {
-  align-self: center;
-  margin: calc(var(--face) * -0.12) 0 0;
-}
-.tr-students button:has([data-size='behind']) b {
-  right: calc(50% + var(--face) * 0.42);
-  left: auto;
+/* From behind, the face leaves more of the body to be seen round it. */
+.tr-room[data-figures='true'][data-drawn$='atras'] .tr-students button {
+  --face: calc(var(--m) * 0.32px);
 }
 @media (max-width: 759px) {
-  .tr-room[data-figures='true'] .tr-students {
-    --name: 9px;
-  }
   .tr-room[data-figures='true'] .tr-students button {
-    --face: calc(var(--m) * 0.35px);
+    --face: calc(var(--m) * 0.37px);
   }
   .tr-room[data-figures='true'] .tr-students .avatar {
     box-shadow:
       0 0 0 1px #fff,
       0 0 0 2.5px var(--level);
   }
-  /* A larger body for its place, or it would hardly be seen. */
-  .tr-figure {
-    scale: 1.2;
-    transform-origin: 50% 30.4%;
-  }
-  .tr-figure .tr-head {
-    scale: 0.8333;
-  }
   .tr-room[data-figures='true'] .tr-students button > span + span {
-    padding: 0 4px;
-    margin: calc(var(--m) * 0.05px) 0 0 calc(31px + var(--m) * 0.13px);
+    padding: 0 3px;
     font-size: 9px;
+    letter-spacing: -0.01em;
   }
 }

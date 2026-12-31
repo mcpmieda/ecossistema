@@ -23,7 +23,7 @@
 :is(.tl-dark, .tl-beam)[data-off] {
   display: none;
 }
-:where(:has(> .tl-light)) {
+:where([data-lantern]) {
   position: relative;
 }
 .tl-light {

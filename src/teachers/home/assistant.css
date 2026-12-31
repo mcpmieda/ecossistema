@@ -629,7 +629,7 @@
     flex: none;
   }
   /* As much as the field takes with an answer over it: what is last on the page is never under it. */
-  .tr:has(.ta) > main {
+  .tr[data-robot='true'] > main {
     padding-bottom: calc(204px + var(--under));
   }
   .tr[data-page='hoje'] > main {

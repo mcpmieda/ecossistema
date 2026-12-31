@@ -1,7 +1,8 @@
 import './invented-school';
+import { PerspectiveCamera, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { desksOf, planOf, seatsFor, type Point } from '../../src/teachers/home/plans';
-import { SCHOOL_ROOMS } from '../../src/teachers/home/school-rooms';
+import { CAMERA, landingIn, SCHOOL_ROOMS } from '../../src/teachers/home/school-rooms';
 import { seated, seatName } from '../../src/teachers/home/seating';
 import {
   hasStarted,
@@ -25,19 +26,65 @@ const students = (count: number): Student[] =>
   }));
 
 describe('the eight rooms', () => {
-  it.each(ROOMS)('room %i has the same desks from the door and on a phone', (room) => {
-    const door = planOf(room, 'door');
-    const phone = planOf(room, 'phone');
-    expect(phone.seats).toHaveLength(door.seats.length);
-    expect(phone.across).toBe(door.across);
-    expect(door.seats.length % door.across).toBe(0);
-    for (const [x, y] of [...door.seats, ...phone.seats]) {
-      expect(x).toBeGreaterThan(0);
-      expect(x).toBeLessThan(100);
-      expect(y).toBeGreaterThan(0);
-      expect(y).toBeLessThan(100);
+  it.each(ROOMS)('room %i has a chair for everyone in the largest class', (room) => {
+    const desks = desksOf(room);
+    const seats = seated([], students(35), desks);
+    expect(seats).toHaveLength(desks.seats);
+    expect(seats.filter(Boolean)).toHaveLength(35);
+    expect(seats[desks.sheriff]).toBeNull();
+    for (const view of ['door', 'phone', 'above'] as const) {
+      const plan = planOf(room, view);
+      expect(plan.seats).toHaveLength(desks.seats);
+      expect(Math.min(...plan.seats.flat())).toBeGreaterThan(0);
+      expect(Math.max(...plan.seats.flat())).toBeLessThan(100);
     }
   });
+  /** The flight over the school ends on the picture: the same camera sees the walls at its edges. */
+  it.each(ROOMS.flatMap((room) => [[room, 'door'] as const, [room, 'phone'] as const]))(
+    'room %i is seen from its door by the camera of its picture (%s)',
+    (room, view) => {
+      const { corners, y } = SCHOOL_ROOMS[room]!;
+      const { facing, over, side, shift, across, ratio } = landingIn(room, view === 'phone');
+      const { around, grown, width, height } = planOf(room, view);
+      const [front, deep] = [corners[1], corners[3]].map(([x, z]) =>
+        Math.hypot(x - corners[0][0], z - corners[0][1]),
+      );
+      const isAcross = facing === 'front' || facing === 'back';
+      const wide = (isAcross ? front! : deep!) * grown[0];
+      const long = (isAcross ? deep! : front!) * grown[1];
+      const [up, turn] = [(over * Math.PI) / 180, (side * Math.PI) / 180];
+      const camera = new PerspectiveCamera(
+        (2 * Math.atan(across / ratio / 2 / CAMERA.away) * 180) / Math.PI,
+        ratio,
+      );
+      camera.setViewOffset(1, 1 / ratio, 0, -shift, 1, 1 / ratio);
+      camera.position
+        .set(Math.sin(turn) * Math.cos(up), Math.sin(up), Math.cos(turn) * Math.cos(up))
+        .multiplyScalar(CAMERA.away)
+        .setY(Math.sin(up) * CAMERA.away + CAMERA.height);
+      camera.lookAt(0, CAMERA.height, 0);
+      camera.updateMatrixWorld();
+      const frame = { wide: (around[2] / 100) * width, x: around[0] / 100, y: around[1] / 100 };
+      const seen = [-1, 1].flatMap((x) =>
+        [-1, 1].flatMap((z) =>
+          [0, 2.7].map((high) => {
+            const at = new Vector3((x * wide) / 2, high, (z * long) / 2).project(camera);
+            return [
+              frame.x + ((at.x + 1) / 2) * (frame.wide / width),
+              frame.y + ((1 - at.y) / 2) * (frame.wide / ratio / height),
+            ] as const;
+          }),
+        ),
+      );
+      expect(y).toBeLessThan(0);
+      const [across1, down] = [seen.map(([x]) => x), seen.map(([, z]) => z)];
+      // The walls are up to 0.25 m thick, and the school grows with them.
+      expect(Math.min(...across1)).toBeCloseTo(0.02, 1);
+      expect(Math.max(...across1)).toBeCloseTo(0.98, 1);
+      expect(Math.min(...down)).toBeCloseTo(0.02, 1);
+      expect(Math.max(...down)).toBeCloseTo(0.98, 1);
+    },
+  );
   it('draws a class without a room in one of them', () => {
     expect(planOf(undefined, 'door').light).toBeTruthy();
     expect(planOf(99, 'phone').light).toBeTruthy();
@@ -115,16 +162,16 @@ describe('who sits where', () => {
     expect(left[before.indexOf('s0')]).toBeNull();
   });
   it('has a place of its own for everyone in a class larger than the room', () => {
-    const seats = seated([], students(32), desks);
-    expect(seats).toHaveLength(33);
-    expect(seats.filter(Boolean)).toHaveLength(32);
+    const seats = seated([], students(40), desks);
+    expect(seats).toHaveLength(41);
+    expect(seats.filter(Boolean)).toHaveLength(40);
     const names = seats.map((_, seat) => seatName(seat, desks));
-    expect(new Set(names).size).toBe(33);
-    expect(names.at(-1)).toBe('8ª vaga à frente das carteiras');
+    expect(new Set(names).size).toBe(41);
+    expect(names.at(-1)).toBe('5ª vaga à frente das carteiras');
   });
   it('counts the lines from the door, wherever it is', () => {
     expect(seatName(0, desksOf(3))).toBe('1ª carteira da fila da porta');
-    expect(seatName(0, desksOf(8))).toBe('1ª carteira da 5ª fila');
+    expect(seatName(0, desksOf(8))).toBe('1ª carteira da 6ª fila');
     expect(seatName(desksOf(8).across * 2 - 1, desksOf(8))).toBe('2ª carteira da fila da porta');
   });
 });

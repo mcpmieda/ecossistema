@@ -60,7 +60,7 @@ export function SeatingMap({
   onCallOrder?: () => void;
 }>) {
   const { across, sheriff } = desks;
-  const view = planOf(group.room, phone ? 'phone' : 'above');
+  const view = planOf(group.room, 'above');
   const seats = seatsFor(view, seating.length);
   const kept = seats[sheriff]!;
   const { stage, scale } = useStage(phone ? 0.39 : 0.9);
@@ -196,7 +196,8 @@ export function SeatingMap({
               aspectRatio: `${view.width} / ${view.height}`,
               '--scale': scale,
               '--ratio': view.width / view.height,
-              '--row': view.row,
+              /** From one row to the next, where they are closest. */
+              '--row': seats[across]![1] - seats[0]![1],
             } as CSSProperties
           }
         >

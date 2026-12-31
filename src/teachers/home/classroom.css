@@ -618,8 +618,7 @@
   transition: none;
 }
 /* From above, the board is right under the top of the wall. */
-.tm-stage,
-.tr-room[data-view='above'] .tr-place {
+.tm-stage {
   --up: -12px;
 }
 .tr-school {
@@ -718,11 +717,6 @@
   opacity: 1;
 }
 .tr-students {
-  /* A face and its name take what there is from one row to the next, the name over its own face. */
-  --face: clamp(22px, 7.7px * var(--row) * var(--scale) / var(--ratio), 40px);
-  --name: clamp(10px, var(--face) * 0.42, 14px);
-  --over: calc(var(--face) * 0.28);
-
   position: absolute;
   inset: 0;
   padding: 0;
@@ -785,11 +779,9 @@
 .tr-students button > span + span {
   position: relative;
   padding: 0 6px 1px;
-  margin-top: calc(var(--over) * -1);
   border-radius: 99px;
   background: rgb(18 20 52 / 0.84);
   color: #fff;
-  font-size: var(--name);
   font-weight: 500;
   line-height: 1.3;
   white-space: nowrap;
@@ -1125,12 +1117,6 @@
     width: 100%;
     margin: 0;
   }
-  /* The name over its own face, clear of the row behind. */
-  .tr-students {
-    --face: 23px;
-    --name: 10px;
-    --over: 7px;
-  }
   .tr-students button {
     width: 62px;
     left: -31px;
@@ -1164,8 +1150,8 @@
     box-shadow: 0 0 0 1.5px var(--level);
   }
   .tr-foot {
-    flex-wrap: wrap;
-    padding: 6px 16px 4px;
+    gap: 8px;
+    padding: 6px 12px 4px;
   }
   .tr-caption {
     gap: 4px 12px;

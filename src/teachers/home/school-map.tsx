@@ -1,6 +1,7 @@
 import { Button } from '@heroui/react';
 import { Hand, X } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { flushSync } from 'react-dom';
 import { DeskChoiceV1 } from '../../shared/ui/desk-v1';
 import type { SchoolClass } from '../school';
 import { subjectName } from '../subjects';
@@ -10,13 +11,36 @@ import { projection, SCREEN_WIDTH } from './room';
 import { theSchool, type Picture, type SchoolScene, type Sign } from './school-scene';
 import './school-map.css';
 
-/** Has the school made, and the pictures of these rooms at hand, before anybody asks for them. */
-export const prepareSchool = async (plans: readonly Plan[]) => {
+export { isSchoolReady } from './school-scene';
+/** Has the school made and the pictures of the room it may leave from at hand, and those of the rooms
+ * it may go to on the device, before anybody asks for them. */
+export const prepareSchool = async (here: Plan | null, others: readonly Plan[]) => {
   const school = await theSchool(SCHOOL_MODEL);
-  for (const plan of plans) await school.bring(plan);
+  if (here) await school.bring(here);
+  for (const { light, school: around } of others)
+    for (const picture of [light, around])
+      if (picture) await fetch(picture).then((it) => it.blob());
 };
 
-export type Flying = { way: 'in' | 'out'; plan: Plan; phone: boolean };
+/** On its way into a room from the whole school, out of one to it, or across it from one to another,
+ * chosen at that moment (`since`). */
+export type Flying = { phone: boolean } & (
+  | { way: 'in'; to: Plan }
+  | { way: 'out'; from: Plan }
+  | { way: 'across'; from: Plan; to: Plan; since: number }
+);
+/** Whoever is in the room it leaves for another goes first. */
+const LEAVE_MS = 160;
+const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
+/** Whether the page of a room is here: it comes right after a flight is asked for. */
+async function hasPicture(): Promise<boolean> {
+  const asked = performance.now();
+  while (!document.querySelector('.tr-picture')) {
+    if (performance.now() - asked > 1000) return false;
+    await new Promise(requestAnimationFrame);
+  }
+  return true;
+}
 const SHIFTS = { matutino: 'manhã', vespertino: 'tarde' } as const;
 const FLOORS: { id: Floor; label: string }[] = [
   { id: 'cima', label: 'Em cima' },
@@ -101,11 +125,8 @@ function putSigns(
 
 /** The room's students and the words on its screen, which are the page's own, go with the room from
  * the moment the flight leaves, each in its place. */
-function goingAlong(
-  picture: Element,
-  canvas: HTMLCanvasElement,
-  plan: Plan,
-): Picture & { leave: () => void } {
+function goingAlong(canvas: HTMLCanvasElement, plan: Plan): Picture & { leave: () => void } {
+  const picture = document.querySelector('.tr-picture')!;
   /** The page may be drawn smaller than it is measured (`zoom`): everything here is in its own px. */
   const own = canvas.clientWidth / canvas.getBoundingClientRect().width;
   const students = [...document.querySelectorAll<HTMLElement>('.tr-students li')];
@@ -169,13 +190,14 @@ export default function SchoolMap({
   current?: string;
   subjects?: ReactNode;
   onClass: (id: string) => void;
-  /** The room it is flying to or from, already on the page. */
+  /** The way it is flying, with a room's page under it. */
   flying: Flying | null;
   /** A room with no flight of its own, to rise from. */
   risesFrom?: number;
   /** Asks for the class's room to be put under it, to land there; false when it has none. */
   onFly: (group: SchoolClass) => boolean;
-  /** The school is where the room's picture was, and leaves. */
+  /** The school is where the room's picture was, and leaves: to another room, whose page it is from
+   * now on. */
   onTakeOff: () => void;
   /** The room is where its picture is, with everybody in it, or the whole school is in sight. */
   onLanded: () => void;
@@ -261,29 +283,43 @@ export default function SchoolMap({
   told.current = { onTakeOff, onLanded };
   useEffect(() => {
     if (!flying || state === 'coming') return;
-    const { way, plan, phone } = flying;
-    let frame = 0;
-    const leaves = (asked = performance.now()) => {
-      const picture = document.querySelector('.tr-picture');
-      const school = scene.current;
-      // The room's page comes right after the flight is asked for.
-      if (school && !picture && performance.now() - asked < 1000) {
-        frame = requestAnimationFrame(() => leaves(asked));
-        return;
+    let isOver = false;
+    const { dataset } = section.current!.closest<HTMLElement>('.tr')!;
+    if (flying.way !== 'out') void scene.current?.bring(flying.to);
+    const travel = async (school: SchoolScene) => {
+      const landing = ({ room }: Plan) => landingIn(room, flying.phone);
+      if (flying.way !== 'in') {
+        const { from } = flying;
+        const hasGone =
+          flying.way === 'across' && sleep(flying.since + LEAVE_MS - performance.now());
+        const isThere = await school.stand(landing(from), goingAlong(school.canvas, from));
+        await hasGone;
+        if (!isThere || isOver) return;
+        flushSync(() => told.current.onTakeOff());
       }
-      if (!school || !picture) return told.current.onLanded();
-      const along = goingAlong(picture, school.canvas, plan);
-      void school.fly(way, plan.room, landingIn(plan.room, phone), along, {
-        begun: () => told.current.onTakeOff(),
-        done: () => {
-          // Gone up, they go with their page, where they are.
-          if (way === 'in') along.leave();
-          told.current.onLanded();
-        },
-      });
+      // Gone up, whoever was in the room goes with its page.
+      if (flying.way === 'out') await school.leave();
+      else {
+        const { follow, ...along } = goingAlong(school.canvas, flying.to);
+        await school.fly(landing(flying.to), {
+          ...along,
+          follow: (...where) => {
+            dataset.near = 'true';
+            follow(...where);
+          },
+        });
+        along.leave();
+      }
     };
-    leaves();
-    return () => cancelAnimationFrame(frame);
+    void hasPicture().then(async (isHere) => {
+      if (isOver) return;
+      if (scene.current && isHere) await travel(scene.current);
+      if (!isOver) told.current.onLanded();
+    });
+    return () => {
+      isOver = true;
+      delete dataset.near;
+    };
   }, [flying, state]);
   const rooms = [...here.keys()].join();
   const openRoom = open.room;
