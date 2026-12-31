@@ -923,7 +923,7 @@ function toldApart(
 type ClassRow = { who: string; text: string };
 /** How many of each class it is, or the classes that were named: each of them, one by one. */
 const eachOf = (rows: readonly ClassRow[]) =>
-  `${rows.map(({ who, text }) => `${who}, ${text}`).join('; ')}.`;
+  rows.map(({ who, text }) => `${who}, ${text}`).join('; ') + '.';
 /** Of all of them, the first ones and the last one. */
 function endsTold(rows: readonly ClassRow[]): string {
   const last = rows.at(-1)!;

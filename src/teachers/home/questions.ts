@@ -991,9 +991,14 @@ export const isAsking = (word: string) =>
 const THEM = /(?<!\p{L})d?el[ea](?!\p{L})/giu;
 /** After several classes, "deles" are they. */
 const THEM_ALL = /(?<!\p{L})([dn]?)el[ea]s(?!\p{L})/giu;
-/** "O Davi e o 7A" are two things. */
-const AND_ONE =
-  /\}\s*(?:e|ou)\s+(?:[dn]?[ao]\s)?\s{2,}|^[^{]*\s{3,}(?:e|ou)\s+(?:[dn]?[ao]\s+)?\{/iu;
+/** "O Davi e o 7A", or the other way round, are two things. */
+function isWithClass(said: string): boolean {
+  const [before = ''] = said.split('{', 1);
+  return (
+    /\}\s*(?:e|ou) (?:[dn]?[ao] )?\s\s/iu.test(said) ||
+    /\s{3}(?:e|ou)(?: [dn]?[ao])?$/iu.test(before.trimEnd())
+  );
+}
 const WITH_THEM = /(?<!\p{L})(?:el[ea] e|e el[ea])(?!\p{L})/iu;
 const withClasses = (said: string, { last }: At): string =>
   last?.do !== 'students' && severalOf(last) ? said.replace(THEM_ALL, '$1essas turmas') : said;
@@ -1003,7 +1008,7 @@ function askedIn(request: string, at: At): AssistantActionV1 | null {
   const rest = said.replace(/\{\w+:\d+\}\|?/gu, ' ');
   const alone = rest.replace(THEM, ' ');
   // "Ele e a Camila" are two of them.
-  const isTwo = who.length > 0 && (WITH_THEM.test(said) || AND_ONE.test(said) || at.isOfSeveral);
+  const isTwo = who.length > 0 && (WITH_THEM.test(said) || isWithClass(said) || at.isOfSeveral);
   if (isTwo || isCalled(said, rest)) return null;
   if (who.length) return ofSomebody(alone, who, at);
   if (at.last?.do === 'student' && alone !== rest) return ofSomebody(alone, at.last.who, at);

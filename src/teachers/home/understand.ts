@@ -182,7 +182,7 @@ const LETTER_ALONE = [
 /** "7A, o 7B e a do 8C", "7A, B e C" and, out loud, "7 A B e C". */
 const NEXT_LISTED = [
   String.raw`(?:${AND}(?:[ao]s?\s+)?|\s+(?:os?\s+)?)(?:(?:[dn][ao]s?|de|em)\s+)?${LISTED}`,
-  String.raw`${AND}(?:${LETTER_ALONE})`,
+  `${AND}(?:${LETTER_ALONE})`,
   String.raw`\s+[b-dfgh](?![\p{L}\d/]|\s+(?:nota|falta|mais|menos))`,
 ].join('|');
 const LIST = new RegExp(String.raw`(?<![\p{L}\d])${LISTED}(?:${NEXT_LISTED})+`, 'iu');
@@ -210,7 +210,9 @@ function rangeIn(text: string): Listed | null {
   if (!range) return null;
   const first = labelOf(range[1]!);
   const last = labelOf(range[2]!, first[0]);
-  const all = [...new Set(SCHOOL.classes.map(({ label }) => label))].sort();
+  const all = [...new Set(SCHOOL.classes.map(({ label }) => label))].sort((one, other) =>
+    one.localeCompare(other),
+  );
   if (first >= last || !all.includes(first) || !all.includes(last)) return null;
   const labels = all.filter((label) => label >= first && label <= last);
   return { labels, rest: subjectIn(text.replace(RANGE, ' '.repeat(range[0].length))).rest };
@@ -221,8 +223,7 @@ const ANY_CLASS = String.raw`(?:turma\s+)?(?:${YEAR}|sexta)[ºo°ª]?${LETTER}`;
 const JOINING = String.raw`(?:\s*[,;/+]\s*|\s+)(?:(?:[eé]|ou|x|vs|versus|com|nem|n[aã]o|mas|menos|mais|exceto|ao?|at[eé]|pel[ao]|s[oó]|tamb[eé]m|depois|em\s+vez|no\s+lugar)\s+)*`;
 const OF_IT = String.raw`(?:(?:[dn]?[ao]s?|pr[ao]s?|para|em|de)\s+)*`;
 /** A number alone may be of a student, and "sexta" the day. */
-const ANY_YEAR =
-  '(?:(?:sextos?|sextas?(?=\\s+s[eé]rie)|(?:s[eé]tim|oitav|non)[oa]s?)(?:\\s+(?:anos?|s[eé]ries?))?|[6-9][ºo°ª]?\\s+(?:ano|s[eé]rie))';
+const ANY_YEAR = String.raw`(?:(?:sextos?|sextas?(?=\s+s[eé]rie)|(?:s[eé]tim|oitav|non)[oa]s?)(?:\s+(?:anos?|s[eé]ries?))?|[6-9][ºo°ª]?\s+(?:ano|s[eé]rie))`;
 const THIS_ONE = String.raw`(?:(?:minha|es[st]a)\s+(?:turma|sala)|d?aqui)`;
 const SEVERAL = new RegExp(
   [
@@ -247,6 +248,7 @@ const PIECES = new RegExp(
   String.raw`(${YEAR})|(?<!\p{Lu}|\p{Ll})(?:[a-h]|[bcdg]ê|(?<=[dn]o\s+)de)(?!\p{L})(?:\s+(?=d[aeo]s?\s|turma|${YEAR}))?`,
   'giu',
 );
+const LETTERS = 'ABCDEFGH';
 /** Each class of a list; null when a letter alone, "7A D", may be from one to the other. */
 function labelsIn(list: string): string[] | null {
   const labels = new Set<string>();
@@ -259,7 +261,7 @@ function labelsIn(list: string): string[] | null {
       const letter = piece[0]!.toUpperCase();
       const isBeside = !isNew && !list.slice(end, index).trim();
       // "7 A B e C" goes on letter by letter.
-      if (isBeside && letter.charCodeAt(0) !== before.charCodeAt(0) + 1) return null;
+      if (isBeside && !LETTERS.includes(before + letter)) return null;
       labels.add(year + letter);
       [isNew, end, before] = [false, index + piece.length, letter];
     }

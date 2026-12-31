@@ -42,8 +42,10 @@ const LAST_TERM = /\b(?:tri(?:mestre)?|unidade) (?:passad[oa]|anterior)\b/u;
 const THIS_CLASS = /\b[nd]?es[st]a turma\b/u;
 export const THIS_CLASS_SAID = /\b[nd]?es[st]a (?:turma|sala)\b/iu;
 /** "Na turma A do sexto e do sétimo" is of one class of each. */
-const LETTER_OF =
-  /\b(?:turma|sala) [a-h] d[eo]s? |\b(?:turmas|salas|tod[oa]s [oa]s) [a-dfgh](?=[\s?.!]*$| n[ao] )/u;
+const LETTER_OF = [
+  /\b(?:turma|sala) [a-h] d[eo]s? /u,
+  /\b(?:turmas|salas|tod[oa]s [oa]s) [a-dfgh](?=[\s?.!]*$| n[ao] )/u,
+];
 /** The ones that were just told: "quem tá abaixo nessas duas?". */
 const THESE_CLASSES =
   /\b[dn]?es[st]as (?:(?:duas|tres|quatro|cinco|\d) (?:turmas|salas)|duas|tres|quatro|cinco|turmas|salas)\b/u;
@@ -199,7 +201,7 @@ export function placesIn(text: Pieces, { named, all, inSight, last }: At): strin
   if (text.take(THIS_CLASS)) return inSight ? [] : spokenOf(last);
   if (text.take(THESE_CLASSES)) return severalOf(last);
   if (last && text.take(THERE)) return spokenOf(last);
-  if (text.has(LETTER_OF)) return null;
+  if (LETTER_OF.some(text.has)) return null;
   const isAll = text.take(EVERYWHERE) !== null;
   const said = text.take(SCHOOL_YEAR);
   if (!said) return isAll ? [ALL] : [];
