@@ -160,14 +160,15 @@ describe('whose a name in a list is', () => {
   it('is of nobody when it is another person’s, who may be called almost the same', () => {
     expect(who('Ricardo Nunes')).toBe('?');
     expect(who('Davi Silva Moura')).toBe('?');
-    const { like } = finderOf(some);
+    const { like } = finderOf([...some, student(8, 'Miguel Prado')]);
     const called = (name: string) => like(name).map(({ number }) => number);
     expect([
       called('Ricardo Nunes'),
       called('Davi S.'),
       called('Davl M.'),
+      called('Migel Costa'),
       called('D. Moura'),
-    ]).toEqual([[], [3], [3], []]);
+    ]).toEqual([[], [3], [3], [8], []]);
   });
 });
 

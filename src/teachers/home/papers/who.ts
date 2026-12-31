@@ -87,7 +87,10 @@ export function finderOf(students: readonly Student[]): Finder {
     like: (name) => {
       const [first] = wordsOf(name);
       if (!first || first.isShort) return [];
-      const some = people.filter(({ words }) => apart(first.sound, words[0]!.sound, NEAR) <= NEAR);
+      // "Migel" is said another way for the letter that it lacks.
+      const isLike = ({ text, sound }: Word) =>
+        Math.min(apart(first.sound, sound, NEAR), apart(first.text, text, NEAR)) <= NEAR;
+      const some = people.filter(({ words }) => isLike(words[0]!));
       return some.length > FEW ? [] : some.map(({ student }) => student);
     },
     find: (name) => {
