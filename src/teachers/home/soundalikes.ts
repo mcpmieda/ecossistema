@@ -166,10 +166,8 @@ const isTaken = ({ inside, before, text }: Piece) =>
   inside.every(({ isUsual }) => isUsual) ||
   inside.some(({ word }) => isGetting(word) || IS_ITSELF.has(plainV1(word)));
 /** "9", "nove e", "9 e meio", "9,6", "8 é do", "8 não 9" and "errei, é 9" are no class: its letter comes last. */
-const IS_NUMBER = new RegExp(
-  String.raw`^(?:\d+|sete?|seis|oito|nove)(?: (?:[ae](?: mei[oa])?|é(?: d[ao])?))?$|\d[.,]\d|\s\d{1,2}$`,
-  'iu',
-);
+const IS_NUMBER = /^(?:\d+|sete?|seis|oito|nove)(?: (?:[ae]|[ae] mei[oa]|é|é d[ao]))?$/iu;
+const HAS_NUMBER = /\d[.,]\d|\s\d{1,2}$/u;
 /** What sounds like something of the school, and is what it is: "outra turma" is none that was said, and there is
  * nothing here of "os avisos". */
 const IS_ITSELF = new Set(
@@ -193,7 +191,8 @@ const isOpening = ({ isOpened, after }: Piece) => isOpened && !after;
 const isWhole = (piece: Piece) =>
   isOpening(piece) && / [ae]$/iu.test(piece.text) && /^[nd]?[ao]$/iu.test(piece.before);
 const isClassHere = (piece: Piece) =>
-  !isGetting(piece.before) && (!IS_NUMBER.test(piece.text) || isWhole(piece));
+  !isGetting(piece.before) &&
+  (![IS_NUMBER, HAS_NUMBER].some((one) => one.test(piece.text)) || isWhole(piece));
 /** Where a class is said, also one far from what was heard. Of words that are said of anything, as in "abre
  * pra mim eu não sei", only where there is nothing else it may be. */
 const isPlace = (piece: Piece) => {

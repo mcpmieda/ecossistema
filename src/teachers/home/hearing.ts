@@ -1,5 +1,5 @@
 import type { AssistantActionV1 } from '../../../shared/teachers/assistant-v1';
-import { maskerV1 } from '../../../shared/teachers/names-v1';
+import { maskerV1, plainV1 } from '../../../shared/teachers/names-v1';
 import { SCHOOL, type ClassTerm, type Part, type SchoolClass, type Student } from '../school';
 import { readAction } from './actions';
 import type { Known } from './answers';
@@ -181,15 +181,16 @@ type Alone = { isRead: boolean; reading: Reading | string | null; did: Assistant
 /** Nothing but a page to open. */
 const isPage = ({ page, open, lens, marks, doubts, booking }: Reading) =>
   (page ?? open ?? lens) !== null && !booking && marks.length + doubts.length === 0;
-const NEXT = new RegExp(
-  String.raw`^\s*(?:[eé]\s+(?:(?:[ao]s?|d[aeo]|n[ao]|aqui)\s+)*|(?:d[ao]|n[ao])\s+)\p{L}+[\s.?!]*$`,
-  'iu',
-);
+const SMALL = new Set('e a o as os da de do na no aqui'.split(' '));
+/** "E hoje?", "e da semana?", "da escola?": with one word of its own, it goes on from the answer before. */
+function isNext(request: string): boolean {
+  const words = plainV1(request).match(/[a-z\d]+/gu) ?? [];
+  return (
+    /^(?:e|[dn][ao])$/u.test(words[0] ?? '') && words.slice(0, -1).every((one) => SMALL.has(one))
+  );
+}
 /** "Entendeu, Davi?", "peraí, Davi": with nothing else said of them, it is said to them. */
-const TO_THEM = new RegExp(
-  String.raw`(?<!\p{L})(?:hein|n[eé]|entendeu|(?:es)?pera(?: ?a?[ií])?)(?!\p{L})`,
-  'iu',
-);
+const TO_THEM = /\b(?:hein|ne|entendeu|(?:es)?perai?)\b/u;
 const isGrades = ({ marks, doubts }: Reading) => marks.length + doubts.length > 0;
 /** Where the class was. */
 const GAP = /\s{4,}/u;
@@ -201,7 +202,7 @@ const UNREAD: Alone = { isRead: false, reading: null, did: null };
 /** With nothing else said of them. */
 function isToThem(masked: string, text: string): boolean {
   const others = masked.replace(NAMED, ' ').replace(/(?<!\p{L})el[ea](?!\p{L})/giu, ' ');
-  return others !== masked && !/\p{L}{2}/u.test(others) && TO_THEM.test(text);
+  return others !== masked && !/\p{L}{2}/u.test(others) && TO_THEM.test(plainV1(text));
 }
 /** Whether nobody here knows whose the grades are: on a page of every class, "o 5 tirou 8"; after a list, "zero pra
  * todos"; and, with one class for two of them, "o 3 tirou 8 e no 7A o 5 tirou 9", "todos 10, no 7A também". */
@@ -235,7 +236,7 @@ function aloneIn(said: Said, { students, term, part }: Aim, known: Known, talk: 
   // "Abre o 7A hoje" is of the class.
   const reading = isOpened && own.reading?.page === 'hoje' ? null : own.reading;
   // "E hoje?", after an answer, goes on from it, and is no page to open.
-  if (talk.isGoingOn && reading && isPage(reading) && NEXT.test(request)) return UNREAD;
+  if (talk.isGoingOn && reading && isPage(reading) && isNext(request)) return UNREAD;
   const isGiven = (words: string) => isGrades(readOf(words).reading ?? NOTHING);
   if (reading && isGrades(reading) && isOfWhom(said, known, talk, isGiven)) return UNREAD;
   return {

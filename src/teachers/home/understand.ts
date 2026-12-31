@@ -625,8 +625,9 @@ function gradesIn(
 }
 
 /** What asks about a grade, and how many things somebody did: "o Davi fez 2 trabalhos". */
-const NO_GRADE =
-  /\b(?:por|para|pra) ?que\b|\b(?:fez|fizeram|levou|entregou|trouxe) \d{1,2} (?:trabalho|prova|caderno|atividade|tarefa|teste|simulado)s?\b/u;
+const NO_GRADE = asWords(
+  String.raw`(?:por|para|pra) ?que|(?:fez|fizeram|levou|entregou|trouxe) \d{1,2} (?:trabalho|prova|caderno|atividade|tarefa|teste|simulado)s?`,
+);
 /** What a request says, once its class is known: only the plainest ones, and nothing when it is none of
  * them. The grades are of the assessment it names or of the usual one. */
 export function understand(

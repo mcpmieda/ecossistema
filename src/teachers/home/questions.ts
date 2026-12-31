@@ -60,14 +60,11 @@ const THIS_MONTH = /\b(?:n?d?es[st]e|n?d?o) mes\b/u;
 /** "Os 10 melhores", "3 piores", "os 5 que mais faltaram", "top 5": as many as were asked for. "Os 8", alone, are of
  * the ones that were just told. */
 const TOP = /\btop (\d{1,2})\b/u;
-const TOP_OF = new RegExp(
-  String.raw`\b[oa]s (\d{1,2})(?= [a-z])(?! (?:esta|nao|foram|ficaram|passaram|reprovaram|tirou|subiu|caiu)\b)|\b(\d{1,2})(?= (?:melhor|pior|maior|menor)es\b)`,
-  'u',
-);
-const topIn = (text: Pieces) => {
-  const [, first, other] = text.take(TOP) ?? text.take(TOP_OF) ?? [];
-  return Number(first ?? other ?? 0);
-};
+const TOP_OF =
+  /\b[oa]s (\d{1,2})(?= [a-z])(?! (?:esta|nao|foram|ficaram|passaram|reprovaram|tirou|subiu|caiu)\b)/u;
+const TOP_ALONE = /\b(\d{1,2})(?= (?:melhor|pior|maior|menor)es\b)/u;
+const topIn = (text: Pieces) =>
+  Number((text.take(TOP) ?? text.take(TOP_OF) ?? text.take(TOP_ALONE))?.[1] ?? 0);
 const ABSENT = /\b(?:falt(?:ou|aram) )?mais de (\d{1,2}) (?:faltas?|vezes|dias|aulas)\b/u;
 /** "Falta 1 ponto", "precisa de até 3 pontos pra passar". */
 const FAR = new RegExp(
@@ -201,7 +198,7 @@ const SEEMS = '(?:minha )?(?:que )?(?:esta |ta |vai |foi |ficou |e )?(?:indo )?(
 const PEOPLE = '(?:alunos? |gente )?(?:que )?(?:esta )?';
 const GRADES = '(?:notas?|medias?|somas?|pontuac(?:ao|oes)|desempenhos?|rendimentos?|resultados?)';
 /** "Qual turma tem", "a turma com". */
-const WHICH = String.raw`(?:${QUAL}(?: minha)?|^ *(?:a )?turma(?= (?:que|com|mais|faltosos) )) (?:e )?(?:que )?(?:tem |ha |teve |com |esta com |ta com |ficou com |esta |tirou )?(?:[ao]s? )?`;
+const WHICH = `(?:${QUAL}(?: minha)?|^ *(?:a )?turma(?= (?:que|com|mais|faltosos) )) (?:e )?(?:que )?(?:tem |ha |teve |com |esta com |ta com |ficou com |esta |tirou )?(?:[ao]s? )?`;
 const IS = '(?:esta|ta|vai|anda|foi|fica|ficou)';
 const ARE = '(?:estao|tao|vao|andam|foram|ficam|ficaram)';
 type OfClasses = Pick<ActionV1<'classes'>, 'of' | 'first'> & { isAll: boolean };
@@ -339,21 +336,24 @@ const THAT_DID = /^ *que (?:reprovou|passou|ficou|tirou|faltou)\b/u;
 const isOfNobody = (text: Pieces) =>
   (text.has(DOES) && !text.has(WHOM) && !text.has(MISSED) && !text.has(THAT_DID)) ||
   [OF_WHAT, WHICH_PART, THAN_WHAT, NTH_OF, OF_MINE].some((words) => text.has(words));
-/** "Que nota boa!", "que turma fraca!", and "na turma A", which is of a year that was not said. */
-const EXCLAIMED = /^\s*que (?:turma|sala|notas?|situa[cç][aã]o) \p{L}+(?:,? gente)?\s*[!.]*\s*$/iu;
-const LETTER_ALONE = /\b(?:turma|sala|n[ao]) [a-e]\b(?=[\s?.!,]*$)/iu;
-/** Said to the class, or to the robot: "gente, alguém precisa de ajuda?", "você é o melhor", "aprovado!". */
-const TO_THE_CLASS = new RegExp(
-  String.raw`^\s*(?:(?:ei|oi|olha),? )?(?:(?:gente|pessoal|galera|meninos|crian[cç]as)(?![\p{L}\d])(?! (?:quem?|qua(?:l|is|nt[oa]s)|d[oa]|com|sem)(?!\p{L}))|turma\s*,)`,
-  'iu',
-);
-const TO_THE_ROBOT = new RegExp(
-  String.raw`(?<!\p{L})(?:voc[eê] (?:[eé]|foi|est[aá]|t[aá])|[eé] voc[eê])(?!\p{L})`,
-  'iu',
-);
-const CRIED = /^(?!.*\b(?:quem|qua(?:l|is|ntos)|alunos?)\b).*!\s*$/iu;
-const isUnclear = (said: string) =>
-  [EXCLAIMED, LETTER_ALONE, TO_THE_CLASS, TO_THE_ROBOT, CRIED].some((words) => words.test(said));
+/** "Que nota boa!", "que turma fraca!". */
+const EXCLAIMED = /^ *que (?:turma|sala|notas?|situacao) [a-z]+(?:,? gente)?[ !.]*$/u;
+/** "Na turma A", which is of a year that was not said. */
+const LETTER_ALONE = /\b(?:turma|sala|n[ao]) [a-e]\b(?=[ ?.!,]*$)/u;
+/** Said to the class, "gente, alguém precisa de ajuda?", and not "gente que faltou". */
+const TO_THE_CLASS =
+  /^ *(?:(?:ei|oi|olha),? )?(?:gente|pessoal|galera|meninos|criancas)\b(?! (?:qu[aei]|com |sem |d[oa] ))/u;
+const TO_THE_GROUP = /^ *turma *,/u;
+/** "Você é o melhor", "o melhor é você". */
+const TO_THE_ROBOT = /\bvoce (?:e|foi|esta|ta)\b|\be voce\b/u;
+/** "Aprovado!" */
+const CRIED = /^(?!.*\b(?:quem|qual|quais|quantos|alunos?)\b).*! *$/u;
+function isUnclear(said: string): boolean {
+  const plain = plainV1(said);
+  return [EXCLAIMED, LETTER_ALONE, TO_THE_CLASS, TO_THE_GROUP, TO_THE_ROBOT, CRIED].some((words) =>
+    words.test(plain),
+  );
+}
 /** "A turma e o 8A" are two of them. */
 const AND_CLASS = /\b(?:turma|sala|aqui),? e (?:[nd]?[oa]\s|\s)\s+/iu;
 
@@ -373,10 +373,10 @@ const OF_OTHERS = asWords(
 const TO_THEM = asWords(
   String.raw`pode (?:falar|ficar|sair|ir|vir|entrar|sentar)|(?:diz|fala|mostra) (?:ai|aqui)(?=[\s.?!]*$)|vai la|(?:muito|tudo) bem|voces?(?! (?:pode|poderia|consegue|sabe))|que foi|(?:qual e|(?<=^ *)foi [oa])(?=[\s.?!]*$)|fic(?:a|ar) (?:aqui|com|quieto)|(?:esta|ta|fica) (?:(?:ainda )?(?:ai|aqui|la)|com(?: [oa])?(?=[\s.?!]*$))|passar aqui|fala (?:demais|muito)|e o que d[ao]|faltando [oa]`,
 );
-const CALLED = new RegExp(
-  String.raw`^\s*(?:\{\w+:\d+\}(?:\||\s*,|\s+e\s+)?)+\s*(?:me|deixa|mostra|passa|quero|preciso|fica|vem|senta|aqui)(?!\p{L})`,
-  'iu',
-);
+/** With the name first, the rest is said to them: "Davi, me mostra o caderno". */
+const CALLS = /^(?:me|deixa|mostra|passa|quero|preciso|fica|vem|senta|aqui)\b/iu;
+const isCalled = (said: string, withoutNames: string) =>
+  /^\s*\{/u.test(said) && CALLS.test(withoutNames.replace(/^(?:[\s,|]|e\s)+/u, ''));
 const NO = /(?<!\bou )\bnao\b(?! (?:fez|passou|reprovou)\b)/u;
 const isOfOthers = (text: Pieces, said: string) =>
   // "Quem passou, o Davi ou a Camila?" is of both.
@@ -566,9 +566,8 @@ function inPart(
 }
 /** "Qual o melhor 6º ano?" */
 const BEST_YEAR = /\b(?:melhor|pior|maior|menor) (?:[6-9][ºo°]? ano|sexto|setimo|oitavo|nono)\b/u;
-const OF_WHICH_CLASS = new RegExp(
-  String.raw`\b(?:qual|quais|que|quantas|alguma|tem|melhor|pior|maior|menor) turmas?\b|\be a turma (?:(?:que|com) )?(?:tem )?(?:mais|menos|maior|menor|melhor|pior|faltosos)\b|\bmedia d[ae] (?:turma|sala|classe)\b`,
-  'u',
+const OF_WHICH_CLASS = asWords(
+  '(?:qual|quais|que|quantas|alguma|tem|melhor|pior|maior|menor) turmas?|e a turma (?:(?:que|com) )?(?:tem )?(?:mais|menos|maior|menor|melhor|pior|faltosos)|media d[ae] (?:turma|sala|classe)',
 );
 /** Of the classes, or beside what the class has: Claude reads it. */
 const isOfClasses = (text: Pieces) =>
@@ -877,7 +876,7 @@ function askedIn(said: string, at: At): AssistantActionV1 | null {
   const alone = rest.replace(THEM, ' ');
   // "Ele e a Camila" are two of them.
   const isTwo = who.length > 0 && WITH_THEM.test(said);
-  if (isTwo || CALLED.test(said)) return null;
+  if (isTwo || isCalled(said, rest)) return null;
   if (who.length) return ofSomebody(alone, who, at);
   if (at.last?.do === 'student' && alone !== rest) return ofSomebody(alone, at.last.who, at);
   // "Essa turma", with none in sight, nor just talked about.

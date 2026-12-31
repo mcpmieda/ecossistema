@@ -117,7 +117,7 @@ const WAYS: readonly (readonly [read: string, ...said: string[]])[] = [
   [
     'esta faltosos',
     `(?<=(?:quem|alguem|que) (?:[a-z]+ )?)(?:sum|desaparec)(?:iu|iram|indo|eu|eram)(?! (?:d?n?[ao]s? (?:lista|tela|nome)|d?aqui))${AT_SCHOOL}|(?:vive|vivem|anda|andam) faltando${AT_SCHOOL}`,
-    String.raw`(?:mais falt(?:ou|aram)|(?<!^ *(?:(?:e|o|mas) )*(?:que|qual) )mais (?:faltam?|(?:esta|estao|ta|tao) faltando))(?! (?:do )?que )${NOT_WORK}${AT_SCHOOL}`,
+    `(?:mais falt(?:ou|aram)|(?<!^ *(?:(?:e|o|mas) )*(?:que|qual) )mais (?:faltam?|(?:esta|estao|ta|tao) faltando))(?! (?:do )?que )${NOT_WORK}${AT_SCHOOL}`,
     String.raw`(?:tem )?falt(?:ou|aram|am?|ando|ado) (?:mais(?! de \d)|muito|demais|bastante|direto|sempre|tanto)(?! (?:para|pra|pro) (?!(?:a )?(?:aula|escola)))${NOT_WORK}${AT_SCHOOL}`,
     `(?:(?:quase|mal) )?nao (?:vem|frequentam?|(?:esta|ta|estao|tao) (?:vindo|frequentando))(?! mais)(?: (?:muito|direito))?${AT_SCHOOL}|nao (?:aparecem?|comparecem?|(?:esta|ta|estao|tao) aparecendo)(?: (?:muito|direito|(?:n?as?|pra|para a) (?:aulas?|escola)|(?:faz|ha)(?: muito)? tempo))+`,
     '(?:mais )?mat(?:ou|aram|am?|ando) (?:(?:mais|muita|muitas) )?aulas?',
@@ -134,7 +134,7 @@ const WAYS: readonly (readonly [read: string, ...said: string[]])[] = [
   [
     'abaixo',
     `(?:(?:com|tirou|tiraram|tem) )?(?:abaixo|menos|menor|inferior) (?:d[aeo]s?|que|do que|a) ${LEAST}|abaixo|(?:fora da|sem) media${NOT_OF_CLASS}`,
-    '(?<!(?:alguma|algumas|uma|muita|muitas|quantas) )(?:(?:com|tirou|tiraram|tem|tirando) )?(?:as? )?notas? (?:(?:muito|bem|tao) )?(?:vermelhas?|baixas?|ruim|ruins|fracas?)|(?:no|em|de) vermelho|(?<=(?:mostr[ae]|ver|cade|quais|quem sao|list[ae]) )[oa]s? vermelh[oa]s?(?= *(?:[dn][ao])?[\\s?.!]*$)',
+    String.raw`(?<!(?:alguma|algumas|uma|muita|muitas|quantas) )(?:(?:com|tirou|tiraram|tem|tirando) )?(?:as? )?notas? (?:(?:muito|bem|tao) )?(?:vermelhas?|baixas?|ruim|ruins|fracas?)|(?:no|em|de) vermelho|(?<=(?:mostr[ae]|ver|cade|quais|quem sao|list[ae]) )[oa]s? vermelh[oa]s?(?= *(?:[dn][ao])?[\s?.!]*$)`,
     `(?:com )?baix[oa] (?:rendimento|desempenho|aproveitamento)|(?:rendimento|desempenho|aproveitamento) (?:baixo|ruim|fraco)|(?:com )?(?:a )?notas? mais baixas? (?:do )?que ${LEAST}`,
   ],
   [
