@@ -148,7 +148,8 @@ type InPeriod = ActionV1<'students'> | ActionV1<'classes'>;
 const shownIn = ({ termOf, group }: Known) => String(termOf(group.id).id) as Period;
 const periods = () => begun().map(({ id }) => String(id) as Period);
 /** What the trimester and the year say differently. */
-const isOfPoints = ({ of }: MeasureV1) => ['sum', 'missing', 'below', 'share'].includes(of);
+const isOfPoints = ({ of, part }: MeasureV1) =>
+  !part && ['sum', 'missing', 'below', 'share'].includes(of);
 /** The grade of one assessment: of the year they would be three. */
 const isOfOne = ({ of, part }: MeasureV1) => of === 'mark' && part !== '';
 /** Of the month, of the class or of the end of the year: the same in every trimester. */

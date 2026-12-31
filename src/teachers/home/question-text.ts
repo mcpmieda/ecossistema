@@ -3,6 +3,7 @@ import { plainV1 } from '../../../shared/teachers/names-v1';
 import { SCHOOL, type ClassTerm } from '../school';
 import { ALL } from './answers';
 import { partIn } from './understand';
+import { plainly } from './wordings';
 
 /*
  * How a question is read: the classes and the period it is of, and its pieces, taken one by one. What is
@@ -13,8 +14,9 @@ export const setOf = (words: string) => new Set(words.split(/\s+/u));
 export const AROUND = setOf(
   `quem quais qual que quanto quantos quantas o a os as um uma e eh eu me mim foi foram sao esta estao ta tao
   tem tenho teve tiveram tirou tiraram ficou ficaram com de do da dos das no nu na nos nas em pra pro para agora
-  ainda aqui daqui cade diga diz fala fale mostra mostre mostrar lista liste listar ver veja quero queria
-  saber sera meus aluno alunos alguem turma turmas gente ai la entao robo voce pode poderia dizer falar nome nomes mas`,
+  ainda aqui daqui cade diga diz fala fale mostra mostre mostrar lista liste listar ver ve veja quero queria
+  saber sera meu minha meus minhas aluno alunos alguem aqueles turma turmas gente ai la entao se robo voce pode poderia
+  consegue gostaria preciso dizer falar nome nomes mas so anda andam muito muita muitos muitas bastante demais`,
 );
 /** And around what goes on from the question before: "eu falo da nota do ano". */
 export const AGAIN = setOf(
@@ -22,22 +24,23 @@ export const AGAIN = setOf(
   quero queria de do da dos das no na nos nas so com isso mesmo quanto qual quais como fica ficou sao`,
 );
 
-const PLEASE = /\bpor favor\b/u;
 export const asWords = (some: string) => new RegExp(String.raw`\b(?:${some})\b`, 'u');
 const YEAR = asWords('(?:(?:n?[do]|n?es[st]e|de) )?ano(?: (?:todo|inteiro|letivo))?|anual|direto');
 /** "Em 2026", in 2026. */
 const thisYear = () => new RegExp(String.raw`\b(?:em |de )?${SCHOOL.year}\b`, 'u');
 /** "1º", "segundo", and what of. */
-const NTH = String.raw`(?:([123])\s?[ºo°]?|(primeiro|segundo|terceiro))`;
+const NTH = String.raw`(?:([123])(?:\s?[ºo°])?|(primeiro|segundo|terceiro))`;
 const UNIT = '(?: (?:tri(?:mestre)?|unidade))';
 export const TERM = new RegExp(String.raw`\b(?:n?d?o )?${NTH}${UNIT}\b`, 'u');
 /** "No terceiro", with nothing after it. */
 export const NTH_ALONE = /\b[dn]?o (?:([123])[ºo°]|(primeiro|segundo|terceiro))(?=[\s.?!]*$)/u;
 const THIS_TERM = /\b(?:n?d?[eo]s[st]e|n?d?o) tri(?:mestre)?(?: atual)?\b/u;
+const LAST_TERM =
+  /\b(?:n?d?[eo]s[st]e |n?d?o )?(?:ultimo )?(?:tri(?:mestre)?|unidade) (?:passado|passada|anterior)\b/u;
 /** The one in sight, as when none is said. */
-const THIS_CLASS = /\b[nd]?es[st]a (?:turma|sala)\b/u;
+const THIS_CLASS = /\b[nd]?es[st]a turma\b/u;
 /** Each apart from the others. */
-export const EACH = /\b(?:por|(?:em |de |na )?cada) (?:turma|sala|classe)\b/u;
+export const EACH = /\b(?:por|(?:em |de |na )?cada) turma\b/u;
 const EVERYWHERE =
   /\b(?:todas )?(?:as )?minhas turmas(?: todas)?\b|\btodas as turmas\b|\bem alguma turma\b/u;
 const SCHOOL_YEARS = ['sexto', 'setimo', 'oitavo', 'nono'];
@@ -70,10 +73,13 @@ export const isSaid = (said: string, ways: readonly RegExp[]) =>
 const NOT_PASSED = /\bpass(?:ou|aram|ando) (?:mal|aqui|a lista)\b(?! nes)/u;
 /** A text that gives its pieces one by one: what is left has to be known. */
 export function pieces(said: string) {
-  let text = ` ${plainV1(said)
-    .replace(/\bnum (?=f[ei]z|fo[ir]|pass|ve[im]|apar)/gu, 'nao ')
-    .replace(/\b(primeir|segund|terceir)a (?=unidade\b)/gu, '$1o ')
-    .replace(PLEASE, ' ')} `;
+  let text = ` ${plainly(
+    plainV1(said)
+      .replace(/\bnum (?=f[ei]z|fo[ir]|pass|ve[im]|apar)/gu, 'nao ')
+      .replace(/\b(primeir|segund|terceir)a (?=unidade\b)/gu, '$1o ')
+      // The commas, but the one of a number.
+      .replace(/[,;:](?=\s|$)/gu, ''),
+  )} `;
   const isOther = NOT_PASSED.test(text);
   return {
     /** What was found, and `mark` in its place. */
@@ -132,6 +138,7 @@ export function whenIn(text: Pieces, shown: ClassTerm): WhenV1 {
   if ([YEAR, thisYear()].filter((words) => text.take(words)).length) return 'year';
   const said = text.take(TERM) ?? text.take(NTH_ALONE);
   if (said) return String(termOf(said[1], said[2])) as WhenV1;
+  if (shown.id > 1 && text.take(LAST_TERM)) return String(shown.id - 1) as WhenV1;
   return text.take(THIS_TERM) ? (String(shown.id) as WhenV1) : '';
 }
 /** When something changed: in a trimester, from the one before. Of others, or of the year, Claude reads it. */

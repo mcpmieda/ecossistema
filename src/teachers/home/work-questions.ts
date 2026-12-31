@@ -96,7 +96,8 @@ const BLANKS = inWays(
   `(?:ja )?(?:ta|esta) tudo ${DONE}|(?:as )?notas (?:ja )?(?:estao |tao |foram )(?:todas )?${DONE}`,
   `(?:eu )?(?:ja )?terminei de ${PUT}(?: tudo| (?:todas )?as notas)?`,
   `(?:o )?que (?:e que )?(?:eu )?(?:ainda )?(?:tenho|preciso) (?:que |de |pra |para )?${PUT}(?: ainda)?`,
-  `(?:quais|que) notas? (?:que )?eu (?:ainda )?nao ${TYPED}(?: ainda)?|(?:o )?que (?:que )?eu (?:ainda )?nao ${TYPED}(?: ainda)?`,
+  `(?:quais|que) notas? (?:que )?eu (?:ainda )?nao ${TYPED}(?: ainda)?|(?:o )?que (?:que )?(?:eu )?(?:ainda )?nao ${TYPED}(?: ainda)?`,
+  `(?:eu )?esqueci (?:de )?${PUT}(?: (?:a |as |alguma )?notas?)?(?: de alguem| de alguma turma)?|(?:eu )?esqueci (?:alguma )?nota(?: de alguem)?`,
   `(?:quais )?(?:sao )?(?:as )?(?:minhas )?pendencias|tem (?:alguma )?pendencia|(?:o )?que (?:ta|esta) pendente`,
   '(?:eu )?(?:to|estou) devendo (?:alguma )?notas?',
 );
@@ -105,6 +106,7 @@ const BLANKS_WHERE = inWays(
   `(?:em |de )?(?:qual|quais|que) turmas? (?:que )?(?:ainda )?${LACKS}(?: eu)?(?: ${PUT})?(?: mais| alguma| as?)? ?(?:notas?)?`,
   `(?:em )?(?:qual|quais|que) turmas? (?:que )?(?:ta|esta|estao|tao|ficou|ficaram|tem|ainda tem)(?: com)? (?:notas? )?(?:${BLANK}|faltando)`,
   `(?:em )?(?:qual|quais|que) turmas? (?:que )?(?:ainda )?(?:eu )?(?:tem|tenho) notas? (?:pra|para|por) ${PUT}`,
+  `(?:em )?(?:qual|quais|que) turmas? (?:que )?(?:eu )?(?:ainda )?nao (?:terminei(?: de ${PUT})?|${TYPED})(?: (?:tudo|as notas))?`,
   `(?:em |de )?onde (?:e que )?(?:ainda )?${LACKS}(?: ${PUT})? notas?|${LACKS}(?: ${PUT})?(?: [oa]s?)?(?: notas?)? (?:em|de) (?:qual|quais|que) turmas?`,
 );
 /** "Quais avaliações": of any of them. */
@@ -256,12 +258,12 @@ function termsIn(said: string, { named, last }: At): AssistantActionV1 | null {
 export const OF_LESSONS = setOf(
   `aula aulas horario horarios minha minhas meu meus proxima proximas quando semana feira dia dou pego hora horas
   comeca comecam comeco termina terminam termino acaba acabam acabo saio entro chego largo primeira ultima por
-  estou to manha tarde noite cedo falta tempo acabar terminar volta voltam`,
+  estou to manha tarde noite cedo falta tempo acabar terminar volta voltam onde como essa nessa dessa rotina agenda dar`,
 );
 export const DAYS = ['segunda', 'terca', 'quarta', 'quinta', 'sexta', 'sabado', 'domingo'];
 const MY_DAY = '(?:saio|entro|chego|largo|comeco|termino|acabo)';
 const LESSONS = asWords(
-  `aulas?|horarios?|pego|proxima turma|que horas? (?:e )?(?:que )?(?:eu )?${MY_DAY}|${MY_DAY} (?:a |de )?que horas?`,
+  `aulas?|horarios?|pego|proxima turma|meu dia|minha (?:rotina|agenda)(?= (?:d[eao] |n[ao] )?(?:hoje|amanha|semana|${DAYS.join('|')}))|que horas? (?:e )?(?:que )?(?:eu )?${MY_DAY}|${MY_DAY} (?:a |de )?que horas?`,
 );
 const HOUR = /\bque horas?\b/u;
 /** Of the whole day, and not of the next lesson. */
@@ -275,7 +277,7 @@ const ENDS_OR_BEGINS = /\b(?:acab|termin|comec)\w+/u;
 const ASKS_WHEN = /\bque horas?\b|\bquanto tempo\b|\bqua(?:l|is)\b|\bquantas?\b/u;
 /** "Com que turma eu estou agora", "quais turmas eu tenho hoje": the classes are of the lessons. */
 const TURN = asWords(
-  '(?:qual|quais|que|quantas) turmas? (?:e )?(?:que )?(?:eu )?(?:estou|to|tenho|dou|pego|vou ter|e)|tenho (?:qual|quais|que|quantas) turmas?|minhas? turmas?|(?:qual|que) turma(?= agora)|(?:estou|to) com (?:quem|(?:qual|que) turma)',
+  `(?:qual|quais|que|quantas) turmas? (?:e )?(?:que )?(?:eu )?(?:estou|to|tenho|dou|pego|vou ter|e)|tenho (?:qual|quais|que|quantas) turmas?|minhas? turmas?|(?:qual|que) turma(?= agora)|${MY_DAY} (?:em|com|n[ao]) (?:qual|que) turma|(?:estou|to) com (?:quem|(?:qual|que) turma)`,
 );
 const IN_A_MOMENT = /\b(?:agora|depois|em seguida)\b/u;
 const WILL_HAVE = /\bvou ter\b/u;
@@ -325,7 +327,8 @@ function lessonsIn(said: string, given: At): AssistantActionV1 | null {
   const isHour = text.has(HOUR);
   const isTurn = text.has(TURN) && (text.has(OF_A_DAY) || text.has(IN_A_MOMENT));
   const isAsked = text.has(LESSONS) || isTurn || (isHour && named !== '');
-  const isOfDay = text.has(OF_THE_DAY);
+  // Of a class, what is asked is when the next one is.
+  const isOfDay = named === '' && text.has(OF_THE_DAY);
   text.take(WILL_HAVE);
   if (text.has(/\b(?:qual|que)\b/u)) text.take(IN_A_MOMENT);
   const day = dayIn(text);

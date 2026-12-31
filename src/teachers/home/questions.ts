@@ -29,6 +29,7 @@ import {
   type Pieces,
 } from './question-text';
 import { NEAR } from './tips';
+import { TO_PASS } from './wordings';
 import { DAYS, OF_LESSONS, workIn } from './work-questions';
 
 /*
@@ -39,12 +40,12 @@ import { DAYS, OF_LESSONS, workIn } from './work-questions';
 const CLEARS_UP = /\b(?:fal[eo]i?|digo|quis|relacao)\b/u;
 /** And with the name of a student: never what may be a grade of theirs, or of what to do with one. */
 const OF_SOMEBODY = setOf(
-  `como vai anda situacao falta faltam faltas passar passando passou nao ou precisa pontos ponto nota notas
-  media soma ficha cartao boletim abre abra abrir aluna bem mal fica ficar passaram aprovado aprovada aprovados reprovado reprovada
-  reprovados reprovou reprovaram`,
+  `como vai indo situacao resumo falta faltam faltas faltosos passar passando passou nao ou precisa pontos ponto nota
+  notas media abaixo quase subiu caiu soma tudo ficha cartao boletim abre abra abrir aluna bem mal fica ficar passaram
+  aprovado aprovada aprovados reprovado reprovada reprovados reprovou reprovaram`,
 );
 const TO_SEE = /\b(?:abr\w+|ficha|cartao|boletim|ver|veja|mostr\w+)\b/u;
-/** And with a question mark: "a Ana não fez a prova?" is no grade. */
+/** Unless it says that they did not, which may be the grade: "a Ana não fez a prova". */
 const DID = setOf('fez fizeram entregou');
 /** And around who passed: "quem já passou", "ninguém reprovou?". */
 const OF_THE_END = setOf(
@@ -56,6 +57,14 @@ const WHY = /\b(?:e )?(?:por ?que|(?:qual )?o? ?motivo)\b/u;
 const THIS_MONTH = /\b(?:n?d?es[st]e|n?d?o) mes\b/u;
 const TOP = /\b(?:os|as|top) (\d{1,2})\b/u;
 const ABSENT = /\bmais de (\d{1,2}) faltas?\b/u;
+/** "Falta 1 ponto", "precisa de até 3 pontos pra passar". */
+const FAR = new RegExp(
+  String.raw`\b(?:falt|precis)(?:a|am|ando|ou|aram) (?:(?:de|so|ate|uns|umas|apenas|no maximo|menos de|(mais) de) )*(\d{1,2}(?:[.,]\d+)?) (?:pontos?|pontinhos?)\b(?:${TO_PASS}\b)?`,
+  'u',
+);
+/** Said of an assessment, of whoever did not do it: "faltou na prova", "perdeu o simulado". */
+const MISSED =
+  /\b(?:falt(?:ou|aram)|perd(?:eu|eram)|nao (?:veio|vieram|foi|foram|compareceu|compareceram)) (?:n?[ao]s?|pra|pro)(?= )/u;
 /** "Tirou mais de 8", and not "60%". */
 const THAN = '(mais|menos|acima|abaixo|maior|menor) (?:de|do que|que)';
 const SCORE = new RegExp(
@@ -136,89 +145,75 @@ const endOf = (one: string, over: string) =>
   );
 /** "Os melhores", "o pior": of what, the question before may say. */
 const alone = (one: string) =>
-  new RegExp(String.raw`\b(?:${one})es\b|\b(?:[oa]|quem (?:esta|ta|e|foi)) (?:${one})\b`, 'u');
+  new RegExp(
+    String.raw`\b(?:${one})es\b|\b(?:[oa]|(?:quem|que|alunos?|alguem) (?:esta|ta|e|foi)) (?:${one})\b`,
+    'u',
+  );
 const BEST = by('sum');
 const WORST = by('sum', 'least');
 const ABSENTEES = by('absences');
 const BELOW = by('missing', 'most', is('below', 1));
 const ABOVE = by('sum', 'most', is('below', 0));
-const ROSE = '(?:melhor|aument|avanc)(?:ou|aram)|(?:sub|cresc|evolu)(?:iu|eu|iram|eram)';
-const FELL = '(?:pior|baix)(?:ou|aram)|ca(?:iu|iram)|desc(?:eu|eram)';
-const OF_GRADES = '(?: (?:as?|de|na) notas?)?';
-/** "Mais melhorou", "melhorou mais a nota". */
-const most = (words: string) =>
-  new RegExp(String.raw`\b(?:mais (?:${words})|(?:${words}) mais)${OF_GRADES}\b`, 'u');
-/** "Subiu a nota", "caiu". */
-const only = (words: string) => new RegExp(String.raw`\b(?:${words})${OF_GRADES}\b`, 'u');
-/** The first that is there is the question. */
+const UNDONE = by('undone', 'most', is('undone', 0, '>'));
+/** The first that is there is the question. Each is said in many other ways (`wordings`). */
 const OF_STUDENTS: readonly (readonly [words: RegExp, asked: OfStudents])[] = [
-  [/\bmais (?:faltou|faltaram|(?:tem |teve )?faltas)\b|\b(?:faltou|faltaram) mais\b/u, ABSENTEES],
-  [/\b(?:tem|teve|com) (?:mais falta|muitas? faltas?)\b/u, ABSENTEES],
   [
-    /\b(?:quem|alunos?) (?:e que |que )?(?:mais faltam?|faltam? mais|falt(?:a|am|ou|aram) muito)\b/u,
-    ABSENTEES,
+    /\bquase(?: n[oa]s? \d{1,2}(?:[.,]\d)?)?\b/u,
+    by('missing', 'least', [...is('missing', 0, '>'), ...is('missing', NEAR, '<=')]),
   ],
+  [/\bfaltosos\b/u, ABSENTEES],
   [endOf('maior|melhor', 'alt'), BEST],
   [endOf('menor|pior', 'baix'), WORST],
-  [
-    asWords(
-      '(?:(?:esta|ta|estao|tao|vai|vao|anda|andam|indo) )+(?:muito )?(?:mal|ruim|ruins)|abaixo(?: d[ao] (?:media|minimo))?|(?:no|de|em) vermelho|notas? vermelhas?|sem media|precis(?:a|am|ando) de (?:ajuda|notas?)',
-    ),
-    BELOW,
-  ],
-  [/\b(?:na|acima da|com a) media\b|\bnotas? azu(?:l|is)\b/u, ABOVE],
-  [
-    /\bnao (?:fez|fizeram)\b|\bdeix(?:ou|aram) de fazer\b|\bsem fazer\b/u,
-    by('undone', 'most', is('undone', 0, '>')),
-  ],
+  [/\babaixo\b/u, BELOW],
+  [/\bna media\b/u, ABOVE],
+  [/\bnao fez(?: (?:(?:as?|alguma) )?(?:atividades?|tarefas?))?\b/u, UNDONE],
   [
     /\bsem nota\b|\bfalt(?:a|am|ando) (?:lancar )?(?:as? )?notas?\b|\bfalta lancar\b/u,
     by('blank', 'most', is('blank', 0, '>')),
   ],
   [/\bzer(?:ou|aram)\b/u, by('mark', 'most', is('mark', 0))],
-  [
-    /\bquase(?: (?:la|passando|na media|n[oa]s? \d{1,2}(?:[.,]\d)?))?\b/u,
-    by('missing', 'least', [...is('missing', 0, '>'), ...is('missing', NEAR, '<=')]),
-  ],
-  [most(ROSE), by('change')],
-  [most(FELL), by('change', 'least')],
-  [only(ROSE), by('change', 'most', is('change', 0, '>'))],
-  [only(FELL), by('change', 'least', is('change', 0, '<'))],
+  [/\bmais subiu\b/u, by('change')],
+  [/\bmais caiu\b/u, by('change', 'least')],
+  [/\bsubiu\b/u, by('change', 'most', is('change', 0, '>'))],
+  [/\bcaiu\b/u, by('change', 'least', is('change', 0, '<'))],
 ];
 const ENDS: typeof OF_STUDENTS = [
   [alone('maior|melhor'), BEST],
   [alone('menor|pior'), WORST],
 ];
-const SEEMS = '(?:que )?(?:esta |ta |vai |foi |e )?(?:a )?';
+const SEEMS = '(?:que )?(?:esta |ta |vai |foi |ficou |e )?(?:a )?';
 const PEOPLE = '(?:alunos? |gente )?(?:que )?';
-const WHICH = String.raw`\b(?:qual|quais|que)(?: das minhas| minhas?)? turmas? (?:e )?(?:que )?(?:tem |teve |esta com |ta com |ficou com )?(?:[ao]s? )?`;
+const WHICH = String.raw`\b(?:qual|quais|que)(?: (?:e|foi))?(?: a)?(?: minhas?)? turmas? (?:e )?(?:que )?(?:tem |teve |esta com |ta com |ficou com )?(?:[ao]s? )?`;
+const IS = '(?:esta|ta|vai|anda|foi|fica|ficou)';
+const ARE = '(?:estao|tao|vao|andam|foram|ficam|ficaram)';
 type OfClasses = Pick<ActionV1<'classes'>, 'of' | 'first'> & { isAll: boolean };
 /** Which class, or how all of them are, is of all, whatever is in sight. */
 const OF_CLASSES: readonly (readonly [words: RegExp, asked: OfClasses])[] = [
   [
     new RegExp(
-      String.raw`\bmelhor(?:es)? turmas?\b|\bturma ${SEEMS}melhor(?: (?:de|em|na) nota)?\b|${WHICH}(?:maior|melhor)(?:es)? ${POINTS}\b`,
+      String.raw`\bmelhor(?:es)? turmas?\b|\bturma ${SEEMS}melhor(?: (?:de|em|na) nota)?\b|${WHICH}(?:(?:maior|melhor)(?:es)? ${POINTS}|${POINTS} mais alt[ao]s?|na media)\b`,
       'u',
     ),
     { of: 'share', first: 'most', isAll: true },
   ],
   [
     new RegExp(
-      String.raw`\bpior(?:es)? turmas?\b|\bturma ${SEEMS}pior(?: (?:de|em|na) nota)?\b|${WHICH}(?:menor|pior)(?:es)? ${POINTS}\b`,
+      String.raw`\bpior(?:es)? turmas?\b|\bturma ${SEEMS}pior(?: (?:de|em|na) nota)?\b|${WHICH}(?:(?:menor|pior)(?:es)? ${POINTS}|${POINTS} mais baix[ao]s?|abaixo)\b`,
       'u',
     ),
     { of: 'share', first: 'least', isAll: true },
   ],
   [
-    new RegExp(String.raw`${WHICH}mais (?:falta(?:s|m)?|faltou|faltaram)\b`, 'u'),
+    new RegExp(String.raw`${WHICH}(?:alunos? )?(?:faltosos|mais falta)\b`, 'u'),
     { of: 'absences', first: 'most', isAll: true },
   ],
   [
-    new RegExp(
-      String.raw`${WHICH}mais (?:alunos? |gente )?(?:abaixo(?: da media)?|(?:no|de|em) vermelho|com notas? vermelhas?)\b`,
-      'u',
-    ),
+    new RegExp(String.raw`${WHICH}mais ${PEOPLE}abaixo\b`, 'u'),
     { of: 'below', first: 'most', isAll: true },
+  ],
+  [
+    new RegExp(String.raw`${WHICH}mais ${PEOPLE}na media\b`, 'u'),
+    { of: 'below', first: 'least', isAll: true },
   ],
   ...(
     [
@@ -236,11 +231,11 @@ const OF_CLASSES: readonly (readonly [words: RegExp, asked: OfClasses])[] = [
       ] as const,
   ),
   [
-    new RegExp(String.raw`${WHICH}(?:mais )?(?:${ROSE})(?: mais)?\b`, 'u'),
+    new RegExp(String.raw`${WHICH}(?:mais )?subiu\b`, 'u'),
     { of: 'change', first: 'most', isAll: true },
   ],
   [
-    new RegExp(String.raw`${WHICH}(?:mais )?(?:${FELL})(?: mais)?\b`, 'u'),
+    new RegExp(String.raw`${WHICH}(?:mais )?caiu\b`, 'u'),
     { of: 'change', first: 'least', isAll: true },
   ],
   [
@@ -248,7 +243,10 @@ const OF_CLASSES: readonly (readonly [words: RegExp, asked: OfClasses])[] = [
     { of: 'share', first: 'least', isAll: true },
   ],
   [
-    /\bcomo (?:esta|ta|vai|anda|foi) (?:a |essa |esta )?turma\b|\b(?:media|resumo|aproveitamento) da turma\b/u,
+    new RegExp(
+      String.raw`\b(?:(?:media|resumo|aproveitamento) da )?como (?:${IS}|${ARE})(?: indo)? (?:(?:[ao]s?|es[st]a|minha|meus) )?(?:turma|alunos)\b|\b(?:media|resumo|aproveitamento) da (?:minha )?turma\b`,
+      'u',
+    ),
     { of: 'share', first: 'least', isAll: false },
   ],
   [
@@ -257,14 +255,19 @@ const OF_CLASSES: readonly (readonly [words: RegExp, asked: OfClasses])[] = [
   ],
   // "Como está o 8A", without the class, and "qual a média do 8A".
   [
-    /\bcomo (?:esta|ta|vai|anda|foi)(?: [oa])?[\s.?!]*$/u,
+    new RegExp(String.raw`\bcomo ${IS}(?: indo)?(?: [oa])?[\s.?!]*$`, 'u'),
     { of: 'share', first: 'least', isAll: false },
   ],
   [
-    /^ *(?:(?:qual|quanto|me|diz|diga|mostra|ver|foi|e|a|o) )*(?:media|resumo|aproveitamento) d[oa]\b/u,
+    /^ *(?:(?:qual|quanto|me|diz|diga|mostra|ver|quero|queria|faz|faca|foi|e|a|o|um|uma) )*(?:media|resumo|aproveitamento)(?= d[oa]\b)/u,
     { of: 'share', first: 'least', isAll: false },
   ],
 ];
+
+/** Once the year ends, how a class ended is of the end of it. */
+const HOW_IT_ENDED = /\bcomo fic(?:ou|aram)\b/u;
+const ofClasses = (text: Pieces) =>
+  isEnding() && text.has(HOW_IT_ENDED) ? undefined : OF_CLASSES.find(([words]) => text.has(words));
 
 /** The same question as a count, and whether it was of how much of everybody. */
 function countIn(said: string): { said: string; isShare: boolean } {
@@ -284,7 +287,8 @@ function ofSomebody(said: string, who: string[], { shown, last }: At): Assistant
     return { ...last, who, when: when || last.when, part: part || last.part };
   // Whoever asks to see it sees the student's card.
   const open = text.has(TO_SEE);
-  const known = [AROUND, OF_SOMEBODY, ...(said.includes('?') ? [DID] : [])];
+  const isAsked = said.includes('?') || !text.has(/\bnao\b/u);
+  const known = [AROUND, OF_SOMEBODY, ...(isAsked ? [DID] : [])];
   return text.knows(...known) ? { do: 'student', who, when, part, open } : null;
 }
 /** "Do 7C", after a name that is of students of several classes: whoever of them is of that one. */
@@ -308,9 +312,9 @@ const COMPARES = /\b(?:melhor|pior)(?:es)? (?:do )?que\b/u;
 function classesIn(said: string, at: At): AssistantActionV1 | null {
   const { named, shown } = at;
   const text = pieces(said);
-  if (text.has(COMPARES)) return null;
-  const asked = OF_CLASSES.find(([words]) => text.take(words))?.[1];
-  if (!asked) return null;
+  const [words, asked] = ofClasses(text) ?? [];
+  if (!words || !asked || text.has(COMPARES)) return null;
+  text.take(words);
   const { of, first, isAll } = asked;
   const why = text.take(WHY) !== null;
   const places = placesIn(text, at);
@@ -389,6 +393,12 @@ function againIn(said: string, at: At): AssistantActionV1 | null {
 function countedIn(text: Pieces): OfStudents | null {
   const absent = text.take(ABSENT)?.[1];
   if (absent) return by('absences', 'most', is('absences', Number(absent), '>'));
+  const [, isMore, points] = text.take(FAR) ?? [];
+  if (points) {
+    const far = Number(points.replace(',', '.'));
+    if (isMore) return by('missing', 'most', is('missing', far, '>'));
+    return by('missing', 'least', [...is('missing', 0, '>'), ...is('missing', far, '<=')]);
+  }
   // "Tirou 7 na prova" is the grade of somebody.
   const [, words = '', value] = (text.has(OF_WHOM) && text.take(SCORE)) || [];
   if (!value) return null;
@@ -396,12 +406,25 @@ function countedIn(text: Pieces): OfStudents | null {
   const score = is('mark', Number(value.replace(',', '.')), sign);
   return by('mark', sign === '<' ? 'least' : 'most', score);
 }
-/** What there is of an assessment: the grade, who did not do it and who has none. */
-const isOfPart = ({ of, where }: OfStudents) =>
-  !['absences', 'change', 'missing'].includes(of) && where.every((one) => one.of === of);
+/** What is asked of an assessment: its grade, who is below in it, who did not do it and who has none. The rest is of
+ * the whole trimester, and a grade is of an assessment. Null when it cannot be. */
+function inPart(asked: OfStudents, part: string): OfStudents | null {
+  const { of, first, where } = asked;
+  if (!part) return of === 'mark' ? null : asked;
+  const isBelow = asked === BELOW;
+  const isThere =
+    !['absences', 'change', 'missing'].includes(of) && where.every((one) => one.of === of);
+  if (!isThere && !isBelow && asked !== ABOVE) return null;
+  return {
+    of: isBelow || of === 'sum' ? 'mark' : of,
+    part,
+    first: isBelow ? 'least' : first,
+    where: where.map((one) => ({ ...one, part })),
+  };
+}
 /** Of the classes, or beside what the class has: Claude reads it. */
 const isOfClasses = (text: Pieces) =>
-  OF_CLASSES.some(([words]) => text.has(words)) ||
+  ofClasses(text) !== undefined ||
   text.has(/\b(?:qual|quais|que|quantas) turmas?\b|\bmedia d[ae] (?:turma|sala|classe)\b/u) ||
   text.has(/\bqua(?:l|is) dos (?:sexto|setimo|oitavo|nono)s\b/u);
 /** What is asked of the final recovery alone: who waits for a grade in it, who did not come or who took it. */
@@ -454,7 +477,9 @@ type Look = OfStudents['where'][number];
  * it: "quem vai ficar de recuperação", in the last trimester, is of that one. */
 function periodOf(said: string, when: WhenV1, look: Look | undefined, shown: ClassTerm): WhenV1 {
   if (isEnding() && !Number(when)) return '';
-  const isToCome = /\bv(?:ai|ão|ao)\b/iu.test(said);
+  const isToCome = /\bv(?:ai|ão|ao)\b|\brisco\b|\bperigam?\b|\bpodem? (?:reprov|repet)/iu.test(
+    said,
+  );
   const isLast = isToCome && shown.id === SCHOOL.terms.at(-1)!.id;
   const isOfYear: Partial<Record<MeasureV1['of'], boolean>> = {
     recovery: isLast || /\bfinal\b/iu.test(said),
@@ -545,9 +570,9 @@ function endedIn(asked: string, at: At): Question | null {
   if (!isEnding() && !when && text.has(ALREADY)) return enoughAsked(where[0]!, asks);
   return endingAsked(where, periodOf(said, when, where[0], at.shown), asks);
 }
-/** What is asked of them, with every word it is said in. */
-function measureIn(text: Pieces): OfStudents | undefined {
-  const all = [...OF_STUDENTS, ...ENDS];
+/** What is asked of them, with every word it is said in. Whoever missed an assessment did not do it. */
+function measureIn(text: Pieces, part: string): OfStudents | undefined {
+  const all = [...OF_STUDENTS, ...ENDS, ...(part ? [[MISSED, UNDONE] as const] : [])];
   const asked = countedIn(text) ?? all.find(([words]) => text.has(words))?.[1];
   // Said in another way it is still the same.
   for (const [words, same] of all) if (same === asked) text.take(words);
@@ -564,28 +589,26 @@ function studentsIn(request: string, at: At): Question | null {
   const places = placesIn(text, at);
   const isOfMonth = text.take(THIS_MONTH) !== null;
   const top = Number(text.take(TOP)?.[1] ?? 0);
-  const asked = measureIn(text);
+  const part = text.part(shown);
+  // "Top 5" is of who has the most.
+  const measure = measureIn(text, part) ?? (top ? BEST : undefined);
+  const asked = measure && inPart(measure, part);
   if (!places || !asked) return null;
-  const { of, first, where } = asked;
+  const { of, where } = asked;
   const isOther =
     (isOfMonth && of !== 'absences') ||
     (isOfStudent && where.length > 0) ||
     // How much of something is not how much of everybody.
     (isShare && (!where.length || of === 'change'));
   const when = of === 'change' ? changedIn(text, shown) : whenIn(text, shown);
-  const part = text.part(shown);
-  const isUnknown = when === null || (part ? !isOfPart(asked) : of === 'mark');
-  if (isOther || isUnknown || !text.knows(AROUND)) return null;
+  if (isOther || when === null || !text.knows(AROUND)) return null;
   return {
     do: 'students',
     // "E quem faltou mais?" goes on in the same class.
     classes: samePlaces(said, places, at, [GOES_ON]),
     when,
-    of: part && of === 'sum' ? 'mark' : of,
-    part,
-    first,
+    ...asked,
     top,
-    where: where.map((one) => (part ? { ...one, part } : one)),
     open: false,
   };
 }
@@ -667,8 +690,8 @@ const THEM = /(?<!\p{L})d?el[ea](?!\p{L})/giu;
 function askedIn(said: string, at: At): AssistantActionV1 | null {
   const who = said.match(/\{\w+:\d+\}(?:\|\{\w+:\d+\})*/gu) ?? [];
   const rest = said.replace(/\{\w+:\d+\}\|?/gu, ' ');
-  if (who.length) return ofSomebody(rest, who, at);
   const alone = rest.replace(THEM, ' ');
+  if (who.length) return ofSomebody(alone, who, at);
   if (at.last?.do === 'student' && alone !== rest) return ofSomebody(alone, at.last.who, at);
   return (
     whoseIn(rest, at) ??

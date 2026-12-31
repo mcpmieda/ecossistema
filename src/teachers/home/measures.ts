@@ -12,7 +12,7 @@ import {
   type Student,
 } from '../school';
 import { subjectName } from '../subjects';
-import { hasStarted, passingShare, standingOf } from './standing';
+import { hasStarted, levelIn, passingShare, standingOf } from './standing';
 import { partCalled } from './understand';
 
 /*
@@ -138,6 +138,17 @@ export function valueOf(
     case 'mark': {
       const marks = parts.map(({ id }) => markOf(student, id)).filter((mark) => mark !== null);
       return marks.length ? round(total(marks.map((mark) => (mark === 'NF' ? 0 : mark)))) : null;
+    }
+    case 'below': {
+      if (!part) return sumOf(student, terms, period)?.below ?? null;
+      // In one assessment: the share of what it is worth, as each grade is colored.
+      const [level] = terms
+        .flatMap((term) => {
+          const own = partCalled(part, term);
+          return own ? [levelIn(markOf(student, own.id), own, term)] : [];
+        })
+        .filter((one) => one !== 'none');
+      return level ? Number(level === 'below') : null;
     }
     case 'undone':
       return parts.filter((one) => markOf(student, one.id) === 'NF' && !isSpared(one)).length;
@@ -287,7 +298,8 @@ const toLeast = ({ is, value }: Condition) =>
 export function conditionOf(condition: Condition): string {
   const { of, part, is, value } = condition;
   const hasOne = holds(condition, 1);
-  if (of === 'below') return hasOne ? `abaixo de ${passing()}` : `com ${passing()} ou mais`;
+  if (of === 'below')
+    return (hasOne ? `abaixo de ${passing()}` : `com ${passing()} ou mais`) + ofPart(part);
   if (isEither(condition)) return small(WORDS[of][hasOne ? 'most' : 'least']);
   if (of === 'change' && value === 0) return is.startsWith('<') ? 'em queda' : 'em alta';
   const some = hasOne && !holds(condition, 0) ? someOf(condition) : null;
