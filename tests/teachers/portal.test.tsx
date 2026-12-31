@@ -945,6 +945,15 @@ describe('the robot’s field', () => {
         ],
       });
     });
+    it('stays with them, and only says what is asked of another class', async () => {
+      open('notas');
+      await say('na prova o 26 tirou 8', '1 nota do 6A');
+      await ask('como está o Breno Barreto do 8A?');
+      expect(await screen.findByText(/^Breno Barreto \(8A\): /u)).toBeTruthy();
+      expect(document.querySelector('.ts-sheet h1')!.textContent).toMatch(/^6A/u);
+      fireEvent.click(screen.getByLabelText('Fechar'));
+      expect(waiting()).toBe('1 nota do 6A');
+    });
     it('does not mix them with those of another assessment', async () => {
       open('notas');
       await say('na prova o 26 tirou 8', '1 nota do 6A');

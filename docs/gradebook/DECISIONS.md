@@ -3984,4 +3984,4 @@ sairia"; na sala, "pode ser sim com essa luz" de cima do aluno.
 - Pergunta de várias turmas continua só em texto. Pergunta de outro trimestre não troca o que está na tela, para nenhuma nota ir ao
   trimestre errado.
 - **Substitui**, da BN-DEC-173, ""Quanto a Ana tirou?" só responde": agora também mostra. Pedir para ver continua abrindo o cartão.
-- O que o robô diz fica num balão de outra cor, separado do campo de digitar, para o professor ver onde escreve.
+- O que o robô diz fica num balão de outra cor, separado do campo de digitar, para o professor ver onde escreve. O campo diz só "Peça algo aqui".

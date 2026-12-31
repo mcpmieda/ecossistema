@@ -367,17 +367,14 @@ function pointsOf(
   page: string,
 ): readonly string[] | undefined {
   if (lessons) return lessonsAt(lessons);
+  const isPart = column !== undefined && column !== 'total' && column !== 'absences';
   if (open?.student)
-    return column && column !== 'total' && column !== 'absences'
-      ? [`.tr-marks [data-part="${column}"]`]
-      : [`[aria-label="Como está o aluno"] > :nth-child(${column === 'absences' ? 2 : 1})`];
+    return [isPart ? `.tr-marks [data-part="${column}"]` : '[aria-label="Como está o aluno"] > li'];
   if (page === 'sala' && !found.length && open?.class) return ['.tr-score'];
   if (page !== 'notas') return undefined;
-  const cell = `[data-mark-column="${column}"]`;
-  // The name, when what was asked is not there.
-  return found
-    .slice(0, LIT_LINES)
-    .map((id) => `.ts-grades [data-student="${id}"] :is(${cell}, tr:not(:has(${cell})) > th)`);
+  // The name, when what was asked is not in the grades.
+  const cell = isPart || column === 'total' ? `[data-mark-column="${column}"]` : 'th';
+  return found.slice(0, LIT_LINES).map((id) => `.ts-grades [data-student="${id}"] ${cell}`);
 }
 /** Why what was asked for cannot open. */
 const shutLine = ({ open }: Reading) =>
@@ -751,6 +748,11 @@ export function useAssistant({
     }
     const there = other && other !== aim.target ? aimAt(other, known) : aim;
     const isGrades = marks.length + doubts.length > 0;
+    const { current } = latest;
+    const isAway = waits(current) && current.group !== there.target.id;
+    // While grades wait in another class, what is only asked is only said: the page stays with them.
+    if (isAway && !isGrades && reading.line && !reading.open?.student)
+      return land({ ...reading, open: null, found: [] }, aim);
     return land(reading, isGrades && reading.part ? { ...there, part: reading.part } : there);
   };
   /** Books what was asked for a lesson of the class, or gives it back; why not, when it could not. */

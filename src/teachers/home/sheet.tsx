@@ -321,7 +321,6 @@ function Grades({
                     <td
                       key={id}
                       data-quiet="true"
-                      data-mark-column="absences"
                       data-many={(student.absences ?? 0) >= MANY_ABSENCES}
                     >
                       {student.absences || '–'}
