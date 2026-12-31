@@ -8,6 +8,7 @@ import { utils, write } from 'xlsx';
 import { RELEASE_MS_V1 } from '../../src/platform/back-closes-overlay-v1';
 import { GradesPhone } from '../../src/teachers/grades';
 import { factsOf } from '../../src/teachers/home/facts';
+import { Stage } from '../../src/teachers/home/stage';
 import { classTerm, openSchool, SCHOOL } from '../../src/teachers/school';
 import { readAgain } from '../../src/teachers/server';
 import type {
@@ -931,11 +932,42 @@ describe('the robot’s field', () => {
       fireEvent.click(save);
       expect(await screen.findByText(/1 nota apagada/u)).toBeTruthy();
     });
-    it('greets back by the name, with something to know, and asks nobody', async () => {
+    it('greets back by the name, asks nobody and suggests nothing', async () => {
       open('notas');
       await ask('Oi, bom dia!');
-      expect(await screen.findByText(/^Oi, Helena! \S+/u)).toBeTruthy();
+      const hello = 'Oi, Helena! Pergunte das suas turmas ou diga as notas.';
+      expect(await screen.findByText(hello)).toBeTruthy();
+      expect(document.querySelectorAll('.ta-answer button')).toHaveLength(1);
+      expect(screen.getByRole('button', { name: 'Fechar' })).toBeTruthy();
       expect(asked).toHaveLength(0);
+    });
+    it('keeps the cursor for the next request, also on the page it opens, with nothing over the answer', async () => {
+      open('hoje');
+      const field = () => screen.getByLabelText('Peça ao portal');
+      field().focus();
+      await ask('quem tá abaixo no 6A?');
+      await vi.waitFor(() =>
+        expect(document.querySelector('.ta-answer p')!.textContent).toMatch(/^Abaixo de 60%/u),
+      );
+      expect(document.activeElement).toBe(field());
+      expect(document.querySelector('.ta-examples')).toBeNull();
+      await ask('abre a semana');
+      await vi.waitFor(() => expect(location.hash).toBe('#semana'));
+      expect(document.activeElement).toBe(field());
+      expect(document.querySelector('.ta-examples')).toBeNull();
+    });
+    it('has something to tell only when it is touched', async () => {
+      vi.useFakeTimers();
+      try {
+        open('hoje');
+        await act(() => vi.advanceTimersByTimeAsync(10_000));
+        expect(document.querySelector('.ta-answer')!.textContent).toBe('');
+        fireEvent.click(screen.getByRole('button', { name: /^Robô da turma/u }));
+        await act(() => vi.advanceTimersByTimeAsync(100));
+        expect(document.querySelector('.ta-answer p')!.textContent).toMatch(/\S+/u);
+      } finally {
+        vi.useRealTimers();
+      }
     });
     it('says in the suggestions that the requests are ending, and only then', async () => {
       say('Certo.');
@@ -2113,6 +2145,32 @@ describe('the week', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe('what opens the first page', () => {
+  it('has something on stage when what it was telling is no more, as with the absences read late', () => {
+    const fact = (id: string) =>
+      ({ id, look: 'escola', big: id, name: id, picture: null, children: null }) as const;
+    const stage = (...facts: string[]) => (
+      <Stage
+        act={{ id: 'escola', scenes: [], facts: facts.map(fact) }}
+        light="noite"
+        chosen={false}
+      >
+        Boa noite
+      </Stage>
+    );
+    const onStage = () =>
+      [...document.querySelectorAll('.th-scene[data-state="in"] .th-big')].map(
+        ({ textContent }) => textContent,
+      );
+    const { rerender } = render(stage('alunos', 'dias'));
+    expect(onStage()).toEqual(['alunos']);
+    rerender(stage('faltas'));
+    expect(onStage()).toEqual(['faltas']);
+    rerender(stage('dias', 'faltas'));
+    expect(onStage()).toHaveLength(1);
   });
 });
 

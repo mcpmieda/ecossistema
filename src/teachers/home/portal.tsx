@@ -296,7 +296,10 @@ export function HomePortal({
       const { id, label } = group!;
       const when = { group: id, weekday, now };
       const found = placeFor(bookings, wish, when);
-      if (found === 'none') return { line: `O ${label} não tem aula sua nesse dia.` };
+      if (found === 'none')
+        return {
+          line: `O ${label} não tem aula sua ${weekday === null ? 'nos próximos dias' : 'nesse dia'}.`,
+        };
       const other = otherFor(bookings, wish, when, found);
       const place = found === 'taken' ? other : found;
       if (!place) return { line: `Já está tudo reservado nas próximas aulas do ${label}.` };
@@ -748,13 +751,7 @@ export function HomePortal({
         ) : null}
         {pageMenu.menu}
         {hasRobot ? (
-          <AssistantBar
-            assistant={assistant}
-            grades={grades}
-            examples={examples}
-            tips={tips}
-            greets={tab === 'hoje'}
-          />
+          <AssistantBar assistant={assistant} grades={grades} examples={examples} tips={tips} />
         ) : null}
         {phone && !typing ? (
           <nav className="tp-bar" aria-label="Páginas">

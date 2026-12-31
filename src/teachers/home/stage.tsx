@@ -66,11 +66,12 @@ export function Stage({
   const at = places.findIndex(({ id }) => id === shown);
   /** Once the fact on stage leaves, its place already has the next one. */
   const toldThen = act.scenes.some(({ id }) => id === shown) ? told : told + 1;
-  // Another lesson opens on its first scene.
-  if (onStage.act !== act.id)
+  // Another lesson opens on its first scene, and so does the school when what it was telling is no more: with the
+  // absences read, it has other things to tell.
+  if (onStage.act !== act.id || at < 0)
     setOnStage({
       act: act.id,
-      scene: first.id,
+      scene: placesOf(act, toldThen)[0]!.id,
       left: keyOf(onStage.act, shown),
       told: toldThen,
       still: chosen && FINGER.matches,
