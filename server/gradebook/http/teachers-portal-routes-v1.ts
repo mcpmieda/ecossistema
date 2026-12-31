@@ -20,6 +20,11 @@ import { readAbsencesV1 } from '../application/teachers/absences-v1';
 import { askedSchemaV1, keepAskedV1 } from '../application/teachers/asked-v1';
 import { askAssistantV1, assistantRequestSchemaV1 } from '../application/teachers/assistant-v1';
 import { readClassHistoryV1 } from '../application/teachers/class-history-v1';
+import {
+  PAPER_MOST_V1,
+  paperTrialSchemaV1,
+  tryReaderV1,
+} from '../application/teachers/paper-trial-v1';
 import { changeTeachersPortalV1 } from '../application/teachers/portal-changes-v1';
 import {
   portalIdSchemaV1,
@@ -139,6 +144,12 @@ export async function handleTeachersPortalRequestV1(
     if (url.searchParams.has('pedido')) {
       const asked = await sentV1(request, assistantRequestSchemaV1);
       return answer(await askAssistantV1(database, env.ANTHROPIC_API_KEY, person, asked));
+    }
+    // A photo of an invented list, to compare who reads it best: only of the administration.
+    if (url.searchParams.has('leitor')) {
+      const trial = await sentV1(request, paperTrialSchemaV1, PAPER_MOST_V1);
+      const readers = { ai: env.AI as EarV1 | undefined, apiKey: env.ANTHROPIC_API_KEY };
+      return answer(await tryReaderV1(database, readers, person, trial));
     }
     // What came of a request of the robot, for the school to train it with.
     if (url.searchParams.has('registro')) {
