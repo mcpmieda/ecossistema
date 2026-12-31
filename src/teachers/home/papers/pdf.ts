@@ -6,11 +6,17 @@ import {
   type PDFPageProxy,
 } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import worker from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url';
+import decoder from 'pdfjs-dist/wasm/jbig2_nowasm_fallback.js?url';
+import 'pdfjs-dist/wasm/openjpeg_nowasm_fallback.js?url';
 import { LOCKED, NotRead } from './file-kind';
 import type { Grid } from './lists';
+import type { Opened } from './open';
+import { pictureOf, SIDE } from './photo';
 import { rowsIn, type Piece } from './places';
 
 GlobalWorkerOptions.workerSrc = worker;
+/** Where the library finds by itself, by their names, what opens the pictures of an office scanner. */
+const DECODERS = decoder.slice(0, decoder.lastIndexOf('/') + 1);
 
 /** The lists of a teacher's classes; a book is something else. */
 const PAGES = 40;
@@ -88,27 +94,36 @@ async function isPhoto(page: PDFPageProxy): Promise<boolean> {
   return covered > COVERED && letters < LETTERS;
 }
 
-const PHOTO = 'Esse PDF é uma foto da folha, sem texto. Mande Excel, Word ou PDF com texto.';
-/** The pages of a PDF, each with its lines and columns. */
-export async function gridsOfPdf(bytes: ArrayBuffer): Promise<Grid[]> {
-  const task = getDocument({ data: bytes });
+async function photographed(page: PDFPageProxy): Promise<string> {
+  const { width, height } = page.getViewport({ scale: 1 });
+  const viewport = page.getViewport({ scale: SIDE / Math.max(width, height) });
+  const canvas = Object.assign(document.createElement('canvas'), {
+    width: Math.round(viewport.width),
+    height: Math.round(viewport.height),
+  });
+  // Drawn to be printed, it does not stop while the page is out of sight.
+  await page.render({ canvas, viewport, intent: 'print' }).promise;
+  return pictureOf(canvas, canvas);
+}
+
+/** A class has one or two pages; of more than this in photos somebody sent a book. */
+const PHOTOS = 6;
+const MANY = 'Esse PDF tem páginas demais em foto. Mande só as da lista.';
+/** The pages of a PDF: of each its lines and columns or, of one that is a photo, the photo. */
+export async function pagesOfPdf(bytes: ArrayBuffer): Promise<Omit<Opened, 'file'>> {
+  const task = getDocument({ data: bytes, useWasm: false, wasmUrl: DECODERS });
   try {
     const file = await task.promise;
-    const grids: Grid[] = [];
-    const photos: number[] = [];
+    const [grids, pictures]: [Grid[], string[]] = [[], []];
     for (let number = 1; number <= Math.min(file.numPages, PAGES); number += 1) {
       const page = await file.getPage(number);
-      if (await isPhoto(page)) photos.push(number);
-      else grids.push({ name: '', rows: rowsIn(await piecesOf(page)) });
+      if (await isPhoto(page)) {
+        if (pictures.length === PHOTOS) throw new NotRead(MANY);
+        pictures.push(await photographed(page));
+      } else grids.push({ name: '', rows: rowsIn(await piecesOf(page)) });
       page.cleanup();
     }
-    if (!grids.length) throw new NotRead(PHOTO);
-    // Whoever is in it would be left out, and nobody would know.
-    if (photos.length)
-      throw new NotRead(
-        `A página ${photos[0]} desse PDF é uma foto. Mande a lista toda com texto.`,
-      );
-    return grids;
+    return { grids, pictures };
   } catch (cause) {
     throw (cause as Error).name === 'PasswordException' ? new NotRead(LOCKED) : cause;
   } finally {

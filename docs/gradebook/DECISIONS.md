@@ -4071,3 +4071,22 @@ aparece as mensagens que ele mandou para o robo? Pra gente conferir."
 - A Saúde mostra até quando vale a primeira e avisa 45 dias antes. É o que resta se a troca falhar, ou se o GitHub desligar o agendamento,
   o que ele faz num repositório público parado há 60 dias.
 - Guia: `docs/infra/ENTRA_MAINTENANCE_OIDC.md`.
+
+## BN-DEC-182 - A foto da lista é copiada pelo Claude, e o robô pega a folha para ler
+
+**Data:** 31/12/2026. **Origem:** responsável: "o professor consegue mandar uma foto com a lista da turma e as notas e a ia insere e pede
+para confirmar. Essa foto deve reconhecer letra escrita a mão, foto de impressao, texto escrito a mão"; "Procura na Internet umas letras
+mais feias, números mais feios [...] Pra você treinar"; "Nessa animação aqui de lendo, o robô pega um papel e escaneia com o olho até ler".
+
+- O clipe abre três escolhas: **Tirar foto**, no celular, com a câmera dele; **Escolher foto**; e **Documento**.
+- **É a exceção à BN-DEC-161, escolhida pelo responsável** ("1. Claude", em 31/12/2026) entre ler no Claude, ler na Cloudflare e cobrir os
+  nomes: a foto leva para fora da escola o nome e a nota de quem está na folha. Ela fica até 30 dias na Anthropic e não treina nada. Nos
+  pedidos ao robô continua sem sair nenhum nome.
+- **O Claude só copia a folha.** De quem é cada nota, quem diz é o portal, com as regras dos documentos (BN-DEC-177), e nada é gravado sem o
+  "Gravar". Enquanto o professor confere, a foto fica ao lado da lista.
+- **O modelo é o Opus**, qualquer que seja o do Painel: em 139 folhas inventadas foi o que não trocou nenhuma nota que uma pessoa consegue
+  ler. Os gratuitos da Cloudflare trocaram uma em cada trinta, e uma em cada catorze com letra feia. Algarismo que pode ser dois vem com os
+  dois, e o professor escolhe.
+- PDF que é só a imagem da folha é lido como foto.
+- A escola guarda a foto por 90 dias, como os outros arquivos (BN-DEC-179), já diminuída. A que não é de uma turma do professor, não.
+- **Não entra:** foto com mais de 25 MB, vídeo, e PDF com mais de seis páginas em foto.

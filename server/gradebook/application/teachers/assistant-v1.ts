@@ -14,9 +14,8 @@ import type {
   GradebookPostgresTransactionalPortV1,
   GradebookPostgresTransactionV1,
 } from '../../persistence/postgres/postgres-database-v1';
-import { SCHOOL_TODAY_SQL_V1 } from '../school-year-v1';
 import { IN_CLASSROOM_SQL_V1, MINE_SQL_V1, shiftOfV1, yesV1 } from './agenda-v1';
-import { asksV1 } from './asks-v1';
+import { payAskV1, takeAskV1 } from './asks-v1';
 import { RULES_V1 } from './assistant-rules-v1';
 import { subjectV1 } from './portal-scope-v1';
 import { enterPortalV1, type PortalPersonV1 } from './portal-v1';
@@ -188,22 +187,14 @@ async function takeTurnV1(
   return database.transaction(async (tx) => {
     const entry = await enterPortalV1(tx, person, about === null ? undefined : Number(about));
     const of = about === null ? null : (await subjectV1(tx, entry, about)).classId;
-    const { on, model, lessons, leftAfter } = await asksV1(tx, person.oid);
-    if (!on) return { state: 'off' };
-    if (!leftAfter(0).many) return { state: 'over', left: leftAfter(0) };
-    await tx.executeNative(
-      `INSERT INTO gradebook.assistente_uso AS u(dia,oid,pedidos) VALUES(${SCHOOL_TODAY_SQL_V1},$1::uuid,1)
-      ON CONFLICT(dia,oid) DO UPDATE SET pedidos=u.pedidos+1`,
-      [person.oid],
-    );
+    const asks = await takeAskV1(tx, person.oid);
+    if ('state' in asks) return asks;
     const own = await tx.query<Row>(`SELECT DISTINCT turma_id FROM (${MINE_SQL_V1}) m`, [
       entry.year,
       entry.offers,
     ]);
     return {
-      model,
-      lessons,
-      left: leftAfter(1),
+      ...asks,
       about: of,
       own: new Set(own.map((row) => Number(row.turma_id))),
       ...(await peopleV1(tx, entry.year)),
@@ -408,11 +399,7 @@ export async function askAssistantV1(
     school: [...turn.facts, ...request.school].join('\n'),
     request: lines.filter(Boolean).join('\n\n'),
   });
-  if (micros)
-    await database.executeNative(
-      `UPDATE gradebook.assistente_uso SET custo_micros=custo_micros+$2::bigint WHERE dia=${SCHOOL_TODAY_SQL_V1} AND oid=$1::uuid`,
-      [person.oid, micros],
-    );
+  await payAskV1(database, person.oid, micros);
   if (!action) return { state: 'away' };
   const code = turn.students.find(({ classId }) => classId === turn.about)?.code;
   // A grade of somebody else is as good as a request that was not understood: none of it is taken.

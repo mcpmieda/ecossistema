@@ -195,7 +195,16 @@ const legs = ({
   });
 
 export type Prop =
-  'star' | 'ball' | 'laptop' | 'phones' | 'lens' | 'projector' | 'clipboard' | 'ruler' | 'torch';
+  | 'star'
+  | 'ball'
+  | 'laptop'
+  | 'phones'
+  | 'lens'
+  | 'projector'
+  | 'clipboard'
+  | 'ruler'
+  | 'torch'
+  | 'sheet';
 
 export function buildRobot() {
   const red = new MeshPhysicalMaterial({
@@ -514,7 +523,51 @@ export function buildRobot() {
     at(round(0.038, 0.01, black), 0, 0.222, 0),
     at(round(0.032, 0.004, glow('#fff3c4', 1.6)), 0, TORCH_TIP, 0),
   );
-  waist.add(star, ball, laptop, lens, projector, clipboard, ruler);
+  // What it was sent, leaning back for its eye to read it: a line for each student, with the grade at its end.
+  const sheet = new Group();
+  const [WIDE, TALL] = [0.186, 0.226];
+  const [ink, blue] = [glow('#8f99ad', 0.1), glow('#2450dc', 0.25)];
+  sheet.add(box(WIDE, TALL, 0.003, 0.001, white, 1));
+  for (let line = 0; line < 8; line += 1) {
+    const y = 0.089 - line * 0.0254;
+    sheet.add(
+      at(box(0.1 - (line % 3) * 0.014, 0.0066, 0.001, 0.0004, ink, 1), -0.026, y, 0.002),
+      at(box(0.027, 0.0098, 0.001, 0.0004, blue, 1), 0.061, y, 0.002),
+    );
+  }
+  sheet.rotation.x = -0.6;
+  // The light of its eye, which opens from there to the line that it is at.
+  const lamp = new Group();
+  const line = at(box(WIDE, 0.0095, 0.002, 0.001, glow('#16b8ff', 1.1), 1), 0, 0, 0.003);
+  const ray = new BufferGeometry();
+  const corners = new BufferAttribute(new Float32Array(9), 3);
+  const shades = [0.8, 0.24, 0.24].flatMap((much) => [0.36, 0.84, 1, much]);
+  ray.setAttribute('position', corners);
+  ray.setAttribute('color', new BufferAttribute(new Float32Array(shades), 4));
+  const light = new MeshBasicMaterial({
+    vertexColors: true,
+    transparent: true,
+    depthWrite: false,
+    side: DoubleSide,
+  });
+  const fan = new Mesh(ray, light);
+  fan.frustumCulled = false;
+  lamp.add(line, fan);
+  sheet.add(lamp);
+  const eyeAt = new Vector3();
+  /** Puts the light of its eye so far down the paper, wherever the head and the paper are: at 0 it is out. */
+  const read = (share: number) => {
+    lamp.visible = share > 0.02;
+    const y = (0.46 - 0.92 * share) * TALL;
+    line.position.y = y;
+    root.updateMatrixWorld();
+    sheet.worldToLocal(head.localToWorld(eyeAt.set(0, FACE + 0.018, 0.116)));
+    corners.setXYZ(0, eyeAt.x, eyeAt.y, eyeAt.z);
+    corners.setXYZ(1, -WIDE / 2, y, 0.004);
+    corners.setXYZ(2, WIDE / 2, y, 0.004);
+    corners.needsUpdate = true;
+  };
+  waist.add(star, ball, laptop, lens, projector, clipboard, ruler, sheet);
   head.add(phones);
   arms[1]!.hand.add(torch);
   const props: Record<Prop, Group> = {
@@ -527,6 +580,7 @@ export function buildRobot() {
     clipboard,
     ruler,
     torch,
+    sheet,
   };
   for (const prop of Object.values(props)) prop.visible = false;
 
@@ -545,6 +599,7 @@ export function buildRobot() {
     knob,
     mist,
     props,
+    read,
   };
 }
 export type Robot = ReturnType<typeof buildRobot>;

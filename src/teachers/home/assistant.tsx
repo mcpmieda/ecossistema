@@ -43,7 +43,7 @@ import { capital, nameOf, refOf, together } from './measures';
 import type { SetMark } from './panels';
 import { Clip } from './papers/clip';
 import { NotRead } from './papers/file-kind';
-import type { Grid } from './papers/lists';
+import type { Opened } from './papers/open';
 import type { Choices, Sheet, Unsure } from './papers/paper';
 import { isInFront, Pointing, usePointing } from './pointing';
 import { recordedDictation } from './recording';
@@ -85,8 +85,9 @@ export type Shown = {
   found: ReadonlyMap<string, string>;
   /** How many were already in sight before the last ones came. */
   from: number;
-  /** The names in the paper they came from that are of nobody in the class. */
+  /** Of the papers they came from: the names that are of nobody in the class, and the photos to compare them with. */
   lost?: readonly string[];
+  pictures?: readonly string[];
 };
 const EMPTY = {
   marks: new Map(),
@@ -363,7 +364,9 @@ async function readIn(
   return { reading: await doing(asked.action), did, asked, cost: cost + asked.cost };
 }
 /** An answer that comes at once is not seen to be one. */
-const unhurried = () => soon(reducedMotion() ? 0 : 500);
+const unhurried = (ms = 500) => soon(reducedMotion() ? 0 : ms);
+/** The robot takes a paper and goes once down it. */
+const ONCE_DOWN = 1500;
 /** What to say when nothing can be done with a request, for now or as it was said. */
 function lostLine({ reading, asked }: Read, text: string): string | null {
   if (typeof reading === 'string') return reading;
@@ -774,7 +777,7 @@ export function useAssistant({
     return came;
   };
   /** Puts the grades of a paper in their places, to be checked beside it; why not, when they cannot go in. */
-  const putSheet = (sheet: Sheet): string | null => {
+  const putSheet = (sheet: Sheet, pictures: readonly string[]): string | null => {
     const { target, part, marks, doubts, unsure, lost } = sheet;
     const given: Given = [
       ...marks.map(({ student, value }) => ({ student, value, students: [student] })),
@@ -805,7 +808,8 @@ export function useAssistant({
       doubts: [...start.doubts, ...own],
       found: EMPTY.found,
       from: start.marks.size,
-      lost,
+      lost: [...(start.lost ?? []), ...lost],
+      pictures: [...(start.pictures ?? []), ...pictures],
     });
     onOpen({ group: target.id, page: 'sala', part: part.id });
     rest();
@@ -813,15 +817,13 @@ export function useAssistant({
   };
   /** Reads the grades of what was sent, or asks what only the teacher knows of it. It is always of the page as it is
    * now, whenever the answer comes. */
-  const readSheet = useRef<
-    (paper: { grids: readonly Grid[]; file: File }, choices: Choices) => Promise<Came>
-  >(null!);
+  const readSheet = useRef<(paper: Opened, choices: Choices) => Promise<Came>>(null!);
   readSheet.current = async (paper, choices) => {
     const { readPaper } = await import('./papers/paper');
     const read = readPaper(paper.grids, known, choices);
     if (read.is === 'refused') return { ...fail(read.line), isForeign: read.isForeign };
     if (read.is === 'grades') {
-      const why = putSheet(read);
+      const why = putSheet(read, paper.pictures);
       return why === null ? cameOf(toldSheet(read), UNREAD, true) : fail(why, UNREAD, true);
     }
     const { line, cards, isForeign } = read;
@@ -843,7 +845,7 @@ export function useAssistant({
     const asked = [line, cards.map(({ label }) => label).join(', ')].join(' ');
     return { ...cameOf(asked, UNREAD, true), isForeign };
   };
-  /** Opens what the teacher sent and reads the grades in it. */
+  /** Reads the grades in what the teacher sent. Only a photo leaves the device for it. */
   const attach = async (file: File) => {
     call.current?.abort();
     const control = new AbortController();
@@ -853,17 +855,24 @@ export function useAssistant({
     const from = performance.now();
     let came: Came;
     try {
-      const { openFile } = await import('./papers/open');
-      const grids = await openFile(file);
+      const paused = unhurried(ONCE_DOWN);
+      const { readFile } = await import('./papers/open');
+      const paper = await readFile(file, signal);
+      await paused;
       if (signal.aborted) return;
-      came = await readSheet.current({ grids, file }, {});
+      const { copied } = paper;
+      came = { ...(await readSheet.current(paper, {})), file: paper.file };
+      if (copied) {
+        setLeft(copied.left);
+        came = { ...came, by: 'claude', cost: copied.cost };
+      }
     } catch (cause) {
       if (signal.aborted) return;
       const line =
         cause instanceof NotRead ? cause.message : 'Não consegui ler agora. Tente de novo.';
-      came = { ...fail(line), isForeign: true };
+      came = { ...fail(line), file, isForeign: true };
     }
-    report(file.name, { ...came, file }, from);
+    report(file.name, came, from);
   };
   /** A card of a question of the robot, said in a few words instead of touched. When it may be more than one of them,
    * it goes on asking, and when it is none it is over. */
@@ -1102,7 +1111,9 @@ export function useInSight({ shown, answer, close }: Assistant, page: string, ph
   const held = shown !== null || (answer.kind !== 'rest' && !answer.tip);
   useEffect(() => {
     if (phone && page === 'sala' && held)
-      document.querySelector('.tr-room')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      document
+        .querySelector('.tr-room, .tp-paper')
+        ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }, [phone, page, held]);
   const { kind, stays, rooms } = answer;
   /** Where what is lit is. */
@@ -1271,7 +1282,7 @@ function moodOf({ shown, answer }: Assistant, open: boolean, listening: boolean)
   if (listening) return ['hear'];
   const waiting = shown?.marks.size ?? 0;
   const wrong = shown?.wrong.size ?? 0;
-  if (answer.kind === 'reading') return ['think'];
+  if (answer.kind === 'reading') return [answer.of ? 'read' : 'think'];
   if (answer.kind === 'failed') return ['sorry', '?'];
   if (answer.kind === 'said') {
     const found = shown?.found.size ?? 0;

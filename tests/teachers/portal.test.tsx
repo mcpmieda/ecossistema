@@ -13,10 +13,12 @@ import { readAgain } from '../../src/teachers/server';
 import type {
   ActionV1,
   AskedV1,
+  AsksLeftV1,
   AssistantActionV1,
   AssistantAnswerV1,
   AssistantRequestV1,
 } from '../../shared/teachers/assistant-v1';
+import type { PaperPhotoV1, PaperReadV1 } from '../../shared/teachers/paper-v1';
 import type {
   ClassHistoryV1,
   TeachersPortalAnswerV1,
@@ -75,6 +77,9 @@ let school = invented();
 /** What the school was told of each request, and the papers it was shown. */
 const told: AskedV1[] = [];
 const papers: File[] = [];
+/** The photos that Claude was asked to copy, and what it wrote down. */
+const photos: string[] = [];
+let copied: PaperReadV1 = { state: 'off' };
 /** What Claude was asked, and what it answers. */
 const asked: AssistantRequestV1[] = [];
 /** Nothing is that the school is not reached. */
@@ -133,6 +138,11 @@ globalThis.fetch = vi.fn(async (address: RequestInfo | URL, options?: RequestIni
     told.push(JSON.parse(form.get('pedido') as string) as AskedV1);
     papers.push(form.get('arquivo') as File);
     return Response.json({ state: 'kept' });
+  }
+  if (url.includes('/teachers-paper')) {
+    photos.push((JSON.parse(String(options!.body)) as PaperPhotoV1).photo);
+    if (!claude) throw new TypeError('offline');
+    return Response.json(copied);
   }
   if (!url.includes('/teachers-portal')) return new Response(null, { status: 404 });
   if (url.includes('registro')) {
@@ -199,6 +209,7 @@ beforeEach(() => {
   sent.length = 0;
   told.length = 0;
   papers.length = 0;
+  photos.length = 0;
   claude = { state: 'off' };
   onLeave.mockClear();
   openYear.mockClear();
@@ -1148,7 +1159,7 @@ describe('a paper with the grades of the class', () => {
     await sendFile(new File([bytes], name));
   };
   const sendFile = async (file: File) => {
-    const clip = screen.getByLabelText<HTMLInputElement>('Documento com as notas');
+    const clip = screen.getByLabelText<HTMLInputElement>('Foto ou documento com as notas');
     await act(async () => void fireEvent.change(clip, { target: { files: [file] } }));
   };
   const list = (more: (index: number) => (string | number | null)[]) =>
@@ -1260,6 +1271,73 @@ describe('a paper with the grades of the class', () => {
     await act(async () => void fireEvent.click(card));
     await vi.waitFor(() => expect(papers.map(({ name }) => name)).toEqual(['notas.xlsx']));
     expect(told[1]).toMatchObject({ from: 'paper', text: 'notas.xlsx' });
+  });
+  describe('that is a photo', () => {
+    const LEFT: AsksLeftV1 = { many: 20, until: 'day', ending: false };
+    const [DRAWN, INSIDE] = ['data:image/jpeg;base64,/9j/AAAA', '/9j/AAAA'];
+    const taken = () => new File([new Uint8Array([0xff, 0xd8, 0xff, 0xe0])], 'IMG_1.jpg');
+    const written = (mark: (index: number) => string) =>
+      ['Nº | Nome | Nota', ...list((index) => [mark(index)]).map((line) => line.join(' | '))].join(
+        '\n',
+      );
+    beforeEach(() => {
+      const picture = { width: 1500, height: 2000, close: () => undefined };
+      vi.stubGlobal('createImageBitmap', async () => picture);
+      const { prototype } = HTMLCanvasElement;
+      vi.spyOn(prototype, 'getContext').mockReturnValue({ drawImage: () => undefined } as never);
+      vi.spyOn(prototype, 'toDataURL').mockReturnValue(DRAWN);
+    });
+    afterEach(() => void vi.restoreAllMocks());
+
+    it('is beside its grades while they are checked, and the room comes back after them', async () => {
+      copied = {
+        state: 'read',
+        text: written((index) => (index ? '7,0' : '1,0 ou 7,0')),
+        left: LEFT,
+        cost: 31_500,
+      };
+      open('sala');
+      await sendFile(taken());
+      expect(await screen.findByText('27 notas do 6A')).toBeTruthy();
+      expect(photos).toEqual([INSIDE]);
+      const photo = screen.getByAltText<HTMLImageElement>('A lista que você mandou');
+      expect(photo.src).toBe(DRAWN);
+      // Nobody chose between two digits: the teacher does, with the paper in sight.
+      expect(within(row(ALANA)).getByText('Na folha: “1,0 ou 7,0”')).toBeTruthy();
+      fireEvent.click(within(row(ALANA)).getByRole('button', { name: '1,0' }));
+      fireEvent.click(await screen.findByRole('button', { name: 'Ver de perto' }));
+      expect(screen.getByRole('button', { name: 'Ver a folha inteira' })).toBeTruthy();
+      // The school sees who read it, for how much, and the photo as it was sent to be read.
+      expect(told).toMatchObject([
+        { from: 'paper', text: 'IMG_1.jpg', by: 'claude', cost: 31_500 },
+      ]);
+      expect(papers.map(({ type, size }) => [type, size])).toEqual([['image/jpeg', 6]]);
+      expect(sent).toHaveLength(0);
+      fireEvent.click(await screen.findByRole('button', { name: 'Gravar' }));
+      await vi.waitFor(() => expect(sent).toHaveLength(1), 3000);
+      expect(screen.queryByAltText('A lista que você mandou')).toBeNull();
+    });
+    it('that is not read says why, and leaves nothing on the page', async () => {
+      open('sala');
+      for (const [state, line] of [
+        [{ state: 'away' }, 'Não consegui ler a foto agora. Tente de novo.'],
+        [{ state: 'over', left: { ...LEFT, many: 0 } }, /^Acabaram as leituras de foto/u],
+        [{ state: 'off' }, /^A escola desligou a leitura de fotos/u],
+        [{ state: 'read', text: 'NADA', left: LEFT, cost: 9000 }, /^Não achei uma lista/u],
+      ] as const) {
+        copied = state;
+        await sendFile(taken());
+        expect(await screen.findByText(line)).toBeTruthy();
+      }
+      claude = null;
+      await sendFile(taken());
+      expect(await screen.findByText(/^Sem internet: a foto não foi/u)).toBeTruthy();
+      expect(screen.queryByRole('button', { name: 'Gravar' })).toBeNull();
+      expect(screen.queryByAltText('A lista que você mandou')).toBeNull();
+      // What is no list of a class may be private: the school sees only that it came.
+      expect(new Set(told.map(({ text }) => text))).toEqual(new Set(['Arquivo .jpg']));
+      expect(papers).toHaveLength(0);
+    });
   });
   it('is not taken over grades that wait in another assessment, nor where grades are closed', async () => {
     open('sala');

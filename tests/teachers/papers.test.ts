@@ -18,6 +18,7 @@ import { cellOf } from '../../src/teachers/home/papers/cells';
 import type { Grid } from '../../src/teachers/home/papers/lists';
 import { openFile } from '../../src/teachers/home/papers/open';
 import { readPaper, type Choices, type Paper } from '../../src/teachers/home/papers/paper';
+import { gridOf } from '../../src/teachers/home/papers/pictures';
 import { finderOf } from '../../src/teachers/home/papers/who';
 import { classTerm, openSchool, SCHOOL, type Student } from '../../src/teachers/school';
 
@@ -498,6 +499,24 @@ async function pdf(draw: (page: PDFPage, line: Put, font: PDFFont) => void) {
   return file(await book.save());
 }
 
+const gridsIn = async (one: File) => (await openFile(one)).grids;
+/** What a browser draws with, and this page of a test has not: every picture comes out the same. */
+const DRAWN = 'data:image/jpeg;base64,/9j/AAAA';
+function drawing(): { width: number; height: number }[] {
+  const drawn: { width: number; height: number }[] = [];
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+    drawImage: () => undefined,
+  } as never);
+  vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockImplementation(function (
+    this: HTMLCanvasElement,
+  ) {
+    drawn.push({ width: this.width, height: this.height });
+    return DRAWN;
+  });
+  onTestFinished(() => void vi.restoreAllMocks());
+  return drawn;
+}
+
 describe('a workbook', () => {
   it('is read as Excel shows it: with the decimals of each cell, and without what is hidden', async () => {
     const sheet = utils.aoa_to_sheet([
@@ -516,7 +535,7 @@ describe('a workbook', () => {
       '!rows': [{}, {}, {}, {}, { hidden: true }, {}],
     });
     const hidden = utils.aoa_to_sheet([['Rascunho', 1]]);
-    const [first, ...others] = await openFile(
+    const [first, ...others] = await gridsIn(
       fileOf({ '6A': sheet, Rascunho: hidden }, (book) =>
         Object.assign(book, { Workbook: { Sheets: [{ Hidden: 0 }, { Hidden: 1 }] } }),
       ),
@@ -536,14 +555,14 @@ describe('a workbook', () => {
 describe('a page of a system that calls itself a workbook', () => {
   it('is read as it is written: "8,0" is eight', async () => {
     const page = `<html><table><tr><td>1</td><td>Alana</td><td>8,0</td></tr></table></html>`;
-    const [first] = await openFile(file(page, 'notas.xls'));
+    const [first] = await gridsIn(file(page, 'notas.xls'));
     expect(first!.rows).toEqual([['1', 'Alana', '8,0']]);
   });
 });
 
 describe('a Word document', () => {
   it('has its tables with what is over them, and what is joined in each of its places', async () => {
-    const grids = await openFile(
+    const grids = await gridsIn(
       await docx(
         [
           paragraph('Turma: 6A'),
@@ -568,7 +587,7 @@ describe('a Word document', () => {
   });
   it('has what was put in and not what was taken away, and a box of text once', async () => {
     const box = `<w:txbxContent>${paragraph('Davi: 9,0')}</w:txbxContent>`;
-    const [body, inBox, ...others] = await openFile(
+    const [body, inBox, ...others] = await gridsIn(
       await docx(
         `<w:p><w:r><w:t>Alana</w:t><w:tab/></w:r><w:del><w:r><w:delText>6</w:delText></w:r></w:del><w:ins><w:r><w:t>8,0</w:t></w:r></w:ins></w:p>
         <w:p><w:r><mc:AlternateContent><mc:Choice>${box}</mc:Choice><mc:Fallback>${box}</mc:Fallback></mc:AlternateContent></w:r></w:p>`,
@@ -582,7 +601,7 @@ describe('a Word document', () => {
 
 describe('a Word document, as teachers make it', () => {
   const read6A = async (body: string, choices: Choices = {}) =>
-    readPaper(await openFile(await docx(body)), known, choices);
+    readPaper(await gridsIn(await docx(body)), known, choices);
   const struck = (text: string) => `<w:r><w:rPr><w:strike/></w:rPr><w:t>${text}</w:t></w:r>`;
   const table = (lines: readonly string[][], cellAt = (text: string) => cell(text)) =>
     `<w:tbl>${lines.map((line) => row(...line.map((text) => cellAt(text)))).join('')}</w:tbl>`;
@@ -644,11 +663,11 @@ describe('a PDF', () => {
   };
   const columns = [['', '', 'AV1', 'AV2'], ...lines];
   it('has each grade in its column, by where it is in the page', async () => {
-    const [page] = await openFile(await pdf((_, line) => put(line)));
+    const [page] = await gridsIn(await pdf((_, line) => put(line)));
     expect(page!.rows).toEqual(columns);
   });
   it('is read turned, as whoever opens it sees it', async () => {
-    const [page] = await openFile(
+    const [page] = await gridsIn(
       await pdf((sheet, _, font) => {
         sheet.setRotation(degrees(90));
         put((text, x, y) =>
@@ -659,7 +678,7 @@ describe('a PDF', () => {
     expect(page!.rows).toEqual(columns);
   });
   it('has the heads where a workbook puts them: at the left of each cell, with the numbers at its right', async () => {
-    const [page] = await openFile(
+    const [page] = await gridsIn(
       await pdf((_, line) => {
         for (const [text, x] of [
           ['Nota', 200] as const,
@@ -697,33 +716,104 @@ describe('a PDF', () => {
     const note = { Type: 'Annot', Subtype: 'FreeText', Rect: [298, 697, 330, 710], F: 4 };
     const text = { Contents: PDFString.of('5,0'), DA: PDFString.of('/Helv 11 Tf 0 g') };
     book.getPage(0).node.addAnnot(book.context.register(book.context.obj({ ...note, ...text })));
-    const paper = readPaper(await openFile(file(await book.save())), known);
+    const paper = readPaper(await gridsIn(file(await book.save())), known);
     expect(told(paper)).toEqual(WHOLE.slice(0, 6).filter((_, index) => index !== 1));
     expect(paper).toMatchObject({ unsure: [{ text: '5,5*', marks: [5.5] }] });
   });
-  it('is not read when a page of it is a photo, whatever a program guessed is written in it', async () => {
-    const book = await PDFDocument.create();
-    const font = await book.embedFont(StandardFonts.Helvetica);
-    const picture = await book.embedPng(DOT);
-    const [first, second] = [book.addPage([595, 842]), book.addPage([595, 842])];
-    const write = (page: PDFPage) => {
-      for (const [index, [number, name, mark]] of LIST.entries())
-        page.drawText(`${number} ${name} ${mark}`, { x: 50, y: 800 - index * 18, size: 11, font });
+  describe('of an office scanner', () => {
+    /** A page with this over it and, before it or after, what else is there. */
+    const photo = async (book: PDFDocument, page: PDFPage) => {
+      const picture = await book.embedPng(DOT);
+      for (const y of [0, 210, 420, 630])
+        page.drawImage(picture, { x: 0, y, width: 595, height: 211 });
     };
-    write(first);
-    second.pushOperators(setTextRenderingMode(TextRenderingMode.Invisible));
-    write(second);
-    for (const y of [0, 210, 420, 630])
-      second.drawImage(picture, { x: 0, y, width: 595, height: 211 });
-    await expect(openFile(file(await book.save()))).rejects.toThrow(
-      'A página 2 desse PDF é uma foto',
-    );
+    it('has the photo of a page, whatever a program guessed is written in it, and the text of the others', async () => {
+      const book = await PDFDocument.create();
+      const font = await book.embedFont(StandardFonts.Helvetica);
+      const [first, second] = [book.addPage([595, 842]), book.addPage([842, 595])];
+      const write = (page: PDFPage) => {
+        for (const [index, [number, name, mark]] of LIST.entries())
+          page.drawText(`${number} ${name} ${mark}`, {
+            x: 50,
+            y: 800 - index * 18,
+            size: 11,
+            font,
+          });
+      };
+      write(first);
+      second.pushOperators(setTextRenderingMode(TextRenderingMode.Invisible));
+      write(second);
+      await photo(book, second);
+      const drawn = drawing();
+      await rendering();
+      const sent = file(await book.save());
+      const { grids, pictures, file: kept } = await openFile(sent);
+      expect(grids.map(({ rows }) => rows.length)).toEqual([LIST.length]);
+      expect(pictures).toEqual([DRAWN]);
+      // As sharp as a photo, and lying down as the page does.
+      expect(drawn).toEqual([{ width: 2000, height: 1413 }]);
+      expect(kept).toBe(sent);
+    });
+    it('is not a book', async () => {
+      const book = await PDFDocument.create();
+      for (let page = 0; page < 7; page += 1) await photo(book, book.addPage([595, 842]));
+      drawing();
+      await rendering();
+      await expect(openFile(file(await book.save()))).rejects.toThrow('páginas demais em foto');
+    });
+    /** The library draws a page for nobody here. */
+    async function rendering() {
+      const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs');
+      const book = await PDFDocument.create();
+      book.addPage();
+      const page = await (await getDocument({ data: await book.save() }).promise).getPage(1);
+      vi.spyOn(Object.getPrototypeOf(page) as typeof page, 'render').mockReturnValue({
+        promise: Promise.resolve(),
+      } as never);
+    }
   });
-  it('is not read when it is only a photo of the paper', async () => {
-    const book = await PDFDocument.create();
-    const picture = await book.embedPng(DOT);
-    book.addPage([595, 842]).drawImage(picture, { x: 0, y: 0, width: 595, height: 842 });
-    await expect(openFile(file(await book.save()))).rejects.toThrow('Esse PDF é uma foto');
+});
+
+describe('a photo', () => {
+  const taken = (size = 8) => {
+    const bytes = new Uint8Array(size);
+    bytes.set([0xff, 0xd8, 0xff, 0xe0]);
+    return new File([bytes], 'IMG_1.jpg', { type: 'image/jpeg' });
+  };
+  const opening = (open: () => Promise<object>) => {
+    vi.stubGlobal('createImageBitmap', open);
+    onTestFinished(() => void vi.stubGlobal('createImageBitmap', undefined));
+  };
+  it('is made small on the device, and kept as it was read', async () => {
+    const drawn = drawing();
+    const close = vi.fn();
+    opening(async () => ({ width: 3000, height: 4000, close }));
+    // Heavier than any document may be.
+    const { grids, pictures, file: kept } = await openFile(taken(12 * 1024 * 1024));
+    expect([grids, pictures]).toEqual([[], [DRAWN]]);
+    expect(drawn).toEqual([{ width: 1500, height: 2000 }]);
+    expect(close).toHaveBeenCalledOnce();
+    expect([kept.name, kept.type, kept.size]).toEqual(['IMG_1.jpg', 'image/jpeg', 6]);
+  });
+  it('is refused when the device does not open it, or too heavy', async () => {
+    opening(() => Promise.reject(new DOMException('The source image cannot be decoded')));
+    await expect(openFile(taken())).rejects.toThrow('Este aparelho não abre essa foto');
+    await expect(openFile(taken(25 * 1024 * 1024 + 1))).rejects.toThrow('pesada demais');
+  });
+  it('is a list as Claude writes it down: a line for each line, and a bar between the columns', () => {
+    const lines = LIST.map(([number, name, mark], index) =>
+      index ? `${number} | ${name} | ${mark}` : `| ${name} | 1,0 ou 7,0`,
+    );
+    const paper = readPaper(
+      [gridOf(['Turma: 6A', 'Nº | Nome | **Prova**', '---|---|---', ...lines].join('\n'))],
+      known,
+    ) as Extract<Paper, { is: 'grades' }>;
+    expect(paper.part.id).toBe(PROVA);
+    expect(told(paper)).toEqual(WHOLE.slice(1));
+    expect(paper.unsure).toMatchObject([{ text: '1,0 ou 7,0', marks: [1, 7] }]);
+    expect(told(readPaper([gridOf('NADA')], known))).toBe(
+      'Não achei uma lista com notas de uma turma sua.',
+    );
   });
 });
 
@@ -739,9 +829,6 @@ describe('a file that is not a list', () => {
     );
   it.each([
     ['a video', latin('\0\0\0\u0018ftypmp42'), 'Vídeo eu não leio'],
-    ['a photo', latin('\u00ff\u00d8\u00ff\u00e0'), 'Foto eu ainda não leio'],
-    ['a print of the screen', latin('\u0089PNG\r\n'), 'Foto eu ainda não leio'],
-    ['the photo of an iPhone', latin('\0\0\0\u0018ftypheic'), 'Foto eu ainda não leio'],
     ['a text', latin('Alana 8,0'), 'Esse tipo de arquivo eu não leio'],
     ['nothing', new Uint8Array(), 'Esse tipo de arquivo eu não leio'],
     ['one with a password', old('EncryptedPackage'), 'Esse arquivo tem senha'],

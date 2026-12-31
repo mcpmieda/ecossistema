@@ -23,10 +23,10 @@ import { askedSchemaV1, keepAskedV1 } from '../application/teachers/asked-v1';
 import { askAssistantV1, assistantRequestSchemaV1 } from '../application/teachers/assistant-v1';
 import { readClassHistoryV1 } from '../application/teachers/class-history-v1';
 import {
-  PAPER_MOST_V1,
-  paperTrialSchemaV1,
-  tryReaderV1,
-} from '../application/teachers/paper-trial-v1';
+  paperPhotoSchemaV1,
+  PHOTO_MOST_V1,
+  readPhotoV1,
+} from '../application/teachers/paper-photo-v1';
 import { forgetAskedV1, keepPaperV1 } from '../application/teachers/papers-v1';
 import { changeTeachersPortalV1 } from '../application/teachers/portal-changes-v1';
 import {
@@ -181,11 +181,9 @@ export async function handleTeachersPortalRequestV1(
       const spoken = await sentV1(request, spokenSchemaV1, SPOKEN_MOST_V1);
       return answer(await writeDownV1(database, env.AI as EarV1 | undefined, person, spoken));
     }
-    // A photo of an invented list, to compare who reads it best: only of the administration.
     if (url.pathname === PAPER_PATH_V1) {
-      const trial = await sentV1(request, paperTrialSchemaV1, PAPER_MOST_V1);
-      const readers = { ai: env.AI as EarV1 | undefined, apiKey: env.ANTHROPIC_API_KEY };
-      return answer(await tryReaderV1(database, readers, person, trial));
+      const photo = await sentV1(request, paperPhotoSchemaV1, PHOTO_MOST_V1);
+      return answer(await readPhotoV1(database, env.ANTHROPIC_API_KEY, person, photo));
     }
     if (request.method === 'GET') return answer(await readOfV1(database, person, url.searchParams));
     // A request of the robot: it changes nothing.

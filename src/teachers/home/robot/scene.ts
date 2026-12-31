@@ -50,6 +50,7 @@ const CALM = new Set<Joint>([
   'mouth',
   'gaze',
   'aim',
+  'scan',
   'px',
   'py',
   'pz',
@@ -262,6 +263,11 @@ export function mountRobot(
       const long = Math.hypot(x, y) || 1;
       wanted.ru = mix(wanted.ru, x / long, wanted.aim);
       wanted.rv = mix(wanted.rv, -y / long, wanted.aim);
+    } else if (wanted.scan > 0) {
+      // On the line it is reading, without a blink.
+      eye.toX = 0.3 * Math.sin(clock * 9);
+      eye.toY = 0.35 + 0.55 * wanted.scan;
+      blinks = clock + 0.6;
     } else if (clock > eye.next) {
       // With nothing to look at, the eye jumps a little from one thing to another.
       eye.next = clock + 0.5 + Math.random() * 2.4;
@@ -294,6 +300,7 @@ export function mountRobot(
     );
     for (const [name, prop] of Object.entries(props))
       if (name !== 'phones' && name !== 'torch') prop.position.set(pose.px, pose.py, pose.pz);
+    if (props.sheet.visible) robot.read(pose.scan);
     antenna.rotation.z = sway.angle;
     robot.knob.rotation.z = -pose.near * 2.2;
     robot.bulb.emissiveIntensity = 0.3 + pose.near * 0.9 * (0.6 + 0.4 * Math.sin(clock * 5));
