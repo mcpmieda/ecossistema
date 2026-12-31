@@ -4009,8 +4009,9 @@ aceitar arquivos muito pesados, nem vídeos, nem arquivos que não condizem com 
 - O documento com texto é lido no próprio navegador, de graça e sem IA. **A foto vem depois:** ela leva o nome dos alunos para fora do
   aparelho, e isso o responsável decide à parte.
 - **Nada é gravado sem o "Gravar".** As notas esperam nos lugares, como as que o professor dita, e a lista para conferir fica ao lado.
-- **Nota errada é o pior erro:** o que pode ser duas coisas vira pergunta (de quem, quanto, de qual turma, coluna, trimestre ou avaliação), e
-  o que está escrito aparece ao lado. Quem não é da turma é mostrado, e não lançado.
+- **Nota errada é o pior erro:** o que pode ser duas coisas vira pergunta (de quem, quanto, de qual turma, matéria, coluna, trimestre ou
+  avaliação), e o que está escrito aparece ao lado. Quem não é da turma é mostrado, e não lançado, e quem é da turma e ficou sem nota também
+  aparece.
 - O portal casa o nome com a turma, sem IA. O número da chamada sozinho não diz de quem é a nota.
 - Uma avaliação de cada vez.
 - **Não entra:** arquivo com mais de 10 MB, vídeo, foto, PDF que é só a imagem da folha, arquivo com senha, Word antigo (`.doc`) e o que não

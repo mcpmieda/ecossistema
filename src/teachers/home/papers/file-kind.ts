@@ -20,14 +20,17 @@ export const LOCKED = 'Esse arquivo tem senha. Tire a senha e mande de novo.';
 const OLD_WORD = 'Esse Word é do formato antigo. Salve como .docx e mande de novo.';
 
 /** What the first bytes, read as letters, say. An `ftyp` is of a photo of an iPhone or, of anything else, a video. */
-const BEGINS: readonly (readonly [begins: RegExp, is: 'pdf' | 'zip' | 'old' | NotRead])[] = [
-  [/^ÿØÿ|^.PNG|^RIFF.{4}WEBP|^GIF8|^BM/su, new NotRead(PHOTO)],
-  [/^.{4}ftyp(?:hei|hev|mif|msf|avi)/su, new NotRead(PHOTO)],
-  [/^.{4}ftyp|^.Eß£|^RIFF.{4}AVI/su, new NotRead(VIDEO)],
-  [/%PDF-/u, 'pdf'],
-  [/^PK\p{Cc}{2}/u, 'zip'],
-  [/^ÐÏ\p{Cc}à/u, 'old'],
-];
+const BEGINS: readonly (readonly [begins: RegExp, is: 'pdf' | 'zip' | 'old' | 'page' | NotRead])[] =
+  [
+    [/^ÿØÿ|^.PNG|^RIFF.{4}WEBP|^GIF8|^BM/su, new NotRead(PHOTO)],
+    [/^.{4}ftyp(?:hei|hev|mif|msf|avi)/su, new NotRead(PHOTO)],
+    [/^.{4}ftyp|^.Eß£|^RIFF.{4}AVI/su, new NotRead(VIDEO)],
+    [/%PDF-/u, 'pdf'],
+    [/^PK\p{Cc}{2}/u, 'zip'],
+    [/^ÐÏ\p{Cc}à/u, 'old'],
+    // What many systems export as a workbook, and Excel opens.
+    [/^(?:ï»¿)?\s*<(?:!doctype html|html|head|meta|style|body|table|\?xml)\b/iu, 'page'],
+  ];
 /** Where a PDF may still begin, after what some programs put before it. */
 const HEAD = 1024;
 
@@ -56,5 +59,6 @@ export async function kindOf(file: Blob): Promise<Kind> {
   if (is instanceof NotRead) throw is;
   if (file.size > MOST) throw new NotRead(HEAVY);
   if (is === 'pdf') return is;
+  if (is === 'page') return 'excel';
   return is === 'zip' ? insideZip(file) : insideOld(file);
 }

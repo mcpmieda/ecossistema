@@ -1038,6 +1038,15 @@ export const wrongTold = (wrong: Wrong, max: number) =>
     ? `${pointsText(wrong)} passa de ${pointsText(max)}`
     : `Na folha: “${wrong.text}”`;
 export const wrongMark = (wrong: Wrong): Mark => (typeof wrong === 'number' ? wrong : null);
+/** Whoever of the class has nothing in the paper the grades came from. */
+function leftOut({ marks, wrong, doubts, lost }: Shown, students: readonly Student[]): string[] {
+  const said = new Set([
+    ...[...marks.keys(), ...wrong.keys()],
+    ...doubts.flatMap((doubt) => doubt.students),
+  ]);
+  const left = students.filter(({ id }) => !said.has(id));
+  return lost ? left.map((student) => nameIn(student, students)) : [];
+}
 /** Beside the room while grades wait: each as it was understood, to fix by hand. */
 export function ReviewPanel({
   group,
@@ -1061,6 +1070,7 @@ export function ReviewPanel({
     ...students.filter(({ id }) => first.has(id)),
     ...students.filter(({ id }) => who.includes(id) && !first.has(id)),
   ];
+  const left = leftOut(shown, students);
   return (
     <DeskPanelV1
       icon={ClipboardCheck}
@@ -1079,6 +1089,11 @@ export function ReviewPanel({
       {shown.lost?.length ? (
         <DeskGroupV1 label={`Não são do ${group.label}`}>
           <p className="ta-lost">{shown.lost.join(', ')}</p>
+        </DeskGroupV1>
+      ) : null}
+      {left.length ? (
+        <DeskGroupV1 label="Sem nota na folha">
+          <p className="ta-lost">{left.join(', ')}</p>
         </DeskGroupV1>
       ) : null}
       <DeskGroupV1 label="Uma por uma">
