@@ -32,7 +32,7 @@ import {
 } from '../school';
 import { subjectName } from '../subjects';
 import { Face } from '../ui';
-import { written, type Shown } from './assistant';
+import { maxOf, wrongMark, wrongTold, type Shown } from './assistant';
 import { movedLine, stoppedLine } from './changes';
 import type { SetMark } from './panels';
 import {
@@ -128,9 +128,13 @@ function Grades({
     const over = shown.wrong.get(student);
     return {
       'data-waiting': over === undefined ? 'new' : 'wrong',
-      title: over === undefined ? 'Ainda não gravada' : `${written(over)} passa do máximo`,
+      title: over === undefined ? 'Ainda não gravada' : wrongTold(over, maxOf(shown)),
       style: { '--wait': `${Math.max(0, order - shown.from) * 45}ms` } as CSSProperties,
     };
+  };
+  const wrongOf = (student: string, part: string) => {
+    const wrong = shown?.part === part ? shown.wrong.get(student) : undefined;
+    return wrong === undefined ? undefined : wrongMark(wrong);
   };
   const nameOf = (part: Part) => {
     const mean = meanOf(students, part);
@@ -302,7 +306,7 @@ function Grades({
                           student={student}
                           at={{ column, line: index }}
                           place={{ group, part: part.id, student: student.id }}
-                          mark={(shown?.part === part.id && shown.wrong.get(student.id)) || mark}
+                          mark={wrongOf(student.id, part.id) ?? mark}
                           absent={phone ? 'N/F' : undefined}
                           max={part.max}
                           locked={shut}
