@@ -277,10 +277,10 @@
  * room's own picture. */
 .tr[data-leaving='true'] :is(.tr-students, .tr-frame, .tr-letters, .tr-about, .tr-side) {
   opacity: 0;
-  transition: opacity 0.2s;
+  transition: opacity 0.16s;
 }
 .tr[data-leaving='true'] :is(.tr-picture, .tr-rays, .tr-school) {
-  transition-duration: 0.2s;
+  transition-duration: 0.16s;
 }
 /* The room's picture and the same room in the school pass softly from one to the other. */
 .tr[data-flight] .tr-hero .tr-picture:not(.tr-dark) {
@@ -295,29 +295,27 @@
 }
 /* The school round it is seen through: it is there with the flight's own, or without it. */
 .tr[data-flight] .tr-hero .tr-school {
-  opacity: 0;
-  transition: none;
+  visibility: hidden;
 }
 /* Drawn once each and only moved: painted again at every step, the flight fell to half its pace. */
 .tr[data-flight] .tr-students li {
   will-change: transform;
 }
-/* Everybody stays still, as they are, and is only there near the room (`NEAR`). Each piece by its name:
- * with a "*", the whole page would have its style worked out again at every step of the flight. */
+/* Everybody stays still, as they are. Each piece by its name: with a "*", the whole page would have its
+ * style worked out again at every step of the flight. */
 .tr[data-flight] :is(.tr-body, .tr-arm, .tr-head) {
   animation-play-state: paused;
 }
-.tr[data-flight='in'] :is(.tr-students, .tr-frame) {
-  animation: tr-appear 0.4s 0.6s both;
+/* Into a room, whoever is in it is seen once it is near, which the flight itself says (`data-near`), and
+ * so is what is said of it. */
+.tr:is([data-flight='in'], [data-flight='across']):not([data-near])
+  :is(.tr-students, .tr-frame, .tr-letters, .tr-about, .tr-side),
+.tr[data-flight='in']:not([data-near]) :is(.tr-lenses, .tr-foot) {
+  opacity: 0;
 }
-.tr[data-flight='in'] :is(.tr-hero .tr-letters, .tr-about, .tr-lenses, .tr-side, .tr-foot) {
-  animation: tr-appear 0.45s 0.8s both;
-}
-.tr[data-flight='across'] :is(.tr-students, .tr-frame) {
-  animation: tr-appear 0.35s 0.6s both;
-}
-.tr[data-flight='across'] :is(.tr-hero .tr-letters, .tr-about, .tr-side) {
-  animation: tr-appear 0.4s 0.6s both;
+.tr[data-near] :is(.tr-students, .tr-frame, .tr-hero .tr-letters, .tr-about, .tr-side),
+.tr[data-near][data-flight='in'] :is(.tr-lenses, .tr-foot) {
+  animation: tr-appear 0.35s both;
 }
 .tr[data-flight='in'] .tp-where {
   animation: tr-appear 0.35s both;

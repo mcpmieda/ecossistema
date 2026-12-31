@@ -30,7 +30,7 @@ export type Flying = { phone: boolean } & (
   | { way: 'across'; from: Plan; to: Plan; since: number }
 );
 /** Whoever is in the room it leaves for another goes first. */
-const LEAVE_MS = 200;
+const LEAVE_MS = 160;
 const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
 /** Whether the page of a room is here: it comes right after a flight is asked for. */
 async function hasPicture(): Promise<boolean> {
@@ -284,13 +284,14 @@ export default function SchoolMap({
   useEffect(() => {
     if (!flying || state === 'coming') return;
     let isOver = false;
+    const page = section.current!.closest('.tr');
+    if (flying.way !== 'out') void scene.current?.bring(flying.to);
     const travel = async (school: SchoolScene) => {
       const landing = ({ room }: Plan) => landingIn(room, flying.phone);
       if (flying.way !== 'in') {
         const { from } = flying;
         const hasGone =
           flying.way === 'across' && sleep(flying.since + LEAVE_MS - performance.now());
-        if (flying.way === 'across') void school.bring(flying.to);
         const isThere = await school.stand(landing(from), goingAlong(school.canvas, from));
         await hasGone;
         if (!isThere || isOver) return;
@@ -299,8 +300,14 @@ export default function SchoolMap({
       // Gone up, whoever was in the room goes with its page.
       if (flying.way === 'out') await school.leave();
       else {
-        const along = goingAlong(school.canvas, flying.to);
-        await school.fly(landing(flying.to), along);
+        const { follow, ...along } = goingAlong(school.canvas, flying.to);
+        await school.fly(landing(flying.to), {
+          ...along,
+          follow: (...where) => {
+            page?.toggleAttribute('data-near', true);
+            follow(...where);
+          },
+        });
         along.leave();
       }
     };
@@ -311,6 +318,7 @@ export default function SchoolMap({
     });
     return () => {
       isOver = true;
+      page?.removeAttribute('data-near');
     };
   }, [flying, state]);
   const rooms = [...here.keys()].join();

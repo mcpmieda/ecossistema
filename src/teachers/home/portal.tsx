@@ -47,7 +47,7 @@ import { recoveryTerm, type Place } from './keeper';
 import { useClearOfKeyboard } from './keyboard';
 import { offerAt } from './offers';
 import { usePageMenu } from './page-menu';
-import { go, tabNow } from './pages';
+import { go, tabNow, type Tab } from './pages';
 import { StudentPanel, type SetMark } from './panels';
 import { Recoveries } from './recoveries';
 import { Saving } from './saving';
@@ -258,7 +258,7 @@ export function HomePortal({
     onOpen: (to) => {
       if (to.group !== classId) {
         forget();
-        if ((to.page ?? tab) !== tab || !flight.slide(classOf(to.group))) setClassId(to.group);
+        showClass(to.group, to.page);
       }
       if (to.term) pickTerm(SCHOOL.terms.find(({ id }) => id === to.term));
       if (to.part) setPartId(to.part);
@@ -358,17 +358,22 @@ export function HomePortal({
       ? [...here.parts, here.parallel].find((item) => item?.id === oneByOne)
       : undefined;
   const typing = typedPart !== undefined;
+  const hasRobot = !typing && SCHOOL.assistant.on;
   const besideRoom = !phone && ['sala', 'notas'].includes(tab);
   /** The day and the week are of every class. */
   const isOfClass = !['hoje', 'semana', 'escola'].includes(tab);
 
+  /** The page is of another class: from its room, the camera goes over the school to the other. */
+  const showClass = (id: string, page: Tab = tab) => {
+    if (page !== tab || !flight.slide(classOf(id))) setClassId(id);
+  };
   const pickClass = (id: string) => {
     // What the robot said was of the class that was there.
     assistant.close();
     setStudentId(null);
     forget();
     if (lens === 'regua') setLens('todos');
-    if (!flight.slide(classOf(id))) setClassId(id);
+    showClass(id);
   };
   const pickLens = (next: Lens) => {
     setLens(next);
@@ -410,9 +415,8 @@ export function HomePortal({
     onPick: pickClass,
     onClass: setClassId,
   });
-  /** Nobody is open, asked for or lit while the camera flies: the room is as in its picture. */
-  const openId = flight.isFlying ? null : studentId;
-  const shownHere = !flight.isFlying && asked?.group === classId ? asked : null;
+  const openId = flight.still(studentId);
+  const shownHere = flight.still(asked?.group === classId ? asked : null);
   const listed = [students, gone].find((list) => list.some(({ id }) => id === openId));
   const student = listed?.find(({ id }) => id === openId);
   const studentPanel = student ? (
@@ -530,7 +534,8 @@ export function HomePortal({
             key={term.id}
             {...shared}
             when={whenOf(classId, now)}
-            lens={flight.isFlying ? 'todos' : lens}
+            lens={lens}
+            lensNow={flight.still(lens) ?? 'todos'}
             onLens={pickLens}
             onMark={setPartId}
             onStudent={pickStudent}
@@ -659,7 +664,7 @@ export function HomePortal({
         data-flown={flight.hasFlown}
         data-leaving={flight.next !== null}
         data-typing={typing}
-        data-robot={!typing && SCHOOL.assistant.on}
+        data-robot={hasRobot}
         style={toneOf(group.subject)}
         onContextMenu={pageMenu.onContextMenu}
       >
@@ -715,7 +720,7 @@ export function HomePortal({
           />
         ) : null}
         {pageMenu.menu}
-        {typing || !SCHOOL.assistant.on ? null : (
+        {hasRobot ? (
           <AssistantBar
             assistant={assistant}
             grades={grades}
@@ -723,7 +728,7 @@ export function HomePortal({
             tips={tips}
             greets={tab === 'hoje'}
           />
-        )}
+        ) : null}
         {phone && !typing ? (
           <nav className="tp-bar" aria-label="Páginas">
             <Tabs tab={tab} short />

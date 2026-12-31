@@ -10,6 +10,7 @@ import {
   ExtrudeGeometry,
   Group,
   HemisphereLight,
+  ImageBitmapLoader,
   Mesh,
   MeshBasicMaterial,
   MeshLambertMaterial,
@@ -23,6 +24,7 @@ import {
   Shape,
   ShapeGeometry,
   Spherical,
+  Texture,
   TextureLoader,
   Vector2,
   Vector3,
@@ -32,7 +34,6 @@ import {
   Matrix4,
   type Material,
   type MeshStandardMaterial,
-  type Texture,
 } from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -141,7 +142,7 @@ const glide = (t: number) => t * t * (3 - 2 * t);
 /** Long enough to be followed, and no longer (owner request of 29/12/2026). */
 const FLIGHT_MS = 1300;
 /** From a room to another, at the same height. */
-const SLIDE_MS = 1000;
+const SLIDE_MS = 900;
 /** From how near to a room, from 0 to 1, its picture comes over it and how near it is all there; from
  * where the school of the picture comes round it, and the wall ahead of it sinks. */
 type Coming = { photo: readonly [number, number]; round: number; sink: number };
@@ -227,7 +228,7 @@ vec2 thrownAt() {
 }
 vec4 roomAt(vec2 at) {
   vec2 inside = (vec2(at.x, 1.0 - at.y) * projectorFrame - projectorCut.xy) / projectorCut.zw;
-  return within(inside) ? textureLod(projectorRoom, vec2(inside.x, 1.0 - inside.y), projectorFar) : vec4(0.0);
+  return within(inside) ? textureLod(projectorRoom, inside, projectorFar) : vec4(0.0);
 }
 vec4 aroundAt(vec2 at) {
   return within(at) ? textureLod(projectorAround, at, 0.0) : vec4(0.0);
@@ -272,14 +273,14 @@ uniform vec2 projectorFrame;
 uniform vec4 projectorCut;
 uniform vec3 projectorShade;
 void main() {
-  vec4 school = texture2D(projectorSchool, vAt);
+  vec4 school = texture2D(projectorSchool, vec2(vAt.x, 1.0 - vAt.y));
   vec2 inside = (vec2(vAt.x, 1.0 - vAt.y) * projectorFrame - projectorCut.xy) / projectorCut.zw;
   float shade = 0.0;
   for (int i = -1; i <= 1; i++)
     for (int j = -1; j <= 1; j++) {
       vec2 at = inside - vec2(0.0, projectorShade.x) + vec2(i, j) * projectorShade.yz * 1.2;
       if (all(greaterThan(at, vec2(0.0))) && all(lessThan(at, vec2(1.0))))
-        shade += textureLod(projectorRoom, vec2(at.x, 1.0 - at.y), 4.0).a;
+        shade += textureLod(projectorRoom, at, 4.0).a;
     }
   shade *= 0.32 / 9.0;
   gl_FragColor = vec4(school.rgb * school.a * (1.0 - shade), school.a + shade * (1.0 - school.a));
@@ -569,6 +570,9 @@ async function makeSchool(url: string, onLost: () => void): Promise<SchoolScene>
   let ofScreen = 1;
   let keepsUp = 1;
   let rhythm = 16;
+  /** A flight keeps the points it left with: with others on the way, everything would stop to have the
+   * canvas made again. */
+  let isSteady = false;
   const AT_REST = 4_400_000;
   const ON_THE_WAY = isSmoothed ? 2 : 1.5;
   const sharp = (isTravelling: boolean) => {
@@ -769,7 +773,8 @@ async function makeSchool(url: string, onLost: () => void): Promise<SchoolScene>
     if (lifted !== wanted) lift(near(lifted, wanted));
     lightRooms(near);
     if (travels) watchPace(passed);
-    sharp(travels);
+    if (!isSteady) sharp(travels || landing);
+    isSteady = landing;
     renderer.render(scene, camera);
     if (!landing) signs();
     // Once it is seen where it was going to.
@@ -821,15 +826,17 @@ async function makeSchool(url: string, onLost: () => void): Promise<SchoolScene>
   canvas.addEventListener('wheel', () => (zoomed = true), { passive: true });
   controls.addEventListener('change', wake);
 
-  /** The pictures of the last three rooms: a phone has no place in its graphics card for all of them. */
+  /** The pictures of the last three rooms: a phone has no place in its graphics card for all of them. They
+   * are read away from the page, which goes on meanwhile, and so their first line is the top one. */
   const pictures = new Map<string, Promise<Texture | null>>();
   const pictureOf = (address: string | undefined) => {
     if (!address) return Promise.resolve(null);
     const picture =
       pictures.get(address) ??
-      new TextureLoader().loadAsync(address).then(
-        (texture) => {
-          texture.anisotropy = 4;
+      new ImageBitmapLoader().loadAsync(address).then(
+        (image) => {
+          const texture = Object.assign(new Texture(image), { anisotropy: 4, flipY: false });
+          texture.needsUpdate = true;
           renderer.initTexture(texture);
           return texture;
         },
@@ -852,7 +859,7 @@ async function makeSchool(url: string, onLost: () => void): Promise<SchoolScene>
   const fit = () => {
     [wide, high] = [canvas.clientWidth, canvas.clientHeight];
     ofScreen = devicePixelRatio * (canvas.getBoundingClientRect().width / wide);
-    sized = 0;
+    [sized, isSteady] = [0, false];
     camera.aspect = wide / high;
     taken = events.taken();
     raise(camera.view?.offsetY ?? 0);
@@ -877,7 +884,7 @@ async function makeSchool(url: string, onLost: () => void): Promise<SchoolScene>
   let thrown: End | null = null;
   /** Out of a flight: the school by itself again, for a finger to turn. */
   const rest = () => {
-    landing = false;
+    landing = isSteady = false;
     [stood, thrown] = [null, null];
     dress('still');
     whole.matrix.identity();
@@ -1197,7 +1204,8 @@ async function makeSchool(url: string, onLost: () => void): Promise<SchoolScene>
       if (floor === 'baixo') lift(1);
       shaped = true;
       fit();
-      sharp(false);
+      sharp(true);
+      isSteady = true;
       moment(end.at(), end, 1, landingBy(0));
       renderer.render(scene, camera);
       return true;

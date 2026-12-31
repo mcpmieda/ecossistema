@@ -206,8 +206,9 @@ export function useSchoolFlight({
   return {
     flight,
     hasFlown: flownTo === group.id,
-    /** The room has its students and nothing else, as the camera sees it. */
-    isFlying: flying !== null,
+    /** What is opened, asked or lit over a room: nothing while the camera flies, when the room has its
+     * students and is as in its picture. */
+    still: <What,>(what: What): What | null => (flying ? null : what),
     /** Chosen, and not on the page yet. */
     next,
     slide,

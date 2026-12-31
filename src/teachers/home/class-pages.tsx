@@ -90,6 +90,7 @@ export function ClassroomPage({
   seating,
   when,
   lens,
+  lensNow,
   onLens,
   shown,
   review,
@@ -97,6 +98,8 @@ export function ClassroomPage({
   Readonly<{
     when: { text: string; now: boolean };
     lens: Lens;
+    /** What the room is seen by at this moment: nothing is lit while the camera flies. */
+    lensNow: Lens;
     onLens: (lens: Lens) => void;
     shown: Shown | null;
     /** The grades that wait, one by one, in place of how the class is. */
@@ -163,7 +166,7 @@ export function ClassroomPage({
           students={students}
           seating={seating}
           term={term}
-          lens={lens}
+          lens={lensNow}
           part={part}
           chosen={studentId}
           pointed={pointed}
