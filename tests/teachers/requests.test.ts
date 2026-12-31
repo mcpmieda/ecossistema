@@ -210,9 +210,35 @@ describe('the grades of a request', () => {
     'o 3 tirou menos 5',
     'o 3 tirou 8 e reserva o projetor',
     'Quem está quase nos 18,0?',
+    // It is what was wrong, and not what it becomes.
+    'errei o 8 do Davi',
+    'corrige a nota 8 do Davi',
+    'muda o 8 do 12',
+    '8 pro Davi, errei, 8 pro 12',
+    // "Oito... não, nove".
+    'o Davi tirou 8 não 9',
+    // How many they are, and not the number of one of them.
+    '8 pros dois',
+    'a nota dos dois é 8',
+    'três faltaram',
+    'todo mundo tirou 8 menos dois',
+    'todo mundo tirou 8 menos 3 que não fizeram',
+    'todo mundo tirou 10, menos na prova',
+    // One more, or one less.
+    'um ponto pro Davi',
+    '1 ponto pra todo mundo',
+    'o Davi com 1 ponto a menos',
+    'o número do Davi é 1',
+    'n coloca 8 p davi',
+    '8 p davi, joão pedro n',
   ])('are none when something is not understood: %s', (text) => {
     expect(gradesOf(text)).toEqual([]);
     expect(said(text).unread).toBeTruthy();
+  });
+  it('are none in what is asked, in what was done nor in what is taken away', () => {
+    for (const text of ['por que o Davi tirou 8', 'o Davi faltou por quê', 'o Davi fez 2 provas'])
+      expect([text, said(text).isNone]).toEqual([text, true]);
+    expect(gradesOf('do Davi tira 2 pontos', true)).toEqual([]);
   });
   it('go to the assessment that was named', () => {
     expect(said('simulado: o 3 tirou 5').part).toBe(SIMULADO);
@@ -266,8 +292,19 @@ describe('where to go', () => {
       ['cadê o mapa de sala', 'mapa'],
       ['onde cada aluno senta', 'mapa'],
       ['como faço pra ver a minha agenda', 'semana'],
+      // Today is when, and not where.
+      ['quero lançar as notas hoje', 'notas'],
+      ['abre as notas de novo', 'notas'],
+      ['abre o mapa da escola', 'escola'],
     ] as const)
       expect([text, said(text).page]).toEqual([text, page]);
+    for (const text of [
+      'senta',
+      'preciso trocar de sala',
+      'a escola abre hoje?',
+      'coloca um aluno na sala',
+    ])
+      expect([text, said(text).isNone]).toEqual([text, true]);
   });
   it('is a page by its name alone, and never one of a question', () => {
     expect(said('mudar as notas do').page).toBe('notas');
@@ -301,7 +338,23 @@ describe('bookings', () => {
     // It says "reserva" too, and is the other way round.
     expect(ask('cancela a reserva do projetor de quinta')).toEqual(wish('projetor', 4, true));
     expect(ask('não vou usar a sala de vídeo')).toEqual(wish('sala', null, true));
+    expect(ask('n quero mais o projetor')).toEqual(wish('projetor', null, true));
+    expect(ask('agenda o projetor pra amanhã')).toEqual(wish('projetor', 4));
+    expect(ask('tem como reservar o projetor amanhã?')).toEqual(wish('projetor', 4));
     expect(ask('o projetor queimou')).toBeUndefined();
+  });
+  it('takes nothing when it is only asked about: it shows them', () => {
+    for (const text of [
+      'quem reservou o projetor?',
+      'o projetor 2 tá reservado?',
+      'tem projetor livre amanhã?',
+      'já reservei a sala de vídeo?',
+      'consegui reservar o projetor?',
+      'mostra as reservas da sala de vídeo',
+      'abre a agenda do projetor',
+      'quando eu cancelei a reserva do projetor?',
+    ])
+      expect([text, said(text).page, ask(text)]).toEqual([text, 'semana', undefined]);
   });
   it('takes the next lesson of the class, and never one that is over', () => {
     const place = placeFor(free, 'sala', { group: second.id, weekday: null, now: NOW });

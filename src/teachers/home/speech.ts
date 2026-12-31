@@ -74,13 +74,22 @@ const IN_SHORT = new RegExp(
   'giu',
 );
 
-/** "Mapa d sala", "alunos c nota baixa", "quem n fez": but for the letter of a class, and "aluno n 5". */
+/** "Mapa d sala", "alunos c nota baixa", "quem n fez", "n lança", "a Camila n", "7 d 10": but for the letter of a
+ * class, and "aluno n 5". */
 const BEFORE_LETTER = 'ano|turma|sala|sexto|s[eé]timo|oitavo|nono|alun[oa]';
 const LETTER = new RegExp(
-  String.raw`(?<=\p{L}{2} )(?<!(?:${BEFORE_LETTER}) )[cdn](?= \p{L}{2})`,
+  [
+    String.raw`(?<=\p{L}{2} )(?<!(?:${BEFORE_LETTER}) )[cdn](?= \p{L}{2})`,
+    String.raw`(?<=^|, ?| e )n(?= \p{L}{2})`,
+    String.raw`(?<=\p{L}{2} )n(?=\s*(?:[,.;!?]|$))`,
+    String.raw`(?<=\d )d(?= \d)`,
+  ].join('|'),
   'giu',
 );
 const LETTERS: Readonly<Record<string, string>> = { c: 'com', d: 'de', n: 'não' };
+/** "6a feira". */
+const WEEKDAY = /\b([2-6])[aª]?[\s-]{0,3}feira\b/giu;
+const WEEKDAYS = ['segunda', 'terça', 'quarta', 'quinta', 'sexta'];
 
 /** A request as who thinks before speaking would make it, with its numbers in digits. What is said twice in
  * a row is there once, but for a number: that may be the student, and then the grade. */
@@ -94,6 +103,7 @@ export function fluent(text: string): string {
     .replace(/\b([1-3])(?=tri)/giu, '$1 ')
     .replace(IN_SHORT, (short) => SHORT[short.toLowerCase()]!)
     .replace(LETTER, (letter) => LETTERS[letter.toLowerCase()]!)
+    .replace(WEEKDAY, (_, number: string) => `${WEEKDAYS[Number(number) - 2]}-feira`)
     .replace(THINKING, ' ');
   const words = inDigitsV1(said).match(/\S+\s*/gu) ?? [];
   const plain = words.map((word) => plainV1(word).replace(/[^a-z\d]/gu, ''));

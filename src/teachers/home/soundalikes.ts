@@ -159,13 +159,25 @@ const GOT = /tiro?u?$/u;
 /** Where no class and no name begins. */
 const IS_ASKED = /^(?:quem|qual|quais|que|quant[oa]s?|como|onde|quando)$/iu;
 /** A thing is where something was not understood: "a prova" and "a Ana" are what they are. */
-const isTaken = ({ inside }: Piece) =>
+const isTaken = ({ inside, before, text }: Piece) =>
   isOnTheWay(inside[0]!.word) ||
   IS_ASKED.test(inside[0]!.word) ||
+  /\bde novo\b/iu.test(`${before} ${text}`) ||
   inside.every(({ isUsual }) => isUsual) ||
-  inside.some(({ word }) => isGetting(word));
-/** "9", "nove e", "9 e meio" and "9,6" are no class. */
-const IS_NUMBER = /^(?:\d+|sete?|seis|oito|nove)(?: [ae](?: mei[oa])?)?$|\d[.,]\d/iu;
+  inside.some(({ word }) => isGetting(word) || IS_ITSELF.has(plainV1(word)));
+/** "9", "nove e", "9 e meio", "9,6", "8 é do", "8 não 9" and "errei, é 9" are no class: its letter comes last. */
+const IS_NUMBER = new RegExp(
+  String.raw`^(?:\d+|sete?|seis|oito|nove)(?: (?:[ae](?: mei[oa])?|é(?: d[ao])?))?$|\d[.,]\d|\s\d{1,2}$`,
+  'iu',
+);
+/** What sounds like something of the school, and is what it is: "outra turma" is none that was said, and there is
+ * nothing here of "os avisos". */
+const IS_ITSELF = new Set(
+  `outro outra outros outras chamada aviso avisos video videos slide slides sistema site camera foto fotos menu youtube
+  atestado ata edital seminario seminarios aniversario aniversarios conteudo conteudos calendario portal projetor
+  projetores diretoria secretaria tela proximo ultimo mesma animada atenta boa doida otima agitada quieta cheia
+  vazia`.split(/\s+/u),
+);
 /** What comes before a class, or opens one. */
 const BEFORE_CLASS = /^(?:[nd][ao]|pr[ao]|ao|turma)$/iu;
 const FEW = 3;
@@ -250,7 +262,8 @@ export function swapsIn(
     const left = leftOf(piece.text);
     return left === piece.text || wordsIn(left).some(({ word }) => !isPlain(word));
   };
-  if (wordsIn(clean).length > WORDS) return [];
+  // With every word of it known, "muda de turma" was heard well.
+  if (wordsIn(clean).length > WORDS || isOnTheWay(clean)) return [];
   const pieces = piecesOf(clean, hasClass ? rest : clean);
   const swaps = pieces.flatMap((piece): Swap[] => {
     const { text, sounds, from, to, inside } = piece;

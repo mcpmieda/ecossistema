@@ -44,8 +44,14 @@ beforeAll(() => {
   };
 });
 /** What is made of what was heard: the class it opens, the question, the grades or what may be touched. */
-const made = (heard: string | string[], last: AssistantActionV1 | null = null) => {
-  const { alone, heard: found, is, choices } = hear([heard].flat(), 'heard', known, { last });
+const made = (heard: string | string[], last: AssistantActionV1 | null = null, more = {}) => {
+  const talk = { last, isGoingOn: last !== null };
+  const {
+    alone,
+    heard: found,
+    is,
+    choices,
+  } = hear([heard].flat(), 'heard', { ...known, ...more }, talk);
   const { reading, did, isRead } = alone;
   const marks = typeof reading === 'object' ? reading?.marks : undefined;
   return {
@@ -150,6 +156,37 @@ describe('what is heard right', () => {
     expect({ opens, marks, choices }).toEqual({ opens: null, marks: [], choices: [] });
     // The sixth of the class is somebody.
     expect(isRead).toBe(did !== null);
+  });
+  it.each([
+    // They are what they are, and none sounds like a class of theirs.
+    'Abre os avisos.',
+    'Abre o sistema.',
+    'Muda de turma.',
+    'Tenta de novo.',
+    '8 pros dois.',
+    'O 6 é do Davi.',
+    'O Davi tirou 8 não 9.',
+    // Said to him.
+    'Entendeu, Davi?',
+    'Peraí, Davi.',
+    // One of them is of the class that was said, and the other is not.
+    'O 3 tirou 8 e no 7A o 5 tirou 9.',
+    'Todo mundo tirou 10, no 7A também.',
+  ])('is left for Claude: %s', (said) =>
+    expect(made(said)).toMatchObject({ opens: null, did: null, isRead: false }),
+  );
+  it('is of the class that was said, and not of the page of today', () => {
+    expect(made('Abre o 7A hoje.')).toMatchObject({ opens: '7A', isRead: true });
+    const { alone } = hear(['abre o 7A hoje'], 'typed', known, { last: null });
+    expect(alone.reading).toBeNull();
+  });
+  it('is a grade of nobody without a class, or after a list', () => {
+    expect(made('O 5 tirou 8.').marks).toEqual(['5=8']);
+    expect(made('O 5 tirou 8.', null, { inSight: false }).isRead).toBe(false);
+    expect(made('O Davi do 7A tirou 8.', null, { inSight: false }).marks).toEqual(['4=8']);
+    const list = made('Quem não fez a prova?').did;
+    expect(made('Bota zero pra todos.').marks).toHaveLength(10);
+    expect(made('Bota zero pra todos.', list).isRead).toBe(false);
   });
   it('is of whoever has the number in the call', () => {
     expect(made('como está o número 4?').did).toMatchObject({ do: 'student', who: ['{6A:4}'] });

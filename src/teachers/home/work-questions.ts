@@ -11,7 +11,6 @@ import {
   AGAIN,
   AROUND,
   ASKS,
-  asWords,
   EACH,
   GOES_ON,
   NTH_ALONE,
@@ -27,6 +26,7 @@ import {
   type At,
   type Pieces,
 } from './question-text';
+import { asWords } from './wordings';
 
 /*
  * What teachers ask of their own work: the classes and the students they have, their lessons, what is
@@ -168,9 +168,10 @@ const isOfOne = ({ isOfSubject }: At) =>
 /** The classes it is of, and whether they were only pointed at: "aqui" is the class in sight or, on a page of
  * all of them, the one just talked about. Null when it is none. */
 function whereIn(text: Pieces, at: At): { places: string[]; isHere: boolean } | null {
-  const isHere = text.take(HERE) !== null;
   // Only the subject was said: it is of every class.
   const own = at.isOfSubject ? { ...at, named: '' } : at;
+  // "Aqui no 8A" is there.
+  const isHere = text.take(HERE) !== null && !own.named;
   const near = at.inSight ? [] : spokenOf(at.last);
   const places = isHere ? near : placesIn(text, own);
   return places && { places, isHere };
@@ -259,7 +260,7 @@ function termsIn(said: string, { named, last }: At): AssistantActionV1 | null {
 export const OF_LESSONS = setOf(
   `aula aulas horario horarios minha minhas meu meus proxima proximas quando semana feira dia dou pego hora horas
   comeca comecam comeco termina terminam termino acaba acabam acabo saio entro chego largo primeira ultima por
-  estou to manha tarde noite cedo falta tempo dias acabar terminar volta voltam onde como essa nessa dessa rotina agenda`,
+  estou to manha tarde noite cedo falta tempo dias turmas acabar terminar volta voltam onde como essa nessa dessa rotina agenda`,
 );
 export const DAYS = ['segunda', 'terca', 'quarta', 'quinta', 'sexta', 'sabado', 'domingo'];
 const MY_DAY = '(?:saio|entro|chego|largo|comeco|termino|acabo)';
@@ -297,7 +298,7 @@ function dayIn(text: Pieces): number {
 function isNotOfLessons(text: Pieces, said: string, { named, last }: At): boolean {
   return (
     // "A segunda aula" is the one after the first.
-    text.has(/\b(?:segunda|quarta|quinta) aulas?\b|\bnotas?\b/u) ||
+    text.has(/\b(?:segunda|terceira|quarta|quinta|sexta|\da?) (?:aula|turma)\b|\bnotas?\b/u) ||
     text.has(NOT_LESSONS) ||
     text.has(HERE) ||
     text.many(ASKS) > 1 ||
@@ -306,6 +307,8 @@ function isNotOfLessons(text: Pieces, said: string, { named, last }: At): boolea
     (text.has(ENDS_OR_BEGINS) && !text.has(ASKS_WHEN)) ||
     // What a class has now, or after another, may be with somebody else.
     (named !== '' && text.has(/\b(?:depois|agora|teve)\b/u)) ||
+    // "E na aula de hoje?", after who is absent.
+    (last?.do !== 'lessons' && /^\s*e (?:n[ao]|d[aeo]) aula\b/iu.test(said)) ||
     // "E quantas aulas?", after a class, is of it.
     (named === '' && last?.do !== 'lessons' && GOES_ON.test(said) && spokenOf(last) !== null)
   );
@@ -341,10 +344,12 @@ function lessonsIn(said: string, given: At): AssistantActionV1 | null {
   const day = dayIn(text);
   if (!isAsked) return lessonsAgain(text, day, at);
   if (!text.knows(AROUND, OF_LESSONS)) return null;
-  // "E que horas eu saio?" is of the day before, and without one of today.
-  const before = last?.do === 'lessons' && GOES_ON.test(said) ? last.day : 0;
+  // "E que horas eu saio?", "quantas aulas são?", are of the day before, and without one of today.
+  const isSame = GOES_ON.test(said) || text.has(/\bquantas aulas sao\b/u);
+  const before = last?.do === 'lessons' && isSame ? last.day : 0;
   const usual = before || (isOfDay ? today() : 0);
-  return { do: 'lessons', day: day || (isHour ? usual : 0), class: named };
+  const isOfThatDay = isHour || text.has(/\b(?:primeira|ultima|quantas)\b/u);
+  return { do: 'lessons', day: day || (isOfThatDay ? usual : 0), class: named };
 }
 
 export const workIn = (said: string, at: At): AssistantActionV1 | null =>

@@ -19,6 +19,7 @@ import { fluent } from './speech';
 import {
   classIn,
   isOnTheWay,
+  NOTHING,
   partIn,
   understand,
   type Card,
@@ -180,35 +181,66 @@ type Alone = { isRead: boolean; reading: Reading | string | null; did: Assistant
 /** Nothing but a page to open. */
 const isPage = ({ page, open, lens, marks, doubts, booking }: Reading) =>
   (page ?? open ?? lens) !== null && !booking && marks.length + doubts.length === 0;
-const NEXT = /^\s*[eé]\s+(?:[ao]s?\s+)?\p{L}+[\s.?!]*$/iu;
+const NEXT = new RegExp(
+  String.raw`^\s*(?:[eé]\s+(?:(?:[ao]s?|d[aeo]|n[ao]|aqui)\s+)*|(?:d[ao]|n[ao])\s+)\p{L}+[\s.?!]*$`,
+  'iu',
+);
+/** "Entendeu, Davi?", "peraí, Davi": with nothing else said of them, it is said to them. */
+const TO_THEM = new RegExp(
+  String.raw`(?<!\p{L})(?:hein|n[eé]|entendeu|(?:es)?pera(?: ?a?[ií])?)(?!\p{L})`,
+  'iu',
+);
+const isGrades = ({ marks, doubts }: Reading) => marks.length + doubts.length > 0;
+/** Where the class was. */
+const GAP = /\s{4,}/u;
+const ALL_OF_THEM = /\b(?:todos|todo mundo|resto|outros|demais)\b/iu;
+const THEN = /(?:^|\s)(?:agora|depois|tamb[eé]m)(?!\p{L})/iu;
 /** What was done for the request before, whether its answer is still on the page, and if it had nobody. */
 type Talk = { last: AssistantActionV1 | null; isGoingOn?: boolean; isNobody?: boolean };
 const UNREAD: Alone = { isRead: false, reading: null, did: null };
-function aloneIn(
-  { isSpoken, request, named, isSaid, exact, masked, isApart }: Said,
-  { students, term, part }: Aim,
-  known: Known,
-  { last, isGoingOn, isNobody }: Talk,
-): Alone {
+/** With nothing else said of them. */
+function isToThem(masked: string, text: string): boolean {
+  const others = masked.replace(NAMED, ' ').replace(/(?<!\p{L})el[ea](?!\p{L})/giu, ' ');
+  return others !== masked && !/\p{L}{2}/u.test(others) && TO_THEM.test(text);
+}
+/** Whether nobody here knows whose the grades are: on a page of every class, "o 5 tirou 8"; after a list, "zero pra
+ * todos"; and, with one class for two of them, "o 3 tirou 8 e no 7A o 5 tirou 9", "todos 10, no 7A também". */
+function isOfWhom(
+  { request, isSaid, named, masked }: Said,
+  { inSight }: Known,
+  { last, isGoingOn }: Talk,
+  isGiven: (words: string) => boolean,
+): boolean {
+  if (!inSight && !named && !masked.includes('{')) return true;
+  if (isGoingOn && last?.do === 'students' && ALL_OF_THEM.test(request)) return true;
+  const [before = '', ...after] = isSaid ? request.split(GAP) : [];
+  return isGiven(before) && (after.some(isGiven) || THEN.test(request));
+}
+function aloneIn(said: Said, { students, term, part }: Aim, known: Known, talk: Talk): Alone {
+  const { isSpoken, request, named, isSaid, exact, masked, isApart } = said;
+  if (isToThem(masked, said.text)) return UNREAD;
   const question = questionIn(masked, {
     named: exact ? nameOf(exact) : (named?.label ?? ''),
     isOfSubject: named !== null && !isSaid,
     inSight: known.inSight,
     shown: term,
-    last,
-    isGoingOn,
-    isNobody,
+    ...talk,
   });
   if (question) return { isRead: true, reading: readAction(question, known, exact), did: question };
   // Only the class to open was said.
   const isOpened = named !== null && isOnTheWay(request);
   if (isApart) return { ...UNREAD, isRead: isOpened };
-  const own = understand(request, students, term, part, isSpoken);
+  const readOf = (words: string) => understand(words, students, term, part, isSpoken);
+  const own = readOf(request);
+  // "Abre o 7A hoje" is of the class.
+  const reading = isOpened && own.reading?.page === 'hoje' ? null : own.reading;
   // "E hoje?", after an answer, goes on from it, and is no page to open.
-  if (isGoingOn && own.reading && isPage(own.reading) && NEXT.test(request)) return UNREAD;
+  if (talk.isGoingOn && reading && isPage(reading) && NEXT.test(request)) return UNREAD;
+  const isGiven = (words: string) => isGrades(readOf(words).reading ?? NOTHING);
+  if (reading && isGrades(reading) && isOfWhom(said, known, talk, isGiven)) return UNREAD;
   return {
-    isRead: own.reading ? own.reading.unread === null : isOpened,
-    reading: own.reading && { ...own.reading, part: own.part },
+    isRead: reading ? reading.unread === null : isOpened,
+    reading: reading && { ...reading, part: own.part },
     did: null,
   };
 }

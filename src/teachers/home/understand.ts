@@ -12,6 +12,7 @@ import {
 import { subjectName } from '../subjects';
 import { RESOURCES } from './bookings';
 import type { Lens } from './standing';
+import { asWords } from './wordings';
 
 export type Page = 'hoje' | 'sala' | 'mapa' | 'notas' | 'semana' | 'escola';
 /** How a request comes: written by the teacher, by whoever heard it, or to be read by somebody else, as the
@@ -91,8 +92,8 @@ const YEARS: Record<string, string> = { sexto: '6', setimo: '7', oitavo: '8', no
 /** "6a", "turma 6º A", "6º ano b", "sexto A". Apart from the number an "a" or an "e" is a class only with
  * its capital, or with nothing after it: "do 6 a 9" is about students. */
 const CLASS_SAID = [
-  // "9,6B" is a grade that was not heard well.
-  /(?<!\d[.,])\b(?:turma\s)?([6-9])[ºo°]?([a-h])\b/iu,
+  // "9,6B" is a grade that was not heard well, and "6a aula" is the sixth one.
+  /(?<!\d[.,])\b(?:turma\s)?([6-9])[ºo°]?([a-h])\b(?!\s(?:aula|hor[aá]rio)\b)/iu,
   /\b(?:[Tt]urma\s)?([6-9])[ºo°]?\s(?:ano,?\s)?([A-H]|[bcdfgh])\b/u,
   /\b(?:[Tt]urma\s)?([Ss]exto|[Ss][ée]timo|[Oo]itavo|[Nn]ono),?\s(?:ano,?\s)?([A-H]|[bcdfgh])\b/u,
   /\b(sexto|s[ée]timo|oitavo|nono),?\s(?:ano,?\s)?([ae]|d[eê])(?=[\s.,?!]*$)/iu,
@@ -190,12 +191,25 @@ export function partCalled(name: string, term: ClassTerm): Part | undefined {
 }
 
 const DAY_WORDS = ['domingo', 'segunda', 'terca', 'quarta', 'quinta', 'sexta', 'sabado'];
+const LENT = /(projetor|data ?show)\s*(\d)?|sala de video/u;
+/** Said as an order: "a reserva" is one there is already, and "a agenda" the page of them. */
+const TAKES = asWords(
+  String.raw`(?<!\b(?:a|as|da|na|minha) )(?:reserva|agenda)|reserv(?:ar|e)|agend(?:ar|e)|marc(?:a|ar|que)|separ(?:a|ar|e)|quero|preciso`,
+);
+const GIVES = asWords(
+  'cancel(?:a|ar|e)|desmarc(?:a|ar|que)|devolv(?:a|e|er)|desist[io]r?|nao (?:quero|preciso|vou usar)',
+);
+/** By asking whose it is, or whether it is free, nothing is taken and nothing is given back. */
+const ASKS_OF_IT = asWords(
+  String.raw`quem|quando|qua(?:l|is)|que (?:dia|hora|aula)s?|(?<!tem )como|cade|tem(?! como)|t[ei]nh[oa]|consegui|ver|saber|mostr\w+|abr(?:e|a|ir)|reserv(?:as|ad[oa]s?|ei|ou)|livres?`,
+);
+const OF_LENDING = /\b(?:reserv\w+|agenda|livres?|disponive(?:l|is)|ocupad[oa]s?)\b/u;
 /** "Reserve o projetor 2 para quinta": what is wanted and the day, when one is said. */
 function wished(text: string): Reading['booking'] {
-  const said = /(projetor|data ?show)\s*(\d)?|sala de video/u.exec(text);
-  const gives = /cancel|desmarc|devolv|desist|nao (quero|preciso|vou usar)/u.test(text);
-  const isAsked = /reserv|agend|marc|quero|preciso|separ/u.test(text) && !/\bnao\b/u.test(text);
-  if (!said || !(gives || isAsked)) return null;
+  const said = LENT.exec(text);
+  const gives = GIVES.test(text);
+  const isAsked = TAKES.test(text) && !/\bnao\b/u.test(text);
+  if (!said || ASKS_OF_IT.test(text) || !(gives || isAsked)) return null;
   const numbered = RESOURCES.find(
     ({ kind, name }) => kind === 'projetor' && name.at(-1) === said[2],
   );
@@ -209,15 +223,27 @@ function wished(text: string): Reading['booking'] {
   return { wish, weekday, class: null, gives };
 }
 
-/** "O mapa de sala" is the map: it comes before the room. */
-const PAGES = ['hoje', 'mapa', 'sala', 'notas', 'semana', 'escola'] as const;
+/** The most of a request that is said back. */
+const LONGEST = 60;
+/** What is asked of the projectors and of the video room: one of them or, when it is of whose they are, the page
+ * where that is. */
+function lentIn(words: string, text: string): Reading | null {
+  const booking = wished(words);
+  const isMore = /[#\d]/u.test(words.replace(LENT, ''));
+  if (booking && isMore) return { ...NOTHING, unread: text.trim().slice(0, LONGEST) };
+  if (booking) return { ...NOTHING, booking };
+  const isAsked = [LENT, OF_LENDING, ASKS_OF_IT].every((some) => some.test(words));
+  return isAsked && !isMore ? { ...NOTHING, page: 'semana' } : null;
+}
+
+/** "O mapa de sala" is the map: it comes before the room. And "as notas de hoje" are the grades. */
+const PAGES = ['mapa', 'sala', 'notas', 'semana', 'escola', 'hoje'] as const;
 /** What else teachers call them. */
 const ALSO: Record<string, Page> = {
   inicio: 'hoje',
   inicial: 'hoje',
   lugares: 'mapa',
   carteiras: 'mapa',
-  senta: 'mapa',
   tabela: 'notas',
   planilha: 'notas',
   diario: 'notas',
@@ -229,6 +255,14 @@ const ALSO: Record<string, Page> = {
   reservas: 'semana',
   '3d': 'escola',
 };
+/** What is not the page it has in its name. */
+const CALLED = [
+  [/\bde novo\b/u, ' '],
+  [/\bmapa da escola\b/u, 'escola'],
+  [/\bonde (?:cada (?:um|aluno)|[oa]s alunos|eles) sentam?\b/u, 'mapa'],
+] as const;
+/** To change rooms, and a school that opens today, are no page. */
+const NO_PAGE = /\b(?:troc|mud)\w+ de (?:sala|turma)\b|\b(?:escola|sala) (?:hoje )?(?:vai )?abr/u;
 const TERM_SAID = /\b(?:([123])\s?[ºo°]?|(primeiro|segundo|terceiro))\s?tri(?:m|mestre)?\b/u;
 const RECOVERY_SAID = /\brecup(?:eracao|eracoes)?(?: final| finais)?\b/u;
 const TERM_WORDS = ['primeiro', 'segundo', 'terceiro'];
@@ -237,8 +271,8 @@ const ON_THE_WAY = new Set(
   `a o as os um e em de da do das dos no na nos nas para pra pro me mim eu quero queria preciso gostaria ver
   ouvir como faco abre abrir abra abri abriu abril mostra mostrar mostre mostrou vai vamos ir volta voltar
   troca trocar muda mudar leva leve levar entra entre entrar bota bote botar coloca coloque colocar escolhe
-  escolher seleciona selecionar acessa acessar mexer arrumar cade agora minha pagina tela turma nota onde
-  cada aluno por favor gentileza ai la aqui pode poderia voce
+  escolher seleciona selecionar acessa acessar mexer arrumar cade agora minha pagina tela turma nota ja
+  por favor gentileza ai la aqui pode poderia voce
   ${[...PAGES, ...Object.keys(ALSO)].join(' ')}`.split(/\s+/u),
 );
 const wordsIn = (text: string): string[] => plainV1(text).match(/[a-z\d#]+/gu) ?? [];
@@ -247,10 +281,12 @@ export const isOnTheWay = (text: string) => wordsIn(text).every((word) => ON_THE
 /** "7A 2 tri", "notas do 1º trimestre", "a semana": the page and the trimester to open, when nothing else
  * is said. */
 function wayIn(text: string): Partial<Reading> | null {
-  const ruler = text.replace(/\bregua\b/u, ' ');
-  if (ruler !== text) return isOnTheWay(ruler) ? { lens: 'regua' } : null;
-  const said = TERM_SAID.exec(text) ?? RECOVERY_SAID.exec(text);
-  const rest = said ? text.replace(said[0], ' ') : text;
+  if (NO_PAGE.test(text)) return null;
+  const way = CALLED.reduce((now, [words, page]) => now.replace(words, page), text);
+  const ruler = way.replace(/\bregua\b/u, ' ');
+  if (ruler !== way) return isOnTheWay(ruler) ? { lens: 'regua' } : null;
+  const said = TERM_SAID.exec(way) ?? RECOVERY_SAID.exec(way);
+  const rest = said ? way.replace(said[0], ' ') : way;
   if (!isOnTheWay(rest)) return null;
   const words = wordsIn(rest);
   const page =
@@ -287,6 +323,9 @@ const PUTS =
   /^(?:coloca|coloque|bota|bote|poe|lanca|lance|anota|anote|marca|marque|muda|mude|troca|troque|corrige|corrija|altera|altere)$/u;
 const GIVEN_TO = new Set(['para', 'pra', 'pro', 'pros', 'pras']);
 const BETWEEN = new Set([',', ';']);
+/** What is changed, and not what it becomes: "corrige o 8 do Davi". */
+const CHANGES =
+  /\b(?:(?:mud|corri[gj]|alter|atualiz|arrum|tro[cq])[a-z]+|errei)(?: (?:o|a|nota|ess[ea]|aquel[ea]))*$/u;
 /** Whoever the grade of the rest is not of: "todo mundo tirou 10, menos o 4". */
 const BUT = new Set(['menos', 'exceto', 'fora', 'tirando']);
 /** What may be said around the grades without changing them. Any other word may. */
@@ -295,7 +334,7 @@ const FILLERS = new Set(
   gentileza aluno aluna alunos alunas lanca lancar lance coloca colocar coloque poe por ponha bota botar bote favor
   anota anotar anote marca marcar marque registra registrar registre agora tambem ai ja mas
   muda mudar mude corrige corrigir corrija altera alterar altere atualiza atualizar atualize arruma arrumar arrume
-  errei errado errada pode poderia voce eu quero queria preciso vou dou
+  pode poderia voce eu quero queria preciso vou dou
   , ; . : ! - " “ ”`.split(/\s+/u),
 );
 
@@ -307,6 +346,10 @@ function wordsOf(text: string, heard: boolean) {
   const isGot = (word: string) => GETS.has(word) || (heard && HEARD_GETS.has(word));
   const words = [...text.matchAll(/#\d+(?:\|#\d+)*|\d+(?:\.\d+)?|[a-z]+|\S/gu)];
   const at = (index: number) => words[index]?.[0] ?? '';
+  /** "Os 2", "pros três": how many they are, and not the number of one. "Os 2 e 3" are two of them. */
+  const isHowMany = (index: number) =>
+    /^(?:[dn]?[oa]s|pr[oa]s)$/u.test(at(index - 1)) &&
+    !(/^[e,]$/u.test(at(index + 1)) && /^\d/u.test(at(index + 2)));
   const whoAt = (from: number): Who | null => {
     let index = from;
     while (BEFORE_WHO.has(at(index))) index += 1;
@@ -314,7 +357,8 @@ function wordsOf(text: string, heard: boolean) {
     const next = index + 1;
     if (word.startsWith('#'))
       return { numbers: word.slice(1).split('|#').map(Number), isNamed: true, next };
-    if (/^\d{1,2}$/u.test(word)) return { numbers: [Number(word)], isNamed: false, next };
+    if (/^\d{1,2}$/u.test(word))
+      return isHowMany(index) ? null : { numbers: [Number(word)], isNamed: false, next };
     return REST.has(word) ? { numbers: [], rest: word, isNamed: true, next } : null;
   };
   /** "8", "7.5", "sete e meio", "7 vírgula 5", "faltou" or "não fez". */
@@ -350,18 +394,26 @@ function wordsOf(text: string, heard: boolean) {
     const grade = PUTS.test(at(index)) ? gradeAt(next) : null;
     return grade && !isTo(grade.next) ? next : null;
   };
-  /** Where a grade begins after whom it is of: over the "tirou", when there is one. */
-  const afterWho = ({ next, rest, isNamed }: Who, isOfGrade: boolean) => {
-    // "O 5, que tirou 3", and the comma of who only stopped to breathe.
+  /** "O 5, que tirou 3", and the comma of who only stopped to breathe. */
+  const verbAfter = ({ next }: Who) => {
     const comma = next + Number(at(next) === ',');
-    const from = comma + Number(/^(que|agora)$/u.test(at(comma)));
+    return comma + Number(/^(que|agora)$/u.test(at(comma)));
+  };
+  /** Over "tirou o 7", "tirou, 7": it is what the microphone makes of "tirou". But "do Davi tira 2" takes them away. */
+  const heardAfter = (from: number) => {
+    const isTaken = at(from) !== 'tirou' && /^d[ao]$/u.test(at(from - 2));
+    return isTaken ? null : from + 1 + Number(/^(os?|,)$/u.test(at(from + 1)));
+  };
+  /** Where a grade begins after whom it is of: over the "tirou", when there is one. */
+  const afterWho = (who: Who, isOfGrade: boolean) => {
+    const { next, rest, isNamed } = who;
+    const from = verbAfter(who);
     if (at(from) === 'nao') return from;
     const got = from + 1;
     // "A nota do 4 para 5", "o Davi de 6 pra 8": it is what the grade becomes.
     const into = (at(from) === 'de' && gradeAt(got)?.next) || from;
     if ((isNamed || isOfGrade) && /^(para|pra)$/u.test(at(into))) return into + 1;
-    // "Tirou o 7", "tirou, 7": it is what the microphone makes of "tirou".
-    if (heard && HEARD_GETS.has(at(from))) return got + Number(/^(os?|,)$/u.test(at(got)));
+    if (heard && HEARD_GETS.has(at(from))) return heardAfter(from) ?? next;
     if (isGot(at(from)) || (rest && GET.has(at(from)))) return got;
     const put = putAt(from);
     if (put) return put;
@@ -416,9 +468,17 @@ function wordsOf(text: string, heard: boolean) {
     const { whom, next } = tooAt(who.next + 1);
     return { whom: [who, ...whom], next };
   };
-  /** "8 para o 3", "8 pro Davi e pra Camila". */
+  /** "8 para o 3", "8 pro Davi e pra Camila". Not "um ponto pra Camila", which is one more, nor "corrige o 8 do
+   * Davi", which is what he had. */
   const givenAt = (index: number): Pair | null => {
-    const grade = gradeAt(index);
+    const isMore = at(index) === 'um' || (at(index) === '1' && at(index + 1) === 'ponto');
+    const isOld = CHANGES.test(
+      words
+        .slice(0, index)
+        .map(([word]) => word)
+        .join(' '),
+    );
+    const grade = isMore || isOld ? null : gradeAt(index);
     const who = grade && isTo(grade.next) ? whoAt(grade.next + 1) : null;
     if (!grade || !who) return null;
     const { whom, next } = othersAt(who.next);
@@ -427,6 +487,8 @@ function wordsOf(text: string, heard: boolean) {
   /** "O 3 tirou 8", "Davi 8", "8 para o 3" or, alone between commas, "3 8". */
   const pairAt = (index: number): Pair | null => {
     const who = whoAt(index);
+    // "Três faltaram": nobody here knows which ones.
+    if (who && !who.isNamed && isOfMany(verbAfter(who))) return null;
     // "A nota do 4": it is not a four.
     const isOfGrade = /^d[ao]$/u.test(at(index - 1)) && /^notas?$/u.test(at(index - 2));
     const from = who && afterWho(who, isOfGrade);
@@ -454,15 +516,26 @@ function wordsOf(text: string, heard: boolean) {
       out.push(who.numbers[0]!);
       next = who.next + Number(/^[e,]$/u.test(at(who.next)));
     }
-    return out.length && pairAt(next) ? null : { out, next };
+    // "Menos 3" is how many, and "menos na prova" is none of them.
+    const isHowMany = out.length === 1 && /^\d/u.test(at(index + 1));
+    // Whoever has a grade of their own is not left out, and is said next.
+    return !isHowMany && out.length > 0 !== (pairAt(next) !== null) ? { out, next } : null;
   };
+  const isGraded = (index: number) =>
+    words.slice(0, index).some(([word]) => numberOf(word) !== undefined || MISSED.has(word));
   /** What is there: a grade and whose it is, who is left out, or a word that changes nothing. */
   const stepAt = (index: number): Step | null => {
     const step = severalAt(index) ?? pairAt(index) ?? butAt(index);
     if (step) return step;
-    // "É 6, e não 9": what it was.
+    // "É 6, e não 9": what it was. Out loud "6 não 9" may be a nine.
     const old = index + 1 + Number(at(index + 1) === '=');
-    if (at(index) === 'nao' && numberOf(at(old)) !== undefined) return { next: old + 1 };
+    const isOld = at(index) === 'nao' && /^[e,]$/u.test(at(index - 1));
+    if (isOld && numberOf(at(old)) !== undefined) return { next: old + 1 };
+    // "Errei a nota do Davi, é 8", and not "8 pro Davi, errei, 8 pra Camila".
+    if (/^err(?:ei|ad[oa])$/u.test(at(index)))
+      return isGraded(index) || at(index - 1) === 'nota' ? null : { next: index + 1 };
+    // "O número do Davi é 1" is no grade.
+    if (at(index) === 'numero') return null;
     // "Troca a nota do Davi", and not "troca 3 com 4".
     const isOfGrade =
       /^troc(?:a|ar|ue)$/u.test(at(index)) &&
@@ -481,8 +554,6 @@ function wordsOf(text: string, heard: boolean) {
   return { stepAt, clauseAt, isGrades, count: words.length };
 }
 
-/** The most of a request that is said back. */
-const LONGEST = 60;
 /** A piece of the request as the teacher said it, with the names back. */
 function asSaid(piece: string, students: readonly Student[]): string {
   const said = piece
@@ -552,6 +623,9 @@ function gradesIn(
   return { ...given, unread: null };
 }
 
+/** What asks about a grade, and how many things somebody did: "o Davi fez 2 trabalhos". */
+const NO_GRADE =
+  /\b(?:por|para|pra) ?que\b|\b(?:fez|fizeram|levou|entregou|trouxe) \d{1,2} (?:trabalho|prova|caderno|atividade|tarefa|teste|simulado)s?\b/u;
 /** What a request says, once its class is known: only the plainest ones, and nothing when it is none of
  * them. The grades are of the assessment it names or of the usual one. */
 export function understand(
@@ -566,8 +640,8 @@ export function understand(
   const said = partIn(named, term);
   const part = said?.part ?? usual;
   const request = (said?.rest ?? named)
-    // "Davi na prova 8", without the assessment, and "8 na nota do Davi".
-    .replace(/(^|\s)(?:[nd][ao](?=\s{5,})|na nota(?= d[ao]\s))/giu, '$1')
+    // "Davi na prova 8", "o Davi do 7A tirou 8", without them, and "8 na nota do Davi".
+    .replace(/(^|\s)(?:[nd][ao](?=\s{4,})|na nota(?= d[ao]\s))/giu, '$1')
     // "O 4 é 5": without its accent it would be the "e" between two students.
     .replace(/(^|\s)é(?=\s)/giu, '$1=')
     .replace(/(\d),(?=\d)/gu, '$1.')
@@ -575,15 +649,13 @@ export function understand(
     .replaceAll('\n', ';');
   // Out loud nobody says where a question ends: the microphone guesses it.
   const words = plainV1(heard ? request.replace(/[?!]/gu, ' ') : request);
-  const booking = wished(words);
-  if (booking) {
-    const isMore = /[#\d]/u.test(words.replace(/(projetor|data ?show)\s*\d/u, ''));
-    const unread = isMore ? text.trim().slice(0, LONGEST) : null;
-    return { reading: { ...NOTHING, booking: isMore ? null : booking, unread }, part };
-  }
-  // "A recuperação paralela" is not the final one.
-  const way = said && RECOVERY_SAID.test(words) ? null : wayIn(words);
-  if (way) return { reading: { ...NOTHING, ...way }, part };
+  const lent = lentIn(words, text);
+  if (lent) return { reading: lent, part };
+  const way = wayIn(words);
+  // "A recuperação paralela" is not the final one, and "ver o caderno hoje" is no page.
+  const isOfPart = said && (RECOVERY_SAID.test(words) || way?.page === 'hoje');
+  if (way && !isOfPart) return { reading: { ...NOTHING, ...way }, part };
+  if (NO_GRADE.test(plainV1(named))) return { reading: null, part };
   const grades = gradesIn(request, words, students, part, heard);
   if (grades) return { reading: { ...NOTHING, ...grades }, part };
   return { reading: null, part };
