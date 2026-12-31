@@ -174,4 +174,4 @@ A #662 restaurou o artefato lógico V2 em PostgreSQL local descartável: 28 rela
 
 ## 0045 — Pedidos por dia sem máximo (30/12/2026)
 
-`0045_assistant_per_day_v1.sql` (BN-DEC-159) tira o máximo de 500 de `painel_professores.pedidos_por_dia`, que ninguém tinha pedido, e guarda o número como o do gasto do mês (`integer`). Continua valendo só número de 1 em diante. **Aplicar antes** do deploy, depois da `0044`: o código de antes funciona igual com ela.
+`0045_assistant_per_day_v1.sql` (BN-DEC-159) tira o máximo de 500 de `painel_professores.pedidos_por_dia`, que ninguém tinha pedido, e guarda o número como o do gasto do mês (`integer`). Continua valendo só número de 1 em diante. **Aplicar antes** do deploy, depois da `0044`: o código de antes funciona igual com ela. **Aplicada em produção em 30/12/2026** (`20261230231951`), antes do deploy.
