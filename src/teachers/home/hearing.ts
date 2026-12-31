@@ -74,7 +74,7 @@ export type Heard = {
   said: Said;
 };
 /** A name, with everybody it may be of. */
-const NAMED = /\{\w+:\d+\}(?:\|\{\w+:\d+\})*/gu;
+export const NAMED = /\{\w+:\d+\}(?:\|\{\w+:\d+\})*/gu;
 /** Somebody by the number in the call. */
 const NUMBERED = /(?<!\p{L})(?:n(?:[uú]mero|[º°.])?|alun[oa](?: n[uú]mero)?) (\d{1,2})(?!\d)/giu;
 /** Everybody in the teacher's classes, each class once: the same until a grade changes. */
@@ -90,15 +90,22 @@ function everybodyIn(grades: Known['grades']): readonly Somebody[] {
   return all;
 }
 /** Reads each request with its names as "{6A:4}", and the class it is of: the one it names, the one of
- * whoever it names or the one the pages are on. None is chosen between two. */
-function listener({ grades, group, inSight }: Known, isSpoken: boolean) {
+ * whoever it names or the one the pages are on. None is chosen between two. A name is first of `first`, when the
+ * robot asks about them. */
+export function listener(
+  { grades, group, inSight }: Known,
+  isSpoken: boolean,
+  first: readonly string[] = [],
+) {
   const everyone = everybodyIn(grades);
+  const refOf = ({ code, number }: Somebody) => `{${code}:${number}}`;
+  const asked = first.length ? [everyone.filter((one) => first.includes(refOf(one)))] : [];
   const maskers = new Map<string | undefined, (said: string) => string>();
   const maskerOf = (label: string | undefined) => {
     const own =
       maskers.get(label) ??
-      maskerV1([everyone.filter(({ code }) => code === label), everyone], {
-        refOf: ({ code, number }) => `{${code}:${number}}`,
+      maskerV1([...asked, everyone.filter(({ code }) => code === label), everyone], {
+        refOf,
         heard: isSpoken,
       });
     maskers.set(label, own);

@@ -40,18 +40,19 @@ import { askedOf, LONGEST, numbersFor, withNames } from './asked';
 import { browserDictation } from './dictation';
 import { expectedWords } from './expected';
 import { aimAt, hear, type Aim, type Hearing } from './hearing';
-import { capital, nameOf, together } from './measures';
+import { capital, nameOf, refOf, together } from './measures';
 import type { SetMark } from './panels';
 import { recordedDictation } from './recording';
+import { chosenIn } from './replies';
 import type { Mood } from './robot/moods';
 import { Robot } from './robot/robot';
 import { deviceStore, reducedMotion } from './device';
 import { learn } from './soundalikes';
 import { fluent } from './speech';
-import { firstName, partToType, standingOf, withoutMark, type Lens } from './standing';
+import { firstName, nameIn, partToType, standingOf, withoutMark, type Lens } from './standing';
 import { TimeLeft } from './time-left';
 import { NEAR, type Tip } from './tips';
-import { NOTHING, type Card, type How, type Page, type Reading } from './understand';
+import { NOTHING, type Card, type Page, type Reading } from './understand';
 import {
   AskingRow,
   ListeningRow,
@@ -220,13 +221,13 @@ function helpLine({ label }: SchoolClass, students: readonly Student[], term: Cl
 
 const idsOf = (students: readonly Student[], number: number) =>
   students.filter((one) => one.number === number).map(({ id }) => id);
-/** The grades of a request, each with everybody it may be of. */
+/** The grades of a request, each with everybody it may be of, in the order of the call. */
 const givenIn = ({ marks, doubts }: Reading, students: readonly Student[]) => [
   ...marks.map(({ number, value }) => ({ number, value, students: idsOf(students, number) })),
   ...doubts.map(({ numbers, value }) => ({
     number: numbers[0]!,
     value,
-    students: numbers.flatMap((number) => idsOf(students, number)),
+    students: students.filter(({ number }) => numbers.includes(number)).map(({ id }) => id),
   })),
 ];
 type Given = ReturnType<typeof givenIn>;
@@ -258,14 +259,14 @@ type Read = {
   cost: number;
 };
 const UNREAD: Read = { reading: null, did: null, asked: null, cost: 0 };
-/** How a request was made: out loud, or by touching a card (`isCard`), which may say how it is to be read. */
-type Made = {
+/** How a request was made: out loud, or by choosing a card (`isCard`), which may say how it is to be read. */
+type Made = Pick<Card, 'how' | 'others' | 'teaches'> & {
   action?: AssistantActionV1;
   spoken?: Spoken;
   isCard?: boolean;
-  how?: How;
-  others?: readonly string[];
 };
+const requestOf = ({ label, says = label, action, how, others, teaches }: Card) =>
+  [says, { action: action ?? undefined, isCard: true, how, others, teaches }] as const;
 /** What came of a request; with nothing `said` it was only a yes, a no or a thank you. */
 type Came = Pick<AskedV1, 'said' | 'by' | 'did' | 'cost'> & { isDone: boolean };
 /** Nothing, once the request is given up on. */
@@ -501,6 +502,8 @@ export function useAssistant({
   /** Something the robot has to say of itself. */
   const note = (line: string, mood: Mood, read = false) =>
     setAnswer({ kind: 'said', line, mood, tip: true, read });
+  /** An answer is on the page, and not something the robot told by itself. */
+  const isTold = answer.kind === 'said' && !answer.tip;
 
   /** Whether it was one of the short answers, already obeyed. */
   const answers = (wanted: string): boolean => {
@@ -597,10 +600,17 @@ export function useAssistant({
   /** Reads a request and does it: what came of it, or nothing when it was given up on. */
   const take = async (
     text: string,
-    { action, spoken, how = spoken ? 'heard' : 'typed', others = spoken?.others ?? [] }: Made,
+    {
+      action,
+      spoken,
+      teaches,
+      how = spoken ? 'heard' : 'typed',
+      others = spoken?.others ?? [],
+    }: Made,
   ): Promise<Came | null> => {
     call.current?.abort();
     if (!text.trim()) return null;
+    if (teaches) learn(teaches);
     const wanted = bare(fluent(text));
     if (!wanted) return fail('Não ouvi um pedido. Pode repetir?');
     if (!action && answers(wanted)) return cameOf('', UNREAD, true);
@@ -613,8 +623,7 @@ export function useAssistant({
     await soon(30);
     if (signal.aborted) return null;
     const { did: last = null, said: answered = '' } = talk.current.at(-1) ?? {};
-    const isGoingOn = answer.kind === 'said' && !answer.tip;
-    const before = { last, isGoingOn, isNobody: answered.startsWith('Ninguém') };
+    const before = { last, isGoingOn: isTold, isNobody: answered.startsWith('Ninguém') };
     const said = [text, ...others];
     const hearing = await withEnd(known, (seen) => hear(said, how, seen, before), signal);
     if (signal.aborted) return null;
@@ -647,11 +656,42 @@ export function useAssistant({
     const goes = opened ? pageFor(opened, false) : pageOf(target);
     return offer(`Abri o ${nameOf(target)}. Era outra?`, text, ways, goes);
   };
+  /** A card of a question of the robot, said in a few words instead of touched. When it may be more than one of them,
+   * it goes on asking. */
+  const cardSaid = (texts: readonly string[], isSpoken: boolean) => {
+    const { cards = [], line } = answer;
+    const some = line.endsWith('?') ? chosenIn(texts, cards, known, { isSpoken }) : null;
+    if (!some?.length) return null;
+    if (some.length === 1) return take(...requestOf(cards[some[0]!]!));
+    setAnswer({ ...answer, cards: some.map((at) => cards[at]!) });
+    return cameOf('', UNREAD, true);
+  };
+  /** The same of whose a grade is. */
+  const studentSaid = (texts: readonly string[], isSpoken: boolean) => {
+    const { group = '', doubts = [] } = latest.current ?? {};
+    const [doubt] = doubts;
+    if (!doubt) return null;
+    const students = grades[group]!.filter(({ id }) => doubt.students.includes(id));
+    const options = students.map((one) => ({ who: refOf(classOf(group), one) }));
+    const some = chosenIn(texts, options, known, { isSpoken, value: doubt.value });
+    if (!some) return null;
+    choose(some.map((at) => students[at]!.id));
+    rest();
+    return cameOf('', UNREAD, true);
+  };
+  /** What came of a request that only answers what the robot asks; null when it is another one. */
+  const replied = (text: string, { action, isCard, spoken }: Made) => {
+    if (action || isCard) return null;
+    const texts = [text, ...(spoken?.others ?? [])];
+    return isTold
+      ? cardSaid(texts, spoken !== undefined)
+      : studentSaid(texts, spoken !== undefined);
+  };
   /** Whether it was understood: the grades of a request, an answer or what it asks for. What came of it
    * goes to the school, to train the robot with. */
   const ask = async (text: string, made: Made = {}): Promise<boolean> => {
     const from = performance.now();
-    const came = await take(text, made);
+    const came = await (replied(text, made) ?? take(text, made));
     if (came?.said && SCHOOL.assistant.keeps) {
       const { isDone: _, ...told } = came;
       const { opened = null, spoken = null, written = null, ears = null } = made.spoken ?? {};
@@ -716,10 +756,13 @@ export function useAssistant({
     );
     const inPlace = given.length + found.size > 0;
     const start: Shown = before ?? { ...EMPTY, group: target.id, part: at?.id ?? '' };
+    /** "O Davi Rocha tirou 8", after "qual Davi tirou 8?": it is of him, and nobody else is asked about. */
+    const isSettled = ({ students: who, value }: Shown['doubts'][number]) =>
+      list.some(([student, mark]) => mark === value && who.includes(student));
     if (inPlace)
       show({
         ...withGrades(start, list),
-        doubts: [...start.doubts, ...doubts],
+        doubts: [...start.doubts.filter((one) => !isSettled(one)), ...doubts],
         found,
         from: list.length ? start.marks.size : 0,
       });
@@ -769,12 +812,19 @@ export function useAssistant({
     return line;
   };
 
-  /** The teacher touched the student a name is of or, without one, gave up on that grade. */
-  const choose = (student: string | null) => {
+  /** The teacher touched, or said, whom a name is of: with nobody that grade is given up on, and with more
+   * than one it is still asked. */
+  const choose = (students: readonly string[]) => {
     const { current } = latest;
     const [doubt, ...doubts] = current?.doubts ?? [];
     if (!current || !doubt) return;
-    const next = withGrades({ ...current, doubts }, student ? [[student, doubt.value]] : []);
+    const next =
+      students.length > 1
+        ? { ...current, doubts: [{ ...doubt, students }, ...doubts] }
+        : withGrades(
+            { ...current, doubts },
+            students.map((one) => [one, doubt.value] as const),
+          );
     show(waits(next) ? next : null);
   };
   /** Whether this grade is one of those that wait for the teacher's yes: typed by hand, it is put right
@@ -968,9 +1018,10 @@ const readingRow = ({ answer, close }: Assistant): Row => (
 const doubtRow = (
   { choose }: Assistant,
   students: readonly Student[],
-  { value }: Shown['doubts'][number],
+  { students: ids, value }: Shown['doubts'][number],
 ): Row => {
-  const names = new Set(students.map(firstName));
+  const doubtful = students.filter(({ id }) => ids.includes(id));
+  const names = new Set(doubtful.map(firstName));
   const who = names.size === 1 ? `qual ${[...names][0]}` : 'quem';
   return (
     <>
@@ -978,13 +1029,19 @@ const doubtRow = (
         <strong>
           {value === null
             ? `De ${who} é a nota para apagar?`
-            : `${who.charAt(0).toUpperCase()}${who.slice(1)} tirou ${written(value)}?`}
-        </strong>{' '}
-        Toque no aluno certo
+            : `${capital(who)} tirou ${written(value)}?`}
+        </strong>
       </p>
-      <Button size="sm" variant="ghost" onPress={() => choose(null)}>
+      <Button size="sm" variant="ghost" onPress={() => choose([])}>
         Nenhum
       </Button>
+      <div className="ta-cards" data-asks="true">
+        {doubtful.map((student) => (
+          <Button key={student.id} onPress={() => choose([student.id])}>
+            {nameIn(student, students)}
+          </Button>
+        ))}
+      </div>
     </>
   );
 };
@@ -1051,14 +1108,7 @@ const saidRow = ({ answer, close, rest, ask }: Assistant): Row => {
       {cards.length ? (
         <div className="ta-cards" data-asks={line.endsWith('?')}>
           {cards.map((card) => (
-            <Button
-              key={card.label}
-              onPress={() => {
-                const { label, says = label, action, how, others, teaches } = card;
-                if (teaches) learn(teaches);
-                void ask(says, { action: action ?? undefined, isCard: true, how, others });
-              }}
-            >
+            <Button key={card.label} onPress={() => void ask(...requestOf(card))}>
               {card.label}
             </Button>
           ))}
@@ -1075,12 +1125,7 @@ function rowOf(assistant: Assistant, grades: Grades): Row {
   if (answer.kind === 'saved') return savedRow(assistant);
   if (answer.kind !== 'rest') return saidRow(assistant);
   const [doubt] = shown?.doubts ?? [];
-  if (doubt)
-    return doubtRow(
-      assistant,
-      grades[shown!.group]!.filter(({ id }) => doubt.students.includes(id)),
-      doubt,
-    );
+  if (doubt) return doubtRow(assistant, grades[shown!.group]!, doubt);
   return shown && assistant.isWaiting ? waitingRow(assistant, shown) : null;
 }
 

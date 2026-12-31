@@ -816,6 +816,20 @@ describe('the robot’s field', () => {
       expect(screen.getByText(/^Alana Barreto \(6A\): /u)).toBeTruthy();
       expect(asked).toHaveLength(0);
     });
+    it('takes the second of those it asks about by its order, and not for a trimester', async () => {
+      open('hoje');
+      await ask('como está a Alana Prado do 6A?');
+      await screen.findByText(/^De quem você fala\?/u);
+      await ask('a segunda');
+      expect(await screen.findByText(/^Alana Moura \(6A\): /u)).toBeTruthy();
+      expect(asked).toHaveLength(0);
+      // The school keeps what was said, and what it was understood as.
+      expect(told.at(-1)).toMatchObject({
+        text: 'a segunda',
+        by: 'page',
+        did: { do: 'student', who: ['6A:9'], when: '' },
+      });
+    });
     it('goes to a trimester of another class by itself', async () => {
       open('notas');
       await ask('9a 2 tri');
@@ -928,6 +942,34 @@ describe('the robot’s field', () => {
           (cell) => cell.closest('tr')!.querySelector('th')!.textContent,
         ),
       ).toEqual(['Breno Figueira Lima', 'Davi Figueira Lima']);
+    });
+    it('takes in a few words whose each is, as with a touch', async () => {
+      asked.length = 0;
+      open('sala');
+      await say('na prova o Breno tirou 8 e o Davi 7', 'Qual Breno tirou 8,0?');
+      const over = (what: string) =>
+        [...document.querySelectorAll(what)].map(
+          (one) => `${one.textContent} ${one.closest('button')!.title}`,
+        );
+      expect(over('[data-spot="doubt"]').slice(0, 2)).toEqual([
+        '1º Breno Barreto Lima',
+        '2º Breno de Moura Lima',
+      ]);
+      await say('o segundo', 'Qual Davi tirou 7,0?');
+      await say('Davi Figueira', '2 notas do 6A');
+      expect(over('[data-turned="true"] em')).toEqual([
+        '8,0 Breno de Moura Lima',
+        '7,0 Davi Figueira Lima',
+      ]);
+      expect(asked).toHaveLength(0);
+      expect(sent).toHaveLength(0);
+    });
+    it('asks no more whose a grade is once it is said in full', async () => {
+      open('notas');
+      await say('na prova o Breno tirou 8', 'Qual Breno tirou 8,0?');
+      // Another grade of one of them does not say whose this one is.
+      await say('5 pro Breno Esteves', 'Qual Breno tirou 8,0?');
+      await say('8 pro Breno Figueira', '2 notas do 6A');
     });
     it('obeys the school when it does not want grades by the robot', async () => {
       SCHOOL.assistant = { ...SCHOOL.assistant, grades: false };
