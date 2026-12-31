@@ -15,6 +15,7 @@ import { REGISTRATIONS_READ_OPERATIONS_V1 } from '../../shared/gradebook-contrac
 import { SCHOOL_LETTERHEAD_PATH_V1 } from '../../shared/school-letterhead-v1';
 import { SPOKEN_PATH_V1 } from '../../shared/teachers/assistant-v1';
 import { TEACHERS_PANEL_PATH_V1 } from '../../shared/teachers/panel-v1';
+import { PAPER_PATH_V1 } from '../../shared/teachers/paper-v1';
 import { TEACHER_PHOTO_PATH_V1, TEACHERS_PORTAL_PATH_V1 } from '../../shared/teachers/portal-v1';
 import type {
   AdminOperationV1,
@@ -70,6 +71,8 @@ export const ADMIN_OPERATION_ROUTES_V1: Readonly<Record<string, RouteV1>> = {
   [TEACHER_PHOTO_PATH_V1]: { methods: ['GET'], operation: 'read' },
   // The recording is read, bounded, by its own handler.
   [SPOKEN_PATH_V1]: { methods: ['POST'], operation: 'write' },
+  // So is the photo of a list.
+  [PAPER_PATH_V1]: { methods: ['POST'], operation: 'write' },
   '/api/gradebook/performance': { methods: ['POST'], operation: 'read', bodyBytes: 32768 },
   '/api/gradebook/student-records': { methods: ['POST'], operation: 'read', bodyBytes: 1024 },
   '/api/gradebook/report-card-qr': { methods: ['POST'], operation: 'export', bodyBytes: 4096 },
