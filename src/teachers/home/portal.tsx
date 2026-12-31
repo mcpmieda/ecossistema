@@ -411,7 +411,8 @@ export function HomePortal({
     classes,
     current,
     subjects,
-    isRoomFree: asked === null && answer.kind !== 'reading',
+    asked,
+    isReading: answer.kind === 'reading',
     onPick: pickClass,
     onClass: setClassId,
   });

@@ -74,7 +74,8 @@ export function useSchoolFlight({
   classes,
   current,
   subjects,
-  isRoomFree,
+  asked,
+  isReading,
   onPick,
   onClass,
 }: {
@@ -85,8 +86,9 @@ export function useSchoolFlight({
   classes: SchoolClass[];
   current: string | undefined;
   subjects: ReactNode;
-  /** Nothing is asked or answered over the room: the camera may leave from it. */
-  isRoomFree: boolean;
+  /** With something asked over the room, or about to be answered, the camera does not leave from it. */
+  asked: object | null;
+  isReading: boolean;
   /** A class was chosen in the school. */
   onPick: (id: string) => void;
   /** The page is of this class from now on. */
@@ -152,7 +154,7 @@ export function useSchoolFlight({
   const open = () => {
     if (flying) return;
     cameFrom.current = tab === 'hoje' ? 'sala' : tab;
-    const from = tab === 'sala' && isRoomFree ? planFor(group, phone) : null;
+    const from = tab === 'sala' && !asked && !isReading ? planFor(group, phone) : null;
     if (from) {
       setFlownTo(group.id);
       return fly({ way: 'out', from, phone });
