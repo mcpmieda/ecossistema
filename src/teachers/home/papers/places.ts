@@ -32,7 +32,8 @@ function linesOf(pieces: readonly Piece[]): Cell[][] {
         continue;
       }
       const isCall = size < SMALL * last.size && /^\d+$/u.test(text.trim());
-      last.text += isCall ? '*' : (gap > 0.12 * size ? ' ' : '') + text;
+      const space = gap > 0.12 * size ? ' ' : '';
+      last.text += isCall ? '*' : space + text;
       last.right = Math.max(last.right, right);
     }
     return cells;
@@ -99,7 +100,10 @@ export function rowsIn(pieces: readonly Piece[]): string[][] {
   if (!columns.length)
     return lines.map((cells) => [cells.map(({ text }) => text.trim()).join(' ')]);
   const nearest = (cell: Cell) =>
-    columns.reduce((best, span) => (gapOf(cell, span) < gapOf(cell, best) ? span : best));
+    columns.reduce(
+      (best, span) => (gapOf(cell, span) < gapOf(cell, best) ? span : best),
+      columns[0]!,
+    );
   /** The columns a cell is over: a title may be of many, and what somebody has is of one. */
   const placesOf = (cell: Cell, isOne: boolean) => {
     const over = columns.filter((span) => isOver(cell, span));
