@@ -65,7 +65,7 @@ Medido em 31/12/2026, no site, com 139 folhas inventadas e 5.170 notas: impressa
 | Sonnet 5.6 | 5.005 | 25 | 119 | 21 | 5 s | US$ 0,017 |
 | DeepSeek V4.1 Flash, na Cloudflare | 4.302 de 5.024 | 170 | 324 | 231 | 3,5 s | US$ 0,001 |
 
-As 12 do Opus são algarismos que nem uma pessoa decide, e que ele escreveu sem avisar. Os outros foram medidos só nas 40 primeiras folhas (1.512 notas) e trocaram mais: Qwen 42, Haiku 5.5 173 e Gemma 180, quase sempre por pular uma linha. Dois leitores juntos não acertaram mais do que o Opus sozinho.
+As 12 do Opus são algarismos que nem uma pessoa decide, e que ele escreveu sem avisar. Os outros foram medidos só nas 40 primeiras folhas (1.512 notas) e trocaram mais: Qwen 42, Haiku 5.5 173 e Gemma 180, quase sempre por pular uma linha. Dois leitores juntos não acertaram mais do que o Opus sozinho. As 10 fotos que não eram lista foram recusadas por todos, e em quatro PDFs de scanner, um deles em preto e branco, o Opus leu certas as 120 notas.
 
 Com 170 fotos por mês, uns US$ 5. Na Anthropic, a foto fica até 30 dias e não treina nada.
 
