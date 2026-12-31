@@ -52,7 +52,7 @@ const SIZE_OF_ALL = new RegExp(`${SIZE.source}|${SIZE_IN_ALL.source}`, 'u');
 const SIZES = inWays(
   `(?:eu )?(?:tenho )?quant[oa]s (?:turmas?|salas?)(?: (?:que )?(?:sao|eu ${TEACH}|${TEACH}))?${IN_ALL}`,
   `(?:em )?(?:quais|que) turmas?(?: que)? eu ${TEACH}|quais turmas (?:eu )?tenho`,
-  `(?:quais |quantas )?(?:sao )?(?:as )?minhas turmas(?: sao)?`,
+  `(?:quais |quantas )?(?:sao )?(?:as )?minhas turmas(?: sao)?|quais turmas sao (?:as )?minhas`,
   `(?:qua(?:l|is)|que) (?:e |sao )?(?:as? )?(?:minhas? )?${TAUGHT}(?: (?:que )?eu ${TEACH})?`,
   `(?:eu )?(?:tenho |dou aulas? (?:pra|para) |ensino |atendo )quantos ${STUDENTS}${IN_ALL}`,
   `quantos ${STUDENTS} (?:que )?(?:eu )?${TEACH}${IN_ALL}`,
@@ -65,7 +65,7 @@ const COUNTED_IN = inWays(
   `(?:eu )?(?:tenho )?quantos ${STUDENTS}(?: (?:que )?(?:tem|sao|eu tenho|tenho))?${IN_ALL}`,
   `(?:qual )?(?:e )?(?:o )?(?:total|numero|quantidade) de ${STUDENTS}(?: que (?:eu )?tenho)?`,
   `(?:eu )?(?:tenho )?quant[oa]s turmas?(?: (?:que )?(?:eu )?tenho)?`,
-  `quantos (?:eu )?tenho|(?:tem|sao|ha) quantos`,
+  `quantos (?:(?:eu )?tenho|tem|sao)|(?:tem|sao|ha) quantos`,
 );
 const BARE = inWays(`quantos ${STUDENTS}(?: sao)?`);
 /** "E a menor?", "e ao todo?", after them. */
@@ -84,12 +84,12 @@ const LACKING = inWays(
 );
 const BLANKS = inWays(
   // "O que falta lançar", "quais notas faltam", "tem nota faltando".
-  `(?:o )?que (?:e que )?(?:eu )?(?:ainda )?(?:me )?${LACKS}(?: eu)?(?: ainda)? ${PUT}(?: de nota)?(?: ainda)?`,
+  `(?:o )?que (?:e que )?(?:eu )?(?:ainda )?(?:me )?${LACKS}(?:(?: eu)?(?: ainda)? ${PUT}(?: de nota)?(?: ainda)?| de nota)`,
   `${LACKS}(?: eu)?(?: ainda)? ${PUT}(?: (?:mais )?(?:o que|alguma coisa|algo|(?:as |alguma |algumas |mais |quantas |muitas? )?notas?))?`,
   `(?:quais|que|quantas)(?: sao)?(?: as)? notas? (?:que )?(?:eu )?(?:ainda )?${LACKS}(?: eu)?(?: ainda)?(?: ${PUT})?`,
   `(?:quais|que|quantas) notas? (?:que )?(?:ficou|ficaram|estao|tao|ta|esta) (?:${BLANK}|faltando)`,
   `(?:ainda )?${LACKS} (?:quantas |quais |(?:mais )?alguma |algumas |mais |muitas? |as? )?notas?(?: (?:pra|para) (?:eu )?${PUT})?`,
-  `(?:ainda )?tem (?:alguma )?notas? (?:faltando|${BLANK}|(?:pra|para|por) (?:eu )?${PUT})`,
+  `(?:ainda )?tem (?:alguma )?notas? (?:faltando|${BLANK}|(?:pra|para|por) (?:eu )?${PUT})(?: ainda)?`,
   `(?:as )?notas (?:${BLANK}|faltando|que (?:ainda )?${LACKS}|por ${PUT})`,
   // "Já lancei tudo", "tá tudo lançado", "o que eu tenho que lançar".
   `(?:eu )?(?:ja )?${TYPED} (?:tudo|todas(?: as notas)?|as notas todas)|(?:eu )?ja ${TYPED} as notas`,
@@ -129,7 +129,7 @@ const CHANGE = '(?:lancar|digitar|mudar|alterar|corrigir)';
 const LET = '(?:eu )?(?:ainda )?(?:posso|podemos|da (?:pra|para)|tenho (?:pra|para))';
 const TERMS = inWays(
   `(?:quando|(?:em )?que dia|que data) (?:e que |que )?(?:${TURNS} (?:${ONE}|as notas)|${ONE} ${TURNS}|(?:e|vai ser|foi) (?:${ONE}|o (?:prazo|fechamento)(?: das notas)?${OF_ONE}))`,
-  `(?:ate quando|ate que dia) (?:e que |que )?(?:(?:vai|vao) (?:${ONE}|as notas)|${LET} ${CHANGE}(?: (?:as? )?notas?)?${OF_ONE})`,
+  `(?:ate quando|ate que dia) (?:e que |que )?(?:(?:vai|vao) (?:${ONE}|as notas|o prazo${OF_ONE})|${LET} ${CHANGE}(?: (?:as? )?notas?)?${OF_ONE})`,
   `(?:qual|quando) (?:e )?(?:o |a )?(?:prazo|ultimo dia|data limite)(?: (?:das? notas?|(?:pra|para|de) (?:eu )?${CHANGE}(?: (?:as? )?notas?)?))?${OF_ONE}`,
   `(?:em )?(?:que|qual) (?:e )?(?:o )?${T}(?: (?:que )?(?:a gente |nos |eu )?(?:esta|ta|estamos|estou|e|e esse|e este|atual|esta aberto|ta aberto))?`,
   `(?:a gente |nos )?(?:esta|ta|estamos) em (?:que|qual) ${T}`,

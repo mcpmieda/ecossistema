@@ -165,6 +165,10 @@ function listener({ grades, group, inSight }: Known, isSpoken: boolean) {
 /** What was understood of a request, or why it cannot be done, and the action it came from. Without
  * `isRead` it is not all of it, and somebody else has to read it. */
 type Alone = { isRead: boolean; reading: Reading | string | null; did: AssistantActionV1 | null };
+/** Nothing but a page to open. */
+const isPage = ({ page, open, lens, marks, doubts, booking }: Reading) =>
+  (page ?? open ?? lens) !== null && !booking && marks.length + doubts.length === 0;
+const NEXT = /^\s*[eé]\s+(?:[ao]s?\s+)?\p{L}+[\s.?!]*$/iu;
 /** What was done for the request before, and whether its answer is still on the page. */
 type Talk = { last: AssistantActionV1 | null; isGoingOn?: boolean };
 const UNREAD: Alone = { isRead: false, reading: null, did: null };
@@ -187,16 +191,14 @@ function aloneIn(
   const isOpened = named !== null && isOnTheWay(request);
   if (isApart) return { ...UNREAD, isRead: isOpened };
   const own = understand(request, students, term, part, isSpoken);
+  // "E hoje?", after an answer, goes on from it, and is no page to open.
+  if (isGoingOn && own.reading && isPage(own.reading) && NEXT.test(request)) return UNREAD;
   return {
     isRead: own.reading ? own.reading.unread === null : isOpened,
     reading: own.reading && { ...own.reading, part: own.part },
     did: null,
   };
 }
-
-/** Nothing but a page to open. */
-const isPage = ({ page, open, lens, marks, doubts, booking }: Reading) =>
-  (page ?? open ?? lens) !== null && !booking && marks.length + doubts.length === 0;
 
 /** One way a request may have been heard, read. */
 type Read = { heard: Heard; aim: Aim; alone: Alone };

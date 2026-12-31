@@ -102,8 +102,8 @@ const CAME = '(?:fez|fizeram|fo(?:i|ram)|veio|vieram|compareceu|compareceram|apa
 const END = {
   failed: asWords(`${FAILED}|reprovac(?:ao|oes)`),
   passed: asWords(`${PASSED}|aprovac(?:ao|oes)`),
-  /** Whoever was not direct took it, or failed: Claude reads it. */
-  notDirect: asWords(`${DID_NOT} ${DIRECT}`),
+  /** Whoever was not direct took it, or failed, and who already took it has a grade: Claude reads it. */
+  other: asWords(`${DID_NOT} ${DIRECT}|ja (?:fez|fizeram)`),
   without: asWords(`${DIRECT}|${WITHOUT}`),
   pending: asWords(NOT_YET),
   missed: asWords(`nao ${CAME}|falt(?:ou|aram)|${NO_SHOW}`),
@@ -137,7 +137,8 @@ const endOf = (one: string, over: string) =>
     'u',
   );
 /** "Os melhores", "o pior": of what, the question before may say. */
-const alone = (one: string) => new RegExp(String.raw`\b(?:${one})es\b|\b[oa] (?:${one})\b`, 'u');
+const alone = (one: string) =>
+  new RegExp(String.raw`\b(?:${one})es\b|\b(?:[oa]|quem (?:esta|ta|e|foi)) (?:${one})\b`, 'u');
 const BEST = by('sum');
 const WORST = by('sum', 'least');
 const ABSENTEES = by('absences');
@@ -154,7 +155,7 @@ const only = (words: string) => new RegExp(String.raw`\b(?:${words})${OF_GRADES}
 /** The first that is there is the question. */
 const OF_STUDENTS: readonly (readonly [words: RegExp, asked: OfStudents])[] = [
   [/\bmais (?:faltou|faltaram|(?:tem |teve )?faltas)\b|\b(?:faltou|faltaram) mais\b/u, ABSENTEES],
-  [/\b(?:tem|teve|com) mais falta\b/u, ABSENTEES],
+  [/\b(?:tem|teve|com) (?:mais falta|muitas? faltas?)\b/u, ABSENTEES],
   [
     /\b(?:quem|alunos?) (?:e que |que )?(?:mais faltam?|faltam? mais|falt(?:a|am|ou|aram) muito)\b/u,
     ABSENTEES,
@@ -251,6 +252,10 @@ const OF_CLASSES: readonly (readonly [words: RegExp, asked: OfClasses])[] = [
   [
     /\bcomo (?:esta|ta|vai|anda|foi) (?:a |essa |esta )?turma\b|\b(?:media|resumo|aproveitamento) da turma\b/u,
     { of: 'share', first: 'least', isAll: false },
+  ],
+  [
+    /^ *(?:quantas )?faltas (?:(?:teve|tem|houve|foram) )?(?:d?es[st]e|nes[st]e|[dn]?o) mes\b/u,
+    { of: 'absences', first: 'most', isAll: false },
   ],
   // "Como está o 8A", without the class, and "qual a média do 8A".
   [
@@ -430,7 +435,7 @@ function saidOfEnd(text: Pieces) {
 /** Who is asked about, of how the year ended; none when it is how it ended for all, and null when it is
  * nothing of it. */
 function endingIn(text: Pieces, isEach: boolean): OfStudents['where'] | null {
-  if (text.has(END.notDirect)) return null;
+  if (text.has(END.other)) return null;
   const asks = text.many(ASKS);
   const isAsked = isEach || text.has(OF_WHOM) || text.has(END.taken);
   const { isOut, isInIt, isWhole, took, came } = saidOfEnd(text);
@@ -447,13 +452,17 @@ function endingIn(text: Pieces, isEach: boolean): OfStudents['where'] | null {
 /** What there is of a trimester too: who is below in it is to recover, and who is not passed. */
 const OF_A_TERM = new Set<MeasureV1['of']>(['recovery', 'failed', 'passed']);
 type Look = OfStudents['where'][number];
-/** The year ends in no trimester, and whoever is to take the final recovery is so by the whole of it: who
- * "vai ficar de recuperação" in the last trimester is of that one. */
+/** The year ends in no trimester. Whoever is to take the final recovery, or to fail, is so by the whole of
+ * it: "quem vai ficar de recuperação", in the last trimester, is of that one. */
 function periodOf(said: string, when: WhenV1, look: Look | undefined, shown: ClassTerm): WhenV1 {
   if (isEnding() && !Number(when)) return '';
-  const isLast = shown.id === SCHOOL.terms.at(-1)!.id && /\bv(?:ai|ão|ao)\b/iu.test(said);
-  const isFinal = look?.of === 'recovery' && (isLast || /\bfinal\b/iu.test(said));
-  return when || (isFinal ? 'year' : '');
+  const isToCome = /\bv(?:ai|ão|ao)\b/iu.test(said);
+  const isLast = isToCome && shown.id === SCHOOL.terms.at(-1)!.id;
+  const isOfYear: Partial<Record<MeasureV1['of'], boolean>> = {
+    recovery: isLast || /\bfinal\b/iu.test(said),
+    failed: isToCome,
+  };
+  return when || (look && isOfYear[look.of] ? 'year' : '');
 }
 type Asks = { classes: string[]; top: number; isEach: boolean };
 /** "Quem já passou?", before the year ends: who has all it takes. Nobody failed yet. */
@@ -502,11 +511,10 @@ function manyIn(request: string, at: At) {
   const isOfStudent = at.last?.do === 'student' && !text.has(OF_MANY);
   return { said, text, isShare, isOfStudent };
 }
-/** "E quantos por cento?": the answer before says how much of everybody it is. */
+/** "Quantos são?", "e quantos por cento?": the answer before says how many, and how much of everybody. */
 function shareIn(said: string, { last }: At): AssistantActionV1 | null {
-  const count = countIn(said);
-  const isAlone = count.isShare && pieces(count.said).is(/^(?:e )?quantos$/u);
-  return isAlone && last?.do === 'students' && last.where.length ? last : null;
+  if (last?.do !== 'students' || !last.where.length) return null;
+  return pieces(countIn(said).said).is(/^(?:e )?quantos(?: sao| foram)?$/u) ? last : null;
 }
 /** Whether it can be told: in each class only how many are one thing and, of a trimester or before the final
  * recovery begins, only who is below in it. */
@@ -653,10 +661,14 @@ const LOOKED_FOR = setOf(
 export const isAsking = (word: string) =>
   [AROUND, AGAIN, OF_SOMEBODY, OF_LESSONS, LOOKED_FOR].some((words) => words.has(plainV1(word)));
 
+/** Whoever was just talked about: "quantas faltas ele tem?". */
+const THEM = /(?<!\p{L})d?el[ea](?!\p{L})/giu;
 function askedIn(said: string, at: At): AssistantActionV1 | null {
   const who = said.match(/\{\w+:\d+\}(?:\|\{\w+:\d+\})*/gu) ?? [];
   const rest = said.replace(/\{\w+:\d+\}\|?/gu, ' ');
   if (who.length) return ofSomebody(rest, who, at);
+  const alone = rest.replace(THEM, ' ');
+  if (at.last?.do === 'student' && alone !== rest) return ofSomebody(alone, at.last.who, at);
   return (
     whoseIn(rest, at) ??
     shareIn(rest, at) ??

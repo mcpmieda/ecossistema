@@ -189,6 +189,13 @@ describe('what is heard right', () => {
     expect(is).toBe('doubt');
     expect(choices).toContain('9B');
   });
+  it('goes on from the answer that is on the page, and opens none for it', () => {
+    const last = made('quem mais faltou?').did;
+    const next = (isGoingOn: boolean) =>
+      hear(['e hoje?'], 'typed', known, { last, isGoingOn }).alone;
+    expect(next(true)).toMatchObject({ isRead: false, reading: null });
+    expect(next(false).reading).toMatchObject({ page: 'hoje' });
+  });
   it('is not changed when it was typed, nor when the teacher said it was something else', () => {
     const typed = hear(['abre o cesto a'], 'typed', known, { last: null });
     expect(typed.alone.isRead).toBe(false);

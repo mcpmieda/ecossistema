@@ -3949,4 +3949,9 @@ Painel: "Quando o professor pedir pra ver a nota de um aluno, abrir no cartão d
 - A porcentagem é de todos os alunos da turma ou das turmas. Do que aconteceu na recuperação final, é de quem ficou nela.
 - **"Quantos meninos" e "quantas alunas" continuam sem resposta:** o robô não separa por sexo.
 - Pedir para ver, mostrar ou abrir a nota de um aluno abre o cartão dele, com a nota dita junto. "Quanto a Ana tirou?" só responde.
-- As regras escritas em "Ensinar o robô" valem só para o pedido que vai à IA. O que for para todos os pedidos entra também no portal.
+- Na página de todas as turmas, a pergunta que não diz a turma é da turma da resposta que ainda está na tela. Fechada a resposta, é de todas.
+- Antes do fim do ano, "quem já passou" é quem já tem o mínimo do ano. "Quem vai reprovar" e, no último trimestre, "quem vai ficar de
+  recuperação" são pela soma do ano, e não pela do trimestre.
+- "Quem passou e quem reprovou" traz os nomes de quem reprovou e quantos passaram.
+- As regras escritas em "Ensinar o robô" valem só para o pedido que vai à IA. O que for para todos os pedidos entra também no portal. Se
+  duas se contradizem, vale a mais nova, que é a de cima da lista.

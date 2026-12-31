@@ -24,8 +24,9 @@ export type WhenV1 = '' | '1' | '2' | '3' | 'year';
  * who has them is below it for what was graded so far (1), the share of what was graded, how much it
  * changed since the trimester before, the grade of one assessment, what was not done, what is still to be
  * typed and the absences of the month; and classes by how many students they have (`size`). Once the final
- * recovery begins there is also how the year ended in the subject: the points after it and, as 1 or 0, whether they took it, passed the year, failed it, still wait
- * for a grade in it or did not come to it. `part` is an assessment as the teacher calls it, or nothing. */
+ * recovery begins there is also how the year ended in the subject: the points after it and, as 1 or 0,
+ * whether they took it, passed the year, failed it, still wait for a grade in it or did not come to it.
+ * `part` is an assessment as the teacher calls it, or nothing. */
 export const MEASURES_V1 = [
   'sum',
   'missing',

@@ -43,6 +43,8 @@ describe('a question that needs nobody else', () => {
     ['de quem falta o caderno?', ['students', '', '', 'blank', 'Caderno', 'most', 'blank>0']],
     ['quem tá indo mal?', ['students', '', '', 'missing', '', 'most', 'below=1']],
     ['quem faltou muito esse mês', ['students', '', '', 'absences', '', 'most']],
+    ['quem tá pior?', ['students', '', '', 'sum', '', 'least']],
+    ['quantas faltas teve esse mês?', ['classes', '', '', 'absences', '', 'most']],
     ['de todas as turmas, quem é o melhor aluno', ['students', 'todas', '', 'sum', '', 'most']],
     // What changed since the trimester before.
     ['quem aumentou mais a nota?', ['students', '', '', 'change', '', 'most']],
@@ -117,6 +119,8 @@ describe('what the page knows by heart', () => {
     ['tenho quantas turmas de 8 ano', '8A'],
     ['essa sala tem quantos?', ''],
     ['qts turmas eu pego esse ano', 'todas'],
+    ['quais turmas são minhas?', 'todas'],
+    ['quantos tem no sexto ano', '6A'],
   ])('how many there are: %s', (said, classes) =>
     expect(brief(fluent(said))).toEqual(['classes', classes, '', 'size', '', 'most']),
   );
@@ -131,6 +135,7 @@ describe('what the page knows by heart', () => {
     ['falta lançar quantas notas?', ''],
     ['quais turmas ainda têm nota pra lançar', 'todas'],
     ['tô devendo nota em alguma turma?', 'todas'],
+    ['o que tá faltando de nota?', ''],
   ])('what is still to be typed: %s', (said, classes) =>
     expect(brief(said)).toEqual(['classes', classes, '', 'blank', '', 'most']),
   );
@@ -380,6 +385,7 @@ describe('how the year ended', () => {
       'pode passar',
       'quem ainda pode passar',
       'quem não passou direto',
+      'quem já fez a recuperação',
     ])
       expect(asked(said)).toBeNull();
     expect(asked('quem são os 3 reprovados')).toMatchObject({ top: 3 });
@@ -464,6 +470,8 @@ describe('who passes, before the year ends', () => {
     expect(asked(said, null, '', last)).toMatchObject({ when: 'year' });
     expect(asked(said)).toMatchObject({ when: '' });
     expect(asked('quem tá de recuperação?', null, '', last)).toMatchObject({ when: '' });
+    // Who is to fail is so by the whole year, in any of them.
+    expect(asked('quem vai reprovar?')).toMatchObject({ when: 'year' });
   });
 });
 
@@ -510,6 +518,19 @@ describe('what goes on from the question before', () => {
     expect(asked('quais as notas do', asked('aulas de segunda')!, '8A')).toBeNull();
     // But it goes on when that is what is said.
     expect(brief('eu falo das notas do', best, '8A')?.slice(1, 3)).toEqual(['8A', '']);
+  });
+  it('is of whoever, or of how many, was just told', () => {
+    const one = asked('como tá o {6A:4}?')!;
+    for (const said of ['quantas faltas ele tem?', 'ela passou?', 'e a nota dele?'])
+      expect(asked(said, one)).toMatchObject({ do: 'student', who: ['{6A:4}'] });
+    expect(asked('mostra a ficha dela', one)).toMatchObject({ who: ['{6A:4}'], open: true });
+    // A grade to type, and one of several: Claude reads it.
+    for (const said of ['ele tirou 8 na prova', 'ele não fez a prova', 'qual deles faltou mais?'])
+      expect(asked(said, one)).toBeNull();
+    expect(asked('quantas faltas ele tem?')).toBeNull();
+    const below = asked('quem está abaixo da média?')!;
+    expect(asked('quantos são?', below)).toEqual(below);
+    expect(asked('quantos são?')).toBeNull();
   });
   it('is of somebody else, or of another day', () => {
     const one = asked('como tá o {6A:4} no 2º trimestre?')!;

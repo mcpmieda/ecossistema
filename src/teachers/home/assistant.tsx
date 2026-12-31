@@ -1204,7 +1204,7 @@ export function AssistantBar({
     if (!tellNext('greet', hello))
       assistant.note(`${hello}Pergunte das suas turmas ou diga as notas.`, 'greet');
   };
-  const send = async (request: string, spoken?: Spoken) => {
+  const send = async (request: string, made: Pick<Made, 'spoken' | 'action'> = {}) => {
     if (!request.trim() || reading) return;
     setOpen(false);
     field.current?.blur();
@@ -1212,9 +1212,8 @@ export function AssistantBar({
       setText('');
       return greet();
     }
-    const example = examples.find((one) => plain(one.text) === plain(request.trim()));
     // What was not understood stays there, to be put right or sent again.
-    const isDone = await assistant.ask(request, { action: example?.action, spoken });
+    const isDone = await assistant.ask(request, made);
     unmet.current = isDone ? '' : request;
     setText(unmet.current);
   };
@@ -1224,7 +1223,7 @@ export function AssistantBar({
   }, [answer]);
   const voice = useVoice(DICTATION, {
     write: setText,
-    send: (said, spoken) => void send(said, spoken),
+    send: (said, spoken) => void send(said, { spoken }),
     words: () => expectedWords(assistant.known),
     unheard: (why) => assistant.note(UNHEARD[why], UNHEARD_MOODS[why], TO_READ.has(why)),
   });
@@ -1232,7 +1231,8 @@ export function AssistantBar({
   /** A suggestion is written as the teacher would, and then goes by itself. */
   const show = (example: Example) => {
     clearInterval(typing.current);
-    if (!example.action) {
+    const { action } = example;
+    if (!action) {
       setText(example.text);
       field.current?.focus();
       return;
@@ -1240,7 +1240,7 @@ export function AssistantBar({
     setOpen(false);
     if (reducedMotion()) {
       setText(example.text);
-      void send(example.text);
+      void send(example.text, { action });
       return;
     }
     let at = 0;
@@ -1249,7 +1249,7 @@ export function AssistantBar({
       setText(example.text.slice(0, at));
       if (at < example.text.length) return;
       clearInterval(typing.current);
-      window.setTimeout(() => void send(example.text), 350);
+      window.setTimeout(() => void send(example.text, { action }), 350);
     }, 34);
   };
   /** Closed, the answer goes with what was written for it. */
