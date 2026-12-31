@@ -4059,3 +4059,15 @@ aparece as mensagens que ele mandou para o robo? Pra gente conferir."
   e as notas continuam esperando.
 - Quando ninguém pergunta da sala, a lista de aulas de um dia continua sem ela.
 - "Sala" também quer dizer turma na fala da escola. Só é a sala da escola quando o professor pergunta qual é, em que sala ou onde fica.
+
+## BN-DEC-181 - As chaves da Microsoft são trocadas sozinhas, aos domingos
+
+**Responsável, 31/12/2026**: "eu pensei que já tinha automação pra renovar essa chave sozinho" e, com ela pronta, "pode ligar" (PR #1844).
+
+- São três as chaves com que o sistema fala com a Microsoft: a do login, a que lê contas e grupos e a que muda contas. Cada uma vale 180
+  dias. Aos domingos, às 4h20, o GitHub troca a que vence primeiro, se faltam até 60 dias, uma por semana, e publica o site de novo.
+- A chave nova é feita ali na hora, vai direto para a Cloudflare e não fica guardada no GitHub. Antes de valer, ela é provada na Microsoft;
+  a anterior continua de reserva.
+- A Saúde mostra até quando vale a primeira e avisa 45 dias antes. É o que resta se a troca falhar, ou se o GitHub desligar o agendamento,
+  o que ele faz num repositório público parado há 60 dias.
+- Guia: `docs/infra/ENTRA_MAINTENANCE_OIDC.md`.

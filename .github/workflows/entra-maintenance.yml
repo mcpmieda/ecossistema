@@ -1,6 +1,9 @@
 name: Entra Maintenance
 
 on:
+  # Sundays, 04:20 in Bahia: renews by itself, one a week, a certificate that ends within 60 days.
+  schedule:
+    - cron: '20 7 * * 0'
   workflow_dispatch:
     inputs:
       action:
@@ -34,19 +37,22 @@ on:
 permissions: {}
 
 concurrency:
-  group: entra-maintenance
+  # The weekly run starts the others and waits for them: in their turn, it would wait for ever.
+  group: entra-maintenance${{ github.event_name == 'schedule' && '-weekly' || '' }}
   cancel-in-progress: false
 
 jobs:
   dry-run:
     name: Plan Maintenance via OIDC
-    if: github.event_name == 'workflow_dispatch' && inputs.action == 'dry-run'
+    if: github.event_name == 'schedule' || inputs.action == 'dry-run'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     environment: maintenance
     permissions:
       contents: read
       id-token: write
+    outputs:
+      due: ${{ steps.plan.outputs.due }}
     steps:
       - name: Checkout trusted main
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -102,6 +108,7 @@ jobs:
           unset oidc_token graph_token oidc_response entra_response
 
       - name: Run sanitized Maintenance dry-run
+        id: plan
         shell: bash
         env:
           ENTRA_MAINTENANCE_CLIENT_ID: ${{ vars.ENTRA_MAINTENANCE_CLIENT_ID }}
@@ -147,6 +154,44 @@ jobs:
               "- Result: ready; no Entra mutation executed"
             ' "$output"
           } >> "$GITHUB_STEP_SUMMARY"
+          # Only the weekly run renews, and it fails while an earlier renewal has not ended.
+          if [ "$GITHUB_EVENT_NAME" = "schedule" ]; then
+            due="$(node --experimental-strip-types scripts/entra/maintenance-due.ts < "$output")"
+            echo "due=$due" >> "$GITHUB_OUTPUT"
+            echo "- To renew now: ${due:-none}" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  renew:
+    name: Renew the certificate that ends first
+    needs: dry-run
+    if: github.event_name == 'schedule' && needs.dry-run.outputs.due != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      actions: write
+    steps:
+      - name: Rotate and finalize, each as a run of its own
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          DUE: ${{ needs.dry-run.outputs.due }}
+        run: |
+          set -euo pipefail
+          read -r target slot <<<"$DUE"
+          runs="repos/${GITHUB_REPOSITORY}/actions/workflows/entra-maintenance.yml/runs?event=workflow_dispatch&branch=main&per_page=20"
+          for action in rotate finalize; do
+            before_id="$(gh api --method GET "$runs" --jq '[.workflow_runs[].id] | max // 0')"
+            gh workflow run entra-maintenance.yml --ref main -f "action=$action" -f "target=$target" -f "slot=$slot"
+            run_id=""
+            for _attempt in {1..30}; do
+              run_id="$(gh api --method GET "$runs" --jq "[.workflow_runs[].id | select(. > $before_id)] | min // empty")"
+              [ -n "$run_id" ] && break
+              sleep 2
+            done
+            test -n "$run_id"
+            gh run watch "$run_id" --exit-status --interval 15
+          done
 
   write:
     name: Apply bounded Maintenance rotation
