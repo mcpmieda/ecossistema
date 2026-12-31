@@ -567,7 +567,7 @@ function inPart(
 /** "Qual o melhor 6º ano?" */
 const BEST_YEAR = /\b(?:melhor|pior|maior|menor) (?:[6-9][ºo°]? ano|sexto|setimo|oitavo|nono)\b/u;
 const OF_WHICH_CLASS = asWords(
-  '(?:qual|quais|que|quantas|alguma|tem|melhor|pior|maior|menor) turmas?|e a turma (?:(?:que|com) )?(?:tem )?(?:mais|menos|maior|menor|melhor|pior|faltosos)|media d[ae] (?:turma|sala|classe)',
+  '(?:qual|quais|que|quantas|alguma|tem|melhor|pior|maior|menor) turmas?|e a turma (?:(?:que|com) )?(?:tem )?(?:mais|menos|maior|menor|melhor|pior|faltosos)|(?:abaixo|faltosos|nota) na turma (?:que|esta|tirou)|media d[ae] (?:turma|sala|classe)',
 );
 /** Of the classes, or beside what the class has: Claude reads it. */
 const isOfClasses = (text: Pieces) =>

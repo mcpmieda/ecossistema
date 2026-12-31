@@ -68,7 +68,7 @@ const ROOM = '(?:turma|sala|classe)';
 const WHOLE =
   '(?<!(?:maior|melhor|menor|pior|baixo|de|em) )(?:panorama|balanco|situacao|visao|relatorio|resuminho|resumao|desempenho|rendimento)(?: geral)?';
 /** Nothing but "e", "me diz" before it. */
-const FIRST = '(?<=^ *(?:(?:e|ai|mas|entao|agora|me|diz|diga|fala|ve|se|sera|que) )*)';
+const FIRST = '(?<=^ *(?:(?:e|ai|mas|entao|agora|me|diz|diga|fala|ve|se|sera que) )*)';
 
 /** What is read and, after it, the other ways it is said. Of two that begin at the same word, it is the one
  * that comes first. */
