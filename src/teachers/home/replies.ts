@@ -17,7 +17,7 @@ const AROUND = setOf(
   para sim isso esse essa desses dessas deles delas mesmo mesma ai lista opcao aluno aluna numero n por favor viu oxe
   pode lanca lancar coloca colocar bota botar poe marca`,
 );
-const WORDS = /\d+(?:[.,]\d+)?(?:\s?[ºª°]|[oa]\b)?|[a-z]+/gu;
+const WORDS = /\d[\d.,]*(?:\s?[ºª°]|[oa]\b)?|[a-z]+/gu;
 const wordsIn = (text: string): string[] => plainV1(text).match(WORDS) ?? [];
 const ORDER = ['ultim', 'primeir', 'segund', 'terceir', 'quart', 'quint', 'sext', 'setim', 'oitav'];
 /** "Segundo", "2ª" or, typed, "2a", which from the sixth on is a class. The last one is before the first. */
@@ -50,7 +50,7 @@ function chosenOf(
   options: readonly Option[],
   value: Mark | undefined,
 ): readonly number[] | null {
-  const names = masked.match(NAMED) ?? [];
+  const names = [...masked.matchAll(NAMED)].map(([name]) => name);
   const said = plainV1(masked.replace(NAMED, ' '))
     // "O primeiro dos dois", and "nenhum" as the microphone writes it.
     .replace(/ d[oa]s \d\b/u, ' ')
@@ -68,10 +68,9 @@ function chosenOf(
   // "O segundo", between "3º trimestre" and "Ano todo", is no order of theirs, nor "segunda" and "quarta".
   const isOrdered = ({ label = '' }: Option) =>
     wordsIn(label).some((one) => placeOf(one) !== undefined);
+  if (place !== undefined && options.some(isOrdered)) return null;
   if (place !== undefined)
-    return options.some(isOrdered)
-      ? null
-      : placed(place, among, names.length > 0 && among.length === 1 ? all : among);
+    return placed(place, among, names.length > 0 && among.length === 1 ? all : among);
   // "O 2" is the 2 of the call, as in any grade, and "foi 2" is the grade. When the order says another one, it is
   // still asked.
   const isNumber = rest === said && /^(?:d|pr)?[oa]$/u.test(words[words.indexOf(word) - 1] ?? '');
