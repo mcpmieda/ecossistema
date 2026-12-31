@@ -1,0 +1,63 @@
+/*
+ * What the robot shows: a light runs round it, over a thin line of the same colour, and then goes away. It moves
+ * with the place it is in, and takes neither room nor touch.
+ */
+:where(:has(> .tl-light)) {
+  position: relative;
+}
+.tl-light {
+  --out: 5px;
+
+  position: absolute;
+  z-index: 3;
+  top: calc(-1 * var(--out));
+  left: calc(-1 * var(--out));
+  overflow: visible;
+  width: calc(100% + 2 * var(--out));
+  height: calc(100% + 2 * var(--out));
+  animation: tl-seen 7s ease both;
+  fill: none;
+  filter: drop-shadow(0 0 5px rgb(255 160 20 / 0.75));
+  pointer-events: none;
+  stroke: #ff9d14;
+  stroke-linecap: round;
+  stroke-width: 3px;
+}
+.tl-light rect {
+  width: 100%;
+  height: 100%;
+  rx: 13px;
+  stroke-dasharray: 30 70;
+  animation: tl-run 1.4s linear infinite;
+}
+.tl-light rect:first-child {
+  animation: none;
+  opacity: 0.3;
+  stroke-dasharray: none;
+  stroke-width: 2px;
+}
+@keyframes tl-run {
+  to {
+    stroke-dashoffset: -100;
+  }
+}
+@keyframes tl-seen {
+  0% {
+    opacity: 0;
+    scale: 1.5;
+  }
+  7%,
+  92% {
+    opacity: 1;
+    scale: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tl-light,
+  .tl-light rect {
+    animation: none;
+  }
+}

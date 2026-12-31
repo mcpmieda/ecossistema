@@ -1,6 +1,7 @@
 /*
- * Asking the portal: one field that never moves, in the wall's own blue, and what it understood
- * right over it. The answer itself is on the page: faces that turn to the grade, cells that fill.
+ * Asking the portal: one field that never moves, in the wall's own blue, and what it understood right over
+ * it, in a balloon that is no place to write. The answer itself is on the page: faces that turn to the
+ * grade, cells that fill.
  */
 .ta {
   --ta-w: 480px;
@@ -45,9 +46,11 @@
   min-width: 0;
   max-height: 132px;
   flex: 1;
-  padding: 7px 2px;
+  padding: 7px 14px;
   border: 0;
-  background: none;
+  border-radius: 17px;
+  background: rgb(8 10 50 / 0.5);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.22);
   color: #fff;
   field-sizing: content;
   font: inherit;
@@ -56,6 +59,10 @@
   outline: none;
   resize: none;
   scrollbar-width: none;
+  transition: box-shadow 0.2s;
+}
+.ta textarea:focus {
+  box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / 0.7);
 }
 .ta textarea::placeholder {
   overflow: hidden;
@@ -212,11 +219,6 @@
 .ta textarea:focus-visible {
   outline: none;
 }
-.ta-box:focus-within {
-  box-shadow:
-    inset 0 0 0 1.5px rgb(255 255 255 / 0.62),
-    0 18px 44px -14px rgb(6 8 40 / 0.85);
-}
 
 /* What it understood, asks or did: grows over the field, which stays where it is. */
 .ta-answer {
@@ -233,12 +235,16 @@
   min-height: 0;
   align-items: center;
   gap: 6px;
-  padding: 0 8px 0 var(--beside);
+  padding: 0 4px 0 12px;
+  border-radius: 6px 18px 18px;
+  margin: 0 6px 0 var(--beside);
+  background: rgb(126 141 255 / 0.3);
   animation: ta-in 0.3s ease both;
 }
 .ta-answer[data-on='true'] > div {
-  min-height: 52px;
-  padding-block: 6px 2px;
+  min-height: 46px;
+  padding-block: 6px;
+  margin-top: 6px;
 }
 .ta-answer p {
   min-width: 0;
@@ -290,7 +296,7 @@
   flex: 1 0 100%;
   flex-wrap: wrap;
   gap: 6px;
-  padding: 2px 6px 6px 0;
+  padding: 2px 6px 2px 0;
 }
 .ta-answer .ta-cards .button {
   background: rgb(255 255 255 / 0.18);
@@ -587,6 +593,8 @@
     width: calc(100 * var(--vw) - 16px);
   }
   .ta textarea {
+    padding: 12px 16px;
+    border-radius: 22px;
     font-size: var(--typed);
   }
   .ta :is(.ta-mic, .ta-send) {
