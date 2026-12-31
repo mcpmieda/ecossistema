@@ -22,14 +22,17 @@ const lock = JSON.parse(readFileSync('package-lock.json', 'utf8')) as Lockfile;
 
 // Known advisory regression checks. These do not replace a fresh npm audit.
 describe('security remediation #637', () => {
-  it('pins the patched sharp only in the Miniflare dependency chain', () => {
-    expect(manifest.overrides.miniflare).toEqual({ sharp: '0.35.5' });
+  const PINNED = { sharp: '0.35.5', ws: '8.23.4' };
+  it('pins only the patched packages, and only in the Miniflare dependency chain', () => {
+    expect(manifest.overrides).toEqual({ miniflare: PINNED });
+  });
+  it.each(Object.entries(PINNED))('has %s only in its patched version', (name, version) => {
     const entries = Object.entries(lock.packages).filter(([path]) =>
-      /(?:^|\/)node_modules\/sharp$/u.test(path),
+      `/${path}`.endsWith(`/node_modules/${name}`),
     );
     expect(entries.length).toBeGreaterThan(0);
     for (const [path, entry] of entries) {
-      expect(entry.version, path).toBe('0.35.5');
+      expect(entry.version, path).toBe(version);
       expect(entry.integrity, path).toMatch(/^sha512-/u);
       expect(entry.resolved, path).toMatch(/^https:\/\/registry\.npmjs\.org\//u);
     }
