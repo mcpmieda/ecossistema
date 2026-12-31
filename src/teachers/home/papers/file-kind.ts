@@ -5,31 +5,34 @@ import { filesIn } from './zip';
  * What a file is, by how it begins and not by its name: a video called "notas.pdf" is still a video. What is no
  * paper with grades is refused before anything of it is read.
  */
-export type Kind = 'pdf' | 'excel' | 'word';
+export type Kind = 'photo' | 'pdf' | 'excel' | 'word';
 /** Why a file is not read, in plain words. */
 export class NotRead extends Error {}
 
+/** The photo of the best of phones: it is made small on the device, and what leaves is a hundredth of it. */
+const PHOTO_BYTES = 25 * 1024 * 1024;
 /** A sheet painted to its last line is small until it is open, and then a phone cannot hold it. */
 const MOST_OPEN = 60 * 1024 * 1024;
 const HEAVY = 'Esse arquivo é pesado demais. Mande só a lista da turma.';
-const OTHER = 'Esse tipo de arquivo eu não leio. Mande Excel, Word ou PDF.';
-const VIDEO = 'Vídeo eu não leio. Mande a lista em Excel, Word ou PDF.';
-const PHOTO = 'Foto eu ainda não leio. Mande a lista em Excel, Word ou PDF.';
+const OTHER = 'Esse tipo de arquivo eu não leio. Mande uma foto, Excel, Word ou PDF.';
+const VIDEO = 'Vídeo eu não leio. Mande uma foto da lista, ou Excel, Word ou PDF.';
 export const LOCKED = 'Esse arquivo tem senha. Tire a senha e mande de novo.';
 const OLD_WORD = 'Esse Word é do formato antigo. Salve como .docx e mande de novo.';
 
 /** What the first bytes, read as letters, say. An `ftyp` is of a photo of an iPhone or, of anything else, a video. */
-const BEGINS: readonly (readonly [begins: RegExp, is: 'pdf' | 'zip' | 'old' | 'page' | NotRead])[] =
-  [
-    [/^ÿØÿ|^.PNG|^RIFF.{4}WEBP|^GIF8|^BM/su, new NotRead(PHOTO)],
-    [/^.{4}ftyp(?:hei|hev|mif|msf|avi)/su, new NotRead(PHOTO)],
-    [/^.{4}ftyp|^.Eß£|^RIFF.{4}AVI/su, new NotRead(VIDEO)],
-    [/%PDF-/u, 'pdf'],
-    [/^PK\p{Cc}{2}/u, 'zip'],
-    [/^ÐÏ\p{Cc}à/u, 'old'],
-    // What many systems export as a workbook, and Excel opens.
-    [/^(?:ï»¿)?\s*<(?:!doctype html|html|head|meta|style|body|table|\?xml)\b/iu, 'page'],
-  ];
+const BEGINS: readonly (readonly [
+  begins: RegExp,
+  is: 'photo' | 'pdf' | 'zip' | 'old' | 'page' | NotRead,
+])[] = [
+  [/^ÿØÿ|^.PNG|^RIFF.{4}WEBP|^GIF8|^BM/su, 'photo'],
+  [/^.{4}ftyp(?:hei|hev|mif|msf|avi)/su, 'photo'],
+  [/^.{4}ftyp|^.Eß£|^RIFF.{4}AVI/su, new NotRead(VIDEO)],
+  [/%PDF-/u, 'pdf'],
+  [/^PK\p{Cc}{2}/u, 'zip'],
+  [/^ÐÏ\p{Cc}à/u, 'old'],
+  // What many systems export as a workbook, and Excel opens.
+  [/^(?:ï»¿)?\s*<(?:!doctype html|html|head|meta|style|body|table|\?xml)\b/iu, 'page'],
+];
 /** Where a PDF may still begin, after what some programs put before it. */
 const HEAD = 1024;
 
@@ -56,8 +59,8 @@ export async function kindOf(file: Blob): Promise<Kind> {
   const head = await lettersOf(file.slice(0, HEAD));
   const is = BEGINS.find(([begins]) => begins.test(head))?.[1] ?? new NotRead(OTHER);
   if (is instanceof NotRead) throw is;
-  if (file.size > PAPER_BYTES_V1) throw new NotRead(HEAVY);
-  if (is === 'pdf') return is;
+  if (file.size > (is === 'photo' ? PHOTO_BYTES : PAPER_BYTES_V1)) throw new NotRead(HEAVY);
+  if (is === 'photo' || is === 'pdf') return is;
   if (is === 'page') return 'excel';
   return is === 'zip' ? insideZip(file) : insideOld(file);
 }

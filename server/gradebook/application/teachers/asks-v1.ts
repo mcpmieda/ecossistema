@@ -1,4 +1,8 @@
-import type { AsksLeftV1, AssistantModelV1 } from '../../../../shared/teachers/assistant-v1';
+import type {
+  AsksLeftV1,
+  AssistantAnswerV1,
+  AssistantModelV1,
+} from '../../../../shared/teachers/assistant-v1';
 import type { GradebookPostgresTransactionV1 } from '../../persistence/postgres/postgres-database-v1';
 import { SCHOOL_TODAY_SQL_V1 } from '../school-year-v1';
 import { yesV1 } from './agenda-v1';
@@ -42,4 +46,30 @@ export async function asksV1(tx: TxV1, oid: string) {
     lessons: String(row!.lessons),
     leftAfter,
   };
+}
+/** Counts one more request of today, unless the school turned the robot off or the day's or the month's are over. */
+export async function takeAskV1(
+  tx: TxV1,
+  oid: string,
+): Promise<
+  | { model: AssistantModelV1; lessons: string; left: AsksLeftV1 }
+  | Extract<AssistantAnswerV1, { state: 'off' | 'over' }>
+> {
+  const { on, leftAfter, ...asks } = await asksV1(tx, oid);
+  if (!on) return { state: 'off' };
+  if (!leftAfter(0).many) return { state: 'over', left: leftAfter(0) };
+  await tx.executeNative(
+    `INSERT INTO gradebook.assistente_uso AS u(dia,oid,pedidos) VALUES(${SCHOOL_TODAY_SQL_V1},$1::uuid,1)
+    ON CONFLICT(dia,oid) DO UPDATE SET pedidos=u.pedidos+1`,
+    [oid],
+  );
+  return { ...asks, left: leftAfter(1) };
+}
+/** Adds to the month what a request of today cost. */
+export async function payAskV1(database: Pick<TxV1, 'executeNative'>, oid: string, micros: number) {
+  if (!micros) return;
+  await database.executeNative(
+    `UPDATE gradebook.assistente_uso SET custo_micros=custo_micros+$2::bigint WHERE dia=${SCHOOL_TODAY_SQL_V1} AND oid=$1::uuid`,
+    [oid, micros],
+  );
 }

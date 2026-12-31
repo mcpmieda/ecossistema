@@ -6,7 +6,7 @@ import {
   type SpokenV1,
   type WrittenV1,
 } from '../../shared/teachers/assistant-v1';
-import { PAPER_PATH_V1 } from '../../shared/teachers/paper-v1';
+import { PAPER_PATH_V1, type PaperPhotoV1, type PaperReadV1 } from '../../shared/teachers/paper-v1';
 import {
   TEACHERS_PORTAL_PATH_V1,
   type ClassHistoryV1,
@@ -130,13 +130,14 @@ export const saveChange: SaveChange = async (change, { leaving = false } = {}) =
   }
 };
 
-/** Claude reads a request in some seconds; twice this is more than anybody waits for. */
+/** Claude reads a request, or a photo, in some seconds; twice this is more than anybody waits for. */
 const READING_MS = 45_000;
-/** What Claude reads in a request the robot did not understand; `offline` when the school was not reached. */
-export async function askClaude(
-  request: AssistantRequestV1,
+/** Asks for what Claude reads. When the school was not reached it is `offline`, and `away` when it was not in time. */
+async function reading<Answer>(
+  to: string,
+  what: object,
   signal: AbortSignal,
-): Promise<AssistantAnswerV1 | { state: 'offline' }> {
+): Promise<Answer | { state: 'away' | 'offline' }> {
   const control = new AbortController();
   const stop = () => control.abort();
   signal.addEventListener('abort', stop);
@@ -146,14 +147,14 @@ export async function askClaude(
     stop();
   }, READING_MS);
   try {
-    const response = await fetch(address({ pedido: '1' }), {
+    const response = await fetch(to, {
       method: 'POST',
       credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(request),
+      body: JSON.stringify(what),
       signal: control.signal,
     });
-    return response.ok ? ((await response.json()) as AssistantAnswerV1) : { state: 'away' };
+    return response.ok ? ((await response.json()) as Answer) : { state: 'away' };
   } catch {
     return { state: isLate ? 'away' : 'offline' };
   } finally {
@@ -161,6 +162,12 @@ export async function askClaude(
     signal.removeEventListener('abort', stop);
   }
 }
+/** What Claude reads in a request the robot did not understand. */
+export const askClaude = (request: AssistantRequestV1, signal: AbortSignal) =>
+  reading<AssistantAnswerV1>(address({ pedido: '1' }), request, signal);
+/** What is written in the photo of a paper. */
+export const readPhoto = (photo: PaperPhotoV1, signal: AbortSignal) =>
+  reading<PaperReadV1>(address({}, PAPER_PATH_V1), photo, signal);
 
 /** Two minutes of speech take some seconds to be written down; this is more than anybody waits for. */
 const WRITING_MS = 20_000;

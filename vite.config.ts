@@ -1,6 +1,7 @@
 import path from 'node:path';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
+import { version as pdfjs } from 'pdfjs-dist/package.json';
 import { defineConfig } from 'vite';
 import { browserBoundaryV1 } from './build/browser-boundary-v1';
 
@@ -29,6 +30,12 @@ export default defineConfig({
         professores: path.resolve(import.meta.dirname, 'professores.html'),
       },
       output: {
+        // The PDF library asks by name for what opens the pictures of an office scanner; of another version of it,
+        // they are at another address.
+        assetFileNames: ({ names: [name = ''] }) =>
+          name.endsWith('_nowasm_fallback.js')
+            ? `assets/pdfjs-${pdfjs}/[name][extname]`
+            : 'assets/[name]-[hash][extname]',
         codeSplitting: {
           groups: [
             { name: 'react', test: /node_modules[/\\](react|react-dom|scheduler)[/\\]/u },

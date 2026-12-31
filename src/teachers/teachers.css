@@ -12,6 +12,7 @@
 @import '@heroui/styles/components/button.css' layer(components);
 @import '@heroui/styles/components/close-button.css' layer(components);
 @import '@heroui/styles/components/drawer.css' layer(components);
+@import '@heroui/styles/components/dropdown.css' layer(components);
 @import '@heroui/styles/components/label.css' layer(components);
 @import '@heroui/styles/components/menu.css' layer(components);
 @import '@heroui/styles/components/menu-item.css' layer(components);

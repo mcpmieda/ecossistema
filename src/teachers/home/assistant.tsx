@@ -43,7 +43,7 @@ import { capital, nameOf, refOf, together } from './measures';
 import type { SetMark } from './panels';
 import { Clip } from './papers/clip';
 import { NotRead } from './papers/file-kind';
-import type { Grid } from './papers/lists';
+import type { Opened } from './papers/open';
 import type { Choices, Sheet, Unsure } from './papers/paper';
 import { isInFront, Pointing, usePointing } from './pointing';
 import { recordedDictation } from './recording';
@@ -85,8 +85,9 @@ export type Shown = {
   found: ReadonlyMap<string, string>;
   /** How many were already in sight before the last ones came. */
   from: number;
-  /** The names in the paper they came from that are of nobody in the class. */
+  /** Of the papers they came from: the names that are of nobody in the class, and the photos to compare them with. */
   lost?: readonly string[];
+  pictures?: readonly string[];
 };
 const EMPTY = {
   marks: new Map(),
@@ -714,7 +715,7 @@ export function useAssistant({
     return offer(`Abri o ${nameOf(target)}. Era outra?`, text, ways, goes);
   };
   /** Puts the grades of a paper in their places, to be checked beside it; why not, when they cannot go in. */
-  const putSheet = (sheet: Sheet): string | null => {
+  const putSheet = (sheet: Sheet, pictures: readonly string[]): string | null => {
     const { target, part, marks, doubts, unsure, lost } = sheet;
     const given: Given = [
       ...marks.map(({ student, value }) => ({ student, value, students: [student] })),
@@ -745,7 +746,8 @@ export function useAssistant({
       doubts: [...start.doubts, ...own],
       found: EMPTY.found,
       from: start.marks.size,
-      lost,
+      lost: [...(start.lost ?? []), ...lost],
+      pictures: [...(start.pictures ?? []), ...pictures],
     });
     onOpen({ group: target.id, page: 'sala', part: part.id });
     rest();
@@ -753,13 +755,13 @@ export function useAssistant({
   };
   /** Reads the grades of what was sent, or asks what only the teacher knows of it. It is always of the page as it is
    * now, whenever the answer comes. */
-  const readSheet = useRef<(grids: readonly Grid[], choices: Choices) => Promise<Came>>(null!);
-  readSheet.current = async (grids, choices) => {
+  const readSheet = useRef<(paper: Opened, choices: Choices) => Promise<Came>>(null!);
+  readSheet.current = async (paper, choices) => {
     const { readPaper } = await import('./papers/paper');
-    const read = readPaper(grids, known, choices);
+    const read = readPaper(paper.grids, known, choices);
     if (read.is === 'refused') return { ...fail(read.line), isForeign: read.isForeign };
     if (read.is === 'grades') {
-      const why = putSheet(read);
+      const why = putSheet(read, paper.pictures);
       return why === null ? cameOf(toldSheet(read), UNREAD, true) : fail(why, UNREAD, true);
     }
     const { line, cards } = read;
@@ -771,12 +773,12 @@ export function useAssistant({
       cards: cards.map(({ label, choice }) => ({
         label,
         action: null,
-        act: () => readSheet.current(grids, { ...choices, ...choice }),
+        act: () => readSheet.current(paper, { ...choices, ...choice }),
       })),
     });
     return cameOf([line, cards.map(({ label }) => label).join(', ')].join(' '), UNREAD, true);
   };
-  /** Opens what the teacher sent and reads the grades in it. */
+  /** Reads the grades in what the teacher sent. Only a photo leaves the device for it. */
   const attach = async (file: File) => {
     call.current?.abort();
     const control = new AbortController();
@@ -785,18 +787,25 @@ export function useAssistant({
     setAnswer({ kind: 'reading', line: 'Lendo', of: file.name });
     const from = performance.now();
     let came: Came;
+    let kept = file;
     try {
-      const { openFile } = await import('./papers/open');
-      const grids = await openFile(file);
+      const { readFile } = await import('./papers/open');
+      const paper = await readFile(file, signal);
       if (signal.aborted) return;
-      came = await readSheet.current(grids, {});
+      const { copied } = paper;
+      kept = paper.file ?? file;
+      came = await readSheet.current(paper, {});
+      if (copied) {
+        setLeft(copied.left);
+        came = { ...came, by: 'claude', cost: copied.cost };
+      }
     } catch (cause) {
       if (signal.aborted) return;
       const line =
         cause instanceof NotRead ? cause.message : 'Não consegui ler agora. Tente de novo.';
       came = { ...fail(line), isForeign: true };
     }
-    report(file.name, came, from, { file });
+    report(file.name, came, from, { file: kept });
   };
   /** A card of a question of the robot, said in a few words instead of touched. When it may be more than one of them,
    * it goes on asking, and when it is none it is over. */
@@ -1029,7 +1038,9 @@ export function useInSight({ shown, answer, close }: Assistant, page: string, ph
   const held = shown !== null || (answer.kind !== 'rest' && !answer.tip);
   useEffect(() => {
     if (phone && page === 'sala' && held)
-      document.querySelector('.tr-room')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      document
+        .querySelector('.tr-room, .tp-paper')
+        ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }, [phone, page, held]);
   const { kind, stays } = answer;
   /** It has no time of its own to go. */
