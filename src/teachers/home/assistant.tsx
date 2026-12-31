@@ -48,7 +48,7 @@ import type { Grid } from './papers/lists';
 import type { Choices, Sheet, Unsure } from './papers/paper';
 import { isInFront, Pointing, usePointing } from './pointing';
 import { recordedDictation } from './recording';
-import { chosenIn } from './replies';
+import { agreedIn, chosenIn } from './replies';
 import type { Mood } from './robot/moods';
 import { Robot } from './robot/robot';
 import { deviceStore, reducedMotion } from './device';
@@ -276,13 +276,13 @@ type Read = {
 };
 const UNREAD: Read = { reading: null, did: null, asked: null, cost: 0 };
 /** How a request was made: out loud, or by choosing a card (`isCard`), which may say how it is to be read. */
-type Made = Pick<Card, 'how' | 'others' | 'teaches'> & {
+type Made = Pick<Card, 'how' | 'others' | 'refused' | 'teaches'> & {
   action?: AssistantActionV1;
   spoken?: Spoken;
   isCard?: boolean;
 };
-const requestOf = ({ label, says = label, action, how, others, teaches }: Card) =>
-  [says, { action: action ?? undefined, isCard: true, how, others, teaches }] as const;
+const requestOf = ({ label, says = label, action, how, others, refused, teaches }: Card) =>
+  [says, { action: action ?? undefined, isCard: true, how, others, refused, teaches }] as const;
 /** What came of a request; with nothing `said` it was only a yes, a no or a thank you. */
 type Came = Pick<AskedV1, 'said' | 'by' | 'did' | 'cost'> & { isDone: boolean };
 /** Nothing, once the request is given up on. */
@@ -310,10 +310,10 @@ async function readIn(
     page,
     before,
     others,
-  }: {
+    refused,
+  }: Pick<AssistantRequestV1, 'before' | 'refused'> & {
     known: Known;
     page: string;
-    before: AssistantRequestV1['before'];
     others: readonly string[];
   },
   signal: AbortSignal,
@@ -325,7 +325,7 @@ async function readIn(
   const ask = (numbers?: readonly string[]) =>
     askClaude(
       askedOf(
-        { text, isSpoken, maybe: [...others, ...near], about },
+        { text, isSpoken, maybe: [...others, ...near], refused, about },
         { known, page, part: aim.part },
         before,
         numbers,
@@ -600,6 +600,7 @@ export function useAssistant({
     { choices, others }: Pick<Hearing, 'choices'> & { others: readonly string[] },
     goes?: Page,
   ): Came => {
+    const asked = [line, choices.map(({ label }) => label).join(', ')].join(' ');
     setAnswer({
       kind: 'said',
       line,
@@ -608,10 +609,10 @@ export function useAssistant({
       goes,
       cards: [
         ...choices.map((choice) => ({ ...choice, action: null })),
-        { label: 'Outra coisa', action: null, says: text, how: 'else', others },
+        { label: 'Outra coisa', action: null, says: text, how: 'else', others, refused: asked },
       ],
     });
-    return cameOf([line, choices.map(({ label }) => label).join(', ')].join(' '), UNREAD, true);
+    return cameOf(asked, UNREAD, true);
   };
   /** Does what was read of a request, or says why it cannot. */
   const settle = (text: string, { aim, heard }: Hearing, read: Read): Came => {
@@ -643,6 +644,7 @@ export function useAssistant({
       teaches,
       how = spoken ? 'heard' : 'typed',
       others = spoken?.others ?? [],
+      refused = '',
     }: Made,
   ): Promise<Came | null> => {
     call.current?.abort();
@@ -672,7 +674,7 @@ export function useAssistant({
       }
       if (is === 'doubt') return UNREAD;
       if (heard.isLost) return { ...UNREAD, reading: `${heard.label} não é uma turma sua.` };
-      return readIn(hearing, { known, page, before: talk.current, others }, signal);
+      return readIn(hearing, { known, page, before: talk.current, others, refused }, signal);
     };
     const [found] = await Promise.all([
       read().catch((cause: unknown) => {
@@ -773,18 +775,18 @@ export function useAssistant({
     }
   };
   /** A card of a question of the robot, said in a few words instead of touched. When it may be more than one of them,
-   * it goes on asking. */
+   * it goes on asking, and when it is none it is over. */
   const cardSaid = (texts: readonly string[], isSpoken: boolean) => {
     const { cards = [], line } = answer;
-    const some = line.endsWith('?') ? chosenIn(texts, cards, known, { isSpoken }) : null;
-    if (!some?.length) return null;
-    const [first] = some.map((at) => cards[at]!);
-    if (some.length === 1 && first!.act) {
-      first!.act();
-      return cameOf('', UNREAD, true);
-    }
-    if (some.length === 1) return take(...requestOf(first!));
-    setAnswer({ ...answer, cards: some.map((at) => cards[at]!) });
+    if (!cards.length || !line.endsWith('?')) return null;
+    const some = agreedIn(texts, { line, cards }) ?? chosenIn(texts, cards, known, { isSpoken });
+    if (!some) return null;
+    const [first, ...others] = some.map((at) => cards[at]!);
+    if (first && !others.length) {
+      if (!first.act) return take(...requestOf(first));
+      first.act();
+    } else if (first) setAnswer({ ...answer, cards: [first, ...others] });
+    else close();
     return cameOf('', UNREAD, true);
   };
   /** The same of whose a grade is. */

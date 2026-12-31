@@ -79,6 +79,49 @@ function chosenOf(
     ? among.filter((at, order) => isCalled(at) || String(order + 1) === word)
     : null;
 }
+/** "Sim" and "não", as they are said out loud: "é isso mesmo", "não, nenhum dos dois". */
+const IS_YES = setOf(
+  'sim isso exato exatamente certo claro ok aham uhum positivo pode certeza quis foi e eh',
+);
+const AROUND_YES = setOf('mesmo ai por favor esse essa viu robo ser com eu dizer sera');
+const IS_NO = setOf('nao nenhum nenhuma nada negativo');
+const AROUND_NO = setOf(
+  `e eh era foi isso esse essa disso quis dizer eu outra outro coisa mesmo robo obrigado obrigada quero deixa pra la dos das
+  dois duas deles delas desses dessas`,
+);
+/** Whether it is a yes or a no, and nothing else. */
+function yesOrNo(text: string): boolean | null {
+  const words = plainV1(text).match(/[a-z\d]+/gu) ?? [];
+  const isOnly = (its: ReadonlySet<string>, around: ReadonlySet<string>) =>
+    words.some((word) => its.has(word)) && words.every((word) => its.has(word) || around.has(word));
+  if (isOnly(IS_NO, AROUND_NO)) return false;
+  return isOnly(IS_YES, AROUND_YES) || null;
+}
+/** What a yes or a no is of: the card that says it or, for a yes, the only thing that is asked about; all of them while it
+ * may be more than one. A no is "outra coisa" and, without it, nothing. After "era outra?" it was right as it was. */
+export function agreedIn(
+  texts: readonly string[],
+  { line, cards }: { line: string; cards: readonly Option[] },
+): readonly number[] | null {
+  const isYes = texts.map(yesOrNo).find((one) => one !== null);
+  if (isYes === undefined) return null;
+  const all = [...cards.keys()];
+  const called = (words: RegExp) => all.filter((at) => words.test(plainV1(cards[at]!.label ?? '')));
+  const told = called(isYes ? /^sim\b/u : /^nao\b/u);
+  if (told.length) return told;
+  const other = called(/^outra coisa$/u);
+  if (!isYes) return /\bera outra\?$/iu.test(line) ? [] : other;
+  const asked = all.filter((at) => !other.includes(at));
+  return asked.length === 1 ? asked : all;
+}
+/** Said as it is written: "nono A", for "9A", or the name that it sounded like. */
+function calledIn(heard: Heard, options: readonly Option[], listen: (text: string) => Heard) {
+  const nameOf = ({ said: { named, masked } }: Heard) =>
+    [named?.label, ...wordsIn(masked).filter((one) => !AROUND.has(one))].join(' ').trim();
+  const name = nameOf(heard);
+  const found = options.findIndex(({ label }) => label && nameOf(listen(label)) === name);
+  return name && found >= 0 ? [found] : null;
+}
 /** Which of what the robot asks about is meant, from each way it may have been heard: more than one while it may be any
  * of them, none when it is of nobody, and null when it is another request. `value` is the grade it asks about. */
 export function chosenIn(
@@ -93,7 +136,8 @@ export function chosenIn(
     options.flatMap(({ who }) => who ?? []),
   );
   for (const text of texts) {
-    const found = chosenOf(listen(text), options, value);
+    const heard = listen(text);
+    const found = chosenOf(heard, options, value) ?? calledIn(heard, options, listen);
     if (found) return found;
   }
   return null;

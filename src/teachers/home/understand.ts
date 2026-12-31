@@ -19,13 +19,15 @@ export type Page = 'hoje' | 'sala' | 'mapa' | 'notas' | 'semana' | 'escola';
  * robot took it for what it is not. */
 export type How = 'typed' | 'heard' | 'else';
 /** Another way to go on, to be touched: something else to do or, without it, a request to make, which is
- * the label or what it `says`, with what else the microphone thought it was (`others`). */
+ * the label or what it `says`, with what else the microphone thought it was (`others`) and what was asked
+ * about it that it is not (`refused`). */
 export type Card = {
   label: string;
   action: AssistantActionV1 | null;
   says?: string;
   how?: How;
   others?: readonly string[];
+  refused?: string;
   /** Whom it is of, as "{6A:4}". */
   who?: string;
   /** Whom the teacher means when it is heard so, once they touch it. */

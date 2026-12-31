@@ -525,6 +525,41 @@ describe('the robot’s field', () => {
     expect(await screen.findByText(/no 9A/u, {}, { timeout: 3000 })).toBeTruthy();
     expect(asked).toHaveLength(0);
   });
+  it('takes out loud a yes, a no or the name of what it asks about', async () => {
+    asked.length = 0;
+    open('hoje');
+    const doubt = async () => {
+      await speak('Quem não fez a prova no norma água?');
+      await screen.findByText('Você quis dizer?', {}, { timeout: 3000 });
+    };
+    for (const yes of ['Isso mesmo.', 'Nono A.']) {
+      await doubt();
+      await speak(yes);
+      expect(await screen.findByText(/no 9A/u, {}, { timeout: 3000 })).toBeTruthy();
+      expect(location.hash).toBe('#hoje');
+    }
+    expect(asked).toHaveLength(0);
+    // Of none of those Claude reads it.
+    await doubt();
+    await speak('Não.');
+    await vi.waitFor(() => expect(asked).toHaveLength(1), 3000);
+    expect(asked[0]).toMatchObject({
+      text: 'Quem não fez a prova no norma água?',
+      refused: 'Você quis dizer? 9A',
+    });
+  });
+  it('keeps the class it opened when the teacher says that it was no other', async () => {
+    asked.length = 0;
+    open('sala');
+    await speak('Abre as notas do nono ano árabe');
+    await vi.waitFor(() => expect(location.hash).toBe('#notas'), 3000);
+    await go('notas');
+    await screen.findByText('Abri o 9A. Era outra?');
+    await speak('Não.');
+    await vi.waitFor(() => expect(screen.queryByText('Abri o 9A. Era outra?')).toBeNull());
+    expect(document.querySelector('.ts-sheet h1')?.textContent).toMatch(/^9A/u);
+    expect(asked).toHaveLength(0);
+  });
   it('opens what it heard, on the page that was said, and still asks if it was another class', async () => {
     open('sala');
     await speak('Abre as notas do nono ano árabe');
@@ -539,8 +574,12 @@ describe('the robot’s field', () => {
     claude = { state: 'read', action: { do: 'say', line: 'Não achei.' }, left, cost: 1 };
     await touch('Outra coisa');
     await vi.waitFor(() => expect(asked).toHaveLength(1), 3000);
-    expect(asked[0]).toMatchObject({ text: 'Quem não fez a prova no norma água?', isSpoken: true });
-    expect(asked[0]!.maybe).toContain('9A');
+    expect(asked[0]).toMatchObject({
+      text: 'Quem não fez a prova no norma água?',
+      isSpoken: true,
+      refused: 'Você quis dizer? 9A',
+    });
+    expect(asked[0]!.maybe).not.toContain('9A');
   });
   it('tells the school what was asked, who understood it, for how much and how fast', async () => {
     open('hoje');
@@ -917,6 +956,16 @@ describe('the robot’s field', () => {
       await ask('7B: o 26 tirou 8');
       expect(await screen.findByText(/7B não é uma turma sua/u)).toBeTruthy();
       expect(document.querySelector('.tr-field[data-waiting]')).toBeNull();
+    });
+    it('takes a yes for what it asks, and not for the grades that wait', async () => {
+      open('notas');
+      await say('na prova o 26 tirou 8 e o 27 tirou 7', '2 notas do 6A');
+      await speak('Quem não fez a prova no norma água?');
+      await screen.findByText('Você quis dizer?', {}, { timeout: 3000 });
+      await speak('Sim.');
+      expect(await screen.findByText(/no 9A/u, {}, { timeout: 3000 })).toBeTruthy();
+      expect(sent).toEqual([]);
+      expect(document.querySelectorAll('.tr-field[data-waiting]')).toHaveLength(2);
     });
     it('waits with them, whatever else happens, until the teacher says yes', async () => {
       open('notas');
