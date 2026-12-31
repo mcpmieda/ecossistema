@@ -25,6 +25,8 @@ export type Card = {
   says?: string;
   how?: How;
   others?: readonly string[];
+  /** Whom it is of, as "{6A:4}". */
+  who?: string;
   /** Whom the teacher means when it is heard so, once they touch it. */
   teaches?: readonly [heard: string, name: string];
 };

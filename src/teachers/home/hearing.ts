@@ -74,7 +74,7 @@ export type Heard = {
   said: Said;
 };
 /** A name, with everybody it may be of. */
-const NAMED = /\{\w+:\d+\}(?:\|\{\w+:\d+\})*/gu;
+export const NAMED = /\{\w+:\d+\}(?:\|\{\w+:\d+\})*/gu;
 /** Somebody by the number in the call. */
 const NUMBERED = /(?<!\p{L})(?:n(?:[uú]mero|[º°.])?|alun[oa](?: n[uú]mero)?) (\d{1,2})(?!\d)/giu;
 /** Everybody in the teacher's classes, each class once: the same until a grade changes. */
@@ -91,7 +91,7 @@ function everybodyIn(grades: Known['grades']): readonly Somebody[] {
 }
 /** Reads each request with its names as "{6A:4}", and the class it is of: the one it names, the one of
  * whoever it names or the one the pages are on. None is chosen between two. */
-function listener({ grades, group, inSight }: Known, isSpoken: boolean) {
+export function listener({ grades, group, inSight }: Known, isSpoken: boolean) {
   const everyone = everybodyIn(grades);
   const maskers = new Map<string | undefined, (said: string) => string>();
   const maskerOf = (label: string | undefined) => {

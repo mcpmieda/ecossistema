@@ -536,6 +536,7 @@ export function askWho(
       const one = `${group.label}:${student.number}`;
       return {
         label: `{${one}} (${nameOf(group)})`,
+        who: `{${one}}`,
         action: JSON.parse(JSON.stringify(action).replaceAll(name, one)) as typeof action,
       };
     }),

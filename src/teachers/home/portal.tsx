@@ -383,7 +383,7 @@ export function HomePortal({
   };
   /** Touched on the page: who a grade is of, while the robot asks, or the student to open. */
   const pickStudent = (id: string | null) =>
-    id && shownHere?.doubts[0]?.students.includes(id) ? assistant.choose(id) : setStudentId(id);
+    id && shownHere?.doubts[0]?.students.includes(id) ? assistant.choose([id]) : setStudentId(id);
   const openStudent = (id: string, student: string) => {
     pickClass(id);
     setStudentId(student);

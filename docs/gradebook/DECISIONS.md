@@ -3956,3 +3956,16 @@ Painel: "Quando o professor pedir pra ver a nota de um aluno, abrir no cartão d
 - "Quem passou e quem reprovou" traz os nomes de quem reprovou e quantos passaram.
 - As regras escritas em "Ensinar o robô" valem só para o pedido que vai à IA. O que for para todos os pedidos entra também no portal. Se
   duas se contradizem, vale a mais nova, que é a de cima da lista.
+
+## BN-DEC-174 - O professor responde falando ao que o robô pergunta
+
+**Data:** 31/12/2026. **Origem:** responsável: à pergunta "Posso ensinar a página a entender "o primeiro" e "o segundo"?", respondeu "Pode
+ensinar". Na comparação dos modelos da IA, "o segundo" foi o único pedido que nenhum deles resolveu.
+
+- Quando o robô pergunta de quem é a nota, ou de quem o professor fala, vale tocar ou dizer: a ordem ("o segundo"), o nome, o número da
+  chamada ou "nenhum". Sai de graça.
+- Na sala, os alunos da dúvida mostram "1º", "2º" no lugar da interrogação, para a ordem estar à vista.
+- **A IA continua sem escolher entre alunos do mesmo nome.** Quem escolhe é o professor, e a página só entende o que ele disse.
+- Número sem "º" é o da chamada, como em qualquer nota. Se a ordem apontar para outro aluno, o robô continua perguntando.
+- Dita de novo por inteiro, com a mesma nota ("o Davi Rocha tirou 8"), a nota é dele e a pergunta sai da tela.
+- A nota continua esperando o "Gravar".

@@ -285,9 +285,6 @@
 .ta-answer > div:has(.ta-cards) {
   flex-wrap: wrap;
 }
-.ta-answer > div:has(.ta-cards) p {
-  flex-basis: calc(100% - 48px);
-}
 .ta-cards {
   display: flex;
   flex: 1 0 100%;
