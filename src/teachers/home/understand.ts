@@ -35,6 +35,8 @@ export type Card = {
   how?: How;
   others?: readonly string[];
   refused?: string;
+  /** What is done before it with the grades that wait. */
+  first?: 'save' | 'drop';
   /** Whom it is of, as "{6A:4}". */
   who?: string;
   /** Whom the teacher means when it is heard so, once they touch it. */
@@ -60,6 +62,8 @@ export type Reading = {
   column?: string;
   /** The lessons it is about: of a day, or one of them. */
   lessons?: { day: string; id?: string };
+  /** The classes whose rooms are lit in the school. */
+  rooms?: readonly string[];
   /** A projector or the video room asked for a lesson, on a day or on the next one there is, or given
    * back (`gives`): then without the day, or the class, it is any of theirs. */
   booking: {
@@ -272,8 +276,8 @@ function lentIn(text: string): Reading | null {
   return isAsked && !isMore ? { ...NOTHING, page: 'semana', line } : null;
 }
 
-/** "O mapa de sala" is the map: it comes before the room. And "as notas de hoje" are the grades. */
-const PAGES = ['mapa', 'sala', 'notas', 'semana', 'escola', 'hoje'] as const;
+/** "O mapa de sala" is the map: it comes before the room. And "as notas de hoje", or "da sala", are the grades. */
+const PAGES = ['mapa', 'notas', 'sala', 'semana', 'escola', 'hoje'] as const;
 /** What else teachers call them. */
 const ALSO: Record<string, Page> = {
   inicio: 'hoje',
@@ -299,6 +303,8 @@ const CALLED = [
 ] as const;
 /** To change rooms, and a school that opens today, are no page. */
 const NO_PAGE = /\b(?:troc|mud)\w+ de (?:sala|turma)\b|\b(?:escola|sala) (?:hoje )?(?:vai )?abr/u;
+/** And another room for a class is not a class to open. */
+const TO_MOVE = /\b(?:troc|mud)\w+ (?:a sala do|o\s+de sala)\b/u;
 const TERM_SAID = /\b(?:([123])\s?[ºo°]?|(primeiro|segundo|terceiro))\s?tri(?:m|mestre)?\b/u;
 const RECOVERY_SAID = /\brecup(?:eracao|eracoes)?(?: final| finais)?\b/u;
 const TERM_WORDS = ['primeiro', 'segundo', 'terceiro'];
@@ -307,13 +313,14 @@ const ON_THE_WAY = new Set(
   `a o as os um e em de da do das dos no na nos nas para pra pro me mim eu quero queria preciso gostaria ver
   ouvir como faco abre abrir abra abri abriu abril mostra mostrar mostre mostrou vai vamos ir volta voltar
   troca trocar muda mudar leva leve levar entra entre entrar bota bote botar coloca coloque colocar escolhe
-  escolher seleciona selecionar acessa acessar mexer arrumar cade agora minha pagina tela turma nota ja pras pros
+  escolher seleciona selecionar acessa acessar mexer arrumar cade agora minha pagina tela turma salas nota ja pras pros
   robo por favor gentileza ai la aqui pode poderia voce
   ${[...PAGES, ...Object.keys(ALSO)].join(' ')}`.split(/\s+/u),
 );
 const wordsIn = (text: string): string[] => plainV1(text).match(/[a-z\d#]+/gu) ?? [];
 /** "Abre o", "vai para a turma": nothing is asked but to go there. */
-export const isOnTheWay = (text: string) => wordsIn(text).every((word) => ON_THE_WAY.has(word));
+export const isOnTheWay = (text: string) =>
+  !TO_MOVE.test(plainV1(text)) && wordsIn(text).every((word) => ON_THE_WAY.has(word));
 /** "7A 2 tri", "notas do 1º trimestre", "a semana": the page and the trimester to open, when nothing else
  * is said. */
 function wayIn(text: string): Partial<Reading> | null {
@@ -332,7 +339,7 @@ function wayIn(text: string): Partial<Reading> | null {
   const [, number, word] = said;
   const term = word ? TERM_WORDS.indexOf(word) + 1 : Number(number ?? 4);
   return {
-    page: page ?? (term === 4 ? 'notas' : null),
+    page: term === 4 ? 'notas' : page,
     open: { class: null, student: null, term },
   };
 }

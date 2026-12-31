@@ -188,6 +188,8 @@ type Answer = {
   read?: boolean;
   /** Where on the page it is, for the robot to show. */
   at?: readonly string[];
+  /** The classes whose rooms are lit in the school while it is told. */
+  rooms?: readonly string[];
 };
 const REST: Answer = { kind: 'rest', line: '' };
 const soon = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
@@ -219,11 +221,28 @@ const THANKS = [
   /^(muito )?(obrigad[oa]|valeu|brigad[oa]|show|otimo|perfeito|legal|beleza)( robo)?$/u,
 ];
 const says = (answers: readonly RegExp[], text: string) => answers.some((one) => one.test(text));
+/** "Pode gravar as notas", when it is asked what comes first. */
+const FIRST = {
+  save: [/^(?:(?:sim|ok|pode|quero) )*(?:grav|salv)\w*(?: tudo| todas| elas| as notas)?$/u],
+  drop: [/^(?:(?:sim|ok|pode|quero) )*(?:descart|apag)\w*(?: tudo| todas| elas| as notas)?$/u],
+};
 /** Only the words, as `says` compares them. */
 const bare = (text: string) =>
   plain(text)
     .replace(/[^a-z\d]+/gu, ' ')
     .trim();
+
+/** Which of what comes first is meant, and none when the teacher gives up on what they asked for: the grades go on
+ * waiting. Null when it is another request. */
+function firstIn(texts: readonly string[], cards: readonly Card[]): readonly number[] | null {
+  if (!cards.some(({ first }) => first)) return null;
+  const said = texts.map((text) => bare(fluent(text)));
+  const meant = cards.findIndex(
+    ({ first }) => first && said.some((one) => says(FIRST[first], one)),
+  );
+  if (meant >= 0) return [meant];
+  return said.some((one) => says(NO, one)) ? [] : null;
+}
 
 /** The most of a request that is said back whole. */
 const SHORT = 60;
@@ -275,16 +294,13 @@ type Read = {
 };
 const UNREAD: Read = { reading: null, did: null, asked: null, cost: 0 };
 /** How a request was made: out loud, or by choosing a card (`isCard`), which may say how it is to be read. */
-type Made = Pick<Card, 'how' | 'others' | 'refused' | 'teaches' | 'act'> & {
+type Made = Pick<Card, 'act' | 'first' | 'how' | 'others' | 'refused' | 'teaches'> & {
   action?: AssistantActionV1;
   spoken?: Spoken;
   isCard?: boolean;
 };
-const requestOf = ({ label, says = label, action, how, others, refused, teaches, act }: Card) =>
-  [
-    says,
-    { action: action ?? undefined, isCard: true, how, others, refused, teaches, act },
-  ] as const;
+const requestOf = ({ label, says = label, action, ...how }: Card) =>
+  [says, { ...how, action: action ?? undefined, isCard: true }] as const;
 /** Nothing, once the request is given up on. */
 const givenUp = (signal: AbortSignal) =>
   new Promise<null>((done) => signal.addEventListener('abort', () => done(null), { once: true }));
@@ -514,9 +530,10 @@ export function useAssistant({
     show(null);
     rest();
   };
-  const save = () => {
+  /** What it says of the ones it saved. */
+  const save = (): string => {
     const { current } = latest;
-    if (!current?.marks.size) return;
+    if (!current?.marks.size) return '';
     const isNew = onSave(current.group, current.part, current.marks);
     const left = { ...current, marks: EMPTY.marks, found: EMPTY.found, from: 0 };
     show(waits(left) ? left : null);
@@ -526,13 +543,15 @@ export function useAssistant({
       const mark = current.marks.has(id) ? current.marks.get(id) : held[part.id];
       return (mark ?? null) !== null;
     });
-    if (!isNew) return setAnswer({ kind: 'said', line: 'Essas notas já estavam lançadas.' });
     const done = [...current.marks.values()].every((mark) => mark === null) ? 'apagada' : 'lançada';
-    setAnswer({
-      kind: 'saved',
-      line: `${count(size)} ${done}${size === 1 ? '' : 's'}`,
-      mood: whole ? 'award' : 'cheer',
-    });
+    const ending = size === 1 ? '' : 's';
+    const line = isNew ? `${count(size)} ${done}${ending}` : 'Essas notas já estavam lançadas';
+    setAnswer(
+      isNew
+        ? { kind: 'saved', line, mood: whole ? 'award' : 'cheer' }
+        : { kind: 'said', line: `${line}.` },
+    );
+    return line;
   };
   const undo = () => {
     if (!onUndo) return setAnswer({ kind: 'said', line: 'Não há nada para desfazer.' });
@@ -543,6 +562,9 @@ export function useAssistant({
       mood: 'back',
     });
   };
+  /** For what is undone from an answer that came after the page was drawn again. */
+  const latestUndo = useRef(undo);
+  latestUndo.current = undo;
   /** The last grade of an assessment was typed by hand: that is worth a star too. */
   const finished = ({ id, label }: SchoolClass, at: string) =>
     setAnswer({
@@ -630,6 +652,26 @@ export function useAssistant({
     });
     return cameOf(asked, UNREAD, true);
   };
+  /** The school is another page: the grades that wait are saved or given up on before it. */
+  const askFirst = (text: string, did: AssistantActionV1, { line }: Reading, read: Read): Came => {
+    const { group: id, part: at, marks, wrong, doubts } = latest.current!;
+    const many = marks.size + wrong.size + doubts.length;
+    const which = many === 1 ? 'a nota' : `as ${many} notas`;
+    const what = `${which} de ${partOf(id, at)?.name ?? 'avaliação'} do ${classOf(id).label} que ${many === 1 ? 'espera' : 'esperam'}`;
+    const card = { says: text, action: did };
+    setAnswer({
+      kind: 'said',
+      line: `${line} Antes de abrir o mapa, quer ${marks.size ? 'gravar ou ' : ''}descartar ${what}?`,
+      mood: 'ask',
+      read: true,
+      cards: [
+        ...(marks.size ? [{ ...card, label: 'Gravar', first: 'save' as const }] : []),
+        { ...card, label: 'Descartar', first: 'drop' },
+      ],
+    });
+    remember(text, did, line);
+    return cameOf(line, read, true);
+  };
   /** Does what was read of a request, or says why it cannot. */
   const settle = (text: string, { aim, heard }: Hearing, read: Read): Came => {
     const { target, said } = heard;
@@ -646,7 +688,10 @@ export function useAssistant({
     // What was understood is what was last talked about, also when it has no answer.
     if (lost !== null && did) remember(text, did, lost);
     if (lost !== null) return fail(lost, read);
-    const done = put(reading as Reading, aim, said.named !== null);
+    const its = reading as Reading;
+    const isElsewhere = its.rooms !== undefined && page !== 'escola';
+    if (did && isElsewhere && waits(latest.current)) return askFirst(text, did, its, read);
+    const done = put(its, aim, said.named !== null);
     if ('why' in done) return fail(done.why, read, true);
     remember(text, did, done.said);
     return cameOf(done.said, read, true);
@@ -710,6 +755,23 @@ export function useAssistant({
     const opened = found.reading as Reading | null;
     const goes = opened ? pageFor(opened, false) : pageOf(target);
     return offer(`Abri o ${nameOf(target)}. Era outra?`, text, ways, goes);
+  };
+  /** The same, with what comes `first` done to the grades that wait: what was saved is said with the answer. */
+  const takeAfter = async (text: string, made: Made): Promise<Came | null> => {
+    const { first } = made;
+    if (!first) return take(text, made);
+    const saved = first === 'save' ? save() : '';
+    if (first === 'drop') drop();
+    // What cannot be saved as it is goes on waiting, and is seen.
+    if (waits(latest.current)) return cameOf('', UNREAD, true);
+    const came = await take(text, made);
+    if (saved && came)
+      setAnswer((now) => ({
+        ...now,
+        line: `${saved}. ${now.line}`,
+        action: { label: 'Desfazer', act: () => latestUndo.current() },
+      }));
+    return came;
   };
   /** Puts the grades of a paper in their places, to be checked beside it; why not, when they cannot go in. */
   const putSheet = (sheet: Sheet): string | null => {
@@ -808,11 +870,14 @@ export function useAssistant({
   const cardSaid = (texts: readonly string[], isSpoken: boolean) => {
     const { cards = [], line } = answer;
     if (!cards.length || !line.endsWith('?')) return null;
-    const some = agreedIn(texts, { line, cards }) ?? chosenIn(texts, cards, known, { isSpoken });
+    const some =
+      firstIn(texts, cards) ??
+      agreedIn(texts, { line, cards }) ??
+      chosenIn(texts, cards, known, { isSpoken });
     if (!some) return null;
-    const [first, ...others] = some.map((at) => cards[at]!);
-    if (first && !others.length) return first.act?.() ?? take(...requestOf(first));
-    if (first) setAnswer({ ...answer, cards: [first, ...others] });
+    const [one, ...others] = some.map((at) => cards[at]!);
+    if (one && !others.length) return one.act?.() ?? takeAfter(...requestOf(one));
+    if (one) setAnswer({ ...answer, cards: [one, ...others] });
     else close();
     return cameOf('', UNREAD, true);
   };
@@ -867,7 +932,7 @@ export function useAssistant({
   /** Whether it was understood: the grades of a request, an answer or what it asks for. */
   const ask = async (text: string, made: Made = {}): Promise<boolean> => {
     const from = performance.now();
-    const came = await (made.act?.() ?? replied(text, made) ?? take(text, made));
+    const came = await (made.act?.() ?? replied(text, made) ?? takeAfter(text, made));
     if (came) report(text, came, from, made);
     return came?.isDone ?? false;
   };
@@ -959,9 +1024,10 @@ export function useAssistant({
     { target, term, students }: Aim,
     { found, goes }: { found: readonly string[]; goes: Page | undefined },
   ) => {
-    const { lens, open, cards } = reading;
+    const { lens, open, cards, rooms } = reading;
     const at = pointsOf(reading, found, goes ?? page);
-    const stays = lens !== null || (found.length > 0 && (goes ?? page) === 'sala');
+    const isLit = rooms !== undefined || (found.length > 0 && (goes ?? page) === 'sala');
+    const stays = lens !== null || isLit;
     const opened = SCHOOL.terms.find(({ id }) => id === open?.term);
     const plain = opened ? `${nameOf(target)}, ${opened.name}.` : 'Pronto.';
     const line = (lens === 'ajuda' ? helpLine(target, students, term) : reading.line) || plain;
@@ -974,6 +1040,7 @@ export function useAssistant({
       stays,
       goes,
       at,
+      rooms,
       // A page that opens is its own answer, and one with something to choose waits for it.
       read: !stays && (cards.length > 0 || (reading.page === null && line !== plain)),
     });
@@ -1037,12 +1104,14 @@ export function useInSight({ shown, answer, close }: Assistant, page: string, ph
     if (phone && page === 'sala' && held)
       document.querySelector('.tr-room')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }, [phone, page, held]);
-  const { kind, stays } = answer;
+  const { kind, stays, rooms } = answer;
+  /** Where what is lit is. */
+  const lit = rooms ? 'escola' : 'sala';
   /** It has no time of its own to go. */
   const remains = answer.read || kind === 'failed';
   useEffect(() => {
     if (page === answer.goes) return;
-    if (answer.tip || remains || (page !== 'sala' && stays)) close();
+    if (answer.tip || remains || (page !== lit && stays)) close();
   }, [page]);
   useEffect(() => {
     if (kind !== 'said' && kind !== 'failed') return;

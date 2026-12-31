@@ -4045,3 +4045,17 @@ aparece as mensagens que ele mandou para o robo? Pra gente conferir."
 - **90 dias valem também na cópia de segurança:** ela deixou de levar os pedidos ao robô, que ali ficariam até 5 anos.
 - "Quem usou" mostra quem tem pedido guardado, também dos meses anteriores: no dia 1º a lista ficava vazia.
 - **Migration:** `gradebook-simplified/0046`, a aplicar ANTES do deploy.
+
+## BN-DEC-180 - O robô diz em que sala fica cada turma
+
+**Responsável, 31/12/2026**, ao autorizar a sugestão da PR #1839.
+
+- O robô responde na hora, sem IA, em que sala fica uma turma, em que salas o professor dá aula num dia e a sala da aula de agora e da
+  próxima. Vale a sala que a Secretaria põe em Painel › Turmas e salas.
+- A resposta abre o mapa da escola e acende as salas perguntadas; o resto escurece. "Quais são as minhas turmas?" faz o mesmo e, quando
+  são de todas as salas, a escola inteira acende. Pedidos do responsável, no mesmo dia: "ele poderia abrir o mapa da escola e acender a
+  sala, ou então as salas que o professor pediu" e "se for toda a escola, acende toda escola".
+- Com notas ditas ao robô e ainda não gravadas, ele pergunta antes se é para gravar ou descartar. Sem resposta, nada muda: a página fica
+  e as notas continuam esperando.
+- Quando ninguém pergunta da sala, a lista de aulas de um dia continua sem ela.
+- "Sala" também quer dizer turma na fala da escola. Só é a sala da escola quando o professor pergunta qual é, em que sala ou onde fica.

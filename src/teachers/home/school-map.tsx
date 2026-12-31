@@ -173,6 +173,7 @@ function goingAlong(canvas: HTMLCanvasElement, plan: Plan): Picture & { leave: (
 export default function SchoolMap({
   classes,
   open,
+  asked,
   current,
   subjects,
   onClass,
@@ -186,6 +187,8 @@ export default function SchoolMap({
   classes: SchoolClass[];
   /** The class the other pages are on. */
   open: SchoolClass;
+  /** The ones the robot was asked about: their rooms are lit. */
+  asked: readonly string[];
   /** The class in a lesson now. */
   current?: string;
   subjects?: ReactNode;
@@ -327,7 +330,22 @@ export default function SchoolMap({
     scene.current?.offer(rooms ? rooms.split(',').map(Number) : [], openRoom);
   }, [rooms, openRoom, state]);
   useEffect(() => scene.current?.light(lit), [lit, state]);
-  useEffect(() => scene.current?.show(floor), [floor, state]);
+  const isAsked = (group: SchoolClass) => asked.includes(group.label);
+  const shining = [...here]
+    .filter(([, both]) => both.some(isAsked))
+    .map(([room]) => room)
+    .join();
+  useEffect(() => {
+    const its = shining ? shining.split(',').map(Number) : [];
+    scene.current?.shine(its);
+    if (!its.length) return;
+    // The two rooms below are only seen without the floor over them.
+    setFloor(its.every((room) => SCHOOL_ROOMS[room]!.floor === 'baixo') ? 'baixo' : 'cima');
+  }, [shining, state]);
+  // Not on the way: a flight has the floors as it needs them.
+  useEffect(() => {
+    if (!flying) scene.current?.show(floor);
+  }, [floor, state, flying]);
 
   return (
     <section
@@ -338,17 +356,19 @@ export default function SchoolMap({
       data-room={lit !== null}
       data-flying={flying?.way}
       data-flew={flew}
+      data-asked={shining !== ''}
       inert={flying !== null}
       onPointerDown={({ target }) => target instanceof HTMLCanvasElement && setTurned(true)}
     >
       <h1 className="tr-letters">Turmas</h1>
       <div className="sm-view">
         <svg aria-hidden="true">
-          {[...here.keys()].map((room) => (
+          {[...here].map(([room, both]) => (
             <g
               key={room}
               data-lit={room === lit}
               data-open={room === openRoom}
+              data-asked={both.some(isAsked)}
               ref={(element) => {
                 if (element) poles.current.set(room, element);
                 else poles.current.delete(room);
@@ -371,6 +391,7 @@ export default function SchoolMap({
               <div
                 className="sm-sign"
                 data-lit={room === lit}
+                data-asked={both.some(isAsked)}
                 onPointerEnter={(event) => event.pointerType === 'mouse' && setLit(room)}
                 onPointerLeave={() => setLit(null)}
               >
@@ -379,6 +400,7 @@ export default function SchoolMap({
                     key={group.id}
                     type="button"
                     data-open={group.id === open.id}
+                    data-asked={isAsked(group)}
                     aria-label={`${group.label}, ${SHIFTS[group.shift]}, ${subjectName(group.subject)}, sala ${room}`}
                     onClick={() => pick(group)}
                     onFocus={() => setLit(room)}

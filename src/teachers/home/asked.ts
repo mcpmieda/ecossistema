@@ -61,7 +61,10 @@ function nowLines(known: Known, page: string, part: Part | undefined): string[] 
   const manyIn = (one: SchoolClass) => grades[one.id]!.length;
   const everyone = roomsOf(SCHOOL.classes).reduce((sum, one) => sum + manyIn(one), 0);
   const subjects = [...new Set(SCHOOL.classes.map(({ subject }) => subjectName(subject)))];
-  const classes = SCHOOL.classes.map((one) => `${nameOf(one)} (${manyIn(one)})`);
+  const classes = SCHOOL.classes.map((one) => {
+    const at = one.room ? `, sala ${one.room}` : '';
+    return `${nameOf(one)} (${manyIn(one)}${at})`;
+  });
   const held = booked
     .slice(0, 10)
     .map(
@@ -76,7 +79,7 @@ function nowLines(known: Known, page: string, part: Part | undefined): string[] 
   return [
     // In digits: "março" is also the name of a student.
     `Agora: ${DAY_NAMES[weekday]}, ${shortDay(isoOf(date))}/${date.getFullYear()}, ${clock(now)}.`,
-    `Turmas do professor, de ${subjects.join(' e ')} (turma e quantos alunos; ${everyone} ao todo): ${classes.join(', ')}.`,
+    `Turmas do professor, de ${subjects.join(' e ')} (turma, quantos alunos e a sala da escola; ${everyone} alunos ao todo): ${classes.join(', ')}.`,
     `Reservas do professor: ${held.join('; ') || 'nenhuma'}. Recursos para reservar (id, nome): ${lent.join('; ') || 'nenhum'}.`,
     inSight
       ? `Na tela: ${PAGES[page]} do ${nameOf(group)}, no ${term.name}. Avaliações dele (nome e valor): ${parts.join(', ') || 'nenhuma'}. O professor está em ${part?.name ?? 'nenhuma'}.`

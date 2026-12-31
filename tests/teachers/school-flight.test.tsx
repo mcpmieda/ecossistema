@@ -102,6 +102,30 @@ it('flies into the class the robot is told to open, as with a touch on it', asyn
   expect(school.open.id).toBe(group.id);
 });
 
+it('lights in the school the rooms that are asked for, and stays with the class it was', async () => {
+  history.replaceState(null, '', '#sala');
+  render(<Portal now={NOW} onLeave={() => undefined} />);
+  const was = document.querySelector('.tr-letters')!.textContent;
+  const ask = async (text: string) => {
+    fireEvent.change(screen.getByLabelText('Peça ao portal'), { target: { value: text } });
+    await act(async () => void fireEvent.click(screen.getByLabelText('Enviar')));
+  };
+  const other = SCHOOL.classes.find(({ label, room }) => room !== undefined && label !== was)!;
+  await ask(`qual é a sala do ${other.label}?`);
+  await screen.findByText('A escola', {}, { timeout: 3000 });
+  expect(await screen.findByText(`O ${other.label} fica na sala ${other.room}.`)).toBeTruthy();
+  expect([school.asked, school.open.label]).toEqual([[other.label], was]);
+  await act(async () => school.onLanded());
+  await go('escola');
+  expect(school.asked).toEqual([other.label]);
+  // Of all of theirs, each room there is.
+  await ask('quais são as minhas turmas?');
+  await vi.waitFor(() => expect(school.asked).toHaveLength(SCHOOL.classes.length), 3000);
+  // They are lit while it is told.
+  await act(async () => void fireEvent.click(screen.getByLabelText('Fechar')));
+  expect(school.asked).toEqual([]);
+});
+
 describe('from the room of a class to another', () => {
   const [near, other] = SCHOOL.classes.filter(({ room }) => room !== undefined);
   const letters = () => document.querySelector('.tr-letters')!.textContent;
