@@ -66,7 +66,7 @@
 }
 .ta textarea::placeholder {
   overflow: hidden;
-  color: rgb(255 255 255 / 0.7);
+  color: rgb(255 255 255 / 0.5);
   text-overflow: ellipsis;
   white-space: nowrap;
 }

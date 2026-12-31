@@ -830,6 +830,30 @@ describe('the robot’s field', () => {
         did: { do: 'student', who: ['6A:9'], when: '' },
       });
     });
+    it('goes to what it was asked about, in the light until somebody touches the page', async () => {
+      // Nothing takes any room here, and so nothing would be seen.
+      const seen = vi
+        .spyOn(Element.prototype, 'getClientRects')
+        .mockReturnValue([{}] as unknown as DOMRectList);
+      onTestFinished(() => seen.mockRestore());
+      open('notas');
+      await ask('quanto o Breno Barreto tirou na prova?');
+      await vi.waitFor(() => expect(document.querySelector('.tl-light')).toBeTruthy());
+      const place = document.querySelector('.tl-light')!.parentElement!;
+      expect(place.dataset.markColumn).toBe(PROVA);
+      expect(place.closest('tr')!.dataset).toMatchObject({ student: '1002', found: 'true' });
+      fireEvent.click(document.body);
+      expect(document.querySelector('.tl-light')).toBeNull();
+      expect(document.querySelector('[data-found]')).toBeNull();
+    });
+    it('lights a student in the room, with the grade, from a page of every class', async () => {
+      open('hoje');
+      await ask('como está o Breno Barreto do 6A?');
+      await vi.waitFor(() => expect(location.hash).toBe('#sala'), 3000);
+      const lit = await screen.findByText('11,0');
+      expect(lit.dataset.spot).toBe('found');
+      expect(lit.closest('button')!.title).toBe('Breno Barreto Lima');
+    });
     it('goes to a trimester of another class by itself', async () => {
       open('notas');
       await ask('9a 2 tri');

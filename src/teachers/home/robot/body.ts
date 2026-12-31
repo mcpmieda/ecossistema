@@ -26,19 +26,13 @@ import {
 } from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { SCHOOL_LOGO_SRC_V1 } from '../../../shared/brand/school-logo-v1';
+import { FACE, HEAD, NECK, TORCH_TIP, WAIST } from './sizes';
 
 /*
  * The class's robot, in metres and with the measures it was designed with: red painted boxes, tubes
  * of corrugated aluminium for arms and legs, one eye, an antenna. It looks to +z.
  */
 
-/** Where its waist, its neck and its head turn. */
-const WAIST = 0.392;
-const NECK = 0.408;
-const HEAD = 0.074;
-/** The middle of its head over where it turns. */
-const FACE = 0.106;
-export const EYE_AT = WAIST + NECK + HEAD + FACE;
 /** Where an arm leaves the body. */
 const SHOULDER = new Vector3(0.204, 0.342, 0);
 /** How far an arm goes on in its own direction before it bends. */
@@ -201,7 +195,7 @@ const legs = ({
   });
 
 export type Prop =
-  'star' | 'ball' | 'laptop' | 'phones' | 'lens' | 'projector' | 'clipboard' | 'ruler';
+  'star' | 'ball' | 'laptop' | 'phones' | 'lens' | 'projector' | 'clipboard' | 'ruler' | 'torch';
 
 export function buildRobot() {
   const red = new MeshPhysicalMaterial({
@@ -358,7 +352,7 @@ export function buildRobot() {
     const facing = new Vector3();
     const across = new Vector3();
     return {
-      fingers,
+      hand,
       /** Puts the hand there, pointing that way, and bends the arm to it. */
       reach(to: Vector3, way1: Vector3, spread: number) {
         const ahead = way1.normalize();
@@ -511,8 +505,18 @@ export function buildRobot() {
       ),
     );
   }
+  // Held in the claw at the right, it points where that does.
+  const torch = new Group();
+  torch.add(
+    at(round(0.0165, 0.12, black), 0, 0.13, 0),
+    at(round(0.0185, 0.012, yellow), 0, 0.166, 0),
+    at(round(0.019, 0.046, yellow, 'y', 0.036), 0, 0.195, 0),
+    at(round(0.038, 0.01, black), 0, 0.222, 0),
+    at(round(0.032, 0.004, glow('#fff3c4', 1.6)), 0, TORCH_TIP, 0),
+  );
   waist.add(star, ball, laptop, lens, projector, clipboard, ruler);
   head.add(phones);
+  arms[1]!.hand.add(torch);
   const props: Record<Prop, Group> = {
     star,
     ball,
@@ -522,6 +526,7 @@ export function buildRobot() {
     projector,
     clipboard,
     ruler,
+    torch,
   };
   for (const prop of Object.values(props)) prop.visible = false;
 

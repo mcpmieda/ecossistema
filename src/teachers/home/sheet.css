@@ -402,6 +402,17 @@
   color: var(--quiet);
   font-size: 11px;
 }
+/* Whoever answers what was asked to the robot: alone in the light while it is on, as in the room, and marked for
+ * as long as the answer is there. */
+.ts-grades tbody tr {
+  transition: opacity 0.4s;
+}
+.ts-grades:has(.tl-light) tr[data-found='false'] {
+  opacity: 0.26;
+}
+.ts-grades tr[data-found='true'] :is(td, th) {
+  background-image: linear-gradient(rgb(255 190 50 / 0.2) 0 0);
+}
 .ts-grades tbody th button {
   display: flex;
   width: 100%;

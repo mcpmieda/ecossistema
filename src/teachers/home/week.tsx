@@ -58,6 +58,9 @@ const samePlace = (one: Place | undefined, { lesson, day }: Place) =>
   one?.day === day && one.lesson.id === lesson.id;
 /** The lesson of now or the next one, whichever day it is. */
 export const nextLesson = (now: number): Place | undefined => comingLessons(now, WEEKS * 7)[0];
+/** The first lesson of a day or, by its id, one of them. */
+export const lessonIn = ({ day, id }: { day: string; id?: string }): Place | undefined =>
+  comingLessons(0, WEEKS * 7).find((one) => one.day === day && (!id || one.lesson.id === id));
 /** "13 a 17 de abril", or "30 de março a 3 de abril". */
 const spanOf = (week: number) => {
   const [first, last] = [dateOf(dayIn(week, 1)), dateOf(dayIn(week, 5))];
@@ -107,6 +110,7 @@ function LessonButton({
     <button
       type="button"
       className="tw-lesson"
+      data-at={`${day} ${lesson.id}`}
       style={toneOf(group.subject)}
       aria-pressed={picked}
       aria-label={`${group.label}, ${subjectName(group.subject)}, ${dayName(weekday)}, ${clock(start)} às ${clock(end)}`}
