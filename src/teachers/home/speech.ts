@@ -41,17 +41,41 @@ const SHORT: Readonly<Record<string, string>> = {
   qntas: 'quantas',
   qm: 'quem',
   qtas: 'quantas',
+  cm: 'como',
   hj: 'hoje',
+  agr: 'agora',
   msm: 'mesmo',
   vc: 'você',
+  cmg: 'comigo',
   pfv: 'por favor',
+  obg: 'obrigado',
+  p: 'para',
+  ñ: 'não',
+  tb: 'também',
+  tbm: 'também',
+  mt: 'muito',
+  mto: 'muito',
+  mta: 'muita',
+  mts: 'muitas',
+  mtas: 'muitas',
+  mtos: 'muitos',
+  qse: 'quase',
+  pt: 'ponto',
+  pts: 'pontos',
   rec: 'recuperação',
+  trab: 'trabalho',
+  trim: 'trimestre',
   'tri mestre': 'trimestre',
 };
 const IN_SHORT = new RegExp(
   String.raw`(?<![\p{L}\d])(?:${Object.keys(SHORT).join('|')})(?![\p{L}\d])`,
   'giu',
 );
+
+/** "Mapa d sala", "alunos c nota baixa", "quem n fez": but for the letter of a class, and "aluno n 5". */
+const LETTER =
+  /(?<=\p{L}{2} )(?<!(?:ano|turma|sala|sexto|s[eé]timo|oitavo|nono|alun[oa]) )[cdn](?= \p{L}{2})/giu;
+const LETTERS: Readonly<Record<string, string>> = { c: 'com', d: 'de', n: 'não' };
 
 /** A request as who thinks before speaking would make it, with its numbers in digits. What is said twice in
  * a row is there once, but for a number: that may be the student, and then the grade. */
@@ -62,7 +86,9 @@ export function fluent(text: string): string {
     .replace(/\b1\/([6-9])\b/gu, '$1º')
     // "Tirou oito", said in one breath.
     .replace(/\b[tg]iroito\b/giu, 'tirou 8')
+    .replace(/\b([1-3])(?=tri)/giu, '$1 ')
     .replace(IN_SHORT, (short) => SHORT[short.toLowerCase()]!)
+    .replace(LETTER, (letter) => LETTERS[letter.toLowerCase()]!)
     .replace(THINKING, ' ');
   const words = inDigitsV1(said).match(/\S+\s*/gu) ?? [];
   const plain = words.map((word) => plainV1(word).replace(/[^a-z\d]/gu, ''));

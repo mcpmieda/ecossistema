@@ -2,6 +2,7 @@ import type { AssistantActionV1, WhenV1 } from '../../../shared/teachers/assista
 import { plainV1 } from '../../../shared/teachers/names-v1';
 import { SCHOOL, type ClassTerm } from '../school';
 import { ALL } from './answers';
+import { begun } from './measures';
 import { partIn } from './understand';
 import { plainly } from './wordings';
 
@@ -16,7 +17,7 @@ export const AROUND = setOf(
   tem tenho teve tiveram tirou tiraram ficou ficaram com de do da dos das no nu na nos nas em pra pro para agora
   ainda aqui daqui cade diga diz fala fale mostra mostre mostrar lista liste listar ver ve veja quero queria
   saber sera meu minha meus minhas aluno alunos alguem aqueles turma turmas gente ai la entao se robo voce pode poderia
-  consegue gostaria preciso dizer falar nome nomes mas so anda andam muito muita muitos muitas bastante demais`,
+  consegue gostaria preciso dizer falar nome nomes mas so ha algum alguma alguns algumas existe existem ali anda andam muito muita muitos muitas bastante demais`,
 );
 /** And around what goes on from the question before: "eu falo da nota do ano". */
 export const AGAIN = setOf(
@@ -50,6 +51,11 @@ const SCHOOL_YEAR = asWords(
 /** "Do 1º pro 2º trimestre": what changed in the second of them. */
 const SPAN = new RegExp(
   String.raw`\b(?:d?o )?${NTH}${UNIT}? (?:para|pra|pro|ao)(?: o)? ${NTH}${UNIT}?\b`,
+  'u',
+);
+/** From the first of them until now it is the change of the whole year. */
+const SINCE_FIRST = new RegExp(
+  String.raw`\b(?:desde o|do) (?:primeiro|1[ºo°]?)${UNIT}(?: (?:pra|para) (?:ca|agora))\b`,
   'u',
 );
 const ORDER = ['primeiro', 'segundo', 'terceiro'];
@@ -144,10 +150,14 @@ export function whenIn(text: Pieces, shown: ClassTerm): WhenV1 {
 /** When something changed: in a trimester, from the one before. Of others, or of the year, Claude reads it. */
 export function changedIn(text: Pieces, shown: ClassTerm): WhenV1 | null {
   const said = text.take(SPAN);
+  const isSinceFirst = !said && text.take(SINCE_FIRST) !== null;
   const when = whenIn(text, shown);
+  if (isSinceFirst) return when ? null : 'year';
   if (!said) return when === 'year' ? null : when;
-  const last = termOf(said[3], said[4]);
-  return !when && last === termOf(said[1], said[2]) + 1 ? (String(last) as WhenV1) : null;
+  const [first, last] = [termOf(said[1], said[2]), termOf(said[3], said[4])];
+  if (when) return null;
+  if (last === first + 1) return String(last) as WhenV1;
+  return first === 1 && last === begun().at(-1)!.id ? 'year' : null;
 }
 /** The classes of a question: with none, the one in sight or all of them. Null when "nessa turma" is of
  * nobody's. With a class that was said, "todas as turmas" stays there, and nobody here knows it. "No nono

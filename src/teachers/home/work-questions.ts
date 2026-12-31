@@ -34,7 +34,7 @@ import {
  * its place: with the same words in another order the teacher asks for something else.
  */
 const LEAD =
-  '(?:(?:e|ai|entao|mas|ok|robo|oi|olha|me|diz|diga|dizer|fala|fale|falar|mostra|mostre|mostrar|lista|liste|listar|ver|quero|queria|saber|sabe|voce|pode|poderia|sera que|d?n?[oa]) )*';
+  '(?:(?:e|ai|entao|mas|ok|se|robo|oi|olha|me|diz|diga|dizer|fala|fale|falar|mostra|mostre|mostrar|lista|liste|listar|ver|quero|queria|saber|sabe|voce|pode|poderia|sera que|d?n?[oa]) )*';
 const TAIL = '(?: (?:robo|ai|entao|hein|mesmo|n?es[st]e ano|em|(?:[dn]|pel)?[oa]s?))*';
 const inWays = (...ways: string[]) => new RegExp(`^${LEAD}(?:${ways.join('|')})${TAIL}$`, 'u');
 const TAUGHT = '(?:disciplina|materia)s?';
@@ -88,8 +88,8 @@ const BLANKS = inWays(
   `${LACKS}(?: eu)?(?: ainda)? ${PUT}(?: (?:mais )?(?:o que|alguma coisa|algo|(?:as |alguma |algumas |mais |quantas |muitas? )?notas?))?`,
   `(?:quais|que|quantas)(?: sao)?(?: as)? notas? (?:que )?(?:eu )?(?:ainda )?${LACKS}(?: eu)?(?: ainda)?(?: ${PUT})?`,
   `(?:quais|que|quantas) notas? (?:que )?(?:ficou|ficaram|estao|tao|ta|esta) (?:${BLANK}|faltando)`,
-  `(?:ainda )?${LACKS} (?:quantas |quais |(?:mais )?alguma |algumas |mais |muitas? |as? )?notas?(?: (?:pra|para) (?:eu )?${PUT})?`,
-  `(?:ainda )?tem (?:alguma )?notas? (?:faltando|${BLANK}|(?:pra|para|por) (?:eu )?${PUT})(?: ainda)?`,
+  `(?:ainda )?${LACKS} (?:${PUT} )?(?:quantas |quais |(?:mais )?alguma |algumas |mais |muitas? |as? )?notas?(?: (?:pra|para) (?:eu )?${PUT})?(?: de (?:algum alunos?|alguem))?`,
+  `(?:ainda )?(?:tem|tenho) (?:alguma )?notas? (?:faltando|${BLANK}|(?:pra|para|por) (?:eu )?${PUT})(?: ainda)?`,
   `(?:as )?notas (?:${BLANK}|faltando|que (?:ainda )?${LACKS}|por ${PUT})`,
   // "Já lancei tudo", "tá tudo lançado", "o que eu tenho que lançar".
   `(?:eu )?(?:ja )?${TYPED} (?:tudo|todas(?: as notas)?|as notas todas)|(?:eu )?ja ${TYPED} as notas`,
@@ -258,12 +258,12 @@ function termsIn(said: string, { named, last }: At): AssistantActionV1 | null {
 export const OF_LESSONS = setOf(
   `aula aulas horario horarios minha minhas meu meus proxima proximas quando semana feira dia dou pego hora horas
   comeca comecam comeco termina terminam termino acaba acabam acabo saio entro chego largo primeira ultima por
-  estou to manha tarde noite cedo falta tempo acabar terminar volta voltam onde como essa nessa dessa rotina agenda dar`,
+  estou to manha tarde noite cedo falta tempo dias acabar terminar volta voltam onde como essa nessa dessa rotina agenda dar`,
 );
 export const DAYS = ['segunda', 'terca', 'quarta', 'quinta', 'sexta', 'sabado', 'domingo'];
 const MY_DAY = '(?:saio|entro|chego|largo|comeco|termino|acabo)';
 const LESSONS = asWords(
-  `aulas?|horarios?|pego|proxima turma|meu dia|minha (?:rotina|agenda)(?= (?:d[eao] |n[ao] )?(?:hoje|amanha|semana|${DAYS.join('|')}))|que horas? (?:e )?(?:que )?(?:eu )?${MY_DAY}|${MY_DAY} (?:a |de )?que horas?`,
+  `aulas?|horarios?|pego|proxima turma|que horas? (?:e )?a proxima|meu dia|minha (?:rotina|agenda)(?= (?:d[eao] |n[ao] )?(?:hoje|amanha|semana|${DAYS.join('|')}))|que horas? (?:e )?(?:que )?(?:eu )?${MY_DAY}|${MY_DAY} (?:a |de )?que horas?`,
 );
 const HOUR = /\bque horas?\b/u;
 /** Of the whole day, and not of the next lesson. */

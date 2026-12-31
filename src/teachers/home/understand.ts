@@ -99,6 +99,7 @@ const CLASS_SAID = [
   /\b([6-9])(?:º|[o°]? ano),?\s(?:ano,?\s)?([ae]|d[eê])(?=[\s.,?!]*$)/iu,
   // "Mostra o 7 a", and "do sexto ano a no terceiro trimestre".
   /\b([6-9])\s(a)(?=[\s.,?!]*$)/iu,
+  /\b(sexto|s[ée]timo|oitavo|nono|[6-9]º?)\s(a)(?=\s(?:est[aã]o|t[aã]o|foram|ficou|ficaram|passou|passaram)\b)/iu,
   /\b(sexto|s[ée]timo|oitavo|nono|[6-9]º?)\sano,?\s(a)(?=\s(?:n[ao]|d[ao]|em|est[aá]|t[aá]|com)\b)/iu,
 ];
 /** The class a request is about, and the request without it: the one it names, of the subject it names,
@@ -216,6 +217,7 @@ const ALSO: Record<string, Page> = {
   inicial: 'hoje',
   lugares: 'mapa',
   carteiras: 'mapa',
+  senta: 'mapa',
   tabela: 'notas',
   planilha: 'notas',
   diario: 'notas',
@@ -232,10 +234,10 @@ const RECOVERY_SAID = /\brecup(?:eracao|eracoes)?(?: final| finais)?\b/u;
 const TERM_WORDS = ['primeiro', 'segundo', 'terceiro'];
 /** What may be said around where to go, also as the microphone hears it: "abriu", "abril". */
 const ON_THE_WAY = new Set(
-  `a o as os um e em de da do das dos no na nos nas para pra pro me mim eu quero queria preciso gostaria ver ouvir
+  `a o as os um e em de da do das dos no na nos nas para pra pro me mim eu quero queria preciso gostaria ver ouvir como faco
   abre abrir abra abri abriu abril mostra mostrar mostre mostrou vai vamos ir volta voltar troca trocar muda mudar
   leva leve levar entra entre entrar bota bote botar coloca coloque colocar escolhe escolher seleciona selecionar
-  acessa acessar mexer arrumar cade agora minha pagina tela turma nota por favor ai la aqui pode poderia voce ${[...PAGES, ...Object.keys(ALSO)].join(' ')}`.split(
+  acessa acessar mexer arrumar cade agora minha pagina tela turma nota onde cada aluno por favor gentileza ai la aqui pode poderia voce ${[...PAGES, ...Object.keys(ALSO)].join(' ')}`.split(
     /\s+/u,
   ),
 );
@@ -290,7 +292,7 @@ const BUT = new Set(['menos', 'exceto', 'fora', 'tirando']);
 /** What may be said around the grades without changing them. Any other word may. */
 const FILLERS = new Set(
   `a as o os e em de da do das dos na no nas nos para pra que nota notas numero n º °
-  aluno aluna alunos alunas lanca lancar lance coloca colocar coloque poe por ponha bota botar bote favor
+  gentileza aluno aluna alunos alunas lanca lancar lance coloca colocar coloque poe por ponha bota botar bote favor
   anota anotar anote marca marcar marque registra registrar registre agora tambem ai ja mas
   muda mudar mude corrige corrigir corrija altera alterar altere atualiza atualizar atualize arruma arrumar arrume
   troca trocar troque errei errado errada pode poderia voce eu quero queria preciso vou dou
@@ -335,10 +337,10 @@ function wordsOf(text: string, heard: boolean) {
     if (/^pontos?$/u.test(at(next))) next += 1;
     return Number.isFinite(value) ? { value, next } : null;
   };
-  /** Whether somebody comes after it: "8 para o 3", "8 do Davi", and not "do 4 para 5", which is a change. */
+  /** Whether somebody comes after it: "8 para o 3", "8 do Davi", "8 no Davi", and not "do 4 para 5", which is a change. */
   const isTo = (index: number) => {
     const who = at(index + 1);
-    if (/^d[ao]$/u.test(at(index))) return who.startsWith('#');
+    if (/^[dn][ao]$/u.test(at(index))) return who.startsWith('#');
     const isSomebody = BEFORE_WHO.has(who) || REST.has(who) || who.startsWith('#');
     return GIVEN_TO.has(at(index)) && (isSomebody || /^pros?$/u.test(at(index)));
   };

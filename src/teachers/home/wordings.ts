@@ -10,6 +10,7 @@ const ONLY = '(?:(?:so|apenas|somente|muito|bem|uns|umas|um|uma|de) )*';
 const TERM = '(?:tri(?:mestre)?|unidade)';
 const BEFORE = '(?:passado|passada|anterior)';
 const POINTS = '(?:pontos?|pontinhos?)';
+const LITTLE = `pou(?:co|ca|cos|cas|quinho|quinhos|quissimo)(?: (?:${POINTS}|nota|coisa))?`;
 /** What it takes to pass, and to get there: "chegar na média", "atingir os 60%", "passar". */
 const LEAST = '(?:media|minimo|60(?: por cento)?)';
 const LINKS = '(?: (?:para|pra|pro|de|da|do|na|no|nos|a|o|os|em|com|ser))*';
@@ -19,11 +20,13 @@ export const TO_PASS = `${LINKS}(?: ${PASS}${LINKS}(?: ${LEAST})?| ${LEAST})`;
 const GET = '(?:ating|alcanc|bat|cheg|consegu|peg|tir|f)(?:ou|eu|iu|ez|aram|eram|iram|izeram)';
 /** How long there is until a trimester closes, and the grades still to be typed, are something else. */
 const NOT_WORK =
-  '(?! (?:(?:para|pra|pro|o|a|os|as|eu|de|que|alguma|algumas|mais) )*(?:fim|final|acab|fech|termin|encerr|lanc|digit|coloc|bot|tri|recup|ferias|nota|prova|tempo|dia|semana|algo|algum|alguem|coisa|aula d))';
+  '(?! (?:(?:para|pra|pro|o|a|os|as|eu|de|que|alguma|algumas|mais) )*(?:fim|final|acab|fech(?!ar a media)|termin|encerr|lanc|digit|coloc|bot|tri|recup|ferias|nota|prova|tempo|dia|semana|algo|algum|alguem|coisa|aula d))';
+/** "Falta demais às aulas", "não vem pra escola". */
+const AT_SCHOOL = '(?: (?:(?:n|d)?as?|em|pra|para a|a) (?:minhas? )?(?:aulas?|escola)| aulas?)?';
 /** And so is who goes without the final recovery. */
 const NOT_LAST = '(?! (?:a |de )?(?:recuperacao|final))';
 const OF_GRADES =
-  '(?: (?:as?|o|de|da|na|no|em) (?:minha )?(?:notas?|rendimento|desempenho|aproveitamento|media))?';
+  '(?: (?:as?|o|de|da|n?d?as|na|no|em) (?:minha )?(?:notas?|rendimento|desempenho|aproveitamento|media))?';
 const THAN_BEFORE = `(?: agora| hoje)? (?:do )?que (?:antes|(?:n?o |era n?o )?${TERM} ${BEFORE})`;
 const ROSE = any(
   '(?:melhor|aument|avanc)(?:ou|aram|ando)',
@@ -49,14 +52,14 @@ const WAYS: readonly (readonly [read: string, ...said: string[]])[] = [
   // Good manners, and what is of every request.
   [
     '',
-    'por (?:favor|gentileza)|(?:muito )?obrigad[oa]|bo[am] (?:dia|tarde|noite)|oi|ola|opa',
+    'por (?:favor|gentileza)|(?:muito )?obrigad[oa]|bo[am] (?:dia|tarde|noite)|oi|ola|opa|robo(?:zinho)?',
     '(?:na|da|em|pra|com a) (?:minha )?(?:materia|disciplina)|comigo',
     'ate (?:agora|o momento|aqui)|n(?:o|esse|este) momento|atualmente|por enquanto',
-    'tem como|da (?:pra|para)(?= (?:voce|me|eu|ver|mostrar|dizer|saber) )|(?:da|de) uma olhada(?: em)?',
-    'me (?:da|de|passa|passe|passar|manda|mande|mandar|informa|informe|informar|traz|traga|conta|conte|contar|lembra|lembre)',
-    '(?<=(?:prova|teste|simulado|avaliacao|atividade|trabalho) )de (?:ontem|hoje|anteontem)|de tod[oa]s(?! as)',
+    '(?:(?:voce )?(?:pode|poderia|consegue|tem como) )?(?:me )?(?:verificar|verifique|verifica|conferir|checar|checa)(?: (?:para|pra) mim)?(?: se)?|tem como|da (?:pra|para)(?= (?:voce|me|eu|ver|mostrar|dizer|saber) )|(?:da|de) uma olhada(?: em)?',
+    'me (?:da|dar|de|passa|passe|passar|manda|mande|mandar|informa|informe|informar|traz|traga|conta|conte|contar|lembra|lembre)',
+    '(?<=(?:prova|teste|simulado|avaliacao|atividade|trabalho) )de (?:ontem|hoje|anteontem)|de tod[oa]s(?! as)|ou (?:ta |esta |ainda )*falt(?:a|ando) (?:alguma|alguma coisa|algo)',
     '(?:puxa|busca|procura|confere|confira|olha)(?: ai)?(?: (?:para|pra) mim)?|a relacao(?= d[aeo]s? )',
-    'tod[oa]s? (?=(?:os|as) (?:alunos|que|nomes) |quem )',
+    'tod[oa]s? (?=(?:os|as) (?:que|nomes) |quem |os alunos que )',
   ],
   // From the trimester before to this one is what changed, when nothing else is said.
   [
@@ -67,26 +70,32 @@ const WAYS: readonly (readonly [read: string, ...said: string[]])[] = [
   ],
   [
     'quase',
-    `quase(?! n[oa]s? \\d| nao )(?: (?:que|la|ali))?(?:${TO_PASS})?|por (?:muito )?pouco(?: que)?(?: nao)?(?:${TO_PASS})?`,
+    `quase(?! n[oa]s? \\d| nao )(?: (?:que|la|ali))?(?:${TO_PASS})?|nao (?:pass(?:ou|aram)|fo(?:i|ram)) por ${LITTLE}`,
+    `(?:fic(?:ou|aram) )?por (?:muito )?${LITTLE}(?: que)?(?: nao)?(?:${TO_PASS})?`,
     `(?:por um triz|raspando|(?:na|no|pela) (?:beira|beirinha|porta|limite|trave|risca)|bat(?:eu|eram|endo) na trave)(?:${TO_PASS})?`,
-    `${VERY}(?:mais )?(?:perto|pertinho|proxim[oa]s?)${TO_PASS}|cheg(?:ou|aram) ${VERY}perto(?:${TO_PASS})?(?:%? mas nao [a-z]+)?`,
-    `(?:falt|precis)(?:a|am|ando|ou|aram) ${ONLY}pou(?:co|ca|cos|cas|quinho|quinhos|quissimo)(?: (?:${POINTS}|nota|coisa))?${NOT_WORK}(?:${TO_PASS})?`,
+    `${VERY}(?:mais )?(?:perto|pertinho|proxim[oa]s?)${TO_PASS}|pertinho|cheg(?:ou|aram) ${VERY}perto(?:${TO_PASS})?(?:%? mas nao [a-z]+)?`,
+    `(?:falt|precis)(?:a|am|ando|ou|aram) ${ONLY}${LITTLE}(?: (?:para|pra) quem(?: pass(?:ar|a))?|${NOT_WORK}(?:${TO_PASS})?)`,
   ],
   [
     'faltosos',
     '(?:(?:mais|os|as) )*(?:faltos[oa]s?|infrequentes?|ausentes?|sumid[oa]s?|desaparecid[oa]s?)',
-    '(?:sum|desaparec)(?:iu|iram|indo|eu|eram)(?: d?n?as? (?:aulas?|escola))?|(?:vive|vivem|anda|andam) faltando',
-    `(?:(?<!(?<![a-z])o que )mais falt(?:ou|aram|am?)|falt(?:ou|aram|am?|ando) (?:mais|muito|demais|bastante|direto|sempre|tanto))${NOT_WORK}(?: aulas?)?`,
-    '(?:(?:tem|teve|tiveram|com) )?(?:(?:mais|muitas?|tantas?|bastantes?|excesso de) (?:faltas?|ausencias?)|(?:faltas?|ausencias?) demais)',
-    '(?:o )?(?:maior|alto) (?:numero|indice|quantidade) de (?:faltas?|ausencias?)',
+    `(?:sum|desaparec)(?:iu|iram|indo|eu|eram)${AT_SCHOOL}|(?:vive|vivem|anda|andam) faltando${AT_SCHOOL}`,
+    `(?:(?<!(?<![a-z])o que )mais (?:falt(?:ou|aram|am?)|(?:esta|estao|ta|tao) faltando)|(?:tem )?falt(?:ou|aram|am?|ando|ado) (?:mais(?! de \\d)|muito|demais|bastante|direto|sempre|tanto))${NOT_WORK}${AT_SCHOOL}`,
+    `nao (?:esta|ta|estao|tao) (?:vindo|aparecendo|frequentando)${AT_SCHOOL}`,
+    '(?:tem|teve|tiveram|com) (?:mais|muita|bastante|tanta) (?:falta|ausencia)s?|(?:(?:tem|teve|tiveram|com) )?(?:(?:mais|muitas|tantas|bastantes?|excesso de) (?:falta|ausencia)s|(?:falta|ausencia)s? demais)',
+    '(?:com )?(?:o )?(?:maior|alto) (?:numero|indice|quantidade) de (?:faltas?|ausencias?)',
     '(?:campeao|campea|campeoes|campeas|recordistas?|ranking) (?:de|das|em) (?:faltas?|ausencias?)',
     '(?:(?:quase|mal) )?nao (?:vem|aparecem?|comparecem?|frequentam?)(?: (?:muito|direito|mais|(?:n?as?|pra|para a) (?:aulas?|escola)|(?:faz|ha)(?: muito)? tempo))*',
     '(?:mais )?mat(?:ou|aram|am?|ando) (?:(?:mais|muita|muitas) )?aulas?',
     '(?:baixa|pouca|menor|pior) (?:frequencia|presenca)|(?:frequencia|presenca) (?:baixa|ruim)',
   ],
   [
+    'nunca faltou',
+    '(?:nunca|nao) falt(?:ou|aram|am?)(?: nunca)?(?! (?:n?[ao]s?|a) )|(?:(?:com|tem) )?nenhuma falta|sem (?:nenhuma )?faltas?',
+  ],
+  [
     'faltas',
-    'quantas (?:vezes|aulas)(?: +(?:[oa]|ja|que))* +(?:faltou|perdeu)|frequencia|presencas?|ausencias?',
+    '(?<=(?:tem|teve|tiveram|com) )falta(?! d)|quant[oa]s (?:vezes|aulas|dias)(?: +(?:[oa]|ja|que))* +(?:faltou|perdeu)|faltou quantas vezes|frequencia|presencas?|ausencias?',
   ],
   [
     'abaixo',
@@ -98,23 +107,28 @@ const WAYS: readonly (readonly [read: string, ...said: string[]])[] = [
     '(?:(?:com|em|tem|tendo) )(?:muitas? )?dificuldades?|situacao (?:ruim|critica|dificil|complicada|preocupante)',
     '(?:com )?baix[oa] (?:rendimento|desempenho|aproveitamento)|(?:rendimento|desempenho|aproveitamento) (?:baixo|ruim|fraco)',
     `precis(?:am?|ando) (?:de )?(?:mais )?(?:uma |um )?(?:ajuda|reforco|atencao|apoio|forca|notas?|${POINTS}|melhorar|recuperar(?: (?:a )?notas?)?)`,
-    'frac[oa]s?|fraquinh[oa]s?',
+    'nao tem nota (?:para|pra) passar|(?:esta|ta|estao|tao) devendo (?:pontos?|notas?)|(?:os? )?vermelh[oa]s?',
+    `(?:com )?(?:a )?notas? mais baixas? (?:do )?que ${LEAST}`,
+    '(?:mais )?(?:frac[oa]s?|fraquinh[oa]s?)|perd(?:eu|eram) (?:a media|(?=n[ao]s? ))',
   ],
   [
     'vai reprovar',
-    '(?:(?:esta|ta|estao|tao|com|em|tem) )*(?:correndo )?(?:o )?risco(?: de (?:reprovar|reprovacao|nao passar|repetir|perder o ano|ser reprovad[oa]))?|(?:pode|podem|periga|perigam) (?:de )?(?:reprovar|repetir)',
+    '(?:(?:esta|ta|estao|tao|com|em|tem) )*(?:correndo )?(?:o )?risco(?: de (?:reprovar|reprovacao|nao passar|repetir|perder o ano|ser reprovad[oa]))?|(?:pode|podem|periga|perigam) (?:de )?(?:reprovar|repetir)|va(?:i|o) (?:perder o|repetir(?: de| o)?) ano',
   ],
   [
     'na media',
     `(?:(?:${ARE} )+|se sa(?:iu|iram) |mand(?:ou|aram) )${VERY}bem(?! (?:abaixo|acima|mal|ruim|pert|longe|baix|frac|pior|melhor|proxim))`,
     `(?:(?:com|tirou|tiraram|tem) )?(?:acima d[aeo]s?|mais de|pelo menos|no minimo) ${LEAST}|60(?: por cento)? (?:ou mais|(?:para|pra) cima)`,
-    `(?:(?:${GET}|com) (?:n?[ao]s? )?|n[ao]s? |(?:dentro|passou|passaram) d[ao]s? )${LEAST}(?! (?:mais|geral))|notas? azu(?:l|is)`,
+    `(?:(?:${GET}|com|consegu(?:iu|iram) (?:ating|alcanc|bat|cheg|tir|fic)(?:ir|ar|er)) (?:n?[ao]s? )?|n[ao]s? |(?:dentro|passou|passaram) d[ao]s? )${LEAST}(?! (?:mais|geral))|notas? azu(?:l|is)`,
   ],
   [
     'nao fez',
     'nao (?:(?:me|nos) )?(?:(?:entreg|apresent|mand|realiz|complet)(?:ou|aram)|troux(?:e|eram)|respond(?:eu|eram)|fez|fizeram)',
     `deix(?:ou|aram) de (?:fazer|entregar|apresentar|mandar)|(?:(?:ficou|ficaram) )?sem (?:fazer|entregar|apresentar)${NOT_LAST}`,
-    '(?:esta|ta|estao|tao|ficou|ficaram) (?:me )?devendo|pul(?:ou|aram)',
+    '(?:esta|ta|estao|tao|ficou|ficaram) (?:me )?devendo|pul(?:ou|aram)|(?:com )?nf|nao particip(?:ou|aram)(?: d[aeo])?|(?:precisam? )?(?:(?:de|fazer|da) )*segunda chamada(?: d[aeo])?',
+    `falt(?:a|am) (?:quem )?(?:entregar|fazer|apresentar|trazer)${NOT_LAST}`,
+    // Whoever did not is what is asked: "todos fizeram a prova?".
+    '(?:tod[oa]s?(?: os)?(?: alunos)?|todo mundo)(?: d?n?[oa])? *(?:ja )?(?:me )?(?:fez|fizeram|entreg(?:ou|aram)|apresent(?:ou|aram))',
   ],
   [
     'sem nota',
@@ -138,21 +152,22 @@ const WAYS: readonly (readonly [read: string, ...said: string[]])[] = [
     'caiu',
     `${FELL}${OF_GRADES}|(?:${ARE} )*pior(?:es)?${THAN_BEFORE}|(?:tava|estava|tavam|estavam) bem e (?:agora )?${ARE} mal`,
   ],
+  ['melhor', 'mais fortes?'],
   ['foi melhor', '(?:se sa(?:iu|iram)|foram) melhor|melhor se sa(?:iu|iram)'],
   ['foi pior', '(?:se sa(?:iu|iram)|foram) pior|pior se sa(?:iu|iram)'],
   [
     'maior nota',
     '(?:(?:tirou|tiraram|fez|fizeram|tem|com|somou|somaram) )?mais pontos?|pontu(?:ou|aram) mais|mais pontu(?:ou|aram)',
     '(?:(?:com|tirou|tiraram|tem|fechou com|fecharam com) )?(?:notas? (?:(?:muito|bem|tao) )?(?:altas?|boas?|otimas?|excelentes?)|(?:boas|otimas) notas)|notas? (?:esta|ta|estao|tao|sao|foram) mais (?:altas?|boas?)',
-    '(?:(?:em )?orde(?:m|na|ne|nar) )?d[ao] maior (?:nota )?(?:para|pra|pro) (?:[ao] )?menor(?: nota)?',
+    '(?:as )?(?:notas )?(?:(?:em )?orde(?:m|na|ne|nar) )?d[ao] maior (?:nota )?(?:para|pra|pro) (?:[ao] )?menor(?: nota)?',
     '(?:(?:em|no) )?primeir[oa]s? (?:lugar|lugares|colocad[oa]s?)|primeiros(?= d[ao] (?:turma|sala|classe)|[\\s?.!]*$)',
-    'destaques?|(?:mais )?se destac(?:ou|aram|am?)|na frente|lider(?:am?|es)?|arras(?:ou|aram|ando)|brilh(?:ou|aram|ando)|voando|feras?|craques?',
+    'destaques?|(?:mais )?se destac(?:ou|aram|am?)|na frente|em primeir[oa](?! (?:tri|unidade|aula|dia))|lider(?:am?|es|ando)?|(?:tirou|tiraram) mais(?! (?:de|que|do) )|arras(?:ou|aram|ando)|brilh(?:ou|aram|ando)|voando|feras?|craques?',
   ],
   [
     'menor nota',
     '(?:(?:tirou|tiraram|fez|fizeram|tem|com|somou|somaram) )?menos pontos?|pontu(?:ou|aram) menos|menos pontu(?:ou|aram)',
-    'notas? (?:(?:esta|ta|estao|tao|sao|foram) mais (?:baixas?|fracas?|ruim|ruins)|mais (?:fracas?|ruim|ruins))|(?:la )?embaixo(?: na (?:lista|classificacao))?|(?:em )?ultim[oa]s? (?:lugar|lugares|colocad[oa]s?)|em ultimo|ultimos(?= d[ao] (?:turma|sala|classe)|[\\s?.!]*$)',
-    'lantern(?:as?|inhas?)|(?:(?:em )?orde(?:m|na|ne|nar) )?d[ao] menor (?:nota )?(?:para|pra|pro) (?:[ao] )?maior(?: nota)?',
+    'notas? (?:(?:esta|ta|estao|tao|sao|foram) mais (?:baixas?|fracas?|ruim|ruins)|mais (?:fracas?|ruim|ruins))|(?:la )?embaixo(?: na (?:lista|classificacao))?|(?:em )?ultim[oa]s? (?:lugar|lugares|colocad[oa]s?)|em ultimo|(?:tirou|tiraram) menos(?! (?:de|que|do) )|ultimos(?= d[ao] (?:turma|sala|classe)|[\\s?.!]*$)',
+    'lantern(?:as?|inhas?)|(?:as )?(?:notas )?(?:(?:em )?orde(?:m|na|ne|nar) )?d[ao] menor (?:nota )?(?:para|pra|pro) (?:[ao] )?maior(?: nota)?',
   ],
   // The classes.
   [
@@ -165,8 +180,11 @@ const WAYS: readonly (readonly [read: string, ...said: string[]])[] = [
   [
     'como ta a turma',
     `(?:(?:a|essa|minha) )?${ROOM} (?:como (?:esta|ta|vai|anda)|(?:esta|ta|vai|anda) como)`,
-    `[ao] (?:${ROOM} )? *(?:(?:esta|ta|vai|anda|indo) )+${VERY}(?:bem|mal)(?=[\\s?.!]*$)`,
+    `como (?:e )?(?:que )?(?:(?:a|essa|minha) )?${ROOM} (?:(?:esta|ta|vai|anda|foi|ficou|indo|se saiu) ?)+(?![a-z])`,
+    `(?:(?:[ao]|essa|esta|minha) )?(?:${ROOM} )? *(?:(?:esta|ta|vai|anda|foi|indo) )+${VERY}(?:bem|mal)(?: ou (?:(?:foi|ta|esta|vai) )?(?:bem|mal))?(?=[\\s?.!]*$| n[ao] )`,
   ],
+  ['resumo da turma', `(?:me )?(?:fal[ae]|cont[ae]) (?:da|sobre a) ${ROOM}`],
+  ['resumo do', '(?:me )?(?:fal[ae]|cont[ae]) (?:d[ao]|sobre [ao])(?= {2})'],
   ['resumo da', `${WHOLE} da`],
   ['resumo do', `${WHOLE} do`],
   [
@@ -179,6 +197,7 @@ const WAYS: readonly (readonly [read: string, ...said: string[]])[] = [
   ],
   [
     'como estao as minhas turmas',
+    'medias? (?:d[ae]|das|por|em|de cada) (?:tod[oa]s as )?(?:minhas )?(?:turmas|salas)|medias? (?:por|de cada|da cada) (?:turma|sala)',
     'compar(?:a|e|ar|acao|ativo)(?: (?:das|entre as|as))?(?: minhas)? (?:turmas|salas)(?: entre si)?',
   ],
   // "O ranking da turma" is of who has the most.
