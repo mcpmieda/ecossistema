@@ -776,9 +776,10 @@ describe('the rooms', () => {
       rooms: ['6A', '8A', '9A'],
     });
     // So are the teacher's classes, when they ask which they are; of one, only how many are in it.
-    const sizes = (classes: string[]) =>
-      read({ ...CLASSES, of: 'size', classes }, known('hoje')) as Reading;
+    const sizes = (classes: string[], open = true) =>
+      read({ ...CLASSES, of: 'size', classes, open }, known('hoje')) as Reading;
     expect(sizes(['todas'])).toMatchObject({ page: 'escola', rooms: ['6A', '8A', '9A'] });
+    expect(sizes(['todas'], false)).toMatchObject({ page: null });
     expect(sizes(['8A'])).toMatchObject({ line: 'O 8A tem 24 alunos.', page: null });
   });
   it('are the ones of the lessons of a day, and of the next one', () => {

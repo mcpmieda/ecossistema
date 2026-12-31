@@ -690,7 +690,8 @@ export function useAssistant({
     if (lost !== null && did) remember(text, did, lost);
     if (lost !== null) return fail(lost, read);
     const its = reading as Reading;
-    if (did && its.rooms && waits(latest.current)) return askFirst(text, did, its, read);
+    const isElsewhere = its.rooms !== undefined && page !== 'escola';
+    if (did && isElsewhere && waits(latest.current)) return askFirst(text, did, its, read);
     const done = put(its, aim, said.named !== null);
     if ('why' in done) return fail(done.why, read, true);
     remember(text, did, done.said);

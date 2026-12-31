@@ -662,6 +662,15 @@ describe('what the page knows by heart', () => {
     expect(asked('quantos alunos?', below)).toBeNull();
     const count = asked('quantos alunos tem no', null, '6A')!;
     expect(brief('e no', count, '8A')).toEqual(['classes', '8A', '', 'size', '', 'most']);
+    // Which they are is to be seen, and how many students they have is only told.
+    for (const [said, open] of [
+      ['quais são as minhas turmas?', true],
+      ['quantas turmas eu tenho?', true],
+      ['quantos alunos eu tenho?', false],
+      ['quantos alunos tem nas minhas turmas?', false],
+      ['qual é a minha maior turma?', false],
+    ] as const)
+      expect([said, asked(said)]).toEqual([said, expect.objectContaining({ of: 'size', open })]);
     const ana = asked('como está a {6A:4}?')!;
     expect(asked('o que falta?', ana)).toBeNull();
     expect(brief('o que falta lançar?', ana)?.[3]).toBe('blank');

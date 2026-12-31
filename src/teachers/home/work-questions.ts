@@ -179,6 +179,10 @@ function whereIn(text: Pieces, at: At): { places: string[]; isHere: boolean } | 
   const places = isHere ? near : placesIn(text, own);
   return places && { places, isHere };
 }
+/** "Quais são as minhas turmas?" is to see them, and not "qual é a maior?" or "quantos alunos eu tenho?". */
+const isToSee = (said: string): boolean =>
+  /\b(?:turmas|salas)\b/iu.test(said) &&
+  !/\b(?:alun[oa]s?|estudantes?|maior|menor|mais|menos)\b/iu.test(said);
 /** How many classes and students there are, and which. */
 function sizesIn(said: string, at: At): AssistantActionV1 | null {
   const { last } = at;
@@ -196,7 +200,8 @@ function sizesIn(said: string, at: At): AssistantActionV1 | null {
   // What is taught in one class is of its hours, and the largest is of them all.
   if (isHere || (places.length > 0 && places[0] !== ALL))
     return text.is(SIZE) || text.is(COUNTED_IN) ? classesBy('size', places) : null;
-  if (isSizes || text.is(SIZES) || (isAll && text.is(SIZE_OF_ALL))) return classesBy('size', [ALL]);
+  if (isSizes || text.is(SIZES) || (isAll && text.is(SIZE_OF_ALL)))
+    return { ...classesBy('size', [ALL]), open: isToSee(said) };
   return sizeAround(text, said, at);
 }
 /** "Quantos alunos tem?" goes on from the class before; "ao todo", of the class or of them all. */

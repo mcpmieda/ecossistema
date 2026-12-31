@@ -459,7 +459,7 @@ const changesFirst = (one: MeasureV1, other: MeasureV1) =>
   Number(other.of === 'change') - Number(one.of === 'change');
 export function studentsTold(asked: ActionV1<'students'>, known: Known): Told {
   if (asked.of === 'size' && !asked.where.length)
-    return sizesTold(groupsOf(asked.classes, known), known);
+    return sizesTold(groupsOf(asked.classes, known), known, false);
   const action = inTerm(asCondition({ ...asMeasure(asked), where: asked.where.map(asMeasure) }));
   const { of, part, first, where, open } = action;
   const all = groupsOf(action.classes, known);
@@ -825,7 +825,7 @@ function yearTold(groups: readonly SchoolClass[], known: Known): Told {
   return { line: lines.join(' ') };
 }
 /** The classes, what is taught there and how many students they have; of one of them, only how many. */
-function sizesTold(groups: readonly SchoolClass[], known: Known): Told {
+function sizesTold(groups: readonly SchoolClass[], known: Known, isShown: boolean): Told {
   const rooms = roomsOf(groups).map(({ label, id }) => ({
     label,
     size: known.grades[id]!.length,
@@ -847,7 +847,7 @@ function sizesTold(groups: readonly SchoolClass[], known: Known): Told {
   const each = rooms.map(({ label, size }) => `${label}, ${size}`).join('; ');
   return {
     line: `${isAll ? 'Você tem' : 'São'} ${many(rooms.length, 'turma')} de ${together.format(subjects)}, com ${many(total(sizes), 'aluno')}${ends}${each}.`,
-    ...(isAll && inSchool(groups)),
+    ...(isAll && isShown && inSchool(groups)),
   };
 }
 /** Who asks for the class with more to recover, or for who passed in a trimester, asks for who is below. */
@@ -878,7 +878,7 @@ function toldApart(
   const { of, part, when } = action;
   const isOne = groups.length === 1;
   if (of === 'final') return yearTold(groups, known);
-  if (asked.of === 'size') return sizesTold(groups, known);
+  if (asked.of === 'size') return sizesTold(groups, known, asked.open);
   const students = { ...action, do: 'students', top: 0 } as const;
   // With the trimesters closed, only a final recovery still waits for a grade.
   if (of === 'blank' && !part && !when && SCHOOL.recovery.state === 'open')
