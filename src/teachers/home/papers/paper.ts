@@ -51,9 +51,11 @@ export type Sheet = {
   /** As written, of nobody in the class. */
   lost: readonly string[];
 };
-export type Paper = { is: 'refused'; line: string } | Ask | Sheet;
+/** `isForeign` is without anybody of the teacher's classes. */
+type Refused = { is: 'refused'; line: string; isForeign: boolean };
+export type Paper = Refused | Ask | Sheet;
 
-const refused = (line: string): Paper => ({ is: 'refused', line });
+const refused = (line: string, isForeign = false): Paper => ({ is: 'refused', line, isForeign });
 const ask = (line: string, cards: Ask['cards']): Paper => ({ is: 'ask', line, cards });
 const NO_LIST = 'Não achei uma lista com notas de uma turma sua.';
 
@@ -325,7 +327,7 @@ export function readPaper(grids: readonly Grid[], known: Known, choices: Choices
   const found = grids
     .flatMap((grid) => listsIn(grid, everyone))
     .flatMap((list) => ofClass(list, classes, known.group) ?? []);
-  if (!found.length) return refused(NO_LIST);
+  if (!found.length) return refused(NO_LIST, true);
   const target = classOfPaper(found, known, choices.group);
   if (isPaper(target)) return target;
   const finder = classes.get(target.label)!;

@@ -3,7 +3,6 @@ import { ArrowUp, ClipboardCheck, PencilLine, TriangleAlert, X } from 'lucide-re
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import type {
   ActionV1,
-  AskedV1,
   AsksLeftV1,
   AssistantActionV1,
   AssistantRequestV1,
@@ -57,7 +56,7 @@ import { fluent } from './speech';
 import { firstName, nameIn, partToType, standingOf, withoutMark, type Lens } from './standing';
 import { TimeLeft } from './time-left';
 import { NEAR, type Tip } from './tips';
-import { NOTHING, type Card, type Page, type Reading } from './understand';
+import { NOTHING, type Came, type Card, type Page, type Reading } from './understand';
 import {
   AskingRow,
   ListeningRow,
@@ -276,15 +275,15 @@ type Read = {
 };
 const UNREAD: Read = { reading: null, did: null, asked: null, cost: 0 };
 /** How a request was made: out loud, or by choosing a card (`isCard`), which may say how it is to be read. */
-type Made = Pick<Card, 'how' | 'others' | 'teaches'> & {
+type Made = Pick<Card, 'how' | 'others' | 'teaches' | 'act'> & {
   action?: AssistantActionV1;
   spoken?: Spoken;
   isCard?: boolean;
+  /** What was sent, when it is what the request is. */
+  file?: File;
 };
-const requestOf = ({ label, says = label, action, how, others, teaches }: Card) =>
-  [says, { action: action ?? undefined, isCard: true, how, others, teaches }] as const;
-/** What came of a request; with nothing `said` it was only a yes, a no or a thank you. */
-type Came = Pick<AskedV1, 'said' | 'by' | 'did' | 'cost'> & { isDone: boolean };
+const requestOf = ({ label, says = label, action, how, others, teaches, act }: Card) =>
+  [says, { action: action ?? undefined, isCard: true, how, others, teaches, act }] as const;
 /** Nothing, once the request is given up on. */
 const givenUp = (signal: AbortSignal) =>
   new Promise<null>((done) => signal.addEventListener('abort', () => done(null), { once: true }));
@@ -421,6 +420,22 @@ function firstLine(before: Shown | null, given: Given, isLit: boolean, aim: Aim)
   if (isHere) return null;
   const name = partOf(before.group, before.part)?.name;
   return `Antes, grave ou descarte as notas de ${name} do ${classOf(before.group).label} que esperam.`;
+}
+
+/** What was read of a paper, in words, to be compared with it. */
+function toldSheet({ target, part, marks, unsure, doubts, lost }: Sheet): string {
+  const read: readonly (readonly [what: string, each: readonly string[]])[] = [
+    [
+      `${part.name} do ${target.label}`,
+      marks.map(({ student, value }) => `${student.name} ${written(value)}`),
+    ],
+    ['Não ficou claro', unsure.map(({ student, text }) => `${student.name} “${text}”`)],
+    ['De quem é', doubts.map(({ name, value }) => `${name} ${written(value)}`)],
+    ['Fora da turma', lost],
+  ];
+  return read
+    .flatMap(([what, each]) => (each.length ? `${what}: ${each.join('; ')}.` : []))
+    .join(' ');
 }
 
 export function useAssistant({
@@ -733,26 +748,28 @@ export function useAssistant({
   };
   /** Reads the grades of what was sent, or asks what only the teacher knows of it. It is always of the page as it is
    * now, whenever the answer comes. */
-  const readSheet = useRef<(grids: readonly Grid[], choices: Choices) => Promise<void>>(
-    async () => undefined,
-  );
+  const readSheet = useRef<(grids: readonly Grid[], choices: Choices) => Promise<Came>>(null!);
   readSheet.current = async (grids, choices) => {
     const { readPaper } = await import('./papers/paper');
     const read = readPaper(grids, known, choices);
-    if (read.is === 'ask')
-      return setAnswer({
-        kind: 'said',
-        line: read.line,
-        mood: 'ask',
-        read: true,
-        cards: read.cards.map(({ label, choice }) => ({
-          label,
-          action: null,
-          act: () => void readSheet.current(grids, { ...choices, ...choice }),
-        })),
-      });
-    const why = read.is === 'refused' ? read.line : putSheet(read);
-    if (why !== null) setAnswer({ kind: 'failed', line: why });
+    if (read.is === 'refused') return { ...fail(read.line), isForeign: read.isForeign };
+    if (read.is === 'grades') {
+      const why = putSheet(read);
+      return why === null ? cameOf(toldSheet(read), UNREAD, true) : fail(why, UNREAD, true);
+    }
+    const { line, cards } = read;
+    setAnswer({
+      kind: 'said',
+      line,
+      mood: 'ask',
+      read: true,
+      cards: cards.map(({ label, choice }) => ({
+        label,
+        action: null,
+        act: () => readSheet.current(grids, { ...choices, ...choice }),
+      })),
+    });
+    return cameOf([line, cards.map(({ label }) => label).join(', ')].join(' '), UNREAD, true);
   };
   /** Opens what the teacher sent and reads the grades in it. */
   const attach = async (file: File) => {
@@ -761,16 +778,20 @@ export function useAssistant({
     const { signal } = control;
     call.current = control;
     setAnswer({ kind: 'reading', line: 'Lendo', of: file.name });
+    const from = performance.now();
+    let came: Came;
     try {
       const { openFile } = await import('./papers/open');
       const grids = await openFile(file);
-      if (!signal.aborted) await readSheet.current(grids, {});
+      if (signal.aborted) return;
+      came = await readSheet.current(grids, {});
     } catch (cause) {
       if (signal.aborted) return;
       const line =
         cause instanceof NotRead ? cause.message : 'Não consegui ler agora. Tente de novo.';
-      setAnswer({ kind: 'failed', line });
+      came = { ...fail(line), isForeign: true };
     }
+    report(file.name, came, from, { file });
   };
   /** A card of a question of the robot, said in a few words instead of touched. When it may be more than one of them,
    * it goes on asking. */
@@ -778,13 +799,9 @@ export function useAssistant({
     const { cards = [], line } = answer;
     const some = line.endsWith('?') ? chosenIn(texts, cards, known, { isSpoken }) : null;
     if (!some?.length) return null;
-    const [first] = some.map((at) => cards[at]!);
-    if (some.length === 1 && first!.act) {
-      first!.act();
-      return cameOf('', UNREAD, true);
-    }
-    if (some.length === 1) return take(...requestOf(first!));
-    setAnswer({ ...answer, cards: some.map((at) => cards[at]!) });
+    const [first, ...others] = some.map((at) => cards[at]!);
+    if (!others.length) return first!.act?.() ?? take(...requestOf(first!));
+    setAnswer({ ...answer, cards: [first!, ...others] });
     return cameOf('', UNREAD, true);
   };
   /** The same of whose a grade is. */
@@ -808,29 +825,37 @@ export function useAssistant({
       ? cardSaid(texts, spoken !== undefined)
       : studentSaid(texts, spoken !== undefined);
   };
-  /** Whether it was understood: the grades of a request, an answer or what it asks for. What came of it
-   * goes to the school, to train the robot with. */
-  const ask = async (text: string, made: Made = {}): Promise<boolean> => {
-    const from = performance.now();
-    const came = await (replied(text, made) ?? take(text, made));
-    if (came?.said && SCHOOL.assistant.keeps) {
-      const { isDone: _, ...told } = came;
-      const { opened = null, spoken = null, written = null, ears = null } = made.spoken ?? {};
-      const isTouched = made.isCard ?? made.action !== undefined;
-      tellAsked({
+  /** What came of a request goes to the school, to train the robot with, and so does the paper it was about. */
+  const report = (text: string, came: Came, from: number, made: Made) => {
+    if (!came.said || !SCHOOL.assistant.keeps) return;
+    const { isDone: _, isForeign, ...told } = came;
+    const { opened = null, spoken = null, written = null, ears = null } = made.spoken ?? {};
+    const isTouched = made.isCard ?? made.action !== undefined;
+    const way = made.spoken ? 'voice' : (isTouched && 'card') || 'typed';
+    // Of what may be private, only what kind of file it was.
+    const asked = isForeign ? `Arquivo ${/\.\w+$/u.exec(text)?.[0] ?? ''}` : text;
+    tellAsked(
+      {
         ...told,
         ears,
         cost: told.cost + (made.spoken?.cost ?? 0),
-        from: made.spoken ? 'voice' : (isTouched && 'card') || 'typed',
-        text: text.trim().slice(0, LONGEST),
+        from: made.file ? 'paper' : way,
+        text: asked.trim().slice(0, LONGEST),
         said: withNames(came.said, grades).slice(0, LONGEST),
         where: capital([inSight && nameOf(group), page].filter(Boolean).join(', ')),
         opened,
         spoken,
         written,
         answered: Math.round(performance.now() - from),
-      });
-    }
+      },
+      isForeign ? undefined : made.file,
+    );
+  };
+  /** Whether it was understood: the grades of a request, an answer or what it asks for. */
+  const ask = async (text: string, made: Made = {}): Promise<boolean> => {
+    const from = performance.now();
+    const came = await (made.act?.() ?? replied(text, made) ?? take(text, made));
+    if (came) report(text, came, from, made);
     return came?.isDone ?? false;
   };
   /** Does what was understood, and what was said of it; or why not, when it cannot. */
@@ -1263,10 +1288,7 @@ const saidRow = ({ answer, close, rest, ask }: Assistant): Row => {
       {cards.length ? (
         <div className="ta-cards" data-asks={line.endsWith('?')}>
           {cards.map((card) => (
-            <Button
-              key={card.label}
-              onPress={() => (card.act ? card.act() : void ask(...requestOf(card)))}
-            >
+            <Button key={card.label} onPress={() => void ask(...requestOf(card))}>
               {card.label}
             </Button>
           ))}

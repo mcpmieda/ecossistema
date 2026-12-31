@@ -6,6 +6,7 @@ import {
   type SpokenV1,
   type WrittenV1,
 } from '../../shared/teachers/assistant-v1';
+import { PAPER_PATH_V1 } from '../../shared/teachers/paper-v1';
 import {
   TEACHERS_PORTAL_PATH_V1,
   type ClassHistoryV1,
@@ -184,15 +185,26 @@ export async function writeDown(spoken: SpokenV1): Promise<WrittenV1 | { state: 
   }
 }
 
-/** Tells the school of a request and what came of it, to train the robot with. Nobody waits for it: it
- * goes on also when the page closes, and one that does not get there is not missed. */
-export function tellAsked(asked: AskedV1): void {
-  void fetch(address({ registro: '1' }), {
-    method: 'POST',
-    credentials: 'same-origin',
+/** Tells the school of a request and what came of it, to train the robot with, and shows it the paper it was about.
+ * Nobody waits for it: without a paper, which is too large for that, it goes on also when the page closes, and one
+ * that does not get there is not missed. */
+export function tellAsked(asked: AskedV1, paper?: File): void {
+  const told = JSON.stringify(asked);
+  let sent: RequestInit = {
     keepalive: true,
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(asked),
+    body: told,
+  };
+  if (paper) {
+    const body = new FormData();
+    body.append('pedido', told);
+    body.append('arquivo', paper);
+    sent = { body };
+  }
+  void fetch(address({ registro: '1' }, paper && PAPER_PATH_V1), {
+    method: 'POST',
+    credentials: 'same-origin',
+    ...sent,
   }).catch(() => undefined);
 }
 

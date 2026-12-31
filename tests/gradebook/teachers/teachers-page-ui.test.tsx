@@ -384,8 +384,20 @@ it('shows what a teacher asked of the robot, who understood it and for how much'
     spoken: 2100,
     written: 300,
     answered: 2500,
+    file: null,
   };
-  pages = [[line], []];
+  const paper: AskedLineV1 = {
+    ...line,
+    id: '6',
+    from: 'paper',
+    ears: null,
+    text: 'notas 6A.xlsx',
+    said: 'Prova do 6A: 27 notas.',
+    by: 'page',
+    cost: 0,
+    file: 'xlsx',
+  };
+  pages = [[line, paper], []];
   const user = await open('assistente', 'Quem usou');
   expect(screen.getByText('75% grátis')).toBeTruthy();
   await user.click(screen.getByRole('button', { name: /Helena Duarte.*4 pedidos · 75% grátis/u }));
@@ -395,6 +407,13 @@ it('shows what a teacher asked of the robot, who understood it and for how much'
   );
   expect(asked.textContent).toContain(
     'abriu 0,1 s · falou 2,1 s · escreveu 0,3 s · respondeu 2,5 s',
+  );
+  // Only what was sent to the robot has a file to open.
+  expect(within(asked).queryByRole('link')).toBeNull();
+  const kept = screen.getByText('notas 6A.xlsx').closest('li')!;
+  expect(kept.textContent).toMatch(/^GrátisMandou · 6A, sala.*Prova do 6A: 27 notas\./u);
+  expect(within(kept).getByRole('link', { name: 'Abrir o arquivo' }).getAttribute('href')).toBe(
+    `/api/gradebook/teachers-panel?ano=${panel.year}&arquivo=6`,
   );
   await user.click(screen.getByRole('tab', { name: 'Não entendidos' }));
   expect(await screen.findByText('Nenhum pedido.')).toBeTruthy();

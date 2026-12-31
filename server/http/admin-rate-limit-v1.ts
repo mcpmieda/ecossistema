@@ -71,7 +71,7 @@ export const ADMIN_OPERATION_ROUTES_V1: Readonly<Record<string, RouteV1>> = {
   [TEACHER_PHOTO_PATH_V1]: { methods: ['GET'], operation: 'read' },
   // The recording is read, bounded, by its own handler.
   [SPOKEN_PATH_V1]: { methods: ['POST'], operation: 'write' },
-  // So is the photo of a list.
+  // So is a paper with grades.
   [PAPER_PATH_V1]: { methods: ['POST'], operation: 'write' },
   '/api/gradebook/performance': { methods: ['POST'], operation: 'read', bodyBytes: 32768 },
   '/api/gradebook/student-records': { methods: ['POST'], operation: 'read', bodyBytes: 1024 },

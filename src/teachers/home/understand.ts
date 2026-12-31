@@ -1,4 +1,4 @@
-import type { AssistantActionV1 } from '../../../shared/teachers/assistant-v1';
+import type { AskedV1, AssistantActionV1 } from '../../../shared/teachers/assistant-v1';
 import { plainV1, withoutNamesV1 } from '../../../shared/teachers/names-v1';
 import {
   isMissing,
@@ -18,6 +18,12 @@ export type Page = 'hoje' | 'sala' | 'mapa' | 'notas' | 'semana' | 'escola';
 /** How a request comes: written by the teacher, by whoever heard it, or to be read by somebody else, as the
  * robot took it for what it is not. */
 export type How = 'typed' | 'heard' | 'else';
+/** What came of a request, as the school is told of it; with nothing `said` it was only a yes, a no or a thank you. */
+export type Came = Pick<AskedV1, 'said' | 'by' | 'did' | 'cost'> & {
+  isDone: boolean;
+  /** What was sent has nobody of the teacher's classes in it: it may be private, and does not leave the device. */
+  isForeign?: boolean;
+};
 /** Another way to go on, to be touched: something else to do or, without it, a request to make, which is
  * the label or what it `says`, with what else the microphone thought it was (`others`). */
 export type Card = {
@@ -30,8 +36,8 @@ export type Card = {
   who?: string;
   /** Whom the teacher means when it is heard so, once they touch it. */
   teaches?: readonly [heard: string, name: string];
-  /** What it answers, when it is no request. */
-  act?: () => void;
+  /** Does it, when it is no request. */
+  act?: () => Promise<Came>;
 };
 /** What was understood of a request, before the page checks it against the class. */
 export type Reading = {

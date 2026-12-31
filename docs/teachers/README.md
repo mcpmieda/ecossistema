@@ -188,7 +188,7 @@ Para desligar: "Assistente ligado", no Painel, na hora; ou apague a chave na Cla
 
 ## O clipe: as notas de um documento (BN-DEC-177)
 
-O clipe, na caixa do robô, recebe um Excel, Word ou PDF com a lista da turma. Quem lê é o próprio navegador (`src/teachers/home/papers/`): sem IA, sem custo, e o arquivo não sai do aparelho. Cada nota fica no lugar, à espera do "Gravar", como as que o professor dita.
+O clipe, na caixa do robô, recebe um Excel, Word ou PDF com a lista da turma. Quem lê é o próprio navegador (`src/teachers/home/papers/`), sem IA e sem custo. Cada nota fica no lugar, à espera do "Gravar", como as que o professor dita.
 
 | Peça | O que faz |
 |---|---|
@@ -202,6 +202,7 @@ O clipe, na caixa do robô, recebe um Excel, Word ou PDF com a lista da turma. Q
 - **O que não é certo vira pergunta.** Nome que serve para dois ("Quem é “Ana” (8,0)?"), mais de uma coluna de nota, título que não diz a avaliação, lista de outra turma ou de outro trimestre, menos de sete nomes em cada dez da turma. "8/10", "7 ou 8" e duas notas para o mesmo aluno ficam em "Para corrigir", com o que está escrito e as opções para tocar. Nota acima do máximo, também.
 - **O nome** é certo quando todas as palavras escritas estão no nome do aluno, na ordem, a partir da primeira, e em nenhum outro da turma. Acento e som igual ("Thiago" e "Tiago") não contam; letra trocada ("Tigao") é sempre pergunta. O número da chamada só desempata quando está certo em todas as outras linhas.
 - **Quem não é da turma** aparece antes da lista, em "Não são do 6A".
+- **O arquivo no Painel (BN-DEC-178):** o que veio de cada arquivo é guardado como qualquer pedido (`tellAsked`), e o arquivo vai junto (`POST /api/gradebook/teachers-paper?registro=1`, `papers-v1.ts`), para o bucket privado `teacher-papers`, no armazenamento do Supabase. Só o Painel abre (`GET …teachers-panel?arquivo=`). Depois de 90 dias saem os dois, no primeiro pedido que alguém fizer ao robô: antes o arquivo, e a linha só quando ele já saiu. Sem ninguém das turmas do professor (`isForeign`), nada sai do aparelho.
 - **Uma avaliação de cada vez.** Com três colunas, o professor manda o arquivo de novo para a segunda.
 - **Limites:** 10 MB por arquivo, porque a lista de uma turma não chega a 1 MB, e 60 MB depois de aberto, porque uma planilha pintada até a última linha é pequena no disco e trava o celular. De cada planilha, as primeiras 400 linhas e 80 colunas.
 - **Peso:** nada disso é baixado antes de alguém escolher um arquivo. Depois, 160 KB para o Excel, 10 KB para o Word e 560 KB para o PDF, uma vez por semana.

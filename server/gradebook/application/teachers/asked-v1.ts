@@ -6,6 +6,7 @@ import {
   type AskedV1,
   type EarsTriedV1,
 } from '../../../../shared/teachers/assistant-v1';
+import type { PaperEndV1 } from '../../../../shared/teachers/paper-v1';
 import type {
   GradebookPostgresTransactionalPortV1,
   GradebookPostgresTransactionV1,
@@ -18,14 +19,14 @@ import { enterPortalV1, type PortalPersonV1 } from './portal-v1';
  * What was asked of the robot, kept for a while in the school's own database (BN-DEC-167): with it the
  * school sees what went to Claude, or was not understood, and teaches the page to do it for nothing.
  */
-const FROM = { voice: 'voz', typed: 'texto', card: 'cartao' } as const;
+const FROM = { voice: 'voz', typed: 'texto', card: 'cartao', paper: 'arquivo' } as const;
 const BY = { page: 'portal', claude: 'ia', nobody: 'ninguem' } as const;
 const text = (most: number) => z.string().trim().min(1).max(most);
 /** Nobody waits for longer than this. */
 const ms = z.number().int().min(0).max(600_000);
 export const askedSchemaV1 = z
   .object({
-    from: z.enum(['voice', 'typed', 'card']),
+    from: z.enum(['voice', 'typed', 'card', 'paper']),
     // A page from before this field goes on without it.
     ears: z.enum(['browser', 'cloudflare']).nullable().default(null),
     text: text(2000),
@@ -41,17 +42,19 @@ export const askedSchemaV1 = z
   })
   .strict() satisfies z.ZodType<AskedV1>;
 
-/** Keeps a request, unless the school does not, and lets go of the old ones. */
+/** Keeps a request, unless the school does not, and lets go of the old ones: of those with a file, once it is gone
+ * (forgetPapersV1). */
 export const keepAskedV1 = (
   database: GradebookPostgresTransactionalPortV1,
   person: PortalPersonV1,
   { from, ears, text: asked, said, by, did, where, cost, ...times }: AskedV1,
+  path: string | null = null,
 ): Promise<void> =>
   database.transaction(async (tx) => {
     await enterPortalV1(tx, person);
     await tx.executeNative(
-      `INSERT INTO gradebook.assistente_pedido(oid,origem,texto,resposta,entendeu,acao,onde,custo_micros,abriu_ms,falou_ms,escreveu_ms,respondeu_ms,ouvinte)
-      SELECT $1::uuid,$2,$3,$4,$5,$6::text::jsonb,$7,$8::integer,$9::integer,$10::integer,$11::integer,$12::integer,$13
+      `INSERT INTO gradebook.assistente_pedido(oid,origem,texto,resposta,entendeu,acao,onde,custo_micros,abriu_ms,falou_ms,escreveu_ms,respondeu_ms,ouvinte,arquivo)
+      SELECT $1::uuid,$2,$3,$4,$5,$6::text::jsonb,$7,$8::integer,$9::integer,$10::integer,$11::integer,$12::integer,$13,$14
       FROM gradebook.painel_professores WHERE assistente_registro`,
       [
         person.oid,
@@ -67,10 +70,11 @@ export const keepAskedV1 = (
         times.written,
         times.answered,
         ears && EARS_NAMES_V1[ears],
+        path,
       ],
     );
     await tx.executeNative(
-      `DELETE FROM gradebook.assistente_pedido WHERE em<now()-interval '${ASKED_DAYS_V1} days'`,
+      `DELETE FROM gradebook.assistente_pedido WHERE arquivo IS NULL AND em<now()-interval '${ASKED_DAYS_V1} days'`,
       [],
     );
   });
@@ -78,13 +82,12 @@ export const keepAskedV1 = (
 const keyOf = <Key extends string>(names: Record<Key, string>, value: unknown) =>
   (Object.keys(names) as Key[]).find((key) => names[key] === value)!;
 const msOf = (value: unknown) => (value === null ? null : Number(value));
+/** Of a request, as the panel says it. */
+export const askedIdSchemaV1 = z.string().regex(/^[1-9]\d{0,17}$/u);
 /** What of it is asked for (`?pedidos`): whose, before which one and only what was understood by whom. */
 export const askedOfSchemaV1 = z.object({
   oid: z.guid(),
-  before: z
-    .string()
-    .regex(/^[1-9]\d{0,17}$/u)
-    .nullable(),
+  before: askedIdSchemaV1.nullable(),
   by: z.enum(['page', 'claude', 'nobody']).nullable(),
 });
 /** What a teacher asked of the robot, from the newest. */
@@ -94,7 +97,7 @@ export async function readAskedV1(
 ): Promise<AskedLineV1[]> {
   const rows = await tx.query<Record<string, unknown>>(
     `SELECT id::text AS id,to_char(em AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS"Z"') AS at,origem,ouvinte,texto,resposta,entendeu,onde,
-      custo_micros,abriu_ms,falou_ms,escreveu_ms,respondeu_ms FROM gradebook.assistente_pedido p
+      custo_micros,abriu_ms,falou_ms,escreveu_ms,respondeu_ms,split_part(arquivo,'.',2) AS file FROM gradebook.assistente_pedido p
     WHERE oid=$1::uuid AND ($2::bigint IS NULL OR id<$2) AND ($3::text IS NULL OR entendeu=$3)
     ORDER BY p.id DESC LIMIT ${ASKED_PAGE_V1}`,
     [oid, before, by && BY[by]],
@@ -113,6 +116,7 @@ export async function readAskedV1(
     spoken: msOf(row.falou_ms),
     written: msOf(row.escreveu_ms),
     answered: Number(row.respondeu_ms),
+    file: row.file as PaperEndV1 | null,
   }));
 }
 /** How each of those who write down what is said did, in what is kept. */

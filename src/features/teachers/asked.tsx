@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { Button } from '@heroui/react';
-import { ArrowLeft, MessagesSquare, Mic } from 'lucide-react';
+import { ArrowLeft, MessagesSquare, Mic, Paperclip } from 'lucide-react';
 import {
   ASSISTANT_EARS_V1,
   type AskedLineV1,
   type EarsTriedV1,
 } from '../../../shared/teachers/assistant-v1';
+import { TEACHERS_PANEL_PATH_V1 } from '../../../shared/teachers/panel-v1';
 import {
   DeskCardV1,
   DeskChoiceV1,
@@ -32,7 +33,7 @@ const SHOWN: readonly { id: By | 'all'; label: string }[] = [
   { id: 'claude', label: 'IA' },
   { id: 'nobody', label: 'Não entendidos' },
 ];
-const FROM = { voice: 'Falou', typed: 'Escreveu', card: 'Tocou' } as const;
+const FROM = { voice: 'Falou', typed: 'Escreveu', card: 'Tocou', paper: 'Mandou' } as const;
 /** So little of a dollar takes four places. */
 const price = (micros: number) =>
   (micros / 1_000_000).toLocaleString('pt-BR', {
@@ -50,6 +51,21 @@ const timesOf = ({ opened, spoken, written, answered }: AskedLineV1) =>
     ['respondeu', answered],
   ].flatMap(([step, ms]) => (typeof ms === 'number' ? [`${step} ${seconds(ms)}`] : []));
 
+/** What was sent to the robot, as the teacher sent it: a PDF or a photo in a page of its own. */
+function Paper({ id }: Readonly<Pick<AskedLineV1, 'id'>>) {
+  const { year } = usePanel().panel;
+  return (
+    <a
+      className="button button--sm button--secondary"
+      href={`${TEACHERS_PANEL_PATH_V1}?ano=${year}&arquivo=${id}`}
+      target="_blank"
+      rel="noreferrer"
+    >
+      <Paperclip size={14} aria-hidden="true" />
+      Abrir o arquivo
+    </a>
+  );
+}
 function Asked({ line }: Readonly<{ line: AskedLineV1 }>) {
   const { label, tone } = BY[line.by];
   const how = [FROM[line.from], line.where, line.ears && ASSISTANT_EARS_V1[line.ears]];
@@ -64,6 +80,7 @@ function Asked({ line }: Readonly<{ line: AskedLineV1 }>) {
         <time dateTime={line.at}>{when(line.at)}</time>
       </header>
       <strong>{line.text}</strong>
+      {line.file ? <Paper id={line.id} /> : null}
       <p>{line.said}</p>
       <small>{timesOf(line).join(' · ')}</small>
     </li>

@@ -258,7 +258,7 @@ export function AssistantSection() {
             </div>
           </DeskGroupV1>
           <DeskGroupV1 label="Treino">
-            {rule(`Guardar os pedidos por ${ASKED_DAYS_V1} dias`, 'keeps')}
+            {rule(`Guardar os pedidos e os arquivos por ${ASKED_DAYS_V1} dias`, 'keeps')}
           </DeskGroupV1>
         </DeskPanelV1>
       }
