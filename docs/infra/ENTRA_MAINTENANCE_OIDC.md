@@ -124,7 +124,7 @@ Executar uma rotação por alvo por vez: `rotate` → conferir run/deploy → `f
 
 ### Prazo e aviso
 
-Cada certificado vale 180 dias, e o servidor usa o mais novo do alvo. Vencidos os dois do Web, ninguém entra no Centro nem no Portal do Professor. A auditoria diária só anota "vence em breve" no resumo de uma execução verde do GitHub, que ninguém da escola vê; por isso a **Saúde do Centro** mostra até quando vale o primeiro alvo a vencer (cartão "Chave do login") e fica amarela 45 dias antes e vermelha 10 dias antes, na página e no ponto da coluna lateral (responsável, 31/12/2026).
+Cada certificado vale 180 dias, e o servidor usa o mais novo do alvo. Vencidos os dois do Web, ninguém entra no Centro nem no Portal do Professor. A auditoria diária só anota "vence em breve" no resumo de uma execução verde do GitHub, que ninguém da escola vê; por isso a **Saúde do Centro** mostra até quando vale o primeiro alvo a vencer (cartão "Chaves da Microsoft") e fica amarela 45 dias antes e vermelha 10 dias antes, na página e no ponto da coluna lateral (responsável, 31/12/2026).
 
 ## Reparo de certificado órfão
 
