@@ -95,6 +95,23 @@ it('keeps absent data unknown while the first read is pending', async () => {
   expect(readHealth.mock.calls[0]![1]?.signal?.aborted).toBe(true);
 });
 
+it('shows until when the key of the sign-in lasts, and says so before it ends', async () => {
+  render(page());
+  await flush();
+  expect(readHealth.mock.calls[0]![1]?.body).toBe('{"keys":true}');
+  expect(metric('Chave do login').getByText('Sem dados', { selector: 'h3' })).toBeTruthy();
+  expect(screen.getByRole('heading', { name: 'Verificações básicas normais' })).toBeTruthy();
+  readHealth.mockImplementation(async () =>
+    Response.json({ ...sample(), microsoftKeysUntil: '2026-10-21T02:00:00.000Z' }),
+  );
+  await advance(5_000);
+  fireEvent.click(screen.getByRole('button', { name: 'Atualizar' }));
+  await flush();
+  expect(metric('Chave do login').getByText('Até 20/10/2026')).toBeTruthy();
+  expect(metric('Chave do login').getByText('Atenção')).toBeTruthy();
+  expect(screen.getByRole('heading', { name: 'Há pontos de atenção' })).toBeTruthy();
+});
+
 it('does not read monitoring without area.saude', async () => {
   render(page(CAPABILITIES.filter((item) => item !== 'area.saude')));
   await flush();

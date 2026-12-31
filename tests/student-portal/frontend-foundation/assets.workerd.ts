@@ -20,9 +20,10 @@ it('serves real student HTML and hashed assets on root and access without exposi
   expect(access.status).toBe(200);
   expect(await access.text()).toBe(html);
   const paths = [...html.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/gu)].map((m) => m[1]!);
-  // Script, stylesheet, the crest favicon + home-screen icon (hashed PNGs), and the preloaded
-  // library pieces kept apart from the Portal's own code (issue #1426, 39).
-  expect(paths).toHaveLength(8);
+  // Script, the one that opens the page again without it (build/open-again-v1.ts), stylesheet, the
+  // crest favicon + home-screen icon (hashed PNGs), and the preloaded library pieces kept apart from
+  // the Portal's own code (issue #1426, 39).
+  expect(paths).toHaveLength(9);
   for (const piece of ['react-', 'ui-', 'zod-'])
     expect(paths.some((path) => path.startsWith(`/assets/${piece}`))).toBe(true);
   expect(paths.filter((path) => path.endsWith('.png'))).toHaveLength(2);

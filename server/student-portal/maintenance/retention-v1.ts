@@ -1,6 +1,9 @@
 import { z } from 'zod';
 import type { StudentPortalPostgresSqlV1 } from '../persistence/postgres-persistence-v1';
 
+/** The retention cleanups run every this many minutes (the scheduled minute itself runs every minute). */
+export const PORTAL_CLEANUP_EVERY_MINUTES_V1 = 10;
+
 /** Independent, bounded single-statement transactions sent together; repeat until drained.
  * No account or revision-ledger deletion. Portal entries (sessions) leave 5 months after the
  * login once they are revoked or expired (owner decision D06 of 29/11/2026); a valid session stays. */

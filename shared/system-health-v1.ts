@@ -34,6 +34,9 @@ export type SystemHealthSnapshotV1 = {
   portalReadState: 'ok' | 'unavailable' | 'unconfigured';
   portal: PortalMonitorSampleV1 | null;
   publicEntry: PublicEntrySampleV1;
+  /** When the first of the school's keys at Microsoft ends (null: none here), told to a page that
+   * asks for it (an older open page refuses a field it does not know). */
+  microsoftKeysUntil?: string | null;
 };
 export const SYSTEM_HEALTH_TTL_MS_V1 = 30_000;
 const SYSTEM_HEALTH_STALE_MS_V1 = 120_000;
@@ -136,13 +139,19 @@ function isPublicEntry(value: unknown): value is PublicEntrySampleV1 {
   if (value.outcome === 'http-error') return value.status !== 200;
   return value.status === 200;
 }
+const snapshotKeys = [
+  'schemaVersion',
+  'generatedAt',
+  'portalReadState',
+  'portal',
+  'publicEntry',
+] as const;
 export function isSystemHealthSnapshotV1(value: unknown): value is SystemHealthSnapshotV1 {
-  if (
-    !record(value) ||
-    !exact(value, ['schemaVersion', 'generatedAt', 'portalReadState', 'portal', 'publicEntry'])
-  )
-    return false;
+  if (!record(value)) return false;
+  const keys = Object.hasOwn(value, 'microsoftKeysUntil');
+  if (!exact(value, keys ? [...snapshotKeys, 'microsoftKeysUntil'] : snapshotKeys)) return false;
   return (
+    (!keys || value.microsoftKeysUntil === null || isHealthInstantV1(value.microsoftKeysUntil)) &&
     value.schemaVersion === 1 &&
     isHealthInstantV1(value.generatedAt) &&
     oneOf(value.portalReadState, ['ok', 'unavailable', 'unconfigured']) &&
@@ -172,11 +181,20 @@ export function healthSnapshotFreshV1(snapshot: SystemHealthSnapshotV1, now: num
     (!entry.observedAt || sampleIsFreshV1(entry.observedAt, now))
   );
 }
+/** A key is renewed long before it ends: near the end, something stopped renewing it. */
+export function microsoftKeysStateV1(until: string | null | undefined, now: number): HealthStateV1 {
+  if (!until) return 'unknown';
+  const days = (Date.parse(until) - now) / 86_400_000;
+  if (days > 45) return 'normal';
+  return days > 10 ? 'attention' : 'critical';
+}
 export function systemHealthStateV1(snapshot: SystemHealthSnapshotV1, now: number): HealthStateV1 {
   const portal = snapshot.portal;
   const entry = snapshot.publicEntry;
   if (!healthSnapshotFreshV1(snapshot, now)) return 'unknown';
+  const keys = microsoftKeysStateV1(snapshot.microsoftKeysUntil, now);
   if (
+    keys === 'critical' ||
     entry.outcome === 'http-error' ||
     entry.outcome === 'unexpected-response' ||
     portal?.database === 'unavailable' ||
@@ -184,10 +202,11 @@ export function systemHealthStateV1(snapshot: SystemHealthSnapshotV1, now: numbe
   )
     return 'critical';
   if (
-    portal &&
-    (!portal.servingEnabled ||
-      !portal.credentialsConfigured ||
-      portal.maintenance?.status === 'attention')
+    keys === 'attention' ||
+    (portal &&
+      (!portal.servingEnabled ||
+        !portal.credentialsConfigured ||
+        portal.maintenance?.status === 'attention'))
   )
     return 'attention';
   if (
