@@ -145,6 +145,19 @@ describe('who is in some way', () => {
       `Com faltas no mês acima de 5 e abaixo de 60% no 1º trimestre, no 6A: ${both.length} de 28`,
     );
   });
+  it('is below in one assessment for what it is worth', () => {
+    openSchool(invented());
+    const at = known('sala');
+    const prova = at.termOf('1').parts.find(({ name }) => name === 'Prova')!;
+    const marks = at.grades[1]!.map(({ marks }) => marks[prova.id]);
+    const least = prova.max! * 0.6;
+    const below = marks.filter((mark) => mark === 'NF' || (mark !== undefined && mark < least));
+    const where = [{ of: 'below', part: 'prova', is: '=', value: 1 } as const];
+    const { line, found } = read({ ...STUDENTS, of: 'mark', part: 'prova', where }, at);
+    expect(line).toContain(`Abaixo de 60% em Prova no 1º trimestre, no 6A: ${below.length} de 28`);
+    expect(found).toHaveLength(below.length);
+    expect(below.length).toBeGreaterThan(0);
+  });
   it('is nobody, and that is said', () => {
     openSchool(invented());
     const full = { of: 'mark', part: 'prova', is: '>', value: 8 } as const;

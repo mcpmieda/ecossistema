@@ -2,7 +2,9 @@ import type { AssistantActionV1, WhenV1 } from '../../../shared/teachers/assista
 import { plainV1 } from '../../../shared/teachers/names-v1';
 import { SCHOOL, type ClassTerm } from '../school';
 import { ALL } from './answers';
+import { begun } from './measures';
 import { partIn } from './understand';
+import { asWords, plainly } from './wordings';
 
 /*
  * How a question is read: the classes and the period it is of, and its pieces, taken one by one. What is
@@ -11,35 +13,41 @@ import { partIn } from './understand';
 export const setOf = (words: string) => new Set(words.split(/\s+/u));
 /** What may be said around a question without changing it. */
 export const AROUND = setOf(
-  `quem quais qual que quanto quantos quantas o a os as um uma e eh eu me mim foi foram sao esta estao ta tao
-  tem tenho teve tiveram tirou tiraram ficou ficaram com de do da dos das no nu na nos nas em pra pro para agora
-  ainda aqui daqui cade diga diz fala fale mostra mostre mostrar lista liste listar ver veja quero queria
-  saber sera meus aluno alunos alguem turma turmas gente ai la entao robo voce pode poderia dizer falar nome nomes mas`,
+  `quem quais qual que quanto quantos quantas o a os as um uma e eh eu me mim foi foram sao esta estao ta tao tem
+  tenho teve tiveram tirou tiraram ficou ficaram com de do da dos das no nu na nos nas em pra pro para agora
+  ainda aqui daqui cade diga diz fala fale mostra mostre mostrar lista liste listar ver ve veja quero queria
+  saber sera meu minha meus minhas aluno alunos alguem aqueles turma gente ai la entao se robo voce pode
+  poderia consegue gostaria preciso dizer falar nome nomes mas ha algum alguns existe existem ali anda andam
+  muito muita muitos muitas bastante demais`,
 );
 /** And around what goes on from the question before: "eu falo da nota do ano". */
 export const AGAIN = setOf(
-  `e mas nao eu quis dizer falo falei digo assim em relacao a o as os nota notas seria era sobre agora entao
-  quero queria de do da dos das no na nos nas so com isso mesmo quanto qual quais como fica ficou sao`,
+  `e mas eu quis dizer falo falei digo assim em relacao a o as os nota notas seria era sobre agora entao
+  quero queria de do da dos das no na nos nas so com mesmo quanto qual quais como fica ficou sao`,
 );
 
-const PLEASE = /\bpor favor\b/u;
-export const asWords = (some: string) => new RegExp(String.raw`\b(?:${some})\b`, 'u');
 const YEAR = asWords('(?:(?:n?[do]|n?es[st]e|de) )?ano(?: (?:todo|inteiro|letivo))?|anual|direto');
 /** "Em 2026", in 2026. */
 const thisYear = () => new RegExp(String.raw`\b(?:em |de )?${SCHOOL.year}\b`, 'u');
 /** "1º", "segundo", and what of. */
-const NTH = String.raw`(?:([123])\s?[ºo°]?|(primeiro|segundo|terceiro))`;
+const NTH = String.raw`(?:([123])(?:\s?[ºo°])?|(primeiro|segundo|terceiro))`;
 const UNIT = '(?: (?:tri(?:mestre)?|unidade))';
 export const TERM = new RegExp(String.raw`\b(?:n?d?o )?${NTH}${UNIT}\b`, 'u');
-/** "No terceiro", with nothing after it. */
+/** "No terceiro", with nothing after it. "O terceiro", alone, may be who comes third. */
 export const NTH_ALONE = /\b[dn]?o (?:([123])[ºo°]|(primeiro|segundo|terceiro))(?=[\s.?!]*$)/u;
+const IN_NTH = /\b[dn]o (?:([123])[ºo°]|(primeiro|segundo|terceiro))(?=[\s.?!]*$)/u;
 const THIS_TERM = /\b(?:n?d?[eo]s[st]e|n?d?o) tri(?:mestre)?(?: atual)?\b/u;
+const LAST_TERM = /\b(?:tri(?:mestre)?|unidade) (?:passad[oa]|anterior)\b/u;
 /** The one in sight, as when none is said. */
-const THIS_CLASS = /\b[nd]?es[st]a (?:turma|sala)\b/u;
+const THIS_CLASS = /\b[nd]?es[st]a turma\b/u;
+export const THIS_CLASS_SAID = /\b[nd]?es[st]a (?:turma|sala)\b/iu;
 /** Each apart from the others. */
-export const EACH = /\b(?:por|(?:em |de |na )?cada) (?:turma|sala|classe)\b/u;
-const EVERYWHERE =
-  /\b(?:todas )?(?:as )?minhas turmas(?: todas)?\b|\btodas as turmas\b|\bem alguma turma\b/u;
+export const EACH = /\b(?:por|(?:em |de |na )?cada) turma\b/u;
+const EVERYWHERE = asWords(
+  '(?:todas )?(?:as )?minhas turmas(?: todas)?|todas as turmas|em alguma turma|[nd]as turmas',
+);
+/** Where who was just told is: "quem mais faltou lá?". */
+const THERE = /\bla[\s?.!]*$/u;
 const SCHOOL_YEARS = ['sexto', 'setimo', 'oitavo', 'nono'];
 const SCHOOL_YEAR = asWords(
   '(?:(?:[dn]?[oa]s?|de|em) )?(?:([6-9])[ºo°]? anos?|(sexto|setimo|oitavo|nono)(?:s? anos?|s))',
@@ -47,6 +55,13 @@ const SCHOOL_YEAR = asWords(
 /** "Do 1º pro 2º trimestre": what changed in the second of them. */
 const SPAN = new RegExp(
   String.raw`\b(?:d?o )?${NTH}${UNIT}? (?:para|pra|pro|ao)(?: o)? ${NTH}${UNIT}?\b`,
+  'u',
+);
+/** What changed is from the one before, when nothing else is said. */
+const SINCE_BEFORE = /\bdesde antes\b/u;
+/** From the first of them until now it is the change of the whole year. */
+const SINCE_FIRST = new RegExp(
+  String.raw`\b(?:desde o|do) (?:primeiro|1[ºo°]?)${UNIT}(?: (?:pra|para) (?:ca|agora))\b`,
   'u',
 );
 const ORDER = ['primeiro', 'segundo', 'terceiro'];
@@ -66,14 +81,21 @@ export const COUNTED = [
 export const isSaid = (said: string, ways: readonly RegExp[]) =>
   ways.some((words) => words.test(said));
 
-/** Who is ill, or gave something, passed nothing. */
-const NOT_PASSED = /\bpass(?:ou|aram|ando) (?:mal|aqui|a lista)\b(?! nes)/u;
+/** Who is ill, gave something or went on to another year passed nothing of this one. */
+const NOT_PASSED = asWords(
+  'pass(?:ou|aram|ando) (?:mal|aqui|a lista)(?! nes)|(?:pass(?:ou|aram|ando)|aprovad[oa]s?) (?:pr[ao]|para)(?! (?:a )?(?:recup|final))',
+);
 /** A text that gives its pieces one by one: what is left has to be known. */
 export function pieces(said: string) {
-  let text = ` ${plainV1(said)
-    .replace(/\bnum (?=f[ei]z|fo[ir]|pass|ve[im]|apar)/gu, 'nao ')
-    .replace(/\b(primeir|segund|terceir)a (?=unidade\b)/gu, '$1o ')
-    .replace(PLEASE, ' ')} `;
+  let text = ` ${plainly(
+    plainV1(said)
+      // "Fala direto quem tá abaixo" is of no year.
+      .replace(/\b(fal[ae]|di[zg]a?|respond[ae]|mostr[ae]) direto\b/gu, '$1')
+      .replace(/\bnum (?=f[ei]z|fo[ir]|pass|ve[im]|apar)/gu, 'nao ')
+      .replace(/\b(primeir|segund|terceir)a (?=unidade\b)/gu, '$1o ')
+      // The commas, but the one of a number.
+      .replace(/[,;:](?=\s|$)/gu, ''),
+  )} `;
   const isOther = NOT_PASSED.test(text);
   return {
     /** What was found, and `mark` in its place. */
@@ -130,17 +152,23 @@ export const termOf = (number: string | undefined, word: string | undefined) =>
 export function whenIn(text: Pieces, shown: ClassTerm): WhenV1 {
   // "No ano de 2026" says it twice.
   if ([YEAR, thisYear()].filter((words) => text.take(words)).length) return 'year';
-  const said = text.take(TERM) ?? text.take(NTH_ALONE);
+  const said = text.take(TERM) ?? text.take(IN_NTH);
   if (said) return String(termOf(said[1], said[2])) as WhenV1;
+  if (shown.id > 1 && text.take(LAST_TERM)) return String(shown.id - 1) as WhenV1;
   return text.take(THIS_TERM) ? (String(shown.id) as WhenV1) : '';
 }
 /** When something changed: in a trimester, from the one before. Of others, or of the year, Claude reads it. */
 export function changedIn(text: Pieces, shown: ClassTerm): WhenV1 | null {
+  text.take(SINCE_BEFORE);
   const said = text.take(SPAN);
+  const isSinceFirst = !said && text.take(SINCE_FIRST) !== null;
   const when = whenIn(text, shown);
+  if (isSinceFirst) return when ? null : 'year';
   if (!said) return when === 'year' ? null : when;
-  const last = termOf(said[3], said[4]);
-  return !when && last === termOf(said[1], said[2]) + 1 ? (String(last) as WhenV1) : null;
+  const [first, last] = [termOf(said[1], said[2]), termOf(said[3], said[4])];
+  if (when) return null;
+  if (last === first + 1) return String(last) as WhenV1;
+  return first === 1 && last === begun().at(-1)!.id ? 'year' : null;
 }
 /** The classes of a question: with none, the one in sight or all of them. Null when "nessa turma" is of
  * nobody's. With a class that was said, "todas as turmas" stays there, and nobody here knows it. "No nono
@@ -149,6 +177,7 @@ export function changedIn(text: Pieces, shown: ClassTerm): WhenV1 | null {
 export function placesIn(text: Pieces, { named, inSight, last }: At): string[] | null {
   if (named) return [named];
   if (text.take(THIS_CLASS)) return inSight ? [] : spokenOf(last);
+  if (last && text.take(THERE)) return spokenOf(last);
   const isAll = text.take(EVERYWHERE) !== null;
   const said = text.take(SCHOOL_YEAR);
   if (!said) return isAll ? [ALL] : [];
@@ -175,6 +204,7 @@ export function samePlaces(
   { inSight, last, isGoingOn }: At,
   ways: readonly RegExp[] = [GOES_ON, ...COUNTED],
 ): string[] {
-  const isSame = (!inSight && isGoingOn) || isSaid(said, ways);
+  const isHere = inSight && THIS_CLASS_SAID.test(said);
+  const isSame = !isHere && ((!inSight && isGoingOn) || isSaid(said, ways));
   return isSame && !places.length ? talkedOf(last) : places;
 }

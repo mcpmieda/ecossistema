@@ -12,7 +12,7 @@ import {
   type Student,
 } from '../school';
 import { subjectName } from '../subjects';
-import { hasStarted, passingShare, standingOf } from './standing';
+import { hasStarted, levelIn, passingShare, standingOf } from './standing';
 import { partCalled } from './understand';
 
 /*
@@ -106,6 +106,16 @@ export const isOfEnd = ({ of }: Pick<MeasureV1, 'of'>) => of === 'final' || of i
 export const IN_IT = new Set<MeasureV1['of']>(['recovery', 'pending', 'missed']);
 export const tookIt = ({ of, value }: ActionV1<'students'>['where'][number]) =>
   IN_IT.has(of) && value === 1;
+/** Whether a student is below in an assessment, for what it is worth, as each grade is colored; null without a
+ * grade in it. */
+function belowIn(student: Student, part: string, terms: readonly ClassTerm[]): number | null {
+  const levels = terms.flatMap((term) => {
+    const own = partCalled(part, term);
+    return own ? [levelIn(markOf(student, own.id), own, term)] : [];
+  });
+  const level = levels.find((one) => one !== 'none');
+  return level ? Number(level === 'below') : null;
+}
 /** What a student has of something in a period; null while there is nothing, or the class has not that
  * assessment. */
 export function valueOf(
@@ -139,6 +149,9 @@ export function valueOf(
       const marks = parts.map(({ id }) => markOf(student, id)).filter((mark) => mark !== null);
       return marks.length ? round(total(marks.map((mark) => (mark === 'NF' ? 0 : mark)))) : null;
     }
+    case 'below':
+      if (part) return belowIn(student, part, terms);
+      return sumOf(student, terms, period)?.below ?? null;
     case 'undone':
       return parts.filter((one) => markOf(student, one.id) === 'NF' && !isSpared(one)).length;
     case 'blank':
@@ -287,7 +300,8 @@ const toLeast = ({ is, value }: Condition) =>
 export function conditionOf(condition: Condition): string {
   const { of, part, is, value } = condition;
   const hasOne = holds(condition, 1);
-  if (of === 'below') return hasOne ? `abaixo de ${passing()}` : `com ${passing()} ou mais`;
+  if (of === 'below')
+    return (hasOne ? `abaixo de ${passing()}` : `com ${passing()} ou mais`) + ofPart(part);
   if (isEither(condition)) return small(WORDS[of][hasOne ? 'most' : 'least']);
   if (of === 'change' && value === 0) return is.startsWith('<') ? 'em queda' : 'em alta';
   const some = hasOne && !holds(condition, 0) ? someOf(condition) : null;

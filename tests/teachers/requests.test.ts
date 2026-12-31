@@ -156,6 +156,20 @@ describe('the grades of a request', () => {
     ['coloca 8 na nota do Davi', ['3=8']],
     ['o doze tirou oito', ['12=8']],
     ['número um tirou vinte e cinco', ['1=25']],
+    // The same for several, each named.
+    ['o Davi e o 12 tiraram 8', ['3=8', '12=8']],
+    ['8 pro Davi e pro 12', ['3=8', '12=8']],
+    ['8 pro Davi, João Pedro e pro 12', ['3=8', '4=8', '12=8']],
+    ['8 pro Davi e 7 pro 12', ['3=8', '12=7']],
+    ['8 na prova do Davi e do João Pedro', ['3=8', '4=8']],
+    ['o Davi e o João Pedro não fizeram, o 12 tirou 5', ['3=NF', '4=NF', '12=5']],
+    ['o Davi tirou 8 e o João Pedro também', ['3=8', '4=8']],
+    // Put right.
+    ['o Davi, coloca 8', ['3=8']],
+    ['errei a do Davi, troca por 7,5', ['3=7.5']],
+    ['a nota do Davi é 6 e não 9', ['3=6']],
+    ['coloca 8 no Davi', ['3=8']],
+    ['acabei de corrigir a prova: Davi 8, o 12 tirou 7', ['3=8', '12=7']],
   ])('are the ones that were said: %s', (text, grades) => {
     expect(gradesOf(text)).toEqual(grades);
     expect(said(text).unread).toBeNull();
@@ -183,6 +197,11 @@ describe('the grades of a request', () => {
     'coloca a nota do 4 para o 5',
     '4 para 5',
     'troca 3 com 4',
+    'troca o Davi com o João Pedro',
+    'Davi, coloca 8 pro João Pedro',
+    // Of both, or was the first one not heard?
+    'o Davi e o João Pedro 8',
+    'menos 2 pro Davi',
     'muda o Davi para o 8',
     // Whose is the one in the middle?
     'tirou 8 o Davi tirou 7',
@@ -192,9 +211,40 @@ describe('the grades of a request', () => {
     'o 3 tirou menos 5',
     'o 3 tirou 8 e reserva o projetor',
     'Quem está quase nos 18,0?',
+    // It is what was wrong, and not what it becomes.
+    'errei o 8 do Davi',
+    'corrige a nota 8 do Davi',
+    'muda o 8 do 12',
+    '8 pro Davi, errei, 8 pro 12',
+    // "Oito... não, nove".
+    'o Davi tirou 8 não 9',
+    // How many they are, and not the number of one of them.
+    '8 pros dois',
+    'a nota dos dois é 8',
+    'três faltaram',
+    'todo mundo tirou 8 menos dois',
+    'todo mundo tirou 8 menos 3 que não fizeram',
+    'todo mundo tirou 10, menos na prova',
+    // One more, or one less.
+    'um ponto pro Davi',
+    '1 ponto pra todo mundo',
+    'o Davi com 1 ponto a menos',
+    'o número do Davi é 1',
+    'n coloca 8 p davi',
+    '8 p davi, joão pedro n',
   ])('are none when something is not understood: %s', (text) => {
     expect(gradesOf(text)).toEqual([]);
     expect(said(text).unread).toBeTruthy();
+  });
+  it('are none in what is asked, in what was done nor in what is taken away', () => {
+    for (const text of [
+      'por que o Davi tirou 8',
+      'o Davi faltou por quê',
+      'o que o Davi não fez',
+      'o Davi fez 2 provas',
+    ])
+      expect([text, said(text).isNone]).toEqual([text, true]);
+    expect(gradesOf('do Davi tira 2 pontos', true)).toEqual([]);
   });
   it('go to the assessment that was named', () => {
     expect(said('simulado: o 3 tirou 5').part).toBe(SIMULADO);
@@ -241,6 +291,27 @@ describe('where to go', () => {
     expect(term('vai para o terceiro trimestre')).toEqual([3, null]);
     expect(term('recuperação final')).toEqual([4, 'notas']);
   });
+  it('is a page by what teachers call it', () => {
+    for (const [text, page] of [
+      ['me leva pra planilha de notas', 'notas'],
+      ['quero lançar as notas', 'notas'],
+      ['cadê o mapa de sala', 'mapa'],
+      ['onde cada aluno senta', 'mapa'],
+      ['como faço pra ver a minha agenda', 'semana'],
+      // Today is when, and not where.
+      ['quero lançar as notas hoje', 'notas'],
+      ['abre as notas de novo', 'notas'],
+      ['abre o mapa da escola', 'escola'],
+    ] as const)
+      expect([text, said(text).page]).toEqual([text, page]);
+    for (const text of [
+      'senta',
+      'preciso trocar de sala',
+      'a escola abre hoje?',
+      'coloca um aluno na sala',
+    ])
+      expect([text, said(text).isNone]).toEqual([text, true]);
+  });
   it('is a page by its name alone, and never one of a question', () => {
     expect(said('mudar as notas do').page).toBe('notas');
     expect(said('a semana').page).toBe('semana');
@@ -273,7 +344,60 @@ describe('bookings', () => {
     // It says "reserva" too, and is the other way round.
     expect(ask('cancela a reserva do projetor de quinta')).toEqual(wish('projetor', 4, true));
     expect(ask('não vou usar a sala de vídeo')).toEqual(wish('sala', null, true));
+    expect(ask('n quero mais o projetor')).toEqual(wish('projetor', null, true));
+    expect(ask('agenda o projetor pra amanhã')).toEqual(wish('projetor', 4));
+    expect(ask('tem como reservar o projetor amanhã?')).toEqual(wish('projetor', 4));
     expect(ask('o projetor queimou')).toBeUndefined();
+    // As it is said, and as the microphone writes it.
+    expect(ask('oi robô, já reserva o projetor pra amanhã por favor')).toEqual(wish('projetor', 4));
+    expect(ask('vou precisar da sala de vídeo na segunda-feira')).toEqual(wish('sala', 1));
+    expect(ask('reserva o projeto amanhã')).toEqual(wish('projetor', 4));
+    expect(ask('não vou usar o projetor amanhã, pode cancelar')).toEqual(wish('projetor', 4, true));
+  });
+  it('is only what was ordered, with every word of it known', () => {
+    for (const text of [
+      // Not yet, not here, or not to the robot.
+      'reserva o projetor só se chover amanhã',
+      'me lembra de reservar o projetor amanhã',
+      'acabei de reservar o projetor pra amanhã',
+      'devo reservar o projetor amanhã?',
+      'é preciso reservar o projetor?',
+      'por que reservar o projetor',
+      'fala pra Marta reservar o projetor',
+      // Of the thing itself.
+      'preciso do cabo do projetor',
+      'preciso devolver o projetor amanhã',
+      'quero comprar um projetor',
+      // Another day, another lesson, or more than one.
+      'reserva o projetor pra depois de amanhã',
+      'reserva a sala de vídeo na próxima quarta',
+      'reserva o projetor pra sexta da semana que vem',
+      'preciso do datashow amanhã na segunda aula',
+      'reserva o projetor pra prova',
+      'preciso da sala de vídeo pro simulado',
+      'reserva o projetor pra minha última aula de hoje',
+      'reserva o projetor pra amanhã e pra sexta',
+      'reserva o projetor e a sala de vídeo pra sexta',
+      'não quero o projetor, quero a sala de vídeo amanhã',
+      // Kept, and not given back.
+      'não cancela o projetor de amanhã',
+      'não é pra cancelar o projetor',
+      'cancela o projetor da Marta amanhã',
+    ])
+      expect([text, ask(text)]).toEqual([text, undefined]);
+  });
+  it('takes nothing when it is only asked about: it shows them', () => {
+    for (const text of [
+      'quem reservou o projetor?',
+      'o projetor 2 tá reservado?',
+      'tem projetor livre amanhã?',
+      'já reservei a sala de vídeo?',
+      'consegui reservar o projetor?',
+      'mostra as reservas da sala de vídeo',
+      'abre a agenda do projetor',
+      'quando eu cancelei a reserva do projetor?',
+    ])
+      expect([text, said(text).page, ask(text)]).toEqual([text, 'semana', undefined]);
   });
   it('takes the next lesson of the class, and never one that is over', () => {
     const place = placeFor(free, 'sala', { group: second.id, weekday: null, now: NOW });

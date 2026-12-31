@@ -159,13 +159,29 @@ const GOT = /tiro?u?$/u;
 /** Where no class and no name begins. */
 const IS_ASKED = /^(?:quem|qual|quais|que|quant[oa]s?|como|onde|quando)$/iu;
 /** A thing is where something was not understood: "a prova" and "a Ana" are what they are. */
-const isTaken = ({ inside }: Piece) =>
+const isTaken = ({ inside, before, text }: Piece) =>
   isOnTheWay(inside[0]!.word) ||
   IS_ASKED.test(inside[0]!.word) ||
+  /\bde novo\b/iu.test(`${before} ${text}`) ||
   inside.every(({ isUsual }) => isUsual) ||
   inside.some(({ word }) => isGetting(word));
-/** "9", "nove e", "9 e meio" and "9,6" are no class. */
-const IS_NUMBER = /^(?:\d+|sete?|seis|oito|nove)(?: [ae](?: mei[oa])?)?$|\d[.,]\d/iu;
+/** "9", "nove e", "9 e meio", "9,6", "8 é do", "8 não 9" and "errei, é 9" are no class: its letter comes last. */
+const NUMBERS = [
+  /^(?:\d+|sete?|seis|oito|nove)(?: (?:[ae]|[ae] mei[oa]|é|é d[ao]))?$/iu,
+  /\d[.,]\d/u,
+  /\s\d{1,2}$/u,
+];
+/** What sounds like something of the school, and is what it is: "outra turma" is none that was said, and there is
+ * nothing here of "os avisos". */
+const IS_ITSELF = new Set(
+  `outro outra outros outras chamada aviso avisos video videos slide slides sistema site camera foto fotos menu youtube
+  atestado ata edital seminario seminarios aniversario aniversarios conteudo conteudos calendario portal projetores
+  projeto projetos diretoria secretaria tela proximo ultimo ultima mesma patio ginasio mochila cadeado ventilador desenho receita
+  exercicio assunto resposta monitor inspetor extintor folhas dias fila botas silencio animada desanimada atenta boa
+  doida otima agitada quieta cheia vazia ansiosa nervosa intimidada estimulada estressada esquisita`.split(
+    /\s+/u,
+  ),
+);
 /** What comes before a class, or opens one. */
 const BEFORE_CLASS = /^(?:[nd][ao]|pr[ao]|ao|turma)$/iu;
 const FEW = 3;
@@ -181,7 +197,7 @@ const isOpening = ({ isOpened, after }: Piece) => isOpened && !after;
 const isWhole = (piece: Piece) =>
   isOpening(piece) && / [ae]$/iu.test(piece.text) && /^[nd]?[ao]$/iu.test(piece.before);
 const isClassHere = (piece: Piece) =>
-  !isGetting(piece.before) && (!IS_NUMBER.test(piece.text) || isWhole(piece));
+  !isGetting(piece.before) && (!NUMBERS.some((one) => one.test(piece.text)) || isWhole(piece));
 /** Where a class is said, also one far from what was heard. Of words that are said of anything, as in "abre
  * pra mim eu não sei", only where there is nothing else it may be. */
 const isPlace = (piece: Piece) => {
@@ -250,11 +266,13 @@ export function swapsIn(
     const left = leftOf(piece.text);
     return left === piece.text || wordsIn(left).some(({ word }) => !isPlain(word));
   };
-  if (wordsIn(clean).length > WORDS) return [];
+  // With every word of it known, "muda de turma" was heard well.
+  if (wordsIn(clean).length > WORDS || isOnTheWay(clean)) return [];
   const pieces = piecesOf(clean, hasClass ? rest : clean);
   const swaps = pieces.flatMap((piece): Swap[] => {
     const { text, sounds, from, to, inside } = piece;
-    if (inside.some(({ word }) => TO_THE_ROOM.test(word))) return [];
+    if (inside.some(({ word }) => TO_THE_ROOM.test(word) || IS_ITSELF.has(plainV1(word))))
+      return [];
     const at = { piece: text, from, to, hasNumber: /\d/u.test(text) };
     const isOne = !hasClass && isClassHere(piece);
     const ofYear = isOne ? things.filter(({ year }) => year?.includes(sounds)) : [];

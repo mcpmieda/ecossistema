@@ -1,5 +1,5 @@
 import type { AssistantActionV1 } from '../../../shared/teachers/assistant-v1';
-import { maskerV1 } from '../../../shared/teachers/names-v1';
+import { maskerV1, plainV1 } from '../../../shared/teachers/names-v1';
 import { SCHOOL, type ClassTerm, type Part, type SchoolClass, type Student } from '../school';
 import { readAction } from './actions';
 import type { Known } from './answers';
@@ -19,6 +19,7 @@ import { fluent } from './speech';
 import {
   classIn,
   isOnTheWay,
+  NOTHING,
   partIn,
   understand,
   type Card,
@@ -75,8 +76,16 @@ export type Heard = {
 };
 /** A name, with everybody it may be of. */
 export const NAMED = /\{\w+:\d+\}(?:\|\{\w+:\d+\})*/gu;
-/** Somebody by the number in the call. */
-const NUMBERED = /(?<!\p{L})(?:n(?:[uú]mero|[º°.])?|alun[oa](?: n[uú]mero)?) (\d{1,2})(?!\d)/giu;
+/** Somebody by the number in the call: "o número 7", and "quantas faltas o 7 tem". */
+const BY_NUMBER = [
+  'n(?:[uú]mero|[º°.])?',
+  'alun[oa](?: n[uú]mero)?',
+  String.raw`(?<=\bfaltas )[oa](?= \d+ te(?:m|ve)\b)`,
+];
+const NUMBERED = new RegExp(
+  String.raw`(?<!\p{L})(?:${BY_NUMBER.join('|')}) (\d{1,2})(?!\d)`,
+  'giu',
+);
 /** Everybody in the teacher's classes, each class once: the same until a grade changes. */
 type Somebody = { code: string; number: number; name: string };
 const EVERYBODY = new WeakMap<Known['grades'], readonly Somebody[]>();
@@ -172,35 +181,72 @@ type Alone = { isRead: boolean; reading: Reading | string | null; did: Assistant
 /** Nothing but a page to open. */
 const isPage = ({ page, open, lens, marks, doubts, booking }: Reading) =>
   (page ?? open ?? lens) !== null && !booking && marks.length + doubts.length === 0;
-const NEXT = /^\s*[eé]\s+(?:[ao]s?\s+)?\p{L}+[\s.?!]*$/iu;
+const SMALL = new Set('e a o as os da de do na no aqui'.split(' '));
+/** "E hoje?", "e da semana?", "da escola?": with one word of its own, it goes on from the answer before. */
+function isNext(request: string): boolean {
+  const words = plainV1(request).match(/[a-z\d]+/gu) ?? [];
+  return (
+    /^(?:e|[dn][ao])$/u.test(words[0] ?? '') && words.slice(0, -1).every((one) => SMALL.has(one))
+  );
+}
+/** "Entendeu, Davi?", "peraí, Davi": with nothing else said of them, it is said to them. */
+const TO_THEM = /\b(?:hein|ne|entendeu|(?:es)?perai?)\b/u;
+const isGrades = ({ marks, doubts }: Reading) => marks.length + doubts.length > 0;
+/** Where the class was. */
+const GAP = /\s{4,}/u;
+const ALL_OF_THEM = /\b(?:todos|todo mundo|resto|outros|demais)\b/iu;
+const THEN = /(?:^|\s)(?:agora|depois|tamb[eé]m)(?!\p{L})/iu;
 /** What was done for the request before, whether its answer is still on the page, and if it had nobody. */
 type Talk = { last: AssistantActionV1 | null; isGoingOn?: boolean; isNobody?: boolean };
 const UNREAD: Alone = { isRead: false, reading: null, did: null };
-function aloneIn(
-  { isSpoken, request, named, isSaid, exact, masked, isApart }: Said,
-  { students, term, part }: Aim,
-  known: Known,
-  { last, isGoingOn, isNobody }: Talk,
-): Alone {
+/** With nothing else said of them. */
+function isToThem(masked: string, text: string): boolean {
+  const others = masked.replace(NAMED, ' ').replace(/(?<!\p{L})el[ea](?!\p{L})/giu, ' ');
+  return others !== masked && !/\p{L}{2}/u.test(others) && TO_THEM.test(plainV1(text));
+}
+/** Whether nobody here knows whose it is: on a page of every class, "o 5 tirou 8" and "reserva o projetor"; after a
+ * list, "zero pra todos"; and, with one class for two of them, "o 3 tirou 8 e no 7A o 5 tirou 9", "todos 10, no 7A
+ * também". */
+function isOfWhom(
+  reading: Reading,
+  { request, isSaid, named, masked }: Said,
+  { inSight }: Known,
+  { last, isGoingOn }: Talk,
+  readOf: (words: string) => Reading | null,
+): boolean {
+  if (reading.booking) return !reading.booking.gives && !inSight && !named;
+  if (!isGrades(reading)) return false;
+  if (!inSight && !named && !masked.includes('{')) return true;
+  if (isGoingOn && last?.do === 'students' && ALL_OF_THEM.test(request)) return true;
+  const isGiven = (words: string) => isGrades(readOf(words) ?? NOTHING);
+  const [before = '', ...after] = isSaid ? request.split(GAP) : [];
+  return isGiven(before) && (after.some(isGiven) || THEN.test(request));
+}
+function aloneIn(said: Said, { students, term, part }: Aim, known: Known, talk: Talk): Alone {
+  const { isSpoken, request, named, isSaid, exact, masked, isApart } = said;
+  if (isToThem(masked, said.text)) return UNREAD;
   const question = questionIn(masked, {
     named: exact ? nameOf(exact) : (named?.label ?? ''),
     isOfSubject: named !== null && !isSaid,
     inSight: known.inSight,
     shown: term,
-    last,
-    isGoingOn,
-    isNobody,
+    ...talk,
   });
   if (question) return { isRead: true, reading: readAction(question, known, exact), did: question };
   // Only the class to open was said.
   const isOpened = named !== null && isOnTheWay(request);
   if (isApart) return { ...UNREAD, isRead: isOpened };
-  const own = understand(request, students, term, part, isSpoken);
+  const readOf = (words: string) => understand(words, students, term, part, isSpoken);
+  const own = readOf(request);
+  // "Abre o 7A hoje" is of the class.
+  const reading = isOpened && own.reading?.page === 'hoje' ? null : own.reading;
   // "E hoje?", after an answer, goes on from it, and is no page to open.
-  if (isGoingOn && own.reading && isPage(own.reading) && NEXT.test(request)) return UNREAD;
+  if (talk.isGoingOn && reading && isPage(reading) && isNext(request)) return UNREAD;
+  if (reading && isOfWhom(reading, said, known, talk, (words) => readOf(words).reading))
+    return UNREAD;
   return {
-    isRead: own.reading ? own.reading.unread === null : isOpened,
-    reading: own.reading && { ...own.reading, part: own.part },
+    isRead: reading ? reading.unread === null : isOpened,
+    reading: reading && { ...reading, part: own.part },
     did: null,
   };
 }
