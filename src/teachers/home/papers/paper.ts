@@ -34,6 +34,7 @@ export type Ask = {
   is: 'ask';
   line: string;
   cards: readonly { label: string; choice: Choices }[];
+  isForeign?: boolean;
 };
 /** What is written, and the grades it may be. */
 export type Unsure = { student: Student; text: string; marks: readonly Mark[] };
@@ -52,10 +53,13 @@ export type Sheet = {
   /** As written, of nobody in the class. */
   lost: readonly string[];
 };
-export type Paper = { is: 'refused'; line: string } | Ask | Sheet;
+type Refused = { is: 'refused'; line: string; isForeign: boolean };
+/** It `isForeign` with nobody of the teacher's classes or, until the teacher says of which it is, with only some: it may
+ * be something else, and private. */
+export type Paper = Refused | Ask | Sheet;
 
-const refused = (line: string): Paper => ({ is: 'refused', line });
-const ask = (line: string, cards: Ask['cards']): Paper => ({ is: 'ask', line, cards });
+const refused = (line: string, isForeign = false): Paper => ({ is: 'refused', line, isForeign });
+const ask = (line: string, cards: Ask['cards']): Ask => ({ is: 'ask', line, cards });
 const NO_LIST = 'Não achei uma lista com notas de uma turma sua.';
 const TWO_NAMES = 'Cada linha dessa lista tem dois nomes. Deixe só o do aluno ao lado da nota.';
 const APART = 'As notas dessa lista não estão na linha dos nomes. Confira o arquivo.';
@@ -287,19 +291,27 @@ function namedIn(title: string, target: SchoolClass, term: ClassTerm): Part[] | 
 }
 
 type OfLine = Found & { line: Line };
-/** The lines of a list with whom each is of. The number in the call says which of two it is only when it is right
- * in every other line. */
+/** The lines of a list with whom each is of. The number in the call says which of two it is only when it is right in every
+ * other line, one of them after it, with nobody else in between: from somebody who left to somebody who came, everybody
+ * may have the number of another. */
 function peopleIn(lines: readonly Line[], finder: Finder): OfLine[] {
   const found = lines.map((line): OfLine => ({ line, ...finder.find(line.name) }));
-  const counted = found.filter(({ line, isSure }) => isSure && line.number !== null);
-  const isInStep =
-    counted.length > 2 && counted.every(({ line, students: [one] }) => line.number === one!.number);
+  const counted = found.flatMap(({ line, students: [one], isSure }, index) =>
+    isSure && line.number !== null ? { index, isRight: line.number === one!.number } : [],
+  );
+  const isInStep = counted.length > 2 && counted.every(({ isRight }) => isRight);
+  const isCounted = (index: number) => {
+    const at = counted.findIndex((one) => one.index > index);
+    if (!isInStep || at < 0) return false;
+    const between = found.slice(counted[at - 1]?.index ?? 0, counted[at]!.index);
+    return between.every(({ students }) => students.length > 0);
+  };
   const taken = new Set(found.flatMap(({ students, isSure }) => (isSure ? students : [])));
-  return found.map((one) => {
+  return found.map((one, index) => {
     const { line, students, isSure, isFirst } = one;
     if (isSure) return one;
     const called = students.filter(({ number }) => number === line.number);
-    if (isInStep && called.length === 1) return { line, students: called, isSure: true };
+    if (called.length === 1 && isCounted(index)) return { line, students: called, isSure: true };
     const [first, ...others] = students;
     const isLeft = isFirst && !taken.has(first!) && others.every((other) => taken.has(other));
     return isLeft ? { line, students: [first!], isSure: true } : one;
@@ -342,7 +354,8 @@ function gradesOf({ lines }: List, at: number, finder: Finder) {
   const lost: string[] = [];
   for (const { line, students, cell } of people.filter((one) => !one.isSure)) {
     // Whoever has a line of their own is not whoever this one is of.
-    const left = students.filter((student) => !own.has(student));
+    const may = students.length ? students : finder.like(line.name);
+    const left = may.filter((student) => !own.has(student));
     const name = line.name ? personName(line.name) : `Linha sem nome (${told(cell)})`;
     if (cell.is === 'mark' && left.length) doubts.push({ name, students: left, value: cell.value });
     else if (cell.is !== 'blank') lost.push(name);
@@ -355,12 +368,19 @@ const short = (text: string) =>
   text.length > LONG ? `${text.slice(0, LONG - 1).trimEnd()}…` : text;
 const isPaper = (one: object): one is Paper => 'is' in one;
 
+/** How many names of a paper are of a class, and how many there are in its lists. */
+function manyOf(found: readonly OfClass[], label: string) {
+  const lists = found.filter((one) => one.label === label);
+  const sum = (of: 'own' | 'all') => lists.reduce((before, one) => before + one[of], 0);
+  const [own, all] = [sum('own'), sum('all')];
+  return { own, all, isEnough: own / all >= ENOUGH };
+}
 /** Which of the teacher's classes it is of, or what to ask for it. */
 function classOfPaper(
   found: readonly OfClass[],
   { group, inSight }: Known,
   choice: string | undefined,
-): SchoolClass | Paper {
+): SchoolClass | Ask {
   const chosen = SCHOOL.classes.find(({ id }) => id === choice);
   if (chosen) return chosen;
   const isOf = ({ label, subject }: SchoolClass) =>
@@ -380,12 +400,10 @@ function classOfPaper(
     return ask(`Essa lista é ${theirs}, e não ${ours}. Lançar lá?`, cards);
   }
   if (others.length) return ask(`De qual matéria do ${label} são as notas?`, cards);
-  const lists = found.filter((one) => one.label === label);
-  const own = lists.reduce((sum, one) => sum + one.own, 0);
-  const all = lists.reduce((sum, one) => sum + one.all, 0);
-  return own / all < ENOUGH
-    ? ask(`Só ${own} dos ${all} nomes dessa lista são do ${label}. É essa turma mesmo?`, cards)
-    : only!;
+  const { own, all, isEnough } = manyOf(found, label);
+  return isEnough
+    ? only!
+    : ask(`Só ${own} dos ${all} nomes dessa lista são do ${label}. É essa turma mesmo?`, cards);
 }
 
 type Read = { list: List; columns: Column[] };
@@ -466,9 +484,10 @@ export function readPaper(grids: readonly Grid[], known: Known, choices: Choices
   const found = grids
     .flatMap((grid) => listsIn(grid, everyone))
     .flatMap((list) => ofClass(list, classes, known.group) ?? []);
-  if (!found.length) return refused(NO_LIST);
+  if (!found.length) return refused(NO_LIST, true);
   const target = classOfPaper(found, known, choices.group);
-  if (isPaper(target)) return target;
+  if (isPaper(target))
+    return { ...target, isForeign: !found.some(({ label }) => manyOf(found, label).isEnough) };
   const finder = classes.get(target.label)!;
   const own = found.flatMap(({ list, label }) => (label === target.label ? [list] : []));
   const read = listOfPaper(joined(own, finder), known.termOf(target.id), target.label, choices);

@@ -287,6 +287,10 @@
   font-weight: 600;
 }
 
+.tpanel-asked .button {
+  justify-self: start;
+}
+
 .tpanel-asked :is(small, time) {
   color: var(--muted);
   font-size: 0.75rem;

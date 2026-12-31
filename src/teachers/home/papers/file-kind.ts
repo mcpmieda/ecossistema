@@ -1,3 +1,4 @@
+import { PAPER_BYTES_V1 } from '../../../../shared/teachers/paper-v1';
 import { filesIn } from './zip';
 
 /*
@@ -8,10 +9,8 @@ export type Kind = 'pdf' | 'excel' | 'word';
 /** Why a file is not read, in plain words. */
 export class NotRead extends Error {}
 
-const MB = 1024 * 1024;
-/** The list of a class has less than 1 MB, and what is over ten has a lot more than lists. A sheet painted to its last
- * line is small until it is open, and then a phone cannot hold it. */
-const [MOST, MOST_OPEN] = [10 * MB, 60 * MB];
+/** A sheet painted to its last line is small until it is open, and then a phone cannot hold it. */
+const MOST_OPEN = 60 * 1024 * 1024;
 const HEAVY = 'Esse arquivo é pesado demais. Mande só a lista da turma.';
 const OTHER = 'Esse tipo de arquivo eu não leio. Mande Excel, Word ou PDF.';
 const VIDEO = 'Vídeo eu não leio. Mande a lista em Excel, Word ou PDF.';
@@ -57,7 +56,7 @@ export async function kindOf(file: Blob): Promise<Kind> {
   const head = await lettersOf(file.slice(0, HEAD));
   const is = BEGINS.find(([begins]) => begins.test(head))?.[1] ?? new NotRead(OTHER);
   if (is instanceof NotRead) throw is;
-  if (file.size > MOST) throw new NotRead(HEAVY);
+  if (file.size > PAPER_BYTES_V1) throw new NotRead(HEAVY);
   if (is === 'pdf') return is;
   if (is === 'page') return 'excel';
   return is === 'zip' ? insideZip(file) : insideOld(file);

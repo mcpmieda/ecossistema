@@ -1,22 +1,12 @@
 import { Button } from '@heroui/react';
 import { Paperclip } from 'lucide-react';
 import { useRef } from 'react';
+import { PAPER_TYPES_V1 } from '../../../../shared/teachers/paper-v1';
 
 /** By the type and by the end of the name: a phone knows some files only by one of them. */
-const DOCUMENTS = [
-  'application/pdf',
-  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-  'application/vnd.ms-excel',
-  'application/vnd.ms-excel.sheet.binary.macroEnabled.12',
-  'application/vnd.ms-excel.sheet.macroEnabled.12',
-  '.pdf',
-  '.docx',
-  '.xlsx',
-  '.xls',
-  '.xlsb',
-  '.xlsm',
-].join(',');
+const DOCUMENTS = Object.entries(PAPER_TYPES_V1)
+  .flatMap(([end, type]) => (end === 'jpg' ? [] : [type, `.${end}`]))
+  .join(',');
 
 /** The clip in the robot's box: a document with the grades of a class, for it to read. */
 export function Clip({

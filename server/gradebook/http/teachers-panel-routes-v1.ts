@@ -10,8 +10,9 @@ import {
   readBoundedJson,
 } from '../../http/security';
 import { teachersGroupV1 } from '../../platform/groups/teachers-group-v1';
-import { askedOfSchemaV1, readAskedV1 } from '../application/teachers/asked-v1';
+import { askedIdSchemaV1, askedOfSchemaV1, readAskedV1 } from '../application/teachers/asked-v1';
 import { readMarkHistoryV1 } from '../application/teachers/mark-history-v1';
+import { forgetAskedV1, openPaperV1 } from '../application/teachers/papers-v1';
 import { readSecondAssessmentV1 } from '../application/teachers/second-assessment-v1';
 import {
   markHistorySchemaV1,
@@ -39,7 +40,7 @@ const panelAnswer = (env: RuntimeEnv, panel: TeachersPanelV1) =>
   answer({ ...panel, assistant: { ...panel.assistant, ready: Boolean(env.ANTHROPIC_API_KEY) } });
 
 /** What is read of a year: the history of a subject in a class, the second assessment of a trimester, what
- * a teacher asked of the robot or, when none is asked for, the panel itself. */
+ * a teacher asked of the robot, a file sent to it or, when none is asked for, the panel itself. */
 async function readOfV1(
   env: RuntimeEnv,
   database: ReturnType<typeof requireTransactionDatabaseV1>,
@@ -63,7 +64,14 @@ async function readOfV1(
     if (!of.success) return answer({ state: 'invalid-request' }, 400);
     return answer(await database.transaction((tx) => readAskedV1(tx, of.data)));
   }
-  return panelAnswer(env, await openTeachersPanelV1(database, year, await teachersGroupV1(env)));
+  if (asked.has('arquivo')) {
+    const id = askedIdSchemaV1.safeParse(asked.get('arquivo'));
+    if (!id.success) return answer({ state: 'invalid-request' }, 400);
+    return openPaperV1(env, database, id.data);
+  }
+  // Also while nobody asks the robot for anything, as in the holidays, what is old goes.
+  const [group] = await Promise.all([teachersGroupV1(env), forgetAskedV1(env, database)]);
+  return panelAnswer(env, await openTeachersPanelV1(database, year, group));
 }
 
 /** The Painel dos Professores: only of the administrator. */

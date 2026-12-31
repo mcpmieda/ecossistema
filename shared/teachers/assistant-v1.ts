@@ -1,3 +1,5 @@
+import type { PaperEndV1 } from './paper-v1';
+
 /*
  * What the robot of the teachers' portal asks of Claude when it does not understand a request by itself
  * (BN-DEC-159 and 161). Claude says what is wanted, as one action, and sees no grade for it: the page has
@@ -155,8 +157,8 @@ export type WrittenV1 =
 /** A request as the school keeps it for a while, to train the robot with: what was asked, what came of it
  * and who understood it. */
 export type AskedV1 = {
-  /** Out loud, written or touched in a card. */
-  from: 'voice' | 'typed' | 'card';
+  /** Out loud, written, touched in a card or a file, which is called as the text says. */
+  from: 'voice' | 'typed' | 'card' | 'paper';
   /** Who wrote down what was said. */
   ears: AssistantEarsV1 | null;
   text: string;
@@ -185,8 +187,12 @@ export type EarsTriedV1 = {
   opened: number;
   written: number;
 };
-/** `at` is ISO. */
-export type AskedLineV1 = Omit<AskedV1, 'did'> & { id: string; at: string };
+/** `at` is ISO, and `file` is how the name of what was sent ends, when it is kept. */
+export type AskedLineV1 = Omit<AskedV1, 'did'> & {
+  id: string;
+  at: string;
+  file: PaperEndV1 | null;
+};
 /** As many as come at once, from the newest, and for how many days each is kept. */
 export const ASKED_PAGE_V1 = 50;
 export const ASKED_DAYS_V1 = 90;

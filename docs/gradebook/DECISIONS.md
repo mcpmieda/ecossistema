@@ -4028,3 +4028,20 @@ aceitar arquivos muito pesados, nem vídeos, nem arquivos que não condizem com 
   escolhe por ele. O "sim" dado a uma pergunta nunca grava as notas que esperam.
 - O "não", falado ou no toque em "Outra coisa", vai junto com o pedido: a IA recebe o que foi negado e não responde com isso.
 - **Completa** a BN-DEC-174.
+
+## BN-DEC-179 - O arquivo que o professor manda ao robô aparece no Painel
+
+**Data:** 31/12/2026. **Origem:** responsável: "Tem como o anexo do professor aparecer pra gente lá no painel do professor admin, igual
+aparece as mensagens que ele mandou para o robo? Pra gente conferir."
+
+- Em Painel dos Professores › Assistente › **Quem usou**, junto dos pedidos do professor, o arquivo aparece com o nome, o botão **Abrir o
+  arquivo** e o que o robô leu nele: cada aluno com a nota, o que não ficou claro e quem não é da turma. O PDF abre em outra guia; o Excel e
+  o Word são baixados.
+- Vale o mesmo dos pedidos (BN-DEC-167): fica só com a escola, por 90 dias, só a administração vê, e o portal não mostra aviso ao professor.
+  Desliga no mesmo lugar, em "Guardar os pedidos e os arquivos por 90 dias".
+- **O arquivo sem ninguém das turmas do professor não sai do aparelho**, e o nome dele também não: pode ser um documento particular
+  escolhido sem querer. No Painel aparece só o tipo ("Arquivo .pdf") e o motivo da recusa. Com só alguns nomes da turma, ele espera o
+  professor dizer de qual turma é.
+- **90 dias valem também na cópia de segurança:** ela deixou de levar os pedidos ao robô, que ali ficariam até 5 anos.
+- "Quem usou" mostra quem tem pedido guardado, também dos meses anteriores: no dia 1º a lista ficava vazia.
+- **Migration:** `gradebook-simplified/0046`, a aplicar ANTES do deploy.
