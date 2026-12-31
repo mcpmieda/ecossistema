@@ -1,5 +1,6 @@
 import type { z } from 'zod';
 import { SPOKEN_PATH_V1 } from '../../../shared/teachers/assistant-v1';
+import { PAPER_PATH_V1 } from '../../../shared/teachers/paper-v1';
 import {
   TEACHER_PHOTO_PATH_V1,
   TEACHERS_PORTAL_PATH_V1,
@@ -20,6 +21,11 @@ import { readAbsencesV1 } from '../application/teachers/absences-v1';
 import { askedSchemaV1, keepAskedV1 } from '../application/teachers/asked-v1';
 import { askAssistantV1, assistantRequestSchemaV1 } from '../application/teachers/assistant-v1';
 import { readClassHistoryV1 } from '../application/teachers/class-history-v1';
+import {
+  PAPER_MOST_V1,
+  paperTrialSchemaV1,
+  tryReaderV1,
+} from '../application/teachers/paper-trial-v1';
 import { changeTeachersPortalV1 } from '../application/teachers/portal-changes-v1';
 import {
   portalIdSchemaV1,
@@ -112,14 +118,19 @@ function failureOfV1(cause: unknown): Response {
   return answer({ state: 'unavailable' }, requestErrorStatusV1(cause, 503));
 }
 
+const PATHS_V1 = new Set<string>([
+  TEACHERS_PORTAL_PATH_V1,
+  TEACHER_PHOTO_PATH_V1,
+  SPOKEN_PATH_V1,
+  PAPER_PATH_V1,
+]);
 /** The teachers' portal: what a teacher sees and saves of their own classes. */
 export async function handleTeachersPortalRequestV1(
   request: Request,
   env: RuntimeEnv,
 ): Promise<Response | null> {
   const url = new URL(request.url);
-  if (![TEACHERS_PORTAL_PATH_V1, TEACHER_PHOTO_PATH_V1, SPOKEN_PATH_V1].includes(url.pathname))
-    return null;
+  if (!PATHS_V1.has(url.pathname)) return null;
   enforceOfficialOrigin(request, env);
   if (request.method === 'POST') enforceWriteOrigin(request, env);
   try {
@@ -133,6 +144,12 @@ export async function handleTeachersPortalRequestV1(
     if (url.pathname === SPOKEN_PATH_V1) {
       const spoken = await sentV1(request, spokenSchemaV1, SPOKEN_MOST_V1);
       return answer(await writeDownV1(database, env.AI as EarV1 | undefined, person, spoken));
+    }
+    // A photo of an invented list, to compare who reads it best: only of the administration.
+    if (url.pathname === PAPER_PATH_V1) {
+      const trial = await sentV1(request, paperTrialSchemaV1, PAPER_MOST_V1);
+      const readers = { ai: env.AI as EarV1 | undefined, apiKey: env.ANTHROPIC_API_KEY };
+      return answer(await tryReaderV1(database, readers, person, trial));
     }
     if (request.method === 'GET') return answer(await readOfV1(database, person, url.searchParams));
     // A request of the robot: it changes nothing.
