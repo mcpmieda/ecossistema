@@ -4,7 +4,7 @@ import { PAUSE_MS } from '../pauses';
 import { withoutEnd } from '../question-mark';
 import { setOf } from '../question-text';
 import { fluent } from '../speech';
-import { asWords } from '../wordings';
+import { asStart, asWords } from '../wordings';
 import { orderIn } from './for-robot';
 
 /*
@@ -40,6 +40,7 @@ const ALL = asWords('todos|todas|todo mundo|turma toda|resto|outros|demais');
 /** With fewer words, and no class, there is nearly always more. */
 const FEW = 3;
 
+const wordsIn = (text: string): string[] => plainV1(text).match(/[a-z\d]+/gu) ?? [];
 /** Whether grades are being read one by one: two of them, or one and whoever comes next. */
 function isDictated(said: string, { heard, alone: { reading } }: Hearing): boolean {
   if (typeof reading !== 'object' || !reading || ALL.test(said)) return false;
@@ -52,7 +53,7 @@ function isDictated(said: string, { heard, alone: { reading } }: Hearing): boole
 /** What the silence has to be after this, for whoever speaks as most people do. */
 function usualAfter(text: string, hearing: Hearing): number {
   const { heard, alone, is } = hearing;
-  const words = plainV1(text).match(/[a-z\d]+/gu) ?? [];
+  const words = wordsIn(text);
   const said = words.join(' ');
   const last = words.at(-1) ?? '';
   // There are blanks where the class was, three with the space before it: "6A", alone, is of something still to be said.
@@ -68,6 +69,13 @@ function usualAfter(text: string, hearing: Hearing): number {
   const isGrade = typeof alone.reading === 'object' && alone.reading?.marks.length === 1;
   return isGrade || words.length < FEW || GOES_ON.has(last) ? WAITS.half : WAITS.whole;
 }
+
+/** "No 7C", "da média", "e meio": what begins so goes on from what was said a moment before, when a silence had already
+ * ended it. Alone, "no 7C" would only open the class. */
+const MORE_OF_IT = asStart(
+  'e|ou|mas|nem|que|d[aeo]s?|n[ao]s?|em|por|pel[ao]|para|pr[ao]s?|com|sem|entre|abaixo|acima|meio|virgula|(?:[6-9]|sexto|setimo|oitavo|nono) ?(?:ano )?[a-h]',
+);
+export const goesOn = (text: string): boolean => MORE_OF_IT.test(wordsIn(text).join(' '));
 
 /** Most people stop for this long in the middle of what they say, on average and in ms, counting only the stops of
  * `PAUSE_MS` or more: a shorter one is between two words. */

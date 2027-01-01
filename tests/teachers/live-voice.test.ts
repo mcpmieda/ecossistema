@@ -3,7 +3,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import type { Known } from '../../src/teachers/home/answers';
 import { hear } from '../../src/teachers/home/hearing';
 import { isOfRoom, meantBy, orderIn, type Now } from '../../src/teachers/home/live/for-robot';
-import { ownPace, waitFor } from '../../src/teachers/home/live/turn';
+import { goesOn, ownPace, waitFor } from '../../src/teachers/home/live/turn';
 import { classTerm, openSchool, SCHOOL } from '../../src/teachers/school';
 
 let known: Known;
@@ -81,6 +81,22 @@ describe('the silence that ends a request', () => {
   it('is short after an answer to the robot', () => {
     expect(waitFor('não, o outro', null)).toBe(1000);
   });
+});
+
+describe('what goes on from the request that had just ended', () => {
+  it.each(['no 7C', 'da média', 'e meio', 'pra quinta', '9º ano B', 'abaixo de 60'])(
+    'is the end of it: %s',
+    (text) => {
+      expect(goesOn(text)).toBe(true);
+    },
+  );
+
+  it.each(['quem faltou', 'abre o 7C', 'a Lara tirou 8', 'média da turma', 'nota do Davi'])(
+    'is another one: %s',
+    (text) => {
+      expect(goesOn(text)).toBe(false);
+    },
+  );
 });
 
 describe('the pace of who speaks', () => {
