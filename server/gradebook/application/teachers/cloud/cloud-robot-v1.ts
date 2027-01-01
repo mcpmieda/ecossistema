@@ -9,6 +9,7 @@ import {
   type CloudOrderV1,
   type CloudReadV1,
   type CloudReviewedV1,
+  type WordOrderV1,
 } from '../../../../../shared/teachers/cloud-v1';
 import { maskerV1, PRIVATE_V1 } from '../../../../../shared/teachers/names-v1';
 import { payAskV1 } from '../asks-v1';
@@ -37,6 +38,75 @@ const placing = {
   up: or(z.boolean(), false),
   folder: or(words(200), ''),
 };
+const line = words(200);
+const lines = z.array(line).min(1).max(400);
+const figure = z.number().int().min(1).max(500);
+const maybe = <Kind extends z.ZodType>(kind: Kind) =>
+  kind.nullish().transform((value): z.output<Kind> | undefined => value ?? undefined);
+const points = maybe(z.number().min(0).max(200));
+/** From 5 mm, which a printer still reaches, to half of the paper. */
+const edge = maybe(z.number().min(5).max(100));
+const wordOrder = z.union([
+  z.object({ do: z.literal('take'), questions: lines }),
+  z.object({ do: z.literal('move'), question: line, to: z.enum(['before', 'after']), of: line }),
+  z.object({ do: z.literal('number') }),
+  z.object({ do: z.literal('clear'), lines }),
+  z.object({
+    do: z.literal('head'),
+    name: z.enum(['student', 'class', 'worth', 'date', 'teacher', 'subject', 'year']),
+    value: or(words(200), ''),
+  }),
+  z.object({ do: z.literal('clean') }),
+  z.object({
+    do: z.literal('put-figure'),
+    figure,
+    of: line,
+    to: z.enum(['before', 'after', 'beside']),
+    side: maybe(z.enum(['left', 'center', 'right'])),
+  }),
+  z.object({ do: z.literal('size-figure'), figure, by: z.number().min(0.1).max(10) }),
+  z.object({ do: z.literal('take-figure'), figure }),
+  z.object({
+    do: z.literal('dress'),
+    lines,
+    words: maybe(words(2000)).transform((value) => value || undefined),
+    looks: z.object({
+      bold: maybe(z.boolean()),
+      italic: maybe(z.boolean()),
+      underline: maybe(z.boolean()),
+      size: maybe(z.number().min(4).max(100)),
+      larger: maybe(z.number().min(-40).max(40)),
+      // Without one it is not spoken of: "" is the one of the document.
+      color: maybe(z.string().regex(/^(?:#?[\dA-F]{6})?$/iu)).transform((value) =>
+        value === '' ? null : value?.replace('#', ''),
+      ),
+      align: maybe(z.enum(['left', 'center', 'right', 'both'])),
+      over: points,
+      under: points,
+      tall: maybe(z.number().min(0.5).max(5)),
+      isOnNewPage: maybe(z.boolean()),
+    }),
+  }),
+  z.object({
+    do: z.literal('list'),
+    lines,
+    kind: or(z.enum(['bullet', 'number', 'letter', '']), '' as const).transform((kind) =>
+      kind === '' ? null : kind,
+    ),
+  }),
+  z.object({ do: z.literal('rule'), question: line, more: z.number().int().min(-60).max(60) }),
+  z.object({ do: z.literal('columns'), many: z.union([z.literal(1), z.literal(2)]) }),
+  z.object({
+    do: z.literal('edges'),
+    edges: z.object({ top: edge, right: edge, bottom: edge, left: edge }),
+  }),
+  z.object({
+    do: z.literal('table'),
+    at: line,
+    what: z.enum(['row', 'column']),
+    to: z.enum(['before', 'after', 'out']),
+  }),
+]) satisfies z.ZodType<WordOrderV1>;
 const order = z.union([
   z.object({ do: z.literal('say'), line: z.string().trim().min(1) }),
   z.object({
@@ -76,6 +146,13 @@ const order = z.union([
     line: or(z.string(), ''),
   }),
   z.object({
+    do: z.literal('arrange'),
+    n: one,
+    orders: z.array(wordOrder).min(1).max(60),
+    ends: or(z.array(z.object({ first: line, last: line })).max(60), []),
+    line: or(z.string(), ''),
+  }),
+  z.object({
     do: z.literal('make'),
     kind: z.enum(['word', 'excel', 'text']),
     name,
@@ -94,6 +171,7 @@ const AFTER_READING: ReadonlySet<CloudOrderV1['do']> = new Set([
   'say',
   'ask',
   'write',
+  'arrange',
   'make',
   'name',
   'save-as',
@@ -106,7 +184,7 @@ const FILE = z
   .object({
     name: words(400),
     isCells: z.boolean(),
-    lines: z.array(z.tuple([words(200), words(CLOUD_TEXT_V1), words(20).optional()])).max(LINES),
+    lines: z.array(z.tuple([words(200), words(CLOUD_TEXT_V1), words(200).optional()])).max(LINES),
     isCut: z.boolean(),
     isPart: z.boolean().optional(),
   })

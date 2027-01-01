@@ -307,7 +307,7 @@ export type CloudSeenV1 = {
 export type CloudReadV1 = {
   readonly name: string;
   readonly isCells: boolean;
-  /** `mark`: a number Word draws before the line, which is not written in it. */
+  /** `mark`: what there is in the line and is not written in it: a number that Word draws before it, or a figure. */
   readonly lines: readonly (readonly [at: string, text: string, mark?: string])[];
   /** There is more in it than what goes. */
   readonly isCut: boolean;
