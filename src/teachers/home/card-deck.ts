@@ -38,6 +38,9 @@ const RETURNS: Way = {
  */
 export function useCardDeck(order: readonly string[], id: string, onPass: (id: string) => void) {
   const deck = useRef<HTMLDivElement>(null);
+  /** The cards and how wide they are, read once as the hand takes them: asked at each move, the page would be measured
+   * again after each card that is put in its place. */
+  const held = useRef<{ cards: ReturnType<typeof all>; width: number } | null>(null);
   /** Whom the cards went to already, while the page is still of the one before. */
   const flown = useRef<string | null>(null);
   const last = useRef<string | null>(null);
@@ -51,12 +54,13 @@ export function useCardDeck(order: readonly string[], id: string, onPass: (id: s
       (card) => [card, order.indexOf(card.dataset.card!) - at] as const,
     );
   const front = () => deck.current!.querySelector<HTMLElement>('[data-at="now"]')!;
+  const widthNow = () => held.current?.width ?? deck.current!.offsetWidth;
   const lean = (x: number, opacity = 1) => {
-    const share = x / deck.current!.offsetWidth;
+    const share = x / widthNow();
     return look(x, Math.abs(share) * 16, share * TILT, 1, opacity);
   };
   const placeOf = (deep: number): Look => {
-    if (deep < 0) return lean(-FAR * deck.current!.offsetWidth, 0);
+    if (deep < 0) return lean(-FAR * widthNow(), 0);
     return look(0, -HIGHER * deep, 0, 1 - NARROWER * deep, clamp(SEEN + 1 - deep, 0, 1));
   };
   const put = (card: HTMLElement, { transform, opacity }: Look) => {
@@ -69,7 +73,7 @@ export function useCardDeck(order: readonly string[], id: string, onPass: (id: s
   };
   /** Where a card is while the hand has the one that goes, or comes, at `x`: the whole pile goes with it. */
   const placeWith = (x: number, deep: number): Look => {
-    const width = deck.current!.offsetWidth;
+    const width = widthNow();
     if (x > 0 && comingAt(x) !== undefined) {
       if (deep >= 0) return placeOf(deep + Math.min(1, x / (width * 0.6)));
       const comes = lean(Math.min(0, 1.6 * x - 1.05 * width), Math.min(1, x / (width * 0.15)));
@@ -81,7 +85,7 @@ export function useCardDeck(order: readonly string[], id: string, onPass: (id: s
   };
   const follow = (x: number) => {
     if (isStill()) return;
-    for (const [card, deep] of all()) put(card, placeWith(x, deep));
+    for (const [card, deep] of held.current?.cards ?? all()) put(card, placeWith(x, deep));
   };
   const stop = () => {
     for (const old of deck.current!.getAnimations({ subtree: true })) old.cancel();
@@ -121,6 +125,7 @@ export function useCardDeck(order: readonly string[], id: string, onPass: (id: s
   useLayoutEffect(() => {
     const from = last.current;
     last.current = id;
+    held.current = null;
     const isFlown = flown.current !== null;
     flown.current = null;
     // What was typed in is out of sight: the keyboard goes, and whoever hears the page stays in it.
@@ -179,10 +184,20 @@ export function useCardDeck(order: readonly string[], id: string, onPass: (id: s
     isOpen: (side) => order[at + side] !== undefined,
     // The page is still of the one who went.
     isBusy: () => flown.current !== null,
-    onTake: () => isStill() || stop(),
+    onTake: () => {
+      if (isStill()) return;
+      stop();
+      held.current = { cards: all(), width: widthNow() };
+    },
     onMove: follow,
-    onLet: pass,
-    onBack: back,
+    onLet: (...given) => {
+      held.current = null;
+      return pass(...given);
+    },
+    onBack: () => {
+      held.current = null;
+      back();
+    },
   });
   const [least, most] = DRAWN;
   return {

@@ -47,6 +47,14 @@
   transform-origin: 50% 0;
   will-change: transform, opacity;
 }
+/* Only the card itself moves: a button that the library makes a layer makes one of each thing over it too, and the pile has
+ * to fit in the memory of a phone. */
+.sc-card .button {
+  will-change: auto;
+}
+.sc-card .button:not([data-pressed='true'], :active) {
+  transform: none;
+}
 /* Each one behind is a little darker. */
 .sc-card::before {
   position: absolute;
@@ -603,6 +611,16 @@
 /* In the drawer there is only the pile, over the page. */
 .sc-backdrop {
   background: rgb(8 11 50 / 0.9);
+}
+/* Once the card is over the whole phone, what is under it is not drawn: with the room there too the phone has no memory left
+ * for the cards, and they went white as the finger began to move. It is back as soon as the card goes. */
+.tp-app[data-covered='true'] > main {
+  transition: visibility 0s 0.4s;
+  visibility: hidden;
+}
+/* Nobody moves there either: unseen, each one that sways is reckoned by the page itself at every frame. */
+.tp-app[data-covered='true'] > main * {
+  animation-play-state: paused;
 }
 .drawer__dialog.tr-drawer {
   --glass: #2b3180;

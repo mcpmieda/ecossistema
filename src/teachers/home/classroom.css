@@ -19,7 +19,7 @@
   letter-spacing: -0.06em;
   line-height: 0.74;
   white-space: nowrap;
-  animation: th-rise 0.7s var(--ease) both;
+  animation: th-rise 0.7s var(--ease) backwards;
 }
 
 /* The classes: glass on the wall, with the subject's objects standing on the button. */
@@ -515,7 +515,7 @@
   justify-content: center;
 }
 .tr-stage {
-  animation: tr-zoom 1.1s var(--ease) both;
+  animation: tr-zoom 1.1s var(--ease) backwards;
   transform-origin: 50% 30%;
 }
 .tr-place > .tr-stage {
@@ -550,7 +550,7 @@
   position: absolute;
   z-index: -1;
   max-width: none;
-  animation: tr-appear 1.1s ease both;
+  animation: tr-appear 1.1s ease backwards;
   pointer-events: none;
   transition: opacity 0.5s;
   user-select: none;
@@ -613,7 +613,7 @@
   height: 100%;
   object-fit: cover;
   object-position: 60% 45%;
-  animation: tr-project 0.9s ease both;
+  animation: tr-project 0.9s ease backwards;
 }
 .tr-screen::after {
   content: '';
@@ -631,7 +631,7 @@
   font-weight: 500;
   letter-spacing: -0.02em;
   line-height: 1.1;
-  animation: tr-enter 0.5s var(--ease) both;
+  animation: tr-enter 0.5s var(--ease) backwards;
 }
 .tr-screen strong {
   font-size: 150px;

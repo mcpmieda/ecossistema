@@ -869,6 +869,7 @@ export function HomePortal({
         data-leaving={flight.isLeaving}
         data-typing={typing}
         data-robot={hasRobot}
+        data-covered={isOverCard}
         style={toneOf(group.subject)}
         onContextMenu={pageMenu.onContextMenu}
       >

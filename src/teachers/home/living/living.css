@@ -557,7 +557,7 @@
 }
 .la-way i {
   position: absolute;
-  animation: la-grow 0.5s 0.2s cubic-bezier(0.25, 0.9, 0.3, 1) both;
+  animation: la-grow 0.5s 0.2s cubic-bezier(0.25, 0.9, 0.3, 1) backwards;
   border-radius: inherit;
   background: var(--lit, #fff);
   inset: 0 auto 0 0;
