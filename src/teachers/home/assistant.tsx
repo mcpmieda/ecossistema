@@ -1208,7 +1208,7 @@ export function useAssistant({
   /** An answer with no page of its own has one drawn for it, and the robot only says what it is. */
   const draw = ({ line, cards }: Reading, draws: Draws): Done => {
     show(null);
-    const step = openAnswer(draws.action, termOf(group.id).id);
+    const step = openAnswer(draws.action);
     // The page says it all: beside it there is only what else may be seen.
     if (cards.length)
       setAnswer({
@@ -1719,6 +1719,9 @@ const saidRow = ({ answer, close, rest, ask }: Assistant): Row => {
   const { kind, line, action, cards = [], stays, read } = answer;
   return (
     <>
+      {kind === 'failed' ? (
+        <TriangleAlert size={20} className="ta-wrong" aria-hidden="true" />
+      ) : null}
       <p data-alone="true">{line}</p>
       {action ? (
         <Button

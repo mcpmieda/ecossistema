@@ -45,7 +45,7 @@ import { HistoryDrawer, WHOLE_CLASS, type HistoryOf } from './history';
 import type { Here, Undo } from './history-undo';
 import { recoveryTerm, type Place } from './keeper';
 import { useClearOfKeyboard } from './keyboard';
-import { LivingPage } from './living/page';
+import { LivingPage, useTermAsked } from './living/page';
 import { offerAt } from './offers';
 import { usePageMenu } from './page-menu';
 import { go, tabNow, type Tab } from './pages';
@@ -430,7 +430,10 @@ export function HomePortal({
     pickClass(id);
     go('notas');
   };
-  const terms = <TermChoices tab={tab} term={term} recovering={recovering} onChange={pickTerm} />;
+  const atTop = useTermAsked(tab, { term, pickTerm }, assistant);
+  const terms = (
+    <TermChoices tab={tab} term={atTop.term} recovering={recovering} onChange={atTop.pickTerm} />
+  );
   const subjects = <SubjectChoices group={group} onChange={pickClass} />;
   const flight = useSchoolFlight({
     tab,
@@ -564,8 +567,9 @@ export function HomePortal({
         return (
           <LivingPage
             known={assistant.known}
-            onOpen={(id, page, who) => {
+            onOpen={(id, page, who, of) => {
               pickClass(id);
+              if (of) pickTerm(SCHOOL.terms.find((one) => one.id === of));
               setStudentId(who);
               coming.current = who;
               go(page);

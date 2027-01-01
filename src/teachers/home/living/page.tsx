@@ -3,18 +3,28 @@ import { Armchair, Table2 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { lightAt } from '../../entrance';
 import type { Light } from '../../school-picture';
+import { classOf, SCHOOL, type Term } from '../../school';
 import { readFinals } from '../../server';
 import { classesTold, studentsTold, studentTold, Unanswered, Unread, type Known } from '../answers';
 import { withNames } from '../asked';
+import { termsOf, type Period } from '../measures';
+import type { Tab } from '../pages';
+import type { Mood } from '../robot/moods';
 import { drawn, type Draws } from './drawn';
 import { Living, type Act } from './living';
 import { actOfMany } from './many';
 import { subjectsOf } from './one';
 import { actOfOne } from './one-page';
-import { useAnswer } from './steps';
+import { askAnew, useAnswer } from './steps';
 
 /** Opens the class of an answer, on the student it is about. */
-type OnOpen = (group: string, page: 'notas' | 'sala', student: string | null) => void;
+type OnOpen = (
+  group: string,
+  page: 'notas' | 'sala',
+  student: string | null,
+  /** The trimester it is of. */
+  term: number | null,
+) => void;
 /** From an answer to the pages it is of. */
 const Ways = ({ onOpen }: Readonly<{ onOpen: (page: 'notas' | 'sala') => void }>) => (
   <div className="la-ways">
@@ -29,66 +39,94 @@ const Ways = ({ onOpen }: Readonly<{ onOpen: (page: 'notas' | 'sala') => void }>
   </div>
 );
 
-/** What a request is drawn from, counted now; nothing when it can no longer be. How the year ended may have to be
- * read first (`Unread`). */
-function countedNow(action: Draws['action'], known: Known): Draws | undefined {
-  try {
-    if (action.do === 'students') return studentsTold(action, { ...known, inSight: true }).draws;
+type Action = Draws['action'];
+/** The school in the trimester an answer is of. The portal stays on its own, for no grade to go to another one. */
+function within({ when }: Action, known: Known): Known {
+  const of = Number(when) ? (when as Period) : null;
+  const termOf = of ? (id: string) => termsOf(classOf(id), of)[0]! : known.termOf;
+  return { ...known, termOf, isDrawn: true };
+}
+/** What a request is drawn from, counted now; `gone` when it can no longer be. How the year ended may have to be read
+ * first. */
+function countedNow(action: Action, known: Known): Draws | 'gone' | 'unread' {
+  const now = within(action, known);
+  const draws = () => {
+    if (action.do === 'students') return studentsTold(action, now).draws;
     return action.do === 'classes'
-      ? classesTold(action, known).draws
-      : studentTold(action, known).draws;
+      ? classesTold(action, now).draws
+      : studentTold(action, now).draws;
+  };
+  try {
+    return draws() ?? 'gone';
   } catch (cause) {
-    if (cause instanceof Unanswered) return undefined;
+    if (cause instanceof Unanswered) return 'gone';
+    if (cause instanceof Unread) return 'unread';
     throw cause;
   }
 }
-/** The same in the trimester chosen since it was asked, if there is anything in it. What was asked of no trimester is
- * the same in all of them. */
-function drawsOf(action: Draws['action'], since: number | null, known: Known) {
-  const other =
-    since &&
-    action.when &&
-    countedNow({ ...action, when: String(since) as '1' | '2' | '3' }, known);
-  return other || countedNow(action, known);
+/** Whether it is the same question in any trimester. */
+export const isOfTerm = ({ do: what, when }: Action) => what === 'student' || Number(when) > 0;
+/** The answer in sight in another trimester; false when there is nothing in it. */
+export function askIn(action: Action, term: number, known: Known): boolean {
+  const other = { ...action, when: String(term) as '1' | '2' | '3' };
+  const isThere = countedNow(other, known) !== 'gone';
+  if (isThere) askAnew(other);
+  return isThere;
+}
+type TermsOf = { term: Term; pickTerm: (next: Term | undefined) => void };
+/** The trimester at the top: of the answer in sight, when it is of one, and of the portal in any other page. */
+export function useTermAsked(
+  tab: Tab,
+  portal: TermsOf,
+  { known, note }: { known: Known; note: (line: string, mood: Mood) => void },
+): TermsOf {
+  const { action } = useAnswer();
+  if (tab !== 'resposta' || !action || !isOfTerm(action)) return portal;
+  return {
+    term: SCHOOL.terms.find(({ id }) => String(id) === action.when) ?? portal.term,
+    pickTerm: (next) => {
+      if (next && !askIn(action, next.id, known))
+        note(`Ainda não há nota no ${next.name}.`, 'sorry');
+    },
+  };
 }
 function actOf(draws: Draws, id: string, known: Known, light: Light, onOpen: OnOpen): Act {
+  const term = Number(draws.action.when) || null;
   if (draws.kind !== 'student') {
     const answer = drawn(draws);
-    const only = draws.kind === 'classes' && draws.rows.length === 1 ? draws.rows[0]!.group : null;
+    const [only, ...others] =
+      draws.kind === 'classes'
+        ? draws.rows.map(({ group }) => group)
+        : new Set(draws.counted.seen.map(({ group }) => group));
     return actOfMany(
       { ...answer, line: withNames(answer.line, known.grades) },
       id,
       light,
-      only ? <Ways onOpen={(page) => onOpen(only.id, page, null)} /> : null,
+      only && !others.length ? <Ways onOpen={(page) => onOpen(only.id, page, null, term)} /> : null,
     );
   }
   const { group, student } = draws;
-  const ways = <Ways onOpen={(page) => onOpen(group.id, page, student.id)} />;
+  const ways = <Ways onOpen={(page) => onOpen(group.id, page, student.id, term)} />;
   return actOfOne(subjectsOf(group, student, known), id, ways);
 }
 
 /** The answer in the address. It is counted again at each time it is seen: whoever comes back to it has the grades as
  * they are, and not as they were. */
 export function LivingPage({ known, onOpen }: Readonly<{ known: Known; onOpen: OnOpen }>) {
-  const { step, asked } = useAnswer();
+  const { step, action } = useAnswer();
   const light = lightAt(known.now);
-  const { grades, termOf, group } = known;
-  const term = termOf(group.id).id;
+  const { grades, termOf } = known;
   /** How the year ended, with the grades as they were when it was read. */
   const [ended, setEnded] = useState<Pick<Known, 'grades' | 'finals'>>();
   const finals = ended?.grades === grades ? ended.finals : undefined;
   const found = useMemo(() => {
     // On its way to another page.
-    if (!asked) return null;
-    const now = { ...known, finals, inSight: false, inSheet: false };
-    try {
-      const draws = drawsOf(asked.action, term === asked.term ? null : term, now);
-      return draws ? actOf(draws, `resposta ${step}`, now, light, onOpen) : 'gone';
-    } catch (cause) {
-      if (cause instanceof Unread) return 'unread';
-      throw cause;
-    }
-  }, [asked, step, grades, termOf, finals, light]);
+    if (!action) return null;
+    const now = { ...known, finals };
+    const draws = countedNow(action, now);
+    if (typeof draws === 'string') return draws;
+    return actOf(draws, `resposta ${step}`, within(action, now), light, onOpen);
+  }, [action, step, grades, termOf, finals, light]);
   useEffect(() => {
     // In its place, for back not to come here again.
     if (found === 'gone') location.replace('#hoje');
