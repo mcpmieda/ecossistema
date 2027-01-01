@@ -82,6 +82,8 @@ export type Known = {
   inSight: boolean;
   /** That class is in the sheet: a student of it opens beside the grades, and not in a page of their own. */
   inSheet?: boolean;
+  /** It is counted for a page of its own (`living/`), wherever the teacher was when they asked. */
+  isDrawn?: boolean;
   /** The minute of the day. */
   now: number;
   booked: BookingsState['mine'];
@@ -89,6 +91,8 @@ export type Known = {
   partOf: (group: SchoolClass) => Part | undefined;
   /** The new activity that waits in its card: what is asked next is first of it. */
   work?: Draft | null;
+  /** The robot answers out loud. */
+  isAloud?: boolean;
   /** How the year ended, once somebody asks and it is read; null when it could not be. */
   finals?: TeachersFinalsV1 | null;
 };
@@ -516,15 +520,20 @@ function seenOf(
 /** Of what changed, the period is two of them. */
 const changesFirst = (one: MeasureV1, other: MeasureV1) =>
   Number(other.of === 'change') - Number(one.of === 'change');
-/** In more than one class they have a page drawn for them; in one, they are lit where it is. */
-const drawnOf = (
+/** In more than one class they have a page drawn for them. In one they are lit where it is, unless what was asked is
+ * of another trimester: the pages stay on theirs, and would say something else. */
+function drawnOf(
   asked: ActionV1<'students'>,
   groups: readonly SchoolClass[],
   counted: Counted,
+  known: Known,
   isOfYear: boolean,
-): Draws | undefined =>
-  groups.length > 1
-    ? {
+): Draws | undefined {
+  const isElsewhen = Number(counted.period) > 0 && counted.period !== shownIn(known);
+  const isLit = groups.length === 1 && (isHere(groups[0]!, known) || asked.open || !isElsewhen);
+  return isLit && !known.isDrawn
+    ? undefined
+    : {
         kind: 'students',
         // Said, the trimester would change what the end of the year is asked for.
         action: {
@@ -533,8 +542,8 @@ const drawnOf = (
           when: isOfYear ? asked.when : counted.period,
         },
         counted,
-      }
-    : undefined;
+      };
+}
 export function studentsTold(asked: ActionV1<'students'>, known: Known): Told {
   if (asked.of === 'size' && !asked.where.length)
     return sizesTold(
@@ -546,8 +555,8 @@ export function studentsTold(asked: ActionV1<'students'>, known: Known): Told {
   const { of, part, first, where, open, top } = action;
   const all = groupsOf(action.classes, known);
   const looks = [action, ...where];
-  const only = all.length === 1 || known.inSight ? all[0]! : null;
-  const period = periodOf(action.when, looks, known, only !== null);
+  const isOne = all.length === 1 || known.inSight || known.isDrawn === true;
+  const period = periodOf(action.when, looks, known, isOne);
   if (!period) return askPeriod(action, all, known);
   // The absences are of the student, and not of a subject.
   const isOfRooms = looks.every((look) => look.of === 'absences');
@@ -605,6 +614,7 @@ export function studentsTold(asked: ActionV1<'students'>, known: Known): Told {
       asked,
       groups,
       { line: its.line, title: its.title + during, measure: action, first, period, isRanked, seen },
+      known,
       looks.some(isOfEnd),
     ),
     line: its.head + whoTold(named, action) + firstsTold(named, action, groups) + isLast,
@@ -764,7 +774,8 @@ export function studentTold(action: ActionV1<'student'>, known: Known): Told {
   };
   const [first] = people[0]!.found;
   const isBeside = known.inSheet && known.group.label === first!.group.label;
-  const isDrawn = people.length === 1 && (open || !known.inSight) && !isBeside;
+  const isOnPage = known.inSight && !open;
+  const isDrawn = people.length === 1 && (known.isDrawn || !(isOnPage || isBeside));
   const { group, student } = first!;
   return {
     ...(isDrawn && {
@@ -926,7 +937,7 @@ function whyOf(group: SchoolClass, period: Period, known: Known): string {
   return ` O que mais pesa no ${nameOf(group)}: ${name}, média ${pointsText(mean)} de ${pointsText(max)}${more}.`;
 }
 const isHere = (group: SchoolClass, known: Known) =>
-  known.inSight && group.label === known.group.label;
+  !known.isDrawn && known.inSight && group.label === known.group.label;
 /** Of one class, on a page with its room lit, unless it is the one in sight: its numbers by themselves. */
 function ofOne(
   asked: ActionV1<'classes'>,

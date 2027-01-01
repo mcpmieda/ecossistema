@@ -86,6 +86,7 @@ function nowLines(known: Known, page: string, part: Part | undefined): string[] 
       ? `Na tela: ${PAGES[page]} do ${nameOf(group)}, no ${term.name}. Avaliações dele (nome e valor): ${parts.join(', ') || 'nenhuma'}. O professor está em ${part?.name ?? 'nenhuma'}.`
       : `Na tela: ${PAGES[page]}, e nenhuma turma. O trimestre da tela é o ${term.id}º.`,
     ...(known.work ? [cardTold(known.work)] : []),
+    ...(known.isAloud ? ['Voz alta: ligada. A página fala um resumo do que você responde.'] : []),
   ];
 }
 

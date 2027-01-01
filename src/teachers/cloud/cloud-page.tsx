@@ -1,0 +1,559 @@
+import { Button, SearchField } from '@heroui/react';
+import { CloudUpload, Ellipsis, Plus, Undo2, X } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import type {
+  CloudFolderV1,
+  CloudItemV1,
+  CloudPersonV1,
+  CloudTrailV1,
+} from '../../../shared/teachers/cloud-v1';
+import { deviceStore, keepIn } from '../home/device';
+import { usePageMenu } from '../home/page-menu';
+import { Choices } from '../ui';
+import { AskingWindow, type Asking } from './asking';
+import { isMine, keyOf, readShared, TOP, WHY } from './cloud-server';
+import { Empty } from './empty';
+import { Things, ThingsSkeleton, type Look } from './files';
+import { FolderBar, Found, NothingHere } from './folder-view';
+import { offerOfFolder, offerOfItems, optionsOf, saveAll, type Hands } from './options';
+import { BinPage, SharedPage } from './other-places';
+import { ProposalView } from './robot/proposal-view';
+import { useFilesRobot } from './robot/use-files-robot';
+import { chosenOf, useUploads, type Chosen as ChosenFile } from './uploads';
+import { UploadsTray } from './uploads-tray';
+import {
+  expect,
+  goInto,
+  goTo,
+  sorted,
+  trailOf,
+  useChosen,
+  useFolder,
+  usePictures,
+  usePlace,
+  type Chosen,
+  type FolderState,
+  type Sort,
+} from './use-cloud';
+import { useDoing, type Done } from './use-doing';
+import { useLanding, type Landing } from './use-landing';
+import { useSearch, type Search } from './use-search';
+import { Viewer } from './viewer';
+import './cloud.css';
+
+const PLACES = [
+  { id: 'folder', name: 'Meus arquivos' },
+  { id: 'shared', name: 'Compartilhados' },
+  { id: 'bin', name: 'Lixeira' },
+];
+/** How the teacher sees the files, kept on the device. */
+const KEPT = { look: 'nuvem-jeito', sort: 'nuvem-ordem' };
+function useKept<Value extends string>(name: string, values: readonly [Value, ...Value[]]) {
+  const [value, setValue] = useState<Value>(() => {
+    const kept = deviceStore()?.getItem(name);
+    return values.find((one) => one === kept) ?? values[0];
+  });
+  return [
+    value,
+    (next: Value) => {
+      setValue(next);
+      keepIn(deviceStore(), name, next);
+    },
+  ] as const;
+}
+/** Cut or copied, to be put in another folder. */
+type Held = {
+  readonly way: 'move' | 'copy';
+  readonly from: CloudTrailV1;
+  readonly items: readonly CloudItemV1[];
+};
+type Opened = { readonly trail: CloudTrailV1; readonly item: CloudItemV1 };
+const above = ({ from, ids }: CloudTrailV1): CloudTrailV1 => ({ from, ids: ids.slice(0, -1) });
+const isSame = (one: CloudTrailV1 | null, other: CloudTrailV1 | null) =>
+  one !== null && other !== null && keyOf(one) === keyOf(other);
+const isTyping = (target: EventTarget | null) =>
+  target instanceof Element &&
+  target.closest('input, textarea, [contenteditable], [role="dialog"]') !== null;
+
+/** Why there is no folder to show, and what may be done about it; nothing when there is one. */
+function Problem({
+  opened,
+  trail,
+  onRead,
+}: Readonly<{ opened: FolderState['opened']; trail: CloudTrailV1; onRead: () => void }>) {
+  if (opened?.state === 'closed')
+    return (
+      <Empty
+        title={
+          opened.reason === 'off'
+            ? 'A Nuvem ainda não foi ligada.'
+            : 'Sua pasta ainda não foi ligada.'
+        }
+        about="Fale com a secretaria."
+      />
+    );
+  if (opened?.state !== 'failed') return null;
+  const isInside = trail.ids.length > 0;
+  return (
+    <Empty title={opened.reason === 'gone' ? 'Esta pasta não está mais aqui.' : WHY[opened.reason]}>
+      <Button variant="secondary" onPress={() => (isInside ? goInto(TOP) : onRead())}>
+        {isInside ? 'Ir para Meus arquivos' : 'Tentar de novo'}
+      </Button>
+    </Empty>
+  );
+}
+/** The teacher is told of what was just done, for some seconds, with the way back. */
+function Told({ done, onClose }: Readonly<{ done: Done; onClose: () => void }>) {
+  return (
+    <output className="nv-told">
+      {done.line}
+      {done.undo ? (
+        <button type="button" onClick={() => void done.undo!()}>
+          <Undo2 size={15} aria-hidden="true" />
+          Desfazer
+        </button>
+      ) : null}
+      <button type="button" aria-label="Fechar aviso" onClick={onClose}>
+        <X size={15} aria-hidden="true" />
+      </button>
+    </output>
+  );
+}
+/** Behind the name of the page. It only moves as the page arrives. */
+function Sky() {
+  return (
+    <svg
+      className="nv-sky"
+      viewBox="0 0 1200 220"
+      preserveAspectRatio="xMidYMax slice"
+      aria-hidden="true"
+    >
+      <g>
+        <path d="M120 220c-60 0-84-70-28-86 4-54 84-62 104-18 44-22 88 16 72 54 40 4 44 50 6 50Z" />
+        <path d="M760 220c-76 0-98-82-34-98 6-70 112-82 138-20 56-26 110 22 90 68 48 6 52 50 8 50Z" />
+      </g>
+      <g>
+        <path d="M430 220c-44 0-60-50-20-62 4-42 66-48 82-14 34-16 66 12 56 40 30 4 32 36 6 36Z" />
+        <path d="M1060 220c-44 0-60-50-20-62 4-42 66-48 82-14 34-16 66 12 56 40 30 4 32 36 6 36Z" />
+      </g>
+    </svg>
+  );
+}
+
+type Keys = Readonly<{
+  /** The folder is open, and nothing is over it. */
+  isOn: boolean;
+  isOwn: boolean;
+  some: readonly CloudItemV1[];
+  onAll: () => void;
+  onNone: () => void;
+  onHold: (way: Held['way']) => void;
+  onPaste: () => void;
+  onDrop: () => void;
+  onName: () => void;
+}>;
+/** The keys of every file manager. */
+function useKeys({ isOn, isOwn, some, ...on }: Keys): void {
+  const latest = useRef({ isOn, isOwn, some, ...on });
+  latest.current = { isOn, isOwn, some, ...on };
+  useEffect(() => {
+    /** What each key does now; nothing when it does not apply. */
+    const workOf = ({ key, ctrlKey, metaKey }: KeyboardEvent): (() => void) | undefined => {
+      const now = latest.current;
+      const withCtrl: Record<string, () => void> = {
+        a: now.onAll,
+        ...(now.isOwn && { v: now.onPaste }),
+        ...(now.some.length && { c: () => now.onHold('copy') }),
+        ...(now.some.length && now.isOwn && { x: () => now.onHold('move') }),
+      };
+      if (ctrlKey || metaKey) return withCtrl[key.toLowerCase()];
+      const alone: Record<string, () => void> = {
+        Escape: now.onNone,
+        ...(now.isOwn && { Delete: now.onDrop }),
+        ...(now.isOwn && now.some.length === 1 && { F2: now.onName }),
+      };
+      return now.some.length ? alone[key] : undefined;
+    };
+    const press = (event: KeyboardEvent) => {
+      if (!latest.current.isOn || isTyping(event.target)) return;
+      const work = workOf(event);
+      if (!work) return;
+      event.preventDefault();
+      work();
+    };
+    addEventListener('keydown', press);
+    return () => removeEventListener('keydown', press);
+  }, []);
+}
+/** Who there is to send to, asked for once; null while it is not known, or when the school has that off. */
+function usePeople(): readonly CloudPersonV1[] | null {
+  const [people, setPeople] = useState<readonly CloudPersonV1[] | null>(null);
+  useEffect(() => {
+    readShared().then(
+      (shared) => setPeople(shared.people),
+      () => undefined,
+    );
+  }, []);
+  return people;
+}
+
+/** The name of the page, where to look and, in a folder of the teacher, what to make in it. */
+function Head({
+  at,
+  search,
+  onNew,
+  onSend,
+}: Readonly<{
+  at: string;
+  /** Without a folder to look from there is none. */
+  search: Search | null;
+  onNew?: (button: Element) => void;
+  onSend: () => void;
+}>) {
+  return (
+    <header className="nv-head">
+      <Sky />
+      <h1 className="tr-letters">Nuvem</h1>
+      <Choices
+        className="nv-places"
+        label="Onde olhar"
+        options={PLACES}
+        value={at}
+        onChange={(id) => (id === 'folder' ? goInto(TOP) : goTo({ at: id as 'shared' | 'bin' }))}
+      />
+      {search ? (
+        <SearchField
+          className="nv-search"
+          aria-label="Procurar nos arquivos"
+          value={search.text}
+          onChange={search.setText}
+        >
+          <SearchField.Group>
+            <SearchField.SearchIcon />
+            <SearchField.Input placeholder="Procurar" />
+            <SearchField.ClearButton />
+          </SearchField.Group>
+        </SearchField>
+      ) : null}
+      {onNew ? (
+        <div className="nv-make">
+          <Button className="nv-new" onPress={({ target }) => onNew(target)}>
+            <Plus size={18} aria-hidden="true" />
+            Novo
+          </Button>
+          <Button className="nv-send" onPress={onSend}>
+            <CloudUpload size={18} aria-hidden="true" />
+            Enviar
+          </Button>
+        </div>
+      ) : null}
+    </header>
+  );
+}
+/** Opens the computer's own window to choose what is sent. */
+function FilesInput({
+  input,
+  isFolder = false,
+  onFiles,
+}: Readonly<{
+  input: RefObject<HTMLInputElement | null>;
+  isFolder?: boolean;
+  onFiles: (files: readonly ChosenFile[]) => void;
+}>) {
+  return (
+    <input
+      ref={input}
+      type="file"
+      multiple
+      hidden
+      {...(isFolder && { webkitdirectory: '' })}
+      onChange={({ target }) => {
+        if (target.files) onFiles(chosenOf(target.files));
+        target.value = '';
+      }}
+    />
+  );
+}
+/** What is in the folder that is open or, with a name to look for, what was found from it down. */
+function FolderContent({
+  trail,
+  folder,
+  items,
+  top,
+  phone,
+  search,
+  hands,
+  ...things
+}: Readonly<{
+  trail: CloudTrailV1;
+  /** Null while it comes. */
+  folder: CloudFolderV1 | null;
+  items: readonly CloudItemV1[];
+  top: string;
+  phone: boolean;
+  search: Search;
+  hands: Hands;
+  look: Look;
+  chosen: Chosen;
+  landing: Landing;
+  onSeen: (item: CloudItemV1) => void;
+  onMenu: (item: CloudItemV1, at: Element) => void;
+}>) {
+  const { look, chosen, landing, onSeen, onMenu } = things;
+  const isOwn = isMine(trail);
+  if (!folder) return <ThingsSkeleton look={look} />;
+  if (search.isOn) return <Found search={search} at={trail} top={top} onOpen={hands.onOpen} />;
+  if (!items.length)
+    return <NothingHere isOwn={isOwn} phone={phone} onChoose={() => hands.onChoose('files')} />;
+  return (
+    <>
+      <Things
+        items={items}
+        look={look}
+        label="Arquivos"
+        chosen={chosen}
+        onSeen={onSeen}
+        onOpen={(item) => hands.onOpen(item, trail)}
+        onExpect={(item) => expect(trailOf(trail, item))}
+        onMenu={onMenu}
+        {...(isOwn && {
+          onDragStart: landing.start,
+          dropOn: (item: CloudItemV1) => landing.on(trailOf(trail, item), item.id),
+        })}
+      />
+      {folder.isCut ? (
+        <p className="nv-cut">Esta pasta tem mais do que cabe aqui. Procure pelo nome.</p>
+      ) : null}
+    </>
+  );
+}
+
+/** What the page may do and show with the folder it asked for. */
+function seenOf(trail: CloudTrailV1 | null, opened: ReturnType<typeof useFolder>['opened']) {
+  const isOwn = trail !== null && isMine(trail);
+  const folder = opened?.state === 'folder' ? opened.folder : null;
+  return {
+    isOwn,
+    top: isOwn ? 'Meus arquivos' : 'Compartilhados',
+    folder,
+    isMaking: isOwn && folder !== null,
+    /** The folder on the page, when nothing keeps it from being seen. */
+    shown: opened && !folder ? null : trail,
+  };
+}
+
+/** The teacher's folder of the school's OneDrive: their files, what others sent them and their bin. */
+export function CloudPage({
+  phone,
+  onTell,
+}: Readonly<{ phone: boolean; onTell: (line: string) => void }>) {
+  const place = usePlace();
+  const trail = place.at === 'folder' ? place.trail : null;
+  const state = useFolder(trail);
+  const { opened, read, patch } = state;
+  const { isOwn, top, folder, isMaking, shown } = seenOf(trail, opened);
+  const [look, setLook] = useKept<Look>(KEPT.look, ['tiles', 'lines']);
+  const [sort, setSort] = useKept<Sort>(KEPT.sort, ['name', 'new', 'size']);
+  const items = useMemo(() => sorted(folder?.items ?? [], sort), [folder, sort]);
+  const chosen = useChosen(items, trail && keyOf(trail));
+  const see = usePictures(trail);
+  const people = usePeople();
+  const search = useSearch(trail);
+  const doing = useDoing({ trail, folder: state, onTell });
+  const [asking, setAsking] = useState<Asking | null>(null);
+  const [viewed, setViewed] = useState<Opened | null>(null);
+  const [held, setHeld] = useState<Held | null>(null);
+  const files = useRef<HTMLInputElement>(null);
+  const folders = useRef<HTMLInputElement>(null);
+  const uploads = useUploads((into, item) => {
+    patch((was) => [...was.filter(({ id }) => id !== item.id), item], into);
+    // A folder that came with it is new here too.
+    if (!isSame(into, trail)) void read();
+  });
+  const withChosen = (item: CloudItemV1) => (chosen.has(item.id) ? chosen.chosen : [item]);
+  const landing = useLanding({
+    trail,
+    items,
+    withChosen,
+    onMove: (some, into) => void doing.place('move', trail!, some, into),
+    onFiles: (into, some) => void uploads.send(into, some),
+  });
+  const way = folder?.way ?? [];
+  const where = [top, ...way.map(({ name }) => name)];
+
+  const paste = () => {
+    if (!held || !trail) return;
+    void doing.place(held.way, held.from, held.items, trail);
+    if (held.way === 'move') setHeld(null);
+  };
+  const open = (item: CloudItemV1, from: CloudTrailV1) => {
+    if (item.kind === 'folder') {
+      search.setText('');
+      goInto(trailOf(from, item));
+    } else if (item.kind === 'notebook' && item.web) window.open(item.web, '_blank', 'noopener');
+    else setViewed({ trail: trailOf(from, item), item });
+  };
+  const drop = (some: readonly CloudItemV1[], from: CloudTrailV1) => {
+    chosen.none();
+    setViewed(null);
+    void doing.drop(some, from);
+  };
+  const hands: Hands = {
+    phone,
+    sends: people !== null,
+    held: held?.items ?? null,
+    onOpen: open,
+    onAsk: setAsking,
+    onDrop: drop,
+    onDone: (line) => doing.setDone({ line }),
+    onTell,
+    onPaste: paste,
+    onRead: () => void read(),
+    onChoose: (what) => (what === 'files' ? files : folders).current?.click(),
+  };
+  const offerHere = () => offerOfFolder({ name: where.at(-1)!, count: items.length, isOwn }, hands);
+  const offerOf = (item: CloudItemV1) => offerOfItems(withChosen(item), trail!, hands);
+  const { page, onContextMenu, openUnder, menu } = usePageMenu((target) => {
+    const id = target.closest<HTMLElement>('.nv-folder [data-item]')?.dataset.item;
+    const item = items.find((one) => one.id === id);
+    return item ? offerOf(item) : offerHere();
+  }, onTell);
+  const robot = useFilesRobot({
+    trail,
+    items,
+    where,
+    open: viewed?.item ?? null,
+    people,
+    onOpen: (item) => open(item, trail!),
+    onGo: goTo,
+    onFind: search.setText,
+    onSave: (some) => saveAll(some, trail!),
+    onChanged: () => void read(),
+  });
+  useKeys({
+    isOn: trail !== null && !viewed && !asking,
+    isOwn,
+    some: chosen.chosen,
+    onAll: chosen.all,
+    onNone: chosen.none,
+    onHold: (how) => setHeld({ way: how, from: trail!, items: chosen.chosen }),
+    onPaste: paste,
+    onDrop: () => drop(chosen.chosen, trail!),
+    onName: () => setAsking({ kind: 'name', item: chosen.chosen[0]! }),
+  });
+
+  /** The folder of the file that is open over the page or, without one, the one on the page. */
+  const from = viewed ? above(viewed.trail) : trail;
+  const beside = isSame(from, trail) ? items.filter(({ kind }) => kind === 'file') : [];
+  const sendHere = (some: readonly ChosenFile[]) => trail && void uploads.send(trail, some);
+
+  /** What is on the sheet: a folder, what was sent or the bin. */
+  const sheet = () => (
+    <>
+      {robot.proposal ? <ProposalView proposal={robot.proposal} onClose={robot.drop} /> : null}
+      {trail && !shown ? (
+        <Problem opened={opened} trail={trail} onRead={() => void read()} />
+      ) : null}
+      {shown ? (
+        <>
+          <FolderBar
+            trail={shown}
+            way={way}
+            top={top}
+            chosen={chosen}
+            options={chosen.chosen.length ? optionsOf(chosen.chosen, shown, hands) : []}
+            held={held?.items ?? null}
+            look={look}
+            sort={sort}
+            landing={landing}
+            onPaste={paste}
+            onLook={setLook}
+            onSort={setSort}
+          />
+          <FolderContent
+            trail={shown}
+            folder={folder}
+            items={items}
+            top={top}
+            phone={phone}
+            search={search}
+            hands={hands}
+            look={look}
+            chosen={chosen}
+            landing={landing}
+            onSeen={see}
+            onMenu={(item, at) => openUnder(offerOf(item), at)}
+          />
+        </>
+      ) : null}
+      {place.at === 'shared' ? <SharedPage onOpen={open} onTell={onTell} /> : null}
+      {place.at === 'bin' ? <BinPage onTell={onTell} /> : null}
+    </>
+  );
+  /** What is over the page: a file, and what is asked. */
+  const over = () => (
+    <>
+      {viewed ? (
+        <Viewer
+          {...viewed}
+          files={beside}
+          actions={
+            <Button
+              isIconOnly
+              variant="ghost"
+              aria-label="Mais opções"
+              onPress={({ target }) => openUnder(offerOfItems([viewed.item], from!, hands), target)}
+            >
+              <Ellipsis size={18} />
+            </Button>
+          }
+          onOpen={(item) => open(item, from!)}
+          onClose={() => setViewed(null)}
+        />
+      ) : null}
+      {asking ? (
+        <AskingWindow
+          asking={asking}
+          from={from!}
+          where={where}
+          folder={state}
+          doing={doing}
+          people={people}
+          onChanged={(item) => setViewed((was) => was && item && { ...was, item })}
+          onClose={() => setAsking(null)}
+        />
+      ) : null}
+    </>
+  );
+  return (
+    <section
+      ref={page as RefObject<HTMLDivElement>}
+      className="nv"
+      data-at={place.at}
+      onContextMenu={trail ? onContextMenu : undefined}
+      {...(trail && isMaking && landing.on(trail, 'page'))}
+    >
+      <Head
+        at={trail && !isOwn ? 'shared' : place.at}
+        search={shown && search}
+        onNew={isMaking ? (button) => openUnder(offerHere(), button) : undefined}
+        onSend={() => hands.onChoose('files')}
+      />
+      <div className="nv-folder" aria-busy={state.isReading}>
+        {sheet()}
+      </div>
+      {landing.over === 'page' ? (
+        <p className="nv-landing">
+          <CloudUpload aria-hidden="true" />
+          Solte para enviar para {where.at(-1)}
+        </p>
+      ) : null}
+      <FilesInput input={files} onFiles={sendHere} />
+      <FilesInput input={folders} isFolder onFiles={sendHere} />
+      {menu}
+      {over()}
+      <UploadsTray uploads={uploads} onOpen={open} />
+      {doing.done ? <Told done={doing.done} onClose={() => doing.setDone(null)} /> : null}
+    </section>
+  );
+}

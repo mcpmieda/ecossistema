@@ -113,12 +113,14 @@ export type AssistantActionV1 =
   | { do: 'book'; wish: string; day: number; class: string; gives: boolean }
   | {
       do: 'open';
-      page: '' | 'hoje' | 'sala' | 'mapa' | 'notas' | 'semana' | 'escola';
+      page: '' | 'hoje' | 'sala' | 'mapa' | 'notas' | 'semana' | 'nuvem' | 'escola';
       class: string;
       /** The final recovery is the fourth. */
       term: number;
       lens: '' | 'ajuda' | 'falta' | 'regua';
     }
+  /** To answer out loud from now on, or only on the page. */
+  | { do: 'aloud'; on: boolean }
   | { do: 'study'; classes: string[]; who: string[]; when: WhenV1 }
   | { do: 'ask'; line: string; choices: string[] }
   | { do: 'say'; line: string };

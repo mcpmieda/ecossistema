@@ -134,7 +134,8 @@ function gradeOptions({ grade, text, type, canType }: Edited): Option[] {
     : [missed];
 }
 
-type Opened = Offer & { at: DOMRect };
+/** Under a button, and not where the mouse clicked, there is no menu of the browser to go back to. */
+type Opened = Offer & { at: DOMRect; isUnder?: boolean };
 /**
  * The menu of the mouse's right button, with what the portal does with what it is on. The browser does
  * not let a page open its own menu: it comes with the next click or, at once, with Shift held. A finger
@@ -182,7 +183,7 @@ export function usePageMenu(offerOf: (target: Element) => Offer, onTell: (line: 
       onTell('Clique de novo com o botão direito: o menu do navegador abre.');
     },
   };
-  const all = opened ? [...opened.options, [native]] : [];
+  const all = opened ? [...opened.options, ...(opened.isUnder ? [] : [[native]])] : [];
   const menu = opened ? (
     <Popover.Content
       isOpen
@@ -219,5 +220,8 @@ export function usePageMenu(offerOf: (target: Element) => Offer, onTell: (line: 
       </Menu>
     </Popover.Content>
   ) : null;
-  return { page, onContextMenu, menu };
+  /** The same menu, under a button that has one. */
+  const openUnder = (offer: Offer, button: Element) =>
+    setOpened({ ...offer, at: button.getBoundingClientRect(), isUnder: true });
+  return { page, onContextMenu, openUnder, menu };
 }

@@ -80,6 +80,8 @@ export function TermChoices({
   onChange: (term?: Term) => void;
 }>) {
   const recovers = tab === 'notas' && SCHOOL.recovery.state !== 'ahead';
+  // The files are of no trimester.
+  if (tab === 'nuvem') return null;
   return (
     <Choices
       label="Trimestre"

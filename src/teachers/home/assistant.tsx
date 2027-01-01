@@ -24,6 +24,7 @@ import {
   DeskStatsV1,
   DeskStatV1,
 } from '../../shared/ui/desk-v1';
+import { filesHand, type FilesAnswer } from '../cloud/robot/hand';
 import { MarkField } from '../grades';
 import {
   classOf,
@@ -45,6 +46,10 @@ import { readAction } from './actions';
 import { Unread, type Known } from './answers';
 import { askedOf, LONGEST, numbersFor, withNames } from './asked';
 import { browserDictation } from './dictation';
+import { AloudButton } from './aloud/aloud-button';
+import { earsBeside } from './aloud/echo';
+import { mouthOf } from './aloud/mouth';
+import { useAloud } from './aloud/use-aloud';
 import { browserEars } from './live/browser-ears';
 import type { Lost } from './live/ears';
 import { LiveEnd, liveLook, livePlaceholder } from './live/live-field';
@@ -226,7 +231,13 @@ type Answer = {
   at?: readonly string[];
   /** The classes whose rooms are lit in the school while it is told. */
   rooms?: readonly string[];
+  /** The lesson it is about. */
+  lesson?: NonNullable<Reading['lessons']>;
+  /** It is to answer out loud from now on, or only here. */
+  aloud?: boolean;
 };
+/** With what the robot says out loud, when it is told to. */
+const MOUTH = mouthOf();
 const REST: Answer = { kind: 'rest', line: '' };
 const soon = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
 
@@ -461,10 +472,11 @@ function pointsOf(
   return found.slice(0, LIT_LINES).map((id) => `.ts-grades [data-student="${id}"] ${cell}`);
 }
 /** Why what was asked for cannot open. */
-const shutLine = ({ open }: Reading) =>
-  open?.term === 4 && SCHOOL.recovery.state === 'ahead'
-    ? 'A recuperação final ainda não abriu.'
-    : null;
+const shutLine = ({ page, open }: Reading): string | null => {
+  if (page === 'nuvem' && !SCHOOL.cloud) return 'A Nuvem ainda não está ligada.';
+  if (open?.term !== 4 || SCHOOL.recovery.state !== 'ahead') return null;
+  return 'A recuperação final ainda não abriu.';
+};
 /** Why the grades of a request cannot go in: with one that cannot, none does. */
 function refusalOf(given: Given, { target, term, part, students }: Aim): string | null {
   if (!given.length) return null;
@@ -614,6 +626,7 @@ export function useAssistant({
   /** Closes the answer in sight. The grades that wait go on waiting. */
   const close = () => {
     call.current?.abort();
+    filesHand()?.drop();
     const { current } = latest;
     show(waits(current) ? { ...current, found: EMPTY.found } : null);
     rest();
@@ -719,6 +732,7 @@ export function useAssistant({
     booked,
     partOf: (one) => usualPart(one, grades[one.id]!, termOf(one.id)),
     work: work.draft,
+    isAloud: MOUTH.isOn,
   };
   const remember = (asked: string, did: AssistantActionV1 | null, said: string) => {
     const now = { asked: asked.slice(0, LONGEST), did, said: said.slice(0, LONGEST) };
@@ -1046,10 +1060,12 @@ export function useAssistant({
   const cardSaid = (texts: readonly string[], isSpoken: boolean) => {
     const { cards = [], line } = answer;
     if (!cards.length || !line.endsWith('?')) return null;
+    // What a card does by itself changes files: "não exclui" may have been heard as "exclui" too.
+    const heard = cards.some(({ act }) => act) ? texts.slice(0, 1) : texts;
     const some =
-      firstIn(texts, cards) ??
-      agreedIn(texts, { line, cards }) ??
-      chosenIn(texts, cards, known, { isSpoken });
+      firstIn(heard, cards) ??
+      agreedIn(heard, { line, cards }) ??
+      chosenIn(heard, cards, known, { isSpoken });
     if (!some) return null;
     const [one, ...others] = some.map((at) => cards[at]!);
     if (one && !others.length) return one.act?.() ?? takeAfter(...requestOf(one));
@@ -1119,6 +1135,7 @@ export function useAssistant({
   const readLive = (text: string): LiveRead => {
     const wanted = bare(fluent(text));
     if (says(SHORTS, wanted) || isMove(wanted)) return ANSWERED;
+    if (filesHand()?.isOfFiles(text)) return ANSWERED;
     const { did: last = null, said: answered = '' } = talk.current.at(-1) ?? {};
     const before = { last, isGoingOn: isTold, isNobody: answered.startsWith('Ninguém') };
     try {
@@ -1165,11 +1182,53 @@ export function useAssistant({
       isForeign ? undefined : file,
     );
   };
+  /** What came of a request in the Nuvem, whose page has the files at hand. */
+  const landFiles = (asked: string, answer: FilesAnswer): Came => {
+    const { line, ways = [], undo: action, isFailed, isSeen, by, cost } = answer;
+    const came = { isDone: !isFailed, said: line, by, did: null, cost };
+    if (isSeen) rest();
+    else if (isFailed) setAnswer({ kind: 'failed', line });
+    else
+      setAnswer({
+        kind: 'said',
+        line,
+        mood: ways.length ? 'ask' : 'show',
+        read: !action,
+        action,
+        cards: ways.map(({ label, act }) => ({
+          label,
+          action: null,
+          act: async () => landFiles(label, await act()),
+        })),
+      });
+    remember(asked, null, line);
+    return came;
+  };
+  /** A request of the files, while the Nuvem is open; null when it is of something else. */
+  const ofFiles = async (text: string, made: Made): Promise<Came | null> => {
+    const hand = filesHand();
+    const wanted = bare(fluent(text));
+    if (!hand || made.action || made.isCard || says(HELLO, wanted)) return null;
+    if (answers(wanted)) return cameOf('', UNREAD, true);
+    // What the page knows of the classes is answered here too, at once.
+    if (!hand.mayBeOfFiles(text) && readLive(text).isClear) return null;
+    call.current?.abort();
+    const control = new AbortController();
+    call.current = control;
+    setAnswer({ kind: 'reading', line: 'Vendo', of: 'seus arquivos' });
+    const answer = await hand.ask(text, {
+      isSpoken: made.spoken !== undefined,
+      signal: control.signal,
+    });
+    if (control.signal.aborted) return cameOf('', UNREAD, false);
+    return answer && landFiles(text, answer);
+  };
   /** Whether it was understood: the grades of a request, an answer or what it asks for. */
   const ask = async (text: string, made: Made = {}): Promise<boolean> => {
     const from = performance.now();
     const came = await (made.act?.() ??
       replied(text, made) ??
+      (await ofFiles(text, made)) ??
       takeAfter(text, withWork(text, made)));
     if (came) report(text, came, from, made);
     return came?.isDone ?? false;
@@ -1197,7 +1256,7 @@ export function useAssistant({
   /** An answer with no page of its own has one drawn for it, and the robot only says what it is. */
   const draw = ({ line, cards }: Reading, draws: Draws): Done => {
     show(null);
-    const step = openAnswer(draws.action, termOf(group.id).id);
+    const step = openAnswer(draws.action);
     // The page says it all: beside it there is only what else may be seen.
     if (cards.length)
       setAnswer({
@@ -1331,6 +1390,8 @@ export function useAssistant({
       goes,
       at,
       rooms,
+      lesson: reading.lessons,
+      aloud: reading.aloud,
       // A page that opens is its own answer, and one with something to choose waits for it.
       read: !stays && (cards.length > 0 || (reading.page === null && line !== plain)),
     });
@@ -1424,7 +1485,8 @@ export function useInSight({ shown, answer, close }: Assistant, page: string, ph
     const left = () => document.hidden && close();
     const touched = ({ target }: MouseEvent) => {
       const at = target as Element;
-      if (at.closest('.ta')) return;
+      // What it will write in a file is read before the yes.
+      if (at.closest('.ta, .nv-proposal')) return;
       // In the room a student is touched to be looked at, and the floor to see everybody again. The school says
       // itself when the touch is out of it.
       const isOut = rooms ? !at.closest('.sm') : at.closest('.tr-room') && !at.closest('button');
@@ -1706,6 +1768,9 @@ const saidRow = ({ answer, close, rest, ask }: Assistant): Row => {
   const { kind, line, action, cards = [], stays, read } = answer;
   return (
     <>
+      {kind === 'failed' ? (
+        <TriangleAlert size={20} className="ta-wrong" aria-hidden="true" />
+      ) : null}
       <p data-alone="true">{line}</p>
       {action ? (
         <Button
@@ -1798,7 +1863,10 @@ const liveEarsOf = ({ voice, ears }: typeof SCHOOL.assistant) => {
   if (!voice) return null;
   return (ears === 'cloudflare' ? recordedEars() : null) ?? browserEars();
 };
-const LIVE_EARS = liveEarsOf(SCHOOL.assistant);
+const OWN_EARS = liveEarsOf(SCHOOL.assistant);
+const LIVE_EARS = OWN_EARS && earsBeside(OWN_EARS, MOUTH);
+/** Something said this soon after a request is for the robot too. */
+const NEAR_MS = 15_000;
 /** Why it listens no more. */
 const LIVE_LOST: Record<Lost | 'silence', string> = {
   asking: 'Microfone liberado. Toque de novo para falar ao vivo.',
@@ -1915,13 +1983,15 @@ export function AssistantBar({
     if (made.spoken || FINGER.matches) field.current?.blur();
     else field.current?.focus({ preventScroll: true });
     setOpen(false);
+    const left = aloud.left(request, true);
+    if (left === null) return setText('');
     if (says(HELLO, bare(request))) {
       setText('');
       const line = `Oi, ${SCHOOL.teacher.first}! Pergunte das suas turmas ou diga as notas.`;
       return assistant.note(line, 'greet');
     }
     // What was not understood stays there, to be put right or sent again.
-    const isDone = await assistant.ask(request, made);
+    const isDone = await assistant.ask(left, made);
     unmet.current = isDone ? '' : request;
     setText(unmet.current);
   };
@@ -1944,11 +2014,13 @@ export function AssistantBar({
   });
   const live = useLive(LIVE_EARS, {
     words: () => expectedWords(assistant.known),
-    read: (said) => assistant.readLive(asAsked(said)),
+    read: (said) => (aloud.isOrder(said) ? ANSWERED : assistant.readLive(asAsked(said))),
     take: async (said, { spoken, ears, cost, others }, now) => {
       const { readLive, isWaiting, note, overheard } = assistant;
+      const left = aloud.left(said, now.sinceLast < NEAR_MS);
+      if (left === null) return true;
       const isAsked = (answer.cards?.length ?? 0) > 0 || work.draft !== null;
-      const taken = takenOf(said, { ...now, read: readLive, isWaiting, isAsked });
+      const taken = takenOf(left, { ...now, read: readLive, isWaiting, isAsked });
       const ask = (request: string) => {
         const heard = { ears, cost, others: others.map((one) => asAsked(one)) };
         return assistant.ask(request, { spoken: { ...heard, opened: 0, spoken, written: 0 } });
@@ -1964,6 +2036,10 @@ export function AssistantBar({
           note('Parei de ouvir. Até logo!', 'greet');
           return true;
         case 'stop':
+          if (aloud.voice !== 'off') {
+            aloud.quiet();
+            return true;
+          }
           note('Continuo ouvindo. Para eu parar, diga “desligar”.', 'hear');
           return false;
         case 'hold':
@@ -1980,6 +2056,15 @@ export function AssistantBar({
     lost: (why) => assistant.note(LIVE_LOST[why], why === 'silence' ? 'rest' : 'sorry', true),
   });
   const isLive = live.step !== 'off';
+  const aloud = useAloud(
+    MOUTH,
+    { answer, draft: work.draft, found: shown?.found.size ?? 0, marks: shown?.marks.size ?? 0 },
+    {
+      isLive,
+      isHeard: voice.listening || live.step === 'hearing',
+      note: assistant.note,
+    },
+  );
   const submit = () => (voice.listening ? voice.finish('send') : void send(text));
   /** A suggestion is written as the teacher would, and then goes by itself. */
   const show = (example: Example) => {
@@ -2084,6 +2169,7 @@ export function AssistantBar({
               }}
               onKeyDown={onKey}
             />
+            <AloudButton aloud={aloud} />
             {isLive ? (
               <LiveEnd live={live} />
             ) : (

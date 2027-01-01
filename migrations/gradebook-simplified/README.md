@@ -186,6 +186,18 @@ A #662 restaurou o artefato lógico V2 em PostgreSQL local descartável: 28 rela
 
 Aditiva: nada muda nos cinco esquemas da escola. **Aplicar antes** do deploy, depois da `0046`: o Centro pergunta pela cópia ao abrir. **Aplicada em produção em 31/12/2026** (`20261231210021`), antes do deploy.
 
+## 0048 — A Nuvem do professor (01/01/2027)
+
+`0048_teachers_cloud_v1.sql` (BN-DEC-195) cria `nuvem_professor` (a pasta de cada conta e a lixeira dela), `nuvem_lixeira` (de onde veio o que foi excluído), `nuvem_envio` (o que um professor enviou a outro e o que a escola mostra a todos) e `nuvem_mudanca` (quem fez o quê; só se acrescenta). Em `painel_professores`, `nuvem` (nasce desligada), `nuvem_pasta`, `nuvem_envios` e `assistente_nuvem`. O que está nos arquivos continua no OneDrive. Quando há uma cópia do ano de teste, as mesmas tabelas nascem nela, vazias, sem refazer a cópia, e as próximas cópias também nascem com elas vazias; com uma cópia pela metade, a migration para sem mudar nada. Aditiva. **Aplicar antes** do deploy: o portal e o Painel leem as colunas. Não depende da `0049`, que foi aplicada antes dela. **Aplicada em produção em 01/01/2027** (`20270101041029`), antes do deploy do #1866.
+
 ## 0049 — Os padrinhos da turma (01/01/2027)
 
-`0049_class_godparents_v1.sql` (BN-DEC-196) cria `padrinho`: até três professores por turma, pela conta, e só eles mudam o Mapa de Sala. São três vagas por turma (`vaga` de 1 a 3), cada uma de um professor diferente, e por isso o quarto não cabe nem no banco. Quando há uma cópia do ano de teste, a mesma tabela nasce nela, vazia, sem refazer a cópia; com uma cópia pela metade, a migration para sem mudar nada. Aditiva. **Aplicada em produção em 01/01/2027** (`20270101024543`), antes do deploy, depois da `0047`: o Painel e o portal leem a tabela.
+`0049_class_godparents_v1.sql` (BN-DEC-196) cria `padrinho`: até três professores por turma, pela conta, e só eles mudam o Mapa de Sala. São três vagas por turma (`vaga` de 1 a 3), cada uma de um professor diferente, e por isso o quarto não cabe nem no banco. Quando há uma cópia do ano de teste, a mesma tabela nasce nela, vazia, sem refazer a cópia; com uma cópia pela metade, a migration para sem mudar nada. Aditiva. **Aplicar antes** do deploy, depois da `0047`: o Painel e o portal leem a tabela. **Aplicada em produção em 01/01/2027** (`20270101024543`), antes do deploy.
+
+## 0050 — A voz do robô (01/01/2027)
+
+`0050_robot_aloud_v1.sql` (BN-DEC-198) cria o esquema `robo_voz`: `frase`, cada frase que o robô diz, como o Google a fez, para não pagar de novo (até 1.500, de até 256 KB), e `mes`, as letras pedidas em cada mês da conta do Google, somadas **antes** de pedir. Sem nome e sem nota. Fica num esquema próprio porque a conta do Google é uma só: o ano de teste não o copia, e usa o mesmo. Fora da cópia de segurança, porque se refaz. Aditiva. **Aplicar antes** do deploy: sem ela o robô fala com a voz do navegador. **Aplicada em produção em 01/01/2027** (`20270101032309`), antes do deploy.
+
+## 0051 — Compartilhados com você, do OneDrive (01/01/2027)
+
+`0051_cloud_shared_v1.sql` (BN-DEC-195) cria `nuvem_indice` (as pastas do OneDrive e o que tem compartilhamento próprio, só por id, com as contas da escola a quem está compartilhado) e `nuvem_leitura` (até onde a leitura foi). Nada disso autoriza acesso nem vai para a cópia de segurança: se sumir, o Centro lê de novo. O ano de teste não usa, mas uma cópia nova leva `nuvem_indice` junto: some-a à lista de `ano_teste.copiar_tabela_v1` na próxima migration que mexer ali. Aditiva. **Aplicar antes** do deploy, depois da `0048`. **Aplicada em produção em 01/01/2027** (`20270101050706`), antes do deploy do #1875.

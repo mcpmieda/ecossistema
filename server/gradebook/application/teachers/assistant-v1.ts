@@ -111,11 +111,15 @@ export const actionSchemaV1 = z.union([
   z.object({ do: z.literal('book'), wish: words, day: whole, class: words, gives: flag }),
   z.object({
     do: z.literal('open'),
-    page: or(z.enum(['', 'hoje', 'sala', 'mapa', 'notas', 'semana', 'escola']), '' as const),
+    page: or(
+      z.enum(['', 'hoje', 'sala', 'mapa', 'notas', 'semana', 'nuvem', 'escola']),
+      '' as const,
+    ),
     class: words,
     term: whole,
     lens: or(z.enum(['', 'ajuda', 'falta', 'regua']), '' as const),
   }),
+  z.object({ do: z.literal('aloud'), on: flag }),
   z.object({ do: z.literal('study'), classes: list(z.string()), who: list(z.string()), when }),
   z.object({ do: z.literal('ask'), line: z.string(), choices: list(z.string()) }),
   z.object({ do: z.literal('say'), line: z.string() }),
@@ -191,7 +195,7 @@ async function peopleV1(tx: TxV1, year: number) {
   };
 }
 /** Counts one more request of today, unless the day's or the month's are over. */
-async function takeTurnV1(
+export async function takeTurnV1(
   database: GradebookPostgresTransactionalPortV1,
   person: PortalPersonV1,
   about: string | null,
@@ -214,32 +218,34 @@ async function takeTurnV1(
   });
 }
 
-/** The action in what was answered; nothing when it was cut off or declined, or is out of its form. The form
- * is in the rules, and is checked here: the one the service enforces does not take so many kinds of action
- * in every model. */
-function actionIn({
-  stop_reason: end,
-  content,
-}: {
+type SaidV1 = {
   stop_reason: string | null;
   content: readonly { type: string; text?: string }[];
-}): AssistantActionV1 | null {
+};
+/** What was answered, in the form it has to have; nothing when it was cut off or declined, or is out of it. The form
+ * is in the rules, and is checked here: the one the service enforces does not take so many kinds of action
+ * in every model. */
+function formIn<Form>({ stop_reason: end, content }: SaidV1, form: z.ZodType<Form>): Form | null {
   const said = content.map(({ type, text: piece }) => (type === 'text' ? piece : '')).join('');
   if (end !== 'end_turn') return null;
   try {
-    const form = said.slice(said.indexOf('{'), said.lastIndexOf('}') + 1);
-    return answerSchema.parse(JSON.parse(form)).action;
+    return form.parse(JSON.parse(said.slice(said.indexOf('{'), said.lastIndexOf('}') + 1)));
   } catch {
     return null;
   }
 }
 /** What Claude says is wanted, and what it cost: also when nothing of it can be used. The rules and the
  * school, the same for whoever asks next, are kept by it for an hour. */
-async function readRequestV1(
+export async function readRequestV1<Form extends { action: unknown }>(
   apiKey: string,
   chosen: AssistantModelV1,
-  { rules, school, request }: { rules: string; school: string; request: string },
-) {
+  {
+    rules,
+    school,
+    request,
+    form,
+  }: { rules: string; school: string; request: string; form: z.ZodType<Form> },
+): Promise<{ micros: number; action: Form['action'] | null }> {
   const { id: model, input, again, output, ...more } = MODELS[chosen];
   let micros = 0;
   try {
@@ -273,10 +279,10 @@ async function readRequestV1(
       return answer;
     };
     const answer = await ask();
-    let action = actionIn(answer);
+    let found = formIn(answer, form);
     // Out of its form, which seldom happens, it is asked once more.
-    if (!action && answer.stop_reason === 'end_turn') action = actionIn(await ask());
-    return { micros, action };
+    if (!found && answer.stop_reason === 'end_turn') found = formIn(await ask(), form);
+    return { micros, action: found?.action ?? null };
   } catch (cause) {
     // What failed, and nothing of the request.
     const { status, name } = cause as Error & { status?: number };
@@ -410,6 +416,7 @@ export async function askAssistantV1(
     rules: rulesOf(turn),
     school: [...turn.facts, ...request.school].join('\n'),
     request: lines.filter(Boolean).join('\n\n'),
+    form: answerSchema,
   });
   await payAskV1(database, person.oid, micros);
   if (!action) return { state: 'away' };
