@@ -337,9 +337,9 @@ export function strangerIn(
 /** Whether something names a class that is not of this teacher. */
 export const isOfStranger = (text: string, open: SchoolClass): boolean =>
   strangerIn(listIn(text), classIn(text, open), open) !== undefined;
-/** "7", "sétimo", "abre o 7º ano": a year, and nothing else. A "sexta" is the day. */
+/** "7", "sétimo", "abre o 7º ano": a year, and nothing else. A "sexta" is the day, and "às 7" the hour. */
 const ONLY_YEAR =
-  /^(?:(?:abr[ae]|abrir|mostr[ae]|ver|ir|vai|quero|[oa]s?|n[oa]|d[oa]|pr[oa]|turma|sala) )*([6-9]|sexto|(?:setim|oitav|non)[oa])(?: ?[oa])?(?: (?:ano|serie))?$/u;
+  /^(?:(?:abr[ae]|abrir|mostr[ae]|ver|ir|vai|quero|[oa]|n[oa]|d[oa]|pr[oa]|turma|sala) )*([6-9]|sexto|(?:setim|oitav|non)[oa])(?: ?[oa])?(?: (?:ano|serie))?$/u;
 const onlyWords = (text: string) =>
   plainV1(text)
     .replace(/[^a-z\d]+/gu, ' ')
