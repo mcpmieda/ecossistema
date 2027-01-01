@@ -102,7 +102,7 @@ const withoutSigns = (line: string) =>
       (_, year: string, letter: string) => `${6 + YEARS.indexOf(year.toLowerCase())}${letter}`,
     )
     .replace(/(\d) ?%/gu, '$1 por cento')
-    .replace(/\b(\d{1,2})(?:h|:)(\d\d)\b/gu, '$1 e $2')
+    .replace(/\b(\d{1,2})[h:](\d\d)\b/gu, '$1 e $2')
     .replace(/\b(\d{1,2})h\b/gu, '$1 horas');
 /** The first sentences that may be said, in one breath; null when not even the first one may. */
 export function ownWordsV1(line: string, known: KnownV1): string | null {
