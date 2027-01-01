@@ -230,8 +230,11 @@ const PLACES = WAYS.map(({ way, read }) => ({
  * would hold the first request for a second. */
 const placesIn = (said: string) => PLACES.filter(({ place }) => place.test(said));
 /** Without any of these nothing of the seats is said. */
-const OF_IT =
-  /tro[ck]|mud|invert|permut|lugar|carteira|cadeira|mesa|assento|banca|posic|fil[ae]|coluna|sent|junt|pert|encost|colad|grud|lad|frente|tras|fund|final|vizinh|ordem|chamada|mapa|porta|onde/u;
+const OF_IT = new RegExp(
+  words(`troc trok mud invert permut lugar carteira cadeira mesa assento banca posic fila file coluna sent junt pert encost
+  colad grud lad frente tras fund final vizinh ordem chamada mapa porta onde`),
+  'u',
+);
 const firstOf = (ways: readonly RegExp[], said: string) =>
   ways.map((way) => way.exec(said)).find((found) => found !== null) ?? null;
 
