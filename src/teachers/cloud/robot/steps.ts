@@ -70,6 +70,8 @@ export type Tools = {
     read: readonly CloudReadV1[],
   ) => Promise<Round | { readonly line: string; readonly cost: number }>;
   readonly read: (queued: Queued) => Promise<readonly CloudReadV1[]>;
+  /** The teacher does not want the rest. */
+  readonly isStopped: () => boolean;
   /** What is being done now, while the teacher waits. */
   readonly onStep: (line: string) => void;
   readonly whyOf: (cause: unknown) => string;
@@ -117,19 +119,24 @@ export async function runSteps(plan: Plan, tools: Tools): Promise<FilesAnswer> {
   let rounds = 0;
   let isSeen = false;
 
+  /** From the last one on. What could not be undone is still there to be tried again. */
   const undoAll = async () => {
-    for (const undo of undos.splice(0).reverse()) await undo();
+    for (let last = undos.at(-1); last; last = undos.at(-1)) {
+      await last();
+      undos.pop();
+    }
+    goesBack = null;
   };
+  /** How the teacher goes back, from the first thing that is done: also while a question waits. */
+  let goesBack: NonNullable<FilesAnswer['undo']> | null = null;
   const ended = (more: Partial<FilesAnswer> & { line?: string } = {}): FilesAnswer => {
     const { line = '', ...rest } = more;
     const said = [...told, line].filter(Boolean).join(' ');
     const { by, cost } = plan;
     return { line: said || 'Pronto.', by, cost, ...(isSeen && !said && { isSeen }), ...rest };
   };
-  const finish = (more: Parameters<typeof ended>[0] = {}): FilesAnswer => {
-    if (!undos.length) return ended(more);
-    return ended({ ...more, undo: tools.onDone(undoAll) });
-  };
+  const finish = (more: Parameters<typeof ended>[0] = {}): FilesAnswer =>
+    ended({ ...more, ...(goesBack && { undo: goesBack }) });
   /** What did not go on, and how far it went. */
   const stopped = (why: string, at?: string): FilesAnswer => {
     if (!told.length) return ended({ line: why, isFailed: true });
@@ -142,7 +149,10 @@ export async function runSteps(plan: Plan, tools: Tools): Promise<FilesAnswer> {
       tools.onChanged();
       told.push(now);
       done.push(now);
-      if (undo) undos.push(undo);
+      if (undo) {
+        undos.push(undo);
+        goesBack ??= tools.onDone(undoAll);
+      }
       return null;
     } catch (cause) {
       return stopped(tools.whyOf(cause), line);
@@ -204,6 +214,7 @@ export async function runSteps(plan: Plan, tools: Tools): Promise<FilesAnswer> {
   }
   async function goes(): Promise<FilesAnswer> {
     while (plan.queue.length || plan.more) {
+      if (tools.isStopped()) return finish({ line: 'Parei aqui.' });
       const queued = plan.queue.shift();
       if (!queued) {
         plan.more = false;
@@ -214,7 +225,7 @@ export async function runSteps(plan: Plan, tools: Tools): Promise<FilesAnswer> {
       }
       if (queued.order.do === 'read') {
         try {
-          tools.onStep('Ler');
+          tools.onStep('Lendo o arquivo');
           read = await tools.read(queued);
         } catch (cause) {
           return stopped(tools.whyOf(cause));

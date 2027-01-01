@@ -143,15 +143,15 @@ export function useDocument(
   const [isSettling, setSettling] = useState(false);
   const bytes = useRef<ArrayBuffer | null>(null);
   const reading = useRef<Promise<Written> | null>(null);
-  /** As each place was before the last thing the robot changed. */
-  const eve = useRef<ReadonlyMap<string, Edit | undefined> | null>(null);
+  /** As each place was before each thing the robot changed and did not save yet. */
+  const eves = useRef<ReadonlyMap<string, Edit | undefined>[]>([]);
   useEffect(() => {
     now.current = { written: null, edits: NONE };
     setOpen(false);
     setWhy(null);
     setBehind(false);
     setSettling(false);
-    [bytes.current, reading.current, eve.current] = [null, null, null];
+    [bytes.current, reading.current, eves.current] = [null, null, []];
     redraw();
     const own = viewed && kept.get(viewed.item.id);
     if (own?.version === viewed?.item.version && own)
@@ -205,7 +205,7 @@ export function useDocument(
     const touched = [...new Set([...before.keys(), ...next.keys()])].filter(
       (at) => before.get(at) !== next.get(at),
     );
-    eve.current = new Map(touched.map((at) => [at, before.get(at)]));
+    eves.current.push(new Map(touched.map((at) => [at, before.get(at)])));
     setOpen(true);
     setTurn((count) => count + 1);
     put({ edits: next });
@@ -213,13 +213,13 @@ export function useDocument(
   };
   /** Takes back the last of them: what was changed by hand in other places stays. */
   const takeBack = (): boolean => {
-    if (!eve.current || !now.current.edits.size) return false;
+    const eve = eves.current.pop();
+    if (!eve || !now.current.edits.size) return false;
     const next = new Map(now.current.edits);
-    for (const [at, was] of eve.current) {
+    for (const [at, was] of eve) {
       if (was) next.set(at, was);
       else next.delete(at);
     }
-    eve.current = null;
     put({ edits: next });
     return true;
   };
@@ -248,7 +248,7 @@ export function useDocument(
       const versions = readVersions(trail);
       versions.catch(() => undefined);
       bytes.current = await body.arrayBuffer();
-      eve.current = null;
+      eves.current = [];
       kept.delete(item.id);
       setSettling(true);
       const undo = async () => {
@@ -258,7 +258,8 @@ export function useDocument(
         await change({ operation: 'version', at: trail, version: before.id, over: last.id });
         await again.current(trail, item.id);
       };
-      onSaved({ ...item, ...saved }, undo);
+      // Of what the robot did, it is the robot that goes back.
+      onSaved({ ...item, ...saved }, isRobot ? null : undo);
       return undo;
     } catch (cause) {
       const isChanged = cause instanceof CloudError && cause.reason === 'changed';
@@ -316,10 +317,14 @@ export function useDocument(
     turn,
     open,
     /** Lets go of what was not saved. */
-    drop: () => put({ edits: NONE }),
+    drop: () => {
+      eves.current = [];
+      put({ edits: NONE });
+    },
     edit,
     changes,
     takeBack,
+    mayTakeBack: () => eves.current.length > 0 && now.current.edits.size > 0,
     /** All there is in it by now, line by line. */
     lines: async () => {
       const found = await words();

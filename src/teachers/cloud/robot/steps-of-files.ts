@@ -276,6 +276,8 @@ export function stepsFor(about: About) {
     if (item.kind !== 'file') return stop('Isso eu só faço com um arquivo.');
     if (!name.trim()) {
       about.expect((words) => {
+        if (/^(?:n[aã]o|nenhum|deixa|esquece|cancela)(?![\p{L}\d])/iu.test(words.trim()))
+          return { order: { do: 'say', line: 'Nada mudou.' }, seen };
         const said = words
           .replace(
             /^(?:pode ser|com o nome(?: de)?|o nome (?:é|vai ser)|chama(?:r)?(?: de)?) /iu,

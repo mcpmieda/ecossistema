@@ -302,8 +302,12 @@ const OF_FILES = new RegExp(
 /** Whether it is of the files for sure: with the class around, the robot hears everybody. */
 export const isOfFiles = (text: string, items: readonly CloudItemV1[], hand?: AtHand) =>
   orderIn(text, items, hand) !== null || OF_FILES.test(plainV1(text));
+/** What is of the other pages, also while the files are on this one: "mostra as notas do 7B", "abre o 7A". */
+const OF_CLASSES =
+  /\b(?:notas?|faltas?|frequencia|alun[oa]s?|turmas?|mapa|salas?|aulas?|horarios?|reserv[a-z]*|projetor|medias?|ocorrencias?)\b|^\S+ (?:[oa] )?\d[a-h]$/u;
 /** Whether it may be: "abre a prova do 7A", with the files on the page, is not of the grades. */
 export const mayBeOfFiles = (text: string, items: readonly CloudItemV1[], hand?: AtHand) => {
+  if (isOfFiles(text, items, hand)) return true;
   const said = bareOf(wordsOf(fluent(text)).join(' '));
-  return isOfFiles(text, items, hand) || [OPENS, SAVES, FINDS, DROPS].some((one) => one.test(said));
+  return !OF_CLASSES.test(said) && [OPENS, SAVES, FINDS, DROPS].some((one) => one.test(said));
 };

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import {
   CLOUD_LISTED_V1,
   CLOUD_MINE_V1,
+  CLOUD_STEPS_V1,
   CLOUD_TEXT_V1,
   type CloudFoundV1,
   type CloudItemV1,
@@ -171,7 +172,7 @@ export function useFilesRobot(files: Files): {
             .slice(0, 160),
         })),
         open: (open && numberOf(seen, open.item)) || null,
-        done: done.map((line) => line.slice(0, DONE_LONGEST)),
+        done: done.slice(-2 * CLOUD_STEPS_V1).map((line) => line.slice(0, DONE_LONGEST)),
         read,
       });
       if (answer.state !== 'read') throw new NotAnswered(AT_MOST[answer.state]);
@@ -198,6 +199,7 @@ export function useFilesRobot(files: Files): {
       let lookedFor: Seen | null = null;
       return {
         whyOf: why,
+        isStopped: () => signal?.aborted === true,
         onStep: (line) => onStep?.(line),
         stepOf: stepsFor({
           now,
@@ -383,8 +385,8 @@ export function useFilesRobot(files: Files): {
     const undo = async (): Promise<FilesAnswer> => {
       try {
         if (now.current.document.takeBack()) return { line: 'Desfiz a última mudança.', ...FREE };
-        await goBack();
-        return { line: 'Desfeito.', ...FREE };
+        const isBack = await goBack();
+        return { line: isBack ? 'Desfeito.' : 'Não há nada para desfazer aqui.', ...FREE };
       } catch (cause) {
         return { line: `Não desfiz. ${why(cause)}`, isFailed: true, ...FREE };
       }
@@ -401,7 +403,7 @@ export function useFilesRobot(files: Files): {
         ];
         return answer;
       },
-      undo: () => (past.length || now.current.document.isPending ? undo() : null),
+      undo: () => (past.length || now.current.document.mayTakeBack() ? undo() : null),
       isOfFiles: (text) => {
         const { open, document } = now.current;
         const seen = seenNow();

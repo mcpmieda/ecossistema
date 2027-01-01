@@ -203,7 +203,13 @@ describe('a request in steps', () => {
           work: async () => {
             if (name.includes('?')) throw new Error('falhou');
             did.push(name);
-            return { line: `Criei ${name}.`, undo: async () => did.push(`-${name}`) };
+            let tries = 0;
+            const undo = async () => {
+              // With "#", only the second time.
+              if (name.includes('#') && (tries += 1) === 1) throw new Error('falhou');
+              did.push(`-${name}`);
+            };
+            return { line: `Criei ${name}.`, undo };
           },
         };
       },
@@ -214,6 +220,7 @@ describe('a request in steps', () => {
       read: async () => [{ name: 'a.txt', isCells: false, lines: [['1', 'a']], isCut: false }],
       onStep: () => undefined,
       whyOf: () => 'O OneDrive não respondeu.',
+      isStopped: () => false,
       onChanged: () => undefined,
       onDone: (undo) => {
         undos.push(undo);
@@ -231,6 +238,15 @@ describe('a request in steps', () => {
     expect(answer.ways).toBeUndefined();
     await undos[0]!();
     expect(did).toEqual(['A', 'B', '-B', '-A']);
+  });
+  it('leaves what could not be undone to be tried again, and may go back while it asks', async () => {
+    const { did, plan, undos } = school();
+    await plan([folder('A'), folder('B#'), folder('C!')]);
+    // "C!" waits for a yes, and the others may be undone already.
+    expect(undos).toHaveLength(1);
+    await expect(undos[0]!()).rejects.toThrow('falhou');
+    await undos[0]!();
+    expect(did).toEqual(['A', 'B#', '-B#', '-A']);
   });
   it('asks once for all that waits for a yes, and does nothing without it', async () => {
     const { did, plan } = school();
