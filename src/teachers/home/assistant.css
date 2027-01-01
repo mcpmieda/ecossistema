@@ -349,6 +349,33 @@
 .ta-answer .ta-yes:hover {
   background: #e4e8ff;
 }
+/* What is wrong in it, on a line of its own. */
+.ta-answer > div:has(> .ta-notice) {
+  flex-wrap: wrap;
+  padding-block: 8px;
+}
+.ta-answer .ta-notice {
+  display: flex;
+  flex: 1 0 calc(100% - 8px);
+  align-items: flex-start;
+  order: 1;
+  padding: 7px 10px;
+  border-radius: 11px;
+  margin-right: 8px;
+  background: #ffe9b8;
+  color: #4a3200;
+  font-size: 13.5px;
+  gap: 7px;
+  line-height: 18px;
+}
+.ta-notice svg {
+  flex: none;
+  margin-top: 1px;
+  color: #b3261e;
+}
+.ta-answer > div:has(> .ta-notice) > .ta-cards {
+  order: 2;
+}
 /* Ways to go on, under the words. What only looks at it another way is there for whoever wants it; what
  * the robot has to know is asked in cards, white and as wide as there is room. */
 .ta-answer > div:has(.ta-cards) {

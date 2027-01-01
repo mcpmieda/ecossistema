@@ -13,18 +13,30 @@ import {
   type CloudTrailV1,
 } from '../../../../shared/teachers/cloud-v1';
 import { plainV1 } from '../../../../shared/teachers/names-v1';
-import { above, askRobot, isMine, readContent, search, under, whyOf } from '../cloud-server';
+import {
+  above,
+  askReview,
+  askRobot,
+  isMine,
+  readContent,
+  search,
+  under,
+  whyOf,
+} from '../cloud-server';
 import { canEditHere, type Paper } from '../editor/paper';
 import { countText, sizeText, whenText } from '../kinds';
 import { bringFolder, knownFolder, sorted, type Place, type Sort } from '../use-cloud';
 import { lendHand, type FilesAnswer, type FilesHand } from './hand';
 import {
+  amountText,
   inDocument,
   isOfDocument,
   mayBeOfDocument,
   partOf,
+  questionsOf,
   type DocumentOrder,
 } from './in-document';
+import { mistakesIn, sumOf } from './mistakes';
 import { calledIn, choiceIn } from './names';
 import { isOfFiles, mayBeOfFiles, orderIn, soughtIn, type AtHand } from './orders';
 import {
@@ -93,6 +105,8 @@ class NotAnswered extends Error {}
 const NOWHERE: Seen = { trail: null, where: [], things: [] };
 /** As many of the ones that were found as are told. */
 const FOUND = 40;
+/** As many as are told with one answer. */
+const NOTICED = 2;
 /** How many times a search goes on for who waits for the robot. */
 const SEARCHES = 5;
 /** What puts right the answer before: what it had done is taken back first. */
@@ -363,6 +377,59 @@ export function useFilesRobot(files: Files): {
       );
       return found.things.length ? { found, n: others.length ? null : n } : null;
     }
+    /** What was already told to be wrong in each test, and whether Claude looked for it. */
+    const reviewed = new WeakMap<Paper, { told: Set<string>; isAsked: boolean }>();
+    const reviewOf = (open: Paper) => {
+      const one = reviewed.get(open) ?? { told: new Set<string>(), isAsked: false };
+      reviewed.set(open, one);
+      return one;
+    };
+    /** With what is asked of a test goes what the page sees to be wrong in it, each thing once. */
+    function noticeNow(): string | undefined {
+      const { open } = now.current;
+      if (!open) return undefined;
+      const { told } = reviewOf(open);
+      const some = mistakesIn(open.seen)
+        .filter((line) => !told.has(line))
+        .slice(0, NOTICED);
+      for (const line of some) told.add(line);
+      return some.join(' ') || undefined;
+    }
+    /** What Claude finds in it; `null` when it could not look. */
+    async function reviewBy(
+      open: Paper,
+    ): Promise<{ mistakes: readonly string[]; cost: number } | null> {
+      const one = reviewOf(open);
+      one.isAsked = true;
+      const lines = await open.lines();
+      const { name } = open.item;
+      const answer = await askReview({ name, isCells: false, ...fitting(lines, CLOUD_TEXT_V1) });
+      if (answer.state !== 'read') return null;
+      for (const line of answer.mistakes) one.told.add(line);
+      return answer;
+    }
+    /** "Revisa a prova": all there is, whatever was told before. */
+    async function reviewAll(open: Paper, seen: Seen): Promise<Round & Pick<Plan, 'by'>> {
+      const own = mistakesIn(await open.lines());
+      const found = await reviewBy(open).catch(() => null);
+      const all = [...own, ...(found?.mistakes ?? [])];
+      for (const line of own) reviewOf(open).told.add(line);
+      const rest = found ? '' : ' O que as questões dizem eu não consegui conferir agora.';
+      const line = all.length ? all.join(' ') : 'Não achei erro grave.';
+      const order: CloudOrderV1 = { do: 'say', line: line + rest };
+      return { queue: [{ order, seen }], more: false, cost: found?.cost ?? 0, by: 'claude' };
+    }
+    function sumLine(open: Paper): string {
+      const found = sumOf(open.seen);
+      if (!found) return 'Não deu para somar: nem toda questão diz quanto vale.';
+      const { sum, total, isWhole } = found;
+      const some = isWhole ? 'As questões somam' : 'As questões que dizem o valor somam';
+      const said = `${some} ${amountText(sum)}.`;
+      if (total === null) return said;
+      return total === sum
+        ? `${said} É o que a prova diz.`
+        : `${said} A prova diz ${amountText(total)}.`;
+    }
     /** What the page understood of the document that is open, as a step; nothing when it is done here. */
     function ofDocument(found: DocumentOrder, seen: Seen): CloudOrderV1 | null {
       const open = now.current.open!;
@@ -372,6 +439,8 @@ export function useFilesRobot(files: Files): {
           return { do: 'write', n, edits: [...found.edits], line: found.line };
         case 'tell':
           return { do: 'say', line: found.line };
+        case 'sum':
+          return { do: 'say', line: sumLine(open) };
         case 'ask':
           expected = (answer) => {
             const next = inDocument(found.begins + answer, open.seen);
@@ -403,6 +472,7 @@ export function useFilesRobot(files: Files): {
       const { open } = now.current;
       if (open && canEditHere(open.item) && mayBeOfDocument(text)) {
         const found = inDocument(text, await open.lines(), { isPending: open.isPending });
+        if (found?.do === 'review') return reviewAll(open, seen);
         const order = found && ofDocument(found, seen);
         if (found) return order ? byPage({ order, seen }) : byPage();
       }
@@ -533,12 +603,29 @@ export function useFilesRobot(files: Files): {
         const answer = await take(text, how);
         if (!answer) return null;
         const ways = answer.ways?.map(({ label }) => label).join('; ');
-        const said = ways ? `${answer.line} (${ways})` : answer.line;
+        const notice = noticeNow();
+        const said = [answer.line, ways && `(${ways})`, notice].filter(Boolean).join(' ');
         talk.current = [
           ...talk.current.slice(1 - REMEMBERED),
           { asked: text.slice(0, LONGEST), said: said.slice(0, LONGEST) },
         ];
-        return answer;
+        return notice ? { ...answer, notice } : answer;
+      },
+      review: () => {
+        const { open } = now.current;
+        // Only of a test, and of what was already read: what is only seen asks for nothing.
+        if (!open || !canEditHere(open.item) || questionsOf(open.seen).length < 2) return null;
+        if (reviewOf(open).isAsked) return null;
+        return reviewBy(open).then(
+          (found) => {
+            const line = found?.mistakes.join(' ');
+            const last = talk.current.at(-1);
+            // "Corrige", said after it, is of it.
+            if (line && last) last.said = `${last.said} ${line}`.slice(-LONGEST);
+            return line || null;
+          },
+          () => null,
+        );
       },
       undo: (since) => {
         const { open } = now.current;

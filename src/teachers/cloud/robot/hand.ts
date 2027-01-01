@@ -17,6 +17,8 @@ export type FilesAnswer = {
   readonly isFailed?: boolean;
   /** The page shows it by itself: nothing else has to be said. */
   readonly isSeen?: boolean;
+  /** What is wrong in the document that is open, which the teacher may not have seen. */
+  readonly notice?: string;
   /** Who understood it and, in millionths of a dollar, what it cost. */
   readonly by: 'page' | 'claude';
   readonly cost: number;
@@ -34,6 +36,8 @@ export type FilesHand = {
       onStep: (line: string) => void;
     },
   ) => Promise<FilesAnswer | null>;
+  /** What Claude finds wrong in the test that is open, once for each; null when there is nothing to look for. */
+  readonly review: () => Promise<string | null> | null;
   /** Goes back on what it changed in the text that is open and was not saved, when that was later than `since`. */
   readonly undo: (since: number) => FilesAnswer | null;
   /** Whether it is of the files for sure, and whether it may be. */
