@@ -31,32 +31,54 @@
   font-size: clamp(22px, 2.3 * var(--vw), 34px);
 }
 
-/* As in the photo of a class: the first in the middle, and the others beside, a step behind. */
+/* As in the photo of a class: the first in the middle, and the others beside, a step behind. The number beside them is
+   the answer: they are as large as the room it leaves, and never over it. */
+.la .th-set > * {
+  --type: min(84cqh, 48cqw / var(--ems));
+}
+.la .th-set .th-big {
+  font-size: var(--type);
+}
 .la-group {
+  /* How wide all of them are, in parts of the height of the stage. */
+  --wide: 190;
+  --unit: min(1cqh, (100cqw - var(--type) * var(--ems) - 30px) / var(--wide));
+
   display: flex;
+  flex: none;
+  margin-right: 30px;
   align-items: flex-end;
   justify-content: center;
 }
 .la-group > span {
-  --size: 43cqh;
+  --size: calc(43 * var(--unit));
 
   z-index: calc(9 - var(--at));
   flex: none;
-  margin-inline: -2.2cqh;
+  margin-inline: calc(-2.2 * var(--unit));
   animation: la-stand 0.5s calc(0.1s + var(--at) * 0.05s) cubic-bezier(0.25, 1.35, 0.45, 1) both;
 }
 .la-group > span:nth-child(1) {
-  --size: 64cqh;
+  --size: calc(64 * var(--unit));
 }
 .la-group > span:nth-child(n + 4) {
-  --size: 32cqh;
+  --size: calc(32 * var(--unit));
 }
 /* Alone, the photo is as large as it is sharp. */
 .la-group[data-many='1'] {
-  --lap: 4cqh;
+  --wide: 84;
 }
 .la-group[data-many='1'] > span {
-  --size: 88cqh;
+  --size: calc(88 * var(--unit));
+}
+.la-group[data-many='2'] {
+  --wide: 100;
+}
+.la-group[data-many='3'] {
+  --wide: 138;
+}
+.la-group[data-many='4'] {
+  --wide: 166;
 }
 .la-group .tp-face {
   width: var(--size);
@@ -647,6 +669,9 @@
   .la .th-info h2 {
     font-size: 23px;
   }
+  .la-group {
+    margin: 0;
+  }
   .la-group > span {
     --size: 25cqw;
 
@@ -659,7 +684,7 @@
     --size: 19cqw;
   }
   .la-group[data-many='1'] > span {
-    --size: 42cqw;
+    --size: 37cqw;
   }
   .la-tiles {
     gap: 10px;
