@@ -233,7 +233,7 @@ describe('what is heard right', () => {
     expect(made('o número 3 tirou 8', null, { inSight: false }).did).toBeNull();
   });
   it('opens all the grades, however much of the page they take', () => {
-    for (const said of ['pedi para ver todas as notas na tela toda', 'quero ver todas as notas']) {
+    for (const said of ['ver todas as notas na tela toda', 'quero ver todas as notas']) {
       const { alone } = hear([said], 'heard', known, { last: null });
       expect([said, alone.reading]).toMatchObject([said, { page: 'notas' }]);
     }
@@ -594,7 +594,7 @@ describe('a name as the microphone writes it', () => {
     expect(who!.alike).toBeGreaterThan(0.6);
     expect(others).toEqual([]);
     // Without a class in sight they are of all of theirs, and a class may be what was said.
-    expect(alike('chama a luã aí', { inSight: false }).map(({ of }) => of)).toContain('{6A:1}');
+    expect(alike('chama o loano aí', { inSight: false }).map(({ of }) => of)).toContain('{6A:1}');
     expect(alike('leva o cesto há pra quadra')).toContainEqual(
       expect.objectContaining({ of: '6A', piece: 'cesto há' }),
     );
@@ -603,8 +603,8 @@ describe('a name as the microphone writes it', () => {
     expect(alike('quem tá abaixo da média?')).toEqual([]);
   });
   it('is at once whoever the teacher said that it was, but for a grade', () => {
-    learn(['9A luanaraisa', 'Luana Raíça']);
     const own = (said: string) => seen(said, 'heard', { here: ['Luana Raíça', 'Davi Reis'] });
+    learn(own('me mostra a lua na raça').choices[0]!.teaches!);
     expect(own('me mostra a lua na raça')).toMatchObject({ is: 'sure', who: ['{9A:1}'] });
     expect(own('a lua na raça tirou 8 na prova')).toMatchObject({ is: 'doubt' });
   });

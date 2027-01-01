@@ -476,7 +476,7 @@ export function alikeIn({ clean, about, said }: Heard, known: Known): Alike[] {
   if (wordsIn(clean).length > WORDS) return [];
   const { grades, shown = [] } = known;
   // Who was heard right is in the request already, by the class and the number.
-  const unknown = said.masked.replace(/\{[^}]*\}(?:\|\{[^}]*\})*/gu, ' 0 ');
+  const unknown = said.masked.replace(/\|?\{\w+:\d+\}/gu, ' 0 ');
   const alike = (of: string, near: ReturnType<typeof nearestOf>): Alike[] =>
     near ? [{ of, piece: near.piece.text, alike: Math.round((1 - near.far) * 100) / 100 }] : [];
   const all = [...new Map(SCHOOL.classes.map((group) => [group.label, group])).values()];

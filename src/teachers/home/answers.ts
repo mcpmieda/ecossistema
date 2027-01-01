@@ -141,7 +141,7 @@ export const notTheirs = (name: string): string => {
     (one) => !subject || subject === ` de ${subjectName(one.subject)}`,
   );
   const all = roomsOf(own).map((one) => one.label);
-  const ofYear = all.filter((one) => one[0] === label[0]).map((one) => `o ${one}`);
+  const ofYear = all.filter((one) => one.startsWith(label[0]!)).map((one) => `o ${one}`);
   const years = [...new Set(all.map((one) => `do ${one[0]}º`))];
   const which = ofYear.length
     ? `No ${label[0]}º ano você tem ${together.format(ofYear)}.`

@@ -108,7 +108,7 @@ const WEEKDAYS = ['segunda', 'terça', 'quarta', 'quinta', 'sexta'];
 const AFTER_YEAR = String.raw`(?<=(?<!\p{L})(?:sexto|s[eé]timo|oitavo|nono|[6-9][ºo°]) )`;
 const THE_END = String.raw`(?=[\s.?!]*$|,? (?:na tela|na tabela|nas notas|(?:para|pra) mim|por favor|aí|agora|hoje|amanhã)(?!\p{L}))`;
 const YEAR_SPREAD = new RegExp(
-  String.raw`${AFTER_YEAR}a n[ãa]?o (ser|s[êe]|c[êe]?|b[êe]?|v[êe]|d[êe]?|h?[áa])${THE_END}`,
+  `${AFTER_YEAR}a n[ãa]?o (ser|s[êe]|c[êe]?|b[êe]?|v[êe]|d[êe]?|h?[áa])${THE_END}`,
   'giu',
 );
 const AT_NIGHT = new RegExp(`${AFTER_YEAR}a noit[ei]${THE_END}`, 'giu');
