@@ -533,6 +533,7 @@ describe('the record of a teacher', () => {
 
   it.each([
     [[account('admin')], /só pode ser mudada no portal da Microsoft/u],
+    [[account('self')], /Ninguém muda a própria conta/u],
     [[], /Esta conta não existe mais/u],
     [null, /./u],
   ])('changes nothing in an account that is not to be changed here (%#)', async (accounts, why) => {

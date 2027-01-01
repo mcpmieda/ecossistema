@@ -26,7 +26,9 @@ export const partNameV1 = (row: Record<string, unknown>, names: AssessmentNamesV
       );
 
 /** Who typed, changed or took away each grade of the portal in a year, from the newest: of the whole
- * school, of a class and a subject or by one person. */
+ * school, of a class and a subject or by one person.
+ * shortcut: by a person there is no index, and the lines are read back one by one; with some hundreds of thousands
+ * of them, one on `por`. */
 export async function readMarkHistoryV1(
   tx: GradebookPostgresTransactionV1,
   year: number,

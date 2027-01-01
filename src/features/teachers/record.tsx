@@ -1,5 +1,5 @@
 import '../student-portal-admin/accounts/account-detail-v1.css';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Button, Drawer, Tabs } from '@heroui/react';
 import {
   Bot,
@@ -29,7 +29,7 @@ import type { SmecelTeacherV1, TeacherV1 } from '../../../shared/teachers/panel-
 import { teachersPortalOfV1 } from '../../../shared/teachers/portal-v1';
 import { LoginQrsV1 } from '../../platform/access-qr-v1';
 import { useAccountChangesV1 } from '../../platform/account-changes-v1';
-import { AccountMethodsV1 } from '../../platform/account-panel-v1';
+import { AccountMethodsV1, type AccountAskV1 } from '../../platform/account-panel-v1';
 import {
   ACCOUNTS_FAILURE_TEXT_V1,
   accountsFailureV1,
@@ -81,7 +81,8 @@ function useAccount(oid: string) {
     if (!read) return null;
     if (!read.connected) return ACCOUNTS_FAILURE_TEXT_V1['not-connected'];
     if (!account) return ACCOUNTS_FAILURE_TEXT_V1['account-not-found'];
-    return account.locked && ACCOUNTS_FAILURE_TEXT_V1[`${account.locked}-account`];
+    if (account.locked === 'self') return ACCOUNTS_FAILURE_TEXT_V1['own-account'];
+    return account.locked && ACCOUNTS_FAILURE_TEXT_V1['admin-account'];
   };
   return { account, groups: read?.groups ?? [], why: failure ?? refusal() };
 }
@@ -134,71 +135,21 @@ function accountNow(account: AccountViewV1 | undefined): { label: string; tone: 
     : { label: 'Desativada', tone: 'warning' };
 }
 
-/** What Microsoft knows of the person, and the ways they prove who they are. */
-function AccountOf({
-  account,
-  left,
-  busy,
-  onRedo,
-}: Readonly<{
-  account: AccountViewV1;
-  left: AccountMethodV1[] | null;
-  busy: boolean;
-  onRedo: () => void;
-}>) {
-  const facts = [
-    ['Cargo', account.jobTitle ?? '—'],
-    ['Setor', account.department ?? '—'],
-    ['Licença', account.licensed ? 'Sim' : 'Não'],
-  ] as const;
-  return (
-    <>
-      <dl className="pa-record__facts">
-        {facts.map(([label, value]) => (
-          <div key={label}>
-            <dt>{label}</dt>
-            <dd>{value}</dd>
-          </div>
-        ))}
-      </dl>
-      <AccountMethodsV1 accountId={account.id} left={left}>
-        {(redoable) => (
-          <Button
-            size="sm"
-            variant="secondary"
-            className="justify-self-start"
-            isDisabled={busy || !redoable}
-            onPress={onRedo}
-          >
-            <ShieldCheck className="size-4" aria-hidden="true" />
-            Refazer o MFA
-          </Button>
-        )}
-      </AccountMethodsV1>
-    </>
-  );
-}
+/** What the record says under its buttons. */
+const Note = ({ children }: Readonly<{ children: ReactNode }>) => (
+  <p className="pa-record__note">
+    <Info size={14} aria-hidden="true" />
+    <span>{children}</span>
+  </p>
+);
 
-function RecordOf({ teacher, tab }: Readonly<{ teacher: TeacherV1; tab: RecordTab }>) {
-  const { panel, busy, change } = usePanel();
-  const { account, groups, why } = useAccount(teacher.oid);
-  const [shown, setShown] = useState(tab);
-  const [notice, setNotice] = useState<Notice>(null);
-  /** What was left of the MFA just redone. */
-  const [left, setLeft] = useState<AccountMethodV1[] | null>(null);
-  const changes = useAccountChangesV1({
-    groups,
-    onTold: setNotice,
-    onDone: (_change, _account, remaining) => setLeft(remaining),
-  });
+/** Who it is, and what they teach. */
+function RecordHead({ teacher }: Readonly<{ teacher: TeacherV1 }>) {
+  const { panel } = usePanel();
   const teaching = teachingOf(panel, teacher);
   const linked = panel.smecel.filter(
     ({ oid, name }) => oid === teacher.oid && normal(name) !== normal(teacher.name),
   );
-  const [access, microsoft] = [accessNow(teacher, panel.open), accountNow(account)];
-  const used = panel.assistant.used.find(({ oid }) => oid === teacher.oid);
-  /** Null while the account is not read, or is not one to be changed here. */
-  const open = why ? null : (account ?? null);
   return (
     <>
       <header className="pa-record__head">
@@ -224,28 +175,6 @@ function RecordOf({ teacher, tab }: Readonly<{ teacher: TeacherV1; tab: RecordTa
           </p>
         </div>
       </header>
-      <DeskStatsV1 label="Acesso do professor">
-        <DeskStatV1
-          icon={access.icon}
-          tone={access.tone}
-          label="Portal do Professor"
-          value={access.label}
-        />
-        <DeskStatV1 icon={History} tone="neutral" label="Última entrada" value={seenAt(teacher)} />
-        <DeskStatV1
-          icon={IdCard}
-          tone={microsoft.tone}
-          label="Conta da Microsoft"
-          value={microsoft.label}
-        />
-        <DeskStatV1
-          icon={Bot}
-          tone={used ? 'accent' : 'neutral'}
-          label="Pedidos ao robô"
-          value={used ? manyOf(used) : 0}
-          note="no mês"
-        />
-      </DeskStatsV1>
       {linked.length ? (
         <dl className="pa-record__facts">
           {linked.map((item) => (
@@ -257,61 +186,157 @@ function RecordOf({ teacher, tab }: Readonly<{ teacher: TeacherV1; tab: RecordTa
           ))}
         </dl>
       ) : null}
-      <fieldset className="pa-record__actions" aria-label="Ações">
-        <Button
-          variant="primary"
-          isDisabled={!open}
-          onPress={() => changes.ask('reset-password', open!)}
+    </>
+  );
+}
+
+/** How they get in, in four tiles. */
+function RecordStanding({
+  teacher,
+  account,
+}: Readonly<{ teacher: TeacherV1; account: AccountViewV1 | undefined }>) {
+  const { panel } = usePanel();
+  const [access, microsoft] = [accessNow(teacher, panel.open), accountNow(account)];
+  const used = panel.assistant.used.find(({ oid }) => oid === teacher.oid);
+  return (
+    <DeskStatsV1 label="Acesso do professor">
+      <DeskStatV1
+        icon={access.icon}
+        tone={access.tone}
+        label="Portal do Professor"
+        value={access.label}
+      />
+      <DeskStatV1 icon={History} tone="neutral" label="Última entrada" value={seenAt(teacher)} />
+      <DeskStatV1
+        icon={IdCard}
+        tone={microsoft.tone}
+        label="Conta da Microsoft"
+        value={microsoft.label}
+      />
+      <DeskStatV1
+        icon={Bot}
+        tone={used ? 'accent' : 'neutral'}
+        label="Pedidos ao robô"
+        value={used ? manyOf(used) : 0}
+        note="no mês"
+      />
+    </DeskStatsV1>
+  );
+}
+
+/** What is done for them, with the everyday one first. */
+function RecordActions({
+  teacher,
+  isLocked,
+  onAsk,
+}: Readonly<{
+  teacher: TeacherV1;
+  /** Nothing is changed in the Microsoft account: it is still being read, or it is not one for here. */
+  isLocked: boolean;
+  onAsk: (ask: AccountAskV1) => void;
+}>) {
+  const { panel, busy, change } = usePanel();
+  const { oid, access } = teacher;
+  const AccessIcon = access ? LockKeyhole : LockKeyholeOpen;
+  return (
+    <fieldset className="pa-record__actions" aria-label="Ações">
+      <Button variant="primary" isDisabled={isLocked} onPress={() => onAsk('reset-password')}>
+        <KeyRound aria-hidden="true" />
+        Trocar senha
+      </Button>
+      <Button variant="secondary" isDisabled={isLocked} onPress={() => onAsk('end-sessions')}>
+        <LogOut aria-hidden="true" />
+        Encerrar sessões
+      </Button>
+      <Button
+        variant="secondary"
+        isDisabled={busy}
+        onPress={() => void change({ operation: 'access', oid, access: !access })}
+      >
+        <AccessIcon aria-hidden="true" />
+        {access ? 'Tirar o acesso' : 'Dar acesso'}
+      </Button>
+      {teachingOf(panel, teacher).length ? (
+        <a
+          className="button button--secondary"
+          href={inThisYearV1(teachersPortalOfV1(oid, panel.year))}
+          target="_blank"
+          rel="noreferrer"
+          title={`Ver ${panel.source === 'portal' ? 'e lançar ' : ''}no lugar do professor`}
         >
-          <KeyRound aria-hidden="true" />
-          Trocar senha
-        </Button>
-        <Button
-          variant="secondary"
-          isDisabled={!open}
-          onPress={() => changes.ask('end-sessions', open!)}
-        >
-          <LogOut aria-hidden="true" />
-          Encerrar sessões
-        </Button>
-        <Button
-          variant="secondary"
-          isDisabled={busy}
-          onPress={() =>
-            void change({ operation: 'access', oid: teacher.oid, access: !teacher.access })
-          }
-        >
-          {teacher.access ? (
-            <LockKeyhole aria-hidden="true" />
-          ) : (
-            <LockKeyholeOpen aria-hidden="true" />
-          )}
-          {teacher.access ? 'Tirar o acesso' : 'Dar acesso'}
-        </Button>
-        {teaching.length ? (
-          <a
-            className="button button--secondary"
-            href={inThisYearV1(teachersPortalOfV1(teacher.oid, panel.year))}
-            target="_blank"
-            rel="noreferrer"
-            title={`Ver ${panel.source === 'portal' ? 'e lançar ' : ''}no lugar do professor`}
-          >
-            <ExternalLink aria-hidden="true" />
-            Abrir o portal
-          </a>
-        ) : null}
-      </fieldset>
-      {why ? (
-        <p className="pa-record__note">
-          <Info size={14} aria-hidden="true" />
-          <span>{why}</span>
-        </p>
+          <ExternalLink aria-hidden="true" />
+          Abrir o portal
+        </a>
       ) : null}
+    </fieldset>
+  );
+}
+
+/** What Microsoft knows of the person, and the ways they prove who they are. */
+function AccountOf({
+  account,
+  left,
+  onRedo,
+}: Readonly<{ account: AccountViewV1; left: AccountMethodV1[] | null; onRedo: () => void }>) {
+  const facts = [
+    ['Cargo', account.jobTitle ?? '—'],
+    ['Setor', account.department ?? '—'],
+    ['Licença', account.licensed ? 'Sim' : 'Não'],
+  ] as const;
+  return (
+    <>
+      <dl className="pa-record__facts">
+        {facts.map(([label, value]) => (
+          <div key={label}>
+            <dt>{label}</dt>
+            <dd>{value}</dd>
+          </div>
+        ))}
+      </dl>
+      <AccountMethodsV1 accountId={account.id} left={left}>
+        {(redoable) => (
+          <Button
+            size="sm"
+            variant="secondary"
+            className="justify-self-start"
+            isDisabled={!redoable}
+            onPress={onRedo}
+          >
+            <ShieldCheck className="size-4" aria-hidden="true" />
+            Refazer o MFA
+          </Button>
+        )}
+      </AccountMethodsV1>
+    </>
+  );
+}
+
+const SLOT = 'pa-record__slot grid grid-cols-1 gap-3';
+function RecordOf({ teacher, tab }: Readonly<{ teacher: TeacherV1; tab: RecordTab }>) {
+  const { account, groups, why } = useAccount(teacher.oid);
+  const [shown, setShown] = useState(tab);
+  const [notice, setNotice] = useState<Notice>(null);
+  /** What was left of the MFA just redone. */
+  const [left, setLeft] = useState<AccountMethodV1[] | null>(null);
+  const changes = useAccountChangesV1({
+    groups,
+    onTold: setNotice,
+    onDone: (_change, _account, remaining) => setLeft(remaining),
+  });
+  /** The account, once read, when it is one to be changed here. */
+  const changeable = why ? undefined : account;
+  return (
+    <>
+      <RecordHead teacher={teacher} />
+      <RecordStanding teacher={teacher} account={account} />
+      <RecordActions
+        teacher={teacher}
+        isLocked={!changeable}
+        onAsk={(ask) => changes.ask(ask, changeable!)}
+      />
+      {why ? <Note>{why}</Note> : null}
       {isInTestYearV1 ? (
-        <p className="pa-record__note">
-          <Info size={14} aria-hidden="true" />
-          <span>A conta da Microsoft é a de verdade, também no ano de teste.</span>
-        </p>
+        <Note>A conta da Microsoft é a de verdade, também no ano de teste.</Note>
       ) : null}
       <NoticeV1 notice={notice} />
       <Tabs
@@ -340,22 +365,20 @@ function RecordOf({ teacher, tab }: Readonly<{ teacher: TeacherV1; tab: RecordTa
           <AskedOf oid={teacher.oid} />
         </Tabs.Panel>
         <Tabs.Panel id="conta" className={SLOT}>
-          {open ? (
+          {changeable ? (
             <AccountOf
-              account={open}
+              account={changeable}
               left={left}
-              busy={changes.busy}
-              onRedo={() => changes.ask('reset-mfa', open)}
+              onRedo={() => changes.ask('reset-mfa', changeable)}
             />
           ) : null}
-          {open || why ? null : <DeskLinesSkeletonV1 lines={4} />}
+          {changeable || why ? null : <DeskLinesSkeletonV1 lines={4} />}
         </Tabs.Panel>
       </Tabs>
       {changes.windows}
     </>
   );
 }
-const SLOT = 'pa-record__slot grid grid-cols-1 gap-3';
 
 /** The side record of a teacher, in the frame of a student's: who they are, how they get in, what they did
  * and their Microsoft account. Of whoever was in the place of one, only what was asked of the robot. */
