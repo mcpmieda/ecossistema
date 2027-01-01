@@ -109,15 +109,20 @@ describe('a phrase of the robot', () => {
       await school.query<{ letras: number }>('SELECT letras FROM robo_voz.mes ORDER BY mes')
     ).rows.map(({ letras }) => letras);
   it('stops before the free letters of the month are over, however many ask at once', async () => {
+    // Room for one of them, and not for both.
+    const [one, other] = ['Ninguém.'.length, 'Pronto.'.length];
     await school.exec(`INSERT INTO robo_voz.mes VALUES
-      (date_trunc('month',now() AT TIME ZONE 'America/Los_Angeles')::date,900000-${'Pronto.'.length * 2})`);
-    const both = await Promise.all([say({ say: 'done' }), say({ say: 'done' })]);
-    expect(both).toEqual([SAID, SAID]);
-    expect([await letters(), await say({ say: 'none' })]).toEqual([[900_000], AWAY]);
-    expect(out).toHaveLength(2);
+      (date_trunc('month',now() AT TIME ZONE 'America/Los_Angeles')::date,${900_000 - one})`);
+    const both = await Promise.all([say({ say: 'none' }), say({ say: 'done' })]);
+    expect(both.map(({ answer }) => answer.state).sort((a, b) => a.localeCompare(b))).toEqual([
+      'away',
+      'said',
+    ]);
+    expect(out).toHaveLength(1);
+    expect([900_000, 900_000 - one + other]).toContain((await letters())[0]);
     await school.exec("UPDATE robo_voz.mes SET mes=(mes-interval '1 month')::date");
-    expect(await say({ say: 'none' })).toEqual(SAID);
-    expect(await letters()).toEqual([900_000, 'Ninguém.'.length]);
+    expect(await say({ say: 'shown' })).toEqual(SAID);
+    expect((await letters())[1]).toBe('Está na tela.'.length);
   });
   it('counts the letters of one that failed, which may have been charged', async () => {
     back = () => new Response('no', { status: 500 });
