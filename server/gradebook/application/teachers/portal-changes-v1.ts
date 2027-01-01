@@ -24,6 +24,7 @@ import {
   textOrNullV1,
 } from './agenda-v1';
 import { recordClassChangesV1 } from './class-changes-v1';
+import { mustBeGodparentV1 } from './godparents-v1';
 import { compareMarksV1, writeMarksV1 } from './marks-v1';
 import { arrivalsV1, departuresV1 } from './moves-v1';
 import { refuse, RefusedV1, subjectV1, withAuthorsV1, type ScopeV1 } from './portal-scope-v1';
@@ -37,6 +38,7 @@ import {
   type PortalPersonV1,
 } from './portal-v1';
 import { saveRecoveriesV1 } from './recoveries-v1';
+import { classGridsV1 } from './sync-teachers-v1';
 
 type TxV1 = GradebookPostgresTransactionV1;
 type Row = Record<string, unknown>;
@@ -353,13 +355,14 @@ async function unsettleV1(
   return { state: 'saved' };
 }
 
-/** shortcut: the last teacher to arrange a class wins, without a version; give the map one if two
+/** shortcut: the last godparent to arrange a class wins, without a version; give the map one if two
  * ever move the same class at the same time. */
 async function saveSeatsV1(
   tx: TxV1,
   scope: ScopeV1,
   { seats }: ChangeOf<'seats'>,
 ): Promise<TeachersPortalAnswerV1> {
+  await mustBeGodparentV1(tx, scope);
   const classroom = new Set(await classroomV1(tx, scope));
   const placed = seats.filter((id) => id !== null).map(Number);
   if (new Set(placed).size !== placed.length || placed.some((id) => !classroom.has(id)))
@@ -390,7 +393,7 @@ async function bookV1(
   { id, resource, day, lesson }: ChangeOf<'book'>,
 ): Promise<TeachersPortalAnswerV1> {
   const weekday = new Date(`${day}T12:00:00Z`).getUTCDay();
-  const mine = await lessonsV1(tx, entry.year, [
+  const mine = lessonsV1(await classGridsV1(tx, entry.year), [
     { id, classId: String(of.classId), subject: of.subject, shift: shiftOfV1(of.turno) },
   ]);
   if (!mine.some((item) => item.weekday === weekday && item.lesson === lesson))

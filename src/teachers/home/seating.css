@@ -41,7 +41,7 @@
   -webkit-touch-callout: none;
 }
 /* A finger on a student drags; the page scrolls from the empty seats and from around the room. */
-.tm-seats button[data-taken='true'] {
+.tm-stage[data-arranges='true'] .tm-seats button[data-taken='true'] {
   cursor: grab;
   touch-action: none;
 }

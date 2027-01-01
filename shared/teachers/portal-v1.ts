@@ -80,6 +80,8 @@ export type PortalStudentV1 = {
   move?: MoveV1;
   elsewhere?: readonly ElsewhereV1[];
 };
+/** A teacher of the class the school chose for it, by their account. */
+export type GodparentV1 = { oid: string; name: string };
 export type PortalClassV1 = {
   /** Of the subject in the class: a class with two subjects of the same teacher comes twice. */
   id: string;
@@ -92,6 +94,8 @@ export type PortalClassV1 = {
   students: readonly PortalStudentV1[];
   /** Who sits where, from the front row; empty while nobody arranged the class. */
   seats: readonly (string | null)[];
+  /** The only ones who arrange it; none, and nobody does. */
+  godparents: readonly GodparentV1[];
 };
 export type PortalTermV1 = {
   id: TermIdV1;
@@ -274,6 +278,8 @@ export type PortalRefusalV1 =
   | 'closed'
   | 'not-started'
   | 'not-yours'
+  /** Only a godparent of the class arranges its Mapa de Sala. */
+  | 'not-godparent'
   | 'over-maximum'
   | 'over-balance'
   | 'full'
