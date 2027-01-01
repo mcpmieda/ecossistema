@@ -384,3 +384,7 @@ export type CloudOrderedV1 =
     }
   /** No more today or this month, or without an answer, or switched off. */
   | { readonly state: 'over' | 'away' | 'off' };
+/** What is wrong in a test, as Claude sees it: each told to the teacher as it is. */
+export type CloudReviewedV1 =
+  | { readonly state: 'read'; readonly mistakes: readonly string[]; readonly cost: number }
+  | { readonly state: 'over' | 'away' | 'off' };

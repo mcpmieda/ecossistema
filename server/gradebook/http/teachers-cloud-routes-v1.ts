@@ -37,7 +37,12 @@ import {
   openCloudPanelV1,
   pickFolderV1,
 } from '../application/teachers/cloud/cloud-panel-v1';
-import { askCloudRobotV1, cloudAskSchemaV1 } from '../application/teachers/cloud/cloud-robot-v1';
+import {
+  askCloudRobotV1,
+  cloudAskSchemaV1,
+  cloudReviewSchemaV1,
+  reviewFileV1,
+} from '../application/teachers/cloud/cloud-robot-v1';
 import {
   cloudClashSchemaV1,
   cloudIdSchemaV1,
@@ -171,6 +176,10 @@ async function serveCloudV1(request: Request, env: RuntimeEnv, url: URL): Promis
   if (asked.has('robo')) {
     const wanted = formOf(cloudAskSchemaV1, await readBoundedJson(request, LONG_BYTES));
     return answer(await askCloudRobotV1(entry, wanted));
+  }
+  if (asked.has('revisa')) {
+    const file = formOf(cloudReviewSchemaV1, await readBoundedJson(request, LONG_BYTES));
+    return answer(await reviewFileV1(entry, file));
   }
   const change = formOf(cloudRequestSchemaV1, await readBoundedJson(request, 65_536));
   return answer(await changeCloudV1(entry, change));

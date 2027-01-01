@@ -23,6 +23,7 @@ import {
 import { CloudRefusedV1 } from '../../server/gradebook/application/teachers/cloud/trail-v1';
 import type {
   CloudAskV1,
+  CloudReadV1,
   CloudClashV1,
   CloudOrderV1,
   CloudRequestV1,
@@ -96,6 +97,11 @@ const entry = (): CloudEntryV1 => ({
 /** What Claude was asked, and what it says for each. */
 const asked: CloudAskV1[] = [];
 const orders: CloudOrderV1[][] = [];
+/** What Claude looked through for what is wrong in it, and what it found. */
+const reviewed: CloudReadV1[] = [];
+let wrong: string[] = [];
+/** What is written in every file. */
+let content = 'Linha um\nLinha dois';
 /** Whether Claude asks to go on, with what will be on the page by then. */
 let mayGoOn = false;
 /** What the OneDrive itself shares with the teacher. */
@@ -133,6 +139,10 @@ async function cloud(url: URL, options?: RequestInit): Promise<unknown> {
   }
   const body: unknown = JSON.parse(String(options.body));
   if (has('procura')) return searchV1(entry(), body as Parameters<typeof searchV1>[1]);
+  if (has('revisa')) {
+    reviewed.push(body as CloudReadV1);
+    return { state: 'read', mistakes: wrong, cost: 9000 };
+  }
   if (has('robo')) {
     asked.push(body as CloudAskV1);
     const said = orders.shift();
@@ -152,7 +162,7 @@ globalThis.fetch = vi.fn(async (address: RequestInfo | URL, options?: RequestIni
         throw cause;
       },
     );
-  if (url.pathname.endsWith('/teachers-cloud-file')) return new Response('Linha um\nLinha dois');
+  if (url.pathname.endsWith('/teachers-cloud-file')) return new Response(content);
   if (!url.pathname.includes('/teachers-portal')) return new Response(null, { status: 404 });
   return Response.json(url.search.includes('faltas') ? {} : invented());
 });
@@ -241,6 +251,9 @@ beforeEach(async () => {
   dropped = [];
   asked.length = 0;
   orders.length = 0;
+  reviewed.length = 0;
+  wrong = [];
+  content = 'Linha um\nLinha dois';
   mayGoOn = false;
   drive = memoryDriveV1();
   // Each test has files of its own: the page keeps what it read of a folder, by its id.
@@ -733,6 +746,48 @@ it('is only itself over a file, and does at once what the page knows, asking wha
   await say('não');
   await shut();
   expect(screen.getByRole('textbox', FIELD)).toBeTruthy();
+});
+
+it('tells what is wrong in the test with what is asked of it, each thing once', async () => {
+  content = 'Valor: 10,0\n1. (5,0) Quanto é 7 x 8?\n2. (4,0) Cite dois rios.';
+  wrong = ['Na questão 1, falta a alternativa certa.'];
+  await say('abre os recados');
+  const viewer = within(await screen.findByRole('dialog', { name: 'Recados.txt' }));
+  // Nothing was asked of it yet.
+  expect(reviewed).toEqual([]);
+  await say('aumenta o valor da 2 para 4,5');
+  await screen.findByText('A questão 2 agora vale 4,5. Salvo?');
+  await screen.findByText('As questões somam 9,5, e a prova diz 10.');
+  await viewer.findByRole('button', { name: '2. (4,5) Cite dois rios.' });
+  await waitFor(() => expect(reviewed).toHaveLength(1));
+  // One at a time, and what is right by now is not told.
+  expect(screen.queryByText(/falta a alternativa/u)).toBeNull();
+  await say('aumenta o valor da 2 para 5');
+  await screen.findByText('Na questão 1, falta a alternativa certa.');
+  expect(screen.queryByText(/somam/u)).toBeNull();
+  // What goes with the question goes to Claude, with what was told.
+  orders.push([
+    {
+      do: 'write',
+      n: names().indexOf('Recados.txt') + 1,
+      edits: [{ at: '2', text: '1. (5,0) Quanto é 7 x 7?', after: false }],
+      line: 'Mudei a conta da questão 1.',
+    },
+  ]);
+  press('Corrigir');
+  await screen.findByText('Mudei a conta da questão 1. Salvo?');
+  expect(asked[0]!.text).toBe('Corrige isto: Na questão 1, falta a alternativa certa.');
+  expect(screen.queryByText(/falta a alternativa|somam/u)).toBeNull();
+  expect(reviewed).toHaveLength(1);
+  // Asked for, all of it is told.
+  await say('tem algum erro na prova?');
+  await screen.findByText('Na questão 1, falta a alternativa certa.');
+  wrong = [];
+  await say('revisa de novo a prova');
+  await screen.findByText('Não achei erro grave.');
+  await say('a soma está certa?');
+  await screen.findByText('As questões somam 10. É o que a prova diz.');
+  expect(asked).toHaveLength(1);
 });
 
 it('does several things of one request, asks once, and looks again when the page changes', async () => {
