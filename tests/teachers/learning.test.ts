@@ -3,6 +3,7 @@ import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AfterV1 } from '../../shared/teachers/moment-v1';
 import type { Known } from '../../src/teachers/home/answers';
+import { hear } from '../../src/teachers/home/hearing';
 import { useAfter } from '../../src/teachers/home/learning/after';
 import { deviceOf, momentNow } from '../../src/teachers/home/learning/moment';
 import { unknownIn, whyNot, type Then } from '../../src/teachers/home/learning/why';
@@ -66,6 +67,14 @@ describe('why the page did not understand a request', () => {
     expect(await found).toMatchObject({ as: null, unknown: ['obséquio'] });
     vi.stubGlobal('requestIdleCallback', (next: () => void) => setTimeout(next));
     expect(await why(text, AbortSignal.abort())).toMatchObject({ as: null, unknown: ['obséquio'] });
+  });
+  it('has the word that was heard, and never whoever sounds like it', async () => {
+    const text = 'como está a Jivanda por obséquio';
+    // The page would ask whether it was her.
+    expect(hear([text], 'else', known, then.talk).near).toContain('Giovana');
+    const found = await why(text);
+    expect(found.unknown).toEqual(['Jivanda', 'obséquio']);
+    expect(JSON.stringify(found)).not.toMatch(/giovana/iu);
   });
   it('is no word of what the page understands', () => {
     for (const text of [
