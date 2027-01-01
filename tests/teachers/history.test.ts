@@ -70,6 +70,9 @@ describe('what is told of a change', () => {
     // Only the last arrangement is the one there is.
     expect(undo(history[0]!, history)).toEqual({ kind: 'seats', seats: ['3'] });
     expect(undo(history[2]!, history)).toBeNull();
+    // And only a godparent of the class goes back on it.
+    openSchool(invented({ teacher: { oid: 'outra', name: 'OUTRA PESSOA' } }));
+    expect(undo(history[0]!, history)).toBeNull();
   });
 });
 

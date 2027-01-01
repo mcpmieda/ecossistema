@@ -4267,6 +4267,20 @@ não só falando. Clicar em um botão pra confirmar não encerra o ao vivo".
   ouvir a pessoa"). "Pode parar" e parecidos não encerram mais: ele continua ouvindo e diz como desligar.
 - **Ele começa calado:** há alunos na sala, e nota é de cada um. Em voz alta, só a pedido (BN-DEC-198).
 
+## BN-DEC-196 - O padrinho de turma
+
+Pedido do responsável em 01/01/2027: "marcar o padrinho de turma. Somente o padrinho da turma consegue mover e reposicionar os alunos no mapa
+de sala. Pode escolher até 3 padrinhos por turma. Os demais professores não conseguem mudar aluno de cadeira. [...] Antes de configurar, ele
+vem em ordem alfabética na sala 3d. A partir do primeiro reposicionamento, já não fica em ordem alfabética automática."
+
+- **Quem escolhe:** a Secretaria, em Painel dos Professores › Turmas e salas, até três entre os professores que dão aula na turma.
+- **Quem muda:** só o padrinho, e só enquanto der aula na turma. Sem padrinho, ninguém muda. Vale também para o Desfazer do histórico e para a
+  Secretaria no lugar do professor: conta o professor.
+- **Quem vê:** todos os professores da turma, com os alunos onde o padrinho os pôs.
+- **A ordem** é a alfabética, e não mais a da chamada, até a primeira mudança. Depois dela, aluno novo ocupa a primeira carteira livre, e
+  ninguém sai do lugar.
+- Escolher outros padrinhos não mexe no mapa.
+
 ## BN-DEC-198 - O robô fala em voz alta, só quando o professor pede
 
 **Responsável, 01/01/2027:** "ativar a voz do Google. Mas só quando o professor pedir 'fale em voz alta'. Também, a ia precisa saber quando
