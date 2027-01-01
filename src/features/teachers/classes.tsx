@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { DoorOpen, School, TriangleAlert } from 'lucide-react';
 import { compareSourceSubjectPresentationV1 } from '../../../shared/gradebook-contracts/source/subject-abbreviations-v1';
 import { SCHOOL_ROOMS_V1, type OfferV1, type ShiftV1 } from '../../../shared/teachers/panel-v1';
@@ -53,7 +53,6 @@ export function ClassesSection() {
     .filter((shift) => shown === 'todos' || shown === shift)
     .map((shift) => ({
       shift,
-      name: SHIFTS[shift].toLowerCase(),
       classes: panel.classes.filter((item) => item.shift === shift).sort(byCode),
     }));
   const crowded = crowdedRooms(panel.classes);
@@ -85,8 +84,8 @@ export function ClassesSection() {
               ]}
             />
           </DeskGroupV1>
-          {shifts.map(({ shift, name, classes }) => (
-            <DeskGroupV1 key={shift} label={`Salas da ${name}`}>
+          {shifts.map(({ shift, classes }) => (
+            <DeskGroupV1 key={shift} label={`Salas da ${SHIFTS[shift].toLowerCase()}`}>
               <ul className="tpanel-rooms">
                 {SCHOOL_ROOMS_V1.map((room) => {
                   const here = classes.filter((item) => item.room === room);
@@ -123,44 +122,55 @@ export function ClassesSection() {
           value={roomless + crowded.size}
         />
       </DeskStatsV1>
-      {shifts.map(({ shift, name, classes }) => (
-        <DeskCardV1 key={shift} icon={School} title={`Turmas da ${name}`} count={classes.length}>
-          <div className="tpanel-grid">
-            <DeskTableV1
-              label={`Turmas da ${name}`}
-              region="Salas e professores de cada turma"
-              columns={['Turma', 'Sala', ...subjects]}
-            >
-              {classes.map((item) => (
-                <tr key={item.id} className="table__row desk-line">
-                  <th scope="row" className="table__cell">
-                    {item.code}
+      <DeskCardV1
+        icon={School}
+        title="Turmas"
+        count={shifts.reduce((many, { classes }) => many + classes.length, 0)}
+      >
+        <div className="tpanel-grid">
+          <DeskTableV1
+            label="Turmas"
+            region="Salas e professores de cada turma"
+            columns={['Turma', 'Sala', ...subjects]}
+          >
+            {shifts.map(({ shift, classes }) => (
+              <Fragment key={shift}>
+                <tr className="table__row tpanel-shift">
+                  <th scope="colgroup" colSpan={subjects.length + 2} className="table__cell">
+                    <strong>{SHIFTS[shift]}</strong>
                   </th>
-                  <td className="table__cell">
-                    <Pick
-                      label={`Sala do ${item.code}`}
-                      hidden
-                      items={ROOMS}
-                      value={item.room === null ? null : String(item.room)}
-                      empty="Escolher"
-                      tone={item.room === null || crowded.has(item.id) ? 'warning' : undefined}
-                      isDisabled={busy}
-                      onChange={(room) =>
-                        void change({ operation: 'room', classId: item.id, room: Number(room) })
-                      }
-                    />
-                  </td>
-                  {subjects.map((subject) => (
-                    <td key={subject} className="table__cell">
-                      <OfferCell offer={item.offers.find((offer) => offer.subject === subject)} />
-                    </td>
-                  ))}
                 </tr>
-              ))}
-            </DeskTableV1>
-          </div>
-        </DeskCardV1>
-      ))}
+                {classes.map((item) => (
+                  <tr key={item.id} className="table__row desk-line">
+                    <th scope="row" className="table__cell">
+                      {item.code}
+                    </th>
+                    <td className="table__cell">
+                      <Pick
+                        label={`Sala do ${item.code}`}
+                        hidden
+                        items={ROOMS}
+                        value={item.room === null ? null : String(item.room)}
+                        empty="Escolher"
+                        tone={item.room === null || crowded.has(item.id) ? 'warning' : undefined}
+                        isDisabled={busy}
+                        onChange={(room) =>
+                          void change({ operation: 'room', classId: item.id, room: Number(room) })
+                        }
+                      />
+                    </td>
+                    {subjects.map((subject) => (
+                      <td key={subject} className="table__cell">
+                        <OfferCell offer={item.offers.find((offer) => offer.subject === subject)} />
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </Fragment>
+            ))}
+          </DeskTableV1>
+        </div>
+      </DeskCardV1>
     </DeskV1>
   );
 }
