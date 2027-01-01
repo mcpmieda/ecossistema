@@ -1525,6 +1525,11 @@ const waitingRow = (
         </strong>{' '}
         {next}
       </p>
+      <div className="ta-cards ta-elsewhere">
+        <Button onPress={() => seeIn(isInSheet ? 'sala' : 'notas')}>
+          {isInSheet ? 'Ver na sala' : 'Ver na tabela'}
+        </Button>
+      </div>
       <Button size="sm" variant="ghost" onPress={drop}>
         Descartar
       </Button>
@@ -1533,11 +1538,6 @@ const waitingRow = (
           Gravar
         </Button>
       ) : null}
-      <div className="ta-cards">
-        <Button onPress={() => seeIn(isInSheet ? 'sala' : 'notas')}>
-          {isInSheet ? 'Ver na sala' : 'Ver na tabela'}
-        </Button>
-      </div>
     </>
   );
 };
