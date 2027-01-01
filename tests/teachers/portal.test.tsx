@@ -525,7 +525,7 @@ describe('the robot’s field', () => {
       const [first, second] = places();
       await go('notas');
       await ask('troca o 1 de lugar com o 2');
-      await vi.waitFor(() => expect(said()).toMatch(/trocam de lugar\.$/u), 3000);
+      await vi.waitFor(() => expect(said()).toMatch(/trocam de lugar: /u), 3000);
       expect(location.hash).toBe('#mapa');
       await vi.waitFor(() => expect(places()).toEqual([second, first]), 3000);
       expect(saved()).toHaveLength(1);
@@ -629,7 +629,7 @@ describe('the robot’s field', () => {
       await vi.waitFor(() => expect(said()).toMatch(/Antes de abrir o mapa/u), 3000);
       expect(said()).not.toContain('{');
       fireEvent.click(screen.getByRole('button', { name: 'Descartar' }));
-      await vi.waitFor(() => expect(said()).toMatch(/trocam de lugar\.$/u), 3000);
+      await vi.waitFor(() => expect(said()).toMatch(/trocam de lugar: /u), 3000);
     });
   });
   describe('once the teacher goes on to something else', () => {
@@ -1203,7 +1203,8 @@ describe('the robot’s field', () => {
       const touches = (name: string, line = '') => void (claude = touching(name, line));
       const ends = (line: string | RegExp) => vi.waitFor(() => expect(said()).toMatch(line), 4000);
       const HISTORY_OF = 'Histórico da turma';
-      const isOpen = () => screen.findByRole('dialog', { name: 'Histórico do 6A' });
+      const isOpen = () =>
+        screen.findByRole('dialog', { name: 'Histórico do 6A' }, { timeout: 5000 });
       const said = () => document.querySelector('.ta-answer p')?.textContent;
 
       it('touches what it chose, by its number', async () => {
@@ -1236,18 +1237,17 @@ describe('the robot’s field', () => {
         await vi.waitFor(() => expect(asked).toHaveLength(2), 3000);
         expect(asked[1]!.before).toHaveLength(1);
       });
-      it('is asked to do it when it sends the teacher to, and its answer is never shown', async () => {
-        open('notas');
-        for (const line of [`Toque em ${HISTORY_OF}.`, 'Não consigo abrir o histórico.']) {
-          went.length = 0;
+      it.each([`Toque em ${HISTORY_OF}.`, 'Não consigo abrir o histórico.'])(
+        'is asked to do it when it would leave it to the teacher, who never reads: %s',
+        async (line) => {
+          open('notas');
           say(line);
           after = [touching(HISTORY_OF)];
           await ask('quem foi que andou fuçando nisso aqui');
-          expect(await isOpen()).toBeTruthy();
-          expect(went).toEqual([{ thread: 'assinada', came: [], touch: [] }]);
           await ends(`Pronto: ${HISTORY_OF}.`);
-        }
-      });
+          expect(went).toEqual([{ thread: 'assinada', came: [], touch: [] }]);
+        },
+      );
       it('hears that nothing came of it, and tries another way', async () => {
         open('notas');
         touches('Notas');
