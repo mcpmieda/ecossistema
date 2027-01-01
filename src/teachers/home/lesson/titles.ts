@@ -34,7 +34,7 @@ export function titleOf({ kind, way, number, term, year }: Made, of: Of): string
   return `${begins} DE ${subject} DO ${roman(term ?? of.term)} TRIMESTRE – ${year ?? own}º ANO${rooms}`;
 }
 const ofYear = ({ subject, label }: SchoolClass) =>
-  SCHOOL.classes.filter((one) => one.subject === subject && one.label[0] === label[0]);
+  SCHOOL.classes.filter((one) => one.subject === subject && one.label.startsWith(label[0]!));
 /** "C e D", of the classes that were said, when the teacher has others of that year. */
 export function roomsOf(labels: readonly string[], group: SchoolClass): string {
   const own = ofYear(group);

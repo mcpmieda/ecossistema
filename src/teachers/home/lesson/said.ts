@@ -28,10 +28,11 @@ const OF_ITSELF =
 const MAY_BE_GRADED = /^(?:atividade|trabalho|trabalhinho)$/u;
 const WORTH = /\b(?:val(?:e|endo|er)|pontos?)\b/u;
 /** What only a column has: how much it is worth, its day and its name. */
-const DATED =
-  /\b(?:amanha|hoje|dia \d+|ate (?:[ao] )?\w+|semana que vem|(?:pra|para|na|no) (?:[ao] )?(?:proxim[ao] )?(?:segunda|terca|quarta|quinta|sexta|sabado))\b/u;
+const DATED = /\b(?:amanha|hoje|dia \d+|semana que vem|ate (?:[ao] )?\w+)\b/u;
+const WEEKDAY =
+  /\b(?:pra|para|n[ao]) (?:[ao] )?(?:proxim[ao] )?(?:segunda|terca|quarta|quinta|sexta|sabado)\b/u;
 const CALLED = /\b(?:chamad[ao]|intitulad[ao]|nome)\b/u;
-const isOfColumn = (said: string) => [WORTH, DATED, CALLED].some((one) => one.test(said));
+const isOfColumn = (said: string) => [WORTH, DATED, WEEKDAY, CALLED].some((one) => one.test(said));
 /** What says nothing of what it is about: the subject, the class, the trimester and where it is done. */
 const NO_TOPIC = setOf(
   `artes lingua ed fisica religiao de da do das dos e a o as os um uma pra para pro por mim gente eles elas aqui ai agora favor robo

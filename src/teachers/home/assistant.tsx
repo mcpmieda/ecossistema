@@ -2253,15 +2253,15 @@ export function useAssistant({
     isSpoken: boolean,
   ): Promise<Came> => {
     const { of } = read.did;
-    const isChange = !of && lesson.isOpen();
-    const kind = of === 'test' || of === 'activity' ? of : null;
-    const begin = () =>
-      of === 'doubt'
-        ? askWhich(text, isSpoken)
-        : beginLesson(text, isSpoken, of ? kind : undefined);
-    const came = await (isChange
-      ? writeLesson(text, { isSpoken, isNew: false, about: lesson.about })
-      : begin());
+    const write = (): Came | Promise<Came> => {
+      if (of === 'doubt') return askWhich(text, isSpoken);
+      if (of) return beginLesson(text, isSpoken, of === 'test' || of === 'activity' ? of : null);
+      // With no sheet there is nothing to change: it is a new one.
+      return lesson.isOpen()
+        ? writeLesson(text, { isSpoken, isNew: false, about: lesson.about })
+        : beginLesson(text, isSpoken);
+    };
+    const came = await write();
     return { ...came, by: 'claude', did: read.did, cost: came.cost + read.cost };
   };
   /** The title that was asked for; null when it is not asked any more, or is not what was said. */
