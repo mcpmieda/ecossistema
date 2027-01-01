@@ -11,6 +11,7 @@ import { officialCalendar2026V1 } from '../../../shared/student-portal-contracts
 import {
   schoolDayOffLabelV1,
   schoolDaysOffOfV1,
+  schoolSaturdaysOfV1,
 } from '../../../shared/student-portal-contracts/school-calendar-v1';
 
 const at = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
@@ -192,6 +193,18 @@ describe('school bells (owner decision 23/10/2026)', () => {
     // Never a weekend, never a school day.
     for (const day of off)
       expect([0, 6]).not.toContain(new Date(`${day.date}T12:00:00Z`).getUTCDay());
+  });
+
+  it('tells the Saturdays with lessons, and no other day of a weekend', () => {
+    expect(
+      schoolSaturdaysOfV1([
+        { date: '2026-10-23', kind: 'letivo' },
+        { date: '2026-10-24', kind: 'sabado-letivo' },
+        { date: '2026-10-25', kind: 'evento-letivo' },
+        { date: '2026-10-31', kind: 'evento' },
+        { date: '2026-11-07', kind: 'evento-letivo' },
+      ]),
+    ).toEqual(['2026-10-24', '2026-11-07']);
   });
 
   it('gives an unmarked weekday inside the school year as "Sem aula", never as a day with lessons', () => {
