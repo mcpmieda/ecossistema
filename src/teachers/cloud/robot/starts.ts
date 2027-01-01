@@ -10,7 +10,7 @@ const NAME = 'quest(?:ão|ao)|pergunta|exerc[íi]cio';
 const MARKS = [
   new RegExp(String.raw`^\s*(?:${NAME})(?:\s{0,3}n?[.º°o]{1,3})?\s{0,3}(\d{1,2})(?!\d)`, 'diu'),
   new RegExp(String.raw`^\s*(\d{1,2})\s*[ªºa°]\s*(?:${NAME})`, 'diu'),
-  /^\s*(\d{1,2})\s*[ºª°]?\s*([.:–—-](?!\d)|\))/du,
+  /^\s*(\d{1,2})\s{0,3}[ºª°]?\s{0,3}([.:–—-](?!\d)|\))/du,
   /^\s*(\d{1,2})\s*(_)(?!\s*_)/du,
   /^\s*(\d{1,2})\s+(?=[\p{Lu}"“])/du,
   /^\s*(\d{1,2})\s*$/du,

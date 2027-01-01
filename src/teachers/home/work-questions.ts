@@ -471,7 +471,7 @@ function roomsOfThose(goesOn: boolean, isMany: boolean, at: At): AssistantAction
   const isOfAll = last?.do === 'rooms' || (last?.do === 'classes' && last.of === 'size');
   if (isMany && (!goesOn || isOfAll)) return roomsBy([ALL]);
   const near = goesOn ? spokenOf(last) : [];
-  const isInSight = inSight && last !== null && 'classes' in last && !last.classes.length;
+  const isInSight = inSight && last !== null && 'classes' in last && last.classes?.length === 0;
   return near || isInSight ? roomsBy(near ?? []) : null;
 }
 /** What is said of a room: of which classes, or when; and that it is to be told. */
