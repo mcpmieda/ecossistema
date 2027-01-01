@@ -822,7 +822,9 @@ export function understand(
     .replace(/(^|\s)é(?=\s)/giu, '$1=')
     .replace(/(\d),(?=\d)/gu, '$1.')
     .replace(/\btodo mundo\b/giu, 'todos')
-    .replaceAll('\n', ';');
+    .replaceAll('\n', ';')
+    // "O Davi tirou 8?" is the same grade: whoever takes it knows that it was asked.
+    .replace(/[?!\s]+$/u, '');
   // Out loud nobody says where a question ends: the microphone guesses it.
   const words = plainV1(heard ? request.replace(/[?!]/gu, ' ') : request);
   // "Pra prova" is of a day that nobody here knows.

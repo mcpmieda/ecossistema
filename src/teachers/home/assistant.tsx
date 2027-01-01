@@ -56,6 +56,7 @@ import type { Choices, Sheet, Unsure } from './papers/paper';
 import type { Picture } from './papers/photo';
 import type { Place } from './papers/where';
 import { isInFront, Pointing, usePointing } from './pointing';
+import { moves } from './moves';
 import { asAsked } from './question-mark';
 import { recordedDictation } from './recording';
 import { agreedIn, chosenIn } from './replies';
@@ -235,6 +236,7 @@ const NO = [
   /^(nao |pode )?(descart|cancel|apag)\w*( tudo)?$/u,
 ];
 const BACK = [/^(desfa\w*|volta atras)( tudo| isso)?$/u];
+const SHUT = [/^(?:pode )?(?:fech(?:a|ar|e)|tira)(?: (?:isso|a resposta|daqui|da tela))?$/u];
 /** Good manners, answered at once: they ask for nothing. */
 const GREETINGS = 'oi+|ola|opa|e ai|alo|bom dia|boa tarde|boa noite|tudo bem|tudo bom|robo';
 const HELLO = [new RegExp(`^(?:(?:${GREETINGS})(?: |$))+$`, 'u')];
@@ -652,8 +654,9 @@ export function useAssistant({
     if (current?.marks.size && says(YES, wanted)) save();
     else if (waits(current) && says(NO, wanted)) drop();
     else if (says(BACK, wanted)) undo();
+    else if (says(SHUT, wanted)) close();
     else if (says(THANKS, wanted)) setAnswer({ kind: 'said', line: 'De nada!', mood: 'cheer' });
-    else return false;
+    else return moves(wanted);
     return true;
   };
   /** The assessment of a request that does not say it: of the grades that wait, the one on the page or,
@@ -1579,7 +1582,9 @@ function rowOf(assistant: Assistant, grades: Grades): Row {
   if (answer.kind !== 'rest') return saidRow(assistant);
   const [doubt] = shown?.doubts ?? [];
   if (doubt) return doubtRow(assistant, grades[shown!.group]!, doubt);
-  return shown && assistant.isWaiting ? waitingRow(assistant, shown, grades[shown.group]!) : null;
+  return shown && assistant.isWaiting
+    ? waitingRow(assistant, shown, assistant.known.grades[shown.group]!)
+    : null;
 }
 
 const UNHEARD: Record<Unheard, string> = {
