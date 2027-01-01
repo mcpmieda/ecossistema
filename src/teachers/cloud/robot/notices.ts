@@ -5,8 +5,8 @@
 const QUESTIONS = 'quest(?:ões|oes|ão|ao)|perguntas?';
 /** A whole one: in "1,0" there is none. */
 const NUMBER = String.raw`\d{1,2}(?!\d|[.,]\d)`;
-const TO = String.raw`\s*[–—-]\s*|\s+(?:a|ao|à|até)\s+(?:a\s+)?`;
-const AND = String.raw`\s*[,;]\s*(?:e\s+)?|\s+e\s+(?:a\s+)?`;
+const TO = String.raw`\s{0,3}[–—-]\s{0,3}|\s{1,3}(?:a|ao|à|até)\s{1,3}(?:a\s{1,3})?`;
+const AND = String.raw`\s{0,3}[,;]\s{0,3}(?:e\s{1,3})?|\s{1,3}e\s{1,3}(?:a\s{1,3})?`;
 const LIST = `${NUMBER}(?:(?:${TO}|${AND})${NUMBER})*`;
 /** What goes before it, what they are called, what links it to the numbers, and the numbers. */
 const CITED = new RegExp(
