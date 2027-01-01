@@ -16,7 +16,9 @@ O que já se aprendeu trabalhando neste repositório, para ninguém descobrir de
 ## Conversas em paralelo
 
 - **Dois nunca no mesmo arquivo.** A líder entrega a cada uma a lista do que é dela e do que não pode tocar; arquivo disputado passa de mão por mensagem.
-- **Integra uma PR por vez.** A `main` avançou? A próxima traz a `main` e roda a bateria de novo. Menos PRs, um pouco maiores, andam mais rápido que muitas pequenas na fila.
+- **Integra uma PR por vez, ou um lote.** A `main` avançou? A próxima traz a `main` e roda a bateria de novo. Três PRs verdes que não se cruzam (`git merge-tree`) vão juntas num ramo só: uma bateria no lugar de três. A de maior espera não pode ficar sempre para trás: segure a `main` para ela.
+- **Junte o topo da PR que está na sua frente** antes da bateria final: a árvore testada já é a da `main` de depois, e ninguém repete nada.
+- **Nuvem:** a conversa aberta pela líder não consegue se mudar sozinha, e, com o responsável no celular, a líder não consegue abrir uma lá. Ele abre, com "Você é a conversa N. Leia a PR X e faça o que está nela". Comentário na PR chega à conversa da nuvem sozinho, em segundos; recado direto cai.
 - **Conversa que já conhece o assunto vem antes de uma nova.**
 - **O computador tem dois núcleos.** Coisa pesada, uma por vez entre todas; bateria inteira, só no GitHub. Feche a prévia que não usa.
 - **Pasta de trabalho separada não precisa de `npm ci`:** ligue `node_modules` à da pasta principal e, no fim, desfaça só a ligação.
