@@ -24,7 +24,7 @@ export function Face({
   return (
     <Avatar ref={root} size={size} className="tp-face" data-tint={student.number % 6}>
       {photo ? (
-        <img className="avatar__image" src={photo} alt="" decoding="async" />
+        <img className="avatar__image" src={photo} alt="" decoding={isEager ? 'sync' : 'async'} />
       ) : (
         <Avatar.Fallback>{initials(student.name)}</Avatar.Fallback>
       )}
