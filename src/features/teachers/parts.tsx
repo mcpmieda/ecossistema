@@ -134,9 +134,13 @@ export const numberIn = (text: string) =>
   /^\d+(,\d+)?$/u.test(text) ? Number(text.replace(',', '.')) : null;
 
 /** The teacher's picture, the one of their Microsoft account. */
-export function TeacherAvatar({ oid, name }: Readonly<{ oid: string; name: string }>) {
+export function TeacherAvatar({
+  oid,
+  name,
+  className,
+}: Readonly<{ oid: string; name: string; className?: string }>) {
   return (
-    <Avatar size="sm">
+    <Avatar size="sm" className={className}>
       <Avatar.Image src={teacherPhotoSrcV1(oid)} alt="" loading="lazy" />
       <Avatar.Fallback>{initials(name)}</Avatar.Fallback>
     </Avatar>
@@ -227,6 +231,8 @@ export const when = (iso: string) =>
     hour: '2-digit',
     minute: '2-digit',
   });
+/** When a teacher last came into their portal. */
+export const seenAt = ({ lastSeen }: TeacherV1) => (lastSeen ? when(lastSeen) : 'Nunca entrou');
 /** A list that comes a page at a time: its lines, that there are none or that they could not be read, and
  * the way to the ones before. */
 export function PagedLines<Line>({
