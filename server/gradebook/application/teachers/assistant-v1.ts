@@ -9,6 +9,7 @@ import {
   type AssistantModelV1,
   type AssistantRequestV1,
 } from '../../../../shared/teachers/assistant-v1';
+import { LESSON_KINDS_V1 } from '../../../../shared/teachers/lesson-sheet-v1';
 import { maskerV1, PRIVATE_V1, plainV1, REFS_V1 } from '../../../../shared/teachers/names-v1';
 import { inDigitsV1 } from '../../../../shared/teachers/numbers-v1';
 import type {
@@ -146,7 +147,18 @@ export const actionSchemaV1 = z.union([
   z.object({
     do: z.literal('open'),
     page: or(
-      z.enum(['', 'hoje', 'sala', 'mapa', 'notas', 'semana', 'calendario', 'nuvem', 'escola']),
+      z.enum([
+        '',
+        'hoje',
+        'sala',
+        'mapa',
+        'notas',
+        'semana',
+        'calendario',
+        'nuvem',
+        'escola',
+        'folha',
+      ]),
       '' as const,
     ),
     class: words,
@@ -163,6 +175,7 @@ export const actionSchemaV1 = z.union([
     do: z.literal('press'),
     button: z.enum(['historico', 'sorteio', 'umporum', 'avisos']),
   }),
+  z.object({ do: z.literal('lesson'), of: or(z.enum(['', ...LESSON_KINDS_V1]), '' as const) }),
   z.object({ do: z.literal('save') }),
   z.object({ do: z.literal('aloud'), on: flag }),
   z.object({ do: z.literal('study'), classes: list(z.string()), who: list(z.string()), when }),

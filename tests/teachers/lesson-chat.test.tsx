@@ -2,6 +2,7 @@
 import { NOW } from './invented-school';
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { AssistantActionV1, AssistantRequestV1 } from '../../shared/teachers/assistant-v1';
 import type { LessonAskV1 } from '../../shared/teachers/lesson-sheet-v1';
 import { useAssistant } from '../../src/teachers/home/assistant';
 import { useLesson } from '../../src/teachers/home/lesson/use-lesson';
@@ -30,6 +31,9 @@ const folder = (...names: string[]) =>
   });
 /** How many questions come, each with room to write. */
 let questions = 0;
+/** What Claude takes the words that the page does not know for, and what it was told of the page. */
+let meant: AssistantActionV1;
+let told: AssistantRequestV1[] = [];
 /** What was asked to be written. */
 let asked: LessonAskV1[] = [];
 beforeEach(() => {
@@ -37,9 +41,15 @@ beforeEach(() => {
   location.hash = '#notas';
   asked = [];
   questions = 0;
+  told = [];
   cloud = () => new Response(null, { status: 503 });
   vi.stubGlobal('fetch', async (address: string, options?: RequestInit) => {
     if (address.includes('teachers-cloud')) return cloud();
+    if (address.includes('pedido=1')) {
+      told.push(JSON.parse(String(options!.body)) as AssistantRequestV1);
+      const left = { many: 9, until: 'day', ending: false };
+      return Response.json({ state: 'read', action: meant, left, cost: 1000 });
+    }
     // What else is told to the school.
     if (!address.includes('folha=1')) return Response.json({});
     asked.push(JSON.parse(String(options!.body)) as LessonAskV1);
@@ -217,5 +227,42 @@ describe('what the robot writes for a lesson', () => {
     questions = 3;
     await ask('monta a avaliação do trimestre com três questões');
     expect(answer()).toMatchObject({ line: 'Confira as contas.', cards: undefined });
+  });
+  it('is sent to the sheet by Claude when the page does not know the words, which go as they were', async () => {
+    const text = 'me arruma umas continha de fração pros menino treinar';
+    meant = { do: 'lesson', of: 'activity' };
+    const { ask, title, answer } = robot();
+    await ask(text);
+    expect(told).toHaveLength(1);
+    expect(answer().line).toBe('Qual é o título?');
+    await vi.waitFor(() => expect(answer().cards![0]!.label).toMatch(/atividade/u));
+    await ask('I atividade do primeiro trimestre');
+    expect(asked).toEqual([{ text, isSpoken: false, about: group.id, sheet: [] }]);
+    expect(title()).toBe(`I ATIVIDADE ${ENDS}`);
+  });
+  it('has no title to ask for of a plan or a text', async () => {
+    meant = { do: 'lesson', of: 'plan' };
+    const { ask } = robot();
+    await ask('me organiza aí a aula de quinta sobre o sistema solar');
+    expect(asked).toHaveLength(1);
+  });
+  it('is changed from another page too, when Claude takes the words for that', async () => {
+    meant = { do: 'lesson', of: '' };
+    const { ask } = robot();
+    // With no sheet there is nothing to change: it is a new one.
+    await ask('aquilo ficou muito fácil pra eles');
+    expect(told[0]!.now.join(' ')).not.toContain('Há uma folha');
+    expect(asked[0] ?? null).toBeNull();
+    await ask('I atividade do primeiro trimestre');
+    expect(asked[0]!.sheet).toEqual([]);
+    await ask('aquilo ficou muito fácil pra eles');
+    expect(told[1]!.now).toContain('Há uma folha com o que você escreveu para a aula.');
+    expect(asked[1]!.sheet).toHaveLength(1);
+  });
+  it('tells Claude which page it is', async () => {
+    meant = { do: 'say', line: 'Oi.' };
+    const { ask } = robot('folha');
+    await ask('me explica uma coisa aqui rapidinho por obséquio');
+    expect(told[0]!.now.join(' ')).toContain('Na tela: a folha do que você escreve para a aula');
   });
 });

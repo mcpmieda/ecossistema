@@ -6,6 +6,7 @@ import { subjectName } from '../../subjects';
 import { studentsInDay, Unread, type Known } from '../answers';
 import { isOfCalendar } from '../calendar-said';
 import { hear, listener, NAMED } from '../hearing';
+import { isLesson } from '../lesson/said';
 import { isMoving, moveIn } from '../moves';
 import { workIn } from '../new-work/reading';
 import { toldOnScreen } from '../on-screen';
@@ -33,6 +34,7 @@ const bare = (text: string) =>
 /** What the page does with a request by itself; null when it does not know. */
 export function actIn(text: string, { known, page, talk }: Then): ActV1 | null {
   const said = fluent(text);
+  if (isLesson(text)) return 'lesson';
   const isOfSomebody = () => listener(known, false).listen(text).said.masked.includes('{');
   if (moveIn(bare(said), isOfSomebody)) return 'move';
   if (pressIn(bare(said))) return 'press';

@@ -1084,6 +1084,7 @@ export function useAssistant({
     seating,
     shown: page === 'resposta' ? shownNow() : undefined,
     isAloud: MOUTH.isOn,
+    hasSheet: lesson.isOpen(),
     seen: seenNow(),
   };
   /** The grades that were just saved, still as they were and with their assessment on the page; and whether it was the
@@ -1418,7 +1419,7 @@ export function useAssistant({
     if (found.asked && 'left' in found.asked) setLeft(found.asked.left);
     const ways = { ...hearing, others };
     if (is === 'doubt') return offer(doubtOf(hearing), text, ways);
-    const own = obeyed(text, found);
+    const own = obeyed(text, found, spoken !== undefined);
     if (own) return own;
     const came = settle(text.trim(), hearing, openedAgain(found));
     if (brings) bringInSight(brings);
@@ -1679,8 +1680,11 @@ export function useAssistant({
     return cameOf(line, read, true);
   };
   /** What Claude does to the page itself, or to what waits in it; null when it is another thing. */
-  const obeyed = (text: string, read: Read): Came | Promise<Came> | null =>
-    read.did?.do === 'save' ? confirmed(text, read) : byHand(read);
+  const obeyed = (text: string, read: Read, isSpoken: boolean): Came | Promise<Came> | null => {
+    const { did } = read;
+    if (did?.do === 'save') return confirmed(text, read);
+    return did?.do === 'lesson' ? sentToSheet(text, { ...read, did }, isSpoken) : byHand(read);
+  };
   /** What came of a request that only answers what the robot asks; null when it is another one. */
   const replied = (text: string, { action, isCard, spoken }: Made) => {
     if (action || isCard) return null;
@@ -2027,13 +2031,16 @@ export function useAssistant({
   /** What waits for its title, while that is asked. */
   const untitled = useRef<Untitled | null>(null);
   /** A new one. A test or an activity has the title that the teacher says: the one of the school's files, or any other. */
-  const beginLesson = async (text: string, isSpoken: boolean): Promise<Came> => {
+  const beginLesson = async (
+    text: string,
+    isSpoken: boolean,
+    kind = gradedIn(text),
+  ): Promise<Came> => {
     // Of the class that was said or, without it, of the one in sight or of the sheet that is there.
     const { named } = listener(known, true).listen(text).said;
     const there = SCHOOL.classes.find(({ id }) => page === 'folha' && id === lesson.about);
     const isOf = named ?? (inSight ? group : there);
     const how = { isSpoken, isNew: true, about: isOf?.id ?? null };
-    const kind = gradedIn(text);
     const of = { group: isOf ?? group, term: termOf(group.id).id };
     const title = kind && titleIn(text, of);
     if (!kind || title) return writeLesson(text, { ...how, title });
@@ -2074,6 +2081,20 @@ export function useAssistant({
       setAnswer((now) => (now.line === WHICH_TITLE && untitled.current === own ? ask(next) : now)),
     );
     return cameOf(WHICH_TITLE, UNREAD, true);
+  };
+  /** Said in words that the page does not know, and that Claude took for something to write, or to change in the sheet. */
+  const sentToSheet = async (
+    text: string,
+    read: Read & { did: ActionV1<'lesson'> },
+    isSpoken: boolean,
+  ): Promise<Came> => {
+    const { of } = read.did;
+    const isChange = !of && lesson.isOpen();
+    const kind = of === 'test' || of === 'activity' ? of : null;
+    const came = await (isChange
+      ? writeLesson(text, { isSpoken, isNew: false, about: lesson.about })
+      : beginLesson(text, isSpoken, of ? kind : undefined));
+    return { ...came, by: 'claude', did: read.did, cost: came.cost + read.cost };
   };
   /** The title that was asked for; null when it is not asked any more, or is not what was said. */
   const titled = (text: string, made: Made): Promise<Came> | null => {

@@ -424,7 +424,7 @@ Para desligar: "Assistente ligado", no Painel, na hora; ou apague a chave na Cla
 
 O robô escreve atividade, prova, plano de aula e texto, numa folha que o professor vê, muda e baixa em Word (`src/teachers/home/lesson/`).
 
-- **Pedir:** `isLesson` (`said.ts`) entende só o que é dito muito: um verbo de fazer, o que é, e o assunto, o gabarito ou o número de questões. "Cria uma atividade valendo 5 pontos" continua sendo a coluna da nota.
+- **Pedir:** `isLesson` (`said.ts`) entende só o que é dito muito: um verbo de fazer, o que é, e o assunto, o gabarito ou o número de questões. "Cria uma atividade valendo 5 pontos" continua sendo a coluna da nota. Dito de outro jeito ("me arruma umas continhas pra eles treinarem"), quem entende é a IA, com a ação `lesson`: ela só diz o que é, e as palavras do professor vão como estão para a folha (`sentToSheet`, em `assistant.tsx`). Quem prefere tocar tem **Criar prova ou atividade**, no clipe.
 - **O título** (`titles.ts`): "a primeira atividade de arte do sexto ano" sai no padrão da escola. Sem ele, o robô pergunta, com a avaliação do trimestre e a próxima atividade nos botões, contada pelos arquivos de `ATIVIDADES <ano>/<romano> TRIMESTRE`. Plano e texto não perguntam.
 - **Mudar:** por cima do texto, pelo menu de cada questão ou falando. Na folha, "esconde o gabarito", "desfaz", "duas colunas", "faz caber em uma folha" e "mais espaço" são da página, de graça. O resto vai à IA, que devolve só as peças que mudam.
 - **No aparelho:** a folha fica guardada (`use-lesson.ts`) e volta quando o portal abre de novo.
