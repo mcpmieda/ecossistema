@@ -27,7 +27,7 @@ type Row = Record<string, unknown>;
 type Bytes = Uint8Array<ArrayBuffer>;
 
 /** What was deleted in the portal waits here, at the beginning of the drive: out of any folder shared with a
- * teacher, and in that of the test in the test year. */
+ * teacher. */
 export const CLOUD_BIN_V1 = 'LIXEIRA DO PORTAL DO PROFESSOR';
 /** How the same name goes back beside the one that took its place. */
 const BACK = ' (de volta)';
@@ -91,9 +91,9 @@ async function ownThingsV1(
 const placeOf = (way: readonly DriveItemV1[]) => way.map(({ name }) => name).join(' › ');
 
 /** The teacher's own bin. It is of the folder: whoever gets another folder gets another bin. */
-async function binV1({ env, drive, database, root, folder, bin, oid }: CloudEntryV1) {
+async function binV1({ drive, database, folder, bin, oid }: CloudEntryV1) {
   if (bin) return bin;
-  const all = await drive.ensure(env.TEACHERS_CLOUD_TEST ? root : null, CLOUD_BIN_V1);
+  const all = await drive.ensure(null, CLOUD_BIN_V1);
   const { items } = await drive.look([folder]);
   const { id } = await drive.ensure(all.id, `${items[0]!.name} ${folder.slice(-6)}`);
   await database.executeNative(

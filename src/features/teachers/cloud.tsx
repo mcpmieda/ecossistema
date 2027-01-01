@@ -27,7 +27,7 @@ import {
   type CloudTeacherV1,
 } from '../../../shared/teachers/cloud-v1';
 import { teachersPortalOfV1 } from '../../../shared/teachers/portal-v1';
-import { inThisYearV1 } from '../../shared/test-year/test-year-v1';
+import { inThisYearV1, isInTestYearV1 } from '../../shared/test-year/test-year-v1';
 import {
   DeskCardV1,
   DeskChoiceV1,
@@ -451,7 +451,7 @@ function Search({
 
 /** What the Nuvem does in the portal, and the folder that has the ones of the teachers. */
 function Settings({
-  cloud: { settings, root, isTest, index },
+  cloud: { settings, root, index },
   isBusy,
   change,
   lists,
@@ -464,7 +464,11 @@ function Settings({
     <DeskPanelV1
       icon={Cloud}
       title="OneDrive"
-      note={isTest ? 'Ano de teste: uma pasta só dele' : 'Os arquivos de cada professor no portal'}
+      note={
+        isInTestYearV1
+          ? 'Os mesmos arquivos de verdade, aqui também'
+          : 'Os arquivos de cada professor no portal'
+      }
     >
       <DeskGroupV1>
         <div className="tpanel-toggles">
@@ -509,18 +513,16 @@ function Settings({
             </Button>
           ) : null}
         </div>
-        {isTest ? null : (
-          <Button
-            size="sm"
-            variant={root ? 'secondary' : 'primary'}
-            isDisabled={isBusy}
-            onPress={onPick}
-          >
-            {root ? 'Trocar' : 'Escolher'}
-          </Button>
-        )}
+        <Button
+          size="sm"
+          variant={root ? 'secondary' : 'primary'}
+          isDisabled={isBusy}
+          onPress={onPick}
+        >
+          {root ? 'Trocar' : 'Escolher'}
+        </Button>
       </DeskGroupV1>
-      {index ? <Search index={index} isBusy={isBusy} change={change} /> : null}
+      <Search index={index} isBusy={isBusy} change={change} />
       <DeskGroupV1 label="Professores com pasta" columns={3}>
         <DeskChoiceV1<Shown>
           label="Professores com pasta"
