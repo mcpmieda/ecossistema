@@ -320,7 +320,7 @@ export function useFilesRobot(files: Files): {
         onDone: (back) => {
           const entry = { at: performance.now(), back };
           past.push(entry);
-          return () => telling(() => goBackOn(entry));
+          return backFrom(entry);
         },
       };
     }
@@ -503,6 +503,7 @@ export function useFilesRobot(files: Files): {
         -LONGEST,
       );
     }
+    const backFrom = (entry: (typeof past)[number]) => () => telling(() => goBackOn(entry));
     async function goBackOn(entry: (typeof past)[number]): Promise<Undone> {
       if (!past.includes(entry)) return { line: 'Isso já foi desfeito.', isBack: false };
       const undone = await entry.back();

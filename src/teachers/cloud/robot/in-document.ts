@@ -515,7 +515,7 @@ export const mayBeOfDocument = (text: string) =>
 /** What takes more than the questions that were said. */
 const OF_ALL = asWords(
   'outras?|tod[ao]s?|nov[ao]s?|ordem|lugar|inteir[ao]|tudo|titulo|cabecalho|total|numer[a-z]*|antes|depois',
-  'mais (?:uma?s?|duas|dois|tres|\\d+) (?:quest|pergunt)[a-z]*|restante|gabarito',
+  String.raw`mais (?:uma?s?|duas|dois|tres|\d+) (?:quest|pergunt)[a-z]*|restante|gabarito`,
 );
 const SAID = new RegExp(
   String.raw`\b(?:${QUESTIONS} ?|(?:d|n)?a )(\d{1,2})\b(?:(?:,| e)(?: a)? (\d{1,2})\b)?`,
