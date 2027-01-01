@@ -14,7 +14,8 @@ import type {
 import { readWords } from '../../src/teachers/cloud/robot/words';
 import { documentsOf } from '../../src/teachers/home/lesson/document';
 import { LessonPage } from '../../src/teachers/home/lesson/lesson-page';
-import { isLesson, keyIn } from '../../src/teachers/home/lesson/said';
+import { laidOut, USUAL } from '../../src/teachers/home/lesson/paper';
+import { isLesson, keyIn, lookIn } from '../../src/teachers/home/lesson/said';
 import { useLesson } from '../../src/teachers/home/lesson/use-lesson';
 import { filesIn } from '../../src/teachers/home/papers/zip';
 import { SCHOOL } from '../../src/teachers/school';
@@ -76,6 +77,14 @@ describe('what is asked to be written', () => {
     expect(keyIn('mostra as respostas aí')).toBe('show');
     expect(keyIn('a dois mais fácil')).toBeNull();
   });
+  it.each([
+    ['põe em duas colunas', { columns: 2 }],
+    ['volta pra uma coluna', { columns: 1 }],
+    ['faz caber em uma folha', { columns: null, space: 'tight' }],
+    ['deixa mais espaço pra eles escreverem', { space: 'wide' }],
+    ['deixa mais espaço na questão 3', null],
+    ['a última mais curta', null],
+  ])('on paper: %s', (text, look) => expect(lookIn(text)).toEqual(look));
 });
 
 /** What went to the school, and a hand on what comes of it. */
@@ -249,20 +258,29 @@ describe('the Word documents', () => {
     },
     { id: 3, piece: question('Explique.\nCom suas palavras.', { answer: '' }) },
   ];
-  const about = { teacher: 'Helena Duarte', of: '8A · Português', letterhead: null };
+  const about = { teacher: 'Helena Duarte', subject: 'Português', letterhead: null };
   const linesOf = async (body: Blob) => {
     const item = { name: 'a.docx' } as Parameters<typeof readWords>[0];
     const { lines } = await readWords(item, async () => body.arrayBuffer());
     return lines.map(([, text]) => text);
   };
-  it('have the sheet without the answers, and those in another one', async () => {
-    const [sheet, answers] = await documentsOf(blank, SHEET, about, 'apart');
+  const xmlOf = async (body: Blob) =>
+    filesIn(await body.arrayBuffer())
+      .find(({ name }) => name === 'word/document.xml')!
+      .text();
+  it('have whose it is over the sheet, with the class and the student to be written, and no answer', async () => {
+    const [sheet, answers] = await documentsOf(blank, SHEET, about, USUAL);
     expect([sheet!.name, answers!.name]).toEqual([
       'Prova 1 2 & metades.docx',
-      'Prova 1 2 & metades (gabarito).docx',
+      'GABARITO - Prova 1 2 & metades.docx',
     ]);
-    const lines = await linesOf(sheet!.body);
-    expect(lines.slice(2)).toEqual([
+    expect((await linesOf(sheet!.body)).map((line) => line.trim())).toEqual([
+      'PROFESSOR » HELENA DUARTE',
+      'DISCIPLINA » PORTUGUÊS',
+      'VALOR »',
+      'TURMA »',
+      'DISCENTE »',
+      'DATA »',
       'Prova: 1/2 & "metades"',
       '1. Qual é < 1?',
       'a) 1/2',
@@ -271,45 +289,86 @@ describe('the Word documents', () => {
       'd) 4',
       '2. Explique. Com suas palavras.',
     ]);
-    expect(lines.join()).not.toContain('1 em 2.');
-    expect((await linesOf(answers!.body)).slice(1)).toEqual([
-      '1. a 1 em 2.',
-      '2. Resposta pessoal.',
+    // Nor hidden in any other part of the file.
+    for (const one of filesIn(await sheet!.body.arrayBuffer()))
+      expect(await one.text()).not.toMatch(/1 em 2\.|gabarito/iu);
+    expect(await linesOf(answers!.body)).toEqual([
+      'GABARITO – Prova: 1/2 & "metades"',
+      '1. A – 1 em 2.',
+      '2. Resposta pessoal',
     ]);
   });
-  it('have them at the end, on a page of their own, or not at all, with lines to write on', async () => {
-    const [whole, ...more] = await documentsOf(blank, SHEET, about, 'end');
-    expect(more).toEqual([]);
-    expect((await linesOf(whole!.body)).slice(-3)).toEqual([
-      'Gabarito',
-      '1. a 1 em 2.',
-      '2. Resposta pessoal.',
-    ]);
-    const xml = await filesIn(await whole!.body.arrayBuffer())
-      .find(({ name }) => name === 'word/document.xml')!
-      .text();
-    expect(xml.match(/w:leader="underscore"/gu)).toHaveLength(2);
-    expect(xml).toContain('<w:pageBreakBefore/>');
-    const [alone] = await documentsOf(blank, SHEET, about, 'none');
-    expect(await linesOf(alone!.body)).not.toContain('Gabarito');
+  it('are one alone when there is nothing to answer', async () => {
+    const plan: LessonSheetV1 = [
+      { id: 1, piece: { is: 'title', text: 'Plano', of: 'plan' } },
+      { id: 2, piece: { is: 'item', text: 'Giz' } },
+    ];
+    const made = await documentsOf(blank, plan, about, USUAL);
+    expect(made.map(({ name }) => name)).toEqual(['Plano.docx']);
+    expect(await linesOf(made[0]!.body)).toEqual(['Plano', 'Helena Duarte · Português', '• Giz']);
+  });
+  it('have lines to write on, and only the room for the sums in Matemática', async () => {
+    const lines = async (subject: string, look = USUAL) => {
+      const [made] = await documentsOf(blank, SHEET, { ...about, subject }, look);
+      const xml = await xmlOf(made!.body);
+      return [/w:leader="underscore"/gu, /w:lineRule="exact"/gu].map(
+        (one) => (xml.match(one) ?? []).length,
+      );
+    };
+    // And the thin one before the questions.
+    expect(await lines('Português')).toEqual([2, 3]);
+    expect(await lines('Matemática')).toEqual([0, 3]);
+    expect(await lines('Português', { columns: null, space: 'wide' })).toEqual([4, 5]);
+  });
+  it('have two columns when it saves paper, or when they are asked for', async () => {
+    const long: LessonSheetV1 = [
+      SHEET[0]!,
+      ...Array.from({ length: 24 }, (_, at) => ({ id: 10 + at, piece: SHEET[1]!.piece })),
+      ...Array.from({ length: 12 }, (_, at) => ({
+        id: 50 + at,
+        piece: question('Explique com as suas palavras.', { lines: 4 }),
+      })),
+    ];
+    const columns = async (sheet: LessonSheetV1, look = USUAL) =>
+      [
+        ...(await xmlOf((await documentsOf(blank, sheet, about, look))[0]!.body)).matchAll(
+          /<w:cols w:num="(\d)"/gu,
+        ),
+      ].map(([, many]) => many);
+    // What is over the questions goes from side to side.
+    expect(await columns(SHEET)).toEqual(['1', '1']);
+    expect(await columns(long)).toEqual(['1', '2']);
+    expect(await columns(long, { columns: 1, space: 'usual' })).toEqual(['1', '1']);
+    expect(await columns(SHEET, { columns: 2, space: 'usual' })).toEqual(['1', '2']);
+    expect(laidOut(long, { columns: 1, space: 'usual' })).toMatch(
+      /^No papel: uma coluna, cerca de [3-5] lados\.$/u,
+    );
+    expect(laidOut(SHEET, USUAL)).toBe('No papel: uma coluna, cerca de 1 lado.');
   });
   it('have the letterhead of the school in what a student gets, when it can be printed', async () => {
     const letterhead = jpeg(2000, 255, 4096);
     const inside = async (sheet: LessonSheetV1, image: typeof letterhead | null) => {
-      const [made] = await documentsOf(blank, sheet, { ...about, letterhead: image }, 'none');
-      return new Map(filesIn(await made!.body.arrayBuffer()).map((one) => [one.name, one]));
+      const made = await documentsOf(blank, sheet, { ...about, letterhead: image }, USUAL);
+      return Promise.all(
+        made.map(
+          async ({ body }) =>
+            new Map(filesIn(await body.arrayBuffer()).map((one) => [one.name, one])),
+        ),
+      );
     };
-    const files = await inside(SHEET, letterhead);
-    expect([...files.keys()].at(-1)).toBe('word/media/timbre.jpeg');
-    expect(await files.get('word/document.xml')!.text()).toContain('<a:blip r:embed="timbre"/>');
-    expect(await files.get('word/_rels/document.xml.rels')!.text()).toContain(
+    const [files, answers] = await inside(SHEET, letterhead);
+    expect([...files!.keys()].at(-1)).toBe('word/media/timbre.jpeg');
+    expect(await files!.get('word/document.xml')!.text()).toContain('<a:blip r:embed="timbre"/>');
+    expect(await files!.get('word/_rels/document.xml.rels')!.text()).toContain(
       'Target="media/timbre.jpeg"',
     );
+    expect(answers!.has('word/media/timbre.jpeg')).toBe(false);
     const plan: LessonSheetV1 = [
       { id: 1, piece: { is: 'title', text: 'Plano', of: 'plan' } },
       ...SHEET.slice(1),
     ];
-    expect((await inside(plan, letterhead)).has('word/media/timbre.jpeg')).toBe(false);
-    expect((await inside(SHEET, jpeg(900, 900, 4096))).has('word/media/timbre.jpeg')).toBe(false);
+    expect((await inside(plan, letterhead))[0]!.has('word/media/timbre.jpeg')).toBe(false);
+    const square = await inside(SHEET, jpeg(900, 900, 4096));
+    expect(square[0]!.has('word/media/timbre.jpeg')).toBe(false);
   });
 });

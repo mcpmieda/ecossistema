@@ -415,7 +415,16 @@ Para desligar: "Assistente ligado", no Painel, na hora; ou apague a chave na Cla
 
 ## O conteúdo de aula (BN-DEC-200)
 
-O robô escreve atividade, prova, plano de aula e texto. **Por enquanto existe só o servidor:** a folha em que o professor vê e muda é a entrega seguinte, e nada aparece no portal.
+O robô escreve atividade, prova, plano de aula e texto, numa folha que o professor vê, muda e baixa em Word (`src/teachers/home/lesson/`).
+
+- **Pedir:** `isLesson` (`said.ts`) entende só o que é dito muito: um verbo de fazer, o que é, e o assunto, o gabarito ou o número de questões. "Cria uma atividade valendo 5 pontos" continua sendo a coluna da nota.
+- **O título** (`titles.ts`): "a primeira atividade de arte do sexto ano" sai no padrão da escola. Sem ele, o robô pergunta, com a avaliação do trimestre e a próxima atividade nos botões, contada pelos arquivos de `ATIVIDADES <ano>/<romano> TRIMESTRE`. Plano e texto não perguntam.
+- **Mudar:** por cima do texto, pelo menu de cada questão ou falando. Na folha, "esconde o gabarito", "desfaz", "duas colunas", "faz caber em uma folha" e "mais espaço" são da página, de graça. O resto vai à IA, que devolve só as peças que mudam.
+- **No aparelho:** a folha fica guardada (`use-lesson.ts`) e volta quando o portal abre de novo.
+- **No papel** (`paper.ts`, `document.ts`): as medidas ficam num lugar só. Duas colunas entram sozinhas quando a prova passa de uma folha e economizam um lado; a conta de lados é aproximada, porque só o Word sabe onde a página quebra. Em Matemática, a resposta é espaço em branco, sem linhas.
+- **O gabarito** é sempre outro arquivo (`GABARITO - …`), sem timbre. Um teste confere que a prova não leva resposta em nenhuma parte do arquivo.
+
+O servidor:
 
 - **O pedido** é `POST …?folha=1`, com o texto, a turma na tela e a folha que já está aberta, se houver (`LessonAskV1`, em `shared/teachers/lesson-sheet-v1.ts`). A resposta vem por partes, um JSON por linha: peça nova ou mudada (`put`), peça que sai (`drop`), a frase ao professor (`say`) e o fim (`end`), com o custo. `withChangeV1` monta a folha, na página e no servidor.
 - **Cada peça tem um número só dela,** que não muda quando ela sai do lugar. O Claude fala da peça pela posição, e vê ao lado o número da questão: "tira a dois" é a questão 2, e não a segunda peça.

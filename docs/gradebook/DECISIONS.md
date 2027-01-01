@@ -4409,8 +4409,15 @@ caixa de perguntas, fechou o que faltava:
   tela, que o professor confere e muda. Nada vai a um aluno.
 - **Já fica salvo na Nuvem,** sem perguntar, com "Desfazer" (decisão dele no mesmo dia, para tudo o que o robô faz na Nuvem: só pergunta
   quando não tem volta ou quando não dá para saber qual é o arquivo).
-- **Gabarito: "Perguntar toda vez".** É a única pergunta que fica: se vai no fim da prova ou em outro arquivo.
-- **Timbre da escola** só em provas e atividades. Plano de aula e rascunho saem sem.
+- **Gabarito sempre em arquivo separado, sem perguntar** (15h30 do mesmo dia, no lugar de "Perguntar toda vez"): "se a professora imprimir e
+  esquecer, pode ir na prova". Folha branca, sem timbre, com o nome `GABARITO - <nome da prova>`. A prova nunca leva resposta nenhuma.
+- **O título é o do padrão dos arquivos da escola:** `AVALIAÇÃO DE ARTE DO III TRIMESTRE - 6º ANO`, `I ATIVIDADE DE PORTUGUÊS DO I TRIMESTRE -
+  6º ANO`. Não foi dito? O robô pergunta "Qual é o título?". Outro título fica "do jeito que o professor falar mesmo". Plano e texto não
+  perguntam.
+- **O papel é o das provas da escola:** timbre, campos de professor, disciplina, valor, turma, discente e data, margem fina e duas colunas
+  quando economiza papel: "a gente sempre busca economia", "mas de forma que o aluno consiga escrever com a letra". Turma e discente saem em
+  branco. As medidas são de 28 originais de 2026, em `lesson/paper.ts`.
+- **Timbre da escola** só em provas e atividades. Plano de aula e texto saem sem.
 - **"Nenhum recado":** nem para uma família, nem para todas. Recado continua sendo da Secretaria, e ele diz isso em uma frase. O que o
   professor ditar, palavra por palavra, ele digita.
 - **Também não escreve** relatório sobre um aluno, propaganda de político, partido ou religião, nem obra de outra pessoa.

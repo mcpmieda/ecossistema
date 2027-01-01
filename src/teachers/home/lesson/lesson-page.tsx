@@ -21,7 +21,7 @@ import { subjectName } from '../../subjects';
 import { NEW_FILES } from '../../cloud/new-files';
 import { bringInSight } from '../moves';
 import { readLetterhead } from '../../server';
-import { documentsOf, hasAnswers, type Answers } from './document';
+import { documentsOf, hasAnswers } from './document';
 import './lesson.css';
 import type { Lesson } from './use-lesson';
 
@@ -187,24 +187,23 @@ const KINDS: Readonly<Record<LessonKindV1, string>> = {
   text: 'Texto',
 };
 const PLAIN = { title: 'Título', section: 'Parte', text: 'Texto', item: 'Item' } as const;
-const SAVES: readonly { id: Answers; label: string }[] = [
-  { id: 'end', label: 'Com o gabarito no fim' },
-  { id: 'apart', label: 'Gabarito em outro arquivo' },
-  { id: 'none', label: 'Sem o gabarito' },
-];
 /** "7º B · Matemática", of the class it is for. */
 function classOfIt(about: string | null): string | null {
   const group = SCHOOL.classes.find(({ id }) => id === about);
   return group ? `${group.label} · ${subjectName(group.subject)}` : null;
 }
-async function download(lesson: Lesson, answers: Answers) {
+/** One at a time: a browser does not take two at once. */
+const NEXT_MS = 600;
+async function download({ sheet, about, look }: Lesson) {
   const blank = await (await fetch(NEW_FILES[0]!.blank)).arrayBuffer();
-  const about = {
+  const group = SCHOOL.classes.find(({ id }) => id === about);
+  const whose = {
     teacher: SCHOOL.teacher.name,
-    of: classOfIt(lesson.about),
+    subject: group ? subjectName(group.subject) : null,
     letterhead: await readLetterhead(),
   };
-  for (const { name, body } of await documentsOf(blank, lesson.sheet, about, answers)) {
+  for (const [at, { name, body }] of (await documentsOf(blank, sheet, whose, look)).entries()) {
+    if (at) await new Promise((next) => setTimeout(next, NEXT_MS));
     const link = document.createElement('a');
     link.href = URL.createObjectURL(body);
     link.download = name;
@@ -256,35 +255,14 @@ export function LessonPage({
           >
             <Undo2 size={18} />
           </Button>
-          {withKey ? (
-            <Dropdown>
-              <Button variant="primary" isDisabled={isWriting}>
-                <Download size={17} aria-hidden="true" />
-                Baixar
-              </Button>
-              <Dropdown.Popover placement="bottom end">
-                <Dropdown.Menu
-                  aria-label="Baixar em Word"
-                  onAction={(answers) => void download(lesson, answers as Answers)}
-                >
-                  {SAVES.map(({ id, label }) => (
-                    <Dropdown.Item key={id} id={id} textValue={label}>
-                      <Label>{label}</Label>
-                    </Dropdown.Item>
-                  ))}
-                </Dropdown.Menu>
-              </Dropdown.Popover>
-            </Dropdown>
-          ) : (
-            <Button
-              variant="primary"
-              isDisabled={isWriting || !sheet.length}
-              onPress={() => void download(lesson, 'none')}
-            >
-              <Download size={17} aria-hidden="true" />
-              Baixar
-            </Button>
-          )}
+          <Button
+            variant="primary"
+            isDisabled={isWriting || !sheet.length}
+            onPress={() => void download(lesson)}
+          >
+            <Download size={17} aria-hidden="true" />
+            Baixar
+          </Button>
           <Button isIconOnly variant="secondary" aria-label="Fechar a folha" onPress={onClose}>
             <X size={18} />
           </Button>

@@ -100,7 +100,8 @@ import { headlineOf, type Draws } from './living/drawn';
 import { actionNow, openAnswer, shownNow, useAnswer } from './living/steps';
 import { goToHashV1 } from '../../platform/back-closes-overlay-v1';
 import { folderOf } from './lesson/folder';
-import { isLesson, keyIn } from './lesson/said';
+import { laidOut } from './lesson/paper';
+import { isLesson, keyIn, lookIn } from './lesson/said';
 import {
   gradedIn,
   nextActivity,
@@ -2023,7 +2024,9 @@ export function useAssistant({
     if (page !== 'folha' || !lesson.isOpen()) return null;
     const wanted = bare(fluent(text));
     const key = keyIn(text);
+    const look = lookIn(text);
     if (key) lesson.showKey(key === 'show');
+    else if (look) note(laidOut(lesson.sheet, lesson.lay(look)), 'show', true);
     else if (says(BACK, wanted) && lesson.canUndo) {
       lesson.undo();
       note('Desfiz.', 'back');

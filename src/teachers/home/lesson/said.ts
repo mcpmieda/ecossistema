@@ -1,4 +1,5 @@
 import { plainV1 } from '../../../../shared/teachers/names-v1';
+import type { Look } from './paper';
 
 /*
  * What is asked to be written for a lesson, said in the ways that are said the most: any other goes to Claude, who
@@ -37,4 +38,17 @@ export function keyIn(text: string): 'show' | 'hide' | null {
   const said = plainV1(text);
   if (!KEY.test(said)) return null;
   return /\b(?:mostra|mostre|cade)\b/u.test(said) ? 'show' : 'hide';
+}
+
+/** How it is to be on paper. "Mais espaço na 3" is of a question, and goes to Claude. */
+export function lookIn(text: string): Partial<Look> | null {
+  const said = plainV1(text);
+  if (/\bquest|\bn[ao] \d/u.test(said)) return null;
+  if (/\b(?:duas|2) colunas\b/u.test(said)) return { columns: 2 };
+  if (/\b(?:uma|1|sem) colunas?\b|\bcoluna so\b/u.test(said)) return { columns: 1 };
+  if (
+    /\b(?:cab(?:er|e|a)|caiba)\b.*\b(?:folha|pagina)\b|\b(?:economiz|compact|apertad)/u.test(said)
+  )
+    return { columns: null, space: 'tight' };
+  return /\bmais espaco\b|\bmenos apertad/u.test(said) ? { space: 'wide' } : null;
 }

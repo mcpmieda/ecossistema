@@ -7,10 +7,16 @@ import {
 import { SCHOOL } from '../../school';
 import { writeLesson, type LessonEnd } from '../../server';
 import { deviceOwner, deviceStore, keepIn } from '../device';
+import { USUAL, type Look } from './paper';
 
 /** What is on the page, and the class it is for. */
-type Kept = { sheet: LessonSheetV1; about: string | null };
-const NOTHING: Kept = { sheet: [], about: null };
+type Kept = {
+  sheet: LessonSheetV1;
+  about: string | null;
+  /** How it goes on paper. */
+  look: Look;
+};
+const NOTHING: Kept = { sheet: [], about: null, look: USUAL };
 const keptName = () => `folha ${deviceOwner()}`;
 /** What was there when the page closed. The class may be of nobody by now: the sheet stays, without it. */
 function keptBefore(): Kept {
@@ -18,7 +24,7 @@ function keptBefore(): Kept {
     const kept = JSON.parse(deviceStore()?.getItem(keptName()) ?? 'null') as Kept | null;
     if (!kept?.sheet.length) return NOTHING;
     const isHere = SCHOOL.classes.some(({ id }) => id === kept.about);
-    return { sheet: kept.sheet, about: isHere ? kept.about : null };
+    return { ...kept, look: kept.look ?? USUAL, about: isHere ? kept.about : null };
   } catch {
     return NOTHING;
   }
@@ -107,13 +113,13 @@ export function useLesson() {
       const own = new AbortController();
       call.current = own;
       waiting.current = was;
-      const start = isNew ? { sheet: [], about } : was;
+      const start = isNew ? { ...NOTHING, about } : was;
       put(start);
       setChanged(null);
       setIsWriting(true);
       let line = '';
       const end = await writeLesson(
-        { text, isSpoken, ...start },
+        { text, isSpoken, about: start.about, sheet: start.sheet },
         (event) => {
           if (call.current !== own) return;
           if (event.do === 'say') {
@@ -149,6 +155,12 @@ export function useLesson() {
       };
     },
     stop: () => call.current?.abort(),
+    /** On paper as it was asked for; what was not said stays. Gives how it is now. */
+    lay(look: Partial<Look>): Look {
+      remember(latest.current);
+      put({ ...latest.current, look: { ...latest.current.look, ...look } });
+      return latest.current.look;
+    },
     write: (id: number, piece: LessonPieceV1) =>
       change((sheet) => withChangeV1(sheet, { do: 'put', id, after: null, piece })),
     drop: (id: number) => change((sheet) => withChangeV1(sheet, { do: 'drop', id })),
