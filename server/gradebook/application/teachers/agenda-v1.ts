@@ -8,6 +8,7 @@ import type {
 } from '../../../../shared/teachers/panel-v1';
 import type { AssistantEarsV1 } from '../../../../shared/teachers/assistant-v1';
 import type { PortalBookingV1 } from '../../../../shared/teachers/portal-v1';
+import { PACES_V1 } from '../../../../shared/teachers/robot-voice-v1';
 import type { GradebookPostgresTransactionV1 } from '../../persistence/postgres/postgres-database-v1';
 import { SCHOOL_TODAY_SQL_V1 } from '../school-year-v1';
 
@@ -107,7 +108,8 @@ export const earsOfV1 = (value: unknown): AssistantEarsV1 =>
   value === EARS_NAMES_V1.cloudflare ? 'cloudflare' : 'browser';
 /** What the assistant may do, as the Painel dos Professores says. */
 export const ASSISTANT_COLUMNS_V1 = `assistente::int AS "on",assistente_notas::int AS grades,
-  assistente_reservas::int AS bookings,assistente_voz::int AS voice,assistente_registro::int AS keeps,assistente_ouvinte AS ears`;
+  assistente_reservas::int AS bookings,assistente_voz::int AS voice,assistente_registro::int AS keeps,assistente_ouvinte AS ears,
+  (SELECT ritmo FROM robo_voz.ajuste) AS pace,(SELECT curta::int FROM robo_voz.ajuste) AS brief`;
 export const assistantOfV1 = (row: Row | undefined) => ({
   on: yesV1(row?.on),
   grades: yesV1(row?.grades),
@@ -115,4 +117,6 @@ export const assistantOfV1 = (row: Row | undefined) => ({
   voice: yesV1(row?.voice),
   keeps: yesV1(row?.keeps),
   ears: earsOfV1(row?.ears),
+  pace: PACES_V1.find((pace) => pace === Number(row?.pace)) ?? 100,
+  brief: yesV1(row?.brief),
 });

@@ -6,11 +6,11 @@ import { aloudOrderIn, wordsIn } from './orders';
 
 /*
  * The microphone stays open while the robot speaks, to hear "para de falar", and so it hears the robot too. While it
- * speaks nothing but that is obeyed; what is written down late, after it, is known by its own words.
+ * speaks nothing but that, and how fast, is obeyed; what is written down late, after it, is known by its own words.
  */
 /** What a phrase may come back as: its words, and its numbers as a microphone writes them. */
-export function echoOf(phrase: AloudV1): ReadonlySet<string> {
-  const words = wordsIn(aloudTextV1(phrase)).split(' ');
+export function echoOf(phrase: AloudV1, isBrief = false): ReadonlySet<string> {
+  const words = wordsIn(aloudTextV1(phrase, isBrief)).split(' ');
   const digits = 'many' in phrase ? [String(phrase.many)] : [];
   if ('at' in phrase) {
     const [hour, minute] = [Math.floor(phrase.at / 60), phrase.at % 60];
@@ -55,7 +55,8 @@ export function earsBeside(ears: LiveEars, mouth: Mouth): LiveEars {
     const isHushed = [heard.text, own, ...heard.others].some(
       (one) => aloudOrderIn(one, 'speaking', true) === 'hush',
     );
-    if (isHushed) mouth.silenced();
+    const order = isHushed ? 'hush' : aloudOrderIn(own, 'speaking', true);
+    if (order) mouth.obey(order);
     else if (orderIn(own) === 'end') {
       mouth.hush();
       told.voice();

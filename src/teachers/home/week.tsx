@@ -24,10 +24,12 @@ import {
   DAY_NAMES,
   dateOf,
   hasSchool,
+  isNotKept,
   isoOf,
   lessonsOn,
   longDay,
   markOn,
+  NOT_KEPT,
   SCHOOL,
   type Lesson,
   type Part,
@@ -43,13 +45,14 @@ const SHIFTS = [
   { id: 'matutino', name: 'Manhã' },
   { id: 'vespertino', name: 'Tarde' },
 ] as const;
+const EVERY_LESSON = [SCHOOL, ...SCHOOL.lessonsBefore].flatMap(({ lessons }) => lessons ?? []);
 /** A day has five lessons a shift; a sixth, on some days, only counts for whoever teaches it. */
 const SLOTS = SHIFTS.map(({ id, name }) => ({
   id,
   name,
   slots: [1, 2, 3, 4, 5, 6].filter(
     (slot) =>
-      slot < 6 || SCHOOL.lessons.some((lesson) => lesson.shift === id && lesson.slot === slot),
+      slot < 6 || EVERY_LESSON.some((lesson) => lesson.shift === id && lesson.slot === slot),
   ),
 }));
 const TODAY = isoOf(SCHOOL.today.date);
@@ -69,10 +72,8 @@ const lendsOn = (day: string) => day >= LENDS_FROM && day < LENDS_UNTIL;
 const dateNumber = (day: string) => dateOf(day).getDate();
 const counted = (many: number, one: string) => `${many} ${one}${many === 1 ? '' : 's'}`;
 const dayName = (weekday: number) => DAY_NAMES[weekday]!.replace('-feira', '');
-const lessonAt = (weekday: number, shift: string, slot: number) =>
-  SCHOOL.lessons.find(
-    (lesson) => lesson.weekday === weekday && lesson.shift === shift && lesson.slot === slot,
-  );
+const lessonAt = (day: string, shift: string, slot: number) =>
+  lessonsOn(day).find((lesson) => lesson.shift === shift && lesson.slot === slot);
 const isNow = ({ lesson: { start, end }, day }: Place, now: number) =>
   day === TODAY && hasSchool(day) && start <= now && now < end;
 const samePlace = (one: Place | undefined, { lesson, day }: Place) =>
@@ -127,7 +128,7 @@ function worksOf(parts: Readonly<Record<string, readonly Part[]>>): Dated[] {
   return [...found.values()];
 }
 /** What closes next, the nearest first: the teacher's activities and the trimester. */
-function deadlinesOf(works: readonly Dated[]): Dated[] {
+function deadlinesOf(works: readonly Dated[], phone: boolean): Dated[] {
   const closing = SCHOOL.terms.flatMap(({ id, name, state, closesOn }) =>
     state === 'open' && closesOn
       ? [
@@ -135,7 +136,8 @@ function deadlinesOf(works: readonly Dated[]): Dated[] {
             id: `trimestre ${id}`,
             day: closesOn,
             title: `Fecha o ${name}`,
-            detail: 'Último dia para notas',
+            // There is no room for it beside the date.
+            detail: phone ? '' : 'Último dia para notas',
           },
         ]
       : [],
@@ -217,7 +219,7 @@ function Lent({
   const isPicked = (shift: string, slot: number) =>
     picked?.day === day && picked.lesson.shift === shift && picked.lesson.slot === slot;
   const cell = (resource: (typeof RESOURCES)[number], shift: Lesson['shift'], slot: number) => {
-    const lesson = lessonAt(weekday, shift, slot);
+    const lesson = lessonAt(day, shift, slot);
     const held = bookings.at(day, { shift, slot })[resource.id];
     if (held?.teacher)
       return (
@@ -461,7 +463,7 @@ function Days({
   const dayIn = (each: string, index: number) => {
     const weekday = weekdayOf(each);
     const mark = markOn(each);
-    const lessons = `${lessonsOn(weekday).length} aulas`;
+    const lessons = isNotKept(each) ? '–' : `${lessonsOn(each).length} aulas`;
     const told = hasSchool(each) ? lessons : 'sem aula';
     const marked = (!phone && mark?.text) || (mark?.name ?? told);
     return (
@@ -489,7 +491,7 @@ function Days({
           : SLOTS.map(({ id: shift, slots }) => (
               <div key={shift} className="tw-shift">
                 {slots.map((slot) => {
-                  const lesson = lessonAt(weekday, shift, slot);
+                  const lesson = lessonAt(each, shift, slot);
                   return <div key={slot}>{lesson ? lessonIn(lesson, each) : null}</div>;
                 })}
               </div>
@@ -517,8 +519,9 @@ function Days({
 
 /** "35 aulas, 2 reservas", of the days in sight. */
 function toldOf(sight: readonly string[], { mine }: BookingsState): string {
-  const many = sight.filter(hasSchool).flatMap((day) => lessonsOn(weekdayOf(day))).length;
-  const lessons = many ? counted(many, 'aula') : 'Sem aula';
+  const many = sight.filter(hasSchool).flatMap(lessonsOn).length;
+  const none = sight.some(isNotKept) ? 'Horário não guardado' : 'Sem aula';
+  const lessons = many ? counted(many, 'aula') : none;
   // Of the weeks gone by, and of the ones far ahead, it is not known here what is booked.
   if (!sight.some(lendsOn)) return lessons;
   return `${lessons}, ${counted(mine.filter(({ day }) => sight.includes(day)).length, 'reserva')}`;
@@ -604,7 +607,7 @@ function AgendaHead({
         </Button>
       </div>
       <ul aria-label="Próximos prazos">
-        {deadlinesOf(works).map(({ id, day: closes, title, detail }) => (
+        {deadlinesOf(works, phone).map(({ id, day: closes, title, detail }) => (
           <li key={id}>
             <time dateTime={closes}>
               <b>{dateNumber(closes)}</b>
@@ -617,6 +620,19 @@ function AgendaHead({
         ))}
       </ul>
     </header>
+  );
+}
+
+/** The day chosen, with what the calendar has on it; of a Saturday with lessons, the sheet says it. */
+function DayTold({ day }: Readonly<{ day: string }>) {
+  const weekday = weekdayOf(day);
+  const mark = markOn(day);
+  const told = isNotKept(day) ? NOT_KEPT : mark && markTold(mark);
+  return (
+    <p className="tw-told" data-off={!hasSchool(day)}>
+      {dayName(weekday)}, {longDay(dateOf(day))}
+      {told && weekday < 6 ? <b> {told}</b> : null}
+    </p>
   );
 }
 
@@ -670,7 +686,6 @@ function Agenda({
   const isAway = today !== null && (day !== today || !isSeen(today));
   const sight = days.slice(line.first, line.first + line.inSight);
   const weekday = weekdayOf(day);
-  const mark = markOn(day);
   const panel = picked && (
     <LessonPanel
       place={picked}
@@ -723,14 +738,11 @@ function Agenda({
               onPick={pick}
             />
           </div>
-          <p className="tw-told" data-off={!hasSchool(day)}>
-            {dayName(weekday)}, {longDay(dateOf(day))}
-            {mark && weekday < 6 ? <b> {markTold(mark)}</b> : null}
-          </p>
+          <DayTold day={day} />
           {phone && weekday === 6 ? <Saturday /> : null}
           {phone ? (
             <ol key={day} className="tw-list">
-              {lessonsOn(weekday).map((lesson) => (
+              {lessonsOn(day).map((lesson) => (
                 <li key={lesson.id}>
                   <time>
                     {clock(lesson.start)}

@@ -53,7 +53,7 @@ import { browserDictation } from './dictation';
 import { AloudButton } from './aloud/aloud-button';
 import { earsBeside } from './aloud/echo';
 import { mouthOf } from './aloud/mouth';
-import { useAloud } from './aloud/use-aloud';
+import { useAloud, type Aloud } from './aloud/use-aloud';
 import { browserEars } from './live/browser-ears';
 import type { Lost } from './live/ears';
 import { isListening, LiveEnd, liveLook, livePlaceholder, useLastWords } from './live/live-field';
@@ -67,7 +67,7 @@ import { NewWorkCard } from './new-work/card';
 import { ideasOf, isReady, lineOf } from './new-work/draft';
 import { replyIn, WHAT, workIn } from './new-work/reading';
 import { useNewWork } from './new-work/use-new-work';
-import { isSame, type Seating } from './seating';
+import { isSame, type Arrangement } from './seating';
 import { seatsIn } from './seats/said';
 import { seenIn } from './in-sight';
 import { inTurn, turnIn } from './in-turn';
@@ -81,7 +81,7 @@ import type { Place } from './papers/where';
 import { isInFront, Pointing, usePointing } from './pointing';
 import { headlineOf, type Draws } from './living/drawn';
 import { actionNow, openAnswer, useAnswer } from './living/steps';
-import { bringInSight, go, goBack, moveIn, type Move } from './moves';
+import { bringInSight, go, moveIn, pageBack, type Move } from './moves';
 import { toldOnScreen, type OnScreen } from './on-screen';
 import { rightIn } from './put-right';
 import { lastSaid, nearestOf, withName } from './read-again';
@@ -278,7 +278,7 @@ type Answer = {
   /** It is to answer out loud from now on, or only here. */
   aloud?: boolean;
   /** How a class would sit, seen in its map while it waits for a yes. */
-  plan?: { group: string; seats: Seating };
+  plan?: { group: string; seats: Arrangement };
 };
 /** With what the robot says out loud, when it is told to. */
 const MOUTH = mouthOf();
@@ -313,8 +313,11 @@ const YES = [
   /^(sim |ok |pode )?(grav|salv)(a|ar|e|ei|ou)( tudo)?$/u,
 ];
 const NO = [/^(nao( grav\w*| salv\w*)?|esquec\w*|deixa( pra la)?)$/u, /^(cancel|apag)\w*$/u];
+const AS_IT_WAS =
+  /^((deixa|volta|poe|bota|coloca)( tudo| isso| ele| ela| eles| elas)? )?como (estava|tava|era)( antes)?$/u;
 /** Of all of them, whatever is asked. */
 const DROP = [
+  AS_IT_WAS,
   /^(nao |pode )?descart\w*( tudo| todas| elas| as notas)?$/u,
   /^(nao |pode )(cancel|apag)\w*( tudo)?$/u,
   /^(cancel|apag)\w* tudo$/u,
@@ -323,7 +326,7 @@ const DROP = [
 const UNDO = 'Desfazer';
 const WORK_FIRST = 'Antes, grave ou cancele a atividade nova.';
 const NO_GRADES = 'A escola desligou o lançamento de notas por aqui.';
-const BACK = [/^(desfa\w*|volta atras)( tudo| isso)?$/u];
+const BACK = [/^(desfa\w*|volta atras)( tudo| isso)?$/u, AS_IT_WAS];
 /** "Fecha isso", "fecha a ficha dele". */
 const OF_IT = 'isso|ai|el[ea]|del[ea]|daqui|d?[ao]|ess[ea]|resposta|tela|pagina|ficha';
 const SHUT = [new RegExp(`^(?:pode )?(?:fech(?:a|ar|e)|tira)(?: (?:${OF_IT}))*$`, 'u')];
@@ -677,6 +680,7 @@ export function useAssistant({
   onSeats,
   student,
   onNear,
+  onSeatsBack,
 }: {
   grades: Grades;
   group: SchoolClass;
@@ -710,13 +714,15 @@ export function useAssistant({
   /** What some classes have a grade in now, once the school made a new activity. */
   onParts: Parameters<typeof useNewWork>[0];
   /** How the class in sight sits now. */
-  seating: Seating;
+  seating: Arrangement;
   /** Puts the class in sight as it was said, and gives how to go back on it; null when the school did not take it. */
-  onSeats: (seats: Seating) => Promise<(() => void) | null>;
+  onSeats: (seats: Arrangement) => Promise<(() => void) | null>;
   /** Whoever is open in the page of the class. */
   student: string | null;
   /** A class was heard, and may be what is opened next. */
   onNear: (group: SchoolClass) => void;
+  /** Goes back on the last change of the map; nothing when there is none. */
+  onSeatsBack: (() => void) | undefined;
 }) {
   const [shown, setShown] = useState(shownBefore);
   const [answer, setAnswer] = useState<Answer>(REST);
@@ -834,7 +840,7 @@ export function useAssistant({
   };
   /** An answer that is a page is shut by going back. */
   const shut = () => {
-    if (page === 'resposta' && !isTold) goBack();
+    if (page === 'resposta' && !isTold) pageBack();
     else close();
   };
   /** Where the page is told to go. What the new activity takes is for its card. */
@@ -842,6 +848,20 @@ export function useAssistant({
     work.isOpen()
       ? null
       : moveIn(wanted, () => listener(known, true).listen(wanted).said.masked.includes('{'));
+  /** What is in sight is undone first: it may not be a grade. */
+  const goBack = () => {
+    if (answer.action?.label === UNDO) return answer.action.act();
+    // A change that waits for the yes has not been made.
+    if (answer.plan) return close();
+    if (page !== 'mapa' || !onSeatsBack) return undo();
+    onSeatsBack();
+    setAnswer({
+      kind: 'said',
+      line: 'Desfeito: o mapa voltou como estava.',
+      mood: 'back',
+      read: true,
+    });
+  };
   /** Saves the grades that wait; but whose one is, or which, when that is asked, comes before any of them. */
   const agree = () => {
     const isOfGrades = isTold && answer.cards?.some(({ action }) => action?.do === 'grade');
@@ -854,8 +874,7 @@ export function useAssistant({
     if (current?.marks.size && says(YES, wanted)) agree();
     else if (waits(current) && says([...DROP, ...NO], wanted)) decline(current, wanted);
     else if (says(BACK, wanted) && work.isOpen()) fail(WORK_FIRST);
-    // What is in sight is undone first: it may not be a grade.
-    else if (says(BACK, wanted)) (answer.action?.label === UNDO ? answer.action.act : undo)();
+    else if (says(BACK, wanted)) goBack();
     else if (says(SHUT, wanted)) shut();
     else if (says(THANKS, wanted)) setAnswer({ kind: 'said', line: 'De nada!', mood: 'cheer' });
     else if (says(HELLO, wanted))
@@ -1061,7 +1080,10 @@ export function useAssistant({
         read: true,
         action: act && { label: UNDO, act },
       });
-    say('Pronto: lugares mudados.', () => {
+    const done = to.sharing.length
+      ? 'Pronto. O mapa é gravado quando cada um tiver a sua carteira.'
+      : 'Pronto: lugares mudados.';
+    say(done, () => {
       const { group: shown, seating: sit, onOpen: open } = here.current;
       if (shown === asked && isSame(to, sit)) {
         back();
@@ -1405,6 +1427,9 @@ export function useAssistant({
     const said = isTold ? cardSaid(texts, isSpoken) : null;
     return said ?? workSaid(text) ?? (isTold ? null : studentSaid(texts, isSpoken));
   };
+  /** Who came last to a seat of somebody else. */
+  const late = grades[group.id]!.find(({ id }) => id === seating.sharing.at(-1)?.id);
+  const him = late && `${group.label}:${late.number}`;
   /** What a request puts right of the grades that wait, as the page understands it alone. */
   const fixOf = (text: string, isSpoken: boolean): Fix | Doubt | null => {
     const { current } = latest;
@@ -1445,7 +1470,7 @@ export function useAssistant({
     const { listen } = listener(known, isSpoken);
     for (const text of texts) {
       const last = talk.current.at(-1)?.did;
-      const found = seatsIn({ heard: listen(text) }, { isOnMap: page === 'mapa', last });
+      const found = seatsIn({ heard: listen(text) }, { isOnMap: page === 'mapa', him, last });
       if (found) return found;
     }
     return null;
@@ -1554,7 +1579,7 @@ export function useAssistant({
         (work.draft && replyIn(text, known, work.draft) !== null) ||
         workIn([text], known, work.draft) !== null;
       const [last = null] = spokenOf(isInstead).before;
-      const ofSeats = seatsIn(hearing, { isOnMap: page === 'mapa', last });
+      const ofSeats = seatsIn(hearing, { isOnMap: page === 'mapa', him, last });
       // Of a class that is not theirs, why not is what the page knows, also when it was only to open it.
       const isSure = heard.isLost
         ? alone.isRead || isOnTheWay(heard.said.request)
@@ -1671,7 +1696,7 @@ export function useAssistant({
   };
   /** "Não é isso": back to where the last request was asked. */
   const notIt = ({ at }: { at: string }): Came => {
-    if (at !== location.hash) goBack();
+    if (at !== location.hash) pageBack();
     note('Voltei. O que era?', 'ask');
     return cameOf('', UNREAD, true);
   };
@@ -2424,6 +2449,7 @@ function placeholderOf({ listening, open }: Voice, live: Live): string {
 /** The clip, while nobody speaks, and the microphone or, with something written, the arrow. */
 function FieldEnd({
   voice,
+  aloud,
   isEmpty,
   isReading,
   onLive,
@@ -2431,6 +2457,7 @@ function FieldEnd({
   onDeaf,
 }: Readonly<{
   voice: Voice;
+  aloud: Aloud;
   isEmpty: boolean;
   isReading: boolean;
   onLive: (() => void) | null;
@@ -2444,6 +2471,7 @@ function FieldEnd({
       {voice.listening ? null : (
         <Clip
           isDisabled={isReading}
+          aloud={aloud}
           onLive={onLive}
           onFile={SCHOOL.assistant.grades ? onFile : null}
         />
@@ -2711,6 +2739,7 @@ export function AssistantBar({
             ) : (
               <FieldEnd
                 voice={voice}
+                aloud={aloud}
                 isEmpty={!text.trim()}
                 isReading={reading}
                 onLive={live.offered ? live.start : null}

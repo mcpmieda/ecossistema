@@ -72,7 +72,7 @@ import { Recoveries } from './recoveries';
 import { Saving } from './saving';
 import { SchoolButton, useSchoolFlight } from './school-flight';
 import { bringRoom } from './plans';
-import { useSeating, type Seating } from './seating';
+import { useSeating, type Arrangement } from './seating';
 import { SeatingMap } from './seating-map';
 import { isTeachers } from './sheet';
 import { partToType, type Lens } from './standing';
@@ -124,12 +124,12 @@ const whenOf = (group: string, now: number) => {
 const asAsked = (
   seating: ReturnType<typeof useSeating>,
   { id }: SchoolClass,
-  plan: { group: string; seats: Seating } | undefined,
+  plan: { group: string; seats: Arrangement } | undefined,
 ) =>
   plan?.group === id
     ? {
         ...seating,
-        seating: plan.seats,
+        arrangement: plan.seats,
         onMove: () => undefined,
         onUndo: undefined,
         onAlphabetical: undefined,
@@ -316,9 +316,10 @@ export function HomePortal({
     onParts: setParts,
     student: studentId,
     onNear: ({ room }) => bringRoom(phone, room),
-    seating: seating.seating,
+    seating: seating.arrangement,
     onSeats: async (seats) =>
       (await seating.onArrange(seats)) ? () => latestSeating.current.onUndo?.() : null,
+    onSeatsBack: seating.onUndo,
     onUndo: undo,
     onBook: ({ wish, weekday, gives }, group) => {
       const about = ({ resource, ...place }: (typeof bookings.mine)[number]) =>
@@ -528,7 +529,9 @@ export function HomePortal({
   const goBack = async (undo: Undo): Promise<string | null> => {
     if (undo.kind === 'mark') return marks.goBack(undo.place, undo.to);
     if (undo.kind === 'seats')
-      return (await seating.onArrange(undo.seats)) ? null : 'Não deu para desfazer. Tente de novo.';
+      return (await seating.onArrange({ seats: undo.seats, sharing: [] }))
+        ? null
+        : 'Não deu para desfazer. Tente de novo.';
     const answer = await saveChange(undo.change).catch(() => null);
     if (answer?.state !== 'saved')
       return answer ? REFUSALS[answer.reason] : 'Sem conexão: não deu para desfazer.';

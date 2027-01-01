@@ -12,6 +12,7 @@ import type {
   TermIdV1,
   WrittenMarkV1,
 } from './panel-v1';
+import type { RobotVoiceV1 } from './robot-voice-v1';
 
 /** What the teachers' portal shows and saves: the classes of one teacher and what is typed in them. */
 export const TEACHERS_PORTAL_PATH_V1 = '/api/gradebook/teachers-portal';
@@ -160,6 +161,9 @@ export type TeachersPortalV1 = {
   recovery: PortalRecoveryV1;
   classes: readonly PortalClassV1[];
   lessons: readonly PortalLessonV1[];
+  /** The ones until each day the grid of a class changed, the oldest first: of a day gone by, the first
+   * that goes past it. Null until the first grid was read: what there was before it was not kept. */
+  lessonsBefore: readonly { until: string; lessons: readonly PortalLessonV1[] | null }[];
   bells: SchoolBellsDaysV1 | null;
   /** The weekdays without lessons in the school's calendar, each with its reason when it has one. */
   daysOff: readonly { day: string; kind: SchoolDayOffV1['kind']; text: string | null }[];
@@ -181,7 +185,7 @@ export type TeachersPortalV1 = {
     voice: boolean;
     keeps: boolean;
     ears: AssistantEarsV1;
-  };
+  } & Pick<RobotVoiceV1, 'pace' | 'brief'>;
   /** Whether the teacher has their files here, in the Nuvem. */
   cloud: boolean;
   /** What this person may still ask of Claude; nothing while the assistant is off. */

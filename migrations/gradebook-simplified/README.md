@@ -209,3 +209,7 @@ Aditiva: nada muda nos cinco esquemas da escola. **Aplicar antes** do deploy, de
 ## 0053 — A troca de padrinho no histórico (01/01/2027)
 
 `0053_godparents_history_v1.sql` (BN-DEC-196) deixa `turma_mudanca` aceitar mais um tipo, `padrinho`: quem eram e quem são os padrinhos da turma, com quem mudou e quando. Só troca a regra da coluna, sem mexer em nenhuma linha. Quando há uma cópia do ano de teste, a regra dela muda junto. **Aplicar antes** do deploy, depois da `0049`: sem ela, escolher padrinho falha.
+
+## 0055 — As configurações da voz (01/01/2027)
+
+`0055_robot_voice_v1.sql` (BN-DEC-207) cria `robo_voz.ajuste`, uma linha só com a voz, o ritmo (em centésimos do natural) e se a fala é curta, e põe o ritmo na chave de `robo_voz.frase`: a mesma frase em outro ritmo é outro som. O que já estava guardado é do ritmo 100. Fica em `robo_voz`, e por isso o ano de teste fala com a mesma voz. Fora da cópia de segurança: numa restauração, volta à voz de antes e a escola escolhe de novo. Aditiva. **Aplicar antes** do deploy, depois da `0050`: o Painel e o portal leem a tabela, e o código anterior segue funcionando.

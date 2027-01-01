@@ -211,6 +211,36 @@ describe('who comes in', () => {
       saturdays: ['2026-03-21'],
     });
   });
+  it('has the lessons of before a class changed its grid, by the day the new one was read', async () => {
+    const before = await read();
+    // What there was until the first one was read, today, was not kept.
+    expect(before.lessonsBefore).toEqual([{ until: schoolDayV1(0), lessons: null }]);
+    const [first] = before.lessons;
+    await openSecondClass('101', 'HELENA DUARTE');
+    const readOn = (day: string, place: string) =>
+      school.exec(`SET session_replication_role=replica;
+        UPDATE attendance.schedule_version_v2 SET observed_at='${day} 12:00-03',received_at='${day} 12:00-03'
+          WHERE ${place};
+        SET session_replication_role=origin;`);
+    await readOn(schoolDayV1(-30), 'true');
+    await seedGridV1(school, YEAR, [
+      ['MATEMÁTICA', { sourceId: '102', name: 'MARCOS TAVARES' }],
+      ['LÍNGUA PORTUGUESA', { sourceId: '101', name: 'HELENA DUARTE' }],
+    ]);
+    const changed = schoolDayV1(-10);
+    await readOn(changed, `observed_at>now()-interval '1 day'`);
+    const portal = await read();
+    const other = portal.lessons.find(({ id }) => id !== first!.id)!;
+    expect(portal.lessons).toEqual(expect.arrayContaining([{ ...first, lesson: 2 }, other]));
+    expect(portal.lessonsBefore).toEqual([
+      { until: schoolDayV1(-30), lessons: null },
+      { until: changed, lessons: expect.arrayContaining([first, other]) as unknown },
+    ]);
+    expect(portal.lessonsBefore[1]!.lessons).toHaveLength(2);
+    // Read after today, as all of it is in the test year for some weeks, it is of no day gone by.
+    await readOn(schoolDayV1(3), 'true');
+    expect((await read()).lessonsBefore).toEqual([]);
+  });
   it('has the absences of the year only of a class of their own', async () => {
     const { id } = await portuguese();
     await expect(readYearAbsencesV1(database(), teacher(HELENA), id)).resolves.toEqual({});

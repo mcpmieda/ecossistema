@@ -12,7 +12,6 @@ import {
   hasSchool,
   isMissing,
   isoOf,
-  lessonsOn,
   lessonsToday,
   longDay,
   markOf,
@@ -66,7 +65,7 @@ import type { Draft } from './new-work/draft';
 import { forAll, hasStarted, meanOf, round, standingOf, sumOf, total } from './standing';
 import { classIn, partCalled, type Card, type Reading } from './understand';
 import type { OnScreen } from './on-screen';
-import type { Seating } from './seating';
+import type { Arrangement } from './seating';
 
 /*
  * What the page answers by itself. Claude, or the robot alone, only says what is wanted: the counting is
@@ -100,7 +99,7 @@ export type Known = {
   /** The robot answers out loud. */
   isAloud?: boolean;
   /** How the class in sight sits now, also before the school has it. */
-  seating?: Seating;
+  seating?: Arrangement;
   /** How the year ended, once somebody asks and it is read; null when it could not be. */
   finals?: TeachersFinalsV1 | null;
 };
@@ -1342,7 +1341,8 @@ export function lessonsTold({ day, class: name, rooms }: ActionV1<'lessons'>, kn
   if (only && !SCHOOL.lessons.some(({ group }) => isOf(group)))
     throw new Unanswered(`Não há aula sua ${placeOf(only)} no horário.`);
   const called = rooms ? withRoom : nameOf;
-  const lessonsOf = (weekday: number) => lessonsOn(weekday).filter(({ group }) => isOf(group));
+  const lessonsOf = (weekday: number) =>
+    SCHOOL.lessons.filter((lesson) => lesson.weekday === weekday && isOf(lesson.group));
   const usual = (weekday: number) =>
     lessonsOf(weekday).map(({ start, group }) =>
       only ? clock(start) : `${clock(start)} ${called(group)}`,

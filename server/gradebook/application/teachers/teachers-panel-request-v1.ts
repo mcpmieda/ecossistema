@@ -4,6 +4,7 @@ import {
   GODPARENTS_MOST_V1,
   type TeachersPanelChangeV1,
 } from '../../../../shared/teachers/panel-v1';
+import { robotVoiceSchemaV1 } from './aloud-v1';
 import { marksSchemaV1, portalIdSchemaV1 as classId } from './portal-request-v1';
 
 const day = z.iso.date();
@@ -59,6 +60,7 @@ export const teachersPanelChangeSchemaV1 = z.discriminatedUnion('operation', [
     keeps: z.boolean().optional(),
     ears: z.enum(['browser', 'cloudflare']).optional(),
     model: z.enum(['opus', 'sonnet', 'haiku']).optional(),
+    ...robotVoiceSchemaV1.partial().shape,
     perDay: z.int32().min(1).optional(),
     monthLimit: z.number().int().min(0).max(1000).optional(),
   }),

@@ -461,14 +461,51 @@ describe('the robot’s field', () => {
       expect(places()).toEqual([first, second]);
       await vi.waitFor(() => expect(saved()).toHaveLength(2), 3000);
     });
+    it('keeps two at one desk until the teacher says where each one goes, and only then saves', async () => {
+      onTestFinished(() => {
+        localStorage.clear();
+        openSchool(invented());
+      });
+      sent.length = 0;
+      open('mapa');
+      const [first, second] = document.querySelectorAll('.tm-seats button[data-taken="true"]');
+      const names = [first, second].map(
+        (seat) => seat!.getAttribute('aria-label')!.split(': ')[1]!,
+      );
+      fireEvent.click(first!);
+      fireEvent.click(second!);
+      expect(second!.getAttribute('aria-label')).toMatch(/2 alunos na mesma carteira$/u);
+      for (const name of names) expect(second!.getAttribute('aria-label')).toContain(name);
+      const caption = document.querySelector('.tr-caption')!;
+      expect(caption.textContent).toMatch(
+        /na mesma carteira: leve um para outra\. O mapa ainda não/u,
+      );
+      await act(() => new Promise((done) => setTimeout(done, 1100)));
+      expect(sent.filter(({ operation }) => operation === 'seats')).toEqual([]);
+
+      // The page closes, and opens again as it was left.
+      cleanup();
+      open('mapa');
+      expect(document.querySelector('.tm-seats [data-shared="true"]')).not.toBeNull();
+      await ask('qual tá vazia?');
+      await screen.findByText(/^Vazias: /u, {}, { timeout: 3000 });
+      await ask('põe ele no fundo');
+      await screen.findByText(/vai para a 6ª carteira.*Posso mudar\?$/u, {}, { timeout: 3000 });
+      await ask('sim');
+      await screen.findByText('Pronto: lugares mudados.', {}, { timeout: 3000 });
+      expect(document.querySelector('.tm-seats [data-shared="true"]')).toBeNull();
+      expect(sent.filter(({ operation }) => operation === 'seats')).toHaveLength(1);
+    });
     it('stays as it was with a no, and while the school does not take it', async () => {
       open('mapa');
       const before = places();
-      await ask('põe o 1 no fundo');
-      await vi.waitFor(() => expect(said()).toMatch(/Posso mudar\?$/u), 3000);
-      await ask('não');
-      expect(said()).toBe('');
-      expect(places()).toEqual(before);
+      for (const no of ['não', 'deixa como estava']) {
+        await ask('põe o 1 no fundo');
+        await vi.waitFor(() => expect(said()).toMatch(/Posso mudar\?$/u), 3000);
+        await ask(no);
+        expect(said()).toBe('');
+        expect(places()).toEqual(before);
+      }
       answer.mockReturnValueOnce({ state: 'refused', reason: 'not-godparent' });
       await ask('põe o 1 no fundo');
       await vi.waitFor(() => expect(said()).toMatch(/Posso mudar\?$/u), 3000);
@@ -623,7 +660,7 @@ describe('the robot’s field', () => {
     vi.stubGlobal('AudioContext', class {});
     open('notas');
     const field = screen.getByLabelText<HTMLTextAreaElement>('Peça ao portal');
-    await userEvent.click(screen.getByRole('button', { name: 'Voz ao vivo, foto ou documento' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Voz, foto ou documento' }));
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Voz ao vivo' }));
     expect(field.placeholder).toBe('Pode falar');
     await act(async () => {
@@ -1341,7 +1378,7 @@ describe('the robot’s field', () => {
     it('gives back the grades that were given up on by mistake', async () => {
       open('notas');
       await say('na prova o 2 tirou 8', 'Mudar Breno Barreto de 7,0 para 8,0?');
-      await ask('descarta');
+      await ask('deixa como estava');
       expect(await screen.findByText('1 nota descartada.')).toBeTruthy();
       await press('Desfazer');
       expect(waiting()).toBe('Mudar Breno Barreto de 7,0 para 8,0?');
@@ -2580,6 +2617,41 @@ describe('the week', () => {
       expect(line.childElementCount).toBeGreaterThan(250);
       expect(line.querySelectorAll('[data-date]').length).toBeLessThan(30);
     });
+    it('has in a week gone by the lessons of then, and not the ones of now', async () => {
+      const before = [1, 2, 3, 4, 5].map((lesson) => ({
+        weekday: 1,
+        shift: 'M' as const,
+        lesson,
+        id: '1',
+      }));
+      inYear({
+        lessonsBefore: [
+          { until: '2027-02-22', lessons: null },
+          { until: '2027-03-03', lessons: before },
+        ],
+      });
+      open('semana');
+      const told = () => document.querySelector('.tw-span small')!.textContent;
+      const lessonsOf = (day: string) =>
+        dayOn(day)!.parentElement!.querySelectorAll('.tw-shift button').length;
+      expect(told()).toMatch(/^7 aulas/u);
+      await press('Semana anterior');
+      // The grid changed in the middle of this week: the Monday is of before, the Wednesday of now.
+      expect(span()).toBe('1 a 5 de março');
+      expect(['01', '02', '03'].map((day) => lessonsOf(`2027-03-${day}`))).toEqual([5, 0, 2]);
+      expect(told()).toBe('9 aulas');
+      await press('Semana anterior');
+      expect(told()).toBe('5 aulas');
+      await press('Semana anterior');
+      // Before the first grid was read, no other stands for the one of then.
+      expect(span()).toBe('15 a 19 de fevereiro');
+      expect(told()).toBe('Horário não guardado');
+      expect(lessonsOf('2027-02-17')).toBe(0);
+      expect(dayOn('2027-02-17')!.textContent).toBe('quarta17–');
+      expect(document.querySelector('.tw-told')!.textContent).toBe(
+        'quarta, 17 de fevereiro O horário de aulas desta época não foi guardado.',
+      );
+    });
     it('goes to the day chosen in the month that the date opens', async () => {
       inYear(CALENDAR);
       open('semana');
@@ -2833,6 +2905,9 @@ describe('every page', () => {
       5000,
     );
   });
+  /** One that anybody may take. */
+  const emptyDesk = () =>
+    document.querySelector('.tm-seats button[data-taken="false"][data-kept="false"]')!;
   it('puts the class back as the school has it when a change is refused', async () => {
     answer.mockReturnValueOnce({ state: 'refused', reason: 'not-godparent' });
     open('mapa');
@@ -2841,9 +2916,8 @@ describe('every page', () => {
         seat.getAttribute('aria-label'),
       );
     const before = labels();
-    const [first, second] = document.querySelectorAll('.tm-seats button[data-taken="true"]');
-    fireEvent.click(first!);
-    fireEvent.click(second!);
+    fireEvent.click(document.querySelector('.tm-seats button[data-taken="true"]')!);
+    fireEvent.click(emptyDesk());
     expect(labels()).not.toEqual(before);
     await vi.waitFor(() => expect(labels()).toEqual(before), 3000);
     expect(screen.getByText('Só o padrinho da turma muda os alunos de lugar.')).toBeTruthy();
@@ -2854,13 +2928,14 @@ describe('every page', () => {
       [...document.querySelectorAll('.tm-seats button')].map((seat) =>
         seat.getAttribute('aria-label'),
       );
-    const [first, second] = document.querySelectorAll('.tm-seats button[data-taken="true"]');
-    const [before, other] = [first, second].map((seat) => seat!.getAttribute('aria-label')!);
-    fireEvent.click(first!);
-    fireEvent.click(second!);
+    const first = document.querySelector('.tm-seats button[data-taken="true"]')!;
+    const [before, empty] = [first, emptyDesk()].map((seat) => seat.getAttribute('aria-label')!);
+    const other = seats().filter((label) => !/vazia$/u.test(label!))[1];
+    fireEvent.click(first);
+    fireEvent.click(emptyDesk());
     const nameIn = (label: string | null | undefined) => label!.split(': ')[1];
-    expect(seats().find((label) => nameIn(label) === nameIn(other))).toContain(
-      before!.split(': ')[0],
+    expect(seats().find((label) => nameIn(label) === nameIn(before))).toContain(
+      empty!.split(': ')[0],
     );
     await vi.waitFor(() => expect(sent.at(-1)).toMatchObject({ operation: 'seats' }), 3000);
     await go('sala');

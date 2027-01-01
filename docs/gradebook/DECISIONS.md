@@ -4350,6 +4350,17 @@ vem em ordem alfabética na sala 3d. A partir do primeiro reposicionamento, já 
 - Escolher outros padrinhos não mexe no mapa.
 - **Cada troca fica no histórico da turma,** com quem trocou e quando (`gradebook-simplified/0053`).
 
+**Dois na mesma carteira** (responsável, 01/01/2027): "o professor tira um aluno da cadeira e pode colocar em outra que já tem aluno. Ficam os
+2 na mesma cadeira até ele decidir onde colocar o outro. Porque essa troca acaba confundindo o professor. Aí se tiver mais de um aluno na
+cadeira, o chãozinho da cadeira do aluno fica amarelo e só salva automático quando um dos alunos saem e fica em cadeira única."
+
+- **Arrastar não troca mais ninguém:** quem estava continua ali. Cabem até três na mesma carteira.
+- **O chão fica amarelo,** com "2 alunos" na carteira e os nomes embaixo da sala: "leve um para outra. O mapa ainda não foi gravado."
+- **Só grava quando cada um tem a sua,** sozinho e de uma vez. Até lá os outros professores veem o último mapa gravado.
+- **Nada se perde no meio:** fica guardado no aparelho do padrinho, mesmo com a página fechada ou sem internet. Se outro padrinho gravar
+  antes, vale o dele, e a página avisa.
+- Desfazer e "Ordem alfabética" valem a qualquer momento.
+
 ## BN-DEC-197 - O robô muda aluno de cadeira, com o sim do padrinho
 
 **Responsável, 01/01/2027:** "ver se a IA muda o aluno de cadeira no chat e no ao vivo da fala". Não mudava: mandava arrastar no mapa.
@@ -4360,7 +4371,10 @@ vem em ordem alfabética na sala 3d. A partir do primeiro reposicionamento, já 
   palavra, também no ao vivo. Depois de gravar há "Desfazer".
 - **O sim é da turma e do mapa da pergunta:** com outra turma na tela, ou com o mapa já mudado por outro padrinho, ele mostra de novo e
   pergunta outra vez. O "Desfazer" também só desfaz aquela mudança.
-- **Carteira ocupada troca os dois.** A do xerife fica sempre vazia. Entre dois alunos com o mesmo nome, ele pergunta qual.
+- **Pelo robô, carteira ocupada troca os dois,** porque ele diz a troca antes e espera o sim; arrastando, os dois ficam na mesma (BN-DEC-196).
+  A do xerife fica sempre vazia. Entre dois alunos com o mesmo nome, ele pergunta qual.
+- **Com dois na mesma carteira,** entende "põe ele no fundo", "tira ele daí", "acha um lugar pra ele", "separa os dois" ("ele" é quem chegou
+  por último), "qual tá vazia?" e "deixa como estava".
 - **Só o padrinho muda (BN-DEC-196).** Aos outros o robô diz quem pode. Quem recusa de verdade é o servidor.
 - **Perguntar qualquer professor da turma pode:** "onde senta a Ana?", "quem senta do lado do Davi?".
 - **Não é pedido de lugar:** "primeiro lugar da turma" e "troca a nota do Davi com a da Ana" são de notas, e "muda de lugar, menino" é
@@ -4454,3 +4468,32 @@ de forma rápida." Muda a BN-DEC-193 nas esperas e em quem é para o robô.
 - **Pedir de novo é porque não serviu:** em vez de repetir o mesmo texto, ele abre.
 - **"Não, era…", "não, eu pedi…", "não é isso"** são para ele: faz o certo, ou volta uma tela e pergunta.
 - **Não achou exatamente? Faz o mais próximo:** só para abrir e mostrar. "Abre Arte" abre a primeira turma de Arte quando a da tela não tem.
+
+## BN-DEC-207 - A escola escolhe a voz do robô
+
+**Responsável, 01/01/2027:** "na aba de assistente, você colocasse configurações em relação à voz. Vê configurações que dá pra gente mudar e
+você coloca lá pra gente mexer. Tipo, velocidade da voz, estilo, essas coisas assim, sabe?"
+
+- **Onde:** Painel dos Professores › Assistente › Voz do robô. Tocar numa voz já a faz falar; para os professores, só muda com "Usar esta voz".
+- **O que se escolhe:** uma das 30 vozes em português do Brasil que o Google tem neste tipo (14 femininas e 16 masculinas), a velocidade
+  (devagar, normal, rápida) e a fala (completa, "São oito alunos. Estão na tela.", ou curta, "Oito alunos.").
+- **O bloco diz de quem é a voz agora,** do Google ou do navegador, e quantas das 900 mil letras do mês já foram.
+- **O professor também regula a velocidade,** só para ele e até fechar a página: "fala mais devagar", "mais rápido", "fala normal". "Repete"
+  diz de novo. Se pedir outra voz, o robô responde que quem escolhe é a direção.
+- **"Responder em voz alta"** entra no menu do clipe, abaixo de "Voz ao vivo". Ele continua começando calado (BN-DEC-198).
+- **O ano de teste tem a mesma voz:** a conta do Google é uma só.
+- **Ficou de fora, com o motivo:**
+  - *Estilo em palavras* ("mais animado"): esta voz não aceita. Quem aceita é outra do Google (Gemini), sem parte grátis e com outro tipo de
+    chave. O jeito de falar muda com a voz escolhida. Trocar é decisão do responsável, com o custo na frente.
+  - *Lista "fala assim"* (CAED se fala "kaedi"): hoje nenhuma frase da lista tem sigla nem nome, e a opção não mudaria nada ao ouvir. Entra
+    junto com os nomes.
+
+## BN-DEC-209 - Dia passado mostra o horário de aulas daquela época
+
+**Responsável, 01/01/2027,** ao aprovar a sugestão: "Sim para sua sugestão do horário".
+
+- **Na Agenda e no robô,** um dia que passou tem o horário de aulas que valia nele, e não o atual, também quando a troca caiu no meio da
+  semana.
+- **Vale o que o Coletor leu do Smecel,** a partir do dia em que leu. O primeiro horário foi lido em 23/10/2026: de antes disso não há nada
+  guardado, e a tela e o robô dizem isso, em vez de mostrar outro como se fosse o da época.
+- **Nada a guardar a mais:** cada horário que uma turma teve já ficava no banco.

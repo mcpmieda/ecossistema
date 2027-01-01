@@ -108,6 +108,7 @@ export const invented = (change: Partial<TeachersPortalV1> = {}): TeachersPortal
     ...[2, 3].map((weekday) => ({ weekday, shift: 'M' as const, lesson: 5, id: '2' })),
     ...[2, 4].map((weekday) => ({ weekday, shift: 'M' as const, lesson: 1, id: '3' })),
   ],
+  lessonsBefore: [],
   bells: BELLS,
   daysOff: [],
   saturdays: [],
@@ -140,6 +141,8 @@ export const invented = (change: Partial<TeachersPortalV1> = {}): TeachersPortal
     voice: true,
     keeps: true,
     ears: 'browser',
+    pace: 100,
+    brief: false,
   },
   ...change,
 });

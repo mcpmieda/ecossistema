@@ -98,7 +98,7 @@ if (!navigationOf())
     long = history.length;
   });
 /** To the page before, and never out of the portal. */
-export function goBack(): void {
+export function pageBack(): void {
   const navigation = navigationOf();
   const at = navigation?.currentEntry?.index ?? 0;
   const isOurs = navigation ? navigation.entries()[at - 1]?.sameDocument : step > 0;
@@ -114,7 +114,7 @@ export function go(move: Move): void {
     scrollBy({ top: way * seen() * (move.little ? SOME : MOST), behavior });
   if (move.to === 'start') scrollTo({ top: 0, behavior });
   else if (move.to === 'end') scrollTo({ top: document.documentElement.scrollHeight, behavior });
-  else if (move.to === 'back') goBack();
+  else if (move.to === 'back') pageBack();
   else by(move.to === 'down' ? 1 : -1);
   last = { move, at: performance.now() };
 }
