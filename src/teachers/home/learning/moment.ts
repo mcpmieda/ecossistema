@@ -72,13 +72,16 @@ export type Now = {
   waits: readonly (readonly [what: Wait, isThere: boolean])[];
 };
 /** Of what was said out loud; `quiet` only of the live voice. */
-type Said = { others: readonly string[]; quiet?: number };
+type Said = { others: readonly string[]; dropped?: readonly string[]; quiet?: number };
 export function momentNow({ known, page, student, waits }: Now, said?: Said): MomentV1 {
   const { group, inSight, isYear, termOf, grades } = known;
   const one = grades[group.id]!.find(({ id }) => id === student);
-  const others = (said?.others ?? [])
-    .map((other) => other.trim().slice(0, MOMENT_MOST_V1.other))
-    .filter(Boolean);
+  const some = (texts: readonly string[] = []) =>
+    texts
+      .map((one) => one.trim().slice(0, MOMENT_MOST_V1.other))
+      .filter(Boolean)
+      .slice(0, MOMENT_MOST_V1.others);
+  const dropped = some(said?.dropped);
   return {
     v: 1,
     at: {
@@ -92,7 +95,11 @@ export function momentNow({ known, page, student, waits }: Now, said?: Said): Mo
     },
     read: null,
     voice: said
-      ? { others: others.slice(0, MOMENT_MOST_V1.others), quiet: said.quiet ?? null }
+      ? {
+          others: some(said.others),
+          quiet: said.quiet ?? null,
+          ...(dropped.length && { dropped }),
+        }
       : null,
     device: DEVICE,
   };
