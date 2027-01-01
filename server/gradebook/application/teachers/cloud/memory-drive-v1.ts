@@ -286,7 +286,8 @@ export function memoryDriveV1(
         })),
       ];
     },
-    sharedWith: async (ids) => ids.map((id) => things.get(id)?.people ?? null),
+    sharedWith: async (ids) =>
+      ids.map((id) => ({ people: things.get(id)?.people ?? null, status: 200 })),
   };
   return drive;
 }

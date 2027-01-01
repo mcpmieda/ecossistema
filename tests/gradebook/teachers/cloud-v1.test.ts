@@ -593,7 +593,13 @@ describe('the panel of the Centro', () => {
       isShared: true,
       by: null,
     });
-    expect(folderOf(first, PAULO)).toMatchObject({ folder: null, suggested: at.paulo });
+    expect(folderOf(first, PAULO)).toMatchObject({
+      folder: null,
+      suggested: at.paulo,
+      isShared: null,
+    });
+    // Microsoft did not say it of that one.
+    expect(first.unread).toBe(200);
     expect(folderOf(first, PAULA)).toMatchObject({ folder: null, suggested: null });
     // Without a yes, nothing of it opens.
     expect(await open(IS.paulo)).toEqual({ state: 'closed', reason: 'no-folder' });

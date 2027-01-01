@@ -228,6 +228,17 @@ it('sends and brings a content with no account in the request, and only from Mic
   expect((await drive.open(file, 'bytes=0-4')).status).toBe(206);
   for (const { init } of others)
     expect(JSON.stringify(init.headers ?? {})).not.toContain('segredo');
+  // Without that address the content is asked of Graph, which answers with one: the part is asked there.
+  other = (url) =>
+    url.includes('/content')
+      ? new Response(null, {
+          status: 302,
+          headers: { Location: 'https://escola.sharepoint.com/c' },
+        })
+      : new Response('parte', { status: 206 });
+  const moved = { id: 'ARQUIVO01', content: null } as never;
+  expect((await drive.open(moved, 'bytes=0-4')).status).toBe(206);
+  expect(others.at(-1)!.init.headers).toEqual({ Range: 'bytes=0-4' });
   tell = () => ({ status: 200, body: { uploadUrl: 'https://outro.example/envio' } });
   await expect(
     drive.startUpload({ into: 'DESTINO01', name: 'a.txt', clash: 'fail' }),
@@ -276,13 +287,14 @@ it('brings the pictures there are, and who each folder is shared with', async ()
       },
       { status: 200, body: { value: [] } },
       { status: 403 },
+      { status: 200, body: { value: [{ roles: ['owner'], grantedToV2: { user: { id: 'S' } } }] } },
     ][Number(id)]!;
-  const told = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-  // The drive is of the Secretaria, and that is no sharing. Who may not see it is told nothing, and nothing is not "nobody".
-  expect(await drive.sharedWith(['PASTA0001', 'PASTA0002', 'PASTA0003'])).toEqual([
-    ['oid-1', 'helena@escola.example', 'paulo@escola.example'],
-    null,
-    null,
+  // The drive is of the Secretaria, and that is no sharing: with them alone it is of nobody. Who may not see it is told
+  // nothing, and nothing is not "nobody".
+  expect(await drive.sharedWith(['PASTA0001', 'PASTA0002', 'PASTA0003', 'PASTA0004'])).toEqual([
+    { people: ['oid-1', 'helena@escola.example', 'paulo@escola.example'], status: 200 },
+    { people: null, status: 200 },
+    { people: null, status: 403 },
+    { people: [], status: 200 },
   ]);
-  expect(told.mock.calls).toEqual([['{"event":"teachers_cloud_sharing","status":403}']]);
 });

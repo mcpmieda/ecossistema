@@ -75,6 +75,8 @@ const calledIn = (people: readonly CloudPersonV1[], name: string) => {
     return words.every((word) => own.includes(word));
   });
 };
+/** A line of a new document without the marks that say what it is: a title, or one of a list. */
+const asSeen = (line: string) => line.replace(/^# /u, '').replace(/^- /u, '• ');
 /** As many lines of a change as are shown. */
 const SHOWN = 60;
 const REMEMBERED = 3;
@@ -240,7 +242,13 @@ export function useFilesRobot(files: Files): { proposal: Proposal | null; drop: 
       if (lines.length)
         setProposal({
           title: whole,
-          lines: lines.slice(0, SHOWN).map((after, id) => ({ id, before: null, after })),
+          lines: lines
+            .slice(0, SHOWN)
+            .map((line, id) => ({
+              id,
+              before: null,
+              after: kind === 'word' ? asSeen(line) : line,
+            })),
         });
       return before(`Criar ${whole} aqui. Posso?`, 'Sim, criar', cost, async () => {
         const item = await sendFile(

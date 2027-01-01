@@ -393,9 +393,9 @@ function TeacherLine({
     </tr>
   );
 }
-/** Whether the person's own account opens the files in Office; nothing without a folder. */
-function Shared({ folder, isShared }: CloudTeacherV1) {
-  if (!folder) return null;
+/** Whether the person's own account opens the files in Office: of their folder or of the one that may be theirs. */
+function Shared({ folder, suggested, isShared }: CloudTeacherV1) {
+  if (!folder && !suggested) return null;
   if (isShared === null) return <DeskValueV1>Não sei</DeskValueV1>;
   return isShared ? (
     <DeskValueV1 tone="success">Sim</DeskValueV1>
@@ -545,6 +545,12 @@ function Teachers({
         ) : null
       }
     >
+      {value.cloud.unread === null ? null : (
+        <p className="tpanel-note">
+          A Microsoft não diz ao portal com quem as pastas estão compartilhadas (resposta{' '}
+          {value.cloud.unread}): nenhuma se liga sozinha. Confirme cada uma.
+        </p>
+      )}
       {teachers.length ? (
         <DeskTableV1
           label="De quem é cada pasta"

@@ -632,7 +632,7 @@
   justify-items: center;
   text-align: center;
 }
-.nv-empty svg {
+.nv-empty > svg {
   width: 132px;
   margin-bottom: 4px;
   fill: #e4e7fa;
