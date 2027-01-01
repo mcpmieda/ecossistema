@@ -283,6 +283,9 @@ describe('a copy of an exam', () => {
     expect(put).toEqual([]);
     expect(asked).toMatchObject([{ operation: 'copy' }]);
     expect(await withoutStudent(ITEM, new ArrayBuffer(9))).toBeNull();
+    // What is of a student, and is not an exam, keeps whose it is.
+    const form = await wordOf(text('FICHA', 'Aluno: Fulana de Teste', 'Nasceu em Ouro Claro.'));
+    expect(await withoutStudent(ITEM, form)).toBeNull();
     expect(await withoutStudent({ ...ITEM, name: 'Notas.xlsx' }, versions[0]!)).toBeNull();
   });
 });

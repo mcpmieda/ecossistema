@@ -23,18 +23,28 @@ export function must(outcomes: readonly CloudOutcomeV1[]): readonly CloudOutcome
 }
 const mayHaveStudent = (item: CloudItemV1) =>
   item.kind === 'file' && isWord(item) && item.size <= CLOUD_EDIT_BYTES_V1;
-/** A document without the name of a student; null when there is none in it, or when it does not open here. */
-export async function withoutStudent(item: CloudItemV1, file: ArrayBuffer): Promise<Blob | null> {
+/** What opens an exam; null for what is none: a form or a plan has the name it is of, and is nothing without it. */
+async function wordOfExam(item: CloudItemV1, file: ArrayBuffer) {
   if (!mayHaveStudent(item)) return null;
-  const { changeWord } = await import('./robot/word');
-  const made = await changeWord(file, [{ do: 'clean' }]).catch(() => 'gone' as const);
-  return typeof made !== 'string' && made.cleaned ? made.file : null;
+  const word = await import('./robot/word');
+  const { questions } = await word.examOfWord(file);
+  return questions.length ? word : null;
 }
-/** Whether the name of a student is written over it, or comes there from their list. */
+/** An exam without the name of a student; null when there is none in it, or when it does not open here. */
+export async function withoutStudent(item: CloudItemV1, file: ArrayBuffer): Promise<Blob | null> {
+  try {
+    const word = await wordOfExam(item, file);
+    const made = await word?.changeWord(file, [{ do: 'clean' }]);
+    return typeof made === 'object' && made.cleaned ? made.file : null;
+  } catch {
+    return null;
+  }
+}
+/** Whether the name of a student is written over an exam, or comes there from their list. */
 export async function hasStudent(item: CloudItemV1, at: CloudTrailV1): Promise<boolean> {
   if (!mayHaveStudent(item)) return false;
-  const { headOfWord } = await import('./robot/word');
-  const head = await headOfWord(await readContent(at, 'file')).catch(() => []);
+  const file = await readContent(at, 'file');
+  const head = (await (await wordOfExam(item, file))?.headOfWord(file)) ?? [];
   return head.some(
     ({ name, value, isMerged }) => name === 'student' && (isMerged || /\p{L}/u.test(value)),
   );
