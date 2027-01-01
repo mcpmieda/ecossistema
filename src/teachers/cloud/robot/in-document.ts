@@ -77,7 +77,7 @@ const QUESTION = new RegExp(
 const OF_QUESTION = new RegExp(
   String.raw`^\s*${any(
     // "B    A Argentina", with only a space after the letter.
-    String.raw`\(?\s*(?:[a-e](?:\s*[).–-]|\s{2})|[f-j]\s*\))`,
+    String.raw`\(?\s*(?:[a-e](?:\s*[).–-]|\s{2}|\t)|[f-j]\s*\))`,
     String.raw`\(\s*\)`,
     String.raw`(?:.*_{4}|[_.\s-]{4,}$)`,
     String.raw`[ivx]+\s*[).-]`,
@@ -91,11 +91,14 @@ export type Question = {
   /** What is only of it: after where it is answered comes the text of the next ones. Null when nothing tells. */
   readonly own: readonly Line[] | null;
 };
+const OF_BEFORE = /^\W*(?:disponivel|fonte|acesso|adaptad[oa])\b/u;
 const isAnswer = ([, text, mark]: Line) => OF_QUESTION.test(mark ?? beside(text));
 /** Without where to answer, one more line is what it is about; more of them may be the text of the next ones. */
 function ownOf(lines: readonly Line[]): readonly Line[] | null {
   const last = lines.findLastIndex((line, at) => at > 0 && isAnswer(line));
-  if (last > 0) return lines.slice(0, last + 1);
+  // Where a text came from is of what is before it, and not of the next ones.
+  if (last > 0)
+    return OF_BEFORE.test(beside(lines[last + 1]?.[1] ?? '')) ? null : lines.slice(0, last + 1);
   return lines.filter(([, text]) => text.trim()).length <= 2 ? lines : null;
 }
 /** The questions of the document, each with its lines. */
