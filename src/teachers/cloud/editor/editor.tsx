@@ -8,17 +8,25 @@ import {
   X,
 } from 'lucide-react';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { flushSync } from 'react-dom';
 import type { Pdf } from '../pdf-pages';
 import { PdfPage } from '../pdf-page';
 import { placesIn, type Box } from './places';
 import { cellAt, columnName, underCell } from './cell-names';
 import type { Sheet } from './sheets';
-import type { Edit, Paper, Written } from './paper';
+import type { Edit } from './left';
+import type { Paper, Written } from './paper';
 
 /** What is being changed: the place of a paragraph or of a cell. */
 type Picked = { readonly at: string | null; readonly onPick: (at: string | null) => void };
 const NOT_SAVED = 'Mudado, falta salvar';
 
+/** How a line is seen: it goes, has other words or only has new ones under it. */
+function stateOf(edit: Edit | undefined, isNew: boolean): string | undefined {
+  if (!edit) return undefined;
+  if (edit.text === null) return 'gone';
+  return isNew ? 'new' : 'more';
+}
 /** The words that will be there, over the ones that are drawn. */
 function PagePlaces({
   boxes,
@@ -46,7 +54,7 @@ function PagePlaces({
             className="ne-place"
             data-at={box.at}
             data-picked={box.at === at}
-            data-state={edit ? (edit.text === null ? 'gone' : isNew ? 'new' : 'more') : undefined}
+            data-state={stateOf(edit, isNew)}
             aria-label={edit ? `${NOT_SAVED}: ${text ?? 'sai do documento'}` : (text ?? '')}
             style={
               {
@@ -140,14 +148,14 @@ export function EditLines({ document, at, onPick }: Readonly<{ document: Paper }
               type="button"
               data-at={place}
               data-picked={place === at}
-              data-state={edit ? (text === null ? 'gone' : 'new') : undefined}
+              data-state={stateOf(edit, true)}
               onClick={() => onPick(place)}
             >
               {text ?? line}
               {text === '' ? <i>linha vazia</i> : null}
             </button>
             {edit?.below.map((one, index) => (
-              <p key={index} className="ne-below">
+              <p key={`${place}+${index + 1}`} className="ne-below">
                 {one}
               </p>
             ))}
@@ -259,6 +267,8 @@ export function EditPanel({
   onPick,
 }: Readonly<{ document: Paper; at: string; onPick: (at: string | null) => void }>) {
   const field = useRef<HTMLTextAreaElement>(null);
+  /** The last of the new lines, where the teacher goes on as it is made. */
+  const last = useRef<HTMLTextAreaElement>(null);
   const now: Edit = edits.get(at) ?? { text: textAt(at), below: [] };
   const isCell = written?.kind === 'cells';
   const cell = isCell ? at.slice(at.lastIndexOf('!') + 1) : null;
@@ -334,12 +344,12 @@ export function EditPanel({
       )}
       {now.below.map((line, index) => (
         <textarea
-          key={index}
+          key={`${at}+${index + 1}`}
+          ref={index === now.below.length - 1 ? last : undefined}
           rows={1}
           className="ne-more"
           aria-label="Linha nova"
           value={line}
-          autoFocus
           onChange={({ target }) =>
             edit(at, {
               ...now,
@@ -353,7 +363,10 @@ export function EditPanel({
           <Button
             size="sm"
             variant="ghost"
-            onPress={() => edit(at, { ...now, below: [...now.below, ''] })}
+            onPress={() => {
+              flushSync(() => edit(at, { ...now, below: [...now.below, ''] }));
+              last.current?.focus();
+            }}
           >
             <CornerDownRight size={15} aria-hidden="true" />
             Linha abaixo

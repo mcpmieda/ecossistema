@@ -19,7 +19,8 @@ import { countText, sizeText, whenText } from '../kinds';
 import { bringFolder, knownFolder, sorted, type Place, type Sort } from '../use-cloud';
 import { lendHand, type FilesAnswer, type FilesHand } from './hand';
 import { inDocument, mayBeOfDocument, type DocumentOrder } from './in-document';
-import { calledIn, isOfFiles, mayBeOfFiles, orderIn, soughtIn, type AtHand } from './orders';
+import { calledIn, choiceIn } from './names';
+import { isOfFiles, mayBeOfFiles, orderIn, soughtIn, type AtHand } from './orders';
 import {
   runSteps,
   type Plan,
@@ -31,6 +32,7 @@ import {
   type Undone,
 } from './steps';
 import { stepsFor } from './steps-of-files';
+import { any } from './ways';
 import { canRead, fitting, isCells, NotReadable, readWords } from './words';
 
 /** What will change in some files, for the teacher to read before saying yes. */
@@ -85,9 +87,17 @@ class NotAnswered extends Error {}
 const NOWHERE: Seen = { trail: null, where: [], things: [] };
 /** As many of the ones that were found as are told. */
 const FOUND = 40;
+/** How many times a search goes on for who waits for the robot. */
+const SEARCHES = 5;
 /** What puts right the answer before: what it had done is taken back first. */
-const NOT_SO =
-  /^(?:(?:nao|errado|opa|epa|calma|ta errado)\b[,.! ]*)+(?:(?:e|era|eh|foi|a|o|na|no|pra|para|em|ate|so)\b|(?:nao )?(?:e|era|foi) (?:isso|esse|essa)|[^ ]+ (?:quest|linha|pasta|arquivo|outr))/u;
+const NOT_SO = new RegExp(
+  `^(?:${any('nao|errado|opa|epa|calma|ta errado')}\\b[,.! ]*)+${any(
+    String.raw`(?:e|era|eh|foi|a|o|na|no|pra|para|em|ate|so)\b`,
+    '(?:nao )?(?:e|era|foi) (?:isso|esse|essa)',
+    '[^ ]+ (?:quest|linha|pasta|arquivo|outr)',
+  )}`,
+  'u',
+);
 /** How long a file takes to be over the page. */
 const [OPENS_MS, SOON_MS] = [1500, 50];
 /** For so long after it, what was done is what is put right. */
@@ -113,6 +123,10 @@ export function useFilesRobot(files: Files): {
     const past: { at: number; back: () => Promise<Undone> }[] = [];
     /** What the next words are for, when something was asked. */
     let expected: ((text: string) => Queued | null) | null = null;
+    /** What was offered to be chosen, each one a whole request. */
+    let offered: readonly string[] = [];
+    /** The ones that were last spoken of, by their ids. */
+    let spoken: readonly string[] = [];
     const why = (cause: unknown) =>
       cause instanceof NotReadable ? `${cause.message}.` : whyOf(cause);
 
@@ -148,7 +162,10 @@ export function useFilesRobot(files: Files): {
     const atHand = (seen: Seen): AtHand => {
       const { open, chosen, school } = now.current;
       const picked = (open ? [open.item] : chosen).flatMap((item) => numberOf(seen, item) || []);
-      return { picked, everybody: school.map(({ name }) => name) };
+      const last = seen.things.flatMap(({ item }, at) =>
+        spoken.includes(item.id) ? [at + 1] : [],
+      );
+      return { picked, everybody: school.map(({ name }) => name), last };
     };
 
     /** What is written in what is open, when it is of it that something is asked. */
@@ -207,6 +224,22 @@ export function useFilesRobot(files: Files): {
       }
     };
 
+    const propose = (one: Proposal) => setProposals((was) => [...was, one]);
+    /** What is written in one of the list, or why not, by its name. */
+    async function wordsOfOne(
+      { item, from }: Thing,
+      room: number,
+      signal?: AbortSignal,
+    ): Promise<CloudReadV1> {
+      if (item.kind !== 'file')
+        throw new NotReadable(`${item.name} é uma pasta. Diga qual arquivo`);
+      try {
+        return await readWords(item, () => readContent(under(from, item.id), 'file', signal), room);
+      } catch (cause) {
+        if (cause instanceof NotReadable) throw new NotReadable(`${item.name}: ${cause.message}`);
+        throw cause;
+      }
+    }
     /** All that is done by the page is done here; `said` is what was asked, to tell what is sure. */
     function toolsFor(
       text: string,
@@ -227,12 +260,18 @@ export function useFilesRobot(files: Files): {
           expect: (next) => {
             expected = next;
           },
-          propose: (one) => setProposals((was) => [...was, one]),
+          propose,
           dropProposals: () => setProposals([]),
           choose: (label) => take(label, { isSpoken: false }),
           opensToEdit,
           arrives: (trail) => {
             there = trail;
+          },
+          mentions: (some) => {
+            if (some.length) spoken = some.map(({ item }) => item.id);
+          },
+          offers: (choices) => {
+            offered = choices;
           },
           find: async (words) => {
             lookedFor = await findIn(words);
@@ -251,16 +290,9 @@ export function useFilesRobot(files: Files): {
           const room = Math.floor(CLOUD_TEXT_V1 / Math.max(1, some.length));
           const { open } = now.current;
           return Promise.all(
-            some.map(async ({ item, from }) => {
-              if (item.kind !== 'file')
-                throw new NotReadable(`${item.name} é uma pasta. Diga qual arquivo`);
-              if (item.id === open?.item.id) return (await openWords())[0]!;
-              const bring = () => readContent(under(from, item.id), 'file', signal);
-              return readWords(item, bring, room).catch((cause: unknown) => {
-                if (cause instanceof NotReadable)
-                  throw new NotReadable(`${item.name}: ${cause.message}`);
-                throw cause;
-              });
+            some.map(async (thing) => {
+              if (thing.item.id === open?.item.id) return (await openWords())[0]!;
+              return wordsOfOne(thing, room, signal);
             }),
           );
         },
@@ -288,11 +320,18 @@ export function useFilesRobot(files: Files): {
     }
     async function findIn(words: string): Promise<Seen> {
       const at: CloudTrailV1 = { from: now.current.trail?.from ?? CLOUD_MINE_V1, ids: [] };
-      const { found } = await search(at, words, null);
+      const all: CloudFoundV1['found'][number][] = [];
+      let next: string | null = null;
+      // Some folders at a time: a large one takes more than one.
+      for (let trip = 0; trip < SEARCHES && (!trip || next) && all.length < FOUND; trip += 1) {
+        const some: CloudFoundV1 = await search(at, words, next);
+        all.push(...some.found);
+        next = some.next;
+      }
       return {
         trail: at,
         where: ['O que foi encontrado'],
-        things: ofFound(found, at).slice(0, FOUND),
+        things: ofFound(all, at).slice(0, FOUND),
       };
     }
     /** "Abre a prova do 7B", which is in another folder: what there is with that name, and the only one that has all of
@@ -333,6 +372,16 @@ export function useFilesRobot(files: Files): {
       const own = isWaited?.(text);
       if (own) return { queue: [own], more: false, cost: 0, by: 'page' };
       const seen = await look();
+      const choice = choiceIn(text, offered);
+      offered = [];
+      const chosen =
+        choice &&
+        orderIn(
+          choice,
+          seen.things.map(({ item }) => item),
+          atHand(seen),
+        );
+      if (chosen) return { queue: [{ order: chosen, seen }], more: false, cost: 0, by: 'page' };
       const { open } = now.current;
       if (open && canEditHere(open.item) && mayBeOfDocument(text)) {
         const found = inDocument(text, await open.lines(), { isPending: open.isPending });
@@ -470,6 +519,7 @@ export function useFilesRobot(files: Files): {
         const seen = seenNow();
         return (
           expected !== null ||
+          choiceIn(text, offered) !== null ||
           hand.isOfFiles(text) ||
           mayBeOfFiles(
             text,
@@ -480,6 +530,7 @@ export function useFilesRobot(files: Files): {
       },
       drop: () => {
         expected = null;
+        offered = [];
         setProposals([]);
       },
     };

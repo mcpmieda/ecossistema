@@ -1,5 +1,6 @@
 import type { RefObject } from 'react';
 import {
+  CLOUD_ZIP_FILES_V1,
   isCloudNameV1,
   splitNameV1,
   type CloudChangeV1,
@@ -20,6 +21,7 @@ import {
   readBin,
   readContent,
   readVersions,
+  readWhole,
   sendFile,
   TOP,
   under,
@@ -27,13 +29,14 @@ import {
   writeOver,
 } from '../cloud-server';
 import { canEditHere, type Paper } from '../editor/paper';
-import { personText, whenText } from '../kinds';
+import { personText, sizeText, whenText } from '../kinds';
 import { NEW_FILES } from '../new-files';
 import { bringFolder } from '../use-cloud';
 import type { FilesAnswer } from './hand';
-import { isNamedIn } from './orders';
+import { isNamedIn } from './names';
 import type { Queued, Seen, Step, Thing } from './steps';
 import type { Files, Proposal } from './use-files-robot';
+import { withoutEnd } from './ways';
 import { canWrite, editWords, NotReadable, whyNotWritten } from './words';
 
 /*
@@ -53,6 +56,10 @@ export type About = {
   readonly choose: (label: string) => Promise<FilesAnswer | null>;
   /** Opens it over the page to be changed there; null when the teacher stays in another one. */
   readonly opensToEdit: (thing: Thing) => Promise<Paper | null>;
+  /** What may be chosen now, each one a whole request. */
+  readonly offers: (choices: readonly string[]) => void;
+  /** What is spoken of: "essa" is one of them. */
+  readonly mentions: (some: readonly Thing[]) => void;
   /** The page is about to show this folder. */
   readonly arrives: (trail: CloudTrailV1) => void;
   /** Looks for a name in all the folders, and says how many there are: the next numbers are of them. */
@@ -124,6 +131,75 @@ const back = async (some: readonly Thing[], now: CloudTrailV1) => {
   }
 };
 
+/** Brings something back from the bin, when the teacher says yes. */
+function restore({ name, from, item }: CloudDroppedV1): Step {
+  const place = from || 'Meus arquivos';
+  return {
+    kind: 'change',
+    line: `Trazer ${name} de volta para ${place}`,
+    yes: 'Sim, trazer',
+    asks: true,
+    work: async () => {
+      await ask({ operation: 'restore', ids: [item.id] });
+      return { line: `${name}: de volta em ${place}.` };
+    },
+  };
+}
+function who({ item, from }: Thing): Step {
+  const { name, changedBy, changedAt, canChange } = item;
+  const by = !isMine(from) && canChange ? 'você' : changedBy && personText(changedBy);
+  if (!by) return told(`A Microsoft não diz quem mexeu em ${name}.`);
+  return told(`${name}: ${by}, ${whenText(changedAt)}.`);
+}
+function folder(name: string, { trail }: Seen): Step {
+  if (!trail) return stop('Abra a pasta onde ela vai ficar.');
+  if (!isCloudNameV1(name)) return stop(WHY.name);
+  return {
+    kind: 'change',
+    line: `Criar a pasta ${name} aqui`,
+    yes: 'Sim, criar',
+    asks: false,
+    work: async () => {
+      const id = await madeBy({ operation: 'folder', into: trail, name });
+      return {
+        line: `Criei a pasta ${name}.`,
+        undo: () => ask({ operation: 'drop', items: [under(trail, id)] }),
+        undone: `a pasta ${name} foi para a lixeira`,
+      };
+    },
+  };
+}
+/** Of what is of somebody else the teacher only takes a copy. */
+async function allows(
+  what: CloudOrderV1['do'],
+  some: readonly Thing[],
+  { trail }: Seen,
+): Promise<boolean> {
+  if (what === 'copy' || what === 'give') return true;
+  if (what === 'send') return some.every(({ from }) => isMine(from));
+  if (what === 'make' || what === 'folder')
+    return trail !== null && !(await bringFolder(trail)).isReadOnly;
+  return some.every(({ item }) => item.canChange);
+}
+/** "Uma.docx: 35 KB; Outra.docx: 40 KB", of a few. */
+const sizesOf = (some: readonly Thing[]) =>
+  `${some.map(({ item }) => `${item.name}, ${sizeText(item.size)}`).join('; ')}.`;
+/** How much there is in one of them, or in the folder that is open. */
+async function sizeOf(thing: Thing | null, { trail, where }: Seen): Promise<Step> {
+  if (!thing && !trail) return stop('Diga de qual pasta ou arquivo.');
+  const name = thing?.item.name ?? where.at(-1)!;
+  if (thing && thing.item.kind !== 'folder') return told(`${name}: ${sizeText(thing.item.size)}.`);
+  const { bytes, files } = await readWhole(thing ? trailOf(thing) : trail!);
+  if (files === null) {
+    const size = thing?.item.size ? `${sizeText(thing.item.size)}, em ` : '';
+    return told(`${name}: ${size}mais de ${CLOUD_ZIP_FILES_V1} arquivos.`);
+  }
+  if (!files) return told(`${name} não tem nenhum arquivo.`);
+  return told(
+    `${name}: ${sizeText(bytes)}, em ${files === 1 ? '1 arquivo' : `${files} arquivos`}.`,
+  );
+}
+
 export function stepsFor(about: About) {
   const { now, text } = about;
   /** `besides`: another one that is of the same request. */
@@ -188,7 +264,7 @@ export function stepsFor(about: About) {
     const { item, from } = thing;
     if (!canWrite(item)) throw new NotReadable(`${item.name} ${whyNotWritten(item)}`);
     const count = edits.length === 1 ? 'uma linha' : `${edits.length} linhas`;
-    const said = (line || `Mudei ${count}.`).replace(/[.\s]+$/u, '');
+    const said = withoutEnd(line || `Mudei ${count}.`, '. ');
     const { open } = now.current;
     const isOpen = open?.item.id === item.id;
     if (canEditHere(item) && (isOpen || isOnly)) {
@@ -229,7 +305,7 @@ export function stepsFor(about: About) {
     });
     return {
       kind: 'change',
-      line: `${item.name}: ${said.charAt(0).toLocaleLowerCase('pt-BR')}${said.slice(1)}`,
+      line: `Em ${item.name}, ${said.charAt(0).toLocaleLowerCase('pt-BR')}${said.slice(1)}`,
       question: 'Posso salvar?',
       yes: 'Sim, salvar',
       asks: true,
@@ -303,12 +379,10 @@ export function stepsFor(about: About) {
       about.expect((words) => {
         if (/^(?:n[aã]o|nenhum|deixa|esquece|cancela)(?![\p{L}\d])/iu.test(words.trim()))
           return { order: { do: 'say', line: 'Nada mudou.' }, seen };
-        const said = words
-          .replace(
-            /^(?:pode ser|com o nome(?: de)?|o nome (?:é|vai ser)|chama(?:r)?(?: de)?) /iu,
-            '',
-          )
-          .replace(/[.!]+$/u, '');
+        const said = withoutEnd(words, '.!').replace(
+          /^(?:pode ser|com o nome(?: de)?|o nome (?:é|vai ser)|chama(?:r)?(?: de)?) /iu,
+          '',
+        );
         return wordsOf(said).length <= 8 ? { order: { do: 'save-as', n, name: said }, seen } : null;
       });
       return { kind: 'stop', line: 'Com que nome?' };
@@ -388,20 +462,6 @@ export function stepsFor(about: About) {
       },
     };
   }
-  /** Brings something back from the bin, when the teacher says yes. */
-  function restore({ name, from, item }: CloudDroppedV1): Step {
-    const place = from || 'Meus arquivos';
-    return {
-      kind: 'change',
-      line: `Trazer ${name} de volta para ${place}`,
-      yes: 'Sim, trazer',
-      asks: true,
-      work: async () => {
-        await ask({ operation: 'restore', ids: [item.id] });
-        return { line: `${name}: de volta em ${place}.` };
-      },
-    };
-  }
   /** Which of them comes back: a button for each one. */
   const backs = (some: readonly CloudDroppedV1[]) =>
     some.slice(0, BUTTONS).map(({ name }) => ({
@@ -430,12 +490,6 @@ export function stepsFor(about: About) {
     if (new Set(found.map(({ name }) => name)).size === 1) return restore(found[0]!);
     return { kind: 'stop', line: 'Qual deles?', ways: backs(found) };
   }
-  function who({ item, from }: Thing): Step {
-    const { name, changedBy, changedAt, canChange } = item;
-    const by = !isMine(from) && canChange ? 'você' : changedBy && personText(changedBy);
-    if (!by) return told(`A Microsoft não diz quem mexeu em ${name}.`);
-    return told(`${name}: ${by}, ${whenText(changedAt)}.`);
-  }
   async function saves(some: readonly Thing[]): Promise<Step> {
     if (some.some(({ item }) => item.kind === 'notebook'))
       return stop('O que é do OneNote só abre na Microsoft.');
@@ -445,24 +499,6 @@ export function stepsFor(about: About) {
       isAll = (await now.current.onSave(own, from)) && isAll;
     }
     return told(isAll ? `Baixando ${many(some)}.` : IN_PARTS);
-  }
-  function folder(name: string, { trail }: Seen): Step {
-    if (!trail) return stop('Abra a pasta onde ela vai ficar.');
-    if (!isCloudNameV1(name)) return stop(WHY.name);
-    return {
-      kind: 'change',
-      line: `Criar a pasta ${name} aqui`,
-      yes: 'Sim, criar',
-      asks: false,
-      work: async () => {
-        const id = await madeBy({ operation: 'folder', into: trail, name });
-        return {
-          line: `Criei a pasta ${name}.`,
-          undo: () => ask({ operation: 'drop', items: [under(trail, id)] }),
-          undone: `a pasta ${name} foi para a lixeira`,
-        };
-      },
-    };
   }
   /** `isAfterReading`: what is written in a file may ask for it, and then it always waits for a yes. */
   function rename(name: string, thing: Thing, seen: Seen, isAfterReading: boolean): Step {
@@ -546,11 +582,13 @@ export function stepsFor(about: About) {
     order: CloudOrderV1,
     some: readonly Thing[],
     goesOn: boolean,
+    seen: Seen,
   ): Promise<Step | null> {
     switch (order.do) {
       case 'say':
         return told(order.line);
       case 'ask':
+        about.offers(order.choices);
         return {
           kind: 'stop',
           line: order.line,
@@ -570,24 +608,15 @@ export function stepsFor(about: About) {
         return opens(some[0]!);
       case 'who':
         return who(some[0]!);
+      case 'size':
+        if (some.length > 1) return told(sizesOf(some));
+        return sizeOf(some[0] ?? null, seen);
       case 'save':
         if (some.length) return saves(some);
         return told((await now.current.onSaveHere()) ? 'Juntando tudo num arquivo só.' : IN_PARTS);
       default:
         return null;
     }
-  }
-  /** Of what is of somebody else the teacher only takes a copy. */
-  async function allows(
-    what: CloudOrderV1['do'],
-    some: readonly Thing[],
-    { trail }: Seen,
-  ): Promise<boolean> {
-    if (what === 'copy' || what === 'give') return true;
-    if (what === 'send') return some.every(({ from }) => isMine(from));
-    if (what === 'make' || what === 'folder')
-      return trail !== null && !(await bringFolder(trail)).isReadOnly;
-    return some.every(({ item }) => item.canChange);
   }
   return async function stepOf(
     { order, seen, isOnly = false }: Queued,
@@ -597,7 +626,8 @@ export function stepsFor(about: About) {
     const wanted = 'n' in order ? [order.n].flat() : [];
     const some = wanted.flatMap((n) => seen.things[n - 1] ?? []);
     if (some.length < wanted.length) return stop('Não achei isso nesta pasta.');
-    const show = await shows(order, some, goesOn);
+    about.mentions(some);
+    const show = await shows(order, some, goesOn, seen);
     if (show) return show;
     if (!(await allows(order.do, some, seen))) return stop(WHY['read-only']);
     switch (order.do) {

@@ -40,10 +40,11 @@ function follow(lines: readonly Line[], pages: readonly (readonly Drawn[])[]): F
   const written = lines.map(([, text]) => plain(text));
   const whole = written.join('');
   const starts: number[] = [];
-  written.reduce((sum, { length }) => {
+  let sum = 0;
+  for (const { length } of written) {
     starts.push(sum);
-    return sum + length;
-  }, 0);
+    sum += length;
+  }
   /** The paragraph that has this letter. */
   const lineAt = (place: number): number => {
     let [low, high] = [0, starts.length - 1];

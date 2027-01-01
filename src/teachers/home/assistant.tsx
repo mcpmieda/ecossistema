@@ -1769,7 +1769,9 @@ export function useAssistant({
   /** What came of a request in the Nuvem, whose page has the files at hand. */
   const landFiles = (asked: string, answer: FilesAnswer): Came => {
     const { line, ways = [], undo, isFailed, isSeen, by, cost } = answer;
-    const act = async () => void landFiles(UNDO, await undo!());
+    const act = async () => {
+      landFiles(UNDO, await undo!());
+    };
     const action = undo && { label: UNDO, act };
     ofFilesNow.current = action;
     const came = { isDone: !isFailed, said: line, by, did: null, cost };

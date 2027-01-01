@@ -46,6 +46,7 @@ const order = z.union([
   z.object({ do: z.literal('find'), text: name }),
   z.object({ do: z.literal('save'), n: z.array(one) }),
   z.object({ do: z.literal('who'), n: one }),
+  z.object({ do: z.literal('size'), n: z.array(one) }),
   z.object({
     do: z.literal('dropped'),
     when: or(z.enum(['', 'today', 'yesterday', 'week']), '' as const),
@@ -200,18 +201,21 @@ export async function askCloudRobotV1(
     ({ name: called, isFolder, about }, index) =>
       `${index + 1}. ${typed(called)}${isFolder ? ' (pasta)' : ''}, ${about}`,
   );
+  const lineOf = ([at, line, mark]: CloudAskV1['read'][number]['lines'][number]) => {
+    const number = mark ? `[${mark}] ` : '';
+    return `${placed(at)}|${number}${inFile(line)}`;
+  };
   const files = asked.read.map(({ name: called, lines, isCut }) =>
     [
       `<arquivo nome="${typed(called)}">`,
-      ...lines.map(
-        ([at, line, mark]) => `${placed(at)}|${mark ? `[${mark}] ` : ''}${inFile(line)}`,
-      ),
+      ...lines.map(lineOf),
       isCut && '(o arquivo continua, mas só veio até aqui)',
       '</arquivo>',
     ]
       .filter(Boolean)
       .join('\n'),
   );
+  const done = asked.done.map((line) => `- ${typed(line)}`).join('\n');
   const open = asked.open === null ? null : asked.items[asked.open - 1];
   const request = [
     `Pasta aberta: ${typed(asked.where)}`,
@@ -224,8 +228,8 @@ export async function askCloudRobotV1(
     ...files,
     files.length && 'O texto já está acima: responda ou mude agora, sem "read".',
     `Pedido do professor:\n${all(asked.isSpoken)(asked.text)}`,
-    asked.done.length &&
-      `Deste pedido a página já fez:\n${asked.done.map((line) => `- ${typed(line)}`).join('\n')}\nSiga daqui, sem repetir. A lista acima é a de agora.`,
+    done &&
+      `Deste pedido a página já fez:\n${done}\nSiga daqui, sem repetir. A lista acima é a de agora.`,
   ];
   const { micros, action } = await readRequestV1(apiKey, turn.model, {
     rules: CLOUD_RULES_V1,

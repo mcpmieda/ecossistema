@@ -1166,8 +1166,16 @@ body:has(.ta-answer[data-on='true']) .nv-told {
 .nv-viewer {
   position: fixed;
   z-index: 22;
-  inset: 0;
   display: grid;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  box-sizing: border-box;
+  padding: 0;
+  border: 0;
+  margin: 0;
+  inset: 0;
   background: rgb(9 11 42 / 0.97);
   color: #fff;
   /* A long name takes no more than the page has: what closes it stays in sight. */
@@ -1250,11 +1258,11 @@ body:has(.ta-answer[data-on='true']) .nv-told {
   font-size: 13.5px;
 }
 .nv-open[data-second='true'] {
-  background: rgb(255 255 255 / 0.14);
+  background: #2b2d48;
   color: #fff;
 }
 .nv-open[data-second='true']:hover {
-  background: rgb(255 255 255 / 0.24);
+  background: #44465d;
 }
 .nv-content {
   position: relative;

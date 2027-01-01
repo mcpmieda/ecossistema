@@ -349,6 +349,8 @@ export type CloudOrderV1 =
   | { do: 'save'; n: number[] }
   /** Who put it there or changed it last. */
   | { do: 'who'; n: number }
+  /** How much there is in them; without any, in the folder that is open. */
+  | { do: 'size'; n: number[] }
   | { do: 'read'; n: number[] }
   | { do: 'folder'; name: string }
   | { do: 'name'; n: number; name: string }

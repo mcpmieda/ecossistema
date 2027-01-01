@@ -2,6 +2,7 @@ import type { CloudEditV1 } from '../../../../shared/teachers/cloud-v1';
 import { inDigitsV1 } from '../../../../shared/teachers/numbers-v1';
 import { plainV1 } from '../../../../shared/teachers/names-v1';
 import type { Line } from './pages';
+import { any, asWords, whole, withoutEnd } from './ways';
 
 /*
  * What the page understands by itself of the document that is open, at once and for nothing: a question read or taken
@@ -16,13 +17,19 @@ export type DocumentOrder =
   | { readonly do: 'save-as'; readonly name: string };
 
 const AROUND = new RegExp(
-  String.raw`^(?:(?:${[
-    'robo(?:zinho)?|por favor|entao|agora|ai|ei|olha|ta|ok|so|e|tambem|ja|me|pode(?:ria)?|consegue|voce|quero que|quero|queria|preciso|vamos',
-  ].join('|')})[,.]? )+`,
+  `^(?:${any(
+    'robo(?:zinho)?|por favor|entao|agora|ai|ei|olha|ta|ok|so|e|tambem|ja|me|pode(?:ria)?',
+    'consegue|voce|quero que|quero|queria|preciso|vamos',
+  )}[,.]? )+`,
   'iu',
 );
-const AFTER =
-  /(?:,? (?:por favor|pra mim|para mim|robo(?:zinho)?|ta(?: bom)?|ai|viu|agora|em voz alta|obrigad[oa]))+[.!?]*$/iu;
+const AFTER = new RegExp(
+  `(?:,? ${any(
+    'por favor|pra mim|para mim|robo(?:zinho)?|ta(?: bom)?|ai|viu|agora',
+    'em voz alta|obrigad[oa]',
+  )})+[.!?]*$`,
+  'iu',
+);
 /** The words of the teacher, letter by letter, with the same ones in plain letters beside them. */
 type Said = { readonly raw: string; readonly plain: string };
 /** Plain letters, each in the place of the one it is of. */
@@ -45,14 +52,32 @@ function groupsOf({ raw, plain }: Said, way: RegExp): string[] | null {
   if (!found) return null;
   return found.indices!.slice(1).map((at) => (at ? raw.slice(at[0], at[1]).trim() : ''));
 }
-const unquoted = (text: string) => text.replace(/^["“'‘]+|["”'’]+$/gu, '').trim();
+const QUOTES = '"“”\'‘’';
+function unquoted(text: string): string {
+  let from = 0;
+  while (from < text.length && QUOTES.includes(text.charAt(from))) from += 1;
+  return withoutEnd(text.slice(from), QUOTES).trim();
+}
 const capital = (text: string) => text.charAt(0).toLocaleUpperCase('pt-BR') + text.slice(1);
 
 /** "3.", "3)", "03 -", "Questão 3". */
-const QUESTION =
-  /^\s*(?:quest(?:ao|oes)\s*(?:n[o.º°]*\s*)?(\d{1,2})\b|(\d{1,2})\s*(?:[.)ºª°:–-]|\s-))/u;
+const QUESTION = new RegExp(
+  `^\\s*${any(
+    String.raw`quest(?:ao|oes)\s*(?:n[o.º°]*\s*)?(\d{1,2})\b`,
+    String.raw`(\d{1,2})\s*(?:[.)ºª°:–-]|\s-)`,
+  )}`,
+  'u',
+);
 /** What goes with a question and not with the end of the page: the ways to answer and the lines for it. */
-const OF_QUESTION = /^\s*(?:\(?\s*[a-e]\s*[).–-]|\(\s*\)|[_.\s-]{4,}$|[ivx]+\s*[).-])/iu;
+const OF_QUESTION = new RegExp(
+  `^\\s*${any(
+    String.raw`\(?\s*[a-e]\s*[).–-]`,
+    String.raw`\(\s*\)`,
+    String.raw`[_.\s-]{4,}$`,
+    String.raw`[ivx]+\s*[).-]`,
+  )}`,
+  'iu',
+);
 type Question = { readonly number: number; readonly lines: readonly Line[] };
 /** The questions of the document, each with its lines. */
 export function questionsOf(lines: readonly Line[]): Question[] {
@@ -77,14 +102,20 @@ function questionIn(words: string, all: readonly Question[]): Question | null {
   const same = all.filter(({ number }) => number === Number(said));
   return same.length === 1 ? same[0]! : null;
 }
-const ONE = String.raw`(?:a )?(?:quest(?:ao|oes)|pergunta)(?: (?:de )?(?:numero )?)?`;
-const READS = new RegExp(
-  String.raw`^(?:le|leia|ler|ver|diz|diga|fala|mostra|qual (?:e|eh)|o que (?:diz|tem|fala)(?: n)?)(?: pra mim)? (?:${ONE} ?(\S+(?: \S+)?)|a (\S+) (?:questao|pergunta))$`,
-  'u',
+const ONE = '(?:a )?(?:quest(?:ao|oes)|pergunta)(?: (?:de )?(?:numero )?)?';
+/** "A questão 3", "a terceira questão". */
+const WHICH = any(String.raw`${ONE} ?(\S+(?: \S+)?)`, String.raw`a (\S+) (?:questao|pergunta)`);
+const READS = whole(
+  `${any(
+    'le|leia|ler|ver|diz|diga|fala|mostra',
+    'qual (?:e|eh)|o que (?:diz|tem|fala)(?: n)?',
+  )}(?: pra mim)? ${WHICH}`,
 );
-const TAKES = new RegExp(
-  String.raw`^(?:tir[ae]r?|apag(?:a|ar|ue)|remov(?:e|er|a)|exclu(?:i|ir|a)|delet(?:a|ar|e)|cort(?:a|ar|e)|elimin(?:a|ar|e)) (?:${ONE} ?(\S+(?: \S+)?)|a (\S+) (?:questao|pergunta))$`,
-  'u',
+const TAKES = whole(
+  `${any(
+    'tir[ae]r?|apag(?:a|ar|ue)|remov(?:e|er|a)|exclu(?:i|ir|a)',
+    'delet(?:a|ar|e)|cort(?:a|ar|e)|elimin(?:a|ar|e)',
+  )} ${WHICH}`,
 );
 
 /** Where some words are, as whole words, whatever their accents and capitals. */
@@ -109,8 +140,14 @@ function putIn(text: string, places: readonly number[], length: number, next: st
   }
   return made + own.slice(from);
 }
-const SWAPS =
-  /^(?:(?:troc|substitu|mud|alter)[a-z]*) (?:a palavra |o texto |o nome |a frase |onde (?:esta|ta|tem|diz) )?(.+?) (?:por|(?<=["”'’] )(?:para|pra)) (.+?)[.!]?$/u;
+const SWAPS = whole(
+  [
+    '(?:troc|substitu|mud|alter)[a-z]* ',
+    '(?:a palavra |o texto |o nome |a frase |onde (?:esta|ta|tem|diz) )?',
+    // "Pra" is also of what is moved: with it, the words have to be between quotes.
+    `(.+?) ${any('por', `(?<=["”'’] )(?:para|pra)`)} (.+?)`,
+  ].join(''),
+);
 const QUOTED = /["“”'‘’]/u;
 function swapIn(said: Said, lines: readonly Line[]): DocumentOrder | null {
   const [before, after] = groupsOf(said, SWAPS) ?? [];
@@ -156,8 +193,27 @@ function dayIn(words: string): Day | null {
   return isDay(found) ? found : null;
 }
 const two = (number: number) => String(number).padStart(2, '0');
-const DAYS =
-  /^(?:(?:troc|substitu|mud|alter|corrig|bot|coloc|po[er]|pass|preench)[a-z]*) (?:a )?data(?: d[aeo] (?:prova|avaliacao|atividade|trabalho|entrega|documento))? (?:por|para|pra|como|de|com)? ?(.+?)[.!]?$/u;
+const DAYS = whole(
+  [
+    `${any('troc', 'substitu', 'mud', 'alter', 'corrig', 'bot', 'coloc', 'po[er]', 'pass', 'preench')}[a-z]* `,
+    `(?:a )?data(?: d[aeo] ${any('prova', 'avaliacao', 'atividade', 'trabalho', 'entrega', 'documento')})? `,
+    '(?:por|para|pra|como|de|com)? ?(.+?)',
+  ].join(''),
+);
+/** As the one that was there was written: in letters, or with two or four numbers for the year, or with none. */
+function dayAs({ day, month, year }: Day, found: RegExpMatchArray, thisYear: number): string {
+  const [was, , , inNumbers, inLetters, , afterMonth] = found;
+  const old = inNumbers ?? afterMonth;
+  const whole = String(year ?? (Number(old) || thisYear));
+  if (inLetters) {
+    const name = MONTHS[month - 1]!.replace('marco', 'março');
+    return [day, 'de', name, ...(old || year ? ['de', whole] : [])].join(' ');
+  }
+  const short = [two(day), two(month)];
+  if (was.includes('_')) return [...short, whole].join('/');
+  if (!old && !year) return short.join('/');
+  return [...short, old?.length === 2 ? whole.slice(-2) : whole].join('/');
+}
 /** The only date of the document, or the only blank for one, written as it was. */
 function dateIn(said: Said, lines: readonly Line[], thisYear: number): DocumentOrder | null {
   const words = DAYS.exec(said.plain)?.[1];
@@ -170,17 +226,8 @@ function dateIn(said: Said, lines: readonly Line[], thisYear: number): DocumentO
   const filled = all.filter((one) => !isBlank(one));
   const [only, ...others] = filled.length ? filled : all;
   if (!only || others.length) return null;
-  const [was, , , year, day, , named] = only.found;
-  const oldYear = year ?? named;
-  const whole = next.year ?? (Number(oldYear) || thisYear);
-  const inYear = () => (oldYear?.length === 2 ? two(whole % 100) : String(next.year ?? oldYear));
-  let made: string;
-  if (day) {
-    const month = MONTHS[next.month - 1]!.replace('marco', 'março');
-    made = `${next.day} de ${month}${oldYear || next.year ? ` de ${whole}` : ''}`;
-  } else if (isBlank(only)) made = `${two(next.day)}/${two(next.month)}/${whole}`;
-  else made = `${two(next.day)}/${two(next.month)}${oldYear || next.year ? `/${inYear()}` : ''}`;
-  const { index } = only.found;
+  const made = dayAs(next, only.found, thisYear);
+  const { 0: was, index } = only.found;
   const text = only.text.slice(0, index) + made + only.text.slice(index + was.length);
   if (text === only.text) return { do: 'tell', line: `A data já é ${made}.` };
   return {
@@ -200,8 +247,16 @@ const AT_END = [
   new RegExp(`^${PUTS}:? ?(.+?),? a?${END}$`, 'u'),
 ];
 /** What only tells what to write, and is for Claude to write. */
-const TO_CREATE =
-  /^(?:mais )?(?:uma?s?|dois|duas|tres|\d+) (?:\S+ )?(?:quest|pergunt|linha|espaco|texto|frase|paragraf|exercici)|^(?:um |o )?gabarito|^(?:a |o |as |os )?(?:mesm|quest|pergunt|resposta)/u;
+const TO_CREATE = new RegExp(
+  `^${any(
+    String.raw`(?:mais )?(?:uma?s?|dois|duas|tres|\d+) (?:\S+ )?${any(
+      ...'quest pergunt linha espaco texto frase paragraf exercici'.split(' '),
+    )}`,
+    '(?:um |o )?gabarito',
+    '(?:a |o |as |os )?(?:mesm|quest|pergunt|resposta)',
+  )}`,
+  'u',
+);
 function atEndIn(said: Said, lines: readonly Line[]): DocumentOrder | null {
   for (const way of AT_END) {
     const words = groupsOf(said, way)?.[0];
@@ -253,16 +308,30 @@ function ofQuestion({ plain }: Said, lines: readonly Line[]): DocumentOrder | nu
   };
 }
 
-const IT =
-  '(?: (?:isso|ai|assim|tudo|ele|ela|o (?:arquivo|documento|texto)|a (?:prova|planilha)|as (?:mudancas|alteracoes)))*';
-const SAVES = new RegExp(`^(?:salv(?:a|ar|e)|grav(?:a|ar|e)|guard(?:a|ar) as mudancas)${IT}$`, 'u');
-const FORGETS = new RegExp(
-  `^(?:(?:nao (?:precisa )?(?:salv(?:a|ar|e)|grav(?:a|ar|e)|mud(?:a|ar|e))|descart(?:a|ar|e)|esquece|cancel(?:a|ar|e)|deixa (?:como|do jeito que) (?:estava|era|tava)))${IT}(?: nao)?$`,
-  'u',
+const IT = `(?: ${any(
+  'isso|ai|assim|tudo|ele|ela',
+  'o (?:arquivo|documento|texto)|a (?:prova|planilha)|as (?:mudancas|alteracoes)',
+)})*`;
+const SAVES = whole(`(?:salv(?:a|ar|e)|grav(?:a|ar|e)|guard(?:a|ar) as mudancas)${IT}`);
+const FORGETS = whole(
+  `${any(
+    'nao (?:precisa )?(?:salv(?:a|ar|e)|grav(?:a|ar|e)|mud(?:a|ar|e))',
+    'descart(?:a|ar|e)|esquece|cancel(?:a|ar|e)',
+    'deixa (?:como|do jeito que) (?:estava|era|tava)',
+  )}${IT}(?: nao)?`,
 );
-const SAVES_AS = [
-  /^(?:salv|grav|faz|cri)[a-z]* (?:isso |ele |ela |uma copia |o arquivo |o documento |a prova )*(?:(?:com|em|de) (?:o )?outro nome|como(?: (?:uma )?(?:copia|outro arquivo))?|com o nome(?: de)?|chamad[oa])(?:[:,]? (?:como |de |chamad[oa] |com o nome (?:de )?)?(.+))?$/u,
-];
+const SAVES_AS = whole(
+  [
+    '(?:salv|grav|faz|cri)[a-z]* ',
+    '(?:isso |ele |ela |uma copia |o arquivo |o documento |a prova )*',
+    any(
+      '(?:com|em|de) (?:o )?outro nome',
+      'como(?: (?:uma )?(?:copia|outro arquivo))?',
+      'com o nome(?: de)?|chamad[oa]',
+    ),
+    '(?:[:,]? (?:como |de |chamad[oa] |com o nome (?:de )?)?(.+))?',
+  ].join(''),
+);
 
 /** What is asked of the document that is open, when it is clear; null when it takes more than the page knows. */
 export function inDocument(
@@ -271,14 +340,12 @@ export function inDocument(
   { isPending = false, thisYear = new Date().getFullYear() } = {},
 ): DocumentOrder | null {
   const said = saidIn(text);
-  const bare = said.plain.replace(/[.!?,;]+$/u, '');
+  const bare = withoutEnd(said.plain, '.!?,;');
   const trimmed = { raw: said.raw.slice(0, bare.length), plain: bare };
   if (isPending && SAVES.test(bare)) return { do: 'save' };
   if (isPending && FORGETS.test(bare)) return { do: 'forget' };
-  for (const way of SAVES_AS) {
-    const found = groupsOf(trimmed, way);
-    if (found) return { do: 'save-as', name: unquoted(found[0] ?? '') };
-  }
+  const named = groupsOf(trimmed, SAVES_AS);
+  if (named) return { do: 'save-as', name: unquoted(named[0] ?? '') };
   return (
     ofQuestion(trimmed, lines) ??
     dateIn(trimmed, lines, thisYear) ??
@@ -286,7 +353,11 @@ export function inDocument(
     atEndIn(trimmed, lines)
   );
 }
-const OF_DOCUMENT =
-  /\b(?:quest(?:ao|oes)|perguntas?|paragrafos?|titulo|cabecalho|linhas?|celulas?|colunas?|datas?|palavras?|frases?|textos?|enunciados?|alternativas?|gabarito|portugues|ortografia|pontuacao|resum[a-z]*|corrig[a-z]*|corrij[a-z]*|le|leia|ler|escrev[a-z]*|acrescent[a-z]*|adicion[a-z]*|troc[a-z]*|substitu[a-z]*|fim|final|comeco|inicio|salv[a-z]*|documento|arquivo)\b/u;
+const OF_DOCUMENT = asWords(
+  'quest(?:ao|oes)|perguntas?|paragrafos?|titulo|cabecalho|linhas?|celulas?|colunas?|datas?',
+  'palavras?|frases?|textos?|enunciados?|alternativas?|gabarito|portugues|ortografia|pontuacao',
+  'resum[a-z]*|corrig[a-z]*|corrij[a-z]*|le|leia|ler|escrev[a-z]*|acrescent[a-z]*|adicion[a-z]*',
+  'troc[a-z]*|substitu[a-z]*|fim|final|comeco|inicio|salv[a-z]*|documento|arquivo',
+);
 /** Whether it may be of what is written in the document that is open. */
 export const mayBeOfDocument = (text: string) => OF_DOCUMENT.test(plainV1(text));

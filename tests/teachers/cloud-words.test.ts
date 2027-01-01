@@ -278,6 +278,7 @@ describe('what the page understands by itself', () => {
   });
   it('tells what may be of the files from what is of the classes', () => {
     expect(mayBeOfFiles('abre a prova do 9C', LIST)).toBe(true);
+    expect(mayBeOfFiles('mostra as notas do 7A', LIST)).toBe(false);
     expect(mayBeOfFiles('quem está abaixo da média no 7A?', LIST)).toBe(false);
   });
 });

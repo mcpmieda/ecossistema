@@ -548,32 +548,44 @@ it('the robot goes back on what it did, and says when it could not', async () =>
   await waitFor(() => expect(names()).toContain('Recados.txt'));
 });
 
-it('the robot reads a file to change it, shows what will be and writes only then', async () => {
+it('the robot reads a file to change it, and opens it with what will be', async () => {
   const at = names().indexOf('Recados.txt') + 1;
-  orders.push(
-    [{ do: 'read', n: [at] }],
-    [
-      {
-        do: 'write',
-        n: at,
-        edits: [{ at: '2', text: 'Linha 2', after: false }],
-        line: 'Troquei dois por 2.',
-      },
-    ],
-  );
+  const write = (n: number): CloudOrderV1 => ({
+    do: 'write',
+    n,
+    edits: [{ at: '2', text: 'Linha 2', after: false }],
+    line: 'Troquei dois por 2.',
+  });
+  orders.push([{ do: 'read', n: [at] }], [write(at)]);
   await say('troca dois por 2 nos recados');
-  await screen.findByText('Recados.txt: troquei dois por 2. Posso salvar?');
+  await screen.findByText('Troquei dois por 2. Salvo?');
   expect(asked[1]!.read[0]!.lines).toEqual([
     ['1', 'Linha um'],
     ['2', 'Linha dois'],
   ]);
+  const viewer = within(screen.getByRole('dialog', { name: 'Recados.txt' }));
+  viewer.getByRole('button', { name: 'Linha 2' });
+  await say('não');
+  await viewer.findByRole('button', { name: 'Linha dois' });
+  await shut();
+
+  // Of two at once, what will be of each is told on the page, and one yes is for both.
+  drive.add(folder, 'Avisos.txt', { bytes: new Uint8Array(9) });
+  cleanup();
+  render(<Portal now={NOW} onLeave={() => undefined} />);
+  await screen.findByText('Avisos.txt');
+  const both = ['Avisos.txt', 'Recados.txt'].map((name) => names().indexOf(name) + 1);
+  orders.push([{ do: 'read', n: both }], both.map(write));
+  await say('troca dois por 2 nos dois');
+  await screen.findByText(
+    'Em Avisos.txt, troquei dois por 2; e em Recados.txt, troquei dois por 2. Posso?',
+  );
   const proposal = screen.getByRole('region', { name: 'O que vai mudar em Recados.txt' });
   expect(proposal.querySelector('del')!.textContent).toBe('Linha dois');
   expect(proposal.querySelector('ins')!.textContent).toBe('Linha 2');
-  press('Não');
-  await waitFor(() =>
-    expect(screen.queryByRole('region', { name: /O que vai mudar/u })).toBeNull(),
-  );
+  await say('sim');
+  await waitFor(() => expect(written('Recados.txt')).toBe('Linha um\nLinha 2'));
+  expect(written('Avisos.txt')).toBe('Linha um\nLinha 2');
 });
 
 const thingOf = (name: string) =>
@@ -613,30 +625,6 @@ it('changes a file on the page, and saves it only over what was read', async () 
   );
 });
 
-it('has again what was not saved, with the page closed meanwhile, or says it when it does not fit', async () => {
-  const field = await edits('Recados.txt', 'Linha um');
-  fireEvent.change(field, { target: { value: 'Linha 1' } });
-  // The browser closed it: the page is another one, and only the device knows.
-  const reopen = async () => {
-    cleanup();
-    vi.resetModules();
-    const { openSchool: opens } = await import('../../src/teachers/school');
-    const school = invented();
-    opens({ ...school, assistant: { ...school.assistant, on: true } });
-    const { HomePortal: Again } = await import('../../src/teachers/home/portal');
-    await import('../../src/teachers/cloud/cloud-page');
-    render(<Again now={NOW} onLeave={() => undefined} />);
-  };
-  await reopen();
-  await screen.findByRole('button', { name: 'Salvar (1)' }, { timeout: 5000 });
-  expect(screen.getByRole('button', { name: /Linha 1$/u })).toBeTruthy();
-  // Somebody saves it before the next time.
-  thingOf('Recados.txt').version += 1;
-  await reopen();
-  await screen.findByText(/mudou desde que você parou\. O que faltava salvar era: “Linha 1”/u);
-  expect(localStorage.getItem('portal-do-professor-nuvem helena') ?? '[]').not.toContain('Linha 1');
-}, 60_000);
-
 it('goes on with what the robot changes while the new pages did not come', async () => {
   await say('abre os recados');
   await screen.findByRole('dialog', { name: 'Recados.txt' });
@@ -662,13 +650,14 @@ it('follows what is open when it goes to another folder, and says what has no wa
   // What was sent does not come back, and the folder that was made before it is not taken for it.
   await say('cria uma pasta chamada leitura');
   await screen.findByText('Criei a pasta Leitura.');
-  orders.push([{ do: 'send', n: names().indexOf('Lista.docx') + 1, to: ['Paulo Nunes'] }]);
-  await say('manda a lista pro Paulo');
-  await screen.findByText('Enviar Lista.docx a PAULO NUNES. Posso?');
+  const [n, into] = ['Lista.docx', 'Provas'].map((name) => names().indexOf(name) + 1);
+  orders.push([{ do: 'copy', n: [n!], into: into!, up: false, folder: '' }]);
+  await say('faz uma cópia da lista lá nas provas');
+  await screen.findByText('Copiar Lista.docx para Provas. Posso?');
   await say('sim');
-  await screen.findByText('Lista.docx: enviado a PAULO NUNES.');
+  await screen.findByText('Lista.docx: cópia em Provas.');
   await say('desfaz');
-  await screen.findByText('Isto não dá para desfazer: Lista.docx: enviado a PAULO NUNES.');
+  await screen.findByText('Isto não dá para desfazer: Lista.docx: cópia em Provas.');
   expect(names()).toContain('Leitura');
 });
 
@@ -744,6 +733,31 @@ it('does several things of one request, asks once, and looks again when the page
   await waitFor(() => expect(names()).toEqual([]));
 });
 
+it('says how much there is, and takes "essa" and "a do sexto" for what was just told', async () => {
+  await say('qual o tamanho da pasta provas?');
+  await screen.findByText('Provas: 9 B, em 1 arquivo.');
+  await say('abre essa pasta pra mim');
+  await waitFor(() => expect(names()).toEqual(['Prova do 7A.docx']));
+  const exams = thingOf('Provas').id;
+  for (const name of [
+    'Atividade de Arte 6º ANO.docx',
+    'Atividade de Arte 7º ANO.docx',
+    'III TRIMESTRE.docx',
+  ])
+    drive.add(exams, name, { bytes: new Uint8Array(9) });
+  await say('cria uma pasta chamada leitura');
+  await waitFor(() => expect(names()).toHaveLength(5));
+  await say('atividade');
+  await screen.findByText('Qual deles?');
+  await say('a do sexto ano');
+  await screen.findByRole('dialog', { name: 'Atividade de Arte 6º ANO.docx' });
+  await shut();
+  // With the files on the page, it is not of the grades.
+  await say('deixa eu ver o terceiro trimestre');
+  await screen.findByRole('dialog', { name: 'III TRIMESTRE.docx' });
+  expect(asked).toEqual([]);
+});
+
 it('comes to the files from any other page', async () => {
   await act(async () => {
     location.hash = '#notas';
@@ -761,3 +775,28 @@ it('what is not of the files is answered as in any other page', async () => {
   await waitFor(() => expect(document.querySelector('.ta-answer')!.textContent).toMatch(/turma/u));
   expect(asked).toEqual([]);
 });
+
+// The page is read again in this one, as by a browser that was closed: it is the last.
+it('has again what was not saved, with the page closed meanwhile, or says it when it does not fit', async () => {
+  const field = await edits('Recados.txt', 'Linha um');
+  fireEvent.change(field, { target: { value: 'Linha 1' } });
+  // The browser closed it: the page is another one, and only the device knows.
+  const reopen = async () => {
+    cleanup();
+    vi.resetModules();
+    const { openSchool: opens } = await import('../../src/teachers/school');
+    const school = invented();
+    opens({ ...school, assistant: { ...school.assistant, on: true } });
+    const { HomePortal: Again } = await import('../../src/teachers/home/portal');
+    await import('../../src/teachers/cloud/cloud-page');
+    render(<Again now={NOW} onLeave={() => undefined} />);
+  };
+  await reopen();
+  await screen.findByRole('button', { name: 'Salvar (1)' }, { timeout: 5000 });
+  expect(screen.getByRole('button', { name: /Linha 1$/u })).toBeTruthy();
+  // Somebody saves it before the next time.
+  thingOf('Recados.txt').version += 1;
+  await reopen();
+  await screen.findByText(/mudou desde que você parou\. O que faltava salvar era: “Linha 1”/u);
+  expect(localStorage.getItem('portal-do-professor-nuvem helena') ?? '[]').not.toContain('Linha 1');
+}, 60_000);

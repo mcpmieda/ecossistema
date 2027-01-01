@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { CloudOrderV1 } from '../../shared/teachers/cloud-v1';
 import { linesNow, withEdits, type Written } from '../../src/teachers/cloud/editor/paper';
+import { isNamedV1 } from '../../shared/teachers/file-names-v1';
 import { isOfFilesFromAfar } from '../../src/teachers/cloud/robot/hand';
+import { choiceIn } from '../../src/teachers/cloud/robot/names';
 import { inDocument, questionsOf } from '../../src/teachers/cloud/robot/in-document';
 import { runSteps, type Step, type Tools, type Undone } from '../../src/teachers/cloud/robot/steps';
 import type { Line } from '../../src/teachers/cloud/robot/pages';
@@ -357,5 +359,31 @@ describe('a text of Windows', () => {
     expect(await save(marked, 'a')).toEqual([0xef, 0xbb, 0xbf, 0x61]);
     expect(await save(bytes(0xc3, 0xa7), 'a')).toEqual([0x61]);
     expect(plainTextOf(bytes(0xff, 0xfe, 0x41, 0))).toBeNull();
+  });
+});
+
+describe('the name of a file, as it is said', () => {
+  it('is the same in letters, in numbers and in Roman ones', () => {
+    for (const [name, said] of [
+      ['AVALIAÇÃO DE ARTE III TRIMESTRE.docx', 'avaliação de arte do terceiro trimestre'],
+      ['PROVA 3º TRI.docx', 'prova terceiro trimestre'],
+      ['I BIMESTRE', 'primeiro bimestre'],
+      ['Prova do 7A.docx', 'prova do sétimo'],
+      ['Recados.txt', 'recad'],
+    ] as const)
+      expect(isNamedV1(name, said), said).toBe(true);
+    for (const [name, said] of [
+      ['PROVA 2023.docx', 'prova terceiro'],
+      ['Prova do 17.docx', 'sétimo'],
+    ] as const)
+      expect(isNamedV1(name, said), said).toBe(false);
+  });
+  it('chooses among what was just offered', () => {
+    const choices = ['Abrir ARTE 6A.docx', 'Abrir ARTE 7B.docx', 'Abrir AVALIAÇÃO 30-10.docx'];
+    expect(choiceIn('a do sexto ano', choices)).toBe(choices[0]);
+    expect(choiceIn('a do dia 30/10', choices)).toBe(choices[2]);
+    // Two have it.
+    expect(choiceIn('a de arte', choices)).toBeNull();
+    expect(choiceIn('a do sexto ano', [])).toBeNull();
   });
 });

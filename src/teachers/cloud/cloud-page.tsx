@@ -53,7 +53,7 @@ import { useLanding, type Landing } from './use-landing';
 import { useSearch, type Search } from './use-search';
 import { SureWindow } from './dialogs';
 import { lastLeft } from './editor/left';
-import { canEditHere, usePaper } from './editor/paper';
+import { canEditHere, usePaper, type Paper } from './editor/paper';
 import { Viewer } from './viewer';
 import './cloud.css';
 
@@ -91,7 +91,7 @@ const isSame = (one: CloudTrailV1 | null, other: CloudTrailV1 | null) =>
   one !== null && other !== null && keyOf(one) === keyOf(other);
 const isTyping = (target: EventTarget | null) =>
   target instanceof Element &&
-  target.closest('input, textarea, [contenteditable], [role="dialog"]') !== null;
+  target.closest('input, textarea, [contenteditable], dialog, [role="dialog"]') !== null;
 
 /** Why there is no folder to show, and what may be done about it; nothing when there is one. */
 function Problem({
@@ -392,6 +392,26 @@ function seenOf(trail: CloudTrailV1 | null, opened: ReturnType<typeof useFolder>
   };
 }
 
+/** Before the teacher leaves a document with something that was not saved, it is asked. */
+function useLeaving(paper: Paper | null) {
+  /** What the teacher was going to do. */
+  const [leaving, setLeaving] = useState<Leaving | null>(null);
+  /** Goes, when nothing is lost or the teacher does not mind; whether it went. */
+  const leave = (go: () => void): Promise<boolean> => {
+    if (paper?.isPending) return new Promise((answer) => setLeaving({ go, answer }));
+    go();
+    return Promise.resolve(true);
+  };
+  const answerLeaving = (isGoing: boolean) => {
+    setLeaving(null);
+    if (isGoing) {
+      paper?.drop();
+      leaving?.go();
+    }
+    leaving?.answer(isGoing);
+  };
+  return { leaving, leave, answerLeaving };
+}
 /** What is asked of the robot with this file open, in as many words as its field has room for. */
 function hintOf(item: CloudItemV1, phone: boolean): string | null {
   if (canEditHere(item)) return phone ? 'Peça uma mudança' : 'Peça uma mudança neste arquivo';
@@ -453,24 +473,7 @@ export function CloudPage({
         ),
     });
   };
-  /** What the teacher was going to do, with something not saved in the document that is open. */
-  const [leaving, setLeaving] = useState<Leaving | null>(null);
-  /** Goes, when nothing is lost or the teacher does not mind; whether it went. */
-  const leave = (go: () => void): Promise<boolean> => {
-    if (!paper?.isPending) {
-      go();
-      return Promise.resolve(true);
-    }
-    return new Promise((answer) => setLeaving({ go, answer }));
-  };
-  const answerLeaving = (isGoing: boolean) => {
-    setLeaving(null);
-    if (isGoing) {
-      paper?.drop();
-      leaving?.go();
-    }
-    leaving?.answer(isGoing);
-  };
+  const { leaving, leave, answerLeaving } = useLeaving(paper);
   /** A copy of what is somebody else's is to be changed as it opens. */
   const toEdit = useRef<string | null>(null);
   useEffect(() => {

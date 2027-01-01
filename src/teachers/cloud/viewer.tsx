@@ -329,7 +329,7 @@ export function Viewer({
   const at = files.findIndex(({ id }) => id === item.id);
   const [before, after] = [files[at - 1], files[at + 1]];
   const [picked, setPicked] = useState<string | null>(null);
-  const box = useRef<HTMLDivElement>(null);
+  const box = useRef<HTMLDialogElement>(null);
   const isEditing = document.isOpen;
   /** What was touched is let go of as it is saved, and when the robot changes something. */
   const isBusy = document.isBusy;
@@ -358,10 +358,10 @@ export function Viewer({
     return () => removeEventListener('keydown', press);
   }, [before, after, onOpen, onClose, isEditing, picked]);
   return (
-    <div
+    <dialog
       ref={box}
+      open
       className="nv-viewer"
-      role="dialog"
       aria-label={item.name}
       data-back-layer=""
       data-editing={isEditing}
@@ -431,6 +431,6 @@ export function Viewer({
           <ChevronRight size={26} />
         </button>
       ) : null}
-    </div>
+    </dialog>
   );
 }

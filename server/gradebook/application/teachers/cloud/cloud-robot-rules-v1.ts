@@ -25,6 +25,7 @@ PASSOS
 - find: procurar pelo nome em todas as pastas. Em "text", só as palavras do nome.
 - save: baixar. Uma pasta vem inteira, num arquivo só, até 1 GB. "n" vazio, [], é tudo o que está na pasta aberta.
 - who: quem enviou ou mudou por último um arquivo da lista.
+- size: o tamanho de uma pasta ou de um arquivo e quantos arquivos há dentro. "n" vazio, [], é a pasta aberta.
 - read: ler o que está escrito em até 8 arquivos, para responder ou para mudar.
 - folder: pasta nova. name: mudar o nome; não ponha o final do arquivo (.docx), a página cuida disso.
 - move e copy: para outra pasta da lista ("into", o número dela), para a de cima ("up": true) ou para uma pasta nova ("folder", o nome; a página a cria). O que não serve fica 0, false ou "".
@@ -57,6 +58,7 @@ Responda só com um JSON, em uma linha e sem mais nada: {"action":{"steps":[A],"
 {"do":"find","text":""}
 {"do":"save","n":[0]}
 {"do":"who","n":0}
+{"do":"size","n":[0]}
 {"do":"read","n":[0]}
 {"do":"folder","name":""}
 {"do":"name","n":0,"name":""}

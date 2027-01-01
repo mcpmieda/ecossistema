@@ -96,45 +96,47 @@ export function linesNow(written: Written, edits: Edits): Line[] {
     });
   });
 }
-/** What was changed, with some more of it at once; or why not. Places are as they were before all of these. */
+/** One change to a line, or to one of the new ones under it (`nth`, from 1). */
+type Change = { readonly nth: number; readonly text: string | null; readonly after: boolean };
+/** A line with some changes at once, each in its place as it was before all of them; null when there is no such one. */
+function lineWith(now: Edit, changes: readonly Change[]): Edit | null {
+  /** The line itself and the new ones under it, each with what goes after it. */
+  const rows = [now.text, ...now.below].map((text) => ({ text, after: [] as string[] }));
+  for (const { nth, text, after } of changes) {
+    const row = rows[nth];
+    if (!row) return null;
+    if (after) row.after.push(text ?? '');
+    else row.text = text;
+  }
+  const [own, ...below] = rows;
+  const left = below.flatMap(({ text, after }) => [...(text === null ? [] : [text]), ...after]);
+  return { text: own!.text, below: [...own!.after, ...left] };
+}
+/** What was changed, with some more of it at once; or why not. */
 export function withEdits(
   written: Written,
   edits: Edits,
   some: readonly CloudEditV1[],
 ): Edits | string {
-  const next = new Map(edits);
-  const groups = new Map<string, { nth: number; text: string | null; after: boolean }[]>();
+  const byLine = new Map<string, Change[]>();
   for (const { at, text, after } of some) {
     const [, base = at, nth = '0'] = ADDED.exec(at) ?? [];
-    groups.set(base, [...(groups.get(base) ?? []), { nth: Number(nth), text, after }]);
+    byLine.set(base, [...(byLine.get(base) ?? []), { nth: Number(nth), text, after }]);
   }
-  for (const [base, all] of groups) {
-    const was = wasAt(written, base);
+  const next = new Map(edits);
+  for (const [at, changes] of byLine) {
+    const was = wasAt(written, at);
     if (was === undefined) return CANNOT.gone;
-    if (written.kind === 'cells' && cellOf(written.sheets, base).cell?.isFormula)
-      return CANNOT.formula;
-    const now = next.get(base) ?? { text: was, below: [] };
-    /** The line itself and the new ones under it, each with what goes after it. */
-    const rows = [now.text, ...now.below].map((text) => ({ text, after: [] as string[] }));
-    for (const { nth, text, after } of all) {
-      const row = rows[nth];
-      if (!row) return CANNOT.gone;
-      if (after) row.after.push(text ?? '');
-      else row.text = text;
-    }
-    const [own, ...below] = rows;
-    const edit = {
-      text: own!.text,
-      below: [
-        ...own!.after,
-        ...below.flatMap(({ text, after }) => [...(text === null ? [] : [text]), ...after]),
-      ],
-    };
-    if (edit.text === was && !edit.below.length) next.delete(base);
-    else next.set(base, edit);
+    if (isFormulaAt(written, at)) return CANNOT.formula;
+    const edit = lineWith(next.get(at) ?? { text: was, below: [] }, changes);
+    if (!edit) return CANNOT.gone;
+    if (edit.text === was && !edit.below.length) next.delete(at);
+    else next.set(at, edit);
   }
   return next;
 }
+const isFormulaAt = (written: Written, at: string) =>
+  written.kind === 'cells' && cellOf(written.sheets, at).cell?.isFormula === true;
 
 const NONE: Edits = new Map();
 /** What changes in the page because of a document. */
@@ -242,12 +244,10 @@ export class Paper {
     if (!this.written && !this.isGone) return;
     if (this.written && left.item.version === this.item.version)
       return this.put({ edits: new Map(left.edits) });
-    const text = textOfLeft(left);
     const why = this.isGone ? 'não está mais aqui' : 'mudou desde que você parou';
-    this.put({
-      edits: NONE,
-      why: `Este arquivo ${why}.${text && ` O que faltava salvar era: “${text}”`}`,
-    });
+    const text = textOfLeft(left);
+    const told = text && `O que faltava salvar era: “${text}”`;
+    this.put({ edits: NONE, why: [`Este arquivo ${why}.`, told].filter(Boolean).join(' ') });
   };
   /** All there is in it by now, line by line. */
   lines = async (): Promise<Line[]> => {
