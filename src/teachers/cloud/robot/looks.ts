@@ -97,8 +97,7 @@ function runsAt(paragraph: Element, start: number, stop: number): Element[] {
     at = to;
     const run = around(node, 'r');
     // What is in an equation looks as Word has it.
-    if (!run || run.namespaceURI !== paragraph.namespaceURI || to <= start || from >= stop)
-      continue;
+    if (run?.namespaceURI !== paragraph.namespaceURI || to <= start || from >= stop) continue;
     if (!isFixed) cut(node, Math.min(stop, to) - from, Math.max(start, from) - from);
     runs.add(around(node, 'r')!);
   }

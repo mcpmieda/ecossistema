@@ -34,8 +34,10 @@ function copyOf(line: Element): Element {
 function countAgain(xml: Document, copies: readonly Element[]): void {
   const numbers = all(xml, 'docPr').map((one) => Number(own(one, 'id')));
   let next = Math.max(0, ...numbers);
-  for (const one of copies.flatMap((copy) => all(copy, 'docPr')))
-    one.setAttribute('id', String((next += 1)));
+  for (const one of copies.flatMap((copy) => all(copy, 'docPr'))) {
+    next += 1;
+    one.setAttribute('id', String(next));
+  }
 }
 /** So many more lines to write on under a question, or so many fewer. */
 export function ruleUnder(

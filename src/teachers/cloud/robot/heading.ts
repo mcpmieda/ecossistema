@@ -8,8 +8,7 @@ import { any } from './ways';
  * it, in a line, in a cell of a table or in a box of text.
  */
 const NAMES = {
-  student:
-    'nome(?: completo)?(?: d[oae] (?:alun[oa]|estudante|discente)(?:\\(a\\))?)?|alun[oa]|discente|estudante',
+  student: String.raw`nome(?: completo)?(?: d[oae] (?:alun[oa]|estudante|discente)(?:\(a\))?)?|alun[oa]|discente|estudante`,
   class: 'turma',
   worth: 'valor',
   date: 'data',

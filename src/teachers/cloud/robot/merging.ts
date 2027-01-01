@@ -15,41 +15,47 @@ type Field = {
 const OF_LIST = /(?:^|[\s{])(?:MERGE\w+|NEXT(?:IF)?|SKIPIF|ADDRESSBLOCK|GREETINGLINE)(?!\w)/iu;
 
 type Opening = { code: string; letters: Element[]; parts: Element[]; isCode: boolean };
+/** Gives a field to the one it is inside of: in what that one is filled with, or in what it says. */
+function putInside(outer: Opening, { code, letters, parts }: Opening): void {
+  outer.code += ` ${code}`;
+  outer.parts.push(...parts, ...(outer.isCode ? letters : []));
+  if (!outer.isCode) outer.letters.push(...letters);
+}
+/** What was taken out of a field, and is still written in the file, goes with it. */
+const ASIDE = new Set(['instrText', 'delInstrText', 'delText']);
+function read(field: Opening, node: Element): void {
+  if (node.localName === 'instrText') field.code += node.textContent;
+  if (ASIDE.has(node.localName) || (node.localName === 't' && field.isCode)) field.parts.push(node);
+  else if (node.localName === 't') field.letters.push(node);
+}
+/** The ones that are written in pieces: where each begins, what it is filled with, what it says and where it ends. */
+function inPieces(place: Element | Document): Field[] {
+  const fields: Field[] = [];
+  const open: Opening[] = [];
+  for (const node of all(place, '*')) {
+    const step = node.localName === 'fldChar' ? own(node, 'fldCharType') : undefined;
+    if (step === 'begin') open.push({ code: '', letters: [], parts: [], isCode: true });
+    const field = open.at(-1);
+    if (!field) continue;
+    if (!step) read(field, node);
+    else field.parts.push(node);
+    if (step === 'separate') field.isCode = false;
+    if (step !== 'end') continue;
+    open.pop();
+    const outer = open.at(-1);
+    if (outer) putInside(outer, field);
+    else fields.push(field);
+  }
+  return fields;
+}
 /** All of them that are of the list, each with the ones that are inside it. */
 export function mergedIn(place: Element | Document): Field[] {
-  const fields: Field[] = all(place, 'fldSimple').map((node) => ({
+  const simple = all(place, 'fldSimple').map((node) => ({
     code: own(node, 'instr') ?? '',
     letters: all(node, 't'),
     parts: [node],
   }));
-  const open: Opening[] = [];
-  const close = () => {
-    const field = open.pop();
-    const outer = open.at(-1);
-    if (!field) return;
-    if (!outer) fields.push(field);
-    else {
-      outer.code += ` ${field.code}`;
-      outer.parts.push(...field.parts, ...(outer.isCode ? field.letters : []));
-      if (!outer.isCode) outer.letters.push(...field.letters);
-    }
-  };
-  for (const node of all(place, '*')) {
-    const field = open.at(-1);
-    const step = node.localName === 'fldChar' ? own(node, 'fldCharType') : null;
-    if (step === 'begin') open.push({ code: '', letters: [], parts: [node], isCode: true });
-    else if (!field) continue;
-    else if (step) {
-      field.parts.push(node);
-      field.isCode = false;
-      if (step === 'end') close();
-    } else if (/^(?:instrText|delInstrText|delText)$/u.test(node.localName)) {
-      // What was taken out of it, and is still written in the file, goes with it.
-      if (node.localName === 'instrText') field.code += node.textContent;
-      field.parts.push(node);
-    } else if (node.localName === 't') (field.isCode ? field.parts : field.letters).push(node);
-  }
-  return fields.filter(({ code }) => OF_LIST.test(code));
+  return [...simple, ...inPieces(place)].filter(({ code }) => OF_LIST.test(code));
 }
 /** Of somebody, and not of the class. */
 const OF_PERSON = /nome|alun|discente|estudante|m[ãa]e|pai(?!\p{L})|respons/iu;

@@ -23,37 +23,45 @@ export const ABOUT =
   /^(?:\[Content_Types\]\.xml|_rels\/\.rels|docProps\/(?:core|app|custom)\.xml|word\/settings\.xml|word\/_rels\/settings\.xml\.rels)$/u;
 /** Word takes the title from the first line, and the titles of its parts from the title. */
 const TOLD = new Set(['title', 'subject', 'description', 'keywords', 'category', 'Manager']);
-/** Takes out the list, the picture of the first page and what was said of the file; gives the parts that go with them. */
-export function cleanAbout(abouts: readonly Page[]): string[] {
-  const these = (part: string, name: string) =>
-    abouts.filter((one) => one.name === part).flatMap(({ xml }) => all(xml, name));
-  const merges = these('word/settings.xml', 'mailMerge');
+/** All of these in one of the parts. */
+const inPart = (abouts: readonly Page[], part: string, name: string) =>
+  abouts.filter((one) => one.name === part).flatMap(({ xml }) => all(xml, name));
+/** Takes out the list, and the picture of the first page; gives the parts that go with them. */
+function unlinkParts(abouts: readonly Page[]): string[] {
+  const merges = inPart(abouts, 'word/settings.xml', 'mailMerge');
   const ids = new Set(merges.flatMap((one) => all(one, '*')).map((one) => own(one, 'id')));
-  merges.forEach((one) => one.remove());
-  const links = [
-    ...these('word/_rels/settings.xml.rels', 'Relationship')
-      .filter((one) => ids.has(own(one, 'Id')))
-      .map((one) => ({ one, from: 'word/' })),
-    ...these('_rels/.rels', 'Relationship')
-      .filter((one) => own(one, 'Type')?.endsWith('/thumbnail'))
-      .map((one) => ({ one, from: '' })),
-  ];
-  const gone = links
-    .filter(({ one }) => own(one, 'TargetMode') !== 'External')
-    .map(({ one, from }) => {
-      const target = own(one, 'Target') ?? '';
-      return target.startsWith('/') ? target.slice(1) : from + target;
-    });
-  links.forEach(({ one }) => one.remove());
-  for (const one of these('[Content_Types].xml', 'Override'))
-    if (gone.includes(own(one, 'PartName')?.slice(1) ?? '')) one.remove();
-  for (const one of [...these('docProps/core.xml', '*'), ...these('docProps/app.xml', '*')]) {
-    const isTitle = one.localName === 'lpstr' && around(one, 'TitlesOfParts') !== null;
-    if (isTitle || TOLD.has(one.localName)) one.textContent = '';
-  }
-  // The ones of the school that tell who may open it stay.
-  for (const one of these('docProps/custom.xml', 'property'))
-    if (!own(one, 'name')?.startsWith('MSIP_'))
-      for (const value of one.children) if (/str$/u.test(value.localName)) value.textContent = '';
+  const lists = inPart(abouts, 'word/_rels/settings.xml.rels', 'Relationship').filter((one) =>
+    ids.has(own(one, 'Id')),
+  );
+  const pictures = inPart(abouts, '_rels/.rels', 'Relationship').filter((one) =>
+    own(one, 'Type')?.endsWith('/thumbnail'),
+  );
+  const partOf = (from: string) => (link: Element) => {
+    const target = own(link, 'Target') ?? '';
+    if (own(link, 'TargetMode') === 'External') return [];
+    return [target.startsWith('/') ? target.slice(1) : from + target];
+  };
+  const gone = [...lists.flatMap(partOf('word/')), ...pictures.flatMap(partOf(''))];
+  const types = inPart(abouts, '[Content_Types].xml', 'Override').filter((one) =>
+    gone.includes(own(one, 'PartName')?.slice(1) ?? ''),
+  );
+  for (const one of [...merges, ...lists, ...pictures, ...types]) one.remove();
   return gone;
+}
+/** Takes out of a file what it tells of itself and of whom it was made for; gives the parts that go out of it. */
+export function cleanAbout(abouts: readonly Page[]): string[] {
+  const told = ['docProps/core.xml', 'docProps/app.xml']
+    .flatMap((part) => inPart(abouts, part, '*'))
+    .filter(
+      (one) =>
+        TOLD.has(one.localName) ||
+        (one.localName === 'lpstr' && around(one, 'TitlesOfParts') !== null),
+    );
+  // The ones of the school that tell who may open it stay.
+  const others = inPart(abouts, 'docProps/custom.xml', 'property')
+    .filter((one) => !own(one, 'name')?.startsWith('MSIP_'))
+    .flatMap((one) => [...one.children])
+    .filter(({ localName }) => localName.endsWith('str'));
+  for (const one of [...told, ...others]) one.textContent = '';
+  return unlinkParts(abouts);
 }

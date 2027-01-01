@@ -931,6 +931,24 @@ describe('what is over an exam', () => {
     // What went out of the box went out of both of its copies.
     expect(await partOf(file, DOCUMENT)).not.toContain('Dois?');
   });
+  it('has none in a field that is worked out from another one of the list', async () => {
+    const mark = (kind: string) => `<w:r><w:fldChar w:fldCharType="${kind}"/></w:r>`;
+    const code = (words: string) => `<w:r><w:instrText>${words}</w:instrText></w:r>`;
+    const inside = [
+      ...[mark('begin'), code(' IF '), merged('NOME', NAME), code(' = "" "" "')],
+      ...[merged('NOME', NAME), code('" '), mark('separate'), run(NAME), mark('end')],
+    ].join('');
+    const page = `${mark('begin')}${code(' PAGE ')}${mark('separate')}${run('1')}${mark('end')}`;
+    const { file } = await after(
+      await wordOf(line(run('Para: ') + inside) + line(run('Página ') + page) + text('1) Um?')),
+      { do: 'clean' },
+    );
+    expect(await holding(file)).toEqual([]);
+    expect(await wordsIn(file)).toEqual([`Para: ${BLANK}`, 'Página 1', '1) Um?']);
+    expect((await partOf(file, DOCUMENT)).match(/instrText>([^<]+)/gu)).toEqual([
+      'instrText> PAGE ',
+    ]);
+  });
   it('has no name that was written by hand either', async () => {
     const byHand = text(
       `Nome: ${NAME}   Turma: 7º A`,
