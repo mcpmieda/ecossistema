@@ -757,14 +757,26 @@ it('tells what is wrong in the test with what is asked of it, each thing once', 
   expect(reviewed).toEqual([]);
   await say('aumenta o valor da 2 para 4,5');
   await screen.findByText('A questão 2 agora vale 4,5. Salvo?');
-  await screen.findByText(
-    'As questões somam 9,5, e a prova diz 10. Na questão 1, falta a alternativa certa.',
-  );
+  await screen.findByText('As questões somam 9,5, e a prova diz 10.');
   await viewer.findByRole('button', { name: '2. (4,5) Cite dois rios.' });
-  expect(reviewed).toHaveLength(1);
-  // Right by now, and what was told is not told again.
+  await waitFor(() => expect(reviewed).toHaveLength(1));
+  // One at a time, and what is right by now is not told.
+  expect(screen.queryByText(/falta a alternativa/u)).toBeNull();
   await say('aumenta o valor da 2 para 5');
-  await screen.findByText('A questão 2 agora vale 5,0. Salvo?');
+  await screen.findByText('Na questão 1, falta a alternativa certa.');
+  expect(screen.queryByText(/somam/u)).toBeNull();
+  // What goes with the question goes to Claude, with what was told.
+  orders.push([
+    {
+      do: 'write',
+      n: names().indexOf('Recados.txt') + 1,
+      edits: [{ at: '2', text: '1. (5,0) Quanto é 7 x 7?', after: false }],
+      line: 'Mudei a conta da questão 1.',
+    },
+  ]);
+  press('Corrigir');
+  await screen.findByText('Mudei a conta da questão 1. Salvo?');
+  expect(asked[0]!.text).toBe('Corrige isto: Na questão 1, falta a alternativa certa.');
   expect(screen.queryByText(/falta a alternativa|somam/u)).toBeNull();
   expect(reviewed).toHaveLength(1);
   // Asked for, all of it is told.
@@ -775,7 +787,7 @@ it('tells what is wrong in the test with what is asked of it, each thing once', 
   await screen.findByText('Não achei erro grave.');
   await say('a soma está certa?');
   await screen.findByText('As questões somam 10. É o que a prova diz.');
-  expect(asked).toEqual([]);
+  expect(asked).toHaveLength(1);
 });
 
 it('does several things of one request, asks once, and looks again when the page changes', async () => {

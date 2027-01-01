@@ -105,8 +105,6 @@ class NotAnswered extends Error {}
 const NOWHERE: Seen = { trail: null, where: [], things: [] };
 /** As many of the ones that were found as are told. */
 const FOUND = 40;
-/** As many as are told with one answer. */
-const NOTICED = 2;
 /** How many times a search goes on for who waits for the robot. */
 const SEARCHES = 5;
 /** What puts right the answer before: what it had done is taken back first. */
@@ -377,47 +375,36 @@ export function useFilesRobot(files: Files): {
       );
       return found.things.length ? { found, n: others.length ? null : n } : null;
     }
-    /** What was already told to be wrong in each test, and whether Claude looked for it. */
-    const reviewed = new WeakMap<Paper, { told: Set<string>; isAsked: boolean }>();
+    /** What was already told to be wrong in each test, and what Claude found in it, when it looked. */
+    const reviewed = new WeakMap<Paper, { told: Set<string>; found: readonly string[] | null }>();
     const reviewOf = (open: Paper) => {
-      const one = reviewed.get(open) ?? { told: new Set<string>(), isAsked: false };
+      const one = reviewed.get(open) ?? { told: new Set<string>(), found: null };
       reviewed.set(open, one);
       return one;
     };
-    /** With what is asked of a test goes what the page sees to be wrong in it, each thing once. */
-    function noticeNow(): string | undefined {
-      const { open } = now.current;
-      if (!open) return undefined;
-      const { told } = reviewOf(open);
-      const some = mistakesIn(open.seen)
-        .filter((line) => !told.has(line))
-        .slice(0, NOTICED);
-      for (const line of some) told.add(line);
-      return some.join(' ') || undefined;
-    }
-    /** What Claude finds in it; `null` when it could not look. */
-    async function reviewBy(
-      open: Paper,
-    ): Promise<{ mistakes: readonly string[]; cost: number } | null> {
+    /** What Claude finds in it, and for how much; null when it could not look. */
+    async function reviewBy(open: Paper): Promise<number | null> {
       const one = reviewOf(open);
-      one.isAsked = true;
+      one.found = [];
       const lines = await open.lines();
       const { name } = open.item;
       const answer = await askReview({ name, isCells: false, ...fitting(lines, CLOUD_TEXT_V1) });
       if (answer.state !== 'read') return null;
-      for (const line of answer.mistakes) one.told.add(line);
-      return answer;
+      one.found = answer.mistakes;
+      return answer.cost;
     }
     /** "Revisa a prova": all there is, whatever was told before. */
-    async function reviewAll(open: Paper, seen: Seen): Promise<Round & Pick<Plan, 'by'>> {
-      const own = mistakesIn(await open.lines());
-      const found = await reviewBy(open).catch(() => null);
-      const all = [...own, ...(found?.mistakes ?? [])];
-      for (const line of own) reviewOf(open).told.add(line);
-      const rest = found ? '' : ' O que as questões dizem eu não consegui conferir agora.';
-      const line = all.length ? all.join(' ') : 'Não achei erro grave.';
-      const order: CloudOrderV1 = { do: 'say', line: line + rest };
-      return { queue: [{ order, seen }], more: false, cost: found?.cost ?? 0, by: 'claude' };
+    async function reviewAll(open: Paper, seen: Seen): Promise<ByPage> {
+      const cost = await reviewBy(open).catch(() => null);
+      const { told, found } = reviewOf(open);
+      const all = [...mistakesIn(open.seen), ...(found ?? [])];
+      for (const line of all) told.add(line);
+      const rest = cost === null ? ' O que as questões dizem eu não consegui conferir agora.' : '';
+      const order: CloudOrderV1 = {
+        do: 'say',
+        line: (all.join(' ') || 'Não achei erro grave.') + rest,
+      };
+      return { queue: [{ order, seen }], more: false, cost: cost ?? 0, by: 'claude' };
     }
     function sumLine(open: Paper): string {
       const found = sumOf(open.seen);
@@ -614,28 +601,33 @@ export function useFilesRobot(files: Files): {
         const answer = await take(text, how);
         if (!answer) return null;
         const ways = answer.ways?.map(({ label }) => label).join('; ');
-        const notice = noticeNow();
-        const said = [answer.line, ways && `(${ways})`, notice].filter(Boolean).join(' ');
+        const said = ways ? `${answer.line} (${ways})` : answer.line;
         talk.current = [
           ...talk.current.slice(1 - REMEMBERED),
           { asked: text.slice(0, LONGEST), said: said.slice(0, LONGEST) },
         ];
-        return notice ? { ...answer, notice } : answer;
+        return answer;
+      },
+      notice: () => {
+        const { open } = now.current;
+        if (!open) return null;
+        const { told, found } = reviewOf(open);
+        const next = [...mistakesIn(open.seen), ...(found ?? [])].find((line) => !told.has(line));
+        if (!next) return null;
+        told.add(next);
+        // "Corrige", said after it, is of it.
+        const last = talk.current.at(-1);
+        if (last) last.said = `${last.said} ${next}`.slice(-LONGEST);
+        return next;
       },
       review: () => {
         const { open } = now.current;
         // Only of a test, and of what was already read: what is only seen asks for nothing.
         if (!open || !canEditHere(open.item) || questionsOf(open.seen).length < 2) return null;
-        if (reviewOf(open).isAsked) return null;
+        if (reviewOf(open).found) return null;
         return reviewBy(open).then(
-          (found) => {
-            const line = found?.mistakes.join(' ');
-            const last = talk.current.at(-1);
-            // "Corrige", said after it, is of it.
-            if (line && last) last.said = `${last.said} ${line}`.slice(-LONGEST);
-            return line || null;
-          },
-          () => null,
+          () => undefined,
+          () => undefined,
         );
       },
       undo: (since) => {

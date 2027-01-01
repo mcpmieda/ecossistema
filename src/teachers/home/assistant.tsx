@@ -805,8 +805,6 @@ export function useAssistant({
   const call = useRef<AbortController | null>(null);
   /** What goes back on the files, when it is what is in sight. */
   const ofFilesNow = useRef<{ done: FilesAnswer['done']; entry: Entry } | undefined>(undefined);
-  /** What was found wrong in a test and could not be told yet. */
-  const unseen = useRef<string | null>(null);
   /** What was just talked about: the next question may be of it. */
   const talk = useRef<AssistantRequestV1['before']>([]);
   /** What was saved last, and what had been talked about by then. */
@@ -1950,8 +1948,7 @@ export function useAssistant({
   /** What came of a request in the Nuvem, whose page has the files at hand. */
   const landFiles = (asked: string, answer: FilesAnswer): Came => {
     const { line, ways = [], undo, done, isFailed, isSeen, by, cost } = answer;
-    const notice = [answer.notice, unseen.current].filter(Boolean).join(' ') || undefined;
-    unseen.current = null;
+    const notice = filesHand()?.notice() ?? undefined;
     // A request in steps gives the same way back with each thing that it says.
     const last = ofFilesNow.current;
     const before = last?.done === done ? last?.entry : undefined;
@@ -1989,16 +1986,23 @@ export function useAssistant({
     remember(asked, null, line);
     return came;
   };
-  /** What was found wrong after the answer came: beside it or, while something else is read, with what comes of that. */
-  const noticed = (notice: string) => {
-    unseen.current = notice;
-    setAnswer((now) => {
-      if (now.kind === 'reading') return now;
-      unseen.current = null;
-      if (now.kind === 'rest')
-        return { kind: 'said', line: notice, mood: 'ask', read: true, stays: true };
-      return { ...now, notice: [now.notice, notice].filter(Boolean).join(' ') };
-    });
+  const answerNow = useRef(answer);
+  answerNow.current = answer;
+  /** What was found wrong after the answer came goes beside it, one thing at a time: what does not go now is told with
+   * the next answer. */
+  const tellNotice = () => {
+    const { kind, notice: told } = answerNow.current;
+    const notice = kind === 'reading' || told ? null : filesHand()?.notice();
+    if (!notice) return;
+    if (kind === 'rest')
+      return setAnswer({
+        kind: 'said',
+        line: 'Uma coisa na prova:',
+        mood: 'ask',
+        read: true,
+        notice,
+      });
+    setAnswer((now) => ({ ...now, notice }));
   };
   /** The hand on the files: of the Nuvem when it is open or, for what is of the files for sure, opening it. */
   const handFor = (text: string) => {
@@ -2033,7 +2037,7 @@ export function useAssistant({
     if (control.signal.aborted) return cameOf('', UNREAD, false);
     if (!told) return null;
     const came = landFiles(text, told);
-    void hand.review()?.then((line) => line && noticed(line));
+    void hand.review()?.then(tellNotice);
     return came;
   };
   /** "Não é isso": back to where the last request was asked. */
@@ -2708,6 +2712,9 @@ const saidRow = ({ answer, close, rest, ask }: Assistant, isInCorner: boolean): 
         <p className="ta-notice">
           <TriangleAlert size={16} aria-label="Atenção" />
           <span>{notice}</span>
+          <Button size="sm" onPress={() => void ask(`Corrige isto: ${notice}`)}>
+            Corrigir
+          </Button>
         </p>
       ) : null}
       {cards.length ? (

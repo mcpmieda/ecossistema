@@ -368,6 +368,16 @@
   gap: 7px;
   line-height: 18px;
 }
+.ta-answer .ta-notice > span {
+  flex: 1;
+}
+.ta-answer .ta-notice .button {
+  height: 32px;
+  align-self: center;
+  padding-inline: 12px;
+  background: #4a3200;
+  color: #fff;
+}
 .ta-notice svg {
   flex: none;
   margin-top: 1px;

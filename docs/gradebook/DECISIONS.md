@@ -4614,6 +4614,6 @@ que a questão está errada [...] seria muito bacana e muito útil também."
 
 - **Quando:** só depois de o professor pedir algo naquela prova, e junto da resposta. Abrir para ver não confere nem gasta.
 - **O quê:** só erro grave e certo. Estilo, vírgula e dificuldade não são. Aviso falso é pior do que nenhum: na dúvida, ele se cala.
-- **Ele avisa, e não muda.** "Corrige" é outro pedido, que pergunta antes de salvar.
+- **Ele faz o pedido primeiro, avisa depois, um aviso por vez,** com "Corrigir". Nunca muda a prova por conta própria.
 - **Custo:** a soma, os números e as alternativas são conferidos pela página, de graça; o resto é um pedido ao Claude por prova, dentro do limite
   que já existe.
