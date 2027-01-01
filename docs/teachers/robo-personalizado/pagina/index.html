@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Movimentos do robô</title>
+<meta name="claude:search" content="Robô vermelho em 3D do portal da escola, com três partes. Personalizar: um jogo de vestir o robô, com cabelo, roupa, calçado, chapéu, óculos, cores, estampas, bichos, cenários, visuais prontos femininos e masculinos, sorteio, nome e frase. No chat: o robô personalizado no chat do portal, e com a roupa de 18 datas. Movimentos: dia a dia, datas comemorativas de 2027, os que o portal já tem e o robô realista. Avatar, mascote, professor, folclore, São João, Natal.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700;800;900&display=swap">
+<link rel="stylesheet" href="robo/estudio.css">
+<link rel="stylesheet" href="robo/chat.css">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0f1236);--ink:light-dark(#17193f,#eef0ff);--quieto:light-dark(#54577c,#b3b8e4);--cartao:light-dark(#eef0fb,#1c2160);--marca:#2d3290;--foco:light-dark(#2d3290,#ffd84a);--topo:56px;--w0:#2d3290;--w1:#4148b4;--w2:#232879}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Geist,system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit;border:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
+:focus-visible{outline:3px solid var(--foco);outline-offset:2px}
+header{background:#181d62;color:#fff;padding:18px 16px 16px}
+h1{margin:0;font-size:32px;font-weight:900;letter-spacing:-.045em;line-height:1.05}
+header p{margin:6px 0 0;color:#d5d9ff}
+#fixo{position:sticky;top:var(--topo);z-index:5;background:#181d62;color:#fff}
+#palco{position:relative;height:clamp(250px,43svh,520px);overflow:hidden;background:var(--w0);transition:background-color .6s;touch-action:manipulation;user-select:none}
+.sol{position:absolute;left:50%;top:50%;height:74%;aspect-ratio:1;border-radius:50%;background:var(--w1);translate:-50% -52%;transition:background-color .6s}
+.chao{position:absolute;inset:auto 0 0;height:15%;background:var(--w2);transition:background-color .6s}
+#lugar{position:absolute;inset:0}
+#lugar canvas,#lugar img{position:absolute;inset:0;width:100%;height:100%}
+#lugar img{object-fit:contain;object-position:50% 100%;padding-top:6%}
+#fala{position:absolute;z-index:3;top:7%;left:calc(50% + min(15%,80px));max-width:46%;padding:9px 14px;border-radius:16px 16px 16px 3px;background:#fff;color:#17193f;font-weight:800;font-size:17px;line-height:1.2;letter-spacing:-.02em;opacity:0;scale:.7;transform-origin:0 100%;transition:opacity .15s,scale .3s cubic-bezier(.3,1.5,.5,1)}
+#fala.on{opacity:1;scale:1}
+#aviso{position:absolute;inset:auto 12px 12px;z-index:4;padding:10px 14px;border-radius:12px;background:#fff;color:#17193f;font-weight:600;text-align:center}
+#aviso button{margin-left:8px;padding:8px 14px;border-radius:99px;background:#2d3290;color:#fff}
+#legenda{display:grid;grid-template-columns:minmax(0,1fr) max-content;gap:2px 12px;align-items:center;align-content:start;min-height:130px;padding:8px 16px 10px}
+#nome{grid-area:1/1}.visao{grid-area:1/2}#ideia{grid-area:2/1/3/3}
+#nome{margin:0;font-size:20px;font-weight:800;letter-spacing:-.03em;line-height:1.15}
+#ideia{margin:0;color:#d5d9ff;font-size:14px;line-height:1.3}
+.visao{flex:none;display:flex;padding:3px;border-radius:99px;background:#ffffff26}
+.visao button{min-height:44px;padding:0 13px;border-radius:99px;background:none;font-weight:600;font-size:14px;white-space:nowrap}
+.visao [aria-pressed=true]{background:#fff;color:#181d62}
+main{padding:14px 16px 72px}
+.abas{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin-inline:-16px;padding-inline:16px}
+.abas button{flex:none;min-height:46px;padding:0 16px;border-radius:99px;background:var(--cartao);font-weight:700}
+.abas [aria-selected=true]{background:var(--marca);color:#fff}
+.abas b{margin-left:5px;font-weight:500;opacity:.75}
+.linha{display:flex;align-items:center;gap:12px;margin:14px 0 10px}
+.linha p{flex:1;margin:0;color:var(--quieto);font-size:15px}
+#todos,#quem{flex:none;min-height:44px;padding:0 16px;border-radius:99px;background:#c3190f;color:#fff;font-weight:700}#quem{background:var(--cartao);color:var(--ink)}#quem[aria-pressed=true]{background:var(--marca);color:#fff}
+.lista{display:grid;grid-template-columns:repeat(auto-fill,minmax(158px,1fr));gap:8px}
+.lista button{display:grid;grid-template-columns:54px minmax(0,1fr);gap:9px;align-items:center;min-height:72px;padding:0 8px 0 0;border-radius:14px;overflow:hidden;background:var(--cartao);text-align:left;transition:background-color .2s,color .2s}
+.lista i{align-self:stretch;background-color:var(--c);background-image:url(minis.webp);background-size:660px auto;background-position:var(--x) var(--y);background-repeat:no-repeat}
+.lista span{padding-block:8px;font-weight:700;font-size:15px;line-height:1.18;letter-spacing:-.02em;hyphens:manual;overflow-wrap:break-word}
+.lista small{display:block;margin-top:3px;color:var(--quieto);font-size:13px;font-weight:500;line-height:1.2;letter-spacing:0}
+.lista [aria-pressed=true]{background:var(--marca);color:#fff}
+.lista [aria-pressed=true] small{color:#d5d9ff}
+/* o robô dentro de um exemplo do portal */
+#site{position:absolute;inset:0;display:grid;grid-template-rows:auto minmax(0,1fr);background:#f4f5f9;color:#17193f;font-size:13px}
+#site header{display:flex;align-items:center;gap:8px;padding:10px 14px;background:#181d62}
+#site header img{width:26px;height:26px}
+#site header b{font-size:15px;letter-spacing:-.02em}
+#site header em{margin-left:auto;padding:3px 9px;border-radius:99px;background:#ffffff26;font-style:normal}
+.blocos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;align-content:start;padding:10px 12px}
+.blocos p{margin:0;padding:10px;border-radius:12px;background:#fff;color:#5c5f7e;line-height:1.25}
+.blocos b{display:block;color:#17193f;font-size:17px;letter-spacing:-.03em}
+.campo{position:absolute;left:12px;right:12px;bottom:12px;height:58px;display:flex;align-items:center;padding:0 16px 0 var(--casa);border-radius:22px;background:#141854ed;color:#fffc;transition:padding .4s;max-width:560px;margin-inline:auto}
+#palco.site #lugar{inset:auto auto 12px max(12px,calc(50% - 280px));width:var(--caixa);height:calc(var(--caixa)*1.06);transition:width .35s,height .35s;border-radius:0 0 0 22px;overflow:hidden}
+#palco.site{--caixa:140px;--casa:148px}#palco.site.inteiro{--caixa:178px;--casa:182px}
+#palco.site #fala{top:auto;bottom:calc(var(--caixa) + 22px);left:max(110px,calc(50% - 160px))}
+@media(min-width:900px){
+ #ver-movimentos{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(400px,1fr);grid-template-rows:auto 1fr}
+ #fixo{grid-column:1;grid-row:1/3;height:calc(100svh - var(--topo));display:grid;grid-template-rows:minmax(0,1fr) auto}
+ #palco{height:auto}
+ header.topo{grid-column:2;padding:32px 28px 20px}h1{font-size:44px}
+ main{grid-column:2;padding:20px 28px 72px}.abas{margin-inline:-28px;padding-inline:28px}
+ #legenda{padding:14px 24px 16px;min-height:112px}#nome{font-size:28px}#ideia{font-size:16px}
+ #palco.site{--caixa:190px;--casa:200px}#palco.site.inteiro{--caixa:260px;--casa:268px}
+ #site{font-size:15px}.blocos{padding:18px 24px;gap:14px}.blocos p{padding:16px}.blocos b{font-size:22px}
+ #fala{font-size:22px}
+}
+
+.lista .mini{background-image:var(--f);background-size:contain;background-position:50% 100%}
+#palco.real #lugar canvas,#palco.real #foto{visibility:hidden}
+#lugar #real{padding-top:0;z-index:1}#palco:not(.site) #lugar #real{padding-top:3%}
+/* as três partes da página */
+#modos{position:sticky;top:0;z-index:20;display:flex;align-items:center;justify-content:center;gap:4px;height:var(--topo);padding:0 10px;background:#11154c}
+#modos button{min-height:44px;padding:0 16px;border-radius:99px;background:none;color:#aab1f2;font-weight:700;font-size:15px;white-space:nowrap;transition:background-color .2s,color .2s}
+#modos [aria-current=true]{background:#fff;color:#181d62}
+#estudio{--rs-tall:calc(100svh - var(--topo));background:#11154c;min-height:var(--rs-tall)}
+#estudio .carrega{display:grid;place-items:center;height:var(--rs-tall);margin:0;color:#fff;font-weight:700}
+#estudio .carrega img{width:200px}
+/* o chat do portal, de exemplo */
+#ver-chat{background:#11154c;color:#fff}
+.cv{position:relative;height:min(62svh,600px);min-height:400px;overflow:hidden;background:radial-gradient(120% 90% at 50% 0,#3a46b8,#222a8c 55%,#181d62)}
+.cv-aviso{position:absolute;z-index:4;top:58px;left:16px;right:16px;margin:0;padding:11px 15px;border-radius:14px;background:#fff;color:#17193f;font-weight:700}
+.cv-topo{display:flex;align-items:center;gap:9px;padding:14px 16px;font-weight:800;letter-spacing:-.02em}
+.cv-topo img{width:30px;height:30px}.cv-topo em{margin-left:auto;padding:4px 11px;border-radius:99px;background:#ffffff24;font-style:normal;font-weight:600;font-size:13px;letter-spacing:0}
+.cv-turmas{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:10px;max-width:760px;margin:0 auto;padding:4px 16px}
+.cv-turmas p{margin:0;padding:13px;border-radius:18px;background:#ffffff1c;color:#d5d9ff;font-size:13px;line-height:1.25;transition:background-color .3s,box-shadow .3s}
+.cv-turmas b{display:block;color:#fff;font-size:22px;letter-spacing:-.03em}
+#ver-chat[data-lit=true] .cv-turmas p:nth-child(2){background:#fff3c4;color:#5b4b12;box-shadow:0 0 0 3px #ffe14a,0 0 50px #ffe14a88}
+#ver-chat[data-lit=true] .cv-turmas p:nth-child(2) b{color:#3b3008}
+.ta{--beside:calc(var(--robot)*var(--robot-small) + 16px);position:absolute;bottom:14px;left:50%;width:min(480px,100% - 24px);translate:-50%}
+.ta[data-row=true]{--beside:calc(var(--robot) + 4px)}
+.ta-box{position:relative;border-radius:24px;background:rgb(20 24 84/.93);box-shadow:inset 0 0 0 1px #ffffff33,0 18px 44px -14px rgb(6 8 40/.85)}
+.ta-campo{display:flex;align-items:center;gap:6px;min-height:46px;padding:6px 6px 6px var(--beside);transition:padding .45s}
+.ta-campo span{flex:1;overflow:hidden;padding:7px 14px;border-radius:17px;background:rgb(8 10 50/.5);box-shadow:inset 0 0 0 1px #ffffff38;color:#ffffff99;font-size:14px;line-height:20px;text-overflow:ellipsis;white-space:nowrap}
+.ta-campo i{display:grid;place-items:center;flex:none;width:34px;height:34px;border-radius:50%;background:#fff;color:#181d62}
+.ta-campo svg{width:18px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round}
+.ta-answer{display:grid;grid-template-rows:0fr;transition:grid-template-rows .32s}.ta-answer[data-on=true]{grid-template-rows:1fr}
+.ta-answer>div{overflow:hidden;min-height:0;margin:0 6px 0 var(--beside);padding:0 12px;border-radius:6px 18px 18px;background:rgb(126 141 255/.3)}
+.ta-answer[data-on=true]>div{min-height:46px;margin-top:6px;padding-block:6px}
+.ta-answer p{margin:0;color:#ffffffc7;font-size:13px;line-height:17px}.ta-answer strong{display:block;color:#fff;font-size:15px;line-height:19px}
+.tb-robot{padding:0;background:none}
+.cv-controle{display:grid;gap:18px;max-width:900px;margin:0 auto;padding:18px 16px 40px}
+.cv-controle h2{margin:0 0 9px;font-size:18px;font-weight:800;letter-spacing:-.02em}
+.cv-lista{display:flex;flex-wrap:wrap;gap:8px}
+.cv-lista button{min-height:46px;padding:6px 15px;border-radius:16px;background:#232a80;font-weight:700;font-size:15px;line-height:1.15;text-align:left}
+.cv-lista small{display:block;margin-top:2px;color:#aab1f2;font-weight:500;font-size:12.5px}
+.cv-lista [aria-pressed=true]{background:#fff;color:#181d62}.cv-lista [aria-pressed=true] small{color:#4a5096}
+@media(max-width:759px){.cv{min-height:350px;height:46svh}#modos button{padding:0 13px}.cv-lista{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-inline:-16px;padding-inline:16px}.cv-lista button{flex:none;white-space:nowrap}.linha{flex-wrap:wrap;gap:8px}.linha p{flex:1 0 100%}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important}}
+</style>
+</head>
+<body>
+<nav id="modos" aria-label="Partes da página"><button type="button" data-modo="personalizar" aria-current="true">Personalizar</button><button type="button" data-modo="chat">No chat</button><button type="button" data-modo="movimentos">Movimentos</button></nav>
+<section id="ver-personalizar"><div id="estudio"><p class="carrega"><img src="robo.webp" alt="Robô vermelho acenando"></p></div></section>
+<section id="ver-chat" hidden>
+  <div class="cv"><p class="cv-aviso" role="status" hidden></p>
+    <div class="cv-topo"><img src="escudo.webp" alt="">Portal do Professor<em id="cv-nome">Robô da turma</em></div>
+    <div class="cv-turmas"><p><b>7A</b>próxima aula, 7h</p><p><b>8B</b>4 sem nota</p><p><b>9C</b>conselho amanhã</p></div>
+    <div class="ta" data-row="false"><div class="ta-box">
+      <div class="ta-answer" data-on="false" aria-live="polite"><div><p><strong></strong><span></span></p></div></div>
+      <div class="ta-campo"><span>Pergunte ou lance uma nota</span><i><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg></i></div>
+      <button type="button" class="tb-robot" data-small="true" aria-label="Robô da turma"><img src="robo.webp" alt=""></button>
+    </div></div>
+  </div>
+  <div class="cv-controle"><div><h2>Hoje é</h2><div class="cv-lista" id="cv-datas"></div></div><div><h2>No chat ele está</h2><div class="cv-lista" id="cv-momentos"></div></div></div>
+</section>
+<div id="ver-movimentos" hidden>
+<header class="topo">
+  <h1>Movimentos do robô</h1>
+  <p>Toque num botão. Ou toque nele.</p>
+</header>
+<section id="fixo" aria-label="Robô">
+  <div id="palco">
+    <div class="sol"></div><div class="chao"></div>
+    <div id="site" hidden aria-hidden="true">
+      <header><img src="escudo.webp" alt=""><b>Portal do Professor</b><em>exemplo</em></header>
+      <div class="blocos"><p><b>7A</b>próxima aula, 7h</p><p><b>8B</b>4 sem nota</p><p><b>9C</b>conselho amanhã</p></div>
+      <div class="campo">Pergunte ou lance uma nota</div>
+    </div>
+    <div id="lugar"><img id="foto" src="robo.webp" alt="Robô vermelho acenando"><img id="real" alt="" hidden></div>
+    <div id="fala" role="status"></div>
+    <div id="aviso">Montando o robô…</div>
+  </div>
+  <div id="legenda">
+    <h2 id="nome" aria-live="polite">Entrar andando</h2>
+    <span class="visao" role="group" aria-label="Como ver"><button type="button" id="v-grande" aria-pressed="true">Grande</button><button type="button" id="v-site" aria-pressed="false">No site</button></span>
+    <p id="ideia"></p>
+  </div>
+</section>
+<main>
+  <div class="abas" role="tablist" aria-label="Grupos de movimentos"></div>
+  <div class="linha"><p id="conta"></p><button type="button" id="quem">Meu robô</button><button type="button" id="todos">Passar todos</button></div>
+  <div class="lista" id="lista"></div>
+</main>
+</div>
+<script type="module">
+/* Cada parte só é carregada quando alguém a abre. O que o professor monta fica guardado neste aparelho. */
+const $ = i => document.getElementById(i), LUGAR = 'robo-do-professor', PARTES = ['personalizar', 'chat', 'movimentos'];
+let guardado = {}; try { guardado = JSON.parse(localStorage.getItem(LUGAR)) ?? {}; } catch { /* nada guardado aqui */ }
+/* guarda e confere: sem lugar neste aparelho, a tela diz que não salvou */
+const guarda = o => { Object.assign(guardado, o); const t = JSON.stringify(guardado); localStorage.setItem(LUGAR, t); if (localStorage.getItem(LUGAR) !== t) throw new Error('não ficou guardado'); };
+let agora = guardado.visual ?? null, estudio, chat, movimentos, modo = '';
+const falhou = (onde, e) => { console.error(e); const p = document.createElement('p'); p.className = 'carrega'; p.textContent = 'Esta parte não abriu. Recarregue a página.'; $(onde).prepend(p); };
+const ABRE = {
+  async personalizar() {
+    const { mountStudio, openRobot } = await import('./robo/estudio.js'); $('estudio').replaceChildren();
+    estudio = mountStudio($('estudio'), { kept: agora, asides: guardado.prateleira, open: openRobot, still: matchMedia('(prefers-reduced-motion:reduce)').matches,
+      /* cada escolha é salva na hora em que é tocada */
+      tells: true, keep: v => { agora = v; guarda({ visual: v }); }, keepAsides: v => { try { guarda({ prateleira: v }); } catch { /* vale até fechar */ } } });
+  },
+  async chat() { const { mountChat } = await import('./robo/chat.js'); chat = mountChat($('ver-chat')); },
+  async movimentos() { ({ movimentos } = await import('./movimentos.js')); movimentos.ir(); },
+};
+const abertas = {};
+async function abre(qual, veio) {
+  if (qual !== modo) {
+    modo = qual; for (const p of PARTES) $('ver-' + p).hidden = p !== qual;
+    for (const b of $('modos').children) b.setAttribute('aria-current', b.dataset.modo === qual);
+    if (veio !== 'link') { try { history.replaceState(null, '', '#' + qual); } catch { /* sem endereço próprio */ } scrollTo(0, 0); }
+    try { await (abertas[qual] ??= ABRE[qual]()); } catch (e) { falhou('ver-' + qual, e); }
+  }
+  chat?.see(modo === 'chat', agora); movimentos?.ver(modo === 'movimentos', agora);
+}
+$('modos').addEventListener('click', e => { const b = e.target.closest('[data-modo]'); if (b) abre(b.dataset.modo); });
+/* os endereços de cada movimento continuam valendo */
+const doLink = async () => { const h = location.hash.slice(1); if (!h) return abre('personalizar', 'link'); if (PARTES.includes(h)) return abre(h, 'link'); await abre('movimentos', 'link'); movimentos?.ir(); };
+addEventListener('hashchange', doLink); doLink();
+</script>
+</body>
+</html>

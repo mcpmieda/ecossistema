@@ -1,0 +1,4 @@
+// node testes/cape-live.mjs out.png : the cape in the dressing room as time goes, and when it jumps.
+import { alive, pass, createCanvas, fs, errors } from './scene.mjs'; const M = await import('./out/entry.mjs'); const s = await alive(M, 230, 300, 2); const c = createCanvas(230 * 7 * 2, 600), x = c.getContext('2d'); x.fillStyle = '#4148b4'; x.fillRect(0, 0, 9999, 9999);
+s.robot.wear({ v: 1, worn: { costas: ['capa', '#b8140b', '#7e0d07', 'liso'] } }, null); s.robot.show({ focus: 'all', turn: 0.2, floor: ['#334', '#fff'] }); await new Promise((r) => setTimeout(r, 1500)); pass(2);
+for (let i = 0; i < 7; i++) { if (i === 3) s.robot.hello?.('pular'); pass(i < 3 ? 0.9 : 0.24); x.drawImage(s.take(), i * 460, 0); } fs.writeFileSync(process.argv[2], c.toBuffer('image/png')); console.log(errors.slice(0, 3)); process.exit();

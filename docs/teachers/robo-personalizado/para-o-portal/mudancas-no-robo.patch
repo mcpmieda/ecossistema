@@ -1,0 +1,1025 @@
+diff --git a/src/teachers/home/robot/awake.ts b/src/teachers/home/robot/awake.ts
+index 88d8ba6..e38bc38 100644
+--- a/src/teachers/home/robot/awake.ts
++++ b/src/teachers/home/robot/awake.ts
+@@ -1,15 +1,21 @@
+-import { reducedMotion } from '../device';
++import { FINGER, reducedMotion } from '../device';
++import { steady, type Body, type FromRobot, type LiveRobot } from './alive';
+ import type { RobotScene } from './scene';
+ 
++export type { FromRobot, LiveRobot, Trouble } from './alive';
+ /** What goes to where the robot lives: its canvas, and then what the page asks of it. */
+ export type ToRobot =
+-  | { canvas: OffscreenCanvas; still: boolean }
++  | { canvas: OffscreenCanvas; still: boolean; light: boolean }
++  | { ask: number }
+   | { call: keyof RobotScene; said: readonly unknown[] };
+-/** The robot and the canvas it is drawn on, which goes with it from page to page. */
+-type LiveRobot = RobotScene & { readonly canvas: HTMLCanvasElement };
++
++/** A phone, or a computer with little to spare: it is made with less detail, which nobody sees at its size. */
++const isLight = () => FINGER.matches || (navigator.hardwareConcurrency || 8) <= 4;
++/** How long it may take to say that it is awake. */
++const WAKES = 20_000;
+ 
+ /** Draws it apart from the page, that never waits for the page nor makes it wait. */
+-function apart(still: boolean): Promise<LiveRobot> {
++function apart(still: boolean, hear: (news: FromRobot) => void): Promise<Body> {
+   const canvas = document.createElement('canvas');
+   const drawing = canvas.transferControlToOffscreen();
+   const worker = new Worker(new URL('./robot.worker.ts', import.meta.url), { type: 'module' });
+@@ -18,13 +24,23 @@ function apart(still: boolean): Promise<LiveRobot> {
+     (...said: Parameters<RobotScene[Call]>) =>
+       worker.postMessage({ call, said } satisfies ToRobot);
+   return new Promise((resolve, reject) => {
+-    const fail = () => {
++    let isAwake = false;
++    const fail = (what: string) => {
++      if (isAwake) return hear({ is: 'broken', what });
+       worker.terminate();
+-      reject(new Error('robot'));
++      reject(new Error(what));
++    };
++    const late = setTimeout(() => isAwake || fail('late'), WAKES);
++    worker.onerror = (event) => {
++      event.preventDefault();
++      fail(event.message || 'worker');
+     };
+-    worker.onerror = fail;
+-    worker.onmessage = ({ data }) => {
+-      if (data !== 'awake') return fail();
++    worker.onmessage = ({ data }: MessageEvent<FromRobot>) => {
++      if (isAwake) return hear(data);
++      if (data.is === 'broken') return fail(data.what);
++      if (data.is !== 'awake') return;
++      clearTimeout(late);
++      isAwake = true;
+       resolve({
+         canvas,
+         feel: say('feel'),
+@@ -33,21 +49,36 @@ function apart(still: boolean): Promise<LiveRobot> {
+         look: say('look'),
+         fit: say('fit'),
+         live: say('live'),
++        wear: say('wear'),
++        hello: say('hello'),
++        show: say('show'),
++        ask: (ask) => worker.postMessage({ ask } satisfies ToRobot),
++        end: () => worker.terminate(),
+       });
+     };
+-    worker.postMessage({ canvas: drawing, still } satisfies ToRobot, [drawing]);
++    worker.postMessage({ canvas: drawing, still, light: isLight() } satisfies ToRobot, [drawing]);
+   });
+ }
+-async function wake(): Promise<LiveRobot> {
++/** Draws it along with the page: an older browser (an iPhone before iOS 17), or a device that does not
++ * let it live apart. */
++async function here(still: boolean, hear: (news: FromRobot) => void): Promise<Body> {
++  const canvas = document.createElement('canvas');
++  const { mountRobot } = await import('./scene');
++  const one = mountRobot(canvas, still, isLight(), hear);
++  return { canvas, ...one, ask: (ask) => hear({ is: 'here', ask, drawn: one.drawn() }) };
++}
++/** Another robot, of its own: the one of the dressing room. */
++export function openRobot(): Promise<LiveRobot> {
+   const still = reducedMotion();
+-  try {
+-    return await apart(still);
+-  } catch {
+-    // An older browser (an iPhone before iOS 17) draws it along with the page.
+-    const canvas = document.createElement('canvas');
+-    const { mountRobot } = await import('./scene');
+-    return { canvas, ...mountRobot(canvas, still) };
+-  }
++  return steady((where, hear) => (where === 'apart' ? apart : here)(still, hear), still);
++}
++
++/** As it is dressed today: the teacher's look, and the date that is on. */
++let dressed: Parameters<RobotScene['wear']> = [null];
++/** Dresses the robot of the visit, awake or not. */
++export function dressRobot(...look: Parameters<RobotScene['wear']>) {
++  dressed = look;
++  robot?.wear(...look);
+ }
+ 
+ let robot: LiveRobot | null = null;
+@@ -56,4 +87,9 @@ let waking: Promise<LiveRobot> | undefined;
+ export const robotAwake = () => robot;
+ /** One robot for the whole visit: from the door on it is the same one, wherever the page has it. It
+  * fails where there is no 3D. */
+-export const wakeRobot = () => (waking ??= wake().then((made) => (robot = made)));
++export const wakeRobot = () =>
++  (waking ??= openRobot().then((made) => {
++    robot = made;
++    if (dressed.some(Boolean)) made.wear(...dressed);
++    return made;
++  }));
+diff --git a/src/teachers/home/robot/body.ts b/src/teachers/home/robot/body.ts
+index ab909e8..7cd552e 100644
+--- a/src/teachers/home/robot/body.ts
++++ b/src/teachers/home/robot/body.ts
+@@ -173,26 +173,23 @@ function finger(way: 1 | -1, metal: Material, tip: Material) {
+   return whole;
+ }
+ 
+-/** The legs and the feet, which stay where they are. */
+-const legs = ({
+-  chrome,
+-  red,
+-  black,
+-  cream,
+-}: Record<'chrome' | 'red' | 'black' | 'cream', Material>): Object3D[] =>
+-  [-0.088, 0.088].flatMap((x) => {
+-    const leg = hose(0.038, 18, 0.22, chrome);
+-    leg.follow((share, into) => into.set(x, 0.106 + share * 0.29, 0), new Vector3(1, 0, 0));
+-    return [
+-      leg.mesh,
+-      at(box(0.136, 0.084, 0.204, 0.028, red), x, 0.06, 0.02),
+-      at(box(0.144, 0.02, 0.212, 0.009, black, 2), x, 0.013, 0.02),
+-      at(round(0.047, 0.016, cream), x, 0.106, 0),
+-      ...[0.085, -0.045].map((z) =>
+-        at(round(0.027, 0.016, black, 'x'), x + Math.sign(x) * 0.07, 0.028, z),
+-      ),
+-    ];
+-  });
++/** A leg and its foot. */
++function stand(
++  way: 1 | -1,
++  { chrome, red, black, cream }: Record<'chrome' | 'red' | 'black' | 'cream', Material>,
++) {
++  const tube = hose(0.038, 18, 0.22, chrome);
++  const x = way * 0.088;
++  tube.follow((share, into) => into.set(x, 0.106 + share * 0.29, 0), new Vector3(1, 0, 0));
++  const foot = at(new Group(), x, 0, 0);
++  foot.add(
++    at(box(0.136, 0.084, 0.204, 0.028, red), 0, 0.06, 0.02),
++    at(box(0.144, 0.02, 0.212, 0.009, black, 2), 0, 0.013, 0.02),
++    at(round(0.047, 0.016, cream), 0, 0.106, 0),
++    ...[0.085, -0.045].map((z) => at(round(0.027, 0.016, black, 'x'), way * 0.07, 0.028, z)),
++  );
++  return { tube, foot };
++}
+ 
+ export type Prop =
+   | 'star'
+@@ -236,7 +233,8 @@ export function buildRobot() {
+   waist.add(neck);
+   neck.add(head);
+ 
+-  root.add(...legs({ chrome, red, black, cream }));
++  const legs = ([-1, 1] as const).map((way) => stand(way, { chrome, red, black, cream }));
++  for (const { tube, foot } of legs) root.add(tube.mesh, foot);
+ 
+   // The body: the panel, the screen, the buttons, the school's sticker.
+   const screen = board(300, 105);
+@@ -253,8 +251,10 @@ export function buildRobot() {
+       logo.pen.drawImage(picture, 0, 0, logo.width, logo.height);
+       logo.texture.needsUpdate = true;
+     });
++  const chest = at(box(0.342, 0.402, 0.222, 0.042, red, 7), 0, 0.207, 0);
++  const emblem = at(new Mesh(new CircleGeometry(0.043, 40), sticker), -0.092, 0.064, 0.1125);
+   waist.add(
+-    at(box(0.342, 0.402, 0.222, 0.042, red, 7), 0, 0.207, 0),
++    chest,
+     at(box(0.3, 0.024, 0.19, 0.01, cream, 3), 0, -0.002, 0),
+     at(box(0.256, 0.226, 0.012, 0.006, cream, 3), 0, 0.239, 0.1115),
+     at(
+@@ -263,7 +263,7 @@ export function buildRobot() {
+       0.293,
+       0.1184,
+     ),
+-    at(new Mesh(new CircleGeometry(0.043, 40), sticker), -0.092, 0.064, 0.1125),
++    emblem,
+   );
+   const buttons = (
+     [
+@@ -302,8 +302,9 @@ export function buildRobot() {
+ 
+   // The head: the face, the eye, the mouth, the ears and the antenna.
+   const eye = board(192, 192);
++  const skull = at(box(0.28, 0.212, 0.214, 0.036, red, 7), 0, FACE, 0);
+   head.add(
+-    at(box(0.28, 0.212, 0.214, 0.036, red, 7), 0, FACE, 0),
++    skull,
+     at(box(0.232, 0.182, 0.012, 0.006, white, 3), 0, FACE, 0.1055),
+     at(new Mesh(new TorusGeometry(0.0455, 0.0072, 14, 56), orange), 0, FACE + 0.018, 0.112),
+     at(
+@@ -338,10 +339,8 @@ export function buildRobot() {
+   }
+   const antenna = at(new Group(), 0, FACE + 0.11, -0.02);
+   const bulb = glow('#f58aa6', 0.35);
+-  antenna.add(
+-    at(round(0.003, 0.082, chrome, 'y', 0.003, 10), 0, 0.045, 0),
+-    at(new Mesh(new SphereGeometry(0.0155, 24, 16), bulb), 0, 0.094, 0),
+-  );
++  const tip = at(new Mesh(new SphereGeometry(0.0155, 24, 16), bulb), 0, 0.094, 0);
++  antenna.add(at(round(0.003, 0.082, chrome, 'y', 0.003, 10), 0, 0.045, 0), tip);
+   head.add(at(round(0.026, 0.01, cream), 0, FACE + 0.109, -0.02), antenna);
+ 
+   // The arms: from the shoulder to wherever the hand is.
+@@ -362,6 +361,7 @@ export function buildRobot() {
+     const across = new Vector3();
+     return {
+       hand,
++      tube: tube.mesh,
+       /** Puts the hand there, pointing that way, and bends the arm to it. */
+       reach(to: Vector3, way1: Vector3, spread: number) {
+         const ahead = way1.normalize();
+@@ -599,6 +599,13 @@ export function buildRobot() {
+     knob,
+     mist,
+     props,
++    // What it is dressed by (wardrobe/dress.ts).
++    legs,
++    chest,
++    skull,
++    emblem,
++    tip,
++    paints: { red, cream, white, chrome, steel, orange },
+     read,
+   };
+ }
+diff --git a/src/teachers/home/robot/moods.ts b/src/teachers/home/robot/moods.ts
+index 064b8cd..2a35a30 100644
+--- a/src/teachers/home/robot/moods.ts
++++ b/src/teachers/home/robot/moods.ts
+@@ -81,7 +81,7 @@ export const JOINTS = Object.keys(STILL) as Joint[];
+ export const AT_REST: Pose = STILL;
+ 
+ /** A way of being: the pose at each second, a little different each time (`luck`, from 0 to 1). */
+-type Act = (seconds: number, luck: number) => Partial<Pose>;
++export type Act = (seconds: number, luck: number) => Partial<Pose>;
+ 
+ const { sin, cos, PI, abs, max, min } = Math;
+ /** From 0 to 1 between two seconds. */
+diff --git a/src/teachers/home/robot/robot.tsx b/src/teachers/home/robot/robot.tsx
+index 53ac341..2d33481 100644
+--- a/src/teachers/home/robot/robot.tsx
++++ b/src/teachers/home/robot/robot.tsx
+@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+ import poster from '../assets/robo.webp';
+ import { robotAwake, wakeRobot } from './awake';
+ import type { Mood } from './moods';
++import { keepPoster, posterOf } from './poster';
+ import { torchTo } from './sizes';
+ import './robot.css';
+ 
+@@ -49,12 +50,13 @@ export function Robot({
+   }, []);
+   useLayoutEffect(() => {
+     if (!robot) return;
+-    const { canvas } = robot;
+-    place.current!.appendChild(canvas);
+-    const size = new ResizeObserver(() =>
+-      robot.fit(canvas.clientWidth, canvas.clientHeight, Math.min(2, devicePixelRatio)),
+-    );
+-    size.observe(canvas);
++    place.current!.appendChild(robot.canvas);
++    // Of its place, and not of its canvas: another may take the place of that one (alive.ts).
++    const size = new ResizeObserver(() => {
++      const { clientWidth, clientHeight } = robot.canvas;
++      robot.fit(clientWidth, clientHeight, Math.min(2, devicePixelRatio));
++    });
++    size.observe(place.current!);
+     const seen = () => robot.live(!document.hidden);
+     seen();
+     document.addEventListener('visibilitychange', seen);
+@@ -66,6 +68,12 @@ export function Robot({
+   }, [robot]);
+ 
+   const now: Mood = asleep && mood === 'rest' ? 'nap' : mood;
++  // Its picture, for the next visit to begin with it as it is dressed.
++  useEffect(() => {
++    if (!robot || now !== 'rest') return;
++    const later = window.setTimeout(() => keepPoster(robot.canvas), 2500);
++    return () => clearTimeout(later);
++  }, [robot, now]);
+   useEffect(() => robot?.feel(now, word), [robot, now, word]);
+   useEffect(() => {
+     if (!robot) return;
+@@ -129,7 +137,7 @@ export function Robot({
+         onTouch();
+       }}
+     >
+-      <img src={poster} alt="" />
++      <img src={posterOf() ?? poster} alt="" />
+       {now === 'nap' ? <i aria-hidden="true">z</i> : null}
+     </button>
+   );
+diff --git a/src/teachers/home/robot/robot.worker.ts b/src/teachers/home/robot/robot.worker.ts
+index 2ee2d81..4fd19af 100644
+--- a/src/teachers/home/robot/robot.worker.ts
++++ b/src/teachers/home/robot/robot.worker.ts
+@@ -1,23 +1,31 @@
+ import geist from '@fontsource-variable/geist/files/geist-latin-wght-normal.woff2?url';
+-import type { ToRobot } from './awake';
+-import { mountRobot, type RobotScene } from './scene';
++import type { FromRobot, ToRobot } from './awake';
++import { mountRobot, type OneRobot } from './scene';
+ 
+ /** Where the robot lives: a line of work of its own, which the page being put together never stops. */
+-let robot: RobotScene | undefined;
++let robot: OneRobot | undefined;
+ 
++const tell = (news: FromRobot) => self.postMessage(news);
+ const face = new FontFace('Geist Variable', `url(${geist})`, { weight: '100 900' });
+ (self as unknown as { fonts: FontFaceSet }).fonts.add(face);
+-void face.load();
++// Without it the words on its chest are in another letter, and nothing more.
++face.load().catch(() => undefined);
+ 
+ self.onmessage = ({ data }: MessageEvent<ToRobot>) => {
++  if ('ask' in data) return tell({ is: 'here', ask: data.ask, drawn: robot?.drawn() ?? 0 });
+   if ('call' in data) {
+-    (robot![data.call] as (...said: readonly unknown[]) => void)(...data.said);
++    // One thing that fails is told, and the robot goes on.
++    try {
++      (robot![data.call] as (...said: readonly unknown[]) => void)(...data.said);
++    } catch (error) {
++      tell({ is: 'failed', what: `${data.call}: ${String(error)}` });
++    }
+     return;
+   }
+   try {
+-    robot = mountRobot(data.canvas, data.still);
+-    self.postMessage('awake');
+-  } catch {
+-    self.postMessage('no 3D here');
++    robot = mountRobot(data.canvas, data.still, data.light, tell);
++    tell({ is: 'awake' });
++  } catch (error) {
++    tell({ is: 'broken', what: String(error) });
+   }
+ };
+diff --git a/src/teachers/home/robot/scene.ts b/src/teachers/home/robot/scene.ts
+index 53ed682..fa9d9ba 100644
+--- a/src/teachers/home/robot/scene.ts
++++ b/src/teachers/home/robot/scene.ts
+@@ -1,9 +1,15 @@
+ import {
++  CylinderGeometry,
+   DirectionalLight,
++  Group,
++  Mesh,
++  MeshBasicMaterial,
++  MeshStandardMaterial,
+   NeutralToneMapping,
+   PerspectiveCamera,
+   PMREMGenerator,
+   Scene,
++  TorusGeometry,
+   Vector3,
+   WebGLRenderer,
+ } from 'three';
+@@ -16,11 +22,18 @@ import {
+   TOUCH_LASTS,
+   TOUCHED,
+   WAYS,
++  type Act,
+   type Joint,
+   type Mood,
+   type Pose,
+ } from './moods';
+-import { seenAt } from './sizes';
++import { HEAD, NECK, seenAt, WAIST } from './sizes';
++import type { Focus } from './wardrobe/catalog';
++import type { DateId } from './wardrobe/dates';
++import type { Wardrobe } from './wardrobe/dress';
++import { drawEye, drawGlass, drawShow, drawVoice, drawWord } from './wardrobe/face';
++import type { KeptLook } from './wardrobe/look';
++import { beLight } from './wardrobe/quality';
+ 
+ export type RobotScene = {
+   /** What it goes through, and the word on its chest: none is its heart. */
+@@ -35,6 +48,35 @@ export type RobotScene = {
+   fit: (width: number, height: number, dense: number) => void;
+   /** Whether anybody sees it: without, it stops where it is. */
+   live: (seen: boolean) => void;
++  /** As a teacher has it; nothing is as the school has it. On a date of the year it borrows what that
++   * date wears. */
++  wear: (look: KeptLook | null, date?: DateId | null) => void;
++  /** Its hello, the one the teacher chose or another. */
++  hello: (id?: string) => void;
++  /** In the dressing room it is seen whole, or only where something is being chosen, and turned round;
++   * nothing is as everywhere else. */
++  show: (view: View | null) => void;
++};
++/** What it tells of itself to whoever has it (alive.ts): that it is dressed as it was asked to, that
++ * something failed, or that the device took its drawing away and gave it back. */
++export type News =
++  | { is: 'worn' }
++  | { is: 'failed'; what: string }
++  | { is: 'broken'; what: string }
++  | { is: 'lost' }
++  | { is: 'back' };
++/** One robot on one canvas. */
++export type OneRobot = RobotScene & {
++  /** How many pictures of it were drawn until now. */
++  readonly drawn: () => number;
++  /** Gives back all that it had. */
++  readonly end: () => void;
++};
++export type View = {
++  focus: Focus;
++  turn: number;
++  /** Of what it stands on: its top and the light round it. */
++  floor: readonly [top: string, light: string];
+ };
+ 
+ /** How hard each joint is pulled to its place, and how much that is held back: under the double of
+@@ -58,151 +100,102 @@ const CALM = new Set<Joint>([
+ /** Pictures a second: fewer while it only breathes, and fewer still while it sleeps. */
+ const LIVELY = 60;
+ const QUIET = 30;
++/** Pictures it takes to know whether they come late, and how late is late, in milliseconds. */
++const MEASURED = 45;
++const LATE = 24;
+ const ASLEEP = 8;
+ const FAR = 2.5;
++/** Pictures in a row that fail before it gives up, and how long without one until a clock asks for them. */
++const FAILED = 12;
++const FORGOTTEN = 300;
++
++/** The paints are waited for this long: past it they are made as they are needed. */
++const WARMS = 6000;
++const after = (time: number) => new Promise((done) => setTimeout(done, time));
+ 
+ const mix = (a: number, b: number, share: number) => a + (b - a) * share;
+ /** Two slow waves that never meet again: breathing and balance that do not repeat. */
+ const drift = (seconds: number, seed: number) =>
+   Math.sin(seconds * 0.73 + seed) * 0.6 + Math.sin(seconds * 1.31 + seed * 2.7) * 0.4;
+ 
+-/** The line of a heart at each moment of its beat, from 0 to 100. */
+-function pulse(at: number): number {
+-  if (at > 28 && at < 34) return -7 * Math.sin(((at - 28) / 6) * Math.PI);
+-  if (at > 40 && at < 46) return -38 * (1 - Math.abs(at - 43) / 3);
+-  if (at >= 46 && at < 50) return 24 * (1 - Math.abs(at - 48) / 2);
+-  if (at > 60 && at < 72) return -9 * Math.sin(((at - 60) / 12) * Math.PI);
+-  return 0;
+-}
+-/** What goes on the screen of its chest: a word, the voice it hears or its heart. */
+-function drawWord({ pen, width, height }: Board, word: string) {
+-  const size = Math.min(94, (width * 1.5) / Math.max(2, word.length));
+-  pen.font = `800 ${size}px 'Geist Variable', system-ui, sans-serif`;
+-  pen.textAlign = 'center';
+-  pen.textBaseline = 'middle';
+-  pen.fillText(word, width / 2, height / 2 + size * 0.05, width - 20);
+-}
+-function drawVoice({ pen, height }: Board, beat: number) {
+-  for (let bar = 0; bar < 13; bar += 1) {
+-    const tall = 12 + 62 * Math.abs(Math.sin(beat * 5 + bar * 1.7) * Math.sin(beat * 2.3 + bar));
+-    pen.fillRect(20 + bar * 20.5, (height - tall) / 2, 11, tall);
+-  }
+-}
+-function drawHeart({ pen, width, height }: Board, beat: number) {
+-  pen.lineWidth = 6;
+-  pen.lineJoin = 'round';
+-  pen.beginPath();
+-  for (let x = -4; x <= width + 4; x += 3)
+-    pen.lineTo(x, height / 2 + 8 + pulse((((x / width) * 1.9 + beat) % 1) * 100));
+-  pen.stroke();
+-}
++/** What goes on the screen of its chest: a word, the voice it hears or what the teacher put there. */
+ function drawScreen(
+-  board: Board,
+-  { word, beat, voice }: { word: string; beat: number; voice: boolean },
++  { pen, width, height, texture }: Board,
++  { word, beat, voice, look }: { word: string; beat: number; voice: boolean; look: typeof FIRST },
+ ) {
+-  const { pen, width, height, texture } = board;
+-  pen.fillStyle = '#04150f';
+-  pen.fillRect(0, 0, width, height);
+-  pen.strokeStyle = 'rgb(60 220 150 / 0.16)';
+-  pen.lineWidth = 1;
+-  pen.beginPath();
+-  for (let x = 15; x < width; x += 30) {
+-    pen.moveTo(x, 0);
+-    pen.lineTo(x, height);
+-  }
+-  for (let y = 15; y < height; y += 25) {
+-    pen.moveTo(0, y);
+-    pen.lineTo(width, y);
+-  }
+-  pen.stroke();
+-  pen.shadowColor = '#35ffa6';
+-  pen.shadowBlur = 14;
+-  pen.strokeStyle = '#7dffc8';
+-  pen.fillStyle = '#9dffd6';
+-  if (word) drawWord(board, word);
+-  else if (voice) drawVoice(board, beat);
+-  else drawHeart(board, beat);
++  drawGlass(pen, width, height, look.screen.color);
++  if (word) drawWord(pen, width, height, word);
++  else if (voice) drawVoice(pen, height, beat);
++  else drawShow(pen, width, height, { ...look.screen, beat });
+   pen.shadowBlur = 0;
+   texture.needsUpdate = true;
+ }
++/** Its eye and its screen before anybody dresses it. */
++const FIRST: Pick<Wardrobe, 'eye' | 'screen'> = {
++  eye: { shape: 'redondo', color: '#2f86ff', lid: '#c3190f' },
++  screen: { show: 'batimento', color: '#35ffa6', name: '' },
++};
+ 
+-/** Its only eye: the iris that looks round, the pupil that opens and the lids. */
+-function drawEye(
+-  { pen, width, texture }: Board,
+-  { x, y, pupil, lids, joy }: { x: number; y: number; pupil: number; lids: number; joy: number },
+-) {
+-  const middle = width / 2;
+-  pen.save();
+-  pen.fillStyle = '#0b1230';
+-  pen.fillRect(0, 0, width, width);
+-  pen.translate(middle + x * 20, middle + y * 20);
+-  const iris = pen.createRadialGradient(0, 0, 14, 0, 0, 76);
+-  iris.addColorStop(0, '#0c3f9e');
+-  iris.addColorStop(0.55, '#2f86ff');
+-  iris.addColorStop(0.86, '#9fdcff');
+-  iris.addColorStop(1, '#1d55b8');
+-  pen.fillStyle = iris;
+-  pen.beginPath();
+-  pen.arc(0, 0, 76, 0, Math.PI * 2);
+-  pen.fill();
+-  pen.strokeStyle = 'rgb(222 243 255 / 0.4)';
+-  pen.lineWidth = 2;
+-  pen.beginPath();
+-  for (let ray = 0; ray < 30; ray += 1) {
+-    const turn = (ray / 30) * Math.PI * 2;
+-    pen.moveTo(Math.cos(turn) * 36, Math.sin(turn) * 36);
+-    pen.lineTo(Math.cos(turn) * 70, Math.sin(turn) * 70);
+-  }
+-  pen.stroke();
+-  pen.fillStyle = '#050812';
+-  pen.beginPath();
+-  pen.arc(0, 0, 30 * pupil, 0, Math.PI * 2);
+-  pen.fill();
+-  pen.fillStyle = 'rgb(255 255 255 / 0.95)';
+-  pen.beginPath();
+-  pen.arc(-22, -25, 13, 0, Math.PI * 2);
+-  pen.arc(19, 21, 5, 0, Math.PI * 2);
+-  pen.fill();
+-  pen.restore();
+-  // The lids, in the red of its head, with a line where they end.
+-  pen.fillStyle = '#c3190f';
+-  pen.strokeStyle = '#7e0d07';
+-  pen.lineWidth = 5;
+-  const upper = lids * (joy > 0.5 ? 0.6 : 1) * width;
+-  pen.beginPath();
+-  pen.moveTo(-6, -6);
+-  pen.lineTo(-6, upper - 14);
+-  pen.quadraticCurveTo(middle, upper + 14, width + 6, upper - 14);
+-  pen.lineTo(width + 6, -6);
+-  if (upper > 14) pen.stroke();
+-  pen.fill();
+-  if (joy > 0.02) {
+-    const lower = width - joy * width * 0.44;
+-    pen.beginPath();
+-    pen.moveTo(-6, width + 6);
+-    pen.lineTo(-6, lower + 26);
+-    pen.quadraticCurveTo(middle, lower - 26, width + 6, lower + 26);
+-    pen.lineTo(width + 6, width + 6);
+-    pen.stroke();
+-    pen.fill();
+-  }
+-  texture.needsUpdate = true;
+-}
++/** Eyes that turn by themselves. */
++const MOVING = new Set(['espiral', 'galaxia']);
++
++/** Where the camera is in the dressing room: how high it looks, how much it sees, in metres and how
++ * far to the right it looks. */
++const VIEWS: Record<Focus, readonly [middle: number, tall: number, side: number]> = {
++  all: [0.575, 1.56, 0],
++  head: [1.05, 0.82, 0],
++  face: [0.975, 0.54, 0],
++  body: [0.52, 1.1, 0],
++  feet: [0.18, 0.66, 0],
++  back: [0.575, 1.56, 0],
++  pet: [0.38, 1.05, 0.16],
++};
++
++/** Ways to say hello. */
++const HELLOS: Record<string, Act> = {
++  acenar: WAYS.greet.acts[0]!,
++  dancar: TOUCHED[4]!,
++  comemorar: WAYS.cheer.acts[0]!,
++  girar: TOUCHED[2]!,
++  cocegas: TOUCHED[1]!,
++  pular: (t) => ({
++    hop: 0.17 * Math.max(0, Math.sin(t * 6.2)) * (t < 2 ? 1 : 0),
++    lean: 0.05 * Math.sin(t * 6.2),
++    joy: 1,
++    mouth: 0.7,
++    lx: -0.29,
++    rx: 0.29,
++    ly: 0.16,
++    ry: 0.16,
++    lv: -0.2,
++    rv: -0.2,
++    lu: -0.9,
++    ru: 0.9,
++    near: 0.9,
++  }),
++};
+ 
+ /** The robot alive on a canvas: springs in its joints, a mood that says where they go, and a life of
+  * its own in between. With `still` it only takes each pose, without moving. */
+ export function mountRobot(
+   canvas: HTMLCanvasElement | OffscreenCanvas,
+   still: boolean,
+-): RobotScene {
++  isLight = false,
++  tell: (news: News) => void = () => undefined,
++): OneRobot {
++  beLight(isLight);
+   const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true });
+   renderer.toneMapping = NeutralToneMapping;
+   renderer.toneMappingExposure = 0.94;
+   const scene = new Scene();
+-  const light = new PMREMGenerator(renderer);
+-  scene.environment = light.fromScene(new RoomEnvironment(), 0.04).texture;
++  /** The light of the room, which is drawn too: it is lost with everything else that was. */
++  const lit = () => {
++    const light = new PMREMGenerator(renderer);
++    scene.environment = light.fromScene(new RoomEnvironment(), 0.04).texture;
++    light.dispose();
++  };
++  lit();
+   scene.environmentIntensity = 0.55;
+-  light.dispose();
+   const sun = new DirectionalLight('#fff4df', 2.1);
+   sun.position.set(-1.4, 2.6, 2.4);
+   const rim = new DirectionalLight('#8fb4ff', 1.6);
+@@ -212,6 +205,31 @@ export function mountRobot(
+   const robot = buildRobot();
+   scene.add(robot.root);
+ 
++  // What a teacher made of it. Whoever leaves it as the school has it never loads the wardrobe.
++  let clothes: Wardrobe | undefined;
++  let holding: typeof import('./wardrobe/dress').HOLDING | undefined;
++  let worn: KeptLook | null = null;
++  let dressed = 0;
++  let warm: Promise<unknown> | undefined;
++  let isLive = false;
++  // The dressing room.
++  let view: View | null = null;
++  const seen = { middle: 0.575, tall: 1.56, side: 0, turn: 0 };
++  let stand: { all: Group; top: MeshStandardMaterial; light: MeshBasicMaterial } | undefined;
++  const platform = () => {
++    const top = new MeshStandardMaterial({ roughness: 0.34, metalness: 0.2 });
++    const light = new MeshBasicMaterial({ toneMapped: false });
++    const all = new Group();
++    const disc = new Mesh(new CylinderGeometry(0.5, 0.53, 0.05, 72), top);
++    disc.position.y = -0.0255;
++    const ring = new Mesh(new TorusGeometry(0.505, 0.0055, 10, 96), light);
++    ring.rotation.x = Math.PI / 2;
++    ring.position.y = -0.004;
++    all.add(disc, ring);
++    scene.add(all);
++    return { all, top, light };
++  };
++
+   const pose: Pose = { ...AT_REST };
+   const speed = Object.fromEntries(JOINTS.map((joint) => [joint, 0])) as Pose;
+   let mood: Mood = 'rest';
+@@ -231,8 +249,29 @@ export function mountRobot(
+   let target: { x: number; y: number } | null = null;
+   const eye = { x: 0, y: 0, toX: 0, toY: 0, next: 0 };
+   const sway = { angle: 0, speed: 0 };
++  /** What hangs from it falls after it. */
++  const fall = { angle: 0, speed: 0, rose: 0 };
+   let last = 0;
+   let frame = 0;
++  let drawn = 0;
++  /** The device stopped asking for pictures: until it asks again, a clock does. */
++  let isLeft = false;
++  let clockwork = 0;
++  let failed = 0;
++  let drawnEye = '';
++  let drawnScreen = '';
++  /** As large as it was asked for, and how many of those dots are really drawn. */
++  let asked = { width: 1, height: 1, dense: 1 };
++  let share = 1;
++  let isSlow = false;
++  let ticked = 0;
++  const late = { sum: 0, many: 0, before: Infinity };
++  const size = () => {
++    const { width, height, dense } = asked;
++    renderer.setPixelRatio(Math.max(0.8, Math.min(dense, isLight ? 1.6 : 2) * share));
++    renderer.setSize(width, height, false);
++    camera.aspect = width / height;
++  };
+ 
+   const next = () => {
+     // A whole turn ends where it began: nothing to undo.
+@@ -247,7 +286,12 @@ export function mountRobot(
+   };
+ 
+   const wantedNow = (): Pose => {
+-    const wanted = { ...AT_REST, ...act(clock - began, luck) };
++    const hold = mood === 'rest' && clothes?.holds;
++    const wanted = {
++      ...AT_REST,
++      ...(hold ? holding?.[hold] : {}),
++      ...act(clock - began, luck),
++    };
+     wanted.tilt += drift(clock, 1) * 0.012;
+     wanted.cock += drift(clock, 4) * 0.022;
+     wanted.lean += drift(clock, 7) * 0.008;
+@@ -282,6 +326,11 @@ export function mountRobot(
+     return wanted;
+   };
+ 
++  let isLost = false;
++  const draw = () => {
++    renderer.render(scene, camera);
++    if (!isLost) drawn += 1;
++  };
+   const put = () => {
+     const { root, waist, neck, head, arms, props, antenna } = robot;
+     root.position.y = pose.hop;
+@@ -313,15 +362,45 @@ export function mountRobot(
+       const open = 0.75 + Math.abs(Math.sin(clock * 11 + index * 1.9)) * pose.mouth * 0.7;
+       tooth.scale.y = mix(1, open, Math.min(1, pose.mouth * 3));
+     });
+-    drawEye(robot.eye, { x: eye.x, y: eye.y, pupil: pose.pupil, lids: pose.lids, joy: pose.joy });
+-    drawScreen(robot.screen, { word, beat, voice: mood === 'hear' });
++    const look = clothes ?? FIRST;
++    const { pen, width, texture } = robot.eye;
++    const { pupil, lids, joy } = pose;
++    // Drawn again only when something in it changed, to the eye of who looks.
++    const seenNow = [eye.x, eye.y, pupil, lids, joy].map((value) => value.toFixed(2)).join();
++    const turns = MOVING.has(look.eye.shape) ? Math.floor(clock * 20) : 0;
++    const eyeNow = `${seenNow} ${Object.values(look.eye).join()} ${turns}`;
++    if (eyeNow !== drawnEye) {
++      drawnEye = eyeNow;
++      drawEye(pen, width, { x: eye.x, y: eye.y, pupil, lids, joy }, look.eye, clock);
++      texture.needsUpdate = true;
++    }
++    const screenNow = `${word} ${Object.values(look.screen).join()} ${mood} ${Math.floor(clock * 15)}`;
++    if (screenNow !== drawnScreen) {
++      drawnScreen = screenNow;
++      drawScreen(robot.screen, { word, beat, voice: mood === 'hear', look });
++    }
++    if (view) {
++      root.rotation.y = seen.turn;
++      stand!.all.rotation.y = seen.turn;
++      const away = 4.2;
++      camera.position.set(seen.side, seen.middle + 0.34, away);
++      camera.lookAt(seen.side, seen.middle, 0);
++      // As wide as the robot with whoever goes with it, however narrow the picture is.
++      const wide = seen.tall / Math.min(1, camera.aspect * 1.16);
++      camera.zoom = (2 * away * Math.tan((camera.fov * Math.PI) / 360)) / wide;
++      camera.updateProjectionMatrix();
++      draw();
++      return;
++    }
+     // From only the head to the waist, always with its foot on the edge of the picture.
+-    const { tall, low } = seenAt(pose.near);
++    const { tall: usual, low } = seenAt(pose.near);
++    // A high hat makes it a little smaller, never without its top.
++    const tall = Math.max(usual, clothes ? WAIST + NECK + HEAD + clothes.top + 0.03 - low : 0);
+     camera.position.set(0.16, low + tall / 2 + 0.16, FAR);
+     camera.lookAt(0, low + tall / 2, 0);
+     camera.zoom = (2 * FAR * Math.tan((camera.fov * Math.PI) / 360)) / tall;
+     camera.updateProjectionMatrix();
+-    renderer.render(scene, camera);
++    draw();
+   };
+ 
+   const step = (seconds: number) => {
+@@ -342,15 +421,62 @@ export function mountRobot(
+     const pushed = -(speed.cock + speed.tilt) * 5 - speed.yaw * 2.2 - speed.hop * 8;
+     sway.speed += (pushed - 190 * sway.angle - 5.5 * sway.speed) * seconds;
+     sway.angle += sway.speed * seconds;
++    const rises = Math.max(-3, Math.min(3, speed.hop));
++    fall.speed +=
++      ((rises - fall.rose) * 26 + speed.nod * 3 - 150 * fall.angle - 9 * fall.speed) * seconds;
++    fall.rose = rises;
++    fall.angle += fall.speed * seconds;
++    clothes?.tick(clock, sway.angle, fall.angle);
++    if (view) {
++      const [middle, tall, side] = VIEWS[view.focus];
++      const near = 1 - Math.exp(-seconds * 6);
++      seen.middle += (middle - seen.middle) * near;
++      seen.tall += (tall - seen.tall) * near;
++      seen.side += (side - seen.side) * near;
++      seen.turn += (view.turn - seen.turn) * (1 - Math.exp(-seconds * 12));
++    }
+     const ease = 1 - Math.exp(-seconds * 16);
+     eye.x += (eye.toX - eye.x) * ease;
+     eye.y += (eye.toY - eye.y) * ease;
+   };
+ 
+-  const run = (now: number) => {
+-    frame = requestAnimationFrame(run);
+-    let pace = LIVELY;
+-    if (mood === 'rest' && pose.near < 0.05 && !taken) pace = QUIET;
++  /** When its pictures come late it is drawn with fewer dots, and then fewer times. */
++  const keepPace = (passed: number) => {
++    if (isSlow || passed > 200) return;
++    late.sum += passed;
++    late.many += 1;
++    if (late.many < MEASURED) return;
++    const each = late.sum / late.many;
++    late.sum = late.many = 0;
++    if (each < LATE) return;
++    // When fewer dots are no help, it is the device that goes slowly: it has its dots back.
++    if (share > 0.6 && each < late.before * 0.92) {
++      share *= 0.78;
++      late.before = each;
++    } else {
++      isSlow = true;
++      if (each > late.before * 0.92 && share > 0.7) share = 1;
++    }
++    size();
++  };
++
++  /** One of the pieces that wait. One that cannot be made is left out, and the others go on. */
++  const work = () => {
++    try {
++      return clothes?.work() ?? false;
++    } catch (error) {
++      tell({ is: 'failed', what: `peça: ${String(error)}` });
++      return true;
++    }
++  };
++  const picture = (now: number) => {
++    // One piece at a time, with the robot moving in between.
++    if (work()) last = Math.max(last, now - 1000 / 30);
++    else keepPace(now - ticked);
++    ticked = now;
++    const isTurning = view && Math.abs(view.turn - seen.turn) > 0.01;
++    let pace = isSlow ? QUIET : LIVELY;
++    if (mood === 'rest' && pose.near < 0.05 && !taken && !isTurning) pace = QUIET;
+     if (mood === 'nap' && clock > began + 3) pace = ASLEEP;
+     const passed = now - last;
+     if (passed < 1000 / pace - 4) return;
+@@ -364,6 +490,30 @@ export function mountRobot(
+     }
+     put();
+   };
++  const run = (now: number) => {
++    frame = requestAnimationFrame(onTime);
++    // A picture that fails is not the last one: only many in a row are.
++    try {
++      picture(now);
++      failed = 0;
++    } catch (error) {
++      failed += 1;
++      if (failed === 1) tell({ is: 'failed', what: String(error) });
++      if (failed === FAILED) tell({ is: 'broken', what: String(error) });
++    }
++  };
++  const onTime = (now: number) => {
++    isLeft = false;
++    run(now);
++  };
++  /** Some devices stop asking for pictures and never ask again, with the robot in sight. */
++  const wind = () => {
++    if (!isLive || (performance.now() - ticked < FORGOTTEN && !isLeft)) return;
++    if (!isLeft) late.sum = late.many = 0;
++    isLeft = true;
++    cancelAnimationFrame(frame);
++    run(performance.now());
++  };
+   /** Without movement it goes straight to the middle of the pose. */
+   const pause = () => {
+     clock = began + 1.2;
+@@ -371,6 +521,29 @@ export function mountRobot(
+     put();
+   };
+ 
++  /** Does one thing at once, whatever it was doing. */
++  const take = (one: Act) => {
++    if (still) return;
++    act = one;
++    luck = Math.random();
++    began = clock;
++    taken = clock + TOUCH_LASTS;
++  };
++
++  // The device may take its drawing away, when it is short of memory or was put aside for a while.
++  canvas.addEventListener('webglcontextlost', () => {
++    isLost = true;
++    tell({ is: 'lost' });
++  });
++  canvas.addEventListener('webglcontextrestored', () => {
++    isLost = false;
++    lit();
++    drawnEye = drawnScreen = '';
++    if (still) pause();
++    else put();
++    tell({ is: 'back' });
++  });
++
+   next();
+   // Already there when its picture goes.
+   if (still) pause();
+@@ -388,17 +561,60 @@ export function mountRobot(
+         next();
+         // The first thing it does in a mood is the one that tells it.
+         if (nextMood !== 'rest') act = list[0]!;
++        if (nextMood === 'greet' && worn?.hello) act = HELLOS[worn.hello] ?? act;
+         for (const name of Object.keys(robot.props) as Prop[])
+           robot.props[name].visible = props.includes(name);
++        clothes?.busy(props.length > 0);
+       }
+       if (still) pause();
+     },
+-    touch: () => {
+-      if (still) return;
+-      act = touched();
+-      luck = Math.random();
+-      began = clock;
+-      taken = clock + TOUCH_LASTS;
++    touch: () => take(touched()),
++    hello: (id) => take(HELLOS[id ?? worn?.hello ?? 'acenar'] ?? HELLOS.acenar!),
++    wear: (look, date) => {
++      worn = look;
++      const order = (dressed += 1);
++      if (!look && !date && !clothes) return tell({ is: 'worn' });
++      const fetched = import('./wardrobe/dress').then(async (wardrobe) => {
++        const { dress, bodyOf, dateOf, lookOn, readLook, samples, HOLDING } = wardrobe;
++        // Every kind of paint is ready before the first piece: the robot never waits for one.
++        warm ??= Promise.race([renderer.compileAsync(samples(), camera, scene), after(WARMS)]);
++        await warm;
++        // Another look may have come while the wardrobe did.
++        if (order !== dressed) return;
++        holding = HOLDING;
++        const isFirst = !clothes;
++        clothes ??= dress(bodyOf(robot));
++        const day = date ? dateOf(date) : null;
++        clothes.wear(lookOn(readLook(look), day, new Date().getHours()), !isFirst && isLive);
++        clothes.busy(Boolean(WAYS[mood].props));
++        // The first piece is on at once: whoever touched it is looking.
++        if (isLive) work();
++        if (still) pause();
++        else put();
++        tell({ is: 'worn' });
++      });
++      fetched.catch((error: unknown) => tell({ is: 'broken', what: `roupas: ${String(error)}` }));
++    },
++    show: (next) => {
++      if (next && !view) {
++        const [middle, tall, side] = VIEWS[next.focus];
++        Object.assign(seen, { middle, tall, side, turn: next.turn });
++      }
++      view = next;
++      if (next) {
++        stand ??= platform();
++        stand.top.color.set(next.floor[0]);
++        stand.light.color.set(next.floor[1]);
++      }
++      if (stand) stand.all.visible = next !== null;
++      if (!next) robot.root.rotation.y = 0;
++      if (still) {
++        if (next) {
++          const [middle, tall, side] = VIEWS[next.focus];
++          Object.assign(seen, { middle, tall, side, turn: next.turn });
++        }
++        pause();
++      }
+     },
+     tick: () => {
+       nodded = Math.min(1, nodded + 0.55);
+@@ -407,16 +623,30 @@ export function mountRobot(
+       target = to;
+     },
+     fit: (width, height, dense) => {
+-      renderer.setPixelRatio(dense);
+-      renderer.setSize(width, height, false);
+-      camera.aspect = width / height;
++      if (!width || !height) return;
++      asked = { width, height, dense };
++      size();
+       put();
+     },
+-    live: (seen) => {
++    live: (isSeen) => {
++      cancelAnimationFrame(frame);
++      clearInterval(clockwork);
++      isLive = isSeen && !still;
++      isLeft = false;
++      if (!isLive) return;
++      last = ticked = performance.now();
++      late.sum = late.many = 0;
++      frame = requestAnimationFrame(onTime);
++      clockwork = setInterval(wind, 1000 / QUIET) as unknown as number;
++    },
++    drawn: () => drawn,
++    end: () => {
+       cancelAnimationFrame(frame);
+-      if (!seen || still) return;
+-      last = performance.now();
+-      frame = requestAnimationFrame(run);
++      clearInterval(clockwork);
++      isLive = false;
++      dressed += 1;
++      renderer.dispose();
++      renderer.forceContextLoss();
+     },
+   };
+ }

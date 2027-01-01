@@ -1,0 +1,5 @@
+import './kit.mjs'; import { performance as P } from 'node:perf_hooks'; const M = await import('./out/entry.mjs'); if (process.env.LIGHT) M.beLight(true);
+const robot = M.buildRobot(), clothes = M.dress(M.bodyOf(robot)), look = (id) => { const l = M.readLook(M.keepLook(M.READY_LOOKS.find((r) => r.id === id).look)); return l; };
+const cape = M.wornOf(M.slotOf('costas').pieces.find((p) => p.id === 'capa')); const a = look('florida'); clothes.wear({ ...a, worn: { ...a.worn, costas: ['nenhum', '', '', 'liso'] } });
+for (const k of [0, 1, 2]) { const t = P.now(); const l = { ...a, worn: { ...a.worn, costas: cape } }; clothes.wear(l); const m = P.now(); for (let i = 0; i < 200; i++) clothes.tick(i / 30, 0.02, -0.02); const e = P.now(); console.log(process.env.LIGHT ? 'light' : 'full', 'wear', (m - t).toFixed(1), 'ms, each frame', ((e - m) / 200).toFixed(2), 'ms'); clothes.wear({ ...a, worn: { ...a.worn, costas: ['nenhum', '', '', 'liso'] } }); }
+let n = 0; clothes.wear({ ...a, worn: { ...a.worn, costas: cape } }); clothes.partsOf('costas')[0].traverse((o) => { if (o.isMesh) n += o.geometry.index.count / 3; }); console.log('triangles', n); process.exit();
