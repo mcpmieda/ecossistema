@@ -44,11 +44,12 @@ import {
   type SchoolClass,
   type Student,
 } from '../school';
-import { askClaude, readFinals, tellAsked } from '../server';
+import { readFinals, tellAsked, type askClaude } from '../server';
 import { Face } from '../ui';
 import { readAction } from './actions';
+import { doWithClaude, type DoneOne } from './agent';
 import { notTheirs, Unread, type Known, studentsInDay } from './answers';
-import { askedOf, LONGEST, numbersFor, withNames } from './asked';
+import { askedOf, LONGEST, numbersFor, sightOfPage, withNames } from './asked';
 import {
   asAction,
   fixIn,
@@ -100,8 +101,8 @@ import { headlineOf, type Draws } from './living/drawn';
 import { actionNow, openAnswer, shownNow, useAnswer } from './living/steps';
 import { bringInSight, go, moveIn, pageBack, type Move } from './moves';
 import { toldOnScreen, type OnScreen } from './on-screen';
-import { asksFirst, isOfRobot, isSent, sentTo, settled, touch } from './touch/hand';
-import { toldTouch, touchablesNow, type Touchable } from './touch/screen';
+import { asksFirst, isOfRobot, settled, touch } from './touch/hand';
+import { readNow, toldTouch, touchablesNow, type Touchable } from './touch/screen';
 import { rightIn } from './put-right';
 import { lastSaid, nearestOf, withName } from './read-again';
 import { asAsked } from './question-mark';
@@ -110,7 +111,7 @@ import { agreedIn, chosenIn } from './replies';
 import type { Mood } from './robot/moods';
 import { Robot } from './robot/robot';
 import { deviceOwner, deviceStore, FINGER, isApplePhone, reducedMotion } from './device';
-import { learn } from './soundalikes';
+import { alikeIn, learn } from './soundalikes';
 import { fluent } from './speech';
 import { firstName, nameIn, partToType, standingOf, withoutMark, type Lens } from './standing';
 import { TimeLeft } from './time-left';
@@ -486,24 +487,10 @@ type Read = {
   asked: Asked | null;
   /** In millionths of a dollar. */
   cost: number;
-  /** What there was to be touched, when Claude was asked, and whether it wants to see what came of it and go on. */
+  /** What there was to be touched, when Claude said what to do. */
   screen?: readonly Touchable[];
-  isMore?: boolean;
 };
 const UNREAD: Read = { reading: null, did: null, asked: null, cost: 0 };
-/** As many as Claude takes for a request, one after seeing what came of the other. */
-const STEPS = 4;
-/** What a request may go on from: what only shows something else. */
-const GOES_ON: ReadonlySet<AssistantActionV1['do'] | undefined> = new Set([
-  'open',
-  'move',
-  'touch',
-  'student',
-  'students',
-  'classes',
-  'undo',
-  'drop',
-]);
 /** How a request was made: out loud, or by choosing a card (`isCard`), which may say how it is to be read. */
 type Made = Pick<Card, 'act' | 'first' | 'how' | 'others' | 'refused' | 'teaches'> & {
   action?: AssistantActionV1;
@@ -511,8 +498,6 @@ type Made = Pick<Card, 'act' | 'first' | 'how' | 'others' | 'refused' | 'teaches
   isCard?: boolean;
   /** It takes the place of the one before, which went on. */
   isInstead?: boolean;
-  /** What was done already of this request, step by step. */
-  steps?: readonly string[];
   /** The piece of the page that is to be seen, and the class it is of, when it was said. */
   brings?: string | null;
   of?: SchoolClass | null;
@@ -541,71 +526,43 @@ async function withEnd<Got>(
     return get({ ...known, finals: await Promise.race([readFinals(), givenUp(signal)]) });
   }
 }
-/** What Claude answers, when it does not send the teacher to touch what is on the page: then the page touches it, or Claude
- * is asked once more. */
-async function askedToDo(
-  first: Asked,
-  { text, screen, steps }: { text: string; screen: readonly Touchable[]; steps: readonly string[] },
-  ask: (more: { steps: readonly string[] }) => Promise<Asked>,
-): Promise<Asked> {
-  if (first.state !== 'read') return first;
-  const { action, cost } = first;
-  if ((action.do !== 'say' && action.do !== 'ask') || !isSent(action.line, text)) return first;
-  const n = sentTo(action.line, screen);
-  if (n !== null) return { ...first, action: { do: 'touch', n, text: '' }, more: false };
-  const told = `Você respondeu “${action.line}”. Ele não quer fazer com a mão, nem dizer de outro jeito: faça você, com "touch" ou outra ação. Se não há como, "say" o que dá para fazer, sem mandar tocar.`;
-  const again = await ask({ steps: [...steps, told] });
-  return again.state === 'read' ? { ...again, cost: again.cost + cost } : first;
-}
-/** What a request says: what the robot understands alone or, when it does not, what Claude reads in it,
- * which may first ask to see the grades. */
-async function readIn(
-  { heard, aim, alone, near }: Hearing,
-  {
-    known,
-    page,
-    before,
-    others,
-    refused,
-    steps,
-  }: Pick<AssistantRequestV1, 'before' | 'refused' | 'steps'> & {
-    known: Known;
-    page: string;
-    others: readonly string[];
-  },
-  signal: AbortSignal,
-): Promise<Read> {
-  const { reading, did: own, isRead } = alone;
-  if (isRead && !steps.length) return { ...UNREAD, reading, did: own };
-  const { about, said } = heard;
-  const { text, isSpoken, named, exact } = said;
-  const screen = touchablesNow();
-  const ask = (more: { numbers?: readonly string[]; steps?: readonly string[] } = {}) =>
-    askClaude(
-      askedOf(
-        { text, isSpoken, maybe: [...others, ...near], refused, about },
-        { known, page, part: aim.part },
-        before,
-        { touch: toldTouch(screen), steps, ...more },
-      ),
-      signal,
-    );
-  const first = await askedToDo(await ask(), { text, screen, steps }, ask);
-  if (first.state !== 'read') return { ...UNREAD, reading, asked: first };
-  const did = first.action;
-  // The class was said, and of its subjects none.
-  const isOpen = did.do === 'grade' && !did.class && named !== null && !exact;
-  const meant = isOpen ? { ...did, class: named.label } : did;
-  const { cost, more: isMore } = first;
-  const doing = (action: AssistantActionV1) =>
-    withEnd(known, (seen) => readAction(action, seen, exact), signal);
-  if (meant.do !== 'study')
-    return { reading: await doing(meant), did: meant, asked: first, cost, screen, isMore };
-  const numbers = await withEnd(known, (seen) => numbersFor(meant, seen), signal);
-  const asked = await ask({ numbers });
-  if (asked.state !== 'read') return { reading: null, did, asked, cost };
-  return { reading: await doing(asked.action), did, asked, cost: cost + asked.cost };
-}
+/** What else may have been said, by the sound: the microphone's other guesses, and who and what class sounds like a piece of
+ * it, and how much. */
+const soundsIn = ({ heard }: Hearing, others: readonly string[], known: Known): string[] => [
+  ...others,
+  ...alikeIn(heard, known).map(
+    ({ of, piece, alike }) => `“${piece}” soa como ${of} (${Math.round(alike * 100)}%)`,
+  ),
+];
+/** All that there is to know of an answer, for Claude to go on from it: what the robot would say and whom it is of. */
+const wholeTold = ({ line, found, target }: Reading): string =>
+  [line, target && found.map((one) => `{${target.label}:${one.number}}: ${one.text}`).join('; ')]
+    .filter(Boolean)
+    .join('\n');
+/** What Claude asks for comes of a request that it read. */
+const DONE: Asked = {
+  state: 'read',
+  calls: [],
+  line: '',
+  thread: '',
+  left: { many: 1, until: 'day', ending: false },
+  cost: 0,
+};
+/** What only Claude learns something from. */
+const READS: ReadonlySet<AssistantActionV1['do']> = new Set(['look', 'study', 'say', 'ask']);
+/** The teacher is asked something there, and the rest waits for it. */
+const isAsking = ({ line, cards, plan }: Answer): boolean =>
+  plan !== undefined || (cards !== undefined && cards.length > 0 && line.trim().endsWith('?'));
+/** How one thing of a request is done: the request it is of, and what there is after it. */
+type Doing = {
+  text: string;
+  said: readonly string[];
+  how: Parameters<typeof hear>[1];
+  before: Parameters<typeof hear>[3];
+  asked: Asked;
+  screen: readonly Touchable[];
+  isLast: boolean;
+};
 /** The robot takes a paper and goes once down it, however fast it is read. */
 const onceDown = () => soon(reducedMotion() ? 0 : 1500);
 /** What to say when nothing can be done with a request, for now or as it was said. */
@@ -810,7 +767,13 @@ export function useAssistant({
   onSeatsBack: (() => void) | undefined;
 }) {
   const [shown, setShown] = useState(shownBefore);
-  const [answer, setAnswer] = useState<Answer>(REST);
+  const [answer, putAnswer] = useState<Answer>(REST);
+  /** The one that was put last, before the page shows it. */
+  const answerNow = useRef(answer);
+  const setAnswer = (next: Answer | ((now: Answer) => Answer)) => {
+    answerNow.current = typeof next === 'function' ? next(answerNow.current) : next;
+    putAnswer(answerNow.current);
+  };
   /** What is on the page now, for a request that was asked a moment before. */
   const latest = useRef(shown);
   const show = (next: Shown | null) => {
@@ -826,9 +789,11 @@ export function useAssistant({
   const saved = useRef<(Saved & { talk: AssistantRequestV1['before'] }) | null>(null);
   const [left, setLeft] = useState(SCHOOL.asks);
   useEffect(() => () => call.current?.abort(), []);
+  /** Claude is doing something on the page. */
+  const isDoing = useRef(false);
   /** Another class or trimester was chosen while a request was read: its answer is not of this one. */
   useEffect(() => {
-    if (answer.kind === 'reading') close();
+    if (answer.kind === 'reading' && !isDoing.current) close();
   }, [group.id, termOf(group.id).id, isYear]);
 
   const rest = () => setAnswer(REST);
@@ -989,7 +954,8 @@ export function useAssistant({
     else go(move);
     return cameOf('', read, true);
   };
-  /** It touches what Claude chose, or writes in it, as the teacher would. What has no way back is asked before. */
+  /** It touches what Claude chose, or writes in it, as the teacher would, and sees whether anything came of it. What has
+   * no way back is asked before. */
   const touched = async (
     text: string,
     { n, text: written }: ActionV1<'touch'>,
@@ -997,8 +963,12 @@ export function useAssistant({
   ): Promise<Came> => {
     const one = read.screen?.[n - 1];
     const does = async (): Promise<Came> => {
+      const pageNow = () => [readNow(), ...toldTouch(touchablesNow())].join('\n');
+      const before = pageNow();
       if (!one || !touch(one, written)) return fail('Isso não está mais na tela.', read, true);
       await settled();
+      if (!one.isField && pageNow() === before)
+        return fail(`Toquei em “${one.name}”, e nada mudou.`, read, true);
       const line = one.isField ? `Escrevi “${written}” em ${one.name}.` : `Pronto: ${one.name}.`;
       setAnswer({ kind: 'said', line, mood: 'lead' });
       remember(text, read.did, line);
@@ -1012,49 +982,6 @@ export function useAssistant({
     ];
     setAnswer({ kind: 'said', line, mood: 'ask', read: true, cards });
     return cameOf(line, read, true);
-  };
-  /** What Claude does to the page itself, or to what waits in it; null when it is another thing. */
-  const obeyed = async (text: string, read: Read): Promise<Came | null> => {
-    const { did } = read;
-    switch (did?.do) {
-      case 'move':
-        return moved(did, read);
-      case 'save':
-        return confirmed(text, read);
-      case 'touch':
-        return touched(text, did, read);
-      case 'undo':
-        goBack();
-        return cameOf('', read, true);
-      case 'drop':
-        if (work.draft) work.drop();
-        else if (waits(latest.current)) drop();
-        else close();
-        return cameOf('', read, true);
-      default:
-        return null;
-    }
-  };
-  /** What was done, for Claude to go on from it. */
-  const stepOf = ({ did, screen = [] }: Read): string => {
-    if (did?.do !== 'touch') return JSON.stringify(did);
-    const { name = '' } = screen[did.n - 1] ?? {};
-    return did.text ? `Escreveu “${did.text}” em “${name}”.` : `Tocou em “${name}”.`;
-  };
-  /** The same request, from the page as it is by now. */
-  const goOn = async (
-    text: string,
-    made: Made,
-    came: Came,
-    signal: AbortSignal,
-  ): Promise<Came | null> => {
-    const [last = ''] = made.steps!.slice(-1);
-    const isTold = !last.startsWith('{');
-    setAnswer({ kind: 'reading', line: isTold ? last : 'Vendo a tela', of: 'e continuando' });
-    await settled();
-    if (signal.aborted) return null;
-    const next = await latestTake.current(text, made);
-    return next && { ...next, cost: next.cost + came.cost };
   };
   /** What is in sight is undone first: it may not be a grade. */
   const goBack = () => {
@@ -1428,7 +1355,6 @@ export function useAssistant({
       others = spoken?.others ?? [],
       refused = '',
       isInstead,
-      steps = [],
       brings = null,
       of = null,
     }: Made,
@@ -1438,7 +1364,7 @@ export function useAssistant({
     if (teaches) learn(teaches);
     const wanted = bare(fluent(text));
     if (!wanted) return fail('Não ouvi um pedido. Pode repetir?');
-    if (!action && !steps.length && answers(text)) return cameOf('', UNREAD, true);
+    if (!action && answers(text)) return cameOf('', UNREAD, true);
     const control = new AbortController();
     const { signal } = control;
     call.current = control;
@@ -1453,33 +1379,41 @@ export function useAssistant({
     const hearing = await withEnd(known, (seen) => hear(said, how, seen, before), signal);
     if (signal.aborted) return null;
     const { is, heard } = hearing;
-    const read = async (): Promise<Read> => {
+    /** What the robot understands alone; null when it is not sure of all of it. */
+    const read = async (): Promise<Read | null> => {
       if (action) {
         const reading = await withEnd(known, (seen) => readAction(action, seen, of), signal);
         return { ...UNREAD, reading, did: action };
       }
-      if (is === 'doubt' && !steps.length) return UNREAD;
+      if (is === 'doubt') return UNREAD;
       if (heard.isLost) return { ...UNREAD, reading: notTheirs(heard.label) };
-      const now = { ...known, waiting: toFix() };
-      const asked = { known: now, page, before: talk.current, others, refused, steps };
-      return readIn(hearing, asked, signal);
+      const { isRead, reading, did } = hearing.alone;
+      return isRead ? { ...UNREAD, reading, did } : null;
     };
-    const found = await read().catch((cause: unknown) => {
+    const lost = (cause: unknown) => {
       // The robot does not stay at a request it cannot get through.
       clearTimeout(thinks);
       fail('Não consegui ler o pedido agora. Tente de novo.');
       throw cause;
-    });
+    };
+    const found = await read().catch(lost);
+    if (!found) {
+      const came = await withClaude(text, hearing, { how, others, refused, before }, signal).catch(
+        lost,
+      );
+      clearTimeout(thinks);
+      if (brings && came) bringInSight(brings);
+      return came;
+    }
     clearTimeout(thinks);
     if (signal.aborted) return null;
-    if (found.asked && 'left' in found.asked) setLeft(found.asked.left);
     const ways = { ...hearing, others };
-    if (is === 'doubt' && !steps.length) return offer(doubtOf(hearing), text, ways);
-    const came = (await obeyed(text, found)) ?? settle(text.trim(), hearing, openedAgain(found));
+    if (is === 'doubt') return offer(doubtOf(hearing), text, ways);
+    const own = obeyed(text, found);
+    if (own) return own;
+    const came = settle(text.trim(), hearing, openedAgain(found));
     if (brings) bringInSight(brings);
-    if (found.isMore && came.isDone && steps.length < STEPS && GOES_ON.has(found.did?.do))
-      return goOn(text, { spoken, others, steps: [...steps, stepOf(found)] }, came, signal);
-    if (is !== 'guess' || !came.isDone || steps.length) return came;
+    if (is !== 'guess' || !came.isDone) return came;
     const { target } = heard;
     const opened = found.reading as Reading | null;
     const goes = opened ? pageFor(opened, false) : pageOf(target);
@@ -1493,6 +1427,129 @@ export function useAssistant({
     if (reading.line.slice(0, LONGEST) !== talk.current.at(-1)?.said) return read;
     const opened = { ...did, open: true };
     return { ...read, did: opened, reading: readAction(opened, known) };
+  };
+  /** Does one thing that Claude asked for, on the page as it is by now: what came of it and, when that is more than what the
+   * robot says, what Claude is `told`. */
+  const does = async (
+    action: AssistantActionV1,
+    { text, said, how, before, asked, screen, isLast }: Doing,
+    signal: AbortSignal,
+  ): Promise<Came & { told?: string }> => {
+    const read: Read = { reading: null, did: action, asked, cost: 0, screen };
+    if (action.do === 'look') return { ...cameOf('', read, true), told: readNow() };
+    if (action.do === 'study') {
+      const lines = await withEnd(known, (seen) => numbersFor(action, seen), signal);
+      return { ...cameOf('', read, true), told: lines.join('\n') };
+    }
+    const hearing = await withEnd(known, (seen) => hear(said, how, seen, before), signal);
+    const { named, exact } = hearing.heard.said;
+    // The class was said, and of its subjects none.
+    const isOpen = action.do === 'grade' && !action.class && named !== null && !exact;
+    const meant = isOpen ? { ...action, class: named.label } : action;
+    const reading = await withEnd(known, (seen) => readAction(meant, seen, exact), signal);
+    // Something else comes after it, and the page stays as it is.
+    if (!isLast && TELLS.has(action.do) && typeof reading !== 'string')
+      return { ...cameOf('', read, true), told: wholeTold(reading) };
+    const meantRead = { ...read, reading, did: meant };
+    return (
+      (await obeyed(text, meantRead)) ?? settle(text.trim(), hearing, openedAgain(meantRead))
+    );
+  };
+  /** As the page is by now, a step after the other: each changes it. */
+  const latestOf = useRef({ does, sight: (): string[] => [] });
+  latestOf.current = {
+    does,
+    sight: () => sightOfPage({ ...known, waiting: toFix() }, page, part),
+  };
+  /** What the page is not sure of, done with Claude. */
+  const withClaude = async (
+    text: string,
+    hearing: Hearing,
+    {
+      others,
+      refused,
+      ...from
+    }: Pick<Doing, 'how' | 'before'> & { others: readonly string[]; refused: string },
+    signal: AbortSignal,
+  ): Promise<Came | null> => {
+    const { heard, aim, alone } = hearing;
+    const now = { ...known, waiting: toFix() };
+    const talked = talk.current;
+    const request = askedOf(
+      {
+        text: heard.said.text,
+        isSpoken: heard.said.isSpoken,
+        maybe: soundsIn(hearing, others, now),
+        refused,
+        about: heard.about,
+      },
+      { known: now, page, part: aim.part },
+      talked,
+    );
+    let did: AssistantActionV1 | null = null;
+    let came: Came | null = null;
+    const doing = { ...from, text, said: [text, ...others], asked: DONE };
+    /** What waits is of when it was asked: for the yes, the no and the way back, the page is as it was then. */
+    const own = does;
+    const hand = async (
+      action: AssistantActionV1,
+      how: Pick<Doing, 'screen' | 'isLast'>,
+    ): Promise<DoneOne> => {
+      const isOfThen = came === null || ['save', 'drop', 'undo'].includes(action.do);
+      const does = isOfThen ? own : latestOf.current.does;
+      const control = call.current;
+      // What it shuts or gives up on is not this request.
+      call.current = null;
+      isDoing.current = true;
+      try {
+        const doneNow = does(action, { ...doing, ...how }, signal);
+        call.current = control;
+        const { told, ...one } = await doneNow;
+        came = one;
+        if (!READS.has(action.do)) did = action;
+        const asks = isAsking(answerNow.current) || (action.do === 'grade' && action.doubt !== '');
+        if (!how.isLast && !asks) {
+          setAnswer({ kind: 'reading', line: 'Continuando', of: '' });
+          await settled();
+        }
+        return { isDone: one.isDone, told: told ?? one.said, asks };
+      } finally {
+        isDoing.current = false;
+      }
+    };
+    const ended = await doWithClaude(
+      request,
+      {
+        does: hand,
+        sight: () => latestOf.current.sight(),
+        onStep: (line) => setAnswer({ kind: 'reading', line, of: '' }),
+      },
+      signal,
+    );
+    if (!ended) return null;
+    const { last, line, cost } = ended;
+    if ('left' in last) setLeft(last.left);
+    if (last.state !== 'read')
+      return settle(text.trim(), hearing, {
+        ...UNREAD,
+        reading: cost ? null : alone.reading,
+        asked: last,
+        cost,
+      });
+    if (line !== null) {
+      const say = { do: 'say', line } as const;
+      came = await latestOf.current.does(
+        say,
+        { ...doing, screen: [], isLast: true, asked: last },
+        signal,
+      );
+      did ??= say;
+    }
+    const whole = came ?? cameOf('', UNREAD, true);
+    // However many steps it took, it is one request.
+    talk.current = talked;
+    if (whole.said) remember(text, did, whole.said);
+    return { ...whole, by: 'claude', did, cost };
   };
   const latestTake = useRef(take);
   latestTake.current = take;
@@ -1734,6 +1791,28 @@ export function useAssistant({
     ];
     setAnswer({ kind: 'said', line, mood: 'ask', read: true, cards });
     return cameOf(line, read, true);
+  };
+  /** What Claude does to the page itself, or to what waits in it; null when it is another thing. */
+  const obeyed = (text: string, read: Read): Came | Promise<Came> | null => {
+    const { did } = read;
+    switch (did?.do) {
+      case 'move':
+        return moved(did, read);
+      case 'save':
+        return confirmed(text, read);
+      case 'touch':
+        return touched(text, did, read);
+      case 'undo':
+        goBack();
+        return cameOf('', read, true);
+      case 'drop':
+        if (work.draft) work.drop();
+        else if (waits(latest.current)) drop();
+        else close();
+        return cameOf('', read, true);
+      default:
+        return null;
+    }
   };
   /** What came of a request that only answers what the robot asks; null when it is another one. */
   const replied = (text: string, { action, isCard, spoken }: Made) => {

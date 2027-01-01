@@ -85,9 +85,30 @@ function waitingTold({ saved, label, part, marks, last }: Waiting): string {
     : `Notas que esperam o sim, em ${part} e ainda sem gravar`;
   return `${what}: ${told.join('; ')}.${lately}`;
 }
+/** What is in sight, and what waits there. */
+export function sightOfPage(known: Known, page: string, part: Part | undefined): string[] {
+  const { group, termOf, inSight } = known;
+  const term = termOf(group.id);
+  const seen = known.isYear ? `no ano inteiro; nota vai no ${term.name}` : `no ${term.name}`;
+  const parts = [...term.parts, ...(term.parallel ? [term.parallel] : [])].map(({ name, max }) =>
+    max === null ? name : `${name} (${pointsText(max)})`,
+  );
+  return [
+    inSight
+      ? `Na tela: ${PAGES[page]} do ${nameOf(group)}, ${seen}. Avaliações do ${term.name} (nome e valor): ${parts.join(', ') || 'nenhuma'}. O professor está em ${part?.name ?? 'nenhuma'}.`
+      : `Na tela: ${PAGES[page]}, e nenhuma turma, ${seen}.`,
+    ...(known.seen
+      ? [
+          `O aluno que está na tela, no ${known.seen.term.name}: ${studentLine(known.seen.group, known.seen.student, known, true)}. "Esse", "ele" e "essa nota" são dele.`,
+        ]
+      : []),
+    ...(known.work ? [cardTold(known.work)] : []),
+    ...(known.waiting ? [waitingTold(known.waiting)] : []),
+  ];
+}
 /** The hour, the teacher's classes and bookings, and what is in sight. */
 function nowLines(known: Known, page: string, part: Part | undefined): string[] {
-  const { grades, group, termOf, inSight, now, booked } = known;
+  const { grades, now, booked } = known;
   const { date, weekday } = SCHOOL.today;
   const manyIn = (one: SchoolClass) => grades[one.id]!.length;
   const everyone = roomsOf(SCHOOL.classes).reduce((sum, one) => sum + manyIn(one), 0);
@@ -102,27 +123,13 @@ function nowLines(known: Known, page: string, part: Part | undefined): string[] 
       ({ lesson, day, resource }) =>
         `${resource.name} em ${shortDay(day)}, ${clock(lesson.start)}, ${nameOf(lesson.group)}`,
     );
-  const term = termOf(group.id);
-  const seen = known.isYear ? `no ano inteiro; nota vai no ${term.name}` : `no ${term.name}`;
-  const parts = [...term.parts, ...(term.parallel ? [term.parallel] : [])].map(({ name, max }) =>
-    max === null ? name : `${name} (${pointsText(max)})`,
-  );
   const lent = SCHOOL.resources.map(({ id, name }) => `${id}, ${name}`);
   return [
     // In digits: "março" is also the name of a student.
     `Agora: ${DAY_NAMES[weekday]}, ${shortDay(isoOf(date))}/${date.getFullYear()}, ${clock(now)}.`,
     `Turmas do professor, de ${subjects.join(' e ')} (turma, quantos alunos e a sala da escola; ${everyone} alunos ao todo): ${classes.join(', ')}.`,
     `Reservas do professor: ${held.join('; ') || 'nenhuma'}. Recursos para reservar (id, nome): ${lent.join('; ') || 'nenhum'}.`,
-    inSight
-      ? `Na tela: ${PAGES[page]} do ${nameOf(group)}, ${seen}. Avaliações do ${term.name} (nome e valor): ${parts.join(', ') || 'nenhuma'}. O professor está em ${part?.name ?? 'nenhuma'}.`
-      : `Na tela: ${PAGES[page]}, e nenhuma turma, ${seen}.`,
-    ...(known.seen
-      ? [
-          `O aluno que está na tela, no ${known.seen.term.name}: ${studentLine(known.seen.group, known.seen.student, known, true)}. "Esse", "ele" e "essa nota" são dele.`,
-        ]
-      : []),
-    ...(known.work ? [cardTold(known.work)] : []),
-    ...(known.waiting ? [waitingTold(known.waiting)] : []),
+    ...sightOfPage(known, page, part),
     ...(known.isAloud ? ['Voz alta: ligada. A página fala um resumo do que você responde.'] : []),
   ];
 }
@@ -178,7 +185,7 @@ export function numbersFor({ classes, who }: ActionV1<'study'>, known: Known): s
 
 /** As much as the server takes of a request, as long as somebody may speak, and of a line of grades. */
 export const LONGEST = 2000;
-/** The request with what Claude needs to say what is wanted; `numbers` are what it asked to see. */
+/** The request with what Claude needs to know what is wanted. */
 export function askedOf(
   {
     text,
@@ -191,12 +198,7 @@ export function askedOf(
   },
   { known, page, part }: { known: Known; page: string; part: Part | undefined },
   before: AssistantRequestV1['before'],
-  {
-    numbers = [],
-    touch,
-    steps,
-  }: Partial<Pick<AssistantRequestV1, 'numbers'>> & Pick<AssistantRequestV1, 'touch' | 'steps'>,
-): AssistantRequestV1 {
+): Omit<AssistantRequestV1, 'touch'> {
   return {
     text: text.slice(0, LONGEST),
     isSpoken,
@@ -206,9 +208,6 @@ export function askedOf(
     school: schoolLines(),
     now: nowLines(known, page, part),
     about: about?.id ?? null,
-    numbers: numbers.map((line) => line.slice(0, LONGEST)),
-    touch,
-    steps: steps.map((line) => line.slice(0, LONGEST)),
   };
 }
 

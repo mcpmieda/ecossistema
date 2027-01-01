@@ -1,13 +1,13 @@
+import type Anthropic from '@anthropic-ai/sdk';
 import { z } from 'zod';
-import {
-  MEASURES_V1,
-  SEAT_WAYS_V1,
-  type ActionV1,
-  type AsksLeftV1,
-  type AssistantActionV1,
-  type AssistantAnswerV1,
-  type AssistantModelV1,
-  type AssistantRequestV1,
+import type {
+  ActionV1,
+  AsksLeftV1,
+  AssistantAnswerV1,
+  AssistantCallV1,
+  AssistantModelV1,
+  AssistantRequestV1,
+  AssistantStepV1,
 } from '../../../../shared/teachers/assistant-v1';
 import { maskerV1, PRIVATE_V1, plainV1, REFS_V1 } from '../../../../shared/teachers/names-v1';
 import { inDigitsV1 } from '../../../../shared/teachers/numbers-v1';
@@ -16,15 +16,18 @@ import type {
   GradebookPostgresTransactionV1,
 } from '../../persistence/postgres/postgres-database-v1';
 import { IN_CLASSROOM_SQL_V1, MINE_SQL_V1, shiftOfV1, yesV1 } from './agenda-v1';
-import { payAskV1, takeAskV1 } from './asks-v1';
+import { goOnAskingV1, payAskV1, takeAskV1 } from './asks-v1';
 import { RULES_V1 } from './assistant-rules-v1';
+import { actionSchemaV1, callV1, toolsV1 } from './assistant-tools-v1';
+import { openThreadV1, sealThreadV1, type ThreadV1 } from './assistant-thread-v1';
 import { subjectV1 } from './portal-scope-v1';
 import { enterPortalV1, type PortalPersonV1 } from './portal-v1';
 
 /*
- * The robot of the teachers' portal with Claude (BN-DEC-159 and 161). It only says what the teacher wants:
- * the page counts, answers and checks each grade against the class, and none is saved before the teacher
- * says yes. No name of a student leaves the school, and what was asked is not kept.
+ * The robot of the teachers' portal with Claude (BN-DEC-159, 161 and 213). Claude does what the teacher asks with the
+ * tools of the page (assistant-tools-v1.ts): here it is only asked what to do next, and the page does it, in the
+ * teacher's own name, tells what came of it and waits for the next. No grade is saved before the teacher says yes. No
+ * name of a student leaves the school, and what was asked is not kept.
  */
 type TxV1 = GradebookPostgresTransactionV1;
 type Row = Record<string, unknown>;
@@ -36,123 +39,15 @@ const MODELS = {
   sonnet: { id: 'claude-sonnet-5-6', input: 2, again: 0.1, output: 10, fallbacks: 'default' },
   haiku: { id: 'claude-haiku-5-5', input: 0.1, again: 0.01, output: 0.5 },
 } as const satisfies Record<AssistantModelV1, object>;
-/** What is kept for an hour, to be read again by whoever asks next, costs twice as much the first time. */
-const KEPT = 2;
+/** What is kept for an hour, to be read again by whoever asks next, costs twice as much the first time; and for five
+ * minutes, for the steps of the same request, a fourth more. */
+const KEPT = { hour: 2, minutes: 1.25 };
 const TOO_LONG_MS = 20_000;
+/** As many times as Claude is asked for one request, and for how long: after that it says what it has. */
+const ROUNDS = 6;
+const LONGEST_MS = 25_000;
 
 const text = (most: number) => z.string().trim().min(1).max(most);
-/** Of Claude's own answer, where what it leaves out is what was not said. */
-const or = <Kind extends z.ZodType, Empty>(kind: Kind, empty: Empty) =>
-  kind.nullish().transform((value): z.output<Kind> | Empty => value ?? empty);
-const words = or(z.string(), '');
-const whole = or(z.number(), 0);
-const flag = or(z.boolean(), false);
-const floor = or(z.enum(['', 'cima', 'baixo']), '' as const).catch('');
-const list = <Kind extends z.ZodType>(kind: Kind) => or(z.array(kind), []);
-const when = or(z.coerce.string().pipe(z.enum(['', '1', '2', '3', 'year'])), '' as const);
-const first = or(z.enum(['most', 'least']), 'most' as const);
-/** One that is not in the calendar is asked for, as if it had not been said. */
-const day = z.union([z.iso.date(), z.literal('')]).catch('');
-const measure = { of: z.enum(MEASURES_V1), part: words };
-export const actionSchemaV1 = z.union([
-  z.object({
-    do: z.literal('students'),
-    classes: list(z.string()),
-    when,
-    ...measure,
-    first,
-    top: whole,
-    where: list(
-      z.object({ ...measure, is: z.enum(['>', '>=', '<', '<=', '=']), value: z.number() }),
-    ),
-    open: flag,
-  }),
-  z.object({
-    do: z.literal('student'),
-    who: list(z.string()),
-    when,
-    part: words,
-    // A page from before this field, and Claude with another measure there, ask for the whole of them.
-    of: z.enum(['', 'absences']).catch(''),
-    open: flag,
-  }),
-  z.object({
-    do: z.literal('classes'),
-    classes: list(z.string()),
-    when,
-    ...measure,
-    first,
-    why: flag,
-    open: flag,
-  }),
-  z.object({ do: z.literal('lessons'), day: whole, class: words, rooms: flag, floor }),
-  z.object({ do: z.literal('rooms'), classes: list(z.string()), floor }),
-  z.object({
-    do: z.literal('grade'),
-    class: words,
-    part: words,
-    when,
-    marks: list(
-      z.object({
-        who: z.string(),
-        value: z.union([z.number(), z.enum(['NF', 'apagar', 'tirar'])]),
-      }),
-    ),
-    rest: or(z.union([z.number(), z.literal('NF')]), null),
-    all: flag,
-    except: list(z.string()),
-    doubt: words,
-  }),
-  z.object({
-    do: z.literal('activity'),
-    classes: list(z.string()),
-    when,
-    name: words,
-    ideas: list(z.string()),
-    max: whole,
-    from: day,
-    to: day,
-  }),
-  z.object({
-    do: z.literal('seat'),
-    class: words,
-    moves: list(
-      z.object({
-        who: words,
-        to: or(z.enum(SEAT_WAYS_V1), 'desk' as const),
-        of: words,
-        line: whole,
-        desk: whole,
-      }),
-    ),
-    asks: flag,
-  }),
-  z.object({ do: z.literal('book'), wish: words, day: whole, class: words, gives: flag }),
-  z.object({
-    do: z.literal('open'),
-    page: or(
-      z.enum(['', 'hoje', 'sala', 'mapa', 'notas', 'semana', 'calendario', 'nuvem', 'escola']),
-      '' as const,
-    ),
-    class: words,
-    term: whole,
-    lens: or(z.enum(['', 'ajuda', 'falta', 'regua']), '' as const),
-    day: words,
-  }),
-  z.object({
-    do: z.literal('move'),
-    to: z.enum(['down', 'up', 'start', 'end', 'back', 'close']),
-    little: flag,
-  }),
-  z.object({ do: z.enum(['save', 'drop', 'undo']) }),
-  z.object({ do: z.literal('touch'), n: whole, text: words }),
-  z.object({ do: z.literal('aloud'), on: flag }),
-  z.object({ do: z.literal('study'), classes: list(z.string()), who: list(z.string()), when }),
-  z.object({ do: z.literal('ask'), line: z.string(), choices: list(z.string()) }),
-  z.object({ do: z.literal('say'), line: z.string() }),
-]) satisfies z.ZodType<AssistantActionV1>;
-const answerSchema = z.object({ action: actionSchemaV1, more: flag });
-
 export const assistantRequestSchemaV1 = z
   .object({
     text: text(2000),
@@ -171,11 +66,24 @@ export const assistantRequestSchemaV1 = z
       .string()
       .regex(/^[1-9]\d{0,9}$/u)
       .nullable(),
-    numbers: z.array(text(2000)).max(140),
-    touch: z.array(text(4000)).max(60).default([]),
-    steps: z.array(text(2000)).max(8).default([]),
+    touch: z.array(text(4000)).max(60),
   })
   .strict() satisfies z.ZodType<AssistantRequestV1>;
+/** All that is read of a few classes, and what was said before it. */
+export const STEP_MOST_V1 = 1_000_000;
+export const assistantStepSchemaV1 = z
+  .object({
+    thread: z.string().min(1).max(600_000),
+    came: z
+      .array(
+        z
+          .object({ id: text(100), told: z.string().trim().max(60_000), isDone: z.boolean() })
+          .strict(),
+      )
+      .max(20),
+    touch: z.array(text(4000)).max(60),
+  })
+  .strict() satisfies z.ZodType<AssistantStepV1>;
 
 type SchoolV1 = {
   model: AssistantModelV1;
@@ -241,16 +149,18 @@ async function peopleV1(tx: TxV1, year: number) {
     ],
   };
 }
-/** Counts one more request of today, unless the day's or the month's are over. */
+/** Counts one more request of today, unless the day's or the month's are over. What only goes on with one counts as none,
+ * and ends with the month's. */
 export async function takeTurnV1(
   database: GradebookPostgresTransactionalPortV1,
   person: PortalPersonV1,
   about: string | null,
+  isNew = true,
 ): Promise<SchoolV1 | Exclude<AssistantAnswerV1, { state: 'read' }>> {
   return database.transaction(async (tx) => {
     const entry = await enterPortalV1(tx, person, about === null ? undefined : Number(about));
     const of = about === null ? null : (await subjectV1(tx, entry, about)).classId;
-    const asks = await takeAskV1(tx, person.oid);
+    const asks = isNew ? await takeAskV1(tx, person.oid) : await goOnAskingV1(tx, person.oid);
     if ('state' in asks) return asks;
     const own = await tx.query<Row>(`SELECT DISTINCT turma_id FROM (${MINE_SQL_V1}) m`, [
       entry.year,
@@ -265,23 +175,67 @@ export async function takeTurnV1(
   });
 }
 
-type SaidV1 = {
-  stop_reason: string | null;
-  content: readonly { type: string; text?: string }[];
-};
+type MessageV1 = Anthropic.Beta.BetaMessage;
+/** What Claude answers, whatever it is, and what it cost; nothing when it is away. */
+async function claudeV1(
+  apiKey: string,
+  chosen: AssistantModelV1,
+  what: Pick<
+    Anthropic.Beta.MessageCreateParamsNonStreaming,
+    'system' | 'messages' | 'tools' | 'tool_choice' | 'cache_control'
+  >,
+): Promise<{ micros: number; answer: MessageV1 | null }> {
+  const { id: model, input, again, output, ...more } = MODELS[chosen];
+  try {
+    // Only here: the rest of the Centro starts without the library.
+    const { default: Anthropic } = await import('@anthropic-ai/sdk');
+    const client = new Anthropic({ apiKey, timeout: TOO_LONG_MS, maxRetries: 1 });
+    const answer = await client.beta.messages.create({
+      ...more,
+      ...what,
+      model,
+      max_tokens: 8000,
+      betas: ['server-side-fallback-2026-07-01'],
+      output_config: { effort: 'low' },
+    });
+    const { usage } = answer;
+    const kept = usage.cache_creation_input_tokens ?? 0;
+    const minutes = usage.cache_creation?.ephemeral_5m_input_tokens ?? 0;
+    const micros = Math.ceil(
+      (usage.input_tokens + (kept - minutes) * KEPT.hour + minutes * KEPT.minutes) * input +
+        (usage.cache_read_input_tokens ?? 0) * again +
+        usage.output_tokens * output,
+    );
+    return { micros, answer };
+  } catch (cause) {
+    // What failed, and nothing of the request.
+    const { status, name } = cause as Error & { status?: number };
+    console.error('assistant-away', status ?? name);
+    return { micros: 0, answer: null };
+  }
+}
+const saidIn = ({ content }: MessageV1) =>
+  content.map((block) => (block.type === 'text' ? block.text : '')).join('');
 /** What was answered, in the form it has to have; nothing when it was cut off or declined, or is out of it. The form
  * is in the rules, and is checked here: the one the service enforces does not take so many kinds of action
  * in every model. */
-function formIn<Form>({ stop_reason: end, content }: SaidV1, form: z.ZodType<Form>): Form | null {
-  const said = content.map(({ type, text: piece }) => (type === 'text' ? piece : '')).join('');
-  if (end !== 'end_turn') return null;
+function formIn<Form>(answer: MessageV1, form: z.ZodType<Form>): Form | null {
+  const said = saidIn(answer);
+  if (answer.stop_reason !== 'end_turn') return null;
   try {
     return form.parse(JSON.parse(said.slice(said.indexOf('{'), said.lastIndexOf('}') + 1)));
   } catch {
     return null;
   }
 }
-/** What Claude says is wanted, and what it cost: also when nothing of it can be used. The rules and the
+/** What is the same for whoever asks next, kept for an hour with the tools and the rules before it. */
+const keptV1 = (school: string) =>
+  ({
+    type: 'text',
+    text: school,
+    cache_control: { type: 'ephemeral', ttl: '1h' },
+  }) as const;
+/** What Claude says is wanted, as one action, and what it cost: also when nothing of it can be used. The rules and the
  * school, the same for whoever asks next, are kept by it for an hour. */
 export async function readRequestV1<Form extends { action: unknown }>(
   apiKey: string,
@@ -292,50 +246,19 @@ export async function readRequestV1<Form extends { action: unknown }>(
     request,
     form,
   }: { rules: string; school: string; request: string; form: z.ZodType<Form> },
-): Promise<{ micros: number; action: Form['action'] | null; found: Form | null }> {
-  const { id: model, input, again, output, ...more } = MODELS[chosen];
-  let micros = 0;
-  try {
-    // Only here: the rest of the Centro starts without the library.
-    const { default: Anthropic } = await import('@anthropic-ai/sdk');
-    const client = new Anthropic({ apiKey, timeout: TOO_LONG_MS, maxRetries: 1 });
-    const ask = async () => {
-      const answer = await client.beta.messages.create({
-        ...more,
-        model,
-        max_tokens: 8000,
-        betas: ['server-side-fallback-2026-07-01'],
-        system: rules,
-        output_config: { effort: 'low' },
-        messages: [
-          {
-            role: 'user',
-            content: [
-              { type: 'text', text: school, cache_control: { type: 'ephemeral', ttl: '1h' } },
-              { type: 'text', text: request },
-            ],
-          },
-        ],
-      });
-      const { usage } = answer;
-      micros += Math.ceil(
-        (usage.input_tokens + (usage.cache_creation_input_tokens ?? 0) * KEPT) * input +
-          (usage.cache_read_input_tokens ?? 0) * again +
-          usage.output_tokens * output,
-      );
-      return answer;
-    };
-    const answer = await ask();
-    let found = formIn(answer, form);
-    // Out of its form, which seldom happens, it is asked once more.
-    if (!found && answer.stop_reason === 'end_turn') found = formIn(await ask(), form);
-    return { micros, action: found?.action ?? null, found };
-  } catch (cause) {
-    // What failed, and nothing of the request.
-    const { status, name } = cause as Error & { status?: number };
-    console.error('assistant-away', status ?? name);
-    return { micros, action: null, found: null };
-  }
+): Promise<{ micros: number; action: Form['action'] | null }> {
+  const ask = () =>
+    claudeV1(apiKey, chosen, {
+      system: rules,
+      messages: [{ role: 'user', content: [keptV1(school), { type: 'text', text: request }] }],
+    });
+  const { micros, answer } = await ask();
+  const found = answer && formIn(answer, form);
+  if (found || answer?.stop_reason !== 'end_turn') return { micros, action: found?.action ?? null };
+  // Out of its form, which seldom happens, it is asked once more.
+  const again = await ask();
+  const second = again.answer && formIn(again.answer, form);
+  return { micros: micros + again.micros, action: second?.action ?? null };
 }
 
 /** The students of a piece of text, in no order. */
@@ -419,6 +342,8 @@ const isFormer = ([one]: readonly SchoolV1['students'][number][]) => one!.code =
 const masksOf = (
   { students, former, about, own }: Pick<SchoolV1, 'students' | 'former' | 'about' | 'own'>,
   heard: boolean,
+  /** The names of other years, as they were written, in the order of their marks. */
+  written: string[] = [],
 ) => {
   const here = students.filter(({ isHere }) => isHere);
   const circles = [
@@ -427,7 +352,6 @@ const masksOf = (
     students,
     former,
   ];
-  const written: string[] = [];
   const markOf = (name: string, who: readonly SchoolV1['students'][number][]) => {
     if (!isFormer(who)) return who.map(refOf).join('|');
     if (!written.includes(name)) written.push(name);
@@ -465,7 +389,117 @@ export const withNamesV1 = <Value>(value: Value, back: (text: string) => string)
   ) as Value;
 };
 
-/** What a request asks for, as Claude reads it: one more of today's, and what it cost in the month. */
+/** "Arredonda a de quem está abaixo" names nobody: whose they are, Claude read for this same request. */
+const OF_MANY =
+  /\b(?:tod[oa]s|cada|alun[oa]s|abaixo|acima|entre|menos de|mais de|(?:[oa]s|aqueles|aquelas|quem) (?:que |n[aã]o )?(?:est|t[aá]|ficou|ficaram|tem|t[eê]m|tir|falt|fez|fizeram|entreg))\b|\b(?:est|t[aá]|tir|falt|entreg)\w* (?:abaixo|acima|sem nota)/iu;
+function isTheirsV1(
+  action: ActionV1<'grade'>,
+  { said, earlier, messages }: ThreadV1,
+  code: string | undefined,
+): boolean {
+  if (isOfWhoWasSaidV1(action, said, code, earlier)) return true;
+  if (!OF_MANY.test(said) || (action.rest !== null && !REST.test(said))) return false;
+  const read = new Set(
+    messages
+      .flatMap(({ content }) => (typeof content === 'string' ? [] : content))
+      .flatMap((block) => (block?.type === 'tool_result' ? refsIn(String(block.content)) : [])),
+  );
+  return action.marks.every(({ who }) => refsIn(who).every((ref) => read.has(ref)));
+}
+/** What Claude hears of a call that the page is not asked for. */
+const REFUSED = {
+  form: 'Não foi feito: formato errado. Confira os campos da ferramenta.',
+  theirs:
+    'Não foi feito: há nota de quem o professor não citou. Se ele falou de um grupo, leia antes com study quem é desse grupo. Se um nome não foi entendido, mande o trecho em doubt.',
+  after: 'Não foi feito, porque o de antes não deu certo ou já encerrou o pedido.',
+};
+const SCREEN = 'A tela agora';
+/** The page does not take an answer that sends the teacher to do it. */
+const SENT =
+  'Aviso da página: o professor não quer fazer com a mão, nem dizer de outro jeito. Faça você, com as ferramentas. Se não há como, diga o que dá para fazer, sem mandar tocar.';
+const screenV1 = (touch: readonly string[], mask: (text: string) => string) =>
+  `<tela>\n${touch.map(mask).join('\n')}\n</tela>`;
+
+type AskedOfV1 = {
+  database: GradebookPostgresTransactionalPortV1;
+  apiKey: string;
+  person: PortalPersonV1;
+  turn: SchoolV1;
+};
+/** What comes next in a request: what the page is to do now, or the last words. */
+async function goesOnV1(
+  { database, apiKey, person, turn }: AskedOfV1,
+  thread: ThreadV1,
+  back: (text: string) => string,
+): Promise<AssistantAnswerV1> {
+  const code = turn.students.find(({ classId }) => classId === turn.about)?.code;
+  const { messages } = thread;
+  let cost = 0;
+  const ask = async () => {
+    const isOver =
+      messages.filter(({ role }) => role === 'assistant').length >= ROUNDS - 1 ||
+      Date.now() - thread.at > LONGEST_MS;
+    const { micros, answer } = await claudeV1(apiKey, turn.model, {
+      system: rulesOf(turn),
+      tools: toolsV1(),
+      tool_choice: { type: isOver ? 'none' : 'auto' },
+      // The steps of the same request are read again in a moment.
+      cache_control: { type: 'ephemeral' },
+      messages,
+    });
+    cost += micros;
+    return answer;
+  };
+  const read = (calls: readonly AssistantCallV1[], line: string, sealed: string) =>
+    ({ state: 'read', calls, line, thread: sealed, left: turn.left, cost }) as const;
+  const next = async (): Promise<AssistantAnswerV1> => {
+    const answer = await ask();
+    if (!answer) return { state: 'away' };
+    messages.push({ role: 'assistant', content: answer.content });
+    if (answer.stop_reason === 'end_turn') {
+      const line = saidIn(answer).trim();
+      return line ? read([], back(line), await sealThreadV1(apiKey, thread)) : { state: 'away' };
+    }
+    // Cut off or declined, nothing that it asked for is done.
+    if (answer.stop_reason !== 'tool_use') return { state: 'away' };
+    thread.refused = {};
+    const calls = answer.content.flatMap((block): AssistantCallV1[] => {
+      if (block.type !== 'tool_use') return [];
+      const { id, name, input } = block;
+      const call = callV1(name, input);
+      const isTheirs = call?.action.do !== 'grade' || isTheirsV1(call.action, thread, code);
+      if (call && isTheirs) return [{ id, ...call, action: withNamesV1(call.action, back) }];
+      thread.refused[id] = call ? REFUSED.theirs : REFUSED.form;
+      return [];
+    });
+    if (calls.length) return read(calls, '', await sealThreadV1(apiKey, thread));
+    messages.push({ role: 'user', content: resultsV1(thread, []) });
+    return next();
+  };
+  const answer = await next();
+  await payAskV1(database, person.oid, cost);
+  return answer;
+}
+/** What came of every call of the last answer, as Claude has to be told: of all of them, and in one message. */
+function resultsV1(
+  { messages, refused }: ThreadV1,
+  came: AssistantStepV1['came'],
+): Anthropic.Beta.BetaToolResultBlockParam[] {
+  const { content = [] } = messages.at(-1) ?? {};
+  const calls = typeof content === 'string' ? [] : content;
+  return calls.flatMap((block) => {
+    if (block.type !== 'tool_use') return [];
+    const done = came.find(({ id }) => id === block.id);
+    return {
+      type: 'tool_result',
+      tool_use_id: block.id,
+      content: done?.told || (done ? 'Feito.' : (refused[block.id] ?? REFUSED.after)),
+      is_error: !done?.isDone,
+    };
+  });
+}
+
+/** What a teacher asks for: one more of today's requests, and what it cost in the month. */
 export async function askAssistantV1(
   database: GradebookPostgresTransactionalPortV1,
   apiKey: string | undefined,
@@ -475,46 +509,73 @@ export async function askAssistantV1(
   if (!apiKey) return { state: 'off' };
   const turn = await takeTurnV1(database, person, request.about);
   if ('state' in turn) return turn;
-  const { mask, back } = masksOf(turn, request.isSpoken);
+  const former: string[] = [];
+  const { mask, back } = masksOf(turn, request.isSpoken, former);
   const said = mask(request.text);
+  const earlier = request.before.map(({ asked }) => mask(asked));
   const lines = [
     request.now.map(mask).join('\n'),
-    ...request.before.map(({ asked, did, said: answered }) =>
+    request.touch.length && screenV1(request.touch, mask),
+    ...request.before.map(({ did, said: answered }, at) =>
       [
-        `Antes, o professor disse: ${mask(asked)}`,
+        `Antes, o professor disse: ${earlier[at]}`,
         did && `Você fez: ${mask(JSON.stringify(did))}`,
         `A resposta foi: ${mask(answered)}`,
       ]
         .filter(Boolean)
         .join('\n'),
     ),
-    request.touch.length && `<tela>\n${request.touch.map(mask).join('\n')}\n</tela>`,
     `Pedido do professor${request.isSpoken ? ', falado' : ''}:\n${said}`,
     request.maybe.length && `Pelo som, pode ser: ${request.maybe.map(mask).join('; ')}.`,
     request.refused &&
-      `A página já perguntou “${mask(request.refused)}”, e o professor disse que não é nada disso. Não responda com nenhuma dessas opções: procure outro sentido e, sem achar, pergunte com "ask".`,
-    request.numbers.length &&
-      `Os números que você pediu. Responda agora com "say":\n${request.numbers.map(mask).join('\n')}`,
-    request.steps.length &&
-      `Deste pedido, você já fez, nesta ordem:\n${request.steps.map(mask).join('\n')}\nA <tela> já é a de agora. Continue de onde parou, sem repetir; se já está feito, "say" em poucas palavras.`,
+      `A página já perguntou “${mask(request.refused)}”, e o professor disse que não é nada disso: procure outro sentido.`,
   ];
-  const { micros, action, found } = await readRequestV1(apiKey, turn.model, {
-    rules: rulesOf(turn),
-    school: [...turn.facts, ...request.school].join('\n'),
-    request: lines.filter(Boolean).join('\n\n'),
-    form: answerSchema,
-  });
-  await payAskV1(database, person.oid, micros);
-  if (!action) return { state: 'away' };
-  const code = turn.students.find(({ classId }) => classId === turn.about)?.code;
-  // A grade of somebody else is as good as a request that was not understood: none of it is taken.
-  const earlier = request.before.map(({ asked }) => mask(asked));
-  const isTheirs = action.do !== 'grade' || isOfWhoWasSaidV1(action, said, code, earlier);
-  return {
-    state: 'read',
-    action: isTheirs ? withNamesV1(action, back) : { ...action, marks: [], rest: null, doubt: ' ' },
-    more: found?.more ?? false,
-    left: turn.left,
-    cost: micros,
+  const thread: ThreadV1 = {
+    oid: person.oid,
+    at: Date.now(),
+    about: request.about,
+    said,
+    earlier,
+    former,
+    refused: {},
+    messages: [
+      {
+        role: 'user',
+        content: [
+          keptV1([...turn.facts, ...request.school].join('\n')),
+          { type: 'text', text: lines.filter(Boolean).join('\n\n') },
+        ],
+      },
+    ],
   };
+  return goesOnV1({ database, apiKey, person, turn }, thread, back);
+}
+/** What comes after what the page did. */
+export async function stepAssistantV1(
+  database: GradebookPostgresTransactionalPortV1,
+  apiKey: string | undefined,
+  person: PortalPersonV1,
+  { thread: sealed, came, touch }: AssistantStepV1,
+): Promise<AssistantAnswerV1> {
+  if (!apiKey) return { state: 'off' };
+  const thread = await openThreadV1(apiKey, sealed, person.oid);
+  if (!thread) return { state: 'away' };
+  const turn = await takeTurnV1(database, person, thread.about, false);
+  if ('state' in turn) return turn;
+  // What is on the page is written there, and not heard.
+  const { mask, back } = masksOf(turn, false, thread.former);
+  const told = came.map((one) => ({ ...one, told: mask(one.told) }));
+  const results = resultsV1(thread, told);
+  const isSent = results.length === 0;
+  thread.messages.push({
+    role: 'user',
+    content: [
+      ...results,
+      ...(isSent ? [{ type: 'text' as const, text: SENT }] : []),
+      ...(touch.length
+        ? [{ type: 'text' as const, text: `${SCREEN}:\n${screenV1(touch, mask)}` }]
+        : []),
+    ],
+  });
+  return goesOnV1({ database, apiKey, person, turn }, thread, back);
 }

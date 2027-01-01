@@ -180,7 +180,8 @@ function Reminders() {
     void keep(list.map((item) => (item.id === id ? { ...item, done: !item.done } : item)));
   return (
     <Part title="Meus lembretes" className="th-notes">
-      <ul>
+      {/* They are only of the teacher (BN-DEC-157). */}
+      <ul data-robot="off">
         {list.map(({ id, text: note, done }) => (
           <li key={id} data-done={done}>
             <label>

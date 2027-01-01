@@ -78,6 +78,13 @@ export async function takeAskV1(
   );
   return { ...asks, left: leftAfter(1) };
 }
+/** The same for what only goes on with a request of today: it counts as none, and ends with the month's. */
+export async function goOnAskingV1(tx: TxV1, oid: string): ReturnType<typeof takeAskV1> {
+  const { on, leftAfter, ...asks } = await asksV1(tx, oid);
+  const left = leftAfter(0);
+  if (!on) return { state: 'off' };
+  return left.until === 'month' && !left.many ? { state: 'over', left } : { ...asks, left };
+}
 /** Adds to the month what was asked today cost. */
 export async function payAskV1(database: Pick<TxV1, 'executeNative'>, oid: string, micros: number) {
   if (!micros) return;

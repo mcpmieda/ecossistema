@@ -153,6 +153,8 @@ function toldOf(action: AssistantActionV1, known: Known, named: SchoolClass | nu
     case 'drop':
     case 'undo':
     case 'touch':
+    // And what only Claude reads.
+    case 'look':
       return { line: '' };
     case 'aloud':
       return { line: '', aloud: action.on };

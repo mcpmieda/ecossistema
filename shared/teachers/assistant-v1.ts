@@ -2,10 +2,10 @@ import type { MomentV1 } from './moment-v1';
 import type { PaperEndV1 } from './paper-v1';
 
 /*
- * What the robot of the teachers' portal asks of Claude when it does not understand a request by itself
- * (BN-DEC-159 and 161). Claude says what is wanted, as one action, and sees no grade for it: the page has
- * them all, does the counting and answers. Only what takes thinking over the grades goes with them, in a
- * second request (`study`). No name of a student goes: each one is the class and the number in the call
+ * What the robot of the teachers' portal asks of Claude when it is not sure of a request by itself (BN-DEC-159, 161
+ * and 213). Claude does it with tools, which are the actions below: it says which, the page does them, in the
+ * teacher's own name, and tells it what came of each, until the request is done. The page does the counting, and asks
+ * the teacher before a grade goes in. No name of a student goes: each one is the class and the number in the call
  * ("8A:4"), and the page puts the names back.
  */
 /** The models of Claude the school may choose for it. */
@@ -158,8 +158,11 @@ export type AssistantActionV1 =
   | { do: 'undo' }
   /** One of the things that the page said there are to be touched, by its number; with `text`, a field to write in. */
   | { do: 'touch'; n: number; text: string }
+  /** What is written on the page right now, for Claude to read. */
+  | { do: 'look' }
   /** To answer out loud from now on, or only on the page. */
   | { do: 'aloud'; on: boolean }
+  /** The grades of some classes, or of some students, for Claude to read. */
   | { do: 'study'; classes: string[]; who: string[]; when: WhenV1 }
   | { do: 'ask'; line: string; choices: string[] }
   | { do: 'say'; line: string };
@@ -184,20 +187,34 @@ export type AssistantRequestV1 = {
   /** The class it is about, by its id: the one that was named or, without it, the one in sight; none on a
    * page of all of them. A name is first of a student of it. */
   about: string | null;
-  /** What Claude asked to see of the grades, to answer now. */
-  numbers: readonly string[];
   /** What there is to be touched, each piece of the page in a line, with its number. */
   touch: readonly string[];
-  /** What was done already of this same request, step by step. */
-  steps: readonly string[];
 };
+/** What came of what Claude asked for, for it to go on. */
+export type AssistantStepV1 = {
+  /** As it came with the calls: the school signed it, and takes no other. */
+  thread: string;
+  /** In words, one for each call that was done or could not be. With none, its answer sent the teacher to touch the page
+   * himself, which is not taken. */
+  came: readonly { id: string; told: string; isDone: boolean }[];
+  /** What there is to be touched now; none when it is as it was. */
+  touch: readonly string[];
+};
+/** One of its tools, called. Once an action that `ends` is done, and the page saw that it is, so is the request. */
+export type AssistantCallV1 = { id: string; action: AssistantActionV1; ends: boolean };
 /** How many more requests there are, and when they come back: the person's own at midnight, the
  * school's with the month. They are `ending` from nine in ten on: before it nobody is told. */
 export type AsksLeftV1 = { many: number; until: 'day' | 'month'; ending: boolean };
 export type AssistantAnswerV1 =
-  /** What it `cost` is in millionths of a dollar. */
-  /** With `more`, it is done and Claude wants to see the page again, to go on with the same request. */
-  | { state: 'read'; action: AssistantActionV1; more?: boolean; left: AsksLeftV1; cost: number }
+  /** What is to be done, one after the other, or its last `line`. What it `cost` is in millionths of a dollar. */
+  | {
+      state: 'read';
+      calls: readonly AssistantCallV1[];
+      line: string;
+      thread: string;
+      left: AsksLeftV1;
+      cost: number;
+    }
   | { state: 'over'; left: AsksLeftV1 }
   /** Claude did not answer, or not in a way that can be used. */
   | { state: 'away' }

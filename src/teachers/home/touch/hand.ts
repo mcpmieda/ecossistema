@@ -13,10 +13,9 @@ const SAVES = asWords('gravar|salvar|lancar|criar|enviar|mandar|publicar');
 const TO_SAVE = asWords(
   '(?:grav|salv|lanc|cri|envi|mand|publi|confirm|conclu|termin)[a-z]+|pode|pronto|ok|sim|faz|faca|bota|coloca|poe|muda|troca',
 );
-export const asksFirst = ({ name }: Touchable, text: string): boolean => {
-  const called = plainV1(name);
-  return ENDS.test(called) || (SAVES.test(called) && !TO_SAVE.test(plainV1(text)));
-};
+export const putsIn = ({ name }: Touchable): boolean => SAVES.test(plainV1(name));
+export const asksFirst = (one: Touchable, text: string): boolean =>
+  ENDS.test(plainV1(one.name)) || (putsIn(one) && !TO_SAVE.test(plainV1(text)));
 
 let isTouching = false;
 /** While it is the robot who touches: what it has to say of it stays. */
@@ -76,14 +75,3 @@ export const isSent = (line: string, text: string): boolean => {
   const said = plainV1(line);
   return (SENDS.test(said) || CANNOT.test(said)) && !TEACHES.test(plainV1(text));
 };
-/** What the teacher was sent to touch, when it is there: the longest name that is in the line. */
-export function sentTo(line: string, all: readonly Touchable[]): number | null {
-  const said = plainV1(line);
-  if (!SENDS.test(said)) return null;
-  const found = all
-    .map(({ name, isField }, at) => ({ at, name: plainV1(name), isField }))
-    .filter(({ name, isField }) => !isField && name.length > 3 && asWords(escaped(name)).test(said))
-    .sort((one, other) => other.name.length - one.name.length);
-  return found[0] ? found[0].at + 1 : null;
-}
-const escaped = (words: string) => words.replace(/[.*+?^${}()|[\]\\]/gu, String.raw`\$&`);

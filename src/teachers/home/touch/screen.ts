@@ -25,9 +25,11 @@ const TOUCHED = [
     (role) => `[role="${role}"]`,
   ),
 ].join();
-/** Whose grades and seats they are is for the grades and for the seats: here nobody is touched by chance. And the robot does
- * not touch itself. */
-const LEFT_OUT = '[data-student], [data-robot="off"], .ta, [aria-hidden="true"], [inert]';
+/** What the robot neither reads nor touches: itself, and what is only of the teacher. */
+const NOT_ITS = '[data-robot="off"], .ta, [aria-hidden="true"], [inert]';
+/** Whose grades and seats they are is for the grades and for the seats: here nobody is touched by chance, and a grade, which
+ * is saved as it is typed, is never typed. Nor is the yes to what the robot itself asked. */
+const LEFT_OUT = `[data-student], .tp-field, .nv-proposal, ${NOT_ITS}`;
 const PIECES =
   ':is(dialog, [role="dialog"], [role="menu"], [role="listbox"], [role="radiogroup"], [role="tablist"], nav, section, aside, fieldset, form, main, [role="group"], [role="region"])';
 const LONGEST = 60;
@@ -81,6 +83,28 @@ const isThere = (element: HTMLElement): boolean =>
   !element.closest(LEFT_OUT) &&
   !element.matches(':disabled, [aria-disabled="true"]') &&
   getComputedStyle(element).visibility !== 'hidden';
+
+/** What is one line to who reads it. */
+const LINES = 'tr, li, p, h1, h2, h3, h4, button, a, label, dt, dd, summary, div, section, article';
+const MOST_READ = 8000;
+/** All that is written on the page now, as far down as it goes, a piece in each line. */
+export function readNow(): string {
+  const lines = new Map<Element, string[]>();
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  while (walker.nextNode()) {
+    const { data, parentElement: parent } = walker.currentNode as Text;
+    const line = parent?.closest(LINES);
+    if (!line || !tidy(data) || parent!.closest(`${NOT_ITS}, script, style`)) continue;
+    if (!parent!.getClientRects().length) continue;
+    lines.set(line, [...(lines.get(line) ?? []), tidy(data)]);
+  }
+  for (const field of document.querySelectorAll<HTMLInputElement>(FIELDS))
+    if (field.value && isThere(field)) lines.set(field, [`${nameOf(field)}: ${field.value}`]);
+  return [...lines.values()]
+    .map((pieces) => pieces.join(' '))
+    .join('\n')
+    .slice(0, MOST_READ);
+}
 
 /** As many as are told, of the page and of each piece of it: a week of rooms to book has one for each lesson. */
 const MOST = 120;

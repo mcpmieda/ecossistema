@@ -27,7 +27,13 @@ import {
   keepAfterV1,
   keepAskedV1,
 } from '../application/teachers/asked-v1';
-import { askAssistantV1, assistantRequestSchemaV1 } from '../application/teachers/assistant-v1';
+import {
+  askAssistantV1,
+  assistantRequestSchemaV1,
+  assistantStepSchemaV1,
+  STEP_MOST_V1,
+  stepAssistantV1,
+} from '../application/teachers/assistant-v1';
 import { readClassHistoryV1 } from '../application/teachers/class-history-v1';
 import {
   paperPhotoSchemaV1,
@@ -214,6 +220,10 @@ export async function handleTeachersPortalRequestV1(
     if (url.searchParams.has('pedido')) {
       const asked = await sentV1(request, assistantRequestSchemaV1);
       return answer(await askAssistantV1(database, env.ANTHROPIC_API_KEY, person, asked));
+    }
+    if (url.searchParams.has('passo')) {
+      const step = await sentV1(request, assistantStepSchemaV1, STEP_MOST_V1);
+      return answer(await stepAssistantV1(database, env.ANTHROPIC_API_KEY, person, step));
     }
     const change = teachersPortalChangeSchemaV1.safeParse(await readBoundedJson(request, 65_536));
     if (!change.success)
