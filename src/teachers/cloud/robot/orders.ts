@@ -61,8 +61,25 @@ const PLACES: readonly (readonly [way: RegExp, to: Extract<CloudOrderV1, { do: '
   [UP, 'up'],
 ];
 
+/** What is said in letters and written in numbers: "terceiro trimestre" is the 3º TRI of a name. */
+const WRITTEN: Readonly<Record<string, string>> = {
+  primeiro: '1',
+  primeira: '1',
+  segundo: '2',
+  segunda: '2',
+  terceiro: '3',
+  terceira: '3',
+  quarto: '4',
+  quarta: '4',
+  sexto: '6',
+  setimo: '7',
+  oitavo: '8',
+  nono: '9',
+  trimestre: 'tri',
+  bimestre: 'bim',
+};
 /** "As prova" is of the Provas. */
-const oneOf = (word: string) => (word.length > 3 ? word.replace(/s$/u, '') : word);
+const oneOf = (word: string) => WRITTEN[word] ?? (word.length > 3 ? word.replace(/s$/u, '') : word);
 /** The ones in the list that have all of these words; of several, the one that is called only so. */
 function called(items: readonly CloudItemV1[], text: string): number[] {
   const wanted = wordsOf(text).map(oneOf);
@@ -260,7 +277,9 @@ export function orderIn(
 export function soughtIn(text: string): string | null {
   const said = bareOf(wordsOf(fluent(text)).join(' '));
   const name = nameIn(OPENS.exec(said)?.[1] ?? '');
-  return isShort(name || undefined, LONGEST.search) ? name : null;
+  if (!isShort(name || undefined, LONGEST.search)) return null;
+  const inNumbers = (word: string) => (/^\d$/u.test(WRITTEN[word] ?? '') ? WRITTEN[word]! : word);
+  return name.split(' ').map(inNumbers).join(' ');
 }
 /** The ones with that name, by their places in the list. */
 export const calledIn = (items: readonly CloudItemV1[], name: string) => called(items, name);

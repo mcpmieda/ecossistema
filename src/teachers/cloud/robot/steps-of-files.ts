@@ -176,7 +176,7 @@ export function stepsFor(about: About) {
     if (open?.item.id === item.id && canEditHere(item)) {
       // With nothing to change, it is to save what was changed before.
       const isAsked = edits.length === 0;
-      if (!isAsked) await document.changes(edits);
+      if (!isAsked && !(await document.changes(edits))) return told('Já está assim.');
       return {
         kind: 'change',
         line: said,

@@ -190,8 +190,10 @@ export function useDocument(
     else some.set(at, next);
     put({ edits: some });
   };
-  /** Some changes at once, seen on the page before they are saved. */
-  const changes = async (some: readonly CloudEditV1[]): Promise<void> => {
+  /** How many times the robot changed it: what was being typed is let go of. */
+  const [turn, setTurn] = useState(0);
+  /** Some changes at once, seen on the page before they are saved; whether there is anything to save. */
+  const changes = async (some: readonly CloudEditV1[]): Promise<boolean> => {
     const found = await words();
     const before = now.current.edits;
     const next = withEdits(found, before, some);
@@ -201,7 +203,9 @@ export function useDocument(
     );
     eve.current = new Map(touched.map((at) => [at, before.get(at)]));
     setOpen(true);
+    setTurn((count) => count + 1);
     put({ edits: next });
+    return next.size > 0;
   };
   /** Takes back the last of them: what was changed by hand in other places stays. */
   const takeBack = (): boolean => {
@@ -278,6 +282,7 @@ export function useDocument(
     isSettling,
     /** Something was changed and not saved. */
     isPending,
+    turn,
     open,
     /** Lets go of what was not saved. */
     drop: () => put({ edits: NONE }),

@@ -278,7 +278,7 @@ export function Viewer({
   const [picked, setPicked] = useState<string | null>(null);
   const box = useRef<HTMLDivElement>(null);
   const isEditing = document.isOpen;
-  useEffect(() => setPicked(null), [item.id, isEditing, document.isSettling]);
+  useEffect(() => setPicked(null), [item.id, isEditing, document.isSettling, document.turn]);
   useEffect(() => {
     const from = window.document.activeElement;
     box.current?.focus({ preventScroll: true });

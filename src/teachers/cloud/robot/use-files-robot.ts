@@ -255,16 +255,17 @@ export function useFilesRobot(files: Files): {
         things: ofFound(found, at).slice(0, FOUND),
       };
     }
-    /** "Abre a prova do 7B", which is in another folder: when only one has that name, it opens at once. */
-    async function inOtherFolders(text: string): Promise<Queued | null> {
+    /** "Abre a prova do 7B", which is in another folder: what there is with that name, and the only one that has all of
+     * it, which opens at once. */
+    async function inOtherFolders(text: string): Promise<{ found: Seen; n: number | null } | null> {
       const name = soughtIn(text);
       if (!name) return null;
-      const seen = await findIn(name);
-      const [n, ...others] = calledIn(
-        seen.things.map(({ item }) => item),
+      const found = await findIn(name);
+      const [n = null, ...others] = calledIn(
+        found.things.map(({ item }) => item),
         name,
       );
-      return n && !others.length ? { order: { do: 'open', n }, seen } : null;
+      return found.things.length ? { found, n: others.length ? null : n } : null;
     }
     /** What the page understood of the document that is open, as a step; nothing when it is done here. */
     function ofDocument(found: DocumentOrder, n: number): CloudOrderV1 | null {
@@ -304,18 +305,34 @@ export function useFilesRobot(files: Files): {
       const order = orderIn(text, list, atHand(seen));
       if (order) return { queue: [{ order, seen }], more: false, cost: 0, by: 'page' };
       const sought = await inOtherFolders(text).catch(() => null);
-      if (sought) return { queue: [sought], more: false, cost: 0, by: 'page' };
+      if (sought?.n)
+        return {
+          queue: [{ order: { do: 'open', n: sought.n }, seen: sought.found }],
+          more: false,
+          cost: 0,
+          by: 'page',
+        };
+      // Which of them it is, Claude says: they go along, after what is on the page.
+      const more = sought?.found.things.filter(
+        ({ item }) => !seen.things.some((one) => one.item.id === item.id),
+      );
+      const all = more
+        ? { ...seen, things: [...seen.things, ...more].slice(0, CLOUD_LISTED_V1) }
+        : seen;
+      const done = more?.length
+        ? ['Procurei o nome em todas as pastas: o que achei está no fim da lista, com a pasta.']
+        : [];
       const said = asked(text, isSpoken);
       // What is written in the one that is open goes along when it is of it: one answer less to wait for.
       const words = open && mayBeOfDocument(text) ? await openWords().catch(() => []) : [];
       const next = await safely(async () => {
-        const first = await round(said, seen, [], words).catch((cause: unknown) => {
+        const first = await round(said, all, done, words).catch((cause: unknown) => {
           if (words.length && cause instanceof NotAnswered) return null;
           throw cause;
         });
         if (first?.isWhole) return first;
         // Something else was asked with it, which is only taken before anything is read.
-        const again = await round(said, seen, [], []);
+        const again = await round(said, all, done, []);
         return { ...again, cost: again.cost + (first?.cost ?? 0) };
       });
       return 'line' in next ? next : { ...next, by: 'claude' };

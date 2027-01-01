@@ -1452,6 +1452,10 @@ body:has(.ta-answer[data-on='true']) .nv-told {
   overflow-y: auto;
   translate: -50% 0;
 }
+/* Over what the robot says, while it says something. */
+body:has(.ta-answer[data-on='true']) .ne-panel {
+  bottom: max(calc(var(--over-robot, 226px) + var(--under)), calc(var(--keyboard, 0px) + 8px));
+}
 .ne-panel > header {
   display: flex;
   align-items: center;
@@ -1591,6 +1595,8 @@ body:has(.ta-answer[data-on='true']) .nv-told {
 }
 @media (max-width: 759px) {
   .ne-panel {
+    --over-robot: 272px;
+
     bottom: max(calc(150px + var(--under)), calc(var(--keyboard, 0px) + 8px));
   }
   .nv-viewer .nv-pages {

@@ -182,6 +182,7 @@ function dateIn(said: Said, lines: readonly Line[], thisYear: number): DocumentO
   else made = `${two(next.day)}/${two(next.month)}${oldYear || next.year ? `/${inYear()}` : ''}`;
   const { index } = only.found;
   const text = only.text.slice(0, index) + made + only.text.slice(index + was.length);
+  if (text === only.text) return { do: 'tell', line: `A data já é ${made}.` };
   return {
     do: 'edit',
     edits: [{ at: only.at, text, after: false }],
