@@ -201,6 +201,15 @@ describe('the mouth', () => {
     // As the microphone may write it.
     expect(isEcho('quer que eu troque o 7 por 7,5', mouth.echo()!)).toBe(true);
   });
+  it('asks for what Claude wrote by its seal alone', async () => {
+    answer = { state: 'said', audio: btoa('som') };
+    const mouth = mouthOf();
+    mouth.wake();
+    mouth.say({ say: 'own', text: 'O Davi vai bem.', seal: 'selo' });
+    await wait();
+    expect(sayAloud.mock.calls.flat()).toEqual([{ say: 'own', seal: 'selo' }]);
+    expect(isEcho('o davi vai bem', mouth.echo()!)).toBe(true);
+  });
   it('keeps of the phrases with a name only the last one', async () => {
     answer = { state: 'said', audio: btoa('som') };
     const mouth = mouthOf();

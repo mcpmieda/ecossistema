@@ -7,6 +7,7 @@ import {
   type AloudStandingV1,
   type AloudV1,
 } from '../../../../shared/teachers/aloud-v1';
+import { REFS_V1 } from '../../../../shared/teachers/names-v1';
 import type { ActionV1 } from '../../../../shared/teachers/assistant-v1';
 import { dateOf, isoOf, SCHOOL, type Lesson, type SchoolClass, type Student } from '../../school';
 import { holds, type Period, type Somebody } from '../measures';
@@ -107,6 +108,11 @@ export function lessonsSaid(
   return only && !more.length
     ? { say: 'lesson', class: only, day: dayOf(day), at: first.start }
     : undefined;
+}
+/** What Claude wrote and may not be said: how many students it is of. */
+export function toldSaid(line: string): AloudV1 | undefined {
+  const many = new Set([...line.matchAll(REFS_V1)].map(([ref]) => ref)).size;
+  return many > 1 ? counted('students', many) : undefined;
 }
 /** The page that opens, and whose it is. */
 export function openedSaid(

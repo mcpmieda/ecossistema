@@ -14,6 +14,7 @@ import {
   type Known,
   type Told,
 } from './answers';
+import { toldSaid } from './aloud/told';
 import { nameOf } from './measures';
 import { seatsTold } from './seats/plan';
 import { classIn, NOTHING, partCalled, restOf, type Reading } from './understand';
@@ -161,7 +162,7 @@ function toldOf(action: AssistantActionV1, known: Known, named: SchoolClass | nu
     case 'ask':
       return { line: action.line, cards: action.choices.map((label) => ({ label, action: null })) };
     case 'say':
-      return { line: action.line };
+      return { line: action.line, says: toldSaid(action.line) };
     case 'study':
       throw new Unanswered('Não consegui ler essas notas agora. Tente de novo.');
   }

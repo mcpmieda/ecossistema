@@ -18,6 +18,7 @@ import { earsBeside, echoOf, isEcho } from '../../src/teachers/home/aloud/echo';
 import type { Mouth } from '../../src/teachers/home/aloud/mouth';
 import { aloudOrderIn, type Voice } from '../../src/teachers/home/aloud/orders';
 import { phraseOf, type OnPage } from '../../src/teachers/home/aloud/say';
+import { toldSaid } from '../../src/teachers/home/aloud/told';
 import type { Heard, LiveEars } from '../../src/teachers/home/live/ears';
 import { orderIn } from '../../src/teachers/home/live/orders';
 import { moveIn } from '../../src/teachers/home/moves';
@@ -367,6 +368,17 @@ describe('what is said of an answer', () => {
       'Quer que eu troque essa nota?',
       expect.stringMatching(/^(?:Sexto|Oitavo|Nono) á, amanhã, às /u),
     ]);
+  });
+  it('is what Claude wrote, unless a piece of it would hush the robot', () => {
+    const own = (text: string) => said(page({ says: { say: 'own', text, seal: 'selo' } }));
+    expect(own('O Davi vai bem e faltou uma vez.')).toBe('O Davi vai bem e faltou uma vez.');
+    expect(own('A turma pediu silêncio na aula.')).toBe('Está na tela.');
+    // It may not be said: only of how many it is.
+    expect(toldSaid('O {7B:4} e a {7B:9} mudaram de turma; o {7B:4}, ontem.')).toEqual({
+      say: 'students',
+      many: 2,
+    });
+    expect(toldSaid('O {7B:4} mudou de turma.')).toBeUndefined();
   });
   it('asks what the page asks, with what there is to choose from', () => {
     expect([

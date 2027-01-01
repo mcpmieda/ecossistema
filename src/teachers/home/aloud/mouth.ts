@@ -2,7 +2,7 @@ import {
   aloudCalledV1,
   aloudTextV1,
   aloudWaysV1,
-  aloudWhoV1,
+  isPersonalV1,
   type AloudV1,
 } from '../../../../shared/teachers/aloud-v1';
 import { PACES_V1, type PaceV1 } from '../../../../shared/teachers/robot-voice-v1';
@@ -88,7 +88,7 @@ function byBrowser(
   ended: () => void,
 ): Playing | null {
   if (!('speechSynthesis' in window)) return null;
-  const isNamed = aloudWhoV1(phrase).length > 0;
+  const isNamed = isPersonalV1(phrase);
   const voice = browserVoice(isNamed);
   const text = aloudTextV1(isNamed && !voice ? nameless(phrase) : phrase, isBrief, calledHere);
   const own = new SpeechSynthesisUtterance(text);
@@ -168,7 +168,9 @@ export function mouthOf(): Mouth {
     late = window.setTimeout(() => (echo = null), LATE_MS);
   };
   const fetched = async (phrase: AloudV1, context: AudioContext): Promise<AudioBuffer | null> => {
-    const answer = await sayAloud(own ? { ...phrase, pace: own } : phrase);
+    // Of its own words only the seal goes.
+    const asked = phrase.say === 'own' ? { say: phrase.say, seal: phrase.seal } : phrase;
+    const answer = await sayAloud(own ? { ...asked, pace: own } : asked);
     if (answer.state === 'said') return soundIn(context, answer.audio);
     away = performance.now();
     return null;
@@ -177,7 +179,7 @@ export function mouthOf(): Mouth {
     const key = JSON.stringify([paceNow(), phrase]);
     const kept = sounds.get(key);
     if (kept || !context || performance.now() - away < AWAY_MS) return (await kept) ?? null;
-    if (aloudWhoV1(phrase).length) {
+    if (isPersonalV1(phrase)) {
       if (named) sounds.delete(named);
       named = key;
     }

@@ -16,6 +16,7 @@ import type {
   GradebookPostgresTransactionV1,
 } from '../../persistence/postgres/postgres-database-v1';
 import { IN_CLASSROOM_SQL_V1, MINE_SQL_V1, shiftOfV1, yesV1 } from './agenda-v1';
+import { ownWordsV1, sealWordsV1 } from './aloud-own-words-v1';
 import { payAskV1, takeAskV1 } from './asks-v1';
 import { RULES_V1 } from './assistant-rules-v1';
 import { subjectV1 } from './portal-scope-v1';
@@ -480,6 +481,8 @@ export async function askAssistantV1(
   apiKey: string | undefined,
   person: PortalPersonV1,
   request: AssistantRequestV1,
+  /** Seals what may be said out loud. */
+  secret?: string,
 ): Promise<AssistantAnswerV1> {
   if (!apiKey) return { state: 'off' };
   const turn = await takeTurnV1(database, person, request.about);
@@ -516,8 +519,11 @@ export async function askAssistantV1(
   // A grade of somebody else is as good as a request that was not understood: none of it is taken.
   const earlier = request.before.map(({ asked }) => mask(asked));
   const isTheirs = action.do !== 'grade' || isOfWhoWasSaidV1(action, said, code, earlier);
+  const line = action.do === 'say' || action.do === 'ask' ? action.line : '';
+  const text = secret && line && ownWordsV1(line, { ...turn, mask });
   return {
     state: 'read',
+    ...(text && { aloud: await sealWordsV1(text, person, secret) }),
     action: isTheirs ? withNamesV1(action, back) : { ...action, marks: [], rest: null, doubt: ' ' },
     left: turn.left,
     cost: micros,

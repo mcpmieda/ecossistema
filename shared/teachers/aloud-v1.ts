@@ -121,13 +121,23 @@ type NamedV1 =
   | { say: 'list'; who: string[]; of: AloudStandingV1 }
   /** Who is meant, of the ones who are called so. */
   | { say: 'who'; who: string[] };
+/** What Claude wrote, as the server let it be said: with its `seal`, which is what is asked for. */
+export type AloudOwnV1 = { say: 'own'; text: string; seal: string };
 /** A phrase, and which of the ways there are to say it. */
-export type AloudV1 = (PlainV1 | NamedV1) & { way?: number };
-/** What is asked for: a phrase and, for who told the robot to slow down or to hurry, how fast. */
-export type AloudAskedV1 = AloudV1 & { pace?: PaceV1 };
+export type AloudV1 = (PlainV1 | NamedV1 | AloudOwnV1) & { way?: number };
+/** What is asked for: a phrase and, for who told the robot to slow down or to hurry, how fast. Of its own words only the
+ * seal is taken: no text comes from a page. */
+export type AloudAskedV1 = (PlainV1 | NamedV1 | Omit<AloudOwnV1, 'text'>) & {
+  way?: number;
+  pace?: PaceV1;
+};
 /** Whom a phrase names: nobody, in most of them. */
-export const aloudWhoV1 = (phrase: AloudV1): readonly string[] =>
+export const aloudWhoV1 = (phrase: AloudAskedV1): readonly string[] =>
   'who' in phrase ? phrase.who : [];
+
+/** Whether there may be somebody in it: then it is never kept, and goes to no voice but the ones that may have it. */
+export const isPersonalV1 = (phrase: AloudAskedV1): boolean =>
+  phrase.say === 'own' || aloudWhoV1(phrase).length > 0;
 
 /** How a student is called out loud: only the first name or, when another one in the class has it, the number in the
  * call. Without the `sex`, which the register may not say, the name goes with no "o" and no "a". */
@@ -199,7 +209,8 @@ const LETTERS: Readonly<Record<string, string>> = {
   H: 'agá',
 };
 export const ALOUD_CLASS_V1 = /^[6-9][A-H]$/u;
-const classAloud = (code: string) => `${YEARS[code[0]!]} ${LETTERS[code[1]!]}`;
+/** "Sétimo bê". */
+export const aloudClassV1 = (code: string) => `${YEARS[code[0]!]} ${LETTERS[code[1]!]}`;
 /** "Às nove e quinze", "à uma", "ao meio-dia e dez". */
 function hourAloud(at: number): string {
   const [hour, minute] = [Math.floor(at / 60), at % 60];
@@ -214,6 +225,9 @@ const OR = new Intl.ListFormat('pt-BR', { type: 'disjunction' });
 /** "O Davi", "do Davi". */
 const withWord = ({ name, sex }: AloudCalledV1, words = { F: 'a ', M: 'o ' }, alone = '') =>
   `${sex ? words[sex] : alone}${name}`;
+/** The same with the word that was written before the name: a number in the call is "o número" whoever it is of. */
+export const aloudWithWordV1 = ({ name, sex }: AloudCalledV1, word = '') =>
+  `${sex && word ? word.replace(/a$/u, 'o').replace(/A$/u, 'O').replace(/à$/u, 'ao') : word}${word && ' '}${name}`;
 const ofThem = (one: AloudCalledV1) => withWord(one, { F: 'da ', M: 'do ' }, 'de ');
 
 /** "São oito notas.", "É uma nota." */
@@ -246,7 +260,7 @@ function classWays(
   isBrief: boolean,
 ) {
   const how = STANDINGS[of];
-  const at = code ? ` no ${classAloud(code)}` : '';
+  const at = code ? ` no ${aloudClassV1(code)}` : '';
   const counted = many ? numberAloudV1(many) : 'ninguém';
   if (isBrief) return [`${capital(counted)} ${how}.`];
   if (!many) return [`Ninguém ${how}${at}.`, `Boa notícia: ninguém ${how}${at}.`];
@@ -254,14 +268,14 @@ function classWays(
   if (!code) return [`${capital(counted)} ${verb} ${how}.`, `Ao todo, ${counted} ${how}.`];
   if (isFew)
     return [
-      `O ${classAloud(code)} está bem, só ${counted} ${how}.`,
+      `O ${aloudClassV1(code)} está bem, só ${counted} ${how}.`,
       `${capital(at.trim())}, só ${counted} ${how}.`,
     ];
   return [`${capital(at.trim())}, ${counted} ${verb} ${how}.`, `${capital(counted)} ${how}${at}.`];
 }
 function openedWays({ class: code, page }: Extract<PlainV1, { say: 'opened' }>) {
   const its = page && PAGES[page];
-  const ofClass = code && (!its || its.isOfClass) ? classAloud(code) : '';
+  const ofClass = code && (!its || its.isOfClass) ? aloudClassV1(code) : '';
   const what = its ? `${its.name}${ofClass && ` do ${ofClass}`}` : `o ${ofClass}`;
   return [`Abri ${what}.`, `Pronto, ${what}.`];
 }
@@ -309,7 +323,7 @@ function whoWay(people: readonly AloudCalledV1[]): string {
   return names.length === 1 ? `Qual ${names[0]!}?` : `${OR.format(names)}?`;
 }
 function whichWays(among: readonly string[]) {
-  const each = among.map((one) => PERIODS[one as AloudPeriodV1] ?? classAloud(one));
+  const each = among.map((one) => PERIODS[one as AloudPeriodV1] ?? aloudClassV1(one));
   return [`${capital(OR.format(each))}?`, `É ${OR.format(each.map((one) => `o ${one}`))}?`];
 }
 /** Every way there is to say it, with the students it is of as they are called. */
@@ -325,7 +339,7 @@ function waysOf(
     case 'rooms':
       return countedWays(phrase, isBrief);
     case 'lesson': {
-      const when = `${classAloud(phrase.class)}, ${phrase.day}, ${hourAloud(phrase.at)}.`;
+      const when = `${aloudClassV1(phrase.class)}, ${phrase.day}, ${hourAloud(phrase.at)}.`;
       return isBrief ? [capital(when)] : [capital(when), `A próxima é no ${when}`];
     }
     case 'day':
@@ -334,7 +348,7 @@ function waysOf(
       return classWays(phrase, isBrief);
     case 'size': {
       const counted = `${numberAloudV1(phrase.many)} ${phrase.many === 1 ? 'aluno' : 'alunos'}.`;
-      return isBrief ? [capital(counted)] : [`O ${classAloud(phrase.class)} tem ${counted}`];
+      return isBrief ? [capital(counted)] : [`O ${aloudClassV1(phrase.class)} tem ${counted}`];
     }
     case 'opened':
       return openedWays(phrase);
@@ -348,6 +362,8 @@ function waysOf(
       return listWays(phrase, phrase.who.map(called), isBrief);
     case 'who':
       return [whoWay(phrase.who.map(called))];
+    case 'own':
+      return [phrase.text];
     default: {
       const brief = isBrief && BRIEF[phrase.say];
       return brief ? [brief] : ALOUD_LINES_V1[phrase.say];
