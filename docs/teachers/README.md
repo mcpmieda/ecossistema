@@ -300,6 +300,18 @@ O clipe, na caixa do robô, abre três escolhas: **Tirar foto** (só no celular,
 - **Banco de documentos inventados:** `.claude/doc-banco`, no computador do responsável, com 88 arquivos feitos pelo Excel, pelo Word e pelo navegador, e a resposta de cada um. Em 31/12/2026, nenhuma nota foi para o aluno errado. Um revisor independente achou outros 12 jeitos de errar calado, quase todos no título da lista e nas colunas do PDF; os casos ficaram em `tests/teachers/papers.test.ts`. Mudou a leitura, rode os dois.
 - **Banco de fotos inventadas:** `.claude/foto-banco`, com 149 fotos e o que está em cada uma: folha impressa, caderno e diário, torta, com sombra, de lado, foto de tela, rasura, e 48 com algarismos e letra corrida de coleções públicas de gente escrevendo mal. As leituras de cada modelo ficam em `medir/`, para conferir uma mudança nas regras sem pagar de novo.
 
+## Página viva (BN-DEC-194)
+
+Quando a pergunta ao robô não tem uma tela própria, a resposta é desenhada na hora, no palco da página Hoje. Fica em `src/teachers/home/living/`.
+
+- **Não há tela por pergunta.** `drawn.ts` recebe o que foi contado (quem foi olhado, quem entra na resposta e a medida) e escolhe o desenho pelo tipo do número. Pergunta nova com uma medida que já existe não pede código.
+- **Três desenhos:** vários alunos (fotos no palco e um cartão de cada, por turma; acima de 24, oito por turma e "Mais"); um aluno só (`one-page.tsx`: notas, ano, faltas, lugar na turma); e turmas (`lit-school.tsx`: a escola aberta, pequena, com a luz da sala acendendo). A escola é uma foto tirada do mapa 3D que já existe, em dois quadros parados. Sem 3D, ou antes de ele chegar, fica a foto do telhado.
+- **Quem já tem tela continua nela:** na tabela da turma, o aluno daquela turma abre no cartão branco; a turma que está à vista responde ali mesmo; pedir para abrir uma turma abre a Sala; notas esperando para gravar não deixam a página mudar.
+- **Cada resposta é um passo do navegador** (`steps.ts`, `#resposta-3`): "volta", falado ou pelo botão do telefone, mostra a anterior, contada de novo com as notas de agora. A que ficou menos de 4 segundos na tela dá lugar à seguinte e não vira passo.
+- **O fundo é o da hora** (manhã, tarde, noite); resposta de quem precisa de ajuda é vermelha a qualquer hora, como o "em alerta" da página Hoje.
+- **As fotos vêm antes:** com a página parada, `bringPhotos` guarda no aparelho as que faltam, para aparecerem junto com a resposta.
+- **Redesenhou o portal? Redesenhe aqui também.** Para conferir, no celular e no computador: "quem está a mais de 16 pontos do mínimo nas minhas turmas?", "quem tem 5 faltas ou mais?", "quais são os 5 melhores alunos?", "qual turma tem mais faltas?", "como está o 9A?", "me mostra o 3 do 8A" e "volta".
+
 ## Prévia
 
 `npm run dev:admin-preview` (porta 4175) abre o Centro e o portal (`/professores-preview.html`) sobre um banco local com uma escola inventada. **A prévia não aplica a política de segurança do site (CSP)**: antes de publicar imagem, modelo 3D, som ou worker novos, confira a versão de produção com os cabeçalhos de `public/_headers`.

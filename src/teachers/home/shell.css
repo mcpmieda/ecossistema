@@ -1,6 +1,10 @@
 /*
  * The portal painted as the school: a blue wall behind every page. What stands before it, a subject's
  * objects, a room or a sheet of paper, brings the other colours.
+ *
+ * ATENÇÃO, IA: mudou o visual do portal (cores, letras, fotos, cartões, movimento)? Mude também a página viva,
+ * em `living/`: ela se monta sozinha a cada pergunta ao robô, não está no menu e é fácil de esquecer. Confira com as
+ * perguntas de `docs/teachers/README.md`, "Página viva".
  */
 /* Also past the ends of the page, where a phone pulls it. */
 :root {
@@ -46,14 +50,14 @@ body {
   z-index: 20;
   top: 0;
 }
-.tr:not([data-page='hoje']) .th-top::before {
+.tr:not([data-page='hoje'], [data-page='resposta']) .th-top::before {
   position: absolute;
   z-index: -1;
   background: var(--navy);
   content: '';
   inset: 0;
 }
-.tr[data-page='hoje'] .th-top {
+.tr:is([data-page='hoje'], [data-page='resposta']) .th-top {
   position: absolute;
   right: 0;
   left: 0;
@@ -318,7 +322,7 @@ body {
     top: -48px;
     padding-bottom: 8px;
   }
-  .tr[data-page='hoje'] .th-top {
+  .tr:is([data-page='hoje'], [data-page='resposta']) .th-top {
     top: 0;
   }
   .th-bar {
@@ -359,7 +363,7 @@ body {
     grid-template-columns: repeat(5, 1fr);
   }
   /* Over the day, in the colour of the scene. */
-  .tr[data-page='hoje'] .tp-bar {
+  .tr:is([data-page='hoje'], [data-page='resposta']) .tp-bar {
     background: rgb(6 8 38 / 0.42);
   }
   .tp-bar button {

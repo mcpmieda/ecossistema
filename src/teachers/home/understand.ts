@@ -11,10 +11,11 @@ import {
 } from '../school';
 import { subjectName } from '../subjects';
 import { RESOURCES } from './bookings';
+import type { Draws } from './living/drawn';
 import type { Lens } from './standing';
 import { asWords } from './wordings';
 
-export type Page = 'hoje' | 'sala' | 'mapa' | 'notas' | 'semana' | 'escola';
+export type Page = 'hoje' | 'sala' | 'mapa' | 'notas' | 'semana' | 'escola' | 'resposta';
 /** How a request comes: written by the teacher, by whoever heard it, or to be read by somebody else, as the
  * robot took it for what it is not. */
 export type How = 'typed' | 'heard' | 'else';
@@ -76,6 +77,8 @@ export type Reading = {
   work?: ActionV1<'activity'>;
   line: string;
   cards: readonly Card[];
+  /** What the answer is drawn from, when it has no page of its own (`living/`). */
+  draws?: Draws;
   /** What was said and is not understood. Then nothing of the request is taken: half of it could be the
    * grade of somebody else. */
   unread: string | null;

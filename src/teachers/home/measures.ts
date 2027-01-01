@@ -30,7 +30,7 @@ export function percentOf(some: number, all: number): string {
   return `${share.toLocaleString('pt-BR', { maximumFractionDigits: digits })}%`;
 }
 export const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
-const small = (text: string) => text.charAt(0).toLowerCase() + text.slice(1);
+export const small = (text: string) => text.charAt(0).toLowerCase() + text.slice(1);
 
 /** A class as the teacher calls it: with the subject only when they have more than one there. */
 export const nameOf = ({ label, subject }: SchoolClass) =>
@@ -293,9 +293,30 @@ function someOf({ of, part }: MeasureV1): string | null {
   if (of === 'blank') return part ? `sem nota em ${part}` : 'com nota em branco';
   return null;
 }
+/** "Mais de 5 faltas no mês". */
+const COUNTED_AS: Record<Condition['is'], (value: number) => string> = {
+  '>': (value) => `mais de ${value}`,
+  '>=': (value) => `${value} ou mais`,
+  '<': (value) => `menos de ${value}`,
+  '<=': (value) => `até ${value}`,
+  '=': String,
+};
+const nounOf = (of: MeasureV1['of'], value: number) => {
+  const { noun } = WORDS[of];
+  return value === 1
+    ? noun.replace(/^avaliações/u, 'avaliação').replace(/^(falta|nota)s/u, '$1')
+    : noun;
+};
 /** How far from the least and, with nothing missing to it, "com o mínimo". */
 const toLeast = ({ is, value }: Condition) =>
   is === '=' && !value ? 'com o mínimo' : `${SIGNS[is].far} ${pointsText(value)} do mínimo`;
+const limited = ({ of, part, is }: Condition, limit: string) =>
+  `com ${WORDS[of].noun}${ofPart(part)} ${SIGNS[is].words} ${limit}`;
+const counting = (condition: Condition) => {
+  const { of, part, is, value } = condition;
+  if (part) return limited(condition, String(value));
+  return `com ${COUNTED_AS[is](value)} ${nounOf(of, value)}`;
+};
 /** "Abaixo de 60%", "sem fazer Prova", "com nota em Prova acima de 8,0". */
 export function conditionOf(condition: Condition): string {
   const { of, part, is, value } = condition;
@@ -307,6 +328,5 @@ export function conditionOf(condition: Condition): string {
   const some = hasOne && !holds(condition, 0) ? someOf(condition) : null;
   if (some) return some;
   if (of === 'missing') return toLeast(condition);
-  const limit = isCount(of) ? String(value) : WORDS[of].text(value);
-  return `com ${WORDS[of].noun}${ofPart(part)} ${SIGNS[is].words} ${limit}`;
+  return isCount(of) ? counting(condition) : limited(condition, WORDS[of].text(value));
 }

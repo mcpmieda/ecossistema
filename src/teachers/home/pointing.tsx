@@ -89,7 +89,8 @@ function lightAt(places: readonly Element[], passed: number) {
 function Beam({ places }: Readonly<{ places: readonly Element[] }>) {
   const dark = useRef<SVGSVGElement>(null);
   const beam = useRef<SVGSVGElement>(null);
-  useEffect(() => {
+  // At once, for no frame to be drawn on what is gone.
+  useLayoutEffect(() => {
     const [svg, around] = [beam.current!, dark.current!.querySelector('radialGradient')!];
     const [along, cone, lens] = ['linearGradient', 'path', 'circle'].map((part) =>
       svg.querySelector(part)!,

@@ -76,6 +76,9 @@ export type SchoolScene = {
   /** Lifts the floor over the two rooms below, or puts it back. */
   show: (floor: Floor) => void;
   light: (room: number | null) => void;
+  /** A still of the whole school, as it is by day or with the lamp of a room on, and where its sign goes, in parts
+   * of it; nothing while the school is on a page of its own. */
+  take: (room: number, isLit: boolean, onto: HTMLCanvasElement) => Point | null;
   /** The rooms that were asked for: each with a light up from it and, unless they are all of them, the rest of
    * the school in the dark. */
   shine: (rooms: readonly number[]) => void;
@@ -144,6 +147,9 @@ const LAMP = new Color('#ffd27a');
 const BEAM = 8;
 const DAY = { sky: 2.5, sun: 3.2 };
 const NIGHT = { sky: 0.7, sun: 0.45 };
+/** A still is taken from over the classrooms, which the gate has at the back, with all of the ground in it; and small
+ * as it is, the night round the lamp is not as dark. */
+const STILL = { around: 3.02, over: 0.6, away: 1.24, dusk: 0.6 };
 
 const shapeOf = (points: readonly Ground[]) =>
   new Shape(points.map(([x, z]) => new Vector2(x, -z)));
@@ -1254,6 +1260,37 @@ async function makeSchool(url: string, onLost: () => void): Promise<SchoolScene>
         cancelAnimationFrame(frame);
         [frame, moving, wide] = [0, null, 0];
       };
+    },
+    take: (id, isLit, onto) => {
+      if (events !== NOBODY) return null;
+      const now: Near = (_, to) => to;
+      const room = roomOf(id);
+      rest();
+      floor = room.floor;
+      lift(floor === 'baixo' ? 1 : 0);
+      [wide, high, sized] = [onto.width, onto.height, 0];
+      taken = { over: 0, under: 0 };
+      offered = new Set();
+      renderer.setPixelRatio(1);
+      renderer.setSize(wide, high, false);
+      camera.aspect = wide / high;
+      const { target, distance, shift } = standFor('cima', STILL.around, STILL.over);
+      raise(shift);
+      place(target, distance * STILL.away, STILL.around, STILL.over);
+      shining = new Set(isLit ? [id] : []);
+      lightRooms(now);
+      shineRooms(now);
+      if (isLit) darken(STILL.dusk);
+      renderer.render(scene, camera);
+      const pen = onto.getContext('2d')!;
+      pen.clearRect(0, 0, wide, high);
+      pen.drawImage(canvas, 0, 0);
+      const { x, y } = onScreen(room.middle.x, room.y + POLE.up, room.middle.z);
+      const at: Point = [x / wide, y / high];
+      shining = new Set();
+      shineRooms(now);
+      wide = 0;
+      return at;
     },
     offer: (list, open) => {
       offered = new Set(list);
