@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { z } from 'zod';
 import { PLATFORM_CAPABILITIES, type PlatformCapability } from '../../shared/platform-contract';
+import { requestSignalV1 } from '../features/student-portal/shared/request-signal-v1';
 
 export type PlatformIdentityV1 = {
   authenticated: boolean;
@@ -85,9 +86,7 @@ export function usePlatformIdentityV1() {
       const current = generation.current;
       const controller = new AbortController();
       active.current = controller;
-      const timeout = new AbortController();
-      const deadline = setTimeout(() => timeout.abort(), 15_000);
-      const signal = AbortSignal.any([controller.signal, timeout.signal]);
+      const signal = requestSignalV1(controller.signal);
       if (!isCurrent(known.current)) {
         known.current = null;
         setIdentity(null);
@@ -134,7 +133,6 @@ export function usePlatformIdentityV1() {
           setAccessError(true);
         }
       } finally {
-        clearTimeout(deadline);
         if (onAbort) signal.removeEventListener('abort', onAbort);
         if (active.current === controller) active.current = null;
       }
