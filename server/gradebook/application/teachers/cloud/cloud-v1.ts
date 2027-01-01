@@ -23,7 +23,8 @@ type Row = Record<string, unknown>;
 export const isoSqlV1 = (column: string) =>
   `to_char(${column} AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS"Z"')`;
 /** What Office leaves beside an open file, and Windows in a folder. */
-const isHidden = (name: string) => name.startsWith('~$') || /^(?:desktop\.ini|thumbs\.db)$/iu.test(name);
+const isHidden = (name: string) =>
+  name.startsWith('~$') || /^(?:desktop\.ini|thumbs\.db)$/iu.test(name);
 const isShown = ({ name }: DriveItemV1) => !isHidden(name);
 
 /** `way` goes down to what was sent, from the folder of whoever sent it. */
@@ -82,7 +83,15 @@ export const readFolderV1 = (
       // Above what was sent there is only it.
       const { item } = await followOneV1(entry.drive, base, [base.only]);
       const items = [seenV1(item, true)];
-      return { state: 'folder', name: '', way: [], items, isCut: false, isReadOnly: true, web: null };
+      return {
+        state: 'folder',
+        name: '',
+        way: [],
+        items,
+        isCut: false,
+        isReadOnly: true,
+        web: null,
+      };
     }
     const { followed, inside, isCut } = await followV1(entry.drive, base, [ids], { inside: true });
     const { item, way } = followed[0]!;
@@ -112,6 +121,21 @@ type SearchV1 = {
   readonly until: number;
 };
 
+/** The folder a search begins at, after the ones it is in. */
+async function topOfSearchV1(entry: CloudEntryV1, at: CloudTrailV1): Promise<SearchV1['folders']> {
+  const { item, way } = await inBaseV1(entry, at.from, (base) =>
+    followOneV1(entry.drive, base, at.ids),
+  );
+  return way.length ? way.map(({ id, name }, index) => [id, name, index - 1]) : [[item.id, '', -1]];
+}
+/** The folders from the top to one of them; the top itself has no name. */
+function wayToV1(
+  folders: SearchV1['folders'],
+  index: number,
+): CloudFoundV1['found'][number]['way'] {
+  const [id, name, within] = folders[index]!;
+  return [...(within < 0 ? [] : wayToV1(folders, within)), ...(name ? [{ id, name }] : [])];
+}
 /**
  * Looks for a name from a folder down, some folders at a time: Microsoft does not let the app search by itself.
  * What goes back to the page to go on from is sealed, and only of this teacher.
@@ -125,50 +149,33 @@ export async function searchV1(
   const of = `${entry.oid} ${entry.folder}`;
   const begun = next ? await unseal<SearchV1>(next, secret, 'cloud-search') : null;
   if (next && (begun?.of !== of || begun.until < Date.now())) throw new CloudRefusedV1('gone');
-  const folders: SearchV1['folders'] = begun?.folders ?? [];
-  if (!begun) {
-    const { item, way } = await inBaseV1(entry, at.from, (base) =>
-      followOneV1(entry.drive, base, at.ids),
-    );
-    for (const [index, one] of way.entries()) folders.push([one.id, one.name, index - 1]);
-    if (!way.length) folders.push([item.id, '', -1]);
-  }
-  const isTop = ([, name]: (typeof folders)[number]) => name === '';
-  const wayTo = (index: number) => {
-    const way: { id: string; name: string }[] = [];
-    for (let now = index; now >= 0; now = folders[now]![2])
-      if (!isTop(folders[now]!)) way.unshift({ id: folders[now]![0], name: folders[now]![1] });
-    return way;
+  const folders = begun?.folders ?? (await topOfSearchV1(entry, at));
+  const found: CloudFoundV1['found'][number][] = [];
+  const keep = (item: DriveItemV1, within: number) => {
+    const name = normalizeStudentNameV1(item.name);
+    if (words.every((word) => name.includes(word)))
+      found.push({
+        item: seenV1(item, at.from !== CLOUD_MINE_V1),
+        way: wayToV1(folders, within),
+      });
+    if (item.kind === 'folder' && folders.length < FOLDERS)
+      folders.push([item.id, item.name, within]);
   };
   let place = begun?.next ?? folders.length - 1;
-  const found: { item: DriveItemV1; way: ReturnType<typeof wayTo> }[] = [];
   for (let trip = 0; trip < TRIPS && place < folders.length && found.length < ENOUGH; trip += 1) {
-    const here = folders.slice(place, place + TRIP);
-    const inside = await entry.drive.insideOf(here.map(([id]) => id));
-    for (const [index, items] of inside.entries())
-      for (const item of items.filter(isShown)) {
-        if (item.parent !== here[index]![0]) continue;
-        const name = normalizeStudentNameV1(item.name);
-        if (words.every((word) => name.includes(word)))
-          found.push({ item, way: wayTo(place + index) });
-        if (item.kind === 'folder' && folders.length < FOLDERS)
-          folders.push([item.id, item.name, place + index]);
-      }
+    const here = folders.slice(place, place + TRIP).map(([id]) => id);
+    const inside = await entry.drive.insideOf(here);
+    inside.forEach((items, index) =>
+      items
+        .filter((item) => isShown(item) && item.parent === here[index])
+        .forEach((item) => keep(item, place + index)),
+    );
     place += here.length;
   }
+  const rest = { of, folders, next: place, until: Date.now() + SEARCH_MS } satisfies SearchV1;
   return {
-    found: found.map(({ item, way }) => ({
-      item: seenV1(item, at.from !== CLOUD_MINE_V1),
-      way,
-    })),
-    next:
-      place < folders.length
-        ? await seal(
-            { of, folders, next: place, until: Date.now() + SEARCH_MS } satisfies SearchV1,
-            secret,
-            'cloud-search',
-          )
-        : null,
+    found,
+    next: place < folders.length ? await seal(rest, secret, 'cloud-search') : null,
   };
 }
 
@@ -265,4 +272,3 @@ export async function readVersionsV1(
   const { item } = await followOneV1(entry.drive, entry.mine, ids);
   return item.kind === 'file' ? entry.drive.versions(item.id) : [];
 }
-

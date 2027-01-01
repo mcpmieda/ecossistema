@@ -35,7 +35,11 @@ export const CLOUD_VIEWS_V1 = ['file', 'show', 'pdf', 'picture'] as const;
 export type CloudViewV1 = (typeof CLOUD_VIEWS_V1)[number];
 
 function answerV1(
-  { status = 200, headers, body }: Pick<Response, 'body'> & Partial<Pick<Response, 'status' | 'headers'>>,
+  {
+    status = 200,
+    headers,
+    body,
+  }: Pick<Response, 'body'> & Partial<Pick<Response, 'status' | 'headers'>>,
   { type, name, isSaved }: { type: string; name: string; isSaved: boolean },
 ): Response {
   // An apostrophe has a meaning there: "Notas d'Ávila.xlsx".
@@ -45,8 +49,10 @@ function answerV1(
     'Content-Type': type,
     'Content-Disposition': `${isSaved ? 'attachment' : 'inline'}; filename*=UTF-8''${called}`,
   });
+  // What comes packed is opened on the way, and is no longer as long as it said.
+  const isPacked = headers?.has('Content-Encoding');
   for (const kept of ['Content-Length', 'Content-Range', 'Accept-Ranges']) {
-    const value = headers?.get(kept);
+    const value = isPacked ? null : headers?.get(kept);
     if (value) answer.set(kept, value);
   }
   return new Response(body, { status, headers: answer });

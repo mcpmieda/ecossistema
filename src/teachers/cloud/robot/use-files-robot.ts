@@ -22,6 +22,7 @@ import {
   readContent,
   readVersions,
   sendFile,
+  TOP,
   under,
   WHY,
   whyOf,
@@ -58,7 +59,11 @@ type Files = {
   onChanged: () => void;
 };
 
-const AT_MOST = { over: 'Os pedidos à inteligência artificial acabaram por agora.', off: 'A secretaria desligou o robô nos arquivos.', away: 'Não consegui entender agora. Tente de novo.' };
+const AT_MOST = {
+  over: 'Os pedidos à inteligência artificial acabaram por agora.',
+  off: 'A secretaria desligou o robô nos arquivos.',
+  away: 'Não consegui entender agora. Tente de novo.',
+};
 const many = (items: readonly CloudItemV1[]) =>
   items.length === 1 ? items[0]!.name : `${items.length} itens`;
 /** As many lines of a change as are shown. */
@@ -198,8 +203,9 @@ export function useFilesRobot(files: Files): { proposal: Proposal | null; drop: 
               label: 'Desfazer',
               act: () =>
                 void readVersions(at)
-                  .then(([, previous]) =>
-                    previous && ask({ operation: 'version', at, version: previous.id }),
+                  .then(
+                    ([, previous]) =>
+                      previous && ask({ operation: 'version', at, version: previous.id }),
                   )
                   .then(now.current.onChanged, now.current.onChanged),
             },
@@ -221,7 +227,8 @@ export function useFilesRobot(files: Files): { proposal: Proposal | null; drop: 
         (await fetch(NEW_FILES.find((one) => one.end === end)!.blank)).arrayBuffer();
       let body: Blob;
       if (kind === 'word') body = await (await import('./pages')).documentOf(await blank(), lines);
-      else if (kind === 'excel') body = await (await import('./cells')).workbookOf(await blank(), lines);
+      else if (kind === 'excel')
+        body = await (await import('./cells')).workbookOf(await blank(), lines);
       else body = new Blob([lines.join('\n') || ' ']);
       if (lines.length)
         setProposal({
@@ -229,7 +236,11 @@ export function useFilesRobot(files: Files): { proposal: Proposal | null; drop: 
           lines: lines.slice(0, SHOWN).map((after) => ({ before: null, after })),
         });
       return before(`Criar ${whole} aqui. Posso?`, 'Sim, criar', cost, async () => {
-        const item = await sendFile(trail, { name: whole, body, clash: 'rename' }, { isRobot: true });
+        const item = await sendFile(
+          trail,
+          { name: whole, body, clash: 'rename' },
+          { isRobot: true },
+        );
         return {
           line: `${item.name}: criado.`,
           undo: undoing({ operation: 'drop', items: [under(trail, item.id)] }),
@@ -237,135 +248,161 @@ export function useFilesRobot(files: Files): { proposal: Proposal | null; drop: 
       });
     }
 
+    const cannot = (line: string, cost: Cost): FilesAnswer => ({ line, isFailed: true, ...cost });
+    /** Which of some: each one is a button that asks again. */
+    const choosing = (
+      { line, choices }: Extract<CloudOrderV1, { do: 'ask' }>,
+      cost: Cost,
+    ): FilesAnswer => ({
+      line,
+      ...cost,
+      ways: choices.map((label) => ({
+        label,
+        act: async () =>
+          (await take(label, { isSpoken: false, signal: new AbortController().signal })) ??
+          cannot(AT_MOST.away, { by: 'page', cost: 0 }),
+      })),
+    });
+    function goes(to: Extract<CloudOrderV1, { do: 'go' }>['to']): void {
+      const { trail, onGo } = now.current;
+      if (to === 'bin' || to === 'shared') onGo({ at: to });
+      else if (to === 'up' && trail?.ids.length)
+        onGo({ at: 'folder', trail: { ...trail, ids: trail.ids.slice(0, -1) } });
+      else onGo({ at: 'folder', trail: TOP });
+    }
+    function saves(some: readonly CloudItemV1[], cost: Cost): FilesAnswer {
+      if (some.some(({ kind }) => kind !== 'file'))
+        return cannot('Uma pasta inteira eu não baixo: abra e peça os arquivos.', cost);
+      now.current.onSave(some);
+      return { line: `Baixando ${many(some)}.`, ...cost };
+    }
+    function folder(name: string, trail: CloudTrailV1, cost: Cost): FilesAnswer {
+      if (!isCloudNameV1(name)) return cannot(WHY.name, cost);
+      return before(`Criar a pasta ${name} aqui. Posso?`, 'Sim, criar', cost, async () => {
+        const [made] = await ask({ operation: 'folder', into: trail, name });
+        return {
+          line: `Pasta ${name} criada.`,
+          ...(made?.done &&
+            made.item && {
+              undo: undoing({ operation: 'drop', items: [under(trail, made.item.id)] }),
+            }),
+        };
+      });
+    }
+    function rename(name: string, item: CloudItemV1, trail: CloudTrailV1, cost: Cost): FilesAnswer {
+      const end = item.kind === 'folder' ? '' : splitNameV1(item.name)[1];
+      const asked = name.toLowerCase().endsWith(end.toLowerCase()) ? name : name + end;
+      if (!isCloudNameV1(asked)) return cannot(WHY.name, cost);
+      const at = under(trail, item.id);
+      const line = `${item.name} passa a se chamar ${asked}. Posso?`;
+      return before(line, 'Sim, mudar', cost, async () => {
+        await ask({ operation: 'rename', at, name: asked });
+        return {
+          line: `Agora é ${asked}.`,
+          undo: undoing({ operation: 'rename', at, name: item.name }),
+        };
+      });
+    }
+    function drop(some: readonly CloudItemV1[], trail: CloudTrailV1, cost: Cost): FilesAnswer {
+      const line = `Mandar ${many(some)} para a lixeira. Posso?`;
+      return before(line, 'Sim, excluir', cost, async () => {
+        await ask({ operation: 'drop', items: trails(some, trail) });
+        return {
+          line: `${many(some)}: na lixeira.`,
+          undo: undoing({ operation: 'restore', ids: some.map(({ id }) => id) }),
+        };
+      });
+    }
+    function send(
+      asked: readonly string[],
+      item: CloudItemV1,
+      trail: CloudTrailV1,
+      cost: Cost,
+    ): FilesAnswer {
+      const wordsOf = (name: string) => plainV1(name).trim().split(/\s+/u);
+      const people = (now.current.people ?? []).map((one) => ({ ...one, own: wordsOf(one.name) }));
+      const found = asked.map((name) =>
+        people.filter(({ own }) => wordsOf(name).every((word) => own.includes(word))),
+      );
+      const lost = asked[found.findIndex(({ length }) => length !== 1)];
+      if (lost !== undefined)
+        return cannot(`Não sei quem é ${lost}. Diga o nome e o sobrenome.`, cost);
+      const to = found.flat();
+      const names = to.map(({ name }) => name.split(' ').slice(0, 2).join(' ')).join(', ');
+      return before(`Enviar ${item.name} a ${names}. Posso?`, 'Sim, enviar', cost, async () => {
+        await ask({ operation: 'send', at: under(trail, item.id), to: to.map(({ oid }) => oid) });
+        return { line: `${item.name}: enviado a ${names}.` };
+      });
+    }
+
+    /** What is done by the page itself: nothing changes in the files. */
+    function shows(
+      order: CloudOrderV1,
+      some: readonly CloudItemV1[],
+      cost: Cost,
+    ): FilesAnswer | null {
+      switch (order.do) {
+        case 'find':
+          now.current.onFind(order.text);
+          return { line: `Procurando “${order.text}” nas suas pastas.`, isSeen: true, ...cost };
+        case 'open':
+          now.current.onOpen(some[0]!);
+          return { line: `${some[0]!.name}.`, isSeen: true, ...cost };
+        case 'save':
+          return saves(some, cost);
+        default:
+          return null;
+      }
+    }
+    async function changes(
+      order: CloudOrderV1,
+      some: readonly CloudItemV1[],
+      trail: CloudTrailV1,
+      read: readonly CloudReadV1[],
+      cost: Cost,
+    ): Promise<FilesAnswer> {
+      switch (order.do) {
+        case 'folder':
+          return folder(order.name, trail, cost);
+        case 'name':
+          return rename(order.name, some[0]!, trail, cost);
+        case 'move':
+        case 'copy':
+          return place(order, some, trail, cost);
+        case 'drop':
+          return drop(some, trail, cost);
+        case 'send':
+          return send(order.to, some[0]!, trail, cost);
+        case 'write':
+          return write(order, some[0]!, trail, read, cost);
+        case 'make':
+          return make(order, trail, cost);
+        default:
+          // A file to be read is read before it comes here.
+          return cannot(AT_MOST.away, cost);
+      }
+    }
     async function does(
       order: CloudOrderV1,
       trail: CloudTrailV1 | null,
       read: readonly CloudReadV1[],
       cost: Cost,
     ): Promise<FilesAnswer | null> {
-      const { items, people, onOpen, onGo, onFind, onSave } = now.current;
       if (order.do === 'other') return null;
       if (order.do === 'say') return { line: order.line, ...cost };
-      if (order.do === 'ask')
-        return {
-          line: order.line,
-          ...cost,
-          ways: order.choices.map((label) => ({
-            label,
-            act: async () =>
-              (await take(label, { isSpoken: false, signal: new AbortController().signal })) ?? {
-                line: AT_MOST.away,
-                isFailed: true,
-                by: 'page',
-                cost: 0,
-              },
-          })),
-        };
+      if (order.do === 'ask') return choosing(order, cost);
       if (order.do === 'go') {
-        if (order.to === 'bin' || order.to === 'shared') onGo({ at: order.to });
-        else if (order.to === 'top' || !trail?.ids.length) onGo({ at: 'folder', trail: { from: 'minha', ids: [] } });
-        else onGo({ at: 'folder', trail: { ...trail, ids: trail.ids.slice(0, -1) } });
+        goes(order.to);
         return { line: 'Pronto.', isSeen: true, ...cost };
       }
-      if (!trail) return { line: 'Abra Meus arquivos para eu mexer neles.', isFailed: true, ...cost };
-      if (order.do === 'find') {
-        onFind(order.text);
-        return { line: `Procurando “${order.text}” nas suas pastas.`, isSeen: true, ...cost };
-      }
+      if (!trail) return cannot('Abra Meus arquivos para eu mexer neles.', cost);
       const wanted = 'n' in order ? [order.n].flat() : [];
-      const some = wanted.flatMap((n) => items[n - 1] ?? []);
-      if (wanted.length && some.length < wanted.length)
-        return { line: 'Não achei isso nesta pasta.', isFailed: true, ...cost };
-      const [item] = some;
-      if (order.do === 'open') {
-        onOpen(item!);
-        return { line: `${item!.name}.`, isSeen: true, ...cost };
-      }
-      if (order.do === 'save') {
-        if (some.some(({ kind }) => kind !== 'file'))
-          return { line: 'Uma pasta inteira eu não baixo: abra e peça os arquivos.', isFailed: true, ...cost };
-        onSave(some);
-        return { line: `Baixando ${many(some)}.`, ...cost };
-      }
-      if (!isMine(trail) && order.do !== 'copy')
-        return { line: WHY['read-only'], isFailed: true, ...cost };
-      switch (order.do) {
-        case 'folder':
-          if (!isCloudNameV1(order.name)) return { line: WHY.name, isFailed: true, ...cost };
-          return before(`Criar a pasta ${order.name} aqui. Posso?`, 'Sim, criar', cost, async () => {
-            const [made] = await ask({ operation: 'folder', into: trail, name: order.name });
-            return {
-              line: `Pasta ${order.name} criada.`,
-              ...(made?.done && made.item && {
-                undo: undoing({ operation: 'drop', items: [under(trail, made.item.id)] }),
-              }),
-            };
-          });
-        case 'name': {
-          const end = item!.kind === 'folder' ? '' : splitNameV1(item!.name)[1];
-          const asked = order.name.toLowerCase().endsWith(end.toLowerCase()) ? order.name : order.name + end;
-          if (!isCloudNameV1(asked)) return { line: WHY.name, isFailed: true, ...cost };
-          const at = under(trail, item!.id);
-          return before(
-            `${item!.name} passa a se chamar ${asked}. Posso?`,
-            'Sim, mudar',
-            cost,
-            async () => {
-              await ask({ operation: 'rename', at, name: asked });
-              return {
-                line: `Agora é ${asked}.`,
-                undo: undoing({ operation: 'rename', at, name: item!.name }),
-              };
-            },
-          );
-        }
-        case 'move':
-        case 'copy':
-          return place(order, some, trail, cost);
-        case 'drop':
-          return before(
-            `Mandar ${many(some)} para a lixeira. Posso?`,
-            'Sim, excluir',
-            cost,
-            async () => {
-              await ask({ operation: 'drop', items: trails(some, trail) });
-              return {
-                line: `${many(some)}: na lixeira.`,
-                undo: undoing({ operation: 'restore', ids: some.map(({ id }) => id) }),
-              };
-            },
-          );
-        case 'send': {
-          const plain = (text: string) => plainV1(text).trim();
-          const found = order.to.map((name) => {
-            const words = plain(name).split(/\s+/u);
-            return (people ?? []).filter((one) => {
-              const own = plain(one.name).split(/\s+/u);
-              return words.every((word) => own.includes(word));
-            });
-          });
-          const lost = order.to[found.findIndex(({ length }) => length !== 1)];
-          if (lost !== undefined)
-            return { line: `Não sei quem é ${lost}. Diga o nome e o sobrenome.`, isFailed: true, ...cost };
-          const to = found.map(([one]) => one!);
-          const names = to.map(({ name }) => name.split(' ').slice(0, 2).join(' ')).join(', ');
-          return before(`Enviar ${item!.name} a ${names}. Posso?`, 'Sim, enviar', cost, async () => {
-            await ask({
-              operation: 'send',
-              at: under(trail, item!.id),
-              to: to.map(({ oid }) => oid),
-            });
-            return { line: `${item!.name}: enviado a ${names}.` };
-          });
-        }
-        case 'write':
-          return write(order, item!, trail, read, cost);
-        case 'make':
-          return make(order, trail, cost);
-        case 'read':
-          // It is read before it comes here.
-          return { line: AT_MOST.away, isFailed: true, ...cost };
-      }
+      const some = wanted.flatMap((n) => now.current.items[n - 1] ?? []);
+      if (some.length < wanted.length) return cannot('Não achei isso nesta pasta.', cost);
+      const shown = shows(order, some, cost);
+      if (shown) return shown;
+      if (!isMine(trail) && order.do !== 'copy') return cannot(WHY['read-only'], cost);
+      return changes(order, some, trail, read, cost);
     }
 
     const wanted = (text: string, isSpoken: boolean, read: readonly CloudReadV1[]) => {
@@ -419,7 +456,8 @@ export function useFilesRobot(files: Files): { proposal: Proposal | null; drop: 
             ];
           }
           asked = await wanted(text, isSpoken, read);
-          if (asked.state !== 'read') return { line: AT_MOST[asked.state], isFailed: true, ...cost };
+          if (asked.state !== 'read')
+            return { line: AT_MOST[asked.state], isFailed: true, ...cost };
           cost = { ...cost, cost: cost.cost + asked.cost };
         }
         if (signal.aborted) return null;

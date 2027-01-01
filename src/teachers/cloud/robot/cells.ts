@@ -1,4 +1,4 @@
-import { read, utils } from 'xlsx';
+import { read, utils, type CellObject, type WorkSheet } from 'xlsx';
 import type { CloudEditV1 } from '../../../../shared/teachers/cloud-v1';
 import { filesIn } from '../../home/papers/zip';
 import type { Line } from './pages';
@@ -10,22 +10,26 @@ import { withParts } from './zip-write';
  */
 /** As far as a sheet of a teacher goes. */
 const [ROWS, COLUMNS] = [600, 60];
+const textOf = (cell: CellObject | undefined): string =>
+  cell?.w ?? (cell?.v === undefined ? '' : String(cell.v));
+function linesOfSheet(name: string, sheet: WorkSheet): Line[] {
+  const { s: from, e: to } = utils.decode_range(sheet['!ref']);
+  const lines: Line[] = [];
+  for (let r = from.r; r <= to.r; r += 1)
+    for (let c = from.c; c <= Math.min(to.c, COLUMNS); c += 1) {
+      const at = utils.encode_cell({ r, c });
+      const cell = sheet[at] as CellObject | undefined;
+      const text = textOf(cell);
+      if (text.trim()) lines.push([`${name}!${at}`, cell?.f ? `${text} (fórmula)` : text]);
+    }
+  return lines;
+}
 export function linesOfCells(file: ArrayBuffer): Line[] {
   const book = read(new Uint8Array(file), { type: 'array', sheetRows: ROWS, cellNF: true });
   const states = book.Workbook?.Sheets ?? [];
-  return book.SheetNames.flatMap((name, index): Line[] => {
+  return book.SheetNames.flatMap((name, index) => {
     const sheet = book.Sheets[name];
-    if (states[index]?.Hidden || !sheet?.['!ref']) return [];
-    const { s: from, e: to } = utils.decode_range(sheet['!ref']);
-    const lines: Line[] = [];
-    for (let r = from.r; r <= to.r; r += 1)
-      for (let c = from.c; c <= Math.min(to.c, COLUMNS); c += 1) {
-        const at = utils.encode_cell({ r, c });
-        const cell = sheet[at] as { w?: string; v?: unknown; f?: string } | undefined;
-        const text = cell?.w ?? (cell?.v === undefined ? '' : String(cell.v as string));
-        if (text.trim()) lines.push([`${name}!${at}`, cell?.f ? `${text} (fórmula)` : text]);
-      }
-    return lines;
+    return sheet?.['!ref'] && !states[index]?.Hidden ? linesOfSheet(name, sheet) : [];
   });
 }
 
@@ -37,7 +41,9 @@ const DATE = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/u;
 const serial = (text: string): string | null => {
   const [, day, month, year] = DATE.exec(text) ?? [];
   return day
-    ? String(Math.round(Date.UTC(Number(year), Number(month) - 1, Number(day)) / 86_400_000) + 25_569)
+    ? String(
+        Math.round(Date.UTC(Number(year), Number(month) - 1, Number(day)) / 86_400_000) + 25_569,
+      )
     : null;
 };
 const inside = (node: Element, name: string) =>

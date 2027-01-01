@@ -39,8 +39,7 @@ function partsIn(file: ArrayBuffer): Part[] {
       number,
     ];
     const own = view.getUint32(at + 42, true);
-    const from =
-      own + LOCAL_SIZE + view.getUint16(own + 26, true) + view.getUint16(own + 28, true);
+    const from = own + LOCAL_SIZE + view.getUint16(own + 26, true) + view.getUint16(own + 28, true);
     const part = {
       name: new Uint8Array(file, at + ENTRY_SIZE, named),
       way: view.getUint16(at + 10, true),

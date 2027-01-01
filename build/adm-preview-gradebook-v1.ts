@@ -652,9 +652,9 @@ async function createBackend(server: ViteDevServer) {
     // An invented OneDrive, in memory: a restart brings back the files it begins with.
     TEACHERS_DRIVE: await inventedCloudV1(
       (
-        await load<
-          typeof import('../server/gradebook/application/teachers/cloud/memory-drive-v1')
-        >('/server/gradebook/application/teachers/cloud/memory-drive-v1.ts')
+        await load<typeof import('../server/gradebook/application/teachers/cloud/memory-drive-v1')>(
+          '/server/gradebook/application/teachers/cloud/memory-drive-v1.ts',
+        )
       ).memoryDriveV1,
       pg,
     ),

@@ -10,13 +10,20 @@ import { testEnv } from '../../fixtures';
 // The credential is not what is looked at here.
 vi.mock('../../../server/graph/client', async (original) => {
   const real = await original<typeof import('../../../server/graph/client')>();
-  const { graphFetchV1, graphUrlV1, graphDefaultsV1 } = await import(
-    '../../../server/graph/request-policy-v1'
-  );
+  const { graphFetchV1, graphUrlV1, graphDefaultsV1 } =
+    await import('../../../server/graph/request-policy-v1');
   return {
     ...real,
     getGraphToken: vi.fn(async () => 'segredo'),
-    graphRequest: async ({ path, method = 'GET', body }: { path: string; method?: string; body?: unknown }) => {
+    graphRequest: async ({
+      path,
+      method = 'GET',
+      body,
+    }: {
+      path: string;
+      method?: string;
+      body?: unknown;
+    }) => {
       const response = await graphFetchV1({
         url: graphUrlV1(path),
         correlationId: 'teste',
@@ -32,7 +39,13 @@ vi.mock('../../../server/graph/client', async (original) => {
   };
 });
 
-type Asked = { id: string; method: string; url: string; headers?: Record<string, string>; body?: unknown };
+type Asked = {
+  id: string;
+  method: string;
+  url: string;
+  headers?: Record<string, string>;
+  body?: unknown;
+};
 type Told = { status: number; body?: unknown; headers?: Record<string, string> };
 /** What Microsoft is asked, and what it answers to each request of a trip. */
 const trips: Asked[][] = [];
@@ -93,7 +106,10 @@ it('reads a whole way and the folder at the end of it in one trip, twenty at a t
       };
     const id = /items\/([^?/]+)/u.exec(url)![1]!;
     if (id === 'SUMIU0001') return { status: 404 };
-    return { status: 200, body: item(id, { '@microsoft.graph.downloadUrl': 'https://x.sharepoint.com/d' }) };
+    return {
+      status: 200,
+      body: item(id, { '@microsoft.graph.downloadUrl': 'https://x.sharepoint.com/d' }),
+    };
   };
   const { items, inside } = await drive.look(['PASTA0001', 'SUMIU0001'], 'PASTA0001');
   expect(trips).toHaveLength(1);
@@ -176,12 +192,14 @@ it('changes each thing only while it is what was read, and says why one was not'
     { kind: 'version', id: 'ARQUIVO01', version: '2.0' },
     { kind: 'remove', id: 'ARQUIVO01', tag: '"1"' },
   ]);
-  expect(trips[1]!.map(({ method, url }) => `${method} ${url.replace(/^.*\/items/u, '')}`)).toEqual([
-    'POST /ARQUIVO01/copy?@microsoft.graph.conflictBehavior=rename',
-    'POST /DESTINO01/children',
-    'POST /ARQUIVO01/versions/2.0/restoreVersion',
-    'DELETE /ARQUIVO01',
-  ]);
+  expect(trips[1]!.map(({ method, url }) => `${method} ${url.replace(/^.*\/items/u, '')}`)).toEqual(
+    [
+      'POST /ARQUIVO01/copy?@microsoft.graph.conflictBehavior=rename',
+      'POST /DESTINO01/children',
+      'POST /ARQUIVO01/versions/2.0/restoreVersion',
+      'DELETE /ARQUIVO01',
+    ],
+  );
 });
 
 it('sends and brings a content with no account in the request, and only from Microsoft', async () => {
@@ -207,7 +225,8 @@ it('sends and brings a content with no account in the request, and only from Mic
   const file = { content: 'https://escola-my.sharepoint.com/baixar' } as never;
   other = () => new Response('parte', { status: 206 });
   expect((await drive.open(file, 'bytes=0-4')).status).toBe(206);
-  for (const { init } of others) expect(JSON.stringify(init.headers ?? {})).not.toContain('segredo');
+  for (const { init } of others)
+    expect(JSON.stringify(init.headers ?? {})).not.toContain('segredo');
   tell = () => ({ status: 200, body: { uploadUrl: 'https://outro.example/envio' } });
   await expect(
     drive.startUpload({ into: 'DESTINO01', name: 'a.txt', clash: 'fail' }),
@@ -225,10 +244,9 @@ it('follows the address of a PDF without taking the account there', async () => 
       ? new Response(null, { status: 302, headers: { Location: 'https://eastus1.svc.ms/pdf' } })
       : new Response('%PDF');
   expect(await (await drive.asPdf('ARQUIVO01')).text()).toBe('%PDF');
-  expect(others.map(({ init }) => (init.headers as Record<string, string>)?.Authorization)).toEqual([
-    'Bearer segredo',
-    undefined,
-  ]);
+  expect(others.map(({ init }) => (init.headers as Record<string, string>)?.Authorization)).toEqual(
+    ['Bearer segredo', undefined],
+  );
   expect(getGraphToken).toHaveBeenCalled();
 });
 

@@ -150,11 +150,7 @@ function failureOfV1(cause: unknown): Response {
   return answer({ state: 'refused', reason: 'away' } satisfies CloudAnswerV1, status);
 }
 
-async function serveCloudV1(
-  request: Request,
-  env: RuntimeEnv,
-  url: URL,
-): Promise<Response> {
+async function serveCloudV1(request: Request, env: RuntimeEnv, url: URL): Promise<Response> {
   const asked = url.searchParams;
   const person = personOf(await requireAuth(request, env), asked);
   const entry: CloudEntryV1 | CloudClosedV1 = await enterCloudV1(env, databaseOf(env), person);

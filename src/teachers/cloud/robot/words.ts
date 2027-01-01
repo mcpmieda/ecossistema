@@ -28,7 +28,8 @@ async function linesOf(end: string, bytes: ArrayBuffer): Promise<Line[]> {
   if (WORDS.has(end)) return (await import('./pages')).linesOfPages(bytes);
   if (end === 'pdf') {
     const { grids } = await (await import('../../home/papers/pdf')).pagesOfPdf(bytes);
-    if (!grids.length) throw new NotReadable('é uma foto, e não consigo ler o que está nela por aqui');
+    if (!grids.length)
+      throw new NotReadable('é uma foto, e não consigo ler o que está nela por aqui');
     return grids
       .flatMap(({ rows }) => rows)
       .map((row, index) => [String(index + 1), row.filter(Boolean).join('  ')] as const);

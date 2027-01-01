@@ -75,12 +75,28 @@ export async function inventedCloudV1(make: typeof memoryDriveV1, pg: PGlite) {
     ['7A', 'Cordel', 15, 7],
   ]);
   XLSX.utils.book_append_sheet(book, sheet, 'Entregas');
-  const workbook = new Uint8Array(XLSX.write(book, { type: 'array', bookType: 'xlsx' }) as ArrayBuffer);
-  const COLOURS: Record<string, string> = { docx: '#2b579a', xlsx: '#217346', pptx: '#c43e1c', pdf: '#c5283a' };
-  const document = async (folder: string, name: string, days: number, bytes?: Bytes, by?: string) => {
+  const workbook = new Uint8Array(
+    XLSX.write(book, { type: 'array', bookType: 'xlsx' }) as ArrayBuffer,
+  );
+  const COLOURS: Record<string, string> = {
+    docx: '#2b579a',
+    xlsx: '#217346',
+    pptx: '#c43e1c',
+    pdf: '#c5283a',
+  };
+  const document = async (
+    folder: string,
+    name: string,
+    days: number,
+    bytes?: Bytes,
+    by?: string,
+  ) => {
     const end = name.split('.').at(-1)!;
     const title = name.slice(0, 20).replace(/&/gu, 'e');
-    pictures.set(name, await firstPage(title, COLOURS[end] ?? '#4a4e70', end === 'pptx' || end === 'xlsx'));
+    pictures.set(
+      name,
+      await firstPage(title, COLOURS[end] ?? '#4a4e70', end === 'pptx' || end === 'xlsx'),
+    );
     const content: Record<string, Bytes> = { docx: blankWord, xlsx: workbook, pptx: blankDeck };
     return drive.add(folder, name, {
       bytes: bytes ?? content[end] ?? new TextEncoder().encode(name),
@@ -94,7 +110,13 @@ export async function inventedCloudV1(make: typeof memoryDriveV1, pg: PGlite) {
   const administration = drive.add(null, 'PEDAGÓGICO');
   const models = drive.add(administration, 'MODELOS DA ESCOLA');
   await document(models, 'Plano de aula 2027.docx', 9, undefined, 'SECRETARIA');
-  await document(models, 'Calendário letivo 2027.pdf', 12, await invitedPdf('Calendário letivo', 1), 'SECRETARIA');
+  await document(
+    models,
+    'Calendário letivo 2027.pdf',
+    12,
+    await invitedPdf('Calendário letivo', 1),
+    'SECRETARIA',
+  );
   const people = ['HELENA', 'MARCOS', 'RAFAEL', 'OTÁVIO', 'RENATA', 'BEATRIZ', 'FONTES'];
   const folders = new Map(people.map((name) => [name, drive.add(root, name)]));
   const helena = folders.get('HELENA')!;
@@ -104,7 +126,9 @@ export async function inventedCloudV1(make: typeof memoryDriveV1, pg: PGlite) {
   const exams = drive.add(helena, 'Provas', { changedAt: ago(1) });
   const plans = drive.add(helena, 'Planos de aula', { changedAt: ago(3) });
   const photos = drive.add(helena, 'Fotos da feira de ciências', { changedAt: ago(20) });
-  drive.add(helena, 'Projeto de leitura do 3º trimestre com as turmas da manhã', { changedAt: ago(31) });
+  drive.add(helena, 'Projeto de leitura do 3º trimestre com as turmas da manhã', {
+    changedAt: ago(31),
+  });
   for (const [index, term] of ['1º trimestre', '2º trimestre', '3º trimestre'].entries()) {
     const folder = drive.add(exams, term, { changedAt: ago(index + 1) });
     for (const group of ['6A', '6B', '7A', '7B'])
@@ -112,14 +136,27 @@ export async function inventedCloudV1(make: typeof memoryDriveV1, pg: PGlite) {
     await document(folder, 'Gabarito.pdf', index * 30 + 2, await invitedPdf('Gabarito', 1));
   }
   for (const week of [1, 2, 3, 4, 5, 6]) await document(plans, `Semana ${week}.docx`, week * 7);
-  const subjects = ['ciencias', 'arte', 'geografia', 'historia', 'matematica', 'portugues', 'ingles', 'redacao'];
+  const subjects = [
+    'ciencias',
+    'arte',
+    'geografia',
+    'historia',
+    'matematica',
+    'portugues',
+    'ingles',
+    'redacao',
+  ];
   for (const [index, subject] of subjects.entries())
     drive.add(photos, `IMG_20260${index + 1}14.jpg`, {
       bytes: await asset(`assets/materia-${subject}.webp`),
       changedAt: ago(20 + index),
       changedBy: 'HELENA DUARTE',
     });
-  await document(helena, 'AVALIAÇÃO DO 3º TRIMESTRE - LÍNGUA PORTUGUESA - VERSÃO FINAL CORRIGIDA.docx', 0);
+  await document(
+    helena,
+    'AVALIAÇÃO DO 3º TRIMESTRE - LÍNGUA PORTUGUESA - VERSÃO FINAL CORRIGIDA.docx',
+    0,
+  );
   await document(helena, 'Entregas das turmas.xlsx', 1);
   await document(helena, 'Literatura de cordel.pptx', 2);
   await document(helena, 'Texto de apoio.pdf', 4, await invitedPdf('Texto de apoio', 12));

@@ -32,7 +32,11 @@ export async function rootOfV1(
   return env.TEACHERS_CLOUD_TEST ? (await drive.ensure(null, TEST_ROOT)).id : chosen;
 }
 
-export type AccountV1 = { readonly oid: string; readonly name: string; readonly email: string | null };
+export type AccountV1 = {
+  readonly oid: string;
+  readonly name: string;
+  readonly email: string | null;
+};
 type NamedV1 = Pick<DriveItemV1, 'id' | 'name'>;
 export type PairV1 = { readonly oid: string; readonly folder: string };
 
@@ -94,7 +98,9 @@ export function pairsV1(
   return { sure: pairs(true), likely: pairs(false) };
 }
 
-export async function accountsV1(database: DatabaseV1): Promise<(AccountV1 & { folder: string | null })[]> {
+export async function accountsV1(
+  database: DatabaseV1,
+): Promise<(AccountV1 & { folder: string | null })[]> {
   const rows = await database.query<Row>(
     `SELECT c.oid::text,c.nome,c.email,n.pasta FROM gradebook.professor_conta c
     LEFT JOIN gradebook.nuvem_professor n ON n.oid=c.oid WHERE c.no_grupo ORDER BY c.nome`,
@@ -118,7 +124,11 @@ export async function pairsOfV1(
   const waiting = accounts.filter(({ folder }) => folder === null);
   if (!loose.length || !waiting.length) return { sure: [], likely: [] };
   const shared = await drive.sharedWith(loose.map(({ id }) => id));
-  return pairsV1(loose, waiting, new Map(loose.map(({ id }, index) => [id, shared[index] ?? null])));
+  return pairsV1(
+    loose,
+    waiting,
+    new Map(loose.map(({ id }, index) => [id, shared[index] ?? null])),
+  );
 }
 /** Links what is not linked: a teacher whose folder the Secretaria took away stays without one, and a folder that
  * is of somebody stays theirs. */

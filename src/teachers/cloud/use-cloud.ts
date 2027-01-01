@@ -6,21 +6,12 @@ import type {
   CloudTrailV1,
 } from '../../../shared/teachers/cloud-v1';
 import { goToHashV1 } from '../../platform/back-closes-overlay-v1';
-import {
-  CloudError,
-  isMine,
-  keyOf,
-  readFolder,
-  readPictures,
-  TOP,
-  under,
-} from './cloud-server';
+import { CloudError, isMine, keyOf, readFolder, readPictures, TOP, under } from './cloud-server';
 import { hasPicture } from './kinds';
 
 /** Where the teacher is in the cloud. It is in the address, so that the phone's own back goes up a folder. */
 export type Place =
-  | { readonly at: 'folder'; readonly trail: CloudTrailV1 }
-  | { readonly at: 'shared' | 'bin' };
+  { readonly at: 'folder'; readonly trail: CloudTrailV1 } | { readonly at: 'shared' | 'bin' };
 const HASH = '#nuvem';
 const placeNow = (): Place => {
   const [, first, ...ids] = location.hash.split('/');
@@ -110,7 +101,10 @@ export function useFolder(trail: CloudTrailV1 | null) {
     setReading(false);
     // What was already on the page stays there while the school does not answer.
     setOpened((was) =>
-      now.state === 'failed' && now.reason === 'away' && was?.key === key && was.now.state === 'folder'
+      now.state === 'failed' &&
+      now.reason === 'away' &&
+      was?.key === key &&
+      was.now.state === 'folder'
         ? was
         : { key, now },
     );

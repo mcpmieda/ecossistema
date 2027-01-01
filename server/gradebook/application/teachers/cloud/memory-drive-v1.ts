@@ -35,10 +35,12 @@ export type MemoryDriveV1 = TeachersDriveV1 & {
 const ROOT = 'RAIZ00000000';
 const PROGRAMS = /\.(?:docx?|xls[xmb]?|pptx?)$/iu;
 
-export function memoryDriveV1(options: {
-  picture?: (name: string, bytes: Bytes) => PicturedV1 | null;
-  pdf?: Bytes;
-} = {}): MemoryDriveV1 {
+export function memoryDriveV1(
+  options: {
+    picture?: (name: string, bytes: Bytes) => PicturedV1 | null;
+    pdf?: Bytes;
+  } = {},
+): MemoryDriveV1 {
   const things = new Map<string, ThingV1>();
   const uploads = new Map<
     string,
@@ -49,9 +51,7 @@ export function memoryDriveV1(options: {
   const now = () => new Date().toISOString();
   const inside = (id: string | null) => [...things.values()].filter(({ parent }) => parent === id);
   const same = (parent: string | null, name: string, but?: string) =>
-    inside(parent).find(
-      (one) => one.id !== but && one.name.toLowerCase() === name.toLowerCase(),
-    );
+    inside(parent).find((one) => one.id !== but && one.name.toLowerCase() === name.toLowerCase());
   const sizeOf = (one: ThingV1): number =>
     one.bytes?.length ?? inside(one.id).reduce((sum, child) => sum + sizeOf(child), 0);
   const itemOf = (one: ThingV1): DriveItemV1 => ({
@@ -114,6 +114,13 @@ export function memoryDriveV1(options: {
     });
   };
 
+  const backTo = (id: string, version: string): DriveResultV1 => {
+    const one = things.get(id);
+    const was = one?.before.find((old) => old.id === version);
+    if (!one || !was) return no('gone');
+    write(one, was.bytes);
+    return yes(null);
+  };
   const drive: MemoryDriveV1 = {
     things,
     by: 'Portal do Professor',
@@ -190,13 +197,8 @@ export function memoryDriveV1(options: {
             removeAll(one.id);
             return yes(null);
           }
-          case 'version': {
-            const one = things.get(change.id);
-            const was = one?.before.find(({ id }) => id === change.version);
-            if (!one || !was) return no('gone');
-            write(one, was.bytes);
-            return yes(null);
-          }
+          case 'version':
+            return backTo(change.id, change.version);
         }
       });
     },

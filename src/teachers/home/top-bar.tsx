@@ -6,7 +6,7 @@ import { SCHOOL_LOGO_SRC_V1 } from '../../shared/brand/school-mark-v1';
 import { SCHOOL, shortDay } from '../school';
 import type { KeeperState } from './keeper';
 import { Choices } from '../ui';
-import { go, TABS, type Tab } from './pages';
+import { go, tabsHere, type Tab } from './pages';
 import { Saving } from './saving';
 
 /** Tells the page how tall the wall's bars are (`--bars`): what is under them ends there. */
@@ -89,7 +89,7 @@ function Years({ onYear }: Readonly<{ onYear: (year: number) => void }>) {
 }
 
 export function Tabs({ tab, short = false }: Readonly<{ tab: Tab; short?: boolean }>) {
-  return TABS.map(([id, name, Icon]) => (
+  return tabsHere().map(([id, name, Icon]) => (
     <button
       key={id}
       type="button"

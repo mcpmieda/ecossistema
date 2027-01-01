@@ -127,18 +127,16 @@ export async function openCloudPanelV1(
       .map(folderOfV1)
       .sort(byName),
     school: school.map(sentOfV1),
-    changes: changes.map(
-      (row): CloudChangeLineV1 => ({
-        id: String(row.id),
-        at: String(row.at),
-        by: String(row.quem),
-        oid: textOrNullV1(row.oid),
-        kind: row.tipo as CloudKindOfChangeV1,
-        name: String(row.nome),
-        before: textOrNullV1(row.antes),
-        isRobot: yesV1(row.robot),
-      }),
-    ),
+    changes: changes.map((row): CloudChangeLineV1 => ({
+      id: String(row.id),
+      at: String(row.at),
+      by: String(row.quem),
+      oid: textOrNullV1(row.oid),
+      kind: row.tipo as CloudKindOfChangeV1,
+      name: String(row.nome),
+      before: textOrNullV1(row.antes),
+      isRobot: yesV1(row.robot),
+    })),
   };
 }
 
@@ -162,7 +160,9 @@ async function folderV1(drive: TeachersDriveV1, id: string): Promise<DriveItemV1
 async function mustBeOfTheSchoolV1({ drive, root }: PlaceV1, { id }: DriveItemV1): Promise<void> {
   if (!root) return;
   const isOf =
-    id === root || (await climbV1(drive, root, id)) !== null || (await climbV1(drive, id, root)) !== null;
+    id === root ||
+    (await climbV1(drive, root, id)) !== null ||
+    (await climbV1(drive, id, root)) !== null;
   if (isOf) throw new CloudRefusedV1('inside-itself');
 }
 
@@ -198,6 +198,25 @@ async function linkV1(
 }
 
 const SETTINGS = { on: 'nuvem', sends: 'nuvem_envios', robot: 'assistente_nuvem' } as const;
+async function setV1(
+  database: DatabaseV1,
+  asked: Extract<CloudPanelChangeV1, { operation: 'settings' }>,
+): Promise<void> {
+  for (const key of ['on', 'sends', 'robot'] as const)
+    if (asked[key] !== undefined)
+      await database.executeNative(
+        `UPDATE gradebook.painel_professores SET ${SETTINGS[key]}=$1::integer::boolean`,
+        [Number(asked[key])],
+      );
+}
+/** A folder for a teacher, among the ones of the others. */
+async function newFolderV1({ drive, root }: PlaceV1, name: string): Promise<string> {
+  if (!root) throw new CloudRefusedV1('off');
+  if (!isCloudNameV1(name) || !isPersonsV1(name)) throw new CloudRefusedV1('name');
+  const [made] = await drive.change([{ kind: 'folder', into: root, name, clash: 'fail' }]);
+  if (!made!.done) throw new CloudRefusedV1(made!.reason);
+  return made!.item!.id;
+}
 
 export async function changeCloudPanelV1(
   env: RuntimeEnv,
@@ -206,7 +225,7 @@ export async function changeCloudPanelV1(
   actor: ActorV1,
 ): Promise<CloudPanelV1> {
   const place = await placeV1(env, database);
-  const { drive, root } = place;
+  const { drive } = place;
   const tell = (oid: string | null, kind: CloudKindOfChangeV1, name: string) =>
     database.executeNative(
       `INSERT INTO gradebook.nuvem_mudanca(oid,por,quem,tipo,nome) VALUES($1::uuid,$2::uuid,$3,$4,$5)`,
@@ -214,14 +233,7 @@ export async function changeCloudPanelV1(
     );
   switch (change.operation) {
     case 'settings':
-      for (const [key, column] of Object.entries(SETTINGS)) {
-        const asked = change[key as keyof typeof SETTINGS];
-        if (asked !== undefined)
-          await database.executeNative(
-            `UPDATE gradebook.painel_professores SET ${column}=$1::integer::boolean`,
-            [Number(asked)],
-          );
-      }
+      await setV1(database, change);
       break;
     case 'root': {
       // In the test year it is always the one of the test.
@@ -244,14 +256,8 @@ export async function changeCloudPanelV1(
       break;
     }
     case 'create': {
-      if (!root) throw new CloudRefusedV1('off');
-      if (!isCloudNameV1(change.name) || !isPersonsV1(change.name))
-        throw new CloudRefusedV1('name');
-      const [made] = await drive.change([
-        { kind: 'folder', into: root, name: change.name, clash: 'fail' },
-      ]);
-      if (!made!.done) throw new CloudRefusedV1(made!.reason);
-      await linkV1(place, database, change.oid, made!.item!.id, actor.name);
+      const made = await newFolderV1(place, change.name);
+      await linkV1(place, database, change.oid, made, actor.name);
       await tell(change.oid, 'link', change.name);
       break;
     }

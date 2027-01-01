@@ -175,6 +175,8 @@ export type TeachersPortalV1 = {
     keeps: boolean;
     ears: AssistantEarsV1;
   };
+  /** Whether the teacher has their files here, in the Nuvem. */
+  cloud: boolean;
   /** What this person may still ask of Claude; nothing while the assistant is off. */
   asks?: AsksLeftV1;
 };

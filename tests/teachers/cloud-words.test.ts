@@ -48,16 +48,18 @@ const partOf = (file: ArrayBuffer, name: string) =>
     .text();
 
 const W = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"';
-const word = async (body: string) =>
-  zipFilesV1([
-    ['word/styles.xml', new TextEncoder().encode('<estilos/>')],
-    [
-      'word/document.xml',
-      new TextEncoder().encode(
-        `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document ${W}><w:body>${body}<w:sectPr/></w:body></w:document>`,
-      ),
-    ],
-  ]);
+const word = (body: string) =>
+  zipFilesV1(
+    (async function* () {
+      const bytes = (text: string) => new TextEncoder().encode(text);
+      yield ['word/styles.xml', bytes('<estilos/>')] as const;
+      const open = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document ${W}>`;
+      yield [
+        'word/document.xml',
+        bytes(`${open}<w:body>${body}<w:sectPr/></w:body></w:document>`),
+      ] as const;
+    })(),
+  );
 
 describe('a Word document changed by the robot', () => {
   const run = (text: string, looks = '') =>
@@ -121,7 +123,10 @@ describe('a Word document changed by the robot', () => {
     expect(text).toContain('w:val="ListBullet"');
     expect(text).toContain('<w:sectPr');
     await keep('novo.docx', made);
-    await keep('mudado.docx', await change('a.docx', made, edit('2', 'Dia 17'), edit('3', 'Saída', true)));
+    await keep(
+      'mudado.docx',
+      await change('a.docx', made, edit('2', 'Dia 17'), edit('3', 'Saída', true)),
+    );
   });
 });
 
@@ -172,7 +177,9 @@ describe('a workbook changed by the robot', () => {
       await expect(change('a.xlsx', book(), edit(at, 'x'))).rejects.toThrow('não achei esse lugar');
   });
   it('is made with its columns', async () => {
-    const made = await bytesOf(await workbookOf(asset('novo.xlsx'), ['Nome | Nota', 'Lista | 8,5']));
+    const made = await bytesOf(
+      await workbookOf(asset('novo.xlsx'), ['Nome | Nota', 'Lista | 8,5']),
+    );
     expect(Object.values(await linesIn('a.xlsx', made))).toEqual(['Nome', 'Nota', 'Lista', '8.5']);
     await keep('novo.xlsx', made);
   });

@@ -127,7 +127,12 @@ export function NameWindow({
       onDo={() => onName(whole)}
       onClose={onClose}
     >
-      <TextField value={typed} onChange={setTyped} isInvalid={typed.trim() !== '' && !isGood} autoFocus>
+      <TextField
+        value={typed}
+        onChange={setTyped}
+        isInvalid={typed.trim() !== '' && !isGood}
+        autoFocus
+      >
         <Label>{label}</Label>
         <div className="nv-name">
           <Input ref={field} maxLength={180} autoComplete="off" />
@@ -360,8 +365,16 @@ export function AboutWindow({
   };
   const lines = [
     ['Tipo', kindOf(item).name],
-    ['Tamanho', item.kind === 'folder' ? `${sizeText(item.size)}, ${countText(item.children)}` : sizeText(item.size)],
-    ['Mudou', whenText(item.changedAt) + (item.changedBy ? `, por ${personText(item.changedBy)}` : '')],
+    [
+      'Tamanho',
+      item.kind === 'folder'
+        ? `${sizeText(item.size)}, ${countText(item.children)}`
+        : sizeText(item.size),
+    ],
+    [
+      'Mudou',
+      whenText(item.changedAt) + (item.changedBy ? `, por ${personText(item.changedBy)}` : ''),
+    ],
     ['Onde', where],
   ] as const;
   return (
@@ -392,7 +405,12 @@ export function AboutWindow({
                   </small>
                 </span>
                 {version.isNow ? null : (
-                  <Button size="sm" variant="secondary" isDisabled={isBusy} onPress={() => void back(version.id)}>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    isDisabled={isBusy}
+                    onPress={() => void back(version.id)}
+                  >
                     Voltar a esta
                   </Button>
                 )}

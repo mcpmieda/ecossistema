@@ -34,7 +34,10 @@ const BACK = ' (de volta)';
 
 const outcomeV1 = (result: DriveResultV1): CloudOutcomeV1 =>
   result.done ? { done: true, item: result.item && cloudItemV1(result.item) } : result;
-const doneV1 = (outcomes: readonly CloudOutcomeV1[]): CloudAnswerV1 => ({ state: 'done', outcomes });
+const doneV1 = (outcomes: readonly CloudOutcomeV1[]): CloudAnswerV1 => ({
+  state: 'done',
+  outcomes,
+});
 const namedV1 = (name: string): string => {
   if (!isCloudNameV1(name)) throw new CloudRefusedV1('name');
   return name;
@@ -93,10 +96,10 @@ async function binV1({ env, drive, database, root, folder, bin, oid }: CloudEntr
   const all = await drive.ensure(env.TEACHERS_CLOUD_TEST ? root : null, CLOUD_BIN_V1);
   const { items } = await drive.look([folder]);
   const { id } = await drive.ensure(all.id, `${items[0]!.name} ${folder.slice(-6)}`);
-  await database.executeNative('UPDATE gradebook.nuvem_professor SET lixeira=$2 WHERE oid=$1::uuid', [
-    oid,
-    id,
-  ]);
+  await database.executeNative(
+    'UPDATE gradebook.nuvem_professor SET lixeira=$2 WHERE oid=$1::uuid',
+    [oid, id],
+  );
   return id;
 }
 
@@ -165,7 +168,9 @@ const copy: DoV1<'copy'> = async (entry, { items, into }, tell) => {
     things.map(({ id }) => ({ kind: 'copy', id, into: target.item.id })),
   );
   await tell(
-    things.flatMap(({ name }, index) => (results[index]!.done ? [{ kind: 'copy' as const, name }] : [])),
+    things.flatMap(({ name }, index) =>
+      results[index]!.done ? [{ kind: 'copy' as const, name }] : [],
+    ),
   );
   return doneV1(results.map(outcomeV1));
 };
@@ -200,7 +205,13 @@ const drop: DoV1<'drop'> = async (entry, { items }, tell) => {
       // Two of the same name may wait there.
       const [name, end] = splitNameV1(item.name);
       const mark = crypto.randomUUID().slice(0, 6);
-      return { kind: 'change', id: item.id, tag: item.tag, into: bin, name: `${name} (${mark})${end}` };
+      return {
+        kind: 'change',
+        id: item.id,
+        tag: item.tag,
+        into: bin,
+        name: `${name} (${mark})${end}`,
+      };
     }),
   );
   const stayed = things.filter((_, index) => !results[index]!.done).map(({ item }) => item.id);
@@ -363,7 +374,12 @@ const PASS_MS = 12 * 60 * 60_000;
 /** Opens the way for a file into one of the teacher's folders. */
 async function openWayV1(
   entry: CloudEntryV1,
-  { into, name, size, clash }: { into: CloudTrailV1; name: string; size: number; clash: CloudClashV1 },
+  {
+    into,
+    name,
+    size,
+    clash,
+  }: { into: CloudTrailV1; name: string; size: number; clash: CloudClashV1 },
   isRobot: boolean,
 ): Promise<PassV1> {
   mustTakeRobotV1(entry, isRobot);

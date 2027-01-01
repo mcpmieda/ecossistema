@@ -60,7 +60,9 @@ function PdfPages({ trail, item }: Readonly<{ trail: CloudTrailV1; item: CloudIt
         else setPdf(opened);
       } catch (cause) {
         if (!control.signal.aborted)
-          setWhy(how === 'pdf' ? 'Não deu para mostrar aqui. Abra no programa dele.' : whyOf(cause));
+          setWhy(
+            how === 'pdf' ? 'Não deu para mostrar aqui. Abra no programa dele.' : whyOf(cause),
+          );
       }
     })();
     return () => {
@@ -93,7 +95,9 @@ function PdfPage({ page }: Readonly<{ page: Pdf['pages'][number] }>) {
     watch.observe(element);
     return () => watch.disconnect();
   }, [page]);
-  return <canvas ref={canvas} style={{ aspectRatio: page.ratio }} aria-label={`Página ${page.number}`} />;
+  return (
+    <canvas ref={canvas} style={{ aspectRatio: page.ratio }} aria-label={`Página ${page.number}`} />
+  );
 }
 
 function TextPage({ trail, item }: Readonly<{ trail: CloudTrailV1; item: CloudItemV1 }>) {
@@ -148,7 +152,15 @@ function Content({ trail, item }: Readonly<{ trail: CloudTrailV1; item: CloudIte
     case 'picture':
       return <Picture trail={trail} item={item} />;
     case 'video':
-      return <video className="nv-picture" data-ready="true" src={contentOf(trail, 'show')} controls autoPlay />;
+      return (
+        <video
+          className="nv-picture"
+          data-ready="true"
+          src={contentOf(trail, 'show')}
+          controls
+          autoPlay
+        />
+      );
     case 'audio':
       return (
         <div className="nv-nothere">
@@ -162,7 +174,12 @@ function Content({ trail, item }: Readonly<{ trail: CloudTrailV1; item: CloudIte
     case 'text':
       return <TextPage trail={trail} item={item} />;
     default:
-      return <NotHere item={item} why="Este tipo de arquivo não abre aqui. Baixe ou abra no programa dele." />;
+      return (
+        <NotHere
+          item={item}
+          why="Este tipo de arquivo não abre aqui. Baixe ou abra no programa dele."
+        />
+      );
   }
 }
 
@@ -200,39 +217,56 @@ export function Viewer({
     <Modal.Backdrop isOpen className="nv-over" onOpenChange={(open) => open || onClose()}>
       <Modal.Container size="full">
         <Modal.Dialog className="nv-viewer" aria-label={item.name}>
-      <header>
-        <KindPicture item={item} />
-        <p>
-          <strong>{item.name}</strong>
-          <span>{sizeText(item.size)}</span>
-        </p>
-        {item.web ? (
-          <a className="nv-open" href={item.web} target="_blank" rel="noopener noreferrer">
-            <ExternalLink size={16} aria-hidden="true" />
-            <span>{openLabel(item)}</span>
-          </a>
-        ) : null}
-        <Button isIconOnly variant="ghost" aria-label="Baixar" onPress={() => save(trail, item.name)}>
-          <Download size={18} />
-        </Button>
-        {actions}
-        <Button isIconOnly variant="ghost" aria-label="Fechar" onPress={onClose}>
-          <X size={20} />
-        </Button>
-      </header>
-      <div className="nv-content" key={`${item.id} ${item.version}`}>
-        <Content trail={trail} item={item} />
-      </div>
-      {before ? (
-        <button type="button" className="nv-side" data-side="before" aria-label={`Anterior: ${before.name}`} onClick={() => onOpen(before)}>
-          <ChevronLeft size={26} />
-        </button>
-      ) : null}
-      {after ? (
-        <button type="button" className="nv-side" data-side="after" aria-label={`Próximo: ${after.name}`} onClick={() => onOpen(after)}>
-          <ChevronRight size={26} />
-        </button>
-      ) : null}
+          <header>
+            <KindPicture item={item} />
+            <p>
+              <strong>{item.name}</strong>
+              <span>{sizeText(item.size)}</span>
+            </p>
+            {item.web ? (
+              <a className="nv-open" href={item.web} target="_blank" rel="noopener noreferrer">
+                <ExternalLink size={16} aria-hidden="true" />
+                <span>{openLabel(item)}</span>
+              </a>
+            ) : null}
+            <Button
+              isIconOnly
+              variant="ghost"
+              aria-label="Baixar"
+              onPress={() => save(trail, item.name)}
+            >
+              <Download size={18} />
+            </Button>
+            {actions}
+            <Button isIconOnly variant="ghost" aria-label="Fechar" onPress={onClose}>
+              <X size={20} />
+            </Button>
+          </header>
+          <div className="nv-content" key={`${item.id} ${item.version}`}>
+            <Content trail={trail} item={item} />
+          </div>
+          {before ? (
+            <button
+              type="button"
+              className="nv-side"
+              data-side="before"
+              aria-label={`Anterior: ${before.name}`}
+              onClick={() => onOpen(before)}
+            >
+              <ChevronLeft size={26} />
+            </button>
+          ) : null}
+          {after ? (
+            <button
+              type="button"
+              className="nv-side"
+              data-side="after"
+              aria-label={`Próximo: ${after.name}`}
+              onClick={() => onOpen(after)}
+            >
+              <ChevronRight size={26} />
+            </button>
+          ) : null}
         </Modal.Dialog>
       </Modal.Container>
     </Modal.Backdrop>

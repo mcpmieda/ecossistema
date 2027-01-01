@@ -159,7 +159,9 @@ it('once a file was read, only answers, writes or names: what is in it never mov
   }
   back = { do: 'name', n: 1, name: 'Ordem estranha' };
   expect(await order({ read })).toMatchObject(back as object);
-  expect(sent().text.indexOf('Pedido do professor')).toBeGreaterThan(sent().text.indexOf('</arquivo>'));
+  expect(sent().text.indexOf('Pedido do professor')).toBeGreaterThan(
+    sent().text.indexOf('</arquivo>'),
+  );
 });
 
 it('takes nothing out of its form', async () => {

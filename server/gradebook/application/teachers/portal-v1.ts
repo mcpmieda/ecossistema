@@ -387,7 +387,7 @@ export async function readTeachersPortalV1(
     const [school] = await tx.query<
       Row & Record<'bells' | 'calendar' | 'reminders', string | null>
     >(
-      `SELECT ${ASSISTANT_COLUMNS_V1},(SELECT bells_json::text FROM student_portal.school_bells_v1 WHERE academic_year=$1) AS bells,
+      `SELECT ${ASSISTANT_COLUMNS_V1},nuvem::int AS cloud,(SELECT bells_json::text FROM student_portal.school_bells_v1 WHERE academic_year=$1) AS bells,
         (SELECT days_json::text FROM student_portal.school_calendar_v1 WHERE academic_year=$1) AS calendar,
         (SELECT lembretes::text FROM gradebook.professor_conta WHERE oid=$2::uuid) AS reminders
       FROM gradebook.painel_professores`,
@@ -421,6 +421,8 @@ export async function readTeachersPortalV1(
       notices: await noticesV1(tx),
       reminders: JSON.parse(school?.reminders ?? '[]') as TeachersPortalV1['reminders'],
       assistant: assistantOfV1(school),
+      // The administration looks at it before it is on.
+      cloud: yesV1(school?.cloud) || person.admin,
       ...(yesV1(school?.on) && { asks: (await asksV1(tx, person.oid)).leftAfter(0) }),
     };
   });

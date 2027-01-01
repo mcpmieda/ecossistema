@@ -217,9 +217,7 @@ export function graphDriveV1(env: RuntimeEnv, siteId: string): TeachersDriveV1 {
     if (status === 404 || status === 400) return null;
     throw new GraphError(status, crypto.randomUUID());
   }
-  async function restOfV1(
-    first: PageV1 | null,
-  ): Promise<{ items: DriveItemV1[]; isCut: boolean }> {
+  async function restOfV1(first: PageV1 | null): Promise<{ items: DriveItemV1[]; isCut: boolean }> {
     const items: DriveItemV1[] = [];
     let page = first;
     for (let read = 1; page; read += 1) {
@@ -240,7 +238,11 @@ export function graphDriveV1(env: RuntimeEnv, siteId: string): TeachersDriveV1 {
     const late = new AbortController();
     const timer = setTimeout(() => late.abort(), wait);
     try {
-      return await fetch(ownAddressV1(address), { ...init, redirect: 'manual', signal: late.signal });
+      return await fetch(ownAddressV1(address), {
+        ...init,
+        redirect: 'manual',
+        signal: late.signal,
+      });
     } catch {
       throw new GraphError(503, crypto.randomUUID());
     } finally {
@@ -307,13 +309,17 @@ export function graphDriveV1(env: RuntimeEnv, siteId: string): TeachersDriveV1 {
     async ensure(into, name) {
       const there = await drive.named(into, name);
       if (there?.kind === 'folder') return there;
-      const { data } = await graphRequest<GraphItemV1>({
-        env,
-        method: 'POST',
-        path: `${await atV1(into)}/children`,
-        body: { name, folder: {}, '@microsoft.graph.conflictBehavior': 'fail' },
-      });
-      return driveItemV1(data)!;
+      const [made] = await ask<GraphItemV1>([
+        {
+          method: 'POST',
+          url: `${await atV1(into)}/children`,
+          body: { name, folder: {}, '@microsoft.graph.conflictBehavior': 'fail' },
+        },
+      ]);
+      // Another request made it meanwhile.
+      const item = made!.status === 409 ? await drive.named(into, name) : driveItemV1(made!.body);
+      if (!item) throw new GraphError(made!.status, crypto.randomUUID());
+      return item;
     },
     async change(changes) {
       const items = await itemsV1();
@@ -362,9 +368,7 @@ export function graphDriveV1(env: RuntimeEnv, siteId: string): TeachersDriveV1 {
         }),
       );
       return told.map(({ status, body }) =>
-        status >= 200 && status < 300
-          ? { done: true, item: driveItemV1(body) }
-          : refusedV1(status),
+        status >= 200 && status < 300 ? { done: true, item: driveItemV1(body) } : refusedV1(status),
       );
     },
     async startUpload(of) {

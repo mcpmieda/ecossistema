@@ -905,7 +905,8 @@
   left: 46px;
   height: 3px;
   border-radius: 3px;
-  background: linear-gradient(var(--accent) 0 0) 0 0 / calc(var(--share) * 100%) 100% no-repeat #e4e7f6;
+  background: linear-gradient(var(--accent) 0 0) 0 0 / calc(var(--share) * 100%) 100% no-repeat
+    #e4e7f6;
   content: '';
   transition: background-size 0.25s linear;
 }

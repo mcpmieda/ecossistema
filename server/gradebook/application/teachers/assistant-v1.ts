@@ -111,7 +111,10 @@ export const actionSchemaV1 = z.union([
   z.object({ do: z.literal('book'), wish: words, day: whole, class: words, gives: flag }),
   z.object({
     do: z.literal('open'),
-    page: or(z.enum(['', 'hoje', 'sala', 'mapa', 'notas', 'semana', 'escola']), '' as const),
+    page: or(
+      z.enum(['', 'hoje', 'sala', 'mapa', 'notas', 'semana', 'nuvem', 'escola']),
+      '' as const,
+    ),
     class: words,
     term: whole,
     lens: or(z.enum(['', 'ajuda', 'falta', 'regua']), '' as const),

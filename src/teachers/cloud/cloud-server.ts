@@ -68,8 +68,7 @@ const PATIENCE_MS = 40_000;
 
 async function answerOf<Answer>(response: Response): Promise<Answer> {
   const told = (await response.json().catch(() => null)) as
-    | (Answer & { state?: string; reason?: CloudRefusalV1 })
-    | null;
+    (Answer & { state?: string; reason?: CloudRefusalV1 }) | null;
   if (response.ok && told) return told;
   throw new CloudError((told?.state === 'refused' && told.reason) || 'away');
 }
@@ -96,7 +95,8 @@ async function post<Answer>(body: object, what: Record<string, string> = {}): Pr
   return answerOf<Answer>(response);
 }
 
-export const readFolder = (trail: CloudTrailV1) => read<CloudFolderV1 | CloudClosedV1>(trailIn(trail));
+export const readFolder = (trail: CloudTrailV1) =>
+  read<CloudFolderV1 | CloudClosedV1>(trailIn(trail));
 export const readBin = () => read<readonly CloudDroppedV1[]>({ lixeira: '1' });
 export const readShared = () => read<CloudSharedV1>({ enviados: '1' });
 export const readVersions = (trail: CloudTrailV1) =>
@@ -235,6 +235,4 @@ export const writeOver = async (
   body: Blob,
   isRobot = false,
 ): Promise<CloudItemV1> =>
-  itemIn(
-    await put({ ...trailIn(at), versao: version, robo: isRobot ? '1' : null }, body, {}),
-  );
+  itemIn(await put({ ...trailIn(at), versao: version, robo: isRobot ? '1' : null }, body, {}));

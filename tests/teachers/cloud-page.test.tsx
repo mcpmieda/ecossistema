@@ -52,9 +52,9 @@ const entry = (): CloudEntryV1 => ({
     executeNative: async (sql: string, [first, id]: unknown[]) => {
       if (sql.includes('SET lixeira')) bin = id as string;
       if (sql.includes('INTO gradebook.nuvem_lixeira'))
-        dropped = (JSON.parse(first as string) as { item: string; name: string; way: string }[]).map(
-          ({ item, name, way }) => ({ item, nome: name, de: way }),
-        );
+        dropped = (
+          JSON.parse(first as string) as { item: string; name: string; way: string }[]
+        ).map(({ item, name, way }) => ({ item, nome: name, de: way }));
       return { rows: [], changes: 1 };
     },
   } as never,
@@ -82,7 +82,8 @@ async function cloud(url: URL, options?: RequestInit): Promise<unknown> {
   const has = (name: string) => url.searchParams.has(name);
   if (options?.method !== 'POST') {
     if (has('lixeira')) return readBinV1(entry());
-    if (has('enviados')) return { received: [], sent: [], people: [{ oid: 'paulo', name: 'PAULO NUNES' }] };
+    if (has('enviados'))
+      return { received: [], sent: [], people: [{ oid: 'paulo', name: 'PAULO NUNES' }] };
     if (has('imagens')) return {};
     if (has('versoes')) return [];
     return readFolderV1(entry(), trail);
@@ -207,10 +208,11 @@ it('opens on the folder of the teacher, goes into another and comes back by the 
   await screen.findByText('Prova do 7A.docx');
   expect(location.hash).toMatch(/^#nuvem\/\w+$/u);
   const way = screen.getByRole('navigation', { name: 'Pastas' });
-  expect(within(way).getAllByRole('button').map((one) => one.textContent)).toEqual([
-    'Meus arquivos',
-    'Provas',
-  ]);
+  expect(
+    within(way)
+      .getAllByRole('button')
+      .map((one) => one.textContent),
+  ).toEqual(['Meus arquivos', 'Provas']);
   fireEvent.click(within(way).getByRole('button', { name: 'Meus arquivos' }));
   await screen.findByText('Recados.txt');
   // The trimesters are of the grades.
@@ -248,6 +250,13 @@ it('asks what to do with a file that has the name of another', async () => {
   press('Ficar com os dois');
   await waitFor(() => expect(names()).toContain('Recados 1.txt'));
   expect(screen.getByText('2 de 2 guardados')).toBeTruthy();
+  // It goes on in the other pages, and is there when the teacher comes back.
+  press('Semana');
+  await waitFor(() => expect(screen.queryByText('2 de 2 guardados')).toBeNull());
+  press('Nuvem');
+  await screen.findByText('2 de 2 guardados');
+  press('Fechar');
+  expect(screen.queryByText('2 de 2 guardados')).toBeNull();
 });
 
 it('finds by the name in every folder, and says where each one is', async () => {
@@ -265,8 +274,9 @@ it('moves with the keys, and never out of sight of why it could not', async () =
   await screen.findByText('Prova do 7A.docx');
   fireEvent.keyDown(window, { key: 'v', ctrlKey: true });
   await waitFor(() => expect(names()).toContain('Lista.docx'));
-  drive.things.get([...drive.things.values()].find(({ name }) => name === 'Lista.docx')!.id)!.isLocked =
-    true;
+  drive.things.get(
+    [...drive.things.values()].find(({ name }) => name === 'Lista.docx')!.id,
+  )!.isLocked = true;
   await choose('Lista.docx', 'Excluir');
   expect(await screen.findByText(/Está aberto em algum programa/u)).toBeTruthy();
   await waitFor(() => expect(names()).toContain('Lista.docx'));
@@ -291,7 +301,12 @@ it('the robot reads a file to change it, shows what will be and writes only then
   const at = names().indexOf('Recados.txt') + 1;
   orders.push(
     { do: 'read', n: [at] },
-    { do: 'write', n: at, edits: [{ at: '2', text: 'Linha 2', after: false }], line: 'Troquei dois por 2.' },
+    {
+      do: 'write',
+      n: at,
+      edits: [{ at: '2', text: 'Linha 2', after: false }],
+      line: 'Troquei dois por 2.',
+    },
   );
   await say('troca dois por 2 nos recados');
   await screen.findByText('Troquei dois por 2. Posso salvar?');
@@ -303,7 +318,9 @@ it('the robot reads a file to change it, shows what will be and writes only then
   expect(proposal.querySelector('del')!.textContent).toBe('Linha dois');
   expect(proposal.querySelector('ins')!.textContent).toBe('Linha 2');
   press('Não');
-  await waitFor(() => expect(screen.queryByRole('region', { name: /O que vai mudar/u })).toBeNull());
+  await waitFor(() =>
+    expect(screen.queryByRole('region', { name: /O que vai mudar/u })).toBeNull(),
+  );
 });
 
 it('what is not of the files is answered as in any other page', async () => {

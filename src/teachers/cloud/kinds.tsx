@@ -16,11 +16,23 @@ const WORD = { name: 'Word', scheme: 'ms-word' };
 const EXCEL = { name: 'Excel', scheme: 'ms-excel' };
 const POWERPOINT = { name: 'PowerPoint', scheme: 'ms-powerpoint' };
 const KINDS: readonly (readonly [ends: string, kind: KindV1])[] = [
-  ['docx doc docm dotx rtf odt', { id: 'word', name: 'Documento do Word', mark: 'W', shown: 'office', app: WORD }],
-  ['xlsx xls xlsm xlsb ods', { id: 'excel', name: 'Planilha do Excel', mark: 'X', shown: 'office', app: EXCEL }],
-  ['pptx ppt pptm ppsx odp', { id: 'powerpoint', name: 'Apresentação', mark: 'P', shown: 'office', app: POWERPOINT }],
+  [
+    'docx doc docm dotx rtf odt',
+    { id: 'word', name: 'Documento do Word', mark: 'W', shown: 'office', app: WORD },
+  ],
+  [
+    'xlsx xls xlsm xlsb ods',
+    { id: 'excel', name: 'Planilha do Excel', mark: 'X', shown: 'office', app: EXCEL },
+  ],
+  [
+    'pptx ppt pptm ppsx odp',
+    { id: 'powerpoint', name: 'Apresentação', mark: 'P', shown: 'office', app: POWERPOINT },
+  ],
   ['pdf', { id: 'pdf', name: 'PDF', mark: 'PDF', shown: 'pdf' }],
-  ['jpg jpeg png gif webp heic heif bmp tif tiff', { id: 'picture', name: 'Imagem', mark: 'IMG', shown: 'picture' }],
+  [
+    'jpg jpeg png gif webp heic heif bmp tif tiff',
+    { id: 'picture', name: 'Imagem', mark: 'IMG', shown: 'picture' },
+  ],
   ['mp4 m4v mov webm', { id: 'video', name: 'Vídeo', mark: '▶', shown: 'video' }],
   ['mp3 m4a ogg opus wav', { id: 'audio', name: 'Áudio', mark: '♪', shown: 'audio' }],
   ['txt md csv', { id: 'text', name: 'Texto', mark: 'TXT', shown: 'text' }],
@@ -37,32 +49,65 @@ export function kindOf({ name, kind }: Pick<CloudItemV1, 'name' | 'kind'>): Kind
   if (kind === 'folder') return FOLDER;
   if (kind === 'notebook') return NOTEBOOK;
   const end = endOf(name);
-  return BY_END.get(end) ?? { id: 'other', name: 'Arquivo', mark: end.slice(0, 4).toUpperCase(), shown: null };
+  return (
+    BY_END.get(end) ?? {
+      id: 'other',
+      name: 'Arquivo',
+      mark: end.slice(0, 4).toUpperCase(),
+      shown: null,
+    }
+  );
 }
 /** Microsoft makes a small picture of these. */
 export const hasPicture = (item: CloudItemV1) =>
-  ['picture', 'video', 'pdf', 'office'].includes(kindOf(item).shown ?? '') && endOf(item.name) !== 'ods';
+  ['picture', 'video', 'pdf', 'office'].includes(kindOf(item).shown ?? '') &&
+  endOf(item.name) !== 'ods';
 
 /** A folder, or a sheet with the colour of what it is. */
 export function KindPicture({
   item,
   className = '',
-}: Readonly<{ item: Pick<CloudItemV1, 'name' | 'kind'> & { children?: number | null }; className?: string }>): ReactNode {
+}: Readonly<{
+  item: Pick<CloudItemV1, 'name' | 'kind'> & { children?: number | null };
+  className?: string;
+}>): ReactNode {
   const { id, mark } = kindOf(item);
   if (id === 'folder')
     return (
-      <svg className={`nv-kind ${className}`} data-kind="folder" viewBox="0 0 48 40" aria-hidden="true">
-        <path className="nv-back" d="M3 7a4 4 0 0 1 4-4h10.6a4 4 0 0 1 2.9 1.2L24 8h17a4 4 0 0 1 4 4v20a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z" />
-        {item.children ? <rect className="nv-sheet" x="8" y="11" width="32" height="18" rx="2" /> : null}
-        <path className="nv-front" d="M3 17a4 4 0 0 1 4-4h34a4 4 0 0 1 4 4v16a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z" />
+      <svg
+        className={`nv-kind ${className}`}
+        data-kind="folder"
+        viewBox="0 0 48 40"
+        aria-hidden="true"
+      >
+        <path
+          className="nv-back"
+          d="M3 7a4 4 0 0 1 4-4h10.6a4 4 0 0 1 2.9 1.2L24 8h17a4 4 0 0 1 4 4v20a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z"
+        />
+        {item.children ? (
+          <rect className="nv-sheet" x="8" y="11" width="32" height="18" rx="2" />
+        ) : null}
+        <path
+          className="nv-front"
+          d="M3 17a4 4 0 0 1 4-4h34a4 4 0 0 1 4 4v16a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z"
+        />
       </svg>
     );
   return (
     <svg className={`nv-kind ${className}`} data-kind={id} viewBox="0 0 40 48" aria-hidden="true">
-      <path className="nv-sheet" d="M5 5a4 4 0 0 1 4-4h17l11 11v31a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4Z" />
+      <path
+        className="nv-sheet"
+        d="M5 5a4 4 0 0 1 4-4h17l11 11v31a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4Z"
+      />
       <path className="nv-fold" d="M26 1l11 11h-8a3 3 0 0 1-3-3Z" />
       <rect className="nv-tag" x="0" y="22" width={mark.length > 1 ? 30 : 20} height="17" rx="4" />
-      <text className="nv-mark" x={mark.length > 1 ? 15 : 10} y="34.5" textAnchor="middle" data-long={mark.length > 1}>
+      <text
+        className="nv-mark"
+        x={mark.length > 1 ? 15 : 10}
+        y="34.5"
+        textAnchor="middle"
+        data-long={mark.length > 1}
+      >
         {mark}
       </text>
     </svg>
@@ -80,7 +125,8 @@ export function sizeText(bytes: number): string {
   return `${size.toLocaleString('pt-BR', { maximumFractionDigits: digits })} ${SIZES[at]}`;
 }
 const DAY_MS = 86_400_000;
-const dayOf = (date: Date) => new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
+const dayOf = (date: Date) =>
+  new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
 /** "hoje, 14:20", "ontem", "seg., 12 de jan." or, of another year, the whole day. */
 export function whenText(iso: string, now = new Date()): string {
   const date = new Date(iso);
@@ -102,5 +148,8 @@ export const personText = (name: string) =>
   name
     .split(' ')
     .slice(0, 2)
-    .map((word) => word.charAt(0).toLocaleUpperCase('pt-BR') + word.slice(1).toLocaleLowerCase('pt-BR'))
+    .map(
+      (word) =>
+        word.charAt(0).toLocaleUpperCase('pt-BR') + word.slice(1).toLocaleLowerCase('pt-BR'),
+    )
     .join(' ');

@@ -47,7 +47,11 @@ export function UploadsTray({
       </header>
       {clashes.length ? (
         <div className="nv-clash">
-          <p>{clashes.length === 1 ? 'Já existe um com esse nome.' : `${clashes.length} já existem aqui.`}</p>
+          <p>
+            {clashes.length === 1
+              ? 'Já existe um com esse nome.'
+              : `${clashes.length} já existem aqui.`}
+          </p>
           <Button size="sm" onPress={() => again(clashes, 'rename')}>
             Ficar com os dois
           </Button>
@@ -73,7 +77,11 @@ export function UploadsTray({
               </button>
               {state === 'done' ? <Check size={17} aria-hidden="true" /> : null}
               {state === 'failed' ? (
-                <button type="button" aria-label={`Enviar ${name} de novo`} onClick={() => again([id], 'fail')}>
+                <button
+                  type="button"
+                  aria-label={`Enviar ${name} de novo`}
+                  onClick={() => again([id], 'fail')}
+                >
                   <RotateCw size={16} aria-hidden="true" />
                 </button>
               ) : null}

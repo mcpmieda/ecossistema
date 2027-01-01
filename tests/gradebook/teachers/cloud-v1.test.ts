@@ -54,7 +54,18 @@ let school: PGlite;
 let drive: MemoryDriveV1;
 /** What is in the invented OneDrive, by a name of its own. */
 let at: Record<
-  'root' | 'helena' | 'paulo' | 'old' | 'grades' | 'tests' | 'term' | 'exam' | 'photo' | 'secret' | 'oldFile' | 'workbook',
+  | 'root'
+  | 'helena'
+  | 'paulo'
+  | 'old'
+  | 'grades'
+  | 'tests'
+  | 'term'
+  | 'exam'
+  | 'photo'
+  | 'secret'
+  | 'oldFile'
+  | 'workbook',
   string
 >;
 let isTest = false;
@@ -202,9 +213,9 @@ describe("a teacher's own folder", () => {
       expect(await (await put(IS.helena, `${queryOf(way)}&nome=a.txt`, text('a'))).json()).toEqual(
         REFUSED,
       );
-      expect(
-        await (await put(IS.helena, `${queryOf(way)}&versao=v1`, text('a'))).json(),
-      ).toEqual(REFUSED);
+      expect(await (await put(IS.helena, `${queryOf(way)}&versao=v1`, text('a'))).json()).toEqual(
+        REFUSED,
+      );
       const search = { at: way, text: 'prova', next: null };
       expect(
         await (await ask(IS.helena, `${TEACHERS_CLOUD_PATH_V1}?procura=1`, json(search))).json(),
@@ -230,7 +241,9 @@ describe("a teacher's own folder", () => {
       { operation: 'send', at: mine(), to: [PAULA] },
     ] satisfies CloudRequestV1[])
       expect(await change(IS.helena, request)).toEqual(REFUSED);
-    expect([...drive.things.values()].map(({ name, parent }) => `${parent} ${name}`)).toHaveLength(13);
+    expect([...drive.things.values()].map(({ name, parent }) => `${parent} ${name}`)).toHaveLength(
+      13,
+    );
     expect(drive.things.get(at.photo)!.parent).toBe(at.helena);
   });
 
@@ -256,8 +269,13 @@ describe("a teacher's own folder", () => {
       `UPDATE gradebook.painel_professores SET nuvem=true; UPDATE gradebook.professor_conta SET acesso=false`,
     );
     const response = await ask(IS.helena, TEACHERS_CLOUD_PATH_V1);
-    expect([response.status, await response.json()]).toEqual([403, { state: 'closed', testWeeks: null }]);
-    expect((await ask({ oid: HELENA, name: 'H', roles: ['ALUNO'] }, TEACHERS_CLOUD_PATH_V1)).status).toBe(403);
+    expect([response.status, await response.json()]).toEqual([
+      403,
+      { state: 'closed', testWeeks: null },
+    ]);
+    expect(
+      (await ask({ oid: HELENA, name: 'H', roles: ['ALUNO'] }, TEACHERS_CLOUD_PATH_V1)).status,
+    ).toBe(403);
   });
 });
 
@@ -265,7 +283,8 @@ describe('what a teacher changes', () => {
   it('makes, renames, moves and copies, and says what could not be done', async () => {
     const made = await change(IS.helena, { operation: 'folder', into: mine(), name: 'Aulas' });
     expect(reasons(made)).toEqual(['done']);
-    const lessons = made.state === 'done' && made.outcomes[0]!.done ? made.outcomes[0]!.item!.id : '';
+    const lessons =
+      made.state === 'done' && made.outcomes[0]!.done ? made.outcomes[0]!.item!.id : '';
     expect(
       reasons(await change(IS.helena, { operation: 'folder', into: mine(), name: 'provas' })),
     ).toEqual(['taken']);
@@ -358,9 +377,10 @@ describe('what a teacher changes', () => {
     await change(IS.helena, { operation: 'restore', ids: [at.exam] });
     expect(names(await open(IS.helena))).toEqual(['Passeio.jpg', 'Prova do 7A (de volta).docx']);
     // The robot never deletes for good.
-    expect(
-      await change(IS.helena, { operation: 'erase', ids: [at.tests], robot: true }),
-    ).toEqual({ state: 'refused', reason: 'off' });
+    expect(await change(IS.helena, { operation: 'erase', ids: [at.tests], robot: true })).toEqual({
+      state: 'refused',
+      reason: 'off',
+    });
     expect(reasons(await change(IS.helena, { operation: 'erase', ids: [at.tests] }))).toEqual([
       'done',
     ]);
@@ -374,7 +394,11 @@ describe('what a teacher changes', () => {
     const again = async (clash: string) =>
       reasons(
         (await (
-          await put(IS.helena, `${queryOf(mine(at.tests))}&nome=Lista.txt&repetido=${clash}`, text('dois'))
+          await put(
+            IS.helena,
+            `${queryOf(mine(at.tests))}&nome=Lista.txt&repetido=${clash}`,
+            text('dois'),
+          )
         ).json()) as CloudAnswerV1,
       );
     expect([await again('fail'), await again('rename'), await again('replace')]).toEqual([
@@ -388,12 +412,18 @@ describe('what a teacher changes', () => {
     const over = async (version: string) =>
       reasons(
         (await (
-          await put(IS.helena, `${queryOf(mine(at.tests, list.id))}&versao=${version}`, text('três'))
+          await put(
+            IS.helena,
+            `${queryOf(mine(at.tests, list.id))}&versao=${version}`,
+            text('três'),
+          )
         ).json()) as CloudAnswerV1,
       );
     expect([await over(list.version), await over(list.version)]).toEqual([['done'], ['changed']]);
     expect(await (await content(IS.helena, mine(at.tests, list.id))).text()).toBe('três');
-    expect(reasons((await (await put(IS.helena, 'nome=vazio.txt', text(''))).json()) as CloudAnswerV1)).toEqual(['empty']);
+    expect(
+      reasons((await (await put(IS.helena, 'nome=vazio.txt', text(''))).json()) as CloudAnswerV1),
+    ).toEqual(['empty']);
 
     const whole = new Uint8Array(CLOUD_PART_BYTES_V1 + 3).fill(7);
     const way = await change(IS.helena, {
@@ -416,11 +446,11 @@ describe('what a teacher changes', () => {
     const film = (await open(IS.helena)).items.find(({ name }) => name === 'Filme.mp4')!;
     expect(film.size).toBe(whole.length);
     const some = await content(IS.helena, mine(film.id), 'show', { Range: 'bytes=0-9' });
-    expect([some.status, some.headers.get('Content-Range'), some.headers.get('Content-Type')]).toEqual([
-      206,
-      `bytes 0-9/${whole.length}`,
-      'video/mp4',
-    ]);
+    expect([
+      some.status,
+      some.headers.get('Content-Range'),
+      some.headers.get('Content-Type'),
+    ]).toEqual([206, `bytes 0-9/${whole.length}`, 'video/mp4']);
   }, 30_000);
 
   it('only shows what cannot run: a page or a drawing with a script comes as a download', async () => {
@@ -471,7 +501,13 @@ describe('what one teacher sends to another', () => {
     expect(await (await content(IS.paulo, exam)).text()).toBe('a prova');
     // Of nobody else, nothing beside it and nothing above it.
     expect(await open(IS.paula, { from, ids: [] })).toEqual(REFUSED);
-    for (const ids of [[at.photo], [at.helena], [at.term], [at.tests, at.exam], [at.tests, at.photo]])
+    for (const ids of [
+      [at.photo],
+      [at.helena],
+      [at.term],
+      [at.tests, at.exam],
+      [at.tests, at.photo],
+    ])
       expect(await open(IS.paulo, { from, ids })).toEqual(REFUSED);
     for (const request of [
       { operation: 'rename', at: exam, name: 'x.docx' },
@@ -499,10 +535,12 @@ describe('what one teacher sends to another', () => {
   it('is off when the school says so', async () => {
     await panel({ operation: 'settings', sends: false });
     expect((await shared(IS.helena)).people).toBeNull();
-    expect(await change(IS.helena, { operation: 'send', at: mine(at.photo), to: [PAULO] })).toEqual({
-      state: 'refused',
-      reason: 'off',
-    });
+    expect(await change(IS.helena, { operation: 'send', at: mine(at.photo), to: [PAULO] })).toEqual(
+      {
+        state: 'refused',
+        reason: 'off',
+      },
+    );
   });
 });
 
@@ -513,7 +551,11 @@ describe('looking for a name', () => {
     drive.add(into, 'PROVA final.pdf', { bytes: text('x') });
     const search = async (who: Who, body: object) =>
       (await (
-        await ask(who, `${TEACHERS_CLOUD_PATH_V1}?procura=1`, json({ at: mine(), text: 'prova', ...body }))
+        await ask(
+          who,
+          `${TEACHERS_CLOUD_PATH_V1}?procura=1`,
+          json({ at: mine(), text: 'prova', ...body }),
+        )
       ).json()) as CloudFoundV1;
     const first = await search(IS.helena, { next: null });
     expect(first.found.map(({ item }) => item.name)).toEqual(['Provas', 'Prova do 7A.docx']);
@@ -563,7 +605,9 @@ describe('the panel of the Centro', () => {
   it('links nothing when a folder may be of two, or is shared with another', async () => {
     await school.exec('DELETE FROM gradebook.nuvem_professor');
     drive.add(at.root, 'PAUL');
-    await school.exec(`INSERT INTO gradebook.professor_conta(oid,nome,acesso) VALUES ('${ID(4)}','Helena Prado',true)`);
+    await school.exec(
+      `INSERT INTO gradebook.professor_conta(oid,nome,acesso) VALUES ('${ID(4)}','Helena Prado',true)`,
+    );
     drive.things.get(at.paulo)!.people = ['paula@example.invalid'];
     const value = await panel();
     expect(value.teachers.map(({ folder, suggested }) => folder ?? suggested)).toEqual([

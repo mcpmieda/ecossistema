@@ -26,10 +26,19 @@ const place = z.number().int().min(0).max(CLOUD_LISTED_V1);
 const one = place.min(1);
 const some = z.array(one).min(1);
 const name = z.string().trim().min(1).max(200);
-const placing = { n: some, into: or(place, 0), up: or(z.boolean(), false), folder: or(words(200), '') };
+const placing = {
+  n: some,
+  into: or(place, 0),
+  up: or(z.boolean(), false),
+  folder: or(words(200), ''),
+};
 const order = z.union([
   z.object({ do: z.literal('say'), line: z.string().trim().min(1) }),
-  z.object({ do: z.literal('ask'), line: z.string().trim().min(1), choices: or(z.array(words(200)), []) }),
+  z.object({
+    do: z.literal('ask'),
+    line: z.string().trim().min(1),
+    choices: or(z.array(words(200)), []),
+  }),
   z.object({ do: z.literal('open'), n: one }),
   z.object({ do: z.literal('go'), to: z.enum(['up', 'top', 'shared', 'bin']) }),
   z.object({ do: z.literal('find'), text: name }),
@@ -45,7 +54,9 @@ const order = z.union([
     do: z.literal('write'),
     n: one,
     edits: z
-      .array(z.object({ at: words(200), text: z.string().nullable(), after: or(z.boolean(), false) }))
+      .array(
+        z.object({ at: words(200), text: z.string().nullable(), after: or(z.boolean(), false) }),
+      )
       .min(1)
       .max(400),
     line: or(z.string(), ''),
@@ -60,7 +71,13 @@ const order = z.union([
 ]) satisfies z.ZodType<CloudOrderV1>;
 const form = z.object({ action: order });
 /** What may come of a request that already has what is in a file. */
-const AFTER_READING: ReadonlySet<CloudOrderV1['do']> = new Set(['say', 'ask', 'write', 'make', 'name']);
+const AFTER_READING: ReadonlySet<CloudOrderV1['do']> = new Set([
+  'say',
+  'ask',
+  'write',
+  'make',
+  'name',
+]);
 
 const LINES = 6000;
 export const cloudAskSchemaV1 = z

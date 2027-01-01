@@ -6,6 +6,7 @@ import type {
   CloudItemV1,
   CloudSentV1,
   CloudSharedV1,
+  CloudTrailV1,
 } from '../../../shared/teachers/cloud-v1';
 import { teacherPhotoSrcV1 } from '../../../shared/teachers/portal-v1';
 import { change, CloudError, readBin, readFolder, readShared, WHY, whyOf } from './cloud-server';
@@ -98,20 +99,24 @@ export function SharedPage({
   onOpen,
   onTell,
 }: Readonly<{
-  /** What was sent, read now: a file or a folder. */
-  onOpen: (from: string, item: CloudItemV1) => void;
+  /** What was sent, read now: a file or a folder, and where it begins. */
+  onOpen: (item: CloudItemV1, from: CloudTrailV1) => void;
   onTell: (line: string) => void;
 }>) {
   const { found, why, read } = useRead<CloudSharedV1>(readShared);
   const open = async ({ id, item, name, isFolder }: CloudSentV1) => {
     try {
-      const folder = await readFolder({ from: id, ids: [] });
-      const now = folder.state === 'folder' ? folder.items.find((one) => one.id === item) : undefined;
-      if (now) onOpen(id, now);
+      const from = { from: id, ids: [] };
+      const folder = await readFolder(from);
+      const now =
+        folder.state === 'folder' ? folder.items.find((one) => one.id === item) : undefined;
+      if (now) onOpen(now, from);
     } catch (cause) {
       const isGone = cause instanceof CloudError && cause.reason === 'gone';
       onTell(
-        isGone ? `${name}: quem enviou tirou ${isFolder ? 'a pasta' : 'o arquivo'} de lá.` : whyOf(cause),
+        isGone
+          ? `${name}: quem enviou tirou ${isFolder ? 'a pasta' : 'o arquivo'} de lá.`
+          : whyOf(cause),
       );
     }
   };
@@ -251,12 +256,17 @@ export function BinPage({ onTell }: Readonly<{ onTell: (line: string) => void }>
       </ul>
       {erasing ? (
         <SureWindow
-          title={erasing.length === 1 ? `Apagar ${erasing[0]!.name} de vez?` : `Apagar ${erasing.length} itens de vez?`}
+          title={
+            erasing.length === 1
+              ? `Apagar ${erasing[0]!.name} de vez?`
+              : `Apagar ${erasing.length} itens de vez?`
+          }
           verb="Apagar de vez"
           onYes={() => act('erase', erasing)}
           onClose={() => setErasing(null)}
         >
-          Sai da sua lixeira. Depois disso, só a secretaria consegue trazer de volta, por alguns meses.
+          Sai da sua lixeira. Depois disso, só a secretaria consegue trazer de volta, por alguns
+          meses.
         </SureWindow>
       ) : null}
     </div>

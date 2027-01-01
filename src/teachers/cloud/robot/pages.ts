@@ -71,11 +71,8 @@ const flat = (text: string) => text.replace(/\s*\n\s*/gu, ' ');
 type Change = { start: number; stop: number; put: string };
 /** More words than these in a paragraph, and it is changed as a whole. */
 const WORDS = 1200;
-/** What changed from one text to the other, word by word. */
-export function changesBetween(before: string, after: string): Change[] {
-  const [old, next] = [before, after].map((text) => text.split(/(\s+)/u)) as [string[], string[]];
-  if (Math.max(old.length, next.length) > WORDS) return [{ start: 0, stop: before.length, put: after }];
-  // How many words each pair of endings has in common.
+/** How many words each pair of endings of the two texts has in common. */
+function inCommon(old: readonly string[], next: readonly string[]): readonly Uint16Array[] {
   const common = Array.from({ length: old.length + 1 }, () => new Uint16Array(next.length + 1));
   for (let i = old.length - 1; i >= 0; i -= 1)
     for (let j = next.length - 1; j >= 0; j -= 1)
@@ -83,27 +80,38 @@ export function changesBetween(before: string, after: string): Change[] {
         old[i] === next[j]
           ? common[i + 1]![j + 1]! + 1
           : Math.max(common[i + 1]![j]!, common[i]![j + 1]!);
+  return common;
+}
+/** What changed from one text to the other, word by word. */
+export function changesBetween(before: string, after: string): Change[] {
+  const [old, next] = [before, after].map((text) => text.split(/(\s+)/u)) as [string[], string[]];
+  if (Math.max(old.length, next.length) > WORDS)
+    return [{ start: 0, stop: before.length, put: after }];
+  const common = inCommon(old, next);
   const changes: Change[] = [];
   let [i, j, at] = [0, 0, 0];
-  let open: Change | null = null;
+  let isSame = true;
   while (i < old.length || j < next.length) {
-    if (i < old.length && j < next.length && old[i] === next[j]) {
-      at += old[i]!.length;
+    const [was, now] = [old[i], next[j]];
+    if (was === now) {
+      isSame = true;
+      at += was!.length;
       i += 1;
       j += 1;
-      open = null;
       continue;
     }
-    if (!open) {
-      open = { start: at, stop: at, put: '' };
-      changes.push(open);
-    }
-    if (j >= next.length || (i < old.length && common[i + 1]![j]! >= common[i]![j + 1]!)) {
-      at += old[i]!.length;
+    if (isSame) changes.push({ start: at, stop: at, put: '' });
+    isSame = false;
+    const open = changes.at(-1)!;
+    // Past the end of one of them, all that is left is of the other.
+    const goes =
+      now === undefined || (was !== undefined && common[i + 1]![j]! >= common[i]![j + 1]!);
+    if (goes) {
+      at += was!.length;
       open.stop = at;
       i += 1;
     } else {
-      open.put += next[j]!;
+      open.put += now;
       j += 1;
     }
   }
@@ -168,7 +176,8 @@ function runLike(paragraph: Element, like: Element | null, text: string): Elemen
 function under(paragraph: Element, text: string): Element {
   const next = paragraph.cloneNode(false) as Element;
   // The mark that tells one paragraph from another is of that one.
-  for (const { name } of [...next.attributes]) if (/paraId|textId/u.test(name)) next.removeAttribute(name);
+  for (const { name } of [...next.attributes])
+    if (/paraId|textId/u.test(name)) next.removeAttribute(name);
   const looks = [...paragraph.children].find(({ localName }) => localName === 'pPr');
   if (looks) {
     const own = looks.cloneNode(true) as Element;
@@ -242,6 +251,9 @@ export async function documentOf(blank: ArrayBuffer, lines: readonly string[]): 
       return `<w:p>${looks}<w:r><w:t xml:space="preserve">${safe(words!)}</w:t></w:r></w:p>`;
     })
     .join('');
-  const whole = text.replace(/(<w:body>)[\s\S]*?(<w:sectPr)/u, (_, open: string, end: string) => open + body + end);
+  const whole = text.replace(
+    /(<w:body>)[\s\S]*?(<w:sectPr)/u,
+    (_, open: string, end: string) => open + body + end,
+  );
   return withParts(blank, new Map([[name, whole]]));
 }

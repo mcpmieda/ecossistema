@@ -40,7 +40,11 @@ export const cloudRequestSchemaV1 = z.discriminatedUnion('operation', [
   op('upload', {
     into: cloudTrailSchemaV1,
     name,
-    size: z.number().int().min(0).max(CLOUD_FILE_BYTES_V1 * 10),
+    size: z
+      .number()
+      .int()
+      .min(0)
+      .max(CLOUD_FILE_BYTES_V1 * 10),
     clash: cloudClashSchemaV1,
     robot,
   }),

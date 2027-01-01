@@ -18,7 +18,13 @@ const folder = (id: string, name: string): CloudFolderOfV1 => ({
   children: 2,
   changedAt: '2027-01-01T12:00:00Z',
 });
-const teacher = (oid: string, name: string) => ({ oid, name, email: '', access: true, lastSeen: null });
+const teacher = (oid: string, name: string) => ({
+  oid,
+  name,
+  email: '',
+  access: true,
+  lastSeen: null,
+});
 const panel = {
   year: 2027,
   teachers: [
@@ -100,7 +106,9 @@ it('has the folder of each teacher, whether the account opens it, and what was d
 it('links a folder that was suggested with a press, and all of them with one', async () => {
   const user = userEvent.setup();
   await user.click(within(await rowOf('Paulo Nunes')).getByRole('button', { name: 'Confirmar' }));
-  await waitFor(() => expect(sent).toEqual([{ operation: 'link', oid: 'paulo', folder: 'p-paulo' }]));
+  await waitFor(() =>
+    expect(sent).toEqual([{ operation: 'link', oid: 'paulo', folder: 'p-paulo' }]),
+  );
   await user.click(button('Confirmar a sugerida'));
   await waitFor(() => expect(sent[1]).toEqual({ operation: 'link-suggested' }));
 });
@@ -113,7 +121,9 @@ it('asks before who has a folder gets another, or none', async () => {
   expect(asked.textContent).toContain('passa a ver ANA no lugar de HELENA');
   expect(sent).toEqual([]);
   await user.click(within(asked).getByRole('button', { name: 'Trocar' }));
-  await waitFor(() => expect(sent).toEqual([{ operation: 'link', oid: 'helena', folder: 'p-ana' }]));
+  await waitFor(() =>
+    expect(sent).toEqual([{ operation: 'link', oid: 'helena', folder: 'p-ana' }]),
+  );
 });
 
 it('makes a folder with the first name, and says why it could not', async () => {
@@ -121,7 +131,10 @@ it('makes a folder with the first name, and says why it could not', async () => 
   await user.click(
     within(await rowOf('Paula Reis')).getByRole('button', { name: 'Criar pasta para Paula Reis' }),
   );
-  expect(await screen.findByRole('textbox', { name: 'Nome da pasta' })).toHaveProperty('value', 'PAULA');
+  expect(await screen.findByRole('textbox', { name: 'Nome da pasta' })).toHaveProperty(
+    'value',
+    'PAULA',
+  );
   refusal = { state: 'refused', reason: 'taken' };
   await user.click(button('Criar'));
   expect(await screen.findByText('Já existe uma pasta com esse nome.')).toBeTruthy();
@@ -149,5 +162,8 @@ it('is turned on and off, and not without the folder that has the others', async
   await user.click(screen.getByRole('switch', { name: 'Nuvem ligada no portal' }));
   await waitFor(() => expect(sent).toEqual([{ operation: 'settings', on: true }]));
   await screen.findByText('Falta escolher');
-  expect(screen.getByRole('switch', { name: 'Nuvem ligada no portal' })).toHaveProperty('disabled', true);
+  expect(screen.getByRole('switch', { name: 'Nuvem ligada no portal' })).toHaveProperty(
+    'disabled',
+    true,
+  );
 });

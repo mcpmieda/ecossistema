@@ -7,6 +7,7 @@ import { pictureOf, type Chosen } from './use-cloud';
 export type Look = 'tiles' | 'lines';
 /** What a place of the page does with what is dragged onto it: files of the computer or things of the folder. */
 export type DropOn = (target: CloudItemV1) => {
+  'data-over': boolean;
   onDragOver: (event: DragEvent) => void;
   onDragLeave: (event: DragEvent) => void;
   onDrop: (event: DragEvent) => void;
@@ -20,8 +21,6 @@ type Shared = Readonly<{
   onSeen: (item: CloudItemV1) => void;
   onDragStart?: (event: DragEvent, item: CloudItemV1) => void;
   dropOn?: DropOn;
-  /** The folder something is held over. */
-  over?: string | null;
 }>;
 
 /** How long a finger stays on something to choose it. */
@@ -36,7 +35,6 @@ function Thing({
   onSeen,
   onDragStart,
   dropOn,
-  over,
 }: Shared & Readonly<{ item: CloudItemV1 }>) {
   const box = useRef<HTMLLIElement>(null);
   const hold = useRef(0);
@@ -73,7 +71,6 @@ function Thing({
       data-item={item.id}
       data-folder={isFolder}
       data-chosen={isChosen}
-      data-over={over === item.id}
       draggable={onDragStart !== undefined}
       onDragStart={(event) => onDragStart?.(event, item)}
       onPointerDown={({ pointerType }) => {
@@ -149,7 +146,11 @@ export function Things({
       ) : null}
       {[folders, files].map((some, index) =>
         some.length ? (
-          <ul key={index ? 'files' : 'folders'} aria-label={index ? label : 'Pastas'} data-of={index ? 'files' : 'folders'}>
+          <ul
+            key={index ? 'files' : 'folders'}
+            aria-label={index ? label : 'Pastas'}
+            data-of={index ? 'files' : 'folders'}
+          >
             {some.map((item) => (
               <Thing key={item.id} item={item} {...shared} />
             ))}
