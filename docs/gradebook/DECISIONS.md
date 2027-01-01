@@ -4701,6 +4701,19 @@ que a questão está errada [...] seria muito bacana e muito útil também."
 - **Custo:** a soma, os números e as alternativas são conferidos pela página, de graça; o resto é um pedido ao Claude por prova, dentro do limite
   que já existe.
 
+## BN-DEC-217 - Na Nuvem, o robô mexe no Word inteiro
+
+**Responsável, 01/01/2027:** "Digitar algo no documento em tempo real, salvar, renomear, excluir, tudo, absolutamente tudo. [...] mude essa
+imagem para lá, digite alguma coisa no cabeçalho." O que o professor faz com o dedo, o robô faz direto, com "Desfazer".
+
+- **Uma questão é uma coisa só:** enunciado, figura, alternativas e linhas de resposta saem ou mudam de lugar juntos.
+- **Mudou uma questão, a prova fica certa:** o número das outras, no jeito em que cada um foi escrito, os avisos que citam números, o gabarito e o
+  valor total. O total só muda quando antes ele era a soma das questões, e a resposta diz quanto era e quanto ficou.
+- **O texto de apoio que não diz de quem é fica na folha,** e o robô diz que ficou: apagar o texto de outra questão é pior do que deixar um
+  sobrando.
+- **O que não foi pedido não muda,** e a volta é exata.
+- **Por entregas:** primeiro a questão e os números; depois cabeçalho, nome de aluno escondido, figura, formato e tabela.
+
 ## BN-DEC-218 - A voz responde com as próprias palavras
 
 **Responsável, 01/01/2027:** "Não ficar falando toda hora 'está na tela', porque fica muito robotizado. Pode falar outras coisas, ou interagir
@@ -4720,4 +4733,14 @@ mesmo com a página, falar com as suas palavras, e não palavras só gravadas." 
 - **O filtro é do servidor, e na dúvida não fala:** a frase só sai se todas as palavras dela forem de uma lista de notas, turmas, aulas e faltas.
   Sobrenome, parente, motivo de falta, saúde, ocorrência, endereço, telefone e documento têm sempre uma palavra que não está lá. Aí a frase fica só
   na tela, e ele diz quantos alunos são, ou que está na tela.
+- **A frase de falar é pedida à parte da de ler** (no mesmo dia, na PR #1930, com a IA de verdade o filtro segurava quase tudo): com a voz ligada,
+  a IA escreve também uma frase curta, só com esses assuntos. Se ela não passa, fala-se o começo da resposta, até a frase que passar.
 - **O que vem de um arquivo da Nuvem** continua só na tela.
+
+## BN-DEC-219 - Trocar de trimestre não monta a tela de novo
+
+**Responsável,** na regra que já valia para as telas do Centro (na troca, nada some nem esmaece; só os valores mudam), levada à Sala do Portal do
+Professor pela líder em 01/01/2027.
+
+- **Outro trimestre ou "Ano": a sala fica parada.** Mudam as cores, os números e a régua. Antes ela sumia, voltava e dava o zoom de quem entra.
+- **Outra turma:** a letra grande, a sala e as fotos continuam entrando como antes.
