@@ -148,6 +148,50 @@ describe('a student in the whole year', () => {
   });
 });
 
+describe('under the marks of a card', () => {
+  /** With nothing graded in these trimesters. */
+  const without = (...terms: readonly number[]): TeachersPortalV1 => {
+    const school = inSecond();
+    return {
+      ...school,
+      classes: school.classes.map((group) => {
+        const blank = new Set(
+          group.parts.filter(({ term }) => terms.includes(term)).map(({ id }) => String(id)),
+        );
+        const left = (marks: object) =>
+          Object.fromEntries(Object.entries(marks).filter(([id]) => !blank.has(id)));
+        return {
+          ...group,
+          students: group.students.map((one) => ({
+            ...one,
+            marks: left(one.marks) as typeof one.marks,
+          })),
+        };
+      }),
+    };
+  };
+  const titles = async (school: TeachersPortalV1, term: RegExp) => {
+    openSchool(school);
+    render(<Portal now={NOW} onLeave={() => undefined} />);
+    fireEvent.click(screen.getByRole('radio', { name: /^6A/u }));
+    fireEvent.click(screen.getByRole('radio', { name: term }));
+    await soon();
+    fireEvent.click(document.querySelector('tr[data-student="1001"] th button')!);
+    const card = document.querySelector('.sc-card[data-at="now"]')!;
+    return [...card.querySelectorAll('h3')].map(({ textContent }) => textContent);
+  };
+  it('has the year until now and the class, in the trimester that has a grade', async () => {
+    expect(await titles(inSecond(), /^2º/u)).toEqual(['No ano', 'Na turma']);
+  });
+  it('has the class as it was, while there is no grade', async () => {
+    expect(await titles(without(2), /^2º/u)).toEqual(['No ano', 'Na turma, no 1º trimestre']);
+  });
+  it('has nothing at the beginning of the year, and is lower', async () => {
+    expect(await titles(without(1, 2), /^1º/u)).toEqual([]);
+    expect(document.querySelector('.sc')!.getAttribute('data-low')).toBe('true');
+  });
+});
+
 describe('the year in the grades', () => {
   it('has a line for each student, which is only seen', async () => {
     await openYear();

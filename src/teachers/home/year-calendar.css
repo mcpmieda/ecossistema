@@ -230,6 +230,12 @@
 .ty-pick .ty-days > :is(button, span) {
   border-radius: 12px;
 }
+/* The mouse needs less, and the screen of a laptop has it. */
+@media (hover: hover) {
+  .ty-pick .ty-days {
+    grid-auto-rows: 37px;
+  }
+}
 .ty-pick .ty-days button[aria-pressed='true'] {
   background: #fff;
   color: var(--navy);
