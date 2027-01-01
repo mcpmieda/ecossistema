@@ -1,0 +1,337 @@
+/*
+ * The living page: an answer drawn on the school's wall. Its dots are everybody that was looked at, and whoever
+ * answers leaves the pile of their class to stand, in the light, by its name.
+ *
+ * ATENÇÃO, IA: esta página tem de ter a mesma cara do portal. Cor, só pelas variáveis de `shell.css`; foto, só
+ * pelo `Face`. Redesenhou o portal? Redesenhe aqui também.
+ */
+.la {
+  --lit: var(--low-lit);
+  --rest: rgb(255 255 255 / 0.18);
+
+  display: grid;
+  align-content: start;
+  padding: 18px 24px 220px;
+  color: #fff;
+  gap: 22px;
+}
+.la[data-tone='high'] {
+  --lit: var(--high-lit);
+}
+.la[data-tone='plain'] {
+  --lit: var(--gold);
+}
+.la [data-level='below'] {
+  --lit: var(--low-lit);
+}
+.la [data-level='passing'] {
+  --lit: var(--high-lit);
+}
+.la header {
+  display: grid;
+  animation: la-come 0.45s ease both;
+  gap: 4px;
+}
+.la h1 {
+  max-width: 24ch;
+  font-size: clamp(25px, 3.4cqw + 12px, 46px);
+  font-weight: 800;
+  letter-spacing: -0.045em;
+  line-height: 1.04;
+  text-wrap: balance;
+}
+.la header p {
+  color: rgb(255 255 255 / 0.78);
+  font-size: 15px;
+}
+
+.la-field canvas {
+  display: block;
+  width: 100%;
+  height: 92px;
+}
+.la-field ul {
+  display: grid;
+  padding: 7px 0 0;
+  margin: 0;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  list-style: none;
+}
+.la-field li {
+  display: grid;
+  color: rgb(255 255 255 / 0.66);
+  font-size: 12px;
+  font-weight: 600;
+  justify-items: center;
+  line-height: 1.15;
+}
+.la-field li[data-fits='true'] {
+  color: #fff;
+}
+.la-field b {
+  animation: la-come 0.35s 0.5s ease both;
+  color: var(--lit);
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.la-stage,
+.la-blocks {
+  display: grid;
+  align-items: start;
+}
+.la-stage > * {
+  grid-area: 1 / 1;
+}
+/* The answer before this one leaves in its place, and nothing of it is touched any more. */
+.la-blocks[inert] {
+  height: 0;
+  animation: la-go 0.2s ease forwards;
+}
+.la-blocks[inert] * {
+  animation: none;
+}
+.la-blocks {
+  gap: 14px 40px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+}
+.la-block {
+  display: grid;
+  min-width: 0;
+  align-content: start;
+  gap: 2px 0;
+}
+/* A few people stand beside the name of their class, a step before its letters. */
+.la-block:not([data-ranked='true'], [data-dense='true'], :has(h2 > span)) {
+  grid-template-columns: 82px minmax(0, 1fr);
+}
+/* As on every page of a class: its name first, in giant letters, and who it is about before them. */
+.la-block h2 {
+  display: flex;
+  align-items: flex-end;
+  animation: la-come 0.5s 0.35s ease both;
+  align-self: start;
+  padding-top: 9px;
+  font-size: 62px;
+  font-weight: 800;
+  gap: 12px;
+  letter-spacing: -0.07em;
+  line-height: 0.74;
+}
+.la-block h2 span:not(.la-way) {
+  font-size: 30px;
+  letter-spacing: -0.04em;
+  line-height: 0.8;
+}
+.la-block h2 .la-way {
+  flex: 1;
+  height: 12px;
+  margin-bottom: 2px;
+}
+.la-block ul {
+  display: grid;
+  padding: 0;
+  margin: 0;
+  gap: 2px;
+  list-style: none;
+}
+.la-person {
+  display: grid;
+  align-items: start;
+  padding: 7px 0;
+  gap: 11px;
+  grid-template-columns: auto minmax(0, 1fr);
+}
+.la-person .tp-face {
+  position: relative;
+  z-index: 2;
+  width: 50px;
+  height: 50px;
+  box-shadow:
+    0 0 0 2.5px var(--lit),
+    0 10px 18px -6px rgb(4 6 36 / 0.7);
+}
+.la-person > div {
+  display: grid;
+  animation: la-come 0.4s var(--wait, 0.6s) ease both;
+  gap: 3px;
+}
+.la-person strong {
+  overflow: hidden;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.la-person p {
+  display: grid;
+  font-size: 14px;
+  gap: 5px;
+}
+.la-person p b {
+  color: var(--lit);
+  font-weight: 700;
+}
+.la-person small {
+  color: rgb(255 255 255 / 0.74);
+  font-size: 13px;
+}
+/* A list in its order: how each one came in it, and the class beside the name. */
+[data-ranked='true'] .la-person {
+  grid-template-columns: 22px auto minmax(0, 1fr);
+}
+.la-place {
+  align-self: center;
+  color: rgb(255 255 255 / 0.72);
+  font-size: 19px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.la-person em {
+  position: absolute;
+  top: 0;
+  right: 0;
+  padding: 2px 9px;
+  border-radius: 99px;
+  background: rgb(255 255 255 / 0.16);
+  font-size: 13px;
+  font-style: normal;
+  font-weight: 700;
+}
+[data-ranked='true'] .la-person > div {
+  position: relative;
+}
+[data-ranked='true'] .la-person strong {
+  padding-right: 52px;
+}
+/* So many that each is only a face and what they have. */
+.la-block[data-dense='true'] ul {
+  gap: 10px 4px;
+  grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+}
+[data-dense='true'] .la-person {
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  text-align: center;
+}
+[data-dense='true'] :is(.la-way, .la-ones, .la-step, small) {
+  display: none;
+}
+[data-dense='true'] .la-person > div {
+  width: 100%;
+}
+[data-dense='true'] .la-person :is(strong, p) {
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+
+/* What was got, over the whole, with the least to pass marked on it. */
+.la-way {
+  position: relative;
+  display: block;
+  height: 6px;
+  border-radius: 99px;
+  background: linear-gradient(
+    90deg,
+    var(--rest) calc(var(--least) * 100%),
+    rgb(255 255 255 / 0.08) 0
+  );
+}
+.la-way i {
+  position: absolute;
+  animation: la-grow 0.6s calc(var(--wait, 0.6s) + 0.12s) cubic-bezier(0.25, 0.9, 0.3, 1) both;
+  border-radius: inherit;
+  background: var(--lit);
+  inset: 0 auto 0 0;
+  transform-origin: 0 50%;
+  width: max(6px, calc(var(--share) * 100%));
+}
+.la-way::after {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  left: calc(var(--least) * 100% - 1px);
+  width: 2px;
+  border-radius: 2px;
+  background: #fff;
+  content: '';
+}
+.la-ones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.la-ones i {
+  width: 11px;
+  height: 11px;
+  animation: la-pop 0.3s calc(var(--wait, 0.6s) + 0.1s) cubic-bezier(0.3, 1.5, 0.5, 1) both;
+  border-radius: 3px;
+  background: var(--lit);
+}
+.la-step {
+  width: 120px;
+  height: 30px;
+  overflow: visible;
+  color: var(--low-lit);
+}
+.la-step[data-up='true'] {
+  color: var(--high-lit);
+}
+.la-step path {
+  animation: la-draw 0.6s calc(var(--wait, 0.6s) + 0.1s) ease both;
+  fill: none;
+  stroke: currentcolor;
+  stroke-dasharray: 1;
+  stroke-linecap: round;
+  stroke-width: 3px;
+}
+.la-step circle {
+  fill: currentcolor;
+}
+@keyframes la-go {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes la-come {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+@keyframes la-grow {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes la-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.2);
+  }
+}
+@keyframes la-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .la :is(header, .la-field b, h2, .la-person > div, .la-way i, .la-ones i, .la-step path) {
+    animation: none;
+  }
+}
+@media (max-width: 759px) {
+  .la {
+    padding: 14px 18px 210px;
+    gap: 18px;
+  }
+  .la-field canvas {
+    height: 66px;
+  }
+  .la-field li {
+    font-size: 11px;
+  }
+}

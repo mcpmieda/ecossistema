@@ -241,6 +241,15 @@ O clipe, na caixa do robô, abre três escolhas: **Tirar foto** (só no celular,
 - **Banco de documentos inventados:** `.claude/doc-banco`, no computador do responsável, com 88 arquivos feitos pelo Excel, pelo Word e pelo navegador, e a resposta de cada um. Em 31/12/2026, nenhuma nota foi para o aluno errado. Um revisor independente achou outros 12 jeitos de errar calado, quase todos no título da lista e nas colunas do PDF; os casos ficaram em `tests/teachers/papers.test.ts`. Mudou a leitura, rode os dois.
 - **Banco de fotos inventadas:** `.claude/foto-banco`, com 149 fotos e o que está em cada uma: folha impressa, caderno e diário, torta, com sombra, de lado, foto de tela, rasura, e 48 com algarismos e letra corrida de coleções públicas de gente escrevendo mal. As leituras de cada modelo ficam em `medir/`, para conferir uma mudança nas regras sem pagar de novo.
 
+## Página viva
+
+Pedido do responsável em 31/12/2026: quando a pergunta ao robô não tem uma tela própria, a resposta é desenhada na hora, com foto, turma e os dados que importam. Fica em `src/teachers/home/living/`. **Estado: desenho, à espera da aprovação dele; ainda não está ligada ao robô.**
+
+- **Não há tela por pergunta.** `drawn.ts` recebe o que foi contado (todos os alunos olhados, quem entra na resposta e a medida) e escolhe o desenho pelo tipo do número: pontos viram barra com o mínimo marcado, faltas viram quadradinhos, mudança vira linha de antes e depois. Pergunta nova com uma medida que já existe não pede código.
+- **Cada aluno é um ponto** (`field.tsx`), empilhado na turma dele. Quem responde acende, e a foto sai do ponto para o lugar. Outra resposta pode chegar no meio da animação: os pontos seguem de onde estão.
+- **Até 24 alunos**, um por linha, com detalhes; acima disso, só a foto e o valor. Quem está em duas matérias do professor aparece uma vez.
+- **Redesenhou o portal? Redesenhe aqui também.** As cores vêm de `shell.css` e a foto, do `Face`. Para conferir: "quem está a mais de 16 pontos do mínimo?", "quem tem 5 faltas ou mais?", "quem está abaixo da média?", "os cinco com mais pontos" e "como estão as minhas turmas?", no celular e no computador.
+
 ## Prévia
 
 `npm run dev:admin-preview` (porta 4175) abre o Centro e o portal (`/professores-preview.html`) sobre um banco local com uma escola inventada. **A prévia não aplica a política de segurança do site (CSP)**: antes de publicar imagem, modelo 3D, som ou worker novos, confira a versão de produção com os cabeçalhos de `public/_headers`.

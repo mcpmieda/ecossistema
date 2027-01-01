@@ -143,7 +143,7 @@
   min-width: 0;
   height: 7px;
   padding: 0;
-  background: #ffd479;
+  background: var(--gold);
   color: transparent;
 }
 .tp-where[data-subjects='true'] .tr-classes em[data-now='true'] {
@@ -382,13 +382,13 @@
   width: 100%;
   height: max(3px, var(--share));
   border-radius: 2px;
-  background: #35c98d;
+  background: var(--high-lit);
   content: '';
   opacity: 0.85;
   transition: opacity 0.15s;
 }
 .tr-skyline [data-level='below']::before {
-  background: #ff6b77;
+  background: var(--low-lit);
 }
 .tr-skyline [data-level='none']::before {
   background: rgb(255 255 255 / 0.4);
@@ -464,7 +464,7 @@
 .tr-waiting b {
   flex: none;
   margin-left: auto;
-  color: #ffd479;
+  color: var(--gold);
   font-weight: 600;
 }
 .tr .desk-panel .desk-stats {
