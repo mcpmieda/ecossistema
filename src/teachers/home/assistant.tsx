@@ -721,19 +721,18 @@ export function useAssistant({
   /** An answer is on the page, and not something the robot told by itself. */
   const isTold = answer.kind === 'said' && !answer.tip;
 
+  /** A no to the grades that wait. Asked whose one is, it is of that one, and the others go on waiting. */
+  const decline = ({ doubts }: Shown, wanted: string) => {
+    if (!doubts.length || says(DROP, wanted)) return drop();
+    choose([]);
+    rest();
+  };
   /** Whether it was one of the short answers, already obeyed. */
   const answers = (wanted: string): boolean => {
     const { current } = latest;
     if (current?.marks.size && says(YES, wanted)) save();
-    else if (waits(current) && says(DROP, wanted)) drop();
-    else if (waits(current) && says(NO, wanted)) {
-      // Asked whose a grade is, a no is of that grade, and the others go on waiting.
-      if (!current.doubts.length) drop();
-      else {
-        choose([]);
-        rest();
-      }
-    } else if (says(BACK, wanted) && work.isOpen()) fail(WORK_FIRST);
+    else if (waits(current) && says([...DROP, ...NO], wanted)) decline(current, wanted);
+    else if (says(BACK, wanted) && work.isOpen()) fail(WORK_FIRST);
     // What is in sight is undone first: it may not be a grade.
     else if (says(BACK, wanted)) (answer.action?.label === UNDO ? answer.action.act : undo)();
     else if (says(SHUT, wanted)) close();

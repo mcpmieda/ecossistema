@@ -1076,9 +1076,11 @@ describe('the robot’s field', () => {
     it('goes back from the last grade it saved to the one before, and not to none', async () => {
       open('notas');
       const field = () => document.querySelector('.ta-answer')!.textContent;
-      for (const grade of ['8', '9']) {
-        await ask(`na prova o 27 tirou ${grade}`);
-        await screen.findByRole('button', { name: 'Gravar' });
+      for (const [grade, asks] of [
+        ['8', '1 nota do 6A'],
+        ['9', 'Mudar Camila de 8,0 para 9,0?'],
+      ] as const) {
+        await say(`na prova o 27 tirou ${grade}`, asks);
         await press('Gravar');
         await vi.waitFor(() => expect(field()).toContain('1 nota lançada'));
       }
