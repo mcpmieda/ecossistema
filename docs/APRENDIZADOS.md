@@ -63,6 +63,8 @@ O que já se aprendeu trabalhando neste repositório, para ninguém descobrir de
 - **O que a página faz e o Claude não sabe vira "não consigo".** A página rolava com "desce", mas "desce um pouco pra mim ver o restante" foi à IA, que mandou arrastar o dedo. Regra nova na página é ação nova nas regras dele, com um exemplo de palavras diferentes.
 - **Função pequena que todos usam mora num arquivo que não importa nada** (`setOf`, em `wordings.ts`). Num que importa os outros, fecha um círculo: a página abre, e um teste que entra por outro lado quebra.
 - **Antes de propor guardar um histórico, procure se ele já existe:** cada horário de aulas que uma turma teve já ficava em `attendance.schedule_version_v2`, e a migration que parecia necessária não era.
+- **Voz "do navegador" nem sempre é do aparelho:** as "Natural" do Edge mandam o texto à Microsoft, e as "Google" do Chrome, ao Google. Texto com dado de aluno só vai a voz com `localService`, ou ao serviço autorizado.
+- **Filtro de dado pessoal em texto livre é lista do que pode, e nunca do que não pode:** com palavras proibidas, 26 de 32 frases feitas para furar passavam. Com só as permitidas, nenhuma.
 - **Função escondida é função que não existe:** se ele perguntou onde fica, o lugar está errado.
 - **`SELECT id::text … ORDER BY id` ordena como texto:** no PostgreSQL o nome vale para a coluna que sai. Escreva `ORDER BY m.id`. O "O que mudou" do OneDrive ficou fora de ordem por isso.
 - **Prove com arquivo de verdade, e não só com o inventado.** As provas da escola usam muito a numeração automática do Word, que não está no texto: sem ela, o robô não achava "a questão 3" em um terço delas.
@@ -71,3 +73,4 @@ O que já se aprendeu trabalhando neste repositório, para ninguém descobrir de
 - **Ver e mudar na mesma tela usam os mesmos elementos:** trocar de componente ao entrar na edição redesenhava a folha inteira e custava um segundo na primeira mudança.
 - **Com a voz ao vivo, o que se desfaz pode ser feito antes do silêncio inteiro** (`isFree`): cai de 1 s para 0,4 s. Exige saber voltar atrás quando a pessoa continua a frase (`isInstead`).
 - **Aviso de "acabou" do navegador pode nunca chegar** (som, microfone, voz): quando algo fica desligado à espera dele, ponha também um tempo máximo. O robô esperava o fim do próprio som para voltar a ouvir: se o celular tirasse o som no meio, ficava surdo até fechar a página.
+- **Aviso automático se prova com documento de verdade antes de ir ao ar.** Em 168 provas de 2026, a conferência deu 24 com aviso, e todos os que conferi à mão eram erro mesmo. As primeiras versões davam avisos falsos: "(3)" lido como valor, lista numerada dentro da questão, instrução "cada questão vale 1,5" somada junto, "0,25 )" sem abrir o parêntese e "O,25" com a letra O.

@@ -311,16 +311,20 @@ it('hears who speaks over its voice, and is never deaf after it', async () => {
   // Over the first phrase, which is not over yet.
   act(() => Listener.now!.hear('abre as notas do 8A', false));
   await pass(700);
-  expect([spoken.at(-1), field().placeholder]).toEqual(['Pronto.', 'Falando…']);
+  const its = spoken.at(-1)!;
+  expect([its, field().placeholder]).toEqual([
+    expect.stringMatching(/^(?:Abri|Pronto,) as notas do oitavo á\.$/u),
+    'Falando…',
+  ]);
   cancel.mockClear();
   // The microphone writes what it answers again, and its own voice after it: nothing stops it.
-  act(() => Listener.now!.hear('abre as notas do 8 A pronto', false));
+  act(() => Listener.now!.hear(`abre as notas do 8 A ${its}`, false));
   await pass(600);
   expect(cancel).not.toHaveBeenCalled();
-  act(() => Listener.now!.hear('abre as notas do 8 A pronto abre a sala do 9A', false));
+  act(() => Listener.now!.hear(`abre as notas do 8 A ${its} abre a sala do 9A`, false));
   await pass(1200);
   expect([cancel.mock.calls.length > 0, classNow()]).toEqual([true, '9A']);
-  act(() => Listener.now!.hear('abre as notas do 8 A pronto abre a sala do 9A', true));
+  act(() => Listener.now!.hear(`abre as notas do 8 A ${its} abre a sala do 9A`, true));
   // All of the phrase, and nobody says that it is over.
   await pass(4000);
   expect(field().placeholder).toBe('Pode falar');

@@ -3,6 +3,14 @@ import type { PGlite } from '@electric-sql/pglite';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { handleTeachersPanelRequestV1 } from '../../../server/gradebook/http/teachers-panel-routes-v1';
 import { handleTeachersPortalRequestV1 } from '../../../server/gradebook/http/teachers-portal-routes-v1';
+import { sealWordsV1 } from '../../../server/gradebook/application/teachers/aloud-own-words-v1';
+import {
+  classGridsV1,
+  syncAccountsV1,
+  syncSmecelTeachersV1,
+  writeOffersV1,
+} from '../../../server/gradebook/application/teachers/sync-teachers-v1';
+import { lockResetWriterV1 } from '../../../server/student-portal/integration/year-reset/writer-v1';
 import { testYearSqlV1 } from '../../../server/platform/test-year-v1';
 import {
   ALOUD_COMMON_V1,
@@ -17,7 +25,9 @@ import {
   gradebookDatabaseV1,
   schoolDatabaseV1,
   schoolDayV1,
+  seedGridV1,
   seedSchoolYearV1,
+  seedStudentV1,
 } from '../../support/school-database-v1';
 
 const HELENA = '22222222-2222-4222-8222-000000000001';
@@ -110,7 +120,7 @@ describe('a phrase of the robot', () => {
       {
         address: 'https://texttospeech.googleapis.com/v1/text:synthesize',
         key: 'chave-inventada',
-        text: 'São oito alunos. Estão na tela.',
+        text: 'São oito alunos.',
         voice: 'pt-BR-Chirp3-HD-Puck',
         rate: 1,
       },
@@ -129,6 +139,17 @@ describe('a phrase of the robot', () => {
       { say: 'lesson', class: 'Davi', day: 'hoje', at: 555 },
       { say: 'lesson', class: '7B', day: 'Davi', at: 555 },
       { say: 'done', pace: 300 },
+      { say: 'done', way: 'Davi' },
+      { say: 'opened' },
+      { say: 'opened', page: 'Davi' },
+      { say: 'which', among: ['7C', 'Davi'] },
+      { say: 'class', of: 'Davi', many: 2 },
+      { say: 'mark', who: ['Davi'], from: 7, to: 8 },
+      { say: 'mark', who: ['1'], from: 7, to: 'Davi' },
+      { say: 'mark', who: ['1'], from: 7, to: 8, class: '7B' },
+      { say: 'student', who: ['1', '2'], of: 'year', has: 7 },
+      { say: 'student', who: ['1'], of: 'absences', has: 7 },
+      { say: 'list', who: ['1', '2', '3', '4'], of: 'below' },
     ])
       expect((await say(sent)).status, JSON.stringify(sent)).toBe(400);
     expect(out).toEqual([]);
@@ -216,6 +237,75 @@ describe('a phrase of the robot', () => {
   });
 });
 
+describe('a phrase that names a student', () => {
+  /** Two of them are called Ana, the third is of no class of hers, and the register says the sex of Davi only. */
+  const [ANA, DAVI, OTHER_ANA, STRANGER] = [1, 2, 3, 4].map((number) => `${YEAR}000${number}`);
+  beforeEach(async () => {
+    for (const number of [1, 2, 3, 4]) await seedStudentV1(school, number, { [YEAR]: null });
+    await seedGridV1(school, YEAR, [
+      ['LÍNGUA PORTUGUESA', { sourceId: '101', name: 'HELENA DUARTE' }],
+    ]);
+    await gradebookDatabaseV1(school).transaction(async (tx) => {
+      await lockResetWriterV1(tx, YEAR);
+      await syncAccountsV1(tx, [{ id: HELENA, name: 'Helena Duarte', email: null }]);
+      await syncSmecelTeachersV1(tx, await classGridsV1(tx, YEAR));
+      await writeOffersV1(tx, YEAR);
+    });
+    await school.exec(`SET session_replication_role=replica;
+      UPDATE gradebook.ano_letivo SET notas_no_site=true;
+      UPDATE gradebook.professor_conta SET acesso=true;
+      UPDATE gradebook.aluno SET nome='ANA PRADO LIMA' WHERE id=${ANA};
+      UPDATE gradebook.aluno SET nome='DAVI ESTEVES DE MOURA' WHERE id=${DAVI};
+      UPDATE gradebook.aluno SET nome='ANA FIGUEIRA' WHERE id=${OTHER_ANA};
+      INSERT INTO gradebook.turma(id,ano,codigo,nome,etapa,turno) VALUES (900,${YEAR},'9H','9º H',9,'M');
+      UPDATE gradebook.vinculo SET turma_id=900 WHERE aluno_id=${STRANGER};
+      INSERT INTO attendance.student_report_profile_v2(academic_year,enrollment_hash,profile_json,observed_at,received_at)
+        VALUES (${YEAR},md5('${DAVI}')||md5('${DAVI}'),'{"sex":"Masculino"}',now(),now());
+      SET session_replication_role=origin;`);
+  }, 60_000);
+
+  it('has only the first name and the grade, and is made again every time: none is kept', async () => {
+    const change = { say: 'mark', who: [DAVI], from: 7, to: 8 };
+    const text = 'Quer que eu troque o sete do Davi por oito?';
+    const made = { ...SAID, answer: { ...SAID.answer, text } };
+    expect([await say(change), await say(change)]).toEqual([made, made]);
+    await say({ say: 'student', who: [DAVI], of: 'year', has: 56, left: 4 });
+    // Two in the class have that name.
+    await say({ say: 'mark', who: [ANA], from: null, to: 9.5 });
+    await say({ say: 'who', who: [ANA] });
+    expect(out.map(({ text }) => text)).toEqual([
+      'Quer que eu troque o sete do Davi por oito?',
+      'Quer que eu troque o sete do Davi por oito?',
+      'O Davi está com cinquenta e seis no ano, faltam quatro.',
+      'O número um tirou nove e meio. Quer que eu lance?',
+      'Qual Ana?',
+    ]);
+    expect((await school.query('SELECT 1 FROM robo_voz.frase')).rows).toEqual([]);
+    const { rows } = await school.query<{ letras: number }>('SELECT letras FROM robo_voz.mes');
+    expect(rows[0]!.letras).toBe(out.reduce((sum, { text }) => sum + text.length, 0));
+  });
+  it('may be what Claude wrote, only with the seal of the server, and is not kept either', async () => {
+    const mine = { oid: HELENA };
+    const words = await sealWordsV1('O Davi vai bem.', mine, testEnv.SESSION_SECRET);
+    expect(await say({ say: 'own', seal: words.seal })).toEqual({
+      ...SAID,
+      answer: { ...SAID.answer, text: 'O Davi vai bem.' },
+    });
+    expect(out.map(({ text }) => text)).toEqual(['O Davi vai bem.']);
+    expect((await school.query('SELECT 1 FROM robo_voz.frase')).rows).toEqual([]);
+    expect((await say(words)).status).toBe(400);
+    const others = await sealWordsV1('O Davi vai bem.', { oid: 'outro' }, testEnv.SESSION_SECRET);
+    for (const seal of [others.seal, 'O Davi vai mal.'])
+      expect(await say({ say: 'own', seal })).toEqual(AWAY);
+    expect(out).toHaveLength(1);
+  });
+  it('is refused of a student who is in no class of the teacher', async () => {
+    for (const who of [[STRANGER], [DAVI, STRANGER], ['99999']])
+      expect((await say({ say: 'list', of: 'below', who })).status).toBeGreaterThanOrEqual(400);
+    expect(out).toEqual([]);
+  });
+});
+
 describe('the voice the school chooses', () => {
   const made = () => out.map(({ text, voice, rate }) => [text, voice.slice(16), rate]);
   const use = (voice: object) => centro<TeachersPanelV1>('', { operation: 'assistant', ...voice });
@@ -241,7 +331,7 @@ describe('the voice the school chooses', () => {
       ['Oito alunos.', 'Leda', 1.2],
       ['Oito alunos.', 'Puck', 1.2],
       ['Oito alunos.', 'Puck', 0.85],
-      ['São oito alunos. Estão na tela.', 'Leda', 1.2],
+      ['São oito alunos.', 'Leda', 1.2],
     ]);
     const letters = out.reduce((sum, { text }) => sum + text.length, 0);
     expect((await centro<TeachersPanelV1>('')).answer.assistant.letters).toBe(letters);
@@ -255,7 +345,7 @@ describe('the voice the school chooses', () => {
   });
   it('is heard before it is chosen, and paid for once', async () => {
     const hear = async () => (await centro<AloudSampleV1>('&ouvir=Kore&ritmo=85&curta=1')).answer;
-    const text = 'Oito alunos. Quer que eu mude essa nota?';
+    const text = 'Oito alunos. Quer que eu troque essa nota?';
     const heard = { ...SAID.answer, letters: text.length };
     expect([await hear(), await hear()]).toEqual([heard, heard]);
     expect(made()).toEqual([[text, 'Kore', 0.85]]);

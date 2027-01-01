@@ -42,7 +42,7 @@ export type PaceV1 = (typeof PACES_V1)[number];
 export type RobotVoiceV1 = {
   speaker: SpeakerV1;
   pace: PaceV1;
-  /** Only what has to be said: "Oito alunos.", and not "São oito alunos. Estão na tela." */
+  /** Only what has to be said: "Oito alunos.", and not "São oito alunos." */
   brief: boolean;
 };
 /** Google gives a million letters of this kind of voice a month, and charges what is over it. */
