@@ -20,7 +20,7 @@ A chave é como uma senha: gere, cole na Cloudflare e feche a página. Ela nunca
 
 Para conferir: em Painel dos Professores › Assistente › Voz do robô, toque numa voz. O mesmo bloco diz de quem é a voz agora e quantas letras do mês já foram.
 
-**Trocar a voz, a velocidade e o tanto que ele fala** é nesse bloco (BN-DEC-207). Cada exemplo ouvido tem umas 60 letras e fica guardado; ao escolher uma voz, as 55 frases mais ditas são feitas na hora, umas 1.500 letras.
+**Trocar a voz, a velocidade e o tanto que ele fala** é nesse bloco (BN-DEC-207). Cada exemplo ouvido tem umas 60 letras e fica guardado; ao escolher uma voz, as 56 frases mais ditas são feitas na hora: umas 1.700 letras, 0,2% do mês.
 
 **Para desligar,** apague a chave no Google ou o segredo na Cloudflare. O robô volta à voz do navegador.
 

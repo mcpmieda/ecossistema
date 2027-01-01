@@ -54,7 +54,11 @@ async function say(phrase: unknown, key: string | null = 'chave-inventada') {
 }
 /** What the Centro asks of the voice, in a year. */
 async function centro<Answer>(query: string, body?: unknown, key = 'chave-inventada') {
-  const cookie = await adminSessionCookieV1();
+  const cookie = await adminSessionCookieV1({
+    oid: HELENA,
+    name: 'Helena Duarte',
+    roles: ['ADMIN'],
+  });
   const response = await handleTeachersPanelRequestV1(
     new Request(`${testEnv.OFFICIAL_ORIGIN}${TEACHERS_PANEL_PATH_V1}?ano=${YEAR}${query}`, {
       headers: { cookie, Origin: testEnv.OFFICIAL_ORIGIN, 'Content-Type': 'application/json' },
