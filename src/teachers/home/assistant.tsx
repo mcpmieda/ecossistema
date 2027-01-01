@@ -284,6 +284,13 @@ const goesLive = (said: string) =>
   / ao vivo /u.test(` ${said} `) && said.split(' ').every((word) => LIVE_WORDS.has(word));
 const SHORTS = [...YES, ...NO, ...BACK, ...SHUT, ...HELLO, ...THANKS];
 const says = (answers: readonly RegExp[], text: string) => answers.some((one) => one.test(text));
+/** What is asked of a request that may have been another one: first why it is not answered as it was heard, when the
+ * page knows, as of a class or a year that is not theirs. */
+const doubtOf = ({ heard, alone }: Hearing): string => {
+  const why = heard.isLost ? notTheirs(heard.label) : alone.reading;
+  const asks = 'Você quis dizer?';
+  return typeof why === 'string' ? `${why} ${asks}` : asks;
+};
 /** "Pode gravar as notas", when it is asked what comes first. */
 const FIRST = {
   save: [/^(?:(?:sim|ok|pode|quero) )*(?:grav|salv)\w*(?: tudo| todas| elas| as notas)?$/u],
@@ -933,10 +940,7 @@ export function useAssistant({
     if (signal.aborted) return null;
     if (found.asked && 'left' in found.asked) setLeft(found.asked.left);
     const ways = { ...hearing, others };
-    // Why it is not answered as it was heard, when the page knows: of a class that is not theirs, or of a year.
-    const why = heard.isLost ? notTheirs(heard.label) : hearing.alone.reading;
-    const asks = 'Você quis dizer?';
-    if (is === 'doubt') return offer(typeof why === 'string' ? `${why} ${asks}` : asks, text, ways);
+    if (is === 'doubt') return offer(doubtOf(hearing), text, ways);
     const came = settle(text.trim(), hearing, found);
     if (is !== 'guess' || !came.isDone) return came;
     const { target } = heard;
