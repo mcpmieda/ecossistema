@@ -43,7 +43,10 @@ export function useAloud(
   const obey = (order: AloudOrder) => {
     if (order === 'hush') return quiet();
     if (order === 'speak') return speak();
-    if (order === 'again') return void mouth.again();
+    if (order === 'again') {
+      mouth.again();
+      return;
+    }
     if (order === 'who')
       return note('Quem escolhe a minha voz é a direção, no Painel dos Professores.', 'hear');
     const [step, done, most] = PACED[order];

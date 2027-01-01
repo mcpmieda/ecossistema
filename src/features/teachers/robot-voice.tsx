@@ -180,9 +180,9 @@ function Chooser({
         <Button variant="primary" isDisabled={isNow} onPress={() => onChoose(wanted)}>
           Usar esta voz
         </Button>
-        <span className="tpanel-note" role="status">
+        <output className="tpanel-note">
           {heard === 'away' ? 'O Google não respondeu. Toque de novo.' : null}
-        </span>
+        </output>
       </div>
     </>
   );
@@ -197,7 +197,12 @@ export function RobotVoice() {
   /** With what was heard and made here, after the panel was read. */
   const [spent, setSpent] = useState(letters);
   const run = useRef(0);
-  useEffect(() => () => void (run.current += 1), []);
+  useEffect(
+    () => () => {
+      run.current += 1;
+    },
+    [],
+  );
   const choose = async (voice: RobotVoiceV1) => {
     run.current += 1;
     const mine = run.current;
@@ -217,9 +222,9 @@ export function RobotVoice() {
       icon={Volume2}
       title="Voz do robô"
       actions={
-        <span className="tpanel-note" role="status">
+        <output className="tpanel-note">
           {left ? `Preparando as frases: faltam ${left}` : null}
-        </span>
+        </output>
       }
     >
       <div className="tpanel-voice">

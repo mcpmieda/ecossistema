@@ -101,6 +101,7 @@
   padding-inline: 12px;
   gap: 12px;
   font-size: 15px;
+  white-space: nowrap;
 }
 /* Held, it is under a finger, which neither scrolls nor selects anything. */
 .ta-mic {

@@ -16,7 +16,7 @@ const FILES = [
 ].filter(({ id }) => id !== 'camera' || 'capture' in HTMLInputElement.prototype);
 const LIVE = { id: 'live', label: 'Voz ao vivo', icon: Mic };
 const SPEAK = { id: 'aloud', label: 'Responder em voz alta', icon: Volume2 };
-const HUSH = { id: 'aloud', label: 'Parar de falar em voz alta', icon: VolumeX };
+const HUSH = { id: 'aloud', label: 'Parar de falar', icon: VolumeX };
 
 /** The clip in the robot's box: to talk to it live, to hear its answers or, for it to read, a photo or a document with the grades of a
  * class. The camera is the phone's own, and needs no permission of the page. Each is there only where it can be. */
