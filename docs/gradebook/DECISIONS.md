@@ -4264,7 +4264,8 @@ um limite de 2 minutos de silêncio, porque às vezes o professor tá pegando al
 Cloudflare. [...] Tudo deve ser construído com calma e cuidado." E, no dia 01/01/2027: "a confirmação vem também de botões, normalmente,
 não só falando. Clicar em um botão pra confirmar não encerra o ao vivo".
 
-- **Toque abre a conversa contínua; segurar continua como antes.**
+- **Fica no menu do clipe** (responsável, 01/01/2027, depois do primeiro teste no celular: "eu não quero que ele fique no microfone não, ao
+  vivo. Eu quero que ele fique dentro do clipe, porque é mais fácil"). O microfone é só de segurar.
 - **Quem diz quando o pedido acabou é o silêncio e o que foi dito:** pedido inteiro, perto de 1 segundo; frase que não pode acabar ali,
   3; notas em lista, 3,5. Ajusta-se ao ritmo de cada um.
 - **2 minutos sem pedido encerram,** contados do último pedido aceito, e não do último som: o barulho da sala não o mantém aberto.

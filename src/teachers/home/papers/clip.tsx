@@ -1,5 +1,5 @@
 import { Button, Dropdown, Label } from '@heroui/react';
-import { Camera, FileText, Image, Paperclip } from 'lucide-react';
+import { Camera, FileText, Image, Mic, Paperclip } from 'lucide-react';
 import { useRef } from 'react';
 import { PAPER_TYPES_V1 } from '../../../../shared/teachers/paper-v1';
 
@@ -7,23 +7,32 @@ import { PAPER_TYPES_V1 } from '../../../../shared/teachers/paper-v1';
 const DOCUMENTS = Object.entries(PAPER_TYPES_V1)
   .flatMap(([end, type]) => (end === 'jpg' ? [] : [type, `.${end}`]))
   .join(',');
-const WAYS = [
+const FILES = [
   { id: 'camera', label: 'Tirar foto', icon: Camera, accept: 'image/*' },
   { id: 'photo', label: 'Escolher foto', icon: Image, accept: 'image/*' },
   { id: 'document', label: 'Documento', icon: FileText, accept: DOCUMENTS },
   // A computer has no camera to open, and says so.
 ].filter(({ id }) => id !== 'camera' || 'capture' in HTMLInputElement.prototype);
+const LIVE = { id: 'live', label: 'Voz ao vivo', icon: Mic };
 
-/** The clip in the robot's box: a photo or a document with the grades of a class, for it to read. The camera is the
- * phone's own, and needs no permission of the page. */
+/** The clip in the robot's box: to talk to it live or, for it to read, a photo or a document with the grades of a
+ * class. The camera is the phone's own, and needs no permission of the page. Each is there only where it can be. */
 export function Clip({
   isDisabled,
+  onLive,
   onFile,
-}: Readonly<{ isDisabled: boolean; onFile: (file: File) => void }>) {
+}: Readonly<{
+  isDisabled: boolean;
+  onLive: (() => void) | null;
+  onFile: ((file: File) => void) | null;
+}>) {
   const input = useRef<HTMLInputElement>(null);
+  const ways = [...(onLive ? [LIVE] : []), ...(onFile ? FILES : [])];
+  if (!ways.length) return null;
   const choose = (id: unknown) => {
+    if (id === LIVE.id) return onLive!();
     const field = input.current!;
-    field.accept = WAYS.find((way) => way.id === id)!.accept;
+    field.accept = FILES.find((way) => way.id === id)!.accept;
     if (id === 'camera') field.setAttribute('capture', 'environment');
     else field.removeAttribute('capture');
     field.click();
@@ -36,14 +45,14 @@ export function Clip({
           size="sm"
           variant="ghost"
           className="ta-clip"
-          aria-label="Mandar foto ou documento com as notas"
+          aria-label="Voz ao vivo, foto ou documento"
           isDisabled={isDisabled}
         >
           <Paperclip size={18} />
         </Button>
         <Dropdown.Popover placement="top end" className="ta-ways">
-          <Dropdown.Menu aria-label="Mandar as notas" onAction={choose}>
-            {WAYS.map(({ id, label, icon: Icon }) => (
+          <Dropdown.Menu aria-label="Outros jeitos de pedir" onAction={choose}>
+            {ways.map(({ id, label, icon: Icon }) => (
               <Dropdown.Item key={id} id={id} textValue={label}>
                 <Icon size={18} aria-hidden="true" />
                 <Label>{label}</Label>
@@ -60,7 +69,7 @@ export function Clip({
         onChange={({ target }) => {
           const [file] = target.files ?? [];
           target.value = '';
-          if (file) onFile(file);
+          if (file) onFile?.(file);
         }}
       />
     </>
