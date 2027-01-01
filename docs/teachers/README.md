@@ -144,9 +144,9 @@ Desenho aprovado pelo responsável em 29/12/2026: parede azul com branco e verme
 - **Robô:** entende sozinho os pedidos simples, no próprio navegador, e só propõe; quem grava é o professor. O que não entende vai ao Claude, quando há chave (abaixo). O microfone usa o reconhecimento de voz do navegador (abaixo).
 - **O robô só sugere quando alguém toca nele (BN-DEC-186):** a página abre com ele calado, e um "oi" recebe só o cumprimento. O toque nele conta uma coisa por vez, a mais urgente primeiro (`tipsFor`, em `tips.ts`).
 - **O cartão do aluno (BN-DEC-212)** (`student-cards.tsx`): uma pilha com o aluno aberto em cima. É o mesmo na folha do celular, ao lado da sala e das notas e na gaveta do computador.
-  - **Um lugar só para o movimento** (`card-deck.ts`): dedo, mouse, botão, seta e robô passam por ele. O dedo só muda `transform`, sem redesenhar nada; ao soltar, a animação sai primeiro, e a página muda em seguida (`startTransition`).
-  - **Para os lados é do cartão; para cima e para baixo, da rolagem** (`touch-action: pan-y`). A faixa colorida do alto não rola: puxada para baixo, fecha. O X fica parado enquanto os cartões passam.
-  - **O próximo e o anterior já estão desenhados**, com a foto, mas `inert`: só o de cima (`data-at="now"`) recebe nota, toque e a luz do robô.
+  - **Um lugar só para o movimento** (`card-deck.ts`): dedo, mouse, botão, seta e robô passam por ele. Cada cartão tem uma profundidade (`data-at`: `now` é o da frente, `1` e `2` se veem atrás, `-1` já passou), e `placeOf` diz onde ela fica. Só mudam `transform` e `opacity`; ao soltar, a animação sai primeiro, e a página muda em seguida (`startTransition`).
+  - **Para os lados é do cartão; para cima e para baixo, da rolagem** (`touch-action: pan-y`). A faixa colorida do alto não rola: puxada para baixo, fecha. O X fica parado enquanto os cartões passam. O gesto que começa na borda da tela é do telefone, para voltar (`EDGE`).
+  - **O próximo e o anterior já estão desenhados**, com a foto; os mais fundos são só a faixa do alto. Fora o da frente, todos são `inert`.
   - **Só mostra o que a página já leu:** as faltas do ano aparecem ao lado das do mês depois que o "Ano" daquela turma foi aberto. "Na turma" é o mesmo desenho da página viva (`Line`).
   - **Com o teclado do celular aberto** (`data-keyboard`), ficam só a faixa do alto e as notas.
   - **Com movimento reduzido**, troca sem efeito. O leitor de tela ouve o nome e a posição.

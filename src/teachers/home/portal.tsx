@@ -8,6 +8,7 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
+  type CSSProperties,
   type ReactNode,
 } from 'react';
 import type { TeachersPortalV1 } from '../../../shared/teachers/portal-v1';
@@ -181,11 +182,27 @@ function Told({ told, onClose }: Readonly<{ told: ToldLine | null; onClose: () =
 
 /** The open student, over a page that has no place beside it. */
 function StudentDrawer({
-  isOpen,
+  student,
   phone,
   children,
   onClose,
-}: Readonly<{ isOpen: boolean; phone: boolean; children: ReactNode; onClose: () => void }>) {
+}: Readonly<{
+  /** Whoever it is open on. */
+  student: string | null;
+  phone: boolean;
+  children: ReactNode;
+  onClose: () => void;
+}>) {
+  const isOpen = student !== null;
+  /** It goes away with what was in it. */
+  const last = useRef(children);
+  if (isOpen) last.current = children;
+  /** It comes out of whoever was touched in the room. */
+  const from = useMemo(() => {
+    const seat = document.querySelector(`.tr-students [data-student="${student}"]`);
+    const { left = 0, top = 0, width = 0 } = seat?.getBoundingClientRect() ?? {};
+    return seat ? { '--from': `${left + width / 2}px ${top}px` } : {};
+  }, [isOpen]);
   return (
     <Drawer.Backdrop
       className="sc-backdrop"
@@ -193,9 +210,13 @@ function StudentDrawer({
       onOpenChange={(open) => open || onClose()}
     >
       <Drawer.Content placement={phone ? 'bottom' : 'right'}>
-        <Drawer.Dialog className="desk tr-drawer" aria-label="Ficha do aluno">
+        <Drawer.Dialog
+          className="desk tr-drawer"
+          aria-label="Ficha do aluno"
+          style={from as CSSProperties}
+        >
           {phone ? <Drawer.Handle /> : null}
-          {children}
+          {last.current}
         </Drawer.Dialog>
       </Drawer.Content>
     </Drawer.Backdrop>
@@ -845,7 +866,7 @@ export function HomePortal({
           </nav>
         ) : null}
         <StudentDrawer
-          isOpen={!besideRoom && !typing && studentPanel !== null}
+          student={!besideRoom && !typing && studentPanel ? openId : null}
           phone={phone}
           onClose={() => setStudentId(null)}
         >

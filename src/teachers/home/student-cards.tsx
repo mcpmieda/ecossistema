@@ -1,6 +1,6 @@
 import { Button } from '@heroui/react';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
-import type { CSSProperties } from 'react';
+import { useRef, type CSSProperties } from 'react';
 import type { ClassAbsencesV1 } from '../../../shared/teachers/portal-v1';
 import { MarkField } from '../grades';
 import {
@@ -18,7 +18,7 @@ import {
   type Term,
 } from '../school';
 import { Face } from '../ui';
-import { UNDER, useCardDeck } from './card-deck';
+import { useCardDeck } from './card-deck';
 import { movedLine, stoppedLine } from './changes';
 import { VersionsButton } from './history';
 import { Line } from './living/one-page';
@@ -145,17 +145,21 @@ function MarksOf({
  * year, its trimesters. */
 function StudentCard({
   student,
-  role,
+  deep,
   shares,
   ...shared
 }: Shared &
   Readonly<{
     student: Student;
-    role: 'now' | 'next' | 'before' | 'gone';
+    /** In the pile: nought is in front, and below it went by. */
+    deep: number;
     shares: NonNullable<OfSubject['line']>['shares'];
   }>) {
   const { group, term, yearAbsences, onTerm } = shared;
-  const isNow = role === 'now';
+  const isNow = deep === 0;
+  /** Further behind only its top is seen. */
+  const isWhole = useRef(false);
+  isWhole.current ||= Math.abs(deep) < 2;
   const standing = standingOf(student, term);
   const { year } = term;
   const end = year?.ends?.[student.id];
@@ -169,7 +173,8 @@ function StudentCard({
     <aside
       className="sc-card light"
       data-card={student.id}
-      data-at={role}
+      data-at={isNow ? 'now' : deep}
+      style={{ '--deep': deep } as CSSProperties}
       data-level={standing.level}
       aria-label={`Ficha de ${student.name}`}
       aria-hidden={isNow ? undefined : true}
@@ -193,44 +198,46 @@ function StudentCard({
         </div>
       </header>
       {/* By this name the drawer leaves it to slide, and is not pulled down with it. */}
-      <div className="sc-body" data-slot="drawer-body">
-        {year ? null : (
-          <TermsOf
-            student={student}
-            terms={SCHOOL.terms.map((one) => classTerm(one, group.parts))}
-            now={term.id}
-            onTerm={onTerm}
-          />
-        )}
-        <div className="sc-facts">
-          <p>
-            <b>Para chegar a {pointsText(term.min)}</b>
-            {end ? `${capital(endTold(end))}.` : outlook(standing, term)}
-          </p>
-          <p data-fact={fact} data-many={(ofMonth ?? 0) >= MANY_ABSENCES}>
-            <b>Faltas</b>
-            {year ? null : <span>{ofMonth ?? '–'} no mês</span>}
-            {year || ofYear !== null ? <span>{ofYear ?? '–'} no ano</span> : null}
-          </p>
+      {isWhole.current ? (
+        <div className="sc-body" data-slot="drawer-body">
+          {year ? null : (
+            <TermsOf
+              student={student}
+              terms={SCHOOL.terms.map((one) => classTerm(one, group.parts))}
+              now={term.id}
+              onTerm={onTerm}
+            />
+          )}
+          <div className="sc-facts">
+            <p>
+              <b>Para chegar a {pointsText(term.min)}</b>
+              {end ? `${capital(endTold(end))}.` : outlook(standing, term)}
+            </p>
+            <p data-fact={fact} data-many={(ofMonth ?? 0) >= MANY_ABSENCES}>
+              <b>Faltas</b>
+              {year ? null : <span>{ofMonth ?? '–'} no mês</span>}
+              {year || ofYear !== null ? <span>{ofYear ?? '–'} no ano</span> : null}
+            </p>
+          </div>
+          {year ? (
+            <TermsOf student={student} terms={year.terms} onTerm={onTerm} />
+          ) : (
+            <MarksOf {...shared} student={student} isNow={isNow} isSpared={standing.spared} />
+          )}
+          {student.move && !year ? (
+            <p className="sc-moved">
+              <b>Troca de turma</b>
+              {[movedLine(student, term), stoppedLine(student, term)].filter(Boolean).join(' ')}
+            </p>
+          ) : null}
+          {at < 0 ? null : (
+            <section className="sc-line">
+              <h3>Na turma</h3>
+              <Line line={{ shares, at }} />
+            </section>
+          )}
         </div>
-        {year ? (
-          <TermsOf student={student} terms={year.terms} onTerm={onTerm} />
-        ) : (
-          <MarksOf {...shared} student={student} isNow={isNow} isSpared={standing.spared} />
-        )}
-        {student.move && !year ? (
-          <p className="sc-moved">
-            <b>Troca de turma</b>
-            {[movedLine(student, term), stoppedLine(student, term)].filter(Boolean).join(' ')}
-          </p>
-        ) : null}
-        {at < 0 ? null : (
-          <section className="sc-line">
-            <h3>Na turma</h3>
-            <Line line={{ shares, at }} />
-          </section>
-        )}
-      </div>
+      ) : null}
     </aside>
   );
 }
@@ -250,7 +257,7 @@ export function StudentCards({
     onClose: () => void;
   }>) {
   const order = students.map(({ id }) => id);
-  const { deck, cards, roleOf, step, hands } = useCardDeck(order, student.id, onStudent);
+  const { deck, cards, step, hands } = useCardDeck(order, student.id, onStudent);
   const at = students.indexOf(student);
   const shares = sharesOf(students, shared.term);
   const stepTo = (by: 1 | -1) => {
@@ -276,19 +283,13 @@ export function StudentCards({
   };
   return (
     <div className="sc">
-      <div
-        ref={deck}
-        className="sc-deck"
-        tabIndex={-1}
-        style={{ '--behind': UNDER } as CSSProperties}
-        {...hands}
-      >
-        {cards.map((id) => (
+      <div ref={deck} className="sc-deck" tabIndex={-1} {...hands}>
+        {cards.map(({ id, deep }) => (
           <StudentCard
             key={id}
             {...shared}
             student={students.find((one) => one.id === id)!}
-            role={roleOf(id)}
+            deep={deep}
             shares={shares}
           />
         ))}

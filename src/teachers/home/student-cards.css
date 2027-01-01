@@ -8,8 +8,10 @@
   min-height: 0;
   flex: 1;
   flex-direction: column;
+  /* For the two behind. */
+  padding-top: 24px;
   container-type: inline-size;
-  gap: 24px;
+  gap: 10px;
 }
 /* The cards are one over the other, all as high as the highest, for nothing to jump as they pass. */
 .sc-deck {
@@ -38,24 +40,35 @@
   flex-direction: column;
   border-radius: 24px;
   background: #fff;
-  box-shadow: 0 18px 34px -18px rgb(5 8 40 / 0.85);
+  box-shadow: 0 0 12px rgb(5 8 40 / 0.35);
   color: var(--navy);
   grid-area: 1 / 1;
-  /* From its foot, as what is held in the hand. */
-  transform-origin: 50% 100%;
-  will-change: transform;
+  z-index: calc(3 - var(--deep));
+  transform-origin: 50% 0;
+  will-change: transform, opacity;
 }
-/* What goes on under the foot fades into it, and behind another card only the foot is seen. */
+/* Each one behind is a little darker. */
+.sc-card::before {
+  position: absolute;
+  z-index: 7;
+  background: #05082a;
+  content: '';
+  inset: 0;
+  opacity: calc(clamp(0, var(--deep), 2) * 0.16);
+  pointer-events: none;
+  transition: opacity 0.25s;
+}
+[data-held] > .sc-card[data-at='1']::before {
+  opacity: 0;
+}
+/* What goes on under the foot fades into it. */
 .sc-card::after {
   position: absolute;
-  height: 24px;
-  background: linear-gradient(rgb(255 255 255 / 0), #fff 25%);
+  height: 14px;
+  background: linear-gradient(rgb(255 255 255 / 0), #fff);
   content: '';
   inset: auto 0 0;
   pointer-events: none;
-}
-.sc-card:is([data-at='next'], [data-at='before'])::after {
-  background: #fff;
 }
 .sc-card[data-level='below'] {
   --paint: linear-gradient(140deg, #dc3d4c, #ad1f2d);
@@ -63,28 +76,6 @@
 .sc-card[data-level='passing'] {
   --paint: linear-gradient(140deg, #0e8355, #08593a);
 }
-.sc-card:is([data-at='next'], [data-at='before']) {
-  transform: var(--behind);
-}
-/* Behind is the next one; the one before only while the hand goes for it. */
-.sc-card[data-at='before'],
-[data-way='before'] > .sc-card[data-at='next'] {
-  visibility: hidden;
-}
-[data-way='before'] > .sc-card[data-at='before'] {
-  visibility: visible;
-}
-.sc-card[data-at='next'] {
-  animation: la-come 0.25s ease both;
-}
-.sc-card[data-at='now'] {
-  z-index: 1;
-}
-.sc-card[data-at='gone'] {
-  z-index: 2;
-  pointer-events: none;
-}
-
 /* Who it is, in the colour of how they are. It does not slide, and pulled down on a phone it closes. */
 .sc-card > header {
   position: relative;
@@ -116,7 +107,8 @@
   min-width: 0;
   flex: 1;
   flex-direction: column;
-  padding: 9px 14px 11px 13px;
+  /* Of the ones behind only the colour is seen over it. */
+  padding: 12px 14px 11px 13px;
 }
 .sc-card h2 {
   /* Beside the button that closes it. */
@@ -168,8 +160,8 @@
   --button-fg: #fff;
 
   position: absolute;
-  z-index: 3;
-  top: 5px;
+  z-index: 6;
+  top: 29px;
   right: 5px;
   width: 46px;
   height: 46px;
@@ -185,8 +177,7 @@
   min-height: 0;
   flex: 1;
   flex-direction: column;
-  /* Of the card behind only this much is seen. */
-  padding: 10px 12px 24px;
+  padding: 10px 12px 14px;
   gap: 9px;
   overflow: hidden auto;
   overscroll-behavior: contain;
@@ -270,8 +261,8 @@
 .sc-line {
   display: flex;
   min-height: 92px;
-  max-height: 168px;
-  flex: 1 0 auto;
+  max-height: 280px;
+  flex: 3 0 auto;
   flex-direction: column;
 }
 .sc-line h3 {
@@ -290,6 +281,7 @@
  * the tile, thinner and thinner, as the border of only one side does. */
 .tr-marks {
   display: grid;
+  flex: 1 0 auto;
   padding: 0;
   margin: 0;
   gap: 8px;
@@ -509,7 +501,7 @@
     font-size: 16px;
   }
   .sc-card > header > div {
-    padding: 8px 10px 10px;
+    padding: 12px 10px 10px;
   }
   .sc-card > header .sc-sum {
     grid-template-columns: auto 1fr;
@@ -523,7 +515,7 @@
     grid-column: 1 / -1;
   }
   .sc-body {
-    padding: 8px 8px 24px;
+    padding: 8px 8px 12px;
     gap: 7px;
   }
   .sc-terms {
@@ -607,13 +599,53 @@
 .tr-drawer .drawer__handle > * {
   background: rgb(255 255 255 / 0.6);
 }
-/* As tall as the phone, but for what the page needs to be seen behind it. */
+/* From the top of the phone to the buttons, whoever it is of. */
 .tr-drawer[data-placement='bottom'] {
-  height: 97%;
+  height: calc(100% - env(safe-area-inset-top) / 0.9);
   max-height: none;
+  padding-top: 5px;
+}
+.tr-drawer .drawer__handle {
+  padding-bottom: 0;
+}
+/* It comes up growing out of whoever was touched (`--from`), and goes down fading, in less time than the page behind it
+ * takes to light up. */
+.drawer__content .tr-drawer {
+  transform-origin: var(--from, 50% 60%);
+  transition:
+    translate 0.25s var(--ease),
+    scale 0.25s var(--ease),
+    opacity 0.16s ease-out;
+  will-change: translate, scale, opacity;
+}
+.drawer__content[data-entering] .tr-drawer {
+  opacity: 0;
+  scale: 0.82;
+  translate: 0 36px;
+}
+.drawer__content[data-exiting] .tr-drawer {
+  opacity: 0;
+  /* Pulled down, the library leaves it with no transition. */
+  transition:
+    translate 0.18s ease-in,
+    opacity 0.18s ease-in !important;
+  translate: 0 110px;
+}
+.tr-side > .sc {
+  animation: sc-open 0.24s var(--ease);
+}
+@keyframes sc-open {
+  from {
+    opacity: 0;
+    transform: translateY(24px) scale(0.94);
+  }
 }
 @media (prefers-reduced-motion: reduce) {
-  .sc-card {
+  .drawer__content .tr-drawer,
+  .drawer__content[data-exiting] .tr-drawer {
+    transition: none !important;
+  }
+  .tr-side > .sc {
     animation: none;
   }
 }

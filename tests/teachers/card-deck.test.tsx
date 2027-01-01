@@ -5,17 +5,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useCardDeck } from '../../src/teachers/home/card-deck';
 
 const WIDTH = 300;
-const ORDER = ['ana', 'bia', 'caio'];
+const ORDER = ['ana', 'bia', 'caio', 'davi', 'eva', 'fabio'];
 const chosen = vi.fn();
 let isCalm = true;
 function Pile({ start = 'bia', isWrong = false }: { start?: string; isWrong?: boolean }) {
   const [id, setId] = useState(start);
-  const { deck, cards, roleOf, step, hands } = useCardDeck(ORDER, id, setId);
+  const { deck, cards, step, hands } = useCardDeck(ORDER, id, setId);
   return (
     <>
       <div ref={deck} data-testid="deck" tabIndex={-1} {...hands}>
-        {cards.map((one) => (
-          <div key={one} data-card={one} data-at={roleOf(one)}>
+        {cards.map(({ id: one, deep }) => (
+          <div key={one} data-card={one} data-at={deep || 'now'}>
             <button type="button" onClick={chosen}>
               {one}
             </button>
@@ -41,8 +41,8 @@ const roles = () =>
   );
 const now = () => document.querySelector<HTMLElement>('[data-at="now"]')!.dataset.card;
 /** A finger that goes through these places, in so many ms. */
-const slide = (to: readonly (readonly [x: number, y: number])[], ms: number, on?: Element) => {
-  const target = on ?? screen.getByText(now()!);
+const slide = (to: readonly (readonly [x: number, y: number])[], ms: number, from = 150) => {
+  const target = screen.getByText(now()!);
   const tell = (type: string, [clientX, clientY]: readonly [number, number], at: number) => {
     const event = new MouseEvent(type, { bubbles: true, cancelable: true, clientX, clientY });
     Object.defineProperties(event, {
@@ -53,15 +53,16 @@ const slide = (to: readonly (readonly [x: number, y: number])[], ms: number, on?
     });
     act(() => void target.dispatchEvent(event));
   };
-  tell('pointerdown', [150, 300], 0);
+  tell('pointerdown', [from, 300], 0);
   to.forEach((place, index) => tell('pointermove', place, ((index + 1) * ms) / to.length));
   tell('pointerup', to.at(-1)!, ms + 10);
 };
 /** So many px to the side, in ten moves. */
-const across = (x: number, ms: number) =>
+const across = (x: number, ms: number, from = 150) =>
   slide(
-    Array.from({ length: 10 }, (_, index) => [150 + (x * (index + 1)) / 10, 302] as const),
+    Array.from({ length: 10 }, (_, index) => [from + (x * (index + 1)) / 10, 302] as const),
     ms,
+    from,
   );
 
 beforeEach(() => {
@@ -107,7 +108,22 @@ describe('the pile of cards', () => {
     render(<Pile start="ana" />);
     across(250, 90);
     expect(now()).toBe('ana');
-    expect(roles()).toEqual({ ana: 'now', bia: 'next' });
+    cleanup();
+    render(<Pile start="fabio" />);
+    across(-250, 90);
+    expect(now()).toBe('fabio');
+  });
+  it('leaves what begins at the edge of the glass to the phone, to go back', () => {
+    render(<Pile />);
+    across(250, 90, 8);
+    expect(now()).toBe('bia');
+  });
+  it('has two behind the one in front, and fewer at the end', () => {
+    render(<Pile />);
+    expect(roles()).toEqual({ ana: '-1', bia: 'now', caio: '1', davi: '2', eva: '3' });
+    cleanup();
+    render(<Pile start="eva" />);
+    expect(roles()).toEqual({ caio: '-2', davi: '-1', eva: 'now', fabio: '1' });
   });
   it('chooses nothing that was under the finger', () => {
     render(<Pile />);
@@ -133,25 +149,22 @@ describe('the pile of cards', () => {
     fireEvent.keyDown(document.body, { key: 'ArrowLeft' });
     expect(now()).toBe('bia');
   });
-  it('has the one who goes still in sight until it is out', async () => {
+  it('goes at once, and has the page behind it', async () => {
     isCalm = false;
-    const moves: { onfinish?: () => void; cancel: () => void; of: Element }[] = [];
-    Element.prototype.animate = function animate() {
-      const move = { cancel: () => undefined, of: this as Element };
-      moves.push(move);
-      return move as never;
+    const moved: string[] = [];
+    Element.prototype.animate = function animate(frames) {
+      const [, ...to] = frames as Keyframe[];
+      moved.push(`${(this as HTMLElement).dataset.card} ${to.at(-1)!.opacity}`);
+      return { cancel: () => undefined } as never;
     };
-    vi.spyOn(Element.prototype, 'getAnimations').mockReturnValue([
-      { playState: 'running', cancel: () => undefined } as Animation,
-    ]);
     render(<Pile />);
-    await act(async () => {
-      fireEvent.click(screen.getByText('Próximo'));
-      await new Promise((done) => setTimeout(done, 60));
-    });
-    expect(roles()).toEqual({ bia: 'gone', caio: 'now' });
-    act(() => moves.find(({ of }) => (of as HTMLElement).dataset.card === 'bia')!.onfinish!());
-    expect(roles()).toEqual({ bia: 'before', caio: 'now' });
+    fireEvent.click(screen.getByText('Próximo'));
+    // Ana is further out, bia goes, caio comes to the front, and eva is seen for the first time.
+    expect(moved).toEqual(['ana 0', 'bia 0', 'caio 1', 'davi 1', 'eva 1']);
+    expect(now()).toBe('bia');
+    await act(() => new Promise((done) => setTimeout(done, 60)));
+    expect(now()).toBe('caio');
+    expect(moved).toHaveLength(5);
     Reflect.deleteProperty(Element.prototype, 'animate');
   });
 });
