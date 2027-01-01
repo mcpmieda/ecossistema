@@ -87,13 +87,14 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
+const balloon = () => document.querySelector('.ta-answer')!.textContent;
+const pass = () => act(() => new Promise<void>((done) => setTimeout(done, 60)));
 const say = async (text: string) => {
   const field = screen.getByLabelText('Peça ao portal');
   fireEvent.change(field, { target: { value: text } });
-  await act(async () => {
-    fireEvent.submit(field.closest('form')!);
-    await new Promise((done) => setTimeout(done, 60));
-  });
+  fireEvent.submit(field.closest('form')!);
+  await pass();
+  while (balloon().startsWith('Entendendo')) await pass();
 };
 const press = async (name: string) =>
   act(async () => {
@@ -102,7 +103,6 @@ const press = async (name: string) =>
   });
 const card = () => screen.queryByRole('dialog', { name: 'Nova atividade' });
 const typed = (label: string) => within(card()!).getByLabelText<HTMLInputElement>(label).value;
-const balloon = () => document.querySelector('.ta-answer')!.textContent;
 const CAED = {
   operation: 'activity',
   id: '1',

@@ -206,6 +206,7 @@ const BY_SOMEBODY: ReadonlySet<SeatMoveV1['to']> = new Set(['beside', 'ahead', '
 /** Each place with what may be around it: who goes there, and who is asked about. */
 const PLACES = WAYS.map(({ way, read }) => ({
   read,
+  place: new RegExp(way, 'u'),
   /** With who goes first, and then the place; and the other way round. */
   goes: [
     `${PUTS} ${WHO}${SIT} ${way}`,
@@ -225,6 +226,12 @@ const PLACES = WAYS.map(({ way, read }) => ({
   ),
   does: exactly(`${WHO} ${SITS} ${way}`),
 }));
+/** The places that are in it. The browser builds each expression the first time it is needed, and all of them together
+ * would hold the first request for a second. */
+const placesIn = (said: string) => PLACES.filter(({ place }) => place.test(said));
+/** Without any of these nothing of the seats is said. */
+const OF_IT =
+  /tro[ck]|mud|invert|permut|lugar|carteira|cadeira|mesa|assento|banca|posic|fil[ae]|coluna|sent|junt|pert|encost|colad|grud|lad|frente|tras|fund|final|vizinh|ordem|chamada|mapa|porta|onde/u;
 const firstOf = (ways: readonly RegExp[], said: string) =>
   ways.map((way) => way.exec(said)).find((found) => found !== null) ?? null;
 
@@ -238,7 +245,7 @@ function moveIn(said: string, who: Who, isNext: boolean): SeatMoveV1 | null {
     ?.slice(1)
     .filter(Boolean);
   if (both) return { ...TO, who: who(both[0]), to: 'swap', of: who(both[1]) };
-  for (const { read, goes, turned, alone } of PLACES) {
+  for (const { read, goes, turned, alone } of placesIn(said)) {
     const ordered = firstOf(goes, said);
     const found = ordered ?? alone.exec(said);
     const to = found && read(found.slice(2), who);
@@ -271,7 +278,7 @@ function askedIn(said: string, who: Who, isOfMap: boolean, isQuestion: boolean):
     const found = some.exec(said);
     if (found) return { ...TO, who: '', to, of: who(found[1]) };
   }
-  for (const { read, sits, is, does } of PLACES) {
+  for (const { read, sits, is, does } of placesIn(said)) {
     const sitting = firstOf(sits, said);
     const there = sitting ?? firstOf(is, said);
     const place = there && read(there.slice(1), who);
@@ -312,6 +319,7 @@ export function seatsIn(
   )
     .replace(/[^a-z\d@,]+/gu, ' ')
     .replace(/ ?,/gu, ' ,');
+  if (!OF_IT.test(plain)) return null;
   const isOfMap = / mapa\b/u.test(plain);
   const text = tidy(tidy(plain).replace(FILLERS, '').replace(ON_MAP, ''));
   const who: Who = (at) => people[Number(at)]!;
