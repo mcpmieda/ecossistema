@@ -449,9 +449,10 @@ const NO_PAGE =
 const TO_MOVE = /\b(?:troc|mud)\w+ (?:a sala do|o\s+de sala)\b/u;
 const TERM_SAID = /\b(?:([123])\s?[ºo°]?|(primeiro|segundo|terceiro))\s?tri(?:m|mestre)?\b/u;
 const RECOVERY_SAID = /\brecup(?:eracao|eracoes)?(?: final| finais)?\b/u;
-/** The whole year, and not "o nono ano", which is of the school. */
+/** The whole year, and not "o nono ano", which is of the school: nor "o 9A ano", whose class was taken and left
+ * its spaces. */
 const YEAR_SAID =
-  /(?<!\b(?:sexto|setimo|oitavo|nono|[6-9][ºo°]?)s? )\b(?:(?:[dn]o|pelo|o) )?ano(?: (?:todo|inteiro|completo|letivo))?\b/u;
+  /(?<!\b(?:sexto|setimo|oitavo|nono|[6-9][ºo°]?)s? )(?<!\s{2})\b(?:(?:[dn]o|pelo|o) )?ano(?: (?:todo|inteiro|completo|letivo))?\b/u;
 /** What opens over the three trimesters: the final recovery, and the year. */
 const RECOVERY_TERM = 4;
 export const YEAR_TERM = 5;

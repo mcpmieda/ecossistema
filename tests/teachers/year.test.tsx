@@ -6,6 +6,7 @@ import type { ComponentType } from 'react';
 import type { FinalV1, TeachersPortalV1 } from '../../shared/teachers/portal-v1';
 import { standingOf } from '../../src/teachers/home/standing';
 import { classYear, openSchool, SCHOOL, type Student } from '../../src/teachers/school';
+import { readAgain } from '../../src/teachers/server';
 
 // The robot is not drawn here: there is no 3D in the page of a test.
 vi.mock('../../src/teachers/home/robot/scene', () => ({
@@ -83,8 +84,10 @@ beforeAll(async () => {
   } as unknown as typeof ResizeObserver;
   Portal = (await import('../../src/teachers/home/portal')).HomePortal;
 });
-beforeEach(() => {
+beforeEach(async () => {
   [finals, absences] = [{ 1: ENDS }, { 1001: 12 }];
+  // How the year ended is read once until the school is.
+  await readAgain();
   localStorage.clear();
   history.replaceState(null, '', '#notas');
 });
