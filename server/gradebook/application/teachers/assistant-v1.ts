@@ -154,13 +154,17 @@ type SchoolV1 = {
   left: AsksLeftV1;
   /** Everybody of the year, also who left: a name is of a student whoever teaches them. */
   students: { classId: number; code: string; number: number; name: string; isHere: boolean }[];
+  /** Who only studied here in other years, in no class: their names stay in the school too. */
+  former: SchoolV1['students'];
   /** The class the request is about, if it is of one, and all of the teacher's. */
   about: number | null;
   own: ReadonlySet<number>;
   /** How many study in each class of the school. */
   facts: string[];
 };
-/** Everybody in the school in the year, and how many there are now. */
+/** In the place of the class of who only studied here in other years. */
+const FORMER = 'ex';
+/** Everybody in the school in the year, and how many there are now; and who was there only in others. */
 async function peopleV1(tx: TxV1, year: number) {
   const everyone = await tx.query<Row>(
     `SELECT t.id,t.codigo,v.numero,a.nome,(${IN_CLASSROOM_SQL_V1})::int AS here FROM gradebook.turma t
@@ -171,6 +175,13 @@ async function peopleV1(tx: TxV1, year: number) {
   const classes = await tx.query<Row>(
     `SELECT t.codigo,t.turno,count(*)::int AS many FROM gradebook.turma t JOIN gradebook.vinculo v ON v.turma_id=t.id
       AND ${IN_CLASSROOM_SQL_V1} WHERE t.ano=$1 GROUP BY t.codigo,t.turno ORDER BY t.codigo`,
+    [year],
+  );
+  // Each year has its own list of students: who goes on in the school is in both, by the same name.
+  const former = await tx.query<Row>(
+    `SELECT a.nome FROM gradebook.turma t JOIN gradebook.vinculo v ON v.turma_id=t.id JOIN gradebook.aluno a ON a.id=v.aluno_id
+      WHERE t.ano<>$1 EXCEPT SELECT a.nome FROM gradebook.turma t JOIN gradebook.vinculo v ON v.turma_id=t.id
+      JOIN gradebook.aluno a ON a.id=v.aluno_id WHERE t.ano=$1 ORDER BY 1`,
     [year],
   );
   const inShift = (shift: string) => classes.filter(({ turno }) => shiftOfV1(turno) === shift);
@@ -186,6 +197,13 @@ async function peopleV1(tx: TxV1, year: number) {
       number: Number(row.numero),
       name: String(row.nome),
       isHere: yesV1(row.here),
+    })),
+    former: former.map((row, at) => ({
+      classId: 0,
+      code: FORMER,
+      number: at + 1,
+      name: String(row.nome),
+      isHere: false,
     })),
     facts: [
       `A escola inteira tem ${manyOf(classes)} alunos em ${classes.length} turmas.`,
@@ -365,22 +383,46 @@ export function isOfWhoWasSaidV1(
 /** What was said with no name in it: each is first of a student of the class it is about, then of any of
  * the teacher's and then of anybody in the school. */
 const refOf = ({ code, number }: SchoolV1['students'][number]) => `{${code}:${number}}`;
-const maskOf = ({ students, about, own }: SchoolV1, heard: boolean) => {
+const isFormer = ([one]: readonly SchoolV1['students'][number][]) => one!.code === FORMER;
+/** Takes the names out, and puts back the ones of other years: the page knows nobody by those. */
+const masksOf = ({ students, former, about, own }: SchoolV1, heard: boolean) => {
   const here = students.filter(({ isHere }) => isHere);
   const circles = [
     here.filter(({ classId }) => classId === about),
     here.filter(({ classId }) => own.has(classId)),
     students,
+    former,
   ];
-  return maskerV1(circles, { refOf, heard });
+  const written: string[] = [];
+  const markOf = (name: string, who: readonly SchoolV1['students'][number][]) => {
+    if (!isFormer(who)) return who.map(refOf).join('|');
+    if (!written.includes(name)) written.push(name);
+    return `{ex-aluno ${written.indexOf(name) + 1}}`;
+  };
+  // shortcut: the names of every other year are read in each request; keep only the last ones when it weighs. One of them
+  // alone may be any word.
+  const mask = maskerV1(circles, { refOf, heard, markOf, isWhole: isFormer });
+  const back = (text: string) =>
+    text.replace(/\{ex-aluno (\d+)\}/gu, (mark, at: string) => written[Number(at) - 1] ?? mark);
+  return { mask, back };
 };
 
 /** The rules of the robot and, after them, what the school taught it, the same for every teacher. It is
  * asked for no student's name, and a whole one does not go. */
-const rulesOf = ({ lessons, students }: SchoolV1): string =>
+const rulesOf = ({ lessons, students, former }: SchoolV1): string =>
   lessons
-    ? `${RULES_V1}\n\nENSINADO POR ESTA ESCOLA, a regra mais nova primeiro. Se duas se contradizem, vale a de cima.\n${maskerV1([students], { refOf, heard: false, isWhole: true })(lessons)}`
+    ? `${RULES_V1}\n\nENSINADO POR ESTA ESCOLA, a regra mais nova primeiro. Se duas se contradizem, vale a de cima.\n${maskerV1([students, former], { refOf, heard: false, isWhole: true })(lessons)}`
     : RULES_V1;
+
+/** Every text of an action with its names again. */
+export const withNamesV1 = <Value>(value: Value, back: (text: string) => string): Value => {
+  if (typeof value === 'string') return back(value) as Value;
+  if (Array.isArray(value)) return value.map((item: unknown) => withNamesV1(item, back)) as Value;
+  if (value === null || typeof value !== 'object') return value;
+  return Object.fromEntries(
+    Object.entries(value).map(([key, item]) => [key, withNamesV1(item, back)]),
+  ) as Value;
+};
 
 /** What a request asks for, as Claude reads it: one more of today's, and what it cost in the month. */
 export async function askAssistantV1(
@@ -392,7 +434,7 @@ export async function askAssistantV1(
   if (!apiKey) return { state: 'off' };
   const turn = await takeTurnV1(database, person, request.about);
   if ('state' in turn) return turn;
-  const mask = maskOf(turn, request.isSpoken);
+  const { mask, back } = masksOf(turn, request.isSpoken);
   const said = mask(request.text);
   const lines = [
     request.now.map(mask).join('\n'),
@@ -426,7 +468,7 @@ export async function askAssistantV1(
   const isTheirs = action.do !== 'grade' || isOfWhoWasSaidV1(action, said, code, earlier);
   return {
     state: 'read',
-    action: isTheirs ? action : { ...action, marks: [], rest: null, doubt: ' ' },
+    action: isTheirs ? withNamesV1(action, back) : { ...action, marks: [], rest: null, doubt: ' ' },
     left: turn.left,
     cost: micros,
   };

@@ -8,7 +8,7 @@ import {
 } from '../../../../../shared/teachers/cloud-v1';
 import { maskerV1 } from '../../../../../shared/teachers/names-v1';
 import { payAskV1 } from '../asks-v1';
-import { readRequestV1, takeTurnV1 } from '../assistant-v1';
+import { readRequestV1, takeTurnV1, withNamesV1 } from '../assistant-v1';
 import { CLOUD_RULES_V1 } from './cloud-robot-rules-v1';
 import type { CloudEntryV1 } from './folders-v1';
 
@@ -162,16 +162,6 @@ function marksV1(circles: readonly (readonly (PersonV1 & { name: string })[])[])
     );
   return { all, inFile, back };
 }
-/** Every text of the order with its names again. */
-const withNames = <Value>(value: Value, back: (text: string) => string): Value => {
-  if (typeof value === 'string') return back(value) as Value;
-  if (Array.isArray(value)) return value.map((item: unknown) => withNames(item, back)) as Value;
-  if (value === null || typeof value !== 'object') return value;
-  return Object.fromEntries(
-    Object.entries(value).map(([key, item]) => [key, withNames(item, back)]),
-  ) as Value;
-};
-
 /** What the teacher wants of their files: one more of today's requests, and what it cost in the month. */
 export async function askCloudRobotV1(
   { env, database, person, oid, robot }: CloudEntryV1,
@@ -183,7 +173,7 @@ export async function askCloudRobotV1(
   const turn = await takeTurnV1(database, { ...person, admin: true, as: oid }, null);
   if ('state' in turn) return { state: turn.state === 'over' ? 'over' : 'off' };
   const own = turn.students.filter(({ classId, isHere }) => isHere && turn.own.has(classId));
-  const { all, inFile, back } = marksV1([own, turn.students]);
+  const { all, inFile, back } = marksV1([own, turn.students, turn.former]);
   const typed = all(false);
   const list = asked.items.map(
     ({ name: called, isFolder, about }, index) =>
@@ -220,5 +210,5 @@ export async function askCloudRobotV1(
   });
   await payAskV1(database, person.oid, micros);
   if (!action || (files.length && !AFTER_READING.has(action.do))) return { state: 'away' };
-  return { state: 'read', order: withNames(action, back), cost: micros };
+  return { state: 'read', order: withNamesV1(action, back), cost: micros };
 }
