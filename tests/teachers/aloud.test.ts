@@ -61,7 +61,7 @@ describe('a phrase', () => {
       ],
     );
     expect(aloudTextV1({ say: 'students', many: 8 })).toBe('São oito alunos. Estão na tela.');
-    expect(aloudTextV1({ say: 'grades', many: 1 })).toBe('É uma nota. Está na tela.');
+    expect(aloudTextV1({ say: 'grades', many: 1 })).toBe('É uma nota. Quer que eu lance?');
   });
   it('has no piece that the robot would obey, when it hears itself', () => {
     const obeyed = PHRASES.flatMap((phrase) => {
@@ -117,6 +117,7 @@ describe('what is said of an answer', () => {
     answer: { kind: 'said', line: 'Davi: 4,5 de 30.', ...answer },
     found: 0,
     marks: 0,
+    changed: 0,
     draft: null,
     ...more,
   });
@@ -129,13 +130,15 @@ describe('what is said of an answer', () => {
       said(page({})),
       said(page({}, { found: 8 })),
       said(page({ line: 'Ninguém está abaixo.' })),
-      said(page({ cards: [{}] })),
+      said(page({ cards: [{ label: '7A' }] })),
+      said(page({ cards: [{ label: 'Sim, mudar' }, { label: 'Não' }] })),
       said(page({ kind: 'saved' })),
       said(page({ kind: 'failed', line: 'Não ouvi um pedido. Pode repetir?' })),
       // Claude heard no request either.
       said(page({ line: 'Não ouvi um pedido. Pode repetir?' })),
       said(page({ kind: 'failed', line: 'Ainda não há nota no 3º trimestre.' })),
       said(page({ kind: 'rest' }, { marks: 2 })),
+      said(page({ kind: 'rest' }, { marks: 1, changed: 1 })),
       said(
         page({
           lesson: {
@@ -149,11 +152,13 @@ describe('what is said of an answer', () => {
       'São oito alunos. Estão na tela.',
       'Ninguém.',
       'Escolha na tela.',
+      'Olhe na tela. Quer que eu faça?',
       'Tudo guardado.',
       'Repita, por favor.',
       'Repita, por favor.',
       'Está na tela.',
-      'São duas notas. Estão na tela.',
+      'São duas notas. Quer que eu lance?',
+      'Quer que eu mude essa nota?',
       expect.stringMatching(/^(?:Sexto|Oitavo|Nono) á, amanhã, às /u),
     ]);
   });
@@ -161,9 +166,9 @@ describe('what is said of an answer', () => {
     const rest = { kind: 'rest' as const, line: '' };
     const of = (more: Partial<Draft>) => said(page(rest, { draft: draft(more) }));
     expect([of({}), of({ name: '' }), of({ from: '2027-03-13' }), of({ isTyped: true })]).toEqual([
-      'O cartão está na tela.',
+      'O cartão está na tela. Quer que eu faça?',
       'Falta completar o cartão.',
-      'É fim de semana. O cartão está na tela.',
+      'É fim de semana. Quer que eu faça?',
       null,
     ]);
   });
@@ -190,6 +195,7 @@ describe('the microphone while it speaks', () => {
     onQuiet: (tell: () => void) => void (quiet = tell),
   };
   const next = vi.fn();
+  const awake = vi.fn();
   const told = { open: vi.fn(), voice: vi.fn(), heard: vi.fn(), lost: vi.fn() };
   const hear = (text: string, others: string[] = []) =>
     heard.heard({ text, others, isWhole: true, cost: 0 } satisfies Heard);
@@ -198,7 +204,7 @@ describe('the microphone while it speaks', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     [isSpeaking, echo] = [true, echoOf({ say: 'students', many: 8 })];
-    const ears = { next, on: (handlers: typeof heard) => void (heard = handlers) };
+    const ears = { next, awake, on: (handlers: typeof heard) => void (heard = handlers) };
     beside = earsBeside(ears as unknown as LiveEars, mouth as unknown as Mouth);
     beside.on(told);
   });
@@ -223,9 +229,9 @@ describe('the microphone while it speaks', () => {
   it('begins again when it ends, and knows what comes late', () => {
     isSpeaking = false;
     quiet();
-    expect(next).toHaveBeenCalledOnce();
+    expect([next.mock.calls.length, awake.mock.calls.length]).toEqual([1, 1]);
     for (const text of ['são 8 alunos estão na tela', 'alunos na tela']) hear(text);
-    expect([taken(), next.mock.calls.length]).toEqual([[], 3]);
+    expect(taken()).toEqual([]);
     // The end of it, and a request right after.
     hear('estão na tela abre o 7B', ['estão na tela abre o 7D']);
     echo = null;
@@ -235,6 +241,14 @@ describe('the microphone while it speaks', () => {
     beside.next();
     hear('na tela');
     expect(taken().at(-1)).toBe('na tela');
+  });
+  it('keeps the beginning of a request that has a word of the robot in it', () => {
+    isSpeaking = false;
+    quiet();
+    next.mockClear();
+    for (const text of ['na', 'na prova', 'na prova o 3 tirou 8']) hear(text);
+    expect(taken()).toEqual(['na prova', 'na prova o 3 tirou 8']);
+    expect(next).not.toHaveBeenCalled();
   });
   it('knows a class and an hour as a microphone writes them', () => {
     const lesson = echoOf({ say: 'lesson', class: '7B', day: 'hoje', at: 555 });

@@ -110,7 +110,7 @@ describe('one request after another, by the browser', () => {
   });
   it('begins again less and less often in the silence, for each time is heard', async () => {
     await begin();
-    for (const wait of [300, 1000, 3000, 3000]) {
+    for (const wait of [300, 600, 1000, 1000]) {
       const before = listeners.length;
       listeners.at(-1)!.onend!();
       await vi.advanceTimersByTimeAsync(wait - 1);
@@ -118,6 +118,20 @@ describe('one request after another, by the browser', () => {
       await vi.advanceTimersByTimeAsync(1);
       expect(listeners).toHaveLength(before + 1);
     }
+  });
+  it('listens at once when somebody is about to speak, and not twice', async () => {
+    const ears = await begin();
+    ears.awake!();
+    expect(listeners).toHaveLength(1);
+    for (let times = 0; times < 3; times++) {
+      listeners.at(-1)!.onend!();
+      await vi.advanceTimersByTimeAsync(1000);
+    }
+    const before = listeners.length;
+    listeners.at(-1)!.onend!();
+    ears.awake!();
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(listeners).toHaveLength(before + 1);
   });
   it('stops when told to, and says why it cannot go on', async () => {
     const ears = await begin();

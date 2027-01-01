@@ -12,8 +12,8 @@ const LOST: Record<string, Lost> = {
   offline: 'offline',
 };
 /** Ended without a word, it begins again a little later each time, for a browser that cannot go on not to be asked
- * all the time. */
-const AGAIN_MS = [0, 300, 1000, 3000];
+ * all the time. What is said meanwhile is lost. */
+const AGAIN_MS = [0, 300, 600, 1000];
 /** Android is still closing what listened before, as the touch that began this did, and says that the microphone is
  * taken, or not allowed, or that there is no internet: only after these is it so. */
 const BUSY_MS = [300, 700, 1500];
@@ -40,6 +40,8 @@ export function browserEars(): LiveEars | null {
   let told: Parameters<LiveEars['on']>[0] | null = null;
   let listener: Recognition | null = null;
   let timer = 0;
+  /** Begins again, while it rests. */
+  let again: ((silent: number) => void) | null = null;
   /** How many times it was refused since something was heard. */
   let refusals = 0;
   /** What was heard in the sessions before this one of the request that is being said. */
@@ -70,6 +72,14 @@ export function browserEars(): LiveEars | null {
   };
   const begin = (silent: number) => {
     const own = new Listener();
+    const rest = (times: number, wait: number) => {
+      again = (now) => {
+        clearTimeout(timer);
+        again = null;
+        if (listener === own) begin(now);
+      };
+      timer = window.setTimeout(() => again?.(times), wait);
+    };
     let refused: string | undefined;
     let hasHeard = false;
     now = [];
@@ -107,17 +117,13 @@ export function browserEars(): LiveEars | null {
           if (listener !== own) return;
           const isLet = refused !== 'not_granted' || status?.state === 'granted';
           const wait = refused !== 'unavailable' && isLet ? BUSY_MS[refusals++] : undefined;
-          if (wait !== undefined) {
-            timer = window.setTimeout(() => listener === own && begin(silent), wait);
-            return;
-          }
+          if (wait !== undefined) return rest(silent, wait);
           listener = null;
           told?.lost(status?.state === 'denied' ? 'blocked' : (LOST[refused!] ?? 'unavailable'));
         });
       said = [said, ...joined(now).map(({ text }) => text)].join(' ').trim();
       const times = hasHeard ? 0 : silent + 1;
-      const wait = AGAIN_MS[Math.min(times, AGAIN_MS.length - 1)]!;
-      timer = window.setTimeout(() => listener === own && begin(times), wait);
+      rest(times, AGAIN_MS[Math.min(times, AGAIN_MS.length - 1)]!);
     };
     listener = own;
     own.start();
@@ -137,8 +143,10 @@ export function browserEars(): LiveEars | null {
       now = [];
       taken = seen;
     },
+    awake: () => again?.(0),
     stop: () => {
       clearTimeout(timer);
+      again = null;
       const own = listener;
       listener = null;
       own?.abort();

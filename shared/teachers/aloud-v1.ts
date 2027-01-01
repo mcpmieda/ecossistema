@@ -10,10 +10,13 @@ export const ALOUD_LINES_V1 = {
   done: 'Pronto.',
   shown: 'Está na tela.',
   choose: 'Escolha na tela.',
-  card: 'O cartão está na tela.',
+  /** What is asked before something is done. Whoever answers says none of these words: "quero", "pode", "grava". */
+  change: 'Quer que eu mude essa nota?',
+  confirm: 'Olhe na tela. Quer que eu faça?',
+  card: 'O cartão está na tela. Quer que eu faça?',
   lacks: 'Falta completar o cartão.',
-  off: 'É dia sem aula. O cartão está na tela.',
-  weekend: 'É fim de semana. O cartão está na tela.',
+  off: 'É dia sem aula. Quer que eu faça?',
+  weekend: 'É fim de semana. Quer que eu faça?',
   saved: 'Tudo guardado.',
   booked: 'Reserva feita.',
   undone: 'Desfeito.',
@@ -21,11 +24,12 @@ export const ALOUD_LINES_V1 = {
   unknown: 'Repita, por favor.',
   welcome: 'De nada!',
 } as const;
-/** What is counted: how it is called, alone and with others, and whether it is a feminine word. */
+/** What is counted: how it is called, alone and with others, whether it is a feminine word, and what is asked of it, when
+ * it waits for a yes. */
 const COUNTED = {
-  students: { one: 'aluno', many: 'alunos', isShe: false },
-  grades: { one: 'nota', many: 'notas', isShe: true },
-  lessons: { one: 'aula', many: 'aulas', isShe: true },
+  students: { one: 'aluno', many: 'alunos', isShe: false, asks: '' },
+  grades: { one: 'nota', many: 'notas', isShe: true, asks: 'Quer que eu lance?' },
+  lessons: { one: 'aula', many: 'aulas', isShe: true, asks: '' },
 } as const;
 /** More than the school has of any of them. */
 export const ALOUD_MOST_V1 = 999;
@@ -100,9 +104,9 @@ export function aloudTextV1(phrase: AloudV1): string {
   if ('at' in phrase)
     return capital(`${classAloud(phrase.class)}, ${phrase.day}, ${hourAloud(phrase.at)}.`);
   if (!('many' in phrase)) return ALOUD_LINES_V1[phrase.say];
-  const { one, many: some, isShe } = COUNTED[phrase.say];
-  if (phrase.many === 1) return `É ${isShe ? 'uma' : 'um'} ${one}. Está na tela.`;
-  return `São ${numberAloudV1(phrase.many, isShe)} ${some}. Estão na tela.`;
+  const { one, many: some, isShe, asks } = COUNTED[phrase.say];
+  if (phrase.many === 1) return `É ${isShe ? 'uma' : 'um'} ${one}. ${asks || 'Está na tela.'}`;
+  return `São ${numberAloudV1(phrase.many, isShe)} ${some}. ${asks || 'Estão na tela.'}`;
 }
 
 export const ALOUD_PATH_V1 = '/api/gradebook/teachers-aloud';

@@ -91,7 +91,15 @@ import { fluent } from './speech';
 import { firstName, nameIn, partToType, standingOf, withoutMark, type Lens } from './standing';
 import { TimeLeft } from './time-left';
 import { NEAR, type Tip } from './tips';
-import { isOnTheWay, NOTHING, type Came, type Card, type Page, type Reading } from './understand';
+import {
+  isOnTheWay,
+  NOTHING,
+  YEAR_TERM,
+  type Came,
+  type Card,
+  type Page,
+  type Reading,
+} from './understand';
 import {
   AskingRow,
   ListeningRow,
@@ -138,6 +146,9 @@ const EMPTY = {
   found: new Map(),
   from: 0,
 } as const;
+/** How many of the grades that wait are of who already has another. */
+const changedIn = ({ marks, part }: Shown, students: readonly Student[]): number =>
+  students.filter((one) => marks.has(one.id) && (markOf(one, part) ?? null) !== null).length;
 /** With a grade still to be saved or put right. */
 const waits = (shown: Shown | null): shown is Shown =>
   shown !== null && shown.marks.size + shown.wrong.size + shown.doubts.length > 0;
@@ -263,7 +274,8 @@ const count = (many: number, one = 'nota') => `${many} ${one}${many === 1 ? '' :
 /** Whole answers, and nothing else: "não, o 27 tirou 5" is one more grade, and "volta para a sala" a
  * page. */
 const YES = [
-  /^(sim|ok|certo|isso( mesmo)?|confirm\w*)$/u,
+  /^(sim|ok|certo|e|ta( bom)?|beleza|isso( mesmo)?|(sim )?(quero|pode)( sim)?|confirm\w*)$/u,
+  /^(sim |ok |pode |quero )?(mud|lanc)\w+ (a|as|ess[ea]s?) notas?$/u,
   /^(sim |ok |pode )?(grav|salv)(a|ar|e|ei|ou)( tudo)?$/u,
 ];
 const NO = [/^(nao( grav\w*| salv\w*)?|esquec\w*|deixa( pra la)?)$/u, /^(cancel|apag)\w*$/u];
@@ -599,6 +611,7 @@ export function useAssistant({
   grades,
   group,
   termOf,
+  isYear,
   part,
   page,
   now,
@@ -613,8 +626,9 @@ export function useAssistant({
 }: {
   grades: Grades;
   group: SchoolClass;
-  /** The trimester in sight, as each class has it. */
+  /** The trimester in sight, as each class has it: with the year there, the one grades go to. */
   termOf: (group: string) => ClassTerm;
+  isYear: boolean;
   /** The assessment chosen on the page. */
   part: Part | undefined;
   page: string;
@@ -664,7 +678,7 @@ export function useAssistant({
   /** Another class or trimester was chosen while a request was read: its answer is not of this one. */
   useEffect(() => {
     if (answer.kind === 'reading') close();
-  }, [group.id, termOf(group.id).id]);
+  }, [group.id, termOf(group.id).id, isYear]);
 
   const rest = () => setAnswer(REST);
   /** Closes the answer in sight. The grades that wait go on waiting. */
@@ -782,6 +796,8 @@ export function useAssistant({
     // An answer that is a page is shut by going back.
     else if (says(SHUT, wanted)) page === 'resposta' && !isTold ? moves('volta') : close();
     else if (says(THANKS, wanted)) setAnswer({ kind: 'said', line: 'De nada!', mood: 'cheer' });
+    else if (says(HELLO, wanted))
+      note(`Oi, ${SCHOOL.teacher.first}! Pergunte das suas turmas ou diga as notas.`, 'greet');
     else return !work.isOpen() && moves(wanted);
     return true;
   };
@@ -799,6 +815,7 @@ export function useAssistant({
   const known: Known = {
     grades,
     termOf,
+    isYear,
     group,
     inSight,
     inSheet: page === 'notas',
@@ -1504,7 +1521,13 @@ export function useAssistant({
   };
   /** Does what was understood, and what was said of it; or why not, when it cannot. */
   type Done = { said: string } | { why: string };
-  const put = (reading: Reading, aim: Aim, isClassSaid: boolean): Done => {
+  const put = (asked: Reading, aim: Aim, isClassSaid: boolean): Done => {
+    const { open } = asked;
+    // "O ano todo do 7A" opens it, and not only the year.
+    const reading =
+      isClassSaid && open?.term === YEAR_TERM
+        ? { ...asked, open: { ...open, class: aim.target.id } }
+        : asked;
     const { booking, marks, doubts } = reading;
     const other = classFor(reading);
     if (booking) {
@@ -1610,7 +1633,8 @@ export function useAssistant({
         lens: reading.lens ?? undefined,
         part: list.length ? at?.id : undefined,
         student: idsOf(students, reading.open?.student ?? 0)[0],
-        term: reading.open?.term ?? undefined,
+        // No grade is typed in the year: they wait in their trimester.
+        term: reading.open?.term ?? (isYear && given.length > 0 ? aim.term.id : undefined),
         lessons: reading.lessons,
       });
     if (!given.length) return { said: tellFound(reading, aim, { found: [...found.keys()], goes }) };
@@ -1627,6 +1651,10 @@ export function useAssistant({
   ): Page | undefined => {
     if (asked) return asked;
     const opens = (open?.class ?? open?.student ?? null) !== null;
+    // The year of a class is seen in full in its grades, and not at all where there is no trimester. Over an answer
+    // that stays it is of that answer.
+    const ofYear = ['sala', 'notas', ...(opens ? [] : ['hoje', 'resposta'])];
+    if (open?.term === YEAR_TERM && !ofYear.includes(page)) return 'notas';
     if (lens !== null || (opens && !inSight)) return 'sala';
     if (!inPlace || page === 'notas') return undefined;
     return many > FACES && page !== 'sala' ? 'notas' : 'sala';
@@ -1634,7 +1662,7 @@ export function useAssistant({
   /** The grades that wait, where they are not now: in the sheet or in the room. */
   const seeIn = (where: 'notas' | 'sala') => {
     const { group: at, part: of } = latest.current!;
-    onOpen({ group: at, part: of, page: where });
+    onOpen({ group: at, part: of, page: where, term: isYear ? termOf(at).id : undefined });
   };
   /** Says what was found, or that the page or the lens asked for is there. */
   const tellFound = (
@@ -1646,8 +1674,11 @@ export function useAssistant({
     const at = pointsOf(reading, found, goes ?? page);
     const isLit = rooms !== undefined || (found.length > 0 && (goes ?? page) === 'sala');
     const stays = lens !== null || isLit;
-    const opened = SCHOOL.terms.find(({ id }) => id === open?.term);
-    const plain = opened ? `${nameOf(target)}, ${opened.name}.` : 'Pronto.';
+    const opened =
+      open?.term === YEAR_TERM
+        ? 'ano inteiro'
+        : SCHOOL.terms.find(({ id }) => id === open?.term)?.name;
+    const plain = opened ? `${nameOf(target)}, ${opened}.` : 'Pronto.';
     const line = (lens === 'ajuda' ? helpLine(target, students, term) : reading.line) || plain;
     setAnswer({
       kind: 'said',
@@ -2262,11 +2293,6 @@ export function AssistantBar({
     setOpen(false);
     const left = aloud.left(request, true);
     if (left === null) return setText('');
-    if (says(HELLO, bare(request))) {
-      setText('');
-      const line = `Oi, ${SCHOOL.teacher.first}! Pergunte das suas turmas ou diga as notas.`;
-      return assistant.note(line, 'greet');
-    }
     if (live.offered && goesLive(bare(request))) {
       setText('');
       return live.start();
@@ -2334,9 +2360,6 @@ export function AssistantBar({
         case 'keep':
           note('As notas continuam aqui. Para descartar, diga “descarta as notas”.', 'ask');
           return false;
-        case 'confirm':
-          note('Para gravar, diga “grava”.', 'ask');
-          return true;
         case 'ask':
           await ask(taken.text, taken.isInstead);
           return true;
@@ -2351,7 +2374,13 @@ export function AssistantBar({
   }, [live.text]);
   const aloud = useAloud(
     MOUTH,
-    { answer, draft: work.draft, found: shown?.found.size ?? 0, marks: shown?.marks.size ?? 0 },
+    {
+      answer,
+      draft: work.draft,
+      found: shown?.found.size ?? 0,
+      marks: shown?.marks.size ?? 0,
+      changed: shown ? changedIn(shown, assistant.known.grades[shown.group]!) : 0,
+    },
     {
       isLive,
       isHeard: voice.listening || live.step === 'hearing',
@@ -2499,8 +2528,11 @@ const ABSENT = 2;
 /** What is worth asking now, of the class in sight or of all of them: only what has an answer, the three
  * most useful. */
 export function examplesFor(known: Known): readonly Example[] {
-  const { group, grades, termOf } = known;
+  const { group, grades, termOf, isYear } = known;
   const [term, students] = [termOf(group.id), grades[group.id]!];
+  const [min, period] = isYear
+    ? [SCHOOL.points.minimumApprovalMilli / 1000, 'year' as const]
+    : [term.min, String(term.id) as WhenV1];
   const asks = (
     id: string,
     label: string,
@@ -2509,7 +2541,7 @@ export function examplesFor(known: Known): readonly Example[] {
     first: 'most' | 'least' = 'most',
   ): Example[] => {
     // The absences are only of the month.
-    const when = (of === 'absences' ? '' : String(term.id)) as WhenV1;
+    const when = of === 'absences' ? '' : period;
     const what = { classes: [], when, of, part: '', first, top: 0, where, open: false };
     const action: AssistantActionV1 = { do: 'students', ...what };
     const read = readAction(action, known);
@@ -2525,7 +2557,7 @@ export function examplesFor(known: Known): readonly Example[] {
       : []),
     ...asks(
       'quase',
-      `Quem está quase nos ${pointsText(term.min)}?`,
+      `Quem está quase nos ${pointsText(min)}?`,
       'missing',
       [
         { ...more, of: 'missing', value: 0 },

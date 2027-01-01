@@ -746,6 +746,18 @@ async function createBackend(server: ViteDevServer) {
             ).rows.map(({ id, counts }) => [id, counts]),
           ),
         );
+      const yearOf = new URLSearchParams(search).get('faltas-do-ano');
+      if (yearOf)
+        return Response.json(
+          Object.fromEntries(
+            (
+              await pg.query<{ id: number }>(
+                'SELECT v.aluno_id AS id FROM gradebook.oferta o JOIN gradebook.vinculo v ON v.turma_id=o.turma_id WHERE o.id=$1',
+                [Number(yearOf)],
+              )
+            ).rows.map(({ id }) => [id, (id * 7 + Number(yearOf)) % 23]),
+          ),
+        );
       for (const route of routes) {
         const response = await route(request(), env, () => undefined);
         if (!response) continue;

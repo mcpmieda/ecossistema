@@ -521,6 +521,33 @@
   font-weight: 500;
   line-height: 1.35;
 }
+/* A trimester of the year, which opens. */
+.tr-marks button:not(.button) {
+  display: flex;
+  width: calc(100% + 16px);
+  min-height: 44px;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 8px;
+  margin: 0 -8px;
+  border-radius: 10px;
+  font: inherit;
+  text-align: left;
+  transition: background-color 0.15s;
+}
+.tr-marks button:not(.button, :disabled):is(:hover, :focus-visible) {
+  background: color-mix(in oklab, var(--foreground) 10%, transparent);
+}
+.tr-marks button > span {
+  flex: 1;
+}
+.tr-marks b {
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+.tr-marks b[data-level='below'] {
+  color: var(--danger);
+}
 .tr-marks .tp-answer {
   top: -5px;
   right: -5px;
