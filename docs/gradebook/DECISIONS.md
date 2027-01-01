@@ -4161,6 +4161,8 @@ no mesmo dia: "preciso que seja alunos reais [...]. Todas as funções do centro
 - **Quem entra:** pessoas do Centro, pelo seletor de ano. O professor liberado no teste e não no portal de verdade entra direto no teste;
   liberado nos dois, fica no de verdade, e vai ao teste por `pro.escolaieda.com/?teste=<semanas>`. O Portal do Aluno, só pelo endereço que
   Configurações mostra. Toda página do teste tem a marca "Ano de teste" e o botão de sair.
+- **A Secretaria grava no lugar do professor**, pela setinha do Painel dos Professores, como em todo ano lançado no site. Pedido do
+  responsável no mesmo dia: "as contas da secretaria editem notas, grave dados como se fosse o professor".
 - **Fica sempre no de verdade:** o Coletor, a leitura do OneDrive, as contas, os grupos, os acessos, o timbre e a cópia de segurança.
 - **Arquivos:** uma foto nova pode entrar pelo teste, e nenhum arquivo da escola sai por ele. O que entrou fica guardado depois que o teste
   é excluído, sem ninguém que o mostre.

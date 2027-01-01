@@ -21,6 +21,7 @@ import {
   DeskV1,
   DeskValueV1,
 } from '../../shared/ui/desk-v1';
+import { inThisYearV1 } from '../../shared/test-year/test-year-v1';
 import { DayFieldV1 } from '../../shared/ui/day-field-v1';
 import { byName, teachingOf, today, usePanel } from './panel-data';
 import { Confirm, Pick, TeacherAvatar, Toggle } from './parts';
@@ -222,7 +223,7 @@ function PersonLine({ teacher }: Readonly<{ teacher: TeacherV1 }>) {
         {teaching.length ? (
           <a
             className="button button--sm button--ghost button--icon-only"
-            href={teachersPortalOfV1(teacher.oid, panel.year)}
+            href={inThisYearV1(teachersPortalOfV1(teacher.oid, panel.year))}
             target="_blank"
             rel="noreferrer"
             aria-label={`Abrir o portal de ${teacher.name}`}

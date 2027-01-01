@@ -106,6 +106,11 @@ describe('the environment of a page', () => {
       '/api/student-reconciliation/v1',
     ])
       expect(at(path).PROD_DB).toEqual({ connectionString: markedV1('postgres://school') });
+    // A file that opens in a tab of its own says it in its address.
+    const file = '/api/gradebook/teachers-panel?ano=2026&arquivo=1';
+    expect(at(file, {})).toBe(env);
+    expect(at(`${file}&teste=15`, {})).not.toBe(env);
+    expect(at('/api/frequency-collector/frequency?teste=15', {})).toBe(env);
   });
   it('tells the Portal where it is, has its own council room and leaves the workbooks alone', () => {
     const test = centroOnTestYearV1(env);

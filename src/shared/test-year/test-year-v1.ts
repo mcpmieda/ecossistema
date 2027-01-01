@@ -49,6 +49,12 @@ if (isInTestYearV1) {
   };
 }
 
+/** An address of the school that opens in a tab of its own, which is where this one is. */
+export const inThisYearV1 = (address: string) =>
+  isInTestYearV1
+    ? `${address}${address.includes('?') ? '&' : '?'}${TEST_YEAR_PARAMETER_V1}=${TEST_WEEKS_V1}`
+    : address;
+
 /** The day and the time at the school. */
 export const schoolNowV1 = () => new Date(Date.now() - (TEST_WEEKS_V1 ?? 0) * WEEK_MS);
 

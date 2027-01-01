@@ -1,39 +1,38 @@
-/* Over every page of the test year: a tab on the edge, where no page has anything to press. */
+/* Over every page of the test year: a strip on the edge, in the margin that every page leaves there. */
 .test-year-bar {
   position: fixed;
   z-index: 2147483000;
   inset-block-start: 30%;
   inset-inline-start: 0;
   display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding-block: 0.7rem 0.4rem;
-  border-radius: 0 0.6rem 0.6rem 0;
-  inline-size: 1.5rem;
-  flex-direction: column;
+  overflow: hidden;
+  border-radius: 0 0.5rem 0.5rem 0;
   background: #b45309;
-  color: #fff;
-  font:
-    600 0.75rem/1.5rem system-ui,
-    sans-serif;
-  white-space: nowrap;
-}
-.test-year-bar > * {
-  writing-mode: vertical-rl;
-  rotate: 180deg;
 }
 .test-year-bar button {
-  padding: 0.55rem 0;
+  inline-size: 0.75rem;
+  padding: 0.75rem 0;
   border: 0;
-  border-radius: 999px;
-  background: rgb(255 255 255 / 0.24);
-  color: inherit;
-  font: inherit;
+  background: none;
+  color: #fff;
+  font:
+    600 0.625rem/0.75rem system-ui,
+    sans-serif;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  writing-mode: vertical-rl;
+  rotate: 180deg;
   cursor: pointer;
+}
+/* Opened, as wide as a finger. */
+.test-year-bar:has([aria-expanded='true']) button {
+  inline-size: 2.5rem;
+  font-size: 0.875rem;
+  line-height: 2.5rem;
 }
 .test-year-bar button:focus-visible {
   outline: 2px solid #fff;
-  outline-offset: -2px;
+  outline-offset: -3px;
 }
 @media print {
   .test-year-bar {

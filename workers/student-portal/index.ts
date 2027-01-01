@@ -36,8 +36,7 @@ import { portalDatabaseV1 } from '../../server/student-portal/composition/databa
 import type { PortalCompositionEnvV1 } from '../../server/student-portal/composition/config-v1';
 import { allowPortalLiveDrainV1 } from '../../server/student-portal/composition/live-drain-v1';
 import { dispatchPortalLiveEventsV1 } from '../../server/student-portal/live/live-outbox-v1';
-import { portalOnTestYearV1 } from '../../server/platform/test-year-v1';
-import { TEST_YEAR_HEADER_V1, TEST_YEAR_PARAMETER_V1 } from '../../shared/test-year-v1';
+import { portalOnTestYearV1, saysTestYearV1 } from '../../server/platform/test-year-v1';
 type PortalEnvV1 = PortalWorkerEnv &
   PortalCompositionEnvV1 & {
     /** 'notas-onedrive-sync': that Worker runs the minute's work next to the database; the cron here rests. */
@@ -89,14 +88,8 @@ export class PortalSelfEntrypoint extends WorkerEntrypoint<
   PortalWorkerEnv & PortalCompositionEnvV1
 > {
   override fetch(request: Request): Promise<Response> {
-    const isInTestYear =
-      request.headers.has(TEST_YEAR_HEADER_V1) ||
-      new URL(request.url).searchParams.has(TEST_YEAR_PARAMETER_V1);
-    return servePortalSelfV1(
-      request,
-      isInTestYear ? portalOnTestYearV1(this.env) : this.env,
-      this.ctx,
-    );
+    const env = saysTestYearV1(request) ? portalOnTestYearV1(this.env) : this.env;
+    return servePortalSelfV1(request, env, this.ctx);
   }
 }
 export class PortalAdminEntrypoint extends WorkerEntrypoint<PortalEnvV1> {
