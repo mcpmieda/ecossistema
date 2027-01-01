@@ -2206,6 +2206,13 @@ export function useAssistant({
     note(line, 'show', true);
     return cameOf(line, UNREAD, true);
   };
+  /** Only the paper, when nothing is to be written in it; null when it is for Claude. */
+  const blankOf = (text: string, how: Ask) => {
+    const of = isBlank(text) ? gradedIn(text) : null;
+    if (!of || !how.isNew) return null;
+    const title = how.title ?? (of === 'test' ? 'AVALIAÇÃO' : 'ATIVIDADE');
+    return lesson.begin({ text: title, of, ...how.its });
+  };
   /** Writes for a lesson, or changes what is written, and shows it as it comes. */
   const writeLesson = async (text: string, how: Ask): Promise<Came> => {
     untitled.current = null;
@@ -2213,11 +2220,8 @@ export function useAssistant({
     goToHashV1('#folha');
     setAnswer({ kind: 'reading', line: 'Escrevendo', of: 'na folha' });
     const passed = !how.isNew && passesOne(lesson.now());
-    const of = how.isNew && isBlank(text) ? gradedIn(text) : null;
-    const title = how.title ?? (of === 'test' ? 'AVALIAÇÃO' : 'ATIVIDADE');
-    const wrote =
-      of && how.isNew ? lesson.begin({ text: title, of, ...how.its }) : await lesson.ask(text, how);
-    const { line: said, isDone, cost, going } = wrote;
+    const blank = blankOf(text, how);
+    const { line: said, isDone, cost, going } = blank ?? (await lesson.ask(text, how));
     // Told once: it is the teacher's to save the paper, or to leave the room.
     const passes = isDone && !passed && passesOne(lesson.now());
     const line = [said, passes && PASSES_ONE].filter(Boolean).join(' ');
@@ -2227,7 +2231,7 @@ export function useAssistant({
       setAnswer({ kind: isDone ? 'said' : 'failed', line, mood: 'show', read: true, cards });
     else rest();
     if (going) void tellFiled(going, line, cards);
-    const by = (of && 'page') || (cost ? 'claude' : 'nobody');
+    const by = (blank && 'page') || (cost ? 'claude' : 'nobody');
     return { ...cameOf(line, { ...UNREAD, cost }, isDone), by };
   };
   /** What was written went to the Nuvem too: where it is, with the way back and the column of its grade; or why not. */
