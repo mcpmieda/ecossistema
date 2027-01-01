@@ -1,7 +1,7 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import type { SchoolClass } from '../school';
 import { subjectPhoto } from '../subjects';
-import { squareTo, type Plan, type Point } from './plans';
+import { bareDesk, squareTo, type Plan, type Point } from './plans';
 
 /** The screen's content is laid out this wide and then fitted to its corners in the picture. */
 export const SCREEN_WIDTH = 1000;
@@ -20,6 +20,67 @@ export function useStage(first: number) {
     return () => watch.disconnect();
   }, []);
   return { stage, scale };
+}
+
+/** The picture of a room, with nothing on the desks nobody sits at or by them (BN-DEC-189). It says when
+ * all of it has come, or will not. */
+export function RoomPicture({
+  plan,
+  free,
+  className = '',
+  isOn,
+  mask,
+  onCome,
+}: Readonly<{
+  plan: Plan;
+  free: readonly number[];
+  className?: string;
+  isOn?: boolean;
+  mask?: string;
+  onCome?: (picture: string) => void;
+}>) {
+  const own = useRef<HTMLSpanElement>(null);
+  const tell = () => {
+    const files = [...own.current!.querySelectorAll('img')];
+    if (files.every(({ complete }) => complete)) onCome?.(plan.light);
+  };
+  useLayoutEffect(tell, [plan.light]);
+  const file = {
+    alt: '',
+    draggable: false,
+    decoding: 'sync',
+    onLoad: tell,
+    onError: tell,
+  } as const;
+  return (
+    <span
+      ref={own}
+      className={`tr-photo ${className}`}
+      data-on={isOn}
+      style={{ maskImage: mask || undefined, '--bare': `url("${plan.bare}")` } as CSSProperties}
+    >
+      <img {...file} src={plan.light} />
+      {plan.bare ? <img {...file} src={plan.bare} hidden /> : null}
+      {plan.bare
+        ? plan.seats.map((place, seat) => {
+            const { column, row, left, top, wide, high } = bareDesk(plan, seat);
+            return (
+              <i
+                key={String(place)}
+                data-free={free.includes(seat)}
+                style={{
+                  left: `${(100 * left) / plan.width}%`,
+                  top: `${(100 * top) / plan.height}%`,
+                  width: `${(100 * wide) / plan.width}%`,
+                  height: `${(100 * high) / plan.height}%`,
+                  backgroundPosition: `${column * 20}% ${row * 20}%`,
+                }}
+              />
+            );
+          })
+        : null}
+    </span>
+  );
 }
 
 /** The projection that takes a w by h rectangle to four corners: the photo on the room's screen. */

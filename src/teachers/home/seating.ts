@@ -28,6 +28,9 @@ export function seated(
   for (const { id } of students) if (!seats.includes(id)) seats[free.shift()!] = id;
   return seats;
 }
+/** The desks nobody sits at. */
+export const freeDesks = (seating: Seating) =>
+  seating.flatMap((id, seat) => (id === null ? [seat] : []));
 /** The student of one seat goes to the other, and whoever was there takes the first. */
 export const moved = (seating: Seating, from: number, to: number): Seating =>
   seating.map((id, seat) => {
