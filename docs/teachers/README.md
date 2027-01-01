@@ -221,6 +221,8 @@ Mais da metade das erradas é letra de turma que se perdeu. Uma foi nota: "nove 
 
 ## O robô com o Claude (BN-DEC-159, 161 e 163)
 
+Para onde o robô vai (escada de risco, desfazer, passos, segurança, jeito de falar e como medir): [`ROBO.md`](ROBO.md). Ação nova do robô entra na escada de lá antes de virar código.
+
 **Quem calcula é a página, e não a IA.** O pedido vira uma ação (`AssistantActionV1`, `shared/teachers/assistant-v1.ts`): "os alunos, por soma, do maior para o menor, no ano". A página, que tem as notas de todas as turmas do professor, faz a conta com o mesmo cálculo da tabela e escreve a resposta. O caminho de um pedido (`hear`, em `hearing.ts`, e `readIn`, em `assistant.tsx`):
 
 1. **De graça, na hora:** as perguntas mais comuns (`questions.ts`), as notas ditas de um jeito simples, as páginas e as reservas (`understand.ts`). Não são frases decoradas: valem as palavras, em qualquer ordem ("no 7B quem está abaixo", "tirou 8 o Davi", "muda a nota do Davi pra 8"), e os muitos jeitos de dizer a mesma coisa estão num dicionário só (`wordings.ts`, abaixo). Só vale quando todas são conhecidas; com uma que não é, o pedido pode ser outro. Antes disso, `speech.ts` tira o "éeee", o "hum" e o que foi dito duas vezes seguidas, e põe os números em algarismos ("o doze" é o 12).

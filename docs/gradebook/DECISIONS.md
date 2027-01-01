@@ -4398,3 +4398,26 @@ turma."
   nem reprovado: "Na média", "Abaixo", "Já tem 60,0".
 - **Trimestre sem nota não conta como zero.** Um que fechou com avaliação em branco conta o que foi feito.
 - **Com o "Ano" na tela, o robô responde do ano,** sem perguntar de qual período.
+
+## BN-DEC-206 - O robô muda, desfaz, pensa e fala com uma regra só
+
+**Responsável, 01/01/2027:** "Essa parte de excluir alguma coisa ou mudar alguma coisa, pelo robô, e pelo ao vivo, precisa ser muito bem escrita,
+muito bem elaborada e estudada a fundo. [...] a IA do portal poderia pensar mais por si só também, do que só depender das nossas travas. Além
+disso, pode deixar ele mais espontâneo, e não muito sério, nas falas." O estudo, com a escada de risco e o plano, está em
+[`ROBO.md`](../teachers/ROBO.md). As respostas dele, no mesmo dia:
+
+- **No ao vivo, "sim", "quero" e "pode" também confirmam,** como resposta à pergunta que está na tela, também para nota: "Sim ou pode também
+  vale. Porque é natural".
+- **Sem trava por causa da sala de aula:** "Não precisa se preocupar em relação a o professor estar em sala e passar nota não, porque eles não
+  fazem isso e eles sabem que se a voz estiver alta o aluno vai ouvir. Então você não precisa criar travas para isso não, porque o professor
+  geralmente manda nota ou faz alguma coisa na sala dos professores ou em casa". No ao vivo, o que se ouve é para o robô. Substitui, da
+  BN-DEC-193, "nem tudo que se fala na sala é para o robô" e "'sim' solto não grava"; e, da BN-DEC-198, o motivo de ele começar calado. O nome
+  de aluno na voz do Google é outra decisão.
+- **O que protege o dado fica:** ele pergunta antes de gravar, não escolhe entre dois alunos, pergunta de novo o que ouviu mal e deixa desfazer.
+- **As tarefas simples ele faz na hora, com Desfazer:** criar pasta, renomear ou mover um arquivo, trocar dois alunos de lugar. "Se ele entender
+  certo pode sim, para essas tarefas mais simples. Para as notas, continua perguntando". Na dúvida, pergunta. Muda a BN-DEC-195, em que tudo que
+  muda um arquivo pedia licença.
+- **O jeito de falar:** "Mais solto, só que não com tanta gíria". Nunca brinca com nota baixa, falta, erro ou aluno.
+
+**Escolhas do agente, para o responsável rever:** mudar ou apagar mais de cinco notas já gravadas, ou excluir vários arquivos de uma vez, só no
+toque; 2 minutos para desfazer sem perguntar.
