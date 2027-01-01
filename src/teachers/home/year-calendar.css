@@ -187,6 +187,7 @@
   color: #fff;
 }
 .ty-pick {
+  overflow-x: clip;
   width: min(330px, 100vw - 56px);
 }
 .ty-pick header {
@@ -204,6 +205,23 @@
   font-size: 16px;
   font-weight: 700;
   letter-spacing: -0.02em;
+}
+/* The months beside the one in sight are past its sides. All of them are as high as the highest. */
+.ty-strip {
+  display: grid;
+  outline: none;
+  touch-action: pan-y;
+  user-select: none;
+}
+.ty-month {
+  min-width: 0;
+  grid-area: 1 / 1;
+}
+.ty-month[data-side='-1'] {
+  transform: translateX(calc(-100% - 24px));
+}
+.ty-month[data-side='1'] {
+  transform: translateX(calc(100% + 24px));
 }
 .ty-pick .ty-days {
   font-size: 15px;

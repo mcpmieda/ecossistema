@@ -1,19 +1,9 @@
 import { Button } from '@heroui/react';
 import type { CSSProperties, PointerEvent } from 'react';
-import { ChevronLeft, ChevronRight, Gauge, Table2, UserRound, UserX, X } from 'lucide-react';
+import { ChevronRight, Table2 } from 'lucide-react';
+import { DeskChoiceV1 } from '../../shared/ui/desk-v1';
 import {
-  DeskBarV1,
-  DeskChoiceV1,
-  DeskGroupV1,
-  DeskPanelV1,
-  DeskStatsV1,
-  DeskStatV1,
-} from '../../shared/ui/desk-v1';
-import { MarkField } from '../grades';
-import {
-  isLate,
   isMissing,
-  markOf,
   pointsText,
   takesGrades,
   type ClassTerm,
@@ -21,32 +11,20 @@ import {
   type Part,
   type SchoolClass,
   type Student,
-  type Term,
 } from '../school';
 import { Face } from '../ui';
-import { movedLine, stoppedLine } from './changes';
-import { VersionsButton } from './history';
-import { capital, endTold } from './measures';
 import {
   averageShare,
   byShare,
-  inBlocks,
-  MANY_ABSENCES,
   markItems,
   passingShare,
   standingOf,
   type Lens,
   type Level,
   type Standing,
-  outlook,
 } from './standing';
-import { stateOf } from './year-sheet';
 
 export type SetMark = (student: string, part: string, value: Mark) => void;
-const TONES = { none: 'neutral', below: 'danger', passing: 'success' } as const satisfies Record<
-  Level,
-  string
->;
 
 type Listed = { student: Student; standing: Standing };
 /** Pointing at a student, wherever the name is, has the light on them in the room. */
@@ -223,163 +201,5 @@ export function ClassPanel({
         {takesGrades(term, group) ? 'Digitar na tabela' : 'Ver a tabela'}
       </Button>
     </aside>
-  );
-}
-
-/** The trimesters of a student's year, each a touch away. */
-function TermsOf({
-  student,
-  terms,
-  onTerm,
-}: Readonly<{ student: Student; terms: readonly ClassTerm[]; onTerm: (term: Term) => void }>) {
-  return (
-    <ul className="tr-marks">
-      {terms.map((term) => {
-        const { sum, level } = standingOf(student, term);
-        return (
-          <li key={term.id}>
-            <button type="button" disabled={term.state === 'ahead'} onClick={() => onTerm(term)}>
-              <span>
-                {term.name}
-                <small>
-                  de {pointsText(term.max)}, {stateOf(term)}
-                </small>
-              </span>
-              <b data-level={level}>{sum === null ? '–' : pointsText(sum)}</b>
-            </button>
-          </li>
-        );
-      })}
-    </ul>
-  );
-}
-
-/** One student: the marks, typed right there, and what is missing to pass; of the year, its trimesters. */
-export function StudentPanel({
-  group,
-  student,
-  students,
-  term,
-  onTerm,
-  onSetMark,
-  onVersions,
-  onStudent,
-  onClose,
-}: Readonly<{
-  group: SchoolClass;
-  student: Student;
-  students: Student[];
-  term: ClassTerm;
-  /** From the year, one of its trimesters. */
-  onTerm: (term: Term) => void;
-  onSetMark: SetMark;
-  /** What a grade was before, and who changed it. */
-  onVersions: (student: Student, part: Part) => void;
-  onStudent: (id: string) => void;
-  onClose?: () => void;
-}>) {
-  const standing = standingOf(student, term);
-  const locked = !takesGrades(term, group) && !isLate(student, term);
-  const points = standing.sum ?? 0;
-  const { year } = term;
-  const end = year?.ends?.[student.id];
-  const absences = (year ? year.absences?.[student.id] : student.absences) ?? null;
-  const isGone = student.move?.way === 'to';
-  const at = students.indexOf(student);
-  const step = (by: number) =>
-    onStudent(students[(at + by + students.length) % students.length]!.id);
-  return (
-    <DeskPanelV1
-      icon={UserRound}
-      photo={<Face student={student} />}
-      title={student.name}
-      note={isGone ? `Foi do ${group.label}` : `${group.label}, número ${student.number}`}
-      action={
-        onClose ? (
-          <Button
-            isIconOnly
-            size="sm"
-            variant="ghost"
-            aria-label="Voltar para a turma"
-            onPress={onClose}
-          >
-            <X size={17} />
-          </Button>
-        ) : undefined
-      }
-    >
-      <DeskStatsV1 label="Como está o aluno">
-        <DeskStatV1
-          icon={Gauge}
-          tone={TONES[standing.level]}
-          label="Total"
-          value={standing.sum === null ? '–' : pointsText(standing.sum)}
-          note={`de ${pointsText(term.max)}`}
-          share={points / term.max}
-        />
-        <DeskStatV1
-          icon={UserX}
-          tone={!year && (absences ?? 0) >= MANY_ABSENCES ? 'danger' : 'neutral'}
-          label="Faltas"
-          value={absences ?? '–'}
-          note={year ? 'no ano' : 'no mês'}
-        />
-      </DeskStatsV1>
-      <DeskGroupV1 label={year ? 'Trimestres' : 'Notas'}>
-        {year ? (
-          <TermsOf student={student} terms={year.terms} onTerm={onTerm} />
-        ) : (
-          <ul className="tr-marks">
-            {inBlocks(term).map((part) => (
-              <li key={part.id} data-mark-column="ficha">
-                <span>
-                  {part.name}
-                  <small>{part.max === null ? 'sem valor' : `vale ${pointsText(part.max)}`}</small>
-                </span>
-                {locked && standing.spared && part.kind === 'paralela' ? (
-                  <em>Não precisou</em>
-                ) : (
-                  <div data-part={part.id}>
-                    <MarkField
-                      key={student.id}
-                      student={student}
-                      place={{ group: group.id, part: part.id, student: student.id }}
-                      mark={markOf(student, part.id)}
-                      max={part.max}
-                      locked={locked}
-                      onMark={(who, value) => onSetMark(who, part.id, value)}
-                    />
-                  </div>
-                )}
-                <VersionsButton name={part.name} onPress={() => onVersions(student, part)} />
-              </li>
-            ))}
-          </ul>
-        )}
-      </DeskGroupV1>
-      {student.move && !year ? (
-        <DeskGroupV1 label="Troca de turma">
-          <p className="tr-moved">
-            {[movedLine(student, term), stoppedLine(student, term)].filter(Boolean).join(' ')}
-          </p>
-        </DeskGroupV1>
-      ) : null}
-      <DeskGroupV1 label={`Para chegar a ${pointsText(term.min)}`}>
-        <div className="tr-target" data-tone={standing.level === 'below' ? 'danger' : 'success'}>
-          <p>{end ? `${capital(endTold(end))}.` : outlook(standing, term)}</p>
-          <DeskBarV1 share={points / term.min} />
-        </div>
-      </DeskGroupV1>
-      <div className="tr-steps">
-        <Button variant="secondary" size="sm" onPress={() => step(-1)}>
-          <ChevronLeft size={15} aria-hidden="true" />
-          Anterior
-        </Button>
-        <Button variant="secondary" size="sm" onPress={() => step(1)}>
-          Próximo
-          <ChevronRight size={15} aria-hidden="true" />
-        </Button>
-      </div>
-    </DeskPanelV1>
   );
 }
