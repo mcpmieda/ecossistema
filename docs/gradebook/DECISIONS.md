@@ -4140,3 +4140,28 @@ essas sugestões sem pedir".
 - Tocar no robô continua contando algo, uma coisa por vez: aí a pessoa pediu.
 - No computador, o cursor continua no campo depois do envio ("depois que o professor enviar uma mensagem, manter o ponteiro no chat para
   ele enviar mais coisas"). No celular ele sai, para o teclado não cobrir a resposta.
+
+## BN-DEC-187 - O ano de teste
+
+**Responsável, 31/12/2026:** "um banco 2026 de teste para conseguir testar a gravação de notas [...] sem as notas do terceiro trimestre
+[...] selecionaria nas configurações '2026 teste'. Seria até bom para os professores treinarem nesse teste. Depois eu excluiria". E,
+no mesmo dia: "preciso que seja alunos reais [...]. Todas as funções do centro e portal devem funcionar encima desse teste".
+
+- **É uma cópia separada dos dados da escola**, no mesmo banco: cinco esquemas com o prefixo `teste_`, feitos e apagados pelas funções do
+  esquema `ano_teste` (`gradebook-simplified/0047`). Nenhum dado da escola aponta para ela, e nada do que é feito nela muda a escola.
+- **O sistema é o mesmo.** Só quem abre a conexão sabe que está no teste, e troca o nome dos esquemas no SQL
+  (`server/platform/test-year-v1.ts`). Tela, conta ou regra nova já vale nos dois, sem fazer nada.
+- **É da aba, como o ano escolhido.** A página diz em cada pedido em que ano está; nunca é o navegador que diz sozinho. Assim, uma aba em
+  teste nunca grava na escola, nem o contrário. Fechou a aba, voltou à escola.
+- **O dia da escola fica algumas semanas atrás**, para cair duas semanas depois do começo do 3º trimestre: o prazo está aberto e há aulas
+  pela frente. Passa um dia por dia, como o de verdade.
+- **Como começa:** o ano mais novo com notas; 1º e 2º trimestres com as notas de verdade e fechados; o 3º sem nota e sem atividade; sem
+  recuperações nem Conselho; as notas são lançadas pelo professor. O portal começa fechado, e o responsável libera quem quiser no Painel
+  dos Professores do teste.
+- **Quem entra:** pessoas do Centro, pelo seletor de ano. O professor liberado no teste e não no portal de verdade entra direto no teste;
+  liberado nos dois, fica no de verdade, e vai ao teste por `pro.escolaieda.com/?teste=<semanas>`. O Portal do Aluno, só pelo endereço que
+  Configurações mostra. Toda página do teste tem a marca "Ano de teste" e o botão de sair.
+- **Fica sempre no de verdade:** o Coletor, a leitura do OneDrive, as contas, os grupos, os acessos, o timbre e a cópia de segurança.
+- **Arquivos:** uma foto nova pode entrar pelo teste, e nenhum arquivo da escola sai por ele. O que entrou fica guardado depois que o teste
+  é excluído, sem ninguém que o mostre.
+- Quem já esteve no Portal do Aluno, os pedidos feitos ao robô e os avisos ainda não entregues não são copiados.

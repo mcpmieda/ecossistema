@@ -14,6 +14,7 @@ import { LOCK_PATH_V1, LOCK_READ_OPERATIONS_V1 } from '../../shared/platform-loc
 import { REGISTRATIONS_READ_OPERATIONS_V1 } from '../../shared/gradebook-contracts/registrations/registrations-v1';
 import { SCHOOL_LETTERHEAD_PATH_V1 } from '../../shared/school-letterhead-v1';
 import { SPOKEN_PATH_V1 } from '../../shared/teachers/assistant-v1';
+import { TEST_YEAR_PATH_V1 } from '../../shared/test-year-v1';
 import { TEACHERS_PANEL_PATH_V1 } from '../../shared/teachers/panel-v1';
 import { PAPER_PATH_V1 } from '../../shared/teachers/paper-v1';
 import { TEACHER_PHOTO_PATH_V1, TEACHERS_PORTAL_PATH_V1 } from '../../shared/teachers/portal-v1';
@@ -49,6 +50,7 @@ export const ADMIN_OPERATION_ROUTES_V1: Readonly<Record<string, RouteV1>> = {
   '/api/platform/access': { methods: ['GET', 'PUT'], operation: 'write', bodyBytes: 2048 },
   // The picture is read, bounded, by its own handler.
   [SCHOOL_LETTERHEAD_PATH_V1]: { methods: ['GET', 'PUT'], operation: 'write' },
+  [TEST_YEAR_PATH_V1]: { methods: ['GET', 'POST'], operation: 'write' },
   [GROUPS_PATH_V1]: { methods: ['POST'], operation: 'write', bodyBytes: 2048 },
   [ACCOUNTS_PATH_V1]: { methods: ['POST'], operation: 'write', bodyBytes: 2048 },
   [LOCK_PATH_V1]: { methods: ['POST'], operation: 'write', bodyBytes: 256 },

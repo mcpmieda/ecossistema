@@ -8,6 +8,7 @@ import { validateEnv } from '../server/env';
 import { handleSystemHealthRequestV1 } from '../server/platform/system-health-http-v1';
 import { handleAccessRequestV1 } from '../server/platform/access-http-v1';
 import { handleSchoolLetterheadRequestV1 } from '../server/platform/school-letterhead-http-v1';
+import { handleTestYearRequestV1 } from '../server/platform/test-year-http-v1';
 import { handleAccountsRequestV1 } from '../server/platform/accounts/accounts-http-v1';
 import { handleLockRequestV1 } from '../server/platform/lock/lock-http-v1';
 import { handleLockSignInCallbackV1 } from '../server/platform/lock/lock-sign-in-v1';
@@ -517,6 +518,8 @@ async function routeServicesV1(
   if (accountsResponse) return accountsResponse;
   const accessResponse = await handleAccessRequestV1(request, env);
   if (accessResponse) return accessResponse;
+  const testYearResponse = await handleTestYearRequestV1(request, env);
+  if (testYearResponse) return testYearResponse;
   const letterheadResponse = await handleSchoolLetterheadRequestV1(request, env);
   if (letterheadResponse) return letterheadResponse;
 

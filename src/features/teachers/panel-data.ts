@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { schoolNowV1 } from '../../shared/test-year/test-year-v1';
 import { ASKED_PAGE_V1, type AskedLineV1 } from '../../../shared/teachers/assistant-v1';
 import {
   MARK_HISTORY_PAGE_V1,
@@ -130,7 +131,7 @@ export const initials = (name: string) => {
 };
 export const shortDay = (day: string) => day.split('-').reverse().slice(0, 2).join('/');
 /** 'AAAA-MM-DD'. */
-export const today = () => new Date().toLocaleDateString('sv-SE');
+export const today = () => schoolNowV1().toLocaleDateString('sv-SE');
 
 /** What each account teaches: every subject with its classes, by the names linked to it. */
 export function teachingOf(

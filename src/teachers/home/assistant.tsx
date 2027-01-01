@@ -60,7 +60,7 @@ import { recordedDictation } from './recording';
 import { agreedIn, chosenIn } from './replies';
 import type { Mood } from './robot/moods';
 import { Robot } from './robot/robot';
-import { deviceStore, FINGER, reducedMotion } from './device';
+import { deviceOwner, deviceStore, FINGER, reducedMotion } from './device';
 import { learn } from './soundalikes';
 import { fluent } from './speech';
 import { firstName, nameIn, partToType, standingOf, withoutMark, type Lens } from './standing';
@@ -162,7 +162,7 @@ const withGrades = (
 type Kept = { group: string; part: string; grades: [student: string, value: Mark][] };
 const isNumber = (one: readonly [string, Wrong]): one is [string, number] =>
   typeof one[1] === 'number';
-const keptName = () => `portal-do-professor-robo ${SCHOOL.teacher.oid}`;
+const keptName = () => `portal-do-professor-robo ${deviceOwner()}`;
 function keepShown(shown: Shown | null): void {
   try {
     if (!waits(shown)) return deviceStore()?.removeItem(keptName());

@@ -7,6 +7,7 @@ import { preloadedSectionV1, usePreloadedSectionsV1 } from '../shared/ui/preload
 import { NotesPage } from './notes-page';
 import { AreaErrorBoundaryV1 } from '../shared/ui/area-error-boundary-v1';
 import { SchoolYearsSettingV1 } from './school-years-setting-v1';
+import { TestYearSettingV1 } from './test-year-setting-v1';
 const SystemHealthPage = preloadedSectionV1(() =>
   import('./system-health-page-v1').then((module) => module.SystemHealthPageV1),
 );
@@ -264,6 +265,7 @@ function SettingsPage() {
       />
 
       <SchoolYearsSettingV1 />
+      <TestYearSettingV1 />
       <SessionDurationSetting />
       <SchoolLetterheadSettingV1 />
       {/* As tall as with no request, which is how it nearly always is. */}

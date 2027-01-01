@@ -4,6 +4,7 @@ import { PortalNotFoundV1, StudentPortalApp, type StudentEntryV1 } from './app';
 import { consumeStudentQrLocationV1 } from '../features/student-portal/auth/qr-input-v1';
 import { StudentDiagnosticBoundaryV1 } from './diagnostic-boundary-v1';
 import { enableStudentDiagnosticsV1 } from './diagnostics-v1';
+import { TestYearBarV1 } from '../shared/test-year/test-year-bar-v1';
 import '../features/student-portal/shared/styles.css';
 
 function routeOf(pathname: string): StudentEntryV1['route'] {
@@ -27,6 +28,7 @@ try {
 enableStudentDiagnosticsV1();
 createRoot(root).render(
   <StrictMode>
+    <TestYearBarV1 />
     <StudentDiagnosticBoundaryV1>
       {entry.route === 'unknown' ? <PortalNotFoundV1 /> : <StudentPortalApp entry={entry} />}
     </StudentDiagnosticBoundaryV1>

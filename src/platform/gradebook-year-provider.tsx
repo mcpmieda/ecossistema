@@ -8,6 +8,12 @@ import type {
 import { requestOperationalWorkspaceV2 } from '../features/gradebook/operational-workspace/operational-workspace-client-v2';
 import { GradebookYearContext, useGradebookYear } from './gradebook-year-context';
 import { publishBancoYearV1 } from './banco-year-v1';
+import type { TestYearV1 } from '../../shared/test-year-v1';
+import {
+  isInTestYearV1,
+  openTestYearV1,
+  requestTestYearV1,
+} from '../shared/test-year/test-year-v1';
 import { readSessionViewV1, storedIdV1, writeSessionViewV1 } from '../shared/ui/session-view-v1';
 
 /**
@@ -46,6 +52,7 @@ export function GradebookYearProvider({
 }: Readonly<{ enabled?: boolean; children: ReactNode }>) {
   const [year, setYear] = useState<number | null>(null);
   const [years, setYears] = useState<readonly WorkspaceYearV2[]>([]);
+  const [testYear, setTestYear] = useState<TestYearV1 | null>(null);
   const [currentYear, setCurrentYear] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [epoch, setEpoch] = useState(0);
@@ -86,11 +93,13 @@ export function GradebookYearProvider({
   const selectYear = useCallback(
     (nextYear: number) => {
       // Reject a stale selection callback once access was withdrawn, before the next render.
-      if (yearRef.current === null || yearRef.current === nextYear) return;
+      if (yearRef.current === null || (yearRef.current === nextYear && !isInTestYearV1)) return;
       if (!years.some((item) => item.year === nextYear)) return;
       // An edit still open is asked about, as by the links of the areas.
       if (!allowLeavingToV1(window.location.href)) return;
       applyYear(nextYear, true);
+      // The years of the list are the school's: the test year is left.
+      if (isInTestYearV1) openTestYearV1(null);
     },
     [years, applyYear],
   );
@@ -117,6 +126,8 @@ export function GradebookYearProvider({
         return;
       }
       if (response.state !== 'ready' || response.operation !== 'bootstrap') {
+        // The test year this page was in may have been deleted: then it is in the school again.
+        if (isInTestYearV1 && (await requestTestYearV1()) === null) return openTestYearV1(null);
         setFailure('Não foi possível carregar os anos letivos disponíveis.');
         setLoading(false);
         return;
@@ -124,9 +135,11 @@ export function GradebookYearProvider({
       setFailure(null);
       setYears(response.years);
       setCurrentYear(response.currentYear);
+      void requestTestYearV1().then((found) => setTestYear(found ?? null));
       // An edit still open in another area keeps the tab in its year.
       const wanted = preferredYear !== undefined && allowDraftNavigationV1() ? preferredYear : null;
-      const opening = openingYearV1(response, wanted, yearRef.current ?? keptYearV1());
+      const kept = isInTestYearV1 ? null : keptYearV1();
+      const opening = openingYearV1(response, wanted, yearRef.current ?? kept);
       applyYear(opening, opening !== null && opening === wanted);
       setLoading(false);
     },
@@ -142,6 +155,7 @@ export function GradebookYearProvider({
     () => ({
       year,
       years,
+      testYear,
       currentYear,
       loading,
       epoch,
@@ -154,6 +168,7 @@ export function GradebookYearProvider({
     [
       year,
       years,
+      testYear,
       currentYear,
       loading,
       epoch,
@@ -191,13 +206,24 @@ export function GradebookYearFailureV1() {
   );
 }
 
+/** The test year in the list of the years. */
+const TEST_CHOICE_V1 = 'teste';
 const MISSING_LABELS_V1 = { calendar: 'Faltam dias', students: 'Sem alunos' } as const;
 
 /** The school year in use, in the top of the Centro: what one is seeing and its selector. */
 export function GradebookYearSelectV1() {
   const scope = useGradebookYear();
   if (!scope || scope.year === null) return null;
+  const { testYear } = scope;
+  const isReady = testYear !== null && testYear.done === testYear.steps;
   const missing = scope.years.find((item) => item.year === scope.year)?.missing;
+  const choices = [
+    // In it, also before the school has told of it.
+    ...(isInTestYearV1 || isReady
+      ? [{ id: TEST_CHOICE_V1, label: `${testYear?.year ?? scope.year} teste` }]
+      : []),
+    ...scope.years.map(({ year }) => ({ id: String(year), label: String(year) })),
+  ];
   return (
     <div className="shell-year">
       {missing ? (
@@ -207,9 +233,12 @@ export function GradebookYearSelectV1() {
       ) : null}
       <Select
         aria-label="Ano letivo"
-        selectedKey={String(scope.year)}
+        selectedKey={isInTestYearV1 ? TEST_CHOICE_V1 : String(scope.year)}
         onSelectionChange={(key) => {
-          if (key !== null) scope.selectYear(Number(key));
+          if (key === null) return;
+          if (key !== TEST_CHOICE_V1) scope.selectYear(Number(key));
+          else if (!isInTestYearV1 && allowLeavingToV1(window.location.href))
+            openTestYearV1(testYear!.weeks);
         }}
       >
         <Select.Trigger>
@@ -218,9 +247,9 @@ export function GradebookYearSelectV1() {
         </Select.Trigger>
         <Select.Popover className="min-w-28">
           <ListBox>
-            {scope.years.map((item) => (
-              <ListBox.Item key={item.year} id={String(item.year)} textValue={String(item.year)}>
-                {item.year}
+            {choices.map(({ id, label }) => (
+              <ListBox.Item key={id} id={id} textValue={label}>
+                {label}
                 <ListBox.ItemIndicator />
               </ListBox.Item>
             ))}

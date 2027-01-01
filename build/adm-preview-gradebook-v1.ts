@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync
 import path from 'node:path';
 import type { IncomingMessage } from 'node:http';
 import type { PGlite } from '@electric-sql/pglite';
+import { TEST_YEAR_HEADER_V1, TEST_YEAR_PATH_V1 } from '../shared/test-year-v1';
 import type { Plugin, ViteDevServer } from 'vite';
 import type { PortalCompositionEnvV1 } from '../server/student-portal/composition/config-v1';
 import type { StudentPortalPostgresSqlV1 } from '../server/student-portal/persistence/postgres-persistence-v1';
@@ -364,7 +365,7 @@ const ROUTES = [
 ] as const;
 /** What this preview answers by itself; everything else is synthetic (src/adm-preview). */
 const SERVED =
-  /^\/api\/(?:gradebook|library|council-live|student-portal\/admin|student-reconciliation)\//u;
+  /^\/api\/(?:(?:gradebook|library|council-live|student-portal\/admin|student-reconciliation)\/|platform\/test-year$)/u;
 
 /** One folder per schema and seed: a change in a migration or in the seed starts a new database
  * instead of reading one built for another schema. */
@@ -553,6 +554,17 @@ async function createBackend(server: ViteDevServer) {
     await seedAccounts(portal, testEnv.TENANT_ID);
     writeFileSync(ready, '');
   }
+  const { asksTestYearV1, markedV1, openSchoolSqlV1 } = await load<
+    typeof import('../server/platform/test-year-v1')
+  >('/server/platform/test-year-v1.ts');
+  const { changeTestYearV1, readTestYearV1 } = await load<
+    typeof import('../server/platform/test-year-http-v1')
+  >('/server/platform/test-year-http-v1.ts');
+  const testPortal = await createPortal(
+    load,
+    openSchoolSqlV1(markedV1(''), () => school.roleSqlV1(pg, 'student_portal_app')),
+    testEnv.TENANT_ID,
+  );
   const { serveLibrary } = await load<{
     serveLibrary(request: Request, env: unknown): Promise<Response>;
   }>('/server/library/http.ts');
@@ -591,7 +603,7 @@ async function createBackend(server: ViteDevServer) {
     if (answer.status >= 500) server.config.logger.error(`[adm-preview] ${describeError(error)}`);
     return answer;
   };
-  const env = {
+  const schoolEnv = {
     ...testEnv,
     OFFICIAL_ORIGIN: ORIGIN,
     RUNTIME_ENVIRONMENT: 'local',
@@ -628,6 +640,21 @@ async function createBackend(server: ViteDevServer) {
       )
     ).memoryCouncilRoomsV1(),
   };
+  const testYearEnv = {
+    ...schoolEnv,
+    GRADEBOOK_DATABASE: school.testYearDatabaseV1(pg),
+    PORTAL_SERVICE: { ...schoolEnv.PORTAL_SERVICE, ...testPortal.service },
+  };
+  const testYearAnswer = async (method: string, body: Buffer) => {
+    const db = schoolEnv.GRADEBOOK_DATABASE;
+    const testYear =
+      method === 'GET'
+        ? await readTestYearV1(db)
+        : await changeTestYearV1(db, JSON.parse(body.toString()).operation, ACTOR, (work) =>
+            work(testYearEnv.GRADEBOOK_DATABASE),
+          );
+    return Response.json({ testYear });
+  };
   return {
     async handle(
       pathname: string,
@@ -637,6 +664,8 @@ async function createBackend(server: ViteDevServer) {
       /** The page's own cookies (a phone's seat in the Conselho ao vivo). */
       cookies = '',
       type = 'application/json',
+      /** Which year the page is in: the school's or its test (BN-DEC-187). */
+      year: Record<string, string> = {},
     ) {
       const cookie = await adminSessionCookieV1({
         oid: ACTOR,
@@ -651,12 +680,15 @@ async function createBackend(server: ViteDevServer) {
             Origin: ORIGIN,
             'Content-Type': type,
             Cookie: [cookie, cookies].filter(Boolean).join('; '),
+            ...year,
           },
           body: method === 'GET' || method === 'HEAD' ? undefined : new Uint8Array(body),
         });
+      if (pathname === TEST_YEAR_PATH_V1) return testYearAnswer(method, body);
+      const env = asksTestYearV1(request()) ? testYearEnv : schoolEnv;
       if (pathname.startsWith('/api/library/')) return serveLibrary(request(), env);
       if (pathname.startsWith('/api/student-portal/admin/'))
-        return servePortalAdminV1(request(), env, portal.service);
+        return servePortalAdminV1(request(), env, env.PORTAL_SERVICE);
       if (pathname === '/api/student-reconciliation/v1')
         return handleStudentReconciliationRequestV1(request(), env, () => undefined);
       if (pathname === '/api/gradebook/import-persistence')
@@ -780,6 +812,9 @@ async function inventedIncidentsV1(
 const describeError = (error: unknown) =>
   error instanceof Error ? (error.stack ?? error.message) : String(error);
 
+/** The header by which a page says it is in the test year, when it does. */
+const asksHeader = ({ headers }: IncomingMessage): Record<string, string> =>
+  headers[TEST_YEAR_HEADER_V1] ? { [TEST_YEAR_HEADER_V1]: '1' } : {};
 const readBody = (request: IncomingMessage) =>
   new Promise<Buffer>((resolve, reject) => {
     const chunks: Buffer[] = [];
@@ -819,6 +854,7 @@ export function admPreviewGradebookV1(): Plugin {
               await readBody(request),
               request.headers.cookie ?? '',
               request.headers['content-type'],
+              asksHeader(request),
             );
             if (!result) return fail(503, 'sem manipulador sintético');
             // Set-Cookie may come more than once; the plain object would keep only one.

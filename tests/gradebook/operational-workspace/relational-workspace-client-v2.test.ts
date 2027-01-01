@@ -2,6 +2,7 @@
 import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { TEST_YEAR_PATH_V1 } from '../../../shared/test-year-v1';
 import { requestOperationalWorkspaceV2 } from '../../../src/features/gradebook/operational-workspace/operational-workspace-client-v2';
 import {
   useGradebookYear,
@@ -186,7 +187,9 @@ describe('global academic year lifecycle through the retained V2 bootstrap', () 
     expect(current.year).toBe(2026);
     expect(current.years.map((item) => item.year)).toEqual([2026, 2025]);
     expect(current.loading).toBe(false);
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    // And whether there is a test year to open.
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock.mock.calls[1]?.[0]).toBe(TEST_YEAR_PATH_V1);
     expect(JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body))).toEqual({
       contractVersion: 2,
       operation: 'bootstrap',
@@ -209,7 +212,7 @@ describe('global academic year lifecycle through the retained V2 bootstrap', () 
       current.selectYear(2025);
     });
     expect(current.epoch).toBe(epoch + 1);
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
   it('asks before another year discards an edit still open', async () => {
     await mount();

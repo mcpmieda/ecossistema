@@ -2,6 +2,7 @@ import { ASKED_DAYS_V1, type AskedV1 } from '../../../../shared/teachers/assista
 import { PAPER_TYPES_V1, type PaperEndV1 } from '../../../../shared/teachers/paper-v1';
 import type { RuntimeEnv } from '../../../env';
 import { HttpError, NO_STORE_HEADERS_V1 } from '../../../http/security';
+import { storageKeyV1 } from '../../../platform/test-year-v1';
 import type { GradebookPostgresTransactionalPortV1 } from '../../persistence/postgres/postgres-database-v1';
 import { yesV1 } from './agenda-v1';
 import { keepAskedV1 } from './asked-v1';
@@ -17,11 +18,12 @@ const BUCKET = 'teacher-papers';
 const GOING = 100;
 
 async function storageV1(
-  { PHOTO_STORAGE_SERVICE_KEY: key }: RuntimeEnv,
+  { PHOTO_STORAGE_SERVICE_KEY }: RuntimeEnv,
   path: string,
   { headers, ...init }: { method?: string; headers?: Record<string, string>; body?: BodyInit } = {},
 ): Promise<Response> {
-  if (!key) throw new HttpError(503, 'Unavailable');
+  if (!PHOTO_STORAGE_SERVICE_KEY) throw new HttpError(503, 'Unavailable');
+  const { key } = storageKeyV1(PHOTO_STORAGE_SERVICE_KEY);
   const response = await fetch(`${STORAGE}/${path}`, {
     ...init,
     headers: { apikey: key, Authorization: `Bearer ${key}`, ...headers },

@@ -8,6 +8,7 @@ import {
 import { probePhotoSourceV1 } from '../../shared/student-photos/source-probe-v1';
 import { sha256HexV1 } from '../../shared/sha256-hex-v1';
 import { STUDENT_PHOTO_MAX_BYTES_V1 } from '../../shared/student-photos/portrait-v1';
+import { storageKeyV1 } from '../platform/test-year-v1';
 import type { PhotoWritePortsV1, PhotoVariantV1 } from './write-coordinator-v1';
 
 export const PHOTO_BUCKET_V1 = 'student-photos';
@@ -62,20 +63,23 @@ export type PhotoStorageActionV1 =
 
 /** Private Storage API transport. The application session is checked by authorize before each operation. */
 export class PhotoStorageV1 {
+  private readonly key: string;
+  private readonly removes: boolean;
   constructor(
-    private readonly serviceKey: string | undefined,
+    serviceKey: string | undefined,
     private readonly authorize: (action: PhotoStorageActionV1) => Promise<void>,
     private readonly fetcher: typeof fetch = fetch,
     /** Reads only, never writes: the Portal and the ADM. See read(). */
     private readonly cache?: Cache,
   ) {
     if (!serviceKey || serviceKey.length < 40) throw new Error('student-photo-storage-unavailable');
+    ({ key: this.key, removes: this.removes } = storageKeyV1(serviceKey));
   }
 
   private headers(extra?: Record<string, string>): Headers {
     return new Headers({
-      apikey: this.serviceKey!,
-      Authorization: `Bearer ${this.serviceKey!}`,
+      apikey: this.key,
+      Authorization: `Bearer ${this.key}`,
       ...extra,
     });
   }
@@ -214,6 +218,7 @@ export class PhotoStorageV1 {
     const action: PhotoStorageActionV1 = { kind: 'remove', asset };
     await this.authorize(action);
     signal.throwIfAborted();
+    if (!this.removes) return;
     let bytes: Uint8Array;
     try {
       bytes = await this.read(asset, signal);
@@ -242,6 +247,7 @@ export class PhotoStorageV1 {
   /** The files of people the database no longer has (a school year removed). */
   async removeForgotten(paths: readonly string[], signal: AbortSignal): Promise<void> {
     for (const path of paths) this.objectUrl(path);
+    if (!this.removes) return;
     const response = await this.request(
       `${base}/${PHOTO_BUCKET_V1}`,
       'DELETE',

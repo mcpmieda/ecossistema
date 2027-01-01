@@ -225,7 +225,8 @@ function termIn({ id, state, from, to, closesOn }: PortalTermV1, points: YearPoi
     to,
     closesOn,
     day: next && longDay(dateOf(next)),
-    days: next === null ? null : Math.max(0, daysTo(next)),
+    // A day gone by, as with the year over, is no longer waited for.
+    days: next !== null && daysTo(next) >= 0 ? daysTo(next) : null,
     week:
       state === 'open' && weeks
         ? Math.min(

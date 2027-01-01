@@ -3,6 +3,8 @@ import { StrictMode, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { TeachersPanelV1 } from '../../../shared/teachers/panel-v1';
 import { previewPhotosV1 } from '../../adm-preview/photos-preview-v1';
+import { TestYearBarV1 } from '../../shared/test-year/test-year-bar-v1';
+import { schoolNowV1 } from '../../shared/test-year/test-year-v1';
 import { TeachersApp } from '../app';
 import { firstWord } from '../school';
 import '../home/home.css';
@@ -63,7 +65,7 @@ function Preview() {
       {asked.has('professor') ? (
         <TeachersApp
           now={HOURS[hour][1] + passed}
-          date={new Date()}
+          date={schoolNowV1()}
           onSignIn={() => location.reload()}
           onLeave={() => location.reload()}
         />
@@ -122,6 +124,7 @@ function Preview() {
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
+    <TestYearBarV1 />
     <Preview />
   </StrictMode>,
 );

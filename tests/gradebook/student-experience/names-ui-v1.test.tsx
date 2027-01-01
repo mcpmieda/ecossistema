@@ -12,6 +12,7 @@ import { POINTS_V1 } from '../../support/year-points-v1';
 const context = (year = 2026): GradebookYearContextValue => ({
   year,
   years: [],
+  testYear: null,
   currentYear: 2026,
   loading: false,
   epoch: 1,

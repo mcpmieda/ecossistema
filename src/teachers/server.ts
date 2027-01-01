@@ -21,7 +21,11 @@ import {
 
 /** The school did not take the request: no session, the portal closed to this person, or away. */
 export class PortalAwayError extends Error {
-  constructor(readonly status: number) {
+  constructor(
+    readonly status: number,
+    /** Closed to this person in the school and open in its test year: how far behind the day is there. */
+    readonly testWeeks: number | null = null,
+  ) {
     super(`teachers-portal ${status}`);
   }
 }
@@ -41,7 +45,10 @@ function address(what: Record<string, string> = {}, path = TEACHERS_PORTAL_PATH_
 }
 async function read<What>(from: string, signal?: AbortSignal): Promise<What> {
   const response = await fetch(from, { credentials: 'same-origin', cache: 'no-store', signal });
-  if (!response.ok) throw new PortalAwayError(response.status);
+  if (!response.ok) {
+    const told = (await response.json().catch(() => null)) as { testWeeks?: number | null } | null;
+    throw new PortalAwayError(response.status, told?.testWeeks);
+  }
   return (await response.json()) as What;
 }
 
