@@ -137,6 +137,12 @@ export const actionSchemaV1 = z.union([
     class: words,
     term: whole,
     lens: or(z.enum(['', 'ajuda', 'falta', 'regua']), '' as const),
+    day: words,
+  }),
+  z.object({
+    do: z.literal('move'),
+    to: z.enum(['down', 'up', 'start', 'end', 'back', 'close']),
+    little: flag,
   }),
   z.object({ do: z.literal('aloud'), on: flag }),
   z.object({ do: z.literal('study'), classes: list(z.string()), who: list(z.string()), when }),

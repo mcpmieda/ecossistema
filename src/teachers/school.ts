@@ -116,6 +116,8 @@ type School = {
   recovery: TeachersPortalV1['recovery'];
   classes: SchoolClass[];
   lessons: Lesson[];
+  /** The ones until each day the grid of a class changed, the oldest first; null when they were not kept. */
+  lessonsBefore: readonly { until: string; lessons: Lesson[] | null }[];
   daysOff: ReadonlyMap<string, DayOff>;
   /** The Saturdays with lessons. */
   saturdays: ReadonlySet<string>;
@@ -286,17 +288,8 @@ export function openSchool(portal: TeachersPortalV1): void {
   const classes = portal.classes.map(classIn);
   const byId = new Map(classes.map((group) => [group.id, group]));
   const name = personName(portal.teacher.name);
-  Object.assign(SCHOOL, {
-    year: portal.year,
-    years: portal.years,
-    current: portal.current,
-    teacher: { oid: portal.teacher.oid, name, first: firstWord(name), initials: initials(name) },
-    points: portal.points,
-    assessmentsBySchool: portal.assessmentsBySchool,
-    terms: portal.terms.map((term) => termIn(term, portal.points)),
-    recovery: portal.recovery,
-    classes,
-    lessons: portal.lessons
+  const lessonsIn = (lessons: TeachersPortalV1['lessons']): Lesson[] =>
+    lessons
       .flatMap(({ weekday, shift, lesson: slot, id }) => {
         const day = portal.bells?.[SHIFTS[shift]][weekday as 1];
         const bell = day?.find((item) => item.kind === 'aula' && item.slot === slot);
@@ -315,7 +308,22 @@ export function openSchool(portal: TeachersPortalV1): void {
           },
         ];
       })
-      .sort((a, b) => a.weekday - b.weekday || a.start - b.start),
+      .sort((a, b) => a.weekday - b.weekday || a.start - b.start);
+  Object.assign(SCHOOL, {
+    year: portal.year,
+    years: portal.years,
+    current: portal.current,
+    teacher: { oid: portal.teacher.oid, name, first: firstWord(name), initials: initials(name) },
+    points: portal.points,
+    assessmentsBySchool: portal.assessmentsBySchool,
+    terms: portal.terms.map((term) => termIn(term, portal.points)),
+    recovery: portal.recovery,
+    classes,
+    lessons: lessonsIn(portal.lessons),
+    lessonsBefore: portal.lessonsBefore.map(({ until, lessons }) => ({
+      until,
+      lessons: lessons && lessonsIn(lessons),
+    })),
     span: { from: portal.terms[0]!.from, to: portal.terms.at(-1)!.to },
     reminders: portal.reminders,
     daysOff: new Map(portal.daysOff.map(({ day, ...off }) => [day, off])),
@@ -332,8 +340,16 @@ export function openSchool(portal: TeachersPortalV1): void {
 
 export const classOf = (id: string) =>
   SCHOOL.classes.find((item) => item.id === id) ?? SCHOOL.classes[0]!;
-export const lessonsOn = (weekday: number) =>
-  SCHOOL.lessons.filter((lesson) => lesson.weekday === weekday);
+const gridOf = (day: string) =>
+  (SCHOOL.lessonsBefore.find(({ until }) => day < until) ?? SCHOOL).lessons;
+/** The teacher's lessons of a day, by the grid the classes had then. */
+export function lessonsOn(day: string): Lesson[] {
+  const weekday = dateOf(day).getDay();
+  return gridOf(day)?.filter((lesson) => lesson.weekday === weekday) ?? [];
+}
+export const NOT_KEPT = 'O horário de aulas desta época não foi guardado.';
+/** Whether a day had lessons, and which ones is not known any more. */
+export const isNotKept = (day: string) => gridOf(day) === null && hasSchool(day);
 /** So many days from today. */
 const dayAfter = (days: number) => {
   const { date } = SCHOOL.today;
@@ -381,14 +397,16 @@ export function comingLessons(now: number, days = 14): Coming[] {
     const date = dayAfter(away);
     const day = isoOf(date);
     if (!hasSchool(day)) return [];
-    return lessonsOn(date.getDay())
+    return lessonsOn(day)
       .filter(({ end }) => away > 0 || end > now)
       .map((lesson) => ({ lesson, day, away }));
   }).flat();
 }
 /** Today's lessons, over or not. */
-export const lessonsToday = () =>
-  hasSchool(isoOf(SCHOOL.today.date)) ? lessonsOn(SCHOOL.today.weekday) : [];
+export function lessonsToday(): Lesson[] {
+  const today = isoOf(SCHOOL.today.date);
+  return hasSchool(today) ? lessonsOn(today) : [];
+}
 /** "Hoje", "Amanhã", "Quarta" or, a week away, "Quarta, 10 de fevereiro". */
 export function whenIs({ day, away }: Pick<Coming, 'day' | 'away'>): string {
   if (away < 2) return away ? 'Amanhã' : 'Hoje';

@@ -142,8 +142,8 @@ export function listener(
     const all = listIn(clean);
     // In "no sétimo a e no b" the first one is no class by itself.
     const found = classIn(all ? `${all.labels[0]} ${clean}` : clean, group);
-    // The subject alone is of the class in sight. On a page of every class it says none.
-    const isNamed = found.isSaid || (inSight && found.rest !== clean);
+    // The subject alone is of the class in sight. On a page of every class it says none, but to open it.
+    const isNamed = found.isSaid || (found.rest !== clean && (inSight || isOnTheWay(found.rest)));
     const isOfAll = new Set(SCHOOL.classes.map(({ subject }) => subject)).size === 1;
     const named = isNamed ? (found.group ?? null) : null;
     const stranger = isNamed && !named ? found.label : strangerIn(all, found, group);
@@ -204,7 +204,7 @@ export function listener(
  * `isRead` it is not all of it, and somebody else has to read it. */
 type Alone = { isRead: boolean; reading: Reading | string | null; did: AssistantActionV1 | null };
 /** Nothing but a page to open. */
-const isPage = ({ page, open, lens, marks, doubts, booking }: Reading) =>
+export const isPage = ({ page, open, lens, marks, doubts, booking }: Reading) =>
   (page ?? open ?? lens) !== null && !booking && marks.length + doubts.length === 0;
 const SMALL = new Set('e a o as os da de do na no aqui'.split(' '));
 /** "E hoje?", "e da semana?", "da escola?": with one word of its own, it goes on from the answer before. */
@@ -468,6 +468,16 @@ export type Hearing = Read & {
   /** What it sounds like, for whoever reads it next. */
   near: readonly string[];
 };
+/** Why the page is not sure of a request, and the words it stopped at, with no name in them: a class that is not
+ * theirs, more than one thing it may have been, a piece that no grade takes, or nothing that reads the whole of it. */
+export type Unsure = { why: 'class' | 'alike' | 'piece' | 'whole'; words: string };
+export function unsureOf({ is, heard, alone: { isRead, reading }, near }: Hearing): Unsure | null {
+  if (heard.isLost) return { why: 'class', words: heard.label };
+  if (is !== 'sure') return { why: 'alike', words: near.join(' | ') };
+  if (isRead) return null;
+  const piece = typeof reading === 'object' && reading?.unread;
+  return piece ? { why: 'piece', words: piece } : { why: 'whole', words: heard.said.masked };
+}
 /** With somebody of that name in another class, who sounds like it here is only asked about, when it is this near. */
 const STILL = 1.7;
 /** What a request is, from each way it may have been heard: the first that the robot understands alone or,

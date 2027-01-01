@@ -23,7 +23,6 @@ import {
   RECOVERY,
   samePlaces,
   sameWhen,
-  setOf,
   severalOf,
   spokenOf,
   THIS_CLASS_SAID,
@@ -34,7 +33,7 @@ import {
 } from './question-text';
 import { NEAR } from './tips';
 import { classIn } from './understand';
-import { asStart, asWords, TO_PASS } from './wordings';
+import { asStart, asWords, TO_PASS, setOf } from './wordings';
 import { DAYS, isOfRoomToo, OF_LESSONS, plainIn, roomsIn, workIn } from './work-questions';
 
 /*

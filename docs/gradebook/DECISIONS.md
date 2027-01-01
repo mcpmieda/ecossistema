@@ -4457,6 +4457,31 @@ turma."
 - **Trimestre sem nota não conta como zero.** Um que fechou com avaliação em branco conta o que foi feito.
 - **Com o "Ano" na tela, o robô responde do ano,** sem perguntar de qual período.
 
+## BN-DEC-205 - O ao vivo age na hora, segue a conversa e aceita correção
+
+**Responsável, 01/01/2027,** depois do primeiro teste com voz de verdade num Android: "de cara precisa de muitas mudanças para ficar mais
+inteligente. [...] Ele ainda parece ter muitas travas quando está mostrando uma turma. [...] Tente retirar possíveis travas que esteja
+dificultando realizar tarefas mais detalhadas no portal do professor. Deixe ele mais permissivo. Deixe ele entender mais os pedidos. Sempre
+de forma rápida." Muda a BN-DEC-193 nas esperas e em quem é para o robô.
+
+- **O que não muda nada acontece na hora:** abrir, mostrar, rolar e responder saem perto de meio segundo depois da última palavra, antes de
+  ele saber se a fala acabou. Quem continua falando completa o mesmo pedido, que é refeito inteiro no lugar do primeiro.
+- **O que grava ou muda alguma coisa espera a frase inteira,** e continua pedindo a palavra ou o toque.
+- **Tudo o que se ouve é para ele (BN-DEC-206):** "Ouvi…, mas não pareceu para mim" saiu. O que a página não entende vai à IA. "Sim",
+  "quero" e "pode" respondem ao que está perguntado na tela, enquanto estiver lá.
+- **O vermelho que enche o campo fica:** "a animação do vermelho preenchendo a tela para dar tempo de falar. Achei super bacana e
+  inteligente." Com a espera menor ele enche mais depressa, e termina junto com a ação.
+- **Pergunta sobre o que está na tela** se responde com o que ela mostra: "esse três é do terceiro trimestre mesmo?", "de onde saiu esse
+  21?", "por que tá vermelho?". O que for além disso vai à IA com a tela junto, pela turma e pelo número, sem nome.
+- **Mexer na página é com ele:** "desce um pouco para mim ver o restante" foi à IA, que respondeu que não consegue rolar a tela. Agora a
+  página aceita qualquer motivo depois do movimento, e a IA também sabe rolar, voltar, fechar e abrir a agenda num dia. Gravar, descartar e
+  desfazer, ela pede, com um botão ou um "sim".
+- **"Porão" e "sala de baixo" são as salas 7 e 8.**
+- **Ele segue a conversa:** "as notas dele", "e em Arte", "o próximo", "a primeira da lista", "mais", e "ele" é de quem se falou por último.
+- **Pedir de novo é porque não serviu:** em vez de repetir o mesmo texto, ele abre.
+- **"Não, era…", "não, eu pedi…", "não é isso"** são para ele: faz o certo, ou volta uma tela e pergunta.
+- **Não achou exatamente? Faz o mais próximo:** só para abrir e mostrar. "Abre Arte" abre a primeira turma de Arte quando a da tela não tem.
+
 ## BN-DEC-207 - A escola escolhe a voz do robô
 
 **Responsável, 01/01/2027:** "na aba de assistente, você colocasse configurações em relação à voz. Vê configurações que dá pra gente mudar e
@@ -4475,6 +4500,16 @@ você coloca lá pra gente mexer. Tipo, velocidade da voz, estilo, essas coisas 
     chave. O jeito de falar muda com a voz escolhida. Trocar é decisão do responsável, com o custo na frente.
   - *Lista "fala assim"* (CAED se fala "kaedi"): hoje nenhuma frase da lista tem sigla nem nome, e a opção não mudaria nada ao ouvir. Entra
     junto com os nomes.
+
+## BN-DEC-209 - Dia passado mostra o horário de aulas daquela época
+
+**Responsável, 01/01/2027,** ao aprovar a sugestão: "Sim para sua sugestão do horário".
+
+- **Na Agenda e no robô,** um dia que passou tem o horário de aulas que valia nele, e não o atual, também quando a troca caiu no meio da
+  semana.
+- **Vale o que o Coletor leu do Smecel,** a partir do dia em que leu. O primeiro horário foi lido em 23/10/2026: de antes disso não há nada
+  guardado, e a tela e o robô dizem isso, em vez de mostrar outro como se fosse o da época.
+- **Nada a guardar a mais:** cada horário que uma turma teve já ficava no banco.
 
 ## BN-DEC-211 - O "porão" e as palavras da escola
 

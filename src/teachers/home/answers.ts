@@ -1,5 +1,5 @@
 import type { ActionV1, MeasureV1, WhenV1 } from '../../../shared/teachers/assistant-v1';
-import { REFS_V1 } from '../../../shared/teachers/names-v1';
+import { plainV1, REFS_V1 } from '../../../shared/teachers/names-v1';
 import type { FinalV1, TeachersFinalsV1 } from '../../../shared/teachers/portal-v1';
 import {
   broughtTo,
@@ -12,7 +12,6 @@ import {
   hasSchool,
   isMissing,
   isoOf,
-  lessonsOn,
   lessonsToday,
   longDay,
   markOf,
@@ -66,6 +65,7 @@ import type { Draft } from './new-work/draft';
 import { SCHOOL_ROOMS, type Floor } from './school-rooms';
 import { forAll, hasStarted, meanOf, round, standingOf, sumOf, total } from './standing';
 import { classIn, partCalled, type Card, type Reading } from './understand';
+import type { OnScreen } from './on-screen';
 import type { Arrangement } from './seating';
 
 /*
@@ -86,6 +86,8 @@ export type Known = {
   inSheet?: boolean;
   /** It is counted for a page of its own (`living/`), wherever the teacher was when they asked. */
   isDrawn?: boolean;
+  /** The student whose page is in sight, or who was just told. */
+  seen?: OnScreen | null;
   /** The minute of the day. */
   now: number;
   booked: BookingsState['mine'];
@@ -1318,6 +1320,24 @@ function weekTold({ only, at, rooms, where, usual }: Asked, { now }: Known): Tol
     ...(rooms ? inSchool(told) : next && inWeek(next.day, next.lesson.id)),
   };
 }
+const OF_DAY =
+  /\b(?:dou|tenho|vou dar|atendo|ensino)\b.*\b(?:hoje|amanha)\b|\b(?:hoje|amanha)\b.*\b(?:dou|tenho)\b/u;
+/** "Quantos alunos eu dou aula hoje?": everybody in the classes of that day, each class once; null when it is asked of
+ * something else. */
+export function studentsInDay(said: string, { grades }: Known): string | null {
+  const plain = plainV1(said);
+  if (!/\bquantos alunos\b/u.test(plain) || !OF_DAY.test(plain) || !/\baulas?\b/u.test(plain))
+    return null;
+  const isNext = /\bamanha\b/u.test(plain);
+  const lessons = lessonsOn((SCHOOL.today.weekday + Number(isNext)) % 7);
+  const groups = roomsOf(lessons.map(({ group }) => group));
+  const day = isNext ? 'amanhã' : 'hoje';
+  if (!groups.length) return `Você não tem aula ${day}.`;
+  const manyIn = ({ id }: SchoolClass) => grades[id]!.length;
+  const everyone = groups.reduce((sum, one) => sum + manyIn(one), 0);
+  const each = together.format(groups.map((one) => `${one.label} (${manyIn(one)})`));
+  return `${capital(day)}, ${many(everyone, 'aluno')}, em ${many(groups.length, 'turma')}: ${each}.`;
+}
 /** The lessons of a day. Without school the usual ones are told too. */
 function lessonDayTold(day: number, { at, rooms, where, lessonsOf, usual }: Asked): Told {
   const { date } = SCHOOL.today;
@@ -1365,7 +1385,8 @@ export function lessonsTold(action: ActionV1<'lessons'>, known: Known): Told {
   if (!SCHOOL.lessons.some(({ group }) => isOf(group))) return noLessonTold(at, ofClass, floor);
   const isOfOne = ofClass !== null;
   const called = rooms ? withRoom : nameOf;
-  const lessonsOf = (weekday: number) => lessonsOn(weekday).filter(({ group }) => isOf(group));
+  const lessonsOf = (weekday: number) =>
+    SCHOOL.lessons.filter((lesson) => lesson.weekday === weekday && isOf(lesson.group));
   const usual = (weekday: number) =>
     lessonsOf(weekday).map(({ start, group }) =>
       isOfOne ? clock(start) : `${clock(start)} ${called(group)}`,

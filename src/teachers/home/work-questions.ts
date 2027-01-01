@@ -20,7 +20,6 @@ import {
   placesIn,
   RECOVERY,
   samePlaces,
-  setOf,
   severalOf,
   spokenOf,
   TERM,
@@ -29,7 +28,7 @@ import {
   type At,
   type Pieces,
 } from './question-text';
-import { asWords } from './wordings';
+import { asWords, setOf } from './wordings';
 
 /*
  * What teachers ask of their own work: the classes and the students they have, their lessons, the rooms they
@@ -556,7 +555,7 @@ const GOES_THERE = inWays(
 const CLASSES_THERE = inWays(
   // "Abre o porão", "na sala de baixo?".
   '(?:abr(?:e|a|ir)|mostr(?:a|e|ar)|ver)?(?: ?(?:n?[ao]s? )?(?:minhas )?(?:salas?|turmas?))?',
-  `(?:quais|que|quantas)(?: sao)?(?: as)?(?: minhas)? (?:turmas?|salas?)(?: minhas?)?(?: (?:que )?(?:${I_TEACH}|${STAYS}))?`,
+  `(?:qual|quais|que|quantas)(?: sao)?(?: as)?(?: minhas)? (?:turmas?|salas?)(?: minhas?)?(?: (?:que )?(?:${I_TEACH}|${STAYS}))?(?: n?a (?:sala|turma))?`,
   `(?:quem|o que) (?:e que )?(?:${I_TEACH}|${STAYS})`,
   `(?:${I_TEACH} )?(?:aulas? (?:pra|para) )?${SOME}(?:turmas?|salas?)(?: minhas?)?(?: ${STAYS})?`,
 );

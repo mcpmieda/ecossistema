@@ -1,0 +1,60 @@
+import { plainV1 } from '../../../shared/teachers/names-v1';
+import { setOf } from './wordings';
+
+/*
+ * "A primeira da lista", "o terceiro", "o próximo", "mais um": one of those who were just told, or of the class in sight,
+ * by the place they have there. "No segundo" and "o segundo trimestre" are of the year.
+ */
+const PLACES = ['primeir', 'segund', 'terceir', 'quart', 'quint', 'sext', 'setim', 'oitav', 'non'];
+const LAST = /^ultim[oa]$/u;
+const NEXT = /^(?:proxim[oa]|seguinte)$/u;
+const BEFORE = /^anterior$/u;
+const ONE_MORE = /^(?:(?:e|agora|mostra|ve|so) )*mais uma?$/u;
+const AROUND = setOf(
+  `o a os as e da do de dessa desse essa esse lista chamada turma aluno aluna aluninho agora ai entao so mostra mostrar mostre abre abrir abra
+  ver ve veja quero me mim pra para eu ele ela dele dela isso que mais menos faltou tirou nota tela pagina pode robo por favor
+  quem e era vai passa pula`,
+);
+const SEEN = setOf('mostra mostrar mostre abre abrir abra ver ve veja tela pagina');
+
+export type Turn = {
+  /** The place in the list, from the first or, below nought, from the last; or so many after whoever is there. */
+  at: number;
+  isFromNow: boolean;
+  /** It asks to see the page of whoever it is. */
+  isSeen: boolean;
+  /** "Da lista", "o próximo": of the class too, when nobody was told. */
+  isOfClass: boolean;
+};
+/** The place that is asked for, when every word is of that. */
+export function turnIn(text: string): Turn | null {
+  const words: string[] = plainV1(text).match(/[a-z\d]+/gu) ?? [];
+  const isSeen = words.some((word) => SEEN.has(word));
+  if (ONE_MORE.test(words.join(' '))) return { at: 1, isFromNow: true, isSeen, isOfClass: true };
+  let turn: Pick<Turn, 'at' | 'isFromNow'> | null = null;
+  for (const word of words) {
+    const place = PLACES.findIndex((one) => word === `${one}o` || word === `${one}a`);
+    const step = Number(NEXT.test(word)) - Number(BEFORE.test(word));
+    const found =
+      (place >= 0 && { at: place, isFromNow: false }) ||
+      (LAST.test(word) && { at: -1, isFromNow: false }) ||
+      (step !== 0 && { at: step, isFromNow: true }) ||
+      null;
+    if (found && turn) return null;
+    if (!found && !AROUND.has(word)) return null;
+    turn ??= found;
+  }
+  if (!turn) return null;
+  const isOfClass = turn.isFromNow || words.includes('lista') || words.includes('chamada');
+  return { ...turn, isSeen, isOfClass };
+}
+/** Whoever is in that place of a list. */
+export function inTurn(
+  { at, isFromNow }: Turn,
+  list: readonly string[],
+  now: string | undefined,
+): string | undefined {
+  if (!isFromNow) return list.at(at);
+  const from = now === undefined ? -1 : list.indexOf(now);
+  return list[from + at];
+}

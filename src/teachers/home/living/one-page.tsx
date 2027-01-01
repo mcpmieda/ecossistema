@@ -3,8 +3,7 @@ import { pointsText, type Mark } from '../../school';
 import { subjectName } from '../../subjects';
 import { movedLine } from '../changes';
 import { endTold } from '../measures';
-import { outlook } from '../panels';
-import { MANY_ABSENCES } from '../standing';
+import { MANY_ABSENCES, outlook } from '../standing';
 import { Portraits, type Act } from './living';
 import type { OfSubject } from './one';
 

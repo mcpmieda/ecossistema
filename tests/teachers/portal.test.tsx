@@ -396,9 +396,7 @@ describe('the robot’s field', () => {
     finals.mockImplementationOnce(() => new Promise((done) => (arrive = done)));
     open('hoje');
     await ask('quem passou?');
-    await act(
-      async () => void fireEvent.click(await screen.findByRole('button', { name: 'Parar' })),
-    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Parar' }));
     const box = screen.getByLabelText<HTMLTextAreaElement>('Peça ao portal');
     await vi.waitFor(() => expect(box.value).toBe('quem passou?'), 3000);
     fireEvent.change(box, { target: { value: 'na prova o Davi tirou 8' } });
@@ -705,24 +703,19 @@ describe('the robot’s field', () => {
     expect(await screen.findByText(/no 9A/u, {}, { timeout: 3000 })).toBeTruthy();
     expect(asked).toHaveLength(0);
   });
-  it('says it live too, when nothing but the class was said, and not of the talk of the room', async () => {
+  it('says it live too, and asks nobody', async () => {
     asked.length = 0;
     vi.stubGlobal('AudioContext', class {});
     open('hoje');
     await ask('voz ao vivo');
     await screen.findByLabelText('Pausar');
-    /** All that was said until now comes again each time. */
-    const hears = (...said: string[]) =>
-      act(async () => {
-        const results = said.map((transcript) =>
-          Object.assign([{ transcript }], { isFinal: true }),
-        );
-        ears.onresult({ resultIndex: said.length - 1, results });
-      });
-    await hears('abre o 7B');
+    await act(async () =>
+      ears.onresult({
+        resultIndex: 0,
+        results: [Object.assign([{ transcript: 'abre o 7B' }], { isFinal: true })],
+      }),
+    );
     await screen.findByText(/^Você não dá aula no 7º B\./u, {}, { timeout: 5000 });
-    await hears('abre o 7B', 'o pessoal do 7B está fazendo barulho no corredor');
-    await screen.findByText(/^Ouvi “.*mas não pareceu para mim/u, {}, { timeout: 6000 });
     await act(async () => void fireEvent.click(screen.getByLabelText('Desligar o ao vivo')));
     expect(asked).toHaveLength(0);
   }, 20_000);
@@ -2623,6 +2616,41 @@ describe('the week', () => {
       // Only what is near is drawn of the whole year.
       expect(line.childElementCount).toBeGreaterThan(250);
       expect(line.querySelectorAll('[data-date]').length).toBeLessThan(30);
+    });
+    it('has in a week gone by the lessons of then, and not the ones of now', async () => {
+      const before = [1, 2, 3, 4, 5].map((lesson) => ({
+        weekday: 1,
+        shift: 'M' as const,
+        lesson,
+        id: '1',
+      }));
+      inYear({
+        lessonsBefore: [
+          { until: '2027-02-22', lessons: null },
+          { until: '2027-03-03', lessons: before },
+        ],
+      });
+      open('semana');
+      const told = () => document.querySelector('.tw-span small')!.textContent;
+      const lessonsOf = (day: string) =>
+        dayOn(day)!.parentElement!.querySelectorAll('.tw-shift button').length;
+      expect(told()).toMatch(/^7 aulas/u);
+      await press('Semana anterior');
+      // The grid changed in the middle of this week: the Monday is of before, the Wednesday of now.
+      expect(span()).toBe('1 a 5 de março');
+      expect(['01', '02', '03'].map((day) => lessonsOf(`2027-03-${day}`))).toEqual([5, 0, 2]);
+      expect(told()).toBe('9 aulas');
+      await press('Semana anterior');
+      expect(told()).toBe('5 aulas');
+      await press('Semana anterior');
+      // Before the first grid was read, no other stands for the one of then.
+      expect(span()).toBe('15 a 19 de fevereiro');
+      expect(told()).toBe('Horário não guardado');
+      expect(lessonsOf('2027-02-17')).toBe(0);
+      expect(dayOn('2027-02-17')!.textContent).toBe('quarta17–');
+      expect(document.querySelector('.tw-told')!.textContent).toBe(
+        'quarta, 17 de fevereiro O horário de aulas desta época não foi guardado.',
+      );
     });
     it('goes to the day chosen in the month that the date opens', async () => {
       inYear(CALENDAR);

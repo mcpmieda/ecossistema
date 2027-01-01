@@ -1,13 +1,15 @@
 import { Button } from '@heroui/react';
-import { ArrowUp, ClipboardCheck, PencilLine, TriangleAlert, X } from 'lucide-react';
+import { ArrowUp, ClipboardCheck, MicOff, PencilLine, TriangleAlert, X } from 'lucide-react';
 import {
   Fragment,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
   type KeyboardEvent,
   type ReactNode,
+  type RefObject,
 } from 'react';
 import type {
   ActionV1,
@@ -27,6 +29,7 @@ import {
 import { filesHand, type FilesAnswer } from '../cloud/robot/hand';
 import { MarkField } from '../grades';
 import {
+  classTerm,
   classOf,
   longDay,
   markOf,
@@ -43,7 +46,7 @@ import {
 import { askClaude, readFinals, tellAsked } from '../server';
 import { Face } from '../ui';
 import { readAction } from './actions';
-import { notTheirs, Unread, type Known } from './answers';
+import { notTheirs, Unread, type Known, studentsInDay } from './answers';
 import { askedOf, LONGEST, numbersFor, withNames } from './asked';
 import { asAction, fixIn, waitingIn, type Doubt, type Fix } from './correction';
 import { browserDictation } from './dictation';
@@ -53,12 +56,12 @@ import { mouthOf } from './aloud/mouth';
 import { useAloud, type Aloud } from './aloud/use-aloud';
 import { browserEars } from './live/browser-ears';
 import type { Lost } from './live/ears';
-import { LiveEnd, liveLook, livePlaceholder } from './live/live-field';
+import { isListening, LiveEnd, liveLook, livePlaceholder, useLastWords } from './live/live-field';
 import { recordedEars } from './live/recorded-ears';
 import { takenOf, type LiveRead } from './live/take';
 import { useLive, type Live } from './live/use-live';
 import { expectedWords } from './expected';
-import { aimAt, hear, listener, type Aim, type Hearing } from './hearing';
+import { aimAt, hear, isPage, listener, unsureOf, type Aim, type Hearing } from './hearing';
 import { capital, nameOf, refOf, together } from './measures';
 import { NewWorkCard } from './new-work/card';
 import { ideasOf, isReady, lineOf } from './new-work/draft';
@@ -66,6 +69,8 @@ import { replyIn, WHAT, workIn } from './new-work/reading';
 import { useNewWork } from './new-work/use-new-work';
 import { isSame, type Arrangement } from './seating';
 import { seatsIn } from './seats/said';
+import { seenIn } from './in-sight';
+import { inTurn, turnIn } from './in-turn';
 import type { SetMark } from './panels';
 import { Clip } from './papers/clip';
 import { NotRead } from './papers/file-kind';
@@ -75,15 +80,17 @@ import type { Picture } from './papers/photo';
 import type { Place } from './papers/where';
 import { isInFront, Pointing, usePointing } from './pointing';
 import { headlineOf, type Draws } from './living/drawn';
-import { openAnswer, shownNow, useAnswer } from './living/steps';
-import { isMove, moves } from './moves';
+import { actionNow, openAnswer, shownNow, useAnswer } from './living/steps';
+import { bringInSight, go, moveIn, pageBack, type Move } from './moves';
+import { toldOnScreen, type OnScreen } from './on-screen';
+import { rightIn } from './put-right';
+import { lastSaid, nearestOf, withName } from './read-again';
 import { asAsked } from './question-mark';
-import { setOf } from './question-text';
 import { recordedDictation } from './recording';
 import { agreedIn, chosenIn } from './replies';
 import type { Mood } from './robot/moods';
 import { Robot } from './robot/robot';
-import { deviceOwner, deviceStore, FINGER, reducedMotion } from './device';
+import { deviceOwner, deviceStore, FINGER, isApplePhone, reducedMotion } from './device';
 import { learn } from './soundalikes';
 import { fluent } from './speech';
 import { firstName, nameIn, partToType, standingOf, withoutMark, type Lens } from './standing';
@@ -108,6 +115,7 @@ import {
   type Voice,
 } from './voice';
 import './assistant.css';
+import { setOf } from './wordings';
 
 /** A grade over the most or, of a paper, what is written there and the grades it may be. */
 export type Wrong = number | Pick<Unsure, 'text' | 'marks'>;
@@ -275,6 +283,8 @@ type Answer = {
 /** With what the robot says out loud, when it is told to. */
 const MOUTH = mouthOf();
 const REST: Answer = { kind: 'rest', line: '' };
+/** What takes longer than this to be read is seen to be read. */
+const THINKS_MS = 150;
 const soon = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
 
 type Example = {
@@ -284,6 +294,15 @@ type Example = {
   /** What it asks. Without it, it only starts the request, for the teacher to finish. */
   action?: AssistantActionV1;
 };
+/** An older Safari does not make a field as high as its text (`field-sizing`). Live, it does not change. */
+function useHeight(field: RefObject<HTMLTextAreaElement | null>, text: string | null) {
+  useLayoutEffect(() => {
+    const { current } = field;
+    if (!current || globalThis.CSS?.supports('field-sizing', 'content') !== false) return;
+    current.style.height = '';
+    if (text) current.style.height = `${current.scrollHeight}px`;
+  }, [text]);
+}
 const count = (many: number, one = 'nota') => `${many} ${one}${many === 1 ? '' : 's'}`;
 
 /** Whole answers, and nothing else: "não, o 27 tirou 5" is of a grade (`correction.ts`), and "volta para a sala" a
@@ -308,7 +327,9 @@ const UNDO = 'Desfazer';
 const WORK_FIRST = 'Antes, grave ou cancele a atividade nova.';
 const NO_GRADES = 'A escola desligou o lançamento de notas por aqui.';
 const BACK = [/^(desfa\w*|volta atras)( tudo| isso)?$/u, AS_IT_WAS];
-const SHUT = [/^(?:pode )?(?:fech(?:a|ar|e)|tira)(?: (?:isso|a resposta|daqui|da tela))?$/u];
+/** "Fecha isso", "fecha a ficha dele". */
+const OF_IT = 'isso|ai|el[ea]|del[ea]|daqui|d?[ao]|ess[ea]|resposta|tela|pagina|ficha';
+const SHUT = [new RegExp(`^(?:pode )?(?:fech(?:a|ar|e)|tira)(?: (?:${OF_IT}))*$`, 'u')];
 /** Good manners, answered at once: they ask for nothing. */
 const GREETINGS = 'oi+|ola|opa|e ai|alo|bom dia|boa tarde|boa noite|tudo bem|tudo bom|robo';
 const HELLO = [new RegExp(`^(?:(?:${GREETINGS})(?: |$))+$`, 'u')];
@@ -316,7 +337,7 @@ const THANKS = [
   /^(muito )?(obrigad[oa]|valeu|brigad[oa]|show|otimo|perfeito|legal|beleza)( robo)?$/u,
 ];
 /** With nothing else to be known. */
-const ANSWERED: LiveRead = { hearing: null, isClear: true };
+const ANSWERED: LiveRead = { hearing: null, isClear: true, isFree: false, what: '' };
 /** "Voz ao vivo", "liga o modo ao vivo", "quero falar ao vivo": as the clip does. */
 const LIVE_WORDS = setOf(
   `ao vivo voz modo o a em no na eu me ai robo por favor quero queria pode vamos bora liga ligar ligue ativa ativar abre abrir inicia
@@ -430,9 +451,18 @@ type Made = Pick<Card, 'act' | 'first' | 'how' | 'others' | 'refused' | 'teaches
   action?: AssistantActionV1;
   spoken?: Spoken;
   isCard?: boolean;
+  /** It takes the place of the one before, which went on. */
+  isInstead?: boolean;
+  /** The piece of the page that is to be seen, and the class it is of, when it was said. */
+  brings?: string | null;
+  of?: SchoolClass | null;
 };
 const requestOf = ({ label, says = label, action, ...how }: Card) =>
   [says, { ...how, action: action ?? undefined, isCard: true }] as const;
+const SEES = /(?<!\p{L})deixa(?: eu| me)? ver\s/giu;
+/** Nothing but a page, or a class, to open; or why it cannot be. */
+const isOpening = (reading: Reading | string | null) =>
+  reading === null || typeof reading === 'string' || isPage(reading);
 /** Nothing, once the request is given up on. */
 const givenUp = (signal: AbortSignal) =>
   new Promise<null>((done) => signal.addEventListener('abort', () => done(null), { once: true }));
@@ -506,7 +536,7 @@ function lostLine({ reading, asked }: Read, text: string): string | null {
   if (asked?.state === 'offline')
     return 'Sem internet: não consegui ler o pedido. Tente de novo daqui a pouco.';
   if (asked?.state === 'away') return 'Não consegui ler o pedido agora. Tente de novo.';
-  if (!reading) return `Não entendi. ${HOW}`;
+  if (!reading) return 'Não entendi. É sobre um aluno, uma nota ou uma turma?';
   const said = text.length > SHORT ? reading.unread : text;
   const what = said ? `“${said}”` : 'o pedido';
   return `Não entendi ${what}, então não lancei nada. ${HOW}`;
@@ -650,6 +680,8 @@ export function useAssistant({
   onParts,
   seating,
   onSeats,
+  student,
+  onNear,
   onSeatsBack,
 }: {
   grades: Grades;
@@ -687,6 +719,10 @@ export function useAssistant({
   seating: Arrangement;
   /** Puts the class in sight as it was said, and gives how to go back on it; null when the school did not take it. */
   onSeats: (seats: Arrangement) => Promise<(() => void) | null>;
+  /** Whoever is open in the page of the class. */
+  student: string | null;
+  /** A class was heard, and may be what is opened next. */
+  onNear: (group: SchoolClass) => void;
   /** Goes back on the last change of the map; nothing when there is none. */
   onSeatsBack: (() => void) | undefined;
 }) {
@@ -787,19 +823,16 @@ export function useAssistant({
   /** Something the robot has to say of itself. */
   const note = (line: string, mood: Mood, read = false) =>
     setAnswer({ kind: 'said', line, mood, tip: true, read });
-  /** What was said near it, and not to it: it is only shown, for whoever did say it to the robot. */
-  const overheard = (text: string, act: () => void) => {
-    const said = text.length > SHORT ? `${text.slice(0, SHORT)}…` : text;
-    setAnswer({
-      kind: 'said',
-      line: `Ouvi “${said}”, mas não pareceu para mim.`,
-      mood: 'hear',
-      tip: true,
-      action: { label: 'Era para você', act },
-    });
-  };
   /** An answer is on the page, and not something the robot told by itself. */
   const isTold = answer.kind === 'said' && !answer.tip;
+  /** As it was before the last request: one that takes its place goes on from there. */
+  const eve = useRef({ talk: talk.current, isTold, at: location.hash });
+  /** What was done for the request before, whether its answer is still on the page, and if it had nobody. */
+  const talkBefore = (isInstead = false) => {
+    const now = isInstead ? eve.current : { talk: talk.current, isTold };
+    const { did: last = null, said = '' } = now.talk.at(-1) ?? {};
+    return { last, isGoingOn: now.isTold, isNobody: said.startsWith('Ninguém') };
+  };
 
   /** A no to the grades that wait. Asked whose one is, it is of that one, and the others go on waiting. */
   const decline = ({ doubts }: Shown, wanted: string) => {
@@ -807,6 +840,16 @@ export function useAssistant({
     choose([]);
     rest();
   };
+  /** An answer that is a page is shut by going back. */
+  const shut = () => {
+    if (page === 'resposta' && !isTold) pageBack();
+    else close();
+  };
+  /** Where the page is told to go. What the new activity takes is for its card. */
+  const moveOf = (wanted: string): Move | null =>
+    work.isOpen()
+      ? null
+      : moveIn(wanted, () => listener(known, true).listen(wanted).said.masked.includes('{'));
   /** What is in sight is undone first: it may not be a grade. */
   const goBack = () => {
     if (answer.action?.label === UNDO) return answer.action.act();
@@ -834,11 +877,15 @@ export function useAssistant({
     else if (waits(current) && says([...DROP, ...NO], wanted)) decline(current, wanted);
     else if (says(BACK, wanted) && work.isOpen()) fail(WORK_FIRST);
     else if (says(BACK, wanted)) goBack();
-    else if (says(SHUT, wanted)) close();
+    else if (says(SHUT, wanted)) shut();
     else if (says(THANKS, wanted)) setAnswer({ kind: 'said', line: 'De nada!', mood: 'cheer' });
     else if (says(HELLO, wanted))
       note(`Oi, ${SCHOOL.teacher.first}! Pergunte das suas turmas ou diga as notas.`, 'greet');
-    else return !work.isOpen() && moves(wanted);
+    else {
+      const move = moveOf(wanted);
+      if (move) go(move);
+      return move !== null;
+    }
     return true;
   };
   /** The assessment of a request that does not say it: of the grades that wait, the one on the page or,
@@ -852,6 +899,24 @@ export function useAssistant({
     return target.id === group.id ? part : partToType(students, term);
   };
   const inSight = OF_CLASS.has(page);
+  /** The student whose page or panel is there or, with none, who was told last, while that is there. */
+  const seenNow = (): OnScreen | null => {
+    const inPage = page === 'resposta' ? actionNow() : undefined;
+    const told = isTold ? talk.current.at(-1)?.did : undefined;
+    const asked = [inPage, told].find((one) => one?.do === 'student');
+    const [label = '', number] =
+      asked?.do === 'student' ? asked.who[0]!.replace(/[{}]/gu, '').split(/[:|]/u) : [];
+    const own = (one: SchoolClass) => one.subject === group.subject;
+    const named = SCHOOL.classes.filter((one) => one.label === label);
+    const at = named.find(own) ?? named[0] ?? group;
+    const who = grades[at.id]!.find((one) =>
+      number === undefined ? inSight && one.id === student : one.number === Number(number),
+    );
+    const when =
+      asked?.do === 'student' && SCHOOL.terms.find(({ id }) => id === Number(asked.when));
+    const term = when ? classTerm(when, at.parts) : termOf(at.id);
+    return who ? { group: at, student: who, term } : null;
+  };
   const known: Known = {
     grades,
     termOf,
@@ -869,6 +934,7 @@ export function useAssistant({
     seating,
     shown: page === 'resposta' ? shownNow() : undefined,
     isAloud: MOUTH.isOn,
+    seen: seenNow(),
   };
   const remember = (asked: string, did: AssistantActionV1 | null, said: string) => {
     const now = { asked: asked.slice(0, LONGEST), did, said: said.slice(0, LONGEST) };
@@ -1102,6 +1168,9 @@ export function useAssistant({
       how = spoken ? 'heard' : 'typed',
       others = spoken?.others ?? [],
       refused = '',
+      isInstead,
+      brings = null,
+      of = null,
     }: Made,
   ): Promise<Came | null> => {
     call.current?.abort();
@@ -1110,22 +1179,23 @@ export function useAssistant({
     const wanted = bare(fluent(text));
     if (!wanted) return fail('Não ouvi um pedido. Pode repetir?');
     if (!action && answers(wanted)) return cameOf('', UNREAD, true);
-    setAnswer({ kind: 'reading', line: 'Entendendo' });
     const control = new AbortController();
     const { signal } = control;
     call.current = control;
-    // The robot is seen to think before it does: with every class to look into, a phone takes its time.
-    await soon(30);
-    if (signal.aborted) return null;
-    const { did: last = null, said: answered = '' } = talk.current.at(-1) ?? {};
-    const before = { last, isGoingOn: isTold, isNobody: answered.startsWith('Ninguém') };
+    // It is seen to think only when it takes its time: what the page knows is there at once.
+    const thinks = window.setTimeout(
+      () => setAnswer({ kind: 'reading', line: 'Entendendo' }),
+      THINKS_MS,
+    );
+    signal.addEventListener('abort', () => clearTimeout(thinks));
+    const before = talkBefore(isInstead);
     const said = [text, ...others];
     const hearing = await withEnd(known, (seen) => hear(said, how, seen, before), signal);
     if (signal.aborted) return null;
     const { is, heard } = hearing;
     const read = async (): Promise<Read> => {
       if (action) {
-        const reading = await withEnd(known, (seen) => readAction(action, seen), signal);
+        const reading = await withEnd(known, (seen) => readAction(action, seen, of), signal);
         return { ...UNREAD, reading, did: action };
       }
       if (is === 'doubt') return UNREAD;
@@ -1134,19 +1204,37 @@ export function useAssistant({
     };
     const found = await read().catch((cause: unknown) => {
       // The robot does not stay at a request it cannot get through.
+      clearTimeout(thinks);
       fail('Não consegui ler o pedido agora. Tente de novo.');
       throw cause;
     });
+    clearTimeout(thinks);
     if (signal.aborted) return null;
     if (found.asked && 'left' in found.asked) setLeft(found.asked.left);
     const ways = { ...hearing, others };
     if (is === 'doubt') return offer(doubtOf(hearing), text, ways);
-    const came = settle(text.trim(), hearing, found);
+    if (found.did?.do === 'move') {
+      rest();
+      if (found.did.to === 'close') shut();
+      else go(found.did);
+      return cameOf('', found, true);
+    }
+    const came = settle(text.trim(), hearing, openedAgain(found));
+    if (brings) bringInSight(brings);
     if (is !== 'guess' || !came.isDone) return came;
     const { target } = heard;
     const opened = found.reading as Reading | null;
     const goes = opened ? pageFor(opened, false) : pageOf(target);
     return offer(`Abri o ${nameOf(target)}. Era outra?`, text, ways, goes);
+  };
+  /** Told once more in the same words it would serve no better: asked again, it is opened. */
+  const openedAgain = (read: Read): Read => {
+    const { did, reading } = read;
+    if (!did || !('open' in did) || did.open || typeof reading !== 'object' || !reading?.line)
+      return read;
+    if (reading.line.slice(0, LONGEST) !== talk.current.at(-1)?.said) return read;
+    const opened = { ...did, open: true };
+    return { ...read, did: opened, reading: readAction(opened, known) };
   };
   const latestTake = useRef(take);
   latestTake.current = take;
@@ -1384,7 +1472,8 @@ export function useAssistant({
   const seatIn = (texts: readonly string[], isSpoken: boolean): AssistantActionV1 | null => {
     const { listen } = listener(known, isSpoken);
     for (const text of texts) {
-      const found = seatsIn({ heard: listen(text) }, { isOnMap: page === 'mapa', him });
+      const last = talk.current.at(-1)?.did;
+      const found = seatsIn({ heard: listen(text) }, { isOnMap: page === 'mapa', him, last });
       if (found) return found;
     }
     return null;
@@ -1393,34 +1482,150 @@ export function useAssistant({
   const withWork = (text: string, made: Made): Made => {
     if (made.action) return made;
     const texts = [text, ...(made.spoken?.others ?? [])];
-    const action = workIn(texts, known, work.draft) ?? seatIn(texts, made.spoken !== undefined);
-    return action ? { ...made, action, how: 'typed' } : made;
+    const isSpoken = made.spoken !== undefined;
+    const action = workIn(texts, known, work.draft) ?? seatIn(texts, isSpoken);
+    if (action) return { ...made, action, how: 'typed' };
+    return { ...made, ...sightOf(text, made.isInstead) };
   };
-  /** How the page reads what was heard while it is live, without doing any of it. */
-  const readLive = (text: string): LiveRead => {
+  /** The student whose page is in sight, and what was asked before, from the last one on. */
+  const spokenOf = (isInstead = false) => {
+    const inPage = page === 'resposta' ? actionNow() : undefined;
+    return {
+      there: inPage?.do === 'student' ? inPage : null,
+      before: (isInstead ? eve.current.talk : talk.current).map(({ did }) => did).reverse(),
+    };
+  };
+  /** Whoever was told in a list, in its order. */
+  const toldIn = (asked: AssistantActionV1): string[] => {
+    const read = readAction(asked, { ...known, isDrawn: true });
+    if (typeof read === 'string' || read.draws?.kind !== 'students') return [];
+    return read.draws.counted.seen.map(({ group: of, student }) => `${of.label}:${student.number}`);
+  };
+  /** The name of whoever "ele" is. */
+  const whoIsIt = (isInstead: boolean): string | undefined => {
+    const { there, before } = spokenOf(isInstead);
+    const [last] = before;
+    const ofDid = (did: AssistantActionV1 | null): readonly string[] => {
+      if (did?.do === 'student') return did.who;
+      return did?.do === 'seat' ? did.moves.map(({ who, of }) => who || of) : [];
+    };
+    const all = there ? there.who : (before.map(ofDid).find(({ length }) => length > 0) ?? []);
+    const [who] = last?.do === 'students' ? toldIn(last) : all;
+    const [label, number] = (who ?? '').replace(/[{}]/gu, '').split(/[:|]/u);
+    const of = SCHOOL.classes.find((one) => one.label === label);
+    return of && grades[of.id]!.find((one) => one.number === Number(number))?.name;
+  };
+  /** "A primeira da lista", "o próximo": one of those who were told or, with nobody told, of the class in sight. */
+  const turnOf = (
+    masked: string,
+    there: ActionV1<'student'> | null,
+    before: readonly (AssistantActionV1 | null)[],
+  ): ActionV1<'student'> | null => {
+    const turn = turnIn(masked);
+    if (!turn) return null;
+    const told = before.find((one) => one?.do === 'students');
+    const ofClass = inSight && turn.isOfClass ? grades[group.id]! : [];
+    const list = told ? toldIn(told) : ofClass.map(({ number }) => `${group.label}:${number}`);
+    const last = there ?? before.find((one) => one?.do === 'student');
+    const who = inTurn(turn, list, last?.who[0]?.replace(/[{}]/gu, ''));
+    const same = last ?? ({ do: 'student', when: '', part: '', of: '' } as const);
+    return who ? { ...same, who: [who], open: turn.isSeen || there !== null } : null;
+  };
+  /** A student's page, or a piece of it, that is asked to be seen. */
+  const sightOf = (
+    text: string,
+    isInstead = false,
+  ): Pick<Made, 'action' | 'brings' | 'of' | 'how'> | null => {
+    if (waits(latest.current) || work.isOpen()) return null;
+    const { there, before } = spokenOf(isInstead);
+    // "Deixa eu ver", alone, is of who thinks: it is taken out of what is heard.
+    const { said, isLost } = listener(known, true).listen(text.replace(SEES, 'ver '));
+    // "Todas as notas do 7A" are of the class, and "de Arte" may be of who was spoken of.
+    const { named, isSaid, masked } = said;
+    if ((isSaid || isLost) && !masked.includes('{')) return null;
+    const inList = named ? null : turnOf(masked, there, before);
+    const seen = inList
+      ? { action: inList, piece: null }
+      : seenIn(masked, there, before, named !== null);
+    if (!seen) return null;
+    const { action, piece } = seen;
+    if (named && !action.who[0]!.includes(`${named.label}:`)) return null;
+    return {
+      action,
+      of: named,
+      how: 'typed',
+      brings: piece && `.la-blocks[data-state="in"] [data-tile="${piece}"]`,
+    };
+  };
+  /** What the page answers at once: of the student that is in sight, by what is seen of them, and of the day. */
+  const onScreen = (text: string): string | null => {
+    if (waits(latest.current)) return null;
+    const said = fluent(text);
+    return studentsInDay(said, known) ?? (known.seen ? toldOnScreen(said, known.seen) : null);
+  };
+  /** How the page reads something, in the words that were said, without doing any of it. */
+  const readOne = (text: string, isInstead: boolean): LiveRead => {
     const wanted = bare(fluent(text));
-    if (says(SHORTS, wanted) || isMove(wanted)) return ANSWERED;
+    const move = moveOf(wanted);
+    if (move) return { ...ANSWERED, isFree: true, what: JSON.stringify(move) };
+    if (says(SHORTS, wanted)) return { ...ANSWERED, isFree: says(SHUT, wanted), what: wanted };
     if (filesHand()?.isOfFiles(text)) return ANSWERED;
-    const { did: last = null, said: answered = '' } = talk.current.at(-1) ?? {};
-    const before = { last, isGoingOn: isTold, isNobody: answered.startsWith('Ninguém') };
+    const line = onScreen(text);
+    if (line) return { ...ANSWERED, isFree: true, what: line };
+    const sight = sightOf(text, isInstead);
+    if (sight) return { ...ANSWERED, isFree: true, what: JSON.stringify(sight) };
     try {
-      const hearing = hear([text], 'heard', known, before);
-      const { is, alone, heard } = hearing;
-      // Of a new activity, to begin one or of the one that waits, or of the seats.
+      const hearing = hear([text], 'heard', known, talkBefore(isInstead));
+      const { alone, heard } = hearing;
+      // Of a new activity, to begin one or of the one that waits.
       const isOfWork =
         (work.draft && replyIn(text, known, work.draft) !== null) ||
-        workIn([text], known, work.draft) !== null ||
-        seatsIn(hearing, { isOnMap: page === 'mapa', him }) !== null;
+        workIn([text], known, work.draft) !== null;
+      const [last = null] = spokenOf(isInstead).before;
+      const ofSeats = seatsIn(hearing, { isOnMap: page === 'mapa', him, last });
       // Of a class that is not theirs, why not is what the page knows, also when it was only to open it.
       const isSure = heard.isLost
         ? alone.isRead || isOnTheWay(heard.said.request)
-        : is === 'sure' && alone.isRead;
-      return { hearing, isClear: isOfWork || isSure || fixOf(text, true) !== null };
+        : unsureOf(hearing) === null;
+      const { reading, did } = alone;
+      const opens = did ? TELLS.has(did.do) || did.do === 'open' : isOpening(reading);
+      const isFree = ofSeats ? ofSeats.asks : isSure && !isOfWork && opens;
+      const what = JSON.stringify([heard.target.id, ofSeats ?? did ?? reading]);
+      const isClear = isOfWork || ofSeats !== null || isSure || fixOf(text, true) !== null;
+      return { hearing, isClear, isFree, what };
     } catch (cause) {
       // It is of how the year ended, which is only read when it is asked.
       if (cause instanceof Unread) return ANSWERED;
       throw cause;
     }
+  };
+  /** The same, in the words that it is understood by: what puts right the answer before, and what is not understood as
+   * it was said, are read in other ways too. Nothing is left of "não é isso". */
+  const readAs = (text: string, isInstead = false): LiveRead & { text: string } => {
+    const as = (words: string) => ({ ...readOne(words, isInstead), text: words });
+    // The grades that wait are put right among them.
+    if (waits(latest.current) || work.isOpen()) return as(text);
+    const right = talk.current.length ? rightIn(text) : null;
+    if (right === '') return { ...ANSWERED, isFree: true, what: 'não', text: '' };
+    const own = as(right ?? text);
+    if (right === null ? own.isClear : own.isFree) return own;
+    const name = whoIsIt(isInstead);
+    const named = (words: string) => (name ? withName(words, name) : words);
+    const last = lastSaid(own.text);
+    const near = own.hearing && nearestOf(own.hearing.heard);
+    const others = new Set([named(own.text), last, named(last), near ?? '']);
+    for (const words of others) {
+      const its = words && words !== own.text ? as(words) : null;
+      if (its?.isFree) return its;
+    }
+    // "Não é pra apagar" goes to Claude with its "não".
+    return right === null ? own : as(text);
+  };
+  const readLive = (text: string, instead: string | null = null): LiveRead => {
+    const read = readAs(text, instead !== null);
+    const near = read.hearing?.heard.said.named;
+    if (near && near.id !== group.id) onNear(near);
+    return read;
   };
   /** What came of a request goes to the school, to train the robot with, and so does the paper it was about. */
   const report = (text: string, came: Came, from: number, made: Made = {}) => {
@@ -1492,14 +1697,37 @@ export function useAssistant({
     if (control.signal.aborted) return cameOf('', UNREAD, false);
     return answer && landFiles(text, answer);
   };
+  /** "Não é isso": back to where the last request was asked. */
+  const notIt = ({ at }: { at: string }): Came => {
+    if (at !== location.hash) pageBack();
+    note('Voltei. O que era?', 'ask');
+    return cameOf('', UNREAD, true);
+  };
   /** Whether it was understood: the grades of a request, an answer or what it asks for. */
   const ask = async (text: string, made: Made = {}): Promise<boolean> => {
     const from = performance.now();
+    const past = eve.current;
+    if (made.isInstead) talk.current = past.talk;
+    else eve.current = { talk: talk.current, isTold, at: location.hash };
+    const taken = async () => {
+      const { text: said } = made.action || made.isCard ? { text } : readAs(text, made.isInstead);
+      if (!said) return notIt(past);
+      const line = made.action || made.isCard ? null : onScreen(said);
+      if (line) {
+        setAnswer({ kind: 'said', line, mood: 'show', read: true });
+        // Of the same student, what comes next goes on from them.
+        remember(text, talk.current.at(-1)?.did ?? null, line);
+        return cameOf(line, UNREAD, true);
+      }
+      // What else the microphone may have heard is of the words as they were.
+      const spoken = said === text ? made.spoken : made.spoken && { ...made.spoken, others: [] };
+      return takeAfter(said, withWork(said, { ...made, spoken }));
+    };
     const came = await (made.act?.() ??
       replied(text, made) ??
       corrected(text, made) ??
       (await ofFiles(text, made)) ??
-      takeAfter(text, withWork(text, made)));
+      taken());
     if (came) report(text, came, from, made);
     return came?.isDone ?? false;
   };
@@ -1743,7 +1971,6 @@ export function useAssistant({
     finished,
     tell,
     note,
-    overheard,
     left,
   };
 }
@@ -2134,7 +2361,9 @@ const UNHEARD: Record<Unheard, string> = {
   refused: 'Sem a permissão não dá para ouvir. Tente de novo e toque em Permitir.',
   blocked:
     'O navegador bloqueou o microfone. Libere no ícone ao lado do endereço do site e tente de novo.',
-  unavailable: 'Este navegador não consegue ouvir. Escreva o pedido aqui.',
+  unavailable: isApplePhone()
+    ? 'Para eu ouvir, ligue o Ditado em Ajustes › Geral › Teclado e abra esta página de novo.'
+    : 'Este navegador não consegue ouvir. Escreva o pedido aqui.',
   offline: 'Sem internet não dá para ouvir. Escreva ou tente de novo daqui a pouco.',
   taken: 'Outro aplicativo está usando o microfone. Feche-o e tente de novo.',
   over: 'Acabou o tempo de gravação de hoje. Escreva o pedido aqui.',
@@ -2176,8 +2405,6 @@ const liveEarsOf = ({ voice, ears }: typeof SCHOOL.assistant) => {
 };
 const OWN_EARS = liveEarsOf(SCHOOL.assistant);
 const LIVE_EARS = OWN_EARS && earsBeside(OWN_EARS, MOUTH);
-/** Something said this soon after a request is for the robot too. */
-const NEAR_MS = 15_000;
 /** Why it listens no more. */
 const LIVE_LOST: Record<Lost | 'silence', string> = {
   asking: 'Microfone liberado. Toque no clipe e em Voz ao vivo de novo.',
@@ -2230,6 +2457,7 @@ function FieldEnd({
   isReading,
   onLive,
   onFile,
+  onDeaf,
 }: Readonly<{
   voice: Voice;
   aloud: Aloud;
@@ -2237,8 +2465,10 @@ function FieldEnd({
   isReading: boolean;
   onLive: (() => void) | null;
   onFile: (file: File) => void;
+  /** The microphone was touched where nothing can hear. */
+  onDeaf: () => void;
 }>) {
-  const isSpoken = voice.listening || (voice.offered && isEmpty && !isReading);
+  const isSpoken = voice.listening || (isEmpty && !isReading);
   return (
     <>
       {voice.listening ? null : (
@@ -2249,9 +2479,13 @@ function FieldEnd({
           onFile={SCHOOL.assistant.grades ? onFile : null}
         />
       )}
-      {isSpoken ? (
-        <MicButton voice={voice} />
-      ) : (
+      {isSpoken && !voice.offered ? (
+        <button type="button" className="ta-mic" aria-label="Por que não ouço" onClick={onDeaf}>
+          <MicOff size={18} />
+        </button>
+      ) : null}
+      {isSpoken && voice.offered ? <MicButton voice={voice} /> : null}
+      {isSpoken ? null : (
         <button
           type="submit"
           className="ta-send"
@@ -2331,10 +2565,11 @@ export function AssistantBar({
   });
   const live = useLive(LIVE_EARS, {
     words: () => expectedWords(assistant.known),
-    read: (said) => (aloud.isOrder(said) ? ANSWERED : assistant.readLive(asAsked(said))),
+    read: (said, instead) =>
+      aloud.isOrder(said) ? ANSWERED : assistant.readLive(asAsked(said), instead),
     take: async (said, { spoken, ears, cost, others }, now) => {
-      const { readLive, isWaiting, note, overheard } = assistant;
-      const left = aloud.left(said, now.sinceLast < NEAR_MS);
+      const { readLive, isWaiting, note } = assistant;
+      const left = aloud.left(said, true);
       if (left === null) return true;
       // What has cards and asks nothing, as "Ano todo" under an answer, is no question.
       const isAsked =
@@ -2342,15 +2577,15 @@ export function AssistantBar({
         (shown?.doubts.length ?? 0) > 0 ||
         ((answer.cards?.length ?? 0) > 0 && answer.line.endsWith('?'));
       const taken = takenOf(left, { ...now, read: readLive, isWaiting, isAsked });
-      const ask = (request: string) => {
+      const ask = (request: string, isInstead = false) => {
         const heard = { ears, cost, others: others.map((one) => asAsked(one)) };
-        return assistant.ask(request, { spoken: { ...heard, opened: 0, spoken, written: 0 } });
+        return assistant.ask(request, {
+          spoken: { ...heard, opened: 0, spoken, written: 0 },
+          isInstead,
+        });
       };
       switch (taken.do) {
         case 'nothing':
-          return false;
-        case 'show':
-          overheard(taken.text, () => void ask(taken.text));
           return false;
         case 'end':
           live.stop();
@@ -2370,13 +2605,15 @@ export function AssistantBar({
           note('As notas continuam aqui. Para descartar, diga “descarta as notas”.', 'ask');
           return false;
         case 'ask':
-          await ask(taken.text);
+          await ask(taken.text, taken.isInstead);
           return true;
       }
     },
     lost: (why) => assistant.note(LIVE_LOST[why], why === 'silence' ? 'rest' : 'sorry', true),
   });
   const isLive = live.step !== 'off';
+  useLastWords(field, live);
+  useHeight(field, isLive ? null : text);
   const aloud = useAloud(
     MOUTH,
     {
@@ -2438,7 +2675,7 @@ export function AssistantBar({
   const lit = usePointing(answer.at);
   const [mood, word] = lit.length
     ? (['light'] as const)
-    : moodOf(assistant, open, voice.listening || voice.asking || live.step === 'hearing');
+    : moodOf(assistant, isListening(live, open), voice.listening || voice.asking);
 
   let row = rowOf({ ...assistant, close }, grades);
   let step: string = row ? answer.kind : 'nada';
@@ -2454,10 +2691,11 @@ export function AssistantBar({
         aria-label="Pedir ao portal"
         data-reading={reading}
         data-row={row !== null}
+        data-live={isLive}
         data-front={isInFront(lit[0])}
         onBlur={(event) => event.currentTarget.contains(event.relatedTarget) || setOpen(false)}
       >
-        {open && !row && !text ? (
+        {open && !row && !text && !isLive ? (
           <Suggestions examples={examples} ending={leftLine(assistant.left)} onShow={show} />
         ) : null}
         <div className="ta-box">
@@ -2475,27 +2713,29 @@ export function AssistantBar({
               submit();
             }}
           >
-            <textarea
-              id="pedido"
-              ref={field}
-              rows={1}
-              maxLength={LONGEST}
-              value={isLive ? live.text : text}
-              readOnly={reading || voice.listening || isLive}
-              aria-label="Peça ao portal"
-              placeholder={placeholderOf(voice, live)}
-              {...liveLook(live)}
-              onFocus={() => {
-                setOpen(true);
-                voice.warm();
-              }}
-              onChange={(event) => {
-                setText(event.target.value);
-                // Who writes is not going to speak.
-                voice.rest();
-              }}
-              onKeyDown={onKey}
-            />
+            <div className="ta-field" {...liveLook(live)}>
+              <i aria-hidden="true" />
+              <textarea
+                id="pedido"
+                ref={field}
+                rows={1}
+                maxLength={LONGEST}
+                value={isLive ? live.text : text}
+                readOnly={reading || voice.listening || isLive}
+                aria-label="Peça ao portal"
+                placeholder={placeholderOf(voice, live)}
+                onFocus={() => {
+                  setOpen(true);
+                  voice.warm();
+                }}
+                onChange={(event) => {
+                  setText(event.target.value);
+                  // Who writes is not going to speak.
+                  voice.rest();
+                }}
+                onKeyDown={onKey}
+              />
+            </div>
             <AloudButton aloud={aloud} />
             {isLive ? (
               <LiveEnd live={live} />
@@ -2507,6 +2747,7 @@ export function AssistantBar({
                 isReading={reading}
                 onLive={live.offered ? live.start : null}
                 onFile={(file) => void assistant.attach(file)}
+                onDeaf={() => assistant.note(UNHEARD.unavailable, 'sorry', true)}
               />
             )}
           </form>

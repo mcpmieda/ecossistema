@@ -62,6 +62,8 @@ const PAGES: Readonly<Record<string, string>> = {
   sala: 'a sala',
   mapa: 'o mapa de lugares',
   notas: 'a tabela de notas',
+  resposta: 'a resposta que você desenhou',
+  nuvem: 'os arquivos do professor',
 };
 /** As many of the grades that wait as are told one by one. */
 const WAITING = 40;
@@ -111,6 +113,11 @@ function nowLines(known: Known, page: string, part: Part | undefined): string[] 
     inSight
       ? `Na tela: ${PAGES[page]} do ${nameOf(group)}, ${seen}. Avaliações do ${term.name} (nome e valor): ${parts.join(', ') || 'nenhuma'}. O professor está em ${part?.name ?? 'nenhuma'}.`
       : `Na tela: ${PAGES[page]}, e nenhuma turma, ${seen}.`,
+    ...(known.seen
+      ? [
+          `O aluno que está na tela, no ${known.seen.term.name}: ${studentLine(known.seen.group, known.seen.student, known, true)}. "Esse", "ele" e "essa nota" são dele.`,
+        ]
+      : []),
     ...(known.work ? [cardTold(known.work)] : []),
     ...(known.waiting ? [waitingTold(known.waiting)] : []),
     ...(known.isAloud ? ['Voz alta: ligada. A página fala um resumo do que você responde.'] : []),
