@@ -1,7 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
-/** How many days are in sight at once. */
-export const IN_SIGHT = 5;
 /** As many more are drawn on each side, for whoever slides to find them there. */
 const NEAR = 10;
 /** As far as the wheel turns for one day, and the mouse goes before it drags. */
@@ -14,13 +12,19 @@ const SETTLES_MS = 400;
  * a day; so do the wheel over the days and the mouse that drags. What is in the days stays out of it: every day
  * has its place in the line (`many`), and only the ones near the sight are drawn.
  */
-export function useDayLine(many: number, start: number) {
+export function useDayLine(
+  many: number,
+  start: number,
+  /** How many are in sight from a day on, once the line is at rest there. */
+  sightFrom: (index: number) => number,
+) {
   const line = useRef<HTMLDivElement>(null);
   const [first, setFirst] = useState(start);
+  const [inSight, setInSight] = useState(() => sightFrom(start));
   /** The first in sight, and where the line is going, which a quick touch goes on from. */
   const seen = useRef(start);
   const goal = useRef(start);
-  const last = Math.max(0, many - IN_SIGHT);
+  const last = Math.max(0, many - inSight);
   const see = (index: number) => {
     if (index === seen.current) return;
     seen.current = index;
@@ -33,35 +37,54 @@ export function useDayLine(many: number, start: number) {
     const isFar = Math.abs(to - seen.current) > NEAR;
     goal.current = to;
     // Far away there is nothing drawn on the way.
-    if (isFar || !width) see(to);
+    if (isFar || !width) {
+      see(to);
+      setInSight(sightFrom(to));
+    }
     const isCalm = isFar || matchMedia('(prefers-reduced-motion: reduce)').matches;
     line.current?.scrollTo?.({ left: to * width, behavior: isCalm ? 'instant' : 'smooth' });
   };
-  const slide = useRef(slideTo);
+  const rest = () => {
+    // Something else stopped it on the way, as the page that got wider: it goes on.
+    if (goal.current !== seen.current) return slideTo(goal.current);
+    setInSight(sightFrom(seen.current));
+  };
+  const own = useRef({ slideTo, rest });
   useLayoutEffect(() => {
-    slide.current = slideTo;
+    own.current = { slideTo, rest };
   });
-  useLayoutEffect(() => {
-    if (line.current) line.current.scrollLeft = start * widthIn(line.current);
-  }, []);
   useEffect(() => {
     const element = line.current!;
     let turned = 0;
+    const width = () => element.scrollWidth / element.childElementCount;
+    /** By the hand it goes where it is taken, and not where it was going. */
+    let isTaken = false;
     const scrolled = () => {
-      const width = element.scrollWidth / element.childElementCount;
-      if (width) see(Math.round(element.scrollLeft / width));
+      if (width()) see(Math.round(element.scrollLeft / width()));
+      if (isTaken) goal.current = seen.current;
+    };
+    const taken = () => {
+      isTaken = true;
     };
     const settled = () => {
-      goal.current = seen.current;
+      isTaken = false;
+      own.current.rest();
     };
+    // It opens where it is asked to, and is still there with the days wider or narrower.
+    const resized = new ResizeObserver(() => {
+      element.scrollLeft = seen.current * width();
+      if (goal.current !== seen.current) own.current.slideTo(goal.current);
+    });
+    resized.observe(element.firstElementChild!);
     /** Sideways it is the browser's own. Up and down it is of the days only over them: elsewhere the page goes on. */
     const wheel = (event: WheelEvent) => {
       const isOver = (event.target as Element).closest('[data-date]') !== null;
-      if (event.ctrlKey || !isOver || Math.abs(event.deltaX) >= Math.abs(event.deltaY)) return;
+      if (Math.abs(event.deltaX) >= Math.abs(event.deltaY)) return taken();
+      if (event.ctrlKey || !isOver) return;
       event.preventDefault();
       turned += event.deltaMode ? event.deltaY * ONE_DAY : event.deltaY;
       if (Math.abs(turned) < ONE_DAY) return;
-      slide.current(goal.current + Math.sign(turned));
+      own.current.slideTo(goal.current + Math.sign(turned));
       turned = 0;
     };
     const press = ({ pointerType, button, clientX }: PointerEvent) => {
@@ -74,6 +97,7 @@ export function useDayLine(many: number, start: number) {
         const gone = (event.clientX - clientX) * scale;
         isDragged ||= Math.abs(gone) > DRAGS;
         if (!isDragged) return;
+        taken();
         element.dataset.dragged = 'true';
         element.scrollLeft = left - gone;
       };
@@ -82,7 +106,8 @@ export function useDayLine(many: number, start: number) {
         removeEventListener('pointerup', release);
         removeEventListener('pointercancel', release);
         if (!isDragged) return;
-        slide.current(seen.current);
+        isTaken = false;
+        own.current.slideTo(seen.current);
         // What was under the mouse was not chosen, and the line holds at a day once it is there.
         const chosen = (event: Event) => event.stopPropagation();
         element.addEventListener('click', chosen, { capture: true });
@@ -101,22 +126,27 @@ export function useDayLine(many: number, start: number) {
     element.addEventListener('scrollend', settled);
     element.addEventListener('wheel', wheel, { passive: false });
     element.addEventListener('pointerdown', press);
+    element.addEventListener('touchmove', taken, { passive: true });
     element.addEventListener('dragstart', held);
     return () => {
+      resized.disconnect();
       element.removeEventListener('scroll', scrolled);
       element.removeEventListener('scrollend', settled);
       element.removeEventListener('wheel', wheel);
       element.removeEventListener('pointerdown', press);
+      element.removeEventListener('touchmove', taken);
       element.removeEventListener('dragstart', held);
     };
   }, []);
   return {
     line,
     first,
+    inSight,
     goal,
     slideTo,
     isStart: first === 0,
     isEnd: first >= last,
-    isNear: (index: number) => index >= first - NEAR && index < first + IN_SIGHT + NEAR,
+    isSeen: (index: number) => index >= first && index < first + inSight,
+    isNear: (index: number) => index >= first - NEAR && index < first + inSight + NEAR,
   };
 }

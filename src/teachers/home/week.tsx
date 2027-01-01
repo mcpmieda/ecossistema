@@ -36,7 +36,7 @@ import { subjectName, subjectObjects } from '../subjects';
 import { toneOf } from '../ui';
 import { isOver, RESOURCES, type BookingsState, type Place } from './bookings';
 import { go } from './pages';
-import { IN_SIGHT, useDayLine } from './day-line';
+import { useDayLine } from './day-line';
 import { agendaDays, DayPicker, markTold, YearCalendar, type Dated } from './year-calendar';
 
 const SHIFTS = [
@@ -425,7 +425,7 @@ function Days({
 }>) {
   const at = placeIn(days, day);
   /** The Tab key stops on the day that is chosen or, when it is not in sight, on the first that is. */
-  const isInSight = at >= line.first && at < line.first + IN_SIGHT;
+  const stop = line.isSeen(at) ? at : line.first;
   const walk = (event: KeyboardEvent<HTMLElement>) => {
     const step = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
     const from = days.indexOf((event.target as HTMLElement).dataset.date ?? '');
@@ -449,7 +449,7 @@ function Days({
           type="button"
           className="tw-date"
           aria-pressed={each === day}
-          tabIndex={index === (isInSight ? at : line.first) ? 0 : -1}
+          tabIndex={index === stop ? 0 : -1}
           data-date={each}
           data-today={each === TODAY}
           data-off={!hasSchool(each)}
@@ -481,7 +481,7 @@ function Days({
       role="group"
       className="tw-line"
       aria-label="Dias"
-      style={{ '--in-sight': IN_SIGHT } as CSSProperties}
+      style={{ '--in-sight': line.inSight } as CSSProperties}
       onKeyDown={walk}
     >
       {days.map((each, index) => (
@@ -515,17 +515,15 @@ function Agenda({
   const { day, lesson: picked } = at;
   const days = useMemo(agendaDays, [SCHOOL.saturdays]);
   /** The day with its week, which begins on the Monday. */
-  const sightOf = (one: string) =>
-    Math.max(placeIn(days, mondayOf(one)), placeIn(days, one) - IN_SIGHT + 1);
-  const line = useDayLine(days.length, sightOf(day));
-  const { first } = line;
-  const isSeen = (one: string) => {
-    const index = placeIn(days, one);
-    return index >= first && index < first + IN_SIGHT;
-  };
+  const sightOf = (one: string) => placeIn(days, mondayOf(one));
+  /** Five days, and six in a week with lessons on the Saturday. */
+  const line = useDayLine(days.length, sightOf(day), (index) =>
+    days[index + 5] === after(days[index]!, 5) ? 6 : 5,
+  );
+  const isSeen = (one: string) => line.isSeen(placeIn(days, one));
   // Chosen here or by a request, it comes into sight.
   useEffect(() => {
-    if (!isSeen(day)) line.slideTo(sightOf(day));
+    if (!isSeen(day) && line.goal.current !== sightOf(day)) line.slideTo(sightOf(day));
   }, [at]);
   const [isOpen, setOpen] = useState(false);
   const [isChoosing, setChoosing] = useState(false);
@@ -543,7 +541,7 @@ function Agenda({
   };
   const today = TODAY.startsWith(String(SCHOOL.year)) ? days[placeIn(days, TODAY)]! : null;
   const isAway = today !== null && (day !== today || !isSeen(today));
-  const sight = days.slice(first, first + IN_SIGHT);
+  const sight = days.slice(line.first, line.first + line.inSight);
   const many = sight.filter(hasSchool).flatMap((one) => lessonsOn(weekdayOf(one))).length;
   const held = bookings.mine.filter((one) => sight.includes(one.day)).length;
   const told = [

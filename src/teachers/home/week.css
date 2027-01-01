@@ -188,6 +188,7 @@
   flex: 0 0 calc(100% / (var(--in-sight) + 0.24));
   padding-right: 6px;
   scroll-snap-align: start;
+  transition: flex-basis 0.25s var(--ease);
 }
 .tw-date {
   display: flex;
