@@ -73,7 +73,7 @@
 .ts-rec td > div > .tr-field {
   height: var(--line);
 }
-.ts-rec em {
+:is(.ts-rec, .ts-year) em {
   padding: 3px 9px;
   border-radius: 8px;
   background: #faf0d9;
@@ -83,11 +83,11 @@
   font-weight: 600;
   white-space: nowrap;
 }
-.ts-rec em[data-tone='passing'] {
+:is(.ts-rec, .ts-year) em[data-tone='passing'] {
   background: var(--passing-soft);
   color: var(--passing);
 }
-.ts-rec em[data-tone='below'] {
+:is(.ts-rec, .ts-year) em[data-tone='below'] {
   background: var(--below-soft);
   color: var(--below);
 }

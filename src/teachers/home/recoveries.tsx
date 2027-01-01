@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { TermIdV1 } from '../../../shared/teachers/panel-v1';
 import type {
   ClassRecoveriesV1,
+  FinalV1,
   RecoveryMarkV1,
   RecoveryStudentV1,
 } from '../../../shared/teachers/portal-v1';
@@ -14,9 +15,9 @@ import { Face } from '../ui';
 import { recoveryPart } from './keeper';
 import './recoveries.css';
 
-const RESULTS: Readonly<
-  Record<RecoveryStudentV1['result'], readonly [text: string, tone: string]>
-> = {
+/** How a year ended, in a word or two, and the colour of it. */
+export const ENDS: Readonly<Record<FinalV1['result'], readonly [text: string, tone: string]>> = {
+  direct: ['Passou', 'passing'],
   'to-come': ['Falta nota', 'waiting'],
   passed: ['Passou', 'passing'],
   failed: ['Não passou', 'below'],
@@ -200,7 +201,7 @@ export function Recoveries({
           </thead>
           <tbody>
             {students.map((student, line) => {
-              const [text, tone] = RESULTS[student.result];
+              const [text, tone] = ENDS[student.result];
               const result = <em data-tone={tone}>{text}</em>;
               const blank = blankIn(student);
               return (

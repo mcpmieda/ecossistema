@@ -234,7 +234,9 @@ export type ClassHistoryV1 = readonly ClassChangeV1[];
 
 /** The absences of this month in the teacher's subject, by class (`PortalClassV1.id`) and by student. They
  * come after the rest (`?faltas=1`), and whoever is not here is not known yet. */
-export type TeachersAbsencesV1 = Readonly<Record<string, Readonly<Record<string, number>>>>;
+export type TeachersAbsencesV1 = Readonly<Record<string, ClassAbsencesV1>>;
+/** Of one class, by student; those of the year (`?faltas-do-ano=<id>`) in the same way. */
+export type ClassAbsencesV1 = Readonly<Record<string, number>>;
 
 export type MarkChangeV1 = { part: string; student: string; from: MarkV1; to: MarkV1 };
 export type RecoveryChangeV1 = {

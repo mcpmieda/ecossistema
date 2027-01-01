@@ -10,8 +10,10 @@ import { echoOf } from './echo';
 const LATE_MS = 2500;
 /** The sound goes on a little in the room. */
 const ROOM_MS = 250;
-/** A browser that never says that it ended: nobody takes longer than this for a letter. */
-const LETTER_MS = 150;
+/** A browser that never says that it ended: nobody takes longer than this to begin, and for a letter. Until then
+ * nothing that is said to the robot is heard. */
+const BEGINS_MS = 1000;
+const LETTER_MS = 90;
 /** Without the school's voice it is not asked for again in a while. */
 const AWAY_MS = 10 * 60_000;
 
@@ -43,7 +45,7 @@ function byBrowser(text: string, ended: () => void): Playing | null {
   const own = new SpeechSynthesisUtterance(text);
   own.lang = 'pt-BR';
   own.voice = browserVoice() ?? null;
-  const timer = setTimeout(ended, 2000 + text.length * LETTER_MS);
+  const timer = setTimeout(ended, BEGINS_MS + text.length * LETTER_MS);
   own.onend = own.onerror = () => {
     clearTimeout(timer);
     ended();

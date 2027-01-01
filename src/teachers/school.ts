@@ -3,6 +3,7 @@ import type { BellShiftV1 } from '../../shared/student-portal-contracts/school-b
 import type { NoticeV1, PeriodIdV1, ResourceV1, TermIdV1 } from '../../shared/teachers/panel-v1';
 import type {
   ElsewhereV1,
+  FinalV1,
   MarkV1,
   MoveV1,
   PartV1,
@@ -73,7 +74,19 @@ export type Term = {
 };
 /** A trimester as one class has it: its activities and assessments, and the parallel test, which
  * takes the place of the assessments and so is not one more of them. */
-export type ClassTerm = Term & { parts: readonly Part[]; parallel?: Part };
+export type ClassTerm = Term & {
+  parts: readonly Part[];
+  parallel?: Part;
+  /** It is the whole year, which is only seen: no grade is typed in it. */
+  year?: ClassYear;
+};
+/** What a class has of the whole year: its trimesters and, by student, how it ended, once the final recovery
+ * begins, and the absences in the subject. Each is null when it could not be read. */
+export type ClassYear = {
+  terms: readonly ClassTerm[];
+  ends?: Readonly<Record<string, FinalV1>> | null;
+  absences?: Readonly<Record<string, number>> | null;
+};
 
 export type Lesson = {
   /** The same in every week. */
@@ -383,8 +396,10 @@ const isReleased = (term: PeriodIdV1, { classId, subject }: SchoolClass) =>
       subjectOf(release.subject) === subject,
   );
 /** Whether grades of the trimester are typed in the class today. */
-export const takesGrades = ({ state, id }: Term, group: SchoolClass) =>
-  state === 'open' || (state === 'closed' && isReleased(id, group));
+export const takesGrades = (
+  { state, id, year }: Term & Pick<ClassTerm, 'year'>,
+  group: SchoolClass,
+) => !year && (state === 'open' || (state === 'closed' && isReleased(id, group)));
 /** Whether the final recoveries of the class are typed today. */
 export const recoversIn = (group: SchoolClass) =>
   SCHOOL.recovery.state === 'open' || (SCHOOL.recovery.state === 'closed' && isReleased(4, group));
@@ -401,6 +416,26 @@ export function classTerm(term: Term, parts: readonly Part[]): ClassTerm {
     ...term,
     parts: own.filter(({ kind }) => kind !== 'paralela'),
     parallel: own.find(({ kind }) => kind === 'paralela'),
+  };
+}
+/** The whole year as one class has it, seen where a trimester is. */
+export function classYear(
+  parts: readonly Part[],
+  { ends, absences }: Omit<ClassYear, 'terms'> = {},
+): ClassTerm {
+  const { annualMaximumMilli, minimumApprovalMilli } = SCHOOL.points;
+  const states = SCHOOL.terms.map(({ state }) => state);
+  return {
+    ...termNow(),
+    name: 'ano',
+    max: annualMaximumMilli / 1000,
+    min: minimumApprovalMilli / 1000,
+    activities: 0,
+    state: states.every((state) => state === states[0]) ? states[0]! : 'open',
+    closesOn: null,
+    days: null,
+    parts: [],
+    year: { terms: SCHOOL.terms.map((term) => classTerm(term, parts)), ends, absences },
   };
 }
 export const markOf = ({ marks }: Pick<Student, 'marks'>, part: string): Mark =>

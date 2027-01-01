@@ -19,7 +19,7 @@ import {
   readBoundedBytes,
   readBoundedJson,
 } from '../../http/security';
-import { readAbsencesV1 } from '../application/teachers/absences-v1';
+import { readAbsencesV1, readYearAbsencesV1 } from '../application/teachers/absences-v1';
 import { aloudSchemaV1, sayAloudV1 } from '../application/teachers/aloud-v1';
 import { askedSchemaV1, keepAskedV1 } from '../application/teachers/asked-v1';
 import { askAssistantV1, assistantRequestSchemaV1 } from '../application/teachers/assistant-v1';
@@ -61,7 +61,11 @@ const answer = (value: unknown, status = 200) =>
   Response.json(value, { status, headers: NO_STORE_HEADERS_V1 });
 
 /** What is read of one class, and of all of them, by its name in the address. */
-const OF_A_CLASS_V1 = { recuperacao: readRecoveriesV1, historico: readClassHistoryV1 };
+const OF_A_CLASS_V1 = {
+  recuperacao: readRecoveriesV1,
+  historico: readClassHistoryV1,
+  'faltas-do-ano': readYearAbsencesV1,
+};
 const OF_ALL_V1 = { faltas: readAbsencesV1, finais: readFinalsV1 };
 
 /** A teacher or, in the place of the one asked for (`professor`), an administrator, in the year asked for

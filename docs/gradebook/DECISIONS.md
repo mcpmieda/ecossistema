@@ -4272,7 +4272,9 @@ não só falando. Clicar em um botão pra confirmar não encerra o ao vivo".
   3; notas em lista, 3,5. Ajusta-se ao ritmo de cada um.
 - **2 minutos sem pedido encerram,** contados do último pedido aceito, e não do último som: o barulho da sala não o mantém aberto.
 - **Nem tudo que se fala na sala é para o robô.** Sem sinal de pedido, ele mostra o que ouviu, não faz nada e não gasta IA.
-- **Navegar, abrir, rolar e fechar é livre por voz. Gravar nota, reserva ou atividade pede a palavra ou o toque:** "sim" solto não grava.
+- **Navegar, abrir, rolar e fechar é livre por voz. Gravar nota, reserva ou atividade pede o sim ou o toque.** Com notas esperando na
+  tela, valem "sim", "quero", "pode" e "grava". O "sim solto não grava" caiu no mesmo dia: "não precisa criar travas para isso não, porque
+  o professor geralmente manda nota ou faz alguma coisa na sala dos professores ou em casa".
 - **"Desligar" é a palavra que encerra** (responsável, 01/01/2027: "coloca 'desligar' ou 'desligar ao vivo' exclusivamente para parar de
   ouvir a pessoa"). "Pode parar" e parecidos não encerram mais: ele continua ouvindo e diz como desligar.
 - **Ele começa calado:** há alunos na sala, e nota é de cada um. Em voz alta, só a pedido (BN-DEC-198).
@@ -4343,6 +4345,10 @@ Muda a BN-DEC-193, que dizia que ele não fala.
 
 - **Liga só a pedido:** "fale em voz alta", "responde falando", "lê pra mim". Vale até ele mandar calar, encerrar o ao vivo ou fechar a
   página.
+- **Antes de gravar, ele pergunta em voz alta** (responsável, 01/01/2027: "se eu falo que é para mudar a nota do aluno [...] ele tem que
+  perguntar, quer mudar essa nota? Aí o professor fala ou aperta no botão"): "Quer que eu mude essa nota?", "São oito notas. Quer que eu
+  lance?". Valem "sim", "quero", "pode", "grava" e o botão. O primeiro nome e a nota
+  podem ser ditos pelo Google (resposta dele no mesmo dia); esta versão ainda pergunta sem eles.
 - **Cala na hora:** "silêncio", "para de falar", "fica quieto", ou o botão. O ao vivo continua ouvindo. Com a voz desligada, "silêncio!" é o
   professor falando com a turma.
 - **Fala só o curto, sem nome de aluno e sem nota:** "São oito alunos. Estão na tela." O resto fica na tela.
@@ -4362,3 +4368,20 @@ Muda a BN-DEC-193, que dizia que ele não fala.
 - **Turmas e salas, no celular:** o nome da turma fica parado à esquerda enquanto a tabela desliza.
 - **Bateria do GitHub:** o PostgreSQL de teste passa da porta 55432 para a 15432. A antiga estava na faixa que o sistema sorteia para outros
   programas, e às vezes já vinha ocupada. Nenhum teste mudou.
+
+## BN-DEC-204 - O botão "Ano" no Portal do Professor
+
+**Responsável, 01/01/2027,** com o print dos três trimestres no alto do portal: "Construir aqui um botão de 'ano' que vê o ano todo por
+turma."
+
+- **Um quarto botão, "Ano",** depois dos trimestres. Trocar de turma ou de página mantém a escolha. Mapa de Sala, Semana e Nuvem não mudam
+  com ele.
+- **Notas:** uma linha por aluno, com os três trimestres, a soma do ano, quanto falta para o mínimo, as faltas do ano na matéria e a
+  situação. Tocar num trimestre abre aquele trimestre, no aluno.
+- **Hoje e Sala:** os mesmos números, do ano: quem está em alerta, o aproveitamento e a régua de pontos.
+- **É só para ver.** Nota se digita no trimestre. Uma nota falada com o "Ano" na tela vai para o trimestre aberto, que aparece para o sim.
+- **Nenhuma conta nova:** a soma é a dos trimestres, sem a recuperação final, como na BN-DEC-161. Com o ano terminado, a recuperação aparece
+  embaixo do trimestre dela, o total depois dela, embaixo da soma, e a situação é a do cálculo do Centro. Antes disso ninguém está aprovado
+  nem reprovado: "Na média", "Abaixo", "Já tem 60,0".
+- **Trimestre sem nota não conta como zero.** Um que fechou com avaliação em branco conta o que foi feito.
+- **Com o "Ano" na tela, o robô responde do ano,** sem perguntar de qual período.
