@@ -82,7 +82,7 @@ export function Line({ line }: Readonly<Pick<OfSubject, 'line'>>) {
           />
         ))}
       </div>
-      <p>{placeText(at, shares.length - 1)}</p>
+      <p>{at < 0 ? 'Ainda sem nota.' : placeText(at, shares.length - 1)}</p>
     </>
   );
 }
