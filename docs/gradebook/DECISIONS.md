@@ -4394,7 +4394,7 @@ Muda a BN-DEC-193, que dizia que ele não fala.
   podem ser ditos pelo Google (resposta dele no mesmo dia); esta versão ainda pergunta sem eles.
 - **Cala na hora:** "silêncio", "para de falar", "fica quieto", ou o botão. O ao vivo continua ouvindo. Com a voz desligada, "silêncio!" é o
   professor falando com a turma.
-- **Fala só o curto.** O resto fica na tela. Era sem nome e sem nota; a BN-DEC-215 mudou.
+- **Fala só o curto.** O resto fica na tela. Era sem nome e sem nota; a BN-DEC-218 mudou.
 - **Ao Google só vão frases de uma lista fechada,** com números, turmas e horas. Cada uma é feita uma vez e fica guardada.
 - **Nunca passa da franquia grátis:** aos 900 mil dos 1 milhão de letras do mês, volta à voz do navegador. É ela que fala também enquanto não
   houver chave ou se o Google falhar.
@@ -4622,7 +4622,7 @@ Além disso, quero fazer eles tipo aquele deslizar do tinder, pra ir para o pró
   passar por dez alunos, e deixa a Sala onde estava.
 - **Nota que não pode ser gravada como está** segura o cartão, para não se perder ao passar.
 
-## BN-DEC-215 - A voz responde com as próprias palavras
+## BN-DEC-218 - A voz responde com as próprias palavras
 
 **Responsável, 01/01/2027:** "Não ficar falando toda hora 'está na tela', porque fica muito robotizado. Pode falar outras coisas, ou interagir
 mesmo com a página, falar com as suas palavras, e não palavras só gravadas." Muda a BN-DEC-198 no que pode ser dito.
