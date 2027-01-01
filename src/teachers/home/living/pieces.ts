@@ -412,10 +412,11 @@ function parts(people: readonly Somebody[], of: MeasureV1['of'], period: Period)
   if (!worst || !best || worst === best) return null;
   const [low, high] = [worst, best].map(({ share }) => shareText(share! * 100));
   const isLevel = best.share! - worst.share! < ALIKE;
+  const near = low === high ? low : `de ${low} a ${high}`;
   return {
     id: 'parts',
     say: isLevel
-      ? `Vão quase igual em todas: de ${low} a ${high} do valor de cada uma.`
+      ? `Vão quase igual em todas: ${near} do valor de cada uma.`
       : `O que mais pesa é ${worst.name}: ${low} do valor. O melhor é ${best.name}, com ${high}.`,
     chart: {
       kind: 'bars',

@@ -75,7 +75,7 @@ const OF_THE_REST = setOf(
   projeto projetor video horario horarios reservou reservado reservei livre livres usar consegui cancelei
   grava gravar salva salvar desfaz desfazer apaga apagar exclui excluir arquivo arquivos pasta pastas foto fotos
   voz zero site portal aprende ensina ensinar ensino porao andar desco subo alem dinamica pedir perguntar
-  toda inteira certo beleza joia criou ouvindo escutando tabela planilha desenha desenhar`,
+  toda inteira compara comparar comparacao diferenca lado certo beleza joia criou ouvindo escutando tabela planilha desenha desenhar`,
 );
 /** Every word of the names of the assessments and the subjects. */
 const ofTheSchool = ({ termOf, group }: Known) =>
