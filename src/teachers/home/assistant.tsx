@@ -231,7 +231,7 @@ type Answer = {
   /** The classes whose rooms are lit in the school while it is told. */
   rooms?: readonly string[];
   /** The lesson it is about. */
-  lesson?: Reading['lessons'];
+  lesson?: NonNullable<Reading['lessons']>;
   /** It is to answer out loud from now on, or only here. */
   aloud?: boolean;
 };

@@ -39,7 +39,10 @@ export function useAloud(
   latest.current = quiet;
   useEffect(() => {
     mouth.on({ change: setSpeaking, silenced: () => latest.current() });
-    return () => mouth.hush();
+    return () => {
+      mouth.hush();
+      mouth.isOn = false;
+    };
   }, [mouth]);
   const isNeeded = isOn || isLive;
   useEffect(() => {
