@@ -1020,6 +1020,14 @@ describe('the robot’s field', () => {
       if (way) expect(screen.getByRole('button', { name: way })).toBeTruthy();
       else expect(document.querySelector('.ta-cards')).toBeNull();
     });
+    it('answers what is asked while grades wait, and changes none of them', async () => {
+      open('notas');
+      await say('na prova o 2 tirou 8', 'Mudar Breno de 7,0 para 8,0?');
+      await ask('o 2 tirou 7 na prova?');
+      expect(await screen.findByText('Sim, Breno tem 7,0 em Prova.')).toBeTruthy();
+      await press('Fechar');
+      expect(waiting()).toBe('Mudar Breno de 7,0 para 8,0?');
+    });
     it('asks whether to change the grade that is there, and only then does', async () => {
       open('notas');
       await ask('o 2 tirou 8 na prova?');

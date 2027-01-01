@@ -92,8 +92,8 @@ const IS_TOLD = asStarts(
 
 /** Whether the words alone are of a question. */
 function isQuestion(said: string): boolean {
-  if (TO_AGREE.test(said)) return true;
   const isOrder = IS_TOLD.test(said);
+  if (TO_AGREE.test(said)) return !isOrder;
   if (AT_THE_END.test(said)) return !isOrder && said.includes(' ');
   for (const [begins, unless] of BEGINS) {
     const [first] = begins.exec(said) ?? [];
