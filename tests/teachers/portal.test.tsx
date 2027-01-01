@@ -1120,7 +1120,8 @@ describe('the robot’s field', () => {
         await press('Gravar');
         await vi.waitFor(() => expect(field()).toContain('1 nota lançada'));
       }
-      await press('Desfazer');
+      // The sheet has a "Desfazer" of its own.
+      await ask('desfaz');
       await ask('o 27 tirou 7 na prova?');
       expect(await screen.findByText('Sim, Camila tem 7,0 em Prova.')).toBeTruthy();
     });
