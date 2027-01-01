@@ -4,7 +4,7 @@ import type { PartV1, TeachersPortalAnswerV1 } from '../../../../shared/teachers
 import { classOf } from '../../school';
 import { saveChange } from '../../server';
 import { whyNot } from '../activity';
-import type { Known } from '../answers';
+import { Unanswered, type Known } from '../answers';
 import { askedOf, changeOf, drafted, isReady, toldOf, type Draft } from './draft';
 
 type Parts = Readonly<Record<string, readonly PartV1[]>>;
@@ -41,11 +41,16 @@ export function useNewWork(onSaved: (parts: Parts) => void) {
     draft,
     problem,
     busy,
-    /** What was said, in a new one or in the one that is open: what the robot says of it. */
-    write: (action: ActionV1<'activity'>, known: Known): string => {
-      const next = drafted(action, known, latest.current);
-      put(next);
-      return askedOf(next);
+    /** What was said, in a new one or in the one that is open: what the robot says of it, or why it cannot be. */
+    write: (action: ActionV1<'activity'>, known: Known): { said: string } | { why: string } => {
+      try {
+        const next = drafted(action, known, latest.current);
+        put(next);
+        return { said: askedOf(next) };
+      } catch (cause) {
+        if (cause instanceof Unanswered) return { why: cause.message };
+        throw cause;
+      }
     },
     /** By hand. */
     change: (change: Partial<Draft>) => latest.current && put({ ...latest.current, ...change }),

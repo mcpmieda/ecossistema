@@ -240,6 +240,13 @@ function PartsWindow({
   );
 }
 
+/** "Sábado" or "domingo", when a day is one of them. */
+export function weekendOf(day: string): 'sábado' | 'domingo' | null {
+  const weekday = dateOf(day).getDay();
+  if (weekday === 0) return 'domingo';
+  return weekday === 6 ? 'sábado' : null;
+}
+const dayTold = (day: string) => [longDay(dateOf(day)), weekendOf(day)].filter(Boolean).join(', ');
 /** What is wrong with the period, or what it says; nothing while there is no day. */
 function periodOf(from: string | null | undefined, to: string | null | undefined) {
   if (from === undefined || to === undefined) return { problem: 'Esse dia não existe.' };
@@ -248,9 +255,7 @@ function periodOf(from: string | null | undefined, to: string | null | undefined
   if (!start || !end) return {};
   return {
     text:
-      start === end
-        ? `Só no dia ${longDay(dateOf(start))}.`
-        : `De ${longDay(dateOf(start))} a ${longDay(dateOf(end))}.`,
+      start === end ? `Só no dia ${dayTold(start)}.` : `De ${dayTold(start)} a ${dayTold(end)}.`,
   };
 }
 /** The activities of a trimester but one, what they are worth and what is left to give. */

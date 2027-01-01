@@ -5,7 +5,7 @@ import { classOf, SCHOOL } from '../../school';
 import { subjectName } from '../../subjects';
 import { ActivityFields, ClassesFor, hasRoom, NO_ROOM, typedIn } from '../activity';
 import { together } from '../measures';
-import { chosenOf, isReady, placesOf, sameNamed } from './draft';
+import { chosenOf, isReady, placesOf, sameNamed, weekendsIn } from './draft';
 import type { NewWork } from './use-new-work';
 import './card.css';
 
@@ -23,6 +23,7 @@ export function NewWorkCard({
   const [tight = places[0]!] = chosenOf(draft);
   const { max } = typedIn(draft, tight.term);
   const same = sameNamed(draft);
+  const [weekend] = weekendsIn(draft);
   const warning =
     problem ||
     (same.length ? `O ${together.format(same)} já tem uma atividade com esse nome.` : '');
@@ -72,7 +73,7 @@ export function NewWorkCard({
             Cancelar
           </Button>
           <Button type="submit" form={form} isDisabled={!isReady(draft)} isPending={busy}>
-            Gravar
+            {weekend ? `Gravar no ${weekend.name}` : 'Gravar'}
           </Button>
         </footer>
       </section>

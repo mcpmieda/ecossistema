@@ -5,6 +5,7 @@ import {
   classTerm,
   DAY_NAMES,
   dateOf,
+  firstWord,
   longDay,
   SCHOOL,
   takesGrades,
@@ -12,7 +13,7 @@ import {
   type SchoolClass,
   type Term,
 } from '../../school';
-import { hasRoom, POINTS, typedIn, type ClassHere, type Typed } from '../activity';
+import { hasRoom, POINTS, typedIn, weekendOf, type ClassHere, type Typed } from '../activity';
 import { ALL, groupsCalled, Unanswered, type Known } from '../answers';
 import { capital, nameOf, together } from '../measures';
 
@@ -90,6 +91,16 @@ function termFor(
   }
   return term.id;
 }
+/** "{7A:4} e Golias", as Claude read it, with the name back: who it is of does not matter here. */
+const withNames = (name: string, { grades }: Known) =>
+  name.replace(
+    /\{?\b(\w+):(\d+)\}?(?:\|\{?\w+:\d+\}?)*/gu,
+    (ref, label: string, number: string) => {
+      const group = SCHOOL.classes.find((one) => one.label === label);
+      const who = group && grades[group.id]!.find((one) => one.number === Number(number));
+      return who ? firstWord(who.name) : ref;
+    },
+  );
 const isOfYear = (day: string) => day.startsWith(`${SCHOOL.year}-`);
 /** A new one with what was said, or the one that waits with what changes in it. */
 export function drafted(action: ActionV1<'activity'>, known: Known, now: Draft | null): Draft {
@@ -99,7 +110,7 @@ export function drafted(action: ActionV1<'activity'>, known: Known, now: Draft |
   const classes = said.length || now ? said : usual.length === 1 ? usual : [];
   const open = classes.filter((group) => takesGrades(termIn(term, group), group));
   const [from, to] = [action.from, action.to].filter((day) => day && isOfYear(day)).sort();
-  const name = action.name.trim().slice(0, LONGEST);
+  const name = withNames(action.name, known).trim().slice(0, LONGEST);
   return {
     term,
     classes: open.length ? open.map(({ id }) => id) : (now?.classes ?? []),
@@ -153,13 +164,25 @@ function wrongIn(draft: Draft): string | null {
     return `${where} só tem ${POINTS.format(free)} para distribuir. Quanto vale?`;
   return period.problem ?? null;
 }
+/** The days of it that are of a weekend: they seldom are the right ones, and the teacher is asked. */
+export const weekendsIn = ({ from, to }: Pick<Draft, 'from' | 'to'>) =>
+  [...new Set([from, to])].flatMap((day) => {
+    const name = day && weekendOf(day);
+    return day && name ? [{ day, name }] : [];
+  });
 /** What the robot says while it waits: what is wrong, what is missing or whether it may go. */
 export function askedOf(draft: Draft): string {
   const wrong = wrongIn(draft);
   if (wrong) return wrong;
   const lacks = lacksIn(draft).map((one) => ASKED[one]);
   if (lacks.length) return `${capital(together.format(lacks))}?`;
-  return `${toldOf(draft).join(', ')}. Posso gravar?`;
+  const told = `${toldOf(draft).join(', ')}.`;
+  const weekends = weekendsIn(draft).map(
+    ({ day, name }) => `o dia ${longDay(dateOf(day))} é um ${name}`,
+  );
+  return weekends.length
+    ? `${told} ${capital(together.format(weekends))}. Gravo assim mesmo?`
+    : `${told} Posso gravar?`;
 }
 /** Whether the school may take it as it is. */
 export const isReady = (draft: Draft): boolean =>

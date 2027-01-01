@@ -1,7 +1,7 @@
 import { invented, NOW } from './invented-school';
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { Known } from '../../src/teachers/home/answers';
-import { drafted, type Draft } from '../../src/teachers/home/new-work/draft';
+import { askedOf, drafted, type Draft } from '../../src/teachers/home/new-work/draft';
 import { replyIn, workIn } from '../../src/teachers/home/new-work/reading';
 import { classTerm, openSchool, SCHOOL } from '../../src/teachers/school';
 
@@ -56,7 +56,13 @@ const table = (cases: Record<string, string | null>, now: () => Draft | null = (
 describe('a new activity asked for', () => {
   it('is understood as teachers say it', () => {
     table({
-      'cria para mim uma atividade nova o nome dela é kaedi ela vai valer cinco pontos': 'kaedi|5',
+      'cria para mim uma atividade nova o nome dela é kaedi ela vai valer cinco pontos': 'CAED|5',
+      'cria uma atividade chamada Caedi 2 valendo 5 pontos': 'CAED 2|5',
+      'registra uma atividade pra mim sarau poético 10 pontos dia 12': 'sarau poético|10|03-12',
+      'cria uma atividade lendas do folclore vale cinco pontos no período de 5 a 9 de abril':
+        'lendas do folclore|5|04-05..04-09',
+      'cria o glossário valendo 3 pontos': 'glossário|3',
+      'faz uma atividade nova aqui pro 7C': '|||7C',
       'Cria pra mim uma atividade nova, o nome dela é Mapa do relevo, vai valer cinco pontos.':
         'Mapa do relevo|5',
       'cria uma atividade': '',
@@ -101,9 +107,14 @@ describe('a new activity asked for', () => {
       'cria uma atividade chamada ditado depois de amanhã': 'ditado||03-12',
       'cria uma atividade chamada ditado na quarta': 'ditado||03-17',
       'cria uma atividade chamada ditado na segunda que vem': 'ditado||03-15',
+      'cria uma atividade chamada ditado na sexta que vem': 'ditado||03-19',
+      'cria uma atividade chamada ditado daqui a duas semanas': 'ditado||03-24',
+      'cria uma atividade chamada ditado dia 25': 'ditado||03-25',
+      'cria uma atividade chamada ditado de 3 de maio até dia 14': 'ditado||05-03..05-14',
       'cria uma atividade chamada ditado na sexta da semana que vem': 'ditado||03-19',
       'cria uma atividade chamada ditado que foi dia 5': 'ditado||03-05',
-      'cria uma atividade chamada ditado para entregar dia 5': 'ditado||04-05',
+      'cria uma atividade chamada ditado para entregar dia 5': 'ditado||03-05',
+      'cria uma atividade chamada ditado para entregar dia 1': 'ditado||04-01',
       'cria uma atividade chamada ditado dia 15 do mês que vem': 'ditado||04-15',
       'cria uma atividade chamada ditado do dia 15 ao dia 20': 'ditado||03-15..03-20',
       'cria uma atividade chamada ditado de 15 a 20 de abril': 'ditado||04-15..04-20',
@@ -127,10 +138,10 @@ describe('a new activity asked for', () => {
       'adicione mais uma atividade no sétimo B com nome ditado, valor 2, data 15/03':
         'ditado|2|03-15|7B',
       'cria uma atividade para casa valendo 1 ponto': 'Atividade para casa|1',
-      'cria uma atividade de leitura dia primeiro de abril vale 3': 'Atividade de leitura|3|04-01',
+      'cria uma atividade de leitura dia primeiro de abril vale 3': 'leitura|3|04-01',
       'cria uma coluna nova chamada participação valendo 5': 'participação|5',
-      'cria a atividade de leitura valendo 3 pontos no 7B': 'Atividade de leitura|3||7B',
-      'nova atividade maquete 5 pontos': null,
+      'cria a atividade de leitura valendo 3 pontos no 7B': 'leitura|3||7B',
+      'nova atividade maquete 5 pontos': 'maquete|5',
       'cria uma atividade chamada teatro valendo 10 pontos pros dois sétimos': null,
       'cria uma atividade chamada teatro valendo dez com entrega dia 30': 'teatro|10|03-30',
       'cria uma atividade chamada teatro valendo 10 pontos na próxima segunda': 'teatro|10|03-15',
@@ -161,6 +172,13 @@ describe('a new activity asked for', () => {
       'quem está abaixo?': null,
       'vale 5 pontos': null,
       'quantos pontos a atividade nova vale?': null,
+      'faz uma atividade com cinco questões sobre crase': null,
+      'acrescenta 1 ponto em todos': null,
+      'adiciona 2 pontos pro Davi': null,
+      'cria uma nota de participação valendo cinco': null,
+      'a atividade Caderno vale 5 pontos': null,
+      'atividade Caderno vale 5 pontos': null,
+      'cria um teste valendo 10 pontos': null,
       'cria uma atividade chamada leitura só se der tempo': null,
       'cria uma atividade chamada leitura valendo 5 pontos e avisa os alunos': null,
       'cria uma atividade valendo 10 por cento da nota': null,
@@ -217,6 +235,11 @@ describe('what changes in the one that waits', () => {
         'coloca o nome de mapa mudo': 'mapa mudo',
         'não, o nome é mapa mudo, vale 3 e é dia 16': 'mapa mudo|3|03-16',
         'vai do dia 15 até o dia 19': '||03-15..03-19',
+        'não vale 3 vale 4': '|4',
+        'não é sexta é sábado': '||03-13',
+        'deixa até o dia 26': '||03-12..03-26',
+        'inclui o oitavo A': '|||7A+8A',
+        'renomeia para “Os pontos cardeais”': 'Os pontos cardeais',
         'em todas as turmas': '|||todas',
         'do dia 15 ao dia 19': '||03-15..03-19',
       },
@@ -234,7 +257,7 @@ describe('what changes in the one that waits', () => {
         'quantas faltas o Davi tem': null,
         'reserva o projetor pra sexta': null,
         'muda pra 3 ou 4': null,
-        'não vale 3 vale 4': null,
+        'bota o sete c também': null,
         'mais um ponto': null,
         'quem está abaixo?': null,
         'o Davi tirou 8': null,
@@ -256,7 +279,7 @@ describe('what changes in the one that waits', () => {
         'é mapa do relevo': 'mapa do relevo',
         'mapa do relevo, 5 pontos, dia 15': 'mapa do relevo|5|03-15',
         'mapa do relevo vale 5 pontos pra sexta': 'mapa do relevo|5|03-12',
-        kaedi: 'kaedi',
+        kaedi: 'CAED',
         '5': '|5',
         'quem está abaixo?': null,
         'quem está abaixo': null,
@@ -267,34 +290,75 @@ describe('what changes in the one that waits', () => {
     );
     table({ '15': '||03-15', sexta: '||03-12' }, () => draft({ from: null }));
   });
+  it('is of the day beside the one there is, when only its name is said', () => {
+    const far = () => draft({ from: '2027-04-24' });
+    table(
+      { 'não, é sexta': '||04-23', 'muda pra segunda': '||04-26', 'pra próxima sexta': '||03-12' },
+      far,
+    );
+  });
   it('is saved, given up or put right in a few words', () => {
-    const all = (wanted: string, ...said: string[]) =>
-      expect(said.map((one) => [one, replyIn(one)])).toEqual(said.map((one) => [one, wanted]));
-    all(
-      'save',
+    const all = (wanted: string | null, said: readonly string[], now = draft()) =>
+      expect(said.map((one) => [one, replyIn([one], known, now)])).toEqual(
+        said.map((one) => [one, wanted]),
+      );
+    all('save', [
       'sim',
-      'grava',
+      'Grava!',
       'pode gravar',
       'isso mesmo',
-      'sim pode criar',
+      'sim, pode criar',
       'salva a atividade',
-      'ok grava ai',
-    );
-    all(
-      'drop',
+    ]);
+    all('save', ['ok, grava aí', 'pode ser', 'tá bom', 'aham', 'com certeza', 'isso, 5 pontos']);
+    all('drop', [
       'cancela',
-      'nao quero mais',
-      'deixa pra la',
+      'não quero mais',
+      'deixa pra lá',
       'descarta a atividade',
       'pode cancelar',
+    ]);
+    all('wrong', ['não', 'tá errado']);
+    all(null, [
+      'não grava',
+      'grava 8 pro Davi',
+      'sim, muda pra 3',
+      'criar outra',
+      'é sábado mesmo',
+      '5 pontos',
+    ]);
+    const weekend = draft({ from: '2027-04-24' });
+    all(
+      'save',
+      ['é sábado mesmo', 'no sábado', 'sim, é sábado letivo', 'grava assim mesmo'],
+      weekend,
     );
-    all('wrong', 'nao', 'ta errado');
-    for (const said of ['nao grava', 'grava 8 pro davi', 'sim muda pra 3', 'criar outra'])
-      expect([said, replyIn(said)]).toEqual([said, null]);
+    all('save', ['é dia 24 de abril mesmo', 'pode gravar no sábado sim'], weekend);
+    all(null, ['não, é domingo', 'não é sábado', 'é sexta', 'sábado que vem'], weekend);
   });
 });
 
 describe('the one that waits', () => {
+  const ready = (from: string, to: string | null = null): Draft => ({
+    term: 1,
+    classes: ['3'],
+    name: 'CAED',
+    worth: '5',
+    from,
+    to,
+    told: 1,
+  });
+  it('asks before it goes on a weekend', () => {
+    expect(askedOf(ready('2027-03-12'))).toBe(
+      '“CAED”, 5 pontos, sexta, 12 de março, para o 7A. Posso gravar?',
+    );
+    expect(askedOf(ready('2027-03-13'))).toBe(
+      '“CAED”, 5 pontos, sábado, 13 de março, para o 7A. O dia 13 de março é um sábado. Gravo assim mesmo?',
+    );
+    expect(askedOf(ready('2027-03-13', '2027-03-14'))).toContain(
+      'O dia 13 de março é um sábado e o dia 14 de março é um domingo. Gravo assim mesmo?',
+    );
+  });
   it('keeps what was there', () => {
     const one = drafted(workIn(['cria uma atividade'], known, null) as never, known, null);
     expect(one).toMatchObject({ classes: ['3'], name: '', worth: '', from: null, term: 1 });
