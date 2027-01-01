@@ -57,7 +57,12 @@ export function RoomPicture({
       ref={own}
       className={`tr-photo ${className}`}
       data-on={isOn}
-      style={{ maskImage: mask || undefined, '--bare': `url("${plan.bare}")` } as CSSProperties}
+      style={
+        {
+          maskImage: mask || undefined,
+          '--bare': plan.bare && `url("${plan.bare}")`,
+        } as CSSProperties
+      }
     >
       <img {...file} src={plan.light} />
       {plan.bare ? <img {...file} src={plan.bare} hidden /> : null}
@@ -73,6 +78,7 @@ export function RoomPicture({
                   top: `${(100 * top) / plan.height}%`,
                   width: `${(100 * wide) / plan.width}%`,
                   height: `${(100 * high) / plan.height}%`,
+                  // Six by six: from the first cell to the last there are five steps.
                   backgroundPosition: `${column * 20}% ${row * 20}%`,
                 }}
               />

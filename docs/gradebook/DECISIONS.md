@@ -4167,3 +4167,12 @@ no mesmo dia: "preciso que seja alunos reais [...]. Todas as funções do centro
 - **Arquivos:** uma foto nova pode entrar pelo teste, e nenhum arquivo da escola sai por ele. O que entrou fica guardado depois que o teste
   é excluído, sem ninguém que o mostre.
 - Quem já esteve no Portal do Aluno, os pedidos feitos ao robô e os avisos ainda não entregues não são copiados.
+
+## BN-DEC-189 - Carteira sem aluno fica sem material
+
+**Responsável, 31/12/2026**, com o print de uma turma pequena: "Cadeiras de alunos que não existem com material. Deixe elas sem
+material. Não só nessa turma né, de forma geral".
+
+- Caderno, mochila, estojo e garrafa só aparecem com um aluno sentado ali: na Sala, no Mapa de Sala, na cena "em alerta" da página Hoje e
+  no voo da escola. A mesa do professor continua com os livros dela.
+- Na cena "em alerta", cada aluno fica na carteira do Mapa de Sala, e a do xerife, vazia.
