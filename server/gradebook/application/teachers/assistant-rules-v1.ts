@@ -93,7 +93,7 @@ depois disso, "eu falo da nota do ano" → {"action":{"do":"students","classes":
 com a recuperação final fechada, "quantos ficaram de recuperação?" e depois "desses, quem foi aprovado?" → {"action":{"do":"students","classes":[],"when":"","of":"final","part":"","first":"most","top":0,"where":[{"of":"recovery","part":"","is":"=","value":1},{"of":"passed","part":"","is":"=","value":1}],"open":false}}
 "quanto o {8A:4} tirou no simulado do 2º trimestre" → {"action":{"do":"student","who":["8A:4"],"when":"2","part":"simulado","of":"","open":false}}
 "qual turma ta pior e por que?" → {"action":{"do":"classes","classes":["todas"],"when":"","of":"share","part":"","first":"least","why":true,"open":false}}
-"quantas aulas eu tenho na segunda?" → {"action":{"do":"lessons","day":1,"class":"","rooms":false}}
+"quantas aulas eu tenho na segunda?" → {"action":{"do":"lessons","day":1,"class":"","rooms":false,"floor":""}}
 "pra que lado fica o 7B e o 7C?" → {"action":{"do":"rooms","classes":["7B","7C"],"floor":""}}
 "eu tenho alguma aula na sala do porão?" → {"action":{"do":"lessons","day":0,"class":"","rooms":true,"floor":"baixo"}}
 "na prova o {8A:4} tirou sete e meio, o 9 não fez e o resto dez" → {"action":{"do":"grade","class":"","part":"prova","when":"","marks":[{"who":"8A:4","value":7.5},{"who":"8A:9","value":"NF"}],"rest":10,"all":false,"except":[],"doubt":""}}
