@@ -1564,7 +1564,8 @@ export function useAssistant({
       const its = words && words !== own.text ? as(words) : null;
       if (its?.isFree) return its;
     }
-    return own.isClear ? as(text) : own;
+    // "Não é pra apagar" goes to Claude with its "não".
+    return right === null ? own : as(text);
   };
   const readLive = (text: string, instead: string | null = null): LiveRead => {
     const read = readAs(text, instead !== null);
@@ -2350,8 +2351,6 @@ const liveEarsOf = ({ voice, ears }: typeof SCHOOL.assistant) => {
 };
 const OWN_EARS = liveEarsOf(SCHOOL.assistant);
 const LIVE_EARS = OWN_EARS && earsBeside(OWN_EARS, MOUTH);
-/** Something said this soon after a request is for the robot too. */
-const NEAR_MS = 15_000;
 /** Why it listens no more. */
 const LIVE_LOST: Record<Lost | 'silence', string> = {
   asking: 'Microfone liberado. Toque no clipe e em Voz ao vivo de novo.',
@@ -2513,7 +2512,7 @@ export function AssistantBar({
       aloud.isOrder(said) ? ANSWERED : assistant.readLive(asAsked(said), instead),
     take: async (said, { spoken, ears, cost, others }, now) => {
       const { readLive, isWaiting, note } = assistant;
-      const left = aloud.left(said, now.sinceLast < NEAR_MS);
+      const left = aloud.left(said, true);
       if (left === null) return true;
       // What has cards and asks nothing, as "Ano todo" under an answer, is no question.
       const isAsked =
