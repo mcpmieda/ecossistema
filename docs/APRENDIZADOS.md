@@ -28,7 +28,7 @@ O que já se aprendeu trabalhando neste repositório, para ninguém descobrir de
 
 ## Testes, CI e publicação
 
-- **Tipos: `npm run typecheck`.** `npx tsc --noEmit -p .` e `-p tsconfig.app.json` saem limpos mesmo com erro.
+- **Tipos: `npm run typecheck`.** `npx tsc --noEmit -p .` e `-p tsconfig.app.json` saem limpos mesmo com erro. Antes da bateria final, refaça do zero (`npx tsc -b tsconfig.server.json --force`): o que ele guarda de uma vez para a outra já deixou passar um erro que só o CI viu.
 - **Sonar com zero apontamento antes de a análise terminar não prova nada.** Espere "SonarCloud Code Analysis" aparecer como aprovado.
 - **Teste que não fecha o banco de mentira** come vários GB: feche no `afterEach`.
 - **Teste que depende do dia: prove com `scripts/ci/clock-ahead.sh <dias>`,** e não lendo o código. Um conserto revisado e com CI verde continuou falhando em 01/01/2028, porque ninguém o rodou naquela data.
@@ -72,6 +72,7 @@ O que já se aprendeu trabalhando neste repositório, para ninguém descobrir de
 - **`SELECT id::text … ORDER BY id` ordena como texto:** no PostgreSQL o nome vale para a coluna que sai. Escreva `ORDER BY m.id`. O "O que mudou" do OneDrive ficou fora de ordem por isso.
 - **Prove com arquivo de verdade, e não só com o inventado.** As provas da escola usam muito a numeração automática do Word, que não está no texto: sem ela, o robô não achava "a questão 3" em um terço delas.
 - **No Word, a caixa de texto está escrita duas vezes** (`mc:Choice` e `mc:Fallback`): mudar só uma deixa o texto velho em quem lê a outra. Use `bothOf`, em `robot/pages.ts`.
+- **Um `.docx` de mala direta guarda o nome do último aluno** em cinco lugares: o campo (duas vezes, na caixa de texto), o topo da página, o título nas propriedades e a miniatura. Antes de copiar ou mandar, `clean` (`robot/cleaning.ts`).
 - **A figura solta de uma prova costuma estar presa ao parágrafo da questão de cima.** De quem ela é se sabe por onde aparece, e não por quem a segura (`robot/figures.ts`).
 - **Ler um `.docx` sem entrar em `rPr` e `pPr`** corta metade do tempo: o Word põe cada palavra num pedaço, com o formato repetido.
 - **Uma cópia que a Microsoft faz não devolve o id na resposta:** ele vem depois, no endereço de `Location`. Quem precisa saber de quem é a cópia tem de esperar por ele.
