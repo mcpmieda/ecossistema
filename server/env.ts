@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { TEACHERS_ADDRESS_V1 } from '../shared/teachers/portal-v1';
 
 const RUNTIME_ENVIRONMENTS = ['local', 'preview', 'production'] as const;
 export type RuntimeEnvironment = (typeof RUNTIME_ENVIRONMENTS)[number];
@@ -60,7 +61,6 @@ export type RuntimeEnv = Omit<
   };
 
 const PRODUCTION_ORIGIN = 'https://admin.escolaieda.com';
-const PRODUCTION_TEACHERS_ORIGIN = 'https://pro.escolaieda.com';
 
 const envSchema = z
   .object({
@@ -74,7 +74,7 @@ const envSchema = z
     GROUP_APOIO_ID: z.string().uuid(),
     GROUP_VISITANTE_ID: z.string().uuid(),
     OFFICIAL_ORIGIN: z.string().url(),
-    TEACHERS_ORIGIN: z.literal(PRODUCTION_TEACHERS_ORIGIN).optional(),
+    TEACHERS_ORIGIN: z.literal(TEACHERS_ADDRESS_V1).optional(),
     WEB_CREDENTIAL_A: z.string().min(256).optional(),
     WEB_CREDENTIAL_B: z.string().min(256).optional(),
     GRAPH_CREDENTIAL_A: z.string().min(256).optional(),

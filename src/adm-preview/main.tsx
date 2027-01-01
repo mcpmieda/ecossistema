@@ -15,7 +15,7 @@ import { previewAuditV1 } from './audit-preview-v1';
 import { previewFullscreenV1 } from './fullscreen-preview-v1';
 import { previewOneDriveSyncV1 } from './onedrive-sync-preview-v1';
 import { previewPhotosV1 } from './photos-preview-v1';
-import { previewAccountsV1 } from './accounts-preview-v1';
+import { previewAccountsV1, previewTeachersAccountsV1 } from './accounts-preview-v1';
 import { previewGroupsV1 } from './groups-preview-v1';
 import { previewLockApiV1, previewLockV1 } from './lock-preview-v1';
 
@@ -191,6 +191,7 @@ function previewLetterheadV1(init: RequestInit | undefined): Response {
   return new Response(null, { status: 204 });
 }
 
+previewTeachersAccountsV1();
 /** The parts of Configurações that take one request and answer it. */
 const SETTINGS_V1 = new Map<string, (body: string) => { status: number; value: object }>([
   [GROUPS_PATH_V1, (body) => previewGroupsV1(body)],

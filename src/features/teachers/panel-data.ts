@@ -45,10 +45,11 @@ export async function askSecondAssessment(
   return (await response.json()) as SecondAssessmentClassV1[];
 }
 
+type Asked = Record<string, string | null | undefined>;
 /** Lines that come a page at a time, from the newest. */
-async function askLines<Line>(year: number, asked: Record<string, string | null>): Promise<Line[]> {
+async function askLines<Line>(year: number, asked: Asked): Promise<Line[]> {
   const query = new URLSearchParams({ ano: String(year) });
-  for (const [name, value] of Object.entries(asked)) if (value !== null) query.set(name, value);
+  for (const [name, value] of Object.entries(asked)) if (value) query.set(name, value);
   const response = await fetch(`${TEACHERS_PANEL_PATH_V1}?${query}`, {
     credentials: 'same-origin',
   });
@@ -65,7 +66,7 @@ export type Pages<Line> = {
 };
 /** The pages of a list, begun again when what is asked for changes. */
 function usePages<Line extends { id: string }>(
-  asked: Record<string, string | null>,
+  asked: Asked,
   size: number,
 ): Pages<Line> {
   const { year } = usePanel().panel;
@@ -80,7 +81,7 @@ function usePages<Line extends { id: string }>(
       const mine = turn.current;
       setFailed(false);
       try {
-        const of = JSON.parse(what) as typeof asked;
+        const of = JSON.parse(what) as Asked;
         const page = await askLines<Line>(year, { ...of, antes: before.at(-1)?.id ?? null });
         if (mine === turn.current)
           setFound({ lines: [...before, ...page], more: page.length === size });
@@ -101,18 +102,22 @@ function usePages<Line extends { id: string }>(
     next: () => void ask(found?.lines ?? []),
   };
 }
-/** The history of the grades: of a class, of a subject or of all. */
-export const useMarkHistory = (turma: string | null, materia: string | null) =>
-  usePages<MarkHistoryV1>({ historico: '1', turma, materia }, MARK_HISTORY_PAGE_V1);
+/** The history of the grades: of a class, of a subject, by a teacher or of all. */
+export const useMarkHistory = (of: { turma?: string; materia?: string; professor?: string }) =>
+  usePages<MarkHistoryV1>({ historico: '1', ...of }, MARK_HISTORY_PAGE_V1);
 /** What a teacher asked of the robot, and only what was understood by whom. */
 export const useAsked = (oid: string, quem: AskedLineV1['by'] | null) =>
   usePages<AskedLineV1>({ pedidos: oid, quem }, ASKED_PAGE_V1);
 
+/** What is looked at of a teacher in their record. */
+export type RecordTab = 'qr' | 'notas' | 'robo' | 'conta';
 export type PanelValue = {
   panel: TeachersPanelV1;
   busy: boolean;
   /** Whether it was saved. */
   change: (change: TeachersPanelChangeV1) => Promise<boolean>;
+  /** Opens the record of who used the portal, on one of its tabs. */
+  openRecord: (oid: string, tab?: RecordTab) => void;
 };
 export const PanelContext = createContext<PanelValue | null>(null);
 export function usePanel(): PanelValue {

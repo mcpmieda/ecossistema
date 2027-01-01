@@ -337,6 +337,19 @@ const PORTAL_GRADES_SEED = `
   -- The one who came to the 9A did it all, in both classes: together it is more than there is.
   UPDATE gradebook.nota n SET valor=i.maximo FROM gradebook.instrumento i
     WHERE i.id=n.instrumento_id AND n.aluno_id=21501;
+  -- What one of the teachers typed and asked of the robot, for their record in the Painel.
+  INSERT INTO gradebook.nota_mudanca(oferta_id,aluno_id,trimestre,slot,instrumento_id,depois,por,nome,em)
+    SELECT i.oferta_id,n.aluno_id,1,1,i.id,n.valor::text,c.oid,c.nome,now()-interval '2 days'
+    FROM gradebook.nota n JOIN gradebook.instrumento i ON i.id=n.instrumento_id AND i.trimestre=1 AND i.slot=1
+    JOIN gradebook.oferta o ON o.id=i.oferta_id AND o.ano=2027 JOIN gradebook.turma t ON t.id=o.turma_id AND t.turno LIKE 'M%'
+    JOIN gradebook.disciplina d ON d.id=o.disciplina_id AND d.nome='LÍNGUA PORTUGUESA'
+    JOIN gradebook.professor_conta c ON c.nome='Helena Duarte' WHERE n.valor IS NOT NULL ORDER BY n.aluno_id;
+  INSERT INTO gradebook.assistente_pedido(oid,origem,ouvinte,texto,resposta,entendeu,onde,custo_micros,abriu_ms,falou_ms,escreveu_ms,respondeu_ms,em)
+    SELECT c.oid,r.* FROM gradebook.professor_conta c CROSS JOIN (VALUES
+      ('texto',NULL,'como ficou a turma na prova','A média do 6A na 1ª avaliação é 5,6.','portal','6A, notas',0,NULL::integer,NULL::integer,NULL::integer,40,now()-interval '26 hours'),
+      ('voz','navegador','quem melhorou mais do trimestre passado','Ainda não há outro trimestre para comparar.','ia','6A, sala',2600,130,2400,310,2100,now()-interval '25 hours'),
+      ('cartao',NULL,'Quem está abaixo da média','Seis alunos do 6A estão abaixo da média.','portal','6A, notas',0,NULL,NULL,NULL,30,now()-interval '24 hours')) r
+    WHERE c.nome='Helena Duarte';
   SELECT student_portal.record_gradebook_change_v1(gen_random_uuid(),2027::smallint,'marks',true,
     ARRAY[]::integer[],statement_timestamp());
 `;

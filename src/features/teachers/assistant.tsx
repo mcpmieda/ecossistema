@@ -28,7 +28,7 @@ import {
   DeskStatV1,
   DeskV1,
 } from '../../shared/ui/desk-v1';
-import { AskedOf, askerOf, EarsTried } from './asked';
+import { askerOf, EarsTried, manyOf } from './asked';
 import { Confirm, Line, NumberBox, numberIn, TeacherAvatar, Toggle } from './parts';
 import { usePanel } from './panel-data';
 
@@ -204,11 +204,8 @@ function Lessons() {
 }
 
 export function AssistantSection() {
-  const { panel, busy, change } = usePanel();
+  const { panel, busy, change, openRecord } = usePanel();
   const { assistant } = panel;
-  const [whose, setWhose] = useState<string | null>(null);
-  const manyOf = ({ free, claude, nobody }: (typeof assistant.used)[number]) =>
-    free + claude + nobody;
   const requests = assistant.used.reduce((sum, one) => sum + manyOf(one), 0);
   const free = assistant.used.reduce((sum, one) => sum + one.free, 0) / Math.max(1, requests);
   const rule = (label: string, key: 'grades' | 'bookings' | 'voice' | 'keeps') => (
@@ -289,37 +286,33 @@ export function AssistantSection() {
       <Lessons />
       <Limits key={`${assistant.perDay} ${assistant.monthLimit}`} />
       {assistant.tried.length ? <EarsTried tried={assistant.tried} /> : null}
-      {whose ? (
-        <AskedOf key={whose} oid={whose} onBack={() => setWhose(null)} />
-      ) : (
-        <DeskCardV1 icon={MessagesSquare} title="Quem usou" count={assistant.used.length}>
-          {assistant.used.length ? (
-            <ul className="tpanel-users">
-              {assistant.used.map((one) => {
-                const [name, many] = [askerOf(panel.teachers, one.oid), manyOf(one)];
-                const asked = `${many} ${many === 1 ? 'pedido' : 'pedidos'}`;
-                return (
-                  <li key={one.oid}>
-                    <button type="button" onClick={() => setWhose(one.oid)}>
-                      <DeskPersonV1
-                        photo={<TeacherAvatar oid={one.oid} name={name} />}
-                        name={name}
-                        note={
-                          many ? `${asked} · ${share(one.free / many)} grátis` : 'Nada neste mês'
-                        }
-                      />
-                      <span>{money(one.spent)}</span>
-                      <ChevronRight size={16} aria-hidden="true" />
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          ) : (
-            <DeskEmptyV1 icon={MessagesSquare}>Ninguém usou ainda.</DeskEmptyV1>
-          )}
-        </DeskCardV1>
-      )}
+      <DeskCardV1 icon={MessagesSquare} title="Quem usou" count={assistant.used.length}>
+        {assistant.used.length ? (
+          <ul className="tpanel-users">
+            {assistant.used.map((one) => {
+              const [name, many] = [askerOf(panel.teachers, one.oid), manyOf(one)];
+              const asked = `${many} ${many === 1 ? 'pedido' : 'pedidos'}`;
+              return (
+                <li key={one.oid}>
+                  <button type="button" onClick={() => openRecord(one.oid, 'robo')}>
+                    <DeskPersonV1
+                      photo={<TeacherAvatar oid={one.oid} name={name} />}
+                      name={name}
+                      note={
+                        many ? `${asked} · ${share(one.free / many)} grátis` : 'Nada neste mês'
+                      }
+                    />
+                    <span>{money(one.spent)}</span>
+                    <ChevronRight size={16} aria-hidden="true" />
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        ) : (
+          <DeskEmptyV1 icon={MessagesSquare}>Ninguém usou ainda.</DeskEmptyV1>
+        )}
+      </DeskCardV1>
     </DeskV1>
   );
 }
