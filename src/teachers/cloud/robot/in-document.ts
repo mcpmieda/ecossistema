@@ -381,7 +381,7 @@ const WORTH = whole(
 /** What tells how much a question is worth, in its own words: "(1,0)", "Valor: 1,0", "2 pontos". */
 const WORTHS = new RegExp(
   any(
-    String.raw`(?<=\bval(?:or|e|endo)\s*[:=-]?\s*)\d+(?:[.,]\d+)?`,
+    String.raw`(?<=\bval(?:or|e|endo)\s*[:=»›-]?\s*)\d+(?:[.,]\d+)?`,
     String.raw`\d+(?:[.,]\d+)?(?=\s*(?:pontos?|pts?)\b)`,
     String.raw`(?<=\(\s*)\d+[.,]\d+(?=\s*\))`,
   ),
@@ -488,6 +488,7 @@ const REVIEWS = whole(
   `(?:ach|procur|encontr|mostr)[a-z]* (?:os |algum )?erros?${IN_IT}`,
   `o que (?:ta|esta|tem de) errado${IN_IT}`,
   `(?:ta|esta) (?:tudo )?(?:certo|certa|correto|correta)${IN_IT}`,
+  '(?:tudo cert|cert[oa] (?:isso|aqui|(?:a|essa) prova))o?',
 );
 
 /** What is asked of the document that is open, when it is clear; null when it takes more than the page knows. */

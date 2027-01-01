@@ -8,36 +8,44 @@ import { any } from './ways';
  * numbers, the ways to answer and a day that does not exist. Only what is sure: a warning that is not so is worse than
  * none. What is wrong in what a question says, Claude looks for (`cloud-review-rules-v1.ts`).
  */
-const AMOUNT = String.raw`(\d{1,3}(?:[.,]\d{1,2})?)`;
+const SAID = String.raw`\bval(?:or|e|endo)(?: total)?\s*[:=»›-]?\s*(\d{1,3}(?:[.,]\d{1,2})?)(?!\d|\s*%)`;
+/** "(1,0)", "(2 pontos)": "(3)" is the number of something. */
+const INSIDE = String.raw`\(\s*(\d{1,3}[.,]\d{1,2}|\d{1,3}(?=\s*(?:pontos?|pts?)))\s*(?:pontos?|pts?)?\.?\s*\)`;
 /** How much something is worth, said as such: a question may be of who made 20 points in a game. */
-const WORTH = new RegExp(
-  any(
-    String.raw`\bval(?:or|e|endo)(?: total)?\s*[:=-]?\s*${AMOUNT}(?!\d|\s*%)`,
-    String.raw`\(\s*${AMOUNT}\s*(?:pontos?|pts?)?\.?\s*\)`,
-  ),
-  'gu',
-);
-const amountsIn = (lines: readonly Line[]): number[] =>
+const WORTH = new RegExp(any(SAID, INSIDE), 'gu');
+const amountsIn = (lines: readonly Line[], way = WORTH): number[] =>
   lines.flatMap(([, text]) =>
-    [...plainV1(text).matchAll(WORTH)].map(([, said, inside]) =>
+    [...plainV1(text).matchAll(way)].map(([, said, inside]) =>
       Number((said ?? inside)!.replace(',', '.')),
     ),
   );
-/** Of a question with parts, each worth something, the page does not know how much it is. */
-const IS_OF_PARTS = /\bcada\b/u;
+const [OF_ALL, LOOSE] = [new RegExp(SAID, 'gu'), new RegExp(INSIDE, 'gu')];
+/** "0,5 cada", "cada item vale 0,5": how many they are, the page does not know. */
+const IS_OF_EACH = /\d(?: ?(?:pontos?|pts?))?\)? cada\b|\bcada [a-z]+ (?:vale|valendo|= ?)/u;
+/** How much a question is worth: undefined when it does not say, and null when it is not clear. */
+function worthOf({ lines }: Question): number | null | undefined {
+  const all = amountsIn(lines);
+  if (all.length && lines.some(([, text]) => IS_OF_EACH.test(plainV1(text)))) return null;
+  if (all.length < 2) return all[0];
+  const sum = (some: readonly number[]) => some.reduce((one, other) => one + other, 0);
+  const own = amountsIn(lines.slice(0, 1));
+  // Its parts, each with its own, or all of it and then each of them.
+  if (!own.length) return sum(all);
+  const parts = sum(all.slice(1));
+  return own.length === 1 && Math.abs(own[0]! - parts) < 0.01 ? own[0]! : null;
+}
 type Sum = { readonly sum: number; readonly total: number | null; readonly isWhole: boolean };
 /** What the questions are worth together, and what the test says; null when one of them is not clear. */
 export function sumOf(lines: readonly Line[]): Sum | null {
   const all = questionsOf(lines);
-  const worths = all.map((one) => amountsIn(one.lines));
-  const isClear = all.every(
-    (one, at) =>
-      worths[at]!.length <= 1 && !one.lines.some(([, text]) => IS_OF_PARTS.test(plainV1(text))),
-  );
-  const known = worths.flat();
-  if (!isClear || known.length < 2) return null;
+  const worths = all.map(worthOf);
+  const known = worths.filter((one) => typeof one === 'number');
+  if (worths.includes(null) || known.length < 2) return null;
   const own = new Set(all.flatMap((one) => one.lines));
-  const [total = null, ...others] = amountsIn(lines.filter((line) => !own.has(line)));
+  const around = lines.filter((line) => !own.has(line));
+  // Of a question that was not seen to be one.
+  if (amountsIn(around, LOOSE).length) return null;
+  const [total = null, ...others] = amountsIn(around, OF_ALL);
   const sum = Math.round(known.reduce((some, one) => some + one, 0) * 100) / 100;
   return { sum, total: others.length ? null : total, isWhole: known.length === all.length };
 }
@@ -56,7 +64,8 @@ function ofNumbers(all: readonly Question[]): string[] {
   // More than one: they are of two lists, or not of questions.
   const [only, ...others] = wrong;
   if (!only || others.length) return [];
-  if (only.step === 0) return [`Há duas questões ${only.number}.`];
+  // "1º) Leia o texto" and then its own 1 are not the same.
+  if (only.step === 0 && only.number > 1) return [`Há duas questões ${only.number}.`];
   return only.step === 2
     ? [`Falta a questão ${only.number - 1}: da ${only.number - 2} passa para a ${only.number}.`]
     : [];

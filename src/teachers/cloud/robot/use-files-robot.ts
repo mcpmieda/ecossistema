@@ -456,8 +456,10 @@ export function useFilesRobot(files: Files): {
         case 'forget':
           open.drop();
           return { do: 'say', line: 'Deixei como estava.' };
-        default:
+        case 'save-as':
           return { do: 'save-as', n, name: found.name };
+        case 'review':
+          return null;
       }
     }
     type ByPage = Round & Pick<Plan, 'by'>;
