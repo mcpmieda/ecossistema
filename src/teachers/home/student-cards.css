@@ -261,8 +261,8 @@
 .sc-line {
   display: flex;
   min-height: 92px;
-  max-height: 280px;
-  flex: 3 0 auto;
+  max-height: 360px;
+  flex: 1 0 auto;
   flex-direction: column;
 }
 .sc-line h3 {
@@ -276,12 +276,26 @@
 .sc-line p {
   margin-top: 5px;
 }
+/* Beside what is of the trimester, the year is smaller. */
+.sc-line .sc-year {
+  padding: 0;
+}
+.sc-line .sc-year li {
+  grid-template-rows: auto minmax(44px, 1fr) auto auto;
+  gap: 4px 0;
+}
+.sc-line .sc-year b {
+  font-size: 17px;
+}
+.sc-line .sc-year small {
+  display: none;
+}
 
 /* Each grade on its own tile, as full along the foot as what was got of it: the foot goes up the round corners with
  * the tile, thinner and thinner, as the border of only one side does. */
 .tr-marks {
   display: grid;
-  flex: 1 0 auto;
+  flex: none;
   padding: 0;
   margin: 0;
   gap: 8px;
@@ -585,9 +599,6 @@
 [data-keyboard] .sc :is(.sc-steps, .sc-terms, .sc-facts, .sc-line) {
   display: none;
 }
-[data-keyboard] .tr-marks {
-  flex: none;
-}
 
 /* In the drawer there is only the pile, over the page. */
 .sc-backdrop {
@@ -608,6 +619,11 @@
   height: calc(100% - env(safe-area-inset-top) / 0.9);
   max-height: none;
   padding-top: 5px;
+}
+/* With nothing yet to fill it, it is only as high as it needs. */
+.tr-drawer[data-placement='bottom']:has(> .sc[data-low='true']) {
+  height: auto;
+  max-height: calc(100% - env(safe-area-inset-top) / 0.9);
 }
 .tr-drawer .drawer__handle {
   padding-bottom: 0;
