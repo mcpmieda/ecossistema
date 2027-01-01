@@ -1036,7 +1036,7 @@ function askedIn(request: string, at: At): AssistantActionV1 | null {
 }
 /** "Deixa eu ver as notas dos alunos, quais turmas eu tenho?" asks only for what comes last. */
 const TO_LOOK =
-  /^\s*deixa eu ver as notas(?: dos(?: meus)? alunos)?,?\s+(?=(?:quem|quais|qual|quant[oa]s)\s)/iu;
+  /^\s*(?:(?:(?:deixa )?eu )?ver )?as notas(?: dos(?: meus)? alunos)?,?\s+(?=(?:quem|quais|qual|quant[oa]s)\s)/iu;
 /** The question of a request, with every name as "{6A:4}" and without its class; null when it is none of
  * these. */
 export function questionIn(request: string, at: At): AssistantActionV1 | null {

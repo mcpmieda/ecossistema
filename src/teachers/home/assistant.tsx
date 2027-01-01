@@ -56,6 +56,7 @@ import type { Choices, Sheet, Unsure } from './papers/paper';
 import type { Picture } from './papers/photo';
 import type { Place } from './papers/where';
 import { isInFront, Pointing, usePointing } from './pointing';
+import { moves } from './moves';
 import { asAsked } from './question-mark';
 import { recordedDictation } from './recording';
 import { agreedIn, chosenIn } from './replies';
@@ -235,6 +236,7 @@ const NO = [
   /^(nao |pode )?(descart|cancel|apag)\w*( tudo)?$/u,
 ];
 const BACK = [/^(desfa\w*|volta atras)( tudo| isso)?$/u];
+const SHUT = [/^(?:pode )?(?:fech(?:a|ar|e)|tira)(?: (?:isso|a resposta|daqui|da tela))?$/u];
 /** Good manners, answered at once: they ask for nothing. */
 const GREETINGS = 'oi+|ola|opa|e ai|alo|bom dia|boa tarde|boa noite|tudo bem|tudo bom|robo';
 const HELLO = [new RegExp(`^(?:(?:${GREETINGS})(?: |$))+$`, 'u')];
@@ -463,38 +465,43 @@ function refusalOf(given: Given, { target, term, part, students }: Aim): string 
   if (!part) return `O ${term.name} do ${target.label} ainda não tem avaliação.`;
   return part.max === null ? `Diga antes, na tabela, quanto vale ${part.name}.` : null;
 }
+type Held = { who: string; value: Mark; held: Mark };
+/** A line of what there is, and what to touch for it to be another. */
+type HeldLine = { line: string; label: string | null };
+/** Of one: what they have, and whether it is what was said. */
+function heldBy({ who, value, held }: Held, there: string, isAsked: boolean): HeldLine {
+  if (held === null)
+    return { line: `${who} ainda não tem nota ${there}.`, label: `Lançar ${written(value)}` };
+  const has = held === 'NF' ? 'está como não fez' : `tem ${written(held)}`;
+  if (held !== value)
+    return { line: `Não, ${who} ${has} ${there}.`, label: `Mudar para ${written(value)}` };
+  const line = isAsked ? `Sim, ${who} ${has} ${there}.` : `${who} já ${has} ${there}.`;
+  return { line, label: null };
+}
+/** And of several: those who have another one. */
+function heldByAll(others: readonly Held[], there: string, isAsked: boolean): HeldLine {
+  if (!others.length)
+    return { line: `${isAsked ? 'Sim, essas' : 'Essas'} notas já estão lançadas.`, label: null };
+  const each = others.slice(0, FACES).map(({ who, held }) => `${who} ${written(held)}`);
+  const more = others.length - each.length;
+  const list = together.format(more ? [...each, `mais ${more}`] : each);
+  return { line: `Não. Está diferente ${there}: ${list}.`, label: 'Lançar essas notas' };
+}
 /** "A Ana tirou 8?", and "a Ana tirou 8" of who has it already: what there is, and nothing goes in. To put in what
  * was asked about is a touch away. Nothing when it is another grade that is told. */
 function heldLine(
   given: Given,
   { part, students }: Aim,
   isAsked: boolean,
-): { line: string; label: string | null } | null {
-  const own = given.map(({ students: [id], value }) => {
+): HeldLine | null {
+  const own = given.map(({ students: [id], value }): Held => {
     const student = students.find((one) => one.id === id)!;
     return { who: firstName(student), value, held: markOf(student, part!.id) };
   });
   const others = own.filter(({ value, held }) => held !== value);
   if (others.length && !isAsked) return null;
-  const [first] = own;
-  const { who, value, held } = first!;
   const there = `em ${part!.name}`;
-  if (!others.length) {
-    if (own.length > 1)
-      return { line: `${isAsked ? 'Sim, e' : 'E'}ssas notas já estão lançadas.`, label: null };
-    const has = value === 'NF' ? `está como não fez ${there}` : `tem ${written(value)} ${there}`;
-    return { line: `${isAsked ? 'Sim, ' : ''}${who} ${isAsked ? '' : 'já '}${has}.`, label: null };
-  }
-  if (own.length > 1) {
-    const each = others.slice(0, FACES).map((one) => `${one.who} ${written(one.held)}`);
-    const more = others.length - each.length;
-    const list = together.format(more ? [...each, `mais ${more}`] : each);
-    return { line: `Não. Está diferente ${there}: ${list}.`, label: 'Lançar essas notas' };
-  }
-  const label = `${held === null ? 'Lançar' : 'Mudar para'} ${written(value)}`;
-  if (held === null) return { line: `${who} ainda não tem nota ${there}.`, label };
-  const has = held === 'NF' ? 'está como não fez' : `tem ${written(held)}`;
-  return { line: `Não, ${who} ${has} ${there}.`, label };
+  return own.length > 1 ? heldByAll(others, there, isAsked) : heldBy(own[0]!, there, isAsked);
 }
 /** The grades that wait in another class or assessment come first. */
 function firstLine(before: Shown | null, given: Given, isLit: boolean, aim: Aim) {
@@ -652,8 +659,9 @@ export function useAssistant({
     if (current?.marks.size && says(YES, wanted)) save();
     else if (waits(current) && says(NO, wanted)) drop();
     else if (says(BACK, wanted)) undo();
+    else if (says(SHUT, wanted)) close();
     else if (says(THANKS, wanted)) setAnswer({ kind: 'said', line: 'De nada!', mood: 'cheer' });
-    else return false;
+    else return moves(wanted);
     return true;
   };
   /** The assessment of a request that does not say it: of the grades that wait, the one on the page or,
@@ -1500,7 +1508,7 @@ function goingIn({ group, part, marks }: Shown, students: readonly Student[]): s
   const [[id, mark] = ['', null]] = marks;
   const before = students.find((one) => one.id === id)!;
   const old = marks.size === 1 ? markOf(before, part) : null;
-  return old === null || mark === null
+  return old === null || mark === null || old === mark
     ? `${count(marks.size)} do ${nameOf(classOf(group))}`
     : `Mudar ${firstName(before)} de ${written(old)} para ${written(mark)}?`;
 }
@@ -1522,6 +1530,11 @@ const waitingRow = (
         </strong>{' '}
         {next}
       </p>
+      <div className="ta-cards ta-elsewhere">
+        <Button onPress={() => seeIn(isInSheet ? 'sala' : 'notas')}>
+          {isInSheet ? 'Ver na sala' : 'Ver na tabela'}
+        </Button>
+      </div>
       <Button size="sm" variant="ghost" onPress={drop}>
         Descartar
       </Button>
@@ -1530,11 +1543,6 @@ const waitingRow = (
           Gravar
         </Button>
       ) : null}
-      <div className="ta-cards">
-        <Button onPress={() => seeIn(isInSheet ? 'sala' : 'notas')}>
-          {isInSheet ? 'Ver na sala' : 'Ver na tabela'}
-        </Button>
-      </div>
     </>
   );
 };
@@ -1579,7 +1587,9 @@ function rowOf(assistant: Assistant, grades: Grades): Row {
   if (answer.kind !== 'rest') return saidRow(assistant);
   const [doubt] = shown?.doubts ?? [];
   if (doubt) return doubtRow(assistant, grades[shown!.group]!, doubt);
-  return shown && assistant.isWaiting ? waitingRow(assistant, shown, grades[shown.group]!) : null;
+  return shown && assistant.isWaiting
+    ? waitingRow(assistant, shown, assistant.known.grades[shown.group]!)
+    : null;
 }
 
 const UNHEARD: Record<Unheard, string> = {
