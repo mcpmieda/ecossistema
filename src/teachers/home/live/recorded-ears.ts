@@ -41,7 +41,8 @@ export function recordedEars(): LiveEars | null {
   let rest = () => undefined as void;
   let take: Take | null = null;
   let spare: Take | null = null;
-  /** The request that is being said, for what comes late of another one not to be of it. */
+  /** The time it was last started, and the request that is being said: what comes late of another one is of none. */
+  let run = 0;
   let turn = 0;
   let said: Piece[] = [];
   let cost = 0;
@@ -101,11 +102,10 @@ export function recordedEars(): LiveEars | null {
     const now = await writeDown({ audio, words: words() });
     if (mine !== turn) return;
     waiting -= 1;
-    if (now.state === 'over') return told?.lost('over');
-    if (now.state === 'written') {
-      cost += now.cost;
-      if (version === piece.version) piece.text = now.text;
-    }
+    // What was said is lost: whoever said it has to know.
+    if (now.state !== 'written') return told?.lost(now.state);
+    cost += now.cost;
+    if (version === piece.version) piece.text = now.text;
     tell();
   };
   const freshen = () => {
@@ -139,14 +139,18 @@ export function recordedEars(): LiveEars | null {
     start: async (expected) => {
       words = expected;
       clear();
-      const mine = turn;
+      run += 1;
+      const mine = run;
       const own = await KEPT.take().catch(async (cause: unknown) => {
         const why = await whyOf(cause);
-        if (mine === turn) told?.lost(LOST[why] ?? 'unavailable');
+        if (mine === run) told?.lost(LOST[why] ?? 'unavailable');
         return null;
       });
-      if (!own || mine !== turn) return;
+      if (!own || mine !== run) return;
       open = own;
+      // A call takes the microphone away, and nobody would be heard any more.
+      for (const track of own.stream.getTracks())
+        track.addEventListener('ended', () => mine === run && told?.lost('taken'));
       take = begin();
       rest = hear();
       told?.open();
@@ -158,6 +162,7 @@ export function recordedEars(): LiveEars | null {
       leave(old);
     },
     stop: () => {
+      run += 1;
       clear();
       rest();
       leave(take);

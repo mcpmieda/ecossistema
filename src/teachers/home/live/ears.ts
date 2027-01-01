@@ -11,7 +11,8 @@ export type Heard = {
   cost: number;
 };
 /** Why nobody listens any more: nothing when it was told to stop. */
-export type Lost = 'asking' | 'refused' | 'blocked' | 'unavailable' | 'offline' | 'taken' | 'over';
+export type Lost =
+  'asking' | 'refused' | 'blocked' | 'unavailable' | 'offline' | 'taken' | 'over' | 'away';
 /** Whoever listens to one request after another, until told to stop. */
 export type LiveEars = {
   ears: AssistantEarsV1;

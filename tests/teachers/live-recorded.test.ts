@@ -41,7 +41,12 @@ class Context {
   readonly createMediaStreamSource = () => ({ connect: () => undefined });
   readonly close = async () => undefined;
 }
-const track = { stop: vi.fn(), onended: null };
+const ended: (() => void)[] = [];
+const track = {
+  stop: vi.fn(),
+  onended: null,
+  addEventListener: (_type: string, tell: () => void) => void ended.push(tell),
+};
 const sent: string[] = [];
 const heard: Heard[] = [];
 const lost: string[] = [];
@@ -71,7 +76,7 @@ beforeEach(() => {
   vi.useFakeTimers({
     toFake: ['setInterval', 'clearInterval', 'setTimeout', 'clearTimeout', 'performance'],
   });
-  recorders.length = sent.length = heard.length = lost.length = 0;
+  recorders.length = sent.length = heard.length = lost.length = ended.length = 0;
   [loud, records] = [0.001, 'audio/webm;codecs=opus'];
   write = async (said) => ({ state: 'written', text: said, cost: 5 });
   vi.stubGlobal('MediaRecorder', Recorder);
@@ -159,13 +164,21 @@ it('writes it down anyway in a room where nobody is ever quiet', async () => {
   expect(sent.length).toBeGreaterThan(0);
   ears.stop();
 });
-it('says when there is no more of it today, and lets go of the microphone', async () => {
-  write = async () => ({ state: 'over' });
+it('says so when a call takes the microphone, but not once it was stopped', async () => {
+  const ears = await begin();
+  ended[0]!();
+  expect(lost).toEqual(['taken']);
+  ears.stop();
+  ended[0]!();
+  expect(lost).toEqual(['taken']);
+});
+it.each(['over', 'away'] as const)('says why nothing was written down: %s', async (why) => {
+  write = async () => ({ state: why });
   const ears = await begin();
   await wait(200);
   await say('abre o 7A');
   await wait(700);
-  expect(lost).toEqual(['over']);
+  expect(lost).toEqual([why]);
   track.stop.mockClear();
   ears.stop();
   await wait(10);

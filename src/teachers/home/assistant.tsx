@@ -1727,7 +1727,7 @@ const UNHEARD: Record<Unheard, string> = {
   touch: 'Segure o microfone enquanto fala e solte para enviar.',
   silence: 'Não ouvi nada. Segure o microfone e fale de novo.',
   dropped: 'Áudio cancelado. Nada foi enviado.',
-  let: 'Microfone liberado. Segure de novo para falar.',
+  let: 'Microfone liberado. Toque nele para falar ao vivo, ou segure.',
   refused: 'Sem a permissão não dá para ouvir. Segure o microfone para pedir de novo.',
   blocked:
     'O navegador bloqueou o microfone. Libere no ícone ao lado do endereço do site e segure de novo.',
@@ -1782,6 +1782,7 @@ const LIVE_LOST: Record<Lost | 'silence', string> = {
   offline: UNHEARD.offline,
   taken: UNHEARD.taken,
   over: UNHEARD.over,
+  away: UNHEARD.away,
 };
 
 /** What is worth asking, over the field while it is touched, and how much may still be asked. */
