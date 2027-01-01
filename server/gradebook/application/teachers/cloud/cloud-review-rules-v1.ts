@@ -1,5 +1,5 @@
 /*
- * What the robot is taught to look for in a test, when the teacher asks something of it (BN-DEC-215). The same for every
+ * What the robot is taught to look for in a test, when the teacher asks something of it (BN-DEC-216). The same for every
  * test of every teacher.
  */
 export const CLOUD_REVIEW_RULES_V1 = `Você revisa a prova ou a atividade de um professor de uma escola pública brasileira (6º ao 9º ano) e avisa só o que é erro grave, que ele pode não ter percebido.
