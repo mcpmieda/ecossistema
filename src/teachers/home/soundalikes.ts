@@ -409,6 +409,95 @@ export function swapsIn(
   return swaps.slice(0, SWAPS);
 }
 
+const PARTICLES = new Set(['DA', 'DE', 'DO', 'DAS', 'DOS', 'E']);
+type Called = { number: number; name: string; first: readonly string[]; ways: readonly string[] };
+/** Each student by the first name, and by the first two. Read once too. */
+const IN_FULL = new WeakMap<readonly Student[], readonly Called[]>();
+function fullIn(students: readonly Student[]): readonly Called[] {
+  const read = IN_FULL.get(students);
+  if (read) return read;
+  const called = students.map(({ number, name: whole }) => {
+    const [first, ...others] = whole.split(' ');
+    const second = others.find((one) => !PARTICLES.has(one.toUpperCase()));
+    const name = [first, second].filter(Boolean).join(' ');
+    return { number, name, first: waysOf(first!), ways: waysOf(name) };
+  });
+  IN_FULL.set(students, called);
+  return called;
+}
+/** The piece that sounds the most like something, as far as `most`. */
+function nearestOf(pieces: readonly Piece[], sounds: readonly string[], most: number) {
+  let nearest: { piece: Piece; far: number } | null = null;
+  for (const piece of pieces)
+    for (const way of piece.ways)
+      for (const one of sounds) {
+        const far = apart(way, one, most);
+        if (far <= most && far < (nearest?.far ?? 1)) nearest = { piece, far };
+      }
+  return nearest;
+}
+/** "A lua na raça", for a Luana Raíça: a name that the microphone spread over words of every day is far from it word
+ * by word, and as a whole nobody else is as near. This far it is only asked about, and only when nothing else of the
+ * request makes sense. */
+const SPREAD = 0.45;
+const AS_NEAR = 0.05;
+const mayBeNamed = ({ inside, text }: Piece) =>
+  !/\d/u.test(text) &&
+  inside.some(({ isPlain }) => !isPlain) &&
+  inside.every(({ word, isPlain }) => {
+    const plain = plainV1(word);
+    return isPlain || (MAY_NAME.test(plain) && !IS_ITSELF.has(plain) && !TO_THE_ROOM.test(word));
+  });
+/** Whom of the class a request is about some words of it, all together, sound like, the nearest first. */
+export function spreadIn({ clean, rest, about, said }: Heard, { grades }: Known): Swap[] {
+  if (!about || said.masked.includes('{') || wordsIn(clean).length > WORDS) return [];
+  const taught = new Map(lessons());
+  const pieces = piecesOf(clean, said.named ? rest : clean).filter(
+    (piece) => piece.inside.length > 1 && mayBeNamed(piece),
+  );
+  const swaps = fullIn(grades[about.id]!).flatMap(({ name, ways }): Swap[] => {
+    const own = pieces.find(({ text }) => taught.get(lessonOf(about, text)) === name);
+    const nearest = own ? { piece: own, far: 0 } : nearestOf(pieces, ways, SPREAD);
+    if (!nearest || !name.includes(' ')) return [];
+    const { text: piece, from, to } = nearest.piece;
+    return [{ kind: 'student', name, piece, from, to, far: nearest.far, hasNumber: false }];
+  });
+  swaps.sort((one, other) => one.far - other.far);
+  return swaps.filter(({ far }) => far <= swaps[0]!.far + AS_NEAR);
+}
+/** A student, "{7A:12}", or a class, "7A", the words of a request that sound like it, and how much: 1 is the same. They are
+ * the words that were heard, and go nowhere that the request itself would not go as it is. */
+export type Alike = { of: string; piece: string; alike: number };
+const ALIKE_CLASS = 0.3;
+const FEW_ALIKE = 6;
+/** For whoever reads a request next, with no name in it: of the class in sight, of who is drawn or, with neither, of
+ * every class of theirs, who sounds like a piece of it; and the classes that do, when none was said. */
+export function alikeIn({ clean, about, said }: Heard, known: Known): Alike[] {
+  if (wordsIn(clean).length > WORDS) return [];
+  const { grades, shown = [] } = known;
+  // Who was heard right is in the request already, by the class and the number.
+  const unknown = said.masked.replace(/\|?\{\w+:\d+\}/gu, ' 0 ');
+  const alike = (of: string, near: ReturnType<typeof nearestOf>): Alike[] =>
+    near ? [{ of, piece: near.piece.text, alike: Math.round((1 - near.far) * 100) / 100 }] : [];
+  const all = [...new Map(SCHOOL.classes.map((group) => [group.label, group])).values()];
+  const names = piecesOf(unknown, unknown).filter(mayBeNamed);
+  const people = (about ? [about] : all).flatMap(({ id, label }) =>
+    fullIn(grades[id]!).map((one) => ({ ...one, who: `{${label}:${one.number}}` })),
+  );
+  const isHere = ({ who }: { who: string }) => about || !shown.length || shown.includes(who);
+  const years = said.named ? [] : piecesOf(clean, clean).filter(isClassHere);
+  return [
+    ...people
+      .filter(isHere)
+      .flatMap(({ who, first, ways }) => alike(who, nearestOf(names, [...first, ...ways], SPREAD))),
+    ...all.flatMap(({ label }) =>
+      alike(label, nearestOf(years, once(label, () => classThing(label)).sounds, ALIKE_CLASS)),
+    ),
+  ]
+    .sort((one, other) => other.alike - one.alike)
+    .slice(0, FEW_ALIKE);
+}
+
 /** At the most so many pieces of a request are something else, and so many ways of it are tried. */
 const PIECES = 3;
 const TRIES = 48;

@@ -1366,8 +1366,8 @@ export function useAssistant({
     if (found.asked && 'left' in found.asked) setLeft(found.asked.left);
     const ways = { ...hearing, others };
     if (is === 'doubt') return offer(doubtOf(hearing), text, ways);
-    if (found.did?.do === 'move') return moved(found.did, found);
-    if (found.did?.do === 'save') return confirmed(text, found);
+    const own = obeyed(text, found);
+    if (own) return own;
     const came = settle(text.trim(), hearing, openedAgain(found));
     if (brings) bringInSight(brings);
     if (is !== 'guess' || !came.isDone) return came;
@@ -1584,7 +1584,10 @@ export function useAssistant({
         who: new Set(theirs.map((one) => refOf(own, one))),
         labels: [own.label],
         name: partOf(current.group, current.part)?.name,
-        save: () => {
+        save: async () => {
+          // Asked before something else, which goes on after it.
+          const first = isTold && answer.cards?.find((card) => card.first === 'save');
+          if (first) return (await takeCard(first)) ?? cameOf('', UNREAD, false);
           agree();
           return cameOf('', UNREAD, true);
         },
@@ -1622,6 +1625,11 @@ export function useAssistant({
     ];
     setAnswer({ kind: 'said', line, mood: 'ask', read: true, cards });
     return cameOf(line, read, true);
+  };
+  /** What Claude does to the page itself, or to what waits in it; null when it is another thing. */
+  const obeyed = (text: string, read: Read): Came | Promise<Came> | null => {
+    if (read.did?.do === 'move') return moved(read.did, read);
+    return read.did?.do === 'save' ? confirmed(text, read) : null;
   };
   /** What came of a request that only answers what the robot asks; null when it is another one. */
   const replied = (text: string, { action, isCard, spoken }: Made) => {

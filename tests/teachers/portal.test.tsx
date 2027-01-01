@@ -693,12 +693,16 @@ describe('the robot’s field', () => {
     open('hoje');
     for (const request of ['me fala do 7B', 'faz um resumo do 6A e do 7B pra reunião']) {
       await ask(request);
-      await screen.findByText('Você não dá aula no 7º B.', {}, { timeout: 3000 });
+      await screen.findByText(/^Você não dá aula no 7º B\./u, {}, { timeout: 3000 });
       fireEvent.click(screen.getByLabelText('Fechar'));
     }
     // Out loud, it may have been another one.
     await speak('quem está abaixo da média no nono b');
-    await screen.findByText('Você não dá aula no 9º B. Você quis dizer?', {}, { timeout: 3000 });
+    await screen.findByText(
+      /^Você não dá aula no 9º B\. .*Você quis dizer\?$/u,
+      {},
+      { timeout: 3000 },
+    );
     await touch('9A');
     expect(await screen.findByText(/no 9A/u, {}, { timeout: 3000 })).toBeTruthy();
     expect(asked).toHaveLength(0);
@@ -745,7 +749,7 @@ describe('the robot’s field', () => {
     await speak('espera grava');
     await act(() => new Promise((done) => setTimeout(done, 300)));
     expect(sent).toHaveLength(0);
-    asked.length = 0;
+    fireEvent.click(screen.getByLabelText('Fechar'));
     await speak('Pronto pode gravar?');
     await vi.waitFor(() => expect(sent).toHaveLength(1), 3000);
     // "Não grava" may have been what was said.
@@ -1717,7 +1721,7 @@ describe('the robot’s field', () => {
     it('never puts them in the open class when another one was named', async () => {
       open('notas');
       await ask('7B: o 26 tirou 8');
-      expect(await screen.findByText('Você não dá aula no 7º B.')).toBeTruthy();
+      expect(await screen.findByText(/^Você não dá aula no 7º B\./u)).toBeTruthy();
       expect(document.querySelector('.tr-field[data-waiting]')).toBeNull();
     });
     it('takes a yes for what it asks, and not for the grades that wait', async () => {

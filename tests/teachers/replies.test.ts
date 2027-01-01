@@ -47,6 +47,23 @@ const chosen = (heard: string | string[], who: readonly string[], value = 8) =>
     { isSpoken: true, value },
   );
 
+describe('the class that is asked about', () => {
+  const classes = ['Quantas faltas tem no 6A?', 'Quantas faltas tem no 7B?'];
+  const of = (heard: string, labels = classes) =>
+    chosenIn(
+      [heard],
+      labels.map((label) => ({ label })),
+      known,
+      { isSpoken: true },
+    );
+  it('is the one that is said, and another request is no answer', () => {
+    for (const said of ['do 7B', 'no 7B', 'sétimo B'])
+      expect([said, of(said)]).toEqual([said, [1]]);
+    expect(of('sexto A')).toEqual([0]);
+    expect(of('quem passou no 7B?')).toBeNull();
+    expect(of('7B', [...classes, 'Quem faltou mais no 7B?'])).toBeNull();
+  });
+});
 describe('the answer to whose a grade is', () => {
   /** "Qual Davi tirou 8?", of the last two of them. */
   const of = (heard: string | string[], value?: number) => chosen(heard, ['6A:5', '6A:6'], value);
