@@ -369,8 +369,8 @@ export function MicButton({
         ref={button}
         type="button"
         className="ta-mic"
-        aria-label={listening ? 'Solte para enviar' : 'Toque para falar ao vivo, ou segure'}
-        title={`${ready ? 'Microfone pronto: t' : 'T'}oque para falar ao vivo, ou segure e solte para enviar`}
+        aria-label={listening ? 'Solte para enviar' : 'Segure para falar'}
+        title={`${ready ? 'Microfone pronto: s' : 'S'}egure para falar, solte para enviar`}
         aria-pressed={listening}
         data-open={open}
         data-ready={ready}
