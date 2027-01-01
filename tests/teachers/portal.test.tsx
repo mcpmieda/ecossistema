@@ -3058,6 +3058,40 @@ describe('the week', () => {
       expect([span(), chosen()]).toEqual(['19 a 23 de abril', '2027-04-21']);
       expect(screen.queryByRole('dialog', { name: 'Escolher o dia' })).toBeNull();
     });
+    it('goes from month to month with the finger, and chooses nothing on the way', async () => {
+      inYear(CALENDAR);
+      open('semana');
+      await press(/^8 a 13 de março/u);
+      const width = vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(300);
+      const title = () =>
+        within(screen.getByRole('dialog', { name: 'Escolher o dia' })).getByRole('heading')
+          .textContent;
+      const slide = (x: number) => {
+        const day = document.querySelectorAll('.ty-month:not([inert]) button')[9]!;
+        const finger = {
+          pointerId: 1,
+          isPrimary: true,
+          pointerType: 'touch',
+          button: 0,
+          clientY: 9,
+        };
+        fireEvent.pointerDown(day, { ...finger, clientX: 300 });
+        fireEvent.pointerMove(day, { ...finger, clientX: 300 + x / 2 });
+        fireEvent.pointerMove(day, { ...finger, clientX: 300 + x });
+        fireEvent.pointerUp(day, { ...finger, clientX: 300 + x });
+        fireEvent.click(day);
+      };
+      slide(-200);
+      expect(title()).toBe('Abril de 2027');
+      slide(200);
+      slide(200);
+      expect(title()).toBe('Fevereiro de 2027');
+      slide(200);
+      // Nothing is before January.
+      slide(200);
+      expect(title()).toBe('Janeiro de 2027');
+      width.mockRestore();
+    });
     it('has the year one press away, each day with its name, and opens the week of a day', async () => {
       inYear(CALENDAR);
       open('semana');
