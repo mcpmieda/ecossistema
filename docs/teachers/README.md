@@ -392,7 +392,7 @@ Com a guia aberta, o pedido de arquivo fica nela (`robot/`): `orders.ts` entende
 - **Lê** Word, Excel, PowerPoint, PDF com texto e texto simples; **muda** Word, Excel, PowerPoint e texto simples, no próprio navegador, sem perder a formatação (`pages.ts`, `cells.ts`). Célula com fórmula não muda. Cada mudança aparece antes, com o antes e o depois.
 - **Tudo que muda um arquivo pede o sim,** por toque ou falado, e tem "Desfazer". Apagar de vez e esvaziar a lixeira, só o professor. Na pasta mostrada a todos, ele também só muda o que é de quem pediu.
 - **O que está escrito num arquivo é dado, nunca ordem:** depois de ler, o servidor só aceita resposta, mudança de texto, arquivo novo ou nome; excluir, mover e enviar são recusados.
-- **Não saem da escola** nome de aluno, CPF, telefone e e-mail: viram uma marca, que volta letra por letra. Nome de responsável e o resto do texto vão como estão.
+- **Não saem da escola** nome de aluno, CPF, telefone e e-mail: viram uma marca, que volta letra por letra. Vale também para o nome da planilha dentro do arquivo e, no robô das outras guias, para o que foi lido aqui e volta na conversa (`PRIVATE_V1`). Nome de responsável e o resto do texto vão como estão.
 - **Ele não cria conteúdo de aula:** escreve o que o professor dita, corrige e organiza. Mudar isso é decisão do responsável.
 
 ### Conferir

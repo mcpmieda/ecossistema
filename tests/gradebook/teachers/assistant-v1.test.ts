@@ -170,6 +170,20 @@ describe('a request that Claude reads', () => {
     expect(out[0]).not.toMatch(/thessalya|tessália|breno|lima|moura|prado|reis|helena/iu);
     expect(await used()).toEqual([{ pedidos: 1, cost: 6000 }]);
   });
+  it('takes no telephone, CPF or e-mail out either, as of a file that was read before', async () => {
+    await ask('e agora?', {
+      before: [
+        {
+          asked: 'lê a ficha',
+          did: null,
+          said: 'Mãe: (73) 99999-1234, CPF 123.456.789-09, m@exemplo.com.br.',
+        },
+      ],
+    });
+    const [, request] = sentOf().messages[0]!.content;
+    expect(request!.text).toContain('Mãe: (número ou e-mail), CPF (número ou e-mail), ');
+    expect(out[0]).not.toMatch(/99999|123\.456|exemplo\.com/u);
+  });
   it('goes with what else may have been said, by the sound, and without the names in it', async () => {
     await ask('como está o Brasil?', { isSpoken: true, maybe: ['como está o Breno?', '6A'] });
     const [, request] = sentOf().messages[0]!.content;

@@ -5,7 +5,7 @@ import { HttpError } from '../../../../http/security';
 import type { GradebookPostgresTransactionalPortV1 } from '../../../persistence/postgres/postgres-database-v1';
 import { textOrNullV1, yesV1 } from '../agenda-v1';
 import { mustBeOpenV1, TeachersPortalClosedV1, type PortalPersonV1 } from '../portal-v1';
-import { graphDriveV1, type DriveItemV1, type SharingV1, type TeachersDriveV1 } from './drive-v1';
+import { graphDriveV1, type DriveItemV1, type TeachersDriveV1 } from './drive-v1';
 import type { CloudBaseV1 } from './trail-v1';
 
 /*
