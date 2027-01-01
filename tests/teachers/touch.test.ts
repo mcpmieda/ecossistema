@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { asksFirst, isSent, sentTo, touch } from '../../src/teachers/home/touch/hand';
-import { toldTouch, touchablesNow, type Touchable } from '../../src/teachers/home/touch/screen';
+import { asksFirst, isSent, putsIn, touch } from '../../src/teachers/home/touch/hand';
+import { readNow, toldTouch, touchablesNow, type Touchable } from '../../src/teachers/home/touch/screen';
 
 /** Nothing takes any room here, and so nothing would be seen. */
 beforeEach(
@@ -53,6 +53,8 @@ describe('what there is to be touched', () => {
       <button aria-disabled="true">Parado</button><div inert><button>Atrás</button></div>
       <table><tr data-student="1"><td><input aria-label="Nota"><button>Davi</button></td></tr></table>
       <input type="password" aria-label="Senha"><div class="ta"><button>Gravar</button></div>
+      <input class="tp-field" aria-label="Nota de Davi">
+      <div class="nv-proposal"><button>Sim, pode fazer</button></div>
       <button>Semana</button>`);
     expect(all.map(({ name }) => name)).toEqual(['Semana']);
   });
@@ -62,6 +64,20 @@ describe('what there is to be touched', () => {
     expect(all).toHaveLength(25);
     expect(all.at(-1)!.name).toBe('Hoje');
   });
+});
+
+it('reads what is written on the page, a line for each piece, and not what is only of the teacher', () => {
+  page(`<main><h2>Histórico do 8A</h2><ul><li><b>Davi</b> <span>de 6,0 para 7,5</span></li></ul>
+    <p data-unseen>Fechado</p><ul data-robot="off"><li>Ligar para casa</li></ul>
+    <label>Nome <input value="Caderno"></label><div class="ta">Peça ao portal</div>
+    <table><tr data-student="1"><td>Davi</td><td>7,5</td></tr></table></main>`);
+  expect(readNow().split('\n')).toEqual([
+    'Histórico do 8A',
+    'Davi de 6,0 para 7,5',
+    'Nome',
+    'Davi 7,5',
+    'Nome: Caderno',
+  ]);
 });
 
 describe('the hand of the robot', () => {
@@ -88,12 +104,10 @@ describe('the hand of the robot', () => {
       true,
     ]);
     expect(asksFirst(other!, 'quem mexeu aqui')).toBe(false);
+    expect([save, other].map((one) => putsIn(one!))).toEqual([true, false]);
   });
-  it('is used when the teacher would be sent to do it, but to who asks how', () => {
-    const all = named('Hoje', 'Histórico', 'Histórico da turma');
+  it('knows when the teacher is sent to do it, but to who asks how', () => {
     const line = 'Toque em Histórico da turma para ver quem mudou.';
-    expect(sentTo(line, all)).toBe(3);
-    expect(sentTo('Toque no sino.', all)).toBeNull();
     expect(isSent(line, 'quem mexeu nas notas')).toBe(true);
     expect(isSent('Não consigo rolar a tela.', 'desce aí')).toBe(true);
     expect(isSent(line, 'como eu vejo quem mexeu?')).toBe(false);

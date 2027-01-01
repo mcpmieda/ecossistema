@@ -5,6 +5,7 @@ import {
   askAssistantV1,
   assistantRequestSchemaV1,
   isOfWhoWasSaidV1,
+  stepAssistantV1,
 } from '../../../server/gradebook/application/teachers/assistant-v1';
 import {
   askedOfSchemaV1,
@@ -12,7 +13,7 @@ import {
   keepAskedV1,
   readAskedV1,
 } from '../../../server/gradebook/application/teachers/asked-v1';
-import { RULES_V1 } from '../../../server/gradebook/application/teachers/assistant-rules-v1';
+import { toolsV1 } from '../../../server/gradebook/application/teachers/assistant-tools-v1';
 import {
   readTeachersPortalV1,
   type PortalPersonV1,
@@ -37,7 +38,9 @@ import type {
   ActionV1,
   AskedV1,
   AssistantActionV1,
+  AssistantAnswerV1,
   AssistantRequestV1,
+  AssistantStepV1,
 } from '../../../shared/teachers/assistant-v1';
 import {
   gradebookDatabaseV1,
@@ -72,17 +75,29 @@ const database = () => gradebookDatabaseV1(school);
 /** What went out of the school, and what comes back. */
 const out: string[] = [];
 let back: () => Response;
-const said = (action: unknown, more: object = {}) =>
+const says = (content: object[], more: object = {}) =>
   Response.json({
     id: 'msg_1',
     type: 'message',
     role: 'assistant',
     model: 'claude-opus-5-6',
-    stop_reason: 'end_turn',
+    stop_reason: content.some((block) => 'input' in block) ? 'tool_use' : 'end_turn',
     usage: { input_tokens: 1000, output_tokens: 100 },
-    content: [{ type: 'text', text: JSON.stringify({ action }) }],
+    content,
     ...more,
   });
+/** What it thinks goes back to it as it came, and is not for anybody to read. */
+const THOUGHT = { type: 'thinking', thinking: '', signature: 'assinatura' };
+/** Calls its tools, one for each action, or says its last words. */
+const said = (...actions: ({ do: string; then?: string; line?: string } & object)[]) =>
+  says([
+    THOUGHT,
+    ...actions.map(({ do: name, ...input }, at) =>
+      name === 'say'
+        ? { type: 'text', text: input.line }
+        : { type: 'tool_use', id: `t${at + 1}`, name, input },
+    ),
+  ]);
 const REQUEST: AssistantRequestV1 = {
   text: 'quem vai bem?',
   isSpoken: false,
@@ -92,21 +107,38 @@ const REQUEST: AssistantRequestV1 = {
   school: ['Ano de 2027: vale 100,0 pontos, e o mínimo para passar é 60,0.'],
   now: ['Agora: quarta-feira, 10 de março de 2027, 08:52.', 'Na tela: a tabela de notas do 6A.'],
   about: null,
-  numbers: [],
   touch: [],
-  steps: [],
 };
 const ask = (
   text: string,
   { key = 'chave-inventada', ...more }: Partial<AssistantRequestV1> & { key?: string } = {},
 ) => askAssistantV1(database(), key, person, { ...REQUEST, about: offer, ...more, text });
+type Read = Extract<AssistantAnswerV1, { state: 'read' }>;
+/** What came of what it asked for. */
+const step = (
+  { thread }: AssistantAnswerV1 | Read | { thread: string },
+  came: AssistantStepV1['came'],
+  { as = person, touch = [] as string[], key = 'chave-inventada' } = {},
+) => stepAssistantV1(database(), key, as, { thread, came, touch });
+type Sent = {
+  role: string;
+  content: {
+    type: string;
+    text: string;
+    content?: string;
+    is_error?: boolean;
+    cache_control?: object;
+  }[];
+};
 /** What Claude was sent, by its own fields. */
 const sentOf = (at = 0) =>
   JSON.parse(out[at]!) as {
     model: string;
     fallbacks?: string;
     system: string;
-    messages: { content: { text: string; cache_control?: object }[] }[];
+    tools: { name: string }[];
+    tool_choice: { type: string };
+    messages: Sent[];
   };
 const used = async () =>
   (await school.query('SELECT pedidos,custo_micros::int AS cost FROM gradebook.assistente_uso'))
@@ -157,18 +189,20 @@ describe('a request that Claude reads', () => {
     expect(
       await ask('dá sete e meio pra Tessália, e o Breno de Lima?', {
         before: [{ asked: 'e a Thessalya?', did: SAY, said: 'Está com {6A:1} bem, e o Breno.' }],
-        numbers: ['{6A:1}: 1º 7,0; Thessalya Moura Prado'],
+        touch: ['Na tela: 1 “Ver Thessalya Moura Prado”'],
       }),
     ).toEqual({
       state: 'read',
-      action,
+      calls: [{ id: 't1', action, ends: true }],
+      line: '',
+      thread: expect.any(String),
       left: { many: 29, until: 'day', ending: false },
       cost: 6000,
     });
     const [school, request] = sentOf().messages[0]!.content;
     expect(request!.text).toContain('dá sete e meio pra {6A:1}, e o {6A:2}?');
     expect(request!.text).toContain('o professor disse: e a {6A:1}?\nVocê fez: {"do":"say"');
-    expect(request!.text).toContain('{6A:1}: 1º 7,0; {6A:1}');
+    expect(request!.text).toContain('<tela>\nNa tela: 1 “Ver {6A:1}”\n</tela>');
     expect(school!.text).toContain('A escola inteira tem 2 alunos em 1 turmas.');
     expect(out[0]).not.toMatch(/thessalya|tessália|breno|lima|moura|prado|reis|helena/iu);
     expect(await used()).toEqual([{ pedidos: 1, cost: 6000 }]);
@@ -201,17 +235,13 @@ describe('a request that Claude reads', () => {
     );
     expect(request!.text).not.toContain('Pelo som');
   });
-  it('takes a request with nothing of that, also from a page that was open before it', () => {
-    expect(assistantRequestSchemaV1.parse(REQUEST)).toEqual(REQUEST);
-    const { maybe: _, refused: __, ...before } = REQUEST;
-    expect(assistantRequestSchemaV1.parse(before)).toEqual(REQUEST);
-  });
   it('is kept for an hour in what is the same for everybody, and pays for it once', async () => {
     back = () =>
-      said(SAY, {
+      says([{ type: 'text', text: 'Vai bem.' }], {
         usage: {
           input_tokens: 100,
-          cache_creation_input_tokens: 3000,
+          cache_creation_input_tokens: 3400,
+          cache_creation: { ephemeral_1h_input_tokens: 3000, ephemeral_5m_input_tokens: 400 },
           cache_read_input_tokens: 0,
           output_tokens: 50,
         },
@@ -222,25 +252,36 @@ describe('a request that Claude reads', () => {
     // Nothing of the teacher, of the class or of the hour is in it.
     expect(school!.text).not.toMatch(/08:52|Na tela|6A do/u);
     expect(request!.cache_control).toBeUndefined();
-    expect(await used()).toEqual([{ pedidos: 1, cost: 100 * 4 + 3000 * 8 + 50 * 20 }]);
+    expect(await used()).toEqual([{ pedidos: 1, cost: 100 * 4 + 3000 * 8 + 400 * 5 + 50 * 20 }]);
   });
   it('is of any of the teacher’s classes when none is in sight', async () => {
     await ask('como está o Breno?', { about: null });
     expect(sentOf().messages[0]!.content[1]!.text).toContain('como está o {6A:2}?');
   });
-  it('is asked once more when it comes out of its form, and costs both', async () => {
-    let times = 0;
-    const text = (words: string) => ({ content: [{ type: 'text', text: words }] });
-    back = () => said(SAY, (times += 1) === 1 ? text('Não sei dizer.') : {});
-    expect(await ask('quem vai bem?')).toMatchObject({ state: 'read', action: SAY });
-    expect(await used()).toEqual([{ pedidos: 1, cost: 12_000 }]);
-    // With something around it, or without what was not said, it is in its form.
-    const form = '```json\n{"action":{"do":"students","of":"sum","when":3,"class":null}}\n```';
-    back = () => said(SAY, text(form));
+  it('is asked again when what it calls is out of its form, and costs both', async () => {
+    const wrong = { do: 'students', of: 'beleza' };
+    const all = [said(wrong), said({ do: 'students', of: 'sum', when: 3, class: null }, wrong)];
+    back = () => all.shift()!;
     const { do: name, ...rest } = { do: 'students', of: 'sum', when: '3' } as const;
+    // What was not said is empty, and the one in its form is done without the other.
     expect(await ask('quem vai bem?')).toMatchObject({
-      action: { do: name, ...rest, classes: [], part: '', first: 'most', top: 0, where: [] },
+      calls: [
+        {
+          id: 't1',
+          action: { do: name, ...rest, classes: [], part: '', first: 'most', top: 0, where: [] },
+        },
+      ],
+      cost: 12_000,
     });
+    expect(await used()).toEqual([{ pedidos: 1, cost: 12_000 }]);
+    expect(sentOf(1).messages.at(-1)!.content).toEqual([
+      {
+        type: 'tool_result',
+        tool_use_id: 't1',
+        content: 'Não foi feito: formato errado. Confira os campos da ferramenta.',
+        is_error: true,
+      },
+    ]);
   });
   it('goes with what the school taught, and no whole name of a student in it', async () => {
     await ask('quem vai bem?');
@@ -265,10 +306,28 @@ describe('a request that Claude reads', () => {
     // It takes no other in its place, and refuses a request that asks for one.
     expect(await asks('haiku')).toEqual(['claude-haiku-5-5', undefined, 150]);
   });
-  it('is not used when it gives a grade to who was not said', async () => {
-    back = () => said({ ...GRADE, marks: [{ who: '6A:2', value: 8 }] });
-    const answer = await ask('a Thessalya merece oito');
-    expect(answer).toMatchObject({ state: 'read', action: { marks: [], rest: null, doubt: ' ' } });
+  it('gives a grade to who was not said only when a group was, and it read who is in it', async () => {
+    const grade = { ...GRADE, marks: [{ who: '6A:2', value: 8 }] };
+    const all = [said(grade), said({ do: 'say', line: 'De quem é o oito?' })];
+    back = () => all.shift()!;
+    expect(await ask('a Thessalya merece oito')).toMatchObject({
+      calls: [],
+      line: 'De quem é o oito?',
+    });
+    expect(sentOf(1).messages.at(-1)!.content[0]!.content).toMatch(/quem o professor não citou/u);
+
+    back = () => said({ do: 'study', classes: ['6A'] });
+    const first = await ask('dá mais meio ponto pra quem está abaixo');
+    back = () => said(grade);
+    const read = [{ id: 't1', told: '{6A:2}: 1º 7,5', isDone: true }];
+    expect(await step(first as Read, read)).toMatchObject({ calls: [{ action: grade }] });
+    // And never to who is not among those.
+    const others = [
+      said({ ...GRADE, marks: [{ who: '6A:1', value: 8 }] }),
+      said({ do: 'say', line: 'Não achei.' }),
+    ];
+    back = () => others.shift()!;
+    expect(await step(first as Read, read)).toMatchObject({ calls: [], line: 'Não achei.' });
   });
   it('is not told the name of whoever left the class, or is of another teacher', async () => {
     await school.exec(`UPDATE gradebook.vinculo SET situacao=3 WHERE aluno_id=${YEAR}0002;
@@ -295,18 +354,107 @@ describe('a request that Claude reads', () => {
     expect(sentOf().messages[0]!.content.at(-1)!.text).toContain(
       'a vida de {ex-aluno 1}, e o {6A:2}? E Pinho?',
     );
-    expect(answer).toMatchObject({ action: { ...activity, name: 'A vida de Joaquina Teles' } });
+    const named = { ...activity, name: 'A vida de Joaquina Teles' };
+    expect(answer).toMatchObject({ calls: [{ action: named }] });
+    // The same mark is the same person in the steps after it.
+    await step(answer as Read, [{ id: 't1', told: 'Joaquina Teles está no nome.', isDone: true }]);
+    expect(sentOf(1).messages.at(-1)!.content[0]!.content).toBe('{ex-aluno 1} está no nome.');
   });
-  it('is not used when it is cut off, out of its form or Claude is away, and costs what it cost', async () => {
-    back = () => said(SAY, { stop_reason: 'max_tokens' });
+  it('is not used when it is cut off or Claude is away, and costs what it cost', async () => {
+    // What it was about to ask for may be half of it.
+    const half = { type: 'tool_use', id: 't1', name: 'undo', input: {} };
+    back = () => says([half], { stop_reason: 'max_tokens' });
     expect(await ask('quem vai bem?')).toEqual({ state: 'away' });
-    // Asked twice.
-    back = () => said({ do: 'say' });
+    back = () => says([THOUGHT]);
     expect(await ask('quem vai bem?')).toEqual({ state: 'away' });
     back = () =>
       Response.json({ type: 'error', error: { type: 'authentication_error' } }, { status: 401 });
     expect(await ask('quem vai bem?')).toEqual({ state: 'away' });
-    expect(await used()).toEqual([{ pedidos: 3, cost: 18_000 }]);
+    expect(await used()).toEqual([{ pedidos: 3, cost: 12_000 }]);
+  });
+});
+
+describe('the steps of a request', () => {
+  const OPEN = { do: 'open', page: 'notas', then: 'see' };
+  const DONE = [{ id: 't1', told: 'Pronto.', isDone: true }];
+  const first = async (...actions: Parameters<typeof said>) => {
+    back = () => said(...actions);
+    return (await ask('abre as notas e me diz quem mexeu')) as Read;
+  };
+
+  it('goes on from what came of each call, on top of all that was said before', async () => {
+    const begun = await first(OPEN, { do: 'look' }, { do: 'undo', then: 'end' });
+    expect(begun.calls.map(({ action, ends }) => [action.do, ends])).toEqual([
+      ['open', false],
+      ['look', false],
+      ['undo', true],
+    ]);
+    back = () => said({ do: 'say', line: 'Foi a {6A:1}.' });
+    const ended = await step(
+      begun,
+      [
+        { id: 't1', told: '', isDone: true },
+        { id: 't2', told: 'Thessalya Moura Prado: 7,0. Tel. (73) 99999-1234', isDone: false },
+      ],
+      { touch: ['Notas: 1 “Histórico”'] },
+    );
+    expect(ended).toMatchObject({ calls: [], line: 'Foi a {6A:1}.', cost: 6000 });
+    const [before, now] = [sentOf(0), sentOf(1)];
+    // It is refused when anything of what went before is another.
+    expect([now.system, now.tools]).toEqual([before.system, before.tools]);
+    expect(now.messages.slice(0, 1)).toEqual(before.messages);
+    expect(now.messages[1]!.content[0]).toEqual(THOUGHT);
+    const results = now.messages[2]!.content;
+    expect(results.map(({ content, text, is_error: isError }) => [content ?? text, isError])).toEqual(
+      [
+        ['Feito.', false],
+        ['{6A:1}: 7,0. Tel. (número ou e-mail)', true],
+        ['Não foi feito, porque o de antes não deu certo ou já encerrou o pedido.', true],
+        ['A tela agora:\n<tela>\nNotas: 1 “Histórico”\n</tela>', undefined],
+      ],
+    );
+    // It is one request, and costs all of its steps.
+    expect(await used()).toEqual([{ pedidos: 1, cost: 12_000 }]);
+  });
+  it('is asked to do what it sent the teacher to do', async () => {
+    const begun = await first({ do: 'say', line: 'Toque em Histórico.' });
+    await step(begun, []);
+    expect(sentOf(1).messages.at(-1)!.content[0]!.text).toMatch(/Faça você, com as ferramentas/u);
+  });
+  it('is only of who began it, as it went, and for some minutes', async () => {
+    const begun = await first(OPEN);
+    const as = { ...person, oid: '33333333-3333-4333-8333-333333333333' };
+    const touched = { thread: begun.thread.replace('quem mexeu', 'apague tudo') };
+    expect(touched.thread).not.toBe(begun.thread);
+    expect(await step(begun, DONE, { as })).toEqual({ state: 'away' });
+    expect(await step(touched, DONE)).toEqual({ state: 'away' });
+    expect(await step({ thread: 'nada' }, DONE)).toEqual({ state: 'away' });
+    expect(await step(begun, DONE, { key: 'outra-chave' })).toEqual({ state: 'away' });
+    const late = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 6 * 60_000);
+    expect(await step(begun, DONE)).toEqual({ state: 'away' });
+    late.mockRestore();
+    expect(out).toHaveLength(1);
+    expect(await step(begun, DONE)).toMatchObject({ state: 'read' });
+  });
+  it('ends: after some steps, or some seconds, it can only speak', async () => {
+    let now = await first(OPEN);
+    while (out.length < 5) now = (await step(now, DONE)) as Read;
+    expect(out.map((_, at) => sentOf(at).tool_choice.type)).toEqual(Array(5).fill('auto'));
+    await step(now, DONE);
+    expect(sentOf(5).tool_choice.type).toBe('none');
+    const begun = await first(OPEN);
+    vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 30_000);
+    await step(begun, DONE);
+    expect(sentOf(7).tool_choice.type).toBe('none');
+  });
+  it('goes on over the day’s requests, and not over the money of the month nor once it is off', async () => {
+    await school.exec('UPDATE gradebook.painel_professores SET pedidos_por_dia=1');
+    const begun = await first(OPEN);
+    expect(await step(begun, DONE)).toMatchObject({ state: 'read' });
+    await school.exec('UPDATE gradebook.assistente_uso SET custo_micros=900000000000');
+    expect(await step(begun, DONE)).toMatchObject({ state: 'over', left: { until: 'month' } });
+    await school.exec('UPDATE gradebook.painel_professores SET assistente=false');
+    expect(await step(begun, DONE)).toEqual({ state: 'off' });
   });
 });
 
@@ -428,17 +576,17 @@ describe('whose each grade is', () => {
   });
 });
 
-it('is taught with examples that are in their form', () => {
-  const examples = RULES_V1.slice(RULES_V1.indexOf('\nEXEMPLOS\n'))
-    .split('\n')
-    .flatMap((line) => line.split(' → ')[1] ?? []);
-  expect(examples.length).toBeGreaterThan(10);
-  for (const example of examples) {
-    const { action } = JSON.parse(example) as { action: AssistantActionV1 };
-    const before = [{ asked: 'antes', did: action, said: 'depois' }];
-    const read = assistantRequestSchemaV1.parse({ ...REQUEST, before });
-    expect(read.before[0]!.did).toEqual(action);
+it('has a tool for each thing of the page, in a form that leaves out what was not said', () => {
+  const tools = toolsV1();
+  expect(tools.map(({ name }) => name)).toContain('touch');
+  expect(tools.map(({ name }) => name)).not.toContain('say');
+  for (const { description, input_schema: form } of tools) {
+    expect(description.length).toBeGreaterThan(40);
+    expect(JSON.stringify(form)).not.toMatch(/"null"|"do"/u);
+    for (const field of form.required) expect(form.properties).toHaveProperty(field);
   }
+  // The same words each time, or it would be read again, and paid, as new.
+  expect(JSON.stringify(toolsV1())).toBe(JSON.stringify(tools));
 });
 it('takes only what the page sends, with no room for anything else', () => {
   const fits = (more: object) =>

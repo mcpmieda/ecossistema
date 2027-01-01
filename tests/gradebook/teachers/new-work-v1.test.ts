@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { actionSchemaV1 } from '../../../server/gradebook/application/teachers/assistant-v1';
+import { actionSchemaV1 } from '../../../server/gradebook/application/teachers/assistant-tools-v1';
 
 describe('a new activity as Claude reads it', () => {
   const read = (action: object) => actionSchemaV1.parse({ do: 'activity', ...action });

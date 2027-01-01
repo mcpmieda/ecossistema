@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { claudeSays } from './invented-claude';
 import { invented, NOW } from './invented-school';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
@@ -66,9 +67,7 @@ globalThis.fetch = vi.fn(async (address: RequestInfo | URL, options?: RequestIni
   }
   if (!url.includes('pedido')) return Response.json({ state: 'kept' });
   asked.push(JSON.parse(String(options.body)) as AssistantRequestV1);
-  if (!claude) return Response.json({ state: 'off' });
-  const left = { many: 9, until: 'day', ending: false };
-  return Response.json({ state: 'read', action: claude, left, cost: 1 });
+  return Response.json(claude ? claudeSays(claude) : { state: 'off' });
 });
 /** Portuguese in three classes, and Arts in two others: as whoever has no Arts in the class in sight. */
 const school = () => {

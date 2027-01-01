@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { claudeSays } from './invented-claude';
 import { invented, NOW } from './invented-school';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
@@ -51,12 +52,6 @@ globalThis.fetch = vi.fn(async (address: RequestInfo | URL, options?: RequestIni
   if (!url.includes('pedido')) return Response.json({ state: 'kept' });
   asked.push(JSON.parse(String(options.body)) as AssistantRequestV1);
   return Response.json(claude);
-});
-const understood = (action: ActionV1<'aloud'>): AssistantAnswerV1 => ({
-  state: 'read',
-  action,
-  left: { many: 9, until: 'day', ending: false },
-  cost: 1,
 });
 
 let Portal: ComponentType<{ now: number; onLeave: () => void }>;
@@ -134,10 +129,10 @@ it('says at once what is asked to be said', async () => {
 });
 it('does as Claude understood, who knows when it speaks', async () => {
   const isTold = () => asked.at(-1)!.now.some((line) => line.startsWith('Voz alta: ligada'));
-  claude = understood({ do: 'aloud', on: true });
+  claude = claudeSays({ do: 'aloud', on: true });
   await say('tô com a mão ocupada, vai me dizendo as respostas');
   expect([isTold(), spoken()]).toEqual([false, ['Agora eu falo com você.']]);
-  claude = understood({ do: 'aloud', on: false });
+  claude = claudeSays({ do: 'aloud', on: false });
   await say('os meninos tão ouvindo, melhor deixar só escrito');
   expect([isTold(), button()]).toEqual([true, null]);
 });

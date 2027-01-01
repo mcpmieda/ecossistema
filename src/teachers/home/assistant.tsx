@@ -357,6 +357,11 @@ const YES = [
 const NO = [/^(nao( grav\w*| salv\w*)?|esquec\w*|deixa( pra la)?)$/u, /^(cancel|apag)\w*$/u];
 const AS_IT_WAS =
   /^((deixa|volta|poe|bota|coloca)( tudo| isso| ele| ela| eles| elas)? )?como (estava|tava|era)( antes)?$/u;
+/** Nothing is to be done yet, and what waits goes on waiting. */
+const WAIT = [
+  /^(?:(?:(?:es)?pera(?: ai)?|perai|espere|calma(?: ai)?|ja vai|depois|(?:agora|ainda) nao|(?:so )?(?:um |1 )?(?:minuto|minutinho|momento|momentinho|instante|segundo|segundinho)|deixa eu (?:ver|pensar|conferir)(?: antes| primeiro| aqui)?)(?: |$))+$/u,
+];
+const WAITING = 'Tá, eu espero.';
 /** Of all of them, whatever is asked. */
 const DROP = [
   AS_IT_WAS,
@@ -1003,6 +1008,14 @@ export function useAssistant({
     if (isOfGrades) setAnswer({ ...answer });
     else save();
   };
+  /** What was asked of the teacher goes on there. */
+  const hold = (): Came => {
+    const isOpen = isTold && isAsking(answer);
+    const asked = isOpen ? ` ${answer.line.replace(`${WAITING} `, '')}` : '';
+    const line = WAITING + asked;
+    setAnswer(isOpen ? { ...answer, line } : { kind: 'said', line, mood: 'show' });
+    return cameOf(line, UNREAD, true);
+  };
   /** Whether it was one of the short answers, already obeyed. */
   const answers = (text: string): boolean => {
     const wanted = bare(fluent(text));
@@ -1363,6 +1376,7 @@ export function useAssistant({
     if (!text.trim()) return null;
     if (teaches) learn(teaches);
     const wanted = bare(fluent(text));
+    if (!action && says(WAIT, bare(text))) return hold();
     if (!wanted) return fail('Não ouvi um pedido. Pode repetir?');
     if (!action && answers(text)) return cameOf('', UNREAD, true);
     const control = new AbortController();
