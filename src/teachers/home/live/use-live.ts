@@ -12,6 +12,10 @@ import { ownPace, waitFor } from './turn';
 export const LIVE_ENDS_MS = 120_000;
 export const LIVE_WARNS_MS = 90_000;
 const TICK_MS = 100;
+/** Between two words nobody rests for this long. */
+const RESTS_MS = 300;
+/** What is heard and has no word by now is of the room. */
+const NOISE_MS = 1000;
 /** Whoever speaks again this soon after a request was taken may be still saying it. */
 const SAME_MS = 2500;
 
@@ -79,23 +83,35 @@ export function useLive(ears: LiveEars | null, told: Told) {
         now.current.asked = performance.now();
     });
   };
+  /** Read once for each thing that is heard: it takes the whole school to know whether it is understood. */
+  const read = useRef({ text: '', wait: 0 });
+  const waitOf = (said: string): number => {
+    if (read.current.text !== said) {
+      const isClear = last.current.isClear(said);
+      read.current = { text: said, wait: waitFor(said, { isClear, pace: pace.current.factor() }) };
+    }
+    return read.current.wait;
+  };
   const tick = () => {
     const at = performance.now();
     const { heard, voice, asked } = now.current;
     const quiet = at - voice;
     if (!heard?.text) {
-      const idle = at - Math.max(asked, now.current.taken.at);
+      // The noise of the room, with no word in it.
+      if (quiet > NOISE_MS) {
+        if (heard?.isWhole) ears!.next();
+        now.current.heard = null;
+        setStep('listening');
+      }
+      // From the last request on, for a noisy room not to keep it open.
+      const idle = at - asked;
       setIsEnding(idle > LIVE_WARNS_MS);
       if (idle > LIVE_ENDS_MS) stop('silence');
       return;
     }
     if (!heard.isWhole) return setGoesIn(null);
-    const wait = waitFor(heard.text, {
-      isClear: last.current.isClear(heard.text),
-      pace: pace.current.factor(),
-    });
-    if (quiet >= wait) return close(heard);
-    setGoesIn(wait);
+    if (quiet >= waitOf(heard.text)) return close(heard);
+    setGoesIn(waitOf(heard.text));
   };
   const latest = useRef(tick);
   latest.current = tick;
@@ -108,8 +124,8 @@ export function useLive(ears: LiveEars | null, told: Told) {
         const at = performance.now();
         const { heard, voice } = now.current;
         // A pause in the middle of a request is of whoever speaks: their own pace.
-        if (heard?.text) pace.current.paused(at - voice);
-        else now.current.began = at;
+        if (heard?.text && at - voice > RESTS_MS) pace.current.paused(at - voice);
+        if (!heard?.text && at - voice > RESTS_MS) now.current.began = at;
         now.current.voice = at;
         setStep('hearing');
         setGoesIn(null);

@@ -163,7 +163,9 @@ export function recordedEars(): LiveEars | null {
       leave(take);
       leave(spare);
       [take, spare] = [null, null];
+      // Whoever stops it sees the light of the microphone go out.
       KEPT.leave();
+      KEPT.rest();
     },
     on: (handlers) => {
       told = handlers;

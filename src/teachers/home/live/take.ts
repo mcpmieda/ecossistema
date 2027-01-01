@@ -1,4 +1,4 @@
-import { asAsked } from '../question-mark';
+import { asAsked, withoutEnd } from '../question-mark';
 import { meantBy, type Meant } from './for-robot';
 
 /** What is done with something that was heard while it is live. */
@@ -39,7 +39,7 @@ export function takenOf(said: string, now: Now): Taken {
   }
   const text = asAsked(said);
   if (now.isClear(text)) return { do: 'ask', text };
-  const whole = now.before && asAsked(`${now.before.replace(/[\s.?!]+$/u, '')} ${said}`);
+  const whole = now.before && asAsked(`${withoutEnd(now.before)} ${said}`);
   if (whole && now.isClear(whole)) return { do: 'ask', text: whole };
   if (meant === 'murmur') return { do: 'nothing' };
   return { do: meant === 'ask' ? 'ask' : 'show', text };
