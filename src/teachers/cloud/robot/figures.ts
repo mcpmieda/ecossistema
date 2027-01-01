@@ -18,8 +18,16 @@ export const numberAt = (node: Element | undefined, name: string) => Number(own(
 export function wideOf(section: Element | undefined): number {
   const [page, edges] = [inside(section, 'pgSz'), inside(section, 'pgMar')];
   const wide = numberAt(page, 'w') - numberAt(edges, 'left') - numberAt(edges, 'right');
-  return (wide > 0 ? wide : WIDE) / (numberAt(inside(section, 'cols'), 'num') || 1);
+  const columns = inside(section, 'cols');
+  const many = numberAt(columns, 'num') || 1;
+  const between = Number(own(columns, 'space') ?? 720) * (many - 1);
+  return ((wide > 0 ? wide : WIDE) - between) / many;
 }
+/** What tells how the page of something is: it comes after it. */
+export const sectionOf = (xml: Document, node: Element): Element | undefined =>
+  all(xml, 'sectPr').find(
+    (one) => node.compareDocumentPosition(one) & Node.DOCUMENT_POSITION_FOLLOWING,
+  );
 /** How many letters a line of the document has. */
 const lettersOf = (xml: Document) => wideOf(all(xml, 'sectPr').at(-1)) / LETTER;
 function heightOf(block: Element, letters: number): number {

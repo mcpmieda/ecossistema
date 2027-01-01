@@ -50,6 +50,7 @@ export const floats = (figure: Element) =>
   all(figure, 'anchor').length > 0 ||
   /position:\s*absolute/u.test(all(figure, 'shape')[0]?.getAttribute('style') ?? '');
 
+const mostIn = (section: Element | undefined) => (wideOf(section) / 20) * POINT;
 const LEAST = 5 * PIECE;
 function scale(node: Element, names: readonly [string, string], by: number): void {
   for (const name of names)
@@ -58,7 +59,7 @@ function scale(node: Element, names: readonly [string, string], by: number): voi
 /** Larger or smaller, so many times, as wide as the words at most; its shape stays. */
 export function resize(figure: Element, by: number, section: Element | undefined): void {
   const { wide } = sizeOf(figure);
-  const most = (wideOf(section) / 20) * POINT;
+  const most = mostIn(section);
   const times = Math.min(Math.max(by, LEAST / wide), Math.max(most / wide, 1));
   for (const one of alikes(figure)) {
     const whole = around(one, 'AlternateContent') ?? one;
@@ -84,6 +85,12 @@ export function resize(figure: Element, by: number, section: Element | undefined
         );
     }
   }
+}
+
+/** No wider than the words of its page, or of its column. */
+export function fitFigure(figure: Element, section: Element | undefined): void {
+  const by = mostIn(section) / sizeOf(figure).wide;
+  if (by < 1) resize(figure, by, section);
 }
 
 /** A paragraph with nothing else in it goes with its figure. */
@@ -176,10 +183,5 @@ export function putFigure(figure: Element, like: Element, { to, side }: Spot): b
   tidyUp(old);
   return true;
 }
-/** What tells how the page of a figure is. */
-export const sectionOf = (xml: Document, node: Element): Element | undefined =>
-  all(xml, 'sectPr').find(
-    (one) => node.compareDocumentPosition(one) & Node.DOCUMENT_POSITION_FOLLOWING,
-  );
 export const nameOf = (figure: Element): string =>
   own(all(figure, 'docPr')[0], 'descr') ?? own(all(figure, 'docPr')[0], 'name') ?? '';

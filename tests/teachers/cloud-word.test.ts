@@ -13,6 +13,7 @@ import {
   type Changed,
   type WordOrder,
 } from '../../src/teachers/cloud/robot/word';
+import { withParts } from '../../src/teachers/cloud/robot/zip-write';
 import { filesIn } from '../../src/teachers/home/papers/zip';
 import {
   box,
@@ -850,6 +851,238 @@ describe('a figure', () => {
     expect(await sizes(2, 0.5)).toEqual([20, 10]);
     expect(await sizes(1, 10)).toEqual([170, 85]);
     expect(await sizes(1, 0.001)).toEqual([5, 3]);
+  });
+});
+
+describe('how it looks', () => {
+  const xmlOf = (file: ArrayBuffer) => partOf(file, DOCUMENT);
+  /** How each piece of the words looks. */
+  const looksIn = async (file: ArrayBuffer) =>
+    [...(await xmlOf(file)).matchAll(/<w:r>(?:<w:rPr>(.*?)<\/w:rPr>)?<w:t[^>]*>([^<]*)</gu)]
+      .filter(([, , words]) => words)
+      .map(
+        ([, looks = '', words]) =>
+          `${words}{${looks.replaceAll(/<w:|\/>/gu, '').replaceAll('"', '')}}`,
+      );
+  it('changes only in the words that were said, and how they looked stays', async () => {
+    const before = await wordOf(
+      line(run('O gato ', '<w:i/>') + run('preto dorme', '<w:sz w:val="28"/>')),
+    );
+    const after = await does(before, {
+      do: 'dress',
+      lines: ['1'],
+      words: 'gato preto',
+      looks: { bold: true, color: 'FF0000' },
+    });
+    expect(await looksIn(after)).toEqual([
+      'O {i}',
+      'gato {b}{bCs}{i}{color w:val=FF0000}'.replaceAll('}{', ''),
+      'preto{b}{bCs}{color w:val=FF0000}{sz w:val=28}'.replaceAll('}{', ''),
+      ' dorme{sz w:val=28}',
+    ]);
+    const nothing = { do: 'dress', lines: ['1'], words: 'cão', looks: { bold: true } } as const;
+    expect(await changeWord(before, [nothing])).toBe('gone');
+  });
+  it('is larger than each of them was, by its style too, with the number that Word draws', async () => {
+    const before = await wordOf(listed(run('Um ', '<w:sz w:val="20"/>') + run('dois'), 1));
+    const after = await does(before, { do: 'dress', lines: ['1'], looks: { larger: 2 } });
+    expect(await looksIn(after)).toEqual([
+      'Um {sz w:val=24szCs w:val=24}',
+      'dois{sz w:val=28szCs w:val=28}',
+    ]);
+    expect(await xmlOf(after)).toMatch(/<\/w:numPr><w:rPr><w:sz w:val="28"\/>/u);
+    const plain = await does(after, {
+      do: 'dress',
+      lines: ['1'],
+      looks: { size: 12, bold: false, italic: true, underline: true, color: null },
+    });
+    expect((await looksIn(plain))[0]).toBe(
+      'Um {b w:val=0bCs w:val=0iiCscolor w:val=autosz w:val=24szCs w:val=24u w:val=single}',
+    );
+  });
+  it('goes to a side, with room around it, and to another page and back', async () => {
+    const before = await wordOf(
+      line(run('Prova'), '<w:spacing w:before="40" w:beforeAutospacing="1"/>') +
+        line('<w:r><w:br w:type="page"/></w:r>') +
+        text('1) Um?'),
+    );
+    const after = await does(
+      before,
+      { do: 'dress', lines: ['1'], looks: { align: 'center', under: 6, tall: 1.5 } },
+      { do: 'dress', lines: ['3'], looks: { isOnNewPage: false } },
+    );
+    expect(await xmlOf(after)).toContain(
+      '<w:pPr><w:spacing w:before="40" w:after="120" w:line="360" w:lineRule="auto"/><w:jc w:val="center"/></w:pPr>',
+    );
+    expect(await xmlOf(after)).not.toContain('w:type="page"');
+    const again = await does(after, { do: 'dress', lines: ['2'], looks: { isOnNewPage: true } });
+    expect(await xmlOf(again)).toContain('<w:pPr><w:pageBreakBefore/></w:pPr>');
+  });
+  it('is a list that Word marks, without what marked it by hand, and is not one any more', async () => {
+    const before = await wordOf(
+      text('Materiais:', '- lápis', '- papel', '1) Um?', 'a) sim', 'b) não'),
+    );
+    const after = await does(
+      before,
+      { do: 'list', lines: ['2', '3'], kind: 'bullet' },
+      { do: 'list', lines: ['5', '6'], kind: 'letter' },
+    );
+    expect(await wordsIn(after)).toEqual([
+      'Materiais:',
+      'lápis',
+      'papel',
+      '1) Um?',
+      'a)sim',
+      'b)não',
+    ]);
+    const plain = await does(after, { do: 'list', lines: ['5', '6'], kind: null });
+    expect((await wordsIn(plain)).slice(-2)).toEqual(['sim', 'não']);
+  });
+  it('has its first list in a document that never had one', async () => {
+    const whole = await wordOf(text('- lápis'));
+    const less = async (name: string, way: RegExp) => (await partOf(whole, name)).replace(way, '');
+    const before = await (
+      await withParts(
+        whole,
+        new Map([
+          ['word/numbering.xml', null],
+          [
+            '[Content_Types].xml',
+            await less('[Content_Types].xml', /<Override PartName="\/word\/numbering[^>]*>/u),
+          ],
+          [
+            'word/_rels/document.xml.rels',
+            await less('word/_rels/document.xml.rels', /<Relationship Id="rId2"[^>]*>/u),
+          ],
+        ]),
+      )
+    ).arrayBuffer();
+    const made = (await changeWord(before, [
+      { do: 'list', lines: ['1'], kind: 'number' },
+    ])) as Changed;
+    const after = await made.file.arrayBuffer();
+    expect(await faultsIn(after)).toEqual([]);
+    expect(await wordsIn(after)).toEqual(['1.lápis']);
+    const names = (file: ArrayBuffer) => filesIn(file).map(({ name }) => name);
+    expect(names(await (await goBack(after, made.back))!.arrayBuffer())).toEqual(names(before));
+  });
+  it('has more lines to write on, or fewer, as the ones there are', async () => {
+    const before = await wordOf(
+      text('1) Um?', '________', '', '2) Dois?', 'Fim?', '3) Três?', 'a) sim'),
+    );
+    const shape = async (...orders: readonly WordOrder[]) => {
+      const words = await wordsIn(await does(before, ...orders));
+      return words.map((one) => (/^_+$/u.test(one) ? '_' : one.slice(0, 2))).join(' ');
+    };
+    expect(await shape({ do: 'rule', question: '1', more: 2 })).toBe('1) _ _ _ 2) Fi 3) a)');
+    expect(await shape({ do: 'rule', question: '4', more: 1 })).toBe('1) _ 2) Fi _ 3) a)');
+    expect(await shape({ do: 'rule', question: '1', more: -3 })).toBe('1) 2) Fi 3) a)');
+    // With none to look as, they are as wide as the words.
+    const bare = await does(await wordOf(text('1) Um?', '2) Dois?')), {
+      do: 'rule',
+      question: '1',
+      more: 2,
+    });
+    expect((await xmlOf(bare)).match(/w:leader="underscore" w:pos="9638"/gu)).toHaveLength(2);
+    expect((await questionsOfWord(bare)).map(({ isSure }) => isSure)).toEqual([true, true]);
+  });
+  it('is in two columns from the first question on, and in one again', async () => {
+    const before = await wordOf(text('ESCOLA', 'Prova', '1) Um?', '____', '2) Dois?', '____'));
+    const two = await does(before, { do: 'columns', many: 2 });
+    const columns = async (file: ArrayBuffer) =>
+      [...(await xmlOf(file)).matchAll(/<w:cols w:num="(\d)"|Prova|Um\?/gu)].map(
+        ([all, many]) => many ?? all,
+      );
+    expect(await columns(two)).toEqual(['Prova', '1', 'Um?', '2']);
+    expect(await columns(await does(two, { do: 'columns', many: 1 }))).toEqual([
+      'Prova',
+      '1',
+      'Um?',
+      '1',
+    ]);
+    // What is wider than a column is as wide as it is.
+    const wide = await wordOf(
+      [text('Prova', '1) Um?'), line(figure('Mapa', 160, 80)), table(['a', 'b'], ['', ''])].join(
+        '',
+      ),
+    );
+    const narrow = await does(wide, { do: 'columns', many: 2 });
+    expect((await figuresOfWord(narrow))[0]).toMatchObject({ wide: 79, tall: 39 });
+    expect((await xmlOf(narrow)).match(/<w:gridCol w:w="2233"/gu)).toHaveLength(2);
+    const edges = await does(before, { do: 'edges', edges: { left: 10, right: 10 } });
+    expect(await xmlOf(edges)).toMatch(
+      /<w:pgMar w:top="850" w:right="567" w:bottom="850" w:left="567" w:header="708"/u,
+    );
+  });
+});
+
+describe('a table', () => {
+  const rowsIn = async (file: ArrayBuffer) =>
+    [...(await partOf(file, DOCUMENT)).matchAll(/<w:tr>.*?<\/w:tr>/gsu)].map(([row]) =>
+      [...row.matchAll(/<w:tc>.*?<\/w:tc>/gsu)]
+        .map(
+          ([cell]) =>
+            [...cell.matchAll(/preserve">([^<]*)</gu)].map(([, words]) => words).join('') || '·',
+        )
+        .join(' '),
+    );
+  const change = async (
+    before: ArrayBuffer,
+    at: string,
+    what: 'row' | 'column',
+    to: 'before' | 'after' | 'out',
+  ) => {
+    const after = await does(before, { do: 'table', at, what, to });
+    const wide = [...(await partOf(after, DOCUMENT)).matchAll(/<w:gridCol w:w="(\d+)"/gu)];
+    if (wide.length)
+      expect(wide.reduce((sum, [, one]) => sum + Number(one), 0)).toBeCloseTo(9000, -1);
+    return rowsIn(after);
+  };
+  it('has one more row or column, beside a cell, or one less', async () => {
+    const before = await wordOf(table(['Verbos'], ['a', 'b', 'c'], ['d', 'e', 'f']) + text('Fim'));
+    expect(await change(before, '3', 'row', 'after')).toEqual([
+      'Verbos',
+      'a b c',
+      '· · ·',
+      'd e f',
+    ]);
+    expect(await change(before, '3', 'row', 'before')).toEqual([
+      'Verbos',
+      '· · ·',
+      'a b c',
+      'd e f',
+    ]);
+    expect(await change(before, '3', 'row', 'out')).toEqual(['Verbos', 'd e f']);
+    expect(await change(before, '3', 'column', 'after')).toEqual(['Verbos', 'a b · c', 'd e · f']);
+    expect(await change(before, '2', 'column', 'before')).toEqual([
+      '· Verbos',
+      '· a b c',
+      '· d e f',
+    ]);
+    expect(await change(before, '3', 'column', 'out')).toEqual(['Verbos', 'a c', 'd f']);
+    const none = { do: 'table', at: '8', what: 'row', to: 'out' } as const;
+    expect(await changeWord(before, [none])).toBe('gone');
+  });
+  it('goes out with its last row, and cells that are one over some rows go on so', async () => {
+    const one = await wordOf(table(['a', 'b']) + text('Fim'));
+    expect(await change(one, '1', 'row', 'out')).toEqual([]);
+    const merged = (words: string, merge: string) =>
+      `<w:tc><w:tcPr><w:tcW w:w="4500" w:type="dxa"/><w:vMerge${merge}/></w:tcPr>${text(words)}</w:tc>`;
+    const cell = (words: string) =>
+      `<w:tc><w:tcPr><w:tcW w:w="4500" w:type="dxa"/></w:tcPr>${text(words)}</w:tc>`;
+    const grid = '<w:tblPr/><w:tblGrid><w:gridCol w:w="4500"/><w:gridCol w:w="4500"/></w:tblGrid>';
+    const joined = await wordOf(
+      `<w:tbl>${grid}<w:tr>${merged('Dia', ' w:val="restart"')}${cell('a')}</w:tr><w:tr>${merged('', '')}${cell('b')}</w:tr></w:tbl>${text('Fim')}`,
+    );
+    const merges = async (at: string, to: 'after' | 'out') => {
+      const after = await does(joined, { do: 'table', at, what: 'row', to });
+      return [...(await partOf(after, DOCUMENT)).matchAll(/<w:vMerge(?: w:val="(\w+)")?\/>/gu)].map(
+        ([, how]) => how ?? 'continue',
+      );
+    };
+    expect(await merges('2', 'after')).toEqual(['restart', 'continue', 'continue']);
+    expect(await merges('4', 'after')).toEqual(['restart', 'continue']);
+    expect(await merges('2', 'out')).toEqual(['restart']);
   });
 });
 

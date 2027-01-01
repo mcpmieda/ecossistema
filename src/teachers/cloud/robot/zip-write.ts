@@ -62,47 +62,63 @@ function partsIn(file: ArrayBuffer): Part[] {
 
 const nameOf = ({ name }: Part) => new TextDecoder().decode(name);
 
-/** How to go back on a change: the parts of the file that it changed, packed as they were, and how it left them: null
- * when it took them out. */
-export type Back = readonly { readonly was: Part; readonly now: number | null }[];
+/** How to go back on a change: each part of the file that it changed, packed as it was, and how it left it. One of them is
+ * null when it put the part in, or took it out. */
+export type Back = readonly {
+  readonly name: string;
+  readonly was: Part | null;
+  readonly now: number | null;
+}[];
+const checksIn = (file: ArrayBuffer) =>
+  new Map(partsIn(file).map((part) => [nameOf(part), part.check]));
 export function backOf(before: ArrayBuffer, after: ArrayBuffer): Back {
-  const now = new Map(partsIn(after).map((part) => [nameOf(part), part.check]));
-  return partsIn(before).flatMap((was) => {
-    const check = now.get(nameOf(was)) ?? null;
-    // By themselves, for the whole file not to be kept with them.
-    return check === was.check
-      ? []
-      : [{ was: { ...was, name: was.name.slice(), body: was.body.slice() }, now: check }];
+  const old = new Map(partsIn(before).map((part) => [nameOf(part), part]));
+  const now = checksIn(after);
+  const changed = [...new Set([...old.keys(), ...now.keys()])].filter(
+    (name) => old.get(name)?.check !== now.get(name),
+  );
+  return changed.map((name) => {
+    const was = old.get(name);
+    return {
+      name,
+      // By themselves, for the whole file not to be kept with them.
+      was: was ? { ...was, name: was.name.slice(), body: was.body.slice() } : null,
+      now: now.get(name) ?? null,
+    };
   });
 }
 /** The file without that change, byte by byte; null when something else changed the same parts after it. */
 export async function goBack(file: ArrayBuffer, back: Back): Promise<Blob | null> {
-  const now = new Map(partsIn(file).map((part) => [nameOf(part), part.check]));
-  if (back.some((one) => (now.get(nameOf(one.was)) ?? null) !== one.now)) return null;
-  return withParts(file, new Map(back.map(({ was }) => [nameOf(was), was])));
+  const now = checksIn(file);
+  if (back.some((one) => (now.get(one.name) ?? null) !== one.now)) return null;
+  return withParts(file, new Map(back.map(({ name, was }) => [name, was])));
 }
 
+/** The first day a file of these can be of. */
+const DAY_ONE = 0x210000;
+const partOf = async (part: Pick<Part, 'name' | 'time'>, text: string): Promise<Part> => {
+  const bytes = new TextEncoder().encode(text);
+  const body = await packed(bytes);
+  return { ...part, way: PACKED, check: checkOf(bytes), size: bytes.length, body };
+};
 /** The same file with these contents in the place of theirs, by their names inside it, and without the ones that are
  * null. A part that is not there is put in it. */
 export async function withParts(
   file: ArrayBuffer,
   changed: ReadonlyMap<string, string | Part | null>,
 ): Promise<Blob> {
-  const before = partsIn(file).filter((part) => changed.get(nameOf(part)) !== null);
-  const names = new Set(before.map(nameOf));
-  const fresh = [...changed].flatMap(([name, part]) =>
-    part && typeof part !== 'string' && !names.has(name) ? [part] : [],
-  );
-  const parts = await Promise.all(
-    [...before, ...fresh].map(async (part) => {
-      const text = changed.get(nameOf(part));
-      if (text === undefined || text === null) return part;
-      if (typeof text !== 'string') return text;
-      const bytes = new TextEncoder().encode(text);
-      const body = await packed(bytes);
-      return { ...part, way: PACKED, check: checkOf(bytes), size: bytes.length, body };
+  const before = new Map(partsIn(file).map((part) => [nameOf(part), part]));
+  const names = [...new Set([...before.keys(), ...changed.keys()])];
+  const some = await Promise.all(
+    names.map(async (name) => {
+      const next = changed.get(name);
+      const old = before.get(name);
+      if (next === undefined) return old!;
+      const fresh = { name: new TextEncoder().encode(name), time: DAY_ONE };
+      return typeof next === 'string' ? partOf(old ?? fresh, next) : next;
     }),
   );
+  const parts = some.filter((part) => part !== null);
   const pieces: Bytes[] = [];
   const list: Bytes[] = [];
   let at = 0;

@@ -1,6 +1,6 @@
 import type { CloudEditV1 } from '../../../../shared/teachers/cloud-v1';
 import { filesIn } from '../../home/papers/zip';
-import { all, around, inside } from './nodes';
+import { all, around, inside, withoutIds } from './nodes';
 import { marksOf } from './numbering';
 import { withParts } from './zip-write';
 
@@ -43,6 +43,38 @@ export const NUMBERING = 'word/numbering.xml';
 export async function listsOf(file: ArrayBuffer): Promise<Document | null> {
   const numbering = filesIn(file).find(({ name }) => name === NUMBERING);
   return numbering ? openedIn(numbering) : null;
+}
+/** Where the lists of a document are told of, for one that has none yet: with what links to it, and what it is. */
+export async function freshNumbering(file: ArrayBuffer): Promise<Page[]> {
+  const beside = await pagesOf(
+    file,
+    /^(?:\[Content_Types\]\.xml|word\/_rels\/document\.xml\.rels)$/u,
+  );
+  const [types, links] = [/^\[/u, /rels$/u].map((way) => beside.find(({ name }) => way.test(name)));
+  if (!types || !links) return [];
+  const put = (page: Page, name: string, values: Readonly<Record<string, string>>) => {
+    const root = page.xml.documentElement;
+    const node = page.xml.createElementNS(root.namespaceURI, name);
+    for (const [key, value] of Object.entries(values)) node.setAttribute(key, value);
+    root.appendChild(node);
+  };
+  put(types, 'Override', {
+    PartName: `/${NUMBERING}`,
+    ContentType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml',
+  });
+  const ids = new Set(all(links.xml, 'Relationship').map((one) => one.getAttribute('Id')));
+  let nth = ids.size + 1;
+  while (ids.has(`rId${nth}`)) nth += 1;
+  put(links, 'Relationship', {
+    Id: `rId${nth}`,
+    Type: 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/numbering',
+    Target: 'numbering.xml',
+  });
+  const xml = new DOMParser().parseFromString(
+    '<w:numbering xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"/>',
+    'application/xml',
+  );
+  return [types, links, { name: NUMBERING, xml, paragraphs: [] }];
 }
 /** What a paragraph is made of: its letters, and the tabs and breaks between them. */
 type Piece = { node: Element; text: string; isFixed: boolean };
@@ -228,10 +260,7 @@ function runLike(paragraph: Element, like: Element | null, text: string): Elemen
 }
 /** A paragraph that looks as another one, under it. */
 function under(paragraph: Element, text: string): Element {
-  const next = paragraph.cloneNode(false) as Element;
-  // The mark that tells one paragraph from another is of that one.
-  const marks = [...next.attributes].filter(({ name }) => /paraId|textId/u.test(name));
-  for (const { name } of marks) next.removeAttribute(name);
+  const next = withoutIds(paragraph.cloneNode(false) as Element);
   const looks = inside(paragraph, 'pPr');
   if (looks) {
     const own = looks.cloneNode(true) as Element;
