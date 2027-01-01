@@ -72,10 +72,10 @@ describe('what is done with what is heard live', () => {
     meant = 'murmur';
     expect(taken('aham')).toEqual({ do: 'nothing' });
   });
-  it.each(['sim', 'tá', 'tá bom', 'ok', 'certo', 'pode'])(
-    'puts no grade in for a “%s” in the room',
+  it.each(['sim', 'tá', 'tá bom', 'ok', 'certo', 'pode', 'quero', 'Sim, pode.'])(
+    'takes “%s” for the grades that wait, and for nothing else',
     (said) => {
-      expect(taken(said, { isWaiting: true })).toEqual({ do: 'confirm' });
+      expect(taken(said, { isWaiting: true })).toEqual({ do: 'ask', text: said });
       expect(taken(said)).toEqual({ do: 'nothing' });
     },
   );

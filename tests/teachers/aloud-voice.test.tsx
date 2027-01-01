@@ -124,6 +124,7 @@ describe('answering out loud', () => {
     answer: { kind: 'rest', line: '' },
     found: 0,
     marks: 0,
+    changed: 0,
     draft: null,
   };
   const SAID: OnPage = { ...REST, answer: { kind: 'said', line: 'Davi: 4,5.' } };
