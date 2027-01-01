@@ -62,10 +62,11 @@ describe('the mouth', () => {
     const quiet = vi.fn();
     mouth.onQuiet(quiet);
     mouth.wake();
-    for (const _ of [1, 2]) {
+    for (const times of [1, 2]) {
       mouth.say({ say: 'done' });
       await wait();
       expect(mouth.isSpeaking()).toBe(true);
+      expect(played).toHaveLength(times);
       played.at(-1)!.onended!();
       await wait(300);
       expect(mouth.isSpeaking()).toBe(false);

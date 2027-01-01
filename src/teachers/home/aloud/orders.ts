@@ -15,7 +15,6 @@ export const wordsIn = (text: string) =>
   plainV1(text)
     .replace(/[^a-z\d]+/gu, ' ')
     .trim();
-const ALOUD = '(?:em |com |na |a |por )?(?:voz(?: alta)?|alto|som|audio)';
 const POLITE = any(
   'por favor|robo(?:zinho)?|agora|ai|entao|ta|ok|bom|so|um pouco|um pouquinho|de novo|mais|pode|voce|e|ei|o|a|gora|isso|a resposta|as respostas|comigo|pra mim|para mim|aqui|sempre|tambem|ja|eu quero que|quero que|queria que|gostaria que|da pra|poderia|consegue',
 );
