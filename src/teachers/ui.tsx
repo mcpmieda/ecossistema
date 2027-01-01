@@ -1,6 +1,6 @@
 import { Avatar, ToggleButton, ToggleButtonGroup } from '@heroui/react';
 import { CalendarClock } from 'lucide-react';
-import type { CSSProperties, ReactNode } from 'react';
+import { memo, type CSSProperties, type ReactNode } from 'react';
 import { useNearScreenV1 } from '../shared/ui/near-screen-v1';
 import { usePhoto } from './photo';
 import { initials, type Student, type Term } from './school';
@@ -8,17 +8,21 @@ import { SUBJECTS } from './subjects';
 
 export const toneOf = (subject: string) => ({ '--tone': SUBJECTS[subject]!.tone }) as CSSProperties;
 
-/** A student by the school's photo or, without one, by the initials. */
-export function Face({
-  student,
-  size = 'md',
-  isEager = false,
-}: Readonly<{
+type OfFace = Readonly<{
   student: Pick<Student, 'id' | 'number' | 'name'>;
   size?: 'sm' | 'md' | 'lg';
   /** It is what was asked for: the photo is read at once, before it is seen to be on the screen. */
   isEager?: boolean;
-}>) {
+}>;
+/** A student is another one with each grade, and the face is the same. */
+const isSameFace = (one: OfFace, other: OfFace) =>
+  one.student.id === other.student.id &&
+  one.student.number === other.student.number &&
+  one.student.name === other.student.name &&
+  one.size === other.size &&
+  one.isEager === other.isEager;
+/** A student by the school's photo or, without one, by the initials. */
+export const Face = memo(function Face({ student, size = 'md', isEager = false }: OfFace) {
   const [near, root] = useNearScreenV1(isEager);
   const photo = usePhoto(student, near);
   return (
@@ -30,7 +34,7 @@ export function Face({
       )}
     </Avatar>
   );
-}
+}, isSameFace);
 
 /** Every choice in sight, one press away. */
 export function Choices({
