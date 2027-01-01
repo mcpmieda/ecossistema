@@ -11,7 +11,7 @@ import { AssistantSection } from './assistant';
 import { ClassesSection } from './classes';
 import { CloudSection } from './cloud';
 import { GradingSection } from './grading';
-import { askPanel, PanelContext, type PanelValue, type RecordTab } from './panel-data';
+import { askPanel, LateChange, PanelContext, type PanelValue, type RecordTab } from './panel-data';
 import { PeopleSection } from './people';
 import { TeacherRecord } from './record';
 import { teachersSectionFromHash, type TeachersSection } from './sections';
@@ -25,12 +25,29 @@ const VIEWS: Record<TeachersSection, ComponentType> = {
   onedrive: CloudSection,
 };
 
+const FAILED = {
+  read: { text: 'Não foi possível ler os professores.', again: 'Tentar de novo' },
+  save: { text: 'A mudança não foi salva.', again: 'Atualizar' },
+  late: {
+    text: 'A mudança não foi salva: outra pessoa mudou isto antes. Veja como ficou e tente de novo.',
+    again: 'Atualizar',
+  },
+} as const;
+
+/** How the robot will be after a change, when it is one of it. */
+function robotOf(change?: TeachersPanelChangeV1): Partial<TeachersPanelV1['assistant']> | null {
+  if (change?.operation === 'lessons') return { lessons: change.lessons };
+  if (change?.operation !== 'assistant') return null;
+  const { operation: _, ...now } = change;
+  return now;
+}
+
 /** The Painel dos Professores: everything their portal needs from the school, in one place. */
 export function TeachersPage({ section }: Readonly<{ section: string }>) {
   const scope = useGradebookYear();
   const year = scope?.year ?? null;
   const [panel, setPanel] = useState<TeachersPanelV1 | null>(null);
-  const [failed, setFailed] = useState<'read' | 'save' | null>(null);
+  const [failed, setFailed] = useState<keyof typeof FAILED | null>(null);
   const [busy, setBusy] = useState(false);
   const [record, setRecord] = useState<{ oid: string; tab: RecordTab } | null>(null);
   /** An answer of a year no longer on screen is left out. */
@@ -45,10 +62,9 @@ export function TeachersPage({ section }: Readonly<{ section: string }>) {
       const mine = asked.current;
       setFailed(null);
       // How the robot is stands on the page at once, and nothing waits for the school to keep it.
-      if (change?.operation === 'assistant') {
-        const { operation: _, ...now } = change;
-        setPanel((was) => was && { ...was, assistant: { ...was.assistant, ...now } });
-      } else setBusy(true);
+      const now = robotOf(change);
+      if (now) setPanel((was) => was && { ...was, assistant: { ...was.assistant, ...now } });
+      else setBusy(true);
       const coming = queue.current.then(() => askPanel(year, change));
       queue.current = coming.catch(() => undefined);
       try {
@@ -60,8 +76,12 @@ export function TeachersPage({ section }: Readonly<{ section: string }>) {
           notifyLiveChangeV1('portal');
         }
         return true;
-      } catch {
-        if (change || mine === asked.current) setFailed(change ? 'save' : 'read');
+      } catch (cause) {
+        const isLate = cause instanceof LateChange;
+        // As somebody else left it.
+        if (isLate) kept.current = await askPanel(year).catch(() => kept.current);
+        const why = change ? 'save' : 'read';
+        if (change || mine === asked.current) setFailed(isLate ? 'late' : why);
         if (change && mine === asked.current) setPanel(kept.current);
         return false;
       } finally {
@@ -90,14 +110,10 @@ export function TeachersPage({ section }: Readonly<{ section: string }>) {
         <Alert status="danger">
           <Alert.Indicator />
           <Alert.Content>
-            <Alert.Title>
-              {failed === 'save'
-                ? 'A mudança não foi salva.'
-                : 'Não foi possível ler os professores.'}
-            </Alert.Title>
+            <Alert.Title>{FAILED[failed].text}</Alert.Title>
           </Alert.Content>
           <Button size="sm" variant="secondary" onPress={() => void ask()}>
-            {failed === 'save' ? 'Atualizar' : 'Tentar de novo'}
+            {FAILED[failed].again}
           </Button>
         </Alert>
       ) : null}

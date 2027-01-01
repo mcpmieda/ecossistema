@@ -47,7 +47,7 @@ import {
 } from '../../shared/ui/desk-v1';
 import { AskedOf, askerOf, manyOf } from './asked';
 import { MarksOf } from './history';
-import { teachingOf, usePanel, type RecordTab } from './panel-data';
+import { PanelContext, teachingOf, usePanel, type PanelValue, type RecordTab } from './panel-data';
 import { Confirm, seenAt, TeacherAvatar } from './parts';
 
 const TABS: readonly { id: RecordTab; label: string; icon: LucideIcon }[] = [
@@ -316,6 +316,15 @@ function RecordOf({ teacher, tab }: Readonly<{ teacher: TeacherV1; tab: RecordTa
   const { account, groups, why } = useAccount(teacher.oid);
   const [shown, setShown] = useState(tab);
   const [notice, setNotice] = useState<Notice>(null);
+  const panel = usePanel();
+  /** What is changed from here says here that it was not saved: on a phone the record hides the page. */
+  const change: PanelValue['change'] = async (asked) => {
+    setNotice(null);
+    const isKept = await panel.change(asked);
+    if (!isKept)
+      setNotice({ tone: 'danger', text: 'A mudança não foi salva. Confira e tente de novo.' });
+    return isKept;
+  };
   /** What was left of the MFA just redone. */
   const [left, setLeft] = useState<AccountMethodV1[] | null>(null);
   const changes = useAccountChangesV1({
@@ -326,7 +335,7 @@ function RecordOf({ teacher, tab }: Readonly<{ teacher: TeacherV1; tab: RecordTa
   /** The account, once read, when it is one to be changed here. */
   const changeable = why ? undefined : account;
   return (
-    <>
+    <PanelContext value={{ ...panel, change }}>
       <RecordHead teacher={teacher} />
       <RecordStanding teacher={teacher} account={account} />
       <RecordActions
@@ -376,7 +385,7 @@ function RecordOf({ teacher, tab }: Readonly<{ teacher: TeacherV1; tab: RecordTa
         </Tabs.Panel>
       </Tabs>
       {changes.windows}
-    </>
+    </PanelContext>
   );
 }
 
@@ -387,8 +396,8 @@ export function TeacherRecord({
   tab,
   onClose,
 }: Readonly<{ oid: string; tab: RecordTab; onClose: () => void }>) {
-  const { teachers } = usePanel().panel;
-  const teacher = teachers.find((one) => one.oid === oid);
+  const { panel } = usePanel();
+  const teacher = panel.teachers.find((one) => one.oid === oid);
   return (
     <Drawer.Backdrop isOpen onOpenChange={(open) => open || onClose()}>
       <Drawer.Content placement="right">
@@ -402,7 +411,7 @@ export function TeacherRecord({
                 <>
                   <header className="pa-record__head">
                     <div className="pa-record__name">
-                      <Drawer.Heading>{askerOf(teachers, oid)}</Drawer.Heading>
+                      <Drawer.Heading>{askerOf(panel, oid)}</Drawer.Heading>
                     </div>
                   </header>
                   <AskedOf oid={oid} />
