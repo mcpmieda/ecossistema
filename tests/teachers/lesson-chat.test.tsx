@@ -28,12 +28,15 @@ const folder = (...names: string[]) =>
       kind: name.endsWith('.docx') ? 'file' : 'folder',
     })),
   });
+/** How many questions come, each with room to write. */
+let questions = 0;
 /** What was asked to be written. */
 let asked: LessonAskV1[] = [];
 beforeEach(() => {
   localStorage.clear();
   location.hash = '#notas';
   asked = [];
+  questions = 0;
   cloud = () => new Response(null, { status: 503 });
   vi.stubGlobal('fetch', async (address: string, options?: RequestInit) => {
     if (address.includes('teachers-cloud')) return cloud();
@@ -47,6 +50,19 @@ beforeEach(() => {
         after: null,
         piece: { is: 'title', text: 'O nome que a IA deu', of: 'test' },
       },
+      ...Array.from({ length: questions }, (_, at) => ({
+        do: 'put',
+        id: at + 2,
+        after: null,
+        piece: {
+          is: 'question',
+          text: 'Explique com as suas palavras.',
+          options: [],
+          lines: 4,
+          answer: '',
+          why: '',
+        },
+      })),
       { do: 'say', line: 'Confira as contas.' },
       {
         do: 'end',
@@ -173,5 +189,33 @@ describe('what the robot writes for a lesson', () => {
     expect(lesson().hasKey).toBe(false);
     await ask(`quem está abaixo da média no ${group.label}?`);
     expect(asked).toHaveLength(2);
+  });
+  it('says once that it takes more than one sheet of paper, and tightens it by a touch', async () => {
+    questions = 40;
+    const { ask, answer, lesson } = robot('folha');
+    await ask('monta a avaliação do trimestre com 40 questões');
+    expect(answer().line).toBe('Confira as contas. No papel, passa de uma folha.');
+    expect(answer().cards!.map(({ label }) => label)).toEqual(['Faz caber em uma folha']);
+    // Told already: a change in it does not say it again.
+    await ask('a segunda questão mais curta');
+    expect(answer()).toMatchObject({ line: 'Confira as contas.', cards: undefined });
+    await ask('faz caber em uma folha');
+    expect(lesson().look).toEqual({ columns: null, space: 'tight' });
+    expect(answer().line).toMatch(/^No papel: duas colunas, cerca de \d lados\.$/u);
+    // It is of the page, for nothing.
+    expect(asked).toHaveLength(2);
+    await ask('desfaz');
+    expect(lesson().look).toEqual({ columns: null, space: 'usual' });
+  });
+  it('tightens it by the button as by the words, and says nothing of what fits', async () => {
+    questions = 40;
+    const { ask, answer, lesson } = robot();
+    await ask('monta a avaliação do trimestre com 40 questões');
+    await act(async () => void (await answer().cards![0]!.act!()));
+    expect(lesson().look.space).toBe('tight');
+    expect(answer().line).toMatch(/^No papel: /u);
+    questions = 3;
+    await ask('monta a avaliação do trimestre com três questões');
+    expect(answer()).toMatchObject({ line: 'Confira as contas.', cards: undefined });
   });
 });
