@@ -220,8 +220,6 @@ export type CloudPanelV1 = {
     /** Whether the robot may read and change files, always with the teacher's yes. */
     readonly robot: boolean;
   };
-  /** In the test year the files are of a folder of their own. */
-  readonly isTest: boolean;
   /** The folder that has those of the teachers; null while nobody chose it, or when it is gone. */
   readonly root: CloudFolderOfV1 | null;
   readonly teachers: readonly CloudTeacherV1[];
@@ -231,8 +229,8 @@ export type CloudPanelV1 = {
   readonly unread: number | null;
   /** What the school gives to every teacher. */
   readonly school: readonly CloudSentV1[];
-  /** How far the search of what the OneDrive shares went; null in the test year, which has none. */
-  readonly index: CloudIndexV1 | null;
+  /** How far the search of what the OneDrive shares went. */
+  readonly index: CloudIndexV1;
   readonly changes: readonly CloudChangeLineV1[];
 };
 export type CloudPanelChangeV1 =

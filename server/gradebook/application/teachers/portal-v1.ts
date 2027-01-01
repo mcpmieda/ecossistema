@@ -397,7 +397,8 @@ export async function readTeachersPortalV1(
     const [school] = await tx.query<
       Row & Record<'bells' | 'calendar' | 'reminders', string | null>
     >(
-      `SELECT ${ASSISTANT_COLUMNS_V1},nuvem::int AS cloud,(SELECT bells_json::text FROM student_portal.school_bells_v1 WHERE academic_year=$1) AS bells,
+      // The files are the school's also in the test year, and the Centro turns them on for both: see testYearSqlV1.
+      `SELECT ${ASSISTANT_COLUMNS_V1},(SELECT nuvem::int FROM "gradebook".painel_professores) AS cloud,(SELECT bells_json::text FROM student_portal.school_bells_v1 WHERE academic_year=$1) AS bells,
         (SELECT days_json::text FROM student_portal.school_calendar_v1 WHERE academic_year=$1) AS calendar,
         (SELECT lembretes::text FROM gradebook.professor_conta WHERE oid=$2::uuid) AS reminders
       FROM gradebook.painel_professores`,
