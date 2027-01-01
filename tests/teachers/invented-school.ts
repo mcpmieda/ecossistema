@@ -141,6 +141,8 @@ export const invented = (change: Partial<TeachersPortalV1> = {}): TeachersPortal
     voice: true,
     keeps: true,
     ears: 'browser',
+    pace: 100,
+    brief: false,
   },
   ...change,
 });

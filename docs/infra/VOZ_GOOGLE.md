@@ -18,7 +18,9 @@ A chave é como uma senha: gere, cole na Cloudflare e feche a página. Ela nunca
 6. **Cloudflare.** Em `dash.cloudflare.com` › Workers & Pages › `ecossistema-escola` › **Settings › Variables and secrets**, em Production: crie o segredo `GOOGLE_TTS_API_KEY` e cole a chave.
 7. **Publicação.** Peça uma publicação nova: segredo novo só vale na seguinte.
 
-Para conferir, no portal: peça "fale em voz alta". A voz do Google é bem mais natural que a do navegador.
+Para conferir: em Painel dos Professores › Assistente › Voz do robô, toque numa voz. O mesmo bloco diz de quem é a voz agora e quantas letras do mês já foram.
+
+**Trocar a voz, a velocidade e o tanto que ele fala** é nesse bloco (BN-DEC-207). Cada exemplo ouvido tem umas 60 letras e fica guardado; ao escolher uma voz, as 56 frases mais ditas são feitas na hora: umas 1.700 letras, 0,2% do mês.
 
 **Para desligar,** apague a chave no Google ou o segredo na Cloudflare. O robô volta à voz do navegador.
 

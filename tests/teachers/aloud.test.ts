@@ -63,9 +63,30 @@ describe('a phrase', () => {
     expect(aloudTextV1({ say: 'students', many: 8 })).toBe('São oito alunos. Estão na tela.');
     expect(aloudTextV1({ say: 'grades', many: 1 })).toBe('É uma nota. Quer que eu lance?');
   });
+  it('says only what has to be said when the school wants it brief', () => {
+    const brief: AloudV1[] = [
+      { say: 'students', many: 21 },
+      { say: 'students', many: 1 },
+      { say: 'grades', many: 2 },
+      { say: 'confirm' },
+      { say: 'weekend' },
+      { say: 'saved' },
+    ];
+    expect(brief.map((phrase) => aloudTextV1(phrase, true))).toEqual([
+      'Vinte e um alunos.',
+      'Um aluno.',
+      'Duas notas. Quer que eu lance?',
+      'Quer que eu faça?',
+      'É fim de semana. Quer que eu faça?',
+      'Tudo guardado.',
+    ]);
+  });
   it('has no piece that the robot would obey, when it hears itself', () => {
-    const obeyed = PHRASES.flatMap((phrase) => {
-      const words = aloudTextV1(phrase).split(' ');
+    const texts = [false, true].flatMap((isBrief) =>
+      PHRASES.map((phrase) => aloudTextV1(phrase, isBrief)),
+    );
+    const obeyed = texts.flatMap((text) => {
+      const words = text.split(' ');
       const pieces = words.flatMap((_, from) =>
         words.slice(from).map((__, more) => words.slice(from, from + more + 1).join(' ')),
       );
@@ -109,6 +130,29 @@ describe('an order', () => {
     // "Pode falar" is said to a student too.
     expect(aloudOrderIn('pode falar', 'off', false)).toBeNull();
     expect(aloudOrderIn('robô, pode falar', 'off', false)).toBe('speak');
+  });
+  it('is how fast it speaks, what it has just said and whose its voice is, as people ask it', () => {
+    const asked = {
+      slower: ['fala mais devagar', 'mais devagar, por favor', 'você está falando muito rápido'],
+      faster: ['pode falar mais rápido?', 'tá muito lento', 'acelera a fala'],
+      usual: ['volta à velocidade normal', 'fala normal'],
+      who: ['muda a sua voz', 'quero voz de mulher', 'que voz é essa?', 'fala menos'],
+    };
+    for (const [order, ways] of Object.entries(asked))
+      for (const text of ways)
+        expect(
+          (['off', 'on', 'speaking'] as const).map((voice) => aloudOrderIn(text, voice, true)),
+          text,
+        ).toEqual([order, order, order]);
+    for (const text of ['repete', 'fala de novo', 'não ouvi direito', 'o que você disse?'])
+      expect(
+        (['off', 'on', 'speaking'] as const).map((voice) => aloudOrderIn(text, voice, true)),
+        text,
+      ).toEqual([null, 'again', 'again']);
+    // In silence, to the class or of something else.
+    expect(aloudOrderIn('mais devagar', 'off', false)).toBeNull();
+    for (const text of ['gente, mais devagar', 'quem foi mais rápido', 'muda a nota do Davi'])
+      expect(aloudOrderIn(text, 'on', true), text).toBeNull();
   });
 });
 
@@ -190,7 +234,7 @@ describe('the microphone while it speaks', () => {
   const mouth = {
     isSpeaking: () => isSpeaking,
     echo: () => echo,
-    silenced: vi.fn(),
+    obey: vi.fn(),
     hush: vi.fn(),
     onQuiet: (tell: () => void) => void (quiet = tell),
   };
@@ -208,10 +252,10 @@ describe('the microphone while it speaks', () => {
     beside = earsBeside(ears as unknown as LiveEars, mouth as unknown as Mouth);
     beside.on(told);
   });
-  it('takes nothing but the order to be quiet', () => {
+  it('takes nothing but the orders of its own voice', () => {
     heard.voice();
     for (const text of ['são 8 alunos estão na tela', 'abre o 7B', 'grava']) hear(text);
-    expect([taken(), told.voice.mock.calls.length, mouth.silenced.mock.calls.length]).toEqual([
+    expect([taken(), told.voice.mock.calls.length, mouth.obey.mock.calls.length]).toEqual([
       [],
       0,
       0,
@@ -219,7 +263,8 @@ describe('the microphone while it speaks', () => {
     hear('são 8 alunos para de falar');
     hear('são oito chega');
     hear('são oito alunos tela', ['silêncio']);
-    expect(mouth.silenced).toHaveBeenCalledTimes(3);
+    hear('são 8 alunos mais devagar');
+    expect(mouth.obey.mock.calls.flat()).toEqual(['hush', 'hush', 'hush', 'slower']);
   });
   it('still ends the live voice when it is told to', () => {
     const order = ENDS.find((one) => orderIn(one) === 'end')!;
