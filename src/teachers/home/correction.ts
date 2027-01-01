@@ -141,7 +141,7 @@ const numbersIn = (who: string) => who.slice(1).split('|#').map(Number);
 /** The words, each student of the class as "#27"; null when somebody of another class is named. */
 function wordsOf(masked: string, { label, isThere }: Waiting): string | null {
   const isOwn = (who: string) => who.split('|').every((one) => one.startsWith(`{${label}:`));
-  if (!(masked.match(NAMED) ?? []).every(isOwn)) return null;
+  if (![...masked.matchAll(NAMED)].every(([who]) => isOwn(who))) return null;
   return (
     plainV1(masked.replace(/(?<!\p{L})é(?!\p{L})/giu, 'eh'))
       .replace(/\{\w+:(\d+)\}/gu, '#$1')

@@ -1277,7 +1277,7 @@ describe('the robot’s field', () => {
       await say('o 27 tirou 7', TWO);
       await say('não, foi o 28', 'Breno Figueira 8,0 e Davi Figueira 7,0');
       await say('não, o 26 foi 6', 'Breno Figueira 6,0 e Davi Figueira 7,0');
-      expect(await wentIn()).toEqual(['1028=7', '1026=6']);
+      expect(await wentIn()).toEqual(['1026=6', '1028=7']);
     });
     it('asks who leaves when it may be either, and saves none before', async () => {
       open('notas');
@@ -1540,7 +1540,7 @@ describe('the robot’s field', () => {
         '2º Breno de Moura Lima',
       ]);
       await say('o segundo', 'Qual Davi tirou 7,0?');
-      await say('Davi Figueira', 'Breno Moura 8,0 e Davi Figueira 7,0');
+      await say('Davi Figueira', 'Breno Moura de 7,0 para 8,0 e Davi Figueira 7,0');
       expect(over('[data-turned="true"] em')).toEqual([
         '8,0 Breno de Moura Lima',
         '7,0 Davi Figueira Lima',
@@ -1553,7 +1553,7 @@ describe('the robot’s field', () => {
       await say('na prova o Breno tirou 8', 'Qual Breno tirou 8,0?');
       // Another grade of one of them does not say whose this one is.
       await say('5 pro Breno Esteves', 'Qual Breno tirou 8,0?');
-      await say('8 pro Breno Figueira', 'Breno Esteves 5,0 e Breno Figueira 8,0');
+      await say('8 pro Breno Figueira', 'Breno Esteves de 7,0 para 5,0 e Breno Figueira 8,0');
     });
     it('obeys the school when it does not want grades by the robot', async () => {
       SCHOOL.assistant = { ...SCHOOL.assistant, grades: false };

@@ -2005,7 +2005,8 @@ function goingIn({ group, part, marks }: Shown, students: readonly Student[]): s
   return together.format(
     each.map(({ who, mark, old }) => {
       if (mark === null) return `${who} sem nota`;
-      return `${who} ${old === null ? '' : `de ${written(old)} para `}${written(mark)}`;
+      const before = old === null ? '' : `de ${written(old)} para `;
+      return `${who} ${before}${written(mark)}`;
     }),
   );
 }
@@ -2016,7 +2017,9 @@ const waitingRow = (
 ): Row => {
   const { group, part, marks, wrong } = shown;
   const { name, term } = partOf(group, part)!;
-  let next = `${name}, ${term}º tri${marks.size > TOLD ? '' : `, ${nameOf(classOf(group))}`}`;
+  let next = `${name}, ${term}º tri`;
+  // Of more of them, the class is told beside how many they are.
+  if (marks.size <= TOLD) next += `, ${nameOf(classOf(group))}`;
   if (wrong.size)
     next = marks.size ? `${wrong.size} para corrigir` : 'Toque no aluno ou diga a nota certa';
   return (
