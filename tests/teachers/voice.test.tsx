@@ -44,11 +44,11 @@ class Listener {
     else begin();
   }
   stop() {
-    this.isOn = false;
-    this.onend?.();
+    this.abort();
   }
   abort() {
-    this.stop();
+    this.isOn = false;
+    this.onend?.();
   }
   /** What it understood, the likeliest first. */
   say(...guesses: string[]) {
@@ -114,9 +114,11 @@ beforeEach(() => {
   });
   Element.prototype.setPointerCapture = () => undefined;
 });
+const { stop } = Listener.prototype;
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
+  Listener.prototype.stop = stop;
 });
 
 it('only opens the microphone the first time, and is held again to speak', async () => {
@@ -343,6 +345,26 @@ it('still hears the last syllable after it is let go, and nothing when it is let
   expect(state()).toBe('parado');
   expect(unheard).toHaveBeenLastCalledWith('touch');
 });
+
+it.each([
+  [500, 'touch'],
+  [900, 'silence'],
+] as const)(
+  'takes %i ms with nothing said as %s, however long the browser takes to end',
+  async (held, why) => {
+    permission = 'granted';
+    await open();
+    // Android waits for words that do not come.
+    Listener.prototype.stop = function (this: Listener) {
+      setTimeout(() => this.abort(), 800);
+    };
+    await press();
+    await wait(held);
+    await release();
+    await wait(800);
+    expect(unheard).toHaveBeenLastCalledWith(why);
+  },
+);
 
 it('gives up at once, and sends nothing when it is let go on the way there', async () => {
   permission = 'granted';
