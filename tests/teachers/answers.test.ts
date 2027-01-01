@@ -202,7 +202,9 @@ describe('what is counted, and of whom', () => {
     expect(read({ ...absences, first: 'least' }, at).line).toMatch(
       /^Menos faltas no mês, no 6A: \{6A:7\}.*, nenhuma falta/u,
     );
-    expect(read({ ...absences, when: 'year' }, at).line).toMatch(/ Só tenho as faltas do mês\.$/u);
+    expect(read({ ...absences, when: 'year' }, at).line).toMatch(
+      / As do ano estão em Notas, no botão Ano\.$/u,
+    );
   });
   it('is only of the classes that have the assessment', () => {
     const school = invented();
@@ -332,7 +334,7 @@ describe('a teacher with two subjects in a class', () => {
     const six = read({ ...absent, who: ['6A:6'] }, known('hoje'));
     expect(six.line).toBe('{6A:6} (6A): 6 faltas no mês.');
     expect(read({ ...absent, who: ['6A:7', '6A:6'], when: 'year' }, known('hoje')).line).toBe(
-      '{6A:7} (6A): nenhuma falta no mês. {6A:6} (6A): 6 faltas no mês. Só tenho as faltas do mês.',
+      '{6A:7} (6A): nenhuma falta no mês. {6A:6} (6A): 6 faltas no mês. As do ano estão em Notas, no botão Ano.',
     );
     // In sight, it is what is over their head and where the page points at.
     const seen = read({ ...absent, who: ['6A:6'] }, known('sala'));

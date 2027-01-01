@@ -6,39 +6,30 @@ import {
   levelIn,
   meanOf,
   passingShare,
+  round,
   standingOf,
+  total,
   type Level,
 } from './standing';
 
-/** Of each assessment, how many students are at the least to pass or more, how many below and how many
- * still have no grade: a line for each, that a class with many of them, and long names, still fits. */
-export function MarkBars({
-  students,
-  term,
-  onMark,
-}: Readonly<{ students: Student[]; term: ClassTerm; onMark: (part: string) => void }>) {
-  const bars = forAll(term)
-    .filter(({ id }) => hasStarted(students, id))
-    .map((part) => ({
-      id: part.id,
-      name: part.name,
-      mean: meanOf(students, part)!,
-      many: (['passing', 'below', 'none'] as const).map((level) => ({
-        level,
-        value: students.filter((student) => levelIn(markOf(student, part.id), part, term) === level)
-          .length,
-      })),
-    }));
+type Bar = { id: string; name: string; mean: number; levels: readonly Level[] };
+/** How many students are at the least to pass or more, how many below and how many still have no grade, in each
+ * thing they are graded in: a line for each, that a class with many of them, and long names, still fits. */
+function Bars({ bars, onPick }: Readonly<{ bars: readonly Bar[]; onPick: (id: string) => void }>) {
   if (!bars.length) return null;
   return (
     <div className="tc-bars">
-      {bars.map(({ id, name, mean, many }) => {
+      {bars.map(({ id, name, mean, levels }) => {
+        const many = (['passing', 'below', 'none'] as const).map((level) => ({
+          level,
+          value: levels.filter((one) => one === level).length,
+        }));
         const [passing, below, none] = many;
         return (
           <button
             key={id}
             type="button"
-            onClick={() => onMark(id)}
+            onClick={() => onPick(id)}
             title={name}
             aria-label={`${name}: ${passing!.value} na média, ${below!.value} abaixo, ${none!.value} sem nota`}
           >
@@ -57,6 +48,45 @@ export function MarkBars({
         );
       })}
     </div>
+  );
+}
+
+/** In each assessment of a trimester. */
+export function MarkBars({
+  students,
+  term,
+  onMark,
+}: Readonly<{ students: Student[]; term: ClassTerm; onMark: (part: string) => void }>) {
+  const bars = forAll(term)
+    .filter(({ id }) => hasStarted(students, id))
+    .map((part) => ({
+      id: part.id,
+      name: part.name,
+      mean: meanOf(students, part)!,
+      levels: students.map((student) => levelIn(markOf(student, part.id), part, term)),
+    }));
+  return <Bars bars={bars} onPick={onMark} />;
+}
+/** In each trimester of the year that has a grade. */
+export function TermBars({
+  students,
+  terms,
+  onTerm,
+}: Readonly<{
+  students: Student[];
+  terms: readonly ClassTerm[];
+  onTerm: (term: ClassTerm) => void;
+}>) {
+  const bars = terms.flatMap((term) => {
+    const standings = students.map((student) => standingOf(student, term));
+    const sums = standings.flatMap(({ sum }) => sum ?? []);
+    if (!sums.length) return [];
+    const levels = standings.map(({ level }) => level);
+    const mean = round(total(sums) / sums.length);
+    return [{ id: String(term.id), name: term.name, mean, levels }];
+  });
+  return (
+    <Bars bars={bars} onPick={(id) => onTerm(terms.find((term) => String(term.id) === id)!)} />
   );
 }
 

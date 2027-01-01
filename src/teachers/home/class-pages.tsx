@@ -2,11 +2,18 @@ import { Surface } from '@heroui/react';
 import { useState, type ReactNode } from 'react';
 import { DeskChoiceV1 } from '../../shared/ui/desk-v1';
 import { GradesPhone } from '../grades';
-import { takesGrades, type ClassTerm, type Part, type SchoolClass, type Student } from '../school';
+import {
+  takesGrades,
+  type ClassTerm,
+  type Part,
+  type SchoolClass,
+  type Student,
+  type Term,
+} from '../school';
 import { subjectName } from '../subjects';
 import { ClosedTerm } from '../ui';
 import type { Shown } from './assistant';
-import { ClassRing, MarkBars } from './charts';
+import { ClassRing, MarkBars, TermBars } from './charts';
 import { Classroom } from './classroom';
 import { go } from './pages';
 import { ClassPanel, type SetMark } from './panels';
@@ -15,6 +22,7 @@ import type { Place } from './papers/where';
 import type { Seating } from './seating';
 import { Sheet } from './sheet';
 import type { Lens } from './standing';
+import { YearSheet } from './year-sheet';
 
 /*
  * The two pages of a class: its room and its grades, each with the panel at the side.
@@ -32,19 +40,26 @@ function SheetPanel({
   term,
   types,
   onMark,
+  onTerm,
 }: Readonly<{
   students: Student[];
   term: ClassTerm;
   /** Grades are typed in it. */
   types: boolean;
   onMark: (part: string) => void;
+  /** Opens a trimester of the year. */
+  onTerm: (term: Term) => void;
 }>) {
   return (
     <aside className="desk-panel ts-panel" aria-label="A turma em números">
-      <h2>A turma no trimestre</h2>
+      <h2>A turma no {term.year ? 'ano' : 'trimestre'}</h2>
       <ClassRing students={students} term={term} />
-      <h2>Por avaliação</h2>
-      <MarkBars students={students} term={term} onMark={onMark} />
+      <h2>Por {term.year ? 'trimestre' : 'avaliação'}</h2>
+      {term.year ? (
+        <TermBars students={students} terms={term.year.terms} onTerm={onTerm} />
+      ) : (
+        <MarkBars students={students} term={term} onMark={onMark} />
+      )}
       {types ? (
         <ul aria-label="Para digitar rápido">
           <li>
@@ -158,7 +173,8 @@ export function ClassroomPage({
               <DeskChoiceV1
                 label="Ver na sala"
                 strong
-                items={LENSES}
+                // What is still to be typed is of a trimester.
+                items={LENSES.filter(({ id }) => id !== 'falta' || !term.year)}
                 value={lens}
                 onChange={onLens}
               />
@@ -215,6 +231,7 @@ export function GradesPage({
   onPart,
   gone,
   onSettle,
+  onTerm,
   saving,
   shown,
 }: ClassPageProps &
@@ -232,6 +249,8 @@ export function GradesPage({
     onUndo?: () => void;
     /** Opens what is the teacher's to change in a column or, without one, a new activity. */
     onPart: (part?: Part) => void;
+    /** From the year, one of its trimesters, on a student or on whoever was open. */
+    onTerm: (term: Term, student?: string) => void;
     saving: ReactNode;
   }>) {
   if (oneByOne)
@@ -267,24 +286,38 @@ export function GradesPage({
   };
   return (
     <div className="ts">
-      <Sheet
-        key={group.id}
-        group={group}
-        students={students}
-        term={term}
-        phone={phone}
-        onSetMark={onSetMark}
-        onStudent={onStudent}
-        onMark={onMark}
-        onUndo={onUndo}
-        onHistory={onHistory}
-        onPart={onPart}
-        gone={gone}
-        onSettle={onSettle}
-        saving={saving}
-        onOneByOne={() => onOneByOne(part!.id)}
-        shown={shown}
-      />
+      {term.year ? (
+        <YearSheet
+          key={group.id}
+          group={group}
+          students={students}
+          term={term}
+          year={term.year}
+          phone={phone}
+          shown={shown}
+          onStudent={onStudent}
+          onTerm={onTerm}
+        />
+      ) : (
+        <Sheet
+          key={group.id}
+          group={group}
+          students={students}
+          term={term}
+          phone={phone}
+          onSetMark={onSetMark}
+          onStudent={onStudent}
+          onMark={onMark}
+          onUndo={onUndo}
+          onHistory={onHistory}
+          onPart={onPart}
+          gone={gone}
+          onSettle={onSettle}
+          saving={saving}
+          onOneByOne={() => onOneByOne(part!.id)}
+          shown={shown}
+        />
+      )}
       {phone ? null : (
         <div className="tr-side dark" data-student={studentPanel ? studentId : undefined}>
           {studentPanel ?? (
@@ -293,6 +326,7 @@ export function GradesPage({
               term={term}
               types={takesGrades(term, group)}
               onMark={goTo}
+              onTerm={onTerm}
             />
           )}
         </div>

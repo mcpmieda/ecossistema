@@ -451,15 +451,30 @@ const ALSO: Record<string, Page> = {
 /** What is not the page it has in its name. */
 const CALLED = [
   [/\bde novo\b/u, ' '],
+  // "Sai do ano, volta pro primeiro tri."
+  [/\bsair? d[oa] (?:ano|sala|mapa)\b/u, ' '],
   [/\bmapa da escola\b/u, 'escola'],
   [/\bonde (?:cada (?:um|aluno)|[oa]s alunos|eles) sentam?\b/u, 'mapa'],
 ] as const;
-/** To change rooms, and a school that opens today, are no page. */
-const NO_PAGE = /\b(?:troc|mud)\w+ de (?:sala|turma)\b|\b(?:escola|sala) (?:hoje )?(?:vai )?abr/u;
+/** To change rooms, or to another year, and a school that opens today, are no page. */
+const NO_PAGE =
+  /\b(?:troc|mud)\w+ (?:de|o) ano\b|\b(?:troc|mud)\w+ de (?:sala|turma)\b|\b(?:escola|sala) (?:hoje )?(?:vai )?abr/u;
 /** And another room for a class is not a class to open. */
 const TO_MOVE = /\b(?:troc|mud)\w+ (?:a sala do|o\s+de sala)\b/u;
 const TERM_SAID = /\b(?:([123])\s?[ºo°]?|(primeiro|segundo|terceiro))\s?tri(?:m|mestre)?\b/u;
 const RECOVERY_SAID = /\brecup(?:eracao|eracoes)?(?: final| finais)?\b/u;
+/** The whole year, and not "o nono ano", which is of the school: nor "o 9A ano", whose class was taken and left
+ * its spaces. */
+const YEAR_SAID = new RegExp(
+  [
+    String.raw`(?<!\b(?:sexto|setimo|oitavo|nono|[6-9][ºo°]?)s? )(?<!\s{2})`,
+    String.raw`\b(?:(?:[dn]o|pelo|o) )?ano(?: (?:todo|inteiro|completo|letivo))?\b`,
+  ].join(''),
+  'u',
+);
+/** What opens over the three trimesters: the final recovery, and the year. */
+const RECOVERY_TERM = 4;
+export const YEAR_TERM = 5;
 const TERM_WORDS = ['primeiro', 'segundo', 'terceiro'];
 /** What may be said around where to go, also as the microphone hears it: "abriu", "abril". */
 const ON_THE_WAY = new Set(
@@ -474,25 +489,26 @@ const wordsIn = (text: string): string[] => plainV1(text).match(/[a-z\d#]+/gu) ?
 /** "Abre o", "vai para a turma": nothing is asked but to go there. */
 export const isOnTheWay = (text: string) =>
   !TO_MOVE.test(plainV1(text)) && wordsIn(text).every((word) => ON_THE_WAY.has(word));
-/** "7A 2 tri", "notas do 1º trimestre", "a semana": the page and the trimester to open, when nothing else
- * is said. */
+/** "7A 2 tri", "notas do 1º trimestre", "o ano todo", "a semana": the page and the trimester, or the year, to
+ * open, when nothing else is said. */
 function wayIn(text: string): Partial<Reading> | null {
   if (NO_PAGE.test(text)) return null;
   const way = CALLED.reduce((now, [words, page]) => now.replace(words, page), text);
-  const ruler = way.replace(/\bregua\b/u, ' ');
-  if (ruler !== way) return isOnTheWay(ruler) ? { lens: 'regua' } : null;
-  const said = TERM_SAID.exec(way) ?? RECOVERY_SAID.exec(way);
+  const isYear = !TERM_SAID.test(way) && !RECOVERY_SAID.test(way);
+  const said = TERM_SAID.exec(way) ?? RECOVERY_SAID.exec(way) ?? YEAR_SAID.exec(way);
   const rest = said ? way.replace(said[0], ' ') : way;
-  if (!isOnTheWay(rest)) return null;
+  const ruler = rest.replace(/\bregua\b/u, ' ');
+  if (!isOnTheWay(ruler)) return null;
+  const lens = ruler === rest ? null : 'regua';
   const words = wordsIn(rest);
   const page =
     PAGES.find((name) => words.some((word) => word === name || ALSO[word] === name)) ?? null;
-  if (!said) return page && { page };
-  // After the three of them, the final recovery.
+  if (!said) return lens ? { lens } : page && { page };
   const [, number, word] = said;
-  const term = word ? TERM_WORDS.indexOf(word) + 1 : Number(number ?? 4);
+  const nth = word ? TERM_WORDS.indexOf(word) + 1 : Number(number ?? RECOVERY_TERM);
+  const term = isYear ? YEAR_TERM : nth;
   return {
-    page: term === 4 ? 'notas' : page,
+    ...(lens ? { lens } : { page: term === RECOVERY_TERM ? 'notas' : page }),
     open: { class: null, student: null, term },
   };
 }

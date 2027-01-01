@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { invented, NOW } from './invented-school';
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import type { ComponentType } from 'react';
 import type {
@@ -94,6 +94,10 @@ const say = async (text: string) => {
     fireEvent.submit(field.closest('form')!);
     await new Promise((done) => setTimeout(done, 60));
   });
+  // The first one waits for what is only brought once somebody asks.
+  await waitFor(() =>
+    expect(document.querySelector('.ta-answer')?.textContent ?? '').not.toMatch(/^Entendendo/u),
+  );
 };
 const press = async (name: string) =>
   act(async () => {

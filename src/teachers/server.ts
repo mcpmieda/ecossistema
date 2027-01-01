@@ -10,6 +10,7 @@ import {
 import { PAPER_PATH_V1, type PaperPhotoV1, type PaperReadV1 } from '../../shared/teachers/paper-v1';
 import {
   TEACHERS_PORTAL_PATH_V1,
+  type ClassAbsencesV1,
   type ClassHistoryV1,
   type ClassRecoveriesV1,
   type PortalRefusalV1,
@@ -64,6 +65,10 @@ export const isOut = () =>
 /** The absences of the month; none when they could not be read, and the page goes on without them. */
 export const readAbsences = () =>
   read<TeachersAbsencesV1>(address({ faltas: '1' })).catch((): TeachersAbsencesV1 => ({}));
+
+/** Those of the whole year in a class, by student; null when they could not be read. */
+export const readYearAbsences = (id: string) =>
+  read<ClassAbsencesV1>(address({ 'faltas-do-ano': id })).catch(() => null);
 
 /** Goes up as something is sent to the school and as it answers. */
 let moves = 0;
