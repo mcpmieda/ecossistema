@@ -13,7 +13,7 @@ import { normalizeStudentNameV1 } from '../../../../../shared/student-identity/r
 import { seal, unseal } from '../../../../auth/sealed';
 import { yesV1 } from '../agenda-v1';
 import { cloudItemV1, type DriveItemV1 } from './drive-v1';
-import type { CloudEntryV1 } from './folders-v1';
+import { ownerOfV1, type CloudEntryV1 } from './folders-v1';
 import { climbV1, CloudRefusedV1, followOneV1, followV1, type CloudBaseV1 } from './trail-v1';
 
 /* What the Nuvem shows of a teacher's folder, of what was sent to them and of their bin. */
@@ -146,7 +146,7 @@ export async function searchV1(
 ): Promise<CloudFoundV1> {
   const words = normalizeStudentNameV1(text).split(' ');
   const secret = entry.env.SESSION_SECRET;
-  const of = `${entry.oid} ${entry.folder}`;
+  const of = ownerOfV1(entry);
   const begun = next ? await unseal<SearchV1>(next, secret, 'cloud-search') : null;
   if (next && (begun?.of !== of || begun.until < Date.now())) throw new CloudRefusedV1('gone');
   const folders = begun?.folders ?? (await topOfSearchV1(entry, at));

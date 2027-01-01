@@ -54,6 +54,8 @@ Outros ajustes: a prévia da pasta e o coordenador leem `NOTAS_MAX_WORKBOOK_BYTE
 
 `GRAPH_CREDENTIAL_A`/`B` são gravados pelo `entra-maintenance.yml` ao rotacionar a Graph. `NOTAS_SYNC_CLIENT_STATE` é um valor aleatório definido uma vez no Worker. `NOTAS_SYNC_READ_TOKEN` é um valor aleatório definido uma vez no Worker (veja Leitura perto do banco). O Worker é publicado pelo `deploy-cloudflare-pages.yml`.
 
+A mesma permissão no OneDrive (`Sites.Selected`, `write`) e o mesmo `NOTAS_SITE_ID` servem à Nuvem do Portal do Professor, que roda no site e não neste Worker ([`docs/teachers`](../teachers/README.md#a-nuvem-bn-dec-195)).
+
 ## Privacidade
 
 Logs e respostas de status têm só contagens, tempos, códigos e nomes de arquivo; nunca nomes de alunos ou notas.

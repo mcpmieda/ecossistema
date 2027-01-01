@@ -16,7 +16,7 @@ import { seal, unseal } from '../../../../auth/sealed';
 import { HttpError } from '../../../../http/security';
 import { inBaseV1 } from './cloud-v1';
 import { cloudItemV1, type DriveItemV1, type DriveResultV1 } from './drive-v1';
-import type { CloudEntryV1 } from './folders-v1';
+import { ownerOfV1, type CloudEntryV1 } from './folders-v1';
 import { CloudRefusedV1, followOneV1, followV1, type FollowedV1 } from './trail-v1';
 
 /*
@@ -390,7 +390,7 @@ async function openWayV1(
   if ('reason' in opened) throw new CloudRefusedV1(opened.reason);
   return {
     to: opened.to,
-    of: entry.oid,
+    of: ownerOfV1(entry),
     into: item.id,
     name,
     size,
@@ -434,7 +434,8 @@ export async function uploadPartV1(
   bytes: Bytes,
 ): Promise<CloudAnswerV1> {
   const pass = await unseal<PassV1>(sealed, entry.env.SESSION_SECRET, 'cloud-upload');
-  if (!pass || pass.of !== entry.oid || pass.until < Date.now()) throw new CloudRefusedV1('gone');
+  if (!pass || pass.of !== ownerOfV1(entry) || pass.until < Date.now())
+    throw new CloudRefusedV1('gone');
   const isWhole = bytes.length === CLOUD_PART_BYTES_V1 || from + bytes.length === pass.size;
   if (!isWhole || from % CLOUD_PART_BYTES_V1 || from + bytes.length > pass.size)
     throw new HttpError(400, 'Invalid request');
@@ -458,7 +459,7 @@ export async function writeOverV1(
     entry,
     {
       to: opened.to,
-      of: entry.oid,
+      of: ownerOfV1(entry),
       into: item.parent!,
       name: item.name,
       size: bytes.length,

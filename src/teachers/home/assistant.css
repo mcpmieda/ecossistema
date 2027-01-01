@@ -397,7 +397,7 @@
 
 /* In the day, under the teacher's own notes, where it covers no class. */
 @media (min-width: 1001px) {
-  .tr[data-page='hoje'] .ta {
+  .tr:is([data-page='hoje'], [data-page='resposta']) .ta {
     --ta-w: clamp(300px, 28 * var(--vw), 380px);
 
     right: 24px;
@@ -716,7 +716,7 @@
   .tr[data-robot='true'] > main {
     padding-bottom: calc(204px + var(--under));
   }
-  .tr[data-page='hoje'] > main {
+  .tr:is([data-page='hoje'], [data-page='resposta']) > main {
     padding: 0;
   }
   .th-page {

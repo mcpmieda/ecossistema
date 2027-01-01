@@ -227,6 +227,7 @@ export const REFUSALS: Readonly<Record<PortalRefusalV1, string>> = {
   closed: 'O prazo já fechou. Para corrigir, fale com a secretaria.',
   'not-started': 'O prazo ainda não começou.',
   'not-yours': 'Esta turma mudou. Atualize a página.',
+  'not-godparent': 'Só o padrinho da turma muda os alunos de lugar.',
   'over-maximum': 'Já há nota maior que esse valor.',
   'over-balance': 'Passa dos pontos que ainda dá para distribuir.',
   full: 'Já são dez atividades neste trimestre.',

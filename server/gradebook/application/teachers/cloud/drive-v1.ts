@@ -88,7 +88,7 @@ type GraphItemV1 = {
   cTag?: string;
   webUrl?: string;
   webDavUrl?: string;
-  parentReference?: { id?: string };
+  parentReference?: { id?: string; driveId?: string };
   '@microsoft.graph.downloadUrl'?: string;
 };
 type PageV1 = { value?: GraphItemV1[]; '@odata.nextLink'?: string };
@@ -96,8 +96,9 @@ type AskV1 = { method?: string; url: string; headers?: Record<string, string>; b
 type ToldV1<Body> = { status: number; headers?: Record<string, string>; body?: Body };
 
 /** Null for what is not of this drive: a shortcut to the folder of another one. */
-export function driveItemV1(item: GraphItemV1 | null | undefined): DriveItemV1 | null {
+function driveItemV1(item: GraphItemV1 | null | undefined, drive: string): DriveItemV1 | null {
   if (!item?.id || !item.name || !item.eTag || item.remoteItem) return null;
+  if ((item.parentReference?.driveId ?? drive) !== drive) return null;
   let kind: DriveItemV1['kind'] = 'file';
   if (item.folder) kind = 'folder';
   else if (item.package) kind = 'notebook';
@@ -219,9 +220,10 @@ export function graphDriveV1(env: RuntimeEnv, siteId: string): TeachersDriveV1 {
   }
   async function restOfV1(first: PageV1 | null): Promise<{ items: DriveItemV1[]; isCut: boolean }> {
     const items: DriveItemV1[] = [];
+    const id = await driveV1();
     let page = first;
     for (let read = 1; page; read += 1) {
-      items.push(...(page.value ?? []).flatMap((item) => driveItemV1(item) ?? []));
+      items.push(...(page.value ?? []).flatMap((item) => driveItemV1(item, id) ?? []));
       const next = page['@odata.nextLink'];
       if (!next) break;
       if (read === PAGES) return { items, isCut: true };
@@ -274,7 +276,7 @@ export function graphDriveV1(env: RuntimeEnv, siteId: string): TeachersDriveV1 {
       await dropBody(response);
       return refusedV1(response.status);
     }
-    return { done: true, item: driveItemV1(await response.json()) };
+    return { done: true, item: driveItemV1(await response.json(), await driveV1()) };
   }
   const namedPathV1 = async (into: string | null, name: string) =>
     `${await atV1(into)}:/${encodeURIComponent(name)}`;
@@ -289,9 +291,10 @@ export function graphDriveV1(env: RuntimeEnv, siteId: string): TeachersDriveV1 {
         ...asks,
         ...(inside ? [await insideV1(inside)] : []),
       ]);
+      const id = await driveV1();
       const within = inside ? await restOfV1(foundV1(told.at(-1)!)) : { items: [], isCut: false };
       return {
-        items: told.slice(0, ids.length).map((one) => driveItemV1(foundV1(one))),
+        items: told.slice(0, ids.length).map((one) => driveItemV1(foundV1(one), id)),
         inside: within.items,
         isCut: within.isCut,
       };
@@ -304,7 +307,7 @@ export function graphDriveV1(env: RuntimeEnv, siteId: string): TeachersDriveV1 {
       const [told] = await ask<GraphItemV1>([
         { url: `${await namedPathV1(into, name)}?$select=${FIELDS}` },
       ]);
-      return driveItemV1(foundV1(told!));
+      return driveItemV1(foundV1(told!), await driveV1());
     },
     async ensure(into, name) {
       const there = await drive.named(into, name);
@@ -317,7 +320,10 @@ export function graphDriveV1(env: RuntimeEnv, siteId: string): TeachersDriveV1 {
         },
       ]);
       // Another request made it meanwhile.
-      const item = made!.status === 409 ? await drive.named(into, name) : driveItemV1(made!.body);
+      const item =
+        made!.status === 409
+          ? await drive.named(into, name)
+          : driveItemV1(made!.body, await driveV1());
       if (!item) throw new GraphError(made!.status, crypto.randomUUID());
       return item;
     },
@@ -367,8 +373,11 @@ export function graphDriveV1(env: RuntimeEnv, siteId: string): TeachersDriveV1 {
           }
         }),
       );
+      const id = await driveV1();
       return told.map(({ status, body }) =>
-        status >= 200 && status < 300 ? { done: true, item: driveItemV1(body) } : refusedV1(status),
+        status >= 200 && status < 300
+          ? { done: true, item: driveItemV1(body, id) }
+          : refusedV1(status),
       );
     },
     async startUpload(of) {
@@ -455,11 +464,17 @@ export function graphDriveV1(env: RuntimeEnv, siteId: string): TeachersDriveV1 {
       type Shared = { user?: { id?: string; email?: string } };
       const items = await itemsV1();
       const told = await ask<{
-        value?: { grantedToV2?: Shared; grantedToIdentitiesV2?: Shared[] }[];
+        value?: { roles?: string[]; grantedToV2?: Shared; grantedToIdentitiesV2?: Shared[] }[];
       }>(ids.map((id) => ({ url: `${items}/${encodeURIComponent(id)}/permissions` })));
+      const refused = told.find(({ status }) => status !== 200);
+      // Whether Microsoft lets the app read this is only known there.
+      if (refused)
+        console.error(JSON.stringify({ event: 'teachers_cloud_sharing', status: refused.status }));
       return told.map(({ status, body }) => {
         if (status !== 200 || !body?.value) return null;
         const people = body.value
+          // The Secretaria is in every one of them: the drive is theirs.
+          .filter(({ roles }) => !roles?.includes('owner'))
           .flatMap((one) => [one.grantedToV2, ...(one.grantedToIdentitiesV2 ?? [])])
           .flatMap((one) => [one?.user?.id, one?.user?.email])
           .flatMap((one) => one?.toLowerCase() ?? []);

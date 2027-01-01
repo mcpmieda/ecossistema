@@ -10,7 +10,8 @@
 -- - `painel_professores`: the cloud as a whole. It starts off.
 -- The copy of the test year (BN-DEC-187), when there is one, gets the same, empty, so that it goes on without
 -- being made again. A copy made from now on starts with them empty too: in it the files are of a folder of their
--- own, and never the teachers'. Additive. Apply BEFORE the deploy, after 0047.
+-- own, and never the teachers'. Additive. Apply BEFORE the deploy, after 0047; 0049 does not
+-- depend on it.
 BEGIN;
 SET LOCAL lock_timeout = '5s';
 SET LOCAL statement_timeout = '30s';
@@ -20,6 +21,10 @@ DECLARE
   escola text;
   t text;
 BEGIN
+  -- A copy being made counts its tables from the start: more of them in the middle would leave others out.
+  IF EXISTS (SELECT 1 FROM ano_teste.estado WHERE feitos < passos) THEN
+    RAISE EXCEPTION 'ano-teste-em-andamento';
+  END IF;
   FOREACH escola IN ARRAY ARRAY['gradebook', 'teste_gradebook'] LOOP
     CONTINUE WHEN to_regclass(escola || '.painel_professores') IS NULL;
     EXECUTE format($sql$

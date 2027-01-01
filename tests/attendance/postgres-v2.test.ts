@@ -1485,15 +1485,17 @@ describe('frequency V2 private PostgreSQL service', () => {
       await pg.exec(`INSERT INTO gradebook.ano_letivo VALUES(2025,60000,3);
         INSERT INTO student_portal.school_year_v1 VALUES(2025,true);`);
       await open2027(false);
-      const old = { academicYear: 2026, report: now <= 2026, reading: 'button' };
+      // The Coletor hears of this year and of the one before it.
+      const old =
+        now <= 2027 ? [{ academicYear: 2026, report: now <= 2026, reading: 'button' }] : [];
       expect(await years()).toEqual([
-        old,
+        ...old,
         { academicYear: 2027, report: now <= 2027, reading: 'closed' },
       ]);
       await pg.exec('UPDATE student_portal.school_year_v1 SET started=true');
       expect((await status2027(actor)).years).toEqual(await years());
       expect(await years()).toEqual([
-        old,
+        ...old,
         { academicYear: 2027, report: now <= 2027, reading: 'agenda' },
       ]);
       // The day chosen in Configurações is of its year alone.
@@ -1502,12 +1504,18 @@ describe('frequency V2 private PostgreSQL service', () => {
           date,
         ]);
       await until('2026-01-01');
-      expect((await years())!.map((item) => item.report)).toEqual([false, now <= 2027]);
+      expect((await years())!.map((item) => item.report)).toEqual([
+        ...old.map(() => false),
+        now <= 2027,
+      ]);
       await until('2027-12-31');
-      expect((await years())!.map((item) => item.report)).toEqual([now <= 2027, now <= 2027]);
+      expect((await years())!.every((item) => item.report === now <= 2027)).toBe(true);
       // A pause is of its year: the list of the other goes on.
       await execute('set-paused', { expectedRevision: 0, paused: true });
-      expect((await years())!.map((item) => item.report)).toEqual([false, now <= 2027]);
+      expect((await years())!.map((item) => item.report)).toEqual([
+        ...old.map(() => false),
+        now <= 2027,
+      ]);
       // The ADM's page reads its status with a closed shape.
       expect(await years(admin)).toBeUndefined();
     });

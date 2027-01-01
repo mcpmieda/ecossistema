@@ -55,6 +55,7 @@ import { HistoryDrawer, WHOLE_CLASS, type HistoryOf } from './history';
 import type { Here, Undo } from './history-undo';
 import { recoveryTerm, type Place } from './keeper';
 import { useClearOfKeyboard } from './keyboard';
+import { LivingPage } from './living/page';
 import { offerAt } from './offers';
 import { usePageMenu } from './page-menu';
 import { go, tabNow, type Tab } from './pages';
@@ -403,7 +404,7 @@ export function HomePortal({
   const hasRobot = !typing && SCHOOL.assistant.on;
   const besideRoom = !phone && ['sala', 'notas'].includes(tab);
   /** The day and the week are of every class. */
-  const isOfClass = !['hoje', 'semana', 'nuvem', 'escola'].includes(tab);
+  const isOfClass = !['hoje', 'semana', 'nuvem', 'escola', 'resposta'].includes(tab);
 
   /** The page is of another class: from its room, the camera goes over the school to the other. */
   const showClass = (id: string, page: Tab = tab) => {
@@ -575,6 +576,18 @@ export function HomePortal({
             onGrades={openGrades}
             onWeek={() => go('semana')}
             onStudent={openStudent}
+          />
+        );
+      case 'resposta':
+        return (
+          <LivingPage
+            known={assistant.known}
+            onOpen={(id, page, who) => {
+              pickClass(id);
+              setStudentId(who);
+              coming.current = who;
+              go(page);
+            }}
           />
         );
       case 'sala':

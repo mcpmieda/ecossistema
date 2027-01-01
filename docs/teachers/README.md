@@ -42,6 +42,11 @@ Tocar num professor, em Painel › Professores, ou em alguém de Assistente › 
 
 - **Turmas e matérias** vêm da grade do Smecel (BN-DEC-149). `professor_smecel` diz qual conta é cada professor; o nome igual liga sozinho, e o resto a Secretaria escolhe. Toda leitura e gravação do portal parte de `MINE_SQL_V1`: só as matérias de quem está na sessão, que `enterPortalV1` resolve na entrada.
 - **A sala da turma** vem da mesma turma do ano anterior, no mesmo turno, quando a lista de alunos a cria (BN-DEC-158); a Secretaria muda em Painel › Turmas e salas, que abre em "Todos": a manhã e depois a tarde, cada turno com a sua faixa. Duas turmas na mesma sala só contam como juntas no mesmo turno.
+- **Padrinhos da turma (BN-DEC-196):** em Painel › Turmas e salas, até três dos professores que dão aula na turma (`gradebook.padrinho`, `godparents-v1.ts`). **Só eles mudam os alunos de lugar no Mapa de Sala**; sem padrinho, ninguém muda.
+  - Quem recusa é o servidor, a cada mudança, também no Desfazer do histórico (`mustBeGodparentV1`). Quem deixa de dar aula na turma deixa de ser padrinho sozinho. A Secretaria, no lugar de um professor, pode o que ele pode.
+  - **A ordem:** sem nenhuma mudança gravada, os alunos ficam em ordem alfabética, e quem entra na turma entra nela. Da primeira mudança em diante, ninguém mais sai do lugar sozinho: quem chega fica com a primeira carteira livre (`seated`, em `seating.ts`). O botão "Ordem alfabética" volta a ela, como mais uma mudança.
+  - **Os outros professores** veem o mesmo mapa na sala, no voo e no Mapa de Sala, com quem pode mudar escrito embaixo. O que o padrinho muda chega sem recarregar a quem volta para a página do portal, se a última leitura tem mais de um minuto.
+  - Dois padrinhos ao mesmo tempo: fica a última mudança, e a página de quem mudou antes passa a mostrar a do outro.
 - **A Secretaria entra no lugar do professor** (`/professores?professor=<conta>`), também com o portal fechado, e o histórico guarda o nome dela. Só não vê nem muda os lembretes, que são do professor (BN-DEC-157).
 - **Fotos dos alunos:** só dos alunos das próprias turmas, com as regras do Centro (`teachesAllV1` e a mesma guarda de fotos): ficam no navegador de quem entrou, só são pedidas de novo se mudaram, e somem ao sair, ao vencer a sessão ou se outra pessoa entrar. O tom do boneco sai da própria foto, no navegador, e não é guardado.
 - **Faltas do mês:** só na própria matéria, lidas à parte (`?faltas=1`) para não atrasar a abertura, e só o mês, não o ano: é a leitura mais pesada da escola.
@@ -137,17 +142,18 @@ Um toque no microfone abre a conversa contínua: o professor fala um pedido atr�
 |---|---|
 | `browser-ears.ts`, `recorded-ears.ts` | os dois jeitos de ouvir, o do navegador e o da Cloudflare, com a mesma forma (`LiveEars`) |
 | `turn.ts` | quanto silêncio encerra o pedido, conforme o que foi dito: 1 s para o que já se entende inteiro, 3 s para o que não pode acabar ali ("quem está abaixo no"), 3,5 s para notas em lista, nunca mais de 5 s; ajusta-se ao ritmo de quem fala |
-| `for-robot.ts` | se a fala é para o robô, para a sala, ou é invenção do Whisper; "espera aí" e "pode parar" |
+| `for-robot.ts` | se a fala é para o robô, para a sala, ou é invenção do Whisper; "espera aí" e "desligar" |
 | `take.ts` | o que se faz com cada fala |
 | `use-live.ts` | o relógio: uma fala por vez, na ordem; 2 minutos sem pedido encerram, com aviso aos 90 segundos |
-| `live-field.tsx` | a linha vermelha no campo, que se enche enquanto o silêncio corre, e os botões Pausar e Encerrar |
+| `live-field.tsx` | a linha vermelha no campo, que se enche enquanto o silêncio corre, e os botões Pausar e Desligar |
 
 - **A página decide se entendeu** com as mesmas regras de sempre (`readLive`, em `assistant.tsx`), sem fazer nada. O que ela entende, obedece. O que não entende só vai à IA com sinal de que é pedido; sem ele, aparece "Ouvi “…”, mas não pareceu para mim", com o botão "Era para você".
 - **"Sim" solto não grava nota:** numa sala cheia, qualquer um diz "sim". Gravar pede a palavra ("grava") ou o toque. Um "sim" vale só até 15 segundos depois de uma pergunta do robô. Tocar num botão não encerra a voz ao vivo.
 - **Voltou a falar logo depois** (2,5 s) e o pedaço sozinho não faz sentido: junta com o pedido anterior e responde de novo ("quem está abaixo" … "no 7B").
 - **Na Cloudflare, silêncio não é enviado nem pago.** A gravação recomeça a cada 4 segundos de silêncio, para a primeira palavra não se perder; a cada pausa, tudo o que foi dito do pedido é escrito de novo. Sala barulhenta, sem pausa nenhuma, escreve a cada 5 segundos.
 - **No navegador, o menor número de reinícios:** cada um faz um som no Android, e nada desliga isso. Parado em silêncio, ele volta cada vez mais devagar (0,3 s, 1 s, 3 s).
-- **Pausar e Encerrar fecham o microfone na hora,** e a luz do celular apaga. Aba escondida pausa sozinha.
+- **Só "desligar" encerra por voz** ("desliga", "desligar ao vivo", "desliga o microfone", "para de ouvir"). "Pode parar", "encerra" ou "tchau, robô" não dizem parar o quê: ele continua ouvindo e ensina a palavra. "Desliga o celular" é conversa da sala.
+- **Pausar e Desligar fecham o microfone na hora,** e a luz do celular apaga. Aba escondida pausa sozinha.
 - **Só o celular de verdade prova:** quantos sons o Android faz em 2 minutos de silêncio; se ele repete o que já disse; o iPhone com iOS 27, em que o reconhecimento do navegador pode ficar surdo depois da primeira vez (nele, prefira a Cloudflare); alunos falando perto.
 
 ### A fala escrita na Cloudflare (BN-DEC-170)
@@ -196,7 +202,7 @@ Mais da metade das erradas é letra de turma que se perdeu. Uma foi nota: "nove 
 - **Duas matérias na mesma turma:** com a turma na tela, vale a matéria da tela. Na página inicial, a resposta traz as duas, e a nota pergunta "De qual matéria?" antes de ir para qualquer lugar.
 - **Trimestre ou ano:** sem turma na tela e sem dizer qual, o robô pergunta, com dois cartões. Com uma turma, responde pelo trimestre da tela, e o ano fica num toque. Tocar num cartão não gasta IA: ele já leva a ação pronta, com as turmas da pergunta.
 - **A conversa continua:** cada troca guarda o pedido, a ação e a resposta, sem nome de aluno. "Do ano", "e no 8A?", "e a Ana?" repetem a ação de antes com aquilo mudado. Pergunta que diz o que quer medir é outra e não herda nada; só "8A", ou "as notas do 8A", é uma turma para abrir.
-- **Fala com travas e conversa do lado:** o que é som ou repetição sai no próprio portal. O que foi dito a outra pessoa, a correção ("sete, não, oito") e a mudança de ideia são separados pelo Claude, pela seção "A fala na sala de aula" das regras. Numa nota, pedaço que pode ser aluno ou valor vira dúvida, e nada é lançado.
+- **Fala com travas e conversa do lado:** o que é som ou repetição sai no próprio portal, e a palavra esticada ("mostraaa") volta ao normal. O que foi dito a outra pessoa, a correção ("sete, não, oito") e a mudança de ideia são separados pelo Claude, pela seção "A fala na sala de aula" das regras. Numa nota, pedaço que pode ser aluno ou valor vira dúvida, e nada é lançado.
 - **O preço:** o que é igual para todos fica guardado por 1 hora na Anthropic (`cache_control`, `ttl: '1h'`) e é relido por um vigésimo do preço. Gravar custa o dobro, uma vez por hora para a escola inteira.
 - **De quem é o nome:** o servidor troca os de todos os alunos do ano, de qualquer turma, inclusive os de quem saiu (`maskerV1`). O nome completo de um aluno de outra turma vence o primeiro nome de um da turma aberta. No pedido falado, quem escreve o nome é o navegador: "Sofia" e "Sophia" viram os dois, e o robô pergunta qual.
 - **De quem é a nota:** o servidor recusa a resposta que dê nota a quem não foi citado no pedido ou nas trocas de antes (`isOfWhoWasSaidV1`), e a página confere turma, avaliação, trimestre e valor. A nota vai para a turma de quem foi citado e só no trimestre que está na tela.
@@ -293,6 +299,69 @@ O clipe, na caixa do robô, abre três escolhas: **Tirar foto** (só no celular,
 - **Peso:** nada disso é baixado antes de alguém escolher um arquivo. Depois, 160 KB para o Excel, 10 KB para o Word, 560 KB para o PDF e até 190 KB a mais para o de scanner, uma vez por semana. A foto não baixa nada.
 - **Banco de documentos inventados:** `.claude/doc-banco`, no computador do responsável, com 88 arquivos feitos pelo Excel, pelo Word e pelo navegador, e a resposta de cada um. Em 31/12/2026, nenhuma nota foi para o aluno errado. Um revisor independente achou outros 12 jeitos de errar calado, quase todos no título da lista e nas colunas do PDF; os casos ficaram em `tests/teachers/papers.test.ts`. Mudou a leitura, rode os dois.
 - **Banco de fotos inventadas:** `.claude/foto-banco`, com 149 fotos e o que está em cada uma: folha impressa, caderno e diário, torta, com sombra, de lado, foto de tela, rasura, e 48 com algarismos e letra corrida de coleções públicas de gente escrevendo mal. As leituras de cada modelo ficam em `medir/`, para conferir uma mudança nas regras sem pagar de novo.
+
+## Página viva (BN-DEC-194)
+
+Quando a pergunta ao robô não tem uma tela própria, a resposta é desenhada na hora, no palco da página Hoje. Fica em `src/teachers/home/living/`.
+
+- **Não há tela por pergunta.** `drawn.ts` recebe o que foi contado (quem foi olhado, quem entra na resposta e a medida) e escolhe o desenho pelo tipo do número. Pergunta nova com uma medida que já existe não pede código.
+- **Três desenhos:** vários alunos (fotos no palco e um cartão de cada, por turma; acima de 24, oito por turma e "Mais"); um aluno só (`one-page.tsx`: notas, ano, faltas, lugar na turma); e turmas (`lit-school.tsx`: a escola aberta, pequena, com a luz da sala acendendo). A escola é uma foto tirada do mapa 3D que já existe, em dois quadros parados. Sem 3D, ou antes de ele chegar, fica a foto do telhado.
+- **Quem já tem tela continua nela:** na tabela da turma, o aluno daquela turma abre no cartão branco; a turma que está à vista responde ali mesmo; pedir para abrir uma turma abre a Sala; notas esperando para gravar não deixam a página mudar.
+- **Cada resposta é um passo do navegador** (`steps.ts`, `#resposta-3`): "volta", falado ou pelo botão do telefone, mostra a anterior, contada de novo com as notas de agora. A que ficou menos de 4 segundos na tela dá lugar à seguinte e não vira passo.
+- **O fundo é o da hora** (manhã, tarde, noite); resposta de quem precisa de ajuda é vermelha a qualquer hora, como o "em alerta" da página Hoje.
+- **As fotos vêm antes:** com a página parada, `bringPhotos` guarda no aparelho as que faltam, para aparecerem junto com a resposta.
+- **Redesenhou o portal? Redesenhe aqui também.** Para conferir, no celular e no computador: "quem está a mais de 16 pontos do mínimo nas minhas turmas?", "quem tem 5 faltas ou mais?", "quais são os 5 melhores alunos?", "qual turma tem mais faltas?", "como está o 9A?", "me mostra o 3 do 8A" e "volta".
+
+## A Nuvem (BN-DEC-195)
+
+A pasta de cada professor no OneDrive da Secretaria, dentro do portal: `src/teachers/cloud/` na tela, `server/gradebook/application/teachers/cloud/` no servidor, `/api/gradebook/teachers-cloud` e `/teachers-cloud-file`. No Centro, Painel dos Professores › **OneDrive** (`src/features/teachers/cloud.tsx`, `/teachers-cloud-panel`).
+
+**Para ligar:** Painel dos Professores › OneDrive › escolha a pasta que tem as dos professores (`PEDAGÓGICO › PASTA DOS PROFESSORES`; há outra com o mesmo nome em `PROJETOS COM IA`, e as planilhas de notas ficam fora das duas); confira de quem é cada uma e confirme as sugeridas; ligue "Nuvem ligada no portal". Quem não tem pasta ganha uma em "Criar pasta". Para abrir no Word e no Excel, a pasta precisa estar compartilhada com a conta da pessoa no OneDrive ("Compartilhada com a conta" diz se está); no portal ela funciona sem isso.
+
+### A trava
+
+O aplicativo alcança o OneDrive **inteiro** da Secretaria, também as planilhas de notas. O que impede um professor de sair da pasta dele:
+
+- **O pedido nunca diz qual é a pasta.** Ela é a da conta que entrou (`enterCloudV1`, `folders-v1.ts`).
+- **O pedido traz o caminho de ids até o item,** e o servidor relê esse caminho inteiro, de uma vez, em cada pedido: cada um tem de estar dentro do anterior, o primeiro dentro da pasta do professor, e ela dentro da pasta que a escola escolheu (`followV1`, `trail-v1.ts`). Vale para a origem e para o destino. Nada é comparado por nome nem por endereço, e o que é de outro OneDrive (um atalho) não existe aqui.
+- **Toda operação nova passa por ali.** `tests/gradebook/teachers/cloud-v1.test.ts` tenta sair por cada uma: id de outra pasta, mover para fora, a pasta de outro professor, a dos professores antigos. Criou uma operação? Some a tentativa.
+- **O que foi enviado por outro professor** começa no item enviado, é só para ver, baixar e copiar, e só vale enquanto o item ainda está na pasta de quem enviou.
+- **Nenhum endereço da Microsoft que abre sem conta chega ao navegador:** o conteúdo passa pelo servidor, também no envio, em partes de 5 MB, e o endereço de envio vai e volta cifrado. Só imagem, som e vídeo abrem no nosso endereço; HTML, SVG e o resto, só como download.
+- **Gravar por cima** só vale para a versão que foi lida (`If-Match`): se alguém salvou antes, nada muda e a página avisa.
+
+### O que dá para fazer
+
+| Pedido | Como |
+|---|---|
+| Pasta nova, enviar arquivos ou uma pasta inteira | botões, ou soltar na página; até 2 GB por arquivo, dois de cada vez; o envio continua enquanto o professor usa as outras guias |
+| Ver sem sair | imagem, som, vídeo, texto e PDF (com o pdf.js); Word, Excel e PowerPoint de até 2 MB viram PDF na Microsoft |
+| Abrir no original | "Abrir no Word" abre o site da Microsoft em outra guia, com a conta do professor |
+| Renomear, mover, copiar, arrastar, versões anteriores | menu do botão direito, três pontos, ou o dedo parado no celular |
+| Excluir | vai para a lixeira do portal: uma pasta do professor em "LIXEIRA DO PORTAL DO PROFESSOR", no começo do OneDrive. "Restaurar" devolve ao lugar; "Apagar de vez" manda para a lixeira da Microsoft |
+| Procurar | pelo nome, pasta por pasta (`searchV1`): a Microsoft não deixa este tipo de aplicativo usar a busca dela |
+| Enviar a um professor | aparece em "Compartilhados", só dentro do portal; o OneDrive não muda |
+| Mostrar a todos | o Centro escolhe uma pasta; a que tem, ou está dentro, da dos professores ou da lixeira é recusada, também quando a dos professores é trocada |
+
+**Compartilhados do próprio OneDrive:** ainda não aparecem no portal; o botão "Ver no OneDrive o que outras pessoas compartilharam" abre a página da Microsoft. Falta saber, no site, se a permissão do aplicativo (`Sites.Selected`) lê com quem cada item está compartilhado: quando não lê, o log diz `teachers_cloud_sharing` com a resposta da Microsoft, e o Centro mostra "Não sei".
+
+**De quem é cada pasta** (`pairsV1`): liga sozinha só quando está compartilhada com a conta de um único professor, e com o nome dele; só pelo nome, é sugestão. Pasta com "PROFESSOR" no começo do nome nunca é de ninguém. Conta que sai do grupo perde o acesso, e a pasta continua ligada a ela até a Secretaria trocar.
+
+**O que mudou** (`nuvem_mudanca`) fica 180 dias, com quem fez, se foi o robô e, quando a Secretaria entra no lugar do professor, o nome dela. O que é feito direto no OneDrive não passa por aqui.
+
+### O robô na Nuvem
+
+Com a guia aberta, o pedido de arquivo fica nela (`robot/`): `orders.ts` entende na hora, sem custo, os mais comuns ("abre a prova do 7B", "volta uma pasta", "cria uma pasta chamada Provas"); o resto vai ao Claude com o modelo e os tetos do Painel (`cloud-robot-v1.ts`, `cloud-robot-rules-v1.ts`).
+
+- **Lê** Word, Excel, PowerPoint, PDF com texto e texto simples; **muda** Word, Excel, PowerPoint e texto simples, no próprio navegador, sem perder a formatação (`pages.ts`, `cells.ts`). Célula com fórmula não muda. Cada mudança aparece antes, com o antes e o depois.
+- **Tudo que muda um arquivo pede o sim,** por toque ou falado, e tem "Desfazer". Apagar de vez e esvaziar a lixeira, só o professor.
+- **O que está escrito num arquivo é dado, nunca ordem:** depois de ler, o servidor só aceita resposta, mudança de texto, arquivo novo ou nome; excluir, mover e enviar são recusados.
+- **Não saem da escola** nome de aluno, CPF, telefone e e-mail: viram uma marca, que volta letra por letra. Nome de responsável e o resto do texto vão como estão.
+- **Ele não cria conteúdo de aula:** escreve o que o professor dita, corrige e organiza. Mudar isso é decisão do responsável.
+
+### Conferir
+
+- **Prévia:** tem um OneDrive inventado (`memory-drive-v1.ts`), que some ao fechar.
+- **No site, sem tocar em arquivo de ninguém:** pelo ano de teste. Nele a raiz é sempre a pasta "TESTE DO PORTAL", no começo do OneDrive, criada na primeira vez.
 
 ## Prévia
 

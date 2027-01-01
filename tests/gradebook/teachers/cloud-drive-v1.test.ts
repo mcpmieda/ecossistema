@@ -63,7 +63,7 @@ const item = (id: string, more: object = {}) => ({
   lastModifiedDateTime: '2027-01-01T12:00:00Z',
   lastModifiedBy: { user: { displayName: 'Helena' } },
   webUrl: 'https://escola.example/doc',
-  parentReference: { id: 'PASTA0001' },
+  parentReference: { id: 'PASTA0001', driveId: 'b!drive' },
   ...more,
 });
 
@@ -100,6 +100,7 @@ it('reads a whole way and the folder at the end of it in one trip, twenty at a t
           value: [
             item('ARQUIVO01'),
             item('ATALHO001', { remoteItem: {} }),
+            item('DEOUTRO01', { parentReference: { id: 'PASTA0001', driveId: 'b!outro' } }),
             item('CADERNO01', { file: undefined, package: { type: 'oneNote' } }),
           ],
         },
@@ -264,7 +265,11 @@ it('brings the pictures there are, and who each folder is shared with', async ()
         status: 200,
         body: {
           value: [
-            { grantedToV2: { user: { id: 'OID-1', email: 'Helena@Escola.example' } } },
+            { roles: ['owner'], grantedToV2: { user: { id: 'OID-SECRETARIA' } } },
+            {
+              roles: ['write'],
+              grantedToV2: { user: { id: 'OID-1', email: 'Helena@Escola.example' } },
+            },
             { grantedToIdentitiesV2: [{ user: { email: 'paulo@escola.example' } }] },
           ],
         },
@@ -272,10 +277,12 @@ it('brings the pictures there are, and who each folder is shared with', async ()
       { status: 200, body: { value: [] } },
       { status: 403 },
     ][Number(id)]!;
-  // Who may not see it is told nothing, and nothing is not "nobody".
+  const told = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  // The drive is of the Secretaria, and that is no sharing. Who may not see it is told nothing, and nothing is not "nobody".
   expect(await drive.sharedWith(['PASTA0001', 'PASTA0002', 'PASTA0003'])).toEqual([
     ['oid-1', 'helena@escola.example', 'paulo@escola.example'],
     null,
     null,
   ]);
+  expect(told.mock.calls).toEqual([['{"event":"teachers_cloud_sharing","status":403}']]);
 });

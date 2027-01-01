@@ -441,6 +441,13 @@ describe('what a teacher changes', () => {
     expect((await part(IS.helena, 5, whole.subarray(0, CLOUD_PART_BYTES_V1))).status).toBe(400);
     const first = await part(IS.helena, 0, whole.subarray(0, CLOUD_PART_BYTES_V1));
     expect(await first.json()).toEqual({ state: 'part' });
+    // Given another folder meanwhile, nothing more goes in the one before.
+    const moveTo = (folder: string) =>
+      school.exec(`UPDATE gradebook.nuvem_professor SET pasta='${folder}' WHERE oid='${HELENA}'`);
+    await moveTo(drive.add(at.root, 'HELENA DUARTE'));
+    const late = await part(IS.helena, CLOUD_PART_BYTES_V1, whole.subarray(CLOUD_PART_BYTES_V1));
+    expect(late.status).toBe(409);
+    await moveTo(at.helena);
     const last = await part(IS.helena, CLOUD_PART_BYTES_V1, whole.subarray(CLOUD_PART_BYTES_V1));
     expect(reasons((await last.json()) as CloudAnswerV1)).toEqual(['done']);
     const film = (await open(IS.helena)).items.find(({ name }) => name === 'Filme.mp4')!;
@@ -638,10 +645,27 @@ describe('the panel of the Centro', () => {
     const { school: given } = await panel({ operation: 'give', id: models });
     const from = given[0]!.id;
     expect(names(await open(IS.paula, { from, ids: [models] }))).toEqual(['Plano de aula.docx']);
-    for (const id of [at.root, at.helena, at.term, at.old])
-      expect(await panel({ operation: 'give', id })).toMatchObject({ state: 'refused' });
+    await change(IS.helena, { operation: 'drop', items: [mine(at.photo)] });
+    const bin = [...drive.things.values()].find(
+      ({ name }) => name === 'LIXEIRA DO PORTAL DO PROFESSOR',
+    )!;
+    for (const id of [at.root, at.helena, at.term, at.old, bin.id])
+      expect(await panel({ operation: 'give', id })).toMatchObject({ reason: 'inside-itself' });
     await panel({ operation: 'take-back', id: from });
     expect(await open(IS.paula, { from, ids: [] })).toEqual(REFUSED);
+  });
+
+  it('asks again what every teacher sees when the folder of the teachers is another', async () => {
+    const pedagogy = drive.add(null, 'PEDAGÓGICO');
+    const inside = drive.add(pedagogy, 'PASTA NOVA DOS PROFESSORES');
+    // Before that folder is chosen, nothing is given to everybody.
+    await school.exec('UPDATE gradebook.painel_professores SET nuvem_pasta=NULL');
+    expect(await panel({ operation: 'give', id: pedagogy })).toMatchObject({ reason: 'off' });
+    await panel({ operation: 'root', id: at.root });
+    expect((await panel({ operation: 'give', id: pedagogy })).school).toHaveLength(1);
+    for (const id of [inside, pedagogy])
+      expect(await panel({ operation: 'root', id })).toMatchObject({ reason: 'inside-itself' });
+    expect((await panel()).root).toMatchObject({ id: at.root });
   });
 
   it('is only of the administration', async () => {
@@ -672,5 +696,8 @@ describe('the test year', () => {
       above.push(drive.things.get(id)!.name);
     expect(above.slice(1)).toEqual(['LIXEIRA DO PORTAL DO PROFESSOR', 'TESTE DO PORTAL']);
     expect(await panel({ operation: 'root', id: at.root })).toMatchObject({ state: 'refused' });
+    // Another with the very same name does not get in the folder of the first.
+    await school.exec("UPDATE gradebook.professor_conta SET nome='Helena Duarte'");
+    expect(await open(IS.paulo)).toEqual({ state: 'closed', reason: 'no-folder' });
   });
 });

@@ -39,6 +39,10 @@ O pior caso é criar uma atividade em muitas turmas de uma vez: com 14 turmas, s
 
 Passando do incluído, a Cloudflare cobra (US$ 0,30 por milhão de pedidos) e não derruba o site. A fala a mais custa US$ 0,0005 por minuto e entra no teto do mês do assistente.
 
+### A Nuvem dos professores (BN-DEC-195)
+
+O arquivo passa pelo nosso servidor, da Microsoft para o professor e de volta, sem ser guardado nem montado na memória: no download ele só atravessa, e no envio vem em partes de 5 MB, porque o Worker tem 128 MB. A Cloudflare não cobra pelo tráfego; cada parte é um pedido, e um arquivo de 100 MB são 20. Cada pedido do portal faz de uma a três idas à Microsoft (até 20 leituras juntas em cada uma), bem abaixo do limite de subpedidos.
+
 ## Claude, do robô do Portal do Professor (pago por uso)
 
 Só o pedido que o robô não entende sozinho vai ao Claude: num banco de 130 perguntas de professor, quatro em cada dez são respondidas no próprio portal, e das 60 mais comuns, 47. O modelo é escolhido em Painel dos Professores › Assistente.

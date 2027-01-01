@@ -228,6 +228,19 @@
   min-width: 5.6rem;
 }
 
+.tpanel-godparents {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr));
+  gap: 0.35rem 1rem;
+}
+
+.tpanel-godparents li {
+  display: grid;
+  grid-template-columns: 2rem minmax(0, 1fr);
+  align-items: center;
+  gap: 0.35rem;
+}
+
 :is(.tpanel-terms, .tpanel-years) .tpanel-day > .label,
 :is(.tpanel-terms, .tpanel-years) .tpanel-day > label {
   position: absolute;

@@ -1,5 +1,5 @@
 import { Button } from '@heroui/react';
-import { Armchair, LayoutGrid, ListOrdered, Undo2, UsersRound } from 'lucide-react';
+import { ArrowDownAZ, Armchair, LayoutGrid, Undo2, UsersRound } from 'lucide-react';
 import { useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react';
 import {
   DeskGroupV1,
@@ -14,7 +14,7 @@ import { Face } from '../ui';
 import { RoomPicture, RoomScreen, useStage } from './room';
 import star from './assets/estrela-xerife.webp';
 import { planOf, seatsFor, type Point } from './plans';
-import { freeDesks, seatName, type Desks, type Seating } from './seating';
+import { arranges, freeDesks, seatName, whoArranges, type Desks, type Seating } from './seating';
 import { nameIn } from './standing';
 
 /** From this many px a press on a student is a drag. */
@@ -36,9 +36,9 @@ function seatAt([x, y]: Point, seats: readonly Point[], ratio: number): number |
 }
 
 /**
- * Where each student sits, arranged by the teacher: dragged with the finger or the mouse, or by
- * choosing a student and then a seat, which also works from the keyboard. The room is the class's own,
- * and whoever enrols shows up on a free seat. No grade is shown here.
+ * Where each student sits, arranged by the godparents of the class: dragged with the finger or the mouse, or
+ * by choosing a student and then a seat, which also works from the keyboard. Every other teacher only looks at
+ * it. The room is the class's own, and whoever enrols shows up on a free seat. No grade is shown here.
  */
 export function SeatingMap({
   group,
@@ -46,19 +46,23 @@ export function SeatingMap({
   phone,
   desks,
   seating,
+  trouble,
   onMove,
   onUndo,
-  onCallOrder,
+  onAlphabetical,
 }: Readonly<{
   group: SchoolClass;
   students: Student[];
   phone: boolean;
   desks: Desks;
   seating: Seating;
+  /** Why the last change is not in the school. */
+  trouble: string | null;
   onMove: (from: number, to: number) => void;
   onUndo?: () => void;
-  onCallOrder?: () => void;
+  onAlphabetical?: () => void;
 }>) {
+  const isMine = arranges(group);
   const { across, sheriff } = desks;
   const view = planOf(group.room, 'above');
   const seats = seatsFor(view, seating.length);
@@ -92,13 +96,13 @@ export function SeatingMap({
     );
   };
   const choose = (seat: number) => {
-    if (held !== null) move(held, seat);
-    else if (studentAt(seat)) setHeld(seat);
+    if (held !== null && isMine) move(held, seat);
+    else setHeld(studentAt(seat) ? seat : null);
   };
 
   const pointerDown = (event: PointerEvent<HTMLButtonElement>, seat: number) => {
     dragEnded.current = false;
-    if (event.button !== 0 || !studentAt(seat)) return;
+    if (!isMine || event.button !== 0 || !studentAt(seat)) return;
     event.currentTarget.setPointerCapture(event.pointerId);
     pressed.current = { seat, x: event.clientX, y: event.clientY };
   };
@@ -141,12 +145,15 @@ export function SeatingMap({
 
   const heldStudent = held === null ? undefined : studentAt(held);
   const moving = drag?.seat ?? held;
-  const hint = phone
+  const how = phone
     ? 'Arraste um aluno, ou toque nele e depois na carteira.'
     : 'Arraste um aluno, ou clique nele e depois na carteira.';
-  const text = heldStudent
-    ? `Agora escolha a carteira de ${nameIn(heldStudent, students)}.`
-    : news || hint;
+  const hint = isMine ? how : whoArranges(group);
+  let text = trouble ?? (news || hint);
+  if (heldStudent)
+    text = isMine
+      ? `Agora escolha a carteira de ${nameIn(heldStudent, students)}.`
+      : `${nameIn(heldStudent, students)}: ${seatName(held!, desks)}.`;
   return (
     <section className="tr-hero desk">
       <div className="tr-scene">
@@ -158,39 +165,42 @@ export function SeatingMap({
             <strong>Mapa de Sala</strong>
             <p>visto do fundo da sala</p>
           </div>
-          <div className="tm-actions">
-            <Button
-              size="sm"
-              variant="secondary"
-              isDisabled={!onUndo}
-              onPress={() => {
-                setHeld(null);
-                setNews('Mudança desfeita.');
-                onUndo?.();
-              }}
-            >
-              <Undo2 size={15} aria-hidden="true" />
-              Desfazer
-            </Button>
-            <Button
-              size="sm"
-              variant="secondary"
-              isDisabled={!onCallOrder}
-              onPress={() => {
-                setHeld(null);
-                setNews('Todos na ordem da chamada.');
-                onCallOrder?.();
-              }}
-            >
-              <ListOrdered size={15} aria-hidden="true" />
-              Ordem da chamada
-            </Button>
-          </div>
+          {isMine ? (
+            <div className="tm-actions">
+              <Button
+                size="sm"
+                variant="secondary"
+                isDisabled={!onUndo}
+                onPress={() => {
+                  setHeld(null);
+                  setNews('Mudança desfeita.');
+                  onUndo?.();
+                }}
+              >
+                <Undo2 size={15} aria-hidden="true" />
+                Desfazer
+              </Button>
+              <Button
+                size="sm"
+                variant="secondary"
+                isDisabled={!onAlphabetical}
+                onPress={() => {
+                  setHeld(null);
+                  setNews('Todos em ordem alfabética.');
+                  onAlphabetical?.();
+                }}
+              >
+                <ArrowDownAZ size={15} aria-hidden="true" />
+                Ordem alfabética
+              </Button>
+            </div>
+          ) : null}
         </header>
         <div
           className="tr-stage tm-stage"
           ref={stage}
-          data-moving={moving !== null}
+          data-arranges={isMine}
+          data-moving={isMine && moving !== null}
           style={
             {
               aspectRatio: `${view.width} / ${view.height}`,
@@ -268,7 +278,7 @@ export function SeatingMap({
         </div>
         <div className="tr-foot">
           <output className="tr-caption">{text}</output>
-          {heldStudent ? (
+          {heldStudent && isMine ? (
             <Button size="sm" variant="secondary" onPress={() => setHeld(null)}>
               Cancelar
             </Button>

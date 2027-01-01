@@ -67,6 +67,8 @@ import type { Choices, Sheet, Unsure } from './papers/paper';
 import type { Picture } from './papers/photo';
 import type { Place } from './papers/where';
 import { isInFront, Pointing, usePointing } from './pointing';
+import { headlineOf, type Draws } from './living/drawn';
+import { openAnswer, useAnswer } from './living/steps';
 import { isMove, moves } from './moves';
 import { asAsked } from './question-mark';
 import { recordedDictation } from './recording';
@@ -215,6 +217,8 @@ type Answer = {
   cards?: readonly Card[];
   /** The page it opens: getting there does not end it. */
   goes?: Page;
+  /** Of the answers that are drawn, the one it is beside. */
+  step?: number;
   /** The answer is in the room itself, and stays while the teacher looks at it. */
   stays?: boolean;
   /** All of the answer is the line: it waits for whoever asked to read it and go on. */
@@ -458,10 +462,11 @@ function pointsOf(
   return found.slice(0, LIT_LINES).map((id) => `.ts-grades [data-student="${id}"] ${cell}`);
 }
 /** Why what was asked for cannot open. */
-const shutLine = ({ open }: Reading) =>
-  open?.term === 4 && SCHOOL.recovery.state === 'ahead'
-    ? 'A recuperação final ainda não abriu.'
-    : null;
+const shutLine = ({ page, open }: Reading): string | null => {
+  if (page === 'nuvem' && !SCHOOL.cloud) return 'A Nuvem ainda não está ligada.';
+  if (open?.term !== 4 || SCHOOL.recovery.state !== 'ahead') return null;
+  return 'A recuperação final ainda não abriu.';
+};
 /** Why the grades of a request cannot go in: with one that cannot, none does. */
 function refusalOf(given: Given, { target, term, part, students }: Aim): string | null {
   if (!given.length) return null;
@@ -712,6 +717,7 @@ export function useAssistant({
     termOf,
     group,
     inSight,
+    inSheet: page === 'notas',
     now,
     booked,
     partOf: (one) => usualPart(one, grades[one.id]!, termOf(one.id)),
@@ -1227,10 +1233,28 @@ export function useAssistant({
     const isGrades = marks.length + doubts.length > 0;
     const { current } = latest;
     const isAway = waits(current) && current.group !== there.target.id;
-    // While grades wait in another class, what is only asked is only said: the page stays with them.
+    // While grades wait, the page stays with them.
+    if (reading.draws && !waits(current)) return draw(reading, reading.draws);
+    // While they wait in another class, what is only asked is only said.
     if (isAway && !isGrades && reading.line && !reading.open?.student)
       return land({ ...reading, open: null, found: [] }, aim);
     return land(reading, isGrades && reading.part ? { ...there, part: reading.part } : there);
+  };
+  /** An answer with no page of its own has one drawn for it, and the robot only says what it is. */
+  const draw = ({ line, cards }: Reading, draws: Draws): Done => {
+    show(null);
+    const step = openAnswer(draws.action, termOf(group.id).id);
+    // The page says it all: beside it there is only what else may be seen.
+    if (cards.length)
+      setAnswer({
+        kind: 'said',
+        line: headlineOf(draws),
+        cards: cards.map((card) => ({ ...card, label: withNames(card.label, grades) })),
+        goes: 'resposta',
+        step,
+      });
+    else rest();
+    return { said: line };
   };
   /** One of the ways to book, to be touched. */
   const wayCard = ({ label, book: bookIt }: { label: string; book: () => Booked }): Card => ({
@@ -1432,10 +1456,14 @@ export function useInSight({ shown, answer, close }: Assistant, page: string, ph
   const lit = rooms ? 'escola' : 'sala';
   /** It has no time of its own to go. */
   const remains = answer.read || kind === 'failed';
+  const { step } = useAnswer();
   useEffect(() => {
-    if (page === answer.goes) return;
-    if (answer.tip || remains || (page !== lit && stays)) close();
-  }, [page]);
+    const isBeside = answer.step === undefined || answer.step === step;
+    /** The address is of the next page already, which comes right after. */
+    const isOnTheWay = page === 'resposta' && step === 0;
+    if (isOnTheWay || (page === answer.goes && isBeside)) return;
+    if (answer.tip || remains || !isBeside || (page !== lit && stays)) close();
+  }, [page, step]);
   useEffect(() => {
     if (kind !== 'said' && kind !== 'failed') return;
     /** Whoever comes back finds the page as it was. What is answered meanwhile was not seen yet. */
@@ -1982,6 +2010,9 @@ export function AssistantBar({
           live.stop();
           note('Parei de ouvir. Até logo!', 'greet');
           return true;
+        case 'stop':
+          note('Continuo ouvindo. Para eu parar, diga “desligar”.', 'hear');
+          return false;
         case 'hold':
           note('Sem pressa: continuo aqui.', 'hear');
           return true;

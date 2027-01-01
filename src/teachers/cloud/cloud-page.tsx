@@ -531,7 +531,7 @@ export function CloudPage({
       className="nv"
       data-at={place.at}
       onContextMenu={trail ? onContextMenu : undefined}
-      {...(isMaking && landing.on(trail, 'page'))}
+      {...(trail && isMaking && landing.on(trail, 'page'))}
     >
       <Head
         at={trail && !isOwn ? 'shared' : place.at}

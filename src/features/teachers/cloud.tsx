@@ -48,7 +48,9 @@ const WHY: Readonly<Partial<Record<CloudRefusalV1, string>>> = {
   taken: 'Já existe uma pasta com esse nome.',
   gone: 'A pasta não está mais lá.',
   name: 'Esse nome não serve para uma pasta.',
-  'inside-itself': 'Essa pasta tem as pastas dos professores: não pode ser mostrada a todos.',
+  off: 'Escolha antes a pasta dos professores.',
+  'inside-itself':
+    'A pasta dos professores e as mostradas a todos não podem ficar uma dentro da outra.',
 };
 const AWAY = 'O OneDrive não respondeu.';
 class CloudPanelError extends Error {}
@@ -443,6 +445,11 @@ function Settings({
             isDisabled={isBusy}
             onChange={(robot) => void change({ operation: 'settings', robot })}
           />
+          <p className="tpanel-note">
+            Do arquivo que o professor pede, o texto vai à inteligência artificial sem nome de
+            aluno, CPF, telefone e e-mail. O resto, como endereço e nome de responsável, vai como
+            está.
+          </p>
         </div>
       </DeskGroupV1>
       <DeskGroupV1 label="Pasta dos professores">
@@ -564,7 +571,7 @@ function Teachers({
 
 /** The folders every teacher sees in Compartilhados, to read and to copy from. */
 function ForAll({
-  cloud: { school },
+  cloud: { school, root },
   isBusy,
   change,
   onPick,
@@ -575,7 +582,7 @@ function ForAll({
       title="Para todos os professores"
       count={school.length}
       actions={
-        <Button size="sm" variant="secondary" isDisabled={isBusy} onPress={onPick}>
+        <Button size="sm" variant="secondary" isDisabled={isBusy || !root} onPress={onPick}>
           <FolderPlus size={15} aria-hidden="true" />
           Mostrar uma pasta
         </Button>

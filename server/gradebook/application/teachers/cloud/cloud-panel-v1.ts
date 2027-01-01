@@ -156,14 +156,14 @@ async function folderV1(drive: TeachersDriveV1, id: string): Promise<DriveItemV1
   if (items[0]?.kind !== 'folder') throw new CloudRefusedV1('gone');
   return items[0];
 }
-/** What goes to every teacher never has the folder of one of them in it, nor is in one. */
-async function mustBeOfTheSchoolV1({ drive, root }: PlaceV1, { id }: DriveItemV1): Promise<void> {
-  if (!root) return;
-  const isOf =
-    id === root ||
-    (await climbV1(drive, root, id)) !== null ||
-    (await climbV1(drive, id, root)) !== null;
-  if (isOf) throw new CloudRefusedV1('inside-itself');
+/** What goes to every teacher never has the folder of one of them or the bin in it, nor is in one: this is asked
+ * again when the folder that has those of the teachers is another. */
+async function mustBeOfTheSchoolV1({ drive, root }: PlaceV1, id: string): Promise<void> {
+  if (!root) throw new CloudRefusedV1('off');
+  const bin = await drive.named(null, CLOUD_BIN_V1);
+  for (const own of [root, ...(bin ? [bin.id] : [])])
+    if (id === own || (await climbV1(drive, own, id)) || (await climbV1(drive, id, own)))
+      throw new CloudRefusedV1('inside-itself');
 }
 
 async function linkV1(
@@ -239,6 +239,11 @@ export async function changeCloudPanelV1(
       // In the test year it is always the one of the test.
       if (env.TEACHERS_CLOUD_TEST) throw new CloudRefusedV1('off');
       const { id } = await folderV1(drive, change.id);
+      const given = await database.query<Row>(
+        'SELECT item FROM gradebook.nuvem_envio WHERE de IS NULL',
+        [],
+      );
+      for (const { item } of given) await mustBeOfTheSchoolV1({ drive, root: id }, String(item));
       await database.executeNative('UPDATE gradebook.painel_professores SET nuvem_pasta=$1', [id]);
       break;
     }
@@ -263,7 +268,7 @@ export async function changeCloudPanelV1(
     }
     case 'give': {
       const folder = await folderV1(drive, change.id);
-      await mustBeOfTheSchoolV1(place, folder);
+      await mustBeOfTheSchoolV1(place, folder.id);
       await database.executeNative(
         `INSERT INTO gradebook.nuvem_envio(de,para,item,trilha,nome,pasta) VALUES(NULL,NULL,$1,'',$2,true)
         ON CONFLICT(de,para,item) DO UPDATE SET nome=EXCLUDED.nome`,

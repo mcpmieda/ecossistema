@@ -161,6 +161,9 @@ export type CloudEntryV1 = {
   readonly mine: CloudBaseV1;
 };
 
+/** Of whom something sealed is: whoever gets another folder does not go on in the one before. */
+export const ownerOfV1 = ({ oid, folder }: CloudEntryV1) => `${oid} ${folder}`;
+
 /** The folder of who has none yet: the one that can only be theirs or, in the test year, a new one. */
 async function findFolderV1(
   env: RuntimeEnv,
@@ -171,14 +174,19 @@ async function findFolderV1(
   if (env.TEACHERS_CLOUD_TEST) {
     const { id } = await drive.ensure(root, normalizeStudentNameV1(name));
     await linkPairsV1(database, [{ oid, folder: id }], null);
-    return id;
+  } else {
+    // The Secretaria took it away: only they give another.
+    if (!isNew) return null;
+    const { inside } = await drive.look([], root);
+    const { sure } = await pairsOfV1(drive, inside, await accountsV1(database));
+    await linkPairsV1(database, sure, null);
   }
-  // The Secretaria took it away: only they give another.
-  if (!isNew) return null;
-  const { inside } = await drive.look([], root);
-  const { sure } = await pairsOfV1(drive, inside, await accountsV1(database));
-  await linkPairsV1(database, sure, null);
-  return sure.find((pair) => pair.oid === oid)?.folder ?? null;
+  // What was linked, and not what was asked for: the folder may have become of somebody else meanwhile.
+  const [linked] = await database.query<Row>(
+    'SELECT pasta FROM gradebook.nuvem_professor WHERE oid=$1::uuid',
+    [oid],
+  );
+  return linked ? textOrNullV1(linked.pasta) : null;
 }
 
 /** The administration also comes in while the school has the cloud off. */

@@ -45,6 +45,8 @@ export type SchoolClass = {
   gone: Student[];
   parts: readonly Part[];
   seats: PortalClassV1['seats'];
+  /** The only ones who arrange the class in its room. */
+  godparents: PortalClassV1['godparents'];
 };
 /** The students of each class, by its id, with their marks. */
 export type Grades = Record<string, Student[]>;
@@ -188,6 +190,7 @@ const classIn = ({
   students,
   parts,
   seats,
+  godparents,
 }: PortalClassV1): SchoolClass => {
   const everyone = students.map(({ move, ...student }): Student => ({
     ...student,
@@ -208,6 +211,7 @@ const classIn = ({
     gone: everyone.filter(isGone),
     parts,
     seats,
+    godparents: godparents.map(({ oid, name }) => ({ oid, name: personName(name) })),
   };
 };
 function termIn({ id, state, from, to, closesOn }: PortalTermV1, points: YearPointsV1): Term {

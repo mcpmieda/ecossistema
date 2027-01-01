@@ -1,14 +1,16 @@
 import { Button } from '@heroui/react';
 import { School, X } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { bringPhotos } from '../photo';
 import { SCHOOL, type SchoolClass } from '../school';
+import { savesData } from './device';
 import { go, type Tab } from './pages';
 import { desksOf, roomOn, type ClassPlan } from './plans';
 import type { Flying } from './school-map';
 import { freeDesks, seated } from './seating';
 
 /** The 3D comes by itself while nobody is waiting for anything, or when it is opened. */
-const bringSchool = async () => (schoolHere = await import('./school-map'));
+export const bringSchool = async () => (schoolHere = await import('./school-map'));
 type SchoolFiles = typeof import('./school-map');
 type SchoolMap = SchoolFiles['default'];
 let schoolHere: SchoolFiles | undefined;
@@ -148,19 +150,22 @@ export function useSchoolFlight({
   const its = useRef('');
   if (!flying) its.current = `${group.subject} ${broken}`;
   useEffect(() => {
-    if (!['hoje', 'sala', 'escola'].includes(tab) || flying) return;
+    const isOfAll = tab === 'hoje' || tab === 'resposta';
+    if (!(isOfAll || tab === 'sala' || tab === 'escola') || flying) return;
     // Whoever asked the browser to spend little gets it when it is asked for.
-    if ((navigator as { connection?: { saveData?: boolean } }).connection?.saveData) return;
+    if (savesData()) return;
     const others = new Map<number, ClassPlan>();
-    if (tab !== 'hoje')
+    if (!isOfAll)
       for (const one of classes) {
         const plan = planFor(one, phone);
         if (plan) others.set(plan.room, plan);
       }
-    const prepare = () =>
+    const prepare = () => {
+      bringPhotos();
       void bringSchool()
         .then(({ prepareSchool }) => prepareSchool(planFor(group, phone), [...others.values()]))
         .catch(() => undefined);
+    };
     // With the school open, the next thing is to go into one of its rooms.
     const pause = tab === 'escola' ? 0 : PAUSE_MS;
     const timer = setTimeout(() => (window.requestIdleCallback ?? setTimeout)(prepare), pause);

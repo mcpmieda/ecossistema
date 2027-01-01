@@ -142,7 +142,7 @@ describe('who is in some way', () => {
     const absent = { of: 'absences', part: '', is: '>', value: 5 } as const;
     const both = below.filter(({ absences }) => absences! > 5);
     expect(read({ ...STUDENTS, of: 'missing', where: [...BELOW, absent] }, at).line).toContain(
-      `Com faltas no mês acima de 5 e abaixo de 60% no 1º trimestre, no 6A: ${both.length} de 28`,
+      `Com mais de 5 faltas no mês e abaixo de 60% no 1º trimestre, no 6A: ${both.length} de 28`,
     );
   });
   it('is below in one assessment for what it is worth', () => {

@@ -13,7 +13,7 @@ const [ROWS, COLUMNS] = [600, 60];
 const textOf = (cell: CellObject | undefined): string =>
   cell?.w ?? (cell?.v === undefined ? '' : String(cell.v));
 function linesOfSheet(name: string, sheet: WorkSheet): Line[] {
-  const { s: from, e: to } = utils.decode_range(sheet['!ref']);
+  const { s: from, e: to } = utils.decode_range(sheet['!ref']!);
   const lines: Line[] = [];
   for (let r = from.r; r <= to.r; r += 1)
     for (let c = from.c; c <= Math.min(to.c, COLUMNS); c += 1) {

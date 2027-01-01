@@ -1,18 +1,34 @@
 import { useEffect, useState } from 'react';
 import { photoImageUrlV1 } from '../../shared/student-photos/catalog-v1';
-import { usePhotoMemoryV1 } from '../features/student-photos/photo-memory-v1';
+import {
+  isPhotoKnownV1,
+  primePhotoMemoryV1,
+  usePhotoMemoryV1,
+} from '../features/student-photos/photo-memory-v1';
 import { SCHOOL, type Student } from './school';
 
-/** The school's photo of a student of the teacher, read and kept as in the Centro: none while it is not
- * known, or when there is none. */
-export function usePhoto({ id }: Pick<Student, 'id'>, near = true): string | undefined {
+const photoOf = ({ id }: Pick<Student, 'id'>) => {
   const subject = {
     source: 'gradebook' as const,
     academicYear: SCHOOL.year,
     studentIds: [Number(id)],
   };
-  return usePhotoMemoryV1(photoImageUrlV1(subject, 'avatar'), near, subject) ?? undefined;
+  return { url: photoImageUrlV1(subject, 'avatar'), subject };
+};
+/** The school's photo of a student of the teacher, read and kept as in the Centro: none while it is not
+ * known, or when there is none. */
+export function usePhoto(student: Pick<Student, 'id'>, near = true): string | undefined {
+  const { url, subject } = photoOf(student);
+  return usePhotoMemoryV1(url, near, subject) ?? undefined;
 }
+/** Has the photo of every student of the teacher on this device before a list asks for them. The ones it
+ * already has are not asked for again. */
+export const bringPhotos = () =>
+  primePhotoMemoryV1(
+    SCHOOL.classes
+      .flatMap(({ students }) => students.map(photoOf))
+      .filter(({ url }) => !isPhotoKnownV1(url)),
+  );
 
 /** How light each shade of skin of the figures is (assets/alunos), from 0 to 255. */
 const SHADES = [206, 174, 141, 88];

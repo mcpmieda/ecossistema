@@ -18,7 +18,7 @@ export type Taken =
   | { do: 'show'; text: string }
   /** "Sim", said in a room full of people, puts no grade in: it takes the word. */
   | { do: 'confirm' }
-  | { do: 'hold' | 'end' | 'nothing' };
+  | { do: 'hold' | 'end' | 'stop' | 'nothing' };
 type Now = {
   read: (text: string) => LiveRead;
   /** The robot asked something. */
@@ -36,7 +36,7 @@ const YES_ALONE =
 const THANKS_ALONE = /^(?:muito )?obrigad[oa][\s.!]*$/iu;
 /** A question of the robot is of whoever answers it soon, and so is a thank you. */
 const SOON_MS = 15_000;
-const ORDERS = { noise: 'nothing', hold: 'hold', end: 'end' } as const;
+const ORDERS = { noise: 'nothing', hold: 'hold', end: 'end', stop: 'stop' } as const;
 
 /** What needs no reading: an order to the live voice itself, and the words that anybody in the room may say. */
 function shortOf(said: string, { isAsked, isWaiting, sinceLast }: Now): Taken | null {

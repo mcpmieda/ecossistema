@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { PGlite } from '@electric-sql/pglite';
 import { changeTeachersPortalV1 } from '../../../server/gradebook/application/teachers/portal-changes-v1';
 import {
@@ -8,7 +8,11 @@ import {
 import { teachesAllV1 } from '../../../server/gradebook/application/teachers/own-students-v1';
 import { readMarkHistoryV1 } from '../../../server/gradebook/application/teachers/mark-history-v1';
 import { readClassHistoryV1 } from '../../../server/gradebook/application/teachers/class-history-v1';
-import { changeTeachersPanelV1 } from '../../../server/gradebook/application/teachers/teachers-panel-v1';
+import { teachersPanelChangeSchemaV1 } from '../../../server/gradebook/application/teachers/teachers-panel-request-v1';
+import {
+  changeTeachersPanelV1,
+  openTeachersPanelV1,
+} from '../../../server/gradebook/application/teachers/teachers-panel-v1';
 import { teachersPortalChangeSchemaV1 } from '../../../server/gradebook/application/teachers/portal-request-v1';
 import {
   portalYearV1,
@@ -97,6 +101,14 @@ const kept = async () =>
       'SELECT aluno_id AS student,valor AS value FROM gradebook.nota ORDER BY aluno_id',
     )
   ).rows.map(({ student, value }) => [String(student), value]);
+/** The school chooses who arranges a class, by default the 6A. */
+const choose = (people: readonly { id: string }[], classId = String(YEAR)) =>
+  changeTeachersPanelV1(
+    database(),
+    YEAR,
+    { operation: 'godparents', classId, oids: people.map(({ id }) => id) },
+    OFFICE,
+  );
 const closeTerm = (term: number, day: string) =>
   school.exec(
     `INSERT INTO gradebook.prazo_lancamento VALUES (${YEAR},${term},'${day}') ON CONFLICT(ano,trimestre) DO UPDATE SET fecha_em=EXCLUDED.fecha_em`,
@@ -197,6 +209,8 @@ describe('who comes in', () => {
     expect(portal.lessons).toEqual([{ weekday: 1, shift: 'M', lesson: 1, id: subject!.id }]);
   });
 });
+// Each one is some 100 MB, kept until the file ends.
+afterEach(() => school.close());
 
 describe('the years', () => {
   const NEXT = YEAR + 1;
@@ -250,6 +264,11 @@ describe('the years', () => {
     await openNext(schoolDayV1(0), { id: '102', name: 'MARCOS TAVARES' });
     expect(await read()).toMatchObject({ year: YEAR, years: [YEAR], current: YEAR });
     expect(await read(teacher(MARCOS))).toMatchObject({ year: NEXT, years: [NEXT, YEAR] });
+    // Also where the years before are not to be seen: each has one.
+    await changeTeachersPanelV1(database(), NEXT, { operation: 'past-years', on: false }, OFFICE);
+    expect(await read()).toMatchObject({ year: YEAR, years: [YEAR], current: YEAR });
+    expect((await read()).classes).not.toHaveLength(0);
+    expect(await read(teacher(MARCOS))).toMatchObject({ year: NEXT, years: [NEXT] });
   });
   it('have each its own grades, whichever the page is on', async () => {
     await openNext(schoolDayV1(0));
@@ -394,6 +413,7 @@ describe('the history of a class', () => {
       to: null,
     });
     await change({ operation: 'drop-activity', id, part: activity.id });
+    await choose([HELENA]);
     await change({ operation: 'seats', id, seats: [ANA, null, BIA] });
     await change({ operation: 'seats', id, seats: [ANA, null, BIA] });
     await change({ operation: 'seats', id, seats: [BIA, null, ANA] });
@@ -1007,9 +1027,87 @@ it('shows a teacher only the photos of the students of their own classes', async
   await expect(sees(teacher(HELENA), subject(YEAR, ANA))).rejects.toThrow(TeachersPortalClosedV1);
 });
 
+describe('the godparents of a class (BN-DEC-196)', () => {
+  const NOT_ONE = { state: 'refused', reason: 'not-godparent' };
+  const sit = async (person = teacher(HELENA)) => {
+    const [subject] = (await read(person)).classes;
+    return change({ operation: 'seats', id: subject!.id, seats: [null, BIA, ANA] }, person);
+  };
+  const seats = async (person = teacher(MARCOS)) => (await read(person)).classes[0]!.seats;
+  const chosen = async () => {
+    const { classes } = await openTeachersPanelV1(database(), YEAR, null);
+    return classes.find(({ code }) => code === '6A')!.godparents;
+  };
+
+  it('are the only ones who arrange it, also through the history and in their place', async () => {
+    expect(await sit()).toEqual(NOT_ONE);
+    await choose([HELENA]);
+    expect(await sit(teacher(MARCOS))).toEqual(NOT_ONE);
+    expect(await sit({ ...OFFICE, as: MARCOS.id })).toEqual(NOT_ONE);
+    expect(await seats()).toEqual([]);
+    expect(await sit()).toEqual({ state: 'saved' });
+    // Everybody else sees it, and who it was.
+    const [theirs] = (await read(teacher(MARCOS))).classes;
+    expect(theirs).toMatchObject({
+      seats: [null, BIA, ANA],
+      godparents: [{ oid: HELENA.id, name: HELENA.name }],
+    });
+    await choose([MARCOS]);
+    expect(await sit()).toEqual(NOT_ONE);
+    expect(await sit({ ...OFFICE, as: MARCOS.id })).toEqual({ state: 'saved' });
+    await choose([]);
+    expect(await sit(teacher(MARCOS))).toEqual(NOT_ONE);
+    expect(await seats()).toEqual([null, BIA, ANA]);
+  });
+  it('are of that class alone', async () => {
+    await choose([HELENA]);
+    await openSecondClass('101', 'HELENA DUARTE');
+    const other = (await read()).classes.find(({ code }) => code === '6B')!;
+    expect(other.godparents).toEqual([]);
+    expect(await change({ operation: 'seats', id: other.id, seats: [] })).toEqual(NOT_ONE);
+    // Nobody is one of a class they do not teach.
+    await expect(choose([MARCOS], String(SECOND_CLASS))).rejects.toMatchObject({ status: 409 });
+  });
+  it('are three at most, each once', async () => {
+    const oids = (numbers: number[]) =>
+      teachersPanelChangeSchemaV1.safeParse({
+        operation: 'godparents',
+        classId: String(YEAR),
+        oids: numbers.map((number) => account(number, '').id),
+      }).success;
+    expect([oids([]), oids([1, 2, 3]), oids([1, 2, 3, 4]), oids([1, 1])]).toEqual([
+      true,
+      true,
+      false,
+      false,
+    ]);
+    // Not by the database either.
+    const place = (at: number, { id }: typeof HELENA) =>
+      school.exec(`INSERT INTO gradebook.padrinho VALUES (${YEAR},${at},'${id}','${OFFICE.oid}')`);
+    await expect(place(4, HELENA)).rejects.toThrow(/padrinho_vaga_check/u);
+    await place(1, HELENA);
+    await expect(place(2, HELENA)).rejects.toThrow(/padrinho_turma_id_oid_key/u);
+    await expect(place(1, MARCOS)).rejects.toThrow(/padrinho_pkey/u);
+  });
+  it('are no longer once they stop teaching it', async () => {
+    await choose([MARCOS, HELENA]);
+    expect(await chosen()).toEqual([MARCOS.id, HELENA.id]);
+    const { id } = await portuguese();
+    await seedGridV1(school, YEAR, [
+      ['LÍNGUA PORTUGUESA', { sourceId: '102', name: 'MARCOS TAVARES' }],
+      ['MATEMÁTICA', { sourceId: '102', name: 'MARCOS TAVARES' }],
+    ]);
+    expect(await chosen()).toEqual([MARCOS.id]);
+    expect(await change({ operation: 'seats', id, seats: [ANA] })).toMatchObject({
+      state: 'refused',
+    });
+  });
+});
+
 describe('the class and the school', () => {
   it('keeps one map for the class', async () => {
     const { id } = await portuguese();
+    await choose([HELENA]);
     expect(await change({ operation: 'seats', id, seats: [null, BIA, ANA] })).toEqual({
       state: 'saved',
     });

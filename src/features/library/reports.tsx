@@ -59,11 +59,16 @@ const TONES: Record<string, DeskToneV1> = {
 /** 31-01-2026: a file's name takes no slashes. */
 const fileDate = (iso: string) => formatDate(iso).replaceAll('/', '-');
 
+/** The first day of the year, which in January and February is still the one before: no classes have begun. */
+const yearStart = () => {
+  const [year, month] = todayIso().split('-').map(Number);
+  return `${month! > 2 ? year! : year! - 1}-01-01`;
+};
 /** Relatórios: compact rows, ready for Excel or PDF (spec §9.2). */
 export function ReportsSection() {
   const { version } = useLibrary();
   const [report, setReport] = useState<ReportId>('ativos');
-  const [from, setFrom] = useState(`${todayIso().slice(0, 4)}-01-01`);
+  const [from, setFrom] = useState(yearStart);
   const [to, setTo] = useState(todayIso());
   const [problem, setProblem] = useState<string | null>(null);
   const [saving, setSaving] = useState<'excel' | 'pdf' | null>(null);

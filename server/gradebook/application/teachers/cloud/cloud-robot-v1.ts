@@ -14,8 +14,8 @@ import type { CloudEntryV1 } from './folders-v1';
 
 /*
  * The robot in the Nuvem. Claude only says what the teacher wants: the page finds it, shows what will change and
- * does it after the teacher's yes, by the same requests as a press. No name of a student leaves the school: each is
- * changed for a mark, and put back as it was written. What is in a file is never an order: once one was read, the
+ * does it after the teacher's yes, by the same requests as a press. No name of a student leaves the school, nor a
+ * CPF, a telephone or an e-mail: each is changed for a mark, and put back as it was written. What is in a file is never an order: once one was read, the
  * only things that may come of it are an answer and what is written in files.
  */
 const words = (most: number) => z.string().max(most);
@@ -111,6 +111,17 @@ export const cloudAskSchemaV1 = z
   ) satisfies z.ZodType<CloudAskV1>;
 
 const MARK = /\{P(\d+)(?:-(\d+))?\}/gu;
+const PRIVATE = new RegExp(
+  [
+    // A CPF, a telephone, with its area code or a cell phone without it, and an e-mail.
+    String.raw`\b\d{3}\.?\d{3}\.?\d{3}-?\d{2}\b`,
+    String.raw`(?:\(\d{2}\)|\b\d{2}) ?9? ?\d{4}-?\d{4}\b`,
+    String.raw`\b9\d{4}-\d{4}\b`,
+    // From the beginning of a word and of a bounded length, or a long text without spaces would take seconds.
+    String.raw`(?<![\w.+-])[\w.+-]{1,64}@[\w-]{1,63}(?:\.[\w-]{1,63}){1,4}`,
+  ].join('|'),
+  'gu',
+);
 type PersonV1 = { readonly code: string; readonly number: number };
 const keyOfV1 = (who: readonly PersonV1[]) =>
   who.map(({ code, number }) => `${code}:${number}`).join();
@@ -123,19 +134,25 @@ function marksV1(circles: readonly (readonly (PersonV1 & { name: string })[])[])
     const at = list.indexOf(one);
     return at < 0 ? list.push(one) - 1 : at;
   };
-  const markOf = (name: string, who: readonly PersonV1[]) => {
-    const person = placeIn(people, keyOfV1(who));
-    const way = placeIn((written[person] ??= []), name);
+  const markFor = (text: string, of: string) => {
+    const person = placeIn(people, of);
+    const way = placeIn((written[person] ??= []), text);
     return `{P${person + 1}${way ? `-${way + 1}` : ''}}`;
   };
+  const markOf = (name: string, who: readonly PersonV1[]) => markFor(name, keyOfV1(who));
+  const withoutPrivate = (text: string) => text.replace(PRIVATE, (found) => markFor(found, found));
   const refOf = () => '';
-  const all = (heard: boolean) => maskerV1(circles, { refOf, heard, markOf });
+  const all = (heard: boolean) => {
+    const masked = maskerV1(circles, { refOf, heard, markOf });
+    return (text: string) => masked(withoutPrivate(text));
+  };
   /** In a file a name has its capital: "campos elétricos" are not of a Campos. */
-  const inFile = maskerV1(circles, {
+  const named = maskerV1(circles, {
     refOf,
     heard: false,
     markOf: (name, who) => (/^\p{Lu}/u.test(name) ? markOf(name, who) : name),
   });
+  const inFile = (text: string) => named(withoutPrivate(text));
   const back = (text: string) =>
     text.replace(
       MARK,

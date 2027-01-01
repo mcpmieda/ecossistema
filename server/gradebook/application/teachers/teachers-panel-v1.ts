@@ -34,8 +34,9 @@ import {
 } from './agenda-v1';
 import { triedEarsV1 } from './asked-v1';
 import { recordClassChangesV1, type ActorV1 } from './class-changes-v1';
+import { chooseGodparentsV1, godparentsV1 } from './godparents-v1';
 import { PORTAL_SINCE_SQL_V1, portalYearV1 } from './portal-v1';
-import { offersOfGridV1 } from './school-grid-v1';
+import { offersOfGridV1, type ClassGridV1 } from './school-grid-v1';
 import { saveSecondAssessmentV1 } from './second-assessment-v1';
 import {
   classGridsV1,
@@ -83,9 +84,9 @@ async function yearV1(tx: TxV1, year: number): Promise<YearV1> {
 }
 
 /** Who teaches what: as the Smecel has it. */
-async function teachingV1(tx: TxV1, year: number) {
+async function teachingV1(tx: TxV1, grids: readonly ClassGridV1[]) {
   const offers = new Map(
-    (await classGridsV1(tx, year)).map((grid) => [
+    grids.map((grid) => [
       grid.classId,
       offersOfGridV1(grid).map(({ subject, codes }) => ({ subject, teachers: codes })),
     ]),
@@ -107,7 +108,9 @@ async function teachingV1(tx: TxV1, year: number) {
 async function readPanelV1(tx: TxV1, year: number): Promise<TeachersPanelV1> {
   const { fromPortal, locked } = await yearV1(tx, year);
   const about = await portalYearV1(tx, year);
-  const { offers, smecel } = await teachingV1(tx, year);
+  const grids = await classGridsV1(tx, year);
+  const { offers, smecel } = await teachingV1(tx, grids);
+  const godparents = await godparentsV1(tx, year, grids);
   const [settings] = await all(
     tx,
     `SELECT portal_aberto::int AS open,anos_anteriores::int AS past,${ASSISTANT_COLUMNS_V1},assistente_modelo,assistente_ensino,
@@ -180,6 +183,7 @@ async function readPanelV1(tx: TxV1, year: number): Promise<TeachersPanelV1> {
       shift: shiftOfV1(row.turno),
       room: row.sala === null ? null : Number(row.sala),
       offers: offers.get(Number(row.id)) ?? [],
+      godparents: (godparents.get(Number(row.id)) ?? []).map(({ oid }) => oid),
     })),
     terms: about.terms.map(({ id, closesOn, state }) => {
       const points = about.points.terms[id - 1]!;
@@ -345,6 +349,11 @@ async function moveRoomV1(
   ]);
 }
 
+/** Only teachers of the class are its godparents. */
+async function changeGodparentsV1(...chosen: Parameters<typeof chooseGodparentsV1>): Promise<void> {
+  if (!(await chooseGodparentsV1(...chosen))) throw new TeachersPanelRefusalV1(409);
+}
+
 async function applyV1(
   tx: TxV1,
   year: number,
@@ -386,6 +395,8 @@ async function applyV1(
       );
     case 'room':
       return moveRoomV1(tx, year, change, actor);
+    case 'godparents':
+      return changeGodparentsV1(tx, year, change, actor);
     case 'source':
       return changeSourceV1(tx, year, change.source === 'portal');
     case 'term':
