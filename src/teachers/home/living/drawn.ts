@@ -28,6 +28,8 @@ export type Counted = {
   seen: readonly Seen[];
   /** The first of a list, one after the other, and not whoever meets something. */
   isRanked: boolean;
+  /** They were named, and the title is of them. */
+  isNamed?: boolean;
 };
 export type OfClasses = {
   kind: 'classes';
@@ -50,7 +52,7 @@ export type OfClasses = {
 /** What an answer is drawn from, and the request it is of with its classes and its period said: whoever comes back
  * to it has it counted again. */
 export type Draws =
-  | { kind: 'students'; action: ActionV1<'students'>; counted: Counted }
+  | { kind: 'students'; action: ActionV1<'students'> | ActionV1<'student'>; counted: Counted }
   | OfClasses
   | { kind: 'student'; action: ActionV1<'student'>; group: SchoolClass; student: Student };
 
@@ -210,7 +212,8 @@ const FIRSTS: Partial<Record<MeasureV1['of'], readonly [most: string, least: str
   blank: ['com mais notas em branco', 'com menos notas em branco'],
 };
 const classesOf = (groups: Iterable<SchoolClass>) => new Set([...groups].map(({ label }) => label));
-function titleOf({ title, measure, first, isRanked }: Counted, fits: number): string {
+function titleOf({ title, measure, first, isRanked, isNamed }: Counted, fits: number): string {
+  if (isNamed) return title;
   // What is said of many is said of one.
   if (!isRanked && fits === 1) return `1 aluno ${title.replaceAll('ados na', 'ado na')}`;
   if (!isRanked) return `${many(fits, 'aluno')} ${title}`;

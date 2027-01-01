@@ -3,10 +3,10 @@ import { isMissing, markOf, pointsText, type SchoolClass, type Student } from '.
 import type { Known } from '../answers';
 import { begun, many, termsOf, together, type Period } from '../measures';
 import {
-  firstName,
   forAll,
   levelIn,
   MANY_ABSENCES,
+  nameIn,
   passingShare,
   sumOf,
   total,
@@ -74,15 +74,11 @@ const idOf = ({ group, student }: Somebody) => `${group.label} ${student.number}
 const once = <One extends Somebody>(all: readonly One[]) => [
   ...new Map(all.map((one) => [idOf(one), one])).values(),
 ];
-/** The first name of each or, of two with the same one, also the next. */
-function namesOf(people: readonly Somebody[]): (one: Somebody) => string {
-  const firsts = people.map(({ student }) => firstName(student));
-  return ({ student }) => {
-    const first = firstName(student);
-    const isAlone = firsts.filter((one) => one === first).length < 2;
-    return isAlone ? first : student.name.split(' ').slice(0, 2).join(' ');
-  };
-}
+/** How each of them is called, among them. */
+const namesOf = (people: readonly Somebody[]) => {
+  const students = people.map(({ student }) => student);
+  return ({ student }: Somebody) => nameIn(student, students);
+};
 const standingOf = ({ group, student }: Somebody, period: Period) =>
   sumOf(student, termsOf(group, period), period);
 
@@ -450,10 +446,11 @@ function blank(people: readonly Somebody[], period: Period): Piece | null {
 const MOST = 4;
 const there = (some: readonly (Piece | null)[]) =>
   some.filter((one) => one !== null).slice(0, MOST);
-function ofStudents({ seen, measure, period, isRanked }: Counted): Piece[] {
+function ofStudents({ seen, measure, period, isRanked, isNamed }: Counted): Piece[] {
   const people = once(seen.filter(({ fits }) => fits));
   const { of } = measure;
-  const classes = places(people, seen, isRanked);
+  // Of the ones who were named, the class is not news.
+  const classes = isNamed ? null : places(people, seen, isRanked);
   if (COUNTS.has(of))
     return there([
       of === 'absences' ? null : parts(people, of, period),

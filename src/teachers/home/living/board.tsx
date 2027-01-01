@@ -105,6 +105,9 @@ function Some({ some, all, people }: Readonly<Extract<Chart, { kind: 'some' }>>)
               title={`${student.name}, ${group.label}`}
             >
               <Face student={student} />
+              <span className="sr-only">
+                {student.name}, {group.label}
+              </span>
             </span>
           ))}
         </span>

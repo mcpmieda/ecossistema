@@ -12,7 +12,7 @@ import {
 } from '../../src/teachers/home/answers';
 import { drawn } from '../../src/teachers/home/living/drawn';
 import { askIn, isOfTerm, LivingPage } from '../../src/teachers/home/living/page';
-import { openAnswer, shownNow } from '../../src/teachers/home/living/steps';
+import { openAnswer, shownNow, tellBesides } from '../../src/teachers/home/living/steps';
 import { tabNow } from '../../src/teachers/home/pages';
 import { partToType } from '../../src/teachers/home/standing';
 import { classTerm, openSchool, SCHOOL, type Grades } from '../../src/teachers/school';
@@ -203,8 +203,26 @@ describe('the page of an answer', () => {
   };
   const back = () => moving(() => history.back());
   /** What is on the stage and not leaving it. */
+  const tile = (id: string) =>
+    document.querySelector(`[data-state="in"] [data-tile="${id}"] h3`)?.textContent;
   const onStage = () =>
     document.querySelector('.th-scene[data-state="in"] h2')?.textContent ?? null;
+  /** The first two trimesters are open, and the portal is on the second. */
+  const onSecond = () => {
+    openSchool({
+      ...invented(),
+      terms: invented().terms.map((one, at) => ({ ...one, state: at === 2 ? 'ahead' : 'open' })),
+    });
+    return known({
+      termOf: (id) =>
+        classTerm(SCHOOL.terms[1]!, SCHOOL.classes.find((one) => one.id === id)!.parts),
+    });
+  };
+  const choose = (
+    action: Parameters<typeof askIn>[0],
+    term: Parameters<typeof askIn>[1],
+    at: Known,
+  ) => act(async () => expect(askIn(action, term, at)).toBe(true));
   it('goes back to the answer before, with the grades as they are now', async () => {
     const at = known();
     await open(STUDENT);
@@ -223,7 +241,60 @@ describe('the page of an answer', () => {
     rerender(<LivingPage known={{ ...at, grades }} onOpen={() => undefined} />);
     await back();
     expect(onStage()).toBe(name);
-    expect(screen.getByText('no mês: vale uma conversa')).toBeTruthy();
+    expect(tile('absences')).toBe('9 faltas no mês: vale uma conversa.');
+  });
+  it('opens all there is of each student when more is asked, and keeps it for who comes back', async () => {
+    await open({ ...STUDENTS, of: 'sum', where: [], top: 4 });
+    render(<LivingPage known={known()} onOpen={() => undefined} />);
+    const opened = () =>
+      [...document.querySelectorAll('.la-blocks[data-state="in"] .la-card')].map((card) =>
+        card.getAttribute('data-open'),
+      );
+    expect(opened()).toEqual(['false', 'false', 'false', 'false']);
+    const before = onStage();
+    await act(async () => tellBesides({ isWhole: true }));
+    expect([onStage(), opened()]).toEqual([before, ['true', 'true', 'true', 'true']]);
+    // Each is closed by itself.
+    await act(async () =>
+      document.querySelector<HTMLElement>('[data-state="in"] .la-card button')!.click(),
+    );
+    expect(opened()).toEqual(['false', 'true', 'true', 'true']);
+    await open(CLASSES);
+    expect(opened()).not.toContain('true');
+    await back();
+    expect(opened()).toContain('true');
+  });
+  it('puts what Claude wrote where it is of, and takes it out with the trimester', async () => {
+    const at = onSecond();
+    await open({ ...STUDENTS, of: 'sum', where: [], top: 3 });
+    render(<LivingPage known={at} onOpen={() => undefined} />);
+    const [who] = shownNow();
+    const [, label, number] = /^\{(\w+):(\d+)\}$/u.exec(who!)!;
+    await act(async () =>
+      tellBesides({ line: `São os que puxam a turma. ${who} só precisa do Simulado.` }),
+    );
+    const lead = () => document.querySelector('[data-state="in"] .th-info p')?.textContent;
+    const its = () =>
+      document.querySelector(`[data-who="${label} ${number}"] .la-more`)!.textContent;
+    expect(lead()).toBe('São os que puxam a turma.');
+    // With the name, and not the mark of it.
+    expect(its()).toMatch(/[A-Z]\S* só precisa do Simulado\./u);
+    await choose({ ...STUDENTS, of: 'sum', where: [], top: 3 }, 'year', at);
+    expect(document.body.textContent).not.toContain('puxam a turma');
+  });
+  it('has the students who were named side by side, the one with the most first', async () => {
+    const action = { ...STUDENT, who: ['8A:5', '6A:6'], when: '1' as const };
+    const { draws } = studentTold(action, known());
+    expect(draws).toMatchObject({ kind: 'students', action: { who: ['8A:5', '6A:6'] } });
+    const { title, line, big, blocks } = manyOf(draws);
+    expect(title).toBe('Felipe e Elisa no 1º trimestre');
+    expect(line).toBe('Felipe tem 4,0 a mais que Elisa.');
+    expect([big, blocks[0]!.people.map(({ id }) => id)]).toEqual(['11,0', ['6A 6', '8A 5']]);
+    await open(draws!.action);
+    render(<LivingPage known={known()} onOpen={() => undefined} />);
+    expect(onStage()).toBe(title);
+    // In the sheet, the grades that are being typed stay in sight.
+    expect(studentTold(action, known({ inSight: true, inSheet: true })).draws).toBeUndefined();
   });
   it('has the number in the call of each one, to be asked for by it', async () => {
     await open(STUDENTS);
@@ -255,26 +326,13 @@ describe('the page of an answer', () => {
     await back();
     expect(onStage()).toMatch(/maior aproveitamento/u);
   });
-  /** The first two trimesters are open, and the portal is on the second. */
-  const onSecond = () => {
-    openSchool({
-      ...invented(),
-      terms: invented().terms.map((one, at) => ({ ...one, state: at === 2 ? 'ahead' : 'open' })),
-    });
-    return known({
-      termOf: (id) =>
-        classTerm(SCHOOL.terms[1]!, SCHOOL.classes.find((one) => one.id === id)!.parts),
-    });
-  };
-  const choose = (action: Parameters<typeof askIn>[0], term: number, at: Known) =>
-    act(async () => expect(askIn(action, term, at)).toBe(true));
   it('is of its own trimester, whatever the portal is on, and opens the pages on it', async () => {
     const at = onSecond();
     const onOpen = vi.fn();
     await open({ ...STUDENT, when: '1' });
     render(<LivingPage known={at} onOpen={onOpen} />);
     const inTile = () => document.querySelector('[data-tile="marks"] small')?.textContent;
-    expect(inTile()).toMatch(/no 1º trimestre$/u);
+    expect(inTile()).toBe('Notas do 1º trimestre');
     await choose({ ...STUDENT, when: '1' }, 2, at);
     expect(inTile()).toMatch(/2º trimestre$/u);
     await open(CLASSES);

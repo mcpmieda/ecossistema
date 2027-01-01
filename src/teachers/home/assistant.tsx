@@ -745,6 +745,9 @@ function toldSheet({ target, part, marks, unsure, doubts, lost }: Sheet): string
     .join(' ');
 }
 
+/** Whether the answer is the page of one student, with all there is of them. */
+const isOfOne = (action: ReturnType<typeof actionNow>) =>
+  action?.do === 'student' && action.who.length === 1;
 export function useAssistant({
   grades,
   group,
@@ -1966,7 +1969,7 @@ export function useAssistant({
   const isForMore = (text: string): boolean =>
     page === 'resposta' &&
     !waits(latest.current) &&
-    actionNow()?.do !== 'student' &&
+    !isOfOne(actionNow()) &&
     wantsMore(fluent(text));
   /** What needs nothing else to be obeyed, or is only to be seen. */
   const readAtOnce = (text: string, isInstead: boolean): LiveRead | null => {
