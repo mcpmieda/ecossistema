@@ -4,9 +4,10 @@ import type { Live } from './use-live';
 import './live.css';
 
 /** What the field says while it is empty. */
-export const livePlaceholder = ({ step, isEnding }: Live): string => {
+export const livePlaceholder = ({ step, isEnding }: Live, isSpeaking: boolean): string => {
   if (step === 'opening') return 'Abrindo…';
   if (step === 'paused') return 'Pausado';
+  if (isSpeaking) return 'Falando…';
   return isEnding ? 'Ainda está aí?' : 'Pode falar';
 };
 /** At the end of the field while it is live: to be quiet for a while, and to end it. */
@@ -47,7 +48,7 @@ export function LiveCorner({ live }: Readonly<{ live: Live }>) {
       <button
         type="button"
         className="ta-mic ta-live-hold"
-        data-on={!isPaused}
+        data-on={!isPaused && live.step !== 'opening'}
         data-hears={live.step === 'hearing'}
         aria-label={label}
         title={label}

@@ -2,9 +2,12 @@ import { invented, NOW } from './invented-school';
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { AssistantActionV1 } from '../../shared/teachers/assistant-v1';
 import type { Known } from '../../src/teachers/home/answers';
+import { readAction } from '../../src/teachers/home/actions';
 import { hear, listener } from '../../src/teachers/home/hearing';
+import { chosenIn } from '../../src/teachers/home/replies';
 import { alikeIn, learn } from '../../src/teachers/home/soundalikes';
 import { apart, soundsOf } from '../../src/teachers/home/sounds';
+import type { Reading } from '../../src/teachers/home/understand';
 import { classTerm, openSchool, SCHOOL } from '../../src/teachers/school';
 
 /*
@@ -757,4 +760,53 @@ describe('a name as the microphone writes it', () => {
     expect(seen('Gislan tirou 8 e meio a mais', 'typed', two)).toMatchObject({ isRead: false });
     expect(seen('Gislan e Ana tiraram 8', 'typed', two)).toMatchObject({ isRead: false });
   });
+});
+
+describe('a year alone', () => {
+  /** With no class in sight, as in the school in 3D. */
+  const alone = (said: string, more: Partial<Known> = { inSight: false }) => {
+    const { is, alone: its } = hear([said], 'heard', { ...known, ...more }, { last: null });
+    const { reading } = its;
+    return is === 'sure' && its.isRead && reading && typeof reading === 'object'
+      ? [reading.line, ...reading.cards.map(({ label }) => label)]
+      : [];
+  };
+  it.each(['7', 'sete', 'sétimo', 'o sétimo', '7º ano', 'abre o 7', 'turma do sétimo'])(
+    'is one of the classes that the teacher has in it: %s',
+    (said) => {
+      expect(alone(said)).toEqual(['7º A, 7º B, 7º C ou 7º D?', '7A', '7B', '7C', '7D']);
+    },
+  );
+  it('says what they have when it is none of theirs', () => {
+    const { classes } = SCHOOL;
+    SCHOOL.classes = classes.filter(({ label }) => !label.startsWith('7'));
+    const told = alone('sétimo');
+    SCHOOL.classes = classes;
+    expect(told).toEqual([expect.stringMatching(/^Você não dá aula no 7º ano\. As suas são /u)]);
+  });
+  it.each(['7', 'o 7', 'o sétimo'])('may be somebody of the class in sight: %s', (said) => {
+    expect(alone(said, { inSight: true })).not.toContain('7A');
+  });
+  it.each(['sexta', '12', 'o 7 tirou 8', 'sétimo D', 'às 7'])('is not %s', (said) => {
+    expect(alone(said)).not.toContain('7A');
+  });
+  it('is answered with the letter', () => {
+    const cards = ['7A', '7C', '7D'].map((label) => ({ label }));
+    const meant = (said: string) => chosenIn([said], cards, known, { isSpoken: true });
+    expect(['D', 'o dê', 'é o D', 'letra C', 'a', 'sétimo D', 'o segundo'].map(meant)).toEqual([
+      [2],
+      [2],
+      [2],
+      [1],
+      [0],
+      [2],
+      [1],
+    ]);
+    expect(['B', 'abre o D', 'Davi'].map(meant)).toEqual([null, null, null]);
+  });
+});
+it('offers no class that is not of the teacher, whatever Claude thinks of', () => {
+  const choices = ['Abre o 7A', 'Abre o 7E', 'Notas do 7B e do 7F', 'Ver quem é o 7 do 6A'];
+  const { cards } = readAction({ do: 'ask', line: 'Qual?', choices }, known) as Reading;
+  expect(cards.map(({ label }) => label)).toEqual(['Abre o 7A', 'Ver quem é o 7 do 6A']);
 });

@@ -37,6 +37,7 @@ O que já se aprendeu trabalhando neste repositório, para ninguém descobrir de
 - **Papel do PostgreSQL é do servidor inteiro, não do banco:** nas suítes do Portal, ele nasce em `tests/student-portal/admin/server-roles-v1.ts`, e não em cada teste.
 - **Medir tempo na prévia: alterne as versões** (antes, depois, antes, depois), cada uma numa porta. A mesma versão deu 130 e 430 ms em minutos diferentes, só por causa da máquina.
 - **A prévia engana:** nomes curtos, turmas pequenas, banco rápido. Antes de dar uma tela por pronta, use nome comprido, sete avaliações, 33 alunos, três com o mesmo nome e semana sem aula.
+- **Gravar um gesto liso na prévia:** `Animation.setPlaybackRate` a 1/6, o dedo seis vezes mais devagar, com o `timestamp` no tempo de verdade, e o vídeo acelerado depois. Duas páginas no mesmo navegador não recebem toque ao mesmo tempo: um navegador para cada.
 - **Confira no site depois de publicar,** no ano de teste, no computador e com a largura de um celular.
 
 ## Celular
@@ -47,6 +48,10 @@ O que já se aprendeu trabalhando neste repositório, para ninguém descobrir de
 - **iPhone:** confira em que versão do Safari cada função nova existe. `AbortSignal.any` só há a partir do iOS 17.4, e `(?<=` em expressão regular, do 16.4: antes disso, a página inteira deixa de abrir.
 - **Campo com letra menor que 16 px** faz o iPhone dar zoom sozinho.
 - **Página que abre abaixo de 100% responde 0,3 s mais tarde no Chrome do Android,** que espera um segundo toque para dar zoom. `touch-action: manipulation` na raiz tira a espera. Atraso sempre igual, em qualquer lugar da tela, é isto, e não a lentidão do código.
+- **Trocar de aluno na Sala redesenha a sala inteira atrás.** Solte a animação antes (`animate`) e mude o estado com `startTransition`: o dedo não espera a página.
+- **Gaveta da biblioteca:** ela segue qualquer dedo que desça, e não larga quando o navegador toma o gesto. O que rola dentro dela leva `data-slot="drawer-body"`.
+- **Algo que tem de ser tocado por cima de uma janela da biblioteca** (o robô sobre o cartão) leva `data-react-aria-top-layer`: sem isso, ela o deixa `inert`, e o toque nele fecha a janela.
+- **Barra de rolagem na horizontal sem motivo:** procure filho com margem negativa dentro de quem tem `overflow-y: auto`, que liga as duas direções.
 - **Menu da biblioteca custa caro em página grande:** ao abrir, ela marca o resto da página como `inert`, e o navegador refaz o estilo de tudo. É acessibilidade: não tire.
 
 ## Portal do Professor
@@ -64,3 +69,4 @@ O que já se aprendeu trabalhando neste repositório, para ninguém descobrir de
 - **Uma tela redimensionada fica preta até acabar o desenho:** o pdf.js desenha num `canvas` opaco. Desenhe num que ninguém vê e copie pronto, e a folha não pisca ao ser atualizada.
 - **Ver e mudar na mesma tela usam os mesmos elementos:** trocar de componente ao entrar na edição redesenhava a folha inteira e custava um segundo na primeira mudança.
 - **Com a voz ao vivo, o que se desfaz pode ser feito antes do silêncio inteiro** (`isFree`): cai de 1 s para 0,4 s. Exige saber voltar atrás quando a pessoa continua a frase (`isInstead`).
+- **Aviso de "acabou" do navegador pode nunca chegar** (som, microfone, voz): quando algo fica desligado à espera dele, ponha também um tempo máximo. O robô esperava o fim do próprio som para voltar a ouvir: se o celular tirasse o som no meio, ficava surdo até fechar a página.

@@ -124,7 +124,7 @@ Desenho aprovado pelo responsável em 29/12/2026: parede azul com branco e verme
   - **Sábado letivo** entra na linha, no lugar dele. O horário desse dia não está no sistema, e a tela diz isso em vez de mostrar aula. Sábado comum e domingo não entram.
   - **Dia passado mostra o horário de aulas daquela época (BN-DEC-209)** (`lessonsOn`, em `school.ts`). O Coletor já guarda cada horário que uma turma teve (`schedule_version_v2`), e o portal recebe, junto do atual, o de antes de cada mudança (`lessonsBeforeV1`). A mudança conta do dia em que o Coletor leu o horário novo. O primeiro foi lido em 23/10/2026: nos dias de antes, a tela e o robô dizem que o horário daquela época não foi guardado, e não mostram outro (`isNotKept`). No ano de teste, com o hoje semanas atrás, só conta o que foi lido até lá; enquanto não há nada, vale o horário atual. Matéria que trocou de professor no meio do ano aparece inteira para quem a tem hoje.
   - **Hoje** aparece quando o dia de hoje não está escolhido ou saiu da tela. O lugar dele fica sempre guardado, para nada se mexer.
-  - **Tocar na data** abre um mês para escolher o dia, com o mesmo desenho do calendário do ano (`MonthDays`, em `year-calendar.tsx`).
+  - **Tocar na data** abre um mês para escolher o dia, com o mesmo desenho do calendário do ano (`MonthDays`, em `year-calendar.tsx`). O mês desliza com o dedo ou com o mouse, para a esquerda o seguinte e para a direita o anterior (`sideways.ts`); as setas continuam. É o mesmo calendário no início e no fim de uma atividade (`DayPopover`): data nova a escolher no portal usa ele.
   - **Calendário do ano** (`#calendario`): os doze meses, cada dia com a cor e, ao lado do mês, com o nome. Junta o que é do professor: começo e fim dos trimestres e as atividades dele com data. Tocar num dia abre a Agenda nele.
   - **Reservar** só vale da semana atual até quatro à frente (`lendsOn`, em `week.tsx`), e o servidor recusa dia passado. Das outras semanas o portal não recebe as reservas, e por isso não mostra nada como livre.
   - **No celular,** o que fecha primeiro fica ao lado da data, na mesma linha; com mais de um prazo, o cartão desliza. Em 360 e 375 px o nome dele quebra em duas linhas e o detalhe não aparece; o do trimestre, no celular, não tem detalhe.
@@ -143,6 +143,14 @@ Desenho aprovado pelo responsável em 29/12/2026: parede azul com branco e verme
 - **Imagens das salas e da escola:** sem pessoas, placas de carro, marcas ou trabalho de aluno.
 - **Robô:** entende sozinho os pedidos simples, no próprio navegador, e só propõe; quem grava é o professor. O que não entende vai ao Claude, quando há chave (abaixo). O microfone usa o reconhecimento de voz do navegador (abaixo).
 - **O robô só sugere quando alguém toca nele (BN-DEC-186):** a página abre com ele calado, e um "oi" recebe só o cumprimento. O toque nele conta uma coisa por vez, a mais urgente primeiro (`tipsFor`, em `tips.ts`).
+- **O cartão do aluno (BN-DEC-212)** (`student-cards.tsx`): uma pilha com o aluno aberto em cima. É o mesmo na folha do celular, ao lado da sala e das notas e na gaveta do computador.
+  - **Um lugar só para o movimento** (`card-deck.ts`): dedo, mouse, botão, seta e robô passam por ele. Cada cartão tem uma profundidade (`data-at`: `now` é o da frente, `1` e `2` se veem atrás, `-1` já passou), e `placeOf` diz onde ela fica. Só mudam `transform` e `opacity`; ao soltar, a animação sai primeiro, e a página muda em seguida (`startTransition`).
+  - **Para os lados é do cartão; para cima e para baixo, da rolagem** (`touch-action: pan-y`). A faixa colorida do alto não rola: puxada para baixo, fecha. O X fica parado enquanto os cartões passam. O gesto que começa na borda da tela é do telefone, para voltar. Isso é de `sideways.ts`, que serve a tudo o que desliza para os lados com o dedo: reaproveite.
+  - **O próximo e o anterior já estão desenhados**, com a foto; os mais fundos são só a faixa do alto. Fora o da frente, todos são `inert`.
+  - **Só mostra o que a página já leu:** as faltas do ano aparecem ao lado das do mês depois que o "Ano" daquela turma foi aberto. "Na turma" é o mesmo desenho da página viva (`Line`). Com até quatro avaliações, ou sem nota no trimestre, entram também o ano até ali e a turma no último trimestre com nota (`inClassOf`): as caixas das notas nunca esticam.
+  - **Com o teclado do celular aberto** (`data-keyboard`), ficam só a faixa do alto e as notas.
+  - **No celular, o robô pequeno fica no pé do cartão** (`isInCorner`, o mesmo de um arquivo aberto na Nuvem), para se ver a resposta do ao vivo. O cartão é uma janela da biblioteca, que prende o foco e o toque: `data-react-aria-top-layer` a faz deixar o robô de fora.
+  - **Com movimento reduzido**, troca sem efeito. O leitor de tela ouve o nome e a posição.
 - **Nota a gravar, na tabela ou na sala (BN-DEC-188):** mais de cinco vão para a tabela, onde um número se compara com o outro; até cinco, para a sala, onde se vê de quem é. Quem já está numa das duas continua nela, e o cartão tem "Ver na tabela" ou "Ver na sala" (`pageFor`, em `assistant.tsx`).
 - **A página obedece à voz (BN-DEC-188):** "desce", "desce um pouco", "sobe", "vai pro fim", "vai pro começo", "volta" e "fecha", sozinhos, movem a página (`moves.ts`), no microfone e no campo. "Volta" nunca sai do portal; "volta atrás" desfaz a nota.
 - **Resposta da própria página sai na hora,** sem espera de enfeite. Só a folha por foto ou documento tem o tempo de o robô passar por ela.
@@ -204,7 +212,7 @@ No menu do clipe, "Voz ao vivo" abre a conversa contínua: o professor fala um p
   - **Cada palavra tem de ser conhecida** (`AROUND`). O que sobra vai ao Claude, que tem a ação `save` e confirma em vez de perguntar. Se a fala tem um "não" ("não precisa perguntar, grava"), ele pergunta uma vez: "Gravo agora?".
   - **Medido em 01/01/2027** com 180 frases de um revisor que não viu o código: na primeira versão, 67 das 100 que pediam para gravar saíram de graça, e 1 das 80 armadilhas gravaria ("só grava quando eu mandar"). Ajustada, 95 e nenhuma. Das 11.788 frases guardadas, 8 gravariam, e as 8 falam de gravar ou lançar. As frases estão em `.claude/robo-banco/` (`grava.ts`).
 - **Como ele lê a mesma fala de outro jeito** (`readAs`, em `assistant.tsx`, para o campo, o microfone e o ao vivo): correção (`put-right.ts`), "ele" pelo nome de quem se falou, o que foi dito por último e só o que se quer abrir, sem as palavras em volta (`read-again.ts`). Fora a correção, essas leituras só valem para abrir, mostrar e responder; nota, reserva e atividade têm de ser entendidas nas palavras que foram ditas.
-- **Parte da página** (`in-sight.ts`): "todas as notas na tela" põe o cartão das notas inteiro à vista (`bringInSight`, em `moves.ts`). **A vez de cada um** (`in-turn.ts`): "a primeira da lista", "o próximo", "mais um".
+- **Parte da página** (`in-sight.ts`): "todas as notas na tela" põe o cartão das notas inteiro à vista (`bringInSight`, em `moves.ts`). **A vez de cada um** (`in-turn.ts`; com um cartão aberto, conta a partir dele, e "passa" e "volta um" também valem): "a primeira da lista", "o próximo", "mais um".
 - **O Android repete a frase inteira mais de um segundo depois** de ela acabar. Não é voz nova: contar de novo dali custava 1,1 s em cada pedido.
 - **Voltou a falar logo depois** (2,5 s) e o pedaço sozinho não faz sentido: junta com o pedido anterior e responde de novo ("quem está abaixo" … "no 7B").
 - **Na Cloudflare, silêncio não é enviado nem pago.** A gravação recomeça a cada 4 segundos de silêncio, para a primeira palavra não se perder; a cada pausa, tudo o que foi dito do pedido é escrito de novo. Sala barulhenta, sem pausa nenhuma, escreve a cada 5 segundos.
@@ -226,12 +234,20 @@ O robô começa calado. "Fale em voz alta" ou o menu do clipe liga a voz; "silê
 | `robot-voice-v1.ts` (compartilhado) | as vozes, as velocidades e o que a escola escolheu (BN-DEC-207) |
 | `robot-voice.tsx` (Painel) | o bloco "Voz do robô": ouvir, escolher e preparar as frases mais ditas |
 | `mouth.ts` | diz uma frase por vez, com a voz da escola ou, sem ela, a do navegador |
-| `echo.ts` | o microfone enquanto ele fala: só passam as ordens da voz e "desligar" |
+| `echo.ts` | o microfone enquanto ele fala: separa a voz dele da de quem fala por cima (BN-DEC-215) |
 | `aloud-v1.ts` (servidor) | busca a frase guardada ou pede ao Google, com a conta das letras do mês |
 
 - **Frase nova** entra em `ALOUD_LINES_V1`. O teste "has no piece that the robot would obey" quebra a frase em todos os pedaços e recusa a que tiver um que ele obedeceria se ouvisse a si mesmo. Por isso ele diz "O cartão está na tela", e não "Posso gravar?", e "Repita, por favor", e não "Não entendi".
 - **Medido em 01/01/2027:** em 26.691 textos guardados, nenhum liga a voz no ao vivo. Com ela ligada, 11 a calam, todos pedidos de silêncio ("fica quieto", "preciso de silêncio"): se foi para um aluno, ele se cala também. De 20 falas ensaiadas num Sonnet com o texto das regras, fora do site, só uma ficou pela metade ("me fala em voz alta quantas aulas eu tenho"), e a página passou a resolvê-la.
 - **Velocidade, "repete" e "muda a sua voz"** (BN-DEC-207): 29 jeitos de pedir entendidos sem IA. Em 27.375 textos guardados, só os nove "repete" e "fala de novo" passam por ordem, e só com a voz ligada. "Repita" fica de fora: é palavra dele.
+- **Falar por cima (BN-DEC-215), em `echo.ts`.** O eco é a frase **na ordem**, e não qualquer palavra dela.
+  - O que não é dele e fica de pé por 0,4 s cala o robô, e nada do pedido se perde. A espera existe porque o microfone costuma errar a primeira palavra da voz dele e acertar em seguida.
+  - Um "sim" por cima só vale quando a frase termina: grava nota, e um pedaço do eco nunca pode virar um.
+  - Depois da frase, só o fim dela pode chegar atrasado ("na tela"). O que escolhe um dos botões da pergunta vale sempre (`isAnswer`).
+  - O pedido que ele está respondendo volta do Android escrito de novo, às vezes diferente ("o 7 D"): não conta como fala por cima.
+  - O que foi tomado por eco vai no retrato do pedido seguinte (`voice.dropped`) e aparece em "O que melhorar".
+- **Nenhum som dura para sempre:** passado o tempo da frase mais 1 s, o robô dá a fala por encerrada, mesmo que o navegador não avise. Sem isso ele ficava surdo até fechar a página.
+- **Microfone fechado por mais de 0,6 s** aparece como "Abrindo…", e o que não abre em 4 s é aberto de novo. Enquanto o robô fala, o campo diz "Falando…".
 - **Só o celular de verdade prova:** se o microfone ouve "silêncio" por cima da voz dele; se o Android abaixa o som enquanto ouve; se o iPhone deixa falar e ouvir ao mesmo tempo.
 
 ### A fala escrita na Cloudflare (BN-DEC-170)

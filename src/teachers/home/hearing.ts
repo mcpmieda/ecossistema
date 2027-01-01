@@ -2,7 +2,7 @@ import type { AssistantActionV1 } from '../../../shared/teachers/assistant-v1';
 import { maskerV1, plainV1 } from '../../../shared/teachers/names-v1';
 import { SCHOOL, type ClassTerm, type Part, type SchoolClass, type Student } from '../school';
 import { readAction } from './actions';
-import type { Known } from './answers';
+import { notTheirs, type Known } from './answers';
 import { calledOnPage } from './living/called';
 import { askedOfOne, isOfMany } from './many/plan';
 import { manyIn } from './many/said';
@@ -22,6 +22,7 @@ import {
 import { wordsIn } from './sounds';
 import { fluent } from './speech';
 import {
+  askYear,
   classIn,
   isOfSeveral,
   isOfYears,
@@ -359,6 +360,13 @@ function askedFor(
   const did = ask(said.list?.rest ?? said.masked) ?? numberOfWhom(said, known, ask);
   return did && { isRead: true, reading: readAction(did, known, said.exact), did };
 }
+/** "Sétimo": which class of it, or that there is none. With a class in sight "o 7" may be somebody in it. */
+function yearAlone({ request }: Said, { inSight }: Known): Alone | null {
+  const year = inSight ? null : askYear(request);
+  if (!year) return null;
+  const told = typeof year === 'string' ? { line: notTheirs(year) } : year;
+  return { isRead: true, reading: { ...NOTHING, ...told }, did: null };
+}
 /** One grade for everybody, or for who has none: of several classes at once, or where it may be of two assessments. In the
  * class in sight, what is understood in its own words goes on as it was. */
 function gradeOfAll(said: Said, { students, term, part }: Aim, known: Known): Alone | null {
@@ -386,6 +394,7 @@ function aloneIn(said: Said, aim: Aim, known: Known, talk: Talk): Alone {
       ...talk,
     });
   const asked =
+    yearAlone(said, known) ??
     gradeOfAll(said, aim, known) ??
     inSheet(said, known, ask) ??
     askedFor(said, known, ask) ??

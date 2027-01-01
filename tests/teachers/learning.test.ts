@@ -131,6 +131,11 @@ describe('the page as a request finds it', () => {
       quiet: null,
     });
     expect(momentNow(now, { others: [], quiet: 640 }).voice).toEqual({ others: [], quiet: 640 });
+    expect(momentNow(now, { others: [], dropped: ['na tela', ' '] }).voice).toEqual({
+      others: [],
+      quiet: null,
+      dropped: ['na tela'],
+    });
   });
   it.each([
     [

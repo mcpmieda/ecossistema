@@ -15,6 +15,9 @@ const AROUND = setOf(
   ver ve veja quero me mim pra para eu ele ela dele dela isso que mais menos faltou tirou nota tela pagina pode robo por favor
   quem e era vai passa pula`,
 );
+/** Over the card of a student, as a finger does: what else is said that way is for Claude, who knows whose card it is. */
+const PASSES = /^(?:passa|pula)(?: (?:ess[ea]|el[ea]))?$/u;
+const RETURNS = /^volta (?:uma?|pr[oa] anterior)$/u;
 const SEEN = setOf('mostra mostrar mostre abre abrir abra ver ve veja tela pagina');
 
 export type Turn = {
@@ -26,25 +29,31 @@ export type Turn = {
   /** "Da lista", "o próximo": of the class too, when nobody was told. */
   isOfClass: boolean;
 };
-/** The place that is asked for, when every word is of that. */
-export function turnIn(text: string): Turn | null {
+/** What one word says of the place. */
+function placeIn(word: string): Pick<Turn, 'at' | 'isFromNow'> | null {
+  const place = PLACES.findIndex((one) => word === `${one}o` || word === `${one}a`);
+  if (place >= 0) return { at: place, isFromNow: false };
+  if (LAST.test(word)) return { at: -1, isFromNow: false };
+  if (NEXT.test(word)) return { at: 1, isFromNow: true };
+  return BEFORE.test(word) ? { at: -1, isFromNow: true } : null;
+}
+/** The place that is asked for, when every word is of that; `isOnCard` with a student open. */
+export function turnIn(text: string, isOnCard = false): Turn | null {
   const words: string[] = plainV1(text).match(/[a-z\d]+/gu) ?? [];
   const isSeen = words.some((word) => SEEN.has(word));
-  if (ONE_MORE.test(words.join(' '))) return { at: 1, isFromNow: true, isSeen, isOfClass: true };
+  const all = words.join(' ');
+  if (isOnCard && RETURNS.test(all)) return { at: -1, isFromNow: true, isSeen, isOfClass: true };
+  if (ONE_MORE.test(all) || (isOnCard && PASSES.test(all)))
+    return { at: 1, isFromNow: true, isSeen, isOfClass: true };
   let turn: Pick<Turn, 'at' | 'isFromNow'> | null = null;
   for (const word of words) {
-    const place = PLACES.findIndex((one) => word === `${one}o` || word === `${one}a`);
-    const step = Number(NEXT.test(word)) - Number(BEFORE.test(word));
-    const found =
-      (place >= 0 && { at: place, isFromNow: false }) ||
-      (LAST.test(word) && { at: -1, isFromNow: false }) ||
-      (step !== 0 && { at: step, isFromNow: true }) ||
-      null;
+    const found = placeIn(word);
     if (found && turn) return null;
-    if (!found && !AROUND.has(word)) return null;
+    // "Vai pro próximo" is of them, and "vai pro terceiro" of the trimester.
+    if (!found && !AROUND.has(word) && word !== 'pro') return null;
     turn ??= found;
   }
-  if (!turn) return null;
+  if (!turn || (!turn.isFromNow && words.includes('pro'))) return null;
   const isOfClass = turn.isFromNow || words.includes('lista') || words.includes('chamada');
   return { ...turn, isSeen, isOfClass };
 }

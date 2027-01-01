@@ -17,7 +17,7 @@ import {
 import { nameOf } from './measures';
 import { seatsTold } from './seats/plan';
 import { askedOfOne, isOfMany, partsCalled, planOf } from './many/plan';
-import { classIn, NOTHING, partCalled, restOf, type Reading } from './understand';
+import { classIn, isOfStranger, NOTHING, partCalled, restOf, type Reading } from './understand';
 
 type Graded = { target: SchoolClass; people: ReturnType<typeof peopleOf>; doubt?: Told };
 /** Whoever each grade is of, all in one class: the one that was said or, without it, theirs. What only the
@@ -183,7 +183,13 @@ function toldOf(action: AssistantActionV1, known: Known, named: SchoolClass | nu
     case 'book':
       return bookRead(action, known);
     case 'ask':
-      return { line: action.line, cards: action.choices.map((label) => ({ label, action: null })) };
+      // A class that is not of this teacher is nothing to choose.
+      return {
+        line: action.line,
+        cards: action.choices
+          .filter((label) => !isOfStranger(label, known.group))
+          .map((label) => ({ label, action: null })),
+      };
     case 'say':
       return { line: action.line };
     case 'study':

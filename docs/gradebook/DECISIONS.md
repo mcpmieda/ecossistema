@@ -4606,6 +4606,22 @@ porão. [...] Eu quis saber se a professora tinha salas ou turmas no porão, se 
 - **O número da chamada na página viva**, pedido dele no mesmo dia ("coloque pequeno o número do aluno, para a gente falar o número caso não
   dê para falar o nome"): "o 30 do 6D" abre o aluno que está na tela.
 
+## BN-DEC-212 - O cartão do aluno desliza
+
+**Responsável, 01/01/2027,** com o print da folha do aluno no celular: "Melhorar esses cartões, deixar mais bonitos, botões de avançar maiores.
+Além disso, quero fazer eles tipo aquele deslizar do tinder, pra ir para o próximo aluno, ou anterior."
+
+- **Para a esquerda, o cartão segue o dedo e sai, e a pilha anda:** atrás dele se veem os dois próximos, com a cor da situação de cada um.
+  **Para a direita, o anterior volta por cima.** Solto antes do meio, desfaz; um empurrão rápido basta.
+- **A turma tem começo e fim:** no primeiro e no último o cartão resiste, e a pilha diminui. Antes, do último se voltava ao primeiro.
+- **O visual é o da página viva,** em todo o alto da tela: uma faixa baixa com a foto, o nome e a nota, na cor da situação. Embaixo, os três
+  trimestres, quanto falta, as faltas, cada nota num quadro e o lugar dele na turma. A primeira versão tinha a foto e a nota grandes; no mesmo
+  dia ele pediu a faixa menor, "para poder caber mais conteúdo", o X maior e a barrinha de cada nota acompanhando a curva do quadro.
+- **O mesmo efeito** nos botões, nas setas do teclado, com o mouse e pelo robô ("próximo", "passa", "volta um").
+- **Abre crescendo a partir do aluno tocado e fecha descendo,** em até um quarto de segundo. O voltar do celular fecha o cartão, mesmo depois de
+  passar por dez alunos, e deixa a Sala onde estava.
+- **Nota que não pode ser gravada como está** segura o cartão, para não se perder ao passar.
+
 ## BN-DEC-214 - A mesma nota em várias turmas, com um sim só
 
 **Responsável, 01/01/2027:** "para ser mais específico, se o professor disser: coloca 3 para todas as minhas turmas na atividade jogos. Se
@@ -4622,3 +4638,16 @@ para as turmas dele, ou que é para as turmas dele." E: "se tiver alguma ativida
 - **Dois nomes parecidos** ("Jogos" e "Jogos Olímpicos") viram pergunta, também dentro de uma turma só.
 - **Turma que não entrou** é dita com o motivo, e "Tentar de novo" vai só nela. Sem internet, a nota fica guardada no aparelho e vai sozinha.
 - **"Desfaz" com algo esperando o sim** descarta o que esperava, e diz. Não mexe no que já foi gravado.
+
+## BN-DEC-215 - Quem fala com o robô manda, também por cima dele
+
+**Responsável, 01/01/2027,** com o print do ao vivo na escola em 3D, com a resposta em voz alta ligada: "não aceitou mais minha voz com a
+resposta, como se fosse bloqueio."
+
+- **Falou por cima, o robô se cala e ouve.** Antes, tudo o que se dizia enquanto ele falava era jogado fora, sem aviso.
+- **"Sim" por cima espera a frase dele terminar,** porque grava nota.
+- **Resposta que escolhe um dos botões vale sempre,** também com palavras que ele acabou de dizer.
+- **A tela mostra quando o microfone está fechado.** O que foi tomado pela voz dele fica guardado no retrato do pedido seguinte.
+- **"7" ou "sétimo", sozinho e sem turma na tela,** é da página, sem inteligência artificial: "7º C ou 7º D?", só com as turmas do professor.
+  Responde-se com a letra, "o segundo" ou o toque.
+- **Opção com turma que não é do professor nunca aparece,** venha de onde vier.
