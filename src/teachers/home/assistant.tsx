@@ -1005,7 +1005,7 @@ export function useAssistant({
       return came ?? cameOf('', UNREAD, false);
     }
     const back = await save(to);
-    if (!back) return fail('Não consegui mudar os lugares agora. Tente de novo.', UNREAD, true);
+    if (!back) return fail('Os lugares não foram gravados. Veja o aviso no mapa.', UNREAD, true);
     const say = (line: string, act?: () => void) =>
       setAnswer({
         kind: 'said',

@@ -120,9 +120,11 @@ export const isSame = (one: Seating | Arrangement, other: Seating | Arrangement)
   JSON.stringify(one) === JSON.stringify(other);
 /** A moment without another change saves the map. */
 const PAUSE_MS = 900;
+/** What did not go, with the internet there, goes again by itself. */
+const AGAIN_MS = 20_000;
 /** The changes to go back on, with the one that is there. */
 const KEPT = 30;
-const OFFLINE = 'Sem internet: o mapa está guardado neste aparelho e vai quando ela voltar.';
+const AWAY = 'Ainda não gravou: o mapa está guardado neste aparelho e vai sozinho.';
 const LATE = 'O mapa desta turma mudou em outro lugar: o que esperava neste aparelho não entrou.';
 
 const keptName = (classId: string) => `carteiras ${deviceOwner()} ${classId}`;
@@ -173,8 +175,13 @@ export function useSeating({ classId, room, seats }: SchoolClass, students: read
       const isUnsent = !isSame(shown.now, { seats: next, sharing: [] });
       return { ...others, [of]: { ...shown, over: next, isUnsent } };
     });
-    const why = answer?.state === 'refused' ? REFUSALS[answer.reason] : OFFLINE;
-    setTrouble(isSaved ? null : { classId: of, line: why });
+    const isRefused = answer?.state === 'refused';
+    setTrouble(isSaved ? null : { classId: of, line: isRefused ? REFUSALS[answer.reason] : AWAY });
+    if (!isSaved && !isRefused)
+      timers.current.set(
+        of,
+        window.setTimeout(() => latest.current(), AGAIN_MS),
+      );
     return isSaved;
   };
   const show = (next: Arrangement, kept: readonly Arrangement[]) => {

@@ -104,6 +104,20 @@ it('says that it could not go without internet, keeps it and sends it when it is
   expect(again.now().trouble).toBeNull();
   expect(localStorage).toHaveLength(0);
 });
+it('goes again by itself when the school was only busy', async () => {
+  answer = null;
+  const page = open();
+  settle(page, SCHOOL.classes[0]!.students[0]!.id);
+  await wait();
+  expect(page.now().trouble).toMatch(/vai sozinho/u);
+  answer = { state: 'saved' };
+  await wait(20_000);
+  expect(sent).toHaveLength(2);
+  expect(page.now().trouble).toBeNull();
+  expect(localStorage).toHaveLength(0);
+  await wait(60_000);
+  expect(sent).toHaveLength(2);
+});
 it('never goes over what somebody else arranged meanwhile, and says so', async () => {
   const page = open();
   await share(page);
