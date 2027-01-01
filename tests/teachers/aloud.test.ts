@@ -198,7 +198,7 @@ describe('the microphone while it speaks', () => {
   const awake = vi.fn();
   const told = { open: vi.fn(), voice: vi.fn(), heard: vi.fn(), lost: vi.fn() };
   const hear = (text: string, others: string[] = []) =>
-    heard.heard({ text, others, isWhole: true, cost: 0 } satisfies Heard);
+    heard.heard({ text, others, isWhole: true, isOver: false, cost: 0 } satisfies Heard);
   const taken = () => told.heard.mock.calls.map(([{ text }]) => text as string);
 
   beforeEach(() => {

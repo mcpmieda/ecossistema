@@ -4,6 +4,7 @@
    in the middle of what it takes when it grows. */
 .ta[data-live='true'] textarea {
   height: calc(2 * 20px + 14px);
+  align-content: center;
 }
 .ta[data-live='true'] .tb-robot[data-small='true'] {
   transform: translateX(calc(var(--robot) * (1 - var(--robot-small)) * 0.36))

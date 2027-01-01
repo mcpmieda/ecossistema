@@ -164,9 +164,10 @@ it('does what was asked in the first video, one thing after another, at once and
   }
   await say('abre as notas do 6A');
   expect(location.hash).toBe('#notas');
-  expect(
-    await say('não era a tela do Davi no caso', () => title().startsWith('Davi')),
-  ).toBeLessThan(SOON_MS);
+  // In the sheet he opens beside it.
+  const isBeside = () => document.querySelector('.tr-side[data-student]') !== null;
+  expect(isBeside()).toBe(false);
+  expect(await say('não era a tela do Davi no caso', isBeside)).toBeLessThan(SOON_MS);
   expect(await say('abre arte', () => subjectNow() === 'Arte')).toBeLessThan(SOON_MS);
   expect(asked).toEqual([]);
 });
@@ -189,6 +190,6 @@ it('opens what it hears among words of no use, and what was said last', async ()
 });
 it('asks Claude, and not the teacher, what it does not understand in a conversation', async () => {
   await say('abre o 6A');
-  await say('faz um carinho nessa lista');
-  expect(asked.map(({ text }) => text)).toEqual(['faz um carinho nessa lista']);
+  await say('me dá uma ideia pra essa turma');
+  expect(asked.map(({ text }) => text)).toEqual(['me dá uma ideia pra essa turma']);
 });
