@@ -1506,7 +1506,11 @@ body:has(.ta-answer[data-on='true']) .ne-panel {
   font-size: 13.5px;
 }
 .ne-why {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   justify-self: center;
+  gap: 6px 12px;
   padding: 9px 16px;
   border-radius: 12px;
   margin: 0 14px 8px;

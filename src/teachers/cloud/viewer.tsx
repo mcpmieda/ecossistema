@@ -261,6 +261,7 @@ export function Viewer({
   actions,
   document,
   onOpen,
+  onAside,
   onClose,
 }: Readonly<{
   trail: CloudTrailV1;
@@ -271,6 +272,8 @@ export function Viewer({
   actions?: ReactNode;
   document: OpenDocument;
   onOpen: (item: CloudItemV1) => void;
+  /** Keeps what was changed in another file, when somebody else saved this one. */
+  onAside: () => void;
   onClose: () => void;
 }>) {
   const at = files.findIndex(({ id }) => id === item.id);
@@ -356,6 +359,11 @@ export function Viewer({
       {document.why && isEditing ? (
         <p className="ne-why" role="alert">
           {document.why}
+          {document.isBehind ? (
+            <Button size="sm" isPending={document.isSaving} onPress={onAside}>
+              Salvar uma cópia
+            </Button>
+          ) : null}
         </p>
       ) : null}
       <div className="nv-content" key={canEditHere(item) ? item.id : `${item.id} ${item.version}`}>

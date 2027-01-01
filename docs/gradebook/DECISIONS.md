@@ -4463,6 +4463,23 @@ você coloca lá pra gente mexer. Tipo, velocidade da voz, estilo, essas coisas 
   - *Lista "fala assim"* (CAED se fala "kaedi"): hoje nenhuma frase da lista tem sigla nem nome, e a opção não mudaria nada ao ouvir. Entra
     junto com os nomes.
 
+## BN-DEC-208 - Editar o arquivo no portal, e o robô da Nuvem em passos
+
+**Responsável, 01/01/2027,** sobre o robô: "Principalmente quando ele for agêntico no OneDrive, precisa ser mais permissivo e mais eficiente.
+Em tudo." Sobre perguntar antes: "Se ele entender certo pode sim, para essas tarefas mais simples. Para as notas, continua perguntando". Sobre
+criar conteúdo: "Pode escrever tudo".
+
+- **"Editar aqui":** o professor toca no parágrafo ou na célula, muda e salva, no computador e no celular, sem sair do portal e sem perder a
+  formatação.
+- **Na hora, com Desfazer:** criar pasta, e renomear ou mover um item só, chamado pelo nome inteiro. **Continuam perguntando:** mudar texto,
+  lixeira, enviar, mandar para todos, copiar, arquivo novo e qualquer coisa com vários itens.
+- **Um pedido pode ter vários passos,** e as perguntas vêm juntas, numa só. Se um falha, ele diz até onde foi.
+- **De qualquer guia:** pedido de arquivo abre a Nuvem e é feito lá. O arquivo aberto é o assunto da conversa.
+- **O robô passa a escrever conteúdo** (questões, textos, roteiros). Troca a regra da BN-DEC-195, "não cria conteúdo de aula". Nota, falta e
+  fato sobre aluno ele continua sem inventar.
+- **Não muda:** cada professor só na pasta dele, o que está num arquivo nunca é ordem, nada é apagado de vez, e nome de aluno, CPF, telefone e
+  e-mail não saem da escola.
+
 ## BN-DEC-209 - Dia passado mostra o horário de aulas daquela época
 
 **Responsável, 01/01/2027,** ao aprovar a sugestão: "Sim para sua sugestão do horário".

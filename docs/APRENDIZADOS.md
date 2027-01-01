@@ -49,3 +49,6 @@ O que já se aprendeu trabalhando neste repositório, para ninguém descobrir de
 - **Expressão regular grande custa na primeira vez que é usada,** e o robô tem centenas: as de um assunto só podem rodar quando a frase tem uma palavra dele (`OF_IT`, em `seats/said.ts`). Sem isso, o primeiro pedido do professor esperava mais de um segundo.
 - **Antes de propor guardar um histórico, procure se ele já existe:** cada horário de aulas que uma turma teve já ficava em `attendance.schedule_version_v2`, e a migration que parecia necessária não era.
 - **Função escondida é função que não existe:** se ele perguntou onde fica, o lugar está errado.
+- **`SELECT id::text … ORDER BY id` ordena como texto:** no PostgreSQL o nome vale para a coluna que sai. Escreva `ORDER BY m.id`. O "O que mudou" do OneDrive ficou fora de ordem por isso.
+- **Prove com arquivo de verdade, e não só com o inventado.** As provas da escola usam muito a numeração automática do Word, que não está no texto: sem ela, o robô não achava "a questão 3" em um terço delas.
+- **Uma cópia que a Microsoft faz não devolve o id na resposta:** ele vem depois, no endereço de `Location`. Quem precisa saber de quem é a cópia tem de esperar por ele.

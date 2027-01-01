@@ -6,6 +6,7 @@ import {
   readContent,
   readFolder,
   readVersions,
+  sendFile,
   whyOf,
   writeOver,
 } from '../cloud-server';
@@ -135,6 +136,8 @@ export function useDocument(
   };
   const [isOpen, setOpen] = useState(false);
   const [why, setWhy] = useState<string | null>(null);
+  /** Somebody else saved it after it was read. */
+  const [isBehind, setBehind] = useState(false);
   const [isSaving, setSaving] = useState(false);
   /** Saved, and its pages are still the ones of before. */
   const [isSettling, setSettling] = useState(false);
@@ -146,6 +149,7 @@ export function useDocument(
     now.current = { written: null, edits: NONE };
     setOpen(false);
     setWhy(null);
+    setBehind(false);
     setSettling(false);
     [bytes.current, reading.current, eve.current] = [null, null, null];
     redraw();
@@ -258,7 +262,29 @@ export function useDocument(
       return undo;
     } catch (cause) {
       setWhy(cause instanceof NotReadable ? `Não deu: ${cause.message}.` : whyOf(cause));
+      setBehind(cause instanceof CloudError && cause.reason === 'changed');
       throw cause;
+    } finally {
+      setSaving(false);
+    }
+  };
+  /** What was changed, in a file beside the one somebody else saved; its name. */
+  const saveAside = async (): Promise<string | null> => {
+    if (!viewed || isSaving) return null;
+    const { trail, item } = viewed;
+    setSaving(true);
+    try {
+      const into = { ...trail, ids: trail.ids.slice(0, -1) };
+      const { name } = await sendFile(into, {
+        name: item.name,
+        body: await made(),
+        clash: 'rename',
+      });
+      put({ edits: NONE });
+      return name;
+    } catch (cause) {
+      setWhy(whyOf(cause));
+      return null;
     } finally {
       setSaving(false);
     }
@@ -278,6 +304,8 @@ export function useDocument(
     written,
     edits,
     why,
+    isBehind,
+    saveAside,
     isSaving,
     isSettling,
     /** Something was changed and not saved. */

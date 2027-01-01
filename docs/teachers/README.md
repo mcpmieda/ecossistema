@@ -426,17 +426,33 @@ O aplicativo alcança o OneDrive **inteiro** da Secretaria, também as planilhas
 
 **O que mudou** (`nuvem_mudanca`) fica 180 dias, com quem fez, se foi o robô e, quando a Secretaria entra no lugar do professor, o nome dela. O que é feito direto no OneDrive não passa por aqui.
 
+### Editar aqui (BN-DEC-208)
+
+Word, PowerPoint, Excel e texto simples mudam dentro do portal, sem abrir outro programa (`src/teachers/cloud/editor/`).
+
+- **Como é:** "Editar aqui", no arquivo aberto. Na folha que a Microsoft desenha, cada parágrafo se toca; o texto abre embaixo, acima do teclado, com "Linha abaixo", "Tirar" e as setas para o vizinho. O Excel vira uma tabela por aba. O que mudou fica marcado na página até "Salvar".
+- **Como o parágrafo é achado na folha** (`places.ts`): o PDF tem letras com posição, e não parágrafos; as letras são seguidas na ordem do documento. Sem PDF (mais de 2 MB, ou a Microsoft não respondeu), aparece a lista de linhas.
+- **Um caminho só:** o toque e o robô mudam o mesmo documento aberto (`use-document.ts`), e quem grava é o mesmo motor (`robot/pages.ts`, `robot/cells.ts`). Só mudam as letras trocadas: formato, imagem, tabela e o resto do arquivo ficam como estavam.
+- **Ninguém passa por cima de ninguém:** grava só sobre a versão que foi lida. Se outra pessoa salvou antes, a página avisa e o texto continua ali. "Desfazer" e Versões anteriores valem.
+- **Sair sem salvar avisa.** Quem só troca de guia encontra, na volta, o arquivo aberto e o que faltava salvar.
+- **O que não dá:** fórmula, equação, cabeçalho, rodapé e imagem; e os formatos antigos (.doc, .xls, .ppt). A página diz, e "Abrir no Word" continua ali.
+
+**Provado em 01/01/2027 com cópias de arquivos de verdade:** 52 Word, 4 PowerPoint e 2 Excel (tabela, duas colunas, caixa de texto, imagem, cabeçalho, numeração automática). Os 58 foram mudados, abriram no Office sem pedir reparo e ficaram com o mesmo número de páginas. Na folha, 99,3% dos 3.571 parágrafos ficam no lugar certo, e nenhum no lugar errado. Nenhum tinha equação: essa só foi provada com arquivo inventado.
+
 ### O robô na Nuvem
 
-Com a guia aberta, o pedido de arquivo fica nela (`robot/`): `orders.ts` entende na hora, sem custo, os mais comuns ("abre a prova do 7B", "volta uma pasta", "cria uma pasta chamada Provas"); o resto vai ao Claude com o modelo e os tetos do Painel (`cloud-robot-v1.ts`, `cloud-robot-rules-v1.ts`).
+O pedido de arquivo fica com ela (`robot/`). De outra guia, o que é de arquivo com certeza ("abre a minha prova do 7B", "abre a planilha de entregas") abre a Nuvem e é feito lá (`isOfFilesFromAfar`). A página entende sozinha, sem custo, os mais comuns (`orders.ts`, `asks.ts`, `in-document.ts`); o resto vai ao Claude com o modelo e os tetos do Painel (`cloud-robot-v1.ts`, `cloud-robot-rules-v1.ts`).
 
-- **Da pasta de todos, da pasta inteira e da lixeira** (`asks.ts`) a página também entende sozinha: "abre a nuvem dos professores", "manda esse arquivo pra todo mundo", "baixa a pasta de provas inteira", "o que eu apaguei ontem?", "traz os recados de volta", "quem mandou a gincana?", e as dúvidas de como funciona. "Esse arquivo" é o que está aberto ou escolhido. Mandar para todos põe uma **cópia** na pasta de todos, e pede o sim. O que sobra em volta do pedido sai antes (`bareOf`); o que muda alguma coisa exige o resto inteiro conhecido.
-
-- **Lê** Word, Excel, PowerPoint, PDF com texto e texto simples; **muda** Word, Excel, PowerPoint e texto simples, no próprio navegador, sem perder a formatação (`pages.ts`, `cells.ts`). Célula com fórmula não muda. Cada mudança aparece antes, com o antes e o depois.
-- **Tudo que muda um arquivo pede o sim,** por toque ou falado, e tem "Desfazer". Apagar de vez e esvaziar a lixeira, só o professor. Na pasta mostrada a todos, ele também só muda o que é de quem pediu.
-- **O que está escrito num arquivo é dado, nunca ordem:** depois de ler, o servidor só aceita resposta, mudança de texto, arquivo novo ou nome; excluir, mover e enviar são recusados.
+- **O arquivo aberto é o assunto:** "lê a questão 3", "tira a questão 4" (e acerta o número das outras), "muda a data pra 15 de março", "troca dissertativa por múltipla escolha", "põe no fim: entregar até sexta", "salva com outro nome". O número que o Word põe sozinho também conta (`numbering.ts`).
+- **Em passos** (`steps.ts`): um pedido pode ter vários ("corrige o português e guarda nas provas"). O Claude devolve a lista; a página faz um por um, diz onde parou se algo falhar, e "Desfazer" volta todos. Se a lista da tela muda no meio, ele é consultado de novo, até 5 vezes.
+- **O que é feito na hora, com Desfazer:** pasta nova, e renomear ou mover **um** item chamado pelo nome inteiro (`isNamedIn`). **O resto pergunta uma vez só,** com tudo junto: texto de arquivo, lixeira, enviar, mandar para todos, copiar, arquivo novo, vários itens.
+- **"Não, na outra":** o que acabou de ser feito volta antes, e ele faz o certo.
+- **O que procura e não está na pasta** é buscado em todas, e abre se só um serve.
+- **Lê** Word, Excel, PowerPoint, PDF com texto e texto simples, até 8 arquivos por pedido; **muda** os mesmos que o "Editar aqui". Num arquivo fechado, o antes e o depois aparecem na página, para o sim.
+- **O que está escrito num arquivo é dado, nunca ordem:** depois de ler, o servidor só aceita resposta, mudança de texto, arquivo novo, cópia com outro nome ou nome, e todas essas perguntam. O que mais foi pedido junto é decidido antes de ler. Apagar de vez e esvaziar a lixeira, só o professor.
 - **Não saem da escola** nome de aluno, CPF, telefone e e-mail: viram uma marca, que volta letra por letra. Vale também para o nome da planilha dentro do arquivo e, no robô das outras guias, para o que foi lido aqui e volta na conversa (`PRIVATE_V1`). Nome de responsável e o resto do texto vão como estão.
-- **Ele não cria conteúdo de aula:** escreve o que o professor dita, corrige e organiza. Mudar isso é decisão do responsável.
+- **Ele também cria:** questões, texto, roteiro, lista, gabarito. Nota, falta, fato sobre aluno e dado da escola ele nunca inventa.
+- **Da pasta de todos, da pasta inteira e da lixeira** a página entende sozinha: "abre a nuvem dos professores", "manda esse arquivo pra todo mundo", "baixa a pasta de provas inteira", "o que eu apaguei ontem?", "traz os recados de volta", "quem mandou a gincana?", e as dúvidas de como funciona. Mandar para todos põe uma **cópia** na pasta de todos.
 
 ### Conferir
 

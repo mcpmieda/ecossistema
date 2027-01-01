@@ -593,6 +593,13 @@ export function CloudPage({
           }
           document={document}
           onOpen={(item) => leave(() => open(item, from!))}
+          onAside={async () => {
+            const name = await document.saveAside();
+            if (!name) return;
+            setViewed(null);
+            doing.setDone({ line: `${name}: salvo ao lado do outro.` });
+            void read();
+          }}
           onClose={() => leave(() => setViewed(null))}
         />
       ) : null}
@@ -638,7 +645,7 @@ export function CloudPage({
         onNew={isOpen ? (button) => openUnder(offerHere(), button) : undefined}
         onSend={() => hands.onChoose('files')}
       />
-      <div className="nv-folder" aria-busy={state.isReading}>
+      <div className="nv-folder" aria-busy={state.isReading} inert={viewed !== null}>
         {isInTestYearV1 ? (
           <p className="nv-rule">Estes arquivos são os de verdade, também no ano de teste.</p>
         ) : null}
