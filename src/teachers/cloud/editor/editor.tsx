@@ -130,10 +130,11 @@ export function PdfPages({
     <div
       className={isEditing ? 'nv-pages ne-pages' : 'nv-pages'}
       data-wide={pdf.pages[0]!.ratio > 1}
+      data-large={isEditing && document.isLarge}
       aria-busy={isEditing && (!places || document.isBusy)}
     >
       {pdf.pages.map((page, index) => (
-        <PdfPage key={page.number} page={page} isLarge={isEditing}>
+        <PdfPage key={page.number} page={page} isLarge={isEditing && document.isLarge}>
           {places && written ? (
             <PagePlaces
               boxes={places[index] ?? []}

@@ -84,6 +84,7 @@ import { tipsFor } from './tips';
 import { Today } from './today';
 import { MainBar, Tabs, useBarsHeight } from './top-bar';
 import { YEAR_TERM } from './understand';
+import { filesDone, useFilesDone } from './files-done';
 import { useNotebook } from './notebook';
 import { UNSENT, useGrades, type Tell } from './use-grades';
 import { useYear } from './use-year';
@@ -248,7 +249,8 @@ export function HomePortal({
   const [isOverFile, setOverFile] = useState(false);
   const [told, setTold] = useState<ToldLine | null>(null);
   const tell: Tell = (line, isNews = false) => setTold({ line, isNews });
-  const notebook = useNotebook();
+  const notebook = useNotebook(filesDone);
+  useFilesDone(notebook);
   const { grades: saved, parts, saving, setMarks, setParts, ...marks } = useGrades(tell, notebook);
   useEffect(() => {
     if (saving.kind !== 'saved') return;

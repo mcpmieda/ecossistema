@@ -802,8 +802,6 @@ export function useAssistant({
   };
   const work = useNewWork(onParts);
   const call = useRef<AbortController | null>(null);
-  /** What goes back on the files, when it is what is in sight. */
-  const ofFilesNow = useRef<{ done: FilesAnswer['done']; entry: Entry } | undefined>(undefined);
   /** What was just talked about: the next question may be of it. */
   const talk = useRef<AssistantRequestV1['before']>([]);
   /** What was saved last, and what had been talked about by then. */
@@ -1979,25 +1977,10 @@ export function useAssistant({
   };
   /** What came of a request in the Nuvem, whose page has the files at hand. */
   const landFiles = (asked: string, answer: FilesAnswer): Came => {
-    const { line, ways = [], undo, done, isFailed, isSeen, by, cost } = answer;
+    const { line, ways = [], undo, isFailed, isSeen, by, cost } = answer;
     const notice = filesHand()?.notice() ?? undefined;
-    // A request in steps gives the same way back with each thing that it says.
-    const last = ofFilesNow.current;
-    const before = last?.done === done ? last?.entry : undefined;
-    const entry =
-      done &&
-      notebook.add(
-        {
-          what: 'o que fiz nos seus arquivos',
-          back: async () => {
-            const { line: told, isFailed: isKept } = await done();
-            return { line: told, isKept };
-          },
-        },
-        before,
-      );
-    ofFilesNow.current = entry && { done, entry };
-    const action = entry && undo && undoing(entry);
+    const entry = undo === undefined ? undefined : notebook.last(({ id }) => id === undo);
+    const action = entry && undoing(entry);
     const came = { isDone: !isFailed, said: line, by, did: null, cost };
     if (isSeen && !notice) rest();
     else if (isFailed) setAnswer({ kind: 'failed', line, notice });
@@ -2049,9 +2032,6 @@ export function useAssistant({
     if (made.action || made.isCard || says(HELLO, wanted)) return null;
     const hand = await handFor(text);
     if (!hand) return null;
-    // What was changed in a text and not saved is only there; all else is in the list of what was done.
-    const undone = says(BACK, wanted) ? hand.undo(notebook.last()?.at ?? 0) : null;
-    if (undone) return landFiles(text, undone);
     const isOfFiles = hand.isOfFiles(text);
     if (!isOfFiles && answers(text)) return cameOf('', UNREAD, true);
     // What the page knows of the classes is answered here too, at once.

@@ -52,6 +52,8 @@ export type Queued = {
   readonly seen: Seen;
   /** It is the only file that is changed: it opens, and the change is seen in it. */
   readonly isOnly?: boolean;
+  /** Claude said it with these files read: only they may change because of it. */
+  readonly after?: readonly string[];
 };
 /** What Claude said to do next. */
 export type Round = {
@@ -62,7 +64,6 @@ export type Round = {
 export type Tools = {
   readonly stepOf: (
     queued: Queued,
-    read: readonly CloudReadV1[],
     /** After it Claude is asked to go on. */
     goesOn: boolean,
   ) => Promise<Step>;
@@ -141,7 +142,7 @@ class Run {
       this.read = await this.tools.read(queued);
       return this.goesOn();
     }
-    const step = await this.tools.stepOf(queued, this.read, this.plan.more);
+    const step = await this.tools.stepOf(queued, this.plan.more);
     if (step.kind === 'change') return step.yes ? this.asks(step) : this.works(step);
     if (step.kind === 'stop') {
       const { kind: _, line, isFailed, ...more } = step;
@@ -187,7 +188,7 @@ class Run {
     const { queue } = this.plan;
     const all = [first];
     while (queue.length) {
-      const step = await this.tools.stepOf(queue[0]!, this.read, false);
+      const step = await this.tools.stepOf(queue[0]!, false);
       if (step.kind !== 'change' || !step.yes) break;
       queue.shift();
       all.push(step);

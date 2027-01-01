@@ -27,8 +27,8 @@ import { Empty } from './empty';
 import { Things, ThingsSkeleton, type Look } from './files';
 import { FolderBar, Found, NothingHere } from './folder-view';
 import { offerOfFolder, offerOfItems, optionsOf, type Hands } from './options';
+import { lastPast } from './past';
 import { BinPage, SharedPage } from './other-places';
-import { ProposalView } from './robot/proposal-view';
 import { useFilesRobot } from './robot/use-files-robot';
 import { saveAll, saveFolder, type TooLarge } from './saving';
 import { chosenOf, useUploads, type Chosen as ChosenFile } from './uploads';
@@ -397,7 +397,9 @@ function useLeaving(paper: Paper | null) {
   const [leaving, setLeaving] = useState<Leaving | null>(null);
   /** Goes, when nothing is lost or the teacher does not mind; whether it went. */
   const leave = (go: () => void): Promise<boolean> => {
-    if (paper?.isPending) return new Promise((answer) => setLeaving({ go, answer }));
+    // What the robot changed is saved by itself.
+    if (paper?.isSoon) paper.saveNow();
+    else if (paper?.isPending) return new Promise((answer) => setLeaving({ go, answer }));
     go();
     return Promise.resolve(true);
   };
@@ -452,19 +454,9 @@ export function CloudPage({
     return () => onOver(false);
   }, [isOver, onOver]);
   const saveOpen = async () => {
-    const undo = await paper!.save().catch(() => null);
-    if (!undo) return;
-    doing.setDone({
-      line: `${paper!.item.name}: salvo.`,
-      undo: () =>
-        undo().then(
-          () => {
-            doing.setDone({ line: 'Desfeito.' });
-            void read();
-          },
-          (cause: unknown) => doing.tellWhy(cause),
-        ),
-    });
+    const { item } = paper!;
+    if (await paper!.save().catch(() => false))
+      doing.tell(`${item.name}: salvo.`, lastPast(item.id)?.id);
   };
   const { leaving, leave, answerLeaving } = useLeaving(paper);
   /** A copy of what is somebody else's is to be changed as it opens. */
@@ -547,7 +539,7 @@ export function CloudPage({
     const item = items.find((one) => one.id === id);
     return item ? offerOf(item) : offerHere();
   }, onTell);
-  const robot = useFilesRobot({
+  useFilesRobot({
     trail,
     sort,
     found: search.isOn ? search.found : null,
@@ -607,7 +599,6 @@ export function CloudPage({
   /** What is on the sheet: a folder, what was sent or the bin. */
   const sheet = () => (
     <>
-      <ProposalView proposals={robot.proposals} onClose={robot.drop} />
       {trail && !shown ? (
         <Problem opened={opened} trail={trail} onRead={() => void read()} />
       ) : null}

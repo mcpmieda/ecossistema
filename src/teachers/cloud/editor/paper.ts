@@ -153,8 +153,9 @@ export class Paper {
   edits: Edits = NONE;
   /** What the pages that are seen are of, from when it is saved until the new ones come. */
   drawn: { readonly written: Written; readonly edits: Edits } | null = null;
-  /** It is open to be changed, and not only to be seen. */
+  /** It is open to be changed, and not only to be seen; `isLarge`, by hand, for a finger to find a line. */
   isOpen = false;
+  isLarge = false;
   isSaving = false;
   why: string | null = null;
   /** Why it cannot be saved over the one in the school: what was changed may go to another file. */
@@ -236,8 +237,9 @@ export class Paper {
     if (canEditHere(this.item) && this.item.size <= SOON_BYTES) this.words().catch(() => undefined);
   };
 
-  open = async (): Promise<void> => {
+  open = async (isByHand = false): Promise<void> => {
     this.isOpen = true;
+    this.isLarge = isByHand;
     this.put({ why: null });
     try {
       await this.words();
