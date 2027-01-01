@@ -2605,7 +2605,7 @@ const leaves = ({ kind, line, cards, stays, read }: Answer, isInCorner: boolean)
   return kind === 'said' && !stays && !read;
 };
 const saidRow = ({ answer, close, rest, ask }: Assistant, isInCorner: boolean): Row => {
-  const { kind, line, action, cards = [], stays, read } = answer;
+  const { kind, line, action, cards = [] } = answer;
   return (
     <>
       {kind === 'failed' ? (
@@ -2981,6 +2981,8 @@ export function AssistantBar({
   };
   /** The keyboard of a phone only opens in the touch itself. */
   const write = () => {
+    // Who writes is not going to speak.
+    if (isLive) live.stop();
     flushSync(() => setWriting(true));
     field.current?.focus({ preventScroll: true });
   };

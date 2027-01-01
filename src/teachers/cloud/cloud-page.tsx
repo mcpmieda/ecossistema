@@ -30,7 +30,6 @@ import { offerOfFolder, offerOfItems, optionsOf, type Hands } from './options';
 import { BinPage, SharedPage } from './other-places';
 import { ProposalView } from './robot/proposal-view';
 import { useFilesRobot } from './robot/use-files-robot';
-import { canRead } from './robot/words';
 import { saveAll, saveFolder, type TooLarge } from './saving';
 import { chosenOf, useUploads, type Chosen as ChosenFile } from './uploads';
 import { UploadsTray } from './uploads-tray';
@@ -53,7 +52,7 @@ import { useLanding, type Landing } from './use-landing';
 import { useSearch, type Search } from './use-search';
 import { SureWindow } from './dialogs';
 import { lastLeft } from './editor/left';
-import { canEditHere, usePaper, type Paper } from './editor/paper';
+import { usePaper, type Paper } from './editor/paper';
 import { Viewer } from './viewer';
 import './cloud.css';
 

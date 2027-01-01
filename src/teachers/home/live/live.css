@@ -61,5 +61,6 @@
 }
 /* What is being heard is not what the robot says. */
 .ta-answer > div:has(.ta-heard) {
+  padding-right: 14px;
   background: rgb(20 24 84 / 0.94);
 }

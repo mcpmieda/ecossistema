@@ -101,7 +101,7 @@ export function questionsOf(lines: readonly Line[]): Question[] {
 const PLACES = ['primeira', 'segunda', 'terceira', 'quarta', 'quinta', 'sexta'];
 /** Which question was said: by its number, or by its place. */
 function questionIn(words: string, all: readonly Question[]): Question | null {
-  const said = inDigitsV1(words);
+  const said = words === 'um' ? '1' : inDigitsV1(words);
   const place = said === 'ultima' ? all.length - 1 : PLACES.indexOf(said);
   if (place >= 0) return all[place] ?? null;
   const same = all.filter(({ number }) => number === Number(said));
