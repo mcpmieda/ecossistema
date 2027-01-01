@@ -147,7 +147,7 @@ const WAYS: readonly (readonly [read: string, ...said: string[]])[] = [
     `(?:${ARE} )+${VERY}(?:mal|ruim|ruins|frac[oa]s?|perdendo|vermelh[oa]s?|ficando (?:para|pra) tras)(?: (?:de|em|nas?) notas?)?|se sa(?:iu|iram) ${VERY}mal`,
     `nao (?:se )?(?:(?:${ARE}|sa(?:iu|iram)|mand(?:ou|aram)) )+${VERY}(?:bem(?! assim)|(?:na|com a|acima da) media${NOT_OF_CLASS}|(?:conseguindo )?acompanh(?:ar|ando)|(?:conseguindo|alcancando|atingindo|batendo)(?: (?:os? |a )?(?:nota|${LEAST}))?|rendendo)`,
     `nao (?:${GET}|tem|teve|tiveram|(?:ficou|ficaram|esta|ta) com)(?: (?:n?[ao]s?))? ${LEAST}|nao (?:acompanham?|rendem?)|nao tem nota (?:para|pra) passar`,
-    '(?:(?:com|em|tem|tendo) )(?:muitas? )?dificuldades?(?! (?:para|pra|de) )|situacao (?:ruim|critica|dificil|complicada|preocupante)',
+    '(?:(?:com|em|tem|tendo) )(?:(?:as? )?(?:muitas?|mais|maior(?:es)?|bastante) )?dificuldades?(?: hoje)?(?! (?:para|pra|de) )|situacao (?:ruim|critica|dificil|complicada|preocupante)',
     `precis(?:am?|ando) (?:de )?(?:mais )?(?:(?:uma |um )?(?:ajuda|reforco|atencao|apoio|forca)(?! (?:para|pra) )|notas?|${POINTS}|melhorar|recuperar(?: (?:a )?notas?)?)|${BE} devendo (?:pontos?|notas?)`,
     '(?:mais )?(?:frac[oa]s?|fraquinh[oa]s?)|perd(?:eu|eram)(?: a media|(?= n[ao]s? ))',
   ],

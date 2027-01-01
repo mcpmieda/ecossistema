@@ -831,6 +831,39 @@ describe('the rooms', () => {
     expect(sizes(['todas'], false)).toMatchObject({ page: null });
     expect(sizes(['8A'])).toMatchObject({ line: 'O 8A tem 24 alunos.', page: null });
   });
+  it('are the ones on a floor or, when none is there, where they are', () => {
+    openSchool(twoTerms());
+    const there = (floor: 'cima' | 'baixo', classes = ['todas']) =>
+      read({ do: 'rooms', classes, floor }, known('hoje')) as Reading;
+    expect(there('baixo')).toMatchObject({
+      line: 'No porão: o 8A na sala 8.',
+      page: 'escola',
+      rooms: ['8A'],
+    });
+    expect(there('cima')).toMatchObject({
+      line: 'Em cima: o 9A na sala 3 e o 6A na sala 6.',
+      rooms: ['6A', '9A'],
+    });
+    expect(there('baixo', ['9A'])).toMatchObject({
+      line: 'Não fica no porão. Em cima: o 9A na sala 3.',
+      rooms: ['9A'],
+    });
+    const lessons = (day: number, floor: 'cima' | 'baixo') =>
+      read({ do: 'lessons', day, class: '', rooms: true, floor }, known('hoje')) as Reading;
+    expect(lessons(0, 'baixo')).toMatchObject({ page: 'escola', rooms: ['8A'] });
+    expect(lessons(0, 'baixo').line).toMatch(
+      /^Próxima aula: hoje, das 10:15 às 11:00, 8A \(sala 8\)\. Na semana normal, \d aulas? no porão: /u,
+    );
+    expect(lessons(3, 'baixo').line).toBe(
+      'Quarta-feira, 10 de março, você tem 1 aula no porão, das 10:15 às 11:00: 10:15 8A (sala 8).',
+    );
+    const [first, second, third] = invented().classes;
+    openSchool(invented({ classes: [first!, { ...second!, room: 2 }, third!] }));
+    expect(lessons(0, 'baixo')).toMatchObject({
+      line: 'Nenhuma turma sua fica no porão. Em cima: o 8A na sala 2, o 9A na sala 3 e o 6A na sala 6.',
+      rooms: ['6A', '8A', '9A'],
+    });
+  });
   it('are the ones of the lessons of a day, and of the next one', () => {
     openSchool(twoTerms());
     expect(on(3)).toMatchObject({

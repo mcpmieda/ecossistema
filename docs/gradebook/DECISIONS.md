@@ -4552,3 +4552,16 @@ deixar as respostas grátis. Pode até colocar isso no repositório como regra t
   e a tela diz quantas saíram.
 - **"Resolvido"** tira o grupo da lista. Se acontecer de novo, ele volta sozinho.
 - **A regra para quem mexe no robô** está no `AGENTS.md`.
+
+## BN-DEC-211 - O "porão" e as palavras da escola
+
+**Responsável, 01/01/2027,** com o print do mapa em 3D no andar de baixo: "lá na escola a gente tem o costume de chamar as salas de baixo de
+porão. [...] Eu quis saber se a professora tinha salas ou turmas no porão, se ela dava aula nessas salas do porão."
+
+- **"Porão" são as salas de baixo, 7 e 8.** "Embaixo" e "em cima" também valem, quando a frase fala de sala, turma ou aula; sozinhos, são da
+  página.
+- **Pergunta de turma** diz quais ficam lá; **de aula**, também os dias e as horas. A escola em 3D abre no andar certo, com as salas acesas.
+  Sem nenhuma lá, o robô diz onde elas ficam.
+- **As palavras que só se dizem assim nesta escola** ficam numa lista no guia dos professores, para as próximas que ele trouxer.
+- **O número da chamada na página viva**, pedido dele no mesmo dia ("coloque pequeno o número do aluno, para a gente falar o número caso não
+  dê para falar o nome"): "o 30 do 6D" abre o aluno que está na tela.

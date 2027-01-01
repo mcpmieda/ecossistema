@@ -47,6 +47,7 @@ const or = <Kind extends z.ZodType, Empty>(kind: Kind, empty: Empty) =>
 const words = or(z.string(), '');
 const whole = or(z.number(), 0);
 const flag = or(z.boolean(), false);
+const floor = or(z.enum(['', 'cima', 'baixo']), '' as const).catch('');
 const list = <Kind extends z.ZodType>(kind: Kind) => or(z.array(kind), []);
 const when = or(z.coerce.string().pipe(z.enum(['', '1', '2', '3', 'year'])), '' as const);
 const first = or(z.enum(['most', 'least']), 'most' as const);
@@ -84,8 +85,8 @@ export const actionSchemaV1 = z.union([
     why: flag,
     open: flag,
   }),
-  z.object({ do: z.literal('lessons'), day: whole, class: words, rooms: flag }),
-  z.object({ do: z.literal('rooms'), classes: list(z.string()) }),
+  z.object({ do: z.literal('lessons'), day: whole, class: words, rooms: flag, floor }),
+  z.object({ do: z.literal('rooms'), classes: list(z.string()), floor }),
   z.object({
     do: z.literal('grade'),
     class: words,

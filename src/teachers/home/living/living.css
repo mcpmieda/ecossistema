@@ -260,18 +260,21 @@
   object-fit: cover;
 }
 .la-name {
-  display: flex;
-  justify-content: space-between;
+  display: block;
   font-size: 15px;
+  overflow-wrap: break-word;
   font-weight: 700;
-  gap: 6px;
   letter-spacing: -0.02em;
   line-height: 1.12;
 }
-.la-name small {
+.la-call {
+  display: block;
+  margin-top: 2px;
   color: rgb(24 29 98 / 0.7);
   font-size: 13px;
-  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  line-height: 1.15;
 }
 .la-value {
   display: flex;
@@ -335,13 +338,16 @@
   height: 74px;
 }
 [data-dense='true'] .la-name {
-  display: block;
   overflow: hidden;
   max-width: 100%;
   padding: 5px 5px 0;
   font-size: 12px;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+[data-dense='true'] .la-call {
+  margin: 0;
+  font-size: 12px;
 }
 [data-dense='true'] .la-value {
   justify-content: center;
@@ -703,7 +709,11 @@
   .la-card > button {
     gap: 9px;
   }
+  /* Two in a line leave room for a long name, with the same space on both sides of it. */
   .la-card .tp-face {
-    width: 72px;
+    width: clamp(56px, 15.5 * var(--vw), 72px);
+  }
+  .la-block:not([data-dense='true']) .la-name {
+    font-size: 14px;
   }
 }

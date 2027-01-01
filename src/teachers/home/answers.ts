@@ -63,6 +63,7 @@ import {
   type Somebody,
 } from './measures';
 import type { Draft } from './new-work/draft';
+import { SCHOOL_ROOMS, type Floor } from './school-rooms';
 import { forAll, hasStarted, meanOf, round, standingOf, sumOf, total } from './standing';
 import { classIn, partCalled, type Card, type Reading } from './understand';
 import type { OnScreen } from './on-screen';
@@ -97,6 +98,8 @@ export type Known = {
   work?: Draft | null;
   /** The grades that wait for a yes, or that were just saved: what is asked next may put them right. */
   waiting?: Waiting | null;
+  /** Who is drawn in the answer in sight, in its order: "{6D:30}". A name, and a number, is first of theirs. */
+  shown?: readonly string[];
   /** The robot answers out loud. */
   isAloud?: boolean;
   /** How the class in sight sits now, also before the school has it. */
@@ -1237,9 +1240,33 @@ function inSchool(groups: readonly SchoolClass[]) {
     .map(({ label }) => label);
   return rooms.length ? ({ page: 'escola', rooms } as const) : null;
 }
+/** As teachers there say it: the two rooms below are the "porão". */
+const ON_FLOOR: Record<Floor, string> = { baixo: 'no porão', cima: 'em cima' };
+const floorOf = ({ room }: SchoolClass) => (room ? SCHOOL_ROOMS[room]?.floor : undefined);
+/** "O 9A e o 9C na sala 7 e o 9B na sala 8". */
+function inRooms(groups: readonly SchoolClass[]): string {
+  const rooms = [...new Set(groups.map(({ room }) => room!))].sort((one, other) => one - other);
+  const inRoom = (room: number) =>
+    together.format(groups.filter((one) => one.room === room).map(({ label }) => `o ${label}`));
+  return together.format(rooms.map((room) => `${inRoom(room)} na sala ${room}`));
+}
+/** Which of some classes are on a floor or, when none is, where they are. */
+function floorTold(groups: readonly SchoolClass[], floor: Floor, isOfAll: boolean): Told {
+  const there = groups.filter((one) => floorOf(one) === floor);
+  const placed = groups.filter(({ room }) => room);
+  const seen = there.length ? there : placed;
+  const where = ON_FLOOR[floor];
+  const other = ON_FLOOR[floor === 'baixo' ? 'cima' : 'baixo'];
+  let line = '';
+  if (there.length) line = `${capital(where)}: ${inRooms(there)}.`;
+  else if (placed.length)
+    line = `${isOfAll ? 'Nenhuma turma sua fica' : 'Não fica'} ${where}. ${capital(other)}: ${inRooms(placed)}.`;
+  return { line: (line + lostRooms(groups)).trim(), ...inSchool(seen) };
+}
 /** The room of each class. */
-export function roomsTold({ classes }: ActionV1<'rooms'>, known: Known): Told {
+export function roomsTold({ classes, floor }: ActionV1<'rooms'>, known: Known): Told {
   const groups = roomsOf(groupsOf(classes, known));
+  if (floor) return floorTold(groups, floor, classes.includes(ALL));
   const each = groups
     .filter(({ room }) => room)
     .map(({ label, room }) => `${label} (sala ${room})`);
@@ -1264,6 +1291,7 @@ type Asked = {
 };
 /** Seen in the week. */
 const inWeek = (day: string, id?: string) => ({ page: 'semana', lessons: { day, id } }) as const;
+const FEW_LESSONS = 10;
 /** The lesson that is on, the next one and how many there are in the week. */
 function weekTold({ only, at, rooms, where, usual }: Asked, { now }: Known): Told {
   const isOf = ({ lesson }: Coming) => !only || only.includes(lesson.group);
@@ -1281,10 +1309,12 @@ function weekTold({ only, at, rooms, where, usual }: Asked, { now }: Known): Tol
   const each = WEEK.map((weekday, index) => ({ weekday, lessons: usual(index + 1) })).filter(
     ({ lessons }) => lessons.length > 0,
   );
-  const week = each.map(
-    ({ weekday, lessons }) => `${weekday} ${only ? together.format(lessons) : lessons.length}`,
-  );
   const all = total(each.map(({ lessons }) => lessons.length));
+  // Of a whole floor they may be too many to be told one by one.
+  const isEach = only !== null && all <= FEW_LESSONS;
+  const week = each.map(
+    ({ weekday, lessons }) => `${weekday} ${isEach ? together.format(lessons) : lessons.length}`,
+  );
   const told = [current, next].flatMap((one) => one?.lesson.group ?? []);
   return {
     line: `${on}${first} Na semana normal, ${many(all, 'aula')}${at}: ${week.join(', ')}.${rooms ? lostRooms(told) : ''}`,
@@ -1336,22 +1366,40 @@ function lessonDayTold(day: number, { at, rooms, where, lessonsOf, usual }: Aske
   const why = reason ? ` (${reason})` : '';
   return { line: `${when}, não há aula${why}. No horário normal, ${has}.${lost}`, ...seen };
 }
+/** No lesson there is of the class, or on the floor, that is asked about: then where the classes are. */
+function noLessonTold(
+  at: string,
+  ofClass: readonly SchoolClass[] | null,
+  floor?: Floor | '',
+): Told {
+  if (!floor) throw new Unanswered(`Não há aula sua${at} no horário.`);
+  const groups = roomsOf(ofClass ?? SCHOOL.classes);
+  const told = floorTold(groups, floor, !ofClass);
+  const isThere = groups.some((one) => floorOf(one) === floor);
+  return isThere ? { ...told, line: `Você não tem aula${at}. ${told.line}` } : told;
+}
 /** The lessons of a day, or the week with the next one. */
-export function lessonsTold({ day, class: name, rooms }: ActionV1<'lessons'>, known: Known): Told {
+export function lessonsTold(action: ActionV1<'lessons'>, known: Known): Told {
+  const { day, class: name, floor } = action;
   if (!SCHOOL.lessons.length) throw new Unanswered('O seu horário ainda não chegou.');
-  const only = name ? groupsCalled(name, known) : null;
-  const at = only ? ` ${placeOf(only)}` : '';
+  const rooms = action.rooms || Boolean(floor);
+  const ofClass = name ? groupsCalled(name, known) : null;
+  const ofFloor = (ofClass ?? SCHOOL.classes).filter((one) => floorOf(one) === floor);
+  const only = floor ? ofFloor : ofClass;
+  const at = [ofClass && placeOf(ofClass), floor && ON_FLOOR[floor]]
+    .map((place) => (place ? ` ${place}` : ''))
+    .join('');
   const isOf = (group: SchoolClass) => !only || only.includes(group);
-  if (only && !SCHOOL.lessons.some(({ group }) => isOf(group)))
-    throw new Unanswered(`Não há aula sua ${placeOf(only)} no horário.`);
+  if (!SCHOOL.lessons.some(({ group }) => isOf(group))) return noLessonTold(at, ofClass, floor);
+  const isOfOne = ofClass !== null;
   const called = rooms ? withRoom : nameOf;
   const lessonsOf = (weekday: number) =>
     SCHOOL.lessons.filter((lesson) => lesson.weekday === weekday && isOf(lesson.group));
   const usual = (weekday: number) =>
     lessonsOf(weekday).map(({ start, group }) =>
-      only ? clock(start) : `${clock(start)} ${called(group)}`,
+      isOfOne ? clock(start) : `${clock(start)} ${called(group)}`,
     );
-  const where = rooms && only ? roomOf(only[0]!) : '';
+  const where = rooms && ofClass ? roomOf(ofClass[0]!) : '';
   const asked = { only, at, rooms, where, lessonsOf, usual };
   return day ? lessonDayTold(day, asked) : weekTold(asked, known);
 }
