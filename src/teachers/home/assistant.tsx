@@ -465,38 +465,43 @@ function refusalOf(given: Given, { target, term, part, students }: Aim): string 
   if (!part) return `O ${term.name} do ${target.label} ainda não tem avaliação.`;
   return part.max === null ? `Diga antes, na tabela, quanto vale ${part.name}.` : null;
 }
+type Held = { who: string; value: Mark; held: Mark };
+/** A line of what there is, and what to touch for it to be another. */
+type HeldLine = { line: string; label: string | null };
+/** Of one: what they have, and whether it is what was said. */
+function heldBy({ who, value, held }: Held, there: string, isAsked: boolean): HeldLine {
+  if (held === null)
+    return { line: `${who} ainda não tem nota ${there}.`, label: `Lançar ${written(value)}` };
+  const has = held === 'NF' ? 'está como não fez' : `tem ${written(held)}`;
+  if (held !== value)
+    return { line: `Não, ${who} ${has} ${there}.`, label: `Mudar para ${written(value)}` };
+  const line = isAsked ? `Sim, ${who} ${has} ${there}.` : `${who} já ${has} ${there}.`;
+  return { line, label: null };
+}
+/** And of several: those who have another one. */
+function heldByAll(others: readonly Held[], there: string, isAsked: boolean): HeldLine {
+  if (!others.length)
+    return { line: `${isAsked ? 'Sim, essas' : 'Essas'} notas já estão lançadas.`, label: null };
+  const each = others.slice(0, FACES).map(({ who, held }) => `${who} ${written(held)}`);
+  const more = others.length - each.length;
+  const list = together.format(more ? [...each, `mais ${more}`] : each);
+  return { line: `Não. Está diferente ${there}: ${list}.`, label: 'Lançar essas notas' };
+}
 /** "A Ana tirou 8?", and "a Ana tirou 8" of who has it already: what there is, and nothing goes in. To put in what
  * was asked about is a touch away. Nothing when it is another grade that is told. */
 function heldLine(
   given: Given,
   { part, students }: Aim,
   isAsked: boolean,
-): { line: string; label: string | null } | null {
-  const own = given.map(({ students: [id], value }) => {
+): HeldLine | null {
+  const own = given.map(({ students: [id], value }): Held => {
     const student = students.find((one) => one.id === id)!;
     return { who: firstName(student), value, held: markOf(student, part!.id) };
   });
   const others = own.filter(({ value, held }) => held !== value);
   if (others.length && !isAsked) return null;
-  const [first] = own;
-  const { who, value, held } = first!;
   const there = `em ${part!.name}`;
-  if (!others.length) {
-    if (own.length > 1)
-      return { line: `${isAsked ? 'Sim, e' : 'E'}ssas notas já estão lançadas.`, label: null };
-    const has = value === 'NF' ? `está como não fez ${there}` : `tem ${written(value)} ${there}`;
-    return { line: `${isAsked ? 'Sim, ' : ''}${who} ${isAsked ? '' : 'já '}${has}.`, label: null };
-  }
-  if (own.length > 1) {
-    const each = others.slice(0, FACES).map((one) => `${one.who} ${written(one.held)}`);
-    const more = others.length - each.length;
-    const list = together.format(more ? [...each, `mais ${more}`] : each);
-    return { line: `Não. Está diferente ${there}: ${list}.`, label: 'Lançar essas notas' };
-  }
-  const label = `${held === null ? 'Lançar' : 'Mudar para'} ${written(value)}`;
-  if (held === null) return { line: `${who} ainda não tem nota ${there}.`, label };
-  const has = held === 'NF' ? 'está como não fez' : `tem ${written(held)}`;
-  return { line: `Não, ${who} ${has} ${there}.`, label };
+  return own.length > 1 ? heldByAll(others, there, isAsked) : heldBy(own[0]!, there, isAsked);
 }
 /** The grades that wait in another class or assessment come first. */
 function firstLine(before: Shown | null, given: Given, isLit: boolean, aim: Aim) {

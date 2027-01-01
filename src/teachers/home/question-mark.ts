@@ -106,6 +106,13 @@ function isQuestion(said: string): boolean {
   return !isOrder && INSIDE.test(said);
 }
 
+/** What a sentence ends with. */
+const ENDS = ' .…!?,;:';
+export function withoutEnd(text: string): string {
+  let end = text.length;
+  while (ENDS.includes(text[end - 1] ?? 'a')) end -= 1;
+  return text.slice(0, end);
+}
 /** With its question mark, when it is one; and, when it `isAnswered` with something that was asked for, also where
  * only how it was said told it from an order. */
 export function asAsked(text: string, isAnswered = false): string {
@@ -116,5 +123,5 @@ export function asAsked(text: string, isAnswered = false): string {
     .trim();
   const said = `${words} `.replace(BEFORE_IT, '').trim();
   const isOne = isQuestion(said) || (isAnswered && said !== '' && !IS_TOLD.test(said));
-  return isOne ? `${text.replace(/[\s.…!,;:]+$/u, '')}?` : text;
+  return isOne ? `${withoutEnd(text)}?` : text;
 }
