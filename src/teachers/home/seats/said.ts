@@ -285,7 +285,10 @@ function askedIn(said: string, who: Who, isOfMap: boolean, isQuestion: boolean):
 }
 
 /** "No 7B", taken out of it before. */
-const CLASS_GONE = /(?:(?<!\p{L})(?:[dn]?[oa]|em|pr[oa]|(?:[dn]?a )?turma))?\s{3,}/giu;
+const CLASS_GONE = new RegExp(
+  String.raw`(?:(?<!\p{L})${any('[dn]?[oa]|em|pr[oa]', '(?:[dn]?a )?turma')})?\s{3,}`,
+  'giu',
+);
 /** "O 5", by the number in the call, and not "a 5ª carteira". */
 const BY_NUMBER = new RegExp(
   String.raw`(?<=(?<!\p{L})(?:[dn]?[oa]|a[oa]|com|pel[oa]|pr[oa]) )\d{1,2}(?![ªº\d,.]|[oa]? ?(?:${CHAIR}|${LINE}|lugar))`,
