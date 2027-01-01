@@ -2,7 +2,14 @@
 import type { PGlite } from '@electric-sql/pglite';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { RuntimeEnv } from '../server/env';
+import {
+  askedSchemaV1,
+  keepAfterV1,
+  keepAskedV1,
+} from '../server/gradebook/application/teachers/asked-v1';
 import { paidSqlV1, payAskV1 } from '../server/gradebook/application/teachers/asks-v1';
+import { readImproveV1 } from '../server/gradebook/application/teachers/improve-v1';
+import { forgetAskedV1 } from '../server/gradebook/application/teachers/papers-v1';
 import { changeTeachersPortalV1 } from '../server/gradebook/application/teachers/portal-changes-v1';
 import {
   readTeachersPortalV1,
@@ -21,6 +28,7 @@ import {
 import { PhotoStorageV1 } from '../server/student-photos/storage-v1';
 import { TEST_YEAR_HEADER_V1 } from '../shared/test-year-v1';
 import {
+  applyMigrationV1,
   gradebookDatabaseV1,
   inYearSqlV1,
   schoolDatabaseV1,
@@ -287,6 +295,48 @@ describe('the copy', () => {
     const third = 'gradebook.nota WHERE instrumento_id=61';
     expect(await one(`SELECT valor FROM teste_${third}`)).toEqual({ valor: 5500 });
     expect(await one(`SELECT valor FROM ${third}`)).toEqual({ valor: 7000 });
+  }, 60_000);
+
+  it('takes what is around a request to the robot, which goes with it after its days', async () => {
+    await make();
+    // As it is for a copy that was there before the migration.
+    for (const schema of ['gradebook', 'teste_gradebook'])
+      await pg.exec(
+        `ALTER TABLE ${schema}.assistente_pedido DROP COLUMN retrato, DROP COLUMN resolvido_em`,
+      );
+    await applyMigrationV1(pg, 'gradebook-simplified/0056_assistant_moment_v1.sql');
+    await pg.exec(`UPDATE teste_gradebook.professor_conta SET acesso=true;
+      UPDATE teste_gradebook.painel_professores SET portal_aberto=true,assistente=true`);
+    const id = await keepAskedV1(
+      copy,
+      teacher,
+      askedSchemaV1.parse({
+        ...{ from: 'typed', text: 'abre a sala do porão', said: 'Não sei qual é.', by: 'claude' },
+        ...{ did: null, where: '6A, notas', cost: 900, answered: 2100 },
+        ...{ opened: null, spoken: null, written: null },
+        moment: {
+          v: 1,
+          at: {
+            ...{ page: 'notas', class: '6A', subject: 'Português', term: 3 },
+            ...{ student: '6A:1', window: null, file: null, waits: null },
+          },
+          read: { as: null, extra: null, unknown: ['porão'], several: false },
+          voice: null,
+          device: { kind: 'phone', system: 'Android', browser: 'Chrome 143', version: 'abc12345' },
+        },
+      }),
+    );
+    const after = { did: 'closed', to: null, in: 4 } as const;
+    await keepAfterV1(copy, teacher, { id: id!, after });
+    const kept = `SELECT count(*)::int AS many,count(retrato->'after')::int AS told FROM`;
+    expect(await one(`${kept} teste_gradebook.assistente_pedido`)).toEqual({ many: 1, told: 1 });
+    expect(await one(`${kept} gradebook.assistente_pedido`)).toEqual({ many: 0, told: 0 });
+    expect(await copy.transaction((tx) => readImproveV1(tx, 2026))).toMatchObject([
+      { reason: 'unknown', words: ['porão'] },
+    ]);
+    await pg.exec(`UPDATE teste_gradebook.assistente_pedido SET em=now()-interval '91 days'`);
+    await forgetAskedV1({} as RuntimeEnv, copy);
+    expect(await one(`${kept} teste_gradebook.assistente_pedido`)).toEqual({ many: 0, told: 0 });
   }, 60_000);
 
   it('starts over, and goes without leaving anything', async () => {

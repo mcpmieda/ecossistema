@@ -460,6 +460,8 @@ describe('what is asked of the robot', () => {
     spoken: 1800,
     written: 320,
     answered: 1000,
+    moment: null,
+    instead: null,
   };
   const keep = (more: Partial<AskedV1> = {}) =>
     keepAskedV1(database(), person, askedSchemaV1.parse({ ...ASKED, ...more }));
@@ -480,7 +482,7 @@ describe('what is asked of the robot', () => {
     });
     const [last, first] = await read();
     expect(last).toMatchObject({ from: 'typed', by: 'claude', cost: 2600, opened: null });
-    const { did, ...told } = ASKED;
+    const { did, moment: _, instead: _before, ...told } = ASKED;
     expect(first).toMatchObject(told);
     expect(await read({ by: 'claude' })).toHaveLength(1);
     expect(await read({ before: last!.id })).toEqual([first]);
