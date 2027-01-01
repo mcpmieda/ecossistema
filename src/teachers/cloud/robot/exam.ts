@@ -37,7 +37,7 @@ const PART = new RegExp(
 const CLOSING = new RegExp(
   String.raw`^\W*${any(
     'boa (?:prova|sorte|avalia)|bo[mn]s? (?:desempenho|trabalho|estudo)|sucesso|que deus',
-    String.raw`gabarito|cart[ãa]o|folha de resp|refer[êe]ncias|assinatura|fim(?!\p{L})`,
+    String.raw`gabarito|cart[ãa]o|folha de resp|refer[êe]ncias|assinatura|fim[\s.!]*$`,
   )}`,
   'iu',
 );

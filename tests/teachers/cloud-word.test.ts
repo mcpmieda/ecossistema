@@ -145,7 +145,7 @@ describe('a question, with all that is of it', () => {
       [1, 3, 'b) Uvas', false, true],
       [2, 3, '________________', true, true],
       [3, 2, '________________', false, true],
-      [4, 3, 'B) Uma serra', false, true],
+      [4, 3, 'B) Uma serra', true, true],
       [5, 3, 'No mar', false, true],
       [6, 3, '(   ) Para a serra', false, true],
       [7, 5, '(   ) Mia', true, true],
@@ -218,6 +218,10 @@ describe('a question, with all that is of it', () => {
     const { left, file } = await change(poem, { take: [2] });
     const lines = new Map((await linesOfPages(file)).map(([at, words]) => [at, words]));
     expect(left.map((at) => lines.get(at))).toEqual(['O rio', 'O rio corre.']);
+    const cleared = (await changeWord(file, [{ do: 'clear', lines: left }])) as Changed;
+    const after = await cleared.file.arrayBuffer();
+    expect(await wordsIn(after)).toEqual(['1) Um?', '____', '2) Três?', '____']);
+    expect((await partOf(after, DOCUMENT)).match(/<w:p\/>/gu)).toHaveLength(1);
   });
   it('goes to another place, over the text that is for the one there', async () => {
     const before = await wordOf(EXAM);
@@ -462,6 +466,18 @@ describe('the numbers of an exam', () => {
       [1, 5],
       [2, 4],
       [3, 2],
+    ]);
+    // With nowhere to answer on the sheet, it is the longest list.
+    const notebook = await wordOf(
+      text('1. Leia.', '2. Responda.', '', '1. O que é lead?', '2. Cite dois jornais.').concat(
+        text('3. Explique a manchete.', 'Use exemplos.', '4. Escreva uma notícia.', '', 'Fim'),
+      ),
+    );
+    expect((await questionsOfWord(notebook)).map(({ at, lines }) => [at, lines.length])).toEqual([
+      ['4', 1],
+      ['5', 1],
+      ['6', 2],
+      ['8', 1],
     ]);
   });
 });

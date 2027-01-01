@@ -1,7 +1,8 @@
-import { hasFigure } from './blocks';
+import { besideOf, Blocks, hasFigure } from './blocks';
 import type { Question } from './exam';
 import { bringHome } from './figures';
 import { isTied, lift, mayBeBeside } from './lifting';
+import { all, around } from './nodes';
 import { linesIn, listsOf, NUMBERING, pagesOf, textOf, withPages, type Line } from './pages';
 import {
   look,
@@ -30,7 +31,9 @@ export type WordOrder =
       readonly of: string;
     }
   /** One after the other, each where it is. */
-  | { readonly do: 'number' };
+  | { readonly do: 'number' }
+  /** Some lines out of it, and the figures in them: what was `left`, when it is not wanted either. */
+  | { readonly do: 'clear'; readonly lines: readonly string[] };
 /** `gone`: one of the places is of no question; `tied`: it is in a table, or in a field, that it cannot go out of. */
 export type WordProblem = 'gone' | 'tied';
 export type Changed = Pick<Told, 'notices' | 'hasCard'> & {
@@ -40,7 +43,8 @@ export type Changed = Pick<Told, 'notices' | 'hasCard'> & {
   readonly numbers: readonly (readonly [was: number, now: number])[];
   /** How much the exam says it is worth: only when it was the sum of its questions before. */
   readonly total: Total;
-  /** The places, in the new file, of what may be of no question by now: a text that was over the ones that went out. */
+  /** The places, in the new file, of what may be of no question by now: a text, or a figure, that was over the ones that
+   * went out. */
   readonly left: readonly string[];
 };
 export type WordQuestion = {
@@ -117,9 +121,34 @@ function move(
   return { parts, left: [] };
 }
 
-function carry(open: Open, order: WordOrder, startAt: (at: string) => Element | undefined) {
-  const questionAt = (at: string) => open.exam.flat().find(({ start }) => start === startAt(at));
+/** These lines and the blank ones under them; a table, when there is nothing else in it. */
+function clear({ paragraphs, marks, exam }: Open, gone: readonly Element[]): Done | WordProblem {
+  const blocks = new Blocks(paragraphs, marks);
+  const wholeOf = (one: Element) => {
+    const table = around(one, 'tbl');
+    const words = table ? all(table, 'p').filter((each) => blocks.wordsOf(each).trim()) : [];
+    return table && words.every((each) => gone.includes(each)) ? table : one;
+  };
+  const places = [...new Set(gone.map(wholeOf))];
+  const blanks = places.flatMap((place) => {
+    const under = besideOf(place);
+    const after = under.slice(under.indexOf(place) + 1);
+    const end = after.findIndex((one) => !blocks.isBlank(one));
+    return after.slice(0, end < 0 ? undefined : end);
+  });
+  const out = [...new Set([...places, ...blanks])];
+  if (isTied(out)) return 'tied';
+  lift(out);
+  return { parts: exam, left: [] };
+}
+
+function carry(open: Open, order: WordOrder, lineAt: (at: string) => Element | undefined) {
+  const questionAt = (at: string) => open.exam.flat().find(({ start }) => start === lineAt(at));
   if (order.do === 'number') return { parts: open.exam, left: [] };
+  if (order.do === 'clear') {
+    const gone = order.lines.map(lineAt);
+    return gone.every((one) => one !== undefined) ? clear(open, gone) : 'gone';
+  }
   if (order.do === 'take') {
     const gone = order.questions.map(questionAt);
     return gone.every((one) => one !== undefined) ? take(open, gone) : 'gone';
@@ -178,7 +207,10 @@ export async function changeWord(
     hasCard: told.some((one) => one.hasCard),
     total,
     left: open.paragraphs
-      .filter((one) => textOf(one).trim() && left.some((block) => block.contains(one)))
+      .filter(
+        (one) =>
+          (textOf(one).trim() || hasFigure(one)) && left.some((block) => block.contains(one)),
+      )
       .map((one) => places.get(one)!),
   };
 }
@@ -190,13 +222,16 @@ export async function questionsOfWord(file: ArrayBuffer): Promise<WordQuestion[]
   const { xml, paragraphs, marks, exam } = look({ xml: page.xml, lists: await listsOf(file) });
   for (const part of exam) part.slice(1).forEach((one, at) => bringHome(xml, part[at]!, one));
   const lines = linesIn(paragraphs, marks, (index) => String(index + 1));
-  return exam.flat().map(({ number, start, blocks, isSure }) => ({
-    at: String(paragraphs.indexOf(start) + 1),
-    number,
-    lines: lines.filter(([at]) =>
-      blocks.some((block) => block.contains(paragraphs[Number(at) - 1]!)),
-    ),
-    hasFigure: blocks.some(hasFigure),
-    isSure,
-  }));
+  return exam.flat().map((one) => {
+    const { number, start, blocks, above, isSure } = one;
+    return {
+      at: String(paragraphs.indexOf(start) + 1),
+      number,
+      lines: lines.filter(([at]) =>
+        blocks.some((block) => block.contains(paragraphs[Number(at) - 1]!)),
+      ),
+      hasFigure: [...blocks, ...(isOnlyFor(one, [number]) ? above : [])].some(hasFigure),
+      isSure,
+    };
+  });
 }

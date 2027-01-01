@@ -21,6 +21,9 @@ const ANSWERS = new RegExp(
   'iu',
 );
 export const LINES = /_{4,}|\.{8,}/u;
+/** Of whoever answers, and of no question. */
+const ABOUT =
+  /^\W*(?:nome|alun[oa]|discente|docente|professora?|turma|data|s[ée]rie|escola|assinatura)(?!\p{L})/iu;
 /** A line to write on that is drawn, and not written: under the paragraph, under its blanks, or up to where a tab goes. */
 const isRuled = (paragraph: Element) =>
   all(paragraph, 'pBdr').some(
@@ -86,7 +89,8 @@ export class Blocks {
   isToAnswer = (node: Element): boolean => this.of(node).kind === 'answer';
   isBlank = (node: Element): boolean => this.of(node).kind === 'blank';
   private kindOf(paragraph: Element, text: string): Block['kind'] {
-    if (ANSWERS.test(this.markOf(paragraph) || text) || LINES.test(text)) return 'answer';
+    if (ANSWERS.test(this.markOf(paragraph) || text)) return 'answer';
+    if (LINES.test(text) && !ABOUT.test(text)) return 'answer';
     if (text.trim()) return 'text';
     if (hasFigure(paragraph)) return 'figure';
     if (isRuled(paragraph)) return 'answer';

@@ -64,14 +64,14 @@ function startIn(blocks: Blocks, start: Element, at: number): Start | null {
     isAsked: WORTH.test(text),
   };
 }
-/** How well one goes after another, over so many that look like it and are left out; nothing when it does not. */
-function follows(before: Start, next: Start, over: number): number | null {
+/** How well one goes after another, with what it costs to leave out the ones between them; nothing when it does not. */
+function follows(before: Start, next: Start, over: number, isBeside: boolean): number | null {
   const looks = (before.way === next.way ? 1 : 0) + (before.isBold === next.isBold ? 0.3 : 0);
   const step = next.number - before.number;
-  if (step === 1) return looks + 1 - over * 3;
+  if (step === 1) return looks + 1 - over;
   // One that was given the number of another, or some that were taken out by hand.
-  if (step === 0) return over ? null : looks - 2.5;
-  return step > 1 && step < 5 ? looks - step - over * 3 : null;
+  if (step === 0) return isBeside ? looks - 2.5 : null;
+  return step > 1 && step < 5 ? looks - step - over : null;
 }
 const worthOf = ({ isWeak, isAsked }: Start) => (isWeak ? 0.2 : 2) + (isAsked ? 1.5 : 0);
 /** The best list there is among them: the one that goes on for longer, in order and looking alike. */
@@ -81,10 +81,10 @@ function listIn(some: readonly Start[]): Start[] {
     let over = 0;
     for (let from = at - 1; from >= 0; from -= 1) {
       const before = some[from]!;
-      const step = follows(before, one, over);
+      const step = follows(before, one, over, from === at - 1);
       const score = step === null ? 0 : best[from]!.score + step + worthOf(one);
       if (score > best[at]!.score) best[at] = { score, from };
-      if (before.way === one.way && before.isAsked) over += 1;
+      if (before.way === one.way) over += before.isAsked ? 3 : 0.5;
     }
   }
   const most = Math.max(...best.map(({ score }) => score));

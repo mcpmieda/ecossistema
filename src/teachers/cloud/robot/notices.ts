@@ -1,4 +1,3 @@
-
 /*
  * What an exam says of its own questions by their numbers: "responda às questões de 5 a 8", "a prova tem 10 questões".
  * With other numbers in them, it is said as it was.
