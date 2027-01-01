@@ -15,6 +15,7 @@ import {
   type Told,
 } from './answers';
 import { nameOf } from './measures';
+import { seatsTold } from './seats/plan';
 import { classIn, NOTHING, partCalled, restOf, type Reading } from './understand';
 
 type Graded = { target: SchoolClass; people: ReturnType<typeof peopleOf>; doubt?: Told };
@@ -67,9 +68,11 @@ function gradesRead(action: ActionV1<'grade'>, known: Known, named: SchoolClass 
     throw new Unanswered(`Não achei “${called}” no ${term.name} do ${nameOf(target)}.`);
   const numbersOf = ({ found }: (typeof people)[number]) =>
     found.map(({ student }) => student.number);
-  const each = people.map((one, at) => {
+  const outs = people.filter((_, at) => marks[at]!.value === 'tirar').map(numbersOf);
+  const each = people.flatMap((one, at) => {
     const { value } = marks[at]!;
-    return { numbers: numbersOf(one), value: value === 'apagar' ? null : value };
+    if (value === 'tirar') return [];
+    return [{ numbers: numbersOf(one), value: value === 'apagar' ? null : value }];
   });
   const given = {
     marks: each
@@ -93,6 +96,7 @@ function gradesRead(action: ActionV1<'grade'>, known: Known, named: SchoolClass 
         .map(({ number }) => ({ number, value: rest })),
     ],
     doubts: given.doubts,
+    outs,
   };
 }
 function openRead({ page, class: name, term, lens }: ActionV1<'open'>, known: Known): Told {
@@ -142,6 +146,8 @@ function toldOf(action: AssistantActionV1, known: Known, named: SchoolClass | nu
       return { line: '', work: action };
     case 'aloud':
       return { line: '', aloud: action.on };
+    case 'seat':
+      return seatsTold(action, named ? { ...known, group: named, inSight: true } : known);
     case 'book':
       return bookRead(action, known);
     case 'ask':

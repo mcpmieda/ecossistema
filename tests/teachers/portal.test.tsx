@@ -424,6 +424,87 @@ describe('the robot’s field', () => {
     fireEvent.click(screen.getByRole('radio', { name: /^9A/u }));
     expect(screen.queryByText(/^Maior soma/u)).toBeNull();
   });
+  describe('who sits where', () => {
+    const said = () => document.querySelector('.ta-answer p')?.textContent ?? '';
+    /** Where each of the first two in the call sits, in the map. */
+    const places = () =>
+      ['1001', '1002'].map(
+        (id) =>
+          document
+            .querySelector(`.tm-seats [data-student="${id}"] button`)
+            ?.getAttribute('aria-label')
+            ?.split(':')[0],
+      );
+    const saved = () => sent.filter(({ operation }) => operation === 'seats');
+
+    it('is shown in the map, is saved only with a yes, and goes back', async () => {
+      open('mapa');
+      const [first, second] = places();
+      await go('notas');
+      await ask('troca o 1 de lugar com o 2');
+      await vi.waitFor(() => expect(said()).toMatch(/trocam de lugar.*Posso mudar\?$/u), 3000);
+      expect(location.hash).toBe('#mapa');
+      await vi.waitFor(() => expect(places()).toEqual([second, first]), 3000);
+      // Touched instead, the class is as it was, and nobody has moved.
+      fireEvent.click(document.querySelector('.tr-caption')!);
+      expect(said()).toBe('');
+      expect(places()).toEqual([first, second]);
+      expect(saved()).toEqual([]);
+
+      await ask('troca o 1 de lugar com o 2');
+      await vi.waitFor(() => expect(said()).toMatch(/Posso mudar\?$/u), 3000);
+      await ask('sim');
+      await vi.waitFor(() => expect(said()).toBe('Pronto: lugares mudados.'), 3000);
+      expect(saved()).toHaveLength(1);
+      expect(places()).toEqual([second, first]);
+
+      await ask('desfaz');
+      expect(places()).toEqual([first, second]);
+      await vi.waitFor(() => expect(saved()).toHaveLength(2), 3000);
+    });
+    it('stays as it was with a no, and while the school does not take it', async () => {
+      open('mapa');
+      const before = places();
+      await ask('põe o 1 no fundo');
+      await vi.waitFor(() => expect(said()).toMatch(/Posso mudar\?$/u), 3000);
+      await ask('não');
+      expect(said()).toBe('');
+      expect(places()).toEqual(before);
+      answer.mockReturnValueOnce({ state: 'refused', reason: 'not-godparent' });
+      await ask('põe o 1 no fundo');
+      await vi.waitFor(() => expect(said()).toMatch(/Posso mudar\?$/u), 3000);
+      fireEvent.click(await screen.findByRole('button', { name: 'Sim, mudar' }));
+      await vi.waitFor(() => expect(said()).toMatch(/^Não consegui mudar/u), 3000);
+      expect(places()).toEqual(before);
+    });
+    it('is told to any teacher of the class, and changed only by a godparent', async () => {
+      const [group, ...others] = invented().classes;
+      const godparents = [{ oid: 'outra', name: 'MARCOS TAVARES' }];
+      openSchool(invented({ classes: [{ ...group!, godparents }, ...others] }));
+      onTestFinished(() => openSchool(invented()));
+      open('mapa');
+      const before = places();
+      await ask('troca o 1 de lugar com o 2');
+      await vi.waitFor(
+        () => expect(said()).toMatch(/^Só quem é padrinho.*Marcos Tavares\.$/u),
+        3000,
+      );
+      expect(places()).toEqual(before);
+      await ask('onde senta o 1?');
+      await vi.waitFor(() => expect(said()).toMatch(/ senta na \d/u), 3000);
+      expect(saved()).toEqual([]);
+    });
+    it('waits for the grades that were not saved, which are in the room', async () => {
+      open('notas');
+      await ask('na prova o 26 tirou 8');
+      await screen.findByRole('button', { name: 'Gravar' });
+      await ask('troca o 1 de lugar com o 2');
+      await vi.waitFor(() => expect(said()).toMatch(/Antes de abrir o mapa/u), 3000);
+      expect(said()).not.toContain('{');
+      fireEvent.click(screen.getByRole('button', { name: 'Descartar' }));
+      await vi.waitFor(() => expect(said()).toMatch(/Posso mudar\?$/u), 3000);
+    });
+  });
   describe('once the teacher goes on to something else', () => {
     const box = () => screen.getByLabelText<HTMLTextAreaElement>('Peça ao portal');
     const said = () => document.querySelector('.ta-answer p')?.textContent ?? '';
@@ -455,7 +536,7 @@ describe('the robot’s field', () => {
       fireEvent.change(box(), { target: { value: 'qual a média da prova?' } });
       leave(true);
       leave(false);
-      expect(said()).toMatch(/^1 nota do 6A/u);
+      expect(said()).toMatch(/^Breno Figueira 8,0/u);
       expect(box().value).toBe('qual a média da prova?');
     });
     it('waits when it came with the page out of sight', async () => {
@@ -606,6 +687,41 @@ describe('the robot’s field', () => {
     await screen.findByText(/^Ouvi “.*mas não pareceu para mim/u, {}, { timeout: 6000 });
     await act(async () => void fireEvent.click(screen.getByLabelText('Desligar o ao vivo')));
     expect(asked).toHaveLength(0);
+  }, 20_000);
+  const bar = () => document.querySelector('.ta-answer strong')?.textContent;
+  it('puts a grade right with the microphone held, and nobody else has to read it', async () => {
+    asked.length = 0;
+    open('notas');
+    await speak('na prova o 26 tirou 7');
+    await vi.waitFor(() => expect(bar()).toBe('Breno Figueira 7,0'), 3000);
+    await speak('não foi o 27');
+    await vi.waitFor(() => expect(bar()).toBe('Camila Figueira 7,0'), 3000);
+    await speak('grava');
+    await vi.waitFor(() => expect(sent).toHaveLength(1), 3000);
+    expect(sent[0]).toMatchObject({ marks: [{ student: '1027', to: 7 }] });
+    expect(asked).toHaveLength(0);
+  });
+  it('puts a grade right live too', async () => {
+    asked.length = 0;
+    vi.stubGlobal('AudioContext', class {});
+    open('notas');
+    await ask('voz ao vivo');
+    await screen.findByLabelText('Pausar');
+    const heard: string[] = [];
+    const hears = (said: string) =>
+      act(async () => {
+        heard.push(said);
+        const results = heard.map((transcript) =>
+          Object.assign([{ transcript }], { isFinal: true }),
+        );
+        ears.onresult({ resultIndex: heard.length - 1, results });
+      });
+    await hears('na prova o 26 tirou 7');
+    await vi.waitFor(() => expect(bar()).toBe('Breno Figueira 7,0'), 6000);
+    await hears('não foi o 27');
+    await vi.waitFor(() => expect(bar()).toBe('Camila Figueira 7,0'), 6000);
+    await act(async () => void fireEvent.click(screen.getByLabelText('Desligar o ao vivo')));
+    expect([asked.length, sent.length]).toEqual([0, 0]);
   }, 20_000);
   it('takes out loud a yes, a no or the name of what it asks about', async () => {
     asked.length = 0;
@@ -820,9 +936,11 @@ describe('the robot’s field', () => {
     open('notas');
     // Another grade, and back to the one that is there.
     await ask('na prova o 1 tirou 8');
-    await screen.findByText('Mudar Alana de 3,0 para 8,0?');
+    await screen.findByText('Mudar Alana Barreto de 3,0 para 8,0?');
     await ask('na prova o 1 tirou 3');
-    await vi.waitFor(() => expect(screen.queryByText(/^Mudar Alana de 3,0 para 8/u)).toBeNull());
+    await vi.waitFor(() =>
+      expect(screen.queryByText(/^Mudar Alana Barreto de 3,0 para 8/u)).toBeNull(),
+    );
     fireEvent.click(await screen.findByRole('button', { name: 'Gravar' }));
     expect(await screen.findByText('Essas notas já estavam lançadas.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Desfazer' })).toBeNull();
@@ -875,12 +993,31 @@ describe('the robot’s field', () => {
       expect(JSON.stringify({ ...request, text: '' })).not.toMatch(/alana|breno|camila|helena/iu);
       expect(sent).toHaveLength(0);
     });
+    it('tells it the grades that wait, with nobody’s name, and takes out who it says', async () => {
+      const bar = () => document.querySelector('.ta-answer strong')?.textContent;
+      open('notas');
+      await ask('na prova o 26 tirou 7');
+      await vi.waitFor(() => expect(bar()).toBe('Breno Figueira 7,0'));
+      answers({
+        ...GRADE,
+        part: '',
+        marks: [
+          { who: '6A:26', value: 'tirar' },
+          { who: '6A:27', value: 7 },
+        ],
+      });
+      await ask('ih falei o nome errado, essa aí era da Camila Figueira');
+      await vi.waitFor(() => expect(bar()).toBe('Camila Figueira 7,0'));
+      const told = asked[0]!.now.at(-1);
+      expect(told).toBe('Notas que esperam o sim, em Prova e ainda sem gravar: {6A:26} 7,0.');
+      expect(sent).toHaveLength(0);
+    });
     it('takes a grade to the class of whoever was named, whatever is in sight', async () => {
       answers({ ...GRADE, marks: [{ who: '9A:29', value: 7 }] });
       open('notas');
       await ask('o último da chamada do nono merece sete na prova');
       await screen.findByRole('button', { name: 'Gravar' });
-      expect(document.querySelector('.ta-answer strong')?.textContent).toBe('1 nota do 9A');
+      expect(document.querySelector('.ta-answer strong')?.textContent).toBe('Elisa Figueira 7,0');
       expect(document.querySelector('.ts-sheet h1')?.textContent).toMatch(/^9A/u);
     });
     it('answers a question, and says when the requests are over', async () => {
@@ -1074,6 +1211,8 @@ describe('the robot’s field', () => {
   });
 
   describe('with grades that were said', () => {
+    const TWO = 'Breno Figueira 8,0 e Camila Figueira 7,0';
+    const THREE = 'Breno Figueira 8,0, Camila Figueira 7,0 e Davi Figueira 5,0';
     const waiting = () => document.querySelector('.ta-answer strong')?.textContent;
     const press = (name: string) =>
       act(async () => void fireEvent.click(screen.getByRole('button', { name })));
@@ -1103,18 +1242,98 @@ describe('the robot’s field', () => {
     });
     it('answers what is asked while grades wait, and changes none of them', async () => {
       open('notas');
-      await say('na prova o 2 tirou 8', 'Mudar Breno de 7,0 para 8,0?');
+      await say('na prova o 2 tirou 8', 'Mudar Breno Barreto de 7,0 para 8,0?');
       await ask('o 2 tirou 7 na prova?');
       expect(await screen.findByText('Sim, Breno tem 7,0 em Prova.')).toBeTruthy();
       await press('Fechar');
-      expect(waiting()).toBe('Mudar Breno de 7,0 para 8,0?');
+      expect(waiting()).toBe('Mudar Breno Barreto de 7,0 para 8,0?');
+    });
+    /** Each grade that went to the school. */
+    const wentIn = async () => {
+      await press('Gravar');
+      await vi.waitFor(() => expect(sent).toHaveLength(1), 3000);
+      return (sent[0] as Extract<TeachersPortalChangeV1, { operation: 'marks' }>).marks.map(
+        ({ student, to }) => `${student}=${to}`,
+      );
+    };
+    it.each([
+      ['não, era o 27', 'Camila Figueira 7,0', ['1027=7']],
+      ['não, foi a Camila Figueira', 'Camila Figueira 7,0', ['1027=7']],
+      ['errei, é a Camila Figueira', 'Camila Figueira 7,0', ['1027=7']],
+      ['não, foi o 27 que tirou oito', 'Camila Figueira 8,0', ['1027=8']],
+      ['e foi oito e meio', 'Breno Figueira 8,5', ['1026=8.5']],
+      ['foi o 27 também', 'Breno Figueira 7,0 e Camila Figueira 7,0', ['1026=7', '1027=7']],
+    ])('takes a grade from who it was not: %s', async (said, now, marks) => {
+      asked.length = 0;
+      open('notas');
+      await say('na prova o 26 tirou 7', 'Breno Figueira 7,0');
+      await say(said, now);
+      expect(await wentIn()).toEqual(marks);
+      expect(asked).toHaveLength(0);
+    });
+    it('puts right only the last one that was said, or who is named, and not the others', async () => {
+      open('notas');
+      await say('na prova o 26 tirou 8', 'Breno Figueira 8,0');
+      await say('o 27 tirou 7', TWO);
+      await say('não, foi o 28', 'Breno Figueira 8,0 e Davi Figueira 7,0');
+      await say('não, o 26 foi 6', 'Breno Figueira 6,0 e Davi Figueira 7,0');
+      expect(await wentIn()).toEqual(['1026=6', '1028=7']);
+    });
+    it('asks who leaves when it may be either, and saves none before', async () => {
+      open('notas');
+      await say('na prova o 26 tirou 8 e o 27 tirou 7', TWO);
+      await ask('não, foi o 28');
+      expect(await screen.findByText('Quem sai, para Davi Figueira entrar?')).toBeTruthy();
+      await ask('grava');
+      expect(screen.getByText('Quem sai, para Davi Figueira entrar?')).toBeTruthy();
+      expect(sent).toEqual([]);
+      await say('a Camila', 'Breno Figueira 8,0 e Davi Figueira 7,0');
+      expect(await wentIn()).toEqual(['1026=8', '1028=7']);
+    });
+    it.each([
+      ['sim', 'Davi Figueira 5,0', ['1028=5']],
+      ['não', 'Breno Figueira 7,0 e Davi Figueira 5,0', ['1026=7', '1028=5']],
+    ])(
+      'asks whether the one before leaves, after a no with another grade: %s',
+      async (reply, now, marks) => {
+        open('notas');
+        await say('na prova o 26 tirou 7', 'Breno Figueira 7,0');
+        await ask('não, o 28 tirou 5');
+        expect(await screen.findByText('Tiro a nota de Breno Figueira?')).toBeTruthy();
+        await ask('grava');
+        expect(sent).toEqual([]);
+        await say(reply, now);
+        expect(await wentIn()).toEqual(marks);
+      },
+    );
+    it('takes one more grade with no no before it', async () => {
+      open('notas');
+      await say('na prova o 26 tirou 7', 'Breno Figueira 7,0');
+      await say('o 28 tirou 5', 'Breno Figueira 7,0 e Davi Figueira 5,0');
+    });
+    it('still asks which of them, when more than one is called so, and who it was not is out', async () => {
+      open('notas');
+      await say('na prova o 26 tirou 7', 'Breno Figueira 7,0');
+      await ask('não, foi a Camila');
+      expect(await screen.findByText('Qual Camila tirou 7,0?')).toBeTruthy();
+      expect(document.querySelector('.tr-field[data-waiting]')).toBeNull();
+      await say('Camila Figueira', 'Camila Figueira 7,0');
+      expect(await wentIn()).toEqual(['1027=7']);
+    });
+    it('gives up on one alone, and can have it back', async () => {
+      open('notas');
+      await say('na prova o 26 tirou 8 e o 27 tirou 7', TWO);
+      await ask('tira a Camila Figueira');
+      expect(await screen.findByText('Tirei a nota de Camila Figueira.')).toBeTruthy();
+      await press('Desfazer');
+      expect(waiting()).toBe(TWO);
     });
     it('goes back from the last grade it saved to the one before, and not to none', async () => {
       open('notas');
       const field = () => document.querySelector('.ta-answer')!.textContent;
       for (const [grade, asks] of [
-        ['7', '1 nota do 6A'],
-        ['8', 'Mudar Camila de 7,0 para 8,0?'],
+        ['7', 'Camila Figueira 7,0'],
+        ['8', 'Mudar Camila Figueira de 7,0 para 8,0?'],
       ] as const) {
         await say(`na prova o 27 tirou ${grade}`, asks);
         await press('Gravar');
@@ -1127,18 +1346,18 @@ describe('the robot’s field', () => {
     });
     it('gives back the grades that were given up on by mistake', async () => {
       open('notas');
-      await say('na prova o 2 tirou 8', 'Mudar Breno de 7,0 para 8,0?');
+      await say('na prova o 2 tirou 8', 'Mudar Breno Barreto de 7,0 para 8,0?');
       await ask('descarta');
       expect(await screen.findByText('1 nota descartada.')).toBeTruthy();
       await press('Desfazer');
-      expect(waiting()).toBe('Mudar Breno de 7,0 para 8,0?');
+      expect(waiting()).toBe('Mudar Breno Barreto de 7,0 para 8,0?');
     });
     it('asks whether to change the grade that is there, and only then does', async () => {
       open('notas');
       await ask('o 2 tirou 8 na prova?');
       await screen.findByText('Não, Breno tem 7,0 em Prova.');
       await press('Mudar para 8,0');
-      await vi.waitFor(() => expect(waiting()).toBe('Mudar Breno de 7,0 para 8,0?'));
+      await vi.waitFor(() => expect(waiting()).toBe('Mudar Breno Barreto de 7,0 para 8,0?'));
       expect(sent).toEqual([]);
       await press('Gravar');
       await vi.waitFor(() => expect(sent).toHaveLength(1), 3000);
@@ -1151,7 +1370,7 @@ describe('the robot’s field', () => {
       expect([location.hash, waiting()]).toEqual(['#sala', '28 notas do 6A']);
       await press('Descartar');
       await go('hoje');
-      await say('6A: na prova o 26 tirou 8 e o 27 tirou 7', '2 notas do 6A');
+      await say('6A: na prova o 26 tirou 8 e o 27 tirou 7', TWO);
       expect(location.hash).toBe('#sala');
       // Who is in the room already stays there, as many as they are.
       await say('todo mundo tirou 5 na prova', '28 notas do 6A');
@@ -1173,7 +1392,7 @@ describe('the robot’s field', () => {
     });
     it('takes a yes for what it asks, and not for the grades that wait', async () => {
       open('notas');
-      await say('na prova o 26 tirou 8 e o 27 tirou 7', '2 notas do 6A');
+      await say('na prova o 26 tirou 8 e o 27 tirou 7', TWO);
       await speak('Quem não fez a prova no norma água?');
       await screen.findByText('Você quis dizer?', {}, { timeout: 3000 });
       await speak('Sim.');
@@ -1183,21 +1402,21 @@ describe('the robot’s field', () => {
     });
     it('waits with them, whatever else happens, until the teacher says yes', async () => {
       open('notas');
-      await say('na prova o 26 tirou 8 e o 27 tirou 7', '2 notas do 6A');
+      await say('na prova o 26 tirou 8 e o 27 tirou 7', TWO);
       // Another page, a request that is not understood and its closing, and the Esc key.
       await go('semana');
-      expect(waiting()).toBe('2 notas do 6A');
+      expect(waiting()).toBe(TWO);
       await ask('não, o 28 tirou');
       fireEvent.click(await screen.findByLabelText('Fechar'));
       fireEvent.keyDown(screen.getByLabelText('Peça ao portal'), { key: 'Escape' });
-      expect(waiting()).toBe('2 notas do 6A');
+      expect(waiting()).toBe(TWO);
       await go('notas');
       // "Não" with a grade is one more grade, and not a no.
-      await say('o 28 tirou 5', '3 notas do 6A');
+      await say('o 28 tirou 5', THREE);
       // The page closes and opens again.
       cleanup();
       open('notas');
-      expect(waiting()).toBe('3 notas do 6A');
+      expect(waiting()).toBe(THREE);
       expect(sent).toEqual([]);
       await press('Gravar');
       await vi.waitFor(() => expect(sent).toHaveLength(1), 3000);
@@ -1212,19 +1431,19 @@ describe('the robot’s field', () => {
     });
     it('stays with them, and only says what is asked of another class', async () => {
       open('notas');
-      await say('na prova o 26 tirou 8', '1 nota do 6A');
+      await say('na prova o 26 tirou 8', 'Breno Figueira 8,0');
       await ask('como está o Breno Barreto do 8A?');
       expect(await screen.findByText(/^Breno Barreto \(8A\): /u)).toBeTruthy();
       expect(document.querySelector('.ts-sheet h1')!.textContent).toMatch(/^6A/u);
       fireEvent.click(screen.getByLabelText('Fechar'));
-      expect(waiting()).toBe('1 nota do 6A');
+      expect(waiting()).toBe('Breno Figueira 8,0');
     });
     describe('before the school opens, which is another page', () => {
       const asks =
         /^O 8A fica na sala 8\. Antes de abrir o mapa, quer gravar ou descartar as 2 notas/u;
       const askRoom = async () => {
         open('notas');
-        await say('na prova o 26 tirou 8 e o 27 tirou 7', '2 notas do 6A');
+        await say('na prova o 26 tirou 8 e o 27 tirou 7', TWO);
         await ask('qual é a sala do 8A?');
         expect(await screen.findByText(asks)).toBeTruthy();
         expect([location.hash, sent]).toEqual(['#notas', []]);
@@ -1257,7 +1476,7 @@ describe('the robot’s field', () => {
       it.each(['não', 'deixa pra lá', 'cancela'])('keeps them waiting, there: %s', async (none) => {
         await askRoom();
         await ask(none);
-        await vi.waitFor(() => expect(waiting()).toBe('2 notas do 6A'));
+        await vi.waitFor(() => expect(waiting()).toBe(TWO));
         expect([location.hash, sent]).toEqual(['#notas', []]);
       });
       it('has the rooms lit until something out of it is touched', async () => {
@@ -1277,7 +1496,7 @@ describe('the robot’s field', () => {
       });
       it('stays with the one that cannot be saved as it is', async () => {
         open('notas');
-        await say('na prova o 26 tirou 8 e o 27 tirou 70', '1 nota do 6A');
+        await say('na prova o 26 tirou 8 e o 27 tirou 70', 'Breno Figueira 8,0');
         await ask('onde fica o 8A?');
         await screen.findByText(/quer gravar ou descartar as 2 notas/u);
         await press('Gravar');
@@ -1288,11 +1507,11 @@ describe('the robot’s field', () => {
     });
     it('does not mix them with those of another assessment', async () => {
       open('notas');
-      await say('na prova o 26 tirou 8', '1 nota do 6A');
+      await say('na prova o 26 tirou 8', 'Breno Figueira 8,0');
       await ask('simulado: o 27 tirou 4');
       expect(await screen.findByText(/grave ou descarte as notas de Prova do 6A/u)).toBeTruthy();
       fireEvent.click(screen.getByLabelText('Fechar'));
-      expect(waiting()).toBe('1 nota do 6A');
+      expect(waiting()).toBe('Breno Figueira 8,0');
     });
     it('asks who each name of more than one student is, one after the other', async () => {
       open('notas');
@@ -1301,7 +1520,7 @@ describe('the robot’s field', () => {
       fireEvent.click(screen.getByRole('button', { name: /Breno Figueira Lima/u }));
       expect(await screen.findByText('Qual Davi tirou 7,0?')).toBeTruthy();
       fireEvent.click(screen.getByRole('button', { name: /Davi Figueira Lima/u }));
-      expect(waiting()).toBe('2 notas do 6A');
+      expect(waiting()).toBe('Breno Figueira 8,0 e Davi Figueira 7,0');
       expect(
         [...document.querySelectorAll('.tr-field[data-waiting]')].map(
           (cell) => cell.closest('tr')!.querySelector('th')!.textContent,
@@ -1321,7 +1540,7 @@ describe('the robot’s field', () => {
         '2º Breno de Moura Lima',
       ]);
       await say('o segundo', 'Qual Davi tirou 7,0?');
-      await say('Davi Figueira', '2 notas do 6A');
+      await say('Davi Figueira', 'Breno Moura de 7,0 para 8,0 e Davi Figueira 7,0');
       expect(over('[data-turned="true"] em')).toEqual([
         '8,0 Breno de Moura Lima',
         '7,0 Davi Figueira Lima',
@@ -1334,7 +1553,7 @@ describe('the robot’s field', () => {
       await say('na prova o Breno tirou 8', 'Qual Breno tirou 8,0?');
       // Another grade of one of them does not say whose this one is.
       await say('5 pro Breno Esteves', 'Qual Breno tirou 8,0?');
-      await say('8 pro Breno Figueira', '2 notas do 6A');
+      await say('8 pro Breno Figueira', 'Breno Esteves de 7,0 para 5,0 e Breno Figueira 8,0');
     });
     it('obeys the school when it does not want grades by the robot', async () => {
       SCHOOL.assistant = { ...SCHOOL.assistant, grades: false };

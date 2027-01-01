@@ -19,15 +19,16 @@ export type OnPage = {
     line: string;
     mood?: Mood;
     tip?: boolean;
-    cards?: readonly unknown[];
+    cards?: readonly Readonly<{ label: string }>[];
     /** The lesson it is about. */
     lesson?: { day: string; id?: string };
     /** Claude understood that it is to speak, or to be quiet. */
     aloud?: boolean;
   }>;
-  /** How many students answer it, and how many grades wait for the teacher. */
+  /** How many students answer it, how many grades wait for the teacher, and how many of them change another. */
   found: number;
   marks: number;
+  changed: number;
   /** The new activity that waits. */
   draft: Draft | null;
 };
@@ -66,6 +67,7 @@ function ofAnswer({ answer, found }: OnPage): AloudV1 {
   const { line, mood, cards, lesson } = answer;
   const own = (lesson && lessonOf(lesson)) ?? LINES[line];
   if (own) return own;
+  if (cards?.some(({ label }) => /^sim\b/iu.test(label))) return { say: 'confirm' };
   if (cards?.length) return { say: 'choose' };
   if (line.startsWith('Ninguém')) return { say: 'none' };
   if (mood === 'project') return { say: 'booked' };
@@ -74,7 +76,7 @@ function ofAnswer({ answer, found }: OnPage): AloudV1 {
 }
 /** The phrase for it, or nothing to say. */
 export function phraseOf(page: OnPage): AloudV1 | null {
-  const { answer, marks, draft } = page;
+  const { answer, marks, changed, draft } = page;
   // What the robot tells by itself is for the eyes.
   if (answer.tip || answer.kind === 'reading') return null;
   if (/^Não (?:entendi|ouvi)/u.test(answer.line)) return { say: 'unknown' };
@@ -83,5 +85,6 @@ export function phraseOf(page: OnPage): AloudV1 | null {
   if (answer.kind === 'saved') return { say: 'saved' };
   if (answer.kind === 'said') return ofAnswer(page);
   if (draft) return ofDraft(draft);
+  if (marks === 1 && changed === 1) return { say: 'change' };
   return marks ? counted('grades', marks) : null;
 }

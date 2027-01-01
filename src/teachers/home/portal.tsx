@@ -15,6 +15,7 @@ import { useBackClosesOverlayV1 } from '../../platform/back-closes-overlay-v1';
 import {
   classOf,
   classTerm,
+  classYear,
   clock,
   comingLessons,
   isMissing,
@@ -48,7 +49,7 @@ import {
 } from './assistant';
 import { heldFor, nameOf, otherFor, placeFor, useBookings, type Free } from './bookings';
 import { stoppedLine } from './changes';
-import { ClassBar, classesBeside, SubjectChoices, TermChoices } from './class-bar';
+import { ClassBar, classesBeside, SubjectChoices, TermChoices, type TermPicked } from './class-bar';
 import { ClassroomPage, GradesPage } from './class-pages';
 import { Finder } from './finder';
 import { HistoryDrawer, WHOLE_CLASS, type HistoryOf } from './history';
@@ -63,7 +64,7 @@ import { StudentPanel, type SetMark } from './panels';
 import { Recoveries } from './recoveries';
 import { Saving } from './saving';
 import { SchoolButton, useSchoolFlight } from './school-flight';
-import { useSeating } from './seating';
+import { useSeating, type Seating } from './seating';
 import { SeatingMap } from './seating-map';
 import { isTeachers } from './sheet';
 import { partToType, type Lens } from './standing';
@@ -71,7 +72,9 @@ import { StuckGrades } from './stuck';
 import { tipsFor } from './tips';
 import { Today } from './today';
 import { MainBar, Tabs, useBarsHeight } from './top-bar';
+import { YEAR_TERM } from './understand';
 import { UNSENT, useGrades, type Tell } from './use-grades';
+import { useYear } from './use-year';
 import { useWayOut } from './way-out';
 import { lessonIn, nextLesson, Week, type Deadline } from './week';
 import './home.css';
@@ -110,6 +113,22 @@ const whenOf = (group: string, now: number) => {
 };
 /** As many classes as are named one by one. */
 const FEW_CLASSES = 4;
+/** The map of a class or, while the robot asks whether it is to sit another way, that one: nobody is moved by hand
+ * meanwhile. */
+const asAsked = (
+  seating: ReturnType<typeof useSeating>,
+  { id }: SchoolClass,
+  plan: { group: string; seats: Seating } | undefined,
+) =>
+  plan?.group === id
+    ? {
+        ...seating,
+        seating: plan.seats,
+        onMove: () => undefined,
+        onUndo: undefined,
+        onAlphabetical: undefined,
+      }
+    : seating;
 /** What closes next: the teacher's activities, each with its classes, and the trimester. */
 function deadlinesOf(parts: Readonly<Record<string, readonly Part[]>>): Deadline[] {
   const today = isoOf(SCHOOL.today.date);
@@ -235,13 +254,22 @@ export function HomePortal({
     () => (nextLesson(now)?.lesson.group ?? SCHOOL.classes[0]!).id,
   );
   const [term, setTerm] = useState(termNow);
+  /** The whole year is seen in the place of a trimester; `term` goes on being where grades go. */
+  const [isYear, setIsYear] = useState(false);
+  const yearOf = useYear(isYear, classId, saved);
   /** The grades page is on the final recoveries, once they opened. */
   const [recovers, setRecovers] = useState(SCHOOL.recovery.state === 'open');
   const recovering = recovers && tab === 'notas' && SCHOOL.recovery.state !== 'ahead';
-  const termOf = useMemo(() => {
+  const trimesterOf = useMemo(() => {
     const terms = new Map(SCHOOL.classes.map(({ id }) => [id, classTerm(term, parts[id]!)]));
     return (id: string) => terms.get(id)!;
   }, [term, parts]);
+  /** What is seen of a class: the trimester or the year. */
+  const termOf = useMemo(() => {
+    if (!isYear) return trimesterOf;
+    const years = new Map(SCHOOL.classes.map(({ id }) => [id, classYear(parts[id]!, yearOf(id))]));
+    return (id: string) => years.get(id)!;
+  }, [isYear, trimesterOf, parts, yearOf]);
   const [partId, setPartId] = useState<string | null>(null);
   const [lens, setLens] = useState<Lens>('todos');
   const [studentId, setStudentId] = useState<string | null>(null);
@@ -253,9 +281,11 @@ export function HomePortal({
   const group = classOf(classId);
   const here = termOf(classId);
   const gone = marks.gone[classId]!.filter(
-    ({ move }) => move?.way === 'to' && move.term === here.id,
+    ({ move }) => !isYear && move?.way === 'to' && move.term === here.id,
   );
   const seating = useSeating(group, saved[classId]!);
+  const latestSeating = useRef(seating);
+  latestSeating.current = seating;
   const bookings = useBookings(tell);
   /** The lesson chosen in the week. */
   const [lesson, setLesson] = useState(() => nextLesson(now));
@@ -271,7 +301,8 @@ export function HomePortal({
   const assistant = useAssistant({
     grades: saved,
     group,
-    termOf,
+    termOf: trimesterOf,
+    isYear,
     part,
     page: tab,
     now,
@@ -283,7 +314,10 @@ export function HomePortal({
         forget();
         showClass(to.group, to.page);
       }
-      if (to.term) pickTerm(SCHOOL.terms.find(({ id }) => id === to.term));
+      // Over an answer that stays, it is that one that is asked again in the other trimester.
+      const pick = to.page ? pickTerm : atTop.pickTerm;
+      if (to.term)
+        pick(to.term === YEAR_TERM ? 'year' : SCHOOL.terms.find(({ id }) => id === to.term));
       if (to.part) setPartId(to.part);
       setLens(to.lens ?? 'todos');
       setStudentId(to.student ?? null);
@@ -295,6 +329,9 @@ export function HomePortal({
     },
     onSave: setMarks,
     onParts: setParts,
+    seating: seating.seating,
+    onSeats: async (seats) =>
+      (await seating.onArrange(seats)) ? () => latestSeating.current.onUndo?.() : null,
     onUndo: undo,
     onBook: ({ wish, weekday, gives }, group) => {
       const about = ({ resource, ...place }: (typeof bookings.mine)[number]) =>
@@ -428,12 +465,18 @@ export function HomePortal({
     setLens(next);
     setStudentId(null);
   };
-  /** Without one, the final recoveries, after the last. */
-  const pickTerm = (next: Term | undefined) => {
+  /** The final recoveries come after the last trimester. */
+  const pickTerm = (next: TermPicked) => {
     forget();
+    setIsYear(next === 'year');
     setRecovers(!next);
-    setTerm(next ?? SCHOOL.terms.at(-1)!);
+    setTerm(next === 'year' ? termNow() : (next ?? SCHOOL.terms.at(-1)!));
     pickLens('todos');
+  };
+  /** From the year, a student in one of its trimesters. */
+  const openTerm = (next: Term, student: string | null = studentId) => {
+    pickTerm(next);
+    setStudentId(student);
   };
   /** Touched on the page: who a grade is of, while the robot asks, or the student to open. */
   const pickStudent = (id: string | null) =>
@@ -451,9 +494,15 @@ export function HomePortal({
     pickClass(id);
     go('notas');
   };
-  const atTop = useTermAsked(tab, { term, pickTerm }, assistant);
+  const atTop = useTermAsked(tab, { term, isYear, pickTerm }, assistant);
   const terms = (
-    <TermChoices tab={tab} term={atTop.term} recovering={recovering} onChange={atTop.pickTerm} />
+    <TermChoices
+      tab={tab}
+      term={atTop.term}
+      isYear={atTop.isYear}
+      recovering={recovering}
+      onChange={atTop.pickTerm}
+    />
   );
   const subjects = <SubjectChoices group={group} onChange={pickClass} />;
   const flight = useSchoolFlight({
@@ -481,6 +530,7 @@ export function HomePortal({
       student={student}
       students={listed!}
       term={here}
+      onTerm={openTerm}
       onSetMark={setMarkHere}
       onVersions={showVersions}
       onStudent={setStudentId}
@@ -499,7 +549,7 @@ export function HomePortal({
     else await readNow();
     return null;
   };
-  const inPlace: Here = { group, term: here, valueAt: marks.valueAt };
+  const inPlace: Here = { group, term: trimesterOf(classId), valueAt: marks.valueAt };
   useBackClosesOverlayV1();
   useWayOut(
     () => {
@@ -600,7 +650,7 @@ export function HomePortal({
       case 'sala':
         return (
           <ClassroomPage
-            key={term.id}
+            key={here.name}
             {...shared}
             when={whenOf(classId, now)}
             lens={lens}
@@ -629,7 +679,7 @@ export function HomePortal({
             group={group}
             students={students}
             phone={phone}
-            {...seating}
+            {...asAsked(seating, group, assistant.answer.plan)}
           />
         );
       case 'notas':
@@ -650,6 +700,7 @@ export function HomePortal({
         ) : (
           <GradesPage
             {...shared}
+            onTerm={openTerm}
             oneByOne={typedPart}
             onOneByOne={setOneByOne}
             onMark={setPartId}

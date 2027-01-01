@@ -65,16 +65,21 @@ function Ruler({
           .join('')}
       />
       <path data-least="true" d={line(min, 0.42)} />
-      {[...labels, min].map((points) => (
-        <text
-          key={points}
-          x={Math.min(1000 - edge, Math.max(edge, at(points)))}
-          y={height * 0.78}
-          data-least={points === min}
-        >
-          {pointsText(points)}
-        </text>
-      ))}
+      {[...labels, min].map((points) => {
+        const text = pointsText(points);
+        // A 100,0 is wider than a 30,0.
+        const end = (edge * Math.max(4, text.length)) / 4;
+        return (
+          <text
+            key={points}
+            x={Math.min(1000 - end, Math.max(end, at(points)))}
+            y={height * 0.78}
+            data-least={points === min}
+          >
+            {text}
+          </text>
+        );
+      })}
     </svg>
   );
 }

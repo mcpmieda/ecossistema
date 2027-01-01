@@ -16,6 +16,7 @@ import {
 } from '../school';
 import { subjectName } from '../subjects';
 import { ALL, classTold, endOf, roomsOf, type Known } from './answers';
+import type { Waiting } from './correction';
 import { begun, endTold, isEnding, nameOf, type Period } from './measures';
 import { cardTold } from './new-work/draft';
 import { nameIn, standingOf } from './standing';
@@ -55,6 +56,23 @@ const PAGES: Readonly<Record<string, string>> = {
   mapa: 'o mapa de lugares',
   notas: 'a tabela de notas',
 };
+/** As many of the grades that wait as are told one by one. */
+const WAITING = 40;
+/** What the teacher may put right before it is saved, each by the class and the number. */
+function waitingTold({ label, part, marks, last }: Waiting): string {
+  const refOf = (number: number) => `{${label}:${number}}`;
+  const told = [...marks]
+    .slice(0, WAITING)
+    .map(
+      ([number, mark]) =>
+        `${refOf(number)} ${typeof mark === 'number' ? pointsText(mark) : (mark ?? 'apagar')}`,
+    );
+  const lately =
+    last.length && last.length < marks.size
+      ? ` As últimas ditas: ${last.map(refOf).join(', ')}.`
+      : '';
+  return `Notas que esperam o sim, em ${part} e ainda sem gravar: ${told.join('; ')}.${lately}`;
+}
 /** The hour, the teacher's classes and bookings, and what is in sight. */
 function nowLines(known: Known, page: string, part: Part | undefined): string[] {
   const { grades, group, termOf, inSight, now, booked } = known;
@@ -73,6 +91,7 @@ function nowLines(known: Known, page: string, part: Part | undefined): string[] 
         `${resource.name} em ${shortDay(day)}, ${clock(lesson.start)}, ${nameOf(lesson.group)}`,
     );
   const term = termOf(group.id);
+  const seen = known.isYear ? `no ano inteiro; nota vai no ${term.name}` : `no ${term.name}`;
   const parts = [...term.parts, ...(term.parallel ? [term.parallel] : [])].map(({ name, max }) =>
     max === null ? name : `${name} (${pointsText(max)})`,
   );
@@ -83,9 +102,10 @@ function nowLines(known: Known, page: string, part: Part | undefined): string[] 
     `Turmas do professor, de ${subjects.join(' e ')} (turma, quantos alunos e a sala da escola; ${everyone} alunos ao todo): ${classes.join(', ')}.`,
     `Reservas do professor: ${held.join('; ') || 'nenhuma'}. Recursos para reservar (id, nome): ${lent.join('; ') || 'nenhum'}.`,
     inSight
-      ? `Na tela: ${PAGES[page]} do ${nameOf(group)}, no ${term.name}. Avaliações dele (nome e valor): ${parts.join(', ') || 'nenhuma'}. O professor está em ${part?.name ?? 'nenhuma'}.`
-      : `Na tela: ${PAGES[page]}, e nenhuma turma. O trimestre da tela é o ${term.id}º.`,
+      ? `Na tela: ${PAGES[page]} do ${nameOf(group)}, ${seen}. Avaliações do ${term.name} (nome e valor): ${parts.join(', ') || 'nenhuma'}. O professor está em ${part?.name ?? 'nenhuma'}.`
+      : `Na tela: ${PAGES[page]}, e nenhuma turma, ${seen}.`,
     ...(known.work ? [cardTold(known.work)] : []),
+    ...(known.waiting ? [waitingTold(known.waiting)] : []),
     ...(known.isAloud ? ['Voz alta: ligada. A página fala um resumo do que você responde.'] : []),
   ];
 }
