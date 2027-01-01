@@ -4,7 +4,7 @@ import type { RuntimeEnv } from '../../../../env';
 import { HttpError } from '../../../../http/security';
 import type { GradebookPostgresTransactionalPortV1 } from '../../../persistence/postgres/postgres-database-v1';
 import { textOrNullV1, yesV1 } from '../agenda-v1';
-import { mustBeOpenV1, type PortalPersonV1 } from '../portal-v1';
+import { mustBeOpenV1, TeachersPortalClosedV1, type PortalPersonV1 } from '../portal-v1';
 import { graphDriveV1, type DriveItemV1, type SharingV1, type TeachersDriveV1 } from './drive-v1';
 import type { CloudBaseV1 } from './trail-v1';
 
@@ -15,21 +15,10 @@ import type { CloudBaseV1 } from './trail-v1';
 type DatabaseV1 = GradebookPostgresTransactionalPortV1;
 type Row = Record<string, unknown>;
 
-/** The one of the test year, at the beginning of the drive: in it the real ones are never touched. */
-const TEST_ROOT = 'TESTE DO PORTAL';
-
 export function teachersDriveV1(env: RuntimeEnv): TeachersDriveV1 {
   if (env.TEACHERS_DRIVE) return env.TEACHERS_DRIVE as TeachersDriveV1;
   if (!env.NOTAS_SITE_ID) throw new HttpError(503, 'Unavailable');
   return graphDriveV1(env, env.NOTAS_SITE_ID);
-}
-/** The folder that has those of the teachers; null while the school did not choose it. */
-export async function rootOfV1(
-  env: RuntimeEnv,
-  drive: TeachersDriveV1,
-  chosen: string | null,
-): Promise<string | null> {
-  return env.TEACHERS_CLOUD_TEST ? (await drive.ensure(null, TEST_ROOT)).id : chosen;
 }
 
 export type AccountV1 = {
@@ -167,23 +156,16 @@ export type CloudEntryV1 = {
 /** Of whom something sealed is: whoever gets another folder does not go on in the one before. */
 export const ownerOfV1 = ({ oid, folder }: CloudEntryV1) => `${oid} ${folder}`;
 
-/** The folder of who has none yet: the one that can only be theirs or, in the test year, a new one. */
+/** The folder of who has none yet: the one that can only be theirs. */
 async function findFolderV1(
-  env: RuntimeEnv,
   drive: TeachersDriveV1,
   database: DatabaseV1,
-  { oid, name, root, isNew }: { oid: string; name: string; root: string; isNew: boolean },
+  oid: string,
+  root: string,
 ): Promise<string | null> {
-  if (env.TEACHERS_CLOUD_TEST) {
-    const { id } = await drive.ensure(root, normalizeStudentNameV1(name));
-    await linkPairsV1(database, [{ oid, folder: id }], null);
-  } else {
-    // The Secretaria took it away: only they give another.
-    if (!isNew) return null;
-    const { inside } = await drive.look([], root);
-    const { sure } = await pairsOfV1(drive, inside, await accountsV1(database));
-    await linkPairsV1(database, sure, null);
-  }
+  const { inside } = await drive.look([], root);
+  const { sure } = await pairsOfV1(drive, inside, await accountsV1(database));
+  await linkPairsV1(database, sure, null);
   // What was linked, and not what was asked for: the folder may have become of somebody else meanwhile.
   const [linked] = await database.query<Row>(
     'SELECT pasta FROM gradebook.nuvem_professor WHERE oid=$1::uuid',
@@ -208,23 +190,22 @@ export async function enterCloudV1(
       LEFT JOIN gradebook.nuvem_professor n ON n.oid=c.oid`,
       [oid],
     );
-    await mustBeOpenV1(tx, person, oid, found);
+    await mustBeOpenV1(tx, person, oid, found).catch((cause: unknown) => {
+      // The files are the same in the test year: who has only that portal open has them too.
+      if (!(cause instanceof TeachersPortalClosedV1) || cause.testWeeks === null) throw cause;
+    });
     return found!;
   });
   const name = textOrNullV1(row.nome);
   if (name === null) return { state: 'closed', reason: 'no-folder' };
   if (!yesV1(row.is_on) && !person.admin) return { state: 'closed', reason: 'off' };
   const drive = teachersDriveV1(env);
-  const root = await rootOfV1(env, drive, textOrNullV1(row.root));
+  const root = textOrNullV1(row.root);
   if (!root) return { state: 'closed', reason: 'off' };
+  // One the Secretaria took away, only they give back.
   const folder =
     textOrNullV1(row.folder) ??
-    (await findFolderV1(env, drive, database, {
-      oid,
-      name,
-      root,
-      isNew: yesV1(row.is_new),
-    }));
+    (yesV1(row.is_new) ? await findFolderV1(drive, database, oid, root) : null);
   if (!folder) return { state: 'closed', reason: 'no-folder' };
   return {
     env,

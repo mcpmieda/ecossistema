@@ -4,6 +4,9 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { LiveEars } from '../../src/teachers/home/live/ears';
 import { useLive } from '../../src/teachers/home/live/use-live';
 
+const chime = vi.hoisted(() => vi.fn(async () => undefined));
+vi.mock('../../src/teachers/home/live/chime', () => ({ chime }));
+
 /** How long is waited for after each thing that is said. */
 const WAITS: Record<string, number> = { 'o 3 tirou': 3000 };
 vi.mock('../../src/teachers/home/live/turn', () => ({
@@ -13,6 +16,7 @@ vi.mock('../../src/teachers/home/live/turn', () => ({
 let told: Parameters<LiveEars['on']>[0];
 const ears = {
   ears: 'browser' as const,
+  rings: false,
   start: vi.fn(async () => undefined),
   next: vi.fn(),
   stop: vi.fn(),
@@ -40,8 +44,9 @@ beforeEach(() => {
   vi.useFakeTimers({
     toFake: ['setInterval', 'clearInterval', 'setTimeout', 'clearTimeout', 'performance'],
   });
-  for (const mock of [ears.start, ears.next, ears.stop, take, lost]) mock.mockClear();
+  for (const mock of [ears.start, ears.next, ears.stop, take, lost, chime]) mock.mockClear();
   take.mockImplementation(async () => true);
+  ears.rings = false;
 });
 afterEach(() => {
   cleanup();
@@ -155,6 +160,31 @@ it('is deaf while it is paused, and goes on when told to', async () => {
   act(() => live.current.start());
   act(() => told.open());
   expect(live.current.step).toBe('listening');
+});
+it('sounds once, as it is turned on, and opens the microphone only after it', async () => {
+  let end = () => {};
+  chime.mockImplementationOnce(() => new Promise((done) => (end = () => done(undefined))));
+  const live = begin();
+  await wait(100);
+  expect(ears.start).not.toHaveBeenCalled();
+  await act(async () => end());
+  expect(ears.start).toHaveBeenCalledTimes(1);
+  act(() => live.current.pause());
+  act(() => live.current.start());
+  expect(ears.start).toHaveBeenCalledTimes(2);
+  expect(chime).toHaveBeenCalledTimes(1);
+});
+it('opens no microphone when it is turned off while it sounds', async () => {
+  const live = begin();
+  act(() => live.current.stop());
+  await wait(100);
+  expect(ears.start).not.toHaveBeenCalled();
+});
+it('is silent where the phone makes a sound of its own', () => {
+  ears.rings = true;
+  begin();
+  expect(chime).not.toHaveBeenCalled();
+  expect(ears.start).toHaveBeenCalledTimes(1);
 });
 it('says why it cannot go on', () => {
   const live = begin();

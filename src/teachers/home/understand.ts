@@ -294,6 +294,18 @@ export function listIn(text: string): Listed | null {
   const { rest } = subjectIn(said.replace(list, `    ${between ?? ''}    `));
   return { labels, rest };
 }
+/** The first class of a request that is not of this teacher, as it was said, from what was found of it. */
+export function strangerIn(
+  all: Listed | null,
+  first: ReturnType<typeof classIn>,
+  open: SchoolClass,
+): string | undefined {
+  const isTheirs = (label: string) => SCHOOL.classes.some((group) => group.label === label);
+  if (all) return all.labels.find((label) => !isTheirs(label));
+  let one = first;
+  while (one.isSaid && one.group) one = classIn(one.rest, open);
+  return one.isSaid ? one.label : undefined;
+}
 
 /** What teachers call each kind of assessment. */
 const KIND_WORDS = [

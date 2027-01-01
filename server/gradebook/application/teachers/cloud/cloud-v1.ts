@@ -40,7 +40,7 @@ const shareBaseV1 = (folder: string, way: readonly string[], root: string): Clou
  * lets them do: to change it they open it there, with their own account. */
 async function onDriveBaseV1(entry: CloudEntryV1, from: string): Promise<CloudBaseV1> {
   const only = from.slice(CLOUD_ONEDRIVE_V1.length);
-  const [told] = entry.env.TEACHERS_CLOUD_TEST ? [] : await entry.drive.sharedWith([only]);
+  const [told] = await entry.drive.sharedWith([only]);
   if (!told || !isWithV1(told.people, entry)) throw new CloudRefusedV1('gone');
   return { ids: [], within: null, only, isReadOnly: true };
 }

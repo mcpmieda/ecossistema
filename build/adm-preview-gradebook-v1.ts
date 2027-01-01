@@ -692,7 +692,6 @@ async function createBackend(server: ViteDevServer) {
     ...schoolEnv,
     GRADEBOOK_DATABASE: school.testYearDatabaseV1(pg),
     PORTAL_SERVICE: { ...schoolEnv.PORTAL_SERVICE, ...testPortal.service },
-    TEACHERS_CLOUD_TEST: true,
   };
   const testYearAnswer = async (method: string, body: Buffer) => {
     const db = schoolEnv.GRADEBOOK_DATABASE;

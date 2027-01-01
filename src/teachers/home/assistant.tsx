@@ -43,7 +43,7 @@ import {
 import { askClaude, readFinals, tellAsked } from '../server';
 import { Face } from '../ui';
 import { readAction } from './actions';
-import { Unread, type Known } from './answers';
+import { notTheirs, Unread, type Known } from './answers';
 import { askedOf, LONGEST, numbersFor, withNames } from './asked';
 import { browserDictation } from './dictation';
 import { AloudButton } from './aloud/aloud-button';
@@ -75,6 +75,7 @@ import { headlineOf, type Draws } from './living/drawn';
 import { openAnswer, useAnswer } from './living/steps';
 import { isMove, moves } from './moves';
 import { asAsked } from './question-mark';
+import { setOf } from './question-text';
 import { recordedDictation } from './recording';
 import { agreedIn, chosenIn } from './replies';
 import type { Mood } from './robot/moods';
@@ -85,7 +86,7 @@ import { fluent } from './speech';
 import { firstName, nameIn, partToType, standingOf, withoutMark, type Lens } from './standing';
 import { TimeLeft } from './time-left';
 import { NEAR, type Tip } from './tips';
-import { NOTHING, type Came, type Card, type Page, type Reading } from './understand';
+import { isOnTheWay, NOTHING, type Came, type Card, type Page, type Reading } from './understand';
 import {
   AskingRow,
   ListeningRow,
@@ -274,8 +275,22 @@ const THANKS = [
 ];
 /** With nothing else to be known. */
 const ANSWERED: LiveRead = { hearing: null, isClear: true };
+/** "Voz ao vivo", "liga o modo ao vivo", "quero falar ao vivo": as the clip does. */
+const LIVE_WORDS = setOf(
+  `ao vivo voz modo o a em no na eu me ai robo por favor quero queria pode vamos bora liga ligar ligue ativa ativar abre abrir inicia
+  iniciar comeca comecar entra entrar coloca colocar bota botar usa usar fala falar conversa conversar`,
+);
+const goesLive = (said: string) =>
+  / ao vivo /u.test(` ${said} `) && said.split(' ').every((word) => LIVE_WORDS.has(word));
 const SHORTS = [...YES, ...NO, ...BACK, ...SHUT, ...HELLO, ...THANKS];
 const says = (answers: readonly RegExp[], text: string) => answers.some((one) => one.test(text));
+/** What is asked of a request that may have been another one: first why it is not answered as it was heard, when the
+ * page knows, as of a class or a year that is not theirs. */
+const doubtOf = ({ heard, alone }: Hearing): string => {
+  const why = heard.isLost ? notTheirs(heard.label) : alone.reading;
+  const asks = 'Você quis dizer?';
+  return typeof why === 'string' ? `${why} ${asks}` : asks;
+};
 /** "Pode gravar as notas", when it is asked what comes first. */
 const FIRST = {
   save: [/^(?:(?:sim|ok|pode|quero) )*(?:grav|salv)\w*(?: tudo| todas| elas| as notas)?$/u],
@@ -914,7 +929,7 @@ export function useAssistant({
         return { ...UNREAD, reading, did: action };
       }
       if (is === 'doubt') return UNREAD;
-      if (heard.isLost) return { ...UNREAD, reading: `${heard.label} não é uma turma sua.` };
+      if (heard.isLost) return { ...UNREAD, reading: notTheirs(heard.label) };
       return readIn(hearing, { known, page, before: talk.current, others, refused }, signal);
     };
     const found = await read().catch((cause: unknown) => {
@@ -925,7 +940,7 @@ export function useAssistant({
     if (signal.aborted) return null;
     if (found.asked && 'left' in found.asked) setLeft(found.asked.left);
     const ways = { ...hearing, others };
-    if (is === 'doubt') return offer('Você quis dizer?', text, ways);
+    if (is === 'doubt') return offer(doubtOf(hearing), text, ways);
     const came = settle(text.trim(), hearing, found);
     if (is !== 'guess' || !came.isDone) return came;
     const { target } = heard;
@@ -1145,7 +1160,10 @@ export function useAssistant({
       const isOfWork =
         (work.draft && replyIn(text, known, work.draft) !== null) ||
         workIn([text], known, work.draft) !== null;
-      const isSure = is === 'sure' && !heard.isLost && alone.isRead;
+      // Of a class that is not theirs, why not is what the page knows, also when it was only to open it.
+      const isSure = heard.isLost
+        ? alone.isRead || isOnTheWay(heard.said.request)
+        : is === 'sure' && alone.isRead;
       return { hearing, isClear: isOfWork || isSure };
     } catch (cause) {
       // It is of how the year ended, which is only read when it is asked.
@@ -1816,16 +1834,17 @@ function rowOf(assistant: Assistant, grades: Grades): Row {
 }
 
 const UNHEARD: Record<Unheard, string> = {
-  touch: 'Segure o microfone enquanto fala e solte para enviar.',
+  touch:
+    'Segure o microfone enquanto fala. Para falar sem segurar, toque no clipe e em Voz ao vivo.',
   silence: 'Não ouvi nada. Segure o microfone e fale de novo.',
   dropped: 'Áudio cancelado. Nada foi enviado.',
-  let: 'Microfone liberado. Toque nele para falar ao vivo, ou segure.',
-  refused: 'Sem a permissão não dá para ouvir. Segure o microfone para pedir de novo.',
+  let: 'Microfone liberado. Segure de novo para falar.',
+  refused: 'Sem a permissão não dá para ouvir. Tente de novo e toque em Permitir.',
   blocked:
-    'O navegador bloqueou o microfone. Libere no ícone ao lado do endereço do site e segure de novo.',
+    'O navegador bloqueou o microfone. Libere no ícone ao lado do endereço do site e tente de novo.',
   unavailable: 'Este navegador não consegue ouvir. Escreva o pedido aqui.',
   offline: 'Sem internet não dá para ouvir. Escreva ou tente de novo daqui a pouco.',
-  taken: 'Outro aplicativo está usando o microfone. Feche-o e segure de novo.',
+  taken: 'Outro aplicativo está usando o microfone. Feche-o e tente de novo.',
   over: 'Acabou o tempo de gravação de hoje. Escreva o pedido aqui.',
   away: 'Não consegui escrever o que você disse. Tente de novo.',
   cut: 'A gravação parou no meio. O que você disse está aqui: confira e envie.',
@@ -1869,8 +1888,9 @@ const LIVE_EARS = OWN_EARS && earsBeside(OWN_EARS, MOUTH);
 const NEAR_MS = 15_000;
 /** Why it listens no more. */
 const LIVE_LOST: Record<Lost | 'silence', string> = {
-  asking: 'Microfone liberado. Toque de novo para falar ao vivo.',
-  silence: 'Parei de ouvir: foram 2 minutos sem pedido. Toque no microfone para voltar.',
+  asking: 'Microfone liberado. Toque no clipe e em Voz ao vivo de novo.',
+  silence:
+    'Parei de ouvir: foram 2 minutos sem pedido. Para voltar, toque no clipe e em Voz ao vivo.',
   refused: UNHEARD.refused,
   blocked: UNHEARD.blocked,
   unavailable: UNHEARD.unavailable,
@@ -1915,19 +1935,25 @@ function FieldEnd({
   voice,
   isEmpty,
   isReading,
+  onLive,
   onFile,
 }: Readonly<{
   voice: Voice;
   isEmpty: boolean;
   isReading: boolean;
+  onLive: (() => void) | null;
   onFile: (file: File) => void;
 }>) {
   const isSpoken = voice.listening || (voice.offered && isEmpty && !isReading);
   return (
     <>
-      {SCHOOL.assistant.grades && !voice.listening ? (
-        <Clip isDisabled={isReading} onFile={onFile} />
-      ) : null}
+      {voice.listening ? null : (
+        <Clip
+          isDisabled={isReading}
+          onLive={onLive}
+          onFile={SCHOOL.assistant.grades ? onFile : null}
+        />
+      )}
       {isSpoken ? (
         <MicButton voice={voice} />
       ) : (
@@ -1990,6 +2016,10 @@ export function AssistantBar({
       const line = `Oi, ${SCHOOL.teacher.first}! Pergunte das suas turmas ou diga as notas.`;
       return assistant.note(line, 'greet');
     }
+    if (live.offered && goesLive(bare(request))) {
+      setText('');
+      return live.start();
+    }
     // What was not understood stays there, to be put right or sent again.
     const isDone = await assistant.ask(left, made);
     unmet.current = isDone ? '' : request;
@@ -2007,10 +2037,7 @@ export function AssistantBar({
       void send(asked, { spoken: { ...spoken, others: others.map((one) => asAsked(one)) } });
     },
     words: () => expectedWords(assistant.known),
-    unheard: (why) => {
-      if (why === 'touch' && live.offered) return live.start();
-      assistant.note(UNHEARD[why], UNHEARD_MOODS[why], TO_READ.has(why));
-    },
+    unheard: (why) => assistant.note(UNHEARD[why], UNHEARD_MOODS[why], TO_READ.has(why)),
   });
   const live = useLive(LIVE_EARS, {
     words: () => expectedWords(assistant.known),
@@ -2177,6 +2204,7 @@ export function AssistantBar({
                 voice={voice}
                 isEmpty={!text.trim()}
                 isReading={reading}
+                onLive={live.offered ? live.start : null}
                 onFile={(file) => void assistant.attach(file)}
               />
             )}
