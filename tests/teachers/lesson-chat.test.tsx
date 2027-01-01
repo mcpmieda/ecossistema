@@ -97,6 +97,7 @@ function robot(page = 'notas') {
       onSeatsBack: undefined,
       onOpen: () => undefined,
       onSave: () => true,
+      onSaveMany: () => null,
       onBook: () => ({ line: '' }),
       onParts: () => undefined,
       onNear: () => undefined,
@@ -340,29 +341,44 @@ describe('what the robot writes for a lesson', () => {
     expect(answer().line).not.toBe('Qual é o título?');
   });
   it('leaves to the file that is open what may be of it, and has the rest', async () => {
-    const hand = {
-      ask: vi.fn(async (text: string) =>
-        text.includes('dessa') ? { line: 'Fiz a prova B.', by: 'page', cost: 0 } : null,
-      ),
+    let isOpen = true;
+    const took = vi.fn(async (text: string) =>
+      text.includes('dessa') ? { line: 'Fiz a prova B.', by: 'page' as const, cost: 0 } : null,
+    );
+    lendHand({
+      ask: took,
       undo: () => null,
       isOfFiles: () => true,
       mayBeOfFiles: () => true,
       isAtOnce: () => false,
-      hasOpen: () => true,
+      hasOpen: () => isOpen,
+      notice: () => null,
+      review: () => null,
       folder: () => null,
       drop: () => undefined,
-    };
-    lendHand(hand as never);
+    });
     const { ask, answer } = robot('nuvem');
     await ask('faz uma prova B dessa mesma coisa, só troca a ordem das questões');
     expect(answer().line).toBe('Fiz a prova B.');
     await ask('faz um texto sobre amizade');
-    expect(hand.ask).toHaveBeenCalledTimes(2);
+    expect(took).toHaveBeenCalledTimes(2);
     expect(asked).toHaveLength(1);
     // With only the folder open, it is for the sheet at once.
-    hand.hasOpen = () => false;
+    isOpen = false;
     await ask('faz um texto sobre coragem');
-    expect(hand.ask).toHaveBeenCalledTimes(2);
+    expect(took).toHaveBeenCalledTimes(2);
     lendHand(null);
+  });
+  it('has only the paper when only that is asked for, saved, and is written under the title after', async () => {
+    const { ask, answer, title, lesson } = robot('folha');
+    await ask('cria a avaliação do trimestre, só o cabeçalho por enquanto');
+    expect(asked).toEqual([]);
+    expect(title()).toBe(`AVALIAÇÃO ${ENDS}`);
+    expect(lesson().sheet).toHaveLength(1);
+    expect(answer().line).toBe(`Só o cabeçalho, com a folha em branco. ${THERE}`);
+    expect(NUVEM.all()).toHaveLength(1);
+    await ask('faz cinco questões sobre crase');
+    expect(asked).toMatchObject([{ sheet: [{ id: 1, piece: { is: 'title' } }] }]);
+    expect(title()).toBe(`AVALIAÇÃO ${ENDS}`);
   });
 });

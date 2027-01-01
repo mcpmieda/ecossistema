@@ -280,10 +280,15 @@ describe('the requests that are the same', () => {
       did: { do: 'student', who: ['Zoroastro', '6A:2'], when: '', part: '', of: '', open: false },
       moment: {
         ...reads({ unknown: ['Zoroastro'], extra: 'o Zoroastro é' }),
-        voice: { others: ['o Oroastro é melhor que o Breno'], quiet: null },
+        voice: {
+          others: ['o Oroastro é melhor que o Breno'],
+          quiet: null,
+          dropped: ['quem é o Breno de Lima'],
+        },
       },
     });
-    const { words, safe } = (await read())[0]!.cases[0]!;
+    const { words, safe, moment } = (await read())[0]!.cases[0]!;
+    expect(moment?.voice?.dropped).toEqual(['quem é o Breno de Lima']);
     expect(words.text).toContain('Zoroastro');
     expect(safe).toMatchObject({
       text: 'o (palavra) é melhor que o {6A:2}',

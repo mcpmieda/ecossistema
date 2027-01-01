@@ -99,7 +99,7 @@ export type Lesson = {
   group: SchoolClass;
 };
 type DayOff = Pick<TeachersPortalV1['daysOff'][number], 'kind' | 'text'>;
-type School = {
+export type School = {
   year: number;
   /** The ones the teacher may look at, the newest first, and the one the portal opens on. */
   years: readonly number[];

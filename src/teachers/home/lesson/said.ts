@@ -1,6 +1,4 @@
 import { plainV1 } from '../../../../shared/teachers/names-v1';
-import { SUBJECTS } from '../../subjects';
-import { setOf } from '../wordings';
 import type { Look } from './paper';
 
 /*
@@ -11,7 +9,8 @@ const WRITES =
   'faz|faca|fazer|cria|crie|criar|monta|monte|montar|escreve|escreva|escrever|elabora|elabore|elaborar|prepara|prepare|preparar|gera|gere|gerar|quero|queria|preciso de';
 /** "A primeira atividade" is one of the school's own titles. */
 const ORDINAL = String.raw`(?:primeir|segund|terceir|quart|quint|sext)[ao]|\d+ ?[aªoº]`;
-const SMALL = String.raw`[ao]|pra|para|mim|gente|ai|uma?|outr[oa]|mais|nov[oa]|boa|bom|lista|de|\d+|duas?|dois|tres|quatro|cinco|seis|sete|oito|nove|dez|quinze|vinte|${ORDINAL}`;
+const NUMBER = String.raw`\d+|uma?|duas?|dois|tres|quatro|cinco|seis|sete|oito|nove|dez|onze|doze|quinze|vinte|trinta`;
+const SMALL = `[ao]|pra|para|mim|gente|ai|outr[oa]|mais|nov[oa]|boa|bom|lista|de|${NUMBER}|${ORDINAL}`;
 const IS_NEXT = new RegExp(String.raw`\b(?:${ORDINAL}) atividade\b`, 'u');
 const WHAT =
   'prova|provinha|simulado|avaliacao|atividades?|trabalho|trabalhinho|folha de (?:exercicios|atividades|questoes)|exercicios?|questoes|questao|perguntas|plano de aula|textos?|textinho';
@@ -20,12 +19,21 @@ const ORDER = new RegExp(
   'u',
 );
 /** What it is about, or how it is answered: only what is written has that. */
-const INSIDE =
-  /\b(?:sobre|acerca|gabarito|multipla escolha|de marcar|(?:\d+|\w+) (?:questoes|perguntas|exercicios|aulas))\b/u;
+const INSIDE = [
+  /\b(?:sobre|acerca|gabarito|multipla escolha|de marcar)\b/u,
+  new RegExp(String.raw`\b(?:${NUMBER}) (?:questoes|perguntas|exercicios|aulas)\b`, 'u'),
+];
+const isInside = (said: string) => INSIDE.some((one) => one.test(said));
+/** "Só o cabeçalho por enquanto": the paper of the school, for the teacher to write on. */
+const BLANK = [
+  /\bso (?:com )?(?:o |um )?cabecalho\b/u,
+  /\b(?:folha|prova|atividade|avaliacao) em branco\b/u,
+  /\bsem (?:as |nenhuma )?quest(?:oes|ao)\b/u,
+];
 const OF_ITSELF =
   /^(?:plano de aula|textos?|textinho|folha de \w+|questoes|questao|perguntas|exercicios?)$/u;
 /** What may have a column for its grade too. */
-const MAY_BE_GRADED = /^(?:atividade|trabalho|trabalhinho)$/u;
+const MAY_BE_GRADED = /^(?:atividades?|trabalho|trabalhinho|exercicios?)$/u;
 const WORTH = /\b(?:val(?:e|endo|er)|pontos?)\b/u;
 /** What only a column has: how much it is worth, its day and its name. */
 const DATED = /\b(?:amanha|hoje|dia \d+|semana que vem|ate (?:[ao] )?\w+)\b/u;
@@ -33,43 +41,28 @@ const WEEKDAY =
   /\b(?:pra|para|n[ao]) (?:[ao] )?(?:proxim[ao] )?(?:segunda|terca|quarta|quinta|sexta|sabado)\b/u;
 const CALLED = /\b(?:chamad[ao]|intitulad[ao]|nome)\b/u;
 const isOfColumn = (said: string) => [WORTH, DATED, WEEKDAY, CALLED].some((one) => one.test(said));
-/** What says nothing of what it is about: the subject, the class, the trimester and where it is done. */
-const NO_TOPIC = setOf(
-  `artes lingua ed fisica religiao de da do das dos e a o as os um uma pra para pro por mim gente eles elas aqui ai agora favor robo
-  turma turmas sala casa classe aula grupo ano anos sexto setimo oitavo nono trimestre tri primeiro segundo terceiro meu minha meus
-  minhas todos todas no na nos nas recuperacao revisao`,
-);
-function hasTopic(rest: string): boolean {
-  const subjects = setOf(
-    plainV1(
-      Object.values(SUBJECTS)
-        .map(({ name }) => name)
-        .join(' '),
-    ),
-  );
-  return rest
-    .split(' ')
-    .some((word) => /^[a-z]{3,}$/u.test(word) && !NO_TOPIC.has(word) && !subjects.has(word));
-}
 
+const wordsOf = (text: string) => plainV1(text).replace(/[^a-z0-9ªº]+/gu, ' ');
+/** Whether only the paper is asked for, with nothing written in it. */
+export function isBlank(text: string): boolean {
+  const said = wordsOf(text);
+  return BLANK.some((one) => one.test(said)) && !isInside(said);
+}
 /** Whether something new is asked to be written. "Cria uma atividade" may be to have the column of its grade: what it is
- * worth, its day or its name are of that; what it is about, of this; and with the subject alone only the teacher knows
- * (`doubt`). */
+ * worth, its day or its name are of that; what it is about, of this; and of "uma atividade de arte", or "de leitura", only
+ * the teacher knows (`doubt`). */
 export function lessonIn(text: string): 'sheet' | 'doubt' | null {
-  const said = plainV1(text).replace(/[^a-z0-9ªº]+/gu, ' ');
+  const said = wordsOf(text);
   const order = ORDER.exec(said);
   if (!order) return null;
   const what = order.groups!.what!;
-  const rest = said.slice(order.index + order[0].length);
-  const isOf = /^ d[aeo]s? \w/u.test(rest);
-  const isInside = INSIDE.test(said);
-  if (!MAY_BE_GRADED.test(what))
-    return isInside || (!WORTH.test(said) && (OF_ITSELF.test(what) || isOf)) ? 'sheet' : null;
-  if (isOfColumn(said)) return null;
-  if (isInside || IS_NEXT.test(order[0])) return 'sheet';
+  if (MAY_BE_GRADED.test(what) && isOfColumn(said)) return null;
+  if (isBlank(text) || isInside(said) || IS_NEXT.test(order[0])) return 'sheet';
+  const isOf = /^ d[aeo]s? \w/u.test(said.slice(order.index + order[0].length));
+  if (what === 'atividade') return isOf ? 'doubt' : null;
   // "Um trabalho de maquete" is no paper.
-  if (what !== 'atividade' || !isOf) return null;
-  return hasTopic(rest) ? 'sheet' : 'doubt';
+  if (what.startsWith('trabalh') || WORTH.test(said)) return null;
+  return OF_ITSELF.test(what) || isOf ? 'sheet' : null;
 }
 /** What is done on the page by itself, for nothing. */
 const KEY = /\b(?:esconde|tira|oculta|mostra|mostre|cade)\b.*\b(?:gabarito|respostas)\b/u;

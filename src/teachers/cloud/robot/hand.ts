@@ -34,6 +34,10 @@ export type FilesHand = {
       onStep: (line: string) => void;
     },
   ) => Promise<FilesAnswer | null>;
+  /** The next thing that is wrong in the test that is open and was not told yet; each is told once. */
+  readonly notice: () => string | null;
+  /** Claude looks for more of them, once for each test; null when there is nothing to look in. */
+  readonly review: () => Promise<void> | null;
   /** Goes back on what it changed in the text that is open and was not saved, when that was later than `since`. */
   readonly undo: (since: number) => FilesAnswer | null;
   /** Whether it is of the files for sure, and whether it may be. */

@@ -15,7 +15,7 @@ import { readWords } from '../../src/teachers/cloud/robot/words';
 import { documentsOf } from '../../src/teachers/home/lesson/document';
 import { LessonPage } from '../../src/teachers/home/lesson/lesson-page';
 import { laidOut, passesOne, USUAL } from '../../src/teachers/home/lesson/paper';
-import { keyIn, lessonIn, lookIn } from '../../src/teachers/home/lesson/said';
+import { isBlank, keyIn, lessonIn, lookIn } from '../../src/teachers/home/lesson/said';
 import { useLesson } from '../../src/teachers/home/lesson/use-lesson';
 import { filesIn } from '../../src/teachers/home/papers/zip';
 import { SCHOOL } from '../../src/teachers/school';
@@ -79,7 +79,10 @@ describe('what is asked to be written', () => {
   ])('and not %s', (text) => expect(lessonIn(text)).toBeNull());
   it.each([
     ['faz uma atividade sobre fração', 'sheet'],
-    ['faz uma atividade de crase', 'sheet'],
+    ['faz uma atividade sobre leitura', 'sheet'],
+    ['cria exercícios da página 15', 'sheet'],
+    ['cria mais uma avaliação do 6º, só o cabeçalho por enquanto', 'sheet'],
+    ['faz uma prova em branco', 'sheet'],
     ['faz uma atividade sobre fração pro 7A', 'sheet'],
     ['faz uma folha de exercícios sobre adjetivos', 'sheet'],
     ['cria um trabalho sobre a Semana de 22', 'sheet'],
@@ -96,13 +99,28 @@ describe('what is asked to be written', () => {
     ['faz uma atividade sobre fração pra sexta', null],
     ['cria uma atividade chamada Cores, cinco questões', null],
     ['cria um trabalho de maquete', null],
+    ['cria exercícios da página 15 valendo dois vírgula cinco pra segunda-feira', null],
+    ['faz exercícios de fração valendo 3', null],
+    ['cria uma atividade chamada Jogos só com o nome por enquanto', null],
+    ['cria uma atividade valendo 2 pontos pra sexta, só o título', null],
+    ['cria uma atividade de arte valendo 5, só o nome por enquanto', null],
+    ['cria uma atividade valendo 5, só o cabeçalho', null],
+    ['cria uma prova valendo 10, só o cabeçalho', 'sheet'],
     ['cria uma atividade pro 7A', null],
     ['cria uma atividade de arte', 'doubt'],
+    ['faz uma atividade de leitura', 'doubt'],
     ['cria uma atividade de arte pro 7A', 'doubt'],
     ['faz uma atividade de educação física do sexto ano', 'doubt'],
   ])('tells the sheet from the column of a grade: %s', (text, what) =>
     expect(lessonIn(text)).toBe(what),
   );
+  it('is only the paper when nothing is to be written in it', () => {
+    expect(isBlank('cria mais uma avaliação do 6º, só o cabeçalho por enquanto')).toBe(true);
+    expect(isBlank('faz uma prova só com o título')).toBe(false);
+    expect(isBlank('cria a avaliação do trimestre sem questões')).toBe(true);
+    expect(isBlank('faz uma prova sobre o relevo, dez questões')).toBe(false);
+    expect(isBlank('põe uma linha em branco na 3')).toBe(false);
+  });
   it('shows and hides the answers', () => {
     expect(keyIn('esconde o gabarito')).toBe('hide');
     expect(keyIn('mostra as respostas aí')).toBe('show');

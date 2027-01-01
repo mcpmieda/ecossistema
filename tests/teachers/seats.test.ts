@@ -213,7 +213,13 @@ const robot = () => {
       onSeats,
       onOpen,
     },
-    ...{ onSave: () => true, onBook: () => ({ line: '' }), onParts: () => undefined, onSeatsBack },
+    ...{
+      onSave: () => true,
+      onSaveMany: () => null,
+      onBook: () => ({ line: '' }),
+      onParts: () => undefined,
+      onSeatsBack,
+    },
     student: null,
     lesson: renderHook(useLesson).result.current,
   };

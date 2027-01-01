@@ -15,8 +15,8 @@ export type DocumentOrder =
   | { readonly do: 'tell'; readonly line: string }
   /** What is still to be said, which goes after what `begins`. */
   | { readonly do: 'ask'; readonly line: string; readonly begins: string }
-  /** To be changed, with nothing said yet of what. */
-  | { readonly do: 'open' }
+  /** To be changed, with nothing said yet of what; or to be looked through for what is wrong in it. */
+  | { readonly do: 'open' | 'review' | 'sum' }
   | { readonly do: 'save' | 'forget' }
   /** With no name it is asked for. */
   | { readonly do: 'save-as'; readonly name: string };
@@ -65,25 +65,42 @@ function unquoted(text: string): string {
 }
 const capital = (text: string) => text.charAt(0).toLocaleUpperCase('pt-BR') + text.slice(1);
 
-/** "3.", "3)", "03 -", "Questão 3". */
+/** "3.", "3)", "03 -", "04 _", "Questão 3". */
 const QUESTION = new RegExp(
   String.raw`^\s*${any(
     String.raw`quest(?:ao|oes)\s*(?:n[o.º°]*\s*)?(\d{1,2})\b`,
-    String.raw`(\d{1,2})\s*(?:[.)ºª°:–-]|\s-)`,
+    String.raw`(\d{1,2})\s*(?:[.)ºª°:–-]|\s-|_(?!\s*_))`,
   )}`,
   'u',
 );
 /** What goes with a question and not with the end of the page: the ways to answer and the lines for it. */
 const OF_QUESTION = new RegExp(
   String.raw`^\s*${any(
-    String.raw`\(?\s*[a-e]\s*[).–-]`,
+    // "B    A Argentina", with only a space after the letter.
+    String.raw`\(?\s*(?:[a-e](?:\s*[).–-]|\s{2}|\t)|[f-j]\s*\))`,
     String.raw`\(\s*\)`,
-    String.raw`[_.\s-]{4,}$`,
+    String.raw`(?:.*_{4}|[_.\s-]{4,}$)`,
     String.raw`[ivx]+\s*[).-]`,
   )}`,
   'iu',
 );
-type Question = { readonly number: number; readonly lines: readonly Line[] };
+export type Question = {
+  readonly number: number;
+  /** Up to the next one. */
+  readonly lines: readonly Line[];
+  /** What is only of it: after where it is answered comes the text of the next ones. Null when nothing tells. */
+  readonly own: readonly Line[] | null;
+};
+const OF_BEFORE = /^\W*(?:disponivel|fonte|acesso|adaptad[oa])\b/u;
+const isAnswer = ([, text, mark]: Line) => OF_QUESTION.test(mark ?? beside(text));
+/** Without where to answer, one more line is what it is about; more of them may be the text of the next ones. */
+function ownOf(lines: readonly Line[]): readonly Line[] | null {
+  const last = lines.reduce((found, line, at) => (at > 0 && isAnswer(line) ? at : found), 0);
+  // Where a text came from is of what is before it, and not of the next ones.
+  if (last > 0)
+    return OF_BEFORE.test(beside(lines[last + 1]?.[1] ?? '')) ? null : lines.slice(0, last + 1);
+  return lines.filter(([, text]) => text.trim()).length <= 2 ? lines : null;
+}
 /** The questions of the document, each with its lines. */
 export function questionsOf(lines: readonly Line[]): Question[] {
   const starts = lines.flatMap(([, text, mark], index) => {
@@ -92,12 +109,19 @@ export function questionsOf(lines: readonly Line[]): Question[] {
   });
   return starts.map(({ number, index }, at) => {
     const next = starts[at + 1]?.index;
-    if (next !== undefined) return { number, lines: lines.slice(index, next) };
-    const rest = lines.slice(index + 1);
-    const end = rest.findIndex(([, text, mark]) => !OF_QUESTION.test(mark ?? beside(text)));
-    return { number, lines: lines.slice(index, end < 0 ? undefined : index + 1 + end) };
+    if (next !== undefined) {
+      const all = lines.slice(index, next);
+      return { number, lines: all, own: ownOf(all) };
+    }
+    const end = lines.slice(index + 1).findIndex((line) => !isAnswer(line));
+    const last = lines.slice(index, end < 0 ? undefined : index + 1 + end);
+    return { number, lines: last, own: last };
   });
 }
+const QUESTION_AS_IT_IS = /^\s*(?:quest[ãa]o\s*)?\d{1,2}\s*[.)ºª°:–_-]*\s*/iu;
+/** As much of it as tells it from another. */
+const BEGINS = 45;
+const together = (all: readonly string[]) => new Intl.ListFormat('pt-BR').format(all);
 const PLACES = ['primeira', 'segunda', 'terceira', 'quarta', 'quinta', 'sexta'];
 /** Which question was said: by its number, or by its place. */
 function questionIn(words: string, all: readonly Question[]): Question | null {
@@ -140,6 +164,126 @@ function questionsIn(words: string, all: readonly Question[]): Question[] | null
     .filter((word) => word && word !== 'e')
     .map((word) => questionIn(word, all));
   return some.length && some.every((one) => one !== null) ? [...new Set(some)] : null;
+}
+
+/** "Tira a 17", that is not there, or "a 6", of which there are two: which of them it is, the page asks. */
+const NTHS = ['primeira', 'segunda', 'terceira'];
+const OF_SAME = whole(
+  String.raw`tira das questoes (\d{1,2}):? (?:e |foi )?a (${NTHS.join('|')}|ultima)`,
+);
+const beginsOf = ({ lines: [line] }: Question) => {
+  const text = line![1].replace(QUESTION_AS_IT_IS, '').replace(/\s+/gu, ' ').trim();
+  return text.length > BEGINS ? `${text.slice(0, BEGINS).trimEnd()}…` : text;
+};
+function whichOne({ plain }: Said, all: readonly Question[]): DocumentOrder | null {
+  const [, which, nth] = OF_SAME.exec(plain) ?? [];
+  if (which) {
+    const same = all.filter(({ number }) => number === Number(which));
+    const one = same.at(NTHS.indexOf(nth!));
+    return one?.own ? without([one], all) : null;
+  }
+  const words = TAKES.exec(plain);
+  const said = Number(inDigitsV1(words?.[2] ?? ''));
+  // Without at least these, they may be of something else.
+  if (!said || all.length < 3) return null;
+  const same = all.filter(({ number }) => number === said);
+  if (same.length === 1) return null;
+  if (same.length) {
+    const each = same.map((one, at) => `a ${NTHS[at] ?? 'última'} começa com “${beginsOf(one)}”`);
+    const line = `Há ${same.length} questões ${said}: ${together(each)}. Qual delas?`;
+    return { do: 'ask', line, begins: `tira das questões ${said}: ` };
+  }
+  const numbers = all.map(({ number }) => number);
+  const [before, after] = [
+    Math.max(...numbers.filter((one) => one < said)),
+    numbers.find((one) => one > said),
+  ];
+  const line = after
+    ? `Não há questão ${said}: da ${before} passa para a ${after}. Qual delas eu tiro?`
+    : `Não há questão ${said}: a última é a ${numbers.at(-1)}. Qual eu tiro?`;
+  return { do: 'ask', line, begins: 'tira a questão ' };
+}
+/** "Tira a do lead": the only question that has that in it. Of two of them it asks, and with none Claude looks for it. */
+const OF_WORD = whole(
+  String.raw`(?:tir|apag|remov|exclu|delet)[a-z]* a (?:(?:questao|pergunta) )?(?:d[aeo]s? |sobre (?:[ao]s? )?|que fala d[aeo]s? )(\S+(?: \S+){0,3})`,
+);
+/** Of the page, or of a picture, and not of what is written. */
+const IS_PLACE = asWords(
+  'fim|final|meio|comeco|inicio|frente|lado|cima|baixo|topo|ultim[oa]|primeir[oa]|figura|foto|imagem|desenho|tabela|quadro|prova|pagina|folha|cabecalho|gabarito',
+);
+function byWord({ plain }: Said, all: readonly Question[]): DocumentOrder | null {
+  const word = OF_WORD.exec(plain)?.[1];
+  if (!word || word.length < 4 || /\d/u.test(inDigitsV1(word)) || IS_PLACE.test(word)) return null;
+  const having = all.filter(({ own, lines }) =>
+    (own ?? lines).some(([, text]) => placesOf(text, word).length > 0),
+  );
+  const [one, ...others] = having;
+  if (!one) return null;
+  if (!others.length) return one.own && without([one], all);
+  if (others.length > 2) return null;
+  const each = having.map((each) => `a ${each.number}, que começa com “${beginsOf(each)}”`);
+  return {
+    do: 'ask',
+    line: `Há ${having.length} com “${word}”: ${together(each)}. Qual delas?`,
+    begins: 'tira a questão ',
+  };
+}
+
+/** "A numeração", "os números", put right one after the other, each where it is. */
+const NUMBERS = whole(
+  String.raw`(?:arrum|acert|corrig|ajeit|consert|organiz|refaz|renumer|numer)[a-z]*(?: (?:a numeracao|os numeros|as questoes|tudo|certo|direito|direto|de novo|d?a prova|da(?:s questoes)?|em seguida|em ordem|na ordem|sem trocar a ordem|de (?:1|um) a (\d{1,2})))+`,
+);
+/** "Responda às questões 16 a 18": they would be others. */
+const TELLS_NUMBERS = /\bquest(?:ao|oes) (?:de )?\d|\bperguntas? \d/u;
+function inOrder(
+  { plain }: Said,
+  lines: readonly Line[],
+  all: readonly Question[],
+): DocumentOrder | null {
+  const [found, last] = NUMBERS.exec(inDigitsV1(plain)) ?? [];
+  if (!found || !/numer/u.test(plain) || all.length < 3) return null;
+  const starts = new Set(all.map(({ lines: [line] }) => line));
+  const wrong = all.flatMap((one, at) => (one.number === at + 1 ? [] : [{ ...one, next: at + 1 }]));
+  if (last && Number(last) !== all.length) return null;
+  if (!wrong.length)
+    return { do: 'tell', line: `A numeração já está certa: de 1 a ${all.length}.` };
+  // What Word numbers by itself, and what is told of by its number, is not only to be written over.
+  const isToldOf = lines.some((line) => !starts.has(line) && TELLS_NUMBERS.test(beside(line[1])));
+  if (isToldOf || wrong.some(({ lines: [line] }) => line![2])) return null;
+  return {
+    do: 'edit',
+    edits: wrong.map(({ next, lines: [line] }) => ({
+      at: line![0],
+      text: numbered(line![1], next),
+      after: false,
+    })),
+    line: `As questões agora vão de 1 a ${all.length}, na mesma ordem.`,
+  };
+}
+const numbered = (text: string, number: number) =>
+  text.replace(/\d{1,2}/u, (was) =>
+    String(number).padStart(was.startsWith('0') ? was.length : 1, '0'),
+  );
+
+/** "Quantas questões tem?": how many, and whether their numbers say the same. */
+const HOW_MANY = whole(
+  'quantas (?:questoes|perguntas)(?: (?:que |e que )?(?:tem|ha|sao|deu|ficou|ficaram|existem))?(?: (?:n?ess[ea]|n?est[ea]|n?[ao]|aqui|prova|avaliacao|atividade|documento|arquivo|texto|folha|ai|agora|tem))*',
+);
+function manyIn({ plain }: Said, all: readonly Question[]): DocumentOrder | null {
+  if (!HOW_MANY.test(plain) || !all.length) return null;
+  const numbers = all.map(({ number }) => number);
+  const twice = [...new Set(numbers.filter((one, at) => numbers.indexOf(one) < at))];
+  const last = Math.max(...numbers);
+  const out = Array.from({ length: last }, (_, at) => at + 1).filter(
+    (one) => !numbers.includes(one),
+  );
+  const line = all.length === 1 ? 'Uma questão' : `${all.length} questões`;
+  const gone = together(out.map((one) => `a ${one}`));
+  const more = [
+    twice.length && `há mais de uma com o número ${together(twice.map(String))}`,
+    out.length && `${out.length > 1 ? 'faltam' : 'falta'} ${gone}`,
+  ].filter(Boolean);
+  return { do: 'tell', line: more.length ? `${line}, mas ${more.join(' e ')}.` : `${line}.` };
 }
 
 /** Where some words are, as whole words, whatever their accents and capitals. */
@@ -319,7 +463,7 @@ function readQuestion({ plain }: Said, all: readonly Question[]): DocumentOrder 
   const words = READS.exec(plain);
   const one = words && questionIn((words[1] ?? words[2])!, all);
   if (!one) return null;
-  const text = one.lines
+  const text = (one.own ?? one.lines)
     .map(([, line, mark]) => [mark, line.trim()].filter(Boolean).join(' '))
     .filter((line) => !/^[_.\s-]+$/u.test(line))
     .join('\n');
@@ -329,7 +473,10 @@ function readQuestion({ plain }: Said, all: readonly Question[]): DocumentOrder 
 function takeQuestions({ plain }: Said, all: readonly Question[]): DocumentOrder | null {
   const words = TAKES.exec(plain);
   const gone = words && questionsIn((words[1] ?? words[2])!, all);
-  if (!gone) return null;
+  if (!gone || gone.some(({ own }) => !own)) return null;
+  return without(gone, all);
+}
+function without(gone: readonly Question[], all: readonly Question[]): DocumentOrder {
   const first = all.findIndex((one) => gone.includes(one));
   const after = all.slice(first);
   // Only when they go on from it: in a second list they begin again.
@@ -339,13 +486,9 @@ function takeQuestions({ plain }: Said, all: readonly Question[]): DocumentOrder
   const renumbered = others.map(({ number, lines: [line] }) => {
     const [at, text] = line!;
     const less = gone.filter((one) => one.number < number).length;
-    const next = (was: string) =>
-      String(number - less).padStart(was.startsWith('0') ? was.length : 1, '0');
-    return { at, text: text.replace(/\d{1,2}/u, next), after: false };
+    return { at, text: numbered(text, number - less), after: false };
   });
-  const taken = gone.flatMap(({ lines }) =>
-    lines.map(([at]) => ({ at, text: null, after: false })),
-  );
+  const taken = gone.flatMap(({ own }) => own!.map(([at]) => ({ at, text: null, after: false })));
   const numbers = gone.map(({ number }) => number).join(' e ');
   return {
     do: 'edit',
@@ -381,7 +524,7 @@ const WORTH = whole(
 /** What tells how much a question is worth, in its own words: "(1,0)", "Valor: 1,0", "2 pontos". */
 const WORTHS = new RegExp(
   any(
-    String.raw`(?<=\bval(?:or|e|endo)\s*[:=-]?\s*)\d+(?:[.,]\d+)?`,
+    String.raw`(?<=\bval(?:or|e|endo)\s*[:=»›-]?\s*)\d+(?:[.,]\d+)?`,
     String.raw`\d+(?:[.,]\d+)?(?=\s*(?:pontos?|pts?)\b)`,
     String.raw`(?<=\(\s*)\d+[.,]\d+(?=\s*\))`,
   ),
@@ -421,6 +564,9 @@ function worthIn({ plain }: Said, all: readonly Question[]): DocumentOrder | nul
     line: `A questão ${one.number} agora vale ${made}.`,
   };
 }
+
+/** "10", "9,5". */
+export const amountText = (amount: number) => String(amount).replace('.', ',');
 
 /** What was said without what goes in its place. */
 const HALF_DAY = whole(
@@ -470,24 +616,74 @@ const SAVES_AS = whole(
   ].join(''),
 );
 
+/** "A soma está certa?", "quanto vale a prova". */
+const SUMS = whole(
+  '(?:(?:confer|ve|revis|calcul|verific|chec|faz|olh)[a-z]* )?(?:se )?(?:a )?soma(?:toria)?(?: (?:d[aeo]s?|ta|esta|bate|deu|da|certa|errada|valores|notas|pontos|questoes|prova|dez|10|com|o|total))*',
+  'quanto (?:que )?(?:da|deu|vale|soma|somam|ta valendo)(?: (?:a|as|o|d[ao]s?|prova|questoes|soma|total|valor|tudo|pontos|valendo))+',
+  'som(?:a|ar|e) (?:os |as )?(?:pontos|valores|questoes|notas)(?: d[ao]s? (?:prova|questoes))?',
+);
+const IN_IT =
+  '(?: (?:aqui|nel[ea]|a|n?[ao]s?|n?ess[ea]|isso|tudo|tod[ao]|prova|avaliacao|atividade|documento|arquivo|texto|questoes|perguntas|grave|de novo|outra vez|antes de imprimir))*';
+const REVIEWS = whole(
+  `(?:revis|confer|verific|chec|analis)[a-z]*${IN_IT}(?: (?:se|e ve se|pra ver se) (?:ta|esta|tem) .+)?`,
+  `(?:da|faz) uma (?:revis|olh|confer)[a-z]*${IN_IT}`,
+  `(?:ve|olha|diz|me diz)?(?: ?se)? ?(?:tem|ha|existe|achou|encontrou) (?:algum |alguma )?(?:erro|problema|coisa errada|questao errada)s?${IN_IT}`,
+  `(?:ach|procur|encontr|mostr)[a-z]* (?:os |algum )?erros?${IN_IT}`,
+  `o que (?:ta|esta|tem de) errado${IN_IT}`,
+  `(?:ta|esta) (?:tudo )?(?:certo|certa|correto|correta)${IN_IT}`,
+  '(?:tudo cert|cert[oa] (?:isso|aqui|(?:a|essa) prova))o?',
+);
+
+/** "Tira a 6, a prova tá longa", "que tá difícil pra eles": why it is asked changes nothing of it. */
+const REASON =
+  / ?(?:,| que| porque| pq| pois) (?:\S+ ){0,3}(?:ta|esta|tao|estao|ficou|ficaram|e|sao|era|passou) .+$/u;
+/** With a number, something else to do or a limit in it, it is no reason. */
+const IS_MORE = asWords(
+  String.raw`\d+|so|somente|apenas|menos|mas|nao|sem|exceto|se|quando|antes|depois|tambem`,
+  '(?:tir|apag|remov|exclu|delet|coloc|bot|mud|troc|alter|deix|faz|cri|junt|pass[ae]|mov|acert|arrum|renumer|salv|escrev|acrescent|aument|diminu)[a-z]*|poe|por|ponha',
+);
+function withoutReason({ raw, plain }: Said): Said | null {
+  const at = REASON.exec(plain)?.index;
+  if (!at || IS_MORE.test(inDigitsV1(plain.slice(at)))) return null;
+  return saidIn(raw.slice(0, at));
+}
 /** What is asked of the document that is open, when it is clear; null when it takes more than the page knows. */
 export function inDocument(
   text: string,
   lines: readonly Line[],
-  { isPending = false, thisYear = new Date().getFullYear() } = {},
+  {
+    isPending = false,
+    thisYear = new Date().getFullYear(),
+  }: { isPending?: boolean; thisYear?: number } = {},
 ): DocumentOrder | null {
   const said = saidIn(text);
   const bare = withoutEnd(said.plain, '.!?,;');
-  const trimmed = { raw: said.raw.slice(0, bare.length), plain: bare };
+  const whole = { raw: said.raw.slice(0, bare.length), plain: bare };
+  const short = withoutReason(whole);
+  const at = { isPending, thisYear };
+  return understood(whole, lines, at) ?? (short && understood(short, lines, at));
+}
+function understood(
+  trimmed: Said,
+  lines: readonly Line[],
+  { isPending, thisYear }: { isPending: boolean; thisYear: number },
+): DocumentOrder | null {
+  const bare = trimmed.plain;
   if (isPending && SAVES.test(bare)) return { do: 'save' };
   if (isPending && FORGETS.test(bare)) return { do: 'forget' };
   const named = groupsOf(trimmed, SAVES_AS);
   if (named) return { do: 'save-as', name: unquoted(named[0] ?? '') };
   if (TO_EDIT.test(bare)) return { do: 'open' };
+  if (SUMS.test(bare)) return { do: 'sum' };
+  if (REVIEWS.test(bare)) return { do: 'review' };
   const all = questionsOf(lines);
   return (
     readQuestion(trimmed, all) ??
     takeQuestions(trimmed, all) ??
+    whichOne(trimmed, all) ??
+    byWord(trimmed, all) ??
+    manyIn(trimmed, all) ??
+    inOrder(trimmed, lines, all) ??
     worthIn(trimmed, all) ??
     dateIn(trimmed, lines, thisYear) ??
     halfOf(trimmed) ??

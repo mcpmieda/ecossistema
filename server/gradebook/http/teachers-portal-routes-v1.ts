@@ -210,7 +210,9 @@ export async function handleTeachersPortalRequestV1(
     }
     if (url.pathname === ALOUD_PATH_V1) {
       const phrase = await sentV1(request, aloudSchemaV1);
-      return answer(await sayAloudV1(database, env.GOOGLE_TTS_API_KEY, person, phrase));
+      return answer(
+        await sayAloudV1(database, env.GOOGLE_TTS_API_KEY, person, phrase, env.SESSION_SECRET),
+      );
     }
     if (url.pathname === PAPER_PATH_V1) {
       const photo = await sentV1(request, paperPhotoSchemaV1, PHOTO_MOST_V1);
@@ -220,7 +222,9 @@ export async function handleTeachersPortalRequestV1(
     // A request of the robot: it changes nothing.
     if (url.searchParams.has('pedido')) {
       const asked = await sentV1(request, assistantRequestSchemaV1);
-      return answer(await askAssistantV1(database, env.ANTHROPIC_API_KEY, person, asked));
+      return answer(
+        await askAssistantV1(database, env.ANTHROPIC_API_KEY, person, asked, env.SESSION_SECRET),
+      );
     }
     if (url.searchParams.has('folha')) {
       const asked = await sentV1(request, lessonAskSchemaV1);

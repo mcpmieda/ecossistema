@@ -25,12 +25,26 @@ type At =
  * still the one, and they go with the session. Without them for so long, the pages open and ask. */
 const keptPhotos = (owner: string) =>
   Promise.race([openPhotoStoreV1(owner), new Promise((done) => setTimeout(done, 600))]);
+/** A school that does not answer for a moment is not closed: it is asked again after so long, and only then is the
+ * teacher told. */
+const AGAIN_MS = [800, 2500];
+async function portalNow() {
+  for (const wait of AGAIN_MS) {
+    try {
+      return await readPortal();
+    } catch (cause) {
+      if (cause instanceof PortalAwayError && cause.status < 500) throw cause;
+      await new Promise((done) => setTimeout(done, wait));
+    }
+  }
+  return readPortal();
+}
 /** Asks the school who this is and, for a teacher with classes, brings the pages: they read what came
  * as they load (`openSchool`), so they only come after it. */
 async function enter(): Promise<At> {
   if (!(await closeLeft())) return { kind: 'refused', problem: AWAY };
   try {
-    const portal = await readPortal();
+    const portal = await portalNow();
     if (!portal.classes.length) return { kind: 'refused', problem: PROBLEMS[404]! };
     openSchool(portal);
     // In the place of a teacher it is somebody else who is signed in.

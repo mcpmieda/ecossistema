@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   withChangeV1,
+  type LessonKindV1,
   type LessonPieceV1,
   type LessonSheetV1,
 } from '../../../../shared/teachers/lesson-sheet-v1';
@@ -71,6 +72,7 @@ export type Wrote = {
   going: Promise<string | null> | null;
 };
 
+type Blank = Pick<Sheet, 'about' | 'term'> & { text: string; of: LessonKindV1 };
 /** The sheet the robot writes for a lesson, and what the teacher does to it. It stays on this device until they close
  * it. */
 export function useLesson() {
@@ -277,6 +279,17 @@ export function useLesson() {
         cost: 'cost' in end ? end.cost : 0,
         going: goes && !isFiled ? save() : null,
       };
+    },
+    /** A new one with its title alone, for the teacher to write in, with nothing asked of Claude. */
+    begin({ text, of, about, term }: Blank): Wrote {
+      const was = waiting.current ?? latest.current;
+      leave();
+      if (isBehind.current && filed.current.has(was.id)) void save();
+      if (was.sheet.length) remember(was);
+      const title = { id: 1, piece: { is: 'title', text, of } } as const;
+      turn({ ...NOTHING, about, year: SCHOOL.year, term, id: Date.now(), sheet: [title] });
+      const going = SCHOOL.cloud ? save() : null;
+      return { line: 'Só o cabeçalho, com a folha em branco.', isDone: true, cost: 0, going };
     },
     /** Puts it in the Nuvem, because the teacher says so. */
     save() {
