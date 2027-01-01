@@ -220,12 +220,11 @@ function inClassOf(
   const shares = sharesOf(students, term);
   const now = shares.length ? { shares, name: null } : null;
   if (term.year || (now && inBlocks(term).length > FEW)) return { now, before: null };
-  const before = SCHOOL.terms
+  const graded = SCHOOL.terms
     .filter(({ id }) => id < term.id)
     .map((one) => ({ shares: sharesOf(students, classTerm(one, group.parts)), name: one.name }))
-    .filter((one) => one.shares.length > 0)
-    .at(-1);
-  return { now, before: before ?? null };
+    .filter((one) => one.shares.length > 0);
+  return { now, before: graded.at(-1) ?? null };
 }
 
 /** What fills the card under the marks: how the year went until now, and where the student is in the class. */
