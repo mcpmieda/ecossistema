@@ -95,6 +95,8 @@ const say = async (text: string) => {
     fireEvent.submit(field.closest('form')!);
     await new Promise((done) => setTimeout(done, 60));
   });
+  // While it still reads this one, the next would not be taken.
+  await act(() => vi.waitFor(() => expect(balloon()).not.toMatch(/^Entendendo/u), 5000));
 };
 const spoken = () => said.splice(0);
 const button = () => screen.queryByRole('button', { name: 'Calar o robô' });
