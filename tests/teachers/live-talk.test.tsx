@@ -247,3 +247,9 @@ it('is kept once when it goes on after it was done: whole, with the page as it w
   await say('abre o 9A');
   expect(told.at(-1)).toMatchObject({ text: 'abre o 9A', instead: null });
 });
+it('opens no other class for what is only a question', async () => {
+  await say('abre o 6A');
+  claude = { do: 'open', page: '', class: '9A', term: 3, lens: '', day: '' };
+  await say('aquele negócio é daquele jeito mesmo');
+  expect([asked.length, classNow()]).toEqual([1, '6A']);
+});

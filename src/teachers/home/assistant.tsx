@@ -99,9 +99,10 @@ import { headlineOf, type Draws } from './living/drawn';
 import { actionNow, openAnswer, shownNow, useAnswer } from './living/steps';
 import { bringInSight, go, moveIn, pageBack, type Move } from './moves';
 import { toldOfPage, type OnPage } from './on-page';
+import { press, pressIn, type Pressed } from './press';
 import { toldOnScreen, type OnScreen } from './on-screen';
 import { rightIn } from './put-right';
-import { lastSaid, nearestOf, withName } from './read-again';
+import { classPutRight, lastSaid, nearestOf, OPENS, withName } from './read-again';
 import { asAsked } from './question-mark';
 import { recordedDictation } from './recording';
 import { agreedIn, chosenIn } from './replies';
@@ -522,6 +523,11 @@ async function withEnd<Got>(
 }
 /** What a request says: what the robot understands alone or, when it does not, what Claude reads in it,
  * which may first ask to see the grades. */
+/** As it is said: "isso é do ano", "foi ele". */
+const IS_ASKED = /\?|(?<!\p{L})(?:é|são|era|foi)(?!\p{L})/iu;
+/** "Esse três é do terceiro trimestre mesmo?" opens no other class. */
+const isMisled = (did: AssistantActionV1, text: string): boolean =>
+  did.do === 'open' && did.class !== '' && IS_ASKED.test(text) && !OPENS.test(plain(text));
 async function readIn(
   { heard, aim, alone, near }: Hearing,
   {
@@ -554,6 +560,7 @@ async function readIn(
   const first = await ask();
   if (first.state !== 'read') return { ...UNREAD, reading, asked: first };
   const did = first.action;
+  if (!named && isMisled(did, text)) return { ...UNREAD, asked: first, cost: first.cost };
   // The class was said, and of its subjects none.
   const isOpen = did.do === 'grade' && !did.class && named !== null && !exact;
   const meant = isOpen ? { ...did, class: named.label } : did;
@@ -900,11 +907,16 @@ export function useAssistant({
     work.isOpen()
       ? null
       : moveIn(wanted, () => listener(known, true).listen(wanted).said.masked.includes('{'));
-  /** The page goes where Claude understood, with nothing to say of it. */
-  const moved = (move: Move, read: Read): Came => {
+  /** Of the class in sight, on the page where the button is. */
+  const pushed = (button: Pressed) => press(button, (to) => onOpen({ group: group.id, page: to }));
+  /** What Claude understood that a finger does on the page, with nothing to say of it; null when it is not that. */
+  const byHand = (read: Read): Came | null => {
+    const { did } = read;
+    if (did?.do !== 'move' && did?.do !== 'press') return null;
     rest();
-    if (move.to === 'close') shut();
-    else go(move);
+    if (did.do === 'press') pushed(did.button);
+    else if (did.to === 'close') shut();
+    else go(did);
     return cameOf('', read, true);
   };
   /** What is in sight is undone first: it may not be a grade. */
@@ -940,8 +952,10 @@ export function useAssistant({
       note(`Oi, ${SCHOOL.teacher.first}! Pergunte das suas turmas ou diga as notas.`, 'greet');
     else {
       const move = moveOf(wanted);
+      const button = move || work.isOpen() ? null : pressIn(wanted);
       if (move) go(move);
-      return move !== null;
+      if (button) pushed(button);
+      return (move ?? button) !== null;
     }
     return true;
   };
@@ -1324,7 +1338,8 @@ export function useAssistant({
     if (found.asked && 'left' in found.asked) setLeft(found.asked.left);
     const ways = { ...hearing, others };
     if (is === 'doubt') return offer(doubtOf(hearing), text, ways);
-    if (found.did?.do === 'move') return moved(found.did, found);
+    const touched = byHand(found);
+    if (touched) return touched;
     const came = settle(text.trim(), hearing, openedAgain(found));
     if (brings) bringInSight(brings);
     if (is !== 'guess' || !came.isDone) return came;
@@ -1696,6 +1711,8 @@ export function useAssistant({
     const wanted = bare(fluent(text));
     const move = moveOf(wanted);
     if (move) return { ...ANSWERED, isFree: true, what: JSON.stringify(move) };
+    const button = work.isOpen() ? null : pressIn(wanted);
+    if (button) return { ...ANSWERED, isFree: true, what: button };
     if (says(SHORTS, wanted)) return { ...ANSWERED, isFree: says(SHUT, wanted), what: wanted };
     if (filesHand()?.isOfFiles(text)) return ANSWERED;
     const line = onScreen(text);
@@ -1748,7 +1765,13 @@ export function useAssistant({
     const last = lastSaid(own.text);
     // A class that only sounds like it is asked about, and what else was heard may be the one.
     const near = own.hearing?.is === 'sure' ? nearestOf(own.hearing.heard) : null;
-    const others = new Set([named(own.text), last, named(last), near ?? '']);
+    const others = new Set([
+      classPutRight(own.text),
+      named(own.text),
+      last,
+      named(last),
+      near ?? '',
+    ]);
     for (const words of others) {
       const its = words && words !== own.text ? as(words) : null;
       if (its?.isFree) return its;
@@ -1856,8 +1879,9 @@ export function useAssistant({
     if (made.isInstead) talk.current = past.talk;
     else eve.current = { talk: talk.current, isTold, at: location.hash };
     const taken = async () => {
-      const read = made.action || made.isCard ? { text } : readAs(text, made.isInstead);
-      const { text: said, line } = read;
+      const isSaid = !made.action && !made.isCard;
+      const read = isSaid ? readAs(text, made.isInstead) : null;
+      const { text: said, line } = read ?? { text, line: undefined };
       if (!said) return notIt(past);
       if (line) {
         setAnswer({ kind: 'said', line, mood: 'show', read: true });

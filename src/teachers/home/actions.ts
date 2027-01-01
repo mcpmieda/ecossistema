@@ -149,6 +149,7 @@ function toldOf(action: AssistantActionV1, known: Known, named: SchoolClass | nu
       return { line: '', work: action };
     // The page goes there by itself (`obey`, in `assistant.tsx`).
     case 'move':
+    case 'press':
       return { line: '' };
     case 'aloud':
       return { line: '', aloud: action.on };

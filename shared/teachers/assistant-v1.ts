@@ -151,6 +151,8 @@ export type AssistantActionV1 =
     }
   /** The page itself, as with a finger on it. */
   | { do: 'move'; to: 'down' | 'up' | 'start' | 'end' | 'back' | 'close'; little: boolean }
+  /** A button that only opens or shows something, by its name. */
+  | { do: 'press'; button: 'historico' | 'sorteio' | 'umporum' | 'avisos' }
   /** To answer out loud from now on, or only on the page. */
   | { do: 'aloud'; on: boolean }
   | { do: 'study'; classes: string[]; who: string[]; when: WhenV1 }

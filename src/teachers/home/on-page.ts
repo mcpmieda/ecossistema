@@ -55,7 +55,7 @@ const THE_PAGE = new RegExp(
   `^(?:(?:robo|e|mas|entao|me|diz|fala|explica) )*(?:${[
     'o que (?:e|eh|significa|quer dizer|e que e) (?:isso|isto|ess[ea] (?:tela|pagina|guia|aba)|est[ea] (?:tela|pagina))',
     '(?:pra|para) que (?:que )?serve (?:isso|isto|aqui|ess[ea] (?:tela|pagina|guia|aba)|est[ea] (?:tela|pagina))',
-    '(?:que|qual) (?:tela|pagina|guia|aba) (?:e|eh) (?:ess[ea]|est[ea]|isso)',
+    '(?:que|qual) (?:tela|pagina|guia|aba)(?: (?:e|eh) (?:ess[ea]|est[ea]|isso))?(?: que (?:eu )?(?:to|estou|tou) vendo)?',
     'em que (?:tela|pagina|guia|aba) (?:que )?eu (?:to|estou|tou)',
     'onde (?:e que |que )?eu (?:to|estou|tou)',
     'o que (?:e que |que )?eu (?:to|estou|tou) vendo',
@@ -156,7 +156,7 @@ function numberIn(plain: string, { known, request }: OnPage): string | null {
   const all = numbersOf(group, termIn(group.id), known);
   const found = all
     .slice(0, isShare ? 1 : undefined)
-    .filter(([number]) => number !== null && Math.abs(number - value) < 0.05);
+    .filter(([number]) => Math.abs((number ?? NaN) - value) < 0.05);
   return found.length ? `É ${found[0]![1]}, no ${nameOf(group)}.` : null;
 }
 /** "Quanto vale essa prova?", "que avaliação é essa?": of the one the grades go to. */

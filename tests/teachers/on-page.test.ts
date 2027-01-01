@@ -4,6 +4,7 @@ import type { AssistantActionV1 } from '../../shared/teachers/assistant-v1';
 import type { Known } from '../../src/teachers/home/answers';
 import { toldOfPage, type OnPage } from '../../src/teachers/home/on-page';
 import { thingIn } from '../../src/teachers/home/page-things';
+import { pressIn } from '../../src/teachers/home/press';
 import { classTerm, openSchool, SCHOOL } from '../../src/teachers/school';
 
 beforeAll(() => openSchool(invented()));
@@ -31,6 +32,9 @@ describe('what is asked of the page', () => {
     ['sala', 'isso é do 2º trimestre?', /^Não: é do 1º trimestre\.$/u],
     ['notas', 'isso é do ano ou do trimestre?', /^É do 1º trimestre\.$/u],
     ['sala', 'de onde saiu esse 28', /^É quantos alunos a turma tem, no 6A\.$/u],
+    ['sala', 'que turma é essa que eu tô vendo', /^É o 6A/u],
+    ['sala', 'que tela', /^Esta é a Sala/u],
+    ['notas', 'esse 3 é do terceiro trimestre mesmo', /^Não: é do 1º trimestre/u],
     ['notas', 'quanto vale essa prova', /^É Prova, que vale 8,5, no 1º trimestre\.$/u],
     ['mapa', 'pra que serve essa tela', /^Este é o Mapa de Sala/u],
   ])('%s: %s', (page, request, line) => {
@@ -56,6 +60,21 @@ describe('what is asked of the page', () => {
     'o que você acha de 5 pontos pra isso',
   ])('leaves the rest for whoever reads it: %s', (request) => {
     expect(toldOfPage(at('sala', request))).toBeNull();
+  });
+});
+
+describe('a button that is said', () => {
+  it.each([
+    ['abre o historico para mim dessa turma', 'historico'],
+    ['mostra o historico das notas', 'historico'],
+    ['sorteia um aluno ai', 'sorteio'],
+    ['vamos lancar um por um', 'umporum'],
+    ['abre os avisos', 'avisos'],
+    ['abre o historico do davi', null],
+    ['quem mudou a nota', null],
+    ['tira uma nota do davi', null],
+  ])('%s', (said, button) => {
+    expect(pressIn(said)).toBe(button);
   });
 });
 
@@ -85,6 +104,8 @@ describe('what a thing of the page is', () => {
     ['notas', 'qual a média do 7A e do 7B'],
     ['sala', 'preciso dos nomes de quem tá no vermelho'],
     ['notas', 'muda essa nota vermelha pra 7'],
+    // "Arte" is no piece of "parte".
+    ['sala', 'eu queria ver aquela parte aí, qual era'],
     // Who compares or misses something wants more than what a thing is.
     ['sala', 'qual a diferença de precisam de ajuda pra falta nota'],
     ['notas', 'a coluna da paralela tá toda vazia é porque sumiu as nota'],

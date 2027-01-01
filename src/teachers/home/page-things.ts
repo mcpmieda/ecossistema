@@ -260,7 +260,7 @@ export function thingIn(at: OnPage): string | null {
   if (thing) return (typeof thing.line === 'string' ? thing.line : thing.line(at)) || null;
   // "Isso é de português ou de redação?".
   const isOfSubject = SCHOOL.classes.some(({ subject }) =>
-    plain.includes(plainV1(subjectName(subject))),
+    asWords(plainV1(subjectName(subject))).test(own),
   );
   return isOfSubject && isPointed && OF_CLASS.includes(at.page) ? ofSubject(at) : null;
 }

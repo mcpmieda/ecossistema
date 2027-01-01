@@ -107,7 +107,7 @@ it('moves what is open over the page, which waits still behind it', () => {
   Object.defineProperties(list, { scrollHeight: { value: 900 }, clientHeight: { value: 400 } });
   const inCard = vi.fn();
   list.scrollBy = inCard;
-  document.body.append(card);
+  document.body.appendChild(card);
   moves('desce um pouco pra mim ver o resto');
   expect([inCard.mock.calls[0]?.[0].top, told]).toEqual([120, []]);
   card.remove();

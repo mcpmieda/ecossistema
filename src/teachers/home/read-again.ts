@@ -24,7 +24,19 @@ const PUT_RIGHT = new RegExp(
 /** "Abre o 6A, não, o 6B": what was said last. */
 export const lastSaid = (text: string): string => text.split(PUT_RIGHT).at(-1) ?? '';
 
-const OPENS = asWords(
+const LETTERS: Readonly<Record<string, string>> = { ser: 'c', ce: 'c', se: 'c', be: 'b', de: 'd' };
+/** "O nono A, não, C", which the microphone writes as "o nono a não ser": the class of the same year that was said last. */
+export const classPutRight = (text: string): string =>
+  text.replace(
+    /(sexto|s[ée]timo|oitavo|nono|[6-9])([ºo]?(?: ano)?),? [a-h],? n[ãa]o,? (?:[oaé] )?(ser|[cs][êe]|[bd][êe]|[a-h])[\s.!]*$/iu,
+    (_, year: string, kind: string, letter: string) => {
+      const last = plainV1(letter);
+      return `${year}${kind} ${(LETTERS[last] ?? last).toUpperCase()}`;
+    },
+  );
+
+/** Somewhere to go is asked for. */
+export const OPENS = asWords(
   'abr[a-z]+|mostr[a-z]+|ver|veja|(?:vai|vamos|volta|passa|pula|leva|quero|bota|me) [a-z ]*(?:pr[ao]|[oa])|entr(?:a|ar)|cade|olhada|procur[a-z]+|ach[ae]r?',
 );
 /** Then it asks for something else, which is not to be lost. */
