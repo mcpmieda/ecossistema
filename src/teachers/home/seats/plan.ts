@@ -3,7 +3,15 @@ import type { SchoolClass, Student } from '../../school';
 import { askWho, groupCalled, peopleOf, type Known, type Told } from '../answers';
 import { capital, nameOf, refOf, together } from '../measures';
 import { desksOf } from '../plans';
-import { moved, seated, seatName, type Desks, type Seating } from '../seating';
+import {
+  arranges,
+  moved,
+  seated,
+  seatName,
+  whoArranges,
+  type Desks,
+  type Seating,
+} from '../seating';
 
 /*
  * What a request about the seats makes of the map of a class: how it would be, for the teacher to say yes to it, or who
@@ -193,9 +201,18 @@ function askedOf({ who, to, of, line, desk }: SeatMoveV1, now: Seating, room: Ro
     : tell(`${where}, ninguém.`, []);
 }
 
+/** "O 30", without the class, is of the one that was said or in sight. */
+function withClass(action: Seat, label: string): Seat {
+  const ref = (who: string) => (/^\d{1,2}$/u.test(who) ? `${label}:${who}` : who);
+  const moves = action.moves.map((move) => ({ ...move, who: ref(move.who), of: ref(move.of) }));
+  return { ...action, moves };
+}
 /** Of the same class whatever the subject: who each name is of or, when it is of more than one, the question to ask. */
-function peopleIn(action: Seat, known: Known): { target: SchoolClass; doubt?: Told } {
-  const said = action.class ? groupCalled(action.class, known) : null;
+function peopleIn(
+  action: Seat,
+  said: SchoolClass | null,
+  known: Known,
+): { target: SchoolClass; doubt?: Told } {
   const names = [...new Set(action.moves.flatMap(({ who, of }) => [who, of]).filter(Boolean))];
   const people = peopleOf(names, said ? { ...known, group: said } : known).map((one) => ({
     ...one,
@@ -203,42 +220,52 @@ function peopleIn(action: Seat, known: Known): { target: SchoolClass; doubt?: To
   }));
   if (people.some(({ found }) => !found.length))
     throw new Cannot(`Esse aluno não é do ${nameOf(said!)}.`);
-  const unsure = people.find(({ found }) => found.length > 1);
   const target = said ?? people[0]?.found[0]!.group ?? (known.inSight ? known.group : null);
   if (!target) throw new Cannot('De qual turma?');
+  const unsure = people.find(({ found }) => found.length > 1);
+  const isOfOne = people.every(({ found }) =>
+    found.every(({ group }) => group.classId === target.classId),
+  );
+  // Whoever may not arrange the class is told so at once, and not only after saying which Davi it is.
+  if (isOfOne && !action.asks && !arranges(target)) throw new Cannot(whoArranges(target));
   if (unsure) return { target, doubt: askWho(unsure, action) };
-  if (people.some(({ found }) => found[0]!.group.classId !== target.classId))
-    throw new Cannot('São alunos de turmas diferentes.');
+  if (!isOfOne) throw new Cannot('São alunos de turmas diferentes.');
   return { target };
 }
 
 /** What comes of it: a map to say yes to, an answer, what has to be asked, or why it cannot be. */
 export function seatsTold(
-  action: Seat,
+  asked: Seat,
   known: Known,
   seatsOf: (group: SchoolClass) => Seating = ({ seats }) => seats,
 ): SeatTold {
   try {
-    const [first] = action.moves;
-    if (!first) throw new Cannot('Não entendi o lugar. Diga a carteira ou com quem trocar.');
-    const { target, doubt } = peopleIn(action, known);
+    const said = asked.class ? groupCalled(asked.class, known) : null;
+    const action = withClass(asked, (said ?? known.group).label);
+    const { moves, asks } = action;
+    if (!moves.length) throw new Cannot('Não entendi o lugar. Diga a carteira ou com quem trocar.');
+    const { target, doubt } = peopleIn(action, said, known);
     if (doubt) return doubt;
     const students = known.grades[target.id]!;
     const desks = desksOf(target.room);
     const room = { target, students, desks };
     const now = seated(seatsOf(target), students, desks);
-    if (action.asks) return askedOf(first, now, room);
+    if (asks) {
+      const told = moves.map((move) => askedOf(move, now, room));
+      const found = told.flatMap((one) => one.found ?? []);
+      return { line: told.map(({ line }) => line).join(' '), target, found };
+    }
     const placed = new Set<number>();
-    const next = action.moves.reduce(
-      (seats, move, _, { length }) => arranged(seats, move, room, now, placed, length === 1),
+    const next = moves.reduce(
+      (seats, move) => arranged(seats, move, room, now, placed, moves.length === 1),
       now,
     );
     const many = next.filter((id, seat) => id !== null && id !== now[seat]).length;
     if (!many) return { line: `O ${target.label} já está assim.`, target };
-    const isSorted = action.moves.some(({ to }) => to === 'alphabetical');
+    const isSorted = moves.some(({ to }) => to === 'alphabetical');
     const line = isSorted
       ? `O ${target.label} volta à ordem alfabética: ${many} alunos mudam de lugar.`
-      : changeTold(now, next, room, action.moves);
+      : changeTold(now, next, room, moves);
     return { line, target, plan: next };
   } catch (cause) {
     if (cause instanceof Cannot) return { line: cause.message };

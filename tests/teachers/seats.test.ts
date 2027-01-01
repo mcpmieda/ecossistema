@@ -8,14 +8,14 @@ import { seatsIn } from '../../src/teachers/home/seats/said';
 import { classTerm, openSchool, SCHOOL } from '../../src/teachers/school';
 
 /** In alphabetical order, with the sheriff's desk empty, the first row of a room with the door at the left is
- * _ ANA DAVI BRUNO CAIO DUDA, and the second FABIO GINA HUGO. */
+ * _ ANA DAVI DIOGO DUDA ELIS, and the second FABIO GINA HUGO. */
 const CLASSES = {
   '6A': [
     'ANA ROCHA',
     'DAVI REIS',
-    'BRUNO LIMA',
-    'CAIO REIS',
-    'DUDA LIMA',
+    'DIOGO LIMA',
+    'DUDA REIS',
+    'ELIS LIMA',
     'FABIO SA',
     'GINA PAZ',
     'HUGO LEAL',
@@ -109,6 +109,25 @@ describe('a student who goes to another seat', () => {
     expect(line).toBe('De quem você fala?');
     expect(cards).toHaveLength(2);
     expect(seatsTold(cards![0]!.action as never, known).line).toContain('{7B:2} e {7B:1}');
+  });
+
+  it('is only of a godparent of the class, and who sits where is of any teacher of it', () => {
+    const [group] = SCHOOL.classes;
+    const { godparents } = group!;
+    group!.godparents = [{ oid: 'another', name: 'Otávio Reis' }];
+    expect(told('troca o Davi com a Gina')).toMatchObject({ plan: undefined });
+    expect(told('troca o Davi com a Gina').line).toContain('Otávio Reis');
+    expect(told('onde senta a Gina?').line).toContain('Gina senta');
+    group!.godparents = godparents;
+  });
+
+  it('takes what Claude read: a number without its class, and no move at all', () => {
+    const move = { who: '2', to: 'swap', of: '6A:7', line: 0, desk: 0 } as const;
+    const seat = { do: 'seat', class: '', asks: false } as const;
+    expect(seatsTold({ ...seat, moves: [move] }, known).line).toContain('{6A:2} e {6A:7}');
+    expect(seatsTold({ ...seat, moves: [] }, known).line).toContain('Não entendi o lugar');
+    const desk = { ...move, to: 'desk', of: '', line: 9 } as const;
+    expect(seatsTold({ ...seat, moves: [desk] }, known).line).toContain('6 filas de 6 carteiras');
   });
 
   it('puts the class in alphabetical order, and only where it is of the seats', () => {

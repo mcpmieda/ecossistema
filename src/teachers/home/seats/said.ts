@@ -212,6 +212,8 @@ const firstOf = (ways: readonly RegExp[], said: string) =>
 
 /** "A Ana pro fundo", and not "Davi na frente". */
 const TO_THERE = asWords('pr[oa]|para|la|fundo|fundao|final');
+const tidy = (text: string) => text.replace(/\s+/gu, ' ').trim();
+const clear = (text: string) => tidy(text.replaceAll(',', ''));
 /** One thing that is said; null when it is none of them, or only goes on from another (`isNext`). */
 function moveIn(said: string, who: Who, isNext: boolean): SeatMoveV1 | null {
   const both = firstOf(isNext ? [...SWAP_WORDS, MORE_SWAPS] : SWAP_WORDS, said)
@@ -232,12 +234,12 @@ function moveIn(said: string, who: Who, isNext: boolean): SeatMoveV1 | null {
 }
 /** All that is said, one thing after the other: "põe o Davi na frente e a Ana no fundo". */
 function movesIn(said: string, who: Who, isNext = false): SeatMoveV1[] | null {
-  const one = moveIn(said.replaceAll(/ ?,/gu, ''), who, isNext);
+  const one = moveIn(clear(said), who, isNext);
   if (one) return [one];
   for (const { index, 0: joint } of said.matchAll(
     / ,(?: e)?(?: depois)? | e (?:depois )?| depois /gu,
   )) {
-    const first = moveIn(said.slice(0, index).replaceAll(/ ?,/gu, ''), who, isNext);
+    const first = moveIn(clear(said.slice(0, index)), who, isNext);
     const more = first && movesIn(said.slice(index + joint.length), who, true);
     if (more) return [first, ...more];
   }
@@ -288,7 +290,6 @@ export function seatsIn(
     .replace(/[^a-z\d@,]+/gu, ' ')
     .replace(/ ?,/gu, ' ,');
   const isOfMap = / mapa\b/u.test(plain);
-  const tidy = (text: string) => text.replace(/\s+/gu, ' ').trim();
   const text = tidy(tidy(plain).replace(FILLERS, '').replace(ON_MAP, ''));
   const who: Who = (at) => people[Number(at)]!;
   const action = (moves: SeatMoveV1[], asks: boolean): Seat => ({
@@ -297,10 +298,9 @@ export function seatsIn(
     moves,
     asks,
   });
-  if (isCallOrder(tidy(plain.replaceAll(',', '').replace(FILLERS, '')), isOnMap))
+  if (isCallOrder(clear(plain.replace(FILLERS, '')), isOnMap))
     return action([{ ...TO, who: '', to: 'alphabetical' }], false);
-  const clear = tidy(text.replaceAll(',', ''));
-  const asked = askedIn(clear, who, isOfMap, said.text.includes('?'));
+  const asked = askedIn(clear(text), who, isOfMap, said.text.includes('?'));
   if (asked) return action([asked], true);
   const moves = movesIn(text, who);
   return moves && action(moves, false);

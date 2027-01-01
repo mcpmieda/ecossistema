@@ -4266,3 +4266,17 @@ vem em ordem alfabética na sala 3d. A partir do primeiro reposicionamento, já 
 - **A ordem** é a alfabética, e não mais a da chamada, até a primeira mudança. Depois dela, aluno novo ocupa a primeira carteira livre, e
   ninguém sai do lugar.
 - Escolher outros padrinhos não mexe no mapa.
+
+## BN-DEC-197 - O robô muda aluno de cadeira, com o sim do padrinho
+
+**Responsável, 01/01/2027:** "ver se a IA muda o aluno de cadeira no chat e no ao vivo da fala". Não mudava: mandava arrastar no mapa.
+
+- **O padrinho pede, escrevendo ou falando:** trocar dois alunos de lugar; pôr alguém numa carteira ("segunda fila, terceira carteira"), ao
+  lado, na frente ou atrás de alguém, na frente da sala ou no fundo; voltar à ordem alfabética. Cabe mais de uma mudança no mesmo pedido.
+- **Nada muda sem o sim:** o robô abre o Mapa de Sala já com a mudança, diz quem vai para onde e pergunta "Posso mudar?". Vale o toque ou a
+  palavra, também no ao vivo. Depois de gravar há "Desfazer".
+- **Carteira ocupada troca os dois.** A do xerife fica sempre vazia. Entre dois alunos com o mesmo nome, ele pergunta qual.
+- **Só o padrinho muda (BN-DEC-196).** Aos outros o robô diz quem pode. Quem recusa de verdade é o servidor.
+- **Perguntar qualquer professor da turma pode:** "onde senta a Ana?", "quem senta do lado do Davi?".
+- **Não é pedido de lugar:** "primeiro lugar da turma" e "troca a nota do Davi com a da Ana" são de notas, e "muda de lugar, menino" é
+  conversa com o aluno.
