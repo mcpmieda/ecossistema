@@ -22,6 +22,7 @@ import {
 } from './pages';
 import {
   figuresIn,
+  fitFigure,
   floats,
   nameOf,
   putFigure,
@@ -226,7 +227,9 @@ class Work {
       return resize(figure, order.by, sectionOf(this.page.xml, figure)) ? null : 'tied';
     const line = this.lineAt(order.of);
     if (!line) return 'gone';
-    return putFigure(figure, line, order) ? null : 'tied';
+    if (!putFigure(figure, line, order)) return 'tied';
+    if (order.to === 'beside') fitFigure(figure, sectionOf(this.page.xml, figure));
+    return null;
   }
   private settles(order: Carried): WordProblem | null {
     const sum = sumIn(this.open);

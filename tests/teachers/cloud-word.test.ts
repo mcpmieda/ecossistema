@@ -1270,6 +1270,16 @@ describe('how it looks', () => {
     const narrow = await does(wide, { do: 'columns', many: 2 });
     expect((await figuresOfWord(narrow))[0]).toMatchObject({ wide: 79, tall: 39 });
     expect((await xmlOf(narrow)).match(/<w:gridCol w:w="2233"/gu)).toHaveLength(2);
+    // Beside the words, it leaves them room; over the first question, all is as it was.
+    const sides = await wordOf(
+      line(run('ESCOLA') + floating('Faixa', 0, 150, 20)).concat(
+        text('1) Um?'),
+        line(run('a) Sim') + floating('Mapa', 0, 70, 35)),
+      ),
+    );
+    expect(
+      (await figuresOfWord(await does(sides, { do: 'columns', many: 2 }))).map(({ wide }) => wide),
+    ).toEqual([150, 43]);
     const school = await wordOf(table(['ESCOLA', 'Turma: 7A']) + text('1) Um?', '____'));
     expect(await columns(await does(school, { do: 'columns', many: 2 }))).toEqual([
       '1',

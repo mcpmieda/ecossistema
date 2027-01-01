@@ -97,10 +97,13 @@ export function resize(figure: Element, by: number, section: Element | undefined
   }
   return true;
 }
-/** No wider than the words of its page, or of its column. */
+/** From this share of the line on, what is beside the words leaves them no room; and the share it then has. */
+const [CROWDED, ROOMY] = [0.7, 0.55];
+/** No wider than the words of its page, or of its column; beside them, with room for them. */
 export function fitFigure(figure: Element, section: Element | undefined): void {
-  const by = mostIn(section) / sizeOf(figure).wide;
-  if (by < 1) resize(figure, by, section);
+  const share = sizeOf(figure).wide / mostIn(section);
+  const isCrowded = floats(figure) && share > CROWDED;
+  if (isCrowded || share > 1) resize(figure, (isCrowded ? ROOMY : 1) / share, section);
 }
 
 /** A paragraph with nothing else in it goes with its figure. */

@@ -101,6 +101,7 @@ export function column(xml: Document, question: Element | undefined, many: numbe
   const last = sectionsOf(xml).at(-1);
   if (!last) return false;
   const values = { num: String(many), space: '708' };
+  const rooms = roomsIn(xml);
   const start = first && sectionOf(xml, first);
   // To one of them again, it is so everywhere.
   const own = sectionsOf(xml).slice(start && many > 1 ? sectionsOf(xml).indexOf(start) : 0);
@@ -119,14 +120,24 @@ export function column(xml: Document, question: Element | undefined, many: numbe
     for (const name of ['titlePg', 'pgNumType']) inside(start!, name)?.remove();
   }
   for (const section of own) tellSection(section, 'cols', values);
-  fit(xml);
+  fit(xml, rooms);
   return true;
 }
-/** What is wider than its page, or than its column, by now. */
-function fit(xml: Document): void {
-  for (const table of all(xml, 'tbl'))
-    if (table.parentElement?.localName === 'body') fitTable(table, wideOf(sectionOf(xml, table)));
-  for (const figure of figuresIn(xml)) fitFigure(figure, sectionOf(xml, figure));
+/** How much room each table and each figure has. */
+const roomsIn = (xml: Document) =>
+  new Map(
+    [
+      ...all(xml, 'tbl').filter((table) => table.parentElement?.localName === 'body'),
+      ...figuresIn(xml),
+    ].map((one) => [one, wideOf(sectionOf(xml, one))]),
+  );
+/** What has less room than it had is no wider than it. */
+function fit(xml: Document, rooms: ReadonlyMap<Element, number>): void {
+  for (const [one, room] of roomsIn(xml)) {
+    if (room >= rooms.get(one)!) continue;
+    if (one.localName === 'tbl') fitTable(one, room);
+    else fitFigure(one, sectionOf(xml, one));
+  }
 }
 /** What is beside the first question and over it, from where its section begins. */
 function overOf(first: Element, start: Element): Element[] {
@@ -145,7 +156,8 @@ export function edge(xml: Document, edges: Edges): boolean {
   const values = Object.fromEntries(
     Object.entries(edges).map(([side, mm]) => [side, String(Math.round(mm * MM))]),
   );
+  const rooms = roomsIn(xml);
   for (const section of sectionsOf(xml)) tellSection(section, 'pgMar', values);
-  fit(xml);
+  fit(xml, rooms);
   return sectionsOf(xml).length > 0;
 }
