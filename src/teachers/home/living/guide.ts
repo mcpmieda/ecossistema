@@ -21,7 +21,9 @@ const OF: readonly (readonly [RegExp, readonly PieceId[]])[] = [
     ['absences'],
   ],
   [
-    asWords('trimestres?|subi[ru]\\w*|cai[ru]\\w*|melhor(?:ou|aram)|piorou|pioraram|evolu\\w+'),
+    asWords(
+      String.raw`trimestres?|subi[ru]\w*|cai[ru]\w*|melhor(?:ou|aram)|piorou|pioraram|evolu\w+`,
+    ),
     ['terms'],
   ],
   [
@@ -71,7 +73,7 @@ export function guideOf(
 }
 
 const ASKS = asWords(
-  'detalh\\w*|(?:mais|outras) (?:coisas?|informac\\w+|dados)|sobre (?:el[ea]s?|cada|iss[oa]|ess[ea]s?|est[ea]s?)|del[ea]s|cada um(?:a)?|(?:n[ao]|ness[ae]|nest[ae]) (?:pagina|tela|painel)|explic\\w+|aprofund\\w+',
+  String.raw`detalh\w*|(?:mais|outras) (?:coisas?|informac\w+|dados)|sobre (?:el[ea]s?|cada|iss[oa]|ess[ea]s?|est[ea]s?)|del[ea]s|cada um(?:a)?|(?:n[ao]|ness[ae]|nest[ae]) (?:pagina|tela|painel)|explic\w+|aprofund\w+`,
 );
 const KNOWN = setOf(`
   me robo por favor agora ai aqui entao e eu a o as os um uma de do da dos das no na nos nas em pra para mim com que quero queria gostaria pode

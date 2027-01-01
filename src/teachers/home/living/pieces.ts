@@ -119,12 +119,16 @@ function places(people: readonly Somebody[], all: readonly Somebody[], isRanked:
   if (isRanked && first!.some === 1) say = `São de ${each.length} turmas diferentes`;
   if (!isRanked) {
     say = `O ${first!.label} é onde há mais: ${first!.some} de ${first!.size}`;
-    if (last.some / last.size < first!.some / first!.size)
-      say += `. No ${last.label}, ${last.some ? `só ${last.some}` : 'ninguém'}`;
+    const few = last.some ? `só ${last.some}` : 'ninguém';
+    if (last.some / last.size < first!.some / first!.size) say += `. No ${last.label}, ${few}`;
   }
   return { id: 'places', say: `${say}.`, chart: { kind: 'columns', bars } } satisfies Piece;
 }
 
+const movedText = (moved: number | null) => {
+  if (!moved) return '=';
+  return `${moved > 0 ? '+' : '−'}${Math.abs(moved)}%`;
+};
 /** From one trimester to the next: who went up and who went down or, of many, all of them together. */
 function terms(people: readonly Somebody[], period: Period): Piece | null {
   const seen = untilNow(period);
@@ -194,7 +198,7 @@ function terms(people: readonly Somebody[], period: Period): Piece | null {
         id: idOf(one),
         name: called(one),
         points: shares.map((share) => (share === null ? null : (share - low) / room)),
-        text: moved ? `${moved > 0 ? '+' : '−'}${Math.abs(moved)}%` : '=',
+        text: movedText(moved),
       })),
     },
   };
@@ -275,6 +279,7 @@ function spread(
   const middle = shareText(mean(everyone.map(({ share }) => share))!);
   const isWhole = ofOwn.length === everyone.length;
   const below = everyone.filter((one) => one.below).length;
+  const are = near === 1 ? 'está' : 'estão';
   let say = `A média dos ${everyone.length} é ${middle}; estes têm ${shareText(least)} ou mais.`;
   if (isWhole)
     say = below
@@ -282,7 +287,7 @@ function spread(
       : `Ninguém abaixo do mínimo, e a média é ${middle}.`;
   else if (ofOwn.every((one) => one.below))
     say = near
-      ? `${near} ${near === 1 ? 'está' : 'estão'} a 3 pontos ou menos do mínimo: dá para recuperar logo.`
+      ? `${near} ${are} a 3 pontos ou menos do mínimo: dá para recuperar logo.`
       : `O mais perto do mínimo ainda precisa de ${points(closest)}. A média dos ${everyone.length} é ${middle}.`;
   return {
     id: 'spread',
@@ -351,21 +356,30 @@ const ALIKE = 0.05;
 type OfPart = { name: string; share: number | null; missing: number; undone: number; of: number };
 /** Each assessment, by its name in all of their classes: what they got of it, and how many have none or did not do it. */
 function partsOf(people: readonly Somebody[], period: Period): OfPart[] {
-  const each = new Map<string, { got: number[]; missing: number; undone: number; of: number }>();
-  for (const { group, student } of people)
-    for (const term of termsOf(group, period))
-      for (const part of forAll(term)) {
-        const name =
-          period === 'year' && begun().length > 1 ? inTerm(part.name, term.id) : part.name;
-        const own = each.get(name) ?? { got: [], missing: 0, undone: 0, of: 0 };
-        const mark = markOf(student, part.id);
-        own.of += 1;
-        if (mark === 'NF') own.undone += 1;
-        if (isMissing(student, part)) own.missing += 1;
-        if (mark !== null && part.max) own.got.push((mark === 'NF' ? 0 : mark) / part.max);
-        each.set(name, own);
-      }
-  return [...each].map(([name, { got, ...own }]) => ({ name, share: mean(got), ...own }));
+  const isOfTerms = period === 'year' && begun().length > 1;
+  const all = people.flatMap(({ group, student }) =>
+    termsOf(group, period).flatMap((term) =>
+      forAll(term).map((part) => ({
+        name: isOfTerms ? inTerm(part.name, term.id) : part.name,
+        mark: markOf(student, part.id),
+        max: part.max,
+        isMissing: isMissing(student, part),
+      })),
+    ),
+  );
+  return [...new Set(all.map(({ name }) => name))].map((name) => {
+    const own = all.filter((one) => one.name === name);
+    const got = own.flatMap(({ mark, max }) =>
+      mark === null || !max ? [] : (mark === 'NF' ? 0 : mark) / max,
+    );
+    return {
+      name,
+      share: mean(got),
+      missing: own.filter((one) => one.isMissing).length,
+      undone: own.filter(({ mark }) => mark === 'NF').length,
+      of: own.length,
+    };
+  });
 }
 /** Where they lost the most, or what they have not done. */
 function parts(people: readonly Somebody[], of: MeasureV1['of'], period: Period): Piece | null {
@@ -417,7 +431,9 @@ function parts(people: readonly Somebody[], of: MeasureV1['of'], period: Period)
 }
 /** What is still to be typed in a class. */
 function blank(people: readonly Somebody[], period: Period): Piece | null {
-  const some = partsOf(people, period).filter(({ missing }) => missing > 0);
+  const some = partsOf(people, period)
+    .filter(({ missing }) => missing > 0)
+    .sort((a, b) => b.missing - a.missing);
   if (!some.length) return null;
   const isWhole = ({ missing, of }: OfPart) => missing === of;
   const left = some.filter((one) => !isWhole(one));
@@ -432,16 +448,13 @@ function blank(people: readonly Somebody[], period: Period): Piece | null {
     say: `${said.join('; ')}.`,
     chart: {
       kind: 'bars',
-      bars: some
-        .sort((a, b) => b.missing - a.missing)
-        .slice(0, FEW)
-        .map((one) => ({
-          id: one.name,
-          name: one.name,
-          text: String(one.missing),
-          share: one.missing / one.of,
-          isLit: !isWhole(one),
-        })),
+      bars: some.slice(0, FEW).map((one) => ({
+        id: one.name,
+        name: one.name,
+        text: String(one.missing),
+        share: one.missing / one.of,
+        isLit: !isWhole(one),
+      })),
     },
   };
 }
@@ -525,8 +538,9 @@ function who({ rows, measure }: OfClasses): Piece | null {
   const everyone = total(rows.map(({ group }) => group.students.length));
   const isOfDays = measure.of === 'absences';
   const word = isOfDays ? 'faltaram no mês' : 'ainda não têm o mínimo';
+  const times = most.value === 1 ? 'vez' : 'vezes';
   const its = isOfDays
-    ? `é quem mais falta: ${`${most.value} ${most.value === 1 ? 'vez' : 'vezes'}`}`
+    ? `é quem mais falta: ${most.value} ${times}`
     : `é quem está mais longe: faltam ${points(most.value)}`;
   return {
     id: 'who',

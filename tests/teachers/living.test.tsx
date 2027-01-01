@@ -285,7 +285,7 @@ describe('the page of an answer', () => {
   it('has the students who were named side by side, the one with the most first', async () => {
     const action = { ...STUDENT, who: ['8A:5', '6A:6'], when: '1' as const };
     const { draws } = studentTold(action, known());
-    expect(draws).toMatchObject({ kind: 'students', action: { who: ['8A:5', '6A:6'] } });
+    expect(draws).toMatchObject({ kind: 'students', action: { who: ['6A:6', '8A:5'] } });
     const { title, line, big, blocks } = manyOf(draws);
     expect(title).toBe('Felipe e Elisa no 1º trimestre');
     expect(line).toBe('Felipe tem 4,0 a mais que Elisa.');

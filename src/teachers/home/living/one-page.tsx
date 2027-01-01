@@ -51,22 +51,20 @@ function Marks({ of }: Readonly<{ of: OfSubject }>) {
 /** The three trimesters side by side, each as full as it is, with the least to pass marked. */
 function Year({ of }: Readonly<{ of: OfSubject }>) {
   return (
-    <>
-      <ol className="la-year">
-        {of.year.map(({ id, sum, level, max, min, isAhead }) => (
-          <li
-            key={id}
-            data-ahead={isAhead}
-            data-level={level}
-            style={{ '--share': (sum ?? 0) / max, '--least': min / max } as CSSProperties}
-          >
-            <b>{sum === null ? '–' : pointsText(sum)}</b>
-            <i />
-            <span>{id}º tri</span>
-          </li>
-        ))}
-      </ol>
-    </>
+    <ol className="la-year">
+      {of.year.map(({ id, sum, level, max, min, isAhead }) => (
+        <li
+          key={id}
+          data-ahead={isAhead}
+          data-level={level}
+          style={{ '--share': (sum ?? 0) / max, '--least': min / max } as CSSProperties}
+        >
+          <b>{sum === null ? '–' : pointsText(sum)}</b>
+          <i />
+          <span>{id}º tri</span>
+        </li>
+      ))}
+    </ol>
   );
 }
 const lineText = ({ line }: Pick<OfSubject, 'line'>) =>

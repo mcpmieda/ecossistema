@@ -1272,6 +1272,16 @@ export function useAssistant({
     remember(text, did, line);
     return cameOf(line, read, true);
   };
+  /** What is written of the answer in sight goes to its page, each thing where it is of. */
+  const besidesOf = (text: string, { line, says }: Reading, read: Read): Came | null => {
+    const isOfPage = read.did?.do === 'say' && page === 'resposta' && !waits(latest.current);
+    if (!isOfPage || !isOfIt(line, text, shownNow())) return null;
+    tellBesides({ line });
+    bringInSight('.la .th-scene[data-state="in"] .th-info');
+    setAnswer({ ...REST, says: says ?? { say: 'shown' } });
+    remember(text, read.did, line);
+    return cameOf(line, read, true);
+  };
   /** Does what was read of a request, or says why it cannot. */
   const settle = (text: string, { aim, heard }: Hearing, read: Read): Came => {
     const { target, said } = heard;
@@ -1295,20 +1305,12 @@ export function useAssistant({
     if (ofWork) return ofWork;
     const isElsewhere = (its.rooms !== undefined && page !== 'escola') || its.plan !== undefined;
     if (did && isElsewhere && waits(latest.current)) return askFirst(text, did, its, read);
-    const asks = seatsOf(text, its, read) ?? manyOf(text, its, read);
+    const asks = seatsOf(text, its, read) ?? manyOf(text, its, read) ?? besidesOf(text, its, read);
     if (asks) return asks;
     const told = tellHeld(its, aim, heard.clean);
     if (told !== null) {
       remember(text, did, told);
       return cameOf(told, read, true);
-    }
-    // What is written of the answer in sight goes to its page, each thing where it is of.
-    if (did?.do === 'say' && page === 'resposta' && isOfIt(its.line, text, shownNow())) {
-      tellBesides({ line: its.line });
-      bringInSight('.la .th-scene[data-state="in"] .th-info');
-      setAnswer({ ...REST, says: its.says ?? { say: 'shown' } });
-      remember(text, did, its.line);
-      return cameOf(its.line, read, true);
     }
     const done = put(its, aim, said.named !== null);
     if ('why' in done) return fail(done.why, read, true);

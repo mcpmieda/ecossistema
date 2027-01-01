@@ -18,17 +18,15 @@ const NAMES: Readonly<Record<PieceId, string>> = {
 
 /** What the robot says, with its numbers in strong. */
 export const Said = ({ text }: Readonly<{ text: string }>) =>
-  text
-    .split(/((?<![\p{L}\d])[+−]?\d+(?:,\d+)?%?(?![\p{L}\d]))/u)
-    .map((piece, at) => (at % 2 ? <b key={at}>{piece}</b> : piece));
+  text.split(/((?<![\p{L}\d])[+−]?\d+(?:,\d+)?%?(?![\p{L}\d]))/u).map((piece, at, all) =>
+    // Nothing of it moves: where each one begins is which one it is.
+    at % 2 ? <b key={all.slice(0, at).join('').length}>{piece}</b> : piece,
+  );
 
 const look = ({ share, mark }: Pick<Bar, 'share' | 'mark'>) =>
   ({ '--share': share, ...(mark !== undefined && { '--least': mark }) }) as CSSProperties;
 /** Side by side, each as tall as it is. */
-export const Columns = ({
-  bars,
-  mark,
-}: Readonly<{ bars: readonly Bar[]; mark?: number | undefined }>) => (
+export const Columns = ({ bars, mark }: Readonly<{ bars: readonly Bar[]; mark?: number }>) => (
   <ol className="la-columns" data-many={bars.length > 6}>
     {bars.map((bar) => (
       <li key={bar.id} data-lit={bar.isLit} data-level={bar.level} style={look({ ...bar, mark })}>
@@ -116,7 +114,7 @@ function Drawing({ chart }: Readonly<{ chart: Chart }>) {
     case 'bars':
       return <Bars bars={chart.bars} />;
     case 'columns':
-      return <Columns bars={chart.bars} mark={chart.mark} />;
+      return <Columns {...chart} />;
     case 'lines':
       return <Lines {...chart} />;
     case 'some':
@@ -158,7 +156,10 @@ function spansOf(many: number, isBeside: boolean): number[] {
   const besides = isBeside ? Math.min(2, many) : 0;
   const left = many - besides;
   const each = { 1: [12], 2: [7, 5], 3: [4, 4, 4], 4: [7, 5, 5, 7], 5: [7, 5, 4, 4, 4] }[left];
-  return [...Array.from({ length: besides }, () => 5), ...(each ?? Array<number>(left).fill(4))];
+  return [
+    ...Array.from({ length: besides }, () => 5),
+    ...(each ?? Array.from({ length: left }, () => 4)),
+  ];
 }
 /** `more` is what the robot said besides of each of them. */
 export function Pieces({

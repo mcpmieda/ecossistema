@@ -816,10 +816,13 @@ function lit({ group, student }: One, { when, part, of }: ActionV1<'student'>, k
 function besideOf(
   action: ActionV1<'student'>,
   people: readonly One[],
-  measure: MeasureV1,
   period: Period,
   known: Known,
 ): Draws {
+  const { of, part } = action;
+  const isOfDays = of === 'absences' && !part;
+  const ofPoints = part ? 'mark' : 'sum';
+  const measure: MeasureV1 = { of: isOfDays ? of : ofPoints, part };
   const groups = [...new Set(people.map(({ group }) => group))];
   const isThem = ({ group, student }: One) =>
     people.some((one) => one.group === group && one.student.number === student.number);
@@ -835,7 +838,6 @@ function besideOf(
       student,
       each.map((one) => one.student),
     );
-  const isOfDays = measure.of === 'absences';
   const during = isOfDays ? 'no mês' : inPeriod(period, measure.of);
   const [most, next] = each as [(typeof each)[0], ...typeof each];
   const far = (most.value ?? 0) - (next?.value ?? 0);
@@ -847,7 +849,8 @@ function besideOf(
       : `${called(most)} e ${called(next)} estão empatados.`;
   return {
     kind: 'students',
-    action,
+    // Each by the number: of a name that served for more than one it was asked already.
+    action: { ...action, who: each.map((one) => `${one.group.label}:${one.student.number}`) },
     counted: {
       title: `${together.format(each.map(called))}${ofPart(measure.part)} ${during}`,
       line,
@@ -896,21 +899,11 @@ export function studentTold(action: ActionV1<'student'>, known: Known): Told {
   const { group, student } = first!;
   const isOnly = people.length === 1 && !isOfAbsences && everywhere(first!).length === 1;
   const ofAll = part ? period : when || 'year';
-  const measure: MeasureV1 = isOfAbsences
-    ? { of: 'absences', part: '' }
-    : { of: part ? 'mark' : 'sum', part };
-  const named = people.map(({ found }) => found[0]!);
+  // The absences are of the student, and not of a subject.
+  const named = people.flatMap(({ found }) => (isOfAbsences ? [found[0]!] : everywhere(found[0]!)));
+  const isBesides = people.length > 1 && (known.isDrawn || !known.inSheet);
   return {
-    ...(people.length > 1 &&
-      (known.isDrawn || !known.inSheet) && {
-        draws: besideOf(
-          { ...action, who: named.map((one) => `${one.group.label}:${one.student.number}`) },
-          isOfAbsences ? named : named.flatMap(everywhere),
-          measure,
-          period,
-          known,
-        ),
-      }),
+    ...(isBesides && { draws: besideOf(action, named, period, known) }),
     says: isOnly ? saidOf(first!, part, ofAll, known) : undefined,
     ...(isDrawn && {
       draws: {
@@ -920,11 +913,7 @@ export function studentTold(action: ActionV1<'student'>, known: Known): Told {
         student,
       },
     }),
-    line:
-      people
-        .flatMap(({ found }) => (isOfAbsences ? [found[0]!] : everywhere(found[0]!)))
-        .map(lineOf)
-        .join(' ') + (isOfAbsences ? onlyOfMonth(action) : ''),
+    line: named.map(lineOf).join(' ') + (isOfAbsences ? onlyOfMonth(action) : ''),
     ...(people.length === 1 && lit(first!, action, known)),
     ...(open && opening(first!.group, first!.student.number)),
   };
