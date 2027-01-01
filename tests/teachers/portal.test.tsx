@@ -874,6 +874,12 @@ describe('the robot’s field', () => {
       did: null,
       where: 'Hoje',
       cost: 0,
+      // What the page answers by itself has nothing to be looked into.
+      moment: {
+        at: { page: 'hoje', class: null, student: null },
+        read: null,
+        voice: { quiet: null },
+      },
     });
     for (const ms of [spoken!.opened, spoken!.spoken, spoken!.written, spoken!.answered])
       expect(ms).toBeGreaterThanOrEqual(0);
@@ -895,9 +901,16 @@ describe('the robot’s field', () => {
     await ask('com quem eu falo disso agora');
     await vi.waitFor(() => expect(told).toHaveLength(4), 3000);
     expect(told[3]).toMatchObject({ by: 'nobody', cost: 0 });
+    await ask('me diz por obséquio quem mais faltou');
+    await vi.waitFor(() => expect(told).toHaveLength(5), 3000);
+    expect(told[4]!.moment).toMatchObject({
+      at: { page: 'hoje', waits: null },
+      read: { as: 'students', extra: 'por obséquio', unknown: ['obséquio'] },
+      voice: null,
+    });
     // Good manners teach nothing.
     await ask('obrigado');
-    expect(told).toHaveLength(4);
+    expect(told).toHaveLength(5);
   });
   it('sends nothing when the microphone is dragged to the left', async () => {
     open('notas');

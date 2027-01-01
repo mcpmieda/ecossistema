@@ -36,6 +36,8 @@ const ASKED: AskedV1 = {
   spoken: null,
   written: null,
   answered: 400,
+  moment: null,
+  instead: null,
 };
 const KEY = 'chave-inventada';
 const latin = (text: string) => Uint8Array.from(text, (letter) => letter.codePointAt(0)!);

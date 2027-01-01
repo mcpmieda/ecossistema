@@ -339,7 +339,7 @@ Para onde o robô vai (escada de risco, desfazer, passos, segurança, jeito de f
 - **Falhou, demorou ou recusou:** o robô diz se foi a internet ou a IA, e o pedido fica na caixa para tentar de novo. No log fica só o tipo da falha.
 - **Modelo e custo:** o modelo é escolhido no Painel, entre os de `MODELS`, que guarda o nome e o preço de cada um. Mudou a versão, mude ali e em `ASSISTANT_MODELS_V1`. O gasto fica em `gradebook.assistente_uso`.
 
-**Os pedidos guardados (BN-DEC-167).** Cada pedido vai para `gradebook.assistente_pedido` quando a resposta aparece (`tellAsked`, `POST …?registro=1`), sem ninguém esperar por ele: o que foi pedido, a resposta como o professor leu, quem entendeu, a ação, o custo e os tempos (abrir o microfone, falar, escrever, responder). "Obrigado", "gravar" e "desfazer" não vão. Apaga sozinho depois de 90 dias. Para treinar, comece pelo Painel, em "IA" e "Não entendidos":
+**Os pedidos guardados (BN-DEC-167).** Cada pedido vai para `gradebook.assistente_pedido` quando a resposta aparece (`tellAsked`, `POST …?registro=1`), sem ninguém esperar por ele: o que foi pedido, a resposta como o professor leu, quem entendeu, a ação, o custo e os tempos (abrir o microfone, falar, escrever, responder). "Obrigado", "gravar" e "desfazer" não vão. Apaga sozinho depois de 90 dias. Para treinar, comece por "O que melhorar" (abaixo):
 
 - a mesma pergunta com outras palavras: ensine o jeito em `wordings.ts`;
 - uma pergunta que a página não sabe responder, muitas vezes na IA: ensine em `work-questions.ts` (turmas, aulas, prazos, o que falta lançar), `questions.ts` (notas, faltas, fim do ano) ou `understand.ts` (notas a lançar e páginas), e ela passa a sair de graça. Como se lê uma pergunta está em `question-text.ts`;
@@ -347,6 +347,40 @@ Para onde o robô vai (escada de risco, desfazer, passos, segurança, jeito de f
 - jeito de falar que é só desta escola: "Ensinar o robô".
 
 Os textos têm nome de aluno: leia no banco ou no Painel, e nunca copie para o repositório.
+
+### O que melhorar (BN-DEC-210)
+
+Em **Painel dos Professores › Assistente › O que melhorar** ficam os pedidos que não foram bem, e também os que foram à IA, porque a página podia ter respondido de graça. Os parecidos vêm juntos, com o motivo, quantas vezes, de quantas pessoas e quanto custaram; ao abrir, o retrato de cada um.
+
+**O retrato** (`assistente_pedido.retrato`, `shared/teachers/moment-v1.ts`) é um campo só, de até 4 KB, na linha do pedido, e some com ela. Nada dele vai à IA.
+
+| Parte | O que guarda | Onde nasce |
+|---|---|---|
+| `at` | a página, a turma, a matéria, o trimestre, o aluno aberto como `7A:12`, a janela ou o tipo do arquivo aberto, e o que esperava o sim | `momentNow`, em `learning/moment.ts`, antes de o pedido mudar a tela |
+| `read` | as palavras que a página não conhece, as que sobraram, e o que ela faria sem elas | `whyNot`, em `learning/why.ts` |
+| `voice` | as outras versões do microfone e, no ao vivo, o silêncio até responder | o pedido falado |
+| `device` | celular ou computador, sistema, navegador e a versão do site (o nome do arquivo publicado) | `learning/moment.ts` |
+| `after` | desfez, fechou ou foi a outra página pela mão, até 30 segundos depois | `learning/after.ts` |
+
+- **Como se sabe por que ela não entendeu:** depois da resposta, a página relê o pedido sem uma ou mais palavras, das menores retiradas para as maiores, até saber o que fazer. Sem "por obséquio", "quem está abaixo da média aí por obséquio" é uma pergunta conhecida. Só roda no que não saiu de graça, no tempo que ninguém usa, e para quando outro pedido começa. Aprende sozinha com o que a página aprender.
+- **Palavra desconhecida** é a que não está em nenhuma lista da página (`unknownIn`). Ensinou um assunto com palavras próprias, lidas só por frase inteira? Junte-as em `OF_THE_REST`, senão elas aparecem aqui como desconhecidas.
+- **O motivo não é guardado:** é calculado na leitura (`reasonOfV1`, em `improve-v1.ts`), e por isso vale também para os pedidos antigos. O primeiro que servir, nesta ordem: a página faz e a IA disse que não; nome não achado; palavra desconhecida; falava do que estava na tela; palavras a mais; corrigiu; desfez; repetiu em até 30 segundos; ninguém entendeu; só a IA entendeu; demorou. A causa vem antes do que o professor fez por causa dela. As mesmas palavras são um caso só, do motivo mais forte.
+- **No ao vivo,** um pedido pode ser feito antes de a pessoa acabar de falar e refeito inteiro. Fica só o inteiro, com a tela de quando ele começou e o custo dos dois: a página diz o número da linha de antes (`instead`), e o servidor a troca, se for da mesma pessoa e de até 5 minutos.
+- **O pedido de antes** só aparece quando foi até 10 minutos antes.
+- **Não aparece** o que é mesmo da IA (`study`, pensar sobre as notas), cartão tocado nem arquivo enviado.
+- **Resolvido** marca as linhas do grupo (`resolvido_em`). Um caso igual, novo, vem sem a marca, e o grupo volta com "Voltou".
+- **Copiar para a IA** leva até oito casos do grupo com cada aluno como `{7A:12}`, quem saiu da escola como `{ex-aluno 1}`, e o que parece nome e não é de ninguém como `(palavra)`; a tela diz quantas saíram. O nome do professor que pediu não vai.
+- **Ensinar ao robô** começa uma regra com a palavra, em "Ensinar o robô". A IA passa a saber na hora, mas o pedido continua pago: para sair de graça, a palavra entra no código.
+- **Medido em 01/01/2027,** na prévia, num processador quatro vezes mais lento, alternando as versões: a resposta grátis levou 430 e 453 ms antes, e 420 e 450 ms depois. O motivo fica pronto em menos de meio segundo no computador.
+- **Abrir a tela** com 2.000 pedidos guardados, 450 alunos e 900 ex-alunos inventados leva 0,3 s no computador. São lidos só os 1.000 últimos que interessam.
+
+**Para corrigir um grupo:**
+
+1. Leia os casos todos, e não só o primeiro. O que eles têm em comum é o defeito.
+2. Ache o lugar na lista de "Os pedidos guardados", acima. Palavra que só esta escola usa ("porão") é do código se é um lugar ou uma coisa da página, e de "Ensinar o robô" se só ajuda a IA a entender.
+3. Escreva as outras maneiras de dizer o mesmo, no chat e no ao vivo, e o teste com nomes inventados.
+4. Meça com as frases guardadas, antes e depois.
+5. Publicado, marque "Resolvido". Se voltar, a versão do site no retrato diz se foi antes ou depois da correção.
 
 **A chave, como foi feita em 30/12/2026.** Ela é como uma senha: quem gera e cola é o responsável, e nunca passa por conversa, issue ou commit. Para trocar:
 

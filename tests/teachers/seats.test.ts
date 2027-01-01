@@ -213,6 +213,7 @@ const robot = () => {
       onOpen,
     },
     ...{ onSave: () => true, onBook: () => ({ line: '' }), onParts: () => undefined, onSeatsBack },
+    student: null,
   };
   const { result, rerender } = renderHook(
     (props: typeof initialProps) => useAssistant({ ...props, notebook: useNotebook() }),

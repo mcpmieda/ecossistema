@@ -21,7 +21,12 @@ import {
 } from '../../http/security';
 import { readAbsencesV1, readYearAbsencesV1 } from '../application/teachers/absences-v1';
 import { aloudSchemaV1, sayAloudV1 } from '../application/teachers/aloud-v1';
-import { askedSchemaV1, keepAskedV1 } from '../application/teachers/asked-v1';
+import {
+  afterSchemaV1,
+  askedSchemaV1,
+  keepAfterV1,
+  keepAskedV1,
+} from '../application/teachers/asked-v1';
 import { askAssistantV1, assistantRequestSchemaV1 } from '../application/teachers/assistant-v1';
 import { readClassHistoryV1 } from '../application/teachers/class-history-v1';
 import {
@@ -138,19 +143,26 @@ async function paperOfV1(request: Request) {
     throw new HttpError(400, 'Invalid request');
   }
 }
-/** Keeps what came of a request of the robot, for the school to train it with, and the paper it was about. */
+/** Keeps what came of a request of the robot, for the school to train it with, and the paper it was about; or, with the
+ * number it was kept by, what the teacher did after it. */
 async function keepOfV1(
   request: Request,
   env: RuntimeEnv,
   database: DatabaseV1,
   person: PortalPersonV1,
 ): Promise<Response> {
-  if (new URL(request.url).pathname === PAPER_PATH_V1) {
+  const { pathname, searchParams } = new URL(request.url);
+  if (searchParams.has('depois')) {
+    await keepAfterV1(database, person, await sentV1(request, afterSchemaV1));
+    return answer({ state: 'kept' });
+  }
+  let id: string | null = null;
+  if (pathname === PAPER_PATH_V1) {
     const { asked, bytes } = await paperOfV1(request);
     await keepPaperV1(env, database, person, asked, bytes);
-  } else await keepAskedV1(database, person, await sentV1(request, askedSchemaV1));
+  } else id = await keepAskedV1(database, person, await sentV1(request, askedSchemaV1));
   await forgetAskedV1(env, database);
-  return answer({ state: 'kept' });
+  return answer({ state: 'kept', id });
 }
 function failureOfV1(cause: unknown): Response {
   if (cause instanceof TeachersPortalClosedV1)
