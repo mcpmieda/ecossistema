@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { AssistantEarsV1 } from '../../../../shared/teachers/assistant-v1';
+import { chime } from './chime';
 import type { Heard, LiveEars, Lost } from './ears';
 import type { LiveRead } from './take';
 import { ownPace, waitFor } from './turn';
@@ -57,9 +58,15 @@ export function useLive(ears: LiveEars | null, told: Told) {
     taken: { text: '', at: 0 },
   });
   const queue = useRef(Promise.resolve());
+  /** The time it was last started: told to stop before the microphone opens, it does not open. */
+  const run = useRef(0);
 
-  const stop = (why?: Lost | 'silence') => {
+  const deafen = () => {
+    run.current += 1;
     ears?.stop();
+  };
+  const stop = (why?: Lost | 'silence') => {
+    deafen();
     setStep('off');
     setText('');
     setGoesIn(null);
@@ -136,7 +143,7 @@ export function useLive(ears: LiveEars | null, told: Told) {
       },
       lost: (why) => stop(why),
     });
-    return () => ears.stop();
+    return deafen;
   }, [ears]);
   useEffect(() => {
     if (!isOn) return;
@@ -155,10 +162,15 @@ export function useLive(ears: LiveEars | null, told: Told) {
     const at = performance.now();
     now.current = { heard: null, voice: at, began: at, asked: at, taken: { text: '', at: 0 } };
     setStep('opening');
-    void ears.start(() => last.current.words());
+    run.current += 1;
+    const mine = run.current;
+    const open = () => mine === run.current && void ears.start(() => last.current.words());
+    // Turned on, it is heard once, by itself or by the phone; and going on after a pause, by the phone alone.
+    if (step === 'off' && !ears.rings) void chime().then(open);
+    else open();
   };
   const pause = () => {
-    ears?.stop();
+    deafen();
     now.current.heard = null;
     setText('');
     setGoesIn(null);

@@ -43,7 +43,7 @@ import {
 import { askClaude, readFinals, tellAsked } from '../server';
 import { Face } from '../ui';
 import { readAction } from './actions';
-import { Unread, type Known } from './answers';
+import { notTheirs, Unread, type Known } from './answers';
 import { askedOf, LONGEST, numbersFor, withNames } from './asked';
 import { browserDictation } from './dictation';
 import { AloudButton } from './aloud/aloud-button';
@@ -85,7 +85,7 @@ import { fluent } from './speech';
 import { firstName, nameIn, partToType, standingOf, withoutMark, type Lens } from './standing';
 import { TimeLeft } from './time-left';
 import { NEAR, type Tip } from './tips';
-import { NOTHING, type Came, type Card, type Page, type Reading } from './understand';
+import { isOnTheWay, NOTHING, type Came, type Card, type Page, type Reading } from './understand';
 import {
   AskingRow,
   ListeningRow,
@@ -914,7 +914,7 @@ export function useAssistant({
         return { ...UNREAD, reading, did: action };
       }
       if (is === 'doubt') return UNREAD;
-      if (heard.isLost) return { ...UNREAD, reading: `${heard.label} não é uma turma sua.` };
+      if (heard.isLost) return { ...UNREAD, reading: notTheirs(heard.label) };
       return readIn(hearing, { known, page, before: talk.current, others, refused }, signal);
     };
     const found = await read().catch((cause: unknown) => {
@@ -925,7 +925,10 @@ export function useAssistant({
     if (signal.aborted) return null;
     if (found.asked && 'left' in found.asked) setLeft(found.asked.left);
     const ways = { ...hearing, others };
-    if (is === 'doubt') return offer('Você quis dizer?', text, ways);
+    // Why it is not answered as it was heard, when the page knows: of a class that is not theirs, or of a year.
+    const why = heard.isLost ? notTheirs(heard.label) : hearing.alone.reading;
+    const asks = 'Você quis dizer?';
+    if (is === 'doubt') return offer(typeof why === 'string' ? `${why} ${asks}` : asks, text, ways);
     const came = settle(text.trim(), hearing, found);
     if (is !== 'guess' || !came.isDone) return came;
     const { target } = heard;
@@ -1145,7 +1148,10 @@ export function useAssistant({
       const isOfWork =
         (work.draft && replyIn(text, known, work.draft) !== null) ||
         workIn([text], known, work.draft) !== null;
-      const isSure = is === 'sure' && !heard.isLost && alone.isRead;
+      // Of a class that is not theirs, why not is what the page knows, also when it was only to open it.
+      const isSure = heard.isLost
+        ? alone.isRead || isOnTheWay(heard.said.request)
+        : is === 'sure' && alone.isRead;
       return { hearing, isClear: isOfWork || isSure };
     } catch (cause) {
       // It is of how the year ended, which is only read when it is asked.

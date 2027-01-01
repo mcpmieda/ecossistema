@@ -199,12 +199,22 @@
   font-size: 0.62rem;
 }
 
+/* The names of the classes stay in sight when the columns slide, and those of the shifts over them. */
+.tpanel-grid :is(.table__column:first-child, th[scope='row']) {
+  position: sticky;
+  z-index: 1;
+  inset-inline-start: 0;
+}
+
+.tpanel-grid .table__column:first-child {
+  background: var(--surface-secondary);
+}
+
 .tpanel-grid th[scope='row'] {
   font-size: 0.95rem;
   font-weight: 700;
 }
 
-/* The name of a shift, over its classes: it stays in sight when the columns slide. */
 .tpanel-shift > .table__cell {
   background: color-mix(in oklab, var(--accent) 10%, var(--surface));
   text-align: start;

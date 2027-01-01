@@ -1,4 +1,4 @@
-import { GUESSES, listenerOf, microphone, REFUSED, type Recognition } from '../dictation';
+import { GUESSES, listenerOf, microphone, REFUSED, rings, type Recognition } from '../dictation';
 import type { Heard, LiveEars, Lost } from './ears';
 
 /*
@@ -106,6 +106,7 @@ export function browserEars(): LiveEars | null {
   };
   return {
     ears: 'browser',
+    rings: rings(),
     start: async () => {
       said = '';
       begin(0);
