@@ -46,7 +46,6 @@ export function RoomPicture({
   };
   useLayoutEffect(tell, [plan.light]);
   const file = {
-    alt: '',
     draggable: false,
     decoding: 'sync',
     onLoad: tell,
@@ -64,8 +63,8 @@ export function RoomPicture({
         } as CSSProperties
       }
     >
-      <img {...file} src={plan.light} />
-      {plan.bare ? <img {...file} src={plan.bare} hidden /> : null}
+      <img {...file} src={plan.light} alt="" />
+      {plan.bare ? <img {...file} src={plan.bare} alt="" hidden /> : null}
       {plan.bare
         ? plan.seats.map((place, seat) => {
             const { column, row, left, top, wide, high } = bareDesk(plan, seat);

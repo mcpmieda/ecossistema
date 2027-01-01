@@ -537,6 +537,10 @@ describe('frequency V2 private PostgreSQL service', () => {
     await execute('set-paused', { expectedRevision: 0, paused: true });
     await expect(ask('report')).rejects.toMatchObject({ code: 'paused' });
     await execute('set-paused', { expectedRevision: 1, paused: false });
+    // The students' list of a year is read until its last day, and the tests run after it too.
+    await pg.exec(
+      `UPDATE gradebook.ano_letivo SET lista_alunos_ate=(clock_timestamp()+interval '1 day')::date WHERE ano=2026`,
+    );
     expect(await ask('report')).toMatchObject({ waiting: true });
     // A year that is not the one in course has no diary to read now.
     await pg.exec(

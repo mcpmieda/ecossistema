@@ -148,6 +148,9 @@ beforeEach(async () => {
     await syncSmecelTeachersV1(tx, await classGridsV1(tx, YEAR));
     await writeOffersV1(tx, YEAR);
   });
+  // On the first of January the year of yesterday is over by itself: its trimesters get one day more.
+  if (`${YEAR}-12-31` < schoolDayV1(0))
+    for (const term of [1, 2, 3, 4]) await closeTerm(term, schoolDayV1(0));
   await school.exec(`UPDATE gradebook.ano_letivo SET notas_no_site=true;
     UPDATE gradebook.professor_conta SET acesso=true; UPDATE gradebook.painel_professores SET portal_aberto=true`);
 }, 60_000);
