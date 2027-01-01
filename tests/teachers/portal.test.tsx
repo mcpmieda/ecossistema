@@ -350,14 +350,43 @@ describe('the card of a student', () => {
     expect(name()).toBe(first());
     expect(screen.getByText('Não há mais ninguém antes.')).toBeTruthy();
   });
-  it('has what was typed in it when it comes back', async () => {
+  it.each([
+    ['', false],
+    [', without internet', true],
+  ])('slid away right after a grade is typed, loses nothing%s', async (_, isOffline) => {
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(300);
     await openCard(0);
+    if (isOffline) offline();
     const typed = () => card()!.querySelector<HTMLInputElement>('.tp-field')!;
+    const slide = async (x: number) => {
+      const on = typed();
+      const finger = {
+        pointerId: 1,
+        isPrimary: true,
+        pointerType: 'touch',
+        button: 0,
+        clientY: 300,
+      };
+      await act(async () => {
+        fireEvent.pointerDown(on, { ...finger, clientX: 150 });
+        fireEvent.pointerMove(on, { ...finger, clientX: 150 + x / 2 });
+        fireEvent.pointerMove(on, { ...finger, clientX: 150 + x });
+        fireEvent.pointerUp(on, { ...finger, clientX: 150 + x });
+      });
+    };
     act(() => typed().focus());
     fireEvent.change(typed(), { target: { value: '5' } });
-    await press(/^Próximo aluno: /u);
-    await press(/^Aluno anterior: /u);
-    expect(typed().value).toBe('5,0');
+    const student = card()!.dataset.card!;
+    await slide(-200);
+    expect(name()).not.toBe(first());
+    expect(typed().value).not.toBe('5,0');
+    await vi.waitFor(() => expect(sent).not.toHaveLength(0), 3000);
+    expect(sent[0]).toMatchObject({ marks: [{ student, to: 5 }] });
+    // Not taken by the school, it waits on the device.
+    expect(JSON.stringify({ ...localStorage }).includes(student)).toBe(isOffline);
+    await slide(200);
+    expect([name(), typed().value]).toEqual([first(), '5,0']);
+    vi.restoreAllMocks();
   });
 });
 
