@@ -225,6 +225,20 @@ describe('what is heard right', () => {
     // There are ten of them.
     expect(made('como está o número 14?')).toMatchObject({ did: null, isRead: false });
   });
+  it('is asked of which class, when none is in sight', () => {
+    const away = made('me mostra o número 3', null, { inSight: false }).did;
+    expect(away).toMatchObject({ do: 'ask', line: 'O número 3 de qual turma?' });
+    expect(away).toHaveProperty('choices.0', 'Me mostra o número 3 do 6A');
+    expect(made('me mostra o número 45', null, { inSight: false }).did).toBeNull();
+    expect(made('o número 3 tirou 8', null, { inSight: false }).did).toBeNull();
+  });
+  it('opens all the grades, however much of the page they take', () => {
+    for (const said of ['pedi para ver todas as notas na tela toda', 'quero ver todas as notas']) {
+      const { alone } = hear([said], 'heard', known, { last: null });
+      expect([said, alone.reading]).toMatchObject([said, { page: 'notas' }]);
+    }
+    expect(made('mostra as notas de todas as turmas').isRead).toBe(false);
+  });
   it('is the same grade asked and told: the page says what there is, or takes it', () => {
     for (const said of ['O Davi tirou 8?', 'O Davi tirou 8'])
       expect(made(said)).toMatchObject({ is: 'sure', marks: ['4=8'] });

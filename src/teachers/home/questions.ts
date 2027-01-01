@@ -6,8 +6,9 @@ import type {
 } from '../../../shared/teachers/assistant-v1';
 import { plainV1 } from '../../../shared/teachers/names-v1';
 import { SCHOOL, type ClassTerm } from '../school';
+import { subjectName } from '../subjects';
 import { ALL, asCondition, inTerm } from './answers';
-import { IN_IT, isEnding, isOfEnd, tookIt } from './measures';
+import { begun, capital, IN_IT, isEnding, isOfEnd, together, tookIt } from './measures';
 import {
   AGAIN,
   AROUND,
@@ -32,9 +33,9 @@ import {
   type Pieces,
 } from './question-text';
 import { NEAR } from './tips';
-import { classIn } from './understand';
+import { classIn, notTaughtIn } from './understand';
 import { asStart, asWords, TO_PASS, setOf } from './wordings';
-import { DAYS, isOfRoomToo, OF_LESSONS, plainIn, roomsIn, workIn } from './work-questions';
+import { DAYS, HELP, isOfRoomToo, OF_LESSONS, plainIn, roomsIn, workIn } from './work-questions';
 
 /*
  * What teachers ask the most, understood here: at once and for nothing. As with the grades, every word has
@@ -628,19 +629,25 @@ function againIn(said: string, at: At): AssistantActionV1 | null {
   return changed && { ...changed, classes: withMore(last, classes, said) };
 }
 /** "Mesmo se tirar 40 no terceiro": who is further than that from the least of the year. */
-const EVEN_WITH =
-  /\bmesmo (?:que |se )(?:el[ea]s? )?(?:tir(?:ar|arem|em|e)|faz(?:er|erem)|ganh(?:ar|arem)) (\d{1,3}(?:[.,]\d+)?)(?: pontos?)?(?: n?o (?:ultimo|terceiro|3[ºo°]?)(?: tri(?:mestre)?)?)?/u;
+const EVEN_WITH = asWords(
+  String.raw`mesmo (?:que |se )?(?:el[ea]s? )?(?:tir|faz|fiz|ganh)[a-z]+ (\d{1,2}(?:[.,]\d+)?)(?: pontos?)? no (?:ultimo|terceiro|3[ºo°]? tri(?:mestre)?)(?: tri(?:mestre)?)?`,
+);
 const NOT_PASSING = asWords(
   '(?:vao|vai|fica[mr]?|ficarao) (?:(?:ficar )?(?:de|pra|para|em|na|a) )*recuperac(?:ao|oes)|(?:nao|vao nao) passa[mr]?|(?:vao |vai )?reprova[mr]?|nao (?:vao|vai) passar',
 );
 function evenWith(text: Pieces): OfStudents | null {
-  if (!text.has(EVEN_WITH) || !text.has(NOT_PASSING)) return null;
-  const points = Number(text.take(EVEN_WITH)![1]!.replace(',', '.'));
+  // With grades in the last one already, what is missing is not all that it has to give.
+  const isLastAhead = begun().at(-1)!.id === SCHOOL.terms.length - 1;
+  if (!isLastAhead || !text.has(NOT_PASSING)) return null;
+  const points = text.take(EVEN_WITH, 'ano')?.[1];
+  if (!points) return null;
   text.take(NOT_PASSING);
-  return by('missing', 'most', is('missing', points, '>'));
+  return by('missing', 'most', is('missing', Number(points.replace(',', '.')), '>'));
 }
 /** Who has more, or less, than a number that was said. */
 function countedIn(text: Pieces): OfStudents | null {
+  const even = evenWith(text);
+  if (even) return even;
   const absent = text.take(ABSENT)?.[1];
   if (absent) return by('absences', 'most', is('absences', Number(absent), '>'));
   const [, isMore, points] = text.take(FAR) ?? [];
@@ -1062,21 +1069,35 @@ function askedIn(request: string, at: At): AssistantActionV1 | null {
     amongIn(rest, at) ??
     endedIn(rest, at) ??
     goesOnIn(rest, at) ??
-    studentsIn(rest, at)
+    studentsIn(rest, at) ??
+    notTaught(rest)
   );
 }
+const labelsOf = () => [...new Set(SCHOOL.classes.map(({ label }) => label))];
 /** "Quantas faltas tem nessa turma?", on a page of all of them: the page asks of which one, when that is all it has to
  * know. */
 function whichOf(rest: string, at: At): AssistantActionV1 | null {
-  const labels = [...new Set(SCHOOL.classes.map(({ label }) => label))];
-  const isKnown = askedIn(rest.replace(THIS_CLASS_SAID, '    '), { ...at, named: labels[0]! });
-  if (!isKnown || rest.includes('{')) return null;
-  const choices = labels.map((label) => capital(rest.replace(THIS_CLASS_SAID, `no ${label}`).trim()));
+  const labels = labelsOf();
+  if (!askedIn(rest.replace(THIS_CLASS_SAID, '    '), { ...at, named: labels[0]! })) return null;
+  const choices = labels.map((one) => capital(rest.replace(THIS_CLASS_SAID, `no ${one}`).trim()));
   return { do: 'ask', line: 'De qual turma?', choices };
+}
+/** "Abre Arte", of who does not teach it: what they teach, or where, a touch away. */
+function notTaught(rest: string): AssistantActionV1 | null {
+  const name = notTaughtIn(rest);
+  if (!name) return null;
+  const own = [...new Set(SCHOOL.classes.map(({ subject }) => subjectName(subject)))];
+  return {
+    do: 'ask',
+    line: `Você não dá aula de ${name}, só de ${together.format(own)}. Quer abrir?`,
+    choices:
+      own.length > 1 ? own.map((one) => `Abre ${one}`) : labelsOf().map((one) => `Abre o ${one}`),
+  };
 }
 /** "Deixa eu ver as notas dos alunos, quais turmas eu tenho?" asks only for what comes last. */
 const TO_LOOK =
   /^\s*(?:(?:(?:deixa )?eu )?ver )?as notas(?: dos(?: meus)? alunos)?,?\s+(?=(?:quem|quais|qual|quant[oa]s)\s)/iu;
+const ONLY_TO_SEE = setOf('deixa eu quero queria ver me mostra mostrar pra para mim ai');
 /** The question of a request, with every name as "{6A:4}" and without its class; null when it is none of
  * these. */
 export function questionIn(request: string, at: At): AssistantActionV1 | null {
@@ -1084,6 +1105,10 @@ export function questionIn(request: string, at: At): AssistantActionV1 | null {
   const rest = said.replace(ON_SCREEN, ' ');
   if (rest === said) return askedIn(said, at);
   // "Mostra na tela", alone, is what was just asked.
-  const action = /[\p{L}\d]/u.test(rest) ? askedIn(rest, at) : at.last;
+  const words = plainV1(rest).match(/[a-z\d]+/gu) ?? [];
+  const isAlone = words.every((word) => ONLY_TO_SEE.has(word));
+  const action = isAlone
+    ? (at.last ?? { ...HELP, line: 'O que você quer ver?' })
+    : askedIn(rest, at);
   return action && 'open' in action ? { ...action, open: true } : action;
 }

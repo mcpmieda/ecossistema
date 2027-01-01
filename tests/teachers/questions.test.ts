@@ -443,6 +443,73 @@ describe('more of a list, and what there is to ask for', () => {
   });
 });
 
+describe('what teachers asked and nobody here knew', () => {
+  afterAll(() => openSchool(invented()));
+  const chosen = (action: AssistantActionV1 | null) =>
+    action?.do === 'ask' ? [action.line, ...action.choices] : action;
+  it('is of who has the best chance, which is who lacks the least', () => {
+    for (const said of ['quem tem mais chance de passar?', 'quem tem maiores chances de passar?'])
+      expect([said, brief(said)]).toEqual([said, brief('quem tá mais perto de passar?')]);
+    for (const said of ['quem tem menos chance de passar?', 'quem tem mais chance de reprovar?'])
+      expect([said, asked(said)]).toEqual([said, null]);
+  });
+  it('is of how somebody went, after them', () => {
+    const last = asked('como está {6A:4}?');
+    for (const said of ['como foi o desempenho dela nesse trimestre?', 'e o rendimento dele?'])
+      expect([said, brief(said, last)?.slice(0, 2)]).toEqual([said, ['student', '{6A:4}']]);
+  });
+  it('asks of which class, when none is in sight', () => {
+    const away = { inSight: false };
+    expect(chosen(asked('quantas faltas tem nessa turma?', null, '', away))).toEqual([
+      'De qual turma?',
+      'Quantas faltas tem no 6A?',
+      'Quantas faltas tem no 8A?',
+      'Quantas faltas tem no 9A?',
+    ]);
+    expect(asked('o que você acha dessa turma?', null, '', away)).toBeNull();
+  });
+  it('says what the teacher teaches, when it is asked to open something else', () => {
+    for (const said of ['abre arte', 'abre redação para mim', 'abrir a disciplina de arte'])
+      expect(chosen(asked(said))).toEqual([
+        expect.stringMatching(/^Você não dá aula de (?:Arte|Redação), só de Português\./u),
+        'Abre o 6A',
+        'Abre o 8A',
+        'Abre o 9A',
+      ]);
+    for (const said of ['abre português', 'conta uma história', 'arte foi bem no 6A?'])
+      expect([said, asked(said)]).toEqual([said, null]);
+  });
+  it('shows what was just told and, with nothing before, asks what to show', () => {
+    const last = asked('quem tá abaixo?');
+    expect(asked('deixa eu ver na tela', last)).toEqual({ ...last, open: true });
+    expect(asked('deixa eu ver na tela')).toMatchObject({
+      do: 'ask',
+      line: 'O que você quer ver?',
+    });
+  });
+  it('counts on the last trimester only while it has no grades', () => {
+    const even = 'quais vão para recuperação mesmo se tirar 40 no terceiro?';
+    const openAt = (now: number) =>
+      openSchool(
+        invented({
+          terms: invented().terms.map((term, at) => ({
+            ...term,
+            state: at < now ? 'open' : 'ahead',
+          })),
+        }),
+      );
+    openAt(2);
+    const far = ['students', '', 'year', 'missing', '', 'most', 'missing>40'];
+    for (const said of [even, 'quem reprova mesmo tirando 40 no 3º trimestre?'])
+      expect([said, brief(said)]).toEqual([said, far]);
+    expect(asked('quem passa mesmo se tirar 40 no terceiro?')).toBeNull();
+    for (const now of [1, 3]) {
+      openAt(now);
+      expect(asked(even)).toBeNull();
+    }
+  });
+});
+
 describe('the room', () => {
   const said = (text: string, last: AssistantActionV1 | null = null, named = '', more = {}) => {
     const action = asked(fluent(text), last, named, more);
@@ -727,7 +794,7 @@ describe('what the page knows by heart', () => {
     const here = 'quantos alunos eu tenho nessa turma?';
     expect(brief(here)?.slice(1, 4)).toEqual(['', '', 'size']);
     const [away, at8A] = [{ inSight: false }, asked('como está o', null, '8A')!];
-    expect(asked(here, null, '', away)).toBeNull();
+    expect(asked(here, null, '', away)).toMatchObject({ do: 'ask', line: 'De qual turma?' });
     expect(asked(here, at8A, '', away)).toMatchObject({ classes: ['8A'], of: 'size' });
     const there = { ...away, isGoingOn: true };
     expect(asked('quantos alunos tem?', at8A, '', there)).toMatchObject({ classes: ['8A'] });

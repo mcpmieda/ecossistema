@@ -9,7 +9,7 @@ import {
   type SchoolClass,
   type Student,
 } from '../school';
-import { subjectName } from '../subjects';
+import { subjectName, SUBJECTS } from '../subjects';
 import { RESOURCES } from './bookings';
 import { calendarIn } from './calendar-said';
 import type { Draws } from './living/drawn';
@@ -477,6 +477,10 @@ const ALSO: Record<string, Page> = {
 };
 /** What is not the page it has in its name. */
 const CALLED = [
+  // "Pedi para ver todas as notas na tela toda."
+  [/\b(?:eu )?pedi (?:pra|para)\b/u, ' '],
+  [/\btodas (?=as (?:minhas )?notas\b)/u, ' '],
+  [/(?<=\btela )(?:tod|inteir|chei)a\b/u, ' '],
   [/\bde novo\b/u, ' '],
   // "Sai do ano, volta pro primeiro tri."
   [/\bsair? d[oa] (?:ano|sala|mapa)\b/u, ' '],
@@ -516,6 +520,15 @@ const wordsIn = (text: string): string[] => plainV1(text).match(/[a-z\d#]+/gu) ?
 /** "Abre o", "vai para a turma": nothing is asked but to go there. */
 export const isOnTheWay = (text: string) =>
   !TO_MOVE.test(plainV1(text)) && wordsIn(text).every((word) => ON_THE_WAY.has(word));
+/** "Abre Arte", of who does not teach it: the name of it, when nothing else is said but to go there. */
+export function notTaughtIn(text: string): string | undefined {
+  const theirs = new Set(SCHOOL.classes.map(({ subject }) => subject));
+  const id = Object.keys(SUBJECTS).find((one) => {
+    const rest = theirs.has(one) ? null : without(text, subjectName(one));
+    return rest !== null && isOnTheWay(rest);
+  });
+  return id && subjectName(id);
+}
 /** "7A 2 tri", "notas do 1º trimestre", "o ano todo", "a semana": the page and the trimester, or the year, to
  * open, when nothing else is said. */
 function wayIn(text: string): Partial<Reading> | null {

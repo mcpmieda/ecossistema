@@ -658,7 +658,7 @@ const HELPS = inWays(
   `${YOU}(?:pode )?(?:me )?ajuda(?:r)?(?: (?:com|em) (?:uma|alguma) coisa| aqui)?`,
   '(?:mostra )?alguma coisa(?: entao| ai)*',
 );
-const HELP: AssistantActionV1 = {
+export const HELP: ActionV1<'ask'> = {
   do: 'ask',
   line: 'Mostro notas, faltas e como está cada aluno ou turma, e digo suas aulas e salas. Com o seu sim, lanço notas, crio atividades e reservo projetor. Por exemplo:',
   choices: [

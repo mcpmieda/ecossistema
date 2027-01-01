@@ -297,19 +297,37 @@ function numberedIn({ text }: Said, known: Known, { last }: Talk): Alone | null 
   };
   return { isRead: true, reading: readAction(did, known), did };
 }
+/** "Me mostra o número 3", on a page of every class: the page asks of which one, when that is all it has to know. */
+function numberOfWhom(
+  { masked, named, isOfSeveral }: Said,
+  { inSight, grades }: Known,
+  ask: (words: string) => AssistantActionV1 | null,
+): AssistantActionV1 | null {
+  const [, number] = new RegExp(NUMBERED, 'iu').exec(masked) ?? [];
+  if (!number || inSight || named || isOfSeveral || masked.includes('{')) return null;
+  const having = SCHOOL.classes.filter(({ id }) =>
+    grades[id]!.some((student) => student.number === Number(number)),
+  );
+  const labels = [...new Set(having.map(({ label }) => label))];
+  if (!labels.length || !ask(masked.replace(NUMBERED, `{${labels[0]}:${number}}`))) return null;
+  const choices = labels.map((label) => capital(masked.replace(NUMBERED, `$& do ${label}`).trim()));
+  return { do: 'ask', line: `O número ${number} de qual turma?`, choices };
+}
 function aloneIn(said: Said, { students, term, part }: Aim, known: Known, talk: Talk): Alone {
   const { isSpoken, request, named, isSaid, exact, masked, list, isApart } = said;
   if (isToThem(masked, said.text)) return UNREAD;
   const label = exact ? nameOf(exact) : (named?.label ?? '');
-  const question = questionIn(list?.rest ?? masked, {
-    named: label,
-    all: list?.labels.map((one) => label.replace(/^\S+/u, one)),
-    isOfSeveral: said.isOfSeveral && !said.isOfYears,
-    isOfSubject: named !== null && !isSaid,
-    inSight: known.inSight,
-    shown: term,
-    ...talk,
-  });
+  const ask = (words: string) =>
+    questionIn(words, {
+      named: label,
+      all: list?.labels.map((one) => label.replace(/^\S+/u, one)),
+      isOfSeveral: said.isOfSeveral && !said.isOfYears,
+      isOfSubject: named !== null && !isSaid,
+      inSight: known.inSight,
+      shown: term,
+      ...talk,
+    });
+  const question = ask(list?.rest ?? masked) ?? numberOfWhom(said, known, ask);
   if (question) return { isRead: true, reading: readAction(question, known, exact), did: question };
   const isOpened = isToOpen(said, talk);
   if (isApart) return gradeApart(said, known) ?? { ...UNREAD, isRead: isOpened };
