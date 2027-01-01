@@ -432,13 +432,18 @@
   .ta-answer p[data-alone='true'] + .button:not(:last-of-type) {
     order: 1;
   }
-  .ta-answer > div:has(> .ta-elsewhere) {
+  .ta-answer > div:has(> :is(.ta-elsewhere, p[data-moved='true'])) {
+    flex-wrap: wrap;
     padding-block: 8px;
+  }
+  /* Whoever has the grade taken, what goes back to them and who gets it: a whole line. */
+  .ta-answer p[data-moved='true'] {
+    flex-basis: 100%;
   }
   .ta-answer > div:has(> .ta-elsewhere) > p {
     flex: 1 1 calc(100% - 142px);
   }
-  .ta-answer > div:has(> .ta-elsewhere) > .button {
+  .ta-answer > div:has(> :is(.ta-elsewhere, p[data-moved='true'])) > .button {
     flex: 1 1 40%;
   }
   .ta-elsewhere {

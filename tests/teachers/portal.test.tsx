@@ -1412,7 +1412,7 @@ describe('the robot’s field', () => {
           'na prova o 26 tirou 8',
           'a nota do 26 era do 2',
           'Tiro o 8,0 de Breno Figueira e ponho em Breno Barreto, no lugar do 7,0?',
-          ['1026: 8 → null', '1002: 7 → 8'],
+          ['1002: 7 → 8', '1026: 8 → null'],
         ],
         [
           'na prova o 2 tirou 8',

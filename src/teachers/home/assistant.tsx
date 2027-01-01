@@ -759,11 +759,10 @@ export function useAssistant({
     };
     // What was put right, and is not wanted so, may still be put right in another way.
     if (current.undone && saved.current) saved.current = { ...saved.current, talk: talk.current };
+    const gone = `${count(size)} descartada${size === 1 ? '' : 's'}.`;
     setAnswer({
       kind: 'said',
-      line: current.undone
-        ? 'Ficou como estava.'
-        : `${count(size)} descartada${size === 1 ? '' : 's'}.`,
+      line: current.undone ? 'Ficou como estava.' : gone,
       mood: 'back',
       action: { label: UNDO, act: back },
     });
@@ -1606,28 +1605,29 @@ export function useAssistant({
     setAnswer({ kind: 'said', line, mood: 'back', action });
     return { said: line };
   };
-  /** Puts what was understood on the page: grades and students in their places, and where to look. When
-   * a grade cannot go in none does, and why is what comes back. What is only answered changes nothing. */
-  const land = (reading: Reading, aim: Aim): Done => {
-    const { target, part: at, students } = aim;
+  /** What a request gives and takes back, of the grades that wait or of the ones just saved, and what goes on waiting
+   * (`before`) of `all` that did; or why it cannot. */
+  const changeOf = (reading: Reading, { target, part: at, students }: Aim) => {
     const all = waits(latest.current) ? latest.current : null;
-    const now = all ? null : savedNow();
-    const isOfSaved = now?.of.group === target.id && now.of.part === at?.id;
-    const past = isOfSaved ? now.of : null;
-    const own = all?.group === target.id ? all : past;
-    const outs = outsOf(
-      reading,
-      students,
-      (id) => own?.marks.has(id) || all?.wrong.has(id) || false,
-    );
+    const now = all ? undefined : savedNow()?.of;
+    const past = now?.group === target.id && now.part === at?.id ? now : undefined;
+    const places = all?.group === target.id ? [all.marks, all.wrong] : [past?.marks];
+    const outs = outsOf(reading, students, (id) => places.some((held) => held?.has(id)));
     if (!outs)
       return { why: 'Há mais de uma nota com esse nome. Diga o nome inteiro de quem sai.' };
     const said = givenIn(reading, students);
     if (reading.outs?.length && outs.length + said.length === 0)
       return { why: 'Essa nota não é das que acabaram de ser ditas, então não mudei nada.' };
     const backs = past ? backTo(past, outs, students) : [];
-    const given = [...backs, ...said];
-    const before = all && leftAfter(all, outs);
+    return { all, outs, backs, given: [...backs, ...said], before: all && leftAfter(all, outs) };
+  };
+  /** Puts what was understood on the page: grades and students in their places, and where to look. When
+   * a grade cannot go in none does, and why is what comes back. What is only answered changes nothing. */
+  const land = (reading: Reading, aim: Aim): Done => {
+    const { target, part: at, students } = aim;
+    const change = changeOf(reading, aim);
+    if (change.why !== undefined) return { why: change.why };
+    const { all, outs, backs, given, before } = change;
     // Whoever answers a question is lit where the class is in sight, or opens.
     const lit = reading.target ? reading.found : [];
     const why =
@@ -2093,7 +2093,7 @@ const waitingRow = (
   shown: Shown,
   students: readonly Student[],
 ): Row => {
-  const { group, part, marks, wrong } = shown;
+  const { group, part, marks, wrong, undone } = shown;
   const { name, term } = partOf(group, part)!;
   let next = `${name}, ${term}º tri`;
   // Of more of them, the class is told beside how many they are.
@@ -2102,17 +2102,20 @@ const waitingRow = (
     next = marks.size ? `${wrong.size} para corrigir` : 'Toque no aluno ou diga a nota certa';
   return (
     <>
-      <p>
+      <p data-moved={undone !== undefined}>
         <strong>
           {marks.size ? goingIn(shown, students) : `${count(wrong.size)} para corrigir`}
         </strong>{' '}
         {next}
       </p>
-      <div className="ta-cards ta-elsewhere">
-        <Button onPress={() => seeIn(isInSheet ? 'sala' : 'notas')}>
-          {isInSheet ? 'Ver na sala' : 'Ver na tabela'}
-        </Button>
-      </div>
+      {/* What goes from one to the other is told in full, and there is nothing else to see. */}
+      {undone ? null : (
+        <div className="ta-cards ta-elsewhere">
+          <Button onPress={() => seeIn(isInSheet ? 'sala' : 'notas')}>
+            {isInSheet ? 'Ver na sala' : 'Ver na tabela'}
+          </Button>
+        </div>
+      )}
       <Button size="sm" variant="ghost" onPress={drop}>
         Descartar
       </Button>
