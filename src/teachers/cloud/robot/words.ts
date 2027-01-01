@@ -13,8 +13,8 @@ import type { Line } from './pages';
  */
 /** A larger one is for its own program. */
 const MOST = 12 * 1024 * 1024;
-const WORDS = new Set(['docx', 'docm', 'pptx', 'pptm']);
-const CELLS = new Set(['xlsx', 'xlsm']);
+export const WORDS = new Set(['docx', 'docm', 'pptx', 'pptm']);
+export const CELLS = new Set(['xlsx', 'xlsm']);
 const ONLY_READ = new Set(['xls', 'xlsb', 'ods', 'pdf']);
 const PLAIN = new Set(['txt', 'md', 'csv']);
 
@@ -71,6 +71,7 @@ export async function readWords(
 const CANNOT = {
   gone: 'não achei esse lugar no arquivo',
   formula: 'essa célula tem uma fórmula, e nela eu não mexo',
+  equation: 'esse trecho tem uma equação, e nela só se mexe no Word',
 };
 /** The file with the changes, ready to go over the one there is. */
 export async function editWords(
@@ -81,7 +82,7 @@ export async function editWords(
   const end = endOf(item.name);
   if (WORDS.has(end)) {
     const made = await (await import('./pages')).editPages(bytes, edits);
-    if (!made) throw new NotReadable(CANNOT.gone);
+    if (typeof made === 'string') throw new NotReadable(CANNOT[made]);
     return made;
   }
   if (CELLS.has(end)) {

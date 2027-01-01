@@ -1135,23 +1135,19 @@ body:has(.ta-answer[data-on='true']) .nv-told {
   font-size: 12px;
 }
 
-/* A file over the page, on the dark of the wall. */
-.nv-over {
-  background: rgb(9 11 42 / 0.96);
-}
-.nv-viewer.nv-viewer {
-  position: relative;
+/* A file over the page, on the dark of the wall. The robot stays over it, to be asked about what is open. */
+.nv-viewer {
+  position: fixed;
+  z-index: 22;
+  inset: 0;
   display: grid;
-  width: 100vw;
-  max-width: none;
-  height: 100dvh;
-  max-height: none;
-  padding: 0;
-  border-radius: 0;
-  background: none;
-  box-shadow: none;
+  background: rgb(9 11 42 / 0.97);
   color: #fff;
   grid-template-rows: auto minmax(0, 1fr);
+  outline: none;
+}
+.nv-viewer:has(> .ne-why) {
+  grid-template-rows: auto auto minmax(0, 1fr);
 }
 .nv-viewer > header {
   display: flex;
@@ -1205,6 +1201,20 @@ body:has(.ta-answer[data-on='true']) .nv-told {
 .nv-open:hover {
   background: #e4e8ff;
 }
+.nv-viewer .nv-open.button {
+  --button-bg: #fff;
+  --button-bg-hover: #e4e8ff;
+  --button-fg: var(--navy, #181d62);
+
+  color: var(--navy, #181d62);
+}
+.nv-open[data-second='true'] {
+  background: rgb(255 255 255 / 0.14);
+  color: #fff;
+}
+.nv-open[data-second='true']:hover {
+  background: rgb(255 255 255 / 0.24);
+}
 .nv-content {
   position: relative;
   display: grid;
@@ -1236,7 +1246,7 @@ body:has(.ta-answer[data-on='true']) .nv-told {
   display: grid;
   width: min(100%, 62rem);
   align-self: start;
-  padding: 6px 12px 60px;
+  padding: 6px 12px 130px;
   box-sizing: border-box;
   gap: 14px;
 }
@@ -1248,6 +1258,254 @@ body:has(.ta-answer[data-on='true']) .nv-told {
   border-radius: 4px;
   background: #fff;
   box-shadow: 0 10px 40px rgb(0 0 0 / 0.35);
+}
+/* The document being changed: each paragraph of the page may be touched. */
+.ne-page {
+  position: relative;
+  container-type: size;
+}
+.ne-page canvas {
+  height: 100%;
+}
+.ne-places {
+  position: absolute;
+  inset: 0;
+}
+.ne-place {
+  position: absolute;
+  box-sizing: content-box;
+  padding: 3px 6px;
+  border-radius: 5px;
+  margin: -3px -6px;
+  color: #17193f;
+  cursor: text;
+  text-align: left;
+}
+@media (hover: hover) {
+  .ne-place:hover {
+    background: rgb(81 92 230 / 0.1);
+    box-shadow: 0 0 0 1.5px rgb(81 92 230 / 0.45);
+  }
+}
+.ne-place[data-state] {
+  background: #fff6d6;
+  box-shadow: 0 0 0 1.5px #e9b949;
+}
+.ne-place[data-state='gone'] {
+  background: rgb(214 56 64 / 0.16);
+  box-shadow: 0 0 0 1.5px #d63840;
+}
+.ne-place[data-state='gone']::after {
+  position: absolute;
+  background: #d63840;
+  content: '';
+  inset: 50% 4px auto;
+  height: 2px;
+}
+.ne-place[data-state='more'] {
+  background: none;
+  box-shadow: 0 2px 0 #e9b949;
+}
+.ne-place[data-picked='true'] {
+  box-shadow: 0 0 0 2.5px #515ce6;
+}
+/* As tall as the letters that are drawn: what does not fit goes a little over. */
+.ne-place > span {
+  display: block;
+  font-family: Calibri, Carlito, Arial, sans-serif;
+  font-size: calc(var(--letters) * 0.8);
+  line-height: 1.22;
+}
+.ne-lines {
+  padding: 18px 14px;
+}
+.ne-lines button,
+.ne-below {
+  display: block;
+  width: 100%;
+  min-height: 34px;
+  box-sizing: border-box;
+  padding: 5px 10px;
+  border-radius: 8px;
+  text-align: left;
+  white-space: pre-wrap;
+}
+.ne-lines i {
+  color: var(--quiet);
+  font-size: 12.5px;
+}
+.ne-lines button:hover {
+  background: #eef0fb;
+}
+.ne-lines button[data-state],
+.ne-below {
+  background: #fff6d6;
+}
+.ne-lines button[data-state='gone'] {
+  background: #fbe3e4;
+  text-decoration: line-through;
+}
+.ne-lines button[data-picked='true'] {
+  box-shadow: 0 0 0 2.5px #515ce6;
+}
+.ne-book {
+  display: grid;
+  width: 100%;
+  height: 100%;
+  align-self: stretch;
+  background: #fff;
+  color: #17193f;
+  grid-template-rows: minmax(0, 1fr) auto auto;
+}
+.ne-grid {
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.ne-grid table {
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 13.5px;
+}
+.ne-grid :is(th, thead td) {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  left: 0;
+  padding: 4px 8px;
+  border: solid #dfe2f0;
+  border-width: 0 1px 1px 0;
+  background: #f1f3fa;
+  color: #565b85;
+  font-size: 12px;
+  font-weight: 600;
+}
+.ne-grid thead td {
+  z-index: 2;
+}
+.ne-grid tbody td {
+  height: 1px;
+  padding: 0;
+  border: solid #e6e8f3;
+  border-width: 0 1px 1px 0;
+}
+.ne-grid td button {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 32px;
+  padding: 5px 8px;
+  text-align: left;
+  white-space: pre-wrap;
+}
+.ne-grid td button[data-formula='true'] {
+  color: #565b85;
+  cursor: not-allowed;
+  font-style: italic;
+}
+.ne-grid td button[data-state] {
+  background: #fff6d6;
+}
+.ne-grid td button[data-picked='true'] {
+  box-shadow: inset 0 0 0 2.5px #515ce6;
+}
+.ne-book > p {
+  padding: 8px 14px;
+  color: var(--quiet);
+  font-size: 13px;
+}
+.ne-book > nav {
+  display: flex;
+  overflow-x: auto;
+  padding: 6px 10px calc(112px + var(--under));
+  background: #f1f3fa;
+  gap: 4px;
+}
+.ne-book > nav button {
+  flex: none;
+  padding: 7px 14px;
+  border-radius: 9px;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.ne-book > nav button[aria-current] {
+  background: #fff;
+  box-shadow: 0 1px 4px rgb(23 25 63 / 0.18);
+}
+
+/* What is typed: under the page, and over a phone's keyboard. */
+.ne-panel {
+  position: fixed;
+  z-index: 30;
+  bottom: max(calc(104px + var(--under)), calc(var(--keyboard, 0px) + 8px));
+  left: 50%;
+  display: grid;
+  width: min(100vw - 24px, 46rem);
+  max-height: 46dvh;
+  box-sizing: border-box;
+  padding: 12px 14px;
+  border-radius: 20px;
+  background: #fff;
+  box-shadow: 0 18px 60px rgb(0 0 0 / 0.5);
+  color: #17193f;
+  gap: 8px;
+  overflow-y: auto;
+  translate: -50% 0;
+}
+.ne-panel > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.ne-panel strong {
+  font-size: 13px;
+}
+.ne-panel > p {
+  display: flex;
+  align-items: center;
+  font-size: 14px;
+  gap: 8px;
+}
+.ne-panel textarea {
+  width: 100%;
+  min-height: 46px;
+  box-sizing: border-box;
+  padding: 11px 13px;
+  border: 1.5px solid #c9cde6;
+  border-radius: 13px;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+  /* Under 16 a phone brings the page closer. */
+  font-size: 16px;
+  line-height: 1.45;
+  outline: none;
+  resize: none;
+}
+.ne-panel textarea:focus {
+  border-color: #515ce6;
+}
+.ne-panel textarea:disabled {
+  color: var(--quiet);
+  text-decoration: line-through;
+}
+.ne-panel > footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.ne-told {
+  color: rgb(255 255 255 / 0.75);
+  font-size: 13.5px;
+}
+.ne-why {
+  justify-self: center;
+  padding: 9px 16px;
+  border-radius: 12px;
+  margin: 0 14px 8px;
+  background: #fbe3e4;
+  color: #8f1d24;
+  font-size: 14px;
+  font-weight: 550;
 }
 .nv-text {
   width: min(100% - 24px, 54rem);
@@ -1328,6 +1586,12 @@ body:has(.ta-answer[data-on='true']) .nv-told {
   }
 }
 @media (max-width: 759px) {
+  .ne-panel {
+    bottom: max(calc(150px + var(--under)), calc(var(--keyboard, 0px) + 8px));
+  }
+  .nv-viewer .nv-pages {
+    padding-bottom: calc(170px + var(--under));
+  }
   /* In a folder, only the picture of where the way begins: the name of the folder has the room. */
   .nv-way .nv-steps li:first-child:not(:last-child) button {
     font-size: 0;
@@ -1468,6 +1732,14 @@ body:has(.ta-answer[data-on='true']) .nv-told {
     height: 44px;
     justify-content: center;
     padding: 0;
+  }
+  .nv-open.ne-save {
+    width: auto;
+    padding: 0 15px;
+  }
+  /* It is among what else may be done with it. */
+  .nv-viewer .nv-save {
+    display: none;
   }
   .nv-viewer > header {
     padding: 8px 6px 8px 12px;

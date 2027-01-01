@@ -1,4 +1,6 @@
+import { Util } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { openPdf } from '../home/papers/pdf-library';
+import type { Drawn } from './editor/places';
 
 /** The widest a page is drawn, in points of the screen. */
 const WIDEST = 2200;
@@ -9,6 +11,8 @@ export type Pdf = {
     readonly ratio: number;
     readonly draw: (canvas: HTMLCanvasElement) => Promise<void>;
   }[];
+  /** The letters of each page, and where each piece of them is. */
+  readonly drawn: () => Promise<Drawn[][]>;
   readonly close: () => void;
 };
 export async function openPages(bytes: ArrayBuffer): Promise<Pdf> {
@@ -32,6 +36,29 @@ export async function openPages(bytes: ArrayBuffer): Promise<Pdf> {
         await page.render({ canvas, viewport }).promise.catch(() => undefined);
       },
     })),
+    drawn: () =>
+      Promise.all(
+        Array.from({ length: file.numPages }, async (_, index) => {
+          const page = await file.getPage(index + 1);
+          const { width, height, transform } = page.getViewport({ scale: 1 });
+          const { items } = await page.getTextContent();
+          return items.flatMap((item): Drawn[] => {
+            if (!('str' in item) || !item.str.trim()) return [];
+            const [, , c, d, x, y] = Util.transform(transform, item.transform) as number[];
+            const tall = Math.hypot(c!, d!);
+            return [
+              {
+                text: item.str,
+                left: x! / width,
+                // A letter goes a little under its line.
+                top: (y! - tall) / height,
+                width: item.width / width,
+                height: (tall * 1.22) / height,
+              },
+            ];
+          });
+        }),
+      ),
     close: () => void task.destroy(),
   };
 }

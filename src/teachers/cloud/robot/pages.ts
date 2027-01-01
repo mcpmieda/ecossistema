@@ -38,11 +38,14 @@ function piecesOf(paragraph: Element): Piece[] {
   return [...paragraph.getElementsByTagName('*')].flatMap((node): Piece[] => {
     // A box of text inside it has paragraphs of its own.
     if (paragraphOf(node) !== paragraph || node.closest(ASIDE)) return [];
-    if (node.localName === 't') return [{ node, text: node.textContent ?? '', isFixed: false }];
+    if (node.localName === 't')
+      return [{ node, text: node.textContent ?? '', isFixed: isOfEquation(node) }];
     const text = FIXED[node.localName];
     return text && node.parentElement?.localName === 'r' ? [{ node, text, isFixed: true }] : [];
   });
 }
+/** What is in an equation is not words: taken apart, it would not be one any more. */
+const isOfEquation = (node: Element) => node.namespaceURI?.endsWith('/math') === true;
 const paragraphOf = (node: Element): Element | null => {
   let above = node.parentElement;
   while (above && above.localName !== 'p') above = above.parentElement;
@@ -124,16 +127,26 @@ export function changesBetween(before: string, after: string): Change[] {
   }
   return changes;
 }
-/** Puts a text in the place of another, and only the words that changed are others. */
-function rewrite(paragraph: Element, next: string): void {
+/** Puts a text in the place of another, and only the words that changed are others; false when one of them is of an
+ * equation. */
+function rewrite(paragraph: Element, next: string): boolean {
   const before = textOf(paragraph);
   const after = flat(next);
   if (!piecesOf(paragraph).some(({ isFixed }) => !isFixed)) {
     if (after) paragraph.appendChild(runLike(paragraph, null, after));
-    return;
+    return true;
+  }
+  const changes = changesBetween(before, after);
+  let at = 0;
+  for (const { node, text } of piecesOf(paragraph)) {
+    const [from, to] = [at, at + text.length];
+    at = to;
+    if (isOfEquation(node) && changes.some(({ start, stop }) => start < to && stop > from))
+      return false;
   }
   // From the last one, so that the places of the others stay where they are.
-  for (const change of changesBetween(before, after).reverse()) replace(paragraph, change);
+  for (const change of changes.reverse()) replace(paragraph, change);
+  return true;
 }
 function replace(paragraph: Element, { start, stop, put }: Change): void {
   let at = 0;
@@ -203,11 +216,12 @@ const mustStay = (paragraph: Element) =>
     (other) => other !== paragraph && other.localName === 'p',
   );
 
-/** The file with these paragraphs changed; null when one of them is not there. */
+export type PageProblem = 'gone' | 'equation';
+/** The file with these paragraphs changed, or what does not let them be: one is not there, or it is an equation. */
 export async function editPages(
   file: ArrayBuffer,
   edits: readonly CloudEditV1[],
-): Promise<Blob | null> {
+): Promise<Blob | PageProblem> {
   const pages = await pagesOf(file);
   const places = new Map(
     pages.flatMap(({ paragraphs }, page) =>
@@ -216,7 +230,7 @@ export async function editPages(
       ),
     ),
   );
-  if (!edits.every(({ at }) => places.has(at))) return null;
+  if (!edits.every(({ at }) => places.has(at))) return 'gone';
   const touched = new Set<number>();
   /** The last one put under each: the next goes under it. */
   const last = new Map<string, Element>();
@@ -226,11 +240,11 @@ export async function editPages(
     touched.add(page);
     if (after) last.set(at, under(last.get(at) ?? paragraph, text ?? ''));
     else if (text === null) gone.push(paragraph);
-    else rewrite(paragraph, text);
+    else if (!rewrite(paragraph, text)) return 'equation';
   }
   for (const paragraph of gone) {
-    if (mustStay(paragraph)) rewrite(paragraph, '');
-    else paragraph.remove();
+    if (!mustStay(paragraph)) paragraph.remove();
+    else if (!rewrite(paragraph, '')) return 'equation';
   }
   const changed = new Map(
     [...touched].map((page) => {

@@ -40,6 +40,8 @@ import {
 import { useDoing, type Done } from './use-doing';
 import { useLanding, type Landing } from './use-landing';
 import { useSearch, type Search } from './use-search';
+import { SureWindow } from './dialogs';
+import { useDocument } from './editor/use-document';
 import { Viewer } from './viewer';
 import './cloud.css';
 
@@ -395,6 +397,26 @@ export function CloudPage({
   const doing = useDoing({ trail, folder: state, onTell });
   const [asking, setAsking] = useState<Asking | null>(null);
   const [viewed, setViewed] = useState<Opened | null>(null);
+  const document = useDocument(viewed, (item) => {
+    setViewed((was) => was && { ...was, item });
+    doing.setDone({
+      line: `${item.name}: salvo.`,
+      undo: async () => {
+        try {
+          await document.undo();
+          doing.setDone({ line: 'Desfeito.' });
+          setViewed(null);
+        } catch (cause) {
+          doing.tellWhy(cause);
+        }
+        void read();
+      },
+    });
+    void read();
+  });
+  /** What the teacher was going to do, with something not saved in the document that is open. */
+  const [leaving, setLeaving] = useState<(() => void) | null>(null);
+  const leave = (go: () => void) => (document.isPending ? setLeaving(() => go) : go());
   const [held, setHeld] = useState<Held | null>(null);
   /** How many times the robot changed something: what is in the bin is read again. */
   const [turn, setTurn] = useState(0);
@@ -562,9 +584,23 @@ export function CloudPage({
               <Ellipsis size={18} />
             </Button>
           }
+          document={document}
           onOpen={(item) => open(item, from!)}
-          onClose={() => setViewed(null)}
+          onClose={() => leave(() => setViewed(null))}
         />
+      ) : null}
+      {leaving ? (
+        <SureWindow
+          title="Sair sem salvar?"
+          verb="Sair sem salvar"
+          onYes={async () => {
+            document.drop();
+            leaving();
+          }}
+          onClose={() => setLeaving(null)}
+        >
+          O que você mudou em {viewed?.item.name} se perde.
+        </SureWindow>
       ) : null}
       {asking ? (
         <AskingWindow

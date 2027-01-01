@@ -1,0 +1,340 @@
+import { Button } from '@heroui/react';
+import { CornerDownRight, FunctionSquare, Trash2, X } from 'lucide-react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import type { Pdf } from '../pdf-pages';
+import { PdfPage } from '../pdf-page';
+import { placesIn, type Box } from './places';
+import { cellAt, columnName, type Sheet } from './sheets';
+import type { Edit, OpenDocument, Written } from './use-document';
+
+/** What is being changed: the place of a paragraph or of a cell. */
+type Picked = { readonly at: string; readonly onPick: (at: string | null) => void };
+const NOT_SAVED = 'Mudado, falta salvar';
+
+/** The words that will be there, over the ones that are drawn. */
+function PagePlaces({
+  boxes,
+  written,
+  edits,
+  at,
+  onPick,
+}: Readonly<{ boxes: readonly Box[]; written: Written; edits: OpenDocument['edits'] }> & Picked) {
+  const texts = useMemo(() => new Map(written.kind === 'cells' ? [] : written.lines), [written]);
+  return (
+    <div className="ne-places">
+      {boxes.map((box, index) => {
+        const edit = edits.get(box.at);
+        const text = edit ? edit.text : texts.get(box.at);
+        // A paragraph in two boxes is written again in the first of them.
+        const isFirst = boxes.findIndex((one) => one.at === box.at) === index;
+        const isNew = edit !== undefined && edit.text !== texts.get(box.at);
+        return (
+          <button
+            key={`${box.at} ${index}`}
+            type="button"
+            className="ne-place"
+            data-at={box.at}
+            data-picked={box.at === at}
+            data-state={edit ? (edit.text === null ? 'gone' : isNew ? 'new' : 'more') : undefined}
+            aria-label={edit ? `${NOT_SAVED}: ${text ?? 'sai do documento'}` : text}
+            style={
+              {
+                left: `${box.left * 100}%`,
+                top: `${box.top * 100}%`,
+                width: `${box.width * 100}%`,
+                height: `${box.height * 100}%`,
+                '--letters': `${box.letters * 100}cqh`,
+              } as CSSProperties
+            }
+            onClick={() => onPick(box.at)}
+          >
+            {isNew && isFirst && text ? <span>{text}</span> : null}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+/** The pages as Microsoft draws them, with each paragraph to be touched. */
+export function EditPages({
+  pdf,
+  document,
+  isSlides,
+  at,
+  onPick,
+}: Readonly<{ pdf: Pdf; document: OpenDocument; isSlides: boolean }> & Picked) {
+  const { written, edits } = document;
+  const [drawn, setDrawn] = useState<Awaited<ReturnType<Pdf['drawn']>> | null>(null);
+  useEffect(() => {
+    let isOld = false;
+    setDrawn(null);
+    void pdf.drawn().then((all) => isOld || setDrawn(all));
+    return () => {
+      isOld = true;
+    };
+  }, [pdf]);
+  const places = useMemo(
+    () =>
+      drawn && written && written.kind !== 'cells'
+        ? placesIn(written.lines, drawn, isSlides)
+        : null,
+    [drawn, written, isSlides],
+  );
+  return (
+    <div
+      className="nv-pages ne-pages"
+      data-wide={pdf.pages[0]!.ratio > 1}
+      aria-busy={!places || document.isSettling}
+    >
+      {pdf.pages.map((page, index) => (
+        <div key={page.number} className="ne-page" style={{ aspectRatio: page.ratio }}>
+          <PdfPage page={page} />
+          {places && written ? (
+            <PagePlaces
+              boxes={places[index] ?? []}
+              written={written}
+              edits={edits}
+              at={at}
+              onPick={onPick}
+            />
+          ) : null}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** What is written in it, line after line, when its pages are not drawn here. */
+export function EditLines({ document, at, onPick }: Readonly<{ document: OpenDocument }> & Picked) {
+  const { written, edits } = document;
+  if (!written || written.kind === 'cells') return null;
+  return (
+    <div className="nv-text ne-lines">
+      {written.lines.map(([place, line]) => {
+        const edit = edits.get(place);
+        const text = edit ? edit.text : line;
+        return (
+          <div key={place}>
+            <button
+              type="button"
+              data-at={place}
+              data-picked={place === at}
+              data-state={edit ? (text === null ? 'gone' : 'new') : undefined}
+              onClick={() => onPick(place)}
+            >
+              {text ?? line}
+              {text === '' ? <i>linha vazia</i> : null}
+            </button>
+            {edit?.below.map((one, index) => (
+              <p key={index} className="ne-below">
+                {one}
+              </p>
+            ))}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function Grid({
+  sheet,
+  edits,
+  at,
+  onPick,
+}: Readonly<{ sheet: Sheet; edits: OpenDocument['edits'] }> & Picked) {
+  const numbers = (count: number) => Array.from({ length: count }, (_, index) => index);
+  return (
+    <div className="ne-grid">
+      <table>
+        <thead>
+          <tr>
+            <td />
+            {numbers(sheet.columns).map((c) => (
+              <th key={c} scope="col" style={{ minWidth: sheet.widths[c] }}>
+                {columnName(c)}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {numbers(sheet.rows).map((r) => (
+            <tr key={r}>
+              <th scope="row">{r + 1}</th>
+              {numbers(sheet.columns).map((c) => {
+                const cell = cellAt(r, c);
+                if (sheet.covered.has(cell)) return null;
+                const place = `${sheet.name}!${cell}`;
+                const [rows, columns] = sheet.joined.get(cell) ?? [1, 1];
+                const { text = '', isFormula = false } = sheet.cells.get(cell) ?? {};
+                const edit = edits.get(place);
+                return (
+                  <td key={c} rowSpan={rows} colSpan={columns}>
+                    <button
+                      type="button"
+                      data-at={place}
+                      data-picked={place === at}
+                      data-state={edit ? 'new' : undefined}
+                      data-formula={isFormula}
+                      aria-label={`${cell}: ${edit ? (edit.text ?? '') : text || 'vazia'}`}
+                      onClick={() => onPick(place)}
+                    >
+                      {edit ? edit.text : text}
+                    </button>
+                  </td>
+                );
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+export function EditCells({ document, at, onPick }: Readonly<{ document: OpenDocument }> & Picked) {
+  const { written, edits } = document;
+  const [name, setName] = useState<string | null>(null);
+  if (written?.kind !== 'cells') return null;
+  const sheet = written.sheets.find((one) => one.name === name) ?? written.sheets[0];
+  if (!sheet) return null;
+  return (
+    <div className="ne-book">
+      <Grid sheet={sheet} edits={edits} at={at} onPick={onPick} />
+      {sheet.isCut ? <p>Há mais linhas ou colunas. Para mexer nelas, abra no Excel.</p> : null}
+      {written.sheets.length > 1 ? (
+        <nav aria-label="Planilhas">
+          {written.sheets.map((one) => (
+            <button
+              key={one.name}
+              type="button"
+              aria-current={one === sheet ? 'page' : undefined}
+              onClick={() => {
+                onPick(null);
+                setName(one.name);
+              }}
+            >
+              {one.name}
+            </button>
+          ))}
+        </nav>
+      ) : null}
+    </div>
+  );
+}
+
+/** What is changed of the one that was touched, over the page and clear of the keyboard. */
+export function EditPanel({
+  document: { written, edits, edit, textAt },
+  at,
+  onPick,
+}: Readonly<{ document: OpenDocument; at: string; onPick: (at: string | null) => void }>) {
+  const field = useRef<HTMLTextAreaElement>(null);
+  const now: Edit = edits.get(at) ?? { text: textAt(at), below: [] };
+  const isCell = written?.kind === 'cells';
+  const cell = isCell ? at.slice(at.lastIndexOf('!') + 1) : null;
+  const isFormula =
+    written?.kind === 'cells' &&
+    written.sheets.some(
+      (sheet) => at === `${sheet.name}!${cell}` && sheet.cells.get(cell!)?.isFormula,
+    );
+  useEffect(() => {
+    field.current?.focus({ preventScroll: true });
+    // What was touched stays in sight, over what is typed.
+    const place = [...window.document.querySelectorAll<HTMLElement>('[data-at]')].find(
+      (one) => one.dataset.at === at,
+    );
+    place?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  }, [at]);
+  useLayoutEffect(() => {
+    const element = field.current;
+    if (!element) return;
+    element.style.height = 'auto';
+    element.style.height = `${element.scrollHeight}px`;
+  }, [at, now.text]);
+  const name = cell ? `Célula ${cell}` : 'Texto escolhido';
+  return (
+    <section className="ne-panel" aria-label={name}>
+      <header>
+        <strong>{name}</strong>
+        <Button
+          isIconOnly
+          size="sm"
+          variant="ghost"
+          aria-label="Pronto"
+          onPress={() => onPick(null)}
+        >
+          <X size={17} />
+        </Button>
+      </header>
+      {isFormula ? (
+        <p>
+          <FunctionSquare size={16} aria-hidden="true" />
+          Esta célula é calculada por uma fórmula. Para mudar a fórmula, abra no Excel.
+        </p>
+      ) : (
+        <textarea
+          ref={field}
+          rows={1}
+          aria-label={name}
+          value={now.text ?? textAt(at)}
+          disabled={now.text === null}
+          onChange={({ target }) => edit(at, { ...now, text: target.value })}
+          onKeyDown={(event) => {
+            if (event.key === 'Escape' || (event.key === 'Enter' && !event.shiftKey)) {
+              event.preventDefault();
+              event.stopPropagation();
+              onPick(null);
+            }
+          }}
+        />
+      )}
+      {now.below.map((line, index) => (
+        <textarea
+          key={index}
+          rows={1}
+          className="ne-more"
+          aria-label="Linha nova"
+          value={line}
+          autoFocus
+          onChange={({ target }) =>
+            edit(at, {
+              ...now,
+              below: now.below.map((one, place) => (place === index ? target.value : one)),
+            })
+          }
+        />
+      ))}
+      {isCell ? null : (
+        <footer>
+          <Button
+            size="sm"
+            variant="ghost"
+            onPress={() => edit(at, { ...now, below: [...now.below, ''] })}
+          >
+            <CornerDownRight size={15} aria-hidden="true" />
+            Linha abaixo
+          </Button>
+          {now.text === null ? (
+            <Button
+              size="sm"
+              variant="ghost"
+              onPress={() => edit(at, { ...now, text: textAt(at) })}
+            >
+              Não tirar
+            </Button>
+          ) : (
+            <Button
+              size="sm"
+              variant="ghost"
+              className="nv-danger"
+              onPress={() => edit(at, { ...now, text: null })}
+            >
+              <Trash2 size={15} aria-hidden="true" />
+              Tirar
+            </Button>
+          )}
+        </footer>
+      )}
+    </section>
+  );
+}
