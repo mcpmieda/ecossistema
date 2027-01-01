@@ -8,7 +8,7 @@ import { all, around, inside, valueOf } from './nodes';
 const NAME = 'quest(?:ão|ao)|pergunta|exerc[íi]cio';
 /** "Questão 3", "3ª questão"; "3.", "3)", "03 –", "04 _", and not "3,5" nor "10:30"; "3 Leia", which may be something else. */
 const MARKS = [
-  new RegExp(String.raw`^\s*(?:${NAME})(?:\s*n?[.º°o]+)?\s*(\d{1,2})(?!\d)`, 'diu'),
+  new RegExp(String.raw`^\s*(?:${NAME})(?:\s{0,3}n?[.º°o]{1,3})?\s{0,3}(\d{1,2})(?!\d)`, 'diu'),
   new RegExp(String.raw`^\s*(\d{1,2})\s*[ªºa°]\s*(?:${NAME})`, 'diu'),
   /^\s*(\d{1,2})\s*[ºª°]?\s*([.:–—-](?!\d)|\))/du,
   /^\s*(\d{1,2})\s*(_)(?!\s*_)/du,
@@ -83,21 +83,25 @@ function follows(before: Start, next: Start, over: number, isBeside: boolean): n
   return step > 1 && step < 5 ? looks - step - over : null;
 }
 const worthOf = ({ isWeak, isAsked }: Start) => (isWeak ? 0.2 : 2) + (isAsked ? 1.5 : 0);
+/** How good the best list that ends in each of them is, and which one comes before it there. */
+type Best = { readonly score: number; readonly from: number };
+function bestTo(some: readonly Start[], best: readonly Best[], at: number): Best {
+  const one = some[at]!;
+  let most = { score: worthOf(one) + (one.number === 1 ? 1 : 0), from: -1 };
+  let over = 0;
+  for (let from = at - 1; from >= 0; from -= 1) {
+    const before = some[from]!;
+    const step = follows(before, one, over, from === at - 1) ?? -Infinity;
+    const score = best[from]!.score + step + worthOf(one);
+    if (score > most.score) most = { score, from };
+    if (before.way === one.way) over += before.isAsked ? 3 : 0.5;
+  }
+  return most;
+}
 /** The best list there is among them: the one that goes on for longer, in order and looking alike. */
 function listIn(some: readonly Start[]): Start[] {
-  const best: { score: number; from: number }[] = [];
-  for (const [at, one] of some.entries()) {
-    let most = { score: worthOf(one) + (one.number === 1 ? 1 : 0), from: -1 };
-    let over = 0;
-    for (let from = at - 1; from >= 0; from -= 1) {
-      const before = some[from]!;
-      const step = follows(before, one, over, from === at - 1) ?? -Infinity;
-      const score = best[from]!.score + step + worthOf(one);
-      if (score > most.score) most = { score, from };
-      if (before.way === one.way) over += before.isAsked ? 3 : 0.5;
-    }
-    best.push(most);
-  }
+  const best: Best[] = [];
+  for (const at of some.keys()) best.push(bestTo(some, best, at));
   const most = Math.max(...best.map(({ score }) => score));
   const list: Start[] = [];
   for (let at = best.findIndex(({ score }) => score === most); at >= 0; at = best[at]!.from)
