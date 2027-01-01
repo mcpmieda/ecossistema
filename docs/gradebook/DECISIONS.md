@@ -4400,6 +4400,37 @@ Muda a BN-DEC-193, que dizia que ele não fala.
   houver chave ou se o Google falhar.
 - **Falando, só obedece à ordem de calar e a "desligar",** para não obedecer a si mesmo. Com a voz ligada, "pode parar" também cala.
 
+## BN-DEC-200 - O robô escreve conteúdo de aula
+
+**Responsável, 01/01/2027,** ao ser perguntado se o robô devia ajudar com questões, planos e recados: "Pode escrever tudo". No mesmo dia, na
+caixa de perguntas, fechou o que faltava:
+
+- **O que ele escreve:** atividade, prova, plano de aula e texto de leitura, com o gabarito só para o professor. Vem numa folha no meio da
+  tela, que o professor confere e muda. Nada vai a um aluno.
+- **Já fica salvo na Nuvem,** sem perguntar, com "Desfazer" (decisão dele no mesmo dia, para tudo o que o robô faz na Nuvem: só pergunta
+  quando não tem volta ou quando não dá para saber qual é o arquivo). Fica em `ATIVIDADES <ano>/<romano> TRIMESTRE`, "dentro do trimestre
+  indicado", e a pasta que faltar é criada. Nunca por cima de outro arquivo, nem do que outra pessoa mudou nele. Plano e texto vão para a
+  mesma pasta: escolha da conversa que fez, à espera do uso.
+- **"Cria uma atividade"** com valor, dia ou nome é a coluna da nota; com assunto, número de questões ou gabarito é a folha; "de arte",
+  "de leitura", o robô pergunta. O arquivo e o cartão abertos respondem primeiro. Depois de salvar uma atividade, ele oferece criar a coluna.
+- **Gabarito sempre em arquivo separado, sem perguntar** (15h30 do mesmo dia, no lugar de "Perguntar toda vez"): "se a professora imprimir e
+  esquecer, pode ir na prova". Folha branca, sem timbre, com o nome `GABARITO - <nome da prova>`. A prova nunca leva resposta nenhuma. Ele vai junto quando a prova muda, muda de nome ou muda
+  de lugar.
+- **O título é o do padrão dos arquivos da escola:** `AVALIAÇÃO DE ARTE DO III TRIMESTRE - 6º ANO`, `I ATIVIDADE DE PORTUGUÊS DO I TRIMESTRE -
+  6º ANO`. Não foi dito? O robô pergunta "Qual é o título?". Outro título fica "do jeito que o professor falar mesmo". Plano e texto não
+  perguntam.
+- **O papel é o das provas da escola:** timbre, campos de professor, disciplina, valor, turma, discente e data, margem fina e duas colunas
+  quando economiza papel: "a gente sempre busca economia", "mas de forma que o aluno consiga escrever com a letra". Turma e discente saem em
+  branco. As medidas são de 28 originais de 2026, em `lesson/paper.ts`.
+- **Timbre da escola** só em provas e atividades. Plano de aula e texto saem sem.
+- **"Nenhum recado":** nem para uma família, nem para todas. Recado continua sendo da Secretaria, e ele diz isso em uma frase. O que o
+  professor ditar, palavra por palavra, ele digita.
+- **Também não escreve** relatório sobre um aluno, propaganda de político, partido ou religião, nem obra de outra pessoa.
+- **O nome dos alunos do professor não vai à inteligência artificial.** Da turma vão só o ano e a matéria.
+- **Modelo:** o mesmo do robô. Conta como um pedido do dia e entra no teto do mês, também quando o professor fecha no meio.
+
+São três entregas: o servidor que escreve e confere; a folha; salvar na Nuvem, com o gabarito, o timbre e a coluna da nota.
+
 ## BN-DEC-201 - Um som só, a turma que não é do professor e o nome parado na tabela
 
 **Responsável, 01/01/2027,** nas caixas de perguntas daquele dia, aprovou quatro ajustes:
@@ -4544,9 +4575,13 @@ criar conteúdo: "Pode escrever tudo".
 
 - **"Editar aqui":** o professor toca no parágrafo ou na célula, muda e salva, no computador e no celular, sem sair do portal e sem perder a
   formatação.
-- **Na hora, com Desfazer:** criar pasta, e renomear ou mover um item só, chamado pelo nome inteiro. **Continuam perguntando:** mudar texto,
-  lixeira, enviar, mandar para todos, copiar, arquivo novo e qualquer coisa com vários itens.
-- **Um pedido pode ter vários passos,** e as perguntas vêm juntas, numa só. Se um falha, ele diz até onde foi.
+- **Faz direto o que tem volta** (ele, no mesmo dia, à tarde): "eu não quero que ele fique perguntando muito, porque eu sei que tem a opção de
+  desfazer. [...] Às vezes é mais fácil já fazer direto. [...] o professor vai estar vendo. Se achar que não, pede para desfazer." Mudar e
+  salvar texto, excluir, mover, renomear, copiar, arquivo novo, enviar e mandar para todos: sem perguntar, também com vários de uma vez.
+  Pergunta só o que não tem volta, ou quando não dá para saber qual arquivo ou trecho.
+- **O Desfazer é a proteção:** volta vários passos, também depois de salvar, de fechar e de recarregar, e diz o que voltou. O que não tem volta
+  pronta não entra como direto.
+- **Um pedido pode ter vários passos.** Se um falha, ele diz até onde foi, e "Desfazer" volta o que já foi feito.
 - **De qualquer guia:** pedido de arquivo abre a Nuvem e é feito lá. O arquivo aberto é o assunto da conversa.
 - **O robô no cantinho, por cima da prova** (ele, no mesmo dia, sobre um print do celular): "sem a caixa de texto, e por cima da prova, embaixo
   mesmo. Só ele, o microfone e o botão de pausar. Ele precisa entender os comandos daqui [...] Precisa ser rápido em fazer uma alteração."

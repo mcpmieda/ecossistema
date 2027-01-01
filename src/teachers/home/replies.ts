@@ -139,7 +139,13 @@ function calledIn(heard: Heard, options: readonly Option[], listen: (text: strin
   const ofClass = [...options.keys()].filter(
     (at) => isOnlyIt && listen(options[at]!.label ?? '').said.named?.label === label,
   );
-  return ofClass.length === 1 ? ofClass : null;
+  if (ofClass.length === 1) return ofClass;
+  // "A folha", of "Coluna de nota" and "Folha para imprimir": a part of what is written in only one of them.
+  const words = name.split(' ');
+  const isPart = ({ label: written = '' }: Option) =>
+    words.every((word) => word.length > 2 && wordsIn(written).includes(word));
+  const withAll = [...options.keys()].filter((at) => isPart(options[at]!));
+  return withAll.length === 1 ? withAll : null;
 }
 /** Which of what the robot asks about is meant, from each way it may have been heard: more than one while it may be any
  * of them, none when it is of nobody, and null when it is another request. `value` is the grade it asks about. */

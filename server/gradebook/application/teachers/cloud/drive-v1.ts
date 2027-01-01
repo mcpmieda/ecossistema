@@ -72,6 +72,8 @@ export interface TeachersDriveV1 {
   /** A picture of each of these, by its id, this large at most; nothing for what has none. */
   pictures(ids: readonly string[], size: 'small' | 'large'): Promise<Map<string, PicturedV1>>;
   versions(id: string): Promise<CloudVersionV1[]>;
+  /** What was in it in one of before, and not in the last one. */
+  openVersion(id: string, version: string): Promise<Response>;
   /** Who each of these is shared with. */
   sharedWith(ids: readonly string[]): Promise<SharingV1[]>;
   /** What there is in the whole drive or, from where it went last time, what changed since; null when Microsoft does not
@@ -498,6 +500,8 @@ export function graphDriveV1(app: GraphAppEnvV1, siteId: string): TeachersDriveV
     async open(item, range) {
       return throughV1(`${await atV1(item.id)}/content`, range);
     },
+    openVersion: async (id, version) =>
+      throughV1(`${await atV1(id)}/versions/${encodeURIComponent(version)}/content`),
     asPdf: async (id) => throughV1(`${await atV1(id)}/content?format=pdf`),
     async pictures(ids, size) {
       const wanted = size === 'small' ? 'medium' : 'c1600x1600';

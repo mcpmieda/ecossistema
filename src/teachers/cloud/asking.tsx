@@ -49,9 +49,10 @@ function AskName({ item, from, folder, doing, onChanged, onClose }: Around & Of<
     must(await change({ operation: 'rename', at, name: next }));
     folder.patch((was) => was.map((one) => (one.id === item.id ? { ...one, name: next } : one)));
     onChanged({ ...item, name: next });
-    doing.setDone({
+    doing.did({
       line: `Agora é ${next}.`,
-      undo: doing.undoing({ operation: 'rename', at, name: item.name }),
+      undone: `o nome voltou a ser ${item.name}`,
+      ways: [{ change: { operation: 'rename', at, name: item.name } }],
     });
     void folder.read();
   };

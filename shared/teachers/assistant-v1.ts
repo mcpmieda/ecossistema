@@ -1,4 +1,5 @@
 import type { AloudOwnV1 } from './aloud-v1';
+import type { LessonKindV1 } from './lesson-sheet-v1';
 import type { MomentV1 } from './moment-v1';
 import type { PaperEndV1 } from './paper-v1';
 
@@ -146,7 +147,17 @@ export type AssistantActionV1 =
   | { do: 'book'; wish: string; day: number; class: string; gives: boolean }
   | {
       do: 'open';
-      page: '' | 'hoje' | 'sala' | 'mapa' | 'notas' | 'semana' | 'calendario' | 'nuvem' | 'escola';
+      page:
+        | ''
+        | 'hoje'
+        | 'sala'
+        | 'mapa'
+        | 'notas'
+        | 'semana'
+        | 'calendario'
+        | 'nuvem'
+        | 'escola'
+        | 'folha';
       class: string;
       /** The final recovery is the fourth, and the whole year the fifth. */
       term: number;
@@ -158,6 +169,9 @@ export type AssistantActionV1 =
   | { do: 'move'; to: 'down' | 'up' | 'start' | 'end' | 'back' | 'close'; little: boolean }
   /** A button that only opens or shows something, by its name. */
   | { do: 'press'; button: 'historico' | 'sorteio' | 'umporum' | 'avisos' }
+  /** What was asked is to be written for a lesson, of this kind; without one, it changes the sheet that is there. The
+   * `doubt` is whether it is that or the column of a grade: the page asks. */
+  | { do: 'lesson'; of: '' | LessonKindV1 | 'doubt' }
   /** The yes to what waits for it on the page. */
   | { do: 'save' }
   /** To answer out loud from now on, or only on the page. */

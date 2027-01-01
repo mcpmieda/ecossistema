@@ -20,7 +20,16 @@ import type { Lens } from './standing';
 import { asWords, setOf } from './wordings';
 
 export type Page =
-  'hoje' | 'sala' | 'mapa' | 'notas' | 'semana' | 'calendario' | 'nuvem' | 'escola' | 'resposta';
+  | 'hoje'
+  | 'sala'
+  | 'mapa'
+  | 'notas'
+  | 'semana'
+  | 'calendario'
+  | 'nuvem'
+  | 'escola'
+  | 'folha'
+  | 'resposta';
 /** How a request comes: written by the teacher, by whoever heard it, or to be read by somebody else, as the
  * robot took it for what it is not. */
 export type How = 'typed' | 'heard' | 'else';
