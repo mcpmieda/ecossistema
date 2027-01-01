@@ -134,27 +134,23 @@ function listIn(some: readonly Start[]): Start[] {
 
 /** "Numere:", "Relacione as colunas": a list is of it. */
 const LISTS = /:\s*$|(?:numere|relacione|associe|ligue|ordene|correspond|colunas?)/iu;
+const goesOn = (before: Start | undefined, one: Start) =>
+  before?.way === one.way && one.number === before.number + 1;
 /** Each with the list it goes on in, and without the ones of a list that is right under what asks for it. */
 function inRuns(blocks: Blocks, some: readonly Start[]): Start[] {
   const all: Start[] = [];
   let isInside = false;
   for (const [nth, one] of some.entries()) {
-    const before = some[nth - 1];
-    const isNext = before !== undefined && before.at === one.at - 1;
-    const goesOn =
-      before !== undefined && before.way === one.way && one.number === before.number + 1;
-    isInside = isInside
-      ? isNext && goesOn
-      : isNext && one.number === 1 && LISTS.test(blocks.wordsOf(before.start));
-    if (!isInside) all.push({ ...one, run: runOf(all.at(-1), one) });
+    const over = some[nth - 1];
+    const before = over?.at === one.at - 1 ? over : undefined;
+    const begins = one.number === 1 && before && LISTS.test(blocks.wordsOf(before.start));
+    isInside = isInside ? goesOn(before, one) : Boolean(begins);
+    const last = all.at(-1);
+    const run = last ? last.run + (goesOn(last, one) ? 0 : 1) : 0;
+    if (!isInside) all.push({ ...one, run });
   }
   return all;
 }
-const runOf = (before: Start | undefined, one: Start): number => {
-  if (!before) return 0;
-  const goesOn = before.way === one.way && one.number === before.number + 1;
-  return goesOn ? before.run : before.run + 1;
-};
 /** Whether there is where to answer under some of them: instructions are numbered too. */
 const isAnswered = (blocks: Blocks, list: readonly Start[], until: number) =>
   blocks.paragraphs
