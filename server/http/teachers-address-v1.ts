@@ -1,3 +1,4 @@
+import { SCHOOL_LETTERHEAD_PATH_V1 } from '../../shared/school-letterhead-v1';
 import { PHOTO_AVATAR_BATCH_PATH_V1 } from '../../shared/student-photos/avatar-batch-v1';
 import { ALOUD_PATH_V1 } from '../../shared/teachers/aloud-v1';
 import { SPOKEN_PATH_V1 } from '../../shared/teachers/assistant-v1';
@@ -33,8 +34,9 @@ const OWN_PATHS = new Set<string>([
  */
 export function envAtV1(env: RuntimeEnv, request: Request): RuntimeEnv {
   const { origin, pathname } = new URL(request.url);
+  // A test that a teacher prints has the school's letterhead, which is only changed in the Centro.
+  const isOwn =
+    OWN_PATHS.has(pathname) || (pathname === SCHOOL_LETTERHEAD_PATH_V1 && request.method === 'GET');
   const here = asksTestYearV1(request) ? centroOnTestYearV1(env) : env;
-  return origin === env.TEACHERS_ORIGIN && OWN_PATHS.has(pathname)
-    ? { ...here, OFFICIAL_ORIGIN: origin }
-    : here;
+  return origin === env.TEACHERS_ORIGIN && isOwn ? { ...here, OFFICIAL_ORIGIN: origin } : here;
 }

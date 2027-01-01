@@ -106,6 +106,10 @@
   border-radius: 50%;
   color: #fff;
 }
+/* As wide as what is said in it: the library stops at half of the window. */
+.ta-ways {
+  max-width: min(300px, 90 * var(--vw));
+}
 /* What may be sent, each as tall as a finger. */
 .ta-ways .menu-item {
   min-height: 46px;

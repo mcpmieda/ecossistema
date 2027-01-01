@@ -6,7 +6,7 @@ import { isOfFilesFromAfar } from '../../src/teachers/cloud/robot/hand';
 import { mistakesIn, sumOf } from '../../src/teachers/cloud/robot/mistakes';
 import { choiceIn } from '../../src/teachers/cloud/robot/names';
 import { inDocument, partOf, questionsOf } from '../../src/teachers/cloud/robot/in-document';
-import { runSteps, type Step, type Tools, type Undone } from '../../src/teachers/cloud/robot/steps';
+import { runSteps, type Step, type Tools } from '../../src/teachers/cloud/robot/steps';
 import type { Line } from '../../src/teachers/cloud/robot/pages';
 import { plainTextOf } from '../../src/teachers/cloud/robot/plain-text';
 
@@ -367,6 +367,8 @@ describe('what the page sees to be wrong in a test', () => {
   });
   it('sees a number that is not there or is there twice, and not two lists', () => {
     expect(of('1. A', '2. B', '4. C')).toEqual(['Falta a questão 3: da 2 passa para a 4.']);
+    // Written without its dot, it is there.
+    expect(of('1. A', '2 Ligue as colunas', '3. C', '4. D')).toEqual([]);
     expect(of('1. A', '2. B', '2. C', '3. D')).toEqual(['Há duas questões 2.']);
     expect(of('1º) Leia o texto', '1) A', '2) B', '3) C')).toEqual([]);
     expect(of('1. A', '2. B', '1. C', '2. D', '1. E')).toEqual([]);
@@ -493,34 +495,25 @@ describe('a request in steps', () => {
   const seen = { trail: null, where: [], things: [] };
   const folder = (name: string): CloudOrderV1 => ({ do: 'folder', name });
   const queue = (...orders: CloudOrderV1[]) => orders.map((order) => ({ order, seen }));
-  /** Each folder is a step: with "!" in its name it asks first, and with "?" it fails. */
+  /** Each folder is a step: with "!" in its name it has no way back, and with "?" it fails. */
   function school({ rounds = [] as CloudOrderV1[][] } = {}) {
     const did: string[] = [];
     const asked: { done: readonly string[]; read: number }[] = [];
-    const undos: (() => Promise<Undone>)[] = [];
+    const kept: (readonly [id: string | undefined, line: string])[] = [];
     const tools: Tools = {
       stepOf: async ({ order }): Promise<Step> => {
         if (order.do === 'say') return { kind: 'told', line: order.line };
         if (order.do === 'open') return { kind: 'told', line: 'Abri a pasta.', isSeen: true };
         const name = 'name' in order ? order.name : order.do;
+        const isForGood = name.includes('!');
         return {
           kind: 'change',
           line: `Criar ${name}`,
-          yes: 'Sim, criar',
-          asks: name.includes('!'),
+          ...(isForGood && { yes: 'Sim, criar' }),
           work: async () => {
             if (name.includes('?')) throw new Error('falhou');
             did.push(name);
-            let tries = 0;
-            const undo = async () => {
-              // With "#", only the second time.
-              if (name.includes('#') && (tries += 1) === 1) throw new Error('falhou');
-              did.push(`-${name}`);
-            };
-            // What is sent does not come back.
-            return name.includes('@')
-              ? { line: `Enviei ${name}.` }
-              : { line: `Criei ${name}.`, undo, undone: `${name} saiu` };
+            return { line: `Criei ${name}.`, ...(!isForGood && { ways: [] }) };
           },
         };
       },
@@ -533,62 +526,47 @@ describe('a request in steps', () => {
       whyOf: () => 'O OneDrive não respondeu.',
       isStopped: () => false,
       onChanged: () => undefined,
-      onDone: (undo) => {
-        undos.push(undo);
-        return async () => ({ line: 'Desfeito.', by: 'page', cost: 0 });
+      keeps: ({ line }, id) => {
+        kept.push([id, line]);
+        return id ?? 'pedido';
       },
     };
     const plan = (orders: CloudOrderV1[], more = false) =>
       runSteps({ queue: queue(...orders), more, by: 'claude', cost: 1 }, tools);
-    return { did, asked, undos, plan };
+    return { did, asked, kept, plan };
   }
-  it('does at once what is simple, and undoes all of it from the last one', async () => {
-    const { did, plan, undos } = school();
+  it('does at once all that has a way back, and writes it down as one request', async () => {
+    const { did, plan, kept } = school();
     const answer = await plan([folder('A'), folder('B')]);
-    expect(answer).toMatchObject({ line: 'Criei A. Criei B.', cost: 1 });
+    expect(answer).toMatchObject({ line: 'Criei A. Criei B.', cost: 1, undo: 'pedido' });
     expect(answer.ways).toBeUndefined();
-    expect(await undos[0]!()).toEqual({ line: 'Desfiz: B saiu; e A saiu.', isBack: true });
-    expect(did).toEqual(['A', 'B', '-B', '-A']);
+    expect(did).toEqual(['A', 'B']);
+    expect(kept).toEqual([
+      [undefined, 'Criei A.'],
+      ['pedido', 'Criei B.'],
+    ]);
   });
-  it('leaves what could not be undone to be tried again, and may go back while it asks', async () => {
-    const { did, plan, undos } = school();
-    await plan([folder('A'), folder('B#'), folder('C!')]);
-    // "C!" waits for a yes, and the others may be undone already.
-    expect(undos).toHaveLength(1);
-    await expect(undos[0]!()).rejects.toThrow('falhou');
-    await undos[0]!();
-    expect(did).toEqual(['A', 'B#', '-B#', '-A']);
-  });
-  it('says what does not come back, and does not take another thing for it', async () => {
-    const { did, plan, undos } = school();
-    await plan([folder('A')]);
-    const answer = await plan([folder('B@')]);
-    expect(answer.undo).toBeUndefined();
-    expect(await undos[1]!()).toEqual({
-      line: 'Isto não dá para desfazer: Enviei B@.',
-      isBack: false,
-    });
-    expect(did).toEqual(['A', 'B@']);
-  });
-  it('asks once for all that waits for a yes, and does nothing without it', async () => {
+  it('asks once for what has no way back, and does nothing of it without a yes', async () => {
     const { did, plan } = school();
-    const answer = await plan([folder('A'), folder('B!'), folder('C')]);
+    const answer = await plan([folder('A'), folder('B!'), folder('C!'), folder('D')]);
     expect(did).toEqual(['A']);
-    expect(answer.line).toBe('Criei A. Criar B!; e criar C. Posso?');
+    expect(answer.line).toBe('Criei A. Criar B!; e criar C!? Isso não tem volta.');
+    // What was done before the question may be undone already.
+    expect(answer.undo).toBeUndefined();
     expect((await answer.ways![1]!.act()).line).toBe('O resto fica como está.');
     expect(did).toEqual(['A']);
-    const again = await plan([folder('D!')]);
+    const again = await plan([folder('E!'), folder('F')]);
     expect(again.ways![0]!.label).toBe('Sim, criar');
-    expect((await again.ways![0]!.act()).line).toBe('Criei D!.');
-    expect(did).toEqual(['A', 'D!']);
+    expect((await again.ways![0]!.act()).line).toBe('Criei E!. Criei F.');
+    expect(did).toEqual(['A', 'E!', 'F']);
   });
   it('says how far it went when something fails, and what was done may be undone', async () => {
-    const { did, plan, undos } = school();
+    const { did, plan, kept } = school();
     const answer = await plan([folder('A'), folder('B?'), folder('C')]);
     expect(answer.line).toBe('Criei A. Parei em criar B?: o OneDrive não respondeu.');
     expect(answer.undo).toBeDefined();
     expect(did).toEqual(['A']);
-    expect(undos).toHaveLength(1);
+    expect(kept).toHaveLength(1);
     expect(await school().plan([folder('B?')])).toMatchObject({
       line: 'O OneDrive não respondeu.',
       isFailed: true,

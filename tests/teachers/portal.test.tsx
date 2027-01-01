@@ -945,10 +945,10 @@ describe('the robot’s field', () => {
     }));
     lendHand({
       ask: question,
-      undo: () => null,
       isOfFiles: () => true,
       mayBeOfFiles: () => true,
       isAtOnce: () => false,
+      hasOpen: () => false,
       notice: () => null,
       review: () => null,
       drop: vi.fn(),

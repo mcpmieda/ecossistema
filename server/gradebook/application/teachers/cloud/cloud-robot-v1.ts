@@ -139,8 +139,12 @@ type PersonV1 = { readonly code: string; readonly number: number };
 const keyOfV1 = (who: readonly PersonV1[]) =>
   who.map(({ code, number }) => `${code}:${number}`).join();
 /** Changes each name for a mark and puts them back: one for each person, and another for each way their name is
- * written, so that it goes back letter by letter. */
-function marksV1(circles: readonly (readonly (PersonV1 & { name: string })[])[]) {
+ * written, so that it goes back letter by letter. With `isOf`, only the names it says are theirs. */
+export function marksV1<Named extends PersonV1 & { readonly name: string }>(
+  circles: readonly (readonly Named[])[],
+  isOf: (name: string, who: readonly Named[], before: string, after: string) => boolean = () =>
+    true,
+) {
   const people: string[] = [];
   const written: string[][] = [];
   const placeIn = (list: string[], one: string) => {
@@ -154,7 +158,8 @@ function marksV1(circles: readonly (readonly (PersonV1 & { name: string })[])[])
     const mark = `P${person + 1}`;
     return way ? `{${mark}-${way + 1}}` : `{${mark}}`;
   };
-  const markOf = (name: string, who: readonly PersonV1[]) => markFor(name, keyOfV1(who));
+  const markOf = (...[name, who, ...around]: Parameters<typeof isOf>) =>
+    isOf(name, who, ...around) ? markFor(name, keyOfV1(who)) : name;
   const withoutPrivate = (text: string) =>
     text.replace(PRIVATE_V1, (found) => markFor(found, found));
   const refOf = () => '';
@@ -166,7 +171,7 @@ function marksV1(circles: readonly (readonly (PersonV1 & { name: string })[])[])
   const named = maskerV1(circles, {
     refOf,
     heard: false,
-    markOf: (name, who) => (/^\p{Lu}/u.test(name) ? markOf(name, who) : name),
+    markOf: (name, ...of) => (/^\p{Lu}/u.test(name) ? markOf(name, ...of) : name),
   });
   const inFile = (text: string) => named(withoutPrivate(text));
   const sheets = new Map<string, string>();

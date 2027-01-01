@@ -37,6 +37,7 @@ describe('what is asked of the page', () => {
     ['notas', 'esse 3 é do terceiro trimestre mesmo', /^Não: é do 1º trimestre/u],
     ['notas', 'quanto vale essa prova', /^É Prova, que vale 8,5, no 1º trimestre\.$/u],
     ['mapa', 'pra que serve essa tela', /^Este é o Mapa de Sala/u],
+    ['folha', 'que tela é essa', /^Esta é a folha do que eu escrevo/u],
   ])('%s: %s', (page, request, line) => {
     expect(toldOfPage(at(page, request))).toMatch(line);
   });
@@ -100,6 +101,7 @@ describe('what a thing of the page is', () => {
     ['notas', 'o verde é quem', /^Na nota, azul/u],
     ['notas', 'pra que esse mais', /^O \+ cria/u],
     ['mapa', 'que quadrado é esse vazio', /^São carteiras sem aluno/u],
+    ['folha', 'o que é esses três pontinhos', /^São as opções da questão/u],
   ])('%s: %s', (page, request, line) => {
     expect(thingIn(at(page, request))).toMatch(line);
   });

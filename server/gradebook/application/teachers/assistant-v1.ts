@@ -9,6 +9,7 @@ import {
   type AssistantModelV1,
   type AssistantRequestV1,
 } from '../../../../shared/teachers/assistant-v1';
+import { LESSON_KINDS_V1 } from '../../../../shared/teachers/lesson-sheet-v1';
 import { maskerV1, PRIVATE_V1, plainV1, REFS_V1 } from '../../../../shared/teachers/names-v1';
 import { inDigitsV1 } from '../../../../shared/teachers/numbers-v1';
 import type {
@@ -32,7 +33,7 @@ type Row = Record<string, unknown>;
 /** What each model costs is in US$ for a million tokens, which is also millionths of a dollar for each
  * one; `again` is of what it has read in the last minutes. A request declined by a safety check goes to
  * another model by itself where that exists. */
-const MODELS = {
+export const MODELS = {
   opus: { id: 'claude-opus-5-6', input: 4, again: 0.2, output: 20, fallbacks: 'default' },
   sonnet: { id: 'claude-sonnet-5-6', input: 2, again: 0.1, output: 10, fallbacks: 'default' },
   haiku: { id: 'claude-haiku-5-5', input: 0.1, again: 0.01, output: 0.5 },
@@ -40,6 +41,21 @@ const MODELS = {
 /** What is kept for an hour, to be read again by whoever asks next, costs twice as much the first time. */
 const KEPT = 2;
 const TOO_LONG_MS = 20_000;
+/** What was used of a model, in millionths of a dollar. */
+export const microsOfV1 = (
+  { input, again, output }: Record<'input' | 'again' | 'output', number>,
+  usage: {
+    input_tokens: number;
+    output_tokens: number;
+    cache_creation_input_tokens?: number | null;
+    cache_read_input_tokens?: number | null;
+  },
+) =>
+  Math.ceil(
+    (usage.input_tokens + (usage.cache_creation_input_tokens ?? 0) * KEPT) * input +
+      (usage.cache_read_input_tokens ?? 0) * again +
+      usage.output_tokens * output,
+  );
 
 const text = (most: number) => z.string().trim().min(1).max(most);
 /** Of Claude's own answer, where what it leaves out is what was not said. */
@@ -134,7 +150,18 @@ export const actionSchemaV1 = z.union([
   z.object({
     do: z.literal('open'),
     page: or(
-      z.enum(['', 'hoje', 'sala', 'mapa', 'notas', 'semana', 'calendario', 'nuvem', 'escola']),
+      z.enum([
+        '',
+        'hoje',
+        'sala',
+        'mapa',
+        'notas',
+        'semana',
+        'calendario',
+        'nuvem',
+        'escola',
+        'folha',
+      ]),
       '' as const,
     ),
     class: words,
@@ -151,11 +178,15 @@ export const actionSchemaV1 = z.union([
     do: z.literal('press'),
     button: z.enum(['historico', 'sorteio', 'umporum', 'avisos']),
   }),
+  z.object({
+    do: z.literal('lesson'),
+    of: or(z.enum(['', ...LESSON_KINDS_V1, 'doubt']), '' as const),
+  }),
   z.object({ do: z.literal('save') }),
   z.object({ do: z.literal('aloud'), on: flag }),
   z.object({ do: z.literal('study'), classes: list(z.string()), who: list(z.string()), when }),
   z.object({ do: z.literal('ask'), line: z.string(), choices: list(z.string()) }),
-  z.object({ do: z.literal('say'), line: z.string() }),
+  z.object({ do: z.literal('say'), line: z.string(), aloud: or(z.string(), undefined) }),
 ]) satisfies z.ZodType<AssistantActionV1>;
 const answerSchema = z.object({ action: actionSchemaV1 });
 
@@ -192,6 +223,8 @@ type SchoolV1 = {
   /** The class the request is about, if it is of one, and all of the teacher's. */
   about: number | null;
   own: ReadonlySet<number>;
+  /** What the teacher gives, and to which class. */
+  taught: { id: string; code: string; subject: string }[];
   /** How many study in each class of the school. */
   facts: string[];
 };
@@ -256,14 +289,20 @@ export async function takeTurnV1(
     const of = about === null ? null : (await subjectV1(tx, entry, about)).classId;
     const asks = await takeAskV1(tx, person.oid);
     if ('state' in asks) return asks;
-    const own = await tx.query<Row>(`SELECT DISTINCT turma_id FROM (${MINE_SQL_V1}) m`, [
-      entry.year,
-      entry.offers,
-    ]);
+    const own = await tx.query<Row>(
+      `SELECT m.id,m.turma_id,t.codigo,d.nome AS subject FROM (${MINE_SQL_V1}) m JOIN gradebook.turma t ON t.id=m.turma_id
+      JOIN gradebook.disciplina d ON d.id=m.disciplina_id ORDER BY d.nome,t.codigo`,
+      [entry.year, entry.offers],
+    );
     return {
       ...asks,
       about: of,
       own: new Set(own.map((row) => Number(row.turma_id))),
+      taught: own.map(({ id, codigo, subject }) => ({
+        id: String(id),
+        code: String(codigo),
+        subject: String(subject),
+      })),
       ...(await peopleV1(tx, entry.year)),
     };
   });
@@ -329,12 +368,7 @@ export async function readRequestV1<Form extends { action: unknown }>(
           },
         ],
       });
-      const { usage } = answer;
-      micros += Math.ceil(
-        (usage.input_tokens + (usage.cache_creation_input_tokens ?? 0) * KEPT) * input +
-          (usage.cache_read_input_tokens ?? 0) * again +
-          usage.output_tokens * output,
-      );
+      micros += microsOfV1({ input, again, output }, answer.usage);
       return answer;
     };
     const answer = await ask();
@@ -522,7 +556,12 @@ export async function askAssistantV1(
   const earlier = request.before.map(({ asked }) => mask(asked));
   const isTheirs = action.do !== 'grade' || isOfWhoWasSaidV1(action, said, code, earlier);
   const line = action.do === 'say' || action.do === 'ask' ? action.line : '';
-  const text = secret && line && ownWordsV1(line, { ...turn, mask });
+  // The sentence made for the voice and, when it may not be said, the beginning of what is read.
+  const text =
+    secret &&
+    [(action.do === 'say' && action.aloud) || '', line]
+      .map((words) => ownWordsV1(words, { ...turn, mask }))
+      .find(Boolean);
   return {
     state: 'read',
     ...(text && { aloud: await sealWordsV1(text, person, secret) }),
