@@ -377,7 +377,7 @@ describe('a request that Claude reads', () => {
 });
 
 describe('the steps of a request', () => {
-  const OPEN = { do: 'open', page: 'notas', then: 'see' };
+  const OPEN = { do: 'open', page: 'notas', next: 'see' };
   const DONE = [{ id: 't1', told: 'Pronto.', isDone: true }];
   const first = async (...actions: Parameters<typeof said>) => {
     back = () => said(...actions);
@@ -385,7 +385,7 @@ describe('the steps of a request', () => {
   };
 
   it('goes on from what came of each call, on top of all that was said before', async () => {
-    const begun = await first(OPEN, { do: 'look' }, { do: 'undo', then: 'end' });
+    const begun = await first(OPEN, { do: 'look' }, { do: 'undo', next: 'end' });
     expect(begun.calls.map(({ action, ends }) => [action.do, ends])).toEqual([
       ['open', false],
       ['look', false],

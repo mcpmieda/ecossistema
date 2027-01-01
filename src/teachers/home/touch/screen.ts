@@ -136,7 +136,8 @@ export function toldTouch(all: readonly Touchable[]): string[] {
   const lines = new Map<string, string[]>();
   for (const [index, { at, name, state, isField }] of all.entries()) {
     const own = lines.get(at) ?? [];
-    own.push(`${index + 1} ${isField ? 'campo ' : ''}“${name}”${state && ` (${state})`}`);
+    const as = state && `(${state})`;
+    own.push([index + 1, isField && 'campo', `“${name}”`, as].filter(Boolean).join(' '));
     lines.set(at, own);
   }
   return [...lines].map(([at, own]) => `${at || 'No alto'}: ${own.join('; ')}`.slice(0, 3900));

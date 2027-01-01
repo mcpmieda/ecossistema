@@ -398,15 +398,20 @@ export const withNamesV1 = <Value>(value: Value, back: (text: string) => string)
 };
 
 /** "Arredonda a de quem está abaixo" names nobody: whose they are, Claude read for this same request. */
-const OF_MANY =
-  /\b(?:tod[oa]s|cada|alun[oa]s|abaixo|acima|entre|menos de|mais de|(?:[oa]s|aqueles|aquelas|quem) (?:que |n[aã]o )?(?:est|t[aá]|ficou|ficaram|tem|t[eê]m|tir|falt|fez|fizeram|entreg))\b|\b(?:est|t[aá]|tir|falt|entreg)\w* (?:abaixo|acima|sem nota)/iu;
+const DID_MANY =
+  'esta|estao|ta|tao|ficou|ficaram|tem|tirou|tiraram|faltou|faltaram|fez|fizeram|entregou|entregaram';
+const OF_MANY = [
+  /\b(?:tod[oa]s|cada|alun[oa]s|abaixo|acima|entre|menos de|mais de|sem nota)\b/u,
+  new RegExp(String.raw`\b(?:[oa]s|aqueles|aquelas|quem) (?:que |nao )?(?:${DID_MANY})\b`, 'u'),
+];
 function isTheirsV1(
   action: ActionV1<'grade'>,
   { said, earlier, messages }: ThreadV1,
   code: string | undefined,
 ): boolean {
   if (isOfWhoWasSaidV1(action, said, code, earlier)) return true;
-  if (!OF_MANY.test(said) || (action.rest !== null && !REST.test(said))) return false;
+  if (!OF_MANY.some((one) => one.test(plainV1(said))) || (action.rest !== null && !REST.test(said)))
+    return false;
   const read = new Set(
     messages
       .flatMap(({ content }) => (typeof content === 'string' ? [] : content))

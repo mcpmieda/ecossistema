@@ -1,6 +1,7 @@
 import {
   TOLD_MOST_V1,
   type AssistantActionV1,
+  type AssistantCallV1,
   type AssistantRequestV1,
   type AssistantStepV1,
 } from '../../../shared/teachers/assistant-v1';
@@ -27,6 +28,7 @@ export type Hands = {
   onStep: (line: string) => void;
 };
 type Asked = Awaited<ReturnType<typeof askClaude>>;
+type Step = Omit<AssistantStepV1, 'thread'>;
 /** How it ended: the last words, when what was done is not the answer by itself. */
 export type Ended = { last: Asked; line: string | null; cost: number };
 
@@ -67,65 +69,81 @@ const DOING: Readonly<Partial<Record<AssistantActionV1['do'], string>>> = {
 };
 const THINKS = 'Vendo o que falta';
 
-/** Does a whole request; null when the teacher gave it up. */
-export async function doWithClaude(
-  request: Omit<AssistantRequestV1, 'touch'>,
-  { does, sight, onStep }: Hands,
-  signal: AbortSignal,
-): Promise<Ended | null> {
-  let screen = touchablesNow();
-  let seen = [...sight(), ...toldTouch(screen)];
-  let last: Asked = await askClaude({ ...request, touch: toldTouch(screen) }, signal);
-  let cost = 0;
-  let isPrepared = false;
-  let isSentBack = false;
-  const answered: string[] = [];
-  /** What the page is now, when it is not as Claude was told already. */
-  const now = (): string[] => {
-    screen = touchablesNow();
-    const told = [...sight(), ...toldTouch(screen)];
-    const isSame = told.join('\n') === seen.join('\n');
-    seen = told;
-    return isSame ? [] : told;
-  };
-  const one = async (
-    action: AssistantActionV1,
-    isLast: boolean,
-    line: string,
-  ): Promise<DoneOne> => {
-    const touched = action.do === 'touch' ? screen[action.n - 1] : undefined;
-    if (isPrepared && (action.do === 'save' || (touched && putsIn(touched))))
-      return { isDone: false, told: NOT_YET };
-    onStep(DOING[action.do] ?? THINKS);
-    const done = await does(action, { screen, isLast, line });
-    isPrepared ||= done.isDone && PREPARES.has(action.do);
-    return done;
-  };
-  for (;;) {
-    if (signal.aborted) return null;
-    if (last.state !== 'read') return { last, line: null, cost };
-    cost += last.cost;
-    const { calls, line, thread } = last;
-    if (!calls.length) {
-      // Sent to do it by hand, the teacher would do what Claude can: it is asked once to do it.
-      if (isSentBack || !isSent(line, request.text)) return { last, line, cost };
-      isSentBack = true;
-      onStep(THINKS);
-      last = await stepClaude({ thread, came: [], touch: [] }, signal);
-      continue;
-    }
-    answered.push(...calls.map(({ action }) => action.do).filter((kind) => ANSWERS.has(kind)));
-    const came: AssistantStepV1['came'][number][] = [];
-    for (const [at, { id, action, ends, line: says }] of calls.entries()) {
-      const isLast = ends && at === calls.length - 1 && answered.length < 2;
-      const { isDone, told, asks } = await one(action, isLast, says);
+/** One request being done: what Claude knows of the page, and what was done of it already. */
+class Run {
+  private screen = touchablesNow();
+  private seen: string[];
+  private isPrepared = false;
+  private isSentBack = false;
+  /** How many of them answered something by themselves. */
+  private answers = 0;
+
+  constructor(
+    private readonly request: Omit<AssistantRequestV1, 'touch'>,
+    private readonly hands: Hands,
+    private readonly signal: AbortSignal,
+  ) {
+    this.seen = [...hands.sight(), ...toldTouch(this.screen)];
+  }
+
+  async goes(): Promise<Ended | null> {
+    const { request, signal } = this;
+    let last: Asked = await askClaude({ ...request, touch: toldTouch(this.screen) }, signal);
+    let cost = 0;
+    for (;;) {
       if (signal.aborted) return null;
+      if (last.state !== 'read') return { last, line: null, cost };
+      cost += last.cost;
+      const step = last.calls.length ? await this.does(last.calls) : this.says(last.line);
+      if (signal.aborted) return null;
+      if (!step) return { last, line: last.calls.length ? null : last.line, cost };
+      this.hands.onStep(THINKS);
+      last = await stepClaude({ thread: last.thread, ...step }, signal);
+    }
+  }
+  /** Sent to do it by hand, the teacher would do what Claude can: it is asked once to do it. Null when it is the answer. */
+  private says(line: string): Step | null {
+    if (this.isSentBack || !isSent(line, this.request.text)) return null;
+    this.isSentBack = true;
+    return { came: [], touch: [] };
+  }
+  /** What came of the calls, for Claude to go on; null when the request ends there. */
+  private async does(calls: readonly AssistantCallV1[]): Promise<Step | null> {
+    this.answers += calls.filter(({ action }) => ANSWERS.has(action.do)).length;
+    const came: Step['came'][number][] = [];
+    for (const [at, call] of calls.entries()) {
+      const isLast = call.ends && at === calls.length - 1 && this.answers < 2;
+      const { isDone, told, asks } = await this.doesOne(call, isLast);
       // With nothing to save, there is no other way to do it.
-      if (asks || (isLast && (isDone || action.do === 'save'))) return { last, line: null, cost };
-      came.push({ id, told: told.slice(0, TOLD_MOST_V1), isDone });
+      const isOver = isLast && (isDone || call.action.do === 'save');
+      if (this.signal.aborted || asks || isOver) return null;
+      came.push({ id: call.id, told: told.slice(0, TOLD_MOST_V1), isDone });
       if (!isDone) break;
     }
-    onStep(THINKS);
-    last = await stepClaude({ thread, came, touch: now() }, signal);
+    return { came, touch: this.now() };
+  }
+  private async doesOne({ action, line }: AssistantCallV1, isLast: boolean): Promise<DoneOne> {
+    const { hands, screen } = this;
+    const touched = action.do === 'touch' ? screen[action.n - 1] : undefined;
+    if (this.isPrepared && (action.do === 'save' || (touched && putsIn(touched))))
+      return { isDone: false, told: NOT_YET };
+    hands.onStep(DOING[action.do] ?? THINKS);
+    const done = await hands.does(action, { screen, isLast, line });
+    this.isPrepared ||= done.isDone && PREPARES.has(action.do);
+    return done;
+  }
+  /** What the page is now; nothing when it is as Claude was told already. */
+  private now(): string[] {
+    this.screen = touchablesNow();
+    const told = [...this.hands.sight(), ...toldTouch(this.screen)];
+    const isSame = told.join('\n') === this.seen.join('\n');
+    this.seen = told;
+    return isSame ? [] : told;
   }
 }
+/** Does a whole request; null when the teacher gave it up. */
+export const doWithClaude = (
+  request: Omit<AssistantRequestV1, 'touch'>,
+  hands: Hands,
+  signal: AbortSignal,
+): Promise<Ended | null> => new Run(request, hands, signal).goes();

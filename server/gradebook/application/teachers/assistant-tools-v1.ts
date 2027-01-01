@@ -213,15 +213,15 @@ function toolOf(name: Exclude<KindV1, 'say'>) {
   const { properties = {}, required = [] } = z.toJSONSchema(KINDS[name], { io: 'input' });
   const { do: _, ...fields } = withoutNull(properties) as Record<string, unknown>;
   const isMiddle = READS.has(name) || ENDS.has(name);
-  const then = { type: 'string', enum: ['end', 'see'] };
+  const next = { type: 'string', enum: ['end', 'see'] };
   const line = { type: 'string' };
   return {
     name,
     description: ABOUT[name],
     input_schema: {
       type: 'object' as const,
-      properties: { ...fields, ...(TOLD.has(name) && { line }), ...(!isMiddle && { then }) },
-      required: [...required.filter((field) => field !== 'do'), ...(isMiddle ? [] : ['then'])],
+      properties: { ...fields, ...(TOLD.has(name) && { line }), ...(!isMiddle && { next }) },
+      required: [...required.filter((field) => field !== 'do'), ...(isMiddle ? [] : ['next'])],
       additionalProperties: false,
     },
   };
@@ -232,10 +232,11 @@ export const toolsV1 = () =>
   (tools ??= (Object.keys(ABOUT) as Exclude<KindV1, 'say'>[]).map(toolOf));
 /** What a call of Claude is for the page; null when it is out of its form. */
 export function callV1(name: string, input: unknown): Omit<AssistantCallV1, 'id'> | null {
-  const given = input as { then?: unknown; line?: unknown };
+  const given = input as { next?: unknown; line?: unknown };
   const read = actionSchemaV1.safeParse({ ...given, do: name });
   if (!read.success) return null;
   const { data: action } = read;
-  const ends = !READS.has(action.do) && (ENDS.has(action.do) || given.then !== 'see');
-  return { action, ends, line: TOLD.has(action.do) ? String(given.line ?? '').trim() : '' };
+  const ends = !READS.has(action.do) && (ENDS.has(action.do) || given.next !== 'see');
+  const says = TOLD.has(action.do) && typeof given.line === 'string' ? given.line.trim() : '';
+  return { action, ends, line: says };
 }

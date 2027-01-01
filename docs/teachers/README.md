@@ -279,7 +279,7 @@ Para onde o robô vai (escada de risco, desfazer, passos, segurança, jeito de f
 | `touch/screen.ts` e `touch/hand.ts` (página) | o que dá para tocar e o que está escrito na tela; o toque |
 | `does` e `withClaude`, em `assistant.tsx` | fazem a ação pelo mesmo caminho do pedido que a página entende sozinha |
 
-- **Uma ida quando basta uma.** Em cada ferramenta ele diz `then`: `end`, dando certo o pedido está atendido, ou `see`, quer ver o resultado. Com `end`, a página confirma que deu certo e responde ela mesma. Não deu? O motivo volta para ele. Duas perguntas no mesmo pedido: ele junta as respostas.
+- **Uma ida quando basta uma.** Em cada ferramenta ele diz `next`: `end`, dando certo o pedido está atendido, ou `see`, quer ver o resultado. Com `end`, a página confirma que deu certo e responde ela mesma. Não deu? O motivo volta para ele. Duas perguntas no mesmo pedido: ele junta as respostas.
 - **Ferramenta nova** é uma entrada em `assistant-tools-v1.ts` (nome, formato e para que serve) e o que a página faz com ela (`readAction` ou `obeyed`). O formato que ele recebe sai do mesmo esquema que o servidor confere.
 - **O que o servidor recusa antes da página:** formato errado, e nota de quem o professor não citou. Se ele falou de um grupo ("quem está abaixo"), vale quem o Claude leu com `study` neste mesmo pedido.
 - **O que a página recusa:** gravar o que ele preparou no mesmo pedido, também tocando em "Gravar"; oferecer turma que não é do professor; e a resposta que manda tocar ("toque em…", "não consigo"), que volta uma vez para ele fazer.
