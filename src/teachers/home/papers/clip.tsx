@@ -27,7 +27,7 @@ const FILES = [
 const LIVE = { id: 'live', label: 'Voz ao vivo', icon: Mic };
 const SPEAK = { id: 'aloud', label: 'Responder em voz alta', icon: Volume2 };
 /** The sheet that is there, or a blank one that says what may be asked. */
-const WRITE = { id: 'write', label: 'Prova ou atividade', icon: FilePenLine };
+const WRITE = { id: 'write', label: 'Criar prova ou atividade', icon: FilePenLine };
 const HUSH = { id: 'aloud', label: 'Parar de falar', icon: VolumeX };
 
 /** The clip in the robot's box: to talk to it live, to hear its answers, to write for a lesson or, for it to read, a photo or a document with the grades of a
@@ -45,8 +45,7 @@ export function Clip({
 }>) {
   const input = useRef<HTMLInputElement>(null);
   const isQuiet = aloud.voice === 'off';
-  // A click that is too quick is taken by the first of them: never the one that opens the microphone.
-  const ways = [WRITE, ...(onLive ? [LIVE] : []), isQuiet ? SPEAK : HUSH, ...(onFile ? FILES : [])];
+  const ways = [...(onLive ? [LIVE] : []), isQuiet ? SPEAK : HUSH, WRITE, ...(onFile ? FILES : [])];
   const choose = (id: unknown) => {
     if (id === LIVE.id) return onLive!();
     if (id === WRITE.id) return go('folha');
