@@ -94,7 +94,8 @@ const DROPPED = within(
 );
 /** Each with the name after or before; `traz` is also of other things, and is only taken with "de volta". */
 const BACK = [
-  whole('(?:recuper|restaur|desapag|resgat|ressuscit|devolv)[a-z]* (.+)'),
+  // "Recuperação do 7º ano" is the name of a test.
+  whole('(?:recuper(?!ac)|restaur|desapag|resgat|ressuscit|devolv)[a-z]* (.+)'),
   whole('tra[zg][a-z]* de volta (.+)'),
   whole('tra[zg][a-z]* (.+) de volta'),
   whole('tir(?:a|ar|e) (.+) da lixeira'),

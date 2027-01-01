@@ -217,6 +217,7 @@ describe('what the page understands by itself', () => {
     ['cadê a prova do 7B?', { do: 'find', text: 'prova do 7b' }],
     ['procura gabarito', { do: 'find', text: 'gabarito' }],
     ['cria uma pasta chamada Férias de Julho', { do: 'folder', name: 'Férias de Julho' }],
+    ['cria uma pasta prova e gabarito', { do: 'folder', name: 'Prova e gabarito' }],
     ['abre a lixeira', { do: 'go', to: 'bin' }],
     ['volta pra pasta de cima', { do: 'go', to: 'up' }],
     ['compartilhados', { do: 'go', to: 'shared' }],
@@ -258,6 +259,16 @@ describe('what the page understands by itself', () => {
   ])('takes nothing like it for that: %s', (text) => {
     expect(orderIn(text, LIST, HAND)).toBeNull();
   });
+  it('opens the file beside the one that is open, and none past the end', () => {
+    const from = (n: number, text: string) => orderIn(text, LIST, { ...HAND, picked: [n] });
+    for (const said of ['próxima', 'ok, próxima', 'passa pra próxima da pasta', 'abre o seguinte'])
+      expect([said, from(4, said)]).toEqual([said, { do: 'open', n: 5 }]);
+    expect(from(4, 'volta pra anterior')).toEqual({ do: 'open', n: 3 });
+    // A folder is no file, and with nothing open there is none beside it.
+    expect(from(3, 'anterior')).toMatchObject({ do: 'say' });
+    expect(from(8, 'próximo arquivo')).toMatchObject({ do: 'say' });
+    expect(orderIn('próxima', LIST)).toBeNull();
+  });
   it('asks which one, among a few', () => {
     expect(orderIn('abre a semana', LIST)).toEqual({
       do: 'ask',
@@ -273,6 +284,10 @@ describe('what the page understands by itself', () => {
     'junta as duas listas numa pasta',
     'quem está abaixo da média no 7A?',
     'não abre a pasta provas',
+    // Of two things, and with the name of a test.
+    'cria pasta Poetas e põe a lista de livros dentro',
+    'cria a pasta Poetas e joga a avaliação lá',
+    'recuperação do 7º: 4 páginas, quero numa folha frente e verso',
   ])('leaves to Claude: %s', (text) => {
     expect(orderIn(text, LIST)).toBeNull();
   });
