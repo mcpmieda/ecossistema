@@ -1,6 +1,6 @@
 import { plainV1 } from '../../../shared/teachers/names-v1';
 import type { ActionV1 } from '../../../shared/teachers/assistant-v1';
-import { classOf, pointsText, type Mark, type Part, type Student } from '../school';
+import { classOf, markOf, pointsText, type Mark, type Part, type Student } from '../school';
 import type { Shown } from './assistant';
 import { NAMED } from './hearing';
 import { capital, nameOf as classNameOf } from './measures';
@@ -10,9 +10,17 @@ import { nameIn } from './standing';
  * "Não, foi a Camila", right after "o Davi tirou 7": the grade that waits is of somebody else. What puts it right takes
  * it from who it was not, and who only comes too, "a Camila também", is added. A grade with the wrong student is the worst
  * that can happen: when it is not sure who leaves it is asked, and what is not read whole here goes to Claude.
+ *
+ * Right after it was saved, it is put right the same way: whoever had it by mistake goes back to what was there before, and
+ * both wait for the yes, as any grade does.
  */
 /** The grades that wait, by the number in the call, and whose the last ones that were said are. */
 export type Waiting = {
+  /** They are saved already: it was the last thing done here or, as something else was asked since, only what is said
+   * to be of a grade puts them right. */
+  saved?: 'last' | 'lately';
+  /** The class they are of. */
+  group: string;
   label: string;
   /** The assessment they are of. */
   part: string;
@@ -34,9 +42,43 @@ export type Doubt = {
   ways: readonly { label: string; of?: number; fix: Fix }[];
 };
 
-/** The grades on the page that wait for a yes, and the ones that cannot go in as they were said. */
+/** The grades saved last, while they may be put right: what each had before them, and when it was. */
+export type Saved = Pick<Shown, 'group' | 'part' | 'marks' | 'last'> & {
+  before: ReadonlyMap<string, Mark>;
+  at: number;
+};
+/** With the grades just saved, over the ones saved a little before in the same assessment: of a grade saved twice, what
+ * was there is from before the first. Whoever had one by mistake is there no more. */
+export function savedAfter(
+  earlier: Saved | null,
+  { group, part, marks, last, undone }: Shown,
+  students: readonly Student[],
+  at: number,
+): Saved {
+  const old = earlier?.group === group && earlier.part === part ? earlier : null;
+  const all = new Map(old?.marks);
+  const before = new Map(old?.before);
+  for (const student of students) {
+    const { id } = student;
+    const to = marks.get(id);
+    if (to === undefined) continue;
+    const held = markOf(student, part);
+    if (!all.has(id) || all.get(id) !== held) before.set(id, held);
+    if (undone?.get(id) === to) all.delete(id);
+    else all.set(id, to);
+  }
+  return { group, part, marks: all, last, before, at };
+}
+/** The ones that are still as they were saved: the others were undone, or typed over since. */
+export function stillIn(saved: Saved, students: readonly Student[]): Saved | null {
+  const held = new Map(students.map((student) => [student.id, markOf(student, saved.part)]));
+  const marks = new Map([...saved.marks].filter(([id, mark]) => held.get(id) === mark));
+  return marks.size ? { ...saved, marks } : null;
+}
+
+/** The grades on the page that wait for a yes, and the ones that cannot go in as they were said; or the saved ones. */
 export function waitingIn(
-  { group, marks, wrong, last }: Shown,
+  { group, marks, wrong, last }: Pick<Shown, 'group' | 'marks' | 'wrong' | 'last'>,
   students: readonly Student[],
   { name, max }: Pick<Part, 'name' | 'max'>,
 ): Waiting {
@@ -50,6 +92,7 @@ export function waitingIn(
   );
   const said = students.filter(({ id, number }) => last.includes(id) && all.has(number));
   return {
+    group,
     label: classOf(group).label,
     part: name,
     marks: all,
@@ -59,6 +102,18 @@ export function waitingIn(
     nameOf: (number) => nameIn(numbered.get(number)!, students),
     isThere: (number) => numbered.has(number),
   };
+}
+type Going = { who: string; mark: Mark; held: Mark };
+/** "Tiro o 7,0 de Breno, que volta a 6,5, e ponho em Camila?": what the yes does to whoever had the grade by mistake, and to
+ * whom it is of. */
+export function movedLine(from: Going, to: Going | undefined): string {
+  const told = (mark: Mark) => (typeof mark === 'number' ? pointsText(mark) : '“não fez”');
+  const back = from.mark === null ? '' : `, que volta a ${told(from.mark)}`;
+  const leaves = `Tiro o ${told(from.held)} de ${from.who}${back}`;
+  if (!to) return `${leaves}?`;
+  const what = to.mark === from.held ? '' : `o ${told(to.mark)} `;
+  const over = to.held === null || to.held === to.mark ? '' : `, no lugar do ${told(to.held)}`;
+  return `${leaves}${back && ','} e ponho ${what}em ${to.who}${over}?`;
 }
 /** What is put right, as Claude would say it. */
 export function asAction({ outs, puts }: Fix, group: string): ActionV1<'grade'> {
@@ -90,10 +145,10 @@ const way = (...pieces: string[]) => new RegExp(`^${pieces.join('')}$`, 'u');
 const ARTICLE = '(?:(?:para|pra|por|de|com) )?(?:a (?=d[ao] ))?(?:(?:pel|pr|[dn])?[ao] )?';
 const WHO = String.raw`${ARTICLE}(#\d+(?:\|#\d+)*)`;
 const GRADE = String.raw`(\d{1,3}(?:\.\d{1,2})?(?: e mei[oa])?|nao fez|faltou|nf)(?: pontos?)?`;
-/** "Foi", "é", "quem tirou foi", "a nota era". */
+/** "Foi", "é", "era pra ser", "quem tirou foi", "a nota era", "o aluno certo é". */
 const IS = any(
-  '(?:(?:quem )?(?:tirou|fez) )?(?:foi|era|eh)',
-  '(?:a |essa )?nota (?:foi|era|eh)',
+  '(?:(?:quem )?(?:tirou|fez) )?(?:foi|era|eh)(?: (?:para|pra) ser)?',
+  '(?:(?:a |essa )?nota|(?:o )?(?:nome|aluno)|(?:a )?aluna)(?: cert[oa])? (?:foi|era|eh)',
   'quis dizer',
 );
 const GOT = any('tirou', 'ficou(?: com)?', 'teve', 'fez', 'levou', 'foi', 'era', 'eh', 'com');
@@ -101,7 +156,8 @@ const AROUND = any('e', 'ah', 'ai', 'mas', 'opa', 'ops', 'epa', 'eita', 'robo', 
 /** What says that something was wrong. */
 const WRONG = any(
   'nao|errado|(?:foi )?engano|corrig[a-z]+|correcao|quer dizer|alias|digo|na verdade|perdao|desculpa|falei errado',
-  '(?:eu )?(?:me )?(?:errei|enganei|confundi|troquei)(?: o nome)?',
+  '(?:eu )?(?:me )?(?:errei|enganei|confundi|troquei)(?: (?:o|de) (?:nome|alun[oa]))?',
+  '(?:eu )?(?:gravei|lancei|coloquei|botei|pus)(?: a nota)? (?:errad[oa]|(?:no|na|pro|pra) (?:alun[oa] )?errad[oa])',
 );
 const BEGINS = new RegExp(`^(?:${AROUND} )*${WRONG} (?:(?:${AROUND}|${WRONG}) )*`, 'u');
 const STARTS = new RegExp(`^(?:${AROUND} )+`, 'u');
@@ -117,6 +173,15 @@ const THIS_NOT = way(maybe(IS), WHO, ` ${INSTEAD} `, WHO);
 /** "Troca o Davi pela Camila", "passa a nota do Davi pra Camila", "tira o Davi e põe a Camila". */
 const NOTE = maybe('(?:a )?(?:nota|nome)');
 const MOVES = way('(?:troc|mud|pass|tir)[a-z]* ', NOTE, WHO, ' (?:e (?:poe|bota|coloca) )?', WHO);
+/** Without the grade it may be of who sits where. */
+const MOVES_SEATS = /^(?:troc|mud|pass)[a-z]* (?!(?:a )?(?:nota|nome) )/u;
+/** "A nota do Davi era da Camila", "a nota que eu dei pro Davi é da Camila", "o 7 do Davi era da Camila". */
+const ITS = way(
+  String.raw`(?:a nota|o (\d{1,2}(?:\.\d+)?))(?: que (?:eu )?(?:dei|lancei|gravei|coloquei|botei|pus))? `,
+  WHO,
+  ` ${IS} `,
+  WHO,
+);
 /** "Foi 8 e meio" and, after a no, "8 e meio" or "ela tirou 8". */
 const VALUE = way(maybe(IS), maybe('(?:a )?nota', `(?:ele|ela)(?: ${GOT})?`), GRADE);
 /** "Muda pra 8 e meio". */
@@ -147,8 +212,8 @@ function wordsOf(masked: string, { label, isThere }: Waiting): string | null {
       .replace(/\{\w+:(\d+)\}/gu, '#$1')
       .replace(/(\d),(?=\d)/gu, '$1.')
       .replace(/[^a-z\d#|.]+|\.(?!\d)/gu, ' ')
-      // "O 27" is the 27 of the call; "foi 8", "o 8 e meio" and "muda o Davi pra 9" are grades.
-      .replace(/(?<=(?:^| )(?:pel|[dn])?[ao] )\d{1,2}(?![\d.]| e mei)/gu, (number) =>
+      // "O 27" is the 27 of the call; "foi 8", "o 8 e meio", "o 8 do Davi" and "muda o Davi pra 9" are grades.
+      .replace(/(?<=(?:^| )(?:pel|[dn])?[ao] )\d{1,2}(?![\d.]| e mei| d[ao] #)/gu, (number) =>
         isThere(Number(number)) ? `#${number}` : number,
       )
       .trim()
@@ -178,6 +243,8 @@ function goes(
     ways: [value, own].map((mark) => ({ label: capital(written(mark)), fix: fixTo(mark) })),
   };
 }
+/** Of more than these, it is for the teacher to say whose: as many buttons are no question. */
+const MANY = 6;
 /** Of the last one that was said; of several, it is asked. */
 function ofLast(
   { last, nameOf }: Waiting,
@@ -187,6 +254,7 @@ function ofLast(
   const [one, ...more] = last;
   if (one === undefined) return null;
   if (!more.length) return fixOf(one);
+  if (more.length >= MANY) return null;
   const ways = last.flatMap((of) => {
     const fix = fixOf(of);
     return 'ways' in fix ? [] : [{ label: nameOf(of), of, fix }];
@@ -199,16 +267,22 @@ type Said = { said: string; isWrong: boolean };
 /** Each way to put it right: nothing when it is not said so, and null when it is, and is not sure. */
 type Way = (said: Said, waiting: Waiting) => Fix | Doubt | null | undefined;
 const fromOneToOther: Way = ({ said, isWrong }, waiting) => {
-  const [, moved, to] = MOVES.exec(said) ?? [];
+  const isOfSeats = waiting.saved && !isWrong && MOVES_SEATS.test(said);
+  const [, moved, to] = (!isOfSeats && MOVES.exec(said)) || [];
+  const [, grade, its, whose] = ITS.exec(said) ?? [];
   const [, not, but] = (isWrong && NOT_THIS.exec(said)) || [];
   const [, one, other] = THIS_NOT.exec(said) ?? [];
   const [wrong, right] = waitingOf(other, waiting) === null ? [one, other] : [other, one];
-  const into = to ?? but ?? right;
+  const into = to ?? whose ?? but ?? right;
   if (!into) return undefined;
-  const from = waitingOf(moved ?? not ?? wrong, waiting);
-  return from === null || numbersIn(into).includes(from) ? null : goes(waiting, from, into);
+  const from = waitingOf(moved ?? its ?? not ?? wrong, waiting);
+  if (from === null || numbersIn(into).includes(from)) return null;
+  const isAnother = grade !== undefined && waiting.marks.get(from) !== Number(grade);
+  return isAnother ? null : goes(waiting, from, into);
 };
 const leaving: Way = ({ said }, waiting) => {
+  // "Apaga a nota do Davi", once it is saved, is to have none there: it does not go back to another.
+  if (waiting.saved && said.startsWith('apag')) return undefined;
   const out = waitingOf(LEAVES.map((one) => one.exec(said)?.[1]).find(Boolean), waiting);
   return out === null ? undefined : { outs: [out], puts: [] };
 };
@@ -241,7 +315,7 @@ function orOneMore({ last, nameOf }: Waiting, who: readonly number[], value: Mar
   const called = nameOf(who[0]!);
   const fixWith = (...outs: number[]): Fix => ({ outs, puts: [{ who, value }] });
   const [one, ...more] = last;
-  if (one === undefined) return null;
+  if (one === undefined || more.length >= MANY) return null;
   if (!more.length)
     return {
       line: `Tiro a nota de ${nameOf(one)}?`,
@@ -272,6 +346,8 @@ const ofSomebodyElse: Way = ({ said, isWrong }, waiting) => {
   const line = `Quem sai, para ${nameOf(who[0]!)} entrar?`;
   return ofLast(waiting, line, (of) => goes(waiting, of, named, value));
 };
+/** What is said to be of a grade: "não, foi a Camila" is, by then, of what was asked last. */
+const OF_GRADES = /(?:^| )(?:nota|\d|(?:lanc|grav)[a-z]+)/u;
 const WAYS = [fromOneToOther, leaving, coming, ofWhoIsNamed, anotherGrade, ofSomebodyElse];
 
 /** What a request puts right of the grades that wait; null when it does not, or not all of it is understood. `masked` has
@@ -279,6 +355,9 @@ const WAYS = [fromOneToOther, leaving, coming, ofWhoIsNamed, anotherGrade, ofSom
 export function fixIn(masked: string, waiting: Waiting): Fix | Doubt | null {
   const words = wordsOf(masked, waiting);
   if (!words) return null;
+  // Of what is saved already it may only be asked.
+  if (waiting.saved && masked.includes('?')) return null;
+  if (waiting.saved === 'lately' && !OF_GRADES.test(words)) return null;
   const isWrong = BEGINS.test(`${words} `);
   const said = `${words} `.replace(isWrong ? BEGINS : STARTS, '').trim();
   for (const one of WAYS) {
