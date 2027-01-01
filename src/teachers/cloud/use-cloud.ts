@@ -1,12 +1,16 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
-import type {
-  CloudFolderV1,
-  CloudItemV1,
-  CloudRefusalV1,
-  CloudTrailV1,
-} from '../../../shared/teachers/cloud-v1';
+import type { CloudFolderV1, CloudItemV1, CloudTrailV1 } from '../../../shared/teachers/cloud-v1';
 import { goToHashV1 } from '../../platform/back-closes-overlay-v1';
-import { CloudError, isMine, keyOf, readFolder, readPictures, TOP, under } from './cloud-server';
+import {
+  CloudError,
+  isMine,
+  keyOf,
+  readFolder,
+  readPictures,
+  TOP,
+  under,
+  type Why,
+} from './cloud-server';
 import { hasPicture } from './kinds';
 
 /** Where the teacher is in the cloud. It is in the address, so that the phone's own back goes up a folder. */
@@ -43,7 +47,7 @@ export function usePlace(): Place {
 type Opened =
   | { readonly state: 'folder'; readonly folder: CloudFolderV1 }
   | { readonly state: 'closed'; readonly reason: 'off' | 'no-folder' }
-  | { readonly state: 'failed'; readonly reason: CloudRefusalV1 };
+  | { readonly state: 'failed'; readonly reason: Why };
 /** What was last read of each folder: it opens at once, and is read again meanwhile. */
 const known = new Map<string, CloudFolderV1>();
 const reading = new Map<string, Promise<Opened>>();

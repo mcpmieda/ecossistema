@@ -25,6 +25,7 @@ const item = (name: string, kind: CloudItemV1['kind'] = 'file'): CloudItemV1 => 
   version: 'v1',
   web: null,
   program: null,
+  canChange: true,
 });
 const bytesOf = async (blob: Blob) => blob.arrayBuffer();
 const asset = (name: string) => {
@@ -222,6 +223,40 @@ describe('what the page understands by itself', () => {
     ['o que tem aqui?', { do: 'say', line: '2 pastas e 6 arquivos aqui.' }],
   ])('%s', (text, order) => {
     expect(orderIn(text, LIST)).toMatchObject(order);
+  });
+  /** With the list of books open, and a folder the school shows to all. */
+  const HAND = { picked: [4], everybody: ['NUVEM DOS PROFESSORES'] };
+  it.each([
+    ['abre aí aquela pasta de todo mundo por favor', { do: 'go', to: 'everybody' }],
+    ['o que tem na nuvem dos professores?', { do: 'go', to: 'everybody', of: 0 }],
+    ['então, é... manda esse documento aqui pra pasta de todo mundo', { do: 'give', n: [4] }],
+    ['envia o cordel pros outros professores', { do: 'give', n: [6] }],
+    ['manda para todos o arquivo avaliação', { do: 'give', n: [3] }],
+    ['me baixa a pasta de provas inteirinha', { do: 'save', n: [1] }],
+    ['quero baixar todos os arquivos dessa pasta', { do: 'save', n: [] }],
+    ['o que foi que eu joguei fora ontem', { do: 'dropped', when: 'yesterday' }],
+    ['quais são os arquivos que estão na lixeira', { do: 'dropped', when: '' }],
+    ['apaguei um arquivo sem querer', { do: 'restore', name: '' }],
+    ['traz a prova do 7A de volta', { do: 'restore', name: 'prova do 7a' }],
+    ['recupera pra mim o arquivo dos recados', { do: 'restore', name: 'recados' }],
+    ['quem mandou esse arquivo?', { do: 'who', n: 4 }],
+    ['quanto tempo fica na lixeira?', { do: 'say', line: expect.stringContaining('30 dias') }],
+    ['quem vê a nuvem dos professores?', { do: 'say', line: expect.stringContaining('Todos') }],
+    [
+      'como faço pra baixar uma pasta inteira',
+      { do: 'say', line: expect.stringContaining('1 GB') },
+    ],
+  ])('of everybody, of a whole folder and of the bin: %s', (text, order) => {
+    expect(orderIn(text, LIST, HAND)).toEqual(order);
+  });
+  it.each([
+    'manda esse arquivo para a Helena',
+    'traz as notas do 7A',
+    'coloca nota 8 pra todos',
+    'dá 2 pontos para todos os alunos',
+    'quem faltou ontem?',
+  ])('takes nothing like it for that: %s', (text) => {
+    expect(orderIn(text, LIST, HAND)).toBeNull();
   });
   it('asks which one, among a few', () => {
     expect(orderIn('abre a semana', LIST)).toEqual({

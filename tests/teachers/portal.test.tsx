@@ -27,6 +27,7 @@ import type {
   ClassHistoryV1,
   TeachersPortalAnswerV1,
   TeachersPortalChangeV1,
+  TeachersPortalV1,
 } from '../../shared/teachers/portal-v1';
 
 // Neither the robot nor the school is drawn here: there is no 3D in the page of a test.
@@ -2605,24 +2606,24 @@ describe('the week', () => {
   });
   it('leaves what is another teacher’s', () => {
     open('semana');
-    fireEvent.click(screen.getByRole('button', { name: /8A.*quarta, 10:15/u }));
+    fireEvent.click(screen.getByRole('button', { name: /8A.*quarta 10, 10:15/u }));
     expect((book(/Projetor 1/u) as HTMLButtonElement).disabled).toBe(true);
     expect(book(/Projetor 1/u).textContent).toContain('Marcos');
   });
   it('has no lesson, not even the one of now, with the school closed', () => {
     const today = new Date(SCHOOL.today.date);
-    const daysOff = SCHOOL.daysOff as Map<string, string | null>;
+    const daysOff = SCHOOL.daysOff as Map<string, { kind: 'recesso'; text: null }>;
     for (let away = -7; away < 40; away += 1)
       daysOff.set(
         new Date(Date.UTC(today.getFullYear(), today.getMonth(), today.getDate() + away))
           .toISOString()
           .slice(0, 10),
-        null,
+        { kind: 'recesso', text: null },
       );
     try {
       open('semana');
       expect(screen.getByText(/^Sem aula, 0 reservas$/u)).toBeTruthy();
-      expect(document.querySelectorAll('.tw-lesson')).toHaveLength(7);
+      expect(document.querySelectorAll('.tw-lesson[data-over="false"]')).toHaveLength(0);
       expect(document.querySelector('.tw-lesson[data-now="true"], .tw-panel')).toBeNull();
       const grades = Object.fromEntries(SCHOOL.classes.map(({ id, students }) => [id, students]));
       const nothing = () => undefined;
@@ -2641,6 +2642,160 @@ describe('the week', () => {
     } finally {
       daysOff.clear();
     }
+  });
+  describe('with what the school’s calendar has', () => {
+    const inYear = (calendar: Partial<TeachersPortalV1>) => {
+      openSchool(invented(calendar));
+      onTestFinished(() => openSchool(invented()));
+    };
+    const CALENDAR: Partial<TeachersPortalV1> = {
+      saturdays: ['2027-03-13', '2027-04-10'],
+      daysOff: [
+        { day: '2027-04-21', kind: 'feriado', text: 'Tiradentes' },
+        { day: '2027-04-22', kind: 'evento', text: null },
+        ...['28', '29', '30'].map((day) => ({
+          day: `2027-06-${day}`,
+          kind: 'recesso' as const,
+          text: 'Recesso junino',
+        })),
+        ...['01', '02', '05'].map((day) => ({
+          day: `2027-07-${day}`,
+          kind: 'recesso' as const,
+          text: 'Recesso junino',
+        })),
+      ],
+    };
+    const dayOn = (date: string) => document.querySelector(`.tw-line [data-date="${date}"]`);
+    const chosen = () =>
+      document.querySelector('.tw-date[aria-pressed="true"]')?.getAttribute('data-date');
+    const span = () => document.querySelector('.tw-span > span')!.textContent;
+    const linesOf = (month: string) =>
+      within(screen.getByRole('region', { name: month }))
+        .queryAllByRole('listitem')
+        .map((line) => line.textContent!.trim());
+    const press = (name: RegExp | string) =>
+      act(async () => {
+        fireEvent.click(screen.getByRole('button', { name }));
+        window.dispatchEvent(new HashChangeEvent('hashchange'));
+      });
+
+    it('has the Saturday of its week whole, and makes up no lesson for it', async () => {
+      inYear(CALENDAR);
+      open('semana');
+      expect(span()).toBe('8 a 13 de março');
+      expect(dayOn('2027-03-13')!.textContent).toBe('sábado13letivo');
+      expect(document.querySelector('.tw-saturday')!.textContent).toBe(
+        'Sábado letivo O horário deste dia não está aqui.',
+      );
+      // A common one is not in the line, nor is a Sunday.
+      expect(dayOn('2027-03-20') ?? dayOn('2027-03-14')).toBeNull();
+      await press(/^sábado/u);
+      expect(screen.queryByText('Projetores e sala de vídeo')).toBeNull();
+      await press('Próxima semana');
+      expect(span()).toBe('15 a 19 de março');
+      // From the Saturday, the nearest there is in the next week.
+      expect(chosen()).toBe('2027-03-19');
+    });
+    it('goes on past the week, back to before it, and to today in one press', async () => {
+      inYear(CALENDAR);
+      open('semana');
+      const today = document.querySelector<HTMLButtonElement>('.tw-tools button')!;
+      expect(today.textContent).toBe('Hoje');
+      expect(today.disabled).toBe(true);
+      await press('Semana anterior');
+      expect(span()).toBe('1 a 5 de março');
+      expect(chosen()).toBe('2027-03-03');
+      // What was booked in a week gone by is not known here, and nothing can be.
+      expect(document.querySelector('.tw-span small')!.textContent).toBe('7 aulas');
+      expect(screen.queryByText('Projetores e sala de vídeo')).toBeNull();
+      expect(today.disabled).toBe(false);
+      await act(async () => void fireEvent.click(today));
+      expect([span(), chosen()]).toEqual(['8 a 13 de março', '2027-03-10']);
+      expect(today.disabled).toBe(true);
+      const line = screen.getByRole('group', { name: 'Dias' }).firstElementChild!;
+      act(() => (dayOn('2027-03-10') as HTMLElement).focus());
+      for (const [key, day] of [
+        ['ArrowRight', '2027-03-11'],
+        ['ArrowLeft', '2027-03-10'],
+        ['ArrowLeft', '2027-03-09'],
+      ]) {
+        fireEvent.keyDown(document.activeElement!, { key });
+        expect([chosen(), document.activeElement!.getAttribute('data-date')]).toEqual([day, day]);
+      }
+      // Only what is near is drawn of the whole year.
+      expect(line.childElementCount).toBeGreaterThan(250);
+      expect(line.querySelectorAll('[data-date]').length).toBeLessThan(30);
+    });
+    it('goes to the day chosen in the month that the date opens', async () => {
+      inYear(CALENDAR);
+      open('semana');
+      await press(/^8 a 13 de março/u);
+      const month = () => within(screen.getByRole('dialog', { name: 'Escolher o dia' }));
+      expect(month().getByRole('heading').textContent).toBe('Março de 2027');
+      fireEvent.click(month().getByRole('button', { name: 'Próximo mês' }));
+      expect(month().getByRole('heading').textContent).toBe('Abril de 2027');
+      await act(async () => {
+        fireEvent.click(
+          month().getByRole('button', { name: /21 de abril: Feriado · Tiradentes/u }),
+        );
+      });
+      expect([span(), chosen()]).toEqual(['19 a 23 de abril', '2027-04-21']);
+      expect(screen.queryByRole('dialog', { name: 'Escolher o dia' })).toBeNull();
+    });
+    it('has the year one press away, each day with its name, and opens the week of a day', async () => {
+      inYear(CALENDAR);
+      open('semana');
+      await press('Calendário do ano');
+      expect(location.hash).toBe('#calendario');
+      expect(linesOf('Fevereiro')).toEqual(['8 Começa o 1º trimestre']);
+      expect(linesOf('Março')).toEqual(['5 Caderno 6A, 8A, 9A', '13 Sábado letivo']);
+      expect(linesOf('Abril')).toEqual([
+        '10 Sábado letivo',
+        '21 Tiradentes feriado',
+        '22 Sem aula',
+      ]);
+      // A weekend breaks no row, and each month has its part of it.
+      expect(linesOf('Junho')).toEqual(['28 a 30 Recesso junino recesso']);
+      expect(linesOf('Julho')).toEqual(['1 a 5 Recesso junino recesso']);
+      expect(
+        within(screen.getByRole('list', { name: 'No ano' }))
+          .getAllByRole('listitem')
+          .map((item) => item.textContent),
+      ).toEqual([
+        '2 sábados letivos',
+        '1 dia de feriado',
+        '6 dias de recesso',
+        '1 dia sem aula',
+        '1 atividade sua',
+      ]);
+      await press('quarta-feira, 21 de abril: Feriado · Tiradentes');
+      expect(location.hash).toBe('#semana');
+      expect(span()).toBe('19 a 23 de abril');
+      expect(document.querySelector('.tw-told')!.textContent).toBe(
+        'quarta, 21 de abril Feriado · Tiradentes',
+      );
+      // Too far ahead to have anything booked.
+      expect(screen.queryByText('Projetores e sala de vídeo')).toBeNull();
+    });
+    it('goes from day to day by the arrows, over the weekends without lessons', async () => {
+      inYear(CALENDAR);
+      open('calendario');
+      const on = () => document.activeElement!.getAttribute('data-day');
+      const arrow = (key: string) => fireEvent.keyDown(document.activeElement!, { key });
+      act(() => document.querySelector<HTMLElement>('[data-day="2027-04-09"]')!.focus());
+      arrow('ArrowRight');
+      expect(on()).toBe('2027-04-10');
+      arrow('ArrowRight');
+      expect(on()).toBe('2027-04-12');
+      arrow('ArrowUp');
+      expect(on()).toBe('2027-04-05');
+      expect(document.querySelectorAll('[data-day][tabindex="0"]')).toHaveLength(1);
+    });
+    it('says so when the school has no calendar yet', () => {
+      open('calendario');
+      expect(screen.getByText('O calendário de 2027 ainda não foi cadastrado.')).toBeTruthy();
+      expect(document.querySelectorAll('[data-month]')).toHaveLength(12);
+    });
   });
   it('is booked by asking, once the teacher agrees with where it is', async () => {
     vi.useFakeTimers();
@@ -2762,12 +2917,15 @@ describe('in a teacher’s place', () => {
 });
 
 describe('every page', () => {
-  it.each(['hoje', 'sala', 'mapa', 'notas', 'semana'])('%s opens and closes', async (page) => {
-    open('hoje');
-    await go(page);
-    expect(document.querySelector(`.tr[data-page="${page}"]`)).toBeTruthy();
-    expect(screen.getByLabelText('Peça ao portal')).toBeTruthy();
-  });
+  it.each(['hoje', 'sala', 'mapa', 'notas', 'semana', 'calendario'])(
+    '%s opens and closes',
+    async (page) => {
+      open('hoje');
+      await go(page);
+      expect(document.querySelector(`.tr[data-page="${page}"]`)).toBeTruthy();
+      expect(screen.getByLabelText('Peça ao portal')).toBeTruthy();
+    },
+  );
   it('only shows the map to who is not a godparent, and says who is', async () => {
     const [group, ...others] = invented().classes;
     const shown = (godparents: PortalClassV1['godparents']) => {

@@ -1,5 +1,10 @@
-import type { CloudItemV1, CloudPersonV1, CloudTrailV1 } from '../../../shared/teachers/cloud-v1';
-import { change, isMine, TOP } from './cloud-server';
+import type {
+  CloudItemV1,
+  CloudPersonV1,
+  CloudSentV1,
+  CloudTrailV1,
+} from '../../../shared/teachers/cloud-v1';
+import { change, TOP } from './cloud-server';
 import { AboutWindow, FolderWindow, nameParts, NameWindow, SendWindow } from './dialogs';
 import { newFile, type NewFile } from './new-files';
 import { trailOf, type FolderState } from './use-cloud';
@@ -25,6 +30,8 @@ type Around = Readonly<{
   folder: Pick<FolderState, 'read' | 'patch'>;
   doing: Doing;
   people: readonly CloudPersonV1[] | null;
+  /** The folders the school shows to all, where the teacher also puts things. */
+  school: readonly CloudSentV1[];
   /** What was open over the page has another name by now, or is somewhere else. */
   onChanged: (item: CloudItemV1 | null) => void;
   onClose: () => void;
@@ -81,13 +88,14 @@ function AskNew({ file, from, folder, onClose }: Around & Of<'new'>) {
     <NameWindow title={file.label} verb="Criar" end={file.end} onName={make} onClose={onClose} />
   );
 }
-function AskPlace({ items, way, from, doing, onChanged, onClose }: Around & Of<'place'>) {
+function AskPlace({ items, way, from, school, doing, onChanged, onClose }: Around & Of<'place'>) {
   const isMove = way === 'move';
   return (
     <FolderWindow
       title={`${isMove ? 'Mover' : 'Copiar'} ${many(items)}`}
       verb={isMove ? 'Mover para cá' : 'Copiar para cá'}
-      start={isMine(from) ? from : TOP}
+      start={items.every(({ canChange }) => canChange) ? from : TOP}
+      school={school}
       except={new Set(items.map(({ id }) => id))}
       onFolder={async (into) => {
         if (isMove) onChanged(null);
@@ -110,7 +118,6 @@ function About({ item, from, where, folder, doing, onChanged, onClose }: Around 
       trail={trailOf(from, item)}
       item={item}
       where={where.join(' › ')}
-      isReadOnly={!isMine(from)}
       onChanged={() => {
         doing.setDone({ line: 'Voltou à versão escolhida.' });
         onChanged(null);

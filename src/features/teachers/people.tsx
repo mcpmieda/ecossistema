@@ -30,8 +30,10 @@ const plain = (text: string) =>
     .replace(/[\u0300-\u036f]/gu, '')
     .toLowerCase();
 
-/** The Smecel's teachers whose name is of no account. */
-const waitingIn = ({ smecel }: TeachersPanelV1) => smecel.filter(({ oid }) => oid === null);
+/** The Smecel's teachers whose name is of no account, or of one that is not in the group any more: deleted and made
+ * again, an account is another one. */
+const waitingIn = ({ smecel, teachers }: TeachersPanelV1) =>
+  smecel.filter(({ oid }) => !teachers.some((account) => account.oid === oid));
 
 /** One of them, for somebody to say who it is. */
 function LinkLine({

@@ -45,6 +45,8 @@ Passando do incluído, a Cloudflare cobra (US$ 0,30 por milhão de pedidos) e n�
 
 O arquivo passa pelo nosso servidor, da Microsoft para o professor e de volta, sem ser guardado nem montado na memória: no download ele só atravessa, e no envio vem em partes de 5 MB, porque o Worker tem 128 MB. A Cloudflare não cobra pelo tráfego; cada parte é um pedido, e um arquivo de 100 MB são 20. Cada pedido do portal faz de uma a três idas à Microsoft (até 20 leituras juntas em cada uma), bem abaixo do limite de subpedidos.
 
+Uma pasta inteira sai num .zip que nunca existe no servidor: cada arquivo é lido da Microsoft, somado e repassado, e só os de até 1 MB esperam na memória, no máximo cinco. Medido em 01/01/2027, fora da Cloudflare: 950 MB com 41 MB de memória no pico e 10 segundos de processamento, de 120 que um pedido pode gastar. O teto de 500 arquivos é pela Microsoft, que conta um pedido por arquivo no limite por minuto do aplicativo.
+
 O índice do que está compartilhado (`nuvem_indice`) guarda uma linha de ids por pasta e por item compartilhado, umas centenas de bytes cada. A primeira leitura pede mil itens por vez, em partes de 10 segundos, e depois com quem cada item está compartilhado, 30 por vez, com 15 segundos de descanso: menos da metade do limite por minuto, que é do aplicativo inteiro e inclui a leitura das planilhas de notas. Se a Microsoft responde 429, a leitura para por um minuto. Depois disso, só o que mudou, no máximo a cada 5 minutos. Medido em 01/01/2027: 63.240 itens em menos de 2 minutos, 2.776 pastas e 48 itens com compartilhamento próprio, 784 KB no banco, nenhum 429.
 
 ## Claude, do robô do Portal do Professor (pago por uso)

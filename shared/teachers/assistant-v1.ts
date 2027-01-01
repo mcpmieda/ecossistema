@@ -135,7 +135,7 @@ export type AssistantActionV1 =
   | { do: 'book'; wish: string; day: number; class: string; gives: boolean }
   | {
       do: 'open';
-      page: '' | 'hoje' | 'sala' | 'mapa' | 'notas' | 'semana' | 'nuvem' | 'escola';
+      page: '' | 'hoje' | 'sala' | 'mapa' | 'notas' | 'semana' | 'calendario' | 'nuvem' | 'escola';
       class: string;
       /** The final recovery is the fourth, and the whole year the fifth. */
       term: number;

@@ -3,6 +3,7 @@ import type { SpokenV1, WrittenV1 } from '../../../../shared/teachers/assistant-
 import type { GradebookPostgresTransactionalPortV1 } from '../../persistence/postgres/postgres-database-v1';
 import { SCHOOL_TODAY_SQL_V1 } from '../school-year-v1';
 import { yesV1 } from './agenda-v1';
+import { paidSqlV1, payAskV1 } from './asks-v1';
 import { enterPortalV1, type PortalPersonV1 } from './portal-v1';
 
 /*
@@ -32,10 +33,8 @@ const mayV1 = (database: GradebookPostgresTransactionalPortV1, person: PortalPer
     await enterPortalV1(tx, person);
     const [row] = await tx.query<Record<string, unknown>>(
       `SELECT (p.assistente AND p.assistente_voz AND p.assistente_ouvinte='cloudflare')::int AS "on",
-        (COALESCE(sum(u.custo_micros),0)<p.gasto_por_mes*1000000::bigint AND
-          COALESCE(sum(u.voz_segundos) FILTER (WHERE u.dia=${SCHOOL_TODAY_SQL_V1} AND u.oid=$1::uuid),0)<${SECONDS_A_DAY})::int AS "left"
-      FROM gradebook.painel_professores p LEFT JOIN gradebook.assistente_uso u ON u.dia>=date_trunc('month',${SCHOOL_TODAY_SQL_V1})
-      GROUP BY p.unico`,
+        (${paidSqlV1()}<p.gasto_por_mes*1000000::bigint AND COALESCE(u.voz_segundos,0)<${SECONDS_A_DAY})::int AS "left"
+      FROM gradebook.painel_professores p LEFT JOIN gradebook.assistente_uso u ON u.dia=${SCHOOL_TODAY_SQL_V1} AND u.oid=$1::uuid`,
       [person.oid],
     );
     return { on: yesV1(row!.on), left: yesV1(row!.left) };
@@ -71,9 +70,10 @@ export async function writeDownV1(
   const { duration } = heard.transcription_info;
   const cost = Math.ceil((duration / 60) * MICROS_A_MINUTE);
   await database.executeNative(
-    `INSERT INTO gradebook.assistente_uso AS u(dia,oid,pedidos,custo_micros,voz_segundos) VALUES(${SCHOOL_TODAY_SQL_V1},$1::uuid,0,$2::bigint,$3::integer)
-    ON CONFLICT(dia,oid) DO UPDATE SET custo_micros=u.custo_micros+EXCLUDED.custo_micros,voz_segundos=u.voz_segundos+EXCLUDED.voz_segundos`,
-    [person.oid, cost, Math.ceil(duration)],
+    `INSERT INTO gradebook.assistente_uso AS u(dia,oid,pedidos,voz_segundos) VALUES(${SCHOOL_TODAY_SQL_V1},$1::uuid,0,$2::integer)
+    ON CONFLICT(dia,oid) DO UPDATE SET voz_segundos=u.voz_segundos+EXCLUDED.voz_segundos`,
+    [person.oid, Math.ceil(duration)],
   );
+  await payAskV1(database, person.oid, cost);
   return { state: 'written', text: heard.text.trim(), cost };
 }
