@@ -112,6 +112,27 @@ const withNames = (name: string, { grades }: Known) =>
       return who ? firstWord(who.name) : ref;
     },
   );
+/** The teacher does not want the name there is, and did not say another one. */
+export const NO_NAME = 'apagar';
+/** As many names as are suggested at once. */
+const MOST_IDEAS = 4;
+/** Nothing said of it: each thing is put where it is said. */
+export const NOTHING_SAID: Omit<ActionV1<'activity'>, 'do'> = {
+  classes: [],
+  when: '',
+  name: '',
+  ideas: [],
+  max: 0,
+  from: '',
+  to: '',
+};
+/** The names Claude suggests, each as what is done once the teacher touches it. */
+export const ideasOf = ({ ideas }: ActionV1<'activity'>, known: Known) =>
+  ideas
+    .map((idea) => capital(withNames(idea, known).trim().slice(0, LONGEST_NAME)))
+    .filter(Boolean)
+    .slice(0, MOST_IDEAS)
+    .map((name) => ({ label: name, action: { do: 'activity' as const, ...NOTHING_SAID, name } }));
 /** The days that were said or, without any of this year, the ones there are. */
 function daysFor(
   { from, to }: ActionV1<'activity'>,
@@ -134,11 +155,13 @@ export function drafted(action: ActionV1<'activity'>, known: Known, now: Draft |
   const classes = (said.length ? said : usualIn(known))
     .filter((group) => takesGrades(termIn(term, group), group))
     .map(({ id }) => id);
-  const { name, worth, told } = now ?? { name: '', worth: '', told: 0 };
+  const { name: own, worth, told } = now ?? { name: '', worth: '', told: 0 };
+  const name = action.name === NO_NAME ? '' : own;
+  const given = action.name === NO_NAME ? '' : withNames(action.name, known).trim();
   return {
     term,
     classes: now && !said.length ? now.classes : classes,
-    name: capital(withNames(action.name, known).trim().slice(0, LONGEST_NAME)) || name,
+    name: capital(given.slice(0, LONGEST_NAME)) || name,
     worth: action.max > 0 ? POINTS.format(action.max) : worth,
     ...daysFor(action, now),
     told: told + 1,
@@ -210,13 +233,18 @@ export const isReady = (draft: Draft): boolean =>
   wrongIn(draft) === null &&
   lacksIn(draft).length === 0 &&
   typedIn(draft, chosenOf(draft)[0]!.term).isReady;
-/** It is in the page, for whoever reads the next request. */
-export const cardTold = (draft: Draft): string =>
-  `Cartão aberto na tela: atividade nova, ainda sem gravar. Tem: ${toldOf(draft).join(', ') || 'nada'}. Falta: ${
-    lacksIn(draft)
-      .map((one) => ASKED[one])
-      .join(', ') || 'só o sim do professor'
-  }.`;
+/** It is in the page, for whoever reads the next request, with how much is still left to give. */
+export function cardTold(draft: Draft): string {
+  const [tight] = chosenOf(draft);
+  const room = tight
+    ? ` Ainda há ${POINTS.format(typedIn(draft, tight.term).free)} pontos para distribuir em atividades no ${nameOf(tight.group)}.`
+    : '';
+  const lacks = lacksIn(draft).map((one) => ASKED[one]);
+  const has = toldOf(draft).join(', ') || 'nada';
+  return `Cartão aberto na tela: atividade nova, ainda sem gravar. Tem: ${has}. Falta: ${
+    lacks.join(', ') || 'só o sim do professor'
+  }.${room}`;
+}
 
 /** The same that the window of "Nova atividade" sends. */
 export function changeOf(draft: Draft): Extract<TeachersPortalChangeV1, { operation: 'activity' }> {

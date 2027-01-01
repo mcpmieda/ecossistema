@@ -4214,6 +4214,10 @@ IA tem que consertar".
   em nenhuma. A mesma atividade pedida duas vezes não é criada de novo.
 - **Não cria** prova, simulado nem paralela, que já existem, e não muda nem apaga atividade já gravada: isso é em Notas, no nome da coluna.
 - "Kaedi", na fala, é **CAED**.
+- **Palavra soletrada vale:** "vou soletrar o título, C A E D", "tê, agá, a, í, esse", "T de tatu, H de hora". O E costuma sair "é". Num nome de
+  várias palavras, troca só a que soa como a soletrada.
+- **O professor conversa sobre o título:** pede ideia, não gosta, manda apagar. O robô dá três ou quatro nomes para tocar ou dizer "o segundo", e
+  nenhum entra sem ele escolher. O nome grande em cima do cartão é sempre o que está na caixa.
 
 ## BN-DEC-191 - A ficha do professor, na aba lateral
 

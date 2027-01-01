@@ -103,6 +103,7 @@ export const actionSchemaV1 = z.union([
     classes: list(z.string()),
     when,
     name: words,
+    ideas: list(z.string()),
     max: whole,
     from: day,
     to: day,

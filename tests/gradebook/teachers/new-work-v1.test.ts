@@ -9,6 +9,7 @@ describe('a new activity as Claude reads it', () => {
       classes: [],
       when: '',
       name: 'Maquete',
+      ideas: [],
       max: 3.5,
       from: '2027-03-12',
       to: '',

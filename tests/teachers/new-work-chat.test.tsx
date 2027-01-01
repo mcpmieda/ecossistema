@@ -155,6 +155,16 @@ it('is changed by hand too, and stays with the reason when the school does not t
     fireEvent.change(within(card()!).getByLabelText('Vale'), { target: { value: '2,5' } });
   });
   expect(balloon()).toBe('Posso gravar?');
+  // What is over the card is always what is in the box.
+  const title = within(card()!).getByRole('heading');
+  expect(title.textContent).toBe('CAED');
+  await act(async () => {
+    fireEvent.change(within(card()!).getByLabelText('Nome'), { target: { value: 'CAED de' } });
+  });
+  expect(title.textContent).toBe('CAED de');
+  await act(async () => {
+    fireEvent.change(within(card()!).getByLabelText('Nome'), { target: { value: 'CAED' } });
+  });
   refusal = { state: 'refused', reason: 'over-balance' };
   await press('Gravar');
   expect(sent).toEqual([{ ...CAED, max: 2.5 }]);
@@ -181,6 +191,7 @@ it('goes to Claude with what is in it, and comes back only with what changes', a
     classes: [],
     when: '',
     name: 'Maquete do {6A:4}',
+    ideas: [],
     max: 0,
     from: '',
     to: '',
@@ -189,13 +200,35 @@ it('goes to Claude with what is in it, and comes back only with what changes', a
   await say('cria uma atividade chamada caedi valendo 5 pontos pra sexta');
   await say('ah bota aí que é aquela da maquete que o Davi fez');
   expect(asked[0]!.now.at(-1)).toBe(
-    'Cartão aberto na tela: atividade nova, ainda sem gravar. Tem: “CAED”, 5 pontos, sexta, 12 de março, para o 6A. Falta: só o sim do professor.',
+    'Cartão aberto na tela: atividade nova, ainda sem gravar. Tem: “CAED”, 5 pontos, sexta, 12 de março, para o 6A. Falta: só o sim do professor. Ainda há 11,5 pontos para distribuir em atividades no 6A.',
   );
   expect([typed('Nome'), typed('Vale'), typed('Início, dia')]).toEqual([
     'Maquete do Davi',
     '5',
     '12',
   ]);
+  expect(sent).toEqual([]);
+});
+it('has other names to choose from, when the teacher asks for one', async () => {
+  const action: ActionV1<'activity'> = {
+    do: 'activity',
+    classes: [],
+    when: '',
+    name: 'apagar',
+    ideas: ['Água em casa', 'guardiões da água'],
+    max: 0,
+    from: '',
+    to: '',
+  };
+  claude = { state: 'read', action, left: { many: 9, until: 'day', ending: false }, cost: 1 };
+  await say('cria uma atividade chamada caedi valendo 5 pontos pra sexta');
+  await say('hum não gostei desse título, queria um que falasse da água, você pode me recomendar?');
+  expect(balloon()).toMatch(/^Que tal um destes nomes\?/u);
+  expect(typed('Nome')).toBe('');
+  await say('o segundo');
+  expect(typed('Nome')).toBe('Guardiões da água');
+  expect(balloon()).toMatch(/Posso gravar\?$/u);
+  expect(asked).toHaveLength(1);
   expect(sent).toEqual([]);
 });
 it('is not made while the school does not let the robot take grades', async () => {
