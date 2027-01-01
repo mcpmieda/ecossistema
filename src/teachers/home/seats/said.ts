@@ -381,7 +381,8 @@ export function seatsIn(
   const plain = isShared
     ? before.replace(THEM, () => add(him)) + masked.slice(before.length)
     : masked;
-  if (last?.do === 'seat' && last.asks && AND_OF.test(clear(plain))) {
+  const isOfOne = last?.do === 'seat' && last.asks && last.moves.every((one) => one.who || one.of);
+  if (isOfOne && AND_OF.test(clear(plain))) {
     const [who] = people as [string];
     const of = ({ who: one, ...move }: SeatMoveV1) =>
       one ? { ...move, who } : { ...move, who: '', of: who };
