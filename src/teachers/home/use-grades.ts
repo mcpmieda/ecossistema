@@ -83,13 +83,13 @@ const withRecovery = (
           ),
         },
   );
-/** What a class did not get, and why: in the school's words, because there is no internet, which sends it by itself once it
- * is back, or because somebody else changed it meanwhile. */
-export type Unsent = { group: string; why: string };
+/** How many grades of a class did not get there, and why: in the school's words, because there is no internet (`away`),
+ * which sends them by itself once it is back, or because somebody else `changed` them meanwhile. */
+export type Unsent = { group: string; many: number; why: string };
 export type ManyMarks = {
   entry: Entry;
   sent: Promise<readonly Unsent[]>;
-  /** Sends again only what the school did not take. */
+  /** Sends again only what the school did not take. What somebody else changed is for the teacher to decide, on the page. */
   again: () => Promise<readonly Unsent[]>;
 };
 /** Tells the teacher something: what went wrong or, as news, what somebody else did. */
@@ -346,21 +346,24 @@ export function useGrades(onTell: Tell, notebook: Pick<Notebook, 'add'>) {
     typing.current = isTyped ? { entry, old: from, at } : null;
     return true;
   };
+  const isOf = ({ group, part, values }: Change, place: Place) =>
+    place.group === group && place.part === part && values.has(place.student);
   /** What of these grades the school does not have, a class at a time, and why. */
-  const unsentOf = (list: readonly Change[]): Unsent[] => {
-    const isOf = ({ group, part, values }: Change, place: Place) =>
-      place.group === group && place.part === part && values.has(place.student);
-    return list.flatMap((one): Unsent[] => {
-      const stuck = keeper.stuck().filter((item) => isOf(one, item));
-      if (stuck.length) {
-        const { why } = stuck[0]!;
-        return [{ group: one.group, why: typeof why === 'string' ? REFUSALS[why] : 'changed' }];
-      }
-      return keeper.pending().some((item) => isOf(one, item))
-        ? [{ group: one.group, why: 'away' }]
-        : [];
+  const unsentOf = (list: readonly Change[]): Unsent[] =>
+    list.flatMap((one) => {
+      const whys = [
+        ...keeper.stuck().map((item) => {
+          const { why } = item;
+          return [item, typeof why === 'string' ? REFUSALS[why] : 'changed'] as const;
+        }),
+        ...keeper.pending().map((item) => [item, 'away'] as const),
+      ].flatMap(([item, why]) => (isOf(one, item) ? [why] : []));
+      return [...new Set(whys)].map((why) => ({
+        group: one.group,
+        many: whys.filter((other) => other === why).length,
+        why,
+      }));
     });
-  };
   /** One grade in several classes at once: one thing done, with what came of each once it was sent. Nothing when all of
    * them had it already. */
   const setManyMarks = (list: readonly Change[]): ManyMarks | null => {
@@ -376,8 +379,9 @@ export function useGrades(onTell: Tell, notebook: Pick<Notebook, 'add'>) {
       return unsentOf(changed);
     };
     const again = () => {
-      for (const { group, part, values } of changed)
-        for (const student of values.keys()) keeper.decide({ group, part, student }, true);
+      const refused = keeper.stuck().filter(({ why }) => typeof why === 'string');
+      for (const item of refused)
+        if (changed.some((one) => isOf(one, item))) keeper.decide(item, true);
       return send();
     };
     return { entry, sent: send(), again };

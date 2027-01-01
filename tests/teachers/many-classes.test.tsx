@@ -126,12 +126,24 @@ const has = (id: string, value: number | null, part = `${id}17`) =>
     .classes.find((one) => one.id === id)!
     .students.filter((one) => server.at(placeOf(id, part, one.id)) === value).length;
 
+/** Every place of the school that a grade of these classes goes to, and of no other: who is in each, in its own activity. */
+const placesOf = (...ids: string[]) =>
+  ids.flatMap((id) =>
+    invented()
+      .classes.find((one) => one.id === id)!
+      .students.map((student) => placeOf(id, `${id}17`, student.id)),
+  );
+const written = () => server.writes.map(({ place }) => place).sort();
+/** All that the school has, each grade in its place. */
+const everything = () =>
+  Object.fromEntries([...server.values].filter(([, value]) => value !== null));
+
 describe('one grade in several classes', () => {
   it('asks once with everything it does, saves all of them with one yes, and goes back on all at once', async () => {
     open('hoje');
     await say('coloca 3 para todas as minhas turmas na atividade jogos');
     await told(
-      /3,0 em Jogos para todo mundo: 6A, 28 alunos; 8A, 24 alunos\. O 9A não tem Jogos\. Gravo\?/u,
+      /3,0 em Jogos, 1º trimestre, para todo mundo: 6A, 28 alunos; 8A, 24 alunos\. O 9A não tem Jogos\. Gravo\?/u,
     );
     expect(server.writes).toHaveLength(0);
     await touch('Sim, gravar');
@@ -184,7 +196,9 @@ describe('one grade in several classes', () => {
     await say('coloca 3 para todas as minhas turmas nos jogos');
     await told(/Há mais de uma com esse nome: Jogos e Jogos Olímpicos\. Qual delas\?/u);
     await touch('Jogos Olímpicos');
-    await told(/^3,0 em Jogos Olímpicos para todo mundo: 8A, 24 alunos\. O 6A e o 9A não têm/u);
+    await told(
+      /^3,0 em Jogos Olímpicos, 1º trimestre, para todo mundo: 8A, 24 alunos\. O 6A e o 9A não têm/u,
+    );
     await touch('Sim, gravar');
     await told(/^24 notas lançadas em Jogos Olímpicos: no 8A\./u);
     expect([has('2', null), has('2', 3, '218')]).toEqual([24, 24]);
@@ -246,6 +260,84 @@ describe('one grade in several classes', () => {
     await act(async () => answer());
     await vi.waitFor(() => expect([has('1', null), has('2', null)]).toEqual([28, 24]), 4000);
     expect(balloon()).toMatch(/^Desfiz: as 52 notas/u);
+  });
+  it('goes to each student of those classes, in that activity, and to nobody else', async () => {
+    // Another of theirs in the same class, and one of the same name in another trimester and in a class left out.
+    more['1']!.push(activity('1', 'Mapa', 8), { ...activity('1', 'Jogos', 9), term: 2 });
+    more['3'] = [activity('3', 'Jogos', 7)];
+    const some = [...placesOf('1', '2', '3')].filter((_, at) => at % 3 === 0);
+    for (const [at, place] of some.entries()) server.values.set(place, at % 5);
+    for (const place of placesOf('1')) server.values.set(place.replace(' 117 ', ' 118 '), 1);
+    const before = everything();
+    open('hoje');
+    await say('coloca 3 pra todo mundo do 6A e do 8A nos jogos');
+    await told(/Gravo\?/u);
+    await touch('Sim, gravar');
+    await told(/notas lançadas em Jogos: no 6A e no 8A\./u);
+    const theirs = placesOf('1', '2');
+    expect(everything()).toEqual({
+      ...before,
+      ...Object.fromEntries(theirs.map((place) => [place, 3])),
+    });
+    // Nothing else was even sent, and each one only once.
+    expect(written()).toEqual(theirs.filter((place) => before[place] !== 3).sort());
+    await say('desfaz');
+    await told(/^Desfiz/u);
+    await vi.waitFor(() => expect(everything()).toEqual(before), 4000);
+  });
+  it('goes to who has none, and leaves every other grade as it was', async () => {
+    const some = [...placesOf('1', '2')].filter((_, at) => at % 4 === 1);
+    for (const place of some) server.values.set(place, 'NF');
+    const before = everything();
+    open('hoje');
+    await say('zero pra quem está sem nota nos jogos em todas as minhas turmas');
+    await told(/para quem está sem nota/u);
+    await touch('Sim, gravar');
+    await told(/notas lançadas/u);
+    const blank = placesOf('1', '2').filter((place) => !(place in before));
+    expect(written()).toEqual(blank.sort());
+    expect(everything()).toEqual({
+      ...before,
+      ...Object.fromEntries(blank.map((place) => [place, 0])),
+    });
+  });
+  it('never goes over what somebody else put there meanwhile, nor takes it back', async () => {
+    const [hers, other] = placesOf('2') as [string, string];
+    open('hoje');
+    await say('coloca 3 para todas as minhas turmas nos jogos');
+    await told(/Gravo\?/u);
+    server.write(hers, 5, 'office');
+    await touch('Sim, gravar');
+    await told(
+      /^51 notas lançadas em Jogos: no 6A e no 8A\. No 8A, 1 nota não entrou: outra pessoa mudou enquanto isso\. Escolha na tela qual fica\.$/u,
+    );
+    // It is asked about on the page, one against the other, and not tried again over hers.
+    expect(screen.queryByRole('button', { name: 'Tentar de novo' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Deixar 5,0' })).toBeTruthy();
+    expect([server.at(hers), server.at(other)]).toEqual([5, 3]);
+    server.write(other, 4, 'office');
+    await say('desfaz');
+    await told(/^Desfiz/u);
+    await vi.waitFor(() => expect(has('1', null)).toBe(28), 4000);
+    await vi.waitFor(() => expect(has('2', null)).toBe(22), 4000);
+    expect([server.at(hers), server.at(other)]).toEqual([5, 4]);
+  });
+  it('is of the trimester that was told, and asks again in another', async () => {
+    more['1']!.push({ ...activity('1', 'Jogos', 9), term: 2 });
+    open('hoje');
+    await say('coloca 3 para todas as minhas turmas nos jogos');
+    await told(/^3,0 em Jogos, 1º trimestre, para todo mundo: 6A, 28 alunos; 8A, 24 alunos/u);
+    fireEvent.click(screen.getByRole('radio', { name: /2º tri/u }));
+    await say('sim');
+    await vi.waitFor(() => expect(balloon()).not.toMatch(/1º trimestre/u), 4000);
+    expect(server.writes).toHaveLength(0);
+  });
+  it('does not choose between two of the very same name', async () => {
+    more['1']!.push(activity('1', 'Jogos', 8));
+    open('hoje');
+    await say('coloca 3 para todas as minhas turmas nos jogos');
+    await told(/^O 6A tem duas com o nome Jogos\. Lance na tabela/u);
+    expect(server.writes).toHaveLength(0);
   });
   it('saves nothing for a no', async () => {
     open('hoje');

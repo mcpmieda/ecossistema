@@ -87,7 +87,7 @@ import { thingIn } from './page-things';
 import { aimAt, hear, isPage, listener, NAMED, unsureOf, type Aim, type Hearing } from './hearing';
 import { capital, nameOf, refOf, together } from './measures';
 import { NewWorkCard } from './new-work/card';
-import { planOf, type Plan } from './many/plan';
+import type { Plan } from './many/plan';
 import { savedTold } from './many/told';
 import { agoOf, isLately, type Back, type Entry, type Notebook } from './notebook';
 import type { ManyMarks, Unsent as NotSent } from './use-grades';
@@ -933,8 +933,8 @@ export function useAssistant({
     });
   };
   /** The class that is there by now, for a yes to what was asked before. */
-  const here = useRef({ group: group.id, seating, onSeats, onOpen, grades });
-  here.current = { group: group.id, seating, onSeats, onOpen, grades };
+  const here = useRef({ group: group.id, seating, onSeats, onOpen });
+  here.current = { group: group.id, seating, onSeats, onOpen };
   /** The last grade of an assessment was typed by hand: that is worth a star too. */
   const finished = ({ id, label }: SchoolClass, at: string) =>
     setAnswer({
@@ -1091,6 +1091,9 @@ export function useAssistant({
     isAloud: MOUTH.isOn,
     seen: seenNow(),
   };
+  /** The page as it is now, for what waits for a yes: a grade or the trimester may be another by then. */
+  const knownNow = useRef(known);
+  knownNow.current = known;
   /** The grades that were just saved, still as they were and with their assessment on the page; and whether it was the
    * last thing done here. */
   const savedNow = (): { of: Saved; saved: NonNullable<Waiting['saved']> } | null => {
@@ -1343,9 +1346,10 @@ export function useAssistant({
   };
   /** Puts one grade in several classes, and says what came of it: what one of them did not take may be tried again there. */
   const saveMany = async (text: string, did: ActionV1<'grade'>, before: Plan): Promise<Came> => {
-    const now = planOf(did, { ...known, grades: here.current.grades });
+    const read = readAction(did, knownNow.current);
+    const now = typeof read === 'object' ? read.many : undefined;
     // What the teacher said yes to is not what it would be by now: it is shown, and asked again.
-    if (!('rows' in now) || now.line !== before.line)
+    if (now?.line !== before.line)
       return (await latestTake.current(text, { action: did })) ?? cameOf('', UNREAD, false);
     setAnswer({ kind: 'reading', line: 'Gravando', of: 'as notas', isSent: true });
     const done = onSaveMany(

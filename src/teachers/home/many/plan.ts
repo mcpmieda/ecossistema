@@ -169,6 +169,12 @@ export function planOf(action: GradeAll, known: Known): Plan | Asked {
     );
   const which = askWhich(action, having);
   if (which) return which;
+  // Two of the very same name are told apart only by who sees them.
+  const twice = having.find(({ parts }) => parts.length > 1);
+  if (twice)
+    throw new Unanswered(
+      `O ${nameOf(twice.group)} tem duas com o nome ${twice.parts[0]!.name}. Lance na tabela, na coluna certa.`,
+    );
   if (!classes.length && having.length > 1) return askWhere(action, having);
   const { name, apart, rows } = sortedOf(action, known, classes.length ? said : having);
   if (!rows.length) return { line: apart.join(' '), cards: [] };
@@ -180,7 +186,7 @@ export function planOf(action: GradeAll, known: Known): Plan | Asked {
   const changes =
     held === 1 ? '1 nota que já existe vai mudar.' : `${held} notas que já existem vão mudar.`;
   const line = [
-    `${told} em ${name} para ${all ? 'todo mundo' : 'quem está sem nota'}: ${each.join('; ')}.`,
+    `${told} em ${name}, ${having[0]!.term.name}, para ${all ? 'todo mundo' : 'quem está sem nota'}: ${each.join('; ')}.`,
     ...(held ? [changes] : []),
     ...apart,
     'Gravo?',

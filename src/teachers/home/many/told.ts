@@ -2,33 +2,34 @@ import { many, nameOf, together } from '../measures';
 import type { Unsent } from '../use-grades';
 import type { Row } from './plan';
 
-/** What came of a grade that went to several classes: where it is, where it is not, and why. `isToTry` when trying again
- * may take it there; without internet it goes by itself. */
+const WHY: Readonly<Record<string, string>> = {
+  away: 'sem conexão. Fica neste aparelho e vai sozinha quando a internet voltar.',
+  changed: 'outra pessoa mudou enquanto isso. Escolha na tela qual fica.',
+};
+/** What came of a grade that went to several classes: how many got there, which did not, and why. `isToTry` when trying
+ * again may take them there; without internet they go by themselves, and over somebody else's only the teacher puts one. */
 export function savedTold(
   rows: readonly Row[],
   unsent: readonly Unsent[],
 ): { line: string; isToTry: boolean } {
-  const whyOf = (row: Row) => unsent.find(({ group }) => group === row.group.id)?.why;
   const { name } = rows[0]!.part;
-  const classes = (some: readonly Row[], of: string) =>
-    together.format(some.map(({ group }) => `${of} ${nameOf(group)}`));
-  const saved = rows.filter((row) => !whyOf(row));
-  const away = rows.filter((row) => whyOf(row) === 'away');
-  const stuck = rows.filter((row) => !saved.includes(row) && !away.includes(row));
-  const total = saved.reduce((sum, { values }) => sum + values.size, 0);
+  const missing = (group: string) =>
+    unsent.reduce((sum, one) => sum + (one.group === group ? one.many : 0), 0);
+  const saved = rows
+    .map(({ group, values }) => ({ group, size: values.size - missing(group.id) }))
+    .filter(({ size }) => size > 0);
+  const total = saved.reduce((sum, { size }) => sum + size, 0);
   const lines: string[] = [];
   if (total) {
     const sent = total === 1 ? 'lançada' : 'lançadas';
-    lines.push(`${many(total, 'nota')} ${sent} em ${name}: ${classes(saved, 'no')}.`);
+    const where = together.format(saved.map(({ group }) => `no ${nameOf(group)}`));
+    lines.push(`${many(total, 'nota')} ${sent} em ${name}: ${where}.`);
   }
-  if (away.length)
-    lines.push(
-      `Sem conexão: as notas ${classes(away, 'do')} ficam guardadas neste aparelho e vão sozinhas quando a internet voltar.`,
-    );
-  for (const row of stuck) {
-    const why = whyOf(row)!;
-    const reason = why === 'changed' ? 'outra pessoa mudou nota lá enquanto isso.' : why;
-    lines.push(`O ${nameOf(row.group)} não entrou: ${reason}`);
+  for (const one of unsent) {
+    const { group, values } = rows.find((row) => row.group.id === one.group)!;
+    const why = WHY[one.why] ?? one.why;
+    const some = `No ${nameOf(group)}, ${many(one.many, 'nota')} não ${one.many === 1 ? 'entrou' : 'entraram'}`;
+    lines.push(`${one.many === values.size ? `O ${nameOf(group)} não entrou` : some}: ${why}`);
   }
-  return { line: lines.join(' '), isToTry: stuck.length > 0 };
+  return { line: lines.join(' '), isToTry: unsent.some(({ why }) => !(why in WHY)) };
 }
