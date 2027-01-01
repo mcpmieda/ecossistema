@@ -21,7 +21,7 @@ const WORDS = /\d[\d.,]*(?:\s?[ºª°]|[oa]\b)?|[a-z]+/gu;
 const wordsIn = (text: string): string[] => plainV1(text).match(WORDS) ?? [];
 const ORDER = ['ultim', 'primeir', 'segund', 'terceir', 'quart', 'quint', 'sext', 'setim', 'oitav'];
 /** "Segundo", "2ª" or, typed, "2a", which from the sixth on is a class. The last one is before the first. */
-function placeOf(word: string): number | undefined {
+export function placeOf(word: string): number | undefined {
   const [, sign, typed] = /^(?:([1-8])\s?[ºª°]|([1-5])[oa])$/u.exec(word) ?? [];
   if (sign ?? typed) return Number(sign ?? typed);
   const at = ORDER.findIndex((one) => word === `${one}o` || word === `${one}a`);
