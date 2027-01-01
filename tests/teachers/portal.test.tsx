@@ -540,6 +540,7 @@ describe('the robot’s field', () => {
     await act(async () => void fireEvent.click(card));
   };
   it('talks live from the clip, or when it is asked to, and the microphone is only to hold', async () => {
+    vi.stubGlobal('AudioContext', class {});
     open('notas');
     const field = screen.getByLabelText<HTMLTextAreaElement>('Peça ao portal');
     await hold();

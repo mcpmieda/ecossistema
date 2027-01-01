@@ -75,6 +75,7 @@ import { headlineOf, type Draws } from './living/drawn';
 import { openAnswer, useAnswer } from './living/steps';
 import { isMove, moves } from './moves';
 import { asAsked } from './question-mark';
+import { setOf } from './question-text';
 import { recordedDictation } from './recording';
 import { agreedIn, chosenIn } from './replies';
 import type { Mood } from './robot/moods';
@@ -275,9 +276,12 @@ const THANKS = [
 /** With nothing else to be known. */
 const ANSWERED: LiveRead = { hearing: null, isClear: true };
 /** "Voz ao vivo", "liga o modo ao vivo", "quero falar ao vivo": as the clip does. */
-const LIVE = [
-  /^(?:robo )?(?:(?:por favor|quero|queria|pode|vamos|liga\w*|ativa\w*|abr\w+|inicia\w*|comeca\w*|entra\w*|coloca\w*|bota\w*|usa\w*|fala\w*|conversa\w*|o|a|em|no|na|modo|voz) )*ao vivo(?: robo| por favor)?$/u,
-];
+const LIVE_WORDS = setOf(
+  `ao vivo voz modo o a em no na eu me ai robo por favor quero queria pode vamos bora liga ligar ligue ativa ativar abre abrir inicia
+  iniciar comeca comecar entra entrar coloca colocar bota botar usa usar fala falar conversa conversar`,
+);
+const goesLive = (said: string) =>
+  / ao vivo /u.test(` ${said} `) && said.split(' ').every((word) => LIVE_WORDS.has(word));
 const SHORTS = [...YES, ...NO, ...BACK, ...SHUT, ...HELLO, ...THANKS];
 const says = (answers: readonly RegExp[], text: string) => answers.some((one) => one.test(text));
 /** "Pode gravar as notas", when it is asked what comes first. */
@@ -1820,7 +1824,8 @@ function rowOf(assistant: Assistant, grades: Grades): Row {
 }
 
 const UNHEARD: Record<Unheard, string> = {
-  touch: 'Segure o microfone enquanto fala. Para falar sem segurar, toque no clipe e em Voz ao vivo.',
+  touch:
+    'Segure o microfone enquanto fala. Para falar sem segurar, toque no clipe e em Voz ao vivo.',
   silence: 'Não ouvi nada. Segure o microfone e fale de novo.',
   dropped: 'Áudio cancelado. Nada foi enviado.',
   let: 'Microfone liberado. Segure de novo para falar.',
@@ -1874,7 +1879,8 @@ const NEAR_MS = 15_000;
 /** Why it listens no more. */
 const LIVE_LOST: Record<Lost | 'silence', string> = {
   asking: 'Microfone liberado. Toque no clipe e em Voz ao vivo de novo.',
-  silence: 'Parei de ouvir: foram 2 minutos sem pedido. Para voltar, toque no clipe e em Voz ao vivo.',
+  silence:
+    'Parei de ouvir: foram 2 minutos sem pedido. Para voltar, toque no clipe e em Voz ao vivo.',
   refused: UNHEARD.refused,
   blocked: UNHEARD.blocked,
   unavailable: UNHEARD.unavailable,
@@ -2000,7 +2006,7 @@ export function AssistantBar({
       const line = `Oi, ${SCHOOL.teacher.first}! Pergunte das suas turmas ou diga as notas.`;
       return assistant.note(line, 'greet');
     }
-    if (live.offered && says(LIVE, bare(request))) {
+    if (live.offered && goesLive(bare(request))) {
       setText('');
       return live.start();
     }
