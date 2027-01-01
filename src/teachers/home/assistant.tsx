@@ -3257,6 +3257,28 @@ function Suggestions({
   );
 }
 
+/** Who touches the field writes, and is not going to speak. The keyboard of a phone only opens in the touch itself. */
+function writeIn(
+  field: RefObject<HTMLTextAreaElement | null>,
+  live: Live,
+  {
+    setText,
+    setWriting,
+  }: { setText: (text: string) => void; setWriting: (isWriting: boolean) => void },
+) {
+  const isLive = live.step !== 'off';
+  // While it listens the field takes no keyboard, which comes only with the focus.
+  if (isLive) field.current?.blur();
+  flushSync(() => {
+    setWriting(true);
+    if (!isLive) return;
+    // What was heard until now stays, to be put right.
+    setText(live.isGone ? '' : live.text);
+    live.stop();
+  });
+  field.current?.focus({ preventScroll: true });
+}
+
 /** How long an answer takes to be read, in the corner. */
 const readsFor = (line: string) => Math.max(6000, 2500 + 60 * line.length);
 /** What is in the empty field: that it is where to ask, or that it listens. */
@@ -3526,19 +3548,7 @@ export function AssistantBar({
       window.setTimeout(() => void send(example.text, { action }), 350);
     }, 34);
   };
-  /** The keyboard of a phone only opens in the touch itself. */
-  const write = () => {
-    // While it listens the field takes no keyboard, which comes only with the focus.
-    if (isLive) field.current?.blur();
-    flushSync(() => {
-      setWriting(true);
-      if (!isLive) return;
-      // Who writes is not going to speak; what was heard until now stays, to be put right.
-      setText(live.isGone ? '' : live.text);
-      live.stop();
-    });
-    field.current?.focus({ preventScroll: true });
-  };
+  const write = () => writeIn(field, live, { setText, setWriting });
   /** Closed, the answer goes with what was written for it. */
   const close = () => {
     setText('');
