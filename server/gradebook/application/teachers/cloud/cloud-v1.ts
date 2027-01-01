@@ -1,0 +1,259 @@
+import {
+  CLOUD_MINE_V1,
+  type CloudDroppedV1,
+  type CloudFolderV1,
+  type CloudFoundV1,
+  type CloudPicturesV1,
+  type CloudSentV1,
+  type CloudSharedV1,
+  type CloudTrailV1,
+  type CloudVersionV1,
+} from '../../../../../shared/teachers/cloud-v1';
+import { normalizeStudentNameV1 } from '../../../../../shared/student-identity/reconciliation-normalization-v1';
+import { seal, unseal } from '../../../../auth/sealed';
+import { yesV1 } from '../agenda-v1';
+import { cloudItemV1, type DriveItemV1 } from './drive-v1';
+import type { CloudEntryV1 } from './folders-v1';
+import { climbV1, CloudRefusedV1, followOneV1, followV1, type CloudBaseV1 } from './trail-v1';
+
+/* What the Nuvem shows of a teacher's folder, of what was sent to them and of their bin. */
+type Row = Record<string, unknown>;
+
+/** The time of a column, as the browser takes it. */
+export const isoSqlV1 = (column: string) =>
+  `to_char(${column} AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS"Z"')`;
+/** What Office leaves beside an open file, and Windows in a folder. */
+const isHidden = (name: string) => name.startsWith('~$') || /^(?:desktop\.ini|thumbs\.db)$/iu.test(name);
+const isShown = ({ name }: DriveItemV1) => !isHidden(name);
+
+const shareBaseV1 = (folder: string, way: readonly string[], root: string): CloudBaseV1 => ({
+  ids: [folder, ...way],
+  within: root,
+  isReadOnly: true,
+});
+/** Where a way begins: the teacher's folder or what was sent to them, which may have been moved since: then it is
+ * looked for in the folder of whoever sent it, and nowhere else. */
+export async function inBaseV1<Done>(
+  { drive, database, oid, root, mine }: CloudEntryV1,
+  from: string,
+  work: (base: CloudBaseV1) => Promise<Done>,
+): Promise<Done> {
+  if (from === CLOUD_MINE_V1) return work(mine);
+  const [row] = await database.query<Row>(
+    `SELECT e.item,e.trilha,e.de::text,n.pasta AS folder FROM gradebook.nuvem_envio e
+    LEFT JOIN gradebook.nuvem_professor n ON n.oid=e.de
+    WHERE e.id=$1::uuid AND (e.para=$2::uuid OR e.de=$2::uuid OR e.para IS NULL)`,
+    [from, oid],
+  );
+  if (!row) throw new CloudRefusedV1('gone');
+  const item = String(row.item);
+  if (row.de === null) return work({ ids: [item], within: null, isReadOnly: true });
+  if (row.folder === null) throw new CloudRefusedV1('gone');
+  const folder = String(row.folder);
+  const written = String(row.trilha);
+  try {
+    return await work(shareBaseV1(folder, written.split('/'), root));
+  } catch (cause) {
+    if (!(cause instanceof CloudRefusedV1) || cause.reason !== 'gone') throw cause;
+    const way = (await climbV1(drive, folder, item))?.join('/');
+    if (!way || way === written) throw cause;
+    await database.executeNative('UPDATE gradebook.nuvem_envio SET trilha=$2 WHERE id=$1::uuid', [
+      from,
+      way,
+    ]);
+    return work(shareBaseV1(folder, way.split('/'), root));
+  }
+}
+const stepsOf = (way: readonly DriveItemV1[]) => way.map(({ id, name }) => ({ id, name }));
+/** Of somebody else, the person's account may not open it at Microsoft. */
+const seenV1 = (item: DriveItemV1, isReadOnly: boolean) => ({
+  ...cloudItemV1(item),
+  ...(isReadOnly && { web: null, program: null }),
+});
+
+export const readFolderV1 = (
+  entry: CloudEntryV1,
+  { from, ids }: CloudTrailV1,
+): Promise<CloudFolderV1> =>
+  inBaseV1(entry, from, async (base) => {
+    const { followed, inside, isCut } = await followV1(entry.drive, base, [ids], { inside: true });
+    const { item, way } = followed[0]!;
+    return {
+      state: 'folder',
+      name: item.name,
+      way: stepsOf(way),
+      items: inside.filter(isShown).map((one) => seenV1(one, base.isReadOnly)),
+      isCut,
+      isReadOnly: base.isReadOnly,
+      web: base.isReadOnly ? null : item.web,
+    };
+  });
+
+/** As many folders as are looked into in one trip, and as many trips and folders as one request makes. */
+const TRIP = 20;
+const TRIPS = 4;
+const FOLDERS = 800;
+/** Enough for one look, and how long the next request may come after this one. */
+const ENOUGH = 40;
+const SEARCH_MS = 5 * 60_000;
+/** The folders known so far, each with the place of the one it is in; the ones from `next` on were not looked into. */
+type SearchV1 = {
+  readonly of: string;
+  readonly folders: [id: string, name: string, within: number][];
+  readonly next: number;
+  readonly until: number;
+};
+
+/**
+ * Looks for a name from a folder down, some folders at a time: Microsoft does not let the app search by itself.
+ * What goes back to the page to go on from is sealed, and only of this teacher.
+ */
+export async function searchV1(
+  entry: CloudEntryV1,
+  { at, text, next }: { at: CloudTrailV1; text: string; next: string | null },
+): Promise<CloudFoundV1> {
+  const words = normalizeStudentNameV1(text).split(' ');
+  const secret = entry.env.SESSION_SECRET;
+  const of = `${entry.oid} ${entry.folder}`;
+  const begun = next ? await unseal<SearchV1>(next, secret, 'cloud-search') : null;
+  if (next && (begun?.of !== of || begun.until < Date.now())) throw new CloudRefusedV1('gone');
+  const folders: SearchV1['folders'] = begun?.folders ?? [];
+  if (!begun) {
+    const { item, way } = await inBaseV1(entry, at.from, (base) =>
+      followOneV1(entry.drive, base, at.ids),
+    );
+    for (const [index, one] of way.entries()) folders.push([one.id, one.name, index - 1]);
+    if (!way.length) folders.push([item.id, '', -1]);
+  }
+  const isTop = ([, name]: (typeof folders)[number]) => name === '';
+  const wayTo = (index: number) => {
+    const way: { id: string; name: string }[] = [];
+    for (let now = index; now >= 0; now = folders[now]![2])
+      if (!isTop(folders[now]!)) way.unshift({ id: folders[now]![0], name: folders[now]![1] });
+    return way;
+  };
+  let place = begun?.next ?? folders.length - 1;
+  const found: { item: DriveItemV1; way: ReturnType<typeof wayTo> }[] = [];
+  for (let trip = 0; trip < TRIPS && place < folders.length && found.length < ENOUGH; trip += 1) {
+    const here = folders.slice(place, place + TRIP);
+    const inside = await entry.drive.insideOf(here.map(([id]) => id));
+    for (const [index, items] of inside.entries())
+      for (const item of items.filter(isShown)) {
+        if (item.parent !== here[index]![0]) continue;
+        const name = normalizeStudentNameV1(item.name);
+        if (words.every((word) => name.includes(word)))
+          found.push({ item, way: wayTo(place + index) });
+        if (item.kind === 'folder' && folders.length < FOLDERS)
+          folders.push([item.id, item.name, place + index]);
+      }
+    place += here.length;
+  }
+  return {
+    found: found.map(({ item, way }) => ({
+      item: seenV1(item, at.from !== CLOUD_MINE_V1),
+      way,
+    })),
+    next:
+      place < folders.length
+        ? await seal(
+            { of, folders, next: place, until: Date.now() + SEARCH_MS } satisfies SearchV1,
+            secret,
+            'cloud-search',
+          )
+        : null,
+  };
+}
+
+/** Small pictures of some of what is in a folder. */
+export async function picturesV1(
+  entry: CloudEntryV1,
+  { from, ids }: CloudTrailV1,
+  files: readonly string[],
+): Promise<CloudPicturesV1> {
+  await inBaseV1(entry, from, (base) =>
+    followV1(
+      entry.drive,
+      base,
+      files.map((id) => [...ids, id]),
+    ),
+  );
+  const pictures = await entry.drive.pictures(files, 'small');
+  return Object.fromEntries(
+    [...pictures].map(([id, { type, bytes }]) => [
+      id,
+      `data:${type};base64,${Buffer.from(bytes).toString('base64')}`,
+    ]),
+  );
+}
+
+export async function readBinV1({
+  drive,
+  database,
+  bin,
+  folder,
+}: CloudEntryV1): Promise<readonly CloudDroppedV1[]> {
+  if (!bin) return [];
+  const [{ items, inside }, rows] = await Promise.all([
+    drive.look([bin], bin),
+    database.query<Row>(
+      `SELECT item,nome,onde,quem,${isoSqlV1('em')} AS at FROM gradebook.nuvem_lixeira WHERE pasta=$1`,
+      [folder],
+    ),
+  ]);
+  if (!items[0]) return [];
+  const known = new Map(rows.map((row) => [String(row.item), row]));
+  return inside
+    .filter(({ parent }) => parent === bin)
+    .map((item) => {
+      const row = known.get(item.id);
+      return {
+        item: seenV1(item, true),
+        name: row ? String(row.nome) : item.name,
+        from: row ? String(row.onde) : null,
+        at: row ? String(row.at) : null,
+        by: row ? String(row.quem) : null,
+      };
+    })
+    .sort((a, b) => (b.at ?? '').localeCompare(a.at ?? ''));
+}
+
+/** SQL: what was sent, with the names of both sides. */
+export const SENT_SQL_V1 = `SELECT e.id::text,e.nome,e.pasta::int AS is_folder,e.de::text,d.nome AS de_nome,e.para::text,
+  p.nome AS para_nome,${isoSqlV1('e.em')} AS at FROM gradebook.nuvem_envio e
+  LEFT JOIN gradebook.professor_conta d ON d.oid=e.de LEFT JOIN gradebook.professor_conta p ON p.oid=e.para`;
+export const sentOfV1 = (row: Row): CloudSentV1 => ({
+  id: String(row.id),
+  name: String(row.nome),
+  isFolder: yesV1(row.is_folder),
+  by: row.de === null ? null : { oid: String(row.de), name: String(row.de_nome) },
+  to: row.para === null ? null : { oid: String(row.para), name: String(row.para_nome) },
+  at: String(row.at),
+});
+export async function readSharedV1({ database, oid, sends }: CloudEntryV1): Promise<CloudSharedV1> {
+  const rows = await database.query<Row>(
+    `${SENT_SQL_V1} WHERE e.de=$1::uuid OR e.para=$1::uuid OR e.para IS NULL ORDER BY e.em DESC`,
+    [oid],
+  );
+  const people = sends
+    ? await database.query<Row>(
+        'SELECT oid::text,nome FROM gradebook.professor_conta WHERE no_grupo AND oid<>$1::uuid ORDER BY nome',
+        [oid],
+      )
+    : null;
+  const all = rows.map(sentOfV1);
+  return {
+    received: all.filter(({ by }) => by?.oid !== oid),
+    sent: all.filter(({ by }) => by?.oid === oid),
+    people: people?.map((row) => ({ oid: String(row.oid), name: String(row.nome) })) ?? null,
+  };
+}
+
+export async function readVersionsV1(
+  entry: CloudEntryV1,
+  { from, ids }: CloudTrailV1,
+): Promise<readonly CloudVersionV1[]> {
+  if (from !== CLOUD_MINE_V1) throw new CloudRefusedV1('read-only');
+  const { item } = await followOneV1(entry.drive, entry.mine, ids);
+  return item.kind === 'file' ? entry.drive.versions(item.id) : [];
+}
+

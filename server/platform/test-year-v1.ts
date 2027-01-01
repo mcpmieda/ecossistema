@@ -132,8 +132,9 @@ export const centroOnTestYearV1 = <
   COUNCIL_ROOM: roomsApartV1(env.COUNCIL_ROOM, (name) =>
     name === COUNCIL_POINTER ? `${name}-teste` : name,
   ),
-  // The workbooks of the OneDrive are the real year's.
+  // The workbooks of the OneDrive are the real year's, and so are the teachers' folders.
   NOTAS_SYNC_SERVICE: undefined,
+  TEACHERS_CLOUD_TEST: true,
   PHOTO_STORAGE_SERVICE_KEY: markedKeyV1(env.PHOTO_STORAGE_SERVICE_KEY),
 });
 /** Where their pages read and write what is of a school year. */

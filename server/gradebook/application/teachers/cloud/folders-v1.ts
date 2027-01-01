@@ -1,0 +1,220 @@
+import type { CloudClosedV1 } from '../../../../../shared/teachers/cloud-v1';
+import { normalizeStudentNameV1 } from '../../../../../shared/student-identity/reconciliation-normalization-v1';
+import type { RuntimeEnv } from '../../../../env';
+import { HttpError } from '../../../../http/security';
+import type { GradebookPostgresTransactionalPortV1 } from '../../../persistence/postgres/postgres-database-v1';
+import { textOrNullV1, yesV1 } from '../agenda-v1';
+import { mustBeOpenV1, type PortalPersonV1 } from '../portal-v1';
+import { graphDriveV1, type DriveItemV1, type TeachersDriveV1 } from './drive-v1';
+import type { CloudBaseV1 } from './trail-v1';
+
+/*
+ * Which folder is whose. Each teacher has one in a folder of the Secretaria, called by their first name; the page
+ * never says which one it wants: it is always the one of whoever is signed in.
+ */
+type DatabaseV1 = GradebookPostgresTransactionalPortV1;
+type Row = Record<string, unknown>;
+
+/** The one of the test year, at the beginning of the drive: in it the real ones are never touched. */
+const TEST_ROOT = 'TESTE DO PORTAL';
+
+export function teachersDriveV1(env: RuntimeEnv): TeachersDriveV1 {
+  if (env.TEACHERS_DRIVE) return env.TEACHERS_DRIVE as TeachersDriveV1;
+  if (!env.NOTAS_SITE_ID) throw new HttpError(503, 'Unavailable');
+  return graphDriveV1(env, env.NOTAS_SITE_ID);
+}
+/** The folder that has those of the teachers; null while the school did not choose it. */
+export async function rootOfV1(
+  env: RuntimeEnv,
+  drive: TeachersDriveV1,
+  chosen: string | null,
+): Promise<string | null> {
+  return env.TEACHERS_CLOUD_TEST ? (await drive.ensure(null, TEST_ROOT)).id : chosen;
+}
+
+export type AccountV1 = { readonly oid: string; readonly name: string; readonly email: string | null };
+type NamedV1 = Pick<DriveItemV1, 'id' | 'name'>;
+export type PairV1 = { readonly oid: string; readonly folder: string };
+
+/** A folder of a teacher, and not the one that keeps those of who left. */
+export const isPersonsV1 = (name: string) => !normalizeStudentNameV1(name).startsWith('PROFESSOR');
+/** Whoever a folder may be of, by its name: the ones it is the beginning of the name of or, without any, those
+ * with all of its words in their names. */
+function calledV1<Account extends AccountV1>(
+  accounts: readonly Account[],
+  name: string,
+): Account[] {
+  const wanted = normalizeStudentNameV1(name);
+  const begun = accounts.filter((one) =>
+    `${normalizeStudentNameV1(one.name)} `.startsWith(`${wanted} `),
+  );
+  if (begun.length) return begun;
+  const words = wanted.split(' ');
+  return accounts.filter((one) => {
+    const has = new Set(normalizeStudentNameV1(one.name).split(' '));
+    return words.every((word) => has.has(word));
+  });
+}
+
+/**
+ * Pairs the folders of nobody with the accounts without one. `sure`: the folder is shared with that teacher, and
+ * with no other, and has their name. `likely`: the name leaves one pair only, and somebody has to say yes: a
+ * teacher who left may have had the same one.
+ */
+export function pairsV1(
+  folders: readonly NamedV1[],
+  accounts: readonly AccountV1[],
+  /** Of each folder, the accounts it is shared with, when Microsoft says it. */
+  shared: ReadonlyMap<string, readonly string[] | null>,
+): { sure: PairV1[]; likely: PairV1[] } {
+  const found = folders
+    .filter(({ name }) => isPersonsV1(name))
+    .map((folder) => {
+      const people = shared.get(folder.id) ?? null;
+      const sharers =
+        people &&
+        accounts.filter(
+          ({ oid, email }) =>
+            people.includes(oid) || (email !== null && people.includes(email.toLowerCase())),
+        );
+      const named = calledV1(accounts, folder.name);
+      const isSure = sharers?.length === 1 && named.includes(sharers[0]!);
+      // Shared with others, and not with whoever has the name: it is not theirs.
+      const may = sharers?.length ? named.filter((one) => sharers.includes(one)) : named;
+      return { folder: folder.id, isSure, may: isSure ? sharers : may };
+    });
+  const alone = found.flatMap(({ folder, isSure, may }) => {
+    const [one] = may;
+    if (!one || may.length > 1) return [];
+    const isOnly = found.every((other) => other.folder === folder || !other.may.includes(one));
+    return isOnly ? [{ oid: one.oid, folder, isSure }] : [];
+  });
+  const pairs = (sure: boolean) =>
+    alone.filter((one) => one.isSure === sure).map(({ oid, folder }) => ({ oid, folder }));
+  return { sure: pairs(true), likely: pairs(false) };
+}
+
+export async function accountsV1(database: DatabaseV1): Promise<(AccountV1 & { folder: string | null })[]> {
+  const rows = await database.query<Row>(
+    `SELECT c.oid::text,c.nome,c.email,n.pasta FROM gradebook.professor_conta c
+    LEFT JOIN gradebook.nuvem_professor n ON n.oid=c.oid WHERE c.no_grupo ORDER BY c.nome`,
+    [],
+  );
+  return rows.map((row) => ({
+    oid: String(row.oid),
+    name: String(row.nome),
+    email: textOrNullV1(row.email),
+    folder: textOrNullV1(row.pasta),
+  }));
+}
+/** The pairs there are to make among these folders. */
+export async function pairsOfV1(
+  drive: TeachersDriveV1,
+  folders: readonly DriveItemV1[],
+  accounts: readonly (AccountV1 & { folder: string | null })[],
+): Promise<ReturnType<typeof pairsV1>> {
+  const taken = new Set(accounts.map(({ folder }) => folder));
+  const loose = folders.filter(({ id, kind }) => kind === 'folder' && !taken.has(id));
+  const waiting = accounts.filter(({ folder }) => folder === null);
+  if (!loose.length || !waiting.length) return { sure: [], likely: [] };
+  const shared = await drive.sharedWith(loose.map(({ id }) => id));
+  return pairsV1(loose, waiting, new Map(loose.map(({ id }, index) => [id, shared[index] ?? null])));
+}
+/** Links what is not linked: a teacher whose folder the Secretaria took away stays without one, and a folder that
+ * is of somebody stays theirs. */
+export async function linkPairsV1(
+  database: DatabaseV1,
+  pairs: readonly PairV1[],
+  by: string | null,
+): Promise<void> {
+  if (!pairs.length) return;
+  await database.executeNative(
+    `INSERT INTO gradebook.nuvem_professor(oid,pasta,por) SELECT x.oid,x.folder,$2::text
+    FROM jsonb_to_recordset($1::text::jsonb) AS x(oid uuid,folder text) ON CONFLICT DO NOTHING`,
+    [JSON.stringify(pairs), by],
+  );
+}
+
+/** Who is in the Nuvem, whose folder it is and what the school lets them do. */
+export type CloudEntryV1 = {
+  readonly env: RuntimeEnv;
+  readonly drive: TeachersDriveV1;
+  readonly database: DatabaseV1;
+  readonly person: PortalPersonV1;
+  readonly oid: string;
+  readonly root: string;
+  readonly folder: string;
+  /** Where what they delete waits, once there is something. */
+  readonly bin: string | null;
+  readonly sends: boolean;
+  readonly robot: boolean;
+  readonly mine: CloudBaseV1;
+};
+
+/** The folder of who has none yet: the one that can only be theirs or, in the test year, a new one. */
+async function findFolderV1(
+  env: RuntimeEnv,
+  drive: TeachersDriveV1,
+  database: DatabaseV1,
+  { oid, name, root, isNew }: { oid: string; name: string; root: string; isNew: boolean },
+): Promise<string | null> {
+  if (env.TEACHERS_CLOUD_TEST) {
+    const { id } = await drive.ensure(root, normalizeStudentNameV1(name));
+    await linkPairsV1(database, [{ oid, folder: id }], null);
+    return id;
+  }
+  // The Secretaria took it away: only they give another.
+  if (!isNew) return null;
+  const { inside } = await drive.look([], root);
+  const { sure } = await pairsOfV1(drive, inside, await accountsV1(database));
+  await linkPairsV1(database, sure, null);
+  return sure.find((pair) => pair.oid === oid)?.folder ?? null;
+}
+
+/** The administration also comes in while the school has the cloud off. */
+export async function enterCloudV1(
+  env: RuntimeEnv,
+  database: DatabaseV1,
+  person: PortalPersonV1,
+): Promise<CloudEntryV1 | CloudClosedV1> {
+  const oid = (person.admin && person.as) || person.oid;
+  const row = await database.transaction(async (tx) => {
+    const [found] = await tx.query<Row>(
+      `SELECT c.nome,c.acesso::int AS access,p.portal_aberto::int AS open,p.nuvem::int AS is_on,p.nuvem_pasta AS root,
+        p.nuvem_envios::int AS sends,p.assistente_nuvem::int AS robot,n.pasta AS folder,n.lixeira AS bin,
+        (n.oid IS NULL)::int AS is_new
+      FROM gradebook.painel_professores p LEFT JOIN gradebook.professor_conta c ON c.oid=$1::uuid AND c.no_grupo
+      LEFT JOIN gradebook.nuvem_professor n ON n.oid=c.oid`,
+      [oid],
+    );
+    await mustBeOpenV1(tx, person, oid, found);
+    return found!;
+  });
+  if (row.nome === null) return { state: 'closed', reason: 'no-folder' };
+  if (!yesV1(row.is_on) && !person.admin) return { state: 'closed', reason: 'off' };
+  const drive = teachersDriveV1(env);
+  const root = await rootOfV1(env, drive, textOrNullV1(row.root));
+  if (!root) return { state: 'closed', reason: 'off' };
+  const folder =
+    textOrNullV1(row.folder) ??
+    (await findFolderV1(env, drive, database, {
+      oid,
+      name: String(row.nome),
+      root,
+      isNew: yesV1(row.is_new),
+    }));
+  if (!folder) return { state: 'closed', reason: 'no-folder' };
+  return {
+    env,
+    drive,
+    database,
+    person,
+    oid,
+    root,
+    folder,
+    bin: textOrNullV1(row.bin),
+    sends: yesV1(row.sends),
+    robot: yesV1(row.robot),
+    mine: { ids: [folder], within: root, isReadOnly: false },
+  };
+}

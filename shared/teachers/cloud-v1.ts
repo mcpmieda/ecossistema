@@ -1,0 +1,251 @@
+/** The Nuvem of the teachers' portal: the folder each teacher has in the school's OneDrive (BN-DEC-195). */
+export const TEACHERS_CLOUD_PATH_V1 = '/api/gradebook/teachers-cloud';
+/** What is in the files, both ways. */
+export const TEACHERS_CLOUD_FILE_PATH_V1 = '/api/gradebook/teachers-cloud-file';
+/** Painel dos Professores › OneDrive, in the Centro. */
+export const TEACHERS_CLOUD_PANEL_PATH_V1 = '/api/gradebook/teachers-cloud-panel';
+
+/** Sent at once up to this much, and above it in parts of this size: a multiple of 320 KiB, as Microsoft asks. */
+export const CLOUD_PART_BYTES_V1 = 5 * 1024 * 1024;
+/** The largest file a teacher sends. */
+export const CLOUD_FILE_BYTES_V1 = 2 * 1024 ** 3;
+/** As many things as one request changes. */
+export const CLOUD_AT_ONCE_V1 = 20;
+/** Microsoft turns into PDF only what is smaller than this. */
+export const CLOUD_PDF_BYTES_V1 = 2 * 1024 * 1024;
+
+/** Where a way down begins: the teacher's own folder, or something somebody sent them, by its id. */
+export type CloudStartV1 = string;
+export const CLOUD_MINE_V1 = 'minha';
+/** The way down to something: where it begins and the id of each folder on the way, the thing itself last. The
+ * school reads the whole way again in each request and follows it only if each one is in the one before. */
+export type CloudTrailV1 = { readonly from: CloudStartV1; readonly ids: readonly string[] };
+
+export type CloudItemV1 = {
+  readonly id: string;
+  readonly name: string;
+  readonly kind: 'folder' | 'file' | 'notebook';
+  /** How many things there are in a folder. */
+  readonly children: number | null;
+  readonly size: number;
+  /** When it was last changed (ISO), and by whom. */
+  readonly changedAt: string;
+  readonly changedBy: string | null;
+  /** Its content as it is now: who writes over it says which one they had read. */
+  readonly version: string;
+  /** Where it opens at Microsoft, and the address its own program takes, both with the person's account. */
+  readonly web: string | null;
+  readonly program: string | null;
+};
+/** One of the folders on the way, with its name. */
+export type CloudStepV1 = { readonly id: string; readonly name: string };
+export type CloudFolderV1 = {
+  readonly state: 'folder';
+  readonly name: string;
+  /** From the first folder under where it begins down to this one. */
+  readonly way: readonly CloudStepV1[];
+  readonly items: readonly CloudItemV1[];
+  /** There are more things in it than the page shows. */
+  readonly isCut: boolean;
+  /** Nothing in it may be changed: it is somebody else's. */
+  readonly isReadOnly: boolean;
+  /** The folder itself at Microsoft. */
+  readonly web: string | null;
+};
+/** Why there is no folder to show. */
+export type CloudClosedV1 = {
+  readonly state: 'closed';
+  /** `off`: the school did not turn it on; `no-folder`: the teacher has none yet. */
+  readonly reason: 'off' | 'no-folder';
+};
+/** What was found with a name, and where to go on from: null when there is nowhere else to look. */
+export type CloudFoundV1 = {
+  readonly found: readonly {
+    readonly item: CloudItemV1;
+    readonly way: readonly CloudStepV1[];
+  }[];
+  readonly next: string | null;
+};
+/** Small pictures, by the id of the file, as the page shows them. */
+export type CloudPicturesV1 = Readonly<Record<string, string>>;
+
+export type CloudDroppedV1 = {
+  readonly item: CloudItemV1;
+  /** What it was called, which is not what it is called in there. */
+  readonly name: string;
+  /** Where it was; null when nobody wrote it down. */
+  readonly from: string | null;
+  readonly at: string | null;
+  readonly by: string | null;
+};
+export type CloudPersonV1 = { readonly oid: string; readonly name: string };
+/** Something one teacher sent to another, or the school to all of them. */
+export type CloudSentV1 = {
+  readonly id: string;
+  readonly name: string;
+  readonly isFolder: boolean;
+  /** Null: the school. */
+  readonly by: CloudPersonV1 | null;
+  /** Null: every teacher. */
+  readonly to: CloudPersonV1 | null;
+  readonly at: string;
+};
+export type CloudSharedV1 = {
+  readonly received: readonly CloudSentV1[];
+  readonly sent: readonly CloudSentV1[];
+  /** Who may be sent something; null when the school has that off. */
+  readonly people: readonly CloudPersonV1[] | null;
+};
+export type CloudVersionV1 = {
+  readonly id: string;
+  readonly at: string;
+  readonly by: string | null;
+  readonly size: number;
+  readonly isNow: boolean;
+};
+
+/** What to do when the name is already taken there. */
+export type CloudClashV1 = 'fail' | 'rename' | 'replace';
+export type CloudChangeV1 =
+  | { operation: 'folder'; into: CloudTrailV1; name: string }
+  | { operation: 'rename'; at: CloudTrailV1; name: string }
+  | { operation: 'move'; items: readonly CloudTrailV1[]; into: CloudTrailV1 }
+  | { operation: 'copy'; items: readonly CloudTrailV1[]; into: CloudTrailV1 }
+  /** To the portal's own bin, from where it comes back. */
+  | { operation: 'drop'; items: readonly CloudTrailV1[] }
+  | { operation: 'restore'; ids: readonly string[] }
+  /** Out of the bin, to the one of Microsoft, which only the school opens. */
+  | { operation: 'erase'; ids: readonly string[] }
+  | { operation: 'send'; at: CloudTrailV1; to: readonly string[] }
+  | { operation: 'unsend'; id: string }
+  | { operation: 'version'; at: CloudTrailV1; version: string }
+  /** A file larger than one part: where its parts go. */
+  | { operation: 'upload'; into: CloudTrailV1; name: string; size: number; clash: CloudClashV1 };
+/** The robot did it, asked by the teacher. */
+export type CloudRequestV1 = CloudChangeV1 & { readonly robot?: boolean };
+
+export type CloudRefusalV1 =
+  /** The name is taken there. */
+  | 'taken'
+  /** Somebody has it open. */
+  | 'locked'
+  /** It changed after it was read. */
+  | 'changed'
+  /** It is not there any more, or never was of this teacher. */
+  | 'gone'
+  | 'name'
+  | 'inside-itself'
+  | 'too-large'
+  | 'empty'
+  | 'full'
+  | 'read-only'
+  | 'off'
+  | 'away';
+/** What came of each thing asked for, in the order it was asked. */
+export type CloudOutcomeV1 =
+  | { readonly done: true; readonly item: CloudItemV1 | null }
+  | { readonly done: false; readonly reason: CloudRefusalV1 };
+export type CloudAnswerV1 =
+  | { readonly state: 'done'; readonly outcomes: readonly CloudOutcomeV1[] }
+  /** Where the parts of a large file go, to be sent back with each of them. */
+  | { readonly state: 'upload'; readonly pass: string }
+  /** A part arrived, and there are others to come. */
+  | { readonly state: 'part' }
+  | { readonly state: 'refused'; readonly reason: CloudRefusalV1 };
+
+/* ---- Painel dos Professores › OneDrive ---- */
+
+export type CloudFolderOfV1 = {
+  readonly id: string;
+  readonly name: string;
+  readonly web: string | null;
+  readonly children: number | null;
+  readonly changedAt: string;
+};
+export type CloudTeacherV1 = {
+  readonly oid: string;
+  readonly folder: CloudFolderOfV1 | null;
+  /** Who linked it; null when the school's rule did, and nothing while there is no folder. */
+  readonly by: string | null;
+  /** Whether the folder is shared with the person's account, so that the files open in Office; null when
+   * Microsoft does not say. */
+  readonly isShared: boolean | null;
+  /** The only folder that could be theirs, for somebody to say yes. */
+  readonly suggested: string | null;
+  readonly dropped: number;
+};
+export type CloudChangeLineV1 = {
+  readonly id: string;
+  readonly at: string;
+  readonly by: string;
+  /** Whose folder it was in, by the account. */
+  readonly oid: string | null;
+  readonly kind: CloudKindOfChangeV1;
+  readonly name: string;
+  readonly before: string | null;
+  readonly isRobot: boolean;
+};
+export type CloudKindOfChangeV1 =
+  | 'folder'
+  | 'upload'
+  | 'rename'
+  | 'move'
+  | 'copy'
+  | 'drop'
+  | 'restore'
+  | 'erase'
+  | 'send'
+  | 'unsend'
+  | 'version'
+  | 'write'
+  | 'link'
+  | 'unlink';
+export type CloudPanelV1 = {
+  readonly settings: {
+    readonly on: boolean;
+    /** Whether a teacher may send files to another. */
+    readonly sends: boolean;
+    /** Whether the robot may read and change files, always with the teacher's yes. */
+    readonly robot: boolean;
+  };
+  /** In the test year the files are of a folder of their own. */
+  readonly isTest: boolean;
+  /** The folder that has those of the teachers; null while nobody chose it, or when it is gone. */
+  readonly root: CloudFolderOfV1 | null;
+  readonly teachers: readonly CloudTeacherV1[];
+  /** The ones of nobody. */
+  readonly loose: readonly CloudFolderOfV1[];
+  /** What the school gives to every teacher. */
+  readonly school: readonly CloudSentV1[];
+  readonly changes: readonly CloudChangeLineV1[];
+};
+export type CloudPanelChangeV1 =
+  | { operation: 'settings'; on?: boolean; sends?: boolean; robot?: boolean }
+  | { operation: 'root'; id: string }
+  | { operation: 'link'; oid: string; folder: string | null }
+  /** Every folder that could only be of one teacher. */
+  | { operation: 'link-suggested' }
+  /** A new folder with this name, for the teacher. */
+  | { operation: 'create'; oid: string; name: string }
+  | { operation: 'give'; id: string }
+  | { operation: 'take-back'; id: string };
+/** The folders in one of the OneDrive, or at its beginning, to choose from. */
+export type CloudPickV1 = { readonly folders: readonly CloudFolderOfV1[] };
+
+/** Characters the OneDrive does not take in a name. */
+const NOT_IN_A_NAME = /["*:<>?/\\|\p{Cc}]/u;
+/** Whether the OneDrive takes it as the name of a file or of a folder. */
+export const isCloudNameV1 = (name: string): boolean =>
+  name.length > 0 &&
+  name.length <= 200 &&
+  name === name.trim() &&
+  !NOT_IN_A_NAME.test(name) &&
+  !name.endsWith('.') &&
+  !name.startsWith('~$') &&
+  !/^(?:\.lock|con|prn|aux|nul|desktop\.ini|com\d|lpt\d)$/iu.test(name) &&
+  !/_vti_/iu.test(name);
+/** 'Prova do 7A.docx' → ['Prova do 7A', '.docx']. */
+export const splitNameV1 = (name: string): readonly [string, string] => {
+  const dot = name.lastIndexOf('.');
+  return dot > 0 && name.length - dot <= 10 ? [name.slice(0, dot), name.slice(dot)] : [name, ''];
+};

@@ -138,6 +138,21 @@ async function firstTaughtV1(
   return { year: first.year, offers: '[]' };
 }
 
+/** Refuses whoever the portal is not open to: a teacher without the access, or with it closed for everybody. */
+export async function mustBeOpenV1(
+  tx: TxV1,
+  { admin }: PortalPersonV1,
+  oid: string,
+  row: Row | undefined,
+): Promise<void> {
+  if (admin || (yesV1(row?.open) && yesV1(row?.access))) return;
+  const [test] = await tx.query<{ semanas: number }>(
+    'SELECT semanas FROM ano_teste.estado WHERE ano_teste.aberto_v1($1::uuid)',
+    [oid],
+  );
+  throw new TeachersPortalClosedV1(test?.semanas);
+}
+
 /**
  * Whose classes these are and of which year: the one of the class it is about (`offer`), the one asked
  * for or, without either, the newest the portal has come to. A teacher with no class in that one yet
@@ -160,13 +175,7 @@ export async function enterPortalV1(
     FROM gradebook.painel_professores p LEFT JOIN gradebook.professor_conta c ON c.oid=$1::uuid AND c.no_grupo`,
     [oid, offer ?? null],
   );
-  if (!person.admin && !(yesV1(row?.open) && yesV1(row?.access))) {
-    const [test] = await tx.query<{ semanas: number }>(
-      'SELECT semanas FROM ano_teste.estado WHERE ano_teste.aberto_v1($1::uuid)',
-      [oid],
-    );
-    throw new TeachersPortalClosedV1(test?.semanas);
-  }
+  await mustBeOpenV1(tx, person, oid, row);
   const all = JSON.parse(row!.years as string) as (YearTaughtV1 & { come: boolean })[];
   const come = all.filter((one) => one.come).slice(0, yesV1(row!.past) ? undefined : 1);
   const asked = offer === undefined ? person.year : row!.of_offer;

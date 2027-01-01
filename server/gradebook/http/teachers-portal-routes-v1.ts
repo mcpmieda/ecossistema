@@ -64,7 +64,7 @@ const OF_ALL_V1 = { faltas: readAbsencesV1, finais: readFinalsV1 };
 
 /** A teacher or, in the place of the one asked for (`professor`), an administrator, in the year asked for
  * (`ano`) or in the one the portal opens on. */
-function personOf({ oid, name, roles }: Session, asked: URLSearchParams): PortalPersonV1 {
+export function personOf({ oid, name, roles }: Session, asked: URLSearchParams): PortalPersonV1 {
   const admin = roles.includes('ADMINISTRADOR');
   if (!admin && !roles.includes('PROFESSOR')) throw new AuthorizationError();
   const person = { oid, name, admin, year: Number(asked.get('ano')) };
