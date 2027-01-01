@@ -1,0 +1,709 @@
+/*
+ * The living page: an answer on the stage of the page of the day (`stage.css`), which brings it the sky, the hour
+ * and the giant letters, and under it a card of each student, by class.
+ *
+ * ATENÇÃO, IA: esta página tem de ter a mesma cara do portal. O palco é o da página Hoje, e não uma cópia; cor, só
+ * pelas variáveis de `shell.css`; foto, só pelo `Face`. Redesenhou o portal? Confira e redesenhe aqui também.
+ */
+/* The ground takes its colour in the time the stage takes, so that they are always one. */
+.la.th-page {
+  transition-duration: 0.35s;
+}
+.la .th-stage {
+  background: var(--ground);
+  height: clamp(300px, 46 * var(--svh), 430px);
+}
+.la .th-scene {
+  grid-template-columns: minmax(0, 1fr) minmax(260px, 32%);
+}
+/* An answer does not keep anybody waiting. */
+.la .th-scene[data-state='in'] :is(.th-big, .th-object, .th-info) {
+  animation-duration: 0.45s;
+  animation-delay: 0.04s;
+}
+.la .th-scene[data-state='out'] {
+  animation-duration: 0.35s;
+}
+.la .th-info {
+  padding-bottom: 46px;
+}
+.la .th-info h2 {
+  font-size: clamp(22px, 2.3 * var(--vw), 34px);
+}
+
+/* As in the photo of a class: the first in the middle, and the others beside, a step behind. */
+.la-group {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+.la-group > span {
+  --size: 43cqh;
+
+  z-index: calc(9 - var(--at));
+  flex: none;
+  margin-inline: -2.2cqh;
+  animation: la-stand 0.5s calc(0.1s + var(--at) * 0.05s) cubic-bezier(0.25, 1.35, 0.45, 1) both;
+}
+.la-group > span:nth-child(1) {
+  --size: 64cqh;
+}
+.la-group > span:nth-child(n + 4) {
+  --size: 32cqh;
+}
+/* Alone, the photo is as large as it is sharp. */
+.la-group[data-many='1'] {
+  --lap: 4cqh;
+}
+.la-group[data-many='1'] > span {
+  --size: 88cqh;
+}
+.la-group .tp-face {
+  width: var(--size);
+  height: var(--size);
+  border: max(3px, 0.9cqh) solid #fff;
+  box-shadow: 0 2.6cqh 4cqh -1.4cqh rgb(5 8 40 / 0.65);
+  font-size: calc(var(--size) * 0.34);
+}
+/* Until a photo comes, its place has the blue they are all taken on. */
+.la .tp-face {
+  background: #3a74bd;
+  color: #fff;
+}
+/* Another question: they leave as they came, one after the other, to the side the letters go. */
+.la .th-scene[data-state='out'] .la-group {
+  animation: none;
+}
+.la .th-scene[data-state='out'] .la-group > span {
+  animation: la-walk 0.24s calc(var(--at) * 0.025s) ease-in both;
+}
+@keyframes la-walk {
+  to {
+    opacity: 0;
+    transform: translateX(34%) scale(0.86);
+  }
+}
+@keyframes la-stand {
+  from {
+    opacity: 0;
+    transform: translateY(18%) scale(0.72);
+  }
+}
+
+.la-under {
+  display: grid;
+}
+.la-under > * {
+  grid-area: 1 / 1;
+}
+.la-blocks[data-state='out'] {
+  height: 0;
+  pointer-events: none;
+}
+.la-blocks[data-state='out'] :is(.la-block h3, .la-card, .la-all, .la-tile, .la-ways) {
+  animation: la-go 0.22s calc(min(var(--at, 0), 8) * 0.012s) ease-in both;
+}
+@keyframes la-go {
+  to {
+    opacity: 0;
+    transform: translateY(-16px) scale(0.96);
+  }
+}
+.la-blocks {
+  display: flex;
+  flex-wrap: wrap;
+  padding: 4px 24px 200px;
+  gap: 22px 34px;
+}
+.la-block h3 {
+  display: flex;
+  align-items: baseline;
+  margin-bottom: 9px;
+  animation: la-come 0.3s 0.12s ease both;
+  font-size: 34px;
+  font-weight: 800;
+  gap: 9px;
+  letter-spacing: -0.06em;
+  line-height: 1;
+}
+.la-block h3 small {
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+.la-block h3 b {
+  font-size: 22px;
+  letter-spacing: -0.04em;
+}
+.la-block h3 .la-way {
+  flex: 1;
+  min-width: 90px;
+  align-self: center;
+}
+.la-block ul {
+  display: grid;
+  align-items: start;
+  padding: 0;
+  margin: 0;
+  gap: 10px;
+  grid-template-columns: repeat(auto-fill, 212px);
+  list-style: none;
+}
+.la-block:not([data-dense='true']):has(.la-card + .la-card) {
+  min-width: min(100%, 434px);
+}
+/* A list in its order is one class of all of them. */
+.la-block:not([data-class]) {
+  width: 100%;
+}
+
+/* The open school, with the lamp of a room going on over the day. The photo is there until then. */
+.la-school {
+  aspect-ratio: 3 / 2;
+}
+.la-school > * {
+  position: absolute;
+  inset: 0;
+}
+/* The ground is round the school in the still, and not in the photo. */
+.la-school > .la-roofs {
+  inset: 9% 10% auto;
+}
+.la-school > canvas {
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+}
+.la-school > :is(.la-roofs, canvas) {
+  transition: opacity 0.35s;
+}
+.la-school > .la-roofs[inert] {
+  opacity: 0;
+}
+.la-school[data-open='true'] > canvas {
+  opacity: 1;
+}
+.la-school[data-open='true'] > canvas + canvas {
+  animation: la-lamp 0.7s 0.9s ease both;
+}
+@keyframes la-lamp {
+  from {
+    opacity: 0;
+  }
+}
+.la-school > .la-sign {
+  padding: 3px 10px;
+  border-radius: 99px;
+  animation: la-lamp 0.3s 1.3s ease both;
+  background: #ffd27a;
+  box-shadow: 0 0 28px 4px rgb(255 210 122 / 0.5);
+  color: var(--navy);
+  font-size: 13px;
+  font-weight: 700;
+  inset: auto;
+  translate: -50% calc(-100% - 12px);
+  white-space: nowrap;
+}
+.la-sign::after {
+  position: absolute;
+  top: calc(100% - 1px);
+  left: 50%;
+  border: 6px solid transparent;
+  border-top-color: #ffd27a;
+  content: '';
+  translate: -50% 0;
+}
+
+/* A student: the photo from edge to edge, the name and the number. The rest comes with a touch. */
+.la-card {
+  --lit: var(--navy);
+
+  overflow: hidden;
+  animation: la-deal 0.36s calc(0.14s + var(--at) * 0.03s) cubic-bezier(0.25, 0.9, 0.35, 1) both;
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: 0 12px 22px -14px rgb(5 8 40 / 0.8);
+  color: var(--navy);
+}
+.la-card[data-level='below'] {
+  --lit: var(--crimson);
+}
+.la-card[data-level='passing'] {
+  --lit: #0f8a59;
+}
+.la-card > button {
+  display: flex;
+  width: 100%;
+  min-height: 92px;
+  align-items: center;
+  gap: 11px;
+  text-align: left;
+  transition: background-color 0.15s;
+}
+.la-card > button:hover {
+  background: var(--mist);
+}
+.la-card .tp-face {
+  flex: none;
+  align-self: stretch;
+  width: 80px;
+  height: auto;
+  border-radius: 0;
+  font-size: 26px;
+}
+.la-said {
+  min-width: 0;
+  flex: 1;
+  padding: 8px 10px 9px 0;
+}
+.la-card .tp-face img {
+  object-fit: cover;
+}
+.la-name {
+  display: flex;
+  justify-content: space-between;
+  font-size: 15px;
+  font-weight: 700;
+  gap: 6px;
+  letter-spacing: -0.02em;
+  line-height: 1.12;
+}
+.la-name small {
+  color: rgb(24 29 98 / 0.7);
+  font-size: 13px;
+  font-weight: 700;
+}
+.la-value {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  margin-top: 3px;
+  color: var(--lit);
+  gap: 0 5px;
+}
+.la-value b {
+  font-size: 25px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+  letter-spacing: -0.045em;
+  line-height: 1.05;
+}
+.la-value small {
+  font-size: 13px;
+  font-weight: 600;
+}
+.la-more {
+  display: grid;
+  padding: 10px 12px 12px;
+  animation: la-come 0.2s ease both;
+  font-size: 13px;
+  gap: 7px;
+  line-height: 1.25;
+}
+.la-more p:first-child {
+  font-weight: 700;
+}
+.la-all {
+  height: 34px;
+  padding: 0 15px;
+  margin-top: 9px;
+  border-radius: 99px;
+  background: var(--glass);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* So many that each is only the photo and the number. */
+.la-block[data-dense='true'] ul {
+  gap: 8px;
+  grid-template-columns: repeat(4, 84px);
+}
+[data-dense='true'] .la-card {
+  border-radius: 14px;
+}
+[data-dense='true'] .la-card > button {
+  display: block;
+  min-height: 0;
+  text-align: center;
+}
+[data-dense='true'] .la-said {
+  padding: 0;
+}
+[data-dense='true'] .la-card .tp-face {
+  display: block;
+  width: 100%;
+  height: 74px;
+}
+[data-dense='true'] .la-name {
+  display: block;
+  overflow: hidden;
+  max-width: 100%;
+  padding: 5px 5px 0;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+[data-dense='true'] .la-value {
+  justify-content: center;
+  padding-bottom: 6px;
+  margin: 0;
+}
+[data-dense='true'] .la-value b {
+  font-size: 16px;
+}
+[data-dense='true'] .la-value small {
+  display: none;
+}
+
+/* One student alone: a white tile of each thing there is to know of them. */
+.la-tiles {
+  display: flex;
+  width: 100%;
+  max-width: 1240px;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.la-tile {
+  --lit: var(--navy);
+
+  display: flex;
+  min-width: 0;
+  flex: 1 1 250px;
+  flex-direction: column;
+  padding: 14px 16px 15px;
+  animation: la-deal 0.36s calc(0.12s + var(--at) * 0.045s) cubic-bezier(0.25, 0.9, 0.35, 1) both;
+  border-radius: 20px;
+  background: #fff;
+  box-shadow: 0 12px 22px -14px rgb(5 8 40 / 0.8);
+  color: var(--navy);
+}
+.la-tile[data-tile='marks'] {
+  flex-basis: 360px;
+}
+.la-tile[data-tile='absences'] {
+  flex: 0 1 190px;
+}
+.la-tile h3 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 9px;
+  font-size: 17px;
+  font-weight: 800;
+  gap: 0 10px;
+  letter-spacing: -0.035em;
+}
+.la-tile :is(h3 small, p) {
+  color: rgb(24 29 98 / 0.74);
+  font-size: 13.5px;
+  font-weight: 500;
+  letter-spacing: 0;
+  line-height: 1.3;
+}
+.la-tile > strong {
+  display: block;
+  color: var(--lit);
+  font-size: 52px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 900;
+  letter-spacing: -0.06em;
+  line-height: 0.92;
+}
+:is(.la-tile, .la-marks li, .la-year li, .la-line i)[data-level='below'] {
+  --lit: var(--crimson);
+}
+:is(.la-marks li, .la-year li, .la-line i)[data-level='passing'] {
+  --lit: #0f8a59;
+}
+.la-tile :is(ul, ol) {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.la-marks li {
+  position: relative;
+  display: grid;
+  align-items: baseline;
+  padding: 5px 0 7px;
+  column-gap: 7px;
+  grid-template-columns: minmax(0, 1fr) auto 46px;
+}
+.la-marks span {
+  overflow: hidden;
+  font-size: 15px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.la-marks b {
+  color: var(--lit);
+  font-size: 21px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  line-height: 1;
+}
+.la-marks b[data-blank='true'] {
+  color: rgb(24 29 98 / 0.4);
+}
+.la-marks small {
+  color: rgb(24 29 98 / 0.7);
+  font-size: 13px;
+}
+/* How much of it was got, along the foot of its line. */
+.la-marks i {
+  height: 5px;
+  margin-top: 6px;
+  border-radius: 99px;
+  background:
+    linear-gradient(var(--lit) 0 0) 0 0 / calc(var(--share) * 100%) 100% no-repeat,
+    rgb(24 29 98 / 0.1);
+  grid-column: 1 / -1;
+}
+.la-year {
+  display: grid;
+  flex: 1;
+  gap: 10px;
+  grid-template-columns: repeat(3, 1fr);
+}
+.la-year li {
+  display: grid;
+  grid-template-rows: auto minmax(62px, 1fr) auto;
+  justify-items: center;
+  gap: 5px;
+}
+.la-year li[data-ahead='true'] {
+  opacity: 0.45;
+}
+.la-year b {
+  color: var(--lit);
+  font-size: 19px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  line-height: 1;
+}
+.la-year i {
+  position: relative;
+  overflow: hidden;
+  width: 100%;
+  border-radius: 10px;
+  background: rgb(24 29 98 / 0.09);
+}
+.la-year i::before {
+  position: absolute;
+  animation: la-rise 0.5s 0.3s cubic-bezier(0.25, 0.9, 0.3, 1) both;
+  background: var(--lit);
+  content: '';
+  inset: calc(100% - var(--share) * 100%) 0 0;
+  transform-origin: 50% 100%;
+}
+.la-year i::after {
+  position: absolute;
+  right: 0;
+  bottom: calc(var(--least) * 100%);
+  left: 0;
+  border-top: 2px dashed rgb(24 29 98 / 0.5);
+  content: '';
+}
+.la-year span {
+  font-size: 13px;
+  font-weight: 600;
+}
+.la-year + p,
+.la-line + p {
+  margin-top: 9px;
+}
+.la-line {
+  display: flex;
+  min-height: 62px;
+  flex: 1;
+  align-items: flex-end;
+  gap: 2px;
+}
+.la-line i {
+  min-width: 2px;
+  height: max(4px, calc(var(--share) * 100%));
+  flex: 1;
+  border-radius: 3px;
+  background: rgb(24 29 98 / 0.16);
+}
+.la-line i[data-own='true'] {
+  flex: 2.4;
+  background: var(--lit);
+}
+.la-ways {
+  display: flex;
+  width: 100%;
+  animation: la-come 0.3s 0.4s ease both;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* What was got, over the whole, with the least to pass marked on it. */
+.la-way {
+  position: relative;
+  display: block;
+  height: 7px;
+  border-radius: 99px;
+  background: color-mix(in srgb, currentcolor 20%, transparent);
+}
+.la-way i {
+  position: absolute;
+  animation: la-grow 0.5s 0.2s cubic-bezier(0.25, 0.9, 0.3, 1) both;
+  border-radius: inherit;
+  background: var(--lit, #fff);
+  inset: 0 auto 0 0;
+  transform-origin: 0 50%;
+  width: max(7px, calc(var(--share) * 100%));
+}
+.la-way::after {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  left: calc(var(--least) * 100% - 1px);
+  width: 2px;
+  background: currentcolor;
+  content: '';
+}
+.la-step {
+  width: 120px;
+  height: 30px;
+  fill: none;
+  overflow: visible;
+  stroke: var(--lit);
+  stroke-linecap: round;
+  stroke-width: 3px;
+}
+@keyframes la-come {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes la-deal {
+  from {
+    opacity: 0;
+    transform: translateY(30px) scale(0.94);
+  }
+}
+@keyframes la-rise {
+  from {
+    transform: scaleY(0);
+  }
+}
+@keyframes la-grow {
+  from {
+    transform: scaleX(0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .la
+    :is(
+      h3,
+      .la-group > span,
+      .la-card,
+      .la-tile,
+      .la-ways,
+      .la-way i,
+      .la-year i::before,
+      .la-more
+    ) {
+    animation: none;
+  }
+  .la-blocks[data-state='out'] {
+    display: none;
+  }
+}
+@media (max-width: 759px) {
+  .la .th-stage {
+    height: auto;
+  }
+  .la .th-scene {
+    --melt: linear-gradient(
+      transparent calc(100% - 190px),
+      color-mix(in srgb, var(--own) 70%, transparent) calc(100% - 110px),
+      var(--own) calc(100% - 50px)
+    );
+
+    padding: 112px 16px 14px;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: calc(62 * var(--vw)) auto;
+  }
+  .la .th-set .th-big {
+    top: 0;
+    font-size: min(58cqh, 92cqw / var(--ems));
+  }
+  .la .th-info {
+    padding: 12px 0 0;
+    gap: 2px;
+  }
+  .la .th-info h2 {
+    font-size: 23px;
+  }
+  .la-group > span {
+    --size: 25cqw;
+
+    margin-inline: -2.6cqw;
+  }
+  .la-group > span:nth-child(1) {
+    --size: 34cqw;
+  }
+  .la-group > span:nth-child(n + 4) {
+    --size: 19cqw;
+  }
+  .la-group[data-many='1'] > span {
+    --size: 42cqw;
+  }
+  .la-tiles {
+    gap: 10px;
+    grid-column: 1 / -1;
+  }
+  .la-tile[data-tile='absences'] {
+    flex: 0 0 36%;
+  }
+  .la-tile[data-tile='line'] {
+    flex-basis: 50%;
+  }
+  .la .th-school {
+    bottom: 0;
+    left: 10%;
+    width: 80%;
+    height: auto;
+  }
+  .la-ways {
+    grid-column: 1 / -1;
+  }
+  /* Two classes of one student each share a line. */
+  .la-blocks {
+    display: grid;
+    /* The box of the robot has its own place under it (`.th-page`). */
+    padding: 8px 16px 0;
+    gap: 20px 10px;
+    grid-auto-flow: dense;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .la-block,
+  .la-block:not([data-dense='true']):has(.la-card + .la-card) {
+    min-width: 0;
+    grid-column: span 2;
+  }
+  .la-block[data-alone='true'] {
+    grid-column: span 1;
+  }
+  .la-block[data-alone='true'] ul {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .la-block:not([data-alone='true']) ul {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .la-block[data-dense='true'] ul {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .la-card > button {
+    gap: 9px;
+  }
+  .la-card .tp-face {
+    width: 72px;
+  }
+}

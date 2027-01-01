@@ -4267,6 +4267,21 @@ não só falando. Clicar em um botão pra confirmar não encerra o ao vivo".
   ouvir a pessoa"). "Pode parar" e parecidos não encerram mais: ele continua ouvindo e diz como desligar.
 - **Ele começa calado:** há alunos na sala, e nota é de cada um. Em voz alta, só a pedido (BN-DEC-198).
 
+## BN-DEC-194 - A página viva: o robô desenha a resposta
+
+Decisão do responsável em 31/12/2026 e 01/01/2027: "seria interessante se ele montasse uma página mostrando de forma bonita os detalhes
+dessa resposta. [...] não só nesse tipo de pergunta, mas várias outras perguntas que não tenham uma tela específica. [...] Tem que ser uma
+coisa dinâmica e funcione para qualquer tipo de pergunta." O desenho foi aprovado em 01/01/2027, com três acréscimos dele:
+
+- **Um aluno só também tem a sua página:** "abriria esse cartão lindo com a foto dele a turma, notas desempenho, faltas". Na tabela da
+  turma, pedir um aluno daquela turma abre "aquele cartão branco de sempre".
+- **"Volta" volta uma tela:** "ele volta uma tela antes do que estava sendo exibido".
+- **Resposta sobre turma mostra a escola com a sala acesa:** "se pedir alguma informação a nível de turma, então mostrar o mapa da escola
+  aqui pequeno, com a sala que pediu acesa".
+
+Pergunta que já tem tela (abrir a tabela, a Sala, a semana) continua abrindo a tela. Resposta de alerta é vermelha a qualquer hora, como na
+página Hoje: suposição avisada ao responsável, que ainda não respondeu. Quem redesenhar o portal redesenha esta página junto.
+
 ## BN-DEC-196 - O padrinho de turma
 
 Pedido do responsável em 01/01/2027: "marcar o padrinho de turma. Somente o padrinho da turma consegue mover e reposicionar os alunos no mapa
