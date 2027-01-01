@@ -228,19 +228,21 @@ O robô começa calado. "Fale em voz alta" ou o menu do clipe liga a voz; "silê
 
 | Peça | O que faz |
 |---|---|
-| `shared/teachers/aloud-v1.ts` | as frases que existem, com números, turmas e horas por extenso; a página e o servidor montam o mesmo texto |
-| `say.ts` | qual delas serve para a resposta que está na tela |
+| `shared/teachers/aloud-v1.ts` | as frases que existem e os jeitos de dizer cada uma, com números, notas, turmas e horas por extenso; a página e o servidor montam o mesmo texto |
+| `told.ts` | a resposta que a página contou, como ele a diz (`says`, que vai junto com a `line`): turma, alunos, aulas do dia, o que abriu |
+| `say.ts` | a resposta, a pergunta que está na tela ou, sem nenhuma das duas, que está na tela |
 | `orders.ts` | o que manda falar, calar, repetir e mudar a velocidade |
 | `robot-voice-v1.ts` (compartilhado) | as vozes, as velocidades e o que a escola escolheu (BN-DEC-207) |
 | `robot-voice.tsx` (Painel) | o bloco "Voz do robô": ouvir, escolher e preparar as frases mais ditas |
-| `mouth.ts` | diz uma frase por vez, com a voz da escola ou, sem ela, a do navegador |
+| `mouth.ts` | diz uma frase por vez, sem repetir o jeito de antes, com a voz da escola ou, sem ela, a do navegador; pede o som enquanto a tela desenha (`bring`) |
 | `echo.ts` | o microfone enquanto ele fala: separa a voz dele da de quem fala por cima (BN-DEC-215) |
-| `aloud-v1.ts` (servidor) | busca a frase guardada ou pede ao Google, com a conta das letras do mês |
+| `aloud-v1.ts` (servidor) | busca a frase guardada ou pede ao Google, com a conta das letras do mês; põe o primeiro nome, só de aluno do professor, e não guarda essa frase |
 
-- **Frase nova** entra em `ALOUD_LINES_V1`. O teste "has no piece that the robot would obey" quebra a frase em todos os pedaços e recusa a que tiver um que ele obedeceria se ouvisse a si mesmo. Por isso ele diz "O cartão está na tela", e não "Posso gravar?", e "Repita, por favor", e não "Não entendi".
+- **Nada escrito por alguém é falado** (BN-DEC-218): nome de avaliação, resposta da IA e observação ficam na tela. A página manda o modelo, os números e o `id` do aluno, e nunca um texto. Resposta nova que a página conta nasce com o seu `says`; sem ele, o robô só diz que está na tela.
+- **Frase nova** entra em `ALOUD_LINES_V1`, ou em `waysOf`, quando tem número, turma ou nome. O teste "has no piece that the robot would obey" quebra a frase em todos os pedaços e recusa a que tiver um que ele obedeceria se ouvisse a si mesmo. Por isso ele diz "O cartão está na tela", e não "Posso gravar?", e "Repita, por favor", e não "Não entendi". "Para", "reserva", "isso" e "não" também são ordem ou resposta: "troque o sete por oito", e não "de sete para oito".
 - **Medido em 01/01/2027:** em 26.691 textos guardados, nenhum liga a voz no ao vivo. Com ela ligada, 11 a calam, todos pedidos de silêncio ("fica quieto", "preciso de silêncio"): se foi para um aluno, ele se cala também. De 20 falas ensaiadas num Sonnet com o texto das regras, fora do site, só uma ficou pela metade ("me fala em voz alta quantas aulas eu tenho"), e a página passou a resolvê-la.
 - **Velocidade, "repete" e "muda a sua voz"** (BN-DEC-207): 29 jeitos de pedir entendidos sem IA. Em 27.375 textos guardados, só os nove "repete" e "fala de novo" passam por ordem, e só com a voz ligada. "Repita" fica de fora: é palavra dele.
-- **Falar por cima (BN-DEC-215), em `echo.ts`.** O eco é a frase **na ordem**, e não qualquer palavra dela.
+- **Falar por cima (BN-DEC-215), em `echo.ts`.** O eco é a frase **na ordem**, e não qualquer palavra dela. Sai do texto que foi dito (`echoOf`): turma, número, nota e hora também como o microfone os escreve ("7D", "56", "9h15", "7,5").
   - O que não é dele e fica de pé por 0,4 s cala o robô, e nada do pedido se perde. A espera existe porque o microfone costuma errar a primeira palavra da voz dele e acertar em seguida.
   - Um "sim" por cima só vale quando a frase termina: grava nota, e um pedaço do eco nunca pode virar um.
   - Depois da frase, só o fim dela pode chegar atrasado ("na tela"). O que escolhe um dos botões da pergunta vale sempre (`isAnswer`).

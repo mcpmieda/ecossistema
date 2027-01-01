@@ -1,3 +1,4 @@
+import type { AloudV1 } from '../../../shared/teachers/aloud-v1';
 import type { ActionV1, AskedV1, AssistantActionV1 } from '../../../shared/teachers/assistant-v1';
 import { plainV1, withoutNamesV1 } from '../../../shared/teachers/names-v1';
 import {
@@ -82,6 +83,8 @@ export type Reading = {
   work?: ActionV1<'activity'>;
   /** To answer out loud from now on, or only here. */
   aloud?: boolean;
+  /** The same as the `line`, as the robot says it out loud; without it, it is only read. */
+  says?: AloudV1;
   line: string;
   cards: readonly Card[];
   /** What the answer is drawn from, when it has no page of its own (`living/`). */

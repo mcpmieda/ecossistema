@@ -20,6 +20,7 @@ import type {
   AssistantRequestV1,
   WhenV1,
 } from '../../../shared/teachers/assistant-v1';
+import type { AloudV1 } from '../../../shared/teachers/aloud-v1';
 import type { MomentV1 } from '../../../shared/teachers/moment-v1';
 import { plainV1 as plain } from '../../../shared/teachers/names-v1';
 import {
@@ -74,6 +75,8 @@ import { browserDictation } from './dictation';
 import { AloudButton } from './aloud/aloud-button';
 import { earsBeside } from './aloud/echo';
 import { mouthOf } from './aloud/mouth';
+import type { OnPage as ToSay } from './aloud/say';
+import { openedSaid } from './aloud/told';
 import { useAloud, type Aloud } from './aloud/use-aloud';
 import { browserEars } from './live/browser-ears';
 import type { Lost } from './live/ears';
@@ -192,9 +195,14 @@ const EMPTY = {
   from: 0,
   last: [],
 } as const;
-/** How many of the grades that wait are of who already has another. */
-const changedIn = ({ marks, part }: Shown, students: readonly Student[]): number =>
-  students.filter((one) => marks.has(one.id) && (markOf(one, part) ?? null) !== null).length;
+/** The only grade that waits, with the one there is in its place; null of more of them, or of none. */
+function onlyMark({ marks, wrong, part }: Shown, students: readonly Student[]): ToSay['mark'] {
+  const [[id, to] = [], ...others] = marks;
+  const student = others.length + wrong.size ? undefined : students.find((one) => one.id === id);
+  return student && to !== undefined
+    ? { student: student.id, from: markOf(student, part) ?? null, to }
+    : null;
+}
 /** With a grade still to be saved or put right. */
 const waits = (shown: Shown | null): shown is Shown =>
   shown !== null && shown.marks.size + shown.wrong.size + shown.doubts.length > 0;
@@ -335,6 +343,8 @@ type Answer = {
   lesson?: NonNullable<Reading['lessons']>;
   /** It is to answer out loud from now on, or only here. */
   aloud?: boolean;
+  /** The same as the line, out loud. */
+  says?: AloudV1;
   /** How a class would sit, seen in its map while it waits for a yes. */
   plan?: { group: string; seats: Arrangement };
 };
@@ -1206,6 +1216,7 @@ export function useAssistant({
       onOpen({ group: target.id, page: pageOf(target), isFromTop: true });
       remember(text, null, line);
       close();
+      setAnswer({ ...REST, says: openedSaid(null, target) });
       return cameOf(line, read, true);
     }
     const lost = lostLine(read, text);
@@ -1232,7 +1243,7 @@ export function useAssistant({
   /** While a new activity waits in its card, over the page, nothing else is changed nor opened: what was only asked is
    * answered. */
   const besideWork = (text: string, its: Reading, read: Read): Came => {
-    const { line, cards, marks, doubts, booking, plan } = its;
+    const { line, cards, marks, doubts, booking, plan, says } = its;
     if (!line || booking || plan || marks.length + doubts.length > 0)
       return fail(WORK_FIRST, read, true);
     setAnswer({
@@ -1240,6 +1251,7 @@ export function useAssistant({
       line: withNames(line, grades),
       cards: cards.map((card) => ({ ...card, label: withNames(card.label, grades) })),
       read: true,
+      says,
     });
     remember(text, read.did, line);
     return cameOf(line, read, true);
@@ -2135,6 +2147,8 @@ export function useAssistant({
         ? { ...asked, open: { ...open, class: aim.target.id } }
         : asked;
     const { booking, marks, doubts } = reading;
+    // It is on its way while the page is drawn.
+    MOUTH.bring(reading.says);
     const other = classFor(reading);
     if (booking) {
       const isAny = booking.gives && !other && !isClassSaid;
@@ -2152,7 +2166,7 @@ export function useAssistant({
     return land(reading, isGrades && reading.part ? { ...there, part: reading.part } : there);
   };
   /** An answer with no page of its own has one drawn for it, and the robot only says what it is. */
-  const draw = ({ line, cards }: Reading, draws: Draws): Done => {
+  const draw = ({ line, cards, says }: Reading, draws: Draws): Done => {
     show(null);
     const step = openAnswer(draws.action);
     // The page says it all: beside it there is only what else may be seen.
@@ -2163,8 +2177,9 @@ export function useAssistant({
         cards: cards.map((card) => ({ ...card, label: withNames(card.label, grades) })),
         goes: 'resposta',
         step,
+        says,
       });
-    else rest();
+    else setAnswer({ ...REST, says: says ?? { say: 'shown' } });
     return { said: line };
   };
   /** One of the ways to book, to be touched. */
@@ -2315,6 +2330,7 @@ export function useAssistant({
         : SCHOOL.terms.find(({ id }) => id === open?.term)?.name;
     const plain = opened ? `${nameOf(target)}, ${opened}.` : 'Pronto.';
     const line = (lens === 'ajuda' ? helpLine(target, students, term) : reading.line) || plain;
+    const opening = openedSaid(goes, goes || open?.class ? target : null);
     setAnswer({
       kind: 'said',
       line: withNames(line, grades),
@@ -2327,6 +2343,7 @@ export function useAssistant({
       rooms,
       lesson: reading.lessons,
       aloud: reading.aloud,
+      says: line === plain ? opening : reading.says,
       // A page that opens is its own answer, and one with something to choose waits for it.
       read: !stays && (cards.length > 0 || (reading.page === null && line !== plain)),
     });
@@ -3118,7 +3135,10 @@ export function AssistantBar({
       draft: work.draft,
       found: shown?.found.size ?? 0,
       marks: shown?.marks.size ?? 0,
-      changed: shown ? changedIn(shown, assistant.known.grades[shown.group]!) : 0,
+      mark: shown && onlyMark(shown, assistant.known.grades[shown.group]!),
+      doubt: shown?.doubts[0]?.students.flatMap(
+        (id) => assistant.known.grades[shown.group]!.find((one) => one.id === id) ?? [],
+      ),
       isMoved: shown?.undone !== undefined,
     },
     {
