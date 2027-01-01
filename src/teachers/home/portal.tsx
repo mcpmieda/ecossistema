@@ -30,6 +30,7 @@ import {
   termNow,
   whenIs,
   type Part,
+  type ClassTerm,
   type SchoolClass,
   type Student,
   type Term,
@@ -271,6 +272,12 @@ function StudentDrawer({
   );
 }
 
+/** The assessment that is typed one student at a time, where that is done and while the class takes grades. */
+const typedOf = (isHere: boolean, here: ClassTerm, group: SchoolClass, id: string | null) =>
+  isHere && takesGrades(here, group)
+    ? [...here.parts, here.parallel].find((item) => item?.id === id)
+    : undefined;
+
 /**
  * The teachers' portal opening on the lesson of now, on stage, with the classroom, the grade sheet
  * and the week in their own pages.
@@ -492,10 +499,7 @@ export function HomePortal({
   const students = grades[group.id]!;
   const classes = classesBeside(group);
   const current = currentLesson(now)?.group.id;
-  const typedPart =
-    phone && tab === 'notas' && takesGrades(here, group)
-      ? [...here.parts, here.parallel].find((item) => item?.id === oneByOne)
-      : undefined;
+  const typedPart = typedOf(phone && tab === 'notas', here, group, oneByOne);
   const typing = typedPart !== undefined;
   const hasRobot = !typing && SCHOOL.assistant.on;
   const besideRoom = !phone && ['sala', 'notas'].includes(tab);
