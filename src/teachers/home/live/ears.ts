@@ -7,6 +7,8 @@ export type Heard = {
   others: readonly string[];
   /** All that was said until now is in the text: nobody spoke after it, and nothing is being written down. */
   isWhole: boolean;
+  /** Whoever writes it down says that the sentence is over. */
+  isOver: boolean;
   /** What writing it down cost, in millionths of a dollar. */
   cost: number;
 };

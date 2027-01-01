@@ -162,10 +162,12 @@ export function classIn(
   }
   const { subject, rest } = subjectIn(whole);
   const ofLabel = SCHOOL.classes.filter((group) => group.label === label);
+  const wanted = subject ?? open.subject;
+  const own = ofLabel.find((group) => group.subject === wanted);
+  // "Abre Arte", with a class that has none in sight, is of the first one that has it, as the tab of the subject.
+  const first = said ? undefined : SCHOOL.classes.find((group) => group.subject === subject);
   return {
-    group: subject
-      ? ofLabel.find((group) => group.subject === subject)
-      : (ofLabel.find((group) => group.subject === open.subject) ?? ofLabel[0]),
+    group: own ?? (subject ? first : ofLabel[0]),
     label: subject ? `${label} de ${subjectName(subject)}` : label,
     rest,
     isSaid: said !== undefined,

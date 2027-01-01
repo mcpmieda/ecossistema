@@ -196,7 +196,7 @@ export function listener(
  * `isRead` it is not all of it, and somebody else has to read it. */
 type Alone = { isRead: boolean; reading: Reading | string | null; did: AssistantActionV1 | null };
 /** Nothing but a page to open. */
-const isPage = ({ page, open, lens, marks, doubts, booking }: Reading) =>
+export const isPage = ({ page, open, lens, marks, doubts, booking }: Reading) =>
   (page ?? open ?? lens) !== null && !booking && marks.length + doubts.length === 0;
 const SMALL = new Set('e a o as os da de do na no aqui'.split(' '));
 /** "E hoje?", "e da semana?", "da escola?": with one word of its own, it goes on from the answer before. */

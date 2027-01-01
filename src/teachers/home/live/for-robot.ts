@@ -184,6 +184,11 @@ const ALSO = asWords(
 );
 /** Where somebody sits: said of them, it is no order to them. */
 const OF_SEATS = asWords('lugar|carteira|cadeira|fila|fileira|lado|atras|frente|fundo|mapa');
+/** What is seen, and who was spoken of: "dele", "essa tela". */
+const ON_PAGE = asWords(
+  'tela|pagina|lista|del[ea]s?|ess[ae]s?|ver|desc[a-z]+|sob[ea]|rol[ae]|volt[a-z]+|robo',
+);
+const NAMED_IN = new RegExp(NAMED.source, 'u');
 /** Somebody spoken of, "a Camila", "do Davi", and not spoken to. */
 const OF_SOMEBODY = /(?<![a-z])(?:[dn]?[oa]|pr[oa]|com) \{/iu;
 const POINTS = /(?<![:\d])\d{1,2}(?:[.,]\d+)?(?![\d}:])/gu;
@@ -244,12 +249,24 @@ function isRequest(text: string, said: string, hearing: Hearing): boolean {
     (isOrder && isOfPart)
   );
 }
-/** For as long as this, what is said may go on from the answer before. */
+/** For as long as this, whoever asked something is still talking with the robot. */
 const GOING_ON_MS = 60_000;
+const isTalking = ({ isAsked, isWaiting, sinceLast }: Now) =>
+  isAsked || isWaiting || sinceLast < GOING_ON_MS;
+/** Any sign that it is of the page, while they talk: an order, a question, somebody or something that the robot knows. */
+function hasSign(text: string, said: string, { heard, aim }: Hearing): boolean {
+  const clean = wordsOf(text);
+  return (
+    [ORDERS, OF_PAGE, ON_PAGE].some((some) => some.test(said)) ||
+    [THINGS, ALSO].some((some) => some.test(clean)) ||
+    NAMED_IN.test(heard.said.masked) ||
+    partIn(text, aim.term) !== undefined
+  );
+}
 /** Whether it goes on from what is on the page or, with no word that could be of anything else, answers it. */
-function isNext(said: string, { isAsked, isWaiting, sinceLast }: Now): boolean {
+function isNext(said: string, { isAsked }: Now): boolean {
   const words = said.split(' ');
-  if (words.length > SHORT || !(isAsked || isWaiting || sinceLast < GOING_ON_MS)) return false;
+  if (words.length > SHORT) return false;
   const isKnown = (one: string) =>
     [AROUND, AGAIN, ANSWERS].some((some) => some.has(one)) || THINGS.test(one) || /^\d/u.test(one);
   return NEXT.test(said) || (isAsked && words.every(isKnown));
@@ -267,6 +284,7 @@ export function meantBy(text: string, hearing: Hearing, now: Now): Meant {
   if (isOnly(words, SOUNDS)) return 'murmur';
   if (isOnly(words, AGREES, SOUNDS)) return now.isAsked ? 'ask' : 'murmur';
   if (isRequest(text, said, hearing) || TO_ROBOT.test(said)) return 'ask';
+  if (isOfRoom(text, hearing) || !isTalking(now)) return 'room';
   const rest = bare(hearing.heard.said.masked.replace(NAMED, ' '));
-  return !isOfRoom(text, hearing) && isNext(rest, now) ? 'ask' : 'room';
+  return isNext(rest, now) || hasSign(text, said, hearing) ? 'ask' : 'room';
 }

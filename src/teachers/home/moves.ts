@@ -41,10 +41,13 @@ function goBack(): void {
   else location.hash = 'hoje';
 }
 
-export const isMove = (said: string) => [START, END, DOWN, UP, BACK].some((way) => way.test(said));
-/** Goes where it was told to, by its words alone (`plain`); false when they ask for something else. */
+/** Which of them was said, by its words alone (`plain`): -1 when they ask for something else. */
+export const moveIn = (said: string) =>
+  [START, END, DOWN, UP, BACK].findIndex((way) => way.test(said));
+const howToGo = () => (reducedMotion() ? 'auto' : 'smooth');
+/** Goes where it was told to; false when it was told something else. */
 export function moves(said: string): boolean {
-  const behavior = reducedMotion() ? 'auto' : 'smooth';
+  const behavior = howToGo();
   const by = (way: number) =>
     scrollBy({ top: way * seen() * (A_LITTLE.test(said) ? SOME : MOST), behavior });
   if (START.test(said)) scrollTo({ top: 0, behavior });
@@ -54,4 +57,24 @@ export function moves(said: string): boolean {
   else if (BACK.test(said)) goBack();
   else return false;
   return true;
+}
+
+/** As long as a page may take to be there, and what is left around a piece of it. */
+const COMES_MS = 4000;
+const ROUND = 12;
+/** Brings a piece of the page whole into sight, over the box of the robot; from its top, when it does not fit. */
+export function bringInSight(where: string): void {
+  const until = performance.now() + COMES_MS;
+  const look = () => {
+    const piece = document.querySelector(where)?.getBoundingClientRect();
+    if (piece) {
+      const bar = document.querySelector('.shell-topbar')?.getBoundingClientRect().bottom ?? 0;
+      const over = piece.top - Math.max(0, bar) - ROUND;
+      const under = piece.bottom + ROUND - seen();
+      if (over < 0 || under > 0)
+        scrollBy({ top: over < 0 ? over : Math.min(over, under), behavior: howToGo() });
+    } else if (performance.now() < until) requestAnimationFrame(look);
+  };
+  // By the second frame the page that opens took the place of the one before.
+  requestAnimationFrame(() => requestAnimationFrame(look));
 }

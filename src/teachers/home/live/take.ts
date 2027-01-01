@@ -9,18 +9,23 @@ export type LiveRead = {
   hearing: Hearing | null;
   /** All of it is understood here. */
   isClear: boolean;
+  /** And it changes nothing: to open, to show, to answer. */
+  isFree: boolean;
+  /** What it is, for the same said in more words to be known: "abre o 7A", "abre o 7A pra mim". */
+  what: string;
 };
 /** What is done with something that was heard while it is live. */
 export type Taken =
-  /** To be obeyed, with what was said right before it when it only goes on from it. */
-  | { do: 'ask'; text: string }
+  /** To be obeyed, with what was said right before it when it only goes on from it; `isInstead` of what was done before
+   * the request was over. */
+  | { do: 'ask'; text: string; isInstead?: boolean }
   /** Said to somebody else, it seems: it is shown, and is a touch away. */
   | { do: 'show'; text: string }
   /** "Sim", said in a room full of people, puts no grade in: it takes the word. */
   | { do: 'confirm' }
   | { do: 'hold' | 'end' | 'stop' | 'nothing' };
 type Now = {
-  read: (text: string) => LiveRead;
+  read: (text: string, instead?: string | null) => LiveRead;
   /** The robot asked something. */
   isAsked: boolean;
   /** Grades wait to be saved. */
@@ -29,6 +34,8 @@ type Now = {
   sinceLast: number;
   /** What was taken a moment before. */
   before: string | null;
+  /** What was done already of this same request, which went on. */
+  instead: string | null;
 };
 const YES_ALONE =
   /^(?:sim|t[áa](?: bom)?|ok|certo|isso(?: mesmo)?|é|pode|confirm\p{L}*|beleza)[\s.!]*$/iu;
@@ -49,7 +56,23 @@ function shortOf(said: string, { isAsked, isWaiting, sinceLast }: Now): Taken | 
   }
   return THANKS_ALONE.test(said) && !isSoon ? { do: 'nothing' } : null;
 }
+/** What went on after it was done: all of it in the place of what was done, or what was said after that, as a request
+ * of its own. */
+function wentOn(said: string, instead: string, now: Now): Taken {
+  const isSame = said.toLowerCase().startsWith(instead.toLowerCase());
+  const more = isSame ? said.slice(instead.length).trim() : '';
+  const text = asAsked(said);
+  const whole = now.read(text, instead);
+  const isToRoom = whole.hearing !== null && isOfRoom(text, whole.hearing);
+  if (whole.isClear && !isToRoom && !orderIn(more || said))
+    return whole.what === now.read(asAsked(instead), instead).what
+      ? { do: 'nothing' }
+      : { do: 'ask', text, isInstead: true };
+  if (more && !goesOn(more)) return takenOf(more, { ...now, before: instead, instead: null });
+  return isToRoom ? { do: 'show', text } : { do: 'ask', text, isInstead: true };
+}
 export function takenOf(said: string, now: Now): Taken {
+  if (now.instead) return wentOn(said, now.instead, now);
   const short = shortOf(said, now);
   if (short) return short;
   const text = asAsked(said);

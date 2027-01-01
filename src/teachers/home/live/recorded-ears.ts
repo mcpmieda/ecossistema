@@ -83,6 +83,7 @@ export function recordedEars(): LiveEars | null {
         .trim(),
       others: [],
       isWhole: waiting === 0 && !hasMore,
+      isOver: false,
       cost,
     });
   const write = async () => {

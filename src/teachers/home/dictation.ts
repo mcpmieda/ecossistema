@@ -37,7 +37,9 @@ export type Dictation = {
 };
 
 /** The likeliest first. */
-type Heard = { isFinal: boolean; 0: { transcript: string } } & ArrayLike<{ transcript: string }>;
+type Heard = { isFinal: boolean; 0: { transcript: string; confidence?: number } } & ArrayLike<{
+  transcript: string;
+}>;
 export type Recognition = {
   lang: string;
   continuous: boolean;
