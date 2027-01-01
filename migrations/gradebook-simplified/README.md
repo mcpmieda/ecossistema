@@ -200,4 +200,4 @@ Aditiva: nada muda nos cinco esquemas da escola. **Aplicar antes** do deploy, de
 
 ## 0051 — Compartilhados com você, do OneDrive (01/01/2027)
 
-`0051_cloud_shared_v1.sql` (BN-DEC-195) cria `nuvem_indice` (as pastas do OneDrive e o que tem compartilhamento próprio, só por id, com as contas da escola a quem está compartilhado) e `nuvem_leitura` (até onde a leitura foi). Nada disso autoriza acesso nem vai para a cópia de segurança: se sumir, o Centro lê de novo. O ano de teste não usa. Aditiva. **Aplicar antes** do deploy, depois da `0048`.
+`0051_cloud_shared_v1.sql` (BN-DEC-195) cria `nuvem_indice` (as pastas do OneDrive e o que tem compartilhamento próprio, só por id, com as contas da escola a quem está compartilhado) e `nuvem_leitura` (até onde a leitura foi). Nada disso autoriza acesso nem vai para a cópia de segurança: se sumir, o Centro lê de novo. O ano de teste não usa, mas uma cópia nova leva `nuvem_indice` junto: some-a à lista de `ano_teste.copiar_tabela_v1` na próxima migration que mexer ali. Aditiva. **Aplicar antes** do deploy, depois da `0048`. **Aplicada em produção em 01/01/2027** (`20270101050706`), antes do deploy do #1875.
