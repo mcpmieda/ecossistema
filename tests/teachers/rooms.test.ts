@@ -1,9 +1,9 @@
 import './invented-school';
 import { PerspectiveCamera, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
-import { desksOf, planOf, seatsFor, type Point } from '../../src/teachers/home/plans';
+import { bareDesk, desksOf, planOf, seatsFor, type Point } from '../../src/teachers/home/plans';
 import { CAMERA, landingIn, SCHOOL_ROOMS } from '../../src/teachers/home/school-rooms';
-import { seated, seatName } from '../../src/teachers/home/seating';
+import { freeDesks, seated, seatName } from '../../src/teachers/home/seating';
 import {
   hasStarted,
   levelIn,
@@ -103,6 +103,36 @@ describe('the eight rooms', () => {
         expect(y).toBeLessThan(105);
       }
     }
+  });
+});
+
+describe('the desks nobody sits at', () => {
+  it('are all but the ones with a student, and the sheriff’s is always one of them', () => {
+    const desks = desksOf(3);
+    const free = freeDesks(seated([], students(24), desks));
+    expect(free).toHaveLength(desks.seats - 24);
+    expect(free).toContain(desks.sheriff);
+    expect(freeDesks(seated([], students(40), desks))).toEqual([desks.sheriff]);
+  });
+  it('are bare from wherever a room with desks is seen, each one in its own place', () => {
+    for (const room of ROOMS)
+      for (const view of ['door', 'phone', 'above'] as const) {
+        const plan = planOf(room, view);
+        // The chairs of rooms 7 and 8 never had anything on them.
+        expect(Boolean(plan.bare)).toBe(room < 7);
+        expect(Boolean(plan.cell)).toBe(room < 7);
+        if (!plan.bare) continue;
+        plan.seats.forEach(([x, y], seat) => {
+          const { column, row, left, top, wide, high } = bareDesk(plan, seat);
+          expect(row * 6 + column).toBe(seat);
+          // It is drawn in whole points, over the desk of whoever would sit there.
+          expect([left, top].every(Number.isInteger)).toBe(true);
+          expect((x / 100) * plan.width).toBeGreaterThan(left);
+          expect((x / 100) * plan.width).toBeLessThan(left + wide);
+          expect((y / 100) * plan.height).toBeGreaterThan(top);
+          expect((y / 100) * plan.height).toBeLessThan(top + high);
+        });
+      }
   });
 });
 

@@ -11,10 +11,10 @@ import {
 import type { SchoolClass, Student } from '../school';
 import { subjectName } from '../subjects';
 import { Face } from '../ui';
-import { RoomScreen, useStage } from './room';
+import { RoomPicture, RoomScreen, useStage } from './room';
 import star from './assets/estrela-xerife.webp';
 import { planOf, seatsFor, type Point } from './plans';
-import { seatName, type Desks, type Seating } from './seating';
+import { freeDesks, seatName, type Desks, type Seating } from './seating';
 import { nameIn } from './standing';
 
 /** From this many px a press on a student is a drag. */
@@ -201,7 +201,7 @@ export function SeatingMap({
             } as CSSProperties
           }
         >
-          <img className="tr-picture" src={view.light} alt="" draggable={false} />
+          <RoomPicture className="tr-picture" plan={view} free={freeDesks(seating)} />
           <RoomScreen
             view={view}
             group={group}
