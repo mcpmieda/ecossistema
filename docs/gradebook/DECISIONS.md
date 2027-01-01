@@ -4606,6 +4606,22 @@ porão. [...] Eu quis saber se a professora tinha salas ou turmas no porão, se 
 - **O número da chamada na página viva**, pedido dele no mesmo dia ("coloque pequeno o número do aluno, para a gente falar o número caso não
   dê para falar o nome"): "o 30 do 6D" abre o aluno que está na tela.
 
+## BN-DEC-212 - O cartão do aluno desliza
+
+**Responsável, 01/01/2027,** com o print da folha do aluno no celular: "Melhorar esses cartões, deixar mais bonitos, botões de avançar maiores.
+Além disso, quero fazer eles tipo aquele deslizar do tinder, pra ir para o próximo aluno, ou anterior."
+
+- **Para a esquerda, o cartão segue o dedo e sai, e a pilha anda:** atrás dele se veem os dois próximos, com a cor da situação de cada um.
+  **Para a direita, o anterior volta por cima.** Solto antes do meio, desfaz; um empurrão rápido basta.
+- **A turma tem começo e fim:** no primeiro e no último o cartão resiste, e a pilha diminui. Antes, do último se voltava ao primeiro.
+- **O visual é o da página viva,** em todo o alto da tela: uma faixa baixa com a foto, o nome e a nota, na cor da situação. Embaixo, os três
+  trimestres, quanto falta, as faltas, cada nota num quadro e o lugar dele na turma. A primeira versão tinha a foto e a nota grandes; no mesmo
+  dia ele pediu a faixa menor, "para poder caber mais conteúdo", o X maior e a barrinha de cada nota acompanhando a curva do quadro.
+- **O mesmo efeito** nos botões, nas setas do teclado, com o mouse e pelo robô ("próximo", "passa", "volta um").
+- **Abre crescendo a partir do aluno tocado e fecha descendo,** em até um quarto de segundo. O voltar do celular fecha o cartão, mesmo depois de
+  passar por dez alunos, e deixa a Sala onde estava.
+- **Nota que não pode ser gravada como está** segura o cartão, para não se perder ao passar.
+
 ## BN-DEC-213 - Um agente só, com ferramentas, no lugar da ação por frase
 
 **Responsável, 01/01/2027:** "a IA precisa ser muito mais inteligente, pensar por conta própria e não ficar só voltada ao que a gente ensinou.

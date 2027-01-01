@@ -1,0 +1,674 @@
+/*
+ * The open student as a card of a pile: over the room on a phone, in a drawer over the other pages and at the side of
+ * the room and of the grades. It has the colours and the bars of the living page (`living/living.css`).
+ */
+.sc {
+  position: relative;
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  /* For the two behind. */
+  padding-top: 24px;
+  container-type: inline-size;
+  gap: 10px;
+}
+/* The cards are one over the other, all as high as the highest, for nothing to jump as they pass. */
+.sc-deck {
+  display: grid;
+  min-height: 0;
+  flex: 1;
+  outline: none;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+}
+.sc-card {
+  --ink: #17193f;
+  --quiet: #5c5f7e;
+  --muted: var(--quiet);
+  --foreground: var(--ink);
+  --accent: #2d3290;
+  --accent-foreground: #fff;
+  --focus: #4249c4;
+  --mist: #f2f4fb;
+  --paint: linear-gradient(140deg, var(--wall-light), var(--wall));
+  --lit: var(--navy);
+
+  position: relative;
+  display: flex;
+  overflow: hidden;
+  min-height: 0;
+  flex-direction: column;
+  border-radius: 24px;
+  background: #fff;
+  box-shadow: 0 0 12px rgb(5 8 40 / 0.35);
+  color: var(--navy);
+  grid-area: 1 / 1;
+  z-index: calc(3 - var(--deep));
+  transform-origin: 50% 0;
+  will-change: transform, opacity;
+}
+/* Each one behind is a little darker. */
+.sc-card::before {
+  position: absolute;
+  z-index: 7;
+  background: #05082a;
+  content: '';
+  inset: 0;
+  opacity: calc(clamp(0, var(--deep), 2) * 0.16);
+  pointer-events: none;
+  transition: opacity 0.25s;
+}
+[data-held] > .sc-card[data-at='1']::before {
+  opacity: 0;
+}
+/* What goes on under the foot fades into it. */
+.sc-card::after {
+  position: absolute;
+  height: 14px;
+  background: linear-gradient(rgb(255 255 255 / 0), #fff);
+  content: '';
+  inset: auto 0 0;
+  pointer-events: none;
+}
+.sc-card[data-level='below'] {
+  --paint: linear-gradient(140deg, #dc3d4c, #ad1f2d);
+}
+.sc-card[data-level='passing'] {
+  --paint: linear-gradient(140deg, #0e8355, #08593a);
+}
+/* Who it is, in the colour of how they are. It does not slide, and pulled down on a phone it closes. */
+.sc-card > header {
+  position: relative;
+  display: flex;
+  flex: none;
+  background: var(--paint);
+  color: #fff;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.sc-card > header .tp-face {
+  width: 26cqw;
+  max-width: 104px;
+  height: auto;
+  min-height: min(26cqw, 100px);
+  flex: none;
+  border-radius: 0;
+  background: #3a74bd;
+  color: #fff;
+  font-size: 30px;
+}
+.sc-card > header .tp-face img {
+  object-fit: cover;
+  pointer-events: none;
+}
+.sc-card > header > div {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  /* Of the ones behind only the colour is seen over it. */
+  padding: 12px 14px 11px 13px;
+}
+.sc-card h2 {
+  /* Beside the button that closes it. */
+  padding-right: 44px;
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: -0.035em;
+  line-height: 1.08;
+  overflow-wrap: break-word;
+  text-wrap: balance;
+}
+.sc-card > header p {
+  font-size: 12.5px;
+  font-weight: 500;
+  opacity: 0.9;
+}
+.sc-card > header .sc-sum {
+  display: grid;
+  align-items: baseline;
+  padding-top: 6px;
+  margin-top: auto;
+  gap: 6px;
+  grid-template-columns: auto auto minmax(0, 1fr);
+  opacity: 1;
+}
+.sc-sum strong {
+  font-size: 38px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 900;
+  letter-spacing: -0.06em;
+  line-height: 0.76;
+}
+.sc-sum small {
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.sc-sum .la-way {
+  --lit: #fff;
+
+  align-self: center;
+  margin-left: 4px;
+}
+/* A finger's size, and still while the cards go by under it. */
+.sc-close.button {
+  --button-bg: rgb(5 8 40 / 0.42);
+  --button-bg-hover: rgb(5 8 40 / 0.6);
+  --button-bg-pressed: rgb(5 8 40 / 0.6);
+  --button-fg: #fff;
+
+  position: absolute;
+  z-index: 6;
+  top: 29px;
+  right: 5px;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+}
+.sc-close svg {
+  width: 24px;
+  height: 24px;
+}
+
+.sc-body {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  padding: 10px 12px 14px;
+  gap: 9px;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  touch-action: pan-y;
+}
+[inert] > .sc-body {
+  overflow: hidden;
+}
+/* The three trimesters, with the one in sight lit. */
+.sc-terms {
+  display: grid;
+  padding: 0;
+  margin: 0;
+  gap: 6px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  list-style: none;
+}
+.sc-terms li {
+  position: relative;
+  display: flex;
+  height: 32px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 99px;
+  background: var(--mist);
+  font-size: 13px;
+  font-weight: 600;
+  gap: 6px;
+}
+.sc-terms li:has([aria-current]) {
+  background: var(--navy);
+  color: #fff;
+}
+.sc-terms li[data-ahead='true'] {
+  color: var(--quiet);
+}
+.sc-terms b {
+  order: 1;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+}
+.sc-terms :is(i, small) {
+  display: none;
+}
+.sc-terms button {
+  position: absolute;
+  border-radius: 99px;
+  /* As tall as a finger needs. */
+  inset: -6px 0;
+}
+/* What is missing and, at its side, the absences. */
+.sc-facts {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.sc-facts p,
+.sc-moved,
+.sc-line {
+  padding: 8px 12px 9px;
+  border-radius: 16px;
+  background: var(--mist);
+  font-size: 13.5px;
+  font-weight: 500;
+  line-height: 1.3;
+}
+.sc-card :is(.sc-facts, .sc-moved) b {
+  display: block;
+  font-weight: 800;
+}
+.sc-facts span {
+  display: block;
+  white-space: nowrap;
+}
+.sc-facts [data-many='true'] {
+  background: color-mix(in srgb, var(--crimson) 12%, #fff);
+  color: #a81c2b;
+}
+.sc-line {
+  display: flex;
+  min-height: 92px;
+  max-height: 280px;
+  flex: 3 0 auto;
+  flex-direction: column;
+}
+.sc-line h3 {
+  margin-bottom: 4px;
+  font-size: 13.5px;
+  font-weight: 800;
+}
+.sc-line .la-line {
+  min-height: 30px;
+}
+.sc-line p {
+  margin-top: 5px;
+}
+
+/* Each grade on its own tile, as full along the foot as what was got of it: the foot goes up the round corners with
+ * the tile, thinner and thinner, as the border of only one side does. */
+.tr-marks {
+  display: grid;
+  flex: 1 0 auto;
+  padding: 0;
+  margin: 0;
+  gap: 8px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  list-style: none;
+}
+.tr-marks li {
+  position: relative;
+  display: grid;
+  overflow: hidden;
+  align-items: center;
+  padding: 8px 6px 11px 12px;
+  border-radius: 16px;
+  background: var(--mist);
+  gap: 5px 7px;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-rows: 1fr auto;
+}
+/* As the teacher named it, in as many lines as it takes. */
+.tr-marks li > span {
+  font-size: 13.5px;
+  font-weight: 700;
+  grid-column: 1 / -1;
+  letter-spacing: -0.015em;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+.tr-marks li:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+.tr-marks li > .button {
+  order: 1;
+  margin: -4px 0;
+  color: var(--quiet);
+}
+.tr-marks li > div {
+  display: grid;
+}
+.tr-marks :is(.tp-field, em) {
+  width: 68px;
+}
+.tr-marks .tp-field {
+  height: 36px;
+  font-size: var(--typed);
+  font-weight: 800;
+}
+.tr-marks li[data-level='below'] {
+  --lit: var(--crimson);
+}
+.tr-marks li[data-level='passing'] {
+  --lit: #0f8a59;
+}
+/* Only to be read. */
+.tr-marks .tp-field:read-only {
+  background: none;
+  box-shadow: none;
+  color: var(--lit);
+  text-align: left;
+}
+.tr-marks em {
+  align-self: center;
+  color: var(--quiet);
+  font-size: 12.5px;
+  font-style: normal;
+}
+.tr-marks small {
+  color: var(--quiet);
+  font-size: 12.5px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.tr-marks i,
+.tr-marks i::before {
+  position: absolute;
+  border-radius: inherit;
+  box-shadow: inset 0 -4px rgb(24 29 98 / 0.1);
+  inset: 0;
+  pointer-events: none;
+}
+.tr-marks i {
+  /* Begun and not full, it ends where the foot is straight. */
+  --end: calc(18px + var(--share) * (100% - 36px));
+}
+.tr-marks i::before {
+  box-shadow: inset 0 -4px var(--lit);
+  clip-path: inset(0 calc(100% - var(--end) + 2px) 0 0);
+  content: '';
+}
+/* Its round end. */
+.tr-marks i::after {
+  position: absolute;
+  background: radial-gradient(
+    circle at calc(var(--end) - 2px) calc(100% - 2px),
+    var(--lit) 1.7px,
+    transparent 2.05px
+  );
+  content: '';
+  inset: 0;
+}
+.tr-marks [data-full='true'] i::before {
+  clip-path: none;
+}
+.tr-marks [data-full='true'] i::after,
+.tr-marks [data-full='none'] i::before,
+.tr-marks [data-full='none'] i::after {
+  display: none;
+}
+.tr-marks .tp-answer {
+  top: 4px;
+  right: 4px;
+}
+
+.sc-year {
+  flex: 1 0 auto;
+  padding: 4px 0;
+  margin: 0;
+  list-style: none;
+}
+.sc-year li {
+  position: relative;
+  grid-template-rows: auto minmax(92px, 1fr) auto auto;
+  gap: 5px 0;
+}
+.sc-year b {
+  font-size: 24px;
+}
+.sc-year small {
+  margin-top: -6px;
+  color: var(--quiet);
+  font-size: 12.5px;
+}
+.sc-year button {
+  position: absolute;
+  border-radius: 14px;
+  inset: -6px;
+}
+
+/* Under the thumb: who comes. */
+.sc-steps {
+  display: grid;
+  flex: none;
+  align-items: center;
+  color: #fff;
+  gap: 8px;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+}
+.sc-steps > p {
+  color: rgb(255 255 255 / 0.8);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.sc-steps > p b {
+  display: block;
+  color: #fff;
+  font-size: 21px;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  line-height: 1;
+}
+.sc-step.button {
+  --button-bg: var(--glass);
+  --button-bg-hover: var(--glass-lit);
+  --button-bg-pressed: var(--glass-lit);
+  --button-fg: #fff;
+
+  width: 100%;
+  height: 58px;
+  justify-content: space-between;
+  padding: 0 7px;
+  border-radius: 20px;
+  gap: 6px;
+}
+.sc-step.button--primary {
+  --button-bg: #fff;
+  --button-bg-hover: #e4e8ff;
+  --button-bg-pressed: #e4e8ff;
+  --button-fg: var(--navy);
+
+  flex-direction: row;
+}
+.sc-step.button--secondary > svg {
+  order: -1;
+}
+.sc-step > span:last-of-type {
+  overflow: hidden;
+  min-width: 0;
+  flex: 1;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  text-align: left;
+  text-overflow: ellipsis;
+}
+.sc-step small {
+  display: block;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0;
+  opacity: 0.8;
+}
+.sc-step .tp-face {
+  width: 36px;
+  height: 36px;
+  flex: none;
+}
+
+/* At the side of the room. */
+.tr-side > .sc {
+  position: absolute;
+  animation: sc-open 0.24s var(--ease);
+  max-height: 100%;
+  inset: 0 0 auto;
+}
+@container (width < 300px) {
+  .sc-card h2 {
+    font-size: 16px;
+  }
+  .sc-card > header > div {
+    padding: 12px 10px 10px;
+  }
+  .sc-card > header .sc-sum {
+    grid-template-columns: auto 1fr;
+  }
+  .sc-sum strong {
+    font-size: 30px;
+  }
+  .sc-sum .la-way {
+    margin-left: 0;
+    align-self: auto;
+    grid-column: 1 / -1;
+  }
+  .sc-body {
+    padding: 8px 8px 12px;
+    gap: 7px;
+  }
+  .sc-terms {
+    gap: 4px;
+  }
+  .sc-terms li {
+    font-size: 12px;
+    gap: 4px;
+  }
+  .sc-terms b {
+    font-size: 13px;
+  }
+  .sc-facts p,
+  .sc-moved,
+  .sc-line {
+    padding: 7px 10px 8px;
+    font-size: 12.5px;
+  }
+  .tr-marks {
+    gap: 6px;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .tr-marks li {
+    padding: 6px 6px 10px 10px;
+    gap: 0 6px;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+  }
+  .tr-marks li > span {
+    font-size: 13px;
+    grid-column: 1;
+  }
+  .tr-marks li > small {
+    grid-area: 2 / 1;
+  }
+  .tr-marks li > :is(div, em) {
+    grid-area: 1 / 2 / 3;
+  }
+  .tr-marks li > .button {
+    order: 0;
+    grid-area: 1 / 3 / 3;
+  }
+  .tr-marks :is(.tp-field, em) {
+    width: 62px;
+  }
+  .tr-marks .tp-field {
+    height: 34px;
+    font-size: 15px;
+  }
+  .sc-steps {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .sc-steps > p {
+    grid-column: 1 / -1;
+    grid-row: 1;
+  }
+  .sc-steps > p b {
+    display: inline;
+    font-size: 15px;
+  }
+  .sc-step .tp-face {
+    display: none;
+  }
+}
+
+/* With a keyboard over half of the phone, what is left is for the grades. */
+[data-keyboard] .sc :is(.sc-steps, .sc-terms, .sc-facts, .sc-line) {
+  display: none;
+}
+[data-keyboard] .tr-marks {
+  flex: none;
+}
+
+/* In the drawer there is only the pile, over the page. */
+.sc-backdrop {
+  background: rgb(8 11 50 / 0.9);
+}
+.drawer__dialog.tr-drawer {
+  --glass: #2b3180;
+
+  padding: 8px 8px max(10px, var(--under));
+  background: none;
+  box-shadow: none;
+}
+.tr-drawer .drawer__handle > * {
+  background: rgb(255 255 255 / 0.6);
+}
+/* From the top of the phone to the buttons, whoever it is of. */
+.tr-drawer[data-placement='bottom'] {
+  height: calc(100% - env(safe-area-inset-top) / 0.9);
+  max-height: none;
+  padding-top: 5px;
+}
+.tr-drawer .drawer__handle {
+  padding-bottom: 0;
+}
+/* The robot stands on the foot of the card, over the buttons. */
+.ta[data-corner='true'][data-react-aria-top-layer] {
+  --robot: 62px;
+  --beside: 70px;
+
+  z-index: 60;
+  bottom: calc(max(10px, var(--under)) + 72px);
+  left: 14px;
+}
+.ta[data-corner='true'][data-react-aria-top-layer][data-front='true'] {
+  z-index: 99;
+}
+.tr-drawer[data-robot='true'] .sc-body {
+  padding-bottom: 70px;
+}
+/* With the keyboard open it is over it, and out of the way of whoever types a grade. */
+[data-keyboard] .ta[data-corner='true'][data-react-aria-top-layer] {
+  bottom: calc(var(--keyboard) + 14px);
+}
+[data-keyboard] .ta[data-corner='true'][data-react-aria-top-layer]:not([data-writing='true']) {
+  visibility: hidden;
+}
+/* It comes up growing out of whoever was touched (`--from`), and goes down fading, in less time than the page behind it
+ * takes to light up. */
+.drawer__content .tr-drawer {
+  transform-origin: var(--from, 50% 60%);
+  transition:
+    translate 0.25s var(--ease),
+    scale 0.25s var(--ease),
+    opacity 0.16s ease-out;
+  will-change: translate, scale, opacity;
+}
+.drawer__content[data-entering] .tr-drawer {
+  opacity: 0;
+  scale: 0.82;
+  translate: 0 36px;
+}
+.drawer__content[data-exiting] .tr-drawer {
+  opacity: 0;
+  /* Pulled down, the library leaves it with no transition. */
+  transition:
+    translate 0.18s ease-in,
+    opacity 0.18s ease-in !important;
+  translate: 0 110px;
+}
+@keyframes sc-open {
+  from {
+    opacity: 0;
+    transform: translateY(24px) scale(0.94);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .drawer__content .tr-drawer,
+  .drawer__content[data-exiting] .tr-drawer {
+    transition: none !important;
+  }
+  .tr-side > .sc {
+    animation: none;
+  }
+}

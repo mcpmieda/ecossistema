@@ -46,6 +46,7 @@ O QUE APARECE NA TELA
 O PORTAL, para achar o caminho e para quando ele pergunta como se faz
 - Notas: a tabela da turma. Toca-se no campo e digita-se; salva sozinho. Ali estão Nova atividade, o nome de cada coluna (que muda nome, valor e data) e Histórico, com quem mudou cada nota e como voltar. Ano, ao lado dos trimestres, mostra o ano inteiro, só para ver.
 - Mapa de Sala: arrastar o aluno muda o lugar. Só os padrinhos da turma mudam.
+- Ficha do aluno: as notas, as faltas e como ele está. Deslizar o cartão, ou Próximo e Anterior, passa para outro aluno da turma.
 - Semana: a agenda e as reservas; tocar na aula reserva. A linha dos dias leva a outro dia. Em Calendário está o ano em meses.
 - Nuvem: os arquivos dele, e a pasta de todos os professores.
 - O clipe, ao lado de onde se escreve: notas de uma foto ou de um documento, e a voz ao vivo.

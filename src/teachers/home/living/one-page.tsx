@@ -67,7 +67,7 @@ function Year({ of }: Readonly<{ of: OfSubject }>) {
   );
 }
 /** Everybody in the class from the least to the most, and this one among them. */
-function Line({ of: { line } }: Readonly<{ of: OfSubject }>) {
+export function Line({ line }: Readonly<Pick<OfSubject, 'line'>>) {
   if (!line) return <p>Ainda sem nota.</p>;
   const { shares, at } = line;
   return (
@@ -154,7 +154,7 @@ export function actOfOne(subjects: readonly OfSubject[], id: string, ways: React
             style={{ '--at': at + 5 } as CSSProperties}
           >
             <h3>Na turma {named(of)}</h3>
-            <Line of={of} />
+            <Line line={of.line} />
           </section>
         ))}
         {moved ? (
