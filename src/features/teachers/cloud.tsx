@@ -546,9 +546,10 @@ function Teachers({
       }
     >
       {value.cloud.unread === null ? null : (
-        <p className="tpanel-note">
-          A Microsoft não diz ao portal com quem as pastas estão compartilhadas (resposta{' '}
-          {value.cloud.unread}): nenhuma se liga sozinha. Confirme cada uma.
+        // What it answered is for who looks after the system.
+        <p className="tpanel-note" data-answer={value.cloud.unread}>
+          A Microsoft não deixa ver com quem as pastas estão compartilhadas. Por isso nenhuma se
+          liga sozinha: confirme cada uma.
         </p>
       )}
       {teachers.length ? (

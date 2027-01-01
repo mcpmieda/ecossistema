@@ -101,7 +101,8 @@ it('has the folder of each teacher, whether the account opens it, and what was d
   // Of a folder that may be of somebody it is said too, and why Microsoft does not say it.
   expect((await rowOf('Paulo Nunes')).textContent).toContain('Não sei');
   expect((await rowOf('Paula Reis')).textContent).not.toContain('Não sei');
-  expect(screen.getByText(/resposta 403/u)).toBeTruthy();
+  const why = screen.getByText(/não deixa ver com quem/u);
+  expect([why.dataset.answer, why.textContent!.includes('403')]).toEqual(['403', false]);
   const changes = screen.getByRole('region', { name: 'O que mudou' });
   expect(changes.textContent).toContain('Secretaria Inventada, na pasta de Helena Duarte');
   expect(changes.textContent).toContain('mudou o nome de Prva.docx para Prova.docx');

@@ -361,7 +361,7 @@ O aplicativo alcança o OneDrive **inteiro** da Secretaria, também as planilhas
 | Enviar a um professor | aparece em "Compartilhados", só dentro do portal; o OneDrive não muda |
 | Mostrar a todos | o Centro escolhe uma pasta; a que tem, ou está dentro, da dos professores ou da lixeira é recusada, também quando a dos professores é trocada |
 
-**Compartilhados do próprio OneDrive:** ainda não aparecem no portal; o botão "Ver no OneDrive o que outras pessoas compartilharam" abre a página da Microsoft. Falta saber, no site, se a permissão do aplicativo (`Sites.Selected`) lê com quem cada item está compartilhado: quando não lê, o Centro mostra "Não sei" e, acima da lista, a resposta da Microsoft.
+**Compartilhados do próprio OneDrive:** ainda não aparecem no portal; o botão "Ver no OneDrive o que outras pessoas compartilharam" abre a página da Microsoft. Falta saber, no site, se a permissão do aplicativo (`Sites.Selected`) lê com quem cada item está compartilhado: quando não lê, o Centro mostra "Não sei" e diz isso acima da lista; o código da resposta fica no `data-answer` dessa linha.
 
 **De quem é cada pasta** (`pairsV1`): liga sozinha só quando está compartilhada com a conta de um único professor, e com o nome dele; só pelo nome, é sugestão. Pasta com "PROFESSOR" no começo do nome nunca é de ninguém. Conta que sai do grupo perde o acesso, e a pasta continua ligada a ela até a Secretaria trocar.
 
