@@ -251,7 +251,7 @@ it('#1744 Contas: finds who only has the SMS, and shows the QRs to sign in and t
     'Fábio Amostra',
     'Preview Local',
   ]);
-  expect(screen.getByText(/desliga o SMS a partir de 1º\/02\/2027/u)).toBeTruthy();
+  expect(screen.getByText(/A partir de 1º\/02\/2027 a Microsoft não aceita mais/u)).toBeTruthy();
   const panel = await openAccount(user, /Bruno Fictício/u);
   await user.click(within(panel).getByRole('button', { name: 'QR para o celular' }));
   // Read as a phone does: Microsoft's own address, the e-mail and nothing else.

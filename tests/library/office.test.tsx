@@ -46,6 +46,20 @@ it('duas linhas iguais do relatório aparecem as duas', async () => {
   expect(await screen.findAllByText('IRACEMA')).toHaveLength(2);
 });
 
+it.each([
+  ['2027-01-10', '2026-01-01'],
+  ['2027-03-01', '2027-01-01'],
+])(
+  'em %s o período começa em %s: antes das aulas, ainda é o ano de antes',
+  async (today, start) => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(`${today}T12:00:00-03:00`) });
+    render(<LibraryPage section="relatorios" />);
+    await choose('Empréstimos no período');
+    expect(await screen.findByLabelText('De')).toHaveProperty('value', start);
+    vi.useRealTimers();
+  },
+);
+
 it('o período só é pedido inteiro, e uma vez', async () => {
   render(<LibraryPage section="relatorios" />);
   await choose('Empréstimos no período');
