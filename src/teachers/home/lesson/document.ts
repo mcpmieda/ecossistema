@@ -222,6 +222,7 @@ async function documentWith(
   // The header has the same names for things as the document.
   const names = /<w:document([^>]*)>/u.exec(text)![1];
   const type = 'application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml';
+  const link = relation(PICTURE, 'image', `media/${PICTURE}.jpeg`);
   return withParts(
     blank,
     new Map<string, string | Bytes>([
@@ -238,7 +239,7 @@ async function documentWith(
       [`word/${HEADER}.xml`, `${DECLARED}<w:hdr${names}>${letterheadOf(picture)}</w:hdr>`],
       [
         `word/_rels/${HEADER}.xml.rels`,
-        `${DECLARED}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${relation(PICTURE, 'image', `media/${PICTURE}.jpeg`)}</Relationships>`,
+        `${DECLARED}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${link}</Relationships>`,
       ],
       [`word/media/${PICTURE}.jpeg`, picture],
     ]),
