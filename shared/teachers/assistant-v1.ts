@@ -48,6 +48,24 @@ export const MEASURES_V1 = [
   'missed',
 ] as const;
 export type MeasureV1 = { of: (typeof MEASURES_V1)[number]; part: string };
+export const SEAT_WAYS_V1 = [
+  'swap',
+  'beside',
+  'ahead',
+  'behind',
+  'desk',
+  'front',
+  'back',
+  'alphabetical',
+] as const;
+export type SeatMoveV1 = {
+  who: string;
+  to: (typeof SEAT_WAYS_V1)[number];
+  of: string;
+  /** From 1, the one by the door; and from the front, the first is 1. */
+  line: number;
+  desk: number;
+};
 /** What the teacher wants, before the page checks it against the classes. A class is as the page called it,
  * and a student "8A:4" or, when the name is of more than one, "8A:1|8A:2". Whatever was not said is empty
  * or zero. */
@@ -110,6 +128,10 @@ export type AssistantActionV1 =
       from: string;
       to: string;
     }
+  /** Who sits where in a class. Each of the `moves`, one after the other, puts `who` in the place of `of`, beside them,
+   * ahead of them or behind them, at a `desk` of a `line` (0 is any), in the first or the last row, or everybody in
+   * alphabetical order. With `asks` nobody goes anywhere: it says where `who` sits or, without them, who sits there. */
+  | { do: 'seat'; class: string; moves: SeatMoveV1[]; asks: boolean }
   | { do: 'book'; wish: string; day: number; class: string; gives: boolean }
   | {
       do: 'open';

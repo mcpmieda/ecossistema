@@ -81,12 +81,12 @@ function chosenOf(
 }
 /** "Sim" and "não", as they are said out loud: "é isso mesmo", "não, nenhum dos dois". */
 const IS_YES = setOf(
-  'sim ta isso exato exatamente certo claro ok aham uhum positivo pode certeza quis foi e eh reserva reservar reserve',
+  'sim ta isso exato exatamente certo claro ok aham uhum positivo pode certeza quis foi e eh reserva reservar reserve muda mudar troca trocar',
 );
 const AROUND_YES = setOf('mesmo bom ai por favor esse essa viu robo ser com eu dizer sera');
 const IS_NO = setOf('nao nenhum nenhuma nada negativo');
 const AROUND_NO = setOf(
-  `e eh era foi isso esse essa disso quis dizer eu outra outro coisa mesmo robo obrigado obrigada quero deixa pra la reserva reservar dos das
+  `e eh era foi isso esse essa disso quis dizer eu outra outro coisa mesmo robo obrigado obrigada quero deixa pra la reserva reservar muda mudar troca trocar dos das
   dois duas deles delas desses dessas`,
 );
 /** Whether it is a yes or a no, and nothing else. */
