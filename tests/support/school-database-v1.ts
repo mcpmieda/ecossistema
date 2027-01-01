@@ -255,6 +255,22 @@ export async function seedStudentV1(
   return uid;
 }
 
+/** Students of a class of 2020, which the school of the test does not have otherwise. */
+export async function seedFormerStudentsV1(
+  database: DatabaseV1,
+  names: readonly string[],
+): Promise<void> {
+  const students = names
+    .map((name, at) => `(${20200001 + at},2020,'${name}',gen_random_uuid())`)
+    .join();
+  await database.exec(`SET session_replication_role=replica;
+    INSERT INTO gradebook.turma(id,ano,codigo,nome,etapa,turno) VALUES (2020,2020,'6A','6º A',6,'M');
+    INSERT INTO gradebook.aluno(id,ano,nome,student_uid) VALUES ${students};
+    INSERT INTO gradebook.vinculo(ano,turma_id,numero,aluno_id)
+      SELECT 2020,2020,id-20200000,id FROM gradebook.aluno WHERE ano=2020;
+    SET session_replication_role=origin;`);
+}
+
 /** The Smecel registration of every student of the Banco that has none; without `birthYear`, one that
  * does not tell when the student was born. */
 export async function registerStudentsV1(
