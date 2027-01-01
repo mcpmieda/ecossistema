@@ -5,6 +5,7 @@ import {
   afterSchemaV1,
   askedSchemaV1,
   fitMomentV1,
+  freeWeeksV1,
   keepAfterV1,
   keepAskedV1,
 } from '../../../server/gradebook/application/teachers/asked-v1';
@@ -294,6 +295,26 @@ describe('the requests that are the same', () => {
       'foi a (palavra) quem reservou, ou o (palavra)',
     );
   });
+});
+
+it('tells how many cost nothing in each of the last weeks, this one the last, with none in the ones without any', async () => {
+  const weeks = async () => {
+    const all = await database().transaction((tx) => freeWeeksV1(tx));
+    expect(all).toHaveLength(12);
+    expect(new Set(all.map(({ week }) => new Date(week).getUTCDay()))).toEqual(new Set([1]));
+    return all.map(({ many, free }) => [many, free]);
+  };
+  const DAY = 86_400;
+  await keep({ by: 'page', cost: 0 });
+  await keep({ by: 'claude' });
+  await keep({ by: 'nobody' });
+  // A card is always free, and a file is another thing.
+  await keep({ by: 'page', from: 'card' });
+  await keep({ by: 'page', from: 'paper' });
+  await keep({ by: 'page', from: 'voice' }, { secondsAgo: 14 * DAY });
+  await keep({ by: 'page' }, { secondsAgo: 85 * DAY });
+  const none = (many: number) => new Array(many).fill([0, 0]);
+  expect(await weeks()).toEqual([...none(9), [1, 1], ...none(1), [3, 1]]);
 });
 
 describe('what there was around a request', () => {

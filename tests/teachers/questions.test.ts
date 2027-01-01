@@ -443,6 +443,89 @@ describe('more of a list, and what there is to ask for', () => {
   });
 });
 
+describe('what teachers asked and nobody here knew', () => {
+  const chosen = (action: AssistantActionV1 | null) =>
+    action?.do === 'ask' ? [action.line, ...action.choices] : action;
+  it('talks back to whoever talks to it, and leaves the classes out of it', () => {
+    const line = (said: string, more = {}) => {
+      const action = asked(fluent(said), null, '', more);
+      return action?.do === 'say' ? action.line : action;
+    };
+    for (const [starts, ...ways] of [
+      [
+        'Tudo certo por aqui',
+        'como você está?',
+        'tudo bem?',
+        'e aí, robô, tudo certo?',
+        'bom dia, tudo bem com você?',
+        'como vai você?',
+        'oi robô, beleza?',
+      ],
+      ['Estou aqui', 'você tá aí?', 'robô, tá me ouvindo?', 'alô?'],
+      ['Ainda não me deram um nome', 'qual é o seu nome?', 'como você se chama?'],
+      ['Fui feito aqui na escola', 'quem te fez?', 'quem foi que te criou?', 'quem fez você?'],
+    ] as const)
+      for (const said of ways)
+        expect([said, line(said)]).toEqual([said, expect.stringContaining(starts)]);
+    // After an answer it only takes it.
+    for (const said of ['tudo bem', 'tá certo'])
+      expect([said, line(said, { isGoingOn: true })]).toEqual([said, 'Certo! É só chamar.']);
+    expect(line('tudo bem?', { isGoingOn: true })).toMatch(/^Tudo certo/u);
+    for (const said of [
+      'tudo bem com a turma?',
+      'tá tudo certo com as notas?',
+      'qual é o nome dele?',
+      'quem fez a prova?',
+      'quem tá aí na sala?',
+    ])
+      expect([said, line(said)]).not.toEqual([said, expect.any(String)]);
+  });
+  it('is of how somebody went, after them', () => {
+    const last = asked('como está {6A:4}?');
+    for (const said of ['como foi o desempenho dela nesse trimestre?', 'e o rendimento dele?'])
+      expect([said, brief(said, last)?.slice(0, 2)]).toEqual([said, ['student', '{6A:4}']]);
+  });
+  it('asks of which class, when none is in sight', () => {
+    const away = { inSight: false };
+    expect(chosen(asked('quantas faltas tem nessa turma?', null, '', away))).toEqual([
+      'De qual turma?',
+      'Quantas faltas tem no 6A?',
+      'Quantas faltas tem no 8A?',
+      'Quantas faltas tem no 9A?',
+    ]);
+    expect(asked('o que você acha dessa turma?', null, '', away)).toBeNull();
+  });
+  it('says what the teacher teaches, when it is asked to open something else', () => {
+    for (const said of ['abre arte', 'abre redação para mim', 'abrir a disciplina de arte'])
+      expect(chosen(asked(said))).toEqual([
+        expect.stringMatching(/^Você não dá aula de (?:Arte|Redação), só de Português\./u),
+        'Abre o 6A',
+        'Abre o 8A',
+        'Abre o 9A',
+      ]);
+    for (const said of ['abre português', 'conta uma história', 'arte foi bem no 6A?'])
+      expect([said, asked(said)]).toEqual([said, null]);
+  });
+  it('shows what was just told and, with nothing before, asks what to show', () => {
+    const last = asked('quem tá abaixo?');
+    const counted = asked('quantos alunos eu tenho?');
+    for (const said of [
+      'deixa eu ver na tela',
+      'mostre na tela',
+      'põe na tela',
+      'bota na tela',
+      'quero ver isso',
+      'desenha isso',
+    ])
+      for (const before of [last, counted])
+        expect([said, asked(said, before)]).toEqual([said, { ...before, open: true }]);
+    expect(asked('deixa eu ver na tela')).toMatchObject({
+      do: 'ask',
+      line: 'O que você quer ver?',
+    });
+  });
+});
+
 describe('the room', () => {
   const said = (text: string, last: AssistantActionV1 | null = null, named = '', more = {}) => {
     const action = asked(fluent(text), last, named, more);
@@ -727,7 +810,7 @@ describe('what the page knows by heart', () => {
     const here = 'quantos alunos eu tenho nessa turma?';
     expect(brief(here)?.slice(1, 4)).toEqual(['', '', 'size']);
     const [away, at8A] = [{ inSight: false }, asked('como está o', null, '8A')!];
-    expect(asked(here, null, '', away)).toBeNull();
+    expect(asked(here, null, '', away)).toMatchObject({ do: 'ask', line: 'De qual turma?' });
     expect(asked(here, at8A, '', away)).toMatchObject({ classes: ['8A'], of: 'size' });
     const there = { ...away, isGoingOn: true };
     expect(asked('quantos alunos tem?', at8A, '', there)).toMatchObject({ classes: ['8A'] });

@@ -172,7 +172,9 @@ describe('who is in some way', () => {
       'Não achei “maquete” no 1º trimestre.',
     );
     expect(readAction({ ...STUDENTS, when: '2' }, at)).toBe('O 2º trimestre ainda não começou.');
-    expect(readAction({ ...STUDENTS, classes: ['7C'] }, at)).toBe('Você não dá aula no 7º C.');
+    expect(readAction({ ...STUDENTS, classes: ['7C'] }, at)).toBe(
+      'Você não dá aula no 7º C. As suas são do 6º, do 8º e do 9º ano.',
+    );
     for (const one of Object.values(at.grades).flat()) one.absences = null;
     expect(readAction({ ...STUDENTS, of: 'absences' }, at)).toBe(
       'As faltas do mês ainda não chegaram.',
@@ -280,10 +282,10 @@ describe('what is counted, and of whom', () => {
     expect(readAction({ ...STUDENTS, of: 'change' }, at)).toBe(
       'Ainda não há dois trimestres para comparar.',
     );
-    expect(readAction({ ...STUDENTS, classes: ['6º ano'] }, at)).toBe(
-      'Você não dá aula no 6º ano.',
-    );
-    expect(notTheirs('7A de Redação')).toBe('Você não dá aula de Redação no 7º A.');
+    expect(readAction({ ...STUDENTS, classes: ['6º ano'] }, at)).toBe('No 6º ano você tem o 6A.');
+    expect(notTheirs('7º ano')).toMatch(/^Você não dá aula no 7º ano\. As suas são do 6º/u);
+    expect(notTheirs('6B')).toBe('Você não dá aula no 6º B. No 6º ano você tem o 6A.');
+    expect(notTheirs('7A de Português')).toMatch(/^Você não dá aula de Português no 7º A\./u);
     expect(
       readAction({ do: 'student', who: [], when: '', part: '', of: '', open: false }, at),
     ).toMatch(/^Diga o nome/u);

@@ -20,7 +20,7 @@ import {
   type Student,
 } from '../school';
 import { readAbsences, readHistory, readRecoveries, REFUSALS, saveChange } from '../server';
-import { withMark } from './assistant';
+import { withMark, written } from './assistant';
 import { newsOf } from './changes';
 import { deviceOwner, deviceStore } from './device';
 import {
@@ -33,20 +33,14 @@ import {
   type Place,
   type Value,
 } from './keeper';
+import type { Back, Done, Entry, Notebook } from './notebook';
+import { nameIn } from './standing';
 
 /** One grade typed, or all of a request: they go back together. */
-type Change = {
-  group: string;
-  part: string;
-  values: ReadonlyMap<string, Mark>;
-  /** When its last digit was typed, in ms. */
-  typed?: number;
-};
+type Change = { group: string; part: string; values: ReadonlyMap<string, Mark> };
 /** From one digit to the next of the same grade. */
 const DIGITS_MS = 3000;
 type Parts = Readonly<Record<string, readonly Part[]>>;
-/** How many changes the teacher can go back on. */
-const CHANGES = 30;
 
 const applied = (grades: Grades, { group, part, values }: Change): Grades => ({
   ...grades,
@@ -54,14 +48,6 @@ const applied = (grades: Grades, { group, part, values }: Change): Grades => ({
     values.has(student.id) ? withMark(student, part, values.get(student.id)!) : student,
   ),
 });
-/** Whether what was changed has the same grades in both. */
-const isSameIn = ({ group, part, values }: Change, before: Grades, now: Grades): boolean => {
-  const markIn = (grades: Grades, id: string) => {
-    const student = grades[group]?.find((item) => item.id === id);
-    return student && markOf(student, part);
-  };
-  return [...values.keys()].every((id) => markIn(before, id) === markIn(now, id));
-};
 const each = <Value>(value: (group: (typeof SCHOOL.classes)[number]) => Value) =>
   Object.fromEntries(SCHOOL.classes.map((group) => [group.id, value(group)] as const));
 /** Who is in the class and who left it, whose grades are typed the same way. */
@@ -107,11 +93,10 @@ export const UNSENT = {
 
 /** The grades and the activities as they are on the page, each change on its way to the school as it
  * is made, and what it replaced, so the teacher can go back. */
-export function useGrades(onTell: Tell) {
+export function useGrades(onTell: Tell, notebook: Pick<Notebook, 'add'>) {
   const [state, setState] = useState(() => ({
     grades: everyone(),
     parts: each(({ parts }) => parts) as Parts,
-    changes: [] as Change[],
     /** The final recoveries of each class that was opened; null when they could not be read. */
     recoveries: {} as Readonly<Record<string, ClassRecoveriesV1 | null>>,
   }));
@@ -183,11 +168,7 @@ export function useGrades(onTell: Tell) {
       store: deviceStore(),
       owner: deviceOwner(),
       onState: setSaving,
-      onNow: (place, now) => {
-        become([{ ...place, to: now }]);
-        // "Desfazer" would go back on the grade before this one, of somebody else.
-        show({ changes: [] });
-      },
+      onNow: (place, now) => become([{ ...place, to: now }]),
       termOf: ({ group, part }) => latest.current.parts[group]?.find(({ id }) => id === part)?.term,
       onRecoveries: showRecoveries,
     }),
@@ -240,15 +221,13 @@ export function useGrades(onTell: Tell) {
       location.reload();
       return false;
     }
-    const { grades: before, changes } = latest.current;
+    const { grades: before } = latest.current;
     openSchool(portal);
     const grades = withAbsences(everyone(), absences.current);
     show({
       grades,
       parts: each(({ parts }) => parts),
       recoveries: {},
-      // "Desfazer" goes on for what is as it was: the rest was typed over by somebody else.
-      changes: changes.filter((change) => isSameIn(change, before, grades)),
     });
     catchUp();
     void askAbsences();
@@ -271,6 +250,39 @@ export function useGrades(onTell: Tell) {
     const { grades } = latest.current;
     show({ grades: { ...grades, [group]: grades[group]!.filter(({ id }) => id !== student) } });
   };
+  /** What was changed, to go back on: `old` is what there was. What somebody else typed over since stays. */
+  const doneOf = ({ group, part, values: old }: Change, now: ReadonlyMap<string, Mark>): Done => {
+    const students = latest.current.grades[group]!;
+    const { label } = classOf(group);
+    const nameOfPart = () => latest.current.parts[group]?.find(({ id }) => id === part)?.name;
+    const name = nameOfPart() ?? 'avaliação';
+    const [only, ...others] = students.filter(({ id }) => old.has(id));
+    const many = `${old.size} notas de ${name}, do ${label}`;
+    const what = others.length
+      ? `as ${many}`
+      : `a nota de ${nameIn(only!, students)} em ${name}, do ${label}`;
+    const isAsLeft = ([id]: readonly [string, Mark]) =>
+      valueAt({ group, part, student: id }) === now.get(id);
+    const back = (): Back => {
+      if (!nameOfPart()) return { line: `Não desfiz: ${name} não está mais no ${label}.` };
+      const values = new Map([...old].filter(isAsLeft));
+      const again = () => {
+        setMarks(group, part, new Map([...values.keys()].map((id) => [id, now.get(id)!])));
+      };
+      if (!values.size)
+        return { line: `Não mexi: ${what}, ${others.length ? 'mudaram' : 'mudou'} depois.` };
+      change({ group, part, values });
+      if (values.size < old.size)
+        return { line: `Desfiz ${values.size} das ${many}. As outras mudaram depois.`, again };
+      if (others.length) return { line: `Desfiz: ${what}, voltaram ao que eram.`, again };
+      const was = old.get(only!.id)!;
+      const went = was === null ? 'saiu' : `voltou a ${written(was)}`;
+      return { line: `Desfiz: ${what}, ${went}.`, again };
+    };
+    return { what, group, part, back, isOver: () => ![...old].some(isAsLeft) };
+  };
+  /** The grade that is being typed. */
+  const typing = useRef<{ entry: Entry; old: Change; at: number } | null>(null);
   /** Whether any of them was another before. */
   const setMarks = (
     group: string,
@@ -280,19 +292,19 @@ export function useGrades(onTell: Tell) {
   ): boolean => {
     const old = change({ group, part, values });
     if (!old) return false;
-    const { changes } = latest.current;
-    const typed = isTyped ? performance.now() : undefined;
-    const last = changes.at(-1);
+    const { current: last } = typing;
+    const at = performance.now();
     // The digits of one grade are one change. What the robot puts in goes back to what was there, also typed.
     const isSame =
-      typed !== undefined &&
-      last?.typed !== undefined &&
-      typed - last.typed < DIGITS_MS &&
-      last.group === group &&
-      last.part === part &&
-      last.values.has([...values.keys()][0]!);
-    const before = isSame ? changes.slice(0, -1) : changes.slice(1 - CHANGES);
-    show({ changes: [...before, { ...(isSame ? last : old), typed }] });
+      isTyped &&
+      last !== null &&
+      at - last.at < DIGITS_MS &&
+      last.old.group === group &&
+      last.old.part === part &&
+      last.old.values.has([...values.keys()][0]!);
+    const from = isSame ? last.old : old;
+    const entry = notebook.add(doneOf(from, values), isSame ? last.entry : undefined);
+    typing.current = isTyped ? { entry, old: from, at } : null;
     return true;
   };
   const setRecovery = (group: string, student: string, term: TermIdV1, to: RecoveryMarkV1) => {
@@ -371,14 +383,5 @@ export function useGrades(onTell: Tell) {
       for (const [group, list] of Object.entries(parts)) classOf(group).parts = list;
       show({ parts: { ...latest.current.parts, ...parts } });
     },
-    undo: state.changes.length
-      ? () => {
-          const last = latest.current.changes.at(-1);
-          if (!last) return;
-          change(last);
-          show({ changes: latest.current.changes.slice(0, -1) });
-        }
-      : undefined,
-    forget: () => show({ changes: [] }),
   };
 }

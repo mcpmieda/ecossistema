@@ -433,6 +433,79 @@
   overflow-wrap: anywhere;
 }
 
+/* How many requests cost nothing each week: the number of the week that is looked at, and the weeks side by side, each
+   as tall as its share of the whole. */
+.tpanel-weeks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
+  padding: 0.2rem 0.4rem;
+}
+
+/* The last line keeps its place in a week without one before it: nothing moves from week to week. */
+.tpanel-weeks > p {
+  display: grid;
+  min-width: 11rem;
+  grid-template-rows: auto auto auto minmax(1lh, auto);
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+.tpanel-weeks strong {
+  color: var(--foreground);
+  font-size: 1.75rem;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+
+.tpanel-weeks > ul {
+  display: flex;
+  height: 4rem;
+  min-width: min(100%, 15rem);
+  max-width: 22rem;
+  flex: 1;
+}
+
+.tpanel-weeks li {
+  flex: 1;
+}
+
+.tpanel-weeks button {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  align-items: flex-end;
+  padding: 0 2px;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.tpanel-weeks button > span {
+  display: flex;
+  width: 100%;
+  max-width: 1.5rem;
+  height: 100%;
+  align-items: flex-end;
+  margin-inline: auto;
+  border-radius: 4px 4px 0 0;
+  background: color-mix(in oklab, var(--accent) 10%, transparent);
+}
+
+.tpanel-weeks button > span > span {
+  width: 100%;
+  min-height: 2px;
+  border-radius: inherit;
+  background: color-mix(in oklab, var(--accent) 45%, transparent);
+}
+
+.tpanel-weeks button[aria-pressed='true'] > span > span {
+  background: var(--accent);
+}
+
 /* OneDrive: the folder of a teacher, the one that has them all and the way to choose one. */
 .tcloud-folder,
 .tcloud-open {

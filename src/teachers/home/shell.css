@@ -122,6 +122,10 @@ body {
   background: #ff4d5e;
 }
 .th-top .button--ghost {
+  --button-bg-hover: rgb(255 255 255 / 0.18);
+  /* Also while what it opens is there: the light grey of any other page would hide it. */
+  --button-bg-pressed: var(--button-bg-hover);
+
   flex: none;
 }
 /* The year of the page: a plain number while it is the only one, and lit when it is not the one in course. */
