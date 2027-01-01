@@ -26,7 +26,7 @@ const AROUND = setOf(
 const KNOWN = [BACK, START, END, REST, LITTLE, AROUND, setOf('cima')];
 /** What has another thing done with it: a grade goes down too, somebody changes desks and a picture is sent. */
 const THINGS = asWords(
-  String.raw`notas?|medias?|pontos?|provas?|atividades?|trabalhos?|tarefas?|simulad[oa]s?|avaliac(?:ao|oes)|recuperacao|tri(?:mestre)?s?|ano|aulas?|salas?|faltas?|presencas?|ficha|boletim`,
+  'notas?|medias?|pontos?|provas?|atividades?|trabalhos?|tarefas?|simulad[oa]s?|avaliac(?:ao|oes)|recuperacao|tri(?:mestre)?s?|ano|aulas?|salas?|faltas|presencas?|ficha|boletim',
 );
 const OTHERS = asWords(
   String.raw`arquivos?|documentos?|pastas?|planilhas?|nuvem|cadeiras?|carteiras?|filas?|lugar(?:es)?|quem|qua(?:l|is)|quant[oa]s?|nao|volume|voz|\d+[a-h]?|sexto|setimo|oitavo|nono|(?:sob|sub|desc)\w+ (?:\w+ )?fotos?`,
