@@ -1,4 +1,5 @@
 import { GUESSES, listenerOf, microphone, REFUSED, rings, type Recognition } from '../dictation';
+import { since } from '../sounds';
 import type { Heard, LiveEars, Lost } from './ears';
 
 /*
@@ -17,6 +18,8 @@ const AGAIN_MS = [0, 300, 600, 1000];
 /** Android is still closing what listened before, as the touch that began this did, and says that the microphone is
  * taken, or not allowed, or that there is no internet: only after these is it so. */
 const BUSY_MS = [300, 700, 1500];
+/** It opens in much less than this, or not at all: a phone whose sound was taken away may never say so. */
+const OPENS_MS = 4000;
 
 type Result = { text: string; others: string[] };
 /** On Android each result may bring the ones before it again, grown: the last of those is all of them. */
@@ -30,10 +33,6 @@ export function joined(results: readonly Result[]): Result[] {
   }
   return kept;
 }
-/** What was said after what was already taken of the same piece. */
-const beyond = (text: string, taken: string) =>
-  text.toLowerCase().startsWith(taken.toLowerCase()) ? text.slice(taken.length).trim() : '';
-
 export function browserEars(): LiveEars | null {
   const Listener = listenerOf();
   if (!Listener) return null;
@@ -54,6 +53,8 @@ export function browserEars(): LiveEars | null {
   /** What was told of this request. Android gives the sentence again when it is over, more than a second after the
    * last word: nobody spoke then. */
   let shown = '';
+  /** It opened since it was started: nobody is being asked to let it listen. */
+  let hasOpened = false;
   const tell = (isOver: boolean) => {
     const pieces = joined(now);
     const last = pieces.at(-1);
@@ -78,6 +79,7 @@ export function browserEars(): LiveEars | null {
         again = null;
         if (listener === own) begin(now);
       };
+      clearTimeout(timer);
       timer = window.setTimeout(() => again?.(times), wait);
     };
     let refused: string | undefined;
@@ -89,7 +91,12 @@ export function browserEars(): LiveEars | null {
     own.interimResults = true;
     own.maxAlternatives = GUESSES;
     own.continuous = true;
-    own.onaudiostart = () => listener === own && told?.open();
+    own.onaudiostart = () => {
+      if (listener !== own) return;
+      clearTimeout(timer);
+      hasOpened = true;
+      told?.open();
+    };
     own.onresult = ({ results }) => {
       if (listener !== own) return;
       hasHeard = true;
@@ -98,9 +105,9 @@ export function browserEars(): LiveEars | null {
         const [text = '', ...others] = Array.from(result, (one) => one.transcript.trim());
         if (at === results.length - 1) seen = { many: results.length, last: text };
         if (at >= taken.many) return { text, others };
-        // The piece the request before ended in may go on with the next one.
+        // The piece the request before ended in may go on with the next one, and be written a little otherwise.
         const isLast = at === taken.many - 1;
-        return { text: isLast ? beyond(text, taken.last) : '', others: [] };
+        return { text: isLast ? (since(text, taken.last) ?? '') : '', others: [] };
       });
       const last = results[results.length - 1]!;
       // Android calls all of them final, and is sure only of the one that is.
@@ -112,6 +119,7 @@ export function browserEars(): LiveEars | null {
     };
     own.onend = () => {
       if (listener !== own) return;
+      told?.closed?.();
       if (refused)
         return void microphone().then((status) => {
           if (listener !== own) return;
@@ -126,6 +134,12 @@ export function browserEars(): LiveEars | null {
       rest(times, AGAIN_MS[Math.min(times, AGAIN_MS.length - 1)]!);
     };
     listener = own;
+    if (hasOpened)
+      timer = window.setTimeout(() => {
+        listener = null;
+        own.abort();
+        begin(silent);
+      }, OPENS_MS);
     own.start();
   };
   return {
@@ -135,6 +149,7 @@ export function browserEars(): LiveEars | null {
       said = '';
       shown = '';
       refusals = 0;
+      hasOpened = false;
       begin(0);
     },
     next: () => {

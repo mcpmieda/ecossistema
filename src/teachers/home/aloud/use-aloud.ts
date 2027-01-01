@@ -16,11 +16,13 @@ export function useAloud(
   {
     isLive,
     isHeard,
+    isAnswer,
     note,
   }: {
     isLive: boolean;
     /** Somebody speaks to it now. */
     isHeard: boolean;
+    isAnswer: Mouth['isAnswer'];
     note: (line: string, mood: 'greet' | 'hear') => void;
   },
 ) {
@@ -63,6 +65,9 @@ export function useAloud(
       mouth.isOn = false;
     };
   }, [mouth]);
+  useEffect(() => {
+    mouth.isAnswer = isAnswer;
+  });
   const isNeeded = isOn || isLive;
   useEffect(() => {
     if (!isNeeded) return;
