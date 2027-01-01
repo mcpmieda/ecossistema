@@ -733,8 +733,11 @@ describe('the robot’s field', () => {
   });
   it('offers no way back when nothing was new', async () => {
     open('notas');
-    // As it already is.
+    // Another grade, and back to the one that is there.
+    await ask('na prova o 1 tirou 8');
+    await screen.findByText('Mudar Alana de 3,0 para 8,0?');
     await ask('na prova o 1 tirou 3');
+    await vi.waitFor(() => expect(screen.queryByText(/^Mudar Alana de 3,0 para 8/u)).toBeNull());
     fireEvent.click(await screen.findByRole('button', { name: 'Gravar' }));
     expect(await screen.findByText('Essas notas já estavam lançadas.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Desfazer' })).toBeNull();
@@ -998,6 +1001,59 @@ describe('the robot’s field', () => {
       await vi.waitFor(() => expect(waiting()).toBe(now));
     };
 
+    it.each([
+      ['o 2 tirou 7 na prova?', 'Sim, Breno tem 7,0 em Prova.', null],
+      ['o 2 tirou 7 na prova', 'Breno já tem 7,0 em Prova.', null],
+      ['o 2 tirou 8 na prova?', 'Não, Breno tem 7,0 em Prova.', 'Mudar para 8,0'],
+      ['o 27 tirou 8 na prova?', 'Camila ainda não tem nota em Prova.', 'Lançar 8,0'],
+      ['o 2 e o 3 tiraram 7 na prova?', 'Sim, essas notas já estão lançadas.', null],
+      [
+        'o 2 tirou 7 e o 1 tirou 9 na prova?',
+        'Não. Está diferente em Prova: Alana 3,0.',
+        'Lançar essas notas',
+      ],
+    ])('says what there is of what was asked, and takes nothing: %s', async (said, line, way) => {
+      open('notas');
+      await ask(said);
+      expect(await screen.findByText(line)).toBeTruthy();
+      expect(document.querySelector('.tr-field[data-waiting]')).toBeNull();
+      if (way) expect(screen.getByRole('button', { name: way })).toBeTruthy();
+      else expect(document.querySelector('.ta-cards')).toBeNull();
+    });
+    it('answers what is asked while grades wait, and changes none of them', async () => {
+      open('notas');
+      await say('na prova o 2 tirou 8', 'Mudar Breno de 7,0 para 8,0?');
+      await ask('o 2 tirou 7 na prova?');
+      expect(await screen.findByText('Sim, Breno tem 7,0 em Prova.')).toBeTruthy();
+      await press('Fechar');
+      expect(waiting()).toBe('Mudar Breno de 7,0 para 8,0?');
+    });
+    it('asks whether to change the grade that is there, and only then does', async () => {
+      open('notas');
+      await ask('o 2 tirou 8 na prova?');
+      await screen.findByText('Não, Breno tem 7,0 em Prova.');
+      await press('Mudar para 8,0');
+      await vi.waitFor(() => expect(waiting()).toBe('Mudar Breno de 7,0 para 8,0?'));
+      expect(sent).toEqual([]);
+      await press('Gravar');
+      await vi.waitFor(() => expect(sent).toHaveLength(1), 3000);
+    });
+    it('shows a whole class in the sheet and a few of them in the room', async () => {
+      open('hoje');
+      await say('6A: todo mundo tirou 5 na prova', '28 notas do 6A');
+      expect(location.hash).toBe('#notas');
+      await press('Ver na sala');
+      expect([location.hash, waiting()]).toEqual(['#sala', '28 notas do 6A']);
+      await press('Descartar');
+      await go('hoje');
+      await say('6A: na prova o 26 tirou 8 e o 27 tirou 7', '2 notas do 6A');
+      expect(location.hash).toBe('#sala');
+      // Who is in the room already stays there, as many as they are.
+      await say('todo mundo tirou 5 na prova', '28 notas do 6A');
+      expect(location.hash).toBe('#sala');
+      await press('Ver na tabela');
+      expect([location.hash, waiting()]).toEqual(['#notas', '28 notas do 6A']);
+    });
     it('takes none of a request while one of its students is not in the class', async () => {
       open('notas');
       await ask('na prova o 26 tirou 8 e o 45 tirou 7');

@@ -23,11 +23,17 @@ export type Dictation = {
   stop: () => void;
   /** And with this, none is. */
   abort: () => void;
+  /** It may be spoken to soon: what takes time to open is opened, where nobody has to be asked. */
+  warm: () => void;
+  /** Nobody will, after all. */
+  rest: () => void;
   onPartial: (handler: (event: { text: string }) => void) => () => void;
   onFinal: (handler: (event: Final) => void) => () => void;
   /** Somebody, or something, is heard, before any word is understood. */
   onSound: (handler: (event: object) => void) => () => void;
   onState: (handler: (event: Hearing) => void) => () => void;
+  /** Whether the microphone is open already, for the next one. */
+  onReady: (handler: (event: { isReady: boolean }) => void) => () => void;
 };
 
 /** The likeliest first. */
@@ -198,9 +204,13 @@ export function browserDictation(): Dictation | null {
     start: async ({ language }) => begin(language),
     stop: () => take()?.stop(),
     abort: () => take()?.abort(),
+    // It is the browser's microphone, and opens at once.
+    warm: () => undefined,
+    rest: () => undefined,
     onPartial: partial.on,
     onFinal: final.on,
     onSound: sound.on,
     onState: state.on,
+    onReady: () => () => undefined,
   };
 }

@@ -1,17 +1,17 @@
 import './invented-school';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Known } from '../../src/teachers/home/answers';
 import { expectedWords } from '../../src/teachers/home/expected';
 import { recordedDictation } from '../../src/teachers/home/recording';
 import { SCHOOL } from '../../src/teachers/school';
 
 /** A microphone and a recorder of the browser, which the test holds. */
-const track = { stop: vi.fn() };
+const track = { stop: vi.fn(), onended: null };
 const stream = { getTracks: () => [track] };
 const getUserMedia = vi.fn<() => Promise<unknown>>();
 let permission: PermissionState;
 class Recorder {
-  static readonly isTypeSupported = (kind: string) => kind === 'audio/mp4';
+  static readonly isTypeSupported = (kind: string) => kind === records;
   state = 'inactive';
   ondataavailable: ((event: { data: Blob }) => void) | null = null;
   onstart: (() => void) | null = null;
@@ -26,6 +26,9 @@ class Recorder {
     this.state = 'recording';
     this.onstart?.();
   }
+  requestData() {
+    this.ondataavailable?.({ data: new Blob(['meia ']) });
+  }
   stop() {
     this.state = 'inactive';
     this.ondataavailable?.({ data: new Blob(['fala']) });
@@ -33,19 +36,28 @@ class Recorder {
   }
 }
 let recorders: Recorder[] = [];
+/** What this browser records in, and how loud the room is. */
+let records: string;
+let loud: number;
 class Context {
-  readonly state = 'suspended';
-  readonly createAnalyser = () => ({ fftSize: 8, getFloatTimeDomainData: () => undefined });
+  readonly state = 'running';
+  readonly resume = async () => undefined;
+  readonly createAnalyser = () => ({
+    fftSize: 8,
+    getFloatTimeDomainData: (wave: Float32Array) => wave.fill(loud),
+  });
   readonly createMediaStreamSource = () => ({ connect: () => undefined });
   readonly close = async () => undefined;
 }
 const sent: { url: string; body: { audio: string; words: string } }[] = [];
 const answer = vi.fn<() => Promise<Response>>();
 let told: string[];
+let opened: boolean[];
 
-const begin = async () => {
-  const dictation = recordedDictation()!;
+const begin = async (dictation = recordedDictation()!) => {
   dictation.onState(({ state, reason }) => told.push(reason ? `${state} ${reason}` : state));
+  dictation.onReady(({ isReady }) => opened.push(isReady));
+  dictation.onPartial(({ text }) => told.push(`${text}…`));
   dictation.onFinal(({ text, cost }) => told.push(`${text}${cost}`));
   const words = () => 'Turmas: 6A.';
   await dictation.start({ language: 'pt-BR', words });
@@ -55,7 +67,8 @@ const begin = async () => {
 const last = (said: string) => vi.waitFor(() => expect(told.at(-1)).toBe(said));
 
 beforeEach(() => {
-  [permission, recorders, told] = ['granted', [], []];
+  [permission, recorders, told, opened] = ['granted', [], [], []];
+  [records, loud] = ['audio/webm;codecs=opus', 0];
   sent.length = 0;
   track.stop.mockClear();
   getUserMedia.mockReset().mockResolvedValue(stream);
@@ -83,13 +96,12 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-it('records what is said, lets go of the microphone and has it written down', async () => {
+it('records what is said and has it written down', async () => {
   const dictation = await begin();
   expect(told).toEqual(['opening', 'listening']);
-  expect(recorders[0]!.options.mimeType).toBe('audio/mp4');
+  expect(recorders[0]!.options.mimeType).toBe('audio/webm;codecs=opus');
   vi.mocked(performance.now).mockReturnValue(9000);
   dictation.stop();
-  expect(track.stop).toHaveBeenCalledTimes(1);
   await last('idle stopped');
   expect(told.at(-2)).toBe('abre o 6A 12');
   expect(sent).toEqual([
@@ -102,11 +114,113 @@ it('records what is said, lets go of the microphone and has it written down', as
 it('sends nothing of what was given up on, nor of a touch', async () => {
   const dictation = await begin();
   dictation.abort();
-  expect(track.stop).toHaveBeenCalledTimes(1);
   const other = await begin();
   other.stop();
   await last('idle stopped');
   expect(sent).toEqual([]);
+});
+describe('the microphone', () => {
+  beforeEach(() => void vi.useFakeTimers());
+  afterEach(() => void vi.useRealTimers());
+
+  it('stays open for a minute, for the next request to lose none of its beginning', async () => {
+    const dictation = await begin();
+    dictation.abort();
+    await vi.advanceTimersByTimeAsync(50_000);
+    await dictation.start({ language: 'pt-BR', words: () => '' });
+    expect(getUserMedia).toHaveBeenCalledTimes(1);
+    // Longer than it is kept, while somebody speaks.
+    await vi.advanceTimersByTimeAsync(70_000);
+    expect(track.stop).not.toHaveBeenCalled();
+    dictation.abort();
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(track.stop).toHaveBeenCalledTimes(1);
+    expect(opened).toEqual([true, false]);
+  });
+  it('is not opened by what was given up on while the browser was asked about it', async () => {
+    const dictation = recordedDictation()!;
+    dictation.warm();
+    dictation.rest();
+    await vi.advanceTimersByTimeAsync(10);
+    void dictation.start({ language: 'pt-BR', words: () => '' });
+    dictation.abort();
+    await vi.advanceTimersByTimeAsync(10);
+    expect(getUserMedia).not.toHaveBeenCalled();
+  });
+  it('opens before it is touched only where nobody is asked, and closes for who writes', async () => {
+    const dictation = recordedDictation()!;
+    dictation.onReady(({ isReady }) => opened.push(isReady));
+    permission = 'prompt';
+    dictation.warm();
+    await vi.advanceTimersByTimeAsync(10);
+    expect(getUserMedia).not.toHaveBeenCalled();
+    permission = 'granted';
+    dictation.warm();
+    await vi.advanceTimersByTimeAsync(10);
+    dictation.rest();
+    await vi.advanceTimersByTimeAsync(10);
+    expect(opened).toEqual([true, false]);
+    expect(track.stop).toHaveBeenCalledTimes(1);
+  });
+});
+/** Somebody speaks for a while and rests. */
+const sayAndRest = async () => {
+  loud = 0.001;
+  await vi.advanceTimersByTimeAsync(100);
+  loud = 0.2;
+  await vi.advanceTimersByTimeAsync(300);
+  loud = 0.001;
+  await vi.advanceTimersByTimeAsync(600);
+};
+describe('at a pause', () => {
+  beforeEach(() => void vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] }));
+  afterEach(() => void vi.useRealTimers());
+
+  it('has what was said written down already, and who says no more finds it done', async () => {
+    const dictation = await begin();
+    vi.mocked(performance.now).mockReturnValue(3000);
+    await sayAndRest();
+    await last('abre o 6A…');
+    dictation.stop();
+    await last('idle stopped');
+    expect(told.at(-2)).toBe('abre o 6A 12');
+    expect(sent.map(({ body }) => atob(body.audio))).toEqual(['meia ']);
+  });
+  it('writes all of it down again for who goes on, and counts both', async () => {
+    const dictation = await begin();
+    vi.mocked(performance.now).mockReturnValue(3000);
+    await sayAndRest();
+    loud = 0.2;
+    await vi.advanceTimersByTimeAsync(200);
+    dictation.stop();
+    await last('idle stopped');
+    expect(told.at(-2)).toBe('abre o 6A 24');
+    expect(sent.map(({ body }) => atob(body.audio))).toEqual(['meia ', 'meia fala']);
+  });
+  it('does not say half of it after all of it was sent', async () => {
+    let late = (_: Response) => undefined as void;
+    answer.mockImplementationOnce(() => new Promise<Response>((done) => (late = done)));
+    const dictation = await begin();
+    vi.mocked(performance.now).mockReturnValue(3000);
+    await sayAndRest();
+    loud = 0.2;
+    await vi.advanceTimersByTimeAsync(200);
+    dictation.stop();
+    await last('idle stopped');
+    late(Response.json({ state: 'written', text: 'abre o', cost: 12 }));
+    await new Promise((done) => setTimeout(done, 20));
+    expect(told.at(-1)).toBe('idle stopped');
+  });
+  it('waits for the end where half of a recording is not one', async () => {
+    records = 'audio/mp4';
+    const dictation = await begin();
+    vi.mocked(performance.now).mockReturnValue(3000);
+    await sayAndRest();
+    expect(sent).toEqual([]);
+    dictation.stop();
+    await last('idle stopped');
+    expect(sent).toHaveLength(1);
+  });
 });
 it('only opens the microphone when the browser had to ask, and says why it did not', async () => {
   permission = 'prompt';
@@ -116,7 +230,6 @@ it('only opens the microphone when the browser had to ask, and says why it did n
   });
   await begin();
   expect(told.at(-1)).toBe('idle let');
-  expect(track.stop).toHaveBeenCalledTimes(1);
   for (const [name, state, why] of [
     ['NotAllowedError', 'denied', 'blocked'],
     ['NotAllowedError', 'prompt', 'not_granted'],

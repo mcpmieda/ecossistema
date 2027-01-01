@@ -301,8 +301,6 @@ const isAsHeard = (one: Read, first: Read) =>
   gradedIn(one).length === 0 ||
   (givenIn(first).every((given) => givenIn(one).includes(given)) &&
     numbersIn(one).length === numbersIn(first).length);
-/** "O Davi tirou 8?" may be his grade, or a question about it: nobody hears a question mark. */
-const isAsked = (one: Read) => gradedIn(one).length > 0 && one.heard.clean.includes('?');
 
 /** What it may be with some pieces of it changed for what they sound like, and how far that is. */
 type Meant = Read & { mix: readonly Swap[]; far: number };
@@ -366,10 +364,8 @@ function meantOf(
 /** What a request may have been, to be touched: what is different in it, how it would be asked and whom it
  * teaches. A name goes on as heard, and stays of everybody it may be of. */
 type Choice = Omit<Card, 'action'> & { says: string };
-/** A grade is told, and not asked. */
-const choiceOf = (one: Read): Choice => {
-  const { clean } = one.heard;
-  const says = capital(isAsked(one) ? clean.replaceAll('?', '').trim() : clean);
+const choiceOf = ({ heard }: Read): Choice => {
+  const says = capital(heard.clean);
   return { label: says, says, how: 'heard' };
 };
 /** Each way of it, by what is different where that tells one from the other. */
@@ -419,8 +415,7 @@ export function hear(texts: readonly string[], how: How, known: Known, talk: Tal
   const { about, isLost, isElsewhere } = first.heard;
   const plain: Hearing = { ...first, is: 'sure', choices: [], near: [] };
   if (how === 'typed') return plain;
-  if (clear && !isElsewhere && how === 'heard')
-    return isAsked(clear) ? { ...plain, is: 'doubt', choices: [choiceOf(clear)] } : plain;
+  if (clear && !isElsewhere && how === 'heard') return plain;
 
   const here = about ? aimAt(about, known) : first.aim;
   const leftOf = (words: string) =>
@@ -440,8 +435,7 @@ export function hear(texts: readonly string[], how: How, known: Known, talk: Tal
   const [best, next] = meant;
   if (!best) return { ...plain, near };
   const lead = next ? next.far - best.far : Infinity;
-  if (lead > MARGIN && isSure(best) && !isAsked(best))
-    return { ...best, is: 'sure', choices: [], near };
+  if (lead > MARGIN && isSure(best)) return { ...best, is: 'sure', choices: [], near };
   const choices = choicesOf(meant, first.heard);
   return lead > AHEAD && !clear && !isLost && isOpening(best)
     ? { ...best, is: 'guess', choices: choices.slice(1), near }

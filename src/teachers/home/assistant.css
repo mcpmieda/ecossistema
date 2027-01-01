@@ -22,11 +22,11 @@
   container: ta / inline-size;
   position: relative;
   border-radius: 24px;
-  background: rgb(20 24 84 / 0.93);
+  /* Nearly whole, and with no blur under it: that one is made again at each picture of the robot. */
+  background: rgb(20 24 84 / 0.97);
   box-shadow:
     inset 0 0 0 1px rgb(255 255 255 / 0.2),
     0 18px 44px -14px rgb(6 8 40 / 0.85);
-  backdrop-filter: blur(14px);
   transition: background-color 0.25s;
 }
 /* The words leave the robot its place, which grows with it. */
@@ -126,6 +126,18 @@
   scale: var(--held);
   transition-property: background-color, scale;
 }
+/* Open for the next request, as the light of the phone says too. */
+.ta-mic[data-ready='true'][aria-pressed='false']::after {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 10px;
+  height: 10px;
+  border: 2px solid #181d62;
+  border-radius: 50%;
+  background: #3ddc84;
+  content: '';
+}
 .ta-mic[data-open='true'] {
   background: var(--crimson, #d32f3e);
   color: #fff;
@@ -161,7 +173,8 @@
   opacity: 1;
   translate: -50% 0;
 }
-.ta-lock svg + svg {
+/* Only while it is seen: what moves costs battery, also where nobody sees it. */
+.ta-hold[data-on='true'] .ta-lock svg + svg {
   animation: ta-up 1.1s ease-in-out infinite;
 }
 @keyframes ta-up {
@@ -319,6 +332,9 @@
 .ta-answer .ta-cards .button {
   background: rgb(255 255 255 / 0.18);
 }
+.ta-elsewhere {
+  order: 1;
+}
 .ta-cards[data-asks='true'] {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(116px, 1fr));
@@ -404,6 +420,20 @@
   }
   .ta-answer p[data-alone='true'] + .button:not(:last-of-type) {
     order: 1;
+  }
+  .ta-answer > div:has(> .ta-elsewhere) {
+    padding-block: 8px;
+  }
+  .ta-answer > div:has(> .ta-elsewhere) > p {
+    flex: 1 1 calc(100% - 142px);
+  }
+  .ta-answer > div:has(> .ta-elsewhere) > .button {
+    flex: 1 1 40%;
+  }
+  .ta-elsewhere {
+    flex: none;
+    order: 0;
+    padding: 0;
   }
 }
 
