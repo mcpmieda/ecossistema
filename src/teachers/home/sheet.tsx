@@ -629,8 +629,11 @@ export function Sheet({
 }>) {
   const locked = !takesGrades(term, group);
   const [filter, setFilter] = useState<Filter>('todos');
-  const lineOf = (student: Student) => ({ student, standing: standingOf(student, term) });
-  const all = students.map(lineOf);
+  // The same lines while no grade changes, for the table not to be drawn again.
+  const [all, left] = useMemo(() => {
+    const lineOf = (student: Student) => ({ student, standing: standingOf(student, term) });
+    return [students.map(lineOf), gone.map(lineOf)];
+  }, [students, gone, term]);
   const matching = (wanted: Filter) =>
     all.filter(({ student, standing }) => {
       if (wanted === 'todos') return true;
@@ -649,10 +652,10 @@ export function Sheet({
   );
   /** Whoever answers is there, whatever is filtered. */
   const isWhole = filter === 'todos' || (shown !== null && shown.found.size > 0);
-  const lines = [
-    ...all.filter(({ student }) => isWhole || kept.has(student.id)),
-    ...(isWhole ? gone.map(lineOf) : []),
-  ];
+  const lines = useMemo(
+    () => (isWhole ? [...all, ...left] : all.filter(({ student }) => kept.has(student.id))),
+    [all, left, isWhole, kept],
+  );
   const moved = [...students.filter(({ move }) => move), ...gone];
   return (
     <section className="ts-sheet" aria-label={`Notas do ${group.label}`}>

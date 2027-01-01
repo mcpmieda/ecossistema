@@ -190,6 +190,7 @@ type OfSeat = Readonly<{
   left: number;
   top: string;
   near: number;
+  /** Of the whole picture (`--scale` is what there is of it): measured again, nobody is drawn for it. */
   metre: number;
   isPicked: boolean;
   isLit: boolean | undefined;
@@ -217,7 +218,7 @@ const Seat = memo(function Seat({
   onStudent,
 }: OfSeat) {
   const graded = spot?.tone === 'new' || spot?.tone === 'wrong' ? spot : undefined;
-  const face = <TurningFace student={student} grade={graded} />;
+  const face = useMemo(() => <TurningFace student={student} grade={graded} />, [student, graded]);
   return (
     <li
       data-student={student.id}
@@ -226,7 +227,7 @@ const Seat = memo(function Seat({
       data-picked={isPicked}
       style={
         {
-          '--m': metre,
+          '--m': `calc(var(--scale) * ${metre})`,
           '--wait': `${spot?.wait ?? (index % 9) * 15}ms`,
           left: `${left}%`,
           top,
@@ -398,7 +399,9 @@ export const Classroom = steady(function Classroom({
   const seatOf = (student: Student) => order.indexOf(student.id);
   const { drawn, metreAt } = figuresIn(plan, phone);
   const { stage, scale } = useStage(phone ? 0.38 : 0.9);
-  const [guess, setGuess] = useState(0);
+  /** Of this trimester: in another one the guess begins again. */
+  const [guessed, setGuessed] = useState({ of: term.name, share: 0 });
+  const guess = guessed.of === term.name ? guessed.share : 0;
   /** The picture that has come: until it is the room's own, nobody sits in the air. */
   const [come, setCome] = useState('');
   const { spotlight, draw } = useDraw(students, onStudent);
@@ -533,7 +536,7 @@ export const Classroom = steady(function Classroom({
                   left={place?.x ?? x}
                   top={place ? `calc(${floor}% - ${(place.pile + 0.5) * rise + 3}px)` : `${y}%`}
                   near={Math.round(y)}
-                  metre={metreAt(y) * scale}
+                  metre={metreAt(y)}
                   isPicked={student.id === chosen}
                   isLit={dark || alone ? lit.has(student.id) : undefined}
                   badge={isGraded ? '' : told}
@@ -547,7 +550,7 @@ export const Classroom = steady(function Classroom({
       </div>
       <div className="tr-foot">
         {places && term.state !== 'closed' ? (
-          <Guess share={guess} onShare={setGuess} />
+          <Guess share={guess} onShare={(share) => setGuessed({ of: term.name, share })} />
         ) : (
           <Caption
             lens={lens}

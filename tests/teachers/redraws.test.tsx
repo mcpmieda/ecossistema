@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { invented, NOW } from './invented-school';
-import { act, fireEvent, render } from '@testing-library/react';
-import { beforeAll, expect, it, vi } from 'vitest';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, beforeAll, expect, it, vi } from 'vitest';
 import { Profiler, type ComponentType } from 'react';
 import { openSchool } from '../../src/teachers/school';
 
@@ -72,37 +72,67 @@ const settled = () => act(() => new Promise((done) => setTimeout(done, 50)));
 const type = (field: HTMLInputElement, value: string) =>
   fireEvent.input(field, { target: { value } });
 
-it.each([
-  { where: 'na tabela', phone: false, page: '#notas' },
-  { where: 'no cartão, com a Sala atrás', phone: true, page: '#sala' },
-])('uma tecla $where só redesenha o que mudou', async ({ phone, page }) => {
+let many = 0;
+/** The portal on a page, each thing drawn in it counted. */
+async function opened(phone: boolean, page: string) {
   isPhone = phone;
   location.hash = page;
-  let many = 0;
   const container = document.body.appendChild(document.createElement('div'));
   const count = () => {
     many += drawnIn(rootOf(container));
   };
-  const { unmount } = render(
+  render(
     <Profiler id="portal" onRender={count}>
       <Portal now={NOW} onLeave={() => undefined} />
     </Profiler>,
     { container },
   );
   await settled();
+  return container;
+}
+/** How many are drawn again with what is done. */
+const drawnBy = async (act: () => void) => {
+  many = 0;
+  act();
+  await settled();
+  expect(many).toBeGreaterThan(0);
+  return many;
+};
+afterEach(cleanup);
+
+it.each([
+  { where: 'na tabela', phone: false, page: '#notas' },
+  { where: 'no cartão, com a Sala atrás', phone: true, page: '#sala' },
+])('uma tecla $where só redesenha o que mudou', async ({ phone, page }) => {
+  const container = await opened(phone, page);
   if (phone) fireEvent.click(container.querySelector('.tr-students li button')!);
   await settled();
   const field = document.querySelector<HTMLInputElement>(
     phone ? '.sc-card[data-at="now"] .tp-field' : '.ts-grades .tp-field',
   )!;
   // The first key is also of the button that goes back on it, and of the keyboard in the place of the mouse.
-  type(field, '2');
-  await settled();
-  many = 0;
-  type(field, '3');
-  await settled();
+  await drawnBy(() => type(field, '2'));
+  expect(await drawnBy(() => type(field, '3'))).toBeLessThan(60);
   expect(field.value).toBe('3');
-  expect(many).toBeGreaterThan(0);
-  expect(many).toBeLessThan(60);
-  unmount();
+});
+
+it('em outro trimestre a Sala é a mesma, sem ser montada de novo', async () => {
+  const container = await opened(true, '#sala');
+  const room = container.querySelector('.tr-stage')!;
+  for (const name of ['Ano', /^1º/u]) {
+    fireEvent.click(within(container).getByRole('radio', { name }));
+    await settled();
+    expect(within(container).getByRole('radio', { name }).getAttribute('aria-checked')).toBe(
+      'true',
+    );
+  }
+  expect(container.querySelector('.tr-stage')).toBe(room);
+});
+
+it('passar de aluno não redesenha a gaveta em volta dele', async () => {
+  const container = await opened(true, '#sala');
+  fireEvent.click(container.querySelector('.tr-students li button')!);
+  await settled();
+  const next = screen.getByRole('button', { name: /^Próximo aluno/u });
+  expect(await drawnBy(() => fireEvent.click(next))).toBeLessThan(110);
 });

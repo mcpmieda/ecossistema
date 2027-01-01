@@ -281,11 +281,15 @@ describe('a request that Claude reads', () => {
       await say('O {6A:2} tirou 6,5 e faltou 2 vezes.'),
       await aloud({ do: 'ask', line: 'Da prova ou do ano?', choices: ['Prova', 'Ano'] }),
       await say('O {6A:2} faltou porque a mãe adoeceu.'),
+      await aloud({ do: 'say', line: 'Faça em duplas, com calma.', aloud: 'Retome em duplas.' }),
+      await aloud({ do: 'say', line: 'São 2 abaixo.', aloud: 'O {6A:2} adoeceu.' }),
       await aloud(GRADE),
     ]).toEqual([
       'O Breno tirou 6,5 e faltou 2 vezes.',
       'Da prova ou do ano?',
       undefined,
+      'Retome em duplas.',
+      'São 2 abaixo.',
       undefined,
     ]);
   });

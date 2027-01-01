@@ -4733,4 +4733,14 @@ mesmo com a página, falar com as suas palavras, e não palavras só gravadas." 
 - **O filtro é do servidor, e na dúvida não fala:** a frase só sai se todas as palavras dela forem de uma lista de notas, turmas, aulas e faltas.
   Sobrenome, parente, motivo de falta, saúde, ocorrência, endereço, telefone e documento têm sempre uma palavra que não está lá. Aí a frase fica só
   na tela, e ele diz quantos alunos são, ou que está na tela.
+- **A frase de falar é pedida à parte da de ler** (no mesmo dia, na PR #1930, com a IA de verdade o filtro segurava quase tudo): com a voz ligada,
+  a IA escreve também uma frase curta, só com esses assuntos. Se ela não passa, fala-se o começo da resposta, até a frase que passar.
 - **O que vem de um arquivo da Nuvem** continua só na tela.
+
+## BN-DEC-219 - Trocar de trimestre não monta a tela de novo
+
+**Responsável,** na regra que já valia para as telas do Centro (na troca, nada some nem esmaece; só os valores mudam), levada à Sala do Portal do
+Professor pela líder em 01/01/2027.
+
+- **Outro trimestre ou "Ano": a sala fica parada.** Mudam as cores, os números e a régua. Antes ela sumia, voltava e dava o zoom de quem entra.
+- **Outra turma:** a letra grande, a sala e as fotos continuam entrando como antes.
