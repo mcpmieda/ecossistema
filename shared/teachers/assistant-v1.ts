@@ -1,3 +1,4 @@
+import type { AloudOwnV1 } from './aloud-v1';
 import type { MomentV1 } from './moment-v1';
 import type { PaperEndV1 } from './paper-v1';
 
@@ -193,7 +194,8 @@ export type AssistantRequestV1 = {
 export type AsksLeftV1 = { many: number; until: 'day' | 'month'; ending: boolean };
 export type AssistantAnswerV1 =
   /** What it `cost` is in millionths of a dollar. */
-  | { state: 'read'; action: AssistantActionV1; left: AsksLeftV1; cost: number }
+  /** With what of it may be said out loud, when it is a line of its own. */
+  | { state: 'read'; action: AssistantActionV1; left: AsksLeftV1; cost: number; aloud?: AloudOwnV1 }
   | { state: 'over'; left: AsksLeftV1 }
   /** Claude did not answer, or not in a way that can be used. */
   | { state: 'away' }

@@ -14,10 +14,12 @@ import {
   aloudSampleV1,
   aloudTextV1,
   aloudWhoV1,
+  isPersonalV1,
   type AloudAnswerV1,
   type AloudAskedV1,
   type AloudCalledV1,
   type AloudLineV1,
+  type AloudV1,
   type AloudReadyV1,
   type AloudSampleV1,
 } from '../../../../shared/teachers/aloud-v1';
@@ -33,6 +35,7 @@ import type {
   GradebookPostgresTransactionV1,
 } from '../../persistence/postgres/postgres-database-v1';
 import { MINE_SQL_V1, yesV1 } from './agenda-v1';
+import { wordsInV1 } from './aloud-own-words-v1';
 import { refuse } from './portal-scope-v1';
 import {
   enterPortalV1,
@@ -114,6 +117,7 @@ export const aloudSchemaV1 = z.discriminatedUnion('say', [
   z.strictObject({ say: z.literal('mark'), who: one, from: grade, to: grade, ...how }),
   z.strictObject({ say: z.literal('list'), who: few, of: standing, ...how }),
   z.strictObject({ say: z.literal('who'), who: few, ...how }),
+  z.strictObject({ say: z.literal('own'), seal: z.string().max(900), ...how }),
 ]) satisfies z.ZodType<AloudAskedV1>;
 export const robotVoiceSchemaV1 = z.object({
   speaker: z.enum(Object.keys(SPEAKERS_V1) as SpeakerV1[]),
@@ -183,7 +187,7 @@ async function calledV1(
 const keptV1 = (
   database: GradebookPostgresTransactionalPortV1,
   person: PortalPersonV1,
-  phrase: AloudAskedV1,
+  phrase: AloudV1 & Pick<AloudAskedV1, 'pace'>,
 ) =>
   database.transaction(async (tx) => {
     const called = await calledV1(tx, await enterPortalV1(tx, person), aloudWhoV1(phrase));
@@ -231,7 +235,7 @@ async function newV1(
   database: GradebookPostgresTransactionalPortV1,
   key: string | undefined,
   spoken: SpokenV1,
-  isNamed = false,
+  isPersonal = false,
 ): Promise<AloudAnswerV1> {
   const { speaker, pace, text } = spoken;
   if (!key || !(await mayV1(database, text.length))) return { state: 'away' };
@@ -242,7 +246,7 @@ async function newV1(
     console.error('aloud-away', (cause as Error).message.slice(0, 40));
     return { state: 'away' };
   }
-  if (isNamed) return { state: 'said', audio, text };
+  if (isPersonal) return { state: 'said', audio, text };
   try {
     await database.executeNative(
       `INSERT INTO robo_voz.frase(voz,ritmo,texto,audio) SELECT $1,$2::integer,$3,decode($4,'base64')
@@ -261,12 +265,18 @@ export async function sayAloudV1(
   database: GradebookPostgresTransactionalPortV1,
   key: string | undefined,
   person: PortalPersonV1,
-  phrase: AloudAskedV1,
+  asked: AloudAskedV1,
+  secret: string,
 ): Promise<AloudAnswerV1> {
+  let phrase: AloudV1 & AloudAskedV1;
+  if (asked.say === 'own') {
+    const text = await wordsInV1(asked.seal, person, secret);
+    if (text === null) return { state: 'away' };
+    phrase = { ...asked, text };
+  } else phrase = asked;
   const { on, audio, spoken } = await keptV1(database, person, phrase);
   if (!on) return { state: 'away' };
-  const isNamed = aloudWhoV1(phrase).length > 0;
-  return audio ? { state: 'said', audio } : newV1(database, key, spoken, isNamed);
+  return audio ? { state: 'said', audio } : newV1(database, key, spoken, isPersonalV1(phrase));
 }
 
 /** How a voice sounds, for who is choosing one. */
