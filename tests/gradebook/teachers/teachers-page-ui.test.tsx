@@ -442,7 +442,7 @@ it('shows what a teacher asked of the robot, who understood it and for how much'
   ]);
   await user.click(screen.getByRole('button', { name: 'Fechar ficha' }));
   // Who was in the place of a teacher has nothing else to be looked at.
-  await user.click(await screen.findByRole('button', { name: /^Administração/u }));
+  await user.click(await screen.findByRole('button', { name: /Administração/u }));
   const office = await screen.findByRole('dialog', { name: 'Ficha do professor' });
   expect(within(office).getByRole('heading', { name: 'Administração' })).toBeTruthy();
   expect(within(office).queryByRole('tab', { name: 'QR code' })).toBeNull();
