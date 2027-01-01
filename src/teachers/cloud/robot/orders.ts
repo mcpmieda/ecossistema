@@ -235,23 +235,26 @@ function ofWords(said: string, text: string): CloudOrderV1 | null {
 const BESIDE = whole(
   '(?:(?:ok|pronto|passa|vai|abre|ir|mostra|agora|volta) )*(?:(?:para|pra|pro|[ao]) )*(?:(proxim[oa]|seguinte|outr[oa] de baixo)|(anterior|de antes|de cima))(?: (?:arquivo|documento|prova|atividade|da pasta|dessa pasta))*',
 );
-/** "Agora a do oitavo", "a mesma do 7º B": the one that is the same as this one, of another class. */
+/** "Agora a do oitavo", "a mesma do 7º B": the one that is the same as this one, of another class. "A prova do oitavo"
+ * is of any. */
 const SAME_OF = whole(
-  '(?:(?:ok|pronto|abre|proxim[oa]|passa|vai|mostra|da|entao) )*(?:(?:para|pra) )?(?:[ao] )?(?:mesm[ao] )?(?:prova |atividade |sequencia )?d[ao] (sexto|setimo|oitavo|nono|[6-9])(?: ano)? ?([a-h])?',
+  '(?:(?:ok|pronto|abre|proxim[oa]|passa|vai|mostra|da|entao) )*(?:(?:para|pra) )?(?:[ao] )?(?:mesm[ao] (?:prova |atividade |sequencia )?)?d[ao] (sexto|setimo|oitavo|nono|[6-9])(?: ano)? ?([a-h])?',
 );
 const YEARS: Readonly<Record<string, string>> = { sexto: '6', setimo: '7', oitavo: '8', nono: '9' };
 function besideIt(
   said: string,
   items: readonly CloudItemV1[],
   { picked }: AtHand,
-): CloudOrderV1 | null {
+): CloudOrderV1 | null | undefined {
   const [at, ...others] = picked;
-  if (!at || others.length || items[at - 1]!.kind !== 'file') return null;
+  if (!at || others.length || items[at - 1]!.kind !== 'file') return undefined;
   const [, year, letters = ''] = SAME_OF.exec(said) ?? [];
-  const same = year && besideIn(items, at, { year: YEARS[year] ?? year, letters });
-  if (same) return { do: 'open', n: same };
+  if (year) {
+    const same = besideIn(items, at, { year: YEARS[year] ?? year, letters });
+    return same ? { do: 'open', n: same } : null;
+  }
   const [found, next] = BESIDE.exec(said) ?? [];
-  if (!found) return null;
+  if (!found) return undefined;
   const counted = besideIn(items, at, { step: next ? 1 : -1 });
   if (counted) return { do: 'open', n: counted };
   const files = items.flatMap(({ kind }, index) => (kind === 'file' ? [index + 1] : []));
@@ -279,7 +282,7 @@ export function orderIn(
   };
   if (TWO_THINGS.test(wordsOf(fluent(text)).join(' '))) return null;
   const beside = besideIt(said, items, hand);
-  if (beside) return beside;
+  if (beside !== undefined) return beside;
   const place = PLACES.find(([way]) => way.test(said));
   if (place) return { do: 'go', to: place[1] };
   const asked = ofAsked(said, items, hand, which);

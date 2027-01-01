@@ -313,6 +313,7 @@ describe('what the page understands by itself', () => {
     expect(found('próxima', [5])).toBe(7);
     expect(found('agora a do oitavo', [7])).toBe(8);
     expect(found('agora a do sexto', [7])).toBeNull();
+    expect(found('abre a prova do sexto', [5])).toBe(1);
   });
   it('asks which one, among a few', () => {
     expect(orderIn('abre a semana', LIST)).toEqual({
