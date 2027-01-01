@@ -382,10 +382,8 @@ async function readIn(
   if (asked.state !== 'read') return { reading: null, did, asked, cost };
   return { reading: await doing(asked.action), did, asked, cost: cost + asked.cost };
 }
-/** An answer that comes at once is not seen to be one. */
-const unhurried = (ms = 500) => soon(reducedMotion() ? 0 : ms);
-/** The robot takes a paper and goes once down it. */
-const ONCE_DOWN = 1500;
+/** The robot takes a paper and goes once down it, however fast it is read. */
+const onceDown = () => soon(reducedMotion() ? 0 : 1500);
 /** What to say when nothing can be done with a request, for now or as it was said. */
 function lostLine({ reading, asked }: Read, text: string): string | null {
   if (typeof reading === 'string') return reading;
@@ -740,7 +738,6 @@ export function useAssistant({
     const control = new AbortController();
     const { signal } = control;
     call.current = control;
-    const paused = unhurried();
     // The robot is seen to think before it does: with every class to look into, a phone takes its time.
     await soon(30);
     if (signal.aborted) return null;
@@ -759,14 +756,11 @@ export function useAssistant({
       if (heard.isLost) return { ...UNREAD, reading: `${heard.label} não é uma turma sua.` };
       return readIn(hearing, { known, page, before: talk.current, others, refused }, signal);
     };
-    const [found] = await Promise.all([
-      read().catch((cause: unknown) => {
-        // The robot does not stay at a request it cannot get through.
-        fail('Não consegui ler o pedido agora. Tente de novo.');
-        throw cause;
-      }),
-      paused,
-    ]);
+    const found = await read().catch((cause: unknown) => {
+      // The robot does not stay at a request it cannot get through.
+      fail('Não consegui ler o pedido agora. Tente de novo.');
+      throw cause;
+    });
     if (signal.aborted) return null;
     if (found.asked && 'left' in found.asked) setLeft(found.asked.left);
     const ways = { ...hearing, others };
@@ -881,7 +875,7 @@ export function useAssistant({
     const from = performance.now();
     let came: Came;
     try {
-      const paused = unhurried(ONCE_DOWN);
+      const paused = onceDown();
       const { readFile } = await import('./papers/open');
       const paper = await readFile(file, signal);
       await paused;
@@ -1737,8 +1731,15 @@ export function AssistantBar({
             readOnly={reading || voice.listening}
             aria-label="Peça ao portal"
             placeholder={placeholderOf(voice)}
-            onFocus={() => setOpen(true)}
-            onChange={(event) => setText(event.target.value)}
+            onFocus={() => {
+              setOpen(true);
+              voice.warm();
+            }}
+            onChange={(event) => {
+              setText(event.target.value);
+              // Who writes is not going to speak.
+              voice.rest();
+            }}
             onKeyDown={onKey}
           />
           <FieldEnd
@@ -1752,7 +1753,10 @@ export function AssistantBar({
           mood={mood}
           word={word}
           label="Robô da turma: toque para ele contar algo"
-          onTouch={() => busy || tellNext()}
+          onTouch={() => {
+            voice.warm();
+            if (!busy) tellNext();
+          }}
         />
       </div>
       <Pointing places={lit} />

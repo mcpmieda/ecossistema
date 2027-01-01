@@ -126,6 +126,18 @@
   scale: var(--held);
   transition-property: background-color, scale;
 }
+/* Open for the next request, as the light of the phone says too. */
+.ta-mic[data-ready='true'][aria-pressed='false']::after {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 10px;
+  height: 10px;
+  border: 2px solid #181d62;
+  border-radius: 50%;
+  background: #3ddc84;
+  content: '';
+}
 .ta-mic[data-open='true'] {
   background: var(--crimson, #d32f3e);
   color: #fff;
@@ -161,7 +173,8 @@
   opacity: 1;
   translate: -50% 0;
 }
-.ta-lock svg + svg {
+/* Only while it is seen: what moves costs battery, also where nobody sees it. */
+.ta-hold[data-on='true'] .ta-lock svg + svg {
   animation: ta-up 1.1s ease-in-out infinite;
 }
 @keyframes ta-up {

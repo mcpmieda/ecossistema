@@ -1,5 +1,6 @@
 import { writeDown } from '../server';
 import { ANSWERED_MS, handlers, microphone, type Dictation, type Hearing } from './dictation';
+import { LOOKS_MS, loudness, pausesIn, type Look } from './pauses';
 
 /*
  * What is said, recorded here and written down by the school's own service on Cloudflare (BN-DEC-170), and
@@ -9,7 +10,8 @@ import { ANSWERED_MS, handlers, microphone, type Dictation, type Hearing } from 
 /** Enough for a voice, and little for a phone to send. */
 const BITS_A_SECOND = 24_000;
 /** What the browsers record in, the lightest first. */
-const KINDS = ['audio/webm;codecs=opus', 'audio/ogg;codecs=opus', 'audio/mp4'];
+const MP4 = 'audio/mp4';
+const KINDS = ['audio/webm;codecs=opus', 'audio/ogg;codecs=opus', MP4];
 const SOUND = { channelCount: 1, noiseSuppression: true, autoGainControl: true };
 /** Shorter than this, nothing was said. */
 const LEAST_MS = 300;
@@ -24,22 +26,94 @@ async function whyOf(cause: unknown): Promise<string> {
   return (await microphone())?.state === 'denied' ? 'blocked' : 'not_granted';
 }
 
-/** How loud, of 1, somebody is. */
-const LOUD = 0.02;
-const LISTENS_MS = 200;
-/** Tells while something is heard, and also where the browser does not let it be measured. */
-function listenFor(stream: MediaStream, tell: () => void): () => void {
+/** The microphone stays open for this long after it was last needed: to open it takes half a second, which the
+ * first word does not wait for. Nothing of it is recorded meanwhile. */
+const KEPT_MS = 60_000;
+type Microphone = {
+  stream: MediaStream;
+  /** Tells of each voice and of each pause after one, until it is told to stop. */
+  listen: (tell: (look: Look) => void) => () => void;
+  close: () => void;
+};
+const openMicrophone = async (): Promise<Microphone> => {
+  const stream = await navigator.mediaDevices.getUserMedia({ audio: SOUND });
   const context = new AudioContext();
   const ear = context.createAnalyser();
   context.createMediaStreamSource(stream).connect(ear);
-  const level = new Float32Array(ear.fftSize);
-  const timer = setInterval(() => {
-    ear.getFloatTimeDomainData(level);
-    if (context.state !== 'running' || level.some((one) => Math.abs(one) > LOUD)) tell();
-  }, LISTENS_MS);
-  return () => {
-    clearInterval(timer);
-    void context.close();
+  const wave = new Float32Array(ear.fftSize);
+  return {
+    stream,
+    listen: (tell) => {
+      void context.resume();
+      const lookAt = pausesIn();
+      const timer = setInterval(() => {
+        // Where the browser does not let it be measured, somebody may be speaking all the time.
+        if (context.state !== 'running') return tell('voice');
+        ear.getFloatTimeDomainData(wave);
+        tell(lookAt(loudness(wave)));
+      }, LOOKS_MS);
+      return () => clearInterval(timer);
+    },
+    close: () => {
+      for (const track of stream.getTracks()) track.stop();
+      void context.close();
+    },
+  };
+};
+/** One microphone for all that is said in the page, and whether it is open, told. */
+function keptMicrophone(tell: (isOpen: boolean) => void) {
+  let kept: Promise<Microphone> | null = null;
+  let isUsed = false;
+  let timer = 0;
+  const close = () => {
+    clearTimeout(timer);
+    const own = kept;
+    kept = null;
+    tell(false);
+    void own?.then(
+      (open) => open.close(),
+      () => undefined,
+    );
+  };
+  const hidden = () => document.hidden && !isUsed && close();
+  const open = () => {
+    clearTimeout(timer);
+    if (kept) return kept;
+    const own = openMicrophone();
+    kept = own;
+    document.addEventListener('visibilitychange', hidden);
+    own.then(
+      ({ stream }) => {
+        if (kept !== own) return;
+        tell(true);
+        // Unplugged, or taken by a call.
+        for (const track of stream.getTracks()) track.onended = close;
+      },
+      () => {
+        if (kept === own) kept = null;
+      },
+    );
+    return own;
+  };
+  const leave = () => {
+    isUsed = false;
+    clearTimeout(timer);
+    if (document.hidden) return close();
+    timer = window.setTimeout(close, KEPT_MS);
+  };
+  return {
+    take: () => {
+      isUsed = true;
+      return open();
+    },
+    leave,
+    /** Opened beforehand, where nobody has to be asked. */
+    warm: async () => {
+      if (isUsed || (!kept && (await microphone())?.state !== 'granted')) return;
+      await open().catch(() => undefined);
+      if (!isUsed && kept) leave();
+    },
+    rest: () => isUsed || close(),
   };
 }
 
@@ -51,17 +125,26 @@ const inBase64 = (sound: Blob) =>
     reader.readAsDataURL(sound);
   });
 
+/** What was said until a pause is written down already there, for whoever says no more to find it done: as many
+ * times, and as far into it, as a request goes. Who dictates a whole class is written down at the end, and so is
+ * what an iPhone records in MP4, which until its end may be without the last seconds. */
+const DRAFTS = 3;
+const DRAFTS_UNTIL_MS = 20_000;
+
 /** None where the browser does not record. */
 export function recordedDictation(): Dictation | null {
   if (!('MediaRecorder' in window) || !navigator.mediaDevices) return null;
+  const partial = handlers<{ text: string }>();
   const final = handlers<{ text: string; others: string[]; cost: number }>();
   const sound = handlers<object>();
   const state = handlers<Hearing>();
+  const ready = handlers<{ isReady: boolean }>();
+  const kept = keptMicrophone((isReady) => ready.tell({ isReady }));
   const end = (reason: string) => state.tell({ state: 'idle', reason });
   let recorder: MediaRecorder | null = null;
   /** The one that listens now: one given up on has nothing more to say. */
   let turn = 0;
-  const open = async (): Promise<MediaStream | null> => {
+  const open = async (): Promise<Microphone | null> => {
     turn += 1;
     const mine = turn;
     state.tell({ state: 'opening' });
@@ -71,8 +154,8 @@ export function recordedDictation(): Dictation | null {
       () => mine === turn && !isLet && state.tell({ state: 'asking' }),
       ANSWERED_MS,
     );
-    const stream = await navigator.mediaDevices
-      .getUserMedia({ audio: SOUND })
+    const own = await kept
+      .take()
       .catch(async (cause: unknown) => {
         const why = await whyOf(cause);
         if (mine === turn) end(why);
@@ -81,34 +164,66 @@ export function recordedDictation(): Dictation | null {
       .finally(() => clearTimeout(late));
     // Whoever said yes to the browser is not holding the button any more.
     const hasAsked = !isLet && performance.now() - from >= ANSWERED_MS;
-    if (!stream || (mine === turn && !hasAsked)) return stream;
-    for (const track of stream.getTracks()) track.stop();
-    if (mine === turn) end('let');
+    if (!own || (mine === turn && !hasAsked)) return own;
+    if (mine !== turn) return null;
+    kept.leave();
+    end('let');
     return null;
   };
-  const record = (stream: MediaStream, words: () => string) => {
+  const record = ({ stream, listen }: Microphone, words: () => string) => {
     const mine = turn;
     const mimeType = KINDS.find((kind) => MediaRecorder.isTypeSupported(kind));
     const own = new MediaRecorder(stream, { mimeType, audioBitsPerSecond: BITS_A_SECOND });
     const pieces: Blob[] = [];
     let from = 0;
+    let cost = 0;
+    let drafts = mimeType === MP4 ? DRAFTS : 0;
+    /** What was said until the last pause, and whether something was said after it. */
+    let draft: ReturnType<typeof writeDown> | null = null;
+    let goesOn = false;
+    const write = async () => {
+      const written = await writeDown({ audio: await inBase64(new Blob(pieces)), words: words() });
+      if (written.state === 'written') cost += written.cost;
+      return written;
+    };
     let rest = () => undefined as void;
-    own.ondataavailable = ({ data }) => pieces.push(data);
+    own.ondataavailable = ({ data }) => {
+      pieces.push(data);
+      // The last piece comes with the end.
+      if (own.state !== 'recording') return;
+      const written = write();
+      draft = written;
+      void written.then((now) => {
+        if (mine === turn && draft === written && now.state === 'written' && now.text)
+          partial.tell({ text: now.text });
+      });
+    };
     own.onstart = () => {
       from = performance.now();
-      rest = listenFor(stream, () => sound.tell({}));
+      rest = listen((look) => {
+        if (look === 'voice') {
+          goesOn = true;
+          sound.tell({});
+        }
+        if (look !== 'pause' || drafts === DRAFTS || performance.now() - from > DRAFTS_UNTIL_MS)
+          return;
+        drafts += 1;
+        goesOn = false;
+        own.requestData();
+      });
       if (mine === turn) state.tell({ state: 'listening' });
     };
     own.onstop = async () => {
       rest();
-      for (const track of stream.getTracks()) track.stop();
       if (mine !== turn) return;
+      kept.leave();
       if (performance.now() - from < LEAST_MS) return end('stopped');
-      const written = await writeDown({ audio: await inBase64(new Blob(pieces)), words: words() });
+      let written = goesOn ? null : await draft;
+      // Somebody was heard: with no words in it, it is worth another look.
+      if (written?.state !== 'written' || !written.text) written = await write();
       if (mine !== turn) return;
       if (written.state !== 'written') return end(written.state);
-      const { text, cost } = written;
-      if (text) final.tell({ text: `${text} `, others: [], cost });
+      if (written.text) final.tell({ text: `${written.text} `, others: [], cost });
       end('stopped');
     };
     recorder = own;
@@ -119,18 +234,21 @@ export function recordedDictation(): Dictation | null {
     ears: 'cloudflare',
     patience: PATIENCE_MS,
     start: async ({ words }) => {
-      const stream = await open();
-      if (stream) record(stream, words);
+      const own = await open();
+      if (own) record(own, words);
     },
     stop,
     abort: () => {
       turn += 1;
+      kept.leave();
       stop();
     },
-    // The words only come at the end.
-    onPartial: () => () => undefined,
+    warm: () => void kept.warm(),
+    rest: kept.rest,
+    onPartial: partial.on,
     onFinal: final.on,
     onSound: sound.on,
     onState: state.on,
+    onReady: ready.on,
   };
 }
