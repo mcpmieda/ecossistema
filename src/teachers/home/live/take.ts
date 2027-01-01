@@ -73,10 +73,7 @@ function wentOn(said: string, instead: string, now: Now): Taken {
     return whole.what === now.read(asAsked(instead), instead).what
       ? { do: 'nothing' }
       : { do: 'ask', text, isInstead: true };
-  // "Sétimo D", right after "qual deles?", is the answer, and no more of what was asked.
-  const isAnswer = now.isAsked && more !== '' && now.read(asAsked(more)).isClear;
-  if (isAnswer || (more && !goesOn(more)))
-    return takenOf(more, { ...now, before: instead, instead: null });
+  if (more && !goesOn(more)) return takenOf(more, { ...now, before: instead, instead: null });
   return { do: 'ask', text, isInstead: true };
 }
 export function takenOf(said: string, now: Now): Taken {

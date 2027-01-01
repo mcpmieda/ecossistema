@@ -1,4 +1,5 @@
 import { GUESSES, listenerOf, microphone, REFUSED, rings, type Recognition } from '../dictation';
+import { since } from '../sounds';
 import type { Heard, LiveEars, Lost } from './ears';
 
 /*
@@ -32,10 +33,6 @@ export function joined(results: readonly Result[]): Result[] {
   }
   return kept;
 }
-/** What was said after what was already taken of the same piece. */
-const beyond = (text: string, taken: string) =>
-  text.toLowerCase().startsWith(taken.toLowerCase()) ? text.slice(taken.length).trim() : '';
-
 export function browserEars(): LiveEars | null {
   const Listener = listenerOf();
   if (!Listener) return null;
@@ -108,9 +105,9 @@ export function browserEars(): LiveEars | null {
         const [text = '', ...others] = Array.from(result, (one) => one.transcript.trim());
         if (at === results.length - 1) seen = { many: results.length, last: text };
         if (at >= taken.many) return { text, others };
-        // The piece the request before ended in may go on with the next one.
+        // The piece the request before ended in may go on with the next one, and be written a little otherwise.
         const isLast = at === taken.many - 1;
-        return { text: isLast ? beyond(text, taken.last) : '', others: [] };
+        return { text: isLast ? (since(text, taken.last) ?? '') : '', others: [] };
       });
       const last = results[results.length - 1]!;
       // Android calls all of them final, and is sure only of the one that is.
@@ -137,13 +134,13 @@ export function browserEars(): LiveEars | null {
       rest(times, AGAIN_MS[Math.min(times, AGAIN_MS.length - 1)]!);
     };
     listener = own;
+    if (hasOpened)
+      timer = window.setTimeout(() => {
+        listener = null;
+        own.abort();
+        begin(silent);
+      }, OPENS_MS);
     own.start();
-    if (!hasOpened) return;
-    timer = window.setTimeout(() => {
-      listener = null;
-      own.abort();
-      begin(silent);
-    }, OPENS_MS);
   };
   return {
     ears: 'browser',

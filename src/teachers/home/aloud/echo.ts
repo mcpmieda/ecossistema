@@ -2,7 +2,7 @@ import { aloudTextV1, type AloudV1 } from '../../../../shared/teachers/aloud-v1'
 import type { Heard, LiveEars } from '../live/ears';
 import { orderIn } from '../live/orders';
 import { isYes } from '../live/take';
-import { apart, soundsOf } from '../sounds';
+import { apart, since, soundsOf } from '../sounds';
 import type { Mouth } from './mouth';
 import { aloudOrderIn, wordsIn } from './orders';
 
@@ -85,19 +85,6 @@ export function withoutEcho(heard: string, echo: Echo, isOver: boolean): string 
   return words.slice(its).join(' ');
 }
 
-/** What was heard after something that it began with already, which a microphone may write a little otherwise when the
- * sentence is over: "abre o 7 D". */
-function since(heard: string, before: string): string {
-  const words = heard.trim().split(/\s+/u);
-  const sounds = soundsOf(before);
-  let [length, least] = [0, NEAR];
-  for (const at of before ? words.keys() : []) {
-    const far = apart(soundsOf(words.slice(0, at + 1).join(' ')), sounds, least);
-    if (far < least) [length, least] = [at + 1, far];
-  }
-  return words.slice(length).join(' ');
-}
-
 /** What is not of the robot has to stay so for this long to stop it: a microphone often writes the first word of its
  * voice wrong, and puts it right with the next one. */
 const STANDS_MS = 400;
@@ -108,7 +95,7 @@ const MOST = 3;
 type Said = { echo: Echo; isOver: boolean; before: string };
 /** What is new in what was heard, and is not of the robot. */
 function newIn(heard: string, { echo, isOver, before }: Said): string {
-  const now = since(heard, before);
+  const now = since(heard, before) ?? heard;
   return now && withoutEcho(now, echo, isOver);
 }
 /** All that somebody else said of the request; nothing when there is nothing new. */
@@ -178,7 +165,7 @@ export function earsBeside(ears: LiveEars, mouth: Mouth): LiveEars {
     );
     if (!own || isWrong) {
       forget();
-      if (since(heard.text, given)) drop(heard);
+      if (since(heard.text, given) !== '') drop(heard);
       return;
     }
     over = heard;

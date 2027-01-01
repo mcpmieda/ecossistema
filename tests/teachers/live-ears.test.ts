@@ -101,6 +101,14 @@ describe('one request after another, by the browser', () => {
     listeners[0]!.say('quem está abaixo e no 7B');
     expect(heard).toHaveLength(2);
   });
+  it('hears who goes on also when the browser writes what was taken in another way', async () => {
+    const ears = await begin();
+    listeners[0]!.say('abre o 7D');
+    ears.next();
+    listeners[0]!.say('Abre o sétimo D');
+    listeners[0]!.say('Abre o sétimo D na sala');
+    expect(heard).toEqual(['abre o 7D', 'na sala']);
+  });
   it('keeps what was being said when the browser stops by itself', async () => {
     await begin();
     listeners[0]!.say('o 1 tirou 8');

@@ -363,8 +363,10 @@ function aloneIn(said: Said, { students, term, part }: Aim, known: Known, talk: 
   if (isToThem(masked, said.text)) return UNREAD;
   // With a class in sight "o 7" may be somebody in it.
   const year = known.inSight ? null : askYear(request);
-  if (typeof year === 'string') return { isRead: true, reading: notTheirs(year), did: null };
-  if (year) return { isRead: true, reading: { ...NOTHING, ...year }, did: null };
+  if (year) {
+    const told = typeof year === 'string' ? { line: notTheirs(year) } : year;
+    return { isRead: true, reading: { ...NOTHING, ...told }, did: null };
+  }
   const label = exact ? nameOf(exact) : (named?.label ?? '');
   const ask = (words: string) =>
     questionIn(words, {

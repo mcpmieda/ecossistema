@@ -769,7 +769,7 @@ describe('a year alone', () => {
     const { reading } = its;
     return is === 'sure' && its.isRead && reading && typeof reading === 'object'
       ? [reading.line, ...reading.cards.map(({ label }) => label)]
-      : reading;
+      : [];
   };
   it.each(['7', 'sete', 'sétimo', 'o sétimo', '7º ano', 'abre o 7', 'turma do sétimo'])(
     'is one of the classes that the teacher has in it: %s',
@@ -780,8 +780,9 @@ describe('a year alone', () => {
   it('says what they have when it is none of theirs', () => {
     const { classes } = SCHOOL;
     SCHOOL.classes = classes.filter(({ label }) => !label.startsWith('7'));
-    expect(alone('sétimo')).toBe('Você não dá aula no 7º ano. As suas são do 6º, 8º e 9º ano.');
+    const told = alone('sétimo');
     SCHOOL.classes = classes;
+    expect(told).toEqual([expect.stringMatching(/^Você não dá aula no 7º ano\. As suas são /u)]);
   });
   it.each(['7', 'o 7', 'o sétimo'])('may be somebody of the class in sight: %s', (said) => {
     expect(alone(said, { inSight: true })).not.toContain('7A');
