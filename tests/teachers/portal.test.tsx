@@ -423,6 +423,87 @@ describe('the robot’s field', () => {
     fireEvent.click(screen.getByRole('radio', { name: /^9A/u }));
     expect(screen.queryByText(/^Maior soma/u)).toBeNull();
   });
+  describe('who sits where', () => {
+    const said = () => document.querySelector('.ta-answer p')?.textContent ?? '';
+    /** Where each of the first two in the call sits, in the map. */
+    const places = () =>
+      ['1001', '1002'].map(
+        (id) =>
+          document
+            .querySelector(`.tm-seats [data-student="${id}"] button`)
+            ?.getAttribute('aria-label')
+            ?.split(':')[0],
+      );
+    const saved = () => sent.filter(({ operation }) => operation === 'seats');
+
+    it('is shown in the map, is saved only with a yes, and goes back', async () => {
+      open('mapa');
+      const [first, second] = places();
+      await go('notas');
+      await ask('troca o 1 de lugar com o 2');
+      await vi.waitFor(() => expect(said()).toMatch(/trocam de lugar.*Posso mudar\?$/u), 3000);
+      expect(location.hash).toBe('#mapa');
+      await vi.waitFor(() => expect(places()).toEqual([second, first]), 3000);
+      // Touched instead, the class is as it was, and nobody has moved.
+      fireEvent.click(document.querySelector('.tr-caption')!);
+      expect(said()).toBe('');
+      expect(places()).toEqual([first, second]);
+      expect(saved()).toEqual([]);
+
+      await ask('troca o 1 de lugar com o 2');
+      await vi.waitFor(() => expect(said()).toMatch(/Posso mudar\?$/u), 3000);
+      await ask('sim');
+      await vi.waitFor(() => expect(said()).toBe('Pronto: lugares mudados.'), 3000);
+      expect(saved()).toHaveLength(1);
+      expect(places()).toEqual([second, first]);
+
+      await ask('desfaz');
+      expect(places()).toEqual([first, second]);
+      await vi.waitFor(() => expect(saved()).toHaveLength(2), 3000);
+    });
+    it('stays as it was with a no, and while the school does not take it', async () => {
+      open('mapa');
+      const before = places();
+      await ask('põe o 1 no fundo');
+      await vi.waitFor(() => expect(said()).toMatch(/Posso mudar\?$/u), 3000);
+      await ask('não');
+      expect(said()).toBe('');
+      expect(places()).toEqual(before);
+      answer.mockReturnValueOnce({ state: 'refused', reason: 'not-godparent' });
+      await ask('põe o 1 no fundo');
+      await vi.waitFor(() => expect(said()).toMatch(/Posso mudar\?$/u), 3000);
+      fireEvent.click(await screen.findByRole('button', { name: 'Sim, mudar' }));
+      await vi.waitFor(() => expect(said()).toMatch(/^Não consegui mudar/u), 3000);
+      expect(places()).toEqual(before);
+    });
+    it('is told to any teacher of the class, and changed only by a godparent', async () => {
+      const [group, ...others] = invented().classes;
+      const godparents = [{ oid: 'outra', name: 'MARCOS TAVARES' }];
+      openSchool(invented({ classes: [{ ...group!, godparents }, ...others] }));
+      onTestFinished(() => openSchool(invented()));
+      open('mapa');
+      const before = places();
+      await ask('troca o 1 de lugar com o 2');
+      await vi.waitFor(
+        () => expect(said()).toMatch(/^Só quem é padrinho.*Marcos Tavares\.$/u),
+        3000,
+      );
+      expect(places()).toEqual(before);
+      await ask('onde senta o 1?');
+      await vi.waitFor(() => expect(said()).toMatch(/ senta na \d/u), 3000);
+      expect(saved()).toEqual([]);
+    });
+    it('waits for the grades that were not saved, which are in the room', async () => {
+      open('notas');
+      await ask('na prova o 26 tirou 8');
+      await screen.findByRole('button', { name: 'Gravar' });
+      await ask('troca o 1 de lugar com o 2');
+      await vi.waitFor(() => expect(said()).toMatch(/Antes de abrir o mapa/u), 3000);
+      expect(said()).not.toContain('{');
+      fireEvent.click(screen.getByRole('button', { name: 'Descartar' }));
+      await vi.waitFor(() => expect(said()).toMatch(/Posso mudar\?$/u), 3000);
+    });
+  });
   describe('once the teacher goes on to something else', () => {
     const box = () => screen.getByLabelText<HTMLTextAreaElement>('Peça ao portal');
     const said = () => document.querySelector('.ta-answer p')?.textContent ?? '';
