@@ -1817,32 +1817,33 @@ export function AssistantBar({
     words: () => expectedWords(assistant.known),
     isClear: (said) => assistant.isClear(asAsked(said)),
     take: async (said, { spoken, ears, cost, others }, now) => {
-      const { isClear, isWaiting, note } = assistant;
+      const { isClear, isWaiting, note, overheard } = assistant;
       const isAsked = (answer.cards?.length ?? 0) > 0;
       const taken = takenOf(said, { ...now, isClear, isWaiting, isAsked });
-      if (taken.do === 'nothing') return false;
-      if (taken.do === 'end') live.stop();
-      if (taken.do === 'end') note('Parei de ouvir. Até logo!', 'greet');
-      else if (taken.do === 'hold') note('Sem pressa: continuo aqui.', 'hear');
-      else if (taken.do === 'confirm') note('Para gravar, diga “grava”.', 'ask');
-      else {
-        const { text: request } = taken;
-        const heard = {
-          ears,
-          cost,
-          others: others.map((one) => asAsked(one)),
-          opened: 0,
-          spoken,
-          written: 0,
-        };
-        const ask = () => assistant.ask(request, { spoken: heard });
-        if (taken.do === 'show') {
-          assistant.overheard(request, () => void ask());
+      const ask = (request: string) => {
+        const heard = { ears, cost, others: others.map((one) => asAsked(one)) };
+        return assistant.ask(request, { spoken: { ...heard, opened: 0, spoken, written: 0 } });
+      };
+      switch (taken.do) {
+        case 'nothing':
           return false;
-        }
-        await ask();
+        case 'show':
+          overheard(taken.text, () => void ask(taken.text));
+          return false;
+        case 'end':
+          live.stop();
+          note('Parei de ouvir. Até logo!', 'greet');
+          return true;
+        case 'hold':
+          note('Sem pressa: continuo aqui.', 'hear');
+          return true;
+        case 'confirm':
+          note('Para gravar, diga “grava”.', 'ask');
+          return true;
+        case 'ask':
+          await ask(taken.text);
+          return true;
       }
-      return true;
     },
     lost: (why) => assistant.note(LIVE_LOST[why], why === 'silence' ? 'rest' : 'sorry', true),
   });

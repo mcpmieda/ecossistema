@@ -242,8 +242,10 @@ export function useVoice(dictation: Dictation | null, told: Told) {
     if (!now.current.held) return;
     now.current.held = false;
     now.current.over = performance.now();
-    // A touch is for something else, and says it at once.
-    if (how === 'send' && !asking && !locked && now.current.over - now.current.from < HELD_MS) {
+    // A touch in which nothing was said is for something else, and says it at once.
+    const { said, coming, from, over } = now.current;
+    const isTouch = !said && !coming && over - from < HELD_MS;
+    if (how === 'send' && !asking && !locked && isTouch) {
       voice?.abort();
       return end.current();
     }

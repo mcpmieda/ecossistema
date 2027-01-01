@@ -19,6 +19,7 @@ class Recorder {
   constructor(
     _stream: unknown,
     readonly options: { mimeType: string },
+    readonly mimeType = options.mimeType,
   ) {
     recorders.push(this);
   }
