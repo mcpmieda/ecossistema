@@ -99,6 +99,19 @@ it.each([
 ])('leaves the rest for whoever reads it: %s', (said) => {
   expect([moves(said), ...told]).toEqual([false]);
 });
+it('moves what is open over the page, which waits still behind it', () => {
+  const card = document.createElement('div');
+  card.setAttribute('role', 'dialog');
+  const list = card.appendChild(document.createElement('div'));
+  list.style.overflowY = 'auto';
+  Object.defineProperties(list, { scrollHeight: { value: 900 }, clientHeight: { value: 400 } });
+  const inCard = vi.fn();
+  list.scrollBy = inCard;
+  document.body.append(card);
+  moves('desce um pouco pra mim ver o resto');
+  expect([inCard.mock.calls[0]?.[0].top, told]).toEqual([120, []]);
+  card.remove();
+});
 it('leaves for whoever reads names what has one in it', () => {
   expect(moveIn('desce ate o davi', () => true)).toBeNull();
   expect(moveIn('desce ate o meio', () => false)).toEqual({

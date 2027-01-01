@@ -6,6 +6,7 @@ import type { Known } from './answers';
 import { nameOf } from './measures';
 import { TERM, termOf } from './question-text';
 import { averageShare, meanOf, passingShare, standingOf, stillToType } from './standing';
+import { halves } from './on-screen';
 import { asWords, setOf } from './wordings';
 
 /*
@@ -70,7 +71,7 @@ const A_CLASS = /\b[6-9] ?[a-h]\b/gu;
 const ITS_ROOM = /\bsala\b(?=.*\bturma\b)/u;
 const isKnown = (plain: string) =>
   wordsOf(plain.replace(A_CLASS, ' ').replace(ITS_ROOM, ' ')).every(
-    (word) => /^[1-4]$/u.test(word) || AROUND.has(word),
+    (word) => /^(?:\d+|meio|meia)$/u.test(word) || AROUND.has(word),
   );
 const answer = (wanted: boolean | null, line: string): string => {
   if (wanted === null) return `É ${line}.`;
@@ -142,7 +143,8 @@ function numbersOf(group: SchoolClass, term: ClassTerm, { grades }: Known) {
 }
 /** "O que é esse 58%?", "de onde saiu esse 13?". */
 function numberIn(plain: string, { known, request }: OnPage): string | null {
-  const [, digits] = /(?<![\d:,./ºª°])(\d{1,3}(?:[.,]\d{1,2})?)(?![\d:/ºª°])/u.exec(request) ?? [];
+  const [, digits] =
+    /(?<![\d:,./ºª°])(\d{1,3}(?:[.,]\d{1,2})?)(?![\d:/ºª°])/u.exec(halves(request)) ?? [];
   const isAsked =
     /\bo que (?:e|eh|sao|signific|quer)|\be o que\b|\bde onde\b|\bque numero\b|\bpor que\b/u.test(
       plain,

@@ -1721,7 +1721,9 @@ export function useAssistant({
       const isFree = ofSeats ? ofSeats.asks : isSure && !isOfWork && opens;
       const what = JSON.stringify([heard.target.id, fix ?? ofSeats ?? did ?? reading]);
       const isClear = isOfWork || ofSeats !== null || isSure || fix !== null;
-      return { hearing, isClear, isFree: isFree && fix === null, what };
+      // Who sits where is asked before it is changed: two numbers in it are no grades that go on.
+      const waitsOn = ofSeats && !fix ? null : hearing;
+      return { hearing: waitsOn, isClear, isFree: isFree && fix === null, what };
     } catch (cause) {
       // It is of how the year ended, which is only read when it is asked.
       if (cause instanceof Unread) return ANSWERED;

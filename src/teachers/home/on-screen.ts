@@ -41,6 +41,8 @@ const CHANGES = asWords(
 const A_NUMBER = /(?<![\d:,.])(\d{1,3}(?:[.,]\d{1,2})?)(?![\d:ºo°ª])/u;
 const TERM_WORDS = ['primeiro', 'segundo', 'terceiro'];
 
+/** "7 e meio" is 7,5. */
+export const halves = (text: string) => text.replace(/\b(\d+) e mei[oa]\b/gu, '$1,5');
 /** A number of the page, and what it is there. */
 type Place = { value: number; line: string; term: number | null; part?: string };
 const inTerm = (part: Part, { name }: ClassTerm) => `${part.name}, no ${name}`;
@@ -109,7 +111,7 @@ function blanksIn({ student, term }: OnScreen): string {
 }
 /** What is answered of the page in sight; null when it is asked of something else. */
 export function toldOnScreen(said: string, seen: OnScreen): string | null {
-  const plain = plainV1(said).replace(/[^a-z\d,.\s]/gu, ' ');
+  const plain = halves(plainV1(said).replace(/[^a-z\d,.\s]/gu, ' '));
   const { student, term } = seen;
   if (ABSENCES.test(plain)) return 'As faltas são as do mês.';
   if (YEAR_OR_TERM.test(plain)) {
