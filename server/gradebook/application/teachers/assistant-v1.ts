@@ -9,7 +9,7 @@ import {
   type AssistantModelV1,
   type AssistantRequestV1,
 } from '../../../../shared/teachers/assistant-v1';
-import { maskerV1, plainV1, REFS_V1 } from '../../../../shared/teachers/names-v1';
+import { maskerV1, PRIVATE_V1, plainV1, REFS_V1 } from '../../../../shared/teachers/names-v1';
 import { inDigitsV1 } from '../../../../shared/teachers/numbers-v1';
 import type {
   GradebookPostgresTransactionalPortV1,
@@ -130,7 +130,7 @@ export const actionSchemaV1 = z.union([
   z.object({
     do: z.literal('open'),
     page: or(
-      z.enum(['', 'hoje', 'sala', 'mapa', 'notas', 'semana', 'nuvem', 'escola']),
+      z.enum(['', 'hoje', 'sala', 'mapa', 'notas', 'semana', 'calendario', 'nuvem', 'escola']),
       '' as const,
     ),
     class: words,
@@ -421,7 +421,9 @@ const masksOf = ({ students, former, about, own }: SchoolV1, heard: boolean) => 
   };
   // shortcut: the names of every other year are read in each request; keep only the last ones when it weighs. One of them
   // alone may be any word.
-  const mask = maskerV1(circles, { refOf, heard, markOf, isWhole: isFormer });
+  const names = maskerV1(circles, { refOf, heard, markOf, isWhole: isFormer });
+  // What was read of a file in the Nuvem comes again in what was said before.
+  const mask = (text: string) => names(text.replace(PRIVATE_V1, '(número ou e-mail)'));
   const back = (text: string) =>
     text.replace(/\{ex-aluno (\d+)\}/gu, (mark, at: string) => written[Number(at) - 1] ?? mark);
   return { mask, back };

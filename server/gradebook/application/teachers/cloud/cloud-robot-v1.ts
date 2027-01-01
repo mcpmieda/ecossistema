@@ -6,7 +6,7 @@ import {
   type CloudOrderedV1,
   type CloudOrderV1,
 } from '../../../../../shared/teachers/cloud-v1';
-import { maskerV1 } from '../../../../../shared/teachers/names-v1';
+import { maskerV1, PRIVATE_V1 } from '../../../../../shared/teachers/names-v1';
 import { payAskV1 } from '../asks-v1';
 import { readRequestV1, takeTurnV1, withNamesV1 } from '../assistant-v1';
 import { CLOUD_RULES_V1 } from './cloud-robot-rules-v1';
@@ -40,9 +40,16 @@ const order = z.union([
     choices: or(z.array(words(200)), []),
   }),
   z.object({ do: z.literal('open'), n: one }),
-  z.object({ do: z.literal('go'), to: z.enum(['up', 'top', 'shared', 'bin']) }),
+  z.object({ do: z.literal('go'), to: z.enum(['up', 'top', 'shared', 'bin', 'everybody']) }),
   z.object({ do: z.literal('find'), text: name }),
-  z.object({ do: z.literal('save'), n: some }),
+  z.object({ do: z.literal('save'), n: z.array(one) }),
+  z.object({ do: z.literal('who'), n: one }),
+  z.object({
+    do: z.literal('dropped'),
+    when: or(z.enum(['', 'today', 'yesterday', 'week']), '' as const),
+  }),
+  z.object({ do: z.literal('restore'), name: or(words(200), '') }),
+  z.object({ do: z.literal('give'), n: some }),
   z.object({ do: z.literal('read'), n: some.max(3) }),
   z.object({ do: z.literal('folder'), name }),
   z.object({ do: z.literal('name'), n: one, name }),
@@ -111,17 +118,6 @@ export const cloudAskSchemaV1 = z
   ) satisfies z.ZodType<CloudAskV1>;
 
 const MARK = /\{P(\d+)(?:-(\d+))?\}/gu;
-const PRIVATE = new RegExp(
-  [
-    // A CPF, a telephone, with its area code or a cell phone without it, and an e-mail.
-    String.raw`\b\d{3}\.?\d{3}\.?\d{3}-?\d{2}\b`,
-    String.raw`(?:\(\d{2}\)|\b\d{2}) ?9? ?\d{4}-?\d{4}\b`,
-    String.raw`\b9\d{4}-\d{4}\b`,
-    // From the beginning of a word and of a bounded length, or a long text without spaces would take seconds.
-    String.raw`(?<![\w.+-])[\w.+-]{1,64}@[\w-]{1,63}(?:\.[\w-]{1,63}){1,4}`,
-  ].join('|'),
-  'gu',
-);
 type PersonV1 = { readonly code: string; readonly number: number };
 const keyOfV1 = (who: readonly PersonV1[]) =>
   who.map(({ code, number }) => `${code}:${number}`).join();
@@ -142,7 +138,8 @@ function marksV1(circles: readonly (readonly (PersonV1 & { name: string })[])[])
     return way ? `{${mark}-${way + 1}}` : `{${mark}}`;
   };
   const markOf = (name: string, who: readonly PersonV1[]) => markFor(name, keyOfV1(who));
-  const withoutPrivate = (text: string) => text.replace(PRIVATE, (found) => markFor(found, found));
+  const withoutPrivate = (text: string) =>
+    text.replace(PRIVATE_V1, (found) => markFor(found, found));
   const refOf = () => '';
   const all = (heard: boolean) => {
     const masked = maskerV1(circles, { refOf, heard, markOf });
@@ -155,12 +152,22 @@ function marksV1(circles: readonly (readonly (PersonV1 & { name: string })[])[])
     markOf: (name, who) => (/^\p{Lu}/u.test(name) ? markOf(name, who) : name),
   });
   const inFile = (text: string) => named(withoutPrivate(text));
+  const sheets = new Map<string, string>();
+  /** 'Turma da Ana!B3': the name of a sheet is of a person as what is in it. */
+  const placed = (at: string) => {
+    const end = at.lastIndexOf('!');
+    if (end < 0) return at;
+    const sheet = at.slice(0, end);
+    const masked = sheets.get(sheet) ?? inFile(sheet);
+    sheets.set(sheet, masked);
+    return masked + at.slice(end);
+  };
   const back = (text: string) =>
     text.replace(
       MARK,
       (mark, person: string, way = '1') => written[Number(person) - 1]?.[Number(way) - 1] ?? mark,
     );
-  return { all, inFile, back };
+  return { all, inFile, placed, back };
 }
 /** What the teacher wants of their files: one more of today's requests, and what it cost in the month. */
 export async function askCloudRobotV1(
@@ -173,7 +180,7 @@ export async function askCloudRobotV1(
   const turn = await takeTurnV1(database, { ...person, admin: true, as: oid }, null);
   if ('state' in turn) return { state: turn.state === 'over' ? 'over' : 'off' };
   const own = turn.students.filter(({ classId, isHere }) => isHere && turn.own.has(classId));
-  const { all, inFile, back } = marksV1([own, turn.students, turn.former]);
+  const { all, inFile, placed, back } = marksV1([own, turn.students, turn.former]);
   const typed = all(false);
   const list = asked.items.map(
     ({ name: called, isFolder, about }, index) =>
@@ -182,7 +189,7 @@ export async function askCloudRobotV1(
   const files = asked.read.map(({ name: called, lines, isCut }) =>
     [
       `<arquivo nome="${typed(called)}">`,
-      ...lines.map(([at, line]) => `${at}|${inFile(line)}`),
+      ...lines.map(([at, line]) => `${placed(at)}|${inFile(line)}`),
       isCut && '(o arquivo continua, mas só veio até aqui)',
       '</arquivo>',
     ]

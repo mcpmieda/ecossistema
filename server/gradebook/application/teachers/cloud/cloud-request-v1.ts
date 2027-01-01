@@ -29,6 +29,7 @@ export const cloudClashSchemaV1 = z.enum(['fail', 'rename', 'replace']);
 const op = <Name extends string, Shape extends z.ZodRawShape>(operation: Name, shape: Shape) =>
   z.object({ operation: z.literal(operation), ...shape }).strict();
 const robot = z.boolean().optional();
+const versionId = z.string().regex(/^[\w.-]{1,40}$/u);
 
 export const cloudRequestSchemaV1 = z.discriminatedUnion('operation', [
   op('folder', { into: cloudTrailSchemaV1, name, robot }),
@@ -42,7 +43,8 @@ export const cloudRequestSchemaV1 = z.discriminatedUnion('operation', [
   op('unsend', { id: z.uuid(), robot }),
   op('version', {
     at: cloudTrailSchemaV1,
-    version: z.string().regex(/^[\w.-]{1,40}$/u),
+    version: versionId,
+    over: versionId.optional(),
     robot,
   }),
   op('upload', {
@@ -74,7 +76,12 @@ export const cloudPanelChangeSchemaV1 = z.discriminatedUnion('operation', [
   }),
   op('root', { id: cloudIdSchemaV1 }),
   op('link', { oid: z.guid(), folder: cloudIdSchemaV1.nullable() }),
-  op('link-suggested', {}),
+  op('link-suggested', {
+    pairs: z
+      .array(z.object({ oid: z.guid(), folder: cloudIdSchemaV1 }).strict())
+      .min(1)
+      .max(60),
+  }),
   op('create', { oid: z.guid(), name }),
   op('give', { id: cloudIdSchemaV1 }),
   op('take-back', { id: z.uuid() }),

@@ -7,7 +7,11 @@ import type {
 import type { RuntimeEnv } from '../../../../env';
 import { getGraphToken, GraphError, graphRequest } from '../../../../graph/client';
 import { graphDefaultsV1, graphFetchV1, graphUrlV1 } from '../../../../graph/request-policy-v1';
-import { graphDriveIdV1, readBoundedV1 } from '../../../onedrive-sync/graph-drive-v1';
+import {
+  graphDriveIdV1,
+  readBoundedV1,
+  type GraphAppEnvV1,
+} from '../../../onedrive-sync/graph-drive-v1';
 
 /*
  * The school's OneDrive, as the Nuvem of the teachers uses it. The app's permission reaches the whole of it, the
@@ -15,8 +19,9 @@ import { graphDriveIdV1, readBoundedV1 } from '../../../onedrive-sync/graph-driv
  * (trail-v1.ts).
  */
 
-/** Something in the drive, with what never leaves the server: the folder it is in, and which one was seen. */
-export type DriveItemV1 = CloudItemV1 & {
+/** Something in the drive, with what never leaves the server: the folder it is in, and which one was seen. Whose it
+ * is the drive does not say. */
+export type DriveItemV1 = Omit<CloudItemV1, 'canChange'> & {
   readonly parent: string | null;
   /** What changes it says which one it saw. */
   readonly tag: string;
@@ -28,7 +33,12 @@ export type DriveChangeV1 =
   | { readonly kind: 'remove'; id: string; tag: string }
   | { readonly kind: 'version'; id: string; version: string };
 export type DriveResultV1 =
-  | { readonly done: true; readonly item: DriveItemV1 | null }
+  | {
+      readonly done: true;
+      readonly item: DriveItemV1 | null;
+      /** A copy goes on being made after the answer: where Microsoft tells of it. */
+      readonly copying?: string;
+    }
   | { readonly done: false; readonly reason: CloudRefusalV1 };
 export type PicturedV1 = { readonly type: string; readonly bytes: ArrayBuffer };
 
@@ -45,6 +55,8 @@ export interface TeachersDriveV1 {
   /** A folder with this name there, made when there is none. */
   ensure(into: string | null, name: string): Promise<DriveItemV1>;
   change(changes: readonly DriveChangeV1[]): Promise<DriveResultV1[]>;
+  /** What a copy made, once it is ready, or null when it takes longer than is waited for. */
+  copied(copying: string): Promise<string | null>;
   /** Where the parts of a content go: a file in a folder or, only while it is the one that was read, one that is
    * already there. */
   startUpload(
@@ -161,8 +173,12 @@ function indexedV1(item: GraphItemV1): IndexedV1 | null {
     isGone: item.deleted !== undefined,
   };
 }
-/** Without what never leaves the server. */
-export const cloudItemV1 = ({ parent: _, tag: __, ...item }: DriveItemV1) => item;
+/** Without what never leaves the server and, when the account of the person does not open it at Microsoft, without
+ * where it is there. */
+export const cloudItemV1 = (
+  { parent: _, tag: __, ...item }: DriveItemV1,
+  { canChange = true, opens = true }: { canChange?: boolean; opens?: boolean } = {},
+): CloudItemV1 => ({ ...item, ...(!opens && { web: null, program: null }), canChange });
 
 const REFUSALS: Readonly<Record<number, CloudRefusalV1>> = {
   400: 'name',
@@ -192,6 +208,8 @@ const PICTURE_BYTES = 6 * 1024 * 1024;
 const PART_MS = 90_000;
 /** How long the beginning of a content is waited for; it then comes at the pace of whoever reads it. */
 const OPENING_MS = 30_000;
+/** How long a copy is waited for, asked about after each of these. */
+const COPY_MS = [400, 800, 1_500, 2_500, 4_000, 6_000];
 
 /** What was read, or null when there is nothing with that id. */
 function foundV1<Body>({ status, body }: ToldV1<Body>): Body | null {
@@ -232,7 +250,9 @@ async function contentV1(address: string, range: string | null): Promise<Respons
 /** Which drive the site has does not change. */
 const drives = new Map<string, string>();
 
-export function graphDriveV1(env: RuntimeEnv, siteId: string): TeachersDriveV1 {
+export function graphDriveV1(app: GraphAppEnvV1, siteId: string): TeachersDriveV1 {
+  // The requests of Graph take of it only what is of the application.
+  const env = app as RuntimeEnv;
   const driveV1 = async () => {
     const known = drives.get(siteId);
     if (known) return known;
@@ -428,11 +448,24 @@ export function graphDriveV1(env: RuntimeEnv, siteId: string): TeachersDriveV1 {
         }),
       );
       const id = await driveV1();
-      return told.map(({ status, body }) =>
+      return told.map(({ status, headers, body }) =>
         status >= 200 && status < 300
-          ? { done: true, item: driveItemV1(body, id) }
+          ? { done: true, item: driveItemV1(body, id), copying: headers?.Location }
           : refusedV1(status),
       );
+    },
+    async copied(copying) {
+      for (const wait of COPY_MS) {
+        await graphDefaultsV1.sleep(wait);
+        const response = await atAddressV1(copying, {}, OPENING_MS);
+        const told = (await response.json().catch(() => null)) as {
+          status?: string;
+          resourceId?: string;
+        } | null;
+        if (told?.resourceId) return told.resourceId;
+        if (told?.status === 'failed') return null;
+      }
+      return null;
     },
     async startUpload(of) {
       const [told] = await ask<{ uploadUrl?: string }>([

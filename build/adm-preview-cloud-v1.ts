@@ -117,6 +117,21 @@ export async function inventedCloudV1(make: typeof memoryDriveV1, pg: PGlite) {
     await invitedPdf('Calendário letivo', 1),
     'SECRETARIA',
   );
+  // Where every teacher also puts things: two of Helena's, and one of a colleague beside them.
+  const everybody = drive.add(administration, 'NUVEM DOS PROFESSORES');
+  const projects = drive.add(everybody, 'DOCUMENTOS E PROJETOS', { changedAt: ago(200) });
+  drive.add(everybody, 'APOSTILAS', { changedAt: ago(200) });
+  await document(
+    projects,
+    'Projeto Água 2026.pdf',
+    190,
+    await invitedPdf('Projeto', 2),
+    'SECRETARIA',
+  );
+  const byHelena = await document(everybody, 'Jogos para o 6º ano.docx', 2, undefined, 'Portal');
+  const byMarcos = await document(everybody, 'Gincana de matemática.pptx', 4, undefined, 'Portal');
+  const hers = drive.add(everybody, 'Feira de ciências', { changedAt: ago(1) });
+  const inside = await document(hers, 'Cartaz da feira.docx', 1, undefined, 'Portal');
   const people = ['HELENA', 'MARCOS', 'RAFAEL', 'OTÁVIO', 'RENATA', 'BEATRIZ', 'FONTES'];
   const folders = new Map(people.map((name) => [name, drive.add(root, name)]));
   const helena = folders.get('HELENA')!;
@@ -196,11 +211,15 @@ export async function inventedCloudV1(make: typeof memoryDriveV1, pg: PGlite) {
     DELETE FROM gradebook.nuvem_indice;
     UPDATE gradebook.nuvem_leitura SET proximo=NULL,lidos=0,pronta_em=NULL,vez_ate=NULL;
     DELETE FROM gradebook.nuvem_envio; DELETE FROM gradebook.nuvem_lixeira; DELETE FROM gradebook.nuvem_mudanca;
+    DELETE FROM gradebook.nuvem_de_todos;
     DELETE FROM gradebook.nuvem_professor;
     UPDATE gradebook.painel_professores SET nuvem=true,nuvem_pasta='${root}';
     INSERT INTO gradebook.nuvem_professor(oid,pasta) VALUES ('${oid('Helena')}','${helena}'),('${oid('Marcos')}','${marcos}');
     INSERT INTO gradebook.nuvem_envio(de,para,item,trilha,nome,pasta) VALUES
       ('${oid('Marcos')}','${oid('Helena')}','${shared}','${shared}','Jogos de frações.pptx',false),
-      (NULL,NULL,'${models}','','MODELOS DA ESCOLA',true);`);
+      (NULL,NULL,'${everybody}','','NUVEM DOS PROFESSORES',true),
+      (NULL,NULL,'${models}','','MODELOS DA ESCOLA',true);
+    INSERT INTO gradebook.nuvem_de_todos(item,oid) VALUES ('${byHelena}','${oid('Helena')}'),
+      ('${hers}','${oid('Helena')}'),('${inside}','${oid('Helena')}'),('${byMarcos}','${oid('Marcos')}');`);
   return drive;
 }

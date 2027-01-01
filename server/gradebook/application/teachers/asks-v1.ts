@@ -4,11 +4,24 @@ import type {
   AssistantModelV1,
 } from '../../../../shared/teachers/assistant-v1';
 import type { GradebookPostgresTransactionV1 } from '../../persistence/postgres/postgres-database-v1';
+import { SCHOOL_TIME_ZONE_V1 } from '../../../../shared/school-time-zone-v1';
 import { SCHOOL_TODAY_SQL_V1 } from '../school-year-v1';
 import { yesV1 } from './agenda-v1';
 
 type TxV1 = GradebookPostgresTransactionV1;
 type Row = Record<string, unknown>;
+
+/*
+ * The key of Claude is one, also for the year of test, and so is its bill: what each request cost goes to the school's
+ * own table, on the day it really is. The quotes, and the other way to ask for the day, keep both from being those of
+ * the test (`testYearSqlV1`). Only the requests are counted apart.
+ */
+const PAID_V1 = '"gradebook".assistente_uso';
+const PAID_TODAY_SQL_V1 = `timezone('${SCHOOL_TIME_ZONE_V1}',now())::date`;
+/** SQL: what was paid this month, in millionths of a dollar; by all or, with `whose`, by some. */
+export const paidSqlV1 = (whose = '') =>
+  `(SELECT COALESCE(sum(paid.custo_micros),0) FROM ${PAID_V1} paid
+    WHERE paid.dia>=date_trunc('month',${PAID_TODAY_SQL_V1}) ${whose})`;
 
 /** From how much of a limit on the teacher is told that it ends. */
 const ENDING = 0.9;
@@ -17,7 +30,7 @@ const ENDING = 0.9;
 export async function asksV1(tx: TxV1, oid: string) {
   const [row] = await tx.query<Row>(
     `SELECT p.assistente::int AS "on",p.assistente_modelo AS model,p.assistente_ensino AS lessons,p.pedidos_por_dia AS per_day,p.gasto_por_mes AS per_month,
-      COALESCE(sum(u.pedidos),0)::int AS many,COALESCE(sum(u.custo_micros),0)::text AS spent,
+      COALESCE(sum(u.pedidos),0)::int AS many,${paidSqlV1()}::text AS spent,
       COALESCE(sum(u.pedidos) FILTER (WHERE u.dia=${SCHOOL_TODAY_SQL_V1} AND u.oid=$1::uuid),0)::int AS mine
     FROM gradebook.painel_professores p LEFT JOIN gradebook.assistente_uso u ON u.dia>=date_trunc('month',${SCHOOL_TODAY_SQL_V1})
     GROUP BY p.unico`,
@@ -65,11 +78,12 @@ export async function takeAskV1(
   );
   return { ...asks, left: leftAfter(1) };
 }
-/** Adds to the month what a request of today cost. */
+/** Adds to the month what was asked today cost. */
 export async function payAskV1(database: Pick<TxV1, 'executeNative'>, oid: string, micros: number) {
   if (!micros) return;
   await database.executeNative(
-    `UPDATE gradebook.assistente_uso SET custo_micros=custo_micros+$2::bigint WHERE dia=${SCHOOL_TODAY_SQL_V1} AND oid=$1::uuid`,
+    `INSERT INTO ${PAID_V1} AS u(dia,oid,pedidos,custo_micros) VALUES(${PAID_TODAY_SQL_V1},$1::uuid,0,$2::bigint)
+    ON CONFLICT(dia,oid) DO UPDATE SET custo_micros=u.custo_micros+EXCLUDED.custo_micros`,
     [oid, micros],
   );
 }

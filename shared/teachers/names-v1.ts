@@ -205,3 +205,16 @@ export const withoutNamesV1 = (
   students: readonly NamedV1[],
   { heard = false }: { heard?: boolean } = {},
 ) => maskerV1([students], { refOf: ({ number }) => `#${number}`, heard })(text);
+
+/** What is of a person and never goes to Claude, besides the name of a student. */
+export const PRIVATE_V1 = new RegExp(
+  [
+    // A CPF, a telephone, with its area code or a cell phone without it, and an e-mail.
+    String.raw`\b\d{3}\.?\d{3}\.?\d{3}-?\d{2}\b`,
+    String.raw`(?:\(\d{2}\)|\b\d{2}) ?9? ?\d{4}-?\d{4}\b`,
+    String.raw`\b9\d{4}-\d{4}\b`,
+    // From the beginning of a word and of a bounded length, or a long text without spaces would take seconds.
+    String.raw`(?<![\w.+-])[\w.+-]{1,64}@[\w-]{1,63}(?:\.[\w-]{1,63}){1,4}`,
+  ].join('|'),
+  'gu',
+);
