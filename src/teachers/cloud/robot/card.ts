@@ -1,5 +1,6 @@
 import type { Exam } from './exam';
 import { all, around, inside, putIn, setValue, valueOf } from './nodes';
+import { lift } from './lifting';
 import { replace, rewrite, textOf } from './pages';
 
 /*
@@ -29,19 +30,23 @@ const rowsOf = (table: Element) =>
 
 function slotsOf(table: Element): Slot[] {
   const rows = rowsOf(table).map((row) => row.map((cell) => ({ cell, said: numberIn(cell) })));
+  // One number after another: what is answered is under each of them, and not beside it.
+  const isAcross = rows.some((row) => row.some(({ said }, at) => said && row[at + 1]?.said));
+  /** What is beside a number, or under it, goes up to where there are other numbers, also in a row that has none there. */
+  const isOfNumbers = (across: number) => rows.some((row) => row[across]?.said);
   return rows.flatMap((row, down) =>
     row.flatMap(({ cell, said }, across): Slot[] => {
       if (!said) return [];
       const slot = { number: said.number, place: cell };
       if (said.isWhole) return [{ ...slot, holds: [cell] }];
-      // One number after another: what is answered is under each of them, and not beside it.
-      const isAcross = (row[across + 1] ?? row[across - 1])?.said != null;
+      const under = rows.slice(down + 1);
+      const end = isAcross
+        ? under.findIndex((other) => !other[across] || other.some((one) => one.said))
+        : row.findIndex((_, place) => place > across && isOfNumbers(place));
       const line = isAcross
-        ? rows.slice(down + 1).map((other) => other[across])
-        : row.slice(across + 1);
-      const end = line.findIndex((one) => !one || one.said);
-      const holds = (end < 0 ? line : line.slice(0, end)).map((one) => one!.cell);
-      return [{ ...slot, holds }];
+        ? under.slice(0, end < 0 ? undefined : end).map((other) => other[across]!)
+        : row.slice(across + 1, end < 0 ? undefined : end);
+      return [{ ...slot, holds: line.map((one) => one.cell) }];
     }),
   );
 }
@@ -110,28 +115,26 @@ function takeOut(gone: readonly Slot[]): void {
   const cells = new Set(gone.flatMap(({ place, holds }) => [place, ...holds]));
   const table = around(gone[0]!.place, 'tbl');
   if (!table) return cells.forEach((line) => line.remove());
-  for (const row of all(table, 'tr'))
-    if (
-      contentOf(row)
-        .filter(({ localName }) => localName === 'tc')
-        .every((cell) => cells.has(cell))
-    )
-      row.remove();
+  const rows = all(table, 'tr').filter((row) =>
+    [...row.children].every((cell) => cell.localName !== 'tc' || cells.has(cell)),
+  );
+  if (rows.length) lift(rows);
   const left = new Set([...cells].filter((cell) => table.contains(cell)));
   if (left.size && !takeColumns(table, left))
     for (const cell of left) paragraphsIn(cell).forEach((one) => rewrite(one, ''));
 }
-/** Puts in a card the numbers the questions have now; whether any of it is another. */
+/** Puts in a card the numbers the questions have now: `odd`, when its places are not alike, and it is as it was. */
 export function cardAgain(
   slots: readonly Slot[],
   now: ReadonlyMap<number, number | null>,
-): boolean {
+): 'same' | 'right' | 'odd' {
   const places = [...slots].sort((one, other) => one.number - other.number);
   const numberOf = ({ number }: Slot) => now.get(number) ?? Infinity;
   // The ones of no question go to the end, and out of it.
   const order = [...places].sort((one, other) => numberOf(one) - numberOf(other) || 0);
   const isLike = places.every(({ holds }) => holds.length === places[0]!.holds.length);
-  if (!isLike || places.every((one) => numberOf(one) === one.number)) return false;
+  if (places.every((one) => numberOf(one) === one.number)) return 'same';
+  if (!isLike) return 'odd';
   const isPadded = places.some(({ place }) => /^\D*0\d/u.test(wordsOf(place)));
   const contents = order.map(({ holds }) => holds.map(contentOf));
   for (const [at, { holds }] of places.entries())
@@ -139,5 +142,13 @@ export function cardAgain(
   const left = order.filter((one) => numberOf(one) !== Infinity);
   for (const [at, one] of left.entries()) setNumber(places[at]!, numberOf(one), isPadded);
   if (left.length < places.length) takeOut(places.slice(left.length));
-  return true;
+  return 'right';
+}
+/** Whether a table is one of an exam with so many questions: it has the number of each of them, and no words. */
+export function isCard(table: Element, many: number): boolean {
+  const numbers = slotsOf(table).map(({ number }) => number);
+  const isBare = rowsOf(table)
+    .flat()
+    .every((cell) => !/\p{L}{2}/u.test(wordsOf(cell)));
+  return isBare && many >= LEAST && numbers.length === many && Math.max(...numbers) === many;
 }

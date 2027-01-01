@@ -155,7 +155,7 @@ function carry(open: Open, order: WordOrder, lineAt: (at: string) => Element | u
     return gone.every((one) => one !== undefined) ? clear(open, gone) : 'gone';
   }
   if (order.do === 'take') {
-    const gone = order.questions.map(questionAt);
+    const gone = [...new Set(order.questions)].map(questionAt);
     return gone.every((one) => one !== undefined) ? take(open, gone) : 'gone';
   }
   const [one, other] = [questionAt(order.question), questionAt(order.of)];

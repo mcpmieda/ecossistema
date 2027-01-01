@@ -2,6 +2,7 @@ import { cardAgain, cardsIn } from './card';
 import { examIn, type Exam, type Question } from './exam';
 import { sumOf } from './mistakes';
 import { toldAgain } from './notices';
+import { around } from './nodes';
 import { countFrom, marksOf } from './numbering';
 import { bothOf, linesIn, paragraphsOf, replace, rewrite, textOf, type Line } from './pages';
 
@@ -90,7 +91,8 @@ export function sumIn(open: Open): number | null {
     const text = textOf(one);
     return EACH.map((way) => way.exec(text)?.[1]).find(Boolean) ?? [];
   });
-  return each.length === 1 ? amountIn(each[0]!) * open.exam.flat().length : null;
+  const all = each.length === 1 ? amountIn(each[0]!) * open.exam.flat().length : null;
+  return all && Math.round(all * 1000) / 1000;
 }
 /** The total the exam says, when it was the sum of its questions and is not any more. */
 export function setTotal(open: Open, sum: number | null): Total {
@@ -138,25 +140,29 @@ export function settle(open: Open, { parts, left }: Done): Told {
   );
   const paragraphs = paragraphsOf(xml);
   const cards = cardsIn(xml, paragraphs, exam);
-  const hasCard = cards
-    .map((slots) => {
-      const map = maps.find((one) => slots.every(({ number }) => one.has(number)));
-      return map !== undefined && cardAgain(slots, map);
-    })
-    .includes(true);
+  const ends = cards.map((slots) => {
+    const map = maps.find((one) => slots.every(({ number }) => one.has(number)));
+    return map ? cardAgain(slots, map) : 'odd';
+  });
+  // One that is not as the others is for the teacher to see.
+  const lost = cards
+    .filter((_, nth) => ends[nth] === 'odd')
+    .flatMap((slots) => slots.map(({ place }) => around(place, 'tbl') ?? place));
   const places = cards.flat().map(({ place }) => place);
   const partOf = (paragraph: Element) =>
     exam.findIndex((part) =>
       part.some((one) => [...one.above, ...one.blocks].some((block) => block.contains(paragraph))),
     );
   const digits = new Map(exam.flat().map((one) => [one.start, one.digits?.[1]]));
-  const count = [exam.flat().length, now.size] as const;
-  const lost: Element[] = [];
+  const [were, are] = [exam.flat().length, now.size];
+  const blocks = exam.flat().flatMap((one) => one.blocks);
   let notices = 0;
   for (const one of paragraphs) {
     const text = textOf(one);
     if (!/quest|pergunta/iu.test(text) || places.some((place) => place.contains(one))) continue;
     const map = maps.length === 1 ? maps[0] : maps[partOf(one)];
+    // How many they are is not said in one of them: "Ana acertou 10 questões" is of Ana.
+    const count = [were, blocks.some((block) => block.contains(one)) ? were : are] as const;
     const told = toldAgain(text, { now: map ?? new Map(), count }, digits.get(one) ?? 0);
     if (told.lost) lost.push(one);
     if (told.text === text) continue;
@@ -165,5 +171,6 @@ export function settle(open: Open, { parts, left }: Done): Told {
   }
   parts.forEach((part) => writeNumbers(part, now));
   const hasCounted = countAgain(open, parts.flat(), now);
+  const hasCard = ends.includes('right');
   return { now, notices, hasCard, hasCounted, left: [...left, ...lost] };
 }

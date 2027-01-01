@@ -1,3 +1,4 @@
+import { isCard } from './card';
 import { besideOf, Blocks, LINES, type Block } from './blocks';
 import { hasFigure, isDrawnUp } from './drawn';
 import { all } from './nodes';
@@ -39,6 +40,7 @@ const CLOSING = new RegExp(
   String.raw`^\W*${any(
     'boa (?:prova|sorte|avalia)|bo[mn]s? (?:desempenho|trabalho|estudo)|sucesso|que deus',
     String.raw`gabarito|cart[ãa]o|folha de resp|refer[êe]ncias|assinatura|fim[\s.!]*$`,
+    'recebi|recibo|ciente|ci[êe]ncia d|comprovante',
   )}`,
   'iu',
 );
@@ -72,6 +74,16 @@ const nextIn = (under: readonly Block[], number: number): number =>
     return isForSome || !under.slice(at).some(({ kind }) => kind === 'answer');
   });
 const isBare = ({ kind }: Block) => kind === 'blank' || kind === 'break';
+/** "- - - - -", where the paper is cut. */
+const CUT = /^[\s✂]*(?:[-–—]\s*){8,}[\s✂]*$/u;
+/** Where the page ends with what is of no question, in an exam of so many. */
+const closesAt = (under: readonly Block[], many: number): number =>
+  under.findIndex(({ node, text }, at) => {
+    if (CLOSING.test(text) || CUT.test(text)) return true;
+    // Right under what is asked, a table of numbers is to be filled in.
+    const isApart = under.slice(0, at).some((one) => one.kind === 'answer' || isBare(one));
+    return isApart && node.localName === 'tbl' && isCard(node, many);
+  });
 /** After the last one, the page goes on with something else after a blank line. */
 function lastIn(near: readonly Block[]): number {
   const end = near.findIndex(
@@ -114,8 +126,9 @@ function isTwice(own: readonly Block[]): boolean {
   return second > 0 && again > 0 && own.slice(second, again).some(({ kind }) => kind === 'text');
 }
 /** How many of the blocks under the first one of a question are of it; `isFilled`, when that one has where to answer. */
-function lengthIn(under: readonly Block[], number: number, isFilled: boolean, isLast: boolean) {
-  const closes = isLast ? under.findIndex(({ text }) => CLOSING.test(text)) : -1;
+function lengthIn(under: readonly Block[], number: number, isFilled: boolean, last: number) {
+  const isLast = last > 0;
+  const closes = isLast ? closesAt(under, last) : -1;
   const stop = closes < 0 ? nextIn(under, number) : closes;
   const near = stop < 0 ? under : under.slice(0, stop);
   let end = near.reduce((last, { kind }, at) => (kind === 'answer' ? at + 1 : last), 0);
@@ -163,7 +176,7 @@ function questionOf(around: Around, { number, start, digits }: Start): Question 
   const isFilled = LINES.test(blocks.wordsOf(start)) || lines.some(blocks.isToAnswer);
   const { length, isSure } =
     last < 0
-      ? lengthIn(under.map(blocks.of), number, isFilled, next < 0)
+      ? lengthIn(under.map(blocks.of), number, isFilled, next < 0 ? around.starts.length : 0)
       : { length: last + 1, isSure: true };
   const after = under.slice(length).findIndex((one) => !blocks.isBlank(one));
   return {

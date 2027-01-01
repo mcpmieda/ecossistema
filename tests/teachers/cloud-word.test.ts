@@ -561,6 +561,65 @@ describe('the numbers of an exam', () => {
   });
 });
 
+it.each([
+  ['in the middle', ['1) Um?', '____', ''], [], 2],
+  ['the first', [], [], 1],
+  ['with nowhere to answer but in it', ['1) Um?', '____', ''], ['', '4) Mais?', '____'], 2],
+])('a list with the sign of the questions is of the one that asks for it: %s', async (...given) => {
+  const [, before, after, number] = given;
+  const list = ['gato', 'cão', 'vaca'].map((one, at) => `${at + 1}) ${one}`);
+  const exam = await wordOf(
+    text(
+      ...before,
+      `${number}) Numere:`,
+      ...list,
+      '(  ) late',
+      '(  ) mia',
+      '',
+      `${number + 1}) Seguinte?`,
+      '____',
+      ...after,
+    ),
+  );
+  const { words } = await change(exam, { take: [number] });
+  expect(words.join()).not.toMatch(/gato|vaca|late/u);
+  expect(words).toContain(`${number}) Seguinte?`);
+});
+it('the page ends where it is cut, and a card without a title is not of the last question', async () => {
+  const cut = text('1) Um?', '____', '', '2) Dois?', '____', '', '- - - - - - - - - - -').concat(
+    text('Recebi a prova em ____/____/____'),
+  );
+  expect((await change(await wordOf(cut), { take: [2] })).words).toEqual([
+    '1) Um?',
+    '____',
+    '- - - - - - - - - - -',
+    'Recebi a prova em ____/____/____',
+  ]);
+  const bare = await wordOf(
+    text('1) Um?', '____', '2) Dois?', '____', '3) Três?', '____', '').concat(
+      table(['1', '2', '3'], ['', '', '']),
+      text('Fim'),
+    ),
+  );
+  for (const number of [1, 3]) {
+    const { words, hasCard } = await change(bare, { take: [number] });
+    expect([words.slice(4), hasCard]).toEqual([['1', '2', 'Fim'], true]);
+  }
+  const { words } = await change(bare, { take: [1, 2, 3, 3] });
+  expect(words).toEqual(['Fim']);
+});
+it('what is in a question is not how many they are, and a total has no more decimals than it takes', async () => {
+  const maths = await wordOf(
+    text('1) Um?', '____', '2) Ana acertou 3 questões de 10. E errou?', '____', '3) Três?', '____'),
+  );
+  expect((await change(maths, { take: [1] })).words).toContain(
+    '1) Ana acertou 3 questões de 10. E errou?',
+  );
+  const many = Array.from({ length: 25 }, (_, at) => [`${at + 1}) Pergunta?`, '____']).flat();
+  const each = await wordOf(text('VALOR: 10,0', 'Cada questão vale 0,4', ...many));
+  expect((await change(each, { take: [1] })).total).toEqual(['10,0', '9,6']);
+});
+
 describe('where the answers are marked', () => {
   const EIGHT = ['Um', 'Dois', 'Três', 'Quatro'].flatMap((one, at) => [
     `${at + 1}) ${one}?`,
@@ -587,6 +646,18 @@ describe('where the answers are marked', () => {
       '1 D 3 B 2 A 4 C',
     ],
     [
+      'with a row that is not full',
+      table(['1', 'A', '4', 'D'], ['2', 'B', '', ''], ['3', 'C', '', '']),
+      '1 A 2 C 3 D',
+      '1 D 4 C 2 A 3 B',
+    ],
+    [
+      'across, in two rows',
+      table(['1', '2', '3'], ['A', 'B', 'C'], ['4', '', ''], ['D', '', '']),
+      '1 2 3 A C D',
+      '1 2 3 D A B 4 C',
+    ],
+    [
       'with the answer beside the number',
       table(['1 - A', '2 - B'], ['3 - C', '4 - D']),
       '1 - A 2 - C 3 - D',
@@ -596,6 +667,13 @@ describe('where the answers are marked', () => {
   ])('%s', async (_, card, taken, moved) => {
     expect(await after(card, { take: [2] })).toBe(taken);
     expect(await after(card, { move: 4, before: 1 })).toBe(moved);
+  });
+  it('is told of when its places are not alike, and stays as it was', async () => {
+    const odd = table(['1', 'A', 'x'], ['2', 'B'], ['3', 'C'], ['4', 'D']);
+    const made = await change(await wordOf(text(...EIGHT, 'GABARITO') + odd), { take: [2] });
+    expect(made.hasCard).toBe(false);
+    expect(made.words.slice(-9)).toEqual(['1', 'A', 'x', '2', 'B', '3', 'C', '4', 'D']);
+    expect(made.left).toHaveLength(9);
   });
   it('is not a table of a question, nor of other numbers', async () => {
     const sums = [
