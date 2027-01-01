@@ -137,8 +137,7 @@ export function listener(
     // In "no sétimo a e no b" the first one is no class by itself.
     const found = classIn(all ? `${all.labels[0]} ${clean}` : clean, group);
     // The subject alone is of the class in sight. On a page of every class it says none, but to open it.
-    const isNamed =
-      found.isSaid || (found.rest !== clean && (inSight || isOnTheWay(found.rest)));
+    const isNamed = found.isSaid || (found.rest !== clean && (inSight || isOnTheWay(found.rest)));
     const isOfAll = new Set(SCHOOL.classes.map(({ subject }) => subject)).size === 1;
     const named = isNamed ? (found.group ?? null) : null;
     const stranger = isNamed && !named ? found.label : strangerIn(all, found, group);

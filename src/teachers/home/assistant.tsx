@@ -52,7 +52,7 @@ import { mouthOf } from './aloud/mouth';
 import { useAloud } from './aloud/use-aloud';
 import { browserEars } from './live/browser-ears';
 import type { Lost } from './live/ears';
-import { LiveEnd, liveLook, livePlaceholder } from './live/live-field';
+import { isListening, LiveEnd, liveLook, livePlaceholder, useLastWords } from './live/live-field';
 import { recordedEars } from './live/recorded-ears';
 import { takenOf, type LiveRead } from './live/take';
 import { useLive, type Live } from './live/use-live';
@@ -291,9 +291,9 @@ const UNDO = 'Desfazer';
 const WORK_FIRST = 'Antes, grave ou cancele a atividade nova.';
 const NO_GRADES = 'A escola desligou o lançamento de notas por aqui.';
 const BACK = [/^(desfa\w*|volta atras)( tudo| isso)?$/u];
-const SHUT = [
-  /^(?:pode )?(?:fech(?:a|ar|e)|tira)(?: (?:isso|ai|el[ea]|daqui|(?:d?[ao]|ess[ea]|dess[ea]) (?:resposta|tela|pagina|ficha|aluno|aluna)))*$/u,
-];
+/** "Fecha isso", "fecha a ficha dele". */
+const OF_IT = 'isso|ai|el[ea]|del[ea]|daqui|d?[ao]|ess[ea]|resposta|tela|pagina|ficha';
+const SHUT = [new RegExp(`^(?:pode )?(?:fech(?:a|ar|e)|tira)(?: (?:${OF_IT}))*$`, 'u')];
 /** Good manners, answered at once: they ask for nothing. */
 const GREETINGS = 'oi+|ola|opa|e ai|alo|bom dia|boa tarde|boa noite|tudo bem|tudo bom|robo';
 const HELLO = [new RegExp(`^(?:(?:${GREETINGS})(?: |$))+$`, 'u')];
@@ -786,6 +786,8 @@ export function useAssistant({
     choose([]);
     rest();
   };
+  /** An answer that is a page is shut by going back. */
+  const shut = () => (page === 'resposta' && !isTold ? void moves('volta') : close());
   /** Whether it was one of the short answers, already obeyed. */
   const answers = (wanted: string): boolean => {
     const { current } = latest;
@@ -794,9 +796,7 @@ export function useAssistant({
     else if (says(BACK, wanted) && work.isOpen()) fail(WORK_FIRST);
     // What is in sight is undone first: it may not be a grade.
     else if (says(BACK, wanted)) (answer.action?.label === UNDO ? answer.action.act : undo)();
-    // An answer that is a page is shut by going back.
-    else if (says(SHUT, wanted) && (page !== 'resposta' || isTold)) close();
-    else if (says(SHUT, wanted)) moves('volta');
+    else if (says(SHUT, wanted)) shut();
     else if (says(THANKS, wanted)) setAnswer({ kind: 'said', line: 'De nada!', mood: 'cheer' });
     else if (says(HELLO, wanted))
       note(`Oi, ${SCHOOL.teacher.first}! Pergunte das suas turmas ou diga as notas.`, 'greet');
@@ -1077,8 +1077,6 @@ export function useAssistant({
       THINKS_MS,
     );
     signal.addEventListener('abort', () => clearTimeout(thinks));
-    await soon(0);
-    if (signal.aborted) return null;
     const before = talkBefore(isInstead);
     const said = [text, ...others];
     const hearing = await withEnd(known, (seen) => hear(said, how, seen, before), signal);
@@ -1358,7 +1356,7 @@ export function useAssistant({
     };
     const all = there ? there.who : (before.map(ofDid).find(({ length }) => length > 0) ?? []);
     const [who] = last?.do === 'students' ? toldIn(last) : all;
-    const [, label, number] = /(\w+):(\d+)/u.exec(who ?? '') ?? [];
+    const [label, number] = (who ?? '').replace(/[{}]/gu, '').split(/[:|]/u);
     const of = SCHOOL.classes.find((one) => one.label === label);
     return of && grades[of.id]!.find((one) => one.number === Number(number))?.name;
   };
@@ -2406,10 +2404,7 @@ export function AssistantBar({
     lost: (why) => assistant.note(LIVE_LOST[why], why === 'silence' ? 'rest' : 'sorry', true),
   });
   const isLive = live.step !== 'off';
-  // The last words are the ones to be seen.
-  useEffect(() => {
-    if (isLive) field.current!.scrollTop = field.current!.scrollHeight;
-  }, [live.text]);
+  useLastWords(field, live);
   const aloud = useAloud(
     MOUTH,
     {
@@ -2471,7 +2466,7 @@ export function AssistantBar({
   const lit = usePointing(answer.at);
   const [mood, word] = lit.length
     ? (['light'] as const)
-    : moodOf(assistant, isLive ? live.step === 'hearing' : open, voice.listening || voice.asking);
+    : moodOf(assistant, isListening(live, open), voice.listening || voice.asking);
 
   let row = rowOf({ ...assistant, close }, grades);
   let step: string = row ? answer.kind : 'nada';

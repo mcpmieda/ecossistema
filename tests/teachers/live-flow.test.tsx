@@ -104,13 +104,13 @@ it('does one at a time, in the order they were said', async () => {
   const done: (() => void)[] = [];
   take.mockImplementation(() => new Promise((end) => done.push(() => end(true))));
   begin();
-  say('primeiro');
-  await wait(1200);
-  say('segundo');
-  await wait(1200);
-  expect(taken()).toEqual(['primeiro']);
+  say('as notas');
+  await wait(450);
+  say('as notas dele');
+  await wait(450);
+  expect(taken()).toEqual(['as notas']);
   await act(async () => done[0]!());
-  expect(taken()).toEqual(['primeiro', 'segundo']);
+  expect(taken()).toEqual(['as notas', 'as notas dele']);
 });
 it('does at once what changes nothing, and again when more of it is said', async () => {
   const live = begin();

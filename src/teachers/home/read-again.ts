@@ -7,7 +7,7 @@ import { asWords } from './wordings';
  * What is not understood as it was said is read again in other ways, and only for what opens, shows or answers: what puts
  * a grade in, or changes anything else, has to be understood in the very words that were said.
  */
-const HE = /(^|[^\p{L}])(d|n)?(el[ea])(?=$|[^\p{L}])/giu;
+const HE = /(^|[^\p{L}])([dn])?(el[ea])(?=$|[^\p{L}])/giu;
 /** "As faltas dela", "abre ele", with the name of whoever that is. */
 export const withName = (text: string, name: string): string =>
   text.replace(HE, (_, edge: string, of: string | undefined, who: string) => {
@@ -44,7 +44,7 @@ export function nearestOf({ said, clean }: Heard): string | null {
     const before = masked.slice(0, name.index);
     const after = masked.slice(name.index + name[0].length);
     const who = request.slice(before.length, request.length - after.length).trim();
-    return `mostra ${who}${named && isSaid ? ` do ${nameOf(named)}` : ''}`;
+    return ['mostra', who, ...(named && isSaid ? ['do', nameOf(named)] : [])].join(' ');
   }
   return named && isSaid ? `abre o ${nameOf(named)}` : null;
 }

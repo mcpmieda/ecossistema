@@ -23,6 +23,7 @@ const NOISE_MS = 1000;
 /** They are done one after the other, in the order they were said; but one that goes to Claude takes seconds, and whoever
  * speaks meanwhile does not wait for it. */
 const SLOW_MS = 600;
+const late = () => new Promise<void>((next) => setTimeout(next, SLOW_MS));
 /** Whoever speaks again this soon after a request was taken may be still saying it. */
 const SAME_MS = 2500;
 
@@ -97,14 +98,11 @@ export function useLive(ears: LiveEars | null, told: Told) {
       spoken: Math.round(voice - began),
     };
     const instead = done?.text ?? null;
-    queue.current = queue.current.then(() => {
-      const taken = last.current.take(said, spoken, { before, instead, sinceLast });
-      const isOver = taken.then((isForRobot) => {
-        if (isForRobot) now.current.asked = performance.now();
-      });
-      const late = new Promise<void>((next) => setTimeout(next, SLOW_MS));
-      return Promise.race([isOver, late]);
-    });
+    const take = async () => {
+      const isForRobot = await last.current.take(said, spoken, { before, instead, sinceLast });
+      if (isForRobot) now.current.asked = performance.now();
+    };
+    queue.current = queue.current.then(() => Promise.race([take(), late()]));
   };
   /** Nothing more is said of it: what comes is the next one. */
   const end = ({ text: said }: Heard) => {

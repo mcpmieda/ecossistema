@@ -16,22 +16,30 @@ const MEANT = any(
 );
 /** "Não, as notas dele", and not "não mostra", which asks for nothing. */
 const AGAIN = '(?=(?:[oa]s?|[dn][oa]s?|todas?|todos|so) )';
+const ENDS = any(IT + any('$', GAP + '$', GAP + MEANT), MEANT, AGAIN);
 const PUTS_RIGHT = new RegExp(
-  `^(?:${NO})*nao(?:${GAP}(?:es)?pera)?(?:${GAP}?${any(`${IT}(?:$|${GAP}$|${GAP}${MEANT})`, MEANT, AGAIN)}| ?,${GAP}?(?=[a-z]))`,
+  `^(?:${NO})*nao(?:${GAP}(?:es)?pera)?(?:${GAP}?${ENDS}| ?,${GAP}?(?=[a-z]))`,
   'u',
 );
 
+const tidy = (text: string) =>
+  text
+    .replace(/^[\s,.;:!]+/u, '')
+    .replace(/[.!]$/u, '')
+    .trim();
 /** "Não é o 6A, é o 6B": the last of them. */
-const NOT_THIS =
-  /^.*?n[ãa]o[\s,]+(?:é|era|foi)\s.{2,40}?[\s,]+(?:é|era|foi)\s+(?:(?:pra|para)\s+)?(?<it>.+)$/iu;
+function lastOfThem(said: string): string | null {
+  const [no = '', ...them] = said.split(/\s(?:é|era|foi)\s/iu);
+  return them.length > 1 && /(?:^|\s)n[ãa]o,?$/iu.test(no) ? them.at(-1)! : null;
+}
 
 /** What was meant, as it was said, when something puts right the answer before: nothing when it only says that it was
  * not it, and null when it puts nothing right. */
 export function rightIn(text: string): string | null {
   const said = text.normalize('NFC').trim();
-  const it = NOT_THIS.exec(said)?.groups?.it;
-  if (it) return it;
+  const last = lastOfThem(said);
+  if (last) return last;
   // A letter for a letter: what is found in one is in the same place of the other.
   const found = PUTS_RIGHT.exec(plainV1(said));
-  return found && said.slice(found[0].length).replace(/^[\s,.;:!]+|[\s.!]+$/gu, '');
+  return found && tidy(said.slice(found[0].length));
 }

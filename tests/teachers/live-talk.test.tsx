@@ -141,13 +141,13 @@ it('does what was asked in the first video, one thing after another, at once and
   expect(await say('abre o sexto ano A para mim', () => classNow() === '6A')).toBeLessThan(SOON_MS);
   expect(await say('deixa eu ver Davi', () => balloon().includes('Davi'))).toBeLessThan(SOON_MS);
   // His grades, one by one, and not the same words again.
-  expect(await say('deixa eu ver as notas dele', () => title().startsWith('DAVI'))).toBeLessThan(
+  expect(await say('deixa eu ver as notas dele', () => title().startsWith('Davi'))).toBeLessThan(
     SOON_MS,
   );
   expect(scrolled).toHaveBeenCalled();
   scrolled.mockClear();
   await say('deixa eu ver na tela');
-  expect(title()).toMatch(/^DAVI/u);
+  expect(title()).toMatch(/^Davi/u);
   scrolled.mockClear();
   expect(await say('desce um pouco a página', () => scrolled.mock.calls.length > 0)).toBeLessThan(
     SOON_MS,
@@ -159,19 +159,19 @@ it('does what was asked in the first video, one thing after another, at once and
   for (const again of ['deixa eu ver todas as notas na tela', long]) {
     const hash = location.hash;
     expect(await say(again, () => scrolled.mock.calls.length > 0)).toBeLessThan(SOON_MS);
-    expect([location.hash, title().startsWith('DAVI')]).toEqual([hash, true]);
+    expect([location.hash, title().startsWith('Davi')]).toEqual([hash, true]);
     scrolled.mockClear();
   }
   await say('abre as notas do 6A');
   expect(location.hash).toBe('#notas');
   expect(
-    await say('não era a tela do Davi no caso', () => title().startsWith('DAVI')),
+    await say('não era a tela do Davi no caso', () => title().startsWith('Davi')),
   ).toBeLessThan(SOON_MS);
   expect(await say('abre arte', () => subjectNow() === 'Arte')).toBeLessThan(SOON_MS);
   expect(asked).toEqual([]);
 });
 it('goes on from what was told, one after the other', async () => {
-  await say('quem mais faltou no 6A');
+  await say('quem está abaixo da média no 6A');
   await say('abre a primeira');
   const first = title();
   expect(first).not.toBe('');

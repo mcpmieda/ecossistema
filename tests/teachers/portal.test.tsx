@@ -395,9 +395,7 @@ describe('the robot’s field', () => {
     finals.mockImplementationOnce(() => new Promise((done) => (arrive = done)));
     open('hoje');
     await ask('quem passou?');
-    await act(
-      async () => void fireEvent.click(await screen.findByRole('button', { name: 'Parar' })),
-    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Parar' }));
     const box = screen.getByLabelText<HTMLTextAreaElement>('Peça ao portal');
     await vi.waitFor(() => expect(box.value).toBe('quem passou?'), 3000);
     fireEvent.change(box, { target: { value: 'na prova o Davi tirou 8' } });

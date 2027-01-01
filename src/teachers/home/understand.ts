@@ -130,10 +130,15 @@ const CLASS_SAID = [
   /\b(sexto|s[ée]timo|oitavo|nono|[6-9]º?)\s(a)(?=\s(?:hoje|amanh|agora|n[ao]\s))/iu,
   /\b(sexto|s[ée]timo|oitavo|nono|[6-9]º?)\sano,?\s(a)(?=\s(?:n[ao]|d[ao]|em|est[aá]|t[aá]|com)\b)/iu,
 ];
-/** "A do oitavo", "arte do nono": the year alone is the class, when it is the only one of theirs in it. "O nono lugar"
- * is of no class. */
-const YEAR_ALONE =
-  /(?<!\p{L})(?:(?:[dn]?[oa]|pr[oa])\s)(sexto|s[ée]timo|oitavo|nono)(?:\sano)?(?!\s?(?:lugar|alun|coloc|[a-h](?!\p{L}))|\p{L}|\d)/iu;
+/** "A do oitavo", "arte do nono": the year alone is the class, when it is the only one of theirs in it, and nothing
+ * else is said of it: "o nono lugar" is of no class, and "nono ano árabe" may be the 9A. */
+const AFTER_YEAR =
+  'ta|t[aã]o|est[aá]|est[aã]o|foi|foram|tir(?:ou|aram)|falt(?:ou|aram)|pass(?:ou|aram)|ficou|que|quem|e|com|no|na|em|de|do|da|pra|para|hoje|agora|a[ií]|aqui|tamb[eé]m|mesmo';
+const YEAR_ALONE = new RegExp(
+  String.raw`(^|\s)(?:[dn]?[oa]|pr[oa])\s(sexto|s[ée]timo|oitavo|nono)(?:\sano)?(?=\s*(?:$|[,.?!;]|(?:${AFTER_YEAR})(?!\p{L})))`,
+  'iu',
+);
+const A_YEAR = /(?:sext|s[ée]tim|oitav|non)[oa]/giu;
 function onlyIn(year: string, subject: string): string | undefined {
   const ofYear = SCHOOL.classes.filter(({ label }) => label.startsWith(year));
   const own = ofYear.filter((group) => group.subject === subject);
@@ -171,8 +176,8 @@ export function classIn(
     whole = text.slice(0, said.index) + ' '.repeat(length) + text.slice(said.index + length);
   }
   const { subject, rest: left } = subjectIn(whole);
-  const year = said ? null : YEAR_ALONE.exec(left);
-  const only = year && onlyIn(YEARS[plainV1(year[1]!)]!, subject ?? open.subject);
+  const year = said || (left.match(A_YEAR)?.length ?? 0) > 1 ? null : YEAR_ALONE.exec(left);
+  const only = year && onlyIn(YEARS[plainV1(year[2]!)]!, subject ?? open.subject);
   if (only) label = only;
   const rest = only ? left.replace(year[0], ' '.repeat(year[0].length)) : left;
   const isSaid = said !== undefined || Boolean(only);
