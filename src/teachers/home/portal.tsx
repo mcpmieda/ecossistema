@@ -71,6 +71,7 @@ import { StudentPanel, type SetMark } from './panels';
 import { Recoveries } from './recoveries';
 import { Saving } from './saving';
 import { SchoolButton, useSchoolFlight } from './school-flight';
+import { fromTop } from './moves';
 import { bringRoom } from './plans';
 import { useSeating, type Arrangement } from './seating';
 import { SeatingMap } from './seating-map';
@@ -289,6 +290,7 @@ export function HomePortal({
     onOpen: (to) => {
       // The school is seen from where the teacher is, and they come back to it as it was.
       if (to.page === 'escola') return flight.open();
+      if (to.isFromTop) fromTop();
       if (to.group !== classId) {
         forget();
         showClass(to.group, to.page);

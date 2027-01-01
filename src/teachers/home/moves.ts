@@ -121,6 +121,12 @@ function inFront(): Element | undefined {
       /auto|scroll/u.test(getComputedStyle(one).overflowY),
   );
 }
+/** What opens is seen from its top, and not from where what was there before was left: a card that is open already only
+ * changes whose it is. What is pointed at, or asked for, is brought into sight after that. */
+export function fromTop(): void {
+  inFront()?.scrollTo({ top: 0 });
+  scrollTo(0, 0);
+}
 /** Goes there, a screen at a time. */
 export function go(move: Move): void {
   const behavior = howToGo();

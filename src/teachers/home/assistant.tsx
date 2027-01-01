@@ -102,7 +102,7 @@ import { toldOfPage, type OnPage } from './on-page';
 import { press, pressIn, type Pressed } from './press';
 import { toldOnScreen, type OnScreen } from './on-screen';
 import { rightIn } from './put-right';
-import { classPutRight, lastSaid, nearestOf, OPENS, withName } from './read-again';
+import { lastSaid, nearestOf, OPENS, withName } from './read-again';
 import { asAsked } from './question-mark';
 import { recordedDictation } from './recording';
 import { agreedIn, chosenIn } from './replies';
@@ -751,6 +751,8 @@ export function useAssistant({
     student?: string;
     term?: number;
     lessons?: NonNullable<Reading['lessons']>;
+    /** It is seen from its top, wherever the page was left. */
+    isFromTop?: boolean;
   }) => void;
   /** Whether any of them was another before. */
   onSave: (group: string, part: string, marks: ReadonlyMap<string, Mark>) => boolean;
@@ -1130,7 +1132,7 @@ export function useAssistant({
     if (!reading && !asked && said.named) {
       if (work.isOpen()) return fail(WORK_FIRST, read, true);
       const line = `Abri o ${nameOf(target)}.`;
-      onOpen({ group: target.id, page: pageOf(target) });
+      onOpen({ group: target.id, page: pageOf(target), isFromTop: true });
       remember(text, null, line);
       close();
       return cameOf(line, read, true);
@@ -1420,7 +1422,7 @@ export function useAssistant({
         ...[...places].map(([id, place]) => [id, after(place)] as const),
       ]),
     });
-    onOpen({ group: target.id, page: 'sala', part: part.id });
+    onOpen({ group: target.id, page: 'sala', part: part.id, isFromTop: true });
     rest();
     return null;
   };
@@ -1767,13 +1769,7 @@ export function useAssistant({
     const last = lastSaid(own.text);
     // A class that only sounds like it is asked about, and what else was heard may be the one.
     const near = own.hearing?.is === 'sure' ? nearestOf(own.hearing.heard) : null;
-    const others = new Set([
-      classPutRight(own.text),
-      named(own.text),
-      last,
-      named(last),
-      near ?? '',
-    ]);
+    const others = new Set([named(own.text), last, named(last), near ?? '']);
     for (const words of others) {
       const its = words && words !== own.text ? as(words) : null;
       if (its?.isFree) return its;
@@ -2024,6 +2020,8 @@ export function useAssistant({
         // No grade is typed in the year: they wait in their trimester.
         term: reading.open?.term ?? (isYear && given.length > 0 ? aim.term.id : undefined),
         lessons: reading.lessons,
+        // Grades that are said one after the other leave the page where it is.
+        isFromTop: given.length === 0,
       });
     if (!given.length)
       return {
