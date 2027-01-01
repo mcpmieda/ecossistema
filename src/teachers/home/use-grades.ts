@@ -46,6 +46,14 @@ const applied = (grades: Grades, { group, part, values }: Change): Grades => ({
     values.has(student.id) ? withMark(student, part, values.get(student.id)!) : student,
   ),
 });
+/** Whether what was changed has the same grades in both. */
+const isSameIn = ({ group, part, values }: Change, before: Grades, now: Grades): boolean => {
+  const markIn = (grades: Grades, id: string) => {
+    const student = grades[group]?.find((item) => item.id === id);
+    return student && markOf(student, part);
+  };
+  return [...values.keys()].every((id) => markIn(before, id) === markIn(now, id));
+};
 const each = <Value>(value: (group: (typeof SCHOOL.classes)[number]) => Value) =>
   Object.fromEntries(SCHOOL.classes.map((group) => [group.id, value(group)] as const));
 /** Who is in the class and who left it, whose grades are typed the same way. */
@@ -224,13 +232,15 @@ export function useGrades(onTell: Tell) {
       location.reload();
       return false;
     }
-    const before = latest.current.grades;
+    const { grades: before, changes } = latest.current;
     openSchool(portal);
+    const grades = withAbsences(everyone(), absences.current);
     show({
-      grades: withAbsences(everyone(), absences.current),
+      grades,
       parts: each(({ parts }) => parts),
       recoveries: {},
-      changes: [],
+      // "Desfazer" goes on for what is as it was: the rest was typed over by somebody else.
+      changes: changes.filter((change) => isSameIn(change, before, grades)),
     });
     catchUp();
     void askAbsences();
