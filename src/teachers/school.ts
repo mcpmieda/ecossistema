@@ -103,6 +103,8 @@ type School = {
   classes: SchoolClass[];
   lessons: Lesson[];
   daysOff: ReadonlyMap<string, string | null>;
+  /** The Saturdays with lessons. */
+  saturdays: ReadonlySet<string>;
   /** The first and the last day of lessons of the year, when the calendar says them. */
   span: { from: string | null; to: string | null };
   reminders: TeachersPortalV1['reminders'];
@@ -303,6 +305,7 @@ export function openSchool(portal: TeachersPortalV1): void {
     span: { from: portal.terms[0]!.from, to: portal.terms.at(-1)!.to },
     reminders: portal.reminders,
     daysOff: new Map(portal.daysOff.map(({ day, text }) => [day, text])),
+    saturdays: new Set(portal.saturdays),
     resources: portal.resources.filter(({ active }) => active),
     bookings: portal.bookings,
     notices: portal.notices,

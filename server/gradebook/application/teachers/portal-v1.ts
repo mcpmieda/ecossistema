@@ -19,6 +19,7 @@ import { schoolBellsDaysV1 } from '../../../../shared/student-portal-contracts/s
 import {
   schoolCalendarDaysV1,
   schoolDaysOffOfV1,
+  schoolSaturdaysOfV1,
 } from '../../../../shared/student-portal-contracts/school-calendar-v1';
 import { readTermRangesV2 } from '../../../attendance/student-years-v2';
 import type {
@@ -403,6 +404,7 @@ export async function readTeachersPortalV1(
       // The teacher's own notes are not for whoever is in their place.
       [year, oid === person.oid ? oid : null],
     );
+    const calendar = schoolCalendarDaysV1.parse(JSON.parse(school?.calendar ?? '[]'));
     return {
       year,
       years: [...new Set([year, ...taught])].sort((a, b) => b - a),
@@ -416,12 +418,11 @@ export async function readTeachersPortalV1(
       classes,
       lessons: lessonsV1(grids, classes),
       bells: school?.bells == null ? null : schoolBellsDaysV1.parse(JSON.parse(school.bells)),
-      daysOff:
-        school?.calendar == null
-          ? []
-          : schoolDaysOffOfV1(schoolCalendarDaysV1.parse(JSON.parse(school.calendar))).map(
-              ({ date, note }) => ({ day: date, text: note ?? null }),
-            ),
+      daysOff: schoolDaysOffOfV1(calendar).map(({ date, note }) => ({
+        day: date,
+        text: note ?? null,
+      })),
+      saturdays: schoolSaturdaysOfV1(calendar),
       releases: (await releasesV1(tx, year)).filter(({ classId, subject }) =>
         mine.has(`${classId} ${subject}`),
       ),
