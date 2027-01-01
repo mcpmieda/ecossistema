@@ -116,6 +116,7 @@ beforeEach(() => {
       sounds: true,
       letters: 12_345,
       tried: [],
+      weeks: [],
       model: 'opus',
       lessons: '',
       perDay: 30,
@@ -895,5 +896,40 @@ describe('what to make better in the robot', () => {
     await user.click(box.getByRole('button', { name: 'Reabrir' }));
     await box.findByText('Nada resolvido ainda.');
     expect(sent.at(-1)).toMatchObject({ operation: 'solved', isSolved: false });
+  });
+});
+
+describe('how many requests cost nothing', () => {
+  const weeks = [
+    { week: '2027-02-15', many: 0, free: 0 },
+    { week: '2027-02-22', many: 10, free: 4 },
+    { week: '2027-03-01', many: 0, free: 0 },
+    { week: '2027-03-08', many: 25, free: 18 },
+  ];
+  const told = () => screen.getByText('Saíram de graça').parentElement!.textContent;
+  it('is told of this week, and of any other by its bar, from the first one with any', async () => {
+    panel = { ...panel, assistant: { ...panel.assistant, weeks } };
+    const user = await open('assistente', 'Saíram de graça');
+    expect(told()).toBe('Saíram de graça72%Esta semana · 18 de 25 pedidos');
+    const bars = within(
+      screen.getByRole('region', { name: 'Pedidos que saíram de graça, por semana' }),
+    ).getAllByRole('button');
+    expect(bars.map((bar) => bar.getAttribute('aria-label'))).toEqual([
+      'Semana de 22/02: 40%, 4 de 10 pedidos',
+      'Semana de 01/03: nenhum pedido',
+      'Esta semana: 72%, 18 de 25 pedidos',
+    ]);
+    await user.click(bars[1]!);
+    expect(told()).toBe('Saíram de graça–Semana de 01/03 · nenhum pedidoNa semana anterior, 40%');
+    expect(bars.map((bar) => bar.getAttribute('aria-pressed'))).toEqual(['false', 'true', 'false']);
+  });
+  it('is only the number in the first week, and nothing before there is any', async () => {
+    panel = { ...panel, assistant: { ...panel.assistant, weeks: weeks.slice(3) } };
+    await open('assistente', 'Saíram de graça');
+    expect(screen.queryByRole('button', { name: /^Esta semana/u })).toBeNull();
+    cleanup();
+    panel = { ...panel, assistant: { ...panel.assistant, weeks: weeks.slice(0, 1) } };
+    await open('assistente', 'O que melhorar');
+    expect(screen.queryByText('Saíram de graça')).toBeNull();
   });
 });

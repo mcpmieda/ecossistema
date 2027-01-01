@@ -156,7 +156,9 @@ export function linesOf(
   return all.flatMap(([label, value]) => (value ? [[label, value] as const] : []));
 }
 
-const count = (many: number, one: string, more: string) => `${many} ${many === 1 ? one : more}`;
+/** "1 vez", "3 vezes". */
+export const count = (many: number, one: string, more: string) =>
+  `${many} ${many === 1 ? one : more}`;
 /** "3 vezes · 2 pessoas · US$ 0,0030". */
 export const howMuch = ({ many, people, cost }: CaseGroupV1) =>
   joined([

@@ -365,6 +365,8 @@ Os textos têm nome de aluno: leia no banco ou no Painel, e nunca copie para o r
 
 Em **Painel dos Professores › Assistente › O que melhorar** ficam os pedidos que não foram bem, e também os que foram à IA, porque a página podia ter respondido de graça. Os parecidos vêm juntos, com o motivo, quantas vezes, de quantas pessoas e quanto custaram; ao abrir, o retrato de cada um.
 
+**Saíram de graça,** no alto, diz quantos dos pedidos falados e escritos da semana a própria página respondeu, e as barras mostram até 12 semanas: tocar numa traz o número dela. É por aí que se vê se as correções funcionam. Conta tudo o que foi à IA, também o que é mesmo dela, e o que ninguém entendeu; não conta cartão tocado, que sempre sai de graça, nem arquivo enviado (`freeWeeksV1`, em `asked-v1.ts`). A semana começa na segunda-feira. Doze é o que cabe inteiro nos 90 dias guardados.
+
 **O retrato** (`assistente_pedido.retrato`, `shared/teachers/moment-v1.ts`) é um campo só, de até 4 KB, na linha do pedido, e some com ela. Nada dele vai à IA.
 
 | Parte | O que guarda | Onde nasce |
