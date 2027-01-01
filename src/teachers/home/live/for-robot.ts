@@ -35,8 +35,12 @@ const isOnly = (words: readonly string[], its: ReadonlySet<string>, around?: Rea
   words.some((one) => its.has(one)) && words.every((one) => its.has(one) || around?.has(one));
 
 /** What Whisper writes when nobody speaks. */
-const INVENTED =
-  /\bamara ?org\b|^(?:legendas?|transcricao)\b.*\b(?:por|pela|adriana|comunidade)\b|^legendado|^obrigad[oa] por assistir|^inscreva se\b|^ate o proximo video|^(?:tchau ?){2,}$|^musica$/u;
+const INVENTED = asWords(
+  any(
+    'amara ?org|^(?:legendas?|transcricao) .*(?:por|pela|adriana|comunidade)|^legendado',
+    '^obrigad[oa] por assistir|^inscreva se|^ate o proximo video|^(?:tchau ?){2,}$|^musica$',
+  ),
+);
 /** What only shows that somebody listens: a yes, when the robot has asked; and a sound, which is none. */
 const AGREES = setOf(
   'ta tao bom bem aham uhum hm e ok okay certo isso mesmo entao pronto beleza claro combinado',
@@ -47,8 +51,12 @@ const SOUNDS = setOf(
 
 const ROBOT = asWords('robo(?:zinho)?');
 /** Called by its name, and not "ele tem um robô". */
-const TO_ROBOT =
-  /^(?:(?:o|ei|oi|ai|e|entao) )*robo(?:zinho)?\b|(?<!\b(?:o|um|d?ess[ea]|[dn]o|pro|com|de|eh?) )robo(?:zinho)?$/u;
+const TO_ROBOT = asWords(
+  any(
+    '^(?:(?:o|ei|oi|ai|e|entao) )*robo(?:zinho)?',
+    String.raw`(?<!\b(?:o|um|d?ess[ea]|[dn]o|pro|com|de|eh?) )robo(?:zinho)?$`,
+  ),
+);
 /** With nothing else asked of it. */
 const FEW = 6;
 const BEFORE =
@@ -56,10 +64,10 @@ const BEFORE =
 /** "Espera aí", "só um minutinho que chegou gente", "já volto". "Espera o colega" is said to a student. */
 const HOLDS = [
   asStart(
-    `${BEFORE}${any(
+    String.raw`${BEFORE}${any(
       '(?:(?:es)?pera|guenta|aguenta|segura|aguarda|pausa|calma)(?: ?a?i| na linha)?',
       '(?:da |espera |aguarda )?(?:so )?(?:um|1|uns|dois|2) (?:minut|moment|instant|segund|temp)[a-z]*',
-    )}(?= *$| (?:que|enquanto|ate|so|um|robo|por|eu|ja|e|ta|(?:es)?perai?|agora|mais)\\b)`,
+    )}(?= *$| (?:que|enquanto|ate|so|um|robo|por|eu|ja|e|ta|(?:es)?perai?|agora|mais)\b)`,
   ),
   asWords(
     '(?:ja|daqui a pouco|depois)(?: ja)?(?: eu| a gente)? (?:volto|continu[oa]|te (?:chamo|falo))|te chamo (?:ja|depois)|fica (?:na escuta|ai ouvindo)|me espera|nao (?:faz nada|fala nada|responde) (?:ainda|agora)|aguardando|ja falo com voce|deixa eu (?:pensar|resolver|achar|procurar|atender)|deixa eu ver$',
@@ -70,7 +78,7 @@ const ENDS = asStart(
   `${BEFORE}${any(
     'pode (?:parar|encerrar|descansar)|(?:encerr|finaliz)(?:a|ar|e|ou)|nao (?:preciso|quero) (?:de )?mais(?: de)? nada',
     '(?:pode )?(?:deslig|fech|par|encerr|finaliz|desativ)(?:a|ar|ue) (?:o |a |ess[ea] )?(?:microfone|robo|voz|escuta|conversa|gravacao)',
-    '(?:pode )?(?:par(?:a|e|ar) de|fica sem|nao precisa(?: mais)?) (?:me )?(?:ouvir|escutar|gravar)(?= *$| (?:que|agora|mais|por|a partir|a aula|a gente|o que a gente)\\b).*|nao (?:me )?(?:ouve|escuta) mais|nao precisa mais',
+    String.raw`(?:pode )?(?:par(?:a|e|ar) de|fica sem|nao precisa(?: mais)?) (?:me )?(?:ouvir|escutar|gravar)(?= *$| (?:que|agora|mais|por|a partir|a aula|a gente|o que a gente)\b).*|nao (?:me )?(?:ouve|escuta) mais|nao precisa mais`,
     'chega por hoje|por hoje (?:e |ta |chega)?(?:so|bom)?|so isso(?: mesmo)?|(?<=era )isso(?: mesmo)?|por enquanto e so|isso e tudo|acabamos|terminei com voce|sai do modo (?:de )?voz|(?<=(?:valeu|obrigad[oa]) )ate (?:mais|logo|amanha)',
   )}(?: (?:robo(?:zinho)?|por (?:favor|hoje|enquanto|agora|aqui)|obrigad[oa]|valeu|ai|agora|nao|tchau|a (?:conversa|partir de agora)|ta|bom|viu|ja))* *$`,
 );
@@ -80,18 +88,21 @@ const ENDS_ROBOT = asWords(
 );
 
 /** Calling all of them: "gente, silêncio", and not "tem gente" nor "da turma". */
-const CALLS =
-  /^(?:(?:entao|olha|bom dia|boa tarde|bora|ei|o) )*(?:gente|pessoal|turma|galera|meninos|menin[oa]|criancas?)\b(?! (?:com|sem|mais|que|d[aeo]s?|n[ao]s?|em|abaixo|t[ae]m?)\b)/u;
+const CALLS = asStart(
+  String.raw`(?:(?:entao|olha|bom dia|boa tarde|bora|ei|o) )*(?:gente|pessoal|turma|galera|meninos|menin[oa]|criancas?)\b(?! (?:com|sem|mais|que|d[aeo]s?|n[ao]s?|em|abaixo|t[ae]m?)\b)`,
+);
 /** "Pró", with its accent, and "tia". */
 const TEACHER = /(?<!\p{L})(?:pró|tia|tio)(?!\p{L})/iu;
 /** Somebody called by the name, without "o" or "a", and not for a grade: "Camila, mostra o mapa". */
-const CALLED =
-  /^\W*\{[^}]+\}(?:\|\{[^}]+\})*,? (?!(?:era|tira|ta|esta|na|falta|anda|passa|fica|precisa|da|e|a|merece|melhora|ainda|nunca|nota|media|abaixo) )(?:voce|tu|me|qual|quem|que|por que|[a-z]+[ae]) /u;
+const CALLED = new RegExp(
+  String.raw`^[^\w{]*${NAMED.source},? (?!(?:era|tira|ta|esta|na|falta|anda|passa|fica|precisa|da|e|a|merece|melhora|ainda|nunca|nota|media|abaixo) )(?:voce|tu|me|qual|quem|que|por que|[a-z]+[ae]) `,
+  'u',
+);
 /** Said to the class, by it, or of what is in the room: no request has these. */
 const OF_ROOM = asWords(
   any(
     // To somebody there, or to all of them.
-    'voces|cal(?:a|e|em)|silencio|quiet[oa]s?|(?<!\\b(?:onde|quem)\\b.{0,30})sent(?:a|e|em|ar|ad[oa]s?)|levant(?:a|e|em|ar)|prest(?:a|e|em|ar|ando) atencao|convers(?:a|em|ando|inha)|barulho|bagunca|cuidado|de castigo|diretoria|vamos',
+    String.raw`voces|cal(?:a|e|em)|silencio|quiet[oa]s?|(?<!\b(?:onde|quem)\b.{0,30})sent(?:a|e|em|ar|ad[oa]s?)|levant(?:a|e|em|ar)|prest(?:a|e|em|ar|ando) atencao|convers(?:a|em|ando|inha)|barulho|bagunca|cuidado|de castigo|diretoria|vamos`,
     'copi(?:a|e|em|ar|ando)|escrev(?:a|e|am)|leiam?|le (?:o|a)|respond(?:a|am|e)|pint(?:a|e|em|ar)|desenh(?:a|e|em|ar)|guard(?:a|e|em|ar)|repit(?:a|am)|estudem|anotem|larg[ae]|cospe',
     'abram|fechem|peg(?:a|ue|uem) (?:o|a|os|as|seu|sua|um|uma)|facam|formem|entreguem|arrum(?:a|em) (?:a|o|as|os|essa|esse|sua)|vir(?:a|em) (?:pra|a)|v(?:em|enha) (?:ca|aqui)|venham|fiquem|esperem|olhem|tragam',
     'devolv[ae] (?:a|o|isso|ess[ea])|par(?:a|e|em) (?:de|com) (?!me |ouv|escut)|(?:no |pr?o )?(?:seu|teu) (?:nome|lugar|caderno|lapis|livro|trabalho|grupo)|(?:sua|tua) (?:mae|prova|nota|mochila|folha|vez)|de lugar|lugar d(?:ele|ela)|lado d(?:ele|ela|a|o)',
@@ -100,14 +111,14 @@ const OF_ROOM = asWords(
     'professora?|a senhora|o senhor|posso (?:ir|sair|beber|sentar|pegar|copiar|entrar|ler|levar|ficar|fazer (?:de|a|no|em))|(?<!que )eu (?:tirei|passei|fiquei|faltei|fiz|nao fiz|trouxe)|empresta|(?:eh|ta) impossivel|limp[ao]s?|chao|televisao|calor|frio|esqueci(?! de lanc)|ja terminei(?! de)|e pra (?:fazer|copiar|entregar|responder|hoje)',
     'minha (?:mae|caneta|nota|vez|prova)|meu (?:lapis|caderno|trabalho|pai|grupo)',
     // What is there, and what the day is made of.
-    'livros?|pagina (?:\\d|de tras|do lado|ao lado|quanto)|quadro|lousa|giz|banheiro|agua|porta|janela|ventilador|ar condicionado|luz|cadeiras?|carteira|mochila|lapis|canetas?|borracha|folhas?|cartolina|chave|cabo|lixo',
+    String.raw`livros?|pagina (?:\d|de tras|do lado|ao lado|quanto)|quadro|lousa|giz|banheiro|agua|porta|janela|ventilador|ar condicionado|luz|cadeiras?|carteira|mochila|lapis|canetas?|borracha|folhas?|cartolina|chave|cabo|lixo`,
     'exercicios?|quest(?:ao|oes)|texto|paragrafo|recreio|intervalo|merenda|lanche|almoco|cafe|fome|sinal|fila|quadra|jogo|jogar|bola|filme|festa|onibus|dever|tarefa de casa|licao|resposta|desenho|cabecalho|margem|assunto|duplas?|grupos?|roda',
   ),
 );
 /** What is told to the class of a test or a grade: "a recuperação é na sexta", with its "é" as "eh". */
 const TO_CLASS = asWords(
   any(
-    'valem? (?:nota|quant[oa]s?|\\d|dez|cinco|meio|um|dois|ponto)|(?:prova|trabalho|nota|recuperacao|simulado)s? (?:eh|vai ser|sai|vai) (?:na|no|de|em|pra|segunda|terca|quarta|quinta|sexta|amanha|hoje|semana)',
+    String.raw`valem? (?:nota|quant[oa]s?|\d|dez|cinco|meio|um|dois|ponto)|(?:prova|trabalho|nota|recuperacao|simulado)s? (?:eh|vai ser|sai|vai) (?:na|no|de|em|pra|segunda|terca|quarta|quinta|sexta|amanha|hoje|semana)`,
     'vai (?:ter|cair)|cai na prova|quando (?:eh|vai ser|sera) a (?:prova|recuperacao)|vou (?:tirar|dar|chamar|corrigir|passar|entregar|somar|olhar|anotar|mandar|repetir)',
     '(?<!falta )quem (?:nao )?(?:quiser|tiver|terminar|terminou|fizer|trouxer|conversar|tirar|entregar|estiver|acabar|acabou|ficar|passar|chegar|precisar|souber)|nao pode (?!ser$)|presente|parabens|(?:vai ficar|fica) (?:sem|com zero)|(?:hoje|amanha|agora) a gente vai|sem conversa|(?:eu )?quero (?:todo mundo|todos|que|silencio)',
   ),
@@ -127,13 +138,13 @@ const ORDERS = asWords(
   any(
     'me (?:mostr|diz|dig|fal|da|de|pass|explic|ajud|lembr|cont|list|avis|inform|traz|trag)[a-z]*|(?:mostr|list|abr|lanc|bot|registr|acrescent|aument|som|zer|cancel|orden|organiz|compar|salv|grav|mand|prepar|filtr|junt|calcul|volt|cri|arredond|tir|verific)(?:a|e|ar)|abrir|coloc(?:a|ar)|coloque|poe|ponha',
     'reserv(?:a|e|ar) (?:o|a|pra|um projetor|uma sala)|corrig(?:e|ir)|corrija|troc(?:a|ar)|troque|mud(?:a|e|ar)|apag(?:a|ue|ar)|desfaz(?:er)?|imprim(?:e|a|ir)|escond(?:e|a|er)|exclu(?:i|a|ir)|resum(?:e|a|ir)|explic(?:a|ar)|confer(?:e|ir)',
-    'le pra mim|da (?=\\d|zero|um |dois|tres|quatro|cinco|seis|sete|oito|nove|dez)|separ(?:a|e) (?:ai|os|as|quem|pra mim)|deixa (?:so|sem)|repet(?:e|ir)|mont(?:a|e|ar) (?:um|uma)|faz(?:er)? (?:um|uma)|(?:vai|passa|pula) pr[oa] (?:turma|o|a|sexto|setimo|oitavo|nono|\\d)',
+    String.raw`le pra mim|da (?=\d|zero|um |dois|tres|quatro|cinco|seis|sete|oito|nove|dez)|separ(?:a|e) (?:ai|os|as|quem|pra mim)|deixa (?:so|sem)|repet(?:e|ir)|mont(?:a|e|ar) (?:um|uma)|faz(?:er)? (?:um|uma)|(?:vai|passa|pula) pr[oa] (?:turma|o|a|sexto|setimo|oitavo|nono|\d)`,
     '(?:eu )?(?:quero|queria|gostaria|preciso|precisava)|ve (?:pra|para|ai|quem|se)|ver|tem como|da (?:pra|para)|(?:voce )?(?:pode|poderia|consegue)',
   ),
 );
 /** "Bota dez pra todo mundo que fez": a grade, for some of them. */
 const GIVES = asWords(
-  '(?:lanca|lance|coloca|coloque|bota|bote|registra|da|poe|ponha|deixa) .*\\d.* (?:todo mundo|todos|todas|quem|resto|turma)',
+  String.raw`(?:lanca|lance|coloca|coloque|bota|bote|registra|da|poe|ponha|deixa) .*\d.* (?:todo mundo|todos|todas|quem|resto|turma)`,
 );
 /** A question with no word of its own for it: "alguém gabaritou", "tem aula na quinta". */
 const IS_THERE = asStart(
@@ -167,7 +178,7 @@ const SHORT = 9;
 const NEXT = asStart(
   `(?:(?:nao|mas|ta|ah|ai|agora|entao|tambem) )*${any(
     'e (?:se|el[ea]s?|o que|com|sem|contando|tirando|mais|menos|antes|os?|as?|n[oa]s?|d[oa]s?|em|pr[ao]|quem|qual|quais|quant[oa]s|ontem|hoje|amanha|isso|depois)|(?:d|n|pr)[oa]s?(?! que)|so (?:os?|as?|n[oa]|d[eoa]|quem|dess[ea]s|isso)|(?:o|a|os|as) (?:proxim|anterior|outr|resto|contrario|mesm|segund|terceir|primeir|ultim)[a-z]*',
-    '(?:em|por) ordem|explica|detalh[a-z]+|fala mais(?! baixo| alto)|(?:tem )?mais alguem|tem certeza|desde quando|quant[oa]s (?:sao|deram|no total|ao todo)|quem (?:e|sao) [oa]s?|(?:mostra|apaga|lanca|tira|reserva)(?= *$| (?:de novo|ess|isso|\\d|zero))|junta|dess[ea]s?|ess[ea]s?(?= *$| (?:ai|mesm[oa]s?|nao|dois|duas)\\b)|aquel[ea]|faz (?:igual|a mesma|o mesmo)|repete|volta|abre|poe|bota|coloca|foi (?:em|no|na|de|quando|quem)|qual del[ea]s|(?:um|uma|zero|\\d+)(?: e mei[oa])?$|deles|delas|eu (?:quis dizer|falei)|nao e ess[ea]|por que|como(?: assim)?$',
+    String.raw`(?:em|por) ordem|explica|detalh[a-z]+|fala mais(?! baixo| alto)|(?:tem )?mais alguem|tem certeza|desde quando|quant[oa]s (?:sao|deram|no total|ao todo)|quem (?:e|sao) [oa]s?|(?:mostra|apaga|lanca|tira|reserva)(?= *$| (?:de novo|ess|isso|\d|zero))|junta|dess[ea]s?|ess[ea]s?(?= *$| (?:ai|mesm[oa]s?|nao|dois|duas)\b)|aquel[ea]|faz (?:igual|a mesma|o mesmo)|repete|volta|abre|poe|bota|coloca|foi (?:em|no|na|de|quando|quem)|qual del[ea]s|(?:um|uma|zero|\d+)(?: e mei[oa])?$|deles|delas|eu (?:quis dizer|falei)|nao e ess[ea]|por que|como(?: assim)?$`,
   )}`,
 );
 const ANSWERS = setOf(

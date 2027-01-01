@@ -1,6 +1,7 @@
 import { plainV1 } from '../../../../shared/teachers/names-v1';
 import { NAMED, type Hearing } from '../hearing';
 import { PAUSE_MS } from '../pauses';
+import { withoutEnd } from '../question-mark';
 import { setOf } from '../question-text';
 import { fluent } from '../speech';
 import { asWords } from '../wordings';
@@ -23,7 +24,6 @@ const OPEN = setOf(
   eu cada quase virgula`,
 );
 const IS_ASKED = /(?:qua(?:l|is)|quem|onde|quando|quant[oa]s?|que) [eé]\P{L}*$/iu;
-const ENDS_IN_CLASS = /\s{3,}[\s.,?!]*$/u;
 /** An order, or a grade, without what it is of; and "quanto o Davi tirou" is whole. */
 const GIVES = asWords(
   '(?:tir(?:ou|aram)|coloc[ae]|coloque|bot[ae]|poe|ponha|lanc[ae]|mud[ae]|troc[ae]|troque|corrig[ea])$',
@@ -35,7 +35,7 @@ const GOES_ON = setOf(
 );
 /** "Né" and "hein" are said at the end; any other sound is of who still thinks. */
 const IS_OVER = setOf('ne hein sabe entendeu');
-/** "Todo mundo" is many grades said at once. */
+/** "Pra turma toda" is many grades said at once. */
 const ALL = asWords('todos|todas|todo mundo|turma toda|resto|outros|demais');
 /** With fewer words, and no class, there is nearly always more. */
 const FEW = 3;
@@ -45,11 +45,9 @@ function isDictated(said: string, { heard, alone: { reading } }: Hearing): boole
   if (typeof reading !== 'object' || !reading || ALL.test(said)) return false;
   const { marks, doubts, unread } = reading;
   if (unread === null) return marks.length + doubts.length > 1;
-  return (
-    [NAMED, /(?<![\d:,.])\d+(?![\d}])/gu]
-      .map((some) => heard.said.masked.match(some)?.length ?? 0)
-      .reduce((sum, many) => sum + many) > 2
-  );
+  const names = [...heard.said.masked.matchAll(NAMED)];
+  const numbers = [...heard.said.masked.matchAll(/(?<![\d:,.])\d+(?![\d}])/gu)];
+  return names.length + numbers.length > 2;
 }
 /** What the silence has to be after this, for whoever speaks as most people do. */
 function usualAfter(text: string, hearing: Hearing): number {
@@ -57,9 +55,10 @@ function usualAfter(text: string, hearing: Hearing): number {
   const words = plainV1(text).match(/[a-z\d]+/gu) ?? [];
   const said = words.join(' ');
   const last = words.at(-1) ?? '';
-  const isOfClass = ENDS_IN_CLASS.test(heard.rest);
-  const isThinking =
-    !IS_OVER.has(last) && fluent(/\p{L}+(?=\P{L}*$)/u.exec(text)?.[0] ?? '-') === '';
+  // There are blanks where the class was, three with the space before it: "6A", alone, is of something still to be said.
+  const isOfClass = withoutEnd(heard.clean).length - withoutEnd(heard.rest).length > 2;
+  const lastSaid = text.match(/\p{L}+/gu)?.at(-1) ?? last;
+  const isThinking = last !== '' && !IS_OVER.has(last) && fluent(lastSaid) === '';
   const isOpen = OPEN.has(last) && !isOfClass && !IS_ASKED.test(text);
   if (isDictated(said, hearing)) return WAITS.grades;
   if (isOpen || isThinking || /(?:\.{2}|…|,)\s*$/u.test(text)) return WAITS.open;
