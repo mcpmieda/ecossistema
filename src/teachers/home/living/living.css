@@ -10,6 +10,7 @@
   transition-duration: 0.35s;
 }
 .la .th-stage {
+  background: var(--ground);
   height: clamp(300px, 46 * var(--svh), 430px);
 }
 .la .th-scene {
@@ -49,6 +50,13 @@
 }
 .la-group > span:nth-child(n + 4) {
   --size: 32cqh;
+}
+/* Alone, the photo is as large as it is sharp. */
+.la-group[data-many='1'] {
+  --lap: 4cqh;
+}
+.la-group[data-many='1'] > span {
+  --size: 88cqh;
 }
 .la-group .tp-face {
   width: var(--size);
@@ -92,7 +100,7 @@
   height: 0;
   pointer-events: none;
 }
-.la-blocks[data-state='out'] :is(h3, .la-card, .la-all) {
+.la-blocks[data-state='out'] :is(.la-block h3, .la-card, .la-all, .la-tile, .la-ways) {
   animation: la-go 0.22s calc(min(var(--at, 0), 8) * 0.012s) ease-in both;
 }
 @keyframes la-go {
@@ -290,6 +298,191 @@
   display: none;
 }
 
+/* One student alone: a white tile of each thing there is to know of them. */
+.la-tiles {
+  display: flex;
+  width: 100%;
+  max-width: 1240px;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.la-tile {
+  --lit: var(--navy);
+
+  display: flex;
+  min-width: 0;
+  flex: 1 1 250px;
+  flex-direction: column;
+  padding: 14px 16px 15px;
+  animation: la-deal 0.36s calc(0.12s + var(--at) * 0.045s) cubic-bezier(0.25, 0.9, 0.35, 1) both;
+  border-radius: 20px;
+  background: #fff;
+  box-shadow: 0 12px 22px -14px rgb(5 8 40 / 0.8);
+  color: var(--navy);
+}
+.la-tile[data-tile='marks'] {
+  flex-basis: 360px;
+}
+.la-tile[data-tile='absences'] {
+  flex: 0 1 190px;
+}
+.la-tile h3 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 9px;
+  font-size: 17px;
+  font-weight: 800;
+  gap: 0 10px;
+  letter-spacing: -0.035em;
+}
+.la-tile :is(h3 small, p) {
+  color: rgb(24 29 98 / 0.74);
+  font-size: 13.5px;
+  font-weight: 500;
+  letter-spacing: 0;
+  line-height: 1.3;
+}
+.la-tile > strong {
+  display: block;
+  color: var(--lit);
+  font-size: 52px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 900;
+  letter-spacing: -0.06em;
+  line-height: 0.92;
+}
+:is(.la-tile, .la-marks li, .la-year li, .la-line i)[data-level='below'] {
+  --lit: var(--crimson);
+}
+:is(.la-marks li, .la-year li, .la-line i)[data-level='passing'] {
+  --lit: #0f8a59;
+}
+.la-tile :is(ul, ol) {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.la-marks li {
+  position: relative;
+  display: grid;
+  align-items: baseline;
+  padding: 5px 0 7px;
+  column-gap: 7px;
+  grid-template-columns: minmax(0, 1fr) auto 46px;
+}
+.la-marks span {
+  overflow: hidden;
+  font-size: 15px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.la-marks b {
+  color: var(--lit);
+  font-size: 21px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  line-height: 1;
+}
+.la-marks b[data-blank='true'] {
+  color: rgb(24 29 98 / 0.4);
+}
+.la-marks small {
+  color: rgb(24 29 98 / 0.7);
+  font-size: 13px;
+}
+/* How much of it was got, along the foot of its line. */
+.la-marks i {
+  height: 5px;
+  margin-top: 6px;
+  border-radius: 99px;
+  background:
+    linear-gradient(var(--lit) 0 0) 0 0 / calc(var(--share) * 100%) 100% no-repeat,
+    rgb(24 29 98 / 0.1);
+  grid-column: 1 / -1;
+}
+.la-year {
+  display: grid;
+  flex: 1;
+  gap: 10px;
+  grid-template-columns: repeat(3, 1fr);
+}
+.la-year li {
+  display: grid;
+  grid-template-rows: auto minmax(62px, 1fr) auto;
+  justify-items: center;
+  gap: 5px;
+}
+.la-year li[data-ahead='true'] {
+  opacity: 0.45;
+}
+.la-year b {
+  color: var(--lit);
+  font-size: 19px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  line-height: 1;
+}
+.la-year i {
+  position: relative;
+  overflow: hidden;
+  width: 100%;
+  border-radius: 10px;
+  background: rgb(24 29 98 / 0.09);
+}
+.la-year i::before {
+  position: absolute;
+  animation: la-rise 0.5s 0.3s cubic-bezier(0.25, 0.9, 0.3, 1) both;
+  background: var(--lit);
+  content: '';
+  inset: calc(100% - var(--share) * 100%) 0 0;
+  transform-origin: 50% 100%;
+}
+.la-year i::after {
+  position: absolute;
+  right: 0;
+  bottom: calc(var(--least) * 100%);
+  left: 0;
+  border-top: 2px dashed rgb(24 29 98 / 0.5);
+  content: '';
+}
+.la-year span {
+  font-size: 13px;
+  font-weight: 600;
+}
+.la-year + p,
+.la-line + p {
+  margin-top: 9px;
+}
+.la-line {
+  display: flex;
+  min-height: 62px;
+  flex: 1;
+  align-items: flex-end;
+  gap: 2px;
+}
+.la-line i {
+  min-width: 2px;
+  height: max(4px, calc(var(--share) * 100%));
+  flex: 1;
+  border-radius: 3px;
+  background: rgb(24 29 98 / 0.16);
+}
+.la-line i[data-own='true'] {
+  flex: 2.4;
+  background: var(--lit);
+}
+.la-ways {
+  display: flex;
+  width: 100%;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 /* What was got, over the whole, with the least to pass marked on it. */
 .la-way {
   position: relative;
@@ -336,13 +529,18 @@
     transform: translateY(30px) scale(0.94);
   }
 }
+@keyframes la-rise {
+  from {
+    transform: scaleY(0);
+  }
+}
 @keyframes la-grow {
   from {
     transform: scaleX(0);
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .la :is(h3, .la-group > span, .la-card, .la-way i, .la-more) {
+  .la :is(h3, .la-group > span, .la-card, .la-tile, .la-way i, .la-year i::before, .la-more) {
     animation: none;
   }
   .la-blocks[data-state='out'] {
@@ -385,6 +583,19 @@
   }
   .la-group > span:nth-child(n + 4) {
     --size: 19cqw;
+  }
+  .la-group[data-many='1'] > span {
+    --size: 42cqw;
+  }
+  .la-tiles {
+    gap: 10px;
+    grid-column: 1 / -1;
+  }
+  .la-tile[data-tile='absences'] {
+    flex: 0 0 36%;
+  }
+  .la-tile[data-tile='line'] {
+    flex-basis: 50%;
   }
   .la .th-school {
     bottom: 3cqh;
