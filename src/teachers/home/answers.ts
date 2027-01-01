@@ -66,7 +66,7 @@ import {
 } from './measures';
 import type { Draft } from './new-work/draft';
 import { SCHOOL_ROOMS, type Floor } from './school-rooms';
-import { forAll, hasStarted, meanOf, round, standingOf, sumOf, total } from './standing';
+import { forAll, hasStarted, meanOf, nameIn, round, standingOf, sumOf, total } from './standing';
 import { classIn, partCalled, type Card, type Reading } from './understand';
 import { setOf } from './wordings';
 import type { OnScreen } from './on-screen';
@@ -812,6 +812,60 @@ function lit({ group, student }: One, { when, part, of }: ActionV1<'student'>, k
     column: columnOf(look, period, group, known),
   };
 }
+/** Some students who were named, side by side: the one with the most first, and the rest of their classes to see them by. */
+function besideOf(
+  action: ActionV1<'student'>,
+  people: readonly One[],
+  period: Period,
+  known: Known,
+): Draws {
+  const { of, part } = action;
+  const isOfDays = of === 'absences' && !part;
+  const ofPoints = part ? 'mark' : 'sum';
+  const measure: MeasureV1 = { of: isOfDays ? of : ofPoints, part };
+  const groups = [...new Set(people.map(({ group }) => group))];
+  const isThem = ({ group, student }: One) =>
+    people.some((one) => one.group === group && one.student.number === student.number);
+  const rows = groups
+    .flatMap((group) => eachIn(group, known))
+    .filter(isThem)
+    .map((one) => ({ ...one, value: valueOf(one, measure, period) }))
+    .sort((a, b) => (b.value ?? -1) - (a.value ?? -1));
+  // In two subjects of the teacher, somebody is there twice.
+  const each = [...new Map(rows.map((one) => [refOf(one.group, one.student), one])).values()];
+  const called = ({ student }: One) =>
+    nameIn(
+      student,
+      each.map((one) => one.student),
+    );
+  const during = isOfDays ? 'no mês' : inPeriod(period, measure.of);
+  const [most, next] = each as [(typeof each)[0], ...typeof each];
+  const far = (most.value ?? 0) - (next?.value ?? 0);
+  const ahead = isOfDays ? many(far, 'falta') : pointsText(far);
+  let line = '';
+  if (next)
+    line = far
+      ? `${called(most)} tem ${ahead} a mais que ${called(next)}.`
+      : `${called(most)} e ${called(next)} estão empatados.`;
+  return {
+    kind: 'students',
+    // Each by the number: of a name that served for more than one it was asked already.
+    action: { ...action, who: each.map((one) => `${one.group.label}:${one.student.number}`) },
+    counted: {
+      title: `${together.format(each.map(called))}${ofPart(measure.part)} ${during}`,
+      line,
+      measure,
+      first: 'most',
+      period,
+      isRanked: true,
+      isNamed: true,
+      seen: [
+        ...rows.map((one) => ({ ...one, fits: true, instead: null })),
+        ...seenOf([], 0, groups, known, () => null).filter((one) => !isThem(one)),
+      ],
+    },
+  };
+}
 export function studentTold(action: ActionV1<'student'>, known: Known): Told {
   const { who, when, part, of, open } = action;
   if (!who.length) throw new Unanswered('Diga o nome ou o número do aluno.');
@@ -845,7 +899,11 @@ export function studentTold(action: ActionV1<'student'>, known: Known): Told {
   const { group, student } = first!;
   const isOnly = people.length === 1 && !isOfAbsences && everywhere(first!).length === 1;
   const ofAll = part ? period : when || 'year';
+  // The absences are of the student, and not of a subject.
+  const named = people.flatMap(({ found }) => (isOfAbsences ? [found[0]!] : everywhere(found[0]!)));
+  const isBesides = people.length > 1 && (known.isDrawn || !known.inSheet);
   return {
+    ...(isBesides && { draws: besideOf(action, named, period, known) }),
     says: isOnly ? saidOf(first!, part, ofAll, known) : undefined,
     ...(isDrawn && {
       draws: {
@@ -855,11 +913,7 @@ export function studentTold(action: ActionV1<'student'>, known: Known): Told {
         student,
       },
     }),
-    line:
-      people
-        .flatMap(({ found }) => (isOfAbsences ? [found[0]!] : everywhere(found[0]!)))
-        .map(lineOf)
-        .join(' ') + (isOfAbsences ? onlyOfMonth(action) : ''),
+    line: named.map(lineOf).join(' ') + (isOfAbsences ? onlyOfMonth(action) : ''),
     ...(people.length === 1 && lit(first!, action, known)),
     ...(open && opening(first!.group, first!.student.number)),
   };
@@ -1213,6 +1267,7 @@ function drawsOfClasses(
     rows: rows.map(({ group, text, value }) => ({
       group,
       text,
+      value,
       share: of === 'share' ? value : null,
       people: firstsIn(group),
     })),

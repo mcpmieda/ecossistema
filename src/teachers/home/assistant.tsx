@@ -120,7 +120,8 @@ import type { Picture } from './papers/photo';
 import type { Place } from './papers/where';
 import { isInFront, Pointing, usePointing } from './pointing';
 import { headlineOf, type Draws } from './living/drawn';
-import { actionNow, openAnswer, shownNow, useAnswer } from './living/steps';
+import { isOfIt, wantsMore } from './living/guide';
+import { actionNow, openAnswer, shownNow, tellBesides, useAnswer } from './living/steps';
 import { nextIn } from './lesson/folder';
 import { laidOut, passesOne, type Look } from './lesson/paper';
 import { isBlank, keyIn, lessonIn, lookIn } from './lesson/said';
@@ -791,6 +792,9 @@ function toldSheet({ target, part, marks, unsure, doubts, lost }: Sheet): string
     .join(' ');
 }
 
+/** Whether the answer is the page of one student, with all there is of them. */
+const isOfOne = (action: ReturnType<typeof actionNow>): action is ActionV1<'student'> =>
+  action?.do === 'student' && action.who.length === 1;
 export function useAssistant({
   grades,
   group,
@@ -1273,6 +1277,16 @@ export function useAssistant({
     remember(text, did, line);
     return cameOf(line, read, true);
   };
+  /** What is written of the answer in sight goes to its page, each thing where it is of. */
+  const besidesOf = (text: string, { line, says }: Reading, read: Read): Came | null => {
+    const isOfPage = read.did?.do === 'say' && page === 'resposta' && !waits(latest.current);
+    if (!isOfPage || !isOfIt(line, text, shownNow())) return null;
+    tellBesides({ line });
+    bringInSight('.la .th-scene[data-state="in"] .th-info');
+    setAnswer({ ...REST, says: says ?? { say: 'shown' } });
+    remember(text, read.did, line);
+    return cameOf(line, read, true);
+  };
   /** Does what was read of a request, or says why it cannot. */
   const settle = (text: string, { aim, heard }: Hearing, read: Read): Came => {
     const { target, said } = heard;
@@ -1296,7 +1310,7 @@ export function useAssistant({
     if (ofWork) return ofWork;
     const isElsewhere = (its.rooms !== undefined && page !== 'escola') || its.plan !== undefined;
     if (did && isElsewhere && waits(latest.current)) return askFirst(text, did, its, read);
-    const asks = seatsOf(text, its, read) ?? manyOf(text, its, read);
+    const asks = seatsOf(text, its, read) ?? manyOf(text, its, read) ?? besidesOf(text, its, read);
     if (asks) return asks;
     const told = tellHeld(its, aim, heard.clean);
     if (told !== null) {
@@ -1886,7 +1900,7 @@ export function useAssistant({
   const spokenOf = (isInstead = false) => {
     const inPage = page === 'resposta' ? actionNow() : undefined;
     return {
-      there: inPage?.do === 'student' ? inPage : null,
+      there: isOfOne(inPage) ? inPage : null,
       before: (isInstead ? eve.current.talk : talk.current).map(({ did }) => did).reverse(),
     };
   };
@@ -2009,6 +2023,12 @@ export function useAssistant({
   const isOfNewWork = (text: string): boolean =>
     (work.draft && replyIn(text, known, work.draft) !== null) ||
     workIn([text], known, work.draft) !== null;
+  /** More is asked of everybody in the answer that is on the page. Of one student it is all there. */
+  const isForMore = (text: string): boolean =>
+    page === 'resposta' &&
+    !waits(latest.current) &&
+    !isOfOne(actionNow()) &&
+    wantsMore(fluent(text));
   /** What needs nothing else to be obeyed, or is only to be seen. */
   const readAtOnce = (text: string, isInstead: boolean): LiveRead | null => {
     const wanted = bare(fluent(text));
@@ -2016,6 +2036,7 @@ export function useAssistant({
     if (move) return { ...ANSWERED, isFree: true, what: JSON.stringify(move) };
     const button = work.isOpen() ? null : pressIn(wanted);
     if (button) return { ...ANSWERED, isFree: true, what: button };
+    if (isForMore(text)) return { ...ANSWERED, isFree: true, what: 'detalhes' };
     if (says(SHORTS, wanted)) return { ...ANSWERED, isFree: says(SHUT, wanted), what: wanted };
     const now = awaited();
     if (now && isToSave(text, true, known, now)) return { ...ANSWERED, what: 'grava' };
@@ -2473,6 +2494,14 @@ export function useAssistant({
     else eve.current = { talk: talk.current, isTold, at: location.hash };
     const taken = async () => {
       const isSaid = !made.action && !made.isCard;
+      if (isSaid && isForMore(text)) {
+        const told = 'Os detalhes de cada um estão na página.';
+        tellBesides({ isWhole: true });
+        bringInSight('.la-blocks[data-state="in"] .la-card');
+        setAnswer({ ...REST, says: { say: 'shown' } });
+        remember(text, actionNow() ?? null, told);
+        return cameOf(told, UNREAD, true);
+      }
       const read = isSaid ? readAs(text, made.isInstead) : null;
       const { text: said, line } = read ?? { text, line: undefined };
       if (!said) return notIt(past);

@@ -52,7 +52,7 @@ globalThis.fetch = vi.fn(async (address: RequestInfo | URL, options?: RequestIni
   asked.push(JSON.parse(String(options.body)) as AssistantRequestV1);
   return Response.json(claude);
 });
-const understood = (action: ActionV1<'aloud'>): AssistantAnswerV1 => ({
+const understood = (action: ActionV1<'aloud' | 'say'>): AssistantAnswerV1 => ({
   state: 'read',
   action,
   left: { many: 9, until: 'day', ending: false },
@@ -154,4 +154,32 @@ it('does as Claude understood, who knows when it speaks', async () => {
   claude = understood({ do: 'aloud', on: false });
   await say('os meninos tão ouvindo, melhor deixar só escrito');
   expect([isTold(), button()]).toEqual([true, null]);
+});
+it('changes the page of the answer when more of it is asked, and does not say it again', async () => {
+  await say('quem está abaixo em todas as turmas?');
+  const stage = () => document.querySelector('.th-scene[data-state="in"]');
+  const title = stage()!.querySelector('h2')!.textContent;
+  await say('fale sobre eles');
+  // For nothing: nobody is asked for it.
+  expect([asked.length, balloon()]).toEqual([0, '']);
+  const cards = () => [...document.querySelectorAll('.la-blocks[data-state="in"] .la-card')];
+  expect(cards().every((card) => card.getAttribute('data-open') === 'true')).toBe(true);
+  claude = understood({
+    do: 'say',
+    line: 'Retome o conteúdo em duplas. Na prova foi pior.',
+  });
+  await say('o que eu posso fazer para ajudar esses alunos a melhorar?');
+  expect([asked.length, balloon()]).toEqual([1, '']);
+  expect(stage()!.querySelector('h2')!.textContent).toBe(title);
+  expect(stage()!.textContent).toContain('Retome o conteúdo em duplas.');
+  expect(document.querySelector('[data-state="in"] [data-tile="parts"] h3')!.textContent).toMatch(
+    /^Na prova foi pior\. /u,
+  );
+});
+it('puts two students side by side for nothing, and goes on with them', async () => {
+  const title = () => document.querySelector('.th-scene[data-state="in"] h2')!.textContent;
+  await say('compara o 5 com o 6 do 6A');
+  expect(title()).toBe('Felipe e Elisa no 1º trimestre');
+  await say('e no ano todo?');
+  expect([title(), asked.length]).toEqual(['Felipe e Elisa no ano', 0]);
 });
