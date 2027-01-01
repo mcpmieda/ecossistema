@@ -5,6 +5,7 @@ import {
   readFinalsV1,
   readRecoveriesV1,
 } from '../../../server/gradebook/application/teachers/recoveries-v1';
+import { readYearAbsencesV1 } from '../../../server/gradebook/application/teachers/absences-v1';
 import { teachesAllV1 } from '../../../server/gradebook/application/teachers/own-students-v1';
 import { readMarkHistoryV1 } from '../../../server/gradebook/application/teachers/mark-history-v1';
 import { readClassHistoryV1 } from '../../../server/gradebook/application/teachers/class-history-v1';
@@ -200,6 +201,13 @@ describe('who comes in', () => {
     expect(await read()).toMatchObject({
       daysOff: [{ day: '2026-04-21', text: 'Tiradentes' }],
       saturdays: ['2026-03-21'],
+    });
+  });
+  it('has the absences of the year only of a class of their own', async () => {
+    const { id } = await portuguese();
+    await expect(readYearAbsencesV1(database(), teacher(HELENA), id)).resolves.toEqual({});
+    await expect(readYearAbsencesV1(database(), teacher(MARCOS), id)).rejects.toMatchObject({
+      reason: 'not-yours',
     });
   });
   it('sees only the own classes, with who is in the classroom and what each part is worth', async () => {

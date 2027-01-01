@@ -94,6 +94,16 @@ describe('what a request sounds like', () => {
   ])('opens the nearest class, with the next one there: %s', (heard, opens, choices) =>
     expect(made(heard)).toMatchObject({ is: 'guess', opens, choices }),
   );
+  it('opens the whole year, which is not a year of the school', () => {
+    const opened = (heard: string) => {
+      const { alone } = hear([heard], 'heard', known, { last: null, isGoingOn: false });
+      return typeof alone.reading === 'string' ? alone.reading : alone.reading?.open?.term;
+    };
+    expect(opened('mostra o ano todo do 9A')).toBe(5);
+    expect(opened('sai do ano, volta pro primeiro tri')).toBe(1);
+    expect(opened('abre o 9A')).toBeUndefined();
+    expect(opened('muda o ano')).toBeUndefined();
+  });
   it('asks which one when only the year was heard, or when two are as near', () => {
     const year = made('Abre o nono ano.');
     expect(year).toMatchObject({ is: 'doubt', opens: null });

@@ -21,10 +21,12 @@ import {
   type Part,
   type SchoolClass,
   type Student,
+  type Term,
 } from '../school';
 import { Face } from '../ui';
 import { movedLine, stoppedLine } from './changes';
 import { VersionsButton } from './history';
+import { capital, endTold } from './measures';
 import {
   averageShare,
   byShare,
@@ -37,6 +39,7 @@ import {
   type Level,
   type Standing,
 } from './standing';
+import { stateOf } from './year-sheet';
 
 export type SetMark = (student: string, part: string, value: Mark) => void;
 const TONES = { none: 'neutral', below: 'danger', passing: 'success' } as const satisfies Record<
@@ -224,7 +227,7 @@ export function ClassPanel({
 
 /** What the student still needs, in one sentence. */
 export function outlook({ sum, missing, left }: Standing, term: ClassTerm): string {
-  if (sum === null) return 'Ainda sem nota neste trimestre.';
+  if (sum === null) return `Ainda sem nota neste ${term.year ? 'ano' : 'trimestre'}.`;
   if (missing === 0) return `Já tem os ${pointsText(term.min)} pontos.`;
   if (left === 0) return `Fechou com ${pointsText(sum)} de ${pointsText(term.max)}.`;
   return missing <= left
@@ -232,12 +235,41 @@ export function outlook({ sum, missing, left }: Standing, term: ClassTerm): stri
     : `Faltam ${pointsText(missing)} pontos e só restam ${pointsText(left)}.`;
 }
 
-/** One student: the marks, typed right there, and what is missing to pass. */
+/** The trimesters of a student's year, each a touch away. */
+function TermsOf({
+  student,
+  terms,
+  onTerm,
+}: Readonly<{ student: Student; terms: readonly ClassTerm[]; onTerm: (term: Term) => void }>) {
+  return (
+    <ul className="tr-marks">
+      {terms.map((term) => {
+        const { sum, level } = standingOf(student, term);
+        return (
+          <li key={term.id}>
+            <button type="button" disabled={term.state === 'ahead'} onClick={() => onTerm(term)}>
+              <span>
+                {term.name}
+                <small>
+                  de {pointsText(term.max)}, {stateOf(term)}
+                </small>
+              </span>
+              <b data-level={level}>{sum === null ? '–' : pointsText(sum)}</b>
+            </button>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/** One student: the marks, typed right there, and what is missing to pass; of the year, its trimesters. */
 export function StudentPanel({
   group,
   student,
   students,
   term,
+  onTerm,
   onSetMark,
   onVersions,
   onStudent,
@@ -247,6 +279,8 @@ export function StudentPanel({
   student: Student;
   students: Student[];
   term: ClassTerm;
+  /** From the year, one of its trimesters. */
+  onTerm: (term: Term) => void;
   onSetMark: SetMark;
   /** What a grade was before, and who changed it. */
   onVersions: (student: Student, part: Part) => void;
@@ -256,6 +290,9 @@ export function StudentPanel({
   const standing = standingOf(student, term);
   const locked = !takesGrades(term, group) && !isLate(student, term);
   const points = standing.sum ?? 0;
+  const { year } = term;
+  const end = year?.ends?.[student.id];
+  const absences = (year ? year.absences?.[student.id] : student.absences) ?? null;
   const isGone = student.move?.way === 'to';
   const at = students.indexOf(student);
   const step = (by: number) =>
@@ -291,41 +328,45 @@ export function StudentPanel({
         />
         <DeskStatV1
           icon={UserX}
-          tone={(student.absences ?? 0) >= MANY_ABSENCES ? 'danger' : 'neutral'}
+          tone={!year && (absences ?? 0) >= MANY_ABSENCES ? 'danger' : 'neutral'}
           label="Faltas"
-          value={student.absences ?? '–'}
-          note="no mês"
+          value={absences ?? '–'}
+          note={year ? 'no ano' : 'no mês'}
         />
       </DeskStatsV1>
-      <DeskGroupV1 label="Notas">
-        <ul className="tr-marks">
-          {inBlocks(term).map((part) => (
-            <li key={part.id} data-mark-column="ficha">
-              <span>
-                {part.name}
-                <small>{part.max === null ? 'sem valor' : `vale ${pointsText(part.max)}`}</small>
-              </span>
-              {locked && standing.spared && part.kind === 'paralela' ? (
-                <em>Não precisou</em>
-              ) : (
-                <div data-part={part.id}>
-                  <MarkField
-                    key={student.id}
-                    student={student}
-                    place={{ group: group.id, part: part.id, student: student.id }}
-                    mark={markOf(student, part.id)}
-                    max={part.max}
-                    locked={locked}
-                    onMark={(who, value) => onSetMark(who, part.id, value)}
-                  />
-                </div>
-              )}
-              <VersionsButton name={part.name} onPress={() => onVersions(student, part)} />
-            </li>
-          ))}
-        </ul>
+      <DeskGroupV1 label={year ? 'Trimestres' : 'Notas'}>
+        {year ? (
+          <TermsOf student={student} terms={year.terms} onTerm={onTerm} />
+        ) : (
+          <ul className="tr-marks">
+            {inBlocks(term).map((part) => (
+              <li key={part.id} data-mark-column="ficha">
+                <span>
+                  {part.name}
+                  <small>{part.max === null ? 'sem valor' : `vale ${pointsText(part.max)}`}</small>
+                </span>
+                {locked && standing.spared && part.kind === 'paralela' ? (
+                  <em>Não precisou</em>
+                ) : (
+                  <div data-part={part.id}>
+                    <MarkField
+                      key={student.id}
+                      student={student}
+                      place={{ group: group.id, part: part.id, student: student.id }}
+                      mark={markOf(student, part.id)}
+                      max={part.max}
+                      locked={locked}
+                      onMark={(who, value) => onSetMark(who, part.id, value)}
+                    />
+                  </div>
+                )}
+                <VersionsButton name={part.name} onPress={() => onVersions(student, part)} />
+              </li>
+            ))}
+          </ul>
+        )}
       </DeskGroupV1>
-      {student.move ? (
+      {student.move && !year ? (
         <DeskGroupV1 label="Troca de turma">
           <p className="tr-moved">
             {[movedLine(student, term), stoppedLine(student, term)].filter(Boolean).join(' ')}
@@ -334,7 +375,7 @@ export function StudentPanel({
       ) : null}
       <DeskGroupV1 label={`Para chegar a ${pointsText(term.min)}`}>
         <div className="tr-target" data-tone={standing.level === 'below' ? 'danger' : 'success'}>
-          <p>{outlook(standing, term)}</p>
+          <p>{end ? `${capital(endTold(end))}.` : outlook(standing, term)}</p>
           <DeskBarV1 share={points / term.min} />
         </div>
       </DeskGroupV1>

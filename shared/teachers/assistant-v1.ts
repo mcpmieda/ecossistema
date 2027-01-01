@@ -137,7 +137,7 @@ export type AssistantActionV1 =
       do: 'open';
       page: '' | 'hoje' | 'sala' | 'mapa' | 'notas' | 'semana' | 'nuvem' | 'escola';
       class: string;
-      /** The final recovery is the fourth. */
+      /** The final recovery is the fourth, and the whole year the fifth. */
       term: number;
       lens: '' | 'ajuda' | 'falta' | 'regua';
     }

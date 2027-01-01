@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { invented, NOW } from './invented-school';
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import type { ComponentType } from 'react';
 import type {
@@ -87,14 +87,17 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-const balloon = () => document.querySelector('.ta-answer')!.textContent;
-const pass = () => act(() => new Promise<void>((done) => setTimeout(done, 60)));
 const say = async (text: string) => {
   const field = screen.getByLabelText('Peça ao portal');
   fireEvent.change(field, { target: { value: text } });
-  fireEvent.submit(field.closest('form')!);
-  await pass();
-  while (balloon().startsWith('Entendendo')) await pass();
+  await act(async () => {
+    fireEvent.submit(field.closest('form')!);
+    await new Promise((done) => setTimeout(done, 60));
+  });
+  // The first one waits for what is only brought once somebody asks.
+  await waitFor(() =>
+    expect(document.querySelector('.ta-answer')?.textContent ?? '').not.toMatch(/^Entendendo/u),
+  );
 };
 const press = async (name: string) =>
   act(async () => {
@@ -103,6 +106,7 @@ const press = async (name: string) =>
   });
 const card = () => screen.queryByRole('dialog', { name: 'Nova atividade' });
 const typed = (label: string) => within(card()!).getByLabelText<HTMLInputElement>(label).value;
+const balloon = () => document.querySelector('.ta-answer')!.textContent;
 const CAED = {
   operation: 'activity',
   id: '1',
