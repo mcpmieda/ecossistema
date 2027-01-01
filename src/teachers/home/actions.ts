@@ -131,6 +131,8 @@ function toldOf(action: AssistantActionV1, known: Known, named: SchoolClass | nu
       return gradesRead(action, known, named);
     case 'open':
       return openRead(action, known);
+    case 'activity':
+      return { line: '', work: action };
     case 'book':
       return bookRead(action, known);
     case 'ask':

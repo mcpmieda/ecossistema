@@ -97,6 +97,19 @@ export type AssistantActionV1 =
       except: string[];
       doubt: string;
     }
+  /** A new activity, or what changes in the one that waits on the page for the teacher's yes. The days are
+   * 'AAAA-MM-DD', and one alone is the whole period. The name "apagar" takes the one there is out, and the `ideas`
+   * are names for the teacher to choose from. */
+  | {
+      do: 'activity';
+      classes: string[];
+      when: WhenV1;
+      name: string;
+      ideas: string[];
+      max: number;
+      from: string;
+      to: string;
+    }
   | { do: 'book'; wish: string; day: number; class: string; gives: boolean }
   | {
       do: 'open';

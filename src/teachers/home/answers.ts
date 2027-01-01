@@ -62,6 +62,7 @@ import {
   type Period,
   type Somebody,
 } from './measures';
+import type { Draft } from './new-work/draft';
 import { forAll, hasStarted, meanOf, standingOf } from './standing';
 import { classIn, partCalled, type Card, type Reading } from './understand';
 
@@ -82,6 +83,8 @@ export type Known = {
   booked: BookingsState['mine'];
   /** The assessment of a grade that does not say it. */
   partOf: (group: SchoolClass) => Part | undefined;
+  /** The new activity that waits in its card: what is asked next is first of it. */
+  work?: Draft | null;
   /** How the year ended, once somebody asks and it is read; null when it could not be. */
   finals?: TeachersFinalsV1 | null;
 };
