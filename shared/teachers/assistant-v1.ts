@@ -107,7 +107,7 @@ export type AssistantActionV1 =
   /** The school's room each class is in; with a `floor`, which of them are there. */
   | { do: 'rooms'; classes: string[]; floor?: FloorV1 | undefined }
   /** `rest` is the grade of whoever was not named and has none or, with `all`, of the whole class but for
-   * the `except`. "tirar" is of a grade that waits for the yes, and is not of them any more. With a `doubt` none is taken: half of the request could be the grade of somebody else. */
+   * the `except`. "tirar" is of a grade that waits for the yes, or was just saved, and is not of them any more. With a `doubt` none is taken: half of the request could be the grade of somebody else. */
   | {
       do: 'grade';
       class: string;

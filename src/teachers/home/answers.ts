@@ -96,7 +96,7 @@ export type Known = {
   partOf: (group: SchoolClass) => Part | undefined;
   /** The new activity that waits in its card: what is asked next is first of it. */
   work?: Draft | null;
-  /** The grades that wait for a yes: what is asked next may put them right. */
+  /** The grades that wait for a yes, or that were just saved: what is asked next may put them right. */
   waiting?: Waiting | null;
   /** Who is drawn in the answer in sight, in its order: "{6D:30}". A name, and a number, is first of theirs. */
   shown?: readonly string[];

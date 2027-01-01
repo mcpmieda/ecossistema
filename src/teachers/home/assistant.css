@@ -316,6 +316,17 @@
   flex: none;
   color: #fff;
 }
+/* Whoever has the grade taken, what goes back to them and who gets it: a whole line, with what to do under it. */
+.ta-answer > div:has(> p[data-moved='true']) {
+  flex-wrap: wrap;
+  padding-block: 8px;
+}
+.ta-answer p[data-moved='true'] {
+  flex-basis: 100%;
+}
+.ta-answer p[data-moved='true'] ~ .button {
+  flex: 1 1 40%;
+}
 /* It did not go: what it says then is not one more answer. */
 .ta-answer .ta-wrong {
   flex: none;
