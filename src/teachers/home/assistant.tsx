@@ -2836,6 +2836,31 @@ function FieldEnd({
     </>
   );
 }
+/** What is over the field and, for one to go as another comes, which it is. */
+function rowSeen(
+  assistant: Assistant,
+  grades: Grades,
+  {
+    voice,
+    live,
+    isInCorner,
+    hasField,
+  }: { voice: Voice; live: Live; isInCorner: boolean; hasField: boolean },
+): readonly [row: Row, step: string] {
+  if (voice.listening) return [<ListeningRow key="ouvindo" voice={voice} />, 'ouvindo'];
+  if (voice.asking) return [<AskingRow key="pedindo" />, 'pedindo'];
+  // What is heard is seen in the field, when there is one.
+  if (!hasField && live.text && !live.isGone) {
+    const heard = (
+      <p key="ouvido" className="ta-heard" data-alone="true">
+        {live.text}
+      </p>
+    );
+    return [heard, 'ouvido'];
+  }
+  const row = rowOf(assistant, grades, isInCorner);
+  return [row, row ? assistant.answer.kind : 'nada'];
+}
 /** One field, always in the same place, with the class's robot at its end. What it understood, asks
  * or did comes right over it. */
 export function AssistantBar({
@@ -3038,20 +3063,12 @@ export function AssistantBar({
     ? (['light'] as const)
     : moodOf(assistant, isListening(live, open), voice.listening || voice.asking);
 
-  let row = rowOf({ ...assistant, close }, grades, isInCorner);
-  let step: string = row ? answer.kind : 'nada';
-  // What is heard is seen in the field, when there is one.
-  if (!hasField && live.text && !live.isGone)
-    [row, step] = [
-      <p key="ouvido" className="ta-heard" data-alone="true">
-        {live.text}
-      </p>,
-      'ouvido',
-    ];
-  if (voice.asking) [row, step] = [<AskingRow key="pedindo" />, 'pedindo'];
-  if (voice.listening) [row, step] = [<ListeningRow key="ouvindo" voice={voice} />, 'ouvindo'];
-  if (reading) step = 'lendo';
-
+  const [row, step] = rowSeen({ ...assistant, close }, grades, {
+    voice,
+    live,
+    isInCorner,
+    hasField,
+  });
   const Ends = isInCorner ? LiveCorner : LiveEnd;
   return (
     <>
@@ -3082,7 +3099,7 @@ export function AssistantBar({
             </svg>
           ) : null}
           <div className="ta-answer" data-on={row !== null} aria-live="polite" aria-atomic="true">
-            <div key={step}>{row}</div>
+            <div key={reading ? 'lendo' : step}>{row}</div>
           </div>
           <form
             onSubmit={(event) => {
