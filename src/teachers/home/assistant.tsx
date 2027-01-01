@@ -97,7 +97,18 @@ import { isInFront, Pointing, usePointing } from './pointing';
 import { headlineOf, type Draws } from './living/drawn';
 import { actionNow, openAnswer, shownNow, useAnswer } from './living/steps';
 import { goToHashV1 } from '../../platform/back-closes-overlay-v1';
+import { folderOf } from './lesson/folder';
 import { isLesson, keyIn } from './lesson/said';
+import {
+  gradedIn,
+  nextActivity,
+  roman,
+  titleIn,
+  titleOf,
+  titleSaid,
+  type Graded,
+  type Of,
+} from './lesson/titles';
 import type { Lesson } from './lesson/use-lesson';
 import { bringInSight, go, moveIn, pageBack, type Move } from './moves';
 import { toldOnScreen, type OnScreen } from './on-screen';
@@ -485,6 +496,23 @@ type Read = {
   /** In millionths of a dollar. */
   cost: number;
 };
+/** Something to be written for a lesson, without its title. */
+type Untitled = {
+  text: string;
+  how: { isSpoken: boolean; isNew: boolean; about: string | null };
+  kind: Graded;
+  of: Of;
+};
+const WHICH_TITLE = 'Qual é o título?';
+/** Nobody waits for the Nuvem longer than this to know which activity is the next. */
+const COUNTS_MS = 2000;
+const nextHere = (of: Of): Promise<number> =>
+  Promise.race([
+    folderOf(SCHOOL.year, of.term).then((found) =>
+      nextActivity(found?.items.map(({ name }) => name) ?? [], of),
+    ),
+    soon(COUNTS_MS).then(() => 1),
+  ]).catch(() => 1);
 const UNREAD: Read = { reading: null, did: null, asked: null, cost: 0 };
 /** How a request was made: out loud, or by choosing a card (`isCard`), which may say how it is to be read. */
 type Made = Pick<Card, 'act' | 'first' | 'how' | 'others' | 'refused' | 'teaches'> & {
@@ -1815,24 +1843,71 @@ export function useAssistant({
     return answer && landFiles(text, answer);
   };
   /** Writes for a lesson, or changes what is written, and shows it as it comes. */
-  const writeLesson = async (text: string, isSpoken: boolean, isNew: boolean): Promise<Came> => {
+  const writeLesson = async (
+    text: string,
+    how: { isSpoken: boolean; isNew: boolean; about: string | null; title?: string | null },
+  ): Promise<Came> => {
+    untitled.current = null;
     close();
     goToHashV1('#folha');
     setAnswer({ kind: 'reading', line: 'Escrevendo', of: 'na folha' });
-    // Of the class that was said or, without it, of the one in sight.
-    const { named } = listener(known, true).listen(text).said;
-    const isOf = named ?? (inSight ? group : undefined);
-    const about = isNew ? (isOf?.id ?? null) : lesson.about;
-    const { line, isDone, cost } = await lesson.ask(text, { isSpoken, about, isNew });
+    const { line, isDone, cost } = await lesson.ask(text, how);
     if (line) setAnswer({ kind: isDone ? 'said' : 'failed', line, mood: 'show', read: true });
     else rest();
     return { ...cameOf(line, { ...UNREAD, cost }, isDone), by: cost ? 'claude' : 'nobody' };
+  };
+  /** What waits for its title, while that is asked. */
+  const untitled = useRef<Untitled | null>(null);
+  /** A new one. A test or an activity has the title that the teacher says: the one of the school's files, or any other. */
+  const beginLesson = async (text: string, isSpoken: boolean): Promise<Came> => {
+    // Of the class that was said or, without it, of the one in sight or of the sheet that is there.
+    const { named } = listener(known, true).listen(text).said;
+    const there = SCHOOL.classes.find(({ id }) => page === 'folha' && id === lesson.about);
+    const isOf = named ?? (inSight ? group : there);
+    const how = { isSpoken, isNew: true, about: isOf?.id ?? null };
+    const kind = gradedIn(text);
+    const of = { group: isOf ?? group, term: termOf(group.id).id };
+    const title = kind && titleIn(text, of);
+    if (!kind || title) return writeLesson(text, { ...how, title });
+    setAnswer({ kind: 'reading', line: 'Vendo', of: 'o título' });
+    const next = await nextHere(of);
+    const when = `do ${roman(of.term)} trimestre`;
+    const titles = [
+      [`Avaliação ${when}`, titleOf({ kind: 'test' }, of)],
+      [`${roman(next)} atividade ${when}`, titleOf({ kind: 'activity', number: next }, of)],
+    ] as const;
+    setAnswer({
+      kind: 'said',
+      line: WHICH_TITLE,
+      mood: 'ask',
+      read: true,
+      // First the one of what was asked.
+      cards: (kind === 'test' ? titles : [...titles].reverse()).map(([label, title]) => ({
+        label,
+        action: null,
+        act: () => writeLesson(text, { ...how, title }),
+      })),
+    });
+    untitled.current = { text, how, kind, of };
+    return cameOf(WHICH_TITLE, UNREAD, true);
+  };
+  /** The title that was asked for; null when it is not asked any more, or is not what was said. */
+  const titled = (text: string, made: Made): Promise<Came> | null => {
+    const waiting = untitled.current;
+    if (!waiting || answer.line !== WHICH_TITLE || made.action || made.isCard || isLesson(text))
+      return null;
+    const wanted = bare(fluent(text));
+    if (says([...NO, ...DROP, ...SHUT, ...BACK], wanted)) return null;
+    return writeLesson(waiting.text, {
+      ...waiting.how,
+      title: titleSaid(text, waiting.kind, waiting.of),
+    });
   };
   /** A request to write for a lesson or, with the sheet open, to change it; null when it is of something else. */
   const ofLesson = async (text: string, made: Made): Promise<Came | null> => {
     if (made.action || made.isCard) return null;
     const isSpoken = made.spoken !== undefined;
-    if (isLesson(text)) return writeLesson(text, isSpoken, true);
+    if (isLesson(text)) return beginLesson(text, isSpoken);
     if (page !== 'folha' || !lesson.isOpen()) return null;
     const wanted = bare(fluent(text));
     const key = keyIn(text);
@@ -1841,7 +1916,7 @@ export function useAssistant({
       note(lesson.undo() ? 'Desfeito.' : 'Não há nada para desfazer.', 'back');
     else if (says(SHUT, wanted)) pageBack();
     else if (says([...HELLO, ...THANKS], wanted) || readLive(text).isClear) return null;
-    else return writeLesson(text, isSpoken, false);
+    else return writeLesson(text, { isSpoken, isNew: false, about: lesson.about });
     return cameOf('', UNREAD, true);
   };
   /** "Não é isso": back to where the last request was asked. */
@@ -1875,6 +1950,7 @@ export function useAssistant({
       return takeAfter(said, withWork(said, { ...made, spoken }));
     };
     const came = await (made.act?.() ??
+      titled(text, made) ??
       replied(text, made) ??
       corrected(text, made) ??
       (await ofLesson(text, made)) ??
@@ -2133,7 +2209,10 @@ export function useAssistant({
     rest,
     choose,
     /** A change in the sheet of a lesson, by a touch on it. */
-    askLesson: (text: string) => void ask(text, { act: () => writeLesson(text, false, false) }),
+    askLesson: (text: string) =>
+      void ask(text, {
+        act: () => writeLesson(text, { isSpoken: false, isNew: false, about: lesson.about }),
+      }),
     has,
     fix,
     finished,

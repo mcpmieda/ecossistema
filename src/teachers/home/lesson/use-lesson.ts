@@ -89,7 +89,18 @@ export function useLesson() {
      * the one that was being written. */
     async ask(
       text: string,
-      { isSpoken, about, isNew }: { isSpoken: boolean; about: string | null; isNew: boolean },
+      {
+        isSpoken,
+        about,
+        isNew,
+        title = null,
+      }: {
+        isSpoken: boolean;
+        about: string | null;
+        isNew: boolean;
+        /** As it is to be, whatever Claude would call it. */
+        title?: string | null;
+      },
     ): Promise<Wrote> {
       const was = waiting.current ?? latest.current;
       leave();
@@ -114,7 +125,12 @@ export function useLesson() {
             if (event.do === 'put' && start.sheet.length) setChanged(event.id);
           }
           waiting.current = null;
-          put({ ...latest.current, sheet: withChangeV1(latest.current.sheet, event) });
+          const isNamed = title && event.do === 'put' && event.piece.is === 'title';
+          const change = isNamed ? { ...event, piece: { ...event.piece, text: title } } : event;
+          put({
+            ...latest.current,
+            sheet: withChangeV1(latest.current.sheet, change as typeof event),
+          });
         },
         own.signal,
       );

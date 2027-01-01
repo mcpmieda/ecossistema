@@ -2,6 +2,7 @@ import type { LessonPieceV1, LessonSheetV1 } from '../../../../shared/teachers/l
 import { filesIn } from '../papers/zip';
 import { schoolLetterheadFitsV1 } from '../../../../shared/school-letterhead-v1';
 import { probePhotoSourceV1 } from '../../../../shared/student-photos/source-probe-v1';
+import { fileNameOf } from './titles';
 import { withParts, type Bytes } from '../../cloud/robot/zip-write';
 
 /*
@@ -139,7 +140,7 @@ export async function documentsOf(
   answers: Answers,
 ): Promise<{ name: string; body: Blob }[]> {
   const title = sheet.find(({ piece }) => piece.is === 'title')?.piece;
-  const name = (title?.text ?? 'Folha').replace(/[\\/:*?"<>|\s]+/gu, ' ').trim();
+  const name = fileNameOf(title?.text ?? 'Folha');
   const isForStudents = title?.is !== 'title' || title.of !== 'plan';
   const isOfSchool = title?.is === 'title' && (title.of === 'test' || title.of === 'activity');
   const picture = isOfSchool && letterhead && canPrint(letterhead) ? letterhead : null;

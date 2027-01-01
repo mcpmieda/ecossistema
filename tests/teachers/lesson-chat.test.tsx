@@ -1,0 +1,135 @@
+// @vitest-environment jsdom
+import { NOW } from './invented-school';
+import { act, renderHook } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { LessonAskV1 } from '../../shared/teachers/lesson-sheet-v1';
+import { useAssistant } from '../../src/teachers/home/assistant';
+import { useLesson } from '../../src/teachers/home/lesson/use-lesson';
+import { classTerm, SCHOOL } from '../../src/teachers/school';
+import { subjectName } from '../../src/teachers/subjects';
+
+const [group] = SCHOOL.classes as [(typeof SCHOOL.classes)[number]];
+const termOf = (id: string) =>
+  classTerm(SCHOOL.terms[0]!, SCHOOL.classes.find((one) => one.id === id)!.parts);
+/** What was asked to be written. */
+let asked: LessonAskV1[] = [];
+beforeEach(() => {
+  localStorage.clear();
+  location.hash = '#notas';
+  asked = [];
+  vi.stubGlobal('fetch', async (address: string, options?: RequestInit) => {
+    // What else is told to the school, and the folders of a Nuvem that is away.
+    if (!address.includes('folha=1')) return Response.json({ state: 'closed' });
+    asked.push(JSON.parse(String(options!.body)) as LessonAskV1);
+    const lines = [
+      {
+        do: 'put',
+        id: 1,
+        after: null,
+        piece: { is: 'title', text: 'O nome que a IA deu', of: 'test' },
+      },
+      { do: 'say', line: 'Confira as contas.' },
+      {
+        do: 'end',
+        state: 'written',
+        isWhole: true,
+        left: { many: 9, until: 'day', ending: false },
+        cost: 5000,
+      },
+    ];
+    return new Response(lines.map((line) => `${JSON.stringify(line)}\n`).join(''));
+  });
+});
+afterEach(() => void vi.unstubAllGlobals());
+
+function robot(page = 'notas') {
+  const { result } = renderHook(() => {
+    const lesson = useLesson();
+    const assistant = useAssistant({
+      grades: Object.fromEntries(SCHOOL.classes.map(({ id, students }) => [id, [...students]])),
+      termOf,
+      isYear: false,
+      part: undefined,
+      page,
+      now: NOW,
+      booked: [],
+      group,
+      student: null,
+      seating: { seats: [], sharing: [] } as never,
+      onSeats: async () => null,
+      onSeatsBack: undefined,
+      onOpen: () => undefined,
+      onSave: () => true,
+      onBook: () => ({ line: '' }),
+      onParts: () => undefined,
+      onNear: () => undefined,
+      lesson,
+    });
+    return { lesson, assistant };
+  });
+  const ask = (text: string) => act(async () => void (await result.current.assistant.ask(text)));
+  const title = () => result.current.lesson.sheet[0]?.piece.text;
+  const answer = () => result.current.assistant.answer;
+  return { ask, title, answer, lesson: () => result.current.lesson };
+}
+const ENDS = `DE ${subjectName(group.subject).toUpperCase()} DO I TRIMESTRE – ${group.label[0]}º ANO`;
+
+describe('what the robot writes for a lesson', () => {
+  it('asks for the title of a test, and has the one of the school to be touched', async () => {
+    const { ask, title, answer } = robot();
+    await ask('faz uma prova de crase, quatro questões');
+    expect(asked).toEqual([]);
+    expect(answer().line).toBe('Qual é o título?');
+    expect(answer().cards!.map(({ label }) => label)).toEqual([
+      'Avaliação do I trimestre',
+      'I atividade do I trimestre',
+    ]);
+    await act(async () => void (await answer().cards![0]!.act!()));
+    expect(asked).toEqual([
+      {
+        text: 'faz uma prova de crase, quatro questões',
+        isSpoken: false,
+        about: group.id,
+        sheet: [],
+      },
+    ]);
+    expect(title()).toBe(`AVALIAÇÃO ${ENDS}`);
+    expect(location.hash).toBe('#folha');
+    expect(answer()).toMatchObject({ kind: 'said', line: 'Confira as contas.' });
+  });
+  it('takes the title as it is answered', async () => {
+    const { ask, title } = robot();
+    await ask('faz uma atividade de crase, quatro questões');
+    await ask('a segunda atividade');
+    expect(title()).toBe(`II ATIVIDADE ${ENDS}`);
+    await ask('faz uma atividade sobre o folclore');
+    await ask('Folclore brasileiro');
+    expect(title()).toBe('Folclore brasileiro');
+    expect(asked.map(({ text }) => text)).toEqual([
+      'faz uma atividade de crase, quatro questões',
+      'faz uma atividade sobre o folclore',
+    ]);
+  });
+  it('asks nothing when it was said, or when it is of a plan, and leaves it when told not to', async () => {
+    const { ask, title, answer } = robot();
+    await ask('monta a avaliação do trimestre com dez questões de marcar');
+    expect(title()).toBe(`AVALIAÇÃO ${ENDS}`);
+    await ask('faz um plano de aula sobre crase');
+    expect(title()).toBe('O nome que a IA deu');
+    await ask('faz uma prova de crase');
+    await ask('não');
+    expect(answer().line).not.toBe('Qual é o título?');
+    expect(asked).toHaveLength(2);
+  });
+  it('changes the sheet that is in sight, and still answers what is of something else', async () => {
+    const { ask, lesson } = robot('folha');
+    await ask('faz um plano de aula sobre crase');
+    await ask('a segunda parte mais curta');
+    expect(asked[1]).toMatchObject({ text: 'a segunda parte mais curta', about: null });
+    expect(asked[1]!.sheet).toHaveLength(1);
+    await ask('esconde o gabarito');
+    expect(lesson().hasKey).toBe(false);
+    await ask(`quem está abaixo da média no ${group.label}?`);
+    expect(asked).toHaveLength(2);
+  });
+});

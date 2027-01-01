@@ -219,6 +219,9 @@
     padding: 26px 16px 36px;
     border-radius: 16px;
   }
+  .ls-paper > .ls-title {
+    font-size: 23px;
+  }
   .ls-question {
     gap: 0 8px;
     grid-template-columns: 22px minmax(0, 1fr) auto;

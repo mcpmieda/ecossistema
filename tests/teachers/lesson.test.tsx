@@ -56,6 +56,9 @@ describe('what is asked to be written', () => {
     'escreve um textinho sobre amizade com perguntas',
     'quero dez questões de fração',
     'gera uma lista de exercícios de crase',
+    'monta a avaliação do trimestre',
+    'faz a primeira atividade de arte do sexto ano',
+    'cria a 2ª atividade',
   ])('%s', (text) => expect(isLesson(text)).toBe(true));
   it.each([
     'cria uma atividade chamada Maquete valendo 5 pontos',
@@ -65,6 +68,8 @@ describe('what is asked to be written', () => {
     'faz a média da prova de português',
     'quem não fez a atividade sobre o relevo?',
     'cria uma prova',
+    'cria a primeira atividade valendo 5 pontos',
+    'faz a soma das notas da segunda atividade',
   ])('and not %s', (text) => expect(isLesson(text)).toBe(false));
   it('shows and hides the answers', () => {
     expect(keyIn('esconde o gabarito')).toBe('hide');
