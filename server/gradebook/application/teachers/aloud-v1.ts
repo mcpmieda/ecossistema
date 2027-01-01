@@ -83,7 +83,7 @@ const withLettersV1 = <Answer>(
   answer: Answer,
 ): Promise<Answer & { letters: number }> =>
   database.transaction(async (tx) => {
-    const [row] = await tx.query<Record<string, unknown>>(`SELECT ${LETTERS_SQL} AS letters`);
+    const [row] = await tx.query<Record<string, unknown>>(`SELECT ${LETTERS_SQL} AS letters`, []);
     return { ...answer, letters: Number(row!.letters) };
   });
 
