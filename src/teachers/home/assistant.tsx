@@ -67,7 +67,7 @@ import type { Picture } from './papers/photo';
 import type { Place } from './papers/where';
 import { isInFront, Pointing, usePointing } from './pointing';
 import { headlineOf, type Draws } from './living/drawn';
-import { openAnswer } from './living/steps';
+import { openAnswer, useAnswer } from './living/steps';
 import { isMove, moves } from './moves';
 import { asAsked } from './question-mark';
 import { recordedDictation } from './recording';
@@ -216,6 +216,8 @@ type Answer = {
   cards?: readonly Card[];
   /** The page it opens: getting there does not end it. */
   goes?: Page;
+  /** Of the answers that are drawn, the one it is beside. */
+  step?: number;
   /** The answer is in the room itself, and stays while the teacher looks at it. */
   stays?: boolean;
   /** All of the answer is the line: it waits for whoever asked to read it and go on. */
@@ -1195,13 +1197,17 @@ export function useAssistant({
   /** An answer with no page of its own has one drawn for it, and the robot only says what it is. */
   const draw = ({ line, cards }: Reading, draws: Draws): Done => {
     show(null);
-    openAnswer(draws.action, termOf(group.id).id);
-    setAnswer({
-      kind: 'said',
-      line: headlineOf(draws),
-      cards: cards.map((card) => ({ ...card, label: withNames(card.label, grades) })),
-      goes: 'resposta',
-    });
+    const step = openAnswer(draws.action, termOf(group.id).id);
+    // The page says it all: beside it there is only what else may be seen.
+    if (cards.length)
+      setAnswer({
+        kind: 'said',
+        line: headlineOf(draws),
+        cards: cards.map((card) => ({ ...card, label: withNames(card.label, grades) })),
+        goes: 'resposta',
+        step,
+      });
+    else rest();
     return { said: line };
   };
   /** One of the ways to book, to be touched. */
@@ -1404,10 +1410,12 @@ export function useInSight({ shown, answer, close }: Assistant, page: string, ph
   const lit = rooms ? 'escola' : 'sala';
   /** It has no time of its own to go. */
   const remains = answer.read || kind === 'failed';
+  const { step } = useAnswer();
   useEffect(() => {
-    if (page === answer.goes) return;
-    if (answer.tip || remains || (page !== lit && stays)) close();
-  }, [page]);
+    const isBeside = answer.step === undefined || answer.step === step;
+    if (page === answer.goes && isBeside) return;
+    if (answer.tip || remains || !isBeside || (page !== lit && stays)) close();
+  }, [page, step]);
   useEffect(() => {
     if (kind !== 'said' && kind !== 'failed') return;
     /** Whoever comes back finds the page as it was. What is answered meanwhile was not seen yet. */

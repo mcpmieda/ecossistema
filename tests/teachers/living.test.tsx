@@ -97,9 +97,10 @@ describe('an answer that is drawn', () => {
     expect(studentsTold(STUDENTS, inRoom).draws).toBeDefined();
   });
   it('keeps the order of a list, with what the first has in large', () => {
-    const { blocks, big, isRanked } = manyOf(
+    const { title, blocks, big, isRanked } = manyOf(
       studentsTold({ ...STUDENTS, of: 'sum', where: [], top: 4 }, known()).draws,
     );
+    expect(title).toBe('Os 4 com mais pontos no 1º trimestre');
     expect([isRanked, blocks.length, blocks[0]!.people.length]).toEqual([true, 1, 4]);
     expect(blocks[0]!.people[0]!.lines[0]!.value).toBe(big);
   });

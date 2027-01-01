@@ -22,16 +22,18 @@ export const isOnAnswer = () => asked.length >= stepNow() && stepNow() > 0;
  * conversation they come one after the other. */
 const READ_MS = 4000;
 let openedAt = -Infinity;
-export function openAnswer(action: Draws['action'], term: number): void {
+/** Which one it is. */
+export function openAnswer(action: Draws['action'], term: number): number {
   const now = isOnAnswer() ? asked[stepNow() - 1]!.action : null;
   const isBrief = now !== null && performance.now() - openedAt < READ_MS;
   openedAt = performance.now();
   // Asked again, it is there already.
-  if (JSON.stringify(now) === JSON.stringify(action)) return;
+  if (JSON.stringify(now) === JSON.stringify(action)) return stepNow();
   asked.push({ action, term });
   const hash = `#resposta-${asked.length}`;
   if (isBrief) location.replace(hash);
   else goToHashV1(hash);
+  return asked.length;
 }
 const onHash = (tell: () => void) => {
   addEventListener('hashchange', tell);

@@ -562,8 +562,9 @@ export function studentsTold(asked: ActionV1<'students'>, known: Known): Told {
           kind: 'students',
           action: { ...asked, classes: groups.map(nameOf), when: period },
           counted: {
-            title: (where.length ? conditions : title) + during,
+            title: (where.length ? conditions : ofPart(nameIn(part))) + during,
             measure: action,
+            first,
             period,
             isRanked: !where.length,
             seen: seenOf(rows, where.length ? rows.length : top || FEW, groups, known, textOf),

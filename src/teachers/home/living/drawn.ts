@@ -17,9 +17,10 @@ export type Seen = {
   instead: string | null;
 };
 export type Counted = {
-  /** What was asked, as it is said over the answer. */
+  /** What was asked, as it is said over the answer; of a list in its order, only of what and when. */
   title: string;
   measure: MeasureV1;
+  first: 'most' | 'least';
   period: Period;
   /** In the order of the answer. */
   seen: readonly Seen[];
@@ -188,9 +189,27 @@ function peopleIn(seen: readonly Seen[], { measure, period }: Counted): Person[]
   }
   return [...people.values()];
 }
+/** The first ones of a list, as it is said over them. */
+const FIRSTS: Partial<Record<MeasureV1['of'], readonly [most: string, least: string]>> = {
+  sum: ['com mais pontos', 'com menos pontos'],
+  missing: ['mais longe do mínimo', 'mais perto do mínimo'],
+  share: ['com maior aproveitamento', 'com menor aproveitamento'],
+  change: ['que mais subiram', 'que mais caíram'],
+  mark: ['com as maiores notas', 'com as menores notas'],
+  final: ['com mais pontos no fim do ano', 'com menos pontos no fim do ano'],
+  absences: ['com mais faltas no mês', 'com menos faltas no mês'],
+  undone: ['com mais avaliações sem fazer', 'com menos avaliações sem fazer'],
+  blank: ['com mais notas em branco', 'com menos notas em branco'],
+};
 const classesOf = (groups: Iterable<SchoolClass>) => new Set([...groups].map(({ label }) => label));
+function titleOf({ title, measure, first, isRanked }: Counted, fits: number): string {
+  if (!isRanked) return `${many(fits, 'aluno')} ${title}`;
+  const words = FIRSTS[measure.of]?.[first === 'most' ? 0 : 1];
+  if (!words) return title;
+  return `${fits === 1 ? 'O aluno' : `Os ${fits}`} ${words}${title}`;
+}
 function ofStudents(counted: Counted): Drawn {
-  const { title, measure, seen, isRanked } = counted;
+  const { measure, seen, isRanked } = counted;
   const people = peopleIn(
     seen.filter(({ fits }) => fits),
     counted,
@@ -207,7 +226,7 @@ function ofStudents(counted: Counted): Drawn {
   if (LOW.has(measure.of)) tone = 'low';
   else if (POINTS.has(measure.of) || HIGH.has(measure.of)) tone = 'high';
   return {
-    title: isRanked ? title : `${many(fits, 'aluno')} ${title}`,
+    title: titleOf(counted, fits),
     line: isRanked
       ? `${all} alunos, ${classes} turmas`
       : `${percentOf(fits, all)} dos ${all} alunos de ${classes} turmas`,
@@ -244,6 +263,7 @@ function ofClasses({ title, line, measure, period, rows }: OfClasses): Drawn {
       people: peopleIn(people.slice(0, FIRST), {
         title,
         measure,
+        first: 'most',
         period,
         seen: people,
         isRanked: false,
