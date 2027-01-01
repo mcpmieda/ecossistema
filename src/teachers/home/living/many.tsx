@@ -54,8 +54,11 @@ function Card({ one, at, place }: Readonly<{ one: Person; at: number; place: num
           <span className="la-name">
             {place ? `${place}º ` : ''}
             {shortName(one.student.name)}
-            {place ? <small>{one.label}</small> : null}
           </span>
+          {/* To be asked for by it, when a name is not understood. */}
+          <small className="la-call">
+            {place ? `${one.label} · ` : ''}nº {one.student.number}
+          </small>
           {one.lines.map(({ subject, before, value, after }) => (
             <span key={subject} className="la-value">
               {one.lines.length > 1 ? <small>{subject}</small> : null}

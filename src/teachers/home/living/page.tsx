@@ -11,12 +11,13 @@ import type { TermPicked } from '../class-bar';
 import { termsOf, type Period } from '../measures';
 import type { Tab } from '../pages';
 import type { Mood } from '../robot/moods';
+import { shownIn } from './called';
 import { drawn, type Draws } from './drawn';
 import { Living, type Act } from './living';
 import { actOfMany } from './many';
 import { subjectsOf } from './one';
 import { actOfOne } from './one-page';
-import { askAnew, useAnswer } from './steps';
+import { askAnew, showsThem, useAnswer } from './steps';
 
 /** Opens the class of an answer, on the student it is about. */
 type OnOpen = (
@@ -128,9 +129,11 @@ export function LivingPage({ known, onOpen }: Readonly<{ known: Known; onOpen: O
     const now = { ...known, finals };
     const draws = countedNow(action, now);
     if (typeof draws === 'string') return draws;
-    return actOf(draws, `resposta ${step}`, within(action, now), light, onOpen);
+    const act = actOf(draws, `resposta ${step}`, within(action, now), light, onOpen);
+    return { act, people: shownIn(draws) };
   }, [action, step, grades, termOf, finals, light]);
   useEffect(() => {
+    if (found && typeof found !== 'string') showsThem(found.people);
     // In its place, for back not to come here again.
     if (found === 'gone') location.replace('#hoje');
     if (found !== 'unread') return;
@@ -142,6 +145,6 @@ export function LivingPage({ known, onOpen }: Readonly<{ known: Known; onOpen: O
   }, [found, grades]);
   /** What was there stays until there is something else to show. */
   const last = useRef<Act>(null);
-  if (found && typeof found !== 'string') last.current = found;
+  if (found && typeof found !== 'string') last.current = found.act;
   return last.current ? <Living act={last.current} light={light} /> : null;
 }

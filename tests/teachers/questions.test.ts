@@ -391,13 +391,101 @@ describe('the many ways of the same question', () => {
   });
 });
 
+describe('more of a list, and what there is to ask for', () => {
+  const first = asked('quem mais faltou?');
+  it.each([
+    ['mostre mais', 15],
+    ['mostre mais alunos além desses', 15],
+    ['mais', 15],
+    ['tem mais alguém?', 15],
+    ['mais 3', 8],
+    ['e os outros?', 45],
+    ['mostra a lista toda', 45],
+  ])('goes on down the list: %s', (said, top) =>
+    expect(asked(said, first)).toEqual({ ...first, top }),
+  );
+  it('is everybody again when they all fit, and is nothing without a list', () => {
+    const below = asked('quem tá abaixo?');
+    expect(asked('mostre mais', below)).toEqual({ ...below, open: true });
+    for (const last of [null, asked('como está {6A:4}?'), asked('qual turma tá pior?')])
+      expect(asked('mostre mais', last)).toBeNull();
+    for (const said of ['mais alto', 'mais 2 pontos pro Davi', 'fala mais baixo'])
+      expect([said, asked(said, first)]).toEqual([said, null]);
+  });
+  it.each([
+    'o que você sabe fazer?',
+    'o que mais você faz?',
+    'no que você consegue fazer por mim?',
+    'o que que você pode mostrar aqui da página dinâmica?',
+    'ok me mostra alguma coisa então',
+    'bom dia, robô, me ajuda com uma coisa',
+    'o que eu posso te pedir?',
+  ])('says what it does, with what the page answers by itself: %s', (said) => {
+    const action = asked(fluent(said));
+    expect(action).toMatchObject({ do: 'ask' });
+    for (const choice of (action as ActionV1<'ask'>).choices) expect(asked(choice)).not.toBeNull();
+  });
+  it.each([
+    'o que você acha dessa turma?',
+    'o que você faz com a nota?',
+    'você pode falar mais alto?',
+  ])('is something else: %s', (said) => expect(asked(said)).toBeNull());
+  it('says that the council is not of this portal', () => {
+    for (const said of ['quem o conselho aprovou?', 'quantos foram aprovados no conselho?'])
+      expect(asked(said)).toMatchObject({ do: 'say' });
+  });
+  it('is of who needs help, with how much said in other ways', () => {
+    for (const said of [
+      'quais alunos estão com a maior dificuldade hoje?',
+      'quem tá com mais dificuldade?',
+    ])
+      expect(brief(said)).toEqual(brief('quem tá no vermelho?'));
+  });
+});
+
 describe('the room', () => {
   const said = (text: string, last: AssistantActionV1 | null = null, named = '', more = {}) => {
     const action = asked(fluent(text), last, named, more);
-    if (action?.do === 'rooms') return `salas ${action.classes.join() || 'da turma da tela'}`;
+    const there = action && 'floor' in action && action.floor ? `, ${action.floor}` : '';
+    if (action?.do === 'rooms')
+      return `salas ${action.classes.join() || 'da turma da tela'}${there}`;
     if (action?.do !== 'lessons') return action?.do ?? null;
-    return `aulas ${action.day} ${action.class}${action.rooms ? ' com as salas' : ''}`;
+    return `aulas ${action.day} ${action.class}${action.rooms ? ' com as salas' : ''}${there}`;
   };
+  it.each([
+    // As he said them: the rooms below are the "porão".
+    ['eu tenho alguma aula na sala do porão?', 'aulas 0  com as salas, baixo'],
+    ['na sala de baixo?', 'salas todas, baixo'],
+    ['dou aula no porão?', 'aulas 0  com as salas, baixo'],
+    ['quem eu tenho lá embaixo?', 'salas todas, baixo'],
+    ['quais turmas ficam no porão?', 'salas todas, baixo'],
+    ['tem alguma turma minha no porão?', 'salas todas, baixo'],
+    ['tem turma minha embaixo?', 'salas todas, baixo'],
+    ['qual turma minha fica na sala de baixo?', 'salas todas, baixo'],
+    ['hoje eu desço pro porão?', 'aulas 3  com as salas, baixo'],
+    ['quando eu desço pro porão?', 'aulas 0  com as salas, baixo'],
+    ['qual minha primeira aula em cima?', 'aulas 0  com as salas, cima'],
+    ['mostra as salas de baixo', 'salas todas, baixo'],
+    ['abre o porão', 'salas todas, baixo'],
+    ['minhas turmas de cima', 'salas todas, cima'],
+  ])('of a floor of the school: %s', (text, meant) => expect(said(text)).toBe(meant));
+  it('is of a class there, and goes on from one floor to the other', () => {
+    expect(said('o   é no porão?', null, '8A')).toBe('salas 8A, baixo');
+    expect(said('e em cima?', asked('quais turmas ficam no porão?'))).toBe('salas todas, cima');
+    expect(said('e amanhã?', asked('dou aula no porão?'))).toBe('aulas 4  com as salas, baixo');
+  });
+  it.each([
+    'o que tem embaixo?',
+    'embaixo',
+    'desce pra baixo',
+    'volta pra cima',
+    'quem tá embaixo?',
+    'bota a nota embaixo',
+    'tem goteira no porão',
+    'limparam a sala de baixo?',
+    'manda os meninos pro porão',
+    'quem tirou a maior nota no porão?',
+  ])('is not of a floor: %s', (text) => expect(said(text)).toBeNull());
   it.each([
     'qual é a sala do  ?',
     'em que sala fica o  ?',
@@ -427,10 +515,6 @@ describe('the room', () => {
     ['onde ficam as minhas turmas?', 'salas todas'],
     ['em que sala ficam as turmas?', 'salas todas'],
     ['em que salas eu dou aula?', 'salas todas'],
-    // Rooms 7 and 8 are under the others.
-    ['eu tenho alguma aula na sala do porão?', 'salas 8A'],
-    ['tem turma minha embaixo?', 'salas 8A'],
-    ['qual turma minha fica na sala de baixo?', 'salas 8A'],
     ['onde eu dou aula essa semana?', 'salas todas'],
     ['quais são as salas?', 'salas todas'],
     ['em que sala ficam os oitavos anos?', 'salas 8A'],
@@ -450,6 +534,14 @@ describe('the room', () => {
     ['onde vai ser minha próxima aula?', 'aulas 0  com as salas'],
     ['qual é a minha próxima sala?', 'aulas 0  com as salas'],
   ])('of all of them, or of the lessons: %s', (text, meant) => expect(said(text)).toBe(meant));
+  it('has whoever is there, by its number', () => {
+    for (const text of ['qual turma fica na sala 6?', 'quem fica na sala 6', 'a sala 6 é de quem?'])
+      expect([text, said(text)]).toEqual([text, 'salas 6A']);
+    expect(asked('quais turmas ficam na sala 1?')).toEqual({
+      do: 'say',
+      line: 'Nenhuma turma sua fica na sala 1.',
+    });
+  });
   it('is told with when it is, when both are asked', () => {
     for (const text of ['em que sala eu dou aula no   e que dia?', 'quando é a aula do   e onde?'])
       expect([text, said(text, null, '8A')]).toEqual([text, 'aulas 0 8A com as salas']);
@@ -505,7 +597,6 @@ describe('the room', () => {
       'onde fica?',
       'onde eu entro?',
       'qual a sala da prova?',
-      'quem fica na sala 4?',
       'que sala bagunceira!',
       'que sala tá livre agora?',
       'em que sala o {6A:4} senta?',
@@ -674,7 +765,7 @@ describe('what the page knows by heart', () => {
       ...failed,
       classes: ['todas'],
     });
-    for (const said of ['em quais turmas?', 'mostra mais alunos', 'em que trimestre foi?'])
+    for (const said of ['em quais turmas?', 'em que trimestre foi?'])
       expect(asked(said, failed)).toBeNull();
     const deadline = asked('quando fecha o trimestre?')!;
     expect(asked('abre o 3º trimestre', deadline)).toBeNull();
