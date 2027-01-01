@@ -49,8 +49,8 @@ export async function askSecondAssessment(
 }
 
 type Asked = Record<string, string | null | undefined>;
-/** Lines that come a page at a time, from the newest. */
-async function askLines<Line>(year: number, asked: Asked): Promise<Line[]> {
+/** Lines of the panel, as what is asked for has them: those that come a page at a time, from the newest. */
+export async function askLines<Line>(year: number, asked: Asked): Promise<Line[]> {
   const query = new URLSearchParams({ ano: String(year) });
   for (const [name, value] of Object.entries(asked)) if (value) query.set(name, value);
   const response = await fetch(`${TEACHERS_PANEL_PATH_V1}?${query}`, {

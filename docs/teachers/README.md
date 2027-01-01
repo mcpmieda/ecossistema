@@ -51,7 +51,7 @@ Tocar num professor, em Painel › Professores, ou em alguém de Assistente › 
   - **Os outros professores** veem o mesmo mapa na sala, no voo e no Mapa de Sala, com quem pode mudar escrito embaixo. O que o padrinho muda chega sem recarregar a quem abre a escola, a sala ou o mapa, ou volta para a página do portal, se a última leitura tem mais de um minuto.
   - Dois padrinhos ao mesmo tempo: fica a última mudança, e a página de quem mudou antes passa a mostrar a do outro.
   - **Dois ou três na mesma carteira:** levar um aluno a uma carteira ocupada não tira ninguém dela. O mapa da página é um `Arrangement` (`seating.ts`): `seats`, um aluno por carteira, como a escola grava, e `sharing`, quem está de visita na de outro. Com alguém em `sharing`, nada vai ao servidor: as outras páginas e os outros professores ficam com o último mapa gravado. O servidor e o banco não sabem disso.
-  - **O que a escola ainda não tem** (carteira dividida, mudança de agora ou falta de internet) fica no aparelho, em `carteiras <conta> <turma>`, e volta ao abrir. Sem carteira dividida, vai sozinho ao abrir a página ou quando a internet volta; se outro padrinho gravou no meio, vale o dele, com aviso.
+  - **O que a escola ainda não tem** (carteira dividida, mudança de agora ou falta de internet) fica no aparelho, em `carteiras <conta> <turma>`, e volta ao abrir. Sem carteira dividida, vai sozinho ao abrir a página, quando a internet volta ou 20 segundos depois de uma tentativa que não deu certo; se outro padrinho gravou no meio, vale o dele, com aviso.
 - **A Secretaria entra no lugar do professor** (`/professores?professor=<conta>`), também com o portal fechado, e o histórico guarda o nome dela. Só não vê nem muda os lembretes, que são do professor (BN-DEC-157).
 - **Fotos dos alunos:** só dos alunos das próprias turmas, com as regras do Centro (`teachesAllV1` e a mesma guarda de fotos): ficam no navegador de quem entrou, só são pedidas de novo se mudaram, e somem ao sair, ao vencer a sessão ou se outra pessoa entrar. O tom do boneco sai da própria foto, no navegador, e não é guardado.
 - **Faltas do mês:** só na própria matéria, lidas à parte (`?faltas=1`) para não atrasar a abertura, e só o mês, não o ano: é a leitura mais pesada da escola.
@@ -169,22 +169,28 @@ Como o do WhatsApp: segurar grava, soltar envia, arrastar para a esquerda cancel
 | O navegador demora a começar e não perguntou nada (iPhone) | começa travada, porque não se sabe se o dedo ainda está lá |
 | "Bloquear" no aviso do navegador | só o professor libera, no próprio navegador: nenhum site pode perguntar de novo |
 
-### A voz ao vivo (BN-DEC-193)
+### A voz ao vivo (BN-DEC-193 e BN-DEC-205)
 
 No menu do clipe, "Voz ao vivo" abre a conversa contínua: o professor fala um pedido atrás do outro, sem apertar nada, e a página responde na tela. Pedir "voz ao vivo", escrito ou falado, também abre. O microfone é só de segurar: um toque nele ligava o reconhecimento duas vezes seguidas, e o Android respondia que estava ocupado. A pasta é `src/teachers/home/live/`.
 
 | Peça | O que faz |
 |---|---|
 | `browser-ears.ts`, `recorded-ears.ts` | os dois jeitos de ouvir, o do navegador e o da Cloudflare, com a mesma forma (`LiveEars`) |
-| `turn.ts` | quanto silêncio encerra o pedido, conforme o que foi dito: 1 s para o que já se entende inteiro, 3 s para o que não pode acabar ali ("quem está abaixo no"), 3,5 s para notas em lista, nunca mais de 5 s; ajusta-se ao ritmo de quem fala |
-| `for-robot.ts` | se a fala é para o robô, para a sala, ou é invenção do Whisper; "espera aí" e "desligar" |
+| `turn.ts` | quanto silêncio há até o pedido ser feito e até ele acabar (`acts` e `ends`). O que não muda nada é feito com 0,4 s; com 0,2 s quando acaba na turma, porque quase nunca vem mais, e 0,65 s quando costuma vir; o pedido acaba com 1 s quando já se entende inteiro, 1,6 s quando não se entende, 2,6 s no que não pode acabar ali ("quem está abaixo no") e 3,5 s em notas em lista, nunca mais de 5 s; ajusta-se ao ritmo de quem fala |
+| `orders.ts` | o que se diz à própria voz ao vivo, "espera aí" e "desligar", e o que o Whisper inventa quando ninguém fala. Todo o resto é pedido (BN-DEC-206) |
 | `take.ts` | o que se faz com cada fala |
 | `chime.ts` | o som único de quando liga |
-| `use-live.ts` | o relógio: uma fala por vez, na ordem; 2 minutos sem pedido encerram, com aviso aos 90 segundos |
-| `live-field.tsx` | a linha vermelha no campo, que se enche enquanto o silêncio corre, e os botões Pausar e Desligar |
+| `use-live.ts` | o relógio: uma fala por vez, na ordem, sem esperar pela que foi à IA; o pedido que continua é refeito no lugar do que já saiu (`instead`); 2 minutos sem pedido encerram, com aviso aos 90 segundos |
+| `live-field.tsx` | o vermelho que enche o campo enquanto o silêncio corre e termina junto com a ação, e os botões Pausar e Desligar |
 
-- **A página decide se entendeu** com as mesmas regras de sempre (`readLive`, em `assistant.tsx`), sem fazer nada. O que ela entende, obedece. O que não entende só vai à IA com sinal de que é pedido; sem ele, aparece "Ouvi “…”, mas não pareceu para mim", com o botão "Era para você".
-- **Com notas esperando na tela,** "sim", "quero", "pode" e "grava" gravam. Um "não" solto não as joga fora: descartar pede "descarta as notas" ou o botão, e tem "Desfazer". Sem nota esperando, um "sim" vale até 15 segundos depois de uma pergunta do robô. Tocar num botão não encerra a voz ao vivo.
+- **A página decide se entendeu** com as mesmas regras de sempre (`readLive`, em `assistant.tsx`), sem fazer nada. O que ela entende, obedece; o que não entende vai à IA. Enquanto a pessoa ainda fala, as imagens da sala da turma que ela disse já vêm (`bringRoom`, em `plans.ts`); as notas de todas as turmas já estão na página.
+- **Pergunta sobre a tela** (`on-screen.ts`): o aluno aberto, o trimestre dele e cada número que aparece. "Esse três é do terceiro trimestre?" confere onde está o 3,0. À IA vai a mesma tela, em `nowLines` (`asked.ts`).
+- **Mexer na página** (`moves.ts`): "desce", "sobe", "rola", "vai pro fim", "volta", com "um pouco" e com qualquer motivo depois ("pra mim ver o restante"). Verbo de movimento sem nota, aluno, turma ou arquivo é a página. O Claude tem a mesma coisa na ação `move`, que também fecha a resposta. **O que a página passa a entender sozinha entra também nas regras dele** (`assistant-rules-v1.ts`), ou ele responde que não consegue.
+- **Por que a página não teve certeza** fica num lugar só: `unsureOf`, em `hearing.ts`.
+- **Com notas esperando na tela,** "sim", "quero", "pode" e "grava" gravam. Um "não" solto não as joga fora: descartar pede "descarta as notas" ou o botão, e tem "Desfazer". Sem nota esperando, um "sim" responde ao que está perguntado na tela, enquanto estiver lá; sem pergunta, não faz nada. Tocar num botão não encerra a voz ao vivo.
+- **Como ele lê a mesma fala de outro jeito** (`readAs`, em `assistant.tsx`, para o campo, o microfone e o ao vivo): correção (`put-right.ts`), "ele" pelo nome de quem se falou, o que foi dito por último e só o que se quer abrir, sem as palavras em volta (`read-again.ts`). Fora a correção, essas leituras só valem para abrir, mostrar e responder; nota, reserva e atividade têm de ser entendidas nas palavras que foram ditas.
+- **Parte da página** (`in-sight.ts`): "todas as notas na tela" põe o cartão das notas inteiro à vista (`bringInSight`, em `moves.ts`). **A vez de cada um** (`in-turn.ts`): "a primeira da lista", "o próximo", "mais um".
+- **O Android repete a frase inteira mais de um segundo depois** de ela acabar. Não é voz nova: contar de novo dali custava 1,1 s em cada pedido.
 - **Voltou a falar logo depois** (2,5 s) e o pedaço sozinho não faz sentido: junta com o pedido anterior e responde de novo ("quem está abaixo" … "no 7B").
 - **Na Cloudflare, silêncio não é enviado nem pago.** A gravação recomeça a cada 4 segundos de silêncio, para a primeira palavra não se perder; a cada pausa, tudo o que foi dito do pedido é escrito de novo. Sala barulhenta, sem pausa nenhuma, escreve a cada 5 segundos.
 - **Um som só, quando liga (BN-DEC-201):** dura 0,16 s, e o microfone só abre quando ele acaba; por isso não é gravado nem ouvido como fala. Voltar da pausa e desligar não tocam nada. No Android com a escuta do navegador, a página não toca (`rings`, em `dictation.ts`): o som é o do próprio celular.
@@ -209,7 +215,6 @@ O robô começa calado. "Fale em voz alta" ou o menu do clipe liga a voz; "silê
 | `aloud-v1.ts` (servidor) | busca a frase guardada ou pede ao Google, com a conta das letras do mês |
 
 - **Frase nova** entra em `ALOUD_LINES_V1`. O teste "has no piece that the robot would obey" quebra a frase em todos os pedaços e recusa a que tiver um que ele obedeceria se ouvisse a si mesmo. Por isso ele diz "O cartão está na tela", e não "Posso gravar?", e "Repita, por favor", e não "Não entendi".
-- **"Pode falar" e "lê pra mim"** também se dizem a aluno: no ao vivo, só ligam com "robô" junto ou até 15 segundos depois de um pedido.
 - **Medido em 01/01/2027:** em 26.691 textos guardados, nenhum liga a voz no ao vivo. Com ela ligada, 11 a calam, todos pedidos de silêncio ("fica quieto", "preciso de silêncio"): se foi para um aluno, ele se cala também. De 20 falas ensaiadas num Sonnet com o texto das regras, fora do site, só uma ficou pela metade ("me fala em voz alta quantas aulas eu tenho"), e a página passou a resolvê-la.
 - **Velocidade, "repete" e "muda a sua voz"** (BN-DEC-207): 29 jeitos de pedir entendidos sem IA. Em 27.375 textos guardados, só os nove "repete" e "fala de novo" passam por ordem, e só com a voz ligada. "Repita" fica de fora: é palavra dele.
 - **Só o celular de verdade prova:** se o microfone ouve "silêncio" por cima da voz dele; se o Android abaixa o som enquanto ouve; se o iPhone deixa falar e ouvir ao mesmo tempo.
@@ -239,6 +244,8 @@ Mais da metade das erradas é letra de turma que se perdeu. Uma foi nota: "nove 
 
 ## O robô com o Claude (BN-DEC-159, 161 e 163)
 
+Para onde o robô vai (escada de risco, desfazer, passos, segurança, jeito de falar e como medir): [`ROBO.md`](ROBO.md). Ação nova do robô entra na escada de lá antes de virar código.
+
 **Quem calcula é a página, e não a IA.** O pedido vira uma ação (`AssistantActionV1`, `shared/teachers/assistant-v1.ts`): "os alunos, por soma, do maior para o menor, no ano". A página, que tem as notas de todas as turmas do professor, faz a conta com o mesmo cálculo da tabela e escreve a resposta. O caminho de um pedido (`hear`, em `hearing.ts`, e `readIn`, em `assistant.tsx`):
 
 1. **De graça, na hora:** as perguntas mais comuns (`questions.ts`), as notas ditas de um jeito simples, as páginas e as reservas (`understand.ts`). Não são frases decoradas: valem as palavras, em qualquer ordem ("no 7B quem está abaixo", "tirou 8 o Davi", "muda a nota do Davi pra 8"), e os muitos jeitos de dizer a mesma coisa estão num dicionário só (`wordings.ts`, abaixo). Só vale quando todas são conhecidas; com uma que não é, o pedido pode ser outro. Antes disso, `speech.ts` tira o "éeee", o "hum" e o que foi dito duas vezes seguidas, e põe os números em algarismos ("o doze" é o 12).
@@ -250,15 +257,23 @@ Mais da metade das erradas é letra de turma que se perdeu. Uma foi nota: "nove 
 - **O formato da resposta está nas regras e é conferido no servidor** (`actionIn`): o que a Anthropic confere por nós recusa tantas ações diferentes no Haiku. Fora do formato, ele pergunta mais uma vez.
 - **De onde é a pergunta:** da turma citada, da que está na tela ou, na página inicial, na semana e no mapa da escola, de todas. Um nome é procurado primeiro nela, depois nas turmas do professor e depois na escola.
 - **O nome do aluno (BN-DEC-165):** quem é da turma na tela vem antes de alguém com o mesmo nome em outra turma. Se o microfone escreve "Alisson", que só existe no 6D, e na turma aberta há um Walisson, o robô pergunta: "Walisson" ou "Alisson de outra turma"? O toque fica guardado no aparelho (`learn`), e da próxima vez vai direto. Dois que se falam igual na mesma turma, como Tales e Thalles, são sempre os dois, e o professor diz qual. A regra de som é uma só, no portal e no servidor (`shared/teachers/sounds-v1.ts`).
+- **O nome falado (BN-DEC-203):** é regra de som, e nunca uma lista de nomes.
+  - **Letra de dois sons vale nos dois** (`IN_TWO_WAYS`, em `sounds.ts`): o W é V e U, o X é o de "xícara" e o de "táxi", o CH é X e K, o H do começo é mudo ou soprado, como um R, e o Y depois de consoante é "ai".
+  - **O fim ninguém ouve** (`looseOf`, em `names-v1.ts`): falados, "Davi" e "David", "Valdemi" e "Valdemir", "Sibelly" e "Sibelyn" são o mesmo nome. Com os dois na turma, o robô pergunta. Escritos, continuam dois.
+  - **Quem está na tela primeiro:** o som é comparado com a turma da tela; quem é de outra turma precisa ser bem mais parecido (`ELSEWHERE`) e vem com a turma ao lado, "Mikaelly, 6A".
+  - **Só um pouco parecido vira botão, e nunca aluno:** acima de `sure`, ou quando um termina em "a" e o outro não ("Eduarda" e "Eduardo"), aparecem até quatro nomes para tocar.
+  - **Nota de um nome que existe em duas turmas** (ou numa turma com duas matérias) pergunta qual, sem IA (`gradeApart`, em `hearing.ts`).
 - **O professor pede e a página mostra (BN-DEC-175):** a resposta de um aluno, de uma lista de uma turma, de uma turma ou das aulas leva à página onde aquilo está, e o texto fica no balão. Na sala, quem responde ganha a luz de cima, com o valor sobre a cabeça. Na tabela, no cartão do aluno e na agenda, o robô ergue a lanterna (`pointing.tsx`): a luz sai da ponta dela, passeia por até cinco lugares na ordem da resposta e apaga em 4,6 s ou com um clique. Nada disso recebe toque nem prende a rolagem. O lugar é achado pelas marcas da própria página (`pointsOf`, em `assistant.tsx`: `data-student`, `data-mark-column`, `data-part`, `data-at`), e a coluna vem da conta (`columnOf`, em `answers.ts`). Pergunta de outro trimestre não troca o da tela, para nenhuma nota ir ao trimestre errado: a luz fica no nome. As medidas da lanterna estão em `robot/sizes.ts`, que não carrega o 3D.
 - **Resposta ao que ele pergunta (BN-DEC-174):** "Qual Davi tirou 8,0?" e "De quem você fala?" se respondem com um toque ou em poucas palavras (`replies.ts`): pela ordem que está na tela ("o segundo", "a última"), pelo nome, pelo número da chamada ou com "nenhum". Na sala, cada aluno da dúvida traz a ordem dele, "1º", "2º". Só vale quando não se diz mais nada: com outra palavra, é outro pedido. "O 2" é sempre o da chamada; se a ordem apontar para outro aluno, o robô continua perguntando. "No segundo" é o trimestre. A IA não escolhe entre dois do mesmo nome, porque só o professor sabe qual é. Medido com 170 falas de um revisor que não viu o código, metade delas para derrubar ("foi o segundo não", "o primeiro o Davi Rocha", "foi seis"): 113 entendidas, nenhum aluno errado, e as outras seguem como pedido comum. Os casos ficaram em `tests/teachers/replies.test.ts`.
   - **"Sim", "não" ou o nome (BN-DEC-178):** "Você quis dizer?" também se responde com "sim" ("isso mesmo", "é"), "não" ("nada disso") ou o que está no cartão ("nono A", "a Jhenny"). Havendo mais de um cartão, o "sim" não escolhe, e ele continua perguntando. "Não" é "Outra coisa" e, sem esse cartão, encerra a pergunta. Em "Abri o 9A. Era outra?", o "não" deixa como está. Com notas esperando o "Gravar", o "sim" é da pergunta que está na tela, e nunca grava.
 - **Turma que não é do professor (BN-DEC-201):** "Você não dá aula no 7º B", na hora e sem IA, no campo, no microfone e no ao vivo, também quando ela vem no meio de outras ("compara o 7A e o 7B": `strangerIn`, em `understand.ts`; a frase é `notTheirs`, em `answers.ts`). Falado, se alguma turma dele tem som parecido, a frase termina em "Você quis dizer?", com ela num toque. No ao vivo, conversa da sala que só cita a turma continua sendo só mostrada.
-- **Corrigir a nota que espera (`correction.ts`):** "não, foi a Camila", logo depois de "o Davi tirou 7", tira a nota do Davi e a põe na Camila. Até 01/01/2027 ela só somava a da Camila, e o "Gravar" mandava as duas. Vale escrito, no microfone e no ao vivo, de graça, só com notas esperando.
+- **Corrigir a nota que espera ou a que acabou de ser gravada (`correction.ts`):** "não, foi a Camila", logo depois de "o Davi tirou 7", tira a nota do Davi e a põe na Camila. Até 01/01/2027 ela só somava a da Camila, e o "Gravar" mandava as duas. Vale escrito, no microfone e no ao vivo, de graça.
   - **Mexe na última dita ou em quem foi nomeado** ("não é o Davi, é a Camila", "não, o Davi foi 8", "tira o Davi", "não, oito e meio"); as outras ficam. "Foi a Camila também" acrescenta.
   - **Sem certeza, pergunta:** duas notas no mesmo pedido e "não, foi a Camila" mostra "Quem sai, para Camila entrar?", e nem "grava" passa antes da resposta. "Não, a Camila tirou 5", com outra nota, pergunta "Tiro a nota de Davi?"; sem o "não", é mais uma.
   - **O que não é lido inteiro vai ao Claude,** que agora recebe as notas que esperam, por turma e número, e tira uma com o valor "tirar". "Apagar" continua sendo a nota gravada.
   - **A barra diz de quem é cada nota,** até três ("Breno Figueira 8,0 e Camila Figueira 7,0"); de quatro em diante, quantas são.
+  - **Depois de gravada, pergunta a troca inteira** antes de mexer: "Tiro o 7,0 de Davi, que volta a 6,5, e ponho em Camila?". Quem tinha a nota errada volta ao que tinha antes da primeira gravação, e não fica vazio se havia nota. Nada vai à escola sem o sim, as duas notas vão juntas, e "desfaz" volta as duas.
+  - **Por quanto tempo:** enquanto gravar tiver sido a última coisa feita ali ou, com outro pedido no meio, por 2 minutos e só se a frase disser que é de nota ("a nota do Davi era da Camila"). Nota desfeita, mudada à mão ou de outra avaliação fica de fora. "Troca o Davi com a Camila", sem falar em nota, é de lugar na sala, e "apaga a nota do Davi" deixa sem nota.
   - **"Muda o Davi pra 9" é nota,** e não o número 9 da chamada. Medido com 11.788 frases guardadas e notas esperando: nenhuma trocou nota de aluno.
 - **O que o som nunca faz:** trocar um número (nota é a que foi dita), dar segunda nota a quem já tem uma no pedido, ver turma onde nenhuma foi dita ("bom dia robô", "mostra o número 6"), fazer de uma palavra comum um aluno ("ele", "caiu": `COMMON`, em `names-v1.ts`), ou decidir por uma turma que não é do professor. Um nome só é procurado onde se diz um nome: depois de "o", "como está", ou antes de "tirou" (`isName`).
 - **Nota com interrogação é pergunta:** "o Davi não fez a prova?" responde a nota dele. "O Davi tirou 8?" diz a nota que há ("Sim, Davi tem 8,0 em Prova." ou "Não, Davi tem 6,5", com o botão "Mudar para 8,0") e não lança nada; "o Davi tirou 8", de quem já tem 8, também só avisa (`heldLine`, em `assistant.tsx`, BN-DEC-188). Quando a nota muda, o cartão diz de quanto para quanto. Dois valores para o mesmo aluno num pedido só: o robô diz isso e não lança nada. As distâncias (`sure`, `UNSURE`) e a lista `SAYINGS`, em `soundalikes.ts`, saíram de 288 gravações com duas vozes, em fala normal, rápida, enrolada e com barulho, e de 170 pedidos bem escritos que não podiam mudar. Com 256 gravações de frases novas, que não entraram no ajuste, 227 saíram sem IA (189 na hora e 38 com um toque), contra 56 antes; em 6, o microfone perdeu a letra da turma e a resposta veio de todas daquele ano. De 588 pedidos que o microfone ouviu certo, nenhum abriu outra turma. Mexeu nelas, meça de novo com erros de verdade: os exemplos estão em `tests/teachers/hearing.test.ts`. Os nomes foram medidos com 126 nomes públicos, ditos por duas vozes, postos nas turmas de verdade, fora do repositório: 448 de 504 no aluno certo (37 com um toque), contra 300; 50 foram para a IA e 5 saíram no aluno errado: quatro de nome quase igual e um em que o microfone escreveu um número. A nota só entra depois de o professor confirmar quem é.
@@ -291,7 +306,6 @@ Mais da metade das erradas é letra de turma que se perdeu. Uma foi nota: "nove 
 - **Mudar aluno de cadeira (BN-DEC-197)**, em `src/teachers/home/seats/`. O pedido vira a ação `seat`, da página (`seatsIn`, em `said.ts`) ou do Claude. `seatsTold` (`plan.ts`) calcula o mapa como ficaria, com os nomes de lugar de `seatName`, ou responde quem senta onde; quem grava é o sim do professor, pelo mesmo caminho do arrastar (`onArrange`). O robô troca os dois quando a carteira é de alguém; `free` é a vazia mais perto ou, na pergunta, quais estão vazias. "Ele", sem nome, só vale no mapa com uma carteira dividida: é quem chegou a ela por último (`him`).
   - A frase é lida inteira ou não é lida: com uma palavra desconhecida, vai à IA. Sem "de lugar", "troca o Davi pela Ana" fica com ela, porque pode ser de quem é uma nota.
   - "No lugar de alguém" é o lugar que a pessoa tinha no começo do pedido: "a Ana no do Davi e o Davi no da Ana" é uma troca só.
-  - No ao vivo, "põe o Davi do lado da Ana" é para o robô, e "Davi, troca de lugar com a Ana", dito a ele, é da sala (`isOfRoom`).
   - **Medido em 01/01/2027** com 270 frases escritas às cegas: na metade que não ajudou a ajustar, a página entendeu sozinha 36 de 80, todas certas, e não caiu em nenhuma das 55 armadilhas. Depois de aprender com elas, 127 de 160. Das 14.795 frases guardadas, nenhuma mudou de sentido.
 - **Criar atividade (BN-DEC-190)**, em `src/teachers/home/new-work/`. O pedido vira a ação `activity`, da página (`workIn`, em `reading.ts`) ou do Claude, e ela só preenche o cartão (`card.tsx`), com os campos da janela "Nova atividade" (`ActivityFields`, em `activity.tsx`). Quem grava é o professor, pela mesma chamada.
   - **Como a frase é lida:** valor, dias, turmas e trimestre saem dela um por um (`pieces.ts`), e o que sobra tem de ser o nome (`names.ts`) ou palavra conhecida. Sobrou outra coisa, vai para o Claude. O nome solto ("atividade lendas do folclore vale 5 pontos") só vale com os pontos ou o dia ditos, e nunca se citar aluno, avaliação que já existe ou palavra de outra pergunta.
@@ -320,7 +334,7 @@ Mais da metade das erradas é letra de turma que se perdeu. Uma foi nota: "nove 
 - **Falhou, demorou ou recusou:** o robô diz se foi a internet ou a IA, e o pedido fica na caixa para tentar de novo. No log fica só o tipo da falha.
 - **Modelo e custo:** o modelo é escolhido no Painel, entre os de `MODELS`, que guarda o nome e o preço de cada um. Mudou a versão, mude ali e em `ASSISTANT_MODELS_V1`. O gasto fica em `gradebook.assistente_uso`.
 
-**Os pedidos guardados (BN-DEC-167).** Cada pedido vai para `gradebook.assistente_pedido` quando a resposta aparece (`tellAsked`, `POST …?registro=1`), sem ninguém esperar por ele: o que foi pedido, a resposta como o professor leu, quem entendeu, a ação, o custo e os tempos (abrir o microfone, falar, escrever, responder). "Obrigado", "gravar" e "desfazer" não vão. Apaga sozinho depois de 90 dias. Para treinar, comece pelo Painel, em "IA" e "Não entendidos":
+**Os pedidos guardados (BN-DEC-167).** Cada pedido vai para `gradebook.assistente_pedido` quando a resposta aparece (`tellAsked`, `POST …?registro=1`), sem ninguém esperar por ele: o que foi pedido, a resposta como o professor leu, quem entendeu, a ação, o custo e os tempos (abrir o microfone, falar, escrever, responder). "Obrigado", "gravar" e "desfazer" não vão. Apaga sozinho depois de 90 dias. Para treinar, comece por "O que melhorar" (abaixo):
 
 - a mesma pergunta com outras palavras: ensine o jeito em `wordings.ts`;
 - uma pergunta que a página não sabe responder, muitas vezes na IA: ensine em `work-questions.ts` (turmas, aulas, prazos, o que falta lançar), `questions.ts` (notas, faltas, fim do ano) ou `understand.ts` (notas a lançar e páginas), e ela passa a sair de graça. Como se lê uma pergunta está em `question-text.ts`;
@@ -328,6 +342,40 @@ Mais da metade das erradas é letra de turma que se perdeu. Uma foi nota: "nove 
 - jeito de falar que é só desta escola: "Ensinar o robô".
 
 Os textos têm nome de aluno: leia no banco ou no Painel, e nunca copie para o repositório.
+
+### O que melhorar (BN-DEC-210)
+
+Em **Painel dos Professores › Assistente › O que melhorar** ficam os pedidos que não foram bem, e também os que foram à IA, porque a página podia ter respondido de graça. Os parecidos vêm juntos, com o motivo, quantas vezes, de quantas pessoas e quanto custaram; ao abrir, o retrato de cada um.
+
+**O retrato** (`assistente_pedido.retrato`, `shared/teachers/moment-v1.ts`) é um campo só, de até 4 KB, na linha do pedido, e some com ela. Nada dele vai à IA.
+
+| Parte | O que guarda | Onde nasce |
+|---|---|---|
+| `at` | a página, a turma, a matéria, o trimestre, o aluno aberto como `7A:12`, a janela ou o tipo do arquivo aberto, e o que esperava o sim | `momentNow`, em `learning/moment.ts`, antes de o pedido mudar a tela |
+| `read` | as palavras que a página não conhece, as que sobraram, e o que ela faria sem elas | `whyNot`, em `learning/why.ts` |
+| `voice` | as outras versões do microfone e, no ao vivo, o silêncio até responder | o pedido falado |
+| `device` | celular ou computador, sistema, navegador e a versão do site (o nome do arquivo publicado) | `learning/moment.ts` |
+| `after` | desfez, fechou ou foi a outra página pela mão, até 30 segundos depois | `learning/after.ts` |
+
+- **Como se sabe por que ela não entendeu:** depois da resposta, a página relê o pedido sem uma ou mais palavras, das menores retiradas para as maiores, até saber o que fazer. Sem "por obséquio", "quem está abaixo da média aí por obséquio" é uma pergunta conhecida. Só roda no que não saiu de graça, no tempo que ninguém usa, e para quando outro pedido começa. Aprende sozinha com o que a página aprender.
+- **Palavra desconhecida** é a que não está em nenhuma lista da página (`unknownIn`). Ensinou um assunto com palavras próprias, lidas só por frase inteira? Junte-as em `OF_THE_REST`, senão elas aparecem aqui como desconhecidas.
+- **O motivo não é guardado:** é calculado na leitura (`reasonOfV1`, em `improve-v1.ts`), e por isso vale também para os pedidos antigos. O primeiro que servir, nesta ordem: a página faz e a IA disse que não; nome não achado; palavra desconhecida; falava do que estava na tela; palavras a mais; corrigiu; desfez; repetiu em até 30 segundos; ninguém entendeu; só a IA entendeu; demorou. A causa vem antes do que o professor fez por causa dela. As mesmas palavras são um caso só, do motivo mais forte.
+- **No ao vivo,** um pedido pode ser feito antes de a pessoa acabar de falar e refeito inteiro. Fica só o inteiro, com a tela de quando ele começou e o custo dos dois: a página diz o número da linha de antes (`instead`), e o servidor a troca, se for da mesma pessoa e de até 5 minutos.
+- **O pedido de antes** só aparece quando foi até 10 minutos antes.
+- **Não aparece** o que é mesmo da IA (`study`, pensar sobre as notas), cartão tocado nem arquivo enviado.
+- **Resolvido** marca as linhas do grupo (`resolvido_em`). Um caso igual, novo, vem sem a marca, e o grupo volta com "Voltou".
+- **Copiar para a IA** leva até oito casos do grupo com cada aluno como `{7A:12}`, quem saiu da escola como `{ex-aluno 1}`, e o que parece nome e não é de ninguém como `(palavra)`; a tela diz quantas saíram. O nome do professor que pediu não vai.
+- **Ensinar ao robô** começa uma regra com a palavra, em "Ensinar o robô". A IA passa a saber na hora, mas o pedido continua pago: para sair de graça, a palavra entra no código.
+- **Medido em 01/01/2027,** na prévia, num processador quatro vezes mais lento, alternando as versões: a resposta grátis levou 430 e 453 ms antes, e 420 e 450 ms depois. O motivo fica pronto em menos de meio segundo no computador.
+- **Abrir a tela** com 2.000 pedidos guardados, 450 alunos e 900 ex-alunos inventados leva 0,3 s no computador. São lidos só os 1.000 últimos que interessam.
+
+**Para corrigir um grupo:**
+
+1. Leia os casos todos, e não só o primeiro. O que eles têm em comum é o defeito.
+2. Ache o lugar na lista de "Os pedidos guardados", acima. Palavra que só esta escola usa ("porão") é do código se é um lugar ou uma coisa da página, e de "Ensinar o robô" se só ajuda a IA a entender.
+3. Escreva as outras maneiras de dizer o mesmo, no chat e no ao vivo, e o teste com nomes inventados.
+4. Meça com as frases guardadas, antes e depois.
+5. Publicado, marque "Resolvido". Se voltar, a versão do site no retrato diz se foi antes ou depois da correção.
 
 **A chave, como foi feita em 30/12/2026.** Ela é como uma senha: quem gera e cola é o responsável, e nunca passa por conversa, issue ou commit. Para trocar:
 

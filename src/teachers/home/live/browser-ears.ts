@@ -51,7 +51,10 @@ export function browserEars(): LiveEars | null {
    * before was taken. */
   let seen = { many: 0, last: '' };
   let taken = seen;
-  const tell = () => {
+  /** What was told of this request. Android gives the sentence again when it is over, more than a second after the
+   * last word: nobody spoke then. */
+  let shown = '';
+  const tell = (isOver: boolean) => {
     const pieces = joined(now);
     const last = pieces.at(-1);
     const text = [said, ...pieces.map((one) => one.text)].join(' ').trim();
@@ -60,8 +63,11 @@ export function browserEars(): LiveEars | null {
       text,
       others: (last?.others ?? []).map((other) => `${before} ${other}`.trim()),
       isWhole: true,
+      isOver,
       cost: 0,
     };
+    if (text.toLowerCase() !== shown) told?.voice();
+    shown = text.toLowerCase();
     told?.heard(heard);
   };
   const begin = (silent: number) => {
@@ -96,9 +102,10 @@ export function browserEars(): LiveEars | null {
         const isLast = at === taken.many - 1;
         return { text: isLast ? beyond(text, taken.last) : '', others: [] };
       });
-      if (!now.some(({ text }) => text)) return;
-      told?.voice();
-      tell();
+      const last = results[results.length - 1]!;
+      // Android calls all of them final, and is sure only of the one that is.
+      const isOver = last.isFinal && last[0].confidence !== 0;
+      if (now.some(({ text }) => text)) tell(isOver);
     };
     own.onerror = ({ error }) => {
       refused = REFUSED[error] ?? refused;
@@ -126,11 +133,13 @@ export function browserEars(): LiveEars | null {
     rings: rings(),
     start: async () => {
       said = '';
+      shown = '';
       refusals = 0;
       begin(0);
     },
     next: () => {
       said = '';
+      shown = '';
       now = [];
       taken = seen;
     },

@@ -23,7 +23,6 @@ import {
   RECOVERY,
   samePlaces,
   sameWhen,
-  setOf,
   severalOf,
   spokenOf,
   THIS_CLASS_SAID,
@@ -34,7 +33,7 @@ import {
 } from './question-text';
 import { NEAR } from './tips';
 import { classIn } from './understand';
-import { asStart, asWords, TO_PASS } from './wordings';
+import { asStart, asWords, TO_PASS, setOf } from './wordings';
 import { DAYS, isOfRoomToo, OF_LESSONS, plainIn, roomsIn, workIn } from './work-questions';
 
 /*
@@ -48,7 +47,7 @@ const OF_SOMEBODY = setOf(
   `como vai indo situacao resumo falta faltam faltas faltando faltado faltosos presenca sumiu passar passando passou nao ou
   precisa pontos ponto nota notas media abaixo quase subiu caiu soma tudo ficha cartao boletim abre abra abrir
   aluna bem mal fica ficar passaram aprovado aprovada aprovados reprovado reprovada reprovados reprovou
-  reprovaram ja`,
+  reprovaram ja sobre`,
 );
 const TO_SEE = /\b(?:abr\w+|ficha|cartao|boletim|ver|veja|mostr\w+)\b/u;
 /** Unless it says that they did not, which may be the grade: "a Ana não fez a prova". */

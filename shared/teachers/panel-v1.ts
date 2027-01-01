@@ -162,6 +162,8 @@ export type TeachersPanelChangeV1 =
   | { operation: 'unnotice'; id: string }
   /** All the rules, in place of the ones there were: with others there by now, it is refused. */
   | { operation: 'lessons'; before: string; lessons: string }
+  /** Some of what was asked of the robot, by their numbers, as solved or not any more. */
+  | { operation: 'solved'; ids: readonly string[]; isSolved: boolean }
   | ({ operation: 'assistant' } & Partial<
       Omit<AssistantV1, 'ready' | 'sounds' | 'letters' | 'lessons' | 'spent' | 'tried' | 'used'>
     >);

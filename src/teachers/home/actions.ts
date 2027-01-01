@@ -59,7 +59,7 @@ function gradesRead(action: ActionV1<'grade'>, known: Known, named: SchoolClass 
       cards: [
         {
           label: `Abrir o ${when}º trimestre`,
-          action: { do: 'open', page: '', class: '', term: Number(when), lens: '' },
+          action: { do: 'open', page: '', class: '', term: Number(when), lens: '', day: '' },
         },
       ],
     };
@@ -99,13 +99,16 @@ function gradesRead(action: ActionV1<'grade'>, known: Known, named: SchoolClass 
     outs,
   };
 }
-function openRead({ page, class: name, term, lens }: ActionV1<'open'>, known: Known): Told {
+const A_DAY = /^\d{4}-\d\d-\d\d$/u;
+function openRead({ page, class: name, term, lens, day }: ActionV1<'open'>, known: Known): Told {
   const target = name ? groupCalled(name, known) : undefined;
   const isOpened = target !== undefined || term > 0;
+  const lessons = A_DAY.test(day) ? { day } : undefined;
   return {
     line: '',
     target,
-    page: page || null,
+    page: page || (lessons ? 'semana' : null),
+    lessons,
     lens: lens || null,
     open: isOpened ? { class: target?.id ?? null, student: null, term: term || null } : null,
   };
@@ -144,6 +147,9 @@ function toldOf(action: AssistantActionV1, known: Known, named: SchoolClass | nu
       return openRead(action, known);
     case 'activity':
       return { line: '', work: action };
+    // The page goes there by itself (`obey`, in `assistant.tsx`).
+    case 'move':
+      return { line: '' };
     case 'aloud':
       return { line: '', aloud: action.on };
     case 'seat':

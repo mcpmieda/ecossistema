@@ -12,6 +12,7 @@ import {
 import { teachersGroupV1 } from '../../platform/groups/teachers-group-v1';
 import { readyAloudV1, robotVoiceSchemaV1, sampleAloudV1 } from '../application/teachers/aloud-v1';
 import { askedIdSchemaV1, askedOfSchemaV1, readAskedV1 } from '../application/teachers/asked-v1';
+import { readImproveV1 } from '../application/teachers/improve-v1';
 import { readMarkHistoryV1 } from '../application/teachers/mark-history-v1';
 import { forgetAskedV1, openPaperV1 } from '../application/teachers/papers-v1';
 import { readSecondAssessmentV1 } from '../application/teachers/second-assessment-v1';
@@ -47,11 +48,44 @@ const panelAnswer = (env: RuntimeEnv, panel: TeachersPanelV1) =>
     },
   });
 
-/** What is read of a year: the history of the grades, the second assessment of a trimester, what
- * a teacher asked of the robot, a file sent to it, how a voice sounds or, when none is asked for, the panel itself. */
+type DatabaseV1 = ReturnType<typeof requireTransactionDatabaseV1>;
+/** What is read of the robot: what a teacher asked of it, what to make better in it, a file sent to it or how a voice
+ * sounds; null when none is asked for. */
+async function readOfRobotV1(
+  env: RuntimeEnv,
+  database: DatabaseV1,
+  year: number,
+  asked: URLSearchParams,
+): Promise<Response | null> {
+  if (asked.has('pedidos')) {
+    const [oid, before, by] = ['pedidos', 'antes', 'quem'].map((name) => asked.get(name));
+    const of = askedOfSchemaV1.safeParse({ oid, before, by });
+    if (!of.success) return answer({ state: 'invalid-request' }, 400);
+    return answer(await database.transaction((tx) => readAskedV1(tx, of.data)));
+  }
+  if (asked.has('melhorar'))
+    return answer(await database.transaction((tx) => readImproveV1(tx, year)));
+  if (asked.has('arquivo')) {
+    const id = askedIdSchemaV1.safeParse(asked.get('arquivo'));
+    if (!id.success) return answer({ state: 'invalid-request' }, 400);
+    return openPaperV1(env, database, id.data);
+  }
+  if (asked.has('ouvir')) {
+    const voice = robotVoiceSchemaV1.safeParse({
+      speaker: asked.get('ouvir'),
+      pace: Number(asked.get('ritmo')),
+      brief: asked.has('curta'),
+    });
+    if (!voice.success) return answer({ state: 'invalid-request' }, 400);
+    return answer(await sampleAloudV1(database, env.GOOGLE_TTS_API_KEY, voice.data));
+  }
+  return null;
+}
+/** What is read of a year: the history of the grades, the second assessment of a trimester, something of the robot or,
+ * when none is asked for, the panel itself. */
 async function readOfV1(
   env: RuntimeEnv,
-  database: ReturnType<typeof requireTransactionDatabaseV1>,
+  database: DatabaseV1,
   year: number,
   asked: URLSearchParams,
 ): Promise<Response> {
@@ -68,26 +102,8 @@ async function readOfV1(
     if (!term.success) return answer({ state: 'invalid-request' }, 400);
     return answer(await database.transaction((tx) => readSecondAssessmentV1(tx, year, term.data)));
   }
-  if (asked.has('pedidos')) {
-    const [oid, before, by] = ['pedidos', 'antes', 'quem'].map((name) => asked.get(name));
-    const of = askedOfSchemaV1.safeParse({ oid, before, by });
-    if (!of.success) return answer({ state: 'invalid-request' }, 400);
-    return answer(await database.transaction((tx) => readAskedV1(tx, of.data)));
-  }
-  if (asked.has('arquivo')) {
-    const id = askedIdSchemaV1.safeParse(asked.get('arquivo'));
-    if (!id.success) return answer({ state: 'invalid-request' }, 400);
-    return openPaperV1(env, database, id.data);
-  }
-  if (asked.has('ouvir')) {
-    const voice = robotVoiceSchemaV1.safeParse({
-      speaker: asked.get('ouvir'),
-      pace: Number(asked.get('ritmo')),
-      brief: asked.has('curta'),
-    });
-    if (!voice.success) return answer({ state: 'invalid-request' }, 400);
-    return answer(await sampleAloudV1(database, env.GOOGLE_TTS_API_KEY, voice.data));
-  }
+  const ofRobot = await readOfRobotV1(env, database, year, asked);
+  if (ofRobot) return ofRobot;
   // Also while nobody asks the robot for anything, as in the holidays, what is old goes.
   const [group] = await Promise.all([teachersGroupV1(env), forgetAskedV1(env, database)]);
   return panelAnswer(env, await openTeachersPanelV1(database, year, group));

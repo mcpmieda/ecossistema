@@ -1,10 +1,12 @@
 import { z } from 'zod';
 import { LESSONS_MOST_V1 } from '../../../../shared/teachers/assistant-v1';
+import { CASES_MOST_V1 } from '../../../../shared/teachers/improve-v1';
 import {
   GODPARENTS_MOST_V1,
   type TeachersPanelChangeV1,
 } from '../../../../shared/teachers/panel-v1';
 import { robotVoiceSchemaV1 } from './aloud-v1';
+import { askedIdSchemaV1 } from './asked-v1';
 import { marksSchemaV1, portalIdSchemaV1 as classId } from './portal-request-v1';
 
 const day = z.iso.date();
@@ -51,6 +53,10 @@ export const teachersPanelChangeSchemaV1 = z.discriminatedUnion('operation', [
   op('lessons', {
     before: z.string().max(LESSONS_MOST_V1),
     lessons: z.string().trim().max(LESSONS_MOST_V1),
+  }),
+  op('solved', {
+    ids: z.array(askedIdSchemaV1).min(1).max(CASES_MOST_V1),
+    isSolved: z.boolean(),
   }),
   op('assistant', {
     on: z.boolean().optional(),

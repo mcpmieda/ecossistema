@@ -4,9 +4,8 @@ import { isoOf, SCHOOL } from '../../school';
 import { ALL, type Known } from '../answers';
 import { hear } from '../hearing';
 import { nameOf } from '../measures';
-import { setOf } from '../question-text';
 import { fluent } from '../speech';
-import { asWords } from '../wordings';
+import { asWords, setOf } from '../wordings';
 import { daysOffIn, lacksIn, NO_NAME, NOTHING_SAID, weekendsIn, type Draft } from './draft';
 import { asWritten, calledIn, leftIn, LINKS, ofIn, plainWord, wordsOf } from './names';
 import {

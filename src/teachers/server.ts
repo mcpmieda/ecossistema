@@ -11,6 +11,7 @@ import {
   type SpokenV1,
   type WrittenV1,
 } from '../../shared/teachers/assistant-v1';
+import type { AfterV1 } from '../../shared/teachers/moment-v1';
 import { PAPER_PATH_V1, type PaperPhotoV1, type PaperReadV1 } from '../../shared/teachers/paper-v1';
 import {
   TEACHERS_PORTAL_PATH_V1,
@@ -230,7 +231,7 @@ export async function sayAloud(phrase: AloudAskedV1): Promise<AloudAnswerV1> {
 /** Tells the school of a request and what came of it, to train the robot with, and shows it the paper it was about.
  * Nobody waits for it: without a paper, which is too large for that, it goes on also when the page closes, and one
  * that does not get there is not missed. */
-export function tellAsked(asked: AskedV1, paper?: File): void {
+export function tellAsked(asked: AskedV1, paper?: File): Promise<string | null> {
   const told = JSON.stringify(asked);
   let sent: RequestInit = {
     keepalive: true,
@@ -243,10 +244,22 @@ export function tellAsked(asked: AskedV1, paper?: File): void {
     body.append('arquivo', paper);
     sent = { body };
   }
-  void fetch(address({ registro: '1' }, paper && PAPER_PATH_V1), {
+  return fetch(address({ registro: '1' }, paper && PAPER_PATH_V1), {
     method: 'POST',
     credentials: 'same-origin',
     ...sent,
+  })
+    .then(async (kept) => ((await kept.json()) as { id?: string | null }).id ?? null)
+    .catch(() => null);
+}
+/** And what the teacher did after it, by the number it was kept by: once, and never again when it does not get there. */
+export function tellAfter(id: string, after: AfterV1): void {
+  void fetch(address({ registro: '1', depois: '1' }), {
+    method: 'POST',
+    credentials: 'same-origin',
+    keepalive: true,
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ id, after }),
   }).catch(() => undefined);
 }
 
