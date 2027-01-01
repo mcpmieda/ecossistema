@@ -2957,6 +2957,8 @@ function rowSeen(
 }
 const robotLabel = (isInCorner: boolean) =>
   isInCorner ? 'Robô: toque para escrever o pedido' : 'Robô da turma: toque para ele contar algo';
+/** What is on its way to the school may be undone meanwhile; of anything else the answer is waited for. */
+const isReading = ({ kind, isSent }: Answer) => kind === 'reading' && !isSent;
 /** One field, always in the same place, with the class's robot at its end. What it understood, asks
  * or did comes right over it. */
 export function AssistantBar({
@@ -2986,7 +2988,7 @@ export function AssistantBar({
   /** The request that is still in the field after its answer. */
   const unmet = useRef('');
   const field = useRef<HTMLTextAreaElement>(null);
-  const reading = answer.kind === 'reading' && !answer.isSent;
+  const reading = isReading(answer);
   useEffect(() => () => clearInterval(typing.current), []);
 
   /** Each thing is told once before any comes again. */
