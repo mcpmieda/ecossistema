@@ -13,7 +13,15 @@ import {
   type SchoolClass,
   type Term,
 } from '../../school';
-import { hasRoom, POINTS, typedIn, weekendOf, type ClassHere, type Typed } from '../activity';
+import {
+  hasRoom,
+  LONGEST_NAME,
+  POINTS,
+  typedIn,
+  weekendOf,
+  type ClassHere,
+  type Typed,
+} from '../activity';
 import { ALL, groupsCalled, Unanswered, type Known } from '../answers';
 import { capital, nameOf, together } from '../measures';
 
@@ -30,9 +38,6 @@ export type Draft = Typed & {
   /** The last to write in it was the teacher, by hand: what is there does not have to be said back. */
   isTyped?: boolean;
 };
-/** The longest name the school takes. */
-const LONGEST = 80;
-
 const termIn = (id: Term['id'], group: SchoolClass): ClassTerm =>
   classTerm(
     SCHOOL.terms.find((term) => term.id === id)!,
@@ -53,12 +58,15 @@ export const chosenOf = (draft: Draft): ClassHere[] =>
     .filter(({ group }) => draft.classes.includes(group.id))
     .sort((one, other) => typedIn(draft, one.term).free - typedIn(draft, other.term).free);
 
-/** The classes that were said. Of one with two subjects of theirs, and none said, nobody here knows which; and all of
- * them are the ones of the subject in sight. */
+/** The classes that were said. Of one with two subjects of theirs, and none said, it is the one it has already or nobody
+ * here knows which; and all of them are the ones of the subject in sight. */
 function classesIn(
   { classes }: ActionV1<'activity'>,
-  { inSight, group, ...known }: Known,
+  known: Known,
+  now: Draft | null,
 ): SchoolClass[] {
+  const { inSight, group } = known;
+  const subjects = new Set(now?.classes.map((id) => classOf(id).subject));
   if (classes.includes(ALL)) {
     const own = SCHOOL.classes.filter(({ subject }) => subject === group.subject);
     return inSight || own.length === SCHOOL.classes.length ? own : [];
@@ -66,8 +74,9 @@ function classesIn(
   return [
     ...new Set(
       classes.flatMap((name) => {
-        const found = groupsCalled(name, { ...known, inSight, group });
-        return found.length === 1 ? found : [];
+        const found = groupsCalled(name, known);
+        const own = found.length > 1 ? found.filter(({ subject }) => subjects.has(subject)) : found;
+        return own.length === 1 ? own : [];
       }),
     ),
   ];
@@ -106,13 +115,13 @@ const withNames = (name: string, { grades }: Known) =>
 const isOfYear = (day: string) => day.startsWith(`${SCHOOL.year}-`);
 /** A new one with what was said, or the one that waits with what changes in it. */
 export function drafted(action: ActionV1<'activity'>, known: Known, now: Draft | null): Draft {
-  const said = classesIn(action, known);
+  const said = classesIn(action, known, now);
   const term = termFor(action, said, known, now);
   const usual = known.inSight ? [known.group] : SCHOOL.classes;
   const classes = said.length || now ? said : usual.length === 1 ? usual : [];
   const open = classes.filter((group) => takesGrades(termIn(term, group), group));
   const [from, to] = [action.from, action.to].filter((day) => day && isOfYear(day)).sort();
-  const name = withNames(action.name, known).trim().slice(0, LONGEST);
+  const name = withNames(action.name, known).trim().slice(0, LONGEST_NAME);
   return {
     term,
     classes: open.length ? open.map(({ id }) => id) : (now?.classes ?? []),

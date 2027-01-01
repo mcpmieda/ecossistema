@@ -1,5 +1,6 @@
 import { plainV1 } from '../../../../shared/teachers/names-v1';
 import { inDigitsV1 } from '../../../../shared/teachers/numbers-v1';
+import { LONGEST_NAME } from '../activity';
 import type { Known } from '../answers';
 import { listener } from '../hearing';
 import { capital } from '../measures';
@@ -45,12 +46,11 @@ const NO_NAME = asWords(
   String.raw`nao|alias|digo|desculpa|(?:cri|mud|troc|coloc|bot|corrig|apag|grav|salv)(?:a|ar|e|ei|ou)|quero|queria|preciso|val(?:e|er|endo|or)|\d+ pontos?|dias? \d+|quem|qual|quais|eu|voce|eles|elas|gente|vou|vao|coisa|caso|(?:so|quando|se) (?:se )?(?:der|puder|chover)|porque|prova|provinha|teste|simulado|paralela|recuperacao|avaliacao`,
 );
 const MOST_WORDS = 8;
-const LONGEST = 80;
 const isName = (name: string) =>
   /\p{L}/u.test(name) &&
   // "A chamada da sala 6" is no name, and in "o certo é mapa é do relevo" nobody knows where it begins.
   !/^[dn][aeo]s?\s|\sé\s/iu.test(name) &&
-  name.length <= LONGEST &&
+  name.length <= LONGEST_NAME &&
   wordsOf(name).length <= MOST_WORDS &&
   !LINKS.has(plainWord(name)) &&
   !NO_NAME.test(plainV1(name));

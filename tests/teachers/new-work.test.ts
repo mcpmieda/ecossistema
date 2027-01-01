@@ -228,6 +228,8 @@ describe('what changes in the one that waits', () => {
         'só no 7B': '|||7B',
         'coloca também no 7B e no 7C': '|||7A+7B+7C',
         'passa pra quinta': '||03-11',
+        'adia pra quinta': '||03-18',
+        'adia pra quarta': '||03-17',
         'bota a data de 20 de março': '||03-20',
         'o valor é quatro': '|4',
         'não 3 pontos': '|3',
@@ -299,7 +301,7 @@ describe('what changes in the one that waits', () => {
   });
   it('is saved, given up or put right in a few words', () => {
     const all = (wanted: string | null, said: readonly string[], now = draft()) =>
-      expect(said.map((one) => [one, replyIn([one], known, now)])).toEqual(
+      expect(said.map((one) => [one, replyIn(one, known, now)])).toEqual(
         said.map((one) => [one, wanted]),
       );
     all('save', [

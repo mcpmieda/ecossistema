@@ -5,6 +5,7 @@ import { subjectName } from '../../subjects';
 import { ALL, type Known } from '../answers';
 import { setOf, TERM, termOf } from '../question-text';
 import { classIn, listIn } from '../understand';
+import { asWords } from '../wordings';
 
 /*
  * What is said of a new activity besides its name: how much it is worth, its day or days, its classes and its
@@ -59,8 +60,9 @@ const WORTH = [
   whole(String.raw`(?:de 0 a )?${NUMBER} ?${POINTS}${GOES_ON}`),
 ];
 /** "Aumenta 2 pontos" says how many more, and not how many. */
-export const MORE =
-  /\b(?:(?:aument(?:a|ar|e)|diminu(?:i|ir|a)|tir(?:a|ar|e)|sob(?:e|em)|subir|suba|a?baix(?:a|ar|e)|desc(?:e|er|a)|acrescent(?:a|ar|e)|som(?:a|ar|e))(?! (?:[oa] (?:valor|pontuacao|nota) )?(?:para|pra|por)\b)|mais|menos|metade|dobro)\b/u;
+export const MORE = asWords(
+  String.raw`(?:aument(?:a|ar|e)|diminu(?:i|ir|a)|tir(?:a|ar|e)|sob(?:e|em)|subir|suba|a?baix(?:a|ar|e)|desc(?:e|er|a)|acrescent(?:a|ar|e)|som(?:a|ar|e))(?! (?:[oa] (?:valor|pontuacao|nota) )?(?:para|pra|por)\b)|mais|menos|metade|dobro`,
+);
 /** With halves in digits: "2 e meio", "um ponto e meio", "meio ponto". */
 export const inHalves = (text: string) =>
   text
@@ -119,14 +121,19 @@ const NEAR: Readonly<Record<string, number>> = {
 };
 /** The one to come, the one of the next week, "sexta que vem", or the last one. Of an activity that has a day already, it
  * is the one beside that day. */
-function weekDay(name: string, which: string, isNext: boolean, now: string | null): Date {
+function weekDay(
+  name: string,
+  which: string,
+  { now, isNext, isPutOff }: { now: string | null; isNext: boolean; isPutOff: boolean },
+): Date {
   const { weekday, date } = SCHOOL.today;
   const day = WEEKDAYS.indexOf(name);
   if (now && !which && !isNext) {
     const own = dateOf(now);
     const beside = ((day - own.getDay() + 10) % 7) - 3;
-    own.setDate(own.getDate() + beside);
-    if (own >= date) return own;
+    own.setDate(own.getDate() + beside + (isPutOff && beside <= 0 ? WEEKDAYS.length : 0));
+    // Nobody calls today by its name.
+    if (own > date) return own;
   }
   const ahead = (day - weekday + 7) % 7 || 7;
   if (which.includes('passada')) return after(ahead - 7 || -7);
@@ -176,7 +183,12 @@ const DAYS: readonly (readonly [RegExp, DayRead])[] = [
     whole(
       String.raw`(?:proxim[ao] )?(${WEEKDAYS.join('|')})(?:[ -]feira)?( (?:que vem|passada|d[ae] (?:outra|proxima) semana|da semana que vem))?${GOES_ON}`,
     ),
-    ([said, day, which = ''], _, now) => weekDay(day!, which, said.startsWith('proxim'), now),
+    ([said, day, which = ''], all, now) =>
+      weekDay(day!, which, {
+        now,
+        isNext: said.startsWith('proxim'),
+        isPutOff: /\badi(?:a|ar|e)\b/u.test(all),
+      }),
   ],
 ];
 /** "De 10 a 15 de março", "do dia 10 ao 15": each of them as a day. */

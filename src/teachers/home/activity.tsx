@@ -265,6 +265,8 @@ function givenIn({ parts, activities }: ClassTerm, but?: string) {
   return { others, given, free: cents(activities - given) };
 }
 
+/** The longest name the school takes. */
+export const LONGEST_NAME = 80;
 /** An activity as it is typed. A day is undefined while what is there is none. */
 export type Typed = {
   name: string;
@@ -315,7 +317,7 @@ export function ActivityFields({
         autoFocus={autoFocus}
         value={typed.name}
         onChange={(name) => onChange({ name })}
-        maxLength={80}
+        maxLength={LONGEST_NAME}
       >
         <Label>Nome</Label>
         <Input placeholder="Mapa do relevo" />

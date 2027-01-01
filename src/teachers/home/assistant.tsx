@@ -1056,8 +1056,8 @@ export function useAssistant({
     return cameOf('', UNREAD, true);
   };
   /** A yes or a no to the new activity that waits, and nothing else. */
-  const workSaid = (texts: readonly string[]) => {
-    const reply = work.draft && replyIn(texts, known, work.draft);
+  const workSaid = (text: string) => {
+    const reply = work.draft && replyIn(text, known, work.draft);
     if (!reply) return null;
     if (reply === 'save') return saveWork();
     if (reply === 'drop') work.drop();
@@ -1070,7 +1070,7 @@ export function useAssistant({
     const texts = [text, ...(spoken?.others ?? [])];
     const isSpoken = spoken !== undefined;
     const said = isTold ? cardSaid(texts, isSpoken) : null;
-    return said ?? workSaid(texts) ?? (isTold ? null : studentSaid(texts, isSpoken));
+    return said ?? workSaid(text) ?? (isTold ? null : studentSaid(texts, isSpoken));
   };
   /** A request for a new activity, or of the one that waits, that the page understands alone. */
   const withWork = (text: string, made: Made): Made => {
