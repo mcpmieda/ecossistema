@@ -50,6 +50,8 @@ Tocar num professor, em Painel › Professores, ou em alguém de Assistente › 
   - **A ordem:** sem nenhuma mudança gravada, os alunos ficam em ordem alfabética, e quem entra na turma entra nela. Da primeira mudança em diante, ninguém mais sai do lugar sozinho: quem chega fica com a primeira carteira livre (`seated`, em `seating.ts`). O botão "Ordem alfabética" volta a ela, como mais uma mudança.
   - **Os outros professores** veem o mesmo mapa na sala, no voo e no Mapa de Sala, com quem pode mudar escrito embaixo. O que o padrinho muda chega sem recarregar a quem abre a escola, a sala ou o mapa, ou volta para a página do portal, se a última leitura tem mais de um minuto.
   - Dois padrinhos ao mesmo tempo: fica a última mudança, e a página de quem mudou antes passa a mostrar a do outro.
+  - **Dois ou três na mesma carteira:** levar um aluno a uma carteira ocupada não tira ninguém dela. O mapa da página é um `Arrangement` (`seating.ts`): `seats`, um aluno por carteira, como a escola grava, e `sharing`, quem está de visita na de outro. Com alguém em `sharing`, nada vai ao servidor: as outras páginas e os outros professores ficam com o último mapa gravado. O servidor e o banco não sabem disso.
+  - **O que a escola ainda não tem** (carteira dividida, mudança de agora ou falta de internet) fica no aparelho, em `carteiras <conta> <turma>`, e volta ao abrir. Sem carteira dividida, vai sozinho ao abrir a página ou quando a internet volta; se outro padrinho gravou no meio, vale o dele, com aviso.
 - **A Secretaria entra no lugar do professor** (`/professores?professor=<conta>`), também com o portal fechado, e o histórico guarda o nome dela. Só não vê nem muda os lembretes, que são do professor (BN-DEC-157).
 - **Fotos dos alunos:** só dos alunos das próprias turmas, com as regras do Centro (`teachesAllV1` e a mesma guarda de fotos): ficam no navegador de quem entrou, só são pedidas de novo se mudaram, e somem ao sair, ao vencer a sessão ou se outra pessoa entrar. O tom do boneco sai da própria foto, no navegador, e não é guardado.
 - **Faltas do mês:** só na própria matéria, lidas à parte (`?faltas=1`) para não atrasar a abertura, e só o mês, não o ano: é a leitura mais pesada da escola.
@@ -192,20 +194,23 @@ No menu do clipe, "Voz ao vivo" abre a conversa contínua: o professor fala um p
 
 ### A voz alta (BN-DEC-198)
 
-O robô começa calado. "Fale em voz alta" liga a voz; "silêncio", o botão no campo, "desligar" e fechar a página a desligam. A pasta é `src/teachers/home/aloud/`, e ligar a voz do Google está em [`VOZ_GOOGLE.md`](../infra/VOZ_GOOGLE.md).
+O robô começa calado. "Fale em voz alta" ou o menu do clipe liga a voz; "silêncio", o botão no campo, "desligar" e fechar a página a desligam. A pasta é `src/teachers/home/aloud/`, e ligar a voz do Google está em [`VOZ_GOOGLE.md`](../infra/VOZ_GOOGLE.md).
 
 | Peça | O que faz |
 |---|---|
 | `shared/teachers/aloud-v1.ts` | as frases que existem, com números, turmas e horas por extenso; a página e o servidor montam o mesmo texto |
 | `say.ts` | qual delas serve para a resposta que está na tela |
-| `orders.ts` | o que manda falar e o que manda calar |
+| `orders.ts` | o que manda falar, calar, repetir e mudar a velocidade |
+| `robot-voice-v1.ts` (compartilhado) | as vozes, as velocidades e o que a escola escolheu (BN-DEC-207) |
+| `robot-voice.tsx` (Painel) | o bloco "Voz do robô": ouvir, escolher e preparar as frases mais ditas |
 | `mouth.ts` | diz uma frase por vez, com a voz da escola ou, sem ela, a do navegador |
-| `echo.ts` | o microfone enquanto ele fala: só passam a ordem de calar e "desligar" |
+| `echo.ts` | o microfone enquanto ele fala: só passam as ordens da voz e "desligar" |
 | `aloud-v1.ts` (servidor) | busca a frase guardada ou pede ao Google, com a conta das letras do mês |
 
 - **Frase nova** entra em `ALOUD_LINES_V1`. O teste "has no piece that the robot would obey" quebra a frase em todos os pedaços e recusa a que tiver um que ele obedeceria se ouvisse a si mesmo. Por isso ele diz "O cartão está na tela", e não "Posso gravar?", e "Repita, por favor", e não "Não entendi".
 - **"Pode falar" e "lê pra mim"** também se dizem a aluno: no ao vivo, só ligam com "robô" junto ou até 15 segundos depois de um pedido.
 - **Medido em 01/01/2027:** em 26.691 textos guardados, nenhum liga a voz no ao vivo. Com ela ligada, 11 a calam, todos pedidos de silêncio ("fica quieto", "preciso de silêncio"): se foi para um aluno, ele se cala também. De 20 falas ensaiadas num Sonnet com o texto das regras, fora do site, só uma ficou pela metade ("me fala em voz alta quantas aulas eu tenho"), e a página passou a resolvê-la.
+- **Velocidade, "repete" e "muda a sua voz"** (BN-DEC-207): 29 jeitos de pedir entendidos sem IA. Em 27.375 textos guardados, só os nove "repete" e "fala de novo" passam por ordem, e só com a voz ligada. "Repita" fica de fora: é palavra dele.
 - **Só o celular de verdade prova:** se o microfone ouve "silêncio" por cima da voz dele; se o Android abaixa o som enquanto ouve; se o iPhone deixa falar e ouvir ao mesmo tempo.
 
 ### A fala escrita na Cloudflare (BN-DEC-170)
@@ -267,7 +272,7 @@ Para onde o robô vai (escada de risco, desfazer, passos, segurança, jeito de f
 - **A conversa continua:** cada troca guarda o pedido, a ação e a resposta, sem nome de aluno. "Do ano", "e no 8A?", "e a Ana?" repetem a ação de antes com aquilo mudado. Pergunta que diz o que quer medir é outra e não herda nada; só "8A", ou "as notas do 8A", é uma turma para abrir.
 - **Fala com travas e conversa do lado:** o que é som ou repetição sai no próprio portal, e a palavra esticada ("mostraaa") volta ao normal. O que foi dito a outra pessoa, a correção ("sete, não, oito") e a mudança de ideia são separados pelo Claude, pela seção "A fala na sala de aula" das regras. Numa nota, pedaço que pode ser aluno ou valor vira dúvida, e nada é lançado.
 - **O preço:** o que é igual para todos fica guardado por 1 hora na Anthropic (`cache_control`, `ttl: '1h'`) e é relido por um vigésimo do preço. Gravar custa o dobro, uma vez por hora para a escola inteira.
-- **De quem é o nome:** o servidor troca os de todos os alunos do ano, de qualquer turma, inclusive os de quem saiu (`maskerV1`). O nome completo de um aluno de outra turma vence o primeiro nome de um da turma aberta. No pedido falado, quem escreve o nome é o navegador: "Sofia" e "Sophia" viram os dois, e o robô pergunta qual.
+- **De quem é o nome:** o servidor troca os de todos os alunos do ano, de qualquer turma, inclusive os de quem saiu (`maskerV1`). Quem só estudou aqui em outro ano vira "{ex-aluno 1}", e o nome volta na resposta; dito só por um nome, ele segue como foi escrito, porque pode ser qualquer palavra. Nos arquivos da Nuvem, também o nome sozinho é trocado. O nome completo de um aluno de outra turma vence o primeiro nome de um da turma aberta. No pedido falado, quem escreve o nome é o navegador: "Sofia" e "Sophia" viram os dois, e o robô pergunta qual.
 - **De quem é a nota:** o servidor recusa a resposta que dê nota a quem não foi citado no pedido ou nas trocas de antes (`isOfWhoWasSaidV1`), e a página confere turma, avaliação, trimestre e valor. A nota vai para a turma de quem foi citado e só no trimestre que está na tela.
 - **Limites conhecidos:** um nome tão diferente que nem o som acha vai como foi escrito. Uma avaliação por pedido.
 - **Os muitos jeitos de dizer a mesma coisa** (`wordings.ts`): cada linha traz o que a página lê e, depois, como os professores falam. "Sumido", "vive faltando" e "não vem pra escola" viram "faltosos" antes de a pergunta ser lida, e por isso valem com turma, trimestre, avaliação, contagem e conversa que continua, sem mexer nas perguntas. Ensinar um jeito novo é acrescentar ali; só entra o que não pode querer dizer outra coisa. Boas maneiras ("por gentileza", "bom dia") e "na minha matéria" saem.
@@ -286,7 +291,7 @@ Para onde o robô vai (escada de risco, desfazer, passos, segurança, jeito de f
   - **O robô confirma antes de reservar (BN-DEC-185):** ele acha a aula, abre a Semana nela e pergunta: "Projetor 1 para o 7A, amanhã, 08:20. Posso reservar?", com os botões "Sim, reservar", "Reservar Sala de vídeo" (ou o projetor, para quem pediu a sala), quando está livre na mesma aula, e "Não". Vale também falado: "pode", "reserva", "não". Nada é reservado antes do sim. Quando o que foi pedido já está todo reservado nas próximas aulas, ele oferece o outro (`otherFor`, em `bookings.ts`). Cancelar continua na hora, com "Reservar de novo".
   - **O que fica com a IA de propósito:** a história comprida com o pedido no meio, o dia de cada falta (o portal só tem as do mês), comparar dois trimestres lado a lado, somar ou tirar pontos.
   - **Medido em 31/12/2026:** em 1.134 falas do dia a dia, a página entendia 49% e passou a entender 88%. Três revisores escreveram perto de 5.900 frases para derrubar o robô e acharam 1.431 respostas grátis erradas, quase metade já antiga; sobraram 26, de frases raras. Um quarto, às cegas e com 450 frases novas, achou 9 erradas em 184 respostas grátis, 5 delas de reserva, e nenhuma ficou. As frases e o roteiro estão fora do Git, em `.claude/voz-banco/frases-escritas/falas/`.
-- **Mudar aluno de cadeira (BN-DEC-197)**, em `src/teachers/home/seats/`. O pedido vira a ação `seat`, da página (`seatsIn`, em `said.ts`) ou do Claude. `seatsTold` (`plan.ts`) calcula o mapa como ficaria, com os nomes de lugar de `seatName`, ou responde quem senta onde; quem grava é o sim do professor, pelo mesmo caminho do arrastar (`onArrange`).
+- **Mudar aluno de cadeira (BN-DEC-197)**, em `src/teachers/home/seats/`. O pedido vira a ação `seat`, da página (`seatsIn`, em `said.ts`) ou do Claude. `seatsTold` (`plan.ts`) calcula o mapa como ficaria, com os nomes de lugar de `seatName`, ou responde quem senta onde; quem grava é o sim do professor, pelo mesmo caminho do arrastar (`onArrange`). O robô troca os dois quando a carteira é de alguém; `free` é a vazia mais perto ou, na pergunta, quais estão vazias. "Ele", sem nome, só vale no mapa com uma carteira dividida: é quem chegou a ela por último (`him`).
   - A frase é lida inteira ou não é lida: com uma palavra desconhecida, vai à IA. Sem "de lugar", "troca o Davi pela Ana" fica com ela, porque pode ser de quem é uma nota.
   - "No lugar de alguém" é o lugar que a pessoa tinha no começo do pedido: "a Ana no do Davi e o Davi no da Ana" é uma troca só.
   - No ao vivo, "põe o Davi do lado da Ana" é para o robô, e "Davi, troca de lugar com a Ana", dito a ele, é da sala (`isOfRoom`).

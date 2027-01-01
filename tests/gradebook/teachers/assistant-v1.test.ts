@@ -43,6 +43,7 @@ import {
   gradebookDatabaseV1,
   schoolDatabaseV1,
   schoolDayV1,
+  seedFormerStudentsV1,
   seedGridV1,
   seedSchoolYearV1,
   seedStudentV1,
@@ -276,6 +277,23 @@ describe('a request that Claude reads', () => {
     await ask('o Breno e o waldemar quintela mudaram de turma?');
     const { text } = sentOf().messages[0]!.content.at(-1)!;
     expect(text).toContain('o {6A:2} e o {9Z:5} mudaram de turma?');
+  });
+  it('is not told who only studied here in another year, and gives their name back to the page', async () => {
+    await seedFormerStudentsV1(school, ['JOAQUINA TELES PINHO', 'BRENO DE LIMA REIS']);
+    await school.query('UPDATE gradebook.painel_professores SET assistente_ensino=$1', [
+      'Joaquina Teles já saiu.',
+    ]);
+    const activity = { do: 'activity', classes: [], when: '', ideas: [], max: 5, from: '', to: '' };
+    back = () => said({ ...activity, name: 'A vida de {ex-aluno 1}' });
+    const answer = await ask(
+      'cria a atividade a vida de Joaquina Teles, e o Breno de Lima? E Pinho?',
+    );
+    expect(out[0]).not.toMatch(/joaquina|teles|breno/iu);
+    // One of their names alone may be any word; and who goes on in the school is of this year.
+    expect(sentOf().messages[0]!.content.at(-1)!.text).toContain(
+      'a vida de {ex-aluno 1}, e o {6A:2}? E Pinho?',
+    );
+    expect(answer).toMatchObject({ action: { ...activity, name: 'A vida de Joaquina Teles' } });
   });
   it('is not used when it is cut off, out of its form or Claude is away, and costs what it cost', async () => {
     back = () => said(SAY, { stop_reason: 'max_tokens' });

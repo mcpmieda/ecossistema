@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ACCOUNTS_PATH_V1, type AccountViewV1 } from '../../../shared/platform-accounts-v1';
 import { LOCK_PATH_V1 } from '../../../shared/platform-lock-v1';
+import type { AloudReadyV1, AloudSampleV1 } from '../../../shared/teachers/aloud-v1';
 import type { AskedLineV1 } from '../../../shared/teachers/assistant-v1';
 import type {
   MarkHistoryV1,
@@ -45,13 +46,15 @@ let refusesWith: number | null;
 let history: { asked: URLSearchParams; answer: () => Response }[];
 /** What is asked of the requests to the robot, and each page of them. */
 let wanted: URLSearchParams[];
+/** How many times the phrases it says the most were asked to be made. */
+let readied: number;
 let pages: AskedLineV1[][];
 
 beforeEach(() => {
   scope.now = { year: 2027, failure: null };
   sent = [];
   history = [];
-  [wanted, pages, refusesWith] = [[], [], null];
+  [wanted, pages, readied, refusesWith] = [[], [], 0, null];
   panel = {
     year: 2027,
     open: true,
@@ -104,6 +107,11 @@ beforeEach(() => {
       voice: true,
       keeps: true,
       ears: 'browser',
+      speaker: 'Puck',
+      pace: 100,
+      brief: false,
+      sounds: true,
+      letters: 12_345,
       tried: [],
       model: 'opus',
       lessons: '',
@@ -117,6 +125,15 @@ beforeEach(() => {
     const asked = new URL(address, 'https://centro.invalid').searchParams;
     // Not the panel's: a record asks Contas for the account of whoever it is of.
     if (address === ACCOUNTS_PATH_V1) return new Response(null, { status: 503 });
+    if (asked.has('ouvir')) {
+      wanted.push(asked);
+      return Response.json({ state: 'away', letters: 12_404 } satisfies AloudSampleV1);
+    }
+    if (asked.has('frases')) {
+      readied += 1;
+      const left = 12 - readied * 6;
+      return Response.json({ left, isAway: false, letters: 14_066 } satisfies AloudReadyV1);
+    }
     if (asked.has('pedidos')) {
       wanted.push(asked);
       return Response.json(pages.shift() ?? []);
@@ -587,6 +604,46 @@ it('shows what a teacher asked of the robot, who understood it and for how much'
   await user.click(within(office).getByRole('button', { name: 'Fechar ficha' }));
   await user.click(await screen.findByRole('switch', { name: /^Guardar os pedidos/u }));
   await waitFor(() => expect(sent).toEqual([{ operation: 'assistant', keeps: false }]));
+});
+
+describe('the voice of the robot', () => {
+  beforeEach(() =>
+    vi.stubGlobal(
+      'AudioContext',
+      class {
+        resume = async () => undefined;
+        close = async () => undefined;
+      },
+    ),
+  );
+  it('is heard at a touch, and is of every teacher only when it is the one', async () => {
+    const user = await open('assistente', 'Voz do robô');
+    expect(screen.getByText(/Voz do Google · 12\.345 de 900\.000 letras/u)).toBeTruthy();
+    const use = screen.getByRole('button', { name: 'Usar esta voz' });
+    expect(use.hasAttribute('disabled')).toBe(true);
+    await user.click(screen.getByRole('radio', { name: 'Leda' }));
+    await user.click(screen.getByRole('tab', { name: 'Devagar' }));
+    await user.click(screen.getByRole('tab', { name: 'Curta' }));
+    expect(wanted.map(String)).toEqual(
+      ['ouvir=Leda&ritmo=100', 'ouvir=Leda&ritmo=85', 'ouvir=Leda&ritmo=85&curta=1'].map(
+        (query) => `ano=${panel.year}&${query}`,
+      ),
+    );
+    expect(await screen.findByText('O Google não respondeu. Toque de novo.')).toBeTruthy();
+    expect(sent).toEqual([]);
+    await user.click(use);
+    await waitFor(() => expect(readied).toBe(2));
+    expect(await screen.findByText(/14\.066 de 900\.000 letras/u)).toBeTruthy();
+    expect(sent).toEqual([{ operation: 'assistant', speaker: 'Leda', pace: 85, brief: true }]);
+  });
+  it('says whose it is while it is not Google’s, and has nothing to be heard', async () => {
+    panel.assistant = { ...panel.assistant, sounds: false };
+    const user = await open('assistente', 'Voz do robô');
+    expect(screen.getByText(/falta a chave do Google/u)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Ouvir' }).hasAttribute('disabled')).toBe(true);
+    await user.click(screen.getByRole('radio', { name: 'Kore' }));
+    expect(wanted).toEqual([]);
+  });
 });
 
 describe('the record of a teacher', () => {
