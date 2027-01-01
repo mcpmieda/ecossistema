@@ -261,8 +261,11 @@ export function useDocument(
       onSaved({ ...item, ...saved }, undo);
       return undo;
     } catch (cause) {
-      setWhy(cause instanceof NotReadable ? `Não deu: ${cause.message}.` : whyOf(cause));
-      setBehind(cause instanceof CloudError && cause.reason === 'changed');
+      const isChanged = cause instanceof CloudError && cause.reason === 'changed';
+      setBehind(isChanged);
+      if (isChanged)
+        setWhy('Outra pessoa salvou este arquivo enquanto isso. Nada foi passado por cima.');
+      else setWhy(cause instanceof NotReadable ? `Não deu: ${cause.message}.` : whyOf(cause));
       throw cause;
     } finally {
       setSaving(false);
