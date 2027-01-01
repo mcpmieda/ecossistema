@@ -12,15 +12,16 @@ const LINE = 190_000;
 /** How wide a letter of 12 points is, in the twentieths of a point that a page is measured in. */
 const LETTER = 110;
 const WIDE = 9000;
-const numberAt = (node: Element | undefined, name: string) => Number(own(node, name) ?? 0);
+export const numberAt = (node: Element | undefined, name: string) => Number(own(node, name) ?? 0);
 
-/** How many letters a line of the document has. */
-function lettersOf(xml: Document): number {
-  const section = all(xml, 'sectPr').at(-1);
+/** How wide the words of a page, or of a column of it, are, in the twentieths of a point that it is measured in. */
+export function wideOf(section: Element | undefined): number {
   const [page, edges] = [inside(section, 'pgSz'), inside(section, 'pgMar')];
   const wide = numberAt(page, 'w') - numberAt(edges, 'left') - numberAt(edges, 'right');
-  return (wide > 0 ? wide : WIDE) / (numberAt(inside(section, 'cols'), 'num') || 1) / LETTER;
+  return (wide > 0 ? wide : WIDE) / (numberAt(inside(section, 'cols'), 'num') || 1);
 }
+/** How many letters a line of the document has. */
+const lettersOf = (xml: Document) => wideOf(all(xml, 'sectPr').at(-1)) / LETTER;
 function heightOf(block: Element, letters: number): number {
   const sum = (some: readonly Element[], wide = letters) =>
     some.reduce((all, one) => all + heightOf(one, wide), 0);
@@ -49,8 +50,8 @@ const floatingIn = (block: Element): Floating[] =>
       },
     ];
   });
-/** Has another paragraph hold it, so much under its top. */
-function hold(paragraph: Element, { node, offset }: Floating, under: number): void {
+/** Takes it out of among the words, for it to go to another paragraph. */
+export function takenOut(node: Element): Element {
   const run = around(node, 'r')!;
   let figure = node;
   while (figure.parentElement !== run) figure = figure.parentElement!;
@@ -58,10 +59,17 @@ function hold(paragraph: Element, { node, offset }: Floating, under: number): vo
   const looks = inside(run, 'rPr');
   if (looks) putFirst(alone, looks.cloneNode(true));
   if ([...run.children].every((one) => one === looks)) run.remove();
+  return alone;
+}
+/** Has another paragraph hold it, so much under its top. */
+function hold(paragraph: Element, { node, offset }: Floating, under: number): void {
   offset.textContent = String(Math.max(0, Math.round(under)));
-  const after = inside(paragraph, 'pPr');
-  if (after) putAfter(after, [alone]);
-  else putFirst(paragraph, alone);
+  putAtStart(paragraph, takenOut(node));
+}
+export function putAtStart(paragraph: Element, run: Element): void {
+  const looks = inside(paragraph, 'pPr');
+  if (looks) putAfter(looks, [run]);
+  else putFirst(paragraph, run);
 }
 
 /** Gives each floating figure of two questions, one after the other, to the one it is beside. */
