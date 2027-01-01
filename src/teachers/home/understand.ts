@@ -334,6 +334,32 @@ export function strangerIn(
   return one.isSaid ? one.label : undefined;
 }
 
+/** Whether something names a class that is not of this teacher. */
+export const isOfStranger = (text: string, open: SchoolClass): boolean =>
+  strangerIn(listIn(text), classIn(text, open), open) !== undefined;
+/** "7", "sétimo", "abre o 7º ano": a year, and nothing else. A "sexta" is the day. */
+const ONLY_YEAR =
+  /^(?:(?:abr[ae]|abrir|mostr[ae]|ver|ir|vai|quero|[oa]s?|n[oa]|d[oa]|pr[oa]|turma|sala) )*([6-9]|sexto|(?:setim|oitav|non)[oa])(?: ?[oa])?(?: (?:ano|serie))?$/u;
+const onlyWords = (text: string) =>
+  plainV1(text)
+    .replace(/[^a-z\d]+/gu, ' ')
+    .trim();
+const EITHER = new Intl.ListFormat('pt-BR', { type: 'disjunction' });
+/** Which class is meant by its year alone: one of theirs, to be chosen, or why there is none. */
+export function askYear(text: string): string | Pick<Reading, 'line' | 'cards'> | null {
+  const [, said] = ONLY_YEAR.exec(onlyWords(text)) ?? [];
+  if (!said) return null;
+  const year = yearOf(said);
+  const all = [...new Set(SCHOOL.classes.map(({ label }) => label))];
+  const own = all.filter((label) => label.startsWith(year));
+  if (!own.length) return `${year}º ano`;
+  const called = own.map((label) => label.replace(/^\d/u, '$&º '));
+  return {
+    line: `${EITHER.format(called)}?`,
+    cards: own.map((label) => ({ label, action: null })),
+  };
+}
+
 /** What teachers call each kind of assessment. */
 const KIND_WORDS = [
   ['segunda avaliação', 'segunda'],

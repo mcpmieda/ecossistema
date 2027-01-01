@@ -34,6 +34,7 @@ const begin = async () => {
   const ears = browserEars()!;
   ears.on({
     open: () => told.push('open'),
+    closed: () => told.push('closed'),
     voice: () => undefined,
     heard: ({ text }: Heard) => heard.push(text),
     lost: (why) => told.push(why),
@@ -132,6 +133,28 @@ describe('one request after another, by the browser', () => {
     ears.awake!();
     await vi.advanceTimersByTimeAsync(5000);
     expect(listeners).toHaveLength(before + 1);
+  });
+  it('tells when it is closed, and tries again when it does not open', async () => {
+    await begin();
+    const { begin: opens } = Listener.prototype;
+    Listener.prototype.begin = () => undefined;
+    listeners[0]!.onend!();
+    await vi.advanceTimersByTimeAsync(300);
+    expect([told, listeners.length]).toEqual([['open', 'closed'], 2]);
+    Listener.prototype.begin = opens;
+    await vi.advanceTimersByTimeAsync(4000);
+    expect([told, listeners.length]).toEqual([['open', 'closed', 'open'], 3]);
+    expect(listeners[1]!.abort).toHaveBeenCalledOnce();
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(listeners).toHaveLength(3);
+  });
+  it('waits for as long as it takes to be let listen', async () => {
+    const { begin: opens } = Listener.prototype;
+    Listener.prototype.begin = () => undefined;
+    await begin();
+    await vi.advanceTimersByTimeAsync(60_000);
+    Listener.prototype.begin = opens;
+    expect(listeners).toHaveLength(1);
   });
   it('stops when told to, and says why it cannot go on', async () => {
     const ears = await begin();

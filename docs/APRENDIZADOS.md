@@ -58,3 +58,4 @@ O que já se aprendeu trabalhando neste repositório, para ninguém descobrir de
 - **Função pequena que todos usam mora num arquivo que não importa nada** (`setOf`, em `wordings.ts`). Num que importa os outros, fecha um círculo: a página abre, e um teste que entra por outro lado quebra.
 - **Antes de propor guardar um histórico, procure se ele já existe:** cada horário de aulas que uma turma teve já ficava em `attendance.schedule_version_v2`, e a migration que parecia necessária não era.
 - **Função escondida é função que não existe:** se ele perguntou onde fica, o lugar está errado.
+- **Aviso de "acabou" do navegador pode nunca chegar** (som, microfone, voz): quando algo fica desligado à espera dele, ponha também um tempo máximo. O robô esperava o fim do próprio som para voltar a ouvir: se o celular tirasse o som no meio, ficava surdo até fechar a página.

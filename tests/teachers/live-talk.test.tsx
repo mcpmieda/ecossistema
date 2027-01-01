@@ -274,3 +274,55 @@ it('leaves the page where it is for the grades that are said', async () => {
   expect(document.querySelector('.ta-answer strong')?.textContent).toMatch(/7,0/u);
   expect(toTop).not.toHaveBeenCalled();
 });
+it('asks by itself which class of a year is meant, and only of theirs', async () => {
+  await say('abre a escola');
+  await say('oito');
+  expect(balloon()).toContain('8º A?');
+  await say('sim');
+  expect(classNow()).toBe('8A');
+  await say('abre a escola');
+  await say('sétimo');
+  expect(balloon()).toContain('Você não dá aula no 7º ano.');
+  expect(asked).toEqual([]);
+  claude = { do: 'ask', line: 'O que você quer?', choices: ['Abre o 7A', 'Abre o 8A'] };
+  await say('aquele negócio é daquele jeito mesmo');
+  const offered = [...document.querySelectorAll('.ta-answer button')].map((one) => one.textContent);
+  expect(offered.filter((label) => label?.startsWith('Abre'))).toEqual(['Abre o 8A']);
+});
+it('hears who speaks over its voice, and is never deaf after it', async () => {
+  const spoken: string[] = [];
+  const cancel = vi.fn();
+  // A phone that never says that the voice ended.
+  vi.stubGlobal('speechSynthesis', {
+    speak: ({ text }: { text: string }) => void spoken.push(text),
+    cancel,
+    getVoices: () => [],
+  });
+  vi.stubGlobal(
+    'SpeechSynthesisUtterance',
+    class {
+      constructor(readonly text: string) {}
+    },
+  );
+  await say('fale em voz alta');
+  expect(spoken).toEqual(['Agora eu falo com você.']);
+  const field = () => screen.getByLabelText<HTMLTextAreaElement>('Peça ao portal');
+  act(() => Listener.now!.hear('abre o 8A', false));
+  await pass(700);
+  expect([classNow(), field().placeholder]).toEqual(['8A', 'Falando…']);
+  cancel.mockClear();
+  // The microphone writes what it answers again, and its own voice after it: nothing stops it.
+  act(() => Listener.now!.hear('abre o 8 A pronto', false));
+  await pass(600);
+  expect(cancel).not.toHaveBeenCalled();
+  act(() => Listener.now!.hear('abre o 8 A pronto abre o 9A', false));
+  await pass(1200);
+  expect([cancel.mock.calls.length > 0, classNow()]).toEqual([true, '9A']);
+  // All of the phrase, and nobody says that it is over.
+  await pass(4000);
+  expect(field().placeholder).toBe('Pode falar');
+  await say('abre o 6A');
+  expect(classNow()).toBe('6A');
+  expect(asked).toEqual([]);
+  vi.stubGlobal('speechSynthesis', undefined);
+});

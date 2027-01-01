@@ -17,6 +17,8 @@ const AGAIN_MS = [0, 300, 600, 1000];
 /** Android is still closing what listened before, as the touch that began this did, and says that the microphone is
  * taken, or not allowed, or that there is no internet: only after these is it so. */
 const BUSY_MS = [300, 700, 1500];
+/** It opens in much less than this, or not at all: a phone whose sound was taken away may never say so. */
+const OPENS_MS = 4000;
 
 type Result = { text: string; others: string[] };
 /** On Android each result may bring the ones before it again, grown: the last of those is all of them. */
@@ -54,6 +56,8 @@ export function browserEars(): LiveEars | null {
   /** What was told of this request. Android gives the sentence again when it is over, more than a second after the
    * last word: nobody spoke then. */
   let shown = '';
+  /** It opened since it was started: nobody is being asked to let it listen. */
+  let hasOpened = false;
   const tell = (isOver: boolean) => {
     const pieces = joined(now);
     const last = pieces.at(-1);
@@ -78,6 +82,7 @@ export function browserEars(): LiveEars | null {
         again = null;
         if (listener === own) begin(now);
       };
+      clearTimeout(timer);
       timer = window.setTimeout(() => again?.(times), wait);
     };
     let refused: string | undefined;
@@ -89,7 +94,12 @@ export function browserEars(): LiveEars | null {
     own.interimResults = true;
     own.maxAlternatives = GUESSES;
     own.continuous = true;
-    own.onaudiostart = () => listener === own && told?.open();
+    own.onaudiostart = () => {
+      if (listener !== own) return;
+      clearTimeout(timer);
+      hasOpened = true;
+      told?.open();
+    };
     own.onresult = ({ results }) => {
       if (listener !== own) return;
       hasHeard = true;
@@ -112,6 +122,7 @@ export function browserEars(): LiveEars | null {
     };
     own.onend = () => {
       if (listener !== own) return;
+      told?.closed?.();
       if (refused)
         return void microphone().then((status) => {
           if (listener !== own) return;
@@ -127,6 +138,12 @@ export function browserEars(): LiveEars | null {
     };
     listener = own;
     own.start();
+    if (!hasOpened) return;
+    timer = window.setTimeout(() => {
+      listener = null;
+      own.abort();
+      begin(silent);
+    }, OPENS_MS);
   };
   return {
     ears: 'browser',
@@ -135,6 +152,7 @@ export function browserEars(): LiveEars | null {
       said = '';
       shown = '';
       refusals = 0;
+      hasOpened = false;
       begin(0);
     },
     next: () => {

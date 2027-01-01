@@ -2,7 +2,7 @@ import type { AssistantActionV1 } from '../../../shared/teachers/assistant-v1';
 import { maskerV1, plainV1 } from '../../../shared/teachers/names-v1';
 import { SCHOOL, type ClassTerm, type Part, type SchoolClass, type Student } from '../school';
 import { readAction } from './actions';
-import type { Known } from './answers';
+import { notTheirs, type Known } from './answers';
 import { calledOnPage } from './living/called';
 import { capital, nameOf } from './measures';
 import { severalOf, spokenOf, THIS_CLASS_SAID } from './question-text';
@@ -20,6 +20,7 @@ import {
 import { wordsIn } from './sounds';
 import { fluent } from './speech';
 import {
+  askYear,
   classIn,
   isOfSeveral,
   isOfYears,
@@ -360,6 +361,10 @@ function askedFor(
 function aloneIn(said: Said, { students, term, part }: Aim, known: Known, talk: Talk): Alone {
   const { isSpoken, request, named, isSaid, exact, masked, list, isApart } = said;
   if (isToThem(masked, said.text)) return UNREAD;
+  // With a class in sight "o 7" may be somebody in it.
+  const year = known.inSight ? null : askYear(request);
+  if (typeof year === 'string') return { isRead: true, reading: notTheirs(year), did: null };
+  if (year) return { isRead: true, reading: { ...NOTHING, ...year }, did: null };
   const label = exact ? nameOf(exact) : (named?.label ?? '');
   const ask = (words: string) =>
     questionIn(words, {

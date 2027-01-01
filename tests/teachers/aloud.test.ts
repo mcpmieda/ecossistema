@@ -1,5 +1,5 @@
 import { invented } from './invented-school';
-import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   ALOUD_COUNTED_V1,
   ALOUD_DAYS_V1,
@@ -8,7 +8,7 @@ import {
   numberAloudV1,
   type AloudV1,
 } from '../../shared/teachers/aloud-v1';
-import { earsBeside, echoOf, isEcho } from '../../src/teachers/home/aloud/echo';
+import { earsBeside, echoOf, withoutEcho, type Echo } from '../../src/teachers/home/aloud/echo';
 import type { Mouth } from '../../src/teachers/home/aloud/mouth';
 import { aloudOrderIn, type Voice } from '../../src/teachers/home/aloud/orders';
 import { phraseOf, type OnPage } from '../../src/teachers/home/aloud/say';
@@ -225,17 +225,74 @@ describe('what is said of an answer', () => {
   });
 });
 
+const AT_9_15: AloudV1 = { say: 'lesson', class: '7B', day: 'hoje', at: 555 };
+const EIGHT: AloudV1 = { say: 'students', many: 8 };
+describe('its own voice, among what is heard', () => {
+  /** What is left of it, while the phrase is said, or cut, and once it is over. */
+  const during = (phrase: AloudV1, heard: string) => withoutEcho(heard, echoOf(phrase), false);
+  const after = (phrase: AloudV1, heard: string) => withoutEcho(heard, echoOf(phrase), true);
+
+  it.each(PHRASES.map((phrase) => [aloudTextV1(phrase), phrase] as const))(
+    'is nothing, until each word of it: %s',
+    (text, phrase) => {
+      const words = text.split(' ');
+      const left = words.map((_, at) => during(phrase, words.slice(0, at + 1).join(' ')));
+      expect(left.filter(Boolean)).toEqual([]);
+      expect(after(phrase, text)).toBe('');
+    },
+  );
+  it.each([
+    [EIGHT, 'são 8 alunos estão na tela'],
+    [AT_9_15, '7º B hoje às 9h15'],
+    [AT_9_15, 'sétimo bê hoje às 9:15'],
+    [{ say: 'choose' }, 'escola na tela'],
+    [{ say: 'confirm' }, 'olha na tela quero que eu faço'],
+    // "Lança" and "quero", alone, are orders.
+    [{ say: 'grades', many: 8 }, 'são 8 notas quer que eu lança'],
+    [{ say: 'confirm' }, 'quero'],
+  ] as const)('is known as a microphone writes it: %o, %s', (phrase, heard) => {
+    expect(during(phrase, heard)).toBe('');
+  });
+  it.each([
+    [{ say: 'choose' }, 'sétimo D', 'sétimo D'],
+    [{ say: 'choose' }, 'escolha sétimo D', 'sétimo D'],
+    [{ say: 'choose' }, 'escolha na tela o primeiro', 'o primeiro'],
+    [EIGHT, 'são 8 alunos quem são eles', 'quem são eles'],
+    [{ say: 'confirm' }, 'olhe na tela quer que eu faça sim', 'sim'],
+    // The class that a lesson begins with is no beginning of its own.
+    [AT_9_15, 'sétimo D', 'sétimo D'],
+  ] as const)('leaves what is said over it: %o, %s', (phrase, heard, left) => {
+    expect(during(phrase, heard)).toBe(left);
+  });
+  it.each([
+    [EIGHT, 'na tela', ''],
+    [EIGHT, 'estão na tela abre o 7B', 'abre o 7B'],
+    [EIGHT, '8', '8'],
+    [EIGHT, 'alunos do 7B', 'alunos do 7B'],
+    [EIGHT, 'mostra na tela', 'mostra na tela'],
+    [EIGHT, 'na prova o 3 tirou 8', 'na prova o 3 tirou 8'],
+    [{ say: 'grades', many: 8 }, 'lança', 'lança'],
+    [{ say: 'confirm' }, 'quero', 'quero'],
+  ] as const)('is only the end of it once it is over: %o, %s', (phrase, heard, left) => {
+    expect(after(phrase, heard)).toBe(left);
+  });
+});
+
 describe('the microphone while it speaks', () => {
   let heard: Parameters<LiveEars['on']>[0];
   let quiet: () => void;
   let beside: LiveEars;
   let isSpeaking = false;
-  let echo: ReadonlySet<string> | null = null;
+  let echo: Echo | null = null;
   const mouth = {
     isSpeaking: () => isSpeaking,
     echo: () => echo,
+    isAnswer: (text: string) => text === 'sétimo bê',
     obey: vi.fn(),
-    hush: vi.fn(),
+    hush: vi.fn(() => {
+      isSpeaking = false;
+      quiet();
+    }),
     onQuiet: (tell: () => void) => void (quiet = tell),
   };
   const next = vi.fn();
@@ -244,18 +301,35 @@ describe('the microphone while it speaks', () => {
   const hear = (text: string, others: string[] = []) =>
     heard.heard({ text, others, isWhole: true, isOver: false, cost: 0 } satisfies Heard);
   const taken = () => told.heard.mock.calls.map(([{ text }]) => text as string);
+  /** It says all of it, and the room is quiet. */
+  const end = () => {
+    isSpeaking = false;
+    quiet();
+  };
 
   beforeEach(() => {
     vi.clearAllMocks();
-    [isSpeaking, echo] = [true, echoOf({ say: 'students', many: 8 })];
-    const ears = { next, awake, on: (handlers: typeof heard) => void (heard = handlers) };
+    vi.useFakeTimers();
+    vi.stubGlobal('window', globalThis);
+    [isSpeaking, echo] = [true, echoOf(EIGHT)];
+    const ears = {
+      next,
+      awake,
+      stop: vi.fn(),
+      on: (handlers: typeof heard) => void (heard = handlers),
+    };
     beside = earsBeside(ears as unknown as LiveEars, mouth as unknown as Mouth);
     beside.on(told);
   });
-  it('takes nothing but the orders of its own voice', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+  it('takes nothing of its own voice, and obeys what it is told of it', () => {
     heard.voice();
-    for (const text of ['são 8 alunos estão na tela', 'abre o 7B', 'grava']) hear(text);
-    expect([taken(), told.voice.mock.calls.length, mouth.obey.mock.calls.length]).toEqual([
+    for (const text of ['são', 'são 8 alunos', 'são 8 alunos estão na tela']) hear(text);
+    vi.advanceTimersByTime(2000);
+    expect([taken(), told.voice.mock.calls.length, mouth.hush.mock.calls.length]).toEqual([
       [],
       0,
       0,
@@ -266,16 +340,79 @@ describe('the microphone while it speaks', () => {
     hear('são 8 alunos mais devagar');
     expect(mouth.obey.mock.calls.flat()).toEqual(['hush', 'hush', 'hush', 'slower']);
   });
-  it('still ends the live voice when it is told to', () => {
+  it('is quiet for who speaks over it, and hears all of it', () => {
+    hear('são 8 alunos');
+    hear('são 8 alunos abre o');
+    vi.advanceTimersByTime(300);
+    expect(mouth.hush).not.toHaveBeenCalled();
+    hear('são 8 alunos abre o 7D', ['são 8 alunos abre o 7B']);
+    vi.advanceTimersByTime(100);
+    expect([mouth.hush.mock.calls.length, told.voice.mock.calls.length, taken()]).toEqual([
+      1,
+      1,
+      ['abre o 7D'],
+    ]);
+    expect(told.heard.mock.calls[0]![0]).toMatchObject({ others: ['abre o 7B'] });
+    // They go on, and the microphone with them: nothing of the request is forgotten.
+    expect(next).not.toHaveBeenCalled();
+    hear('são 8 alunos abre o 7D na sala');
+    expect(taken().at(-1)).toBe('abre o 7D na sala');
+  });
+  it('does not stop for the request that it answers, which the microphone writes again', () => {
+    isSpeaking = false;
+    echo = null;
+    hear('abre o 7D');
+    [isSpeaking, echo] = [true, echoOf({ say: 'shown' })];
+    for (const text of ['abre o 7 D', 'Abre o sétimo D', 'abre o 7D está na tela']) {
+      hear(text, ['abre o 7D na']);
+      vi.advanceTimersByTime(2000);
+    }
+    expect([mouth.hush.mock.calls.length, taken()]).toEqual([0, ['abre o 7D']]);
+    // And who goes on with it is heard.
+    hear('abre o 7D está na tela quem faltou');
+    vi.advanceTimersByTime(400);
+    expect(mouth.hush).toHaveBeenCalledOnce();
+    hear('abre o 7D está na tela quem faltou hoje');
+    expect(taken()).toEqual(['abre o 7D', 'abre o 7D quem faltou', 'abre o 7D quem faltou hoje']);
+  });
+  it('does not stop for a word of its own that was written wrong, and then right', () => {
+    hear('sobre');
+    vi.advanceTimersByTime(300);
+    hear('são 8');
+    vi.advanceTimersByTime(2000);
+    hear('sobre oito', ['são oito']);
+    vi.advanceTimersByTime(2000);
+    end();
+    expect([mouth.hush.mock.calls.length, taken()]).toEqual([0, []]);
+  });
+  it('waits for the end of the phrase with a yes, which saves grades', () => {
+    hear('isso');
+    vi.advanceTimersByTime(300);
+    hear('são 8 alunos');
+    end();
+    expect(taken()).toEqual([]);
+    [isSpeaking, echo] = [true, echoOf({ say: 'confirm' })];
+    hear('olhe na tela sim');
+    vi.advanceTimersByTime(2000);
+    expect([mouth.hush.mock.calls.length, taken()]).toEqual([0, []]);
+    end();
+    expect(taken()).toEqual(['sim']);
+  });
+  it('still ends the live voice when it is told to, at once', () => {
     const order = ENDS.find((one) => orderIn(one) === 'end')!;
     hear(`são oito alunos ${order}`);
     expect([taken(), mouth.hush.mock.calls.length]).toEqual([[order], 1]);
   });
+  it('says no more of what was over it once the live voice ends', () => {
+    hear('abre o 7D');
+    beside.stop();
+    vi.advanceTimersByTime(2000);
+    expect(taken()).toEqual([]);
+  });
   it('begins again when it ends, and knows what comes late', () => {
-    isSpeaking = false;
-    quiet();
+    end();
     expect([next.mock.calls.length, awake.mock.calls.length]).toEqual([1, 1]);
-    for (const text of ['são 8 alunos estão na tela', 'alunos na tela']) hear(text);
+    for (const text of ['na tela', 'estão na tela']) hear(text);
     expect(taken()).toEqual([]);
     // The end of it, and a request right after.
     hear('estão na tela abre o 7B', ['estão na tela abre o 7D']);
@@ -287,18 +424,37 @@ describe('the microphone while it speaks', () => {
     hear('na tela');
     expect(taken().at(-1)).toBe('na tela');
   });
+  it('takes back what turns out to be of its own', () => {
+    end();
+    for (const text of ['8', '8 alunos']) hear(text);
+    expect(taken()).toEqual(['8', '']);
+  });
+  it('hears an answer also in the words of what it said', () => {
+    echo = echoOf({ say: 'lesson', class: '7B', day: 'hoje', at: 555 });
+    end();
+    hear('sétimo bê');
+    expect(taken()).toEqual(['sétimo bê']);
+  });
   it('keeps the beginning of a request that has a word of the robot in it', () => {
-    isSpeaking = false;
-    quiet();
+    end();
     next.mockClear();
     for (const text of ['na', 'na prova', 'na prova o 3 tirou 8']) hear(text);
-    expect(taken()).toEqual(['na prova', 'na prova o 3 tirou 8']);
+    expect(taken()).toEqual(['na', 'na prova', 'na prova o 3 tirou 8']);
     expect(next).not.toHaveBeenCalled();
   });
-  it('knows a class and an hour as a microphone writes them', () => {
-    const lesson = echoOf({ say: 'lesson', class: '7B', day: 'hoje', at: 555 });
-    expect(isEcho('7º B hoje às 9h15', lesson)).toBe(true);
-    expect(isEcho('sétimo bê hoje às nove e quinze', lesson)).toBe(true);
-    expect(isEcho('quem está abaixo no 7B', lesson)).toBe(false);
+  it('tells with the next request what it took for its own voice', () => {
+    for (const text of ['são', 'são 8', 'são 8 alunos']) hear(text);
+    end();
+    hear('na tela');
+    beside.next();
+    echo = null;
+    hear('abre o 7B');
+    expect(told.heard.mock.calls.at(-1)![0]).toMatchObject({
+      text: 'abre o 7B',
+      dropped: ['são 8 alunos', 'na tela'],
+    });
+    beside.next();
+    hear('abre o 7D');
+    expect(told.heard.mock.calls.at(-1)![0]).toMatchObject({ dropped: [] });
   });
 });
