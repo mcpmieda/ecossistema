@@ -484,21 +484,27 @@ describe('a name as the microphone writes it', () => {
   const seen = (
     heard: string,
     how: 'heard' | 'else' | 'typed' = 'heard',
-    { here: own = HERE, there: others = THERE, inSight = true } = {},
+    {
+      here: own = HERE,
+      there: others = THERE,
+      inSight = true,
+      shown = undefined as string[] | undefined,
+      last = null as AssistantActionV1 | null,
+    } = {},
   ) => {
     const [there, here] = [SCHOOL.classes[0]!, SCHOOL.classes.find(({ label }) => label === '9A')!];
     const peopleOf = (names: string[]) =>
       names.map((name, at) => ({ ...there.students[at]!, id: name, number: at + 1, name }));
     const nobody = Object.fromEntries(SCHOOL.classes.map(({ id }) => [id, []]));
     const grades = { ...nobody, [there.id]: peopleOf(others), [here.id]: peopleOf(own) };
-    const at = { ...known, group: here, grades, inSight };
-    const { is, choices, alone, near } = hear([heard], how, at, { last: null });
+    const at = { ...known, group: here, grades, inSight, shown };
+    const { is, choices, alone, near, missed } = hear([heard], how, at, { last });
     const { did, reading } = alone;
     const cards = typeof reading === 'object' ? reading?.cards : undefined;
     const marks = typeof reading === 'object' ? reading?.marks : undefined;
     const doubts = typeof reading === 'object' ? reading?.doubts : undefined;
     const who = did?.do === 'student' ? did.who : (marks ?? []);
-    return { is, choices, who, doubts, near, did, cards, isRead: alone.isRead };
+    return { is, choices, who, doubts, near, did, cards, missed, isRead: alone.isRead };
   };
   it('is first of who is in the class in sight, and then of another one', () => {
     const { is, choices } = seen('Como está o Alisson?');
@@ -573,6 +579,42 @@ describe('a name as the microphone writes it', () => {
     'como está a série?',
     'o oitavo tirou 8',
   ])('is nobody in what is no name: %s', (heard) => expect(hard(heard).choices).toEqual([]));
+  it('says which name was heard, when it is of nobody, and none of what is no name', () => {
+    expect(hard('me fala sobre o Banixo')).toMatchObject({ is: 'doubt', missed: 'Banixo' });
+    expect(seen('Como está o Alisson?').missed).toBeUndefined();
+    expect(hear(['Abre o nono ano.'], 'heard', known, { last: null }).missed).toBeUndefined();
+  });
+  /** Drawn in an answer: two of the 9A and one of the 6A, on a page of no class. */
+  const DRAWN = { inSight: false, shown: ['{9A:3}', '{6A:3}', '{9A:5}'] };
+  it.each([
+    ['o 5', ['{9A:5}']],
+    ['me mostra o número 5', ['{9A:5}']],
+    ['abre o 3 do 6A', ['{6A:3}']],
+    ['e o aluno 3 do nono a?', ['{9A:3}']],
+    // Of two of them, the teacher says which.
+    ['o três', ['{9A:3}|{6A:3}']],
+  ])('is who has the number, of who is drawn: %s', (said, who) => {
+    for (const how of ['typed', 'heard'] as const)
+      expect(seen(said, how, DRAWN)).toMatchObject({ is: 'sure', who });
+  });
+  it('is of the trimester of the answer, and a number that is not there is something else', () => {
+    const last = made('quem tá abaixo no 2º trimestre?').did;
+    expect(seen('o 5', 'typed', { ...DRAWN, last }).did).toMatchObject({ when: '2' });
+    for (const said of ['o 9', 'o 5 tirou 8', 'os 5 melhores', '5', 'o 5 do 7A'])
+      expect([said, seen(said, 'typed', DRAWN).who]).toEqual([
+        said,
+        expect.not.arrayContaining(['{9A:5}']),
+      ]);
+  });
+  it('is first of who is drawn, and then of any of theirs, with the class', () => {
+    const two = { here: ['Gislan Reis'], there: ['Mikaelly Prado', 'Gislan Lima'], inSight: false };
+    expect(seen('como está o Gislan?', 'heard', two).who).toEqual(['{6A:2}|{9A:1}']);
+    const drawn = { ...two, shown: ['{9A:1}'] };
+    expect(seen('como está o Gislan?', 'heard', drawn).who).toEqual(['{9A:1}']);
+    expect(
+      seen('me fala sobre a Mirraeli', 'heard', drawn).choices.map(({ label }) => label),
+    ).toEqual(['Mikaelly, 6A']);
+  });
   it('has the grade of a name of two classes, once the teacher says which', () => {
     const two = { here: ['Gislan Reis'], there: ['Ana Prado', 'Gislan Lima'], inSight: false };
     for (const how of ['typed', 'heard'] as const) {

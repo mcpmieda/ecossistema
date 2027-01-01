@@ -90,33 +90,43 @@ for (const one of SOUNDS) {
     CHANGES[one.codePointAt(0)! * CODES + other.codePointAt(0)!] = changeOf(one, other);
 }
 const weightAt = (sounds: string, at: number) => WEIGHTS[sounds.codePointAt(at)!]!;
+function weightIn(sounds: string): number {
+  let all = 0;
+  for (let at = 0; at < sounds.length; at += 1) all += weightAt(sounds, at);
+  return all;
+}
+/** Two lines are enough for any two of them, and the same two serve all: a request is hundreds of comparisons. */
+const LONGEST = 256;
+const LINES = [new Float64Array(LONGEST + 1), new Float64Array(LONGEST + 1)] as const;
 /** How far some sounds are from others: 0 when they are the same, and 1 with nothing of them there, or when
  * it is more than `most` for sure. */
 export function apart(one: string, other: string, most = 1): number {
+  const [all, others] = [weightIn(one), weightIn(other)];
+  const longest = Math.max(all, others, 1);
+  if (Math.abs(all - others) > most * longest || other.length > LONGEST) return 1;
+  let [before, now]: readonly Float64Array[] = LINES;
   // From nothing to each piece of the other one.
-  let before = [0];
-  for (let at = 0; at < other.length; at += 1) before.push(before[at]! + weightAt(other, at));
-  let all = 0;
-  for (let at = 0; at < one.length; at += 1) all += weightAt(one, at);
-  const longest = Math.max(all, before.at(-1)!, 1);
-  if (Math.abs(all - before.at(-1)!) > most * longest) return 1;
+  before![0] = 0;
+  for (let at = 0; at < other.length; at += 1) before![at + 1] = before![at]! + weightAt(other, at);
   for (let from = 0; from < one.length; from += 1) {
-    const [row, weight] = [one.codePointAt(from)! * CODES, weightAt(one, from)];
-    let last = before[0]! + weight;
+    const row = one.codePointAt(from)! * CODES;
+    const weight = weightAt(one, from);
+    let last = before![0]! + weight;
     let least = last;
-    const now = [last];
+    now![0] = last;
     for (let to = 0; to < other.length; to += 1) {
+      const code = other.codePointAt(to)!;
       last = Math.min(
-        before[to]! + CHANGES[row + other.codePointAt(to)!]!,
-        before[to + 1]! + weight,
-        last + weightAt(other, to),
+        before![to]! + CHANGES[row + code]!,
+        before![to + 1]! + weight,
+        last + WEIGHTS[code]!,
       );
       least = Math.min(least, last);
-      now.push(last);
+      now![to + 1] = last;
     }
     // It only grows from here on.
     if (least > most * longest) return 1;
-    before = now;
+    [before, now] = [now, before];
   }
-  return before.at(-1)! / longest;
+  return before![other.length]! / longest;
 }

@@ -12,7 +12,7 @@ import {
 } from '../../src/teachers/home/answers';
 import { drawn } from '../../src/teachers/home/living/drawn';
 import { askIn, isOfTerm, LivingPage } from '../../src/teachers/home/living/page';
-import { openAnswer } from '../../src/teachers/home/living/steps';
+import { openAnswer, shownNow } from '../../src/teachers/home/living/steps';
 import { tabNow } from '../../src/teachers/home/pages';
 import { partToType } from '../../src/teachers/home/standing';
 import { classTerm, openSchool, SCHOOL, type Grades } from '../../src/teachers/school';
@@ -224,6 +224,27 @@ describe('the page of an answer', () => {
     await back();
     expect(onStage()).toBe(name);
     expect(screen.getByText('no mês: vale uma conversa')).toBeTruthy();
+  });
+  it('has the number in the call of each one, to be asked for by it', async () => {
+    await open(STUDENTS);
+    render(<LivingPage known={known()} onOpen={() => undefined} />);
+    const cards = [...document.querySelectorAll('.la-card')];
+    const calls = cards.map((card) => card.querySelector('.la-call')!.textContent);
+    // The class is over them, and only the number is here.
+    expect(calls).toEqual(
+      cards.map((card) => `nº ${card.getAttribute('data-who')!.split(' ')[1]}`),
+    );
+    expect(shownNow()).toEqual(
+      cards.map((card) => `{${card.getAttribute('data-who')!.replace(' ', ':')}}`),
+    );
+    cleanup();
+    // In the order of a list, with the class and apart from the place.
+    await open({ ...STUDENTS, of: 'sum', where: [], top: 4 });
+    render(<LivingPage known={known()} onOpen={() => undefined} />);
+    const [first] = document.querySelectorAll('.la-card');
+    const [label, number] = first!.getAttribute('data-who')!.split(' ');
+    expect(first!.querySelector('.la-call')!.textContent).toBe(`${label} · nº ${number}`);
+    expect(first!.querySelector('.la-name')!.textContent).toMatch(/^1º /u);
   });
   it('does not go back to an answer that gave way to the next before it was read', async () => {
     await open(CLASSES);
