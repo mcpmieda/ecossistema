@@ -43,6 +43,9 @@ export type FilesHand = {
   readonly isAtOnce: (text: string) => boolean;
   /** A file is open over the page: what is asked may be of it, before all else. */
   readonly hasOpen: () => boolean;
+  /** The folder that is open: how far down it is, and what the things in it are called; null of what others sent and of
+   * the bin. */
+  readonly folder: () => { readonly deep: number; readonly names: readonly string[] } | null;
   /** Nobody waits for a yes any more. */
   readonly drop: () => void;
 };

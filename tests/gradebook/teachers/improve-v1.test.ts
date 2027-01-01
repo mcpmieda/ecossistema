@@ -107,6 +107,12 @@ beforeEach(() =>
 afterAll(() => school.close());
 
 describe('why a request did not go well', () => {
+  it('keeps of the Nuvem the folder that was open, and takes what a page from before it sends', async () => {
+    const at = { page: 'nuvem', class: null, subject: null, folder: { deep: 2, many: 14 } };
+    const id = await keep({ moment: reads({ unknown: ['obséquio'] }, at) });
+    expect((await momentOf(id))!.at).toMatchObject(at);
+    expect((await momentOf(await keep()))!.at).not.toHaveProperty('folder');
+  });
   it('is found in the three that began it', async () => {
     await keep({
       text: 'desce um pouco para mim ver o restante',

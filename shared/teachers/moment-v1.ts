@@ -47,6 +47,9 @@ export type MomentV1 = {
     window: (typeof WINDOWS_V1)[number] | null;
     /** Of a file, how its name ends. */
     file: string | null;
+    /** Of the folder that is open in the Nuvem, how far down it is, from 0, and how much there is in it. Its name, and those
+     * of what is in it, are nowhere here. */
+    folder?: { deep: number; many: number } | null;
     waits: (typeof WAITS_V1)[number] | null;
   };
   /** Only of what the page did not understand. */

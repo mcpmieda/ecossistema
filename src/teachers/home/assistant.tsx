@@ -1149,11 +1149,13 @@ export function useAssistant({
     isInstead = false,
   }: Pick<Made, 'spoken' | 'isInstead'> = {}): Begun => {
     const isAsked = (answer.cards?.length ?? 0) > 0 && answer.line.endsWith('?');
+    const folder = filesHand()?.folder() ?? null;
     const now = momentNow(
       {
         known,
         page,
         student,
+        folder,
         waits: [
           ['grades', waits(latest.current)],
           ['activity', work.draft !== null],
@@ -1166,7 +1168,7 @@ export function useAssistant({
     const first = isInstead ? begun.current : null;
     begun.current = {
       moment: { ...now, at: first?.moment.at ?? now.at },
-      was: first?.was ?? { known, page, talk: talkBefore() },
+      was: first?.was ?? { known, page, talk: talkBefore(), names: folder?.names },
     };
     return { ...begun.current, at: performance.now() };
   };
@@ -2013,8 +2015,8 @@ export function useAssistant({
       written,
       answered: Math.round(performance.now() - at),
     } as const;
-    // The answer is there already: why the page did not know it is looked into while nobody waits. The files are not its.
-    const isToLearn = told.by !== 'page' && !file && page !== 'nuvem';
+    // The answer is there already: why the page did not know it is looked into while nobody waits.
+    const isToLearn = told.by !== 'page' && !file;
     after.begin(async (signal, before) => {
       const read = isToLearn ? await whyNot(text, was, signal).catch(() => null) : null;
       const told = { ...kept, moment: { ...moment, read }, instead: before && (await before) };

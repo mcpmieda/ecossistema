@@ -125,6 +125,18 @@ describe('the page as a request finds it', () => {
     expect([at.window, at.file]).toEqual(['file', 'pdf']);
     expect(JSON.stringify(at)).not.toContain('Camila');
   });
+  it('has of the folder that is open how far down it is and how much is in it, and no name', async () => {
+    const names = ['Revisão da Camila.docx', 'Provas'];
+    const moment = momentNow({ ...now, page: 'nuvem', folder: { deep: 2, names } });
+    expect(moment.at.folder).toEqual({ deep: 2, many: 2 });
+    expect(JSON.stringify(moment)).not.toMatch(/camila|revis/iu);
+    expect(momentNow(now).at).not.toHaveProperty('folder');
+    // A word of a file is no word to be learnt; another is.
+    const text = 'abre a revisão por obséquio';
+    const signal = AbortSignal.timeout(10_000);
+    expect((await whyNot(text, then, signal)).unknown).toEqual(['revisão', 'obséquio']);
+    expect((await whyNot(text, { ...then, names }, signal)).unknown).toEqual(['obséquio']);
+  });
   it('has some of what else was heard, and the silence of the live voice', () => {
     const others = ['abre o cesto a', ' ', 'b'.repeat(300), 'c', 'd'];
     expect(momentNow(now, { others }).voice).toEqual({

@@ -389,7 +389,7 @@ Em **Painel dos Professores › Assistente › O que melhorar** ficam os pedidos
 
 **Saíram de graça,** no alto, diz quantos dos pedidos falados e escritos da semana a própria página respondeu, e as barras mostram até 12 semanas: tocar numa traz o número dela. É por aí que se vê se as correções funcionam. Conta tudo o que foi à IA, também o que é mesmo dela, e o que ninguém entendeu; não conta cartão tocado, que sempre sai de graça, nem arquivo enviado (`freeWeeksV1`, em `asked-v1.ts`). A semana começa na segunda-feira. Doze é o que cabe inteiro nos 90 dias guardados.
 
-**O retrato** (`assistente_pedido.retrato`, `shared/teachers/moment-v1.ts`) é um campo só, de até 4 KB, na linha do pedido, e some com ela. Nada dele vai à IA.
+**O retrato** (`assistente_pedido.retrato`, `shared/teachers/moment-v1.ts`) é um campo só, de até 4 KB, na linha do pedido, e some com ela. Nada dele vai à IA. Na Nuvem, da pasta aberta vão só a profundidade e quantas coisas há nela, e do arquivo aberto, só o tipo: nome de pasta ou de arquivo nunca entra, nem como palavra desconhecida.
 
 | Parte | O que guarda | Onde nasce |
 |---|---|---|

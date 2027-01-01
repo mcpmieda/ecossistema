@@ -349,6 +349,7 @@ describe('what the robot writes for a lesson', () => {
       mayBeOfFiles: () => true,
       isAtOnce: () => false,
       hasOpen: () => true,
+      folder: () => null,
       drop: () => undefined,
     };
     lendHand(hand as never);

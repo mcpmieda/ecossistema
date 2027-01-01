@@ -562,6 +562,11 @@ export function useFilesRobot(files: Files): {
         );
       },
       hasOpen: () => now.current.open !== null,
+      folder: () => {
+        const { trail } = now.current;
+        const names = (trail && knownFolder(trail)?.items.map(({ name }) => name)) ?? [];
+        return trail && { deep: trail.ids.length, names };
+      },
       isAtOnce: (text) => {
         if (expected?.(text)) return true;
         const { open } = now.current;
