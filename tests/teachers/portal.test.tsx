@@ -510,7 +510,7 @@ describe('the robot’s field', () => {
       await ask('põe o 1 no fundo');
       await vi.waitFor(() => expect(said()).toMatch(/Posso mudar\?$/u), 3000);
       fireEvent.click(await screen.findByRole('button', { name: 'Sim, mudar' }));
-      await vi.waitFor(() => expect(said()).toMatch(/^Não consegui mudar/u), 3000);
+      await vi.waitFor(() => expect(said()).toMatch(/^Os lugares não foram gravados/u), 3000);
       expect(places()).toEqual(before);
     });
     it('is told to any teacher of the class, and changed only by a godparent', async () => {
