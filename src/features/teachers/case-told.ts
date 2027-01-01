@@ -78,8 +78,8 @@ const PAGES: Readonly<Record<string, readonly [the: 'a' | 'o' | 'as', name: stri
 /** "Notas do 6A", and "as Notas do 6A" or "nas Notas do 6A" with what goes before it. */
 function placeOf(page: string, label: string | null, before: '' | 'the' | 'in' = ''): string {
   const [the, name] = PAGES[page] ?? ['a', page];
-  const article = { '': '', the: `${the} `, in: `n${the} ` }[before];
-  return `${article}${name}${label ? ` do ${label}` : ''}`;
+  const article = { '': '', the, in: `n${the}` }[before];
+  return joined([article, name, label && `do ${label}`], ' ');
 }
 const screenOf = (where: string, at: MomentV1['at'] | undefined) =>
   joined([

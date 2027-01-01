@@ -56,9 +56,11 @@ function putsRight(text: string): boolean {
 /** Nobody waits for longer than this without noticing, for the page and for Claude, in ms. */
 const SLOW = { page: 2000, claude: 8000, nobody: 8000 } as const;
 
+/** Without who it is of, each as "{7A:12}". */
+const nobodyIn = (safe: string) => safe.replace(/\{[^{}]*\}/gu, ' ');
 /** What was said of a request, without who and which class: two that say the same have the same ones. */
 function gistOf(safe: string): ReadonlySet<string> {
-  const plain = wordsIn(safe.replace(/\{[^}]*\}/gu, ' ').replaceAll(HIDDEN_WORD_V1, ' '));
+  const plain = wordsIn(nobodyIn(safe).replaceAll(HIDDEN_WORD_V1, ' '));
   const all = plain.filter((word) => word.length > 2 && !/\d/u.test(word));
   const own = all.filter((word) => !isCommonV1(word));
   if (!all.length) return new Set([plain.join(' ')]);
@@ -128,7 +130,7 @@ export function reasonOfV1(one: KeptV1): ReasonV1 | null {
 }
 
 /** Word by word, whoever it is of. */
-const sayingOf = ({ safe }: KeptV1) => wordsIn(safe.text.replace(/\{[^}]*\}/gu, ' ')).join(' ');
+const sayingOf = ({ safe }: KeptV1) => wordsIn(nobodyIn(safe.text)).join(' ');
 /** What makes two requests of the same reason the same one, whatever they say. */
 const KINDS: Partial<Record<ReasonV1, (one: KeptV1) => string>> = {
   denied: ({ moment }) => moment!.read!.as!,
@@ -178,7 +180,7 @@ export function groupCasesV1(kept: readonly KeptV1[]): CaseGroupV1[] {
   }
   return groups
     .map(({ reason, all }): CaseGroupV1 => {
-      const cases = all.sort((a, b) => a.at - b.at).map(({ one }) => one);
+      const cases = [...all].sort((a, b) => a.at - b.at).map(({ one }) => one);
       const open = cases.filter(({ solvedAt }) => solvedAt === null);
       const shown = open.length ? open : cases;
       const solvedAt = cases.find((one) => one.solvedAt !== null)?.solvedAt ?? null;
