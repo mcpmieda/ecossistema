@@ -3,7 +3,13 @@ import type { RuntimeEnv } from '../../env';
 import { createSharedReadCacheV1 } from '../../http/shared-flight-v1';
 import { graphGroupsPortV1 } from './groups-graph-v1';
 
-export type TeacherAccountV1 = { id: string; name: string; email: string | null };
+export type TeacherAccountV1 = {
+  id: string;
+  name: string;
+  email: string | null;
+  /** Whether the account is on, when Microsoft says it. */
+  enabled?: boolean;
+};
 
 /** How long the group is waited for, and how long what it answered, or its silence, is kept. */
 const GROUP_WAIT_MS = 3_000;
@@ -26,7 +32,12 @@ export async function teachersGroupV1(env: RuntimeEnv): Promise<TeacherAccountV1
       const read = () => graphGroupsPortV1(env).members(group);
       return (await healthDeadlineV1(read, GROUP_WAIT_MS))
         .filter((member) => member.name)
-        .map(({ id, name, email }) => ({ id: id.toLowerCase(), name: name!, email }))
+        .map(({ id, name, email, enabled }) => ({
+          id: id.toLowerCase(),
+          name: name!,
+          email,
+          ...(enabled !== null && { enabled }),
+        }))
         .sort((left, right) => left.name.localeCompare(right.name, 'pt-BR'));
     },
     (outcome) => {

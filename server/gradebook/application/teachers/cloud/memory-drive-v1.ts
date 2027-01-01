@@ -190,8 +190,8 @@ export function memoryDriveV1(
           case 'copy': {
             const one = things.get(change.id);
             if (!one) return no('gone');
-            copyOf(one, change.into, free(change.into, one.name));
-            return yes(null);
+            const { id } = copyOf(one, change.into, free(change.into, one.name));
+            return { done: true, item: null, copying: id };
           }
           case 'remove': {
             const one = seen(change.id, change.tag);
@@ -204,6 +204,7 @@ export function memoryDriveV1(
         }
       });
     },
+    copied: async (id) => id,
     async startUpload(of) {
       const to = `https://envio.example.invalid/${key()}`;
       if ('id' in of) {

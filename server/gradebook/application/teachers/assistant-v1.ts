@@ -9,7 +9,7 @@ import {
   type AssistantModelV1,
   type AssistantRequestV1,
 } from '../../../../shared/teachers/assistant-v1';
-import { maskerV1, plainV1, REFS_V1 } from '../../../../shared/teachers/names-v1';
+import { maskerV1, PRIVATE_V1, plainV1, REFS_V1 } from '../../../../shared/teachers/names-v1';
 import { inDigitsV1 } from '../../../../shared/teachers/numbers-v1';
 import type {
   GradebookPostgresTransactionalPortV1,
@@ -392,7 +392,9 @@ const maskOf = ({ students, about, own }: SchoolV1, heard: boolean) => {
     here.filter(({ classId }) => own.has(classId)),
     students,
   ];
-  return maskerV1(circles, { refOf, heard });
+  const names = maskerV1(circles, { refOf, heard });
+  // What was read of a file in the Nuvem comes again in what was said before.
+  return (text: string) => names(text.replace(PRIVATE_V1, '(número ou e-mail)'));
 };
 
 /** The rules of the robot and, after them, what the school taught it, the same for every teacher. It is

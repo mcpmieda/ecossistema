@@ -10,8 +10,10 @@ import {
 import {
   readBinV1,
   readFolderV1,
+  readWholeV1,
   searchV1,
 } from '../../server/gradebook/application/teachers/cloud/cloud-v1';
+import { cloudItemV1 } from '../../server/gradebook/application/teachers/cloud/drive-v1';
 import type { CloudEntryV1 } from '../../server/gradebook/application/teachers/cloud/folders-v1';
 import {
   memoryDriveV1,
@@ -42,19 +44,41 @@ let drive: MemoryDriveV1;
 let folder: string;
 let bin: string | null = null;
 /** Where each thing in the bin came from. */
-let dropped: { item: string; nome: string; de: string }[] = [];
+let dropped: Record<string, string>[] = [];
+/** The folder the school shows to every teacher, and who put each thing in it by the portal. */
+let everybodys: string | null = null;
+const put = new Map<string, string>();
+const SENT = '33333333-3333-4333-8333-333333333333';
 /** The teacher's folder, over the server's own rules; only the database is not there. */
 const entry = (): CloudEntryV1 => ({
   env: { SESSION_SECRET: 'segredo-inventado' } as never,
   drive,
   database: {
-    query: async (sql: string) => (sql.includes('nuvem_lixeira') ? dropped : []),
+    query: async (sql: string, [first]: unknown[]) => {
+      if (sql.includes('nuvem_lixeira')) return dropped;
+      if (sql.includes('FROM gradebook.nuvem_envio')) return [{ item: everybodys, de: null }];
+      if (!sql.includes('nuvem_de_todos')) return [];
+      return (JSON.parse(first as string) as string[]).flatMap((item) => {
+        const oid = put.get(item);
+        return oid ? [{ item, oid, nome: oid.toUpperCase() }] : [];
+      });
+    },
     executeNative: async (sql: string, [first, id]: unknown[]) => {
       if (sql.includes('SET lixeira')) bin = id as string;
       if (sql.includes('INTO gradebook.nuvem_lixeira'))
-        dropped = (
-          JSON.parse(first as string) as { item: string; name: string; way: string }[]
-        ).map(({ item, name, way }) => ({ item, nome: name, de: way }));
+        dropped = (JSON.parse(first as string) as Record<string, string>[]).map(
+          ({ item, name, base, way, place }) => ({
+            item: item!,
+            nome: name!,
+            inicio: base!,
+            de: way!,
+            onde: place!,
+            quem: 'Helena',
+            at: new Date().toISOString(),
+          }),
+        );
+      if (sql.includes('INTO gradebook.nuvem_de_todos'))
+        for (const item of JSON.parse(first as string) as string[]) put.set(item, 'helena');
       return { rows: [], changes: 1 };
     },
   } as never,
@@ -66,7 +90,7 @@ const entry = (): CloudEntryV1 => ({
   bin,
   sends: true,
   robot: true,
-  mine: { ids: [folder], within: null, only: null, isReadOnly: false },
+  mine: { ids: [folder], within: null, only: null, changes: 'all', opens: true, hides: null },
 });
 /** What Claude was asked, and what it says for each. */
 const asked: CloudAskV1[] = [];
@@ -87,12 +111,20 @@ async function cloud(url: URL, options?: RequestInit): Promise<unknown> {
     if (has('lixeira')) return readBinV1(entry());
     if (has('enviados'))
       return {
-        received: [],
+        received: everybodys
+          ? [{ id: SENT, item: everybodys, name: 'DE TODOS', isFolder: true, by: null, to: null }]
+          : [],
         sent: [],
-        onDrive: { items: (await drive.look(lent)).items, isCut: true },
+        onDrive: {
+          items: (await drive.look(lent)).items.map((one) =>
+            cloudItemV1(one!, { canChange: false }),
+          ),
+          isCut: true,
+        },
         people: [{ oid: 'paulo', name: 'PAULO NUNES' }],
       };
     if (has('imagens')) return {};
+    if (has('inteira')) return readWholeV1(entry(), trail);
     if (has('versoes')) return [];
     return readFolderV1(entry(), trail);
   }
@@ -133,7 +165,10 @@ class Sending {
   async send(body: File) {
     const { searchParams } = this.url;
     const file = {
-      into: { from: 'minha', ids: searchParams.get('trilha')!.split('/').filter(Boolean) },
+      into: {
+        from: searchParams.get('em')!,
+        ids: searchParams.get('trilha')!.split('/').filter(Boolean),
+      },
       name: searchParams.get('nome')!,
       clash: searchParams.get('repetido') as CloudClashV1,
     };
@@ -176,6 +211,8 @@ beforeEach(async () => {
   localStorage.clear();
   closed = null;
   lent = [];
+  everybodys = null;
+  put.clear();
   bin = null;
   dropped = [];
   asked.length = 0;
@@ -314,6 +351,112 @@ it('has what the OneDrive shares with the teacher, to see and to copy, and nothi
     'Detalhes',
   ]);
 });
+it('takes what the teacher sends to a folder of everybody, and changes only that', async () => {
+  cleanup();
+  everybodys = drive.add(null, 'DE TODOS');
+  put.set(drive.add(everybodys, 'Gincana.docx', { bytes: new Uint8Array(9) }), 'paulo');
+  location.hash = '#nuvem/compartilhados';
+  render(<Portal now={NOW} onLeave={() => undefined} />);
+  fireEvent.click(await screen.findByRole('button', { name: /^DE TODOS/u }));
+  await screen.findByText(/Você muda só o que enviou/u);
+  const input = document.querySelector<HTMLInputElement>('.nv input[type=file]')!;
+  Object.defineProperty(input, 'files', {
+    value: [new File(['a'], 'Jogos.txt')],
+    configurable: true,
+  });
+  fireEvent.change(input);
+  await waitFor(() => expect(names()).toEqual(['Gincana.docx', 'Jogos.txt']));
+  const lines = () => [...document.querySelectorAll('.nv-by')].map((one) => one.textContent);
+  await waitFor(() => expect(lines()).toEqual(['Paulo', 'Você']));
+  const offered = async (name: string) => {
+    press(`Opções de ${name}`);
+    const options = (await screen.findAllByRole('menuitem')).map((one) => one.textContent);
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('menuitem')).toBeNull());
+    return options;
+  };
+  expect(await offered('Gincana.docx')).toEqual([
+    'Abrir',
+    'Baixar',
+    'Copiar para os meus',
+    'Detalhes',
+  ]);
+  expect(await offered('Jogos.txt')).toContain('ExcluirDel');
+  await say('exclui a gincana');
+  await screen.findByText(/É de outra pessoa/u);
+  await say('exclui os jogos');
+  await screen.findByText('Mandar Jogos.txt para a lixeira. Posso?');
+  await say('sim');
+  await waitFor(() => expect(names()).toEqual(['Gincana.docx']));
+});
+
+it('the robot puts a copy in the folder of everybody, tells what was deleted and brings it back', async () => {
+  cleanup();
+  everybodys = drive.add(null, 'DE TODOS');
+  render(<Portal now={NOW} onLeave={() => undefined} />);
+  await screen.findByText('Recados.txt');
+  fireEvent.click(screen.getByRole('button', { name: 'Escolher Lista.docx' }));
+  await say('manda esse arquivo pra todo mundo');
+  await screen.findByText(
+    /Pôr uma cópia de Lista\.docx em DE TODOS, que todos os professores veem/u,
+  );
+  expect([...drive.things.values()].filter(({ name }) => name === 'Lista.docx')).toHaveLength(1);
+  await say('sim');
+  await waitFor(() =>
+    expect([...drive.things.values()].filter(({ name }) => name === 'Lista.docx')).toHaveLength(2),
+  );
+  await say('exclui os recados');
+  await screen.findByText('Mandar Recados.txt para a lixeira. Posso?');
+  await say('sim');
+  await waitFor(() => expect(names()).not.toContain('Recados.txt'));
+  await say('o que eu apaguei hoje?');
+  await screen.findByText('Hoje: Recados.txt.');
+  await say('traz os recados de volta');
+  await screen.findByText('Trazer Recados.txt de volta para Meus arquivos. Posso?');
+  await say('sim');
+  await waitFor(() => expect(names()).toContain('Recados.txt'));
+  await say('abre a nuvem dos professores');
+  await screen.findByText(/Você muda só o que enviou/u);
+  // All of it was understood by the page.
+  expect(asked).toEqual([]);
+});
+
+it('downloads a whole folder, and says how much is too much', async () => {
+  const saved: string[] = [];
+  vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+    this: HTMLAnchorElement,
+  ) {
+    saved.push(`${this.download} ${new URL(this.href).searchParams.get('como')}`);
+  });
+  await choose('Provas', 'Baixar a pasta');
+  await screen.findByText('Baixando Provas.zip: 1 arquivo, 9 B.');
+  const exams = [...drive.things.values()].reverse().find(({ name }) => name === 'Provas')!.id;
+  for (let index = 0; index < 500; index += 1)
+    drive.add(exams, `${index}.txt`, { bytes: new Uint8Array(1) });
+  await choose('Provas', 'Baixar a pasta');
+  await screen.findByText(/Provas tem mais de 500 arquivos\. De uma vez, dá para baixar até 1 GB/u);
+  expect(saved).toEqual(['Provas.zip zip']);
+});
+
+it('opens the folder by itself when it comes, for who was waiting for it', async () => {
+  cleanup();
+  closed = { state: 'closed', reason: 'no-folder' };
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+  try {
+    render(<Portal now={NOW} onLeave={() => undefined} />);
+    await screen.findByText('Sua pasta ainda não chegou.');
+    fireEvent.click(screen.getByRole('radio', { name: 'Compartilhados' }));
+    await screen.findByRole('button', { name: 'Tentar de novo' });
+    fireEvent.click(screen.getByRole('radio', { name: 'Meus arquivos' }));
+    await screen.findByText(/aparece aqui sozinha/u);
+    closed = null;
+    await act(async () => vi.advanceTimersByTime(20_000));
+    await waitFor(() => expect(names()).toContain('Recados.txt'));
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 it('the robot does what it was told only after the yes, by a touch or a word', async () => {
   await say('exclui os recados');
   expect(await screen.findByText('Mandar Recados.txt para a lixeira. Posso?')).toBeTruthy();
@@ -327,6 +470,24 @@ it('the robot does what it was told only after the yes, by a touch or a word', a
   await waitFor(() => expect(names()).toContain('Leitura'));
   // All of it was understood by the page.
   expect(asked).toEqual([]);
+});
+
+it('the robot goes back on what it did, and says when it could not', async () => {
+  await say('cria uma pasta chamada leitura');
+  await screen.findByText('Criar a pasta Leitura aqui. Posso?');
+  await say('sim');
+  await waitFor(() => expect(names()).toContain('Leitura'));
+  const made = [...drive.things.values()].reverse().find(({ name }) => name === 'Leitura')!;
+  made.isLocked = true;
+  fireEvent.click(await screen.findByRole('button', { name: 'Desfazer' }));
+  await screen.findByText(/Não desfiz\. Está aberto em algum programa/u);
+  expect(names()).toContain('Leitura');
+  await say('exclui os recados');
+  await screen.findByText('Mandar Recados.txt para a lixeira. Posso?');
+  await say('sim');
+  await waitFor(() => expect(names()).not.toContain('Recados.txt'));
+  fireEvent.click(await screen.findByRole('button', { name: 'Desfazer' }));
+  await waitFor(() => expect(names()).toContain('Recados.txt'));
 });
 
 it('the robot reads a file to change it, shows what will be and writes only then', async () => {

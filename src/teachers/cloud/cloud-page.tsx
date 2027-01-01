@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import type {
   CloudFolderV1,
   CloudItemV1,
-  CloudPersonV1,
+  CloudSharedV1,
   CloudTrailV1,
 } from '../../../shared/teachers/cloud-v1';
 import { isInTestYearV1 } from '../../shared/test-year/test-year-v1';
@@ -16,10 +16,11 @@ import { isMine, keyOf, readShared, TOP, WHY } from './cloud-server';
 import { Empty } from './empty';
 import { Things, ThingsSkeleton, type Look } from './files';
 import { FolderBar, Found, NothingHere } from './folder-view';
-import { offerOfFolder, offerOfItems, optionsOf, saveAll, type Hands } from './options';
+import { offerOfFolder, offerOfItems, optionsOf, type Hands } from './options';
 import { BinPage, SharedPage } from './other-places';
 import { ProposalView } from './robot/proposal-view';
 import { useFilesRobot } from './robot/use-files-robot';
+import { saveAll, saveFolder } from './saving';
 import { chosenOf, useUploads, type Chosen as ChosenFile } from './uploads';
 import { UploadsTray } from './uploads-tray';
 import {
@@ -86,11 +87,13 @@ function Problem({
     return (
       <Empty
         title={
-          opened.reason === 'off'
-            ? 'A Nuvem ainda não foi ligada.'
-            : 'Sua pasta ainda não foi ligada.'
+          opened.reason === 'off' ? 'A Nuvem ainda não foi ligada.' : 'Sua pasta ainda não chegou.'
         }
-        about="Fale com a secretaria."
+        about={
+          opened.reason === 'off'
+            ? 'Fale com a secretaria.'
+            : 'Assim que a secretaria criar a pasta com o seu nome, ela aparece aqui sozinha.'
+        }
       />
     );
   if (opened?.state !== 'failed') return null;
@@ -144,7 +147,8 @@ function Sky() {
 type Keys = Readonly<{
   /** The folder is open, and nothing is over it. */
   isOn: boolean;
-  isOwn: boolean;
+  /** Whether the teacher puts things in it. */
+  isOpen: boolean;
   some: readonly CloudItemV1[];
   onAll: () => void;
   onNone: () => void;
@@ -154,24 +158,25 @@ type Keys = Readonly<{
   onName: () => void;
 }>;
 /** The keys of every file manager. */
-function useKeys({ isOn, isOwn, some, ...on }: Keys): void {
-  const latest = useRef({ isOn, isOwn, some, ...on });
-  latest.current = { isOn, isOwn, some, ...on };
+function useKeys(keys: Keys): void {
+  const latest = useRef(keys);
+  latest.current = keys;
   useEffect(() => {
     /** What each key does now; nothing when it does not apply. */
     const workOf = ({ key, ctrlKey, metaKey }: KeyboardEvent): (() => void) | undefined => {
       const now = latest.current;
+      const canChange = now.some.every((item) => item.canChange);
       const withCtrl: Record<string, () => void> = {
         a: now.onAll,
-        ...(now.isOwn && { v: now.onPaste }),
+        ...(now.isOpen && { v: now.onPaste }),
         ...(now.some.length && { c: () => now.onHold('copy') }),
-        ...(now.some.length && now.isOwn && { x: () => now.onHold('move') }),
+        ...(now.some.length && canChange && { x: () => now.onHold('move') }),
       };
       if (ctrlKey || metaKey) return withCtrl[key.toLowerCase()];
       const alone: Record<string, () => void> = {
         Escape: now.onNone,
-        ...(now.isOwn && { Delete: now.onDrop }),
-        ...(now.isOwn && now.some.length === 1 && { F2: now.onName }),
+        ...(canChange && { Delete: now.onDrop }),
+        ...(canChange && now.some.length === 1 && { F2: now.onName }),
       };
       return now.some.length ? alone[key] : undefined;
     };
@@ -186,16 +191,29 @@ function useKeys({ isOn, isOwn, some, ...on }: Keys): void {
     return () => removeEventListener('keydown', press);
   }, []);
 }
-/** Who there is to send to, asked for once; null while it is not known, or when the school has that off. */
-function usePeople(): readonly CloudPersonV1[] | null {
-  const [people, setPeople] = useState<readonly CloudPersonV1[] | null>(null);
+/** Who there is to send to, null when the school has that off, and the folders it shows to all: asked for once, when
+ * there is a folder of the teacher. */
+function useSchool(isWaiting: boolean) {
+  const [shared, setShared] = useState<CloudSharedV1 | null>(null);
   useEffect(() => {
-    readShared().then(
-      (shared) => setPeople(shared.people),
-      () => undefined,
+    if (!isWaiting) readShared().then(setShared, () => undefined);
+  }, [isWaiting]);
+  return {
+    people: shared?.people ?? null,
+    school: useMemo(() => shared?.received.filter(({ by }) => !by) ?? [], [shared]),
+  };
+}
+/** How often a teacher still without a folder is looked for one: it comes by itself once the school shares it. */
+const WAITING_MS = 20_000;
+function useWaiting(isWaiting: boolean, read: () => Promise<void>): void {
+  useEffect(() => {
+    if (!isWaiting) return;
+    const timer = setInterval(
+      () => document.visibilityState === 'visible' && void read(),
+      WAITING_MS,
     );
-  }, []);
-  return people;
+    return () => clearInterval(timer);
+  }, [isWaiting, read]);
 }
 
 /** The name of the page, where to look and, in a folder of the teacher, what to make in it. */
@@ -301,23 +319,34 @@ function FolderContent({
   onMenu: (item: CloudItemV1, at: Element) => void;
 }>) {
   const { look, chosen, landing, onSeen, onMenu } = things;
-  const isOwn = isMine(trail);
   if (!folder) return <ThingsSkeleton look={look} />;
   if (search.isOn) return <Found search={search} at={trail} top={top} onOpen={hands.onOpen} />;
+  const isOpen = !folder.isReadOnly;
+  const isOfAll = isOpen && !isMine(trail);
+  const rule = isOfAll ? (
+    <p className="nv-rule">Todos os professores veem esta pasta. Você muda só o que enviou.</p>
+  ) : null;
   if (!items.length)
-    return <NothingHere isOwn={isOwn} phone={phone} onChoose={() => hands.onChoose('files')} />;
+    return (
+      <>
+        {rule}
+        <NothingHere isOpen={isOpen} phone={phone} onChoose={() => hands.onChoose('files')} />
+      </>
+    );
   return (
     <>
+      {rule}
       <Things
         items={items}
         look={look}
         label="Arquivos"
+        isOfAll={isOfAll}
         chosen={chosen}
         onSeen={onSeen}
         onOpen={(item) => hands.onOpen(item, trail)}
         onExpect={(item) => expect(trailOf(trail, item))}
         onMenu={onMenu}
-        {...(isOwn && {
+        {...(isOpen && {
           onDragStart: landing.start,
           dropOn: (item: CloudItemV1) => landing.on(trailOf(trail, item), item.id),
         })}
@@ -337,7 +366,8 @@ function seenOf(trail: CloudTrailV1 | null, opened: ReturnType<typeof useFolder>
     isOwn,
     top: isOwn ? 'Meus arquivos' : 'Compartilhados',
     folder,
-    isMaking: isOwn && folder !== null,
+    /** Whether the teacher puts things in it. */
+    isOpen: folder?.isReadOnly === false,
     /** The folder on the page, when nothing keeps it from being seen. */
     shown: opened && !folder ? null : trail,
   };
@@ -352,18 +382,22 @@ export function CloudPage({
   const trail = place.at === 'folder' ? place.trail : null;
   const state = useFolder(trail);
   const { opened, read, patch } = state;
-  const { isOwn, top, folder, isMaking, shown } = seenOf(trail, opened);
+  const { isOwn, top, folder, isOpen, shown } = seenOf(trail, opened);
   const [look, setLook] = useKept<Look>(KEPT.look, ['tiles', 'lines']);
   const [sort, setSort] = useKept<Sort>(KEPT.sort, ['name', 'new', 'size']);
   const items = useMemo(() => sorted(folder?.items ?? [], sort), [folder, sort]);
   const chosen = useChosen(items, trail && keyOf(trail));
   const see = usePictures(trail);
-  const people = usePeople();
+  const isWaiting = opened?.state === 'closed' && opened.reason === 'no-folder';
+  useWaiting(isWaiting, read);
+  const { people, school } = useSchool(isWaiting);
   const search = useSearch(trail);
   const doing = useDoing({ trail, folder: state, onTell });
   const [asking, setAsking] = useState<Asking | null>(null);
   const [viewed, setViewed] = useState<Opened | null>(null);
   const [held, setHeld] = useState<Held | null>(null);
+  /** How many times the robot changed something: what is in the bin is read again. */
+  const [turn, setTurn] = useState(0);
   const files = useRef<HTMLInputElement>(null);
   const folders = useRef<HTMLInputElement>(null);
   const uploads = useUploads((into, item) => {
@@ -399,20 +433,31 @@ export function CloudPage({
     setViewed(null);
     void doing.drop(some, from);
   };
+  const tells = { onDone: (line: string) => doing.setDone({ line }), onTell };
   const hands: Hands = {
+    ...tells,
     phone,
     sends: people !== null,
     held: held?.items ?? null,
     onOpen: open,
     onAsk: setAsking,
     onDrop: drop,
-    onDone: (line) => doing.setDone({ line }),
-    onTell,
+    onSave: (some, from) => void saveAll(some, from, tells),
+    onSaveHere: () => void saveFolder(trail!, where.at(-1)!, tells),
     onPaste: paste,
     onRead: () => void read(),
     onChoose: (what) => (what === 'files' ? files : folders).current?.click(),
   };
-  const offerHere = () => offerOfFolder({ name: where.at(-1)!, count: items.length, isOwn }, hands);
+  const offerHere = () =>
+    offerOfFolder(
+      {
+        name: where.at(-1)!,
+        count: items.length,
+        isOpen,
+        isInOffice: typeof folder?.web === 'string',
+      },
+      hands,
+    );
   const offerOf = (item: CloudItemV1) => offerOfItems(withChosen(item), trail!, hands);
   const { page, onContextMenu, openUnder, menu } = usePageMenu((target) => {
     const id = target.closest<HTMLElement>('.nv-folder [data-item]')?.dataset.item;
@@ -420,20 +465,28 @@ export function CloudPage({
     return item ? offerOf(item) : offerHere();
   }, onTell);
   const robot = useFilesRobot({
+    ...tells,
     trail,
     items,
     where,
     open: viewed?.item ?? null,
+    chosen: chosen.chosen,
     people,
+    school,
+    isOpen,
     onOpen: (item) => open(item, trail!),
     onGo: goTo,
     onFind: search.setText,
-    onSave: (some) => saveAll(some, trail!),
-    onChanged: () => void read(),
+    onSave: (some) => hands.onSave(some, trail!),
+    onSaveHere: hands.onSaveHere,
+    onChanged: () => {
+      setTurn((was) => was + 1);
+      void read();
+    },
   });
   useKeys({
     isOn: trail !== null && !viewed && !asking,
-    isOwn,
+    isOpen,
     some: chosen.chosen,
     onAll: chosen.all,
     onNone: chosen.none,
@@ -461,6 +514,7 @@ export function CloudPage({
             trail={shown}
             way={way}
             top={top}
+            isOpen={isOpen}
             chosen={chosen}
             options={chosen.chosen.length ? optionsOf(chosen.chosen, shown, hands) : []}
             held={held?.items ?? null}
@@ -488,7 +542,7 @@ export function CloudPage({
         </>
       ) : null}
       {place.at === 'shared' ? <SharedPage onOpen={open} onTell={onTell} /> : null}
-      {place.at === 'bin' ? <BinPage onTell={onTell} /> : null}
+      {place.at === 'bin' ? <BinPage key={turn} onTell={onTell} /> : null}
     </>
   );
   /** What is over the page: a file, and what is asked. */
@@ -520,6 +574,7 @@ export function CloudPage({
           folder={state}
           doing={doing}
           people={people}
+          school={school}
           onChanged={(item) => setViewed((was) => was && item && { ...was, item })}
           onClose={() => setAsking(null)}
         />
@@ -532,12 +587,12 @@ export function CloudPage({
       className="nv"
       data-at={place.at}
       onContextMenu={trail ? onContextMenu : undefined}
-      {...(trail && isMaking && landing.on(trail, 'page'))}
+      {...(trail && isOpen && landing.on(trail, 'page'))}
     >
       <Head
         at={trail && !isOwn ? 'shared' : place.at}
         search={shown && search}
-        onNew={isMaking ? (button) => openUnder(offerHere(), button) : undefined}
+        onNew={isOpen ? (button) => openUnder(offerHere(), button) : undefined}
         onSend={() => hands.onChoose('files')}
       />
       <div className="nv-folder" aria-busy={state.isReading}>
