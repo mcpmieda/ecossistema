@@ -149,6 +149,7 @@ function toldOf(action: AssistantActionV1, known: Known, named: SchoolClass | nu
       return { line: '', work: action };
     // The page goes there, or saves what waits, by itself (`moved` and `confirmed`, in `assistant.tsx`).
     case 'move':
+    case 'press':
     case 'save':
       return { line: '' };
     case 'aloud':
