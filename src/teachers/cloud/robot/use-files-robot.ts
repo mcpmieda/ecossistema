@@ -68,6 +68,8 @@ type Files = {
   /** All there is in the folder on the page. */
   onSaveHere: () => void;
   onChanged: () => void;
+  onDone: (line: string) => void;
+  onTell: (line: string) => void;
 };
 
 const AT_MOST = {
@@ -108,7 +110,8 @@ const listed = (names: readonly string[]) => {
   const shown = names.slice(0, names.length > TOLD ? TOLD : names.length - 1 || 1);
   const rest = names.length - shown.length;
   if (!rest) return shown.join(', ');
-  return `${shown.join(', ')} e ${rest === 1 ? names.at(-1)! : `mais ${rest}`}`;
+  const more = rest === 1 ? names.at(-1)! : `mais ${rest}`;
+  return `${shown.join(', ')} e ${more}`;
 };
 /** A line of a new document without the marks that say what it is: a title, or one of a list. */
 const asSeen = (line: string) => line.replace(/^# /u, '').replace(/^- /u, '• ');
@@ -172,9 +175,20 @@ export function useFilesRobot(files: Files): { proposal: Proposal | null; drop: 
         },
       ],
     });
-    const undoing = (request: CloudChangeV1): NonNullable<FilesAnswer['undo']> => ({
+    const undoing = (
+      request: () => CloudChangeV1 | Promise<CloudChangeV1>,
+    ): NonNullable<FilesAnswer['undo']> => ({
       label: 'Desfazer',
-      act: () => void ask(request).then(now.current.onChanged, now.current.onChanged),
+      act: async () => {
+        const { onDone, onTell, onChanged } = now.current;
+        try {
+          await ask(await request());
+          onDone('Desfeito.');
+        } catch (cause) {
+          onTell(`Não desfiz. ${whyOf(cause)}`);
+        }
+        onChanged();
+      },
     });
     const trails = (some: readonly CloudItemV1[], from: CloudTrailV1) =>
       some.map(({ id }) => under(from, id));
@@ -211,7 +225,11 @@ export function useFilesRobot(files: Files): { proposal: Proposal | null; drop: 
           return {
             line: `${many(some)}: ${isMove ? 'agora' : 'cópia'} em ${name}.`,
             ...(isMove && {
-              undo: undoing({ operation: 'move', items: trails(some, target), into: trail }),
+              undo: undoing(() => ({
+                operation: 'move',
+                items: trails(some, target),
+                into: trail,
+              })),
             }),
           };
         },
@@ -242,18 +260,16 @@ export function useFilesRobot(files: Files): { proposal: Proposal | null; drop: 
       const told = line || `Muda ${count} de ${item.name}.`;
       return before(`${told} Posso salvar?`, 'Sim, salvar', cost, async () => {
         await writeOver(at, item.version, made, true);
+        // The one just written, and the one before it: what somebody else saves after it is not for this to undo.
+        const versions = readVersions(at);
+        versions.catch(() => undefined);
         return {
           line: `${item.name}: salvo.`,
-          undo: {
-            label: 'Desfazer',
-            act: () =>
-              void readVersions(at)
-                .then(
-                  ([, previous]) =>
-                    previous && ask({ operation: 'version', at, version: previous.id }),
-                )
-                .then(now.current.onChanged, now.current.onChanged),
-          },
+          undo: undoing(async () => {
+            const [written, previous] = await versions;
+            if (!written || !previous) throw new CloudError('gone');
+            return { operation: 'version', at, version: previous.id, over: written.id };
+          }),
         };
       });
     }
@@ -291,7 +307,7 @@ export function useFilesRobot(files: Files): { proposal: Proposal | null; drop: 
         );
         return {
           line: `${item.name}: criado.`,
-          undo: undoing({ operation: 'drop', items: [under(trail, item.id)] }),
+          undo: undoing(() => ({ operation: 'drop', items: [under(trail, item.id)] })),
         };
       });
     }
@@ -403,7 +419,7 @@ export function useFilesRobot(files: Files): { proposal: Proposal | null; drop: 
           line: `Pasta ${name} criada.`,
           ...(made?.done &&
             made.item && {
-              undo: undoing({ operation: 'drop', items: [under(trail, made.item.id)] }),
+              undo: undoing(() => ({ operation: 'drop', items: [under(trail, made.item.id)] })),
             }),
         };
       });
@@ -418,7 +434,7 @@ export function useFilesRobot(files: Files): { proposal: Proposal | null; drop: 
         await ask({ operation: 'rename', at, name: asked });
         return {
           line: `Agora é ${asked}.`,
-          undo: undoing({ operation: 'rename', at, name: item.name }),
+          undo: undoing(() => ({ operation: 'rename', at, name: item.name })),
         };
       });
     }
@@ -428,7 +444,7 @@ export function useFilesRobot(files: Files): { proposal: Proposal | null; drop: 
         await ask({ operation: 'drop', items: trails(some, trail) });
         return {
           line: `${many(some)}: na lixeira.`,
-          undo: undoing({ operation: 'restore', ids: some.map(({ id }) => id) }),
+          undo: undoing(() => ({ operation: 'restore', ids: some.map(({ id }) => id) })),
         };
       });
     }

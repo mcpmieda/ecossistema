@@ -441,6 +441,19 @@ describe('what a teacher changes', () => {
       );
     expect([await over(list.version), await over(list.version)]).toEqual([['done'], ['changed']]);
     expect(await (await content(IS.helena, mine(at.tests, list.id))).text()).toBe('três');
+    // What the robot wrote is undone only while nobody saved after it.
+    const undo = async (over: string) =>
+      reasons(
+        await change(IS.helena, {
+          operation: 'version',
+          at: mine(at.tests, list.id),
+          version: '1.0',
+          over,
+        }),
+      );
+    const [last] = await drive.versions(list.id);
+    expect([await undo('1.0'), await undo(last!.id)]).toEqual([['changed'], ['done']]);
+    expect(await (await content(IS.helena, mine(at.tests, list.id))).text()).toBe('um');
     expect(
       reasons((await (await put(IS.helena, 'nome=vazio.txt', text(''))).json()) as CloudAnswerV1),
     ).toEqual(['empty']);

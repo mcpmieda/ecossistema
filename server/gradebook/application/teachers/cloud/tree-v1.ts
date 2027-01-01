@@ -80,25 +80,41 @@ async function openedV1(drive: TeachersDriveV1, item: DriveItemV1): Promise<Resp
   // Once more: with one file missing all of it is lost.
   return drive.open(item, null).catch(() => drive.open(item, null));
 }
-async function* partsV1(
-  drive: TeachersDriveV1,
-  things: readonly InTreeV1[],
-): AsyncGenerator<Bytes> {
+/** The content of each file in its turn, asked for a little before. */
+function contentsV1(drive: TeachersDriveV1, things: readonly InTreeV1[]) {
   const early = new Map<string, Promise<Bytes>>();
-  const list: Bytes[] = [];
-  let at = 0;
-  for (const [index, { item, path }] of things.entries()) {
-    for (const { item: next } of things.slice(index, index + 1 + AHEAD)) {
-      if (next.kind !== 'file' || next.size > SMALL || early.has(next.id)) continue;
-      const whole = openedV1(drive, next).then(
+  return async function* contentV1(index: number): AsyncGenerator<Bytes> {
+    for (const { item } of things.slice(index, index + 1 + AHEAD)) {
+      if (item.kind !== 'file' || item.size > SMALL || early.has(item.id)) continue;
+      const whole = openedV1(drive, item).then(
         async (file) => new Uint8Array(await file.arrayBuffer()),
       );
       // It is only known to have failed when its turn comes.
       whole.catch(() => undefined);
-      early.set(next.id, whole);
+      early.set(item.id, whole);
     }
-    const isFile = item.kind === 'file';
-    const name = new TextEncoder().encode(isFile ? path : `${path}/`);
+    const { item } = things[index]!;
+    const whole = early.get(item.id);
+    early.delete(item.id);
+    if (whole) yield whole;
+    if (whole || item.kind !== 'file') return;
+    const reader = (await openedV1(drive, item)).body!.getReader();
+    try {
+      for (let part = await reader.read(); !part.done; part = await reader.read()) yield part.value;
+    } finally {
+      await reader.cancel().catch(() => undefined);
+    }
+  };
+}
+async function* partsV1(
+  drive: TeachersDriveV1,
+  things: readonly InTreeV1[],
+): AsyncGenerator<Bytes> {
+  const contentV1 = contentsV1(drive, things);
+  const list: Bytes[] = [];
+  let at = 0;
+  for (const [index, { item, path }] of things.entries()) {
+    const name = new TextEncoder().encode(item.kind === 'file' ? path : `${path}/`);
     const stamp = stampV1(item.changedAt);
     const about = (view: DataView, from: number) => {
       view.setUint16(from, 20, true);
@@ -116,23 +132,10 @@ async function* partsV1(
       name,
     );
     let [check, size] = [0, 0];
-    const whole = early.get(item.id);
-    if (whole) {
-      const bytes = await whole;
-      early.delete(item.id);
-      [check, size] = [crc32V1(bytes), bytes.length];
-      if (size) yield bytes;
-    } else if (isFile) {
-      const reader = (await openedV1(drive, item)).body!.getReader();
-      try {
-        for (let part = await reader.read(); !part.done; part = await reader.read()) {
-          check = crc32V1(part.value, check);
-          size += part.value.length;
-          yield part.value;
-        }
-      } finally {
-        await reader.cancel().catch(() => undefined);
-      }
+    for await (const bytes of contentV1(index)) {
+      check = crc32V1(bytes, check);
+      size += bytes.length;
+      if (bytes.length) yield bytes;
     }
     const sizes = (view: DataView, from: number) => {
       view.setUint32(from, check, true);

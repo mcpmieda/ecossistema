@@ -128,7 +128,7 @@ async function withInsideV1(
   things: readonly Pick<DriveItemV1, 'id' | 'kind'>[],
 ): Promise<string[]> {
   const inside = await Promise.all(
-    things.map(({ id, kind }) => (kind === 'folder' ? treeV1(drive, id) : null)),
+    things.map(async ({ id, kind }) => (kind === 'folder' ? treeV1(drive, id) : null)),
   );
   return [
     ...things.map(({ id }) => id),
@@ -236,7 +236,9 @@ const copy: DoV1<'copy'> = async (entry, { items, into }, tell) => {
   if (before !== null) {
     // shortcut: a copy that takes longer than is waited for stays as of nobody, and only the school deletes it.
     const ids = await Promise.all(
-      results.map((one) => (one.done && one.copying ? entry.drive.copied(one.copying) : null)),
+      results.map(async (one) =>
+        one.done && one.copying ? entry.drive.copied(one.copying) : null,
+      ),
     );
     const made = things.flatMap(({ kind }, index) => {
       const id = ids[index];
@@ -420,9 +422,12 @@ const unsend: DoV1<'unsend'> = async ({ database, oid }, { id }, tell) => {
   return doneV1([{ done: true, item: null }]);
 };
 
-const goToVersion: DoV1<'version'> = async (entry, { at, version }, tell) => {
+const goToVersion: DoV1<'version'> = async (entry, { at, version, over }, tell) => {
   const { item } = (await theirThingsV1(entry, [at]))[0]!;
   if (item.kind !== 'file') throw new CloudRefusedV1('gone');
+  // Somebody saved it after what is being undone: that is not for this to take.
+  if (over !== undefined && (await entry.drive.versions(item.id))[0]?.id !== over)
+    throw new CloudRefusedV1('changed');
   const results = await entry.drive.change([{ kind: 'version', id: item.id, version }]);
   if (results[0]!.done) await tell([{ kind: 'version', name: item.name }]);
   return doneV1(results.map((result) => outcomeV1(result)));

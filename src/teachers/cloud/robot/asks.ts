@@ -11,12 +11,12 @@ import { ZIP_LIMIT } from '../saving';
  * anything else in it is not for here; what only shows may have more around it.
  */
 const AROUND = new RegExp(
-  `\\b(?:${[
+  String.raw`\b(?:${[
     'robo(?:zinho)?|por favor|por gentileza|faz favor|entao|olha|tipo|assim|ne|hein|viu|eh?|ah|oi|ei|ai|la|aqui',
     '(?:pra|para) mim|(?:sera que|tem como|sabe(?:ria)?|diz(?:er)?|meu deus)|me|pode(?:ria)?|consegue|voce|vc|eu|vamos',
     'quero|queria|gostaria de|preciso|agora|ligeiro|rapid(?:o|inho)|ajudar? a|por ultimo|de uma vez',
     'no (?:meu )?(?:computador|celular|pc|notebook)|que (?:eu )?vou .*$',
-  ].join('|')})\\b`,
+  ].join('|')})\b`,
   'gu',
 );
 /** "O 7º A" is written 7A in the name of a file. */
@@ -62,14 +62,21 @@ const GIVE = [
   whole(`(.+?) que ${ALL} vejam?(?: ${GIVES})?`),
 ];
 
+const KINDS =
+  'arquivos?|documentos?|pastas?|planilhas?|apresentac(?:ao|oes)|slides?|fotos?|imagens?|pdf|textos?|videos?';
+const THIS = 'ess[ea]s?|est[ea]s?|aquel[ea]s?|[oa]s?|uma?';
 /** "Essa", "o arquivo", "ele": the one that is open or chosen. */
-const ITSELF =
-  /^(?:(?:ess[ea]s?|est[ea]s?|isso|isto|el[ea]s?|[oa]s?|um|uma|aquel[ea]s?|ultim[oa]|arquivos?|documentos?|pastas?|planilhas?|slides?|fotos?|imagens?|pdf|textos?|videos?|negocio|trem|coisa|abert[oa]|escolhid[oa]s?|mesm[oa])(?: |$))+$/u;
+const ITSELF = new RegExp(
+  `^(?:(?:${THIS}|${KINDS}|isso|isto|el[ea]s?|ultim[oa]|negocio|trem|coisa|abert[oa]|escolhid[oa]s?|mesm[oa])(?: |$))+$`,
+  'u',
+);
 /** What goes around a name, and is not of it. */
-const BEFORE =
-  /^(?:(?:[oa]s?|ess[ea]|est[ea]|aquel[ea]|meus?|minhas?|uma?|copia|arquivos?|documentos?|pasta|planilha|apresentacao|slides?|fotos?|imagem|pdf|textos?|videos?|chamad[oa]|de|do|da|dos|das) )+/u;
-const AFTER =
-  / (?:inteir[oa]s?|inteirinh[oa]|complet[oa]s?|tod[oa]s?|todinh[oa]|tudo|de volta|(?:que )?(?:esta |ta )?abert[oa])$/u;
+const BEFORE = new RegExp(
+  `^(?:(?:${THIS}|${KINDS}|meus?|minhas?|copia|chamad[oa]|d[aeo]s?) )+`,
+  'u',
+);
+const WHOLE = 'inteir[oa]s?|inteirinh[oa]|complet[oa]s?|tod[oa]s?|todinh[oa]|tudo';
+const AFTER = new RegExp(` (?:${WHOLE}|de volta|(?:que )?(?:esta |ta )?abert[oa])$`, 'u');
 /** How a name is told in the middle of a request; '' when it is the one at hand. */
 export const nameIn = (words: string): string => {
   const plain = words.replace(AFTER, '');
@@ -84,7 +91,7 @@ const SAVE_ALL = whole(
 const DELETED =
   '(?:apaguei|exclui|deletei|removi|joguei fora|apagamos|apagaram|excluiram|deletaram|(?:foi |tem )?(?:apagado|excluido|deletado|jogado fora))';
 const DROPPED = within(
-  `(?:^|\\b)(?:o que|quais?|que arquivos?|cade|mostra|lista|tem alguma coisa|alguma coisa).*(?:${DELETED}|(?:na|pra|para a|dentro da) (?:minha )?lixeira)|${DELETED} alguma coisa`,
+  String.raw`(?:^|\b)(?:o que|quais?|que arquivos?|cade|mostra|lista|tem alguma coisa|alguma coisa).*(?:${DELETED}|(?:na|pra|para a|dentro da) (?:minha )?lixeira)|${DELETED} alguma coisa`,
 );
 /** Each with the name after or before; `traz` is also of other things, and is only taken with "de volta". */
 const BACK = [

@@ -44,7 +44,7 @@ let drive: MemoryDriveV1;
 let folder: string;
 let bin: string | null = null;
 /** Where each thing in the bin came from. */
-let dropped: { item: string; nome: string; inicio: string; de: string }[] = [];
+let dropped: Record<string, string>[] = [];
 /** The folder the school shows to every teacher, and who put each thing in it by the portal. */
 let everybodys: string | null = null;
 const put = new Map<string, string>();
@@ -66,9 +66,17 @@ const entry = (): CloudEntryV1 => ({
     executeNative: async (sql: string, [first, id]: unknown[]) => {
       if (sql.includes('SET lixeira')) bin = id as string;
       if (sql.includes('INTO gradebook.nuvem_lixeira'))
-        dropped = (
-          JSON.parse(first as string) as { item: string; name: string; base: string; way: string }[]
-        ).map(({ item, name, base, way }) => ({ item, nome: name, inicio: base, de: way }));
+        dropped = (JSON.parse(first as string) as Record<string, string>[]).map(
+          ({ item, name, base, way, place }) => ({
+            item: item!,
+            nome: name!,
+            inicio: base!,
+            de: way!,
+            onde: place!,
+            quem: 'Helena',
+            at: new Date().toISOString(),
+          }),
+        );
       if (sql.includes('INTO gradebook.nuvem_de_todos'))
         for (const item of JSON.parse(first as string) as string[]) put.set(item, 'helena');
       return { rows: [], changes: 1 };
@@ -82,7 +90,7 @@ const entry = (): CloudEntryV1 => ({
   bin,
   sends: true,
   robot: true,
-  mine: { ids: [folder], within: null, only: null, changes: 'all', opens: true },
+  mine: { ids: [folder], within: null, only: null, changes: 'all', opens: true, hides: null },
 });
 /** What Claude was asked, and what it says for each. */
 const asked: CloudAskV1[] = [];
@@ -422,7 +430,7 @@ it('downloads a whole folder, and says how much is too much', async () => {
   });
   await choose('Provas', 'Baixar a pasta');
   await screen.findByText('Baixando Provas.zip: 1 arquivo, 9 B.');
-  const exams = [...drive.things.values()].findLast(({ name }) => name === 'Provas')!.id;
+  const exams = [...drive.things.values()].reverse().find(({ name }) => name === 'Provas')!.id;
   for (let index = 0; index < 500; index += 1)
     drive.add(exams, `${index}.txt`, { bytes: new Uint8Array(1) });
   await choose('Provas', 'Baixar a pasta');
@@ -443,7 +451,7 @@ it('opens the folder by itself when it comes, for who was waiting for it', async
     await screen.findByText(/aparece aqui sozinha/u);
     closed = null;
     await act(async () => vi.advanceTimersByTime(20_000));
-    await screen.findByText('Recados.txt');
+    await waitFor(() => expect(names()).toContain('Recados.txt'));
   } finally {
     vi.useRealTimers();
   }
@@ -462,6 +470,24 @@ it('the robot does what it was told only after the yes, by a touch or a word', a
   await waitFor(() => expect(names()).toContain('Leitura'));
   // All of it was understood by the page.
   expect(asked).toEqual([]);
+});
+
+it('the robot goes back on what it did, and says when it could not', async () => {
+  await say('cria uma pasta chamada leitura');
+  await screen.findByText('Criar a pasta Leitura aqui. Posso?');
+  await say('sim');
+  await waitFor(() => expect(names()).toContain('Leitura'));
+  const made = [...drive.things.values()].reverse().find(({ name }) => name === 'Leitura')!;
+  made.isLocked = true;
+  fireEvent.click(await screen.findByRole('button', { name: 'Desfazer' }));
+  await screen.findByText(/Não desfiz\. Está aberto em algum programa/u);
+  expect(names()).toContain('Leitura');
+  await say('exclui os recados');
+  await screen.findByText('Mandar Recados.txt para a lixeira. Posso?');
+  await say('sim');
+  await waitFor(() => expect(names()).not.toContain('Recados.txt'));
+  fireEvent.click(await screen.findByRole('button', { name: 'Desfazer' }));
+  await waitFor(() => expect(names()).toContain('Recados.txt'));
 });
 
 it('the robot reads a file to change it, shows what will be and writes only then', async () => {

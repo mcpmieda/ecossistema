@@ -138,7 +138,8 @@ export type CloudChangeV1 =
   | { operation: 'erase'; ids: readonly string[] }
   | { operation: 'send'; at: CloudTrailV1; to: readonly string[] }
   | { operation: 'unsend'; id: string }
-  | { operation: 'version'; at: CloudTrailV1; version: string }
+  /** Back to one of before; with `over`, only while that is the last one. */
+  | { operation: 'version'; at: CloudTrailV1; version: string; over?: string }
   /** A file larger than one part: where its parts go. */
   | { operation: 'upload'; into: CloudTrailV1; name: string; size: number; clash: CloudClashV1 };
 /** The robot did it, asked by the teacher. */

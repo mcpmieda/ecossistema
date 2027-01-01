@@ -30,8 +30,10 @@ const WHO_DID = / (?:foi (?:mudad|alterad|enviad|mandad|colocad|feit)[oa] por|e 
 /** A whole request, in any of these ways. */
 const whole = (...ways: string[]) => new RegExp(`^(?:${ways.join('|')})$`, 'u');
 const GOES = (words: string) => `(?:(?:abr|mostr|ver|vai|ir|volt)[a-z]*(?: (?:${words}))* )?`;
+const MAKES = 'cri(?:a|ar|e)|faz(?:er)?|nova|abre';
+const NAMED = 'chamada|com (?:o )?nome(?: de)?|de nome|que se chama|para|pra|d[aeo]s?';
 const FOLDER = new RegExp(
-  `^(?:cri(?:a|ar|e)|faz(?:er)?|nova|abre)(?: (?:uma|a|outra|nova|ai|aqui))* ?pasta(?: nova)?(?: (?:chamada|com (?:o )?nome(?: de)?|de nome|que se chama|para|pra|de|do|da|dos|das))* (.+)$`,
+  `^(?:${MAKES})(?: (?:uma|a|outra|nova))* ?pasta(?: nova)?(?: (?:${NAMED}))* (.+)$`,
   'u',
 );
 const BIN = whole(`${GOES('a|para|pra|na|minha')}(?:minha )?lixeira`);
@@ -107,49 +109,66 @@ export type AtHand = {
 };
 const NOTHING: AtHand = { picked: [], everybody: [] };
 
-/** What was asked, when it is clear; null when it takes more than the page knows. */
-export function orderIn(
-  text: string,
+/** Which ones are told. */
+type Which = (words: string) => readonly number[];
+/** Of the folder of everybody, a whole folder and the bin. */
+function ofAsked(
+  said: string,
   items: readonly CloudItemV1[],
-  { picked, everybody }: AtHand = NOTHING,
+  { picked, everybody }: AtHand,
+  which: Which,
 ): CloudOrderV1 | null {
-  const said = bareOf(wordsOf(fluent(text)).join(' '));
-  /** Which are told: the ones at hand or the ones with that name, only folders when it says so. */
-  const which = (words: string) => {
-    const name = nameIn(words);
-    if (!name) return picked;
-    const found = called(items, name);
-    const folders = found.filter((n) => items[n - 1]!.kind === 'folder');
-    return folders.length && /^(?:\S+ )?pastas? /u.test(words) ? folders : found;
-  };
   const asked = askedIn(
     said,
     everybody.map((name) => wordsOf(name).join(' ')),
   );
-  if (asked?.do === 'save-all') {
-    // "Essa pasta" is the one that is chosen or, without one, the one that is open.
-    const isOfChosen = picked.every((n) => items[n - 1]!.kind === 'folder');
-    return { do: 'save', n: isOfChosen ? [...picked] : [] };
-  }
   if (asked?.do === 'give') {
     const given = which(asked.name);
     return given.length ? { do: 'give', n: [...given] } : null;
   }
-  const place = PLACES.find(([way]) => way.test(said));
-  if (place) return { do: 'go', to: place[1] };
-  if (asked) return asked;
-  if (WHAT.test(said)) return { do: 'say', line: countLine(items) };
+  if (asked?.do !== 'save-all') return asked;
+  // "Essa pasta" is the one that is chosen or, without one, the one that is open.
+  const isOfChosen = picked.every((n) => items[n - 1]!.kind === 'folder');
+  return { do: 'save', n: isOfChosen ? [...picked] : [] };
+}
+/** Of one of the list; undefined when it is of none of these. */
+function ofOne(
+  said: string,
+  items: readonly CloudItemV1[],
+  which: Which,
+): CloudOrderV1 | null | undefined {
   const whose = said.replace(WHO_DID, '');
   const wanted = whose === said ? said : `de quem ${whose}`;
-  for (const [way, verb, orderOf] of OF_ONE) {
-    const words = way.exec(wanted)?.[1];
-    if (words === undefined) continue;
-    const found = which(words);
-    if (found.length === 1) return orderOf(found[0]!);
-    if (!found.length || found.length > FEW) return null;
-    const choices = found.map((n) => `${verb} ${items[n - 1]!.name}`);
-    return { do: 'ask', line: 'Qual deles?', choices };
-  }
+  const [way, verb, orderOf] = OF_ONE.find(([one]) => one.test(wanted)) ?? [];
+  if (!way) return undefined;
+  const found = which(way.exec(wanted)![1]!);
+  if (found.length === 1) return orderOf!(found[0]!);
+  if (!found.length || found.length > FEW) return null;
+  const choices = found.map((n) => `${verb} ${items[n - 1]!.name}`);
+  return { do: 'ask', line: 'Qual deles?', choices };
+}
+/** What was asked, when it is clear; null when it takes more than the page knows. */
+export function orderIn(
+  text: string,
+  items: readonly CloudItemV1[],
+  hand: AtHand = NOTHING,
+): CloudOrderV1 | null {
+  const said = bareOf(wordsOf(fluent(text)).join(' '));
+  /** The ones at hand or the ones with that name, only folders when it says so. */
+  const which: Which = (words) => {
+    const name = nameIn(words);
+    if (!name) return hand.picked;
+    const found = called(items, name);
+    const folders = found.filter((n) => items[n - 1]!.kind === 'folder');
+    return folders.length && /^(?:\S+ )?pastas? /u.test(words) ? folders : found;
+  };
+  const place = PLACES.find(([way]) => way.test(said));
+  if (place) return { do: 'go', to: place[1] };
+  const asked = ofAsked(said, items, hand, which);
+  if (asked) return asked;
+  if (WHAT.test(said)) return { do: 'say', line: countLine(items) };
+  const one = ofOne(said, items, which);
+  if (one !== undefined) return one;
   const searched = FINDS.exec(said)?.[1];
   const name = searched && (nameIn(searched) || searched);
   if (isShort(name || undefined, LONGEST.search)) return { do: 'find', text: name! };
