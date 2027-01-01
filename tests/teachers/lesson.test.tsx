@@ -101,6 +101,11 @@ describe('what is asked to be written', () => {
     ['cria um trabalho de maquete', null],
     ['cria exercícios da página 15 valendo dois vírgula cinco pra segunda-feira', null],
     ['faz exercícios de fração valendo 3', null],
+    ['cria uma atividade chamada Jogos só com o nome por enquanto', null],
+    ['cria uma atividade valendo 2 pontos pra sexta, só o título', null],
+    ['cria uma atividade de arte valendo 5, só o nome por enquanto', null],
+    ['cria uma atividade valendo 5, só o cabeçalho', null],
+    ['cria uma prova valendo 10, só o cabeçalho', 'sheet'],
     ['cria uma atividade pro 7A', null],
     ['cria uma atividade de arte', 'doubt'],
     ['faz uma atividade de leitura', 'doubt'],
@@ -111,7 +116,7 @@ describe('what is asked to be written', () => {
   );
   it('is only the paper when nothing is to be written in it', () => {
     expect(isBlank('cria mais uma avaliação do 6º, só o cabeçalho por enquanto')).toBe(true);
-    expect(isBlank('faz uma prova só com o título')).toBe(true);
+    expect(isBlank('faz uma prova só com o título')).toBe(false);
     expect(isBlank('cria a avaliação do trimestre sem questões')).toBe(true);
     expect(isBlank('faz uma prova sobre o relevo, dez questões')).toBe(false);
     expect(isBlank('põe uma linha em branco na 3')).toBe(false);

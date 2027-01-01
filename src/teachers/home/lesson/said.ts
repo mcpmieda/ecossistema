@@ -10,7 +10,7 @@ const WRITES =
 /** "A primeira atividade" is one of the school's own titles. */
 const ORDINAL = String.raw`(?:primeir|segund|terceir|quart|quint|sext)[ao]|\d+ ?[aªoº]`;
 const NUMBER = String.raw`\d+|uma?|duas?|dois|tres|quatro|cinco|seis|sete|oito|nove|dez|onze|doze|quinze|vinte|trinta`;
-const SMALL = String.raw`[ao]|pra|para|mim|gente|ai|outr[oa]|mais|nov[oa]|boa|bom|lista|de|${NUMBER}|${ORDINAL}`;
+const SMALL = `[ao]|pra|para|mim|gente|ai|outr[oa]|mais|nov[oa]|boa|bom|lista|de|${NUMBER}|${ORDINAL}`;
 const IS_NEXT = new RegExp(String.raw`\b(?:${ORDINAL}) atividade\b`, 'u');
 const WHAT =
   'prova|provinha|simulado|avaliacao|atividades?|trabalho|trabalhinho|folha de (?:exercicios|atividades|questoes)|exercicios?|questoes|questao|perguntas|plano de aula|textos?|textinho';
@@ -25,8 +25,11 @@ const INSIDE = [
 ];
 const isInside = (said: string) => INSIDE.some((one) => one.test(said));
 /** "Só o cabeçalho por enquanto": the paper of the school, for the teacher to write on. */
-const BLANK =
-  /\bso (?:com )?(?:o |um )?(?:cabecalho|titulo|nome)\b|\b(?:folha|prova|atividade|avaliacao) em branco\b|\bsem (?:as |nenhuma )?quest(?:oes|ao)\b/u;
+const BLANK = [
+  /\bso (?:com )?(?:o |um )?cabecalho\b/u,
+  /\b(?:folha|prova|atividade|avaliacao) em branco\b/u,
+  /\bsem (?:as |nenhuma )?quest(?:oes|ao)\b/u,
+];
 const OF_ITSELF =
   /^(?:plano de aula|textos?|textinho|folha de \w+|questoes|questao|perguntas|exercicios?)$/u;
 /** What may have a column for its grade too. */
@@ -43,7 +46,7 @@ const wordsOf = (text: string) => plainV1(text).replace(/[^a-z0-9ªº]+/gu, ' ')
 /** Whether only the paper is asked for, with nothing written in it. */
 export function isBlank(text: string): boolean {
   const said = wordsOf(text);
-  return BLANK.test(said) && !isInside(said);
+  return BLANK.some((one) => one.test(said)) && !isInside(said);
 }
 /** Whether something new is asked to be written. "Cria uma atividade" may be to have the column of its grade: what it is
  * worth, its day or its name are of that; what it is about, of this; and of "uma atividade de arte", or "de leitura", only
@@ -53,9 +56,8 @@ export function lessonIn(text: string): 'sheet' | 'doubt' | null {
   const order = ORDER.exec(said);
   if (!order) return null;
   const what = order.groups!.what!;
-  const isPaper = isBlank(text);
-  if (MAY_BE_GRADED.test(what) && !isPaper && isOfColumn(said)) return null;
-  if (isPaper || isInside(said) || IS_NEXT.test(order[0])) return 'sheet';
+  if (MAY_BE_GRADED.test(what) && isOfColumn(said)) return null;
+  if (isBlank(text) || isInside(said) || IS_NEXT.test(order[0])) return 'sheet';
   const isOf = /^ d[aeo]s? \w/u.test(said.slice(order.index + order[0].length));
   if (what === 'atividade') return isOf ? 'doubt' : null;
   // "Um trabalho de maquete" is no paper.

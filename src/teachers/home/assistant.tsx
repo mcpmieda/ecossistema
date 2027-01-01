@@ -2313,17 +2313,21 @@ export function useAssistant({
       title: titleSaid(text, waiting.kind, waiting.of),
     });
   };
+  /** Something new to be written or, with a title alone on the page, what goes under it; null when it is neither. */
+  const newSheet = (text: string, isSpoken: boolean): Came | Promise<Came> | null => {
+    const asked = lessonIn(text);
+    if (!asked) return null;
+    const isBare = page === 'folha' && lesson.now().sheet.length === 1 && !isBlank(text);
+    if (isBare) return writeLesson(text, { isSpoken, isNew: false, about: lesson.about });
+    return asked === 'sheet' ? beginLesson(text, isSpoken) : askWhich(text, isSpoken);
+  };
   /** A request to write for a lesson or, with the sheet open, to change it; null when it is of something else. */
   const ofLesson = async (text: string, made: Made): Promise<Came | null> => {
     // The card of the new activity, when it is open, is first.
     if (made.action || made.isCard || work.isOpen()) return null;
     const isSpoken = made.spoken !== undefined;
-    const asked = lessonIn(text);
-    // With the title alone there, what is asked next is for under it.
-    const isBare = page === 'folha' && lesson.now().sheet.length === 1 && !isBlank(text);
-    if (asked && isBare) return writeLesson(text, { isSpoken, isNew: false, about: lesson.about });
-    if (asked === 'sheet') return beginLesson(text, isSpoken);
-    if (asked) return askWhich(text, isSpoken);
+    const begun = newSheet(text, isSpoken);
+    if (begun) return begun;
     if (page !== 'folha' || !lesson.isOpen()) return null;
     const wanted = bare(fluent(text));
     const key = keyIn(text);
