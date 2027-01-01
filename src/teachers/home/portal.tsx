@@ -8,6 +8,7 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
+  type CSSProperties,
   type ReactNode,
 } from 'react';
 import type { TeachersPortalV1 } from '../../../shared/teachers/portal-v1';
@@ -70,7 +71,7 @@ import { fromTop, pageBack } from './moves';
 import { offerAt } from './offers';
 import { usePageMenu } from './page-menu';
 import { go, tabNow, type Tab } from './pages';
-import { StudentPanel, type SetMark } from './panels';
+import type { SetMark } from './panels';
 import { Recoveries } from './recoveries';
 import { Saving } from './saving';
 import { SchoolButton, useSchoolFlight } from './school-flight';
@@ -80,6 +81,7 @@ import { SeatingMap } from './seating-map';
 import { isTeachers } from './sheet';
 import { partToType, type Lens } from './standing';
 import { StuckGrades } from './stuck';
+import { StudentCards } from './student-cards';
 import { tipsFor } from './tips';
 import { Today } from './today';
 import { MainBar, Tabs, useBarsHeight } from './top-bar';
@@ -184,17 +186,45 @@ function Told({ told, onClose }: Readonly<{ told: ToldLine | null; onClose: () =
 /** The open student, over a page that has no place beside it. */
 function StudentDrawer({
   isOpen,
+  student,
   phone,
+  hasRobot,
   children,
   onClose,
-}: Readonly<{ isOpen: boolean; phone: boolean; children: ReactNode; onClose: () => void }>) {
+}: Readonly<{
+  isOpen: boolean;
+  /** Whoever it is open on. */
+  student: string | null;
+  phone: boolean;
+  /** On a phone it is over it, and needs a place to stand. */
+  hasRobot: boolean;
+  children: ReactNode;
+  onClose: () => void;
+}>) {
+  /** It goes away with what was in it. */
+  const last = useRef(children);
+  if (isOpen) last.current = children;
+  /** It comes out of whoever was touched in the room. */
+  const from = useMemo(() => {
+    const seat = document.querySelector(`.tr-students [data-student="${student}"]`);
+    const { left = 0, top = 0, width = 0 } = seat?.getBoundingClientRect() ?? {};
+    return seat ? { '--from': `${left + width / 2}px ${top}px` } : {};
+  }, [isOpen]);
   return (
-    <Drawer.Backdrop isOpen={isOpen} onOpenChange={(open) => open || onClose()}>
+    <Drawer.Backdrop
+      className="sc-backdrop"
+      isOpen={isOpen}
+      onOpenChange={(open) => open || onClose()}
+    >
       <Drawer.Content placement={phone ? 'bottom' : 'right'}>
-        <Drawer.Dialog className="desk tr-drawer" aria-label="Ficha do aluno">
+        <Drawer.Dialog
+          className="desk tr-drawer"
+          data-robot={phone && hasRobot}
+          aria-label="Ficha do aluno"
+          style={from as CSSProperties}
+        >
           {phone ? <Drawer.Handle /> : null}
-          <Drawer.CloseTrigger aria-label="Fechar" />
-          <Drawer.Body>{children}</Drawer.Body>
+          {last.current}
         </Drawer.Dialog>
       </Drawer.Content>
     </Drawer.Backdrop>
@@ -382,7 +412,7 @@ export function HomePortal({
     (portal) => !assistant.isWaiting && marks.renew(portal) && bookings.renew(),
     tab,
   );
-  useInSight(assistant, tab, phone);
+  useInSight(assistant, tab, phone, studentId);
 
   /** With the grades that wait already in their places. */
   const grades = withShown(saved, asked);
@@ -516,8 +546,10 @@ export function HomePortal({
   const shownHere = flight.still(asked?.group === classId ? asked : null);
   const listed = [students, gone].find((list) => list.some(({ id }) => id === openId));
   const student = listed?.find(({ id }) => id === openId);
+  /** On a phone it is over the whole page, the robot's box too. */
+  const isOverCard = phone && !typing && student !== undefined && !past.length && changing === null;
   const studentPanel = student ? (
-    <StudentPanel
+    <StudentCards
       group={group}
       student={student}
       students={listed!}
@@ -526,7 +558,8 @@ export function HomePortal({
       onSetMark={setMarkHere}
       onVersions={showVersions}
       onStudent={setStudentId}
-      onClose={besideRoom ? () => setStudentId(null) : undefined}
+      yearAbsences={yearOf(classId).absences}
+      onClose={() => setStudentId(null)}
     />
   ) : null;
   /** Goes back on one change of the history; what went wrong, if it did. */
@@ -855,7 +888,8 @@ export function HomePortal({
             grades={grades}
             examples={examples}
             tips={tips}
-            isInCorner={isOverFile}
+            isInCorner={isOverFile || isOverCard}
+            isOverCard={isOverCard}
           />
         ) : null}
         {phone && !typing && !isOverFile ? (
@@ -865,7 +899,9 @@ export function HomePortal({
         ) : null}
         <StudentDrawer
           isOpen={!besideRoom && !typing && studentPanel !== null}
+          student={openId}
           phone={phone}
+          hasRobot={hasRobot}
           onClose={() => setStudentId(null)}
         >
           {studentPanel}
