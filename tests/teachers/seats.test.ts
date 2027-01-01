@@ -4,6 +4,7 @@ import { beforeAll, describe, expect, it, vi } from 'vitest';
 import type { Known } from '../../src/teachers/home/answers';
 import { withNames } from '../../src/teachers/home/asked';
 import { useAssistant } from '../../src/teachers/home/assistant';
+import { useLesson } from '../../src/teachers/home/lesson/use-lesson';
 import { listener } from '../../src/teachers/home/hearing';
 import { desksOf } from '../../src/teachers/home/plans';
 import { placed, seated, seatOf, swapped, type Arrangement } from '../../src/teachers/home/seating';
@@ -213,6 +214,7 @@ const robot = () => {
     },
     ...{ onSave: () => true, onBook: () => ({ line: '' }), onParts: () => undefined, onSeatsBack },
     student: null,
+    lesson: renderHook(useLesson).result.current,
   };
   const { result, rerender } = renderHook(useAssistant, { initialProps });
   const ask = (text: string) => act(async () => void (await result.current.ask(text)));
