@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, expect, it, vi } from 'vitest';
-import { go, moveIn } from '../../src/teachers/home/moves';
+import { closeFront, go, moveIn } from '../../src/teachers/home/moves';
 
 /** Says it: whether the page went anywhere. */
 const moves = (said: string): boolean => {
@@ -98,6 +98,30 @@ it.each([
   'abre o comeco do ano',
 ])('leaves the rest for whoever reads it: %s', (said) => {
   expect([moves(said), ...told]).toEqual([false]);
+});
+it('moves what is open over the page, which waits still behind it', () => {
+  const card = document.createElement('div');
+  card.setAttribute('role', 'dialog');
+  const list = card.appendChild(document.createElement('div'));
+  list.style.overflowY = 'auto';
+  Object.defineProperties(list, { scrollHeight: { value: 900 }, clientHeight: { value: 400 } });
+  const inCard = vi.fn();
+  list.scrollBy = inCard;
+  document.body.appendChild(card);
+  moves('desce um pouco pra mim ver o resto');
+  expect([inCard.mock.calls[0]?.[0].top, told]).toEqual([120, []]);
+  card.remove();
+});
+it('closes what is open over the page by its own button', () => {
+  expect(closeFront()).toBe(false);
+  const card = document.body.appendChild(document.createElement('div'));
+  card.setAttribute('role', 'dialog');
+  const button = card.appendChild(document.createElement('button'));
+  button.setAttribute('aria-label', 'Fechar');
+  const closed = vi.fn();
+  button.addEventListener('click', closed);
+  expect([closeFront(), closed.mock.calls.length]).toEqual([true, 1]);
+  card.remove();
 });
 it('leaves for whoever reads names what has one in it', () => {
   expect(moveIn('desce ate o davi', () => true)).toBeNull();

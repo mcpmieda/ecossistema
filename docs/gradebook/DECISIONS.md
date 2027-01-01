@@ -4473,6 +4473,8 @@ de forma rápida." Muda a BN-DEC-193 nas esperas e em quem é para o robô.
   inteligente." Com a espera menor ele enche mais depressa, e termina junto com a ação.
 - **Pergunta sobre o que está na tela** se responde com o que ela mostra: "esse três é do terceiro trimestre mesmo?", "de onde saiu esse
   21?", "por que tá vermelho?". O que for além disso vai à IA com a tela junto, pela turma e pelo número, sem nome.
+  Vale em qualquer tela: a turma, o trimestre, os números, as cores e cada sinal. Comparação, dúvida e suposição vão à IA, que sabe o que há
+  em cada tela. Pergunta nunca muda de turma. Nome de botão dito ("abre o histórico") é botão apertado, se ele só abre ou mostra.
 - **Mexer na página é com ele:** "desce um pouco para mim ver o restante" foi à IA, que respondeu que não consegue rolar a tela. Agora a
   página aceita qualquer motivo depois do movimento, e a IA também sabe rolar, voltar, fechar e abrir a agenda num dia. Gravar, descartar e
   desfazer, ela pede, com um botão ou um "sim".
