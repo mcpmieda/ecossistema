@@ -8,7 +8,7 @@ let meant: Meant;
 /** What it is for, whatever is said. */
 vi.mock('../../src/teachers/home/live/for-robot', async (load) => ({
   ...(await load<object>()),
-  orderIn: () => (['noise', 'hold', 'end'].includes(meant) ? meant : null),
+  orderIn: () => (['noise', 'hold', 'end', 'stop'].includes(meant) ? meant : null),
   isOfRoom: (text: string) => text.startsWith('gente'),
   meantBy: () => meant,
 }));
@@ -79,6 +79,7 @@ describe('what is done with what is heard live', () => {
     ['noise', 'nothing'],
     ['hold', 'hold'],
     ['end', 'end'],
+    ['stop', 'stop'],
   ] as const)('%s is of the live voice itself', (kind, done) => {
     meant = kind;
     expect(taken('abre o 7A')).toEqual({ do: done });

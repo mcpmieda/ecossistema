@@ -106,6 +106,8 @@ const WEEKDAYS = ['segunda', 'terça', 'quarta', 'quinta', 'sexta'];
 export function fluent(text: string): string {
   const said = text
     .normalize('NFC')
+    // "Mostraaa a tabelaaa", drawled: no word has the same vowel three times.
+    .replace(/(?<=\p{L})([aeiouáâãàéêíóôõú])\1{2,}/gu, '$1')
     // "O oitavo", written as a fraction.
     .replace(/\b1\/([6-9])\b/gu, '$1º')
     // "7-A".
