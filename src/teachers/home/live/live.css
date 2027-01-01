@@ -1,0 +1,42 @@
+/* The live voice: the edge of the field is red while it listens, and fills up, from the left, in the silence after
+   which what was said goes. */
+.ta-live {
+  position: absolute;
+  z-index: 2;
+  right: 14px;
+  bottom: 3px;
+  left: 14px;
+  overflow: hidden;
+  height: 3px;
+  border-radius: 3px;
+  background: rgb(255 90 98 / 0.55);
+  pointer-events: none;
+  transition: background-color 0.2s;
+}
+.ta-live[data-step='paused'],
+.ta-live[data-step='opening'] {
+  background: rgb(255 255 255 / 0.3);
+}
+.ta-live[data-step='hearing'] {
+  background: #ff5a62;
+}
+.ta-live i {
+  display: block;
+  height: 100%;
+  background: #fff;
+  animation: ta-goes linear both;
+  transform-origin: left;
+}
+@keyframes ta-goes {
+  from {
+    transform: scaleX(0);
+  }
+}
+.ta form .ta-live-hold[data-hears='true'] {
+  background: var(--crimson, #d32f3e);
+  color: #fff;
+}
+.ta form .ta-live-stop {
+  background: rgb(255 255 255 / 0.18);
+  color: #fff;
+}

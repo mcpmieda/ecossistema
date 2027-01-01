@@ -10,7 +10,7 @@ import { LOOKS_MS, loudness, pausesIn, type Look } from './pauses';
 /** Enough for a voice, and little for a phone to send. */
 const BITS_A_SECOND = 24_000;
 /** What the browsers record in, the lightest first. */
-const MP4 = 'audio/mp4';
+export const MP4 = 'audio/mp4';
 const KINDS = ['audio/webm;codecs=opus', 'audio/ogg;codecs=opus', MP4];
 const SOUND = { channelCount: 1, noiseSuppression: true, autoGainControl: true };
 /** Shorter than this, nothing was said. */
@@ -19,7 +19,7 @@ const LEAST_MS = 300;
 const PATIENCE_MS = 45_000;
 
 /** Why the microphone did not open. Said no for good, the browser does not ask again. */
-async function whyOf(cause: unknown): Promise<string> {
+export async function whyOf(cause: unknown): Promise<string> {
   const { name } = cause as Error;
   if (name === 'NotFoundError' || name === 'NotReadableError') return 'taken';
   if (name !== 'NotAllowedError') return 'unavailable';
@@ -29,9 +29,9 @@ async function whyOf(cause: unknown): Promise<string> {
 /** The microphone stays open for this long after it was last needed: to open it takes half a second, which the
  * first word does not wait for. Nothing of it is recorded meanwhile. */
 const KEPT_MS = 60_000;
-type Microphone = {
+export type Microphone = {
   stream: MediaStream;
-  /** Tells of each voice and of each pause after one, until it is told to stop. */
+  /** Tells at each look whether somebody speaks or has just rested, until it is told to stop. */
   listen: (tell: (look: Look) => void) => () => void;
   close: () => void;
 };
@@ -60,7 +60,8 @@ const openMicrophone = async (): Promise<Microphone> => {
     },
   };
 };
-/** One microphone for all that is said in the page, and whether it is open, told. */
+const ready = handlers<{ isReady: boolean }>();
+/** One microphone for all that is said in the page, held or live. */
 function keptMicrophone(tell: (isOpen: boolean) => void) {
   let kept: Promise<Microphone> | null = null;
   let isUsed = false;
@@ -116,8 +117,15 @@ function keptMicrophone(tell: (isOpen: boolean) => void) {
     rest: () => isUsed || close(),
   };
 }
+export const KEPT = keptMicrophone((isReady) => ready.tell({ isReady }));
+/** In the lightest way this browser records. */
+export const recorderOn = ({ stream }: Microphone) =>
+  new MediaRecorder(stream, {
+    mimeType: KINDS.find((kind) => MediaRecorder.isTypeSupported(kind)),
+    audioBitsPerSecond: BITS_A_SECOND,
+  });
 
-const inBase64 = (sound: Blob) =>
+export const inBase64 = (sound: Blob) =>
   new Promise<string>((done, fail) => {
     const reader = new FileReader();
     reader.onload = () => done((reader.result as string).split(',')[1]!);
@@ -138,8 +146,6 @@ export function recordedDictation(): Dictation | null {
   const final = handlers<{ text: string; others: string[]; cost: number }>();
   const sound = handlers<object>();
   const state = handlers<Hearing>();
-  const ready = handlers<{ isReady: boolean }>();
-  const kept = keptMicrophone((isReady) => ready.tell({ isReady }));
   const end = (reason: string) => state.tell({ state: 'idle', reason });
   let recorder: MediaRecorder | null = null;
   /** The one that listens now: one given up on has nothing more to say. */
@@ -154,8 +160,7 @@ export function recordedDictation(): Dictation | null {
       () => mine === turn && !isLet && state.tell({ state: 'asking' }),
       ANSWERED_MS,
     );
-    const own = await kept
-      .take()
+    const own = await KEPT.take()
       .catch(async (cause: unknown) => {
         const why = await whyOf(cause);
         if (mine === turn) end(why);
@@ -166,18 +171,17 @@ export function recordedDictation(): Dictation | null {
     const hasAsked = !isLet && performance.now() - from >= ANSWERED_MS;
     if (!own || (mine === turn && !hasAsked)) return own;
     if (mine !== turn) return null;
-    kept.leave();
+    KEPT.leave();
     end('let');
     return null;
   };
-  const record = ({ stream, listen }: Microphone, words: () => string) => {
+  const record = (open: Microphone, words: () => string) => {
     const mine = turn;
-    const mimeType = KINDS.find((kind) => MediaRecorder.isTypeSupported(kind));
-    const own = new MediaRecorder(stream, { mimeType, audioBitsPerSecond: BITS_A_SECOND });
+    const own = recorderOn(open);
     const pieces: Blob[] = [];
     let from = 0;
     let cost = 0;
-    let drafts = mimeType === MP4 ? DRAFTS : 0;
+    let drafts = own.mimeType.startsWith(MP4) ? DRAFTS : 0;
     /** What was said until the last pause, and whether something was said after it. */
     let draft: ReturnType<typeof writeDown> | null = null;
     let goesOn = false;
@@ -200,7 +204,7 @@ export function recordedDictation(): Dictation | null {
     };
     own.onstart = () => {
       from = performance.now();
-      rest = listen((look) => {
+      rest = open.listen((look) => {
         if (look === 'voice') {
           goesOn = true;
           sound.tell({});
@@ -216,7 +220,7 @@ export function recordedDictation(): Dictation | null {
     own.onstop = async () => {
       rest();
       if (mine !== turn) return;
-      kept.leave();
+      KEPT.leave();
       if (performance.now() - from < LEAST_MS) return end('stopped');
       let written = goesOn ? null : await draft;
       // Somebody was heard: with no words in it, it is worth another look.
@@ -240,11 +244,11 @@ export function recordedDictation(): Dictation | null {
     stop,
     abort: () => {
       turn += 1;
-      kept.leave();
+      KEPT.leave();
       stop();
     },
-    warm: () => void kept.warm(),
-    rest: kept.rest,
+    warm: () => void KEPT.warm(),
+    rest: KEPT.rest,
     onPartial: partial.on,
     onFinal: final.on,
     onSound: sound.on,

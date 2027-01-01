@@ -38,7 +38,7 @@ export type Dictation = {
 
 /** The likeliest first. */
 type Heard = { isFinal: boolean; 0: { transcript: string } } & ArrayLike<{ transcript: string }>;
-type Recognition = {
+export type Recognition = {
   lang: string;
   continuous: boolean;
   interimResults: boolean;
@@ -74,7 +74,7 @@ export function handlers<T>() {
 }
 /** What ends the listening; anything else, as a silence, only makes it start again. The internet and a
  * microphone some other app has taken come back: only the rest is of a browser that cannot listen. */
-const REFUSED: Record<string, string> = {
+export const REFUSED: Record<string, string> = {
   'not-allowed': 'not_granted',
   'service-not-allowed': 'unavailable',
   'language-not-supported': 'unavailable',
@@ -85,7 +85,7 @@ const REFUSED: Record<string, string> = {
 /** Nobody answers the browser faster than this: when it starts sooner, it had nothing to ask. */
 export const ANSWERED_MS = 400;
 /** As many guesses of the same words as are worth reading. */
-const GUESSES = 5;
+export const GUESSES = 5;
 /** A browser that does not say when the microphone opens has it open by then. */
 const OPENS_MS = 1500;
 /** What this page may do with the microphone; null where the browser does not say. */
@@ -97,10 +97,14 @@ export const microphone = async (): Promise<PermissionStatus | null> => {
   }
 };
 
+/** What the browser listens with, where it has it. */
+export const listenerOf = () => {
+  const { SpeechRecognition, webkitSpeechRecognition } = window as Voice;
+  return SpeechRecognition ?? webkitSpeechRecognition ?? null;
+};
 /** The browser's own; none where it has none. Its maker, and not the school, does the listening. */
 export function browserDictation(): Dictation | null {
-  const { SpeechRecognition, webkitSpeechRecognition } = window as Voice;
-  const Listener = SpeechRecognition ?? webkitSpeechRecognition;
+  const Listener = listenerOf();
   if (!Listener) return null;
   const partial = handlers<{ text: string }>();
   const final = handlers<Final>();

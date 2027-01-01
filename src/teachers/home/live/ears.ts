@@ -1,0 +1,31 @@
+import type { AssistantEarsV1 } from '../../../../shared/teachers/assistant-v1';
+
+/** What was heard of the request that is being said, from its beginning. */
+export type Heard = {
+  text: string;
+  /** What else it may have been. */
+  others: readonly string[];
+  /** All that was said until now is in the text: nobody spoke after it, and nothing is being written down. */
+  isWhole: boolean;
+  /** What writing it down cost, in millionths of a dollar. */
+  cost: number;
+};
+/** Why nobody listens any more: nothing when it was told to stop. */
+export type Lost = 'asking' | 'refused' | 'blocked' | 'unavailable' | 'offline' | 'taken' | 'over';
+/** Whoever listens to one request after another, until told to stop. */
+export type LiveEars = {
+  ears: AssistantEarsV1;
+  start: (words: () => string) => Promise<void>;
+  /** What was heard is a request: what comes is of the next one. */
+  next: () => void;
+  /** Deaf for a while, with the microphone closed. */
+  stop: () => void;
+  on: (told: {
+    /** It hears from now on. */
+    open: () => void;
+    /** Somebody speaks. */
+    voice: () => void;
+    heard: (heard: Heard) => void;
+    lost: (why: Lost) => void;
+  }) => void;
+};
