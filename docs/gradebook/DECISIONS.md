@@ -4313,7 +4313,10 @@ uma aba só do OneDrive.
 - **O que vai à inteligência artificial:** só o texto do arquivo que o professor pediu, sem nome de aluno, CPF, telefone e e-mail. Endereço, nome
   de responsável e o resto do texto vão como estão. O Centro diz isso ao lado do botão que liga o robô nos arquivos.
 - **Nasce desligada.** A Secretaria escolhe a pasta, confere as ligações e liga, em Painel dos Professores › OneDrive.
-- **No ano de teste** tudo acontece numa pasta própria, "TESTE DO PORTAL": nenhum arquivo de professor é tocado.
+- **No ano de teste a Nuvem é a mesma,** com os arquivos de verdade. Responsável, 01/01/2027, usando o "2026 teste": "No ano teste, mostre os
+  arquivos de verdade do professor, ou seja, coloque pra funcionar aqui também." Substitui a regra da manhã do mesmo dia, em que o teste tinha
+  uma pasta só dele. A tela avisa que o que se muda ali é de verdade, e a pasta, a lixeira, os compartilhados, o histórico e os botões do
+  Centro são os da escola.
 
 ## BN-DEC-196 - O padrinho de turma
 
@@ -4337,6 +4340,8 @@ vem em ordem alfabética na sala 3d. A partir do primeiro reposicionamento, já 
   lado, na frente ou atrás de alguém, na frente da sala ou no fundo; voltar à ordem alfabética. Cabe mais de uma mudança no mesmo pedido.
 - **Nada muda sem o sim:** o robô abre o Mapa de Sala já com a mudança, diz quem vai para onde e pergunta "Posso mudar?". Vale o toque ou a
   palavra, também no ao vivo. Depois de gravar há "Desfazer".
+- **O sim é da turma e do mapa da pergunta:** com outra turma na tela, ou com o mapa já mudado por outro padrinho, ele mostra de novo e
+  pergunta outra vez. O "Desfazer" também só desfaz aquela mudança.
 - **Carteira ocupada troca os dois.** A do xerife fica sempre vazia. Entre dois alunos com o mesmo nome, ele pergunta qual.
 - **Só o padrinho muda (BN-DEC-196).** Aos outros o robô diz quem pode. Quem recusa de verdade é o servidor.
 - **Perguntar qualquer professor da turma pode:** "onde senta a Ana?", "quem senta do lado do Davi?".

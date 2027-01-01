@@ -702,8 +702,8 @@ export function useAssistant({
   const latestUndo = useRef(undo);
   latestUndo.current = undo;
   /** The class that is there by now, for a yes to what was asked before. */
-  const here = useRef({ group: group.id, seating, onSeats });
-  here.current = { group: group.id, seating, onSeats };
+  const here = useRef({ group: group.id, seating, onSeats, onOpen });
+  here.current = { group: group.id, seating, onSeats, onOpen };
   /** The last grade of an assessment was typed by hand: that is worth a star too. */
   const finished = ({ id, label }: SchoolClass, at: string) =>
     setAnswer({
@@ -923,8 +923,14 @@ export function useAssistant({
         action: act && { label: UNDO, act },
       });
     say('Pronto: lugares mudados.', () => {
-      back();
-      say('Desfeito: cada um voltou para o lugar de antes.');
+      const { group: shown, seating: sit, onOpen: open } = here.current;
+      if (shown === asked && isSame(to, sit)) {
+        back();
+        return say('Desfeito: cada um voltou para o lugar de antes.');
+      }
+      // The map undoes its own last change, which by now is not this one.
+      open({ group: asked, page: 'mapa' });
+      say(`Para voltar atrás, use o Desfazer do mapa do ${action.class}.`);
     });
     return cameOf('Lugares mudados.', UNREAD, true);
   };

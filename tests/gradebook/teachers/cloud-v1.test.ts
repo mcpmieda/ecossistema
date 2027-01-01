@@ -69,12 +69,10 @@ let at: Record<
   | 'workbook',
   string
 >;
-let isTest = false;
 const env = () =>
   ({
     ...testEnv,
     TEACHERS_DRIVE: drive,
-    ...(isTest && { TEACHERS_CLOUD_TEST: true }),
     GRADEBOOK_DATABASE: gradebookDatabaseV1(school),
   }) as never;
 
@@ -124,7 +122,6 @@ const content = async (who: Who, trail: CloudTrailV1, how = 'file', headers = {}
 beforeEach(async () => {
   school = await schoolDatabaseV1();
   await seedSchoolYearV1(school, YEAR, schoolDayV1(-30));
-  isTest = false;
   drive = memoryDriveV1();
   const root = drive.add(null, 'PASTA DOS PROFESSORES');
   const helena = drive.add(root, 'HELENA');
@@ -277,6 +274,15 @@ describe("a teacher's own folder", () => {
     expect(
       (await ask({ oid: HELENA, name: 'H', roles: ['ALUNO'] }, TEACHERS_CLOUD_PATH_V1)).status,
     ).toBe(403);
+  });
+
+  it('is the same for who has only the portal of the test year open', async () => {
+    await school.exec(`UPDATE gradebook.painel_professores SET portal_aberto=false;
+      INSERT INTO ano_teste.estado(ano,semanas,feitos,passos,por) VALUES (${YEAR},15,1,1,'${IS.office.oid}');
+      CREATE OR REPLACE FUNCTION ano_teste.aberto_v1(quem uuid) RETURNS boolean LANGUAGE sql AS $$ SELECT quem='${HELENA}'::uuid $$`);
+    expect(names(await open(IS.helena))).toEqual(['Passeio.jpg', 'Provas']);
+    expect(await open(IS.helena, mine(at.grades))).toEqual(REFUSED);
+    expect((await ask(IS.paulo, TEACHERS_CLOUD_PATH_V1)).status).toBe(403);
   });
 });
 
@@ -813,36 +819,5 @@ describe('what the OneDrive itself shares', () => {
     );
     const { onDrive } = await shared(IS.paula);
     expect([onDrive.items.length > 20, onDrive.isCut]).toEqual([true, true]);
-  });
-
-  it('is not there in the test year', async () => {
-    isTest = true;
-    await school.exec('DELETE FROM gradebook.nuvem_professor');
-    expect(await seen(IS.helena)).toEqual([]);
-    expect(await open(IS.helena, from(books))).toEqual(REFUSED);
-    expect((await panel()).index).toBeNull();
-    expect(await panel({ operation: 'index' })).toMatchObject({ reason: 'off' });
-  });
-});
-
-describe('the test year', () => {
-  it('has a folder of its own, and never touches the ones of the teachers', async () => {
-    isTest = true;
-    expect(names(await open(IS.paula))).toEqual([]);
-    // The links of the school came along with the copy, and do not hold here.
-    expect(await open(IS.helena)).toEqual(REFUSED);
-    await school.exec('DELETE FROM gradebook.nuvem_professor');
-    expect(names(await open(IS.helena))).toEqual([]);
-    await put(IS.helena, 'nome=Teste.txt', text('teste'));
-    const file = [...drive.things.values()].find(({ name }) => name === 'Teste.txt')!;
-    await change(IS.helena, { operation: 'drop', items: [mine(file.id)] });
-    const above: string[] = [];
-    for (let id = file.parent; id; id = drive.things.get(id)!.parent)
-      above.push(drive.things.get(id)!.name);
-    expect(above.slice(1)).toEqual(['LIXEIRA DO PORTAL DO PROFESSOR', 'TESTE DO PORTAL']);
-    expect(await panel({ operation: 'root', id: at.root })).toMatchObject({ state: 'refused' });
-    // Another with the very same name does not get in the folder of the first.
-    await school.exec("UPDATE gradebook.professor_conta SET nome='Helena Duarte'");
-    expect(await open(IS.paulo)).toEqual({ state: 'closed', reason: 'no-folder' });
   });
 });

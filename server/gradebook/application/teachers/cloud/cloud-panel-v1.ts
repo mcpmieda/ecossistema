@@ -16,14 +16,7 @@ import { CLOUD_BIN_V1 } from './cloud-changes-v1';
 import { cloudIndexV1, readOnV1 } from './cloud-index-v1';
 import { isoSqlV1, SENT_SQL_V1, sentOfV1 } from './cloud-v1';
 import type { DriveItemV1, TeachersDriveV1 } from './drive-v1';
-import {
-  accountsV1,
-  isPersonsV1,
-  linkPairsV1,
-  pairsOfV1,
-  rootOfV1,
-  teachersDriveV1,
-} from './folders-v1';
+import { accountsV1, isPersonsV1, linkPairsV1, pairsOfV1, teachersDriveV1 } from './folders-v1';
 import { climbV1, CloudRefusedV1 } from './trail-v1';
 
 /* Painel dos Professores › OneDrive: whose each folder is, and what the Nuvem does. Only the administration. */
@@ -51,7 +44,7 @@ async function placeV1(env: RuntimeEnv, database: DatabaseV1): Promise<PlaceV1> 
     'SELECT nuvem_pasta AS root FROM gradebook.painel_professores',
     [],
   );
-  return { drive, root: await rootOfV1(env, drive, textOrNullV1(row!.root)) };
+  return { drive, root: textOrNullV1(row!.root) };
 }
 /** The folder that has those of the teachers, and the ones in it. */
 async function rootFoldersV1({ drive, root }: PlaceV1) {
@@ -125,7 +118,6 @@ export async function openCloudPanelV1(
       sends: yesV1(settings!.sends),
       robot: yesV1(settings!.robot),
     },
-    isTest: env.TEACHERS_CLOUD_TEST === true,
     root: root ? folderOfV1(root) : null,
     teachers,
     loose: folders
@@ -134,7 +126,7 @@ export async function openCloudPanelV1(
       .sort(byName),
     unread: [...sharing.values()].find(({ people }) => people === null)?.status ?? null,
     school: school.map(sentOfV1),
-    index: env.TEACHERS_CLOUD_TEST ? null : await cloudIndexV1(database),
+    index: await cloudIndexV1(database),
     changes: changes.map((row): CloudChangeLineV1 => ({
       id: String(row.id),
       at: String(row.at),
@@ -244,8 +236,6 @@ export async function changeCloudPanelV1(
       await setV1(database, change);
       break;
     case 'root': {
-      // In the test year it is always the one of the test.
-      if (env.TEACHERS_CLOUD_TEST) throw new CloudRefusedV1('off');
       const { id } = await folderV1(drive, change.id);
       const given = await database.query<Row>(
         'SELECT item FROM gradebook.nuvem_envio WHERE de IS NULL',
@@ -286,7 +276,6 @@ export async function changeCloudPanelV1(
       break;
     }
     case 'index':
-      if (env.TEACHERS_CLOUD_TEST) throw new CloudRefusedV1('off');
       await readOnV1(drive, database, INDEX_MS, change.again);
       break;
     case 'take-back': {
