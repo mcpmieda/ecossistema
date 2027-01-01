@@ -56,7 +56,7 @@ import type { Choices, Sheet, Unsure } from './papers/paper';
 import type { Picture } from './papers/photo';
 import type { Place } from './papers/where';
 import { isInFront, Pointing, usePointing } from './pointing';
-import { moves } from './moves';
+import { isMove, moves } from './moves';
 import { asAsked } from './question-mark';
 import { recordedDictation } from './recording';
 import { agreedIn, chosenIn } from './replies';
@@ -243,6 +243,7 @@ const HELLO = [new RegExp(`^(?:(?:${GREETINGS})(?: |$))+$`, 'u')];
 const THANKS = [
   /^(muito )?(obrigad[oa]|valeu|brigad[oa]|show|otimo|perfeito|legal|beleza)( robo)?$/u,
 ];
+const SHORTS = [...YES, ...NO, ...BACK, ...SHUT, ...HELLO, ...THANKS];
 const says = (answers: readonly RegExp[], text: string) => answers.some((one) => one.test(text));
 /** "Pode gravar as notas", when it is asked what comes first. */
 const FIRST = {
@@ -1008,6 +1009,21 @@ export function useAssistant({
       ? cardSaid(texts, spoken !== undefined)
       : studentSaid(texts, spoken !== undefined);
   };
+  /** Whether the page understands all of a request by itself, without doing anything. */
+  const isClear = (text: string): boolean => {
+    const wanted = bare(fluent(text));
+    if (says(SHORTS, wanted) || isMove(wanted)) return true;
+    const { did: last = null, said: answered = '' } = talk.current.at(-1) ?? {};
+    const before = { last, isGoingOn: isTold, isNobody: answered.startsWith('Ninguém') };
+    try {
+      const { is, alone, heard } = hear([text], 'heard', known, before);
+      return is === 'sure' && !heard.isLost && alone.isRead;
+    } catch (cause) {
+      // It is of how the year ended, which is only read when it is asked.
+      if (cause instanceof Unread) return true;
+      throw cause;
+    }
+  };
   /** What came of a request goes to the school, to train the robot with, and so does the paper it was about. */
   const report = (text: string, came: Came, from: number, made: Made = {}) => {
     if (!came.said || !SCHOOL.assistant.keeps) return;
@@ -1225,6 +1241,7 @@ export function useAssistant({
     seeIn,
     answer,
     ask,
+    isClear,
     save,
     drop,
     close,
