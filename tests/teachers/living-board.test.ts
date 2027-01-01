@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import type { ActionV1 } from '../../shared/teachers/assistant-v1';
 import { classesTold, studentsTold, type Known } from '../../src/teachers/home/answers';
 import { guideOf, isOfIt, wantsMore } from '../../src/teachers/home/living/guide';
-import { detailsOf, piecesOf } from '../../src/teachers/home/living/pieces';
+import { detailsOf, piecesOf, type Chart } from '../../src/teachers/home/living/pieces';
 import { partToType } from '../../src/teachers/home/standing';
 import { classTerm, openSchool, SCHOOL, type Grades } from '../../src/teachers/school';
 
@@ -101,7 +101,7 @@ describe('the pieces of an answer', () => {
   });
   it('say what they show, with the numbers of the page', () => {
     const [places] = ofStudents({ of: 'missing', top: 0, where: [BELOW] });
-    const chart = places!.chart as Extract<typeof places.chart, { kind: 'columns' }>;
+    const chart = places!.chart as Extract<Chart, { kind: 'columns' }>;
     const [first] = chart.bars;
     expect(places!.say).toContain(`O ${first!.name} é onde há mais: ${first!.text} de `);
     expect(chart.bars.map(({ share }) => share)).toEqual(
@@ -133,22 +133,23 @@ describe('what there is of each student', () => {
       typeof detailsOf
     >[0];
     const ofTerm = detailsOf(one, '1');
-    expect(ofTerm.bars.map(({ name, text }) => [name, text])).toEqual([
+    expect(ofTerm.marks.map(({ name, text }) => [name, text])).toEqual([
       ['Prova', '3,0'],
       ['Simulado', '–'],
       ['Caderno', '4,0'],
     ]);
-    expect(ofTerm.marks).toEqual([]);
-    expect(ofTerm.say).toBe(
-      'Foi melhor em Caderno, 4,0 de 5,0; perdeu mais em Prova, 3,0 de 13,5.',
-    );
+    expect(ofTerm.terms).toEqual([]);
+    expect(ofTerm.say).toBe('Foi melhor em Caderno, 4,0 de 5,0; perdeu mais em Prova, 3,0 de 8,5.');
     openTwo();
     const [again] = SCHOOL.classes;
     const ofYear = detailsOf(
       { ...one, group: again!, student: known().grades[again!.id]![4]! },
       'year',
     );
-    expect(ofYear.bars.map(({ name }) => name)).toEqual(['1º tri', '2º tri']);
+    expect(ofYear.say).toMatch(/^(?:Subiu|Caiu) \d+% no último trimestre\./u);
+    // What came after is not told of the first trimester.
+    expect(detailsOf({ ...one, group: again! }, '1').say).toBe(ofTerm.say);
+    expect(ofYear.terms.map(({ name }) => name)).toEqual(['1º tri', '2º tri']);
     expect(ofYear.marks.map(({ name }) => name)).toContain('Prova (2º tri)');
   });
 });

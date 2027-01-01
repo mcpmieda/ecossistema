@@ -40,7 +40,7 @@ export const Columns = ({
   </ol>
 );
 /** One under the other, for names that need the room. */
-const Bars = ({ bars }: Readonly<{ bars: readonly Bar[] }>) => (
+export const Bars = ({ bars }: Readonly<{ bars: readonly Bar[] }>) => (
   <ul className="la-bars">
     {bars.map((bar) => (
       <li key={bar.id} data-lit={bar.isLit} data-level={bar.level} style={look(bar)}>
@@ -51,10 +51,6 @@ const Bars = ({ bars }: Readonly<{ bars: readonly Bar[] }>) => (
     ))}
   </ul>
 );
-/** As many names as fit side by side in the card of a student. */
-const BESIDE = 4;
-export const Marks = ({ bars }: Readonly<{ bars: readonly Bar[] }>) =>
-  bars.length > BESIDE ? <Bars bars={bars} /> : <Columns bars={bars} />;
 const WIDE = 300;
 const TALL = 96;
 /** From one trimester to the next, a line of each. */

@@ -198,8 +198,7 @@
   color: var(--low);
 }
 .la-tile :is(ul, ol),
-.la-block ul,
-.la-columns {
+.la-block :is(ul, ol) {
   padding: 0;
   margin: 0;
   list-style: none;
@@ -483,20 +482,20 @@
   flex: 1;
   align-self: center;
 }
-.la-block ul {
+.la-block > ul {
   display: grid;
   align-items: start;
   gap: 10px;
   grid-template-columns: repeat(auto-fill, minmax(206px, 1fr));
 }
-.la-block[data-size='line'] ul {
+.la-block[data-size='line'] > ul {
   grid-template-columns: minmax(0, 1fr);
 }
 /* All that there is of each: side by side, over the pieces. */
 .la-block[data-size='line'][data-whole='true'] {
   grid-row: auto;
 }
-.la-block[data-size='line'][data-whole='true'] ul {
+.la-block[data-size='line'][data-whole='true'] > ul {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 350px), 1fr));
 }
 [data-size='line'][data-whole='true'] .la-card {
@@ -598,7 +597,7 @@
 }
 .la-more .la-bars {
   gap: 7px 16px;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
 }
 .la-more .la-bars span {
   font-size: 13px;
@@ -648,7 +647,7 @@
 }
 
 /* So many that each is only the photo and the number. */
-.la-block[data-size='photo'] ul {
+.la-block[data-size='photo'] > ul {
   gap: 8px;
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }
@@ -1015,10 +1014,10 @@
   .la-parts {
     gap: 20px;
   }
-  .la-block:not([data-size='line'], [data-alone='true']) ul {
+  .la-block:not([data-size='line'], [data-alone='true']) > ul {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .la-block[data-size='photo']:not([data-alone='true']) ul {
+  .la-block[data-size='photo']:not([data-alone='true']) > ul {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
   [data-size='line'] .la-card {
@@ -1043,8 +1042,11 @@
     grid-column: span 6;
     grid-row: auto;
   }
-  .la .la-block[data-size='line'],
-  .la .la-tile:last-of-type:nth-child(odd) {
+  .la .la-block[data-size='line'] {
+    grid-column: 1 / -1;
+  }
+  /* The one that is left with nobody beside it. */
+  .la .la-tile:nth-child(odd of .la-tile):nth-last-child(1 of .la-tile) {
     grid-column: 1 / -1;
   }
 }

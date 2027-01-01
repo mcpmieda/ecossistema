@@ -3,7 +3,7 @@ import { nameWords } from '../../school';
 import type { Light } from '../../school-picture';
 import { Face } from '../../ui';
 import type { Period } from '../measures';
-import { Marks, Pieces, Said } from './board';
+import { Bars, Columns, Pieces, Said } from './board';
 import type { Block, Drawn, Figure, Person } from './drawn';
 import type { Guide } from './guide';
 import { LitSchool } from './lit-school';
@@ -91,7 +91,7 @@ function Card({
       {details ? (
         <div className="la-more">
           {isLine ? null : <p>{one.student.name}</p>}
-          <Marks bars={details.bars} />
+          {details.terms.length ? <Columns bars={details.terms} /> : <Bars bars={details.marks} />}
           <p className="la-facts">
             {details.facts.map(({ text, level }) => (
               <span key={text} data-level={level}>
@@ -99,7 +99,7 @@ function Card({
               </span>
             ))}
           </p>
-          {isOpen && details.marks.length ? <Marks bars={details.marks} /> : null}
+          {isOpen && details.terms.length ? <Bars bars={details.marks} /> : null}
           {[said, isOpen && details.say].map((text) =>
             text ? (
               <p key={text}>

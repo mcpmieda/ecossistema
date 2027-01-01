@@ -82,6 +82,10 @@ const namesOf = (people: readonly Somebody[]) => {
 const standingOf = ({ group, student }: Somebody, period: Period) =>
   sumOf(student, termsOf(group, period), period);
 
+/** The trimesters there are grades in, up to the one the answer is of. */
+const untilNow = (period: Period) =>
+  begun().filter(({ id }) => period === 'year' || id <= Number(period));
+
 /** In which classes they are: of a list, how many of it are in each and, of whoever meets something, how much of the class
  * that is. */
 function places(people: readonly Somebody[], all: readonly Somebody[], isRanked: boolean) {
@@ -123,7 +127,7 @@ function places(people: readonly Somebody[], all: readonly Somebody[], isRanked:
 
 /** From one trimester to the next: who went up and who went down or, of many, all of them together. */
 function terms(people: readonly Somebody[], period: Period): Piece | null {
-  const seen = begun().filter(({ id }) => period === 'year' || id <= Number(period));
+  const seen = untilNow(period);
   if (seen.length < 2) return null;
   const sharesIn = (one: Somebody) =>
     seen.map(({ id }) => standingOf(one, String(id) as Period)?.share ?? null);
@@ -575,10 +579,11 @@ function absencesOf(people: readonly Somebody[]): Piece | null {
 export const piecesOf = (draws: Exclude<Draws, { kind: 'student' }>, known: Known): Piece[] =>
   draws.kind === 'students' ? ofStudents(draws.counted) : ofClasses(draws, known);
 
-/** What there is of each one, beside what was asked: each trimester or, with only one, each assessment. */
+/** What there is of each one, beside what was asked. */
 export type Details = {
-  bars: Bar[];
-  /** And, of the year, each assessment too. */
+  /** Of the year, each trimester. */
+  terms: Bar[];
+  /** Each assessment. */
   marks: Bar[];
   /** In a few words, one thing each. */
   facts: { text: string; level?: Level }[];
@@ -586,7 +591,7 @@ export type Details = {
   say: string;
 };
 export function detailsOf({ group, student }: Person, period: Period): Details {
-  const seen = begun();
+  const seen = untilNow(period);
   const isOfYear = period === 'year' && seen.length > 1;
   const sharesOf = seen.map(({ id }) => standingOf({ group, student }, String(id) as Period));
   const own = termsOf(group, period).flatMap((term) =>
@@ -631,8 +636,8 @@ export function detailsOf({ group, student }: Person, period: Period): Details {
       level: student.absences >= MANY_ABSENCES ? 'below' : undefined,
     });
   return {
-    bars: isOfYear ? ofTerms : ofMarks,
-    marks: isOfYear ? ofMarks : [],
+    terms: isOfYear ? ofTerms : [],
+    marks: ofMarks,
     facts,
     say: sayingOf(marks, sharesOf),
   };
