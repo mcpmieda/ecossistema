@@ -3,6 +3,7 @@ import { maskerV1, plainV1 } from '../../../shared/teachers/names-v1';
 import { SCHOOL, type ClassTerm, type Part, type SchoolClass, type Student } from '../school';
 import { readAction } from './actions';
 import type { Known } from './answers';
+import { calledOnPage } from './living/called';
 import { capital, nameOf } from './measures';
 import { severalOf, spokenOf } from './question-text';
 import { questionIn } from './questions';
@@ -115,12 +116,12 @@ function everybodyIn(grades: Known['grades']): Everybody {
   return everybody;
 }
 /** Reads each request with its names as "{6A:4}", and the class it is of: the one it names, the one of
- * whoever it names or the one the pages are on. None is chosen between two. A name is first of `first`, when the
- * robot asks about them. */
+ * whoever it names or the one the pages are on. None is chosen between two. A name is first of `first`: of whom the robot
+ * asks about or, without them, of who is drawn in the answer in sight. */
 export function listener(
-  { grades, group, inSight }: Known,
+  { grades, group, inSight, shown = [] }: Known,
   isSpoken: boolean,
-  first: readonly string[] = [],
+  first: readonly string[] = shown,
 ) {
   const everyone = everybodyIn(grades);
   const refOf = ({ code, number }: Somebody) => `{${code}:${number}}`;
@@ -282,6 +283,20 @@ function gradeApart(
   };
   return { isRead: true, reading: readAction(did, known), did };
 }
+/** "O 30", of who is drawn in the answer in sight: in the trimester it is of. */
+function numberedIn({ text }: Said, known: Known, { last }: Talk): Alone | null {
+  const who = known.shown?.length ? calledOnPage(text, known.shown, known.group) : null;
+  if (!who) return null;
+  const did: AssistantActionV1 = {
+    do: 'student',
+    who: [who.join('|')],
+    when: last && 'when' in last ? last.when : '',
+    part: '',
+    of: '',
+    open: true,
+  };
+  return { isRead: true, reading: readAction(did, known), did };
+}
 function aloneIn(said: Said, { students, term, part }: Aim, known: Known, talk: Talk): Alone {
   const { isSpoken, request, named, isSaid, exact, masked, list, isApart } = said;
   if (isToThem(masked, said.text)) return UNREAD;
@@ -435,12 +450,21 @@ function choicesOf(meant: readonly Meant[], { about, clean, isElsewhere }: Heard
     : choices;
 }
 
+/** The piece that is taken for each of them, when they are all students and it is the name of nobody. */
+function missedIn(meant: readonly Meant[], { isElsewhere }: Heard): string | undefined {
+  const [piece, ...more] = new Set(meant.flatMap(({ mix }) => mix.map((one) => one.piece)));
+  const isOfThem = meant.every(({ mix }) => mix.every(({ kind }) => kind === 'student'));
+  return isOfThem && !isElsewhere && !more.length ? piece : undefined;
+}
+
 export type Hearing = Read & {
   /** What it is, for sure, or as a guess, that is done and may be put right, or none of it before the
    * teacher says which. */
   is: 'sure' | 'guess' | 'doubt';
   /** What else it may have been. */
   choices: readonly Choice[];
+  /** The name that is of nobody, as it was heard, when it is what is asked about. */
+  missed?: string;
   /** What it sounds like, for whoever reads it next. */
   near: readonly string[];
 };
@@ -464,7 +488,8 @@ export function hear(texts: readonly string[], how: How, known: Known, talk: Tal
   const read = (text: string): Read => {
     const heard = listen(text);
     const aim = aimAt(heard.target, known);
-    return { heard, aim, alone: aloneIn(heard.said, aim, known, talk) };
+    const numbered = numberedIn(heard.said, known, talk);
+    return { heard, aim, alone: numbered ?? aloneIn(heard.said, aim, known, talk) };
   };
   const ways = texts.map(read);
   const understood = ways.filter((one) => isUnderstood(one) && isAsHeard(one, ways[0]!));
@@ -505,5 +530,5 @@ export function hear(texts: readonly string[], how: How, known: Known, talk: Tal
   const choices = choicesOf(meant, first.heard);
   return lead > AHEAD && !clear && !isLost && isOpening(best)
     ? { ...best, is: 'guess', choices: choices.slice(1), near }
-    : { ...first, is: 'doubt', choices, near };
+    : { ...first, is: 'doubt', choices, missed: missedIn(meant, first.heard), near };
 }

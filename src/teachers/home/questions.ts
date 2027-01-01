@@ -587,6 +587,24 @@ function withMore(last: Question, classes: string[], said: string): string[] {
 }
 /** Only when, where, of what assessment or from the other end: the same question, changed by it, and
  * nothing of it in another one. */
+/** "Mostre mais", "mais 5", "e os outros?", after the first of a list. */
+const ASKS_MORE = setOf(
+  'e ok agora entao me quero queria pode robo ver mostra mostre mostrar traz diz fala lista tem so os as o a',
+);
+const MORE =
+  /^mais(?: (\d{1,2}))?(?: (?:alguns|algumas|aluno|alunos|nome|nomes|gente|alguem|ai|aqui))*(?: (?:alem|fora) dess[ea]s)?$/u;
+const THE_REST = /^(?:outros|resto|demais|todos|toda|inteira|completa)(?: alunos)?$/u;
+const A_FEW = { usual: 5, more: 10, rest: 40 };
+function moreIn(said: string, { named, all, last }: At): AssistantActionV1 | null {
+  if (last?.do !== 'students' || named || all) return null;
+  const words = pieces(said).whole().split(' ');
+  const asked = words.slice(words.findIndex((word) => !ASKS_MORE.has(word))).join(' ');
+  const [isMore, many = A_FEW.more] = MORE.exec(asked) ?? [];
+  if (!isMore && !THE_REST.test(asked)) return null;
+  // Everybody who meets something is in the answer already, and is seen.
+  if (last.where.length) return { ...last, open: true };
+  return { ...last, top: (last.top || A_FEW.usual) + (isMore ? Number(many) : A_FEW.rest) };
+}
 function againIn(said: string, at: At): AssistantActionV1 | null {
   const { named, all, shown, last } = at;
   if (last?.do !== 'students' && last?.do !== 'classes' && last?.do !== 'student') return null;
@@ -1024,6 +1042,7 @@ function askedIn(request: string, at: At): AssistantActionV1 | null {
     comparedIn(rest, at) ??
     workIn(rest, at) ??
     classesIn(rest, at) ??
+    moreIn(rest, at) ??
     againIn(rest, at) ??
     // "Quais deles são do 8A?"
     againIn(rest.replace(OF_THESE, ' '), at) ??

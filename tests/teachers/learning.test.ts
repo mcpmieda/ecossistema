@@ -43,7 +43,9 @@ describe('why the page did not understand a request', () => {
     ],
     // Said so, and by something else not done.
     ['desce um pouco para mim ver o restante', { as: 'move', extra: null, unknown: [] }],
-    ['eu tenho alguma aula na sala do porão?', { unknown: ['porão'] }],
+    ['eu tenho alguma aula na sala da cobertura?', { unknown: ['cobertura'] }],
+    // A word of the school that was taught to the page.
+    ['eu tenho alguma aula na sala do porão?', { as: 'lessons', unknown: [] }],
     ['esse três é do terceiro trimestre mesmo', { unknown: [] }],
     [
       'abre aí rapidinho a tabela do 8A que eu vou projetar',
@@ -90,6 +92,9 @@ describe('why the page did not understand a request', () => {
       'põe o Davi na segunda carteira da terceira fila',
       'adiciona uma atividade valendo 2 pontos pra sexta',
       'fale em voz alta',
+      'hoje eu desço pro porão?',
+      'mostre mais alunos além desses',
+      'o que eu posso te pedir?',
     ])
       expect([text, unknownIn(text, known)]).toEqual([text, []]);
   });
