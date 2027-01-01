@@ -236,7 +236,7 @@ export function LessonPage({
           <Button
             isIconOnly
             variant="secondary"
-            aria-label="Desfazer"
+            aria-label="Desfazer a última mudança da folha"
             isDisabled={!lesson.canUndo}
             onPress={lesson.undo}
           >
@@ -271,7 +271,7 @@ export function LessonPage({
               Baixar
             </Button>
           )}
-          <Button isIconOnly variant="secondary" aria-label="Fechar" onPress={onClose}>
+          <Button isIconOnly variant="secondary" aria-label="Fechar a folha" onPress={onClose}>
             <X size={18} />
           </Button>
         </div>
