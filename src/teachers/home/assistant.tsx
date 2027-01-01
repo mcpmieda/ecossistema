@@ -496,11 +496,7 @@ function heldByAll(others: readonly Held[], there: string, isAsked: boolean): He
 }
 /** "A Ana tirou 8?", and "a Ana tirou 8" of who has it already: what there is, and nothing goes in. To put in what
  * was asked about is a touch away. Nothing when it is another grade that is told. */
-function heldLine(
-  given: Given,
-  { part, students }: Aim,
-  isAsked: boolean,
-): HeldLine | null {
+function heldLine(given: Given, { part, students }: Aim, isAsked: boolean): HeldLine | null {
   const own = given.map(({ students: [id], value }): Held => {
     const student = students.find((one) => one.id === id)!;
     return { who: firstName(student), value, held: markOf(student, part!.id) };
