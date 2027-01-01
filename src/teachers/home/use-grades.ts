@@ -266,8 +266,9 @@ export function useGrades(onTell: Tell, notebook: Pick<Notebook, 'add'>) {
     const back = (): Back => {
       if (!nameOfPart()) return { line: `Não desfiz: ${name} não está mais no ${label}.` };
       const values = new Map([...old].filter(isAsLeft));
-      const again = () =>
-        void setMarks(group, part, new Map([...values.keys()].map((id) => [id, now.get(id)!])));
+      const again = () => {
+        setMarks(group, part, new Map([...values.keys()].map((id) => [id, now.get(id)!])));
+      };
       if (!values.size)
         return { line: `Não mexi: ${what}, ${others.length ? 'mudaram' : 'mudou'} depois.` };
       change({ group, part, values });

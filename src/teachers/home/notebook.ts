@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import type { Part } from '../school';
 
 /*
  * What was done in the page, by the robot or by hand, in one list. "Desfaz" goes back on the last of them, whatever it is
@@ -38,6 +39,8 @@ export function useNotebook() {
     put(latest.current.filter((one) => one !== entry));
     again.current = redo ?? null;
   };
+  const last = (isWanted: (one: Entry) => boolean = () => true): Entry | undefined =>
+    [...latest.current].reverse().find((one) => (one.isThere?.() ?? true) && isWanted(one));
   return {
     /** Something else done, or the same one going on: the digits of one grade. */
     add: (one: Done, instead?: Entry): Entry => {
@@ -46,8 +49,12 @@ export function useNotebook() {
       put([...latest.current.filter((old) => old !== instead).slice(1 - KEPT), entry]);
       return entry;
     },
-    last: (isWanted: (one: Entry) => boolean = () => true): Entry | undefined =>
-      latest.current.filter((one) => (one.isThere?.() ?? true) && isWanted(one)).at(-1),
+    last,
+    /** The last grades changed in one of these assessments of a class, if nobody else changed them since. */
+    lastGrades: (group: string, parts: readonly (Pick<Part, 'id'> | null | undefined)[]) => {
+      const own = last((one) => one.group === group && parts.some((part) => part?.id === one.part));
+      return own?.isOver?.() ? undefined : own;
+    },
     undo: (entry: Entry): Back | Promise<Back> => {
       const came = entry.back();
       if (came instanceof Promise)

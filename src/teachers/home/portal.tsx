@@ -538,11 +538,7 @@ export function HomePortal({
   );
   const takes = takesGrades(here, group);
   /** The last grades changed in what is seen here have a button. */
-  const lastHere = notebook.last(
-    ({ group: at, part: of }) =>
-      at === classId && !isYear && [...here.parts, here.parallel].some((one) => one?.id === of),
-  );
-  const undoHere = lastHere && !lastHere.isOver?.() ? () => assistant.undoIt(lastHere) : undefined;
+  const undoHere = assistant.undoAt([...here.parts, here.parallel]);
   const { page: root, ...pageMenu } = usePageMenu(
     (target) =>
       offerAt(target, {
