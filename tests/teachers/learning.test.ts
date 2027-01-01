@@ -90,6 +90,9 @@ describe('why the page did not understand a request', () => {
       'põe o Davi na segunda carteira da terceira fila',
       'adiciona uma atividade valendo 2 pontos pra sexta',
       'fale em voz alta',
+      'hoje eu desço pro porão?',
+      'mostre mais alunos além desses',
+      'o que eu posso te pedir?',
     ])
       expect([text, unknownIn(text, known)]).toEqual([text, []]);
   });

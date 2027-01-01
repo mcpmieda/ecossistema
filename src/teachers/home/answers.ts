@@ -1367,7 +1367,11 @@ function lessonDayTold(day: number, { at, rooms, where, lessonsOf, usual }: Aske
   return { line: `${when}, não há aula${why}. No horário normal, ${has}.${lost}`, ...seen };
 }
 /** No lesson there is of the class, or on the floor, that is asked about: then where the classes are. */
-function noLessonTold(at: string, ofClass: readonly SchoolClass[] | null, floor?: Floor): Told {
+function noLessonTold(
+  at: string,
+  ofClass: readonly SchoolClass[] | null,
+  floor?: Floor | '',
+): Told {
   if (!floor) throw new Unanswered(`Não há aula sua${at} no horário.`);
   const groups = roomsOf(ofClass ?? SCHOOL.classes);
   const told = floorTold(groups, floor, !ofClass);
@@ -1378,7 +1382,7 @@ function noLessonTold(at: string, ofClass: readonly SchoolClass[] | null, floor?
 export function lessonsTold(action: ActionV1<'lessons'>, known: Known): Told {
   const { day, class: name, floor } = action;
   if (!SCHOOL.lessons.length) throw new Unanswered('O seu horário ainda não chegou.');
-  const rooms = action.rooms || floor !== undefined;
+  const rooms = action.rooms || Boolean(floor);
   const ofClass = name ? groupsCalled(name, known) : null;
   const ofFloor = (ofClass ?? SCHOOL.classes).filter((one) => floorOf(one) === floor);
   const only = floor ? ofFloor : ofClass;

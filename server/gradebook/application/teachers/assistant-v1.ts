@@ -47,7 +47,7 @@ const or = <Kind extends z.ZodType, Empty>(kind: Kind, empty: Empty) =>
 const words = or(z.string(), '');
 const whole = or(z.number(), 0);
 const flag = or(z.boolean(), false);
-const floor = or(z.enum(['cima', 'baixo']), undefined).catch(undefined);
+const floor = or(z.enum(['', 'cima', 'baixo']), '' as const).catch('');
 const list = <Kind extends z.ZodType>(kind: Kind) => or(z.array(kind), []);
 const when = or(z.coerce.string().pipe(z.enum(['', '1', '2', '3', 'year'])), '' as const);
 const first = or(z.enum(['most', 'least']), 'most' as const);
