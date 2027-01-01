@@ -94,7 +94,7 @@ export function AccountMethodsV1({
       ) : null}
       {hasOnlySmsV1(methods?.map(({ kind }) => kind) ?? []) ? (
         <p className="text-sm text-muted">
-          O SMS acaba a partir de {SMS_ENDS_V1}. Falta a chave de acesso.
+          O SMS não vale a partir de {SMS_ENDS_V1}. Falta a chave de acesso.
         </p>
       ) : null}
       {children(methods?.some(({ kind }) => REDONE_METHODS_V1.includes(kind)) ?? false)}

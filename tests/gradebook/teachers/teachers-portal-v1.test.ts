@@ -250,6 +250,11 @@ describe('the years', () => {
     await openNext(schoolDayV1(0), { id: '102', name: 'MARCOS TAVARES' });
     expect(await read()).toMatchObject({ year: YEAR, years: [YEAR], current: YEAR });
     expect(await read(teacher(MARCOS))).toMatchObject({ year: NEXT, years: [NEXT, YEAR] });
+    // Also where the years before are not to be seen: each has one.
+    await changeTeachersPanelV1(database(), NEXT, { operation: 'past-years', on: false }, OFFICE);
+    expect(await read()).toMatchObject({ year: YEAR, years: [YEAR], current: YEAR });
+    expect((await read()).classes).not.toHaveLength(0);
+    expect(await read(teacher(MARCOS))).toMatchObject({ year: NEXT, years: [NEXT] });
   });
   it('have each its own grades, whichever the page is on', async () => {
     await openNext(schoolDayV1(0));
