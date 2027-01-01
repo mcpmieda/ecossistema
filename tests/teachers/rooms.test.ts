@@ -3,7 +3,15 @@ import { PerspectiveCamera, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { bareDesk, desksOf, planOf, seatsFor, type Point } from '../../src/teachers/home/plans';
 import { CAMERA, landingIn, SCHOOL_ROOMS } from '../../src/teachers/home/school-rooms';
-import { freeDesks, moved, seated, seatName } from '../../src/teachers/home/seating';
+import {
+  freeDesks,
+  onSeat,
+  placed,
+  seated,
+  seatName,
+  seatOf,
+  swapped,
+} from '../../src/teachers/home/seating';
 import {
   hasStarted,
   levelIn,
@@ -192,10 +200,26 @@ describe('who sits where', () => {
     expect(first.filter(Boolean)).toEqual(['s1', 's0', 's2']);
     expect(seated([], called(5), desks).filter(Boolean)).toEqual(['s1', 's3', 's0', 's4', 's2']);
     // Once arranged, whoever comes takes a free desk, and nobody leaves theirs for them.
-    const arranged = moved(first, first.indexOf('s1'), first.indexOf('s2'));
+    const { seats: arranged } = swapped({ seats: first, sharing: [] }, 's1', 's2');
     const four = seated(arranged, called(4), desks);
     const five = seated(arranged, called(5), desks);
     for (const id of ['s0', 's1', 's2', 's3']) expect(five.indexOf(id)).toBe(four.indexOf(id));
+  });
+  it('is shared by who goes to it and who is there, until one of them leaves', () => {
+    const all = { seats: seated([], students(4), desks), sharing: [] };
+    const [one, two] = [seatOf(all, 's1'), seatOf(all, 's2')];
+    const both = placed(all, 's0', one);
+    expect(onSeat(both, one)).toEqual(['s1', 's0']);
+    expect(freeDesks(both.seats)).toContain(seatOf(all, 's0'));
+    const three = placed(both, 's2', one);
+    expect(onSeat(three, one)).toEqual(['s1', 's0', 's2']);
+    // Whoever had it goes: it is of the first who came.
+    const left = placed(three, 's1', two);
+    expect([onSeat(left, one), onSeat(left, two)]).toEqual([['s0', 's2'], ['s1']]);
+    expect(placed(left, 's2', seatOf(all, 's0')).sharing).toEqual([]);
+    // In the place of each other, also from a shared one.
+    const swap = swapped(both, 's0', 's3');
+    expect([onSeat(swap, one), seatOf(swap, 's0')]).toEqual([['s1', 's3'], seatOf(all, 's3')]);
   });
   it('moves nobody when someone enrols, and frees the desk of who left', () => {
     const before = seated([], students(10), desks);

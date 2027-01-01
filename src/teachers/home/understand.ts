@@ -13,7 +13,7 @@ import { subjectName } from '../subjects';
 import { RESOURCES } from './bookings';
 import { calendarIn } from './calendar-said';
 import type { Draws } from './living/drawn';
-import type { Seating } from './seating';
+import type { Arrangement } from './seating';
 import type { Lens } from './standing';
 import { asWords } from './wordings';
 
@@ -87,7 +87,7 @@ export type Reading = {
   /** What the answer is drawn from, when it has no page of its own (`living/`). */
   draws?: Draws;
   /** The class as it sits and as it would sit, for the teacher to say yes to. */
-  plan?: { from: Seating; to: Seating };
+  plan?: { from: Arrangement; to: Arrangement };
   /** What was said and is not understood. Then nothing of the request is taken: half of it could be the
    * grade of somebody else. */
   unread: string | null;

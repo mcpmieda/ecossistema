@@ -57,6 +57,7 @@ export const SEAT_WAYS_V1 = [
   'front',
   'back',
   'alphabetical',
+  'free',
 ] as const;
 export type SeatMoveV1 = {
   who: string;
@@ -132,8 +133,9 @@ export type AssistantActionV1 =
       to: string;
     }
   /** Who sits where in a class. Each of the `moves`, one after the other, puts `who` in the place of `of`, beside them,
-   * ahead of them or behind them, at a `desk` of a `line` (0 is any), in the first or the last row, or everybody in
-   * alphabetical order. With `asks` nobody goes anywhere: it says where `who` sits or, without them, who sits there. */
+   * ahead of them or behind them, at a `desk` of a `line` (0 is any), in the first or the last row, at the nearest one
+   * with nobody, or everybody in alphabetical order. With `asks` nobody goes anywhere: it says where `who` sits or,
+   * without them, who sits there; and, with `free`, which ones have nobody. */
   | { do: 'seat'; class: string; moves: SeatMoveV1[]; asks: boolean }
   | { do: 'book'; wish: string; day: number; class: string; gives: boolean }
   | {
