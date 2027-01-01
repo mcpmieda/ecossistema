@@ -8,7 +8,7 @@ import { cellAt, columnName, type Sheet } from './sheets';
 import type { Edit, OpenDocument, Written } from './use-document';
 
 /** What is being changed: the place of a paragraph or of a cell. */
-type Picked = { readonly at: string; readonly onPick: (at: string | null) => void };
+type Picked = { readonly at: string | null; readonly onPick: (at: string | null) => void };
 const NOT_SAVED = 'Mudado, falta salvar';
 
 /** The words that will be there, over the ones that are drawn. */
@@ -36,7 +36,7 @@ function PagePlaces({
             data-at={box.at}
             data-picked={box.at === at}
             data-state={edit ? (edit.text === null ? 'gone' : isNew ? 'new' : 'more') : undefined}
-            aria-label={edit ? `${NOT_SAVED}: ${text ?? 'sai do documento'}` : text}
+            aria-label={edit ? `${NOT_SAVED}: ${text ?? 'sai do documento'}` : (text ?? '')}
             style={
               {
                 left: `${box.left * 100}%`,

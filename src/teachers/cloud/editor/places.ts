@@ -29,6 +29,8 @@ const plain = (text: string) =>
  * document, and would be found in any place. */
 const AHEAD = 600;
 const SURE = { ahead: 4, anywhere: 10 };
+/** From so many signs on it is a line to write on. */
+const RULED = 4;
 /** A paragraph that goes on in the next column, or after a picture, is in more than one box. */
 const APART = { across: 0.3, down: 0.09 };
 
@@ -43,16 +45,29 @@ function follow(lines: readonly Line[], pages: readonly (readonly Drawn[])[]): F
     return sum + length;
   }, 0);
   /** The paragraph that has this letter. */
-  const lineAt = (place: number): string => {
+  const lineAt = (place: number): number => {
     let [low, high] = [0, starts.length - 1];
     while (low < high) {
       const middle = Math.ceil((low + high) / 2);
       if (starts[middle]! <= place) low = middle;
       else high = middle - 1;
     }
-    return lines[low]![0];
+    return low;
   };
   let place = 0;
+  /** The last paragraph that was drawn and, of a line to write on, how much of it is still to come. */
+  let [line, left] = [-1, 0];
+  /** A line to write on has no letters: it is the next one of these after what was just drawn. */
+  const ruledIn = (text: string): number => {
+    const many = text.match(/_/gu)?.length ?? 0;
+    if (many < RULED) return -1;
+    const next = left >= many ? line : line + 1;
+    const all = lines[next]?.[1].match(/_/gu)?.length ?? 0;
+    if (written[next] !== '' || all < RULED) return -1;
+    left = (next === line ? left : all) - many;
+    line = next;
+    return next;
+  };
   const findIn = (letters: string): number => {
     if (whole.startsWith(letters, place)) return place;
     const ahead = letters.length >= SURE.ahead ? whole.indexOf(letters, place) : -1;
@@ -63,16 +78,20 @@ function follow(lines: readonly Line[], pages: readonly (readonly Drawn[])[]): F
     pieces.flatMap((piece) => {
       const letters = plain(piece.text);
       const found = letters ? findIn(letters) : -1;
-      if (found < 0) return [];
+      if (found < 0) {
+        const ruled = letters ? -1 : ruledIn(piece.text);
+        return ruled < 0 ? [] : [{ at: lines[ruled]![0], piece }];
+      }
       place = found + letters.length;
-      return [{ at: lineAt(found), piece }];
+      [line, left] = [lineAt(found), 0];
+      return [{ at: lines[line]![0], piece }];
     }),
   );
 }
 function boxesOf(found: readonly Found[]): Box[] {
   const boxes: Box[] = [];
   for (const { at, piece } of found) {
-    const last = boxes.findLast((one) => one.at === at);
+    const last = [...boxes].reverse().find((one) => one.at === at);
     const [right, bottom] = [piece.left + piece.width, piece.top + piece.height];
     const isNear =
       last &&

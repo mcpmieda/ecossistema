@@ -41,6 +41,19 @@ async function linesOf(end: string, bytes: ArrayBuffer): Promise<Line[]> {
       .map((line, index) => [String(index + 1), line] as const);
   return (await import('./cells')).linesOfCells(bytes);
 }
+export const canRead = ({ name, kind }: Pick<CloudItemV1, 'name' | 'kind'>) =>
+  kind === 'file' && [WORDS, CELLS, ONLY_READ, PLAIN].some((ends) => ends.has(endOf(name)));
+/** As many of the lines as go. */
+export function fitting(all: readonly Line[], room: number): Pick<CloudReadV1, 'lines' | 'isCut'> {
+  const lines: Line[] = [];
+  let left = room;
+  for (const line of all.filter(([, text]) => text.trim())) {
+    left -= line[1].length;
+    if (left < 0) break;
+    lines.push(line);
+  }
+  return { lines, isCut: left < 0 };
+}
 /** What is written in a file, as much of it as goes. */
 export async function readWords(
   item: CloudItemV1,
@@ -48,8 +61,7 @@ export async function readWords(
   room = CLOUD_TEXT_V1,
 ): Promise<CloudReadV1> {
   const end = endOf(item.name);
-  if (![WORDS, CELLS, ONLY_READ, PLAIN].some((ends) => ends.has(end)))
-    throw new NotReadable('é de um tipo que eu não leio');
+  if (!canRead(item)) throw new NotReadable('é de um tipo que eu não leio');
   if (item.size > MOST) throw new NotReadable('é grande demais para eu ler');
   let all: Line[];
   try {
@@ -58,17 +70,10 @@ export async function readWords(
     if (cause instanceof NotReadable || (cause as Error).name === 'CloudError') throw cause;
     throw new NotReadable('não abriu para mim: pode ter senha ou estar com defeito');
   }
-  const lines: Line[] = [];
-  let left = room;
-  for (const line of all.filter(([, text]) => text.trim())) {
-    left -= line[1].length;
-    if (left < 0) break;
-    lines.push(line);
-  }
-  return { name: item.name, isCells: isCells(item), lines, isCut: left < 0 };
+  return { name: item.name, isCells: isCells(item), ...fitting(all, room) };
 }
 
-const CANNOT = {
+export const CANNOT = {
   gone: 'não achei esse lugar no arquivo',
   formula: 'essa célula tem uma fórmula, e nela eu não mexo',
   equation: 'esse trecho tem uma equação, e nela só se mexe no Word',

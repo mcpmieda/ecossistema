@@ -2,13 +2,15 @@
  * Between the robot, which is of the whole portal, and the Nuvem, which is only there while its page is open: the page
  * lends it a hand with the files, and takes it back as it closes.
  */
+import { plainV1 } from '../../../../shared/teachers/names-v1';
+
 /** What came of a request, for the robot to tell. */
 export type FilesAnswer = {
   readonly line: string;
   /** What may be answered to it, the yes first; each goes on from there. */
   readonly ways?: readonly { readonly label: string; readonly act: () => Promise<FilesAnswer> }[];
   /** How to go back on what was done. */
-  readonly undo?: { readonly label: string; readonly act: () => void };
+  readonly undo?: { readonly label: string; readonly act: () => Promise<void> };
   /** It could not be done. */
   readonly isFailed?: boolean;
   /** The page shows it by itself: nothing else has to be said. */
@@ -21,8 +23,15 @@ export type FilesHand = {
   /** What was asked of the files; null when it is of something else. */
   readonly ask: (
     text: string,
-    how: { isSpoken: boolean; signal: AbortSignal },
+    how: {
+      isSpoken: boolean;
+      signal: AbortSignal;
+      /** What is being done now, step after step. */
+      onStep: (line: string) => void;
+    },
   ) => Promise<FilesAnswer | null>;
+  /** Goes back on the last thing it did; null when there is none. */
+  readonly undo: () => Promise<FilesAnswer> | null;
   /** Whether it is of the files for sure, and whether it may be. */
   readonly isOfFiles: (text: string) => boolean;
   readonly mayBeOfFiles: (text: string) => boolean;
@@ -39,7 +48,31 @@ export const FILE_EXAMPLES = [
   { id: 'nuvem-volta', label: 'Trazer da lixeira', text: 'Recupera o arquivo ' },
 ];
 let lent: FilesHand | null = null;
+const waiting = new Set<(hand: FilesHand) => void>();
 export const lendHand = (hand: FilesHand | null): void => {
   lent = hand;
+  if (!hand) return;
+  for (const go of waiting) go(hand);
+  waiting.clear();
 };
 export const filesHand = () => lent;
+/** The hand of the page that is about to open; null when it does not come. */
+const COMES_MS = 15_000;
+export const comingHand = (): Promise<FilesHand | null> =>
+  new Promise((resolve) => {
+    if (lent) return resolve(lent);
+    waiting.add(resolve);
+    setTimeout(() => {
+      waiting.delete(resolve);
+      resolve(null);
+    }, COMES_MS);
+  });
+
+/** Of the files for sure, said from any other page: with "prova" and "lista" alone it may be of the grades. */
+const KINDS =
+  'provas?|avaliac(?:ao|oes)|planos?|planilhas?|listas?|textos?|trabalhos?|atividades?|roteiros?|slides?|fotos?';
+const FROM_AFAR = new RegExp(
+  String.raw`\b(?:arquivos?|documentos?|planilhas?|slides?|apresentac(?:ao|oes)|pdfs?|word|excel|power ?point|onedrive|(?:na|da|minha) nuvem|lixeira)\b|\bpastas? (?!d[ao] alun)|^(?:\S+ ){0,3}(?:abr|mostr|acha|ache|procur|cade|onde|baix|le|leia|imprim|apag|exclu|renome|mand|envi|edit)[a-z]* (?:\S+ ){0,2}(?:minhas?|meus?) (?:${KINDS})\b`,
+  'u',
+);
+export const isOfFilesFromAfar = (text: string) => FROM_AFAR.test(plainV1(text));

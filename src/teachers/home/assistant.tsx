@@ -24,7 +24,7 @@ import {
   DeskStatsV1,
   DeskStatV1,
 } from '../../shared/ui/desk-v1';
-import { filesHand, type FilesAnswer } from '../cloud/robot/hand';
+import { comingHand, filesHand, isOfFilesFromAfar, type FilesAnswer } from '../cloud/robot/hand';
 import { MarkField } from '../grades';
 import {
   classOf,
@@ -1290,7 +1290,7 @@ export function useAssistant({
   const readLive = (text: string): LiveRead => {
     const wanted = bare(fluent(text));
     if (says(SHORTS, wanted) || isMove(wanted)) return ANSWERED;
-    if (filesHand()?.isOfFiles(text)) return ANSWERED;
+    if (filesHand()?.isOfFiles(text) ?? (SCHOOL.cloud && isOfFilesFromAfar(text))) return ANSWERED;
     const { did: last = null, said: answered = '' } = talk.current.at(-1) ?? {};
     const before = { last, isGoingOn: isTold, isNobody: answered.startsWith('Ninguém') };
     try {
@@ -1363,24 +1363,37 @@ export function useAssistant({
     remember(asked, null, line);
     return came;
   };
-  /** A request of the files, while the Nuvem is open; null when it is of something else. */
+  /** The hand on the files: of the Nuvem when it is open or, for what is of the files for sure, opening it. */
+  const handFor = (text: string) => {
+    const here = filesHand();
+    if (here || !SCHOOL.cloud || !isOfFilesFromAfar(text)) return here;
+    goToHashV1('#nuvem');
+    return comingHand();
+  };
+  /** A request of the files; null when it is of something else. */
   const ofFiles = async (text: string, made: Made): Promise<Came | null> => {
-    const hand = filesHand();
     const wanted = bare(fluent(text));
-    if (!hand || made.action || made.isCard || says(HELLO, wanted)) return null;
-    if (answers(wanted)) return cameOf('', UNREAD, true);
+    if (made.action || made.isCard || says(HELLO, wanted)) return null;
+    const hand = await handFor(text);
+    if (!hand) return null;
+    // The last thing done is of the files while they are on the page.
+    const undone = says(BACK, wanted) && answer.action?.label !== UNDO ? hand.undo() : null;
+    if (undone) return landFiles(text, await undone);
+    const isOfFiles = hand.isOfFiles(text);
+    if (!isOfFiles && answers(wanted)) return cameOf('', UNREAD, true);
     // What the page knows of the classes is answered here too, at once.
-    if (!hand.mayBeOfFiles(text) && readLive(text).isClear) return null;
+    if (!isOfFiles && !hand.mayBeOfFiles(text) && readLive(text).isClear) return null;
     call.current?.abort();
     const control = new AbortController();
     call.current = control;
     setAnswer({ kind: 'reading', line: 'Vendo', of: 'seus arquivos' });
-    const answer = await hand.ask(text, {
+    const told = await hand.ask(text, {
       isSpoken: made.spoken !== undefined,
       signal: control.signal,
+      onStep: (line) => setAnswer({ kind: 'reading', line }),
     });
     if (control.signal.aborted) return cameOf('', UNREAD, false);
-    return answer && landFiles(text, answer);
+    return told && landFiles(text, told);
   };
   /** Whether it was understood: the grades of a request, an answer or what it asks for. */
   const ask = async (text: string, made: Made = {}): Promise<boolean> => {

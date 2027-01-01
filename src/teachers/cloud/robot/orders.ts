@@ -76,6 +76,44 @@ function called(items: readonly CloudItemV1[], text: string): number[] {
     wanted.every((word) => words.includes(word)) ? [at + 1] : [],
   );
 }
+/** What goes between the words of a name, and may be left out as it is said. */
+const SMALL = new Set([
+  'a',
+  'o',
+  'as',
+  'os',
+  'e',
+  'de',
+  'da',
+  'do',
+  'das',
+  'dos',
+  'em',
+  'na',
+  'no',
+  'para',
+]);
+const nameOf = ({ name, kind }: CloudItemV1) =>
+  wordsOf(bareOf(wordsOf(kind === 'folder' ? name : splitNameV1(name)[0]).join(' ')))
+    .map(oneOf)
+    .filter((word) => !SMALL.has(word));
+/** Whether one of the list was called by its name, all of it, and none of the others was: then it is sure. */
+export function isNamedIn(
+  text: string,
+  item: CloudItemV1,
+  others: readonly CloudItemV1[],
+): boolean {
+  const said = new Set(wordsOf(bareOf(wordsOf(fluent(text)).join(' '))).map(oneOf));
+  const isSaid = (words: readonly string[]) =>
+    words.length > 0 && words.every((one) => said.has(one));
+  const own = nameOf(item);
+  if (!isSaid(own)) return false;
+  return others.every((other) => {
+    const words = nameOf(other);
+    // "Prova" is said in "a prova do 7B", which is the one that is meant.
+    return !isSaid(words) || (words.length < own.length && words.every((one) => own.includes(one)));
+  });
+}
 const many = (count: number, one: string) => `${count} ${one}${count === 1 ? '' : 's'}`;
 function countLine(items: readonly CloudItemV1[]): string {
   if (!items.length) return 'Nada aqui ainda.';
@@ -93,10 +131,34 @@ const OF_ONE: readonly (readonly [
   [DROPS, 'Excluir', (n) => ({ do: 'drop', n: [n] })],
   [WHO, 'Quem enviou', (n) => ({ do: 'who', n })],
 ];
+const PLACES_IN_LIST = ['primeir', 'segund', 'terceir', 'quart', 'quint', 'sext', 'setim', 'oitav'];
+const KIND = '(?: (?:arquivo|documento|item|pasta|da lista|daqui|dessa pasta))*';
+const IN_LIST = new RegExp(
+  `^(?:[oa] )?(?:(${PLACES_IN_LIST.join('|')})[oa]|(ultim)[oa])${KIND}$`,
+  'u',
+);
+const NEWEST =
+  /^(?:[oa] )?(?:(?:arquivo |documento )?mais (?:nov[oa]|recente)|ultim[oa](?: (?:arquivo|documento|coisa|que))* (?:mexi|mudei|salvei|fiz|editei|abri|enviei|mandei|botei|coloquei|subi|baixei|trabalhei)(?: n(?:ele|ela|isso))?)$/u;
+/** "O segundo", "o último que eu mexi": by the place in the list, or by when it was changed. */
+function inPlace(words: string, items: readonly CloudItemV1[]): number | null {
+  const [found, nth] = IN_LIST.exec(words) ?? [];
+  if (found) return (nth ? PLACES_IN_LIST.indexOf(nth) : items.length - 1) + 1;
+  if (!NEWEST.test(words)) return null;
+  const files = items.filter(({ kind }) => kind === 'file');
+  const newest = files.reduce<CloudItemV1 | undefined>(
+    (last, one) => (!last || one.changedAt > last.changedAt ? one : last),
+    undefined,
+  );
+  return newest ? items.indexOf(newest) + 1 : null;
+}
+const MOVES =
+  /^(?:(?:mand|mov|lev|coloc|bot|po[er]|guard|pass|jog|transfer)[a-z]*) (?:(.+?) )?(?:para|pra|na|no|dentro da) (?:a )?pasta (?:(?:chamada|d[aeo]s?) )*(.+)$/u;
+const NAMES =
+  /^(?:renome(?:ia|ie|ar)|(?:mud|troc|alter)(?:a|ar|e) o nome) (?:d[aeo]s? )?(.+?) (?:para|pra|por|como) (.+)$/u;
 /** With more than these in doubt the teacher looks at the list. */
 const FEW = 4;
 /** A name is short: with more words, something else is asked. */
-const LONGEST = { search: 5, folder: 6 };
+const LONGEST = { search: 5, folder: 6, name: 8 };
 const isShort = (words: string | undefined, most: number): words is string =>
   words !== undefined && words.split(' ').length <= most;
 
@@ -142,7 +204,9 @@ function ofOne(
   const wanted = whose === said ? said : `de quem ${whose}`;
   const [way, verb, orderOf] = OF_ONE.find(([one]) => one.test(wanted)) ?? [];
   if (!way) return undefined;
-  const found = which(way.exec(wanted)![1]!);
+  const words = way.exec(wanted)![1]!;
+  const place = inPlace(words, items);
+  const found = place ? [place] : which(words);
   if (found.length === 1) return orderOf!(found[0]!);
   if (!found.length || found.length > FEW) return null;
   const choices = found.map((n) => `${verb} ${items[n - 1]!.name}`);
@@ -168,6 +232,22 @@ export function orderIn(
   const asked = ofAsked(said, items, hand, which);
   if (asked) return asked;
   if (WHAT.test(said)) return { do: 'say', line: countLine(items) };
+  const moved = MOVES.exec(said);
+  if (moved) {
+    const some = which(moved[1] ?? '');
+    const into = called(items, moved[2]!).filter((n) => items[n - 1]!.kind === 'folder');
+    return some.length === 1 && into.length === 1 && some[0] !== into[0]
+      ? { do: 'move', n: [...some], into: into[0]!, up: false, folder: '' }
+      : null;
+  }
+  const renamed = NAMES.exec(said);
+  if (renamed) {
+    // "O nome dele".
+    const some = which(renamed[1]!.replace(/^d(?=el[ea]|iss|ess|est)/u, ''));
+    return some.length === 1 && isShort(renamed[2], LONGEST.name)
+      ? { do: 'name', n: some[0]!, name: spelled(text, renamed[2]) }
+      : null;
+  }
   const one = ofOne(said, items, which);
   if (one !== undefined) return one;
   const searched = FINDS.exec(said)?.[1];
@@ -176,6 +256,14 @@ export function orderIn(
   const folder = FOLDER.exec(said)?.[1];
   return isShort(folder, LONGEST.folder) ? { do: 'folder', name: spelled(text, folder) } : null;
 }
+/** What is to be opened and is not in the list, by its name: it may be in another folder. */
+export function soughtIn(text: string): string | null {
+  const said = bareOf(wordsOf(fluent(text)).join(' '));
+  const name = nameIn(OPENS.exec(said)?.[1] ?? '');
+  return isShort(name || undefined, LONGEST.search) ? name : null;
+}
+/** The ones with that name, by their places in the list. */
+export const calledIn = (items: readonly CloudItemV1[], name: string) => called(items, name);
 /** Words as the teacher wrote or said them, with their accents, from how they were compared. */
 function spelled(text: string, words: string): string {
   const original = fluent(text).match(/[\p{L}\d]+/gu) ?? [];

@@ -1,12 +1,14 @@
 import type { CloudEditV1 } from '../../../../shared/teachers/cloud-v1';
 import { filesIn } from '../../home/papers/zip';
+import { marksOf } from './numbering';
 import { withParts } from './zip-write';
 
 /*
  * What is written in a Word document or in the slides of a presentation, paragraph by paragraph, and the same file
  * with some of it changed. Only the letters that change are touched: the ones around them keep how they look.
  */
-export type Line = readonly [at: string, text: string];
+/** `mark`: the number Word draws before it, which is not written in it. */
+export type Line = readonly [at: string, text: string, mark?: string];
 type Page = { name: string; xml: Document; paragraphs: Element[] };
 
 const DECLARED = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
@@ -61,12 +63,18 @@ const placeOf = (pages: readonly Page[], page: number, paragraph: number) =>
 
 export async function linesOfPages(file: ArrayBuffer): Promise<Line[]> {
   const pages = await pagesOf(file);
-  return pages.flatMap(({ paragraphs }, page) =>
-    paragraphs.flatMap((paragraph, index): Line[] => {
+  const numbering = filesIn(file).find(({ name }) => name === 'word/numbering.xml');
+  const lists =
+    numbering && new DOMParser().parseFromString(await numbering.text(), 'application/xml');
+  return pages.flatMap(({ paragraphs }, page) => {
+    const marks = lists ? marksOf(paragraphs, lists) : [];
+    return paragraphs.flatMap((paragraph, index): Line[] => {
       const text = textOf(paragraph);
-      return text.trim() ? [[placeOf(pages, page, index), text]] : [];
-    }),
-  );
+      if (!text.trim()) return [];
+      const at = placeOf(pages, page, index);
+      return [marks[index] ? [at, text, marks[index]] : [at, text]];
+    });
+  });
 }
 
 const flat = (text: string) => {

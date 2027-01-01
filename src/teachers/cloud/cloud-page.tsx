@@ -72,6 +72,8 @@ type Held = {
   readonly items: readonly CloudItemV1[];
 };
 type Opened = { readonly trail: CloudTrailV1; readonly item: CloudItemV1 };
+/** What was open over the page: it is there again when the teacher comes back from another one. */
+let lastViewed: Opened | null = null;
 const above = ({ from, ids }: CloudTrailV1): CloudTrailV1 => ({ from, ids: ids.slice(0, -1) });
 const isSame = (one: CloudTrailV1 | null, other: CloudTrailV1 | null) =>
   one !== null && other !== null && keyOf(one) === keyOf(other);
@@ -396,22 +398,21 @@ export function CloudPage({
   const search = useSearch(trail);
   const doing = useDoing({ trail, folder: state, onTell });
   const [asking, setAsking] = useState<Asking | null>(null);
-  const [viewed, setViewed] = useState<Opened | null>(null);
-  const document = useDocument(viewed, (item) => {
+  const [viewed, setViewed] = useState<Opened | null>(lastViewed);
+  useEffect(() => {
+    lastViewed = viewed;
+  }, [viewed]);
+  const document = useDocument(viewed, (item, undo) => {
     setViewed((was) => was && { ...was, item });
-    doing.setDone({
-      line: `${item.name}: salvo.`,
-      undo: async () => {
-        try {
-          await document.undo();
-          doing.setDone({ line: 'Desfeito.' });
-          setViewed(null);
-        } catch (cause) {
-          doing.tellWhy(cause);
-        }
-        void read();
-      },
-    });
+    if (undo)
+      doing.setDone({
+        line: `${item.name}: salvo.`,
+        undo: () =>
+          undo().then(
+            () => doing.setDone({ line: 'Desfeito.' }),
+            (cause: unknown) => doing.tellWhy(cause),
+          ),
+      });
     void read();
   });
   /** What the teacher was going to do, with something not saved in the document that is open. */
@@ -489,17 +490,24 @@ export function CloudPage({
   const robot = useFilesRobot({
     ...tells,
     trail,
-    items,
-    where,
-    open: viewed?.item ?? null,
+    sort,
+    found: search.isOn ? search.found : null,
+    open: viewed && { item: viewed.item, from: above(viewed.trail) },
+    document,
     chosen: chosen.chosen,
     people,
     school,
-    isOpen,
-    onOpen: (item) => open(item, trail!),
-    onGo: goTo,
-    onFind: search.setText,
-    onSave: (some) => hands.onSave(some, trail!),
+    onOpen: (item, of) => leave(() => open(item, of)),
+    onGo: (to) => {
+      setViewed(null);
+      search.setText('');
+      goTo(to);
+    },
+    onFind: (text) => {
+      setViewed(null);
+      search.setText(text);
+    },
+    onSave: hands.onSave,
     onSaveHere: hands.onSaveHere,
     onChanged: () => {
       setTurn((was) => was + 1);
@@ -526,7 +534,7 @@ export function CloudPage({
   /** What is on the sheet: a folder, what was sent or the bin. */
   const sheet = () => (
     <>
-      {robot.proposal ? <ProposalView proposal={robot.proposal} onClose={robot.drop} /> : null}
+      <ProposalView proposals={robot.proposals} onClose={robot.drop} />
       {trail && !shown ? (
         <Problem opened={opened} trail={trail} onRead={() => void read()} />
       ) : null}
@@ -585,7 +593,7 @@ export function CloudPage({
             </Button>
           }
           document={document}
-          onOpen={(item) => open(item, from!)}
+          onOpen={(item) => leave(() => open(item, from!))}
           onClose={() => leave(() => setViewed(null))}
         />
       ) : null}
