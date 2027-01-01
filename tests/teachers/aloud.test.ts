@@ -131,7 +131,8 @@ describe('what is said of an answer', () => {
       said(page({ line: 'Ninguém está abaixo.' })),
       said(page({ cards: [{}] })),
       said(page({ kind: 'saved' })),
-      said(page({ kind: 'failed' })),
+      said(page({ kind: 'failed', line: 'Não ouvi um pedido. Pode repetir?' })),
+      said(page({ kind: 'failed', line: 'Ainda não há nota no 3º trimestre.' })),
       said(page({ kind: 'rest' }, { marks: 2 })),
       said(
         page({
@@ -148,6 +149,7 @@ describe('what is said of an answer', () => {
       'Escolha na tela.',
       'Tudo guardado.',
       'Repita, por favor.',
+      'Está na tela.',
       'São duas notas. Estão na tela.',
       expect.stringMatching(/^(?:Sexto|Oitavo|Nono) á, amanhã, às /u),
     ]);
