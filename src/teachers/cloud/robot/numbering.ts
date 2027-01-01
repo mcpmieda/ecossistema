@@ -2,17 +2,11 @@
  * The numbers Word puts by itself before the paragraphs of a list: "3.", "b)". They are drawn and are not written in the
  * document, and the teacher calls a question by them.
  */
+import { all, inside, made, own, setValue, valueOf } from './nodes';
+
 // shortcut: a list that comes from the style of the paragraph has none here, until somebody has one.
 type Level = { readonly start: number; readonly format: string; readonly looks: string };
 type List = { readonly of: string; readonly levels: ReadonlyMap<number, Level> };
-
-const inside = (node: Element | undefined, name: string) =>
-  [...(node?.children ?? [])].find(({ localName }) => localName === name);
-const all = (node: Element | Document, name: string) => [...node.getElementsByTagNameNS('*', name)];
-const valueOf = (node: Element | undefined): string | undefined =>
-  [...(node?.attributes ?? [])].find(({ localName }) => localName === 'val')?.value;
-const own = (node: Element, name: string): string =>
-  [...node.attributes].find(({ localName }) => localName === name)?.value ?? '';
 
 const ROMAN: readonly (readonly [number, string])[] = [
   [50, 'l'],
@@ -44,7 +38,7 @@ const SHOWN: Readonly<Record<string, (number: number) => string>> = {
 function listsIn(numbering: Document): ReadonlyMap<string, List> {
   const shapes = new Map(
     all(numbering, 'abstractNum').map((shape) => [
-      own(shape, 'abstractNumId'),
+      own(shape, 'abstractNumId') ?? '',
       new Map(
         all(shape, 'lvl').map((level): [number, Level] => [
           Number(own(level, 'ilvl')),
@@ -69,18 +63,20 @@ function listsIn(numbering: Document): ReadonlyMap<string, List> {
       }
       // One that begins again is counted by itself.
       return [
-        own(list, 'numId'),
+        own(list, 'numId') ?? '',
         { of: again.length ? `${of} ${own(list, 'numId')}` : of, levels },
       ];
     }),
   );
 }
+/** Of which list a paragraph is, and how deep in it. */
+const numberedIn = (paragraph: Element) => inside(inside(paragraph, 'pPr'), 'numPr');
 /** What is drawn before each of these paragraphs, in their order; '' where there is nothing. */
 export function marksOf(paragraphs: readonly Element[], numbering: Document): string[] {
   const lists = listsIn(numbering);
   const counts = new Map<string, number[]>();
   return paragraphs.map((paragraph) => {
-    const numbered = inside(inside(paragraph, 'pPr'), 'numPr');
+    const numbered = numberedIn(paragraph);
     const list = lists.get(valueOf(inside(numbered, 'numId')) ?? '');
     if (!list) return '';
     const at = Number(valueOf(inside(numbered, 'ilvl')) ?? 0);
@@ -97,4 +93,28 @@ export function marksOf(paragraphs: readonly Element[], numbering: Document): st
       return SHOWN[format]?.(now[Number(nth) - 1] ?? 1) ?? '';
     });
   });
+}
+/** Has a list go on from another number at one of its paragraphs: from there on it is another list, that looks the same. */
+export function countFrom(
+  paragraphs: readonly Element[],
+  number: number,
+  numbering: Document,
+): void {
+  const numbered = numberedIn(paragraphs[0]!)!;
+  const was = valueOf(inside(numbered, 'numId'));
+  const level = valueOf(inside(numbered, 'ilvl')) ?? '0';
+  const lists = all(numbering, 'num');
+  const list = lists.find((one) => own(one, 'numId') === was)!;
+  const next = String(Math.max(...lists.map((one) => Number(own(one, 'numId')))) + 1);
+  const again = made(list, 'num', { numId: next }, [...(list.cloneNode(true) as Element).children]);
+  const start = made(list, 'startOverride', { val: String(number) });
+  const set = all(again, 'lvlOverride').find((one) => own(one, 'ilvl') === level);
+  inside(set, 'startOverride')?.remove();
+  if (set) set.prepend(start);
+  else again.append(made(list, 'lvlOverride', { ilvl: level }, [start]));
+  lists.at(-1)!.after(again);
+  for (const paragraph of paragraphs) {
+    const of = inside(numberedIn(paragraph), 'numId');
+    if (of && valueOf(of) === was) setValue(of, next);
+  }
 }

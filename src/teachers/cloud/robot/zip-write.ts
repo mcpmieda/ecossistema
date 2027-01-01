@@ -26,7 +26,14 @@ const packed = async (bytes: Bytes): Promise<Bytes> =>
     ).arrayBuffer(),
   );
 
-type Part = { name: Bytes; way: number; time: number; check: number; size: number; body: Bytes };
+export type Part = {
+  name: Bytes;
+  way: number;
+  time: number;
+  check: number;
+  size: number;
+  body: Bytes;
+};
 function partsIn(file: ArrayBuffer): Part[] {
   const view = new DataView(file);
   let end = file.byteLength - END_SIZE;
@@ -53,15 +60,37 @@ function partsIn(file: ArrayBuffer): Part[] {
   });
 }
 
+const nameOf = ({ name }: Part) => new TextDecoder().decode(name);
+
+/** How to go back on a change: the parts of the file that it changed, packed as they were, and how it left them. */
+export type Back = readonly { readonly was: Part; readonly now: number }[];
+export function backOf(before: ArrayBuffer, after: ArrayBuffer): Back {
+  const now = new Map(partsIn(after).map((part) => [nameOf(part), part.check]));
+  return partsIn(before).flatMap((was) => {
+    const check = now.get(nameOf(was))!;
+    // By themselves, for the whole file not to be kept with them.
+    return check === was.check
+      ? []
+      : [{ was: { ...was, name: was.name.slice(), body: was.body.slice() }, now: check }];
+  });
+}
+/** The file without that change, byte by byte; null when something else changed the same parts after it. */
+export async function goBack(file: ArrayBuffer, back: Back): Promise<Blob | null> {
+  const now = new Map(partsIn(file).map((part) => [nameOf(part), part.check]));
+  if (back.some((one) => now.get(nameOf(one.was)) !== one.now)) return null;
+  return withParts(file, new Map(back.map(({ was }) => [nameOf(was), was])));
+}
+
 /** The same file with these contents in the place of theirs, by their names inside it. */
 export async function withParts(
   file: ArrayBuffer,
-  changed: ReadonlyMap<string, string>,
+  changed: ReadonlyMap<string, string | Part>,
 ): Promise<Blob> {
   const parts = await Promise.all(
     partsIn(file).map(async (part) => {
-      const text = changed.get(new TextDecoder().decode(part.name));
+      const text = changed.get(nameOf(part));
       if (text === undefined) return part;
+      if (typeof text !== 'string') return text;
       const bytes = new TextEncoder().encode(text);
       const body = await packed(bytes);
       return { ...part, way: PACKED, check: checkOf(bytes), size: bytes.length, body };
