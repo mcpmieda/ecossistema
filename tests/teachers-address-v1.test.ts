@@ -6,6 +6,7 @@ import { AUTH_COOKIE } from '../server/auth/session';
 import { validateEnv, type RuntimeEnv } from '../server/env';
 import { envAtV1 } from '../server/http/teachers-address-v1';
 import { PHOTO_AVATAR_BATCH_PATH_V1 } from '../shared/student-photos/avatar-batch-v1';
+import { ALOUD_PATH_V1 } from '../shared/teachers/aloud-v1';
 import { SPOKEN_PATH_V1 } from '../shared/teachers/assistant-v1';
 import { TEACHER_PHOTO_PATH_V1, TEACHERS_PORTAL_PATH_V1 } from '../shared/teachers/portal-v1';
 import { adminSessionCookieV1, testEnv } from './fixtures';
@@ -100,10 +101,11 @@ describe('the address of the teachers’ portal', () => {
       [TEACHERS_PORTAL_PATH_V1, { operation: 'unbook' }],
       [TEACHER_PHOTO_PATH_V1, undefined],
       [SPOKEN_PATH_V1, { audio: 'AAAA', words: '' }],
+      [ALOUD_PATH_V1, { say: 'done' }],
       [PHOTO_AVATAR_BATCH_PATH_V1, { version: 1 }],
     ] as const)
       expect((await pass(path, body)).status, path).toBe(200);
-    expect(next).toHaveBeenCalledTimes(6);
+    expect(next).toHaveBeenCalledTimes(7);
     expect((await pass('/api/gradebook/teachers-panel', { operation: 'open' })).status).toBe(421);
   });
   it('is refused where it is not set, and by any other name', async () => {

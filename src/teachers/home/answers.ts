@@ -85,6 +85,8 @@ export type Known = {
   partOf: (group: SchoolClass) => Part | undefined;
   /** The new activity that waits in its card: what is asked next is first of it. */
   work?: Draft | null;
+  /** The robot answers out loud. */
+  isAloud?: boolean;
   /** How the year ended, once somebody asks and it is read; null when it could not be. */
   finals?: TeachersFinalsV1 | null;
 };

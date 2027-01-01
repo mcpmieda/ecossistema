@@ -195,6 +195,8 @@ describe('the copy of the school', () => {
       [
         // What was asked of the robot goes after its days.
         'gradebook.assistente_pedido',
+        // What the robot says is made again.
+        'gradebook.voz_alta',
         // A photo on its way.
         'student_photos.write_payload_v1',
         // Who entered.

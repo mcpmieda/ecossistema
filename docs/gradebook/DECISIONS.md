@@ -4251,4 +4251,20 @@ não só falando. Clicar em um botão pra confirmar não encerra o ao vivo".
 - **2 minutos sem pedido encerram,** contados do último pedido aceito, e não do último som: o barulho da sala não o mantém aberto.
 - **Nem tudo que se fala na sala é para o robô.** Sem sinal de pedido, ele mostra o que ouviu, não faz nada e não gasta IA.
 - **Navegar, abrir, rolar e fechar é livre por voz. Gravar nota, reserva ou atividade pede a palavra ou o toque:** "sim" solto não grava.
-- **Ele não responde em voz alta:** há alunos na sala, e nota é de cada um. Ligar isso é decisão da escola.
+- **Ele começa calado:** há alunos na sala, e nota é de cada um. Em voz alta, só a pedido (BN-DEC-198).
+
+## BN-DEC-198 - O robô fala em voz alta, só quando o professor pede
+
+**Responsável, 01/01/2027:** "ativar a voz do Google. Mas só quando o professor pedir 'fale em voz alta'. Também, a ia precisa saber quando
+está falando em voz alta para entender alguns pedidos como ficar calado (fazer silêncio) (novamente, aí para de falar) ou algo do tipo."
+Muda a BN-DEC-193, que dizia que ele não fala.
+
+- **Liga só a pedido:** "fale em voz alta", "responde falando", "lê pra mim". Vale até ele mandar calar, encerrar o ao vivo ou fechar a
+  página.
+- **Cala na hora:** "silêncio", "para de falar", "fica quieto", ou o botão. O ao vivo continua ouvindo. Com a voz desligada, "silêncio!" é o
+  professor falando com a turma.
+- **Fala só o curto, sem nome de aluno e sem nota:** "São oito alunos. Estão na tela." O resto fica na tela.
+- **Ao Google só vão frases de uma lista fechada,** com números, turmas e horas. Cada uma é feita uma vez e fica guardada.
+- **Nunca passa da franquia grátis:** aos 900 mil dos 1 milhão de letras do mês, volta à voz do navegador. É ela que fala também enquanto não
+  houver chave ou se o Google falhar.
+- **Falando, só obedece à ordem de calar,** para não obedecer a si mesmo.

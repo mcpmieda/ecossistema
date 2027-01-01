@@ -1,0 +1,224 @@
+import { invented } from './invented-school';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  ALOUD_COUNTED_V1,
+  ALOUD_DAYS_V1,
+  ALOUD_LINES_V1,
+  aloudTextV1,
+  numberAloudV1,
+  type AloudV1,
+} from '../../shared/teachers/aloud-v1';
+import { earsBeside, echoOf, isEcho } from '../../src/teachers/home/aloud/echo';
+import type { Mouth } from '../../src/teachers/home/aloud/mouth';
+import { aloudOrderIn, type Voice } from '../../src/teachers/home/aloud/orders';
+import { phraseOf, type OnPage } from '../../src/teachers/home/aloud/say';
+import type { Heard, LiveEars } from '../../src/teachers/home/live/ears';
+import { orderIn } from '../../src/teachers/home/live/for-robot';
+import { isMove } from '../../src/teachers/home/moves';
+import type { Draft } from '../../src/teachers/home/new-work/draft';
+import { replyIn } from '../../src/teachers/home/new-work/reading';
+import { openSchool, SCHOOL } from '../../src/teachers/school';
+
+beforeAll(() => openSchool(invented()));
+
+const PHRASES: AloudV1[] = [
+  ...(Object.keys(ALOUD_LINES_V1) as (keyof typeof ALOUD_LINES_V1)[]).map((say) => ({ say })),
+  ...ALOUD_COUNTED_V1.flatMap((say) => [1, 2, 8, 21].map((many) => ({ say, many }))),
+  ...ALOUD_DAYS_V1.map((day) => ({ say: 'lesson' as const, class: '7B', day, at: 555 })),
+];
+const draft = (more: Partial<Draft> = {}): Draft => ({
+  term: 1,
+  classes: ['1'],
+  name: 'CAED',
+  worth: '5',
+  from: '2027-03-12',
+  to: null,
+  told: 1,
+  ...more,
+});
+
+describe('a phrase', () => {
+  it('has its numbers, classes and hours as they are said', () => {
+    expect([1, 2, 14, 21, 100, 102, 999].map((many) => numberAloudV1(many, true))).toEqual([
+      'uma',
+      'duas',
+      'catorze',
+      'vinte e uma',
+      'cem',
+      'cento e duas',
+      'novecentas e noventa e nove',
+    ]);
+    const lesson = (code: string, at: number) =>
+      aloudTextV1({ say: 'lesson', class: code, day: 'amanhã', at });
+    expect([lesson('7B', 555), lesson('9A', 780), lesson('6C', 730), lesson('8E', 60 * 7)]).toEqual(
+      [
+        'Sétimo bê, amanhã, às nove e quinze.',
+        'Nono á, amanhã, às treze.',
+        'Sexto cê, amanhã, ao meio-dia e dez.',
+        'Oitavo é, amanhã, às sete.',
+      ],
+    );
+    expect(aloudTextV1({ say: 'students', many: 8 })).toBe('São oito alunos. Estão na tela.');
+    expect(aloudTextV1({ say: 'grades', many: 1 })).toBe('É uma nota. Está na tela.');
+  });
+  it('has no piece that the robot would obey, when it hears itself', () => {
+    const obeyed = PHRASES.flatMap((phrase) => {
+      const words = aloudTextV1(phrase).split(' ');
+      const pieces = words.flatMap((_, from) =>
+        words.slice(from).map((__, more) => words.slice(from, from + more + 1).join(' ')),
+      );
+      return pieces.filter(
+        (piece) =>
+          replyIn(piece, {} as never, draft()) !== null ||
+          ['hold', 'end'].includes(orderIn(piece) ?? '') ||
+          isMove(piece.toLowerCase().replace(/[.,]/gu, '')) ||
+          (['off', 'on', 'speaking'] as const).some((voice) => aloudOrderIn(piece, voice, true)),
+      );
+    });
+    expect(obeyed).toEqual([]);
+  });
+});
+
+describe('an order', () => {
+  const of = (said: readonly string[], voice: Voice, isNear = true) =>
+    said.filter((text) => aloudOrderIn(text, voice, isNear) === null);
+  const TO_SPEAK = ['fale em voz alta', 'responde falando', 'pode falar', 'Lê pra mim!'];
+  const TO_HUSH = ['fica calado', 'faz silêncio', 'silêncio', 'para de falar', 'cala a boca'];
+  TO_HUSH.push('não precisa falar', 'fala baixo', 'robô, fica quieto', 'desliga a voz');
+
+  it('makes it speak only when it is quiet, and be quiet only when it speaks', () => {
+    expect(of(TO_SPEAK, 'off')).toEqual([]);
+    expect(of([...TO_HUSH, 'para', 'pode parar', 'chega'], 'speaking')).toEqual([]);
+    expect(of(TO_HUSH, 'on')).toEqual([]);
+    expect(of(TO_SPEAK, 'on')).toEqual(TO_SPEAK);
+    expect(of(TO_HUSH, 'off')).toEqual(TO_HUSH);
+    // In silence "pode parar" ends the live voice, and that is not of here.
+    expect(of(['para', 'pode parar'], 'on')).toHaveLength(2);
+  });
+  it('is not what is said to the class', () => {
+    const toClass = [
+      'gente, silêncio',
+      'leiam em silêncio',
+      'turma, fica quieta',
+      'não fala a nota',
+    ];
+    expect(of(toClass, 'on')).toEqual(toClass);
+    expect(aloudOrderIn('gente, silêncio!', 'speaking', true)).toBeNull();
+    // "Pode falar" is said to a student too.
+    expect(aloudOrderIn('pode falar', 'off', false)).toBeNull();
+    expect(aloudOrderIn('robô, pode falar', 'off', false)).toBe('speak');
+  });
+});
+
+describe('what is said of an answer', () => {
+  const page = (answer: Partial<OnPage['answer']>, more: Partial<OnPage> = {}): OnPage => ({
+    answer: { kind: 'said', line: 'Davi: 4,5 de 30.', ...answer },
+    found: 0,
+    marks: 0,
+    draft: null,
+    ...more,
+  });
+  const said = (one: OnPage) => {
+    const phrase = phraseOf(one);
+    return phrase && aloudTextV1(phrase);
+  };
+  it('is short, with no name and no grade', () => {
+    expect([
+      said(page({})),
+      said(page({}, { found: 8 })),
+      said(page({ line: 'Ninguém está abaixo.' })),
+      said(page({ cards: [{}] })),
+      said(page({ kind: 'saved' })),
+      said(page({ kind: 'failed' })),
+      said(page({ kind: 'rest' }, { marks: 2 })),
+      said(
+        page({
+          lesson: {
+            day: '2027-03-11',
+            id: SCHOOL.lessons.find(({ weekday }) => weekday === 4)!.id,
+          },
+        }),
+      ),
+    ]).toEqual([
+      'Está na tela.',
+      'São oito alunos. Estão na tela.',
+      'Ninguém.',
+      'Escolha na tela.',
+      'Tudo guardado.',
+      'Não entendi.',
+      'São duas notas. Estão na tela.',
+      expect.stringMatching(/^(?:Sexto|Oitavo|Nono) á, amanhã, às /u),
+    ]);
+  });
+  it('is of the new activity that waits, unless the teacher writes in it', () => {
+    const rest = { kind: 'rest' as const, line: '' };
+    const of = (more: Partial<Draft>) => said(page(rest, { draft: draft(more) }));
+    expect([of({}), of({ name: '' }), of({ from: '2027-03-13' }), of({ isTyped: true })]).toEqual([
+      'O cartão está na tela.',
+      'Falta completar o cartão.',
+      'Nesse dia não tem aula. O cartão está na tela.',
+      null,
+    ]);
+  });
+  it('is nothing for what the robot tells by itself', () => {
+    expect([
+      said(page({ tip: true })),
+      said(page({ kind: 'reading' })),
+      said(page({ kind: 'rest' })),
+    ]).toEqual([null, null, null]);
+  });
+});
+
+describe('the microphone while it speaks', () => {
+  let heard: Parameters<LiveEars['on']>[0];
+  let quiet: () => void;
+  let isSpeaking = false;
+  let echo: ReadonlySet<string> | null = null;
+  const mouth = {
+    isSpeaking: () => isSpeaking,
+    echo: () => echo,
+    silenced: vi.fn(),
+    onQuiet: (tell: () => void) => void (quiet = tell),
+  };
+  const next = vi.fn();
+  const told = { open: vi.fn(), voice: vi.fn(), heard: vi.fn(), lost: vi.fn() };
+  const hear = (text: string, others: string[] = []) =>
+    heard.heard({ text, others, isWhole: true, cost: 0 } satisfies Heard);
+  const taken = () => told.heard.mock.calls.map(([{ text }]) => text as string);
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    [isSpeaking, echo] = [true, echoOf({ say: 'students', many: 8 })];
+    const ears = { next, on: (handlers: typeof heard) => void (heard = handlers) };
+    earsBeside(ears as unknown as LiveEars, mouth as unknown as Mouth).on(told);
+  });
+  it('takes nothing but the order to be quiet', () => {
+    heard.voice();
+    for (const text of ['são 8 alunos estão na tela', 'abre o 7B', 'grava']) hear(text);
+    expect([taken(), told.voice.mock.calls.length, mouth.silenced.mock.calls.length]).toEqual([
+      [],
+      0,
+      0,
+    ]);
+    hear('são 8 alunos para de falar');
+    hear('são oito chega');
+    hear('são oito alunos tela', ['silêncio']);
+    expect(mouth.silenced).toHaveBeenCalledTimes(3);
+  });
+  it('begins again when it ends, and knows what comes late', () => {
+    isSpeaking = false;
+    quiet();
+    expect(next).toHaveBeenCalledOnce();
+    for (const text of ['são 8 alunos estão na tela', 'alunos na tela', 'quem faltou hoje'])
+      hear(text);
+    echo = null;
+    hear('na tela');
+    expect(taken()).toEqual(['quem faltou hoje', 'na tela']);
+  });
+  it('knows a class and an hour as a microphone writes them', () => {
+    const lesson = echoOf({ say: 'lesson', class: '7B', day: 'hoje', at: 555 });
+    expect(isEcho('7º B hoje às 9h15', lesson)).toBe(true);
+    expect(isEcho('sétimo bê hoje às nove e quinze', lesson)).toBe(true);
+    expect(isEcho('quem está abaixo no 7B', lesson)).toBe(false);
+  });
+});

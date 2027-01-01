@@ -1,4 +1,5 @@
 import type { z } from 'zod';
+import { ALOUD_PATH_V1 } from '../../../shared/teachers/aloud-v1';
 import { SPOKEN_PATH_V1 } from '../../../shared/teachers/assistant-v1';
 import { PAPER_BYTES_V1, PAPER_PATH_V1 } from '../../../shared/teachers/paper-v1';
 import {
@@ -158,6 +159,7 @@ const PATHS_V1 = new Set<string>([
   TEACHERS_PORTAL_PATH_V1,
   TEACHER_PHOTO_PATH_V1,
   SPOKEN_PATH_V1,
+  ALOUD_PATH_V1,
   PAPER_PATH_V1,
 ]);
 /** The teachers' portal: what a teacher sees and saves of their own classes. */
@@ -181,6 +183,10 @@ export async function handleTeachersPortalRequestV1(
     if (url.pathname === SPOKEN_PATH_V1) {
       const spoken = await sentV1(request, spokenSchemaV1, SPOKEN_MOST_V1);
       return answer(await writeDownV1(database, env.AI as EarV1 | undefined, person, spoken));
+    }
+    if (url.pathname === ALOUD_PATH_V1) {
+      const phrase = await sentV1(request, aloudSchemaV1);
+      return answer(await sayAloudV1(database, env.GOOGLE_TTS_API_KEY, person, phrase));
     }
     if (url.pathname === PAPER_PATH_V1) {
       const photo = await sentV1(request, paperPhotoSchemaV1, PHOTO_MOST_V1);
