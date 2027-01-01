@@ -90,18 +90,18 @@ export function withoutEcho(heard: string, echo: Echo, isOver: boolean): string 
 const STANDS_MS = 400;
 /** The most that is kept of what was taken for its voice. */
 const MOST = 3;
-/** What the robot says, or has just said; whether all of it; and what it had heard before of the same request, which it
- * may answer before the microphone is done with it. */
-type Said = { echo: Echo; isOver: boolean; before: string };
-/** What is new in what was heard, and is not of the robot. */
-function newIn(heard: string, { echo, isOver, before }: Said): string {
-  const now = since(heard, before) ?? heard;
-  return now && withoutEcho(now, echo, isOver);
-}
-/** All that somebody else said of the request; nothing when there is nothing new. */
-const theirs = (heard: string, said: Said): string => {
+/** What the robot says, or has just said, and whether all of it. What is heard may begin with a request of the `past`, and
+ * with what was `given` already of this one, which the robot answers before it is known to be over. */
+type Said = { echo: Echo; isOver: boolean; past: string; given: string };
+/** What is new in what was heard. */
+const newIn = (heard: string, { past, given }: Said): string => {
+  const now = since(heard, past) ?? heard;
+  return since(now, given) ?? now;
+};
+/** And what of it is not of the robot. */
+const leftIn = (heard: string, said: Said): string => {
   const now = newIn(heard, said);
-  return now && `${said.before} ${now}`.trim();
+  return now && withoutEcho(now, said.echo, said.isOver);
 };
 
 /** The ears beside a mouth: they do not take what it says for a request, and who speaks over it stops it. */
@@ -112,8 +112,10 @@ export function earsBeside(ears: LiveEars, mouth: Mouth): LiveEars {
   /** What was last heard that is said over its voice, and when that stops it. */
   let over: Heard | null = null;
   let timer = 0;
-  /** What was taken for its voice since the last request, and what was given of this one. */
+  /** What was taken for its voice since the last request. */
   let dropped: readonly string[] = [];
+  /** Of what is heard, what is of requests that are over, and what was given of this one. */
+  let past = '';
   let given = '';
 
   const give = (heard: Heard) => {
@@ -131,15 +133,19 @@ export function earsBeside(ears: LiveEars, mouth: Mouth): LiveEars {
   };
   const begin = () => {
     late = null;
-    given = '';
+    [past, given] = ['', ''];
     ears.next();
   };
   /** Of what was heard, what is not of the robot. */
   const after = (heard: Heard) => {
     const echo = mouth.echo();
-    late ??= echo && { echo, isOver: true, before: '' };
+    late ??= echo && { echo, isOver: true, past, given: '' };
     if (!late) return give(heard);
-    const own = (text: string) => theirs(text, late!);
+    const its = late;
+    const own = (text: string) => {
+      const left = leftIn(text, its);
+      return left && `${its.given} ${left}`.trim();
+    };
     // What picks one of what is asked on the page is an answer, also in the words of the question.
     const text = own(heard.text) || (mouth.isAnswer(heard.text) ? heard.text : '');
     if (text) return give({ ...heard, text, others: heard.others.map(own).filter(Boolean) });
@@ -149,8 +155,8 @@ export function earsBeside(ears: LiveEars, mouth: Mouth): LiveEars {
     if (given) give({ ...heard, text, others: [] });
   };
   const during = (heard: Heard, echo: Echo) => {
-    const said = { echo, isOver: false, before: given };
-    const own = newIn(heard.text, said);
+    const said = { echo, isOver: false, past, given };
+    const own = leftIn(heard.text, said);
     const isHushed = [heard.text, own, ...heard.others].some(
       (one) => aloudOrderIn(one, 'speaking', true) === 'hush',
     );
@@ -161,11 +167,11 @@ export function earsBeside(ears: LiveEars, mouth: Mouth): LiveEars {
     }
     // With another way to write it that is the phrase, it was only written down wrong.
     const isWrong = heard.others.some(
-      (one) => wordsIn(one).split(' ').length >= Math.min(2, echo.length) && !newIn(one, said),
+      (one) => wordsIn(one).split(' ').length >= Math.min(2, echo.length) && !leftIn(one, said),
     );
     if (!own || isWrong) {
       forget();
-      if (since(heard.text, given) !== '') drop(heard);
+      if (newIn(heard.text, said)) drop(heard);
       return;
     }
     over = heard;
@@ -179,7 +185,7 @@ export function earsBeside(ears: LiveEars, mouth: Mouth): LiveEars {
     const echo = mouth.echo();
     forget();
     if (heard && echo) {
-      late = { echo, isOver: false, before: given };
+      late = { echo, isOver: false, past, given };
       told.voice();
       after(heard);
     } else begin();
@@ -189,7 +195,9 @@ export function earsBeside(ears: LiveEars, mouth: Mouth): LiveEars {
     ...ears,
     next: () => {
       if (given) dropped = [];
-      begin();
+      if (!over) return begin();
+      // What is being said over its voice is of the next one, and goes on.
+      [past, given] = [`${past} ${given}`.trim(), ''];
     },
     stop: () => {
       forget();

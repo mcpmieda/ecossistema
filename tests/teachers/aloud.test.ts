@@ -375,6 +375,22 @@ describe('the microphone while it speaks', () => {
     hear('abre o 7D está na tela quem faltou hoje');
     expect(taken()).toEqual(['abre o 7D', 'abre o 7D quem faltou', 'abre o 7D quem faltou hoje']);
   });
+  it('keeps what is said over it when the request before ends meanwhile', () => {
+    isSpeaking = false;
+    echo = null;
+    hear('abre o 8A');
+    [isSpeaking, echo] = [true, echoOf({ say: 'done' })];
+    hear('abre o 8 A pronto abre');
+    beside.next();
+    expect(next).not.toHaveBeenCalled();
+    hear('abre o 8 A pronto abre o 9A');
+    vi.advanceTimersByTime(400);
+    hear('abre o 8 A pronto abre o 9A na sala');
+    expect(taken()).toEqual(['abre o 8A', 'abre o 9A', 'abre o 9A na sala']);
+    // And that one ends as any other.
+    beside.next();
+    expect(next).toHaveBeenCalledOnce();
+  });
   it('does not stop for a word of its own that was written wrong, and then right', () => {
     hear('sobre');
     vi.advanceTimersByTime(300);
