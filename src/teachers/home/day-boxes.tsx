@@ -1,7 +1,7 @@
-import { Button, Calendar, Popover } from '@heroui/react';
-import { CalendarDate, parseDate } from '@internationalized/date';
+import { Button } from '@heroui/react';
 import { CalendarDays } from 'lucide-react';
 import { useId, useRef, useState, type ClipboardEvent, type KeyboardEvent } from 'react';
+import { DayPopover } from './year-calendar';
 
 const two = (value: number) => String(value).padStart(2, '0');
 /** The day the two boxes say; null with both empty, undefined while it is not a day. */
@@ -22,6 +22,7 @@ export function DayBoxes({
   hint,
   year,
   value,
+  near,
   onChange,
 }: Readonly<{
   label: string;
@@ -29,13 +30,14 @@ export function DayBoxes({
   year: number;
   /** 'AAAA-MM-DD'; null while empty. */
   value: string | null;
+  /** Where its calendar opens while it is empty. */
+  near?: string | null;
   /** Undefined while what is typed is not a day. */
   onChange: (day: string | null | undefined) => void;
 }>) {
   const id = useId();
   const [, wasMonth = '', wasDay = ''] = value?.split('-') ?? [];
   const [text, setText] = useState({ day: wasDay, month: wasMonth });
-  const [open, setOpen] = useState(false);
   const boxes = { day: useRef<HTMLInputElement>(null), month: useRef<HTMLInputElement>(null) };
   const invalid = dayFrom(text.day, text.month, year) === undefined;
   const put = (next: typeof text) => {
@@ -85,7 +87,17 @@ export function DayBoxes({
         {box('day', 'dia', 'dia')}
         {box('month', 'mês', 'mês')}
         <b>{year}</b>
-        <Popover isOpen={open} onOpenChange={setOpen}>
+        <DayPopover
+          label={label}
+          placement="bottom end"
+          day={value}
+          near={near}
+          isAnyDay
+          onDay={(chosen) => {
+            const [, month = '', day = ''] = chosen.split('-');
+            put({ day, month });
+          }}
+        >
           <Button
             isIconOnly
             size="sm"
@@ -94,33 +106,7 @@ export function DayBoxes({
           >
             <CalendarDays size={17} aria-hidden="true" />
           </Button>
-          <Popover.Content placement="bottom end">
-            <Popover.Dialog className="ac-calendar" aria-label={label}>
-              <Calendar
-                aria-label={label}
-                value={value ? parseDate(value) : null}
-                minValue={new CalendarDate(year, 1, 1)}
-                maxValue={new CalendarDate(year, 12, 31)}
-                onChange={(date) => {
-                  put({ day: two(date.day), month: two(date.month) });
-                  setOpen(false);
-                }}
-              >
-                <Calendar.Header>
-                  <Calendar.NavButton slot="previous" />
-                  <Calendar.Heading />
-                  <Calendar.NavButton slot="next" />
-                </Calendar.Header>
-                <Calendar.Grid>
-                  <Calendar.GridHeader>
-                    {(name) => <Calendar.HeaderCell>{name}</Calendar.HeaderCell>}
-                  </Calendar.GridHeader>
-                  <Calendar.GridBody>{(date) => <Calendar.Cell date={date} />}</Calendar.GridBody>
-                </Calendar.Grid>
-              </Calendar>
-            </Popover.Dialog>
-          </Popover.Content>
-        </Popover>
+        </DayPopover>
       </div>
     </fieldset>
   );

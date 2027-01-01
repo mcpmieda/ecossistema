@@ -1,6 +1,13 @@
-import { Button } from '@heroui/react';
+import { Button, Popover } from '@heroui/react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
+import {
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ComponentProps,
+  type KeyboardEvent,
+  type ReactNode,
+} from 'react';
 import {
   DAY_NAMES,
   dateOf,
@@ -108,12 +115,11 @@ function walk(event: KeyboardEvent<HTMLButtonElement>): void {
   const step = STEPS[event.key];
   if (!step) return;
   event.preventDefault();
+  const days = event.currentTarget.closest('.ty')!;
+  const dayAt = (at: number) => days.querySelector<HTMLElement>(`[data-day="${ALL_DAYS[at]}"]`);
   let at = ALL_DAYS.indexOf(event.currentTarget.dataset.day!) + step;
-  while (ALL_DAYS[at] && !opens(ALL_DAYS[at]!)) at += step;
-  event.currentTarget
-    .closest('.ty')
-    ?.querySelector<HTMLElement>(`[data-day="${ALL_DAYS[at]}"]`)
-    ?.focus();
+  while (ALL_DAYS[at] && !dayAt(at)) at += step;
+  dayAt(at)?.focus();
 }
 
 /** What is written of the year besides the school's calendar: the trimesters, and what is of the teacher. */
@@ -134,6 +140,7 @@ function MonthDays({
   own,
   stop,
   chosen,
+  isAnyDay = false,
   onStop,
   onDay,
 }: Readonly<{
@@ -143,6 +150,8 @@ function MonthDays({
   stop: string | undefined;
   /** The one that is open, where there is one. */
   chosen?: string;
+  /** A Sunday too. */
+  isAnyDay?: boolean;
   onStop: (day: string) => void;
   onDay: (day: string) => void;
 }>) {
@@ -167,7 +176,7 @@ function MonthDays({
       title: said || undefined,
       style: index ? undefined : { gridColumnStart: date.getDay() + 1 },
     };
-    if (!opens(day))
+    if (!isAnyDay && !opens(day))
       return (
         <span key={day} {...shared}>
           {index + 1}
@@ -222,14 +231,20 @@ function MonthDays({
 /** Between a month and the one at its side (`.ty-month`). */
 const GAP = 24;
 const ARRIVES = { duration: 340, easing: 'cubic-bezier(0.3, 1.2, 0.5, 1)' };
+type Choice = Readonly<{
+  works?: readonly Dated[];
+  /** The one that is chosen; with none, it opens on `near` or today. */
+  day: string | null;
+  near?: string | null;
+  /** A day without lessons may be chosen too, as the end of an activity. */
+  isAnyDay?: boolean;
+  onDay: (day: string) => void;
+}>;
 /** One month at a time, to choose a day, with the one before and the next at its sides, for the finger to bring. */
-export function DayPicker({
-  works,
-  day,
-  onDay,
-}: Readonly<{ works: readonly Dated[]; day: string; onDay: (day: string) => void }>) {
-  const [at, setAt] = useState(Number(day.slice(5, 7)) - 1);
-  const [stop, setStop] = useState(day);
+function DayPicker({ works = [], day, near, isAnyDay = false, onDay }: Choice) {
+  const from = day ?? near ?? TODAY;
+  const [at, setAt] = useState(Number(from.slice(5, 7)) - 1);
+  const [stop, setStop] = useState(from);
   const strip = useRef<HTMLDivElement>(null);
   const last = useRef(at);
   /** Where the hand left the strip. */
@@ -300,8 +315,11 @@ export function DayPicker({
             <MonthDays
               days={month.days}
               own={own}
-              stop={stop.startsWith(month.id) ? stop : month.days.find(opens)}
-              chosen={day}
+              stop={
+                stop.startsWith(month.id) ? stop : month.days.find((one) => isAnyDay || opens(one))
+              }
+              chosen={day ?? ''}
+              isAnyDay={isAnyDay}
               onStop={setStop}
               onDay={onDay}
             />
@@ -310,6 +328,38 @@ export function DayPicker({
       </div>
       {hasCalendar() ? null : <p>{NO_CALENDAR}</p>}
     </section>
+  );
+}
+
+/** What opens a month over the page to choose a day (`children`), and goes with it. */
+export function DayPopover({
+  label,
+  placement = 'bottom',
+  children,
+  onDay,
+  ...choice
+}: Choice &
+  Readonly<{
+    label: string;
+    placement?: ComponentProps<typeof Popover.Content>['placement'];
+    children: ReactNode;
+  }>) {
+  const [isOpen, setOpen] = useState(false);
+  return (
+    <Popover isOpen={isOpen} onOpenChange={setOpen}>
+      {children}
+      <Popover.Content placement={placement} className="ty-pop">
+        <Popover.Dialog aria-label={label}>
+          <DayPicker
+            {...choice}
+            onDay={(day) => {
+              setOpen(false);
+              onDay(day);
+            }}
+          />
+        </Popover.Dialog>
+      </Popover.Content>
+    </Popover>
   );
 }
 
