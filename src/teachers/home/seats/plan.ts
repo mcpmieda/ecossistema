@@ -83,6 +83,12 @@ function desksFor(
 }
 const NEXT_TO = { beside: 'ao lado', ahead: 'na frente', behind: 'atrás' } as const;
 const isNextTo = (to: SeatMoveV1['to']): to is keyof typeof NEXT_TO => to in NEXT_TO;
+/** What was not said of a move, as it is asked; null when nothing is missing. */
+function lackOf({ who, to, of }: SeatMoveV1): string | null {
+  if (!who && to !== 'alphabetical') return 'Quem muda de lugar?';
+  if (to === 'swap' && !of) return 'Com quem é a troca?';
+  return isNextTo(to) && !of ? 'Perto de quem?' : null;
+}
 
 /** One more of the moves over the seats as they are by now. Nobody who was just placed gives the place to the next. */
 function arranged(
@@ -204,16 +210,19 @@ function askedOf(move: SeatMoveV1, now: Seating, room: Room): Told {
     room.students.find((one) => ref === `${room.target.label}:${one.number}`) ?? null;
   const [asked, near] = [named(move.who), named(move.of)];
   const isOfRow = move.to === 'front' || move.to === 'back';
-  if (near || move.line + move.desk > 0 || isOfRow)
-    return placeAsked(move, { asked, near }, now, room);
+  const isOfDesk = move.to === 'desk' && move.line + move.desk > 0;
+  if (near || isOfDesk || isOfRow) return placeAsked(move, { asked, near }, now, room);
   if (!asked) throw new Cannot('De que lugar você fala?');
   const { tell, sits } = tellerOf(now, room);
   return tell(`${sits(asked)}.`, [asked]);
 }
 
-/** "O 30", without the class, is of the one that was said or in sight. */
+/** Each one as the page writes them: "O 30", without the class, is of the one that was said or in sight. */
 function withClass(action: Seat, label: string): Seat {
-  const ref = (who: string) => (/^\d{1,2}$/u.test(who) ? `${label}:${who}` : who);
+  const ref = (who: string) => {
+    const said = who.trim().replace(/^\{([^{}|]+)\}$/u, '$1');
+    return /^\d{1,2}$/u.test(said) ? `${label}:${said}` : said;
+  };
   const moves = action.moves.map((move) => ({ ...move, who: ref(move.who), of: ref(move.of) }));
   return { ...action, moves };
 }
@@ -250,6 +259,8 @@ export function seatsTold(asked: Seat, known: Known): Told {
     const action = withClass(asked, (said ?? known.group).label);
     const { moves, asks } = action;
     if (!moves.length) throw new Cannot('Não entendi o lugar. Diga a carteira ou com quem trocar.');
+    const lack = asks ? null : moves.map(lackOf).find(Boolean);
+    if (lack) throw new Cannot(lack);
     const { target, doubt } = peopleIn(action, said, known);
     if (doubt) return doubt;
     const students = known.grades[target.id]!;
@@ -277,7 +288,7 @@ export function seatsTold(asked: Seat, known: Known): Told {
     const found = students
       .filter(({ id }) => now.indexOf(id) !== next.indexOf(id))
       .map(({ id, number }) => ({ number, text: seatName(next.indexOf(id), desks) }));
-    return { line, target, found, plan: next };
+    return { line, target, found, plan: { from: now, to: next } };
   } catch (cause) {
     if (cause instanceof Cannot) return { line: cause.message };
     throw cause;

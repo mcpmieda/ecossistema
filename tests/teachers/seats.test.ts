@@ -1,11 +1,21 @@
 import { invented, NOW } from './invented-school';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { act, renderHook } from '@testing-library/react';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import type { Known } from '../../src/teachers/home/answers';
 import { withNames } from '../../src/teachers/home/asked';
+import { useAssistant } from '../../src/teachers/home/assistant';
 import { listener } from '../../src/teachers/home/hearing';
+import { desksOf } from '../../src/teachers/home/plans';
+import { seated, type Seating } from '../../src/teachers/home/seating';
 import { seatsTold } from '../../src/teachers/home/seats/plan';
 import { seatsIn } from '../../src/teachers/home/seats/said';
 import { classTerm, openSchool, SCHOOL } from '../../src/teachers/school';
+
+/** What is asked is kept by the school, which is not here. */
+vi.mock('../../src/teachers/server', async (original) => ({
+  ...(await original<object>()),
+  tellAsked: () => undefined,
+}));
 
 /** In alphabetical order, with the sheriff's desk empty, the first row of a room with the door at the left is
  * _ ANA DAVI DIOGO DUDA ELIS, and the second FABIO GINA HUGO. */
@@ -101,7 +111,7 @@ describe('a student who goes to another seat', () => {
 
   it('moves several, one after the other, and nobody who was just placed', () => {
     const { plan } = told('põe a Ana do lado do Hugo e o Davi do lado do Hugo');
-    expect([plan![9], plan![7]]).toEqual(['6A-1', '6A-2']);
+    expect([plan!.to[9], plan!.to[7]]).toEqual(['6A-1', '6A-2']);
   });
 
   it('asks which of two with the same name', () => {
@@ -133,6 +143,22 @@ describe('a student who goes to another seat', () => {
     const seat = { do: 'seat', class: '', asks: false } as const;
     expect(seatsTold({ ...seat, moves: [move] }, known).line).toContain('{6A:2} e {6A:7}');
     expect(seatsTold({ ...seat, moves: [] }, known).line).toContain('Não entendi o lugar');
+    const line = (change: object) =>
+      seatsTold({ ...seat, moves: [{ ...move, ...change }] }, known).line;
+    expect(line({ of: '' })).toBe('Com quem é a troca?');
+    for (const to of ['beside', 'ahead', 'behind'])
+      expect(line({ to, of: '' })).toBe('Perto de quem?');
+    for (const to of ['swap', 'desk', 'front'])
+      expect(line({ to, who: '' })).toBe('Quem muda de lugar?');
+    expect(line({ who: '{6A:2}', of: ' 6A:7' })).toContain('{6A:2} e {6A:7}');
+    const asks = {
+      ...seat,
+      asks: true,
+      moves: [{ ...move, who: '', to: 'beside', of: '' }],
+    } as const;
+    expect(seatsTold({ ...asks, moves: [...asks.moves] }, known).line).toBe(
+      'De que lugar você fala?',
+    );
     const desk = { ...move, to: 'desk', of: '', line: 9 } as const;
     expect(seatsTold({ ...seat, moves: [desk] }, known).line).toContain('6 filas de 6 carteiras');
   });
@@ -161,6 +187,77 @@ describe('who sits where', () => {
     ],
   ])('%s: %s', (text, line) => {
     expect(told(text).line).toBe(line);
+  });
+});
+
+const sitting = ({ id, seats, room }: (typeof SCHOOL.classes)[number]): Seating =>
+  seated(seats, known.grades[id]!, desksOf(room));
+const robot = () => {
+  const [group, other] = SCHOOL.classes;
+  const back = vi.fn();
+  const onSeats = vi.fn(async (_: Seating) => back);
+  const onOpen = vi.fn();
+  const initialProps = {
+    ...{ grades: known.grades, termOf: known.termOf, part: undefined, page: 'mapa', now: NOW },
+    ...{ booked: [], group: group!, seating: sitting(group!), onSeats, onOpen },
+    ...{ onSave: () => true, onBook: () => ({ line: '' }), onParts: () => undefined },
+  };
+  const { result, rerender } = renderHook(useAssistant, { initialProps });
+  const ask = (text: string) => act(async () => void (await result.current.ask(text)));
+  const change = (now: Partial<typeof initialProps>) => rerender({ ...initialProps, ...now });
+  const undo = () => act(async () => void result.current.answer.action!.act());
+  const said = () => result.current.answer.line;
+  return { ask, change, undo, back, onSeats, onOpen, other: other!, said };
+};
+
+describe('the yes to how a class would sit', () => {
+  it('is of the class it was asked of, and not of the one that is there by now', async () => {
+    const { ask, change, onSeats, onOpen, other, said } = robot();
+    await ask('troca o Davi de lugar com a Gina');
+    expect(said()).toMatch(/Posso mudar\?$/u);
+    change({ group: other, seating: sitting(other) });
+    await ask('sim');
+    expect(onSeats).not.toHaveBeenCalled();
+    expect(onOpen).toHaveBeenLastCalledWith({ group: '1', page: 'mapa' });
+    expect(said()).toMatch(/^Davi e Gina.*Posso mudar\?$/u);
+  });
+
+  it('is of the class as it is, when somebody else arranged it meanwhile', async () => {
+    const { ask, change, onSeats, said } = robot();
+    await ask('põe o Davi no lugar da Gina');
+    const [group] = SCHOOL.classes;
+    const now = sitting(group!);
+    // Hugo and Fabio changed places.
+    const seating = now.map((id) => ({ '6A-8': '6A-6', '6A-6': '6A-8' })[id ?? ''] ?? id);
+    change({ seating });
+    await ask('sim');
+    expect(onSeats).not.toHaveBeenCalled();
+    expect(said()).toMatch(/^O mapa mudou.*Posso mudar\?$/u);
+    await ask('sim');
+    const [[saved]] = onSeats.mock.calls as [[Seating]];
+    expect(['6A-8', '6A-2', '6A-6'].map((id) => saved.indexOf(id))).toEqual([6, 7, 8]);
+  });
+});
+
+describe('the undo of how a class was made to sit', () => {
+  it('is of that class, while it still sits so', async () => {
+    const { ask, change, undo, back, onSeats, onOpen, other, said } = robot();
+    await ask('troca o Davi de lugar com a Gina');
+    await ask('sim');
+    const [[seating]] = onSeats.mock.calls as [[Seating]];
+    change({ group: other, seating: sitting(other) });
+    await undo();
+    expect(back).not.toHaveBeenCalled();
+    expect(onOpen).toHaveBeenLastCalledWith({ group: '1', page: 'mapa' });
+    expect(said()).toBe('Para voltar atrás, use o Desfazer do mapa do 6A.');
+
+    change({});
+    await ask('troca o Davi de lugar com a Gina');
+    await ask('sim');
+    change({ seating });
+    await undo();
+    expect(back).toHaveBeenCalledOnce();
+    expect(said()).toMatch(/^Desfeito/u);
   });
 });
 

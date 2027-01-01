@@ -63,7 +63,7 @@ import { NewWorkCard } from './new-work/card';
 import { ideasOf, isReady, lineOf } from './new-work/draft';
 import { replyIn, WHAT, workIn } from './new-work/reading';
 import { useNewWork } from './new-work/use-new-work';
-import type { Seating } from './seating';
+import { isSame, type Seating } from './seating';
 import { seatsIn } from './seats/said';
 import type { SetMark } from './panels';
 import { Clip } from './papers/clip';
@@ -682,8 +682,9 @@ export function useAssistant({
   /** For what is undone from an answer that came after the page was drawn again. */
   const latestUndo = useRef(undo);
   latestUndo.current = undo;
-  const latestSeats = useRef(onSeats);
-  latestSeats.current = onSeats;
+  /** The class that is there by now, for a yes to what was asked before. */
+  const here = useRef({ group: group.id, seating, onSeats });
+  here.current = { group: group.id, seating, onSeats };
   /** The last grade of an assessment was typed by hand: that is worth a star too. */
   const finished = ({ id, label }: SchoolClass, at: string) =>
     setAnswer({
@@ -869,9 +870,22 @@ export function useAssistant({
     remember(text, read.did, line);
     return cameOf(line, read, true);
   };
-  /** Puts the class as it was shown, once the teacher says yes. */
-  const sitThem = async (seats: Seating): Promise<Came> => {
-    const back = await latestSeats.current(seats);
+  /** Puts the class as it was shown, once the teacher says yes. With another class there by now, or with this one
+   * arranged by somebody else meanwhile, it is shown and asked again. */
+  const sitThem = async (
+    text: string,
+    action: ActionV1<'seat'>,
+    { from, to }: NonNullable<Reading['plan']>,
+    asked: string,
+  ): Promise<Came> => {
+    const { group: now, seating: sits, onSeats: save } = here.current;
+    if (now !== asked || !isSame(from, sits)) {
+      const came = await latestTake.current(text, { action });
+      if (now === asked)
+        setAnswer((next) => ({ ...next, line: `O mapa mudou enquanto isso. ${next.line}` }));
+      return came ?? cameOf('', UNREAD, false);
+    }
+    const back = await save(to);
     if (!back) return fail('Não consegui mudar os lugares agora. Tente de novo.', UNREAD, true);
     const say = (line: string, act?: () => void) =>
       setAnswer({
@@ -890,7 +904,8 @@ export function useAssistant({
   /** Who sits where is seen in the map of the class. So is how it would be, which is asked before it is so. */
   const seatsOf = (text: string, its: Reading, read: Read): Came | null => {
     const { target, found, plan } = its;
-    if (read.did?.do !== 'seat' || !target || !found.length) return null;
+    const { did } = read;
+    if (did?.do !== 'seat' || !target || !found.length) return null;
     const line = withNames(its.line, grades);
     const isHere = !waits(latest.current);
     if (isHere) onOpen({ group: target.id, page: 'mapa' });
@@ -907,15 +922,19 @@ export function useAssistant({
             ...seen,
             line: `${line} Posso mudar?`,
             mood: 'ask',
-            plan: { group: target.id, seats: plan },
+            plan: { group: target.id, seats: plan.to },
             cards: [
-              { label: 'Sim, mudar', action: null, act: () => sitThem(plan) },
+              {
+                label: 'Sim, mudar',
+                action: null,
+                act: () => sitThem(text, { ...did, class: nameOf(target) }, plan, target.id),
+              },
               { label: 'Não', action: null, act: refuse },
             ],
           }
         : { ...seen, line, mood: 'show' },
     );
-    remember(text, read.did, its.line);
+    remember(text, did, its.line);
     return cameOf(its.line, read, true);
   };
   /** Says what somebody has, when that is what was asked, or what was told is there already. */
@@ -998,6 +1017,8 @@ export function useAssistant({
     const goes = opened ? pageFor(opened, false) : pageOf(target);
     return offer(`Abri o ${nameOf(target)}. Era outra?`, text, ways, goes);
   };
+  const latestTake = useRef(take);
+  latestTake.current = take;
   /** The same, with what comes `first` done to the grades that wait: what was saved is said with the answer. */
   const takeAfter = async (text: string, made: Made): Promise<Came | null> => {
     const { first } = made;
