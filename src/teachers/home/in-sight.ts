@@ -44,9 +44,7 @@ export function seenIn(
   const isSeen = isOfPage || has(LOOKS) || has(WHOLE);
   if (!isAll || others.length || pieces.length > 1) return null;
   // Of some side by side, nobody here knows which.
-  const students = talk.map((one) =>
-    one?.do === 'student' && one.who.length === 1 ? one : null,
-  );
+  const students = talk.map((one) => (one?.do === 'student' && one.who.length === 1 ? one : null));
   const same = there ?? students[0];
   if (isOfSubject && same && !name) return { action: same, piece: pieces[0] ?? null };
   if (!isSeen || !(pieces.length || isOfPage)) return null;
