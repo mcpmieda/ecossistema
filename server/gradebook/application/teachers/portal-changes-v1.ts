@@ -38,6 +38,7 @@ import {
   type PortalPersonV1,
 } from './portal-v1';
 import { saveRecoveriesV1 } from './recoveries-v1';
+import { classGridsV1 } from './sync-teachers-v1';
 
 type TxV1 = GradebookPostgresTransactionV1;
 type Row = Record<string, unknown>;
@@ -392,7 +393,7 @@ async function bookV1(
   { id, resource, day, lesson }: ChangeOf<'book'>,
 ): Promise<TeachersPortalAnswerV1> {
   const weekday = new Date(`${day}T12:00:00Z`).getUTCDay();
-  const mine = await lessonsV1(tx, entry.year, [
+  const mine = lessonsV1(await classGridsV1(tx, entry.year), [
     { id, classId: String(of.classId), subject: of.subject, shift: shiftOfV1(of.turno) },
   ]);
   if (!mine.some((item) => item.weekday === weekday && item.lesson === lesson))
