@@ -13,6 +13,11 @@ export const CLOUD_FILE_BYTES_V1 = 2 * 1024 ** 3;
 export const CLOUD_AT_ONCE_V1 = 20;
 /** Microsoft turns into PDF only what is smaller than this. */
 export const CLOUD_PDF_BYTES_V1 = 2 * 1024 * 1024;
+/** A whole folder comes in one .zip up to this much. */
+export const CLOUD_ZIP_BYTES_V1 = 1024 ** 3;
+export const CLOUD_ZIP_FILES_V1 = 500;
+/** What waits in the bin of the portal for this long goes to the one of Microsoft by itself. */
+export const CLOUD_BIN_DAYS_V1 = 30;
 
 /** Where a way down begins: this is the teacher's own folder, and anything else is the id of something sent to them. */
 export const CLOUD_MINE_V1 = 'minha';
@@ -37,6 +42,8 @@ export type CloudItemV1 = {
   /** Where it opens at Microsoft, and the address its own program takes, both with the person's account. */
   readonly web: string | null;
   readonly program: string | null;
+  /** Whether the teacher may give it another name, move it, write over it or delete it. */
+  readonly canChange: boolean;
 };
 /** One of the folders on the way, with its name. */
 export type CloudStepV1 = { readonly id: string; readonly name: string };
@@ -48,9 +55,9 @@ export type CloudFolderV1 = {
   readonly items: readonly CloudItemV1[];
   /** There are more things in it than the page shows. */
   readonly isCut: boolean;
-  /** Nothing in it may be changed: it is somebody else's. */
+  /** Nothing goes in it: it is somebody else's. */
   readonly isReadOnly: boolean;
-  /** The folder itself at Microsoft. */
+  /** The folder itself at Microsoft, when the person's own account opens it there. */
   readonly web: string | null;
 };
 /** Why there is no folder to show. */
@@ -66,6 +73,14 @@ export type CloudFoundV1 = {
     readonly way: readonly CloudStepV1[];
   }[];
   readonly next: string | null;
+};
+/** What there is in a folder and in the ones in it, before all of it is downloaded. */
+export type CloudWholeV1 = {
+  readonly bytes: number;
+  /** Null: more than what comes in one .zip. */
+  readonly files: number | null;
+  /** Notebooks of OneNote, which only Microsoft opens, and stay out. */
+  readonly notebooks: number;
 };
 /** Small pictures, by the id of the file, as the page shows them. */
 export type CloudPicturesV1 = Readonly<Record<string, string>>;
@@ -123,7 +138,8 @@ export type CloudChangeV1 =
   | { operation: 'erase'; ids: readonly string[] }
   | { operation: 'send'; at: CloudTrailV1; to: readonly string[] }
   | { operation: 'unsend'; id: string }
-  | { operation: 'version'; at: CloudTrailV1; version: string }
+  /** Back to one of before; with `over`, only while that is the last one. */
+  | { operation: 'version'; at: CloudTrailV1; version: string; over?: string }
   /** A file larger than one part: where its parts go. */
   | { operation: 'upload'; into: CloudTrailV1; name: string; size: number; clash: CloudClashV1 };
 /** The robot did it, asked by the teacher. */
@@ -144,6 +160,8 @@ export type CloudRefusalV1 =
   | 'empty'
   | 'full'
   | 'read-only'
+  /** A folder of the teacher, with something of others in it: it does not leave its place. */
+  | 'has-others'
   | 'off'
   | 'away';
 /** What came of each thing asked for, in the order it was asked. */
@@ -175,8 +193,8 @@ export type CloudTeacherV1 = {
   /** Whether the folder is shared with the person's account, so that the files open in Office; null when
    * Microsoft does not say. */
   readonly isShared: boolean | null;
-  /** The only folder that could be theirs, for somebody to say yes. */
-  readonly suggested: string | null;
+  /** A folder that may be theirs, for somebody to say yes, and whether it is the only one for them and they for it. */
+  readonly suggested: { readonly id: string; readonly isOnly: boolean } | null;
   readonly dropped: number;
 };
 export type CloudChangeLineV1 = {
@@ -204,7 +222,9 @@ export type CloudKindOfChangeV1 =
   | 'version'
   | 'write'
   | 'link'
-  | 'unlink';
+  | 'unlink'
+  /** The folder of a teacher linked by itself. */
+  | 'found';
 export type CloudIndexV1 = {
   /** How many things were looked at, and how many are shared with somebody. */
   readonly read: number;
@@ -237,8 +257,11 @@ export type CloudPanelChangeV1 =
   | { operation: 'settings'; on?: boolean; sends?: boolean; robot?: boolean }
   | { operation: 'root'; id: string }
   | { operation: 'link'; oid: string; folder: string | null }
-  /** Every folder that could only be of one teacher. */
-  | { operation: 'link-suggested' }
+  /** The suggestions of the page, all at once. */
+  | {
+      operation: 'link-suggested';
+      pairs: readonly { readonly oid: string; readonly folder: string }[];
+    }
   /** A new folder with this name, for the teacher. */
   | { operation: 'create'; oid: string; name: string }
   | { operation: 'give'; id: string }
@@ -312,14 +335,25 @@ export type CloudOrderV1 =
   | { do: 'ask'; line: string; choices: string[] }
   | { do: 'open'; n: number }
   | { do: 'go'; to: 'up' | 'top' | 'shared' | 'bin' }
+  /** To the folder the school shows to every teacher; `of`, which of them, when it was said by its name. */
+  | { do: 'go'; to: 'everybody'; of?: number }
   | { do: 'find'; text: string }
+  /** Without any, all there is in the folder that is open. */
   | { do: 'save'; n: number[] }
+  /** Who put it there or changed it last. */
+  | { do: 'who'; n: number }
   | { do: 'read'; n: number[] }
   | { do: 'folder'; name: string }
   | { do: 'name'; n: number; name: string }
   /** Into another one of the list or, with a name, into a new folder; `up` is the one above. */
   | { do: 'move' | 'copy'; n: number[]; into: number; up: boolean; folder: string }
   | { do: 'drop'; n: number[] }
+  /** What is in the bin, of a day, of the last seven or all of it. */
+  | { do: 'dropped'; when: '' | 'today' | 'yesterday' | 'week' }
+  /** Back from the bin, by its name; without one, the last that went there. */
+  | { do: 'restore'; name: string }
+  /** A copy in the folder of everybody. */
+  | { do: 'give'; n: number[]; of?: number }
   | { do: 'send'; n: number; to: string[] }
   | { do: 'write'; n: number; edits: CloudEditV1[]; line: string }
   | { do: 'make'; kind: 'word' | 'excel' | 'text'; name: string; lines: string[] }

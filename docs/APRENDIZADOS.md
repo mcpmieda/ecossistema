@@ -41,6 +41,8 @@ O que já se aprendeu trabalhando neste repositório, para ninguém descobrir de
 - **O Android manda a frase inteira de novo quando ela acaba,** mais de um segundo depois da última palavra: texto igual não é voz nova. Para achar isso, um vídeo da tela com som diz em que instante cada coisa aconteceu.
 - **iPhone:** confira em que versão do Safari cada função nova existe. `AbortSignal.any` só há a partir do iOS 17.4, e `(?<=` em expressão regular, do 16.4: antes disso, a página inteira deixa de abrir.
 - **Campo com letra menor que 16 px** faz o iPhone dar zoom sozinho.
+- **Página que abre abaixo de 100% responde 0,3 s mais tarde no Chrome do Android,** que espera um segundo toque para dar zoom. `touch-action: manipulation` na raiz tira a espera. Atraso sempre igual, em qualquer lugar da tela, é isto, e não a lentidão do código.
+- **Menu da biblioteca custa caro em página grande:** ao abrir, ela marca o resto da página como `inert`, e o navegador refaz o estilo de tudo. É acessibilidade: não tire.
 
 ## Portal do Professor
 

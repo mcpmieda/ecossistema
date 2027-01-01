@@ -55,7 +55,10 @@ export function useLanding({
     },
   });
   const start = (event: DragEvent, item: CloudItemV1) => {
-    const ids = withChosen(item).map(({ id }) => id);
+    const some = withChosen(item);
+    // What is of another person stays where it is.
+    if (!some.every(({ canChange }) => canChange)) return event.preventDefault();
+    const ids = some.map(({ id }) => id);
     event.dataTransfer.setData(INSIDE, ids.join(' '));
     event.dataTransfer.effectAllowed = 'move';
   };

@@ -200,4 +200,12 @@ Aditiva: nada muda nos cinco esquemas da escola. **Aplicar antes** do deploy, de
 
 ## 0051 — Compartilhados com você, do OneDrive (01/01/2027)
 
-`0051_cloud_shared_v1.sql` (BN-DEC-195) cria `nuvem_indice` (as pastas do OneDrive e o que tem compartilhamento próprio, só por id, com as contas da escola a quem está compartilhado) e `nuvem_leitura` (até onde a leitura foi). Nada disso autoriza acesso nem vai para a cópia de segurança: se sumir, o Centro lê de novo. O ano de teste não usa, mas uma cópia nova leva `nuvem_indice` junto: some-a à lista de `ano_teste.copiar_tabela_v1` na próxima migration que mexer ali. Aditiva. **Aplicar antes** do deploy, depois da `0048`. **Aplicada em produção em 01/01/2027** (`20270101050706`), antes do deploy do #1875.
+`0051_cloud_shared_v1.sql` (BN-DEC-195) cria `nuvem_indice` (as pastas do OneDrive e o que tem compartilhamento próprio, só por id, com as contas da escola a quem está compartilhado) e `nuvem_leitura` (até onde a leitura foi). Nada disso autoriza acesso nem vai para a cópia de segurança: se sumir, o Centro lê de novo. O ano de teste não usa; a `0052` tira as duas das próximas cópias. Aditiva. **Aplicar antes** do deploy, depois da `0048`. **Aplicada em produção em 01/01/2027** (`20270101050706`), antes do deploy do #1875.
+
+## 0052 — A pasta de todos os professores (01/01/2027)
+
+`0052_cloud_of_everybody_v1.sql` (BN-DEC-195) cria `nuvem_de_todos`: quem pôs cada coisa, pelo portal, numa pasta mostrada a todos; só essa pessoa a renomeia, move ou exclui ali. Em `nuvem_lixeira`, `inicio` diz onde começa o caminho de volta: a pasta do professor (`minha`, o padrão) ou a de todos. Em `nuvem_indice`, `vista` e `perguntar`, e em `nuvem_leitura`, `relendo`: uma leitura nova do OneDrive corre ao lado do que já se sabe, que vale até ela terminar. A cópia do ano de teste não ganha nada, porque a Nuvem dela é a da escola; as próximas cópias nascem com a tabela vazia e sem `nuvem_indice` e `nuvem_leitura`. Com uma cópia pela metade, a migration para sem mudar nada. Aditiva. **Aplicar antes** do deploy, depois da `0051`: o portal lê a tabela e a coluna.
+
+## 0053 — A troca de padrinho no histórico (01/01/2027)
+
+`0053_godparents_history_v1.sql` (BN-DEC-196) deixa `turma_mudanca` aceitar mais um tipo, `padrinho`: quem eram e quem são os padrinhos da turma, com quem mudou e quando. Só troca a regra da coluna, sem mexer em nenhuma linha. Quando há uma cópia do ano de teste, a regra dela muda junto. **Aplicar antes** do deploy, depois da `0049`: sem ela, escolher padrinho falha.
