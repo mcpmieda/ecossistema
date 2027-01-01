@@ -570,6 +570,21 @@ function floorAgain(day: number, { last }: At): OfFloor {
   if (last?.do !== 'rooms') return null;
   return day ? lessonRooms(day) : last;
 }
+/** "Qual turma fica na sala 4?": whoever of theirs is there. */
+const N = '(?:numero )?([1-9])';
+const IN_ROOM = new RegExp(
+  `^${LEAD}(?:(?:quem|(?:qual|quais|que) turmas?)(?: (?:e|eu tenho))?(?: que)? ${STAYS} (?:n?a )?${ROOM} ${N}|(?:n?a )?${ROOM} ${N} (?:e|fica) (?:de|com) (?:quem|qual turma))$`,
+  'u',
+);
+function inRoom(said: string): AssistantActionV1 | null {
+  const [, last, first] = IN_ROOM.exec(pieces(said.replace(SAID_ROOM, ROOM)).whole()) ?? [];
+  const room = last ?? first;
+  if (!room) return null;
+  const there = SCHOOL.classes.filter((one) => one.room === Number(room));
+  const labels = [...new Set(there.map(({ label }) => label))];
+  if (labels.length) return roomsBy(labels);
+  return { do: 'say', line: `Nenhuma turma sua fica na sala ${room}.` };
+}
 /** What is asked of a floor: of the classes that are said, of the lessons or of all the classes. */
 function floorAsked(text: Pieces, day: number, { named, all }: At): OfFloor {
   const places = all ? [...all] : [named].filter(Boolean);
@@ -590,7 +605,7 @@ function onFloor(said: string, at: At): AssistantActionV1 | null {
 }
 /** The room each class is in, and the ones of the lessons of a day. */
 export function roomsIn(said: string, at: At): AssistantActionV1 | null {
-  const there = onFloor(said, at);
+  const there = onFloor(said, at) ?? (at.named ? null : inRoom(said));
   if (there) return there;
   const asked = ofRoom(said, at);
   if (!asked) return null;
@@ -635,9 +650,38 @@ const LEARNS = /\bvoce (?:[a-z]+ ){0,2}aprend(?:e|er|eu|endo)\b|\bte ensin(?:o|e
 const TAUGHT_BY =
   'Aprendo o que a Secretaria me ensina no Painel, e vale na hora. Da nossa conversa guardo só como você fala os nomes dos alunos.';
 /** What is of no class: the date, and the robot itself. */
+/** "O que você sabe fazer?", "me mostra alguma coisa então": what there is to ask for, each of them a touch away. */
+const YOU = '(?:(?:que )?voce )?';
+const FOR_ME =
+  '(?: (?:por|pra|para) mim| aqui| (?:[dn]a|[dn]?es[st]a) (?:pagina|tela)(?: dinamica)?)*';
+const HELPS = inWays(
+  `(?:(?:no|em|o) )?que(?: que)?(?: mais)? ${YOU}(?:mais )?(?:(?:sabe|pode|consegue)(?: (?:me )?(?:fazer|mostrar|ajudar|responder|dizer))?|faz(?:er)?|(?:me )?ajuda)${FOR_ME}`,
+  `(?:o )?que (?:mais )?(?:eu )?posso (?:te )?(?:pedir|perguntar|fazer)(?: (?:pra|para|a) voce)?${FOR_ME}`,
+  `${YOU}(?:pode )?(?:me )?ajuda(?:r)?(?: (?:com|em) (?:uma|alguma) coisa| aqui)?`,
+  '(?:mostra )?alguma coisa(?: entao| ai)*',
+);
+const HELP: AssistantActionV1 = {
+  do: 'ask',
+  line: 'Mostro notas, faltas e como está cada aluno ou turma, e digo suas aulas e salas. Com o seu sim, lanço notas, crio atividades e reservo projetor. Por exemplo:',
+  choices: [
+    'Como estão as minhas turmas?',
+    'Quem está abaixo da média?',
+    'O que falta lançar?',
+    'Qual é a minha próxima aula?',
+  ],
+};
+/** What the Conselho decided is not of this portal. */
+const OF_COUNCIL = inWays(
+  '(?:quem|quantos|quais)(?: alunos)?(?: que)? o conselho (?:aprovou|reprovou|passou)',
+  '(?:quem|quantos|quais)(?: alunos)? (?:foi|foram|passou|passaram)(?: aprovad[oa]s?)? (?:pelo|no) conselho',
+);
+const COUNCIL = 'O que o Conselho decidiu não aparece aqui no portal: quem tem é a Secretaria.';
 export function plainIn(said: string, { named }: At): AssistantActionV1 | null {
   if (named) return null;
-  const line = LEARNS.test(plainV1(said)) ? TAUGHT_BY : dateIn(said);
+  const text = pieces(said);
+  if (text.is(HELPS)) return HELP;
+  const taught = LEARNS.test(plainV1(said)) ? TAUGHT_BY : null;
+  const line = taught ?? (text.is(OF_COUNCIL) ? COUNCIL : dateIn(said));
   return line ? { do: 'say', line } : null;
 }
 

@@ -329,6 +329,7 @@ Mais da metade das erradas é letra de turma que se perdeu. Uma foi nota: "nove 
 **Os pedidos guardados (BN-DEC-167).** Cada pedido vai para `gradebook.assistente_pedido` quando a resposta aparece (`tellAsked`, `POST …?registro=1`), sem ninguém esperar por ele: o que foi pedido, a resposta como o professor leu, quem entendeu, a ação, o custo e os tempos (abrir o microfone, falar, escrever, responder). "Obrigado", "gravar" e "desfazer" não vão. Apaga sozinho depois de 90 dias. Para treinar, comece pelo Painel, em "IA" e "Não entendidos":
 
 - a mesma pergunta com outras palavras: ensine o jeito em `wordings.ts`;
+- o que se diz em qualquer página: "mostre mais", depois de uma lista (`moreIn`, em `questions.ts`), "o que você sabe fazer?" (`HELP`, em `work-questions.ts`, com quatro exemplos que a página responde sozinha), "qual turma fica na sala 4?";
 - uma pergunta que a página não sabe responder, muitas vezes na IA: ensine em `work-questions.ts` (turmas, aulas, prazos, o que falta lançar), `questions.ts` (notas, faltas, fim do ano) ou `understand.ts` (notas a lançar e páginas), e ela passa a sair de graça. Como se lê uma pergunta está em `question-text.ts`;
 - palavra trocada pelo microfone que o som não resolveu: `SAYINGS`, em `soundalikes.ts`;
 - jeito de falar que é só desta escola: "Ensinar o robô".

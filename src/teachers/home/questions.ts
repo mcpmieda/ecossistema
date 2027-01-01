@@ -588,6 +588,21 @@ function withMore(last: Question, classes: string[], said: string): string[] {
 }
 /** Only when, where, of what assessment or from the other end: the same question, changed by it, and
  * nothing of it in another one. */
+/** "Mostre mais", "mais 5", "e os outros?", after the first of a list. */
+const MORE = new RegExp(
+  `^(?:(?:e|ok|agora|entao|me|quero|queria|pode|robo|ver|mostra|mostre|mostrar|traz|diz|fala|lista|tem|so|os|as|o|a) )*(?:mais(?: ([0-9]{1,2}))?(?: (?:alguns|algumas|alunos?|nomes?|gente|alguem|ai|aqui))*(?: (?:alem|fora) dess[ea]s)?|(outros|resto|demais|todos|lista (?:toda|inteira|completa))(?: alunos)?)$`,
+  'u',
+);
+const A_FEW = { usual: 5, more: 10, rest: 40 };
+function moreIn(said: string, { named, all, last }: At): AssistantActionV1 | null {
+  if (last?.do !== 'students' || named || all) return null;
+  const [found, many, rest] = MORE.exec(pieces(said).whole()) ?? [];
+  if (!found) return null;
+  // Everybody who meets something is in the answer already, and is seen.
+  if (last.where.length) return { ...last, open: true };
+  const more = many ? Number(many) : A_FEW[rest ? 'rest' : 'more'];
+  return { ...last, top: (last.top || A_FEW.usual) + more };
+}
 function againIn(said: string, at: At): AssistantActionV1 | null {
   const { named, all, shown, last } = at;
   if (last?.do !== 'students' && last?.do !== 'classes' && last?.do !== 'student') return null;
@@ -1015,7 +1030,7 @@ function askedIn(request: string, at: At): AssistantActionV1 | null {
   if (at.isOfSeveral && !at.all) return comparedIn(rest, at);
   // "Essa turma", with none in sight, nor just talked about.
   if (!at.named && !at.inSight && THIS_CLASS_SAID.test(rest) && !spokenOf(at.last)) return null;
-  const plain = plainIn(rest, at);
+  const plain = plainIn(rest, at) ?? moreIn(rest, at);
   if (plain) return plain;
   const rooms = roomsIn(rest, at);
   if (rooms || isOfRoomToo(rest, at)) return rooms;

@@ -391,6 +391,58 @@ describe('the many ways of the same question', () => {
   });
 });
 
+describe('more of a list, and what there is to ask for', () => {
+  const first = asked('quem mais faltou?');
+  it.each([
+    ['mostre mais', 15],
+    ['mostre mais alunos além desses', 15],
+    ['mais', 15],
+    ['tem mais alguém?', 15],
+    ['mais 3', 8],
+    ['e os outros?', 45],
+    ['mostra a lista toda', 45],
+  ])('goes on down the list: %s', (said, top) =>
+    expect(asked(said, first)).toEqual({ ...first, top }),
+  );
+  it('is everybody again when they all fit, and is nothing without a list', () => {
+    const below = asked('quem tá abaixo?');
+    expect(asked('mostre mais', below)).toEqual({ ...below, open: true });
+    for (const last of [null, asked('como está {6A:4}?'), asked('qual turma tá pior?')])
+      expect(asked('mostre mais', last)).toBeNull();
+    for (const said of ['mais alto', 'mais 2 pontos pro Davi', 'fala mais baixo'])
+      expect([said, asked(said, first)]).toEqual([said, null]);
+  });
+  it.each([
+    'o que você sabe fazer?',
+    'o que mais você faz?',
+    'no que você consegue fazer por mim?',
+    'o que que você pode mostrar aqui da página dinâmica?',
+    'ok me mostra alguma coisa então',
+    'bom dia, robô, me ajuda com uma coisa',
+    'o que eu posso te pedir?',
+  ])('says what it does, with what the page answers by itself: %s', (said) => {
+    const action = asked(fluent(said));
+    expect(action).toMatchObject({ do: 'ask' });
+    for (const choice of (action as ActionV1<'ask'>).choices) expect(asked(choice)).not.toBeNull();
+  });
+  it.each([
+    'o que você acha dessa turma?',
+    'o que você faz com a nota?',
+    'você pode falar mais alto?',
+  ])('is something else: %s', (said) => expect(asked(said)).toBeNull());
+  it('says that the council is not of this portal', () => {
+    for (const said of ['quem o conselho aprovou?', 'quantos foram aprovados no conselho?'])
+      expect(asked(said)).toMatchObject({ do: 'say' });
+  });
+  it('is of who needs help, with how much said in other ways', () => {
+    for (const said of [
+      'quais alunos estão com a maior dificuldade hoje?',
+      'quem tá com mais dificuldade?',
+    ])
+      expect(brief(said)).toEqual(brief('quem tá no vermelho?'));
+  });
+});
+
 describe('the room', () => {
   const said = (text: string, last: AssistantActionV1 | null = null, named = '', more = {}) => {
     const action = asked(fluent(text), last, named, more);
@@ -480,6 +532,14 @@ describe('the room', () => {
     ['onde vai ser minha próxima aula?', 'aulas 0  com as salas'],
     ['qual é a minha próxima sala?', 'aulas 0  com as salas'],
   ])('of all of them, or of the lessons: %s', (text, meant) => expect(said(text)).toBe(meant));
+  it('has whoever is there, by its number', () => {
+    for (const text of ['qual turma fica na sala 6?', 'quem fica na sala 6', 'a sala 6 é de quem?'])
+      expect([text, said(text)]).toEqual([text, 'salas 6A']);
+    expect(asked('quais turmas ficam na sala 1?')).toEqual({
+      do: 'say',
+      line: 'Nenhuma turma sua fica na sala 1.',
+    });
+  });
   it('is told with when it is, when both are asked', () => {
     for (const text of ['em que sala eu dou aula no   e que dia?', 'quando é a aula do   e onde?'])
       expect([text, said(text, null, '8A')]).toEqual([text, 'aulas 0 8A com as salas']);
@@ -535,7 +595,6 @@ describe('the room', () => {
       'onde fica?',
       'onde eu entro?',
       'qual a sala da prova?',
-      'quem fica na sala 4?',
       'que sala bagunceira!',
       'que sala tá livre agora?',
       'em que sala o {6A:4} senta?',
@@ -704,7 +763,7 @@ describe('what the page knows by heart', () => {
       ...failed,
       classes: ['todas'],
     });
-    for (const said of ['em quais turmas?', 'mostra mais alunos', 'em que trimestre foi?'])
+    for (const said of ['em quais turmas?', 'em que trimestre foi?'])
       expect(asked(said, failed)).toBeNull();
     const deadline = asked('quando fecha o trimestre?')!;
     expect(asked('abre o 3º trimestre', deadline)).toBeNull();
