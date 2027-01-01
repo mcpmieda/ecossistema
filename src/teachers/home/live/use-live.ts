@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { AssistantEarsV1 } from '../../../../shared/teachers/assistant-v1';
 import type { Heard, LiveEars, Lost } from './ears';
+import type { LiveRead } from './take';
 import { ownPace, waitFor } from './turn';
 
 /*
@@ -27,8 +28,7 @@ export type LiveSpoken = {
 };
 type Told = {
   words: () => string;
-  /** Whether the page understands all of it by itself. */
-  isClear: (text: string) => boolean;
+  read: (text: string) => LiveRead;
   /** What is done with a request: whether it was one for the robot. */
   take: (
     text: string,
@@ -87,8 +87,8 @@ export function useLive(ears: LiveEars | null, told: Told) {
   const read = useRef({ text: '', wait: 0 });
   const waitOf = (said: string): number => {
     if (read.current.text !== said) {
-      const isClear = last.current.isClear(said);
-      read.current = { text: said, wait: waitFor(said, { isClear, pace: pace.current.factor() }) };
+      const { hearing } = last.current.read(said);
+      read.current = { text: said, wait: waitFor(said, hearing, pace.current.factor()) };
     }
     return read.current.wait;
   };

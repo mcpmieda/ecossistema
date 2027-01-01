@@ -92,14 +92,10 @@ export function ownPace(): { paused: (ms: number) => void; factor: () => number 
   };
 }
 
-/** How much silence, in ms, ends the request heard so far, for whoever speaks at this `pace`. It `isAnswer` when nothing
- * else is needed: a yes, a thank you, what the robot had asked. */
-export function waitFor(
-  text: string,
-  hearing: Hearing,
-  { pace = 1, isAnswer = false }: { pace?: number; isAnswer?: boolean } = {},
-): number {
-  const isWhole = isAnswer || orderIn(text) !== null || isOfScreen(text);
+/** How much silence, in ms, ends the request heard so far, for whoever speaks at this `pace`. There is no `hearing` of it
+ * when nothing else is needed: a yes, a thank you, what the robot had asked. */
+export function waitFor(text: string, hearing: Hearing | null, pace = 1): number {
+  const isWhole = !hearing || orderIn(text) !== null || isOfScreen(text);
   const wait = isWhole ? WAITS.whole : usualAfter(text, hearing);
   return Math.min(LONGEST, Math.round(wait * pace));
 }

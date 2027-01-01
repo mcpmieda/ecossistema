@@ -1,6 +1,14 @@
+import type { Hearing } from '../hearing';
 import { asAsked, withoutEnd } from '../question-mark';
-import { meantBy, type Meant } from './for-robot';
+import { isOfRoom, meantBy, orderIn } from './for-robot';
 
+/** How the page reads what was heard, without doing any of it. */
+export type LiveRead = {
+  /** None when nothing else is needed to obey it. */
+  hearing: Hearing | null;
+  /** All of it is understood here. */
+  isClear: boolean;
+};
 /** What is done with something that was heard while it is live. */
 export type Taken =
   /** To be obeyed, with what was said right before it when it only goes on from it. */
@@ -11,36 +19,39 @@ export type Taken =
   | { do: 'confirm' }
   | { do: 'hold' | 'end' | 'nothing' };
 type Now = {
-  /** The page understands all of it by itself. */
-  isClear: (text: string) => boolean;
-  /** The robot asked something, and since when, in ms. */
+  read: (text: string) => LiveRead;
+  /** The robot asked something. */
   isAsked: boolean;
+  /** Grades wait to be saved. */
   isWaiting: boolean;
+  /** How long ago the last request was taken, in ms. */
   sinceLast: number;
   /** What was taken a moment before. */
   before: string | null;
 };
 const YES_ALONE = /^(?:sim|ok|certo|isso(?: mesmo)?|é|pode|confirm\p{L}*|beleza)[\s.!]*$/iu;
-/** A question of the robot is of whoever answers it soon. */
-const ANSWERS_MS = 15_000;
-const QUIET: Partial<Record<Meant, Taken>> = {
-  noise: { do: 'nothing' },
-  hold: { do: 'hold' },
-  end: { do: 'end' },
-};
+/** What Whisper also writes over a noise. */
+const THANKS_ALONE = /^(?:muito )?obrigad[oa][\s.!]*$/iu;
+/** A question of the robot is of whoever answers it soon, and so is a thank you. */
+const SOON_MS = 15_000;
+const ORDERS = { noise: 'nothing', hold: 'hold', end: 'end' } as const;
 
 export function takenOf(said: string, now: Now): Taken {
-  const meant = meantBy(said, now);
-  const quiet = QUIET[meant];
-  if (quiet) return quiet;
+  const order = orderIn(said);
+  if (order) return { do: ORDERS[order] };
+  const isSoon = now.sinceLast < SOON_MS;
   if (YES_ALONE.test(said)) {
-    if (now.isAsked && now.sinceLast < ANSWERS_MS) return { do: 'ask', text: said };
+    if (now.isAsked && isSoon) return { do: 'ask', text: said };
     return { do: now.isWaiting ? 'confirm' : 'nothing' };
   }
+  if (THANKS_ALONE.test(said) && !isSoon) return { do: 'nothing' };
   const text = asAsked(said);
-  if (now.isClear(text)) return { do: 'ask', text };
-  const whole = now.before && asAsked(`${withoutEnd(now.before)} ${said}`);
-  if (whole && now.isClear(whole)) return { do: 'ask', text: whole };
+  const { hearing, isClear } = now.read(text);
+  const isToRoom = hearing !== null && isOfRoom(text, hearing);
+  if (isClear && !isToRoom) return { do: 'ask', text };
+  const whole = now.before && !isToRoom && asAsked(`${withoutEnd(now.before)} ${said}`);
+  if (whole && now.read(whole).isClear) return { do: 'ask', text: whole };
+  const meant = hearing ? meantBy(text, hearing, now) : 'ask';
   if (meant === 'murmur') return { do: 'nothing' };
   return { do: meant === 'ask' ? 'ask' : 'show', text };
 }

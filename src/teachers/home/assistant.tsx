@@ -49,7 +49,7 @@ import { browserEars } from './live/browser-ears';
 import type { Lost } from './live/ears';
 import { LiveEnd, LiveLine, livePlaceholder } from './live/live-field';
 import { recordedEars } from './live/recorded-ears';
-import { takenOf } from './live/take';
+import { takenOf, type LiveRead } from './live/take';
 import { useLive, type Live } from './live/use-live';
 import { expectedWords } from './expected';
 import { aimAt, hear, type Aim, type Hearing } from './hearing';
@@ -249,6 +249,8 @@ const HELLO = [new RegExp(`^(?:(?:${GREETINGS})(?: |$))+$`, 'u')];
 const THANKS = [
   /^(muito )?(obrigad[oa]|valeu|brigad[oa]|show|otimo|perfeito|legal|beleza)( robo)?$/u,
 ];
+/** With nothing else to be known. */
+const ANSWERED: LiveRead = { hearing: null, isClear: true };
 const SHORTS = [...YES, ...NO, ...BACK, ...SHUT, ...HELLO, ...THANKS];
 const says = (answers: readonly RegExp[], text: string) => answers.some((one) => one.test(text));
 /** "Pode gravar as notas", when it is asked what comes first. */
@@ -1026,18 +1028,19 @@ export function useAssistant({
       ? cardSaid(texts, spoken !== undefined)
       : studentSaid(texts, spoken !== undefined);
   };
-  /** Whether the page understands all of a request by itself, without doing anything. */
-  const isClear = (text: string): boolean => {
+  /** How the page reads what was heard while it is live, without doing any of it. */
+  const readLive = (text: string): LiveRead => {
     const wanted = bare(fluent(text));
-    if (says(SHORTS, wanted) || isMove(wanted)) return true;
+    if (says(SHORTS, wanted) || isMove(wanted)) return ANSWERED;
     const { did: last = null, said: answered = '' } = talk.current.at(-1) ?? {};
     const before = { last, isGoingOn: isTold, isNobody: answered.startsWith('Ninguém') };
     try {
-      const { is, alone, heard } = hear([text], 'heard', known, before);
-      return is === 'sure' && !heard.isLost && alone.isRead;
+      const hearing = hear([text], 'heard', known, before);
+      const { is, alone, heard } = hearing;
+      return { hearing, isClear: is === 'sure' && !heard.isLost && alone.isRead };
     } catch (cause) {
       // It is of how the year ended, which is only read when it is asked.
-      if (cause instanceof Unread) return true;
+      if (cause instanceof Unread) return ANSWERED;
       throw cause;
     }
   };
@@ -1258,7 +1261,7 @@ export function useAssistant({
     seeIn,
     answer,
     ask,
-    isClear,
+    readLive,
     save,
     drop,
     close,
@@ -1815,11 +1818,11 @@ export function AssistantBar({
   });
   const live = useLive(LIVE_EARS, {
     words: () => expectedWords(assistant.known),
-    isClear: (said) => assistant.isClear(asAsked(said)),
+    read: (said) => assistant.readLive(asAsked(said)),
     take: async (said, { spoken, ears, cost, others }, now) => {
-      const { isClear, isWaiting, note, overheard } = assistant;
+      const { readLive, isWaiting, note, overheard } = assistant;
       const isAsked = (answer.cards?.length ?? 0) > 0;
-      const taken = takenOf(said, { ...now, isClear, isWaiting, isAsked });
+      const taken = takenOf(said, { ...now, read: readLive, isWaiting, isAsked });
       const ask = (request: string) => {
         const heard = { ears, cost, others: others.map((one) => asAsked(one)) };
         return assistant.ask(request, { spoken: { ...heard, opened: 0, spoken, written: 0 } });
