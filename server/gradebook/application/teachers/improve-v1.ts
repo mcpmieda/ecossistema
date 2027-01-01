@@ -121,6 +121,7 @@ function symptomOf({ moment, words, safe, untilNext }: KeptV1): ReasonV1 | null 
 /** Why a request did not go well; null when it did. */
 export function reasonOfV1(one: KeptV1): ReasonV1 | null {
   const { by, did, answered } = one;
+  if (did?.do === 'note') return 'note';
   const found = (by === 'page' ? null : causeOf(one)) ?? symptomOf(one);
   if (found) return found;
   if (by === 'nobody') return 'nobody';
@@ -158,8 +159,8 @@ function mostSaid(cases: readonly KeptV1[]): string[] {
 const sent = ({ did: _, solvedAt: _solved, ...one }: KeptV1): CaseV1 => one;
 
 /** The requests that did not go well, from the newest, each with the ones that are the same: what happens the most
- * first. The same words are one case, of the reason that explains it the most. One that is solved stays so until it
- * happens again. */
+ * first, after what somebody asked to be told. The same words are one case, of the reason that explains it the most. One
+ * that is solved stays so until it happens again. */
 export function groupCasesV1(kept: readonly KeptV1[]): CaseGroupV1[] {
   const found = kept.flatMap((one, at) => {
     const reason = reasonOfV1(one);
@@ -197,7 +198,12 @@ export function groupCasesV1(kept: readonly KeptV1[]): CaseGroupV1[] {
         cases: shown.slice(0, CASES_SHOWN_V1).map(sent),
       };
     })
-    .sort((one, other) => other.many - one.many || other.cost - one.cost);
+    .sort(
+      (one, other) =>
+        Number(other.reason === 'note') - Number(one.reason === 'note') ||
+        other.many - one.many ||
+        other.cost - one.cost,
+    );
 }
 
 /** Longer before it than this, what was asked explains nothing of it. */

@@ -220,6 +220,13 @@ describe('the requests that are the same', () => {
     ]);
     expect(second).toMatchObject({ reason: 'way', many: 1 });
   });
+  it('come after what somebody asked to be told, however few say it', async () => {
+    const note = { do: 'note', text: 'a tabela está pequena' } as const;
+    await keep({ text: 'avisa que a tabela está pequena', did: note }, { secondsAgo: 300 });
+    await keep(basement('eu tenho aula no porão?'), { secondsAgo: 200 });
+    await keep(basement('abre a sala do porão'), { secondsAgo: 100 });
+    expect(await reasons()).toEqual(['note', 'unknown']);
+  });
   it('are one case for the same words, of the reason that explains it the most', async () => {
     const text = 'desce um pouco para mim ver o restante';
     const moment = reads({ as: 'move', extra: 'ver o restante', unknown: ['restante'] });

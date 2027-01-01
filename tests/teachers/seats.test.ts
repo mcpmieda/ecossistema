@@ -1,6 +1,6 @@
 import { invented, NOW } from './invented-school';
 import { act, renderHook } from '@testing-library/react';
-import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Known } from '../../src/teachers/home/answers';
 import { withNames } from '../../src/teachers/home/asked';
 import { useAssistant } from '../../src/teachers/home/assistant';
@@ -227,39 +227,52 @@ const robot = () => {
 };
 
 describe('the yes to how a class would sit', () => {
+  const ALL = 'volta o mapa pra ordem da chamada';
+  const ASKED = /^O 6A volta à ordem alfabética.*Posso mudar\?$/u;
+  // The first two of the call are in the place of each other.
+  beforeEach(() => void (SCHOOL.classes[0]!.seats = ['6A-2', '6A-1']));
+  afterEach(() => void (SCHOOL.classes[0]!.seats = []));
+
+  it('is not asked for of one or two: they are there at once', async () => {
+    const { ask, onSeats, said } = robot();
+    await ask('troca o Davi de lugar com a Gina');
+    expect(onSeats).toHaveBeenCalledOnce();
+    expect(said()).toMatch(/^Davi e Gina trocam de lugar/u);
+  });
   it('is of the class it was asked of, and not of the one that is there by now', async () => {
     const { ask, change, onSeats, onOpen, other, said } = robot();
-    await ask('troca o Davi de lugar com a Gina');
-    expect(said()).toMatch(/Posso mudar\?$/u);
+    await ask(ALL);
+    expect(said()).toMatch(ASKED);
     change({ group: other, seating: sitting(other) });
     await ask('sim');
     expect(onSeats).not.toHaveBeenCalled();
     expect(onOpen).toHaveBeenLastCalledWith({ group: '1', page: 'mapa' });
-    expect(said()).toMatch(/^Davi e Gina.*Posso mudar\?$/u);
+    expect(said()).toMatch(ASKED);
   });
 
   it('is in whatever words, and not in a no', async () => {
     const { ask, onSeats } = robot();
-    await ask('troca o Davi de lugar com a Gina');
+    await ask(ALL);
     await ask('espera, grava depois');
     expect(onSeats).not.toHaveBeenCalled();
-    await ask('troca o Davi de lugar com a Gina');
+    await ask(ALL);
     await ask('pode salvar essa mudança aí');
     expect(onSeats).toHaveBeenCalledOnce();
   });
   it('is of the class as it is, when somebody else arranged it meanwhile', async () => {
     const { ask, change, onSeats, said } = robot();
-    await ask('põe o Davi no lugar da Gina');
+    await ask(ALL);
     const [group] = SCHOOL.classes;
-    const now = sitting(group!);
     // Hugo and Fabio changed places.
-    change({ seating: swapped(now, '6A-8', '6A-6') });
+    change({ seating: swapped(sitting(group!), '6A-8', '6A-6') });
     await ask('sim');
     expect(onSeats).not.toHaveBeenCalled();
     expect(said()).toMatch(/^O mapa mudou.*Posso mudar\?$/u);
     await ask('sim');
     const [[saved]] = onSeats.mock.calls as [[Arrangement]];
-    expect(['6A-8', '6A-2', '6A-6'].map((id) => saved.seats.indexOf(id))).toEqual([6, 7, 8]);
+    expect(['6A-1', '6A-2', '6A-6', '6A-8'].map((id) => saved.seats.indexOf(id))).toEqual([
+      1, 2, 6, 8,
+    ]);
   });
 });
 
@@ -319,7 +332,6 @@ describe('the undo of how a class was made to sit', () => {
   it('is of that class, while it still sits so', async () => {
     const { ask, change, undo, back, onSeats, onOpen, other, said } = robot();
     await ask('troca o Davi de lugar com a Gina');
-    await ask('sim');
     const [[seating]] = onSeats.mock.calls as [[Arrangement]];
     change({ group: other, seating: sitting(other) });
     await undo();
@@ -329,7 +341,6 @@ describe('the undo of how a class was made to sit', () => {
 
     change({});
     await ask('troca o Davi de lugar com a Gina');
-    await ask('sim');
     change({ seating });
     await undo();
     expect(back).toHaveBeenCalledOnce();

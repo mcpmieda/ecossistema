@@ -19,7 +19,7 @@ import { ALL, classTold, endOf, roomsOf, type Known } from './answers';
 import type { Waiting } from './correction';
 import { begun, endTold, isEnding, nameOf, type Period } from './measures';
 import { cardTold } from './new-work/draft';
-import { nameIn, standingOf } from './standing';
+import { nameIn, standingOf, stillToType } from './standing';
 import { classIn } from './understand';
 
 /*
@@ -115,7 +115,10 @@ function nowLines(known: Known, page: string, part: Part | undefined): string[] 
   const subjects = [...new Set(SCHOOL.classes.map(({ subject }) => subjectName(subject)))];
   const classes = SCHOOL.classes.map((one) => {
     const at = one.room ? `, sala ${one.room}` : '';
-    return `${nameOf(one)} (${manyIn(one)}${at})`;
+    const term = known.termOf(one.id);
+    const below = grades[one.id]!.filter((student) => standingOf(student, term).level === 'below');
+    const blank = stillToType(one, grades[one.id]!, term);
+    return `${nameOf(one)} (${manyIn(one)}${at}, ${below.length} abaixo, ${blank} por lançar)`;
   });
   const held = booked
     .slice(0, 10)
@@ -127,7 +130,7 @@ function nowLines(known: Known, page: string, part: Part | undefined): string[] 
   return [
     // In digits: "março" is also the name of a student.
     `Agora: ${DAY_NAMES[weekday]}, ${shortDay(isoOf(date))}/${date.getFullYear()}, ${clock(now)}.`,
-    `Turmas do professor, de ${subjects.join(' e ')} (turma, quantos alunos e a sala da escola; ${everyone} alunos ao todo): ${classes.join(', ')}.`,
+    `Turmas do professor, de ${subjects.join(' e ')} (turma, quantos alunos, a sala da escola, quantos estão abaixo da média e quantas notas falta lançar no trimestre; ${everyone} alunos ao todo): ${classes.join(', ')}.`,
     `Reservas do professor: ${held.join('; ') || 'nenhuma'}. Recursos para reservar (id, nome): ${lent.join('; ') || 'nenhum'}.`,
     ...sightOfPage(known, page, part),
     ...(known.isAloud ? ['Voz alta: ligada. A página fala um resumo do que você responde.'] : []),

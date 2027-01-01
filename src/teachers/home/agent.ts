@@ -1,7 +1,8 @@
-import type {
-  AssistantActionV1,
-  AssistantRequestV1,
-  AssistantStepV1,
+import {
+  TOLD_MOST_V1,
+  type AssistantActionV1,
+  type AssistantRequestV1,
+  type AssistantStepV1,
 } from '../../../shared/teachers/assistant-v1';
 import { askClaude, stepClaude } from '../server';
 import { isSent, putsIn } from './touch/hand';
@@ -14,10 +15,11 @@ import { toldTouch, touchablesNow, type Touchable } from './touch/screen';
 /** What came of one thing: as Claude is told, and whether the teacher is asked something there, so that the rest waits. */
 export type DoneOne = { isDone: boolean; told: string; asks?: boolean };
 export type Hands = {
-  /** Does it. With nothing after it (`isLast`) what it shows is the answer; without, it is only for Claude to know. */
+  /** Does it. With nothing after it (`isLast`) what it shows is the answer, told with this `line` when there is one;
+   * without, it is only for Claude to know. */
   does: (
     action: AssistantActionV1,
-    how: { screen: readonly Touchable[]; isLast: boolean },
+    how: { screen: readonly Touchable[]; isLast: boolean; line: string },
   ) => Promise<DoneOne>;
   /** What is in sight, as it is told with every request. */
   sight: () => readonly string[];
@@ -60,6 +62,7 @@ const DOING: Readonly<Partial<Record<AssistantActionV1['do'], string>>> = {
   seat: 'Olhando os lugares',
   book: 'Olhando as reservas',
   save: 'Gravando',
+  note: 'Guardando o recado',
   undo: 'Desfazendo',
 };
 const THINKS = 'Vendo o que falta';
@@ -85,12 +88,16 @@ export async function doWithClaude(
     seen = told;
     return isSame ? [] : told;
   };
-  const one = async (action: AssistantActionV1, isLast: boolean): Promise<DoneOne> => {
+  const one = async (
+    action: AssistantActionV1,
+    isLast: boolean,
+    line: string,
+  ): Promise<DoneOne> => {
     const touched = action.do === 'touch' ? screen[action.n - 1] : undefined;
     if (isPrepared && (action.do === 'save' || (touched && putsIn(touched))))
       return { isDone: false, told: NOT_YET };
     onStep(DOING[action.do] ?? THINKS);
-    const done = await does(action, { screen, isLast });
+    const done = await does(action, { screen, isLast, line });
     isPrepared ||= done.isDone && PREPARES.has(action.do);
     return done;
   };
@@ -109,12 +116,13 @@ export async function doWithClaude(
     }
     answered.push(...calls.map(({ action }) => action.do).filter((kind) => ANSWERS.has(kind)));
     const came: AssistantStepV1['came'][number][] = [];
-    for (const [at, { id, action, ends }] of calls.entries()) {
+    for (const [at, { id, action, ends, line: says }] of calls.entries()) {
       const isLast = ends && at === calls.length - 1 && answered.length < 2;
-      const { isDone, told, asks } = await one(action, isLast);
+      const { isDone, told, asks } = await one(action, isLast, says);
       if (signal.aborted) return null;
-      if (asks || (isDone && isLast)) return { last, line: null, cost };
-      came.push({ id, told, isDone });
+      // With nothing to save, there is no other way to do it.
+      if (asks || (isLast && (isDone || action.do === 'save'))) return { last, line: null, cost };
+      came.push({ id, told: told.slice(0, TOLD_MOST_V1), isDone });
       if (!isDone) break;
     }
     onStep(THINKS);

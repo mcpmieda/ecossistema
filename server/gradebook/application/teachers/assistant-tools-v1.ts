@@ -4,6 +4,7 @@ import {
   SEAT_WAYS_V1,
   type ActionV1,
   type AssistantActionV1,
+  type AssistantCallV1,
 } from '../../../../shared/teachers/assistant-v1';
 
 /*
@@ -63,6 +64,7 @@ const KINDS = {
   rooms: z.object({ do: z.literal('rooms'), classes: list(z.string()), floor }),
   study: z.object({ do: z.literal('study'), classes: list(z.string()), who: list(z.string()), when }),
   look: z.object({ do: z.literal('look') }),
+  note: z.object({ do: z.literal('note'), text: z.string() }),
   open: z.object({
     do: z.literal('open'),
     page: or(
@@ -150,9 +152,9 @@ const ABOUT: Readonly<Record<Exclude<KindV1, 'say'>, string>> = {
   study:
     'Lê as notas para você pensar ou usar: aluno por aluno, com cada avaliação, as faltas e como o ano terminou. Use antes de dar conselho, comparar o que as outras ferramentas não comparam, copiar ou mudar notas que já existem. who são os alunos; sem eles, as turmas em classes.',
   look: 'Lê tudo o que está escrito na tela agora: histórico, calendário, janela, mapa, aviso. Use para saber o que há ali, responder sobre isso ou conferir se o que você fez deu certo.',
-  open: 'Abre uma página, uma turma, um trimestre (4 é a recuperação final; 5, o ano inteiro), um dia da agenda ou um jeito de ver a sala: ajuda, quem precisa; falta, quem está sem nota; regua, todos numa régua de pontos. Páginas: hoje, sala, mapa (lugares da sala), notas (tabela), semana (agenda e reservas), calendario (o ano em meses: feriados, sábados letivos, atividades), nuvem (os arquivos dele), escola (em 3D). day, como 2027-03-12, vai com page semana.',
+  open: 'Abre uma página, uma turma, um trimestre (4 é a recuperação final; 5, o ano inteiro), um dia da agenda ou um jeito de ver a sala: ajuda, quem precisa; falta, quem está sem nota; regua, todos numa régua de pontos. Páginas: hoje, sala, mapa (lugares da sala), notas (tabela), semana (agenda e reservas), calendario (o ano em meses: feriados, sábados letivos, atividades), nuvem (os arquivos dele), escola (em 3D). day, como 2027-03-12, vai com page semana. line é o que dizer ao abrir.',
   touch:
-    'Toca no que está em <tela>, pelo número, como ele faria com o dedo: aba, filtro, histórico, janela, opção, próxima semana. Num campo, text é o que escrever nele. Apagar e sair a página pergunta antes, sozinha. Nota, atividade nova, reserva e lugares têm ferramenta própria, mais certa.',
+    'Toca no que está em <tela>, pelo número, como ele faria com o dedo: aba, filtro, histórico, janela, opção, próxima semana. Num campo, text é o que escrever nele. Apagar e sair a página pergunta antes, sozinha. line é o que dizer quando der certo. Nota, atividade nova, reserva e lugares têm ferramenta própria, mais certa.',
   move: 'Rola e fecha: down (mostra o resto), up, start (o começo), end (o fim), back (a página de antes), close (fecha a resposta ou o cartão). little é true para só um pouco.',
   grade: `Prepara as notas que ele mandou lançar, corrigir ou apagar. A página põe cada uma no lugar, mostra o que havia antes e pergunta: nada é gravado aqui.
 - marks: uma por aluno. "Não fez", "faltou", "NF" é "NF"; apagar a que existe é "apagar". rest é a nota do "resto", dos "outros" ou de "todos", sem contar quem foi citado; all é true quando ele diz todos ou a turma toda, e false quando é só quem ainda não tem nota; except, quem fica de fora.
@@ -171,6 +173,7 @@ const ABOUT: Readonly<Record<Exclude<KindV1, 'say'>, string>> = {
   save: 'O sim ao que já esperava por ele na tela quando ele falou: notas, cartão da atividade, reserva ou lugares. Pedir para gravar já é o sim, com as palavras que for. Nunca para o que você preparou agora, nem com "não", "espera" ou "depois".',
   drop: 'O não ao que espera na tela: as notas, o cartão ou a pergunta. Some, e dá para voltar atrás.',
   undo: 'Volta atrás na última coisa que foi feita, seja qual for.',
+  note: 'Guarda um recado para quem cuida do portal: uma reclamação, uma sugestão, um defeito, um pedido de coisa nova, "fala para os agentes que…". text é o que ele disse, inteiro, sem resumir. A página guarda e responde a ele.',
   aloud:
     'Passa a responder em voz alta (on true) ou só na tela (false), quando ele pede isso a você. Só com "Voz alta: ligada" um "silêncio" é para você; sem ela, é para a turma.',
   ask: 'Pergunta de volta, com duas a quatro opções curtas em choices, cada uma um pedido inteiro. Só quando o pedido serve para coisas bem diferentes e nem a tela nem a conversa decidem. Qual de dois alunos com o mesmo nome, a página pergunta sozinha.',
@@ -178,6 +181,8 @@ const ABOUT: Readonly<Record<Exclude<KindV1, 'say'>, string>> = {
 /** What only serves to go on, and what is the end by itself. */
 const READS: ReadonlySet<KindV1> = new Set(['study', 'look']);
 const ENDS: ReadonlySet<KindV1> = new Set(['ask']);
+/** Of these the page has little to say by itself. */
+const TOLD: ReadonlySet<KindV1> = new Set(['open', 'touch']);
 
 /** What may be left out is so in the form, and not also a null. */
 const withoutNull = (value: unknown): unknown => {
@@ -198,12 +203,13 @@ function toolOf(name: Exclude<KindV1, 'say'>) {
   const { do: _, ...fields } = withoutNull(properties) as Record<string, unknown>;
   const isMiddle = READS.has(name) || ENDS.has(name);
   const then = { type: 'string', enum: ['end', 'see'] };
+  const line = { type: 'string' };
   return {
     name,
     description: ABOUT[name],
     input_schema: {
       type: 'object' as const,
-      properties: { ...fields, ...(!isMiddle && { then }) },
+      properties: { ...fields, ...(TOLD.has(name) && { line }), ...(!isMiddle && { then }) },
       required: [...required.filter((field) => field !== 'do'), ...(isMiddle ? [] : ['then'])],
       additionalProperties: false,
     },
@@ -214,10 +220,11 @@ let tools: ReturnType<typeof toolOf>[] | null = null;
 export const toolsV1 = () =>
   (tools ??= (Object.keys(ABOUT) as Exclude<KindV1, 'say'>[]).map(toolOf));
 /** What a call of Claude is for the page; null when it is out of its form. */
-export function callV1(name: string, input: unknown): { action: AssistantActionV1; ends: boolean } | null {
-  const given = input as { then?: unknown };
+export function callV1(name: string, input: unknown): Omit<AssistantCallV1, 'id'> | null {
+  const given = input as { then?: unknown; line?: unknown };
   const read = actionSchemaV1.safeParse({ ...given, do: name });
   if (!read.success) return null;
   const { data: action } = read;
-  return { action, ends: !READS.has(action.do) && (ENDS.has(action.do) || given.then !== 'see') };
+  const ends = !READS.has(action.do) && (ENDS.has(action.do) || given.then !== 'see');
+  return { action, ends, line: TOLD.has(action.do) ? String(given.line ?? '').trim() : '' };
 }

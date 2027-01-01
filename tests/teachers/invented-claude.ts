@@ -7,10 +7,10 @@ import type {
  * wants to see what came of it. */
 export const claudeSays = (
   action: AssistantActionV1,
-  { ends = action.do !== 'study' && action.do !== 'look', cost = 1 } = {},
+  { ends = action.do !== 'study' && action.do !== 'look', cost = 1, line = '' } = {},
 ): Extract<AssistantAnswerV1, { state: 'read' }> => ({
   state: 'read',
-  calls: action.do === 'say' ? [] : [{ id: `call-${action.do}`, action, ends }],
+  calls: action.do === 'say' ? [] : [{ id: `call-${action.do}`, action, ends, line }],
   line: action.do === 'say' ? action.line : '',
   thread: 'assinada',
   left: { many: 40, until: 'day', ending: false },

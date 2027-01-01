@@ -10,6 +10,7 @@ import {
 import { AuthorizationError } from '../../auth/roles';
 import { requireAuth, type Session } from '../../auth/session';
 import type { RuntimeEnv } from '../../env';
+import { asksTestYearV1 } from '../../platform/test-year-v1';
 import { requestErrorStatusV1 } from '../../http/request-error-v1';
 import {
   enforceOfficialOrigin,
@@ -216,14 +217,16 @@ export async function handleTeachersPortalRequestV1(
       return answer(await readPhotoV1(database, env.ANTHROPIC_API_KEY, person, photo));
     }
     if (request.method === 'GET') return answer(await readOfV1(database, person, url.searchParams));
+    // What is begun by somebody in a year only goes on there, with them.
+    const of = JSON.stringify([person, asksTestYearV1(request)]);
     // A request of the robot: it changes nothing.
     if (url.searchParams.has('pedido')) {
       const asked = await sentV1(request, assistantRequestSchemaV1);
-      return answer(await askAssistantV1(database, env.ANTHROPIC_API_KEY, person, asked));
+      return answer(await askAssistantV1(database, env.ANTHROPIC_API_KEY, person, of, asked));
     }
     if (url.searchParams.has('passo')) {
       const step = await sentV1(request, assistantStepSchemaV1, STEP_MOST_V1);
-      return answer(await stepAssistantV1(database, env.ANTHROPIC_API_KEY, person, step));
+      return answer(await stepAssistantV1(database, env.ANTHROPIC_API_KEY, person, of, step));
     }
     const change = teachersPortalChangeSchemaV1.safeParse(await readBoundedJson(request, 65_536));
     if (!change.success)

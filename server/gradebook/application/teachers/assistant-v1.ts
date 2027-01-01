@@ -1,13 +1,14 @@
 import type Anthropic from '@anthropic-ai/sdk';
 import { z } from 'zod';
-import type {
-  ActionV1,
-  AsksLeftV1,
-  AssistantAnswerV1,
-  AssistantCallV1,
-  AssistantModelV1,
-  AssistantRequestV1,
-  AssistantStepV1,
+import {
+  TOLD_MOST_V1,
+  type ActionV1,
+  type AsksLeftV1,
+  type AssistantAnswerV1,
+  type AssistantCallV1,
+  type AssistantModelV1,
+  type AssistantRequestV1,
+  type AssistantStepV1,
 } from '../../../../shared/teachers/assistant-v1';
 import { maskerV1, PRIVATE_V1, plainV1, REFS_V1 } from '../../../../shared/teachers/names-v1';
 import { inDigitsV1 } from '../../../../shared/teachers/numbers-v1';
@@ -69,15 +70,15 @@ export const assistantRequestSchemaV1 = z
     touch: z.array(text(4000)).max(60),
   })
   .strict() satisfies z.ZodType<AssistantRequestV1>;
-/** All that is read of a few classes, and what was said before it. */
-export const STEP_MOST_V1 = 1_000_000;
+/** All the steps of a request, with what was read of a few classes in each. */
+export const STEP_MOST_V1 = 300_000;
 export const assistantStepSchemaV1 = z
   .object({
-    thread: z.string().min(1).max(600_000),
+    thread: z.string().min(1).max(200_000),
     came: z
       .array(
         z
-          .object({ id: text(100), told: z.string().trim().max(60_000), isDone: z.boolean() })
+          .object({ id: text(100), told: z.string().trim().max(TOLD_MOST_V1), isDone: z.boolean() })
           .strict(),
       )
       .max(20),
@@ -424,11 +425,13 @@ type AskedOfV1 = {
   database: GradebookPostgresTransactionalPortV1;
   apiKey: string;
   person: PortalPersonV1;
+  /** Whose the thread is: who asks, and where. */
+  of: string;
   turn: SchoolV1;
 };
 /** What comes next in a request: what the page is to do now, or the last words. */
 async function goesOnV1(
-  { database, apiKey, person, turn }: AskedOfV1,
+  { database, apiKey, person, of, turn }: AskedOfV1,
   thread: ThreadV1,
   back: (text: string) => string,
 ): Promise<AssistantAnswerV1> {
@@ -458,7 +461,7 @@ async function goesOnV1(
     messages.push({ role: 'assistant', content: answer.content });
     if (answer.stop_reason === 'end_turn') {
       const line = saidIn(answer).trim();
-      return line ? read([], back(line), await sealThreadV1(apiKey, thread)) : { state: 'away' };
+      return line ? read([], back(line), await sealThreadV1(apiKey, of, thread)) : { state: 'away' };
     }
     // Cut off or declined, nothing that it asked for is done.
     if (answer.stop_reason !== 'tool_use') return { state: 'away' };
@@ -468,11 +471,11 @@ async function goesOnV1(
       const { id, name, input } = block;
       const call = callV1(name, input);
       const isTheirs = call?.action.do !== 'grade' || isTheirsV1(call.action, thread, code);
-      if (call && isTheirs) return [{ id, ...call, action: withNamesV1(call.action, back) }];
+      if (call && isTheirs) return [withNamesV1({ id, ...call }, back)];
       thread.refused[id] = call ? REFUSED.theirs : REFUSED.form;
       return [];
     });
-    if (calls.length) return read(calls, '', await sealThreadV1(apiKey, thread));
+    if (calls.length) return read(calls, '', await sealThreadV1(apiKey, of, thread));
     messages.push({ role: 'user', content: resultsV1(thread, []) });
     return next();
   };
@@ -504,6 +507,7 @@ export async function askAssistantV1(
   database: GradebookPostgresTransactionalPortV1,
   apiKey: string | undefined,
   person: PortalPersonV1,
+  of: string,
   request: AssistantRequestV1,
 ): Promise<AssistantAnswerV1> {
   if (!apiKey) return { state: 'off' };
@@ -531,7 +535,6 @@ export async function askAssistantV1(
       `A página já perguntou “${mask(request.refused)}”, e o professor disse que não é nada disso: procure outro sentido.`,
   ];
   const thread: ThreadV1 = {
-    oid: person.oid,
     at: Date.now(),
     about: request.about,
     said,
@@ -548,17 +551,18 @@ export async function askAssistantV1(
       },
     ],
   };
-  return goesOnV1({ database, apiKey, person, turn }, thread, back);
+  return goesOnV1({ database, apiKey, person, of, turn }, thread, back);
 }
 /** What comes after what the page did. */
 export async function stepAssistantV1(
   database: GradebookPostgresTransactionalPortV1,
   apiKey: string | undefined,
   person: PortalPersonV1,
+  of: string,
   { thread: sealed, came, touch }: AssistantStepV1,
 ): Promise<AssistantAnswerV1> {
   if (!apiKey) return { state: 'off' };
-  const thread = await openThreadV1(apiKey, sealed, person.oid);
+  const thread = await openThreadV1(apiKey, of, sealed);
   if (!thread) return { state: 'away' };
   const turn = await takeTurnV1(database, person, thread.about, false);
   if ('state' in turn) return turn;
@@ -577,5 +581,5 @@ export async function stepAssistantV1(
         : []),
     ],
   });
-  return goesOnV1({ database, apiKey, person, turn }, thread, back);
+  return goesOnV1({ database, apiKey, person, of, turn }, thread, back);
 }

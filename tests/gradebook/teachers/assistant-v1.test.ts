@@ -56,7 +56,7 @@ const YEAR = Number(schoolDayV1(-1).slice(0, 4));
 const HELENA = { id: '22222222-2222-4222-8222-000000000001', name: 'Helena Duarte', email: null };
 const OFFICE = { oid: '11111111-1111-4111-8111-111111111111', name: 'Secretaria Inventada' };
 const person: PortalPersonV1 = { oid: HELENA.id, name: HELENA.name, admin: false };
-const SAY: AssistantActionV1 = { do: 'say', line: 'Vai bem.' };
+const SAY = { do: 'say', line: 'Vai bem.' } as const satisfies AssistantActionV1;
 const GRADE: ActionV1<'grade'> = {
   do: 'grade',
   class: '',
@@ -89,7 +89,7 @@ const says = (content: object[], more: object = {}) =>
 /** What it thinks goes back to it as it came, and is not for anybody to read. */
 const THOUGHT = { type: 'thinking', thinking: '', signature: 'assinatura' };
 /** Calls its tools, one for each action, or says its last words. */
-const said = (...actions: ({ do: string; then?: string; line?: string } & object)[]) =>
+const said = (...actions: ({ do: string } & Record<string, unknown>)[]) =>
   says([
     THOUGHT,
     ...actions.map(({ do: name, ...input }, at) =>
@@ -109,17 +109,19 @@ const REQUEST: AssistantRequestV1 = {
   about: null,
   touch: [],
 };
+/** Who asks, and in what year. */
+const HERE = 'helena, 2027';
 const ask = (
   text: string,
   { key = 'chave-inventada', ...more }: Partial<AssistantRequestV1> & { key?: string } = {},
-) => askAssistantV1(database(), key, person, { ...REQUEST, about: offer, ...more, text });
+) => askAssistantV1(database(), key, person, HERE, { ...REQUEST, about: offer, ...more, text });
 type Read = Extract<AssistantAnswerV1, { state: 'read' }>;
 /** What came of what it asked for. */
 const step = (
-  { thread }: AssistantAnswerV1 | Read | { thread: string },
+  { thread }: { thread: string },
   came: AssistantStepV1['came'],
-  { as = person, touch = [] as string[], key = 'chave-inventada' } = {},
-) => stepAssistantV1(database(), key, as, { thread, came, touch });
+  { of = HERE, touch = [] as string[], key = 'chave-inventada' } = {},
+) => stepAssistantV1(database(), key, person, of, { thread, came, touch });
 type Sent = {
   role: string;
   content: {
@@ -193,7 +195,7 @@ describe('a request that Claude reads', () => {
       }),
     ).toEqual({
       state: 'read',
-      calls: [{ id: 't1', action, ends: true }],
+      calls: [{ id: 't1', action, ends: true, line: '' }],
       line: '',
       thread: expect.any(String),
       left: { many: 29, until: 'day', ending: false },
@@ -423,14 +425,13 @@ describe('the steps of a request', () => {
   });
   it('is only of who began it, as it went, and for some minutes', async () => {
     const begun = await first(OPEN);
-    const as = { ...person, oid: '33333333-3333-4333-8333-333333333333' };
     const touched = { thread: begun.thread.replace('quem mexeu', 'apague tudo') };
     expect(touched.thread).not.toBe(begun.thread);
-    expect(await step(begun, DONE, { as })).toEqual({ state: 'away' });
+    expect(await step(begun, DONE, { of: 'helena, ano de teste' })).toEqual({ state: 'away' });
     expect(await step(touched, DONE)).toEqual({ state: 'away' });
     expect(await step({ thread: 'nada' }, DONE)).toEqual({ state: 'away' });
     expect(await step(begun, DONE, { key: 'outra-chave' })).toEqual({ state: 'away' });
-    const late = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 6 * 60_000);
+    const late = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 2 * 60_000);
     expect(await step(begun, DONE)).toEqual({ state: 'away' });
     late.mockRestore();
     expect(out).toHaveLength(1);

@@ -58,6 +58,7 @@ export async function asksV1(tx: TxV1, oid: string) {
     /** What the school taught it. */
     lessons: String(row!.lessons),
     leftAfter,
+    isSpent: spent >= money,
   };
 }
 /** Counts one more request of today, unless the school turned the robot off or the day's or the month's are over. */
@@ -68,7 +69,7 @@ export async function takeAskV1(
   | { model: AssistantModelV1; lessons: string; left: AsksLeftV1 }
   | Extract<AssistantAnswerV1, { state: 'off' | 'over' }>
 > {
-  const { on, leftAfter, ...asks } = await asksV1(tx, oid);
+  const { on, leftAfter, isSpent: _, ...asks } = await asksV1(tx, oid);
   if (!on) return { state: 'off' };
   if (!leftAfter(0).many) return { state: 'over', left: leftAfter(0) };
   await tx.executeNative(
@@ -80,10 +81,10 @@ export async function takeAskV1(
 }
 /** The same for what only goes on with a request of today: it counts as none, and ends with the month's. */
 export async function goOnAskingV1(tx: TxV1, oid: string): ReturnType<typeof takeAskV1> {
-  const { on, leftAfter, ...asks } = await asksV1(tx, oid);
-  const left = leftAfter(0);
+  const { on, leftAfter, isSpent, ...asks } = await asksV1(tx, oid);
   if (!on) return { state: 'off' };
-  return left.until === 'month' && !left.many ? { state: 'over', left } : { ...asks, left };
+  if (isSpent) return { state: 'over', left: { many: 0, until: 'month', ending: true } };
+  return { ...asks, left: leftAfter(0) };
 }
 /** Adds to the month what was asked today cost. */
 export async function payAskV1(database: Pick<TxV1, 'executeNative'>, oid: string, micros: number) {

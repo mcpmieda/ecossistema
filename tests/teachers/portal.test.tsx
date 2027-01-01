@@ -443,31 +443,42 @@ describe('the robot’s field', () => {
             ?.split(':')[0],
       );
     const saved = () => sent.filter(({ operation }) => operation === 'seats');
+    const ALL_OF_THEM = 'põe todo mundo em ordem alfabética';
+    const ASKED = /ordem alfabética.*Posso mudar\?$/u;
 
-    it('is shown in the map, is saved only with a yes, and goes back', async () => {
+    it('is done at once of one or two, in the map, and goes back', async () => {
       open('mapa');
       const [first, second] = places();
       await go('notas');
       await ask('troca o 1 de lugar com o 2');
-      await vi.waitFor(() => expect(said()).toMatch(/trocam de lugar.*Posso mudar\?$/u), 3000);
+      await vi.waitFor(() => expect(said()).toMatch(/trocam de lugar\.$/u), 3000);
       expect(location.hash).toBe('#mapa');
       await vi.waitFor(() => expect(places()).toEqual([second, first]), 3000);
+      expect(saved()).toHaveLength(1);
+
+      await ask('desfaz');
+      await vi.waitFor(() => expect(places()).toEqual([first, second]), 3000);
+      await vi.waitFor(() => expect(saved()).toHaveLength(2), 3000);
+    });
+    it('is shown in the map of the whole class, and saved only with a yes', async () => {
+      open('mapa');
+      await ask('troca o 1 de lugar com o 2');
+      await vi.waitFor(() => expect(saved()).toHaveLength(1), 3000);
+      const before = places();
+      await ask(ALL_OF_THEM);
+      await vi.waitFor(() => expect(said()).toMatch(ASKED), 3000);
+      await vi.waitFor(() => expect(places()).not.toEqual(before), 3000);
       // Touched instead, the class is as it was, and nobody has moved.
       fireEvent.click(document.querySelector('.tr-caption')!);
       expect(said()).toBe('');
-      expect(places()).toEqual([first, second]);
-      expect(saved()).toEqual([]);
-
-      await ask('troca o 1 de lugar com o 2');
-      await vi.waitFor(() => expect(said()).toMatch(/Posso mudar\?$/u), 3000);
-      await ask('sim');
-      await vi.waitFor(() => expect(said()).toBe('Pronto: lugares mudados.'), 3000);
+      expect(places()).toEqual(before);
       expect(saved()).toHaveLength(1);
-      expect(places()).toEqual([second, first]);
 
-      await ask('desfaz');
-      expect(places()).toEqual([first, second]);
-      await vi.waitFor(() => expect(saved()).toHaveLength(2), 3000);
+      await ask(ALL_OF_THEM);
+      await vi.waitFor(() => expect(said()).toMatch(ASKED), 3000);
+      await ask('sim');
+      await vi.waitFor(() => expect(said()).toBe('Lugares mudados.'), 3000);
+      expect(saved()).toHaveLength(2);
     });
     it('keeps two at one desk until the teacher says where each one goes, and only then saves', async () => {
       onTestFinished(() => {
@@ -498,26 +509,24 @@ describe('the robot’s field', () => {
       await ask('qual tá vazia?');
       await screen.findByText(/^Vazias: /u, {}, { timeout: 3000 });
       await ask('põe ele no fundo');
-      await screen.findByText(/vai para a 6ª carteira.*Posso mudar\?$/u, {}, { timeout: 3000 });
-      await ask('sim');
-      await screen.findByText('Pronto: lugares mudados.', {}, { timeout: 3000 });
+      await screen.findByText(/vai para a 6ª carteira/u, {}, { timeout: 3000 });
       expect(document.querySelector('.tm-seats [data-shared="true"]')).toBeNull();
       expect(sent.filter(({ operation }) => operation === 'seats')).toHaveLength(1);
     });
     it('stays as it was with a no, and while the school does not take it', async () => {
       open('mapa');
+      await ask('troca o 1 de lugar com o 2');
+      await vi.waitFor(() => expect(saved()).toHaveLength(1), 3000);
       const before = places();
       for (const no of ['não', 'deixa como estava']) {
-        await ask('põe o 1 no fundo');
-        await vi.waitFor(() => expect(said()).toMatch(/Posso mudar\?$/u), 3000);
+        await ask(ALL_OF_THEM);
+        await vi.waitFor(() => expect(said()).toMatch(ASKED), 3000);
         await ask(no);
         expect(said()).toBe('');
         expect(places()).toEqual(before);
       }
       answer.mockReturnValueOnce({ state: 'refused', reason: 'not-godparent' });
       await ask('põe o 1 no fundo');
-      await vi.waitFor(() => expect(said()).toMatch(/Posso mudar\?$/u), 3000);
-      fireEvent.click(await screen.findByRole('button', { name: 'Sim, mudar' }));
       await vi.waitFor(() => expect(said()).toMatch(/^Os lugares não foram gravados/u), 3000);
       expect(places()).toEqual(before);
     });
@@ -546,7 +555,7 @@ describe('the robot’s field', () => {
       await vi.waitFor(() => expect(said()).toMatch(/Antes de abrir o mapa/u), 3000);
       expect(said()).not.toContain('{');
       fireEvent.click(screen.getByRole('button', { name: 'Descartar' }));
-      await vi.waitFor(() => expect(said()).toMatch(/Posso mudar\?$/u), 3000);
+      await vi.waitFor(() => expect(said()).toMatch(/trocam de lugar\.$/u), 3000);
     });
   });
   describe('once the teacher goes on to something else', () => {
@@ -1181,6 +1190,39 @@ describe('the robot’s field', () => {
         expect(went[1]!.came[0]!.told).toMatch(/^Não gravei/u);
         expect(sent).toHaveLength(0);
       });
+      it('says what it did with the words of Claude, and the names back', async () => {
+        open('notas');
+        claude = claudeSays(touches(HISTORY_OF), { line: 'Foi a {6A:2} que mudou por último.' });
+        await ask('quem foi que andou fuçando nisso aqui');
+        await vi.waitFor(() => expect(said()).toMatch(/^Foi a Breno.* que mudou por último\.$/u));
+      });
+      it('offers only what there is for the teacher, and takes any answer to what it asks', async () => {
+        open('hoje');
+        answers({ do: 'ask', line: 'Qual turma?', choices: ['Abre o 7D', 'Abre o 8A'] });
+        after = [claudeSays({ do: 'ask', line: 'Qual delas?', choices: ['Abre o 6A', 'Abre o 8A'] })];
+        await ask('bota aí aquela turma difícil');
+        await vi.waitFor(() => expect(said()).toBe('Qual delas?'), 3000);
+        expect(went[0]!.came[0]).toMatchObject({
+          told: 'Não perguntei: o 7D não é turma dele.',
+          isDone: false,
+        });
+        // Nothing that was offered, and still the answer.
+        answers({ do: 'open', page: 'notas', class: '9A', term: 0, lens: '', day: '' });
+        await ask('nono A');
+        await vi.waitFor(() => expect(location.hash).toBe('#notas'), 3000);
+        expect(asked[1]!.now.at(-1)).toBe(
+          'Você está perguntando a ele: “Qual delas?” (Abre o 6A; Abre o 8A).',
+        );
+      });
+      it('keeps what is to be told to who takes care of the portal', async () => {
+        open('hoje');
+        told.length = 0;
+        answers({ do: 'note', text: 'a tela de notas está pequena' });
+        await ask('avisa aí o pessoal que faz isso que a tela de notas está pequena');
+        await vi.waitFor(() => expect(said()).toBe('Anotei, e quem cuida do portal vai ler.'));
+        await vi.waitFor(() => expect(told).toHaveLength(1), 3000);
+        expect(told[0]).toMatchObject({ by: 'claude', did: { do: 'note' } });
+      });
       it('asks before what has no way back', async () => {
         open('notas');
         answers(touches('Sair'));
@@ -1231,7 +1273,7 @@ describe('the robot’s field', () => {
       expect(request).toMatchObject({ before: [], about: '1' });
       expect(request!.now[0]).toMatch(/^Agora: quarta-feira, 10\/03\/2027, 08:5/u);
       expect(request!.now.join('\n')).toMatch(
-        /6A \(28, sala 6\), 8A \(24, sala 8\), 9A \(29, sala 3\)/u,
+        /6A \(28, sala 6, \d+ abaixo, \d+ por lançar\), 8A \(24, sala 8, /u,
       );
       expect(request!.now.at(-1)).toMatch(
         /a tabela de notas do 6A, no 1º trimestre.*Prova \(8,5\)/u,

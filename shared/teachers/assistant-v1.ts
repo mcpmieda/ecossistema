@@ -160,6 +160,8 @@ export type AssistantActionV1 =
   | { do: 'touch'; n: number; text: string }
   /** What is written on the page right now, for Claude to read. */
   | { do: 'look' }
+  /** Something to tell whoever takes care of the portal: it is kept with the request, and read first (BN-DEC-213). */
+  | { do: 'note'; text: string }
   /** To answer out loud from now on, or only on the page. */
   | { do: 'aloud'; on: boolean }
   /** The grades of some classes, or of some students, for Claude to read. */
@@ -190,6 +192,8 @@ export type AssistantRequestV1 = {
   /** What there is to be touched, each piece of the page in a line, with its number. */
   touch: readonly string[];
 };
+/** As much as it is told of what came of one thing, in letters: the grades of some classes, or a page. */
+export const TOLD_MOST_V1 = 20_000;
 /** What came of what Claude asked for, for it to go on. */
 export type AssistantStepV1 = {
   /** As it came with the calls: the school signed it, and takes no other. */
@@ -201,7 +205,13 @@ export type AssistantStepV1 = {
   touch: readonly string[];
 };
 /** One of its tools, called. Once an action that `ends` is done, and the page saw that it is, so is the request. */
-export type AssistantCallV1 = { id: string; action: AssistantActionV1; ends: boolean };
+/** The `line` is what to say of it then, in the place of what the page would. */
+export type AssistantCallV1 = {
+  id: string;
+  action: AssistantActionV1;
+  ends: boolean;
+  line: string;
+};
 /** How many more requests there are, and when they come back: the person's own at midnight, the
  * school's with the month. They are `ending` from nine in ten on: before it nobody is told. */
 export type AsksLeftV1 = { many: number; until: 'day' | 'month'; ending: boolean };
