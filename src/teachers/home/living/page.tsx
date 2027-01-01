@@ -94,15 +94,16 @@ function actOf(draws: Draws, id: string, known: Known, light: Light, onOpen: OnO
   const term = Number(draws.action.when) || null;
   if (draws.kind !== 'student') {
     const answer = drawn(draws);
-    const [only, ...others] =
-      draws.kind === 'classes'
-        ? draws.rows.map(({ group }) => group)
-        : new Set(draws.counted.seen.map(({ group }) => group));
+    const groups = (draws.kind === 'classes' ? draws.rows : draws.counted.seen).map(
+      ({ group }) => group,
+    );
+    // A class with two subjects of the teacher is one class.
+    const isOne = new Set(groups.map(({ label }) => label)).size === 1;
     return actOfMany(
       { ...answer, line: withNames(answer.line, known.grades) },
       id,
       light,
-      only && !others.length ? <Ways onOpen={(page) => onOpen(only.id, page, null, term)} /> : null,
+      isOne ? <Ways onOpen={(page) => onOpen(groups[0]!.id, page, null, term)} /> : null,
     );
   }
   const { group, student } = draws;

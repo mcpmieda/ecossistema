@@ -285,6 +285,17 @@ describe('the page of an answer', () => {
     expect(studentsTold(asked, known()).draws).toBeUndefined();
     expect(studentsTold(asked, { ...at, inSight: true, group: own }).draws).toBeUndefined();
   });
+  it('opens a class that the teacher has two subjects in, which is one class', async () => {
+    const school = invented();
+    const [first] = school.classes;
+    openSchool({ ...school, classes: [first!, { ...first!, id: '9', subject: 'REDAÇÃO' }] });
+    const below = { of: 'below', part: '', is: '=', value: 1 } as const;
+    await open({ ...STUDENTS, of: 'missing', where: [below], classes: ['6A'], when: '1' });
+    const onOpen = vi.fn();
+    render(<LivingPage known={known()} onOpen={onOpen} />);
+    await act(async () => screen.getByText('Abrir nas Notas').click());
+    expect(onOpen).toHaveBeenCalledWith(first!.id, 'notas', null, 1);
+  });
   it('stays as it was asked when there is nothing in the trimester that is chosen', async () => {
     const at = onSecond();
     await open(CLASSES);
