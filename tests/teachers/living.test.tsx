@@ -11,7 +11,7 @@ import {
   type Known,
 } from '../../src/teachers/home/answers';
 import { drawn } from '../../src/teachers/home/living/drawn';
-import { LivingPage } from '../../src/teachers/home/living/page';
+import { askIn, isOfTerm, LivingPage } from '../../src/teachers/home/living/page';
 import { openAnswer } from '../../src/teachers/home/living/steps';
 import { tabNow } from '../../src/teachers/home/pages';
 import { partToType } from '../../src/teachers/home/standing';
@@ -197,7 +197,7 @@ describe('the page of an answer', () => {
   const open = (action: Parameters<typeof openAnswer>[0], after = 10_000) => {
     clock += after;
     vi.spyOn(performance, 'now').mockReturnValue(clock);
-    return moving(() => openAnswer(action, 1));
+    return moving(() => openAnswer(action));
   };
   const back = () => moving(() => history.back());
   /** What is on the stage and not leaving it. */
@@ -232,21 +232,69 @@ describe('the page of an answer', () => {
     await back();
     expect(onStage()).toMatch(/maior aproveitamento/u);
   });
-  it('follows the trimester that is chosen in it, and keeps the one that was asked until then', async () => {
-    const school = invented();
+  /** The first two trimesters are open, and the portal is on the second. */
+  const onSecond = () => {
     openSchool({
-      ...school,
-      terms: school.terms.map((term, at) => ({ ...term, state: at === 2 ? 'ahead' : 'open' })),
+      ...invented(),
+      terms: invented().terms.map((one, at) => ({ ...one, state: at === 2 ? 'ahead' : 'open' })),
     });
-    await open({ ...CLASSES, of: 'absences' });
-    await open({ ...CLASSES, when: '1' });
-    const at = known();
-    const { rerender } = render(<LivingPage known={at} onOpen={() => undefined} />);
-    const second = (id: string) =>
-      classTerm(SCHOOL.terms[1]!, SCHOOL.classes.find((one) => one.id === id)!.parts);
-    // There is no grade in the second yet: what was asked stays.
-    rerender(<LivingPage known={{ ...at, termOf: second }} onOpen={() => undefined} />);
+    return known({
+      termOf: (id) =>
+        classTerm(SCHOOL.terms[1]!, SCHOOL.classes.find((one) => one.id === id)!.parts),
+    });
+  };
+  const choose = (action: Parameters<typeof askIn>[0], term: number, at: Known) =>
+    act(async () => expect(askIn(action, term, at)).toBe(true));
+  it('is of its own trimester, whatever the portal is on, and opens the pages on it', async () => {
+    const at = onSecond();
+    const onOpen = vi.fn();
+    await open({ ...STUDENT, when: '1' });
+    render(<LivingPage known={at} onOpen={onOpen} />);
+    const inTile = () => document.querySelector('[data-tile="marks"] small')?.textContent;
+    expect(inTile()).toMatch(/no 1º trimestre$/u);
+    await choose({ ...STUDENT, when: '1' }, 2, at);
+    expect(inTile()).toMatch(/2º trimestre$/u);
+    await open(CLASSES);
     expect(onStage()).toMatch(/no 1º trimestre/u);
+    // Gone back to, it is as it was left.
+    await back();
+    expect(inTile()).toMatch(/2º trimestre$/u);
+    await act(async () => screen.getByText('Abrir nas Notas').click());
+    expect(onOpen).toHaveBeenCalledWith('2', 'notas', expect.any(String), 2);
+  });
+  it('has those of one class only when they are of another trimester than the one the pages are on', async () => {
+    const at = onSecond();
+    const below = { of: 'below', part: '', is: '=', value: 1 } as const;
+    const asked = {
+      ...STUDENTS,
+      of: 'missing' as const,
+      where: [below],
+      classes: ['8A'],
+      when: '1' as const,
+    };
+    const { draws } = studentsTold(asked, at);
+    expect(manyOf(draws).title).toMatch(/abaixo de 60% no 1º trimestre$/u);
+    await open(draws!.action);
+    const onOpen = vi.fn();
+    render(<LivingPage known={at} onOpen={onOpen} />);
+    expect(onStage()).toBe(manyOf(draws).title);
+    await act(async () => screen.getByText('Ver na Sala').click());
+    expect(onOpen).toHaveBeenCalledWith('2', 'sala', null, 1);
+    // Where the pages are on it already, or the class is in sight, they are lit there.
+    const own = SCHOOL.classes.find(({ label }) => label === '8A')!;
+    expect(studentsTold(asked, known()).draws).toBeUndefined();
+    expect(studentsTold(asked, { ...at, inSight: true, group: own }).draws).toBeUndefined();
+  });
+  it('stays as it was asked when there is nothing in the trimester that is chosen', async () => {
+    const at = onSecond();
+    await open(CLASSES);
+    render(<LivingPage known={at} onOpen={() => undefined} />);
+    expect(askIn(CLASSES, 2, at)).toBe(false);
+    expect(askIn(CLASSES, 3, at)).toBe(false);
+    expect(onStage()).toMatch(/no 1º trimestre/u);
+    // The absences are of the month, and how the year ended is of the year.
+    expect([isOfTerm(CLASSES), isOfTerm(STUDENT)]).toEqual([true, true]);
+    expect(isOfTerm({ ...CLASSES, of: 'absences', when: '' })).toBe(false);
   });
   it('gives way to the page of the day when it can no longer be shown', async () => {
     await open({ ...STUDENT, who: ['8A:99'] });

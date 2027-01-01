@@ -45,7 +45,8 @@ import { HistoryDrawer, WHOLE_CLASS, type HistoryOf } from './history';
 import type { Here, Undo } from './history-undo';
 import { recoveryTerm, type Place } from './keeper';
 import { useClearOfKeyboard } from './keyboard';
-import { LivingPage } from './living/page';
+import { askIn, isOfTerm, LivingPage } from './living/page';
+import { useAnswer } from './living/steps';
 import { offerAt } from './offers';
 import { usePageMenu } from './page-menu';
 import { go, tabNow, type Tab } from './pages';
@@ -430,7 +431,22 @@ export function HomePortal({
     pickClass(id);
     go('notas');
   };
-  const terms = <TermChoices tab={tab} term={term} recovering={recovering} onChange={pickTerm} />;
+  const { action } = useAnswer();
+  /** The answer in sight, which has a trimester of its own. */
+  const answered = tab === 'resposta' && action && isOfTerm(action) ? action : null;
+  const chooseTerm = (next: Term | undefined) => {
+    if (!answered || !next) return pickTerm(next);
+    if (!askIn(answered, next.id, assistant.known))
+      assistant.note(`Ainda não há nota no ${next.name}.`, 'sorry');
+  };
+  const terms = (
+    <TermChoices
+      tab={tab}
+      term={SCHOOL.terms.find(({ id }) => String(id) === answered?.when) ?? term}
+      recovering={recovering}
+      onChange={chooseTerm}
+    />
+  );
   const subjects = <SubjectChoices group={group} onChange={pickClass} />;
   const flight = useSchoolFlight({
     tab,
@@ -564,8 +580,9 @@ export function HomePortal({
         return (
           <LivingPage
             known={assistant.known}
-            onOpen={(id, page, who) => {
+            onOpen={(id, page, who, of) => {
               pickClass(id);
+              if (of) pickTerm(SCHOOL.terms.find((one) => one.id === of));
               setStudentId(who);
               coming.current = who;
               go(page);
