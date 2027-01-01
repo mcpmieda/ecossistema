@@ -9,7 +9,7 @@ import {
   type ReasonV1,
 } from '../../../../shared/teachers/improve-v1';
 import { AFTER_SECONDS_V1, type MomentV1 } from '../../../../shared/teachers/moment-v1';
-import { isCommonV1, plainV1 } from '../../../../shared/teachers/names-v1';
+import { isCommonV1, maskerV1, plainV1 } from '../../../../shared/teachers/names-v1';
 import type { GradebookPostgresTransactionV1 } from '../../persistence/postgres/postgres-database-v1';
 import { textOrNullV1 } from './agenda-v1';
 import { askedByV1, askedFromV1 } from './asked-v1';
@@ -204,6 +204,21 @@ function wordsOfV1(
     did,
   };
 }
+/** Takes out the names of the students, each for the class and the number, and the ones of the teachers. */
+async function maskV1(tx: GradebookPostgresTransactionV1, year: number) {
+  const students = await maskOfYearV1(tx, year);
+  const accounts = await tx.query<{ nome: string }>(
+    'SELECT nome FROM gradebook.professor_conta ORDER BY nome',
+    [],
+  );
+  const teachers = maskerV1([accounts.map(({ nome: name }, number) => ({ number, name }))], {
+    // One word for all that a name may be of.
+    markOf: () => HIDDEN_WORD_V1,
+    refOf: () => HIDDEN_WORD_V1,
+    heard: true,
+  });
+  return (text: string) => teachers(students(text));
+}
 const secondsOf = (value: unknown) =>
   value === null ? null : Math.max(0, Math.round(Number(value)));
 const ISO = `'YYYY-MM-DD"T"HH24:MI:SS"Z"'`;
@@ -226,7 +241,7 @@ export async function readImproveV1(
     [],
   );
   if (!rows.length) return [];
-  const mask = await maskOfYearV1(tx, year);
+  const mask = await maskV1(tx, year);
   return groupCasesV1(
     rows.map((row) => ({
       id: String(row.id),

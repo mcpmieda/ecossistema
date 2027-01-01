@@ -257,6 +257,12 @@ describe('the requests that are the same', () => {
       extra: 'o (palavra) é',
     });
     expect(JSON.stringify(safe)).not.toMatch(/thessalya|breno|lima|oroastro/iu);
+    // A teacher too, in small letters, and whoever asked before.
+    await school.exec('DELETE FROM gradebook.assistente_pedido');
+    await keep({ text: 'foi a helena duarte quem reservou, ou o marcos' });
+    expect((await read())[0]!.cases[0]!.safe.text).toBe(
+      'foi a (palavra) quem reservou, ou o (palavra)',
+    );
   });
 });
 
@@ -265,20 +271,27 @@ describe('what there was around a request', () => {
     expect(await momentOf(await keep())).toEqual(MOMENT);
     const wrong = askedSchemaV1.parse({ ...ASKED, moment: { ...MOMENT, name: 'Breno' } });
     expect(wrong.moment).toBeNull();
+    // Nobody breaks the page of the administration with what is no word.
+    expect(askedSchemaV1.parse({ ...ASKED, moment: reads({ unknown: ['(('] }) }).moment).toBeNull();
     const { moment: _, ...before } = ASKED;
     expect(askedSchemaV1.parse(before).moment).toBeNull();
   });
   it('has no more than the table takes: the other ways it was heard go first', async () => {
-    const all = (letter: string): MomentV1 => {
+    const all = (letter: string, word = letter): MomentV1 => {
       const many = (length: number, size: number) =>
         Array.from({ length }, () => letter.repeat(size));
       const [extra] = many(1, 160) as [string];
-      const read = { ...MOMENT.read!, as: 'open', extra, unknown: many(10, 30) } as const;
+      const read = {
+        ...MOMENT.read!,
+        as: 'open',
+        extra,
+        unknown: Array.from({ length: 10 }, () => word.repeat(30)),
+      } as const;
       return { ...MOMENT, read, voice: { others: many(3, 200), quiet: 900 } };
     };
     expect(fitMomentV1(all('漢'))).toEqual(all('漢'));
     // Each of these is written in six.
-    const long = all('\u0001');
+    const long = all('\u0001', '漢');
     const short = { ...long, voice: { others: [], quiet: 900 } };
     expect(fitMomentV1(long)).toEqual(short);
     expect(await momentOf(await keep({ moment: long }))).toEqual(short);

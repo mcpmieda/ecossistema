@@ -34,6 +34,8 @@ const text = (most: number) => z.string().trim().min(1).max(most);
 /** Nobody waits for longer than this. */
 const ms = z.number().int().min(0).max(600_000);
 const some = (most: number) => z.string().min(1).max(most);
+/** Only a word: others are looked for with it. */
+const word = z.string().regex(new RegExp(String.raw`^[\p{L}\d]{1,${MOMENT_MOST_V1.word}}$`, 'u'));
 const momentSchemaV1 = z
   .object({
     v: z.literal(1),
@@ -56,7 +58,7 @@ const momentSchemaV1 = z
       .object({
         as: z.enum(ACTS_V1).nullable(),
         extra: some(MOMENT_MOST_V1.extra).nullable(),
-        unknown: z.array(some(MOMENT_MOST_V1.word)).max(MOMENT_MOST_V1.words),
+        unknown: z.array(word).max(MOMENT_MOST_V1.words),
         several: z.boolean(),
       })
       .strict()
