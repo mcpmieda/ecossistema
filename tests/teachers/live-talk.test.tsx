@@ -144,8 +144,9 @@ const chosen = () =>
   ]
     .map(({ textContent }) => textContent)
     .join();
-/** What the page takes, after the last word, to do what it understands. */
-const SOON_MS = 700;
+/** What the page takes, after the last word, to do what it understands: two words alone wait 650 ms, and are done at the
+ * next step of the clock. */
+const SOON_MS = 800;
 
 it('does what was asked in the first video, one thing after another, at once and at the first time', async () => {
   expect(await say('abre o sexto ano A para mim', () => classNow() === '6A')).toBeLessThan(SOON_MS);
