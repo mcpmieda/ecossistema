@@ -4,6 +4,7 @@ import {
   type CloudOrderV1,
 } from '../../../../shared/teachers/cloud-v1';
 import { ZIP_LIMIT } from '../saving';
+import { whole, within } from './ways';
 
 /*
  * What is asked of the folder of everybody, of a whole folder and of the bin, as people say it: in plain words, without
@@ -38,8 +39,6 @@ const TEACHERS = '(?:outros )?(?:professor(?:es)?|profs?|colegas?)';
 const ALL = `(?:todos(?: (?:os )?${TEACHERS})?|todo mundo|geral|(?:a )?escola (?:toda|inteira)|(?:os )?${TEACHERS})`;
 /** The folder the school shows to every teacher, in any of the ways it is called. */
 const EVERYBODY = `(?:nuvem (?:d[aeo]s? |pr[ao]s? )?(?:${ALL}|escola)|pasta (?:que )?(?:compartilhada com |d[aeo]s? |pr[ao]s? |para )?(?:${ALL}|escola|coletiva|compartilhada)|(?:pasta )?(?:onde|que) ${ALL} (?:tudo )?(?:ve|enxerga|olha|acessa))`;
-const whole = (words: string) => new RegExp(`^(?:${words})$`, 'u');
-const within = (words: string) => new RegExp(words, 'u');
 
 const TO_ALL = [
   whole(
@@ -132,7 +131,7 @@ const LESSONS: readonly (readonly [of: RegExp, line: string])[] = [
     'Todos os professores veem, baixam e copiam. Cada um só muda e exclui o que ele mesmo enviou. Aluno não vê.',
   ],
   [
-    within('(?:tamanho|limite|maximo|quantos gigas?).*(?:baix|pasta)'),
+    within('(?:limite|maximo).*(?:baix|pasta)', '(?:tamanho|gigas?).*baix'),
     `Uma pasta inteira vem num arquivo só, até ${ZIP_LIMIT} e ${CLOUD_ZIP_FILES_V1} arquivos de uma vez.`,
   ],
   [

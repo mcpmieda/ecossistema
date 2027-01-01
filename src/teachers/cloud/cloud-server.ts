@@ -29,6 +29,11 @@ export const under = ({ from, ids }: CloudTrailV1, ...more: string[]): CloudTrai
   from,
   ids: [...ids, ...more],
 });
+/** The folder it is in. */
+export const above = ({ from, ids }: CloudTrailV1): CloudTrailV1 => ({
+  from,
+  ids: ids.slice(0, -1),
+});
 export const keyOf = ({ from, ids }: CloudTrailV1) => [from, ...ids].join('/');
 export const isMine = ({ from }: CloudTrailV1) => from === CLOUD_MINE_V1;
 

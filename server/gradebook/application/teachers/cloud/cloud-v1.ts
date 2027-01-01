@@ -12,7 +12,7 @@ import {
   type CloudVersionV1,
   type CloudWholeV1,
 } from '../../../../../shared/teachers/cloud-v1';
-import { normalizeStudentNameV1 } from '../../../../../shared/student-identity/reconciliation-normalization-v1';
+import { isNamedV1 } from '../../../../../shared/teachers/file-names-v1';
 import { seal, unseal } from '../../../../auth/sealed';
 import { textOrNullV1, yesV1 } from '../agenda-v1';
 import { calledV1, isWithV1, sharedOnDriveV1 } from './cloud-index-v1';
@@ -219,7 +219,6 @@ export async function searchV1(
   entry: CloudEntryV1,
   { at, text, next }: { at: CloudTrailV1; text: string; next: string | null },
 ): Promise<CloudFoundV1> {
-  const words = normalizeStudentNameV1(text).split(' ');
   const secret = entry.env.SESSION_SECRET;
   const of = ownerOfV1(entry);
   const begun = next ? await unseal<SearchV1>(next, secret, 'cloud-search') : null;
@@ -227,9 +226,7 @@ export async function searchV1(
   const { base, folders } = begun ?? (await topOfSearchV1(entry, at));
   const found: { item: DriveItemV1; way: CloudFoundV1['found'][number]['way'] }[] = [];
   const keep = (item: DriveItemV1, within: number) => {
-    const name = normalizeStudentNameV1(item.name);
-    if (words.every((word) => name.includes(word)))
-      found.push({ item, way: wayToV1(folders, within) });
+    if (isNamedV1(item.name, text)) found.push({ item, way: wayToV1(folders, within) });
     if (item.kind === 'folder' && folders.length < FOLDERS)
       folders.push([item.id, item.name, within]);
   };

@@ -37,6 +37,39 @@ export function LiveEnd({ live }: Readonly<{ live: Live }>) {
     </>
   );
 }
+/** In the corner, over a file: the microphone, which ends it, and to be quiet for a while. */
+export function LiveCorner({ live }: Readonly<{ live: Live }>) {
+  const isPaused = live.step === 'paused';
+  const [label, act] = isPaused
+    ? ['Voltar a ouvir', live.start]
+    : ['Desligar o ao vivo', () => live.stop()];
+  return (
+    <>
+      <button
+        type="button"
+        className="ta-mic ta-live-hold"
+        data-on={!isPaused && live.step !== 'opening'}
+        data-hears={live.step === 'hearing'}
+        aria-label={label}
+        title={label}
+        onClick={act}
+      >
+        <Mic size={20} />
+      </button>
+      {isPaused ? null : (
+        <button
+          type="button"
+          className="ta-send"
+          aria-label="Pausar"
+          title="Pausar"
+          onClick={live.pause}
+        >
+          <Pause size={18} fill="currentColor" />
+        </button>
+      )}
+    </>
+  );
+}
 /** The field itself shows that it listens, and fills up with red in the silence after which what was said goes. */
 export const liveLook = ({ step, goesIn, isGone }: Live) => ({
   'data-live': step,
