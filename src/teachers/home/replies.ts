@@ -120,7 +120,14 @@ function calledIn(heard: Heard, options: readonly Option[], listen: (text: strin
     [named?.label, ...wordsIn(masked).filter((one) => !AROUND.has(one))].join(' ').trim();
   const name = nameOf(heard);
   const found = options.findIndex(({ label }) => label && nameOf(listen(label)) === name);
-  return name && found >= 0 ? [found] : null;
+  if (name && found >= 0) return [found];
+  // "Do 7B", of what is asked of one class or of another.
+  const label = heard.said.named?.label;
+  const isOnlyIt = name.replace(/ (?:n[oa]|em)$/u, '') === label;
+  const ofClass = [...options.keys()].filter(
+    (at) => isOnlyIt && listen(options[at]!.label ?? '').said.named?.label === label,
+  );
+  return ofClass.length === 1 ? ofClass : null;
 }
 /** Which of what the robot asks about is meant, from each way it may have been heard: more than one while it may be any
  * of them, none when it is of nobody, and null when it is another request. `value` is the grade it asks about. */

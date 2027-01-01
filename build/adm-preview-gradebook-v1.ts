@@ -374,6 +374,13 @@ const PORTAL_GRADES_SEED = `
       ('voz','navegador','quem melhorou mais do trimestre passado','Ainda não há outro trimestre para comparar.','ia','6A, sala',2600,130,2400,310,2100,now()-interval '25 hours'),
       ('cartao',NULL,'Quem está abaixo da média','Seis alunos do 6A estão abaixo da média.','portal','6A, notas',0,NULL,NULL,NULL,30,now()-interval '24 hours')) r
     WHERE c.nome='Helena Duarte';
+  -- The weeks before, each with more of them for nothing, and what went to Claude already put right.
+  INSERT INTO gradebook.assistente_pedido(oid,origem,texto,resposta,entendeu,onde,custo_micros,respondeu_ms,em,resolvido_em)
+    SELECT c.oid,'texto','quem faltou ontem e hoje','Ninguém do 6A faltou nos dois dias.',
+      CASE WHEN n*100<(35+6*(8-week))*(14+week%3*5) THEN 'portal' ELSE 'ia' END,'6A, sala',
+      CASE WHEN n*100<(35+6*(8-week))*(14+week%3*5) THEN 0 ELSE 2600 END,40,now()-week*interval '7 days'-n*interval '40 minutes',now()
+    FROM gradebook.professor_conta c CROSS JOIN generate_series(1,8) week CROSS JOIN LATERAL generate_series(0,13+week%3*5) n
+    WHERE c.nome='Lívia Nogueira' AND week<>4;
   -- And what did not go well, with what there was around it, for "O que melhorar".
   INSERT INTO gradebook.assistente_pedido(oid,origem,ouvinte,texto,resposta,entendeu,acao,onde,custo_micros,respondeu_ms,em,retrato)
     SELECT c.oid,r.origem,r.ouvinte,r.texto,r.resposta,r.entendeu,r.acao::jsonb,r.onde,r.custo,r.ms,now()-r.ha::interval,

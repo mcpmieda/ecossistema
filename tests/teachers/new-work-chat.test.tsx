@@ -133,6 +133,16 @@ it('opens with what was said, and only the teacher saves it', async () => {
   await say('desfaz');
   expect(sent.at(-1)).toEqual({ operation: 'drop-activity', id: '1', part: '1900' });
 });
+it.each([
+  'pode estar gravando atividade?',
+  'grave para mim atividade',
+  'sim quando eu pedi para gravar você pode gravar sem ficar perguntando duas vezes',
+])('saves it the first time it is told to: %s', async (yes) => {
+  await say('cria uma atividade chamada kaedi valendo 5 pontos pra sexta');
+  await say(yes);
+  expect(sent).toEqual([CAED]);
+  expect(asked).toEqual([]);
+});
 it('asks what was not said, and each answer goes in its place', async () => {
   await say('cria uma atividade');
   expect(balloon()).toBe('Qual é o nome, quanto vale e que dia é?');

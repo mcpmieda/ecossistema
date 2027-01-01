@@ -104,6 +104,7 @@ const NOT_SO = new RegExp(
   )}`,
   'u',
 );
+const TOOK_BACK = 'Desfiz: o texto voltou ao que era.';
 /** How long a file takes to be over the page. */
 const [OPENS_MS, SOON_MS] = [1500, 50];
 /** For so long after it, what was done is what is put right. */
@@ -317,7 +318,7 @@ export function useFilesRobot(files: Files): {
           now.current.onChanged();
         },
         onDone: (back) => {
-          const entry = { at: Date.now(), back };
+          const entry = { at: performance.now(), back };
           past.push(entry);
           return () => telling(() => goBackOn(entry));
         },
@@ -476,7 +477,7 @@ export function useFilesRobot(files: Files): {
       try {
         const { open } = now.current;
         if (isInstead && open && open.changedAt >= began) open.takeBack();
-        began = Date.now();
+        began = performance.now();
         await putRight(text);
         const plan = await planOf(text, isSpoken);
         if (signal?.aborted) return null;
@@ -495,7 +496,7 @@ export function useFilesRobot(files: Files): {
     /** "Não, na outra": what was just done is taken back before the right thing is done. */
     async function putRight(text: string): Promise<void> {
       if (!talk.current.length || !NOT_SO.test(plainV1(text))) return;
-      const undone = await goBack(Date.now() - PUT_RIGHT_MS);
+      const undone = await goBack(performance.now() - PUT_RIGHT_MS);
       if (!undone) return;
       const last = talk.current.at(-1)!;
       last.said = `${last.said} (${undone.isBack ? 'Já foi desfeito.' : undone.line})`.slice(
@@ -516,8 +517,7 @@ export function useFilesRobot(files: Files): {
       const { open } = now.current;
       const inText = open?.changedAt ?? 0;
       if (Math.max(inText, last?.at ?? 0) <= since) return null;
-      if (inText > (last?.at ?? 0) && open?.takeBack())
-        return { line: 'Desfiz: o texto voltou ao que era.', isBack: true };
+      if (inText > (last?.at ?? 0) && open?.takeBack()) return { line: TOOK_BACK, isBack: true };
       return last ? goBackOn(last) : null;
     }
     const telling = async (work: () => Promise<Undone | null>): Promise<FilesAnswer> => {
@@ -540,7 +540,11 @@ export function useFilesRobot(files: Files): {
         ];
         return answer;
       },
-      undo: () => (past.length || now.current.open?.changedAt ? telling(() => goBack()) : null),
+      undo: (since) => {
+        const { open } = now.current;
+        if (!open || open.changedAt <= since || !open.takeBack()) return null;
+        return { line: TOOK_BACK, ...FREE };
+      },
       isOfFiles: (text) => {
         const { open } = now.current;
         const seen = seenNow();

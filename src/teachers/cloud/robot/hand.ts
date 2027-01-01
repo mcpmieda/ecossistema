@@ -11,6 +11,8 @@ export type FilesAnswer = {
   readonly ways?: readonly { readonly label: string; readonly act: () => Promise<FilesAnswer> }[];
   /** Goes back on what was done, and tells it. */
   readonly undo?: () => Promise<FilesAnswer>;
+  /** The same, also when nothing of what was done comes back: then it says so, and no button offers it. */
+  readonly done?: () => Promise<FilesAnswer>;
   /** It could not be done. */
   readonly isFailed?: boolean;
   /** The page shows it by itself: nothing else has to be said. */
@@ -32,8 +34,8 @@ export type FilesHand = {
       onStep: (line: string) => void;
     },
   ) => Promise<FilesAnswer | null>;
-  /** Goes back on the last thing it did; null when there is none. */
-  readonly undo: () => Promise<FilesAnswer> | null;
+  /** Goes back on what it changed in the text that is open and was not saved, when that was later than `since`. */
+  readonly undo: (since: number) => FilesAnswer | null;
   /** Whether it is of the files for sure, and whether it may be. */
   readonly isOfFiles: (text: string) => boolean;
   readonly mayBeOfFiles: (text: string) => boolean;

@@ -96,14 +96,15 @@
 }
 /* Beside whoever sends, as in any conversation. */
 .ta form .ta-clip {
+  --button-bg-hover: rgb(255 255 255 / 0.18);
+  /* Also while its menu is open. */
+  --button-bg-pressed: var(--button-bg-hover);
+
   width: 34px;
   height: 34px;
   flex: none;
   border-radius: 50%;
   color: #fff;
-}
-.ta form .ta-clip:hover {
-  background: rgb(255 255 255 / 0.18);
 }
 /* What may be sent, each as tall as a finger. */
 .ta-ways .menu-item {
@@ -332,8 +333,9 @@
   flex: none;
   color: #ffd27a;
 }
-.ta-answer .button--ghost:hover {
-  background: rgb(24 29 98 / 0.22);
+.ta-answer .button--ghost {
+  --button-bg-hover: rgb(24 29 98 / 0.22);
+  --button-bg-pressed: var(--button-bg-hover);
 }
 .ta-answer .button--secondary {
   background: rgb(24 29 98 / 0.32);

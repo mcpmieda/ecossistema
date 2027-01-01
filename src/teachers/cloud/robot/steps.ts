@@ -268,7 +268,15 @@ class Run {
     const said = [...this.told, line].filter(Boolean).join(' ');
     const { by, cost } = this.plan;
     const isSeen = this.isSeen && !said;
-    return { line: said || 'Pronto.', by, cost, ...(isSeen && { isSeen }), ...more };
+    const done = this.goesBack;
+    return {
+      line: said || 'Pronto.',
+      by,
+      cost,
+      ...(isSeen && { isSeen }),
+      ...(done && { done }),
+      ...more,
+    };
   }
   private finish(more: Partial<FilesAnswer> = {}): FilesAnswer {
     const undo = this.past.some((one) => one.undo) ? this.goesBack : null;

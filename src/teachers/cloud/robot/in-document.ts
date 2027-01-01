@@ -164,17 +164,19 @@ function putIn(text: string, places: readonly number[], length: number, next: st
   }
   return made + own.slice(from);
 }
+/** "Pra" is also of what is moved: with it, the words have to be between quotes. */
+const INTO = any('por', '(?<=["”\'’] )(?:para|pra)');
 const SWAPS = whole(
   [
     '(?:troc|substitu|mud|alter)[a-z]* ',
     '(?:a palavra |o texto |o nome |a frase |onde (?:esta|ta|tem|diz) )?',
-    // "Pra" is also of what is moved: with it, the words have to be between quotes.
-    `(.+?) ${any('por', `(?<=["”'’] )(?:para|pra)`)} (.+?)`,
+    `(.+?) ${INTO} (.+?)`,
   ].join(''),
 );
 const QUOTED = /["“”'‘’]/u;
 /** Where in it, at the end of what was said: in one question, or in all of it. */
-const IN_ONE = new RegExp(`^(.+?) (?:n|d)a ${any(WHICH, String.raw`(\d+)`)}$`, 'u');
+const ONE = any(WHICH, String.raw`(\d+)`);
+const IN_ONE = new RegExp(`^(.+?) (?:n|d)a ${ONE}$`, 'u');
 const IN_ALL =
   /^(.+?) (?:em tudo|em todos os lugares|n[ao] (?:prova|texto|documento|arquivo)(?: (?:tod[ao]|inteir[ao]))?)$/u;
 /** Of another place, as the title: which lines they are, the page does not know. */
@@ -422,7 +424,7 @@ function worthIn({ plain }: Said, all: readonly Question[]): DocumentOrder | nul
 
 /** What was said without what goes in its place. */
 const HALF_DAY = whole(
-  `${any('troc', 'mud', 'alter', 'corrig', 'atualiz')}[a-z]* (?:a )?data(?: d[aeo] \\S+)?`,
+  String.raw`${any('troc', 'mud', 'alter', 'corrig', 'atualiz')}[a-z]* (?:a )?data(?: d[aeo] \S+)?`,
 );
 const HALF_SWAP = whole(String.raw`(?:troc|substitu|mud|alter)[a-z]* (?:a|essa|uma) palavra (\S+)`);
 function halfOf(said: Said): DocumentOrder | null {

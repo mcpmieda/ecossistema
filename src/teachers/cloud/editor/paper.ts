@@ -286,7 +286,10 @@ export class Paper {
       (at) => JSON.stringify(before.get(at)) !== JSON.stringify(edits.get(at)),
     );
     if (!touched.length) return false;
-    this.eves.push({ at: Date.now(), was: new Map(touched.map((at) => [at, before.get(at)])) });
+    this.eves.push({
+      at: performance.now(),
+      was: new Map(touched.map((at) => [at, before.get(at)])),
+    });
     this.isOpen = true;
     this.turn += 1;
     this.put({ edits });
