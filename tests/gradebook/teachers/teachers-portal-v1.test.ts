@@ -212,8 +212,10 @@ describe('who comes in', () => {
     });
   });
   it('has the lessons of before a class changed its grid, by the day the new one was read', async () => {
-    expect(await read()).toMatchObject({ lessonsBefore: [] });
-    const [first] = (await read()).lessons;
+    const before = await read();
+    // What there was until the first one was read, today, was not kept.
+    expect(before.lessonsBefore).toEqual([{ until: schoolDayV1(0), lessons: null }]);
+    const [first] = before.lessons;
     await openSecondClass('101', 'HELENA DUARTE');
     const readOn = (day: string, place: string) =>
       school.exec(`SET session_replication_role=replica;
@@ -231,9 +233,13 @@ describe('who comes in', () => {
     const other = portal.lessons.find(({ id }) => id !== first!.id)!;
     expect(portal.lessons).toEqual(expect.arrayContaining([{ ...first, lesson: 2 }, other]));
     expect(portal.lessonsBefore).toEqual([
+      { until: schoolDayV1(-30), lessons: null },
       { until: changed, lessons: expect.arrayContaining([first, other]) as unknown },
     ]);
-    expect(portal.lessonsBefore[0]!.lessons).toHaveLength(2);
+    expect(portal.lessonsBefore[1]!.lessons).toHaveLength(2);
+    // Read after today, as all of it is in the test year for some weeks, it is of no day gone by.
+    await readOn(schoolDayV1(3), 'true');
+    expect((await read()).lessonsBefore).toEqual([]);
   });
   it('has the absences of the year only of a class of their own', async () => {
     const { id } = await portuguese();

@@ -24,10 +24,12 @@ import {
   DAY_NAMES,
   dateOf,
   hasSchool,
+  isNotKept,
   isoOf,
   lessonsOn,
   longDay,
   markOn,
+  NOT_KEPT,
   SCHOOL,
   type Lesson,
   type Part,
@@ -43,7 +45,7 @@ const SHIFTS = [
   { id: 'matutino', name: 'Manhã' },
   { id: 'vespertino', name: 'Tarde' },
 ] as const;
-const EVERY_LESSON = [SCHOOL, ...SCHOOL.lessonsBefore].flatMap(({ lessons }) => lessons);
+const EVERY_LESSON = [SCHOOL, ...SCHOOL.lessonsBefore].flatMap(({ lessons }) => lessons ?? []);
 /** A day has five lessons a shift; a sixth, on some days, only counts for whoever teaches it. */
 const SLOTS = SHIFTS.map(({ id, name }) => ({
   id,
@@ -126,7 +128,7 @@ function worksOf(parts: Readonly<Record<string, readonly Part[]>>): Dated[] {
   return [...found.values()];
 }
 /** What closes next, the nearest first: the teacher's activities and the trimester. */
-function deadlinesOf(works: readonly Dated[]): Dated[] {
+function deadlinesOf(works: readonly Dated[], phone: boolean): Dated[] {
   const closing = SCHOOL.terms.flatMap(({ id, name, state, closesOn }) =>
     state === 'open' && closesOn
       ? [
@@ -134,7 +136,8 @@ function deadlinesOf(works: readonly Dated[]): Dated[] {
             id: `trimestre ${id}`,
             day: closesOn,
             title: `Fecha o ${name}`,
-            detail: 'Último dia para notas',
+            // There is no room for it beside the date.
+            detail: phone ? '' : 'Último dia para notas',
           },
         ]
       : [],
@@ -459,7 +462,7 @@ function Days({
   const dayIn = (each: string, index: number) => {
     const weekday = weekdayOf(each);
     const mark = markOn(each);
-    const lessons = `${lessonsOn(each).length} aulas`;
+    const lessons = isNotKept(each) ? '–' : `${lessonsOn(each).length} aulas`;
     const told = hasSchool(each) ? lessons : 'sem aula';
     const marked = (!phone && mark?.text) || (mark?.name ?? told);
     return (
@@ -516,7 +519,8 @@ function Days({
 /** "35 aulas, 2 reservas", of the days in sight. */
 function toldOf(sight: readonly string[], { mine }: BookingsState): string {
   const many = sight.filter(hasSchool).flatMap(lessonsOn).length;
-  const lessons = many ? counted(many, 'aula') : 'Sem aula';
+  const none = sight.some(isNotKept) ? 'Horário não guardado' : 'Sem aula';
+  const lessons = many ? counted(many, 'aula') : none;
   // Of the weeks gone by, and of the ones far ahead, it is not known here what is booked.
   if (!sight.some(lendsOn)) return lessons;
   return `${lessons}, ${counted(mine.filter(({ day }) => sight.includes(day)).length, 'reserva')}`;
@@ -602,7 +606,7 @@ function AgendaHead({
         </Button>
       </div>
       <ul aria-label="Próximos prazos">
-        {deadlinesOf(works).map(({ id, day: closes, title, detail }) => (
+        {deadlinesOf(works, phone).map(({ id, day: closes, title, detail }) => (
           <li key={id}>
             <time dateTime={closes}>
               <b>{dateNumber(closes)}</b>
@@ -724,6 +728,7 @@ function Agenda({
           <p className="tw-told" data-off={!hasSchool(day)}>
             {dayName(weekday)}, {longDay(dateOf(day))}
             {mark && weekday < 6 ? <b> {markTold(mark)}</b> : null}
+            {weekday < 6 && isNotKept(day) ? <b> {NOT_KEPT}</b> : null}
           </p>
           {phone && weekday === 6 ? <Saturday /> : null}
           {phone ? (

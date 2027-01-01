@@ -5,10 +5,12 @@ import {
   daysTo,
   hasCalendar,
   hasSchool,
+  isNotKept,
   isoOf,
   lessonsOn,
   longDay,
   markOn,
+  NOT_KEPT,
   SCHOOL,
   shortDay,
   type DayMark,
@@ -155,6 +157,7 @@ function lessonsTold(day: string, mark: DayMark | null): string {
   const weekday = dateOf(day).getDay();
   if (mark?.kind === 'sabado') return 'O horário deste dia não está aqui.';
   if (!hasSchool(day) || weekday % 6 === 0) return 'Não há aula.';
+  if (isNotKept(day)) return NOT_KEPT;
   const many = lessonsOn(day).length;
   const has = day < today() ? 'teve' : 'tem';
   if (!many) return `Você não ${has} aula.`;
@@ -236,6 +239,11 @@ function weekIn(words: string): number | null {
   if (asWords('semana passada|semana anterior|ultima semana').test(words)) return -1;
   return asWords('(?:es[st]a|nes[st]a|des[st]a) semana|semana atual').test(words) ? 0 : null;
 }
+const toDay = (day: string): Told => ({
+  page: 'semana',
+  lessons: { day },
+  line: isNotKept(day) ? NOT_KEPT : '',
+});
 /** Where to go in the agenda. "Volta pra hoje" is a day of it only from there: elsewhere it is a page. */
 function agendaTold(words: string): Told | null {
   const week = weekIn(words);
@@ -245,10 +253,10 @@ function agendaTold(words: string): Told | null {
   const goes = GOES.test(words) || (week === -1 && TAUGHT.test(words));
   if (week !== null && !day && goes) {
     const monday = after(week * 7 - ((SCHOOL.today.date.getDay() + 6) % 7));
-    return { page: 'semana', lessons: { day: week ? isoOf(monday) : today() }, line: '' };
+    return toDay(week ? isoOf(monday) : today());
   }
   if (!day || !goes || !(isHere || isOfAgenda || /\bdia \d/u.test(words))) return null;
-  return { page: 'semana', lessons: { day }, line: '' };
+  return toDay(day);
 }
 
 /** On the calendar, with this to say when there is one. */

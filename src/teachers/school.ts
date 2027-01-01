@@ -116,8 +116,8 @@ type School = {
   recovery: TeachersPortalV1['recovery'];
   classes: SchoolClass[];
   lessons: Lesson[];
-  /** The ones until each day the grid of a class changed, the oldest first. */
-  lessonsBefore: readonly { until: string; lessons: Lesson[] }[];
+  /** The ones until each day the grid of a class changed, the oldest first; null when they were not kept. */
+  lessonsBefore: readonly { until: string; lessons: Lesson[] | null }[];
   daysOff: ReadonlyMap<string, DayOff>;
   /** The Saturdays with lessons. */
   saturdays: ReadonlySet<string>;
@@ -322,7 +322,7 @@ export function openSchool(portal: TeachersPortalV1): void {
     lessons: lessonsIn(portal.lessons),
     lessonsBefore: portal.lessonsBefore.map(({ until, lessons }) => ({
       until,
-      lessons: lessonsIn(lessons),
+      lessons: lessons && lessonsIn(lessons),
     })),
     span: { from: portal.terms[0]!.from, to: portal.terms.at(-1)!.to },
     reminders: portal.reminders,
@@ -340,12 +340,16 @@ export function openSchool(portal: TeachersPortalV1): void {
 
 export const classOf = (id: string) =>
   SCHOOL.classes.find((item) => item.id === id) ?? SCHOOL.classes[0]!;
+const gridOf = (day: string) =>
+  (SCHOOL.lessonsBefore.find(({ until }) => day < until) ?? SCHOOL).lessons;
 /** The teacher's lessons of a day, by the grid the classes had then. */
 export function lessonsOn(day: string): Lesson[] {
   const weekday = dateOf(day).getDay();
-  const { lessons } = SCHOOL.lessonsBefore.find(({ until }) => day < until) ?? SCHOOL;
-  return lessons.filter((lesson) => lesson.weekday === weekday);
+  return gridOf(day)?.filter((lesson) => lesson.weekday === weekday) ?? [];
 }
+export const NOT_KEPT = 'O horário de aulas desta época não foi guardado.';
+/** Whether a day had lessons, and which ones is not known any more. */
+export const isNotKept = (day: string) => gridOf(day) === null && hasSchool(day);
 /** So many days from today. */
 const dayAfter = (days: number) => {
   const { date } = SCHOOL.today;

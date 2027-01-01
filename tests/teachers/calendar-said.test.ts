@@ -114,6 +114,16 @@ describe('the school’s calendar, as anybody asks of it', () => {
     ['como era meu horário na semana passada?', '2027-03-01', ''],
     ['mostra o horário da semana passada', '2027-03-01', ''],
     ['abre a agenda de quinta passada', '2027-03-04', ''],
+    [
+      'como era meu horário no dia 25 de fevereiro?',
+      '2027-02-25',
+      'Quinta, 25 de fevereiro. O horário de aulas desta época não foi guardado.',
+    ],
+    [
+      'mostra a agenda do dia 24 de fevereiro',
+      '2027-02-24',
+      'O horário de aulas desta época não foi guardado.',
+    ],
   ])('of a day gone by: %s', (text, day, line) => {
     const before = [1, 2, 3].map((lesson) => ({
       weekday: 1,
@@ -122,7 +132,13 @@ describe('the school’s calendar, as anybody asks of it', () => {
       id: '1',
     }));
     openSchool(
-      invented({ ...CALENDAR, lessonsBefore: [{ until: '2027-03-03', lessons: before }] }),
+      invented({
+        ...CALENDAR,
+        lessonsBefore: [
+          { until: '2027-03-01', lessons: null },
+          { until: '2027-03-03', lessons: before },
+        ],
+      }),
     );
     expect(told(text)).toEqual(['semana', day, line]);
   });

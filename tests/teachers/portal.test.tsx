@@ -2588,7 +2588,7 @@ describe('the week', () => {
       expect(line.querySelectorAll('[data-date]').length).toBeLessThan(30);
     });
     it('has in a week gone by the lessons of then, and not the ones of now', async () => {
-      const before = [1, 2, 3, 4, 6].map((lesson) => ({
+      const before = [1, 2, 3, 4, 5].map((lesson) => ({
         weekday: 1,
         shift: 'M' as const,
         lesson,
@@ -2596,7 +2596,7 @@ describe('the week', () => {
       }));
       inYear({
         lessonsBefore: [
-          { until: '2027-02-15', lessons: [] },
+          { until: '2027-02-22', lessons: null },
           { until: '2027-03-03', lessons: before },
         ],
       });
@@ -2613,8 +2613,14 @@ describe('the week', () => {
       await press('Semana anterior');
       expect(told()).toBe('5 aulas');
       await press('Semana anterior');
-      await press('Semana anterior');
-      expect(told()).toBe('Sem aula');
+      // Before the first grid was read, no other stands for the one of then.
+      expect(span()).toBe('15 a 19 de fevereiro');
+      expect(told()).toBe('Horário não guardado');
+      expect(lessonsOf('2027-02-17')).toBe(0);
+      expect(dayOn('2027-02-17')!.textContent).toBe('quarta17–');
+      expect(document.querySelector('.tw-told')!.textContent).toBe(
+        'quarta, 17 de fevereiro O horário de aulas desta época não foi guardado.',
+      );
     });
     it('goes to the day chosen in the month that the date opens', async () => {
       inYear(CALENDAR);

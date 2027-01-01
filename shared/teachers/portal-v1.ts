@@ -161,8 +161,8 @@ export type TeachersPortalV1 = {
   classes: readonly PortalClassV1[];
   lessons: readonly PortalLessonV1[];
   /** The ones until each day the grid of a class changed, the oldest first: of a day gone by, the first
-   * that goes past it. */
-  lessonsBefore: readonly { until: string; lessons: readonly PortalLessonV1[] }[];
+   * that goes past it. Null until the first grid was read: what there was before it was not kept. */
+  lessonsBefore: readonly { until: string; lessons: readonly PortalLessonV1[] | null }[];
   bells: SchoolBellsDaysV1 | null;
   /** The weekdays without lessons in the school's calendar, each with its reason when it has one. */
   daysOff: readonly { day: string; kind: SchoolDayOffV1['kind']; text: string | null }[];
