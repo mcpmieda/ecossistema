@@ -25,6 +25,8 @@ export type FilesHand = {
     text: string,
     how: {
       isSpoken: boolean;
+      /** Of what was already done of this same request, which went on. */
+      isInstead: boolean;
       signal: AbortSignal;
       /** What is being done now, step after step. */
       onStep: (line: string) => void;
@@ -35,6 +37,8 @@ export type FilesHand = {
   /** Whether it is of the files for sure, and whether it may be. */
   readonly isOfFiles: (text: string) => boolean;
   readonly mayBeOfFiles: (text: string) => boolean;
+  /** What the page does by itself, and nothing is lost if more is said: of the document that is open and not saved. */
+  readonly isAtOnce: (text: string) => boolean;
   /** Nobody waits for a yes any more. */
   readonly drop: () => void;
 };

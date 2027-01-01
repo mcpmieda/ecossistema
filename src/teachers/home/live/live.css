@@ -49,3 +49,17 @@
   background: #3d4288;
   color: #fff;
 }
+/* In the corner the microphone itself is red while it listens, and whole while somebody speaks. */
+.ta form .ta-live-hold[data-on='true'] {
+  background: #fff;
+  box-shadow: 0 0 0 3px #ff5a62;
+  color: #d32f3e;
+}
+.ta form .ta-live-hold[data-on='true'][data-hears='true'] {
+  background: #d32f3e;
+  color: #fff;
+}
+/* What is being heard is not what the robot says. */
+.ta-answer > div:has(.ta-heard) {
+  background: rgb(20 24 84 / 0.94);
+}

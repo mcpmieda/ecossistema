@@ -15,7 +15,7 @@ import { placesIn, type Box } from './places';
 import { cellAt, columnName, underCell } from './cell-names';
 import type { Sheet } from './sheets';
 import type { Edit } from './left';
-import type { Paper, Written } from './paper';
+import { canEditHere, type Paper, type Written } from './paper';
 
 /** What is being changed: the place of a paragraph or of a cell. */
 type Picked = { readonly at: string | null; readonly onPick: (at: string | null) => void };
@@ -27,6 +27,11 @@ function stateOf(edit: Edit | undefined, isNew: boolean): string | undefined {
   if (edit.text === null) return 'gone';
   return isNew ? 'new' : 'more';
 }
+/** How far a line may go: as far as the longest one that begins where it does, in the same column. */
+const reachOf = ({ left }: Box, boxes: readonly Box[]) =>
+  Math.max(
+    ...boxes.map((one) => (Math.abs(one.left - left) < 0.03 ? one.left + one.width - left : 0)),
+  );
 /** The words that will be there, over the ones that are drawn. */
 function PagePlaces({
   boxes,
@@ -60,8 +65,9 @@ function PagePlaces({
               {
                 left: `${box.left * 100}%`,
                 top: `${box.top * 100}%`,
-                width: `${box.width * 100}%`,
-                height: `${box.height * 100}%`,
+                '--w': `${box.width * 100}%`,
+                '--h': `${box.height * 100}%`,
+                '--reach': `${reachOf(box, boxes) * 100}%`,
                 '--letters': `${box.letters * 100}cqh`,
               } as CSSProperties
             }
@@ -75,48 +81,59 @@ function PagePlaces({
   );
 }
 /** What the robot changed comes into sight, as soon as it can be seen. */
-function useSight(turn: number, isReady: boolean): void {
+function useSight({ turn, lastAt }: Paper, isReady: boolean): void {
   useEffect(() => {
-    if (!turn || !isReady) return;
-    const changed = window.document.querySelector('.nv-viewer [data-state]');
+    if (!turn || !isReady || !lastAt) return;
+    const changed = window.document.querySelector(`.nv-viewer [data-at="${CSS.escape(lastAt)}"]`);
     changed?.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'smooth' });
   }, [turn, isReady]);
 }
-/** The pages as Microsoft draws them, with each paragraph to be touched. */
-export function EditPages({
+/** The letters may be looked for while nobody waits for them. */
+const SOON_MS = 900;
+/** The pages as Microsoft draws them and, `isEditing`, each paragraph to be touched. */
+export function PdfPages({
   pdf,
   document,
+  isEditing,
   isSlides,
   at,
   onPick,
-}: Readonly<{ pdf: Pdf; document: Paper; isSlides: boolean }> & Picked) {
+}: Readonly<{ pdf: Pdf; document: Paper; isEditing: boolean; isSlides: boolean }> & Picked) {
   const { written, edits } = document.drawn ?? document;
   const [drawn, setDrawn] = useState<Awaited<ReturnType<Pdf['drawn']>> | null>(null);
+  const isToEdit = canEditHere(document.item);
   useEffect(() => {
+    if (!isToEdit) return;
     let isOld = false;
     setDrawn(null);
-    void pdf.drawn().then((all) => isOld || setDrawn(all));
+    const look = () =>
+      pdf.drawn().then(
+        (all) => isOld || setDrawn(all),
+        // Closed meanwhile.
+        () => undefined,
+      );
+    const timer = setTimeout(look, isEditing ? 0 : SOON_MS);
     return () => {
       isOld = true;
+      clearTimeout(timer);
     };
-  }, [pdf]);
+  }, [pdf, isToEdit, isEditing]);
   const places = useMemo(
     () =>
-      drawn && written && written.kind !== 'cells'
+      isEditing && drawn && written && written.kind !== 'cells'
         ? placesIn(written.lines, drawn, isSlides)
         : null,
-    [drawn, written, isSlides],
+    [isEditing, drawn, written, isSlides],
   );
-  useSight(document.turn, places !== null);
+  useSight(document, places !== null);
   return (
     <div
-      className="nv-pages ne-pages"
+      className={isEditing ? 'nv-pages ne-pages' : 'nv-pages'}
       data-wide={pdf.pages[0]!.ratio > 1}
-      aria-busy={!places || document.isBusy}
+      aria-busy={isEditing && (!places || document.isBusy)}
     >
       {pdf.pages.map((page, index) => (
-        <div key={page.number} className="ne-page" style={{ aspectRatio: page.ratio }}>
-          <PdfPage page={page} />
+        <PdfPage key={page.number} page={page} isLarge={isEditing}>
           {places && written ? (
             <PagePlaces
               boxes={places[index] ?? []}
@@ -126,7 +143,7 @@ export function EditPages({
               onPick={onPick}
             />
           ) : null}
-        </div>
+        </PdfPage>
       ))}
     </div>
   );
@@ -135,7 +152,7 @@ export function EditPages({
 /** What is written in it, line after line, when its pages are not drawn here. */
 export function EditLines({ document, at, onPick }: Readonly<{ document: Paper }> & Picked) {
   const { written, edits } = document.drawn ?? document;
-  useSight(document.turn, written !== null);
+  useSight(document, written !== null);
   if (!written || written.kind === 'cells') return null;
   return (
     <div className="nv-text ne-lines">
@@ -223,7 +240,7 @@ function Grid({
 export function EditCells({ document, at, onPick }: Readonly<{ document: Paper }> & Picked) {
   const { written, edits } = document.drawn ?? document;
   const [name, setName] = useState<string | null>(null);
-  useSight(document.turn, written !== null);
+  useSight(document, written !== null);
   if (written?.kind !== 'cells') return null;
   const sheet = written.sheets.find((one) => one.name === name) ?? written.sheets[0];
   if (!sheet) return null;

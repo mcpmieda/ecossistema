@@ -7,10 +7,12 @@ import {
   useMemo,
   useRef,
   useState,
+  type CSSProperties,
   type KeyboardEvent,
   type ReactNode,
   type RefObject,
 } from 'react';
+import { flushSync } from 'react-dom';
 import type {
   ActionV1,
   AsksLeftV1,
@@ -69,7 +71,14 @@ import { mouthOf } from './aloud/mouth';
 import { useAloud, type Aloud } from './aloud/use-aloud';
 import { browserEars } from './live/browser-ears';
 import type { Lost } from './live/ears';
-import { isListening, LiveEnd, liveLook, livePlaceholder, useLastWords } from './live/live-field';
+import {
+  isListening,
+  LiveCorner,
+  LiveEnd,
+  liveLook,
+  livePlaceholder,
+  useLastWords,
+} from './live/live-field';
 import { recordedEars } from './live/recorded-ears';
 import { takenOf, type LiveRead } from './live/take';
 import { useLive, type Live } from './live/use-live';
@@ -1673,7 +1682,9 @@ export function useAssistant({
     const move = moveOf(wanted);
     if (move) return { ...ANSWERED, isFree: true, what: JSON.stringify(move) };
     if (says(SHORTS, wanted)) return { ...ANSWERED, isFree: says(SHUT, wanted), what: wanted };
-    if (filesHand()?.isOfFiles(text) ?? (SCHOOL.cloud && isOfFilesFromAfar(text))) return ANSWERED;
+    const hand = filesHand();
+    if (hand?.isOfFiles(text) ?? (SCHOOL.cloud && isOfFilesFromAfar(text)))
+      return { ...ANSWERED, isFree: hand?.isAtOnce(text) === true, what: wanted };
     const line = onScreen(text);
     if (line) return { ...ANSWERED, isFree: true, what: line };
     const sight = sightOf(text, isInstead);
@@ -1823,6 +1834,7 @@ export function useAssistant({
     setAnswer({ kind: 'reading', line: 'Vendo', of: 'seus arquivos' });
     const told = await hand.ask(text, {
       isSpoken: made.spoken !== undefined,
+      isInstead: made.isInstead === true,
       signal: control.signal,
       onStep: (line) => setAnswer({ kind: 'reading', line }),
     });
@@ -2460,7 +2472,12 @@ const waitingRow = (
     </>
   );
 };
-const saidRow = ({ answer, close, rest, ask }: Assistant): Row => {
+/** What tells that it ends by itself: in the corner all but what asks, for the sheet to be seen again. */
+const leaves = ({ kind, line, cards, stays, read }: Answer, isInCorner: boolean) => {
+  if (isInCorner) return !cards?.length && !line.endsWith('?');
+  return kind === 'said' && !stays && !read;
+};
+const saidRow = ({ answer, close, rest, ask }: Assistant, isInCorner: boolean): Row => {
   const { kind, line, action, cards = [], stays, read } = answer;
   return (
     <>
@@ -2492,16 +2509,16 @@ const saidRow = ({ answer, close, rest, ask }: Assistant): Row => {
           ))}
         </div>
       ) : null}
-      {kind === 'said' && !stays && !read ? <TimeLeft key={line} leaves onEnd={rest} /> : null}
+      {leaves(answer, isInCorner) ? <TimeLeft key={line} leaves onEnd={rest} /> : null}
     </>
   );
 };
 /** What stands over the field now: what it understood, asks or did; nothing at rest. */
-function rowOf(assistant: Assistant, grades: Grades): Row {
+function rowOf(assistant: Assistant, grades: Grades, isInCorner: boolean): Row {
   const { shown, answer } = assistant;
   if (answer.kind === 'reading') return readingRow(assistant);
   if (answer.kind === 'saved') return savedRow(assistant);
-  if (answer.kind !== 'rest') return saidRow(assistant);
+  if (answer.kind !== 'rest') return saidRow(assistant, isInCorner);
   const { draft, busy } = assistant.work;
   if (draft) return <p data-alone="true">{busy ? 'Gravando…' : lineOf(draft)}</p>;
   const [doubt] = shown?.doubts ?? [];
@@ -2602,11 +2619,13 @@ function Suggestions({
   );
 }
 
+/** How long an answer takes to be read, in the corner. */
+const readsFor = (line: string) => Math.max(6000, 2500 + 60 * line.length);
 /** What is in the empty field: that it is where to ask, or that it listens. */
-function placeholderOf({ listening, open }: Voice, live: Live, hint: string | null): string {
+function placeholderOf({ listening, open }: Voice, live: Live): string {
   if (live.step !== 'off') return livePlaceholder(live);
   if (listening) return open ? 'Ouvindo…' : 'Abrindo o microfone…';
-  return hint ?? 'Peça algo aqui';
+  return 'Peça algo aqui';
 }
 /** The clip, while nobody speaks, and the microphone or, with something written, the arrow. */
 function FieldEnd({
@@ -2614,6 +2633,7 @@ function FieldEnd({
   aloud,
   isEmpty,
   isReading,
+  isInCorner,
   onLive,
   onFile,
   onDeaf,
@@ -2622,6 +2642,8 @@ function FieldEnd({
   aloud: Aloud;
   isEmpty: boolean;
   isReading: boolean;
+  /** With no clip. */
+  isInCorner: boolean;
   onLive: (() => void) | null;
   onFile: (file: File) => void;
   /** The microphone was touched where nothing can hear. */
@@ -2630,7 +2652,7 @@ function FieldEnd({
   const isSpoken = voice.listening || (isEmpty && !isReading);
   return (
     <>
-      {voice.listening ? null : (
+      {voice.listening || isInCorner ? null : (
         <Clip
           isDisabled={isReading}
           aloud={aloud}
@@ -2650,6 +2672,8 @@ function FieldEnd({
           className="ta-send"
           aria-label="Enviar"
           disabled={isReading || isEmpty}
+          // The field keeps the focus until it goes.
+          onMouseDown={(event) => event.preventDefault()}
         >
           <ArrowUp size={18} strokeWidth={2.4} />
         </button>
@@ -2664,21 +2688,25 @@ export function AssistantBar({
   grades,
   examples,
   tips,
-  hint,
+  isInCorner,
 }: Readonly<{
   assistant: Assistant;
   grades: Grades;
   examples: readonly Example[];
   /** What the robot has to tell, only when it is touched. */
   tips: readonly Tip[];
-  /** What may be asked now, of what is open on the page. */
-  hint: string | null;
+  /** Over a file that is open: only the robot and the microphone, for the sheet to have the page. Who would rather write
+   * touches the robot. */
+  isInCorner: boolean;
 }>) {
   const { shown, answer, work } = assistant;
   const [text, setText] = useState('');
   /** The suggestions only come when the field is touched: at rest they would be over the students. */
   const [open, setOpen] = useState(false);
   const typing = useRef(0);
+  /** In the corner the field is only there while something is written in it. */
+  const [isWriting, setWriting] = useState(false);
+  const hasField = !isInCorner || isWriting;
   /** The request that is still in the field after its answer. */
   const unmet = useRef('');
   const field = useRef<HTMLTextAreaElement>(null);
@@ -2700,6 +2728,7 @@ export function AssistantBar({
     if (made.spoken || FINGER.matches) field.current?.blur();
     else field.current?.focus({ preventScroll: true });
     setOpen(false);
+    setWriting(false);
     const left = aloud.left(request, true);
     if (left === null) return setText('');
     if (live.offered && goesLive(bare(request))) {
@@ -2723,7 +2752,12 @@ export function AssistantBar({
       void send(asked, { spoken: { ...spoken, others: others.map((one) => asAsked(one)) } });
     },
     words: () => expectedWords(assistant.known),
-    unheard: (why) => assistant.note(UNHEARD[why], UNHEARD_MOODS[why], TO_READ.has(why)),
+    unheard: (why) => {
+      // With no clip there, a touch is for the live voice.
+      if (why === 'touch' && isInCorner && live.offered) return live.start();
+      if (why === 'cut') setWriting(true);
+      assistant.note(UNHEARD[why], UNHEARD_MOODS[why], TO_READ.has(why));
+    },
   });
   const live = useLive(LIVE_EARS, {
     words: () => expectedWords(assistant.known),
@@ -2818,6 +2852,11 @@ export function AssistantBar({
       window.setTimeout(() => void send(example.text, { action }), 350);
     }, 34);
   };
+  /** The keyboard of a phone only opens in the touch itself. */
+  const write = () => {
+    flushSync(() => setWriting(true));
+    field.current?.focus({ preventScroll: true });
+  };
   /** Closed, the answer goes with what was written for it. */
   const close = () => {
     setText('');
@@ -2826,6 +2865,7 @@ export function AssistantBar({
   const onKey = (event: KeyboardEvent) => {
     if (event.key === 'Escape') {
       setOpen(false);
+      setWriting(false);
       if (voice.listening) return voice.finish('drop');
       if (isLive) return live.stop();
       close();
@@ -2841,12 +2881,21 @@ export function AssistantBar({
     ? (['light'] as const)
     : moodOf(assistant, isListening(live, open), voice.listening || voice.asking);
 
-  let row = rowOf({ ...assistant, close }, grades);
+  let row = rowOf({ ...assistant, close }, grades, isInCorner);
   let step: string = row ? answer.kind : 'nada';
+  // What is heard is seen in the field, when there is one.
+  if (!hasField && live.text && !live.isGone)
+    [row, step] = [
+      <p key="ouvido" className="ta-heard" data-alone="true">
+        {live.text}
+      </p>,
+      'ouvido',
+    ];
   if (voice.asking) [row, step] = [<AskingRow key="pedindo" />, 'pedindo'];
   if (voice.listening) [row, step] = [<ListeningRow key="ouvindo" voice={voice} />, 'ouvindo'];
   if (reading) step = 'lendo';
 
+  const Ends = isInCorner ? LiveCorner : LiveEnd;
   return (
     <>
       <NewWorkCard work={work} onSave={() => void assistant.saveWork()} />
@@ -2856,10 +2905,17 @@ export function AssistantBar({
         data-reading={reading}
         data-row={row !== null}
         data-live={isLive}
+        data-corner={isInCorner}
+        data-writing={isInCorner && isWriting}
+        style={{ '--reads': `${readsFor(answer.line)}ms` } as CSSProperties}
         data-front={isInFront(lit[0])}
-        onBlur={(event) => event.currentTarget.contains(event.relatedTarget) || setOpen(false)}
+        onBlur={(event) => {
+          if (event.currentTarget.contains(event.relatedTarget)) return;
+          setOpen(false);
+          setWriting(false);
+        }}
       >
-        {open && !row && !text && !isLive ? (
+        {open && !row && !text && !isLive && !isInCorner ? (
           <Suggestions examples={examples} ending={leftLine(assistant.left)} onShow={show} />
         ) : null}
         <div className="ta-box">
@@ -2877,38 +2933,41 @@ export function AssistantBar({
               submit();
             }}
           >
-            <div className="ta-field" {...liveLook(live)}>
-              <i aria-hidden="true" />
-              <textarea
-                id="pedido"
-                ref={field}
-                rows={1}
-                maxLength={LONGEST}
-                value={isLive ? live.text : text}
-                readOnly={reading || voice.listening || isLive}
-                aria-label="Peça ao portal"
-                placeholder={placeholderOf(voice, live, hint)}
-                onFocus={() => {
-                  setOpen(true);
-                  voice.warm();
-                }}
-                onChange={(event) => {
-                  setText(event.target.value);
-                  // Who writes is not going to speak.
-                  voice.rest();
-                }}
-                onKeyDown={onKey}
-              />
-            </div>
+            {hasField ? (
+              <div className="ta-field" {...liveLook(live)}>
+                <i aria-hidden="true" />
+                <textarea
+                  id="pedido"
+                  ref={field}
+                  rows={1}
+                  maxLength={LONGEST}
+                  value={isLive ? live.text : text}
+                  readOnly={reading || voice.listening || isLive}
+                  aria-label="Peça ao portal"
+                  placeholder={placeholderOf(voice, live)}
+                  onFocus={() => {
+                    setOpen(true);
+                    voice.warm();
+                  }}
+                  onChange={(event) => {
+                    setText(event.target.value);
+                    // Who writes is not going to speak.
+                    voice.rest();
+                  }}
+                  onKeyDown={onKey}
+                />
+              </div>
+            ) : null}
             <AloudButton aloud={aloud} />
             {isLive ? (
-              <LiveEnd live={live} />
+              <Ends live={live} />
             ) : (
               <FieldEnd
                 voice={voice}
                 aloud={aloud}
                 isEmpty={!text.trim()}
                 isReading={reading}
+                isInCorner={isInCorner}
                 onLive={live.offered ? live.start : null}
                 onFile={(file) => void assistant.attach(file)}
                 onDeaf={() => assistant.note(UNHEARD.unavailable, 'sorry', true)}
@@ -2918,9 +2977,14 @@ export function AssistantBar({
           <Robot
             mood={mood}
             word={word}
-            label="Robô da turma: toque para ele contar algo"
+            label={
+              isInCorner
+                ? 'Robô: toque para escrever o pedido'
+                : 'Robô da turma: toque para ele contar algo'
+            }
             onTouch={() => {
               voice.warm();
+              if (isInCorner) return write();
               if (!busy) tellNext();
             }}
           />

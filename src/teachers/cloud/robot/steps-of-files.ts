@@ -183,7 +183,7 @@ async function allows(
 }
 /** "Uma.docx: 35 KB; Outra.docx: 40 KB", of a few. */
 const sizesOf = (some: readonly Thing[]) =>
-  `${some.map(({ item }) => `${item.name}, ${sizeText(item.size)}`).join('; ')}.`;
+  some.map(({ item }) => `${item.name}, ${sizeText(item.size)}`).join('; ') + '.';
 /** How much there is in one of them, or in the folder that is open. */
 async function sizeOf(thing: Thing | null, { trail, where }: Seen): Promise<Step> {
   if (!thing && !trail) return stop('Diga de qual pasta ou arquivo.');
@@ -195,9 +195,7 @@ async function sizeOf(thing: Thing | null, { trail, where }: Seen): Promise<Step
     return told(`${name}: ${size}mais de ${CLOUD_ZIP_FILES_V1} arquivos.`);
   }
   if (!files) return told(`${name} não tem nenhum arquivo.`);
-  return told(
-    `${name}: ${sizeText(bytes)}, em ${files === 1 ? '1 arquivo' : `${files} arquivos`}.`,
-  );
+  return told(`${name}: ${sizeText(bytes)}, em ${files} ${files === 1 ? 'arquivo' : 'arquivos'}.`);
 }
 
 export function stepsFor(about: About) {

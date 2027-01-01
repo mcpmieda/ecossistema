@@ -120,6 +120,7 @@ export const cloudAskSchemaV1 = z
               .array(z.tuple([words(200), words(CLOUD_TEXT_V1), words(20).optional()]))
               .max(LINES),
             isCut: z.boolean(),
+            isPart: z.boolean().optional(),
           })
           .strict(),
       )
@@ -205,11 +206,12 @@ export async function askCloudRobotV1(
     const number = mark ? `[${mark}] ` : '';
     return `${placed(at)}|${number}${inFile(line)}`;
   };
-  const files = asked.read.map(({ name: called, lines, isCut }) =>
+  const files = asked.read.map(({ name: called, lines, isCut, isPart }) =>
     [
       `<arquivo nome="${typed(called)}">`,
       ...lines.map(lineOf),
       isCut && '(o arquivo continua, mas só veio até aqui)',
+      isPart && '(só veio o trecho de que se fala; se faltar o resto, use "read")',
       '</arquivo>',
     ]
       .filter(Boolean)
@@ -226,7 +228,9 @@ export async function askCloudRobotV1(
         `Antes, o professor disse: ${typed(before)}\nA resposta foi: ${typed(said)}`,
     ),
     ...files,
-    files.length && 'O texto já está acima: responda ou mude agora, sem "read".',
+    files.length &&
+      !asked.read.some(({ isPart }) => isPart) &&
+      'O texto já está acima: responda ou mude agora, sem "read".',
     `Pedido do professor:\n${all(asked.isSpoken)(asked.text)}`,
     done &&
       `Deste pedido a página já fez:\n${done}\nSiga daqui, sem repetir. A lista acima é a de agora.`,

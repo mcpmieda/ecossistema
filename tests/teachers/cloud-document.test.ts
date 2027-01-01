@@ -4,7 +4,7 @@ import { linesNow, withEdits, type Written } from '../../src/teachers/cloud/edit
 import { isNamedV1 } from '../../shared/teachers/file-names-v1';
 import { isOfFilesFromAfar } from '../../src/teachers/cloud/robot/hand';
 import { choiceIn } from '../../src/teachers/cloud/robot/names';
-import { inDocument, questionsOf } from '../../src/teachers/cloud/robot/in-document';
+import { inDocument, partOf, questionsOf } from '../../src/teachers/cloud/robot/in-document';
 import { runSteps, type Step, type Tools, type Undone } from '../../src/teachers/cloud/robot/steps';
 import type { Line } from '../../src/teachers/cloud/robot/pages';
 import { plainTextOf } from '../../src/teachers/cloud/robot/plain-text';
@@ -104,6 +104,86 @@ describe('what the page understands of the document that is open', () => {
     expect(ask('salva')).toBeNull();
     expect(ask('salva com outro nome')).toEqual({ do: 'save-as', name: '' });
     expect(ask('salva como Prova do 7B')).toEqual({ do: 'save-as', name: 'Prova do 7B' });
+  });
+  it('takes out several questions, by their numbers alone too, and not when one is not there', () => {
+    const all = [
+      ['5', null],
+      ['6', null],
+      ['8', null],
+      ['9', null],
+      ['10', null],
+      ['7', '1. Dê um exemplo.'],
+    ];
+    for (const text of ['tira as questões 1 e 3', 'tira a 1 e a 3', 'apaga a um e a três'])
+      expect(edits(text), text).toEqual(all);
+    expect(edits('tira a 2')).toEqual([
+      ['7', null],
+      ['8', '2) Marque a questão dissertativa:'],
+    ]);
+    expect(ask('tira a 1 e a 9')).toBeNull();
+    expect(ask('tira a data')).toBeNull();
+  });
+  it('changes how much a question is worth, as it was written', () => {
+    const worth = (text: string) =>
+      edits(text, [
+        ['1', 'Valor: 10,0'],
+        ['2', '01. (1,0) Explique.'],
+        ['3', '02. Cite dois exemplos. Vale 2 pontos.'],
+        ['4', '03. Ligue as colunas.'],
+      ]);
+    for (const text of [
+      'aumenta o valor da 1 para 1,5',
+      'aumenta o valor da questão 1 pra um e meio',
+      'a questão um agora vale 1,5 ponto',
+      'muda a primeira para valer 1,5',
+    ])
+      expect(worth(text), text).toEqual([['2', '01. (1,5) Explique.']]);
+    expect(worth('a 2 vale meio ponto')).toEqual([
+      ['3', '02. Cite dois exemplos. Vale 0,5 pontos.'],
+    ]);
+    expect(worth('a 2 vale três pontos')).toEqual([
+      ['3', '02. Cite dois exemplos. Vale 3 pontos.'],
+    ]);
+    expect(worth('o valor da 1 para 1,0')).toEqual({
+      do: 'tell',
+      line: 'A questão 1 já vale 1,0.',
+    });
+    // It says nothing of it, or may be of its number.
+    expect(worth('aumenta o valor da 3 para 2')).toBeNull();
+    expect(worth('muda a 1 para 3')).toBeNull();
+  });
+  it('asks what was not said, and is opened with nothing else', () => {
+    const then = (text: string, answer: string) => {
+      const order = ask(text);
+      return order?.do === 'ask' ? edits(order.begins + answer) : order;
+    };
+    expect(then('muda a data', 'quinze de março')).toEqual([['3', 'Data: 15/03/2027']]);
+    expect(then('troca a palavra rima', 'métrica')).toEqual([
+      ['10', 'b) O cordel não tem métrica.'],
+    ]);
+    expect(ask('aumenta o valor da 2')).toMatchObject({ do: 'ask', line: 'Para quanto?' });
+    for (const text of [
+      'edita a atividade',
+      'quero editar essa prova',
+      'deixa eu mudar',
+      'editar aqui',
+    ])
+      expect(ask(text), text).toEqual({ do: 'open' });
+  });
+  it('changes a word only in the question that was said, and in no other place that it does not know', () => {
+    expect(edits('troca cordel por repente na questão 3')).toEqual([
+      ['9', 'a) O repente nasceu no Nordeste.'],
+      ['10', 'b) O repente não tem rima.'],
+    ]);
+    expect(ask('troca cordel por repente na questão 1')).toBeNull();
+    expect(ask('troca prova por avaliação no título')).toBeNull();
+  });
+  it('sends Claude only the questions that are spoken of', () => {
+    const of = (text: string) => partOf(text, EXAM)?.map(([at]) => at);
+    expect(of('põe mais uma alternativa na 3')).toEqual(['8', '9', '10', '12']);
+    expect(of('deixa a questão 2 mais fácil')).toEqual(['7', '8']);
+    for (const text of ['corrige o português', 'cria mais uma questão depois da 2', 'tira a 9'])
+      expect(of(text), text).toBeUndefined();
   });
   it('knows from another page what is of the files', () => {
     for (const text of [

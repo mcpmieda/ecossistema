@@ -269,6 +269,21 @@ it('tells Claude the number Word draws before a line, apart from what is written
     read: [{ name: 'Prova.docx', isCells: false, isCut: false, lines: [['4', 'Explique.', '3.']] }],
   });
   expect(sent().text).toContain('4|[3.] Explique.');
+  expect(sent().text).toContain('sem "read"');
+  // Of a part of it, the rest may still be asked for.
+  await ask({
+    read: [
+      {
+        name: 'Prova.docx',
+        isCells: false,
+        isCut: false,
+        isPart: true,
+        lines: [['4', 'Explique.']],
+      },
+    ],
+  });
+  expect(sent().text).toContain('se faltar o resto, use "read"');
+  expect(sent().text).not.toContain('sem "read"');
 });
 
 it('takes nothing out of its form', async () => {

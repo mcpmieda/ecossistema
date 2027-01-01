@@ -139,6 +139,8 @@ const isFormulaAt = (written: Written, at: string) =>
   written.kind === 'cells' && cellOf(written.sheets, at).cell?.isFormula === true;
 
 const NONE: Edits = new Map();
+/** A larger one is only brought when it is to be changed: a phone may be out of its own network. */
+const SOON_BYTES = 4 * 1024 * 1024;
 /** What changes in the page because of a document. */
 type Around = {
   /** It is drawn again. */
@@ -221,7 +223,19 @@ export class Paper {
   get changedAt() {
     return this.isPending ? (this.eves.at(-1)?.at ?? 0) : 0;
   }
+  /** The first place of what the robot last changed. */
+  get lastAt(): string | undefined {
+    return this.eves.at(-1)?.was.keys().next().value;
+  }
   textAt = (at: string) => wasAt(this.written, at) ?? '';
+  /** All there is in it by now, when it was read already. */
+  get seen(): readonly Line[] {
+    return this.written ? linesNow(this.written, this.edits) : [];
+  }
+  /** Reads it before anything is asked of it, for the first change not to wait. */
+  prepare = (): void => {
+    if (canEditHere(this.item) && this.item.size <= SOON_BYTES) this.words().catch(() => undefined);
+  };
 
   open = async (): Promise<void> => {
     this.isOpen = true;
@@ -385,6 +399,7 @@ function whyNotSaved(cause: unknown): string {
 /** The ones with something that was not saved, also while the teacher is in another page. */
 const pending = new Map<string, Paper>();
 
+const PREPARES_MS = 1200;
 /** What is open over the page, if anything is. */
 export function usePaper(
   viewed: { readonly trail: CloudTrailV1; readonly item: CloudItemV1 } | null,
@@ -402,7 +417,10 @@ export function usePaper(
     if (!paper) return;
     paper.around = { onChange: redraw, onItem: (item) => latest.current(item) };
     void paper.putBack();
+    // What is seen comes first.
+    const timer = setTimeout(paper.prepare, PREPARES_MS);
     return () => {
+      clearTimeout(timer);
       paper.around = null;
     };
   }, [paper]);

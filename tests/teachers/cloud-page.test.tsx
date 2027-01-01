@@ -276,8 +276,11 @@ async function choose(item: string, option: string) {
   press(`Opções de ${item}`);
   fireEvent.click(await screen.findByRole('menuitem', { name: new RegExp(`^${option}`, 'u') }));
 }
+const FIELD = { name: 'Peça ao portal' };
 async function say(text: string) {
-  const field = screen.getByRole('textbox', { name: /robô|pedido|peça/iu });
+  // Over a file, the field only comes with a touch on the robot.
+  if (!screen.queryByRole('textbox', FIELD)) press(/^Robô/u);
+  const field = screen.getByRole('textbox', FIELD);
   fireEvent.change(field, { target: { value: text } });
   await act(async () => {
     fireEvent.submit(field.closest('form')!);
@@ -708,6 +711,28 @@ it('the robot changes the one that is open where it is seen, and saves it with a
   await screen.findByText('Pus o ponto na segunda. Salvo?');
   expect(asked[1]!.before.at(-1)!.said).toContain('Já foi desfeito');
   expect(asked[1]!.read[0]!.lines[0]).toEqual(['1', 'Linha um']);
+});
+
+it('is only itself over a file, and does at once what the page knows, asking what was not said', async () => {
+  await say('abre os recados');
+  const viewer = within(await screen.findByRole('dialog', { name: 'Recados.txt' }));
+  viewer.getByRole('button', { name: 'Editar aqui' });
+  // The sheet has the whole page: no field until the robot is touched, and none after it is sent.
+  expect(screen.queryByRole('textbox', FIELD)).toBeNull();
+  press(/^Robô/u);
+  expect(document.activeElement).toBe(screen.getByRole('textbox', FIELD));
+  fireEvent.keyDown(screen.getByRole('textbox', FIELD), { key: 'Escape' });
+  expect(screen.queryByRole('textbox', FIELD)).toBeNull();
+  await say('troca a palavra dois');
+  await screen.findByText('Por qual?');
+  expect(screen.queryByRole('textbox', FIELD)).toBeNull();
+  await say('três');
+  await screen.findByText('Troquei “dois” por “três”. Salvo?');
+  await viewer.findByRole('button', { name: 'Linha três' });
+  expect(asked).toEqual([]);
+  await say('não');
+  await shut();
+  expect(screen.getByRole('textbox', FIELD)).toBeTruthy();
 });
 
 it('does several things of one request, asks once, and looks again when the page changes', async () => {

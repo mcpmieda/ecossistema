@@ -34,7 +34,24 @@ const RULED = 4;
 /** A paragraph that goes on in the next column, or after a picture, is in more than one box. */
 const APART = { across: 0.3, down: 0.09 };
 
+/** Signs with no letter, as the "(" of "(  ) Líquido", are of what is this close beside them. */
+const BESIDE = 0.05;
+
 type Found = { readonly at: string; readonly piece: Drawn };
+/** The same pieces, with the ones that have no letter in the paragraph of their neighbour. */
+function withSigns(pieces: readonly Drawn[], found: readonly (string | null)[]): Found[] {
+  const isBeside = (one: Drawn, next: Drawn | undefined) =>
+    next !== undefined &&
+    Math.abs(one.top + one.height - next.top - next.height) < next.height / 2 &&
+    Math.abs(next.left - one.left - one.width) < BESIDE;
+  const places = [...found];
+  for (let at = pieces.length - 2; at >= 0; at -= 1)
+    if (isBeside(pieces[at]!, pieces[at + 1])) places[at] ??= places[at + 1]!;
+  return pieces.flatMap((piece, at) => {
+    const place = places[at];
+    return place && piece.text.trim() ? [{ at: place, piece }] : [];
+  });
+}
 /** Of which paragraph each piece of a page is. */
 function follow(lines: readonly Line[], pages: readonly (readonly Drawn[])[]): Found[][] {
   const written = lines.map(([, text]) => plain(text));
@@ -75,19 +92,18 @@ function follow(lines: readonly Line[], pages: readonly (readonly Drawn[])[]): F
     if (ahead >= 0 && ahead - place < AHEAD) return ahead;
     return letters.length >= SURE.anywhere ? whole.indexOf(letters) : -1;
   };
-  return pages.map((pieces) =>
-    pieces.flatMap((piece) => {
-      const letters = plain(piece.text);
-      const found = letters ? findIn(letters) : -1;
-      if (found < 0) {
-        const ruled = letters ? -1 : ruledIn(piece.text);
-        return ruled < 0 ? [] : [{ at: lines[ruled]![0], piece }];
-      }
-      place = found + letters.length;
-      [line, left] = [lineAt(found), 0];
-      return [{ at: lines[line]![0], piece }];
-    }),
-  );
+  const placeOf = ({ text }: Drawn): string | null => {
+    const letters = plain(text);
+    const found = letters ? findIn(letters) : -1;
+    if (found < 0) {
+      const ruled = letters ? -1 : ruledIn(text);
+      return ruled < 0 ? null : lines[ruled]![0];
+    }
+    place = found + letters.length;
+    [line, left] = [lineAt(found), 0];
+    return lines[line]![0];
+  };
+  return pages.map((pieces) => withSigns(pieces, pieces.map(placeOf)));
 }
 function boxesOf(found: readonly Found[]): Box[] {
   const boxes: Box[] = [];

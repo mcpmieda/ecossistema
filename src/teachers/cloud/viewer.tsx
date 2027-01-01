@@ -7,10 +7,9 @@ import {
   type CloudTrailV1,
 } from '../../../shared/teachers/cloud-v1';
 import { contentOf, readContent, save, whyOf } from './cloud-server';
-import { EditCells, EditLines, EditPages, EditPanel } from './editor/editor';
+import { EditCells, EditLines, EditPanel, PdfPages } from './editor/editor';
 import { canEditHere, type Paper } from './editor/paper';
 import { KindPicture, kindOf, sizeText } from './kinds';
-import { PdfPage } from './pdf-page';
 import { plainTextOf } from './robot/plain-text';
 import { isOld } from './robot/words';
 import { pictureOf } from './use-cloud';
@@ -81,7 +80,7 @@ function usePages(trail: CloudTrailV1, item: CloudItemV1) {
   );
   return { pages, why };
 }
-function PdfPages({
+function Pages({
   trail,
   item,
   document,
@@ -101,24 +100,16 @@ function PdfPages({
   if (isOpen && written && why) return <EditLines document={document} at={at} onPick={onPick} />;
   if (why) return <NotHere item={item} why={why} />;
   if (!pages) return <Waiting item={item} />;
-  const { pdf } = pages;
-  // With newer pages still to come, and nothing of the ones of before, there is nothing to touch.
-  if (isOpen && written && (isNow || drawn))
-    return (
-      <EditPages
-        pdf={pdf}
-        document={document}
-        isSlides={/\.pptm?$|\.pptx$/iu.test(item.name)}
-        at={at}
-        onPick={onPick}
-      />
-    );
   return (
-    <div className="nv-pages" data-wide={pdf.pages[0]!.ratio > 1}>
-      {pdf.pages.map((page) => (
-        <PdfPage key={page.number} page={page} />
-      ))}
-    </div>
+    <PdfPages
+      pdf={pages.pdf}
+      document={document}
+      // With newer pages still to come, and nothing of the ones of before, there is nothing to touch.
+      isEditing={isOpen && written !== null && (isNow || drawn !== null)}
+      isSlides={/\.pptm?$|\.pptx$/iu.test(item.name)}
+      at={at}
+      onPick={onPick}
+    />
   );
 }
 /** The document when it is being changed here, and what of it was touched. */
@@ -215,7 +206,7 @@ function Content({
       );
     case 'pdf':
     case 'office':
-      return <PdfPages trail={trail} item={item} {...editing} />;
+      return <Pages trail={trail} item={item} {...editing} />;
     case 'text':
       return <TextPage trail={trail} item={item} {...editing} />;
     default:
@@ -228,11 +219,15 @@ function Content({
   }
 }
 
-/** What is said under its name: also why it is not changed here, when a newer one of the same would be. */
-const aboutOf = (item: CloudItemV1) =>
-  isOld(item)
-    ? `${sizeText(item.size)}. Formato antigo: para mudar, abra no programa`
-    : sizeText(item.size);
+/** Of somebody else, and only to be seen: what is changed is a copy. */
+const isOfOther = (item: CloudItemV1) =>
+  !canEditHere(item) && canEditHere({ ...item, canChange: true });
+/** What is said under its name: also why it is not changed here, when it might be expected to. */
+function aboutOf(item: CloudItemV1): string {
+  if (isOfOther(item)) return 'Só para ver: é de outra pessoa';
+  const size = sizeText(item.size);
+  return isOld(item) ? `${size}. Formato antigo: para mudar, abra no programa` : size;
+}
 /** What is done with the document that is being changed. */
 function EditBar({
   document,
@@ -253,52 +248,92 @@ function EditBar({
     </>
   );
 }
-/** What is done with what is on the page, each by its name: on a phone, by the thumb. */
+/** What is done with what is on the page, each by its name where there is room for it. */
 function Tools({
   item,
   document,
   onCopy,
 }: Readonly<{ item: CloudItemV1; document: Paper; onCopy: () => Promise<void> }>) {
   const [isCopying, setCopying] = useState(false);
-  const isOfOther = !canEditHere(item) && canEditHere({ ...item, canChange: true });
   const copy = async () => {
     setCopying(true);
     await onCopy();
     setCopying(false);
   };
   return (
-    <div className="nv-tools">
-      {isOfOther ? (
-        <>
-          <p>Só para ver: é de outra pessoa. Para mudar, faça uma cópia na sua pasta.</p>
-          <Button className="nv-open" isPending={isCopying} onPress={() => void copy()}>
-            <Copy size={17} aria-hidden="true" />
-            Copiar e editar
-          </Button>
-        </>
+    <>
+      {isOfOther(item) ? (
+        <Button
+          className="nv-open"
+          aria-label="Copiar e editar"
+          isPending={isCopying}
+          onPress={() => void copy()}
+        >
+          <Copy size={18} aria-hidden="true" />
+          <span>Copiar e editar</span>
+        </Button>
       ) : null}
       {canEditHere(item) ? (
-        <Button className="nv-open" onPress={() => void document.open()}>
-          <Pencil size={17} aria-hidden="true" />
-          Editar aqui
+        <Button className="nv-open" aria-label="Editar aqui" onPress={() => void document.open()}>
+          <Pencil size={18} aria-hidden="true" />
+          <span>Editar aqui</span>
         </Button>
       ) : null}
       {item.web ? (
         <a
           className="nv-open"
-          data-second={isOfOther || canEditHere(item)}
+          data-second={isOfOther(item) || canEditHere(item)}
+          aria-label={openLabel(item)}
+          title={openLabel(item)}
           href={item.web}
           target="_blank"
           rel="noopener noreferrer"
         >
-          <ExternalLink size={17} aria-hidden="true" />
-          {openLabel(item)}
+          <ExternalLink size={18} aria-hidden="true" />
+          <span>{openLabel(item)}</span>
         </a>
       ) : null}
-    </div>
+    </>
   );
 }
-/** A file over the page, with the others of the folder a key away. The robot stays at hand, over it. */
+/** The ones beside it: at the sides of the page or, on a phone, after the end of it. */
+function Beside({
+  before,
+  after,
+  onOpen,
+}: Readonly<{
+  before: CloudItemV1 | undefined;
+  after: CloudItemV1 | undefined;
+  onOpen: (item: CloudItemV1) => void;
+}>) {
+  return (
+    <nav className="nv-beside" aria-label="Outros arquivos da pasta">
+      {before ? (
+        <button
+          type="button"
+          className="nv-side"
+          data-side="before"
+          aria-label={`Anterior: ${before.name}`}
+          onClick={() => onOpen(before)}
+        >
+          <ChevronLeft size={26} />
+        </button>
+      ) : null}
+      {after ? (
+        <button
+          type="button"
+          className="nv-side"
+          data-side="after"
+          aria-label={`Próximo: ${after.name}`}
+          onClick={() => onOpen(after)}
+        >
+          <ChevronRight size={26} />
+        </button>
+      ) : null}
+    </nav>
+  );
+}
+/** A file over the page, with the others of the folder a key away. The robot stays at hand, in the corner. */
 export function Viewer({
   trail,
   item,
@@ -381,6 +416,7 @@ export function Viewer({
             <Button
               isIconOnly
               variant="ghost"
+              className="nv-take"
               aria-label="Baixar"
               onPress={() => save(trail, item.name)}
             >
@@ -405,31 +441,10 @@ export function Viewer({
       ) : null}
       <div className="nv-content" key={canEditHere(item) ? item.id : `${item.id} ${item.version}`}>
         <Content trail={trail} item={item} document={document} at={picked} onPick={pick} />
+        {isEditing ? null : <Beside before={before} after={after} onOpen={onOpen} />}
       </div>
       {isEditing && picked && document.written && !isBusy ? (
         <EditPanel document={document} at={picked} onPick={setPicked} />
-      ) : null}
-      {before && !isEditing ? (
-        <button
-          type="button"
-          className="nv-side"
-          data-side="before"
-          aria-label={`Anterior: ${before.name}`}
-          onClick={() => onOpen(before)}
-        >
-          <ChevronLeft size={26} />
-        </button>
-      ) : null}
-      {after && !isEditing ? (
-        <button
-          type="button"
-          className="nv-side"
-          data-side="after"
-          aria-label={`Próximo: ${after.name}`}
-          onClick={() => onOpen(after)}
-        >
-          <ChevronRight size={26} />
-        </button>
       ) : null}
     </dialog>
   );

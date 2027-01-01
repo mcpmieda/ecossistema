@@ -18,7 +18,13 @@ import { canEditHere, type Paper } from '../editor/paper';
 import { countText, sizeText, whenText } from '../kinds';
 import { bringFolder, knownFolder, sorted, type Place, type Sort } from '../use-cloud';
 import { lendHand, type FilesAnswer, type FilesHand } from './hand';
-import { inDocument, mayBeOfDocument, type DocumentOrder } from './in-document';
+import {
+  inDocument,
+  isOfDocument,
+  mayBeOfDocument,
+  partOf,
+  type DocumentOrder,
+} from './in-document';
 import { calledIn, choiceIn } from './names';
 import { isOfFiles, mayBeOfFiles, orderIn, soughtIn, type AtHand } from './orders';
 import {
@@ -91,7 +97,7 @@ const FOUND = 40;
 const SEARCHES = 5;
 /** What puts right the answer before: what it had done is taken back first. */
 const NOT_SO = new RegExp(
-  `^(?:${any('nao|errado|opa|epa|calma|ta errado')}\\b[,.! ]*)+${any(
+  String.raw`^(?:${any('nao|errado|opa|epa|calma|ta errado')}\b[,.! ]*)+${any(
     String.raw`(?:e|era|eh|foi|a|o|na|no|pra|para|em|ate|so)\b`,
     '(?:nao )?(?:e|era|foi) (?:isso|esse|essa)',
     '[^ ]+ (?:quest|linha|pasta|arquivo|outr)',
@@ -123,6 +129,8 @@ export function useFilesRobot(files: Files): {
     const past: { at: number; back: () => Promise<Undone> }[] = [];
     /** What the next words are for, when something was asked. */
     let expected: ((text: string) => Queued | null) | null = null;
+    /** When the last request was taken. */
+    let began = 0;
     /** What was offered to be chosen, each one a whole request. */
     let offered: readonly string[] = [];
     /** The ones that were last spoken of, by their ids. */
@@ -168,14 +176,17 @@ export function useFilesRobot(files: Files): {
       return { picked, everybody: school.map(({ name }) => name), last };
     };
 
-    /** What is written in what is open, when it is of it that something is asked. */
-    async function openWords(): Promise<CloudReadV1[]> {
+    /** What is written in what is open: only the part that is spoken of, when `text` is of some of its questions. */
+    async function openWords(text = ''): Promise<CloudReadV1[]> {
       const { open } = now.current;
       if (!open || !canRead(open.item)) return [];
       const { item, trail } = open;
       if (!canEditHere(item)) return [await readWords(item, () => readContent(trail, 'file'))];
       const lines = await open.lines();
-      return [{ name: item.name, isCells: isCells(item), ...fitting(lines, CLOUD_TEXT_V1) }];
+      const about = { name: item.name, isCells: isCells(item) };
+      const part = partOf(text, lines);
+      if (part) return [{ ...about, ...fitting(part, CLOUD_TEXT_V1), isPart: true }];
+      return [{ ...about, ...fitting(lines, CLOUD_TEXT_V1) }];
     }
     const asked = (text: string, isSpoken: boolean) => ({
       text: text.slice(0, LONGEST),
@@ -240,6 +251,18 @@ export function useFilesRobot(files: Files): {
         throw cause;
       }
     }
+    async function wordsOfAll(
+      some: readonly Thing[],
+      signal?: AbortSignal,
+    ): Promise<CloudReadV1[]> {
+      const room = Math.floor(CLOUD_TEXT_V1 / Math.max(1, some.length));
+      const id = now.current.open?.item.id;
+      return Promise.all(
+        some.map(async (thing) =>
+          thing.item.id === id ? (await openWords())[0]! : wordsOfOne(thing, room, signal),
+        ),
+      );
+    }
     /** All that is done by the page is done here; `said` is what was asked, to tell what is sure. */
     function toolsFor(
       text: string,
@@ -287,14 +310,7 @@ export function useFilesRobot(files: Files): {
         },
         read: async ({ order, seen }) => {
           const some = order.do === 'read' ? order.n.flatMap((n) => seen.things[n - 1] ?? []) : [];
-          const room = Math.floor(CLOUD_TEXT_V1 / Math.max(1, some.length));
-          const { open } = now.current;
-          return Promise.all(
-            some.map(async (thing) => {
-              if (thing.item.id === open?.item.id) return (await openWords())[0]!;
-              return wordsOfOne(thing, room, signal);
-            }),
-          );
+          return wordsOfAll(some, signal);
         },
         onChanged: () => {
           isStale = true;
@@ -347,82 +363,97 @@ export function useFilesRobot(files: Files): {
       return found.things.length ? { found, n: others.length ? null : n } : null;
     }
     /** What the page understood of the document that is open, as a step; nothing when it is done here. */
-    function ofDocument(found: DocumentOrder, n: number): CloudOrderV1 | null {
+    function ofDocument(found: DocumentOrder, seen: Seen): CloudOrderV1 | null {
+      const open = now.current.open!;
+      const n = numberOf(seen, open.item);
       switch (found.do) {
         case 'edit':
           return { do: 'write', n, edits: [...found.edits], line: found.line };
         case 'tell':
           return { do: 'say', line: found.line };
+        case 'ask':
+          expected = (answer) => {
+            const next = inDocument(found.begins + answer, open.seen);
+            const isAnswered = next?.do === 'edit' || next?.do === 'tell';
+            return isAnswered ? { order: ofDocument(next, seen)!, seen } : null;
+          };
+          return { do: 'ask', line: found.line, choices: [] };
+        case 'open':
+          void open.open();
+          return { do: 'say', line: 'O que eu mudo? Você também pode tocar na linha.' };
         case 'save':
           return { do: 'write', n, edits: [], line: '' };
         case 'forget':
-          now.current.open!.drop();
+          open.drop();
           return { do: 'say', line: 'Deixei como estava.' };
         default:
           return { do: 'save-as', n, name: found.name };
       }
     }
+    type ByPage = Round & Pick<Plan, 'by'>;
+    const byPage = (...queue: Queued[]): ByPage => ({ queue, more: false, cost: 0, by: 'page' });
+    /** What the page understands by itself: what it had asked, of the document that is open, or of the list. */
+    async function ownPlan(text: string, seen: Seen): Promise<ByPage | null> {
+      const list = seen.things.map(({ item }) => item);
+      const choice = choiceIn(text, offered);
+      offered = [];
+      const chosen = choice && orderIn(choice, list, atHand(seen));
+      if (chosen) return byPage({ order: chosen, seen });
+      const { open } = now.current;
+      if (open && canEditHere(open.item) && mayBeOfDocument(text)) {
+        const found = inDocument(text, await open.lines(), { isPending: open.isPending });
+        const order = found && ofDocument(found, seen);
+        if (found) return order ? byPage({ order, seen }) : byPage();
+      }
+      const order = orderIn(text, list, atHand(seen));
+      return order && byPage({ order, seen });
+    }
     /** What the page understands by itself, or what Claude says to do. */
     async function planOf(
       text: string,
       isSpoken: boolean,
-    ): Promise<(Round & Pick<Plan, 'by' | 'read'>) | { line: string; cost: number } | null> {
+    ): Promise<(Round & Pick<Plan, 'by' | 'read'>) | { line: string; cost: number }> {
       const isWaited = expected;
       expected = null;
-      const own = isWaited?.(text);
-      if (own) return { queue: [own], more: false, cost: 0, by: 'page' };
+      const answered = isWaited?.(text);
+      if (answered) return byPage(answered);
       const seen = await look();
-      const choice = choiceIn(text, offered);
-      offered = [];
-      const chosen =
-        choice &&
-        orderIn(
-          choice,
-          seen.things.map(({ item }) => item),
-          atHand(seen),
-        );
-      if (chosen) return { queue: [{ order: chosen, seen }], more: false, cost: 0, by: 'page' };
-      const { open } = now.current;
-      if (open && canEditHere(open.item) && mayBeOfDocument(text)) {
-        const found = inDocument(text, await open.lines(), { isPending: open.isPending });
-        if (found) {
-          const order = ofDocument(found, numberOf(seen, open.item));
-          return { queue: order ? [{ order, seen }] : [], more: false, cost: 0, by: 'page' };
-        }
-      }
-      const list = seen.things.map(({ item }) => item);
-      const order = orderIn(text, list, atHand(seen));
-      if (order) return { queue: [{ order, seen }], more: false, cost: 0, by: 'page' };
+      const own = await ownPlan(text, seen);
+      if (own) return own;
       const sought = await inOtherFolders(text).catch(() => null);
-      if (sought?.n)
-        return {
-          queue: [{ order: { do: 'open', n: sought.n }, seen: sought.found }],
-          more: false,
-          cost: 0,
-          by: 'page',
-        };
-      // Which of them it is, Claude says: they go along, after what is on the page.
-      const more = sought?.found.things.filter(
-        ({ item }) => !seen.things.some((one) => one.item.id === item.id),
-      );
-      const all = more
-        ? { ...seen, things: [...seen.things, ...more].slice(0, CLOUD_LISTED_V1) }
-        : seen;
-      const done = more?.length
+      if (sought?.n) return byPage({ order: { do: 'open', n: sought.n }, seen: sought.found });
+      return planOfClaude(asked(text, isSpoken), seen, sought?.found.things ?? []);
+    }
+    /** `found` has that name in some other folder: which of them it is, Claude says. They go along, after what is on the
+     * page. */
+    async function planOfClaude(
+      said: ReturnType<typeof asked>,
+      seen: Seen,
+      found: readonly Thing[],
+    ): Promise<(Round & Pick<Plan, 'by' | 'read'>) | { line: string; cost: number }> {
+      const more = found.filter(({ item }) => !seen.things.some((one) => one.item.id === item.id));
+      const all = { ...seen, things: [...seen.things, ...more].slice(0, CLOUD_LISTED_V1) };
+      const done = more.length
         ? ['Procurei o nome em todas as pastas: o que achei está no fim da lista, com a pasta.']
         : [];
-      const said = asked(text, isSpoken);
       // What is written in the one that is open goes along when it is of it: one answer less to wait for.
-      const words = open && mayBeOfDocument(text) ? await openWords().catch(() => []) : [];
+      const isOfOpen = now.current.open !== null && mayBeOfDocument(said.text);
+      const words = isOfOpen ? await openWords(said.text).catch(() => []) : [];
       const next = await safely(async () => {
-        const first = await round(said, all, done, words).catch((cause: unknown) => {
-          if (words.length && cause instanceof NotAnswered) return null;
-          throw cause;
-        });
-        if (first?.isWhole) return { ...first, read: words };
+        let cost = 0;
+        // It may take more of the document than the part that went.
+        for (const read of words[0]?.isPart ? [words, await openWords()] : [words]) {
+          if (!read.length) break;
+          const one = await round(said, all, done, read).catch((cause: unknown) => {
+            if (cause instanceof NotAnswered) return null;
+            throw cause;
+          });
+          cost += one?.cost ?? 0;
+          if (one?.isWhole) return { ...one, cost, read };
+        }
         // Something else was asked with it, which is only taken before anything is read.
-        const again = await round(said, all, done, []);
-        return { ...again, cost: again.cost + (first?.cost ?? 0) };
+        const last = await round(said, all, done, []);
+        return { ...last, cost: last.cost + cost };
       });
       return 'line' in next ? next : { ...next, by: 'claude' };
     }
@@ -431,15 +462,24 @@ export function useFilesRobot(files: Files): {
       text: string,
       {
         isSpoken,
+        isInstead,
         signal,
         onStep,
-      }: { isSpoken: boolean; signal?: AbortSignal; onStep?: Tools['onStep'] },
+      }: {
+        isSpoken: boolean;
+        isInstead?: boolean;
+        signal?: AbortSignal;
+        onStep?: Tools['onStep'];
+      },
     ): Promise<FilesAnswer | null> {
       setProposals([]);
       try {
+        const { open } = now.current;
+        if (isInstead && open && open.changedAt >= began) open.takeBack();
+        began = Date.now();
         await putRight(text);
         const plan = await planOf(text, isSpoken);
-        if (!plan || signal?.aborted) return null;
+        if (signal?.aborted) return null;
         if ('line' in plan) return { ...plan, isFailed: true, by: 'claude' };
         const { queue, more, by, cost, read } = plan;
         if (queue.some(({ order }) => order.do === 'other')) return null;
@@ -506,14 +546,21 @@ export function useFilesRobot(files: Files): {
         const seen = seenNow();
         const isPending = open?.isPending === true;
         return (
+          Boolean(expected?.(text)) ||
           isOfFiles(
             text,
             seen.things.map(({ item }) => item),
             atHand(seen),
           ) ||
-          (open !== null && mayBeOfDocument(text)) ||
-          (isPending && inDocument(text, [], { isPending }) !== null)
+          (open !== null && isOfDocument(text)) ||
+          (open !== null && inDocument(text, open.seen, { isPending }) !== null)
         );
+      },
+      isAtOnce: (text) => {
+        if (expected?.(text)) return true;
+        const { open } = now.current;
+        const found = open && canEditHere(open.item) && inDocument(text, open.seen);
+        return found ? ['edit', 'tell', 'open'].includes(found.do) : false;
       },
       mayBeOfFiles: (text) => {
         const seen = seenNow();

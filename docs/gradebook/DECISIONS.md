@@ -4536,6 +4536,9 @@ criar conteúdo: "Pode escrever tudo".
   lixeira, enviar, mandar para todos, copiar, arquivo novo e qualquer coisa com vários itens.
 - **Um pedido pode ter vários passos,** e as perguntas vêm juntas, numa só. Se um falha, ele diz até onde foi.
 - **De qualquer guia:** pedido de arquivo abre a Nuvem e é feito lá. O arquivo aberto é o assunto da conversa.
+- **O robô no cantinho, por cima da prova** (ele, no mesmo dia, sobre um print do celular): "sem a caixa de texto, e por cima da prova, embaixo
+  mesmo. Só ele, o microfone e o botão de pausar. Ele precisa entender os comandos daqui [...] Precisa ser rápido em fazer uma alteração."
+  A folha ocupa a tela, e os botões ficam no alto. Meta: 1 segundo do fim da fala até a folha mudar, sem IA, e 4 com ela.
 - **O robô passa a escrever conteúdo** (questões, textos, roteiros). Troca a regra da BN-DEC-195, "não cria conteúdo de aula". Nota, falta e
   fato sobre aluno ele continua sem inventar.
 - **O Word de verdade não fica dentro do portal,** por três motivos: o OneDrive só aceita ser embutido em sites da Microsoft, e o navegador

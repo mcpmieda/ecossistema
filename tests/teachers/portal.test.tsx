@@ -819,6 +819,7 @@ describe('the robot’s field', () => {
       undo: () => null,
       isOfFiles: () => true,
       mayBeOfFiles: () => true,
+      isAtOnce: () => false,
       drop: vi.fn(),
     });
     onTestFinished(() => lendHand(null));

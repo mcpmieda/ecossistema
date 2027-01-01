@@ -185,6 +185,45 @@ function ofOne(
   const choices = found.map((n) => `${verb} ${items[n - 1]!.name}`);
   return { do: 'ask', line: 'Qual deles?', choices };
 }
+/** How much there is in one of them or, with none at hand, in the folder that is open. */
+function ofSize(said: string, { picked }: AtHand, which: Which): CloudOrderV1 | null | undefined {
+  const sized = SIZES.exec(said);
+  if (!sized) return undefined;
+  const words = sized.slice(1).find(Boolean);
+  const some = words ? which(words) : picked;
+  return some.length || !words || !nameIn(words) ? { do: 'size', n: [...some] } : null;
+}
+/** One of them to a folder of the list. */
+function ofMove(
+  said: string,
+  items: readonly CloudItemV1[],
+  which: Which,
+): CloudOrderV1 | null | undefined {
+  const moved = MOVES.exec(said);
+  if (!moved) return undefined;
+  const some = which(moved[1] ?? '');
+  const into = calledIn(items, moved[2]!).filter((n) => items[n - 1]!.kind === 'folder');
+  return some.length === 1 && into.length === 1 && some[0] !== into[0]
+    ? { do: 'move', n: [...some], into: into[0]!, up: false, folder: '' }
+    : null;
+}
+function ofNewName(said: string, text: string, which: Which): CloudOrderV1 | null | undefined {
+  const renamed = NAMES.exec(said);
+  if (!renamed) return undefined;
+  // "O nome dele".
+  const some = which(renamed[1]!.replace(/^d(?=el[ea]|iss|ess|est)/u, ''));
+  return some.length === 1 && isShort(renamed[2], LONGEST.name)
+    ? { do: 'name', n: some[0]!, name: spelled(text, renamed[2]) }
+    : null;
+}
+/** To look for something, or to make a folder. */
+function ofWords(said: string, text: string): CloudOrderV1 | null {
+  const searched = FINDS.exec(said)?.[1];
+  const name = searched && (nameIn(searched) || searched);
+  if (isShort(name || undefined, LONGEST.search)) return { do: 'find', text: name! };
+  const folder = FOLDER.exec(said)?.[1];
+  return isShort(folder, LONGEST.folder) ? { do: 'folder', name: spelled(text, folder) } : null;
+}
 /** What was asked, when it is clear; null when it takes more than the page knows. */
 export function orderIn(
   text: string,
@@ -205,38 +244,15 @@ export function orderIn(
   const asked = ofAsked(said, items, hand, which);
   if (asked) return asked;
   if (WHAT.test(said)) return { do: 'say', line: countLine(items) };
-  const sized = SIZES.exec(said);
-  if (sized) {
-    const words = sized.slice(1).find(Boolean);
-    const some = words ? which(words) : hand.picked;
-    // "Dessa pasta", with none at hand, is the one that is open.
-    if (some.length || !words || !nameIn(words)) return { do: 'size', n: [...some] };
-    return null;
-  }
-  const moved = MOVES.exec(said);
-  if (moved) {
-    const some = which(moved[1] ?? '');
-    const into = calledIn(items, moved[2]!).filter((n) => items[n - 1]!.kind === 'folder');
-    return some.length === 1 && into.length === 1 && some[0] !== into[0]
-      ? { do: 'move', n: [...some], into: into[0]!, up: false, folder: '' }
-      : null;
-  }
-  const renamed = NAMES.exec(said);
-  if (renamed) {
-    // "O nome dele".
-    const some = which(renamed[1]!.replace(/^d(?=el[ea]|iss|ess|est)/u, ''));
-    return some.length === 1 && isShort(renamed[2], LONGEST.name)
-      ? { do: 'name', n: some[0]!, name: spelled(text, renamed[2]) }
-      : null;
-  }
-  const one = ofOne(said, items, which);
-  if (one !== undefined) return one;
-  const searched = FINDS.exec(said)?.[1];
-  const name = searched && (nameIn(searched) || searched);
-  if (isShort(name || undefined, LONGEST.search)) return { do: 'find', text: name! };
-  const folder = FOLDER.exec(said)?.[1];
-  if (isShort(folder, LONGEST.folder)) return { do: 'folder', name: spelled(text, folder) };
-  return ofName(said, items, hand, TO_DEVICE.test(plainV1(text)));
+  // One that is understood, and is not clear of which, is not looked for any further.
+  for (const order of [
+    ofSize(said, hand, which),
+    ofMove(said, items, which),
+    ofNewName(said, text, which),
+    ofOne(said, items, which),
+  ])
+    if (order !== undefined) return order;
+  return ofWords(said, text) ?? ofName(said, items, hand, TO_DEVICE.test(plainV1(text)));
 }
 /** "Quero os planos no meu celular": it is to be downloaded. */
 const TO_DEVICE = asWords('(?:no|pro|para o) (?:meu )?(?:celular|computador|notebook|pc)');

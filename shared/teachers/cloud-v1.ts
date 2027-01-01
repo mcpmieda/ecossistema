@@ -309,6 +309,8 @@ export type CloudReadV1 = {
   readonly lines: readonly (readonly [at: string, text: string, mark?: string])[];
   /** There is more in it than what goes. */
   readonly isCut: boolean;
+  /** Only what the page knows that is spoken of went. */
+  readonly isPart?: boolean;
 };
 export type CloudAskV1 = {
   readonly text: string;

@@ -412,22 +412,16 @@ function useLeaving(paper: Paper | null) {
   };
   return { leaving, leave, answerLeaving };
 }
-/** What is asked of the robot with this file open, in as many words as its field has room for. */
-function hintOf(item: CloudItemV1, phone: boolean): string | null {
-  if (canEditHere(item)) return phone ? 'Peça uma mudança' : 'Peça uma mudança neste arquivo';
-  if (!canRead(item)) return null;
-  return phone ? 'Pergunte sobre ele' : 'Pergunte sobre este arquivo';
-}
 /** The teacher's folder of the school's OneDrive: their files, what others sent them and their bin. */
 export function CloudPage({
   phone,
   onTell,
-  onHint,
+  onOver,
 }: Readonly<{
   phone: boolean;
   onTell: (line: string) => void;
-  /** What may be asked of the robot now, for its field to say; null for what it always says. */
-  onHint: (hint: string | null) => void;
+  /** Whether a file is over the page: the robot makes way for it. */
+  onOver: (isOver: boolean) => void;
 }>) {
   const place = usePlace();
   const trail = place.at === 'folder' ? place.trail : null;
@@ -453,11 +447,11 @@ export function CloudPage({
     setViewed((was) => (was?.item.id === item.id ? { ...was, item } : was));
     void read();
   });
-  const hint = viewed ? hintOf(viewed.item, phone) : null;
+  const isOver = viewed !== null;
   useEffect(() => {
-    onHint(hint);
-    return () => onHint(null);
-  }, [hint, onHint]);
+    onOver(isOver);
+    return () => onOver(false);
+  }, [isOver, onOver]);
   const saveOpen = async () => {
     const undo = await paper!.save().catch(() => null);
     if (!undo) return;

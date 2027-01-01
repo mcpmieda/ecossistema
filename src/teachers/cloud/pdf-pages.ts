@@ -9,9 +9,10 @@ export type Pdf = {
     readonly number: number;
     /** Its width by its height. */
     readonly ratio: number;
-    readonly draw: (canvas: HTMLCanvasElement) => Promise<void>;
+    /** Each page may have a size of its own: it tells which. */
+    readonly draw: (canvas: HTMLCanvasElement) => Promise<number>;
   }[];
-  /** The letters of each page, and where each piece of them is. */
+  /** The letters of each page, and where each piece of them is: looked for once. */
   readonly drawn: () => Promise<Drawn[][]>;
   readonly close: () => void;
 };
@@ -19,6 +20,7 @@ export async function openPages(bytes: ArrayBuffer): Promise<Pdf> {
   const task = openPdf(bytes);
   const file = await task.promise;
   const first = (await file.getPage(1)).getViewport({ scale: 1 });
+  let all: Promise<Drawn[][]> | null = null;
   return {
     pages: Array.from({ length: file.numPages }, (_, index) => ({
       number: index + 1,
@@ -26,18 +28,28 @@ export async function openPages(bytes: ArrayBuffer): Promise<Pdf> {
       async draw(canvas) {
         const page = await file.getPage(index + 1);
         const { width, height } = page.getViewport({ scale: 1 });
-        // Each page may have a size of its own.
-        canvas.style.aspectRatio = String(width / height);
         const points = Math.min(WIDEST, canvas.clientWidth * Math.max(1, devicePixelRatio));
         const viewport = page.getViewport({ scale: points / width });
-        canvas.width = Math.round(viewport.width);
-        canvas.height = Math.round(viewport.height);
-        // It may be closed while it is drawn.
-        await page.render({ canvas, viewport }).promise.catch(() => undefined);
+        // Out of sight, and seen when it is done: until then the page of before is there.
+        const drawn = document.createElement('canvas');
+        drawn.width = Math.round(viewport.width);
+        drawn.height = Math.round(viewport.height);
+        try {
+          await page.render({ canvas: drawn, viewport }).promise;
+        } catch {
+          // It may be closed while it is drawn.
+          return width / height;
+        }
+        canvas.width = drawn.width;
+        canvas.height = drawn.height;
+        canvas.getContext('2d')!.drawImage(drawn, 0, 0);
+        // A phone has little room for them.
+        drawn.width = 0;
+        return width / height;
       },
     })),
     drawn: () =>
-      Promise.all(
+      (all ??= Promise.all(
         Array.from({ length: file.numPages }, async (_, index) => {
           const page = await file.getPage(index + 1);
           const { width, height, transform } = page.getViewport({ scale: 1 });
@@ -58,7 +70,7 @@ export async function openPages(bytes: ArrayBuffer): Promise<Pdf> {
             ];
           });
         }),
-      ),
+      )),
     close: () => void task.destroy(),
   };
 }

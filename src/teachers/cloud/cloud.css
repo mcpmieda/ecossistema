@@ -1162,7 +1162,7 @@ body:has(.ta-answer[data-on='true']) .nv-told {
   font-size: 12px;
 }
 
-/* A file over the page, on the dark of the wall. The robot stays over it, to be asked about what is open. */
+/* A file over the page, on the dark of the wall. The robot stays in its corner, to be asked about what is open. */
 .nv-viewer {
   position: fixed;
   z-index: 22;
@@ -1217,6 +1217,7 @@ body:has(.ta-answer[data-on='true']) .nv-told {
 .nv-viewer > header .button {
   --button-fg: #fff;
   --button-bg-hover: rgb(255 255 255 / 0.18);
+  --button-bg-pressed: var(--button-bg-hover);
 
   color: #fff;
 }
@@ -1240,22 +1241,10 @@ body:has(.ta-answer[data-on='true']) .nv-told {
 .nv-viewer .nv-open.button {
   --button-bg: #fff;
   --button-bg-hover: #e4e8ff;
+  --button-bg-pressed: var(--button-bg-hover);
   --button-fg: var(--navy, #181d62);
 
   color: var(--navy, #181d62);
-}
-.nv-tools {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-.nv-tools > p {
-  padding: 5px 12px;
-  border-radius: 99px;
-  background: rgb(9 11 42 / 0.86);
-  color: #fff;
-  font-size: 13.5px;
 }
 .nv-open[data-second='true'] {
   background: #2b2d48;
@@ -1308,12 +1297,12 @@ body:has(.ta-answer[data-on='true']) .nv-told {
   background: #fff;
   box-shadow: 0 10px 40px rgb(0 0 0 / 0.35);
 }
-/* The document being changed: each paragraph of the page may be touched. */
-.ne-page {
+/* Each paragraph of the document being changed may be touched over it. */
+.nv-page {
   position: relative;
   container-type: size;
 }
-.ne-page canvas {
+.nv-page canvas {
   height: 100%;
 }
 .ne-places {
@@ -1322,6 +1311,8 @@ body:has(.ta-answer[data-on='true']) .nv-told {
 }
 .ne-place {
   position: absolute;
+  width: var(--w);
+  height: var(--h);
   box-sizing: content-box;
   padding: 3px 6px;
   border-radius: 5px;
@@ -1358,7 +1349,16 @@ body:has(.ta-answer[data-on='true']) .nv-told {
 .ne-place[data-picked='true'] {
   box-shadow: 0 0 0 2.5px #515ce6;
 }
-/* As tall as the letters that are drawn: what does not fit goes a little over. */
+/* With more words than before it is as long as its column and then goes down, over what is under it. */
+.ne-place[data-state='new'] {
+  z-index: 1;
+  width: max-content;
+  min-width: var(--w);
+  max-width: var(--reach);
+  height: auto;
+  min-height: var(--h);
+}
+/* As tall as the letters that are drawn. */
 .ne-place > span {
   display: block;
   font-family: Calibri, Carlito, Arial, sans-serif;
@@ -1485,7 +1485,7 @@ body:has(.ta-answer[data-on='true']) .nv-told {
 .ne-panel {
   position: fixed;
   z-index: 30;
-  bottom: max(calc(104px + var(--under)), calc(var(--keyboard, 0px) + 8px));
+  bottom: max(calc(96px + var(--under)), calc(var(--keyboard, 0px) + 8px));
   left: 50%;
   display: grid;
   width: min(100vw - 24px, 46rem);
@@ -1502,7 +1502,7 @@ body:has(.ta-answer[data-on='true']) .nv-told {
 }
 /* Over what the robot says, while it says something. */
 body:has(.ta-answer[data-on='true']) .ne-panel {
-  bottom: max(calc(var(--over-robot, 226px) + var(--under)), calc(var(--keyboard, 0px) + 8px));
+  bottom: max(calc(216px + var(--under)), calc(var(--keyboard, 0px) + 8px));
 }
 .ne-panel > header {
   display: flex;
@@ -1598,8 +1598,12 @@ body:has(.ta-answer[data-on='true']) .ne-panel {
   margin: 0;
   font-size: 16px;
 }
+/* At the sides, wherever the page is. */
+.nv-beside {
+  display: contents;
+}
 .nv-side {
-  position: absolute;
+  position: fixed;
   top: 50%;
   display: grid;
   width: 46px;
@@ -1646,17 +1650,13 @@ body:has(.ta-answer[data-on='true']) .ne-panel {
   }
 }
 @media (max-width: 759px) {
-  .ne-panel {
-    --over-robot: 272px;
-
-    bottom: max(calc(150px + var(--under)), calc(var(--keyboard, 0px) + 8px));
-  }
   .nv-viewer .nv-pages {
-    padding-bottom: calc(170px + var(--under));
+    padding-bottom: 12px;
   }
   /* Large enough for a finger to find a line: it goes to the sides too. */
   .nv-viewer .ne-pages {
     width: 165%;
+    padding-bottom: calc(110px + var(--under));
     justify-self: start;
   }
   /* In a folder, only the picture of where the way begins: the name of the folder has the room. */
@@ -1786,10 +1786,25 @@ body:has(.ta-answer[data-on='true']) .ne-panel {
   .nv-tray ul {
     max-height: 164px;
   }
+  /* After the end of the page, for nothing to be over it. */
+  .nv-beside {
+    display: flex;
+    width: 100%;
+    box-sizing: border-box;
+    justify-content: flex-end;
+    padding: 4px 12px calc(18px + var(--under));
+    gap: 10px;
+  }
   .nv-side {
-    top: auto;
-    bottom: calc(18px + var(--under));
+    position: static;
     translate: none;
+  }
+  .nv-picture {
+    max-height: calc(100dvh - 158px);
+  }
+  /* It is in the menu beside it too: the name has its room. */
+  .nv-viewer .nv-take {
+    display: none;
   }
   .nv-open span {
     display: none;
@@ -1803,45 +1818,6 @@ body:has(.ta-answer[data-on='true']) .ne-panel {
   .nv-open.ne-save {
     width: auto;
     padding: 0 15px;
-  }
-  /* By the thumb, over the field of the robot; what the robot says has their place. */
-  .nv-tools {
-    position: fixed;
-    z-index: 1;
-    bottom: calc(150px + var(--under));
-    left: 12px;
-    width: calc(100 * var(--vw) - 24px);
-    justify-content: center;
-    gap: 6px;
-  }
-  .nv-tools > p {
-    flex-basis: 100%;
-    border-radius: 12px;
-    text-align: center;
-  }
-  .nv-tools .nv-open.nv-open {
-    width: auto;
-    min-width: 0;
-    height: 56px;
-    flex: 1 1 0;
-    flex-direction: column;
-    justify-content: center;
-    padding: 0 4px;
-    border-radius: 16px;
-    box-shadow: 0 8px 26px rgb(0 0 0 / 0.4);
-    font-size: 13.5px;
-    gap: 3px;
-    white-space: nowrap;
-  }
-  .nv-tools .nv-open[data-second='true'] {
-    background: #2b3192;
-  }
-  .nv-tools svg {
-    width: 19px;
-    height: 19px;
-  }
-  body:has(.ta-answer[data-on='true']) .nv-tools {
-    display: none;
   }
   .nv-viewer > header {
     padding: 8px 6px 8px 12px;
