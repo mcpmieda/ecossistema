@@ -45,7 +45,7 @@
 /* What goes on under the foot fades into it, and behind another card only the foot is seen. */
 .sc-card::after {
   position: absolute;
-  height: 28px;
+  height: 22px;
   background: linear-gradient(rgb(255 255 255 / 0), #fff 35%);
   content: '';
   inset: auto 0 0;
@@ -463,36 +463,34 @@
 }
 
 /* With a keyboard over half of the phone, what is left is for the grades. */
-@media (hover: none) {
-  .sc:has(.tp-field:read-write:focus) {
-    & .sc-steps {
-      display: none;
-    }
-    & .sc-card > header .tp-face {
-      width: 76px;
-      min-height: 76px;
-    }
-    & .sc-card > header ul {
-      flex-direction: row;
-      align-items: center;
-      justify-content: space-between;
-      padding-right: 52px;
-    }
-    & .sc-card > header strong {
-      font-size: 40px;
-    }
-    & .sc-who {
-      padding-block: 8px 4px;
-    }
-    & .sc-who h2 {
-      overflow: hidden;
-      font-size: 18px;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-    & .sc-who p {
-      display: none;
-    }
+[data-keyboard] .sc {
+  & .sc-steps {
+    display: none;
+  }
+  & .sc-card > header .tp-face {
+    width: 76px;
+    min-height: 76px;
+  }
+  & .sc-card > header ul {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    padding-right: 52px;
+  }
+  & .sc-card > header strong {
+    font-size: 40px;
+  }
+  & .sc-who {
+    padding-block: 8px 4px;
+  }
+  & .sc-who h2 {
+    overflow: hidden;
+    font-size: 18px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  & .sc-who p {
+    display: none;
   }
 }
 
