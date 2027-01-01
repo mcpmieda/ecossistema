@@ -16,7 +16,9 @@ import {
 import { withParts } from '../../src/teachers/cloud/robot/zip-write';
 import { filesIn } from '../../src/teachers/home/papers/zip';
 import {
+  behind,
   box,
+  drawnLine,
   faultsIn,
   figure,
   floating,
@@ -304,6 +306,81 @@ describe('a question, with all that is of it', () => {
     expect(await changeWord(file, await ordersFor(file, [{ take: [1] }]))).toBe('tied');
     expect(await changeWord(file, [{ do: 'take', questions: ['40'] }])).toBe('gone');
   });
+  it('has the lines to write on that are drawn, and none of what is behind the page', async () => {
+    const exam = await wordOf(
+      [
+        text('1) Um?', '____', '', '2) Dois?', 'a) Por quê?'),
+        line(drawnLine('Linha', 150)) + line(drawnLine('Outra linha', 150)),
+        text(''),
+        line(run('3) Três?') + behind('Fundo')) + text('____', '', '4) Quatro?', '____'),
+      ].join(''),
+    );
+    const all = await questionsOfWord(exam);
+    expect(all.map(({ hasFigure, isSure }) => [hasFigure, isSure])).toEqual(
+      Array.from({ length: 4 }, () => [false, true]),
+    );
+    // The lines go with the question they are for, and the page stays as it is.
+    expect(await figuresIn((await change(exam, { take: [3] })).file)).toEqual([
+      'Linha',
+      'Outra linha',
+      'Fundo',
+    ]);
+    expect(await figuresIn((await change(exam, { take: [2] })).file)).toEqual(['Fundo']);
+    const moved = await change(exam, { move: 3, before: 1 });
+    const xml = await partOf(moved.file, DOCUMENT);
+    expect(xml.indexOf('name="Fundo"')).toBeGreaterThan(xml.indexOf('Dois?'));
+  });
+  it('has the figure over it that it looks at, and not one that others look at too', async () => {
+    const over = (...lines: readonly string[]) =>
+      wordOf(
+        [
+          text('ESCOLA', 'Boa leitura a todos.', '', 'Observe a tirinha a seguir.'),
+          line(figure('Tirinha')) + text('', ...lines),
+        ].join(''),
+      );
+    const alone = await over('1) O que a tirinha critica?', '____', '', '2) Dois?', '____');
+    expect((await questionsOfWord(alone))[0]).toMatchObject({ hasFigure: true, isSure: true });
+    const { file, words } = await change(alone, { take: [1] });
+    expect([await figuresIn(file), words]).toEqual([
+      [],
+      ['ESCOLA', 'Boa leitura a todos.', '1) Dois?', '____'],
+    ]);
+    const shared = await over('1) Quem fala na tirinha?', '____', '', '2) E no texto?', '____');
+    expect(await figuresIn((await change(shared, { take: [1] })).file)).toEqual(['Tirinha']);
+    expect(await figuresIn((await change(shared, { take: [1, 2] })).file)).toEqual([]);
+  });
+  it('goes on after its ways to answer, with what more is to be done', async () => {
+    const exam = await wordOf(
+      [
+        text('1) Qual é o maior?', 'a) Sol', 'b) Lua', 'Justifique sua resposta.', ''),
+        text('Pinte o maior:') + line(figure('Astros')),
+        text('', '2) Dois?', 'a) Sim', 'b) Não') + line(floating('Ao lado', -30, 40, 25)),
+        text('', 'Boa prova!') + line(figure('Enfeite')),
+      ].join(''),
+    );
+    const all = await questionsOfWord(exam);
+    expect(all.map(({ lines, hasFigure, isSure }) => [lines.length, hasFigure, isSure])).toEqual([
+      [5, true, true],
+      [3, true, true],
+    ]);
+    expect(await figuresIn((await change(exam, { take: [2] })).file)).toEqual([
+      'Astros',
+      'Enfeite',
+    ]);
+  });
+  it('is not sure beside a figure that may be of any of them, nor of two that seem to be one', async () => {
+    const lost = await wordOf(
+      [
+        text('1) Um?', '____', '', 'A feira', 'Havia peixe e fruta.') + line(figure('Feira')),
+        text('2) Dois?', '____', '', '3) Três?', 'a) x', 'b) y', 'E o rio?', 'a) z', 'b) w'),
+      ].join(''),
+    );
+    expect((await questionsOfWord(lost)).map(({ isSure }) => isSure)).toEqual([
+      false,
+      false,
+      false,
+    ]);
+  });
   it('is found in tables: one in each, one in each row, or one side by the other', async () => {
     const each = (number: number, worth: string, more = '') =>
       table([`Questão ${number} (${worth})`], [text('Quem?', '____') + more]) + text('');
@@ -491,6 +568,65 @@ describe('the numbers of an exam', () => {
   });
 });
 
+it.each([
+  ['in the middle', ['1) Um?', '____', ''], [], 2],
+  ['the first', [], [], 1],
+  ['with nowhere to answer but in it', ['1) Um?', '____', ''], ['', '4) Mais?', '____'], 2],
+])('a list with the sign of the questions is of the one that asks for it: %s', async (...given) => {
+  const [, before, after, number] = given;
+  const list = ['gato', 'cão', 'vaca'].map((one, at) => `${at + 1}) ${one}`);
+  const exam = await wordOf(
+    text(
+      ...before,
+      `${number}) Numere:`,
+      ...list,
+      '(  ) late',
+      '(  ) mia',
+      '',
+      `${number + 1}) Seguinte?`,
+      '____',
+      ...after,
+    ),
+  );
+  const { words } = await change(exam, { take: [number] });
+  expect(words.join()).not.toMatch(/gato|vaca|late/u);
+  expect(words).toContain(`${number}) Seguinte?`);
+});
+it('the page ends where it is cut, and a card without a title is not of the last question', async () => {
+  const cut = text('1) Um?', '____', '', '2) Dois?', '____', '', '- - - - - - - - - - -').concat(
+    text('Recebi a prova em ____/____/____'),
+  );
+  expect((await change(await wordOf(cut), { take: [2] })).words).toEqual([
+    '1) Um?',
+    '____',
+    '- - - - - - - - - - -',
+    'Recebi a prova em ____/____/____',
+  ]);
+  const bare = await wordOf(
+    text('1) Um?', '____', '2) Dois?', '____', '3) Três?', '____', '').concat(
+      table(['1', '2', '3'], ['', '', '']),
+      text('Fim'),
+    ),
+  );
+  for (const number of [1, 3]) {
+    const { words, hasCard } = await change(bare, { take: [number] });
+    expect([words.slice(4), hasCard]).toEqual([['1', '2', 'Fim'], true]);
+  }
+  const { words } = await change(bare, { take: [1, 2, 3, 3] });
+  expect(words).toEqual(['Fim']);
+});
+it('what is in a question is not how many they are, and a total has no more decimals than it takes', async () => {
+  const maths = await wordOf(
+    text('1) Um?', '____', '2) Ana acertou 3 questões de 10. E errou?', '____', '3) Três?', '____'),
+  );
+  expect((await change(maths, { take: [1] })).words).toContain(
+    '1) Ana acertou 3 questões de 10. E errou?',
+  );
+  const many = Array.from({ length: 25 }, (_, at) => [`${at + 1}) Pergunta?`, '____']).flat();
+  const each = await wordOf(text('VALOR: 10,0', 'Cada questão vale 0,4', ...many));
+  expect((await change(each, { take: [1] })).total).toEqual(['10,0', '9,6']);
+});
+
 describe('where the answers are marked', () => {
   const EIGHT = ['Um', 'Dois', 'Três', 'Quatro'].flatMap((one, at) => [
     `${at + 1}) ${one}?`,
@@ -517,6 +653,18 @@ describe('where the answers are marked', () => {
       '1 D 3 B 2 A 4 C',
     ],
     [
+      'with a row that is not full',
+      table(['1', 'A', '4', 'D'], ['2', 'B', '', ''], ['3', 'C', '', '']),
+      '1 A 2 C 3 D',
+      '1 D 4 C 2 A 3 B',
+    ],
+    [
+      'across, in two rows',
+      table(['1', '2', '3'], ['A', 'B', 'C'], ['4', '', ''], ['D', '', '']),
+      '1 2 3 A C D',
+      '1 2 3 D A B 4 C',
+    ],
+    [
       'with the answer beside the number',
       table(['1 - A', '2 - B'], ['3 - C', '4 - D']),
       '1 - A 2 - C 3 - D',
@@ -526,6 +674,13 @@ describe('where the answers are marked', () => {
   ])('%s', async (_, card, taken, moved) => {
     expect(await after(card, { take: [2] })).toBe(taken);
     expect(await after(card, { move: 4, before: 1 })).toBe(moved);
+  });
+  it('is told of when its places are not alike, and stays as it was', async () => {
+    const odd = table(['1', 'A', 'x'], ['2', 'B'], ['3', 'C'], ['4', 'D']);
+    const made = await change(await wordOf(text(...EIGHT, 'GABARITO') + odd), { take: [2] });
+    expect(made.hasCard).toBe(false);
+    expect(made.words.slice(-9)).toEqual(['1', 'A', 'x', '2', 'B', '3', 'C', '4', 'D']);
+    expect(made.left).toHaveLength(9);
   });
   it('is not a table of a question, nor of other numbers', async () => {
     const sums = [
@@ -727,6 +882,55 @@ describe('what is over an exam', () => {
     const xml = await partOf(file, DOCUMENT);
     expect(xml.match(/MERGEFIELD \w+/gu)).toEqual(['MERGEFIELD DISCENTE', 'MERGEFIELD DISCENTE']);
   });
+  it.each([
+    ['TURMA: 7º A Nº: ____ NOTA: ____', 'TURMA: 8º B Nº: ____ NOTA: ____'],
+    ['TURMA: 7º A DATA: ___/___', 'TURMA: 8º B DATA: ___/___'],
+    ['Turma: 7º A 1º Bimestre: ok', 'Turma: 8º B 1º Bimestre: ok'],
+    ['Turma: 7º A Nota final: ____', 'Turma: 8º B Nota final: ____'],
+  ])('leaves what has a name of its own: %s', async (before, words) => {
+    const { file } = await after(await wordOf(text(before, '1) Um?')), set('class', '8º B'));
+    expect((await wordsIn(file))[0]).toBe(words);
+  });
+  it('is not written over the cell beside it that has another name', async () => {
+    const before = await wordOf(table(['Turma:', 'Bimestre: 1º'], ['NOTA', '9']) + text('1) Um?'));
+    const { file } = await after(before, set('class', '8º B'));
+    expect((await wordsIn(file)).slice(0, 2)).toEqual(['Turma: 8º B', 'Bimestre: 1º']);
+  });
+  const BLANK = '_'.repeat(30);
+  it.each([
+    [
+      'each of them in a line',
+      text(`Nome: ${NAME}   Nome: ${NAME}`, `Nome: ____  Aluno: ${NAME} Nº: 12`),
+      [`Nome: ${BLANK}   Nome: ${BLANK}`, `Nome: ____  Aluno: ${BLANK} Nº: 12`],
+    ],
+    ['by its longer name', text(`Nome completo: ${NAME}`), [`Nome completo: ${BLANK}`]],
+    ['in a cell, without a sign', table(['NOME', NAME]), ['NOME', BLANK]],
+    [
+      'and not of the school, nor of who is greeted',
+      text('Nome da escola: Modelo', 'Nome do professor: Modelo', 'Caro(a) aluno(a): leia.'),
+      ['Nome da escola: Modelo', 'Nome do professor: Modelo', 'Caro(a) aluno(a): leia.'],
+    ],
+  ])('has no name of a student: %s', async (_, body, words) => {
+    const { file } = await after(await wordOf(body + text('1) Um?')), { do: 'clean' });
+    expect([await holding(file), (await wordsIn(file)).slice(0, -1)]).toEqual([[], words]);
+  });
+  it('has none in what was taken out of it, in its other copy nor in its own properties', async () => {
+    const gone = `<w:del w:id="9" w:author="x"><w:r><w:delText>${NAME}</w:delText></w:r></w:del>`;
+    const field = merged('NOME', 'x').replace('<w:r><w:fldChar w:fldCharType="end"/>', `${gone}$&`);
+    const custom =
+      '<Properties xmlns:vt="t"><property name="Aluno"><vt:lpwstr>' +
+      `${NAME}</vt:lpwstr></property></Properties>`;
+    const inBox = text(`Nome: ${NAME}`, '1) Um?', '____', '2) Dois?', '____');
+    const before = await wordOf(
+      line(run('Nome: ') + gone) + line(run('Mãe: ') + field) + line(box(inBox, 60)),
+      { parts: { 'docProps/custom.xml': custom } },
+    );
+    const second = (await questionsOfWord(before)).find(({ number }) => number === 2)!.at;
+    const { file } = await after(before, { do: 'take', questions: [second] }, { do: 'clean' });
+    expect(await holding(file)).toEqual([]);
+    // What went out of the box went out of both of its copies.
+    expect(await partOf(file, DOCUMENT)).not.toContain('Dois?');
+  });
   it('has no name that was written by hand either', async () => {
     const byHand = text(
       `Nome: ${NAME}   Turma: 7º A`,
@@ -833,6 +1037,14 @@ describe('a figure', () => {
     expect(await seen(over)).toMatch(/b\) O rio \[Balança\] 3\) Fim\?$/u);
     expect((await figuresOfWord(over))[1]).toMatchObject({ isBeside: false, wide: 40, tall: 20 });
   });
+  it('is changed once in a box of text, which stays as it is, and is not put in itself', async () => {
+    const boxed = await wordOf(
+      line(box(text('Veja:') + line(figure('Selo', 20, 10)), 60)) + text('Fim'),
+    );
+    const after = await does(boxed, { do: 'size-figure', figure: 1, by: 1.5 });
+    expect((await figuresOfWord(after))[0]).toMatchObject({ wide: 30, tall: 15 });
+    expect(await partOf(after, DOCUMENT)).toContain(`<wp:extent cx="${160 * 36_000}"`);
+  });
   it('is made larger and smaller with its shape, and no wider than the words', async () => {
     const before = await exam();
     const sizes = async (figure: number, by: number) => {
@@ -918,6 +1130,15 @@ describe('how it looks', () => {
     const again = await does(after, { do: 'dress', lines: ['2'], looks: { isOnNewPage: true } });
     expect(await xmlOf(again)).toContain('<w:pPr><w:pageBreakBefore/></w:pPr>');
   });
+  it('keeps a figure that is over it when it is not on a new page any more', async () => {
+    const paper = '<w:r><w:br w:type="page"/></w:r>';
+    const before = await wordOf(
+      text('1) Um?', '____') + line(figure('Mapa') + paper) + text('2) Dois?', '____'),
+    );
+    const after = await does(before, { do: 'dress', lines: ['4'], looks: { isOnNewPage: false } });
+    expect(await figuresIn(after)).toEqual(['Mapa']);
+    expect(await xmlOf(after)).not.toContain('w:type="page"');
+  });
   it('is a list that Word marks, without what marked it by hand, and is not one any more', async () => {
     const before = await wordOf(
       text('Materiais:', '- lápis', '- papel', '1) Um?', 'a) sim', 'b) não'),
@@ -963,6 +1184,13 @@ describe('how it looks', () => {
     const after = await made.file.arrayBuffer();
     expect(await faultsIn(after)).toEqual([]);
     expect(await wordsIn(after)).toEqual(['1.lápis']);
+    const both = (await changeWord(before, [
+      { do: 'list', lines: ['1'], kind: 'number' },
+      { do: 'clean' },
+    ])) as Changed;
+    expect(await partOf(await both.file.arrayBuffer(), '[Content_Types].xml')).toContain(
+      'PartName="/word/numbering.xml"',
+    );
     const names = (file: ArrayBuffer) => filesIn(file).map(({ name }) => name);
     expect(names(await (await goBack(after, made.back))!.arrayBuffer())).toEqual(names(before));
   });
@@ -991,6 +1219,27 @@ describe('how it looks', () => {
     });
     expect((await xmlOf(bare)).match(/w:leader="underscore" w:pos="9638"/gu)).toHaveLength(2);
     expect((await questionsOfWord(bare)).map(({ isSure }) => isSure)).toEqual([true, true]);
+  });
+  it('has no figure, and no way to answer, taken for a line to write on', async () => {
+    const held = await wordOf(
+      text('1) Veja.') + line(run('________') + floating('Mapa')) + text('', '2) Fim?', '____'),
+    );
+    for (const more of [1, -1])
+      expect(await figuresIn(await does(held, { do: 'rule', question: '1', more }))).toEqual([
+        'Mapa',
+      ]);
+    const ways = await wordOf(
+      text('1) Qual?') + listed(figure('A'), 4) + listed(figure('B'), 4) + text('2) Fim?', '____'),
+    );
+    for (const more of [2, -1])
+      expect(await figuresIn(await does(ways, { do: 'rule', question: '1', more }))).toEqual([
+        'A',
+        'B',
+      ]);
+    const drawn = await wordOf(text('1) Um?') + line(drawnLine('Linha', 150)) + text('2) Fim?'));
+    expect(await figuresIn(await does(drawn, { do: 'rule', question: '1', more: 2 }))).toHaveLength(
+      3,
+    );
   });
   it('is in two columns from the first question on, and in one again', async () => {
     const before = await wordOf(text('ESCOLA', 'Prova', '1) Um?', '____', '2) Dois?', '____'));
@@ -1021,6 +1270,12 @@ describe('how it looks', () => {
     const narrow = await does(wide, { do: 'columns', many: 2 });
     expect((await figuresOfWord(narrow))[0]).toMatchObject({ wide: 79, tall: 39 });
     expect((await xmlOf(narrow)).match(/<w:gridCol w:w="2233"/gu)).toHaveLength(2);
+    const school = await wordOf(table(['ESCOLA', 'Turma: 7A']) + text('1) Um?', '____'));
+    expect(await columns(await does(school, { do: 'columns', many: 2 }))).toEqual([
+      '1',
+      'Um?',
+      '2',
+    ]);
     const edges = await does(before, { do: 'edges', edges: { left: 10, right: 10 } });
     expect(await xmlOf(edges)).toMatch(
       /<w:pgMar w:top="850" w:right="567" w:bottom="850" w:left="567" w:header="708"/u,
@@ -1074,6 +1329,11 @@ describe('a table', () => {
     expect(await change(before, '3', 'column', 'out')).toEqual(['Verbos', 'a c', 'd f']);
     const none = { do: 'table', at: '8', what: 'row', to: 'out' } as const;
     expect(await changeWord(before, [none])).toBe('gone');
+  });
+  it('has a blank line, and no table, in the new cell beside one with a table in it', async () => {
+    const nested = await wordOf(table([`${table(['x', 'y'])}<w:p/>`, 'b']) + text('Fim'));
+    const after = await does(nested, { do: 'table', at: '4', what: 'row', to: 'after' });
+    expect((await partOf(after, DOCUMENT)).match(/<w:tbl>/gu)).toHaveLength(2);
   });
   it('goes out with its last row, and cells that are one over some rows go on so', async () => {
     const one = await wordOf(table(['a', 'b']) + text('Fim'));

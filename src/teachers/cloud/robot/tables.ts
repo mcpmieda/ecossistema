@@ -1,6 +1,17 @@
 import { numberAt } from './figures';
 import { lift } from './lifting';
-import { around, inside, own, putAfter, putBefore, setValue, valueOf, withoutIds } from './nodes';
+import {
+  all,
+  around,
+  inside,
+  made,
+  own,
+  putAfter,
+  putBefore,
+  setValue,
+  valueOf,
+  withoutIds,
+} from './nodes';
 
 /*
  * The rows and the columns of a table: one more, beside the one of a cell and looking as it, or one less. The others share
@@ -12,13 +23,10 @@ const cellsOf = (row: Element) => [...row.children].filter(({ localName }) => lo
 const spanOf = (cell: Element) => Number(valueOf(inside(inside(cell, 'tcPr'), 'gridSpan')) ?? 1);
 /** The same cell, without what is written in it. */
 function blankOf(cell: Element): Element {
-  const blank = cell.cloneNode(true) as Element;
-  const [first, ...others] = [...blank.children].filter(({ localName }) => localName !== 'tcPr');
-  others.forEach((one) => one.remove());
-  const words = first?.localName === 'p' ? [...first.children] : [];
-  words.filter(({ localName }) => localName !== 'pPr').forEach((one) => one.remove());
-  withoutIds(blank);
-  return blank;
+  const copyOf = (one: Element | undefined) => (one ? [one.cloneNode(true) as Element] : []);
+  const line = copyOf(inside(inside(cell, 'p'), 'pPr'));
+  line.flatMap((one) => all(one, 'sectPr')).forEach((one) => one.remove());
+  return made(cell, 'tc', {}, [...copyOf(inside(cell, 'tcPr')), made(cell, 'p', {}, line)]);
 }
 const isGoingOn = (cell: Element | undefined) => {
   const merge = inside(inside(cell, 'tcPr'), 'vMerge');
@@ -75,7 +83,10 @@ function setWidth(node: Element, wide: number): void {
   const { name } = [...node.attributes].find(({ localName }) => localName === 'w')!;
   node.setAttributeNS(node.namespaceURI, name, String(Math.round(wide)));
 }
-const columnsOf = (table: Element) => [...(inside(table, 'tblGrid')?.children ?? [])];
+const columnsOf = (table: Element) =>
+  [...(inside(table, 'tblGrid')?.children ?? [])].filter(
+    ({ localName }) => localName === 'gridCol',
+  );
 const wideOf = (table: Element) =>
   columnsOf(table).reduce((sum, one) => sum + numberAt(one, 'w'), 0);
 /** Gives the columns all of this width, each as much more, or less, as the others. */

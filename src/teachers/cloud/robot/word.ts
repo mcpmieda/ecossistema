@@ -1,5 +1,5 @@
-import { hasFigure } from './blocks';
 import { ABOUT, cleanAbout, cleanWords } from './cleaning';
+import { hasFigure } from './drawn';
 import { bringHome, sectionOf } from './figures';
 import { headIn, setHead, type HeadField, type HeadName } from './heading';
 import { column, edge, ruleUnder, type Edges } from './layout';
@@ -7,12 +7,14 @@ import { dress, enlist, sizesIn, type ListKind, type Looks, type Sizes } from '.
 import { carry, clear, isOnlyFor, type Carried, type WordProblem } from './moving';
 import { around } from './nodes';
 import {
+  boxesIn,
   freshNumbering,
   HEADS,
   linesIn,
   listsOf,
   NUMBERING,
   pagesOf,
+  pairUp,
   textOf,
   withPages,
   type Line,
@@ -129,6 +131,7 @@ class Work {
   cleaned = 0;
   hasListed = false;
   private readonly figures: readonly Element[];
+  private readonly boxes: ReturnType<typeof boxesIn>;
   private readonly sizes: Sizes;
 
   constructor(
@@ -138,6 +141,7 @@ class Work {
     private readonly ends: ReadonlyMap<Element, Element>,
   ) {
     this.figures = figuresIn(page.xml);
+    this.boxes = boxesIn(page.xml);
     this.sizes = sizesIn(beside.styles);
   }
   /** A line of the file as it was given, when it is still there. */
@@ -154,6 +158,7 @@ class Work {
     if (order.do === 'take' || order.do === 'move' || order.do === 'number')
       return this.settles(order);
     const problem = this.writes(order);
+    pairUp(this.boxes);
     this.open = look(this.open, this.ends);
     return problem;
   }
@@ -228,6 +233,7 @@ class Work {
     const done = carry(this.open, order, this.lineAt);
     if (typeof done === 'string') return done;
     this.told.push(settle(this.open, done));
+    pairUp(this.boxes);
     this.open = look(this.open, this.ends);
     const next = setTotal(this.open, sum);
     if (next) this.total = [this.total?.[0] ?? next[0], next[1]];
@@ -268,9 +274,11 @@ export async function changeWord(
   const lists = await listsOf(file);
   // The first list of a document brings with it where they are told of.
   const fresh = !lists && has('list') ? await freshNumbering(file) : [];
+  const abouts = has('clean') ? await pagesOf(file, ABOUT) : [];
   const beside = {
     heads: has('head') || has('clean') ? await pagesOf(file, HEADS) : [],
-    abouts: [...fresh, ...(has('clean') ? await pagesOf(file, ABOUT) : [])],
+    // Each of them once: what is told in one copy would be lost with the other.
+    abouts: [...fresh, ...abouts.filter(({ name }) => !fresh.some((one) => one.name === name))],
     styles: has('dress') ? ((await pagesOf(file, STYLES))[0]?.xml ?? null) : null,
   };
   const numbering = lists ?? fresh.find(({ name }) => name === NUMBERING)?.xml ?? null;

@@ -46,6 +46,9 @@ const about = (name: string) => `<wp:docPr id="${(ids += 1)}" name="${name}"/>`;
 /** A figure between the letters, so many millimetres wide and tall. */
 export const figure = (name: string, wide = 60, tall = 30) =>
   `<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${wide * MM}" cy="${tall * MM}"/>${about(name)}<wp:cNvGraphicFramePr/>${picture(wide, tall)}</wp:inline></w:drawing></w:r>`;
+/** A line that is drawn, so many millimetres long or, with `tall`, standing. */
+export const drawnLine = (name: string, wide: number, tall = 0) =>
+  `<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${wide * MM}" cy="${tall * MM}"/>${about(name)}<wp:cNvGraphicFramePr/><a:graphic><a:graphicData uri="http://schemas.microsoft.com/office/word/2010/wordprocessingShape"><wps:wsp><wps:cNvCnPr/><wps:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${wide * MM}" cy="${tall * MM}"/></a:xfrm><a:prstGeom prst="line"><a:avLst/></a:prstGeom><a:ln w="9525"><a:solidFill><a:srgbClr val="000000"/></a:solidFill></a:ln></wps:spPr><wps:bodyPr/></wps:wsp></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`;
 const FLOATS =
   'distT="0" distB="0" distL="114300" distR="114300" simplePos="0" relativeHeight="2" behindDoc="0" locked="0" layoutInCell="1" allowOverlap="1"';
 const placed = (down: number, wide: number, tall: number, side = 'right') =>
@@ -53,6 +56,9 @@ const placed = (down: number, wide: number, tall: number, side = 'right') =>
 /** A figure at the right of the words, so many millimetres under the top of its paragraph. */
 export const floating = (name: string, down = 0, wide = 40, tall = 25) =>
   `<w:r><w:drawing><wp:anchor ${FLOATS}>${placed(down, wide, tall)}${about(name)}<wp:cNvGraphicFramePr/>${picture(wide, tall)}</wp:anchor></w:drawing></w:r>`;
+/** One that is behind the words of all of the page. */
+export const behind = (name: string) =>
+  floating(name, 0, 150, 200).replace('behindDoc="0"', 'behindDoc="1"');
 /** A box of text, which Word writes twice. */
 export const box = (content: string, tall = 22) =>
   `<w:r><mc:AlternateContent><mc:Choice Requires="wps"><w:drawing><wp:anchor ${FLOATS}>${placed(0, 160, tall, 'left')}${about('Caixa')}<wp:cNvGraphicFramePr/><a:graphic><a:graphicData uri="http://schemas.microsoft.com/office/word/2010/wordprocessingShape"><wps:wsp><wps:cNvSpPr txBox="1"/><wps:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${160 * MM}" cy="${tall * MM}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:ln w="9525"><a:solidFill><a:srgbClr val="000000"/></a:solidFill></a:ln></wps:spPr><wps:txbx><w:txbxContent>${content}</w:txbxContent></wps:txbx><wps:bodyPr/></wps:wsp></a:graphicData></a:graphic></wp:anchor></w:drawing></mc:Choice><mc:Fallback><w:pict><v:shape id="c${(ids += 1)}" style="position:absolute;width:450pt;height:60pt"><v:textbox><w:txbxContent>${content}</w:txbxContent></v:textbox></v:shape></w:pict></mc:Fallback></mc:AlternateContent></w:r>`;

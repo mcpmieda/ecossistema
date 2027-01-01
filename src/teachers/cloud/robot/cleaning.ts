@@ -1,7 +1,7 @@
-import { headIn, setHead } from './heading';
+import { setHead } from './heading';
 import { blankFor, mergedIn, unlink } from './merging';
 import { all, around, own } from './nodes';
-import type { Page } from './pages';
+import { bothOf, type Page } from './pages';
 
 /*
  * Nothing of a student in a document, for it to go to somebody else or to be the beginning of another: what the list of the
@@ -12,14 +12,15 @@ import type { Page } from './pages';
 export function cleanWords(pages: readonly Document[], over: readonly Element[]): number {
   const fields = pages.flatMap((page) => mergedIn(page));
   for (const field of fields) unlink(field);
-  const names = headIn(over).filter(({ name, value }) => name === 'student' && value);
-  if (names.length) setHead(over, 'student', blankFor('MERGEFIELD NOME'));
-  return fields.length + names.length;
+  // What was taken out with the changes being followed is not seen, and is still written there.
+  for (const line of over.flatMap(bothOf))
+    for (const gone of [...all(line, 'del'), ...all(line, 'moveFrom')]) gone.remove();
+  return fields.length + setHead(over, 'student', blankFor('MERGEFIELD NOME'), true);
 }
 
 /** What a file tells of itself, and where it says which list fills it. */
 export const ABOUT =
-  /^(?:\[Content_Types\]\.xml|_rels\/\.rels|docProps\/(?:core|app)\.xml|word\/settings\.xml|word\/_rels\/settings\.xml\.rels)$/u;
+  /^(?:\[Content_Types\]\.xml|_rels\/\.rels|docProps\/(?:core|app|custom)\.xml|word\/settings\.xml|word\/_rels\/settings\.xml\.rels)$/u;
 /** Word takes the title from the first line, and the titles of its parts from the title. */
 const TOLD = new Set(['title', 'subject', 'description', 'keywords', 'category', 'Manager']);
 /** Takes out the list, the picture of the first page and what was said of the file; gives the parts that go with them. */
@@ -50,5 +51,9 @@ export function cleanAbout(abouts: readonly Page[]): string[] {
     const isTitle = one.localName === 'lpstr' && around(one, 'TitlesOfParts') !== null;
     if (isTitle || TOLD.has(one.localName)) one.textContent = '';
   }
+  // The ones of the school that tell who may open it stay.
+  for (const one of these('docProps/custom.xml', 'property'))
+    if (!own(one, 'name')?.startsWith('MSIP_'))
+      for (const value of one.children) if (/str$/u.test(value.localName)) value.textContent = '';
   return gone;
 }

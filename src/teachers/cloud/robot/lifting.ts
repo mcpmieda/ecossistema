@@ -1,3 +1,5 @@
+import { drawnIn, isBackdrop } from './drawn';
+import { takenOut } from './figures';
 import { all, around, inside, made, own, putBefore, putIn } from './nodes';
 
 /*
@@ -29,12 +31,14 @@ export const isTied = (blocks: readonly Element[]): boolean => {
 };
 /** As low as a line may be. */
 const LOW = { before: '0', after: '0', line: '20', lineRule: 'exact' };
-/** What tells how the pages before it are stays in a paragraph of its own. */
-function keepSection(block: Element): void {
-  const section = all(block, 'sectPr')[0];
-  if (block.localName !== 'p' || !section) return;
-  const looks = made(block, 'pPr', {}, [made(block, 'spacing', LOW), section]);
-  putBefore(block, [made(block, 'p', {}, [looks])]);
+/** What tells how the pages before it are, and what is drawn behind them, stays in a paragraph of its own. */
+function keepPage(block: Element): void {
+  if (block.localName !== 'p') return;
+  const sections = all(block, 'sectPr').slice(0, 1);
+  const drawn = drawnIn(block).filter((one) => isBackdrop(one) && around(one, 'p') === block);
+  if (!sections.length && !drawn.length) return;
+  const looks = made(block, 'pPr', {}, [made(block, 'spacing', LOW), ...sections]);
+  putBefore(block, [made(block, 'p', {}, [looks, ...drawn.map(takenOut)])]);
 }
 /** A cell, or a box of text, ends with a paragraph, and a table has a row: with nothing left, they are filled or go. */
 function tidy(place: Element): void {
@@ -58,7 +62,7 @@ export function lift(blocks: readonly Element[]): void {
   const [first] = blocks;
   // In a table, what goes between the rows is of the table.
   for (const { node, pair } of ends) if (!here.has(pair)) putBefore(first!, [node]);
-  blocks.forEach(keepSection);
+  blocks.forEach(keepPage);
   const places = new Set(blocks.map((block) => block.parentElement!));
   blocks.forEach((block) => block.remove());
   places.forEach(tidy);

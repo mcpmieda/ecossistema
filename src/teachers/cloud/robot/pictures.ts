@@ -1,4 +1,4 @@
-import { hasFigure } from './blocks';
+import { drawnIn, isFigure } from './drawn';
 import { numberAt, putAtStart, takenOut, wideOf } from './figures';
 import { lift } from './lifting';
 import { all, around, inside, made, own, putAfter, putBefore, putIn } from './nodes';
@@ -13,18 +13,24 @@ export type Side = 'left' | 'center' | 'right';
 export type Spot = { readonly to: 'before' | 'after' | 'beside'; readonly side?: Side };
 
 const FIGURES = new Set(['drawing', 'pict', 'object']);
-/** A box of text alone is not one, and neither is what is written again for older programs. */
-const isFigure = (node: Element) =>
-  !around(node, 'Fallback') &&
-  (!all(node, 'txbxContent').length || ['pic', 'imagedata'].some((name) => all(node, name).length));
-/** All of them, in their order. */
+/** A box of text alone is not one, and a figure in it is another. */
+const isSeen = (node: Element) => {
+  const isInBox = (one: Element) => node.contains(around(one, 'txbxContent'));
+  const pictures = [...all(node, 'pic'), ...all(node, 'imagedata')];
+  return (
+    isFigure(node) && (!all(node, 'txbxContent').length || pictures.some((one) => !isInBox(one)))
+  );
+};
+const seenIn = (place: Document | Element): Element[] =>
+  all(place, '*').filter((node) => FIGURES.has(node.localName) && isSeen(node));
+/** All of them, in their order, without what is written again for older programs. */
 export const figuresIn = (place: Document | Element): Element[] =>
-  all(place, '*').filter((node) => FIGURES.has(node.localName) && isFigure(node));
+  seenIn(place).filter((node) => !around(node, 'Fallback'));
 /** The figure and, in a box of text, the same one as it is written again. */
 function alikes(figure: Element): Element[] {
   const [own, other] = bothOf(around(figure, 'p')!);
   const nth = figuresIn(own!).indexOf(figure);
-  const again = other && all(other, '*').filter((node) => FIGURES.has(node.localName))[nth];
+  const again = other && seenIn(other)[nth];
   return again ? [figure, again] : [figure];
 }
 
@@ -83,7 +89,9 @@ export function resize(figure: Element, by: number, section: Element | undefined
   const most = mostIn(section);
   const times = Math.min(Math.max(by, LEAST / wide), Math.max(most / wide, 1));
   for (const one of alikes(figure)) {
-    const whole = around(one, 'AlternateContent') ?? one;
+    // Written in two ways itself, and not the box that it may be in.
+    const way = one.parentElement?.localName === 'Choice' ? one.parentElement.parentElement : null;
+    const whole = way ?? one;
     scaleShapes(whole, times);
     scaleStyles(whole, times);
   }
@@ -97,7 +105,8 @@ export function fitFigure(figure: Element, section: Element | undefined): void {
 
 /** A paragraph with nothing else in it goes with its figure. */
 function tidyUp(paragraph: Element): void {
-  const isBare = !textOf(paragraph).trim() && !hasFigure(paragraph) && !all(paragraph, 'br').length;
+  const isBare =
+    !textOf(paragraph).trim() && !drawnIn(paragraph).length && !all(paragraph, 'br').length;
   if (isBare) lift([paragraph]);
 }
 export function takeFigure(figure: Element): void {
@@ -161,7 +170,7 @@ function beside(frame: Element, side: Side): Element {
 export function putFigure(figure: Element, like: Element, { to, side }: Spot): boolean {
   const frame = all(figure, 'inline')[0] ?? all(figure, 'anchor')[0];
   const old = around(figure, 'p')!;
-  if (!frame) return false;
+  if (!frame || figure.contains(like)) return false;
   const looks = inside(old, 'pPr');
   const run = takenOut(figure);
   // Written again for older programs, it would be in another place for them.

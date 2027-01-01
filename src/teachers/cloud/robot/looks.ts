@@ -1,3 +1,4 @@
+import { drawnIn } from './drawn';
 import { all, around, inside, made, own, putFirst, putIn, valueOf } from './nodes';
 import { bothOf, piecesOf, replace, textOf } from './pages';
 
@@ -26,7 +27,8 @@ export type Looks = {
 /** In the order Word asks for, which it takes for broken when it is another. */
 const OF_WORDS = (
   'rStyle rFonts b bCs i iCs caps smallCaps strike dstrike outline shadow emboss imprint noProof snapToGrid vanish ' +
-  'webHidden color spacing w kern position sz szCs highlight u effect bdr shd fitText vertAlign rtl cs em lang'
+  'webHidden color spacing w kern position sz szCs highlight u effect bdr shd fitText vertAlign rtl cs em lang ' +
+  'eastAsianLayout specVanish oMath rPrChange'
 ).split(' ');
 const OF_LINE = (
   'pStyle keepNext keepLines pageBreakBefore framePr widowControl numPr suppressLineNumbers pBdr shd tabs ' +
@@ -94,7 +96,9 @@ function runsAt(paragraph: Element, start: number, stop: number): Element[] {
     const [from, to] = [at, at + text.length];
     at = to;
     const run = around(node, 'r');
-    if (!run || to <= start || from >= stop) continue;
+    // What is in an equation looks as Word has it.
+    if (!run || run.namespaceURI !== paragraph.namespaceURI || to <= start || from >= stop)
+      continue;
     if (!isFixed) cut(node, Math.min(stop, to) - from, Math.max(start, from) - from);
     runs.add(around(node, 'r')!);
   }
@@ -180,7 +184,7 @@ function dropBreak(paragraph: Element): void {
   const isPage = (one: Element | undefined) => own(one, 'type') === 'page';
   const over = paragraph.previousElementSibling;
   const last = over ? all(over, 'br').reverse().find(isPage) : undefined;
-  const isBare = over && !textOf(over).trim();
+  const isBare = over && !textOf(over).trim() && !drawnIn(over).length;
   if (last) {
     last.remove();
     if (isBare && !all(over, 'sectPr').length) over.remove();

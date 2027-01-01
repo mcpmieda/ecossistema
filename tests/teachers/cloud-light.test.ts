@@ -68,6 +68,27 @@ it('has its pictures as small as it takes, and everything else as it was', async
   expect(await partOf(after, '[Content_Types].xml')).toContain(
     '<Override PartName="/word/media/image1.png" ContentType="image/jpeg"/></Types>',
   );
+  // Told of once, also where the program that made it told of it already.
+  const told = await withParts(
+    before,
+    new Map([
+      [
+        '[Content_Types].xml',
+        (await partOf(before, '[Content_Types].xml')).replace(
+          '</Types>',
+          '<Override PartName="/word/media/image1.png" ContentType="image/png"/></Types>',
+        ),
+      ],
+    ]),
+  );
+  const again = await lightCopy(
+    await told.arrayBuffer(),
+    100 * KB,
+    drawing((side) => side * 50),
+  );
+  expect(
+    (await partOf(await again!.arrayBuffer(), '[Content_Types].xml')).match(/image1\.png/gu),
+  ).toHaveLength(1);
   expect((await faultsIn(after)).filter((one) => !one.includes('image2.emf'))).toEqual([]);
   expect(open).toBe(0);
 });

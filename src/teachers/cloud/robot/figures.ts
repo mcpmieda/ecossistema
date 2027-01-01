@@ -1,3 +1,4 @@
+import { isFigure } from './drawn';
 import type { Question } from './exam';
 import { all, around, inside, made, own, putAfter, putFirst } from './nodes';
 import { textOf } from './pages';
@@ -49,7 +50,8 @@ const floatingIn = (block: Element): Floating[] =>
   all(block, 'anchor').flatMap((node) => {
     const place = inside(node, 'positionV');
     const offset = inside(place, 'posOffset');
-    if (!offset || own(place, 'relativeFrom') !== 'paragraph') return [];
+    const isOfPage = !isFigure(around(node, 'drawing') ?? node);
+    if (!offset || isOfPage || own(place, 'relativeFrom') !== 'paragraph') return [];
     return [
       {
         node,

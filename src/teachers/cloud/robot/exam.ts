@@ -1,4 +1,6 @@
+import { isCard } from './card';
 import { besideOf, Blocks, LINES, type Block } from './blocks';
+import { hasFigure, isDrawnUp } from './drawn';
 import { all } from './nodes';
 import { citedIn } from './notices';
 import { listsIn, type Start } from './starts';
@@ -38,6 +40,7 @@ const CLOSING = new RegExp(
   String.raw`^\W*${any(
     'boa (?:prova|sorte|avalia)|bo[mn]s? (?:desempenho|trabalho|estudo)|sucesso|que deus',
     String.raw`gabarito|cart[ãa]o|folha de resp|refer[êe]ncias|assinatura|fim[\s.!]*$`,
+    'recebi|recibo|ciente|ci[êe]ncia d|comprovante',
   )}`,
   'iu',
 );
@@ -45,6 +48,16 @@ const CLOSING = new RegExp(
 const SOURCE =
   /^\W*(?:dispon[íi]vel|fonte|acesso|adaptad[oa]|extra[íi]d[oa]|retirad[oa])(?!\p{L})/iu;
 const TITLE = /^\W*texto(?!\p{L})/iu;
+/** What is still to be done after the ways to answer: "Justifique sua resposta". */
+const GOES_ON =
+  /^\W*(?:justifi|explique|pinte|colora|circule|risque|sublinhe|copie|reescreva|corrija|desenhe|complete)/iu;
+/** A question that is about something one looks at. */
+const LOOKS_AT =
+  /tirinha|charge|cartum|quadrinho|imagem|imagens|figura|gravura|ilustra|gr[áa]fico|mapa|foto|cartaz|an[úu]ncio|desenho/iu;
+/** The same, or something one reads, which may come as a picture too. */
+const LOOKS_OVER = new RegExp(`${LOOKS_AT.source}|texto|poema|trecho`, 'iu');
+/** "Observe a charge a seguir.": what only tells to look at it. */
+const LEADS = /^\W*(?:observe|leia|veja|analise|considere|examine|olhe)(?!\p{L}).{0,120}$/iu;
 
 /** Whether it says that it is for other questions than this one. */
 function isOfOthers(text: string, number: number): boolean {
@@ -61,6 +74,16 @@ const nextIn = (under: readonly Block[], number: number): number =>
     return isForSome || !under.slice(at).some(({ kind }) => kind === 'answer');
   });
 const isBare = ({ kind }: Block) => kind === 'blank' || kind === 'break';
+/** "- - - - -", where the paper is cut. */
+const CUT = /^[\s✂]*(?:[-–—]\s*){8,}[\s✂]*$/u;
+/** Where the page ends with what is of no question, in an exam of so many. */
+const closesAt = (under: readonly Block[], many: number): number =>
+  under.findIndex(({ node, text }, at) => {
+    if (CLOSING.test(text) || CUT.test(text)) return true;
+    // Right under what is asked, a table of numbers is to be filled in.
+    const isApart = under.slice(0, at).some((one) => one.kind === 'answer' || isBare(one));
+    return isApart && node.localName === 'tbl' && isCard(node, many);
+  });
 /** After the last one, the page goes on with something else after a blank line. */
 function lastIn(near: readonly Block[]): number {
   const end = near.findIndex(
@@ -74,17 +97,44 @@ function underTitles(near: readonly Block[]): number {
   while (end > 0 && (isBare(near[end - 1]!) || TITLE.test(near[end - 1]!.text))) end -= 1;
   return end;
 }
+const letterOf = ({ text, mark }: Block) =>
+  /^\s*\(?\s*([a-e])\s*[).–—-]/iu.exec(mark || text)?.[1]?.toLowerCase();
+/** What is right under the ways to answer and is still of the question: where its text came from, what more is to be done
+ * and what to do it on, and a figure that is drawn beside them. */
+function goesOn(near: readonly Block[], answered: number): number {
+  let end = answered;
+  // The last way to answer may be a figure, and not words.
+  const last = near[end - 1];
+  if (last && near[end]?.kind === 'figure' && letterOf(last) && !/[\p{L}\d]{2}/u.test(last.text))
+    end += 1;
+  for (;;) {
+    const at = near.findIndex((one, place) => place >= end && !isBare(one));
+    const [next, over] = [near[at], near[end - 1]];
+    if (!next) return end;
+    const isFigure =
+      next.kind === 'figure' && (isDrawnUp(next.node) || GOES_ON.test(over?.text ?? ''));
+    const isNear = at === end && SOURCE.test(next.text);
+    if (!isFigure && !isNear && !GOES_ON.test(next.text)) return end;
+    end = at + 1;
+  }
+}
+/** With its letters beginning again after some words, it may be two: one of them without its number. */
+function isTwice(own: readonly Block[]): boolean {
+  const letters = own.map(letterOf);
+  const second = letters.indexOf('b');
+  const again = letters.indexOf('a', second + 1);
+  return second > 0 && again > 0 && own.slice(second, again).some(({ kind }) => kind === 'text');
+}
 /** How many of the blocks under the first one of a question are of it; `isFilled`, when that one has where to answer. */
-function lengthIn(under: readonly Block[], number: number, isFilled: boolean, isLast: boolean) {
-  const closes = isLast ? under.findIndex(({ text }) => CLOSING.test(text)) : -1;
+function lengthIn(under: readonly Block[], number: number, isFilled: boolean, last: number) {
+  const isLast = last > 0;
+  const closes = isLast ? closesAt(under, last) : -1;
   const stop = closes < 0 ? nextIn(under, number) : closes;
   const near = stop < 0 ? under : under.slice(0, stop);
   let end = near.reduce((last, { kind }, at) => (kind === 'answer' ? at + 1 : last), 0);
   if (end > 0 || isFilled) {
-    // The last way to answer may be a figure, and not words.
-    if (near[end]?.kind === 'figure' && /^\W*[a-e]\W*$/iu.test(near[end - 1]?.text ?? '')) end += 1;
-    while (near[end] && SOURCE.test(near[end]!.text)) end += 1;
-    return { length: end, isSure: true };
+    end = goesOn(near, end);
+    return { length: end, isSure: !isTwice(near.slice(0, end)) };
   }
   if (isLast) end = lastIn(near);
   else end = stop < 0 ? near.length : underTitles(near);
@@ -126,7 +176,7 @@ function questionOf(around: Around, { number, start, digits }: Start): Question 
   const isFilled = LINES.test(blocks.wordsOf(start)) || lines.some(blocks.isToAnswer);
   const { length, isSure } =
     last < 0
-      ? lengthIn(under.map(blocks.of), number, isFilled, next < 0)
+      ? lengthIn(under.map(blocks.of), number, isFilled, next < 0 ? around.starts.length : 0)
       : { length: last + 1, isSure: true };
   const after = under.slice(length).findIndex((one) => !blocks.isBlank(one));
   return {
@@ -150,26 +200,63 @@ function introOf(around: Around, over: readonly Element[], number: number): read
   while (from > 0 && TITLE.test(textAt(from - 1))) from -= 1;
   return over.slice(from);
 }
-/** With what is over it, which the questions before it did not take. */
-function withAbove(around: Around, one: Question, others: readonly Question[]): Question {
+/** A figure right over the first question, which it looks at: another one there is of the school. */
+function figureOver(around: Around, over: readonly Element[], one: Question): readonly Element[] {
+  const blocks = over.map(around.blocks.of);
+  let from = blocks.length;
+  const isOfIt = ({ kind, text }: Block) =>
+    kind !== 'text' || SOURCE.test(text) || LEADS.test(text);
+  while (from > 0 && isOfIt(blocks[from - 1]!)) from -= 1;
+  const own = over.slice(from);
+  const some = blocks.slice(from);
+  const isSeen = LOOKS_AT.test(textIn(around, one)) || some.some(({ text }) => LEADS.test(text));
+  return isSeen && some.some(({ kind }) => kind === 'figure') ? own : [];
+}
+const textIn = ({ blocks }: Around, one: Question) =>
+  one.blocks.map((block) => blocks.of(block).text).join('\n');
+/** What is over each question of a part, which the ones before it did not take. */
+function overIn(around: Around, one: Question, others: readonly Question[]): readonly Element[] {
   const beside = besideOf(one.blocks[0]!);
   const over = beside.slice(0, beside.indexOf(one.blocks[0]!));
   const taken = Math.max(
     ...others.map(({ blocks, blanks }) => over.indexOf(blanks.at(-1) ?? blocks.at(-1)!)),
   );
   const above = over.slice(taken + 1);
-  const isNext = taken >= 0 && !above.some((block) => holds(around, block));
-  const all = (isNext ? above : introOf(around, over, one.number)).map(around.blocks.of);
+  if (taken >= 0 && !above.some((block) => holds(around, block))) return above;
+  const intro = introOf(around, over, one.number);
+  return intro.length || taken >= 0 ? intro : figureOver(around, over, one);
+}
+/** Of which questions what is over one of them is, as far as it is known: the ones it says or, of a figure, the next one
+ * and the ones after it that look at it too. */
+function ownersOf(around: Around, one: Question, after: readonly Question[]): readonly number[] {
+  const all = one.above.map(around.blocks.of);
   const cited = all.flatMap(({ text }) => citedIn(text).flatMap(({ numbers }) => numbers));
-  const isOnlyFigure =
-    all.some(({ kind }) => kind === 'figure') &&
-    all.every(({ kind, text }) => kind !== 'text' || SOURCE.test(text));
-  const isOfIt = isOnlyFigure || all.some(({ text }) => NEXT_ONE.test(text));
-  return {
+  if (cited.length) return cited;
+  if (all.some(({ text }) => NEXT_ONE.test(text))) return [one.number];
+  const isOfFigure = ({ kind, text }: Block) =>
+    kind !== 'text' || SOURCE.test(text) || LEADS.test(text);
+  if (!all.some(({ kind }) => kind === 'figure') || !all.every(isOfFigure)) return [];
+  const isOther = (next: Question) =>
+    next.above.length > 0 || next.blocks.some(hasFigure) || !LOOKS_OVER.test(textIn(around, next));
+  const end = after.findIndex(isOther);
+  return [one, ...after.slice(0, end < 0 ? undefined : end)].map(({ number }) => number);
+}
+/** The questions of a part with what is over each. Beside a figure that nobody knows whose it is, none of them is sure. */
+function withAbove(
+  around: Around,
+  part: readonly Question[],
+  every: readonly Question[],
+): Question[] {
+  const over = part.map((one) => ({ ...one, above: overIn(around, one, every) }));
+  const all = over.map((one, at) => ({
     ...one,
-    above: all.map(({ node }) => node),
-    aboveOf: cited.length || !isOfIt ? cited : [one.number],
-  };
+    aboveOf: ownersOf(around, one, over.slice(at + 1)),
+  }));
+  const isLost = (one: Question | undefined) =>
+    one !== undefined && !one.aboveOf.length && one.above.some(hasFigure);
+  return all.map((one, at) =>
+    isLost(one) || isLost(all[at + 1]) ? { ...one, isSure: false } : one,
+  );
 }
 
 /** `ends`: the last line of a question, by its first one, when it is known and is not to be worked out. */
@@ -182,5 +269,5 @@ export function examIn(
   const lists = listsIn(blocks);
   const around = { blocks, starts: lists.flat().map(({ start }) => start), ends };
   const parts = lists.map((list) => list.map((one) => questionOf(around, one)));
-  return parts.map((part) => part.map((one) => withAbove(around, one, parts.flat())));
+  return parts.map((part) => withAbove(around, part, parts.flat()));
 }

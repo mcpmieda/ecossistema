@@ -43,8 +43,9 @@ export function mergedIn(place: Element | Document): Field[] {
       field.parts.push(node);
       field.isCode = false;
       if (step === 'end') close();
-    } else if (node.localName === 'instrText') {
-      field.code += node.textContent;
+    } else if (/^(?:instrText|delInstrText|delText)$/u.test(node.localName)) {
+      // What was taken out of it, and is still written in the file, goes with it.
+      if (node.localName === 'instrText') field.code += node.textContent;
       field.parts.push(node);
     } else if (node.localName === 't') (field.isCode ? field.parts : field.letters).push(node);
   }

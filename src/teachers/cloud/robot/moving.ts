@@ -116,7 +116,7 @@ export function carry(
   const questionAt = (at: string) => open.exam.flat().find(({ start }) => start === lineAt(at));
   if (order.do === 'number') return { parts: open.exam.map((part) => [...part]), left: [] };
   if (order.do === 'take') {
-    const gone = order.questions.map(questionAt);
+    const gone = [...new Set(order.questions)].map(questionAt);
     return gone.every((one) => one !== undefined) ? take(open, gone) : 'gone';
   }
   const [one, other] = [questionAt(order.question), questionAt(order.of)];

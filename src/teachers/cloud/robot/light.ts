@@ -105,7 +105,13 @@ export async function lightCopy(
 }
 /** Tells that they are JPEGs by now, whatever the ends of their names. */
 function asJpegs(types: string, names: readonly string[]): string {
-  const others = names.filter((name) => !/\.jpe?g$/iu.test(name));
-  const told = others.map((name) => `<Override PartName="/${name}" ContentType="image/jpeg"/>`);
-  return types.replace('</Types>', `${told.join('')}</Types>`);
+  const others = new Set(
+    names.filter((name) => !/\.jpe?g$/iu.test(name)).map((name) => `/${name}`),
+  );
+  const told = [...others].map((name) => `<Override PartName="${name}" ContentType="image/jpeg"/>`);
+  // Each part is told of once.
+  const less = types.replaceAll(/<Override\b[^>]*>/gu, (one) =>
+    others.has(/PartName="([^"]*)"/u.exec(one)?.[1] ?? '') ? '' : one,
+  );
+  return less.replace('</Types>', `${told.join('')}</Types>`);
 }

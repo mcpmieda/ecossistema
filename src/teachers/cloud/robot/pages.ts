@@ -282,6 +282,32 @@ export function bothOf(paragraph: Element): Element[] {
     ? [paragraph, other[one.indexOf(paragraph)]!]
     : [paragraph];
 }
+type Box = readonly [one: Element, other: Element];
+const shapeOf = (box: Element) =>
+  [
+    all(box, 'p').length,
+    all(box, 'tc').length,
+    ...all(box, 't').map((one) => one.textContent),
+  ].join('|');
+const isAlike = ([one, other]: Box) => shapeOf(one) === shapeOf(other);
+/** The boxes of text that say the same in the two ways they are written. */
+export const boxesIn = (xml: Document): Box[] =>
+  all(xml, 'AlternateContent').flatMap((both) => {
+    const [one, other] = ['Choice', 'Fallback'].map((name) => {
+      const way = inside(both, name);
+      return way ? all(way, 'txbxContent') : [];
+    }) as [Element[], Element[]];
+    const pairs = one.map((box, nth) => [box, other[nth]!] as const);
+    return one.length === other.length ? pairs.filter(isAlike) : [];
+  });
+/** Has them say the same again, after something went in or out of one of them. */
+export function pairUp(boxes: readonly Box[]): void {
+  for (const box of boxes.filter((each) => !isAlike(each))) {
+    const [one, other] = box;
+    [...other.children].forEach((old) => old.remove());
+    for (const next of one.children) other.appendChild(withoutIds(next.cloneNode(true) as Element));
+  }
+}
 /** A cell of a table, and a place of the document that says how its pages are, keep a paragraph, without a word. */
 const mustStay = (paragraph: Element) =>
   all(paragraph, 'sectPr').length > 0 ||

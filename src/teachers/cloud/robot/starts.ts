@@ -1,4 +1,5 @@
-import { hasFigure, type Blocks } from './blocks';
+import type { Blocks } from './blocks';
+import { hasFigure } from './drawn';
 import { all, around, inside, valueOf } from './nodes';
 
 /*
@@ -37,6 +38,8 @@ export type Start = {
   readonly isBold: boolean;
   /** It is surely one: there is where to answer under it, or how much it is worth. */
   readonly isAsked: boolean;
+  /** Which of the lists that go on without a break it is in: one that begins again in a question is of it. */
+  readonly run: number;
 };
 const WORTH = /\d[.,]\d+\s*(?:\)|\/|ponto|pt)|\d\s*pontos?(?!\p{L})/iu;
 const isBold = (paragraph: Element) => {
@@ -71,7 +74,7 @@ function startIn(blocks: Blocks, start: Element, at: number): Start | null {
   if (!mark) return null;
   const way = `${mark.way} ${start.parentElement?.localName}`;
   const isAsked = WORTH.test(blocks.wordsOf(start));
-  return { ...mark, way, start, at, isBold: isBold(start), isAsked };
+  return { ...mark, way, start, at, isBold: isBold(start), isAsked, run: 0 };
 }
 /** How well one goes after another, with what it costs to leave out the ones between them; nothing when it does not. */
 function follows(before: Start, next: Start, over: number, isBeside: boolean): number | null {
@@ -83,25 +86,45 @@ function follows(before: Start, next: Start, over: number, isBeside: boolean): n
   return step > 1 && step < 5 ? looks - step - over : null;
 }
 const worthOf = ({ isWeak, isAsked }: Start) => (isWeak ? 0.2 : 2) + (isAsked ? 1.5 : 0);
+/** What it costs to leave out the ones between two: little for a whole list, and much for a piece of one. */
+function costOf(
+  between: readonly Start[],
+  runs: ReadonlyMap<number, readonly Start[]>,
+  way: string,
+): number {
+  return [...new Set(between.map(({ run }) => run))].reduce((sum, run) => {
+    const all = runs.get(run)!;
+    const here = all.filter((one) => one.way === way && between.includes(one));
+    if (here.length === all.length && all[0]!.number === 1 && all.length > 1) return sum + 1;
+    return sum + here.reduce((cost, { isAsked }) => cost + (isAsked ? 3 : 0.5), 0);
+  }, 0);
+}
 /** How good the best list that ends in each of them is, and which one comes before it there. */
 type Best = { readonly score: number; readonly from: number };
-function bestTo(some: readonly Start[], best: readonly Best[], at: number): Best {
+/** How far back the one before another is looked for. */
+const BACK = 40;
+function bestTo(
+  some: readonly Start[],
+  runs: ReadonlyMap<number, readonly Start[]>,
+  best: readonly Best[],
+  at: number,
+): Best {
   const one = some[at]!;
   let most = { score: worthOf(one) + (one.number === 1 ? 1 : 0), from: -1 };
-  let over = 0;
-  for (let from = at - 1; from >= 0; from -= 1) {
-    const before = some[from]!;
-    const step = follows(before, one, over, from === at - 1) ?? -Infinity;
+  for (let from = at - 1; from >= Math.max(0, at - BACK); from -= 1) {
+    const over = costOf(some.slice(from + 1, at), runs, one.way);
+    const step = follows(some[from]!, one, over, from === at - 1) ?? -Infinity;
     const score = best[from]!.score + step + worthOf(one);
     if (score > most.score) most = { score, from };
-    if (before.way === one.way) over += before.isAsked ? 3 : 0.5;
   }
   return most;
 }
 /** The best list there is among them: the one that goes on for longer, in order and looking alike. */
 function listIn(some: readonly Start[]): Start[] {
+  const runs = new Map<number, Start[]>();
+  for (const one of some) runs.set(one.run, [...(runs.get(one.run) ?? []), one]);
   const best: Best[] = [];
-  for (const at of some.keys()) best.push(bestTo(some, best, at));
+  for (const at of some.keys()) best.push(bestTo(some, runs, best, at));
   const most = Math.max(...best.map(({ score }) => score));
   const list: Start[] = [];
   for (let at = best.findIndex(({ score }) => score === most); at >= 0; at = best[at]!.from)
@@ -109,6 +132,29 @@ function listIn(some: readonly Start[]): Start[] {
   return list;
 }
 
+/** "Numere:", "Relacione as colunas": a list is of it. */
+const LISTS = /:\s*$|(?:numere|relacione|associe|ligue|ordene|correspond|colunas?)/iu;
+/** Each with the list it goes on in, and without the ones of a list that is right under what asks for it. */
+function inRuns(blocks: Blocks, some: readonly Start[]): Start[] {
+  const all: Start[] = [];
+  let isInside = false;
+  for (const [nth, one] of some.entries()) {
+    const before = some[nth - 1];
+    const isNext = before !== undefined && before.at === one.at - 1;
+    const goesOn =
+      before !== undefined && before.way === one.way && one.number === before.number + 1;
+    isInside = isInside
+      ? isNext && goesOn
+      : isNext && one.number === 1 && LISTS.test(blocks.wordsOf(before.start));
+    if (!isInside) all.push({ ...one, run: runOf(all.at(-1), one) });
+  }
+  return all;
+}
+const runOf = (before: Start | undefined, one: Start): number => {
+  if (!before) return 0;
+  const goesOn = before.way === one.way && one.number === before.number + 1;
+  return goesOn ? before.run : before.run + 1;
+};
 /** Whether there is where to answer under some of them: instructions are numbered too. */
 const isAnswered = (blocks: Blocks, list: readonly Start[], until: number) =>
   blocks.paragraphs
@@ -117,12 +163,11 @@ const isAnswered = (blocks: Blocks, list: readonly Start[], until: number) =>
 /** The lists of questions: the best one and, before and after it, the ones of the other parts of the exam. */
 export function listsIn(blocks: Blocks): Start[][] {
   const { paragraphs } = blocks;
-  const some = paragraphs
-    .flatMap((one, at) => startIn(blocks, one, at) ?? [])
-    .map((one, nth, every): Start => {
-      const under = paragraphs.slice(one.at + 1, every[nth + 1]?.at);
-      return { ...one, isAsked: one.isAsked || under.some(blocks.isToAnswer) };
-    });
+  const found = paragraphs.flatMap((one, at) => startIn(blocks, one, at) ?? []);
+  const some = inRuns(blocks, found).map((one, nth, every): Start => {
+    const under = paragraphs.slice(one.at + 1, every[nth + 1]?.at);
+    return { ...one, isAsked: one.isAsked || under.some(blocks.isToAnswer) };
+  });
   const isPart = (list: readonly Start[], to: number, beside: Start) => {
     const isAfter = beside.at < list[0]!.at;
     if (isAfter && list[0]!.way === beside.way) return true;
