@@ -515,6 +515,14 @@ function Days({
   );
 }
 
+/** "35 aulas, 2 reservas", of the days in sight. */
+function toldOf(sight: readonly string[], { mine }: BookingsState): string {
+  const many = sight.filter(hasSchool).flatMap((day) => lessonsOn(weekdayOf(day))).length;
+  const lessons = many ? counted(many, 'aula') : 'Sem aula';
+  // Of the weeks gone by, and of the ones far ahead, it is not known here what is booked.
+  if (!sight.some(lendsOn)) return lessons;
+  return `${lessons}, ${counted(mine.filter(({ day }) => sight.includes(day)).length, 'reserva')}`;
+}
 /** What is in sight, with the ways to another week, to today and to the year, and beside them what closes next. */
 function AgendaHead({
   phone,
@@ -661,13 +669,6 @@ function Agenda({
   const today = TODAY.startsWith(String(SCHOOL.year)) ? days[placeIn(days, TODAY)]! : null;
   const isAway = today !== null && (day !== today || !isSeen(today));
   const sight = days.slice(line.first, line.first + line.inSight);
-  const many = sight.filter(hasSchool).flatMap((one) => lessonsOn(weekdayOf(one))).length;
-  const held = bookings.mine.filter((one) => sight.includes(one.day)).length;
-  const told = [
-    many ? counted(many, 'aula') : 'Sem aula',
-    // Of the weeks gone by, and of the ones far ahead, it is not known here.
-    ...(sight.some(lendsOn) ? [counted(held, 'reserva')] : []),
-  ].join(', ');
   const weekday = weekdayOf(day);
   const mark = markOn(day);
   const panel = picked && (
@@ -685,7 +686,7 @@ function Agenda({
         phone={phone}
         day={day}
         sight={sight}
-        told={told}
+        told={toldOf(sight, bookings)}
         line={line}
         isAway={isAway}
         works={works}

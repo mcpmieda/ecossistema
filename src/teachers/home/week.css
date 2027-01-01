@@ -918,3 +918,9 @@
     height: 44px;
   }
 }
+/* The narrowest phones: the title gives way, and what is beside it stays there. */
+@media (max-width: 410px) {
+  .tw-head .tr-letters {
+    font-size: 50px;
+  }
+}

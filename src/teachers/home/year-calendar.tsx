@@ -49,18 +49,29 @@ export type Line = {
   /** Said small, after it; with nothing more to say, it is blank. */
   detail: string;
 };
-/** What the school's calendar has in a month. A weekend in the middle breaks no row. */
+function lineOn(day: string): Line | null {
+  const mark = markOn(day);
+  if (!mark) return null;
+  const { kind, name, text } = mark;
+  const isNamed = text !== null && text !== name;
+  return {
+    from: day,
+    to: day,
+    kind,
+    text: text ?? name,
+    detail: isNamed ? name.toLowerCase() : '',
+  };
+}
+/** What the school's calendar has in some days. A weekend in the middle breaks no row. */
 export function marksIn(days: readonly string[]): Line[] {
   const lines: Line[] = [];
   let row: Line | null = null;
   for (const day of days) {
-    const mark = markOn(day);
-    if (!mark && isWeekend(day)) continue;
-    const text = mark?.text ?? mark?.name;
-    if (row && row.kind === mark?.kind && row.text === text) row.to = day;
+    const line = lineOn(day);
+    if (!line && isWeekend(day)) continue;
+    if (row && line && row.kind === line.kind && row.text === line.text) row.to = day;
     else {
-      const detail = mark && text !== mark.name ? mark.name.toLowerCase() : '';
-      row = mark && { from: day, to: day, kind: mark.kind, text: text!, detail };
+      row = line;
       if (row) lines.push(row);
     }
   }
