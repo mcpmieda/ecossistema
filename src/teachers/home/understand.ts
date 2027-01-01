@@ -134,6 +134,21 @@ const CLASS_SAID = [
   /\b(sexto|s[ée]timo|oitavo|nono|[6-9]º?)\s(a)(?=\s(?:hoje|amanh|agora|n[ao]\s))/iu,
   /\b(sexto|s[ée]timo|oitavo|nono|[6-9]º?)\sano,?\s(a)(?=\s(?:n[ao]|d[ao]|em|est[aá]|t[aá]|com)\b)/iu,
 ];
+/** "A do oitavo", "arte do nono": the year alone is the class, when it is the only one of theirs in it, and nothing
+ * else is said of it: "o nono lugar" is of no class, and "nono ano árabe" may be the 9A. */
+const AFTER_YEAR =
+  'ta|t[aã]o|est[aá]|est[aã]o|foi|foram|tir(?:ou|aram)|falt(?:ou|aram)|pass(?:ou|aram)|ficou|que|quem|e|com|no|na|em|de|do|da|pra|para|hoje|agora|a[ií]|aqui|tamb[eé]m|mesmo';
+const YEAR_ALONE = new RegExp(
+  String.raw`(^|\s)(?:[dn]?[oa]|pr[oa])\s(sexto|s[ée]timo|oitavo|nono)(?:\sano)?(?=\s*(?:$|[,.?!;]|(?:${AFTER_YEAR})(?!\p{L})))`,
+  'iu',
+);
+const A_YEAR = /(?:sext|s[ée]tim|oitav|non)[oa]/giu;
+function onlyIn(year: string, subject: string): string | undefined {
+  const ofYear = SCHOOL.classes.filter(({ label }) => label.startsWith(year));
+  const own = ofYear.filter((group) => group.subject === subject);
+  const labels = new Set((own.length ? own : ofYear).map(({ label }) => label));
+  return labels.size === 1 ? [...labels][0] : undefined;
+}
 /** The subject of theirs that a request names, and the request without it. */
 function subjectIn(text: string) {
   const subjects = [...new Set(SCHOOL.classes.map(({ subject }) => subject))];
@@ -164,15 +179,22 @@ export function classIn(
     label = `${YEARS[plainV1(year)] ?? year[0]!}${letter[0]!.toUpperCase()}`;
     whole = text.slice(0, said.index) + ' '.repeat(length) + text.slice(said.index + length);
   }
-  const { subject, rest } = subjectIn(whole);
+  const { subject, rest: left } = subjectIn(whole);
+  const year = said || (left.match(A_YEAR)?.length ?? 0) > 1 ? null : YEAR_ALONE.exec(left);
+  const only = year && onlyIn(YEARS[plainV1(year[2]!)]!, subject ?? open.subject);
+  if (only) label = only;
+  const rest = only ? left.replace(year[0], ' '.repeat(year[0].length)) : left;
+  const isSaid = said !== undefined || Boolean(only);
   const ofLabel = SCHOOL.classes.filter((group) => group.label === label);
+  const wanted = subject ?? open.subject;
+  const own = ofLabel.find((group) => group.subject === wanted);
+  // "Abre Arte", with a class that has none in sight, is of the first one that has it, as the tab of the subject.
+  const first = isSaid ? undefined : SCHOOL.classes.find((group) => group.subject === subject);
   return {
-    group: subject
-      ? ofLabel.find((group) => group.subject === subject)
-      : (ofLabel.find((group) => group.subject === open.subject) ?? ofLabel[0]),
+    group: own ?? (subject ? first : ofLabel[0]),
     label: subject ? `${label} de ${subjectName(subject)}` : label,
     rest,
-    isSaid: said !== undefined,
+    isSaid,
     isOfSubject: subject !== undefined,
   };
 }
@@ -486,7 +508,7 @@ const ON_THE_WAY = new Set(
   `a o as os um e em de da do das dos no na nos nas para pra pro me mim eu quero queria preciso gostaria ver
   ouvir como faco abre abrir abra abri abriu abril mostra mostrar mostre mostrou vai vamos ir volta voltar
   troca trocar muda mudar leva leve levar entra entre entrar bota bote botar coloca coloque colocar escolhe
-  escolher seleciona selecionar acessa acessar mexer arrumar cade agora minha pagina tela turma salas nota ja pras pros
+  escolher seleciona selecionar acessa acessar mexer arrumar cade agora minha minhas pagina tela turma turmas materia disciplina salas nota ja mesmo pras pros
   robo por favor gentileza ai la aqui pode poderia voce
   ${[...PAGES, ...Object.keys(ALSO)].join(' ')}`.split(/\s+/u),
 );
@@ -551,7 +573,7 @@ const FILLERS = new Set(
   gentileza aluno aluna alunos alunas lanca lancar lance coloca colocar coloque poe por ponha bota botar bote favor
   anota anotar anote marca marcar marque registra registrar registre agora tambem ai ja mas
   muda mudar mude corrige corrigir corrija altera alterar altere atualiza atualizar atualize arruma arrumar arrume
-  pode poderia voce eu quero queria preciso vou dou acabei terminei
+  pode poderia voce eu quero queria preciso vou dou acabei terminei oi ola olha ok entao
   , ; . : ! - " “ ”`.split(/\s+/u),
 );
 

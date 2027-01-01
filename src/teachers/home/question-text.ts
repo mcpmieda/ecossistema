@@ -4,13 +4,12 @@ import { SCHOOL, type ClassTerm } from '../school';
 import { ALL } from './answers';
 import { begun } from './measures';
 import { partIn } from './understand';
-import { asWords, plainly } from './wordings';
+import { asWords, plainly, setOf } from './wordings';
 
 /*
  * How a question is read: the classes and the period it is of, and its pieces, taken one by one. What is
  * left has to be known.
  */
-export const setOf = (words: string) => new Set(words.split(/\s+/u));
 /** What may be said around a question without changing it. */
 export const AROUND = setOf(
   `quem quais qual que quanto quantos quantas o a os as um uma e eh eu me mim foi foram sao esta estao ta tao tem

@@ -1,7 +1,7 @@
 import { plainV1 } from '../../../../shared/teachers/names-v1';
 import { capital } from '../measures';
-import { setOf } from '../question-text';
 import { apart, soundsOf } from '../sounds';
+import { setOf } from '../wordings';
 
 /*
  * A word letter by letter, "C A E D", "cê, a, é, dê" or "T de tatu, H de hora", for when the microphone writes another one

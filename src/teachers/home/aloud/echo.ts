@@ -1,6 +1,6 @@
 import { aloudTextV1, type AloudV1 } from '../../../../shared/teachers/aloud-v1';
 import type { Heard, LiveEars } from '../live/ears';
-import { orderIn } from '../live/for-robot';
+import { orderIn } from '../live/orders';
 import type { Mouth } from './mouth';
 import { aloudOrderIn, wordsIn } from './orders';
 

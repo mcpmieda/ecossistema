@@ -74,6 +74,18 @@ export function planOf(room: number | undefined, view: RoomView): Plan {
 export const roomOn = (phone: boolean, room: number | undefined) =>
   planOf(room, phone ? 'phone' : 'door');
 
+/** The pictures of a room come before it is opened: with them there it is drawn at once. */
+const coming = new Map<string, HTMLImageElement>();
+export function bringRoom(phone: boolean, room: number | undefined): void {
+  const { light, bare, school } = roomOn(phone, room);
+  for (const file of [light, bare, school]) {
+    if (!file || coming.has(file)) continue;
+    const picture = new Image();
+    picture.src = file;
+    coming.set(file, picture);
+  }
+}
+
 /** The desks of a room, the same from wherever it is seen. */
 export const desksOf = (room: number | undefined) => ({
   across: LINES,

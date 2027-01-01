@@ -23,6 +23,8 @@ const SOUNDS = [
   '(?:es)?pera(?: ?a?[ií])?',
   'deixa(?: eu| me)? (?:ver|pensar|lembrar)',
   'vamos ver',
+  'no caso',
+  'na verdade',
 ];
 const THINKING = new RegExp(String.raw`(?<![\p{L}\d])(?:${SOUNDS.join('|')})(?![\p{L}\d])`, 'giu');
 const NUMBER = /^(?:um|meio)$/u;

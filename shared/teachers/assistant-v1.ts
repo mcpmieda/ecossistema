@@ -142,7 +142,11 @@ export type AssistantActionV1 =
       /** The final recovery is the fourth, and the whole year the fifth. */
       term: number;
       lens: '' | 'ajuda' | 'falta' | 'regua';
+      /** A day of the agenda, as 2027-03-12. */
+      day: string;
     }
+  /** The page itself, as with a finger on it. */
+  | { do: 'move'; to: 'down' | 'up' | 'start' | 'end' | 'back' | 'close'; little: boolean }
   /** To answer out loud from now on, or only on the page. */
   | { do: 'aloud'; on: boolean }
   | { do: 'study'; classes: string[]; who: string[]; when: WhenV1 }

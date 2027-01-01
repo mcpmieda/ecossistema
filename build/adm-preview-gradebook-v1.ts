@@ -283,7 +283,7 @@ const PORTAL_YEAR_SEED = `
     FROM lesson JOIN person USING (code) GROUP BY ano,class_id),
   version AS (INSERT INTO attendance.schedule_version_v2(id,academic_year,class_id,source_version,source_class_id,
       source_class_label,content_hash,lessons_json,observed_at,actor_id,device_id)
-    SELECT id,ano,class_id,'sha256:'||repeat('a',64),class_id::text,class_id::text,repeat('a',43),lessons,now(),
+    SELECT id,ano,class_id,'sha256:'||repeat('a',64),class_id::text,class_id::text,repeat('a',43),lessons,make_date(ano,1,1),
       '${ACTOR}','${ACTOR}' FROM grid)
   INSERT INTO attendance.schedule_state_v2(academic_year,class_id,current_version_id,last_observed_at,last_received_at,teachers_json)
     SELECT ano,class_id,id,now(),now(),teachers FROM grid;
