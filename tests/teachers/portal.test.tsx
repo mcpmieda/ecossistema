@@ -3059,6 +3059,33 @@ describe('the week', () => {
       expect([span(), chosen()]).toEqual(['19 a 23 de abril', '2027-04-21']);
       expect(screen.queryByRole('dialog', { name: 'Escolher o dia' })).toBeNull();
     });
+    it('chooses the days of an activity in the same months, a Sunday too', async () => {
+      inYear(CALENDAR);
+      open('notas');
+      await press('Nova atividade');
+      const choose = (label: string) =>
+        act(
+          async () =>
+            void fireEvent.click(
+              screen.getByRole('button', { name: `Escolher no calendário: ${label}` }),
+            ),
+        );
+      const month = (label: string) => within(screen.getByRole('dialog', { name: label }));
+      const typed = () =>
+        [...document.querySelectorAll<HTMLInputElement>('.ac-day input')].map(({ value }) => value);
+      await choose('Início');
+      fireEvent.click(month('Início').getByRole('button', { name: 'Próximo mês' }));
+      await act(
+        async () =>
+          void fireEvent.click(
+            month('Início').getByRole('button', { name: /^domingo, 18 de abril/u }),
+          ),
+      );
+      expect(typed()).toEqual(['18', '04', '', '']);
+      // The end is looked for from the beginning on.
+      await choose('Fim');
+      expect(month('Fim').getByRole('heading').textContent).toBe('Abril de 2027');
+    });
     it('goes from month to month with the finger, and chooses nothing on the way', async () => {
       inYear(CALENDAR);
       open('semana');
