@@ -5,11 +5,11 @@ import { classOf } from '../../school';
 import { saveChange } from '../../server';
 import { whyNot } from '../activity';
 import { Unanswered, type Known } from '../answers';
-import { askedOf, changeOf, drafted, isReady, toldOf, type Draft } from './draft';
+import { changeOf, drafted, isReady, lineOf, toldOf, type Draft } from './draft';
 
 type Parts = Readonly<Record<string, readonly PartV1[]>>;
-/** What came of saving it, and how to go back on it, when it was made. */
-export type Made = { line: string; undo?: () => Promise<string> };
+/** What came of saving it and, when it was made, the new one in each class and how to go back on it. */
+export type Made = { line: string; parts: Parts; undo?: () => Promise<string> };
 
 const answerTo = (
   change: Parameters<typeof saveChange>[0],
@@ -41,19 +41,22 @@ export function useNewWork(onSaved: (parts: Parts) => void) {
     draft,
     problem,
     busy,
+    /** Also for what was asked before the page was drawn with it. */
+    isOpen: () => latest.current !== null,
     /** What was said, in a new one or in the one that is open: what the robot says of it, or why it cannot be. */
     write: (action: ActionV1<'activity'>, known: Known): { said: string } | { why: string } => {
       try {
         const next = drafted(action, known, latest.current);
         put(next);
-        return { said: askedOf(next) };
+        return { said: lineOf(next) };
       } catch (cause) {
         if (cause instanceof Unanswered) return { why: cause.message };
         throw cause;
       }
     },
     /** By hand. */
-    change: (change: Partial<Draft>) => latest.current && put({ ...latest.current, ...change }),
+    change: (change: Partial<Draft>) =>
+      latest.current && put({ ...latest.current, ...change, isTyped: true }),
     drop: () => put(null),
     /** Sends it to the school, as the window of "Nova atividade" does; null while it is not finished, or when it was not
      * taken and the card says why. */
@@ -81,8 +84,8 @@ export function useNewWork(onSaved: (parts: Parts) => void) {
       const told = toldOf(current).join(', ');
       // The very same was there, and the school did not make it twice.
       return Object.keys(made).length
-        ? { line: `Atividade criada: ${told}.`, undo: undoOf(made) }
-        : { line: `Essa atividade já existia: ${told}.` };
+        ? { line: `Atividade criada: ${told}.`, parts: made, undo: undoOf(made) }
+        : { line: `Essa atividade já existia: ${told}.`, parts: made };
     },
   };
 }

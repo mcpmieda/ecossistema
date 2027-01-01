@@ -17,6 +17,7 @@ import {
 import { subjectName } from '../subjects';
 import { ALL, classTold, endOf, roomsOf, type Known } from './answers';
 import { begun, endTold, isEnding, nameOf, type Period } from './measures';
+import { cardTold } from './new-work/draft';
 import { nameIn, standingOf } from './standing';
 import { classIn } from './understand';
 
@@ -84,6 +85,7 @@ function nowLines(known: Known, page: string, part: Part | undefined): string[] 
     inSight
       ? `Na tela: ${PAGES[page]} do ${nameOf(group)}, no ${term.name}. Avaliações dele (nome e valor): ${parts.join(', ') || 'nenhuma'}. O professor está em ${part?.name ?? 'nenhuma'}.`
       : `Na tela: ${PAGES[page]}, e nenhuma turma. O trimestre da tela é o ${term.id}º.`,
+    ...(known.work ? [cardTold(known.work)] : []),
   ];
 }
 

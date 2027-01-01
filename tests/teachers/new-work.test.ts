@@ -1,7 +1,7 @@
 import { invented, NOW } from './invented-school';
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { Known } from '../../src/teachers/home/answers';
-import { askedOf, drafted, type Draft } from '../../src/teachers/home/new-work/draft';
+import { drafted, lineOf, type Draft } from '../../src/teachers/home/new-work/draft';
 import { replyIn, workIn } from '../../src/teachers/home/new-work/reading';
 import { classTerm, openSchool, SCHOOL } from '../../src/teachers/school';
 
@@ -349,13 +349,13 @@ describe('the one that waits', () => {
     told: 1,
   });
   it('asks before it goes on a weekend', () => {
-    expect(askedOf(ready('2027-03-12'))).toBe(
+    expect(lineOf(ready('2027-03-12'))).toBe(
       '“CAED”, 5 pontos, sexta, 12 de março, para o 7A. Posso gravar?',
     );
-    expect(askedOf(ready('2027-03-13'))).toBe(
+    expect(lineOf(ready('2027-03-13'))).toBe(
       '“CAED”, 5 pontos, sábado, 13 de março, para o 7A. Cai num sábado. Gravo assim mesmo?',
     );
-    expect(askedOf(ready('2027-03-13', '2027-03-14'))).toContain(
+    expect(lineOf(ready('2027-03-13', '2027-03-14'))).toContain(
       'Cai num sábado e num domingo. Gravo assim mesmo?',
     );
   });

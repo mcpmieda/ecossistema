@@ -27,6 +27,8 @@ export type Draft = Typed & {
   classes: readonly string[];
   /** How many times the robot wrote in it: the boxes of the days begin again with what it wrote. */
   told: number;
+  /** The last to write in it was the teacher, by hand: what is there does not have to be said back. */
+  isTyped?: boolean;
 };
 /** The longest name the school takes. */
 const LONGEST = 80;
@@ -171,16 +173,16 @@ export const weekendsIn = ({ from, to }: Pick<Draft, 'from' | 'to'>) =>
     return day && name ? [{ day, name }] : [];
   });
 /** What the robot says while it waits: what is wrong, what is missing or whether it may go. */
-export function askedOf(draft: Draft): string {
+export function lineOf(draft: Draft): string {
   const wrong = wrongIn(draft);
   if (wrong) return wrong;
   const lacks = lacksIn(draft).map((one) => ASKED[one]);
   if (lacks.length) return `${capital(together.format(lacks))}?`;
-  const told = `${toldOf(draft).join(', ')}.`;
+  const told = draft.isTyped ? '' : `${toldOf(draft).join(', ')}. `;
   const weekends = weekendsIn(draft).map(({ name }) => `num ${name}`);
   return weekends.length
-    ? `${told} Cai ${together.format(weekends)}. Gravo assim mesmo?`
-    : `${told} Posso gravar?`;
+    ? `${told}Cai ${together.format(weekends)}. Gravo assim mesmo?`
+    : `${told}Posso gravar?`;
 }
 /** Whether the school may take it as it is. */
 export const isReady = (draft: Draft): boolean =>
