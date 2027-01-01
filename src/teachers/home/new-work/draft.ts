@@ -112,24 +112,36 @@ const withNames = (name: string, { grades }: Known) =>
       return who ? firstWord(who.name) : ref;
     },
   );
-const isOfYear = (day: string) => day.startsWith(`${SCHOOL.year}-`);
+/** The days that were said or, without any of this year, the ones there are. */
+function daysFor(
+  { from, to }: ActionV1<'activity'>,
+  now: Draft | null,
+): Pick<Draft, 'from' | 'to'> {
+  const said = [from, to].filter((day) => day.startsWith(`${SCHOOL.year}-`)).sort();
+  const [first, last = first] = said;
+  if (!first) return { from: now?.from ?? null, to: now?.to ?? null };
+  return { from: first, to: last === first ? null : last! };
+}
+/** Where a new one goes when no class was said: to the one in sight, or to the only one there is. */
+function usualIn({ inSight, group }: Known): readonly SchoolClass[] {
+  if (inSight) return [group];
+  return SCHOOL.classes.length === 1 ? SCHOOL.classes : [];
+}
 /** A new one with what was said, or the one that waits with what changes in it. */
 export function drafted(action: ActionV1<'activity'>, known: Known, now: Draft | null): Draft {
   const said = classesIn(action, known, now);
   const term = termFor(action, said, known, now);
-  const usual = known.inSight ? [known.group] : SCHOOL.classes;
-  const classes = said.length || now ? said : usual.length === 1 ? usual : [];
-  const open = classes.filter((group) => takesGrades(termIn(term, group), group));
-  const [from, to] = [action.from, action.to].filter((day) => day && isOfYear(day)).sort();
-  const name = withNames(action.name, known).trim().slice(0, LONGEST_NAME);
+  const classes = (said.length ? said : usualIn(known))
+    .filter((group) => takesGrades(termIn(term, group), group))
+    .map(({ id }) => id);
+  const { name, worth, told } = now ?? { name: '', worth: '', told: 0 };
   return {
     term,
-    classes: open.length ? open.map(({ id }) => id) : (now?.classes ?? []),
-    name: name ? capital(name) : (now?.name ?? ''),
-    worth: action.max > 0 ? POINTS.format(action.max) : (now?.worth ?? ''),
-    from: from ?? now?.from ?? null,
-    to: from ? (to !== from && to) || null : (now?.to ?? null),
-    told: (now?.told ?? 0) + 1,
+    classes: now && !said.length ? now.classes : classes,
+    name: capital(withNames(action.name, known).trim().slice(0, LONGEST_NAME)) || name,
+    worth: action.max > 0 ? POINTS.format(action.max) : worth,
+    ...daysFor(action, now),
+    told: told + 1,
   };
 }
 

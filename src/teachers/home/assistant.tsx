@@ -775,7 +775,8 @@ export function useAssistant({
     if (lost !== null && did) remember(text, did, lost);
     if (lost !== null) return fail(lost, read);
     const its = reading as Reading;
-    if (work.isOpen() && !its.work) return besideWork(text, its, read);
+    const ofWork = workOf(text, its, read);
+    if (ofWork) return ofWork;
     const isElsewhere = its.rooms !== undefined && page !== 'escola';
     if (did && isElsewhere && waits(latest.current)) return askFirst(text, did, its, read);
     const told = tellHeld(its, aim, heard.clean);
@@ -801,6 +802,15 @@ export function useAssistant({
     });
     remember(text, read.did, line);
     return cameOf(line, read, true);
+  };
+  /** What came of a request while a new activity is asked for, or waits; null when it is of none. */
+  const workOf = (text: string, its: Reading, read: Read): Came | null => {
+    if (!its.work) return work.isOpen() ? besideWork(text, its, read) : null;
+    const done = SCHOOL.assistant.grades ? work.write(its.work, known) : { why: NO_GRADES };
+    if ('why' in done) return fail(done.why, read, true);
+    rest();
+    remember(text, read.did, done.said);
+    return cameOf(done.said, read, true);
   };
   /** Says what somebody has, when that is what was asked, or what was told is there already. */
   const tellHeld = (reading: Reading, aim: Aim, text: string): string | null => {
@@ -1119,13 +1129,7 @@ export function useAssistant({
   /** Does what was understood, and what was said of it; or why not, when it cannot. */
   type Done = { said: string } | { why: string };
   const put = (reading: Reading, aim: Aim, isClassSaid: boolean): Done => {
-    const { booking, marks, doubts, work: asked } = reading;
-    if (asked) {
-      if (!SCHOOL.assistant.grades) return { why: NO_GRADES };
-      const done = work.write(asked, known);
-      if ('said' in done) rest();
-      return done;
-    }
+    const { booking, marks, doubts } = reading;
     const other = classFor(reading);
     if (booking) {
       const isAny = booking.gives && !other && !isClassSaid;
@@ -1508,15 +1512,17 @@ export function gestureOf({ lens, found, page, open, cards, line }: Reading): Mo
   return page || open ? 'lead' : undefined;
 }
 
+/** How the robot takes what waits for the teacher, when something does. */
+function waitingMood({ shown, work: { draft } }: Assistant): [Mood, string?] | null {
+  if (draft) return [isReady(draft) ? 'check' : 'ask', '?'];
+  if (shown?.doubts.length) return ['ask', '?'];
+  const many = shown?.marks.size || shown?.wrong.size;
+  return many ? ['check', String(many)] : null;
+}
 /** How the robot takes what is going on, and the word on its chest. */
-function moodOf(
-  { shown, answer, work }: Assistant,
-  open: boolean,
-  listening: boolean,
-): [Mood, string?] {
+function moodOf(assistant: Assistant, open: boolean, listening: boolean): [Mood, string?] {
+  const { shown, answer } = assistant;
   if (listening) return ['hear'];
-  const waiting = shown?.marks.size ?? 0;
-  const wrong = shown?.wrong.size ?? 0;
   if (answer.kind === 'reading') return [answer.of ? 'read' : 'think'];
   if (answer.kind === 'failed') return ['sorry', '?'];
   if (answer.kind === 'said') {
@@ -1524,10 +1530,7 @@ function moodOf(
     return [answer.mood ?? 'show', found ? String(found) : undefined];
   }
   if (answer.kind === 'saved') return [answer.mood ?? 'cheer', 'OK'];
-  if (work.draft) return [isReady(work.draft) ? 'check' : 'ask', '?'];
-  if (shown?.doubts.length) return ['ask', '?'];
-  if (waiting + wrong) return ['check', String(waiting || wrong)];
-  return [open ? 'listen' : 'rest'];
+  return waitingMood(assistant) ?? [open ? 'listen' : 'rest'];
 }
 
 type Row = ReactNode;

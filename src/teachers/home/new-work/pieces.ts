@@ -202,12 +202,15 @@ export const inDays = (text: string) =>
       'dia $1 de $3 até dia $2',
     )
     .replace(
-      /(?<!\p{L})(?:(?:d[eo]s? |n?os |entre (?:os )?)?dias?) (\d{1,2}) (?:a|ao|at[eé]|at[eé] o) (?=\d{1,2}(?!\d))/giu,
+      new RegExp(
+        String.raw`(?<!\p{L})(?:(?:d[eo]s? |n?os |entre (?:os )?)?dias?) (\d{1,2}) (?:ao?|at[eé](?: o)?) (?=\d{1,2}(?!\d))`,
+        'giu',
+      ),
       'dia $1 até dia ',
     );
 /** Between the two days of a period. */
-const UNTIL =
-  /^[\s,]*(?:e )?(?:a|ao|ate|ate o|ate a|(?:vai |termina |terminando |acaba |fecha )+(?:em|no|na|ate|ate o|ate a)?)?[\s,]*$/u;
+const ENDS = '(?:(?:vai|termina|terminando|acaba|fecha) )+(?:em|no|na|ate(?: [oa])?)?';
+const UNTIL = new RegExp(String.raw`^[\s,]*(?:e )?(?:ao?|ate(?: [oa])?|${ENDS})?[\s,]*$`, 'u');
 /** The day, or the first and the last; null when a day is none, or nobody here knows which of them it is. */
 function daysIn(
   text: Sentence,

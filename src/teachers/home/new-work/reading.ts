@@ -211,26 +211,34 @@ export const WHAT = 'O que eu mudo? Diga o nome, o valor, o dia ou a turma.';
 const RIGHTED = /(?<!\p{L})n[ãa]o (?:é|são|vale) [^,]{1,40}?,? (?=(?:é|são|vale) )/iu;
 /** "Vai pro 7C" may be to open it. */
 const GOES = /^[\s|,]*(?:vai|vamos|ir|abr[a-z]+|volt[a-z]+|quero ir)\b/u;
-/** What changes in the one that waits. */
-function changed(request: string, known: Known, now: Draft): Action | null {
-  const { text, quoted } = readied(request.replace(RIGHTED, ''));
+/** What is said of the one that waits, with the classes alone as they were said; null when not all of it is understood. */
+function saidOf(request: string, known: Known, now: Draft): Said | null {
+  const { text, quoted } = readied(request);
   const { plain } = text;
   const pieces = ASKS.test(plain) ? null : piecesIn(text, known, now.from);
   const called = quoted || calledIn(text);
   const name = called === undefined ? '' : called;
-  if (!pieces || name === null) return null;
   const number = bareNumber(text, now);
-  if (MORE.test(plain) && (pieces.max || number?.max)) return null;
-  const classes = classesAfter(pieces.classes, request, now);
-  const isNobody = pieces.classes.length > 0 && !classes.length;
-  if (!number || isNobody || !isAll(text, AROUND, CHANGES, OUT_WORDS)) return null;
-  const said: Said = { ...pieces, ...number, classes, name: asWritten(name, request) };
-  if (!isOf(said) || (GOES.test(plain) && said.classes.length && !isOf({ ...said, classes: [] })))
-    return null;
+  if (!pieces || name === null || !number) return null;
+  const said = { ...pieces, ...number, name: asWritten(name, request) };
+  if (said.max && MORE.test(plain)) return null;
+  return isAll(text, AROUND, CHANGES, OUT_WORDS) ? said : null;
+}
+/** What changes in the one that waits. */
+function changed(request: string, known: Known, now: Draft): Action | null {
+  const plain = plainV1(fluent(request));
+  const said = saidOf(request.replace(RIGHTED, ''), known, now);
+  if (!said) return null;
+  const classes = classesAfter(said.classes, request, now);
+  const isOnlyOfThem = !isOf({ ...said, classes: [] });
+  // Nothing was said of it, or it is taken out of every class there is.
+  const isNone = !classes.length && (isOnlyOfThem || said.classes.length > 0);
+  if (isNone || (isOnlyOfThem && GOES.test(plain))) return null;
   // "Até o dia 20" is where it ends.
-  if (/\bate\b/u.test(plain) && said.from && !said.to && now.from && now.from < said.from)
+  if (now.from && !said.to && now.from < said.from && /\bate\b/u.test(plain))
     [said.from, said.to] = [now.from, said.from];
-  return /\bnao\b/u.test(plain) && isSame(said, now) ? say(WHAT) : { do: 'activity', ...said };
+  const isNot = /\bnao\b/u.test(plain) && isSame({ ...said, classes }, now);
+  return isNot ? say(WHAT) : { do: 'activity', ...said, classes };
 }
 /** What begins with one of these is asked, or is for the robot to do. */
 const NO_ANSWER = new RegExp(
