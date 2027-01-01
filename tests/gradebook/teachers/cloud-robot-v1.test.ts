@@ -30,6 +30,7 @@ const ASK: CloudAskV1 = {
     { name: 'Provas', isFolder: true, about: '3 itens, ontem' },
   ],
   open: null,
+  done: [],
   read: [],
 };
 const DIARY = (...lines: string[]): CloudAskV1['read'] => [
@@ -43,9 +44,10 @@ const DIARY = (...lines: string[]): CloudAskV1['read'] => [
 
 let school: PGlite;
 const drive = memoryDriveV1();
-/** What went out of the school, and what Claude answers. */
+/** What went out of the school, and what Claude answers: one step, or the whole of it. */
 const out: string[] = [];
 let back: unknown;
+let whole: object | null = null;
 const sent = () => {
   const { system, messages } = JSON.parse(out.at(-1)!) as {
     system: string;
@@ -76,7 +78,7 @@ async function ask(more: Partial<CloudAskV1> = {}, key: string | undefined = 'ch
 }
 const order = async (more: Partial<CloudAskV1> = {}) => {
   const answer = await ask(more);
-  return answer.state === 'read' ? answer.order : answer.state;
+  return answer.state === 'read' ? (answer.orders[0] ?? 'none') : answer.state;
 };
 
 beforeAll(async () => {
@@ -100,7 +102,9 @@ beforeAll(async () => {
       model: 'claude-sonnet-5-6',
       stop_reason: 'end_turn',
       usage: { input_tokens: 1000, output_tokens: 100 },
-      content: [{ type: 'text', text: JSON.stringify({ action: back }) }],
+      content: [
+        { type: 'text', text: JSON.stringify({ action: whole ?? { steps: [back], more: false } }) },
+      ],
     });
   });
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
@@ -108,6 +112,7 @@ beforeAll(async () => {
 beforeEach(() => {
   out.length = 0;
   back = { do: 'say', line: 'Pronto.' };
+  whole = null;
 });
 afterAll(() => {
   vi.unstubAllGlobals();
@@ -217,7 +222,7 @@ it('once a file was read, only answers, writes or names: what is in it never mov
     { do: 'go', to: 'bin' },
   ]) {
     back = wanted;
-    expect(await order({ read })).toBe('away');
+    expect(await ask({ read })).toMatchObject({ state: 'read', orders: [], isWhole: false });
     // Asked by the teacher, and with nothing read, it goes to the page, which asks before doing it.
     expect(await order()).toMatchObject(wanted);
   }
@@ -226,6 +231,59 @@ it('once a file was read, only answers, writes or names: what is in it never mov
   expect(sent().text.indexOf('Pedido do professor')).toBeGreaterThan(
     sent().text.indexOf('</arquivo>'),
   );
+});
+
+it('takes a request in steps, and says when something of it was left out', async () => {
+  whole = {
+    steps: [
+      { do: 'read', n: [1] },
+      { do: 'move', n: [1], into: 2 },
+    ],
+    more: true,
+  };
+  expect(await ask()).toMatchObject({
+    state: 'read',
+    orders: [{ do: 'read' }, { do: 'move', up: false, folder: '' }],
+    more: true,
+    isWhole: true,
+  });
+  // With what is in the file, only the answer stays, and there is nothing more to do because of it.
+  whole = {
+    steps: [
+      { do: 'say', line: 'São três.' },
+      { do: 'drop', n: [1] },
+    ],
+    more: true,
+  };
+  expect(await ask({ read: DIARY('uma linha') })).toMatchObject({
+    orders: [{ do: 'say', line: 'São três.' }],
+    more: false,
+    isWhole: false,
+  });
+  expect(await ask({ done: ['Abri Diário da Thessalya.docx.'] })).toMatchObject({ state: 'read' });
+  expect(sent().text).toMatch(/a página já fez:\n- Abri Diário da \{P1\}\.docx\./u);
+});
+
+it('tells Claude the number Word draws before a line, apart from what is written in it', async () => {
+  await ask({
+    read: [{ name: 'Prova.docx', isCells: false, isCut: false, lines: [['4', 'Explique.', '3.']] }],
+  });
+  expect(sent().text).toContain('4|[3.] Explique.');
+  expect(sent().text).toContain('sem "read"');
+  // Of a part of it, the rest may still be asked for.
+  await ask({
+    read: [
+      {
+        name: 'Prova.docx',
+        isCells: false,
+        isCut: false,
+        isPart: true,
+        lines: [['4', 'Explique.']],
+      },
+    ],
+  });
+  expect(sent().text).toContain('se faltar o resto, use "read"');
+  expect(sent().text).not.toContain('sem "read"');
 });
 
 it('takes nothing out of its form', async () => {

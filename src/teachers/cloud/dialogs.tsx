@@ -17,7 +17,7 @@ import { countText, KindPicture, kindOf, personText, sizeText, whenText } from '
 import { sorted, useFolder } from './use-cloud';
 
 /** A window of the cloud, with its one thing to do: it says why when that is not done. */
-function Window({
+export function Window({
   title,
   about,
   verb,
