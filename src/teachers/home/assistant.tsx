@@ -795,7 +795,8 @@ export function useAssistant({
     // What is in sight is undone first: it may not be a grade.
     else if (says(BACK, wanted)) (answer.action?.label === UNDO ? answer.action.act : undo)();
     // An answer that is a page is shut by going back.
-    else if (says(SHUT, wanted)) page === 'resposta' && !isTold ? moves('volta') : close();
+    else if (says(SHUT, wanted) && (page !== 'resposta' || isTold)) close();
+    else if (says(SHUT, wanted)) moves('volta');
     else if (says(THANKS, wanted)) setAnswer({ kind: 'said', line: 'De nada!', mood: 'cheer' });
     else if (says(HELLO, wanted))
       note(`Oi, ${SCHOOL.teacher.first}! Pergunte das suas turmas ou diga as notas.`, 'greet');
