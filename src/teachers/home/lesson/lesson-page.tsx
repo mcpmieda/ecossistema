@@ -20,6 +20,7 @@ import { SCHOOL } from '../../school';
 import { subjectName } from '../../subjects';
 import { NEW_FILES } from '../../cloud/new-files';
 import { bringInSight } from '../moves';
+import { readLetterhead } from '../../server';
 import { documentsOf, hasAnswers, type Answers } from './document';
 import './lesson.css';
 import type { Lesson } from './use-lesson';
@@ -198,7 +199,11 @@ function classOfIt(about: string | null): string | null {
 }
 async function download(lesson: Lesson, answers: Answers) {
   const blank = await (await fetch(NEW_FILES[0]!.blank)).arrayBuffer();
-  const about = { teacher: SCHOOL.teacher.name, of: classOfIt(lesson.about) };
+  const about = {
+    teacher: SCHOOL.teacher.name,
+    of: classOfIt(lesson.about),
+    letterhead: await readLetterhead(),
+  };
   for (const { name, body } of await documentsOf(blank, lesson.sheet, about, answers)) {
     const link = document.createElement('a');
     link.href = URL.createObjectURL(body);

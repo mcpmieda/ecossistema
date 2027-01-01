@@ -18,6 +18,7 @@ import { isLesson, keyIn } from '../../src/teachers/home/lesson/said';
 import { useLesson } from '../../src/teachers/home/lesson/use-lesson';
 import { filesIn } from '../../src/teachers/home/papers/zip';
 import { SCHOOL } from '../../src/teachers/school';
+import { jpeg } from '../support/jpeg-v1';
 
 // The one of the test's page does not open what is packed, as a browser's does.
 vi.stubGlobal('Blob', NodeBlob);
@@ -243,7 +244,7 @@ describe('the Word documents', () => {
     },
     { id: 3, piece: question('Explique.\nCom suas palavras.', { answer: '' }) },
   ];
-  const about = { teacher: 'Helena Duarte', of: '8A · Português' };
+  const about = { teacher: 'Helena Duarte', of: '8A · Português', letterhead: null };
   const linesOf = async (body: Blob) => {
     const item = { name: 'a.docx' } as Parameters<typeof readWords>[0];
     const { lines } = await readWords(item, async () => body.arrayBuffer());
@@ -286,5 +287,24 @@ describe('the Word documents', () => {
     expect(xml).toContain('<w:pageBreakBefore/>');
     const [alone] = await documentsOf(blank, SHEET, about, 'none');
     expect(await linesOf(alone!.body)).not.toContain('Gabarito');
+  });
+  it('have the letterhead of the school in what a student gets, when it can be printed', async () => {
+    const letterhead = jpeg(2000, 255, 4096);
+    const inside = async (sheet: LessonSheetV1, image: typeof letterhead | null) => {
+      const [made] = await documentsOf(blank, sheet, { ...about, letterhead: image }, 'none');
+      return new Map(filesIn(await made!.body.arrayBuffer()).map((one) => [one.name, one]));
+    };
+    const files = await inside(SHEET, letterhead);
+    expect([...files.keys()].at(-1)).toBe('word/media/timbre.jpeg');
+    expect(await files.get('word/document.xml')!.text()).toContain('<a:blip r:embed="timbre"/>');
+    expect(await files.get('word/_rels/document.xml.rels')!.text()).toContain(
+      'Target="media/timbre.jpeg"',
+    );
+    const plan: LessonSheetV1 = [
+      { id: 1, piece: { is: 'title', text: 'Plano', of: 'plan' } },
+      ...SHEET.slice(1),
+    ];
+    expect((await inside(plan, letterhead)).has('word/media/timbre.jpeg')).toBe(false);
+    expect((await inside(SHEET, jpeg(900, 900, 4096))).has('word/media/timbre.jpeg')).toBe(false);
   });
 });

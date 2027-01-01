@@ -18,7 +18,7 @@ function checkOf(bytes: Uint8Array): number {
   for (const byte of bytes) check = TABLE[(check ^ byte) & 0xff]! ^ (check >>> 8);
   return (check ^ 0xffffffff) >>> 0;
 }
-type Bytes = Uint8Array<ArrayBuffer>;
+export type Bytes = Uint8Array<ArrayBuffer>;
 const packed = async (bytes: Bytes): Promise<Bytes> =>
   new Uint8Array(
     await new Response(
@@ -53,16 +53,24 @@ function partsIn(file: ArrayBuffer): Part[] {
   });
 }
 
-/** The same file with these contents in the place of theirs, by their names inside it. */
+/** The first day a file of these can be of. */
+const DAY_ONE = 0x210000;
+/** The same file with these contents in the place of theirs, by their names inside it. One that is not there is put in
+ * it. */
 export async function withParts(
   file: ArrayBuffer,
-  changed: ReadonlyMap<string, string>,
+  changed: ReadonlyMap<string, string | Bytes>,
 ): Promise<Blob> {
+  const before = new Map(
+    partsIn(file).map((part) => [new TextDecoder().decode(part.name), part] as const),
+  );
+  const names = new Set([...before.keys(), ...changed.keys()]);
   const parts = await Promise.all(
-    partsIn(file).map(async (part) => {
-      const text = changed.get(new TextDecoder().decode(part.name));
-      if (text === undefined) return part;
-      const bytes = new TextEncoder().encode(text);
+    [...names].map(async (name): Promise<Part> => {
+      const part = before.get(name) ?? { name: new TextEncoder().encode(name), time: DAY_ONE };
+      const next = changed.get(name);
+      if (next === undefined) return part as Part;
+      const bytes = typeof next === 'string' ? new TextEncoder().encode(next) : next;
       const body = await packed(bytes);
       return { ...part, way: PACKED, check: checkOf(bytes), size: bytes.length, body };
     }),

@@ -12,6 +12,7 @@ import {
   type WrittenV1,
 } from '../../shared/teachers/assistant-v1';
 import type { LessonAskV1, LessonEventV1 } from '../../shared/teachers/lesson-sheet-v1';
+import { SCHOOL_LETTERHEAD_PATH_V1 } from '../../shared/school-letterhead-v1';
 import type { AfterV1 } from '../../shared/teachers/moment-v1';
 import { PAPER_PATH_V1, type PaperPhotoV1, type PaperReadV1 } from '../../shared/teachers/paper-v1';
 import {
@@ -188,6 +189,11 @@ export const askClaude = (request: AssistantRequestV1, signal: AbortSignal) =>
 export const readPhoto = (photo: PaperPhotoV1, signal: AbortSignal) =>
   reading<PaperReadV1>(address({}, PAPER_PATH_V1), photo, signal);
 
+/** The school's letterhead, for what is printed; null when there is none, or it could not be read. */
+export const readLetterhead = () =>
+  fetch(SCHOOL_LETTERHEAD_PATH_V1, { credentials: 'same-origin' })
+    .then(async (response) => (response.ok ? new Uint8Array(await response.arrayBuffer()) : null))
+    .catch(() => null);
 export type LessonEnd =
   Extract<LessonEventV1, { do: 'end' }> | { do: 'end'; state: 'offline' | 'stopped' };
 /** Longer than the school takes to write the longest there is. */
