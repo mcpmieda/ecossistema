@@ -122,6 +122,7 @@ export const GRADEBOOK_RECONCILIATION_SCHEMA_PLAN_V1 = [
   'gradebook-simplified/0047_test_year_v1.sql',
   'gradebook-simplified/0048_teachers_cloud_v1.sql',
   'gradebook-simplified/0049_class_godparents_v1.sql',
+  'gradebook-simplified/0050_robot_aloud_v1.sql',
 ] as const;
 
 /** The teachers' portal and its panel in the Centro (0038 to 0049). */

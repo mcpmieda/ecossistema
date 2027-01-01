@@ -95,14 +95,17 @@ type PageV1 = { value?: GraphItemV1[]; '@odata.nextLink'?: string };
 type AskV1 = { method?: string; url: string; headers?: Record<string, string>; body?: object };
 type ToldV1<Body> = { status: number; headers?: Record<string, string>; body?: Body };
 
+function kindOfV1({ folder, package: notebook, file }: GraphItemV1): DriveItemV1['kind'] | null {
+  if (folder) return 'folder';
+  if (notebook) return 'notebook';
+  return file ? 'file' : null;
+}
 /** Null for what is not of this drive: a shortcut to the folder of another one. */
 function driveItemV1(item: GraphItemV1 | null | undefined, drive: string): DriveItemV1 | null {
-  if (!item?.id || !item.name || !item.eTag || item.remoteItem) return null;
-  if ((item.parentReference?.driveId ?? drive) !== drive) return null;
-  let kind: DriveItemV1['kind'] = 'file';
-  if (item.folder) kind = 'folder';
-  else if (item.package) kind = 'notebook';
-  else if (!item.file) return null;
+  if (!item?.id || !item.name || !item.eTag) return null;
+  if (item.remoteItem || (item.parentReference?.driveId ?? drive) !== drive) return null;
+  const kind = kindOfV1(item);
+  if (!kind) return null;
   return {
     id: item.id,
     name: item.name,

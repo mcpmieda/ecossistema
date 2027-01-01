@@ -78,7 +78,13 @@
   font-weight: 500;
 }
 /* The browser's own: always the last, and quieter. */
-.pm .menu > section:last-child .menu-item,
-.pm .menu > section:last-child svg {
+.pm .menu-item[data-key='Menu do navegador'],
+.pm .menu-item[data-key='Menu do navegador'] svg {
   color: var(--quiet);
+}
+/* A phone has no keys. */
+@media (hover: none) {
+  .pm kbd {
+    display: none;
+  }
 }

@@ -163,7 +163,7 @@ export function useFilesRobot(files: Files): { proposal: Proposal | null; drop: 
           }
           await ask({ operation: order.do, items: trails(some, trail), into: target });
           return {
-            line: `${many(some)}: ${isMove ? 'movido' : 'copiado'} para ${name}.`,
+            line: `${many(some)}: ${isMove ? 'agora' : 'cópia'} em ${name}.`,
             ...(isMove && {
               undo: undoing({ operation: 'move', items: trails(some, target), into: trail }),
             }),

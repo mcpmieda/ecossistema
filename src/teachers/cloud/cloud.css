@@ -1297,6 +1297,24 @@
     width: 180px;
   }
 }
+/* In two lines, where one would cut the last button. */
+@media (min-width: 760px) and (max-width: 940px) {
+  .nv-head {
+    display: grid;
+    height: auto;
+    padding: 10px 0 14px;
+    gap: 10px 14px;
+    grid-template-columns: auto 1fr;
+  }
+  .nv-search {
+    width: auto;
+    margin: 0;
+  }
+  .nv-make {
+    grid-area: 1 / 2;
+    justify-self: end;
+  }
+}
 @media (max-width: 759px) {
   .nv {
     padding: 0 0 calc(150px + var(--under));
@@ -1309,7 +1327,7 @@
     grid-template-columns: 1fr auto;
   }
   .nv-head > .tr-letters {
-    font-size: 52px;
+    font-size: min(52px, calc(13 * var(--vw)));
     line-height: 0.95;
   }
   .nv-places.tp-choices {
@@ -1340,14 +1358,16 @@
   }
   .nv-make .button {
     height: 44px;
-    padding-inline: 15px;
+    padding-inline: min(15px, calc(3.3 * var(--vw)));
   }
   .nv-folder {
     padding: 4px 12px 20px;
     border-radius: 22px 22px 0 0;
   }
+  /* As wide as what is under it: any wider, it would show in the round corners of the sheet. */
   .nv-bar {
     top: calc(var(--bars, 48px) - 48px);
+    margin-inline: 0;
   }
   .nv-chosen button span {
     display: none;

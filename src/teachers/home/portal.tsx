@@ -445,10 +445,7 @@ export function HomePortal({
     pickClass(id);
     go('notas');
   };
-  const terms =
-    tab === 'nuvem' ? null : (
-      <TermChoices tab={tab} term={term} recovering={recovering} onChange={pickTerm} />
-    );
+  const terms = <TermChoices tab={tab} term={term} recovering={recovering} onChange={pickTerm} />;
   const subjects = <SubjectChoices group={group} onChange={pickClass} />;
   const flight = useSchoolFlight({
     tab,

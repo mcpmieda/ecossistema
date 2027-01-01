@@ -90,7 +90,7 @@ export function useDoing({
       act(
         { operation: way, items: trails(some, from), into },
         some,
-        `${many(some)}: ${way === 'move' ? 'movido' : 'copiado'}.`,
+        `${many(some)}: ${way === 'move' ? 'movido' : 'copiado'}${some.length > 1 ? 's' : ''}.`,
         way === 'move' ? { operation: 'move', items: trails(some, into), into: from } : undefined,
       ),
     /** Why something else could not be done. */
