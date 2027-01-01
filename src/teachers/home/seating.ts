@@ -68,7 +68,8 @@ type Arranged = {
   /** What the school had then: with another there, somebody else arranged the class, and theirs is shown. */
   over: Seating;
 };
-const isSame = (one: Seating, other: Seating) => JSON.stringify(one) === JSON.stringify(other);
+export const isSame = (one: Seating, other: Seating) =>
+  JSON.stringify(one) === JSON.stringify(other);
 /** A moment without another change saves the map. */
 const PAUSE_MS = 900;
 const OFFLINE = 'Sem internet: a mudança ainda não foi gravada.';
