@@ -65,7 +65,7 @@ import { ClassroomPage, GradesPage } from './class-pages';
 import { find, Finder } from './finder';
 import { HistoryDrawer, WHOLE_CLASS, type HistoryOf } from './history';
 import type { Here, Undo } from './history-undo';
-import { recoveryTerm, type Place } from './keeper';
+import { recoveryTerm, type KeeperState, type Place } from './keeper';
 import { useClearOfKeyboard } from './keyboard';
 import { LivingPage, useTermAsked } from './living/page';
 import { offerAt } from './offers';
@@ -172,6 +172,11 @@ function useReadAgain(renew: (portal: TeachersPortalV1) => void, page: Tab): () 
 }
 
 type ToldLine = { line: string; isNews: boolean };
+/** That a grade was not sent is not told any more once they all were. */
+const afterAnswer =
+  ({ kind }: KeeperState) =>
+  (told: ToldLine | null) =>
+    kind === 'saved' && told && Object.values(UNSENT).includes(told.line) ? null : told;
 /** What the teacher is told, over the page, until they close it. */
 function Told({ told, onClose }: Readonly<{ told: ToldLine; onClose: () => void }>) {
   return (
@@ -287,14 +292,7 @@ export function HomePortal({
   const tell: Tell = (line, isNews = false) => setTold({ line, isNews });
   const notebook = useNotebook();
   const { grades: saved, parts, answers, setMarks, setParts, ...marks } = useGrades(tell, notebook);
-  useEffect(
-    () =>
-      answers.hear(() => {
-        if (answers.now().kind !== 'saved') return;
-        setTold((now) => (now && Object.values(UNSENT).includes(now.line) ? null : now));
-      }),
-    [answers],
-  );
+  useEffect(() => answers.hear(() => setTold(afterAnswer(answers.now()))), [answers]);
   const [classId, setClassId] = useState(
     () => (nextLesson(now)?.lesson.group ?? SCHOOL.classes[0]!).id,
   );
