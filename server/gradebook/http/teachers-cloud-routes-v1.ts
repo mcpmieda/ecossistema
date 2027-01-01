@@ -37,6 +37,7 @@ import {
   openCloudPanelV1,
   pickFolderV1,
 } from '../application/teachers/cloud/cloud-panel-v1';
+import { askCloudRobotV1, cloudAskSchemaV1 } from '../application/teachers/cloud/cloud-robot-v1';
 import {
   cloudClashSchemaV1,
   cloudIdSchemaV1,
@@ -99,7 +100,8 @@ async function readV1(entry: CloudEntryV1, asked: URLSearchParams): Promise<unkn
 }
 /** As many pictures as come together. */
 const PICTURES = 18;
-const SEARCH_BYTES = 256 * 1024;
+/** Of a search, with how far it went, and of a request of the robot, with what is in a file. */
+const LONG_BYTES = 512 * 1024;
 
 /** A whole file, one of the parts of a larger one or what goes over a file that is already there. */
 async function takeV1(
@@ -164,8 +166,12 @@ async function serveCloudV1(
   }
   if (request.method === 'GET') return answer(await readV1(entry, asked));
   if (asked.has('procura')) {
-    const search = formOf(cloudSearchSchemaV1, await readBoundedJson(request, SEARCH_BYTES));
+    const search = formOf(cloudSearchSchemaV1, await readBoundedJson(request, LONG_BYTES));
     return answer(await searchV1(entry, search));
+  }
+  if (asked.has('robo')) {
+    const wanted = formOf(cloudAskSchemaV1, await readBoundedJson(request, LONG_BYTES));
+    return answer(await askCloudRobotV1(entry, wanted));
   }
   const change = formOf(cloudRequestSchemaV1, await readBoundedJson(request, 65_536));
   return answer(await changeCloudV1(entry, change));

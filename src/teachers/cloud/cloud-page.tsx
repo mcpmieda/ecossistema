@@ -57,6 +57,8 @@ import { Empty } from './empty';
 import { Things, ThingsSkeleton, type Look } from './files';
 import { countText, KindPicture, kindOf, sizeText } from './kinds';
 import { NEW_FILES, newFile, type NewFile } from './new-files';
+import { ProposalView } from './robot/proposal-view';
+import { useFilesRobot } from './robot/use-files-robot';
 import { chosenIn, chosenOf, useUploads } from './uploads';
 import { UploadsTray } from './uploads-tray';
 import {
@@ -454,6 +456,18 @@ export function CloudPage({
 
   const way: readonly CloudStepV1[] = folder?.way ?? [];
   const where = [isOwn ? 'Meus arquivos' : 'Compartilhados', ...way.map(({ name }) => name)];
+  const robot = useFilesRobot({
+    trail,
+    items,
+    where,
+    open: viewed?.item ?? null,
+    people: people ?? null,
+    onOpen: open,
+    onGo: goTo,
+    onFind: looking.setText,
+    onSave: saveAll,
+    onChanged: () => void read(),
+  });
   const SortIcon = SORTS[sort].icon;
   const nextSort = () => {
     const all = Object.keys(SORTS) as Sort[];
@@ -638,6 +652,9 @@ export function CloudPage({
               </>
             )}
           </div>
+        ) : null}
+        {robot.proposal ? (
+          <ProposalView proposal={robot.proposal} onClose={robot.drop} />
         ) : null}
         {trail ? contentNow() : null}
         {place.at === 'shared' ? (

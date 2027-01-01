@@ -1,0 +1,102 @@
+import {
+  CLOUD_TEXT_V1,
+  type CloudEditV1,
+  type CloudItemV1,
+  type CloudReadV1,
+} from '../../../../shared/teachers/cloud-v1';
+import { endOf } from '../kinds';
+import type { Line } from './pages';
+
+/*
+ * What is written in a file of the teacher, for the robot to answer or to change it. All of it is done on the page:
+ * the school only keeps the file, and Claude only sees the lines.
+ */
+/** A larger one is for its own program. */
+const MOST = 12 * 1024 * 1024;
+const WORDS = new Set(['docx', 'docm', 'pptx', 'pptm']);
+const CELLS = new Set(['xlsx', 'xlsm']);
+const ONLY_READ = new Set(['xls', 'xlsb', 'ods', 'pdf']);
+const PLAIN = new Set(['txt', 'md', 'csv']);
+
+export class NotReadable extends Error {}
+export const canWrite = ({ name }: Pick<CloudItemV1, 'name'>) =>
+  [WORDS, CELLS, PLAIN].some((ends) => ends.has(endOf(name)));
+export const isCells = ({ name }: Pick<CloudItemV1, 'name'>) =>
+  CELLS.has(endOf(name)) || ['xls', 'xlsb', 'ods'].includes(endOf(name));
+
+async function linesOf(end: string, bytes: ArrayBuffer): Promise<Line[]> {
+  if (WORDS.has(end)) return (await import('./pages')).linesOfPages(bytes);
+  if (end === 'pdf') {
+    const { grids } = await (await import('../../home/papers/pdf')).pagesOfPdf(bytes);
+    if (!grids.length) throw new NotReadable('é uma foto, e não consigo ler o que está nela por aqui');
+    return grids
+      .flatMap(({ rows }) => rows)
+      .map((row, index) => [String(index + 1), row.filter(Boolean).join('  ')] as const);
+  }
+  if (PLAIN.has(end))
+    return new TextDecoder()
+      .decode(bytes)
+      .split(/\r?\n/u)
+      .map((line, index) => [String(index + 1), line] as const);
+  return (await import('./cells')).linesOfCells(bytes);
+}
+/** What is written in a file, as much of it as goes. */
+export async function readWords(
+  item: CloudItemV1,
+  bring: () => Promise<ArrayBuffer>,
+  room = CLOUD_TEXT_V1,
+): Promise<CloudReadV1> {
+  const end = endOf(item.name);
+  if (![WORDS, CELLS, ONLY_READ, PLAIN].some((ends) => ends.has(end)))
+    throw new NotReadable('é de um tipo que eu não leio');
+  if (item.size > MOST) throw new NotReadable('é grande demais para eu ler');
+  let all: Line[];
+  try {
+    all = await linesOf(end, await bring());
+  } catch (cause) {
+    if (cause instanceof NotReadable || (cause as Error).name === 'CloudError') throw cause;
+    throw new NotReadable('não abriu para mim: pode ter senha ou estar com defeito');
+  }
+  const lines: Line[] = [];
+  let left = room;
+  for (const line of all.filter(([, text]) => text.trim())) {
+    left -= line[1].length;
+    if (left < 0) break;
+    lines.push(line);
+  }
+  return { name: item.name, isCells: isCells(item), lines, isCut: left < 0 };
+}
+
+const CANNOT = {
+  gone: 'não achei esse lugar no arquivo',
+  formula: 'essa célula tem uma fórmula, e nela eu não mexo',
+};
+/** The file with the changes, ready to go over the one there is. */
+export async function editWords(
+  item: CloudItemV1,
+  bytes: ArrayBuffer,
+  edits: readonly CloudEditV1[],
+): Promise<Blob> {
+  const end = endOf(item.name);
+  if (WORDS.has(end)) {
+    const made = await (await import('./pages')).editPages(bytes, edits);
+    if (!made) throw new NotReadable(CANNOT.gone);
+    return made;
+  }
+  if (CELLS.has(end)) {
+    const made = await (await import('./cells')).editCells(bytes, edits);
+    if (typeof made === 'string') throw new NotReadable(CANNOT[made]);
+    return made;
+  }
+  if (!PLAIN.has(end)) throw new NotReadable('neste tipo de arquivo eu só leio');
+  const text = new TextDecoder().decode(bytes);
+  const lines: (string | null)[][] = text.split(/\r?\n/u).map((line) => [line]);
+  for (const { at, text: next, after } of edits) {
+    const line = lines[Number(at) - 1];
+    if (!line) throw new NotReadable(CANNOT.gone);
+    if (after) line.push(next ?? '');
+    else line[0] = next;
+  }
+  const kept = lines.flat().filter((line): line is string => line !== null);
+  return new Blob([kept.join(text.includes('\r\n') ? '\r\n' : '\n')]);
+}

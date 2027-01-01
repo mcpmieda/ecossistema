@@ -4,12 +4,14 @@ import {
   TEACHERS_CLOUD_FILE_PATH_V1,
   TEACHERS_CLOUD_PATH_V1,
   type CloudAnswerV1,
+  type CloudAskV1,
   type CloudClashV1,
   type CloudClosedV1,
   type CloudDroppedV1,
   type CloudFolderV1,
   type CloudFoundV1,
   type CloudItemV1,
+  type CloudOrderedV1,
   type CloudPicturesV1,
   type CloudRefusalV1,
   type CloudRequestV1,
@@ -110,6 +112,9 @@ export async function change(request: CloudRequestV1) {
   if (answer.state === 'refused') throw new CloudError(answer.reason);
   return answer.state === 'done' ? answer.outcomes : [];
 }
+
+/** What the teacher wants of their files, as Claude reads it. */
+export const askRobot = (asked: CloudAskV1) => post<CloudOrderedV1>(asked, { robo: '1' });
 
 /** Where the content of a file is, for the page to show or for the browser to save. */
 export const contentOf = (trail: CloudTrailV1, how: 'file' | 'show' | 'pdf' | 'picture' = 'file') =>

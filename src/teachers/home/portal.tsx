@@ -30,6 +30,7 @@ import {
   type Student,
   type Term,
 } from '../school';
+import { FILE_EXAMPLES } from '../cloud/robot/hand';
 import { readAgain, REFUSALS, saveChange } from '../server';
 import { openYear } from '../session';
 import { subjectName } from '../subjects';
@@ -689,7 +690,10 @@ export function HomePortal({
     );
   };
   // Every class is counted for them: only when something of it changes.
-  const examples = useMemo(() => examplesFor(assistant.known), [saved, termOf, group, tab]);
+  const examples: ReturnType<typeof examplesFor> = useMemo(
+    () => (tab === 'nuvem' ? FILE_EXAMPLES : examplesFor(assistant.known)),
+    [saved, termOf, group, tab],
+  );
   const almost = examples.find(({ id }) => id === 'quase');
   const tips = tipsFor({
     now,

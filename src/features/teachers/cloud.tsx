@@ -459,15 +459,15 @@ export function CloudSection() {
               </Button>
             )}
           </DeskGroupV1>
-          <DeskGroupV1 label="Mostrar" columns={3}>
+          <DeskGroupV1 label="Professores com pasta" columns={3}>
             <DeskChoiceV1<Shown>
-              label="Mostrar"
+              label="Professores com pasta"
               value={shown}
               onChange={setShown}
               items={[
                 { id: 'todos', label: 'Todos', count: teachers.length },
-                { id: 'com', label: 'Com pasta', count: withFolder.length },
-                { id: 'sem', label: 'Sem pasta', count: without.length },
+                { id: 'com', label: 'Com', count: withFolder.length },
+                { id: 'sem', label: 'Sem', count: without.length },
               ]}
             />
           </DeskGroupV1>

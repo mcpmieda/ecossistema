@@ -251,3 +251,67 @@ export const splitNameV1 = (name: string): readonly [string, string] => {
   const dot = name.lastIndexOf('.');
   return dot > 0 && name.length - dot <= 10 ? [name.slice(0, dot), name.slice(dot)] : [name, ''];
 };
+
+/* ---- The robot in the Nuvem ---- */
+
+/** As much of a file as goes to Claude, and as many of the things in a folder. */
+export const CLOUD_TEXT_V1 = 60_000;
+export const CLOUD_LISTED_V1 = 250;
+/** What the robot is told of something on the page; it is called by its place in the list, from 1. */
+export type CloudSeenV1 = {
+  readonly name: string;
+  readonly isFolder: boolean;
+  /** How large and how old it is, in words. */
+  readonly about: string;
+};
+/** What is written in a file: each line with its place, a number or, of a workbook, 'Sheet!B3'. */
+export type CloudReadV1 = {
+  readonly name: string;
+  readonly isCells: boolean;
+  readonly lines: readonly (readonly [at: string, text: string])[];
+  /** There is more in it than what goes. */
+  readonly isCut: boolean;
+};
+export type CloudAskV1 = {
+  readonly text: string;
+  readonly isSpoken: boolean;
+  /** What was asked just before and what was answered, the oldest first. */
+  readonly before: readonly { readonly asked: string; readonly said: string }[];
+  /** The folder on the page, in names, and what is in it. */
+  readonly where: string;
+  readonly items: readonly CloudSeenV1[];
+  /** The one that is open over the page, by its place in the list. */
+  readonly open: number | null;
+  /** What Claude asked to read, to answer now. */
+  readonly read: readonly CloudReadV1[];
+};
+/** One line of a file as it will be: null takes it out, and `after` puts a new one under it. */
+export type CloudEditV1 = {
+  readonly at: string;
+  readonly text: string | null;
+  readonly after: boolean;
+};
+/** What the teacher wants of their files. Things are called by their places in the list (`n`). Nothing of it is
+ * done before the teacher says yes, but what only shows. */
+export type CloudOrderV1 =
+  | { do: 'say'; line: string }
+  | { do: 'ask'; line: string; choices: string[] }
+  | { do: 'open'; n: number }
+  | { do: 'go'; to: 'up' | 'top' | 'shared' | 'bin' }
+  | { do: 'find'; text: string }
+  | { do: 'save'; n: number[] }
+  | { do: 'read'; n: number[] }
+  | { do: 'folder'; name: string }
+  | { do: 'name'; n: number; name: string }
+  /** Into another one of the list or, with a name, into a new folder; `up` is the one above. */
+  | { do: 'move' | 'copy'; n: number[]; into: number; up: boolean; folder: string }
+  | { do: 'drop'; n: number[] }
+  | { do: 'send'; n: number; to: string[] }
+  | { do: 'write'; n: number; edits: CloudEditV1[]; line: string }
+  | { do: 'make'; kind: 'word' | 'excel' | 'text'; name: string; lines: string[] }
+  /** It is not about the files: the rest of the robot takes it. */
+  | { do: 'other' };
+export type CloudOrderedV1 =
+  | { readonly state: 'read'; readonly order: CloudOrderV1; readonly cost: number }
+  /** No more today or this month, or without an answer, or switched off. */
+  | { readonly state: 'over' | 'away' | 'off' };
