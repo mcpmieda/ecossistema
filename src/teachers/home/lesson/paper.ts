@@ -10,8 +10,8 @@ export const PAPER = {
   tall: 29.7,
   margin: 0.5,
   letterhead: 2.5,
-  /** The boxes of whose it is, of the student and of the day. */
-  fields: { wide: [7, 6, 3, 4], tall: [1.1, 1.5], letter: 8 },
+  /** Whose it is, in two lines: where the subject, the worth and the class begin, and the day under the class. */
+  fields: { stops: [7.5, 13.2, 16], tall: 1.9, letter: 8 },
   title: 14,
   letter: 11,
   /** Between the columns. */
@@ -29,9 +29,11 @@ export type Look = { columns: 1 | 2 | null; space: 'tight' | 'usual' | 'wide' };
 export const USUAL: Look = { columns: null, space: 'usual' };
 export type Measures = { columns: 1 | 2; letter: number; gap: number; line: number; more: number };
 
-const POINT = 2.54 / 72;
+/** In centimetres. */
+export const POINT = 2.54 / 72;
 /** A letter of Arial, on average, and a line of it, for each point of its size. */
-const [LETTER, LINE] = [0.5 * POINT, 1.15 * POINT];
+const LETTER = 0.5 * POINT;
+export const LINE = 1.15 * POINT;
 const linesOf = (text: string, wide: number, letter: number) =>
   text
     .split('\n')
@@ -59,7 +61,7 @@ export function sidesOf(sheet: LessonSheetV1, measures: Measures): number {
   const { columns, gap } = measures;
   const wide = (PAPER.wide - 2 * PAPER.margin - gap * (columns - 1)) / columns;
   const side = PAPER.tall - 2 * PAPER.margin;
-  const top = PAPER.letterhead + PAPER.fields.tall[0] + PAPER.fields.tall[1] + 1.5;
+  const top = PAPER.letterhead + PAPER.fields.tall + PAPER.title * 2.2 * POINT;
   const all = sheet.reduce((sum, { piece }) => sum + tallOf(piece, wide, measures), 0);
   return Math.ceil((top + all / columns) / side);
 }
@@ -78,4 +80,10 @@ export function laidOut(sheet: LessonSheetV1, look: Look): string {
   const sides = sidesOf(sheet, measures);
   const columns = measures.columns === 2 ? 'duas colunas' : 'uma coluna';
   return `No papel: ${columns}, cerca de ${sides} ${sides === 1 ? 'lado' : 'lados'}.`;
+}
+/** Whether what a student gets takes more than one sheet of paper, and may still be tightened. */
+export function passesOne({ sheet, look }: { sheet: LessonSheetV1; look: Look }): boolean {
+  const first = sheet.find(({ piece }) => piece.is === 'title')?.piece;
+  const isGiven = first?.is === 'title' && (first.of === 'test' || first.of === 'activity');
+  return isGiven && look.space !== 'tight' && sidesOf(sheet, measured(sheet, look)) > 2;
 }

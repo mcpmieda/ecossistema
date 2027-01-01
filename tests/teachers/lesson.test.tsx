@@ -14,7 +14,7 @@ import type {
 import { readWords } from '../../src/teachers/cloud/robot/words';
 import { documentsOf } from '../../src/teachers/home/lesson/document';
 import { LessonPage } from '../../src/teachers/home/lesson/lesson-page';
-import { laidOut, USUAL } from '../../src/teachers/home/lesson/paper';
+import { laidOut, passesOne, USUAL } from '../../src/teachers/home/lesson/paper';
 import { isLesson, keyIn, lookIn } from '../../src/teachers/home/lesson/said';
 import { useLesson } from '../../src/teachers/home/lesson/use-lesson';
 import { filesIn } from '../../src/teachers/home/papers/zip';
@@ -274,13 +274,10 @@ describe('the Word documents', () => {
       'Prova 1 2 & metades.docx',
       'GABARITO - Prova 1 2 & metades.docx',
     ]);
-    expect((await linesOf(sheet!.body)).map((line) => line.trim())).toEqual([
-      'PROFESSOR » HELENA DUARTE',
-      'DISCIPLINA » PORTUGUÊS',
-      'VALOR »',
-      'TURMA »',
-      'DISCENTE »',
-      'DATA »',
+    const lines = await linesOf(sheet!.body);
+    expect(lines.map((line) => line.replace(/\t/gu, '|'))).toEqual([
+      'PROFESSOR » HELENA DUARTE|DISCIPLINA » PORTUGUÊS|VALOR » |TURMA » ',
+      'DISCENTE » |DATA » ',
       'Prova: 1/2 & "metades"',
       '1. Qual é < 1?',
       'a) 1/2',
@@ -311,14 +308,14 @@ describe('the Word documents', () => {
     const lines = async (subject: string, look = USUAL) => {
       const [made] = await documentsOf(blank, SHEET, { ...about, subject }, look);
       const xml = await xmlOf(made!.body);
-      return [/w:leader="underscore"/gu, /w:lineRule="exact"/gu].map(
+      // Three quarters of a centimetre from one to the next: 172 over each, and the line itself.
+      return [/w:leader="underscore"/gu, /w:before="172"/gu].map(
         (one) => (xml.match(one) ?? []).length,
       );
     };
-    // And the thin one before the questions.
-    expect(await lines('Português')).toEqual([2, 3]);
-    expect(await lines('Matemática')).toEqual([0, 3]);
-    expect(await lines('Português', { columns: null, space: 'wide' })).toEqual([4, 5]);
+    expect(await lines('Português')).toEqual([2, 2]);
+    expect(await lines('Matemática')).toEqual([0, 2]);
+    expect(await lines('Português', { columns: null, space: 'wide' })).toEqual([4, 4]);
   });
   it('have two columns when it saves paper, or when they are asked for', async () => {
     const long: LessonSheetV1 = [
@@ -335,11 +332,17 @@ describe('the Word documents', () => {
           /<w:cols w:num="(\d)"/gu,
         ),
       ].map(([, many]) => many);
-    // What is over the questions goes from side to side.
-    expect(await columns(SHEET)).toEqual(['1', '1']);
-    expect(await columns(long)).toEqual(['1', '2']);
-    expect(await columns(long, { columns: 1, space: 'usual' })).toEqual(['1', '1']);
-    expect(await columns(SHEET, { columns: 2, space: 'usual' })).toEqual(['1', '2']);
+    // What is over the questions goes from side to side, and so does the end, which shares what is left.
+    expect(await columns(SHEET)).toEqual(['1', '1', '1']);
+    expect(await columns(long)).toEqual(['1', '2', '1']);
+    expect(await columns(long, { columns: 1, space: 'usual' })).toEqual(['1', '1', '1']);
+    expect(await columns(SHEET, { columns: 2, space: 'usual' })).toEqual(['1', '2', '1']);
+    const both = (sheet: LessonSheetV1, look = USUAL) => passesOne({ sheet, look });
+    expect([both(SHEET), both(long), both(long, { columns: null, space: 'tight' })]).toEqual([
+      false,
+      true,
+      false,
+    ]);
     expect(laidOut(long, { columns: 1, space: 'usual' })).toMatch(
       /^No papel: uma coluna, cerca de [3-5] lados\.$/u,
     );
@@ -357,11 +360,16 @@ describe('the Word documents', () => {
       );
     };
     const [files, answers] = await inside(SHEET, letterhead);
-    expect([...files!.keys()].at(-1)).toBe('word/media/timbre.jpeg');
-    expect(await files!.get('word/document.xml')!.text()).toContain('<a:blip r:embed="timbre"/>');
-    expect(await files!.get('word/_rels/document.xml.rels')!.text()).toContain(
-      'Target="media/timbre.jpeg"',
+    const text = (name: string) => files!.get(name)!.text();
+    // In Word's own header, over the first page alone.
+    expect(await text('word/document.xml')).toMatch(
+      /<w:headerReference w:type="first" r:id="cabecalho"\/>.*<w:titlePg\/>/u,
     );
+    expect(await text('word/_rels/document.xml.rels')).toContain('Target="cabecalho.xml"');
+    expect(await text('[Content_Types].xml')).toContain('PartName="/word/cabecalho.xml"');
+    expect(await text('word/cabecalho.xml')).toContain('<a:blip r:embed="timbre"/>');
+    expect(await text('word/_rels/cabecalho.xml.rels')).toContain('Target="media/timbre.jpeg"');
+    expect(files!.has('word/media/timbre.jpeg')).toBe(true);
     expect(answers!.has('word/media/timbre.jpeg')).toBe(false);
     const plan: LessonSheetV1 = [
       { id: 1, piece: { is: 'title', text: 'Plano', of: 'plan' } },

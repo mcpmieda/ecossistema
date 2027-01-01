@@ -3,7 +3,16 @@ import { schoolLetterheadFitsV1 } from '../../../../shared/school-letterhead-v1'
 import { probePhotoSourceV1 } from '../../../../shared/student-photos/source-probe-v1';
 import { withParts, type Bytes } from '../../cloud/robot/zip-write';
 import { filesIn } from '../papers/zip';
-import { measured, PAPER, roomOf, ROOMY_MARGIN, type Look, type Measures } from './paper';
+import {
+  LINE,
+  measured,
+  PAPER,
+  POINT,
+  roomOf,
+  ROOMY_MARGIN,
+  type Look,
+  type Measures,
+} from './paper';
 import { fileNameOf } from './titles';
 
 /*
@@ -22,37 +31,49 @@ const run = ({ text, letter, isBold, font = 'Arial' }: Run) => {
   const looks = `<w:rPr><w:rFonts w:ascii="${font}" w:hAnsi="${font}" w:cs="${font}"/>${isBold ? '<w:b/>' : ''}<w:sz w:val="${letter * 2}"/></w:rPr>`;
   return text
     .split('\n')
-    .map((line) => `<w:r>${looks}<w:t xml:space="preserve">${safe(line)}</w:t></w:r>`)
+    .map((line) =>
+      line
+        .split('\t')
+        .map((words) =>
+          words ? `<w:r>${looks}<w:t xml:space="preserve">${safe(words)}</w:t></w:r>` : '',
+        )
+        .join(`<w:r>${looks}<w:tab/></w:r>`),
+    )
     .join('<w:r><w:br/></w:r>');
 };
 type Looks = {
   isCentred?: boolean;
   /** Stays on the page of what comes after it. */
   isWithNext?: boolean;
-  /** White over it, in points. */
+  /** White over it and under it, in points. */
   over?: number;
-  /** A line over it and another under. */
-  isBetweenLines?: boolean;
-  /** Something to write on: how far it is from the one before and how wide, in centimetres, and whether it shows. */
-  room?: { tall: number; wide: number; isDrawn: boolean };
+  under?: number;
+  /** What is drawn from side to side over it, and under it. */
+  lines?: Partial<Record<'top' | 'bottom', 'single' | 'double'>>;
+  /** Where each thing in it begins, in centimetres. */
+  stops?: readonly number[];
+  /** A line to write on, as wide as this. */
+  ruled?: number;
 };
+const tabOf = (kind: string, at: number) =>
+  `<w:tab w:val="${kind}"${kind === 'right' ? ' w:leader="underscore"' : ''} w:pos="${twips(at)}"/>`;
 /** The order of what is said of a paragraph is the one Word asks for. */
 function paragraph(inside: string, looks: Looks = {}): string {
-  const { isCentred, isWithNext, over = 0, isBetweenLines, room } = looks;
-  const edge = (side: string) => `<w:${side} w:val="single" w:sz="6" w:space="3" w:color="auto"/>`;
-  const tall = room
-    ? `w:line="${twips(room.tall)}" w:lineRule="exact"`
-    : 'w:line="240" w:lineRule="auto"';
+  const { isCentred, isWithNext, over = 0, under = 0, lines, stops = [], ruled } = looks;
+  const edges = (['top', 'bottom'] as const).map((side) => {
+    const kind = lines?.[side];
+    return kind ? `<w:${side} w:val="${kind}" w:sz="4" w:space="3" w:color="auto"/>` : '';
+  });
+  const tabs = [...stops.map((at) => tabOf('left', at)), ruled ? tabOf('right', ruled) : ''];
   const said = [
     isWithNext && '<w:keepNext/>',
     '<w:keepLines/>',
-    isBetweenLines && `<w:pBdr>${edge('top')}${edge('bottom')}</w:pBdr>`,
-    room?.isDrawn &&
-      `<w:tabs><w:tab w:val="right" w:leader="underscore" w:pos="${twips(room.wide)}"/></w:tabs>`,
-    `<w:spacing w:before="${over * 20}" w:after="0" ${tall}/>`,
+    lines && `<w:pBdr>${edges.join('')}</w:pBdr>`,
+    tabs.some(Boolean) && `<w:tabs>${tabs.join('')}</w:tabs>`,
+    `<w:spacing w:before="${Math.round(over * 20)}" w:after="${Math.round(under * 20)}" w:line="240" w:lineRule="auto"/>`,
     isCentred && '<w:jc w:val="center"/>',
   ];
-  return `<w:p><w:pPr>${said.filter(Boolean).join('')}</w:pPr>${inside}${room?.isDrawn ? '<w:r><w:tab/></w:r>' : ''}</w:p>`;
+  return `<w:p><w:pPr>${said.filter(Boolean).join('')}</w:pPr>${inside}</w:p>`;
 }
 
 type Question = Extract<LessonPieceV1, { is: 'question' }>;
@@ -64,7 +85,9 @@ type OnPaper = Measures & {
 };
 function questionOf(question: Question, number: number, on: OnPaper): string {
   const { letter, line, more, wide, isForSums } = on;
-  const room = { tall: line, wide, isDrawn: !isForSums };
+  // What is between two lines goes over each: every program keeps it, and not every one a line of a height.
+  const over = line / POINT - (letter * LINE) / POINT;
+  const ruled = isForSums ? undefined : wide;
   const under = [
     ...question.options.map((option, at) => run({ text: `${LETTERS[at]}) ${option}`, letter })),
     ...Array.from({ length: roomOf(question, more) }, () => null),
@@ -73,12 +96,11 @@ function questionOf(question: Question, number: number, on: OnPaper): string {
     run({ text: `${number}. `, letter, isBold: true }) + run({ text: question.text, letter });
   return [
     paragraph(asked, { isWithNext: under.length > 0, over: letter }),
-    ...under.map((option, at) =>
-      paragraph(option ?? '', {
-        isWithNext: at < under.length - 1,
-        room: option === null ? room : undefined,
-      }),
-    ),
+    ...under.map((option, at) => {
+      const isWithNext = at < under.length - 1;
+      if (option !== null) return paragraph(option, { isWithNext });
+      return paragraph(run({ text: '\t', letter }), { isWithNext, over, ruled });
+    }),
   ].join('');
 }
 function piecesOf(sheet: LessonSheetV1, on: OnPaper): string {
@@ -106,6 +128,8 @@ export const hasAnswers = (sheet: LessonSheetV1) => questionsIn(sheet).some(({ a
 /** In the measure of a picture, of which there are so many in a centimetre. */
 const FINE = 360_000;
 const PICTURE = 'timbre';
+const HEADER = 'cabecalho';
+const DECLARED = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
 /** The letterhead from side to side, in its own shape. */
 function letterheadOf(image: Bytes): string {
   const { width, height } = probePhotoSourceV1(image);
@@ -125,54 +149,57 @@ const canPrint = (image: Bytes) => {
   }
 };
 
-/** What a box keeps free at its sides: it is put in by as much, to begin where the letterhead does. */
-const CELL = 108;
 /** Whose it is. The class and the student are for who gets it to write. */
 type About = { teacher: string; subject: string | null; letterhead: Bytes | null };
 function fieldsOf({ teacher, subject }: About): string {
-  const { wide, tall, letter } = PAPER.fields;
-  const cell = (label: string, value: string, columns: readonly number[]) => {
-    const width = twips(columns.reduce((sum, one) => sum + one, 0));
-    const span = columns.length > 1 ? `<w:gridSpan w:val="${columns.length}"/>` : '';
-    const inside =
-      run({ text: `${label} » `, letter, isBold: true }) +
-      (value ? run({ text: value, letter }) : '');
-    return `<w:tc><w:tcPr><w:tcW w:w="${width}" w:type="dxa"/>${span}</w:tcPr>${paragraph(inside, { over: 2 })}</w:tc>`;
-  };
-  const row = (height: number, ...cells: string[]) =>
-    `<w:tr><w:trPr><w:cantSplit/><w:trHeight w:val="${twips(height)}" w:hRule="atLeast"/></w:trPr>${cells.join('')}</w:tr>`;
-  const edges = ['top', 'left', 'bottom', 'right', 'insideH', 'insideV']
-    .map((side) => `<w:${side} w:val="single" w:sz="4" w:space="0" w:color="auto"/>`)
-    .join('');
-  const columns = wide.map((one) => `<w:gridCol w:w="${twips(one)}"/>`).join('');
-  const [first, second, third, fourth] = wide;
+  const { stops, letter } = PAPER.fields;
+  const field = (label: string, value = '') =>
+    run({ text: `${label} » `, letter, isBold: true }) +
+    (value ? run({ text: value.toLocaleUpperCase('pt-BR'), letter }) : '');
+  const tab = run({ text: '\t', letter });
+  const first = [
+    field('PROFESSOR', teacher),
+    field('DISCIPLINA', subject ?? ''),
+    field('VALOR'),
+    field('TURMA'),
+  ];
   return [
-    `<w:tbl><w:tblPr><w:tblW w:w="${twips(20)}" w:type="dxa"/><w:tblInd w:w="${CELL}" w:type="dxa"/><w:tblBorders>${edges}</w:tblBorders><w:tblLayout w:type="fixed"/></w:tblPr>`,
-    `<w:tblGrid>${columns}</w:tblGrid>`,
-    row(
-      tall[0],
-      cell('PROFESSOR', teacher.toLocaleUpperCase('pt-BR'), [first]),
-      cell('DISCIPLINA', (subject ?? '').toLocaleUpperCase('pt-BR'), [second]),
-      cell('VALOR', '', [third]),
-      cell('TURMA', '', [fourth]),
-    ),
-    row(tall[1], cell('DISCENTE', '', [first, second, third]), cell('DATA', '', [fourth])),
-    '</w:tbl>',
+    paragraph(first.join(tab), { stops, over: 4, under: 2, lines: { bottom: 'single' } }),
+    // Room over it for the name of the student.
+    paragraph([field('DISCENTE'), field('DATA')].join(tab), {
+      stops: stops.slice(-1),
+      over: 12,
+      under: 4,
+    }),
   ].join('');
 }
-/** How a part of the document is on the page: each ends with its own. */
-function section(margin: number, { columns, gap }: { columns: number; gap: number }): string {
-  const sides = ['top', 'right', 'bottom', 'left'].map((side) => `w:${side}="${twips(margin)}"`);
-  return `<w:sectPr><w:type w:val="continuous"/><w:pgSz w:w="${twips(PAPER.wide)}" w:h="${twips(PAPER.tall)}"/><w:pgMar ${sides.join(' ')} w:header="0" w:footer="0" w:gutter="0"/><w:cols w:num="${columns}" w:space="${twips(gap)}"/></w:sectPr>`;
+/** How a part of the document is on the page: each ends with its own. The letterhead is over the first page alone, and
+ * what is under it goes down as much as it takes. */
+function section(
+  margin: number,
+  { columns, gap }: { columns: number; gap: number },
+  hasLetterhead = false,
+): string {
+  const sides = ['top', 'right', 'bottom', 'left', 'header', 'footer'].map(
+    (side) => `w:${side}="${twips(margin)}"`,
+  );
+  const over = hasLetterhead ? `<w:headerReference w:type="first" r:id="${HEADER}"/>` : '';
+  return `<w:sectPr>${over}<w:type w:val="continuous"/><w:pgSz w:w="${twips(PAPER.wide)}" w:h="${twips(PAPER.tall)}"/><w:pgMar ${sides.join(' ')} w:gutter="0"/><w:cols w:num="${columns}" w:space="${twips(gap)}"/>${hasLetterhead ? '<w:titlePg/>' : ''}</w:sectPr>`;
 }
 const ONE = { columns: 1, gap: 0 };
+/** Ends a part with almost no height of its own. */
+const endOf = (its: string) =>
+  `<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="20" w:lineRule="exact"/>${its}</w:pPr></w:p>`;
 const titleOn = (title: string) =>
   paragraph(run({ text: title, letter: PAPER.title, font: 'Arial Black' }), {
     isCentred: true,
-    isBetweenLines: true,
-    over: 8,
+    lines: { top: 'double', bottom: 'double' },
+    over: 4,
   });
 
+const RELATIONS = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+const relation = (id: string, kind: string, target: string) =>
+  `<Relationship Id="${id}" Type="${RELATIONS}/${kind}" Target="${target}"/>`;
 async function documentWith(
   blank: ArrayBuffer,
   body: string,
@@ -182,19 +209,37 @@ async function documentWith(
     filesIn(blank)
       .find((one) => one.name === name)!
       .text();
-  const [NAME, LINKS] = ['word/document.xml', 'word/_rels/document.xml.rels'];
-  const whole = (await textOf(NAME)).replace(
-    /<w:body>[\s\S]*<\/w:body>/u,
-    () => `<w:body>${body}</w:body>`,
-  );
+  const [NAME, LINKS, TYPES] = [
+    'word/document.xml',
+    'word/_rels/document.xml.rels',
+    '[Content_Types].xml',
+  ];
+  const text = await textOf(NAME);
+  const whole = text.replace(/<w:body>[\s\S]*<\/w:body>/u, () => `<w:body>${body}</w:body>`);
   if (!picture) return withParts(blank, new Map([[NAME, whole]]));
-  const link = `<Relationship Id="${PICTURE}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/${PICTURE}.jpeg"/>`;
-  const links = (await textOf(LINKS)).replace('</Relationships>', `${link}</Relationships>`);
+  const withIn = async (name: string, end: string, more: string) =>
+    (await textOf(name)).replace(end, more + end);
+  // The header has the same names for things as the document.
+  const names = /<w:document([^>]*)>/u.exec(text)![1];
+  const type = 'application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml';
   return withParts(
     blank,
     new Map<string, string | Bytes>([
+      [
+        TYPES,
+        await withIn(
+          TYPES,
+          '</Types>',
+          `<Override PartName="/word/${HEADER}.xml" ContentType="${type}"/>`,
+        ),
+      ],
       [NAME, whole],
-      [LINKS, links],
+      [LINKS, await withIn(LINKS, '</Relationships>', relation(HEADER, 'header', `${HEADER}.xml`))],
+      [`word/${HEADER}.xml`, `${DECLARED}<w:hdr${names}>${letterheadOf(picture)}</w:hdr>`],
+      [
+        `word/_rels/${HEADER}.xml.rels`,
+        `${DECLARED}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${relation(PICTURE, 'image', `media/${PICTURE}.jpeg`)}</Relationships>`,
+      ],
       [`word/media/${PICTURE}.jpeg`, picture],
     ]),
   );
@@ -213,14 +258,15 @@ function forStudents(
   const isForSums = about.subject === 'Matemática';
   const picture = about.letterhead && canPrint(about.letterhead) ? about.letterhead : null;
   const body = [
-    picture && letterheadOf(picture),
     fieldsOf(about),
     titleOn(title),
-    `<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="20" w:lineRule="exact"/>${section(PAPER.margin, ONE)}</w:pPr></w:p>`,
+    endOf(section(PAPER.margin, ONE, picture !== null)),
     piecesOf(sheet, { ...measures, wide, isForSums }),
-    section(PAPER.margin, measures),
+    // Something after the columns shares what is in the last page between them.
+    endOf(section(PAPER.margin, measures)),
+    section(PAPER.margin, ONE),
   ];
-  return documentWith(blank, body.filter(Boolean).join(''), picture);
+  return documentWith(blank, body.join(''), picture);
 }
 /** What the teacher keeps: a plan, or a text to be read. */
 function forTeacher(

@@ -100,7 +100,7 @@ import { headlineOf, type Draws } from './living/drawn';
 import { actionNow, openAnswer, shownNow, useAnswer } from './living/steps';
 import { goToHashV1 } from '../../platform/back-closes-overlay-v1';
 import { nextIn } from './lesson/folder';
-import { laidOut } from './lesson/paper';
+import { laidOut, passesOne, type Look } from './lesson/paper';
 import { isLesson, keyIn, lookIn } from './lesson/said';
 import {
   gradedIn,
@@ -1946,6 +1946,12 @@ export function useAssistant({
     if (control.signal.aborted) return cameOf('', UNREAD, false);
     return answer && landFiles(text, answer);
   };
+  /** The sheet on paper as it was asked for, and how much it takes now. */
+  const layOut = (look: Partial<Look>): Came => {
+    const line = laidOut(lesson.now().sheet, lesson.lay(look));
+    note(line, 'show', true);
+    return cameOf(line, UNREAD, true);
+  };
   /** Writes for a lesson, or changes what is written, and shows it as it comes. */
   const writeLesson = async (
     text: string,
@@ -1955,8 +1961,15 @@ export function useAssistant({
     close();
     goToHashV1('#folha');
     setAnswer({ kind: 'reading', line: 'Escrevendo', of: 'na folha' });
-    const { line, isDone, cost } = await lesson.ask(text, how);
-    if (line) setAnswer({ kind: isDone ? 'said' : 'failed', line, mood: 'show', read: true });
+    const passed = !how.isNew && passesOne(lesson.now());
+    const { line: said, isDone, cost } = await lesson.ask(text, how);
+    // Told once: it is the teacher's to save the paper, or to leave the room.
+    const passes = isDone && !passed && passesOne(lesson.now());
+    const line = [said, passes && 'No papel, passa de uma folha.'].filter(Boolean).join(' ');
+    const act = async () => layOut({ columns: null, space: 'tight' });
+    const cards = passes ? [{ label: 'Faz caber em uma folha', action: null, act }] : undefined;
+    if (line)
+      setAnswer({ kind: isDone ? 'said' : 'failed', line, mood: 'show', read: true, cards });
     else rest();
     return { ...cameOf(line, { ...UNREAD, cost }, isDone), by: cost ? 'claude' : 'nobody' };
   };
@@ -2033,7 +2046,7 @@ export function useAssistant({
     const key = keyIn(text);
     const look = lookIn(text);
     if (key) lesson.showKey(key === 'show');
-    else if (look) note(laidOut(lesson.sheet, lesson.lay(look)), 'show', true);
+    else if (look) return layOut(look);
     else if (says(BACK, wanted) && lesson.canUndo) {
       lesson.undo();
       note('Desfiz.', 'back');

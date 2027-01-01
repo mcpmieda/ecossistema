@@ -91,6 +91,8 @@ export function useLesson() {
     showKey: setHasKey,
     canUndo: isWriting || before.current.length > 0,
     isOpen: () => latest.current.sheet.length > 0,
+    /** As it is now, for what comes before the page is drawn again. */
+    now: () => latest.current,
     /** Asks for a new one, for the class `about`, or for a change in what is there. Another request takes the place of
      * the one that was being written. */
     async ask(
