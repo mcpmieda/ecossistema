@@ -28,25 +28,29 @@ function read(field: Opening, node: Element): void {
   if (ASIDE.has(node.localName) || (node.localName === 't' && field.isCode)) field.parts.push(node);
   else if (node.localName === 't') field.letters.push(node);
 }
+/** Goes one step on in the fields that are open; gives the one that ends there, when it is in no other. */
+function step(open: Opening[], node: Element, kind: string | undefined): Field | null {
+  if (kind === 'begin') open.push({ code: '', letters: [], parts: [], isCode: true });
+  const field = open.at(-1);
+  if (!field) return null;
+  field.parts.push(node);
+  if (kind === 'separate') field.isCode = false;
+  if (kind !== 'end') return null;
+  open.pop();
+  const outer = open.at(-1);
+  if (!outer) return field;
+  putInside(outer, field);
+  return null;
+}
 /** The ones that are written in pieces: where each begins, what it is filled with, what it says and where it ends. */
 function inPieces(place: Element | Document): Field[] {
-  const fields: Field[] = [];
   const open: Opening[] = [];
-  for (const node of all(place, '*')) {
-    const step = node.localName === 'fldChar' ? own(node, 'fldCharType') : undefined;
-    if (step === 'begin') open.push({ code: '', letters: [], parts: [], isCode: true });
+  return all(place, '*').flatMap((node) => {
+    if (node.localName === 'fldChar') return step(open, node, own(node, 'fldCharType')) ?? [];
     const field = open.at(-1);
-    if (!field) continue;
-    if (!step) read(field, node);
-    else field.parts.push(node);
-    if (step === 'separate') field.isCode = false;
-    if (step !== 'end') continue;
-    open.pop();
-    const outer = open.at(-1);
-    if (outer) putInside(outer, field);
-    else fields.push(field);
-  }
-  return fields;
+    if (field) read(field, node);
+    return [];
+  });
 }
 /** All of them that are of the list, each with the ones that are inside it. */
 export function mergedIn(place: Element | Document): Field[] {
