@@ -44,6 +44,7 @@ import {
   writeSessionViewV1,
 } from './shared/ui/session-view-v1';
 import { forgetYearChoicesV1 } from './shared/ui/year-choice-v1';
+import { isInTestYearV1 } from './shared/test-year/test-year-v1';
 import { forgetPhotoStoreV1, openPhotoStoreV1 } from './features/student-photos/photo-store-v1';
 import { PlatformCapabilitiesProviderV1 } from './platform/capabilities-context-v1';
 
@@ -456,7 +457,8 @@ function AdminShell({ identity }: Readonly<{ identity: Identity }>) {
           </a>
         </div>
         <div className="shell-tools">
-          {YEAR_ROUTES_V1.has(route) ? <GradebookYearSelectV1 /> : null}
+          {/* In the test year every area is of it, and says so. */}
+          {YEAR_ROUTES_V1.has(route) || isInTestYearV1 ? <GradebookYearSelectV1 /> : null}
           <form
             ref={logoutFormRef}
             method="post"

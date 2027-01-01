@@ -85,9 +85,12 @@ export function usePlatformIdentityV1() {
       const current = generation.current;
       const controller = new AbortController();
       active.current = controller;
-      const timeout = new AbortController();
-      const deadline = setTimeout(() => timeout.abort(), 15_000);
-      const signal = AbortSignal.any([controller.signal, timeout.signal]);
+      // It ends with the caller's too. By hand: AbortSignal.any only exists from Safari 17.4, and without it
+      // the Centro never opened on an older iPhone.
+      const ending = new AbortController();
+      const { signal } = ending;
+      const deadline = setTimeout(() => ending.abort(), 15_000);
+      controller.signal.addEventListener('abort', () => ending.abort(), { once: true });
       if (!isCurrent(known.current)) {
         known.current = null;
         setIdentity(null);
