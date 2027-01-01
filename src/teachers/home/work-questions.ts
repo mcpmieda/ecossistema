@@ -648,7 +648,6 @@ function dateIn(said: string): string | null {
 const LEARNS = /\bvoce (?:[a-z]+ ){0,2}aprend(?:e|er|eu|endo)\b|\bte ensin(?:o|ei|ar)\b/u;
 const TAUGHT_BY =
   'Aprendo o que a Secretaria me ensina no Painel, e vale na hora. Da nossa conversa guardo só como você fala os nomes dos alunos.';
-/** What is of no class: the date, and the robot itself. */
 /** "O que você sabe fazer?", "me mostra alguma coisa então": what there is to ask for, each of them a touch away. */
 const YOU = '(?:(?:que )?voce )?';
 const FOR_ME =
@@ -675,6 +674,7 @@ const OF_COUNCIL = inWays(
   '(?:quem|quantos|quais)(?: alunos)? (?:foi|foram|passou|passaram)(?: aprovad[oa]s?)? (?:pelo|no) conselho',
 );
 const COUNCIL = 'O que o Conselho decidiu não aparece aqui no portal: quem tem é a Secretaria.';
+/** What is of no class: the date, and the robot itself. */
 export function plainIn(said: string, { named }: At): AssistantActionV1 | null {
   if (named) return null;
   const text = pieces(said);

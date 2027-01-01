@@ -58,7 +58,8 @@ function placesIn({ group, student, term }: OnScreen): Place[] {
     const { sum } = standingOf(student, one);
     if (sum === null) return marks;
     const from = marks.map(({ line }) => line.split(', no ')[0]).join('; ');
-    const line = `${pointsText(sum)} de ${pointsText(one.max)} no ${one.name}${from && `: ${from}`}`;
+    const whence = from && `: ${from}`;
+    const line = `${pointsText(sum)} de ${pointsText(one.max)} no ${one.name}${whence}`;
     return [...marks, { value: sum, line, term: one.id }];
   });
   const sums = terms.map((one) => standingOf(student, one).sum ?? 0);

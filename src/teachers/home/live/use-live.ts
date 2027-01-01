@@ -135,6 +135,13 @@ export function useLive(ears: LiveEars | null, told: Told) {
       };
     return waitsFor({ ...read.current.its!, text: said, isOver }, pace.current.factor());
   };
+  /** The noise of the room, with no word in it. */
+  const goBy = (quiet: number) => {
+    if (quiet <= NOISE_MS) return;
+    if (now.current.heard?.isWhole) ears!.next();
+    now.current.heard = null;
+    setStep('listening');
+  };
   const tick = () => {
     const at = performance.now();
     const { heard, voice, asked, done } = now.current;
@@ -146,15 +153,7 @@ export function useLive(ears: LiveEars | null, told: Told) {
       setIsEnding(idle > LIVE_WARNS_MS);
       if (idle > LIVE_ENDS_MS) return stop('silence');
     }
-    if (!heard?.text) {
-      // The noise of the room, with no word in it.
-      if (quiet > NOISE_MS) {
-        if (heard?.isWhole) ears!.next();
-        now.current.heard = null;
-        setStep('listening');
-      }
-      return;
-    }
+    if (!heard?.text) return goBy(quiet);
     if (!heard.isWhole) return setGoesIn(null);
     const { acts, ends } = waitsOf(heard);
     const isDone = heard.text === done?.text;

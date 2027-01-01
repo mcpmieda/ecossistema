@@ -26,11 +26,12 @@ const AROUND = setOf(
 const KNOWN = [BACK, START, END, REST, LITTLE, AROUND, setOf('cima')];
 /** What has another thing done with it: a grade goes down too, somebody changes desks and a picture is sent. */
 const THINGS = asWords(
-  String.raw`notas?|medias?|pontos?|provas?|atividades?|trabalhos?|tarefas?|simulad[oa]s?|avaliac(?:ao|oes)|recuperacao|tri(?:mestre)?s?|ano|aulas?|salas?|faltas?|presencas?|ficha|boletim`,
+  'notas?|medias?|pontos?|provas?|atividades?|trabalhos?|tarefas?|simulad[oa]s?|avaliac(?:ao|oes)|recuperacao|tri(?:mestre)?s?|ano|aulas?|salas?|faltas|presencas?|ficha|boletim',
 );
 const OTHERS = asWords(
   String.raw`arquivos?|documentos?|pastas?|planilhas?|nuvem|cadeiras?|carteiras?|filas?|lugar(?:es)?|quem|qua(?:l|is)|quant[oa]s?|nao|volume|voz|\d+[a-h]?|sexto|setimo|oitavo|nono|(?:sob|sub|desc)\w+ (?:\w+ )?fotos?`,
 );
+const UNFINISHED = setOf('a o as os e de da do na no pra pro para ao ate que');
 /** Of what was told in a list: the one under the other. */
 const THE_NEXT = /\b[oa]s? de (?:baixo|cima)$/u;
 /** "Mais", right after one of them. */
@@ -62,10 +63,11 @@ export function moveIn(said: string, isOfSomebody: () => boolean = () => false):
     return { ...last.move, little: little || last.move.little };
   const verb = words.find((word) => !AROUND.has(word) && !LITTLE.has(word)) ?? '';
   const isMoved = [DOWN, UP, ROLLS].some((some) => some.has(verb));
-  // "E o resto?" goes on from what was told, and "final", alone, answers a question.
+  // "E o resto?" goes on from what was told, "final", alone, answers a question, and "fim do" is of something else.
   const isNext = words[0] === 'e' || THE_NEXT.test(said) || (words.length < 2 && !BACK.has(verb));
+  const isCut = UNFINISHED.has(words.at(-1)!);
   const isKnown = words.every((word) => KNOWN.some((some) => some.has(word)));
-  if (!isMoved && (isNext || !isKnown)) return null;
+  if (!isMoved && (isNext || isCut || !isKnown)) return null;
   if (isMoved && (THINGS.test(said) || OTHERS.test(said) || isOfSomebody())) return null;
   const to = wayOf(verb, words);
   return to ? { do: 'move', to, little } : null;
