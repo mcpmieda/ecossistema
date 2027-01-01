@@ -55,7 +55,7 @@ const OF_PERSON = /nome|alun|discente|estudante|m[ãa]e|pai(?!\p{L})|respons/iu;
 /** For it to be written by hand again. */
 export const blankFor = (code: string) => {
   if (!/MERGEFIELD/iu.test(code)) return '';
-  return '_'.repeat(OF_PERSON.test(code) ? 40 : 10);
+  return '_'.repeat(OF_PERSON.test(code) ? 30 : 6);
 };
 /** Turns a field into words: these or, without any, a blank as long as what goes in it. */
 export function unlink({ code, letters, parts }: Field, words = blankFor(code)): void {

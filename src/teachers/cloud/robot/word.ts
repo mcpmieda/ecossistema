@@ -26,7 +26,9 @@ import {
   type Told,
   type Total,
 } from './settling';
-import { backOf, goBack, type Back } from './zip-write';
+import { backOf, type Back } from './zip-write';
+
+export { goBack } from './zip-write';
 
 /*
  * What is done to a Word document beyond its words: a question is taken out or goes to another place with all that is of
@@ -73,7 +75,6 @@ export type WordQuestion = {
   readonly hasFigure: boolean;
   readonly isSure: boolean;
 };
-export { goBack };
 
 const firstOf = ({ above, blocks }: Question, isWithAbove: boolean) =>
   (isWithAbove ? above[0] : undefined) ?? blocks[0]!;
@@ -186,6 +187,72 @@ const overOf = ({ paragraphs, exam }: Open, heads: readonly Page[]): Element[] =
     ...heads.flatMap((head) => head.paragraphs),
   ];
 };
+/** A file while it is changed: its lines, what is at the top of its pages, and what it tells of itself. */
+class Work {
+  readonly told: Told[] = [];
+  /** The parts of it that go out. */
+  readonly gone: string[] = [];
+  total: Total = null;
+  cleaned = 0;
+
+  constructor(
+    public open: Open,
+    readonly page: Page,
+    readonly heads: readonly Page[],
+    readonly abouts: readonly Page[],
+    private readonly ends: ReadonlyMap<Element, Element>,
+  ) {}
+  private readonly lineAt = (at: string) => this.page.paragraphs[Number(at) - 1];
+  /** Does it, and tells what does not let it be. */
+  does(order: WordOrder): WordProblem | null {
+    if (['take', 'move', 'number'].includes(order.do)) return this.settles(order as Carried);
+    const problem = this.writes(order as Exclude<WordOrder, Carried>);
+    this.open = look(this.open, this.ends);
+    return problem;
+  }
+  /** What does not change the number of any question. */
+  private writes(order: Exclude<WordOrder, Carried>): WordProblem | null {
+    switch (order.do) {
+      case 'head':
+        return setHead(overOf(this.open, this.heads), order.name, order.value) ? null : 'gone';
+      case 'clean': {
+        const pages = [this.page, ...this.heads].map(({ xml }) => xml);
+        this.cleaned += cleanWords(pages, overOf(this.open, this.heads));
+        this.gone.push(...cleanAbout(this.abouts));
+        return null;
+      }
+      case 'clear': {
+        const lines = order.lines.map(this.lineAt);
+        return lines.every((one) => one !== undefined) ? clear(this.open, lines) : 'gone';
+      }
+    }
+  }
+  private settles(order: Carried): WordProblem | null {
+    const sum = sumIn(this.open);
+    const done = carry(this.open, order, this.lineAt);
+    if (typeof done === 'string') return done;
+    this.told.push(settle(this.open, done));
+    this.open = look(this.open, this.ends);
+    const next = setTotal(this.open, sum);
+    if (next) this.total = [this.total?.[0] ?? next[0], next[1]];
+    return null;
+  }
+  /** The places of what may be of no question by now. */
+  get left(): string[] {
+    const blocks = this.told.flatMap((one) => one.left);
+    return this.open.paragraphs.flatMap((one, at) =>
+      (textOf(one).trim() || hasFigure(one)) && blocks.some((block) => block.contains(one))
+        ? [String(at + 1)]
+        : [],
+    );
+  }
+  get pages(): Pick<Page, 'name' | 'xml'>[] {
+    const { lists } = this.open;
+    const hasCounted = this.told.some((one) => one.hasCounted);
+    const own = [this.page, ...this.heads, ...this.abouts];
+    return hasCounted && lists ? [...own, { name: NUMBERING, xml: lists }] : own;
+  }
+}
 /** The document with all of this done in it, one after the other, or what does not let it be. The places are the ones of
  * the file as it was given. `ends`: the last line of a question that was not sure of it, by its first one. */
 export async function changeWord(
@@ -195,53 +262,28 @@ export async function changeWord(
 ): Promise<Changed | WordProblem> {
   const [page] = await pagesOf(file);
   if (!page?.name.startsWith('word/')) return 'gone';
-  const lists = await listsOf(file);
-  const has = (...kinds: readonly WordOrder['do'][]) =>
-    orders.some((one) => kinds.includes(one.do));
-  const heads = has('head', 'clean') ? await pagesOf(file, HEADS) : [];
-  const abouts = has('clean') ? await pagesOf(file, ABOUT) : [];
-  const { paragraphs } = page;
-  const lineAt = (at: string) => paragraphs[Number(at) - 1];
+  const isCleaned = orders.some((one) => one.do === 'clean');
+  const heads = isCleaned || orders.some((one) => one.do === 'head');
   const known = new Map(
     [...ends].flatMap(([from, to]) => {
-      const [first, last] = [lineAt(from), lineAt(to)];
+      const [first, last] = [from, to].map((at) => page.paragraphs[Number(at) - 1]);
       return first && last ? [[first, last] as const] : [];
     }),
   );
-  let open = look({ xml: page.xml, lists }, known);
-  const numbers = new Map(open.exam.flat().map(({ start, number }) => [start, number]));
-  const told: Told[] = [];
-  const gone: string[] = [];
-  let total: Total = null;
-  let cleaned = 0;
+  const work = new Work(
+    look({ xml: page.xml, lists: await listsOf(file) }, known),
+    page,
+    heads ? await pagesOf(file, HEADS) : [],
+    isCleaned ? await pagesOf(file, ABOUT) : [],
+    known,
+  );
+  const numbers = new Map(work.open.exam.flat().map(({ start, number }) => [start, number]));
   for (const order of orders) {
-    if (order.do === 'head') {
-      if (!setHead(overOf(open, heads), order.name, order.value)) return 'gone';
-    } else if (order.do === 'clean') {
-      const pages = [page, ...heads].map(({ xml }) => xml);
-      cleaned += cleanWords(pages, overOf(open, heads));
-      gone.push(...cleanAbout(abouts));
-    } else if (order.do === 'clear') {
-      const lines = order.lines.map(lineAt);
-      if (!lines.every((one) => one !== undefined)) return 'gone';
-      const problem = clear(open, lines);
-      if (problem) return problem;
-    } else {
-      const sum = sumIn(open);
-      const done = carry(open, order, lineAt);
-      if (typeof done === 'string') return done;
-      told.push(settle(open, done));
-      open = look(open, known);
-      const next = setTotal(open, sum);
-      if (next) total = [total?.[0] ?? next[0], next[1]];
-      continue;
-    }
-    open = look(open, known);
+    const problem = work.does(order);
+    if (problem) return problem;
   }
-  const counted = told.some(({ hasCounted }) => hasCounted) && lists;
-  const pages = [page, ...heads, ...abouts, ...(counted ? [{ name: NUMBERING, xml: lists }] : [])];
-  const made = await withPages(file, pages, gone);
-  const left = told.flatMap((one) => one.left);
+  const { told, total, cleaned, left } = work;
+  const made = await withPages(file, work.pages, work.gone);
   return {
     file: made,
     back: backOf(file, await made.arrayBuffer()),
@@ -252,11 +294,7 @@ export async function changeWord(
     notices: told.reduce((all, one) => all + one.notices, 0),
     hasCard: told.some((one) => one.hasCard),
     total,
-    left: open.paragraphs.flatMap((one, at) =>
-      (textOf(one).trim() || hasFigure(one)) && left.some((block) => block.contains(one))
-        ? [String(at + 1)]
-        : [],
-    ),
+    left,
     cleaned,
   };
 }

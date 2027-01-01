@@ -92,7 +92,7 @@ const LISTS = [
 const PAGE =
   '<w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="850" w:right="1134" w:bottom="850" w:left="1134" w:header="708" w:footer="708" w:gutter="0"/>';
 export const section = (columns = 1, type = 'continuous') =>
-  `<w:sectPr><w:type w:val="${type}"/>${PAGE}<w:cols w:num="${columns}" w:space="708"/></w:sectPr>`;
+  `<w:sectPr><w:headerReference w:type="default" r:id="rId3"/><w:type w:val="${type}"/>${PAGE}<w:cols w:num="${columns}" w:space="708"/></w:sectPr>`;
 
 const OFFICE = 'application/vnd.openxmlformats-officedocument.wordprocessingml';
 const LINKS = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
@@ -115,6 +115,8 @@ const PARTS: Readonly<Record<string, string>> = {
     ['document', 'document.main'],
     ['styles', 'styles'],
     ['numbering', 'numbering'],
+    ['header1', 'header'],
+    ['settings', 'settings'],
   ]
     .map(
       ([name, kind]) =>
@@ -125,17 +127,57 @@ const PARTS: Readonly<Record<string, string>> = {
   'word/_rels/document.xml.rels': links(
     ['rId1', 'styles', 'styles.xml'],
     ['rId2', 'numbering', 'numbering.xml'],
+    ['rId3', 'header', 'header1.xml'],
+    ['rId4', 'settings', 'settings.xml'],
     ['rId9', 'image', 'media/image1.png'],
   ),
+  'word/header1.xml': `${HEAD}<w:hdr ${SPACES}><w:p/></w:hdr>`,
+  'word/settings.xml': `${HEAD}<w:settings ${SPACES}/>`,
   'word/styles.xml': `${HEAD}<w:styles ${SPACES}><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial"/><w:sz w:val="24"/></w:rPr></w:rPrDefault></w:docDefaults></w:styles>`,
   'word/numbering.xml': `${HEAD}<w:numbering ${SPACES}>${LISTS}</w:numbering>`,
 };
-/** A whole file with this written in it. */
-export async function wordOf(body: string, last = section()): Promise<ArrayBuffer> {
+const field = (kind: string) => `<w:r><w:fldChar w:fldCharType="${kind}"/></w:r>`;
+/** What the list of the students fills, with what it was last filled with. */
+export const merged = (name: string, words: string, looks = '') =>
+  [
+    field('begin'),
+    `<w:r><w:instrText xml:space="preserve"> MERGEFIELD ${name} </w:instrText></w:r>`,
+    field('separate'),
+    words && run(words, looks),
+    field('end'),
+  ].join('');
+/** What goes beside the document: the top of its pages, the list that fills it, and what it tells of itself. */
+export const ofMerge = (top: string, name: string): Readonly<Record<string, string>> => ({
+  'word/header1.xml': `${HEAD}<w:hdr ${SPACES}>${top}</w:hdr>`,
+  'word/settings.xml': `${HEAD}<w:settings ${SPACES}><w:zoom w:percent="100"/><w:mailMerge><w:mainDocumentType w:val="formLetters"/><w:dataType w:val="native"/><w:query w:val="SELECT * FROM \`Turma$\`"/><w:dataSource r:id="rId1"/><w:odso><w:src r:id="rId1"/><w:recipientData r:id="rId2"/></w:odso></w:mailMerge><w:defaultTabStop w:val="708"/></w:settings>`,
+  'word/_rels/settings.xml.rels': links(
+    ['rId1', 'mailMergeSource', 'file:///C:\\Listas\\turma.xlsx" TargetMode="External'],
+    ['rId2', 'mailMergeRecipientData', 'recipientData.xml'],
+    ['rId3', 'attachedTemplate', 'file:///C:\\Modelo.dotx" TargetMode="External'],
+  ),
+  'word/recipientData.xml': `${HEAD}<w:recipients ${SPACES}><w:recipientData><w:active w:val="1"/></w:recipientData></w:recipients>`,
+  'docProps/core.xml': `${HEAD}<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>${name}</dc:title><dc:creator>Professor Modelo</dc:creator><cp:keywords>${name}</cp:keywords></cp:coreProperties>`,
+  'docProps/app.xml': `${HEAD}<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties" xmlns:vt="http://schemas.openxmlformats.org/officeDocument/2006/docPropsVTypes"><TitlesOfParts><vt:vector size="1" baseType="lpstr"><vt:lpstr>${name}</vt:lpstr></vt:vector></TitlesOfParts><Application>Microsoft Office Word</Application></Properties>`,
+  'docProps/thumbnail.xml': `<picture>${name}</picture>`,
+  '_rels/.rels': links(
+    ['rId1', 'officeDocument', 'word/document.xml'],
+    ['rId2', 'metadata/thumbnail', 'docProps/thumbnail.xml'],
+    ['rId3', 'extended-properties', 'docProps/app.xml'],
+  ),
+});
+/** A whole file with this written in it, and with these other parts. */
+export async function wordOf(
+  body: string,
+  {
+    last = section(),
+    parts = {},
+  }: { last?: string; parts?: Readonly<Record<string, string>> } = {},
+): Promise<ArrayBuffer> {
   const bytes = (some: string) => new TextEncoder().encode(some);
   const stream = await zipFilesV1(
     (async function* () {
-      for (const [name, content] of Object.entries(PARTS)) yield [name, bytes(content)] as const;
+      for (const [name, content] of Object.entries({ ...PARTS, ...parts }))
+        yield [name, bytes(content)] as const;
       yield [
         'word/document.xml',
         bytes(

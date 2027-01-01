@@ -3,14 +3,16 @@ import { Blob as NodeBlob } from 'node:buffer';
 import { writeFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import { toldAgain } from '../../src/teachers/cloud/robot/notices';
-import { editPages, linesOfPages } from '../../src/teachers/cloud/robot/pages';
+import { editPages, linesOfHeads, linesOfPages } from '../../src/teachers/cloud/robot/pages';
 import {
   changeWord,
   goBack,
+  headOfWord,
   questionsOfWord,
   type Changed,
   type WordOrder,
 } from '../../src/teachers/cloud/robot/word';
+import { filesIn } from '../../src/teachers/home/papers/zip';
 import {
   box,
   faultsIn,
@@ -18,7 +20,9 @@ import {
   floating,
   line,
   listed,
+  merged,
   newIn,
+  ofMerge,
   partOf,
   run,
   section,
@@ -169,6 +173,7 @@ describe('a question, with all that is of it', () => {
       hasCard: true,
       total: ['10,0', '9,0'],
       left: [],
+      cleaned: 0,
     });
     // Each number as it was written, and nothing else is another; the box is written twice.
     expect(fresh).toEqual([
@@ -397,7 +402,9 @@ describe('the numbers of an exam', () => {
       [3, 2],
     ]);
     expect(fresh).toEqual(['3- Quatro?', '2- Três?']);
-    expect((await change(parts, { take: [3.2] })).words).toContain('2- Três?');
+    // The other part is as it was, with the number that is not there.
+    const second = await change(parts, { take: [3.2] });
+    expect(second.fresh).toEqual(['2- Três?']);
     const hole = await wordOf(
       text(
         'Leia antes de responder às questões 1 a 4.',
@@ -563,6 +570,176 @@ describe('what is said of the questions by their numbers', () => {
       text: 'Veja a questão 3.',
       lost: true,
     });
+  });
+});
+
+describe('what is over an exam', () => {
+  const BOX = line(
+    box(
+      text(
+        'ESCOLA DO MODELO',
+        'DISCENTE: ______________ TURMA: 7º A',
+        'VALOR: 10,0   DATA: ___/___/____',
+      ),
+    ),
+  );
+  const after = async (file: ArrayBuffer, ...orders: readonly WordOrder[]) => {
+    const made = await changeWord(file, orders);
+    if (typeof made === 'string') throw new Error(made);
+    const next = await made.file.arrayBuffer();
+    many += 1;
+    keep(`cabecalho-${many}-antes.docx`, file);
+    keep(`cabecalho-${many}.docx`, next);
+    expect(await faultsIn(next)).toEqual([]);
+    const again = await (await goBack(next, made.back))!.arrayBuffer();
+    for (const name of [DOCUMENT, 'word/header1.xml', 'word/settings.xml', 'docProps/core.xml'])
+      if (filesIn(file).some((one) => one.name === name))
+        expect(await partOf(again, name)).toBe(await partOf(file, name));
+    expect(
+      filesIn(again)
+        .map(({ name }) => name)
+        .sort(),
+    ).toEqual(
+      filesIn(file)
+        .map(({ name }) => name)
+        .sort(),
+    );
+    return { file: next, cleaned: made.cleaned };
+  };
+  const set = (name: 'class' | 'worth' | 'date', value: string): WordOrder => ({
+    do: 'head',
+    name,
+    value,
+  });
+  it('is written in both of the ways a box of text is, and in nothing else', async () => {
+    const before = await wordOf(BOX + text('', '1) Um? Valor: 2,0', '____'));
+    expect(await headOfWord(before)).toEqual([
+      { name: 'student', value: '', isMerged: false },
+      { name: 'class', value: '7º A', isMerged: false },
+      { name: 'worth', value: '10,0', isMerged: false },
+      { name: 'date', value: '', isMerged: false },
+    ]);
+    const { file } = await after(
+      before,
+      set('class', '8º B'),
+      set('worth', '12,0'),
+      set('date', '15/03/2027'),
+    );
+    const lines = ['DISCENTE: ______________ TURMA: 8º B', 'VALOR: 12,0   DATA: 15/03/2027'];
+    expect((await newIn(before, file)).slice(-4)).toEqual([...lines, ...lines]);
+    expect(await wordsIn(file)).toContain('1) Um? Valor: 2,0');
+    expect(await changeWord(await wordOf(text('1) Um?')), [set('class', '8º B')])).toBe('gone');
+  });
+  it.each([
+    ['beside it, without a space', text('TURMA:', '1) Um?'), 'TURMA: 8º B'],
+    ['in the next cell', table(['TURMA', 'x'], ['Turma:', '7º A']) + text('1) Um?'), '8º B'],
+    [
+      'with more in its name',
+      text('Turma da prova » 7º A\tData:', '1) Um?'),
+      'Turma da prova » 8º B\tData:',
+    ],
+  ])('%s', async (_, body, words) => {
+    const { file } = await after(await wordOf(body), set('class', '8º B'));
+    expect(await wordsIn(file)).toContain(words);
+  });
+  it('is written at the top of every page too, by its name or line by line', async () => {
+    const before = await wordOf(text('1) Um?', '____'), {
+      parts: ofMerge(text('Turma: 7º A', 'Prova'), ''),
+    });
+    const { file } = await after(before, set('class', '8º B'));
+    expect(await linesOfHeads(file)).toEqual([
+      ['header1.1', 'Turma: 8º B'],
+      ['header1.2', 'Prova'],
+    ]);
+    const made = (await editPages(before, [
+      { at: 'header1.2', text: 'Prova final', after: false },
+      { at: 'header1.2', text: '2º trimestre', after: true },
+    ])) as Blob;
+    const next = await made.arrayBuffer();
+    expect((await linesOfHeads(next)).map(([, words]) => words)).toEqual([
+      'Turma: 7º A',
+      'Prova final',
+      '2º trimestre',
+    ]);
+    expect(await partOf(next, DOCUMENT)).toBe(await partOf(before, DOCUMENT));
+  });
+
+  /** Nobody has this name. */
+  const NAME = 'FULANA DE TESTE';
+  const MERGED = [
+    line(
+      box(
+        line(
+          run('DISCENTE: ', BOLD) +
+            merged('DISCENTE', NAME, '<w:i/>') +
+            run('   TURMA: ') +
+            merged('TURMA', '7º A'),
+        ) + text('VALOR: 10,0'),
+      ),
+    ),
+    text('', `1) Um?`, '____'),
+  ].join('');
+  const holding = async (file: ArrayBuffer) => {
+    const parts = await Promise.all(
+      filesIn(file).map(async ({ name, text: read }) =>
+        (await read()).includes(NAME) ? [name] : [],
+      ),
+    );
+    return parts.flat();
+  };
+  it('keeps nothing of a student for somebody else, also where nobody sees it', async () => {
+    const before = await wordOf(MERGED, {
+      parts: ofMerge(line(run('Aluno: ') + merged('NOME', NAME)), NAME),
+    });
+    expect(await holding(before)).toEqual([
+      'word/header1.xml',
+      'docProps/core.xml',
+      'docProps/app.xml',
+      'docProps/thumbnail.xml',
+      DOCUMENT,
+    ]);
+    expect(await headOfWord(before)).toContainEqual({
+      name: 'class',
+      value: '7º A',
+      isMerged: true,
+    });
+    const { file, cleaned } = await after(before, { do: 'clean' });
+    expect(await holding(file)).toEqual([]);
+    expect(cleaned).toBe(5);
+    expect((await wordsIn(file))[0]).toBe(`DISCENTE: ${'_'.repeat(30)}   TURMA: ${'_'.repeat(6)}`);
+    const xml = await partOf(file, DOCUMENT);
+    expect(xml).not.toMatch(/fldChar|instrText/u);
+    expect(xml).toContain('<w:rPr><w:i/></w:rPr><w:t xml:space="preserve">____');
+    // The list goes, with what links to it, and what is of the school stays.
+    expect(await partOf(file, 'word/settings.xml')).not.toContain('mailMerge');
+    expect(await partOf(file, 'word/settings.xml')).toContain('defaultTabStop');
+    expect(await partOf(file, 'word/_rels/settings.xml.rels')).toMatch(
+      /^(?!.*turma\.xlsx).*Modelo\.dotx/su,
+    );
+    expect(await partOf(file, 'docProps/core.xml')).toContain('Professor Modelo');
+    expect(filesIn(file).map(({ name }) => name)).not.toContain('word/recipientData.xml');
+  });
+  it('has a class written over the one of the list, which is a field no more', async () => {
+    const { file } = await after(await wordOf(MERGED), set('class', '8º B'));
+    expect((await wordsIn(file))[0]).toBe(`DISCENTE: ${NAME}   TURMA: 8º B`);
+    const xml = await partOf(file, DOCUMENT);
+    expect(xml.match(/MERGEFIELD \w+/gu)).toEqual(['MERGEFIELD DISCENTE', 'MERGEFIELD DISCENTE']);
+  });
+  it('has no name that was written by hand either', async () => {
+    const byHand = text(
+      `Nome: ${NAME}   Turma: 7º A`,
+      'Professor: Modelo',
+      '1) Quem é o aluno: ele?',
+      '____',
+    );
+    const { file, cleaned } = await after(await wordOf(byHand), { do: 'clean' });
+    expect([await holding(file), cleaned]).toEqual([[], 1]);
+    expect(await wordsIn(file)).toEqual([
+      `Nome: ${'_'.repeat(30)}   Turma: 7º A`,
+      'Professor: Modelo',
+      '1) Quem é o aluno: ele?',
+      '____',
+    ]);
   });
 });
 
