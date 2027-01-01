@@ -22,6 +22,8 @@ export type OnPage = {
     cards?: readonly unknown[];
     /** The lesson it is about. */
     lesson?: { day: string; id?: string };
+    /** Claude understood that it is to speak, or to be quiet. */
+    aloud?: boolean;
   }>;
   /** How many students answer it, and how many grades wait for the teacher. */
   found: number;

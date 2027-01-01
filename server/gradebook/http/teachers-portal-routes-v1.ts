@@ -20,6 +20,7 @@ import {
   readBoundedJson,
 } from '../../http/security';
 import { readAbsencesV1 } from '../application/teachers/absences-v1';
+import { aloudSchemaV1, sayAloudV1 } from '../application/teachers/aloud-v1';
 import { askedSchemaV1, keepAskedV1 } from '../application/teachers/asked-v1';
 import { askAssistantV1, assistantRequestSchemaV1 } from '../application/teachers/assistant-v1';
 import { readClassHistoryV1 } from '../application/teachers/class-history-v1';

@@ -67,3 +67,12 @@ export function aloudOrderIn(text: string, voice: Voice, isNear: boolean): Aloud
   const isToRobot = isNear || /\brobo(?:zinho)?\b/u.test(said);
   return SPEAKS.test(said) || (isToRobot && SPEAKS_ROBOT.test(said)) ? 'speak' : null;
 }
+/** "Me fala em voz alta quem faltou": the request without it, or null when it is not said so. "Leitura em voz alta" is of
+ * an activity. */
+export function askedAloud(text: string): string | null {
+  const own = text.replace(
+    /(?<!\p{L})(fal[ae]|di(?:z|ga)|respond[ae]|l[êe](?:ia)?)((?: (?:pra|para) mim)?) em voz alta(?=[\s,:]+\S)/iu,
+    '$1$2',
+  );
+  return own === text ? null : own;
+}

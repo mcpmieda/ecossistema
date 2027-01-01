@@ -26,6 +26,8 @@ const PHRASES: AloudV1[] = [
   ...ALOUD_COUNTED_V1.flatMap((say) => [1, 2, 8, 21].map((many) => ({ say, many }))),
   ...ALOUD_DAYS_V1.map((day) => ({ say: 'lesson' as const, class: '7B', day, at: 555 })),
 ];
+/** As it is said, before and after "desligar" is the only word for it. */
+const ENDS = ['desligar', 'encerra a conversa'];
 const draft = (more: Partial<Draft> = {}): Draft => ({
   term: 1,
   classes: ['1'],
@@ -70,7 +72,7 @@ describe('a phrase', () => {
       return pieces.filter(
         (piece) =>
           replyIn(piece, {} as never, draft()) !== null ||
-          ['hold', 'end'].includes(orderIn(piece) ?? '') ||
+          ['hold', 'stop', 'end'].includes(orderIn(piece) ?? '') ||
           isMove(piece.toLowerCase().replace(/[.,]/gu, '')) ||
           (['off', 'on', 'speaking'] as const).some((voice) => aloudOrderIn(piece, voice, true)),
       );
@@ -145,7 +147,7 @@ describe('what is said of an answer', () => {
       'Ninguém.',
       'Escolha na tela.',
       'Tudo guardado.',
-      'Não entendi.',
+      'Repita, por favor.',
       'São duas notas. Estão na tela.',
       expect.stringMatching(/^(?:Sexto|Oitavo|Nono) á, amanhã, às /u),
     ]);
@@ -156,7 +158,7 @@ describe('what is said of an answer', () => {
     expect([of({}), of({ name: '' }), of({ from: '2027-03-13' }), of({ isTyped: true })]).toEqual([
       'O cartão está na tela.',
       'Falta completar o cartão.',
-      'Nesse dia não tem aula. O cartão está na tela.',
+      'É dia sem aula. O cartão está na tela.',
       null,
     ]);
   });
@@ -178,6 +180,7 @@ describe('the microphone while it speaks', () => {
     isSpeaking: () => isSpeaking,
     echo: () => echo,
     silenced: vi.fn(),
+    hush: vi.fn(),
     onQuiet: (tell: () => void) => void (quiet = tell),
   };
   const next = vi.fn();
@@ -204,6 +207,11 @@ describe('the microphone while it speaks', () => {
     hear('são oito chega');
     hear('são oito alunos tela', ['silêncio']);
     expect(mouth.silenced).toHaveBeenCalledTimes(3);
+  });
+  it('still ends the live voice when it is told to', () => {
+    const order = ENDS.find((one) => orderIn(one) === 'end')!;
+    hear(`são oito alunos ${order}`);
+    expect([taken(), mouth.hush.mock.calls.length]).toEqual([[order], 1]);
   });
   it('begins again when it ends, and knows what comes late', () => {
     isSpeaking = false;

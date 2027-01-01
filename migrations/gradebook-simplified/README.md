@@ -188,4 +188,4 @@ Aditiva: nada muda nos cinco esquemas da escola. **Aplicar antes** do deploy, de
 
 ## 0050 — A voz do robô (01/01/2027)
 
-`0050_robot_aloud_v1.sql` (BN-DEC-198) cria `gradebook.voz_alta`: cada frase que o robô diz, como o Google a fez, para não pagar de novo. As letras das frases feitas no mês são a conta da franquia. Sem nome e sem nota. O ano de teste usa a da escola, porque a conta do Google é uma só. Aditiva. **Aplicar antes** do deploy: sem ela o robô fala com a voz do navegador.
+`0050_robot_aloud_v1.sql` (BN-DEC-198) cria o esquema `robo_voz`: `frase`, cada frase que o robô diz, como o Google a fez, para não pagar de novo (até 1.500, de até 256 KB), e `mes`, as letras pedidas em cada mês da conta do Google, somadas **antes** de pedir. Sem nome e sem nota. Fica num esquema próprio porque a conta do Google é uma só: o ano de teste não o copia, e usa o mesmo. Fora da cópia de segurança, porque se refaz. Aditiva. **Aplicar antes** do deploy: sem ela o robô fala com a voz do navegador.

@@ -15,12 +15,14 @@ import { enterPortalV1, type PortalPersonV1 } from './portal-v1';
 
 /*
  * The voice of the robot of the teachers' portal, by Google (BN-DEC-198). Each phrase is made once and kept: who asks
- * for it again gets the same sound, for nothing. What was made in a month is what Google counts.
+ * for it again gets the same sound, for nothing.
  */
 const ADDRESS = 'https://texttospeech.googleapis.com/v1/text:synthesize';
 const VOICE = 'pt-BR-Chirp3-HD-Puck';
 /** Google gives a million letters of this kind of voice a month, and charges what is over it. */
 const LETTERS_A_MONTH = 900_000;
+/** Some tens of megabytes: what is over it is said, and not kept. */
+const PHRASES_KEPT = 1500;
 /** Whoever asked is waiting to hear it: after this the browser's own voice is quicker. */
 const PATIENCE_MS = 2500;
 
@@ -45,8 +47,7 @@ export const aloudSchemaV1 = z.union([
 ]) satisfies z.ZodType<AloudV1>;
 const madeSchema = z.object({ audioContent: z.base64().min(1) });
 
-/** The sound of it, when it was made before, and whether another one may be. The schema is between quotes for the year
- * of test to have the school's own sounds and letters (`test-year-v1`): Google's bill is one. */
+/** Whether the school has the robot on, and the sound of it, when it was made before. */
 const keptV1 = (
   database: GradebookPostgresTransactionalPortV1,
   person: PortalPersonV1,
@@ -56,14 +57,22 @@ const keptV1 = (
     await enterPortalV1(tx, person);
     const [row] = await tx.query<Record<string, unknown>>(
       `SELECT p.assistente::int AS "on",
-        (SELECT translate(encode(v.audio,'base64'),E'\\n','') FROM "gradebook".voz_alta v WHERE v.voz=$1 AND v.texto=$2) AS audio,
-        (SELECT COALESCE(sum(length(m.texto)),0)<${LETTERS_A_MONTH} FROM "gradebook".voz_alta m
-          WHERE m.em>=date_trunc('month',now() AT TIME ZONE 'America/Los_Angeles') AT TIME ZONE 'America/Los_Angeles')::int AS "left"
+        (SELECT translate(encode(f.audio,'base64'),E'\\n','') FROM robo_voz.frase f WHERE f.voz=$1 AND f.texto=$2) AS audio
       FROM gradebook.painel_professores p`,
       [VOICE, text],
     );
-    return { on: yesV1(row!.on), left: yesV1(row!.left), audio: row!.audio as string | null };
+    return { on: yesV1(row!.on), audio: row!.audio as string | null };
   });
+/** Counts the letters before they are asked for, whatever comes of it: whether there were still as many, in the month of
+ * Google's bill. */
+async function mayV1(database: GradebookPostgresTransactionalPortV1, letters: number) {
+  const { changes } = await database.executeNative(
+    `INSERT INTO robo_voz.mes AS m(mes,letras) VALUES(date_trunc('month',now() AT TIME ZONE 'America/Los_Angeles')::date,$1::integer)
+    ON CONFLICT(mes) DO UPDATE SET letras=m.letras+EXCLUDED.letras WHERE m.letras+EXCLUDED.letras<=${LETTERS_A_MONTH}`,
+    [letters],
+  );
+  return changes > 0;
+}
 
 async function madeV1(key: string, text: string): Promise<string> {
   const response = await fetch(ADDRESS, {
@@ -88,10 +97,10 @@ export async function sayAloudV1(
   phrase: AloudV1,
 ): Promise<AloudAnswerV1> {
   const text = aloudTextV1(phrase);
-  const { on, left, audio: kept } = await keptV1(database, person, text);
+  const { on, audio: kept } = await keptV1(database, person, text);
   if (!on) return { state: 'away' };
   if (kept) return { state: 'said', audio: kept };
-  if (!key || !left) return { state: 'away' };
+  if (!key || !(await mayV1(database, text.length))) return { state: 'away' };
   let audio;
   try {
     audio = await madeV1(key, text);
@@ -100,7 +109,8 @@ export async function sayAloudV1(
     return { state: 'away' };
   }
   await database.executeNative(
-    `INSERT INTO "gradebook".voz_alta(voz,texto,audio) VALUES($1,$2,decode($3,'base64')) ON CONFLICT DO NOTHING`,
+    `INSERT INTO robo_voz.frase(voz,texto,audio) SELECT $1,$2,decode($3,'base64')
+    WHERE (SELECT count(*) FROM robo_voz.frase)<${PHRASES_KEPT} ON CONFLICT DO NOTHING`,
     [VOICE, text, audio],
   );
   return { state: 'said', audio };

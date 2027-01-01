@@ -18,6 +18,8 @@ const AWAY_MS = 10 * 60_000;
 /** A sound that is on: to be stopped, and it tells once that it ended, by itself or not. */
 type Playing = { stop: () => void };
 export type Mouth = {
+  /** It answers out loud: whoever reads the next request has to know. */
+  isOn: boolean;
   /** To be called at a touch: no browser lets a page speak before one. */
   wake: () => void;
   say: (phrase: AloudV1) => void;
@@ -128,6 +130,7 @@ export function mouthOf(): Mouth {
     if (!playing) done();
   };
   return {
+    isOn: false,
     wake: () => {
       context ??= new AudioContext();
       if (context.state === 'suspended') void context.resume();

@@ -12,12 +12,12 @@ export const ALOUD_LINES_V1 = {
   choose: 'Escolha na tela.',
   card: 'O cartão está na tela.',
   lacks: 'Falta completar o cartão.',
-  off: 'Nesse dia não tem aula. O cartão está na tela.',
+  off: 'É dia sem aula. O cartão está na tela.',
   saved: 'Tudo guardado.',
   booked: 'Reserva feita.',
   undone: 'Desfeito.',
   none: 'Ninguém.',
-  unknown: 'Não entendi.',
+  unknown: 'Repita, por favor.',
   welcome: 'De nada!',
 } as const;
 /** What is counted: how it is called, alone and with others, and whether it is a feminine word. */

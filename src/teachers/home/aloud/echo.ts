@@ -1,5 +1,6 @@
 import { aloudTextV1, type AloudV1 } from '../../../../shared/teachers/aloud-v1';
 import type { LiveEars } from '../live/ears';
+import { orderIn } from '../live/for-robot';
 import type { Mouth } from './mouth';
 import { aloudOrderIn, wordsIn } from './orders';
 
@@ -47,6 +48,12 @@ export function earsBeside(ears: LiveEars, mouth: Mouth): LiveEars {
             (one) => aloudOrderIn(one, 'speaking', true) === 'hush',
           );
           if (isTold) mouth.silenced();
+          // "Desligar" is of the live voice itself, whoever is speaking.
+          else if (orderIn(own) === 'end') {
+            mouth.hush();
+            told.voice();
+            told.heard({ ...heard, text: own, others: [], isWhole: true });
+          }
         },
       });
       // What was heard until here is of nobody: the next request begins now.

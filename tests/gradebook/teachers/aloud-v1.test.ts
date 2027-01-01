@@ -104,17 +104,52 @@ describe('a phrase of the robot', () => {
     expect(await say({ say: 'done' })).toEqual(AWAY);
     expect(out).toHaveLength(2);
   });
-  it('stops before the free letters of the month are over, and goes on in the next one', async () => {
-    await school.exec(`INSERT INTO gradebook.voz_alta(voz,texto,audio)
-      SELECT 'outra '||n,repeat('a',200),'\\x00' FROM generate_series(1,4500) n`);
-    expect(await say({ say: 'done' })).toEqual(AWAY);
-    expect(out).toEqual([]);
-    await school.exec("UPDATE gradebook.voz_alta SET em=now()-interval '32 days'");
-    expect(await say({ say: 'done' })).toEqual(SAID);
+  const letters = async () =>
+    (
+      await school.query<{ letras: number }>('SELECT letras FROM robo_voz.mes ORDER BY mes')
+    ).rows.map(({ letras }) => letras);
+  it('stops before the free letters of the month are over, however many ask at once', async () => {
+    await school.exec(`INSERT INTO robo_voz.mes VALUES
+      (date_trunc('month',now() AT TIME ZONE 'America/Los_Angeles')::date,900000-${'Pronto.'.length * 2})`);
+    const both = await Promise.all([say({ say: 'done' }), say({ say: 'done' })]);
+    expect(both).toEqual([SAID, SAID]);
+    expect([await letters(), await say({ say: 'none' })]).toEqual([[900_000], AWAY]);
+    expect(out).toHaveLength(2);
+    await school.exec("UPDATE robo_voz.mes SET mes=(mes-interval '1 month')::date");
+    expect(await say({ say: 'none' })).toEqual(SAID);
+    expect(await letters()).toEqual([900_000, 'Ninguém.'.length]);
   });
-  it('is the same, and counted the same, in the year of test', () => {
-    expect(testYearSqlV1('FROM "gradebook".voz_alta, gradebook.painel_professores')).toBe(
-      'FROM "gradebook".voz_alta, teste_gradebook.painel_professores',
+  it('counts the letters of one that failed, which may have been charged', async () => {
+    back = () => new Response('no', { status: 500 });
+    await say({ say: 'done' });
+    expect(await letters()).toEqual(['Pronto.'.length]);
+  });
+  it('is said and not kept when there are too many', async () => {
+    await school.exec(`INSERT INTO robo_voz.frase(voz,texto,audio)
+      SELECT 'outra',n::text,'\\x00' FROM generate_series(1,1500) n`);
+    expect([await say({ say: 'done' }), await say({ say: 'done' })]).toEqual([SAID, SAID]);
+    expect(out).toHaveLength(2);
+  });
+  it('is the same, and counted the same, in the year of test', async () => {
+    const sql = 'SELECT letras FROM robo_voz.mes';
+    expect(testYearSqlV1(sql)).toBe(sql);
+    const { rows } = await school.query(
+      "SELECT 1 FROM ano_teste.tabela_v1 WHERE esquema='robo_voz'",
     );
+    expect(rows).toEqual([]);
+  });
+  it('is read and counted by the application, and by nobody else', async () => {
+    const may = async (role: string, what: string, table: string) =>
+      (
+        await school.query<{ may: boolean }>(
+          `SELECT has_schema_privilege('${role}','robo_voz','USAGE') AND has_table_privilege('${role}','robo_voz.${table}','${what}') AS may`,
+        )
+      ).rows[0]!.may;
+    expect([
+      await may('gradebook_app', 'SELECT,INSERT', 'frase'),
+      await may('gradebook_app', 'UPDATE', 'mes'),
+      await may('gradebook_app', 'DELETE', 'frase'),
+      await may('student_portal_app', 'SELECT', 'frase'),
+    ]).toEqual([true, true, false, false]);
   });
 });
