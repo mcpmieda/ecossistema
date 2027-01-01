@@ -38,9 +38,6 @@ function connect() {
   return sql;
 }
 beforeAll(async () => {
-  await cluster.unsafe(
-    "DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='student_portal_app') THEN CREATE ROLE student_portal_app NOLOGIN NOSUPERUSER NOBYPASSRLS; END IF; END $$",
-  );
   await cluster.unsafe('CREATE ROLE ' + role + ' NOLOGIN NOSUPERUSER NOBYPASSRLS');
   roleCreated = true;
   await cluster.unsafe('CREATE DATABASE ' + databaseName + ' OWNER ' + role);

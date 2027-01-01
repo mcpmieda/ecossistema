@@ -126,9 +126,14 @@ function eachIn(group: SchoolClass, known: Known): Somebody[] {
   }));
 }
 
+/** Why nothing is answered of a class that the teacher has not: "7B", "7B de Matemática", "6º ano". */
+export const notTheirs = (name: string): string => {
+  const [, label = name, subject = ''] = /^([6-9][A-H])( de .+)?$/u.exec(name) ?? [];
+  return `Você não dá aula${subject} no ${label.replace(/^\d(?=[A-H])/u, '$&º ')}.`;
+};
 export const groupCalled = (name: string, { group }: Known): SchoolClass => {
-  const { group: found, isSaid } = classIn(name, group);
-  if (!found || !isSaid) throw new Unanswered(`${name} não é uma turma sua.`);
+  const { group: found, isSaid, label } = classIn(name, group);
+  if (!found || !isSaid) throw new Unanswered(notTheirs(isSaid ? label : name));
   return found;
 };
 /** What the teacher has of a class: the subject that was said, the one in sight or, with neither, each one

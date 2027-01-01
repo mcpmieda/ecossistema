@@ -35,7 +35,15 @@ import {
 } from './keeper';
 
 /** One grade typed, or all of a request: they go back together. */
-type Change = { group: string; part: string; values: ReadonlyMap<string, Mark> };
+type Change = {
+  group: string;
+  part: string;
+  values: ReadonlyMap<string, Mark>;
+  /** When its last digit was typed, in ms. */
+  typed?: number;
+};
+/** From one digit to the next of the same grade. */
+const DIGITS_MS = 3000;
 type Parts = Readonly<Record<string, readonly Part[]>>;
 /** How many changes the teacher can go back on. */
 const CHANGES = 30;
@@ -264,19 +272,27 @@ export function useGrades(onTell: Tell) {
     show({ grades: { ...grades, [group]: grades[group]!.filter(({ id }) => id !== student) } });
   };
   /** Whether any of them was another before. */
-  const setMarks = (group: string, part: string, values: ReadonlyMap<string, Mark>): boolean => {
+  const setMarks = (
+    group: string,
+    part: string,
+    values: ReadonlyMap<string, Mark>,
+    isTyped = false,
+  ): boolean => {
     const old = change({ group, part, values });
     if (!old) return false;
     const { changes } = latest.current;
+    const typed = isTyped ? performance.now() : undefined;
     const last = changes.at(-1);
-    // The digits of one grade are one change.
-    const same =
-      last?.group === group &&
+    // The digits of one grade are one change. What the robot puts in goes back to what was there, also typed.
+    const isSame =
+      typed !== undefined &&
+      last?.typed !== undefined &&
+      typed - last.typed < DIGITS_MS &&
+      last.group === group &&
       last.part === part &&
-      last.values.size === 1 &&
-      old.values.size === 1 &&
-      last.values.has([...old.values.keys()][0]!);
-    if (!same) show({ changes: [...changes.slice(1 - CHANGES), old] });
+      last.values.has([...values.keys()][0]!);
+    const before = isSame ? changes.slice(0, -1) : changes.slice(1 - CHANGES);
+    show({ changes: [...before, { ...(isSame ? last : old), typed }] });
     return true;
   };
   const setRecovery = (group: string, student: string, term: TermIdV1, to: RecoveryMarkV1) => {

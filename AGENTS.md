@@ -4,11 +4,15 @@ Este repositório deve permanecer simples, funcional e rastreável: altere só o
 
 ## Comece por aqui
 
-Toda IA lê este arquivo inteiro ao abrir o repositório, antes da primeira alteração. O `CLAUDE.md` só o importa. Três regras valem em qualquer tarefa:
+> **Se você leu este arquivo, siga estas instruções a partir de agora**, em tudo o que fizer neste repositório, sem esperar que o responsável peça.
+
+Toda IA lê este arquivo inteiro ao abrir o repositório, antes da primeira alteração, e em seguida os [aprendizados](docs/APRENDIZADOS.md). O `CLAUDE.md` só o importa. Cinco regras valem em qualquer tarefa:
 
 1. **Código:** o menor código que resolve a tarefa inteira, escrito no lugar do antigo ([Código mínimo](#código-mínimo-escada-de-simplicidade)).
 2. **Testes:** construir primeiro; adaptar, rodar e conferir a fundo no final ([Testes no final](#testes-no-final)).
-3. **Sugestões:** propor algo melhor é obrigatório, e nenhuma regra se segue às cegas ([Iniciativa e franqueza](#iniciativa-e-franqueza)).
+3. **Sugestões:** propor algo melhor é obrigatório, mesmo sem ninguém pedir, e nenhuma regra se segue às cegas ([Iniciativa e franqueza](#iniciativa-e-franqueza)).
+4. **Caminho:** procure sempre o jeito mais fácil, rápido e inteligente de resolver, e reaproveite o que o sistema já tem. Duas coisas iguais é defeito.
+5. **Aprendizado:** achado novo fica escrito em [`docs/APRENDIZADOS.md`](docs/APRENDIZADOS.md), na mesma entrega.
 
 Aqui fica só o que vale para tudo. Antes de mexer numa área, leia também o guia dela, que obriga do mesmo jeito:
 
@@ -30,6 +34,20 @@ Aqui fica só o que vale para tudo. Antes de mexer numa área, leia também o gu
 | Diagnóstico da Cloudflare, somente leitura (`/cloudflare`, `/cloudflare portal`) | [`docs/infra/CLOUDFLARE_OPERATOR.md`](docs/infra/CLOUDFLARE_OPERATOR.md) |
 
 As decisões do responsável estão em [`docs/gradebook/DECISIONS.md`](docs/gradebook/DECISIONS.md), a autoridade do projeto: a decisão vale até outra a substituir expressamente. Histórico no Git, em issues e em PRs não é autorização atual.
+
+## Chat líder e conversas
+
+Método do responsável desde 31/12/2026, para quem trabalha com uma ferramenta que abre mais de uma conversa.
+
+- **Um chat é o líder.** Ele conversa com o responsável, divide os pedidos, abre as conversas, entrega a cada uma a tarefa com os arquivos que são dela, e fica de olho até o fim. Quem recebe o pedido direto do responsável, sem líder aberto, é o líder.
+- **O líder abre conversa nova quando achar necessário, sem perguntar,** a não ser que o responsável tenha dito antes para não abrir. Coisa rápida ele mesmo faz; conversa livre que já conhece o assunto vem antes de uma nova.
+- **Cada conversa tem um número fixo** e mostra no título a tarefa do momento: "3 - ROBÔ MUDA ALUNO DE CADEIRA". Sem tarefa: "LIVRE - 3 (o que entregou)". Ficam fixadas no alto da lista.
+- **Dois nunca mexem no mesmo arquivo.** Precisou de um que é de outra? Avise o líder antes.
+- **Só o líder dá a vez de integrar,** uma PR por vez, e confere a publicação. As outras entregam a PR e o SHA com a bateria verde.
+- **O líder confere antes de repassar:** relê o código que mexe em nota, autorização ou dado pessoal, e relato de outra conversa não é prova.
+- **Toda conversa nova recebe** o pedido nas palavras do responsável, os arquivos, o que é pronto e estas regras.
+
+Isto é um jeito de conversar, não um orquestrador do repositório: nada de automação permanente por causa dele.
 
 ## Proteções
 

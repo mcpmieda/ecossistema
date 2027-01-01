@@ -43,7 +43,7 @@ import {
 import { askClaude, readFinals, tellAsked } from '../server';
 import { Face } from '../ui';
 import { readAction } from './actions';
-import { Unread, type Known } from './answers';
+import { notTheirs, Unread, type Known } from './answers';
 import { askedOf, LONGEST, numbersFor, withNames } from './asked';
 import { browserDictation } from './dictation';
 import { AloudButton } from './aloud/aloud-button';
@@ -88,7 +88,7 @@ import { fluent } from './speech';
 import { firstName, nameIn, partToType, standingOf, withoutMark, type Lens } from './standing';
 import { TimeLeft } from './time-left';
 import { NEAR, type Tip } from './tips';
-import { NOTHING, type Came, type Card, type Page, type Reading } from './understand';
+import { isOnTheWay, NOTHING, type Came, type Card, type Page, type Reading } from './understand';
 import {
   AskingRow,
   ListeningRow,
@@ -261,9 +261,12 @@ const YES = [
   /^(sim|ok|certo|isso( mesmo)?|confirm\w*)$/u,
   /^(sim |ok |pode )?(grav|salv)(a|ar|e|ei|ou)( tudo)?$/u,
 ];
-const NO = [
-  /^(nao( grav\w*| salv\w*)?|esquec\w*|deixa( pra la)?)$/u,
-  /^(nao |pode )?(descart|cancel|apag)\w*( tudo)?$/u,
+const NO = [/^(nao( grav\w*| salv\w*)?|esquec\w*|deixa( pra la)?)$/u, /^(cancel|apag)\w*$/u];
+/** Of all of them, whatever is asked. */
+const DROP = [
+  /^(nao |pode )?descart\w*( tudo| todas| elas| as notas)?$/u,
+  /^(nao |pode )(cancel|apag)\w*( tudo)?$/u,
+  /^(cancel|apag)\w* tudo$/u,
 ];
 /** The button that goes back on what was just done. */
 const UNDO = 'Desfazer';
@@ -286,8 +289,15 @@ const LIVE_WORDS = setOf(
 );
 const goesLive = (said: string) =>
   / ao vivo /u.test(` ${said} `) && said.split(' ').every((word) => LIVE_WORDS.has(word));
-const SHORTS = [...YES, ...NO, ...BACK, ...SHUT, ...HELLO, ...THANKS];
+const SHORTS = [...YES, ...NO, ...DROP, ...BACK, ...SHUT, ...HELLO, ...THANKS];
 const says = (answers: readonly RegExp[], text: string) => answers.some((one) => one.test(text));
+/** What is asked of a request that may have been another one: first why it is not answered as it was heard, when the
+ * page knows, as of a class or a year that is not theirs. */
+const doubtOf = ({ heard, alone }: Hearing): string => {
+  const why = heard.isLost ? notTheirs(heard.label) : alone.reading;
+  const asks = 'Você quis dizer?';
+  return typeof why === 'string' ? `${why} ${asks}` : asks;
+};
 /** "Pode gravar as notas", when it is asked what comes first. */
 const FIRST = {
   save: [/^(?:(?:sim|ok|pode|quero) )*(?:grav|salv)\w*(?: tudo| todas| elas| as notas)?$/u],
@@ -649,11 +659,23 @@ export function useAssistant({
     show(waits(current) ? { ...current, found: EMPTY.found } : null);
     rest();
   };
-  /** The teacher does not want the grades that wait. */
+  /** The teacher does not want the grades that wait; they may have been heard wrong, and come back. */
   const drop = () => {
     call.current?.abort();
+    const { current } = latest;
     show(null);
-    rest();
+    if (!current?.marks.size) return rest();
+    const { size } = current.marks;
+    const back = () => {
+      show(current);
+      rest();
+    };
+    setAnswer({
+      kind: 'said',
+      line: `${count(size)} descartada${size === 1 ? '' : 's'}.`,
+      mood: 'back',
+      action: { label: UNDO, act: back },
+    });
   };
   /** What it says of the ones it saved. */
   const save = (): string => {
@@ -719,11 +741,17 @@ export function useAssistant({
   /** An answer is on the page, and not something the robot told by itself. */
   const isTold = answer.kind === 'said' && !answer.tip;
 
+  /** A no to the grades that wait. Asked whose one is, it is of that one, and the others go on waiting. */
+  const decline = ({ doubts }: Shown, wanted: string) => {
+    if (!doubts.length || says(DROP, wanted)) return drop();
+    choose([]);
+    rest();
+  };
   /** Whether it was one of the short answers, already obeyed. */
   const answers = (wanted: string): boolean => {
     const { current } = latest;
     if (current?.marks.size && says(YES, wanted)) save();
-    else if (waits(current) && says(NO, wanted)) drop();
+    else if (waits(current) && says([...DROP, ...NO], wanted)) decline(current, wanted);
     else if (says(BACK, wanted) && work.isOpen()) fail(WORK_FIRST);
     // What is in sight is undone first: it may not be a grade.
     else if (says(BACK, wanted)) (answer.action?.label === UNDO ? answer.action.act : undo)();
@@ -1012,7 +1040,7 @@ export function useAssistant({
         return { ...UNREAD, reading, did: action };
       }
       if (is === 'doubt') return UNREAD;
-      if (heard.isLost) return { ...UNREAD, reading: `${heard.label} não é uma turma sua.` };
+      if (heard.isLost) return { ...UNREAD, reading: notTheirs(heard.label) };
       return readIn(hearing, { known, page, before: talk.current, others, refused }, signal);
     };
     const found = await read().catch((cause: unknown) => {
@@ -1023,7 +1051,7 @@ export function useAssistant({
     if (signal.aborted) return null;
     if (found.asked && 'left' in found.asked) setLeft(found.asked.left);
     const ways = { ...hearing, others };
-    if (is === 'doubt') return offer('Você quis dizer?', text, ways);
+    if (is === 'doubt') return offer(doubtOf(hearing), text, ways);
     const came = settle(text.trim(), hearing, found);
     if (is !== 'guess' || !came.isDone) return came;
     const { target } = heard;
@@ -1256,7 +1284,10 @@ export function useAssistant({
         (work.draft && replyIn(text, known, work.draft) !== null) ||
         workIn([text], known, work.draft) !== null ||
         seatsIn(hearing, { isOnMap: page === 'mapa' }) !== null;
-      const isSure = is === 'sure' && !heard.isLost && alone.isRead;
+      // Of a class that is not theirs, why not is what the page knows, also when it was only to open it.
+      const isSure = heard.isLost
+        ? alone.isRead || isOnTheWay(heard.said.request)
+        : is === 'sure' && alone.isRead;
       return { hearing, isClear: isOfWork || isSure };
     } catch (cause) {
       // It is of how the year ended, which is only read when it is asked.
@@ -2139,7 +2170,11 @@ export function AssistantBar({
       const { readLive, isWaiting, note, overheard } = assistant;
       const left = aloud.left(said, now.sinceLast < NEAR_MS);
       if (left === null) return true;
-      const isAsked = (answer.cards?.length ?? 0) > 0 || work.draft !== null;
+      // What has cards and asks nothing, as "Ano todo" under an answer, is no question.
+      const isAsked =
+        work.draft !== null ||
+        (shown?.doubts.length ?? 0) > 0 ||
+        ((answer.cards?.length ?? 0) > 0 && answer.line.endsWith('?'));
       const taken = takenOf(left, { ...now, read: readLive, isWaiting, isAsked });
       const ask = (request: string) => {
         const heard = { ears, cost, others: others.map((one) => asAsked(one)) };
@@ -2165,6 +2200,9 @@ export function AssistantBar({
         case 'hold':
           note('Sem pressa: continuo aqui.', 'hear');
           return true;
+        case 'keep':
+          note('As notas continuam aqui. Para descartar, diga “descarta as notas”.', 'ask');
+          return false;
         case 'confirm':
           note('Para gravar, diga “grava”.', 'ask');
           return true;
