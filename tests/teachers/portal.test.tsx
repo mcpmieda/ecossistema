@@ -737,6 +737,57 @@ describe('the robot’s field', () => {
     await vi.waitFor(() => expect(sent).toHaveLength(2), 3000);
     expect(asked).toHaveLength(0);
   }, 10_000);
+  it('saves with the microphone held, in whatever words it is told to', async () => {
+    asked.length = 0;
+    open('notas');
+    await speak('na prova o 26 tirou 7');
+    await vi.waitFor(() => expect(bar()).toBe('Breno Figueira 7,0'), 3000);
+    await speak('espera grava');
+    await act(() => new Promise((done) => setTimeout(done, 300)));
+    expect(sent).toHaveLength(0);
+    asked.length = 0;
+    await speak('Pronto pode gravar?');
+    await vi.waitFor(() => expect(sent).toHaveLength(1), 3000);
+    // "Não grava" may have been what was said.
+    await speak('na prova o 27 tirou 5');
+    await vi.waitFor(() => expect(bar()).toBe('Camila Figueira 5,0'), 3000);
+    await speak('pode gravar isso', 'não grava isso');
+    await act(() => new Promise((done) => setTimeout(done, 300)));
+    expect(sent).toHaveLength(1);
+  }, 15_000);
+  it('saves live what waits, the first time it is told to, and Claude is not asked', async () => {
+    asked.length = 0;
+    vi.stubGlobal('AudioContext', class {});
+    open('notas');
+    await ask('voz ao vivo');
+    await screen.findByLabelText('Pausar');
+    const heard: string[] = [];
+    const hears = (said: string) =>
+      act(async () => {
+        heard.push(said);
+        const results = heard.map((transcript) =>
+          Object.assign([{ transcript }], { isFinal: true }),
+        );
+        ears.onresult({ resultIndex: heard.length - 1, results });
+      });
+    await hears('na prova o 26 tirou 7');
+    await vi.waitFor(() => expect(bar()).toBe('Breno Figueira 7,0'), 6000);
+    await hears('pode gravar essa nota');
+    await vi.waitFor(() => expect(sent).toHaveLength(1), 6000);
+    await hears('cria uma atividade chamada leitura valendo 5 pontos pra sexta');
+    await screen.findByRole('dialog', { name: 'Nova atividade' }, { timeout: 6000 });
+    const { parts } = SCHOOL.classes[0]!;
+    answer.mockReturnValueOnce({
+      state: 'saved',
+      parts: { 1: [...parts, { ...parts[0]!, id: '1900', name: 'Leitura', max: 5 }] },
+    });
+    onTestFinished(() => openSchool(invented()));
+    await hears('pode estar gravando atividade');
+    await vi.waitFor(() => expect(sent).toHaveLength(2), 6000);
+    expect(sent[1]).toMatchObject({ operation: 'activity', max: 5 });
+    await act(async () => void fireEvent.click(screen.getByLabelText('Desligar o ao vivo')));
+    expect(asked).toHaveLength(0);
+  }, 40_000);
   it('puts a grade right live too', async () => {
     asked.length = 0;
     vi.stubGlobal('AudioContext', class {});
@@ -1081,6 +1132,25 @@ describe('the robot’s field', () => {
       const told = asked[0]!.now.at(-1);
       expect(told).toBe('Notas que esperam o sim, em Prova e ainda sem gravar: {6A:26} 7,0.');
       expect(sent).toHaveLength(0);
+    });
+    it('saves when Claude understands that it is the yes, and asks only over a "não"', async () => {
+      const bar = () => document.querySelector('.ta-answer strong')?.textContent;
+      const said = () => document.querySelector('.ta-answer p')?.textContent;
+      answers({ do: 'save' });
+      open('notas');
+      await ask('manda isso aí pro sistema de uma vez');
+      await vi.waitFor(() => expect(said()).toBe('Não há nada esperando para gravar.'));
+      await ask('na prova o 26 tirou 7');
+      await vi.waitFor(() => expect(bar()).toBe('Breno Figueira 7,0'));
+      await ask('manda isso aí pro sistema de uma vez');
+      await vi.waitFor(() => expect(sent).toHaveLength(1), 3000);
+      await ask('na prova o 27 tirou 5');
+      await vi.waitFor(() => expect(bar()).toBe('Camila Figueira 5,0'));
+      await ask('não carece de perguntar, joga no sistema');
+      await vi.waitFor(() => expect(said()).toBe('Gravo agora?'));
+      expect(sent).toHaveLength(1);
+      await ask('sim');
+      await vi.waitFor(() => expect(sent).toHaveLength(2), 3000);
     });
     it('tells it the ones just saved too, and what it takes back is asked before', async () => {
       const bar = () => document.querySelector('.ta-answer strong')?.textContent;
@@ -1576,7 +1646,7 @@ describe('the robot’s field', () => {
         await saves('na prova o 2 tirou 8');
         await ask('reserva o projetor');
         await vi.waitFor(() => expect(said()).toMatch(/Posso reservar\?$/u), 3000);
-        await press('Sim, reservar');
+        await ask('pode gravar a reserva');
         await vi.waitFor(() => expect(sent.at(-1)).toMatchObject({ operation: 'book' }), 3000);
         await ask('desfaz');
         expect(said()).toMatch(/^Desfiz: a reserva de /u);

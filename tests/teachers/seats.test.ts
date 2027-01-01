@@ -238,6 +238,15 @@ describe('the yes to how a class would sit', () => {
     expect(said()).toMatch(/^Davi e Gina.*Posso mudar\?$/u);
   });
 
+  it('is in whatever words, and not in a no', async () => {
+    const { ask, onSeats } = robot();
+    await ask('troca o Davi de lugar com a Gina');
+    await ask('espera, grava depois');
+    expect(onSeats).not.toHaveBeenCalled();
+    await ask('troca o Davi de lugar com a Gina');
+    await ask('pode salvar essa mudança aí');
+    expect(onSeats).toHaveBeenCalledOnce();
+  });
   it('is of the class as it is, when somebody else arranged it meanwhile', async () => {
     const { ask, change, onSeats, said } = robot();
     await ask('põe o Davi no lugar da Gina');

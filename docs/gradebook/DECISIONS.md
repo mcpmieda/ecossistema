@@ -4501,6 +4501,9 @@ disso, pode deixar ele mais espontâneo, e não muito sério, nas falas." O estu
   certo pode sim, para essas tarefas mais simples. Para as notas, continua perguntando". Na dúvida, pergunta. Muda a BN-DEC-195, em que tudo que
   muda um arquivo pedia licença.
 - **O jeito de falar:** "Mais solto, só que não com tanta gíria". Nunca brinca com nota baixa, falta, erro ou aluno.
+- **Pedir para gravar é o sim, e não se pergunta de novo.** Ele, ao robô, na mesma tarde: "sim quando eu pedi para gravar você pode gravar sem ficar
+  perguntando duas vezes". Com algo esperando, "pode gravar essa nota?" grava, com as palavras que for. Com "não" ou "espera", ou com uma coisa nova
+  junto, não. A IA entende o pedido e quem grava é a página, só o que já estava na tela.
 
 **Decisões da conversa líder, 01/01/2027,** em nome dele, que pode mudá-las ("não deixe as suas conversas ficarem presas esperando o meu sim. Se
 você puder resolver, elas têm que mandar para você e você resolve"):
