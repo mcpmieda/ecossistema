@@ -203,6 +203,7 @@ const robot = () => {
     ...{ grades: known.grades, termOf: known.termOf, part: undefined, page: 'mapa', now: NOW },
     ...{ isYear: false, booked: [], group: group!, seating: sitting(group!), onSeats, onOpen },
     ...{ onSave: () => true, onBook: () => ({ line: '' }), onParts: () => undefined, onSeatsBack },
+    student: null,
   };
   const { result, rerender } = renderHook(useAssistant, { initialProps });
   const ask = (text: string) => act(async () => void (await result.current.ask(text)));

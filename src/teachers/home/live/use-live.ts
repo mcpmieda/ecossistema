@@ -26,6 +26,8 @@ export type LiveSpoken = {
   cost: number;
   others: readonly string[];
   spoken: number;
+  /** The silence there was until it was taken. */
+  quiet: number;
 };
 type Told = {
   words: () => string;
@@ -84,7 +86,8 @@ export function useLive(ears: LiveEars | null, told: Told) {
     setText('');
     setGoesIn(null);
     setStep('listening');
-    const spoken = { ears: ears!.ears, cost, others, spoken: Math.round(voice - began) };
+    const [spokenFor, quiet] = [Math.round(voice - began), Math.round(at - voice)];
+    const spoken = { ears: ears!.ears, cost, others, spoken: spokenFor, quiet };
     queue.current = queue.current.then(async () => {
       if (await last.current.take(said, spoken, { before, sinceLast }))
         now.current.asked = performance.now();

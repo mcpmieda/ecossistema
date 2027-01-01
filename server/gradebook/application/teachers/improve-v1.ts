@@ -1,0 +1,257 @@
+import type { AssistantActionV1 } from '../../../../shared/teachers/assistant-v1';
+import {
+  CASES_MOST_V1,
+  CASES_SHOWN_V1,
+  HIDDEN_WORD_V1,
+  type CaseGroupV1,
+  type CaseV1,
+  type CaseWordsV1,
+  type ReasonV1,
+} from '../../../../shared/teachers/improve-v1';
+import { AFTER_SECONDS_V1, type MomentV1 } from '../../../../shared/teachers/moment-v1';
+import { isCommonV1, plainV1 } from '../../../../shared/teachers/names-v1';
+import type { GradebookPostgresTransactionV1 } from '../../persistence/postgres/postgres-database-v1';
+import { textOrNullV1 } from './agenda-v1';
+import { askedByV1, askedFromV1 } from './asked-v1';
+import { maskOfYearV1 } from './assistant-v1';
+
+/*
+ * What to make better in the robot, read from what is kept of it (BN-DEC-210). The reason of each request and which ones
+ * are the same are found as they are read: what was asked before today has them too, and they get better with no change in
+ * what is kept.
+ */
+const wordsIn = (text: string): string[] => plainV1(text).match(/[a-z\d]+/gu) ?? [];
+
+/** "Não consigo rolar a tela": that it is not possible, and not that it does not know. */
+const DENIES =
+  /\b(?:nao|so) (?:consigo|posso|tenho como|da (?:para|pra)|e possivel|faco)\b|\bnao (?:tem|ha) como\b/u;
+/** "Esse três", "isso aqui": what is on the page, and not "essa turma", which is how everybody says it. Without its
+ * accent "esta" may be a verb. */
+const POINTS_AT =
+  /\b(?:(?:[nd]?ess[ea]|[nd]est[ea]|este|[nd]?aquel[ea])s?(?! (?:turma|sala|semana|mes|ano|tri|trimestre|dia|aula)s?\b)|[nd]?iss?o|[nd]?isto|aquilo)\b/u;
+/** "Não, era a do Davi", after an answer. */
+const PUTS_RIGHT =
+  /^(?:(?:robo|ei|opa|calma|errado|errou|mas) )*(?:nao (?:e|era|foi|eu|o|a|os|as|no|na|do|da|quis|falei|pedi|disse|isso)\b(?! (?:fez|fizeram|tem)\b)|errado\b|nada disso\b)/u;
+/** Nobody waits for longer than this without noticing, for the page and for Claude, in ms. */
+const SLOW = { page: 2000, claude: 8000, nobody: 8000 } as const;
+
+/** What was said of a request, without who and which class: two that say the same have the same ones. */
+function gistOf(safe: string): ReadonlySet<string> {
+  const plain = wordsIn(safe.replace(/\{[^}]*\}/gu, ' ').replaceAll(HIDDEN_WORD_V1, ' '));
+  const all = plain.filter((word) => word.length > 2 && !/\d/u.test(word));
+  const own = all.filter((word) => !isCommonV1(word));
+  if (!all.length) return new Set([plain.join(' ')]);
+  // "Faltosos" and "faltoso" are the same one.
+  return new Set((own.length ? own : all).map((word) => word.slice(0, 5)));
+}
+const sharedBy = (one: ReadonlySet<string>, other: ReadonlySet<string>): number => {
+  const both = [...one].filter((word) => other.has(word)).length;
+  return both / Math.max(1, one.size + other.size - both);
+};
+/** So much of two of them is the same when they are the same request. */
+const ALIKE = 0.5;
+
+/** A request with everything its reason is found by. */
+type KeptV1 = CaseV1 & { did: AssistantActionV1 | null; solvedAt: string | null };
+const DID = String.raw`(?= (?:tirou|fez|ficou|faltou|passou|esta|ta|nao|e \d|\d))`;
+/** What may be a name that nobody in the school has: with a capital where none is due, before what somebody did, or whom
+ * Claude looked for. Without the words the page does not know, null, it is any that few people say. */
+function namesIn(
+  text: string,
+  unknown: readonly string[] | null,
+  did: AssistantActionV1 | null = null,
+): string[] {
+  const capitals = [...text.matchAll(/(?<=[\p{L}\d,;] ?)\p{Lu}\p{Ll}{2,}/gu)].map(([word]) => word);
+  if (!unknown) return capitals.filter((word) => !isCommonV1(word));
+  const asked =
+    did && 'who' in did ? did.who.filter((who) => !/\w:\d/u.test(who)).flatMap(wordsIn) : [];
+  const plain = plainV1(text);
+  const isSomebody = (word: string) =>
+    asked.includes(word) || new RegExp(String.raw`(?:^|\b[oa] )${word}${DID}`, 'u').test(plain);
+  return unknown.filter((word) => capitals.includes(word) || isSomebody(plainV1(word)));
+}
+const pageOf = ({ moment }: CaseV1) => moment?.at.page ?? '';
+
+/** Why a request did not go well; null when it did. */
+export function reasonOfV1(one: KeptV1): ReasonV1 | null {
+  const { by, did, moment, words, safe, answered, untilNext } = one;
+  const { as = null, extra = null } = moment?.read ?? {};
+  if (by !== 'page') {
+    const isAnswer = !did || did.do === 'say' || did.do === 'ask';
+    if (as && isAnswer && DENIES.test(plainV1(words.said))) return 'denied';
+    if (words.unknown.length && safe.unknown.includes(HIDDEN_WORD_V1)) return 'name';
+    if (words.unknown.length) return 'unknown';
+    if (POINTS_AT.test(plainV1(words.text))) return 'screen';
+    if (as && extra) return 'extra';
+  }
+  const isSoon = untilNext !== null && untilNext <= AFTER_SECONDS_V1;
+  const next = isSoon ? (words.next ?? '') : '';
+  if (PUTS_RIGHT.test(wordsIn(next).join(' '))) return 'corrected';
+  if (moment?.after?.did === 'undid') return 'undone';
+  if (next && !/^\s*e\s/iu.test(next) && sharedBy(gistOf(safe.text), gistOf(safe.next!)) >= ALIKE)
+    return 'repeated';
+  if (by === 'nobody') return 'nobody';
+  // To think over the grades is what Claude is there for.
+  if (by === 'claude' && did?.do !== 'study') return 'way';
+  return answered > SLOW[by] ? 'slow' : null;
+}
+
+/** What makes two requests of the same reason the same one; without it, what they say. */
+const KINDS: Partial<Record<ReasonV1, (one: KeptV1) => string>> = {
+  denied: ({ moment }) => moment!.read!.as!,
+  screen: pageOf,
+  slow: ({ by }) => by,
+};
+const BY_WORD: ReadonlySet<ReasonV1> = new Set(['name', 'unknown']);
+function isSameV1(reason: ReasonV1, one: KeptV1, other: KeptV1): boolean {
+  const kindOf = KINDS[reason];
+  if (kindOf) return kindOf(one) === kindOf(other);
+  if (BY_WORD.has(reason)) {
+    const own = new Set(one.words.unknown.map(plainV1));
+    return other.words.unknown.some((word) => own.has(plainV1(word)));
+  }
+  return sharedBy(gistOf(one.safe.text), gistOf(other.safe.text)) >= ALIKE;
+}
+/** The words that most of them have. */
+function mostSaid(cases: readonly KeptV1[]): string[] {
+  const many = new Map<string, number>();
+  for (const word of cases.flatMap(({ words }) => words.unknown))
+    many.set(word.toLowerCase(), (many.get(word.toLowerCase()) ?? 0) + 1);
+  const most = Math.max(0, ...many.values());
+  return [...many].filter(([, times]) => times === most).map(([word]) => word);
+}
+const sent = ({ did: _, solvedAt: _solved, ...one }: KeptV1): CaseV1 => one;
+
+/** The requests that did not go well, from the newest, each with the ones that are the same: what happens the most
+ * first. One that is solved stays so until it happens again. */
+export function groupCasesV1(kept: readonly KeptV1[]): CaseGroupV1[] {
+  const groups: { reason: ReasonV1; cases: KeptV1[] }[] = [];
+  for (const one of kept) {
+    const reason = reasonOfV1(one);
+    if (!reason) continue;
+    const same = groups.find(
+      (group) => group.reason === reason && isSameV1(reason, group.cases[0]!, one),
+    );
+    if (same) same.cases.push(one);
+    else groups.push({ reason, cases: [one] });
+  }
+  return groups
+    .map(({ reason, cases }): CaseGroupV1 => {
+      const open = cases.filter(({ solvedAt }) => solvedAt === null);
+      const shown = open.length ? open : cases;
+      const solvedAt = cases.find((one) => one.solvedAt !== null)?.solvedAt ?? null;
+      return {
+        reason,
+        words: BY_WORD.has(reason) ? mostSaid(shown) : [],
+        as: shown[0]!.moment?.read?.as ?? null,
+        many: shown.length,
+        people: new Set(shown.map(({ oid }) => oid)).size,
+        cost: shown.reduce((sum, { cost }) => sum + cost, 0),
+        solvedAt,
+        isBack: solvedAt !== null && open.length > 0,
+        ids: cases.map(({ id }) => id),
+        cases: shown.slice(0, CASES_SHOWN_V1).map(sent),
+      };
+    })
+    .sort((one, other) => other.many - one.many || other.cost - one.cost);
+}
+
+/** What was said, and the same with nobody's name. */
+function wordsOfV1(
+  row: Record<string, unknown>,
+  mask: (text: string) => string,
+): Pick<KeptV1, 'words' | 'safe' | 'moment' | 'did'> {
+  const moment = row.retrato === null ? null : (JSON.parse(String(row.retrato)) as MomentV1);
+  const did = row.acao === null ? null : (JSON.parse(String(row.acao)) as AssistantActionV1);
+  // What a new activity is called may be any word.
+  const title = did?.do === 'activity' ? wordsIn(did.name) : [];
+  const words: CaseWordsV1 = {
+    text: String(row.texto),
+    said: String(row.resposta),
+    before: textOrNullV1(row.antes),
+    next: textOrNullV1(row.depois),
+    others: moment?.voice?.others ?? [],
+    unknown: (moment?.read?.unknown ?? []).filter((word) => !title.includes(plainV1(word))),
+    extra: moment?.read?.extra ?? null,
+    did: textOrNullV1(row.acao),
+  };
+  const { text, before, next, others, unknown } = words;
+  const names = [
+    ...namesIn(mask(text), moment?.read ? unknown : null, did),
+    ...[before, next, ...others].flatMap((one) => (one ? namesIn(mask(one), null) : [])),
+  ];
+  const hidden =
+    names.length > 0 &&
+    new RegExp(String.raw`(?<!\p{L})(?:${[...new Set(names)].join('|')})(?!\p{L})`, 'giu');
+  const safeOf = (one: string) => {
+    const masked = mask(one);
+    return hidden ? masked.replace(hidden, HIDDEN_WORD_V1) : masked;
+  };
+  const orNull = (one: string | null) => one && safeOf(one);
+  return {
+    words,
+    safe: {
+      text: safeOf(text),
+      said: safeOf(words.said),
+      before: orNull(before),
+      next: orNull(next),
+      others: others.map(safeOf),
+      unknown: unknown.map(safeOf),
+      extra: orNull(words.extra),
+      did: orNull(words.did),
+    },
+    moment,
+    did,
+  };
+}
+const secondsOf = (value: unknown) =>
+  value === null ? null : Math.max(0, Math.round(Number(value)));
+const ISO = `'YYYY-MM-DD"T"HH24:MI:SS"Z"'`;
+/** What is there to make better, of what is kept. Only what was written or said: a card and a file are read whole. */
+export async function readImproveV1(
+  tx: GradebookPostgresTransactionV1,
+  year: number,
+): Promise<CaseGroupV1[]> {
+  const rows = await tx.query<Record<string, unknown>>(
+    `SELECT id::text AS id,oid::text AS oid,to_char(em AT TIME ZONE 'UTC',${ISO}) AS at,origem,entendeu,onde,texto,resposta,
+      acao::text AS acao,retrato::text AS retrato,custo_micros,respondeu_ms,antes,depois,desde_antes,ate_depois,
+      to_char(resolvido_em AT TIME ZONE 'UTC',${ISO}) AS resolvido
+    FROM (SELECT p.*,lag(p.texto) OVER w AS antes,lead(p.texto) OVER w AS depois,
+        extract(epoch FROM p.em-lag(p.em) OVER w) AS desde_antes,
+        extract(epoch FROM lead(p.em) OVER w-p.em)-lead(p.respondeu_ms+COALESCE(p.falou_ms,0)) OVER w/1000.0 AS ate_depois
+      FROM gradebook.assistente_pedido p WINDOW w AS (PARTITION BY p.oid ORDER BY p.id)) line
+    WHERE origem IN ('voz','texto') AND (entendeu<>'portal' OR ate_depois<=${AFTER_SECONDS_V1} OR respondeu_ms>${SLOW.page}
+      OR retrato->'after'->>'did'='undid')
+    ORDER BY line.id DESC LIMIT ${CASES_MOST_V1}`,
+    [],
+  );
+  if (!rows.length) return [];
+  const mask = await maskOfYearV1(tx, year);
+  return groupCasesV1(
+    rows.map((row) => ({
+      id: String(row.id),
+      oid: String(row.oid),
+      at: String(row.at),
+      from: askedFromV1(row.origem),
+      by: askedByV1(row.entendeu),
+      where: String(row.onde),
+      cost: Number(row.custo_micros),
+      answered: Number(row.respondeu_ms),
+      sinceBefore: secondsOf(row.desde_antes),
+      untilNext: secondsOf(row.ate_depois),
+      solvedAt: textOrNullV1(row.resolvido),
+      ...wordsOfV1(row, mask),
+    })),
+  );
+}
+/** Takes some requests as solved, or not any more. */
+export async function solveCasesV1(
+  tx: GradebookPostgresTransactionV1,
+  { ids, isSolved }: { ids: readonly string[]; isSolved: boolean },
+): Promise<void> {
+  await tx.executeNative(
+    `UPDATE gradebook.assistente_pedido SET resolvido_em=CASE WHEN $2::integer=1 THEN now() END
+    WHERE id IN (SELECT jsonb_array_elements_text($1::text::jsonb)::bigint)`,
+    [JSON.stringify(ids), Number(isSolved)],
+  );
+}

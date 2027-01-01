@@ -405,7 +405,10 @@ export function isOfWhoWasSaidV1(
 const refOf = ({ code, number }: SchoolV1['students'][number]) => `{${code}:${number}}`;
 const isFormer = ([one]: readonly SchoolV1['students'][number][]) => one!.code === FORMER;
 /** Takes the names out, and puts back the ones of other years: the page knows nobody by those. */
-const masksOf = ({ students, former, about, own }: SchoolV1, heard: boolean) => {
+const masksOf = (
+  { students, former, about, own }: Pick<SchoolV1, 'students' | 'former' | 'about' | 'own'>,
+  heard: boolean,
+) => {
   const here = students.filter(({ isHere }) => isHere);
   const circles = [
     here.filter(({ classId }) => classId === about),
@@ -428,6 +431,11 @@ const masksOf = ({ students, former, about, own }: SchoolV1, heard: boolean) => 
     text.replace(/\{ex-aluno (\d+)\}/gu, (mark, at: string) => written[Number(at) - 1] ?? mark);
   return { mask, back };
 };
+/** What takes the names out of what was said in a year, of whatever class it is. */
+export async function maskOfYearV1(tx: TxV1, year: number): Promise<(text: string) => string> {
+  const school = { ...(await peopleV1(tx, year)), about: null, own: new Set<number>() };
+  return masksOf(school, true).mask;
+}
 
 /** The rules of the robot and, after them, what the school taught it, the same for every teacher. It is
  * asked for no student's name, and a whole one does not go. */

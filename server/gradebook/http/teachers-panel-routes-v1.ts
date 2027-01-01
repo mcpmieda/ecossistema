@@ -12,6 +12,7 @@ import {
 import { teachersGroupV1 } from '../../platform/groups/teachers-group-v1';
 import { readyAloudV1, robotVoiceSchemaV1, sampleAloudV1 } from '../application/teachers/aloud-v1';
 import { askedIdSchemaV1, askedOfSchemaV1, readAskedV1 } from '../application/teachers/asked-v1';
+import { readImproveV1 } from '../application/teachers/improve-v1';
 import { readMarkHistoryV1 } from '../application/teachers/mark-history-v1';
 import { forgetAskedV1, openPaperV1 } from '../application/teachers/papers-v1';
 import { readSecondAssessmentV1 } from '../application/teachers/second-assessment-v1';
@@ -48,7 +49,8 @@ const panelAnswer = (env: RuntimeEnv, panel: TeachersPanelV1) =>
   });
 
 /** What is read of a year: the history of the grades, the second assessment of a trimester, what
- * a teacher asked of the robot, a file sent to it, how a voice sounds or, when none is asked for, the panel itself. */
+ * a teacher asked of the robot, what to make better in it, a file sent to it, how a voice sounds or, when none is asked
+ * for, the panel itself. */
 async function readOfV1(
   env: RuntimeEnv,
   database: ReturnType<typeof requireTransactionDatabaseV1>,
@@ -74,6 +76,8 @@ async function readOfV1(
     if (!of.success) return answer({ state: 'invalid-request' }, 400);
     return answer(await database.transaction((tx) => readAskedV1(tx, of.data)));
   }
+  if (asked.has('melhorar'))
+    return answer(await database.transaction((tx) => readImproveV1(tx, year)));
   if (asked.has('arquivo')) {
     const id = askedIdSchemaV1.safeParse(asked.get('arquivo'));
     if (!id.success) return answer({ state: 'invalid-request' }, 400);

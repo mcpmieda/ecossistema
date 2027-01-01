@@ -555,6 +555,10 @@ const FILLERS = new Set(
   , ; . : ! - " “ ”`.split(/\s+/u),
 );
 
+/** Whether a word is one of those a grade, or a booking, is given with. */
+export const isGiving = (word: string) =>
+  [FILLERS, OF_BOOKING, GETS].some((words) => words.has(word)) || PUTS.test(word);
+
 type Who = { numbers: number[]; rest?: string; isNamed: boolean; next: number };
 type Grade = { value: Mark; next: number };
 type Step = { whom?: readonly Who[]; grade?: Grade; out?: number[]; next: number };

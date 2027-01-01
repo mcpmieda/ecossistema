@@ -1,0 +1,72 @@
+import { useEffect, useRef } from 'react';
+import { AFTER_SECONDS_V1, type AfterV1 } from '../../../../shared/teachers/moment-v1';
+import { tellAfter } from '../../server';
+
+/*
+ * What the teacher does by hand right after an answer (BN-DEC-210): undoes it, closes it or goes somewhere else, perhaps
+ * to do there what the robot did not. It is told once, when the next request begins, the time is over or the page is left,
+ * and only of a request that the school kept.
+ */
+type Watch = {
+  kept: Promise<string | null>;
+  from: number;
+  after: AfterV1 | null;
+  stop: () => void;
+};
+/** A page opens this soon after the touch that asked for it, in ms. */
+const OPENS_MS = 1500;
+const nameOf = (button: Element | null) =>
+  (button?.getAttribute('aria-label') ?? button?.textContent ?? '').trim();
+
+/** `where` is the page in sight, with the class and who is open. */
+export function useAfter(where: string) {
+  const now = useRef<Watch | null>(null);
+  /** When something out of the robot was last touched. */
+  const touched = useRef(-Infinity);
+  const note = (did: AfterV1['did'], to: string | null = null) => {
+    const { current: watch } = now;
+    // What was undone was wrong, whatever comes after it.
+    if (!watch || watch.after?.did === 'undid') return;
+    const seconds = Math.round((performance.now() - watch.from) / 1000);
+    watch.after = { did, to, in: Math.min(seconds, AFTER_SECONDS_V1) };
+  };
+  /** Nothing more is of the request before, but what was said just now. */
+  const end = (did?: AfterV1['did']) => {
+    if (did) note(did);
+    const { current: watch } = now;
+    now.current = null;
+    if (!watch) return;
+    watch.stop();
+    const { after, kept } = watch;
+    if (after) void kept.then((id) => id && tellAfter(id, after));
+  };
+  useEffect(() => {
+    if (performance.now() - touched.current < OPENS_MS) note('went', where);
+  }, [where]);
+  useEffect(() => () => end(), []);
+  const begin = (kept: Promise<string | null>) => {
+    end();
+    touched.current = -Infinity;
+    const touch = ({ target }: Event) => {
+      const at = target as Element;
+      const name = nameOf(at.closest('button'));
+      const isOfRobot = at.closest('.ta') !== null;
+      if (name.startsWith('Desfazer')) note('undid');
+      else if (isOfRobot && name === 'Fechar') note('closed');
+      else if (!isOfRobot) touched.current = performance.now();
+    };
+    const left = () => document.hidden && end();
+    // A button may be gone before its click: what it does, it does as the finger leaves it.
+    const ways = ['pointerup', 'click'] as const;
+    for (const way of ways) document.addEventListener(way, touch, true);
+    document.addEventListener('visibilitychange', left);
+    const timer = setTimeout(end, AFTER_SECONDS_V1 * 1000);
+    const stop = () => {
+      for (const way of ways) document.removeEventListener(way, touch, true);
+      document.removeEventListener('visibilitychange', left);
+      clearTimeout(timer);
+    };
+    now.current = { kept, from: performance.now(), after: null, stop };
+  };
+  return { begin, end };
+}

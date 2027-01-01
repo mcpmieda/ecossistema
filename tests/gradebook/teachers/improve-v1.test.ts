@@ -1,0 +1,315 @@
+// @vitest-environment node
+import type { PGlite } from '@electric-sql/pglite';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import {
+  afterSchemaV1,
+  askedSchemaV1,
+  fitMomentV1,
+  keepAfterV1,
+  keepAskedV1,
+} from '../../../server/gradebook/application/teachers/asked-v1';
+import {
+  readImproveV1,
+  solveCasesV1,
+} from '../../../server/gradebook/application/teachers/improve-v1';
+import type { PortalPersonV1 } from '../../../server/gradebook/application/teachers/portal-v1';
+import type { AskedV1 } from '../../../shared/teachers/assistant-v1';
+import type { MomentV1 } from '../../../shared/teachers/moment-v1';
+import {
+  gradebookDatabaseV1,
+  schoolDatabaseV1,
+  schoolDayV1,
+  seedSchoolYearV1,
+  seedStudentV1,
+} from '../../support/school-database-v1';
+
+/* An invented school: nobody here is real, and nothing was said by anybody. */
+const YEAR = Number(schoolDayV1(-1).slice(0, 4));
+const [HELENA, MARCOS] = [1, 2].map((at) => `22222222-2222-4222-8222-00000000000${at}`) as [
+  string,
+  string,
+];
+const personOf = (oid: string): PortalPersonV1 => ({ oid, name: 'Docente', admin: false });
+const MOMENT: MomentV1 = {
+  v: 1,
+  at: {
+    page: 'notas',
+    class: '6A',
+    subject: 'Português',
+    term: 3,
+    student: null,
+    window: null,
+    file: null,
+    waits: null,
+  },
+  read: { as: null, extra: null, unknown: [], several: false },
+  voice: null,
+  device: { kind: 'phone', system: 'Android', browser: 'Chrome 143', version: 'abc12345' },
+};
+type Read = NonNullable<MomentV1['read']>;
+const reads = (read: Partial<Read>, at: Partial<MomentV1['at']> = {}): MomentV1 => ({
+  ...MOMENT,
+  at: { ...MOMENT.at, ...at },
+  read: { ...MOMENT.read!, ...read },
+});
+const ASKED: AskedV1 = {
+  from: 'typed',
+  ears: null,
+  text: 'quem vai bem',
+  said: 'Dois alunos.',
+  by: 'claude',
+  did: { do: 'say', line: 'Dois alunos.' },
+  where: '6A, notas',
+  cost: 1000,
+  opened: null,
+  spoken: null,
+  written: null,
+  answered: 1500,
+  moment: MOMENT,
+};
+
+let school: PGlite;
+const database = () => gradebookDatabaseV1(school);
+/** Asks, and then goes back in time for what comes next to be so many seconds after it. */
+const keep = async (more: Partial<AskedV1> = {}, { secondsAgo = 0, oid = HELENA } = {}) => {
+  const asked = askedSchemaV1.parse({ ...ASKED, ...more });
+  const id = await keepAskedV1(database(), personOf(oid), asked);
+  await school.exec(
+    `UPDATE gradebook.assistente_pedido SET em=now()-interval '${secondsAgo} seconds' WHERE id=${id ?? 0}`,
+  );
+  return id!;
+};
+const read = () => database().transaction((tx) => readImproveV1(tx, YEAR));
+const reasons = async () => (await read()).map(({ reason }) => reason);
+const momentOf = async (id: string) =>
+  (
+    await school.query<{ retrato: MomentV1 | null }>(
+      `SELECT retrato FROM gradebook.assistente_pedido WHERE id=${id}`,
+    )
+  ).rows[0]!.retrato;
+
+beforeAll(async () => {
+  school = await schoolDatabaseV1();
+  await seedSchoolYearV1(school, YEAR, schoolDayV1(-30));
+  await seedStudentV1(school, 1, { [YEAR]: null });
+  await seedStudentV1(school, 2, { [YEAR]: null });
+  await school.exec(`INSERT INTO gradebook.professor_conta(oid,nome,acesso)
+      VALUES ('${HELENA}','Helena Duarte',true),('${MARCOS}','Marcos Tavares',true);
+    UPDATE gradebook.aluno SET nome='THESSALYA MOURA PRADO' WHERE id=${YEAR}0001;
+    UPDATE gradebook.aluno SET nome='BRENO DE LIMA REIS' WHERE id=${YEAR}0002`);
+}, 60_000);
+beforeEach(() =>
+  school.exec(`DELETE FROM gradebook.assistente_pedido;
+    UPDATE gradebook.painel_professores SET portal_aberto=true,assistente=true,assistente_registro=true`),
+);
+afterAll(() => school.close());
+
+describe('why a request did not go well', () => {
+  it('is found in the three that began it', async () => {
+    await keep({
+      text: 'desce um pouco para mim ver o restante',
+      said: 'Não consigo rolar a tela.',
+      moment: reads({ as: 'move', extra: 'ver o restante', unknown: ['restante'] }),
+    });
+    await keep({
+      text: 'eu tenho alguma aula na sala do porão?',
+      said: 'Não encontrei essa sala.',
+      moment: reads({ as: 'open', extra: 'porão?', unknown: ['porão'] }, { page: 'hoje' }),
+    });
+    await keep({
+      text: 'esse três é do terceiro trimestre mesmo',
+      said: 'Não entendi o que é o três.',
+      moment: reads({ as: 'open', extra: 'esse três … mesmo' }, { student: '6A:2' }),
+    });
+    const groups = await read();
+    expect(new Map(groups.map(({ reason, words }) => [reason, words]))).toEqual(
+      new Map([
+        ['denied', []],
+        ['unknown', ['porão']],
+        ['screen', []],
+      ]),
+    );
+    const screen = groups.find(({ reason }) => reason === 'screen')!;
+    expect(screen.cases[0]!.moment!.at.student).toBe('6A:2');
+  });
+  it.each<[string, Partial<AskedV1>, string | null]>([
+    [
+      'a name nobody has',
+      { moment: reads({ unknown: ['Zoroastro'] }), text: 'o Zoroastro tirou 8' },
+      'name',
+    ],
+    [
+      'the same in small letters',
+      { moment: reads({ unknown: ['zoroastro'] }), text: 'zoroastro tirou 8' },
+      'name',
+    ],
+    ['words that are too many', { moment: reads({ as: 'open', extra: 'rapidinho' }) }, 'extra'],
+    ['a way of saying it', {}, 'way'],
+    ['nobody', { by: 'nobody', did: null, cost: 0 }, 'nobody'],
+    ['what is of Claude', { did: { do: 'study', classes: [], who: [], when: '' } }, null],
+    ['an answer of the page', { by: 'page', cost: 0, answered: 40 }, null],
+    ['one that took long', { by: 'page', cost: 0, answered: 2600 }, 'slow'],
+    // Before this was kept there is only what was said.
+    ['one of before', { moment: null }, 'way'],
+    [
+      'the title of an activity',
+      {
+        text: 'cria a atividade sarau de poesia',
+        did: {
+          do: 'activity',
+          classes: [],
+          when: '',
+          name: 'Sarau de poesia',
+          ideas: [],
+          max: 5,
+          from: '',
+          to: '',
+        },
+        moment: reads({ unknown: ['sarau', 'poesia'] }),
+      },
+      'way',
+    ],
+  ])('%s', async (_, asked, reason) => {
+    await keep(asked);
+    expect(await reasons()).toEqual(reason ? [reason] : []);
+  });
+  it('is what came next, when the page answered: put right, undone or asked again, and soon', async () => {
+    const page = { by: 'page', cost: 0, answered: 40, moment: { ...MOMENT, read: null } } as const;
+    const grade = { ...page, text: 'o Breno tirou 8', said: '1 nota para gravar.' };
+    await keep(grade, { secondsAgo: 20 });
+    await keep({ ...page, text: 'não, foi a Thessalya' });
+    expect(await reasons()).toEqual(['corrected']);
+    await school.exec('DELETE FROM gradebook.assistente_pedido');
+    await keep({ ...page, text: 'mostra os faltosos da turma' }, { secondsAgo: 20 });
+    await keep({ ...page, text: 'mostra quem são os faltosos' });
+    expect(await reasons()).toEqual(['repeated']);
+    await school.exec('DELETE FROM gradebook.assistente_pedido');
+    // Another person, another subject, the same of another class, and one that came much later.
+    await keep({ ...page, text: 'mostra os faltosos da turma' }, { secondsAgo: 90 });
+    await keep({ ...page, text: 'mostra os faltosos da turma' }, { secondsAgo: 20 });
+    await keep({ ...page, text: 'e os faltosos do 7B?' }, { secondsAgo: 10 });
+    await keep({ ...page, text: 'e os faltosos do 7B?' }, { secondsAgo: 9, oid: MARCOS });
+    await keep({ ...page, text: 'que horas eu saio' });
+    expect(await reasons()).toEqual([]);
+    const id = await keep(grade);
+    await keepAfterV1(database(), personOf(HELENA), {
+      id,
+      after: { did: 'undid', to: null, in: 3 },
+    });
+    expect(await reasons()).toEqual(['undone']);
+  });
+});
+
+describe('the requests that are the same', () => {
+  const basement = (text: string) => ({ text, moment: reads({ unknown: ['porão'] }) });
+  it('are together, with how many they were, of how many people and for how much', async () => {
+    await keep({ text: 'qual aluno é mais participativo' });
+    await keep(basement('eu tenho aula no porão?'), { secondsAgo: 300 });
+    await keep(basement('abre a sala do porão'), { secondsAgo: 200, oid: MARCOS });
+    await keep(basement('quem fica no porão amanhã'), { secondsAgo: 100 });
+    const [first, second] = await read();
+    expect(first).toMatchObject({ reason: 'unknown', words: ['porão'], many: 3, people: 2 });
+    expect(first).toMatchObject({ cost: 3000, solvedAt: null, isBack: false });
+    expect(first!.cases.map(({ words }) => words.text)).toEqual([
+      'quem fica no porão amanhã',
+      'abre a sala do porão',
+      'eu tenho aula no porão?',
+    ]);
+    expect(second).toMatchObject({ reason: 'way', many: 1 });
+  });
+  it('are solved until it happens again', async () => {
+    await keep(basement('eu tenho aula no porão?'), { secondsAgo: 300 });
+    await keep(basement('abre a sala do porão'), { secondsAgo: 200 });
+    const solve = async (isSolved: boolean) => {
+      const [{ ids }] = (await read()) as [{ ids: string[] }];
+      await database().transaction((tx) => solveCasesV1(tx, { ids, isSolved }));
+    };
+    await solve(true);
+    expect(await read()).toMatchObject([{ many: 2, isBack: false, solvedAt: expect.any(String) }]);
+    await solve(false);
+    expect(await read()).toMatchObject([{ many: 2, solvedAt: null }]);
+    await solve(true);
+    await keep(basement('onde fica o porão'));
+    const [group] = await read();
+    expect(group).toMatchObject({ many: 1, cost: 1000, isBack: true });
+    expect(group!.ids).toHaveLength(3);
+  });
+  it('go to another AI with nobody in them: whoever is of the school by the number, and any other name hidden', async () => {
+    await keep({ text: 'e a Thessalya?', said: 'Thessalya tem 8,0.' }, { secondsAgo: 300 });
+    await keep({
+      from: 'voice',
+      text: 'o Zoroastro é melhor que o Breno de Lima',
+      said: 'Não achei Zoroastro. Breno tem 7,0.',
+      did: { do: 'student', who: ['Zoroastro', '6A:2'], when: '', part: '', of: '', open: false },
+      moment: {
+        ...reads({ unknown: ['Zoroastro'], extra: 'o Zoroastro é' }),
+        voice: { others: ['o Oroastro é melhor que o Breno'], quiet: null },
+      },
+    });
+    const { words, safe } = (await read())[0]!.cases[0]!;
+    expect(words.text).toContain('Zoroastro');
+    expect(safe).toMatchObject({
+      text: 'o (palavra) é melhor que o {6A:2}',
+      said: 'Não achei (palavra). {6A:2} tem 7,0.',
+      before: 'e a {6A:1}?',
+      others: ['o (palavra) é melhor que o {6A:2}'],
+      unknown: ['(palavra)'],
+      extra: 'o (palavra) é',
+    });
+    expect(JSON.stringify(safe)).not.toMatch(/thessalya|breno|lima|oroastro/iu);
+  });
+});
+
+describe('what there was around a request', () => {
+  it('is kept with it, or left out for it to be kept', async () => {
+    expect(await momentOf(await keep())).toEqual(MOMENT);
+    const wrong = askedSchemaV1.parse({ ...ASKED, moment: { ...MOMENT, name: 'Breno' } });
+    expect(wrong.moment).toBeNull();
+    const { moment: _, ...before } = ASKED;
+    expect(askedSchemaV1.parse(before).moment).toBeNull();
+  });
+  it('has no more than the table takes: the other ways it was heard go first', async () => {
+    const all = (letter: string): MomentV1 => {
+      const many = (length: number, size: number) =>
+        Array.from({ length }, () => letter.repeat(size));
+      const [extra] = many(1, 160) as [string];
+      const read = { ...MOMENT.read!, as: 'open', extra, unknown: many(10, 30) } as const;
+      return { ...MOMENT, read, voice: { others: many(3, 200), quiet: 900 } };
+    };
+    expect(fitMomentV1(all('漢'))).toEqual(all('漢'));
+    // Each of these is written in six.
+    const long = all('\u0001');
+    const short = { ...long, voice: { others: [], quiet: 900 } };
+    expect(fitMomentV1(long)).toEqual(short);
+    expect(await momentOf(await keep({ moment: long }))).toEqual(short);
+    expect(await momentOf(await keep({ moment: all('漢') }))).toEqual(all('漢'));
+    await expect(
+      school.exec(
+        `UPDATE gradebook.assistente_pedido SET retrato=jsonb_build_object('a',repeat('a',4096))`,
+      ),
+    ).rejects.toThrow(/retrato_check/u);
+  });
+  it('gets what the teacher did next only once, of their own request and while the school keeps them', async () => {
+    const id = await keep();
+    const then = (after: object, oid = HELENA) =>
+      keepAfterV1(
+        database(),
+        personOf(oid),
+        afterSchemaV1.parse({ id, after: { did: 'went', to: '6A, mapa', in: 9, ...after } }),
+      );
+    await then({}, MARCOS);
+    await school.exec('UPDATE gradebook.painel_professores SET assistente_registro=false');
+    await then({});
+    expect(await momentOf(id)).toEqual(MOMENT);
+    expect(await keep()).toBeNull();
+    await school.exec('UPDATE gradebook.painel_professores SET assistente_registro=true');
+    await then({});
+    await then({ did: 'closed' });
+    expect(await momentOf(id)).toEqual({
+      ...MOMENT,
+      after: { did: 'went', to: '6A, mapa', in: 9 },
+    });
+    for (const wrong of [{ did: 'sumiu' }, { in: 31 }, { to: 'a'.repeat(81) }])
+      expect(() => then(wrong)).toThrow();
+  });
+});

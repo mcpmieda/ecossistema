@@ -75,10 +75,9 @@ const KNOWN = new Set([
   para eu pode poderia voce robo gentileza agora aqui ai la cade vamos ir volta voltar volte pula leva como faco faz
   ate entao mas oi olha`.split(/\s+/u),
 ]);
-const isKnown = (words: string) =>
-  (words.match(/[a-z]+|\d{4}/gu) ?? []).every(
-    (word) => KNOWN.has(word) || word === String(SCHOOL.year),
-  );
+/** Whether a word is one of those the calendar is asked with. */
+export const isOfCalendar = (word: string) => KNOWN.has(word) || word === String(SCHOOL.year);
+const isKnown = (words: string) => (words.match(/[a-z]+|\d{4}/gu) ?? []).every(isOfCalendar);
 
 const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 const today = () => isoOf(SCHOOL.today.date);

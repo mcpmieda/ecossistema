@@ -1,3 +1,4 @@
+import type { MomentV1 } from './moment-v1';
 import type { PaperEndV1 } from './paper-v1';
 
 /*
@@ -218,6 +219,8 @@ export type AskedV1 = {
   spoken: number | null;
   written: number | null;
   answered: number;
+  /** What there was around it. */
+  moment: MomentV1 | null;
 };
 /** How each of them did with what was said out loud: how many requests, how many of them the page understood
  * by itself, what they cost and, in milliseconds, until the microphone was open and until the words came. */
@@ -229,7 +232,7 @@ export type EarsTriedV1 = {
   written: number;
 };
 /** `at` is ISO, and `file` is how the name of what was sent ends, when it is kept. */
-export type AskedLineV1 = Omit<AskedV1, 'did'> & {
+export type AskedLineV1 = Omit<AskedV1, 'did' | 'moment'> & {
   id: string;
   at: string;
   file: PaperEndV1 | null;
