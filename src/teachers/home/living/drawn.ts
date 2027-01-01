@@ -254,5 +254,10 @@ function ofClasses({ title, line, measure, period, rows }: OfClasses): Drawn {
     tone: 'plain',
   };
 }
+/** An answer in a few words, beside its page. */
+export function headlineOf(draws: Draws): string {
+  if (draws.kind === 'student') return `${draws.student.name}, ${draws.group.label}.`;
+  return `${drawn(draws).title}.`;
+}
 export const drawn = (draws: Exclude<Draws, { kind: 'student' }>): Drawn =>
   draws.kind === 'students' ? ofStudents(draws.counted) : ofClasses(draws);

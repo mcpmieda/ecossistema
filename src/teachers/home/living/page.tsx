@@ -13,7 +13,7 @@ import { useAnswer } from './steps';
 type OnStudent = (group: string, student: string, page: 'notas' | 'sala') => void;
 
 /** What a request is drawn from, counted now; nothing when it can no longer be. */
-function drawsOf(action: Draws['action'], known: Known): Draws | undefined {
+function countedNow(action: Draws['action'], known: Known): Draws | undefined {
   try {
     if (action.do === 'students') return studentsTold(action, known).draws;
     return action.do === 'classes'
@@ -23,6 +23,11 @@ function drawsOf(action: Draws['action'], known: Known): Draws | undefined {
     if (cause instanceof Unanswered || cause instanceof Unread) return undefined;
     throw cause;
   }
+}
+/** The same in the trimester chosen since it was asked, if there is anything in it. */
+function drawsOf(action: Draws['action'], since: number | null, known: Known) {
+  const other = since && countedNow({ ...action, when: String(since) as '1' | '2' | '3' }, known);
+  return other || countedNow(action, known);
 }
 function actOf(draws: Draws, id: string, known: Known, light: Light, onStudent: OnStudent): Act {
   if (draws.kind !== 'student') return actOfMany(drawn(draws), id, light);
@@ -36,13 +41,14 @@ function actOf(draws: Draws, id: string, known: Known, light: Light, onStudent: 
 /** The answer in the address. It is counted again at each time it is seen: whoever comes back to it has the grades as
  * they are, and not as they were. */
 export function LivingPage({ known, onStudent }: Readonly<{ known: Known; onStudent: OnStudent }>) {
-  const { step, action } = useAnswer();
+  const { step, asked } = useAnswer();
   const light = lightAt(known.now);
-  const { grades, termOf, finals } = known;
+  const { grades, termOf, finals, group } = known;
+  const term = termOf(group.id).id;
   const act = useMemo(() => {
-    const draws = action && drawsOf(action, known);
+    const draws = asked && drawsOf(asked.action, term === asked.term ? null : term, known);
     return draws && actOf(draws, `resposta ${step}`, known, light, onStudent);
-  }, [action, step, grades, termOf, finals, light]);
+  }, [asked, step, grades, termOf, finals, light]);
   const isGone = !act;
   useEffect(() => {
     // In its place, for back not to come here again.

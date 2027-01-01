@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { invented, NOW } from './invented-school';
 import { act, cleanup, render, screen } from '@testing-library/react';
-import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ActionV1 } from '../../shared/teachers/assistant-v1';
 import {
   classesTold,
@@ -151,16 +151,23 @@ describe('a student that is asked for', () => {
 });
 
 describe('the page of an answer', () => {
-  const open = (action: Parameters<typeof openAnswer>[0]) => act(async () => openAnswer(action));
+  const moving = (move: () => void) =>
+    act(async () => {
+      const moved = new Promise((done) => addEventListener('hashchange', done, { once: true }));
+      move();
+      await moved;
+    });
+  /** Each one is looked at for a while, unless it is not. */
+  let clock = 0;
+  const open = (action: Parameters<typeof openAnswer>[0], after = 10_000) => {
+    clock += after;
+    vi.spyOn(performance, 'now').mockReturnValue(clock);
+    return moving(() => openAnswer(action, 1));
+  };
+  const back = () => moving(() => history.back());
   /** What is on the stage and not leaving it. */
   const onStage = () =>
     document.querySelector('.th-scene[data-state="in"] h2')?.textContent ?? null;
-  const back = () =>
-    act(async () => {
-      const moved = new Promise((done) => addEventListener('hashchange', done, { once: true }));
-      history.back();
-      await moved;
-    });
   it('goes back to the answer before, with the grades as they are now', async () => {
     const at = known();
     await open(STUDENT);
@@ -180,6 +187,31 @@ describe('the page of an answer', () => {
     await back();
     expect(onStage()).toBe(name);
     expect(screen.getByText('no mês: vale uma conversa')).toBeTruthy();
+  });
+  it('does not go back to an answer that gave way to the next before it was read', async () => {
+    await open(CLASSES);
+    await open(STUDENT);
+    await open(STUDENTS, 900);
+    render(<LivingPage known={known()} onStudent={() => undefined} />);
+    expect(onStage()).toMatch(/^11 alunos/u);
+    await back();
+    expect(onStage()).toMatch(/maior aproveitamento/u);
+  });
+  it('follows the trimester that is chosen in it, and keeps the one that was asked until then', async () => {
+    const school = invented();
+    openSchool({
+      ...school,
+      terms: school.terms.map((term, at) => ({ ...term, state: at === 2 ? 'ahead' : 'open' })),
+    });
+    await open({ ...CLASSES, of: 'absences' });
+    await open({ ...CLASSES, when: '1' });
+    const at = known();
+    const { rerender } = render(<LivingPage known={at} onStudent={() => undefined} />);
+    const second = (id: string) =>
+      classTerm(SCHOOL.terms[1]!, SCHOOL.classes.find((one) => one.id === id)!.parts);
+    // There is no grade in the second yet: what was asked stays.
+    rerender(<LivingPage known={{ ...at, termOf: second }} onStudent={() => undefined} />);
+    expect(onStage()).toMatch(/no 1º trimestre/u);
   });
   it('gives way to the page of the day when it can no longer be shown', async () => {
     await open({ ...STUDENT, who: ['8A:99'] });

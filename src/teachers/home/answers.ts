@@ -92,11 +92,7 @@ export type Known = {
   /** How the year ended, once somebody asks and it is read; null when it could not be. */
   finals?: TeachersFinalsV1 | null;
 };
-export type Told = Pick<Reading, 'line'> &
-  Partial<Reading> & {
-    /** With no page of its own, it is drawn from this (`living/`). */
-    draws?: Draws;
-  };
+export type Told = Pick<Reading, 'line'> & Partial<Reading>;
 /** The class is not one of theirs, or what was asked is not there: that is said, and nothing is done. */
 export class Unanswered extends Error {}
 /** How the year ended was not read yet: whoever asks reads it, and asks again. */

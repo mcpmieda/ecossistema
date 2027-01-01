@@ -66,6 +66,8 @@ import type { Choices, Sheet, Unsure } from './papers/paper';
 import type { Picture } from './papers/photo';
 import type { Place } from './papers/where';
 import { isInFront, Pointing, usePointing } from './pointing';
+import { headlineOf, type Draws } from './living/drawn';
+import { openAnswer } from './living/steps';
 import { isMove, moves } from './moves';
 import { asAsked } from './question-mark';
 import { recordedDictation } from './recording';
@@ -710,6 +712,7 @@ export function useAssistant({
     termOf,
     group,
     inSight,
+    inSheet: page === 'notas',
     now,
     booked,
     partOf: (one) => usualPart(one, grades[one.id]!, termOf(one.id)),
@@ -1182,10 +1185,24 @@ export function useAssistant({
     const isGrades = marks.length + doubts.length > 0;
     const { current } = latest;
     const isAway = waits(current) && current.group !== there.target.id;
-    // While grades wait in another class, what is only asked is only said: the page stays with them.
+    // While grades wait, the page stays with them.
+    if (reading.draws && !waits(current)) return draw(reading, reading.draws);
+    // While they wait in another class, what is only asked is only said.
     if (isAway && !isGrades && reading.line && !reading.open?.student)
       return land({ ...reading, open: null, found: [] }, aim);
     return land(reading, isGrades && reading.part ? { ...there, part: reading.part } : there);
+  };
+  /** An answer with no page of its own has one drawn for it, and the robot only says what it is. */
+  const draw = ({ line, cards }: Reading, draws: Draws): Done => {
+    show(null);
+    openAnswer(draws.action, termOf(group.id).id);
+    setAnswer({
+      kind: 'said',
+      line: headlineOf(draws),
+      cards: cards.map((card) => ({ ...card, label: withNames(card.label, grades) })),
+      goes: 'resposta',
+    });
+    return { said: line };
   };
   /** One of the ways to book, to be touched. */
   const wayCard = ({ label, book: bookIt }: { label: string; book: () => Booked }): Card => ({
