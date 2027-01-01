@@ -67,48 +67,87 @@ export async function linesOfPages(file: ArrayBuffer): Promise<Line[]> {
 }
 
 const flat = (text: string) => text.replace(/\s*\n\s*/gu, ' ');
-/** Puts a text in the place of another, changing only what is between what both begin and end with. */
-function rewrite(paragraph: Element, next: string): void {
-  const pieces = piecesOf(paragraph);
-  const before = pieces.map(({ text }) => text).join('');
-  const after = flat(next);
-  if (before === after) return;
-  const letters = pieces.filter(({ isFixed }) => !isFixed);
-  if (!letters.length) {
-    paragraph.appendChild(runLike(paragraph, null, after));
-    return;
-  }
-  let start = 0;
-  while (start < Math.min(before.length, after.length) && before[start] === after[start])
-    start += 1;
-  let end = 0;
-  while (
-    end < Math.min(before.length, after.length) - start &&
-    before[before.length - 1 - end] === after[after.length - 1 - end]
-  )
-    end += 1;
-  const stop = before.length - end;
-  let put: string | null = after.slice(start, after.length - end);
-  let at = 0;
-  for (const [index, piece] of pieces.entries()) {
-    const [from, to] = [at, at + piece.text.length];
-    at = to;
-    const isLast = !pieces.slice(index + 1).some(({ isFixed }) => !isFixed);
-    // What only goes in goes with the letters before it.
-    const isHere = from < stop && to > start;
-    const isWhere = put !== null && !piece.isFixed && (to > start || (to === start && start === stop) || isLast);
-    if (!isHere && !isWhere) continue;
-    if (piece.isFixed) {
-      piece.node.remove();
+/** From where to where, in the letters of before, something else is now. */
+type Change = { start: number; stop: number; put: string };
+/** More words than these in a paragraph, and it is changed as a whole. */
+const WORDS = 1200;
+/** What changed from one text to the other, word by word. */
+export function changesBetween(before: string, after: string): Change[] {
+  const [old, next] = [before, after].map((text) => text.split(/(\s+)/u)) as [string[], string[]];
+  if (Math.max(old.length, next.length) > WORDS) return [{ start: 0, stop: before.length, put: after }];
+  // How many words each pair of endings has in common.
+  const common = Array.from({ length: old.length + 1 }, () => new Uint16Array(next.length + 1));
+  for (let i = old.length - 1; i >= 0; i -= 1)
+    for (let j = next.length - 1; j >= 0; j -= 1)
+      common[i]![j] =
+        old[i] === next[j]
+          ? common[i + 1]![j + 1]! + 1
+          : Math.max(common[i + 1]![j]!, common[i]![j + 1]!);
+  const changes: Change[] = [];
+  let [i, j, at] = [0, 0, 0];
+  let open: Change | null = null;
+  while (i < old.length || j < next.length) {
+    if (i < old.length && j < next.length && old[i] === next[j]) {
+      at += old[i]!.length;
+      i += 1;
+      j += 1;
+      open = null;
       continue;
     }
-    const left = piece.text.slice(0, Math.max(0, start - from));
-    const right = piece.text.slice(Math.max(0, stop - from));
-    piece.node.textContent = left + (isWhere ? put! : '') + (stop - from < 0 ? '' : right);
+    if (!open) {
+      open = { start: at, stop: at, put: '' };
+      changes.push(open);
+    }
+    if (j >= next.length || (i < old.length && common[i + 1]![j]! >= common[i]![j + 1]!)) {
+      at += old[i]!.length;
+      open.stop = at;
+      i += 1;
+    } else {
+      open.put += next[j]!;
+      j += 1;
+    }
+  }
+  return changes;
+}
+/** Puts a text in the place of another, and only the words that changed are others. */
+function rewrite(paragraph: Element, next: string): void {
+  const before = textOf(paragraph);
+  const after = flat(next);
+  if (!piecesOf(paragraph).some(({ isFixed }) => !isFixed)) {
+    if (after) paragraph.appendChild(runLike(paragraph, null, after));
+    return;
+  }
+  // From the last one, so that the places of the others stay where they are.
+  for (const change of changesBetween(before, after).reverse()) replace(paragraph, change);
+}
+function replace(paragraph: Element, { start, stop, put }: Change): void {
+  let at = 0;
+  const pieces = piecesOf(paragraph).map((piece) => {
+    const from = at;
+    at += piece.text.length;
+    return { ...piece, from, to: at };
+  });
+  const letters = pieces.filter(({ isFixed }) => !isFixed);
+  // What only goes in goes with the letters before it.
+  const where =
+    letters.find(({ from, to }) => start < to && start >= from && stop > start) ??
+    letters.filter(({ from }) => from <= start).at(-1) ??
+    letters[0]!;
+  for (const piece of pieces) {
+    const isCut = piece.from < stop && piece.to > start;
+    if (piece.isFixed) {
+      if (isCut) piece.node.remove();
+      continue;
+    }
+    if (!isCut && piece !== where) continue;
+    const [left, right] = [start - piece.from, stop - piece.from].map((cut) =>
+      Math.min(Math.max(cut, 0), piece.text.length),
+    ) as [number, number];
+    piece.node.textContent =
+      piece.text.slice(0, left) + (piece === where ? put : '') + piece.text.slice(right);
     // Word takes away the spaces at the ends of what does not say that they count.
     if (piece.node.namespaceURI?.includes('wordprocessingml'))
       piece.node.setAttributeNS('http://www.w3.org/XML/1998/namespace', 'xml:space', 'preserve');
-    if (isWhere) put = null;
   }
 }
 /** Letters that look as the others of a paragraph. */

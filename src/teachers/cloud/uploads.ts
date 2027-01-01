@@ -50,7 +50,7 @@ export async function chosenIn(data: DataTransfer): Promise<Chosen[]> {
 export const chosenOf = (files: FileList): Chosen[] =>
   [...files]
     .filter(({ name }) => !THUMBS.test(name))
-    .map((file) => ({ file, folders: file.webkitRelativePath.split('/').slice(0, -1) }));
+    .map((file) => ({ file, folders: (file.webkitRelativePath || '').split('/').slice(0, -1) }));
 
 /** A folder with this name there: the one there is, or a new one. */
 async function folderIn(into: CloudTrailV1, name: string): Promise<CloudTrailV1> {

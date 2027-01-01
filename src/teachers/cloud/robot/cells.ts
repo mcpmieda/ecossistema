@@ -11,7 +11,7 @@ import { withParts } from './zip-write';
 /** As far as a sheet of a teacher goes. */
 const [ROWS, COLUMNS] = [600, 60];
 export function linesOfCells(file: ArrayBuffer): Line[] {
-  const book = read(file, { type: 'array', sheetRows: ROWS, cellNF: true });
+  const book = read(new Uint8Array(file), { type: 'array', sheetRows: ROWS, cellNF: true });
   const states = book.Workbook?.Sheets ?? [];
   return book.SheetNames.flatMap((name, index): Line[] => {
     const sheet = book.Sheets[name];
@@ -157,7 +157,7 @@ export async function editCells(
 }
 /** A new workbook with these lines, their columns apart by a bar. */
 export async function workbookOf(blank: ArrayBuffer, lines: readonly string[]): Promise<Blob> {
-  const name = read(blank, { type: 'array', bookSheets: true }).SheetNames[0]!;
+  const name = read(new Uint8Array(blank), { type: 'array', bookSheets: true }).SheetNames[0]!;
   const edits = lines.flatMap((line, r) =>
     line.split('|').map((text, c) => ({
       at: `${name}!${utils.encode_cell({ r, c })}`,

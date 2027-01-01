@@ -75,7 +75,9 @@ BEGIN
       EXECUTE format('ALTER TABLE %I.%I ENABLE ROW LEVEL SECURITY', escola, t);
       EXECUTE format('CREATE POLICY gradebook_app_backend_v1 ON %I.%I FOR ALL TO gradebook_app USING (true) WITH CHECK (true)', escola, t);
       EXECUTE format('REVOKE ALL ON %I.%I FROM PUBLIC', escola, t);
-      EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON %I.%I TO gradebook_app', escola, t);
+      -- What was done is not written again.
+      EXECUTE format('GRANT SELECT, INSERT, %sDELETE ON %I.%I TO gradebook_app',
+        CASE t WHEN 'nuvem_mudanca' THEN '' ELSE 'UPDATE, ' END, escola, t);
     END LOOP;
   END LOOP;
 END

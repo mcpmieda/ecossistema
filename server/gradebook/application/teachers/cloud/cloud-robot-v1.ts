@@ -93,13 +93,23 @@ export const cloudAskSchemaV1 = z
       CLOUD_TEXT_V1 * 1.2,
   ) satisfies z.ZodType<CloudAskV1>;
 
-const MARK = /\{P(\d+)\}/gu;
-/** Changes each name for a mark, the same one wherever it is written the same way, and puts them back. */
-function marksV1(circles: Parameters<typeof maskerV1>[0]) {
-  const names: string[] = [];
-  const markOf = (written: string) => {
-    const at = names.indexOf(written);
-    return `{P${at < 0 ? names.push(written) : at + 1}}`;
+const MARK = /\{P(\d+)(?:-(\d+))?\}/gu;
+type PersonV1 = { readonly code: string; readonly number: number };
+const keyOfV1 = (who: readonly PersonV1[]) =>
+  who.map(({ code, number }) => `${code}:${number}`).join();
+/** Changes each name for a mark and puts them back: one for each person, and another for each way their name is
+ * written, so that it goes back letter by letter. */
+function marksV1(circles: readonly (readonly (PersonV1 & { name: string })[])[]) {
+  const people: string[] = [];
+  const written: string[][] = [];
+  const placeIn = (list: string[], one: string) => {
+    const at = list.indexOf(one);
+    return at < 0 ? list.push(one) - 1 : at;
+  };
+  const markOf = (name: string, who: readonly PersonV1[]) => {
+    const person = placeIn(people, keyOfV1(who));
+    const way = placeIn((written[person] ??= []), name);
+    return `{P${person + 1}${way ? `-${way + 1}` : ''}}`;
   };
   const refOf = () => '';
   const all = (heard: boolean) => maskerV1(circles, { refOf, heard, markOf });
@@ -107,10 +117,13 @@ function marksV1(circles: Parameters<typeof maskerV1>[0]) {
   const inFile = maskerV1(circles, {
     refOf,
     heard: false,
-    markOf: (written) => (/^\p{Lu}/u.test(written) ? markOf(written) : written),
+    markOf: (name, who) => (/^\p{Lu}/u.test(name) ? markOf(name, who) : name),
   });
   const back = (text: string) =>
-    text.replace(MARK, (mark, number: string) => names[Number(number) - 1] ?? mark);
+    text.replace(
+      MARK,
+      (mark, person: string, way = '1') => written[Number(person) - 1]?.[Number(way) - 1] ?? mark,
+    );
   return { all, inFile, back };
 }
 /** Every text of the order with its names again. */

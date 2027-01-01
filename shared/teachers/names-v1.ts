@@ -149,8 +149,8 @@ export function maskerV1<Named extends NamedV1>(
     heard: boolean;
     /** Only of whoever is called by more than one of their names. */
     isWhole?: boolean;
-    /** What goes in the place of a name, by how it is written there and not by whose it is. */
-    markOf?: (written: string) => string;
+    /** What goes in the place of a name, for who has to put it back as it was written. */
+    markOf?: (written: string, who: readonly Named[]) => string;
   },
 ): (said: string) => string {
   const finders = circles.map((students) => finderOfV1(students, heard));
@@ -188,7 +188,7 @@ export function maskerV1<Named extends NamedV1>(
       const name = index < done ? null : nameAt(words, at);
       if (!name || (isWhole && name.last === at)) continue;
       const { end } = words[name.last]!;
-      const mark = markOf?.(text.slice(index, end)) ?? name.who.map(refOf).join('|');
+      const mark = markOf?.(text.slice(index, end), name.who) ?? name.who.map(refOf).join('|');
       result += text.slice(done, index) + mark;
       done = end;
     }
