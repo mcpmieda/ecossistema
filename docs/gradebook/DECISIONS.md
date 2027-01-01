@@ -4152,8 +4152,12 @@ no mesmo dia: "preciso que seja alunos reais [...]. Todas as funções do centro
   esquema `ano_teste` (`gradebook-simplified/0047`). Nenhum dado da escola aponta para ela, e nada do que é feito nela muda a escola.
 - **O sistema é o mesmo.** Só quem abre a conexão sabe que está no teste, e troca o nome dos esquemas no SQL
   (`server/platform/test-year-v1.ts`). Tela, conta ou regra nova já vale nos dois, sem fazer nada.
-- **É da aba, como o ano escolhido.** A página diz em cada pedido em que ano está; nunca é o navegador que diz sozinho. Assim, uma aba em
-  teste nunca grava na escola, nem o contrário. Fechou a aba, voltou à escola.
+- **Cada aba está num ano só.** A página diz em cada pedido em que ano está; nunca é o navegador que diz sozinho. Assim, uma aba em
+  teste nunca grava na escola, nem o contrário.
+- **O ano escolhido no Centro fica** (responsável, 01/01/2027: "sempre que eu atualizo a tela ele volta ao ano normal. Veja essa
+  persistência pra não ficar mudando assim. Em todo centro"). Vale para o de teste e para um ano anterior, naquele aparelho, até escolher
+  outro ou sair da conta. Ficava só na aba, e o Chrome do Android apaga o que é da aba sempre que abre de novo. Quem está no ano em curso
+  passa sozinho para o seguinte. No Portal do Professor aberto pelo Centro, quem diz que é o teste é o endereço (`?teste=`).
 - **O dia da escola fica algumas semanas atrás**, para cair duas semanas depois do começo do 3º trimestre: o prazo está aberto e há aulas
   pela frente. Passa um dia por dia, como o de verdade.
 - **Como começa:** o ano mais novo com notas; 1º e 2º trimestres com as notas de verdade e fechados; o 3º sem nota e sem atividade; sem
@@ -4213,6 +4217,8 @@ IA tem que consertar".
   também de botões [...]. Clicar em um botão pra confirmar não encerra o ao vivo".
 - **Feriado e dia sem aula do calendário também** (aceito pelo responsável em 01/01/2027): "Nesse dia não tem aula (Tiradentes). Gravo
   assim mesmo?", e o botão diz "Gravar mesmo assim". Num período, valem o primeiro e o último dia.
+- **Sábado letivo não pede** (aceito pelo responsável em 01/01/2027): os marcados no calendário da escola são dia de aula. O cartão diz
+  "sábado letivo, 21 de março", e o robô pergunta só "Posso gravar?".
 - **São as regras de "Nova atividade":** os pontos que ainda dá para distribuir, dez por trimestre, o prazo, e em todas as turmas pedidas ou
   em nenhuma. A mesma atividade pedida duas vezes não é criada de novo.
 - **Não cria** prova, simulado nem paralela, que já existem, e não muda nem apaga atividade já gravada: isso é em Notas, no nome da coluna.

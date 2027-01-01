@@ -110,6 +110,7 @@ export const invented = (change: Partial<TeachersPortalV1> = {}): TeachersPortal
   ],
   bells: BELLS,
   daysOff: [],
+  saturdays: [],
   releases: [],
   resources: [
     { id: 'projetor-1', name: 'Projetor 1', kind: 'projetor', active: true },

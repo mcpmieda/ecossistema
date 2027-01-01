@@ -1281,10 +1281,13 @@ function lessonDayTold(day: number, { at, rooms, where, lessonsOf, usual }: Aske
   const that = new Date(date.getFullYear(), date.getMonth(), date.getDate() + away);
   const lessons = lessonsOf(day % 7);
   const [first, last] = [lessons[0], lessons.at(-1)];
+  const none = SCHOOL.saturdays.has(isoOf(that))
+    ? 'é letivo, mas o horário desse dia não está aqui'
+    : `você não tem aula${at}${where}`;
   const has =
     first && last
       ? `você tem ${many(lessons.length, 'aula')}${at}${where}, das ${clock(first.start)} às ${clock(last.end)}: ${together.format(usual(day % 7))}`
-      : `você não tem aula${at}${where}`;
+      : none;
   const when = `${capital(DAY_NAMES[day % 7]!)}, ${longDay(that)}`;
   const groups = lessons.map(({ group }) => group);
   const lost = rooms ? lostRooms(groups) : '';

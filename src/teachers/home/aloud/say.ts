@@ -77,9 +77,9 @@ export function phraseOf(page: OnPage): AloudV1 | null {
   const { answer, marks, draft } = page;
   // What the robot tells by itself is for the eyes.
   if (answer.tip || answer.kind === 'reading') return null;
+  if (/^Não (?:entendi|ouvi)/u.test(answer.line)) return { say: 'unknown' };
   // Understood, and with no answer: why is on the page.
-  if (answer.kind === 'failed')
-    return { say: /^Não (?:entendi|ouvi)/u.test(answer.line) ? 'unknown' : 'shown' };
+  if (answer.kind === 'failed') return { say: 'shown' };
   if (answer.kind === 'saved') return { say: 'saved' };
   if (answer.kind === 'said') return ofAnswer(page);
   if (draft) return ofDraft(draft);
