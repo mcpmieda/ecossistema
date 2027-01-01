@@ -77,6 +77,12 @@
   font-size: 0.75rem;
 }
 
+@media (pointer: coarse) {
+  .tpanel-years .button {
+    height: 2.75rem;
+  }
+}
+
 .tpanel-form {
   display: flex;
   flex-wrap: wrap;
@@ -251,6 +257,12 @@
   gap: 0.35rem;
 }
 
+.tpanel-godparents small {
+  color: var(--danger-soft-foreground, var(--danger));
+  font-size: 0.75rem;
+  grid-column: 2;
+}
+
 :is(.tpanel-terms, .tpanel-years) .tpanel-day > .label,
 :is(.tpanel-terms, .tpanel-years) .tpanel-day > label {
   position: absolute;
@@ -288,8 +300,11 @@
   text-align: start;
 }
 
-.tpanel-users button:hover {
-  background: var(--surface-secondary);
+/* A finger leaves no grey behind. */
+@media (hover: hover) {
+  .tpanel-users button:hover {
+    background: var(--surface-secondary);
+  }
 }
 
 .tpanel-users button > :first-child {

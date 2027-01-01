@@ -36,7 +36,10 @@ Tocar num professor, em Painel › Professores, ou em alguém de Assistente › 
 - O servidor não guarda as sessões abertas dos professores, só a última entrada no portal (`professor_conta.visto_em`, com folga de 5 minutos).
 - As contas são lidas quando a ficha abre. A lida por último aparece na hora na próxima ficha, enquanto é lida de novo.
 - **A conta da Microsoft é a de verdade também no ano de teste:** trocar a senha ali troca a da pessoa. A ficha avisa.
-- Quem usou o robô no lugar de um professor aparece como "Administração", só com os pedidos.
+- Quem usou o robô no lugar de um professor aparece como "Administração", só com os pedidos. Quem deixou de ser professor continua com o nome.
+- **Mudança que não foi salva avisa na própria ficha:** no celular ela cobre a página, e o aviso ficava atrás. Em Padrinhos, o aviso fica junto da turma.
+- **Duas telas abertas não se apagam:** as regras do robô e os padrinhos vão com o que a tela tinha antes, e o servidor recusa (409) se outra pessoa já mudou. A página mostra como ficou, e o que foi digitado volta para a caixa.
+- **Conta excluída e criada de novo é outra conta:** o nome do Smecel volta a aparecer em "Quem é no Smecel" para ser ligado a ela.
 
 ## Quem vê e lança o quê
 

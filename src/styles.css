@@ -202,6 +202,13 @@ body {
   min-height: 2.75rem;
 }
 
+/* An iPhone zooms in on a field whose text is smaller than this: of any area, over the size it has for a mouse. */
+@media (pointer: coarse) {
+  :root body :is(input, select, textarea, .input) {
+    font-size: 1rem;
+  }
+}
+
 /* A view transition (the Ficha's sheets) moves only what it names: the rest
    of the page changes at once, never fading as a whole. */
 ::view-transition-old(root),
