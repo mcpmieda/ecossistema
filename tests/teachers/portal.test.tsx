@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { invented, NOW } from './invented-school';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { Blob } from 'node:buffer';
 import type { ComponentType } from 'react';
@@ -504,7 +505,7 @@ describe('the robot’s field', () => {
   const finger = (type: string, clientX = 0, clientY = 0) =>
     Object.assign(new MouseEvent(type, { bubbles: true, clientX, clientY }), { pointerId: 1 });
   const hold = async () => {
-    const microphone = await screen.findByLabelText('Toque para falar ao vivo, ou segure');
+    const microphone = await screen.findByLabelText('Segure para falar');
     await act(async () => void fireEvent(microphone, finger('pointerdown')));
   };
   const drag = (clientX: number, clientY: number) =>
@@ -538,6 +539,30 @@ describe('the robot’s field', () => {
     const card = await screen.findByRole('button', { name }, { timeout: 3000 });
     await act(async () => void fireEvent.click(card));
   };
+  it('talks live from the clip, or when it is asked to, and the microphone is only to hold', async () => {
+    open('notas');
+    const field = screen.getByLabelText<HTMLTextAreaElement>('Peça ao portal');
+    await hold();
+    await act(async () => {
+      fireEvent(screen.getByLabelText('Solte para enviar'), finger('pointerup'));
+    });
+    expect(screen.getByText(/toque no clipe e em Voz ao vivo/u)).toBeTruthy();
+    expect(field.placeholder).toBe('Peça algo aqui');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Voz ao vivo, foto ou documento' }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Voz ao vivo' }));
+    expect(field.placeholder).toBe('Pode falar');
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Desligar o ao vivo' }));
+    });
+    expect(field.placeholder).toBe('Peça algo aqui');
+
+    await ask('liga o modo ao vivo');
+    expect(field.placeholder).toBe('Pode falar');
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Desligar o ao vivo' }));
+    });
+  });
   it('does what the microphone was not sure of, when only that makes sense', async () => {
     open('notas');
     await speak('abrir a cimeira', 'abrir a semana');
@@ -693,7 +718,7 @@ describe('the robot’s field', () => {
   });
   it('sends by itself what was said when its two minutes are over', async () => {
     open('notas');
-    const microphone = await screen.findByLabelText('Toque para falar ao vivo, ou segure');
+    const microphone = await screen.findByLabelText('Segure para falar');
     vi.useFakeTimers();
     try {
       await act(async () => void fireEvent(microphone, finger('pointerdown')));

@@ -60,6 +60,14 @@ Tocar num professor, em Painel › Professores, ou em alguém de Assistente › 
 - **Ano que acabou:** trimestre sem dia em "Lançar até" fecha em 31 de dezembro. Para lançar depois, a Secretaria marca o dia ou libera a correção.
 - A nota é do ano da turma dela, em qualquer ano que a página esteja: a que esperava no aparelho durante a virada vai para o ano certo.
 
+## Recurso novo nasce com o robô
+
+Regra do responsável em 01/01/2027: "cada nova adaptação ou recurso novo tem que ser feito pensando também em como o agente de IA vai interagir com eles. Pensando como uma pessoa comum pediria". Em toda entrega do portal:
+
+- Escreva as frases que uma pessoa comum diria para usar aquilo: abrir, perguntar, mudar, desfazer e "como faço". Elas entram no teste, no chat e no ao vivo.
+- O que a página sabe, ela responde na hora, sem IA. O que grava pede confirmação.
+- O Claude fica sabendo que o recurso existe (`assistant-rules-v1.ts`, "Como se faz no portal").
+
 ## O ano de teste (BN-DEC-187)
 
 - **Para treinar com os alunos de verdade:** Configurações › Ano de teste faz uma cópia da escola em que o 3º trimestre está aberto e vazio. Escolha "2026 teste" no ano, no alto do Centro, abra o portal e libere os professores no Painel **de dentro do teste**. Quem não tem acesso ao portal de verdade entra direto no teste; fechado ou excluído o teste, volta à porta.
@@ -120,7 +128,7 @@ Como o do WhatsApp: segurar grava, soltar envia, arrastar para a esquerda cancel
 
 | Situação | O que acontece |
 |---|---|
-| Toque rápido | abre a voz ao vivo (abaixo) |
+| Toque rápido | ensina a segurar, e onde fica a voz ao vivo (abaixo) |
 | Solta no meio da última palavra | ouve mais 0,3 s antes de parar |
 | Pausa longa, no Android | o navegador para sozinho; o botão fica branco até ele voltar a ouvir |
 | Arrasta para a esquerda até o fim | cancela na hora, sem esperar o navegador |
@@ -136,7 +144,7 @@ Como o do WhatsApp: segurar grava, soltar envia, arrastar para a esquerda cancel
 
 ### A voz ao vivo (BN-DEC-193)
 
-Um toque no microfone abre a conversa contínua: o professor fala um pedido atrás do outro, sem apertar nada, e a página responde na tela. Segurar continua como sempre. A pasta é `src/teachers/home/live/`.
+No menu do clipe, "Voz ao vivo" abre a conversa contínua: o professor fala um pedido atrás do outro, sem apertar nada, e a página responde na tela. Pedir "voz ao vivo", escrito ou falado, também abre. O microfone é só de segurar: um toque nele ligava o reconhecimento duas vezes seguidas, e o Android respondia que estava ocupado. A pasta é `src/teachers/home/live/`.
 
 | Peça | O que faz |
 |---|---|
