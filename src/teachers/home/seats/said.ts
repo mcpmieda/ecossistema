@@ -18,7 +18,8 @@ const WHO = String.raw`(?:(?:[dn]?[oa]s?|a[oa]?|pel[oa]|pr[oa]|para|pra|de|com|a
 const CHAIR = words('carteira cadeira mesa assento banca');
 const PLACE = words('lugar lugares carteira carteiras cadeira cadeiras mesa mesas posicao assento');
 const LINE = words('fila fileira coluna');
-const NTH = String.raw`(primeir[oa]|segund[oa]|terceir[oa]|quart[oa]|quint[oa]|sext[oa]|ultim[oa]|[1-6]|uma?)(?: ?[oa](?![a-z]))?`;
+const NTH =
+  '(primeir[oa]|segund[oa]|terceir[oa]|quart[oa]|quint[oa]|sext[oa]|ultim[oa]|[1-6]|uma?)(?: ?[oa](?![a-z]))?';
 const ORDER = ['primeir', 'segund', 'terceir', 'quart', 'quint', 'sext'];
 /** The last of a line, or of them, is the sixth: every room has six lines of six. */
 const LAST = 6;
@@ -44,6 +45,11 @@ const lineOf = ([door, line, number]: Found) => (door ? 1 : nth((line ?? number)
 const near =
   (to: SeatMoveV1['to']) =>
   ([of]: Found, who: Who): To => ({ ...TO, to, of: who(of) });
+const BY_SIDE = any(
+  `(?:${AT}|ao )?(?:${CHAIR} )?(?:ao |do )?(?:lado|ladinho)(?: (?:esquerdo|direito))?`,
+  'junt(?:o|inho)|pert(?:o|inho)|(?:encostad|colad|grudad)[oa]',
+);
+const AT_BACK = any(`${AT}?(?:fundo|fundao|final)`, '(?:la )?(?:(?:pra|para) )?(?:atras|tras)');
 const IS_BY = '(?:(?:encostad|junt|colad|grudad)[oa] )?';
 /** A place, as it is said after who goes there, and what it says from its groups. */
 const WAYS: readonly { way: string; read: (found: Found, who: Who) => To }[] = [
@@ -51,7 +57,7 @@ const WAYS: readonly { way: string; read: (found: Found, who: Who) => To }[] = [
   { way: `(?:pra |para )?onde (?:senta|ta|esta|fica) ${WHO}`, read: near('swap') },
   { way: `(?:pra |para )?onde ${WHO} (?:senta|ta|esta|fica)(?: sentad[oa])?`, read: near('swap') },
   {
-    way: `${IS_BY}(?:${any(`(?:${AT}|ao )?(?:${CHAIR} )?(?:ao |do )?(?:lado|ladinho)(?: (?:esquerdo|direito))?`, 'junt(?:o|inho)', 'pert(?:o|inho)', '(?:encostad|colad|grudad)[oa]')}) ${WHO}(?: do lad(?:o|inho))?`,
+    way: `${IS_BY}${BY_SIDE} ${WHO}(?: do lad(?:o|inho))?`,
     read: near('beside'),
   },
   { way: `(?:${AT}|a )?(?:${CHAIR} d[ae] )?frente ${WHO}`, read: near('ahead') },
@@ -95,7 +101,7 @@ const WAYS: readonly { way: string; read: (found: Found, who: Who) => To }[] = [
     read: () => ({ ...TO, to: 'front' }),
   },
   {
-    way: `${any(`${AT}?(?:fundo|fundao|final)`, '(?:la )?atras', '(?:la )?(?:pra|para) tras')}${OF_ROOM}`,
+    way: `${AT_BACK}${OF_ROOM}`,
     read: () => ({ ...TO, to: 'back' }),
   },
 ];
@@ -279,10 +285,7 @@ function askedIn(said: string, who: Who, isOfMap: boolean, isQuestion: boolean):
 }
 
 /** "No 7B", taken out of it before. */
-const CLASS_GONE = new RegExp(
-  String.raw`(?:(?<!\p{L})(?:[dn]?[oa]|em|pr[oa]|(?:[dn]?a )?turma))?\s{3,}`,
-  'giu',
-);
+const CLASS_GONE = /(?:(?<!\p{L})(?:[dn]?[oa]|em|pr[oa]|(?:[dn]?a )?turma))?\s{3,}/giu;
 /** "O 5", by the number in the call, and not "a 5ª carteira". */
 const BY_NUMBER = new RegExp(
   String.raw`(?<=(?<!\p{L})(?:[dn]?[oa]|a[oa]|com|pel[oa]|pr[oa]) )\d{1,2}(?![ªº\d,.]|[oa]? ?(?:${CHAIR}|${LINE}|lugar))`,

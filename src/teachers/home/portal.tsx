@@ -63,7 +63,7 @@ import { StudentPanel, type SetMark } from './panels';
 import { Recoveries } from './recoveries';
 import { Saving } from './saving';
 import { SchoolButton, useSchoolFlight } from './school-flight';
-import { useSeating } from './seating';
+import { useSeating, type Seating } from './seating';
 import { SeatingMap } from './seating-map';
 import { isTeachers } from './sheet';
 import { partToType, type Lens } from './standing';
@@ -110,6 +110,22 @@ const whenOf = (group: string, now: number) => {
 };
 /** As many classes as are named one by one. */
 const FEW_CLASSES = 4;
+/** The map of a class or, while the robot asks whether it is to sit another way, that one: nobody is moved by hand
+ * meanwhile. */
+const asAsked = (
+  seating: ReturnType<typeof useSeating>,
+  { id }: SchoolClass,
+  plan: { group: string; seats: Seating } | undefined,
+) =>
+  plan?.group === id
+    ? {
+        ...seating,
+        seating: plan.seats,
+        onMove: () => undefined,
+        onUndo: undefined,
+        onAlphabetical: undefined,
+      }
+    : seating;
 /** What closes next: the teacher's activities, each with its classes, and the trimester. */
 function deadlinesOf(parts: Readonly<Record<string, readonly Part[]>>): Deadline[] {
   const today = isoOf(SCHOOL.today.date);
@@ -570,9 +586,6 @@ export function HomePortal({
     <Saving state={saving} isClosed={!takesAny} onComeIn={marks.comeIn} />
   );
   /** The school is of its own (`flight.school`), and over the room's page while it flies. */
-  const { plan } = assistant.answer;
-  /** As the robot asks whether the class is to sit: nobody is moved by hand meanwhile. */
-  const planned = plan?.group === group.id ? plan.seats : null;
   const pageNow = () => {
     switch (tab) {
       case 'hoje':
@@ -637,13 +650,7 @@ export function HomePortal({
             group={group}
             students={students}
             phone={phone}
-            {...seating}
-            {...(planned && {
-              seating: planned,
-              onMove: () => undefined,
-              onUndo: undefined,
-              onAlphabetical: undefined,
-            })}
+            {...asAsked(seating, group, assistant.answer.plan)}
           />
         );
       case 'notas':

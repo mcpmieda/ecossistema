@@ -107,7 +107,7 @@ function arranged(
     throw new Cannot(`${refOf(target, who)} já senta na ${seatName(from, desks)}.`);
   }
   const open = move.to === 'swap' ? all : all.filter((seat) => !placed.has(seat));
-  const [free] = open.filter((seat) => now[seat] === null);
+  const free = open.find((seat) => now[seat] === null);
   const seat = free ?? open[0];
   if (seat === undefined && isNextTo(move.to))
     throw new Cannot(`Não há carteira ${NEXT_TO[move.to]} de ${refOf(target, of!)}.`);
@@ -132,8 +132,8 @@ function changeTold(
   const to = ({ id }: Student) => seatName(next.indexOf(id), desks);
   const [one, other] = going;
   const isSwap = going.length === 2 && before.indexOf(one!.id) === next.indexOf(other!.id);
-  if (!isSwap)
-    return `${going.map((who) => `${refOf(target, who)} vai para a ${to(who)}`).join('; ')}.`;
+  const goes = (who: Student) => `${refOf(target, who)} vai para a ${to(who)}`;
+  if (!isSwap) return `${going.map(goes).join('; ')}.`;
   const names = `${refOf(target, one!)} e ${refOf(target, other!)}`;
   return `${names} trocam de lugar: ${refOf(target, one!)} na ${to(one!)}, ${refOf(target, other!)} na ${to(other!)}.`;
 }
@@ -161,37 +161,54 @@ function placeTold(
   if (to === 'back') return 'No fundo';
   if (desk && line) return `Na ${seatName(seat, desks)}`;
   if (desk) return `Na ${desk}ª carteira de cada fila`;
-  return `Na ${line === 1 ? 'fila da porta' : `${line}ª fila`}, da frente para o fundo`;
+  const name = line === 1 ? 'fila da porta' : `${line}ª fila`;
+  return `Na ${name}, da frente para o fundo`;
 }
-/** Who sits there, or where somebody does. */
-function askedOf(move: SeatMoveV1, now: Seating, { target, students, desks }: Room): Told {
-  const { who, to, of, line, desk } = move;
-  const named = (ref: string) => students.find((one) => ref === `${target.label}:${one.number}`)!;
-  const at = (one: Student) => now.indexOf(one.id);
-  const tell = (said: string, people: readonly Student[]): Told => ({
-    line: said,
-    target,
-    found: people.map((one) => ({ number: one.number, text: seatName(at(one), desks) })),
-  });
-  const seatOf = (one: Student) => `${refOf(target, one)} senta na ${seatName(at(one), desks)}`;
-  const asked = who ? named(who) : null;
-  const near = of ? named(of) : null;
-  const isPlace = near !== null || line + desk > 0 || to === 'front' || to === 'back';
-  if (asked && !isPlace) return tell(`${seatOf(asked)}.`, [asked]);
-  if (!isPlace) throw new Cannot('De que lugar você fala?');
-  const seats = seatsAsked(move, now, near ? at(near) : -1, desks).sort((a, b) => a - b);
+/** Who was asked about, in words, and where the page shows them. */
+function tellerOf(now: Seating, { target, desks }: Room) {
+  const seatOf = (one: Student) => seatName(now.indexOf(one.id), desks);
+  return {
+    sits: (one: Student) => `${refOf(target, one)} senta na ${seatOf(one)}`,
+    tell: (line: string, people: readonly Student[]): Told => ({
+      line,
+      target,
+      found: people.map((one) => ({ number: one.number, text: seatOf(one) })),
+    }),
+  };
+}
+/** "Quem senta do lado do Davi?", "a Ana senta do lado dele?". */
+function placeAsked(
+  move: SeatMoveV1,
+  { asked, near }: { asked: Student | null; near: Student | null },
+  now: Seating,
+  room: Room,
+): Told {
+  const { target, students, desks } = room;
+  const { tell, sits } = tellerOf(now, room);
+  const at = near ? now.indexOf(near.id) : -1;
+  const seats = seatsAsked(move, now, at, desks).sort((one, other) => one - other);
   const people = seats.flatMap((seat) => students.find(({ id }) => id === now[seat]) ?? []);
   if (asked) {
     const both = near ? [asked, near] : [asked];
-    const isThere = people.includes(asked);
-    return tell(`${isThere ? 'Sim' : 'Não'}: ${both.map(seatOf).join('; ')}.`, both);
+    return tell(`${people.includes(asked) ? 'Sim' : 'Não'}: ${both.map(sits).join('; ')}.`, both);
   }
   const place = placeTold(move, near ? refOf(target, near) : '', seats[0]!, desks);
   if (!people.length) return tell(`${place} não senta ninguém.`, near ? [near] : []);
   const names = together.format(people.map((one) => refOf(target, one)));
-  const isList = to === 'desk' && !(line && desk);
-  const sit = people.length > 1 ? 'sentam' : 'senta';
-  return tell(isList ? `${place}: ${names}.` : `${place} ${sit} ${names}.`, people);
+  if (move.to === 'desk' && !(move.line && move.desk)) return tell(`${place}: ${names}.`, people);
+  return tell(`${place} ${people.length > 1 ? 'sentam' : 'senta'} ${names}.`, people);
+}
+/** Who sits there, or where somebody does. */
+function askedOf(move: SeatMoveV1, now: Seating, room: Room): Told {
+  const named = (ref: string) =>
+    room.students.find((one) => ref === `${room.target.label}:${one.number}`) ?? null;
+  const [asked, near] = [named(move.who), named(move.of)];
+  const isOfRow = move.to === 'front' || move.to === 'back';
+  if (near || move.line + move.desk > 0 || isOfRow)
+    return placeAsked(move, { asked, near }, now, room);
+  if (!asked) throw new Cannot('De que lugar você fala?');
+  const { tell, sits } = tellerOf(now, room);
+  return tell(`${sits(asked)}.`, [asked]);
 }
 
 /** "O 30", without the class, is of the one that was said or in sight. */
