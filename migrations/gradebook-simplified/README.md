@@ -192,7 +192,7 @@ Aditiva: nada muda nos cinco esquemas da escola. **Aplicar antes** do deploy, de
 
 ## 0049 — Os padrinhos da turma (01/01/2027)
 
-`0049_class_godparents_v1.sql` (BN-DEC-196) cria `padrinho`: até três professores por turma, pela conta, e só eles mudam o Mapa de Sala. São três vagas por turma (`vaga` de 1 a 3), cada uma de um professor diferente, e por isso o quarto não cabe nem no banco. Quando há uma cópia do ano de teste, a mesma tabela nasce nela, vazia, sem refazer a cópia; com uma cópia pela metade, a migration para sem mudar nada. Aditiva. **Aplicar antes** do deploy, depois da `0047`: o Painel e o portal leem a tabela.
+`0049_class_godparents_v1.sql` (BN-DEC-196) cria `padrinho`: até três professores por turma, pela conta, e só eles mudam o Mapa de Sala. São três vagas por turma (`vaga` de 1 a 3), cada uma de um professor diferente, e por isso o quarto não cabe nem no banco. Quando há uma cópia do ano de teste, a mesma tabela nasce nela, vazia, sem refazer a cópia; com uma cópia pela metade, a migration para sem mudar nada. Aditiva. **Aplicar antes** do deploy, depois da `0047`: o Painel e o portal leem a tabela. **Aplicada em produção em 01/01/2027** (`20270101024543`), antes do deploy.
 
 ## 0050 — A voz do robô (01/01/2027)
 
