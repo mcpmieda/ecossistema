@@ -506,108 +506,6 @@
 .tr-list button:hover {
   background: var(--mist);
 }
-.tr-marks {
-  display: grid;
-  gap: 6px;
-  padding: 0;
-  list-style: none;
-}
-.tr-marks li {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 13px;
-  font-weight: 500;
-  line-height: 1.35;
-}
-/* A trimester of the year, which opens. */
-.tr-marks button:not(.button) {
-  display: flex;
-  width: calc(100% + 16px);
-  min-height: 44px;
-  align-items: center;
-  gap: 8px;
-  padding: 2px 8px;
-  margin: 0 -8px;
-  border-radius: 10px;
-  font: inherit;
-  text-align: left;
-  transition: background-color 0.15s;
-}
-.tr-marks button:not(.button, :disabled):is(:hover, :focus-visible) {
-  background: color-mix(in oklab, var(--foreground) 10%, transparent);
-}
-.tr-marks button > span {
-  flex: 1;
-}
-.tr-marks b {
-  font-size: 15px;
-  font-variant-numeric: tabular-nums;
-}
-.tr-marks b[data-level='below'] {
-  color: var(--danger);
-}
-.tr-marks .tp-answer {
-  top: -5px;
-  right: -5px;
-}
-/* As the teacher named it, in as many lines as it takes. */
-.tr-marks li > span {
-  min-width: 0;
-  flex: 1;
-  overflow-wrap: anywhere;
-}
-.tr-marks li > div {
-  display: grid;
-  flex: none;
-}
-.tr-marks small {
-  display: block;
-  color: var(--quiet);
-  font-size: 12px;
-  font-weight: 400;
-}
-.tr-marks :is(.tp-field, em) {
-  width: 66px;
-  flex: none;
-}
-.tr-marks .tp-field {
-  height: 34px;
-  font-size: 14px;
-}
-/* Only to be read: on the wall at the side and on the phone's white sheet. */
-.tr-marks .tp-field:read-only {
-  background: color-mix(in oklab, var(--foreground) 10%, transparent);
-  box-shadow: none;
-  color: var(--foreground);
-}
-.tr-marks em {
-  color: var(--quiet);
-  font-size: 12px;
-  font-style: normal;
-  font-weight: 400;
-  text-align: center;
-}
-.tr-target {
-  display: grid;
-  gap: 7px;
-  font-size: 13px;
-  line-height: 1.4;
-}
-.tr-target .desk-bar {
-  height: 7px;
-}
-.tr-steps {
-  display: grid;
-  gap: 8px;
-  grid-template-columns: 1fr 1fr;
-  margin-top: auto;
-}
-.tr-steps .button {
-  width: 100%;
-}
-
 /* The room. */
 .tr-room {
   position: relative;
@@ -1047,12 +945,6 @@
   .tr:is([data-page='hoje'], [data-page='resposta'], [data-typing='true']) > main {
     padding: 0;
   }
-  .tr-marks :is(.tp-field, em) {
-    width: 92px;
-  }
-  .tr-marks .tp-field {
-    font-size: var(--typed);
-  }
   .tr-letters {
     font-size: 108px;
   }
@@ -1210,16 +1102,6 @@
   }
   .tr-list button {
     min-height: 48px;
-  }
-  .tr-drawer .desk-panel {
-    padding: 0 0 8px;
-    border: 0;
-  }
-  .tr-drawer .desk-panel__head {
-    padding-right: 40px;
-  }
-  .tr-drawer .button {
-    min-height: 44px;
   }
 }
 .tr .desk-panel__title h2 {

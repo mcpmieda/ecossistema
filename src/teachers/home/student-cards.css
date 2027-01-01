@@ -1,0 +1,478 @@
+/*
+ * The open student as a card of a pile: over the room on a phone, in a drawer over the other pages and at the side of
+ * the room and of the grades. It has the colours and the bars of the living page (`living/living.css`).
+ */
+.sc {
+  display: flex;
+  min-height: 0;
+  flex-direction: column;
+  container-type: inline-size;
+  gap: 10px;
+}
+/* The cards are one over the other, all as high as the highest, for nothing to jump as they pass. */
+.sc-deck {
+  display: grid;
+  min-height: 0;
+  outline: none;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+}
+.sc-card {
+  --ink: #17193f;
+  --quiet: #5c5f7e;
+  --muted: var(--quiet);
+  --foreground: var(--ink);
+  --accent: #2d3290;
+  --accent-foreground: #fff;
+  --focus: #4249c4;
+  --mist: #f2f4fb;
+  --paint: linear-gradient(140deg, var(--wall-light), var(--wall));
+  --lit: var(--navy);
+
+  display: flex;
+  overflow: hidden;
+  min-height: 0;
+  flex-direction: column;
+  border-radius: 24px;
+  background: #fff;
+  box-shadow: 0 18px 34px -18px rgb(5 8 40 / 0.85);
+  color: var(--navy);
+  grid-area: 1 / 1;
+  /* From its foot, as what is held in the hand. */
+  transform-origin: 50% 100%;
+  will-change: transform;
+}
+.sc-card[data-level='below'] {
+  --paint: linear-gradient(140deg, #dc3d4c, #ad1f2d);
+}
+.sc-card[data-level='passing'] {
+  --paint: linear-gradient(140deg, #0e8355, #08593a);
+}
+.sc-card:is([data-at='next'], [data-at='before']) {
+  transform: var(--behind);
+}
+/* Behind is the next one; the one before only while the hand goes for it. */
+.sc-card[data-at='before'],
+[data-way='before'] > .sc-card[data-at='next'] {
+  visibility: hidden;
+}
+[data-way='before'] > .sc-card[data-at='before'] {
+  visibility: visible;
+}
+.sc-card[data-at='next'] {
+  animation: la-come 0.25s ease both;
+}
+.sc-card[data-at='now'] {
+  z-index: 1;
+}
+.sc-card[data-at='gone'] {
+  z-index: 2;
+  pointer-events: none;
+}
+
+/* Who it is, in the colour of how they are. It does not slide, and pulled down on a phone it closes. */
+.sc-card > header {
+  position: relative;
+  display: flex;
+  flex: none;
+  background: var(--paint);
+  color: #fff;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.sc-card > header .tp-face {
+  width: 38cqw;
+  max-width: 152px;
+  height: auto;
+  min-height: min(38cqw, 152px);
+  flex: none;
+  border-radius: 0;
+  background: #3a74bd;
+  color: #fff;
+  font-size: 40px;
+}
+.sc-card > header .tp-face img {
+  object-fit: cover;
+  pointer-events: none;
+}
+.sc-card > header ul {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: 12px 16px 14px;
+  margin: 0;
+  gap: 12px;
+  list-style: none;
+}
+.sc-card > header li:first-child {
+  display: grid;
+  align-items: baseline;
+  gap: 8px 6px;
+  grid-template-columns: auto 1fr;
+}
+.sc-card > header strong {
+  font-size: min(19cqw, 74px);
+  font-variant-numeric: tabular-nums;
+  font-weight: 900;
+  letter-spacing: -0.065em;
+  line-height: 0.82;
+}
+.sc-card > header small {
+  white-space: nowrap;
+}
+.sc-card > header li {
+  font-size: 14px;
+  font-weight: 600;
+}
+.sc-card > header .la-way {
+  --lit: #fff;
+
+  grid-column: 1 / -1;
+}
+.sc-card > header li b {
+  font-size: 17px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+}
+.sc-card > header li[data-many='true'] {
+  padding: 1px 10px;
+  border-radius: 99px;
+  align-self: start;
+  background: #fff;
+  color: var(--crimson);
+}
+.sc-card > header > .button {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  color: #fff;
+}
+
+.sc-body {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  /* Of the card behind only this much is seen. */
+  padding: 14px 16px 22px;
+  gap: 12px;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  touch-action: pan-y;
+}
+[inert] > .sc-body {
+  overflow: hidden;
+}
+.sc-who h2 {
+  font-size: 23px;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  line-height: 1.08;
+  overflow-wrap: break-word;
+  text-wrap: balance;
+}
+.sc-who p {
+  margin-top: 3px;
+  color: var(--quiet);
+  font-size: 13.5px;
+  font-weight: 500;
+}
+.sc-target {
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.35;
+}
+.sc-target b {
+  display: block;
+  font-weight: 800;
+}
+
+/* Each grade on its own tile, as full along the foot as what was got of it. */
+.tr-marks {
+  display: grid;
+  padding: 0;
+  margin: 0;
+  gap: 8px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  list-style: none;
+}
+.tr-marks li {
+  position: relative;
+  display: grid;
+  overflow: hidden;
+  align-items: center;
+  padding: 8px 8px 13px 12px;
+  border-radius: 16px;
+  background: var(--mist);
+  gap: 4px 8px;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-rows: 1fr auto;
+}
+/* As the teacher named it, in as many lines as it takes. */
+.tr-marks li > span {
+  font-size: 13.5px;
+  font-weight: 700;
+  grid-column: 1 / 3;
+  letter-spacing: -0.015em;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+.tr-marks li:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+.tr-marks li > .button {
+  margin: -4px -2px -4px 0;
+  color: var(--quiet);
+}
+.tr-marks li > div {
+  display: grid;
+}
+.tr-marks :is(.tp-field, em) {
+  width: 78px;
+}
+.tr-marks .tp-field {
+  height: 40px;
+  font-size: var(--typed);
+  font-weight: 800;
+}
+.tr-marks li[data-level='below'] {
+  --lit: var(--crimson);
+}
+.tr-marks li[data-level='passing'] {
+  --lit: #0f8a59;
+}
+/* Only to be read. */
+.tr-marks .tp-field:read-only {
+  background: none;
+  box-shadow: none;
+  color: var(--lit);
+  text-align: left;
+}
+.tr-marks em {
+  align-self: center;
+  color: var(--quiet);
+  font-size: 12.5px;
+  font-style: normal;
+}
+.tr-marks small {
+  color: var(--quiet);
+  font-size: 12.5px;
+  font-weight: 500;
+  grid-column: 2 / -1;
+}
+.tr-marks i {
+  position: absolute;
+  height: 5px;
+  background:
+    linear-gradient(var(--lit) 0 0) 0 0 / calc(var(--share) * 100%) 100% no-repeat,
+    rgb(24 29 98 / 0.1);
+  inset: auto 0 0;
+}
+.tr-marks .tp-answer {
+  top: 4px;
+  right: 4px;
+}
+
+.sc-year {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.sc-year li {
+  position: relative;
+  grid-template-rows: auto 92px auto;
+  gap: 5px 0;
+}
+.sc-year b {
+  font-size: 24px;
+}
+.sc-year small {
+  margin-top: -6px;
+  color: var(--quiet);
+  font-size: 12.5px;
+}
+.sc-year button {
+  position: absolute;
+  border-radius: 14px;
+  inset: -6px;
+}
+
+/* Under the thumb: who comes. */
+.sc-steps {
+  display: grid;
+  flex: none;
+  align-items: center;
+  color: #fff;
+  gap: 8px;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+}
+.sc-steps > p {
+  color: rgb(255 255 255 / 0.8);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.sc-steps > p b {
+  display: block;
+  color: #fff;
+  font-size: 21px;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  line-height: 1;
+}
+.sc-step.button {
+  --button-bg: var(--glass);
+  --button-bg-hover: var(--glass-lit);
+  --button-bg-pressed: var(--glass-lit);
+  --button-fg: #fff;
+
+  width: 100%;
+  height: 58px;
+  justify-content: space-between;
+  padding: 0 8px;
+  border-radius: 20px;
+  gap: 8px;
+}
+.sc-step.button--primary {
+  --button-bg: #fff;
+  --button-bg-hover: #e4e8ff;
+  --button-bg-pressed: #e4e8ff;
+  --button-fg: var(--navy);
+
+  flex-direction: row;
+}
+.sc-step.button--secondary > svg {
+  order: -1;
+}
+.sc-step > span:last-of-type {
+  overflow: hidden;
+  min-width: 0;
+  flex: 1;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  text-align: left;
+  text-overflow: ellipsis;
+}
+.sc-step small {
+  display: block;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0;
+  opacity: 0.8;
+}
+.sc-step .tp-face {
+  width: 38px;
+  height: 38px;
+  flex: none;
+}
+
+/* At the side of the room. */
+.tr-side > .sc {
+  position: absolute;
+  max-height: 100%;
+  inset: 0 0 auto;
+}
+@container (width < 300px) {
+  .sc-card > header ul {
+    padding: 12px;
+    gap: 9px;
+  }
+  .sc-card > header li {
+    font-size: 13px;
+  }
+  .sc-card > header li:first-child {
+    gap: 5px;
+    grid-template-columns: 1fr;
+  }
+  .sc-body {
+    padding: 11px 12px 20px;
+    gap: 9px;
+  }
+  .sc-who h2 {
+    font-size: 19px;
+  }
+  .sc-target {
+    font-size: 13px;
+  }
+  .tr-marks {
+    gap: 6px;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .tr-marks li {
+    padding: 6px 6px 10px 10px;
+    gap: 0 6px;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+  }
+  .tr-marks li > span {
+    font-size: 13px;
+    grid-column: 1;
+  }
+  .tr-marks li > small {
+    grid-area: 2 / 1;
+  }
+  .tr-marks li > :is(div, em) {
+    grid-area: 1 / 2 / 3;
+  }
+  .tr-marks li > .button {
+    grid-area: 1 / 3 / 3;
+  }
+  .tr-marks :is(.tp-field, em) {
+    width: 62px;
+  }
+  .tr-marks .tp-field {
+    height: 34px;
+    font-size: 15px;
+  }
+  .sc-steps {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .sc-steps > p {
+    grid-column: 1 / -1;
+    grid-row: 1;
+  }
+  .sc-steps > p b {
+    display: inline;
+    font-size: 15px;
+  }
+  .sc-step .tp-face {
+    display: none;
+  }
+}
+
+/* In the drawer there is only the pile, over the page. */
+.sc-backdrop {
+  background: rgb(8 11 50 / 0.9);
+}
+.drawer__dialog.tr-drawer {
+  --glass: #2b3180;
+
+  padding: 12px 12px max(12px, var(--under));
+  background: none;
+  box-shadow: none;
+}
+.tr-drawer .drawer__handle > * {
+  background: rgb(255 255 255 / 0.6);
+}
+.tr-drawer .drawer__close-trigger {
+  z-index: 1;
+  top: 20px;
+  right: 20px;
+  background: rgb(5 8 40 / 0.3);
+  color: #fff;
+}
+.tr-drawer[data-placement='bottom'] {
+  max-height: 94%;
+}
+.tr-drawer[data-placement='bottom'] .drawer__close-trigger {
+  top: 32px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sc-card {
+    animation: none;
+  }
+}

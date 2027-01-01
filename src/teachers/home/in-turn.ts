@@ -15,6 +15,26 @@ const AROUND = setOf(
   ver ve veja quero me mim pra para eu ele ela dele dela isso que mais menos faltou tirou nota tela pagina pode robo por favor
   quem e era vai passa pula`,
 );
+/** Only of whoever comes after or before: "vai pro terceiro" is of the trimester. */
+const TO_ONE = setOf(
+  'pro manda mande chama chame bota bote coloca coloque poe traz traga cade cartao ficha',
+);
+/** Over the card of a student it is passed by word as by the finger: "passa", "pula esse", "volta um", "o de antes". */
+const START = '^(?:(?:e|agora|ai|entao|vai|pode|so) )*';
+const END = '(?: (?:um|uma|mais|esse|essa|ele|ela|aluno|aluna|ai|robo|por favor))*$';
+const PASSED = [
+  {
+    by: 1,
+    said: '(?:passa|passe|passar|pula|pule|pular|avanca|avance|avancar)(?: (?:pra|para) frente)?',
+  },
+  { by: 1, said: '(?:pra|para) frente' },
+  { by: -1, said: '(?:volta|volte|voltar) (?:mais )?(?:um|uma)' },
+  {
+    by: -1,
+    said: '(?:volta|volte|voltar) (?:pro|pra|para o|para a|o|a) (?:anterior|de antes|outro|outra)',
+  },
+  { by: -1, said: '(?:passa|vai|volta) (?:pra|para) tras|(?:o|a) de antes' },
+].map(({ by, said }) => ({ by, said: new RegExp(`${START}(?:${said})${END}`, 'u') }));
 const SEEN = setOf('mostra mostrar mostre abre abrir abra ver ve veja tela pagina');
 
 export type Turn = {
@@ -26,11 +46,14 @@ export type Turn = {
   /** "Da lista", "o próximo": of the class too, when nobody was told. */
   isOfClass: boolean;
 };
-/** The place that is asked for, when every word is of that. */
-export function turnIn(text: string): Turn | null {
+/** The place that is asked for, when every word is of that; `isOnCard` with a student open. */
+export function turnIn(text: string, isOnCard = false): Turn | null {
   const words: string[] = plainV1(text).match(/[a-z\d]+/gu) ?? [];
   const isSeen = words.some((word) => SEEN.has(word));
-  if (ONE_MORE.test(words.join(' '))) return { at: 1, isFromNow: true, isSeen, isOfClass: true };
+  const all = words.join(' ');
+  const passed = isOnCard ? PASSED.find(({ said }) => said.test(all))?.by : undefined;
+  const by = passed ?? (ONE_MORE.test(all) ? 1 : undefined);
+  if (by) return { at: by, isFromNow: true, isSeen, isOfClass: true };
   let turn: Pick<Turn, 'at' | 'isFromNow'> | null = null;
   for (const word of words) {
     const place = PLACES.findIndex((one) => word === `${one}o` || word === `${one}a`);
@@ -41,10 +64,10 @@ export function turnIn(text: string): Turn | null {
       (step !== 0 && { at: step, isFromNow: true }) ||
       null;
     if (found && turn) return null;
-    if (!found && !AROUND.has(word)) return null;
+    if (!found && !AROUND.has(word) && !TO_ONE.has(word)) return null;
     turn ??= found;
   }
-  if (!turn) return null;
+  if (!turn || (!turn.isFromNow && words.some((word) => TO_ONE.has(word)))) return null;
   const isOfClass = turn.isFromNow || words.includes('lista') || words.includes('chamada');
   return { ...turn, isSeen, isOfClass };
 }

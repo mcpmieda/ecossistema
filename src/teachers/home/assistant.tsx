@@ -85,7 +85,7 @@ import { whyNot, type Then } from './learning/why';
 import { isSame, type Arrangement } from './seating';
 import { seatsIn } from './seats/said';
 import { seenIn } from './in-sight';
-import { inTurn, turnIn } from './in-turn';
+import { inTurn, turnIn, type Turn } from './in-turn';
 import type { SetMark } from './panels';
 import { Clip } from './papers/clip';
 import { NotRead } from './papers/file-kind';
@@ -888,6 +888,11 @@ export function useAssistant({
     choose([]);
     rest();
   };
+  /** The student whose card is open, as a request names them. */
+  const cardNow = (): string | undefined => {
+    const open = grades[group.id]!.find(({ id }) => id === student);
+    return open && `${group.label}:${open.number}`;
+  };
   /** An answer that is a page is shut by going back. */
   const shut = () => {
     if (page === 'resposta' && !isTold) pageBack();
@@ -895,7 +900,8 @@ export function useAssistant({
   };
   /** Where the page is told to go. What the new activity takes is for its card. */
   const moveOf = (wanted: string): Move | null =>
-    work.isOpen()
+    // "Volta um", over a student's card, is of who came before.
+    work.isOpen() || (cardNow() && turnIn(wanted, true))
       ? null
       : moveIn(wanted, () => listener(known, true).listen(wanted).said.masked.includes('{'));
   /** The page goes where Claude understood, with nothing to say of it. */
@@ -1612,21 +1618,43 @@ export function useAssistant({
     const of = SCHOOL.classes.find((one) => one.label === label);
     return of && grades[of.id]!.find((one) => one.number === Number(number))?.name;
   };
+  /** Whom a turn is among: those who were just told, unless the card that is open is of none of them, or the class. */
+  const listOf = (
+    turn: Turn,
+    card: string | undefined,
+    before: readonly (AssistantActionV1 | null)[],
+  ): string[] => {
+    const asked = before.find((one) => one?.do === 'students');
+    const told = asked && toldIn(asked);
+    if (told && (!turn.isFromNow || !card || told.includes(card))) return told;
+    const isOfClass = turn.isOfClass && (inSight || card !== undefined);
+    return isOfClass ? grades[group.id]!.map(({ number }) => `${group.label}:${number}`) : [];
+  };
   /** "A primeira da lista", "o próximo": one of those who were told or, with nobody told, of the class in sight. */
   const turnOf = (
     masked: string,
     there: ActionV1<'student'> | null,
     before: readonly (AssistantActionV1 | null)[],
   ): ActionV1<'student'> | null => {
-    const turn = turnIn(masked);
+    const card = there ? undefined : cardNow();
+    const turn = turnIn(masked, there !== null || card !== undefined);
     if (!turn) return null;
-    const told = before.find((one) => one?.do === 'students');
-    const ofClass = inSight && turn.isOfClass ? grades[group.id]! : [];
-    const list = told ? toldIn(told) : ofClass.map(({ number }) => `${group.label}:${number}`);
     const last = there ?? before.find((one) => one?.do === 'student');
-    const who = inTurn(turn, list, last?.who[0]?.replace(/[{}]/gu, ''));
+    const who = inTurn(
+      turn,
+      listOf(turn, card, before),
+      card ?? last?.who[0]?.replace(/[{}]/gu, ''),
+    );
     const same = last ?? ({ do: 'student', when: '', part: '', of: '' } as const);
-    return who ? { ...same, who: [who], open: turn.isSeen || there !== null } : null;
+    const open = turn.isSeen || there !== null || card !== undefined;
+    return who ? { ...same, who: [who], open } : null;
+  };
+  /** Past the last one of the class, with a card open. */
+  const noMoreIn = (text: string): string | null => {
+    const card = cardNow();
+    const turn = card ? turnIn(text, true) : null;
+    if (!turn?.isFromNow || inTurn(turn, listOf(turn, card, spokenOf().before), card)) return null;
+    return `Não há mais ninguém ${turn.at > 0 ? 'depois' : 'antes'}.`;
   };
   /** A student's page, or a piece of it, that is asked to be seen. */
   const sightOf = (
@@ -1658,7 +1686,11 @@ export function useAssistant({
   const onScreen = (text: string): string | null => {
     if (waits(latest.current)) return null;
     const said = fluent(text);
-    return studentsInDay(said, known) ?? (known.seen ? toldOnScreen(said, known.seen) : null);
+    return (
+      noMoreIn(said) ??
+      studentsInDay(said, known) ??
+      (known.seen ? toldOnScreen(said, known.seen) : null)
+    );
   };
   /** Of a new activity, to begin one or of the one that waits. */
   const isOfNewWork = (text: string): boolean =>

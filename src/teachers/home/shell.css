@@ -15,12 +15,14 @@
 body {
   background: none;
 }
-.tr {
+.tr,
+.tr-drawer {
   --crimson: #d32f3e;
   --navy: #181d62;
   --wall: #222a8c;
   --wall-light: #4553d6;
-
+}
+.tr {
   /* What steps out of its place never makes the page slide. */
   overflow-x: clip;
   min-height: calc(100 * var(--svh));

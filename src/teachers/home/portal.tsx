@@ -67,7 +67,7 @@ import { LivingPage, useTermAsked } from './living/page';
 import { offerAt } from './offers';
 import { usePageMenu } from './page-menu';
 import { go, tabNow, type Tab } from './pages';
-import { StudentPanel, type SetMark } from './panels';
+import type { SetMark } from './panels';
 import { Recoveries } from './recoveries';
 import { Saving } from './saving';
 import { SchoolButton, useSchoolFlight } from './school-flight';
@@ -77,6 +77,7 @@ import { SeatingMap } from './seating-map';
 import { isTeachers } from './sheet';
 import { partToType, type Lens } from './standing';
 import { StuckGrades } from './stuck';
+import { StudentCards } from './student-cards';
 import { tipsFor } from './tips';
 import { Today } from './today';
 import { MainBar, Tabs, useBarsHeight } from './top-bar';
@@ -185,12 +186,16 @@ function StudentDrawer({
   onClose,
 }: Readonly<{ isOpen: boolean; phone: boolean; children: ReactNode; onClose: () => void }>) {
   return (
-    <Drawer.Backdrop isOpen={isOpen} onOpenChange={(open) => open || onClose()}>
+    <Drawer.Backdrop
+      className="sc-backdrop"
+      isOpen={isOpen}
+      onOpenChange={(open) => open || onClose()}
+    >
       <Drawer.Content placement={phone ? 'bottom' : 'right'}>
         <Drawer.Dialog className="desk tr-drawer" aria-label="Ficha do aluno">
           {phone ? <Drawer.Handle /> : null}
           <Drawer.CloseTrigger aria-label="Fechar" />
-          <Drawer.Body>{children}</Drawer.Body>
+          {children}
         </Drawer.Dialog>
       </Drawer.Content>
     </Drawer.Backdrop>
@@ -513,7 +518,7 @@ export function HomePortal({
   const listed = [students, gone].find((list) => list.some(({ id }) => id === openId));
   const student = listed?.find(({ id }) => id === openId);
   const studentPanel = student ? (
-    <StudentPanel
+    <StudentCards
       group={group}
       student={student}
       students={listed!}
