@@ -48,6 +48,12 @@ import {
 } from '../../support/school-database-v1';
 import { POINTS_V1 } from '../../support/year-points-v1';
 
+// On the first day of a year nothing of it closed yesterday: here it is the second one already, and for the database
+// too, which has the clock of whoever runs it.
+if (schoolDayV1(0).endsWith('-01-01')) {
+  const now = Date.now;
+  Date.now = () => now() + 86_400_000;
+}
 /** Of yesterday: a trimester can have closed then on any day the tests run. */
 const YEAR = Number(schoolDayV1(-1).slice(0, 4));
 const account = (number: number, name: string) => ({
