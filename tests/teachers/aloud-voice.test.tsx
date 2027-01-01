@@ -2,10 +2,12 @@
 import './invented-school';
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { AloudAnswerV1 } from '../../shared/teachers/aloud-v1';
+import type { AloudAnswerV1, AloudV1 } from '../../shared/teachers/aloud-v1';
+import { withoutEcho } from '../../src/teachers/home/aloud/echo';
 import { mouthOf } from '../../src/teachers/home/aloud/mouth';
 import type { OnPage } from '../../src/teachers/home/aloud/say';
 import { useAloud } from '../../src/teachers/home/aloud/use-aloud';
+import { SCHOOL } from '../../src/teachers/school';
 
 let answer: AloudAnswerV1;
 const sayAloud = vi.hoisted(() => vi.fn());
@@ -63,7 +65,7 @@ describe('the mouth', () => {
     mouth.onQuiet(quiet);
     mouth.wake();
     for (const times of [1, 2]) {
-      mouth.say({ say: 'done' });
+      mouth.say({ say: 'on' });
       await wait();
       expect(mouth.isSpeaking()).toBe(true);
       expect(played).toHaveLength(times);
@@ -78,20 +80,24 @@ describe('the mouth', () => {
     const mouth = mouthOf();
     mouth.wake();
     await wait(1);
-    for (const say of ['done', 'shown', 'none'] as const) {
+    for (const say of ['on', 'change', 'lacks'] as const) {
       mouth.say({ say });
       await wait();
       said.at(-1)!.onend!();
       await wait(300);
     }
-    expect(said.map(({ text }) => text)).toEqual(['Pronto.', 'Está na tela.', 'Ninguém.']);
+    expect(said.map(({ text }) => text)).toEqual([
+      'Agora eu falo com você.',
+      'Quer que eu troque essa nota?',
+      'Falta completar o cartão.',
+    ]);
     expect(sayAloud).toHaveBeenCalledOnce();
   });
   it('speaks as fast as the school chose, or as the teacher told it to, as far as it goes', async () => {
     const mouth = mouthOf();
     mouth.wake();
     expect(mouth.again()).toBe(false);
-    mouth.say({ say: 'done' });
+    mouth.say({ say: 'on' });
     await wait();
     expect([mouth.hurry(-1), mouth.hurry(-1)]).toEqual([true, false]);
     expect(mouth.again()).toBe(true);
@@ -103,7 +109,7 @@ describe('the mouth', () => {
     mouth.again();
     await wait();
     expect(said.map(({ text, rate }) => [text, rate])).toEqual(
-      [1, 0.85, 1.2, 1].map((rate) => ['Pronto.', rate]),
+      [1, 0.85, 1.2, 1].map((rate) => ['Agora eu falo com você.', rate]),
     );
   });
   it('asks the school for the pace only of who told it how fast', async () => {
@@ -112,29 +118,29 @@ describe('the mouth', () => {
     mouth.wake();
     for (const step of [0, -1] as const) {
       if (step) mouth.hurry(step);
-      mouth.say({ say: 'done' });
+      mouth.say({ say: 'on' });
       await wait();
     }
-    expect(sayAloud.mock.calls.flat()).toEqual([{ say: 'done' }, { say: 'done', pace: 85 }]);
+    expect(sayAloud.mock.calls.flat()).toEqual([{ say: 'on' }, { say: 'on', pace: 85 }]);
   });
   it('may hear itself for a while after it ends, and not for ever', async () => {
     const mouth = mouthOf();
     expect(mouth.echo()).toBeNull();
-    mouth.say({ say: 'done' });
+    mouth.say({ say: 'on' });
     await wait();
     said[0]!.onend!();
     await wait(300);
-    expect(mouth.echo()).toEqual([['pronto']]);
+    expect(mouth.echo()).toEqual([['agora'], ['eu'], ['falo'], ['com'], ['voce']]);
     await wait(2500);
     expect(mouth.echo()).toBeNull();
   });
   it('stops at once, and a browser that never says it ended does not keep it speaking', async () => {
     const mouth = mouthOf();
-    mouth.say({ say: 'done' });
+    mouth.say({ say: 'on' });
     await wait();
     mouth.hush();
     expect([mouth.isSpeaking(), cancel.mock.calls.length]).toEqual([false, 1]);
-    mouth.say({ say: 'done' });
+    mouth.say({ say: 'on' });
     await wait();
     await wait(5000);
     expect(mouth.isSpeaking()).toBe(false);
@@ -145,7 +151,7 @@ describe('the mouth', () => {
     const quiet = vi.fn();
     mouth.onQuiet(quiet);
     mouth.wake();
-    mouth.say({ say: 'done' });
+    mouth.say({ say: 'on' });
     await wait();
     // It lasts two seconds, and the phone never says that it is over.
     await wait(2000);
@@ -158,10 +164,76 @@ describe('the mouth', () => {
   it('does not say what was asked for before it was told to be quiet', async () => {
     const mouth = mouthOf();
     mouth.wake();
-    mouth.say({ say: 'done' });
+    mouth.say({ say: 'on' });
     mouth.hush();
     await wait(10);
     expect([said, mouth.isSpeaking()]).toEqual([[], false]);
+  });
+  it('does not say the same twice in a row, and says it again as it was', async () => {
+    const mouth = mouthOf();
+    for (let times = 0; times < 12; times += 1) {
+      mouth.say({ say: 'shown' });
+      await wait();
+    }
+    const texts = said.splice(0).map(({ text }) => text);
+    expect(texts.some((text, at) => text === texts[at - 1])).toBe(false);
+    expect(new Set(texts).size).toBeGreaterThan(2);
+    mouth.again();
+    await wait();
+    expect(said.map(({ text }) => text)).toEqual(texts.slice(-1));
+  });
+  it('asks for the sound while the page is drawn, and says the very same', async () => {
+    answer = { state: 'said', audio: btoa('som') };
+    const mouth = mouthOf();
+    mouth.wake();
+    mouth.bring({ say: 'shown' });
+    expect(sayAloud).not.toHaveBeenCalled();
+    mouth.isOn = true;
+    mouth.bring({ say: 'shown' });
+    expect(sayAloud).toHaveBeenCalledOnce();
+    mouth.say({ say: 'shown' });
+    await wait();
+    expect([sayAloud.mock.calls.length, played.length]).toEqual([1, 1]);
+  });
+  const [davi] = SCHOOL.classes[0]!.students.filter(({ number }) => number === 4);
+  const GRADE: AloudV1 = { say: 'mark', who: [davi!.id], from: 7, to: 7.5 };
+  const voices = (...some: { name: string; localService: boolean }[]) =>
+    Object.assign(speechSynthesis, {
+      getVoices: () => some.map((one) => ({ ...one, lang: 'pt-BR' })),
+    });
+  it('gives a name to no voice but Google’s and the one of the device', async () => {
+    const mouth = mouthOf();
+    const say = async () => {
+      mouth.say(GRADE);
+      await wait();
+      return said.at(-1)!.text;
+    };
+    voices({ name: 'Microsoft Francisca Online (Natural)', localService: false });
+    expect(await say()).toBe('Quer que eu troque essa nota?');
+    voices({ name: 'Google português do Brasil', localService: false });
+    expect(await say()).toMatch(/^Quer que eu troque o sete do número quatro por sete e meio\?$/u);
+    voices({ name: 'Luciana', localService: true });
+    expect(await say()).toMatch(/por sete e meio\?$/u);
+    // As the microphone may write it.
+    expect(withoutEcho('quer que eu troque o 7 do número 4 por 7,5', mouth.echo()!, true)).toBe('');
+  });
+  it('knows its voice by the words that the server put the name in', async () => {
+    answer = { state: 'said', audio: btoa('som'), text: 'O Davi tirou oito. Quer que eu lance?' };
+    const mouth = mouthOf();
+    mouth.wake();
+    mouth.say(GRADE);
+    await wait();
+    expect(withoutEcho('o Davi tirou 8 quer que eu lança', mouth.echo()!, false)).toBe('');
+  });
+  it('keeps of the phrases with a name only the last one', async () => {
+    answer = { state: 'said', audio: btoa('som') };
+    const mouth = mouthOf();
+    mouth.wake();
+    for (const to of [8, 9, 9, 8]) {
+      mouth.say({ ...GRADE, to } as AloudV1);
+      await wait();
+    }
+    expect(sayAloud).toHaveBeenCalledTimes(3);
   });
 });
 
@@ -170,7 +242,6 @@ describe('answering out loud', () => {
     answer: { kind: 'rest', line: '' },
     found: 0,
     marks: 0,
-    changed: 0,
     draft: null,
   };
   const SAID: OnPage = { ...REST, answer: { kind: 'said', line: 'Davi: 4,5.' } };
