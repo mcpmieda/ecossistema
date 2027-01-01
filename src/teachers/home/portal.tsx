@@ -10,6 +10,7 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
+  type ComponentProps,
   type CSSProperties,
   type ReactNode,
 } from 'react';
@@ -182,6 +183,25 @@ function Told({ told, onClose }: Readonly<{ told: ToldLine; onClose: () => void 
     </p>
   );
 }
+/** The grades that did not go in, and what the teacher is told. */
+function Alerts({
+  told,
+  nameOf,
+  onDecide,
+  onClose,
+}: Readonly<{ told: ToldLine | null; onClose: () => void }> &
+  Pick<ComponentProps<typeof StuckGrades>, 'nameOf' | 'onDecide'>) {
+  return (
+    <>
+      <WithAnswers read={({ stuck }) => stuck}>
+        {(stuck) =>
+          stuck.length ? <StuckGrades items={stuck} nameOf={nameOf} onDecide={onDecide} /> : null
+        }
+      </WithAnswers>
+      {told ? <Told told={told} onClose={onClose} /> : null}
+    </>
+  );
+}
 
 /** The cards of the open student: what is in the drawer changes without the drawer itself being drawn again. */
 const StudentPanel = createContext<ReactNode>(null);
@@ -192,8 +212,8 @@ function OpenStudent() {
   if (panel) last.current = panel;
   return last.current;
 }
-/** The open student, over a page that has no place beside it. */
-const StudentDrawer = steady(function StudentDrawer({
+/** What is around it, which does not change as the cards pass. */
+const DrawerFrame = steady(function DrawerFrame({
   isOpen,
   student,
   phone,
@@ -234,6 +254,17 @@ const StudentDrawer = steady(function StudentDrawer({
     </Drawer.Backdrop>
   );
 });
+/** The open student, over a page that has no place beside it. */
+function StudentDrawer({
+  panel,
+  ...frame
+}: Readonly<{ panel: ReactNode }> & ComponentProps<typeof DrawerFrame>) {
+  return (
+    <StudentPanel value={panel}>
+      <DrawerFrame {...frame} />
+    </StudentPanel>
+  );
+}
 
 /**
  * The teachers' portal opening on the lesson of now, on stage, with the classroom, the grade sheet
@@ -868,14 +899,12 @@ export function HomePortal({
           )}
         </header>
 
-        <WithAnswers read={({ stuck }) => stuck}>
-          {(stuck) =>
-            stuck.length ? (
-              <StuckGrades items={stuck} nameOf={placeName} onDecide={marks.decide} />
-            ) : null
-          }
-        </WithAnswers>
-        {told ? <Told told={told} onClose={() => setTold(null)} /> : null}
+        <Alerts
+          told={told}
+          nameOf={placeName}
+          onDecide={marks.decide}
+          onClose={() => setTold(null)}
+        />
         <main>
           {pageNow()}
           {flight.school}
@@ -910,15 +939,14 @@ export function HomePortal({
             <Tabs tab={tab} short />
           </nav>
         ) : null}
-        <StudentPanel value={studentPanel}>
-          <StudentDrawer
-            isOpen={!besideRoom && !typing && studentPanel !== null}
-            student={openId}
-            phone={phone}
-            hasRobot={hasRobot}
-            onClose={() => setStudentId(null)}
-          />
-        </StudentPanel>
+        <StudentDrawer
+          panel={studentPanel}
+          isOpen={!besideRoom && !typing && studentPanel !== null}
+          student={openId}
+          phone={phone}
+          hasRobot={hasRobot}
+          onClose={() => setStudentId(null)}
+        />
       </div>
     </Answers>
   );

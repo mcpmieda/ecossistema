@@ -637,6 +637,11 @@ export function Sheet({
       if (wanted === 'baixo') return standing.level === 'below';
       return term.parts.some((part) => isMissing(student, part) && hasStarted(students, part.id));
     });
+  const [baixo, falta] = [matching('baixo').length, matching('falta').length];
+  const many = useMemo(
+    () => ({ todos: students.length, baixo, falta }),
+    [students.length, baixo, falta],
+  );
   // Whoever entered the filter stays until it changes: no line leaves while its mark is typed.
   const kept = useMemo(
     () => new Set(matching(filter).map(({ student }) => student.id)),
@@ -656,13 +661,7 @@ export function Sheet({
           {group.label}
           <small>{subjectName(group.subject)}</small>
         </h1>
-        <Many
-          value={{
-            todos: students.length,
-            baixo: matching('baixo').length,
-            falta: matching('falta').length,
-          }}
-        >
+        <Many value={many}>
           <Filters
             filter={filter}
             least={phone ? undefined : `${Math.round(passingShare(term))}%`}

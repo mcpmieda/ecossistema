@@ -13,7 +13,9 @@ export function answersOf(first: KeeperState) {
     now: () => now,
     hear: (changed: () => void) => {
       heard.add(changed);
-      return () => void heard.delete(changed);
+      return () => {
+        heard.delete(changed);
+      };
     },
     post: (next: KeeperState) => {
       now = next;
