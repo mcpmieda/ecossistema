@@ -286,7 +286,7 @@ type Example = {
 };
 const count = (many: number, one = 'nota') => `${many} ${one}${many === 1 ? '' : 's'}`;
 
-/** Whole answers, and nothing else: "não, o 27 tirou 5" is one more grade, and "volta para a sala" a
+/** Whole answers, and nothing else: "não, o 27 tirou 5" is of a grade (`correction.ts`), and "volta para a sala" a
  * page. */
 const YES = [
   /^(sim|ok|certo|e|ta( bom)?|beleza|isso( mesmo)?|(sim )?(quero|pode)( sim)?|confirm\w*)$/u,

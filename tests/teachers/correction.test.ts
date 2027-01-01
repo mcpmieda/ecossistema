@@ -65,8 +65,6 @@ describe('a grade that waits, put right in a few words', () => {
     'e a Camila?',
     'quanto a Camila tirou?',
     'a Camila tirou 8',
-    // Another grade, and nobody is denied: it is one more.
-    'não, a Camila tirou 8',
     'não, foi a Camila e a {6A:5}',
     'não, foi a {8A:3}',
     'não, foi a prova',
@@ -104,6 +102,14 @@ describe('a grade that waits, put right in a few words', () => {
     );
     expect(fixed('não, era 8', both)).toBe('De quem é 8,0? Davi: 4=8; Elisa: 5=8');
     expect(fixed('a Camila também', both)).toBe('');
+    // Another grade, after a no: the one before may have been wrong, or she is one more.
+    expect(fixed('não, a Camila tirou 5')).toBe(
+      'Tiro a nota de Davi? Sim, só Camila, 5,0: -4 3=5; Não, as duas notas: 3=5',
+    );
+    expect(fixed('a Camila tirou 5')).toBe('');
+    expect(fixed('errei, a Camila tirou 5', both)).toBe(
+      'Quem sai, para Camila entrar? Davi: -4 3=5; Elisa: -5 3=5; Ninguém: 3=5',
+    );
     // She has another one waiting already.
     const hers = waiting(
       [

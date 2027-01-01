@@ -1290,6 +1290,27 @@ describe('the robot’s field', () => {
       await say('a Camila', 'Breno Figueira 8,0 e Davi Figueira 7,0');
       expect(await wentIn()).toEqual(['1026=8', '1028=7']);
     });
+    it.each([
+      ['sim', 'Davi Figueira 5,0', ['1028=5']],
+      ['não', 'Breno Figueira 7,0 e Davi Figueira 5,0', ['1026=7', '1028=5']],
+    ])(
+      'asks whether the one before leaves, after a no with another grade: %s',
+      async (reply, now, marks) => {
+        open('notas');
+        await say('na prova o 26 tirou 7', 'Breno Figueira 7,0');
+        await ask('não, o 28 tirou 5');
+        expect(await screen.findByText('Tiro a nota de Breno Figueira?')).toBeTruthy();
+        await ask('grava');
+        expect(sent).toEqual([]);
+        await say(reply, now);
+        expect(await wentIn()).toEqual(marks);
+      },
+    );
+    it('takes one more grade with no no before it', async () => {
+      open('notas');
+      await say('na prova o 26 tirou 7', 'Breno Figueira 7,0');
+      await say('o 28 tirou 5', 'Breno Figueira 7,0 e Davi Figueira 5,0');
+    });
     it('still asks which of them, when more than one is called so, and who it was not is out', async () => {
       open('notas');
       await say('na prova o 26 tirou 7', 'Breno Figueira 7,0');

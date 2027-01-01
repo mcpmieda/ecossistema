@@ -236,18 +236,41 @@ const anotherGrade: Way = ({ said, isWrong }, waiting) => {
     puts: [{ who: [of], value }],
   }));
 };
+/** "Não, a Camila tirou 5", after "o Davi tirou 7": the other may have been wrong, or she is one more. */
+function orOneMore({ last, nameOf }: Waiting, who: readonly number[], value: Mark): Doubt | null {
+  const called = nameOf(who[0]!);
+  const fixWith = (...outs: number[]): Fix => ({ outs, puts: [{ who, value }] });
+  const [one, ...more] = last;
+  if (one === undefined) return null;
+  if (!more.length)
+    return {
+      line: `Tiro a nota de ${nameOf(one)}?`,
+      ways: [
+        { label: `Sim, só ${called}, ${written(value)}`, fix: fixWith(one) },
+        { label: 'Não, as duas notas', fix: fixWith() },
+      ],
+    };
+  return {
+    line: `Quem sai, para ${called} entrar?`,
+    ways: [
+      ...last.map((of) => ({ label: nameOf(of), of, fix: fixWith(of) })),
+      { label: 'Ninguém', fix: fixWith() },
+    ],
+  };
+}
 const ofSomebodyElse: Way = ({ said, isWrong }, waiting) => {
   const { marks, last, nameOf } = waiting;
-  const [, who, grade] = ONE.exec(said) ?? [];
+  const [, named, grade] = ONE.exec(said) ?? [];
   const isSaid = IS_SAID.test(said);
-  if (!who || !(isWrong || isSaid)) return undefined;
-  if (last.some((number) => numbersIn(who).includes(number))) return null;
+  if (!named || !(isWrong || isSaid)) return undefined;
+  const who = numbersIn(named);
+  if (last.some((number) => who.includes(number))) return null;
   const value = grade === undefined ? undefined : gradeOf(grade);
-  // "Não, a Camila tirou 5", with another grade and nobody denied, is one more.
-  const isOneMore = !isSaid && last.some((number) => marks.get(number) !== value);
-  if (value !== undefined && (isOneMore || !fits(value, waiting))) return null;
-  const line = `Quem sai, para ${nameOf(numbersIn(who)[0]!)} entrar?`;
-  return ofLast(waiting, line, (of) => goes(waiting, of, who, value));
+  if (value !== undefined && !fits(value, waiting)) return null;
+  const isAnother = last.some((number) => marks.get(number) !== value);
+  if (value !== undefined && !isSaid && isAnother) return orOneMore(waiting, who, value);
+  const line = `Quem sai, para ${nameOf(who[0]!)} entrar?`;
+  return ofLast(waiting, line, (of) => goes(waiting, of, named, value));
 };
 const WAYS = [fromOneToOther, leaving, coming, ofWhoIsNamed, anotherGrade, ofSomebodyElse];
 
