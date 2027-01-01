@@ -943,7 +943,14 @@ describe('the robot’s field', () => {
       by: 'page' as const,
       cost: 0,
     }));
-    lendHand({ ask: question, isOfFiles: () => true, mayBeOfFiles: () => true, drop: vi.fn() });
+    lendHand({
+      ask: question,
+      undo: () => null,
+      isOfFiles: () => true,
+      mayBeOfFiles: () => true,
+      isAtOnce: () => false,
+      drop: vi.fn(),
+    });
     onTestFinished(() => lendHand(null));
     open('hoje');
     await speak('exclui a prova');

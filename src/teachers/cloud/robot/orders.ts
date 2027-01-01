@@ -1,11 +1,9 @@
-import {
-  splitNameV1,
-  type CloudItemV1,
-  type CloudOrderV1,
-} from '../../../../shared/teachers/cloud-v1';
+import type { CloudItemV1, CloudOrderV1 } from '../../../../shared/teachers/cloud-v1';
 import { plainV1 } from '../../../../shared/teachers/names-v1';
 import { fluent } from '../../home/speech';
 import { askedIn, bareOf, nameIn } from './asks';
+import { amongThese, calledIn } from './names';
+import { any, asWords, whole } from './ways';
 
 /*
  * What the page understands of a request about the files by itself, at once and for nothing. Only what is said whole,
@@ -27,8 +25,6 @@ const WHO = way(
   'quem (?:foi que |que )?(?:mandou|enviou|colocou|botou|pos|mudou|mexeu(?: n[ao])?|alterou|fez|compartilhou|subiu)|de quem(?: e| foi)?',
 );
 const WHO_DID = / (?:foi (?:mudad|alterad|enviad|mandad|colocad|feit)[oa] por|e de) quem$/u;
-/** A whole request, in any of these ways. */
-const whole = (...ways: string[]) => new RegExp(`^(?:${ways.join('|')})$`, 'u');
 const GOES = (words: string) => `(?:(?:abr|mostr|ver|vai|ir|volt)[a-z]*(?: (?:${words}))* )?`;
 const MAKES = 'cri(?:a|ar|e)|faz(?:er)?|nova|abre';
 const NAMED = 'chamada|com (?:o )?nome(?: de)?|de nome|que se chama|para|pra|d[aeo]s?';
@@ -61,21 +57,6 @@ const PLACES: readonly (readonly [way: RegExp, to: Extract<CloudOrderV1, { do: '
   [UP, 'up'],
 ];
 
-/** "As prova" is of the Provas. */
-const oneOf = (word: string) => (word.length > 3 ? word.replace(/s$/u, '') : word);
-/** The ones in the list that have all of these words; of several, the one that is called only so. */
-function called(items: readonly CloudItemV1[], text: string): number[] {
-  const wanted = wordsOf(text).map(oneOf);
-  if (!wanted.length) return [];
-  const names = items.map(({ name, kind }) =>
-    wordsOf(kind === 'folder' ? name : splitNameV1(name)[0]).map(oneOf),
-  );
-  const whole = names.flatMap((words, at) => (words.join() === wanted.join() ? [at + 1] : []));
-  if (whole.length === 1) return whole;
-  return names.flatMap((words, at) =>
-    wanted.every((word) => words.includes(word)) ? [at + 1] : [],
-  );
-}
 const many = (count: number, one: string) => `${count} ${one}${count === 1 ? '' : 's'}`;
 function countLine(items: readonly CloudItemV1[]): string {
   if (!items.length) return 'Nada aqui ainda.';
@@ -93,10 +74,59 @@ const OF_ONE: readonly (readonly [
   [DROPS, 'Excluir', (n) => ({ do: 'drop', n: [n] })],
   [WHO, 'Quem enviou', (n) => ({ do: 'who', n })],
 ];
+const PLACES_IN_LIST = ['primeir', 'segund', 'terceir', 'quart', 'quint', 'sext', 'setim', 'oitav'];
+const KIND = '(?: (?:arquivo|documento|item|pasta|da lista|daqui|dessa pasta))*';
+const IN_LIST = new RegExp(
+  `^(?:[oa] )?(?:(${PLACES_IN_LIST.join('|')})[oa]|(ultim)[oa])${KIND}$`,
+  'u',
+);
+const DID = any(
+  ...'mexi mudei salvei fiz editei abri enviei mandei botei coloquei subi baixei trabalhei'.split(
+    ' ',
+  ),
+);
+const NEWEST = whole(
+  '(?:[oa] )?(?:arquivo |documento )?mais (?:nov[oa]|recente)',
+  `(?:[oa] )?ultim[oa](?: (?:arquivo|documento|coisa|que))* ${DID}(?: n(?:ele|ela|isso))?`,
+);
+/** "O segundo", "o último que eu mexi": by the place in the list, or by when it was changed. */
+function inPlace(words: string, items: readonly CloudItemV1[]): number | null {
+  const [found, nth] = IN_LIST.exec(words) ?? [];
+  if (found) return (nth ? PLACES_IN_LIST.indexOf(nth) : items.length - 1) + 1;
+  if (!NEWEST.test(words)) return null;
+  const files = items.filter(({ kind }) => kind === 'file');
+  const newest = files.reduce<CloudItemV1 | undefined>(
+    (last, one) => (!last || one.changedAt > last.changedAt ? one : last),
+    undefined,
+  );
+  return newest ? items.indexOf(newest) + 1 : null;
+}
+const MOVES = whole(
+  [
+    `${any('mand', 'mov', 'lev', 'coloc', 'bot', 'po[er]', 'guard', 'pass', 'jog', 'transfer')}[a-z]*`,
+    ' (?:(.+?) )?',
+    `${any('para', 'pra', 'na', 'no', 'dentro da')} (?:a )?pasta `,
+    '(?:(?:chamada|d[aeo]s?) )*(.+)',
+  ].join(''),
+);
+const NAMES = whole(
+  [
+    any('renome(?:ia|ie|ar)', '(?:mud|troc|alter)(?:a|ar|e) o nome'),
+    ' (?:d[aeo]s? )?(.+?) ',
+    '(?:para|pra|por|como) (.+)',
+  ].join(''),
+);
+/** How much there is in it. */
+const SIZES = whole(
+  '(?:qual(?: e)? )?(?:o )?tamanho(?: (?:d[aeo]s? |d)?(.+))?',
+  '(?:quanto|quantos gigas?|quantos megas?) (?:pesa|tem|ocupa|da)(?: de tamanho)? ?(.+)?',
+  '(?:qual(?: e)? )?(?:o )?tamanho (?:que )?tem (.+)',
+  'quant[oa]s arquivos (?:tem|ha) (?:dentro )?(?:n[ao]s? |em |d[ao]s? )(.+)',
+);
 /** With more than these in doubt the teacher looks at the list. */
 const FEW = 4;
 /** A name is short: with more words, something else is asked. */
-const LONGEST = { search: 5, folder: 6 };
+const LONGEST = { search: 6, folder: 6, name: 8 };
 const isShort = (words: string | undefined, most: number): words is string =>
   words !== undefined && words.split(' ').length <= most;
 
@@ -106,6 +136,8 @@ export type AtHand = {
   readonly picked: readonly number[];
   /** The names of the folders the school shows to every teacher. */
   readonly everybody: readonly string[];
+  /** What was last spoken of: "essa" is one of them, when nothing is open or chosen. */
+  readonly last?: readonly number[];
 };
 const NOTHING: AtHand = { picked: [], everybody: [] };
 
@@ -142,11 +174,55 @@ function ofOne(
   const wanted = whose === said ? said : `de quem ${whose}`;
   const [way, verb, orderOf] = OF_ONE.find(([one]) => one.test(wanted)) ?? [];
   if (!way) return undefined;
-  const found = which(way.exec(wanted)![1]!);
+  const words = way.exec(wanted)![1]!;
+  const place = inPlace(words, items);
+  const found = place ? [place] : which(words);
   if (found.length === 1) return orderOf!(found[0]!);
-  if (!found.length || found.length > FEW) return null;
+  if (!found.length) return null;
+  // With many, the page shows all that have it in the name.
+  if (found.length > FEW)
+    return way === OPENS ? { do: 'find', text: nameIn(words) || words } : null;
   const choices = found.map((n) => `${verb} ${items[n - 1]!.name}`);
   return { do: 'ask', line: 'Qual deles?', choices };
+}
+/** How much there is in one of them or, with none at hand, in the folder that is open. */
+function ofSize(said: string, { picked }: AtHand, which: Which): CloudOrderV1 | null | undefined {
+  const sized = SIZES.exec(said);
+  if (!sized) return undefined;
+  const words = sized.slice(1).find(Boolean);
+  const some = words ? which(words) : picked;
+  return some.length || !words || !nameIn(words) ? { do: 'size', n: [...some] } : null;
+}
+/** One of them to a folder of the list. */
+function ofMove(
+  said: string,
+  items: readonly CloudItemV1[],
+  which: Which,
+): CloudOrderV1 | null | undefined {
+  const moved = MOVES.exec(said);
+  if (!moved) return undefined;
+  const some = which(moved[1] ?? '');
+  const into = calledIn(items, moved[2]!).filter((n) => items[n - 1]!.kind === 'folder');
+  return some.length === 1 && into.length === 1 && some[0] !== into[0]
+    ? { do: 'move', n: [...some], into: into[0]!, up: false, folder: '' }
+    : null;
+}
+function ofNewName(said: string, text: string, which: Which): CloudOrderV1 | null | undefined {
+  const renamed = NAMES.exec(said);
+  if (!renamed) return undefined;
+  // "O nome dele".
+  const some = which(renamed[1]!.replace(/^d(?=el[ea]|iss|ess|est)/u, ''));
+  return some.length === 1 && isShort(renamed[2], LONGEST.name)
+    ? { do: 'name', n: some[0]!, name: spelled(text, renamed[2]) }
+    : null;
+}
+/** To look for something, or to make a folder. */
+function ofWords(said: string, text: string): CloudOrderV1 | null {
+  const searched = FINDS.exec(said)?.[1];
+  const name = searched && (nameIn(searched) || searched);
+  if (isShort(name || undefined, LONGEST.search)) return { do: 'find', text: name! };
+  const folder = FOLDER.exec(said)?.[1];
+  return isShort(folder, LONGEST.folder) ? { do: 'folder', name: spelled(text, folder) } : null;
 }
 /** What was asked, when it is clear; null when it takes more than the page knows. */
 export function orderIn(
@@ -158,8 +234,8 @@ export function orderIn(
   /** The ones at hand or the ones with that name, only folders when it says so. */
   const which: Which = (words) => {
     const name = nameIn(words);
-    if (!name) return hand.picked;
-    const found = called(items, name);
+    if (!name) return hand.picked.length ? hand.picked : (hand.last ?? []);
+    const found = calledIn(items, name);
     const folders = found.filter((n) => items[n - 1]!.kind === 'folder');
     return folders.length && /^(?:\S+ )?pastas? /u.test(words) ? folders : found;
   };
@@ -168,13 +244,53 @@ export function orderIn(
   const asked = ofAsked(said, items, hand, which);
   if (asked) return asked;
   if (WHAT.test(said)) return { do: 'say', line: countLine(items) };
-  const one = ofOne(said, items, which);
-  if (one !== undefined) return one;
-  const searched = FINDS.exec(said)?.[1];
-  const name = searched && (nameIn(searched) || searched);
-  if (isShort(name || undefined, LONGEST.search)) return { do: 'find', text: name! };
-  const folder = FOLDER.exec(said)?.[1];
-  return isShort(folder, LONGEST.folder) ? { do: 'folder', name: spelled(text, folder) } : null;
+  // One that is understood, and is not clear of which, is not looked for any further.
+  for (const order of [
+    ofSize(said, hand, which),
+    ofMove(said, items, which),
+    ofNewName(said, text, which),
+    ofOne(said, items, which),
+  ])
+    if (order !== undefined) return order;
+  return ofWords(said, text) ?? ofName(said, items, hand, TO_DEVICE.test(plainV1(text)));
+}
+/** "Quero os planos no meu celular": it is to be downloaded. */
+const TO_DEVICE = asWords('(?:no|pro|para o) (?:meu )?(?:celular|computador|notebook|pc)');
+/** "A do sexto ano", "aquela de arte". */
+const OF_THOSE = whole('(?:[oa]|aquel[ea]|ess[ea]) (?:d[aeo]s?|n[ao]) .+');
+/** Only a name: "o terceiro trimestre", "atividade", or "a do sexto ano", of the ones that were just told. */
+function ofName(
+  said: string,
+  items: readonly CloudItemV1[],
+  { last = [] }: AtHand,
+  isToKeep: boolean,
+): CloudOrderV1 | null {
+  const name = nameIn(said);
+  // "3" or "sim" are not of a file.
+  if (!isShort(name || undefined, LONGEST.search) || !/[a-z]{3}|\d[a-h]\b|\d\d/u.test(name))
+    return null;
+  const told = OF_THOSE.test(said)
+    ? amongThese(
+        last.map((n) => items[n - 1]!),
+        name,
+      ).map((n) => last[n - 1]!)
+    : [];
+  const found = told.length ? told : calledIn(items, name);
+  if (found.length === 1)
+    return isToKeep ? { do: 'save', n: [...found] } : { do: 'open', n: found[0]! };
+  if (!found.length) return null;
+  if (found.length > FEW) return { do: 'find', text: name };
+  return {
+    do: 'ask',
+    line: 'Qual deles?',
+    choices: found.map((n) => `Abrir ${items[n - 1]!.name}`),
+  };
+}
+/** What is to be opened and is not in the list, by its name: it may be in another folder. */
+export function soughtIn(text: string): string | null {
+  const said = bareOf(wordsOf(fluent(text)).join(' '));
+  const name = nameIn(OPENS.exec(said)?.[1] ?? '');
+  return isShort(name || undefined, LONGEST.search) ? name : null;
 }
 /** Words as the teacher wrote or said them, with their accents, from how they were compared. */
 function spelled(text: string, words: string): string {
@@ -195,8 +311,19 @@ const OF_FILES = new RegExp(
 /** Whether it is of the files for sure: with the class around, the robot hears everybody. */
 export const isOfFiles = (text: string, items: readonly CloudItemV1[], hand?: AtHand) =>
   orderIn(text, items, hand) !== null || OF_FILES.test(plainV1(text));
+/** What is of the other pages, also while the files are on this one: "mostra as notas do 7B", "abre o 7A". */
+const OF_CLASSES = asWords(
+  'notas?|faltas?|frequencia|alun[oa]s?|turmas?|mapa|salas?|aulas?|horarios?',
+  'reserv[a-z]*|projetor|medias?|ocorrencias?',
+);
+const A_CLASS = whole(String.raw`\S+ (?:[oa] )?\d[a-h]`);
 /** Whether it may be: "abre a prova do 7A", with the files on the page, is not of the grades. */
 export const mayBeOfFiles = (text: string, items: readonly CloudItemV1[], hand?: AtHand) => {
+  if (isOfFiles(text, items, hand)) return true;
   const said = bareOf(wordsOf(fluent(text)).join(' '));
-  return isOfFiles(text, items, hand) || [OPENS, SAVES, FINDS, DROPS].some((one) => one.test(said));
+  return (
+    !OF_CLASSES.test(said) &&
+    !A_CLASS.test(said) &&
+    [OPENS, SAVES, FINDS, DROPS].some((one) => one.test(said))
+  );
 };

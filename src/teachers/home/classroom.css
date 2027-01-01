@@ -1027,19 +1027,35 @@
   }
   .tr-scene > header {
     height: auto;
-    gap: 8px 12px;
+    gap: 6px 10px;
     padding-bottom: 8px;
   }
+  /* What the room is seen by goes beside them, and a narrow phone has to have place for it. */
   .tr-scene > header > .tr-letters {
-    grid-row: auto;
+    align-self: end;
+    font-size: min(108px, 24 * var(--vw));
+  }
+  .tr-about {
+    gap: 0 8px;
+    font-size: 12px;
+  }
+  .tr-about strong {
+    font-size: 18px;
+  }
+  .tr-about p[data-now] {
+    order: 1;
   }
   .tr-scene > header > :last-child {
     max-width: 100%;
-    grid-column: 1 / -1;
   }
   .tr-lenses .tabs__tab {
     height: 38px;
     padding-inline: 10px;
+  }
+  .tr-scene .tr-lenses .tabs__tab {
+    height: 32px;
+    padding-inline: 5px;
+    font-size: 12px;
   }
   .tr-room {
     margin: 0 -12px;

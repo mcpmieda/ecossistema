@@ -6,6 +6,7 @@ import type { ComponentType } from 'react';
 import {
   changeCloudV1,
   uploadV1,
+  writeOverV1,
 } from '../../server/gradebook/application/teachers/cloud/cloud-changes-v1';
 import {
   readBinV1,
@@ -94,7 +95,9 @@ const entry = (): CloudEntryV1 => ({
 });
 /** What Claude was asked, and what it says for each. */
 const asked: CloudAskV1[] = [];
-const orders: CloudOrderV1[] = [];
+const orders: CloudOrderV1[][] = [];
+/** Whether Claude asks to go on, with what will be on the page by then. */
+let mayGoOn = false;
 /** What the OneDrive itself shares with the teacher. */
 let lent: string[] = [];
 /** The cloud is closed to the teacher. */
@@ -132,7 +135,9 @@ async function cloud(url: URL, options?: RequestInit): Promise<unknown> {
   if (has('procura')) return searchV1(entry(), body as Parameters<typeof searchV1>[1]);
   if (has('robo')) {
     asked.push(body as CloudAskV1);
-    return { state: 'read', order: orders.shift(), cost: 2000 };
+    const said = orders.shift();
+    const more = mayGoOn && orders.length > 0;
+    return { state: 'read', orders: said, more, isWhole: true, cost: 2000 };
   }
   return changeCloudV1(entry(), body as CloudRequestV1);
 }
@@ -151,6 +156,12 @@ globalThis.fetch = vi.fn(async (address: RequestInfo | URL, options?: RequestIni
   if (!url.pathname.includes('/teachers-portal')) return new Response(null, { status: 404 });
   return Response.json(url.search.includes('faltas') ? {} : invented());
 });
+const textOf = (body: Blob) =>
+  new Promise<string>((done) => {
+    const reader = new FileReader();
+    reader.onload = () => done(reader.result as string);
+    reader.readAsText(body);
+  });
 /** What is sent goes by a request that tells how far it is. */
 class Sending {
   upload = {} as { onprogress?: (event: { loaded: number }) => void };
@@ -164,6 +175,16 @@ class Sending {
   setRequestHeader() {}
   async send(body: File) {
     const { searchParams } = this.url;
+    const version = searchParams.get('versao');
+    if (version !== null) {
+      const at = {
+        from: searchParams.get('em')!,
+        ids: searchParams.get('trilha')!.split('/').filter(Boolean),
+      };
+      const text = new TextEncoder().encode(await textOf(body));
+      const isRobot = searchParams.has('robo');
+      return this.answers(writeOverV1(entry(), { at, version }, text, isRobot), body.size);
+    }
     const file = {
       into: {
         from: searchParams.get('em')!,
@@ -173,11 +194,14 @@ class Sending {
       clash: searchParams.get('repetido') as CloudClashV1,
     };
     const bytes = new Uint8Array(body.size).fill(1);
-    const answer = await uploadV1(entry(), file, bytes, false).catch((cause: CloudRefusedV1) => ({
+    return this.answers(uploadV1(entry(), file, bytes, false), body.size);
+  }
+  private async answers(sent: Promise<object>, loaded: number) {
+    const answer = await sent.catch((cause: CloudRefusedV1) => ({
       state: 'refused',
       reason: cause.reason,
     }));
-    this.upload.onprogress?.({ loaded: body.size });
+    this.upload.onprogress?.({ loaded });
     this.responseText = JSON.stringify(answer);
     this.onload();
   }
@@ -217,6 +241,7 @@ beforeEach(async () => {
   dropped = [];
   asked.length = 0;
   orders.length = 0;
+  mayGoOn = false;
   drive = memoryDriveV1();
   // Each test has files of its own: the page keeps what it read of a folder, by its id.
   for (let index = 0; index < made; index += 1) drive.add(null, `antes ${index}`);
@@ -231,7 +256,18 @@ beforeEach(async () => {
   if (!closed) await screen.findByText('Recados.txt');
 });
 let made = 0;
-afterEach(cleanup);
+/** What is open over the page would be there again in the next one. */
+async function shut() {
+  const viewer = document.querySelector<HTMLElement>('.nv-viewer');
+  if (!viewer) return;
+  const name = /^(?:Concluir|Cancelar|Fechar)$/u;
+  fireEvent.click(within(viewer).getByRole('button', { name }));
+  await act(async () => undefined);
+  const sure = screen.queryByRole('button', { name: 'Sair sem salvar' });
+  if (sure) fireEvent.click(sure);
+  await waitFor(() => expect(document.querySelector('.nv-viewer')).toBeNull());
+}
+afterEach(() => shut().finally(cleanup));
 
 const names = () =>
   [...document.querySelectorAll('.nv-things strong')].map((one) => one.textContent);
@@ -240,8 +276,11 @@ async function choose(item: string, option: string) {
   press(`Opções de ${item}`);
   fireEvent.click(await screen.findByRole('menuitem', { name: new RegExp(`^${option}`, 'u') }));
 }
+const FIELD = { name: 'Peça ao portal' };
 async function say(text: string) {
-  const field = screen.getByRole('textbox', { name: /robô|pedido|peça/iu });
+  // Over a file, the field only comes with a touch on the robot.
+  if (!screen.queryByRole('textbox', FIELD)) press(/^Robô/u);
+  const field = screen.getByRole('textbox', FIELD);
   fireEvent.change(field, { target: { value: text } });
   await act(async () => {
     fireEvent.submit(field.closest('form')!);
@@ -431,11 +470,19 @@ it('downloads a whole folder, and says how much is too much', async () => {
   await choose('Provas', 'Baixar a pasta');
   await screen.findByText('Baixando Provas.zip: 1 arquivo, 9 B.');
   const exams = [...drive.things.values()].reverse().find(({ name }) => name === 'Provas')!.id;
+  drive.add(drive.add(exams, '1º trimestre'), 'Prova do 6A.docx', { bytes: new Uint8Array(4) });
   for (let index = 0; index < 500; index += 1)
     drive.add(exams, `${index}.txt`, { bytes: new Uint8Array(1) });
   await choose('Provas', 'Baixar a pasta');
-  await screen.findByText(/Provas tem mais de 500 arquivos\. De uma vez, dá para baixar até 1 GB/u);
+  const parts = within(
+    (await screen.findByText('Provas tem mais de 500 arquivos')).closest('[role="dialog"]')!,
+  );
+  parts.getByText('De uma vez, vêm até 1 GB. Baixe por partes:');
+  await parts.findByRole('button', { name: 'Baixar os arquivos soltos' });
   expect(saved).toEqual(['Provas.zip zip']);
+  // Each folder in it comes by itself.
+  fireEvent.click(parts.getByRole('button', { name: 'Baixar 1º trimestre' }));
+  await waitFor(() => expect(saved).toEqual(['Provas.zip zip', '1º trimestre.zip zip']));
 });
 
 it('opens the folder by itself when it comes, for who was waiting for it', async () => {
@@ -464,18 +511,32 @@ it('the robot does what it was told only after the yes, by a touch or a word', a
   await say('não');
   await screen.findByText('Nada mudou.');
   expect(names()).toContain('Recados.txt');
-  await say('cria uma pasta chamada leitura');
-  await screen.findByText('Criar a pasta Leitura aqui. Posso?');
-  await say('sim');
-  await waitFor(() => expect(names()).toContain('Leitura'));
   // All of it was understood by the page.
   expect(asked).toEqual([]);
 });
 
+it('does at once what is simple and was called by its name, and goes back on it', async () => {
+  await say('cria uma pasta chamada leitura');
+  await screen.findByText('Criei a pasta Leitura.');
+  await waitFor(() => expect(names()).toContain('Leitura'));
+  await say('guarda os recados na pasta provas');
+  await screen.findByText('Recados.txt: agora em Provas.');
+  await waitFor(() => expect(names()).not.toContain('Recados.txt'));
+  await say('desfaz');
+  await screen.findByText('Desfiz: Recados.txt voltou para Meus arquivos.');
+  await waitFor(() => expect(names()).toContain('Recados.txt'));
+  // The one before it is next.
+  await say('desfaz');
+  await waitFor(() => expect(names()).not.toContain('Leitura'));
+  expect(asked).toEqual([]);
+  // Called by a piece of the name, it may be another one: it asks.
+  orders.push([{ do: 'name', n: names().indexOf('Recados.txt') + 1, name: 'Avisos' }]);
+  await say('aquele das anotações passa a ser avisos');
+  await screen.findByText('Mudar o nome de Recados.txt para Avisos.txt. Posso?');
+});
+
 it('the robot goes back on what it did, and says when it could not', async () => {
   await say('cria uma pasta chamada leitura');
-  await screen.findByText('Criar a pasta Leitura aqui. Posso?');
-  await say('sim');
   await waitFor(() => expect(names()).toContain('Leitura'));
   const made = [...drive.things.values()].reverse().find(({ name }) => name === 'Leitura')!;
   made.isLocked = true;
@@ -490,30 +551,248 @@ it('the robot goes back on what it did, and says when it could not', async () =>
   await waitFor(() => expect(names()).toContain('Recados.txt'));
 });
 
-it('the robot reads a file to change it, shows what will be and writes only then', async () => {
+it('the robot reads a file to change it, and opens it with what will be', async () => {
   const at = names().indexOf('Recados.txt') + 1;
-  orders.push(
-    { do: 'read', n: [at] },
-    {
-      do: 'write',
-      n: at,
-      edits: [{ at: '2', text: 'Linha 2', after: false }],
-      line: 'Troquei dois por 2.',
-    },
-  );
+  const write = (n: number): CloudOrderV1 => ({
+    do: 'write',
+    n,
+    edits: [{ at: '2', text: 'Linha 2', after: false }],
+    line: 'Troquei dois por 2.',
+  });
+  orders.push([{ do: 'read', n: [at] }], [write(at)]);
   await say('troca dois por 2 nos recados');
-  await screen.findByText('Troquei dois por 2. Posso salvar?');
+  await screen.findByText('Troquei dois por 2. Salvo?');
   expect(asked[1]!.read[0]!.lines).toEqual([
     ['1', 'Linha um'],
     ['2', 'Linha dois'],
   ]);
+  const viewer = within(screen.getByRole('dialog', { name: 'Recados.txt' }));
+  viewer.getByRole('button', { name: 'Linha 2' });
+  await say('não');
+  await viewer.findByRole('button', { name: 'Linha dois' });
+  await shut();
+
+  // Of two at once, what will be of each is told on the page, and one yes is for both.
+  drive.add(folder, 'Avisos.txt', { bytes: new Uint8Array(9) });
+  cleanup();
+  render(<Portal now={NOW} onLeave={() => undefined} />);
+  await screen.findByText('Avisos.txt');
+  const both = ['Avisos.txt', 'Recados.txt'].map((name) => names().indexOf(name) + 1);
+  orders.push([{ do: 'read', n: both }], both.map(write));
+  await say('troca dois por 2 nos dois');
+  await screen.findByText(
+    'Em Avisos.txt, troquei dois por 2; e em Recados.txt, troquei dois por 2. Posso?',
+  );
   const proposal = screen.getByRole('region', { name: 'O que vai mudar em Recados.txt' });
   expect(proposal.querySelector('del')!.textContent).toBe('Linha dois');
   expect(proposal.querySelector('ins')!.textContent).toBe('Linha 2');
-  press('Não');
+  await say('sim');
+  await waitFor(() => expect(written('Recados.txt')).toBe('Linha um\nLinha 2'));
+  expect(written('Avisos.txt')).toBe('Linha um\nLinha 2');
+});
+
+const thingOf = (name: string) =>
+  [...drive.things.values()].reverse().find((one) => one.name === name)!;
+const written = (name: string) => new TextDecoder().decode(thingOf(name).bytes!);
+/** Opens it to be changed, and touches one of its lines. */
+async function edits(name: string, line: string) {
+  press(new RegExp(`^${name}`, 'u'));
+  fireEvent.click(await screen.findByRole('button', { name: /Editar/u }));
+  fireEvent.click(await screen.findByRole('button', { name: line }));
+  return screen.findByRole('textbox', { name: 'Texto escolhido' });
+}
+
+it('changes a file on the page, and saves it only over what was read', async () => {
+  const field = await edits('Recados.txt', 'Linha dois');
+  fireEvent.change(field, { target: { value: 'Linha 2' } });
+  press('Linha abaixo');
+  fireEvent.change(screen.getByRole('textbox', { name: 'Linha nova' }), {
+    target: { value: 'Linha três' },
+  });
+  press('Salvar (1)');
+  await screen.findByText('Recados.txt: salvo.');
+  expect(written('Recados.txt')).toBe('Linha um\nLinha 2\nLinha três');
+  // Somebody else saves it, and then the teacher does.
+  fireEvent.click(await screen.findByRole('button', { name: 'Linha um' }));
+  fireEvent.change(screen.getByRole('textbox', { name: 'Texto escolhido' }), {
+    target: { value: 'Linha 1' },
+  });
+  thingOf('Recados.txt').version += 1;
+  press('Salvar (1)');
+  await screen.findByText(/Outra pessoa salvou este arquivo enquanto isso/u);
+  expect(written('Recados.txt')).toBe('Linha um\nLinha 2\nLinha três');
+  press('Salvar uma cópia');
+  await screen.findByText(/salvo ao lado do outro/u);
   await waitFor(() =>
-    expect(screen.queryByRole('region', { name: /O que vai mudar/u })).toBeNull(),
+    expect(names().filter((name) => name?.startsWith('Recados'))).toHaveLength(2),
   );
+});
+
+it('goes on with what the robot changes while the new pages did not come', async () => {
+  await say('abre os recados');
+  await screen.findByRole('dialog', { name: 'Recados.txt' });
+  for (const [asks, told] of [
+    ['troca um por 1', 'Troquei “um” por “1”. Salvo?'],
+    ['troca dois por 2', 'Troquei “dois” por “2”. Salvo?'],
+  ] as const) {
+    await say(asks);
+    await screen.findByText(told);
+    await say('sim');
+    await screen.findByText('Recados.txt: salvo.');
+  }
+  expect(written('Recados.txt')).toBe('Linha 1\nLinha 2');
+});
+
+it('follows what is open when it goes to another folder, and says what has no way back', async () => {
+  const field = await edits('Recados.txt', 'Linha um');
+  fireEvent.change(field, { target: { value: 'Linha 1' } });
+  await say('guarda na pasta provas');
+  await screen.findByText('Recados.txt: agora em Provas.');
+  press('Salvar (1)');
+  await waitFor(() => expect(written('Recados.txt')).toBe('Linha 1\nLinha dois'));
+  // What was sent does not come back, and the folder that was made before it is not taken for it.
+  await say('cria uma pasta chamada leitura');
+  await screen.findByText('Criei a pasta Leitura.');
+  const [n, into] = ['Lista.docx', 'Provas'].map((name) => names().indexOf(name) + 1);
+  orders.push([{ do: 'copy', n: [n!], into: into!, up: false, folder: '' }]);
+  await say('faz uma cópia da lista lá nas provas');
+  await screen.findByText('Copiar Lista.docx para Provas. Posso?');
+  await say('sim');
+  await screen.findByText('Lista.docx: cópia em Provas.');
+  await say('desfaz');
+  await screen.findByText('Isto não dá para desfazer: Lista.docx: cópia em Provas.');
+  expect(names()).toContain('Leitura');
+});
+
+it('does not lose what was not saved without asking, and keeps it from one page to another', async () => {
+  const field = await edits('Recados.txt', 'Linha um');
+  fireEvent.change(field, { target: { value: 'Linha 1' } });
+  press('Concluir');
+  await screen.findByText('Sair sem salvar?');
+  press('Cancelar');
+  await act(async () => {
+    location.hash = '#notas';
+  });
+  await waitFor(() => expect(document.querySelector('.nv-viewer')).toBeNull());
+  await act(async () => {
+    location.hash = '#nuvem';
+  });
+  await screen.findByRole('button', { name: 'Salvar (1)' });
+  press('Concluir');
+  await screen.findByText('Sair sem salvar?');
+  press('Sair sem salvar');
+  await waitFor(() => expect(document.querySelector('.nv-viewer')).toBeNull());
+  expect(thingOf('Recados.txt').bytes).toEqual(new Uint8Array(9));
+});
+
+it('the robot changes the one that is open where it is seen, and saves it with a yes', async () => {
+  await say('abre os recados');
+  await screen.findByRole('dialog', { name: 'Recados.txt' });
+  await say('troca dois por três');
+  await screen.findByText('Troquei “dois” por “três”. Salvo?');
+  await screen.findByRole('button', { name: 'Linha três' });
+  await say('não');
+  await screen.findByRole('button', { name: 'Linha dois' });
+  await say('põe no fim: levar o projetor');
+  await screen.findByText('Pus no fim: “Levar o projetor”. Salvo?');
+  await say('sim');
+  await screen.findAllByText('Recados.txt: salvo.');
+  expect(written('Recados.txt')).toBe('Linha um\nLinha dois\nLevar o projetor');
+  expect(asked).toEqual([]);
+  // What takes Claude goes with what is written in it, and is put right when it was not so.
+  const write = (at: string, line: string): CloudOrderV1[] => [
+    { do: 'write', n: 3, edits: [{ at, text: 'Com ponto.', after: false }], line },
+  ];
+  orders.push(write('1', 'Pus o ponto na primeira.'), write('2', 'Pus o ponto na segunda.'));
+  await say('põe um ponto naquela linha');
+  await screen.findByText('Pus o ponto na primeira. Salvo?');
+  expect(asked[0]!.read[0]!.lines).toHaveLength(3);
+  await say('não, na outra linha');
+  await screen.findByText('Pus o ponto na segunda. Salvo?');
+  expect(asked[1]!.before.at(-1)!.said).toContain('Já foi desfeito');
+  expect(asked[1]!.read[0]!.lines[0]).toEqual(['1', 'Linha um']);
+});
+
+it('is only itself over a file, and does at once what the page knows, asking what was not said', async () => {
+  await say('abre os recados');
+  const viewer = within(await screen.findByRole('dialog', { name: 'Recados.txt' }));
+  viewer.getByRole('button', { name: 'Editar aqui' });
+  // The sheet has the whole page: no field until the robot is touched, and none after it is sent.
+  expect(screen.queryByRole('textbox', FIELD)).toBeNull();
+  press(/^Robô/u);
+  expect(document.activeElement).toBe(screen.getByRole('textbox', FIELD));
+  fireEvent.keyDown(screen.getByRole('textbox', FIELD), { key: 'Escape' });
+  expect(screen.queryByRole('textbox', FIELD)).toBeNull();
+  await say('troca a palavra dois');
+  await screen.findByText('Por qual?');
+  expect(screen.queryByRole('textbox', FIELD)).toBeNull();
+  await say('três');
+  await screen.findByText('Troquei “dois” por “três”. Salvo?');
+  await viewer.findByRole('button', { name: 'Linha três' });
+  expect(asked).toEqual([]);
+  await say('não');
+  await shut();
+  expect(screen.getByRole('textbox', FIELD)).toBeTruthy();
+});
+
+it('does several things of one request, asks once, and looks again when the page changes', async () => {
+  const exams = names().indexOf('Provas') + 1;
+  mayGoOn = true;
+  orders.push(
+    [
+      { do: 'folder', name: 'Março' },
+      { do: 'open', n: exams },
+    ],
+    [
+      { do: 'name', n: 1, name: 'Prova nova' },
+      { do: 'drop', n: [1] },
+    ],
+  );
+  await say('faz uma pasta março, entra nas provas, troca o nome da que tem lá e joga fora');
+  await screen.findByText(
+    /Criei a pasta Março\. Mudar o nome de Prova do 7A\.docx para Prova nova\.docx; e mandar Prova do 7A\.docx para a lixeira\. Posso\?/u,
+  );
+  expect(asked[1]!.items.map(({ name }) => name)).toEqual(['Prova do 7A.docx']);
+  expect(asked[1]!.done).toEqual(['Criei a pasta Março.', 'Abri Provas.']);
+  await say('sim');
+  await waitFor(() => expect(names()).toEqual([]));
+});
+
+it('says how much there is, and takes "essa" and "a do sexto" for what was just told', async () => {
+  await say('qual o tamanho da pasta provas?');
+  await screen.findByText('Provas: 9 B, em 1 arquivo.');
+  await say('abre essa pasta pra mim');
+  await waitFor(() => expect(names()).toEqual(['Prova do 7A.docx']));
+  const exams = thingOf('Provas').id;
+  for (const name of [
+    'Atividade de Arte 6º ANO.docx',
+    'Atividade de Arte 7º ANO.docx',
+    'III TRIMESTRE.docx',
+  ])
+    drive.add(exams, name, { bytes: new Uint8Array(9) });
+  await say('cria uma pasta chamada leitura');
+  await waitFor(() => expect(names()).toHaveLength(5));
+  await say('atividade');
+  await screen.findByText('Qual deles?');
+  await say('a do sexto ano');
+  await screen.findByRole('dialog', { name: 'Atividade de Arte 6º ANO.docx' });
+  await shut();
+  // With the files on the page, it is not of the grades.
+  await say('deixa eu ver o terceiro trimestre');
+  await screen.findByRole('dialog', { name: 'III TRIMESTRE.docx' });
+  expect(asked).toEqual([]);
+});
+
+it('comes to the files from any other page', async () => {
+  await act(async () => {
+    location.hash = '#notas';
+  });
+  await waitFor(() => expect(document.querySelector('.nv')).toBeNull());
+  // It is in another folder, and only one has that name.
+  await say('abre o arquivo prova do 7A');
+  await screen.findByRole('dialog', { name: 'Prova do 7A.docx' });
+  expect(location.hash).toBe('#nuvem');
+  expect(asked).toEqual([]);
 });
 
 it('what is not of the files is answered as in any other page', async () => {
@@ -521,3 +800,28 @@ it('what is not of the files is answered as in any other page', async () => {
   await waitFor(() => expect(document.querySelector('.ta-answer')!.textContent).toMatch(/turma/u));
   expect(asked).toEqual([]);
 });
+
+// The page is read again in this one, as by a browser that was closed: it is the last.
+it('has again what was not saved, with the page closed meanwhile, or says it when it does not fit', async () => {
+  const field = await edits('Recados.txt', 'Linha um');
+  fireEvent.change(field, { target: { value: 'Linha 1' } });
+  // The browser closed it: the page is another one, and only the device knows.
+  const reopen = async () => {
+    cleanup();
+    vi.resetModules();
+    const { openSchool: opens } = await import('../../src/teachers/school');
+    const school = invented();
+    opens({ ...school, assistant: { ...school.assistant, on: true } });
+    const { HomePortal: Again } = await import('../../src/teachers/home/portal');
+    await import('../../src/teachers/cloud/cloud-page');
+    render(<Again now={NOW} onLeave={() => undefined} />);
+  };
+  await reopen();
+  await screen.findByRole('button', { name: 'Salvar (1)' }, { timeout: 5000 });
+  expect(screen.getByRole('button', { name: /Linha 1$/u })).toBeTruthy();
+  // Somebody saves it before the next time.
+  thingOf('Recados.txt').version += 1;
+  await reopen();
+  await screen.findByText(/mudou desde que você parou\. O que faltava salvar era: “Linha 1”/u);
+  expect(localStorage.getItem('portal-do-professor-nuvem helena') ?? '[]').not.toContain('Linha 1');
+}, 60_000);

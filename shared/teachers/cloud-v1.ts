@@ -305,9 +305,12 @@ export type CloudSeenV1 = {
 export type CloudReadV1 = {
   readonly name: string;
   readonly isCells: boolean;
-  readonly lines: readonly (readonly [at: string, text: string])[];
+  /** `mark`: a number Word draws before the line, which is not written in it. */
+  readonly lines: readonly (readonly [at: string, text: string, mark?: string])[];
   /** There is more in it than what goes. */
   readonly isCut: boolean;
+  /** Only what the page knows that is spoken of went. */
+  readonly isPart?: boolean;
 };
 export type CloudAskV1 = {
   readonly text: string;
@@ -319,7 +322,9 @@ export type CloudAskV1 = {
   readonly items: readonly CloudSeenV1[];
   /** The one that is open over the page, by its place in the list. */
   readonly open: number | null;
-  /** What Claude asked to read, to answer now. */
+  /** What was already done of this same request, and what the school said of it. */
+  readonly done: readonly string[];
+  /** What is written in the one that is open, or in what Claude asked to read, to answer now. */
   readonly read: readonly CloudReadV1[];
 };
 /** One line of a file as it will be: null takes it out, and `after` puts a new one under it. */
@@ -328,8 +333,12 @@ export type CloudEditV1 = {
   readonly text: string | null;
   readonly after: boolean;
 };
-/** What the teacher wants of their files. Things are called by their places in the list (`n`). Nothing of it is
- * done before the teacher says yes, but what only shows. */
+/** As many steps as one request has, how many times Claude is asked along it, and how many files it reads at once. */
+export const CLOUD_STEPS_V1 = 12;
+export const CLOUD_ROUNDS_V1 = 5;
+export const CLOUD_READS_V1 = 8;
+/** A step of what the teacher wants of their files. Things are called by their places in the list (`n`). The page
+ * says which of them wait for a yes. */
 export type CloudOrderV1 =
   | { do: 'say'; line: string }
   | { do: 'ask'; line: string; choices: string[] }
@@ -342,6 +351,8 @@ export type CloudOrderV1 =
   | { do: 'save'; n: number[] }
   /** Who put it there or changed it last. */
   | { do: 'who'; n: number }
+  /** How much there is in them; without any, in the folder that is open. */
+  | { do: 'size'; n: number[] }
   | { do: 'read'; n: number[] }
   | { do: 'folder'; name: string }
   | { do: 'name'; n: number; name: string }
@@ -355,11 +366,21 @@ export type CloudOrderV1 =
   /** A copy in the folder of everybody. */
   | { do: 'give'; n: number[]; of?: number }
   | { do: 'send'; n: number; to: string[] }
+  /** The same file, with what was changed in it, beside it and with another name. */
+  | { do: 'save-as'; n: number; name: string }
   | { do: 'write'; n: number; edits: CloudEditV1[]; line: string }
   | { do: 'make'; kind: 'word' | 'excel' | 'text'; name: string; lines: string[] }
   /** It is not about the files: the rest of the robot takes it. */
   | { do: 'other' };
 export type CloudOrderedV1 =
-  | { readonly state: 'read'; readonly order: CloudOrderV1; readonly cost: number }
+  | {
+      readonly state: 'read';
+      readonly orders: readonly CloudOrderV1[];
+      /** After them there is more to do, with what will be on the page by then. */
+      readonly more: boolean;
+      /** Nothing of what was asked was left out: what is in a file never moves, deletes or sends anything. */
+      readonly isWhole: boolean;
+      readonly cost: number;
+    }
   /** No more today or this month, or without an answer, or switched off. */
   | { readonly state: 'over' | 'away' | 'off' };

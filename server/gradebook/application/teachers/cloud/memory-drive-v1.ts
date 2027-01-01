@@ -38,7 +38,7 @@ const PROGRAMS = /\.(?:docx?|xls[xmb]?|pptx?)$/iu;
 export function memoryDriveV1(
   options: {
     picture?: (name: string, bytes: Bytes) => PicturedV1 | null;
-    pdf?: Bytes;
+    pdf?: (bytes: Bytes) => Promise<Bytes>;
   } = {},
 ): MemoryDriveV1 {
   const things = new Map<string, ThingV1>();
@@ -257,7 +257,8 @@ export function memoryDriveV1(
         },
       });
     },
-    asPdf: async () => new Response(options.pdf ?? new Uint8Array()),
+    asPdf: async (id) =>
+      new Response((await options.pdf?.(things.get(id)!.bytes!)) ?? new Uint8Array()),
     async pictures(ids) {
       const found = new Map<string, PicturedV1>();
       for (const id of ids) {

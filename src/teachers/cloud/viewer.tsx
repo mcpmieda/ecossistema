@@ -1,5 +1,5 @@
-import { Button, Modal } from '@heroui/react';
-import { ChevronLeft, ChevronRight, Download, ExternalLink, X } from 'lucide-react';
+import { Button } from '@heroui/react';
+import { ChevronLeft, ChevronRight, Copy, Download, ExternalLink, Pencil, X } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   CLOUD_PDF_BYTES_V1,
@@ -7,7 +7,11 @@ import {
   type CloudTrailV1,
 } from '../../../shared/teachers/cloud-v1';
 import { contentOf, readContent, save, whyOf } from './cloud-server';
+import { EditCells, EditLines, EditPanel, PdfPages } from './editor/editor';
+import { canEditHere, type Paper } from './editor/paper';
 import { KindPicture, kindOf, sizeText } from './kinds';
+import { plainTextOf } from './robot/plain-text';
+import { isOld } from './robot/words';
 import { pictureOf } from './use-cloud';
 import type { Pdf } from './pdf-pages';
 
@@ -36,18 +40,17 @@ function NotHere({ item, why }: Readonly<{ item: CloudItemV1; why: string }>) {
   );
 }
 
-/** The pages of a PDF, each drawn as it comes near. */
-function PdfPages({ trail, item }: Readonly<{ trail: CloudTrailV1; item: CloudItemV1 }>) {
+/** The pages of a file as a PDF. The ones of before stay until the new ones come. */
+function usePages(trail: CloudTrailV1, item: CloudItemV1) {
   const how = kindOf(item).shown === 'office' ? 'pdf' : 'file';
   const isLarge = item.size > (how === 'pdf' ? CLOUD_PDF_BYTES_V1 : PDF_BYTES);
-  const [pdf, setPdf] = useState<Pdf | null>(null);
-  const [why, setWhy] = useState<string | null>(
-    isLarge ? 'É grande demais para abrir aqui. Abra no programa dele.' : null,
-  );
+  const [pages, setPages] = useState<{ pdf: Pdf; version: string } | null>(null);
+  const [why, setWhy] = useState<string | null>(null);
+  const shown = useRef<Pdf | null>(null);
   useEffect(() => {
-    if (isLarge) return;
+    if (isLarge) return setWhy('É grande demais para abrir aqui. Abra no programa dele.');
     const control = new AbortController();
-    let opened: Pdf | undefined;
+    setWhy(null);
     void (async () => {
       try {
         const [bytes, { openPages }] = await Promise.all([
@@ -55,9 +58,11 @@ function PdfPages({ trail, item }: Readonly<{ trail: CloudTrailV1; item: CloudIt
           import('./pdf-pages'),
         ]);
         if (control.signal.aborted) return;
-        opened = await openPages(bytes);
-        if (control.signal.aborted) opened.close();
-        else setPdf(opened);
+        const pdf = await openPages(bytes);
+        if (control.signal.aborted) return pdf.close();
+        shown.current?.close();
+        shown.current = pdf;
+        setPages({ pdf, version: item.version });
       } catch (cause) {
         if (!control.signal.aborted)
           setWhy(
@@ -65,42 +70,62 @@ function PdfPages({ trail, item }: Readonly<{ trail: CloudTrailV1; item: CloudIt
           );
       }
     })();
-    return () => {
-      control.abort();
-      opened?.close();
-    };
-  }, [trail, how, isLarge]);
-  if (why) return <NotHere item={item} why={why} />;
-  if (!pdf) return <Waiting item={item} />;
-  return (
-    <div className="nv-pages" data-wide={pdf.pages[0]!.ratio > 1}>
-      {pdf.pages.map((page) => (
-        <PdfPage key={page.number} page={page} />
-      ))}
-    </div>
+    return () => control.abort();
+  }, [trail, how, isLarge, item.version]);
+  useEffect(
+    () => () => {
+      shown.current?.close();
+    },
+    [],
   );
+  return { pages, why };
 }
-function PdfPage({ page }: Readonly<{ page: Pdf['pages'][number] }>) {
-  const canvas = useRef<HTMLCanvasElement>(null);
+function Pages({
+  trail,
+  item,
+  document,
+  at,
+  onPick,
+}: Readonly<{ trail: CloudTrailV1; item: CloudItemV1 } & Editing>) {
+  const { pages, why } = usePages(trail, item);
+  const { isOpen, drawn, written, settle } = document;
+  // What was saved is read again with the pages it has now, or without them.
+  const isNow = why !== null || pages?.version === item.version;
   useEffect(() => {
-    const element = canvas.current!;
-    const watch = new IntersectionObserver(
-      ([entry]) => {
-        if (!entry?.isIntersecting) return;
-        watch.disconnect();
-        void page.draw(element);
-      },
-      { rootMargin: '800px' },
-    );
-    watch.observe(element);
-    return () => watch.disconnect();
-  }, [page]);
+    // A workbook is not seen as its pages.
+    if (drawn && (isNow || written?.kind === 'cells')) settle();
+  }, [drawn, isNow]);
+  if (isOpen && written?.kind === 'cells')
+    return <EditCells document={document} at={at} onPick={onPick} />;
+  if (isOpen && written && why) return <EditLines document={document} at={at} onPick={onPick} />;
+  if (why) return <NotHere item={item} why={why} />;
+  if (!pages) return <Waiting item={item} />;
   return (
-    <canvas ref={canvas} style={{ aspectRatio: page.ratio }} aria-label={`Página ${page.number}`} />
+    <PdfPages
+      pdf={pages.pdf}
+      document={document}
+      // With newer pages still to come, and nothing of the ones of before, there is nothing to touch.
+      isEditing={isOpen && written !== null && (isNow || drawn !== null)}
+      isSlides={/\.pptm?$|\.pptx$/iu.test(item.name)}
+      at={at}
+      onPick={onPick}
+    />
   );
 }
+/** The document when it is being changed here, and what of it was touched. */
+type Editing = {
+  readonly document: Paper;
+  readonly at: string | null;
+  readonly onPick: (at: string | null) => void;
+};
 
-function TextPage({ trail, item }: Readonly<{ trail: CloudTrailV1; item: CloudItemV1 }>) {
+function TextPage({
+  trail,
+  item,
+  document,
+  at,
+  onPick,
+}: Readonly<{ trail: CloudTrailV1; item: CloudItemV1 } & Editing>) {
   const [text, setText] = useState<string | null>(null);
   const [why, setWhy] = useState<string | null>(
     item.size > TEXT_BYTES ? 'É grande demais para abrir aqui.' : null,
@@ -109,12 +134,15 @@ function TextPage({ trail, item }: Readonly<{ trail: CloudTrailV1; item: CloudIt
     if (why) return;
     const control = new AbortController();
     readContent(trail, 'file', control.signal).then(
-      (bytes) => setText(new TextDecoder().decode(bytes)),
+      (bytes) => setText(plainTextOf(bytes)?.text ?? new TextDecoder('utf-16').decode(bytes)),
       (cause: unknown) => control.signal.aborted || setWhy(whyOf(cause)),
     );
     return () => control.abort();
-  }, [trail]);
+  }, [trail, item.version]);
+  const { isOpen, drawn, settle } = document;
+  useEffect(settle, [drawn]);
   if (why) return <NotHere item={item} why={why} />;
+  if (isOpen && document.written) return <EditLines document={document} at={at} onPick={onPick} />;
   return text === null ? <Waiting item={item} /> : <pre className="nv-text">{text}</pre>;
 }
 
@@ -147,7 +175,11 @@ function Picture({ trail, item }: Readonly<{ trail: CloudTrailV1; item: CloudIte
   );
 }
 
-function Content({ trail, item }: Readonly<{ trail: CloudTrailV1; item: CloudItemV1 }>): ReactNode {
+function Content({
+  trail,
+  item,
+  ...editing
+}: Readonly<{ trail: CloudTrailV1; item: CloudItemV1 } & Editing>): ReactNode {
   switch (kindOf(item).shown) {
     case 'picture':
       return <Picture trail={trail} item={item} />;
@@ -174,9 +206,9 @@ function Content({ trail, item }: Readonly<{ trail: CloudTrailV1; item: CloudIte
       );
     case 'pdf':
     case 'office':
-      return <PdfPages trail={trail} item={item} />;
+      return <Pages trail={trail} item={item} {...editing} />;
     case 'text':
-      return <TextPage trail={trail} item={item} />;
+      return <TextPage trail={trail} item={item} {...editing} />;
     default:
       return (
         <NotHere
@@ -187,13 +219,131 @@ function Content({ trail, item }: Readonly<{ trail: CloudTrailV1; item: CloudIte
   }
 }
 
-/** A file over the page, with the others of the folder a key away. */
+/** Of somebody else, and only to be seen: what is changed is a copy. */
+const isOfOther = (item: CloudItemV1) =>
+  !canEditHere(item) && canEditHere({ ...item, canChange: true });
+/** What is said under its name: also why it is not changed here, when it might be expected to. */
+function aboutOf(item: CloudItemV1): string {
+  if (isOfOther(item)) return 'Só para ver: é de outra pessoa';
+  const size = sizeText(item.size);
+  return isOld(item) ? `${size}. Formato antigo: para mudar, abra no programa` : size;
+}
+/** What is done with the document that is being changed. */
+function EditBar({
+  document,
+  onSave,
+  onLeave,
+}: Readonly<{ document: Paper; onSave: () => void; onLeave: () => void }>) {
+  const { edits, isSaving, drawn, written } = document;
+  const count = edits.size;
+  return (
+    <>
+      {drawn ? <output className="ne-told">Atualizando a página</output> : null}
+      <Button className="nv-open ne-save" isDisabled={!count} isPending={isSaving} onPress={onSave}>
+        {count ? `Salvar (${count})` : 'Salvar'}
+      </Button>
+      <Button variant="ghost" isDisabled={isSaving} onPress={onLeave}>
+        {written ? 'Concluir' : 'Cancelar'}
+      </Button>
+    </>
+  );
+}
+/** What is done with what is on the page, each by its name where there is room for it. */
+function Tools({
+  item,
+  document,
+  onCopy,
+}: Readonly<{ item: CloudItemV1; document: Paper; onCopy: () => Promise<void> }>) {
+  const [isCopying, setCopying] = useState(false);
+  const copy = async () => {
+    setCopying(true);
+    await onCopy();
+    setCopying(false);
+  };
+  return (
+    <>
+      {isOfOther(item) ? (
+        <Button
+          className="nv-open"
+          aria-label="Copiar e editar"
+          isPending={isCopying}
+          onPress={() => void copy()}
+        >
+          <Copy size={18} aria-hidden="true" />
+          <span>Copiar e editar</span>
+        </Button>
+      ) : null}
+      {canEditHere(item) ? (
+        <Button className="nv-open" aria-label="Editar aqui" onPress={() => void document.open()}>
+          <Pencil size={18} aria-hidden="true" />
+          <span>Editar aqui</span>
+        </Button>
+      ) : null}
+      {item.web ? (
+        <a
+          className="nv-open"
+          data-second={isOfOther(item) || canEditHere(item)}
+          aria-label={openLabel(item)}
+          title={openLabel(item)}
+          href={item.web}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          <ExternalLink size={18} aria-hidden="true" />
+          <span>{openLabel(item)}</span>
+        </a>
+      ) : null}
+    </>
+  );
+}
+/** The ones beside it: at the sides of the page or, on a phone, after the end of it. */
+function Beside({
+  before,
+  after,
+  onOpen,
+}: Readonly<{
+  before: CloudItemV1 | undefined;
+  after: CloudItemV1 | undefined;
+  onOpen: (item: CloudItemV1) => void;
+}>) {
+  return (
+    <nav className="nv-beside" aria-label="Outros arquivos da pasta">
+      {before ? (
+        <button
+          type="button"
+          className="nv-side"
+          data-side="before"
+          aria-label={`Anterior: ${before.name}`}
+          onClick={() => onOpen(before)}
+        >
+          <ChevronLeft size={26} />
+        </button>
+      ) : null}
+      {after ? (
+        <button
+          type="button"
+          className="nv-side"
+          data-side="after"
+          aria-label={`Próximo: ${after.name}`}
+          onClick={() => onOpen(after)}
+        >
+          <ChevronRight size={26} />
+        </button>
+      ) : null}
+    </nav>
+  );
+}
+/** A file over the page, with the others of the folder a key away. The robot stays at hand, in the corner. */
 export function Viewer({
   trail,
   item,
   files,
   actions,
+  document,
   onOpen,
+  onSave,
+  onCopy,
+  onAside,
   onClose,
 }: Readonly<{
   trail: CloudTrailV1;
@@ -202,40 +352,71 @@ export function Viewer({
   files: readonly CloudItemV1[];
   /** What else can be done with it. */
   actions?: ReactNode;
+  document: Paper;
   onOpen: (item: CloudItemV1) => void;
+  onSave: () => void;
+  /** Makes one of the teacher's own of what is somebody else's, to be changed. */
+  onCopy: () => Promise<void>;
+  /** Keeps what was changed in another file, when somebody else saved this one. */
+  onAside: () => void;
   onClose: () => void;
 }>) {
   const at = files.findIndex(({ id }) => id === item.id);
   const [before, after] = [files[at - 1], files[at + 1]];
+  const [picked, setPicked] = useState<string | null>(null);
+  const box = useRef<HTMLDialogElement>(null);
+  const isEditing = document.isOpen;
+  /** What was touched is let go of as it is saved, and when the robot changes something. */
+  const isBusy = document.isBusy;
+  useEffect(() => setPicked(null), [item.id, isEditing, isBusy, document.turn]);
+  const pick = (place: string | null) => !isBusy && setPicked(place);
   useEffect(() => {
-    const press = ({ key, target }: KeyboardEvent) => {
-      // A film goes on by itself with them, and a window over this one has its own.
-      if (target instanceof HTMLMediaElement || document.querySelector('.nv-window')) return;
+    const from = window.document.activeElement;
+    box.current?.focus({ preventScroll: true });
+    return () => {
+      if (from instanceof HTMLElement) from.focus({ preventScroll: true });
+    };
+  }, []);
+  useEffect(() => {
+    const press = (event: KeyboardEvent) => {
+      const { key, target } = event;
+      // The robot and a window over this one have their own, and a film goes on by itself with them.
+      const isOutside = target !== window.document.body && !box.current?.contains(target as Node);
+      if (isOutside || target instanceof HTMLMediaElement) return;
+      if (window.document.querySelector('.nv-window')) return;
+      if (key === 'Escape' && !event.defaultPrevented) return picked ? setPicked(null) : onClose();
+      if (isEditing || (target instanceof Element && target.matches('input, textarea'))) return;
       if (key === 'ArrowLeft' && before) onOpen(before);
       if (key === 'ArrowRight' && after) onOpen(after);
     };
     addEventListener('keydown', press);
     return () => removeEventListener('keydown', press);
-  }, [before, after, onOpen]);
+  }, [before, after, onOpen, onClose, isEditing, picked]);
   return (
-    <Modal.Backdrop isOpen className="nv-over" onOpenChange={(open) => open || onClose()}>
-      <Modal.Container size="full">
-        <Modal.Dialog className="nv-viewer" aria-label={item.name}>
-          <header>
-            <KindPicture item={item} />
-            <p>
-              <strong>{item.name}</strong>
-              <span>{sizeText(item.size)}</span>
-            </p>
-            {item.web ? (
-              <a className="nv-open" href={item.web} target="_blank" rel="noopener noreferrer">
-                <ExternalLink size={16} aria-hidden="true" />
-                <span>{openLabel(item)}</span>
-              </a>
-            ) : null}
+    <dialog
+      ref={box}
+      open
+      className="nv-viewer"
+      aria-label={item.name}
+      data-back-layer=""
+      data-editing={isEditing}
+      tabIndex={-1}
+    >
+      <header>
+        <KindPicture item={item} />
+        <p>
+          <strong>{item.name}</strong>
+          <span>{isEditing ? 'Toque no que quer mudar' : aboutOf(item)}</span>
+        </p>
+        {isEditing ? (
+          <EditBar document={document} onSave={onSave} onLeave={onClose} />
+        ) : (
+          <>
+            <Tools item={item} document={document} onCopy={onCopy} />
             <Button
               isIconOnly
               variant="ghost"
+              className="nv-take"
               aria-label="Baixar"
               onPress={() => save(trail, item.name)}
             >
@@ -245,34 +426,26 @@ export function Viewer({
             <Button isIconOnly variant="ghost" aria-label="Fechar" onPress={onClose}>
               <X size={20} />
             </Button>
-          </header>
-          <div className="nv-content" key={`${item.id} ${item.version}`}>
-            <Content trail={trail} item={item} />
-          </div>
-          {before ? (
-            <button
-              type="button"
-              className="nv-side"
-              data-side="before"
-              aria-label={`Anterior: ${before.name}`}
-              onClick={() => onOpen(before)}
-            >
-              <ChevronLeft size={26} />
-            </button>
+          </>
+        )}
+      </header>
+      {document.why && isEditing ? (
+        <p className="ne-why" role="alert">
+          {document.why}
+          {document.isLost ? (
+            <Button size="sm" isPending={document.isSaving} onPress={onAside}>
+              Salvar uma cópia
+            </Button>
           ) : null}
-          {after ? (
-            <button
-              type="button"
-              className="nv-side"
-              data-side="after"
-              aria-label={`Próximo: ${after.name}`}
-              onClick={() => onOpen(after)}
-            >
-              <ChevronRight size={26} />
-            </button>
-          ) : null}
-        </Modal.Dialog>
-      </Modal.Container>
-    </Modal.Backdrop>
+        </p>
+      ) : null}
+      <div className="nv-content" key={canEditHere(item) ? item.id : `${item.id} ${item.version}`}>
+        <Content trail={trail} item={item} document={document} at={picked} onPick={pick} />
+        {isEditing ? null : <Beside before={before} after={after} onOpen={onOpen} />}
+      </div>
+      {isEditing && picked && document.written && !isBusy ? (
+        <EditPanel document={document} at={picked} onPick={setPicked} />
+      ) : null}
+    </dialog>
   );
 }

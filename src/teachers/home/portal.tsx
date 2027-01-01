@@ -239,6 +239,8 @@ export function HomePortal({
   const phone = usePhone();
   useClearOfKeyboard();
   const [tab, setTab] = useState(tabNow);
+  /** A file is over the page, and the robot makes way for it. */
+  const [isOverFile, setOverFile] = useState(false);
   const [told, setTold] = useState<ToldLine | null>(null);
   const tell: Tell = (line, isNews = false) => setTold({ line, isNews });
   const notebook = useNotebook();
@@ -741,7 +743,7 @@ export function HomePortal({
       case 'nuvem':
         return (
           <Suspense fallback={null}>
-            <CloudPage phone={phone} onTell={tell} />
+            <CloudPage phone={phone} onTell={tell} onOver={setOverFile} />
           </Suspense>
         );
       case 'escola':
@@ -860,9 +862,15 @@ export function HomePortal({
         ) : null}
         {pageMenu.menu}
         {hasRobot ? (
-          <AssistantBar assistant={assistant} grades={grades} examples={examples} tips={tips} />
+          <AssistantBar
+            assistant={assistant}
+            grades={grades}
+            examples={examples}
+            tips={tips}
+            isInCorner={isOverFile}
+          />
         ) : null}
-        {phone && !typing ? (
+        {phone && !typing && !isOverFile ? (
           <nav className="tp-bar" aria-label="Páginas">
             <Tabs tab={tab} short />
           </nav>
