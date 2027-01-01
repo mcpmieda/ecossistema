@@ -396,7 +396,7 @@
 }
 
 /* A label of two lines leaves the numbers of its neighbours on one level. */
-.desk-stat > * {
+.desk-stat__tile {
   display: grid;
   min-width: 0;
   grid-template-rows: 1fr;
