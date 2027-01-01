@@ -46,7 +46,15 @@ import {
   withMark,
   withShown,
 } from './assistant';
-import { heldFor, nameOf, otherFor, placeFor, useBookings, type Free } from './bookings';
+import {
+  heldFor,
+  nameOf,
+  otherFor,
+  placeFor,
+  useBookings,
+  type Free,
+  type Place as Booked,
+} from './bookings';
 import { stoppedLine } from './changes';
 import { ClassBar, classesBeside, SubjectChoices, TermChoices } from './class-bar';
 import { ClassroomPage, GradesPage } from './class-pages';
@@ -73,7 +81,7 @@ import { Today } from './today';
 import { MainBar, Tabs, useBarsHeight } from './top-bar';
 import { UNSENT, useGrades, type Tell } from './use-grades';
 import { useWayOut } from './way-out';
-import { lessonIn, nextLesson, Week } from './week';
+import { agendaNow, lessonIn, nextLesson, Week } from './week';
 import './home.css';
 
 /** Brought when somebody goes there. */
@@ -227,8 +235,9 @@ export function HomePortal({
   );
   const seating = useSeating(group, saved[classId]!);
   const bookings = useBookings(tell);
-  /** The lesson chosen in the week. */
-  const [lesson, setLesson] = useState(() => nextLesson(now));
+  /** The day chosen in the agenda, with a lesson of it. */
+  const [agenda, setAgenda] = useState(() => agendaNow(now));
+  const showLesson = (lesson: Booked) => setAgenda({ day: lesson.day, lesson });
   const part =
     [...here.parts, here.parallel].find((item) => item?.id === partId) ??
     partToType(saved[classId]!, here);
@@ -257,7 +266,8 @@ export function HomePortal({
       if (to.part) setPartId(to.part);
       setLens(to.lens ?? 'todos');
       setStudentId(to.student ?? null);
-      if (to.lessons) setLesson((now) => lessonIn(to.lessons!) ?? now);
+      const lesson = to.lessons && lessonIn(to.lessons);
+      if (to.lessons) setAgenda((at) => ({ lesson: lesson ?? at.lesson, day: to.lessons!.day }));
       if (!to.page || to.page === tab) return;
       coming.current = to.student ?? null;
       if (tab === 'escola' && to.page === 'sala' && !to.lens) flight.enter(classOf(to.group));
@@ -276,7 +286,7 @@ export function HomePortal({
         if (others.length)
           return { line: `Você tem ${others.length + 1} reservas assim. Diga o dia ou a turma.` };
         bookings.book(held.resource.id, held, false);
-        setLesson(held);
+        showLesson(held);
         return {
           line: `Devolvido: ${about(held)}.`,
           undo: {
@@ -313,7 +323,7 @@ export function HomePortal({
               }
             : { line: `${nameOf(free.resource)} acabou de ser reservado por outra pessoa.` },
       });
-      setLesson(place);
+      showLesson(place);
       go('semana');
       return {
         line: `${isTaken || ''}${told(place)}. Posso reservar?`,
@@ -642,10 +652,10 @@ export function HomePortal({
             isYear={tab === 'calendario'}
             now={now}
             phone={phone}
-            picked={lesson}
+            at={agenda}
             bookings={bookings}
             parts={parts}
-            onPick={setLesson}
+            onAt={setAgenda}
             onClassroom={openClassroom}
           />
         );

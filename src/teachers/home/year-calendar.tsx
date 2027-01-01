@@ -1,5 +1,5 @@
 import { Button } from '@heroui/react';
-import { ChevronLeft } from 'lucide-react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import {
   DAY_NAMES,
@@ -34,8 +34,11 @@ const MONTHS = Array.from({ length: 12 }, (_, month) => {
 const ALL_DAYS = MONTHS.flatMap(({ days }) => days);
 const weekdayOf = (day: string) => dateOf(day).getDay();
 const isWeekend = (day: string) => weekdayOf(day) % 6 === 0;
-/** There is a week to open: not of a Sunday, nor of a Saturday without lessons. */
+/** It has a place in the agenda: not a Sunday, nor a Saturday without lessons. */
 const opens = (day: string) => !isWeekend(day) || SCHOOL.saturdays.has(day);
+/** The days of the year in the agenda, one after the other. */
+export const agendaDays = () => ALL_DAYS.filter(opens);
+const NO_CALENDAR = `O calendário de ${SCHOOL.year} ainda não foi cadastrado.`;
 
 /** One line of a month: a day, or days in a row with the same to say. */
 type Line = {
@@ -96,6 +99,154 @@ function walk(event: KeyboardEvent<HTMLElement>): void {
   event.currentTarget.querySelector<HTMLElement>(`[data-day="${day}"]`)?.focus();
 }
 
+/** What is written of the year besides the school's calendar: the trimesters, and what is of the teacher. */
+const linesOf = (works: readonly Dated[]): Line[] => [
+  ...TERM_ENDS,
+  ...works.map(({ day, title, detail }) => ({
+    from: day,
+    to: day,
+    kind: 'atividade' as const,
+    text: title,
+    detail,
+  })),
+];
+
+/** The days of a month, each with its colour, and what they have beside them or under them. */
+function MonthDays({
+  days,
+  own,
+  stop,
+  chosen,
+  onStop,
+  onDay,
+}: Readonly<{
+  days: readonly string[];
+  own: readonly Line[];
+  /** The day the Tab key stops on. */
+  stop: string | undefined;
+  /** The one that is open, where there is one. */
+  chosen?: string;
+  onStop: (day: string) => void;
+  onDay: (day: string) => void;
+}>) {
+  const here = own.filter(({ from }) => from.slice(0, 7) === days[0]!.slice(0, 7));
+  const lines = [...marksIn(days), ...here].sort((one, other) =>
+    one.from.localeCompare(other.from),
+  );
+  const dayIn = (day: string, index: number) => {
+    const mark = markOn(day);
+    const on = here.filter(({ from }) => from === day);
+    const date = dateOf(day);
+    const said = [
+      ...(mark ? [markTold(mark)] : []),
+      ...on.map(({ text, detail }) => (detail ? `${text}, ${detail}` : text)),
+    ].join('. ');
+    const isToday = day === TODAY;
+    const shared = {
+      'data-kind': mark?.kind,
+      'data-work': on.some(({ kind }) => kind === 'atividade'),
+      'data-term': on.find(({ kind }) => kind === 'trimestre')?.text.split(' ')[0],
+      'data-today': isToday,
+      title: said || undefined,
+      style: index ? undefined : { gridColumnStart: date.getDay() + 1 },
+    };
+    if (!opens(day))
+      return (
+        <span key={day} {...shared}>
+          {index + 1}
+        </span>
+      );
+    return (
+      <button
+        key={day}
+        type="button"
+        {...shared}
+        data-day={day}
+        tabIndex={day === stop ? 0 : -1}
+        aria-pressed={chosen === undefined ? undefined : day === chosen}
+        aria-current={isToday ? 'date' : undefined}
+        aria-label={`${DAY_NAMES[date.getDay()]}, ${longDay(date)}${said ? `: ${said}` : ''}`}
+        onFocus={() => onStop(day)}
+        onClick={() => onDay(day)}
+      >
+        {index + 1}
+      </button>
+    );
+  };
+  return (
+    <>
+      <div className="ty-days">
+        {DAY_NAMES.map((day) => (
+          <i key={day} aria-hidden="true">
+            {day.charAt(0)}
+          </i>
+        ))}
+        {days.map(dayIn)}
+      </div>
+      {lines.length ? (
+        <ul>
+          {lines.map(({ from, to, kind, text, detail }) => (
+            <li key={`${from} ${kind} ${text}`} data-kind={kind}>
+              <b>{from === to ? dayNumber(from) : `${dayNumber(from)} a ${dayNumber(to)}`}</b>
+              <span>
+                {text} {detail ? <small>{detail}</small> : null}
+              </span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </>
+  );
+}
+
+/** One month at a time, to choose a day. */
+export function DayPicker({
+  works,
+  day,
+  onDay,
+}: Readonly<{ works: readonly Dated[]; day: string; onDay: (day: string) => void }>) {
+  const [at, setAt] = useState(Number(day.slice(5, 7)) - 1);
+  const [stop, setStop] = useState(day);
+  const { id, name, days } = MONTHS[at]!;
+  const isHere = stop.startsWith(id);
+  return (
+    <section className="ty ty-pick" aria-label={name} onKeyDown={walk}>
+      <header>
+        <Button
+          isIconOnly
+          variant="ghost"
+          aria-label="Mês anterior"
+          isDisabled={at === 0}
+          onPress={() => setAt(at - 1)}
+        >
+          <ChevronLeft size={22} aria-hidden="true" />
+        </Button>
+        <h2 aria-live="polite">
+          {name} de {SCHOOL.year}
+        </h2>
+        <Button
+          isIconOnly
+          variant="ghost"
+          aria-label="Próximo mês"
+          isDisabled={at === MONTHS.length - 1}
+          onPress={() => setAt(at + 1)}
+        >
+          <ChevronRight size={22} aria-hidden="true" />
+        </Button>
+      </header>
+      <MonthDays
+        days={days}
+        own={linesOf(works)}
+        stop={isHere ? stop : days.find(opens)}
+        chosen={day}
+        onStop={setStop}
+        onDay={onDay}
+      />
+      {hasCalendar() ? null : <p>{NO_CALENDAR}</p>}
+    </section>
+  );
+}
+
 /** The twelve months on the wall, each with what it has written beside it. A day opens its week. */
 export function YearCalendar({
   works,
@@ -118,78 +269,27 @@ export function YearCalendar({
         ?.querySelector(`[data-month="${month}"]`)
         ?.scrollIntoView({ behavior: 'instant', block: 'start' });
   }, []);
-  /** The day the Tab key stops on. */
-  const [stop, setStop] = useState(
-    ALL_DAYS.includes(opensOn) && opens(opensOn) ? opensOn : ALL_DAYS.find(opens),
-  );
-  const own: Line[] = [
-    ...TERM_ENDS,
-    ...works.map(({ day, title, detail }) => ({
-      from: day,
-      to: day,
-      kind: 'atividade' as const,
-      text: title,
-      detail,
-    })),
-  ];
+  const [stop, setStop] = useState(opensOn);
+  const own = linesOf(works);
   const marks = ALL_DAYS.flatMap((day) => markOn(day)?.kind ?? []);
   const counts = LEGEND.flatMap(([kind, one, many]) => {
     const count =
       kind === 'atividade' ? works.length : marks.filter((marked) => marked === kind).length;
     return count ? [{ kind, count, name: count === 1 ? one : many }] : [];
   });
-  const dayIn = (day: string, index: number) => {
-    const mark = markOn(day);
-    const here = own.filter(({ from }) => from === day);
-    const date = dateOf(day);
-    const said = [
-      ...(mark ? [markTold(mark)] : []),
-      ...here.map(({ text, detail }) => (detail ? `${text}, ${detail}` : text)),
-    ].join('. ');
-    const isToday = day === TODAY;
-    const shared = {
-      'data-kind': mark?.kind,
-      'data-work': here.some(({ kind }) => kind === 'atividade'),
-      'data-term': here.find(({ kind }) => kind === 'trimestre')?.text.split(' ')[0],
-      'data-today': isToday,
-      title: said || undefined,
-      style: index ? undefined : { gridColumnStart: date.getDay() + 1 },
-    };
-    if (!opens(day))
-      return (
-        <span key={day} {...shared}>
-          {index + 1}
-        </span>
-      );
-    return (
-      <button
-        key={day}
-        type="button"
-        {...shared}
-        data-day={day}
-        tabIndex={day === stop ? 0 : -1}
-        aria-current={isToday ? 'date' : undefined}
-        aria-label={`${DAY_NAMES[date.getDay()]}, ${longDay(date)}${said ? `: ${said}` : ''}`}
-        onFocus={() => setStop(day)}
-        onClick={() => onDay(day)}
-      >
-        {index + 1}
-      </button>
-    );
-  };
   return (
     <div className="tw ty">
       <header className="tw-head">
         <h1 className="tr-letters" aria-label={`Calendário de ${SCHOOL.year}`}>
           {SCHOOL.year}
         </h1>
-        <Button size="sm" className="tw-year" onPress={() => go('semana')}>
-          <ChevronLeft size={15} aria-hidden="true" />
-          Voltar à semana
-        </Button>
-        {hasCalendar() ? null : (
-          <p className="ty-none">O calendário de {SCHOOL.year} ainda não foi cadastrado.</p>
-        )}
+        <div className="tw-tools">
+          <Button size="sm" onPress={() => go('semana')}>
+            <ChevronLeft size={15} aria-hidden="true" />
+            Voltar à semana
+          </Button>
+        </div>
+        {hasCalendar() ? null : <p className="ty-none">{NO_CALENDAR}</p>}
         <ul className="ty-legend" aria-label="No ano">
           {counts.map(({ kind, count, name }) => (
             <li key={kind} data-kind={kind}>
@@ -199,38 +299,12 @@ export function YearCalendar({
         </ul>
       </header>
       <div className="ty-months" ref={months} onKeyDown={walk}>
-        {MONTHS.map(({ id, name, days }) => {
-          const lines = [...marksIn(days), ...own.filter(({ from }) => from.startsWith(id))].sort(
-            (one, other) => one.from.localeCompare(other.from),
-          );
-          return (
-            <section key={id} data-month={id} aria-label={name}>
-              <h2>{name}</h2>
-              <div className="ty-days">
-                {DAY_NAMES.map((day) => (
-                  <i key={day} aria-hidden="true">
-                    {day.charAt(0)}
-                  </i>
-                ))}
-                {days.map(dayIn)}
-              </div>
-              {lines.length ? (
-                <ul>
-                  {lines.map(({ from, to, kind, text, detail }) => (
-                    <li key={`${from} ${kind} ${text}`} data-kind={kind}>
-                      <b>
-                        {from === to ? dayNumber(from) : `${dayNumber(from)} a ${dayNumber(to)}`}
-                      </b>
-                      <span>
-                        {text} {detail ? <small>{detail}</small> : null}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              ) : null}
-            </section>
-          );
-        })}
+        {MONTHS.map(({ id, name, days }) => (
+          <section key={id} data-month={id} aria-label={name}>
+            <h2>{name}</h2>
+            <MonthDays days={days} own={own} stop={stop} onStop={setStop} onDay={onDay} />
+          </section>
+        ))}
       </div>
     </div>
   );

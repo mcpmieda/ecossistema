@@ -1,15 +1,23 @@
-import { Button, Drawer } from '@heroui/react';
+import { Button, Drawer, Popover } from '@heroui/react';
 import {
   Armchair,
   CalendarCheck,
   CalendarRange,
   Check,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Plus,
   X,
 } from 'lucide-react';
-import { useState, type CSSProperties, type ReactNode } from 'react';
+import {
+  useEffect,
+  useMemo,
+  useState,
+  type CSSProperties,
+  type KeyboardEvent,
+  type ReactNode,
+} from 'react';
 import {
   clock,
   comingLessons,
@@ -18,6 +26,7 @@ import {
   hasSchool,
   isoOf,
   lessonsOn,
+  longDay,
   markOn,
   SCHOOL,
   type Lesson,
@@ -27,9 +36,9 @@ import { subjectName, subjectObjects } from '../subjects';
 import { toneOf } from '../ui';
 import { isOver, RESOURCES, type BookingsState, type Place } from './bookings';
 import { go } from './pages';
-import { markTold, YearCalendar, type Dated } from './year-calendar';
+import { IN_SIGHT, useDayLine } from './day-line';
+import { agendaDays, DayPicker, markTold, YearCalendar, type Dated } from './year-calendar';
 
-const WEEKDAYS = [1, 2, 3, 4, 5] as const;
 const SHIFTS = [
   { id: 'matutino', name: 'Manhã' },
   { id: 'vespertino', name: 'Tarde' },
@@ -43,39 +52,27 @@ const SLOTS = SHIFTS.map(({ id, name }) => ({
       slot < 6 || SCHOOL.lessons.some((lesson) => lesson.shift === id && lesson.slot === slot),
   ),
 }));
-/** How many weeks ahead there is something to book. */
-const WEEKS = 5;
-/** The Monday of a day's week: at the weekend, already the next one, but on a Saturday with lessons. */
-const weekStart = (date: Date) => {
-  const isOff = date.getDay() === 6 && !SCHOOL.saturdays.has(isoOf(date));
-  const from = isOff ? 2 : 1 - date.getDay();
-  return new Date(date.getFullYear(), date.getMonth(), date.getDate() + from);
-};
-const FIRST = weekStart(SCHOOL.today.date);
-const dayIn = (week: number, weekday: number) =>
-  isoOf(new Date(FIRST.getFullYear(), FIRST.getMonth(), FIRST.getDate() + week * 7 + weekday - 1));
-const weekOf = (day: string) =>
-  Math.round((weekStart(dateOf(day)).getTime() - FIRST.getTime()) / (7 * 86_400_000));
 const TODAY = isoOf(SCHOOL.today.date);
-/** The agenda goes over the year, and has the week of today also when it is of another one. */
-const [FIRST_WEEK, LAST_WEEK] = [
-  Math.min(0, weekOf(`${SCHOOL.year}-01-01`)),
-  Math.max(0, weekOf(`${SCHOOL.year}-12-31`)),
-];
-/** What is booked is known, and can be booked, from this week on. */
-const lendsIn = (week: number) => week >= 0 && week < WEEKS;
-/** The days of a week, with its Saturday when there are lessons on it. */
-const daysOf = (week: number): number[] =>
-  SCHOOL.saturdays.has(dayIn(week, 6)) ? [...WEEKDAYS, 6] : [...WEEKDAYS];
+/** So many days after a day. */
+const after = (day: string, days: number) => {
+  const date = dateOf(day);
+  return isoOf(new Date(date.getFullYear(), date.getMonth(), date.getDate() + days));
+};
+const weekdayOf = (day: string) => dateOf(day).getDay();
+const mondayOf = (day: string) => after(day, -((weekdayOf(day) + 6) % 7));
+/** How many weeks there is something to book in, from the one of today on: at the weekend, already the next. */
+const WEEKS = 5;
+const LENDS_FROM = mondayOf(weekdayOf(TODAY) % 6 ? TODAY : after(TODAY, 2));
+const LENDS_UNTIL = after(LENDS_FROM, WEEKS * 7);
+/** Who has what is known from this week on, and it can be booked until some weeks ahead. */
+const lendsOn = (day: string) => day >= LENDS_FROM && day < LENDS_UNTIL;
 const dateNumber = (day: string) => dateOf(day).getDate();
+const counted = (many: number, one: string) => `${many} ${one}${many === 1 ? '' : 's'}`;
 const dayName = (weekday: number) => DAY_NAMES[weekday]!.replace('-feira', '');
 const lessonAt = (weekday: number, shift: string, slot: number) =>
   SCHOOL.lessons.find(
     (lesson) => lesson.weekday === weekday && lesson.shift === shift && lesson.slot === slot,
   );
-/** The lessons of a week, but those of the days without school. */
-const lessonsIn = (week: number) =>
-  WEEKDAYS.filter((weekday) => hasSchool(dayIn(week, weekday))).flatMap(lessonsOn).length;
 const isNow = ({ lesson: { start, end }, day }: Place, now: number) =>
   day === TODAY && hasSchool(day) && start <= now && now < end;
 const samePlace = (one: Place | undefined, { lesson, day }: Place) =>
@@ -85,16 +82,29 @@ export const nextLesson = (now: number): Place | undefined => comingLessons(now,
 /** The first lesson of a day or, by its id, one of them. */
 export const lessonIn = ({ day, id }: { day: string; id?: string }): Place | undefined =>
   comingLessons(0, WEEKS * 7).find((one) => one.day === day && (!id || one.lesson.id === id));
-/** "13 a 17 de abril", or "30 de março a 3 de abril". */
-const spanOf = (week: number) => {
-  const [first, last] = [dateOf(dayIn(week, 1)), dateOf(dayIn(week, daysOf(week).length))];
-  const month = (date: Date) => date.toLocaleDateString('pt-BR', { month: 'long' });
-  const start =
-    first.getMonth() === last.getMonth()
-      ? first.getDate()
-      : `${first.getDate()} de ${month(first)}`;
-  return `${start} a ${last.getDate()} de ${month(last)}`;
+/** "13 a 17 de abril", or "30 de março a 3 de abril", which in little room is "30 mar a 3 abr". */
+function spanOf(days: readonly string[], isShort: boolean): string {
+  const [first, last] = [dateOf(days[0]!), dateOf(days.at(-1)!)];
+  const isOfTwo = first.getMonth() !== last.getMonth();
+  const month = (date: Date) =>
+    isShort && isOfTwo
+      ? ` ${date.toLocaleDateString('pt-BR', { month: 'short' }).replace('.', '')}`
+      : ` de ${date.toLocaleDateString('pt-BR', { month: 'long' })}`;
+  return `${first.getDate()}${isOfTwo ? month(first) : ''} a ${last.getDate()}${month(last)}`;
+}
+/** Where a day is in the line, or where it would be: a Sunday is at the Monday. */
+const placeIn = (days: readonly string[], day: string) => {
+  const at = days.findIndex((one) => one >= day);
+  return at < 0 ? days.length - 1 : at;
 };
+/** What is chosen in the agenda: a day and the lesson beside it, when there is one. */
+export type AgendaAt = { day: string; lesson?: Place | undefined };
+/** It opens on the next lesson or, without one, on today; in the year that is over, on its last day. */
+export function agendaNow(now: number): AgendaAt {
+  const lesson = nextLesson(now);
+  const days = agendaDays();
+  return { day: lesson?.day ?? days[placeIn(days, TODAY)]!, lesson };
+}
 /** As many classes as are named one by one. */
 const FEW_CLASSES = 4;
 /** The teacher's activities by their days, each with its classes. */
@@ -186,21 +196,19 @@ function LessonButton({
 
 /** The projectors and the video room on one day, lesson by lesson: who has each, and what is free. */
 function Lent({
-  week,
-  weekday,
+  day,
   now,
   picked,
   bookings,
   onPick,
 }: Readonly<{
-  week: number;
-  weekday: number;
+  day: string;
   now: number;
   picked: Place | undefined;
   bookings: BookingsState;
   onPick: (place: Place) => void;
 }>) {
-  const day = dayIn(week, weekday);
+  const weekday = weekdayOf(day);
   const isPicked = (shift: string, slot: number) =>
     picked?.day === day && picked.lesson.shift === shift && picked.lesson.slot === slot;
   const cell = (resource: (typeof RESOURCES)[number], shift: Lesson['shift'], slot: number) => {
@@ -321,7 +329,7 @@ function LessonPanel({
           {dayName(weekday)} {dateNumber(day)}, {slot}ª aula, {clock(start)} às {clock(end)}
         </p>
       </header>
-      {lendsIn(weekOf(day)) ? (
+      {lendsOn(day) ? (
         <>
           <h3>Reservar para esta aula</h3>
           <ul className="tw-book">
@@ -399,166 +407,277 @@ const Saturday = () => (
   </p>
 );
 
-/** The week in one look: each lesson in its place, what the school lends lesson by lesson and, at the
- * side, the lesson chosen with what is booked for it. One press away, the whole year. */
-export function Week({
-  isYear,
+/** The days one after the other, each with its lessons in their places where there is room for them. */
+function Days({
+  days,
+  line,
+  phone,
+  day,
+  onDay,
+  lessonIn,
+}: Readonly<{
+  days: readonly string[];
+  line: ReturnType<typeof useDayLine>;
+  phone: boolean;
+  day: string;
+  onDay: (day: string) => void;
+  lessonIn: (lesson: Lesson, day: string) => ReactNode;
+}>) {
+  const at = placeIn(days, day);
+  /** The Tab key stops on the day that is chosen or, when it is not in sight, on the first that is. */
+  const isInSight = at >= line.first && at < line.first + IN_SIGHT;
+  const walk = (event: KeyboardEvent<HTMLElement>) => {
+    const step = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
+    const from = days.indexOf((event.target as HTMLElement).dataset.date ?? '');
+    const next = step && from >= 0 ? days[from + step] : undefined;
+    if (!next) return;
+    event.preventDefault();
+    onDay(next);
+    event.currentTarget
+      .querySelector<HTMLElement>(`[data-date="${next}"]`)
+      ?.focus({ preventScroll: true });
+  };
+  const dayIn = (each: string, index: number) => {
+    const weekday = weekdayOf(each);
+    const mark = markOn(each);
+    const lessons = `${lessonsOn(weekday).length} aulas`;
+    const told = hasSchool(each) ? lessons : 'sem aula';
+    const marked = (!phone && mark?.text) || (mark?.name ?? told);
+    return (
+      <>
+        <button
+          type="button"
+          className="tw-date"
+          aria-pressed={each === day}
+          tabIndex={index === (isInSight ? at : line.first) ? 0 : -1}
+          data-date={each}
+          data-today={each === TODAY}
+          data-off={!hasSchool(each)}
+          data-kind={mark?.kind}
+          title={mark ? markTold(mark) : undefined}
+          onClick={() => onDay(each)}
+        >
+          {phone ? dayName(weekday).slice(0, 3) : dayName(weekday)}
+          <b>{dateNumber(each)}</b>
+          <small>{weekday === 6 ? 'letivo' : marked}</small>
+        </button>
+        {phone || weekday < 6 ? null : <Saturday />}
+        {phone || weekday === 6
+          ? null
+          : SLOTS.map(({ id: shift, slots }) => (
+              <div key={shift} className="tw-shift">
+                {slots.map((slot) => {
+                  const lesson = lessonAt(weekday, shift, slot);
+                  return <div key={slot}>{lesson ? lessonIn(lesson, each) : null}</div>;
+                })}
+              </div>
+            ))}
+      </>
+    );
+  };
+  return (
+    <div
+      ref={line.line}
+      role="group"
+      className="tw-line"
+      aria-label="Dias"
+      style={{ '--in-sight': IN_SIGHT } as CSSProperties}
+      onKeyDown={walk}
+    >
+      {days.map((each, index) => (
+        <div key={each} data-chosen={each === day}>
+          {line.isNear(index) ? dayIn(each, index) : null}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** The days of the year in a line that slides: each lesson in its place, what the school lends lesson by lesson
+ * and, at the side, the lesson chosen with what is booked for it. */
+function Agenda({
   now,
   phone,
-  picked,
+  at,
   bookings,
-  parts,
-  onPick,
+  works,
+  onAt,
   onClassroom,
 }: Readonly<{
-  isYear: boolean;
   now: number;
   phone: boolean;
-  /** None when no lesson is ahead. */
-  picked: Place | undefined;
+  at: AgendaAt;
   bookings: BookingsState;
-  parts: Readonly<Record<string, readonly Part[]>>;
-  onPick: (place: Place) => void;
+  works: readonly Dated[];
+  onAt: (at: AgendaAt) => void;
   onClassroom: (group: string) => void;
 }>) {
-  const [shown, setShown] = useState({
-    week: picked ? weekOf(picked.day) : 0,
-    weekday: picked?.lesson.weekday ?? 1,
-  });
-  const { week } = shown;
-  const weekdays = daysOf(week);
-  // The Saturday of one week is not in the next.
-  const weekday = Math.min(shown.weekday, weekdays.length);
-  const [seen, setSeen] = useState(picked);
-  // Another lesson chosen, here or by a request, brings its week and its day.
-  if (picked && seen !== picked) {
-    setSeen(picked);
-    setShown({ week: weekOf(picked.day), weekday: picked.lesson.weekday });
-  }
-  const [open, setOpen] = useState(false);
-  const works = worksOf(parts);
-  if (isYear)
-    return (
-      <YearCalendar
-        works={works}
-        phone={phone}
-        opensOn={week === 0 ? TODAY : dayIn(week, weekday)}
-        onDay={(day) => {
-          setShown({ week: weekOf(day), weekday: dateOf(day).getDay() });
-          go('semana');
-        }}
-      />
-    );
-  const many = lessonsIn(week);
-  const lessons = many === 1 ? '1 aula' : `${many} aulas`;
-  const pick = (place: Place) => {
-    onPick(place);
-    setOpen(true);
+  const { day, lesson: picked } = at;
+  const days = useMemo(agendaDays, [SCHOOL.saturdays]);
+  /** The day with its week, which begins on the Monday. */
+  const sightOf = (one: string) =>
+    Math.max(placeIn(days, mondayOf(one)), placeIn(days, one) - IN_SIGHT + 1);
+  const line = useDayLine(days.length, sightOf(day));
+  const { first } = line;
+  const isSeen = (one: string) => {
+    const index = placeIn(days, one);
+    return index >= first && index < first + IN_SIGHT;
   };
+  // Chosen here or by a request, it comes into sight.
+  useEffect(() => {
+    if (!isSeen(day)) line.slideTo(sightOf(day));
+  }, [at]);
+  const [isOpen, setOpen] = useState(false);
+  const [isChoosing, setChoosing] = useState(false);
+  const choose = (one: string) => onAt({ day: one, lesson: picked });
+  const pick = (place: Place) => onAt({ day: place.day, lesson: place });
+  /** The week before the one in sight, or after it, on the same day of it. */
+  const turn = (way: 1 | -1) => {
+    const monday = mondayOf(days[line.goal.current]!);
+    // In the middle of a week, back is to where it begins.
+    const isMiddle = way < 0 && days[line.goal.current]! > monday;
+    const to = isMiddle ? monday : after(monday, way * 7);
+    line.slideTo(placeIn(days, to));
+    const same = after(to, (weekdayOf(day) + 6) % 7);
+    choose(days.includes(same) ? same : days[placeIn(days, after(to, 4))]!);
+  };
+  const today = TODAY.startsWith(String(SCHOOL.year)) ? days[placeIn(days, TODAY)]! : null;
+  const isAway = today !== null && (day !== today || !isSeen(today));
+  const sight = days.slice(first, first + IN_SIGHT);
+  const many = sight.filter(hasSchool).flatMap((one) => lessonsOn(weekdayOf(one))).length;
+  const held = bookings.mine.filter((one) => sight.includes(one.day)).length;
+  const told = [
+    counted(many, 'aula'),
+    // Of the weeks gone by, and of the ones far ahead, it is not known here.
+    ...(sight.some(lendsOn) ? [counted(held, 'reserva')] : []),
+  ].join(', ');
+  const weekday = weekdayOf(day);
+  const mark = markOn(day);
   const panel = picked && (
     <LessonPanel
       place={picked}
       now={now}
       bookings={bookings}
       onClassroom={onClassroom}
-      onPick={onPick}
-    />
-  );
-  const days = (
-    <fieldset className="tw-days" aria-label="Dia">
-      {weekdays.map((each) => {
-        const day = dayIn(week, each);
-        const on = markOn(day);
-        const told = hasSchool(day) ? `${lessonsOn(each).length} aulas` : 'sem aula';
-        return (
-          <button
-            key={each}
-            type="button"
-            aria-pressed={each === weekday}
-            data-today={day === TODAY}
-            data-off={!hasSchool(day)}
-            data-kind={on?.kind}
-            title={on ? markTold(on) : undefined}
-            onClick={() => setShown({ week, weekday: each })}
-          >
-            {phone ? dayName(each).slice(0, 3) : dayName(each)}
-            <b>{dateNumber(day)}</b>
-            <small>{each === 6 ? 'letivo' : (!phone && on?.text) || (on?.name ?? told)}</small>
-          </button>
-        );
-      })}
-    </fieldset>
-  );
-  const chosen = markOn(dayIn(week, weekday));
-  const lent = (
-    <Lent
-      week={week}
-      weekday={weekday}
-      now={now}
-      picked={picked}
-      bookings={bookings}
-      onPick={onPick}
+      onPick={pick}
     />
   );
   return (
     <div className="tw">
       <header className="tw-head">
         <h1 className="tr-letters">Agenda</h1>
+        <div className="tw-tools">
+          <Button
+            size="sm"
+            data-away={isAway}
+            isDisabled={!isAway}
+            onPress={() => {
+              choose(today!);
+              line.slideTo(sightOf(today!));
+            }}
+          >
+            Hoje
+          </Button>
+          <Button size="sm" onPress={() => go('calendario')}>
+            <CalendarRange size={15} aria-hidden="true" />
+            {phone ? 'Ano todo' : 'Calendário do ano'}
+          </Button>
+        </div>
         <div className="tw-week">
           <Button
             isIconOnly
-            size="sm"
             variant="ghost"
             aria-label="Semana anterior"
-            isDisabled={week === FIRST_WEEK}
-            onPress={() => setShown({ week: week - 1, weekday })}
+            isDisabled={line.isStart}
+            onPress={() => turn(-1)}
           >
-            <ChevronLeft size={17} aria-hidden="true" />
+            <ChevronLeft size={26} aria-hidden="true" />
           </Button>
-          <p>
-            {spanOf(week)}
-            <span>
-              {many ? lessons : 'Sem aula'}, {bookings.mine.length}{' '}
-              {bookings.mine.length === 1 ? 'reserva' : 'reservas'}
-            </span>
-          </p>
+          <Popover isOpen={isChoosing} onOpenChange={setChoosing}>
+            <Button variant="ghost" className="tw-span">
+              <span>
+                {spanOf(sight, phone)}
+                <ChevronDown size={14} aria-hidden="true" />
+              </span>
+              <small>{told}</small>
+            </Button>
+            <Popover.Content placement="bottom" className="ty-pop">
+              <Popover.Dialog aria-label="Escolher o dia">
+                <DayPicker
+                  works={works}
+                  day={day}
+                  onDay={(one) => {
+                    setChoosing(false);
+                    choose(one);
+                  }}
+                />
+              </Popover.Dialog>
+            </Popover.Content>
+          </Popover>
           <Button
             isIconOnly
-            size="sm"
             variant="ghost"
             aria-label="Próxima semana"
-            isDisabled={week === LAST_WEEK}
-            onPress={() => setShown({ week: week + 1, weekday })}
+            isDisabled={line.isEnd}
+            onPress={() => turn(1)}
           >
-            <ChevronRight size={17} aria-hidden="true" />
+            <ChevronRight size={26} aria-hidden="true" />
           </Button>
         </div>
-        <Button size="sm" className="tw-year" onPress={() => go('calendario')}>
-          <CalendarRange size={15} aria-hidden="true" />
-          Calendário do ano
-        </Button>
         <ul aria-label="Próximos prazos">
-          {deadlinesOf(works).map(({ id, day, title, detail }) => (
+          {deadlinesOf(works).map(({ id, day: closes, title, detail }) => (
             <li key={id}>
-              <time dateTime={day}>
-                <b>{dateNumber(day)}</b>
-                {dateOf(day).toLocaleDateString('pt-BR', { month: 'short' }).replace('.', '')}
+              <time dateTime={closes}>
+                <b>{dateNumber(closes)}</b>
+                {dateOf(closes).toLocaleDateString('pt-BR', { month: 'short' }).replace('.', '')}
               </time>
               <span>
-                <strong>{title}</strong>
-                {detail}
+                <strong>{title}</strong> <small>{detail}</small>
               </span>
             </li>
           ))}
         </ul>
       </header>
       <div className="tw-body">
-        <div className="tw-sheet" style={{ '--days': weekdays.length } as CSSProperties}>
-          {days}
-          {chosen && weekday < 6 ? <p className="tw-why">{markTold(chosen)}</p> : null}
+        <div className="tw-sheet">
+          <div className="tw-days">
+            {phone ? null : (
+              <div className="tw-slots" aria-hidden="true">
+                {SLOTS.map(({ id, slots }) => (
+                  <div key={id} className="tw-shift">
+                    {slots.map((slot) => (
+                      <span key={slot}>{slot}ª</span>
+                    ))}
+                  </div>
+                ))}
+              </div>
+            )}
+            <Days
+              days={days}
+              line={line}
+              phone={phone}
+              day={day}
+              onDay={choose}
+              lessonIn={(lesson, on) => (
+                <LessonButton
+                  place={{ lesson, day: on }}
+                  now={now}
+                  picked={samePlace(picked, { lesson, day: on })}
+                  bookings={bookings}
+                  onPick={pick}
+                >
+                  <time>{clock(lesson.start)}</time>
+                </LessonButton>
+              )}
+            />
+          </div>
+          <p className="tw-told" data-off={!hasSchool(day)}>
+            {dayName(weekday)}, {longDay(dateOf(day))}
+            {mark && weekday < 6 ? <b> {markTold(mark)}</b> : null}
+          </p>
           {phone && weekday === 6 ? <Saturday /> : null}
           {phone ? (
-            <ol key={`${week} ${weekday}`} className="tw-list">
+            <ol key={day} className="tw-list">
               {lessonsOn(weekday).map((lesson) => (
                 <li key={lesson.id}>
                   <time>
@@ -566,49 +685,20 @@ export function Week({
                     <small>{clock(lesson.end)}</small>
                   </time>
                   <LessonButton
-                    place={{ lesson, day: dayIn(week, weekday) }}
+                    place={{ lesson, day }}
                     now={now}
                     picked={false}
                     bookings={bookings}
-                    onPick={pick}
+                    onPick={(place) => {
+                      pick(place);
+                      setOpen(true);
+                    }}
                   />
                 </li>
               ))}
             </ol>
-          ) : (
-            <div className="tw-shifts">
-              {weekdays.length > 5 ? <Saturday /> : null}
-              {SLOTS.map(({ id: shift, name, slots }) => (
-                <section key={shift} className="tw-shift" aria-label={name}>
-                  {slots.map((slot) => (
-                    <div key={slot} className="tw-row">
-                      <span title={name}>{slot}ª</span>
-                      {WEEKDAYS.map((each) => {
-                        const lesson = lessonAt(each, shift, slot);
-                        const place = lesson && { lesson, day: dayIn(week, each) };
-                        return (
-                          <div key={each} data-day={each === weekday}>
-                            {place ? (
-                              <LessonButton
-                                place={place}
-                                now={now}
-                                picked={samePlace(picked, place)}
-                                bookings={bookings}
-                                onPick={onPick}
-                              >
-                                <time>{clock(place.lesson.start)}</time>
-                              </LessonButton>
-                            ) : null}
-                          </div>
-                        );
-                      })}
-                    </div>
-                  ))}
-                </section>
-              ))}
-            </div>
-          )}
-          {lendsIn(week) && weekday < 6 ? (
+          ) : null}
+          {lendsOn(day) && weekday < 6 ? (
             <>
               <h2 className="tw-title">
                 <CalendarCheck size={16} aria-hidden="true" />
@@ -617,14 +707,14 @@ export function Week({
                 <span style={{ '--dot': '#b9bdd3' } as CSSProperties}>de outro</span>
                 <span data-free="true">livre</span>
               </h2>
-              {lent}
+              <Lent day={day} now={now} picked={picked} bookings={bookings} onPick={pick} />
             </>
           ) : null}
         </div>
         {phone || !panel ? null : <div className="tr-side dark">{panel}</div>}
       </div>
       {phone && panel ? (
-        <Drawer.Backdrop isOpen={open} onOpenChange={setOpen}>
+        <Drawer.Backdrop isOpen={isOpen} onOpenChange={setOpen}>
           <Drawer.Content placement="bottom">
             <Drawer.Dialog className="tw-drawer dark" aria-label="Aula">
               <Drawer.Handle />
@@ -635,5 +725,32 @@ export function Week({
         </Drawer.Backdrop>
       ) : null}
     </div>
+  );
+}
+
+/** The agenda and, one press away, the calendar of the year, where a day opens it. */
+export function Week({
+  isYear,
+  parts,
+  ...agenda
+}: Readonly<
+  { isYear: boolean; parts: Readonly<Record<string, readonly Part[]>> } & Omit<
+    Parameters<typeof Agenda>[0],
+    'works'
+  >
+>) {
+  const works = worksOf(parts);
+  if (!isYear) return <Agenda {...agenda} works={works} />;
+  const { at, phone, onAt } = agenda;
+  return (
+    <YearCalendar
+      works={works}
+      phone={phone}
+      opensOn={at.day}
+      onDay={(day) => {
+        onAt({ ...at, day });
+        go('semana');
+      }}
+    />
   );
 }
