@@ -294,6 +294,7 @@ export function piecesIn(text: Sentence, known: Known, now: string | null = null
     classes: classes ?? [],
     when: term.length ? (String(termOf(number, word)) as Said['when']) : '',
     name: '',
+    ideas: [],
     max: max ?? 0,
     from: days?.from ?? '',
     to: days?.to ?? '',

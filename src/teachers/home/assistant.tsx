@@ -55,7 +55,7 @@ import { expectedWords } from './expected';
 import { aimAt, hear, type Aim, type Hearing } from './hearing';
 import { capital, nameOf, refOf, together } from './measures';
 import { NewWorkCard } from './new-work/card';
-import { isReady, lineOf } from './new-work/draft';
+import { ideasOf, isReady, lineOf } from './new-work/draft';
 import { replyIn, WHAT, workIn } from './new-work/reading';
 import { useNewWork } from './new-work/use-new-work';
 import type { SetMark } from './panels';
@@ -828,9 +828,11 @@ export function useAssistant({
     if (!its.work) return work.isOpen() ? besideWork(text, its, read) : null;
     const done = SCHOOL.assistant.grades ? work.write(its.work, known) : { why: NO_GRADES };
     if ('why' in done) return fail(done.why, read, true);
-    rest();
-    remember(text, read.did, done.said);
-    return cameOf(done.said, read, true);
+    const ideas = ideasOf(its.work, known);
+    const line = ideas.length ? 'Que tal um destes nomes?' : done.said;
+    setAnswer(ideas.length ? { kind: 'said', line, mood: 'ask', read: true, cards: ideas } : REST);
+    remember(text, read.did, line);
+    return cameOf(line, read, true);
   };
   /** Says what somebody has, when that is what was asked, or what was told is there already. */
   const tellHeld = (reading: Reading, aim: Aim, text: string): string | null => {

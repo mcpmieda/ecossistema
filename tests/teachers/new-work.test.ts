@@ -292,6 +292,46 @@ describe('what changes in the one that waits', () => {
     );
     table({ '15': '||03-15', sexta: '||03-12' }, () => draft({ from: null }));
   });
+  it('is without the name there is, when the teacher does not want it', () => {
+    table(
+      {
+        'apaga o título': 'apagar',
+        'não quero esse nome': 'apagar',
+        'não gostei desse título': 'apagar',
+        'não quero esse título, você pode apagar e digitar outro?': null,
+        'apaga o caderno': null,
+      },
+      () => draft(),
+    );
+  });
+  it('is a word spelt, in the place of the one that was heard wrong', () => {
+    table(
+      {
+        'não, é C A E D': 'CAED',
+        'C-A-E-D': 'CAED',
+        'o nome é soletrando cê a é dê': 'CAED',
+        'o nome é S A E B de leitura': 'SAEB de leitura',
+        'é T H A Í S': 'Maquete da THAÍS',
+        'é com tê agá a í esse': 'Maquete da Thais',
+        'T de tatu H de hora A de amor I de igreja S de sapo': 'Maquete da Thais',
+        'o nome é M A Q U E T E e vale 3 pontos': 'Maquete|3',
+        'turmas 7 A B e C': '|||7A+7B+7C',
+        'é c a e d': 'CAED',
+        'vou soletrar o título, C A é D': 'CAED',
+        'vou soletrar o título C A E D': 'CAED',
+        'vou soletrar C A E D e vale 3 pontos': 'CAED|3',
+        'soletrando: é N é M': 'ENEM',
+        'o nome é C A é D e é dia 15': 'CAED||03-15',
+        'também no 7A e no 7B': '|||7A+7B',
+        'é pro 7a, b e c': '|||7A+7B+7C',
+      },
+      () => draft({ name: 'Maquete da Taís' }),
+    );
+    table({
+      'cria uma atividade chamada C A E D valendo 5 pontos': 'CAED|5',
+      'atividade soletrando vale dois': 'soletrando|2',
+    });
+  });
   it('is of the day beside the one there is, when only its name is said', () => {
     const far = () => draft({ from: '2027-04-24' });
     table(

@@ -7,7 +7,7 @@ import { nameOf } from '../measures';
 import { setOf } from '../question-text';
 import { fluent } from '../speech';
 import { asWords } from '../wordings';
-import { lacksIn, weekendsIn, type Draft } from './draft';
+import { lacksIn, NO_NAME, NOTHING_SAID, weekendsIn, type Draft } from './draft';
 import { asWritten, calledIn, leftIn, LINKS, ofIn, plainWord, wordsOf } from './names';
 import {
   either,
@@ -23,6 +23,7 @@ import {
   type Said,
   type Sentence,
 } from './pieces';
+import { corrected, respelt } from './spelling';
 
 /*
  * A new activity as it is asked for, "cria uma atividade chamada Mapa do relevo valendo 5 pontos pra sexta", and
@@ -109,7 +110,8 @@ const isOf = (said: Said) =>
 const QUOTED = /["“”]([^"“”|]{1,80})["“”]/u;
 /** The request made ready to be read, and the name in quotes, which is as it is. */
 function readied(request: string) {
-  const said = fluent(request)
+  const spelt = respelt(request);
+  const said = fluent(spelt.text)
     .replaceAll('\n', ' ; ')
     .replaceAll(/\s+/gu, ' ')
     .replaceAll(' / ', ' ; ')
@@ -117,7 +119,7 @@ function readied(request: string) {
   const text = sentence(inDays(inHalves(said)));
   const quoted = QUOTED.exec(text.text);
   if (quoted) text.cut(quoted.index, quoted.index + quoted[0].length);
-  return { text, quoted: quoted?.[1]!.trim() ?? '' };
+  return { text, quoted: quoted?.[1]!.trim() ?? '', spelt: fluent(spelt.word) };
 }
 /** What a new one is called, in what comes after its order: as it is said, as what it is of or, when something else of it
  * was `isTold`, as all that is left. Null when nobody here knows. */
@@ -213,22 +215,37 @@ export const WHAT = 'O que eu mudo? Diga o nome, o valor, o dia ou a turma.';
 const RIGHTED = /(?<!\p{L})n[ãa]o (?:é|são|vale) [^,]{1,40}?,? (?=(?:é|são|vale) )/iu;
 /** "Vai pro 7C" may be to open it. */
 const GOES = /^[\s|,]*(?:vai|vamos|ir|abr[a-z]+|volt[a-z]+|quero ir)\b/u;
+/** "Não, é C A E D": without saying what it is, a word that was spelt is of the name. */
+function speltIn(text: Sentence, word: string, { name }: Draft): string {
+  const at = word ? text.text.indexOf(word) : -1;
+  if (at < 0) return '';
+  text.cut(at, at + word.length);
+  return corrected(name, word);
+}
 /** What is said of the one that waits, with the classes alone as they were said; null when not all of it is understood. */
 function saidOf(request: string, known: Known, now: Draft): Said | null {
-  const { text, quoted } = readied(request);
+  const { text, quoted, spelt } = readied(request);
   const { plain } = text;
   const pieces = ASKS.test(plain) ? null : piecesIn(text, known, now.from);
   const called = quoted || calledIn(text);
-  const name = called === undefined ? '' : called;
+  const name = called === undefined ? speltIn(text, spelt, now) : called;
   const number = bareNumber(text, now);
   if (!pieces || name === null || !number) return null;
   const said = { ...pieces, ...number, name: asWritten(name, request) };
   if (said.max && MORE.test(plain)) return null;
   return isAll(text, AROUND, CHANGES, OUT_WORDS) ? said : null;
 }
+const NO_WISH = '(?:nao (?:quero|gostei|queria)|apag(?:a|ar|ue)|tir(?:a|ar|e)|limp(?:a|ar|e))';
+/** "Apaga o título", "não quero esse nome", and nothing else. */
+const UNNAMES = new RegExp(
+  `^(?:(?:nao|ah|hum|entao|pode|voce|robo|por favor) )*${NO_WISH} (?:mais )?(?:(?:d?o|d?ess?e|d?este|d?aquele) )?(?:titulo|nome)(?: (?:ai|dela|da atividade|nao|por favor|robo))*$`,
+  'u',
+);
 /** What changes in the one that waits. */
 function changed(request: string, known: Known, now: Draft): Action | null {
   const plain = plainV1(fluent(request));
+  if (UNNAMES.test(plain.replaceAll(/[^a-z\d]+/gu, ' ').trim()))
+    return { do: 'activity', ...NOTHING_SAID, name: NO_NAME };
   const said = saidOf(request.replace(RIGHTED, ''), known, now);
   if (!said) return null;
   const classes = classesAfter(said.classes, request, now);
