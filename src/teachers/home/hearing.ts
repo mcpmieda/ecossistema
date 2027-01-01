@@ -533,12 +533,13 @@ export type Hearing = Read & {
   /** What it sounds like, for whoever reads it next. */
   near: readonly string[];
 };
-/** Why the page is not sure of a request, and the words it stopped at, with no name in them: a class that is not
- * theirs, more than one thing it may have been, a piece that no grade takes, or nothing that reads the whole of it. */
+/** Why the page is not sure of a request, and the words of it, as they were heard: a class that is not theirs, more than
+ * one thing it may have been, a piece that no grade takes, or nothing that reads the whole of it. Who is known by the
+ * name is in them by the class and the number, and nobody that it only sounds like is told. */
 export type Unsure = { why: 'class' | 'alike' | 'piece' | 'whole'; words: string };
-export function unsureOf({ is, heard, alone: { isRead, reading }, near }: Hearing): Unsure | null {
+export function unsureOf({ is, heard, alone: { isRead, reading } }: Hearing): Unsure | null {
   if (heard.isLost) return { why: 'class', words: heard.label };
-  if (is !== 'sure') return { why: 'alike', words: near.join(' | ') };
+  if (is !== 'sure') return { why: 'alike', words: heard.said.masked };
   if (isRead) return null;
   const piece = typeof reading === 'object' && reading?.unread;
   return piece ? { why: 'piece', words: piece } : { why: 'whole', words: heard.said.masked };

@@ -87,6 +87,7 @@ const school = () => {
 
 let Portal: ComponentType<{ now: number; onLeave: () => void }>;
 const scrolled = vi.fn();
+const toTop = vi.fn();
 beforeAll(async () => {
   window.matchMedia = (query: string) =>
     ({
@@ -95,7 +96,7 @@ beforeAll(async () => {
       addEventListener: () => undefined,
       removeEventListener: () => undefined,
     }) as unknown as MediaQueryList;
-  window.scrollTo = () => undefined;
+  window.scrollTo = toTop as typeof window.scrollTo;
   window.scrollBy = scrolled as typeof window.scrollBy;
   Element.prototype.scrollIntoView = () => undefined;
   globalThis.ResizeObserver = class {
@@ -246,4 +247,30 @@ it('is kept once when it goes on after it was done: whole, with the page as it w
   // The next one is another.
   await say('abre o 9A');
   expect(told.at(-1)).toMatchObject({ text: 'abre o 9A', instead: null });
+});
+it('opens no other class for what is only a question', async () => {
+  await say('abre o 6A');
+  claude = { do: 'open', page: '', class: '9A', term: 3, lens: '', day: '' };
+  await say('aquele negócio é daquele jeito mesmo');
+  expect([asked.length, classNow()]).toEqual([1, '6A']);
+});
+it.each([
+  ['a class', 'abre o 8A'],
+  ['the page that is there', 'abre a sala'],
+  ['a trimester', 'abre o segundo trimestre'],
+  ['who needs help', 'mostra quem precisa de ajuda na sala'],
+  ['a student', 'deixa eu ver Davi'],
+  ['another page', 'abre as notas'],
+])('shows %s from the top, wherever the page was left', async (_, said) => {
+  toTop.mockClear();
+  await say(said);
+  expect(toTop).toHaveBeenCalledWith(0, 0);
+});
+it('leaves the page where it is for the grades that are said', async () => {
+  await say('abre as notas do 6A');
+  toTop.mockClear();
+  await say('na prova o 5 tirou 7');
+  await pass(2000);
+  expect(document.querySelector('.ta-answer strong')?.textContent).toMatch(/7,0/u);
+  expect(toTop).not.toHaveBeenCalled();
 });

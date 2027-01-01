@@ -9,6 +9,7 @@ import { hear, listener, NAMED } from '../hearing';
 import { isMoving, moveIn } from '../moves';
 import { workIn } from '../new-work/reading';
 import { toldOnScreen } from '../on-screen';
+import { pressIn } from '../press';
 import { isAsking } from '../questions';
 import { seatsIn } from '../seats/said';
 import { fluent } from '../speech';
@@ -34,6 +35,7 @@ export function actIn(text: string, { known, page, talk }: Then): ActV1 | null {
   const said = fluent(text);
   const isOfSomebody = () => listener(known, false).listen(text).said.masked.includes('{');
   if (moveIn(bare(said), isOfSomebody)) return 'move';
+  if (pressIn(bare(said))) return 'press';
   if (studentsInDay(said, known) ?? (known.seen && toldOnScreen(said, known.seen))) return 'say';
   const work = workIn([text], known, known.work ?? null);
   if (work) return work.do;
