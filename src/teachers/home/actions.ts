@@ -16,6 +16,7 @@ import {
 } from './answers';
 import { nameOf } from './measures';
 import { seatsTold } from './seats/plan';
+import { askedOfOne, isOfMany, partsCalled, planOf } from './many/plan';
 import { classIn, isOfStranger, NOTHING, partCalled, restOf, type Reading } from './understand';
 
 type Graded = { target: SchoolClass; people: ReturnType<typeof peopleOf>; doubt?: Told };
@@ -46,10 +47,32 @@ function gradedIn(action: ActionV1<'grade'>, known: Known, named: SchoolClass | 
   }));
   return { target, people, doubt: { line: 'De qual matéria?', cards } };
 }
+/** One grade for everybody, when it is of several classes, or when what it is for may be one of two; null when it is of one
+ * class and nothing is to be asked. */
+function gradeOfAll(
+  action: ActionV1<'grade'>,
+  known: Known,
+  named: SchoolClass | null,
+): Told | null {
+  const { part, when, marks, rest, class: label, classes = [] } = action;
+  const isNow = !Number(when) || when === String(known.termOf(known.group.id).id);
+  if (rest === null || marks.length || !isNow) return null;
+  // Everybody, in a class that nobody said nor sees, is nobody yet.
+  if (!part && !known.inSight && !named && !label && !classes.length)
+    throw new Unanswered('Diga a atividade e a turma: “3 para todo mundo em Jogos, no 6A”.');
+  if (!part) return null;
+  const isOfNamed = named !== null && !label && !classes.length;
+  const all = isOfNamed ? { ...action, class: nameOf(named) } : action;
+  const plan = isOfMany(all, known) ? planOf(all, known) : askedOfOne(all, known);
+  if (!plan) return null;
+  return 'rows' in plan ? { line: plan.line, many: plan } : plan;
+}
 /** The grades of a request, each in its place of the trimester in sight. */
 function gradesRead(action: ActionV1<'grade'>, known: Known, named: SchoolClass | null): Told {
   const { part: called, when, marks, rest, all, except, doubt } = action;
   if (doubt) return { line: '', unread: doubt.trim() };
+  const ofAll = gradeOfAll(action, known, named);
+  if (ofAll) return ofAll;
   const { target, people, doubt: asked } = gradedIn(action, known, named);
   if (asked) return asked;
   const term = known.termOf(target.id);
@@ -63,7 +86,8 @@ function gradesRead(action: ActionV1<'grade'>, known: Known, named: SchoolClass 
         },
       ],
     };
-  const part = called ? partCalled(called, term) : known.partOf(target);
+  const [exact] = action.exact ? partsCalled(called, term, true) : [];
+  const part = exact ?? (called ? partCalled(called, term) : known.partOf(target));
   if (called && !part)
     throw new Unanswered(`Não achei “${called}” no ${term.name} do ${nameOf(target)}.`);
   const numbersOf = ({ found }: (typeof people)[number]) =>

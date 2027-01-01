@@ -340,6 +340,7 @@ export function HomePortal({
       else go(to.page);
     },
     onSave: setMarks,
+    onSaveMany: marks.setManyMarks,
     onParts: setParts,
     lesson,
     student: studentId,

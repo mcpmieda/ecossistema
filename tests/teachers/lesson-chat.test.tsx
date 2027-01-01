@@ -97,6 +97,7 @@ function robot(page = 'notas') {
       onSeatsBack: undefined,
       onOpen: () => undefined,
       onSave: () => true,
+      onSaveMany: () => null,
       onBook: () => ({ line: '' }),
       onParts: () => undefined,
       onNear: () => undefined,
