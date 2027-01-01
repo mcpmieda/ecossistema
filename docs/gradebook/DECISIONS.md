@@ -4154,6 +4154,8 @@ no mesmo dia: "preciso que seja alunos reais [...]. Todas as funções do centro
   (`server/platform/test-year-v1.ts`). Tela, conta ou regra nova já vale nos dois, sem fazer nada.
 - **Cada aba está num ano só.** A página diz em cada pedido em que ano está; nunca é o navegador que diz sozinho. Assim, uma aba em
   teste nunca grava na escola, nem o contrário.
+- **O que é pago é da escola:** a chave da IA é uma só. O custo de cada pedido feito no teste entra no mesmo teto do mês e no mesmo "Gasto
+  no mês", no dia de verdade, e não some quando o teste é refeito. A contagem de pedidos continua separada.
 - **O ano escolhido no Centro fica** (responsável, 01/01/2027: "sempre que eu atualizo a tela ele volta ao ano normal. Veja essa
   persistência pra não ficar mudando assim. Em todo centro"). Vale para o de teste e para um ano anterior, naquele aparelho, até escolher
   outro ou sair da conta. Ficava só na aba, e o Chrome do Android apaga o que é da aba sempre que abre de novo. Quem está no ano em curso
@@ -4302,13 +4304,26 @@ uma aba só do OneDrive.
 - **O professor não entra na Microsoft de novo.** Quem fala com o OneDrive é o servidor, com a permissão que já lê as planilhas.
 - **Essa permissão alcança o OneDrive inteiro da Secretaria; o professor, só a pasta dele.** Quem escolhe a pasta é o servidor, pela conta que
   entrou. Em cada pedido ele confere, de pasta em pasta, que a origem e o destino estão dentro dela.
-- **A pasta só se liga sozinha quando não há dúvida:** compartilhada com a conta de um único professor, e com o nome dele. Pelo nome só, vira
-  sugestão no Centro, e a Secretaria confirma. Sem pasta, o portal diz isso e não abre nada.
+- **A pasta se liga sozinha assim que é criada,** quando tem o primeiro nome do professor ou o nome da conta dele (o que vem antes do @), sem
+  diferença de acento nem de maiúscula, e sem esperar o compartilhamento. Responsável, 01/01/2027: "Às vezes acontece de colocarmos o apelido
+  da pessoa, mas veja que no e-mail tem. O código pode 'desconfiar disso'. [...] Também preciso que o código faça esta ligação assim que a
+  pasta for criada de forma automática, e se tiver sido um erro, nós mesmos podemos mudar no centro." Substitui a regra da manhã do mesmo
+  dia, que pedia o compartilhamento. Só vale para uma combinação única, uma pasta para um professor: com dois candidatos, ou com o nome só no
+  meio do nome da pessoa, vira sugestão. O que a Secretaria ligou ou desligou no Centro vale mais que a regra, pasta de alguém nunca troca de
+  dono sozinha, e conta desativada ou fora do grupo não recebe. Cada ligação aparece em "O que mudou". Sem pasta, o portal diz isso e não
+  abre nada.
+- **Quem sai da escola:** a pasta que fica com o nome dele na pasta dos professores pode se ligar a um professor novo de mesmo nome. Por isso
+  ela vai para PROFESSORES ANTIGOS, como já é o costume.
 - **Excluir no portal manda para a lixeira do portal,** de onde o professor restaura. "Apagar de vez" vai para a lixeira da Microsoft, que
-  ainda guarda por um tempo. O robô nunca apaga de vez.
+  ainda guarda por um tempo. O robô nunca apaga de vez. O que passa de 30 dias na lixeira do portal vai sozinho para a da Microsoft, e a
+  tela diz quantos dias faltam (responsável, 01/01/2027).
+- **Baixar uma pasta inteira** num arquivo .zip, até 1 GB e 500 arquivos de uma vez (responsável, 01/01/2027).
 - **"Compartilhados com você"** mostra o que o OneDrive da Secretaria compartilha com a conta de cada um, conferido com a Microsoft em cada
   pedido. No portal é só para ver, baixar e copiar; para mudar, a pessoa abre no Word ou no Excel com a própria conta.
 - **Mostrar a todos** é do Centro, só depois de escolhida a pasta dos professores, e nunca uma pasta que tenha as deles ou a lixeira.
+  **Nela os professores também enviam e criam** (responsável, 01/01/2027, sobre a NUVEM DOS PROFESSORES: "Ver e usar. Eles mandam coisas lá
+  também"). Para ninguém perder arquivo, cada um renomeia, move e exclui só o que ele mesmo pôs ali pelo portal, e o robô segue a mesma
+  regra; do resto, vê, baixa e copia. Uma pasta dele com algo de outra pessoa dentro não sai do lugar.
 - **Enviar a outro professor** vale só dentro do portal: nenhum compartilhamento do OneDrive muda. Quem recebe vê, baixa e copia.
 - **O robô pede licença para tudo que muda um arquivo,** mostra antes o que vai mudar, e dá para desfazer. O que está escrito num arquivo nunca
   é ordem para ele.
@@ -4333,6 +4348,7 @@ vem em ordem alfabética na sala 3d. A partir do primeiro reposicionamento, já 
 - **A ordem** é a alfabética, e não mais a da chamada, até a primeira mudança. Depois dela, aluno novo ocupa a primeira carteira livre, e
   ninguém sai do lugar.
 - Escolher outros padrinhos não mexe no mapa.
+- **Cada troca fica no histórico da turma,** com quem trocou e quando (`gradebook-simplified/0053`).
 
 ## BN-DEC-197 - O robô muda aluno de cadeira, com o sim do padrinho
 
@@ -4381,6 +4397,21 @@ Muda a BN-DEC-193, que dizia que ele não fala.
 - **Turmas e salas, no celular:** o nome da turma fica parado à esquerda enquanto a tabela desliza.
 - **Bateria do GitHub:** o PostgreSQL de teste passa da porta 55432 para a 15432. A antiga estava na faixa que o sistema sorteia para outros
   programas, e às vezes já vinha ocupada. Nenhum teste mudou.
+
+## BN-DEC-202 - Sábado letivo na Semana e calendário do ano no Portal do Professor
+
+**Responsável, 01/01/2027,** sobre onde o professor vê o sábado letivo: "Mostra na agenda. No calendário da semana e em algum lugar ou botão onde
+consiga ver o ano todo."
+
+- **Na Semana,** o sábado só aparece quando é letivo. Como o horário dele não está no sistema, a tela diz isso e não inventa aula.
+- **No calendário do ano,** sábado letivo, feriado, recesso e dia sem aula têm cor e nome escrito, junto com os trimestres e as atividades do
+  professor. Tocar num dia abre a semana dele.
+- **Vale o calendário cadastrado no Centro,** nunca uma lista fixa. Ano sem calendário: a tela diz que ainda não foi cadastrado.
+- **A Agenda, no mesmo dia, com as palavras dele:** "Arrastando aqui, a linha de datas, o professor consegue ver as datas anteriores e posteriores
+  como se estivessem em uma linha contínua. Coloque em algum lugar o botão hoje, para ele voltar rapidamente ao hoje." Tocar na data abre "um
+  calendário no nosso estilo pra escolher a data", o prazo do trimestre fica ao lado dela e as setas têm mais espaço para o dedo. Dia passado é
+  só para ver.
+- Visto e aprovado por ele no computador e no celular: "Ficou boa".
 
 ## BN-DEC-204 - O botão "Ano" no Portal do Professor
 

@@ -34,6 +34,7 @@ import {
 } from '../school';
 import { subjectName } from '../subjects';
 import type { BookingsState } from './bookings';
+import type { Waiting } from './correction';
 import type { Counted, Draws, OfClasses, Seen } from './living/drawn';
 import {
   begun,
@@ -91,6 +92,8 @@ export type Known = {
   partOf: (group: SchoolClass) => Part | undefined;
   /** The new activity that waits in its card: what is asked next is first of it. */
   work?: Draft | null;
+  /** The grades that wait for a yes: what is asked next may put them right. */
+  waiting?: Waiting | null;
   /** The robot answers out loud. */
   isAloud?: boolean;
   /** How the class in sight sits now, also before the school has it. */
@@ -1305,7 +1308,7 @@ function lessonDayTold(day: number, { at, rooms, where, lessonsOf, usual }: Aske
   const seen = rooms ? inSchool(groups) : null;
   if (hasSchool(isoOf(that)))
     return { line: `${when}, ${has}.${lost}`, ...(seen ?? (first && inWeek(isoOf(that)))) };
-  const reason = SCHOOL.daysOff.get(isoOf(that));
+  const reason = SCHOOL.daysOff.get(isoOf(that))?.text;
   const why = reason ? ` (${reason})` : '';
   return { line: `${when}, não há aula${why}. No horário normal, ${has}.${lost}`, ...seen };
 }

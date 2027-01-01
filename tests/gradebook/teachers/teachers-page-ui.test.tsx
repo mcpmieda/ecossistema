@@ -41,6 +41,8 @@ const group = (id: string, code: string, subject: string, code_: string) => ({
 });
 let panel: TeachersPanelV1;
 let sent: TeachersPanelChangeV1[];
+/** How the school answers a change, when it does not take it. */
+let refusesWith: number | null;
 let history: { asked: URLSearchParams; answer: () => Response }[];
 /** What is asked of the requests to the robot, and each page of them. */
 let wanted: URLSearchParams[];
@@ -52,7 +54,7 @@ beforeEach(() => {
   scope.now = { year: 2027, failure: null };
   sent = [];
   history = [];
-  [wanted, pages, readied] = [[], [], 0];
+  [wanted, pages, readied, refusesWith] = [[], [], 0, null];
   panel = {
     year: 2027,
     open: true,
@@ -140,7 +142,10 @@ beforeEach(() => {
       const next = history.shift();
       return next ? next.answer() : Response.json([]);
     }
-    if (init?.method === 'POST') sent.push(JSON.parse(String(init.body)) as TeachersPanelChangeV1);
+    if (init?.method === 'POST') {
+      if (refusesWith) return new Response(null, { status: refusesWith });
+      sent.push(JSON.parse(String(init.body)) as TeachersPanelChangeV1);
+    }
     return Response.json(panel);
   });
 });
@@ -173,7 +178,16 @@ it('links a teacher of the Smecel only when told to, and undoes the link after a
   await user.click(screen.getByRole('button', { name: 'Ligar' }));
   expect(sent).toEqual([{ operation: 'link', code: '103', oid: CECILIA }]);
 
+  // Deleted and made again, her account is another one, and the link is of the one there was.
   cleanup();
+  const { smecel } = panel;
+  panel = { ...panel, smecel: smecel.map((item) => ({ ...item, oid: item.oid ?? 'de-antes' })) };
+  await open('professores', 'CECILIA DE BARROS LIMA');
+  expect(screen.getByRole('button', { name: /Conta de CECILIA/u })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: /Conta de HELENA/u })).toBeNull();
+
+  cleanup();
+  panel = { ...panel, smecel };
   panel = { ...panel, smecel: panel.smecel.map((item) => ({ ...item, oid: item.oid ?? CECILIA })) };
   await open('professores', 'Cecília Barros');
   // Helena has the same name on both sides: that link would be made again by itself.
@@ -289,10 +303,25 @@ it('has the godparents of a class chosen among its teachers, three at most, all 
       {
         operation: 'godparents',
         classId: '1',
+        before: [of('Dalva Nunes')],
         oids: ['Dalva Nunes', 'Ana Reis', 'Caio Prado'].map(of),
       },
     ]),
   );
+  expect(screen.queryByRole('alert')).toBeNull();
+  // Somebody else chose first: what they chose is what is seen, and whoever asked knows it there.
+  refusesWith = 409;
+  panel = {
+    ...panel,
+    classes: [{ ...panel.classes[0]!, godparents: [of('Bruno Alves')] }],
+  };
+  await user.click(screen.getByRole('button', { name: /Padrinhos do 6A/u }));
+  await user.click(screen.getByRole('option', { name: 'Ana Reis' }));
+  await user.keyboard('{Escape}');
+  expect((await screen.findByText(/^Não salvo/u)).closest('li')!.textContent).toMatch(
+    /^6A.*Bruno/u,
+  );
+  expect(screen.getByText(/Outra pessoa pode ter mudado/u)).toBeTruthy();
 });
 
 it('has no deadlines in a year of workbooks: they would do nothing', async () => {
@@ -417,14 +446,18 @@ describe('what the school teaches the robot', () => {
     const read = fetch;
     vi.stubGlobal('fetch', async (address: string, init?: RequestInit) => {
       if (init?.method !== 'POST') return read(address, init);
-      const { operation: _, ...now } = JSON.parse(String(init.body)) as Extract<
+      const asked = JSON.parse(String(init.body)) as Extract<
         TeachersPanelChangeV1,
-        { operation: 'assistant' }
+        { operation: 'assistant' | 'lessons' }
       >;
-      sent.push({ operation: 'assistant', ...now });
+      sent.push(asked);
       await new Promise<void>((done) => answers.push(done));
       if (isAway) return new Response(null, { status: 503 });
-      panel = { ...panel, assistant: { ...panel.assistant, ...now } };
+      const { lessons: now } = panel.assistant;
+      if (asked.operation === 'lessons' && asked.before !== now)
+        return new Response(null, { status: 409 });
+      const { operation: _, ...changed } = asked;
+      panel = { ...panel, assistant: { ...panel.assistant, ...changed } };
       return Response.json(panel);
     });
     return open('assistente', 'Ensinar o robô');
@@ -443,7 +476,7 @@ describe('what the school teaches the robot', () => {
     // Nothing else waits for it.
     await user.click(screen.getByRole('switch', { name: 'Reservar' }));
     expect(screen.getByRole<HTMLInputElement>('switch', { name: 'Reservar' }).checked).toBe(false);
-    expect(sent).toEqual([{ operation: 'assistant', lessons: `${CARD}\n${PROVA}` }]);
+    expect(sent).toEqual([{ operation: 'lessons', before: PROVA, lessons: `${CARD}\n${PROVA}` }]);
     answers.shift()!();
     await screen.findByText('Salvo');
     // One change after the other: the answer to the first would undo the second.
@@ -462,6 +495,19 @@ describe('what the school teaches the robot', () => {
     expect(rules()).toEqual([PROVA]);
     expect(box().value).toBe(CARD);
   });
+  it('takes nothing away that was taught in another window', async () => {
+    const user = await begin(PROVA);
+    panel = { ...panel, assistant: { ...panel.assistant, lessons: `${CARD}\n${PROVA}` } };
+    await user.type(box(), 'AV2 é o Simulado.');
+    await user.click(screen.getByRole('button', { name: 'Ensinar' }));
+    answers.shift()!();
+    expect(await screen.findByText(/Outra pessoa pode ter mudado/u)).toBeTruthy();
+    expect(rules()).toEqual([CARD, PROVA]);
+    await user.click(screen.getByRole('button', { name: 'Ensinar' }));
+    answers.shift()!();
+    await screen.findByText('Salvo');
+    expect(rules()).toEqual(['AV2 é o Simulado.', CARD, PROVA]);
+  });
   it('is put right where it is, or taken away once the school says yes', async () => {
     const user = await begin(`${CARD}\n${PROVA}`);
     await user.click(screen.getByRole('button', { name: `Mudar a regra: ${PROVA}` }));
@@ -476,19 +522,22 @@ describe('what the school teaches the robot', () => {
     expect(sent).toHaveLength(1);
     await say(user, 'Tirar');
     await waitFor(() => expect(rules()).toEqual(['AV1 é o Teste.']));
-    expect(sent.at(-1)).toEqual({ operation: 'assistant', lessons: 'AV1 é o Teste.' });
+    expect(sent.at(-1)).toMatchObject({ operation: 'lessons', lessons: 'AV1 é o Teste.' });
   });
 });
 
+const OFFICE = '99999999-9999-4999-8999-999999999999';
+const LEFT = '88888888-8888-4888-8888-888888888888';
 it('shows what a teacher asked of the robot, who understood it and for how much', async () => {
   panel = {
     ...panel,
     assistant: {
       ...panel.assistant,
       used: [
-        { oid: HELENA, free: 3, claude: 1, nobody: 0, spent: 0.0026 },
+        { oid: HELENA, name: 'Helena Duarte', free: 3, claude: 1, nobody: 0, spent: 0.0026 },
         // Only with something kept of the months before.
-        { oid: '99999999-9999-4999-8999-999999999999', free: 0, claude: 0, nobody: 0, spent: 0 },
+        { oid: OFFICE, name: null, free: 0, claude: 0, nobody: 0, spent: 0 },
+        { oid: LEFT, name: 'Rui Prado', free: 1, claude: 0, nobody: 0, spent: 0 },
       ],
     },
   };
@@ -521,7 +570,9 @@ it('shows what a teacher asked of the robot, who understood it and for how much'
   };
   pages = [[line, paper], []];
   const user = await open('assistente', 'Quem usou');
-  expect(screen.getByText('75% grátis')).toBeTruthy();
+  expect(screen.getByText('80% grátis')).toBeTruthy();
+  // No teacher any more, and still somebody.
+  expect(screen.getByRole('button', { name: /Rui Prado.*1 pedido/u })).toBeTruthy();
   expect(screen.getByRole('button', { name: /Administração.*Nada neste mês/u })).toBeTruthy();
   await user.click(screen.getByRole('button', { name: /Helena Duarte.*4 pedidos · 75% grátis/u }));
   const asked = (await screen.findByText('quem melhorou mais')).closest('li')!;
@@ -646,6 +697,10 @@ describe('the record of a teacher', () => {
     await waitFor(() =>
       expect(sent).toEqual([{ operation: 'access', oid: HELENA, access: false }]),
     );
+    // On a phone the record hides the page, and what the page says.
+    refusesWith = 503;
+    await user.click(button(record, 'Tirar o acesso'));
+    expect(await within(record).findByText(/A mudança não foi salva/u)).toBeTruthy();
   });
 
   it('shows only what this teacher typed', async () => {

@@ -14,8 +14,8 @@ beforeAll(() => {
     invented({
       classes: CODES.map((code, at) => ({ ...first!, id: String(at + 1), classId: code, code })),
       daysOff: [
-        { day: '2027-04-21', text: 'Tiradentes' },
-        { day: '2027-04-23', text: null },
+        { day: '2027-04-21', kind: 'feriado', text: 'Tiradentes' },
+        { day: '2027-04-23', kind: 'evento', text: null },
       ],
       saturdays: ['2027-03-20'],
     }),

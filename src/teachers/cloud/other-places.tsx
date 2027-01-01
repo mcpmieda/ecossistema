@@ -2,6 +2,7 @@ import { Avatar, Button } from '@heroui/react';
 import { ExternalLink, RotateCcw, School, Trash2, X } from 'lucide-react';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import {
+  CLOUD_BIN_DAYS_V1,
   CLOUD_ONEDRIVE_V1,
   type CloudDroppedV1,
   type CloudItemV1,
@@ -200,6 +201,13 @@ export function SharedPage({
   );
 }
 
+const DAY_MS = 86_400_000;
+/** In how many days it leaves the bin by itself. */
+function leavesText(at: string): string {
+  const days = Math.ceil((Date.parse(at) + CLOUD_BIN_DAYS_V1 * DAY_MS - Date.now()) / DAY_MS);
+  if (days <= 1) return 'sai da lixeira em 1 dia';
+  return `sai da lixeira em ${days} dias`;
+}
 /** What the teacher deleted here, until it goes back or goes for good. */
 export function BinPage({ onTell }: Readonly<{ onTell: (line: string) => void }>) {
   const { found, why, read } = useRead<readonly CloudDroppedV1[]>(readBin);
@@ -229,7 +237,10 @@ export function BinPage({ onTell }: Readonly<{ onTell: (line: string) => void }>
   return (
     <div className="nv-places-in">
       <div className="nv-bar">
-        <p>{found.length === 1 ? '1 item' : `${found.length} itens`}</p>
+        <p>
+          {found.length === 1 ? '1 item' : `${found.length} itens`}. Cada um sai sozinho depois de{' '}
+          {CLOUD_BIN_DAYS_V1} dias.
+        </p>
         <Button size="sm" variant="secondary" onPress={() => void act('restore', found)}>
           Restaurar tudo
         </Button>
@@ -249,7 +260,7 @@ export function BinPage({ onTell }: Readonly<{ onTell: (line: string) => void }>
                   {[
                     from === null ? null : `estava em ${from || 'Meus arquivos'}`,
                     sizeText(item.size),
-                    at && whenText(at),
+                    at && leavesText(at),
                   ]
                     .filter(Boolean)
                     .join(', ')}

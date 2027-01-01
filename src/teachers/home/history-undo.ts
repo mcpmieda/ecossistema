@@ -134,6 +134,7 @@ export function undoOf(change: ClassChangeV1, here: Here, history: ClassHistoryV
     // Those are the office's.
     case 'release':
     case 'room':
+    case 'godparents':
       return null;
   }
 }

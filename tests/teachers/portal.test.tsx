@@ -27,6 +27,7 @@ import type {
   ClassHistoryV1,
   TeachersPortalAnswerV1,
   TeachersPortalChangeV1,
+  TeachersPortalV1,
 } from '../../shared/teachers/portal-v1';
 
 // Neither the robot nor the school is drawn here: there is no 3D in the page of a test.
@@ -536,7 +537,7 @@ describe('the robot’s field', () => {
       fireEvent.change(box(), { target: { value: 'qual a média da prova?' } });
       leave(true);
       leave(false);
-      expect(said()).toMatch(/^1 nota do 6A/u);
+      expect(said()).toMatch(/^Breno Figueira 8,0/u);
       expect(box().value).toBe('qual a média da prova?');
     });
     it('waits when it came with the page out of sight', async () => {
@@ -687,6 +688,41 @@ describe('the robot’s field', () => {
     await screen.findByText(/^Ouvi “.*mas não pareceu para mim/u, {}, { timeout: 6000 });
     await act(async () => void fireEvent.click(screen.getByLabelText('Desligar o ao vivo')));
     expect(asked).toHaveLength(0);
+  }, 20_000);
+  const bar = () => document.querySelector('.ta-answer strong')?.textContent;
+  it('puts a grade right with the microphone held, and nobody else has to read it', async () => {
+    asked.length = 0;
+    open('notas');
+    await speak('na prova o 26 tirou 7');
+    await vi.waitFor(() => expect(bar()).toBe('Breno Figueira 7,0'), 3000);
+    await speak('não foi o 27');
+    await vi.waitFor(() => expect(bar()).toBe('Camila Figueira 7,0'), 3000);
+    await speak('grava');
+    await vi.waitFor(() => expect(sent).toHaveLength(1), 3000);
+    expect(sent[0]).toMatchObject({ marks: [{ student: '1027', to: 7 }] });
+    expect(asked).toHaveLength(0);
+  });
+  it('puts a grade right live too', async () => {
+    asked.length = 0;
+    vi.stubGlobal('AudioContext', class {});
+    open('notas');
+    await ask('voz ao vivo');
+    await screen.findByLabelText('Pausar');
+    const heard: string[] = [];
+    const hears = (said: string) =>
+      act(async () => {
+        heard.push(said);
+        const results = heard.map((transcript) =>
+          Object.assign([{ transcript }], { isFinal: true }),
+        );
+        ears.onresult({ resultIndex: heard.length - 1, results });
+      });
+    await hears('na prova o 26 tirou 7');
+    await vi.waitFor(() => expect(bar()).toBe('Breno Figueira 7,0'), 6000);
+    await hears('não foi o 27');
+    await vi.waitFor(() => expect(bar()).toBe('Camila Figueira 7,0'), 6000);
+    await act(async () => void fireEvent.click(screen.getByLabelText('Desligar o ao vivo')));
+    expect([asked.length, sent.length]).toEqual([0, 0]);
   }, 20_000);
   it('takes out loud a yes, a no or the name of what it asks about', async () => {
     asked.length = 0;
@@ -901,9 +937,11 @@ describe('the robot’s field', () => {
     open('notas');
     // Another grade, and back to the one that is there.
     await ask('na prova o 1 tirou 8');
-    await screen.findByText('Mudar Alana de 3,0 para 8,0?');
+    await screen.findByText('Mudar Alana Barreto de 3,0 para 8,0?');
     await ask('na prova o 1 tirou 3');
-    await vi.waitFor(() => expect(screen.queryByText(/^Mudar Alana de 3,0 para 8/u)).toBeNull());
+    await vi.waitFor(() =>
+      expect(screen.queryByText(/^Mudar Alana Barreto de 3,0 para 8/u)).toBeNull(),
+    );
     fireEvent.click(await screen.findByRole('button', { name: 'Gravar' }));
     expect(await screen.findByText('Essas notas já estavam lançadas.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Desfazer' })).toBeNull();
@@ -956,12 +994,31 @@ describe('the robot’s field', () => {
       expect(JSON.stringify({ ...request, text: '' })).not.toMatch(/alana|breno|camila|helena/iu);
       expect(sent).toHaveLength(0);
     });
+    it('tells it the grades that wait, with nobody’s name, and takes out who it says', async () => {
+      const bar = () => document.querySelector('.ta-answer strong')?.textContent;
+      open('notas');
+      await ask('na prova o 26 tirou 7');
+      await vi.waitFor(() => expect(bar()).toBe('Breno Figueira 7,0'));
+      answers({
+        ...GRADE,
+        part: '',
+        marks: [
+          { who: '6A:26', value: 'tirar' },
+          { who: '6A:27', value: 7 },
+        ],
+      });
+      await ask('ih falei o nome errado, essa aí era da Camila Figueira');
+      await vi.waitFor(() => expect(bar()).toBe('Camila Figueira 7,0'));
+      const told = asked[0]!.now.at(-1);
+      expect(told).toBe('Notas que esperam o sim, em Prova e ainda sem gravar: {6A:26} 7,0.');
+      expect(sent).toHaveLength(0);
+    });
     it('takes a grade to the class of whoever was named, whatever is in sight', async () => {
       answers({ ...GRADE, marks: [{ who: '9A:29', value: 7 }] });
       open('notas');
       await ask('o último da chamada do nono merece sete na prova');
       await screen.findByRole('button', { name: 'Gravar' });
-      expect(document.querySelector('.ta-answer strong')?.textContent).toBe('1 nota do 9A');
+      expect(document.querySelector('.ta-answer strong')?.textContent).toBe('Elisa Figueira 7,0');
       expect(document.querySelector('.ts-sheet h1')?.textContent).toMatch(/^9A/u);
     });
     it('answers a question, and says when the requests are over', async () => {
@@ -1155,6 +1212,8 @@ describe('the robot’s field', () => {
   });
 
   describe('with grades that were said', () => {
+    const TWO = 'Breno Figueira 8,0 e Camila Figueira 7,0';
+    const THREE = 'Breno Figueira 8,0, Camila Figueira 7,0 e Davi Figueira 5,0';
     const waiting = () => document.querySelector('.ta-answer strong')?.textContent;
     const press = (name: string) =>
       act(async () => void fireEvent.click(screen.getByRole('button', { name })));
@@ -1184,18 +1243,98 @@ describe('the robot’s field', () => {
     });
     it('answers what is asked while grades wait, and changes none of them', async () => {
       open('notas');
-      await say('na prova o 2 tirou 8', 'Mudar Breno de 7,0 para 8,0?');
+      await say('na prova o 2 tirou 8', 'Mudar Breno Barreto de 7,0 para 8,0?');
       await ask('o 2 tirou 7 na prova?');
       expect(await screen.findByText('Sim, Breno tem 7,0 em Prova.')).toBeTruthy();
       await press('Fechar');
-      expect(waiting()).toBe('Mudar Breno de 7,0 para 8,0?');
+      expect(waiting()).toBe('Mudar Breno Barreto de 7,0 para 8,0?');
+    });
+    /** Each grade that went to the school. */
+    const wentIn = async () => {
+      await press('Gravar');
+      await vi.waitFor(() => expect(sent).toHaveLength(1), 3000);
+      return (sent[0] as Extract<TeachersPortalChangeV1, { operation: 'marks' }>).marks.map(
+        ({ student, to }) => `${student}=${to}`,
+      );
+    };
+    it.each([
+      ['não, era o 27', 'Camila Figueira 7,0', ['1027=7']],
+      ['não, foi a Camila Figueira', 'Camila Figueira 7,0', ['1027=7']],
+      ['errei, é a Camila Figueira', 'Camila Figueira 7,0', ['1027=7']],
+      ['não, foi o 27 que tirou oito', 'Camila Figueira 8,0', ['1027=8']],
+      ['e foi oito e meio', 'Breno Figueira 8,5', ['1026=8.5']],
+      ['foi o 27 também', 'Breno Figueira 7,0 e Camila Figueira 7,0', ['1026=7', '1027=7']],
+    ])('takes a grade from who it was not: %s', async (said, now, marks) => {
+      asked.length = 0;
+      open('notas');
+      await say('na prova o 26 tirou 7', 'Breno Figueira 7,0');
+      await say(said, now);
+      expect(await wentIn()).toEqual(marks);
+      expect(asked).toHaveLength(0);
+    });
+    it('puts right only the last one that was said, or who is named, and not the others', async () => {
+      open('notas');
+      await say('na prova o 26 tirou 8', 'Breno Figueira 8,0');
+      await say('o 27 tirou 7', TWO);
+      await say('não, foi o 28', 'Breno Figueira 8,0 e Davi Figueira 7,0');
+      await say('não, o 26 foi 6', 'Breno Figueira 6,0 e Davi Figueira 7,0');
+      expect(await wentIn()).toEqual(['1026=6', '1028=7']);
+    });
+    it('asks who leaves when it may be either, and saves none before', async () => {
+      open('notas');
+      await say('na prova o 26 tirou 8 e o 27 tirou 7', TWO);
+      await ask('não, foi o 28');
+      expect(await screen.findByText('Quem sai, para Davi Figueira entrar?')).toBeTruthy();
+      await ask('grava');
+      expect(screen.getByText('Quem sai, para Davi Figueira entrar?')).toBeTruthy();
+      expect(sent).toEqual([]);
+      await say('a Camila', 'Breno Figueira 8,0 e Davi Figueira 7,0');
+      expect(await wentIn()).toEqual(['1026=8', '1028=7']);
+    });
+    it.each([
+      ['sim', 'Davi Figueira 5,0', ['1028=5']],
+      ['não', 'Breno Figueira 7,0 e Davi Figueira 5,0', ['1026=7', '1028=5']],
+    ])(
+      'asks whether the one before leaves, after a no with another grade: %s',
+      async (reply, now, marks) => {
+        open('notas');
+        await say('na prova o 26 tirou 7', 'Breno Figueira 7,0');
+        await ask('não, o 28 tirou 5');
+        expect(await screen.findByText('Tiro a nota de Breno Figueira?')).toBeTruthy();
+        await ask('grava');
+        expect(sent).toEqual([]);
+        await say(reply, now);
+        expect(await wentIn()).toEqual(marks);
+      },
+    );
+    it('takes one more grade with no no before it', async () => {
+      open('notas');
+      await say('na prova o 26 tirou 7', 'Breno Figueira 7,0');
+      await say('o 28 tirou 5', 'Breno Figueira 7,0 e Davi Figueira 5,0');
+    });
+    it('still asks which of them, when more than one is called so, and who it was not is out', async () => {
+      open('notas');
+      await say('na prova o 26 tirou 7', 'Breno Figueira 7,0');
+      await ask('não, foi a Camila');
+      expect(await screen.findByText('Qual Camila tirou 7,0?')).toBeTruthy();
+      expect(document.querySelector('.tr-field[data-waiting]')).toBeNull();
+      await say('Camila Figueira', 'Camila Figueira 7,0');
+      expect(await wentIn()).toEqual(['1027=7']);
+    });
+    it('gives up on one alone, and can have it back', async () => {
+      open('notas');
+      await say('na prova o 26 tirou 8 e o 27 tirou 7', TWO);
+      await ask('tira a Camila Figueira');
+      expect(await screen.findByText('Tirei a nota de Camila Figueira.')).toBeTruthy();
+      await press('Desfazer');
+      expect(waiting()).toBe(TWO);
     });
     it('goes back from the last grade it saved to the one before, and not to none', async () => {
       open('notas');
       const field = () => document.querySelector('.ta-answer')!.textContent;
       for (const [grade, asks] of [
-        ['7', '1 nota do 6A'],
-        ['8', 'Mudar Camila de 7,0 para 8,0?'],
+        ['7', 'Camila Figueira 7,0'],
+        ['8', 'Mudar Camila Figueira de 7,0 para 8,0?'],
       ] as const) {
         await say(`na prova o 27 tirou ${grade}`, asks);
         await press('Gravar');
@@ -1208,18 +1347,18 @@ describe('the robot’s field', () => {
     });
     it('gives back the grades that were given up on by mistake', async () => {
       open('notas');
-      await say('na prova o 2 tirou 8', 'Mudar Breno de 7,0 para 8,0?');
+      await say('na prova o 2 tirou 8', 'Mudar Breno Barreto de 7,0 para 8,0?');
       await ask('descarta');
       expect(await screen.findByText('1 nota descartada.')).toBeTruthy();
       await press('Desfazer');
-      expect(waiting()).toBe('Mudar Breno de 7,0 para 8,0?');
+      expect(waiting()).toBe('Mudar Breno Barreto de 7,0 para 8,0?');
     });
     it('asks whether to change the grade that is there, and only then does', async () => {
       open('notas');
       await ask('o 2 tirou 8 na prova?');
       await screen.findByText('Não, Breno tem 7,0 em Prova.');
       await press('Mudar para 8,0');
-      await vi.waitFor(() => expect(waiting()).toBe('Mudar Breno de 7,0 para 8,0?'));
+      await vi.waitFor(() => expect(waiting()).toBe('Mudar Breno Barreto de 7,0 para 8,0?'));
       expect(sent).toEqual([]);
       await press('Gravar');
       await vi.waitFor(() => expect(sent).toHaveLength(1), 3000);
@@ -1232,7 +1371,7 @@ describe('the robot’s field', () => {
       expect([location.hash, waiting()]).toEqual(['#sala', '28 notas do 6A']);
       await press('Descartar');
       await go('hoje');
-      await say('6A: na prova o 26 tirou 8 e o 27 tirou 7', '2 notas do 6A');
+      await say('6A: na prova o 26 tirou 8 e o 27 tirou 7', TWO);
       expect(location.hash).toBe('#sala');
       // Who is in the room already stays there, as many as they are.
       await say('todo mundo tirou 5 na prova', '28 notas do 6A');
@@ -1254,7 +1393,7 @@ describe('the robot’s field', () => {
     });
     it('takes a yes for what it asks, and not for the grades that wait', async () => {
       open('notas');
-      await say('na prova o 26 tirou 8 e o 27 tirou 7', '2 notas do 6A');
+      await say('na prova o 26 tirou 8 e o 27 tirou 7', TWO);
       await speak('Quem não fez a prova no norma água?');
       await screen.findByText('Você quis dizer?', {}, { timeout: 3000 });
       await speak('Sim.');
@@ -1264,21 +1403,21 @@ describe('the robot’s field', () => {
     });
     it('waits with them, whatever else happens, until the teacher says yes', async () => {
       open('notas');
-      await say('na prova o 26 tirou 8 e o 27 tirou 7', '2 notas do 6A');
+      await say('na prova o 26 tirou 8 e o 27 tirou 7', TWO);
       // Another page, a request that is not understood and its closing, and the Esc key.
       await go('semana');
-      expect(waiting()).toBe('2 notas do 6A');
+      expect(waiting()).toBe(TWO);
       await ask('não, o 28 tirou');
       fireEvent.click(await screen.findByLabelText('Fechar'));
       fireEvent.keyDown(screen.getByLabelText('Peça ao portal'), { key: 'Escape' });
-      expect(waiting()).toBe('2 notas do 6A');
+      expect(waiting()).toBe(TWO);
       await go('notas');
       // "Não" with a grade is one more grade, and not a no.
-      await say('o 28 tirou 5', '3 notas do 6A');
+      await say('o 28 tirou 5', THREE);
       // The page closes and opens again.
       cleanup();
       open('notas');
-      expect(waiting()).toBe('3 notas do 6A');
+      expect(waiting()).toBe(THREE);
       expect(sent).toEqual([]);
       await press('Gravar');
       await vi.waitFor(() => expect(sent).toHaveLength(1), 3000);
@@ -1293,19 +1432,19 @@ describe('the robot’s field', () => {
     });
     it('stays with them, and only says what is asked of another class', async () => {
       open('notas');
-      await say('na prova o 26 tirou 8', '1 nota do 6A');
+      await say('na prova o 26 tirou 8', 'Breno Figueira 8,0');
       await ask('como está o Breno Barreto do 8A?');
       expect(await screen.findByText(/^Breno Barreto \(8A\): /u)).toBeTruthy();
       expect(document.querySelector('.ts-sheet h1')!.textContent).toMatch(/^6A/u);
       fireEvent.click(screen.getByLabelText('Fechar'));
-      expect(waiting()).toBe('1 nota do 6A');
+      expect(waiting()).toBe('Breno Figueira 8,0');
     });
     describe('before the school opens, which is another page', () => {
       const asks =
         /^O 8A fica na sala 8\. Antes de abrir o mapa, quer gravar ou descartar as 2 notas/u;
       const askRoom = async () => {
         open('notas');
-        await say('na prova o 26 tirou 8 e o 27 tirou 7', '2 notas do 6A');
+        await say('na prova o 26 tirou 8 e o 27 tirou 7', TWO);
         await ask('qual é a sala do 8A?');
         expect(await screen.findByText(asks)).toBeTruthy();
         expect([location.hash, sent]).toEqual(['#notas', []]);
@@ -1338,7 +1477,7 @@ describe('the robot’s field', () => {
       it.each(['não', 'deixa pra lá', 'cancela'])('keeps them waiting, there: %s', async (none) => {
         await askRoom();
         await ask(none);
-        await vi.waitFor(() => expect(waiting()).toBe('2 notas do 6A'));
+        await vi.waitFor(() => expect(waiting()).toBe(TWO));
         expect([location.hash, sent]).toEqual(['#notas', []]);
       });
       it('has the rooms lit until something out of it is touched', async () => {
@@ -1358,7 +1497,7 @@ describe('the robot’s field', () => {
       });
       it('stays with the one that cannot be saved as it is', async () => {
         open('notas');
-        await say('na prova o 26 tirou 8 e o 27 tirou 70', '1 nota do 6A');
+        await say('na prova o 26 tirou 8 e o 27 tirou 70', 'Breno Figueira 8,0');
         await ask('onde fica o 8A?');
         await screen.findByText(/quer gravar ou descartar as 2 notas/u);
         await press('Gravar');
@@ -1369,11 +1508,11 @@ describe('the robot’s field', () => {
     });
     it('does not mix them with those of another assessment', async () => {
       open('notas');
-      await say('na prova o 26 tirou 8', '1 nota do 6A');
+      await say('na prova o 26 tirou 8', 'Breno Figueira 8,0');
       await ask('simulado: o 27 tirou 4');
       expect(await screen.findByText(/grave ou descarte as notas de Prova do 6A/u)).toBeTruthy();
       fireEvent.click(screen.getByLabelText('Fechar'));
-      expect(waiting()).toBe('1 nota do 6A');
+      expect(waiting()).toBe('Breno Figueira 8,0');
     });
     it('asks who each name of more than one student is, one after the other', async () => {
       open('notas');
@@ -1382,7 +1521,7 @@ describe('the robot’s field', () => {
       fireEvent.click(screen.getByRole('button', { name: /Breno Figueira Lima/u }));
       expect(await screen.findByText('Qual Davi tirou 7,0?')).toBeTruthy();
       fireEvent.click(screen.getByRole('button', { name: /Davi Figueira Lima/u }));
-      expect(waiting()).toBe('2 notas do 6A');
+      expect(waiting()).toBe('Breno Figueira 8,0 e Davi Figueira 7,0');
       expect(
         [...document.querySelectorAll('.tr-field[data-waiting]')].map(
           (cell) => cell.closest('tr')!.querySelector('th')!.textContent,
@@ -1402,7 +1541,7 @@ describe('the robot’s field', () => {
         '2º Breno de Moura Lima',
       ]);
       await say('o segundo', 'Qual Davi tirou 7,0?');
-      await say('Davi Figueira', '2 notas do 6A');
+      await say('Davi Figueira', 'Breno Moura de 7,0 para 8,0 e Davi Figueira 7,0');
       expect(over('[data-turned="true"] em')).toEqual([
         '8,0 Breno de Moura Lima',
         '7,0 Davi Figueira Lima',
@@ -1415,7 +1554,7 @@ describe('the robot’s field', () => {
       await say('na prova o Breno tirou 8', 'Qual Breno tirou 8,0?');
       // Another grade of one of them does not say whose this one is.
       await say('5 pro Breno Esteves', 'Qual Breno tirou 8,0?');
-      await say('8 pro Breno Figueira', '2 notas do 6A');
+      await say('8 pro Breno Figueira', 'Breno Esteves de 7,0 para 5,0 e Breno Figueira 8,0');
     });
     it('obeys the school when it does not want grades by the robot', async () => {
       SCHOOL.assistant = { ...SCHOOL.assistant, grades: false };
@@ -2328,24 +2467,24 @@ describe('the week', () => {
   });
   it('leaves what is another teacher’s', () => {
     open('semana');
-    fireEvent.click(screen.getByRole('button', { name: /8A.*quarta, 10:15/u }));
+    fireEvent.click(screen.getByRole('button', { name: /8A.*quarta 10, 10:15/u }));
     expect((book(/Projetor 1/u) as HTMLButtonElement).disabled).toBe(true);
     expect(book(/Projetor 1/u).textContent).toContain('Marcos');
   });
   it('has no lesson, not even the one of now, with the school closed', () => {
     const today = new Date(SCHOOL.today.date);
-    const daysOff = SCHOOL.daysOff as Map<string, string | null>;
+    const daysOff = SCHOOL.daysOff as Map<string, { kind: 'recesso'; text: null }>;
     for (let away = -7; away < 40; away += 1)
       daysOff.set(
         new Date(Date.UTC(today.getFullYear(), today.getMonth(), today.getDate() + away))
           .toISOString()
           .slice(0, 10),
-        null,
+        { kind: 'recesso', text: null },
       );
     try {
       open('semana');
       expect(screen.getByText(/^Sem aula, 0 reservas$/u)).toBeTruthy();
-      expect(document.querySelectorAll('.tw-lesson')).toHaveLength(7);
+      expect(document.querySelectorAll('.tw-lesson[data-over="false"]')).toHaveLength(0);
       expect(document.querySelector('.tw-lesson[data-now="true"], .tw-panel')).toBeNull();
       const grades = Object.fromEntries(SCHOOL.classes.map(({ id, students }) => [id, students]));
       const nothing = () => undefined;
@@ -2364,6 +2503,160 @@ describe('the week', () => {
     } finally {
       daysOff.clear();
     }
+  });
+  describe('with what the school’s calendar has', () => {
+    const inYear = (calendar: Partial<TeachersPortalV1>) => {
+      openSchool(invented(calendar));
+      onTestFinished(() => openSchool(invented()));
+    };
+    const CALENDAR: Partial<TeachersPortalV1> = {
+      saturdays: ['2027-03-13', '2027-04-10'],
+      daysOff: [
+        { day: '2027-04-21', kind: 'feriado', text: 'Tiradentes' },
+        { day: '2027-04-22', kind: 'evento', text: null },
+        ...['28', '29', '30'].map((day) => ({
+          day: `2027-06-${day}`,
+          kind: 'recesso' as const,
+          text: 'Recesso junino',
+        })),
+        ...['01', '02', '05'].map((day) => ({
+          day: `2027-07-${day}`,
+          kind: 'recesso' as const,
+          text: 'Recesso junino',
+        })),
+      ],
+    };
+    const dayOn = (date: string) => document.querySelector(`.tw-line [data-date="${date}"]`);
+    const chosen = () =>
+      document.querySelector('.tw-date[aria-pressed="true"]')?.getAttribute('data-date');
+    const span = () => document.querySelector('.tw-span > span')!.textContent;
+    const linesOf = (month: string) =>
+      within(screen.getByRole('region', { name: month }))
+        .queryAllByRole('listitem')
+        .map((line) => line.textContent!.trim());
+    const press = (name: RegExp | string) =>
+      act(async () => {
+        fireEvent.click(screen.getByRole('button', { name }));
+        window.dispatchEvent(new HashChangeEvent('hashchange'));
+      });
+
+    it('has the Saturday of its week whole, and makes up no lesson for it', async () => {
+      inYear(CALENDAR);
+      open('semana');
+      expect(span()).toBe('8 a 13 de março');
+      expect(dayOn('2027-03-13')!.textContent).toBe('sábado13letivo');
+      expect(document.querySelector('.tw-saturday')!.textContent).toBe(
+        'Sábado letivo O horário deste dia não está aqui.',
+      );
+      // A common one is not in the line, nor is a Sunday.
+      expect(dayOn('2027-03-20') ?? dayOn('2027-03-14')).toBeNull();
+      await press(/^sábado/u);
+      expect(screen.queryByText('Projetores e sala de vídeo')).toBeNull();
+      await press('Próxima semana');
+      expect(span()).toBe('15 a 19 de março');
+      // From the Saturday, the nearest there is in the next week.
+      expect(chosen()).toBe('2027-03-19');
+    });
+    it('goes on past the week, back to before it, and to today in one press', async () => {
+      inYear(CALENDAR);
+      open('semana');
+      const today = document.querySelector<HTMLButtonElement>('.tw-tools button')!;
+      expect(today.textContent).toBe('Hoje');
+      expect(today.disabled).toBe(true);
+      await press('Semana anterior');
+      expect(span()).toBe('1 a 5 de março');
+      expect(chosen()).toBe('2027-03-03');
+      // What was booked in a week gone by is not known here, and nothing can be.
+      expect(document.querySelector('.tw-span small')!.textContent).toBe('7 aulas');
+      expect(screen.queryByText('Projetores e sala de vídeo')).toBeNull();
+      expect(today.disabled).toBe(false);
+      await act(async () => void fireEvent.click(today));
+      expect([span(), chosen()]).toEqual(['8 a 13 de março', '2027-03-10']);
+      expect(today.disabled).toBe(true);
+      const line = screen.getByRole('group', { name: 'Dias' }).firstElementChild!;
+      act(() => (dayOn('2027-03-10') as HTMLElement).focus());
+      for (const [key, day] of [
+        ['ArrowRight', '2027-03-11'],
+        ['ArrowLeft', '2027-03-10'],
+        ['ArrowLeft', '2027-03-09'],
+      ]) {
+        fireEvent.keyDown(document.activeElement!, { key });
+        expect([chosen(), document.activeElement!.getAttribute('data-date')]).toEqual([day, day]);
+      }
+      // Only what is near is drawn of the whole year.
+      expect(line.childElementCount).toBeGreaterThan(250);
+      expect(line.querySelectorAll('[data-date]').length).toBeLessThan(30);
+    });
+    it('goes to the day chosen in the month that the date opens', async () => {
+      inYear(CALENDAR);
+      open('semana');
+      await press(/^8 a 13 de março/u);
+      const month = () => within(screen.getByRole('dialog', { name: 'Escolher o dia' }));
+      expect(month().getByRole('heading').textContent).toBe('Março de 2027');
+      fireEvent.click(month().getByRole('button', { name: 'Próximo mês' }));
+      expect(month().getByRole('heading').textContent).toBe('Abril de 2027');
+      await act(async () => {
+        fireEvent.click(
+          month().getByRole('button', { name: /21 de abril: Feriado · Tiradentes/u }),
+        );
+      });
+      expect([span(), chosen()]).toEqual(['19 a 23 de abril', '2027-04-21']);
+      expect(screen.queryByRole('dialog', { name: 'Escolher o dia' })).toBeNull();
+    });
+    it('has the year one press away, each day with its name, and opens the week of a day', async () => {
+      inYear(CALENDAR);
+      open('semana');
+      await press('Calendário do ano');
+      expect(location.hash).toBe('#calendario');
+      expect(linesOf('Fevereiro')).toEqual(['8 Começa o 1º trimestre']);
+      expect(linesOf('Março')).toEqual(['5 Caderno 6A, 8A, 9A', '13 Sábado letivo']);
+      expect(linesOf('Abril')).toEqual([
+        '10 Sábado letivo',
+        '21 Tiradentes feriado',
+        '22 Sem aula',
+      ]);
+      // A weekend breaks no row, and each month has its part of it.
+      expect(linesOf('Junho')).toEqual(['28 a 30 Recesso junino recesso']);
+      expect(linesOf('Julho')).toEqual(['1 a 5 Recesso junino recesso']);
+      expect(
+        within(screen.getByRole('list', { name: 'No ano' }))
+          .getAllByRole('listitem')
+          .map((item) => item.textContent),
+      ).toEqual([
+        '2 sábados letivos',
+        '1 dia de feriado',
+        '6 dias de recesso',
+        '1 dia sem aula',
+        '1 atividade sua',
+      ]);
+      await press('quarta-feira, 21 de abril: Feriado · Tiradentes');
+      expect(location.hash).toBe('#semana');
+      expect(span()).toBe('19 a 23 de abril');
+      expect(document.querySelector('.tw-told')!.textContent).toBe(
+        'quarta, 21 de abril Feriado · Tiradentes',
+      );
+      // Too far ahead to have anything booked.
+      expect(screen.queryByText('Projetores e sala de vídeo')).toBeNull();
+    });
+    it('goes from day to day by the arrows, over the weekends without lessons', async () => {
+      inYear(CALENDAR);
+      open('calendario');
+      const on = () => document.activeElement!.getAttribute('data-day');
+      const arrow = (key: string) => fireEvent.keyDown(document.activeElement!, { key });
+      act(() => document.querySelector<HTMLElement>('[data-day="2027-04-09"]')!.focus());
+      arrow('ArrowRight');
+      expect(on()).toBe('2027-04-10');
+      arrow('ArrowRight');
+      expect(on()).toBe('2027-04-12');
+      arrow('ArrowUp');
+      expect(on()).toBe('2027-04-05');
+      expect(document.querySelectorAll('[data-day][tabindex="0"]')).toHaveLength(1);
+    });
+    it('says so when the school has no calendar yet', () => {
+      open('calendario');
+      expect(screen.getByText('O calendário de 2027 ainda não foi cadastrado.')).toBeTruthy();
+      expect(document.querySelectorAll('[data-month]')).toHaveLength(12);
+    });
   });
   it('is booked by asking, once the teacher agrees with where it is', async () => {
     vi.useFakeTimers();
@@ -2485,12 +2778,15 @@ describe('in a teacher’s place', () => {
 });
 
 describe('every page', () => {
-  it.each(['hoje', 'sala', 'mapa', 'notas', 'semana'])('%s opens and closes', async (page) => {
-    open('hoje');
-    await go(page);
-    expect(document.querySelector(`.tr[data-page="${page}"]`)).toBeTruthy();
-    expect(screen.getByLabelText('Peça ao portal')).toBeTruthy();
-  });
+  it.each(['hoje', 'sala', 'mapa', 'notas', 'semana', 'calendario'])(
+    '%s opens and closes',
+    async (page) => {
+      open('hoje');
+      await go(page);
+      expect(document.querySelector(`.tr[data-page="${page}"]`)).toBeTruthy();
+      expect(screen.getByLabelText('Peça ao portal')).toBeTruthy();
+    },
+  );
   it('only shows the map to who is not a godparent, and says who is', async () => {
     const [group, ...others] = invented().classes;
     const shown = (godparents: PortalClassV1['godparents']) => {

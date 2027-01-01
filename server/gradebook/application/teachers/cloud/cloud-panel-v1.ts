@@ -9,14 +9,24 @@ import type {
 } from '../../../../../shared/teachers/cloud-v1';
 import { isCloudNameV1 } from '../../../../../shared/teachers/cloud-v1';
 import type { RuntimeEnv } from '../../../../env';
+import { teachersGroupV1 } from '../../../../platform/groups/teachers-group-v1';
 import type { GradebookPostgresTransactionalPortV1 } from '../../../persistence/postgres/postgres-database-v1';
 import { textOrNullV1, yesV1 } from '../agenda-v1';
 import type { ActorV1 } from '../class-changes-v1';
-import { CLOUD_BIN_V1 } from './cloud-changes-v1';
+import { CLOUD_BIN_V1 } from './bin-v1';
 import { cloudIndexV1, readOnV1 } from './cloud-index-v1';
 import { isoSqlV1, SENT_SQL_V1, sentOfV1 } from './cloud-v1';
-import type { DriveItemV1, TeachersDriveV1 } from './drive-v1';
-import { accountsV1, isPersonsV1, linkPairsV1, pairsOfV1, teachersDriveV1 } from './folders-v1';
+import type { DriveItemV1, SharingV1, TeachersDriveV1 } from './drive-v1';
+import {
+  accountsV1,
+  isPersonsV1,
+  linkAloneV1,
+  looseOfV1,
+  onlyPairsV1,
+  pairsV1,
+  teachersDriveV1,
+  type PairV1,
+} from './folders-v1';
 import { climbV1, CloudRefusedV1 } from './trail-v1';
 
 /* Painel dos Professores › OneDrive: whose each folder is, and what the Nuvem does. Only the administration. */
@@ -56,14 +66,37 @@ async function rootFoldersV1({ drive, root }: PlaceV1) {
   };
 }
 
+/** Whose the folders of nobody may be, and with whom each is shared. What leaves no doubt is linked here, when the
+ * account is of the group and on. */
+async function pairUpV1(
+  env: RuntimeEnv,
+  database: DatabaseV1,
+  drive: TeachersDriveV1,
+  folders: readonly DriveItemV1[],
+): Promise<{ likely: PairV1[]; shared: Map<string, SharingV1> }> {
+  const [accounts, staff] = await Promise.all([accountsV1(database), teachersGroupV1(env)]);
+  const loose = looseOfV1(folders, accounts);
+  const told = loose.length ? await drive.sharedWith(loose.map(({ id }) => id)) : [];
+  const shared = new Map(loose.map(({ id }, index) => [id, told[index]!]));
+  const people = new Map([...shared].map(([id, one]) => [id, one.people]));
+  const { sure, likely } = pairsV1(loose, accounts, people);
+  const on = new Set(staff?.filter(({ enabled }) => enabled).map(({ id }) => id));
+  await linkAloneV1(
+    database,
+    sure.filter(({ oid }) => on.has(oid)),
+    folders,
+  );
+  return { likely: [...likely, ...sure.filter(({ oid }) => !on.has(oid))], shared };
+}
+
 export async function openCloudPanelV1(
   env: RuntimeEnv,
   database: DatabaseV1,
 ): Promise<CloudPanelV1> {
   const { drive, root: rootId } = await placeV1(env, database);
   const { root, folders } = await rootFoldersV1({ drive, root: rootId });
-  const { sure, likely, shared } = await pairsOfV1(drive, folders, await accountsV1(database));
-  await linkPairsV1(database, sure, null);
+  const { likely, shared } = await pairUpV1(env, database, drive, folders);
+  const only = new Set(onlyPairsV1(likely).map(({ oid }) => oid));
   const [[settings], rows, school, changes] = await Promise.all([
     database.query<Row>(
       `SELECT nuvem::int AS is_on,nuvem_envios::int AS sends,assistente_nuvem::int AS robot
@@ -107,7 +140,7 @@ export async function openCloudPanelV1(
       isShared: people
         ? people.includes(oid) || people.includes(String(row.email).toLowerCase())
         : null,
-      suggested: folder ? null : (suggested ?? null),
+      suggested: folder || !suggested ? null : { id: suggested, isOnly: only.has(oid) },
       dropped: Number(row.dropped),
     };
   });
@@ -165,19 +198,17 @@ async function mustBeOfTheSchoolV1({ drive, root }: PlaceV1, id: string): Promis
     if (id === own || (await climbV1(drive, own, id)) || (await climbV1(drive, id, own)))
       throw new CloudRefusedV1('inside-itself');
 }
-
+/** Gives a teacher one of the folders there are, or none; what it is called. */
 async function linkV1(
-  { drive, root }: PlaceV1,
   database: DatabaseV1,
+  folders: readonly DriveItemV1[],
   oid: string,
   folder: string | null,
   by: string,
 ): Promise<string> {
-  const { inside } = folder && root ? await drive.look([], root) : { inside: [] };
-  const found = inside.find(({ id }) => id === folder);
+  const found = folders.find(({ id }) => id === folder);
   // Only one of those in there, and never the one that keeps the folders of who left.
-  if (folder && (found?.kind !== 'folder' || found.parent !== root || !isPersonsV1(found.name)))
-    throw new CloudRefusedV1('gone');
+  if (folder && (!found || !isPersonsV1(found.name))) throw new CloudRefusedV1('gone');
   await database.transaction(async (tx) => {
     // A folder has one teacher: whoever had it stays without one.
     if (folder)
@@ -242,25 +273,34 @@ export async function changeCloudPanelV1(
         [],
       );
       for (const { item } of given) await mustBeOfTheSchoolV1({ drive, root: id }, String(item));
-      await database.executeNative('UPDATE gradebook.painel_professores SET nuvem_pasta=$1', [id]);
+      const { folders } = await rootFoldersV1({ drive, root: id });
+      await database.transaction(async (tx) => {
+        await tx.executeNative('UPDATE gradebook.painel_professores SET nuvem_pasta=$1', [id]);
+        // A folder that is not in the new one opens to nobody, and would keep its teacher from having another.
+        await tx.executeNative(
+          `DELETE FROM gradebook.nuvem_professor WHERE pasta IS NOT NULL
+            AND pasta NOT IN(SELECT jsonb_array_elements_text($1::text::jsonb))`,
+          [JSON.stringify(folders.map((folder) => folder.id))],
+        );
+      });
       break;
     }
     case 'link': {
-      const name = await linkV1(place, database, change.oid, change.folder, actor.name);
+      const { folders } = await rootFoldersV1(place);
+      const name = await linkV1(database, folders, change.oid, change.folder, actor.name);
       await tell(change.oid, change.folder ? 'link' : 'unlink', name);
       break;
     }
     case 'link-suggested': {
       const { folders } = await rootFoldersV1(place);
-      const { likely } = await pairsOfV1(drive, folders, await accountsV1(database));
-      await linkPairsV1(database, likely, actor.name);
-      for (const { oid, folder } of likely)
-        await tell(oid, 'link', folders.find(({ id }) => id === folder)!.name);
+      for (const { oid, folder } of change.pairs)
+        await tell(oid, 'link', await linkV1(database, folders, oid, folder, actor.name));
       break;
     }
     case 'create': {
       const made = await newFolderV1(place, change.name);
-      await linkV1(place, database, change.oid, made, actor.name);
+      const { folders } = await rootFoldersV1(place);
+      await linkV1(database, folders, change.oid, made, actor.name);
       await tell(change.oid, 'link', change.name);
       break;
     }

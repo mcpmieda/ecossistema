@@ -35,6 +35,8 @@ export const FILE_EXAMPLES = [
   { id: 'nuvem-le', label: 'Ler e resumir', text: 'Lê e resume ' },
   { id: 'nuvem-muda', label: 'Mudar um texto', text: 'No arquivo ' },
   { id: 'nuvem-pasta', label: 'Criar uma pasta', text: 'Cria a pasta ' },
+  { id: 'nuvem-todos', label: 'Mandar para todos', text: 'Manda para todos o arquivo ' },
+  { id: 'nuvem-volta', label: 'Trazer da lixeira', text: 'Recupera o arquivo ' },
 ];
 let lent: FilesHand | null = null;
 export const lendHand = (hand: FilesHand | null): void => {
