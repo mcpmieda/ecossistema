@@ -14,6 +14,8 @@ import type {
 
 /** What the teachers' portal shows and saves: the classes of one teacher and what is typed in them. */
 export const TEACHERS_PORTAL_PATH_V1 = '/api/gradebook/teachers-portal';
+/** Where the teachers open it. */
+export const TEACHERS_ADDRESS_V1 = 'https://pro.escolaieda.com';
 /** The portal's own page as one of its teachers in a year, for the administration. */
 export const teachersPortalOfV1 = (oid: string, year: number) =>
   `/professores?professor=${encodeURIComponent(oid)}&ano=${year}`;

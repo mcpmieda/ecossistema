@@ -236,6 +236,8 @@ it('only opens the microphone when the browser had to ask, and says why it did n
   });
   await begin();
   expect(told.at(-1)).toBe('idle let');
+  // Opened by the yes, it stays for the next one.
+  KEPT.rest();
   for (const [name, state, why] of [
     ['NotAllowedError', 'denied', 'blocked'],
     ['NotAllowedError', 'prompt', 'not_granted'],

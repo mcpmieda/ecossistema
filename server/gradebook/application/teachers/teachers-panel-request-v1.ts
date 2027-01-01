@@ -17,6 +17,7 @@ export const secondAssessmentSchemaV1 = z.coerce.number().pipe(trimester);
 export const markHistorySchemaV1 = z.object({
   classId: classId.transform(Number).nullable(),
   subject: subject.nullable(),
+  teacher: z.guid().nullable(),
   before: z
     .string()
     .regex(/^[1-9]\d{0,17}$/u)

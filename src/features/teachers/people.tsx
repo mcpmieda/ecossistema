@@ -1,13 +1,11 @@
 import { useMemo, useState } from 'react';
 import { Button, SearchField } from '@heroui/react';
-import { ExternalLink, Link2, Unlink2, UserRoundCheck, UserRoundX, UsersRound } from 'lucide-react';
-import { normalizeStudentNameV1 as normal } from '../../../shared/student-identity/reconciliation-normalization-v1';
+import { Link2, UserRoundCheck, UserRoundX, UsersRound } from 'lucide-react';
 import type {
   SmecelTeacherV1,
   TeachersPanelV1,
   TeacherV1,
 } from '../../../shared/teachers/panel-v1';
-import { teachersPortalOfV1 } from '../../../shared/teachers/portal-v1';
 import {
   DeskCardV1,
   DeskChoiceV1,
@@ -21,10 +19,9 @@ import {
   DeskV1,
   DeskValueV1,
 } from '../../shared/ui/desk-v1';
-import { inThisYearV1 } from '../../shared/test-year/test-year-v1';
 import { DayFieldV1 } from '../../shared/ui/day-field-v1';
 import { byName, teachingOf, today, usePanel } from './panel-data';
-import { Confirm, Pick, TeacherAvatar, Toggle } from './parts';
+import { Pick, seenAt, TeacherAvatar, Toggle } from './parts';
 
 type Shown = 'todos' | 'com' | 'sem' | 'livres';
 const plain = (text: string) =>
@@ -32,15 +29,6 @@ const plain = (text: string) =>
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/gu, '')
     .toLowerCase();
-const seenAt = (iso: string | null) =>
-  iso === null
-    ? 'Nunca entrou'
-    : new Date(iso).toLocaleString('pt-BR', {
-        day: '2-digit',
-        month: '2-digit',
-        hour: '2-digit',
-        minute: '2-digit',
-      });
 
 /** The Smecel's teachers whose name is of no account. */
 const waitingIn = ({ smecel }: TeachersPanelV1) => smecel.filter(({ oid }) => oid === null);
@@ -103,37 +91,6 @@ function ToLink() {
   );
 }
 
-/** Undoes a link somebody made: one between equal names is made again by itself. */
-function Unlink({ teacher, smecel }: Readonly<{ teacher: TeacherV1; smecel: SmecelTeacherV1 }>) {
-  const { busy, change } = usePanel();
-  const [asked, setAsked] = useState(false);
-  const label = `Desligar de ${smecel.name}, do Smecel`;
-  return (
-    <>
-      <Button
-        isIconOnly
-        size="sm"
-        variant="ghost"
-        aria-label={label}
-        isDisabled={busy}
-        onPress={() => setAsked(true)}
-      >
-        <Unlink2 size={16} aria-hidden="true" />
-      </Button>
-      {asked ? (
-        <Confirm
-          title={`Desligar ${teacher.name}?`}
-          yes="Desligar"
-          onYes={() => void change({ operation: 'link', code: smecel.code, oid: null })}
-          onClose={() => setAsked(false)}
-        >
-          Esta conta deixa de ver as turmas de {smecel.name}. As notas já lançadas ficam.
-        </Confirm>
-      ) : null}
-    </>
-  );
-}
-
 /** The day from which the portal opens on a year: before it, on the one before. */
 function YearLine({
   year,
@@ -192,20 +149,26 @@ function PortalYears() {
   );
 }
 
+/** A teacher in the list: everything else of them is in their record. */
 function PersonLine({ teacher }: Readonly<{ teacher: TeacherV1 }>) {
-  const { panel, busy, change } = usePanel();
+  const { panel, busy, change, openRecord } = usePanel();
   const teaching = teachingOf(panel, teacher);
-  const linked = panel.smecel.filter(
-    ({ oid, name }) => oid === teacher.oid && normal(name) !== normal(teacher.name),
-  );
   return (
     <tr className="table__row desk-line">
-      <td className="table__cell">
-        <DeskPersonV1
-          photo={<TeacherAvatar oid={teacher.oid} name={teacher.name} />}
-          name={teacher.name}
-          note={teacher.email}
-        />
+      <td className="table__cell tpanel-who">
+        <Button
+          variant="ghost"
+          size="sm"
+          className="desk-open"
+          aria-label={`Abrir ficha de ${teacher.name}`}
+          onPress={() => openRecord(teacher.oid)}
+        >
+          <DeskPersonV1
+            photo={<TeacherAvatar oid={teacher.oid} name={teacher.name} />}
+            name={teacher.name}
+            note={teacher.email}
+          />
+        </Button>
       </td>
       <td className="table__cell tpanel-teaching">
         {teaching.length ? (
@@ -218,24 +181,7 @@ function PersonLine({ teacher }: Readonly<{ teacher: TeacherV1 }>) {
           <DeskValueV1 tone="warning">Sem turma</DeskValueV1>
         )}
       </td>
-      <td className="table__cell desk-extra">{seenAt(teacher.lastSeen)}</td>
-      <td className="table__cell">
-        {teaching.length ? (
-          <a
-            className="button button--sm button--ghost button--icon-only"
-            href={inThisYearV1(teachersPortalOfV1(teacher.oid, panel.year))}
-            target="_blank"
-            rel="noreferrer"
-            aria-label={`Abrir o portal de ${teacher.name}`}
-            title={`Ver ${panel.source === 'portal' ? 'e lançar ' : ''}no lugar do professor`}
-          >
-            <ExternalLink size={16} aria-hidden="true" />
-          </a>
-        ) : null}
-        {linked.map((item) => (
-          <Unlink key={item.code} teacher={teacher} smecel={item} />
-        ))}
-      </td>
+      <td className="table__cell desk-extra">{seenAt(teacher)}</td>
       <td className="table__cell">
         <Toggle
           label={`Acesso de ${teacher.name}`}
@@ -332,13 +278,7 @@ export function PeopleSection() {
           <DeskTableV1
             label="Professores"
             region="Lista de professores"
-            columns={[
-              'Professor',
-              'Matérias e turmas',
-              ['Última entrada', 'desk-extra'],
-              'Portal',
-              'Acesso',
-            ]}
+            columns={['Professor', 'Matérias e turmas', ['Última entrada', 'desk-extra'], 'Acesso']}
           >
             {people.map((teacher) => (
               <PersonLine key={teacher.oid} teacher={teacher} />

@@ -93,6 +93,29 @@ const methods = new Map(accounts.map(({ id }, index) => [id, WAYS[index % WAYS.l
 const STUBBORN = accounts.find(({ name }) => name === 'Carla Sintética')!.id;
 const changes: AccountChangeV1[] = [];
 
+/** The PROFESSORES group of the preview's own school (build/adm-preview-gradebook-v1.ts), whose records look
+ * for their accounts here; only the preview has them. */
+const TEACHERS: readonly (readonly [name: string, id: string])[] = [
+  ['Helena Duarte', '16f7e524-ba16-4da9-2b91-438cec7014e0'],
+  ['Marcos Tavares', '5f0d4e39-b471-1888-e546-e98f865d966e'],
+  ['Lívia Nogueira', '283411db-204a-875f-215d-ef5a56f340f5'],
+  ['Rafael Pimentel', 'dd8c4ea5-b160-e6d4-f229-7eda4b248340'],
+  ['Cecília Barros', '606dd901-3b6b-80d1-7c79-2a3d31ff29a5'],
+  ['Otávio Lacerda', '7d08aa4e-d433-5c97-963c-ee30fad02ed0'],
+  ['Renata Fontes', '1bab1644-1ae0-9aa6-35fc-5dbdd97a684b'],
+  ['Sérgio Amaral', '340892ef-9a09-666a-07f0-c3717b7ca717'],
+  ['Beatriz Coutinho', '168af54a-6c6d-9281-328a-b11b172df782'],
+  ['Paulo Vilela', 'c76aa858-39b4-fa83-f776-f900bae5b5a8'],
+  ['Tânia Moura', 'b3f0a16f-5571-6de9-90fc-4316a715cf57'],
+];
+export function previewTeachersAccountsV1(): void {
+  for (const [index, [name, id]] of TEACHERS.entries()) {
+    // One without an account in working order, as there is in a school.
+    accounts.push(person(name, 'professor', { id, enabled: name !== 'Tânia Moura' }));
+    methods.set(id, WAYS[index % WAYS.length]!);
+  }
+}
+
 /** `?contas=desligadas` in the address shows the screen before the Contas app exists. */
 const connected = () => new URLSearchParams(window.location.search).get('contas') !== 'desligadas';
 

@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import jsQR from 'jsqr';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { AccountViewV1 } from '../shared/platform-accounts-v1';
 import { LOCK_PATH_V1 } from '../shared/platform-lock-v1';
@@ -9,6 +8,7 @@ import { proposedEmailV1, undoneV1 } from '../src/platform/accounts-client-v1';
 import { AccountsSettingV1 } from '../src/platform/accounts-setting-v1';
 import { LockRequestsSettingV1 } from '../src/platform/lock-requests-setting-v1';
 import { passwordWindowV1 } from './support/lock-window-v1';
+import { readQrV1 } from './support/read-qr-v1';
 
 const animations = Object.getOwnPropertyDescriptor(Element.prototype, 'getAnimations');
 let calls: Array<Record<string, unknown>>;
@@ -69,20 +69,6 @@ const openAccount = async (user: ReturnType<typeof userEvent.setup>, name: RegEx
   return screen.findByRole('dialog', { name: /^Conta de/u });
 };
 const sent = (operation: string) => calls.filter((call) => call.operation === operation);
-/** What the QR drawn on screen says, each module painted four pixels wide. */
-function readQr(svg: Element) {
-  const side = Number(svg.getAttribute('viewBox')!.split(' ')[2]) * 4;
-  const pixels = new Uint8ClampedArray(side * side * 4).fill(255);
-  for (const [, x, y] of svg
-    .querySelector('path')!
-    .getAttribute('d')!
-    .matchAll(/M(\d+) (\d+)/gu))
-    for (let row = 0; row < 4; row++) {
-      const start = ((Number(y) * 4 + row) * side + Number(x) * 4) * 4;
-      for (let at = start; at < start + 16; at += 4) pixels.fill(0, at, at + 3);
-    }
-  return jsQR(pixels, side, side)?.data;
-}
 
 it('#1744 Contas: finds by name, e-mail, title and situation, and an administrator has no button', async () => {
   const user = userEvent.setup();
@@ -270,11 +256,11 @@ it('#1744 Contas: finds who only has the SMS, and shows the QRs to sign in and t
   await user.click(within(panel).getByRole('button', { name: 'QR para o celular' }));
   // Read as a phone does: Microsoft's own address, the e-mail and nothing else.
   const hint = '?login_hint=bruno.ficticio%40escola.example';
-  expect(readQr(await screen.findByRole('img', { name: /^QR: Entrar, bruno/u }))).toBe(
+  expect(readQrV1(await screen.findByRole('img', { name: /^QR: Entrar, bruno/u }))).toBe(
     `https://www.office.com/login${hint}`,
   );
   await user.click(screen.getByRole('radio', { name: 'Cadastrar o MFA' }));
-  expect(readQr(await screen.findByRole('img', { name: /^QR: Cadastrar o MFA, bruno/u }))).toBe(
+  expect(readQrV1(await screen.findByRole('img', { name: /^QR: Cadastrar o MFA, bruno/u }))).toBe(
     `https://mysignins.microsoft.com/security-info${hint}`,
   );
 });

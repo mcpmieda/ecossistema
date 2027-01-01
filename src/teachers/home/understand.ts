@@ -1,4 +1,4 @@
-import type { AskedV1, AssistantActionV1 } from '../../../shared/teachers/assistant-v1';
+import type { ActionV1, AskedV1, AssistantActionV1 } from '../../../shared/teachers/assistant-v1';
 import { plainV1, withoutNamesV1 } from '../../../shared/teachers/names-v1';
 import {
   isMissing,
@@ -72,6 +72,8 @@ export type Reading = {
     class: string | null;
     gives: boolean;
   } | null;
+  /** A new activity, or what changes in the one that waits in its card. */
+  work?: ActionV1<'activity'>;
   line: string;
   cards: readonly Card[];
   /** What was said and is not understood. Then nothing of the request is taken: half of it could be the

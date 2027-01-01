@@ -1,12 +1,13 @@
 import { Mic, Pause, X } from 'lucide-react';
+import type { CSSProperties } from 'react';
 import type { Live } from './use-live';
 import './live.css';
 
 /** What the field says while it is empty. */
 export const livePlaceholder = ({ step, isEnding }: Live): string => {
-  if (step === 'opening') return 'Abrindo o microfone…';
-  if (step === 'paused') return 'Pausado. Toque no microfone para voltar';
-  return isEnding ? 'Ainda está aí? Vou parar de ouvir' : 'Ao vivo: pode falar';
+  if (step === 'opening') return 'Abrindo…';
+  if (step === 'paused') return 'Pausado';
+  return isEnding ? 'Ainda está aí?' : 'Pode falar';
 };
 /** At the end of the field while it is live: to be quiet for a while, and to end it. */
 export function LiveEnd({ live }: Readonly<{ live: Live }>) {
@@ -35,12 +36,9 @@ export function LiveEnd({ live }: Readonly<{ live: Live }>) {
     </>
   );
 }
-/** That it listens, seen from across the room; and, once nobody speaks, when what was said goes. */
-export function LiveLine({ live: { step, goesIn } }: Readonly<{ live: Live }>) {
-  if (step === 'off') return null;
-  return (
-    <span className="ta-live" data-step={step} aria-hidden="true">
-      {goesIn === null ? null : <i key={goesIn} style={{ animationDuration: `${goesIn}ms` }} />}
-    </span>
-  );
-}
+/** The field itself shows that it listens, and fills up in the silence after which what was said goes. */
+export const liveLook = ({ step, goesIn }: Live) => ({
+  'data-live': step,
+  'data-goes': goesIn !== null,
+  style: { '--goes': `${goesIn ?? 0}ms` } as CSSProperties,
+});

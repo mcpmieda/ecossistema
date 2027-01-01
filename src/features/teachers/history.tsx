@@ -11,12 +11,56 @@ const mark = (value: WrittenMarkV1) => {
   if (value === 'NF') return 'Não fez';
   return value === 'NC' ? 'Faltou' : written(value);
 };
+const SAYS = {
+  icon: History,
+  empty: 'Nenhuma nota lançada no portal.',
+  failed: 'Não foi possível ler o histórico.',
+} as const;
+/** Each grade a teacher typed or changed, in columns a phone has room for. */
+export function MarksOf({ oid }: Readonly<{ oid: string }>) {
+  const pages = useMarkHistory({ professor: oid });
+  return (
+    <PagedLines pages={pages} {...SAYS}>
+      {(lines) => (
+        <DeskTableV1
+          label="Notas lançadas"
+          region="Cada nota que o professor lançou ou mudou"
+          columns={['Quando', 'Avaliação', 'Aluno', 'Nota']}
+        >
+          {lines.map(({ id, at, code, subject, part, term, student, before, after }) => (
+            <tr key={id} className="table__row desk-line">
+              <td className="table__cell">{when(at)}</td>
+              <td className="table__cell">
+                {code} · {subject}
+                <small className="tpanel-note">
+                  {part}, {term}º tri
+                </small>
+              </td>
+              <td className="table__cell">{student}</td>
+              <td className="table__cell">
+                <DeskValueV1 tone={after === null ? 'warning' : 'accent'}>
+                  {mark(after)}
+                </DeskValueV1>
+                {before === null ? null : (
+                  <small className="tpanel-note">antes: {mark(before)}</small>
+                )}
+              </td>
+            </tr>
+          ))}
+        </DeskTableV1>
+      )}
+    </PagedLines>
+  );
+}
 /** Who typed or changed each grade in the portal, and what it was before. */
 export function MarkHistory() {
   const { panel } = usePanel();
   const [classId, setClassId] = useState(ALL);
   const [subject, setSubject] = useState(ALL);
-  const pages = useMarkHistory(classId === ALL ? null : classId, subject === ALL ? null : subject);
+  const pages = useMarkHistory({
+    turma: classId === ALL ? undefined : classId,
+    materia: subject === ALL ? undefined : subject,
+  });
   const classes = [...panel.classes].sort(byCode);
   const subjectsOf = (group: string) =>
     [
@@ -53,12 +97,7 @@ export function MarkHistory() {
           onChange={setSubject}
         />
       </div>
-      <PagedLines
-        pages={pages}
-        icon={History}
-        empty="Nenhuma nota lançada no portal."
-        failed="Não foi possível ler o histórico."
-      >
+      <PagedLines pages={pages} {...SAYS}>
         {(lines) => (
           <DeskTableV1
             label="Histórico das notas"
@@ -71,7 +110,7 @@ export function MarkHistory() {
                 <td className="table__cell">
                   {line.by}
                   {line.office ? (
-                    <small className="tpanel-office"> no lugar do professor</small>
+                    <small className="tpanel-note"> no lugar do professor</small>
                   ) : null}
                 </td>
                 <td className="table__cell">
