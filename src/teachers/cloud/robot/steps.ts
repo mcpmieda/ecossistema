@@ -25,7 +25,12 @@ export type Seen = {
   readonly where: readonly string[];
   readonly things: readonly Thing[];
 };
-export type Done = { readonly line: string; readonly undo?: () => Promise<unknown> };
+/** `undone`: what is told once it is undone, as in "a pasta Provas saiu". */
+export type Done = {
+  readonly line: string;
+  readonly undo?: () => Promise<unknown>;
+  readonly undone?: string;
+};
 export type Step =
   /** Tells why not, or asks for more: the request ends there. */
   | {
@@ -50,7 +55,12 @@ export type Step =
       readonly onNo?: () => void;
     };
 type Way = { readonly label: string; readonly act: () => Promise<FilesAnswer> };
-export type Queued = { readonly order: CloudOrderV1; readonly seen: Seen };
+export type Queued = {
+  readonly order: CloudOrderV1;
+  readonly seen: Seen;
+  /** It is the only file that is changed: it opens, and the change is seen in it. */
+  readonly isOnly?: boolean;
+};
 /** What Claude said to do next. */
 export type Round = {
   readonly queue: readonly Queued[];
@@ -78,7 +88,7 @@ export type Tools = {
   /** What is on the page is not what there is any more. */
   readonly onChanged: () => void;
   /** Something changed, and how to go back on all of it; gives how the teacher does it. */
-  readonly onDone: (undo: () => Promise<void>) => NonNullable<FilesAnswer['undo']>;
+  readonly onDone: (undo: () => Promise<string>) => NonNullable<FilesAnswer['undo']>;
 };
 export type Plan = {
   queue: Queued[];
@@ -114,18 +124,21 @@ export async function runSteps(plan: Plan, tools: Tools): Promise<FilesAnswer> {
   const told: string[] = [];
   /** For Claude to know how far it went: also what the page shows by itself. */
   const done: string[] = [];
-  const undos: NonNullable<Done['undo']>[] = [];
+  const undos: { readonly undo: NonNullable<Done['undo']>; readonly undone: string }[] = [];
   let read: readonly CloudReadV1[] = [];
   let rounds = 0;
   let isSeen = false;
 
   /** From the last one on. What could not be undone is still there to be tried again. */
-  const undoAll = async () => {
+  const undoAll = async (): Promise<string> => {
+    const lines: string[] = [];
     for (let last = undos.at(-1); last; last = undos.at(-1)) {
-      await last();
+      await last.undo();
+      lines.push(last.undone);
       undos.pop();
     }
     goesBack = null;
+    return `Desfiz: ${together(lines)}.`;
   };
   /** How the teacher goes back, from the first thing that is done: also while a question waits. */
   let goesBack: NonNullable<FilesAnswer['undo']> | null = null;
@@ -145,12 +158,12 @@ export async function runSteps(plan: Plan, tools: Tools): Promise<FilesAnswer> {
   async function works({ line, work }: Change): Promise<FilesAnswer | null> {
     try {
       tools.onStep(line);
-      const { line: now, undo } = await work();
+      const { line: now, undo, undone = 'voltou ao que era' } = await work();
       tools.onChanged();
       told.push(now);
       done.push(now);
       if (undo) {
-        undos.push(undo);
+        undos.push({ undo, undone });
         goesBack ??= tools.onDone(undoAll);
       }
       return null;

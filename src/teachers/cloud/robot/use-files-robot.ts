@@ -75,6 +75,8 @@ const FOUND = 40;
 /** What puts right the answer before: what it had done is taken back first. */
 const NOT_SO =
   /^(?:(?:nao|errado|opa|epa|calma|ta errado)\b[,.! ]*)+(?:(?:e|era|eh|foi|a|o|na|no|pra|para|em|ate|so)\b|(?:nao )?(?:e|era|foi) (?:isso|esse|essa)|[^ ]+ (?:quest|linha|pasta|arquivo|outr))/u;
+/** How long a file takes to be over the page: with another one that was not saved, the teacher is asked first. */
+const [OPENS_MS, SOON_MS] = [1500, 50];
 /** For so long after it, what was done is what is put right. */
 const PUT_RIGHT_MS = 2 * 60_000;
 const where = (name: string, trail: CloudTrailV1, way: readonly { readonly name: string }[]) =>
@@ -95,7 +97,7 @@ export function useFilesRobot(files: Files): {
     type Cost = Pick<FilesAnswer, 'by' | 'cost'>;
     const FREE: Cost = { by: 'page', cost: 0 };
     /** How to go back on what was done, the last one at the end. */
-    const past: { at: number; back: () => Promise<void> }[] = [];
+    const past: { at: number; back: () => Promise<string> }[] = [];
     /** What the next words are for, when something was asked. */
     let expected: ((text: string) => Queued | null) | null = null;
     const why = (cause: unknown) =>
@@ -177,7 +179,8 @@ export function useFilesRobot(files: Files): {
       });
       if (answer.state !== 'read') throw new NotAnswered(AT_MOST[answer.state]);
       const { orders, more, cost, isWhole } = answer;
-      return { queue: orders.map((order) => ({ order, seen })), more, cost, isWhole };
+      const isOnly = orders.filter((order) => order.do === 'write').length === 1;
+      return { queue: orders.map((order) => ({ order, seen, isOnly })), more, cost, isWhole };
     }
     /** As `round`, with why not as a line to be told. */
     const safely = async (work: () => Promise<Round>) => {
@@ -210,6 +213,7 @@ export function useFilesRobot(files: Files): {
           propose: (one) => setProposals((was) => [...was, one]),
           dropProposals: () => setProposals([]),
           choose: (label) => take(label, { isSpoken: false }),
+          opensToEdit,
           find: async (words) => {
             lookedFor = await findIn(words);
             return lookedFor.things.length;
@@ -248,6 +252,15 @@ export function useFilesRobot(files: Files): {
       };
     }
 
+    /** Opens a file over the page, for what changes to be seen in it; whether it did. */
+    async function opensToEdit({ item, from }: Thing): Promise<boolean> {
+      now.current.onOpen(item, from);
+      for (let wait = 0; wait < OPENS_MS; wait += SOON_MS) {
+        await new Promise((next) => setTimeout(next, SOON_MS));
+        if (now.current.open?.item.id === item.id) return true;
+      }
+      return false;
+    }
     async function findIn(words: string): Promise<Seen> {
       const at: CloudTrailV1 = { from: now.current.trail?.from ?? CLOUD_MINE_V1, ids: [] };
       const { found } = await search(at, words, null);
@@ -371,22 +384,23 @@ export function useFilesRobot(files: Files): {
       const last = talk.current.at(-1)!;
       const isBack =
         now.current.document.takeBack() ||
-        (Date.now() - (past.at(-1)?.at ?? 0) < PUT_RIGHT_MS && (await goBack()));
+        (Date.now() - (past.at(-1)?.at ?? 0) < PUT_RIGHT_MS && (await goBack()) !== null);
       if (isBack) last.said = `${last.said} (Já foi desfeito.)`.slice(-LONGEST);
     }
-    async function goBack(): Promise<boolean> {
+    /** What is told of what went back; null when there was nothing. */
+    async function goBack(): Promise<string | null> {
       const last = past.at(-1);
-      if (!last) return false;
-      await last.back();
+      if (!last) return null;
+      const line = await last.back();
       past.pop();
       now.current.onChanged();
-      return true;
+      return line;
     }
     const undo = async (): Promise<FilesAnswer> => {
       try {
-        if (now.current.document.takeBack()) return { line: 'Desfiz a última mudança.', ...FREE };
-        const isBack = await goBack();
-        return { line: isBack ? 'Desfeito.' : 'Não há nada para desfazer aqui.', ...FREE };
+        if (now.current.document.takeBack())
+          return { line: 'Desfiz: o texto voltou ao que era.', ...FREE };
+        return { line: (await goBack()) ?? 'Não há nada para desfazer aqui.', ...FREE };
       } catch (cause) {
         return { line: `Não desfiz. ${why(cause)}`, isFailed: true, ...FREE };
       }

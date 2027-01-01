@@ -143,6 +143,8 @@ export function useDocument(
   const [isSettling, setSettling] = useState(false);
   const bytes = useRef<ArrayBuffer | null>(null);
   const reading = useRef<Promise<Written> | null>(null);
+  /** The one that is about to be open, to be changed at once. */
+  const toEdit = useRef<string | null>(null);
   /** As each place was before each thing the robot changed and did not save yet. */
   const eves = useRef<ReadonlyMap<string, Edit | undefined>[]>([]);
   useEffect(() => {
@@ -153,6 +155,9 @@ export function useDocument(
     setSettling(false);
     [bytes.current, reading.current, eves.current] = [null, null, []];
     redraw();
+    const isToEdit = toEdit.current === id;
+    toEdit.current = null;
+    if (isToEdit && id) void open();
     const own = viewed && kept.get(viewed.item.id);
     if (own?.version === viewed?.item.version && own)
       void open().then((is) => is && put({ edits: own.edits }));
@@ -316,6 +321,10 @@ export function useDocument(
     isPending,
     turn,
     open,
+    /** As the one with this id opens, it is to be changed. */
+    opensNext: (next: string) => {
+      toEdit.current = next;
+    },
     /** Lets go of what was not saved. */
     drop: () => {
       eves.current = [];

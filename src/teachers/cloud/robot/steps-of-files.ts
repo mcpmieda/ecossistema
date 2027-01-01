@@ -50,6 +50,8 @@ export type About = {
   readonly propose: (one: Proposal) => void;
   readonly dropProposals: () => void;
   readonly choose: (label: string) => Promise<FilesAnswer | null>;
+  /** Opens it over the page to be changed there; false when another one is in the way. */
+  readonly opensToEdit: (thing: Thing) => Promise<boolean>;
   /** Looks for a name in all the folders, and says how many there are: the next numbers are of them. */
   readonly find: (words: string) => Promise<number>;
 };
@@ -157,7 +159,10 @@ export function stepsFor(about: About) {
         await ask({ operation: order.do, items: some.map(trailOf), into: target });
         return {
           line: `${many(some)}: ${isMove ? 'agora' : 'cópia'} em ${name}.`,
-          ...(isMove && { undo: () => back(some, target) }),
+          ...(isMove && {
+            undo: () => back(some, target),
+            undone: `${many(some)} voltou para ${where.at(-1)}`,
+          }),
         };
       },
     };
@@ -166,14 +171,17 @@ export function stepsFor(about: About) {
   /** Writes over a file with the changes, which the page shows first: on the document itself, when it is open. */
   async function write(
     { edits, line }: Order<'write'>,
-    { item, from }: Thing,
+    thing: Thing,
     read: readonly CloudReadV1[],
+    isOnly: boolean,
   ): Promise<Step> {
+    const { item, from } = thing;
     if (!canWrite(item)) throw new NotReadable(`${item.name} ${whyNotWritten(item)}`);
     const count = edits.length === 1 ? 'uma linha' : `${edits.length} linhas`;
     const said = (line || `Mudei ${count}.`).replace(/[.\s]+$/u, '');
-    const { open, document } = now.current;
-    if (open?.item.id === item.id && canEditHere(item)) {
+    const isOpen = () => now.current.open?.item.id === item.id;
+    if (canEditHere(item) && (isOpen() || (isOnly && (await about.opensToEdit(thing))))) {
+      const { document } = now.current;
       // With nothing to change, it is to save what was changed before.
       const isAsked = edits.length === 0;
       if (!isAsked && !(await document.changes(edits))) return told('Já está assim.');
@@ -186,7 +194,8 @@ export function stepsFor(about: About) {
         onNo: () => now.current.document.takeBack(),
         work: async () => {
           const undo = await now.current.document.saves(true);
-          return { line: `${item.name}: salvo.`, ...(undo && { undo }) };
+          const undone = `${item.name} voltou à versão de antes`;
+          return { line: `${item.name}: salvo.`, ...(undo && { undo, undone }) };
         },
       };
     }
@@ -219,6 +228,7 @@ export function stepsFor(about: About) {
         versions.catch(() => undefined);
         return {
           line: `${item.name}: salvo.`,
+          undone: `${item.name} voltou à versão de antes`,
           undo: async () => {
             const [written, previous] = await versions;
             if (!written || !previous) throw new CloudError('gone');
@@ -234,6 +244,7 @@ export function stepsFor(about: About) {
     return {
       line: `${item.name}: ${verb}.`,
       undo: () => ask({ operation: 'drop', items: [under(into, item.id)] }),
+      undone: `${item.name} foi para a lixeira`,
     };
   };
   /** A new file with what was dictated, or written by Claude. */
@@ -433,6 +444,7 @@ export function stepsFor(about: About) {
         return {
           line: `Criei a pasta ${name}.`,
           undo: () => ask({ operation: 'drop', items: [under(trail, id)] }),
+          undone: `a pasta ${name} foi para a lixeira`,
         };
       },
     };
@@ -454,6 +466,7 @@ export function stepsFor(about: About) {
         return {
           line: `${item.name} agora é ${asked}.`,
           undo: () => ask({ operation: 'rename', at, name: item.name }),
+          undone: `${asked} voltou a ser ${item.name}`,
         };
       },
     };
@@ -468,6 +481,7 @@ export function stepsFor(about: About) {
       return {
         line: `${many(some)}: na lixeira.`,
         undo: () => ask({ operation: 'restore', ids: some.map(({ item }) => item.id) }),
+        undone: `${many(some)} voltou da lixeira`,
       };
     },
   });
@@ -556,7 +570,7 @@ export function stepsFor(about: About) {
     return some.every(({ item }) => item.canChange);
   }
   return async function stepOf(
-    { order, seen }: Queued,
+    { order, seen, isOnly = false }: Queued,
     read: readonly CloudReadV1[],
     goesOn: boolean,
   ): Promise<Step> {
@@ -583,7 +597,7 @@ export function stepsFor(about: About) {
       case 'send':
         return send(order.to, some[0]!);
       case 'write':
-        return write(order, some[0]!, read);
+        return write(order, some[0]!, read, isOnly);
       case 'make':
         return make(order, seen);
       default:

@@ -66,6 +66,14 @@ function PagePlaces({
     </div>
   );
 }
+/** What the robot changed comes into sight, as soon as it can be seen. */
+function useSight(turn: number, isReady: boolean): void {
+  useEffect(() => {
+    if (!turn || !isReady) return;
+    const changed = window.document.querySelector('.nv-viewer [data-state]');
+    changed?.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'smooth' });
+  }, [turn, isReady]);
+}
 /** The pages as Microsoft draws them, with each paragraph to be touched. */
 export function EditPages({
   pdf,
@@ -91,6 +99,7 @@ export function EditPages({
         : null,
     [drawn, written, isSlides],
   );
+  useSight(document.turn, places !== null);
   return (
     <div
       className="nv-pages ne-pages"
@@ -118,6 +127,7 @@ export function EditPages({
 /** What is written in it, line after line, when its pages are not drawn here. */
 export function EditLines({ document, at, onPick }: Readonly<{ document: OpenDocument }> & Picked) {
   const { written, edits } = document;
+  useSight(document.turn, written !== null);
   if (!written || written.kind === 'cells') return null;
   return (
     <div className="nv-text ne-lines">
@@ -205,6 +215,7 @@ function Grid({
 export function EditCells({ document, at, onPick }: Readonly<{ document: OpenDocument }> & Picked) {
   const { written, edits } = document;
   const [name, setName] = useState<string | null>(null);
+  useSight(document.turn, written !== null);
   if (written?.kind !== 'cells') return null;
   const sheet = written.sheets.find((one) => one.name === name) ?? written.sheets[0];
   if (!sheet) return null;

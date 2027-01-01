@@ -1,5 +1,14 @@
 import { Button } from '@heroui/react';
-import { ChevronLeft, ChevronRight, Download, ExternalLink, Pencil, X } from 'lucide-react';
+import {
+  Bot,
+  ChevronLeft,
+  ChevronRight,
+  Copy,
+  Download,
+  ExternalLink,
+  Pencil,
+  X,
+} from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   CLOUD_PDF_BYTES_V1,
@@ -11,7 +20,7 @@ import { EditCells, EditLines, EditPages, EditPanel } from './editor/editor';
 import { canEditHere, type OpenDocument } from './editor/use-document';
 import { KindPicture, kindOf, sizeText } from './kinds';
 import { PdfPage } from './pdf-page';
-import { isOld } from './robot/words';
+import { canRead, isOld } from './robot/words';
 import { pictureOf } from './use-cloud';
 import type { Pdf } from './pdf-pages';
 
@@ -253,6 +262,58 @@ function EditBar({ document, onLeave }: Readonly<{ document: OpenDocument; onLea
     </>
   );
 }
+/** What is done with what is on the page, each by its name: on a phone, by the thumb. */
+function Tools({
+  item,
+  document,
+  onCopy,
+}: Readonly<{ item: CloudItemV1; document: OpenDocument; onCopy: () => Promise<void> }>) {
+  const [isCopying, setCopying] = useState(false);
+  const isOfOther = !canEditHere(item) && canEditHere({ ...item, canChange: true });
+  const copy = async () => {
+    setCopying(true);
+    await onCopy();
+    setCopying(false);
+  };
+  return (
+    <div className="nv-tools">
+      {isOfOther ? (
+        <>
+          <p>Só para ver: é de outra pessoa. Para mudar, faça uma cópia na sua pasta.</p>
+          <Button className="nv-open" isPending={isCopying} onPress={() => void copy()}>
+            <Copy size={17} aria-hidden="true" />
+            Copiar e editar
+          </Button>
+        </>
+      ) : null}
+      {canEditHere(item) ? (
+        <Button className="nv-open" onPress={() => void document.open()}>
+          <Pencil size={17} aria-hidden="true" />
+          Editar aqui
+        </Button>
+      ) : null}
+      {item.web ? (
+        <a
+          className="nv-open"
+          data-second={isOfOther || canEditHere(item)}
+          href={item.web}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          <ExternalLink size={17} aria-hidden="true" />
+          {openLabel(item)}
+        </a>
+      ) : null}
+      {canRead(item) ? (
+        // The field of the robot, which is under it: a touch here is one there.
+        <label className="nv-open nv-robot" data-second="true" htmlFor="pedido">
+          <Bot size={17} aria-hidden="true" />
+          Pedir ao robô
+        </label>
+      ) : null}
+    </div>
+  );
+}
 /** A file over the page, with the others of the folder a key away. The robot stays at hand, over it. */
 export function Viewer({
   trail,
@@ -261,6 +322,7 @@ export function Viewer({
   actions,
   document,
   onOpen,
+  onCopy,
   onAside,
   onClose,
 }: Readonly<{
@@ -272,6 +334,8 @@ export function Viewer({
   actions?: ReactNode;
   document: OpenDocument;
   onOpen: (item: CloudItemV1) => void;
+  /** Makes one of the teacher's own of what is somebody else's, to be changed. */
+  onCopy: () => Promise<void>;
   /** Keeps what was changed in another file, when somebody else saved this one. */
   onAside: () => void;
   onClose: () => void;
@@ -322,29 +386,11 @@ export function Viewer({
           <EditBar document={document} onLeave={onClose} />
         ) : (
           <>
-            {canEditHere(item) ? (
-              <Button className="nv-open ne-save" onPress={() => void document.open()}>
-                <Pencil size={16} aria-hidden="true" />
-                Editar<span> aqui</span>
-              </Button>
-            ) : null}
-            {item.web ? (
-              <a
-                className="nv-open"
-                data-second={canEditHere(item)}
-                href={item.web}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                <ExternalLink size={16} aria-hidden="true" />
-                <span>{openLabel(item)}</span>
-              </a>
-            ) : null}
+            <Tools item={item} document={document} onCopy={onCopy} />
             <Button
               isIconOnly
               variant="ghost"
               aria-label="Baixar"
-              className="nv-save"
               onPress={() => save(trail, item.name)}
             >
               <Download size={18} />

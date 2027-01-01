@@ -12,7 +12,7 @@ import { deviceStore, keepIn } from '../home/device';
 import { usePageMenu } from '../home/page-menu';
 import { Choices } from '../ui';
 import { AskingWindow, type Asking } from './asking';
-import { isMine, keyOf, readShared, TOP, WHY } from './cloud-server';
+import { isMine, keyOf, readContent, readShared, sendFile, TOP, WHY } from './cloud-server';
 import { Empty } from './empty';
 import { Things, ThingsSkeleton, type Look } from './files';
 import { FolderBar, Found, NothingHere } from './folder-view';
@@ -593,6 +593,19 @@ export function CloudPage({
           }
           document={document}
           onOpen={(item) => leave(() => open(item, from!))}
+          onCopy={async () => {
+            const { name } = viewed.item;
+            try {
+              const body = new Blob([await readContent(viewed.trail, 'file')]);
+              const item = await sendFile(TOP, { name, body, clash: 'rename' });
+              document.opensNext(item.id);
+              setViewed({ trail: trailOf(TOP, item), item });
+              doing.setDone({ line: `${item.name}: cópia em Meus arquivos.` });
+              void read();
+            } catch (cause) {
+              doing.tellWhy(cause);
+            }
+          }}
           onAside={async () => {
             const name = await document.saveAside();
             if (!name) return;
