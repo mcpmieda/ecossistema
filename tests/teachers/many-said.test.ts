@@ -46,6 +46,15 @@ describe('one grade for everybody, as it is said', () => {
     ['todo mundo tirou dois e meio nos jogos nas duas', ['jogos', 2.5, true, 'todas']],
     ['zero pra quem não fez o caderno nas minhas turmas', ['caderno', 0, false, 'todas']],
     ['coloca 3 pra quem tá sem nota em jogos no 8A', ['jogos', 3, false, '8A']],
+    [
+      'quem ficou em branco no caderno fica com um e meio em todas as salas',
+      ['caderno', 1.5, false, 'todas'],
+    ],
+    ['caderno nas três turmas 5 para cada aluno', ['caderno', 5, true, 'todas']],
+    [
+      'quero dar 2 pontos e meio no caderno pra todos os meus alunos',
+      ['caderno', 2.5, true, 'todas'],
+    ],
   ])('%s', (text, wanted) => {
     expect(read(text)).toEqual(wanted);
   });
@@ -55,6 +64,8 @@ describe('one grade for everybody, as it is said', () => {
     'coloca 3 pro Davi nos jogos',
     'cria uma atividade de jogos valendo 3 pra todas as minhas turmas',
     'não coloca 3 pra todo mundo nos jogos',
+    'coloca 3 pra todo mundo nos jogos e 4 no caderno',
+    'coloca 3, não, 4 pra todo mundo nos jogos',
     'quem tá sem nota nos jogos em todas as turmas',
     // With no name of an activity, nobody here knows where it goes.
     'põe 3 pra todo mundo',
