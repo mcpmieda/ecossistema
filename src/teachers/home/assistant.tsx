@@ -20,7 +20,7 @@ import type {
   AssistantRequestV1,
   WhenV1,
 } from '../../../shared/teachers/assistant-v1';
-import type { AloudV1 } from '../../../shared/teachers/aloud-v1';
+import type { AloudOwnV1, AloudV1 } from '../../../shared/teachers/aloud-v1';
 import type { MomentV1 } from '../../../shared/teachers/moment-v1';
 import { plainV1 as plain } from '../../../shared/teachers/names-v1';
 import {
@@ -633,12 +633,15 @@ async function readIn(
   const isOpen = did.do === 'grade' && !did.class && named !== null && !exact;
   const meant = isOpen ? { ...did, class: named.label } : did;
   const { cost } = first;
-  const doing = (action: AssistantActionV1) =>
-    withEnd(known, (seen) => readAction(action, seen, exact), signal);
-  if (meant.do !== 'study') return { reading: await doing(meant), did: meant, asked: first, cost };
+  const doing = async (action: AssistantActionV1, { aloud }: { aloud?: AloudOwnV1 }) => {
+    const read = await withEnd(known, (seen) => readAction(action, seen, exact), signal);
+    return aloud && read && typeof read !== 'string' ? { ...read, says: aloud } : read;
+  };
+  if (meant.do !== 'study')
+    return { reading: await doing(meant, first), did: meant, asked: first, cost };
   const asked = await ask(await withEnd(known, (seen) => numbersFor(meant, seen), signal));
   if (asked.state !== 'read') return { reading: null, did, asked, cost };
-  return { reading: await doing(asked.action), did, asked, cost: cost + asked.cost };
+  return { reading: await doing(asked.action, asked), did, asked, cost: cost + asked.cost };
 }
 /** The robot takes a paper and goes once down it, however fast it is read. */
 const onceDown = () => soon(reducedMotion() ? 0 : 1500);

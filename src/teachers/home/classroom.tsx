@@ -1,6 +1,6 @@
 import { Button, Label, Slider } from '@heroui/react';
 import { Shuffle } from 'lucide-react';
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { memo, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import {
   isMissing,
   pointsText,
@@ -20,6 +20,7 @@ import { RoomPicture, RoomScreen, useStage } from './room';
 import { freeDesks, seated as seatedIn, type Seating } from './seating';
 import { reducedMotion } from './device';
 import { firstName, nameIn, passingShare, standingOf, type Lens, type Standing } from './standing';
+import { steady } from './steady';
 
 type Seated = { student: Student; standing: Standing };
 
@@ -40,7 +41,7 @@ const rulerX = (points: number, max: number) =>
   1.613 + 96.774 * Math.min(1, Math.max(0, points / max));
 
 /** The trimester's own ruler: the points it is worth and, in red, the least to pass. */
-function Ruler({
+const Ruler = memo(function Ruler({
   term: { max, min },
   size,
 }: Readonly<{ term: ClassTerm; size: 'desk' | 'phone' }>) {
@@ -82,7 +83,7 @@ function Ruler({
       })}
     </svg>
   );
-}
+});
 
 /** Each student over the points they have, piled up when several have the same. `guess` is the
  * share of what is still to be graded that everyone would get. */
@@ -174,7 +175,92 @@ function TurningFace({ student, grade }: Readonly<{ student: Student; grade?: Sp
   );
 }
 
-function Caption({
+type OfSeat = Readonly<{
+  student: Student;
+  /** In words: with a grade typed the whole class is counted again, and only what is said tells who changed. */
+  level: Standing['level'];
+  points: string;
+  reason: Standing['reason'];
+  index: number;
+  /** As the others in the class do not have it. */
+  name: string;
+  /** Which figures the room has; none where nobody is drawn sitting. */
+  drawn: string | null;
+  /** Where they are, in % of the picture, and on the ruler how high in the pile. */
+  left: number;
+  top: string;
+  near: number;
+  metre: number;
+  isPicked: boolean;
+  isLit: boolean | undefined;
+  badge: string;
+  spot: Spot | undefined;
+  onStudent: (id: string | null) => void;
+}>;
+/** A student at their desk, or over the ruler. Of a class only the ones that change are drawn again. */
+const Seat = memo(function Seat({
+  student,
+  level,
+  points,
+  reason,
+  index,
+  name,
+  drawn,
+  left,
+  top,
+  near,
+  metre,
+  isPicked,
+  isLit,
+  badge,
+  spot,
+  onStudent,
+}: OfSeat) {
+  const graded = spot?.tone === 'new' || spot?.tone === 'wrong' ? spot : undefined;
+  const face = <TurningFace student={student} grade={graded} />;
+  return (
+    <li
+      data-student={student.id}
+      data-level={level}
+      data-lit={isLit}
+      data-picked={isPicked}
+      style={
+        {
+          '--m': metre,
+          '--wait': `${spot?.wait ?? (index % 9) * 15}ms`,
+          left: `${left}%`,
+          top,
+          transitionDelay: `${(index % 9) * 15}ms`,
+          '--near': near,
+        } as CSSProperties
+      }
+    >
+      <button
+        type="button"
+        title={student.name}
+        aria-pressed={isPicked}
+        aria-label={[student.name, points, reason].filter(Boolean).join(', ')}
+        onClick={() => onStudent(isPicked ? null : student.id)}
+      >
+        {drawn === null ? (
+          face
+        ) : (
+          <Figure student={student} drawn={drawn} index={index}>
+            {face}
+          </Figure>
+        )}
+        <span>{name}</span>
+        {badge ? (
+          <b data-missing={badge === '+'} data-spot={spot?.tone}>
+            {badge}
+          </b>
+        ) : null}
+      </button>
+    </li>
+  );
+});
+
+const Caption = memo(function Caption({
   lens,
   part,
   term,
@@ -213,7 +299,7 @@ function Caption({
       <span data-level="none">Sem nota</span>
     </p>
   );
-}
+});
 
 /** Under the ruler: where each one would be with this share, in %, of what is still to be graded. */
 function Guess({ share, onShare }: Readonly<{ share: number; onShare: (share: number) => void }>) {
@@ -240,7 +326,10 @@ function Guess({ share, onShare }: Readonly<{ share: number; onShare: (share: nu
 }
 
 /** The school around the room, where the picture of the room ends. */
-function SchoolAround({ plan, isDark }: Readonly<{ plan: Plan; isDark: boolean }>) {
+const SchoolAround = memo(function SchoolAround({
+  plan,
+  isDark,
+}: Readonly<{ plan: Plan; isDark: boolean }>) {
   if (!plan.school) return null;
   const [left, top, width] = plan.around;
   return (
@@ -255,10 +344,22 @@ function SchoolAround({ plan, isDark }: Readonly<{ plan: Plan; isDark: boolean }
       style={{ left: `${left}%`, top: `${top}%`, width: `${width}%` }}
     />
   );
-}
+});
+
+const Draw = steady(function Draw({
+  isOn,
+  onDraw,
+}: Readonly<{ isOn: boolean; onDraw: () => void }>) {
+  return (
+    <Button size="sm" variant="secondary" onPress={onDraw} isDisabled={isOn}>
+      <Shuffle size={15} aria-hidden="true" />
+      Sortear aluno
+    </Button>
+  );
+});
 
 /** The class at its desks, in a model of the room, with the subject's photo on the screen. */
-export function Classroom({
+export const Classroom = steady(function Classroom({
   group,
   students,
   seating,
@@ -287,12 +388,13 @@ export function Classroom({
   phone: boolean;
 }>) {
   const size = phone ? 'phone' : 'desk';
-  const plan = roomOn(phone, group.room);
+  const plan = useMemo(() => roomOn(phone, group.room), [phone, group.room]);
   const { ratio, rise } = RULERS[size];
   const floor = 100 - (100 * plan.width) / plan.height / ratio;
   const order = seatedIn(seating, students, desksOf(group.room));
   const seats = seatsFor(plan, order.length);
-  const free = freeDesks(order);
+  /** In the same list while nobody moves, for the picture not to be drawn again. */
+  const free = useMemo(() => freeDesks(order), [order.join()]);
   const seatOf = (student: Student) => order.indexOf(student.id);
   const { drawn, metreAt } = figuresIn(plan, phone);
   const { stage, scale } = useStage(phone ? 0.38 : 0.9);
@@ -300,8 +402,12 @@ export function Classroom({
   /** The picture that has come: until it is the room's own, nobody sits in the air. */
   const [come, setCome] = useState('');
   const { spotlight, draw } = useDraw(students, onStudent);
-  const seated = students.map((student) => ({ student, standing: standingOf(student, term) }));
-  const spots = shown ? spotsOf(shown) : null;
+  // The same ones while no grade changes, for the students not to be drawn again.
+  const seated = useMemo(
+    () => students.map((student) => ({ student, standing: standingOf(student, term) })),
+    [students, term],
+  );
+  const spots = useMemo(() => (shown ? spotsOf(shown) : null), [shown]);
   const places = lens === 'regua' && !spots ? onRuler(seated, guess, term) : null;
   const alone = spotlight ?? (spots ? null : pointed);
   const dark =
@@ -409,56 +515,31 @@ export function Classroom({
               const { student, standing } = item;
               const seat = seatOf(student);
               const [x, y] = seats[seat]!;
-              /** Whoever is over the room's desks has no chair to be drawn on. */
-              const figure = !places && seat < plan.seats.length;
               const place = places?.get(student.id);
               const spot = spots?.get(student.id);
-              const graded = spot?.tone === 'new' || spot?.tone === 'wrong' ? spot : undefined;
-              let badge = spots ? (spot?.text ?? '') : badgeOf(lens, part, item);
-              if (graded) badge = '';
-              const picked = student.id === chosen;
-              const points =
-                standing.sum === null ? 'sem nota' : `${pointsText(standing.sum)} pontos`;
+              const isGraded = spot?.tone === 'new' || spot?.tone === 'wrong';
+              const told = spots ? (spot?.text ?? '') : badgeOf(lens, part, item);
               return (
-                <li
+                <Seat
                   key={student.id}
-                  data-student={student.id}
-                  data-level={standing.level}
-                  data-lit={dark || alone ? lit.has(student.id) : undefined}
-                  data-picked={picked}
-                  style={
-                    {
-                      '--m': metreAt(y) * scale,
-                      '--wait': `${spot?.wait ?? (index % 9) * 15}ms`,
-                      left: `${place?.x ?? x}%`,
-                      top: place ? `calc(${floor}% - ${(place.pile + 0.5) * rise + 3}px)` : `${y}%`,
-                      transitionDelay: `${(index % 9) * 15}ms`,
-                      '--near': Math.round(y),
-                    } as CSSProperties
-                  }
-                >
-                  <button
-                    type="button"
-                    title={student.name}
-                    aria-pressed={picked}
-                    aria-label={[student.name, points, standing.reason].filter(Boolean).join(', ')}
-                    onClick={() => onStudent(picked ? null : student.id)}
-                  >
-                    {figure ? (
-                      <Figure student={student} drawn={drawn} index={index}>
-                        <TurningFace student={student} grade={graded} />
-                      </Figure>
-                    ) : (
-                      <TurningFace student={student} grade={graded} />
-                    )}
-                    <span>{nameIn(student, students)}</span>
-                    {badge ? (
-                      <b data-missing={badge === '+'} data-spot={spot?.tone}>
-                        {badge}
-                      </b>
-                    ) : null}
-                  </button>
-                </li>
+                  student={student}
+                  level={standing.level}
+                  points={standing.sum === null ? 'sem nota' : `${pointsText(standing.sum)} pontos`}
+                  reason={standing.reason}
+                  index={index}
+                  name={nameIn(student, students)}
+                  // Whoever is over the room's desks has no chair to be drawn on.
+                  drawn={!places && seat < plan.seats.length ? drawn : null}
+                  left={place?.x ?? x}
+                  top={place ? `calc(${floor}% - ${(place.pile + 0.5) * rise + 3}px)` : `${y}%`}
+                  near={Math.round(y)}
+                  metre={metreAt(y) * scale}
+                  isPicked={student.id === chosen}
+                  isLit={dark || alone ? lit.has(student.id) : undefined}
+                  badge={isGraded ? '' : told}
+                  spot={spot}
+                  onStudent={onStudent}
+                />
               );
             })}
           </ul>
@@ -476,11 +557,8 @@ export function Classroom({
             shown={shown}
           />
         )}
-        <Button size="sm" variant="secondary" onPress={draw} isDisabled={spotlight !== null}>
-          <Shuffle size={15} aria-hidden="true" />
-          Sortear aluno
-        </Button>
+        <Draw isOn={spotlight !== null} onDraw={draw} />
       </div>
     </div>
   );
-}
+});

@@ -37,6 +37,7 @@ O que já se aprendeu trabalhando neste repositório, para ninguém descobrir de
 - **Papel do PostgreSQL é do servidor inteiro, não do banco:** nas suítes do Portal, ele nasce em `tests/student-portal/admin/server-roles-v1.ts`, e não em cada teste.
 - **Medir tempo na prévia: alterne as versões** (antes, depois, antes, depois), cada uma numa porta. A mesma versão deu 130 e 430 ms em minutos diferentes, só por causa da máquina.
 - **A prévia engana:** nomes curtos, turmas pequenas, banco rápido. Antes de dar uma tela por pronta, use nome comprido, sete avaliações, 33 alunos, três com o mesmo nome e semana sem aula.
+- **Medir o que se redesenha à toa:** antes de o React carregar, ponha na página um `__REACT_DEVTOOLS_GLOBAL_HOOK__` de mentira e, em cada `onCommitFiberRoot`, conte os componentes com `flags & 1`. O nome de quem redesenhou e o de quem o contém apontam a causa. Conte também na versão de produção (`vite build` com `professores-preview.html` de entrada): a contagem é a mesma, e o tempo é o que a pessoa sente. `tests/teachers/redraws.test.tsx` segura o resultado.
 - **Gravar um gesto liso na prévia:** `Animation.setPlaybackRate` a 1/6, o dedo seis vezes mais devagar, com o `timestamp` no tempo de verdade, e o vídeo acelerado depois. Duas páginas no mesmo navegador não recebem toque ao mesmo tempo: um navegador para cada.
 - **Confira no site depois de publicar,** no ano de teste, no computador e com a largura de um celular.
 - **Resposta que chega por partes continua depois que a função devolveu:** ali o banco já fechou, e quem fecha a página mata o trabalho. O que vem depois (registrar o gasto) vai em `waitUntil`, com um banco só dele (`later`, em `functions/[[path]].ts`).
@@ -65,6 +66,7 @@ O que já se aprendeu trabalhando neste repositório, para ninguém descobrir de
 - **Função pequena que todos usam mora num arquivo que não importa nada** (`setOf`, em `wordings.ts`). Num que importa os outros, fecha um círculo: a página abre, e um teste que entra por outro lado quebra.
 - **Antes de propor guardar um histórico, procure se ele já existe:** cada horário de aulas que uma turma teve já ficava em `attendance.schedule_version_v2`, e a migration que parecia necessária não era.
 - **Voz "do navegador" nem sempre é do aparelho:** as "Natural" do Edge mandam o texto à Microsoft, e as "Google" do Chrome, ao Google. Texto com dado de aluno só vai a voz com `localService`, ou ao serviço autorizado.
+- **Filtro de dado pessoal em texto livre é lista do que pode, e nunca do que não pode:** com palavras proibidas, 26 de 32 frases feitas para furar passavam. Com só as permitidas, nenhuma.
 - **Função escondida é função que não existe:** se ele perguntou onde fica, o lugar está errado.
 - **`SELECT id::text … ORDER BY id` ordena como texto:** no PostgreSQL o nome vale para a coluna que sai. Escreva `ORDER BY m.id`. O "O que mudou" do OneDrive ficou fora de ordem por isso.
 - **Prove com arquivo de verdade, e não só com o inventado.** As provas da escola usam muito a numeração automática do Word, que não está no texto: sem ela, o robô não achava "a questão 3" em um terço delas.

@@ -7,6 +7,7 @@ import type {
   TeachersPortalAnswerV1,
   TeachersPortalChangeV1,
 } from '../../shared/teachers/portal-v1';
+import { Answers, WithAnswers } from '../../src/teachers/home/answered';
 import { Recoveries } from '../../src/teachers/home/recoveries';
 import { Saving } from '../../src/teachers/home/saving';
 import { StuckGrades } from '../../src/teachers/home/stuck';
@@ -49,25 +50,27 @@ globalThis.fetch = vi.fn(async (address: RequestInfo | URL, options?: RequestIni
 
 /** The recoveries of the first class, kept and sent as the portal does. */
 function Page() {
-  const { recoveries, askRecoveries, forgetRecoveries, setRecovery, saving, decide } = useGrades(
+  const { recoveries, askRecoveries, forgetRecoveries, setRecovery, answers, decide } = useGrades(
     () => undefined,
     useNotebook(),
   );
   const group = SCHOOL.classes[0]!;
   return (
-    <>
+    <Answers value={answers}>
       <Recoveries
         group={group}
         students={recoveries[group.id]}
         phone={false}
-        saving={<Saving state={saving} />}
+        saving={<WithAnswers read={(now) => now}>{(now) => <Saving state={now} />}</WithAnswers>}
         onAsk={() => void askRecoveries(group.id)}
         onAgain={() => forgetRecoveries(group.id)}
         onSet={(student, term, mark) => setRecovery(group.id, student, term, mark)}
         onHistory={() => undefined}
       />
-      <StuckGrades items={saving.stuck} nameOf={({ part }) => part} onDecide={decide} />
-    </>
+      <WithAnswers read={({ stuck }) => stuck}>
+        {(stuck) => <StuckGrades items={stuck} nameOf={({ part }) => part} onDecide={decide} />}
+      </WithAnswers>
+    </Answers>
   );
 }
 const open = async (state: 'open' | 'closed' = 'open') => {

@@ -23,8 +23,10 @@ const SAME_V1: Readonly<Record<string, string>> = {
   trimestre: 'tri',
   bimestre: 'bim',
 };
-/** What a year of school is parted in: beside one of them, "I" is a number. */
-const PARTS_V1 = new Set(['tri', 'bim', 'unidade', 'semestre', 'etapa']);
+/** What is counted in the name of a file: beside one of them, "I" is a number. */
+const PARTS_V1 = new Set(
+  'tri bim unidade semestre etapa atividade atv avaliacao prova simulado quiz sequencia'.split(' '),
+);
 export function fileWordsV1(text: string): string[] {
   const words: string[] = plainV1(text).match(/[a-z\d]+/gu) ?? [];
   const same = words.map((word) => SAME_V1[word] ?? word);

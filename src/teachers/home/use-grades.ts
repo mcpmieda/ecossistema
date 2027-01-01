@@ -21,6 +21,7 @@ import {
 } from '../school';
 import { readAbsences, readHistory, readRecoveries, REFUSALS, saveChange } from '../server';
 import { withMark, written } from './assistant';
+import { answersOf, NOTHING_TYPED } from './answered';
 import { newsOf } from './changes';
 import { deviceOwner, deviceStore } from './device';
 import {
@@ -29,7 +30,6 @@ import {
   recoveryName,
   recoveryPart,
   recoveryTerm,
-  type KeeperState,
   type Place,
   type Value,
 } from './keeper';
@@ -110,14 +110,8 @@ export function useGrades(onTell: Tell, notebook: Pick<Notebook, 'add'>) {
     /** The final recoveries of each class that was opened; null when they could not be read. */
     recoveries: {} as Readonly<Record<string, ClassRecoveriesV1 | null>>,
   }));
-  const [saving, setSaving] = useState<KeeperState>({
-    kind: 'saved',
-    waiting: 0,
-    isKept: true,
-    stuck: [],
-    saved: new Map(),
-    failed: new Set(),
-  });
+  /** Out of the page's own state: it changes three times with each grade, and the page is not drawn again for it. */
+  const [answers] = useState(() => answersOf(NOTHING_TYPED));
   /** What is on the page now, for what answers between two drawings of it. */
   const latest = useRef(state);
   const tell = useRef(onTell);
@@ -177,7 +171,7 @@ export function useGrades(onTell: Tell, notebook: Pick<Notebook, 'add'>) {
       save: saveChange,
       store: deviceStore(),
       owner: deviceOwner(),
-      onState: setSaving,
+      onState: answers.post,
       onNow: (place, now) => become([{ ...place, to: now }]),
       termOf: ({ group, part }) => latest.current.parts[group]?.find(({ id }) => id === part)?.term,
       onRecoveries: showRecoveries,
@@ -403,7 +397,8 @@ export function useGrades(onTell: Tell, notebook: Pick<Notebook, 'add'>) {
     settle,
     renew,
     parts: state.parts,
-    saving,
+    /** Whether what was typed is saved, and what the school said of each grade. */
+    answers,
     /** Of a grade that did not go in, which one stays. */
     decide: keeper.decide,
     /** Sends what waits before the teacher signs out; whether they may go. What could not be sent stays
