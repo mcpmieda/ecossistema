@@ -8,7 +8,7 @@ import { plainV1 } from '../../../shared/teachers/names-v1';
 import { SCHOOL, type ClassTerm } from '../school';
 import { subjectName } from '../subjects';
 import { ALL, asCondition, inTerm } from './answers';
-import { begun, capital, IN_IT, isEnding, isOfEnd, together, tookIt } from './measures';
+import { capital, IN_IT, isEnding, isOfEnd, together, tookIt } from './measures';
 import {
   AGAIN,
   AROUND,
@@ -628,37 +628,8 @@ function againIn(said: string, at: At): AssistantActionV1 | null {
   const changed = changedBy(last, { end, part, when });
   return changed && { ...changed, classes: withMore(last, classes, said) };
 }
-/** "Mesmo se tirar 40 no terceiro": who is further than that from the least of the year. */
-const EVEN_WITH = asWords(
-  String.raw`mesmo (?:que |se )?(?:el[ea]s? )?(?:tir|faz|fiz|ganh)[a-z]+ (\d{1,2}(?:[.,]\d+)?)(?: pontos?)? no (?:ultimo|terceiro|3[ºo°]? tri(?:mestre)?)(?: tri(?:mestre)?)?`,
-);
-const NOT_PASSING = asWords(
-  '(?:vao|vai|fica[mr]?|ficarao) (?:(?:ficar )?(?:de|pra|para|em|na|a) )*recuperac(?:ao|oes)|(?:nao|vao nao) passa[mr]?|(?:vao |vai )?reprova[mr]?|nao (?:vao|vai) passar',
-);
-function evenWith(text: Pieces): OfStudents | null {
-  // With grades in the last one already, what is missing is not all that it has to give.
-  const isLastAhead = begun().at(-1)!.id === SCHOOL.terms.length - 1;
-  if (!isLastAhead || !text.has(NOT_PASSING)) return null;
-  const points = text.take(EVEN_WITH, 'ano')?.[1];
-  if (!points) return null;
-  text.take(NOT_PASSING);
-  return by('missing', 'most', is('missing', Number(points.replace(',', '.')), '>'));
-}
-/** "Quem tem mais chance de passar?" is who is ahead in the year. */
-const CHANCE = asWords(
-  `(?:a )?(mais|maior(?:es)?|boas?|menos|menor(?:es)?|poucas?) chances?(?:${TO_PASS}|( de (?:ser )?(?:reprova(?:r|d[oa])|repetir|perder o ano|ficar de recuperacao)))`,
-);
-function chanceIn(text: Pieces): OfStudents | null {
-  if (isEnding()) return null;
-  const [found, much = '', isToFail] = text.take(CHANCE, 'ano') ?? [];
-  if (!found) return null;
-  const isLess = /^(?:men|pouc)/u.test(much);
-  return by('sum', isLess === Boolean(isToFail) ? 'most' : 'least');
-}
 /** Who has more, or less, than a number that was said. */
 function countedIn(text: Pieces): OfStudents | null {
-  const ofYear = evenWith(text) ?? chanceIn(text);
-  if (ofYear) return ofYear;
   const absent = text.take(ABSENT)?.[1];
   if (absent) return by('absences', 'most', is('absences', Number(absent), '>'));
   const [, isMore, points] = text.take(FAR) ?? [];

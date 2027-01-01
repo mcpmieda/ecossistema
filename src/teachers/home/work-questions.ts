@@ -674,58 +674,37 @@ const OF_COUNCIL = inWays(
   '(?:quem|quantos|quais)(?: alunos)? (?:foi|foram|passou|passaram)(?: aprovad[oa]s?)? (?:pelo|no) conselho',
 );
 const COUNCIL = 'O que o Conselho decidiu não aparece aqui no portal: quem tem é a Secretaria.';
-const YOU_THERE = '(?:(?:voce|ce|tu) )?';
-const ARE = `${YOU_THERE}(?:esta|ta|vai|anda)(?: voce)?`;
-const WITH_YOU = '(?: (?:com voce|contigo|por ai))?(?: hoje)?(?: e (?:com )?voce)?';
-const FINE = `(?:(?:esta|ta) )?(?:tudo (?:bem|bom|certo|ok|joia|beleza|tranquilo)|beleza)${WITH_YOU}`;
-/** "Tá certo", "tudo bem", after an answer: it is only taken. */
-const TAKEN = inWays(FINE, '(?:(?:esta|ta) )?(?:certo|bom|entendido)|entendi');
-/** What is said to the robot as to anybody, and what it says back. */
+const YOU_ARE = '(?:(?:voce|ce) )?(?:esta|ta|vai|anda)(?: voce)?';
+const FINE =
+  '(?:(?:esta|ta) )?(?:tudo (?:bem|bom|certo|ok|joia)|beleza)(?: (?:com voce|contigo|por ai))?';
+/** What is said to the robot every day, as to anybody, and what it says back. Anything else of it Claude answers. */
 const SMALL_TALK: readonly (readonly [words: RegExp, line: string])[] = [
   [
-    inWays(
-      FINE,
-      `como (?:que )?${ARE}(?: se sentindo)?${WITH_YOU}`,
-      // Of "bom dia, tudo bem com você?" the greeting is taken first.
-      '(?:eu )?(?:estou|to) (?:bem|otim[oa]) e voce|com voce|contigo',
-    ),
+    // Of "bom dia, tudo bem com você?" the greeting is taken first.
+    inWays(FINE, `como (?:que )?${YOU_ARE}(?: hoje)?|com voce`),
     'Tudo certo por aqui, e com a bateria cheia! O que você precisa?',
   ],
   [
-    inWays(
-      `${YOU_THERE}(?:ainda )?(?:esta|ta) (?:ai|aqui|me ouvindo|me escutando|acordado|dormindo)`,
-      `${YOU_THERE}me (?:ouve|escuta)|(?:esta|ta) ouvindo|(?:alo )?tem alguem ai|alo`,
-    ),
+    inWays(`${YOU_ARE} (?:ai|me ouvindo|me escutando)|alo|tem alguem ai`),
     'Estou aqui! Pode falar.',
   ],
   [
-    inWays(
-      '(?:(?:qual|como)(?: que)? )?(?:e )?(?:o )?(?:seu|teu) nome(?: e qual)?',
-      `como (?:que )?${YOU_THERE}se chama(?: voce)?|${YOU_THERE}tem (?:um )?nome`,
-    ),
+    inWays('(?:qual|como)(?: que)? (?:e )?(?:o )?(?:seu|teu) nome|como (?:que )?voce se chama'),
     'Ainda não me deram um nome. Pode me chamar de robô, que eu atendo.',
   ],
   [
-    inWays(
-      'quem (?:(?:e|foi) )?(?:que )?(?:te|lhe) (?:fez|criou|inventou|programou|construiu)',
-      'quem (?:(?:e|foi) )?(?:que )?(?:fez|criou|inventou|programou) voce|de onde voce (?:veio|e)',
-    ),
+    inWays('quem (?:(?:e|foi) )?(?:que )?(?:te (?:fez|criou)|(?:fez|criou) voce)'),
     'Fui feito aqui na escola, para cuidar da parte repetitiva e deixar você com os alunos. Nas perguntas difíceis, peço ajuda ao Claude, uma inteligência artificial.',
   ],
-  [
-    inWays(
-      '(?:quem|o que) (?:e )?voce(?: e)?',
-      'voce e (?:(?:um|uma|o|a) ?)?(?:pessoa|gente|humano|maquina|ia|inteligencia artificial|(?:pessoa )?de verdade|chat ?gpt|gemini|claude|alexa|siri)?',
-    ),
-    'Sou o robô do Portal do Professor: procuro, conto e anoto. Quem decide é sempre você.',
-  ],
 ];
+/** After an answer, it is only taken. */
+const THAT_IS_ALL = inWays(FINE, '(?:(?:esta|ta) )?certo');
 /** What is of no class: the date, and the robot itself. */
 export function plainIn(said: string, { named, isGoingOn }: At): AssistantActionV1 | null {
   if (named) return null;
   const text = pieces(said);
   if (text.is(HELPS)) return HELP;
-  if (isGoingOn && !said.includes('?') && text.is(TAKEN))
+  if (isGoingOn && !said.includes('?') && text.is(THAT_IS_ALL))
     return { do: 'say', line: 'Certo! É só chamar.' };
   const [, talk] = SMALL_TALK.find(([words]) => text.is(words)) ?? [];
   if (talk) return { do: 'say', line: talk };

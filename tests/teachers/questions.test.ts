@@ -444,21 +444,8 @@ describe('more of a list, and what there is to ask for', () => {
 });
 
 describe('what teachers asked and nobody here knew', () => {
-  afterAll(() => openSchool(invented()));
   const chosen = (action: AssistantActionV1 | null) =>
     action?.do === 'ask' ? [action.line, ...action.choices] : action;
-  it('is of who has the best chance, and the worst, in the year', () => {
-    const ahead = ['students', '', 'year', 'sum', '', 'most'];
-    for (const said of [
-      'quem tem mais chance de passar?',
-      'quem tem boas chances de ser aprovado?',
-      'quem tem menos chance de reprovar?',
-    ])
-      expect([said, brief(said)]).toEqual([said, ahead]);
-    for (const said of ['quem tem menos chance de passar?', 'quem tem mais chance de reprovar?'])
-      expect([said, brief(said)]).toEqual([said, ahead.with(-1, 'least')]);
-    expect(asked('quem tem mais chance de faltar?')).toBeNull();
-  });
   it('talks back to whoever talks to it, and leaves the classes out of it', () => {
     const line = (said: string, more = {}) => {
       const action = asked(fluent(said), null, '', more);
@@ -473,34 +460,15 @@ describe('what teachers asked and nobody here knew', () => {
         'bom dia, tudo bem com você?',
         'como vai você?',
         'oi robô, beleza?',
-        'tô bem, e você?',
       ],
-      ['Estou aqui', 'você tá aí?', 'robô, tá me ouvindo?', 'tem alguém aí?', 'você me escuta?'],
-      [
-        'Ainda não me deram um nome',
-        'qual é o seu nome?',
-        'como você se chama?',
-        'como é teu nome?',
-      ],
-      [
-        'Fui feito aqui na escola',
-        'quem te fez?',
-        'quem foi que te criou?',
-        'quem fez você?',
-        'quem que te programou?',
-      ],
-      [
-        'Sou o robô',
-        'quem é você?',
-        'você é um robô?',
-        'você é uma pessoa de verdade?',
-        'você é o ChatGPT?',
-      ],
+      ['Estou aqui', 'você tá aí?', 'robô, tá me ouvindo?', 'alô?'],
+      ['Ainda não me deram um nome', 'qual é o seu nome?', 'como você se chama?'],
+      ['Fui feito aqui na escola', 'quem te fez?', 'quem foi que te criou?', 'quem fez você?'],
     ] as const)
       for (const said of ways)
         expect([said, line(said)]).toEqual([said, expect.stringContaining(starts)]);
     // After an answer it only takes it.
-    for (const said of ['tudo bem', 'tá certo', 'entendi'])
+    for (const said of ['tudo bem', 'tá certo'])
       expect([said, line(said, { isGoingOn: true })]).toEqual([said, 'Certo! É só chamar.']);
     expect(line('tudo bem?', { isGoingOn: true })).toMatch(/^Tudo certo/u);
     for (const said of [
@@ -555,27 +523,6 @@ describe('what teachers asked and nobody here knew', () => {
       do: 'ask',
       line: 'O que você quer ver?',
     });
-  });
-  it('counts on the last trimester only while it has no grades', () => {
-    const even = 'quais vão para recuperação mesmo se tirar 40 no terceiro?';
-    const openAt = (now: number) =>
-      openSchool(
-        invented({
-          terms: invented().terms.map((term, at) => ({
-            ...term,
-            state: at < now ? 'open' : 'ahead',
-          })),
-        }),
-      );
-    openAt(2);
-    const far = ['students', '', 'year', 'missing', '', 'most', 'missing>40'];
-    for (const said of [even, 'quem reprova mesmo tirando 40 no 3º trimestre?'])
-      expect([said, brief(said)]).toEqual([said, far]);
-    expect(asked('quem passa mesmo se tirar 40 no terceiro?')).toBeNull();
-    for (const now of [1, 3]) {
-      openAt(now);
-      expect(asked(even)).toBeNull();
-    }
   });
 });
 

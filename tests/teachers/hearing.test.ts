@@ -2,8 +2,8 @@ import { invented, NOW } from './invented-school';
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { AssistantActionV1 } from '../../shared/teachers/assistant-v1';
 import type { Known } from '../../src/teachers/home/answers';
-import { hear } from '../../src/teachers/home/hearing';
-import { learn } from '../../src/teachers/home/soundalikes';
+import { hear, listener } from '../../src/teachers/home/hearing';
+import { alikeIn, learn } from '../../src/teachers/home/soundalikes';
 import { apart, soundsOf } from '../../src/teachers/home/sounds';
 import { classTerm, openSchool, SCHOOL } from '../../src/teachers/school';
 
@@ -294,6 +294,7 @@ describe('what is heard right', () => {
       'mostra o nono a não ser o 9B',
       'abre o nono a não ser que chova',
       'mostra o nono a não ser quem passou',
+      'a sala do sétimo a não sei',
     ])
       expect([said, made(said).isRead]).toEqual([said, false]);
   });
@@ -571,6 +572,35 @@ describe('a name as the microphone writes it', () => {
       'fala com as meninas',
     ])
       expect([said, spread(said).choices]).toEqual([said, []]);
+  });
+  it('tells whoever reads it next who sounds like a piece of it, and how much', () => {
+    const people = (names: string[]) =>
+      names.map((name, at) => ({ ...SCHOOL.classes[0]!.students[at]!, number: at + 1, name }));
+    const nobody = Object.fromEntries(SCHOOL.classes.map(({ id }) => [id, []]));
+    const [six, nine] = ['6A', '9A'].map((one) =>
+      SCHOOL.classes.find(({ label }) => label === one)!,
+    );
+    const grades = {
+      ...nobody,
+      [nine!.id]: people(['Luana da Raíça', 'Davi Reis']),
+      [six!.id]: people(['Luan Lima']),
+    };
+    const alike = (said: string, more = {}) => {
+      const at = { ...known, group: nine!, grades, ...more };
+      return alikeIn(listener(at, true).listen(said), at);
+    };
+    const [who, ...others] = alike('põe a lua na raça pra conversar com a diretora');
+    expect(who).toMatchObject({ of: '{9A:1}', piece: 'lua na raça' });
+    expect(who!.alike).toBeGreaterThan(0.6);
+    expect(others).toEqual([]);
+    // Without a class in sight they are of all of theirs, and a class may be what was said.
+    expect(alike('chama a luã aí', { inSight: false }).map(({ of }) => of)).toContain('{6A:1}');
+    expect(alike('leva o cesto há pra quadra')).toContainEqual(
+      expect.objectContaining({ of: '6A', piece: 'cesto há' }),
+    );
+    // Who was heard right is in it already, and no name goes.
+    expect(JSON.stringify(alike('põe o Davi pra conversar'))).not.toMatch(/davi/iu);
+    expect(alike('quem tá abaixo da média?')).toEqual([]);
   });
   it('is at once whoever the teacher said that it was, but for a grade', () => {
     learn(['9A luanaraisa', 'Luana Raíça']);

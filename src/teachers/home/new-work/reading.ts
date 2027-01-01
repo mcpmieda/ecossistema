@@ -240,21 +240,12 @@ const UNNAMES = new RegExp(
   `^(?:(?:nao|ah|hum|entao|pode|voce|robo|por favor) )*${NO_WISH} (?:mais )?(?:(?:d?o|d?ess?e|d?este|d?aquele) )?(?:titulo|nome)(?: (?:ai|dela|da atividade|nao|por favor|robo))*$`,
   'u',
 );
-/** "Ela vai começar hoje", "eu vou aplicar no 8D também": said in full, it is "começa hoje" and "no 8D também". */
-const IN_FULL = [
-  [/(?<!\p{L})(?:eu )?vou (?:aplicar|passar|dar|fazer)(?: (?:ela|isso))?(?!\p{L})/iu, ' '],
-  [/(?<!\p{L})(?:ela |isso )?vai come[çc]ar(?!\p{L})/iu, 'começa'],
-  [/(?<!\p{L})(?:ela |isso )?vai (?:terminar|acabar)(?!\p{L})/iu, 'termina'],
-  [/(?<!\p{L})(?:ela |isso )?vai valer(?!\p{L})/iu, 'vale'],
-  [/(?<!\p{L})(?:ela |isso )?vai ser(?!\p{L})/iu, 'é'],
-] as const;
 /** What changes in the one that waits. */
 function changed(request: string, known: Known, now: Draft): Action | null {
   const plain = plainV1(fluent(request));
   if (UNNAMES.test(plain.replaceAll(/[^a-z\d]+/gu, ' ').trim()))
     return { do: 'activity', ...NOTHING_SAID, name: NO_NAME };
-  const short = IN_FULL.reduce((text, [words, same]) => text.replace(words, same), request);
-  const said = saidOf(short.replace(RIGHTED, ''), known, now);
+  const said = saidOf(request.replace(RIGHTED, ''), known, now);
   if (!said) return null;
   const classes = classesAfter(said.classes, request, now);
   const isOnlyOfThem = !isOf({ ...said, classes: [] });

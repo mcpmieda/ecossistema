@@ -331,7 +331,7 @@ function numberOfWhom(
 }
 /** "Deixa eu ver ele nas notas", "mostra o Davi na tabela": lit there, and not in a page of their own. */
 const IN_SHEET = /(?<!\p{L})(?:na (?:tabela|planilha|lista)(?: de notas)?|nas notas)(?!\p{L})/iu;
-const SEES = /(?<!\p{L})(?:ver|veja|mostr\p{L}+|abr\p{L}+|cad[êe])(?!\p{L})/iu;
+const SEES = /(?<!\p{L})(?:ver|mostr\p{L}+|abr\p{L}+|cad[êe])(?!\p{L})/iu;
 function inSheet(
   { masked, text }: Said,
   known: Known,
@@ -348,6 +348,15 @@ function inSheet(
   if (typeof reading === 'string' || !reading.found.length) return null;
   return { isRead: true, reading: { ...reading, page: 'notas' }, did };
 }
+/** What is asked, and the answer of the page. */
+function askedFor(
+  said: Said,
+  known: Known,
+  ask: (words: string) => AssistantActionV1 | null,
+): Alone | null {
+  const did = ask(said.list?.rest ?? said.masked) ?? numberOfWhom(said, known, ask);
+  return did && { isRead: true, reading: readAction(did, known, said.exact), did };
+}
 function aloneIn(said: Said, { students, term, part }: Aim, known: Known, talk: Talk): Alone {
   const { isSpoken, request, named, isSaid, exact, masked, list, isApart } = said;
   if (isToThem(masked, said.text)) return UNREAD;
@@ -362,12 +371,9 @@ function aloneIn(said: Said, { students, term, part }: Aim, known: Known, talk: 
       shown: term,
       ...talk,
     });
-  const lit = inSheet(said, known, ask);
-  if (lit) return lit;
-  const question = ask(list?.rest ?? masked) ?? numberOfWhom(said, known, ask);
-  if (question) return { isRead: true, reading: readAction(question, known, exact), did: question };
-  const his = gradeOfHim(said, known, talk);
-  if (his) return his;
+  const asked =
+    inSheet(said, known, ask) ?? askedFor(said, known, ask) ?? gradeOfHim(said, known, talk);
+  if (asked) return asked;
   const isOpened = isToOpen(said, talk);
   if (isApart) return gradeApart(said, known) ?? { ...UNREAD, isRead: isOpened };
   // "No simulado dessa turma todo mundo tirou 3".
@@ -539,15 +545,16 @@ export function unsureOf({ is, heard, alone: { isRead, reading }, near }: Hearin
 }
 /** With somebody of that name in another class, who sounds like it here is only asked about, when it is this near. */
 const STILL = 1.7;
-/** Whom it is of, when nothing of it made sense: the teacher says, and it is theirs from then on, but for a grade. */
-function spreadOf(first: Read, known: Known, read: (text: string) => Read): Hearing | null {
-  const meant = meantOf(first, spreadIn(first.heard, known), read, () => false);
+/** Whom it is of, when nothing of it made sense: the teacher says, and it is theirs from then on, but for a grade. As it
+ * was, when it sounds like nobody. */
+function spreadOf(lost: Hearing, known: Known, read: (text: string) => Read): Hearing {
+  const meant = meantOf(lost, spreadIn(lost.heard, known), read, () => false);
   const [best] = meant;
-  if (!best) return null;
+  if (!best) return lost;
   const near = meant.flatMap(({ mix }) => mix.map(calledIn));
   if (best.far === 0 && !gradedIn(best).length) return { ...best, is: 'sure', choices: [], near };
-  const choices = choicesOf(meant, first.heard);
-  return { ...first, is: 'doubt', choices, missed: missedIn(meant, first.heard), near };
+  const [choices, missed] = [choicesOf(meant, lost.heard), missedIn(meant, lost.heard)];
+  return { ...lost, is: 'doubt', choices, missed, near };
 }
 /** What a request is, from each way it may have been heard: the first that the robot understands alone or,
  * with none, what it understands with a piece of it changed for what sounds like it. A class only opens:
@@ -593,7 +600,7 @@ export function hear(texts: readonly string[], how: How, known: Known, talk: Tal
     .slice(0, CHOICES);
   if (how === 'else') return { ...plain, alone: UNREAD, near };
   const [best, next] = meant;
-  if (!best) return spreadOf(first, known, read) ?? { ...plain, near };
+  if (!best) return spreadOf({ ...plain, near }, known, read);
   const lead = next ? next.far - best.far : Infinity;
   if (lead > marginOf(best) && isSure(best)) return { ...best, is: 'sure', choices: [], near };
   const choices = choicesOf(meant, first.heard);

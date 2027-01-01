@@ -477,8 +477,7 @@ const ALSO: Record<string, Page> = {
 };
 /** What is not the page it has in its name. */
 const CALLED = [
-  // "Pedi para ver todas as notas na tela toda."
-  [/\b(?:eu )?pedi (?:pra|para)\b/u, ' '],
+  // "Ver todas as notas na tela toda."
   [/\btodas (?=as (?:minhas )?notas\b)/u, ' '],
   [/(?<=\btela )(?:tod|inteir|chei)a\b/u, ' '],
   [/\bde novo\b/u, ' '],
