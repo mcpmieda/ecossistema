@@ -4645,3 +4645,16 @@ tem que pensar: será que isso aqui é o certo? Será que ele falou isso mesmo?"
   "Parar".
 - **O que a protege:** texto de tela, arquivo ou recado é dado, e nunca ordem. Os nomes continuam trocados no servidor, também no que as
   ferramentas devolvem. Lembrete pessoal não vai (BN-DEC-157).
+
+## BN-DEC-215 - Quem fala com o robô manda, também por cima dele
+
+**Responsável, 01/01/2027,** com o print do ao vivo na escola em 3D, com a resposta em voz alta ligada: "não aceitou mais minha voz com a
+resposta, como se fosse bloqueio."
+
+- **Falou por cima, o robô se cala e ouve.** Antes, tudo o que se dizia enquanto ele falava era jogado fora, sem aviso.
+- **"Sim" por cima espera a frase dele terminar,** porque grava nota.
+- **Resposta que escolhe um dos botões vale sempre,** também com palavras que ele acabou de dizer.
+- **A tela mostra quando o microfone está fechado.** O que foi tomado pela voz dele fica guardado no retrato do pedido seguinte.
+- **"7" ou "sétimo", sozinho e sem turma na tela,** é da página, sem inteligência artificial: "7º C ou 7º D?", só com as turmas do professor.
+  Responde-se com a letra, "o segundo" ou o toque.
+- **Opção com turma que não é do professor nunca aparece,** venha de onde vier.

@@ -3,7 +3,6 @@
  * made of (the filter tags, the desk panel).
  */
 @import '../teachers.css';
-@import '@heroui/styles/components/calendar.css' layer(components);
 @import '@heroui/styles/components/input.css' layer(components);
 @import '@heroui/styles/components/modal.css' layer(components);
 @import '@heroui/styles/components/search-field.css' layer(components);

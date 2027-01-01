@@ -48,7 +48,7 @@ const KINDS = {
     when,
     part: words,
     // A page from before this field, and Claude with another measure there, ask for the whole of them.
-    of: z.enum(['', 'absences']).catch(''),
+    of: or(z.enum(['', 'absences']), '' as const).catch(''),
     open: flag,
   }),
   classes: z.object({

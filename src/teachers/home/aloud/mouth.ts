@@ -2,7 +2,7 @@ import { aloudTextV1, type AloudV1 } from '../../../../shared/teachers/aloud-v1'
 import { PACES_V1, type PaceV1 } from '../../../../shared/teachers/robot-voice-v1';
 import { SCHOOL } from '../../school';
 import { sayAloud } from '../../server';
-import { echoOf } from './echo';
+import { echoOf, type Echo } from './echo';
 import type { AloudOrder } from './orders';
 import { play, soundIn, type Playing } from './sound';
 
@@ -14,8 +14,8 @@ import { play, soundIn, type Playing } from './sound';
 const LATE_MS = 2500;
 /** The sound goes on a little in the room. */
 const ROOM_MS = 250;
-/** A browser that never says that it ended: nobody takes longer than this to begin, and for a letter. Until then
- * nothing that is said to the robot is heard. */
+/** Nobody takes longer than this to begin, and for a letter. Not every browser says that it ended, and a phone may take
+ * the sound away in the middle of it: the robot would speak for ever, and take what it hears for its own voice. */
 const BEGINS_MS = 1000;
 const LETTER_MS = 90;
 /** Without the school's voice it is not asked for again in a while. */
@@ -24,6 +24,8 @@ const AWAY_MS = 10 * 60_000;
 export type Mouth = {
   /** It answers out loud: whoever reads the next request has to know. */
   isOn: boolean;
+  /** Whether something that is said picks one of what the robot asks on the page. */
+  isAnswer: (text: string) => boolean;
   /** To be called at a touch: no browser lets a page speak before one. */
   wake: () => void;
   say: (phrase: AloudV1) => void;
@@ -37,8 +39,8 @@ export type Mouth = {
   /** What it was told while it spoke. */
   obey: (order: AloudOrder) => void;
   isSpeaking: () => boolean;
-  /** The words of what it says, or has just said; null when nothing that is heard may be of it. */
-  echo: () => ReadonlySet<string> | null;
+  /** What it says, or has just said; null when nothing that is heard may be of it. */
+  echo: () => Echo | null;
   on: (told: { change: (isSpeaking: boolean) => void; obey: Mouth['obey'] }) => void;
   onQuiet: (tell: () => void) => void;
 };
@@ -53,18 +55,9 @@ function byBrowser(text: string, pace: PaceV1, ended: () => void): Playing | nul
   own.lang = 'pt-BR';
   own.voice = browserVoice() ?? null;
   own.rate = pace / 100;
-  const timer = setTimeout(ended, BEGINS_MS + (text.length * LETTER_MS) / own.rate);
-  own.onend = own.onerror = () => {
-    clearTimeout(timer);
-    ended();
-  };
+  own.onend = own.onerror = ended;
   speechSynthesis.speak(own);
-  return {
-    stop: () => {
-      clearTimeout(timer);
-      speechSynthesis.cancel();
-    },
-  };
+  return { stop: () => speechSynthesis.cancel() };
 }
 
 export function mouthOf(): Mouth {
@@ -72,9 +65,11 @@ export function mouthOf(): Mouth {
   let quiet: (() => void) | null = null;
   let context: AudioContext | null = null;
   let playing: Playing | null = null;
-  let echo: ReadonlySet<string> | null = null;
+  let echo: Echo | null = null;
   let isSpeaking = false;
   let away = -AWAY_MS;
+  /** Until when it takes to say it, and then until the room is quiet. */
+  let timer = 0;
   let late = 0;
   /** The phrase it is at: what comes late of another one is not said. */
   let run = 0;
@@ -92,8 +87,8 @@ export function mouthOf(): Mouth {
   const ended = (mine: number) => {
     if (mine !== run || !isSpeaking) return;
     playing = null;
-    setTimeout(() => {
-      if (mine !== run) return;
+    clearTimeout(timer);
+    timer = window.setTimeout(() => {
       speaking(false);
       quiet?.();
       late = window.setTimeout(() => (echo = null), LATE_MS);
@@ -101,6 +96,7 @@ export function mouthOf(): Mouth {
   };
   const hush = () => {
     run += 1;
+    clearTimeout(timer);
     playing?.stop();
     playing = null;
     if (!isSpeaking) return;
@@ -138,10 +134,16 @@ export function mouthOf(): Mouth {
       sound && context?.state === 'running'
         ? play(context, sound, done)
         : byBrowser(text, paceNow(), done);
-    if (!playing) done();
+    if (!playing) return done();
+    const lasts = sound ? sound.duration * 1000 : (text.length * LETTER_MS * 100) / paceNow();
+    timer = window.setTimeout(() => {
+      playing?.stop();
+      done();
+    }, BEGINS_MS + lasts);
   };
   return {
     isOn: false,
+    isAnswer: () => false,
     wake: () => {
       context ??= new AudioContext();
       if (context.state === 'suspended') void context.resume();

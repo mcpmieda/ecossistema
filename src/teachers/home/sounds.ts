@@ -130,3 +130,17 @@ export function apart(one: string, other: string, most = 1): number {
   }
   return before![other.length]! / longest;
 }
+/** As far as a microphone writes the same sentence again: "abre o 7D", "abre o 7 D", "Abre o sétimo D". */
+const SAME = 0.3;
+/** What was heard after something that it began with already; null when it did not begin with it. */
+export function since(heard: string, before: string): string | null {
+  if (!before) return heard.trim();
+  const words = heard.trim().split(/\s+/u);
+  const sounds = soundsOf(before);
+  let [length, least] = [0, SAME];
+  for (const at of words.keys()) {
+    const far = apart(soundsOf(words.slice(0, at + 1).join(' ')), sounds, least);
+    if (far < least) [length, least] = [at + 1, far];
+  }
+  return length ? words.slice(length).join(' ') : null;
+}

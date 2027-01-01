@@ -149,6 +149,7 @@ import {
   type Voice,
 } from './voice';
 import './assistant.css';
+import { isWhole } from './whole';
 import { asWords, setOf } from './wordings';
 
 /** A grade over the most or, of a paper, what is written there and the grades it may be. */
@@ -574,6 +575,8 @@ const DONE: Asked = {
   left: { many: 1, until: 'day', ending: false },
   cost: 0,
 };
+/** What may be changed of an assessment or an activity. */
+const OF_COLUMN = asWords('nome|titulo|valor|vale|valendo|data|coluna|chama|chamar');
 /** Everything that is seen on the page, to know whether it changed. */
 const pageNow = () => [readNow(), ...toldTouch(touchablesNow())].join('\n');
 /** What only Claude learns something from. */
@@ -1446,10 +1449,11 @@ export function useAssistant({
   };
   /** What the robot understands alone; null when it is not sure of all of it. */
   const readAlone = async (
-    { is, heard, alone }: Hearing,
+    hearing: Hearing,
     { action, of = null }: Made,
     signal: AbortSignal,
   ): Promise<Read | null> => {
+    const { is, heard, alone } = hearing;
     if (action) {
       const reading = await withEnd(known, (seen) => readAction(action, seen, of), signal);
       return { ...UNREAD, reading, did: action };
@@ -1458,7 +1462,8 @@ export function useAssistant({
     if (heard.isLost) return { ...UNREAD, reading: notTheirs(heard.label) };
     // "Sétimo D", when something was asked, is an answer, and not a class to open.
     const isReply = !alone.reading && heard.said.named !== null && isTold && isAsking(answer);
-    return alone.isRead && !isReply ? { ...UNREAD, reading: alone.reading, did: alone.did } : null;
+    if (!alone.isRead || isReply || !isWhole(heard.said.text, hearing)) return null;
+    return { ...UNREAD, reading: alone.reading, did: alone.did };
   };
   /** And what it does with it, or asks when it may be another thing. */
   const doAlone = async (
@@ -1795,17 +1800,23 @@ export function useAssistant({
   /** A card of a question of the robot, said in a few words instead of touched. When it may be more than one of them,
    * it goes on asking, and when it is none it is over. */
   const takeCard = (card: Card) => card.act?.() ?? takeAfter(...requestOf(card));
-  const cardSaid = (texts: readonly string[], isSpoken: boolean) => {
+  /** Which cards of what the robot asks are meant: none of them for a no, and null when it is another request. */
+  const cardsMeant = (texts: readonly string[], isSpoken: boolean): readonly number[] | null => {
     const { cards = [], line } = answer;
     if (!cards.length || !line.endsWith('?')) return null;
     // What a card does by itself changes files: "não exclui" may have been heard as "exclui" too.
     const heard = cards.some(({ act }) => act) ? texts.slice(0, 1) : texts;
-    const some =
+    return (
       firstIn(heard, cards) ??
       agreedIn(heard, { line, cards }) ??
-      chosenIn(heard, cards, known, { isSpoken });
+      chosenIn(heard, cards, known, { isSpoken })
+    );
+  };
+  const isAnswer = (text: string) => cardsMeant([text], true) !== null;
+  const cardSaid = (texts: readonly string[], isSpoken: boolean) => {
+    const some = cardsMeant(texts, isSpoken);
     if (!some) return null;
-    const [one, ...others] = some.map((at) => cards[at]!);
+    const [one, ...others] = some.map((at) => answer.cards![at]!);
     if (one && !others.length) return takeCard(one);
     if (one) setAnswer({ ...answer, cards: [one, ...others] });
     else close();
@@ -2132,7 +2143,7 @@ export function useAssistant({
     const now = awaited();
     if (now && isToSave(text, true, known, now)) return { ...ANSWERED, what: 'grava' };
     const hand = filesHand();
-    if (hand?.isOfFiles(text) ?? (SCHOOL.cloud && isOfFilesFromAfar(text)))
+    if (hand?.isOfFiles(text) ?? isOfFilesHere(text))
       return { ...ANSWERED, isFree: hand?.isAtOnce(text) === true, what: wanted };
     const line = onScreen(text);
     if (line) return saidAtOnce(line);
@@ -2273,10 +2284,18 @@ export function useAssistant({
     remember(asked, null, line);
     return came;
   };
+  /** It is of the files for sure, from any other page; but "muda o nome do seminário", over the grades, is of a column. */
+  const isOfFilesHere = (text: string): boolean => {
+    const said = plain(text);
+    const { parts } = termOf(group.id);
+    const isOfColumn =
+      inSight && OF_COLUMN.test(said) && parts.some(({ name }) => said.includes(plain(name)));
+    return SCHOOL.cloud && !isOfColumn && isOfFilesFromAfar(text);
+  };
   /** The hand on the files: of the Nuvem when it is open or, for what is of the files for sure, opening it. */
   const handFor = (text: string) => {
     const here = filesHand();
-    if (here || !SCHOOL.cloud || !isOfFilesFromAfar(text)) return here;
+    if (here || !isOfFilesHere(text)) return here;
     goToHashV1('#nuvem');
     return comingHand();
   };
@@ -2593,6 +2612,7 @@ export function useAssistant({
     answer,
     ask,
     readLive,
+    isAnswer,
     save,
     drop,
     close,
@@ -3101,8 +3121,8 @@ function Suggestions({
 /** How long an answer takes to be read, in the corner. */
 const readsFor = (line: string) => Math.max(6000, 2500 + 60 * line.length);
 /** What is in the empty field: that it is where to ask, or that it listens. */
-function placeholderOf({ listening, open }: Voice, live: Live): string {
-  if (live.step !== 'off') return livePlaceholder(live);
+function placeholderOf({ listening, open }: Voice, live: Live, aloud: Aloud): string {
+  if (live.step !== 'off') return livePlaceholder(live, aloud.voice === 'speaking');
   if (listening) return open ? 'Ouvindo…' : 'Abrindo o microfone…';
   return 'Peça algo aqui';
 }
@@ -3272,7 +3292,7 @@ export function AssistantBar({
     words: () => expectedWords(assistant.known),
     read: (said, instead) =>
       aloud.isOrder(said) ? ANSWERED : assistant.readLive(asAsked(said), instead),
-    take: async (said, { spoken, quiet, ears, cost, others }, now) => {
+    take: async (said, { spoken, quiet, ears, cost, others, dropped }, now) => {
       const { readLive, isWaiting, note } = assistant;
       const left = aloud.left(said, true);
       if (left === null) return true;
@@ -3284,7 +3304,7 @@ export function AssistantBar({
         ((answer.cards?.length ?? 0) > 0 && answer.line.endsWith('?'));
       const taken = takenOf(left, { ...now, read: readLive, isWaiting, isAsked });
       const ask = (request: string, isInstead = false) => {
-        const heard = { ears, cost, quiet, others: others.map((one) => asAsked(one)) };
+        const heard = { ears, cost, quiet, dropped, others: others.map((one) => asAsked(one)) };
         return assistant.ask(request, {
           spoken: { ...heard, opened: 0, spoken, written: 0 },
           isInstead,
@@ -3333,6 +3353,7 @@ export function AssistantBar({
     {
       isLive,
       isHeard: voice.listening || live.step === 'hearing',
+      isAnswer: assistant.isAnswer,
       note: assistant.note,
     },
   );
@@ -3449,7 +3470,7 @@ export function AssistantBar({
                   value={isLive ? live.text : text}
                   readOnly={reading || voice.listening || isLive}
                   aria-label="Peça ao portal"
-                  placeholder={placeholderOf(voice, live)}
+                  placeholder={placeholderOf(voice, live, aloud)}
                   onFocus={() => {
                     setOpen(true);
                     voice.warm();

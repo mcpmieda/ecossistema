@@ -1192,6 +1192,8 @@ describe('the robot’s field', () => {
           .mockReturnValue([{}] as unknown as DOMRectList);
         onTestFinished(() => seen.mockRestore());
       });
+      // Each step waits for the page to be quiet, and here it takes long to be read.
+      const SLOW = { timeout: 20_000 };
       const numberOf = (name: string) => touchablesNow().findIndex((one) => one.name === name) + 1;
       /** Claude touches it, by the number that it has in the page when Claude answers. */
       const touching = (name: string, line = ''): AssistantAnswerV1 => ({
@@ -1201,10 +1203,9 @@ describe('the robot’s field', () => {
         },
       });
       const touches = (name: string, line = '') => void (claude = touching(name, line));
-      const ends = (line: string | RegExp) => vi.waitFor(() => expect(said()).toMatch(line), 4000);
+      const ends = (line: string | RegExp) => vi.waitFor(() => expect(said()).toMatch(line), SLOW);
       const HISTORY_OF = 'Histórico da turma';
-      const isOpen = () =>
-        screen.findByRole('dialog', { name: 'Histórico do 6A' }, { timeout: 5000 });
+      const isOpen = () => screen.findByRole('dialog', { name: 'Histórico do 6A' }, SLOW);
       const said = () => document.querySelector('.ta-answer p')?.textContent;
 
       it('touches what it chose, by its number', async () => {
@@ -3214,6 +3215,33 @@ describe('the week', () => {
       });
       expect([span(), chosen()]).toEqual(['19 a 23 de abril', '2027-04-21']);
       expect(screen.queryByRole('dialog', { name: 'Escolher o dia' })).toBeNull();
+    });
+    it('chooses the days of an activity in the same months, a Sunday too', async () => {
+      inYear(CALENDAR);
+      open('notas');
+      await press('Nova atividade');
+      const choose = (label: string) =>
+        act(
+          async () =>
+            void fireEvent.click(
+              screen.getByRole('button', { name: `Escolher no calendário: ${label}` }),
+            ),
+        );
+      const month = (label: string) => within(screen.getByRole('dialog', { name: label }));
+      const typed = () =>
+        [...document.querySelectorAll<HTMLInputElement>('.ac-day input')].map(({ value }) => value);
+      await choose('Início');
+      fireEvent.click(month('Início').getByRole('button', { name: 'Próximo mês' }));
+      await act(
+        async () =>
+          void fireEvent.click(
+            month('Início').getByRole('button', { name: /^domingo, 18 de abril/u }),
+          ),
+      );
+      expect(typed()).toEqual(['18', '04', '', '']);
+      // The end is looked for from the beginning on.
+      await choose('Fim');
+      expect(month('Fim').getByRole('heading').textContent).toBe('Abril de 2027');
     });
     it('goes from month to month with the finger, and chooses nothing on the way', async () => {
       inYear(CALENDAR);

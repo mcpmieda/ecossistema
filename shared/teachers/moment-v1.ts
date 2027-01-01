@@ -63,8 +63,9 @@ export type MomentV1 = {
     /** It is of more than one class. */
     several: boolean;
   } | null;
-  /** Of what was said out loud: what else the microphone wrote and, live, the silence until it was taken, in ms. */
-  voice: { others: string[]; quiet: number | null } | null;
+  /** Of what was said out loud: what else the microphone wrote and, live, the silence until it was taken, in ms, and what
+   * was heard before it and taken for the robot's own voice. */
+  voice: { others: string[]; quiet: number | null; dropped?: string[] } | null;
   device: {
     kind: 'phone' | 'computer';
     system: string;
