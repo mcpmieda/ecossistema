@@ -99,7 +99,7 @@ import type { Place } from './papers/where';
 import { isInFront, Pointing, usePointing } from './pointing';
 import { headlineOf, type Draws } from './living/drawn';
 import { actionNow, openAnswer, shownNow, useAnswer } from './living/steps';
-import { bringInSight, go, moveIn, pageBack, type Move } from './moves';
+import { bringInSight, closeFront, go, moveIn, pageBack, type Move } from './moves';
 import { toldOfPage, type OnPage } from './on-page';
 import { press, pressIn, type Pressed } from './press';
 import { toldOnScreen, type OnScreen } from './on-screen';
@@ -943,8 +943,9 @@ export function useAssistant({
     choose([]);
     rest();
   };
-  /** An answer that is a page is shut by going back. */
+  /** What is over the page, as the history, comes first. An answer that is a page is shut by going back. */
   const shut = () => {
+    if (closeFront()) return;
     if (page === 'resposta' && !isTold) pageBack();
     else close();
   };
@@ -2276,8 +2277,9 @@ type Assistant = ReturnType<typeof useAssistant>;
 /** Keeps in sight what the robot has on the page: the room while it reads or answers there, and in the
  * sheet the grade that cannot go in. What it said goes when the teacher goes on to something else. */
 export function useInSight({ shown, answer, close }: Assistant, page: string, phone: boolean) {
-  /** While the request is read or its answer is on the page. */
-  const held = shown !== null || (answer.kind !== 'rest' && !answer.tip);
+  const isOpened = answer.kind === 'said' && !answer.read && !answer.stays;
+  /** While the request is read or its answer is on the page. A page that only opened is seen from its top. */
+  const held = shown !== null || (answer.kind !== 'rest' && !answer.tip && !isOpened);
   useEffect(() => {
     if (phone && page === 'sala' && held)
       document
