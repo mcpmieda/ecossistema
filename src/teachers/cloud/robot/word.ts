@@ -1,20 +1,38 @@
-import { besideOf, Blocks } from './blocks';
+import { ABOUT, cleanAbout, cleanWords } from './cleaning';
 import { hasFigure } from './drawn';
-import type { Question } from './exam';
-import { bringHome } from './figures';
-import { isTied, lift, mayBeBeside } from './lifting';
-import { all, around, putAfter, putBefore } from './nodes';
-import { linesIn, listsOf, NUMBERING, pagesOf, textOf, withPages, type Line } from './pages';
+import { bringHome, sectionOf } from './figures';
+import { headIn, setHead, type HeadField, type HeadName } from './heading';
+import { column, edge, ruleUnder, type Edges } from './layout';
+import { dress, enlist, sizesIn, type ListKind, type Looks, type Sizes } from './looks';
+import { carry, clear, isOnlyFor, type Carried, type WordProblem } from './moving';
+import { around } from './nodes';
 import {
-  look,
-  settle,
-  setTotal,
-  sumIn,
-  type Done,
-  type Open,
-  type Told,
-  type Total,
-} from './settling';
+  boxesIn,
+  freshNumbering,
+  HEADS,
+  linesIn,
+  listsOf,
+  NUMBERING,
+  pagesOf,
+  pairUp,
+  textOf,
+  withPages,
+  type Line,
+  type Page,
+} from './pages';
+import {
+  figuresIn,
+  fitFigure,
+  floats,
+  nameOf,
+  putFigure,
+  resize,
+  sizeInMm,
+  takeFigure,
+  type Spot,
+} from './pictures';
+import { look, settle, setTotal, sumIn, type Open, type Told, type Total } from './settling';
+import { changeTable } from './tables';
 import { backOf, type Back } from './zip-write';
 
 export { goBack } from './zip-write';
@@ -24,21 +42,47 @@ export { goBack } from './zip-write';
  * it, and the numbers, what is said of them, where the answers are marked and the sum are put right. Each change tells how
  * to go back on it.
  */
-/** Questions are called by the place of their first line, as `questionsOfWord` and the lines of the document give it. */
+/** Questions and lines are called by their places, as `questionsOfWord` and the lines of the document give them: a question
+ * by its first line. */
 export type WordOrder =
-  | { readonly do: 'take'; readonly questions: readonly string[] }
-  | {
-      readonly do: 'move';
-      readonly question: string;
-      readonly to: 'before' | 'after';
-      readonly of: string;
-    }
-  /** One after the other, each where it is. */
-  | { readonly do: 'number' }
+  | Carried
   /** Some lines out of it, and the figures in them: what was `left`, when it is not wanted either. */
-  | { readonly do: 'clear'; readonly lines: readonly string[] };
-/** `gone`: one of the places is of no question; `tied`: it is in a table, or in a field, that it cannot go out of. */
-export type WordProblem = 'gone' | 'tied';
+  | { readonly do: 'clear'; readonly lines: readonly string[] }
+  /** Of whom it is, of which class, how much it is worth: in every place over the exam that has that name. */
+  | { readonly do: 'head'; readonly name: HeadName; readonly value: string }
+  /** Nothing in it of a student, for it to go to somebody else or to be the beginning of another. */
+  | { readonly do: 'clean' }
+  | Drawn
+  /** How some lines look or, with `words`, only these in them. */
+  | {
+      readonly do: 'dress';
+      readonly lines: readonly string[];
+      readonly words?: string;
+      readonly looks: Looks;
+    }
+  /** Lines that Word marks one by one, or that it does not mark any more. */
+  | { readonly do: 'list'; readonly lines: readonly string[]; readonly kind: ListKind | null }
+  /** So many more lines to write on under a question, or fewer: -2. */
+  | { readonly do: 'rule'; readonly question: string; readonly more: number }
+  | { readonly do: 'columns'; readonly many: 1 | 2 }
+  /** In millimetres, only the ones that change. */
+  | { readonly do: 'edges'; readonly edges: Edges }
+  /** One more beside the cell of this line, or that one out. */
+  | {
+      readonly do: 'table';
+      readonly at: string;
+      readonly what: 'row' | 'column';
+      readonly to: 'before' | 'after' | 'out';
+    };
+type Drawn =
+  /** A figure, by its place among them, to another line: over it, under it, or beside its words. */
+  | ({ readonly do: 'put-figure'; readonly figure: number; readonly of: string } & Spot)
+  /** So many times as large as it is, with the same shape: 1.5 is half as much again. */
+  | { readonly do: 'size-figure'; readonly figure: number; readonly by: number }
+  | { readonly do: 'take-figure'; readonly figure: number };
+/** `gone`: one of the places is not there, or is not what was asked for: a question, a name over the exam, a table;
+ * `tied`: it is in a table, or in a field, that it cannot go out of. */
+export type { WordProblem } from './moving';
 export type Changed = Pick<Told, 'notices' | 'hasCard'> & {
   readonly file: Blob;
   readonly back: Back;
@@ -49,6 +93,8 @@ export type Changed = Pick<Told, 'notices' | 'hasCard'> & {
   /** The places, in the new file, of what may be of no question by now: a text, or a figure, that was over the ones that
    * went out. */
   readonly left: readonly string[];
+  /** How many places had something of a student in them, also where nobody sees it. */
+  readonly cleaned: number;
 };
 export type WordQuestion = {
   readonly at: string;
@@ -59,107 +105,158 @@ export type WordQuestion = {
   readonly isSure: boolean;
 };
 
-const firstOf = ({ above, blocks }: Question, isWithAbove: boolean) =>
-  (isWithAbove ? above[0] : undefined) ?? blocks[0]!;
-const lastOf = ({ blocks, blanks }: Question) => blanks.at(-1) ?? blocks.at(-1)!;
-/** Whether what is over it is for these questions and for no other. */
-const isOnlyFor = ({ aboveOf }: Question, numbers: readonly number[]) =>
-  aboveOf.length > 0 && aboveOf.every((number) => numbers.includes(number));
+const STYLES = /^word\/styles\.xml$/u;
+/** What is over the questions, and at the top of every page. */
+const overOf = ({ paragraphs, exam }: Open, heads: readonly Page[]): Element[] => {
+  const start = exam[0]?.[0]?.start;
+  return [
+    ...paragraphs.slice(0, start ? paragraphs.indexOf(start) : undefined),
+    ...heads.flatMap((head) => head.paragraphs),
+  ];
+};
+type Write = Exclude<WordOrder, Carried>;
+/** What a file has beside its lines: only what the orders are of is read. */
+type Beside = {
+  /** What is at the top and at the foot of its pages. */
+  readonly heads: readonly Page[];
+  /** What it tells of itself. */
+  readonly abouts: readonly Page[];
+  readonly styles: Document | null;
+};
+/** A file while it is changed. */
+class Work {
+  readonly told: Told[] = [];
+  /** The parts of it that go out. */
+  readonly gone: string[] = [];
+  total: Total = null;
+  cleaned = 0;
+  hasListed = false;
+  private readonly figures: readonly Element[];
+  private readonly boxes: ReturnType<typeof boxesIn>;
+  private readonly sizes: Sizes;
 
-function take({ xml, exam }: Open, gone: readonly Question[]): Done | WordProblem {
-  const parts = exam.map((part) =>
-    part.some((one) => gone.includes(one)) ? part.filter((one) => !gone.includes(one)) : part,
-  );
-  for (const part of exam)
-    for (const [at, one] of part.entries()) {
-      const next = part[at + 1];
-      if (next && gone.includes(one) !== gone.includes(next)) bringHome(xml, one, next);
-    }
-  const left: Element[] = [];
-  for (const one of gone) {
-    const part = exam.find((some) => some.includes(one))!;
-    const numbers = part.filter((other) => gone.includes(other)).map(({ number }) => number);
-    const isAlone = isOnlyFor(one, numbers);
-    if (!isAlone && !one.aboveOf.length) left.push(...one.above);
-    const blocks = [...(isAlone ? one.above : []), ...one.blocks];
-    if (isTied(blocks)) return 'tied';
-    lift([...blocks, ...one.blanks]);
+  constructor(
+    public open: Open,
+    private readonly page: Page,
+    private readonly beside: Beside,
+    private readonly ends: ReadonlyMap<Element, Element>,
+  ) {
+    this.figures = figuresIn(page.xml);
+    this.boxes = boxesIn(page.xml);
+    this.sizes = sizesIn(beside.styles);
   }
-  return { parts, left };
-}
-function move(
-  { xml, exam }: Open,
-  one: Question,
-  to: 'before' | 'after',
-  other: Question,
-): Done | WordProblem {
-  const part = exam.find((some) => some.includes(one))!;
-  const at = part.indexOf(one);
-  const [previous, next] = [part[at - 1], part[at + 1]];
-  const isNext = other === (to === 'before' ? next : previous);
-  if (one === other || isNext) return { parts: exam, left: [] };
-  if (previous) bringHome(xml, previous, one);
-  if (next) bringHome(xml, one, next);
-  const isAlone = isOnlyFor(one, [one.number]);
-  const blocks = [...(isAlone ? one.above : []), ...one.blocks];
-  if (isTied(blocks)) return 'tied';
-  // What is over the other is for it: this one goes over that too, unless it is for both.
-  const isOver = !other.aboveOf.includes(one.number);
-  const place = to === 'before' ? firstOf(other, isOver) : lastOf(other);
-  if (!blocks.every((block) => mayBeBeside(block, place))) return 'tied';
-  // The last one has no blank lines under it, and is the last no more: it goes with the ones right over it.
-  const over = one.above.length ? [] : (previous?.blanks ?? []);
-  const blanks = (one.blanks.length ? one.blanks : over).filter((each) => mayBeBeside(each, place));
-  const isLast = to === 'after' && !other.blanks.length;
-  lift([...blocks, ...blanks]);
-  if (to === 'before') putBefore(place, [...blocks, ...blanks]);
-  else if (isLast) putAfter(place, [...blanks, ...blocks]);
-  else putAfter(place, [...blocks, ...blanks]);
-  const both = to === 'before' ? [one, other] : [other, one];
-  const parts = exam.map((some) =>
-    some.includes(one) || some.includes(other)
-      ? some
-          .filter((each) => each !== one)
-          .flatMap((each): readonly Question[] => (each === other ? both : [each]))
-      : some,
-  );
-  return { parts, left: [] };
-}
-
-/** These lines and the blank ones under them; a table, when there is nothing else in it. */
-function clear({ paragraphs, marks, exam }: Open, gone: readonly Element[]): Done | WordProblem {
-  const blocks = new Blocks(paragraphs, marks);
-  const wholeOf = (one: Element) => {
-    const table = around(one, 'tbl');
-    const words = table ? all(table, 'p').filter((each) => blocks.wordsOf(each).trim()) : [];
-    return table && words.every((each) => gone.includes(each)) ? table : one;
+  /** A line of the file as it was given, when it is still there. */
+  private readonly lineAt = (at: string) => {
+    const line = this.page.paragraphs[Number(at) - 1];
+    return line?.isConnected ? line : undefined;
   };
-  const places = [...new Set(gone.map(wholeOf))];
-  const blanks = places.flatMap((place) => {
-    const under = besideOf(place);
-    const after = under.slice(under.indexOf(place) + 1);
-    const end = after.findIndex((one) => !blocks.isBlank(one));
-    return after.slice(0, end < 0 ? undefined : end);
-  });
-  const out = [...new Set([...places, ...blanks])];
-  if (isTied(out)) return 'tied';
-  lift(out);
-  return { parts: exam, left: [] };
-}
-
-function carry(open: Open, order: WordOrder, lineAt: (at: string) => Element | undefined) {
-  const questionAt = (at: string) => open.exam.flat().find(({ start }) => start === lineAt(at));
-  if (order.do === 'number') return { parts: open.exam.map((part) => [...part]), left: [] };
-  if (order.do === 'clear') {
-    const gone = order.lines.map(lineAt);
-    return gone.every((one) => one !== undefined) ? clear(open, gone) : 'gone';
+  private linesAt(places: readonly string[]): Element[] | null {
+    const lines = places.map(this.lineAt);
+    return lines.every((one) => one !== undefined) ? lines : null;
   }
-  if (order.do === 'take') {
-    const gone = [...new Set(order.questions)].map(questionAt);
-    return gone.every((one) => one !== undefined) ? take(open, gone) : 'gone';
+  /** Does it, and tells what does not let it be. */
+  does(order: WordOrder): WordProblem | null {
+    if (order.do === 'take' || order.do === 'move' || order.do === 'number')
+      return this.settles(order);
+    const problem = this.writes(order);
+    pairUp(this.boxes);
+    this.open = look(this.open, this.ends);
+    return problem;
   }
-  const [one, other] = [questionAt(order.question), questionAt(order.of)];
-  return one && other ? move(open, one, order.to, other) : 'gone';
+  private get over() {
+    return overOf(this.open, this.beside.heads);
+  }
+  /** What does not change the number of any question. */
+  private writes(order: Write): WordProblem | null {
+    const { xml } = this.page;
+    const goneUnless = (isDone: boolean) => (isDone ? null : 'gone');
+    switch (order.do) {
+      case 'head':
+        return goneUnless(setHead(this.over, order.name, order.value) > 0);
+      case 'clean': {
+        const pages = [this.page, ...this.beside.heads].map((one) => one.xml);
+        this.cleaned += cleanWords(pages, this.over);
+        this.gone.push(...cleanAbout(this.beside.abouts));
+        return null;
+      }
+      case 'clear': {
+        const lines = this.linesAt(order.lines);
+        return lines ? clear(this.open, lines) : 'gone';
+      }
+      case 'dress': {
+        const lines = this.linesAt(order.lines);
+        return goneUnless(!!lines && dress(lines, order.looks, order.words, this.sizes));
+      }
+      case 'list': {
+        const lines = this.linesAt(order.lines);
+        this.hasListed = true;
+        return goneUnless(!!lines && enlist(lines, order.kind, this.open.lists));
+      }
+      case 'rule':
+        return this.rules(order.question, order.more);
+      case 'columns': {
+        const first = this.open.exam[0]?.[0];
+        return goneUnless(column(xml, first && (first.above[0] ?? first.blocks[0]), order.many));
+      }
+      case 'edges':
+        return goneUnless(edge(xml, order.edges));
+      case 'table': {
+        const line = this.lineAt(order.at);
+        return goneUnless(!!line && changeTable(line, order.what, order.to));
+      }
+      default:
+        return this.draws(order);
+    }
+  }
+  private rules(at: string, more: number): WordProblem | null {
+    const all = this.open.exam.flat();
+    const one = all.find(({ start }) => start === this.lineAt(at));
+    if (!one) return 'gone';
+    ruleUnder(this.open, one, more);
+    return null;
+  }
+  private draws(order: Drawn): WordProblem | null {
+    const figure = this.figures[order.figure - 1];
+    // It may have gone with its question.
+    if (!figure?.isConnected) return 'gone';
+    if (order.do === 'take-figure') {
+      takeFigure(figure);
+      return null;
+    }
+    if (order.do === 'size-figure')
+      return resize(figure, order.by, sectionOf(this.page.xml, figure)) ? null : 'tied';
+    const line = this.lineAt(order.of);
+    if (!line) return 'gone';
+    if (!putFigure(figure, line, order)) return 'tied';
+    if (order.to === 'beside') fitFigure(figure, sectionOf(this.page.xml, figure));
+    return null;
+  }
+  private settles(order: Carried): WordProblem | null {
+    const sum = sumIn(this.open);
+    const done = carry(this.open, order, this.lineAt);
+    if (typeof done === 'string') return done;
+    this.told.push(settle(this.open, done));
+    pairUp(this.boxes);
+    this.open = look(this.open, this.ends);
+    const next = setTotal(this.open, sum);
+    if (next) this.total = [this.total?.[0] ?? next[0], next[1]];
+    return null;
+  }
+  /** The places of what may be of no question by now. */
+  get left(): string[] {
+    const blocks = this.told.flatMap((one) => one.left);
+    return this.open.paragraphs.flatMap((one, at) =>
+      (textOf(one).trim() || hasFigure(one)) && blocks.some((block) => block.contains(one))
+        ? [String(at + 1)]
+        : [],
+    );
+  }
+  get pages(): Pick<Page, 'name' | 'xml'>[] {
+    const { lists } = this.open;
+    const isCounted = this.hasListed || this.told.some((one) => one.hasCounted);
+    const own = [this.page, ...this.beside.heads, ...this.beside.abouts];
+    return isCounted && lists ? [...own, { name: NUMBERING, xml: lists }] : own;
+  }
 }
 /** The document with all of this done in it, one after the other, or what does not let it be. The places are the ones of
  * the file as it was given. `ends`: the last line of a question that was not sure of it, by its first one. */
@@ -170,37 +267,32 @@ export async function changeWord(
 ): Promise<Changed | WordProblem> {
   const [page] = await pagesOf(file);
   if (!page?.name.startsWith('word/')) return 'gone';
-  const lists = await listsOf(file);
-  const { paragraphs } = page;
-  const lineAt = (at: string) => paragraphs[Number(at) - 1];
+  const has = (kind: WordOrder['do']) => orders.some((one) => one.do === kind);
   const known = new Map(
     [...ends].flatMap(([from, to]) => {
-      const [first, last] = [lineAt(from), lineAt(to)];
+      const [first, last] = [from, to].map((at) => page.paragraphs[Number(at) - 1]);
       return first && last ? [[first, last] as const] : [];
     }),
   );
-  let open = look({ xml: page.xml, lists }, known);
-  const { exam } = open;
-  const numbers = new Map(exam.flat().map(({ start, number }) => [start, number]));
-  const told: Told[] = [];
-  let total: Total = null;
+  const lists = await listsOf(file);
+  // The first list of a document brings with it where they are told of.
+  const fresh = !lists && has('list') ? await freshNumbering(file) : [];
+  const abouts = has('clean') ? await pagesOf(file, ABOUT) : [];
+  const beside = {
+    heads: has('head') || has('clean') ? await pagesOf(file, HEADS) : [],
+    // Each of them once: what is told in one copy would be lost with the other.
+    abouts: [...fresh, ...abouts.filter(({ name }) => !fresh.some((one) => one.name === name))],
+    styles: has('dress') ? ((await pagesOf(file, STYLES))[0]?.xml ?? null) : null,
+  };
+  const numbering = lists ?? fresh.find(({ name }) => name === NUMBERING)?.xml ?? null;
+  const work = new Work(look({ xml: page.xml, lists: numbering }, known), page, beside, known);
+  const numbers = new Map(work.open.exam.flat().map(({ start, number }) => [start, number]));
   for (const order of orders) {
-    const sum = sumIn(open);
-    const done = carry(open, order, lineAt);
-    if (typeof done === 'string') return done;
-    told.push(settle(open, done));
-    open = look(open, known);
-    const next = setTotal(open, sum);
-    if (next) total = [total?.[0] ?? next[0], next[1]];
+    const problem = work.does(order);
+    if (problem) return problem;
   }
-  const made = await withPages(file, [
-    page,
-    ...(lists && told.some(({ hasCounted }) => hasCounted)
-      ? [{ name: NUMBERING, xml: lists }]
-      : []),
-  ]);
-  const places = new Map(open.paragraphs.map((one, at) => [one, String(at + 1)]));
-  const left = told.flatMap((one) => one.left);
+  const { told, total, cleaned, left } = work;
+  const made = await withPages(file, work.pages, work.gone);
   return {
     file: made,
     back: backOf(file, await made.arrayBuffer()),
@@ -211,12 +303,8 @@ export async function changeWord(
     notices: told.reduce((all, one) => all + one.notices, 0),
     hasCard: told.some((one) => one.hasCard),
     total,
-    left: open.paragraphs
-      .filter(
-        (one) =>
-          (textOf(one).trim() || hasFigure(one)) && left.some((block) => block.contains(one)),
-      )
-      .map((one) => places.get(one)!),
+    left,
+    cleaned,
   };
 }
 
@@ -237,6 +325,53 @@ export async function questionsOfWord(file: ArrayBuffer): Promise<WordQuestion[]
       ),
       hasFigure: [...blocks, ...(isOnlyFor(one, [number]) ? above : [])].some(hasFigure),
       isSure,
+    };
+  });
+}
+/** What is said over an exam, and at the top of every page of it: of which class it is, how much it is worth. */
+export async function headOfWord(file: ArrayBuffer): Promise<HeadField[]> {
+  const [page] = await pagesOf(file);
+  if (!page?.name.startsWith('word/')) return [];
+  const open = look({ xml: page.xml, lists: await listsOf(file) });
+  return headIn(overOf(open, await pagesOf(file, HEADS)));
+}
+export type WordFigure = {
+  /** Its place among the figures of the document, from 1. */
+  readonly figure: number;
+  /** The line that holds it, and the question it is of: null when it is of none. */
+  readonly at: string;
+  readonly question: string | null;
+  /** What it is said to be, by who put it there or by Word. */
+  readonly name: string;
+  /** In millimetres. */
+  readonly wide: number;
+  readonly tall: number;
+  /** Beside the words, and not in a line of its own. */
+  readonly isBeside: boolean;
+};
+/** The figures of a document, each with the question it is of. */
+export async function figuresOfWord(file: ArrayBuffer): Promise<WordFigure[]> {
+  const [page] = await pagesOf(file);
+  if (!page?.name.startsWith('word/')) return [];
+  const { xml, paragraphs, exam } = look({ xml: page.xml, lists: await listsOf(file) });
+  const placeOf = (one: Element) => String(paragraphs.indexOf(one) + 1);
+  const all = figuresIn(xml).map((node) => ({ node, at: placeOf(around(node, 'p')!) }));
+  for (const part of exam) part.slice(1).forEach((one, at) => bringHome(xml, part[at]!, one));
+  return all.map(({ node, at }, nth) => {
+    const question = exam
+      .flat()
+      .find((one) =>
+        [...one.blocks, ...(isOnlyFor(one, [one.number]) ? one.above : [])].some((block) =>
+          block.contains(node),
+        ),
+      );
+    return {
+      figure: nth + 1,
+      at,
+      question: question ? placeOf(question.start) : null,
+      name: nameOf(node),
+      ...sizeInMm(node),
+      isBeside: floats(node),
     };
   });
 }

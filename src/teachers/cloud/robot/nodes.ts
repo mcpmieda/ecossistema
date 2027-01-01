@@ -45,3 +45,10 @@ export function made(
 /** Writes another value where there is one. */
 export const setValue = (node: Element, value: string): void =>
   node.setAttributeNS(node.namespaceURI, node.prefix ? `${node.prefix}:val` : 'val', value);
+/** What tells one paragraph, or one row, from another is of that one alone: a copy has none. */
+export function withoutIds(copy: Element): Element {
+  for (const node of [copy, ...all(copy, '*')])
+    for (const { name } of [...node.attributes].filter((one) => /(?:para|text)Id$/u.test(one.name)))
+      node.removeAttribute(name);
+  return copy;
+}
