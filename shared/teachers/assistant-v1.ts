@@ -178,7 +178,8 @@ export type AssistantActionV1 =
   | { do: 'aloud'; on: boolean }
   | { do: 'study'; classes: string[]; who: string[]; when: WhenV1 }
   | { do: 'ask'; line: string; choices: string[] }
-  | { do: 'say'; line: string };
+  /** `aloud` is the same, as one sentence to be heard. */
+  | { do: 'say'; line: string; aloud?: string };
 export type ActionV1<Do extends AssistantActionV1['do']> = Extract<AssistantActionV1, { do: Do }>;
 
 export type AssistantRequestV1 = {
