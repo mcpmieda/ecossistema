@@ -451,8 +451,8 @@ describe('what a teacher changes', () => {
           over,
         }),
       );
-    const [last] = await drive.versions(list.id);
-    expect([await undo('1.0'), await undo(last!.id)]).toEqual([['changed'], ['done']]);
+    const [newest] = await drive.versions(list.id);
+    expect([await undo('1.0'), await undo(newest!.id)]).toEqual([['changed'], ['done']]);
     expect(await (await content(IS.helena, mine(at.tests, list.id))).text()).toBe('um');
     expect(
       reasons((await (await put(IS.helena, 'nome=vazio.txt', text(''))).json()) as CloudAnswerV1),
