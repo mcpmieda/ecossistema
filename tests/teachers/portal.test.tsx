@@ -1077,16 +1077,16 @@ describe('the robot’s field', () => {
       open('notas');
       const field = () => document.querySelector('.ta-answer')!.textContent;
       for (const [grade, asks] of [
-        ['8', '1 nota do 6A'],
-        ['9', 'Mudar Camila de 8,0 para 9,0?'],
+        ['7', '1 nota do 6A'],
+        ['8', 'Mudar Camila de 7,0 para 8,0?'],
       ] as const) {
         await say(`na prova o 27 tirou ${grade}`, asks);
         await press('Gravar');
         await vi.waitFor(() => expect(field()).toContain('1 nota lançada'));
       }
       await press('Desfazer');
-      await ask('o 27 tirou 8 na prova?');
-      expect(await screen.findByText('Sim, Camila tem 8,0 em Prova.')).toBeTruthy();
+      await ask('o 27 tirou 7 na prova?');
+      expect(await screen.findByText('Sim, Camila tem 7,0 em Prova.')).toBeTruthy();
     });
     it('gives back the grades that were given up on by mistake', async () => {
       open('notas');
