@@ -82,8 +82,10 @@ export function GradebookYearProvider({
   const applyYear = useCallback(
     (nextYear: number | null, chosen: boolean, inCourse: number | null) => {
       const previous = yearRef.current;
-      const isChoice = nextYear !== inCourse && (chosen || keptYearV1() === nextYear);
-      keepYearV1(isChoice ? nextYear : null);
+      const kept = keptYearV1();
+      const choice = nextYear !== inCourse && (chosen || kept === nextYear) ? nextYear : null;
+      // Where nobody chose anything, what another tab chose is left alone.
+      if (chosen || choice !== kept) keepYearV1(choice);
       yearRef.current = nextYear;
       publishBancoYearV1(nextYear);
       setYear(nextYear);
