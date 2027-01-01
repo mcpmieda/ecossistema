@@ -4193,3 +4193,19 @@ material. Não só nessa turma né, de forma geral".
 - Caderno, mochila, estojo e garrafa só aparecem com um aluno sentado ali: na Sala, no Mapa de Sala, na cena "em alerta" da página Hoje e
   no voo da escola. A mesa do professor continua com os livros dela.
 - Na cena "em alerta", cada aluno fica na carteira do Mapa de Sala, e a do xerife, vazia.
+
+## BN-DEC-193 - A voz ao vivo
+
+**Responsável, 31/12/2026:** "no clique, quero colocar a opção 'voz ao vivo' [...]. À medida que a pessoa vai falando, deve-se ir lendo e
+respondendo sem precisar ficar mandando áudio. [...] esperar um tempo de silêncio para não ir metade do pedido, limite de silêncio (veja se
+um limite de 2 minutos de silêncio, porque às vezes o professor tá pegando alguma coisa [...]). Deve funcionar tanto no navegador quanto na
+Cloudflare. [...] Tudo deve ser construído com calma e cuidado." E, no dia 01/01/2027: "a confirmação vem também de botões, normalmente,
+não só falando. Clicar em um botão pra confirmar não encerra o ao vivo".
+
+- **Toque abre a conversa contínua; segurar continua como antes.**
+- **Quem diz quando o pedido acabou é o silêncio e o que foi dito:** pedido inteiro, perto de 1 segundo; frase que não pode acabar ali,
+  3; notas em lista, 3,5. Ajusta-se ao ritmo de cada um.
+- **2 minutos sem pedido encerram,** contados do último pedido aceito, e não do último som: o barulho da sala não o mantém aberto.
+- **Nem tudo que se fala na sala é para o robô.** Sem sinal de pedido, ele mostra o que ouviu, não faz nada e não gasta IA.
+- **Navegar, abrir, rolar e fechar é livre por voz. Gravar nota, reserva ou atividade pede a palavra ou o toque:** "sim" solto não grava.
+- **Ele não responde em voz alta:** há alunos na sala, e nota é de cada um. Ligar isso é decisão da escola.
