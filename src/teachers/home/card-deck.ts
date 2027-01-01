@@ -63,6 +63,8 @@ export function useCardDeck(order: readonly string[], id: string, onPass: (id: s
   }
   const at = order.indexOf(id);
   const [before, next] = [order[at - 1], order[at + 1]];
+  /** Who comes with the card taken to this side. */
+  const comingAt = (x: number) => (x < 0 ? next : before);
   const cardOf = (one: string | undefined) =>
     deck.current?.querySelector<HTMLElement>(`[data-card="${one}"]`) ?? null;
   const lean = (x: number) => {
@@ -81,14 +83,14 @@ export function useCardDeck(order: readonly string[], id: string, onPass: (id: s
     const way = x < 0 ? 'next' : 'before';
     if (deck.current!.dataset.way !== way) deck.current!.dataset.way = way;
     cardOf(id)!.style.transform = lean(x);
-    const behind = cardOf(x < 0 ? next : before);
+    const behind = cardOf(comingAt(x));
     if (behind)
       behind.style.transform = risen(Math.min(1, (2 * Math.abs(x)) / deck.current!.offsetWidth));
   };
   /** Back to its place, on a spring. */
   const back = (x: number) => {
     if (isStill()) return;
-    const [card, behind] = [cardOf(id)!, cardOf(x < 0 ? next : before)];
+    const [card, behind] = [cardOf(id)!, cardOf(comingAt(x))];
     const low = behind?.style.transform;
     for (const one of [card, behind]) if (one) one.style.transform = '';
     const timing = { duration: 420, easing: SPRING };
@@ -197,7 +199,7 @@ export function useCardDeck(order: readonly string[], id: string, onPass: (id: s
 
   /** At the ends of the class it goes less and less. */
   const held = (x: number, width: number) =>
-    (x < 0 ? next : before) === undefined
+    comingAt(x) === undefined
       ? Math.sign(x) * width * 0.3 * (1 - 1 / (1 + (1.6 * Math.abs(x)) / width))
       : x;
   const onPointerDown = (event: PointerEvent) => {
