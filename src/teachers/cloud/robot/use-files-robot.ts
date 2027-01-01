@@ -13,16 +13,7 @@ import {
   type CloudTrailV1,
 } from '../../../../shared/teachers/cloud-v1';
 import { plainV1 } from '../../../../shared/teachers/names-v1';
-import {
-  above,
-  askRobot,
-  CloudError,
-  isMine,
-  readContent,
-  search,
-  under,
-  whyOf,
-} from '../cloud-server';
+import { above, askRobot, isMine, readContent, search, under, whyOf } from '../cloud-server';
 import { canEditHere, type Paper } from '../editor/paper';
 import { countText, sizeText, whenText } from '../kinds';
 import { bringFolder, knownFolder, sorted, type Place, type Sort } from '../use-cloud';

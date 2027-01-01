@@ -392,10 +392,11 @@ function seenOf(trail: CloudTrailV1 | null, opened: ReturnType<typeof useFolder>
   };
 }
 
-/** What is asked of the robot with this file open. */
-function hintOf(item: CloudItemV1): string | null {
-  if (canEditHere(item)) return 'Peça uma mudança neste arquivo';
-  return canRead(item) ? 'Pergunte sobre este arquivo' : null;
+/** What is asked of the robot with this file open, in as many words as its field has room for. */
+function hintOf(item: CloudItemV1, phone: boolean): string | null {
+  if (canEditHere(item)) return phone ? 'Peça uma mudança' : 'Peça uma mudança neste arquivo';
+  if (!canRead(item)) return null;
+  return phone ? 'Pergunte sobre ele' : 'Pergunte sobre este arquivo';
 }
 /** The teacher's folder of the school's OneDrive: their files, what others sent them and their bin. */
 export function CloudPage({
@@ -432,7 +433,7 @@ export function CloudPage({
     setViewed((was) => (was?.item.id === item.id ? { ...was, item } : was));
     void read();
   });
-  const hint = viewed ? hintOf(viewed.item) : null;
+  const hint = viewed ? hintOf(viewed.item, phone) : null;
   useEffect(() => {
     onHint(hint);
     return () => onHint(null);

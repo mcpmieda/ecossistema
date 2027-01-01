@@ -4538,6 +4538,12 @@ criar conteúdo: "Pode escrever tudo".
 - **De qualquer guia:** pedido de arquivo abre a Nuvem e é feito lá. O arquivo aberto é o assunto da conversa.
 - **O robô passa a escrever conteúdo** (questões, textos, roteiros). Troca a regra da BN-DEC-195, "não cria conteúdo de aula". Nota, falta e
   fato sobre aluno ele continua sem inventar.
+- **O Word de verdade não fica dentro do portal,** por três motivos: o OneDrive só aceita ser embutido em sites da Microsoft, e o navegador
+  recusa o nosso; o endereço que editava pelo Graph só existiu na versão de testes, com remoção marcada para 28/09/2026, e agiria com a
+  permissão do aplicativo, que alcança o OneDrive inteiro; e o programa para hospedar o Office no próprio site é fechado a clientes do
+  Microsoft 365. "Abrir no Word" continua ao lado.
+- **O que falta salvar não se perde:** fica guardado no aparelho, como as notas que esperam, e volta ao abrir a Nuvem. Se o arquivo mudou
+  nesse meio-tempo, nada é passado por cima, e o texto aparece para ser copiado.
 - **Não muda:** cada professor só na pasta dele, o que está num arquivo nunca é ordem, nada é apagado de vez, e nome de aluno, CPF, telefone e
   e-mail não saem da escola.
 

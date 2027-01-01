@@ -457,7 +457,7 @@ O aplicativo alcança o OneDrive **inteiro** da Secretaria, também as planilhas
 | Ver sem sair | imagem, som, vídeo, texto e PDF (com o pdf.js); Word, Excel e PowerPoint de até 2 MB viram PDF na Microsoft |
 | Abrir no original | "Abrir no Word" abre o site da Microsoft em outra guia, com a conta do professor |
 | Renomear, mover, copiar, arrastar, versões anteriores | menu do botão direito, três pontos, ou o dedo parado no celular |
-| Baixar uma pasta inteira | um .zip montado enquanto sai, arquivo por arquivo, sem ficar na memória (`tree-v1.ts`); até 1 GB e 500 arquivos, e acima disso a página diz quanto a pasta tem. O que é do OneNote fica de fora |
+| Baixar uma pasta inteira | um .zip montado enquanto sai, arquivo por arquivo, sem ficar na memória (`tree-v1.ts`); até 1 GB e 500 arquivos. Acima disso, a janela diz quanto a pasta tem e oferece cada subpasta, com o tamanho, e os arquivos soltos (`parts.tsx`). O que é do OneNote fica de fora |
 | Excluir | vai para a lixeira do portal: uma pasta do professor em "LIXEIRA DO PORTAL DO PROFESSOR", no começo do OneDrive. "Restaurar" devolve ao lugar; "Apagar de vez" manda para a lixeira da Microsoft. O que passa de 30 dias ali vai sozinho, às 3h50, pelo agendamento da leitura das planilhas (`emptyBinsV1`, `workers/notas-onedrive-sync`) |
 | Procurar | pelo nome, pasta por pasta (`searchV1`): a Microsoft não deixa este tipo de aplicativo usar a busca dela |
 | Enviar a um professor | aparece em "Compartilhados", só dentro do portal; o OneDrive não muda |
@@ -478,14 +478,14 @@ O aplicativo alcança o OneDrive **inteiro** da Secretaria, também as planilhas
 
 Word, PowerPoint, Excel e texto simples mudam dentro do portal, sem abrir outro programa (`src/teachers/cloud/editor/`).
 
-- **Como é:** com o arquivo aberto, "Editar aqui", "Abrir no Word" e "Pedir ao robô" ficam à vista; no celular, embaixo, no polegar. Na folha que a Microsoft desenha, cada parágrafo se toca; o texto abre embaixo, acima do teclado, com "Linha abaixo", "Tirar" e as setas para o vizinho. O Excel vira uma tabela por aba. O que mudou fica marcado na página até "Salvar".
+- **Como é:** com o arquivo aberto, "Editar aqui" e "Abrir no Word" ficam à vista, no celular embaixo, no polegar, e o campo do robô diz "Peça uma mudança neste arquivo". Na folha que a Microsoft desenha, cada parágrafo se toca; o texto abre embaixo, acima do teclado, com "Linha abaixo", "Tirar" e as setas para o vizinho. O Excel vira uma tabela por aba. O que mudou fica marcado na página até "Salvar".
 - **Como o parágrafo é achado na folha** (`places.ts`): o PDF tem letras com posição, e não parágrafos; as letras são seguidas na ordem do documento. Sem PDF (mais de 2 MB, ou a Microsoft não respondeu), aparece a lista de linhas.
 - **Um caminho só:** o toque e o robô mudam o mesmo documento aberto (`paper.ts`), e quem grava é o mesmo motor (`robot/pages.ts`, `robot/cells.ts`). Só mudam as letras trocadas: formato, imagem, tabela e o resto do arquivo ficam como estavam.
 - **Ninguém passa por cima de ninguém:** grava só sobre a versão que foi lida. Se outra pessoa salvou antes, a página avisa e o texto continua ali. "Desfazer" e Versões anteriores valem.
 - **Arquivo de outra pessoa** é só para ver, diz isso e oferece "Copiar e editar", que põe uma cópia na pasta do professor.
 - **Cada arquivo aberto é um objeto próprio** (`Paper`), com o texto, as mudanças e a versão dele: continua salvando, e guarda o que falta salvar, com o professor em outra guia. Ao abrir para mudar, ele é lido de novo, para a versão ser a de agora.
 - **Texto simples volta como estava escrito** (`plain-text.ts`): um `.csv` do Excel antigo, em Windows-1252, gravado como UTF-8 perderia todos os acentos.
-- **Sair sem salvar avisa.** Quem só troca de guia encontra, na volta, o arquivo aberto e o que faltava salvar.
+- **Sair sem salvar avisa.** Quem troca de guia, ou fecha o navegador, encontra na volta o arquivo aberto e o que faltava salvar: fica guardado no aparelho por até 14 dias (`left.ts`), separado por conta. Se o arquivo mudou nesse meio-tempo, o texto aparece para ser copiado, e nada é passado por cima.
 - **O que não dá:** fórmula, equação, cabeçalho, rodapé e imagem; e os formatos antigos (.doc, .xls, .ppt). A página diz, e "Abrir no Word" continua ali.
 
 **Por que não é o Word de verdade dentro do portal:** o OneDrive só aceita ser embutido em sites da Microsoft (`frame-ancestors`), e o navegador recusa o nosso. No Graph, editar pelo `preview` só existiu na beta, com remoção marcada para 28/09/2026, e o endereço age com a permissão do aplicativo, que alcança o OneDrive inteiro. O programa para hospedar o Office no próprio site é fechado a clientes do Microsoft 365. Conferido em 01/01/2027.
