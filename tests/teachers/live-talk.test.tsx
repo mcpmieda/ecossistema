@@ -320,6 +320,7 @@ it('hears who speaks over its voice, and is never deaf after it', async () => {
   act(() => Listener.now!.hear('abre as notas do 8 A pronto abre a sala do 9A', false));
   await pass(1200);
   expect([cancel.mock.calls.length > 0, classNow()]).toEqual([true, '9A']);
+  act(() => Listener.now!.hear('abre as notas do 8 A pronto abre a sala do 9A', true));
   // All of the phrase, and nobody says that it is over.
   await pass(4000);
   expect(field().placeholder).toBe('Pode falar');
