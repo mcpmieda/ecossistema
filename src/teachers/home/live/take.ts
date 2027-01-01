@@ -14,6 +14,8 @@ export type LiveRead = {
   isFree: boolean;
   /** What it is, for the same said in more words to be known: "abre o 7A", "abre o 7A pra mim". */
   what: string;
+  /** What the page answers, when it is asked of what is in sight. */
+  line?: string;
 };
 /** What is done with something that was heard while it is live. All of it is for the robot (BN-DEC-206). */
 export type Taken =
