@@ -1030,7 +1030,7 @@ function askedIn(request: string, at: At): AssistantActionV1 | null {
   if (at.isOfSeveral && !at.all) return comparedIn(rest, at);
   // "Essa turma", with none in sight, nor just talked about.
   if (!at.named && !at.inSight && THIS_CLASS_SAID.test(rest) && !spokenOf(at.last)) return null;
-  const plain = plainIn(rest, at) ?? moreIn(rest, at);
+  const plain = plainIn(rest, at);
   if (plain) return plain;
   const rooms = roomsIn(rest, at);
   if (rooms || isOfRoomToo(rest, at)) return rooms;
@@ -1040,6 +1040,7 @@ function askedIn(request: string, at: At): AssistantActionV1 | null {
     comparedIn(rest, at) ??
     workIn(rest, at) ??
     classesIn(rest, at) ??
+    moreIn(rest, at) ??
     againIn(rest, at) ??
     // "Quais deles são do 8A?"
     againIn(rest.replace(OF_THESE, ' '), at) ??

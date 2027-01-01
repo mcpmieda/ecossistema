@@ -576,10 +576,10 @@ const IN_ROOM = new RegExp(
   `^${LEAD}(?:(?:quem|(?:qual|quais|que) turmas?)(?: (?:e|eu tenho))?(?: que)? ${STAYS} (?:n?a )?${ROOM} ${N}|(?:n?a )?${ROOM} ${N} (?:e|fica) (?:de|com) (?:quem|qual turma))$`,
   'u',
 );
-function inRoom(said: string): AssistantActionV1 | null {
+function inRoom(said: string, { named }: At): AssistantActionV1 | null {
   const [, last, first] = IN_ROOM.exec(pieces(said.replace(SAID_ROOM, ROOM)).whole()) ?? [];
   const room = last ?? first;
-  if (!room) return null;
+  if (!room || named) return null;
   const there = SCHOOL.classes.filter((one) => one.room === Number(room));
   const labels = [...new Set(there.map(({ label }) => label))];
   if (labels.length) return roomsBy(labels);
@@ -605,7 +605,7 @@ function onFloor(said: string, at: At): AssistantActionV1 | null {
 }
 /** The room each class is in, and the ones of the lessons of a day. */
 export function roomsIn(said: string, at: At): AssistantActionV1 | null {
-  const there = onFloor(said, at) ?? (at.named ? null : inRoom(said));
+  const there = onFloor(said, at) ?? inRoom(said, at);
   if (there) return there;
   const asked = ofRoom(said, at);
   if (!asked) return null;
