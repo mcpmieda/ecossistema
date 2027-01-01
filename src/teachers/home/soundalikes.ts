@@ -16,12 +16,15 @@ import { isGetting, isOnTheWay } from './understand';
 type Thing = {
   kind: 'class' | 'part' | 'student' | 'saying';
   name: string;
+  /** With a blank on each side, as it is looked for among other words. */
+  plain: string;
   sounds: readonly string[];
   sure: number;
   year?: readonly string[];
   /** Of a student that is not in the class a request is about: where they are. */
   elsewhere?: string;
 };
+const inBlanks = (words: string) => ` ${plainV1(words)} `;
 /** What is asked with, that the microphone writes in other ways: "quinta abaixo", "sala dele pediu". */
 const SAYINGS =
   `quem tá,quem está,quem tirou,quem não fez,quem num fez,mais faltou,abaixo da média,tão abaixo,maior nota,menor nota,
@@ -29,7 +32,13 @@ const SAYINGS =
   tá melhor,média da turma,primeiro trimestre,segundo trimestre,terceiro trimestre,como está,como tá,mapa de sala,reserva,
   projetor,sala de vídeo,todo mundo,menos`
     .split(/,\s*/u)
-    .map((name): Thing => ({ kind: 'saying', name, sounds: [soundsOf(name)], sure: 0.16 }));
+    .map((name): Thing => ({
+      kind: 'saying',
+      name,
+      plain: inBlanks(name),
+      sounds: [soundsOf(name)],
+      sure: 0.16,
+    }));
 /** "9º C", "9º ano C", "9 C": each way a class is said. */
 const classThing = (label: string): Thing => {
   const [year, letter] = [label.slice(0, -1), label.slice(-1)];
@@ -37,6 +46,7 @@ const classThing = (label: string): Thing => {
   return {
     kind: 'class',
     name: label,
+    plain: inBlanks(label),
     sounds: [...years, year].map((said) => soundsOf(`${said} ${letter}`)),
     sure: 0.3,
     year: years.map(soundsOf),
@@ -46,7 +56,8 @@ const classThing = (label: string): Thing => {
 const NAME_FROM = 4;
 const thingCalled = (kind: Thing['kind'], name: string): Thing => {
   const sounds = waysOf(name);
-  return { kind, name, sounds, sure: sounds[0]!.length < NAME_FROM ? 0.05 : 0.2 };
+  const sure = sounds[0]!.length < NAME_FROM ? 0.05 : 0.2;
+  return { kind, name, plain: inBlanks(name), sounds, sure };
 };
 /** Each student by the first name and, where others of the class have the same, by the next one too. Read once:
  * the class is the same until a grade changes. */
@@ -303,26 +314,54 @@ const ELSEWHERE = 0.75;
 export const HALF_SAID = 1.5;
 /** Of so many the rest is noise. */
 const SWAPS = 16;
-/** How far a piece is from a thing, and what is there then. */
-function nearness({ sounds, ways }: Piece, thing: Thing, most: number, taught: string | undefined) {
+/** A piece as it is compared: as a name, without the "tirou" that came in it, or as anything else. */
+type Compared = { asName: readonly string[]; asOther: readonly string[]; isGot: boolean };
+function comparedOf({ sounds, ways }: Piece): Compared {
+  const isGot = GOT.test(sounds);
+  const asName = isGot ? ways.map((way) => way.replace(GOT, '')) : ways;
+  return { asName, asOther: [sounds], isGot };
+}
+/** How far a piece is from a thing: more than `most` when it is not it. */
+function nearness({ asName, asOther }: Compared, thing: Thing, most: number): number {
   const isStudent = thing.kind === 'student';
-  const isGot = isStudent && GOT.test(sounds);
-  const heard = isStudent ? ways.map((way) => (isGot ? way.replace(GOT, '') : way)) : [sounds];
   const more = thing.elsewhere === undefined ? 0 : ELSEWHERE;
   const limit = (most - more) * thing.sure;
-  const farOf = (way: string, one: string) => {
-    const far = apart(way, one, limit) / thing.sure;
-    return isStudent && way.endsWith('a') !== one.endsWith('a') ? Math.max(far, OF_TWO) : far;
-  };
-  const far = Math.min(...heard.flatMap((way) => thing.sounds.map((one) => farOf(way, one))));
   // Longer than what it would be, there is something else in it.
-  const isMore = thing.kind === 'saying' && sounds.length > thing.sounds[0]!.length * 1.2;
-  return {
-    kind: thing.kind,
-    name: isGot ? `${thing.name} tirou` : thing.name,
-    elsewhere: thing.elsewhere,
-    far: isStudent && taught === thing.name ? 0 : (isMore && Infinity) || far + more,
-  };
+  if (thing.kind === 'saying' && asOther[0]!.length > thing.sounds[0]!.length * 1.2)
+    return Infinity;
+  let far = Infinity;
+  for (const way of isStudent ? asName : asOther)
+    for (const one of thing.sounds) {
+      const its = apart(way, one, limit) / thing.sure;
+      const isOfTwo = isStudent && way.endsWith('a') !== one.endsWith('a');
+      far = Math.min(far, isOfTwo ? Math.max(its, OF_TWO) : its);
+    }
+  return far + more;
+}
+type Near = Pick<Swap, 'kind' | 'name' | 'elsewhere' | 'far'>;
+/** What a piece sounds like, each kind no further than it may be: `own` is whom the teacher meant by it before. */
+function nearTo(
+  piece: Piece,
+  things: readonly Thing[],
+  mostOf: Readonly<Record<Thing['kind'], number>>,
+  own: string | undefined,
+): Near[] {
+  const words = inBlanks(piece.text);
+  const isFirst = IS_FIRST.test(words.trim());
+  const compared = comparedOf(piece);
+  const near: Near[] = [];
+  for (const thing of things) {
+    const { kind, name, plain, elsewhere } = thing;
+    const most = mostOf[kind];
+    const isOther = isFirst && kind === 'class' && !name.endsWith('A');
+    // "Mais faltou no" has "mais faltou" in it already.
+    if (!most || isOther || words.includes(plain)) continue;
+    const isOwn = kind === 'student' && own === name;
+    const far = isOwn ? 0 : nearness(compared, thing, most);
+    const isGot = kind === 'student' && compared.isGot;
+    if (far <= most) near.push({ kind, name: isGot ? `${name} tirou` : name, elsewhere, far });
+  }
+  return near;
 }
 /** Nobody asks for something with more words than this: a phone would take too long over them. */
 const WORDS = 120;
@@ -362,14 +401,7 @@ export function swapsIn(
       saying: at.hasNumber ? 0 : most,
     };
     const own = taught.get(lessonOf(about, text));
-    // "Mais faltou no" has "mais faltou" in it already.
-    const isThere = (name: string) => ` ${plainV1(text)} `.includes(` ${plainV1(name)} `);
-    const isFirst = IS_FIRST.test(plainV1(text));
-    const near = things
-      .filter(({ kind, name }) => mostOf[kind] > 0 && !isThere(name))
-      .filter(({ kind, name }) => !isFirst || kind !== 'class' || name.endsWith('A'))
-      .map((thing) => ({ ...at, ...nearness(piece, thing, mostOf[thing.kind], own) }))
-      .filter(({ kind, far }) => far <= mostOf[kind]);
+    const near = nearTo(piece, things, mostOf, own).map((one) => ({ ...at, ...one }));
     const isThing = near.some(({ kind }) => kind !== 'saying') && isFree(piece);
     return isThing ? near : near.filter(({ kind }) => kind === 'saying');
   });
