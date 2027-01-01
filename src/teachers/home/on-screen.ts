@@ -23,12 +23,16 @@ export type OnScreen = { group: SchoolClass; student: Student; term: ClassTerm }
 
 const POINTS_AT = asWords('ess[ea]s?|est[ea]s?|aquel[ea]s?|isso|isto|esta nota|ai|aqui');
 const ASKS_OF_IT = asWords(
-  'e|eh|era|de que|do que|de onde|qual|veio|saiu|vem|foi|sao|mesmo|ne|certo|ano|trimestre|tri|prova',
+  'e|eh|era|de que|do que|o que|pra que|para que|de onde|qual|veio|saiu|vem|foi|sao|mesmo|ne|certo|ano|trimestre|tri|prova',
 );
 const WHY = asWords('por que|porque|o que (?:quer dizer|significa)');
 const COLOURS = asWords('vermelh[oa]|verde|azul|cinza|amarel[oa]');
 const YEAR_OR_TERM = asWords(
   '(?:do )?ano ou (?:do |e do )?tri(?:mestre)?|(?:do )?tri(?:mestre)? ou (?:do )?ano',
+);
+/** "Essas faltas são do mês ou do ano?". */
+const ABSENCES = asWords(
+  'faltas? (?:e|eh|sao) (?:so )?d[eo]s? (?:mes|ano|trimestre|tri|que|quando)',
 );
 /** What changes a grade is no question of it. */
 const CHANGES = asWords(
@@ -37,6 +41,8 @@ const CHANGES = asWords(
 const A_NUMBER = /(?<![\d:,.])(\d{1,3}(?:[.,]\d{1,2})?)(?![\d:ºo°ª])/u;
 const TERM_WORDS = ['primeiro', 'segundo', 'terceiro'];
 
+/** "7 e meio" is 7,5. */
+export const halves = (text: string) => text.replace(/\b(\d+) e mei[oa]\b/gu, '$1,5');
 /** A number of the page, and what it is there. */
 type Place = { value: number; line: string; term: number | null; part?: string };
 const inTerm = (part: Part, { name }: ClassTerm) => `${part.name}, no ${name}`;
@@ -64,10 +70,27 @@ function placesIn({ group, student, term }: OnScreen): Place[] {
   });
   const sums = terms.map((one) => standingOf(student, one).sum ?? 0);
   const year = Math.round(sums.reduce((all, sum) => all + sum, 0) * 100) / 100;
+  const least = SCHOOL.points.minimumApprovalMilli / 1000;
+  const left = Math.round((least - year) * 100) / 100;
   const { absences } = student;
   return [
     ...ofTerms,
     { value: year, line: `${pointsText(year)} no ano, somando os trimestres`, term: null },
+    ...(left > 0
+      ? [{ value: left, line: `${pointsText(left)} para os ${least} pontos do ano`, term: null }]
+      : []),
+    ...term.parts.flatMap(({ id, max, name }) =>
+      max === null
+        ? []
+        : [
+            {
+              value: max,
+              line: `${pointsText(max)} é quanto vale ${name}, no ${term.name}`,
+              term: term.id,
+              part: id,
+            },
+          ],
+    ),
     ...(typeof absences === 'number'
       ? [
           {
@@ -88,8 +111,9 @@ function blanksIn({ student, term }: OnScreen): string {
 }
 /** What is answered of the page in sight; null when it is asked of something else. */
 export function toldOnScreen(said: string, seen: OnScreen): string | null {
-  const plain = plainV1(said).replace(/[^a-z\d,.\s]/gu, ' ');
+  const plain = halves(plainV1(said).replace(/[^a-z\d,.\s]/gu, ' '));
   const { student, term } = seen;
+  if (ABSENCES.test(plain)) return 'As faltas são as do mês.';
   if (YEAR_OR_TERM.test(plain)) {
     const { sum } = standingOf(student, term);
     return sum === null

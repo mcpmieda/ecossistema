@@ -112,13 +112,38 @@ export function pageBack(): void {
 }
 
 const howToGo = () => (reducedMotion() ? 'auto' : 'smooth');
+/** What a finger would move: a student's card, or whatever else is open over the page, which waits still behind it. */
+function inFront(): Element | undefined {
+  const open = [...document.querySelectorAll('[role="dialog"]')].at(-1);
+  return [...(open ? [open, ...open.querySelectorAll('*')] : [])].find(
+    (one) =>
+      one.scrollHeight > one.clientHeight + 1 &&
+      /auto|scroll/u.test(getComputedStyle(one).overflowY),
+  );
+}
+/** Closes what is open over the page, as with a touch on its own button; whether there was something. */
+export function closeFront(): boolean {
+  const open = [...document.querySelectorAll('[role="dialog"]')].at(-1);
+  const button = open?.querySelector<HTMLButtonElement>('button[aria-label="Fechar"]');
+  button?.click();
+  return Boolean(button);
+}
+/** What opens is seen from its top, and not from where what was there before was left: a card that is open already only
+ * changes whose it is. What is pointed at, or asked for, is brought into sight after that. */
+export function fromTop(): void {
+  inFront()?.scrollTo({ top: 0 });
+  scrollTo(0, 0);
+}
 /** Goes there, a screen at a time. */
 export function go(move: Move): void {
   const behavior = howToGo();
+  const front = inFront();
+  const tall = front?.clientHeight ?? seen();
+  const { scrollHeight } = front ?? document.documentElement;
   const by = (way: number) =>
-    scrollBy({ top: way * seen() * (move.little ? SOME : MOST), behavior });
-  if (move.to === 'start') scrollTo({ top: 0, behavior });
-  else if (move.to === 'end') scrollTo({ top: document.documentElement.scrollHeight, behavior });
+    (front ?? window).scrollBy({ top: way * tall * (move.little ? SOME : MOST), behavior });
+  if (move.to === 'start') (front ?? window).scrollTo({ top: 0, behavior });
+  else if (move.to === 'end') (front ?? window).scrollTo({ top: scrollHeight, behavior });
   else if (move.to === 'back') pageBack();
   else by(move.to === 'down' ? 1 : -1);
   last = { move, at: performance.now() };
