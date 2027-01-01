@@ -256,9 +256,12 @@ const YES = [
   /^(sim|ok|certo|isso( mesmo)?|confirm\w*)$/u,
   /^(sim |ok |pode )?(grav|salv)(a|ar|e|ei|ou)( tudo)?$/u,
 ];
-const NO = [
-  /^(nao( grav\w*| salv\w*)?|esquec\w*|deixa( pra la)?)$/u,
-  /^(nao |pode )?(descart|cancel|apag)\w*( tudo)?$/u,
+const NO = [/^(nao( grav\w*| salv\w*)?|esquec\w*|deixa( pra la)?)$/u, /^(cancel|apag)\w*$/u];
+/** Of all of them, whatever is asked. */
+const DROP = [
+  /^(nao |pode )?descart\w*( tudo| todas| elas| as notas)?$/u,
+  /^(nao |pode )(cancel|apag)\w*( tudo)?$/u,
+  /^(cancel|apag)\w* tudo$/u,
 ];
 /** The button that goes back on what was just done. */
 const UNDO = 'Desfazer';
@@ -274,7 +277,7 @@ const THANKS = [
 ];
 /** With nothing else to be known. */
 const ANSWERED: LiveRead = { hearing: null, isClear: true };
-const SHORTS = [...YES, ...NO, ...BACK, ...SHUT, ...HELLO, ...THANKS];
+const SHORTS = [...YES, ...NO, ...DROP, ...BACK, ...SHUT, ...HELLO, ...THANKS];
 const says = (answers: readonly RegExp[], text: string) => answers.some((one) => one.test(text));
 /** "Pode gravar as notas", when it is asked what comes first. */
 const FIRST = {
@@ -631,11 +634,23 @@ export function useAssistant({
     show(waits(current) ? { ...current, found: EMPTY.found } : null);
     rest();
   };
-  /** The teacher does not want the grades that wait. */
+  /** The teacher does not want the grades that wait; they may have been heard wrong, and come back. */
   const drop = () => {
     call.current?.abort();
+    const { current } = latest;
     show(null);
-    rest();
+    if (!current?.marks.size) return rest();
+    const { size } = current.marks;
+    const back = () => {
+      show(current);
+      rest();
+    };
+    setAnswer({
+      kind: 'said',
+      line: `${count(size)} descartada${size === 1 ? '' : 's'}.`,
+      mood: 'back',
+      action: { label: UNDO, act: back },
+    });
   };
   /** What it says of the ones it saved. */
   const save = (): string => {
@@ -702,7 +717,15 @@ export function useAssistant({
   const answers = (wanted: string): boolean => {
     const { current } = latest;
     if (current?.marks.size && says(YES, wanted)) save();
-    else if (waits(current) && says(NO, wanted)) drop();
+    else if (waits(current) && says(DROP, wanted)) drop();
+    else if (waits(current) && says(NO, wanted)) {
+      // Asked whose a grade is, a no is of that grade, and the others go on waiting.
+      if (!current.doubts.length) drop();
+      else {
+        choose([]);
+        rest();
+      }
+    }
     else if (says(BACK, wanted) && work.isOpen()) fail(WORK_FIRST);
     // What is in sight is undone first: it may not be a grade.
     else if (says(BACK, wanted)) (answer.action?.label === UNDO ? answer.action.act : undo)();
@@ -2019,7 +2042,11 @@ export function AssistantBar({
       const { readLive, isWaiting, note, overheard } = assistant;
       const left = aloud.left(said, now.sinceLast < NEAR_MS);
       if (left === null) return true;
-      const isAsked = (answer.cards?.length ?? 0) > 0 || work.draft !== null;
+      // What has cards and asks nothing, as "Ano todo" under an answer, is no question.
+      const isAsked =
+        work.draft !== null ||
+        (shown?.doubts.length ?? 0) > 0 ||
+        ((answer.cards?.length ?? 0) > 0 && answer.line.endsWith('?'));
       const taken = takenOf(left, { ...now, read: readLive, isWaiting, isAsked });
       const ask = (request: string) => {
         const heard = { ears, cost, others: others.map((one) => asAsked(one)) };
@@ -2045,6 +2072,9 @@ export function AssistantBar({
         case 'hold':
           note('Sem pressa: continuo aqui.', 'hear');
           return true;
+        case 'keep':
+          note('As notas continuam aqui. Para descartar, diga “descarta as notas”.', 'ask');
+          return false;
         case 'confirm':
           note('Para gravar, diga “grava”.', 'ask');
           return true;
