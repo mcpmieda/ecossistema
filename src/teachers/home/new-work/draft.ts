@@ -233,12 +233,10 @@ export function lineOf(draft: Draft): string {
   const weekends = weekendsIn(draft).map(({ name }) => `num ${name}`);
   const { from, to } = draft;
   const isPeriod = from && to && from !== to;
+  const onDay = (day: string) => (isPeriod ? `Dia ${longDay(dateOf(day))}` : 'Nesse dia');
   const doubts = [
     ...(weekends.length ? [`Cai ${together.format(weekends)}.`] : []),
-    ...daysOffIn(draft).map(
-      ({ day, why }) =>
-        `${isPeriod ? `Dia ${longDay(dateOf(day))}` : 'Nesse dia'} não tem aula${why && ` (${why})`}.`,
-    ),
+    ...daysOffIn(draft).map(({ day, why }) => `${onDay(day)} não tem aula${why}.`),
   ];
   return told + (doubts.length ? `${doubts.join(' ')} Gravo assim mesmo?` : 'Posso gravar?');
 }

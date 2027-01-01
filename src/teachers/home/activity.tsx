@@ -250,7 +250,7 @@ export function weekendOf(day: string): 'sábado' | 'domingo' | null {
 /** "21 de abril, sem aula (Tiradentes)", "13 de março, sábado" or only the day. */
 function dayTold(day: string): string {
   const why = whyOff(day);
-  const off = why === null ? null : `sem aula${why && ` (${why})`}`;
+  const off = why === null ? null : `sem aula${why}`;
   return [longDay(dateOf(day)), weekendOf(day) ?? off].filter(Boolean).join(', ');
 }
 /** What is wrong with the period, or what it says; nothing while there is no day. */
