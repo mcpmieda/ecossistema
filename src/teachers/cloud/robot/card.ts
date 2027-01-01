@@ -60,7 +60,8 @@ function linesOf(paragraphs: readonly Element[]): Slot[][] {
 /** The ones of an exam, out of its questions; also the ones that are written again for older programs. */
 export function cardsIn(xml: Document, paragraphs: readonly Element[], exam: Exam): Slot[][] {
   const blocks = exam.flat().flatMap((one) => one.blocks);
-  const isOut = (node: Element) => !blocks.some((block) => block.contains(node));
+  const isOut = (node: Element) =>
+    !blocks.some((block) => block.contains(node) || node.contains(block));
   const numbers = new Set(exam.flat().map(({ number }) => number));
   return [
     ...all(xml, 'tbl').filter(isOut).map(slotsOf),
@@ -133,14 +134,10 @@ export function cardAgain(
   if (!isLike || places.every((one) => numberOf(one) === one.number)) return false;
   const isPadded = places.some(({ place }) => /^\D*0\d/u.test(wordsOf(place)));
   const contents = order.map(({ holds }) => holds.map(contentOf));
-  const gone: Slot[] = [];
-  for (const [at, place] of places.entries()) {
-    if (order[at] !== place)
-      place.holds.forEach((hold, nth) => hold.append(...contents[at]![nth]!));
-    const number = numberOf(order[at]!);
-    if (number === Infinity) gone.push(place);
-    else setNumber(place, number, isPadded);
-  }
-  if (gone.length) takeOut(gone);
+  for (const [at, { holds }] of places.entries())
+    if (order[at] !== places[at]) holds.forEach((hold, nth) => hold.append(...contents[at]![nth]!));
+  const left = order.filter((one) => numberOf(one) !== Infinity);
+  for (const [at, one] of left.entries()) setNumber(places[at]!, numberOf(one), isPadded);
+  if (left.length < places.length) takeOut(places.slice(left.length));
   return true;
 }

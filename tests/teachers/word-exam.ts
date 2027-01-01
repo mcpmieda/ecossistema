@@ -151,3 +151,92 @@ export const partOf = (file: ArrayBuffer, name: string) =>
   filesIn(file)
     .find((one) => one.name === name)!
     .text();
+
+const opened = async (file: ArrayBuffer, name: string) =>
+  new DOMParser().parseFromString(await partOf(file, name), 'application/xml');
+const all = (node: Document | Element, name: string) => [...node.getElementsByTagNameNS('*', name)];
+const own = (node: Element, name: string) =>
+  [...node.attributes].find(({ localName }) => localName === name)?.value;
+const twice = (some: readonly (string | undefined)[]) =>
+  some.filter((one, at) => one !== undefined && some.indexOf(one) < at);
+/** What would have Word say that a file is broken: nothing, when it is not. */
+export async function faultsIn(file: ArrayBuffer): Promise<string[]> {
+  const names = filesIn(file).map(({ name }) => name);
+  const [types, document, numbering, links] = await Promise.all(
+    [
+      '[Content_Types].xml',
+      'word/document.xml',
+      'word/numbering.xml',
+      'word/_rels/document.xml.rels',
+    ].map((name) => opened(file, name)),
+  );
+  const known = new Map(
+    all(links!, 'Relationship').map((one) => [own(one, 'Id'), own(one, 'Target')]),
+  );
+  const shown = all(document!, '*').filter((one) => !one.closest('Fallback'));
+  const these = (name: string) => shown.filter(({ localName }) => localName === name);
+  const lists = new Set(all(numbering!, 'num').map((one) => own(one, 'numId')));
+  const ids = (name: string, id = 'id') => these(name).map((one) => own(one, id));
+  const check = (what: string, wrong: readonly unknown[]) =>
+    wrong.length ? [`${what}: ${wrong.join(', ')}`] : [];
+  const endsWith = (place: string, last: string) =>
+    these(place).filter((one) => one.lastElementChild?.localName !== last);
+  const ends = { bookmarkStart: 'bookmarkEnd', commentRangeStart: 'commentRangeEnd' };
+  return [
+    ...check(
+      'not read',
+      [types!, document!, numbering!].flatMap((one) => all(one, 'parsererror')),
+    ),
+    ...check(
+      'without a type',
+      names.filter(
+        (name) =>
+          !all(types!, 'Override').some((one) => own(one, 'PartName') === `/${name}`) &&
+          !all(types!, 'Default').some((one) => name.endsWith(`.${own(one, 'Extension')}`)),
+      ),
+    ),
+    ...check('the same name twice', twice(names)),
+    ...check(
+      'linked to nothing',
+      [...known.values()].filter((target) => !names.includes(`word/${target}`)),
+    ),
+    ...check(
+      'of no link',
+      ids('blip', 'embed').filter((id) => !known.has(id)),
+    ),
+    ...check('the same figure twice', twice(ids('docPr'))),
+    ...check('the same mark twice', twice(ids('p', 'paraId'))),
+    ...check(
+      'of no list',
+      ids('numId', 'val').filter((id) => !lists.has(id)),
+    ),
+    ...check('the same list twice', twice(all(numbering!, 'num').map((one) => own(one, 'numId')))),
+    ...Object.entries(ends).flatMap(([start, end]) => {
+      const [from, to] = [ids(start), ids(end)];
+      return check('half of a mark', [
+        ...from.filter((id) => !to.includes(id)),
+        ...to.filter((id) => !from.includes(id)),
+      ]);
+    }),
+    ...check('cells without a line', endsWith('tc', 'p')),
+    ...check('boxes without a line', endsWith('txbxContent', 'p')),
+    ...check('a document without pages', endsWith('body', 'sectPr')),
+    ...check('tables without rows', endsWith('tbl', 'tr')),
+    ...check('rows without cells', endsWith('tr', 'tc')),
+  ];
+}
+/** The words of the paragraphs that are not, letter by letter, as one of the file before. */
+export async function newIn(before: ArrayBuffer, after: ArrayBuffer): Promise<string[]> {
+  const [old, next] = await Promise.all(
+    [before, after].map(async (file) =>
+      all(await opened(file, 'word/document.xml'), 'p').map((one) => ({
+        words: all(one, 't')
+          .map((letters) => letters.textContent)
+          .join(''),
+        whole: new XMLSerializer().serializeToString(one),
+      })),
+    ),
+  );
+  const known = new Set(old!.map(({ whole }) => whole));
+  return next!.filter(({ whole }) => !known.has(whole)).map(({ words }) => words);
+}

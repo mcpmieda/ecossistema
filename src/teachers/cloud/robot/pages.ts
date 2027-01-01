@@ -14,7 +14,7 @@ export type Page = { name: string; xml: Document; paragraphs: Element[] };
 
 const DECLARED = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
 /** What was taken away, and what is written again for older programs. */
-const ASIDE = 'del, moveFrom, Fallback';
+const ASIDE = new Set(['del', 'moveFrom', 'Fallback']);
 const SLIDE = /^ppt\/slides\/slide(\d+)\.xml$/u;
 const WORD = /^word\/document\d*\.xml$/u;
 
@@ -22,7 +22,7 @@ const openedIn = async (one: { text: () => Promise<string> }) =>
   new DOMParser().parseFromString(await one.text(), 'application/xml');
 /** In their order, without what was taken away. */
 export const paragraphsOf = (xml: Document) =>
-  all(xml, 'p').filter((paragraph) => !paragraph.closest(ASIDE));
+  all(xml, 'p').filter((paragraph) => !around(paragraph, ...ASIDE));
 export async function pagesOf(file: ArrayBuffer): Promise<Page[]> {
   const parts = filesIn(file);
   const number = (name: string) => Number(SLIDE.exec(name)?.[1] ?? 0);
@@ -45,23 +45,21 @@ export async function listsOf(file: ArrayBuffer): Promise<Document | null> {
 /** What a paragraph is made of: its letters, and the tabs and breaks between them. */
 type Piece = { node: Element; text: string; isFixed: boolean };
 const FIXED: Readonly<Record<string, string>> = { tab: '\t', br: ' ', cr: ' ' };
-function piecesOf(paragraph: Element): Piece[] {
-  return [...paragraph.getElementsByTagName('*')].flatMap((node): Piece[] => {
-    // A box of text inside it has paragraphs of its own.
-    if (paragraphOf(node) !== paragraph || isAside(node, paragraph)) return [];
-    if (node.localName === 't')
-      return [{ node, text: node.textContent ?? '', isFixed: isOfEquation(node) }];
-    const text = FIXED[node.localName];
-    return text && node.parentElement?.localName === 'r' ? [{ node, text, isFixed: true }] : [];
-  });
+/** What has none of them: a box of text inside it has paragraphs of its own, and the rest tells how it looks. */
+const WORDLESS = new Set([...ASIDE, 'p', 'pPr', 'rPr']);
+function piecesOf(place: Element, pieces: Piece[] = []): Piece[] {
+  for (let node = place.firstElementChild; node; node = node.nextElementSibling) {
+    const { localName } = node;
+    const text = place.localName === 'r' ? FIXED[localName] : undefined;
+    if (localName === 't')
+      pieces.push({ node, text: node.textContent ?? '', isFixed: isOfEquation(node) });
+    else if (text) pieces.push({ node, text, isFixed: true });
+    else if (!WORDLESS.has(localName)) piecesOf(node, pieces);
+  }
+  return pieces;
 }
 /** What is in an equation is not words: taken apart, it would not be one any more. */
 const isOfEquation = (node: Element) => node.namespaceURI?.endsWith('/math') === true;
-const paragraphOf = (node: Element) => around(node, 'p');
-const isAside = (node: Element, paragraph: Element) => {
-  const aside = node.closest(ASIDE);
-  return aside !== null && paragraph.contains(aside);
-};
 export const textOf = (paragraph: Element) =>
   piecesOf(paragraph)
     .map(({ text }) => text)

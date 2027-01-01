@@ -70,11 +70,13 @@ type Open = {
   marks: string[];
   exam: Exam;
 };
-function look(open: Pick<Open, 'xml' | 'lists'>): Open {
-  const { xml, lists } = open;
+function look(
+  { xml, lists }: Pick<Open, 'xml' | 'lists'>,
+  ends?: ReadonlyMap<Element, Element>,
+): Open {
   const paragraphs = paragraphsOf(xml);
   const marks = lists ? marksOf(paragraphs, lists) : [];
-  return { xml, lists, paragraphs, marks, exam: examIn(paragraphs, marks) };
+  return { xml, lists, paragraphs, marks, exam: examIn(paragraphs, marks, ends) };
 }
 
 const firstOf = ({ above, blocks }: Question, isWithAbove: boolean) =>
@@ -218,13 +220,13 @@ function setTotal(open: Open, sum: number | null): Changed['total'] {
   return total;
 }
 
-type Told = Pick<Changed, 'notices' | 'hasCard' | 'total'> & {
+type Told = Pick<Changed, 'notices' | 'hasCard'> & {
   readonly now: Now;
   readonly left: readonly Element[];
   readonly hasCounted: boolean;
 };
 /** Puts right what is said of the questions by the numbers they had. */
-function settle(open: Open, { parts, left }: Done, sum: number | null): Told {
+function settle(open: Open, { parts, left }: Done): Told {
   const { xml, exam } = open;
   const now = new Map(
     parts.flatMap((part, nth) => part.map((one, at) => [one, exam[nth]![0]!.number + at] as const)),
@@ -262,8 +264,7 @@ function settle(open: Open, { parts, left }: Done, sum: number | null): Told {
   }
   parts.forEach((part) => writeNumbers(part, now));
   const hasCounted = countAgain(open, parts.flat(), now);
-  const total = setTotal(look(open), sum);
-  return { now, notices, hasCard, total, hasCounted, left: [...left, ...lost] };
+  return { now, notices, hasCard, hasCounted, left: [...left, ...lost] };
 }
 
 function carry(open: Open, order: WordOrder, startAt: (at: string) => Element | undefined) {
@@ -277,24 +278,36 @@ function carry(open: Open, order: WordOrder, startAt: (at: string) => Element | 
   return one && other ? move(open, one, order.to, other) : 'gone';
 }
 /** The document with all of this done in it, one after the other, or what does not let it be. The places are the ones of
- * the file as it was given. */
+ * the file as it was given. `ends`: the last line of a question that was not sure of it, by its first one. */
 export async function changeWord(
   file: ArrayBuffer,
   orders: readonly WordOrder[],
+  ends: ReadonlyMap<string, string> = new Map(),
 ): Promise<Changed | WordProblem> {
   const [page] = await pagesOf(file);
   if (!page?.name.startsWith('word/')) return 'gone';
   const lists = await listsOf(file);
-  let open = look({ xml: page.xml, lists });
-  const { paragraphs, exam } = open;
+  const { paragraphs } = page;
+  const lineAt = (at: string) => paragraphs[Number(at) - 1];
+  const known = new Map(
+    [...ends].flatMap(([from, to]) => {
+      const [first, last] = [lineAt(from), lineAt(to)];
+      return first && last ? [[first, last] as const] : [];
+    }),
+  );
+  let open = look({ xml: page.xml, lists }, known);
+  const { exam } = open;
   const numbers = new Map(exam.flat().map(({ start, number }) => [start, number]));
   const told: Told[] = [];
+  let total: Changed['total'] = null;
   for (const order of orders) {
     const sum = sumIn(open);
-    const done = carry(open, order, (at) => paragraphs[Number(at) - 1]);
+    const done = carry(open, order, lineAt);
     if (typeof done === 'string') return done;
-    told.push(settle(open, done, sum));
-    open = look(open);
+    told.push(settle(open, done));
+    open = look(open, known);
+    const next = setTotal(open, sum);
+    if (next) total = [total?.[0] ?? next[0], next[1]];
   }
   const made = await withPages(file, [
     page,
@@ -304,17 +317,16 @@ export async function changeWord(
   ]);
   const places = new Map(open.paragraphs.map((one, at) => [one, String(at + 1)]));
   const left = told.flatMap((one) => one.left);
-  const totals = told.flatMap(({ total }) => (total ? [total] : []));
   return {
     file: made,
     back: backOf(file, await made.arrayBuffer()),
     numbers: [...(told.at(-1)?.now ?? [])].flatMap(([{ start }, now]) => {
-      const was = numbers.get(start)!;
-      return was === now ? [] : [[was, now] as const];
+      const was = numbers.get(start);
+      return was === undefined || was === now ? [] : [[was, now] as const];
     }),
     notices: told.reduce((all, one) => all + one.notices, 0),
     hasCard: told.some((one) => one.hasCard),
-    total: totals.length ? [totals[0]![0], totals.at(-1)![1]] : null,
+    total,
     left: open.paragraphs
       .filter((one) => textOf(one).trim() && left.some((block) => block.contains(one)))
       .map((one) => places.get(one)!),
@@ -325,7 +337,8 @@ export async function changeWord(
 export async function questionsOfWord(file: ArrayBuffer): Promise<WordQuestion[]> {
   const [page] = await pagesOf(file);
   if (!page?.name.startsWith('word/')) return [];
-  const { paragraphs, marks, exam } = look({ xml: page.xml, lists: await listsOf(file) });
+  const { xml, paragraphs, marks, exam } = look({ xml: page.xml, lists: await listsOf(file) });
+  for (const part of exam) part.slice(1).forEach((one, at) => bringHome(xml, part[at]!, one));
   const lines = linesIn(paragraphs, marks, (index) => String(index + 1));
   return exam.flat().map(({ number, start, blocks, isSure }) => ({
     at: String(paragraphs.indexOf(start) + 1),

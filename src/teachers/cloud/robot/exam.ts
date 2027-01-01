@@ -34,8 +34,12 @@ const MARKS = [
   /^\s*(\d{1,2})\s*[ºª°]?\s*([.:–—-](?!\d)|\))/du,
   /^\s*(\d{1,2})\s*(_)(?!\s*_)/du,
   /^\s*(\d{1,2})()\s+(?=[\p{Lu}"“])/du,
+  /^\s*(\d{1,2})()\s*$/du,
 ];
-const WEAK = MARKS.length - 1;
+/** From here on, only as one of a list; the last one, only in a cell beside what it asks. */
+const WEAK = MARKS.length - 2;
+const isBesideWords = (paragraph: Element) =>
+  /\p{L}{3}/u.test(around(paragraph, 'tc')?.nextElementSibling?.textContent ?? '');
 /** What is only a place for an answer, or an answer: "1- ____", "2) B", and is not a question. */
 const ONLY_ANSWER = /^[\s(]*(?:[a-e]|[vf]|_[\s_]*)?[\s).]*$/iu;
 
@@ -60,6 +64,7 @@ function startIn(start: Element, text: string, mark: string, at: number): Start 
   const nth = MARKS.findIndex((one) => one.test(words));
   const found = MARKS[nth]?.exec(words);
   if (!found) return null;
+  if (!mark && nth > WEAK && !isBesideWords(start)) return null;
   const rest = words.slice(found[0].length);
   if (!mark && nth > 1 && rest.trim() && ONLY_ANSWER.test(rest)) return null;
   const list = valueOf(inside(inside(inside(start, 'pPr'), 'numPr'), 'numId'));
@@ -68,31 +73,35 @@ function startIn(start: Element, text: string, mark: string, at: number): Start 
     start,
     digits: mark ? null : found.indices![1]!,
     at,
-    isWeak: nth === WEAK || (mark !== '' && !text.trim() && !hasFigure(start)),
+    isWeak: nth >= WEAK || (mark !== '' && !text.trim() && !hasFigure(start)),
     way: [mark ? `list ${list}` : nth + found[2]!, start.parentElement?.localName].join(' '),
     isBold: isBold(start),
     isAsked: WORTH.test(text),
   };
 }
-/** How well one goes after another: nothing when it does not. */
-function follows(before: Start, next: Start, isBeside: boolean): number | null {
+/** How well one goes after another, over so many that look like it and are left out; nothing when it does not. */
+function follows(before: Start, next: Start, over: number): number | null {
   const looks = (before.way === next.way ? 1 : 0) + (before.isBold === next.isBold ? 0.3 : 0);
   const step = next.number - before.number;
-  if (step === 1) return looks + 1;
+  if (step === 1) return looks + 1 - over * 3;
   // One that was given the number of another, or some that were taken out by hand.
-  if (step === 0) return isBeside ? looks - 2.5 : null;
-  return step > 1 && step < 5 ? looks - step : null;
+  if (step === 0) return over ? null : looks - 2.5;
+  return step > 1 && step < 5 ? looks - step - over * 3 : null;
 }
 const worthOf = ({ isWeak, isAsked }: Start) => (isWeak ? 0.2 : 2) + (isAsked ? 1.5 : 0);
 /** The best list there is among them: the one that goes on for longer, in order and looking alike. */
 function listIn(some: readonly Start[]): Start[] {
   const best = some.map((one) => ({ score: worthOf(one) + (one.number === 1 ? 1 : 0), from: -1 }));
-  for (const [at, one] of some.entries())
-    for (let from = 0; from < at; from += 1) {
-      const step = follows(some[from]!, one, from === at - 1);
+  for (const [at, one] of some.entries()) {
+    let over = 0;
+    for (let from = at - 1; from >= 0; from -= 1) {
+      const before = some[from]!;
+      const step = follows(before, one, over);
       const score = step === null ? 0 : best[from]!.score + step + worthOf(one);
-      if (step !== null && score >= best[at]!.score) best[at] = { score, from };
+      if (score > best[at]!.score) best[at] = { score, from };
+      if (before.way === one.way && before.isAsked) over += 1;
     }
+  }
   const most = Math.max(...best.map(({ score }) => score));
   const list: Start[] = [];
   for (let at = best.findIndex(({ score }) => score === most); at >= 0; at = best[at]!.from)
@@ -180,17 +189,17 @@ function isOfOthers(text: string, number: number): boolean {
   if (cited.length) return !cited.includes(number) && cited.some((one) => one > number);
   return NEXT_ONES.test(text) || PART.test(text);
 }
-/** How many of the blocks under the first line of a question are of it. */
-function lengthIn(under: readonly Block[], number: number, isLast: boolean) {
+/** How many of the blocks under the first one of a question are of it; `isFilled`, when that one has where to answer. */
+function lengthIn(under: readonly Block[], number: number, isFilled: boolean, isLast: boolean) {
   const stop = under.findIndex(
     ({ text }) => isOfOthers(text, number) || (isLast && CLOSING.test(text)),
   );
   const near = stop < 0 ? under : under.slice(0, stop);
   const isOfIt = ({ kind }: Block) => kind !== 'blank' && kind !== 'break';
   let end = near.reduce((last, { kind }, at) => (kind === 'answer' ? at + 1 : last), 0);
-  if (end > 0) {
+  if (end > 0 || isFilled) {
     // The last way to answer may be a figure, and not words.
-    if (near[end]?.kind === 'figure' && /^\W*[a-e]?\W*$/iu.test(near[end - 1]!.text)) end += 1;
+    if (near[end]?.kind === 'figure' && /^\W*[a-e]\W*$/iu.test(near[end - 1]?.text ?? '')) end += 1;
     while (near[end] && SOURCE.test(near[end]!.text)) end += 1;
     return { length: end, isSure: true };
   }
@@ -207,7 +216,12 @@ function lengthIn(under: readonly Block[], number: number, isLast: boolean) {
   return { length: end, isSure: texts.length < 2 || stop >= 0 };
 }
 
-export function examIn(paragraphs: readonly Element[], marks: readonly string[]): Exam {
+/** `ends`: the last line of a question, by its first one, when it is known and is not to be worked out. */
+export function examIn(
+  paragraphs: readonly Element[],
+  marks: readonly string[],
+  ends: ReadonlyMap<Element, Element> = new Map(),
+): Exam {
   const texts = new Map(paragraphs.map((one) => [one, textOf(one)]));
   const markOf = new Map(paragraphs.map((one, at) => [one, marks[at] ?? '']));
   const kinds = new Map<Element, Block>();
@@ -298,15 +312,21 @@ export function examIn(paragraphs: readonly Element[], marks: readonly string[])
     const at = beside.indexOf(top);
     const next = beside.findIndex((one, place) => place > at && holds(one));
     const under = beside.slice(at + 1, next < 0 ? undefined : next);
-    const { length, isSure } = lengthIn(under.map(blockOf), number, next < 0);
+    const lines = top === start ? [] : all(top, 'p').filter((one) => one !== start);
+    const isFilled = LINES.test(texts.get(start)!) || lines.some(isToAnswer);
+    const end = ends.get(start);
+    const last = end ? under.findIndex((one) => one.contains(end)) : -1;
+    const { length, isSure } =
+      last < 0
+        ? lengthIn(under.map(blockOf), number, isFilled, next < 0)
+        : { length: last + 1, isSure: true };
     const after = under.slice(length).findIndex((one) => !isBlank(one));
-    const end = after < 0 ? under.length : length + after;
     return {
       number,
       start,
       digits,
       blocks: [top, ...under.slice(0, length)],
-      blanks: under.slice(length, end),
+      blanks: under.slice(length, after < 0 ? undefined : length + after),
       above: [],
       aboveOf: [],
       isSure,

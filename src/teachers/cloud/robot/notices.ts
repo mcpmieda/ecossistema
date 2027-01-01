@@ -51,7 +51,10 @@ const ONE_OF_THEM: Readonly<Record<string, string>> = {
 const inOne = (words: string, way: RegExp) =>
   words.replace(way, (found) => {
     const one = ONE_OF_THEM[found.toLowerCase()] ?? found;
-    return found === found.toUpperCase() ? one.toUpperCase() : one;
+    if (found === found.toUpperCase()) return one.toUpperCase();
+    return found.charAt(0) === found.charAt(0).toUpperCase()
+      ? one.charAt(0).toUpperCase() + one.slice(1)
+      : one;
   });
 const inARow = (numbers: readonly number[]) =>
   numbers.every((number, at) => number === numbers[0]! + at);
