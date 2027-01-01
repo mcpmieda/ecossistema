@@ -43,6 +43,7 @@ import {
   tabHoldsViewsOfV1,
   writeSessionViewV1,
 } from './shared/ui/session-view-v1';
+import { forgetYearChoicesV1 } from './shared/ui/year-choice-v1';
 import { forgetPhotoStoreV1, openPhotoStoreV1 } from './features/student-photos/photo-store-v1';
 import { PlatformCapabilitiesProviderV1 } from './platform/capabilities-context-v1';
 
@@ -201,12 +202,13 @@ function AuthErrorExperience({ correlationId }: Readonly<AuthFailure>) {
     </main>
   );
 }
-/** Signing out erases what this browser kept of the person (the identity the Centro opens with,
- * the student photos) before the page leaves. */
+/** Signing out erases what this browser kept of the person (the identity the Centro opens with, the
+ * year chosen, the student photos) before the page leaves. */
 function signOutV1(event: FormEvent<HTMLFormElement>) {
   event.preventDefault();
   const form = event.currentTarget;
   forgetIdentityV1();
+  forgetYearChoicesV1();
   void forgetPhotoStoreV1().finally(() => form.submit());
 }
 function RestrictedExperience({ name, teacher }: Readonly<{ name?: string; teacher: boolean }>) {
