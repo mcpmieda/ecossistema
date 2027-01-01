@@ -31,13 +31,19 @@ const bare = (text: string) =>
   plainV1(text)
     .replace(/[^a-z\d]+/gu, ' ')
     .trim();
+/** What is known by its words alone. */
+function atOnce(text: string, known: Known): ActV1 | null {
+  const wanted = bare(fluent(text));
+  const isOfSomebody = () => listener(known, false).listen(text).said.masked.includes('{');
+  if (moveIn(wanted, isOfSomebody)) return 'move';
+  if (pressIn(wanted)) return 'press';
+  return lessonIn(text) && 'lesson';
+}
 /** What the page does with a request by itself; null when it does not know. */
 export function actIn(text: string, { known, page, talk }: Then): ActV1 | null {
+  const first = atOnce(text, known);
+  if (first) return first;
   const said = fluent(text);
-  if (lessonIn(text)) return 'lesson';
-  const isOfSomebody = () => listener(known, false).listen(text).said.masked.includes('{');
-  if (moveIn(bare(said), isOfSomebody)) return 'move';
-  if (pressIn(bare(said))) return 'press';
   if (studentsInDay(said, known) ?? (known.seen && toldOnScreen(said, known.seen))) return 'say';
   const work = workIn([text], known, known.work ?? null);
   if (work) return work.do;

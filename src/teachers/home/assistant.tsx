@@ -2158,6 +2158,7 @@ export function useAssistant({
         : [];
     const where = why ? `Não salvei na Nuvem. ${why}` : `Está na Nuvem, em ${filed?.place}.`;
     const told = [line, where].filter(Boolean).join(' ');
+    const action = entry ? undoing(entry) : undefined;
     // Another thing may have been asked since.
     setAnswer((now) =>
       now.line === line && now.kind !== 'reading'
@@ -2166,7 +2167,7 @@ export function useAssistant({
             line: told,
             mood: 'show',
             read: true,
-            action: entry ? undoing(entry) : undefined,
+            action,
             cards: [...cards, ...column],
           }
         : now,
@@ -2277,11 +2278,12 @@ export function useAssistant({
   };
   /** A request to write for a lesson or, with the sheet open, to change it; null when it is of something else. */
   const ofLesson = async (text: string, made: Made): Promise<Came | null> => {
-    if (made.action || made.isCard) return null;
+    // The card of the new activity, when it is open, is first.
+    if (made.action || made.isCard || work.isOpen()) return null;
     const isSpoken = made.spoken !== undefined;
     const asked = lessonIn(text);
     if (asked === 'sheet') return beginLesson(text, isSpoken);
-    if (asked && !work.isOpen()) return askWhich(text, isSpoken);
+    if (asked) return askWhich(text, isSpoken);
     if (page !== 'folha' || !lesson.isOpen()) return null;
     const wanted = bare(fluent(text));
     const key = keyIn(text);
@@ -2297,6 +2299,11 @@ export function useAssistant({
     else if (says([...HELLO, ...THANKS], wanted) || readLive(text).isClear) return null;
     else return writeLesson(text, { isSpoken, isNew: false, about: lesson.about });
     return cameOf('', UNREAD, true);
+  };
+  /** What is written: the file that is open is first, and then the sheet. */
+  const ofPaper = async (text: string, made: Made): Promise<Came | null> => {
+    const [first, second] = filesHand()?.hasOpen() ? [ofFiles, ofLesson] : [ofLesson, ofFiles];
+    return (await first(text, made)) ?? second(text, made);
   };
   /** "Não é isso": back to where the last request was asked. */
   const notIt = ({ at }: { at: string }): Came => {
@@ -2333,8 +2340,7 @@ export function useAssistant({
       titled(text, made) ??
       replied(text, made) ??
       corrected(text, made) ??
-      (await ofLesson(text, made)) ??
-      (await ofFiles(text, made)) ??
+      (await ofPaper(text, made)) ??
       taken());
     if (came) report(text, came, from, made);
     return came?.isDone ?? false;

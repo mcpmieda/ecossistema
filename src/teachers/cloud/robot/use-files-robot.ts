@@ -561,6 +561,7 @@ export function useFilesRobot(files: Files): {
           (open !== null && inDocument(text, open.seen, { isPending }) !== null)
         );
       },
+      hasOpen: () => now.current.open !== null,
       isAtOnce: (text) => {
         if (expected?.(text)) return true;
         const { open } = now.current;

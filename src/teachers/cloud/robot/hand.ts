@@ -41,6 +41,8 @@ export type FilesHand = {
   readonly mayBeOfFiles: (text: string) => boolean;
   /** What the page does by itself, and nothing is lost if more is said: of the document that is open and not saved. */
   readonly isAtOnce: (text: string) => boolean;
+  /** A file is open over the page: what is asked may be of it, before all else. */
+  readonly hasOpen: () => boolean;
   /** Nobody waits for a yes any more. */
   readonly drop: () => void;
 };

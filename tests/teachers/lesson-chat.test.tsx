@@ -6,6 +6,7 @@ import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AssistantActionV1, AssistantRequestV1 } from '../../shared/teachers/assistant-v1';
 import type { LessonAskV1 } from '../../shared/teachers/lesson-sheet-v1';
+import { lendHand } from '../../src/teachers/cloud/robot/hand';
 import { useAssistant } from '../../src/teachers/home/assistant';
 import { useLesson } from '../../src/teachers/home/lesson/use-lesson';
 import { useNotebook } from '../../src/teachers/home/notebook';
@@ -116,7 +117,8 @@ function robot(page = 'notas') {
   const title = () => result.current.lesson.sheet[0]?.piece.text;
   const answer = () => result.current.assistant.answer;
   const touch = (at: number) => doing(() => answer().cards![at]!.act!());
-  return { ask, touch, doing, title, answer, lesson: () => result.current.lesson };
+  const work = () => result.current.assistant.work;
+  return { ask, touch, doing, title, answer, work, lesson: () => result.current.lesson };
 }
 const ENDS = `DE ${subjectName(group.subject).toUpperCase()} DO I TRIMESTRE – ${group.label[0]}º ANO`;
 
@@ -326,5 +328,40 @@ describe('what the robot writes for a lesson', () => {
     expect(answer().line).not.toMatch(/título|imprimir/u);
     expect(asked).toEqual([]);
     expect(told).toEqual([]);
+  });
+  it('leaves to the card of the new activity what is said while it is open, over the sheet too', async () => {
+    const { ask, answer, work } = robot('folha');
+    await ask('faz a primeira atividade de crase, quatro questões');
+    await ask('cria uma atividade chamada Maquete valendo 2');
+    expect(work().draft).toMatchObject({ name: 'Maquete' });
+    await ask('vale 3');
+    expect(work().draft).toMatchObject({ name: 'Maquete', worth: '3' });
+    expect(asked).toHaveLength(1);
+    expect(answer().line).not.toBe('Qual é o título?');
+  });
+  it('leaves to the file that is open what may be of it, and has the rest', async () => {
+    const hand = {
+      ask: vi.fn(async (text: string) =>
+        text.includes('dessa') ? { line: 'Fiz a prova B.', by: 'page', cost: 0 } : null,
+      ),
+      undo: () => null,
+      isOfFiles: () => true,
+      mayBeOfFiles: () => true,
+      isAtOnce: () => false,
+      hasOpen: () => true,
+      drop: () => undefined,
+    };
+    lendHand(hand as never);
+    const { ask, answer } = robot('nuvem');
+    await ask('faz uma prova B dessa mesma coisa, só troca a ordem das questões');
+    expect(answer().line).toBe('Fiz a prova B.');
+    await ask('faz um texto sobre amizade');
+    expect(hand.ask).toHaveBeenCalledTimes(2);
+    expect(asked).toHaveLength(1);
+    // With only the folder open, it is for the sheet at once.
+    hand.hasOpen = () => false;
+    await ask('faz um texto sobre coragem');
+    expect(hand.ask).toHaveBeenCalledTimes(2);
+    lendHand(null);
   });
 });
