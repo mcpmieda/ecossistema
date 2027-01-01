@@ -29,6 +29,14 @@ export type Turn = {
   /** "Da lista", "o próximo": of the class too, when nobody was told. */
   isOfClass: boolean;
 };
+/** What one word says of the place. */
+function placeIn(word: string): Pick<Turn, 'at' | 'isFromNow'> | null {
+  const place = PLACES.findIndex((one) => word === `${one}o` || word === `${one}a`);
+  if (place >= 0) return { at: place, isFromNow: false };
+  if (LAST.test(word)) return { at: -1, isFromNow: false };
+  if (NEXT.test(word)) return { at: 1, isFromNow: true };
+  return BEFORE.test(word) ? { at: -1, isFromNow: true } : null;
+}
 /** The place that is asked for, when every word is of that; `isOnCard` with a student open. */
 export function turnIn(text: string, isOnCard = false): Turn | null {
   const words: string[] = plainV1(text).match(/[a-z\d]+/gu) ?? [];
@@ -39,13 +47,7 @@ export function turnIn(text: string, isOnCard = false): Turn | null {
     return { at: 1, isFromNow: true, isSeen, isOfClass: true };
   let turn: Pick<Turn, 'at' | 'isFromNow'> | null = null;
   for (const word of words) {
-    const place = PLACES.findIndex((one) => word === `${one}o` || word === `${one}a`);
-    const step = Number(NEXT.test(word)) - Number(BEFORE.test(word));
-    const found =
-      (place >= 0 && { at: place, isFromNow: false }) ||
-      (LAST.test(word) && { at: -1, isFromNow: false }) ||
-      (step !== 0 && { at: step, isFromNow: true }) ||
-      null;
+    const found = placeIn(word);
     if (found && turn) return null;
     // "Vai pro próximo" is of them, and "vai pro terceiro" of the trimester.
     if (!found && !AROUND.has(word) && word !== 'pro') return null;

@@ -1,11 +1,14 @@
 import { Button } from '@heroui/react';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import type { CSSProperties } from 'react';
+import type { ClassAbsencesV1 } from '../../../shared/teachers/portal-v1';
 import { MarkField } from '../grades';
 import {
+  classTerm,
   isLate,
   markOf,
   pointsText,
+  SCHOOL,
   takesGrades,
   type ClassTerm,
   type Mark,
@@ -18,6 +21,8 @@ import { Face } from '../ui';
 import { UNDER, useCardDeck } from './card-deck';
 import { movedLine, stoppedLine } from './changes';
 import { VersionsButton } from './history';
+import { Line } from './living/one-page';
+import { sharesOf, type OfSubject } from './living/one';
 import { capital, endTold } from './measures';
 import type { SetMark } from './panels';
 import { inBlocks, levelIn, MANY_ABSENCES, nameIn, outlook, standingOf } from './standing';
@@ -36,17 +41,25 @@ type Shared = Readonly<{
   onSetMark: SetMark;
   /** What a grade was before, and who changed it. */
   onVersions: (student: Student, part: Part) => void;
-  onClose?: () => void;
+  /** Of each student, once the year was seen. */
+  yearAbsences?: ClassAbsencesV1 | null;
 }>;
 
-/** The trimesters of a student's year, each a touch away. */
+/** The trimesters of a student's year, each a touch away: as full as they are or, with one of them in sight (`now`), in
+ * a thin line. */
 function TermsOf({
   student,
   terms,
+  now,
   onTerm,
-}: Readonly<{ student: Student; terms: readonly ClassTerm[]; onTerm: (term: Term) => void }>) {
+}: Readonly<{
+  student: Student;
+  terms: readonly ClassTerm[];
+  now?: number;
+  onTerm: (term: Term) => void;
+}>) {
   return (
-    <ul className="la-year sc-year" aria-label="Trimestres">
+    <ul className={now ? 'sc-terms' : 'la-year sc-year'} aria-label="Trimestres">
       {terms.map((term) => {
         const { sum, level } = standingOf(student, term);
         const has = sum === null ? '–' : pointsText(sum);
@@ -65,6 +78,7 @@ function TermsOf({
             <button
               type="button"
               disabled={isAhead}
+              aria-current={term.id === now || undefined}
               aria-label={`${term.name}: ${has} de ${pointsText(term.max)}, ${stateOf(term)}`}
               onClick={() => onTerm(term)}
             />
@@ -90,13 +104,15 @@ function MarksOf({
     <ul className="tr-marks" aria-label="Notas">
       {inBlocks(term).map((part) => {
         const mark = markOf(student, part.id);
+        const share = part.max ? pointsOf(mark) / part.max : 0;
         return (
           <li
             key={part.id}
+            data-full={share ? share >= 1 : 'none'}
             data-level={levelIn(mark, part, term)}
             // The arrows and the robot go only to the card that is in sight.
             data-mark-column={isNow ? 'ficha' : undefined}
-            style={inShares(part.max ? pointsOf(mark) / part.max : 0)}
+            style={inShares(share)}
           >
             <span>{part.name}</span>
             <VersionsButton name={part.name} onPress={() => onVersions(student, part)} />
@@ -125,20 +141,30 @@ function MarksOf({
   );
 }
 
-/** One student: who they are, where they stand, the marks and what is missing to pass; of the year, its trimesters. */
+/** One student: who they are, where they stand, the marks, what is missing to pass and where they are in the class; of the
+ * year, its trimesters. */
 function StudentCard({
   student,
   role,
+  shares,
   ...shared
-}: Shared & Readonly<{ student: Student; role: 'now' | 'next' | 'before' | 'gone' }>) {
-  const { group, term, onTerm, onClose } = shared;
+}: Shared &
+  Readonly<{
+    student: Student;
+    role: 'now' | 'next' | 'before' | 'gone';
+    shares: NonNullable<OfSubject['line']>['shares'];
+  }>) {
+  const { group, term, yearAbsences, onTerm } = shared;
   const isNow = role === 'now';
   const standing = standingOf(student, term);
   const { year } = term;
   const end = year?.ends?.[student.id];
-  const absences = (year ? year.absences?.[student.id] : student.absences) ?? null;
+  const ofYear = yearAbsences?.[student.id] ?? null;
+  const ofMonth = year ? null : student.absences;
   const isGone = student.move?.way === 'to';
-  const moved = student.move && !year;
+  const at = shares.findIndex(({ id }) => id === student.id);
+  /** Where the robot points to. */
+  const fact = isNow ? '' : undefined;
   return (
     <aside
       className="sc-card light"
@@ -151,8 +177,10 @@ function StudentCard({
     >
       <header>
         <Face student={student} size="lg" isEager />
-        <ul aria-label={isNow ? 'Como está o aluno' : undefined}>
-          <li>
+        <div>
+          <h2>{student.name}</h2>
+          <p>{isGone ? `Foi do ${group.label}` : `${group.label}, número ${student.number}`}</p>
+          <p className="sc-sum" data-fact={fact}>
             <strong>{standing.sum === null ? '–' : pointsText(standing.sum)}</strong>
             <small>de {pointsText(term.max)}</small>
             <span
@@ -161,39 +189,47 @@ function StudentCard({
             >
               <i />
             </span>
-          </li>
-          <li data-many={!year && (absences ?? 0) >= MANY_ABSENCES}>
-            <b>{absences ?? '–'}</b> {absences === 1 ? 'falta' : 'faltas'}{' '}
-            {year ? 'no ano' : 'no mês'}
-          </li>
-        </ul>
-        {onClose ? (
-          <Button isIconOnly size="sm" variant="ghost" aria-label="Fechar" onPress={onClose}>
-            <X size={17} />
-          </Button>
-        ) : null}
+          </p>
+        </div>
       </header>
       {/* By this name the drawer leaves it to slide, and is not pulled down with it. */}
       <div className="sc-body" data-slot="drawer-body">
-        <div className="sc-who">
-          <h2>{student.name}</h2>
-          <p>{isGone ? `Foi do ${group.label}` : `${group.label}, número ${student.number}`}</p>
+        {year ? null : (
+          <TermsOf
+            student={student}
+            terms={SCHOOL.terms.map((one) => classTerm(one, group.parts))}
+            now={term.id}
+            onTerm={onTerm}
+          />
+        )}
+        <div className="sc-facts">
+          <p>
+            <b>Para chegar a {pointsText(term.min)}</b>
+            {end ? `${capital(endTold(end))}.` : outlook(standing, term)}
+          </p>
+          <p data-fact={fact} data-many={(ofMonth ?? 0) >= MANY_ABSENCES}>
+            <b>Faltas</b>
+            {year ? null : <span>{ofMonth ?? '–'} no mês</span>}
+            {year || ofYear !== null ? <span>{ofYear ?? '–'} no ano</span> : null}
+          </p>
         </div>
-        <p className="sc-target">
-          <b>Para chegar a {pointsText(term.min)}</b>
-          {end ? `${capital(endTold(end))}.` : outlook(standing, term)}
-        </p>
         {year ? (
           <TermsOf student={student} terms={year.terms} onTerm={onTerm} />
         ) : (
           <MarksOf {...shared} student={student} isNow={isNow} isSpared={standing.spared} />
         )}
-        {moved ? (
-          <p className="sc-target">
+        {student.move && !year ? (
+          <p className="sc-moved">
             <b>Troca de turma</b>
             {[movedLine(student, term), stoppedLine(student, term)].filter(Boolean).join(' ')}
           </p>
         ) : null}
+        {at < 0 ? null : (
+          <section className="sc-line">
+            <h3>Na turma</h3>
+            <Line line={{ shares, at }} />
+          </section>
+        )}
       </div>
     </aside>
   );
@@ -204,11 +240,19 @@ export function StudentCards({
   student,
   students,
   onStudent,
+  onClose,
   ...shared
-}: Shared & Readonly<{ student: Student; students: Student[]; onStudent: (id: string) => void }>) {
+}: Shared &
+  Readonly<{
+    student: Student;
+    students: Student[];
+    onStudent: (id: string) => void;
+    onClose: () => void;
+  }>) {
   const order = students.map(({ id }) => id);
   const { deck, cards, roleOf, step, hands } = useCardDeck(order, student.id, onStudent);
   const at = students.indexOf(student);
+  const shares = sharesOf(students, shared.term);
   const stepTo = (by: 1 | -1) => {
     const [label, name] = by > 0 ? ['Próximo', 'Próximo aluno'] : ['Anterior', 'Aluno anterior'];
     const who = students[at + by];
@@ -245,9 +289,13 @@ export function StudentCards({
             {...shared}
             student={students.find((one) => one.id === id)!}
             role={roleOf(id)}
+            shares={shares}
           />
         ))}
       </div>
+      <Button isIconOnly className="sc-close" aria-label="Fechar" onPress={onClose}>
+        <X size={24} strokeWidth={2.75} aria-hidden="true" />
+      </Button>
       <nav className="sc-steps" aria-label="Alunos da turma">
         {stepTo(-1)}
         <p>

@@ -358,9 +358,7 @@ async function run(seed: number) {
       await press(pick(lines));
       await typeIn(pick(inPanel()));
       // On the phone it is over the table until it is closed.
-      const shut = isPhone
-        ? '.tr-drawer [aria-label="Fechar"]'
-        : '.sc-card[data-at="now"] [aria-label="Fechar"]';
+      const shut = isPhone ? '.tr-drawer [aria-label="Fechar"]' : '.sc [aria-label="Fechar"]';
       await press(document.querySelector(shut)!);
       await pass(600);
       expect(document.querySelector('.tr-marks'), told).toBeNull();

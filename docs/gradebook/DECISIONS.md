@@ -4586,6 +4586,8 @@ Além disso, quero fazer eles tipo aquele deslizar do tinder, pra ir para o pró
 - **Para a esquerda vem o próximo, para a direita, o anterior.** O cartão segue o dedo e sai; o outro já está atrás. Solto antes do meio, volta;
   um empurrão rápido basta.
 - **A turma tem começo e fim:** no primeiro e no último o cartão resiste. Antes, do último se voltava ao primeiro.
-- **O visual é o da página viva:** foto grande, a nota do período em destaque, na cor da situação, e cada nota num quadro.
+- **O visual é o da página viva,** em todo o alto da tela: uma faixa baixa com a foto, o nome e a nota, na cor da situação. Embaixo, os três
+  trimestres, quanto falta, as faltas, cada nota num quadro e o lugar dele na turma. A primeira versão tinha a foto e a nota grandes; no mesmo
+  dia ele pediu a faixa menor, "para poder caber mais conteúdo", o X maior e a barrinha de cada nota acompanhando a curva do quadro.
 - **O mesmo efeito** nos botões, nas setas do teclado, com o mouse e pelo robô ("próximo", "passa", "volta um").
 - **Nota que não pode ser gravada como está** segura o cartão, para não se perder ao passar.

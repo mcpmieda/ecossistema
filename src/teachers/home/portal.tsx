@@ -195,7 +195,6 @@ function StudentDrawer({
       <Drawer.Content placement={phone ? 'bottom' : 'right'}>
         <Drawer.Dialog className="desk tr-drawer" aria-label="Ficha do aluno">
           {phone ? <Drawer.Handle /> : null}
-          <Drawer.CloseTrigger aria-label="Fechar" />
           {children}
         </Drawer.Dialog>
       </Drawer.Content>
@@ -515,7 +514,8 @@ export function HomePortal({
       onSetMark={setMarkHere}
       onVersions={showVersions}
       onStudent={setStudentId}
-      onClose={besideRoom ? () => setStudentId(null) : undefined}
+      yearAbsences={yearOf(classId).absences}
+      onClose={() => setStudentId(null)}
     />
   ) : null;
   /** Goes back on one change of the history; what went wrong, if it did. */

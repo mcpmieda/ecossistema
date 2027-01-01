@@ -612,8 +612,7 @@ function pointsOf(
   if (lessons)
     return [`.tw-lesson[data-at${lessons.id ? '' : '^'}="${lessons.day} ${lessons.id ?? ''}"]`];
   const isPart = column !== undefined && column !== 'total' && column !== 'absences';
-  if (open?.student)
-    return [isPart ? `.tr-marks [data-part="${column}"]` : '[aria-label="Como está o aluno"] > li'];
+  if (open?.student) return [isPart ? `.tr-marks [data-part="${column}"]` : '.sc-card [data-fact]'];
   if (page === 'sala' && !found.length && open?.class) return ['.tr-score'];
   if (page !== 'notas') return undefined;
   // The name, when what was asked is not in the grades.

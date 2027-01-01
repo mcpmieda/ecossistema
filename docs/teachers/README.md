@@ -145,9 +145,10 @@ Desenho aprovado pelo responsável em 29/12/2026: parede azul com branco e verme
 - **O robô só sugere quando alguém toca nele (BN-DEC-186):** a página abre com ele calado, e um "oi" recebe só o cumprimento. O toque nele conta uma coisa por vez, a mais urgente primeiro (`tipsFor`, em `tips.ts`).
 - **O cartão do aluno (BN-DEC-212)** (`student-cards.tsx`): uma pilha com o aluno aberto em cima. É o mesmo na folha do celular, ao lado da sala e das notas e na gaveta do computador.
   - **Um lugar só para o movimento** (`card-deck.ts`): dedo, mouse, botão, seta e robô passam por ele. O dedo só muda `transform`, sem redesenhar nada; ao soltar, a animação sai primeiro, e a página muda em seguida (`startTransition`).
-  - **Para os lados é do cartão; para cima e para baixo, da rolagem** (`touch-action: pan-y`). A parte colorida do alto não rola: puxada para baixo, fecha.
+  - **Para os lados é do cartão; para cima e para baixo, da rolagem** (`touch-action: pan-y`). A faixa colorida do alto não rola: puxada para baixo, fecha. O X fica parado enquanto os cartões passam.
   - **O próximo e o anterior já estão desenhados**, com a foto, mas `inert`: só o de cima (`data-at="now"`) recebe nota, toque e a luz do robô.
-  - **Com o teclado do celular aberto** (`data-keyboard`), a foto encolhe, os botões saem e o nome continua à vista.
+  - **Só mostra o que a página já leu:** as faltas do ano aparecem ao lado das do mês depois que o "Ano" daquela turma foi aberto. "Na turma" é o mesmo desenho da página viva (`Line`).
+  - **Com o teclado do celular aberto** (`data-keyboard`), ficam só a faixa do alto e as notas.
   - **Com movimento reduzido**, troca sem efeito. O leitor de tela ouve o nome e a posição.
 - **Nota a gravar, na tabela ou na sala (BN-DEC-188):** mais de cinco vão para a tabela, onde um número se compara com o outro; até cinco, para a sala, onde se vê de quem é. Quem já está numa das duas continua nela, e o cartão tem "Ver na tabela" ou "Ver na sala" (`pageFor`, em `assistant.tsx`).
 - **A página obedece à voz (BN-DEC-188):** "desce", "desce um pouco", "sobe", "vai pro fim", "vai pro começo", "volta" e "fecha", sozinhos, movem a página (`moves.ts`), no microfone e no campo. "Volta" nunca sai do portal; "volta atrás" desfaz a nota.
