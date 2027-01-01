@@ -1,4 +1,8 @@
-import type { ActionV1, SeatMoveV1 } from '../../../../shared/teachers/assistant-v1';
+import type {
+  ActionV1,
+  AssistantActionV1,
+  SeatMoveV1,
+} from '../../../../shared/teachers/assistant-v1';
 import { plainV1 } from '../../../../shared/teachers/names-v1';
 import { NAMED, type Hearing } from '../hearing';
 import { setOf } from '../question-text';
@@ -186,6 +190,7 @@ const WHERE = [
   `(?:(?:qual|onde|cade|localiz[ae]|acha|procura)? ?${IS})(?:[oa] )?(?:${PLACE}|${LINE}) ${WHO}`,
   `${WHO} ${IS_IN} em (?:que|qual) (?:${PLACE}|${LINE})(?: sentad[oa])?`,
   `${WHO} ${SITS} a?onde`,
+  `${WHO} a?onde ${IS}${SITS}`,
 ].map(exactly);
 const WHERE_ON_MAP = exactly(`(?:a?onde|cade) ${IS}(?:${WHO}(?: ${IS_IN})?|${IS_IN} ${WHO})`);
 /** "A Sofia senta do lado de quem": behind somebody is who has them ahead. */
@@ -304,11 +309,13 @@ const BY_NUMBER = new RegExp(
   String.raw`(?<=(?<!\p{L})(?:[dn]?[oa]|a[oa]|com|pel[oa]|pr[oa]) )\d{1,2}(?![ªº\d,.]|[oa]? ?(?:${CHAIR}|${LINE}|lugar))`,
   'giu',
 );
+/** "E o Caio?", after who sits where: the same of somebody else. */
+const AND_OF = /^(?:(?:e|agora) )?(?:[oa] )?@0$/u;
 /** What a request says of the seats, as the page does it; null when it is something else, or not all of it is understood.
  * With the map in sight (`isOnMap`), "em ordem alfabética" is of the seats, and not of a list. */
 export function seatsIn(
   { heard }: Pick<Hearing, 'heard'>,
-  { isOnMap }: { isOnMap: boolean },
+  { isOnMap, last = null }: { isOnMap: boolean; last?: AssistantActionV1 | null },
 ): Seat | null {
   const { label, about, said } = heard;
   if (heard.isLost || said.isOfSeveral) return null;
@@ -322,6 +329,12 @@ export function seatsIn(
   )
     .replace(/[^a-z\d@,]+/gu, ' ')
     .replace(/ ?,/gu, ' ,');
+  if (last?.do === 'seat' && last.asks && AND_OF.test(clear(plain))) {
+    const [who] = people as [string];
+    const of = ({ who: one, ...move }: SeatMoveV1) =>
+      one ? { ...move, who } : { ...move, who: '', of: who };
+    return { ...last, class: said.named ? label : '', moves: last.moves.map(of) };
+  }
   if (!OF_IT.test(plain)) return null;
   const isOfMap = / mapa\b/u.test(plain);
   const text = tidy(tidy(plain).replace(FILLERS, '').replace(ON_MAP, ''));

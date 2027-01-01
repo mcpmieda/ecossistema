@@ -34,6 +34,7 @@ O que já se aprendeu trabalhando neste repositório, para ninguém descobrir de
 
 - **O Chrome do Android apaga o que é da aba** (`sessionStorage`) sempre que o navegador reabre, e o sistema o fecha sozinho para liberar memória. O que precisa ficar vai no aparelho (`localStorage`), na conta ou no endereço.
 - **O Android não liga dois reconhecimentos de voz seguidos:** enquanto fecha o primeiro, diz que o microfone está ocupado. Espere e tente de novo antes de desistir.
+- **O Android manda a frase inteira de novo quando ela acaba,** mais de um segundo depois da última palavra: texto igual não é voz nova. Para achar isso, um vídeo da tela com som diz em que instante cada coisa aconteceu.
 - **iPhone:** confira em que versão do Safari cada função nova existe. `AbortSignal.any` só há a partir do iOS 17.4, e `(?<=` em expressão regular, do 16.4: antes disso, a página inteira deixa de abrir.
 - **Campo com letra menor que 16 px** faz o iPhone dar zoom sozinho.
 

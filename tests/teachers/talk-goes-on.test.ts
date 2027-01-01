@@ -4,6 +4,7 @@ import type { ActionV1, AssistantActionV1 } from '../../shared/teachers/assistan
 import { seenIn } from '../../src/teachers/home/in-sight';
 import { inTurn, turnIn } from '../../src/teachers/home/in-turn';
 import { rightIn } from '../../src/teachers/home/put-right';
+import { lastSaid, withName } from '../../src/teachers/home/read-again';
 
 describe('what puts right the answer before', () => {
   it.each([
@@ -12,6 +13,8 @@ describe('what puts right the answer before', () => {
     ['Não, era pra abrir Arte.', 'abrir Arte'],
     ['não, eu quis dizer a Ana', 'a Ana'],
     ['não as notas dele', 'as notas dele'],
+    ['não pera eu quero é o Caio', 'o Caio'],
+    ['não espera é do nono', 'do nono'],
     ['não, mostra o Davi', 'mostra o Davi'],
     ['não é o 6A é o 6B', 'o 6B'],
     ['errado, não era isso era o 6B', 'o 6B'],
@@ -30,6 +33,27 @@ describe('what puts right the answer before', () => {
       expect(rightIn(text)).toBeNull();
     },
   );
+});
+
+describe('what is not understood as it was said', () => {
+  it.each([
+    ['as faltas dele', 'as faltas do Davi Reis'],
+    ['abre ele aí', 'abre o Davi Reis aí'],
+    ['Ela foi bem nela?', 'a Davi Reis foi bem na Davi Reis?'],
+    ['quem senta atrás daquele', 'quem senta atrás daquele'],
+  ])('has the name of whoever is spoken of: %s', (text, named) => {
+    expect(withName(text, 'Davi Reis')).toBe(named);
+  });
+  it.each([
+    ['abre o sexto a não o sexto b', 'o sexto b'],
+    ['abre o sexto a não o sexto b não abre o sexto a mesmo', 'abre o sexto a mesmo'],
+    ['quero arte não espera é o 7A', 'o 7A'],
+    // What was not done is no correction.
+    ['mostra os que não estão abaixo da média', 'mostra os que não estão abaixo da média'],
+    ['quem não fez a prova', 'quem não fez a prova'],
+  ])('is what was said last: %s', (text, last) => {
+    expect(lastSaid(text)).toBe(last);
+  });
 });
 
 const DAVI: ActionV1<'student'> = {

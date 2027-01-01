@@ -154,22 +154,25 @@ Como o do WhatsApp: segurar grava, soltar envia, arrastar para a esquerda cancel
 | O navegador demora a começar e não perguntou nada (iPhone) | começa travada, porque não se sabe se o dedo ainda está lá |
 | "Bloquear" no aviso do navegador | só o professor libera, no próprio navegador: nenhum site pode perguntar de novo |
 
-### A voz ao vivo (BN-DEC-193)
+### A voz ao vivo (BN-DEC-193 e BN-DEC-205)
 
 No menu do clipe, "Voz ao vivo" abre a conversa contínua: o professor fala um pedido atrás do outro, sem apertar nada, e a página responde na tela. Pedir "voz ao vivo", escrito ou falado, também abre. O microfone é só de segurar: um toque nele ligava o reconhecimento duas vezes seguidas, e o Android respondia que estava ocupado. A pasta é `src/teachers/home/live/`.
 
 | Peça | O que faz |
 |---|---|
 | `browser-ears.ts`, `recorded-ears.ts` | os dois jeitos de ouvir, o do navegador e o da Cloudflare, com a mesma forma (`LiveEars`) |
-| `turn.ts` | quanto silêncio encerra o pedido, conforme o que foi dito: 1 s para o que já se entende inteiro, 3 s para o que não pode acabar ali ("quem está abaixo no"), 3,5 s para notas em lista, nunca mais de 5 s; ajusta-se ao ritmo de quem fala |
+| `turn.ts` | quanto silêncio há até o pedido ser feito e até ele acabar (`acts` e `ends`). O que não muda nada é feito com 0,4 s, ou 0,65 s se costuma continuar; o pedido acaba com 1 s quando já se entende inteiro, 1,6 s quando não se entende, 2,6 s no que não pode acabar ali ("quem está abaixo no") e 3,5 s em notas em lista, nunca mais de 5 s; ajusta-se ao ritmo de quem fala |
 | `for-robot.ts` | se a fala é para o robô, para a sala, ou é invenção do Whisper; "espera aí" e "desligar" |
 | `take.ts` | o que se faz com cada fala |
 | `chime.ts` | o som único de quando liga |
-| `use-live.ts` | o relógio: uma fala por vez, na ordem; 2 minutos sem pedido encerram, com aviso aos 90 segundos |
+| `use-live.ts` | o relógio: uma fala por vez, na ordem, sem esperar pela que foi à IA; o pedido que continua é refeito no lugar do que já saiu (`instead`); 2 minutos sem pedido encerram, com aviso aos 90 segundos |
 | `live-field.tsx` | a linha vermelha no campo, que se enche enquanto o silêncio corre, e os botões Pausar e Desligar |
 
 - **A página decide se entendeu** com as mesmas regras de sempre (`readLive`, em `assistant.tsx`), sem fazer nada. O que ela entende, obedece. O que não entende só vai à IA com sinal de que é pedido; sem ele, aparece "Ouvi “…”, mas não pareceu para mim", com o botão "Era para você".
 - **Com notas esperando na tela,** "sim", "quero", "pode" e "grava" gravam. Um "não" solto não as joga fora: descartar pede "descarta as notas" ou o botão, e tem "Desfazer". Sem nota esperando, um "sim" vale até 15 segundos depois de uma pergunta do robô. Tocar num botão não encerra a voz ao vivo.
+- **Como ele lê a mesma fala de outro jeito** (`readAs`, em `assistant.tsx`, para o campo, o microfone e o ao vivo): correção (`put-right.ts`), "ele" pelo nome de quem se falou, o que foi dito por último e só o que se quer abrir, sem as palavras em volta (`read-again.ts`). Fora a correção, essas leituras só valem para abrir, mostrar e responder; nota, reserva e atividade têm de ser entendidas nas palavras que foram ditas.
+- **Parte da página** (`in-sight.ts`): "todas as notas na tela" põe o cartão das notas inteiro à vista (`bringInSight`, em `moves.ts`). **A vez de cada um** (`in-turn.ts`): "a primeira da lista", "o próximo", "mais um".
+- **O Android repete a frase inteira mais de um segundo depois** de ela acabar. Não é voz nova: contar de novo dali custava 1,1 s em cada pedido.
 - **Voltou a falar logo depois** (2,5 s) e o pedaço sozinho não faz sentido: junta com o pedido anterior e responde de novo ("quem está abaixo" … "no 7B").
 - **Na Cloudflare, silêncio não é enviado nem pago.** A gravação recomeça a cada 4 segundos de silêncio, para a primeira palavra não se perder; a cada pausa, tudo o que foi dito do pedido é escrito de novo. Sala barulhenta, sem pausa nenhuma, escreve a cada 5 segundos.
 - **Um som só, quando liga (BN-DEC-201):** dura 0,16 s, e o microfone só abre quando ele acaba; por isso não é gravado nem ouvido como fala. Voltar da pausa e desligar não tocam nada. No Android com a escuta do navegador, a página não toca (`rings`, em `dictation.ts`): o som é o do próprio celular.

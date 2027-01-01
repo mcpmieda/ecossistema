@@ -6,18 +6,18 @@ import { plainV1 } from '../../../shared/teachers/names-v1';
  */
 const any = (...ways: string[]) => `(?:${ways.join('|')})`;
 const GAP = '[ ,.;:!]+';
-const NO = `${any('errado', 'errou', 'opa', 'ei', 'ai', 'calma', 'robo', 'mas', 'nao')}${GAP}`;
+const NO = `${any('errado', 'errou', 'opa', 'ei', 'ai', 'calma', '(?:es)?pera', 'robo', 'mas', 'nao')}${GAP}`;
 /** "É isso", "foi isso que eu pedi". */
 const IT = `${any('e ', 'era ', 'foi ', '')}${any('isso', 'ess[ea]', 'assim')}${any(' nao', ' ai', ' que (?:eu )?(?:pedi|quer(?:o|ia)|falei)')}?`;
 const TO = `${any('(?: (?:pra|para))?(?: voce)?(?: (?:pra|para|que))?', '')}(?= )`;
 const MEANT = any(
-  `(?:eu )?(?:te )?(?:to |estou |tava |estava )?${any('pedi(?:ndo)?', 'falei', 'disse', 'quis dizer', 'quer(?:o|ia)(?: dizer)?')}${TO}`,
+  `(?:eu )?(?:te )?(?:to |estou |tava |estava )?${any('pedi(?:ndo)?', 'falei', 'disse', 'quis dizer', 'quer(?:o|ia)(?: dizer| e)?')}${TO}`,
   `${any('e', 'era', 'foi')}${TO}`,
 );
 /** "Não, as notas dele", and not "não mostra", which asks for nothing. */
 const AGAIN = '(?=(?:[oa]s?|[dn][oa]s?|todas?|todos|so) )';
 const PUTS_RIGHT = new RegExp(
-  `^(?:${NO})*nao(?:${GAP}?${any(`${IT}(?:$|${GAP}$|${GAP}${MEANT})`, MEANT, AGAIN)}| ?,${GAP}?(?=[a-z]))`,
+  `^(?:${NO})*nao(?:${GAP}(?:es)?pera)?(?:${GAP}?${any(`${IT}(?:$|${GAP}$|${GAP}${MEANT})`, MEANT, AGAIN)}| ?,${GAP}?(?=[a-z]))`,
   'u',
 );
 

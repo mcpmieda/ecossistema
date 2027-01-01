@@ -4,7 +4,7 @@ import { reducedMotion } from './device';
  * The page obeys as it does to a finger: "desce", "sobe", "vai pro fim", "volta". Only what is said whole is one
  * of these: "desce as notas do 7A" asks for something else.
  */
-const PLEASE = '(?:(?:pode|vai|agora|entao|robo|por favor|da pra|quero|me) )*';
+const PLEASE = '(?:(?:isso|pode|vai|agora|entao|robo|por favor|da pra|quero|me) )*';
 const PAGE = '(?: (?:a |na |da |d?esta )?(?:pagina|tela|lista))?';
 const MORE = '(?: (?:mais|ai|aqui|para mim|pra mim|por favor|de novo|robo))*';
 const LITTLE = '(?: (?:so )?(?:um )?(?:pouco|pouquinho|tiquinho))?';
@@ -19,7 +19,7 @@ const TO = '(?:(?:ir|ate|sobe|desce|volta|rola) )*(?:ate )?(?:pro|pra o|para o|a
 const START = whole(`${TO} (?:comeco|inicio|topo)${PAGE}|sobe tudo`);
 const END = whole(`${TO} (?:fim|final|rodape)${PAGE}|desce tudo`);
 const BACK = whole(
-  `volta(?:r)?(?: (?:pra |para |a |na )?(?:pagina|tela|lista)(?: (?:anterior|de antes))?)?`,
+  `volta(?:r)?(?: (?:pra |para |a |na )?(?:pagina|tela|lista|turma)(?: (?:anterior|de antes))?)?`,
 );
 const A_LITTLE = /\b(?:pouco|pouquinho|tiquinho)\b/u;
 

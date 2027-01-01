@@ -1,5 +1,6 @@
 import { plainV1 } from '../../../../shared/teachers/names-v1';
 import { NAMED, type Hearing } from '../hearing';
+import { rightIn } from '../put-right';
 import { asAsked } from '../question-mark';
 import { AGAIN, AROUND, setOf } from '../question-text';
 import { seatsIn } from '../seats/said';
@@ -68,7 +69,7 @@ const HOLDS = [
     String.raw`${BEFORE}${any(
       '(?:(?:es)?pera|guenta|aguenta|segura|aguarda|pausa|calma)(?: ?a?i| na linha)?',
       '(?:da |espera |aguarda )?(?:so )?(?:um|1|uns|dois|2) (?:minut|moment|instant|segund|temp)[a-z]*',
-    )}(?= *$| (?:que|enquanto|ate|so|um|robo|por|eu|ja|e|ta|(?:es)?perai?|agora|mais)\b)`,
+    )}(?= *$| (?:que|enquanto|ate|so|um|robo|por|eu|ja|e (?:ja|depois)|ta|(?:es)?perai?|agora|mais)\b)`,
   ),
   asWords(
     '(?:ja|daqui a pouco|depois)(?: ja)?(?: eu| a gente)? (?:volto|continu[oa]|te (?:chamo|falo))|te chamo (?:ja|depois)|fica (?:na escuta|ai ouvindo)|me espera|nao (?:faz nada|fala nada|responde) (?:ainda|agora)|aguardando|ja falo com voce|deixa eu (?:pensar|resolver|achar|procurar|atender)|deixa eu ver$',
@@ -223,7 +224,8 @@ export function orderIn(text: string): 'hold' | 'end' | 'stop' | 'noise' | null 
   if (STOPS.test(said) || (isToRobot && STOPS_ROBOT.test(said))) return 'stop';
   const isHeld = HOLDS.some((one) => one.test(said)) || (isToRobot && HOLDS_ROBOT.test(said));
   const isMore = (isAsking(text) || ORDERS.test(said)) && THINGS.test(wordsOf(text));
-  return isHeld && !isMore ? 'hold' : null;
+  // "Não, pera, era o Davi."
+  return isHeld && !isMore && !rightIn(text) ? 'hold' : null;
 }
 /** Whether it has the sign of a request: something asked or ordered, of what the robot knows. */
 function isRequest(text: string, said: string, hearing: Hearing): boolean {

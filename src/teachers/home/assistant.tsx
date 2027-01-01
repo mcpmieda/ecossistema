@@ -79,6 +79,7 @@ import { headlineOf, type Draws } from './living/drawn';
 import { actionNow, openAnswer, useAnswer } from './living/steps';
 import { bringInSight, moveIn, moves } from './moves';
 import { rightIn } from './put-right';
+import { lastSaid, nearestOf, withName } from './read-again';
 import { asAsked } from './question-mark';
 import { setOf } from './question-text';
 import { recordedDictation } from './recording';
@@ -1317,7 +1318,8 @@ export function useAssistant({
   const seatIn = (texts: readonly string[], isSpoken: boolean): AssistantActionV1 | null => {
     const { listen } = listener(known, isSpoken);
     for (const text of texts) {
-      const found = seatsIn({ heard: listen(text) }, { isOnMap: page === 'mapa' });
+      const last = talk.current.at(-1)?.did;
+      const found = seatsIn({ heard: listen(text) }, { isOnMap: page === 'mapa', last });
       if (found) return found;
     }
     return null;
@@ -1331,6 +1333,34 @@ export function useAssistant({
     if (action) return { ...made, action, how: 'typed' };
     return { ...made, ...sightOf(text, made.isInstead) };
   };
+  /** The student whose page is in sight, and what was asked before, from the last one on. */
+  const spokenOf = (isInstead = false) => {
+    const inPage = page === 'resposta' ? actionNow() : undefined;
+    return {
+      there: inPage?.do === 'student' ? inPage : null,
+      before: (isInstead ? eve.current.talk : talk.current).map(({ did }) => did).reverse(),
+    };
+  };
+  /** Whoever was told in a list, in its order. */
+  const toldIn = (asked: AssistantActionV1): string[] => {
+    const read = readAction(asked, { ...known, isDrawn: true });
+    if (typeof read === 'string' || read.draws?.kind !== 'students') return [];
+    return read.draws.counted.seen.map(({ group: of, student }) => `${of.label}:${student.number}`);
+  };
+  /** The name of whoever "ele" is. */
+  const whoIsIt = (isInstead: boolean): string | undefined => {
+    const { there, before } = spokenOf(isInstead);
+    const [last] = before;
+    const ofDid = (did: AssistantActionV1 | null): readonly string[] => {
+      if (did?.do === 'student') return did.who;
+      return did?.do === 'seat' ? did.moves.map(({ who, of }) => who || of) : [];
+    };
+    const all = there ? there.who : (before.map(ofDid).find(({ length }) => length > 0) ?? []);
+    const [who] = last?.do === 'students' ? toldIn(last) : all;
+    const [, label, number] = /(\w+):(\d+)/u.exec(who ?? '') ?? [];
+    const of = SCHOOL.classes.find((one) => one.label === label);
+    return of && grades[of.id]!.find((one) => one.number === Number(number))?.name;
+  };
   /** "A primeira da lista", "o próximo": one of those who were told or, with nobody told, of the class in sight. */
   const turnOf = (
     masked: string,
@@ -1340,12 +1370,8 @@ export function useAssistant({
     const turn = turnIn(masked);
     if (!turn) return null;
     const told = before.find((one) => one?.do === 'students');
-    const read = told && readAction(told, { ...known, isDrawn: true });
-    const draws = typeof read === 'object' && read.draws?.kind === 'students' ? read.draws : null;
     const ofClass = inSight && turn.isOfClass ? grades[group.id]! : [];
-    const list = draws
-      ? draws.counted.seen.map((one) => `${one.group.label}:${one.student.number}`)
-      : ofClass.map(({ number }) => `${group.label}:${number}`);
+    const list = told ? toldIn(told) : ofClass.map(({ number }) => `${group.label}:${number}`);
     const last = there ?? before.find((one) => one?.do === 'student');
     const who = inTurn(turn, list, last?.who[0]?.replace(/[{}]/gu, ''));
     const same = last ?? ({ do: 'student', when: '', part: '', of: '' } as const);
@@ -1357,9 +1383,7 @@ export function useAssistant({
     isInstead = false,
   ): Pick<Made, 'action' | 'brings' | 'of' | 'how'> | null => {
     if (waits(latest.current) || work.isOpen()) return null;
-    const inPage = page === 'resposta' ? actionNow() : undefined;
-    const there = inPage?.do === 'student' ? inPage : null;
-    const before = (isInstead ? eve.current.talk : talk.current).map(({ did }) => did).reverse();
+    const { there, before } = spokenOf(isInstead);
     // "Deixa eu ver", alone, is of who thinks: it is taken out of what is heard.
     const { said, isLost } = listener(known, true).listen(text.replace(SEES, 'ver '));
     // "Todas as notas do 7A" are of the class, and "de Arte" may be of who was spoken of.
@@ -1379,46 +1403,63 @@ export function useAssistant({
       brings: piece && `.la-blocks[data-state="in"] [data-tile="${piece}"]`,
     };
   };
-  /** How the page reads what was heard while it is live, without doing any of it. */
-  const readLive = (text: string, instead: string | null = null): LiveRead => {
-    const right = putsRight() ? rightIn(text) : null;
-    if (right) {
-      const its = readLive(right, instead);
-      // What puts a grade in, or anything else that changes something, is asked for in so many words.
-      if (its.isFree || !its.isClear) return its;
-    }
-    if (right === '') return { ...ANSWERED, isFree: true, what: 'não' };
+  /** How the page reads something, in the words that were said, without doing any of it. */
+  const readOne = (text: string, isInstead: boolean): LiveRead => {
     const wanted = bare(fluent(text));
     const move = moveIn(wanted);
     if (move >= 0) return { ...ANSWERED, isFree: true, what: `move ${move}` };
     if (says(SHORTS, wanted)) return { ...ANSWERED, isFree: says(SHUT, wanted), what: wanted };
     if (filesHand()?.isOfFiles(text)) return ANSWERED;
-    const isInstead = instead !== null;
     const sight = sightOf(text, isInstead);
     if (sight) return { ...ANSWERED, isFree: true, what: JSON.stringify(sight) };
     try {
       const hearing = hear([text], 'heard', known, talkBefore(isInstead));
       const { is, alone, heard } = hearing;
-      // Of a new activity, to begin one or of the one that waits, or of the seats.
+      // Of a new activity, to begin one or of the one that waits.
       const isOfWork =
         (work.draft && replyIn(text, known, work.draft) !== null) ||
-        workIn([text], known, work.draft) !== null ||
-        seatsIn(hearing, { isOnMap: page === 'mapa' }) !== null;
+        workIn([text], known, work.draft) !== null;
+      const [last = null] = spokenOf(isInstead).before;
+      const ofSeats = seatsIn(hearing, { isOnMap: page === 'mapa', last });
       // Of a class that is not theirs, why not is what the page knows, also when it was only to open it.
       const isSure = heard.isLost
         ? alone.isRead || isOnTheWay(heard.said.request)
         : is === 'sure' && alone.isRead;
       const { reading, did } = alone;
-      const isFree =
-        isSure && !isOfWork && (did ? TELLS.has(did.do) || did.do === 'open' : isOpening(reading));
-      const what = JSON.stringify([heard.target.id, did ?? reading]);
-      return { hearing, isClear: isOfWork || isSure, isFree, what };
+      const opens = did ? TELLS.has(did.do) || did.do === 'open' : isOpening(reading);
+      const isFree = ofSeats ? ofSeats.asks : isSure && !isOfWork && opens;
+      const what = JSON.stringify([heard.target.id, ofSeats ?? did ?? reading]);
+      const isClear = isOfWork || ofSeats !== null || isSure;
+      return { hearing, isClear, isFree, what };
     } catch (cause) {
       // It is of how the year ended, which is only read when it is asked.
       if (cause instanceof Unread) return ANSWERED;
       throw cause;
     }
   };
+  /** The same, in the words that it is understood by: what puts right the answer before, and what is not understood as
+   * it was said, are read in other ways too. Nothing is left of "não é isso". */
+  const readAs = (text: string, isInstead = false): LiveRead & { text: string } => {
+    const as = (words: string) => ({ ...readOne(words, isInstead), text: words });
+    // The grades that wait are put right among them.
+    if (waits(latest.current) || work.isOpen()) return as(text);
+    const right = talk.current.length ? rightIn(text) : null;
+    if (right === '') return { ...ANSWERED, isFree: true, what: 'não', text: '' };
+    const own = as(right ?? text);
+    if (right === null ? own.isClear : own.isFree) return own;
+    const name = whoIsIt(isInstead);
+    const named = (words: string) => (name ? withName(words, name) : words);
+    const last = lastSaid(own.text);
+    const near = own.hearing && nearestOf(own.hearing.heard);
+    const others = new Set([named(own.text), last, named(last), near ?? '']);
+    for (const words of others) {
+      const its = words && words !== own.text ? as(words) : null;
+      if (its?.isFree) return its;
+    }
+    return own.isClear ? as(text) : own;
+  };
+  const readLive = (text: string, instead: string | null = null): LiveRead =>
+    readAs(text, instead !== null);
   /** What came of a request goes to the school, to train the robot with, and so does the paper it was about. */
   const report = (text: string, came: Came, from: number, made: Made = {}) => {
     if (!came.said || !SCHOOL.assistant.keeps) return;
@@ -1489,21 +1530,11 @@ export function useAssistant({
     if (control.signal.aborted) return cameOf('', UNREAD, false);
     return answer && landFiles(text, answer);
   };
-  /** Whether what is said may put right the answer before: the grades that wait are put right among them. */
-  const putsRight = () => talk.current.length > 0 && !waits(latest.current) && !work.isOpen();
-  /** "Não, era a tela do Davi": it is done as if it had been said before. And "não é isso" goes back. */
-  const putRight = (text: string, made: Made, { at }: { at: string }) => {
-    if (made.action || made.isCard || !putsRight()) return null;
-    const right = rightIn(text);
-    if (right === null) return null;
-    if (right) {
-      const { isFree, isClear } = readLive(right);
-      const spoken = made.spoken && { ...made.spoken, others: [] };
-      return isFree || !isClear ? takeAfter(right, withWork(right, { ...made, spoken })) : null;
-    }
+  /** "Não é isso": back to where the last request was asked. */
+  const notIt = ({ at }: { at: string }): Came => {
     if (at !== location.hash) moves('volta');
     note('Voltei. O que era?', 'ask');
-    return Promise.resolve(cameOf('', UNREAD, true));
+    return cameOf('', UNREAD, true);
   };
   /** Whether it was understood: the grades of a request, an answer or what it asks for. */
   const ask = async (text: string, made: Made = {}): Promise<boolean> => {
@@ -1511,11 +1542,17 @@ export function useAssistant({
     const past = eve.current;
     if (made.isInstead) talk.current = past.talk;
     else eve.current = { talk: talk.current, isTold, at: location.hash };
+    const taken = async () => {
+      const { text: said } = made.action || made.isCard ? { text } : readAs(text, made.isInstead);
+      if (!said) return notIt(past);
+      // What else the microphone may have heard is of the words as they were.
+      const spoken = said === text ? made.spoken : made.spoken && { ...made.spoken, others: [] };
+      return takeAfter(said, withWork(said, { ...made, spoken }));
+    };
     const came = await (made.act?.() ??
       replied(text, made) ??
-      putRight(text, made, past) ??
       (await ofFiles(text, made)) ??
-      takeAfter(text, withWork(text, made)));
+      taken());
     if (came) report(text, came, from, made);
     return came?.isDone ?? false;
   };
