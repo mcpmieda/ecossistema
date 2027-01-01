@@ -2234,10 +2234,10 @@ function Suggestions({
 }
 
 /** What is in the empty field: that it is where to ask, or that it listens. */
-function placeholderOf({ listening, open }: Voice, live: Live): string {
+function placeholderOf({ listening, open }: Voice, live: Live, hint: string | null): string {
   if (live.step !== 'off') return livePlaceholder(live);
   if (listening) return open ? 'Ouvindo…' : 'Abrindo o microfone…';
-  return 'Peça algo aqui';
+  return hint ?? 'Peça algo aqui';
 }
 /** The clip, while nobody speaks, and the microphone or, with something written, the arrow. */
 function FieldEnd({
@@ -2288,12 +2288,15 @@ export function AssistantBar({
   grades,
   examples,
   tips,
+  hint,
 }: Readonly<{
   assistant: Assistant;
   grades: Grades;
   examples: readonly Example[];
   /** What the robot has to tell, only when it is touched. */
   tips: readonly Tip[];
+  /** What may be asked now, of what is open on the page. */
+  hint: string | null;
 }>) {
   const { shown, answer, work } = assistant;
   const [text, setText] = useState('');
@@ -2500,7 +2503,7 @@ export function AssistantBar({
               value={isLive ? live.text : text}
               readOnly={reading || voice.listening || isLive}
               aria-label="Peça ao portal"
-              placeholder={placeholderOf(voice, live)}
+              placeholder={placeholderOf(voice, live, hint)}
               {...liveLook(live)}
               onFocus={() => {
                 setOpen(true);

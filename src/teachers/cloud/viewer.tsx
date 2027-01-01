@@ -1,14 +1,5 @@
 import { Button } from '@heroui/react';
-import {
-  Bot,
-  ChevronLeft,
-  ChevronRight,
-  Copy,
-  Download,
-  ExternalLink,
-  Pencil,
-  X,
-} from 'lucide-react';
+import { ChevronLeft, ChevronRight, Copy, Download, ExternalLink, Pencil, X } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   CLOUD_PDF_BYTES_V1,
@@ -21,7 +12,7 @@ import { canEditHere, type Paper } from './editor/paper';
 import { KindPicture, kindOf, sizeText } from './kinds';
 import { PdfPage } from './pdf-page';
 import { plainTextOf } from './robot/plain-text';
-import { canRead, isOld } from './robot/words';
+import { isOld } from './robot/words';
 import { pictureOf } from './use-cloud';
 import type { Pdf } from './pdf-pages';
 
@@ -303,13 +294,6 @@ function Tools({
           <ExternalLink size={17} aria-hidden="true" />
           {openLabel(item)}
         </a>
-      ) : null}
-      {canRead(item) ? (
-        // The field of the robot, which is under it: a touch here is one there.
-        <label className="nv-open nv-robot" data-second="true" htmlFor="pedido">
-          <Bot size={17} aria-hidden="true" />
-          Pedir ao robô
-        </label>
       ) : null}
     </div>
   );

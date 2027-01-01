@@ -24,6 +24,7 @@ import {
   ONLY_ITS_OWN,
   WORDS,
 } from '../robot/words';
+import { keepLeft, leftOf, textOfLeft, type Edit, type Edits } from './left';
 import type { Sheet } from './sheets';
 
 /*
@@ -31,9 +32,6 @@ import type { Sheet } from './sheets';
  * yet, and how to save it over the one that was read. The hand and the robot change it by the same way. Each one is
  * by itself, and not of the page: it goes on being saved, and keeps what was not, while the teacher is somewhere else.
  */
-/** What a paragraph, or a cell, will be: another text, nothing (null) and new ones under it. */
-export type Edit = { readonly text: string | null; readonly below: readonly string[] };
-type Edits = ReadonlyMap<string, Edit>;
 export type Written =
   | { readonly kind: 'pages'; readonly lines: readonly Line[] }
   | { readonly kind: 'cells'; readonly sheets: readonly Sheet[] }
@@ -160,6 +158,7 @@ export class Paper {
   /** How many times the robot changed it: what was being typed is let go of. */
   turn = 0;
   around: Around | null = null;
+  private isGone = false;
   private bytes: ArrayBuffer | null = null;
   private reading: Promise<Written> | null = null;
   private saving: Promise<unknown> = Promise.resolve();
@@ -173,8 +172,11 @@ export class Paper {
 
   private put(next: Partial<Pick<Paper, 'written' | 'edits' | 'drawn' | 'why' | 'isLost'>>): void {
     Object.assign(this, next);
-    if (this.edits.size) pending.set(this.item.id, this);
-    else pending.delete(this.item.id);
+    if (next.edits) {
+      keepLeft(this.trail, this.item, this.edits);
+      if (this.edits.size) pending.set(this.item.id, this);
+      else pending.delete(this.item.id);
+    }
     this.around?.onChange();
   }
   private setItem(item: CloudItemV1): void {
@@ -225,10 +227,27 @@ export class Paper {
     try {
       await this.words();
     } catch (cause) {
+      this.isGone = cause instanceof CloudError && cause.reason === 'gone';
       this.put({
         why: cause instanceof NotReadable ? `Este arquivo ${cause.message}.` : whyOf(cause),
       });
     }
+  };
+  /** Puts back what was not saved before the page was closed, when the file is still as it was. */
+  putBack = async (): Promise<void> => {
+    const left = leftOf(this.item.id);
+    if (!left || this.isPending || this.isOpen) return;
+    await this.open();
+    // Without an answer from the school, it goes on waiting.
+    if (!this.written && !this.isGone) return;
+    if (this.written && left.item.version === this.item.version)
+      return this.put({ edits: new Map(left.edits) });
+    const text = textOfLeft(left);
+    const why = this.isGone ? 'não está mais aqui' : 'mudou desde que você parou';
+    this.put({
+      edits: NONE,
+      why: `Este arquivo ${why}.${text && ` O que faltava salvar era: “${text}”`}`,
+    });
   };
   /** All there is in it by now, line by line. */
   lines = async (): Promise<Line[]> => {
@@ -382,6 +401,7 @@ export function usePaper(
   useLayoutEffect(() => {
     if (!paper) return;
     paper.around = { onChange: redraw, onItem: (item) => latest.current(item) };
+    void paper.putBack();
     return () => {
       paper.around = null;
     };

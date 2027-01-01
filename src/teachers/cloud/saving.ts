@@ -12,21 +12,30 @@ import { trailOf } from './use-cloud';
 type Tells = {
   readonly onDone: (line: string) => void;
   readonly onTell: (line: string) => void;
+  /** It does not come at once: the teacher is shown it in parts. */
+  readonly onTooLarge: (big: TooLarge) => void;
+};
+/** A folder with more than what comes in one .zip, and how much that is. */
+export type TooLarge = {
+  readonly trail: CloudTrailV1;
+  readonly name: string;
+  readonly much: string;
 };
 export const ZIP_LIMIT = sizeText(CLOUD_ZIP_BYTES_V1);
 
 /** A folder with all there is in it, in one .zip: how much it is comes first, for what does not fit to be told. */
-export async function saveFolder(trail: CloudTrailV1, name: string, { onDone, onTell }: Tells) {
+export async function saveFolder(
+  trail: CloudTrailV1,
+  name: string,
+  { onDone, onTell, onTooLarge }: Tells,
+) {
   onDone(`${name}: juntando os arquivos.`);
   try {
     const { bytes, files, notebooks } = await readWhole(trail);
     if (files === 0) return onTell(`${name}: não há arquivos para baixar.`);
     if (files === null || bytes > CLOUD_ZIP_BYTES_V1) {
       const much = files === null ? `mais de ${CLOUD_ZIP_FILES_V1} arquivos` : sizeText(bytes);
-      const limit = `até ${ZIP_LIMIT} e ${CLOUD_ZIP_FILES_V1} arquivos`;
-      return onTell(
-        `${name} tem ${much}. De uma vez, dá para baixar ${limit}: abra a pasta e baixe por partes.`,
-      );
+      return onTooLarge({ trail, name, much });
     }
     save(trail, `${name}.zip`, 'zip');
     const count = files === 1 ? '1 arquivo' : `${files} arquivos`;

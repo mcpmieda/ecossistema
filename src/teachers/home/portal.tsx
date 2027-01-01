@@ -211,6 +211,8 @@ export function HomePortal({
   const phone = usePhone();
   useClearOfKeyboard();
   const [tab, setTab] = useState(tabNow);
+  /** What the robot may be asked of what is open on the page. */
+  const [hint, setHint] = useState<string | null>(null);
   const [told, setTold] = useState<ToldLine | null>(null);
   const tell: Tell = (line, isNews = false) => setTold({ line, isNews });
   const {
@@ -720,7 +722,7 @@ export function HomePortal({
       case 'nuvem':
         return (
           <Suspense fallback={null}>
-            <CloudPage phone={phone} onTell={tell} />
+            <CloudPage phone={phone} onTell={tell} onHint={setHint} />
           </Suspense>
         );
       case 'escola':
@@ -839,7 +841,13 @@ export function HomePortal({
         ) : null}
         {pageMenu.menu}
         {hasRobot ? (
-          <AssistantBar assistant={assistant} grades={grades} examples={examples} tips={tips} />
+          <AssistantBar
+            assistant={assistant}
+            grades={grades}
+            examples={examples}
+            tips={tips}
+            hint={hint}
+          />
         ) : null}
         {phone && !typing ? (
           <nav className="tp-bar" aria-label="Páginas">

@@ -467,11 +467,19 @@ it('downloads a whole folder, and says how much is too much', async () => {
   await choose('Provas', 'Baixar a pasta');
   await screen.findByText('Baixando Provas.zip: 1 arquivo, 9 B.');
   const exams = [...drive.things.values()].reverse().find(({ name }) => name === 'Provas')!.id;
+  drive.add(drive.add(exams, '1º trimestre'), 'Prova do 6A.docx', { bytes: new Uint8Array(4) });
   for (let index = 0; index < 500; index += 1)
     drive.add(exams, `${index}.txt`, { bytes: new Uint8Array(1) });
   await choose('Provas', 'Baixar a pasta');
-  await screen.findByText(/Provas tem mais de 500 arquivos\. De uma vez, dá para baixar até 1 GB/u);
+  const parts = within(
+    (await screen.findByText('Provas tem mais de 500 arquivos')).closest('[role="dialog"]')!,
+  );
+  parts.getByText('De uma vez, vêm até 1 GB. Baixe por partes:');
+  parts.getByRole('button', { name: 'Baixar os arquivos soltos' });
   expect(saved).toEqual(['Provas.zip zip']);
+  // Each folder in it comes by itself.
+  fireEvent.click(parts.getByRole('button', { name: 'Baixar 1º trimestre' }));
+  await waitFor(() => expect(saved).toEqual(['Provas.zip zip', '1º trimestre.zip zip']));
 });
 
 it('opens the folder by itself when it comes, for who was waiting for it', async () => {
@@ -570,7 +578,7 @@ it('the robot reads a file to change it, shows what will be and writes only then
 
 const thingOf = (name: string) =>
   [...drive.things.values()].reverse().find((one) => one.name === name)!;
-const written = (name: string) => new TextDecoder().decode(thingOf(name).bytes);
+const written = (name: string) => new TextDecoder().decode(thingOf(name).bytes!);
 /** Opens it to be changed, and touches one of its lines. */
 async function edits(name: string, line: string) {
   press(new RegExp(`^${name}`, 'u'));
@@ -594,7 +602,7 @@ it('changes a file on the page, and saves it only over what was read', async () 
   fireEvent.change(screen.getByRole('textbox', { name: 'Texto escolhido' }), {
     target: { value: 'Linha 1' },
   });
-  thingOf('Recados.txt').version += ' de outra pessoa';
+  thingOf('Recados.txt').version += 1;
   press('Salvar (1)');
   await screen.findByText(/Outra pessoa salvou este arquivo enquanto isso/u);
   expect(written('Recados.txt')).toBe('Linha um\nLinha 2\nLinha três');
@@ -604,6 +612,30 @@ it('changes a file on the page, and saves it only over what was read', async () 
     expect(names().filter((name) => name?.startsWith('Recados'))).toHaveLength(2),
   );
 });
+
+it('has again what was not saved, with the page closed meanwhile, or says it when it does not fit', async () => {
+  const field = await edits('Recados.txt', 'Linha um');
+  fireEvent.change(field, { target: { value: 'Linha 1' } });
+  // The browser closed it: the page is another one, and only the device knows.
+  const reopen = async () => {
+    cleanup();
+    vi.resetModules();
+    const { openSchool: opens } = await import('../../src/teachers/school');
+    const school = invented();
+    opens({ ...school, assistant: { ...school.assistant, on: true } });
+    const { HomePortal: Again } = await import('../../src/teachers/home/portal');
+    await import('../../src/teachers/cloud/cloud-page');
+    render(<Again now={NOW} onLeave={() => undefined} />);
+  };
+  await reopen();
+  await screen.findByRole('button', { name: 'Salvar (1)' }, { timeout: 5000 });
+  expect(screen.getByRole('button', { name: /Linha 1$/u })).toBeTruthy();
+  // Somebody saves it before the next time.
+  thingOf('Recados.txt').version += 1;
+  await reopen();
+  await screen.findByText(/mudou desde que você parou\. O que faltava salvar era: “Linha 1”/u);
+  expect(localStorage.getItem('portal-do-professor-nuvem helena') ?? '[]').not.toContain('Linha 1');
+}, 60_000);
 
 it('goes on with what the robot changes while the new pages did not come', async () => {
   await say('abre os recados');

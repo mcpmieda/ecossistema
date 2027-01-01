@@ -30,7 +30,8 @@ import { offerOfFolder, offerOfItems, optionsOf, type Hands } from './options';
 import { BinPage, SharedPage } from './other-places';
 import { ProposalView } from './robot/proposal-view';
 import { useFilesRobot } from './robot/use-files-robot';
-import { saveAll, saveFolder } from './saving';
+import { canRead } from './robot/words';
+import { saveAll, saveFolder, type TooLarge } from './saving';
 import { chosenOf, useUploads, type Chosen as ChosenFile } from './uploads';
 import { UploadsTray } from './uploads-tray';
 import {
@@ -51,7 +52,8 @@ import { useDoing, type Done } from './use-doing';
 import { useLanding, type Landing } from './use-landing';
 import { useSearch, type Search } from './use-search';
 import { SureWindow } from './dialogs';
-import { usePaper } from './editor/paper';
+import { lastLeft } from './editor/left';
+import { canEditHere, usePaper } from './editor/paper';
 import { Viewer } from './viewer';
 import './cloud.css';
 
@@ -390,11 +392,22 @@ function seenOf(trail: CloudTrailV1 | null, opened: ReturnType<typeof useFolder>
   };
 }
 
+/** What is asked of the robot with this file open. */
+function hintOf(item: CloudItemV1): string | null {
+  if (canEditHere(item)) return 'Peça uma mudança neste arquivo';
+  return canRead(item) ? 'Pergunte sobre este arquivo' : null;
+}
 /** The teacher's folder of the school's OneDrive: their files, what others sent them and their bin. */
 export function CloudPage({
   phone,
   onTell,
-}: Readonly<{ phone: boolean; onTell: (line: string) => void }>) {
+  onHint,
+}: Readonly<{
+  phone: boolean;
+  onTell: (line: string) => void;
+  /** What may be asked of the robot now, for its field to say; null for what it always says. */
+  onHint: (hint: string | null) => void;
+}>) {
   const place = usePlace();
   const trail = place.at === 'folder' ? place.trail : null;
   const state = useFolder(trail);
@@ -411,7 +424,7 @@ export function CloudPage({
   const search = useSearch(trail);
   const doing = useDoing({ trail, folder: state, onTell });
   const [asking, setAsking] = useState<Asking | null>(null);
-  const [viewed, setViewed] = useState<Opened | null>(lastViewed);
+  const [viewed, setViewed] = useState<Opened | null>(() => lastViewed ?? lastLeft());
   useEffect(() => {
     lastViewed = viewed;
   }, [viewed]);
@@ -419,6 +432,11 @@ export function CloudPage({
     setViewed((was) => (was?.item.id === item.id ? { ...was, item } : was));
     void read();
   });
+  const hint = viewed ? hintOf(viewed.item) : null;
+  useEffect(() => {
+    onHint(hint);
+    return () => onHint(null);
+  }, [hint, onHint]);
   const saveOpen = async () => {
     const undo = await paper!.save().catch(() => null);
     if (!undo) return;
@@ -497,7 +515,11 @@ export function CloudPage({
     setViewed(null);
     void doing.drop(some, from);
   };
-  const tells = { onDone: (line: string) => doing.setDone({ line }), onTell };
+  const tells = {
+    onDone: (line: string) => doing.setDone({ line }),
+    onTell,
+    onTooLarge: (big: TooLarge) => setAsking({ kind: 'parts', big }),
+  };
   const hands: Hands = {
     ...tells,
     phone,
@@ -691,6 +713,7 @@ export function CloudPage({
           doing={doing}
           people={people}
           school={school}
+          tells={tells}
           onChanged={(item) => setViewed((was) => was && item && { ...was, item })}
           onClose={() => setAsking(null)}
         />

@@ -1067,6 +1067,22 @@ body:has(.ta-answer[data-on='true']) .nv-told {
   width: 30px;
   flex: none;
 }
+.nv-parts li {
+  display: flex;
+  min-height: 50px;
+  align-items: center;
+  gap: 11px;
+  padding: 4px 8px 4px 10px;
+  font-size: 14px;
+  font-weight: 550;
+}
+.nv-parts li > span:not(.nv-kind) {
+  overflow: hidden;
+  min-width: 0;
+  flex: 1;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .nv-folders .nv-none {
   padding: 16px 12px;
   color: var(--quiet);
@@ -1221,9 +1237,6 @@ body:has(.ta-answer[data-on='true']) .nv-told {
   background: rgb(9 11 42 / 0.86);
   color: #fff;
   font-size: 13.5px;
-}
-.nv-robot {
-  cursor: pointer;
 }
 .nv-open[data-second='true'] {
   background: rgb(255 255 255 / 0.14);
@@ -1611,12 +1624,6 @@ body:has(.ta-answer[data-on='true']) .ne-panel {
   .nv-make {
     grid-area: 1 / 2;
     justify-self: end;
-  }
-}
-@media (min-width: 760px) {
-  /* The field is right there. */
-  .nv-robot {
-    display: none;
   }
 }
 @media (max-width: 759px) {
