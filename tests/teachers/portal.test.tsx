@@ -337,7 +337,9 @@ describe('the robot’s field', () => {
     await onPage(/^Os 5 com mais pontos no 1º trimestre$/u, /^81 alunos, 3 turmas$/u);
     expect(document.querySelector('.la-card')!.textContent).toMatch(/6A.*11,0/u);
     await ask('e no 8A?');
+    // In one class they are lit in its room, which takes the place of the answer.
     expect(await screen.findByText(/^Maior soma no 1º trimestre, no 8A: /u)).toBeTruthy();
+    expect(location.hash).toBe('#sala');
     await ask('quem mais faltou nas minhas turmas?');
     await onPage(/^O aluno com mais faltas no mês$/u);
     expect(document.querySelector('.la-card')!.textContent).toMatch(/Elisa.*6A.*6faltas/u);

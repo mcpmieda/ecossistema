@@ -1413,7 +1413,9 @@ export function useInSight({ shown, answer, close }: Assistant, page: string, ph
   const { step } = useAnswer();
   useEffect(() => {
     const isBeside = answer.step === undefined || answer.step === step;
-    if (page === answer.goes && isBeside) return;
+    /** The address is of the next page already, which comes right after. */
+    const isOnTheWay = page === 'resposta' && step === 0;
+    if (isOnTheWay || (page === answer.goes && isBeside)) return;
     if (answer.tip || remains || !isBeside || (page !== lit && stays)) close();
   }, [page, step]);
   useEffect(() => {

@@ -1,8 +1,9 @@
 import { Button } from '@heroui/react';
 import { Armchair, Table2 } from 'lucide-react';
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { lightAt } from '../../entrance';
 import type { Light } from '../../school-picture';
+import { readFinals } from '../../server';
 import { classesTold, studentsTold, studentTold, Unanswered, Unread, type Known } from '../answers';
 import { withNames } from '../asked';
 import { drawn, type Draws } from './drawn';
@@ -28,7 +29,8 @@ const Ways = ({ onOpen }: Readonly<{ onOpen: (page: 'notas' | 'sala') => void }>
   </div>
 );
 
-/** What a request is drawn from, counted now; nothing when it can no longer be. */
+/** What a request is drawn from, counted now; nothing when it can no longer be. How the year ended may have to be
+ * read first (`Unread`). */
 function countedNow(action: Draws['action'], known: Known): Draws | undefined {
   try {
     if (action.do === 'students') return studentsTold(action, { ...known, inSight: true }).draws;
@@ -36,7 +38,7 @@ function countedNow(action: Draws['action'], known: Known): Draws | undefined {
       ? classesTold(action, known).draws
       : studentTold(action, known).draws;
   } catch (cause) {
-    if (cause instanceof Unanswered || cause instanceof Unread) return undefined;
+    if (cause instanceof Unanswered) return undefined;
     throw cause;
   }
 }
@@ -70,18 +72,35 @@ function actOf(draws: Draws, id: string, known: Known, light: Light, onOpen: OnO
 export function LivingPage({ known, onOpen }: Readonly<{ known: Known; onOpen: OnOpen }>) {
   const { step, asked } = useAnswer();
   const light = lightAt(known.now);
-  const { grades, termOf, finals, group } = known;
+  const { grades, termOf, group } = known;
   const term = termOf(group.id).id;
-  const act = useMemo(() => {
-    const since = asked && term !== asked.term ? term : null;
-    const draws =
-      asked && drawsOf(asked.action, since, { ...known, inSight: false, inSheet: false });
-    return draws && actOf(draws, `resposta ${step}`, known, light, onOpen);
+  /** How the year ended, with the grades as they were when it was read. */
+  const [ended, setEnded] = useState<Pick<Known, 'grades' | 'finals'>>();
+  const finals = ended?.grades === grades ? ended.finals : undefined;
+  const found = useMemo(() => {
+    // On its way to another page.
+    if (!asked) return null;
+    const now = { ...known, finals, inSight: false, inSheet: false };
+    try {
+      const draws = drawsOf(asked.action, term === asked.term ? null : term, now);
+      return draws ? actOf(draws, `resposta ${step}`, now, light, onOpen) : 'gone';
+    } catch (cause) {
+      if (cause instanceof Unread) return 'unread';
+      throw cause;
+    }
   }, [asked, step, grades, termOf, finals, light]);
-  const isGone = !act;
   useEffect(() => {
     // In its place, for back not to come here again.
-    if (isGone) location.replace('#hoje');
-  }, [isGone]);
-  return act ? <Living act={act} light={light} /> : null;
+    if (found === 'gone') location.replace('#hoje');
+    if (found !== 'unread') return;
+    let isHere = true;
+    void readFinals().then((read) => isHere && setEnded({ grades, finals: read }));
+    return () => {
+      isHere = false;
+    };
+  }, [found, grades]);
+  /** What was there stays until there is something else to show. */
+  const last = useRef<Act>(null);
+  if (found && typeof found !== 'string') last.current = found;
+  return last.current ? <Living act={last.current} light={light} /> : null;
 }

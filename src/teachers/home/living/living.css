@@ -67,7 +67,7 @@
 }
 /* Until a photo comes, its place has the blue they are all taken on. */
 .la .tp-face {
-  background: #4583cf;
+  background: #3a74bd;
   color: #fff;
 }
 /* Another question: they leave as they came, one after the other, to the side the letters go. */
@@ -657,8 +657,8 @@
   }
   .la .th-school {
     bottom: 0;
-    left: 4%;
-    width: 92%;
+    left: 10%;
+    width: 80%;
     height: auto;
   }
   .la-ways {

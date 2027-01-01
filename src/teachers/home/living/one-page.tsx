@@ -17,7 +17,8 @@ const yearText = ({ total, end }: OfSubject) => {
   if (end) return endTold(end);
   if (!total) return 'Ainda sem nota';
   const { sum, missing } = total;
-  return `${pointsText(sum)} no ano, ${missing ? `faltam ${pointsText(missing)}` : 'já passou'}`;
+  const left = missing ? `faltam ${pointsText(missing)}` : 'já passou';
+  return `${pointsText(sum)} no ano, ${left}`;
 };
 const placeText = (behind: number, others: number) => {
   if (!others) return 'Só há nota desse aluno';
@@ -73,9 +74,9 @@ function Line({ of: { line } }: Readonly<{ of: OfSubject }>) {
   return (
     <>
       <div className="la-line" aria-hidden="true">
-        {shares.map(({ share, level }, index) => (
+        {shares.map(({ id, share, level }, index) => (
           <i
-            key={index}
+            key={id}
             data-level={level}
             data-own={index === at}
             style={{ '--share': share / 100 } as CSSProperties}

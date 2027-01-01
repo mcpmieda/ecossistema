@@ -37,7 +37,7 @@ export type OfSubject = {
   /** How the year ended, once it is known. */
   end: FinalV1 | undefined;
   /** What each one in the class got of what was graded, in %, from the least; and where this one is. */
-  line: { shares: readonly { share: number; level: Level }[]; at: number } | null;
+  line: { shares: readonly { id: string; share: number; level: Level }[]; at: number } | null;
 };
 function inSubject(group: SchoolClass, student: Student, known: Known): OfSubject {
   const term = known.termOf(group.id);
@@ -67,7 +67,13 @@ function inSubject(group: SchoolClass, student: Student, known: Known): OfSubjec
     }),
     total: sumOf(student, termsOf(group, 'year'), 'year'),
     end: known.finals?.[group.id]?.[student.id],
-    line: at < 0 ? null : { shares: all.map(({ share, level }) => ({ share: share!, level })), at },
+    line:
+      at < 0
+        ? null
+        : {
+            shares: all.map(({ one, share, level }) => ({ id: one.id, share: share!, level })),
+            at,
+          },
   };
 }
 /** The one that was asked about comes first. */

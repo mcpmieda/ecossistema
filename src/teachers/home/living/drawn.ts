@@ -214,7 +214,8 @@ function titleOf({ title, measure, first, isRanked }: Counted, fits: number): st
   if (!isRanked) return `${many(fits, 'aluno')} ${title}`;
   const words = FIRSTS[measure.of]?.[first === 'most' ? 0 : 1];
   if (!words) return title;
-  return `${fits === 1 ? 'O aluno' : `Os ${fits}`} ${words}${title}`;
+  const who = fits === 1 ? 'O aluno' : `Os ${fits}`;
+  return `${who} ${words}${title}`;
 }
 function ofStudents(counted: Counted): Drawn {
   const { line, measure, seen, isRanked } = counted;
@@ -229,6 +230,7 @@ function ofStudents(counted: Counted): Drawn {
     label,
     people: people.filter((one) => one.label === label),
   }));
+  inClass.sort((a, b) => b.people.length - a.people.length);
   const fits = people.length;
   let tone: Drawn['tone'] = 'plain';
   if (LOW.has(measure.of)) tone = 'low';
@@ -238,9 +240,7 @@ function ofStudents(counted: Counted): Drawn {
     line: line || `${all} alunos, ${classes} turmas`,
     big: isRanked ? (people[0]?.lines[0]?.value ?? '') : String(fits),
     fits,
-    blocks: isRanked
-      ? [{ label: '', people }]
-      : inClass.sort((a, b) => b.people.length - a.people.length),
+    blocks: isRanked ? [{ label: '', people }] : inClass,
     isRanked,
     front: null,
     tone,

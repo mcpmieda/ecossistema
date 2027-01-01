@@ -34,7 +34,7 @@ import {
 } from '../school';
 import { subjectName } from '../subjects';
 import type { BookingsState } from './bookings';
-import type { Draws, OfClasses, Seen } from './living/drawn';
+import type { Counted, Draws, OfClasses, Seen } from './living/drawn';
 import {
   begun,
   capital,
@@ -516,6 +516,25 @@ function seenOf(
 /** Of what changed, the period is two of them. */
 const changesFirst = (one: MeasureV1, other: MeasureV1) =>
   Number(other.of === 'change') - Number(one.of === 'change');
+/** In more than one class they have a page drawn for them; in one, they are lit where it is. */
+const drawnOf = (
+  asked: ActionV1<'students'>,
+  groups: readonly SchoolClass[],
+  counted: Counted,
+  isOfYear: boolean,
+): Draws | undefined =>
+  groups.length > 1
+    ? {
+        kind: 'students',
+        // Said, the trimester would change what the end of the year is asked for.
+        action: {
+          ...asked,
+          classes: groups.map(nameOf),
+          when: isOfYear ? asked.when : counted.period,
+        },
+        counted,
+      }
+    : undefined;
 export function studentsTold(asked: ActionV1<'students'>, known: Known): Told {
   if (asked.of === 'size' && !asked.where.length)
     return sizesTold(
@@ -557,45 +576,40 @@ export function studentsTold(asked: ActionV1<'students'>, known: Known): Told {
   }
 
   const textOf = (one: Row) => insteadOf(one, action, period);
-  const title =
-    WORDS[of === 'mark' && period === 'year' ? 'sum' : of][first] + ofPart(nameIn(part));
+  const ofName = ofPart(nameIn(part));
   const named = rows.map((one) => {
     const ref = refOf(one.group, one.student);
     const who = groups.length > 1 ? `${ref} (${calledIn(one.group)})` : ref;
     return { ref, who, label: one.group.label, text: textOf(one) ?? told(of, one.value) };
   });
   const fits = new Set(named.map(({ ref }) => ref)).size;
-  const counted = where.length ? countTold(fits, where, groups, known) : '';
-  /** In one class, they are lit where it is. */
-  const draws: Draws | undefined =
-    groups.length > 1
-      ? {
-          kind: 'students',
-          // Said, the trimester would change what the end of the year is asked for.
-          action: {
-            ...asked,
-            classes: groups.map(nameOf),
-            when: looks.some(isOfEnd) ? asked.when : period,
-          },
-          counted: {
-            line: where.length ? `${counted}${went}, ${placeOf(groups)}.${isLast}` : isLast.trim(),
-            title: (where.length ? conditions : ofPart(nameIn(part))) + during,
-            measure: action,
-            first,
-            period,
-            isRanked: !where.length,
-            seen: seenOf(rows, where.length ? rows.length : top || FEW, groups, known, textOf),
-          },
-        }
-      : undefined;
-  const head = where.length
-    ? `${capital(conditions)}${at}: ${counted}${went}. ${eachTold(rows, groups, calledIn)}`
-    : `${title}${at}: `;
+  const isRanked = !where.length;
+  const counted = isRanked ? '' : countTold(fits, where, groups, known) + went;
+  /** The first of a list, by what they are the first in; whoever meets something, by what it is. */
+  const its = isRanked
+    ? {
+        head: WORDS[of === 'mark' && period === 'year' ? 'sum' : of][first] + `${ofName}${at}: `,
+        title: ofName,
+        line: isLast.trim(),
+        many: top || FEW,
+      }
+    : {
+        head: `${capital(conditions)}${at}: ${counted}. ${eachTold(rows, groups, calledIn)}`,
+        title: conditions,
+        line: `${counted}, ${placeOf(groups)}.${isLast}`,
+        many: rows.length,
+      };
+  const seen = seenOf(rows, its.many, groups, known, textOf);
   return {
-    draws,
-    line: head + whoTold(named, action) + firstsTold(named, action, groups) + isLast,
+    draws: drawnOf(
+      asked,
+      groups,
+      { line: its.line, title: its.title + during, measure: action, first, period, isRanked, seen },
+      looks.some(isOfEnd),
+    ),
+    line: its.head + whoTold(named, action) + firstsTold(named, action, groups) + isLast,
     cards,
-    found: rows.slice(0, where.length ? undefined : action.top || FEW).map((one) => ({
+    found: rows.slice(0, its.many).map((one) => ({
       number: one.student.number,
       text: textOf(one) ?? WORDS[of].text(one.value),
     })),
@@ -1045,9 +1059,95 @@ function ownOf({ of }: MeasureV1, text: string): string {
   if (of === 'absences') return `${text} no mês`;
   return ['sum', 'mark', 'final', 'undone'].includes(of) ? text : `${WORDS[of].noun}, ${text}`;
 }
+type Measured = { group: SchoolClass; who: string; text: string; value: number };
+/** What each class has of it, in the order that was asked for. */
+function classRows(
+  groups: readonly SchoolClass[],
+  action: ActionV1<'classes'>,
+  period: Period,
+  known: Known,
+): Measured[] {
+  const { of, first } = action;
+  const way = first === 'most' ? -1 : 1;
+  return groups
+    .flatMap((group) => {
+      const value = classValue(group, action, period, known);
+      if (value === null) return [];
+      // Of what came of the final recovery, everybody is whoever took it.
+      const took = NO_GRADE.has(of) && classValue(group, RECOVERY, period, known);
+      const text = classText(action, value, took || known.grades[group.id]!.length);
+      return [{ group, who: of === 'absences' ? group.label : nameOf(group), text, value }];
+    })
+    .sort((a, b) => way * (a.value - b.value));
+}
+/** What the students of each class are shown by, and who to look at first in it: whoever meets it, or has the most
+ * of it, and of the points the furthest behind. */
+function firstsOf(action: ActionV1<'classes'>, period: Period, known: Known) {
+  const { of } = action;
+  const isMet = isEither(action);
+  const isCounted = ['absences', 'undone', 'blank'].includes(of);
+  const byWhat = isMet && of !== 'below' ? 'final' : 'missing';
+  const measure: MeasureV1 = isCounted ? action : { of: byWhat, part: '' };
+  const firstsIn = (group: SchoolClass): Seen[] =>
+    eachIn(group, known)
+      .filter((one) => !isMet || valueOf(one, action, period) === 1)
+      .map((one) => ({ ...one, value: valueOf(one, measure, period), fits: true, instead: null }))
+      .filter(({ value }) => value !== null && (isMet || value > 0))
+      .sort((a, b) => b.value! - a.value!);
+  return { measure, firstsIn };
+}
+/** What goes with the answer: in which period, of which assessment, and what ends it. */
+type OfAnswer = { period: Period; during: string; name: string; tail: string; known: Known };
+/** One class by what it has, and more of them by the first and the last. */
+function drawsOfClasses(
+  asked: ActionV1<'classes'>,
+  action: ActionV1<'classes'>,
+  rows: readonly Measured[],
+  { period, during, name, tail, known }: OfAnswer,
+): Draws {
+  const { of } = action;
+  const [head, last] = [rows[0]!, rows.at(-1)!];
+  const { measure, firstsIn } = firstsOf(action, period, known);
+  /** How many have any, which the class's own number does not say. */
+  const had = () =>
+    `${firstsIn(head.group).length} de ${many(known.grades[head.group.id]!.length, 'aluno')} faltaram.`;
+  const ofOnly = () =>
+    of === 'absences' ? had() : withoutSize(aboutClass(head.group, period, known));
+  const isOnly = rows.length === 1;
+  return {
+    kind: 'classes',
+    // Said, the trimester would change what the year or the month is asked for.
+    action: {
+      ...asked,
+      classes: rows.map(({ group }) => nameOf(group)),
+      when: during ? period : asked.when,
+    },
+    title: `${head.who}: ${isOnly ? ownOf(action, head.text) : headOf(action)}${name}${during}`,
+    line: (isOnly ? ofOnly() : `Por último, ${last.who}, ${last.text}.`) + tail,
+    measure,
+    period,
+    rows: rows.map(({ group, text, value }) => ({
+      group,
+      text,
+      share: of === 'share' ? value : null,
+      people: firstsIn(group),
+    })),
+  };
+}
+/** One class: an assessment, or another measure, by itself and then the class. */
+function oneTold(
+  action: ActionV1<'classes'>,
+  { group, text }: Measured,
+  { period, name, tail, known }: OfAnswer,
+): string {
+  const own = ['mark', 'change', 'undone'].includes(action.of)
+    ? `${capital(text)}${name} ${inPeriod(period, action.of)}. `
+    : '';
+  return own + classTold(group, period, known) + tail;
+}
 export function classesTold(asked: ActionV1<'classes'>, known: Known): Told {
   const action = asBelow(asked);
-  const { of, part, first, why, open } = action;
+  const { of, part, why, open } = action;
   const all = groupsOf(action.classes, known);
   const isOne = (of === 'absences' ? roomsOf(all) : all).length === 1;
   const apart = toldApart(asked, all, known);
@@ -1056,77 +1156,31 @@ export function classesTold(asked: ActionV1<'classes'>, known: Known): Told {
   if (!period) return askPeriod(action, all, known);
   const having = groupsWith([action], all, period, known);
   const groups = of === 'absences' ? roomsOf(having) : having;
-  const cards = otherwise(action, all, period);
-  const calledIn = (group: SchoolClass) => (of === 'absences' ? group.label : nameOf(group));
-  const rows = groups
-    .flatMap((group) => {
-      const value = classValue(group, action, period, known);
-      if (value === null) return [];
-      // Of what came of the final recovery, everybody is whoever took it.
-      const took = NO_GRADE.has(of) && classValue(group, RECOVERY, period, known);
-      const text = classText(action, value, took || known.grades[group.id]!.length);
-      return [{ group, who: calledIn(group), text, value }];
-    })
-    .sort((a, b) => (first === 'most' ? b.value - a.value : a.value - b.value));
+  const rows = classRows(groups, action, period, known);
   const head = rows[0]!;
   // Of one class, it is there to be seen.
   const more = {
-    cards,
+    cards: otherwise(action, all, period),
     ...((open || isOne) && opening(head.group)),
   };
   if (of === 'blank') return { line: blanksTold(having, period, known, part), ...more };
-  const reason = why ? whyOf(head.group, period, known) : '';
-  const name = partName(part, groups, period);
-  /** Who to look at first in each: whoever meets it, or has the most of it, and of the points the furthest behind. */
-  const isMet = isEither(action);
-  const isCounted = ['absences', 'undone', 'blank'].includes(of);
-  const look: MeasureV1 = isCounted
-    ? action
-    : { of: isMet && of !== 'below' ? 'final' : 'missing', part: '' };
-  const firstsIn = (group: SchoolClass): Seen[] =>
-    eachIn(group, known)
-      .filter((one) => !isMet || valueOf(one, action, period) === 1)
-      .map((one) => ({ ...one, value: valueOf(one, look, period), fits: true, instead: null }))
-      .filter(({ value }) => value !== null && (isMet || value > 0))
-      .sort((a, b) => b.value! - a.value!);
-  const during = isTimeless(action) ? '' : ` ${inPeriod(period, of)}`;
-  const about = isOne ? aboutClass(head.group, period, known) : [];
-  /** How many have any, which the class's own number does not say. */
-  const had = `${firstsIn(head.group).length} de ${many(known.grades[head.group.id]!.length, 'aluno')} faltaram.`;
-  const draws: Draws = {
-    kind: 'classes',
-    // Said, the trimester would change what the year or the month is asked for.
-    action: { ...asked, classes: groups.map(nameOf), when: during ? period : asked.when },
-    title: `${head.who}: ${isOne ? ownOf(action, head.text) : headOf(action)}${ofPart(name)}${during}`,
-    line: isOne
-      ? (of === 'absences' ? had : withoutSize(about)) + reason + onlyOfMonth(action)
-      : `Por último, ${rows.at(-1)!.who}, ${rows.at(-1)!.text}.${reason}${onlyOfMonth(action)}`,
-    measure: look,
+  const its: OfAnswer = {
     period,
-    rows: rows.map(({ group, text, value }) => ({
-      group,
-      text,
-      share: of === 'share' ? value : null,
-      people: of === 'size' ? [] : firstsIn(group),
-    })),
+    during: isTimeless(action) ? '' : ` ${inPeriod(period, of)}`,
+    name: ofPart(partName(part, groups, period)),
+    tail: (why ? whyOf(head.group, period, known) : '') + onlyOfMonth(action),
+    known,
   };
-  if (isOne) {
-    // An assessment, or another measure by itself, and then the class.
-    const own = ['mark', 'change', 'undone'].includes(of)
-      ? `${capital(head.text)}${ofPart(name)} ${inPeriod(period, of)}. `
-      : '';
-    const said =
-      of === 'absences'
-        ? absencesTold(head.group, action, known)
-        : { line: `${own}${about.join('. ')}.${reason}${onlyOfMonth(action)}`, ...more };
-    // The class that is in sight, or that is to be opened, has its own page.
-    return { ...said, draws: open || isHere(head.group, known) ? undefined : draws };
-  }
+  // The class that is in sight, or that is to be opened, has its own page.
+  const isThere = open || (isOne && isHere(head.group, known));
+  const draws = isThere ? undefined : drawsOfClasses(asked, action, rows, its);
+  if (isOne && of === 'absences') return { ...absencesTold(head.group, action, known), draws };
+  if (isOne) return { line: oneTold(action, head, its), draws, ...more };
   const list = isEither(action) || isNamed(action) ? eachOf(rows) : endsTold(rows);
-  const title = capital(of === 'mark' ? `média${ofPart(name)}` : WORDS[of].noun);
+  const title = capital(of === 'mark' ? `média${its.name}` : WORDS[of].noun);
   return {
-    line: `${title}${during}, ${placeOf(groups)}: ${list}${reason}${onlyOfMonth(action)}`,
-    draws: open ? undefined : draws,
+    line: `${title}${its.during}, ${placeOf(groups)}: ${list}${its.tail}`,
+    draws,
     ...more,
   };
 }

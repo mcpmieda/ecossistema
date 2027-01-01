@@ -147,7 +147,8 @@ describe('an answer that is drawn', () => {
     expect(title).toMatch(titled);
     expect(line).toMatch(lined);
     // Counted again, as the page does, it is the same.
-    expect(classesTold(draws!.action as typeof asked, known()).draws).toEqual(draws);
+    const again = classesTold(draws!.action as typeof asked, known()).draws;
+    expect(JSON.stringify(again)).toBe(JSON.stringify(draws));
     expect(classesTold(asked, known({ inSight: true })).draws).toBeDefined();
     expect(classesTold(asked, known({ inSight: true, group: own })).draws).toBeUndefined();
     expect(classesTold({ ...asked, open: true }, known()).draws).toBeUndefined();
