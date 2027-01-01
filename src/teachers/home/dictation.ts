@@ -99,6 +99,9 @@ export const microphone = async (): Promise<PermissionStatus | null> => {
   }
 };
 
+/** On Android each start of the browser's listening is heard, and no page turns that sound off. */
+export const rings = () => /Android/u.test(navigator.userAgent);
+
 /** What the browser listens with, where it has it. */
 export const listenerOf = () => {
   const { SpeechRecognition, webkitSpeechRecognition } = window as Voice;
@@ -148,7 +151,7 @@ export function browserDictation(): Dictation | null {
     own.interimResults = true;
     own.maxAlternatives = GUESSES;
     // On Android each of a long listening's results repeats the ones before.
-    own.continuous = !/Android/u.test(navigator.userAgent);
+    own.continuous = !rings();
     const began = performance.now();
     own.onstart = () => {
       clearTimeout(late);

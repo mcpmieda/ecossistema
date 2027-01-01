@@ -4287,8 +4287,8 @@ coisa dinâmica e funcione para qualquer tipo de pergunta." O desenho foi aprova
 - **Resposta sobre turma mostra a escola com a sala acesa:** "se pedir alguma informação a nível de turma, então mostrar o mapa da escola
   aqui pequeno, com a sala que pediu acesa".
 
-Pergunta que já tem tela (abrir a tabela, a Sala, a semana) continua abrindo a tela. Resposta de alerta é vermelha a qualquer hora, como na
-página Hoje: suposição avisada ao responsável, que ainda não respondeu. Quem redesenhar o portal redesenha esta página junto.
+Pergunta que já tem tela (abrir a tabela, a Sala, a semana) continua abrindo a tela. Resposta de alerta é "Vermelha sempre" (responsável,
+01/01/2027), a qualquer hora, como na página Hoje. Quem redesenhar o portal redesenha esta página junto.
 
 ## BN-DEC-195 - A Nuvem: a pasta de cada professor no portal
 
@@ -4363,3 +4363,15 @@ Muda a BN-DEC-193, que dizia que ele não fala.
 - **Nunca passa da franquia grátis:** aos 900 mil dos 1 milhão de letras do mês, volta à voz do navegador. É ela que fala também enquanto não
   houver chave ou se o Google falhar.
 - **Falando, só obedece à ordem de calar e a "desligar",** para não obedecer a si mesmo. Com a voz ligada, "pode parar" também cala.
+
+## BN-DEC-201 - Um som só, a turma que não é do professor e o nome parado na tabela
+
+**Responsável, 01/01/2027,** nas caixas de perguntas daquele dia, aprovou quatro ajustes:
+
+- **Um som só na voz ao vivo:** "A voz ao vivo toca um único som, quando o professor liga no botão." No Android com a escuta do navegador,
+  o som é do próprio celular, a cada vez que ele começa a ouvir, e nenhuma página o desliga: ali o portal não toca o dele. Para nunca haver
+  outro, a fala tem de ser escrita pela Cloudflare (BN-DEC-170), e essa troca é decisão dele.
+- **"Você não dá aula no 7º B":** é o que o robô diz quando pedem uma turma que não é do professor, sem ir à IA.
+- **Turmas e salas, no celular:** o nome da turma fica parado à esquerda enquanto a tabela desliza.
+- **Bateria do GitHub:** o PostgreSQL de teste passa da porta 55432 para a 15432. A antiga estava na faixa que o sistema sorteia para outros
+  programas, e às vezes já vinha ocupada. Nenhum teste mudou.

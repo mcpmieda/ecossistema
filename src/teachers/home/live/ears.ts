@@ -18,6 +18,8 @@ export type Lost =
 /** Whoever listens to one request after another, until told to stop. */
 export type LiveEars = {
   ears: AssistantEarsV1;
+  /** The phone makes a sound of its own each time it starts. */
+  rings: boolean;
   start: (words: () => string) => Promise<void>;
   /** What was heard is a request: what comes is of the next one. */
   next: () => void;

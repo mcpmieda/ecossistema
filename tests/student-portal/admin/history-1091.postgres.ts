@@ -42,13 +42,6 @@ const insert = `INSERT INTO system_health.portal_sample_v1
   (bucket_at, observed_at, serving_enabled, credentials_configured, maintenance_state,
    publication_due, live_pending, waiting_connections, read_duration_ms)`;
 beforeAll(async () => {
-  await cluster.unsafe(`DO $$ BEGIN
-    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='student_portal_app') THEN CREATE ROLE student_portal_app NOLOGIN NOSUPERUSER NOBYPASSRLS; END IF;
-    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='anon') THEN CREATE ROLE anon NOLOGIN; END IF;
-    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='authenticated') THEN CREATE ROLE authenticated NOLOGIN; END IF;
-    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='gradebook_app') THEN CREATE ROLE gradebook_app NOLOGIN; END IF;
-    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='service_role') THEN CREATE ROLE service_role NOLOGIN BYPASSRLS; END IF;
-  END $$;`);
   await cluster.unsafe('CREATE ROLE ' + ownerRole + ' NOLOGIN NOSUPERUSER NOBYPASSRLS');
   roleCreated = true;
   await cluster.unsafe('CREATE DATABASE ' + databaseName + ' OWNER ' + ownerRole);

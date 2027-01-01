@@ -137,6 +137,7 @@ export function recordedEars(): LiveEars | null {
   };
   return {
     ears: 'cloudflare',
+    rings: false,
     start: async (expected) => {
       words = expected;
       clear();
