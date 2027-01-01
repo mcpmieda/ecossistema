@@ -76,12 +76,15 @@ function writtenAt(words: readonly string[], at: number): Written[] {
 export function echoOf(text: string, isName: (word: string) => boolean = () => false): Echo {
   const words = wordsIn(text).split(' ');
   const ways = words.map((word) => [word, ...(ASKED[word] ?? []), ...(isName(word) ? [word] : [])]);
-  for (let at = 0; at < words.length; at += 1) {
-    const written = writtenAt(words, at);
+  /** Where what is written in one piece ends. */
+  let until = 0;
+  for (const [at, word] of words.entries()) {
+    const written = at < until ? [] : writtenAt(words, at);
+    const last = written.at(-1);
+    if (!last) continue;
     for (const { at: of, as } of written) ways[of]!.push(...as);
-    if (!written.length) continue;
-    ways[at]!.push(words[at]!);
-    at = written.at(-1)!.at;
+    ways[at]!.push(word);
+    until = last.at + 1;
   }
   return ways;
 }
