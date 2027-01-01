@@ -49,4 +49,5 @@ O que já se aprendeu trabalhando neste repositório, para ninguém descobrir de
 - **Recurso novo nasce com o robô sabendo usar,** do jeito que uma pessoa comum pediria, no chat e no ao vivo ([guia](teachers/README.md)).
 - **Expressão regular grande custa na primeira vez que é usada,** e o robô tem centenas: as de um assunto só podem rodar quando a frase tem uma palavra dele (`OF_IT`, em `seats/said.ts`). Sem isso, o primeiro pedido do professor esperava mais de um segundo.
 - **Antes de ensinar uma frase ao robô, veja "O que melhorar"** (Painel › Assistente): o motivo já está calculado, e quase sempre é uma palavra que serve para dez frases ([guia](teachers/README.md#o-que-melhorar-bn-dec-210)).
+- **Antes de propor guardar um histórico, procure se ele já existe:** cada horário de aulas que uma turma teve já ficava em `attendance.schedule_version_v2`, e a migration que parecia necessária não era.
 - **Função escondida é função que não existe:** se ele perguntou onde fica, o lugar está errado.

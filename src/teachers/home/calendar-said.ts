@@ -5,10 +5,12 @@ import {
   daysTo,
   hasCalendar,
   hasSchool,
+  isNotKept,
   isoOf,
   lessonsOn,
   longDay,
   markOn,
+  NOT_KEPT,
   SCHOOL,
   shortDay,
   type DayMark,
@@ -54,6 +56,12 @@ const GOES = asWords(
 const ASKS_OF_DAY = asWords(
   'o que (?:tem|ha|e|vai ter)|(?:tem|ha|vai ter|tenho|e|eh|sera|vai ser) (?:aulas?|feriado|e?letivo|recesso|alguma coisa)|feriado|e?letivo|recesso',
 );
+/** What was taught on a day gone by: of one to come, `answers.ts` tells more. */
+const TAUGHT = asWords(
+  '(?:tive|tinha|teve|dei|foram|eram) (?:quantas |as |minhas |alguma )?aulas?|aulas? (?:que )?(?:eu )?(?:ja )?(?:tive|tinha|teve|dei|foram|eram)|horario',
+);
+const SCHEDULE = asWords('horario');
+const WAS = asWords('tive|tinha|teve|dei|foi|foram|era|eram|estava');
 const CALENDAR = asWords('calendario');
 const YEAR_ENDS = asWords(
   'quando (?:que )?(?:e que )?(?:acab|termin|encerr)(?:am?|ou|aram) (?:as aulas|o ano(?: letivo| escolar)?)|(?:qual (?:e )?)?(?:o )?ultimo dia (?:de aulas?|letivo|do ano letivo)|(?:as aulas|o ano(?: letivo)?) (?:acab|termin)(?:am?|ou|aram) (?:quando|que dia)',
@@ -67,6 +75,7 @@ const KNOWN = new Set([
   ...`feira sabados letivo letivos eletivo eletivos feriado feriados recesso recessos ferias folga folgas
   sem aula aulas calendario agenda escolar escola inteiro completo anual ano mes semana semanas proximo proxima proximos
   passada passado anterior seguinte atual junino quais qual quantos quantas quanto sao e eh sera serao o os a as um uma
+  tive tinha teve dei foi foram era eram estava ja minhas meu horario anteontem antes
   tem tenho tera teremos temos ha havera haver vai ter ser cai comeca comecam comecou comecaram acaba acabam acabou acabaram
   termina terminam terminou terminaram volta voltam vindo mesmo outra outro ne so primeiro ultimo algum alguma
   coisa nenhum nao do da de dos no na nos em ao esse este essa esta nesse neste nessa nesta desse deste quando que vem dia
@@ -77,7 +86,10 @@ const KNOWN = new Set([
 ]);
 /** Whether a word is one of those the calendar is asked with. */
 export const isOfCalendar = (word: string) => KNOWN.has(word) || word === String(SCHOOL.year);
-const isKnown = (words: string) => (words.match(/[a-z]+|\d{4}/gu) ?? []).every(isOfCalendar);
+/** "8A", or "8 a" from the microphone: of a class, and not of the whole day. "12 é" and "1 a 5 de março" are days. */
+const OF_CLASS = /\b\d{1,2}(?:[a-np-z]| [a-df-np-z])\b(?! \d)/u;
+const isKnown = (words: string) =>
+  !OF_CLASS.test(words) && (words.match(/[a-z]+|\d{4}/gu) ?? []).every(isOfCalendar);
 
 const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 const today = () => isoOf(SCHOOL.today.date);
@@ -107,7 +119,13 @@ function monthIn(words: string): When | null {
 }
 /** The day that is said; null without one. */
 function dayIn(words: string): string | null {
-  const near = { 'depois de amanha': 2, amanha: 1, hoje: 0, ontem: -1 };
+  const near = {
+    'depois de amanha': 2,
+    amanha: 1,
+    hoje: 0,
+    'anteontem|antes de ontem': -2,
+    ontem: -1,
+  };
   const [, away] = Object.entries(near).find(([name]) => asWords(name).test(words)) ?? [];
   if (away !== undefined) return isoOf(after(away));
   const [, day, month] =
@@ -126,18 +144,23 @@ function dayIn(words: string): string | null {
   const weekday = WEEKDAYS.findIndex((name) => asWords(name).test(words));
   if (weekday < 0) return null;
   const now = SCHOOL.today.date.getDay();
-  // "Sexta que vem" is of the next week, which begins on its Monday.
-  const isNext = asWords('que vem|(?:outra|proxima) semana').test(words);
-  return isoOf(after(isNext ? 7 - ((now + 6) % 7) + ((weekday + 6) % 7) : (weekday - now + 7) % 7));
+  const inWeek = ((weekday + 6) % 7) - ((now + 6) % 7);
+  // "Sexta que vem" is of the next week, which begins on its Monday, and "sexta passada" is the last there was.
+  if (asWords('que vem|(?:outra|proxima) semana').test(words)) return isoOf(after(7 + inWeek));
+  if (weekIn(words) === -1) return isoOf(after(inWeek - 7));
+  const isLast = asWords('passad[ao]').test(words);
+  return isoOf(after(isLast ? -(((now - weekday + 6) % 7) + 1) : (weekday - now + 7) % 7));
 }
 /** What the teacher has on a day. */
 function lessonsTold(day: string, mark: DayMark | null): string {
   const weekday = dateOf(day).getDay();
   if (mark?.kind === 'sabado') return 'O horário deste dia não está aqui.';
   if (!hasSchool(day) || weekday % 6 === 0) return 'Não há aula.';
-  const many = lessonsOn(weekday).length;
-  if (!many) return 'Você não tem aula.';
-  return many === 1 ? 'Você tem 1 aula.' : `Você tem ${many} aulas.`;
+  if (isNotKept(day)) return NOT_KEPT;
+  const many = lessonsOn(day).length;
+  const has = day < today() ? 'teve' : 'tem';
+  if (!many) return `Você não ${has} aula.`;
+  return `Você ${has} ${many} ${many === 1 ? 'aula' : 'aulas'}.`;
 }
 /** "Não é letivo": what a day is asked to be, and is not. */
 const AS_ASKED = { sabado: 'letivo', feriado: 'feriado', recesso: 'recesso', evento: null };
@@ -215,18 +238,24 @@ function weekIn(words: string): number | null {
   if (asWords('semana passada|semana anterior|ultima semana').test(words)) return -1;
   return asWords('(?:es[st]a|nes[st]a|des[st]a) semana|semana atual').test(words) ? 0 : null;
 }
+const toDay = (day: string): Told => ({
+  page: 'semana',
+  lessons: { day },
+  line: isNotKept(day) ? NOT_KEPT : '',
+});
 /** Where to go in the agenda. "Volta pra hoje" is a day of it only from there: elsewhere it is a page. */
 function agendaTold(words: string): Told | null {
   const week = weekIn(words);
   const isHere = ['semana', 'calendario'].includes(tabNow());
   const isOfAgenda = asWords('agenda|semana').test(words);
   const day = dayIn(words);
-  if (week !== null && !day && GOES.test(words)) {
+  const goes = GOES.test(words) || (week === -1 && TAUGHT.test(words));
+  if (week !== null && !day && goes) {
     const monday = after(week * 7 - ((SCHOOL.today.date.getDay() + 6) % 7));
-    return { page: 'semana', lessons: { day: week ? isoOf(monday) : today() }, line: '' };
+    return toDay(week ? isoOf(monday) : today());
   }
-  if (!day || !GOES.test(words) || !(isHere || isOfAgenda || /\bdia \d/u.test(words))) return null;
-  return { page: 'semana', lessons: { day }, line: '' };
+  if (!day || !goes || !(isHere || isOfAgenda || /\bdia \d/u.test(words))) return null;
+  return toDay(day);
 }
 
 /** On the calendar, with this to say when there is one. */
@@ -249,6 +278,11 @@ function monthTold(words: string): Told | null {
   return { ...told, lessons: { day: isoOf(new Date(SCHOOL.year, MONTHS.indexOf(month), 1)) } };
 }
 
+/** The lessons of now, or the last holiday there was: not told here. */
+function isForOthers(words: string, day: string | null, kind?: Kind): boolean {
+  const isGone = day ? day < today() : !kind && weekIn(words) === -1;
+  return !isGone && (SCHEDULE.test(words) || (WAS.test(words) && !monthIn(words)));
+}
 /** What is asked of the calendar or of the agenda, with the page where it is; null when it is something else. */
 export function calendarIn(words: string): Told | null {
   if (!isKnown(words)) return null;
@@ -256,10 +290,12 @@ export function calendarIn(words: string): Told | null {
   if (isEnd || YEAR_BEGINS.test(words))
     return isOfBreak(words) ? null : { page: 'calendario', line: spanTold(isEnd) };
   const [kind] = KINDS.find(([, said]) => said.test(words)) ?? [];
+  const day = dayIn(words);
+  if (isForOthers(words, day, kind)) return null;
   if (kind === 'sabado')
     return THIS_SATURDAY.test(words) ? saturdayTold() : onCalendar(() => kindTold(kind, words));
-  const day = dayIn(words);
-  if (day && ASKS_OF_DAY.test(words)) return dayTold(day, kind);
+  if (day && (ASKS_OF_DAY.test(words) || (day < today() && TAUGHT.test(words))))
+    return dayTold(day, kind);
   if (kind) return onCalendar(() => kindTold(kind, words));
   return (day ? null : monthTold(words)) ?? agendaTold(words);
 }

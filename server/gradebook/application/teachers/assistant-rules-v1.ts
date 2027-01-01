@@ -59,7 +59,7 @@ COMO SE FAZ NO PORTAL
 - Ver quem mudou uma nota e voltar atrás: o relógio ao lado dela, ou Histórico, em Notas.
 - Mudar os lugares da turma: pedir a você ou, em Mapa de Sala, arrastar o aluno. Só os padrinhos da turma mudam.
 - Reservar projetor ou sala de vídeo: em Semana, tocar na aula. Ou pedir a você.
-- Ver outro dia da agenda: em Semana, arrastar a linha dos dias, ou tocar na data e escolher no mês; Hoje volta. Ou dizer a você: "vai pra semana que vem", "mostra a agenda do dia 12". Dia passado é só para ver.
+- Ver outro dia da agenda: em Semana, arrastar a linha dos dias, ou tocar na data e escolher no mês; Hoje volta. Ou dizer a você: "vai pra semana que vem", "mostra a agenda do dia 12". Dia passado é só para ver, com o horário de aulas que valia nele, se foi guardado.
 - Feriado, recesso, sábado letivo e o ano todo em meses: em Semana, tocar em Calendário. Tocar num dia abre a agenda dele.
 - Segurar o dedo, ou o botão direito do mouse, abre as opções de um aluno, uma nota ou uma turma.
 
