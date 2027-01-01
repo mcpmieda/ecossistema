@@ -1,4 +1,15 @@
 import { besideOf, Blocks, hasFigure } from './blocks';
+import {
+  figuresIn,
+  floats,
+  nameOf,
+  putFigure,
+  resize,
+  sectionOf,
+  sizeInMm,
+  takeFigure,
+  type Spot,
+} from './pictures';
 import { ABOUT, cleanAbout, cleanWords } from './cleaning';
 import type { Question } from './exam';
 import { bringHome } from './figures';
@@ -30,6 +41,21 @@ import { backOf, type Back } from './zip-write';
 
 export { goBack } from './zip-write';
 
+export type WordFigure = {
+  /** Its place among the figures of the document, from 1. */
+  readonly figure: number;
+  /** The line that holds it, and the question it is of: null when it is of none. */
+  readonly at: string;
+  readonly question: string | null;
+  /** What it is said to be, by who put it there or by Word. */
+  readonly name: string;
+  /** In millimetres. */
+  readonly wide: number;
+  readonly tall: number;
+  /** Beside the words, and not in a line of its own. */
+  readonly isBeside: boolean;
+};
+
 /*
  * What is done to a Word document beyond its words: a question is taken out or goes to another place with all that is of
  * it, and the numbers, what is said of them, where the answers are marked and the sum are put right. Each change tells how
@@ -50,6 +76,11 @@ export type WordOrder =
   | { readonly do: 'clear'; readonly lines: readonly string[] }
   /** Of whom it is, of which class, how much it is worth: in every place over the exam that has that name. */
   | { readonly do: 'head'; readonly name: HeadName; readonly value: string }
+  /** A figure, by its place among them, to another line: over it, under it, or beside its words. */
+  | ({ readonly do: 'put-figure'; readonly figure: number; readonly of: string } & Spot)
+  /** So many times as large as it is, with the same shape: 1.5 is half as much again. */
+  | { readonly do: 'size-figure'; readonly figure: number; readonly by: number }
+  | { readonly do: 'take-figure'; readonly figure: number }
   /** Nothing in it of a student, for it to go to somebody else or to be the beginning of another. */
   | { readonly do: 'clean' };
 /** `gone`: one of the places is of no question, or there is no such name over the exam; `tied`: it is in a table, or in a field, that it cannot go out of. */
@@ -179,6 +210,7 @@ function carry(
   const [one, other] = [questionAt(order.question), questionAt(order.of)];
   return one && other ? move(open, one, order.to, other) : 'gone';
 }
+type Drawn = Extract<WordOrder, { readonly figure: number }>;
 /** What is over the questions, and at the top of every page. */
 const overOf = ({ paragraphs, exam }: Open, heads: readonly Page[]): Element[] => {
   const start = exam[0]?.[0]?.start;
@@ -201,8 +233,11 @@ class Work {
     readonly heads: readonly Page[],
     readonly abouts: readonly Page[],
     private readonly ends: ReadonlyMap<Element, Element>,
-  ) {}
+  ) {
+    this.figures = figuresIn(page.xml);
+  }
   private readonly lineAt = (at: string) => this.page.paragraphs[Number(at) - 1];
+  private readonly figures: readonly Element[];
   /** Does it, and tells what does not let it be. */
   does(order: WordOrder): WordProblem | null {
     if (['take', 'move', 'number'].includes(order.do)) return this.settles(order as Carried);
@@ -225,7 +260,22 @@ class Work {
         const lines = order.lines.map(this.lineAt);
         return lines.every((one) => one !== undefined) ? clear(this.open, lines) : 'gone';
       }
+      default:
+        return this.draws(order);
     }
+  }
+  private draws(order: Drawn): WordProblem | null {
+    const figure = this.figures[order.figure - 1];
+    // It may have gone with its question.
+    if (!figure?.isConnected) return 'gone';
+    if (order.do === 'take-figure') takeFigure(figure);
+    else if (order.do === 'size-figure') resize(figure, order.by, sectionOf(this.page.xml, figure));
+    else {
+      const line = this.lineAt(order.of);
+      if (!line?.isConnected) return 'gone';
+      return putFigure(figure, line, order) ? null : 'tied';
+    }
+    return null;
   }
   private settles(order: Carried): WordProblem | null {
     const sum = sumIn(this.open);
@@ -325,4 +375,30 @@ export async function headOfWord(file: ArrayBuffer): Promise<HeadField[]> {
   if (!page?.name.startsWith('word/')) return [];
   const open = look({ xml: page.xml, lists: await listsOf(file) });
   return headIn(overOf(open, await pagesOf(file, HEADS)));
+}
+/** The figures of a document, each with the question it is of. */
+export async function figuresOfWord(file: ArrayBuffer): Promise<WordFigure[]> {
+  const [page] = await pagesOf(file);
+  if (!page?.name.startsWith('word/')) return [];
+  const { xml, paragraphs, exam } = look({ xml: page.xml, lists: await listsOf(file) });
+  const placeOf = (one: Element) => String(paragraphs.indexOf(one) + 1);
+  const all = figuresIn(xml).map((node) => ({ node, at: placeOf(around(node, 'p')!) }));
+  for (const part of exam) part.slice(1).forEach((one, at) => bringHome(xml, part[at]!, one));
+  return all.map(({ node, at }, nth) => {
+    const question = exam
+      .flat()
+      .find((one) =>
+        [...one.blocks, ...(isOnlyFor(one, [one.number]) ? one.above : [])].some((block) =>
+          block.contains(node),
+        ),
+      );
+    return {
+      figure: nth + 1,
+      at,
+      question: question ? placeOf(question.start) : null,
+      name: nameOf(node),
+      ...sizeInMm(node),
+      isBeside: floats(node),
+    };
+  });
 }

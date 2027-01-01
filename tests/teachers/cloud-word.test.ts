@@ -6,6 +6,7 @@ import { toldAgain } from '../../src/teachers/cloud/robot/notices';
 import { editPages, linesOfHeads, linesOfPages } from '../../src/teachers/cloud/robot/pages';
 import {
   changeWord,
+  figuresOfWord,
   goBack,
   headOfWord,
   questionsOfWord,
@@ -740,6 +741,115 @@ describe('what is over an exam', () => {
       '1) Quem é o aluno: ele?',
       '____',
     ]);
+  });
+});
+
+/** Does it, and proves that Word opens it and that there is a way back. */
+async function does(file: ArrayBuffer, ...orders: readonly WordOrder[]): Promise<ArrayBuffer> {
+  const made = await changeWord(file, orders);
+  if (typeof made === 'string') throw new Error(made);
+  const next = await made.file.arrayBuffer();
+  many += 1;
+  keep(`feito-${many}-antes.docx`, file);
+  keep(`feito-${many}.docx`, next);
+  expect(await faultsIn(next)).toEqual([]);
+  const again = await (await goBack(next, made.back))!.arrayBuffer();
+  for (const name of [DOCUMENT, 'word/numbering.xml'])
+    expect(await partOf(again, name)).toBe(await partOf(file, name));
+  return next;
+}
+
+describe('a figure', () => {
+  const exam = () =>
+    wordOf(
+      [
+        line(box(text('TURMA: 7º A'))),
+        text('1) Veja a tirinha:'),
+        line(figure('Tirinha', 60, 30), '<w:jc w:val="right"/>'),
+        text('____', '', '2) O que pesa mais?'),
+        line(run('a) O gato') + floating('Balança', 3, 40, 20)),
+        text('b) O rio', '', '3) Fim?', '____'),
+      ].join(''),
+    );
+  /** The words and the figures, in their order. */
+  const seen = async (file: ArrayBuffer) =>
+    [
+      ...(await partOf(file, DOCUMENT)).matchAll(
+        /preserve">([^<]+)<|name="((?!Caixa|f\.png)[^"]+)"/gu,
+      ),
+    ]
+      .map(([, words, name]) => words ?? `[${name}]`)
+      .filter((one) => !/TURMA|____/u.test(one))
+      .join(' ');
+  const place = async (file: ArrayBuffer, words: string) =>
+    (await linesOfPages(file)).find(([, said]) => said.includes(words))![0];
+  it('is known with its size and its question', async () => {
+    expect(await figuresOfWord(await exam())).toEqual([
+      { figure: 1, at: '4', question: '3', name: 'Tirinha', wide: 60, tall: 30, isBeside: false },
+      { figure: 2, at: '8', question: '7', name: 'Balança', wide: 40, tall: 20, isBeside: true },
+    ]);
+  });
+  it('goes out, with its line when there is nothing else in it', async () => {
+    const before = await exam();
+    const after = await does(
+      before,
+      { do: 'take-figure', figure: 1 },
+      { do: 'take-figure', figure: 2 },
+    );
+    expect(await seen(after)).toBe(
+      '1) Veja a tirinha: 2) O que pesa mais? a) O gato b) O rio 3) Fim?',
+    );
+    const many = async (file: ArrayBuffer) =>
+      (await partOf(file, DOCUMENT)).match(/<w:p[ >]/gu)!.length;
+    expect(await many(after)).toBe((await many(before)) - 1);
+    const again = [{ do: 'take-figure', figure: 1 }] as const;
+    expect(await changeWord(after, again)).toBe('gone');
+  });
+  it('goes to another line, under it, over it or beside its words', async () => {
+    const before = await exam();
+    const end = await place(before, '3) Fim?');
+    const under = await does(before, { do: 'put-figure', figure: 1, to: 'after', of: end });
+    expect(await seen(under)).toBe(
+      '1) Veja a tirinha: 2) O que pesa mais? a) O gato [Balança] b) O rio 3) Fim? [Tirinha]',
+    );
+    // As it was, at the right.
+    expect(await partOf(under, DOCUMENT)).toMatch(
+      /Fim\?<\/w:t><\/w:r><\/w:p><w:p><w:pPr><w:jc w:val="right"/u,
+    );
+    const beside = await does(before, {
+      do: 'put-figure',
+      figure: 1,
+      to: 'beside',
+      of: end,
+      side: 'left',
+    });
+    expect(await seen(beside)).toMatch(/b\) O rio \[Tirinha\] 3\) Fim\?$/u);
+    expect((await figuresOfWord(beside)).map(({ isBeside, wide }) => [isBeside, wide])).toEqual([
+      [true, 40],
+      [true, 60],
+    ]);
+    const over = await does(before, { do: 'put-figure', figure: 2, to: 'before', of: end });
+    expect(await seen(over)).toMatch(/b\) O rio \[Balança\] 3\) Fim\?$/u);
+    expect((await figuresOfWord(over))[1]).toMatchObject({ isBeside: false, wide: 40, tall: 20 });
+  });
+  it('is made larger and smaller with its shape, and no wider than the words', async () => {
+    const before = await exam();
+    const sizes = async (figure: number, by: number) => {
+      const after = await does(before, { do: 'size-figure', figure, by });
+      const { wide, tall } = (await figuresOfWord(after))[figure - 1]!;
+      const [, cx, cy] = [
+        ...(await partOf(after, DOCUMENT)).matchAll(/<a:ext cx="(\d+)" cy="(\d+)"/gu),
+      ][figure]!;
+      expect([Math.round(Number(cx) / 36_000), Math.round(Number(cy) / 36_000)]).toEqual([
+        wide,
+        tall,
+      ]);
+      return [wide, tall];
+    };
+    expect(await sizes(1, 1.5)).toEqual([90, 45]);
+    expect(await sizes(2, 0.5)).toEqual([20, 10]);
+    expect(await sizes(1, 10)).toEqual([170, 85]);
+    expect(await sizes(1, 0.001)).toEqual([5, 3]);
   });
 });
 

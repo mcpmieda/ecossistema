@@ -31,12 +31,14 @@ function alikes(figure: Element): Element[] {
 /** What tells how large it is: in what a figure is measured in and, before 2010, in points. */
 const PIECE = 36_000;
 const POINT = 12_700;
-const SIZES = /(?<![-\w])(width|height):\s*([\d.]+)pt/gu;
+const SIZES = /(^|;)\s*(width|height):([\d.]+)pt/gu;
 const sizeOf = (figure: Element): { wide: number; tall: number } => {
   const extent = all(figure, 'extent')[0];
   if (extent) return { wide: numberAt(extent, 'cx'), tall: numberAt(extent, 'cy') };
   const style = all(figure, 'shape')[0]?.getAttribute('style') ?? '';
-  const said = Object.fromEntries([...style.matchAll(SIZES)].map(([, name, size]) => [name, size]));
+  const said = Object.fromEntries(
+    [...style.matchAll(SIZES)].map(([, , name, size]) => [name, size]),
+  );
   return { wide: Number(said.width ?? 0) * POINT, tall: Number(said.height ?? 0) * POINT };
 };
 /** In millimetres. */
@@ -76,7 +78,8 @@ export function resize(figure: Element, by: number, section: Element | undefined
           'style',
           style.replace(
             SIZES,
-            (_, name: string, size: string) => `${name}:${(Number(size) * times).toFixed(2)}pt`,
+            (_, before: string, name: string, size: string) =>
+              `${before}${name}:${(Number(size) * times).toFixed(2)}pt`,
           ),
         );
     }
