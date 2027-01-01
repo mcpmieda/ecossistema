@@ -237,6 +237,11 @@ export type EarsTriedV1 = {
   opened: number;
   written: number;
 };
+/** What was said or written to it in a week, which begins on that Monday ('AAAA-MM-DD'), and how many of them the page
+ * understood by itself. */
+export type FreeWeekV1 = { week: string; many: number; free: number };
+/** As many weeks as are kept whole. */
+export const FREE_WEEKS_V1 = 12;
 /** `at` is ISO, and `file` is how the name of what was sent ends, when it is kept. */
 export type AskedLineV1 = Omit<AskedV1, 'did' | 'moment' | 'instead'> & {
   id: string;

@@ -4551,4 +4551,6 @@ deixar as respostas grátis. Pode até colocar isso no repositório como regra t
 - **"Copiar para a IA"** é da Secretaria, com os alunos trocados por turma e número. O que parece nome e não é de ninguém sai como "(palavra)",
   e a tela diz quantas saíram.
 - **"Resolvido"** tira o grupo da lista. Se acontecer de novo, ele volta sozinho.
+- **Quantos saem de graça, por semana,** aparece no alto de "O que melhorar", para ver se as correções funcionam (sugestão aceita por ele no
+  mesmo dia). Só a administração vê.
 - **A regra para quem mexe no robô** está no `AGENTS.md`.
