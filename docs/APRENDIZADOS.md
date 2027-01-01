@@ -59,3 +59,9 @@ O que já se aprendeu trabalhando neste repositório, para ninguém descobrir de
 - **Antes de propor guardar um histórico, procure se ele já existe:** cada horário de aulas que uma turma teve já ficava em `attendance.schedule_version_v2`, e a migration que parecia necessária não era.
 - **Voz "do navegador" nem sempre é do aparelho:** as "Natural" do Edge mandam o texto à Microsoft, e as "Google" do Chrome, ao Google. Texto com dado de aluno só vai a voz com `localService`, ou ao serviço autorizado.
 - **Função escondida é função que não existe:** se ele perguntou onde fica, o lugar está errado.
+- **`SELECT id::text … ORDER BY id` ordena como texto:** no PostgreSQL o nome vale para a coluna que sai. Escreva `ORDER BY m.id`. O "O que mudou" do OneDrive ficou fora de ordem por isso.
+- **Prove com arquivo de verdade, e não só com o inventado.** As provas da escola usam muito a numeração automática do Word, que não está no texto: sem ela, o robô não achava "a questão 3" em um terço delas.
+- **Uma cópia que a Microsoft faz não devolve o id na resposta:** ele vem depois, no endereço de `Location`. Quem precisa saber de quem é a cópia tem de esperar por ele.
+- **Uma tela redimensionada fica preta até acabar o desenho:** o pdf.js desenha num `canvas` opaco. Desenhe num que ninguém vê e copie pronto, e a folha não pisca ao ser atualizada.
+- **Ver e mudar na mesma tela usam os mesmos elementos:** trocar de componente ao entrar na edição redesenhava a folha inteira e custava um segundo na primeira mudança.
+- **Com a voz ao vivo, o que se desfaz pode ser feito antes do silêncio inteiro** (`isFree`): cai de 1 s para 0,4 s. Exige saber voltar atrás quando a pessoa continua a frase (`isInstead`).

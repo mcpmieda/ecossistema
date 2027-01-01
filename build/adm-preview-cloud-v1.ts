@@ -5,6 +5,11 @@ import { PDFDocument, rgb, StandardFonts } from 'pdf-lib';
 import sharp from 'sharp';
 import * as XLSX from 'xlsx';
 import type { memoryDriveV1 } from '../server/gradebook/application/teachers/cloud/memory-drive-v1';
+import {
+  readZipEntryV1,
+  readZipPackageV1,
+  rewriteZipPackageV1,
+} from '../server/gradebook/onedrive-sync/links/zip-package-v1';
 
 /*
  * The invented OneDrive of the preview: the folder of each teacher, with files of every kind and names as long as
@@ -37,6 +42,48 @@ async function invitedPdf(title: string, pages: number): Promise<Bytes> {
   }
   return new Uint8Array(await file.save());
 }
+const WORD = 'word/document.xml';
+/** An exam as a teacher writes one: a title, a table on the top, bold words in the middle and lines to answer. */
+const EXAM = `<w:p><w:pPr><w:jc w:val="center"/></w:pPr><w:r><w:rPr><w:b/><w:sz w:val="32"/></w:rPr><w:t>AVALIAÇÃO DE LÍNGUA PORTUGUESA</w:t></w:r></w:p>
+<w:p><w:pPr><w:jc w:val="center"/></w:pPr><w:r><w:t xml:space="preserve">Professora Helena, </w:t></w:r><w:r><w:rPr><w:b/></w:rPr><w:t>3º trimestre</w:t></w:r></w:p>
+<w:tbl><w:tblPr><w:tblW w:w="5000" w:type="pct"/></w:tblPr><w:tr><w:tc><w:p><w:r><w:t>Aluno:</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>Turma: 7º A</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>Data: 12/03/2027</w:t></w:r></w:p></w:tc></w:tr></w:tbl>
+<w:p><w:r><w:t xml:space="preserve">1. Leia o texto com atenção e responda: </w:t></w:r><w:r><w:rPr><w:b/></w:rPr><w:t>o que o autor quis dizer</w:t></w:r><w:r><w:t xml:space="preserve"> no segundo parágrafo?</w:t></w:r></w:p>
+<w:p><w:r><w:t>_______________________________________________</w:t></w:r></w:p>
+<w:p><w:r><w:t>2. Dê um exemplo de como isso aparece no lugar onde você mora.</w:t></w:r></w:p>
+<w:p><w:r><w:t>_______________________________________________</w:t></w:r></w:p>
+<w:p><w:r><w:t>3. Marque a alternativa correta (questão dissertativa):</w:t></w:r></w:p>
+<w:p><w:r><w:t>a) O cordel nasceu no Nordeste.</w:t></w:r></w:p>
+<w:p><w:r><w:t>b) O cordel não tem rima.</w:t></w:r></w:p>
+<w:p><w:r><w:t>Entregar até sexta-feira. Boa prova!</w:t></w:r></w:p>`;
+async function examOf(blank: Bytes): Promise<Bytes> {
+  const pack = readZipPackageV1(blank);
+  const was = new TextDecoder().decode((await readZipEntryV1(pack, WORD))!);
+  const now = was.replace(
+    /(<w:body>)[\s\S]*?(<w:sectPr)/u,
+    (_, open: string, end: string) => open + EXAM + end,
+  );
+  const made = await rewriteZipPackageV1(pack, new Map([[WORD, new TextEncoder().encode(now)]]));
+  return new Uint8Array(made);
+}
+/** What is written in a document, as Microsoft would draw it: a line for each paragraph. */
+async function drawn(bytes: Bytes): Promise<Bytes> {
+  const xml = await readZipEntryV1(readZipPackageV1(bytes), WORD).catch(() => null);
+  if (!xml) return invitedPdf('Atividade avaliativa', 3);
+  const lines = [...new TextDecoder().decode(xml).matchAll(/<w:p[ >][\s\S]*?<\/w:p>/gu)].map(
+    ([one]) => [...one.matchAll(/<w:t[^>]*>([^<]*)</gu)].map(([, text]) => text).join(''),
+  );
+  const file = await PDFDocument.create();
+  const font = await file.embedFont(StandardFonts.Helvetica);
+  const page = file.addPage([595, 842]);
+  for (const [index, line] of lines.entries())
+    page.drawText(line.replace(/[^\u0020-\u00ff]/gu, ' '), {
+      x: 48,
+      y: 790 - index * 30,
+      size: index ? 11.5 : 15,
+      font,
+    });
+  return new Uint8Array(await file.save());
+}
 /** As Microsoft draws the first page of a file. */
 async function firstPage(title: string, colour: string, isWide: boolean): Promise<Bytes> {
   const [width, height] = isWide ? [320, 200] : [220, 300];
@@ -61,10 +108,10 @@ export async function inventedCloudV1(make: typeof memoryDriveV1, pg: PGlite) {
       const drawn = pictures.get(name);
       return drawn ? { type: 'image/webp', bytes: drawn.buffer } : null;
     },
-    pdf: await invitedPdf('Atividade avaliativa', 3),
+    pdf: drawn,
   });
   const [blankWord, blankDeck] = [
-    await asset('cloud/assets/novo.docx'),
+    await examOf(await asset('cloud/assets/novo.docx')),
     await asset('cloud/assets/novo.pptx'),
   ];
   const book = XLSX.utils.book_new();
