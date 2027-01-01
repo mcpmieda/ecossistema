@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import type { FreeWeekV1 } from '../../../shared/teachers/assistant-v1';
+import { count } from './case-told';
 import { shortDay } from './panel-data';
 
 const percent = ({ many, free }: FreeWeekV1) => `${Math.round((free / many) * 100)}%`;
 /** "18 de 25 pedidos". */
 const manyOf = ({ many, free }: FreeWeekV1) =>
-  many ? `${free} de ${many} ${many === 1 ? 'pedido' : 'pedidos'}` : 'nenhum pedido';
+  many ? `${free} de ${count(many, 'pedido', 'pedidos')}` : 'nenhum pedido';
 
 const toldOf = (week: FreeWeekV1) =>
   week.many ? `${percent(week)}, ${manyOf(week)}` : manyOf(week);
