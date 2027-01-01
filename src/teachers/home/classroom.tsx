@@ -399,7 +399,9 @@ export const Classroom = steady(function Classroom({
   const seatOf = (student: Student) => order.indexOf(student.id);
   const { drawn, metreAt } = figuresIn(plan, phone);
   const { stage, scale } = useStage(phone ? 0.38 : 0.9);
-  const [guess, setGuess] = useState(0);
+  /** Of this trimester: in another one the guess begins again. */
+  const [guessed, setGuessed] = useState({ of: term.name, share: 0 });
+  const guess = guessed.of === term.name ? guessed.share : 0;
   /** The picture that has come: until it is the room's own, nobody sits in the air. */
   const [come, setCome] = useState('');
   const { spotlight, draw } = useDraw(students, onStudent);
@@ -548,7 +550,7 @@ export const Classroom = steady(function Classroom({
       </div>
       <div className="tr-foot">
         {places && term.state !== 'closed' ? (
-          <Guess share={guess} onShare={setGuess} />
+          <Guess share={guess} onShare={(share) => setGuessed({ of: term.name, share })} />
         ) : (
           <Caption
             lens={lens}
