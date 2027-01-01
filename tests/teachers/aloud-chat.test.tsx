@@ -1,0 +1,142 @@
+// @vitest-environment jsdom
+import { invented, NOW } from './invented-school';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
+import type { ComponentType } from 'react';
+import type {
+  ActionV1,
+  AssistantAnswerV1,
+  AssistantRequestV1,
+} from '../../shared/teachers/assistant-v1';
+import { openSchool } from '../../src/teachers/school';
+
+// The robot is not drawn here: there is no 3D in the page of a test.
+vi.mock('../../src/teachers/home/robot/scene', () => ({
+  mountRobot: () => ({
+    feel: vi.fn(),
+    touch: vi.fn(),
+    tick: vi.fn(),
+    look: vi.fn(),
+    live: vi.fn(),
+    dispose: vi.fn(),
+  }),
+}));
+
+/** What was said out loud, by the browser's own voice. */
+const said: string[] = [];
+vi.stubGlobal('speechSynthesis', {
+  speak: ({ text }: { text: string }) => void said.push(text),
+  cancel: () => undefined,
+  getVoices: () => [],
+});
+vi.stubGlobal(
+  'SpeechSynthesisUtterance',
+  class {
+    constructor(readonly text: string) {}
+  },
+);
+vi.stubGlobal(
+  'AudioContext',
+  class {
+    state = 'running';
+  },
+);
+const asked: AssistantRequestV1[] = [];
+let claude: AssistantAnswerV1 = { state: 'off' };
+globalThis.fetch = vi.fn(async (address: RequestInfo | URL, options?: RequestInit) => {
+  const url = String(address);
+  if (url.includes('/teachers-aloud')) return Response.json({ state: 'away' });
+  if (!url.includes('/teachers-portal')) return new Response(null, { status: 404 });
+  if (options?.method !== 'POST') return Response.json(url.includes('faltas') ? {} : invented());
+  if (!url.includes('pedido')) return Response.json({ state: 'kept' });
+  asked.push(JSON.parse(String(options.body)) as AssistantRequestV1);
+  return Response.json(claude);
+});
+const understood = (action: ActionV1<'aloud'>): AssistantAnswerV1 => ({
+  state: 'read',
+  action,
+  left: { many: 9, until: 'day', ending: false },
+  cost: 1,
+});
+
+let Portal: ComponentType<{ now: number; onLeave: () => void }>;
+beforeAll(async () => {
+  window.matchMedia = (query: string) =>
+    ({
+      matches: query.includes('reduce'),
+      media: query,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    }) as unknown as MediaQueryList;
+  window.scrollTo = () => undefined;
+  Element.prototype.scrollIntoView = () => undefined;
+  globalThis.ResizeObserver = class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  } as unknown as typeof ResizeObserver;
+  Portal = (await import('../../src/teachers/home/portal')).HomePortal;
+});
+beforeEach(() => {
+  openSchool(invented());
+  localStorage.clear();
+  said.length = 0;
+  asked.length = 0;
+  claude = { state: 'off' };
+  history.replaceState(null, '', '#sala');
+  render(<Portal now={NOW} onLeave={() => undefined} />);
+});
+afterEach(cleanup);
+
+const say = async (text: string) => {
+  const field = screen.getByLabelText('Peça ao portal');
+  fireEvent.change(field, { target: { value: text } });
+  await act(async () => {
+    fireEvent.submit(field.closest('form')!);
+    await new Promise((done) => setTimeout(done, 60));
+  });
+};
+const spoken = () => said.splice(0);
+const button = () => screen.queryByRole('button', { name: 'Calar o robô' });
+const balloon = () => document.querySelector('.ta-answer')!.textContent;
+
+it('answers only on the page until it is told to speak, and never a name or a grade', async () => {
+  await say('quem está abaixo?');
+  expect([spoken(), button()]).toEqual([[], null]);
+  await say('fale em voz alta');
+  expect([spoken(), balloon()]).toEqual([
+    ['Agora eu falo com você.'],
+    expect.stringContaining('diga “silêncio”'),
+  ]);
+  await say('quem está abaixo?');
+  const [line, ...more] = spoken();
+  expect(line).toMatch(/^São [a-z ]+ alunos\. Estão na tela\.$/u);
+  expect(more).toEqual([]);
+  expect(balloon()).toMatch(/^Abaixo de 60%/u);
+});
+it('is quiet when it is told to, and when its button is touched', async () => {
+  await say('fale em voz alta');
+  await say('silêncio');
+  expect([balloon(), button()]).toEqual([expect.stringContaining('Fico quieto'), null]);
+  await say('responde falando');
+  await act(async () => {
+    fireEvent.click(button()!);
+  });
+  spoken();
+  await say('quem está abaixo?');
+  expect([spoken(), button()]).toEqual([[], null]);
+});
+it('says at once what is asked to be said', async () => {
+  await say('me fala em voz alta quem está abaixo');
+  expect(spoken()).toEqual([expect.stringMatching(/alunos\. Estão na tela\.$/u)]);
+  expect(button()).not.toBeNull();
+});
+it('does as Claude understood, who knows when it speaks', async () => {
+  const isTold = () => asked.at(-1)!.now.some((line) => line.startsWith('Voz alta: ligada'));
+  claude = understood({ do: 'aloud', on: true });
+  await say('tô com a mão ocupada, vai me dizendo as respostas');
+  expect([isTold(), spoken()]).toEqual([false, ['Agora eu falo com você.']]);
+  claude = understood({ do: 'aloud', on: false });
+  await say('os meninos tão ouvindo, melhor deixar só escrito');
+  expect([isTold(), button()]).toEqual([true, null]);
+});

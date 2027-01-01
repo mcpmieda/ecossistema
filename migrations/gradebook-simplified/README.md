@@ -189,3 +189,7 @@ Aditiva: nada muda nos cinco esquemas da escola. **Aplicar antes** do deploy, de
 ## 0049 — Os padrinhos da turma (01/01/2027)
 
 `0049_class_godparents_v1.sql` (BN-DEC-196) cria `padrinho`: até três professores por turma, pela conta, e só eles mudam o Mapa de Sala. São três vagas por turma (`vaga` de 1 a 3), cada uma de um professor diferente, e por isso o quarto não cabe nem no banco. Quando há uma cópia do ano de teste, a mesma tabela nasce nela, vazia, sem refazer a cópia; com uma cópia pela metade, a migration para sem mudar nada. Aditiva. **Aplicar antes** do deploy, depois da `0047`: o Painel e o portal leem a tabela.
+
+## 0050 — A voz do robô (01/01/2027)
+
+`0050_robot_aloud_v1.sql` (BN-DEC-198) cria o esquema `robo_voz`: `frase`, cada frase que o robô diz, como o Google a fez, para não pagar de novo (até 1.500, de até 256 KB), e `mes`, as letras pedidas em cada mês da conta do Google, somadas **antes** de pedir. Sem nome e sem nota. Fica num esquema próprio porque a conta do Google é uma só: o ano de teste não o copia, e usa o mesmo. Fora da cópia de segurança, porque se refaz. Aditiva. **Aplicar antes** do deploy: sem ela o robô fala com a voz do navegador.

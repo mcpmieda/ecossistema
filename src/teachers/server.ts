@@ -1,3 +1,4 @@
+import { ALOUD_PATH_V1, type AloudAnswerV1, type AloudV1 } from '../../shared/teachers/aloud-v1';
 import {
   SPOKEN_PATH_V1,
   type AskedV1,
@@ -176,6 +177,8 @@ export const askClaude = (request: AssistantRequestV1, signal: AbortSignal) =>
 export const readPhoto = (photo: PaperPhotoV1, signal: AbortSignal) =>
   reading<PaperReadV1>(address({}, PAPER_PATH_V1), photo, signal);
 
+/** An answer said later than this is not of the question any more. */
+const SAYING_MS = 3500;
 /** Two minutes of speech take some seconds to be written down; this is more than anybody waits for. */
 const WRITING_MS = 20_000;
 /** What was said, in words. It is asked once more when it did not get there: a phone walks out of the wifi. */
@@ -196,6 +199,22 @@ export async function writeDown(spoken: SpokenV1): Promise<WrittenV1 | { state: 
     return response.ok ? ((await response.json()) as WrittenV1) : { state: 'away' };
   } catch (cause) {
     return { state: (cause as Error).name === 'TimeoutError' ? 'away' : 'offline' };
+  }
+}
+
+/** A phrase of the robot as sound, by the school's own voice. Whoever is without it has the browser's. */
+export async function sayAloud(phrase: AloudV1): Promise<AloudAnswerV1> {
+  try {
+    const response = await fetch(address({}, ALOUD_PATH_V1), {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(phrase),
+      signal: AbortSignal.timeout(SAYING_MS),
+    });
+    return response.ok ? ((await response.json()) as AloudAnswerV1) : { state: 'away' };
+  } catch {
+    return { state: 'away' };
   }
 }
 
