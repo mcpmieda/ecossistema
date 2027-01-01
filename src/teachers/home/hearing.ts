@@ -360,6 +360,9 @@ const isOpening = ({ alone: { did, reading }, mix }: Meant) =>
 /** One is it for sure when no other is this near. To open a class it is enough to be ahead: the other one is
  * a touch away. */
 const MARGIN = 0.3;
+/** Nobody gets a grade while somebody else is almost as near: the teacher says whose it is. */
+const OF_GRADE = 1;
+const marginOf = (one: Read) => (gradedIn(one).length > 0 ? OF_GRADE : MARGIN);
 const AHEAD = 0.1;
 const CHOICES = 4;
 /** What makes sense of a request, the nearest to what was heard first: as few as tell which one it is. */
@@ -382,7 +385,7 @@ function meantOf(
   for (const mix of mixesOf(swaps)) {
     const far = mix.reduce((sum, one) => sum + one.far, 0);
     const [best] = meant.values();
-    if (meant.size === CHOICES || (best && isSure(best) && far > best.far + MARGIN)) break;
+    if (meant.size === CHOICES || (best && isSure(best) && far > best.far + marginOf(best))) break;
     const now = { ...read(changed(mix)), mix, far, beside: new Set<string>() };
     const { did, reading } = now.alone;
     const what = JSON.stringify([now.heard.target.id, did ?? reading]);
@@ -485,7 +488,7 @@ export function hear(texts: readonly string[], how: How, known: Known, talk: Tal
   const [best, next] = meant;
   if (!best) return { ...plain, near };
   const lead = next ? next.far - best.far : Infinity;
-  if (lead > MARGIN && isSure(best)) return { ...best, is: 'sure', choices: [], near };
+  if (lead > marginOf(best) && isSure(best)) return { ...best, is: 'sure', choices: [], near };
   const choices = choicesOf(meant, first.heard);
   return lead > AHEAD && !clear && !isLost && isOpening(best)
     ? { ...best, is: 'guess', choices: choices.slice(1), near }
