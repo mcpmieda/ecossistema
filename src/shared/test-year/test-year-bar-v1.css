@@ -10,7 +10,7 @@
   background: #b45309;
 }
 .test-year-bar button {
-  inline-size: 0.75rem;
+  width: 0.75rem;
   padding: 0.75rem 0;
   border: 0;
   background: none;
@@ -26,7 +26,7 @@
 }
 /* Opened, as wide as a finger. */
 .test-year-bar:has([aria-expanded='true']) button {
-  inline-size: 2.5rem;
+  width: 2.5rem;
   font-size: 0.875rem;
   line-height: 2.5rem;
 }
