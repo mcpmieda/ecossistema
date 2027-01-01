@@ -97,12 +97,10 @@ const after = (days: number) => {
   const { date } = SCHOOL.today;
   return new Date(date.getFullYear(), date.getMonth(), date.getDate() + days);
 };
-/** A day of the year of the school; null when there is none. */
+/** A day of the year of the school; null when there is none. Before the first month is the last one of the year before. */
 function dayIn(day: number, month: number, year = SCHOOL.year): Date | null {
   const date = new Date(year, month - 1, day);
-  return year === SCHOOL.year && date.getMonth() === month - 1 && date.getDate() === day
-    ? date
-    : null;
+  return date.getFullYear() === SCHOOL.year && date.getDate() === day ? date : null;
 }
 const IS_PAST = /\b(?:foi|passad[oa])\b/u;
 const IS_COMING =
@@ -110,7 +108,9 @@ const IS_COMING =
 /** "Dia 15": of this month or, by what is said around it or by what is nearer, of the one beside it. */
 function nearDay(day: number, said: string): Date | null {
   const { date } = SCHOOL.today;
-  const all = [0, 1, 2].flatMap((month) => dayIn(day, date.getMonth() + month) ?? []);
+  const all = [0, 1, 2].flatMap(
+    (month) => dayIn(day, date.getMonth() + month, date.getFullYear()) ?? [],
+  );
   const away = (one: Date) => one.getTime() - date.getTime();
   const isPossible = (one: Date) => {
     if (IS_PAST.test(said)) return away(one) <= 0;
@@ -157,6 +157,7 @@ const DAYS: readonly (readonly [RegExp, DayRead])[] = [
       dayIn(
         dayNumber(day!),
         SCHOOL.today.date.getMonth() + 1 + Number(next !== undefined || said.includes('proximo')),
+        SCHOOL.today.date.getFullYear(),
       ),
   ],
   [

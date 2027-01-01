@@ -35,24 +35,35 @@ const termIn = (id: Term['id'], group: SchoolClass): ClassTerm =>
     SCHOOL.terms.find((term) => term.id === id)!,
     group.parts,
   );
-/** Where it may go: every class of the teacher that takes grades in its trimester. */
-export const placesOf = ({ term }: Pick<Draft, 'term'>): ClassHere[] =>
-  SCHOOL.classes
+/** Where it may go: the teacher's classes of its subject that take grades in the trimester and, before there is
+ * one, every class of theirs. */
+export function placesOf({ term, classes }: Pick<Draft, 'term' | 'classes'>): ClassHere[] {
+  const subjects = new Set(classes.map((id) => classOf(id).subject));
+  return SCHOOL.classes
+    .filter(({ subject }) => !subjects.size || subjects.has(subject))
     .map((group) => ({ group, students: group.students, term: termIn(term, group) }))
     .filter((place) => takesGrades(place.term, place.group));
+}
 /** Where it goes, the class with less left to give first: what fits there fits in all of them. */
 export const chosenOf = (draft: Draft): ClassHere[] =>
   placesOf(draft)
     .filter(({ group }) => draft.classes.includes(group.id))
     .sort((one, other) => typedIn(draft, one.term).free - typedIn(draft, other.term).free);
 
-/** The classes that were said. Of one with two subjects of theirs, and none said, nobody here knows which. */
-function classesIn({ classes }: ActionV1<'activity'>, known: Known): SchoolClass[] {
-  if (classes.includes(ALL)) return [...SCHOOL.classes];
+/** The classes that were said. Of one with two subjects of theirs, and none said, nobody here knows which; and all of
+ * them are the ones of the subject in sight. */
+function classesIn(
+  { classes }: ActionV1<'activity'>,
+  { inSight, group, ...known }: Known,
+): SchoolClass[] {
+  if (classes.includes(ALL)) {
+    const own = SCHOOL.classes.filter(({ subject }) => subject === group.subject);
+    return inSight || own.length === SCHOOL.classes.length ? own : [];
+  }
   return [
     ...new Set(
       classes.flatMap((name) => {
-        const found = groupsCalled(name, known);
+        const found = groupsCalled(name, { ...known, inSight, group });
         return found.length === 1 ? found : [];
       }),
     ),

@@ -1,7 +1,8 @@
 import { Button } from '@heroui/react';
 import { X } from 'lucide-react';
 import { useId } from 'react';
-import { SCHOOL } from '../../school';
+import { classOf, SCHOOL } from '../../school';
+import { subjectName } from '../../subjects';
 import { ActivityFields, ClassesFor, hasRoom, NO_ROOM, typedIn } from '../activity';
 import { together } from '../measures';
 import { chosenOf, isReady, placesOf, sameNamed } from './draft';
@@ -35,7 +36,11 @@ export function NewWorkCard({
       >
         <header>
           <h2 id={title}>Nova atividade</h2>
-          <p>{tight.term.name}</p>
+          <p>
+            {[...new Set(draft.classes.map((id) => subjectName(classOf(id).subject)))]
+              .concat(tight.term.name)
+              .join(', ')}
+          </p>
           <Button isIconOnly size="sm" variant="ghost" aria-label="Cancelar" onPress={drop}>
             <X size={16} />
           </Button>
