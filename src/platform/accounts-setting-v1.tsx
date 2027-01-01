@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type ComponentProps } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Alert,
   Button,
@@ -26,33 +26,16 @@ import {
 } from '../../shared/platform-accounts-v1';
 import { PT_BR_COLLATOR_V1 } from '../../shared/locale-format-v1';
 import { cargoKeyV1 } from '../../shared/platform-groups-v1';
-import { lockActV1 } from '../../shared/platform-lock-v1';
 import { SCHOOL_TIME_ZONE_V1 } from '../../shared/school-time-zone-v1';
 import { AccessQrV1 } from './access-qr-v1';
-import { AccountFormV1, GivenPasswordV1, type AccountSavedV1 } from './account-form-v1';
-import {
-  AccountChipsV1,
-  AccountConfirmV1,
-  AccountPanelV1,
-  type AccountAskV1,
-} from './account-panel-v1';
+import { useAccountChangesV1, useWindowV1 } from './account-changes-v1';
+import { AccountFormV1, type AccountSavedV1 } from './account-form-v1';
+import { AccountChipsV1, AccountPanelV1 } from './account-panel-v1';
 import { accountsFailureV1, plainTextV1, requestAccountsV1, undoneV1 } from './accounts-client-v1';
 import { NoticeV1, type Notice } from './groups-setting-v1';
 import { askedNoticeV1, useLockApprovalsV1 } from './lock-requests-v1';
-import { usePasswordV1, type AskPasswordV1 } from './password-window-v1';
+import type { AskPasswordV1 } from './password-window-v1';
 import { formatDate } from './presentation';
-
-/** A window that keeps what it shows while it plays its closing. */
-function useWindowV1<T>() {
-  const [shown, setShown] = useState<T | null>(null);
-  const [isOpen, setOpen] = useState(false);
-  const open = useCallback((next: T) => {
-    setShown(next);
-    setOpen(true);
-  }, []);
-  const close = useCallback(() => setOpen(false), []);
-  return { shown, isOpen, open, close };
-}
 
 type SituationV1 = 'todas' | 'ativas' | 'desativadas' | 'excluidas' | 'so-sms' | 'sem-mfa';
 const SITUATIONS_V1: readonly (readonly [SituationV1, string])[] = [
@@ -92,12 +75,6 @@ type DataV1 = {
   jobTitles: AccountJobTitleV1[];
   groups: AccountGroupV1[];
 };
-/** Its job title put it in the group whose members administer the Centro. */
-const isOfSecretariaV1 = (account: AccountViewV1, groups: readonly AccountGroupV1[]) =>
-  groups.some(
-    ({ id, role }) =>
-      role === 'ADMINISTRADOR' && account.titleGroups.some((group) => group.id === id),
-  );
 const sortedV1 = (accounts: readonly AccountViewV1[]) =>
   [...accounts].sort((left, right) => PT_BR_COLLATOR_V1.compare(left.name, right.name));
 
@@ -106,21 +83,13 @@ export function AccountsSettingV1() {
   const [data, setData] = useState<DataV1 | null>(null);
   const [failed, setFailed] = useState(false);
   const [notice, setNotice] = useState<Notice>(null);
-  const [busy, setBusy] = useState(false);
   const [methodsLeft, setMethodsLeft] = useState<AccountMethodV1[] | null>(null);
   const [historyVersion, setHistoryVersion] = useState(0);
   const [mfa, setMfa] = useState<MfaV1>({});
-  const password = usePasswordV1();
   const approvals = useLockApprovalsV1();
   const panel = useWindowV1<string>();
   const form = useWindowV1<{ account: AccountViewV1 | null; key: number }>();
-  const confirm = useWindowV1<{ ask: AccountAskV1; account: AccountViewV1; key: number }>();
   const qr = useWindowV1<AccountViewV1>();
-  // The password just given: forgotten as soon as its window closes.
-  const [given, setGiven] = useState<Omit<
-    ComponentProps<typeof GivenPasswordV1>,
-    'onClose'
-  > | null>(null);
 
   const load = useCallback(async (signal?: AbortSignal) => {
     try {
@@ -159,95 +128,41 @@ export function AccountsSettingV1() {
     setHistoryVersion((version) => version + 1);
   };
 
-  async function setEnabled(account: AccountViewV1, enabled: boolean) {
-    await requestAccountsV1({ operation: 'set-enabled', accountId: account.id, enabled });
-    put({ ...account, enabled });
-    changed({
-      tone: 'success',
-      text: enabled ? `${account.name} pode entrar de novo.` : `${account.name} não entra mais.`,
-    });
-  }
-  async function enable(account: AccountViewV1) {
-    setBusy(true);
-    try {
-      const notConfirmed = await password.ask();
-      if (notConfirmed === null) await setEnabled(account, true);
-      else setNotice({ tone: 'danger', text: notConfirmed });
-    } catch (error) {
-      setNotice(askedNoticeV1(error) ?? { tone: 'danger', text: accountsFailureV1(error) });
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  /** What was confirmed is done here; the answer is why it did not work, or null. */
-  async function run(
-    ask: AccountAskV1,
-    account: AccountViewV1,
-    { confirmName, mustChange }: { confirmName: string; mustChange: boolean },
-  ) {
-    const accountId = account.id;
-    const notConfirmed = await password.ask(
-      ask === 'disable' || ask === 'end-sessions' ? null : lockActV1(ask, accountId),
-    );
-    if (notConfirmed !== null) return notConfirmed;
-    try {
-      if (ask === 'disable') await setEnabled(account, false);
-      if (ask === 'reset-password') {
-        const answer = await requestAccountsV1({ operation: ask, accountId, mustChange });
-        setGiven({ ...answer, undone: null });
-        changed(null);
-      }
-      if (ask === 'end-sessions') {
-        await requestAccountsV1({ operation: ask, accountId });
-        changed({ tone: 'success', text: 'Sessões encerradas.' });
-      }
-      if (ask === 'reset-mfa') {
-        const answer = await requestAccountsV1({ operation: ask, accountId });
-        const undone = undoneV1(answer);
-        setMethodsLeft(answer.remaining);
-        setMfa(({ [accountId]: kinds = [], ...others }) => ({
+  const changes = useAccountChangesV1({
+    groups: data?.groups ?? [],
+    onTold: changed,
+    onDone: (change, account, remaining) => {
+      if (change === 'disable' || change === 'enable')
+        put({ ...account, enabled: change === 'enable' });
+      if (change === 'reset-mfa') {
+        setMethodsLeft(remaining);
+        setMfa(({ [account.id]: kinds = [], ...others }) => ({
           ...others,
-          [accountId]: [
+          [account.id]: [
             ...kinds.filter((kind) => !REDONE_METHODS_V1.includes(kind)),
-            ...answer.remaining.map(({ kind }) => kind),
+            ...remaining.map(({ kind }) => kind),
           ],
         }));
-        changed(
-          undone
-            ? { tone: 'warning', text: undone }
-            : { tone: 'success', text: 'No próximo login a pessoa cadastra o MFA de novo.' },
-        );
       }
-      if (ask === 'delete') {
-        await requestAccountsV1({ operation: ask, accountId, confirmName: confirmName.trim() });
+      if (change === 'delete') {
         panel.close();
         setData(
           (current) =>
             current && {
               ...current,
-              accounts: current.accounts.filter(({ id }) => id !== accountId),
+              accounts: current.accounts.filter(({ id }) => id !== account.id),
             },
         );
-        changed({ tone: 'success', text: `A conta de ${account.name} foi excluída.` });
       }
-      confirm.close();
-      return null;
-    } catch (error) {
-      const asked = askedNoticeV1(error);
-      if (!asked) return accountsFailureV1(error);
-      changed(asked);
-      confirm.close();
-      return null;
-    }
-  }
+    },
+  });
 
   function saved(answer: AccountSavedV1) {
     form.close();
     put(answer.account);
     const undone = undoneV1(answer);
     if (answer.operation === 'create') {
-      setGiven({ ...answer, undone });
+      changes.give({ ...answer, undone });
       changed(null);
       return;
     }
@@ -255,7 +170,7 @@ export function AccountsSettingV1() {
   }
 
   // Kept while the panel closes on a deleted account.
-  const current = data?.accounts.find(({ id }) => id === panel.shown) ?? confirm.shown?.account;
+  const current = data?.accounts.find(({ id }) => id === panel.shown) ?? changes.asked;
 
   return (
     <Card variant="default" className="mt-5 overflow-hidden">
@@ -310,7 +225,7 @@ export function AccountsSettingV1() {
               accounts={data.accounts}
               connected={data.connected}
               mfa={mfa}
-              askPassword={password.ask}
+              askPassword={changes.askPassword}
               onOpen={(account) => {
                 setNotice(null);
                 setMethodsLeft(null);
@@ -333,7 +248,7 @@ export function AccountsSettingV1() {
           account={current}
           connected={data.connected}
           notice={notice}
-          busy={busy}
+          busy={changes.busy}
           methodsLeft={methodsLeft}
           isOpen={panel.isOpen}
           onClose={() => {
@@ -341,23 +256,12 @@ export function AccountsSettingV1() {
             panel.close();
           }}
           onEdit={() => form.open({ account: current, key: Date.now() })}
-          onEnable={() => void enable(current)}
-          onAsk={(ask) => confirm.open({ ask, account: current, key: Date.now() })}
+          onEnable={() => void changes.enable(current)}
+          onAsk={(ask) => changes.ask(ask, current)}
           onQr={() => qr.open(current)}
         />
       ) : null}
       {qr.shown ? <AccessQrV1 account={qr.shown} isOpen={qr.isOpen} onClose={qr.close} /> : null}
-      {confirm.shown ? (
-        <AccountConfirmV1
-          key={confirm.shown.key}
-          ask={confirm.shown.ask}
-          account={confirm.shown.account}
-          isOfSecretaria={isOfSecretariaV1(confirm.shown.account, data?.groups ?? [])}
-          isOpen={confirm.isOpen}
-          onClose={confirm.close}
-          onConfirm={(typed) => run(confirm.shown!.ask, confirm.shown!.account, typed)}
-        />
-      ) : null}
       {form.shown && data ? (
         <AccountFormV1
           key={form.shown.key}
@@ -366,7 +270,7 @@ export function AccountsSettingV1() {
           jobTitles={data.jobTitles}
           groups={data.groups}
           isOpen={form.isOpen}
-          askPassword={password.ask}
+          askPassword={changes.askPassword}
           onClose={form.close}
           onSaved={saved}
           onAsked={(asked) => {
@@ -375,8 +279,7 @@ export function AccountsSettingV1() {
           }}
         />
       ) : null}
-      {given ? <GivenPasswordV1 {...given} onClose={() => setGiven(null)} /> : null}
-      {password.dialog}
+      {changes.windows}
     </Card>
   );
 }

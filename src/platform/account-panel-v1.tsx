@@ -48,7 +48,7 @@ export function AccountChipsV1({ account }: Readonly<{ account: AccountViewV1 }>
 }
 
 /** The ways the person proves who they are, read when the panel opens. */
-function AccountMethodsV1({
+export function AccountMethodsV1({
   accountId,
   left,
   children,
