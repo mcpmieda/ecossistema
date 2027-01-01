@@ -4251,6 +4251,8 @@ não só falando. Clicar em um botão pra confirmar não encerra o ao vivo".
 - **2 minutos sem pedido encerram,** contados do último pedido aceito, e não do último som: o barulho da sala não o mantém aberto.
 - **Nem tudo que se fala na sala é para o robô.** Sem sinal de pedido, ele mostra o que ouviu, não faz nada e não gasta IA.
 - **Navegar, abrir, rolar e fechar é livre por voz. Gravar nota, reserva ou atividade pede a palavra ou o toque:** "sim" solto não grava.
+- **"Desligar" é a palavra que encerra** (responsável, 01/01/2027: "coloca 'desligar' ou 'desligar ao vivo' exclusivamente para parar de
+  ouvir a pessoa"). "Pode parar" e parecidos não encerram mais: ele continua ouvindo e diz como desligar.
 - **Ele começa calado:** há alunos na sala, e nota é de cada um. Em voz alta, só a pedido (BN-DEC-198).
 
 ## BN-DEC-198 - O robô fala em voz alta, só quando o professor pede
@@ -4267,4 +4269,4 @@ Muda a BN-DEC-193, que dizia que ele não fala.
 - **Ao Google só vão frases de uma lista fechada,** com números, turmas e horas. Cada uma é feita uma vez e fica guardada.
 - **Nunca passa da franquia grátis:** aos 900 mil dos 1 milhão de letras do mês, volta à voz do navegador. É ela que fala também enquanto não
   houver chave ou se o Google falhar.
-- **Falando, só obedece à ordem de calar,** para não obedecer a si mesmo.
+- **Falando, só obedece à ordem de calar e a "desligar",** para não obedecer a si mesmo. Com a voz ligada, "pode parar" também cala.
