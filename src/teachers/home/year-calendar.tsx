@@ -69,7 +69,7 @@ export function marksIn(days: readonly string[]): Line[] {
   for (const day of days) {
     const line = lineOn(day);
     if (!line && isWeekend(day)) continue;
-    if (row && line && row.kind === line.kind && row.text === line.text) row.to = day;
+    if (line && row?.kind === line.kind && row.text === line.text) row.to = day;
     else {
       row = line;
       if (row) lines.push(row);
