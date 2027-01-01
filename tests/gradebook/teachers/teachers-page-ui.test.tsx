@@ -191,6 +191,49 @@ it('has the day the portal opens on each year still to come, and on the one it i
   await waitFor(() => expect(sent.at(-1)).toEqual({ operation: 'past-years', on: false }));
 });
 
+it('opens on both shifts, the morning and then the afternoon, each with its own rooms', async () => {
+  const [morning] = panel.classes;
+  panel = {
+    ...panel,
+    classes: [
+      { ...morning!, id: '3', code: '6C', shift: 'T', room: 1 },
+      { ...morning!, room: 1 },
+      // Two of the same shift in one room: these are together.
+      { ...morning!, id: '4', code: '7C', shift: 'T', room: 2, offers: [] },
+      { ...morning!, id: '5', code: '7D', shift: 'T', room: 2, offers: [] },
+    ],
+  };
+  const user = await open('turmas', 'Turno');
+  const rooms = () =>
+    [...document.querySelectorAll('.desk-group__label')].slice(1).map((one) => one.textContent);
+  const lines = () =>
+    within(screen.getByRole('table', { name: 'Turmas' }))
+      .getAllByRole('row')
+      .slice(1)
+      .map((line) => line.querySelector('th')!.textContent);
+  const roomOne = () =>
+    screen
+      .getAllByText('Sala 1', { selector: 'small' })
+      .map((room) => room.parentElement!.textContent);
+  expect(screen.getByRole('tab', { name: 'Todos' }).getAttribute('aria-selected')).toBe('true');
+  expect(rooms()).toEqual(['Salas da manhã', 'Salas da tarde']);
+  expect(lines()).toEqual(['Manhã', '6A', 'Tarde', '6C', '7C', '7D']);
+  // The same room in the two shifts is not two classes together.
+  expect(roomOne()).toEqual(['Sala 16A', 'Sala 16C']);
+  const together = screen.getByText('Turmas sem sala ou juntas').closest('li')!;
+  expect(together.querySelector('strong')!.textContent).toBe('2');
+
+  await pick(user, /Sala do 6C/u, 'Sala 3');
+  expect(sent).toEqual([{ operation: 'room', classId: '3', room: 3 }]);
+
+  await user.click(screen.getByRole('tab', { name: 'Tarde' }));
+  expect(rooms()).toEqual(['Salas da tarde']);
+  expect(lines()).toEqual(['Tarde', '6C', '7C', '7D']);
+  expect(roomOne()).toEqual(['Sala 16C']);
+  // The numbers are of the whole school, whatever is shown.
+  expect(together.querySelector('strong')!.textContent).toBe('2');
+});
+
 it('has no deadlines in a year of workbooks: they would do nothing', async () => {
   panel = { ...panel, source: 'planilhas' };
   await open('lancamento', 'Notas de 2027');
