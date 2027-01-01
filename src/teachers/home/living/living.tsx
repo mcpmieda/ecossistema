@@ -17,8 +17,11 @@ export type Act = {
   line: string;
   under: ReactNode;
 };
-/** How wide each giant letter is, in ems of its own size. */
-const LETTER_EMS = 0.65;
+/** How wide each of the giant letters is, in ems of its own size: of a digit, of a comma and of any other. */
+const emsIn = (letter: string) => {
+  if (/\d/u.test(letter)) return 0.6;
+  return letter === ',' ? 0.3 : 0.74;
+};
 /** Who stands before the letters, from the middle to the sides. */
 const IN_FRONT = 5;
 const ORDER = [3, 2, 4, 1, 5];
@@ -64,7 +67,11 @@ export function Living({ act, light }: Readonly<{ act: Act; light: Light }>) {
           >
             <div
               className="th-set"
-              style={{ '--ems': one.big.length * LETTER_EMS } as CSSProperties}
+              style={
+                {
+                  '--ems': [...one.big].reduce((all, letter) => all + emsIn(letter), 0),
+                } as CSSProperties
+              }
             >
               <b className="th-big" aria-hidden="true">
                 {one.big}

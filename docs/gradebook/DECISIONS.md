@@ -4744,3 +4744,16 @@ Professor pela líder em 01/01/2027.
 
 - **Outro trimestre ou "Ano": a sala fica parada.** Mudam as cores, os números e a régua. Antes ela sumia, voltava e dava o zoom de quem entra.
 - **Outra turma:** a letra grande, a sala e as fotos continuam entrando como antes.
+
+## BN-DEC-220 - A resposta do robô vira um painel
+
+**Responsável, 01/01/2027:** "mais detalhes nessas telas dinâmicas, e o texto do robô deve aparecer na página dinâmica, de forma dinâmica, como
+se fosse um 'guia' da resposta dele. Não um texto cru na página, mas separado e bem distribuído em cada parte da informação, como se fosse um
+dashboard. Isso é para todos os tipos de pedidos possíveis que eu fizer aqui. Não é regra fixa." E: "nessa tela, o número está atrás demais dos
+cartões." Completa a BN-DEC-194.
+
+- **A frase fica junto da informação de que fala:** uma no número, uma na lista, uma em cada gráfico. O balão não repete.
+- **O que aparece depende da pergunta,** e só aparece o que tem algo a dizer.
+- **A conta é sempre da página, de graça.** A IA só dá a frase, e só quando a pergunta já foi a ela: nenhum pedido a mais.
+- **O pedido seguinte muda a mesma página:** "fale sobre eles" abre os detalhes de cada aluno ali.
+- **O número grande nunca é coberto pelas fotos,** em nenhuma tela.

@@ -24,6 +24,8 @@ const NOTHING: Kept = {
   year: 0,
   term: 1,
   look: USUAL,
+  room: null,
+  into: null,
   id: 0,
   isOut: false,
 };
@@ -72,7 +74,13 @@ export type Wrote = {
   going: Promise<string | null> | null;
 };
 
-type Blank = Pick<Sheet, 'about' | 'term'> & { text: string; of: LessonKindV1 };
+/** Whose a new one is, and where it goes. */
+export type Asked = Pick<Sheet, 'about' | 'term' | 'room' | 'into'>;
+/** A new one, or a change in what is there. The title is as it is to be, whatever Claude would call it. */
+export type Ask = { isSpoken: boolean; title?: string | null } & (
+  { isNew: false } | { isNew: true; its: Asked }
+);
+type Blank = Asked & { text: string; of: LessonKindV1 };
 /** The sheet the robot writes for a lesson, and what the teacher does to it. It stays on this device until they close
  * it. */
 export function useLesson() {
@@ -205,24 +213,8 @@ export function useLesson() {
     now: () => ({ ...latest.current, filed: filed.current.get(latest.current.id) ?? null }),
     /** Asks for a new one, for the class `about`, or for a change in what is there. Another request takes the place of
      * the one that was being written. */
-    async ask(
-      text: string,
-      {
-        isSpoken,
-        about,
-        term,
-        isNew,
-        title = null,
-      }: {
-        isSpoken: boolean;
-        about: string | null;
-        /** The trimester in sight. */
-        term: number;
-        isNew: boolean;
-        /** As it is to be, whatever Claude would call it. */
-        title?: string | null;
-      },
-    ): Promise<Wrote> {
+    async ask(text: string, { isSpoken, title = null, ...how }: Ask): Promise<Wrote> {
+      const { isNew } = how;
       const was = waiting.current ?? latest.current;
       leave();
       // What was changed by hand in the one that goes away is not left behind.
@@ -233,7 +225,7 @@ export function useLesson() {
       call.current = own;
       waiting.current = was;
       const { year } = SCHOOL;
-      const start = isNew ? { ...NOTHING, about, year, term, id: Date.now() } : was;
+      const start = how.isNew ? { ...NOTHING, ...how.its, year, id: Date.now() } : was;
       turn(start);
       setChanged(null);
       setIsWriting(true);
@@ -281,13 +273,13 @@ export function useLesson() {
       };
     },
     /** A new one with its title alone, for the teacher to write in, with nothing asked of Claude. */
-    begin({ text, of, about, term }: Blank): Wrote {
+    begin({ text, of, ...asked }: Blank): Wrote {
       const was = waiting.current ?? latest.current;
       leave();
       if (isBehind.current && filed.current.has(was.id)) void save();
       if (was.sheet.length) remember(was);
       const title = { id: 1, piece: { is: 'title', text, of } } as const;
-      turn({ ...NOTHING, about, year: SCHOOL.year, term, id: Date.now(), sheet: [title] });
+      turn({ ...NOTHING, ...asked, year: SCHOOL.year, id: Date.now(), sheet: [title] });
       const going = SCHOOL.cloud ? save() : null;
       return { line: 'Só o cabeçalho, com a folha em branco.', isDone: true, cost: 0, going };
     },

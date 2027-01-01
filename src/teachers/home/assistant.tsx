@@ -120,7 +120,8 @@ import type { Picture } from './papers/photo';
 import type { Place } from './papers/where';
 import { isInFront, Pointing, usePointing } from './pointing';
 import { headlineOf, type Draws } from './living/drawn';
-import { actionNow, openAnswer, shownNow, useAnswer } from './living/steps';
+import { isOfIt, wantsMore } from './living/guide';
+import { actionNow, openAnswer, shownNow, tellBesides, useAnswer } from './living/steps';
 import { nextIn } from './lesson/folder';
 import { laidOut, passesOne, type Look } from './lesson/paper';
 import { isBlank, keyIn, lessonIn, lookIn } from './lesson/said';
@@ -137,7 +138,7 @@ import {
   type Graded,
   type Of,
 } from './lesson/titles';
-import type { Lesson } from './lesson/use-lesson';
+import type { Ask, Lesson } from './lesson/use-lesson';
 import { bringInSight, closeFront, go, moveIn, pageBack, type Move } from './moves';
 import { toldOfPage, type OnPage } from './on-page';
 import { press, pressIn, type Pressed } from './press';
@@ -357,6 +358,8 @@ type Answer = {
   stays?: boolean;
   /** All of the answer is the line: it waits for whoever asked to read it and go on. */
   read?: boolean;
+  /** It goes once it is read, also with ways to go on: over a document it would cover it. */
+  isBrief?: boolean;
   /** Where on the page it is, for the robot to show. */
   at?: readonly string[];
   /** The classes whose rooms are lit in the school while it is told. */
@@ -541,12 +544,13 @@ type Read = {
 /** Something to be written for a lesson, without its title. */
 type Untitled = {
   text: string;
-  how: { isSpoken: boolean; isNew: boolean; about: string | null };
+  how: Extract<Ask, { isNew: true }>;
   kind: Graded;
   of: Of;
 };
 const WHICH_TITLE = 'Qual é o título?';
 const WHICH_NUMBER = 'Qual é o número da atividade?';
+const PASSES_ONE = 'No papel, passa de uma folha.';
 const WHICH_OF_TWO = 'É a coluna da nota ou a folha para imprimir?';
 /** A new activity with nothing said of it. */
 const NEW_WORK: ActionV1<'activity'> = {
@@ -788,6 +792,9 @@ function toldSheet({ target, part, marks, unsure, doubts, lost }: Sheet): string
     .join(' ');
 }
 
+/** Whether the answer is the page of one student, with all there is of them. */
+const isOfOne = (action: ReturnType<typeof actionNow>): action is ActionV1<'student'> =>
+  action?.do === 'student' && action.who.length === 1;
 export function useAssistant({
   grades,
   group,
@@ -1185,11 +1192,13 @@ export function useAssistant({
     isInstead = false,
   }: Pick<Made, 'spoken' | 'isInstead'> = {}): Begun => {
     const isAsked = (answer.cards?.length ?? 0) > 0 && answer.line.endsWith('?');
+    const folder = filesHand()?.folder() ?? null;
     const now = momentNow(
       {
         known,
         page,
         student,
+        folder,
         waits: [
           ['grades', waits(latest.current)],
           ['activity', work.draft !== null],
@@ -1202,7 +1211,7 @@ export function useAssistant({
     const first = isInstead ? begun.current : null;
     begun.current = {
       moment: { ...now, at: first?.moment.at ?? now.at },
-      was: first?.was ?? { known, page, talk: talkBefore() },
+      was: first?.was ?? { known, page, talk: talkBefore(), names: folder?.names },
     };
     return { ...begun.current, at: performance.now() };
   };
@@ -1268,6 +1277,16 @@ export function useAssistant({
     remember(text, did, line);
     return cameOf(line, read, true);
   };
+  /** What is written of the answer in sight goes to its page, each thing where it is of. */
+  const besidesOf = (text: string, { line, says }: Reading, read: Read): Came | null => {
+    const isOfPage = read.did?.do === 'say' && page === 'resposta' && !waits(latest.current);
+    if (!isOfPage || !isOfIt(line, text, shownNow())) return null;
+    tellBesides({ line });
+    bringInSight('.la .th-scene[data-state="in"] .th-info');
+    setAnswer({ ...REST, says: says ?? { say: 'shown' } });
+    remember(text, read.did, line);
+    return cameOf(line, read, true);
+  };
   /** Does what was read of a request, or says why it cannot. */
   const settle = (text: string, { aim, heard }: Hearing, read: Read): Came => {
     const { target, said } = heard;
@@ -1291,7 +1310,7 @@ export function useAssistant({
     if (ofWork) return ofWork;
     const isElsewhere = (its.rooms !== undefined && page !== 'escola') || its.plan !== undefined;
     if (did && isElsewhere && waits(latest.current)) return askFirst(text, did, its, read);
-    const asks = seatsOf(text, its, read) ?? manyOf(text, its, read);
+    const asks = seatsOf(text, its, read) ?? manyOf(text, its, read) ?? besidesOf(text, its, read);
     if (asks) return asks;
     const told = tellHeld(its, aim, heard.clean);
     if (told !== null) {
@@ -1881,7 +1900,7 @@ export function useAssistant({
   const spokenOf = (isInstead = false) => {
     const inPage = page === 'resposta' ? actionNow() : undefined;
     return {
-      there: inPage?.do === 'student' ? inPage : null,
+      there: isOfOne(inPage) ? inPage : null,
       before: (isInstead ? eve.current.talk : talk.current).map(({ did }) => did).reverse(),
     };
   };
@@ -2004,6 +2023,12 @@ export function useAssistant({
   const isOfNewWork = (text: string): boolean =>
     (work.draft && replyIn(text, known, work.draft) !== null) ||
     workIn([text], known, work.draft) !== null;
+  /** More is asked of everybody in the answer that is on the page. Of one student it is all there. */
+  const isForMore = (text: string): boolean =>
+    page === 'resposta' &&
+    !waits(latest.current) &&
+    !isOfOne(actionNow()) &&
+    wantsMore(fluent(text));
   /** What needs nothing else to be obeyed, or is only to be seen. */
   const readAtOnce = (text: string, isInstead: boolean): LiveRead | null => {
     const wanted = bare(fluent(text));
@@ -2011,6 +2036,7 @@ export function useAssistant({
     if (move) return { ...ANSWERED, isFree: true, what: JSON.stringify(move) };
     const button = work.isOpen() ? null : pressIn(wanted);
     if (button) return { ...ANSWERED, isFree: true, what: button };
+    if (isForMore(text)) return { ...ANSWERED, isFree: true, what: 'detalhes' };
     if (says(SHORTS, wanted)) return { ...ANSWERED, isFree: says(SHUT, wanted), what: wanted };
     const now = awaited();
     if (now && isToSave(text, true, known, now)) return { ...ANSWERED, what: 'grava' };
@@ -2109,8 +2135,8 @@ export function useAssistant({
       written,
       answered: Math.round(performance.now() - at),
     } as const;
-    // The answer is there already: why the page did not know it is looked into while nobody waits. The files are not its.
-    const isToLearn = told.by !== 'page' && !file && page !== 'nuvem';
+    // The answer is there already: why the page did not know it is looked into while nobody waits.
+    const isToLearn = told.by !== 'page' && !file;
     after.begin(async (signal, before) => {
       const read = isToLearn ? await whyNot(text, was, signal).catch(() => null) : null;
       const told = { ...kept, moment: { ...moment, read }, instead: before && (await before) };
@@ -2201,33 +2227,32 @@ export function useAssistant({
     note(line, 'show', true);
     return cameOf(line, UNREAD, true);
   };
+  /** Only the paper, when nothing is to be written in it; null when it is for Claude. */
+  const blankOf = (text: string, how: Ask) => {
+    const of = isBlank(text) ? gradedIn(text) : null;
+    if (!of || !how.isNew) return null;
+    const title = how.title ?? (of === 'test' ? 'AVALIAÇÃO' : 'ATIVIDADE');
+    return lesson.begin({ text: title, of, ...how.its });
+  };
   /** Writes for a lesson, or changes what is written, and shows it as it comes. */
-  const writeLesson = async (
-    text: string,
-    how: { isSpoken: boolean; isNew: boolean; about: string | null; title?: string | null },
-  ): Promise<Came> => {
+  const writeLesson = async (text: string, how: Ask): Promise<Came> => {
     untitled.current = null;
     close();
     goToHashV1('#folha');
     setAnswer({ kind: 'reading', line: 'Escrevendo', of: 'na folha' });
     const passed = !how.isNew && passesOne(lesson.now());
-    const term = termOf(group.id).id;
-    const of = how.isNew && isBlank(text) ? gradedIn(text) : null;
-    const title = how.title ?? (of === 'test' ? 'AVALIAÇÃO' : 'ATIVIDADE');
-    const wrote = of
-      ? lesson.begin({ text: title, of, about: how.about, term })
-      : await lesson.ask(text, { ...how, term });
-    const { line: said, isDone, cost, going } = wrote;
+    const blank = blankOf(text, how);
+    const { line: said, isDone, cost, going } = blank ?? (await lesson.ask(text, how));
     // Told once: it is the teacher's to save the paper, or to leave the room.
     const passes = isDone && !passed && passesOne(lesson.now());
-    const line = [said, passes && 'No papel, passa de uma folha.'].filter(Boolean).join(' ');
+    const line = [said, passes && PASSES_ONE].filter(Boolean).join(' ');
     const act = async () => layOut({ columns: null, space: 'tight' });
     const cards = passes ? [{ label: 'Faz caber em uma folha', action: null, act }] : undefined;
     if (line)
       setAnswer({ kind: isDone ? 'said' : 'failed', line, mood: 'show', read: true, cards });
     else rest();
     if (going) void tellFiled(going, line, cards);
-    const by = (of && 'page') || (cost ? 'claude' : 'nobody');
+    const by = (blank && 'page') || (cost ? 'claude' : 'nobody');
     return { ...cameOf(line, { ...UNREAD, cost }, isDone), by };
   };
   /** What was written went to the Nuvem too: where it is, with the way back and the column of its grade; or why not. */
@@ -2264,17 +2289,21 @@ export function useAssistant({
             },
           ]
         : [];
-    const where = why ? `Não salvei na Nuvem. ${why}` : `Está na Nuvem, em ${filed?.place}.`;
-    const told = [line, where].filter(Boolean).join(' ');
+    const where = filed?.place.split(' › ').at(-1);
+    const said = cards.length ? PASSES_ONE : 'Pronto.';
+    const told = why
+      ? `${line} Não salvei na Nuvem. ${why}`
+      : `${said} Está na Nuvem, em ${where}.`;
     const action = entry ? undoing(entry) : undefined;
-    // Another thing may have been asked since.
+    // What was said before it may be over by now; another thing that was asked since is not.
     setAnswer((now) =>
-      now.line === line && now.kind !== 'reading'
+      now.kind === 'rest' || (now.line === line && now.kind !== 'reading')
         ? {
             kind: 'said',
-            line: told,
+            line: told.trim(),
             mood: 'show',
             read: true,
+            isBrief: !why,
             action,
             cards: [...cards, ...column],
           }
@@ -2295,9 +2324,19 @@ export function useAssistant({
     const there = SCHOOL.classes.find(({ id }) => page === 'folha' && id === lesson.about);
     const isOf =
       named ?? SCHOOL.classes.find(({ label }) => label === labels[0]) ?? (inSight ? group : there);
-    const how = { isSpoken, isNew: true, about: isOf?.id ?? null };
     const its = isOf ?? group;
-    const of = { group: its, term: termOf(group.id).id, rooms: roomsOf(labels, its) };
+    const term = termOf(group.id).id;
+    const of = { group: its, term, rooms: roomsOf(labels, its) };
+    // At the top of the Nuvem no folder was chosen, and in one of everybody a test is seen by all.
+    const folder = page === 'nuvem' ? filesHand()?.folder() : null;
+    const isInto = folder && folder.isOwn && folder.trail.ids.length > 0;
+    const into = isInto ? { at: folder.trail, place: folder.place } : null;
+    const room = labels.length === 1 ? labels[0]! : null;
+    const how = {
+      isSpoken,
+      isNew: true,
+      its: { about: isOf?.id ?? null, term, room, into },
+    } as const;
     const title = kind && titleIn(text, of);
     if (!kind || title) return writeLesson(text, { ...how, title });
     const own = { text, how, kind, of };
@@ -2327,7 +2366,7 @@ export function useAssistant({
         act: () => writeLesson(text, { ...how, title: titleOf({ kind: 'test' }, of) }),
       };
       const label = next ? `${roman(next)} atividade ${when}` : 'Próxima atividade';
-      const activity = { label, action: null, act: writeNext };
+      const activity = { id: 'next', label, action: null, act: writeNext };
       // First the one of what was asked.
       return asked(WHICH_TITLE, kind === 'test' ? [test, activity] : [activity, test]);
     };
@@ -2366,7 +2405,7 @@ export function useAssistant({
       if (of) return beginLesson(text, isSpoken, of === 'test' || of === 'activity' ? of : null);
       // With no sheet there is nothing to change: it is a new one.
       return lesson.isOpen()
-        ? writeLesson(text, { isSpoken, isNew: false, about: lesson.about })
+        ? writeLesson(text, { isSpoken, isNew: false })
         : beginLesson(text, isSpoken);
     };
     const came = await write();
@@ -2386,10 +2425,10 @@ export function useAssistant({
   };
   /** Something new to be written or, with a title alone on the page, what goes under it; null when it is neither. */
   const newSheet = (text: string, isSpoken: boolean): Came | Promise<Came> | null => {
-    const asked = lessonIn(text);
+    const asked = lessonIn(text, page === 'nuvem');
     if (!asked) return null;
     const isBare = page === 'folha' && lesson.now().sheet.length === 1 && !isBlank(text);
-    if (isBare) return writeLesson(text, { isSpoken, isNew: false, about: lesson.about });
+    if (isBare) return writeLesson(text, { isSpoken, isNew: false });
     return asked === 'sheet' ? beginLesson(text, isSpoken) : askWhich(text, isSpoken);
   };
   /** A request to write for a lesson or, with the sheet open, to change it; null when it is of something else. */
@@ -2412,7 +2451,7 @@ export function useAssistant({
       void lesson.undo().then((why) => why && note(`Desfiz, mas na Nuvem ficou. ${why}`, 'back'));
     } else if (says(SHUT, wanted)) pageBack();
     else if (says([...HELLO, ...THANKS], wanted) || readLive(text).isClear) return null;
-    else return writeLesson(text, { isSpoken, isNew: false, about: lesson.about });
+    else return writeLesson(text, { isSpoken, isNew: false });
     return cameOf('', UNREAD, true);
   };
   /** What is written: the file that is open is first, and then the sheet. */
@@ -2459,6 +2498,14 @@ export function useAssistant({
     else eve.current = { talk: talk.current, isTold, at: location.hash };
     const taken = async () => {
       const isSaid = !made.action && !made.isCard;
+      if (isSaid && isForMore(text)) {
+        const told = 'Os detalhes de cada um estão na página.';
+        tellBesides({ isWhole: true });
+        bringInSight('.la-blocks[data-state="in"] .la-card');
+        setAnswer({ ...REST, says: { say: 'shown' } });
+        remember(text, actionNow() ?? null, told);
+        return cameOf(told, UNREAD, true);
+      }
       const read = isSaid ? readAs(text, made.isInstead) : null;
       const { text: said, line } = read ?? { text, line: undefined };
       if (!said) return notIt(past);
@@ -2745,7 +2792,7 @@ export function useAssistant({
     /** A change in the sheet of a lesson, by a touch on it. */
     askLesson: (text: string) =>
       void ask(text, {
-        act: () => writeLesson(text, { isSpoken: false, isNew: false, about: lesson.about }),
+        act: () => writeLesson(text, { isSpoken: false, isNew: false }),
       }),
     has,
     fix,
@@ -3101,8 +3148,10 @@ const waitingRow = (
   );
 };
 /** What tells that it ends by itself: in the corner all but what asks, for the sheet to be seen again. */
-const leaves = ({ kind, line, notice, cards, stays, read }: Answer, isInCorner: boolean) => {
+const leaves = (answer: Answer, isInCorner: boolean) => {
+  const { kind, line, notice, cards, stays, read, isBrief } = answer;
   if (notice) return false;
+  if (isBrief) return true;
   if (isInCorner) return !cards?.length && !line.endsWith('?');
   return kind === 'said' && !stays && !read;
 };
@@ -3141,7 +3190,7 @@ const saidRow = ({ answer, close, rest, ask }: Assistant, isInCorner: boolean): 
       {cards.length ? (
         <div className="ta-cards" data-asks={line.endsWith('?')}>
           {cards.map((card) => (
-            <Button key={card.label} onPress={() => void ask(...requestOf(card))}>
+            <Button key={card.id ?? card.label} onPress={() => void ask(...requestOf(card))}>
               {card.label}
             </Button>
           ))}

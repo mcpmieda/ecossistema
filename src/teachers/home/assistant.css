@@ -512,6 +512,23 @@
   min-height: 42px;
   border-radius: 12px;
 }
+/* What it says is over what may be done, which is in one row: it covers little of the document. */
+.ta[data-corner='true'] .ta-answer > div:has(> .ta-cards[data-asks='false']) {
+  > p {
+    flex-basis: calc(100% - 52px);
+  }
+  > .button--ghost {
+    order: 1;
+  }
+  > .ta-cards {
+    flex: none;
+    order: 2;
+    padding-right: 0;
+  }
+  > .button--secondary {
+    order: 3;
+  }
+}
 /* What is done at once is not told before it is done. */
 .ta[data-corner='true'][data-reading='true'] .ta-answer > div {
   animation-delay: 0.4s;

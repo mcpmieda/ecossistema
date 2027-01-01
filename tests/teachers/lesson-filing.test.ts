@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import './invented-school';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { LessonPieceV1 } from '../../shared/teachers/lesson-sheet-v1';
+import { seePasts } from '../../src/teachers/cloud/past';
 import type { Filed, Sheet } from '../../src/teachers/home/lesson/filing';
 import { file, takeOut, whyNotFiled } from '../../src/teachers/home/lesson/filing';
 import { USUAL } from '../../src/teachers/home/lesson/paper';
@@ -42,6 +43,8 @@ const sheetOf = (title = TITLE, asks: LessonPieceV1 = question): Sheet => ({
   year: SCHOOL.year,
   term: 1,
   look: USUAL,
+  room: null,
+  into: null,
 });
 const YEAR = `ATIVIDADES ${SCHOOL.year}`;
 /** Files it, and gives where. */
@@ -77,6 +80,28 @@ describe('the sheet in the Nuvem', () => {
       `${NAME} 1.docx`,
       `GABARITO - ${NAME} 1.docx`,
     ]);
+  });
+  it('goes to the folder that was open, whatever the trimester of its title', async () => {
+    const id = NUVEM.add('top', 'Provas');
+    const into = { at: { from: 'meus', ids: [id] }, place: 'Provas' };
+    const first = await filed({ ...sheetOf(), into });
+    expect(first.place).toBe('Provas');
+    const title = 'II ATIVIDADE DE ARTE DO III TRIMESTRE – 6º ANO';
+    await filed({ ...sheetOf(title), into }, first);
+    expect(NUVEM.all()).toEqual([
+      `Provas/${title.replace('–', '-')}.docx`,
+      `Provas/GABARITO - ${title.replace('–', '-')}.docx`,
+    ]);
+    expect(NUVEM.asked).not.toContain('move');
+  });
+  it('tells the list of files that is open, as it goes there and as it comes out', async () => {
+    const onChanged = vi.fn();
+    seePasts({ onThere: () => undefined, onNamed: () => undefined, onChanged });
+    const its = await filed(sheetOf());
+    expect(onChanged).toHaveBeenCalledTimes(1);
+    await takeOut(its);
+    expect(onChanged).toHaveBeenCalledTimes(2);
+    seePasts(null);
   });
   it('goes over what it wrote, and only in the file that changes', async () => {
     const first = await filed(sheetOf());

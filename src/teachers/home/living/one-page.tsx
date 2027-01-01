@@ -2,10 +2,13 @@ import type { CSSProperties, ReactNode } from 'react';
 import { pointsText, type Mark } from '../../school';
 import { subjectName } from '../../subjects';
 import { movedLine } from '../changes';
-import { endTold } from '../measures';
+import { endTold, many } from '../measures';
 import { MANY_ABSENCES, outlook } from '../standing';
+import { Tile } from './board';
+import type { Guide } from './guide';
 import { Portraits, type Act } from './living';
 import type { OfSubject } from './one';
+import { sayingOf } from './pieces';
 
 const markText = (mark: Mark) => {
   if (mark === null) return '–';
@@ -25,8 +28,9 @@ const placeText = (behind: number, others: number) => {
   return behind ? `À frente de ${behind} dos ${others} colegas` : 'O menor aproveitamento da turma';
 };
 const absencesText = (absences: number | null) => {
-  if (absences === null) return 'Ainda não chegaram';
-  return absences >= MANY_ABSENCES ? 'no mês: vale uma conversa' : 'no mês';
+  if (absences === null) return 'As faltas do mês ainda não chegaram.';
+  if (!absences) return 'Nenhuma falta no mês.';
+  return `${many(absences, 'falta')} no mês${absences >= MANY_ABSENCES ? ': vale uma conversa' : ''}.`;
 };
 
 /** The grades of the trimester, one under the other, each for what it is worth. */
@@ -47,124 +51,124 @@ function Marks({ of }: Readonly<{ of: OfSubject }>) {
 /** The three trimesters side by side, each as full as it is, with the least to pass marked. */
 function Year({ of }: Readonly<{ of: OfSubject }>) {
   return (
-    <>
-      <ol className="la-year">
-        {of.year.map(({ id, sum, level, max, min, isAhead }) => (
-          <li
-            key={id}
-            data-ahead={isAhead}
-            data-level={level}
-            style={{ '--share': (sum ?? 0) / max, '--least': min / max } as CSSProperties}
-          >
-            <b>{sum === null ? '–' : pointsText(sum)}</b>
-            <i />
-            <span>{id}º tri</span>
-          </li>
-        ))}
-      </ol>
-      <p>{yearText(of)}</p>
-    </>
+    <ol className="la-year">
+      {of.year.map(({ id, sum, level, max, min, isAhead }) => (
+        <li
+          key={id}
+          data-ahead={isAhead}
+          data-level={level}
+          style={{ '--share': (sum ?? 0) / max, '--least': min / max } as CSSProperties}
+        >
+          <b>{sum === null ? '–' : pointsText(sum)}</b>
+          <i />
+          <span>{id}º tri</span>
+        </li>
+      ))}
+    </ol>
   );
 }
+const lineText = ({ line }: Pick<OfSubject, 'line'>) =>
+  !line || line.at < 0 ? 'Ainda sem nota' : placeText(line.at, line.shares.length - 1);
 /** Everybody in the class from the least to the most, and this one among them. */
-export function Line({ line }: Readonly<Pick<OfSubject, 'line'>>) {
-  if (!line) return <p>Ainda sem nota.</p>;
-  const { shares, at } = line;
-  return (
-    <>
-      <div className="la-line" aria-hidden="true">
-        {shares.map(({ id, share, level }, index) => (
-          <i
-            key={id}
-            data-level={level}
-            data-own={index === at}
-            style={{ '--share': share / 100 } as CSSProperties}
-          />
-        ))}
-      </div>
-      <p>{at < 0 ? 'Ainda sem nota.' : placeText(at, shares.length - 1)}</p>
-    </>
-  );
-}
+const Shares = ({ line }: Readonly<Pick<OfSubject, 'line'>>) =>
+  line ? (
+    <div className="la-line" aria-hidden="true">
+      {line.shares.map(({ id, share, level }, index) => (
+        <i
+          key={id}
+          data-level={level}
+          data-own={index === line.at}
+          style={{ '--share': share / 100 } as CSSProperties}
+        />
+      ))}
+    </div>
+  ) : null;
+/** The same with what it says, in the card of a student. */
+export const Line = ({ line }: Readonly<Pick<OfSubject, 'line'>>) => (
+  <>
+    <Shares line={line} />
+    <p>{lineText({ line })}</p>
+  </>
+);
 
-/** One student on the stage and, under it, a card of each thing there is to know of them. */
-export function actOfOne(subjects: readonly OfSubject[], id: string, ways: ReactNode): Act {
+/** Where each thing that was written of them goes. */
+export const OF_ONE = ['absences', 'parts', 'terms', 'against'] as const;
+/** One student on the stage and, under it, a piece of each thing there is to know of them. */
+export function actOfOne(
+  subjects: readonly OfSubject[],
+  id: string,
+  ways: ReactNode,
+  { lead, pieces }: Guide,
+): Act {
   const [first] = subjects as [OfSubject];
   const { student, group, term, standing } = first;
   const { absences } = student;
   const several = subjects.length > 1;
-  const named = (of: OfSubject) =>
-    several ? <small>{subjectName(of.group.subject)}</small> : null;
+  const nameOf = (name: string, of: OfSubject) =>
+    several ? `${name}, ${subjectName(of.group.subject)}` : name;
   const look = { below: 'ajuda', passing: 'aula', none: 'escola' } as const;
   const moved = student.move ? movedLine(student, term) : '';
+  const say = (...some: (string | undefined)[]) => some.filter(Boolean).join(' ');
   return {
     id,
     look: look[standing.level],
     big: standing.sum === null ? group.label : pointsText(standing.sum),
     picture: <Portraits students={[student]} />,
     title: student.name,
-    line: `${group.label}, número ${student.number}. ${outlook(standing, term)}`,
+    line: `${group.label}, número ${student.number}. ${lead || outlook(standing, term)}`,
     under: (
-      <div className="la-tiles">
+      <>
         {/* The grades are of a trimester. */}
         {(term.year ? [] : subjects).map((of, at) => (
-          <section
-            key={of.group.id}
-            className="la-tile"
-            data-tile="marks"
-            style={{ '--at': at } as CSSProperties}
+          <Tile
+            key={`marks ${of.group.id}`}
+            id="marks"
+            name={nameOf(`Notas do ${term.name}`, of)}
+            say={say(pieces.parts, sayingOf(of.marks, []) || 'Ainda sem nota.')}
+            span={5}
+            at={at}
           >
-            <h3>
-              {several ? subjectName(of.group.subject) : 'Notas'}
-              <small>
-                {of.standing.sum === null
-                  ? term.name
-                  : `${pointsText(of.standing.sum)} de ${pointsText(of.term.max)} no ${term.name}`}
-              </small>
-            </h3>
             <Marks of={of} />
-          </section>
+          </Tile>
         ))}
         {subjects.map((of, at) => (
-          <section
-            key={of.group.id}
-            className="la-tile"
-            data-tile="year"
-            style={{ '--at': at + 2 } as CSSProperties}
+          <Tile
+            key={`year ${of.group.id}`}
+            id="year"
+            name={nameOf('No ano', of)}
+            say={say(pieces.terms, `${yearText(of)}.`)}
+            span={several || term.year ? 5 : 4}
+            at={at + 2}
           >
-            <h3>No ano {named(of)}</h3>
             <Year of={of} />
-          </section>
+          </Tile>
         ))}
-        <section
-          className="la-tile"
-          data-tile="absences"
-          data-level={(absences ?? 0) >= MANY_ABSENCES ? 'below' : undefined}
-          style={{ '--at': 4 } as CSSProperties}
+        <Tile
+          id="absences"
+          name="Faltas"
+          say={say(pieces.absences, absencesText(absences))}
+          span={3}
+          at={4}
         >
-          <h3>Faltas</h3>
-          <strong>{absences ?? '–'}</strong>
-          <p>{absencesText(absences)}</p>
-        </section>
+          <strong data-level={(absences ?? 0) >= MANY_ABSENCES ? 'below' : undefined}>
+            {absences ?? '–'}
+          </strong>
+        </Tile>
         {subjects.map((of, at) => (
-          <section
-            key={of.group.id}
-            className="la-tile"
-            data-tile="line"
-            style={{ '--at': at + 5 } as CSSProperties}
+          <Tile
+            key={`line ${of.group.id}`}
+            id="line"
+            name={nameOf('Na turma', of)}
+            say={say(pieces.against, `${lineText(of)}.`)}
+            span={moved ? 7 : 12}
+            at={at + 5}
           >
-            <h3>Na turma {named(of)}</h3>
-            <Line line={of.line} />
-          </section>
+            <Shares line={of.line} />
+          </Tile>
         ))}
-        {moved ? (
-          <section className="la-tile" data-tile="moved" style={{ '--at': 7 } as CSSProperties}>
-            <h3>Troca de turma</h3>
-            <p>{moved}</p>
-          </section>
-        ) : null}
+        {moved ? <Tile id="moved" name="Troca de turma" say={moved} span={5} at={7} /> : null}
         {ways}
-      </div>
+      </>
     ),
   };
 }

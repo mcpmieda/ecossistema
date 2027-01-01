@@ -39,6 +39,8 @@ describe('the title of the school', () => {
     ['cria a avaliação paralela', 'AVALIAÇÃO PARALELA DE ARTE DO II TRIMESTRE – 6º ANO'],
     ['faz uma prova chamada Folclore brasileiro, dez questões', 'Folclore brasileiro'],
     ['uma atividade com o título "Cores e formas"', 'Cores e formas'],
+    ['cria uma atividade chamada Vírgula com três questões sobre uso da vírgula', 'Vírgula'],
+    ['faz uma prova chamada Cores do Brasil para o 6C', 'Cores do Brasil'],
   ])('%s', (text, title) => expect(titleIn(text, of)).toBe(title));
   it.each([
     'faz uma atividade sobre o folclore, cinco questões',
