@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { PT_BR_COLLATOR_V1 } from '../../../shared/locale-format-v1';
 import { SCHOOL, type SchoolClass, type Student } from '../school';
-import { REFUSALS, saveChange } from '../server';
+import { PortalAwayError, REFUSALS, saveChange } from '../server';
 import { deviceOwner, deviceStore, keepIn } from './device';
 import { together } from './measures';
 import { desksOf } from './plans';
@@ -120,10 +120,19 @@ export const isSame = (one: Seating | Arrangement, other: Seating | Arrangement)
   JSON.stringify(one) === JSON.stringify(other);
 /** A moment without another change saves the map. */
 const PAUSE_MS = 900;
+/** What did not go, with the internet there, goes again by itself. */
+const AGAIN_MS = 20_000;
 /** The changes to go back on, with the one that is there. */
 const KEPT = 30;
-const OFFLINE = 'Sem internet: o mapa está guardado neste aparelho e vai quando ela voltar.';
 const LATE = 'O mapa desta turma mudou em outro lugar: o que esperava neste aparelho não entrou.';
+
+/** Why a map did not go, and what becomes of it. */
+function awayTold(cause: unknown): string {
+  let why = 'A escola não respondeu';
+  if (cause instanceof PortalAwayError && cause.status === 429) why = 'Muita coisa ao mesmo tempo';
+  if (!navigator.onLine) why = 'Sem internet';
+  return `${why}: o mapa está guardado neste aparelho e vai sozinho.`;
+}
 
 const keptName = (classId: string) => `carteiras ${deviceOwner()} ${classId}`;
 function openKept(): Record<string, Arranged> {
@@ -150,6 +159,7 @@ export function useSeating({ classId, room, seats }: SchoolClass, students: read
   /** Why the last change of a class is not in the school. */
   const [trouble, setTrouble] = useState<{ classId: string; line: string } | null>(null);
   const timers = useRef(new Map<string, number>());
+  const later = useRef(0);
   const inSchool = { seats: seated(seats, students, desks), sharing: [] };
   const order = { seats: seated([], students, desks), sharing: [] };
   const mine = maps[classId];
@@ -162,7 +172,13 @@ export function useSeating({ classId, room, seats }: SchoolClass, students: read
   /** Of any class: the answer may come, and the internet may be back, with another one open. */
   const save = async (of: string, next: Seating) => {
     const { id } = SCHOOL.classes.find((group) => group.classId === of)!;
-    const answer = await saveChange({ operation: 'seats', id, seats: next }).catch(() => null);
+    let why: unknown;
+    const answer = await saveChange({ operation: 'seats', id, seats: next }).catch(
+      (cause: unknown) => {
+        why = cause;
+        return null;
+      },
+    );
     const isSaved = answer?.state === 'saved';
     if (isSaved) for (const group of SCHOOL.classes) if (group.classId === of) group.seats = next;
     setMaps(({ [of]: shown, ...others }) => {
@@ -173,8 +189,13 @@ export function useSeating({ classId, room, seats }: SchoolClass, students: read
       const isUnsent = !isSame(shown.now, { seats: next, sharing: [] });
       return { ...others, [of]: { ...shown, over: next, isUnsent } };
     });
-    const why = answer?.state === 'refused' ? REFUSALS[answer.reason] : OFFLINE;
-    setTrouble(isSaved ? null : { classId: of, line: why });
+    const isRefused = answer?.state === 'refused';
+    const line = isRefused ? REFUSALS[answer.reason] : awayTold(why);
+    setTrouble(isSaved ? null : { classId: of, line });
+    if (!isSaved && !isRefused) {
+      clearTimeout(later.current);
+      later.current = window.setTimeout(() => latest.current(), AGAIN_MS);
+    }
     return isSaved;
   };
   const show = (next: Arrangement, kept: readonly Arrangement[]) => {
@@ -203,7 +224,10 @@ export function useSeating({ classId, room, seats }: SchoolClass, students: read
     const retry = () => latest.current();
     retry();
     addEventListener('online', retry);
-    return () => removeEventListener('online', retry);
+    return () => {
+      removeEventListener('online', retry);
+      clearTimeout(later.current);
+    };
   }, []);
   const isLate = isBehind && mine.isUnsent;
   useEffect(() => {

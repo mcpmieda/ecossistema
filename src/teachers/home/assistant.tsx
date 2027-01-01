@@ -928,6 +928,13 @@ export function useAssistant({
     work.isOpen()
       ? null
       : moveIn(wanted, () => listener(known, true).listen(wanted).said.masked.includes('{'));
+  /** The page goes where Claude understood, with nothing to say of it. */
+  const moved = (move: Move, read: Read): Came => {
+    rest();
+    if (move.to === 'close') shut();
+    else go(move);
+    return cameOf('', read, true);
+  };
   /** What is in sight is undone first: it may not be a grade. */
   const goBack = () => {
     if (answer.action?.label === UNDO) return answer.action.act();
@@ -1169,7 +1176,7 @@ export function useAssistant({
       return came ?? cameOf('', UNREAD, false);
     }
     const back = await save(to);
-    if (!back) return fail('Não consegui mudar os lugares agora. Tente de novo.', UNREAD, true);
+    if (!back) return fail('Os lugares não foram gravados. Veja o aviso no mapa.', UNREAD, true);
     const isStill = () => isSame(to, here.current.seating);
     const entry = notebook.add({
       what: `a mudança de lugares do ${action.class}`,
@@ -1181,8 +1188,7 @@ export function useAssistant({
         }
         // The map undoes its own last change, which by now is not this one.
         here.current.onOpen({ group: asked, page: 'mapa' });
-        const line = `Para voltar atrás, use o Desfazer do mapa do ${action.class}.`;
-        return { line };
+        return { line: `Para voltar atrás, use o Desfazer do mapa do ${action.class}.` };
       },
     });
     setAnswer({
@@ -1314,12 +1320,7 @@ export function useAssistant({
     if (found.asked && 'left' in found.asked) setLeft(found.asked.left);
     const ways = { ...hearing, others };
     if (is === 'doubt') return offer(doubtOf(hearing), text, ways);
-    if (found.did?.do === 'move') {
-      rest();
-      if (found.did.to === 'close') shut();
-      else go(found.did);
-      return cameOf('', found, true);
-    }
+    if (found.did?.do === 'move') return moved(found.did, found);
     const came = settle(text.trim(), hearing, openedAgain(found));
     if (brings) bringInSight(brings);
     if (is !== 'guess' || !came.isDone) return came;
@@ -1713,7 +1714,8 @@ export function useAssistant({
     const name = whoIsIt(isInstead);
     const named = (words: string) => (name ? withName(words, name) : words);
     const last = lastSaid(own.text);
-    const near = own.hearing && nearestOf(own.hearing.heard);
+    // A class that only sounds like it is asked about, and what else was heard may be the one.
+    const near = own.hearing?.is === 'sure' ? nearestOf(own.hearing.heard) : null;
     const others = new Set([named(own.text), last, named(last), near ?? '']);
     for (const words of others) {
       const its = words && words !== own.text ? as(words) : null;

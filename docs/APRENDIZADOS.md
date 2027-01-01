@@ -21,6 +21,7 @@ O que já se aprendeu trabalhando neste repositório, para ninguém descobrir de
 - **O computador tem dois núcleos.** Coisa pesada, uma por vez entre todas; bateria inteira, só no GitHub. Feche a prévia que não usa.
 - **Pasta de trabalho separada não precisa de `npm ci`:** ligue `node_modules` à da pasta principal e, no fim, desfaça só a ligação.
 - **Revisor independente acha o que o autor não vê.** Entregue o código e o que procurar, sem a sua conclusão. Peça o passo a passo de cada achado e confirme no código antes de mexer.
+- **Conferir no site gasta o limite das outras conversas:** a mesma conta tem 120 gravações por minuto, somando todas as abas. Muitos pedidos em seguida (ouvir todas as vozes, rodar um roteiro) fazem o site responder 429 a quem estiver gravando em outra conversa.
 
 ## Testes, CI e publicação
 

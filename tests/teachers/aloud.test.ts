@@ -94,7 +94,7 @@ describe('a phrase', () => {
         (piece) =>
           replyIn(piece, {} as never, draft()) !== null ||
           ['hold', 'stop', 'end'].includes(orderIn(piece) ?? '') ||
-          moveIn(piece.toLowerCase().replace(/[.,]/gu, '')) >= 0 ||
+          moveIn(piece.toLowerCase().replace(/[.,]/gu, '')) !== null ||
           (['off', 'on', 'speaking'] as const).some((voice) => aloudOrderIn(piece, voice, true)),
       );
     });
