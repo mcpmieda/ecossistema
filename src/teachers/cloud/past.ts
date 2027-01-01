@@ -66,7 +66,9 @@ function keep(all: readonly Past[]): void {
 export const pastOf = (id: string) => pasts().find((one) => one.id === id);
 const put = (id: string, steps: readonly PastStep[]) =>
   keep(
-    pasts().flatMap((one) => (one.id === id ? (steps.length ? [{ ...one, steps }] : []) : [one])),
+    pasts()
+      .map((one) => (one.id === id ? { ...one, steps } : one))
+      .filter((one) => one.steps.length),
   );
 
 /** Whoever has to know: the list of all that may be undone in the portal. */

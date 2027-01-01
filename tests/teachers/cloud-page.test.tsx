@@ -593,7 +593,7 @@ it('the robot reads a file to change it, and opens it with what will be', async 
   await say('desfaz');
   await screen.findByText('Desfiz: Recados.txt voltou ao que era; e Avisos.txt voltou ao que era.');
   for (const name of ['Avisos.txt', 'Recados.txt'])
-    expect(thingOf(name).bytes).toEqual(new Uint8Array(9));
+    expect(written(name)).toBe('Linha um\nLinha dois');
 });
 
 const thingOf = (name: string) =>

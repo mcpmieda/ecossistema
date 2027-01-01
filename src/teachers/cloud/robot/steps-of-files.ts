@@ -196,6 +196,27 @@ async function sizeOf(thing: Thing | null, { trail, where }: Seen): Promise<Step
   return told(`${name}: ${sizeText(bytes)}, em ${files} ${files === 1 ? 'arquivo' : 'arquivos'}.`);
 }
 
+async function copies(
+  some: readonly Thing[],
+  into: CloudTrailV1,
+  name: string,
+  made: readonly Way[] = [],
+): Promise<Done> {
+  const before = made.length ? [] : (await bringFolder(into, true)).items;
+  await ask({ operation: 'copy', items: some.map(trailOf), into });
+  return {
+    line: `${many(some)}: cópia em ${name}.`,
+    undone: `a cópia em ${name} foi para a lixeira`,
+    ways: made.length
+      ? made
+      : copiesIn(
+          into,
+          before,
+          some.map(({ item }) => item),
+        ),
+  };
+}
+
 export function stepsFor(about: About) {
   const { now } = about;
   /** Moves or copies, to a folder that is there, the one above or a new one. */
@@ -232,27 +253,6 @@ export function stepsFor(about: About) {
       },
     };
   }
-  async function copies(
-    some: readonly Thing[],
-    into: CloudTrailV1,
-    name: string,
-    made: readonly Way[] = [],
-  ): Promise<Done> {
-    const before = made.length ? [] : (await bringFolder(into, true)).items;
-    await ask({ operation: 'copy', items: some.map(trailOf), into });
-    return {
-      line: `${many(some)}: cópia em ${name}.`,
-      undone: `a cópia em ${name} foi para a lixeira`,
-      ways: made.length
-        ? made
-        : copiesIn(
-            into,
-            before,
-            some.map(({ item }) => item),
-          ),
-    };
-  }
-
   /** What is written in a file changes: on the document itself, which is saved by itself a moment later or, of several
    * files at once, over each of them. */
   async function write(
