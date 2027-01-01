@@ -18,6 +18,7 @@ import type {
   AssistantRequestV1,
   WhenV1,
 } from '../../../shared/teachers/assistant-v1';
+import type { MomentV1 } from '../../../shared/teachers/moment-v1';
 import { plainV1 as plain } from '../../../shared/teachers/names-v1';
 import {
   DeskGroupV1,
@@ -78,6 +79,9 @@ import { NewWorkCard } from './new-work/card';
 import { ideasOf, isReady, lineOf } from './new-work/draft';
 import { replyIn, WHAT, workIn } from './new-work/reading';
 import { useNewWork } from './new-work/use-new-work';
+import { useAfter } from './learning/after';
+import { momentNow } from './learning/moment';
+import { whyNot, type Then } from './learning/why';
 import { isSame, type Arrangement } from './seating';
 import { seatsIn } from './seats/said';
 import { seenIn } from './in-sight';
@@ -490,6 +494,8 @@ type Made = Pick<Card, 'act' | 'first' | 'how' | 'others' | 'refused' | 'teaches
   brings?: string | null;
   of?: SchoolClass | null;
 };
+/** When a request began, and how the page was then. */
+type Begun = { at: number; moment: MomentV1; was: Then };
 const requestOf = ({ label, says = label, action, ...how }: Card) =>
   [says, { ...how, action: action ?? undefined, isCard: true }] as const;
 const SEES = /(?<!\p{L})deixa(?: eu| me)? ver\s/giu;
@@ -1002,6 +1008,36 @@ export function useAssistant({
     const own = waitingIn({ ...now.of, wrong: EMPTY.wrong }, grades[group.id]!, part!);
     return { ...own, saved: now.saved };
   };
+  const after = useAfter({ page, class: inSight ? nameOf(group) : null, student });
+  /** How the page was when the request that is being made began. */
+  const begun = useRef<Pick<Begun, 'moment' | 'was'> | null>(null);
+  /** When a request began, and how the page was then. What goes on after it was done began with what was done. */
+  const beginning = ({
+    spoken,
+    isInstead = false,
+  }: Pick<Made, 'spoken' | 'isInstead'> = {}): Begun => {
+    const isAsked = (answer.cards?.length ?? 0) > 0 && answer.line.endsWith('?');
+    const now = momentNow(
+      {
+        known,
+        page,
+        student,
+        waits: [
+          ['grades', waits(latest.current)],
+          ['activity', work.draft !== null],
+          ['seats', answer.plan !== undefined],
+          ['question', isAsked],
+        ],
+      },
+      spoken,
+    );
+    const first = isInstead ? begun.current : null;
+    begun.current = {
+      moment: { ...now, at: first?.moment.at ?? now.at },
+      was: first?.was ?? { known, page, talk: talkBefore() },
+    };
+    return { ...begun.current, at: performance.now() };
+  };
   const remember = (asked: string, did: AssistantActionV1 | null, said: string) => {
     const now = { asked: asked.slice(0, LONGEST), did, said: said.slice(0, LONGEST) };
     talk.current = [...talk.current.slice(-2), now];
@@ -1402,7 +1438,8 @@ export function useAssistant({
     const { signal } = control;
     call.current = control;
     setAnswer({ kind: 'reading', line: 'Lendo', of: file.name });
-    const from = performance.now();
+    after.end();
+    const from = beginning();
     let came: Came;
     try {
       const paused = onceDown();
@@ -1697,7 +1734,7 @@ export function useAssistant({
     return read;
   };
   /** What came of a request goes to the school, to train the robot with, and so does the paper it was about. */
-  const report = (text: string, came: Came, from: number, made: Made = {}) => {
+  const report = (text: string, came: Came, { at, moment, was }: Begun, made: Made = {}) => {
     if (!came.said || !SCHOOL.assistant.keeps) return;
     const { isDone: _, isForeign, file, ...told } = came;
     const { opened = null, spoken = null, written = null, ears = null } = made.spoken ?? {};
@@ -1708,22 +1745,26 @@ export function useAssistant({
     const name = file?.name ?? (isAnswered ? asAsked(text, true) : text);
     // Of what may be private, only what kind of file it was.
     const asked = isForeign ? `Arquivo ${/\.\w+$/u.exec(name)?.[0] ?? ''}` : name;
-    tellAsked(
-      {
-        ...told,
-        ears,
-        cost: told.cost + (made.spoken?.cost ?? 0),
-        from: file ? 'paper' : way,
-        text: asked.trim().slice(0, LONGEST),
-        said: withNames(came.said, grades).slice(0, LONGEST),
-        where: capital([inSight && nameOf(group), page].filter(Boolean).join(', ')),
-        opened,
-        spoken,
-        written,
-        answered: Math.round(performance.now() - from),
-      },
-      isForeign ? undefined : file,
-    );
+    const kept = {
+      ...told,
+      ears,
+      cost: told.cost + (made.spoken?.cost ?? 0),
+      from: file ? 'paper' : way,
+      text: asked.trim().slice(0, LONGEST),
+      said: withNames(came.said, grades).slice(0, LONGEST),
+      where: capital([inSight && nameOf(group), page].filter(Boolean).join(', ')),
+      opened,
+      spoken,
+      written,
+      answered: Math.round(performance.now() - at),
+    } as const;
+    // The answer is there already: why the page did not know it is looked into while nobody waits. The files are not its.
+    const isToLearn = told.by !== 'page' && !file && page !== 'nuvem';
+    after.begin(async (signal, before) => {
+      const read = isToLearn ? await whyNot(text, was, signal).catch(() => null) : null;
+      const told = { ...kept, moment: { ...moment, read }, instead: before && (await before) };
+      return tellAsked(told, isForeign ? undefined : file);
+    });
   };
   /** What came of a request in the Nuvem, whose page has the files at hand. */
   const landFiles = (asked: string, answer: FilesAnswer): Came => {
@@ -1774,7 +1815,11 @@ export function useAssistant({
   };
   /** Whether it was understood: the grades of a request, an answer or what it asks for. */
   const ask = async (text: string, made: Made = {}): Promise<boolean> => {
-    const from = performance.now();
+    const from = beginning(made);
+    const wanted = bare(fluent(text));
+    const isWrong = says(BACK, wanted) || rightIn(text) === '';
+    if (made.isInstead) after.goesOn();
+    else after.end((isWrong && 'undid') || (says(SHUT, wanted) && 'closed') || undefined);
     const past = eve.current;
     if (made.isInstead) talk.current = past.talk;
     else eve.current = { talk: talk.current, isTold, at: location.hash };
@@ -2659,7 +2704,7 @@ export function AssistantBar({
     words: () => expectedWords(assistant.known),
     read: (said, instead) =>
       aloud.isOrder(said) ? ANSWERED : assistant.readLive(asAsked(said), instead),
-    take: async (said, { spoken, ears, cost, others }, now) => {
+    take: async (said, { spoken, quiet, ears, cost, others }, now) => {
       const { readLive, isWaiting, note } = assistant;
       const left = aloud.left(said, true);
       if (left === null) return true;
@@ -2671,7 +2716,7 @@ export function AssistantBar({
         ((answer.cards?.length ?? 0) > 0 && answer.line.endsWith('?'));
       const taken = takenOf(left, { ...now, read: readLive, isWaiting, isAsked });
       const ask = (request: string, isInstead = false) => {
-        const heard = { ears, cost, others: others.map((one) => asAsked(one)) };
+        const heard = { ears, cost, quiet, others: others.map((one) => asAsked(one)) };
         return assistant.ask(request, {
           spoken: { ...heard, opened: 0, spoken, written: 0 },
           isInstead,

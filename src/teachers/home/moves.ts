@@ -24,6 +24,9 @@ const AROUND = setOf(
   de novo pagina tela lista turma parte outro outra outros outras coisa coisas alguma anterior antes onde estava tava`,
 );
 const KNOWN = [BACK, START, END, REST, LITTLE, AROUND, setOf('cima')];
+/** Whether a word is one of those the page is moved with. */
+export const isMoving = (word: string) =>
+  [DOWN, UP, ROLLS, ...KNOWN].some((some) => some.has(word));
 /** What has another thing done with it: a grade goes down too, somebody changes desks and a picture is sent. */
 const THINGS = asWords(
   'notas?|medias?|pontos?|provas?|atividades?|trabalhos?|tarefas?|simulad[oa]s?|avaliac(?:ao|oes)|recuperacao|tri(?:mestre)?s?|ano|aulas?|salas?|faltas|presencas?|ficha|boletim',

@@ -62,6 +62,8 @@ export type Spoken = {
   opened: number;
   spoken: number;
   written: number;
+  /** Only of the live voice: the silence that there was until it was taken. */
+  quiet?: number;
 };
 type Told = {
   /** What has been understood until now. */

@@ -3,7 +3,11 @@ import { invented, NOW } from './invented-school';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import type { ComponentType } from 'react';
-import type { AssistantActionV1, AssistantRequestV1 } from '../../shared/teachers/assistant-v1';
+import type {
+  AskedV1,
+  AssistantActionV1,
+  AssistantRequestV1,
+} from '../../shared/teachers/assistant-v1';
 import type { PortalClassV1 } from '../../shared/teachers/portal-v1';
 import { openSchool } from '../../src/teachers/school';
 
@@ -48,12 +52,18 @@ class Listener {
 vi.stubGlobal('SpeechRecognition', Listener);
 vi.stubGlobal('AudioContext', class {});
 const asked: AssistantRequestV1[] = [];
+/** What the school keeps of each request, by the number of its place. */
+const told: AskedV1[] = [];
 /** What Claude understands. */
 let claude: AssistantActionV1 | null = null;
 globalThis.fetch = vi.fn(async (address: RequestInfo | URL, options?: RequestInit) => {
   const url = String(address);
   if (!url.includes('/teachers-portal')) return new Response(null, { status: 404 });
   if (options?.method !== 'POST') return Response.json(url.includes('faltas') ? {} : school());
+  if (url.includes('registro')) {
+    told.push(JSON.parse(String(options.body)) as AskedV1);
+    return Response.json({ state: 'kept', id: String(told.length) });
+  }
   if (!url.includes('pedido')) return Response.json({ state: 'kept' });
   asked.push(JSON.parse(String(options.body)) as AssistantRequestV1);
   if (!claude) return Response.json({ state: 'off' });
@@ -101,6 +111,7 @@ const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 beforeEach(async () => {
   openSchool(school());
   asked.length = 0;
+  told.length = 0;
   claude = null;
   scrolled.mockClear();
   vi.useFakeTimers({ shouldAdvanceTime: true, advanceTimeDelta: 1 });
@@ -144,8 +155,9 @@ const chosen = () =>
   ]
     .map(({ textContent }) => textContent)
     .join();
-/** What the page takes, after the last word, to do what it understands. */
-const SOON_MS = 700;
+/** What the page takes, after the last word, to do what it understands: two words alone wait 650 ms, and are done at the
+ * next step of the clock. */
+const SOON_MS = 800;
 
 it('does what was asked in the first video, one thing after another, at once and at the first time', async () => {
   expect(await say('abre o sexto ano A para mim', () => classNow() === '6A')).toBeLessThan(SOON_MS);
@@ -214,4 +226,24 @@ it('moves the page for a reason, and as Claude understood it', async () => {
   claude = { do: 'open', page: 'semana', class: '', term: 0, lens: '', day: '2027-03-12' };
   await say('me organiza aí o que eu faço na minha sexta');
   expect(location.hash).toMatch(/^#semana/u);
+});
+it('is kept once when it goes on after it was done: whole, with the page as it was when it began', async () => {
+  const hear = (text: string, isOver = false) => act(() => Listener.now!.hear(text, isOver));
+  hear('abre as notas do 6A');
+  await pass(900);
+  expect(location.hash).toBe('#notas');
+  const whole = 'abre as notas do 6A no segundo trimestre';
+  hear(whole);
+  await pass(1200);
+  hear(whole, true);
+  await pass(2000);
+  expect(told.map(({ text, instead }) => [text, instead])).toEqual([
+    ['abre as notas do 6A', null],
+    [whole, '1'],
+  ]);
+  expect(told.map(({ moment }) => moment!.at.page)).toEqual(['sala', 'sala']);
+  expect(told[1]!.moment!.voice!.quiet).toBeGreaterThan(0);
+  // The next one is another.
+  await say('abre o 9A');
+  expect(told.at(-1)).toMatchObject({ text: 'abre o 9A', instead: null });
 });

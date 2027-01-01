@@ -35,6 +35,8 @@ export type LiveSpoken = {
   cost: number;
   others: readonly string[];
   spoken: number;
+  /** The silence there was until it was taken. */
+  quiet: number;
 };
 type Told = {
   words: () => string;
@@ -108,6 +110,7 @@ export function useLive(ears: LiveEars | null, told: Told) {
       cost: cost - (done?.cost ?? 0),
       others,
       spoken: Math.round(voice - began),
+      quiet: Math.round(performance.now() - voice),
     };
     const instead = done?.text ?? null;
     const take = async () => {

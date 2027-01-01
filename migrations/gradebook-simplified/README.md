@@ -213,3 +213,7 @@ Aditiva: nada muda nos cinco esquemas da escola. **Aplicar antes** do deploy, de
 ## 0055 — As configurações da voz (01/01/2027)
 
 `0055_robot_voice_v1.sql` (BN-DEC-207) cria `robo_voz.ajuste`, uma linha só com a voz, o ritmo (em centésimos do natural) e se a fala é curta, e põe o ritmo na chave de `robo_voz.frase`: a mesma frase em outro ritmo é outro som. O que já estava guardado é do ritmo 100. Fica em `robo_voz`, e por isso o ano de teste fala com a mesma voz. Fora da cópia de segurança: numa restauração, volta à voz de antes e a escola escolhe de novo. Aditiva. **Aplicar antes** do deploy, depois da `0050`: o Painel e o portal leem a tabela, e o código anterior segue funcionando.
+
+## 0056 — O retrato de cada pedido ao robô (01/01/2027)
+
+`0056_assistant_moment_v1.sql` (BN-DEC-210) acrescenta a `assistente_pedido` o `retrato` (jsonb, até 4 KB: a tela, por que a página não entendeu, a fala, o aparelho e o que o professor fez depois) e `resolvido_em`, quando a escola deu o caso por resolvido. As duas são da mesma linha do pedido e somem com ela, aos 90 dias. `gradebook_app` passa a poder atualizar só essas duas colunas. Quando há uma cópia do ano de teste, ela ganha as duas também; com uma cópia pela metade, a migration para sem mudar nada. Aditiva. **Aplicar antes** do deploy, depois da `0055`: o portal grava uma e o Painel lê as duas, e o código anterior segue funcionando.

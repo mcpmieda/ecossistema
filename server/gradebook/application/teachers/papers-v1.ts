@@ -102,7 +102,7 @@ export async function keepPaperV1(
   }
   let isTold = false;
   try {
-    isTold = await keepAskedV1(database, person, asked, path);
+    isTold = (await keepAskedV1(database, person, asked, path)) !== null;
   } finally {
     if (!isTold) await removeV1(env, [path]);
   }
