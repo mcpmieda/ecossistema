@@ -142,6 +142,10 @@ export function linesOf(
     ['A página', readOf(moment?.read ?? null, words)],
     ['A IA', choiceOf(one, did, isSafe)],
     ['O microfone', others.length > 0 && `Também ouviu ${others.map(quoted).join(', ')}`],
+    [
+      'A própria voz',
+      !isSafe && voice?.dropped && `Não ouviu ${voice.dropped.map(quoted).join(', ')}`,
+    ],
     ['Silêncio', typeof voice?.quiet === 'number' && `${seconds(voice.quiet)} até responder`],
     ['Depois', nextOf(one, words)],
     [

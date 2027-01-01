@@ -364,4 +364,16 @@ describe('what the robot writes for a lesson', () => {
     expect(hand.ask).toHaveBeenCalledTimes(2);
     lendHand(null);
   });
+  it('has only the paper when only that is asked for, saved, and is written under the title after', async () => {
+    const { ask, answer, title, lesson } = robot('folha');
+    await ask('cria a avaliação do trimestre, só o cabeçalho por enquanto');
+    expect(asked).toEqual([]);
+    expect(title()).toBe(`AVALIAÇÃO ${ENDS}`);
+    expect(lesson().sheet).toHaveLength(1);
+    expect(answer().line).toBe(`Só o cabeçalho, com a folha em branco. ${THERE}`);
+    expect(NUVEM.all()).toHaveLength(1);
+    await ask('faz cinco questões sobre crase');
+    expect(asked).toMatchObject([{ sheet: [{ id: 1, piece: { is: 'title' } }] }]);
+    expect(title()).toBe(`AVALIAÇÃO ${ENDS}`);
+  });
 });

@@ -4411,8 +4411,8 @@ caixa de perguntas, fechou o que faltava:
   quando não tem volta ou quando não dá para saber qual é o arquivo). Fica em `ATIVIDADES <ano>/<romano> TRIMESTRE`, "dentro do trimestre
   indicado", e a pasta que faltar é criada. Nunca por cima de outro arquivo, nem do que outra pessoa mudou nele. Plano e texto vão para a
   mesma pasta: escolha da conversa que fez, à espera do uso.
-- **"Cria uma atividade"** com valor, dia ou nome é a coluna da nota; com assunto, número de questões ou gabarito é a folha; só com a matéria,
-  o robô pergunta. O arquivo e o cartão abertos respondem primeiro. Depois de salvar uma atividade, ele oferece criar a coluna.
+- **"Cria uma atividade"** com valor, dia ou nome é a coluna da nota; com assunto, número de questões ou gabarito é a folha; "de arte",
+  "de leitura", o robô pergunta. O arquivo e o cartão abertos respondem primeiro. Depois de salvar uma atividade, ele oferece criar a coluna.
 - **Gabarito sempre em arquivo separado, sem perguntar** (15h30 do mesmo dia, no lugar de "Perguntar toda vez"): "se a professora imprimir e
   esquecer, pode ir na prova". Folha branca, sem timbre, com o nome `GABARITO - <nome da prova>`. A prova nunca leva resposta nenhuma. Ele vai junto quando a prova muda, muda de nome ou muda
   de lugar.
@@ -4652,3 +4652,16 @@ Além disso, quero fazer eles tipo aquele deslizar do tinder, pra ir para o pró
 - **Abre crescendo a partir do aluno tocado e fecha descendo,** em até um quarto de segundo. O voltar do celular fecha o cartão, mesmo depois de
   passar por dez alunos, e deixa a Sala onde estava.
 - **Nota que não pode ser gravada como está** segura o cartão, para não se perder ao passar.
+
+## BN-DEC-215 - Quem fala com o robô manda, também por cima dele
+
+**Responsável, 01/01/2027,** com o print do ao vivo na escola em 3D, com a resposta em voz alta ligada: "não aceitou mais minha voz com a
+resposta, como se fosse bloqueio."
+
+- **Falou por cima, o robô se cala e ouve.** Antes, tudo o que se dizia enquanto ele falava era jogado fora, sem aviso.
+- **"Sim" por cima espera a frase dele terminar,** porque grava nota.
+- **Resposta que escolhe um dos botões vale sempre,** também com palavras que ele acabou de dizer.
+- **A tela mostra quando o microfone está fechado.** O que foi tomado pela voz dele fica guardado no retrato do pedido seguinte.
+- **"7" ou "sétimo", sozinho e sem turma na tela,** é da página, sem inteligência artificial: "7º C ou 7º D?", só com as turmas do professor.
+  Responde-se com a letra, "o segundo" ou o toque.
+- **Opção com turma que não é do professor nunca aparece,** venha de onde vier.
