@@ -28,7 +28,7 @@ export function look(
 
 /** What was done to them. */
 export type Done = {
-  /** The parts of the exam, with the questions in the order they are in now. */
+  /** The parts of the exam, with the questions in the order they are in now: the same ones, where nothing is another. */
   readonly parts: readonly (readonly Question[])[];
   /** What may be of no question by now. */
   readonly left: readonly Element[];
@@ -68,8 +68,10 @@ const amountIn = (words: string) => Number(words.replace(',', '.'));
 /** How much all of it is worth, and how much each question is, when it is the same for all of them. */
 const TOTAL =
   /((?:valor|vale(?:ndo)?|total|soma)[^\d\n]{0,20})(\d{1,3}(?:[.,]\d{1,3})?)(?![\d%])/giu;
-const EACH =
-  /cada\s[^\d\n]{0,30}(\d{1,2}(?:[.,]\d{1,3})?)|(\d{1,2}(?:[.,]\d{1,3})?)[^\d\n]{0,12}\scada(?!\p{L})/iu;
+const EACH = [
+  /cada\s[^\d\n]{0,30}(\d{1,2}(?:[.,]\d{1,3})?)/iu,
+  /(\d{1,2}(?:[.,]\d{1,3})?)[^\d\n]{0,12}\scada(?!\p{L})/iu,
+];
 /** What is written out of the questions. */
 function outOf({ paragraphs, exam }: Open): Element[] {
   const blocks = exam.flat().flatMap((one) => one.blocks);
@@ -84,7 +86,10 @@ export function sumIn(open: Open): number | null {
   });
   const { sum, silent = [] } = sumOf(lines) ?? {};
   if (sum !== undefined) return silent.length ? null : sum;
-  const each = outOf(open).flatMap((one) => EACH.exec(textOf(one))?.slice(1).find(Boolean) ?? []);
+  const each = outOf(open).flatMap((one) => {
+    const text = textOf(one);
+    return EACH.map((way) => way.exec(text)?.[1]).find(Boolean) ?? [];
+  });
   return each.length === 1 ? amountIn(each[0]!) * open.exam.flat().length : null;
 }
 /** The total the exam says, when it was the sum of its questions and is not any more. */
@@ -120,7 +125,12 @@ export type Told = {
 export function settle(open: Open, { parts, left }: Done): Told {
   const { xml, exam } = open;
   const now = new Map(
-    parts.flatMap((part, nth) => part.map((one, at) => [one, exam[nth]![0]!.number + at] as const)),
+    parts.flatMap((part, nth) =>
+      part.map((one, at) => {
+        const number = part === exam[nth] ? one.number : exam[nth]![0]!.number + at;
+        return [one, number] as const;
+      }),
+    ),
   );
   // With two of the same number, what is said is of the first.
   const maps = exam.map(

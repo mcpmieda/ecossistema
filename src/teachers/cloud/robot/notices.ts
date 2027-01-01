@@ -50,9 +50,8 @@ const inOne = (words: string, way: RegExp) =>
   words.replace(way, (found) => {
     const one = ONE_OF_THEM[found.toLowerCase()] ?? found;
     if (found === found.toUpperCase()) return one.toUpperCase();
-    return found.charAt(0) === found.charAt(0).toUpperCase()
-      ? one.charAt(0).toUpperCase() + one.slice(1)
-      : one;
+    const [first] = found;
+    return first === first!.toUpperCase() ? one.charAt(0).toUpperCase() + one.slice(1) : one;
   });
 const inARow = (numbers: readonly number[]) =>
   numbers.every((number, at) => number === numbers[0]! + at);
@@ -92,23 +91,22 @@ const WORDS = [
   'trinta',
 ];
 /** "10 questões", "10 (dez) questões", "dez questões". */
-const COUNTED = new RegExp(
-  String.raw`(^|[^\p{L}\d.,])(\d{1,2})?(\s*\(?)(${WORDS.slice(1).reverse().join('|')})?(\)?\s+quest(?:ões|oes|ão|ao))(?!\p{L})`,
-  'giu',
-);
 function countedAgain(text: string, [was, now]: Renumbered['count']): string {
   const [old, next] = [WORDS[was], WORDS[now]];
   if (was === now || !old || !next) return text;
-  return text.replace(
-    COUNTED,
-    (whole, before: string, many = '', space: string, word = '', after: string) => {
-      const isIt = many ? Number(many) === was : word.toLowerCase() === old;
-      if (!isIt) return whole;
-      const digits = many && String(now).padStart(many.startsWith('0') ? 2 : 1, '0');
-      const inWords = word && (word === word.toUpperCase() ? next.toUpperCase() : next);
-      return before + digits + space + inWords + after;
-    },
-  );
+  const counted = (many: string, between: string) =>
+    new RegExp(String.raw`(^|[^\p{L}\d.,])(${many})(?=${between}\s{1,3}quest)`, 'giu');
+  return text
+    .replace(
+      counted(`0?${was}`, String.raw`(?:\s?\(${old}\))?`),
+      (_, before: string, many: string) =>
+        before + String(now).padStart(many.startsWith('0') ? 2 : 1, '0'),
+    )
+    .replace(
+      counted(old, String.raw`\)?`),
+      (_, before: string, many: string) =>
+        before + (many === many.toUpperCase() ? next.toUpperCase() : next),
+    );
 }
 /** What is said of the questions, of the numbers they have now; `lost`, when it was only of some that are not there. */
 export function toldAgain(

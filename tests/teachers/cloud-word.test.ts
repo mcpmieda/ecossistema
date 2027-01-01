@@ -397,7 +397,9 @@ describe('the numbers of an exam', () => {
       [3, 2],
     ]);
     expect(fresh).toEqual(['3- Quatro?', '2- Três?']);
-    expect((await change(parts, { take: [3.2] })).words).toContain('2- Três?');
+    // The other part is as it was, with the number that is not there.
+    const second = await change(parts, { take: [3.2] });
+    expect(second.fresh).toEqual(['2- Três?']);
     const hole = await wordOf(
       text(
         'Leia antes de responder às questões 1 a 4.',

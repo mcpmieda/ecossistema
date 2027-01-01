@@ -14,7 +14,9 @@ import {
   type Told,
   type Total,
 } from './settling';
-import { backOf, goBack, type Back } from './zip-write';
+import { backOf, type Back } from './zip-write';
+
+export { goBack } from './zip-write';
 
 /*
  * What is done to a Word document beyond its words: a question is taken out or goes to another place with all that is of
@@ -55,7 +57,6 @@ export type WordQuestion = {
   readonly hasFigure: boolean;
   readonly isSure: boolean;
 };
-export { goBack };
 
 const firstOf = ({ above, blocks }: Question, isWithAbove: boolean) =>
   (isWithAbove ? above[0] : undefined) ?? blocks[0]!;
@@ -65,7 +66,9 @@ const isOnlyFor = ({ aboveOf }: Question, numbers: readonly number[]) =>
   aboveOf.length > 0 && aboveOf.every((number) => numbers.includes(number));
 
 function take({ xml, exam }: Open, gone: readonly Question[]): Done | WordProblem {
-  const parts = exam.map((part) => part.filter((one) => !gone.includes(one)));
+  const parts = exam.map((part) =>
+    part.some((one) => gone.includes(one)) ? part.filter((one) => !gone.includes(one)) : part,
+  );
   for (const part of exam)
     for (const [at, one] of part.entries()) {
       const next = part[at + 1];
@@ -111,12 +114,13 @@ function move(
   if (to === 'before') putBefore(place, [...blocks, ...blanks]);
   else if (isLast) putAfter(place, [...blanks, ...blocks]);
   else putAfter(place, [...blocks, ...blanks]);
+  const both = to === 'before' ? [one, other] : [other, one];
   const parts = exam.map((some) =>
-    some.flatMap((each) => {
-      if (each === one) return [];
-      if (each !== other) return [each];
-      return to === 'before' ? [one, other] : [other, one];
-    }),
+    some.includes(one) || some.includes(other)
+      ? some
+          .filter((each) => each !== one)
+          .flatMap((each): readonly Question[] => (each === other ? both : [each]))
+      : some,
   );
   return { parts, left: [] };
 }
@@ -144,7 +148,7 @@ function clear({ paragraphs, marks, exam }: Open, gone: readonly Element[]): Don
 
 function carry(open: Open, order: WordOrder, lineAt: (at: string) => Element | undefined) {
   const questionAt = (at: string) => open.exam.flat().find(({ start }) => start === lineAt(at));
-  if (order.do === 'number') return { parts: open.exam, left: [] };
+  if (order.do === 'number') return { parts: open.exam.map((part) => [...part]), left: [] };
   if (order.do === 'clear') {
     const gone = order.lines.map(lineAt);
     return gone.every((one) => one !== undefined) ? clear(open, gone) : 'gone';

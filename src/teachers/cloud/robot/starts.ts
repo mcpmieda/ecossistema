@@ -8,19 +8,20 @@ import { all, around, inside, valueOf } from './nodes';
 const NAME = 'quest(?:ão|ao)|pergunta|exerc[íi]cio';
 /** "Questão 3", "3ª questão"; "3.", "3)", "03 –", "04 _", and not "3,5" nor "10:30"; "3 Leia", which may be something else. */
 const MARKS = [
-  new RegExp(String.raw`^\s*(?:${NAME})\s*(?:n?[.º°o]*\s*)(\d{1,2})(?!\d)()`, 'diu'),
-  new RegExp(String.raw`^\s*(\d{1,2})\s*[ªºa°]\s*(?:${NAME})()`, 'diu'),
+  new RegExp(String.raw`^\s*(?:${NAME})(?:\s*n?[.º°o]+)?\s*(\d{1,2})(?!\d)`, 'diu'),
+  new RegExp(String.raw`^\s*(\d{1,2})\s*[ªºa°]\s*(?:${NAME})`, 'diu'),
   /^\s*(\d{1,2})\s*[ºª°]?\s*([.:–—-](?!\d)|\))/du,
   /^\s*(\d{1,2})\s*(_)(?!\s*_)/du,
-  /^\s*(\d{1,2})()\s+(?=[\p{Lu}"“])/du,
-  /^\s*(\d{1,2})()\s*$/du,
+  /^\s*(\d{1,2})\s+(?=[\p{Lu}"“])/du,
+  /^\s*(\d{1,2})\s*$/du,
 ];
 /** From here on, only as one of a list; the last one, only in a cell beside what it asks. */
 const WEAK = MARKS.length - 2;
 const isBesideWords = (paragraph: Element) =>
   /\p{L}{3}/u.test(around(paragraph, 'tc')?.nextElementSibling?.textContent ?? '');
 /** What is only a place for an answer, or an answer: "1- ____", "2) B", and is not a question. */
-const ONLY_ANSWER = /^[\s(]*(?:[a-e]|[vf]|_[\s_]*)?[\s).]*$/iu;
+const isOnlyAnswer = (words: string) =>
+  words.trim() !== '' && /^(?:[a-fv]|_*)$/iu.test(words.replaceAll(/[\s().]/gu, ''));
 
 /** A paragraph that may begin a question. */
 export type Start = {
@@ -43,26 +44,34 @@ const isBold = (paragraph: Element) => {
   const bold = inside(inside(first, 'rPr'), 'b');
   return bold !== undefined && !['0', 'false'].includes(valueOf(bold) ?? '');
 };
-function startIn(blocks: Blocks, start: Element, at: number): Start | null {
-  const [text, mark] = [blocks.wordsOf(start), blocks.markOf(start)];
-  const words = mark || text;
+const markIn = (words: string) => {
   const nth = MARKS.findIndex((one) => one.test(words));
   const found = MARKS[nth]?.exec(words);
-  if (!found) return null;
-  if (!mark && nth > WEAK && !isBesideWords(start)) return null;
-  const rest = words.slice(found[0].length);
-  if (!mark && nth > 1 && rest.trim() && ONLY_ANSWER.test(rest)) return null;
+  return found ? { nth, found } : null;
+};
+/** The one that Word numbers: with nothing in it, its number is drawn by itself. */
+function countedIn(blocks: Blocks, start: Element) {
+  const mark = markIn(blocks.markOf(start));
+  if (!mark) return null;
   const list = valueOf(inside(inside(inside(start, 'pPr'), 'numPr'), 'numId'));
-  return {
-    number: Number(found[1]),
-    start,
-    digits: mark ? null : found.indices![1]!,
-    at,
-    isWeak: nth >= WEAK || (mark !== '' && !text.trim() && !hasFigure(start)),
-    way: [mark ? `list ${list}` : nth + found[2]!, start.parentElement?.localName].join(' '),
-    isBold: isBold(start),
-    isAsked: WORTH.test(text),
-  };
+  const isWeak = mark.nth >= WEAK || !(blocks.wordsOf(start).trim() || hasFigure(start));
+  return { number: Number(mark.found[1]), digits: null, isWeak, way: `list ${list}` };
+}
+function writtenIn(blocks: Blocks, start: Element) {
+  const text = blocks.wordsOf(start);
+  const mark = markIn(text);
+  if (!mark || (mark.nth > WEAK && !isBesideWords(start))) return null;
+  const { nth, found } = mark;
+  if (nth > 1 && isOnlyAnswer(text.slice(found[0].length))) return null;
+  const way = `${nth}${found[2] ?? ''}`;
+  return { number: Number(found[1]), digits: found.indices![1]!, isWeak: nth >= WEAK, way };
+}
+function startIn(blocks: Blocks, start: Element, at: number): Start | null {
+  const mark = (blocks.markOf(start) ? countedIn : writtenIn)(blocks, start);
+  if (!mark) return null;
+  const way = `${mark.way} ${start.parentElement?.localName}`;
+  const isAsked = WORTH.test(blocks.wordsOf(start));
+  return { ...mark, way, start, at, isBold: isBold(start), isAsked };
 }
 /** How well one goes after another, with what it costs to leave out the ones between them; nothing when it does not. */
 function follows(before: Start, next: Start, over: number, isBeside: boolean): number | null {
@@ -76,16 +85,18 @@ function follows(before: Start, next: Start, over: number, isBeside: boolean): n
 const worthOf = ({ isWeak, isAsked }: Start) => (isWeak ? 0.2 : 2) + (isAsked ? 1.5 : 0);
 /** The best list there is among them: the one that goes on for longer, in order and looking alike. */
 function listIn(some: readonly Start[]): Start[] {
-  const best = some.map((one) => ({ score: worthOf(one) + (one.number === 1 ? 1 : 0), from: -1 }));
+  const best: { score: number; from: number }[] = [];
   for (const [at, one] of some.entries()) {
+    let most = { score: worthOf(one) + (one.number === 1 ? 1 : 0), from: -1 };
     let over = 0;
     for (let from = at - 1; from >= 0; from -= 1) {
       const before = some[from]!;
-      const step = follows(before, one, over, from === at - 1);
-      const score = step === null ? 0 : best[from]!.score + step + worthOf(one);
-      if (score > best[at]!.score) best[at] = { score, from };
+      const step = follows(before, one, over, from === at - 1) ?? -Infinity;
+      const score = best[from]!.score + step + worthOf(one);
+      if (score > most.score) most = { score, from };
       if (before.way === one.way) over += before.isAsked ? 3 : 0.5;
     }
+    best.push(most);
   }
   const most = Math.max(...best.map(({ score }) => score));
   const list: Start[] = [];
