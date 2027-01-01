@@ -3,7 +3,7 @@ import './invented-school';
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AloudAnswerV1, AloudV1 } from '../../shared/teachers/aloud-v1';
-import { isEcho } from '../../src/teachers/home/aloud/echo';
+import { withoutEcho } from '../../src/teachers/home/aloud/echo';
 import { mouthOf } from '../../src/teachers/home/aloud/mouth';
 import type { OnPage } from '../../src/teachers/home/aloud/say';
 import { useAloud } from '../../src/teachers/home/aloud/use-aloud';
@@ -41,7 +41,7 @@ beforeEach(() => {
     class {
       state = 'running';
       destination = {};
-      decodeAudioData = async () => ({});
+      decodeAudioData = async () => ({ duration: 2 });
       createBufferSource() {
         const own = { connect: vi.fn(), start: vi.fn(), stop: vi.fn() };
         played.push(own);
@@ -130,7 +130,7 @@ describe('the mouth', () => {
     await wait();
     said[0]!.onend!();
     await wait(300);
-    expect([...mouth.echo()!]).toEqual(['agora', 'eu', 'falo', 'com', 'voce']);
+    expect(mouth.echo()).toEqual([['agora'], ['eu'], ['falo'], ['com'], ['voce']]);
     await wait(2500);
     expect(mouth.echo()).toBeNull();
   });
@@ -144,6 +144,22 @@ describe('the mouth', () => {
     await wait();
     await wait(5000);
     expect(mouth.isSpeaking()).toBe(false);
+  });
+  it('does not speak for ever when the phone takes the sound of the school away', async () => {
+    answer = { state: 'said', audio: btoa('som') };
+    const mouth = mouthOf();
+    const quiet = vi.fn();
+    mouth.onQuiet(quiet);
+    mouth.wake();
+    mouth.say({ say: 'on' });
+    await wait();
+    // It lasts two seconds, and the phone never says that it is over.
+    await wait(2000);
+    expect(mouth.isSpeaking()).toBe(true);
+    await wait(1500);
+    expect([mouth.isSpeaking(), played[0]!.stop]).toEqual([false, expect.any(Function)]);
+    expect(played[0]!.stop).toHaveBeenCalledOnce();
+    expect(quiet).toHaveBeenCalledOnce();
   });
   it('does not say what was asked for before it was told to be quiet', async () => {
     const mouth = mouthOf();
@@ -199,7 +215,15 @@ describe('the mouth', () => {
     voices({ name: 'Luciana', localService: true });
     expect(await say()).toMatch(/por sete e meio\?$/u);
     // As the microphone may write it.
-    expect(isEcho('quer que eu troque o 7 por 7,5', mouth.echo()!)).toBe(true);
+    expect(withoutEcho('quer que eu troque o 7 do número 4 por 7,5', mouth.echo()!, true)).toBe('');
+  });
+  it('knows its voice by the words that the server put the name in', async () => {
+    answer = { state: 'said', audio: btoa('som'), text: 'O Davi tirou oito. Quer que eu lance?' };
+    const mouth = mouthOf();
+    mouth.wake();
+    mouth.say(GRADE);
+    await wait();
+    expect(withoutEcho('o Davi tirou 8 quer que eu lança', mouth.echo()!, false)).toBe('');
   });
   it('keeps of the phrases with a name only the last one', async () => {
     answer = { state: 'said', audio: btoa('som') };
@@ -225,7 +249,7 @@ describe('answering out loud', () => {
   const begin = () =>
     renderHook(
       ({ page = REST, isLive = false, isHeard = false }) =>
-        useAloud(mouth, page, { isLive, isHeard, note }),
+        useAloud(mouth, page, { isLive, isHeard, isAnswer: () => false, note }),
       { initialProps: {} as { page?: OnPage; isLive?: boolean; isHeard?: boolean } },
     );
   let mouth: ReturnType<typeof mouthOf>;

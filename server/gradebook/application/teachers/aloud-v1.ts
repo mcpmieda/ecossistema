@@ -242,7 +242,7 @@ async function newV1(
     console.error('aloud-away', (cause as Error).message.slice(0, 40));
     return { state: 'away' };
   }
-  if (isNamed) return { state: 'said', audio };
+  if (isNamed) return { state: 'said', audio, text };
   try {
     await database.executeNative(
       `INSERT INTO robo_voz.frase(voz,ritmo,texto,audio) SELECT $1,$2::integer,$3,decode($4,'base64')

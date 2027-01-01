@@ -6,9 +6,9 @@ import {
   type AloudV1,
 } from '../../../../shared/teachers/aloud-v1';
 import { PACES_V1, type PaceV1 } from '../../../../shared/teachers/robot-voice-v1';
-import { SCHOOL } from '../../school';
+import { firstWord, SCHOOL } from '../../school';
 import { sayAloud } from '../../server';
-import { echoOf } from './echo';
+import { echoOf, type Echo } from './echo';
 import { wordsIn, type AloudOrder } from './orders';
 import { play, soundIn, type Playing } from './sound';
 
@@ -20,8 +20,8 @@ import { play, soundIn, type Playing } from './sound';
 const LATE_MS = 2500;
 /** The sound goes on a little in the room. */
 const ROOM_MS = 250;
-/** A browser that never says that it ended: nobody takes longer than this to begin, and for a letter. Until then
- * nothing that is said to the robot is heard. */
+/** Nobody takes longer than this to begin, and for a letter. Not every browser says that it ended, and a phone may take
+ * the sound away in the middle of it: the robot would speak for ever, and take what it hears for its own voice. */
 const BEGINS_MS = 1000;
 const LETTER_MS = 90;
 /** Without the school's voice it is not asked for again in a while. */
@@ -30,6 +30,8 @@ const AWAY_MS = 10 * 60_000;
 export type Mouth = {
   /** It answers out loud: whoever reads the next request has to know. */
   isOn: boolean;
+  /** Whether something that is said picks one of what the robot asks on the page. */
+  isAnswer: (text: string) => boolean;
   /** To be called at a touch: no browser lets a page speak before one. */
   wake: () => void;
   say: (phrase: AloudV1) => void;
@@ -45,14 +47,15 @@ export type Mouth = {
   /** What it was told while it spoke. */
   obey: (order: AloudOrder) => void;
   isSpeaking: () => boolean;
-  /** The words of what it says, or has just said; null when nothing that is heard may be of it. */
-  echo: () => ReadonlySet<string> | null;
+  /** What it says, or has just said; null when nothing that is heard may be of it. */
+  echo: () => Echo | null;
   on: (told: { change: (isSpeaking: boolean) => void; obey: Mouth['obey'] }) => void;
   onQuiet: (tell: () => void) => void;
 };
 
 /** A name goes to nobody but Google, or to the voice of the device itself (BN-DEC-218). */
 const browserVoice = (isNamed: boolean) => {
+  if (!('speechSynthesis' in window)) return undefined;
   const some = speechSynthesis
     .getVoices()
     .filter(({ lang }) => /^pt[-_]BR/iu.test(lang))
@@ -73,50 +76,39 @@ function calledHere(id: string) {
     group?.students ?? [],
   );
 }
-/** Its words with the names, and its classes and grades as a microphone writes them: "7º D", "7,5". */
-function heardAs(phrase: AloudV1, isBrief: boolean): string[] {
-  const of = { class: '', among: [], from: '', to: '', has: '', left: '', ...phrase };
-  const written = [of.class, ...of.among, of.from, of.to, of.has, of.left].map((one) =>
-    /^[6-9][A-H]$/u.test(String(one)) ? `${one} ${[...String(one)].join(' ')}` : one,
+/** The first name of every student of the teacher, which anybody may say over its voice. */
+const isName = (word: string) =>
+  SCHOOL.classes.some(({ students }) =>
+    students.some(({ name }) => wordsIn(firstWord(name)) === word),
   );
-  return wordsIn([aloudTextV1(phrase, isBrief, calledHere), ...written].join(' ')).split(' ');
-}
 function byBrowser(
-  phrase: AloudV1,
-  isBrief: boolean,
+  text: string,
+  voice: SpeechSynthesisVoice | undefined,
   pace: PaceV1,
   ended: () => void,
 ): Playing | null {
   if (!('speechSynthesis' in window)) return null;
-  const isNamed = aloudWhoV1(phrase).length > 0;
-  const voice = browserVoice(isNamed);
-  const text = aloudTextV1(isNamed && !voice ? nameless(phrase) : phrase, isBrief, calledHere);
   const own = new SpeechSynthesisUtterance(text);
   own.lang = 'pt-BR';
   own.voice = voice ?? null;
   own.rate = pace / 100;
-  const timer = setTimeout(ended, BEGINS_MS + (text.length * LETTER_MS) / own.rate);
-  own.onend = own.onerror = () => {
-    clearTimeout(timer);
-    ended();
-  };
+  own.onend = own.onerror = ended;
   speechSynthesis.speak(own);
-  return {
-    stop: () => {
-      clearTimeout(timer);
-      speechSynthesis.cancel();
-    },
-  };
+  return { stop: () => speechSynthesis.cancel() };
 }
 
+/** What the school made of a phrase, and the words of it, when only the server has all of them. */
+type Sound = { audio: AudioBuffer | null; text?: string } | null;
 export function mouthOf(): Mouth {
   let told: Parameters<Mouth['on']>[0] | null = null;
   let quiet: (() => void) | null = null;
   let context: AudioContext | null = null;
   let playing: Playing | null = null;
-  let echo: ReadonlySet<string> | null = null;
+  let echo: Echo | null = null;
   let isSpeaking = false;
   let away = -AWAY_MS;
+  /** Until when it takes to say it, and then until the room is quiet. */
+  let timer = 0;
   let late = 0;
   /** The phrase it is at: what comes late of another one is not said. */
   let run = 0;
@@ -129,7 +121,7 @@ export function mouthOf(): Mouth {
   let own: PaceV1 | null = null;
   const paceNow = () => own ?? SCHOOL.assistant.pace;
   /** The ones without a name stay until the page closes; of the others, only the last one, to be said again. */
-  const sounds = new Map<string, Promise<AudioBuffer | null>>();
+  const sounds = new Map<string, Promise<Sound>>();
   let named: string | null = null;
   const isBrief = () => SCHOOL.assistant.brief;
   /** The phrase in a way that is not the last one. */
@@ -151,8 +143,8 @@ export function mouthOf(): Mouth {
   const ended = (mine: number) => {
     if (mine !== run || !isSpeaking) return;
     playing = null;
-    setTimeout(() => {
-      if (mine !== run) return;
+    clearTimeout(timer);
+    timer = window.setTimeout(() => {
       speaking(false);
       quiet?.();
       late = window.setTimeout(() => (echo = null), LATE_MS);
@@ -160,6 +152,7 @@ export function mouthOf(): Mouth {
   };
   const hush = () => {
     run += 1;
+    clearTimeout(timer);
     playing?.stop();
     playing = null;
     if (!isSpeaking) return;
@@ -167,13 +160,14 @@ export function mouthOf(): Mouth {
     quiet?.();
     late = window.setTimeout(() => (echo = null), LATE_MS);
   };
-  const fetched = async (phrase: AloudV1, context: AudioContext): Promise<AudioBuffer | null> => {
+  const fetched = async (phrase: AloudV1, context: AudioContext): Promise<Sound> => {
     const answer = await sayAloud(own ? { ...phrase, pace: own } : phrase);
-    if (answer.state === 'said') return soundIn(context, answer.audio);
+    if (answer.state === 'said')
+      return { audio: await soundIn(context, answer.audio), text: answer.text };
     away = performance.now();
     return null;
   };
-  const soundOf = async (phrase: AloudV1): Promise<AudioBuffer | null> => {
+  const soundOf = async (phrase: AloudV1): Promise<Sound> => {
     const key = JSON.stringify([paceNow(), phrase]);
     const kept = sounds.get(key);
     if (kept || !context || performance.now() - away < AWAY_MS) return (await kept) ?? null;
@@ -184,7 +178,7 @@ export function mouthOf(): Mouth {
     const sound = fetched(phrase, context);
     sounds.set(key, sound);
     // One that could not be made is asked for again.
-    if (!(await sound)) sounds.delete(key);
+    if (!(await sound)?.audio) sounds.delete(key);
     return sound;
   };
   const speak = async (phrase: AloudV1) => {
@@ -192,20 +186,29 @@ export function mouthOf(): Mouth {
     run += 1;
     const mine = run;
     last = phrase;
-    const sound = await soundOf(phrase);
+    const made = await soundOf(phrase);
     if (mine !== run) return;
     clearTimeout(late);
-    echo = new Set([...echoOf(phrase, isBrief()), ...heardAs(phrase, isBrief())]);
+    const sound = context?.state === 'running' ? made?.audio : null;
+    const isNamed = aloudWhoV1(phrase).length > 0;
+    const voice = sound ? undefined : browserVoice(isNamed);
+    const own = isNamed && !sound && !voice ? nameless(phrase) : phrase;
+    const text = (sound && made?.text) || aloudTextV1(own, isBrief(), calledHere);
+    echo = echoOf(text, isName);
     speaking(true);
     const done = () => ended(mine);
     playing =
-      sound && context?.state === 'running'
-        ? play(context, sound, done)
-        : byBrowser(phrase, isBrief(), paceNow(), done);
-    if (!playing) done();
+      sound && context ? play(context, sound, done) : byBrowser(text, voice, paceNow(), done);
+    if (!playing) return done();
+    const lasts = sound ? sound.duration * 1000 : (text.length * LETTER_MS * 100) / paceNow();
+    timer = window.setTimeout(() => {
+      playing?.stop();
+      done();
+    }, BEGINS_MS + lasts);
   };
   return {
     isOn: false,
+    isAnswer: () => false,
     wake: () => {
       context ??= new AudioContext();
       if (context.state === 'suspended') void context.resume();

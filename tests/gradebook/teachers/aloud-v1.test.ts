@@ -265,7 +265,9 @@ describe('a phrase that names a student', () => {
 
   it('has only the first name and the grade, and is made again every time: none is kept', async () => {
     const change = { say: 'mark', who: [DAVI], from: 7, to: 8 };
-    expect([await say(change), await say(change)]).toEqual([SAID, SAID]);
+    const text = 'Quer que eu troque o sete do Davi por oito?';
+    const made = { ...SAID, answer: { ...SAID.answer, text } };
+    expect([await say(change), await say(change)]).toEqual([made, made]);
     await say({ say: 'student', who: [DAVI], of: 'year', has: 56, left: 4 });
     // Two in the class have that name.
     await say({ say: 'mark', who: [ANA], from: null, to: 9.5 });
