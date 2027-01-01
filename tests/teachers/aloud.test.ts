@@ -190,6 +190,7 @@ describe('the microphone while it speaks', () => {
     onQuiet: (tell: () => void) => void (quiet = tell),
   };
   const next = vi.fn();
+  const awake = vi.fn();
   const told = { open: vi.fn(), voice: vi.fn(), heard: vi.fn(), lost: vi.fn() };
   const hear = (text: string, others: string[] = []) =>
     heard.heard({ text, others, isWhole: true, cost: 0 } satisfies Heard);
@@ -198,7 +199,7 @@ describe('the microphone while it speaks', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     [isSpeaking, echo] = [true, echoOf({ say: 'students', many: 8 })];
-    const ears = { next, on: (handlers: typeof heard) => void (heard = handlers) };
+    const ears = { next, awake, on: (handlers: typeof heard) => void (heard = handlers) };
     beside = earsBeside(ears as unknown as LiveEars, mouth as unknown as Mouth);
     beside.on(told);
   });
@@ -223,9 +224,9 @@ describe('the microphone while it speaks', () => {
   it('begins again when it ends, and knows what comes late', () => {
     isSpeaking = false;
     quiet();
-    expect(next).toHaveBeenCalledOnce();
+    expect([next.mock.calls.length, awake.mock.calls.length]).toEqual([1, 1]);
     for (const text of ['são 8 alunos estão na tela', 'alunos na tela']) hear(text);
-    expect([taken(), next.mock.calls.length]).toEqual([[], 3]);
+    expect(taken()).toEqual([]);
     // The end of it, and a request right after.
     hear('estão na tela abre o 7B', ['estão na tela abre o 7D']);
     echo = null;
@@ -235,6 +236,14 @@ describe('the microphone while it speaks', () => {
     beside.next();
     hear('na tela');
     expect(taken().at(-1)).toBe('na tela');
+  });
+  it('keeps the beginning of a request that has a word of the robot in it', () => {
+    isSpeaking = false;
+    quiet();
+    next.mockClear();
+    for (const text of ['na', 'na prova', 'na prova o 3 tirou 8']) hear(text);
+    expect(taken()).toEqual(['na prova', 'na prova o 3 tirou 8']);
+    expect(next).not.toHaveBeenCalled();
   });
   it('knows a class and an hour as a microphone writes them', () => {
     const lesson = echoOf({ say: 'lesson', class: '7B', day: 'hoje', at: 555 });

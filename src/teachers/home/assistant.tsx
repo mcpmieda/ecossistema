@@ -723,6 +723,8 @@ export function useAssistant({
     else if (says(BACK, wanted)) (answer.action?.label === UNDO ? answer.action.act : undo)();
     else if (says(SHUT, wanted)) close();
     else if (says(THANKS, wanted)) setAnswer({ kind: 'said', line: 'De nada!', mood: 'cheer' });
+    else if (says(HELLO, wanted))
+      note(`Oi, ${SCHOOL.teacher.first}! Pergunte das suas turmas ou diga as notas.`, 'greet');
     else return !work.isOpen() && moves(wanted);
     return true;
   };
@@ -2011,11 +2013,6 @@ export function AssistantBar({
     setOpen(false);
     const left = aloud.left(request, true);
     if (left === null) return setText('');
-    if (says(HELLO, bare(request))) {
-      setText('');
-      const line = `Oi, ${SCHOOL.teacher.first}! Pergunte das suas turmas ou diga as notas.`;
-      return assistant.note(line, 'greet');
-    }
     if (live.offered && goesLive(bare(request))) {
       setText('');
       return live.start();
