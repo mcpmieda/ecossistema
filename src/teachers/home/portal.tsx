@@ -183,12 +183,14 @@ function Told({ told, onClose }: Readonly<{ told: ToldLine | null; onClose: () =
 
 /** The open student, over a page that has no place beside it. */
 function StudentDrawer({
+  isOpen,
   student,
   phone,
   hasRobot,
   children,
   onClose,
 }: Readonly<{
+  isOpen: boolean;
   /** Whoever it is open on. */
   student: string | null;
   phone: boolean;
@@ -197,7 +199,6 @@ function StudentDrawer({
   children: ReactNode;
   onClose: () => void;
 }>) {
-  const isOpen = student !== null;
   /** It goes away with what was in it. */
   const last = useRef(children);
   if (isOpen) last.current = children;
@@ -883,7 +884,8 @@ export function HomePortal({
           </nav>
         ) : null}
         <StudentDrawer
-          student={!besideRoom && !typing && studentPanel ? openId : null}
+          isOpen={!besideRoom && !typing && studentPanel !== null}
+          student={openId}
           phone={phone}
           hasRobot={hasRobot}
           onClose={() => setStudentId(null)}
