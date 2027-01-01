@@ -491,9 +491,9 @@ function takeQuestions({ plain }: Said, all: readonly Question[]): DocumentOrder
   if (!gone || gone.some(({ own }) => !own)) return null;
   return without(gone, all);
 }
-const said = (some: readonly Question[]) => some.map(({ number }) => number).join(' e ');
+const numbersOf = (some: readonly Question[]) => some.map(({ number }) => number).join(' e ');
 function without(gone: readonly Question[], all: readonly Question[]): DocumentOrder {
-  const tells = `Tirei ${gone.length === 1 ? 'a questão' : 'as questões'} ${said(gone)}`;
+  const tells = `Tirei ${gone.length === 1 ? 'a questão' : 'as questões'} ${numbersOf(gone)}`;
   const places = gone.flatMap(({ at }) => at ?? []);
   if (places.length)
     return { do: 'arrange', orders: [{ do: 'take', questions: places }], line: tells };
@@ -536,7 +536,8 @@ function moveIn({ plain }: Said, all: readonly Question[]): DocumentOrder | null
   const [, which, side, other, end] = MOVES.exec(plain) ?? [];
   const one = find(which);
   if (one) {
-    const of = end ? find(/^f/u.test(end) ? 'ultima' : 'primeira') : find(other);
+    const last = end?.startsWith('f') ? 'ultima' : 'primeira';
+    const of = find(end ? last : other);
     if (!of || of.at === one.at) return null;
     const to = side === 'antes' || (!side && of.place === 0) ? 'before' : 'after';
     const where = to === 'before' ? 'antes' : 'depois';
@@ -547,9 +548,9 @@ function moveIn({ plain }: Said, all: readonly Question[]): DocumentOrder | null
     };
   }
   const [, first, second] = TRADES.exec(plain) ?? [];
-  const both = [find(first), find(second)].filter((each) => each !== null);
-  const [before, after] = both.sort((each, next) => each.place - next.place);
-  if (!before || !after || before.at === after.at) return null;
+  const [said, asked] = [find(first), find(second)];
+  if (!said || !asked || said.at === asked.at) return null;
+  const [before, after] = said.place < asked.place ? [said, asked] : [asked, said];
   const last = all[after.place - 1]!;
   const back = { do: 'move', question: before.at, to: 'after', of: last.at! } as const;
   return {

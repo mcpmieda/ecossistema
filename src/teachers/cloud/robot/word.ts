@@ -244,11 +244,11 @@ export async function changeWord(
   const numbering = lists ?? fresh.find(({ name }) => name === NUMBERING)?.xml ?? null;
   const open = look({ xml: page.xml, lists: numbering });
   // Where the paper tells where a question ends, nobody else does.
-  const unsure = open.exam.flat().flatMap(({ start, isSure }) => (isSure ? [] : [start]));
+  const unsure = new Set(open.exam.flat().flatMap(({ start, isSure }) => (isSure ? [] : [start])));
   const known = new Map(
     ends.flatMap((one) => {
       const [first, last] = [one.first, one.last].map((at) => page.paragraphs[Number(at) - 1]);
-      return last && unsure.includes(first!) ? [[first!, last] as const] : [];
+      return last && unsure.has(first!) ? [[first!, last] as const] : [];
     }),
   );
   const work = new Work(known.size ? look(open, known) : open, page, beside, known);

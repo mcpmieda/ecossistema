@@ -223,11 +223,13 @@ export function useFilesRobot(files: Files): void {
       const { more, cost, isWhole } = answer;
       const orders = inTurn(answer.orders);
       const written = orders.flatMap((order) => (order.do === 'write' ? [order.n] : []));
-      const arranged = orders.flatMap((order) => (order.do === 'arrange' ? [order.n] : []));
+      const arranged = new Set(
+        orders.flatMap((order) => (order.do === 'arrange' ? [order.n] : [])),
+      );
       const after = read.length ? read.map(({ name }) => name) : undefined;
       // What is changed in more than its words is open for it.
       const isOnly = (order: CloudOrderV1) =>
-        order.do === 'write' && (written.length === 1 || arranged.includes(order.n));
+        order.do === 'write' && (written.length === 1 || arranged.has(order.n));
       return {
         queue: orders.map((order) => ({ order, seen, isOnly: isOnly(order), after })),
         more,

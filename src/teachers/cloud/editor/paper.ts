@@ -383,7 +383,7 @@ export class Paper {
   /** The questions of a Word document, when they were read already. */
   get questions(): readonly Question[] | undefined {
     const { now, written } = this;
-    if (now && now.written === written && now.edits === this.edits) return now.questions;
+    if (now?.written === written && now?.edits === this.edits) return now?.questions;
     return written?.kind === 'pages' && written.exam
       ? questionsOfExam(written.exam.questions)
       : undefined;

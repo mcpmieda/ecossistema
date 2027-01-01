@@ -66,7 +66,7 @@ export type About = {
 
 const IS_NO = /^(?:n[aã]o|nenhum|deixa|esquece|cancela)(?![\p{L}\d])/iu;
 const IS_YES =
-  /^(?:sim|pode|tira|tire|isso|quero|claro|ok)(?:[, ]+(?:pode|tirar?|tamb[ée]m|isso|tudo))*[.!]?$/iu;
+  /^(?:sim|pode|tir[ae]|isso|quero|claro)(?:[, ]+(?:pode|tirar?|tamb[ée]m|isso))*[.!]?$/iu;
 const stop = (line: string): Step => ({ kind: 'stop', line, isFailed: true });
 /** The teacher would rather stay in the file that is open, with what was not saved in it. */
 const STAYS = 'Fiquei no arquivo aberto: nele há mudança por salvar.';

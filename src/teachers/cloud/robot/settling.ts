@@ -139,10 +139,12 @@ export function settle(open: Open, { parts, left }: Done): Told {
   );
   const paragraphs = paragraphsOf(xml);
   const cards = cardsIn(xml, paragraphs, exam);
-  const ends = cards.map((slots) => {
-    const map = maps.find((one) => slots.every(({ number }) => one.has(number)));
-    return map ? cardAgain(slots, map) : 'odd';
-  });
+  const ends = new Set(
+    cards.map((slots) => {
+      const map = maps.find((one) => slots.every(({ number }) => one.has(number)));
+      return map ? cardAgain(slots, map) : 'odd';
+    }),
+  );
   const lost: Element[] = [];
   const places = cards.flat().map(({ place }) => place);
   const partOf = (paragraph: Element) =>
@@ -167,6 +169,6 @@ export function settle(open: Open, { parts, left }: Done): Told {
   }
   parts.forEach((part) => writeNumbers(part, now));
   const hasCounted = countAgain(open, parts.flat(), now);
-  const card = (['odd', 'right'] as const).find((one) => ends.includes(one)) ?? null;
+  const card = (['odd', 'right'] as const).find((one) => ends.has(one)) ?? null;
   return { now, notices, card, hasCounted, left: [...left, ...lost] };
 }
