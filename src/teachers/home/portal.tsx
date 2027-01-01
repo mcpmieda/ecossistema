@@ -63,7 +63,10 @@ import { HistoryDrawer, WHOLE_CLASS, type HistoryOf } from './history';
 import type { Here, Undo } from './history-undo';
 import { recoveryTerm, type Place } from './keeper';
 import { useClearOfKeyboard } from './keyboard';
+import { LessonPage } from './lesson/lesson-page';
+import { useLesson } from './lesson/use-lesson';
 import { LivingPage, useTermAsked } from './living/page';
+import { pageBack } from './moves';
 import { offerAt } from './offers';
 import { usePageMenu } from './page-menu';
 import { go, tabNow, type Tab } from './pages';
@@ -277,6 +280,7 @@ export function HomePortal({
   const showVersions = (student: Student, part: Part) => openPast({ student, part });
   /** The column open to change, or a new activity. */
   const [changing, setChanging] = useState<{ part?: Part } | null>(null);
+  const lesson = useLesson();
   const assistant = useAssistant({
     grades: saved,
     group,
@@ -314,6 +318,7 @@ export function HomePortal({
     },
     onSave: setMarks,
     onParts: setParts,
+    lesson,
     student: studentId,
     onNear: ({ room }) => bringRoom(phone, room),
     seating: seating.arrangement,
@@ -435,7 +440,15 @@ export function HomePortal({
   const hasRobot = !typing && SCHOOL.assistant.on;
   const besideRoom = !phone && ['sala', 'notas'].includes(tab);
   /** The day and the week are of every class. */
-  const isOfClass = !['hoje', 'semana', 'calendario', 'nuvem', 'escola', 'resposta'].includes(tab);
+  const isOfClass = ![
+    'hoje',
+    'semana',
+    'calendario',
+    'nuvem',
+    'escola',
+    'resposta',
+    'folha',
+  ].includes(tab);
 
   /** The page is of another class: from its room, the camera goes over the school to the other. */
   const showClass = (id: string, page: Tab = tab) => {
@@ -624,6 +637,8 @@ export function HomePortal({
             onStudent={openStudent}
           />
         );
+      case 'folha':
+        return <LessonPage lesson={lesson} onAsk={assistant.askLesson} onClose={pageBack} />;
       case 'resposta':
         return (
           <LivingPage

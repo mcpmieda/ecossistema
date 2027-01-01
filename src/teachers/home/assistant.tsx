@@ -96,6 +96,9 @@ import type { Place } from './papers/where';
 import { isInFront, Pointing, usePointing } from './pointing';
 import { headlineOf, type Draws } from './living/drawn';
 import { actionNow, openAnswer, shownNow, useAnswer } from './living/steps';
+import { goToHashV1 } from '../../platform/back-closes-overlay-v1';
+import { isLesson, keyIn } from './lesson/said';
+import type { Lesson } from './lesson/use-lesson';
 import { bringInSight, go, moveIn, pageBack, type Move } from './moves';
 import { toldOnScreen, type OnScreen } from './on-screen';
 import { rightIn } from './put-right';
@@ -722,6 +725,7 @@ export function useAssistant({
   student,
   onNear,
   onSeatsBack,
+  lesson,
 }: {
   grades: Grades;
   group: SchoolClass;
@@ -764,6 +768,8 @@ export function useAssistant({
   onNear: (group: SchoolClass) => void;
   /** Goes back on the last change of the map; nothing when there is none. */
   onSeatsBack: (() => void) | undefined;
+  /** What it writes for a lesson. */
+  lesson: Lesson;
 }) {
   const [shown, setShown] = useState(shownBefore);
   const [answer, setAnswer] = useState<Answer>(REST);
@@ -792,6 +798,7 @@ export function useAssistant({
   const close = () => {
     call.current?.abort();
     filesHand()?.drop();
+    if (answer.kind === 'reading') lesson.stop();
     const { current } = latest;
     show(waits(current) ? { ...current, found: EMPTY.found } : null);
     rest();
@@ -1807,6 +1814,35 @@ export function useAssistant({
     if (control.signal.aborted) return cameOf('', UNREAD, false);
     return answer && landFiles(text, answer);
   };
+  /** Writes for a lesson, or changes what is written, and shows it as it comes. */
+  const writeLesson = async (text: string, isSpoken: boolean, isNew: boolean): Promise<Came> => {
+    close();
+    goToHashV1('#folha');
+    setAnswer({ kind: 'reading', line: 'Escrevendo', of: 'na folha' });
+    // Of the class that was said or, without it, of the one in sight.
+    const { named } = listener(known, true).listen(text).said;
+    const about = isNew ? ((named ?? (inSight ? group : null))?.id ?? null) : lesson.about;
+    const { line, isDone, cost } = await lesson.ask(text, { isSpoken, about, isNew });
+    if (line) setAnswer({ kind: isDone ? 'said' : 'failed', line, mood: 'show', read: true });
+    else rest();
+    return { ...cameOf(line, { ...UNREAD, cost }, isDone), by: cost ? 'claude' : 'nobody' };
+  };
+  /** A request to write for a lesson or, with the sheet open, to change it; null when it is of something else. */
+  const ofLesson = async (text: string, made: Made): Promise<Came | null> => {
+    if (made.action || made.isCard) return null;
+    const isSpoken = made.spoken !== undefined;
+    if (isLesson(text)) return writeLesson(text, isSpoken, true);
+    if (page !== 'folha' || !lesson.isOpen()) return null;
+    const wanted = bare(fluent(text));
+    const key = keyIn(text);
+    if (key) lesson.showKey(key === 'show');
+    else if (says(BACK, wanted))
+      note(lesson.undo() ? 'Desfeito.' : 'Não há nada para desfazer.', 'back');
+    else if (says(SHUT, wanted)) pageBack();
+    else if (says([...HELLO, ...THANKS], wanted) || readLive(text).isClear) return null;
+    else return writeLesson(text, isSpoken, false);
+    return cameOf('', UNREAD, true);
+  };
   /** "Não é isso": back to where the last request was asked. */
   const notIt = ({ at }: { at: string }): Came => {
     if (at !== location.hash) pageBack();
@@ -1840,6 +1876,7 @@ export function useAssistant({
     const came = await (made.act?.() ??
       replied(text, made) ??
       corrected(text, made) ??
+      (await ofLesson(text, made)) ??
       (await ofFiles(text, made)) ??
       taken());
     if (came) report(text, came, from, made);
@@ -2094,6 +2131,8 @@ export function useAssistant({
     undo,
     rest,
     choose,
+    /** A change in the sheet of a lesson, by a touch on it. */
+    askLesson: (text: string) => void ask(text, { act: () => writeLesson(text, false, false) }),
     has,
     fix,
     finished,
