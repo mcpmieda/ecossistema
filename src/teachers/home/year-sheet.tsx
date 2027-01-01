@@ -19,7 +19,7 @@ import { ENDS } from './recoveries';
 import { passingShare, round, standingOf, type Standing } from './standing';
 import './year-sheet.css';
 
-const isFailed = ({ result }: FinalV1) => ENDED_AS.failed.some((one) => one === result);
+const FAILED: readonly FinalV1['result'][] = ENDED_AS.failed;
 /** Under the name of a trimester: whether it goes on. */
 export function stateOf({ state, from }: Term): string {
   if (state === 'ahead') return from ? `começa ${shortDay(from)}` : 'não começou';
@@ -63,11 +63,12 @@ function InTerm({
   const { sum, level } = standingOf(student, term);
   const text = sum === null ? 'sem nota' : pointsText(sum);
   const isTaken = recovery !== undefined;
+  const taken = isTaken ? `, recuperação: ${recoveryTold(recovery)}` : '';
   return (
     <button
       type="button"
       data-label={label}
-      aria-label={`${term.name}: ${text}${isTaken ? `, recuperação: ${recoveryTold(recovery)}` : ''}`}
+      aria-label={`${term.name}: ${text}${taken}`}
       onClick={onOpen}
     >
       <b data-level={level}>{sum === null ? '–' : text}</b>
@@ -169,7 +170,7 @@ export function YearSheet({
   /** Whoever did not pass or, before the year ends, is below. */
   const few = students.filter((student) => {
     const end = ends?.[student.id];
-    return ends ? end && isFailed(end) : standingOf(student, term).level === 'below';
+    return ends ? end && FAILED.includes(end.result) : standingOf(student, term).level === 'below';
   });
   const least = `${Math.round(passingShare(term))}%`;
   const about = phone ? 'Abaixo' : `Abaixo de ${least}`;
@@ -209,9 +210,7 @@ export function YearSheet({
           ]}
         />
       </header>
-      {ends === null ? (
-        <p role="status">Sem conexão: não deu para ler como o ano terminou.</p>
-      ) : null}
+      {ends === null ? <output>Sem conexão: não deu para ler como o ano terminou.</output> : null}
       {lines.length ? (
         <table className="ts-grades">
           <thead>

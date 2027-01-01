@@ -2,7 +2,8 @@
 .ts-year .ts-grades {
   --line: 44px;
 }
-.ts-year > p[role='status'] {
+.ts-year > output {
+  display: block;
   padding: 2px 4px 8px;
   color: var(--below);
   font-size: 13px;

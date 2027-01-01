@@ -451,8 +451,13 @@ const TERM_SAID = /\b(?:([123])\s?[ºo°]?|(primeiro|segundo|terceiro))\s?tri(?:
 const RECOVERY_SAID = /\brecup(?:eracao|eracoes)?(?: final| finais)?\b/u;
 /** The whole year, and not "o nono ano", which is of the school: nor "o 9A ano", whose class was taken and left
  * its spaces. */
-const YEAR_SAID =
-  /(?<!\b(?:sexto|setimo|oitavo|nono|[6-9][ºo°]?)s? )(?<!\s{2})\b(?:(?:[dn]o|pelo|o) )?ano(?: (?:todo|inteiro|completo|letivo))?\b/u;
+const YEAR_SAID = new RegExp(
+  [
+    String.raw`(?<!\b(?:sexto|setimo|oitavo|nono|[6-9][ºo°]?)s? )(?<!\s{2})`,
+    String.raw`\b(?:(?:[dn]o|pelo|o) )?ano(?: (?:todo|inteiro|completo|letivo))?\b`,
+  ].join(''),
+  'u',
+);
 /** What opens over the three trimesters: the final recovery, and the year. */
 const RECOVERY_TERM = 4;
 export const YEAR_TERM = 5;
