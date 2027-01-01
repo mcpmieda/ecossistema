@@ -141,6 +141,9 @@ const EMPTY = {
   found: new Map(),
   from: 0,
 } as const;
+/** How many of the grades that wait are of who already has another. */
+const changedIn = ({ marks, part }: Shown, students: readonly Student[]): number =>
+  students.filter((one) => marks.has(one.id) && (markOf(one, part) ?? null) !== null).length;
 /** With a grade still to be saved or put right. */
 const waits = (shown: Shown | null): shown is Shown =>
   shown !== null && shown.marks.size + shown.wrong.size + shown.doubts.length > 0;
@@ -262,7 +265,8 @@ const count = (many: number, one = 'nota') => `${many} ${one}${many === 1 ? '' :
 /** Whole answers, and nothing else: "não, o 27 tirou 5" is one more grade, and "volta para a sala" a
  * page. */
 const YES = [
-  /^(sim|ok|certo|isso( mesmo)?|confirm\w*)$/u,
+  /^(sim|ok|certo|e|ta( bom)?|beleza|isso( mesmo)?|(sim )?(quero|pode)( sim)?|confirm\w*)$/u,
+  /^(sim |ok |pode |quero )?(mud|lanc)\w+ (a|as|ess[ea]s?) notas?$/u,
   /^(sim |ok |pode )?(grav|salv)(a|ar|e|ei|ou)( tudo)?$/u,
 ];
 const NO = [/^(nao( grav\w*| salv\w*)?|esquec\w*|deixa( pra la)?)$/u, /^(cancel|apag)\w*$/u];
@@ -754,6 +758,8 @@ export function useAssistant({
     else if (says(BACK, wanted)) (answer.action?.label === UNDO ? answer.action.act : undo)();
     else if (says(SHUT, wanted)) close();
     else if (says(THANKS, wanted)) setAnswer({ kind: 'said', line: 'De nada!', mood: 'cheer' });
+    else if (says(HELLO, wanted))
+      note(`Oi, ${SCHOOL.teacher.first}! Pergunte das suas turmas ou diga as notas.`, 'greet');
     else return !work.isOpen() && moves(wanted);
     return true;
   };
@@ -2057,11 +2063,6 @@ export function AssistantBar({
     setOpen(false);
     const left = aloud.left(request, true);
     if (left === null) return setText('');
-    if (says(HELLO, bare(request))) {
-      setText('');
-      const line = `Oi, ${SCHOOL.teacher.first}! Pergunte das suas turmas ou diga as notas.`;
-      return assistant.note(line, 'greet');
-    }
     if (live.offered && goesLive(bare(request))) {
       setText('');
       return live.start();
@@ -2125,9 +2126,6 @@ export function AssistantBar({
         case 'keep':
           note('As notas continuam aqui. Para descartar, diga “descarta as notas”.', 'ask');
           return false;
-        case 'confirm':
-          note('Para gravar, diga “grava”.', 'ask');
-          return true;
         case 'ask':
           await ask(taken.text);
           return true;
@@ -2138,7 +2136,13 @@ export function AssistantBar({
   const isLive = live.step !== 'off';
   const aloud = useAloud(
     MOUTH,
-    { answer, draft: work.draft, found: shown?.found.size ?? 0, marks: shown?.marks.size ?? 0 },
+    {
+      answer,
+      draft: work.draft,
+      found: shown?.found.size ?? 0,
+      marks: shown?.marks.size ?? 0,
+      changed: shown ? changedIn(shown, assistant.known.grades[shown.group]!) : 0,
+    },
     {
       isLive,
       isHeard: voice.listening || live.step === 'hearing',
