@@ -74,14 +74,6 @@ const ENDS = asStart(
     'chega por hoje|por hoje (?:e |ta |chega)?(?:so|bom)?|so isso(?: mesmo)?|(?<=era )isso(?: mesmo)?|por enquanto e so|isso e tudo|acabamos|terminei com voce|sai do modo (?:de )?voz|(?<=(?:valeu|obrigad[oa]) )ate (?:mais|logo|amanha)',
   )}(?: (?:robo(?:zinho)?|por (?:favor|hoje|enquanto|agora|aqui)|obrigad[oa]|valeu|ai|agora|nao|tchau|a (?:conversa|partir de agora)|ta|bom|viu|ja))* *$`,
 );
-/** "Desce", "vai pro fim": of the screen, when that is all. "Fecha a porta" is said to a student. */
-const OF_SCREEN = asStart(
-  `${BEFORE}${any(
-    '(?:desc|sob)(?:e|er)|(?:rol|volt|fech)(?:a|ar)',
-    '(?:vai|volta|desce|sobe|rola) (?:la |ai |tudo )?(?:pr[oa]|para o|ao|ate o|no|o) (?:comeco|inicio|topo|fim|final)',
-  )}(?: (?:mais|ai|tudo|isso|agora|um (?:pouco|pouquinho)|a (?:tela|pagina|tabela|lista)|pra (?:baixo|cima)|por favor|robo))* *$`,
-);
-export const isOfScreen = (text: string): boolean => OF_SCREEN.test(bare(text));
 /** What is said to the class too: it is for the robot by its name. */
 const ENDS_ROBOT = asWords(
   'tchau|falou|ate (?:mais|logo|amanha|depois|a proxima)|par[ae]|deslig[ae]r?|terminei|acabei|acabou|dorm(?:e|ir)|descans(?:a|ar)|chega|sai(?:r)?',
@@ -245,7 +237,7 @@ export function meantBy(text: string, hearing: Hearing, now: Now): Meant {
   const words = said.split(' ');
   if (isOnly(words, SOUNDS)) return 'murmur';
   if (isOnly(words, AGREES, SOUNDS)) return now.isAsked ? 'ask' : 'murmur';
-  if (isOfScreen(text) || isRequest(text, said, hearing) || TO_ROBOT.test(said)) return 'ask';
+  if (isRequest(text, said, hearing) || TO_ROBOT.test(said)) return 'ask';
   const rest = bare(hearing.heard.said.masked.replace(NAMED, ' '));
   return !isOfRoom(text, hearing) && isNext(rest, now) ? 'ask' : 'room';
 }
