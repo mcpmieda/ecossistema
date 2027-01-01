@@ -239,8 +239,9 @@ export function useSchoolFlight({
     /** Asked for, and still on the ground. */
     isTakingOff: flying?.way === 'out' && !flight,
     open,
-    /** Into a class of the school in sight, as with a touch on its sign. */
+    /** Into the room of a class of the school in sight, as with a touch on its sign, wherever the school was opened from. */
     enter: (to: SchoolClass) => {
+      cameFrom.current = 'sala';
       if (!flying && flyTo(to)) return;
       onPick(to.id);
       go('sala');

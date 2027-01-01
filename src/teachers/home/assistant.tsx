@@ -787,7 +787,10 @@ export function useAssistant({
     rest();
   };
   /** An answer that is a page is shut by going back. */
-  const shut = () => (page === 'resposta' && !isTold ? void moves('volta') : close());
+  const shut = () => {
+    if (page === 'resposta' && !isTold) moves('volta');
+    else close();
+  };
   /** Whether it was one of the short answers, already obeyed. */
   const answers = (wanted: string): boolean => {
     const { current } = latest;
