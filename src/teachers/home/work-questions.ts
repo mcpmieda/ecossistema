@@ -19,7 +19,6 @@ import {
   placesIn,
   RECOVERY,
   samePlaces,
-  setOf,
   severalOf,
   spokenOf,
   TERM,
@@ -28,7 +27,7 @@ import {
   type At,
   type Pieces,
 } from './question-text';
-import { asWords } from './wordings';
+import { asWords, setOf } from './wordings';
 
 /*
  * What teachers ask of their own work: the classes and the students they have, their lessons, the rooms they
@@ -570,9 +569,28 @@ function dateIn(said: string): string | null {
 const LEARNS = /\bvoce (?:[a-z]+ ){0,2}aprend(?:e|er|eu|endo)\b|\bte ensin(?:o|ei|ar)\b/u;
 const TAUGHT_BY =
   'Aprendo o que a Secretaria me ensina no Painel, e vale na hora. Da nossa conversa guardo só como você fala os nomes dos alunos.';
-/** What is of no class: the date, and the robot itself. */
+/** "O porão" and "a sala de baixo" are the rooms under the others (`school-rooms.ts`). */
+const DOWNSTAIRS = [7, 8];
+const IS_DOWN = asWords('porao|(?:salas?|la|ai) (?:la )?(?:de |em)?baixo|embaixo');
+const OF_ROOMS = asWords('aulas?|turmas?|salas?');
+const DOWN_WORDS = setOf(
+  `o a os as um e de do da no na em la ai eu me minha minhas tem tenho dou alguma algumas qual quais que aula aulas turma
+  turmas sala salas porao baixo embaixo fica ficam escola robo sera saber queria quero`,
+);
+/** "Eu tenho alguma aula na sala do porão?". */
+function downIn(said: string): AssistantActionV1 | null {
+  const text = plainV1(said);
+  if (!IS_DOWN.test(text) || !OF_ROOMS.test(text)) return null;
+  if (!(text.match(/[a-z\d]+/gu) ?? []).every((word) => DOWN_WORDS.has(word))) return null;
+  const there = SCHOOL.classes.filter(({ room }) => room && DOWNSTAIRS.includes(room));
+  if (there.length) return roomsBy(there.map(({ label }) => label));
+  return { do: 'say', line: 'Nenhuma turma sua fica embaixo, nas salas 7 e 8.' };
+}
+/** What is of no class: the date, the rooms of one floor and the robot itself. */
 export function plainIn(said: string, { named }: At): AssistantActionV1 | null {
   if (named) return null;
+  const rooms = downIn(said);
+  if (rooms) return rooms;
   const line = LEARNS.test(plainV1(said)) ? TAUGHT_BY : dateIn(said);
   return line ? { do: 'say', line } : null;
 }

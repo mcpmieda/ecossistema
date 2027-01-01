@@ -5,8 +5,7 @@ import type {
 } from '../../../../shared/teachers/assistant-v1';
 import { plainV1 } from '../../../../shared/teachers/names-v1';
 import { NAMED, type Hearing } from '../hearing';
-import { setOf } from '../question-text';
-import { asWords } from '../wordings';
+import { asWords, setOf } from '../wordings';
 
 /*
  * Who is to sit where, "troca o Davi de lugar com a Ana", and who sits there, "quem senta do lado do Davi?". It is read

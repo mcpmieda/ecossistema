@@ -3,7 +3,7 @@ import { invented, NOW } from './invented-school';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import type { ComponentType } from 'react';
-import type { AssistantRequestV1 } from '../../shared/teachers/assistant-v1';
+import type { AssistantActionV1, AssistantRequestV1 } from '../../shared/teachers/assistant-v1';
 import type { PortalClassV1 } from '../../shared/teachers/portal-v1';
 import { openSchool } from '../../src/teachers/school';
 
@@ -48,13 +48,17 @@ class Listener {
 vi.stubGlobal('SpeechRecognition', Listener);
 vi.stubGlobal('AudioContext', class {});
 const asked: AssistantRequestV1[] = [];
+/** What Claude understands. */
+let claude: AssistantActionV1 | null = null;
 globalThis.fetch = vi.fn(async (address: RequestInfo | URL, options?: RequestInit) => {
   const url = String(address);
   if (!url.includes('/teachers-portal')) return new Response(null, { status: 404 });
   if (options?.method !== 'POST') return Response.json(url.includes('faltas') ? {} : school());
   if (!url.includes('pedido')) return Response.json({ state: 'kept' });
   asked.push(JSON.parse(String(options.body)) as AssistantRequestV1);
-  return Response.json({ state: 'off' });
+  if (!claude) return Response.json({ state: 'off' });
+  const left = { many: 9, until: 'day', ending: false };
+  return Response.json({ state: 'read', action: claude, left, cost: 1 });
 });
 /** Portuguese in three classes, and Arts in two others: as whoever has no Arts in the class in sight. */
 const school = () => {
@@ -97,6 +101,7 @@ const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 beforeEach(async () => {
   openSchool(school());
   asked.length = 0;
+  claude = null;
   scrolled.mockClear();
   vi.useFakeTimers({ shouldAdvanceTime: true, advanceTimeDelta: 1 });
   history.replaceState(null, '', '#sala');
@@ -192,4 +197,16 @@ it('asks Claude, and not the teacher, what it does not understand in a conversat
   await say('abre o 6A');
   await say('me dá uma ideia pra essa turma');
   expect(asked.map(({ text }) => text)).toEqual(['me dá uma ideia pra essa turma']);
+});
+it('moves the page for a reason, and as Claude understood it', async () => {
+  const wasMoved = () => scrolled.mock.calls.length > 0;
+  expect(await say('desce um pouco para mim ver o restante', wasMoved)).toBeLessThan(SOON_MS);
+  expect(asked).toEqual([]);
+  scrolled.mockClear();
+  claude = { do: 'move', to: 'up', little: true };
+  await say('passou demais eu queria aquela parte logo antes');
+  expect([asked.length, scrolled.mock.calls[0]?.[0].top < 0]).toEqual([1, true]);
+  claude = { do: 'open', page: 'semana', class: '', term: 0, lens: '', day: '2027-03-12' };
+  await say('me organiza aí o que eu faço na minha sexta');
+  expect(location.hash).toMatch(/^#semana/u);
 });

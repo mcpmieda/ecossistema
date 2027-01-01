@@ -666,24 +666,19 @@ describe('the robot’s field', () => {
     expect(await screen.findByText(/no 9A/u, {}, { timeout: 3000 })).toBeTruthy();
     expect(asked).toHaveLength(0);
   });
-  it('says it live too, when nothing but the class was said, and not of the talk of the room', async () => {
+  it('says it live too, and asks nobody', async () => {
     asked.length = 0;
     vi.stubGlobal('AudioContext', class {});
     open('hoje');
     await ask('voz ao vivo');
     await screen.findByLabelText('Pausar');
-    /** All that was said until now comes again each time. */
-    const hears = (...said: string[]) =>
-      act(async () => {
-        const results = said.map((transcript) =>
-          Object.assign([{ transcript }], { isFinal: true }),
-        );
-        ears.onresult({ resultIndex: said.length - 1, results });
-      });
-    await hears('abre o 7B');
+    await act(async () =>
+      ears.onresult({
+        resultIndex: 0,
+        results: [Object.assign([{ transcript: 'abre o 7B' }], { isFinal: true })],
+      }),
+    );
     await screen.findByText(/^Você não dá aula no 7º B\./u, {}, { timeout: 5000 });
-    await hears('abre o 7B', 'o pessoal do 7B está fazendo barulho no corredor');
-    await screen.findByText(/^Ouvi “.*mas não pareceu para mim/u, {}, { timeout: 6000 });
     await act(async () => void fireEvent.click(screen.getByLabelText('Desligar o ao vivo')));
     expect(asked).toHaveLength(0);
   }, 20_000);

@@ -1,8 +1,7 @@
 import { plainV1 } from '../../../../shared/teachers/names-v1';
 import { rightIn } from '../put-right';
 import { asAsked } from '../question-mark';
-import { setOf } from '../question-text';
-import { asStart, asWords } from '../wordings';
+import { asStart, asWords, setOf } from '../wordings';
 
 /*
  * What is said to the live voice itself: to wait, to stop, or nothing at all. Whatever else is heard is a request

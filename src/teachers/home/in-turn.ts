@@ -1,5 +1,5 @@
 import { plainV1 } from '../../../shared/teachers/names-v1';
-import { setOf } from './question-text';
+import { setOf } from './wordings';
 
 /*
  * "A primeira da lista", "o terceiro", "o próximo", "mais um": one of those who were just told, or of the class in sight,

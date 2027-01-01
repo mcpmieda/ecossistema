@@ -1,6 +1,6 @@
 import type { ActionV1, AssistantActionV1 } from '../../../shared/teachers/assistant-v1';
 import { plainV1 } from '../../../shared/teachers/names-v1';
-import { setOf } from './question-text';
+import { setOf } from './wordings';
 
 /*
  * "Deixa eu ver as notas dele", "todas as notas na tela", "a tela do Davi": a student's page, or a piece of it, of

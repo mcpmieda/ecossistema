@@ -2,9 +2,8 @@ import { plainV1 } from '../../../../shared/teachers/names-v1';
 import { NAMED, type Hearing } from '../hearing';
 import { PAUSE_MS } from '../pauses';
 import { withoutEnd } from '../question-mark';
-import { setOf } from '../question-text';
 import { fluent } from '../speech';
-import { asStart, asWords } from '../wordings';
+import { asStart, asWords, setOf } from '../wordings';
 import { orderIn } from './orders';
 
 /*

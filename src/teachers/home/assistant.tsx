@@ -3,11 +3,13 @@ import { ArrowUp, ClipboardCheck, MicOff, PencilLine, TriangleAlert, X } from 'l
 import {
   Fragment,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
   type KeyboardEvent,
   type ReactNode,
+  type RefObject,
 } from 'react';
 import type {
   ActionV1,
@@ -59,7 +61,7 @@ import { recordedEars } from './live/recorded-ears';
 import { takenOf, type LiveRead } from './live/take';
 import { useLive, type Live } from './live/use-live';
 import { expectedWords } from './expected';
-import { aimAt, hear, isPage, listener, type Aim, type Hearing } from './hearing';
+import { aimAt, hear, isPage, listener, unsureOf, type Aim, type Hearing } from './hearing';
 import { capital, nameOf, refOf, together } from './measures';
 import { NewWorkCard } from './new-work/card';
 import { ideasOf, isReady, lineOf } from './new-work/draft';
@@ -79,12 +81,11 @@ import type { Place } from './papers/where';
 import { isInFront, Pointing, usePointing } from './pointing';
 import { headlineOf, type Draws } from './living/drawn';
 import { actionNow, openAnswer, useAnswer } from './living/steps';
-import { bringInSight, moveIn, moves } from './moves';
+import { bringInSight, go, goBack, moveIn, type Move } from './moves';
 import { toldOnScreen, type OnScreen } from './on-screen';
 import { rightIn } from './put-right';
 import { lastSaid, nearestOf, withName } from './read-again';
 import { asAsked } from './question-mark';
-import { setOf } from './question-text';
 import { recordedDictation } from './recording';
 import { agreedIn, chosenIn } from './replies';
 import type { Mood } from './robot/moods';
@@ -114,6 +115,7 @@ import {
   type Voice,
 } from './voice';
 import './assistant.css';
+import { setOf } from './wordings';
 
 /** A grade over the most or, of a paper, what is written there and the grades it may be. */
 export type Wrong = number | Pick<Unsure, 'text' | 'marks'>;
@@ -292,6 +294,15 @@ type Example = {
   /** What it asks. Without it, it only starts the request, for the teacher to finish. */
   action?: AssistantActionV1;
 };
+/** An older Safari does not make a field as high as its text (`field-sizing`). Live, it does not change. */
+function useHeight(field: RefObject<HTMLTextAreaElement | null>, text: string | null) {
+  useLayoutEffect(() => {
+    const { current } = field;
+    if (!current || globalThis.CSS?.supports('field-sizing', 'content') !== false) return;
+    current.style.height = '';
+    if (text) current.style.height = `${current.scrollHeight}px`;
+  }, [text]);
+}
 const count = (many: number, one = 'nota') => `${many} ${one}${many === 1 ? '' : 's'}`;
 
 /** Whole answers, and nothing else: "não, o 27 tirou 5" is of a grade (`correction.ts`), and "volta para a sala" a
@@ -520,7 +531,7 @@ function lostLine({ reading, asked }: Read, text: string): string | null {
   if (asked?.state === 'offline')
     return 'Sem internet: não consegui ler o pedido. Tente de novo daqui a pouco.';
   if (asked?.state === 'away') return 'Não consegui ler o pedido agora. Tente de novo.';
-  if (!reading) return `Não entendi. ${HOW}`;
+  if (!reading) return 'Não entendi. É sobre um aluno, uma nota ou uma turma?';
   const said = text.length > SHORT ? reading.unread : text;
   const what = said ? `“${said}”` : 'o pedido';
   return `Não entendi ${what}, então não lancei nada. ${HOW}`;
@@ -823,9 +834,14 @@ export function useAssistant({
   };
   /** An answer that is a page is shut by going back. */
   const shut = () => {
-    if (page === 'resposta' && !isTold) moves('volta');
+    if (page === 'resposta' && !isTold) goBack();
     else close();
   };
+  /** Where the page is told to go. What the new activity takes is for its card. */
+  const moveOf = (wanted: string): Move | null =>
+    work.isOpen()
+      ? null
+      : moveIn(wanted, () => listener(known, true).listen(wanted).said.masked.includes('{'));
   /** Saves the grades that wait; but whose one is, or which, when that is asked, comes before any of them. */
   const agree = () => {
     const isOfGrades = isTold && answer.cards?.some(({ action }) => action?.do === 'grade');
@@ -844,7 +860,11 @@ export function useAssistant({
     else if (says(THANKS, wanted)) setAnswer({ kind: 'said', line: 'De nada!', mood: 'cheer' });
     else if (says(HELLO, wanted))
       note(`Oi, ${SCHOOL.teacher.first}! Pergunte das suas turmas ou diga as notas.`, 'greet');
-    else return !work.isOpen() && moves(wanted);
+    else {
+      const move = moveOf(wanted);
+      if (move) go(move);
+      return move !== null;
+    }
     return true;
   };
   /** The assessment of a request that does not say it: of the grades that wait, the one on the page or,
@@ -1168,6 +1188,12 @@ export function useAssistant({
     if (found.asked && 'left' in found.asked) setLeft(found.asked.left);
     const ways = { ...hearing, others };
     if (is === 'doubt') return offer(doubtOf(hearing), text, ways);
+    if (found.did?.do === 'move') {
+      rest();
+      if (found.did.to === 'close') shut();
+      else go(found.did);
+      return cameOf('', found, true);
+    }
     const came = settle(text.trim(), hearing, openedAgain(found));
     if (brings) bringInSight(brings);
     if (is !== 'guess' || !came.isDone) return came;
@@ -1512,8 +1538,8 @@ export function useAssistant({
   /** How the page reads something, in the words that were said, without doing any of it. */
   const readOne = (text: string, isInstead: boolean): LiveRead => {
     const wanted = bare(fluent(text));
-    const move = moveIn(wanted);
-    if (move >= 0) return { ...ANSWERED, isFree: true, what: `move ${move}` };
+    const move = moveOf(wanted);
+    if (move) return { ...ANSWERED, isFree: true, what: JSON.stringify(move) };
     if (says(SHORTS, wanted)) return { ...ANSWERED, isFree: says(SHUT, wanted), what: wanted };
     if (filesHand()?.isOfFiles(text)) return ANSWERED;
     const line = onScreen(text);
@@ -1522,7 +1548,7 @@ export function useAssistant({
     if (sight) return { ...ANSWERED, isFree: true, what: JSON.stringify(sight) };
     try {
       const hearing = hear([text], 'heard', known, talkBefore(isInstead));
-      const { is, alone, heard } = hearing;
+      const { alone, heard } = hearing;
       // Of a new activity, to begin one or of the one that waits.
       const isOfWork =
         (work.draft && replyIn(text, known, work.draft) !== null) ||
@@ -1532,7 +1558,7 @@ export function useAssistant({
       // Of a class that is not theirs, why not is what the page knows, also when it was only to open it.
       const isSure = heard.isLost
         ? alone.isRead || isOnTheWay(heard.said.request)
-        : is === 'sure' && alone.isRead;
+        : unsureOf(hearing) === null;
       const { reading, did } = alone;
       const opens = did ? TELLS.has(did.do) || did.do === 'open' : isOpening(reading);
       const isFree = ofSeats ? ofSeats.asks : isSure && !isOfWork && opens;
@@ -1645,7 +1671,7 @@ export function useAssistant({
   };
   /** "Não é isso": back to where the last request was asked. */
   const notIt = ({ at }: { at: string }): Came => {
-    if (at !== location.hash) moves('volta');
+    if (at !== location.hash) goBack();
     note('Voltei. O que era?', 'ask');
     return cameOf('', UNREAD, true);
   };
@@ -2556,6 +2582,7 @@ export function AssistantBar({
   });
   const isLive = live.step !== 'off';
   useLastWords(field, live);
+  useHeight(field, isLive ? null : text);
   const aloud = useAloud(
     MOUTH,
     {

@@ -4446,6 +4446,10 @@ de forma rápida." Muda a BN-DEC-193 nas esperas e em quem é para o robô.
   inteligente." Com a espera menor ele enche mais depressa, e termina junto com a ação.
 - **Pergunta sobre o que está na tela** se responde com o que ela mostra: "esse três é do terceiro trimestre mesmo?", "de onde saiu esse
   21?", "por que tá vermelho?". O que for além disso vai à IA com a tela junto, pela turma e pelo número, sem nome.
+- **Mexer na página é com ele:** "desce um pouco para mim ver o restante" foi à IA, que respondeu que não consegue rolar a tela. Agora a
+  página aceita qualquer motivo depois do movimento, e a IA também sabe rolar, voltar, fechar e abrir a agenda num dia. Gravar, descartar e
+  desfazer, ela pede, com um botão ou um "sim".
+- **"Porão" e "sala de baixo" são as salas 7 e 8.**
 - **Ele segue a conversa:** "as notas dele", "e em Arte", "o próximo", "a primeira da lista", "mais", e "ele" é de quem se falou por último.
 - **Pedir de novo é porque não serviu:** em vez de repetir o mesmo texto, ele abre.
 - **"Não, era…", "não, eu pedi…", "não é isso"** são para ele: faz o certo, ou volta uma tela e pergunta.

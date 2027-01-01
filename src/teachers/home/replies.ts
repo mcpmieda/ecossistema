@@ -2,8 +2,8 @@ import { plainV1 } from '../../../shared/teachers/names-v1';
 import type { Mark, SchoolClass } from '../school';
 import type { Known } from './answers';
 import { listener, NAMED, type Heard } from './hearing';
-import { setOf } from './question-text';
 import type { Card } from './understand';
+import { setOf } from './wordings';
 
 /*
  * What the robot asks is answered with a touch or in a few words: by the order, "o segundo", or by the name or

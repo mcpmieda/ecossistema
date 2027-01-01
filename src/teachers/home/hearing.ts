@@ -397,6 +397,16 @@ export type Hearing = Read & {
   /** What it sounds like, for whoever reads it next. */
   near: readonly string[];
 };
+/** Why the page is not sure of a request, and the words it stopped at, with no name in them: a class that is not
+ * theirs, more than one thing it may have been, a piece that no grade takes, or nothing that reads the whole of it. */
+export type Unsure = { why: 'class' | 'alike' | 'piece' | 'whole'; words: string };
+export function unsureOf({ is, heard, alone: { isRead, reading }, near }: Hearing): Unsure | null {
+  if (heard.isLost) return { why: 'class', words: heard.label };
+  if (is !== 'sure') return { why: 'alike', words: near.join(' | ') };
+  if (isRead) return null;
+  const piece = typeof reading === 'object' && reading?.unread;
+  return piece ? { why: 'piece', words: piece } : { why: 'whole', words: heard.said.masked };
+}
 /** With somebody of that name in another class, who sounds like it here has to be nearly the same. */
 const NEARLY = 0.5;
 /** What a request is, from each way it may have been heard: the first that the robot understands alone or,

@@ -1,8 +1,8 @@
 import type { Hearing } from '../hearing';
 import { asAsked, withoutEnd } from '../question-mark';
-import { setOf } from '../question-text';
 import { orderIn, wordsIn } from './orders';
 import { goesOn } from './turn';
+import { setOf } from '../wordings';
 
 /** How the page reads what was heard, without doing any of it. */
 export type LiveRead = {
