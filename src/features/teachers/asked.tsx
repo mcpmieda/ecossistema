@@ -1,12 +1,11 @@
 import { useState } from 'react';
-import { Button } from '@heroui/react';
-import { ArrowLeft, MessagesSquare, Mic, Paperclip } from 'lucide-react';
+import { MessagesSquare, Mic, Paperclip } from 'lucide-react';
 import {
   ASSISTANT_EARS_V1,
   type AskedLineV1,
   type EarsTriedV1,
 } from '../../../shared/teachers/assistant-v1';
-import { TEACHERS_PANEL_PATH_V1 } from '../../../shared/teachers/panel-v1';
+import { TEACHERS_PANEL_PATH_V1, type TeachersPanelV1 } from '../../../shared/teachers/panel-v1';
 import {
   DeskCardV1,
   DeskChoiceV1,
@@ -21,6 +20,10 @@ import { nameOf, PagedLines, when } from './parts';
 /** Whoever is none of the teachers was in the place of one. */
 export const askerOf = (teachers: Parameters<typeof nameOf>[0], oid: string) =>
   teachers.some((one) => one.oid === oid) ? nameOf(teachers, oid) : 'Administração';
+
+/** How many requests somebody made this month. */
+export const manyOf = ({ free, claude, nobody }: TeachersPanelV1['assistant']['used'][number]) =>
+  free + claude + nobody;
 
 type By = AskedLineV1['by'];
 const BY: Readonly<Record<By, { label: string; tone: DeskToneV1 }>> = {
@@ -89,21 +92,11 @@ function Asked({ line }: Readonly<{ line: AskedLineV1 }>) {
 }
 /** What a teacher asked of the robot, from the newest: what was heard and answered, who understood it, for
  * how much and how fast. */
-export function AskedOf({ oid, onBack }: Readonly<{ oid: string; onBack: () => void }>) {
-  const { panel } = usePanel();
+export function AskedOf({ oid }: Readonly<{ oid: string }>) {
   const [shown, setShown] = useState<By | 'all'>('all');
   const pages = useAsked(oid, shown === 'all' ? null : shown);
   return (
-    <DeskCardV1
-      icon={MessagesSquare}
-      title={`Pedidos de ${askerOf(panel.teachers, oid)}`}
-      actions={
-        <Button size="sm" variant="secondary" onPress={onBack}>
-          <ArrowLeft size={16} />
-          Voltar
-        </Button>
-      }
-    >
+    <>
       <DeskChoiceV1
         label="Quem entendeu"
         items={SHOWN.map(({ id, label }) => ({ id, label }))}
@@ -124,7 +117,7 @@ export function AskedOf({ oid, onBack }: Readonly<{ oid: string; onBack: () => v
           </ul>
         )}
       </PagedLines>
-    </DeskCardV1>
+    </>
   );
 }
 

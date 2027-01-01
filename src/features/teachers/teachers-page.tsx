@@ -10,8 +10,9 @@ import { AgendaSection } from './agenda';
 import { AssistantSection } from './assistant';
 import { ClassesSection } from './classes';
 import { GradingSection } from './grading';
-import { askPanel, PanelContext } from './panel-data';
+import { askPanel, PanelContext, type PanelValue, type RecordTab } from './panel-data';
 import { PeopleSection } from './people';
+import { TeacherRecord } from './record';
 import { teachersSectionFromHash, type TeachersSection } from './sections';
 
 const VIEWS: Record<TeachersSection, ComponentType> = {
@@ -29,6 +30,7 @@ export function TeachersPage({ section }: Readonly<{ section: string }>) {
   const [panel, setPanel] = useState<TeachersPanelV1 | null>(null);
   const [failed, setFailed] = useState<'read' | 'save' | null>(null);
   const [busy, setBusy] = useState(false);
+  const [record, setRecord] = useState<{ oid: string; tab: RecordTab } | null>(null);
   /** An answer of a year no longer on screen is left out. */
   const asked = useRef(0);
   /** What the school has, as it last said, and what it was asked: one thing after the other. */
@@ -70,7 +72,14 @@ export function TeachersPage({ section }: Readonly<{ section: string }>) {
     void ask();
   }, [ask]);
   const shown = panel?.year === year ? panel : null;
-  const value = useMemo(() => shown && { panel: shown, busy, change: ask }, [shown, busy, ask]);
+  const openRecord = useCallback<PanelValue['openRecord']>(
+    (oid, tab = 'qr') => setRecord({ oid, tab }),
+    [],
+  );
+  const value = useMemo(
+    () => shown && { panel: shown, busy, change: ask, openRecord },
+    [shown, busy, ask, openRecord],
+  );
   const View = VIEWS[teachersSectionFromHash(`?area=${section}`)];
   return (
     <div className="tpanel">
@@ -93,6 +102,7 @@ export function TeachersPage({ section }: Readonly<{ section: string }>) {
       {value ? (
         <PanelContext value={value}>
           <View />
+          {record ? <TeacherRecord {...record} onClose={() => setRecord(null)} /> : null}
         </PanelContext>
       ) : null}
       {value || failed || scope?.failure ? null : <DeskLinesSkeletonV1 lines={10} />}

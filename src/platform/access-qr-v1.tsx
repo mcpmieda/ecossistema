@@ -2,26 +2,33 @@ import { useMemo, useState } from 'react';
 import { Button, Modal, ToggleButton, ToggleButtonGroup } from '@heroui/react';
 import { Copy } from 'lucide-react';
 import type { AccountViewV1 } from '../../shared/platform-accounts-v1';
+import { TEACHERS_ADDRESS_V1 } from '../../shared/teachers/portal-v1';
 import { canvasBlobSyncV1 } from '../features/student-portal-admin/credentials/canvas-encode-v1';
 import { copyQrImageV1 } from '../features/student-portal-admin/credentials/qr-browser-v1';
 import { qrPathV1 } from '../shared/ui/qr-path-v1';
 
-/** Microsoft's own pages, which take whose account it is: there is no password in the address. Only
- * Microsoft makes the QR its application reads to register the MFA; this one opens where it does. */
+/** A page of Microsoft's own takes whose account it is: there is no password in the address. */
+const ofAccountV1 = (link: string) => (email: string) =>
+  `${link}?login_hint=${encodeURIComponent(email)}`;
+/** Only Microsoft makes the QR its application reads to register the MFA; `mfa` opens where it does. */
 const PAGES_V1 = {
+  portal: {
+    label: 'Portal do Professor',
+    linkOf: () => TEACHERS_ADDRESS_V1,
+    says: 'Aponte a câmera do celular: o portal abre, e a pessoa entra com a conta da Microsoft.',
+  },
   login: {
     label: 'Entrar',
-    link: 'https://www.office.com/login',
+    linkOf: ofAccountV1('https://www.office.com/login'),
     says: 'Aponte a câmera do celular: o login abre com o e-mail preenchido.',
   },
   mfa: {
     label: 'Cadastrar o MFA',
-    link: 'https://mysignins.microsoft.com/security-info',
+    linkOf: ofAccountV1('https://mysignins.microsoft.com/security-info'),
     says: 'Aponte a câmera do celular: a pessoa entra e cadastra a digital ou o aplicativo.',
   },
 } as const;
 type PageV1 = keyof typeof PAGES_V1;
-const PAGE_IDS_V1 = Object.keys(PAGES_V1) as PageV1[];
 
 /** Each module of the copied picture, in pixels: some 500 of them on each side. */
 const MODULE_PIXELS_V1 = 10;
@@ -43,13 +50,10 @@ const COPY_LABELS_V1 = {
   'download-required': 'Não deu para copiar',
 };
 
-/** The QR a person reads with the phone, to sign in or to register the MFA: the e-mail comes filled in. */
+/** The QR a person reads with the phone. */
 export function LoginQrV1({ email, page = 'login' }: Readonly<{ email: string; page?: PageV1 }>) {
-  const { label, link, says } = PAGES_V1[page];
-  const qr = useMemo(
-    () => qrPathV1(`${link}?login_hint=${encodeURIComponent(email)}`),
-    [link, email],
-  );
+  const { label, linkOf, says } = PAGES_V1[page];
+  const qr = useMemo(() => qrPathV1(linkOf(email)), [linkOf, email]);
   const [copy, setCopy] = useState<keyof typeof COPY_LABELS_V1>('ready');
   const { size, path } = qr;
   return (
@@ -75,13 +79,42 @@ export function LoginQrV1({ email, page = 'login' }: Readonly<{ email: string; p
   );
 }
 
+/** A person's QRs, one at a time. */
+export function LoginQrsV1({
+  email,
+  pages,
+}: Readonly<{ email: string; pages: readonly [PageV1, ...PageV1[]] }>) {
+  const [page, setPage] = useState(pages[0]);
+  return (
+    <>
+      <ToggleButtonGroup
+        aria-label="Para quê"
+        className="grid w-full grid-cols-2 gap-2"
+        size="sm"
+        isDetached
+        selectionMode="single"
+        disallowEmptySelection
+        selectedKeys={[page]}
+        onSelectionChange={(keys) => setPage(pages.find((id) => keys.has(id)) ?? page)}
+      >
+        {pages.map((id) => (
+          <ToggleButton key={id} id={id} className="w-full">
+            {PAGES_V1[id].label}
+          </ToggleButton>
+        ))}
+      </ToggleButtonGroup>
+      {/* A QR of its own: "Copiado" is about the one on screen. */}
+      <LoginQrV1 key={page} email={email} page={page} />
+    </>
+  );
+}
+
 /** The QRs of one account, to show to the person. */
 export function AccessQrV1({
   account,
   isOpen,
   onClose,
 }: Readonly<{ account: AccountViewV1; isOpen: boolean; onClose: () => void }>) {
-  const [page, setPage] = useState<PageV1>('login');
   return (
     <Modal.Backdrop isOpen={isOpen} onOpenChange={(open) => (open ? undefined : onClose())}>
       <Modal.Container size="sm" placement="center">
@@ -91,24 +124,7 @@ export function AccessQrV1({
             <p className="break-all text-sm text-muted">{account.email}</p>
           </Modal.Header>
           <Modal.Body className="grid gap-4">
-            <ToggleButtonGroup
-              aria-label="Para quê"
-              className="grid w-full grid-cols-2 gap-2"
-              size="sm"
-              isDetached
-              selectionMode="single"
-              disallowEmptySelection
-              selectedKeys={[page]}
-              onSelectionChange={(keys) => setPage(PAGE_IDS_V1.find((id) => keys.has(id)) ?? page)}
-            >
-              {PAGE_IDS_V1.map((id) => (
-                <ToggleButton key={id} id={id} className="w-full">
-                  {PAGES_V1[id].label}
-                </ToggleButton>
-              ))}
-            </ToggleButtonGroup>
-            {/* A QR of its own: "Copiado" is about the one on screen. */}
-            <LoginQrV1 key={page} email={account.email} page={page} />
+            <LoginQrsV1 email={account.email} pages={['login', 'mfa']} />
           </Modal.Body>
           <Modal.Footer>
             <Button autoFocus variant="secondary" onPress={onClose}>

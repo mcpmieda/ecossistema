@@ -4,6 +4,8 @@ Configurações › Contas: a Secretaria cria, edita, desativa, exclui e restaur
 
 **Estado:** ligado desde 30/12/2026, com a trava valendo em Contas, Grupos, Regras por cargo e Acessos. Sem as chaves do passo 6, a tela volta a ser só de consulta.
 
+**Também no Painel dos Professores:** a ficha de um professor troca a senha, encerra as sessões, refaz o MFA e mostra o QR de cadastro. É a mesma rota, a mesma trava e o mesmo código (`account-changes-v1.tsx`); editar, desativar, excluir e o histórico ficam só aqui (BN-DEC-191).
+
 ## A trava
 
 | Para fazer | O Centro pede |

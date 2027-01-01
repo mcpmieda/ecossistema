@@ -26,17 +26,22 @@ export const partNameV1 = (row: Record<string, unknown>, names: AssessmentNamesV
       );
 
 /** Who typed, changed or took away each grade of the portal in a year, from the newest: of the whole
- * school, or of a class and a subject. */
+ * school, of a class and a subject or by one person.
+ * shortcut: by a person there is no index, and the lines are read back one by one; with some hundreds of thousands
+ * of them, one on `por`. */
 export async function readMarkHistoryV1(
   tx: GradebookPostgresTransactionV1,
   year: number,
   {
     classId,
     subject,
+    teacher,
     before,
   }: {
     readonly classId: number | null;
     readonly subject: string | null;
+    /** Who typed it: what the administration did in their place is not theirs. */
+    readonly teacher: string | null;
     /** Only what came before this one; from the newest without it. */
     readonly before: string | null;
   },
@@ -49,9 +54,9 @@ export async function readMarkHistoryV1(
     JOIN gradebook.turma t ON t.id=o.turma_id JOIN gradebook.disciplina d ON d.id=o.disciplina_id
     JOIN gradebook.aluno a ON a.id=m.aluno_id LEFT JOIN gradebook.professor_conta c ON c.oid=m.por
     WHERE o.ano=$1 AND ($2::integer IS NULL OR o.turma_id=$2) AND ($3::text IS NULL OR d.nome=$3)
-      AND ($4::bigint IS NULL OR m.id<$4)
+      AND ($4::uuid IS NULL OR m.por=$4) AND ($5::bigint IS NULL OR m.id<$5)
     ORDER BY m.id DESC LIMIT ${MARK_HISTORY_PAGE_V1}`,
-    [year, classId, subject, before],
+    [year, classId, subject, teacher, before],
   );
   return rows.map((row) => {
     const names = assessmentNamesSchemaV1.parse(JSON.parse(String(row.names)));

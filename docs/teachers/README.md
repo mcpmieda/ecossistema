@@ -20,6 +20,24 @@ O que fica fora do repositório, feito em 29/12/2026:
 3. **Cloudflare › Regras › Redirecionamento:** quando `(http.host eq "professor.escolaieda.com") or (http.host eq "pro.escolaieda.com" and http.request.uri.path eq "/")`, ir para `https://pro.escolaieda.com/professores`, 302.
 4. **Entra › app `Ecossistema Escolar - Web` › Autenticação:** somar o retorno `https://pro.escolaieda.com/auth/callback`. A auditoria do Entra (`scripts/entra/operations-audit.ts`) confere os dois.
 
+## A ficha do professor (BN-DEC-191)
+
+Tocar num professor, em Painel › Professores, ou em alguém de Assistente › "Quem usou" abre a ficha na aba lateral (`record.tsx`), no desenho da do aluno: as mesmas classes de `account-detail-v1.css`, sem estilo próprio.
+
+| Na ficha | De onde vem |
+|---|---|
+| Foto, matérias e turmas, acesso, última entrada, pedidos ao robô no mês | O Painel, na mesma leitura da lista |
+| **Trocar senha**, **Encerrar sessões**, **Refazer o MFA**, cargo, setor e licença | A rota de Configurações › Contas, com a mesma trava ([`CONTAS.md`](../infra/CONTAS.md)). O caminho é um só: `useAccountChangesV1`, em `src/platform/account-changes-v1.tsx` |
+| **Abrir o portal** no lugar do professor | O atalho que ficava na lista; no ano de teste, abre nele |
+| **QR code** | O endereço do portal, ou a página onde a pessoa cadastra o MFA. O professor entra com a conta da Microsoft: o QR não é um login |
+| **Notas lançadas** | O histórico das notas, só o que ele mesmo digitou (`?historico=1&professor=`). O que a Secretaria lançou no lugar dele fica em Lançamento › Histórico das notas |
+| **Pedidos ao robô** | `?pedidos=` |
+
+- O servidor não guarda as sessões abertas dos professores, só a última entrada no portal (`professor_conta.visto_em`, com folga de 5 minutos).
+- As contas são lidas quando a ficha abre. A lida por último aparece na hora na próxima ficha, enquanto é lida de novo.
+- **A conta da Microsoft é a de verdade também no ano de teste:** trocar a senha ali troca a da pessoa. A ficha avisa.
+- Quem usou o robô no lugar de um professor aparece como "Administração", só com os pedidos.
+
 ## Quem vê e lança o quê
 
 - **Turmas e matérias** vêm da grade do Smecel (BN-DEC-149). `professor_smecel` diz qual conta é cada professor; o nome igual liga sozinho, e o resto a Secretaria escolhe. Toda leitura e gravação do portal parte de `MINE_SQL_V1`: só as matérias de quem está na sessão, que `enterPortalV1` resolve na entrada.
@@ -199,6 +217,11 @@ Mais da metade das erradas é letra de turma que se perdeu. Uma foi nota: "nove 
   - **O robô confirma antes de reservar (BN-DEC-185):** ele acha a aula, abre a Semana nela e pergunta: "Projetor 1 para o 7A, amanhã, 08:20. Posso reservar?", com os botões "Sim, reservar", "Reservar Sala de vídeo" (ou o projetor, para quem pediu a sala), quando está livre na mesma aula, e "Não". Vale também falado: "pode", "reserva", "não". Nada é reservado antes do sim. Quando o que foi pedido já está todo reservado nas próximas aulas, ele oferece o outro (`otherFor`, em `bookings.ts`). Cancelar continua na hora, com "Reservar de novo".
   - **O que fica com a IA de propósito:** a história comprida com o pedido no meio, o dia de cada falta (o portal só tem as do mês), comparar dois trimestres lado a lado, somar ou tirar pontos.
   - **Medido em 31/12/2026:** em 1.134 falas do dia a dia, a página entendia 49% e passou a entender 88%. Três revisores escreveram perto de 5.900 frases para derrubar o robô e acharam 1.431 respostas grátis erradas, quase metade já antiga; sobraram 26, de frases raras. Um quarto, às cegas e com 450 frases novas, achou 9 erradas em 184 respostas grátis, 5 delas de reserva, e nenhuma ficou. As frases e o roteiro estão fora do Git, em `.claude/voz-banco/frases-escritas/falas/`.
+- **Criar atividade (BN-DEC-190)**, em `src/teachers/home/new-work/`. O pedido vira a ação `activity`, da página (`workIn`, em `reading.ts`) ou do Claude, e ela só preenche o cartão (`card.tsx`), com os campos da janela "Nova atividade" (`ActivityFields`, em `activity.tsx`). Quem grava é o professor, pela mesma chamada.
+  - **Como a frase é lida:** valor, dias, turmas e trimestre saem dela um por um (`pieces.ts`), e o que sobra tem de ser o nome (`names.ts`) ou palavra conhecida. Sobrou outra coisa, vai para o Claude. O nome solto ("atividade lendas do folclore vale 5 pontos") só vale com os pontos ou o dia ditos, e nunca se citar aluno, avaliação que já existe ou palavra de outra pergunta.
+  - **O cartão aberto é o contexto:** `known.work` e `assistant.work.draft`. O próximo `ask` é dele: primeiro o sim ou o não (`replyIn`), depois o que muda (`workIn`), depois o resto. O Claude recebe o que está nele (`cardTold`). O que o robô diz é `lineOf`.
+  - **Os dias:** "dia 15" é o deste mês, ou o do próximo quando já passou mais de uma semana; "sexta" é a que vem chegando, e "sexta que vem", a da outra semana. Com uma data no cartão, "é sexta" é a sexta ao lado dela. Dia que não existe é pergunta.
+  - **Medido em 01/01/2027** com 350 frases que um revisor escreveu às cegas: das 90 armadilhas, nenhuma virou atividade; dos 130 pedidos de criar, 62 saíram de graça e certos, 68 foram para o Claude e nenhum saiu errado. Das 8.735 falas guardadas, 3 viram "criar atividade", e as 3 pedem isso. As 197 que sobraram para o Claude foram ensaiadas num Sonnet com o texto das regras, fora do site: 99 dos 107 pedidos saíram iguais ao gabarito, os outros 8 só no jeito do nome ou numa dúvida, e uma das 90 armadilhas ("copia a atividade de cordel pro 7C") abriu o cartão. Falta medir no site.
 - **O que a página sabe de cor (BN-DEC-173):** quantas e quais são as turmas e quantos alunos têm (`sizesIn`), o que falta lançar (`blanksIn`), quando o trimestre e a recuperação final abrem e fecham (`termsIn`) e as horas do dia (`lessonsIn`), todas em `work-questions.ts`. Cada resposta traz tudo daquele assunto de uma vez, para servir a qualquer jeito de perguntar: "quantas turmas", "quais são" e "qual a maior" são a mesma resposta.
 - **Em que sala (BN-DEC-180):** "qual é a sala do 7B?" (`roomsIn` e `roomsTold`), "em que sala eu dou aula na segunda?" e "onde é minha próxima aula?" (`lessonsIn`, com `rooms`: as aulas, cada uma com a sala). A sala é a de Painel › Turmas e salas; sem ela, o robô diz que a Secretaria ainda não informou. A aula de agora e a próxima sempre vêm com a sala.
   - **O mapa acende:** a resposta abre a escola em 3D, a luz sobe das salas perguntadas e o resto escurece (`shine`, em `school-scene.ts`); a placa mostra em dourado a turma de que se perguntou. Só com salas do andar de baixo, o de cima sai da frente. "Quais são as minhas turmas?" acende as de todas elas e, sendo as oito salas, a escola fica clara. Fica aceso enquanto a resposta está na tela: girar a escola e trocar de andar não apagam; um toque fora dela (`onPick` sem sala), outra página ou o X apagam.
