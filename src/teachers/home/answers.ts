@@ -1340,6 +1340,14 @@ function lessonDayTold(day: number, { at, rooms, where, lessonsOf, usual }: Aske
   const why = reason ? ` (${reason})` : '';
   return { line: `${when}, não há aula${why}. No horário normal, ${has}.${lost}`, ...seen };
 }
+/** No lesson there is of the class, or on the floor, that is asked about: then where the classes are. */
+function noLessonTold(at: string, ofClass: readonly SchoolClass[] | null, floor?: Floor): Told {
+  if (!floor) throw new Unanswered(`Não há aula sua${at} no horário.`);
+  const groups = roomsOf(ofClass ?? SCHOOL.classes);
+  const told = floorTold(groups, floor, !ofClass);
+  const isThere = groups.some((one) => floorOf(one) === floor);
+  return isThere ? { ...told, line: `Você não tem aula${at}. ${told.line}` } : told;
+}
 /** The lessons of a day, or the week with the next one. */
 export function lessonsTold(action: ActionV1<'lessons'>, known: Known): Told {
   const { day, class: name, floor } = action;
@@ -1348,14 +1356,11 @@ export function lessonsTold(action: ActionV1<'lessons'>, known: Known): Told {
   const ofClass = name ? groupsCalled(name, known) : null;
   const ofFloor = (ofClass ?? SCHOOL.classes).filter((one) => floorOf(one) === floor);
   const only = floor ? ofFloor : ofClass;
-  const places = [ofClass && placeOf(ofClass), floor && ON_FLOOR[floor]].filter(Boolean);
-  const at = places.map((place) => ` ${place}`).join('');
+  const at = [ofClass && placeOf(ofClass), floor && ON_FLOOR[floor]]
+    .map((place) => (place ? ` ${place}` : ''))
+    .join('');
   const isOf = (group: SchoolClass) => !only || only.includes(group);
-  if (only && !SCHOOL.lessons.some(({ group }) => isOf(group))) {
-    if (!floor) throw new Unanswered(`Não há aula sua${at} no horário.`);
-    const told = floorTold(roomsOf(ofClass ?? SCHOOL.classes), floor, !ofClass);
-    return { ...told, line: `Você não tem aula${at}. ${told.line}` };
-  }
+  if (!SCHOOL.lessons.some(({ group }) => isOf(group))) return noLessonTold(at, ofClass, floor);
   const isOfOne = ofClass !== null;
   const called = rooms ? withRoom : nameOf;
   const lessonsOf = (weekday: number) => lessonsOn(weekday).filter(({ group }) => isOf(group));

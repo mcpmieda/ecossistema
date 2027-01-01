@@ -563,27 +563,30 @@ const CLASSES_THERE = inWays(
 const IS_THERE = inWays(
   `(?:(?:a )?(?:sala|turma) )?${STAYS}(?: mesmo)?(?: (?:em|n?a) sala)?|(?:a )?sala`,
 );
+/** "E em cima?", "e amanhã no porão?", after other rooms or lessons. */
+type OfFloor = ActionV1<'rooms'> | ActionV1<'lessons'> | null;
+function floorAgain(day: number, { last }: At): OfFloor {
+  if (last?.do === 'lessons') return { ...last, day: day || last.day };
+  if (last?.do !== 'rooms') return null;
+  return day ? lessonRooms(day) : last;
+}
+/** What is asked of a floor: of the classes that are said, of the lessons or of all the classes. */
+function floorAsked(text: Pieces, day: number, { named, all }: At): OfFloor {
+  const places = all ? [...all] : [named].filter(Boolean);
+  if (places.length) return text.is(IS_THERE) ? roomsBy(places) : null;
+  if (text.is(LESSONS_THERE) || (day > 0 && text.is(GOES_THERE))) return lessonRooms(day);
+  return !day && text.is(CLASSES_THERE) ? roomsBy([ALL]) : null;
+}
 /** Which classes, or lessons, are on a floor of the school; null when none is said. */
 function onFloor(said: string, at: At): AssistantActionV1 | null {
   const text = pieces(said);
   const isOfSchool = text.has(OF_SCHOOL) || at.named !== '';
   const floor = FLOORS.find(([words]) => text.take(words))?.[1];
-  const { last } = at;
   if (!floor || isOfOne(at)) return null;
   const day = dayIn(text);
-  const isAgain = (last?.do === 'rooms' || last?.do === 'lessons') && !at.named;
-  // "E em cima?", after one of them.
-  if (isAgain && text.knows(AGAIN)) {
-    const isOfLessons = day > 0 || last.do === 'lessons';
-    const same = last.do === 'lessons' ? { ...last, day: day || last.day } : lessonRooms(day);
-    return isOfLessons ? { ...same, floor } : { ...last, floor };
-  }
-  if (!isOfSchool) return null;
-  const places = at.all ? [...at.all] : [at.named].filter(Boolean);
-  if (places.length) return text.is(IS_THERE) ? { ...roomsBy(places), floor } : null;
-  if (text.is(LESSONS_THERE) || (day > 0 && text.is(GOES_THERE)))
-    return { ...lessonRooms(day), floor };
-  return !day && text.is(CLASSES_THERE) ? { ...roomsBy([ALL]), floor } : null;
+  const again = !at.named && text.knows(AGAIN) ? floorAgain(day, at) : null;
+  const asked = again ?? (isOfSchool ? floorAsked(text, day, at) : null);
+  return asked && { ...asked, floor };
 }
 /** The room each class is in, and the ones of the lessons of a day. */
 export function roomsIn(said: string, at: At): AssistantActionV1 | null {

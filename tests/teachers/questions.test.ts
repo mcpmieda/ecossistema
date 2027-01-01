@@ -394,10 +394,44 @@ describe('the many ways of the same question', () => {
 describe('the room', () => {
   const said = (text: string, last: AssistantActionV1 | null = null, named = '', more = {}) => {
     const action = asked(fluent(text), last, named, more);
-    if (action?.do === 'rooms') return `salas ${action.classes.join() || 'da turma da tela'}`;
+    const there = action && 'floor' in action && action.floor ? `, ${action.floor}` : '';
+    if (action?.do === 'rooms')
+      return `salas ${action.classes.join() || 'da turma da tela'}${there}`;
     if (action?.do !== 'lessons') return action?.do ?? null;
-    return `aulas ${action.day} ${action.class}${action.rooms ? ' com as salas' : ''}`;
+    return `aulas ${action.day} ${action.class}${action.rooms ? ' com as salas' : ''}${there}`;
   };
+  it.each([
+    // As he said them: the rooms below are the "porão".
+    ['eu tenho alguma aula na sala do porão?', 'aulas 0  com as salas, baixo'],
+    ['na sala de baixo?', 'salas todas, baixo'],
+    ['dou aula no porão?', 'aulas 0  com as salas, baixo'],
+    ['quem eu tenho lá embaixo?', 'salas todas, baixo'],
+    ['quais turmas ficam no porão?', 'salas todas, baixo'],
+    ['tem alguma turma minha no porão?', 'salas todas, baixo'],
+    ['hoje eu desço pro porão?', 'aulas 3  com as salas, baixo'],
+    ['quando eu desço pro porão?', 'aulas 0  com as salas, baixo'],
+    ['qual minha primeira aula em cima?', 'aulas 0  com as salas, cima'],
+    ['mostra as salas de baixo', 'salas todas, baixo'],
+    ['abre o porão', 'salas todas, baixo'],
+    ['minhas turmas de cima', 'salas todas, cima'],
+  ])('of a floor of the school: %s', (text, meant) => expect(said(text)).toBe(meant));
+  it('is of a class there, and goes on from one floor to the other', () => {
+    expect(said('o   é no porão?', null, '8A')).toBe('salas 8A, baixo');
+    expect(said('e em cima?', asked('quais turmas ficam no porão?'))).toBe('salas todas, cima');
+    expect(said('e amanhã?', asked('dou aula no porão?'))).toBe('aulas 4  com as salas, baixo');
+  });
+  it.each([
+    'o que tem embaixo?',
+    'embaixo',
+    'desce pra baixo',
+    'volta pra cima',
+    'quem tá embaixo?',
+    'bota a nota embaixo',
+    'tem goteira no porão',
+    'limparam a sala de baixo?',
+    'manda os meninos pro porão',
+    'quem tirou a maior nota no porão?',
+  ])('is not of a floor: %s', (text) => expect(said(text)).toBeNull());
   it.each([
     'qual é a sala do  ?',
     'em que sala fica o  ?',

@@ -312,6 +312,7 @@ Mais da metade das erradas é letra de turma que se perdeu. Uma foi nota: "nove 
   - **Ver é abrir:** "mostra a nota da Ana", "quero ver", "na tela" abrem o cartão do aluno ou acendem quem a resposta traz.
   - **Abreviações** ("qtos", "oq", "hj", "mt", "trab", "2tri") viram a palavra inteira antes de tudo (`SHORT`, em `speech.ts`). "C", "d" e "n" sozinhas também ("quem n fez"), menos onde são a letra da turma ou o número da chamada (`LETTER`).
   - **Medido** com quatro revisores independentes, cada um com frases suas. A primeira versão aceitava palavras soltas e, nos pedidos feitos para derrubar, errou 272 de 547 respostas grátis. Com os jeitos inteiros, foram 8 de 170 e, na última rodada, 4 de 161 (1 de 121 nas perguntas naturais), acertadas em seguida. Os casos ficaram em `tests/teachers/questions.test.ts`.
+  - **No porão ou em cima** (`onFloor`, em `work-questions.ts`; `floor` nas ações `rooms` e `lessons`): "dou aula no porão?", "quem eu tenho lá embaixo?", "abre o porão", "o 9A é no porão?". O andar de cada sala é o de `SCHOOL_ROOMS`. Pergunta de turma diz quais ficam lá; de aula, os dias e as horas; e, sem nenhuma lá, onde elas ficam. "Embaixo" e "em cima" só são da escola com "sala", "turma", "aula", "quem eu tenho" ou uma turma na frase: sozinhos, são da página.
 - **Como o ano terminou (BN-DEC-171):** com a recuperação final aberta ou fechada, e sem um trimestre dito, "passou", "aprovado", "reprovou" e "ficou de recuperação" são do fim do ano, pelo mesmo cálculo da tela da recuperação (`readFinalsV1`, `GET …?finais=1`). Com um trimestre dito, ou antes de ela abrir, a página troca por quem está na média ou abaixo (`inTerm`, em `answers.ts`). "Aprovado" é na matéria do professor: o resto do ano e o Conselho o portal não mostra. O reprovado pelo regimento não faz recuperação e aparece à parte; "Não reprova" passa com qualquer nota, e Assistido fica sem resultado.
   - **A leitura** só acontece quando alguém pergunta (`Unread`, `withEnd`), e vale até o portal enviar alguma coisa à escola. É da escola inteira: 0,85 s em produção, e 2 s na primeira; turma por turma, seriam 0,45 s cada.
   - **Um pedido, uma coisa de cada vez:** "quem passou na recuperação" são as duas condições juntas; "quantos passaram e quantos ficaram de recuperação" são duas perguntas, e a resposta é o resumo (`endingIn`, em `questions.ts`, conta os "quem" e "quantos"). "Desses, quem passou?" junta as condições da pergunta de antes, em qualquer assunto; "e quem passou?", só depois de quem ficou de recuperação.
@@ -326,6 +327,14 @@ Mais da metade das erradas é letra de turma que se perdeu. Uma foi nota: "nove 
 - uma pergunta que a página não sabe responder, muitas vezes na IA: ensine em `work-questions.ts` (turmas, aulas, prazos, o que falta lançar), `questions.ts` (notas, faltas, fim do ano) ou `understand.ts` (notas a lançar e páginas), e ela passa a sair de graça. Como se lê uma pergunta está em `question-text.ts`;
 - palavra trocada pelo microfone que o som não resolveu: `SAYINGS`, em `soundalikes.ts`;
 - jeito de falar que é só desta escola: "Ensinar o robô".
+
+### As palavras da escola
+
+O que só se diz assim nesta escola, e o robô já entende de graça. Trouxeram outra? Some aqui, na página e em "ENSINADO" ou nas regras do Claude.
+
+| O que eles dizem | O que é | Onde está |
+|---|---|---|
+| porão | as salas de baixo, 7 e 8 (responsável, 01/01/2027: "a gente tem o costume de chamar as salas de baixo de porão") | `FLOORS`, em `work-questions.ts`; `ON_FLOOR`, em `answers.ts`; `floor`, nas regras |
 
 Os textos têm nome de aluno: leia no banco ou no Painel, e nunca copie para o repositório.
 
