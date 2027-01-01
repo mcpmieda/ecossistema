@@ -206,7 +206,8 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
-  vi.mocked(requestRegistrationsV1).mockReset();
+  // Cleared, not reset: what the page still asks as it closes has an answer.
+  vi.mocked(requestRegistrationsV1).mockClear();
   vi.unstubAllGlobals();
   // Each test opens with nothing in the page's memory.
   forgetRegistrationsV1();

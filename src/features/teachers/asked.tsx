@@ -14,6 +14,7 @@ import {
   DeskValueV1,
   type DeskToneV1,
 } from '../../shared/ui/desk-v1';
+import { inThisYearV1 } from '../../shared/test-year/test-year-v1';
 import { useAsked, usePanel } from './panel-data';
 import { nameOf, PagedLines, when } from './parts';
 
@@ -57,7 +58,7 @@ function Paper({ id }: Readonly<Pick<AskedLineV1, 'id'>>) {
   return (
     <a
       className="button button--sm button--secondary"
-      href={`${TEACHERS_PANEL_PATH_V1}?ano=${year}&arquivo=${id}`}
+      href={inThisYearV1(`${TEACHERS_PANEL_PATH_V1}?ano=${year}&arquivo=${id}`)}
       target="_blank"
       rel="noreferrer"
     >

@@ -46,10 +46,25 @@ it('is of the tab: an address opens it, a reload keeps it, and every request of 
   ]);
   expect(Math.round((Date.now() - test.schoolNowV1().getTime()) / 86_400_000)).toBe(105);
   expect((await open('/')).TEST_WEEKS_V1).toBe(15);
+  // What opens in a tab of its own goes on in it: that tab knows nothing of this one.
+  const portal = '/professores?professor=pessoa&ano=2026';
+  expect(test.inThisYearV1(portal)).toBe(`${portal}&teste=15`);
+  expect(school.inThisYearV1(portal)).toBe(portal);
   sessionStorage.clear();
   expect((await open('/')).TEST_WEEKS_V1).toBeNull();
   // An address somebody wrote by hand.
   expect((await open('/?teste=amanha')).isInTestYearV1).toBe(false);
+});
+
+it('says on every page where one is, and leaves only when asked to', async () => {
+  await open('/?teste=15');
+  const { TestYearBarV1 } = await import('../src/shared/test-year/test-year-bar-v1');
+  render(<TestYearBarV1 />);
+  expect(screen.queryByRole('button', { name: 'Sair do teste' })).toBeNull();
+  await userEvent.click(screen.getByRole('button', { name: 'Ano de teste' }));
+  expect(sessionStorage.getItem('ano-teste')).toBe('15');
+  await userEvent.click(screen.getByRole('button', { name: 'Sair do teste' }));
+  expect(sessionStorage.getItem('ano-teste')).toBeNull();
 });
 
 async function openSetting() {

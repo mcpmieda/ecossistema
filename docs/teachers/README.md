@@ -40,7 +40,7 @@ O que fica fora do repositório, feito em 29/12/2026:
 ## O ano de teste (BN-DEC-187)
 
 - **Para treinar com os alunos de verdade:** Configurações › Ano de teste faz uma cópia da escola em que o 3º trimestre está aberto e vazio. Escolha "2026 teste" no ano, no alto do Centro, abra o portal e libere os professores no Painel **de dentro do teste**. Quem não tem acesso ao portal de verdade entra direto no teste; fechado ou excluído o teste, volta à porta.
-- **É da aba** (`src/shared/test-year/test-year-v1.ts`): cada pedido da página leva o cabeçalho `x-ano-teste`, e o que o aparelho guarda (nota por enviar, conversa com o robô) fica separado. A aba laranja na borda diz que é teste e sai dele.
+- **É da aba** (`src/shared/test-year/test-year-v1.ts`): cada pedido da página leva o cabeçalho `x-ano-teste`, e o que o aparelho guarda (nota por enviar, conversa com o robô) fica separado. A tira laranja na borda diz que é teste; tocada, mostra o botão de sair. O que abre em outra aba leva o teste no endereço (`inThisYearV1`).
 - **O dia** é o da escola algumas semanas atrás. O servidor dá o dia; a tela que precisa da hora usa `schoolNowV1`, nunca `new Date()`.
 - **Mudou o sistema depois de criar o teste?** Se veio migration, crie o teste de novo.
 

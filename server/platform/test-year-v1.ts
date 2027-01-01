@@ -1,4 +1,4 @@
-import { TEST_YEAR_HEADER_V1 } from '../../shared/test-year-v1';
+import { TEST_YEAR_HEADER_V1, TEST_YEAR_PARAMETER_V1 } from '../../shared/test-year-v1';
 
 /*
  * The school year of test (BN-DEC-187): a copy of the school's schemas in the same database, under the
@@ -139,6 +139,13 @@ export const centroOnTestYearV1 = <
 /** Where their pages read and write what is of a school year. */
 const SCHOOL_PATHS =
   /^\/api\/(?:gradebook|library|student-photos|student-portal\/admin|student-reconciliation)\//u;
-/** Whether what is asked is of the test year: only the page says it, never what the browser sends by itself. */
+/** Whether a request is of the test year: it says so itself, in the header of the page's own requests or in the
+ * address of what opens by itself, and never by a cookie. */
+export function saysTestYearV1(request: Request): boolean {
+  return (
+    request.headers.has(TEST_YEAR_HEADER_V1) ||
+    new URL(request.url).searchParams.has(TEST_YEAR_PARAMETER_V1)
+  );
+}
 export const asksTestYearV1 = (request: Request) =>
-  request.headers.has(TEST_YEAR_HEADER_V1) && SCHOOL_PATHS.test(new URL(request.url).pathname);
+  SCHOOL_PATHS.test(new URL(request.url).pathname) && saysTestYearV1(request);

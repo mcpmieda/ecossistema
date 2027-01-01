@@ -49,13 +49,21 @@ if (isInTestYearV1) {
   };
 }
 
+/** An address of the school that opens in a tab of its own, which is where this one is. */
+export function inThisYearV1(address: string): string {
+  if (!isInTestYearV1) return address;
+  const joint = address.includes('?') ? '&' : '?';
+  return `${address}${joint}${TEST_YEAR_PARAMETER_V1}=${TEST_WEEKS_V1}`;
+}
+
 /** The day and the time at the school. */
 export const schoolNowV1 = () => new Date(Date.now() - (TEST_WEEKS_V1 ?? 0) * WEEK_MS);
 
 /** Opens this tab again in the test year or, with null, in the school. */
 export function openTestYearV1(weeks: number | null): void {
-  if (weeks === null) sessionStorage.removeItem(KEY);
-  else sessionStorage.setItem(KEY, String(weeks));
+  const kept = weeksOfV1(String(weeks));
+  if (kept === null) sessionStorage.removeItem(KEY);
+  else sessionStorage.setItem(KEY, String(kept));
   location.reload();
 }
 
