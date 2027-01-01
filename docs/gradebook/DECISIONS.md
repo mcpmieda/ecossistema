@@ -4620,5 +4620,9 @@ mesmo com a página, falar com as suas palavras, e não palavras só gravadas." 
 - **Quem põe o nome é o servidor,** e só de aluno do professor. Frase com nome não fica guardada no banco.
 - **O nome só vai ao Google ou à voz do próprio aparelho.** Navegador que só tem voz de outra empresa diz a frase sem o nome.
 - **Curto:** uma frase. Nunca brinca com nota baixa, falta ou aluno (BN-DEC-206).
-- **O texto livre que a IA escreve** ainda não é falado. Ele autorizou no mesmo dia, com a turma e as faltas ("Sim"), e vem em outra entrega, com
-  filtro no servidor.
+- **O que a IA escreve também é falado** (resposta dele, no mesmo dia, a falar também a turma e as faltas de um aluno: "Sim"). Ao Google podem ir o
+  primeiro nome, a nota, a turma e as faltas. Só as primeiras frases, até 140 letras.
+- **O filtro é do servidor, e na dúvida não fala:** a frase só sai se todas as palavras dela forem de uma lista de notas, turmas, aulas e faltas.
+  Sobrenome, parente, motivo de falta, saúde, ocorrência, endereço, telefone e documento têm sempre uma palavra que não está lá. Aí a frase fica só
+  na tela, e ele diz quantos alunos são, ou que está na tela.
+- **O que vem de um arquivo da Nuvem** continua só na tela.

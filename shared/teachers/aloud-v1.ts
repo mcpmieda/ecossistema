@@ -222,13 +222,13 @@ const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 const AND = new Intl.ListFormat('pt-BR');
 const OR = new Intl.ListFormat('pt-BR', { type: 'disjunction' });
-/** "O Davi", "do Davi". */
-const withWord = ({ name, sex }: AloudCalledV1, words = { F: 'a ', M: 'o ' }, alone = '') =>
-  `${sex ? words[sex] : alone}${name}`;
-/** The same with the word that was written before the name: a number in the call is "o número" whoever it is of. */
-export const aloudWithWordV1 = ({ name, sex }: AloudCalledV1, word = '') =>
-  `${sex && word ? word.replace(/a$/u, 'o').replace(/A$/u, 'O').replace(/à$/u, 'ao') : word}${word && ' '}${name}`;
-const ofThem = (one: AloudCalledV1) => withWord(one, { F: 'da ', M: 'do ' }, 'de ');
+/** "O Davi". */
+const withWord = ({ name, sex }: AloudCalledV1) => (sex ? { F: 'a ', M: 'o ' }[sex] : '') + name;
+/** "Do Davi". */
+const ofThem = ({ name, sex }: AloudCalledV1) => (sex ? { F: 'da ', M: 'do ' }[sex] : 'de ') + name;
+/** "Uma aula", "três aulas". */
+const lessonsAloud = (many: number) =>
+  `${numberAloudV1(many, true)} ${many === 1 ? 'aula' : 'aulas'}`;
 
 /** "São oito notas.", "É uma nota." */
 function countedWays(
@@ -242,16 +242,17 @@ function countedWays(
   const isShe = say === 'grades';
   const noun = (isShe ? 'nota' : 'aluno') + (isOne ? '' : 's');
   const counted = `${numberAloudV1(many, isShe)} ${noun}.`;
-  const own = isBrief ? capital(counted) : `${isOne ? 'É' : 'São'} ${counted}`;
+  const is = isOne ? 'É' : 'São';
+  const own = isBrief ? capital(counted) : `${is} ${counted}`;
   if (isShe) return [`${own} Quer que eu lance?`];
   return isBrief ? [own] : [own, `Achei ${counted}`];
 }
 function dayWays({ day, many, first }: Extract<PlainV1, { say: 'day' }>, isBrief: boolean) {
   if (!many)
     return isBrief ? [`Sem aula ${day}.`] : [`Você está sem aula ${day}.`, `Sem aula ${day}.`];
-  const counted = `${numberAloudV1(many, true)} ${many === 1 ? 'aula' : 'aulas'}`;
-  const begins =
-    first === undefined ? '' : `, ${many === 1 ? '' : 'a primeira '}${hourAloud(first)}`;
+  const counted = lessonsAloud(many);
+  const which = many === 1 ? '' : 'a primeira ';
+  const begins = first === undefined ? '' : `, ${which}${hourAloud(first)}`;
   if (isBrief) return [`${capital(counted)}${begins}.`];
   return [`Você tem ${counted} ${day}${begins}.`, `${capital(day)} você tem ${counted}${begins}.`];
 }
@@ -276,7 +277,8 @@ function classWays(
 function openedWays({ class: code, page }: Extract<PlainV1, { say: 'opened' }>) {
   const its = page && PAGES[page];
   const ofClass = code && (!its || its.isOfClass) ? aloudClassV1(code) : '';
-  const what = its ? `${its.name}${ofClass && ` do ${ofClass}`}` : `o ${ofClass}`;
+  const ofIts = ofClass && ` do ${ofClass}`;
+  const what = its ? its.name + ofIts : `o ${ofClass}`;
   return [`Abri ${what}.`, `Pronto, ${what}.`];
 }
 function studentWays(
@@ -291,7 +293,8 @@ function studentWays(
   if (isBrief) return [`${capital(who.name)}, ${points}.`];
   if (of === 'mark') return [`${they} tirou ${points}.`];
   const at = of === 'year' ? 'no ano' : 'no trimestre';
-  const far = left ? `, ${left < 2 ? 'falta' : 'faltam'} ${pointsAloud(left)}` : '';
+  const lacks = left && left < 2 ? 'falta' : 'faltam';
+  const far = left ? `, ${lacks} ${pointsAloud(left)}` : '';
   const end = left === 0 && of === 'year' ? ' e já tem o mínimo' : far;
   return [`${they} está com ${points} ${at}${end}.`, `${they} tem ${points} ${at}${end}.`];
 }
@@ -301,7 +304,8 @@ function markWay({ from, to }: Extract<NamedV1, { say: 'mark' }>, who: AloudCall
   const now = typeof from === 'number' ? `o ${pointsAloud(from)}` : '';
   if (to === null)
     return now ? `Quer que eu tire ${now} ${ofThem(who)}?` : ALOUD_LINES_V1.change[0];
-  if (to === 'NF') return `${they} ficou sem fazer. Quer que eu ${now ? `tire ${now}` : 'lance'}?`;
+  const undone = now ? `tire ${now}` : 'lance';
+  if (to === 'NF') return `${they} ficou sem fazer. Quer que eu ${undone}?`;
   if (now) return `Quer que eu troque ${now} ${ofThem(who)} por ${pointsAloud(to)}?`;
   return from === 'NF'
     ? `${they} estava sem fazer. Quer que eu ponha ${pointsAloud(to)}?`
@@ -324,7 +328,8 @@ function whoWay(people: readonly AloudCalledV1[]): string {
 }
 function whichWays(among: readonly string[]) {
   const each = among.map((one) => PERIODS[one as AloudPeriodV1] ?? aloudClassV1(one));
-  return [`${capital(OR.format(each))}?`, `É ${OR.format(each.map((one) => `o ${one}`))}?`];
+  const named = each.map((one) => `o ${one}`);
+  return [`${capital(OR.format(each))}?`, `É ${OR.format(named)}?`];
 }
 /** Every way there is to say it, with the students it is of as they are called. */
 function waysOf(

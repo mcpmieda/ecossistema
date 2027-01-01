@@ -34,6 +34,16 @@ describe('what Claude wrote, out loud', () => {
     };
     for (const [line, said] of Object.entries(lines)) expect(words(line)).toBe(said);
   });
+  it('goes too when it is of the class, or of what the robot can do', () => {
+    const lines = [
+      'São 8 alunos abaixo da média, e 3 deles faltam só 2 pontos.',
+      'Comece pela Prova: a média foi 5,2 de 10.',
+      'Em Matemática a turma vai melhor do que em Português.',
+      'Não tenho esse número aqui.',
+      'O conselho costuma ser no fim do trimestre.',
+    ];
+    expect(lines.map(words)).toEqual(lines);
+  });
   it('is only the first sentences that fit in one breath', () => {
     const long = `${'A turma vai bem e melhorou bastante '.repeat(5)}.`;
     expect(words(`O 7B vai bem. ${long}`)).toBe('O sétimo bê vai bem.');
@@ -67,6 +77,17 @@ describe('what Claude wrote, out loud', () => {
       'O {7B:4} teve uma ocorrência ontem.',
       'O {7B:4} levou advertência por briga.',
       'O {7B:4} tem laudo de TDAH.',
+      'O {7B:4} passou mal ontem.',
+      'O {7B:4} chorou na aula.',
+      'O {7B:4} teve alta ontem.',
+      'O {7B:4} faltou porque viajou.',
+      'O {7B:4} faltou por causa de uma consulta.',
+      'O {7B:4} tem 14 anos.',
+      'O {7B:4} tem dislexia.',
+      'O {7B:4} bateu em outro aluno.',
+      'O {7B:4} é filho de dona marta.',
+      'O {7B:4} é muito religioso.',
+      'Marta disse que ele faltou.',
       // Of a file.
       'O arquivo diz: “O aluno precisa de apoio”.',
       '',

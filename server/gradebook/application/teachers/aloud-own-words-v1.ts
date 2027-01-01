@@ -2,7 +2,6 @@ import {
   ALOUD_CLASS_V1,
   aloudCalledV1,
   aloudClassV1,
-  aloudWithWordV1,
   type AloudOwnV1,
 } from '../../../../shared/teachers/aloud-v1';
 import { plainV1, PRIVATE_V1 } from '../../../../shared/teachers/names-v1';
@@ -11,8 +10,8 @@ import type { PortalPersonV1 } from './portal-v1';
 
 /*
  * What Claude wrote, to be said out loud (BN-DEC-215). Google may have a first name, a grade, a class and the absences,
- * and nothing else of a student. So a sentence goes only when all of it is known to be none of the rest: with any doubt
- * it does not, and the robot says something else.
+ * and nothing else of a student. So a sentence goes only when each of its words is one of those: with any other it does
+ * not, and the robot says something else.
  */
 type PersonV1 = { classId: number; code: string; number: number; name: string };
 type KnownV1 = {
@@ -24,25 +23,47 @@ type KnownV1 = {
 };
 /** One breath: what is longer is only read. */
 const LONGEST = 140;
-/** Of who a student is or lives with, why they were absent, and what they did. */
-const NEVER = new RegExp(
-  String.raw`\b(?:${[
-    'atestad|medic|doen[tc]|hospita|saude|laud[oa]|transtorn|autis|tdah|deficien|gravid|cirurgi|intern(?:ad|ou|ac)|luto|falec|morte|morreu|psicolog|terapi|remedi|alergi|gripe|dengue|febre',
-    'motiv|justific|abon[ao]|porque (?:falt|nao v)',
-    'ocorrenci|advertenci|suspens|indisciplin|brig(?:a|ou|ar|as)\\b|agress|agredi|violen|ameac|conselho tutelar|polici|droga|bullying|comportament',
-    'endereco|telefon|celular|whatsapp|e-?mail|cpf|rg\\b|document|certidao|nasc(?:eu|iment)|idade|matricul|bairro|(?:na|da) rua\\b|cadastr',
-    'responsave|ma(?:e|es)\\b|pai(?:s)?\\b|mamae|papai|av[oó]s?\\b|ti[oa]s?\\b|irma(?:o|os|s)?\\b|padrasto|madrasta|famili|religi|igreja|bolsa familia',
-  ].join('|')})`,
-  'u',
-);
+const setOf = (words: string) => new Set(words.trim().split(/\s+/u));
+/** Every word there may be: of grades, classes, lessons and absences, and the ones that tie them. Whatever else somebody
+ * may say of a student (how they are, who they live with, why they were absent) has a word that is not here. Reasons have
+ * no way in: there is no "porque", no "por causa", no "devido". */
+const KNOWN = setOf(`
+  a o as os um uma uns umas ao aos da das de do dos na nas no nos num numa em e ou com sem por pra pro pras pros para pela pelas
+  pelo pelos ate desde entre sobre que quem qual quais quanto quanta quantos quantas quando onde como se mas nem ja ainda so
+  apenas tambem mais menos muito muita muitos muitas pouco pouca poucos poucas bem melhor melhores pior piores igual iguais
+  quase cerca todo toda todos todas cada outro outra outros outras mesmo mesma mesmos mesmas algum alguma alguns algumas
+  nenhum nenhuma ninguem nada tudo ele ela eles elas dele dela deles delas nele nela neles nelas esse essa esses essas este esta estes
+  estas isso isto desse dessa desses dessas deste desta nesse nessa neste nesta aquele aquela voce voces seu sua seus suas eu me meu minha
+  nao sim aqui ai la agora hoje ontem amanha antes depois logo sempre nunca entao assim primeiro primeira segundo segunda terceiro
+  terceira quarto quarta quinta sexta sabado domingo feira ultimo ultima ultimos ultimas proximo proxima proximos proximas
+  zero dois duas tres quatro cinco seis sete oito nove dez onze doze meio meia metade dobro
+  esta estao estava estavam foi foram fica ficam ficou ficaram ficar tem tenho tinha tinham ter teve tiveram ha houve ser sao era eram
+  tirou tiraram tirar fez fizeram fazer feito precisa precisam precisar falta faltam faltar faltou faltaram faltas passa passam passou passaram
+  passar sobe subiu subiram subir cai caiu cairam cair melhorou melhoraram melhorar piorou pioraram vai vao ir vem empatou empataram
+  recuperou recuperaram recuperar reforcar reforce comece comecar comeca olhe olhar veja ver pode podem poderia consegue consigo
+  conseguir posso mostrar mostro abrir abro lancar lance lancado lancada lancados lancadas gravar gravada gravadas responder quer
+  quero sei sabe saber diga dizer fale falar escolha escolher decide decidir fecha fechar fechou abre abriu termina acaba comecou
+  costuma deve devem chega chegam soma somam somar vale valem conta contar arredondar mandar acho parece
+  nota notas ponto pontos media medias total minimo maximo valor turma turmas aluno aluna alunos alunas aula aulas horario horarios
+  prova provas simulado simulados paralela paralelas caderno cadernos atividade atividades trabalho trabalhos teste testes avaliacao
+  avaliacoes recuperacao conselho bimestre trimestre trimestres semestre ano anual final finais fim mes meses semana semanas dia hora
+  horas manha tarde letivo feriado recesso calendario tabela tela sala salas mapa lista grafico resultado resultados aproveitamento
+  desempenho diferenca situacao conteudo conteudos materia materias disciplina disciplinas prazo maior menor maiores menores baixo baixa baixos baixas bom boa bons boas otimo otima regular abaixo acima dentro fora perto longe frente
+  aprovado aprovada aprovados aprovadas reprovado reprovada reprovados reprovadas branco pendente pendentes lugar numero numeros vez vezes
+  cento percentual parte resto grupo geral mensagem certo certa claro ok pronto
+  janeiro fevereiro marco abril maio junho julho agosto setembro outubro novembro dezembro
+  portugues matematica ciencias historia geografia arte artes ingles educacao fisica lingua portuguesa inglesa
+  smecel caed prl nf nc mudou mudaram mudar
+`);
 /** What is written with a capital in the middle of a sentence, and is of nobody. */
-const CAPITALS = new Set(
-  `prova simulado paralela caderno atividade trabalho teste recuperacao conselho smecel caed prl nf nc
-  portugues matematica ciencias historia geografia arte artes ingles religioso educacao fisica ensino lingua portuguesa inglesa
-  sala notas semana hoje calendario nuvem mapa projetor google`.split(/\s+/u),
-);
+const CAPITALS = setOf(`
+  prova simulado paralela caderno atividade trabalho teste recuperacao conselho smecel caed prl nf nc portugues matematica ciencias
+  historia geografia arte artes ingles educacao fisica lingua portuguesa inglesa
+`);
 /** A word with a capital that is not the first one of a sentence. */
 const INSIDE = /(?<=[\p{L}\d,;:)] )\p{Lu}[\p{L}'’-]*/gu;
+/** "7B", "7º B". */
+const CLASS = /\b([6-9])[ºª°]?\s?([A-H])\b/gu;
 /** One student, and not "one of these". */
 const ONE = /(?:(?<!\p{L})([oaà]|[dn][oa]|pel[oa]) )?\{(\w+):(\d+)\}/giu;
 
@@ -66,7 +87,7 @@ export function ownWordsV1(line: string, { students, own, mask }: KnownV1): stri
     /[{}|“”"«»<>@/\\#*_]|https?:/u.test(words) ||
     /\d{4,}/u.test(words) ||
     new RegExp(PRIVATE_V1.source, 'u').test(words) ||
-    NEVER.test(plainV1(words)) ||
+    (plainV1(words.replace(CLASS, ' ')).match(/[a-z]+/gu) ?? []).some((word) => !KNOWN.has(word)) ||
     [...words.matchAll(INSIDE)].some(
       ([word]) => !CAPITALS.has(plainV1(word)) && !/^[A-H]$/u.test(word),
     ) ||
@@ -80,14 +101,15 @@ export function ownWordsV1(line: string, { students, own, mask }: KnownV1): stri
       isLost = true;
       return '';
     }
-    const called = aloudCalledV1({ ...student, sex: null }, group);
-    // "A número quatro" is nobody.
-    return aloudWithWordV1(called, word);
+    const { name, sex } = aloudCalledV1({ ...student, sex: null }, group);
+    // "A número quatro" is nobody: it is "o número", whoever it is of.
+    const before = sex ? word?.replace(/a$/u, 'o').replace(/A$/u, 'O').replace(/^à$/u, 'ao') : word;
+    return before ? `${before} ${name}` : name;
   });
   if (isLost || said.length > LONGEST) return null;
   return (
     said
-      .replace(/\b([6-9])[ºª°]?\s?([A-H])\b/gu, (code, year: string, letter: string) =>
+      .replace(CLASS, (code, year: string, letter: string) =>
         ALOUD_CLASS_V1.test(year + letter) ? aloudClassV1(year + letter) : code,
       )
       // Alone, "para" tells the robot to be quiet.

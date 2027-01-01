@@ -20,7 +20,7 @@ import type {
   AssistantRequestV1,
   WhenV1,
 } from '../../../shared/teachers/assistant-v1';
-import type { AloudOwnV1 } from '../../../shared/teachers/aloud-v1';
+import type { AloudOwnV1, AloudV1 } from '../../../shared/teachers/aloud-v1';
 import type { MomentV1 } from '../../../shared/teachers/moment-v1';
 import { plainV1 as plain } from '../../../shared/teachers/names-v1';
 import {
@@ -336,7 +336,7 @@ type Answer = {
   /** It is to answer out loud from now on, or only here. */
   aloud?: boolean;
   /** The same as the line, out loud. */
-  says?: Reading['says'];
+  says?: AloudV1;
   /** How a class would sit, seen in its map while it waits for a yes. */
   plan?: { group: string; seats: Arrangement };
 };
@@ -2078,9 +2078,9 @@ export function useAssistant({
       isClassSaid && open?.term === YEAR_TERM
         ? { ...asked, open: { ...open, class: aim.target.id } }
         : asked;
-    const { booking, marks, doubts, says } = reading;
+    const { booking, marks, doubts } = reading;
     // It is on its way while the page is drawn.
-    if (says) MOUTH.bring(says);
+    MOUTH.bring(reading.says);
     const other = classFor(reading);
     if (booking) {
       const isAny = booking.gives && !other && !isClassSaid;
@@ -2262,6 +2262,7 @@ export function useAssistant({
         : SCHOOL.terms.find(({ id }) => id === open?.term)?.name;
     const plain = opened ? `${nameOf(target)}, ${opened}.` : 'Pronto.';
     const line = (lens === 'ajuda' ? helpLine(target, students, term) : reading.line) || plain;
+    const isOfClass = Boolean(goes ?? open?.class);
     setAnswer({
       kind: 'said',
       line: withNames(line, grades),
@@ -2274,7 +2275,7 @@ export function useAssistant({
       rooms,
       lesson: reading.lessons,
       aloud: reading.aloud,
-      says: line === plain ? openedSaid(goes, goes || open?.class ? target : null) : reading.says,
+      says: line === plain ? openedSaid(goes, isOfClass ? target : null) : reading.says,
       // A page that opens is its own answer, and one with something to choose waits for it.
       read: !stays && (cards.length > 0 || (reading.page === null && line !== plain)),
     });

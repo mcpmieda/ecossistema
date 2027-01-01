@@ -34,7 +34,7 @@ export type Mouth = {
   wake: () => void;
   say: (phrase: AloudV1) => void;
   /** Asks for the sound of what is about to be said, while the page is still being drawn. */
-  bring: (phrase: AloudV1) => void;
+  bring: (phrase: AloudV1 | undefined) => void;
   /** Says the last phrase again: whether there was one. */
   again: () => boolean;
   /** One step slower or faster than it speaks now, or as the school chose, until the page closes: whether there was
@@ -213,7 +213,7 @@ export function mouthOf(): Mouth {
       if (context.state === 'suspended') void context.resume();
     },
     bring(phrase) {
-      if (!this.isOn) return;
+      if (!phrase || !this.isOn) return;
       coming = { of: JSON.stringify(phrase), phrase: another(phrase) };
       void soundOf(coming.phrase);
     },
