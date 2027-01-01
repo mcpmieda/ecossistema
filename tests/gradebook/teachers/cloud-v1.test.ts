@@ -25,6 +25,7 @@ import {
   type CloudSharedV1,
   type CloudTrailV1,
 } from '../../../shared/teachers/cloud-v1';
+import { GraphError } from '../../../server/graph/client';
 import { adminSessionCookieV1, testEnv } from '../../fixtures';
 import {
   gradebookDatabaseV1,
@@ -705,7 +706,7 @@ describe('what the OneDrive itself shares', () => {
     withThem(at.workbook, 'paulo');
     await panel({ operation: 'create', oid: PAULA, name: 'PAULA' });
     const answer = await panel({ operation: 'index' });
-    expect(answer.index).toMatchObject({ shared: 4, isDone: true });
+    expect(answer.index).toMatchObject({ shared: 4, next: null });
   });
 
   it('shows each teacher what is shared with their account, out of their own folder', async () => {
@@ -753,14 +754,13 @@ describe('what the OneDrive itself shares', () => {
 
   it('leaves out what waits in a bin, and begins again when Microsoft lost the place', async () => {
     await change(IS.helena, { operation: 'drop', items: [mine(at.tests, at.term, at.exam)] });
-    const rest = await panel({ operation: 'index' });
-    expect(rest.index!.isDone).toBe(true);
+    expect((await panel({ operation: 'index' })).index!.next).toBeNull();
     expect(await seen(IS.paulo)).toEqual(['Notas.xlsb']);
     const changes = vi.spyOn(drive, 'changes').mockResolvedValueOnce(null);
     expect((await panel({ operation: 'index' })).index).toEqual({
       read: 0,
       shared: 0,
-      isDone: false,
+      next: 0,
     });
     expect(await seen(IS.paulo)).toEqual([]);
     await panel({ operation: 'index' });
@@ -768,17 +768,44 @@ describe('what the OneDrive itself shares', () => {
     expect(await seen(IS.paulo)).toEqual(['Notas.xlsb']);
   });
 
-  it('takes as shared only the folder, when everything in it comes as shared too', async () => {
+  it('has one line for a folder, whatever in it is shared too, and asks nothing of a lot of those', async () => {
     withThem(chapter, 'helena');
-    const inner = drive.add(books, 'ANEXOS');
-    withThem(inner, 'helena');
-    const real = drive.changes.bind(drive);
-    vi.spyOn(drive, 'changes').mockImplementation(async (place) => ({
-      ...(await real(place))!,
-      isExact: false,
-    }));
     await panel({ operation: 'index' });
     expect(await seen(IS.helena)).toEqual(['LIVROS']);
+    for (let index = 0; index < 601; index += 1)
+      withThem(drive.add(books, `Página ${index}.jpg`, { bytes: text('x') }), 'helena');
+    const answer = await panel({ operation: 'index' });
+    expect(answer.index).toMatchObject({ shared: 4, next: null });
+    expect(await seen(IS.helena)).toEqual(['LIVROS']);
+  });
+
+  it('has what is shared with the group of the teachers, and not with another', async () => {
+    drive.things.get(books)!.people = [testEnv.GROUP_PROFESSOR_ID];
+    drive.things.get(at.workbook)!.people = [testEnv.GROUP_ADMIN_ID];
+    await panel({ operation: 'index' });
+    for (const who of [IS.helena, IS.paula]) expect(await seen(who)).toEqual(['LIVROS']);
+    expect(names(await open(IS.paula, from(books)))).toEqual(['Capítulo 1.pdf']);
+    expect(await open(IS.paula, from(at.workbook))).toEqual(REFUSED);
+  });
+
+  it('asks some at a time, with a rest between them, and a longer one when it is too much', async () => {
+    for (let index = 0; index < 40; index += 1)
+      withThem(drive.add(books, `Livro ${index}`), 'paula');
+    const asks = vi.spyOn(drive, 'sharedWith');
+    const first = await panel({ operation: 'index' });
+    expect(first.index!.next).toBeGreaterThan(10);
+    // Of the folders of the teachers, as in any other look at the panel, and of thirty of the index.
+    expect(asks.mock.calls.filter(([ids]) => ids.length === 30)).toHaveLength(1);
+    // While it rests nobody goes on with it.
+    const calls = vi.spyOn(drive, 'changes');
+    await panel({ operation: 'index' });
+    expect(calls).not.toHaveBeenCalled();
+    const wake = () => school.exec('UPDATE gradebook.nuvem_leitura SET vez_ate=NULL');
+    await wake();
+    calls.mockRejectedValueOnce(new GraphError(429, 'teste'));
+    expect((await panel({ operation: 'index' })).index!.next).toBeGreaterThan(50);
+    await wake();
+    expect((await panel({ operation: 'index' })).index!.next).toBeGreaterThan(10);
   });
 
   it('is not there in the test year', async () => {

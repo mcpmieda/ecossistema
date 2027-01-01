@@ -287,7 +287,7 @@ export async function changeCloudPanelV1(
     }
     case 'index':
       if (env.TEACHERS_CLOUD_TEST) throw new CloudRefusedV1('off');
-      await readOnV1(drive, database, INDEX_MS);
+      await readOnV1(drive, database, INDEX_MS, change.again);
       break;
     case 'take-back': {
       const { rows } = await database.executeNative<Row>(

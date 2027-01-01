@@ -60,7 +60,7 @@ beforeEach(() => {
     ],
     loose: [folder('p-paulo', 'PAULO'), folder('p-ana', 'ANA')],
     unread: 403,
-    index: { read: 0, shared: 0, isDone: false },
+    index: { read: 0, shared: 0, next: 0 },
     school: [],
     changes: [
       {
@@ -154,16 +154,17 @@ it('makes a folder with the first name, and says why it could not', async () => 
 it('looks for what the OneDrive shares, part after part, until there is no more', async () => {
   const user = userEvent.setup();
   steps = [
-    { read: 12000, shared: 0, isDone: false },
-    { read: 20500, shared: 34, isDone: true },
+    { read: 12000, shared: 0, next: 0 },
+    { read: 20500, shared: 34, next: null },
   ];
   expect(await screen.findByText('Falta ler o OneDrive uma vez.')).toBeTruthy();
   await user.click(button('Ler agora'));
   expect(await screen.findByText('20.500 itens lidos, 34 compartilhados')).toBeTruthy();
   expect(sent).toEqual([{ operation: 'index' }, { operation: 'index' }]);
-  await waitFor(() =>
-    expect(screen.queryByRole('button', { name: /Ler agora|Lendo/u })).toBeNull(),
-  );
+  steps = [{ read: 20510, shared: 35, next: null }];
+  await user.click(await screen.findByRole('button', { name: 'Ler de novo' }));
+  expect(await screen.findByText('20.510 itens lidos, 35 compartilhados')).toBeTruthy();
+  expect(sent.at(-1)).toEqual({ operation: 'index', again: true });
 });
 
 it('shows a folder to everybody only after saying what that means', async () => {

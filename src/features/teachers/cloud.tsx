@@ -417,17 +417,30 @@ function Search({
   change,
 }: Readonly<{ index: CloudIndexV1 }> & Pick<CloudValue, 'isBusy' | 'change'>) {
   const [isOn, setOn] = useState(false);
-  const { read, shared, isDone } = index;
+  const { read, shared, next } = index;
   useEffect(() => {
     if (!isOn || isBusy) return;
-    if (isDone) setOn(false);
-    else void change({ operation: 'index' }).then((went) => went || setOn(false));
-  }, [isOn, isBusy, isDone, change]);
+    if (next === null) return setOn(false);
+    // It rests between one part and the next: Microsoft counts what the school asks in a minute.
+    const goOn = () => void change({ operation: 'index' }).then((went) => went || setOn(false));
+    const timer = setTimeout(goOn, next * 1000);
+    return () => clearTimeout(timer);
+  }, [isOn, isBusy, index, change]);
   const many = `${counted.format(read)} itens lidos, ${counted.format(shared)} compartilhados`;
   return (
     <DeskGroupV1 label="Compartilhados com cada professor">
       <output className="tpanel-note">{read ? many : 'Falta ler o OneDrive uma vez.'}</output>
-      {isDone ? null : (
+      {next === null ? (
+        // What was only shared, and not changed, Microsoft may not tell.
+        <Button
+          size="sm"
+          variant="secondary"
+          isDisabled={isBusy}
+          onPress={() => void change({ operation: 'index', again: true }).then(setOn)}
+        >
+          Ler de novo
+        </Button>
+      ) : (
         <Button size="sm" variant="secondary" isDisabled={isOn} onPress={() => setOn(true)}>
           {isOn ? 'Lendo' : 'Ler agora'}
         </Button>

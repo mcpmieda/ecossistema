@@ -279,6 +279,7 @@ it('brings the pictures there are, and who each folder is shared with', async ()
               grantedToV2: { user: { id: 'OID-1', email: 'Helena@Escola.example' } },
             },
             { grantedToIdentitiesV2: [{ user: { email: 'paulo@escola.example' } }] },
+            { roles: ['read'], grantedToV2: { group: { id: 'GRUPO-1' } } },
           ],
         },
       },
@@ -289,7 +290,7 @@ it('brings the pictures there are, and who each folder is shared with', async ()
   // The drive is of the Secretaria, and that is no sharing: with them alone it is of nobody. Who may not see it is told
   // nothing, and nothing is not "nobody".
   expect(await drive.sharedWith(['PASTA0001', 'PASTA0002', 'PASTA0003', 'PASTA0004'])).toEqual([
-    { people: ['oid-1', 'helena@escola.example', 'paulo@escola.example'], status: 200 },
+    { people: ['oid-1', 'paulo@escola.example', 'grupo-1'], status: 200 },
     { people: null, status: 200 },
     { people: null, status: 403 },
     { people: [], status: 200 },
@@ -297,7 +298,7 @@ it('brings the pictures there are, and who each folder is shared with', async ()
 });
 
 it('reads what there is in the whole drive, and then what changed, with what is shared', async () => {
-  const pages: { body: object; headers?: Record<string, string> }[] = [
+  const pages: { body: object }[] = [
     {
       body: {
         value: [
@@ -314,7 +315,6 @@ it('reads what there is in the whole drive, and then what changed, with what is 
         ],
         '@odata.nextLink': 'https://graph.microsoft.com/v1.0/drives/b!drive/root/delta?token=2',
       },
-      headers: { 'Preference-Applied': 'hierarchicalsharing' },
     },
     {
       body: {
@@ -325,9 +325,7 @@ it('reads what there is in the whole drive, and then what changed, with what is 
   ];
   other = () => {
     const page = pages.shift();
-    return page
-      ? Response.json(page.body, { headers: page.headers })
-      : new Response(null, { status: 410 });
+    return page ? Response.json(page.body) : new Response(null, { status: 410 });
   };
   const first = (await drive.changes(null))!;
   const item = { isFolder: true, isShared: false, isGone: false };
@@ -336,14 +334,28 @@ it('reads what there is in the whole drive, and then what changed, with what is 
     { ...item, id: 'PASTA0002', parent: 'PASTA0001' },
     { ...item, id: 'ARQUIVO01', parent: null, isFolder: false, isGone: true },
   ]);
-  expect([first.isLast, first.isExact]).toEqual([false, true]);
+  expect(first.isLast).toBe(false);
   const last = (await drive.changes(first.next))!;
-  expect([last.isLast, last.isExact, last.next.endsWith('token=3')]).toEqual([true, false, true]);
+  expect([last.isLast, last.next.endsWith('token=3')]).toEqual([true, true]);
   // It does not know any more how far it went.
   expect(await drive.changes(last.next)).toBeNull();
+  // Too much was asked: it stops there, and waits for nothing.
+  other = () => new Response(null, { status: 429, headers: { 'Retry-After': '1' } });
+  await expect(drive.changes(last.next)).rejects.toMatchObject({ status: 429 });
   expect(others.map(({ url }) => /token=\d|top=\d+/u.exec(url)![0])).toEqual([
     'top=1000',
     'token=2',
     'token=3',
+    'token=3',
   ]);
+  // Refused with what it prefers, it is asked as anybody may ask.
+  other = (_, init) =>
+    'Prefer' in (init.headers as object)
+      ? new Response(null, { status: 403 })
+      : Response.json({ value: [], '@odata.deltaLink': 'https://graph.microsoft.com/v1.0/x' });
+  expect(await drive.changes(null)).toEqual({
+    items: [],
+    next: 'https://graph.microsoft.com/v1.0/x',
+    isLast: true,
+  });
 });

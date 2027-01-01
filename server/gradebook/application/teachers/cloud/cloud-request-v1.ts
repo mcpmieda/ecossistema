@@ -78,5 +78,5 @@ export const cloudPanelChangeSchemaV1 = z.discriminatedUnion('operation', [
   op('create', { oid: z.guid(), name }),
   op('give', { id: cloudIdSchemaV1 }),
   op('take-back', { id: z.uuid() }),
-  op('index', {}),
+  op('index', { again: z.boolean().optional() }),
 ]) satisfies z.ZodType<CloudPanelChangeV1>;

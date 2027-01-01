@@ -209,7 +209,8 @@ export type CloudIndexV1 = {
   /** How many things were looked at, and how many are shared with somebody. */
   readonly read: number;
   readonly shared: number;
-  readonly isDone: boolean;
+  /** In how many seconds it may go on; null once there is nothing left to look at. */
+  readonly next: number | null;
 };
 export type CloudPanelV1 = {
   readonly settings: {
@@ -244,8 +245,8 @@ export type CloudPanelChangeV1 =
   | { operation: 'create'; oid: string; name: string }
   | { operation: 'give'; id: string }
   | { operation: 'take-back'; id: string }
-  /** Goes on looking for what the OneDrive shares, for some seconds. */
-  | { operation: 'index' };
+  /** Goes on looking for what the OneDrive shares, for some seconds, or begins again. */
+  | { operation: 'index'; again?: boolean };
 /** The folders in one of the OneDrive, or at its beginning, to choose from. */
 export type CloudPickV1 = { readonly folders: readonly CloudFolderOfV1[] };
 

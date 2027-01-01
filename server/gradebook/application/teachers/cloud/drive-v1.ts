@@ -63,12 +63,11 @@ export interface TeachersDriveV1 {
   /** Who each of these is shared with. */
   sharedWith(ids: readonly string[]): Promise<SharingV1[]>;
   /** What there is in the whole drive or, from where it went last time, what changed since; null when Microsoft does not
-   * know that place any more. `isExact`: only what has a sharing of its own comes as shared. */
+   * know that place any more. */
   changes(from: string | null): Promise<{
     readonly items: readonly IndexedV1[];
     readonly next: string;
     readonly isLast: boolean;
-    readonly isExact: boolean;
   } | null>;
 }
 /** What is known of something of the drive without looking at it. */
@@ -79,7 +78,7 @@ export type IndexedV1 = {
   readonly isShared: boolean;
   readonly isGone: boolean;
 };
-/** The accounts something is shared with, by their ids and e-mails; null when Microsoft does not say, and what it
+/** The accounts and the groups something is shared with, by their ids or, without one, the e-mail; null when Microsoft does not say, and what it
  * answered. */
 export type SharingV1 = { readonly people: readonly string[] | null; readonly status: number };
 type Bytes = Uint8Array<ArrayBuffer>;
@@ -93,6 +92,10 @@ const FIELDS =
 /** What is asked of the whole drive, a thousand things at a time: where each one is, and if it is shared. */
 const INDEXED = 'id,folder,file,package,remoteItem,shared,deleted,root,parentReference';
 const SCANNED = 1000;
+/** Of a folder that is shared only itself comes as shared, and not all there is in it; and what was only shared, and not
+ * changed, comes too. */
+const SHARING_TOO =
+  'hierarchicalsharing, deltashowremovedasdeleted, deltatraversepermissiongaps, deltashowsharingchanges';
 
 type GraphItemV1 = {
   id?: string;
@@ -506,21 +509,33 @@ export function graphDriveV1(env: RuntimeEnv, siteId: string): TeachersDriveV1 {
     async changes(from) {
       const first = `/drives/${encodeURIComponent(await driveV1())}/root/delta?$select=${INDEXED}&$top=${SCANNED}`;
       const correlationId = crypto.randomUUID();
-      const response = await graphFetchV1({
-        url: graphUrlV1(from ?? first),
-        correlationId,
-        dependencies: graphDefaultsV1,
-        init: {
-          headers: {
-            Authorization: `Bearer ${await getGraphToken(env)}`,
-            Accept: 'application/json',
-            Prefer: 'hierarchicalsharing',
+      const token = await getGraphToken(env);
+      const read = (prefer: string | null): Promise<Response | null> =>
+        graphFetchV1({
+          url: graphUrlV1(from ?? first),
+          correlationId,
+          // It never waits for its turn: the reading of the grades is under the same limit.
+          dependencies: {
+            ...graphDefaultsV1,
+            sleep: async () => {
+              throw new GraphError(429, correlationId);
+            },
           },
-        },
-      }).catch((cause: unknown) => {
-        if (cause instanceof GraphError && cause.status === 410) return null;
-        throw cause;
-      });
+          init: {
+            headers: {
+              Authorization: `Bearer ${token}`,
+              Accept: 'application/json',
+              ...(prefer && { Prefer: prefer }),
+            },
+          },
+        }).catch((cause: unknown) => {
+          if (cause instanceof GraphError && cause.status === 410) return null;
+          // Without the permission for it, it may be refused instead of left out.
+          if (prefer && cause instanceof GraphError && [400, 403].includes(cause.status))
+            return read(null);
+          throw cause;
+        });
+      const response = await read(SHARING_TOO);
       if (!response) return null;
       const page = (await response.json()) as PageV1;
       const next = page['@odata.nextLink'] ?? page['@odata.deltaLink'];
@@ -529,11 +544,10 @@ export function graphDriveV1(env: RuntimeEnv, siteId: string): TeachersDriveV1 {
         items: (page.value ?? []).flatMap((item) => indexedV1(item) ?? []),
         next,
         isLast: page['@odata.nextLink'] === undefined,
-        isExact: /hierarchicalsharing/iu.test(response.headers.get('Preference-Applied') ?? ''),
       };
     },
     async sharedWith(ids) {
-      type Shared = { user?: { id?: string; email?: string } };
+      type Shared = { user?: { id?: string; email?: string }; group?: { id?: string } };
       const items = await itemsV1();
       const told = await ask<{
         value?: { roles?: string[]; grantedToV2?: Shared; grantedToIdentitiesV2?: Shared[] }[];
@@ -545,8 +559,9 @@ export function graphDriveV1(env: RuntimeEnv, siteId: string): TeachersDriveV1 {
         const people = body.value
           .filter(({ roles }) => !roles?.includes('owner'))
           .flatMap((one) => [one.grantedToV2, ...(one.grantedToIdentitiesV2 ?? [])])
-          .flatMap((one) => [one?.user?.id, one?.user?.email])
-          .flatMap((one) => one?.toLowerCase() ?? []);
+          // An account is its id. The e-mail is only for when there is none: it may pass to somebody else.
+          .flatMap((one) => one?.user?.id ?? one?.group?.id ?? one?.user?.email ?? [])
+          .map((one) => one.toLowerCase());
         return { people, status };
       });
     },

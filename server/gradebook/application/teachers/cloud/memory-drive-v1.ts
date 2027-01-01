@@ -295,7 +295,6 @@ export function memoryDriveV1(
       })),
       next: 'https://onedrive.example.invalid/daqui',
       isLast: true,
-      isExact: true,
     }),
     sharedWith: async (ids) =>
       ids.map((id) => ({ people: things.get(id)?.people ?? null, status: 200 })),

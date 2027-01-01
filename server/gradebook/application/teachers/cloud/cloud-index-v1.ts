@@ -1,5 +1,5 @@
 import type { CloudIndexV1, CloudItemV1 } from '../../../../../shared/teachers/cloud-v1';
-import { graphFailureLogV1 } from '../../../../graph/client';
+import { GraphError, graphFailureLogV1 } from '../../../../graph/client';
 import type { GradebookPostgresTransactionalPortV1 } from '../../../persistence/postgres/postgres-database-v1';
 import { textOrNullV1, yesV1 } from '../agenda-v1';
 import { cloudItemV1, type TeachersDriveV1 } from './drive-v1';
@@ -13,17 +13,19 @@ import type { CloudEntryV1 } from './folders-v1';
 type DatabaseV1 = GradebookPostgresTransactionalPortV1;
 type Row = Record<string, unknown>;
 
+type WhoV1 = Pick<CloudEntryV1, 'env' | 'oid' | 'email'>;
+/** As Microsoft may call the person: their account, the e-mail of it and the group of the teachers, which all who are in
+ * the Nuvem are of. */
+const calledV1 = ({ env, oid, email }: WhoV1): string[] =>
+  [oid, email, env.GROUP_PROFESSOR_ID].flatMap((one) => one?.toLowerCase() ?? []);
 /** Whether one of these, as Microsoft told them, is the person. */
-export const isWithV1 = (
-  people: readonly string[] | null,
-  { oid, email }: Pick<CloudEntryV1, 'oid' | 'email'>,
-): boolean =>
-  people !== null &&
-  (people.includes(oid.toLowerCase()) || (email !== null && people.includes(email.toLowerCase())));
+export const isWithV1 = (people: readonly string[] | null, who: WhoV1): boolean =>
+  people !== null && calledV1(who).some((one) => people.includes(one));
 
 export async function cloudIndexV1(database: DatabaseV1): Promise<CloudIndexV1> {
   const [row] = await database.query<Row>(
     `SELECT coalesce(max(lidos),0)::int AS lidos,count(pronta_em)::int AS is_read,
+      greatest(0,coalesce(ceil(extract(epoch FROM max(vez_ate)-now())),0))::int AS rest,
       (SELECT count(*) FROM gradebook.nuvem_indice WHERE partilhada AND contas IS NULL)::int AS waiting,
       (SELECT count(*) FROM gradebook.nuvem_indice WHERE cardinality(contas)>0)::int AS shared
     FROM gradebook.nuvem_leitura`,
@@ -32,13 +34,28 @@ export async function cloudIndexV1(database: DatabaseV1): Promise<CloudIndexV1> 
   return {
     read: Number(row!.lidos),
     shared: Number(row!.shared),
-    isDone: yesV1(row!.is_read) && Number(row!.waiting) === 0,
+    next: yesV1(row!.is_read) && Number(row!.waiting) === 0 ? null : Number(row!.rest),
   };
+}
+
+/** As many as may be shared one by one in folders that are shared. */
+const NESTED = 600;
+const NESTED_SQL = `gradebook.nuvem_indice i JOIN gradebook.nuvem_indice p ON p.item=i.pai AND p.partilhada
+  WHERE i.partilhada AND i.contas IS NULL`;
+/** When everything in a shared folder came as shared too, what is in it says nothing of its own, and it would be a lot
+ * to ask about. */
+async function onlyOwnV1(tx: Parameters<Parameters<DatabaseV1['transaction']>[0]>[0]) {
+  const [row] = await tx.query<Row>(`SELECT count(*)::int AS many FROM ${NESTED_SQL}`, []);
+  if (Number(row!.many) <= NESTED) return;
+  await tx.executeNative(
+    `UPDATE gradebook.nuvem_indice SET contas='{}' WHERE item IN(SELECT i.item FROM ${NESTED_SQL})`,
+    [],
+  );
 }
 
 type PageV1 = NonNullable<Awaited<ReturnType<TeachersDriveV1['changes']>>>;
 /** Keeps what one more page tells, and how far it went. */
-async function keepV1(database: DatabaseV1, { items, next, isLast, isExact }: PageV1) {
+async function keepV1(database: DatabaseV1, { items, next, isLast }: PageV1) {
   // The same one may come more than once: the last is how it is.
   const last = [...new Map(items.map((item) => [item.id, item])).values()];
   await database.transaction(async (tx) => {
@@ -60,19 +77,7 @@ async function keepV1(database: DatabaseV1, { items, next, isLast, isExact }: Pa
         ),
       ],
     );
-    if (isLast && !isExact) {
-      // Everything in a shared folder came as shared: what is under it says nothing of its own.
-      await tx.executeNative(
-        `DELETE FROM gradebook.nuvem_indice i USING gradebook.nuvem_indice p
-        WHERE p.item=i.pai AND p.partilhada AND NOT i.pasta`,
-        [],
-      );
-      await tx.executeNative(
-        `UPDATE gradebook.nuvem_indice i SET contas='{}' FROM gradebook.nuvem_indice p
-        WHERE p.item=i.pai AND p.partilhada AND i.partilhada AND i.contas IS NULL`,
-        [],
-      );
-    }
+    if (isLast) await onlyOwnV1(tx);
     await tx.executeNative(
       `UPDATE gradebook.nuvem_leitura SET proximo=$1,lidos=lidos+$2::integer,
         pronta_em=CASE WHEN $3::integer::boolean THEN now() ELSE pronta_em END`,
@@ -81,10 +86,17 @@ async function keepV1(database: DatabaseV1, { items, next, isLast, isExact }: Pa
   });
 }
 
-/** As many as Microsoft is asked about at once. */
-const ASKED = 60;
-/** Asks with whom some of those that wait are shared; whether there may be others. */
-async function askV1(drive: TeachersDriveV1, database: DatabaseV1): Promise<boolean> {
+/*
+ * Microsoft counts what the whole app asks in a minute, and the reading of the grades is the same app. With whom something
+ * is shared is what costs the most: some at a time, with a rest between them, take less than half of it.
+ */
+const ASKED = 30;
+const REST_S = 15;
+/** And when it says that it is too much, longer. */
+const BUSY_S = 60;
+const isBusy = (status: number) => status === 429 || status >= 500;
+/** Asks with whom some of those that wait are shared; for how long it rests after that. */
+async function askV1(drive: TeachersDriveV1, database: DatabaseV1): Promise<number> {
   const [rows, domains] = await Promise.all([
     database.query<Row>(
       `SELECT item FROM gradebook.nuvem_indice WHERE partilhada AND contas IS NULL LIMIT ${ASKED}`,
@@ -95,11 +107,11 @@ async function askV1(drive: TeachersDriveV1, database: DatabaseV1): Promise<bool
       [],
     ),
   ]);
-  if (!rows.length) return false;
+  if (!rows.length) return 0;
   const items = rows.map(({ item }) => String(item));
   const told = await drive.sharedWith(items);
-  // Busy: what was not told waits for the next time.
-  if (told.some(({ status }) => status === 429 || status >= 500)) return false;
+  // What was not told waits for the next time.
+  if (told.some(({ status }) => isBusy(status))) return BUSY_S;
   const ours = new Set(domains.map(({ name }) => String(name)));
   // Of who is not of the school nothing is kept.
   const isOurs = (one: string) => !one.includes('@') || ours.has(one.split('@')[1]!);
@@ -115,14 +127,23 @@ async function askV1(drive: TeachersDriveV1, database: DatabaseV1): Promise<bool
       ),
     ],
   );
-  return items.length === ASKED;
+  return items.length < ASKED ? 0 : REST_S;
 }
 
-/** Goes on with the reading for about this long, unless somebody else is at it. */
+/** The next reading is of everything. */
+async function beginV1(database: DatabaseV1): Promise<void> {
+  await database.executeNative('DELETE FROM gradebook.nuvem_indice', []);
+  await database.executeNative(
+    'UPDATE gradebook.nuvem_leitura SET proximo=NULL,lidos=0,pronta_em=NULL',
+    [],
+  );
+}
+/** Goes on with the reading for about this long, unless somebody else is at it or it rests. */
 export async function readOnV1(
   drive: TeachersDriveV1,
   database: DatabaseV1,
   budgetMs: number,
+  isAgain = false,
 ): Promise<void> {
   const end = Date.now() + budgetMs;
   const { rows } = await database.executeNative<Row>(
@@ -132,36 +153,37 @@ export async function readOnV1(
     [],
   );
   if (!rows[0]) return;
+  let rest = 0;
   try {
-    let from = textOrNullV1(rows[0].proximo);
+    if (isAgain) await beginV1(database);
+    let from = isAgain ? null : textOrNullV1(rows[0].proximo);
     let isLast = false;
     while (!isLast && Date.now() < end) {
       const page = await drive.changes(from);
-      if (!page) {
-        // Microsoft does not know any more how far it went: from the beginning.
-        await database.executeNative('DELETE FROM gradebook.nuvem_indice', []);
-        await database.executeNative(
-          'UPDATE gradebook.nuvem_leitura SET proximo=NULL,lidos=0,pronta_em=NULL',
-          [],
-        );
-        return;
-      }
+      // Microsoft does not know any more how far it went.
+      if (!page) return await beginV1(database);
       await keepV1(database, page);
       ({ next: from, isLast } = page);
     }
-    while (isLast && Date.now() < end && (await askV1(drive, database)));
+    if (isLast) rest = await askV1(drive, database);
+  } catch (cause) {
+    if (!(cause instanceof GraphError) || !isBusy(cause.status)) throw cause;
+    rest = BUSY_S;
   } finally {
-    await database.executeNative('UPDATE gradebook.nuvem_leitura SET vez_ate=NULL', []);
+    await database.executeNative(
+      `UPDATE gradebook.nuvem_leitura SET vez_ate=CASE WHEN $1::integer>0 THEN now()+$1::integer*interval '1 second' END`,
+      [rest],
+    );
   }
 }
 
 /** What is shared with somebody is read again after this long, for a moment, as they look. */
 const FRESH = '5 minutes';
 const GLANCE_MS = 2_500;
-const MOST = 60;
+const MOST = 30;
 /** What the OneDrive shares with the teacher out of their own folder, as Microsoft says it now. */
 export async function sharedOnDriveV1(entry: CloudEntryV1): Promise<CloudItemV1[]> {
-  const { env, drive, database, oid, email, folder } = entry;
+  const { env, drive, database, folder } = entry;
   if (env.TEACHERS_CLOUD_TEST) return [];
   const [reading] = await database.query<Row>(
     `SELECT (pronta_em<now()-interval '${FRESH}')::int AS is_old FROM gradebook.nuvem_leitura WHERE pronta_em IS NOT NULL`,
@@ -182,7 +204,7 @@ export async function sharedOnDriveV1(entry: CloudEntryV1): Promise<CloudItemV1[
     SELECT m.item FROM mine m WHERE NOT EXISTS(SELECT 1 FROM above a WHERE a.item=m.item AND (a.id=$2
       OR a.id IN(SELECT item FROM mine) OR a.id IN(SELECT lixeira FROM gradebook.nuvem_professor WHERE lixeira IS NOT NULL)))
     LIMIT ${MOST}`,
-    [JSON.stringify([oid, email ?? oid].map((one) => one.toLowerCase())), folder],
+    [JSON.stringify(calledV1(entry)), folder],
   );
   if (!rows.length) return [];
   const ids = rows.map(({ item }) => String(item));
