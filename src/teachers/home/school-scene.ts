@@ -40,7 +40,7 @@ import {
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { CAMERA, HEADS, SCHOOL_ROOMS, type Floor, type Ground, type Landing } from './school-rooms';
-import type { Plan, Point } from './plans';
+import { bareDesk, type ClassPlan, type Point } from './plans';
 import { FINGER, reducedMotion } from './device';
 
 /** Where a room's sign is on the screen, in px: its foot in the room and its head. */
@@ -49,7 +49,7 @@ export type Sign = { foot: Vector2; head: Vector2; depth: number };
 export type Picture = {
   /** Where it is on the canvas now: the page may still be settling round it. */
   box: () => DOMRect;
-  plan: Plan;
+  plan: ClassPlan;
   /** The place of each student in it. */
   places: readonly Point[];
   /** At each moment of the flight: where the picture is, where the students are, how large, and the
@@ -68,7 +68,7 @@ type SchoolEvents = {
 export type SchoolScene = {
   canvas: HTMLCanvasElement;
   /** Has the pictures of a room at hand, so that a flight there or from there has nothing to wait for. */
-  bring: (plan: Plan) => Promise<unknown>;
+  bring: (plan: ClassPlan) => Promise<unknown>;
   /** Comes to a page, whole or rising from one of its rooms; what it gives puts it away again. */
   appear: (its: SchoolEvents, risesFrom: number | undefined) => () => void;
   /** The rooms with a class, which can be touched, and the one of the class that is open. */
@@ -894,11 +894,28 @@ async function makeSchool(url: string, onLost: () => void): Promise<SchoolScene>
   /** The pictures of the last three rooms: a phone has no place in its graphics card for all of them. They
    * are read away from the page, which goes on meanwhile, and so their first line is the top one. */
   const pictures = new Map<string, Promise<Texture | null>>();
-  const pictureOf = (address: string | undefined) => {
-    if (!address) return Promise.resolve(null);
+  const read = (address: string) => new ImageBitmapLoader().loadAsync(address);
+  /** The room as on its page: nothing on the desks nobody sits at. */
+  const drawRoom = async (plan: ClassPlan) => {
+    const [room, desks] = await Promise.all([
+      read(plan.light),
+      plan.bare && read(plan.bare).catch(() => null),
+    ]);
+    if (!desks) return room;
+    const { width, height } = room;
+    const sheet = Object.assign(document.createElement('canvas'), { width, height });
+    const pen = sheet.getContext('2d')!;
+    pen.drawImage(room, 0, 0);
+    for (const seat of plan.free) {
+      const { column, row, left, top, wide, high } = bareDesk(plan, seat);
+      pen.drawImage(desks, column * wide, row * high, wide, high, left, top, wide, high);
+    }
+    return sheet;
+  };
+  const textureOf = (name: string, draw: () => Promise<ImageBitmap | HTMLCanvasElement>) => {
     const picture =
-      pictures.get(address) ??
-      new ImageBitmapLoader().loadAsync(address).then(
+      pictures.get(name) ??
+      draw().then(
         (image) => {
           const texture = Object.assign(new Texture(image), { anisotropy: 4, flipY: false });
           texture.needsUpdate = true;
@@ -908,14 +925,21 @@ async function makeSchool(url: string, onLost: () => void): Promise<SchoolScene>
         () => null,
       );
     // The last asked for is the last to go.
-    pictures.delete(address);
-    pictures.set(address, picture);
+    pictures.delete(name);
+    pictures.set(name, picture);
     if (pictures.size > 6) {
       const [oldest, its] = [...pictures][0]!;
       pictures.delete(oldest);
       void its.then((texture) => texture?.dispose());
     }
     return picture;
+  };
+  const picturesOf = (plan: ClassPlan) => {
+    const { light, school, free } = plan;
+    return Promise.all([
+      textureOf(`${light} ${free.join()}`, () => drawRoom(plan)),
+      school ? textureOf(school, () => read(school)) : null,
+    ]);
   };
   const blank = new CanvasTexture(document.createElement('canvas'));
   /** The room it is seen from at first, rising from it, and whether it already was. */
@@ -985,7 +1009,7 @@ async function makeSchool(url: string, onLost: () => void): Promise<SchoolScene>
   ): Promise<End | null> => {
     landing = true;
     const watching = events;
-    const [photo, school] = await Promise.all([pictureOf(plan.light), pictureOf(plan.school)]);
+    const [photo, school] = await picturesOf(plan);
     // The school may already be another page's.
     if (events !== watching) return null;
     Object.assign(controls, {
@@ -1203,7 +1227,7 @@ async function makeSchool(url: string, onLost: () => void): Promise<SchoolScene>
 
   return {
     canvas,
-    bring: (plan) => Promise.all([pictureOf(plan.light), pictureOf(plan.school)]),
+    bring: picturesOf,
     appear: (its, from) => {
       events = its;
       rest();

@@ -592,7 +592,11 @@ function SyncStateV1({
 }>) {
   return (
     <div className="desk-stat" data-tone={view?.state.tone ?? 'neutral'}>
-      <section className="sync-state" aria-label={`Situação: ${choice.name}`} aria-busy={!view}>
+      <section
+        className="desk-stat__tile sync-state"
+        aria-label={`Situação: ${choice.name}`}
+        aria-busy={!view}
+      >
         {view ? (
           <>
             <SyncNowV1 choice={choice} view={view} commands={commands} />
