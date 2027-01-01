@@ -407,8 +407,8 @@ export type AloudReadyV1 = { left: number; isAway: boolean; letters: number };
 
 export const ALOUD_PATH_V1 = '/api/gradebook/teachers-aloud';
 export type AloudAnswerV1 =
-  /** The sound, an MP3 in base64. */
-  | { state: 'said'; audio: string }
+  /** The sound, an MP3 in base64, and the words of it when they name somebody: how is for the server to say. */
+  | { state: 'said'; audio: string; text?: string }
   /** Without the key, with the month's letters spent or nobody there to say it: the browser's own voice does. */
   | { state: 'away' };
 /** A voice to be chosen, with the letters the month has had until it. */

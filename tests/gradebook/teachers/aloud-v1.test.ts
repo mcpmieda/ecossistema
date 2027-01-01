@@ -266,7 +266,9 @@ describe('a phrase that names a student', () => {
 
   it('has only the first name and the grade, and is made again every time: none is kept', async () => {
     const change = { say: 'mark', who: [DAVI], from: 7, to: 8 };
-    expect([await say(change), await say(change)]).toEqual([SAID, SAID]);
+    const text = 'Quer que eu troque o sete do Davi por oito?';
+    const made = { ...SAID, answer: { ...SAID.answer, text } };
+    expect([await say(change), await say(change)]).toEqual([made, made]);
     await say({ say: 'student', who: [DAVI], of: 'year', has: 56, left: 4 });
     // Two in the class have that name.
     await say({ say: 'mark', who: [ANA], from: null, to: 9.5 });
@@ -285,7 +287,10 @@ describe('a phrase that names a student', () => {
   it('may be what Claude wrote, only with the seal of the server, and is not kept either', async () => {
     const mine = { oid: HELENA };
     const words = await sealWordsV1('O Davi vai bem.', mine, testEnv.SESSION_SECRET);
-    expect(await say({ say: 'own', seal: words.seal })).toEqual(SAID);
+    expect(await say({ say: 'own', seal: words.seal })).toEqual({
+      ...SAID,
+      answer: { ...SAID.answer, text: 'O Davi vai bem.' },
+    });
     expect(out.map(({ text }) => text)).toEqual(['O Davi vai bem.']);
     expect((await school.query('SELECT 1 FROM robo_voz.frase')).rows).toEqual([]);
     expect((await say(words)).status).toBe(400);

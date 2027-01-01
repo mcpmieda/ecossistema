@@ -1,4 +1,4 @@
-import { Button, Drawer, Popover } from '@heroui/react';
+import { Button, Drawer } from '@heroui/react';
 import {
   Armchair,
   CalendarCheck,
@@ -39,7 +39,7 @@ import { toneOf } from '../ui';
 import { isOver, RESOURCES, type BookingsState, type Place } from './bookings';
 import { go } from './pages';
 import { useDayLine, type DayLine } from './day-line';
-import { agendaDays, DayPicker, markTold, YearCalendar, type Dated } from './year-calendar';
+import { agendaDays, DayPopover, markTold, YearCalendar, type Dated } from './year-calendar';
 
 const SHIFTS = [
   { id: 'matutino', name: 'Manhã' },
@@ -552,7 +552,6 @@ function AgendaHead({
   onTurn: (way: 1 | -1) => void;
   onToday: () => void;
 }>) {
-  const [isChoosing, setChoosing] = useState(false);
   return (
     <header className="tw-head">
       <h1 className="tr-letters">Agenda</h1>
@@ -575,7 +574,7 @@ function AgendaHead({
         >
           <ChevronLeft size={26} aria-hidden="true" />
         </Button>
-        <Popover isOpen={isChoosing} onOpenChange={setChoosing}>
+        <DayPopover label="Escolher o dia" works={works} day={day} onDay={onDay}>
           <Button variant="ghost" className="tw-span">
             <span>
               {spanOf(sight, phone)}
@@ -583,19 +582,7 @@ function AgendaHead({
             </span>
             <small>{told}</small>
           </Button>
-          <Popover.Content placement="bottom" className="ty-pop">
-            <Popover.Dialog aria-label="Escolher o dia">
-              <DayPicker
-                works={works}
-                day={day}
-                onDay={(one) => {
-                  setChoosing(false);
-                  onDay(one);
-                }}
-              />
-            </Popover.Dialog>
-          </Popover.Content>
-        </Popover>
+        </DayPopover>
         <Button
           isIconOnly
           variant="ghost"

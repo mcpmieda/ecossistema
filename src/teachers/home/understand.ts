@@ -16,7 +16,7 @@ import { calendarIn } from './calendar-said';
 import type { Draws } from './living/drawn';
 import type { Arrangement } from './seating';
 import type { Lens } from './standing';
-import { asWords } from './wordings';
+import { asWords, setOf } from './wordings';
 
 export type Page =
   'hoje' | 'sala' | 'mapa' | 'notas' | 'semana' | 'calendario' | 'nuvem' | 'escola' | 'resposta';
@@ -335,6 +335,31 @@ export function strangerIn(
   let one = first;
   while (one.isSaid && one.group) one = classIn(one.rest, open);
   return one.isSaid ? one.label : undefined;
+}
+
+/** Whether something names a class that is not of this teacher. */
+export const isOfStranger = (text: string, open: SchoolClass): boolean =>
+  strangerIn(listIn(text), classIn(text, open), open) !== undefined;
+/** "7", "sétimo", "abre o 7º ano": a year, and nothing else but these. A "sexta" is the day, and "às 7" the hour. */
+const A_YEAR_ALONE = /^(?:[6-9]|sexto|(?:setim|oitav|non)[oa])$/u;
+const AROUND_YEAR = setOf(
+  'abre abra abrir mostra mostre ver ir vai quero o a no na do da pro pra turma sala ano serie',
+);
+const EITHER = new Intl.ListFormat('pt-BR', { type: 'disjunction' });
+/** Which class is meant by its year alone: one of theirs, to be chosen, or why there is none. */
+export function askYear(text: string): string | Pick<Reading, 'line' | 'cards'> | null {
+  const words = plainV1(text).match(/[a-z\d]+/gu) ?? [];
+  const [said = '', ...more] = words.filter((word) => !AROUND_YEAR.has(word));
+  if (more.length || !A_YEAR_ALONE.test(said)) return null;
+  const year = yearOf(said);
+  const all = [...new Set(SCHOOL.classes.map(({ label }) => label))];
+  const own = all.filter((label) => label.startsWith(year));
+  if (!own.length) return `${year}º ano`;
+  const called = own.map((label) => label.replace(/^\d/u, '$&º '));
+  return {
+    line: `${EITHER.format(called)}?`,
+    cards: own.map((label) => ({ label, action: null })),
+  };
 }
 
 /** What teachers call each kind of assessment. */

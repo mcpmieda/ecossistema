@@ -240,6 +240,25 @@ it('opens no microphone when it is turned off while it sounds', async () => {
   await wait(100);
   expect(ears.start).not.toHaveBeenCalled();
 });
+it('is seen not to listen while the microphone is closed for longer than a moment', async () => {
+  const live = begin();
+  act(() => told.closed!());
+  await wait(500);
+  expect(live.current.step).toBe('listening');
+  await wait(200);
+  expect(live.current.step).toBe('opening');
+  act(() => told.open());
+  expect(live.current.step).toBe('listening');
+  await wait(2000);
+  expect(live.current.step).toBe('listening');
+});
+it('forgets what is taken back', async () => {
+  const live = begin();
+  say('sete');
+  act(() => told.heard({ text: '', others: [], isWhole: true, isOver: false, cost: 0 }));
+  await wait(3000);
+  expect([taken(), live.current.text, live.current.step]).toEqual([[], '', 'listening']);
+});
 it('is silent where the phone makes a sound of its own', () => {
   ears.rings = true;
   begin();

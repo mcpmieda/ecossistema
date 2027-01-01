@@ -1572,17 +1572,23 @@ export function useAssistant({
   /** A card of a question of the robot, said in a few words instead of touched. When it may be more than one of them,
    * it goes on asking, and when it is none it is over. */
   const takeCard = (card: Card) => card.act?.() ?? takeAfter(...requestOf(card));
-  const cardSaid = (texts: readonly string[], isSpoken: boolean) => {
+  /** Which cards of what the robot asks are meant: none of them for a no, and null when it is another request. */
+  const cardsMeant = (texts: readonly string[], isSpoken: boolean): readonly number[] | null => {
     const { cards = [], line } = answer;
     if (!cards.length || !line.endsWith('?')) return null;
     // What a card does by itself changes files: "não exclui" may have been heard as "exclui" too.
     const heard = cards.some(({ act }) => act) ? texts.slice(0, 1) : texts;
-    const some =
+    return (
       firstIn(heard, cards) ??
       agreedIn(heard, { line, cards }) ??
-      chosenIn(heard, cards, known, { isSpoken });
+      chosenIn(heard, cards, known, { isSpoken })
+    );
+  };
+  const isAnswer = (text: string) => cardsMeant([text], true) !== null;
+  const cardSaid = (texts: readonly string[], isSpoken: boolean) => {
+    const some = cardsMeant(texts, isSpoken);
     if (!some) return null;
-    const [one, ...others] = some.map((at) => cards[at]!);
+    const [one, ...others] = some.map((at) => answer.cards![at]!);
     if (one && !others.length) return takeCard(one);
     if (one) setAnswer({ ...answer, cards: [one, ...others] });
     else close();
@@ -2354,6 +2360,7 @@ export function useAssistant({
     answer,
     ask,
     readLive,
+    isAnswer,
     save,
     drop,
     close,
@@ -2862,8 +2869,8 @@ function Suggestions({
 /** How long an answer takes to be read, in the corner. */
 const readsFor = (line: string) => Math.max(6000, 2500 + 60 * line.length);
 /** What is in the empty field: that it is where to ask, or that it listens. */
-function placeholderOf({ listening, open }: Voice, live: Live): string {
-  if (live.step !== 'off') return livePlaceholder(live);
+function placeholderOf({ listening, open }: Voice, live: Live, aloud: Aloud): string {
+  if (live.step !== 'off') return livePlaceholder(live, aloud.voice === 'speaking');
   if (listening) return open ? 'Ouvindo…' : 'Abrindo o microfone…';
   return 'Peça algo aqui';
 }
@@ -3033,7 +3040,7 @@ export function AssistantBar({
     words: () => expectedWords(assistant.known),
     read: (said, instead) =>
       aloud.isOrder(said) ? ANSWERED : assistant.readLive(asAsked(said), instead),
-    take: async (said, { spoken, quiet, ears, cost, others }, now) => {
+    take: async (said, { spoken, quiet, ears, cost, others, dropped }, now) => {
       const { readLive, isWaiting, note } = assistant;
       const left = aloud.left(said, true);
       if (left === null) return true;
@@ -3045,7 +3052,7 @@ export function AssistantBar({
         ((answer.cards?.length ?? 0) > 0 && answer.line.endsWith('?'));
       const taken = takenOf(left, { ...now, read: readLive, isWaiting, isAsked });
       const ask = (request: string, isInstead = false) => {
-        const heard = { ears, cost, quiet, others: others.map((one) => asAsked(one)) };
+        const heard = { ears, cost, quiet, dropped, others: others.map((one) => asAsked(one)) };
         return assistant.ask(request, {
           spoken: { ...heard, opened: 0, spoken, written: 0 },
           isInstead,
@@ -3097,6 +3104,7 @@ export function AssistantBar({
     {
       isLive,
       isHeard: voice.listening || live.step === 'hearing',
+      isAnswer: assistant.isAnswer,
       note: assistant.note,
     },
   );
@@ -3213,7 +3221,7 @@ export function AssistantBar({
                   value={isLive ? live.text : text}
                   readOnly={reading || voice.listening || isLive}
                   aria-label="Peça ao portal"
-                  placeholder={placeholderOf(voice, live)}
+                  placeholder={placeholderOf(voice, live, aloud)}
                   onFocus={() => {
                     setOpen(true);
                     voice.warm();

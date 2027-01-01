@@ -21,6 +21,8 @@ const FILLS_MS = 450;
 const LEAVES_MS = 500;
 /** Between two words nobody rests for this long. */
 const RESTS_MS = 300;
+/** Between two times it listens there is less than this. Longer, and nobody is heard: then it is seen not to listen. */
+const DEAF_MS = 600;
 /** What is heard and has no word by now is of the room. */
 const NOISE_MS = 1000;
 /** They are done one after the other, in the order they were said; but one that goes to Claude takes seconds, and whoever
@@ -34,6 +36,8 @@ export type LiveSpoken = {
   ears: AssistantEarsV1;
   cost: number;
   others: readonly string[];
+  /** What was heard before it and taken for the robot's own voice. */
+  dropped: readonly string[];
   spoken: number;
   /** The silence there was until it was taken. */
   quiet: number;
@@ -74,6 +78,8 @@ export function useLive(ears: LiveEars | null, told: Told) {
     done: null as Heard | null,
     /** When what was taken leaves the field. */
     leaves: Infinity,
+    /** Since when the microphone is closed. */
+    closed: Infinity,
   });
   const queue = useRef(Promise.resolve());
   /** The time it was last started: told to stop before the microphone opens, it does not open. */
@@ -97,7 +103,7 @@ export function useLive(ears: LiveEars | null, told: Told) {
     if (why) last.current.lost(why);
   };
   const give = (heard: Heard) => {
-    const { text: said, others, cost } = heard;
+    const { text: said, others, cost, dropped = [] } = heard;
     const { taken, began, voice, done } = now.current;
     const before = taken.text && began - taken.at < SAME_MS ? taken.text : null;
     const sinceLast = began - now.current.asked;
@@ -109,6 +115,7 @@ export function useLive(ears: LiveEars | null, told: Told) {
       ears: ears!.ears,
       cost: cost - (done?.cost ?? 0),
       others,
+      dropped,
       spoken: Math.round(voice - began),
       quiet: Math.round(performance.now() - voice),
     };
@@ -150,6 +157,7 @@ export function useLive(ears: LiveEars | null, told: Told) {
     const { heard, voice, asked, done } = now.current;
     const quiet = at - voice;
     if (at >= now.current.leaves) clear();
+    if (at - now.current.closed > DEAF_MS) setStep('opening');
     if (!heard?.text || !heard.isWhole) {
       // From the last request on, for a noisy room not to keep it open, nor to be written down and paid for.
       const idle = at - asked;
@@ -171,7 +179,13 @@ export function useLive(ears: LiveEars | null, told: Told) {
   useEffect(() => {
     if (!ears) return;
     ears.on({
-      open: () => setStep((before) => (before === 'opening' ? 'listening' : before)),
+      open: () => {
+        now.current.closed = Infinity;
+        setStep((before) => (before === 'opening' ? 'listening' : before));
+      },
+      closed: () => {
+        now.current.closed = performance.now();
+      },
       voice: () => {
         const at = performance.now();
         const { heard, voice } = now.current;
@@ -216,6 +230,7 @@ export function useLive(ears: LiveEars | null, told: Told) {
       taken: { text: '', at: 0 },
       done: null,
       leaves: Infinity,
+      closed: Infinity,
     };
     setStep('opening');
     run.current += 1;

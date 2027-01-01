@@ -64,7 +64,8 @@ function TermsOf({
   student: Student;
   terms: readonly ClassTerm[];
   now?: number;
-  onTerm: (term: Term) => void;
+  /** Without it they are only seen. */
+  onTerm?: (term: Term) => void;
 }>) {
   return (
     <ul className={now ? 'sc-terms' : 'la-year sc-year'} aria-label="Trimestres">
@@ -83,13 +84,15 @@ function TermsOf({
             <i />
             <span>{term.id}º tri</span>
             <small>de {pointsText(term.max)}</small>
-            <button
-              type="button"
-              disabled={isAhead}
-              aria-current={term.id === now || undefined}
-              aria-label={`${term.name}: ${has} de ${pointsText(term.max)}, ${stateOf(term)}`}
-              onClick={() => onTerm(term)}
-            />
+            {onTerm ? (
+              <button
+                type="button"
+                disabled={isAhead}
+                aria-current={term.id === now || undefined}
+                aria-label={`${term.name}: ${has} de ${pointsText(term.max)}, ${stateOf(term)}`}
+                onClick={() => onTerm(term)}
+              />
+            ) : null}
           </li>
         );
       })}
@@ -205,20 +208,73 @@ function Facts({
   );
 }
 
+type Shares = NonNullable<OfSubject['line']>['shares'];
+/** The class by what each one got, in the trimester in sight or, before it has a grade, in the last one that had. */
+type InClass = { shares: Shares; name: string | null };
+/** As many assessments leave room for the year too. */
+const FEW = 4;
+function inClassOf(
+  students: readonly Student[],
+  { group, term }: Pick<Shared, 'group' | 'term'>,
+): { now: InClass | null; before: InClass | null } {
+  const shares = sharesOf(students, term);
+  const now = shares.length ? { shares, name: null } : null;
+  if (term.year || (now && inBlocks(term).length > FEW)) return { now, before: null };
+  const graded = SCHOOL.terms
+    .filter(({ id }) => id < term.id)
+    .map((one) => ({ shares: sharesOf(students, classTerm(one, group.parts)), name: one.name }))
+    .filter((one) => one.shares.length > 0);
+  return { now, before: graded.at(-1) ?? null };
+}
+
+/** What fills the card under the marks: how the year went until now, and where the student is in the class. */
+function Around({
+  student,
+  terms,
+  now,
+  before,
+}: Readonly<{ student: Student; terms: readonly ClassTerm[] } & ReturnType<typeof inClassOf>>) {
+  const inClass = now ?? before;
+  return (
+    <>
+      {before ? (
+        // Said already in the line of the trimesters.
+        <section className="sc-line" aria-hidden="true">
+          <h3>No ano</h3>
+          <TermsOf student={student} terms={terms} />
+        </section>
+      ) : null}
+      {inClass ? (
+        <section className="sc-line">
+          <h3>Na turma{inClass.name ? `, no ${inClass.name}` : ''}</h3>
+          <Line
+            line={{
+              shares: inClass.shares,
+              at: inClass.shares.findIndex(({ id }) => id === student.id),
+            }}
+          />
+        </section>
+      ) : null}
+    </>
+  );
+}
+
 /** One student: who they are, where they stand, the marks, what is missing to pass and where they are in the class; of the
  * year, its trimesters. */
 function StudentCard({
   student,
   deep,
-  shares,
+  now,
+  before,
   ...shared
 }: Shared &
-  Readonly<{
-    student: Student;
-    /** In the pile: nought is in front, and below it went by. */
-    deep: number;
-    shares: NonNullable<OfSubject['line']>['shares'];
-  }>) {
+  Readonly<
+    {
+      student: Student;
+      /** In the pile: nought is in front, and below it went by. */
+      deep: number;
+    } & ReturnType<typeof inClassOf>
+  >) {
   const { group, term, yearAbsences, onTerm } = shared;
   const isNow = deep === 0;
   /** Further behind only its top is seen. */
@@ -226,15 +282,10 @@ function StudentCard({
   isWhole.current ||= Math.abs(deep) < 2;
   const standing = standingOf(student, term);
   const { year } = term;
-  const at = shares.findIndex(({ id }) => id === student.id);
   const own: OfOne = { group, student, term, standing, fact: isNow ? '' : undefined };
+  const ofYear = year?.terms ?? SCHOOL.terms.map((one) => classTerm(one, group.parts));
   const terms = (
-    <TermsOf
-      student={student}
-      terms={year?.terms ?? SCHOOL.terms.map((one) => classTerm(one, group.parts))}
-      now={year ? undefined : term.id}
-      onTerm={onTerm}
-    />
+    <TermsOf student={student} terms={ofYear} now={year ? undefined : term.id} onTerm={onTerm} />
   );
   return (
     <aside
@@ -264,12 +315,7 @@ function StudentCard({
               {[movedLine(student, term), stoppedLine(student, term)].filter(Boolean).join(' ')}
             </p>
           ) : null}
-          {at < 0 ? null : (
-            <section className="sc-line">
-              <h3>Na turma</h3>
-              <Line line={{ shares, at }} />
-            </section>
-          )}
+          <Around student={student} terms={ofYear} now={now} before={before} />
         </div>
       ) : null}
     </aside>
@@ -293,7 +339,7 @@ export function StudentCards({
   const order = students.map(({ id }) => id);
   const { deck, cards, step, hands } = useCardDeck(order, student.id, onStudent);
   const at = students.indexOf(student);
-  const shares = sharesOf(students, shared.term);
+  const inClass = inClassOf(students, shared);
   const stepTo = (by: 1 | -1) => {
     const [label, name] = by > 0 ? ['Próximo', 'Próximo aluno'] : ['Anterior', 'Aluno anterior'];
     const who = students[at + by];
@@ -316,7 +362,7 @@ export function StudentCards({
     );
   };
   return (
-    <div className="sc">
+    <div className="sc" data-low={!inClass.now && !inClass.before}>
       <div ref={deck} className="sc-deck" tabIndex={-1} {...hands}>
         {cards.map(({ id, deep }) => (
           <StudentCard
@@ -324,7 +370,7 @@ export function StudentCards({
             {...shared}
             student={students.find((one) => one.id === id)!}
             deep={deep}
-            shares={shares}
+            {...inClass}
           />
         ))}
       </div>
