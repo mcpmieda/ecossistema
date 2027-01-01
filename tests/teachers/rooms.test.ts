@@ -3,7 +3,7 @@ import { PerspectiveCamera, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { bareDesk, desksOf, planOf, seatsFor, type Point } from '../../src/teachers/home/plans';
 import { CAMERA, landingIn, SCHOOL_ROOMS } from '../../src/teachers/home/school-rooms';
-import { freeDesks, seated, seatName } from '../../src/teachers/home/seating';
+import { freeDesks, moved, seated, seatName } from '../../src/teachers/home/seating';
 import {
   hasStarted,
   levelIn,
@@ -188,11 +188,11 @@ describe('who sits where', () => {
     const names = ['Davi Rocha', 'Ágata Lima', 'Zeca Melo', 'Alana Prado', 'Érica Sá'];
     const called = (count: number) =>
       students(count).map((student, index) => ({ ...student, name: names[index]! }));
-    const first = seated([], called(3), desks).filter(Boolean);
-    expect(first).toEqual(['s1', 's0', 's2']);
+    const first = seated([], called(3), desks);
+    expect(first.filter(Boolean)).toEqual(['s1', 's0', 's2']);
     expect(seated([], called(5), desks).filter(Boolean)).toEqual(['s1', 's3', 's0', 's4', 's2']);
     // Once arranged, whoever comes takes a free desk, and nobody leaves theirs for them.
-    const arranged = seated([], called(3), desks).toReversed();
+    const arranged = moved(first, first.indexOf('s1'), first.indexOf('s2'));
     const four = seated(arranged, called(4), desks);
     const five = seated(arranged, called(5), desks);
     for (const id of ['s0', 's1', 's2', 's3']) expect(five.indexOf(id)).toBe(four.indexOf(id));
