@@ -45,14 +45,17 @@ ahead() { LD_PRELOAD="$clock" "$@"; }
 
 # A clock that did not move would pass everything and prove nothing.
 moved() {
-  local day
+  local of="$1" found="$2" day
   day="$(date -u -d "+$days days" +%F)"
-  echo "$1: $2"
-  [ "$2" = "$day" ] || { echo "::error::The clock of $1 is in $2, not in $day."; exit 1; }
+  echo "$of: $found"
+  [[ "$found" == "$day" ]] || { echo "::error::The clock of $of is in $found, not in $day."; exit 1; }
 }
 moved Node "$(ahead node -p 'new Date().toISOString().slice(0, 10)')"
 
-query() { docker exec clock-ahead psql -U "$user" -d "$name" -v ON_ERROR_STOP=1 -qAtc "$1"; }
+query() {
+  local sql="$1"
+  docker exec clock-ahead psql -U "$user" -d "$name" -v ON_ERROR_STOP=1 -qAtc "$sql"
+}
 # A new PostgreSQL for each suite, as in the pull requests: they make the same roles.
 database() {
   user="$1" name="$2"
