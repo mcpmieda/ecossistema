@@ -352,6 +352,7 @@ Em **Painel dos Professores › Assistente › O que melhorar** ficam os pedidos
 - **Copiar para a IA** leva até oito casos do grupo com cada aluno como `{7A:12}`, quem saiu da escola como `{ex-aluno 1}`, e o que parece nome e não é de ninguém como `(palavra)`; a tela diz quantas saíram. O nome do professor que pediu não vai.
 - **Ensinar ao robô** começa uma regra com a palavra, em "Ensinar o robô". A IA passa a saber na hora, mas o pedido continua pago: para sair de graça, a palavra entra no código.
 - **Medido em 01/01/2027,** na prévia, num processador quatro vezes mais lento, alternando as versões: a resposta grátis levou 430 e 453 ms antes, e 420 e 450 ms depois. O motivo fica pronto em menos de meio segundo no computador.
+- **Abrir a tela** com 2.000 pedidos guardados, 450 alunos e 900 ex-alunos inventados leva 0,3 s no computador. São lidos só os 1.000 últimos que interessam.
 
 **Para corrigir um grupo:**
 

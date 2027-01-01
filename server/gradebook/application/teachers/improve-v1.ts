@@ -264,7 +264,13 @@ async function maskV1(tx: GradebookPostgresTransactionV1, year: number) {
     refOf: () => HIDDEN_WORD_V1,
     heard: true,
   });
-  return (text: string) => teachers(students(text));
+  // What one asked is also what came before and after the others.
+  const known = new Map<string, string>();
+  return (text: string) => {
+    const masked = known.get(text) ?? teachers(students(text));
+    known.set(text, masked);
+    return masked;
+  };
 }
 const secondsOf = (value: unknown) =>
   value === null ? null : Math.max(0, Math.round(Number(value)));
