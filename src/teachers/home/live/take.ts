@@ -1,6 +1,7 @@
 import type { Hearing } from '../hearing';
 import { asAsked, withoutEnd } from '../question-mark';
 import { isOfRoom, meantBy, orderIn } from './for-robot';
+import { goesOn } from './turn';
 
 /** How the page reads what was heard, without doing any of it. */
 export type LiveRead = {
@@ -29,7 +30,8 @@ type Now = {
   /** What was taken a moment before. */
   before: string | null;
 };
-const YES_ALONE = /^(?:sim|ok|certo|isso(?: mesmo)?|é|pode|confirm\p{L}*|beleza)[\s.!]*$/iu;
+const YES_ALONE =
+  /^(?:sim|t[áa](?: bom)?|ok|certo|isso(?: mesmo)?|é|pode|confirm\p{L}*|beleza)[\s.!]*$/iu;
 /** What Whisper also writes over a noise. */
 const THANKS_ALONE = /^(?:muito )?obrigad[oa][\s.!]*$/iu;
 /** A question of the robot is of whoever answers it soon, and so is a thank you. */
@@ -53,10 +55,15 @@ export function takenOf(said: string, now: Now): Taken {
   const text = asAsked(said);
   const { hearing, isClear } = now.read(text);
   const isToRoom = hearing !== null && isOfRoom(text, hearing);
-  if (isClear && !isToRoom) return { do: 'ask', text };
   const whole = now.before && !isToRoom && asAsked(`${withoutEnd(now.before)} ${said}`);
-  if (whole && now.read(whole).isClear) return { do: 'ask', text: whole };
-  const meant = hearing ? meantBy(text, hearing, now) : 'ask';
+  const isWhole = whole && now.read(whole).isClear;
+  // "No 7C", alone, would only open the class.
+  if (isWhole && goesOn(said)) return { do: 'ask', text: whole };
+  if (isClear && !isToRoom) return { do: 'ask', text };
+  if (isWhole) return { do: 'ask', text: whole };
+  // A question of the robot is not waited for all day.
+  const isAsked = now.isAsked && now.sinceLast < SOON_MS;
+  const meant = hearing ? meantBy(text, hearing, { ...now, isAsked }) : 'ask';
   if (meant === 'murmur') return { do: 'nothing' };
   return { do: meant === 'ask' ? 'ask' : 'show', text };
 }

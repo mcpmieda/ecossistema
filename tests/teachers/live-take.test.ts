@@ -57,10 +57,13 @@ describe('what is done with what is heard live', () => {
     meant = 'murmur';
     expect(taken('aham')).toEqual({ do: 'nothing' });
   });
-  it.each(['sim', 'ok', 'certo', 'pode'])('puts no grade in for a “%s” in the room', (said) => {
-    expect(taken(said, { isWaiting: true })).toEqual({ do: 'confirm' });
-    expect(taken(said)).toEqual({ do: 'nothing' });
-  });
+  it.each(['sim', 'tá', 'tá bom', 'ok', 'certo', 'pode'])(
+    'puts no grade in for a “%s” in the room',
+    (said) => {
+      expect(taken(said, { isWaiting: true })).toEqual({ do: 'confirm' });
+      expect(taken(said)).toEqual({ do: 'nothing' });
+    },
+  );
   it('takes the word for it, and a yes to what the robot has just asked', () => {
     expect(taken('grava', { isWaiting: true })).toEqual({ do: 'ask', text: 'grava' });
     expect(taken('sim', { isAsked: true, sinceLast: 4000 })).toEqual({ do: 'ask', text: 'sim' });
