@@ -44,6 +44,9 @@ const ACTS: Readonly<Record<ActV1, string>> = {
   say: 'responder',
   move: 'rolar a tela',
   save: 'gravar o que esperava',
+  drop: 'descartar o que esperava',
+  undo: 'desfazer',
+  touch: 'tocar na tela',
 };
 const WINDOWS: Readonly<Record<NonNullable<MomentV1['at']['window']>, string>> = {
   file: 'arquivo aberto',

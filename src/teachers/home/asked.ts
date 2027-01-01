@@ -191,7 +191,11 @@ export function askedOf(
   },
   { known, page, part }: { known: Known; page: string; part: Part | undefined },
   before: AssistantRequestV1['before'],
-  numbers: readonly string[] = [],
+  {
+    numbers = [],
+    touch,
+    steps,
+  }: Partial<Pick<AssistantRequestV1, 'numbers'>> & Pick<AssistantRequestV1, 'touch' | 'steps'>,
 ): AssistantRequestV1 {
   return {
     text: text.slice(0, LONGEST),
@@ -203,6 +207,8 @@ export function askedOf(
     now: nowLines(known, page, part),
     about: about?.id ?? null,
     numbers: numbers.map((line) => line.slice(0, LONGEST)),
+    touch,
+    steps: steps.map((line) => line.slice(0, LONGEST)),
   };
 }
 

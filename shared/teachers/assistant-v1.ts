@@ -151,8 +151,13 @@ export type AssistantActionV1 =
     }
   /** The page itself, as with a finger on it. */
   | { do: 'move'; to: 'down' | 'up' | 'start' | 'end' | 'back' | 'close'; little: boolean }
-  /** The yes to what waits for it on the page. */
+  /** The yes to what waits for it on the page, and the no. */
   | { do: 'save' }
+  | { do: 'drop' }
+  /** Back on the last thing that was done, which can be done again. */
+  | { do: 'undo' }
+  /** One of the things that the page said there are to be touched, by its number; with `text`, a field to write in. */
+  | { do: 'touch'; n: number; text: string }
   /** To answer out loud from now on, or only on the page. */
   | { do: 'aloud'; on: boolean }
   | { do: 'study'; classes: string[]; who: string[]; when: WhenV1 }
@@ -181,13 +186,18 @@ export type AssistantRequestV1 = {
   about: string | null;
   /** What Claude asked to see of the grades, to answer now. */
   numbers: readonly string[];
+  /** What there is to be touched, each piece of the page in a line, with its number. */
+  touch: readonly string[];
+  /** What was done already of this same request, step by step. */
+  steps: readonly string[];
 };
 /** How many more requests there are, and when they come back: the person's own at midnight, the
  * school's with the month. They are `ending` from nine in ten on: before it nobody is told. */
 export type AsksLeftV1 = { many: number; until: 'day' | 'month'; ending: boolean };
 export type AssistantAnswerV1 =
   /** What it `cost` is in millionths of a dollar. */
-  | { state: 'read'; action: AssistantActionV1; left: AsksLeftV1; cost: number }
+  /** With `more`, it is done and Claude wants to see the page again, to go on with the same request. */
+  | { state: 'read'; action: AssistantActionV1; more: boolean; left: AsksLeftV1; cost: number }
   | { state: 'over'; left: AsksLeftV1 }
   /** Claude did not answer, or not in a way that can be used. */
   | { state: 'away' }

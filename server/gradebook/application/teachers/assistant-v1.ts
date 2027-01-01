@@ -144,13 +144,14 @@ export const actionSchemaV1 = z.union([
     to: z.enum(['down', 'up', 'start', 'end', 'back', 'close']),
     little: flag,
   }),
-  z.object({ do: z.literal('save') }),
+  z.object({ do: z.enum(['save', 'drop', 'undo']) }),
+  z.object({ do: z.literal('touch'), n: whole, text: words }),
   z.object({ do: z.literal('aloud'), on: flag }),
   z.object({ do: z.literal('study'), classes: list(z.string()), who: list(z.string()), when }),
   z.object({ do: z.literal('ask'), line: z.string(), choices: list(z.string()) }),
   z.object({ do: z.literal('say'), line: z.string() }),
 ]) satisfies z.ZodType<AssistantActionV1>;
-const answerSchema = z.object({ action: actionSchemaV1 });
+const answerSchema = z.object({ action: actionSchemaV1, more: flag });
 
 export const assistantRequestSchemaV1 = z
   .object({
@@ -171,6 +172,8 @@ export const assistantRequestSchemaV1 = z
       .regex(/^[1-9]\d{0,9}$/u)
       .nullable(),
     numbers: z.array(text(2000)).max(140),
+    touch: z.array(text(4000)).max(60).default([]),
+    steps: z.array(text(2000)).max(8).default([]),
   })
   .strict() satisfies z.ZodType<AssistantRequestV1>;
 
@@ -289,7 +292,7 @@ export async function readRequestV1<Form extends { action: unknown }>(
     request,
     form,
   }: { rules: string; school: string; request: string; form: z.ZodType<Form> },
-): Promise<{ micros: number; action: Form['action'] | null }> {
+): Promise<{ micros: number; action: Form['action'] | null; found: Form | null }> {
   const { id: model, input, again, output, ...more } = MODELS[chosen];
   let micros = 0;
   try {
@@ -326,12 +329,12 @@ export async function readRequestV1<Form extends { action: unknown }>(
     let found = formIn(answer, form);
     // Out of its form, which seldom happens, it is asked once more.
     if (!found && answer.stop_reason === 'end_turn') found = formIn(await ask(), form);
-    return { micros, action: found?.action ?? null };
+    return { micros, action: found?.action ?? null, found };
   } catch (cause) {
     // What failed, and nothing of the request.
     const { status, name } = cause as Error & { status?: number };
     console.error('assistant-away', status ?? name);
-    return { micros, action: null };
+    return { micros, action: null, found: null };
   }
 }
 
@@ -485,14 +488,17 @@ export async function askAssistantV1(
         .filter(Boolean)
         .join('\n'),
     ),
-    `Pedido do professor:\n${said}`,
+    request.touch.length && `<tela>\n${request.touch.map(mask).join('\n')}\n</tela>`,
+    `Pedido do professor${request.isSpoken ? ', falado' : ''}:\n${said}`,
     request.maybe.length && `Pelo som, pode ser: ${request.maybe.map(mask).join('; ')}.`,
     request.refused &&
       `A página já perguntou “${mask(request.refused)}”, e o professor disse que não é nada disso. Não responda com nenhuma dessas opções: procure outro sentido e, sem achar, pergunte com "ask".`,
     request.numbers.length &&
       `Os números que você pediu. Responda agora com "say":\n${request.numbers.map(mask).join('\n')}`,
+    request.steps.length &&
+      `Deste pedido, você já fez, nesta ordem:\n${request.steps.map(mask).join('\n')}\nA <tela> já é a de agora. Continue de onde parou, sem repetir; se já está feito, "say" em poucas palavras.`,
   ];
-  const { micros, action } = await readRequestV1(apiKey, turn.model, {
+  const { micros, action, found } = await readRequestV1(apiKey, turn.model, {
     rules: rulesOf(turn),
     school: [...turn.facts, ...request.school].join('\n'),
     request: lines.filter(Boolean).join('\n\n'),
@@ -507,6 +513,7 @@ export async function askAssistantV1(
   return {
     state: 'read',
     action: isTheirs ? withNamesV1(action, back) : { ...action, marks: [], rest: null, doubt: ' ' },
+    more: found?.more ?? false,
     left: turn.left,
     cost: micros,
   };
