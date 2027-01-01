@@ -5,13 +5,13 @@ import {
   type CloudReadV1,
   type CloudTrailV1,
 } from '../../../../shared/teachers/cloud-v1';
+import type { Made } from '../past';
 import type { FilesAnswer } from './hand';
-import { withoutEnd } from './ways';
 
 /*
- * What a request becomes: steps, done one after the other. What only shows, and what is simple, sure and may be
- * undone, is done at once; the others are told together and wait for one yes. What goes wrong stops it there, and
- * the teacher is told how far it went.
+ * What a request becomes: steps, done one after the other. What may be undone is done at once, and the teacher sees it
+ * (BN-DEC-208); what has no way back waits for a yes, all of it in one question. What goes wrong stops it there, and the
+ * teacher is told how far it went.
  */
 /** Something of the list, and the folder it is in. */
 export type Thing = {
@@ -26,16 +26,8 @@ export type Seen = {
   readonly where: readonly string[];
   readonly things: readonly Thing[];
 };
-/** `undone`: what is told once it is undone, as in "a pasta Provas saiu". */
-export type Done = {
-  readonly line: string;
-  readonly undo?: () => Promise<unknown>;
-  readonly undone?: string;
-  /** It was not needed: there is nothing to go back on. */
-  readonly isNothing?: boolean;
-};
-/** What came of going back, and whether anything went. */
-export type Undone = { readonly line: string; readonly isBack: boolean };
+/** What was done, and how to go back on it; `isNothing`, when it was not needed. */
+export type Done = Made & { readonly isNothing?: boolean };
 export type Step =
   /** Tells why not, or asks for more: the request ends there. */
   | {
@@ -50,14 +42,9 @@ export type Step =
       readonly kind: 'change';
       /** What it does, as in "Mover Provas para 2027". */
       readonly line: string;
-      /** What is asked after it. */
-      readonly question?: string;
-      readonly yes: string;
-      /** Whether it waits for a yes. */
-      readonly asks: boolean;
+      /** The button of the yes it waits for; without one, it is done at once. */
+      readonly yes?: string;
       readonly work: () => Promise<Done>;
-      /** Puts back what was shown before the yes that did not come. */
-      readonly onNo?: () => void;
     };
 type Way = { readonly label: string; readonly act: () => Promise<FilesAnswer> };
 export type Queued = {
@@ -92,8 +79,8 @@ export type Tools = {
   readonly whyOf: (cause: unknown) => string;
   /** What is on the page is not what there is any more. */
   readonly onChanged: () => void;
-  /** Something changed, and how to go back on all of it; gives how the teacher does it. */
-  readonly onDone: (undo: () => Promise<Undone>) => NonNullable<FilesAnswer['undo']>;
+  /** Something was done: it is written down with what came before it in the same request, whose id it has. */
+  readonly keeps: (done: Done, id?: string) => string;
 };
 export type Plan = {
   queue: Queued[];
@@ -104,19 +91,6 @@ export type Plan = {
   read?: readonly CloudReadV1[];
 };
 
-const CHANGES: ReadonlySet<CloudOrderV1['do']> = new Set([
-  'folder',
-  'name',
-  'move',
-  'copy',
-  'save-as',
-  'drop',
-  'give',
-  'send',
-  'write',
-  'make',
-  'restore',
-]);
 type Change = Extract<Step, { kind: 'change' }>;
 const small = (line: string) => line.charAt(0).toLocaleLowerCase('pt-BR') + line.slice(1);
 /** "Uma coisa; outra; e mais uma". */
@@ -130,13 +104,12 @@ class Run {
   private readonly told: string[] = [];
   /** For Claude to know how far it went: also what the page shows by itself. */
   private readonly done: string[] = [];
-  /** What was done, the last one at the end: also what there is no way back from. */
-  private readonly past: Done[] = [];
   private read: readonly CloudReadV1[];
   private rounds = 0;
   private isSeen = false;
-  /** How the teacher goes back, from the first thing that is done: also while a question waits. */
-  private goesBack: NonNullable<FilesAnswer['undo']> | null = null;
+  /** What was done of it, as it is written down, and whether something of it may be undone. */
+  private past: string | undefined;
+  private mayGoBack = false;
 
   constructor(
     private readonly plan: Plan,
@@ -169,7 +142,7 @@ class Run {
       return this.goesOn();
     }
     const step = await this.tools.stepOf(queued, this.read, this.plan.more);
-    if (step.kind === 'change') return step.asks ? this.asks(step) : this.works(step);
+    if (step.kind === 'change') return step.yes ? this.asks(step) : this.works(step);
     if (step.kind === 'stop') {
       const { kind: _, line, isFailed, ...more } = step;
       return isFailed ? this.stopped(line) : this.finish({ line, ...more });
@@ -202,44 +175,48 @@ class Run {
       this.told.push(now.line);
       this.done.push(now.line);
       if (now.isNothing) return null;
-      this.past.push(now);
-      this.goesBack ??= tools.onDone(() => this.undoes());
+      this.past = tools.keeps(now, this.past);
+      this.mayGoBack ||= now.ways !== undefined;
       return null;
     } catch (cause) {
       return this.stopped(tools.whyOf(cause), line);
     }
   }
-  /** One question for this step and the ones after it that change something too. */
+  /** One question for this step and the ones after it that have no way back either. */
   private async asks(first: Change): Promise<FilesAnswer> {
     const { queue } = this.plan;
     const all = [first];
-    while (queue.length && CHANGES.has(queue[0]!.order.do)) {
+    while (queue.length) {
       const step = await this.tools.stepOf(queue[0]!, this.read, false);
-      if (step.kind !== 'change') break;
+      if (step.kind !== 'change' || !step.yes) break;
       queue.shift();
       all.push(step);
     }
-    const isOne = all.length === 1;
-    const question = (isOne && first.question) || 'Posso?';
     const before = this.told.splice(0);
-    const line = [...before, `${together(all.map((one) => one.line))}. ${question}`].join(' ');
-    const no = before.length ? 'O resto fica como está.' : 'Nada mudou.';
+    const line = [...before, `${together(all.map((one) => one.line))}? Isso não tem volta.`].join(
+      ' ',
+    );
     return this.ended({
       line,
       ways: [
-        { label: isOne ? first.yes : 'Sim, pode fazer', act: () => this.answered(all, true, no) },
-        { label: 'Não', act: () => this.answered(all, false, no) },
+        { label: all.length === 1 ? first.yes! : 'Sim, pode fazer', act: () => this.answered(all) },
+        {
+          label: 'Não',
+          act: async () => {
+            this.isAnswered();
+            return this.finish({ line: before.length ? 'O resto fica como está.' : 'Nada mudou.' });
+          },
+        },
       ],
     });
   }
-  private async answered(all: readonly Change[], isYes: boolean, no: string): Promise<FilesAnswer> {
-    // What was spent to understand it was told with the question.
+  /** What was spent to understand it was told with the question. */
+  private isAnswered(): void {
     this.plan.cost = 0;
     this.plan.by = 'page';
-    if (!isYes) {
-      for (const step of all) step.onNo?.();
-      return this.finish({ line: no });
-    }
+  }
+  private async answered(all: readonly Change[]): Promise<FilesAnswer> {
+    this.isAnswered();
     for (const step of all) {
       const failed = await this.works(step);
       if (failed) return failed;
@@ -247,39 +224,14 @@ class Run {
     return this.goes();
   }
 
-  /** From the last one on. What could not be undone now is still there to be tried again. */
-  private async undoes(): Promise<Undone> {
-    const lines: string[] = [];
-    const left: string[] = [];
-    for (let last = this.past.at(-1); last; last = this.past.at(-1)) {
-      await last.undo?.();
-      if (last.undo) lines.push(last.undone ?? 'voltou ao que era');
-      else left.push(withoutEnd(last.line, '.'));
-      this.past.pop();
-    }
-    this.goesBack = null;
-    const said = [
-      lines.length && `Desfiz: ${joined(lines)}.`,
-      left.length && `Isto não dá para desfazer: ${left.join('; ')}.`,
-    ];
-    return { line: said.filter(Boolean).join(' '), isBack: lines.length > 0 };
-  }
   private ended({ line = '', ...more }: Partial<FilesAnswer> = {}): FilesAnswer {
     const said = [...this.told, line].filter(Boolean).join(' ');
     const { by, cost } = this.plan;
     const isSeen = this.isSeen && !said;
-    const done = this.goesBack;
-    return {
-      line: said || 'Pronto.',
-      by,
-      cost,
-      ...(isSeen && { isSeen }),
-      ...(done && { done }),
-      ...more,
-    };
+    return { line: said || 'Pronto.', by, cost, ...(isSeen && { isSeen }), ...more };
   }
   private finish(more: Partial<FilesAnswer> = {}): FilesAnswer {
-    const undo = this.past.some((one) => one.undo) ? this.goesBack : null;
+    const undo = this.mayGoBack ? this.past : undefined;
     return this.ended({ ...more, ...(undo && { undo }) });
   }
   /** What did not go on, and how far it went. */

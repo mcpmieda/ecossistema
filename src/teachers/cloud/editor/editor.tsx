@@ -81,10 +81,10 @@ function PagePlaces({
   );
 }
 /** What the robot changed comes into sight, as soon as it can be seen. */
-function useSight({ turn, lastAt }: Paper, isReady: boolean): void {
+function useSight({ turn, sight }: Paper, isReady: boolean): void {
   useEffect(() => {
-    if (!turn || !isReady || !lastAt) return;
-    const changed = window.document.querySelector(`.nv-viewer [data-at="${CSS.escape(lastAt)}"]`);
+    if (!turn || !isReady || !sight) return;
+    const changed = window.document.querySelector(`.nv-viewer [data-at="${CSS.escape(sight)}"]`);
     changed?.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'smooth' });
   }, [turn, isReady]);
 }

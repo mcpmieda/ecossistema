@@ -143,13 +143,16 @@ export const askReview = (file: CloudReadV1) => post<CloudReviewedV1>(file, { re
 export const contentOf = (
   trail: CloudTrailV1,
   how: 'file' | 'show' | 'pdf' | 'picture' | 'zip' = 'file',
-) => addressOf(TEACHERS_CLOUD_FILE_PATH_V1, { ...trailIn(trail), como: how });
+  /** As it was in one of before. */
+  version: string | null = null,
+) => addressOf(TEACHERS_CLOUD_FILE_PATH_V1, { ...trailIn(trail), como: how, versao: version });
 export async function readContent(
   trail: CloudTrailV1,
   how: 'file' | 'pdf',
   signal?: AbortSignal,
+  version?: string,
 ): Promise<ArrayBuffer> {
-  const response = await fetch(contentOf(trail, how), {
+  const response = await fetch(contentOf(trail, how, version), {
     credentials: 'same-origin',
     cache: 'no-store',
     signal,
