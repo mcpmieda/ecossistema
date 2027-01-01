@@ -23,6 +23,7 @@ import {
   type Level,
   type Standing,
 } from './standing';
+import { steady } from './steady';
 
 export type SetMark = (student: string, part: string, value: Mark) => void;
 
@@ -72,8 +73,22 @@ function Skyline({
   );
 }
 
+/** The same one for every line, which is not drawn again with them. */
+const GO = <ChevronRight size={14} aria-hidden="true" />;
+const ToSheet = steady(function ToSheet({
+  takes,
+  onPress,
+}: Readonly<{ takes: boolean; onPress: () => void }>) {
+  return (
+    <Button fullWidth size="sm" onPress={onPress}>
+      <Table2 size={15} aria-hidden="true" />
+      {takes ? 'Digitar na tabela' : 'Ver a tabela'}
+    </Button>
+  );
+});
+
 /** Beside the room: how the class is, and who to look at first. */
-export function ClassPanel({
+export const ClassPanel = steady(function ClassPanel({
   group,
   students,
   term,
@@ -193,13 +208,10 @@ export function ClassPanel({
               >
                 {label}
                 <b>{waiting} sem nota</b>
-                <ChevronRight size={14} aria-hidden="true" />
+                {GO}
               </button>
             ))}
-      <Button fullWidth size="sm" onPress={onSheet}>
-        <Table2 size={15} aria-hidden="true" />
-        {takesGrades(term, group) ? 'Digitar na tabela' : 'Ver a tabela'}
-      </Button>
+      <ToSheet takes={takesGrades(term, group)} onPress={onSheet} />
     </aside>
   );
-}
+});

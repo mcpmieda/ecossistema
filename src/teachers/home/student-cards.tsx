@@ -1,6 +1,6 @@
 import { Button } from '@heroui/react';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
-import { useRef, type CSSProperties } from 'react';
+import { createContext, memo, use, useMemo, useRef, type CSSProperties } from 'react';
 import type { ClassAbsencesV1 } from '../../../shared/teachers/portal-v1';
 import { MarkField } from '../grades';
 import {
@@ -34,6 +34,7 @@ import {
   standingOf,
   type Standing,
 } from './standing';
+import { steady } from './steady';
 import { stateOf } from './year-sheet';
 import './student-cards.css';
 
@@ -48,14 +49,14 @@ type Shared = Readonly<{
   onTerm: (term: Term) => void;
   onSetMark: SetMark;
   /** What a grade was before, and who changed it. */
-  onVersions: (student: Student, part: Part) => void;
+  onVersions: (student: Pick<Student, 'id' | 'name'>, part: Part) => void;
   /** Of each student, once the year was seen. */
   yearAbsences?: ClassAbsencesV1 | null;
 }>;
 
 /** The trimesters of a student's year, each a touch away: as full as they are or, with one of them in sight (`now`), in
  * a thin line. */
-function TermsOf({
+const TermsOf = memo(function TermsOf({
   student,
   terms,
   now,
@@ -98,9 +99,68 @@ function TermsOf({
       })}
     </ul>
   );
-}
+});
 
-/** The grades of the trimester, typed right there. */
+type OfMark = Pick<Shared, 'term' | 'onSetMark' | 'onVersions'> &
+  Readonly<{
+    /** The class and the student, by their ids. */
+    group: string;
+    id: string;
+    name: string;
+    part: Part;
+    mark: Mark;
+    isNow: boolean;
+    locked: boolean;
+    /** Who had enough did not need the parallel test. */
+    isSpared: boolean;
+  }>;
+/** A grade, typed right there, with the ones that it was before. */
+const MarkTile = memo(function MarkTile({
+  group,
+  id,
+  name,
+  term,
+  part,
+  mark,
+  isNow,
+  locked,
+  isSpared,
+  onSetMark,
+  onVersions,
+}: OfMark) {
+  const share = part.max ? pointsOf(mark) / part.max : 0;
+  return (
+    <li
+      data-full={share ? share >= 1 : 'none'}
+      data-level={levelIn(mark, part, term)}
+      // The arrows and the robot go only to the card that is in sight.
+      data-mark-column={isNow ? 'ficha' : undefined}
+      style={inShares(share)}
+    >
+      <span>{part.name}</span>
+      <Versions name={part.name} onPress={() => onVersions({ id, name }, part)} />
+      {isSpared ? (
+        <em>Não precisou</em>
+      ) : (
+        <div data-part={isNow ? part.id : undefined}>
+          <MarkField
+            student={{ id, name }}
+            place={isNow ? { group, part: part.id, student: id } : undefined}
+            mark={mark}
+            max={part.max}
+            locked={locked}
+            onMark={(who, value) => onSetMark(who, part.id, value)}
+          />
+        </div>
+      )}
+      <small>{part.max === null ? 'sem valor' : `de ${pointsText(part.max)}`}</small>
+      <i />
+    </li>
+  );
+});
+const Versions = steady(VersionsButton);
+
+/** The grades of the trimester. */
 function MarksOf({
   group,
   student,
@@ -113,41 +173,22 @@ function MarksOf({
   const locked = !takesGrades(term, group) && !isLate(student, term);
   return (
     <ul className="tr-marks" aria-label="Notas">
-      {inBlocks(term).map((part) => {
-        const mark = markOf(student, part.id);
-        const share = part.max ? pointsOf(mark) / part.max : 0;
-        return (
-          <li
-            key={part.id}
-            data-full={share ? share >= 1 : 'none'}
-            data-level={levelIn(mark, part, term)}
-            // The arrows and the robot go only to the card that is in sight.
-            data-mark-column={isNow ? 'ficha' : undefined}
-            style={inShares(share)}
-          >
-            <span>{part.name}</span>
-            <VersionsButton name={part.name} onPress={() => onVersions(student, part)} />
-            {locked && isSpared && part.kind === 'paralela' ? (
-              <em>Não precisou</em>
-            ) : (
-              <div data-part={isNow ? part.id : undefined}>
-                <MarkField
-                  student={student}
-                  place={
-                    isNow ? { group: group.id, part: part.id, student: student.id } : undefined
-                  }
-                  mark={mark}
-                  max={part.max}
-                  locked={locked}
-                  onMark={(who, value) => onSetMark(who, part.id, value)}
-                />
-              </div>
-            )}
-            <small>{part.max === null ? 'sem valor' : `de ${pointsText(part.max)}`}</small>
-            <i />
-          </li>
-        );
-      })}
+      {inBlocks(term).map((part) => (
+        <MarkTile
+          key={part.id}
+          group={group.id}
+          id={student.id}
+          name={student.name}
+          term={term}
+          part={part}
+          mark={markOf(student, part.id)}
+          isNow={isNow}
+          locked={locked}
+          isSpared={locked && isSpared && part.kind === 'paralela'}
+          onSetMark={onSetMark}
+          onVersions={onVersions}
+        />
+      ))}
     </ul>
   );
 }
@@ -211,6 +252,8 @@ function Facts({
 type Shares = NonNullable<OfSubject['line']>['shares'];
 /** The class by what each one got, in the trimester in sight or, before it has a grade, in the last one that had. */
 type InClass = { shares: Shares; name: string | null };
+/** It is another one with each grade of anybody: what shows it is drawn again, and not the cards it is in. */
+const AroundNow = createContext<ReturnType<typeof inClassOf>>({ now: null, before: null });
 /** As many assessments leave room for the year too. */
 const FEW = 4;
 function inClassOf(
@@ -228,12 +271,8 @@ function inClassOf(
 }
 
 /** What fills the card under the marks: how the year went until now, and where the student is in the class. */
-function Around({
-  student,
-  terms,
-  now,
-  before,
-}: Readonly<{ student: Student; terms: readonly ClassTerm[] } & ReturnType<typeof inClassOf>>) {
+function Around({ student, terms }: Readonly<{ student: Student; terms: readonly ClassTerm[] }>) {
+  const { now, before } = use(AroundNow);
   const inClass = now ?? before;
   return (
     <>
@@ -259,53 +298,34 @@ function Around({
   );
 }
 
+type Inside = Shared &
+  Readonly<{
+    student: Student;
+    /** The trimesters of the year, as the class has them. */
+    terms: readonly ClassTerm[];
+    isNow: boolean;
+    isWhole: boolean;
+  }>;
 /** One student: who they are, where they stand, the marks, what is missing to pass and where they are in the class; of the
  * year, its trimesters. */
-function StudentCard({
-  student,
-  deep,
-  now,
-  before,
-  ...shared
-}: Shared &
-  Readonly<
-    {
-      student: Student;
-      /** In the pile: nought is in front, and below it went by. */
-      deep: number;
-    } & ReturnType<typeof inClassOf>
-  >) {
+const CardInside = memo(function CardInside({ student, terms, isNow, isWhole, ...shared }: Inside) {
   const { group, term, yearAbsences, onTerm } = shared;
-  const isNow = deep === 0;
-  /** Further behind only its top is seen. */
-  const isWhole = useRef(false);
-  isWhole.current ||= Math.abs(deep) < 2;
   const standing = standingOf(student, term);
   const { year } = term;
   const own: OfOne = { group, student, term, standing, fact: isNow ? '' : undefined };
-  const ofYear = year?.terms ?? SCHOOL.terms.map((one) => classTerm(one, group.parts));
-  const terms = (
-    <TermsOf student={student} terms={ofYear} now={year ? undefined : term.id} onTerm={onTerm} />
+  const toEach = (
+    <TermsOf student={student} terms={terms} now={year ? undefined : term.id} onTerm={onTerm} />
   );
   return (
-    <aside
-      className="sc-card light"
-      data-card={student.id}
-      data-at={isNow ? 'now' : deep}
-      style={{ '--deep': deep } as CSSProperties}
-      data-level={standing.level}
-      aria-label={`Ficha de ${student.name}`}
-      aria-hidden={isNow ? undefined : true}
-      inert={!isNow}
-    >
+    <>
       <CardHead {...own} />
       {/* By this name the drawer leaves it to slide, and is not pulled down with it. */}
-      {isWhole.current ? (
+      {isWhole ? (
         <div className="sc-body" data-slot="drawer-body">
-          {year ? null : terms}
+          {year ? null : toEach}
           <Facts {...own} yearAbsences={yearAbsences} />
           {year ? (
-            terms
+            toEach
           ) : (
             <MarksOf {...shared} student={student} isNow={isNow} isSpared={standing.spared} />
           )}
@@ -315,15 +335,85 @@ function StudentCard({
               {[movedLine(student, term), stoppedLine(student, term)].filter(Boolean).join(' ')}
             </p>
           ) : null}
-          <Around student={student} terms={ofYear} now={now} before={before} />
+          <Around student={student} terms={terms} />
         </div>
       ) : null}
+    </>
+  );
+});
+/** The card itself, which only goes up and down in the pile. */
+const StudentCard = memo(function StudentCard({
+  deep,
+  ...inside
+}: Omit<Inside, 'isNow' | 'isWhole'> &
+  Readonly<{
+    /** In the pile: nought is in front, and below it went by. */
+    deep: number;
+  }>) {
+  const { student, term } = inside;
+  const isNow = deep === 0;
+  /** Further behind only its top is seen. */
+  const isWhole = useRef(false);
+  isWhole.current ||= Math.abs(deep) < 2;
+  return (
+    <aside
+      className="sc-card light"
+      data-card={student.id}
+      data-at={isNow ? 'now' : deep}
+      style={{ '--deep': deep } as CSSProperties}
+      data-level={standingOf(student, term).level}
+      aria-label={`Ficha de ${student.name}`}
+      aria-hidden={isNow ? undefined : true}
+      inert={!isNow}
+    >
+      <CardInside {...inside} isNow={isNow} isWhole={isWhole.current} />
     </aside>
   );
-}
+});
+
+/** Who comes, under the thumb. */
+const Step = steady(function Step({
+  by,
+  student,
+  name,
+  onStep,
+}: Readonly<{
+  by: 1 | -1;
+  /** None at the ends of the class. */
+  student: Student | undefined;
+  /** As the others in the class do not have it. */
+  name: string | null;
+  onStep: (by: 1 | -1) => void;
+}>) {
+  const [label, told] = by > 0 ? ['Próximo', 'Próximo aluno'] : ['Anterior', 'Aluno anterior'];
+  const Arrow = by > 0 ? ChevronRight : ChevronLeft;
+  return (
+    <Button
+      className="sc-step"
+      variant={by > 0 ? 'primary' : 'secondary'}
+      aria-label={student ? `${told}: ${student.name}` : told}
+      isDisabled={!student}
+      onPress={() => onStep(by)}
+    >
+      {student ? <Face key={student.id} student={student} size="sm" isEager /> : null}
+      <span>
+        <small>{label}</small>
+        {name}
+      </span>
+      <Arrow size={18} aria-hidden="true" />
+    </Button>
+  );
+});
+const Close = steady(function Close({ onClose }: Readonly<{ onClose: () => void }>) {
+  return (
+    <Button isIconOnly className="sc-close" aria-label="Fechar" onPress={onClose}>
+      <X size={24} strokeWidth={2.75} aria-hidden="true" />
+    </Button>
+  );
+});
 
 /** The open student on the top of the pile of the class: pushed aside, the next one is there already. */
-export function StudentCards({
+export const StudentCards = steady(function StudentCards({
   student,
   students,
   onStudent,
@@ -339,44 +429,32 @@ export function StudentCards({
   const order = students.map(({ id }) => id);
   const { deck, cards, step, hands } = useCardDeck(order, student.id, onStudent);
   const at = students.indexOf(student);
-  const inClass = inClassOf(students, shared);
+  const { group, term } = shared;
+  const inClass = useMemo(() => inClassOf(students, { group, term }), [students, group, term]);
+  const terms = useMemo(
+    () => term.year?.terms ?? SCHOOL.terms.map((one) => classTerm(one, group.parts)),
+    [term, group.parts],
+  );
   const stepTo = (by: 1 | -1) => {
-    const [label, name] = by > 0 ? ['Próximo', 'Próximo aluno'] : ['Anterior', 'Aluno anterior'];
     const who = students[at + by];
-    const Arrow = by > 0 ? ChevronRight : ChevronLeft;
-    return (
-      <Button
-        className="sc-step"
-        variant={by > 0 ? 'primary' : 'secondary'}
-        aria-label={who ? `${name}: ${who.name}` : name}
-        isDisabled={!who}
-        onPress={() => step(by)}
-      >
-        {who ? <Face key={who.id} student={who} size="sm" isEager /> : null}
-        <span>
-          <small>{label}</small>
-          {who ? nameIn(who, students) : null}
-        </span>
-        <Arrow size={18} aria-hidden="true" />
-      </Button>
-    );
+    return <Step by={by} student={who} name={who ? nameIn(who, students) : null} onStep={step} />;
   };
   return (
     <div className="sc" data-low={!inClass.now && !inClass.before}>
       <div ref={deck} className="sc-deck" tabIndex={-1} {...hands}>
-        {cards.map(({ id, deep }) => (
-          <StudentCard
-            key={id}
-            {...shared}
-            student={students.find((one) => one.id === id)!}
-            deep={deep}
-            {...inClass}
-          />
-        ))}
+        <AroundNow value={inClass}>
+          {cards.map(({ id, deep }) => (
+            <StudentCard
+              key={id}
+              {...shared}
+              student={students.find((one) => one.id === id)!}
+              terms={terms}
+              deep={deep}
+            />
+          ))}
+        </AroundNow>
       </div>
-      <Button isIconOnly className="sc-close" aria-label="Fechar" onPress={onClose}>
-        <X size={24} strokeWidth={2.75} aria-hidden="true" />
-      </Button>
+      <Close onClose={onClose} />
       <nav className="sc-steps" aria-label="Alunos da turma">
         {stepTo(-1)}
         <p>
@@ -389,4 +467,4 @@ export function StudentCards({
       </p>
     </div>
   );
-}
+});
