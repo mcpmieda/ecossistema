@@ -2,8 +2,7 @@ import type { AsksLeftV1 } from './assistant-v1';
 
 /*
  * What the robot writes for a lesson (BN-DEC-200): an activity, a test, a lesson plan or a text, piece by piece, as it
- * comes. It is only on the teacher's page: nothing of it is saved before they say where, and none of it goes to a
- * student by itself.
+ * comes. It is the teacher's alone: none of it goes to a student by itself.
  */
 export const LESSON_KINDS_V1 = ['activity', 'test', 'plan', 'text'] as const;
 export type LessonKindV1 = (typeof LESSON_KINDS_V1)[number];

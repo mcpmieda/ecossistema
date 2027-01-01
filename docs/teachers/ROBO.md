@@ -33,7 +33,7 @@ Quem põe a mudança no degrau é o código da página, pelo que ela muda. Nunca
 |---|---|---|
 | Abrir, procurar, comparar, rolar, ler arquivo ou foto, baixar, voz alta | na hora | **0** |
 | Preencher ou corrigir o cartão e as notas que esperam; descartar o que espera | na hora | **1** |
-| Escrever e mudar conteúdo de aula na folha, que ainda não está salva (BN-DEC-200) | | **1** |
+| Escrever, mudar e salvar conteúdo de aula do próprio professor (BN-DEC-200) | | **1** |
 | Cancelar a própria reserva | na hora | **1** |
 | Criar pasta; renomear, mover ou copiar **um** item; arquivo novo com o que ele ditou | pergunta | **1** |
 | Trocar dois alunos de lugar, ou um para carteira vazia (padrinho) | pergunta | **1** |

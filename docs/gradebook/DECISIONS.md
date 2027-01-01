@@ -4406,12 +4406,15 @@ Muda a BN-DEC-193, que dizia que ele não fala.
 caixa de perguntas, fechou o que faltava:
 
 - **O que ele escreve:** atividade, prova, plano de aula e texto de leitura, com o gabarito só para o professor. Vem numa folha no meio da
-  tela, que o professor confere e muda. Nada está salvo enquanto ele não mandar, e nada vai a um aluno.
-- **Gabarito: "Perguntar toda vez".** Ao salvar, o robô pergunta se vai no fim da prova ou em outro arquivo.
+  tela, que o professor confere e muda. Nada vai a um aluno.
+- **Já fica salvo na Nuvem,** sem perguntar, com "Desfazer" (decisão dele no mesmo dia, para tudo o que o robô faz na Nuvem: só pergunta
+  quando não tem volta ou quando não dá para saber qual é o arquivo).
+- **Gabarito: "Perguntar toda vez".** É a única pergunta que fica: se vai no fim da prova ou em outro arquivo.
 - **Timbre da escola** só em provas e atividades. Plano de aula e rascunho saem sem.
-- **"Nenhum recado":** nem para uma família, nem para todas. Recado continua sendo da Secretaria, e ele diz isso em uma frase.
+- **"Nenhum recado":** nem para uma família, nem para todas. Recado continua sendo da Secretaria, e ele diz isso em uma frase. O que o
+  professor ditar, palavra por palavra, ele digita.
 - **Também não escreve** relatório sobre um aluno, propaganda de político, partido ou religião, nem obra de outra pessoa.
-- **Nenhum nome de aluno vai à inteligência artificial.** Da turma vão só o ano e a matéria.
+- **O nome dos alunos do professor não vai à inteligência artificial.** Da turma vão só o ano e a matéria.
 - **Modelo:** o mesmo do robô. Conta como um pedido do dia e entra no teto do mês, também quando o professor fecha no meio.
 
 São três entregas: o servidor que escreve e confere; a folha; salvar na Nuvem, com o gabarito, o timbre e a coluna da nota.
