@@ -4293,13 +4293,22 @@ uma aba só do OneDrive.
 - **O professor não entra na Microsoft de novo.** Quem fala com o OneDrive é o servidor, com a permissão que já lê as planilhas.
 - **Essa permissão alcança o OneDrive inteiro da Secretaria; o professor, só a pasta dele.** Quem escolhe a pasta é o servidor, pela conta que
   entrou. Em cada pedido ele confere, de pasta em pasta, que a origem e o destino estão dentro dela.
-- **A pasta só se liga sozinha quando não há dúvida:** compartilhada com a conta de um único professor, e com o nome dele. Pelo nome só, vira
-  sugestão no Centro, e a Secretaria confirma. Sem pasta, o portal diz isso e não abre nada.
+- **A pasta só se liga sozinha quando não há dúvida:** compartilhada com a conta do professor, e ele é o único, entre as contas com quem ela
+  está compartilhada, que tem aquele nome. Quem mais a recebe, como a coordenação, não atrapalha. Só pelo nome, ou pelo nome da conta (o que
+  vem antes do @), vira sugestão no Centro, e a Secretaria confirma. Sem pasta, o portal diz isso e não abre nada.
+- **Professor novo (01/01/2027, com o portal já no ar):** "garanta que quando um professor for criado, e logo em seguida for criada a pasta com
+  nome dele, e compartilhada com ele, essa pasta apareça rapidamente no portal dele". Ela se liga quando ele abre a Nuvem ou, com a guia já
+  aberta, em até 20 segundos, sem ninguém clicar.
 - **Excluir no portal manda para a lixeira do portal,** de onde o professor restaura. "Apagar de vez" vai para a lixeira da Microsoft, que
-  ainda guarda por um tempo. O robô nunca apaga de vez.
+  ainda guarda por um tempo. O robô nunca apaga de vez. O que passa de 30 dias na lixeira do portal vai sozinho para a da Microsoft, e a
+  tela diz quantos dias faltam (responsável, 01/01/2027).
+- **Baixar uma pasta inteira** num arquivo .zip, até 1 GB e 500 arquivos de uma vez (responsável, 01/01/2027).
 - **"Compartilhados com você"** mostra o que o OneDrive da Secretaria compartilha com a conta de cada um, conferido com a Microsoft em cada
   pedido. No portal é só para ver, baixar e copiar; para mudar, a pessoa abre no Word ou no Excel com a própria conta.
 - **Mostrar a todos** é do Centro, só depois de escolhida a pasta dos professores, e nunca uma pasta que tenha as deles ou a lixeira.
+  **Nela os professores também enviam e criam** (responsável, 01/01/2027, sobre a NUVEM DOS PROFESSORES: "Ver e usar. Eles mandam coisas lá
+  também"). Para ninguém perder arquivo, cada um renomeia, move e exclui só o que ele mesmo pôs ali pelo portal, e o robô segue a mesma
+  regra; do resto, vê, baixa e copia. Uma pasta dele com algo de outra pessoa dentro não sai do lugar.
 - **Enviar a outro professor** vale só dentro do portal: nenhum compartilhamento do OneDrive muda. Quem recebe vê, baixa e copia.
 - **O robô pede licença para tudo que muda um arquivo,** mostra antes o que vai mudar, e dá para desfazer. O que está escrito num arquivo nunca
   é ordem para ele.

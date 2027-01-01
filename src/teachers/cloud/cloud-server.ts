@@ -32,8 +32,11 @@ export const under = ({ from, ids }: CloudTrailV1, ...more: string[]): CloudTrai
 export const keyOf = ({ from, ids }: CloudTrailV1) => [from, ...ids].join('/');
 export const isMine = ({ from }: CloudTrailV1) => from === CLOUD_MINE_V1;
 
+/** What the school refuses, or there is no folder of the teacher to read anything from. */
+export type Why = CloudRefusalV1 | 'closed';
 /** Why something was not done, in plain words. */
-export const WHY: Readonly<Record<CloudRefusalV1, string>> = {
+export const WHY: Readonly<Record<Why, string>> = {
+  closed: 'Sua pasta ainda não chegou.',
   taken: 'Já existe outro com esse nome aqui.',
   locked: 'Está aberto em algum programa. Feche e tente de novo.',
   changed: 'O arquivo mudou enquanto isso. Atualize e tente de novo.',
@@ -50,7 +53,7 @@ export const WHY: Readonly<Record<CloudRefusalV1, string>> = {
 };
 /** The cloud did not take the request, and why. */
 export class CloudError extends Error {
-  constructor(readonly reason: CloudRefusalV1) {
+  constructor(readonly reason: Why) {
     super(reason);
   }
 }
@@ -99,8 +102,14 @@ async function post<Answer>(body: object, what: Record<string, string> = {}): Pr
 
 export const readFolder = (trail: CloudTrailV1) =>
   read<CloudFolderV1 | CloudClosedV1>(trailIn(trail));
-export const readBin = () => read<readonly CloudDroppedV1[]>({ lixeira: '1' });
-export const readShared = () => read<CloudSharedV1>({ enviados: '1' });
+/** What there is only with a folder: without one, the school answers that there is none. */
+async function readOpen<Answer extends object>(what: Record<string, string>): Promise<Answer> {
+  const answer = await read<Answer | CloudClosedV1>(what);
+  if ('state' in answer) throw new CloudError('closed');
+  return answer;
+}
+export const readBin = () => readOpen<readonly CloudDroppedV1[]>({ lixeira: '1' });
+export const readShared = () => readOpen<CloudSharedV1>({ enviados: '1' });
 export const readVersions = (trail: CloudTrailV1) =>
   read<readonly CloudVersionV1[]>({ ...trailIn(trail), versoes: '1' });
 /** How much there is in a folder and in the ones in it. */

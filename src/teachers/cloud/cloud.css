@@ -650,11 +650,13 @@
 .nv-empty .button {
   margin-top: 8px;
 }
-.nv-cut,
-.nv-looking {
+.nv :is(.nv-cut, .nv-rule, .nv-looking) {
   margin: 18px 6px 0;
   color: var(--quiet);
   font-size: 13px;
+}
+.nv .nv-rule {
+  margin-block: 0 14px;
 }
 
 /* What a search found, what was sent and what was deleted: lines with where each one is. */
@@ -1071,7 +1073,13 @@ body:has(.ta-answer[data-on='true']) .nv-told {
   font-size: 13.5px;
 }
 .nv-newfolder {
-  justify-self: start;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+  color: var(--quiet);
+  font-size: 13px;
 }
 .nv-about {
   display: grid;

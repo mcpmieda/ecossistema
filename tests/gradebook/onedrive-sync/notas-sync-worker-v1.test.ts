@@ -41,6 +41,7 @@ const {
   handleNotificationV1,
   handleReadRequestV1,
   handlePortalScheduledRequestV1,
+  emptyBinsV1,
   runPortalScheduledV1,
   sameSecretV1,
 } = await import('../../../workers/notas-onedrive-sync/index');
@@ -238,6 +239,21 @@ describe('Notas OneDrive sync Worker', () => {
     await Promise.all(work);
     expect(list).toHaveBeenCalledOnce();
     expect(env.COPIA!.put).not.toHaveBeenCalled();
+  });
+
+  it('looks at the bin of the teachers once a night, and waits for the next when it cannot', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const at = (time: string) => emptyBinsV1(envV1(), cronAt(time).scheduledTime);
+    expect([await at('03:49'), await at('03:51'), await at('15:50')]).toEqual([
+      'not-now',
+      'not-now',
+      'not-now',
+    ]);
+    expect(log).not.toHaveBeenCalled();
+    // Without the database.
+    expect(await at('03:50')).toBe('failed');
+    expect(log.mock.calls[0]![0]).toContain('teachers-cloud-bins-failed');
+    log.mockRestore();
   });
 
   it('runs the coordinator tick on the cron', async () => {

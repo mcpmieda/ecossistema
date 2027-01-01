@@ -190,10 +190,13 @@ function useKeys(keys: Keys): void {
     return () => removeEventListener('keydown', press);
   }, []);
 }
-/** Who there is to send to, null when the school has that off, and the folders it shows to all: asked for once. */
-function useSchool() {
+/** Who there is to send to, null when the school has that off, and the folders it shows to all: asked for once, when
+ * there is a folder of the teacher. */
+function useSchool(isWaiting: boolean) {
   const [shared, setShared] = useState<CloudSharedV1 | null>(null);
-  useEffect(() => void readShared().then(setShared, () => undefined), []);
+  useEffect(() => {
+    if (!isWaiting) readShared().then(setShared, () => undefined);
+  }, [isWaiting]);
   return {
     people: shared?.people ?? null,
     school: useMemo(() => shared?.received.filter(({ by }) => !by) ?? [], [shared]),
@@ -318,24 +321,25 @@ function FolderContent({
   if (!folder) return <ThingsSkeleton look={look} />;
   if (search.isOn) return <Found search={search} at={trail} top={top} onOpen={hands.onOpen} />;
   const isOpen = !folder.isReadOnly;
-  const ofAll =
-    isOpen && !isMine(trail) ? (
-      <p className="nv-cut">Todos os professores veem esta pasta. Você muda só o que enviou.</p>
-    ) : null;
+  const isOfAll = isOpen && !isMine(trail);
+  const rule = isOfAll ? (
+    <p className="nv-rule">Todos os professores veem esta pasta. Você muda só o que enviou.</p>
+  ) : null;
   if (!items.length)
     return (
       <>
-        {ofAll}
+        {rule}
         <NothingHere isOpen={isOpen} phone={phone} onChoose={() => hands.onChoose('files')} />
       </>
     );
   return (
     <>
-      {ofAll}
+      {rule}
       <Things
         items={items}
         look={look}
         label="Arquivos"
+        isOfAll={isOfAll}
         chosen={chosen}
         onSeen={onSeen}
         onOpen={(item) => hands.onOpen(item, trail)}
@@ -383,8 +387,9 @@ export function CloudPage({
   const items = useMemo(() => sorted(folder?.items ?? [], sort), [folder, sort]);
   const chosen = useChosen(items, trail && keyOf(trail));
   const see = usePictures(trail);
-  const { people, school } = useSchool();
-  useWaiting(opened?.state === 'closed' && opened.reason === 'no-folder', read);
+  const isWaiting = opened?.state === 'closed' && opened.reason === 'no-folder';
+  useWaiting(isWaiting, read);
+  const { people, school } = useSchool(isWaiting);
   const search = useSearch(trail);
   const doing = useDoing({ trail, folder: state, onTell });
   const [asking, setAsking] = useState<Asking | null>(null);

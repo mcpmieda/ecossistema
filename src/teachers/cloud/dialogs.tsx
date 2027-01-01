@@ -216,12 +216,14 @@ export function FolderWindow({
         ))}
         {folder && !folders.length ? <li className="nv-none">Nenhuma pasta aqui dentro.</li> : null}
       </ul>
-      {isOwn ? null : <p>Todos os professores vão ver.</p>}
       {newName === null ? (
-        <Button variant="ghost" size="sm" className="nv-newfolder" onPress={() => setNewName('')}>
-          <FolderPlus size={16} aria-hidden="true" />
-          Nova pasta aqui
-        </Button>
+        <div className="nv-newfolder">
+          <Button variant="ghost" size="sm" onPress={() => setNewName('')}>
+            <FolderPlus size={16} aria-hidden="true" />
+            Nova pasta aqui
+          </Button>
+          {isOwn ? null : 'Todos os professores vão ver.'}
+        </div>
       ) : (
         <div className="nv-name">
           <Input
