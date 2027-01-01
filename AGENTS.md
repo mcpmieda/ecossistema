@@ -24,6 +24,7 @@ Aqui fica só o que vale para tudo. Antes de mexer numa área, leia também o gu
 | Biblioteca | [`docs/biblioteca/ESPECIFICACAO.md`](docs/biblioteca/ESPECIFICACAO.md) |
 | Migrations | [`migrations/README.md`](migrations/README.md) e o README do módulo |
 | Contas do Microsoft 365 (Configurações › Contas) e app Contas do Entra | [`docs/infra/CONTAS.md`](docs/infra/CONTAS.md) |
+| Voz do robô, pelo Google | [`docs/infra/VOZ_GOOGLE.md`](docs/infra/VOZ_GOOGLE.md) |
 | Cópia de segurança | [`docs/infra/BACKUP.md`](docs/infra/BACKUP.md) |
 | Limites e custos da Cloudflare e do Supabase | [`docs/infra/LIMITES.md`](docs/infra/LIMITES.md) |
 | Diagnóstico da Cloudflare, somente leitura (`/cloudflare`, `/cloudflare portal`) | [`docs/infra/CLOUDFLARE_OPERATOR.md`](docs/infra/CLOUDFLARE_OPERATOR.md) |

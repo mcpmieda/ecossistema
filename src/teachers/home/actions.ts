@@ -140,6 +140,8 @@ function toldOf(action: AssistantActionV1, known: Known, named: SchoolClass | nu
       return openRead(action, known);
     case 'activity':
       return { line: '', work: action };
+    case 'aloud':
+      return { line: '', aloud: action.on };
     case 'book':
       return bookRead(action, known);
     case 'ask':

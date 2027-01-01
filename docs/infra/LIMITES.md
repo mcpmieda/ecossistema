@@ -37,6 +37,8 @@ O pior caso é criar uma atividade em muitas turmas de uma vez: com 14 turmas, s
 | Cópias de segurança no R2 | 10 GB | menos de 300 MB, com teto de 1 GB no código | grande |
 | Fala escrita pelo Whisper (Workers AI), se escolhida no Painel | 10 mil neurônios por dia, uns 200 minutos | 17 professores com 5 pedidos de 5 segundos: 7 minutos | grande |
 
+A voz do robô, do Google, tem 1 milhão de letras grátis por mês, e o portal para em 900 mil ([`VOZ_GOOGLE.md`](VOZ_GOOGLE.md)).
+
 Passando do incluído, a Cloudflare cobra (US$ 0,30 por milhão de pedidos) e não derruba o site. A fala a mais custa US$ 0,0005 por minuto e entra no teto do mês do assistente.
 
 ## Claude, do robô do Portal do Professor (pago por uso)

@@ -12,7 +12,13 @@ const BITS_A_SECOND = 24_000;
 /** What the browsers record in, the lightest first. */
 export const MP4 = 'audio/mp4';
 const KINDS = ['audio/webm;codecs=opus', 'audio/ogg;codecs=opus', MP4];
-const SOUND = { channelCount: 1, noiseSuppression: true, autoGainControl: true };
+const SOUND = {
+  channelCount: 1,
+  noiseSuppression: true,
+  autoGainControl: true,
+  // The robot may be speaking out loud.
+  echoCancellation: true,
+};
 /** Shorter than this, nothing was said. */
 const LEAST_MS = 300;
 /** Longer than the school takes to write it down, or to say that it could not. */

@@ -75,6 +75,8 @@ export type Reading = {
   } | null;
   /** A new activity, or what changes in the one that waits in its card. */
   work?: ActionV1<'activity'>;
+  /** To answer out loud from now on, or only here. */
+  aloud?: boolean;
   line: string;
   cards: readonly Card[];
   /** What the answer is drawn from, when it has no page of its own (`living/`). */

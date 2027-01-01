@@ -45,6 +45,10 @@ import { readAction } from './actions';
 import { Unread, type Known } from './answers';
 import { askedOf, LONGEST, numbersFor, withNames } from './asked';
 import { browserDictation } from './dictation';
+import { AloudButton } from './aloud/aloud-button';
+import { earsBeside } from './aloud/echo';
+import { mouthOf } from './aloud/mouth';
+import { useAloud } from './aloud/use-aloud';
 import { browserEars } from './live/browser-ears';
 import type { Lost } from './live/ears';
 import { LiveEnd, liveLook, livePlaceholder } from './live/live-field';
@@ -226,7 +230,13 @@ type Answer = {
   at?: readonly string[];
   /** The classes whose rooms are lit in the school while it is told. */
   rooms?: readonly string[];
+  /** The lesson it is about. */
+  lesson?: NonNullable<Reading['lessons']>;
+  /** It is to answer out loud from now on, or only here. */
+  aloud?: boolean;
 };
+/** With what the robot says out loud, when it is told to. */
+const MOUTH = mouthOf();
 const REST: Answer = { kind: 'rest', line: '' };
 const soon = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
 
@@ -719,6 +729,7 @@ export function useAssistant({
     booked,
     partOf: (one) => usualPart(one, grades[one.id]!, termOf(one.id)),
     work: work.draft,
+    isAloud: MOUTH.isOn,
   };
   const remember = (asked: string, did: AssistantActionV1 | null, said: string) => {
     const now = { asked: asked.slice(0, LONGEST), did, said: said.slice(0, LONGEST) };
@@ -1331,6 +1342,8 @@ export function useAssistant({
       goes,
       at,
       rooms,
+      lesson: reading.lessons,
+      aloud: reading.aloud,
       // A page that opens is its own answer, and one with something to choose waits for it.
       read: !stays && (cards.length > 0 || (reading.page === null && line !== plain)),
     });
@@ -1801,7 +1814,10 @@ const liveEarsOf = ({ voice, ears }: typeof SCHOOL.assistant) => {
   if (!voice) return null;
   return (ears === 'cloudflare' ? recordedEars() : null) ?? browserEars();
 };
-const LIVE_EARS = liveEarsOf(SCHOOL.assistant);
+const OWN_EARS = liveEarsOf(SCHOOL.assistant);
+const LIVE_EARS = OWN_EARS && earsBeside(OWN_EARS, MOUTH);
+/** Something said this soon after a request is for the robot too. */
+const NEAR_MS = 15_000;
 /** Why it listens no more. */
 const LIVE_LOST: Record<Lost | 'silence', string> = {
   asking: 'Microfone liberado. Toque de novo para falar ao vivo.',
@@ -1918,13 +1934,15 @@ export function AssistantBar({
     if (made.spoken || FINGER.matches) field.current?.blur();
     else field.current?.focus({ preventScroll: true });
     setOpen(false);
+    const left = aloud.left(request, true);
+    if (left === null) return setText('');
     if (says(HELLO, bare(request))) {
       setText('');
       const line = `Oi, ${SCHOOL.teacher.first}! Pergunte das suas turmas ou diga as notas.`;
       return assistant.note(line, 'greet');
     }
     // What was not understood stays there, to be put right or sent again.
-    const isDone = await assistant.ask(request, made);
+    const isDone = await assistant.ask(left, made);
     unmet.current = isDone ? '' : request;
     setText(unmet.current);
   };
@@ -1947,11 +1965,13 @@ export function AssistantBar({
   });
   const live = useLive(LIVE_EARS, {
     words: () => expectedWords(assistant.known),
-    read: (said) => assistant.readLive(asAsked(said)),
+    read: (said) => (aloud.isOrder(said) ? ANSWERED : assistant.readLive(asAsked(said))),
     take: async (said, { spoken, ears, cost, others }, now) => {
       const { readLive, isWaiting, note, overheard } = assistant;
+      const left = aloud.left(said, now.sinceLast < NEAR_MS);
+      if (left === null) return true;
       const isAsked = (answer.cards?.length ?? 0) > 0 || work.draft !== null;
-      const taken = takenOf(said, { ...now, read: readLive, isWaiting, isAsked });
+      const taken = takenOf(left, { ...now, read: readLive, isWaiting, isAsked });
       const ask = (request: string) => {
         const heard = { ears, cost, others: others.map((one) => asAsked(one)) };
         return assistant.ask(request, { spoken: { ...heard, opened: 0, spoken, written: 0 } });
@@ -1967,6 +1987,10 @@ export function AssistantBar({
           note('Parei de ouvir. Até logo!', 'greet');
           return true;
         case 'stop':
+          if (aloud.voice !== 'off') {
+            aloud.quiet();
+            return true;
+          }
           note('Continuo ouvindo. Para eu parar, diga “desligar”.', 'hear');
           return false;
         case 'hold':
@@ -1983,6 +2007,15 @@ export function AssistantBar({
     lost: (why) => assistant.note(LIVE_LOST[why], why === 'silence' ? 'rest' : 'sorry', true),
   });
   const isLive = live.step !== 'off';
+  const aloud = useAloud(
+    MOUTH,
+    { answer, draft: work.draft, found: shown?.found.size ?? 0, marks: shown?.marks.size ?? 0 },
+    {
+      isLive,
+      isHeard: voice.listening || live.step === 'hearing',
+      note: assistant.note,
+    },
+  );
   const submit = () => (voice.listening ? voice.finish('send') : void send(text));
   /** A suggestion is written as the teacher would, and then goes by itself. */
   const show = (example: Example) => {
@@ -2087,6 +2120,7 @@ export function AssistantBar({
               }}
               onKeyDown={onKey}
             />
+            <AloudButton aloud={aloud} />
             {isLive ? (
               <LiveEnd live={live} />
             ) : (
