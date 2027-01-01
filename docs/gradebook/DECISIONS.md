@@ -4462,3 +4462,13 @@ você coloca lá pra gente mexer. Tipo, velocidade da voz, estilo, essas coisas 
     chave. O jeito de falar muda com a voz escolhida. Trocar é decisão do responsável, com o custo na frente.
   - *Lista "fala assim"* (CAED se fala "kaedi"): hoje nenhuma frase da lista tem sigla nem nome, e a opção não mudaria nada ao ouvir. Entra
     junto com os nomes.
+
+## BN-DEC-209 - Dia passado mostra o horário de aulas daquela época
+
+**Responsável, 01/01/2027,** ao aprovar a sugestão: "Sim para sua sugestão do horário".
+
+- **Na Agenda e no robô,** um dia que passou tem o horário de aulas que valia nele, e não o atual, também quando a troca caiu no meio da
+  semana.
+- **Vale o que o Coletor leu do Smecel,** a partir do dia em que leu. O primeiro horário foi lido em 23/10/2026: de antes disso não há nada
+  guardado, e a tela e o robô dizem isso, em vez de mostrar outro como se fosse o da época.
+- **Nada a guardar a mais:** cada horário que uma turma teve já ficava no banco.

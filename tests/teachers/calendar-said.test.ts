@@ -95,6 +95,53 @@ describe('the school’s calendar, as anybody asks of it', () => {
   ])('%s', (text, day, line) => {
     expect(told(text)).toEqual(['semana', day, line]);
   });
+  it.each([
+    ['quantas aulas eu tive ontem?', '2027-03-09', 'Terça, 9 de março. Você teve 2 aulas.'],
+    ['que aulas eu dei anteontem?', '2027-03-08', 'Segunda, 8 de março. Você teve 1 aula.'],
+    ['ontem foi feriado?', '2027-03-09', 'Terça, 9 de março, não é feriado. Você teve 2 aulas.'],
+    ['tive aula na sexta passada?', '2027-03-05', 'Sexta, 5 de março. Você teve 1 aula.'],
+    // By the grid of then, which had none on a Tuesday.
+    [
+      'como era meu horário no dia 2 de março?',
+      '2027-03-02',
+      'Terça, 2 de março. Você não teve aula.',
+    ],
+    [
+      'quantas aulas eu dei na segunda da semana passada?',
+      '2027-03-01',
+      'Segunda, 1 de março. Você teve 3 aulas.',
+    ],
+    ['como era meu horário na semana passada?', '2027-03-01', ''],
+    ['mostra o horário da semana passada', '2027-03-01', ''],
+    ['abre a agenda de quinta passada', '2027-03-04', ''],
+    [
+      'como era meu horário no dia 25 de fevereiro?',
+      '2027-02-25',
+      'Quinta, 25 de fevereiro. O horário de aulas desta época não foi guardado.',
+    ],
+    [
+      'mostra a agenda do dia 24 de fevereiro',
+      '2027-02-24',
+      'O horário de aulas desta época não foi guardado.',
+    ],
+  ])('of a day gone by: %s', (text, day, line) => {
+    const before = [1, 2, 3].map((lesson) => ({
+      weekday: 1,
+      shift: 'M' as const,
+      lesson,
+      id: '1',
+    }));
+    openSchool(
+      invented({
+        ...CALENDAR,
+        lessonsBefore: [
+          { until: '2027-03-01', lessons: null },
+          { until: '2027-03-03', lessons: before },
+        ],
+      }),
+    );
+    expect(told(text)).toEqual(['semana', day, line]);
+  });
   it('opens the calendar on a month, and not for how "abre" may be heard', () => {
     expect(told('mostra o calendário de outubro')).toEqual(['calendario', '2027-10-01', '']);
     expect(told('abril o calendário')).toEqual(['calendario', '', '']);
@@ -115,6 +162,16 @@ describe('the school’s calendar, as anybody asks of it', () => {
     'mostra o ano todo',
     'o 12 tirou 8',
     'dia 12',
+    // Of one class, or of no day: whoever knows the lessons answers.
+    'quantas aulas eu dei no 8A ontem?',
+    'amanhã tem aula no 8 A?',
+    'quantas aulas eu tenho amanhã?',
+    'qual é o meu horário?',
+    'como era o horário em outubro?',
+    'mostra o meu horário de amanhã',
+    'mostra o horário desta semana',
+    'qual foi o último feriado?',
+    'teve feriado semana passada?',
     // After a break, or joined to a weekend: nobody here works that out.
     'quando voltam as aulas?',
     'quando é o próximo feriado prolongado?',
