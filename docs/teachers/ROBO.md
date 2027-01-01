@@ -332,7 +332,7 @@ Para a IA, a personalidade cabe em seis linhas nas regras, com três exemplos s�
 
 ### Em voz alta
 
-O que ele fala sai de modelos fechados (`aloud-v1.ts`), com o primeiro nome e a nota quando são poucos alunos (BN-DEC-215), e ele se ouve pelo microfone. Por isso:
+O que ele fala sai de modelos fechados (`aloud-v1.ts`), com o primeiro nome e a nota quando são poucos alunos (BN-DEC-218), e ele se ouve pelo microfone. Por isso:
 
 - Nenhum pedaço da frase pode ser ordem que ele obedeça. "Gravo?" e "Reservo?" ficam só na tela; falando, é "Confira na tela". O teste que já existe recusa a frase errada.
 - A lista de ordens cresce: "sim", "pode", "reserva", "muda", "exclui", "envia" e "refaz" entram nesse teste. Com "sim" e "pode" valendo no ao vivo, isso passa a ser obrigatório.

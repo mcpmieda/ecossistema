@@ -3,7 +3,7 @@ import type { PaceV1 } from './robot-voice-v1';
 
 /*
  * What the robot of the teachers' portal says out loud, when a teacher asks it to (BN-DEC-198), in its own words
- * (BN-DEC-215). Whoever gives it a voice is outside the school: so a phrase is one of these, with numbers, a class and an
+ * (BN-DEC-218). Whoever gives it a voice is outside the school: so a phrase is one of these, with numbers, a class and an
  * hour in it, and nothing else can be asked for. Of a student there are only the first name and the grade, in phrases
  * that say no class; the name is put in by the server, and such a phrase is never kept.
  *

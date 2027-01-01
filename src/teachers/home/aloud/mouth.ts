@@ -51,7 +51,7 @@ export type Mouth = {
   onQuiet: (tell: () => void) => void;
 };
 
-/** A name goes to nobody but Google, or to the voice of the device itself (BN-DEC-215). */
+/** A name goes to nobody but Google, or to the voice of the device itself (BN-DEC-218). */
 const browserVoice = (isNamed: boolean) => {
   const some = speechSynthesis
     .getVoices()

@@ -48,7 +48,7 @@ import {
 /*
  * The voice of the robot of the teachers' portal, by Google (BN-DEC-198), as the school chose it (BN-DEC-207). Each
  * phrase is made once in each voice and kept: who asks for it again gets the same sound, for nothing. One that names a
- * student is never kept (BN-DEC-215): the page says who by the id, and the first name is put in here.
+ * student is never kept (BN-DEC-218): the page says who by the id, and the first name is put in here.
  */
 const ADDRESS = 'https://texttospeech.googleapis.com/v1/text:synthesize';
 /** What comes before the name of a voice, for Google. */

@@ -9,7 +9,7 @@ import { seal, unseal } from '../../../auth/sealed';
 import type { PortalPersonV1 } from './portal-v1';
 
 /*
- * What Claude wrote, to be said out loud (BN-DEC-215). Google may have a first name, a grade, a class and the absences,
+ * What Claude wrote, to be said out loud (BN-DEC-218). Google may have a first name, a grade, a class and the absences,
  * and nothing else of a student. So a sentence goes only when each of its words is one of those: with any other it does
  * not, and the robot says something else.
  */
