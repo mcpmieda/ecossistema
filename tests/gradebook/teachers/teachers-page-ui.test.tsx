@@ -112,6 +112,8 @@ beforeEach(() => {
   };
   vi.stubGlobal('fetch', async (address: string, init?: RequestInit) => {
     const asked = new URL(address, 'https://centro.invalid').searchParams;
+    // Not the panel's: a record asks Contas for the account of whoever it is of.
+    if (address === ACCOUNTS_PATH_V1) return new Response(null, { status: 503 });
     if (asked.has('pedidos')) {
       wanted.push(asked);
       return Response.json(pages.shift() ?? []);
@@ -440,12 +442,12 @@ it('shows what a teacher asked of the robot, who understood it and for how much'
   ]);
   await user.click(screen.getByRole('button', { name: 'Fechar ficha' }));
   // Who was in the place of a teacher has nothing else to be looked at.
-  await user.click(screen.getByRole('button', { name: /^Administração/u }));
+  await user.click(await screen.findByRole('button', { name: /^Administração/u }));
   const office = await screen.findByRole('dialog', { name: 'Ficha do professor' });
   expect(within(office).getByRole('heading', { name: 'Administração' })).toBeTruthy();
   expect(within(office).queryByRole('tab', { name: 'QR code' })).toBeNull();
   await user.click(within(office).getByRole('button', { name: 'Fechar ficha' }));
-  await user.click(screen.getByRole('switch', { name: /^Guardar os pedidos/u }));
+  await user.click(await screen.findByRole('switch', { name: /^Guardar os pedidos/u }));
   await waitFor(() => expect(sent).toEqual([{ operation: 'assistant', keeps: false }]));
 });
 

@@ -32,6 +32,8 @@ const isOfSecretariaV1 = (account: AccountViewV1, groups: readonly AccountGroupV
   );
 
 type ChangeV1 = AccountAskV1 | 'enable';
+/** What the question takes: the name, to delete; whether the person makes a password of their own. */
+type TypedV1 = { confirmName: string; mustChange: boolean };
 /**
  * What the Secretaria does to an account that exists, wherever it is shown: the question, the password
  * typed at Microsoft, the change and how it went. Draw `windows` once in the screen.
@@ -59,7 +61,7 @@ export function useAccountChangesV1({
   async function make(
     change: ChangeV1,
     account: AccountViewV1,
-    { confirmName, mustChange }: { confirmName: string; mustChange: boolean },
+    { confirmName, mustChange }: TypedV1,
   ): Promise<Notice> {
     const accountId = account.id;
     switch (change) {
@@ -106,7 +108,7 @@ export function useAccountChangesV1({
   async function run(
     change: ChangeV1,
     account: AccountViewV1,
-    typed = { confirmName: '', mustChange: false },
+    typed: TypedV1,
   ): Promise<string | null> {
     const notConfirmed = await password.ask(
       change === 'reset-password' || change === 'reset-mfa' || change === 'delete'
@@ -135,7 +137,7 @@ export function useAccountChangesV1({
     /** Nothing to confirm: it only gives back. */
     enable: async (account: AccountViewV1) => {
       setBusy(true);
-      const failure = await run('enable', account);
+      const failure = await run('enable', account, { confirmName: '', mustChange: false });
       if (failure !== null) onTold({ tone: 'danger', text: failure });
       setBusy(false);
     },
