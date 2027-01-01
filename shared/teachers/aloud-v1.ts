@@ -1,3 +1,5 @@
+import type { PaceV1 } from './robot-voice-v1';
+
 /*
  * What the robot of the teachers' portal says out loud, when a teacher asks it to (BN-DEC-198). Whoever gives it a
  * voice is outside the school, and a classroom hears it: so a phrase is one of these, with numbers, a class and an
@@ -24,6 +26,11 @@ export const ALOUD_LINES_V1 = {
   unknown: 'Repita, por favor.',
   welcome: 'De nada!',
 } as const;
+/** What is left of some of them when the school wants it brief (BN-DEC-207). */
+const BRIEF: Partial<Record<keyof typeof ALOUD_LINES_V1, string>> = {
+  confirm: 'Quer que eu faça?',
+  card: 'Quer que eu faça?',
+};
 /** What is counted: how it is called, alone and with others, whether it is a feminine word, and what is asked of it, when
  * it waits for a yes. */
 const COUNTED = {
@@ -44,6 +51,8 @@ export const ALOUD_DAYS_V1 = [
   'no sábado',
   'no domingo',
 ] as const;
+/** What is asked for: a phrase and, for who told the robot to slow down or to hurry, how fast. */
+export type AloudAskedV1 = AloudV1 & { pace?: PaceV1 };
 export type AloudV1 =
   | { say: keyof typeof ALOUD_LINES_V1 }
   | { say: keyof typeof COUNTED; many: number }
@@ -100,14 +109,32 @@ function hourAloud(at: number): string {
 const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 /** What is said, in the words a voice says well. */
-export function aloudTextV1(phrase: AloudV1): string {
+export function aloudTextV1(phrase: AloudV1, isBrief = false): string {
   if ('at' in phrase)
     return capital(`${classAloud(phrase.class)}, ${phrase.day}, ${hourAloud(phrase.at)}.`);
-  if (!('many' in phrase)) return ALOUD_LINES_V1[phrase.say];
+  if (!('many' in phrase)) return (isBrief && BRIEF[phrase.say]) || ALOUD_LINES_V1[phrase.say];
   const { one, many: some, isShe, asks } = COUNTED[phrase.say];
-  if (phrase.many === 1) return `É ${isShe ? 'uma' : 'um'} ${one}. ${asks || 'Está na tela.'}`;
-  return `São ${numberAloudV1(phrase.many, isShe)} ${some}. ${asks || 'Estão na tela.'}`;
+  const isOne = phrase.many === 1;
+  const counted = `${numberAloudV1(phrase.many, isShe)} ${isOne ? one : some}.`;
+  if (isBrief) return [capital(counted), asks].filter(Boolean).join(' ');
+  return isOne
+    ? `É ${counted} ${asks || 'Está na tela.'}`
+    : `São ${counted} ${asks || 'Estão na tela.'}`;
 }
+
+/** What is heard to choose a voice by: a number, a pause and a question. */
+export const aloudSampleV1 = (isBrief: boolean): string =>
+  `${aloudTextV1({ say: 'students', many: 8 }, isBrief)} ${ALOUD_LINES_V1.change}`;
+/** What is said the most: made as soon as a voice is chosen, so that nobody waits for it. */
+export const ALOUD_COMMON_V1: readonly AloudV1[] = [
+  ...(Object.keys(ALOUD_LINES_V1) as (keyof typeof ALOUD_LINES_V1)[]).map((say) => ({ say })),
+  ...ALOUD_COUNTED_V1.filter((say) => say !== 'lessons').flatMap((say) =>
+    Array.from({ length: 20 }, (_, before) => ({ say, many: before + 1 })),
+  ),
+];
+
+/** How many of them are still to be made, and whether the last ones could not be. */
+export type AloudReadyV1 = { left: number; isAway: boolean };
 
 export const ALOUD_PATH_V1 = '/api/gradebook/teachers-aloud';
 export type AloudAnswerV1 =

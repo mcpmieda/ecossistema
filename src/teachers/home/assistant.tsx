@@ -49,7 +49,7 @@ import { browserDictation } from './dictation';
 import { AloudButton } from './aloud/aloud-button';
 import { earsBeside } from './aloud/echo';
 import { mouthOf } from './aloud/mouth';
-import { useAloud } from './aloud/use-aloud';
+import { useAloud, type Aloud } from './aloud/use-aloud';
 import { browserEars } from './live/browser-ears';
 import type { Lost } from './live/ears';
 import { LiveEnd, liveLook, livePlaceholder } from './live/live-field';
@@ -1985,12 +1985,14 @@ function placeholderOf({ listening, open }: Voice, live: Live): string {
 /** The clip, while nobody speaks, and the microphone or, with something written, the arrow. */
 function FieldEnd({
   voice,
+  aloud,
   isEmpty,
   isReading,
   onLive,
   onFile,
 }: Readonly<{
   voice: Voice;
+  aloud: Aloud;
   isEmpty: boolean;
   isReading: boolean;
   onLive: (() => void) | null;
@@ -2002,6 +2004,7 @@ function FieldEnd({
       {voice.listening ? null : (
         <Clip
           isDisabled={isReading}
+          aloud={aloud}
           onLive={onLive}
           onFile={SCHOOL.assistant.grades ? onFile : null}
         />
@@ -2259,6 +2262,7 @@ export function AssistantBar({
             ) : (
               <FieldEnd
                 voice={voice}
+                aloud={aloud}
                 isEmpty={!text.trim()}
                 isReading={reading}
                 onLive={live.offered ? live.start : null}

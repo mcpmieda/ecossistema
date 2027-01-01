@@ -10,6 +10,7 @@ import {
   readBoundedJson,
 } from '../../http/security';
 import { teachersGroupV1 } from '../../platform/groups/teachers-group-v1';
+import { readyAloudV1, robotVoiceSchemaV1, sampleAloudV1 } from '../application/teachers/aloud-v1';
 import { askedIdSchemaV1, askedOfSchemaV1, readAskedV1 } from '../application/teachers/asked-v1';
 import { readMarkHistoryV1 } from '../application/teachers/mark-history-v1';
 import { forgetAskedV1, openPaperV1 } from '../application/teachers/papers-v1';
@@ -35,12 +36,19 @@ import type { GradebookAfterCommitV1 } from './live-after-commit-v1';
 const answer = (value: unknown, status = 200) =>
   Response.json(value, { status, headers: NO_STORE_HEADERS_V1 });
 
-/** The panel, also with whether the robot can ask Claude. */
+/** The panel, also with whether the robot can ask Claude, and Google for a voice. */
 const panelAnswer = (env: RuntimeEnv, panel: TeachersPanelV1) =>
-  answer({ ...panel, assistant: { ...panel.assistant, ready: Boolean(env.ANTHROPIC_API_KEY) } });
+  answer({
+    ...panel,
+    assistant: {
+      ...panel.assistant,
+      ready: Boolean(env.ANTHROPIC_API_KEY),
+      sounds: Boolean(env.GOOGLE_TTS_API_KEY),
+    },
+  });
 
 /** What is read of a year: the history of the grades, the second assessment of a trimester, what
- * a teacher asked of the robot, a file sent to it or, when none is asked for, the panel itself. */
+ * a teacher asked of the robot, a file sent to it, how a voice sounds or, when none is asked for, the panel itself. */
 async function readOfV1(
   env: RuntimeEnv,
   database: ReturnType<typeof requireTransactionDatabaseV1>,
@@ -71,6 +79,15 @@ async function readOfV1(
     if (!id.success) return answer({ state: 'invalid-request' }, 400);
     return openPaperV1(env, database, id.data);
   }
+  if (asked.has('ouvir')) {
+    const voice = robotVoiceSchemaV1.safeParse({
+      speaker: asked.get('ouvir'),
+      pace: Number(asked.get('ritmo')),
+      brief: asked.has('curta'),
+    });
+    if (!voice.success) return answer({ state: 'invalid-request' }, 400);
+    return answer(await sampleAloudV1(database, env.GOOGLE_TTS_API_KEY, voice.data));
+  }
   // Also while nobody asks the robot for anything, as in the holidays, what is old goes.
   const [group] = await Promise.all([teachersGroupV1(env), forgetAskedV1(env, database)]);
   return panelAnswer(env, await openTeachersPanelV1(database, year, group));
@@ -97,6 +114,9 @@ export async function handleTeachersPanelRequestV1(
       env.GRADEBOOK_DATABASE as GradebookPostgresWritePortV1,
     );
     if (request.method === 'GET') return await readOfV1(env, database, year.data, url.searchParams);
+    // What the robot says the most is made, some at a time: nothing of the school changes.
+    if (url.searchParams.has('frases'))
+      return answer(await readyAloudV1(database, env.GOOGLE_TTS_API_KEY));
     // The second assessment of the whole school comes at once; anything else is a line.
     const change = teachersPanelChangeSchemaV1.safeParse(await readBoundedJson(request, 1_500_000));
     if (!change.success) return answer({ state: 'invalid-request' }, 400);

@@ -180,15 +180,17 @@ No menu do clipe, "Voz ao vivo" abre a conversa contínua: o professor fala um p
 
 ### A voz alta (BN-DEC-198)
 
-O robô começa calado. "Fale em voz alta" liga a voz; "silêncio", o botão no campo, "desligar" e fechar a página a desligam. A pasta é `src/teachers/home/aloud/`, e ligar a voz do Google está em [`VOZ_GOOGLE.md`](../infra/VOZ_GOOGLE.md).
+O robô começa calado. "Fale em voz alta" ou o menu do clipe liga a voz; "silêncio", o botão no campo, "desligar" e fechar a página a desligam. A pasta é `src/teachers/home/aloud/`, e ligar a voz do Google está em [`VOZ_GOOGLE.md`](../infra/VOZ_GOOGLE.md).
 
 | Peça | O que faz |
 |---|---|
 | `shared/teachers/aloud-v1.ts` | as frases que existem, com números, turmas e horas por extenso; a página e o servidor montam o mesmo texto |
 | `say.ts` | qual delas serve para a resposta que está na tela |
-| `orders.ts` | o que manda falar e o que manda calar |
+| `orders.ts` | o que manda falar, calar, repetir e mudar a velocidade |
+| `robot-voice-v1.ts` (compartilhado) | as vozes, as velocidades e o que a escola escolheu (BN-DEC-207) |
+| `robot-voice.tsx` (Painel) | o bloco "Voz do robô": ouvir, escolher e preparar as frases mais ditas |
 | `mouth.ts` | diz uma frase por vez, com a voz da escola ou, sem ela, a do navegador |
-| `echo.ts` | o microfone enquanto ele fala: só passam a ordem de calar e "desligar" |
+| `echo.ts` | o microfone enquanto ele fala: só passam as ordens da voz e "desligar" |
 | `aloud-v1.ts` (servidor) | busca a frase guardada ou pede ao Google, com a conta das letras do mês |
 
 - **Frase nova** entra em `ALOUD_LINES_V1`. O teste "has no piece that the robot would obey" quebra a frase em todos os pedaços e recusa a que tiver um que ele obedeceria se ouvisse a si mesmo. Por isso ele diz "O cartão está na tela", e não "Posso gravar?", e "Repita, por favor", e não "Não entendi".

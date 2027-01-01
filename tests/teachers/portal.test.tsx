@@ -543,7 +543,7 @@ describe('the robot’s field', () => {
     vi.stubGlobal('AudioContext', class {});
     open('notas');
     const field = screen.getByLabelText<HTMLTextAreaElement>('Peça ao portal');
-    await userEvent.click(screen.getByRole('button', { name: 'Voz ao vivo, foto ou documento' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Voz, foto ou documento' }));
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Voz ao vivo' }));
     expect(field.placeholder).toBe('Pode falar');
     await act(async () => {

@@ -201,3 +201,7 @@ Aditiva: nada muda nos cinco esquemas da escola. **Aplicar antes** do deploy, de
 ## 0051 — Compartilhados com você, do OneDrive (01/01/2027)
 
 `0051_cloud_shared_v1.sql` (BN-DEC-195) cria `nuvem_indice` (as pastas do OneDrive e o que tem compartilhamento próprio, só por id, com as contas da escola a quem está compartilhado) e `nuvem_leitura` (até onde a leitura foi). Nada disso autoriza acesso nem vai para a cópia de segurança: se sumir, o Centro lê de novo. O ano de teste não usa, mas uma cópia nova leva `nuvem_indice` junto: some-a à lista de `ano_teste.copiar_tabela_v1` na próxima migration que mexer ali. Aditiva. **Aplicar antes** do deploy, depois da `0048`. **Aplicada em produção em 01/01/2027** (`20270101050706`), antes do deploy do #1875.
+
+## 0055 — As configurações da voz (01/01/2027)
+
+`0055_robot_voice_v1.sql` (BN-DEC-207) cria `robo_voz.ajuste`, uma linha só com a voz, o ritmo (em centésimos do natural) e se a fala é curta, e põe o ritmo na chave de `robo_voz.frase`: a mesma frase em outro ritmo é outro som. O que já estava guardado é do ritmo 100. Fica em `robo_voz`, e por isso o ano de teste fala com a mesma voz. Fora da cópia de segurança: numa restauração, volta à voz de antes e a escola escolhe de novo. Aditiva. **Aplicar antes** do deploy, depois da `0050`: o Painel e o portal leem a tabela, e o código anterior segue funcionando.

@@ -31,6 +31,7 @@ import {
 import { askerOf, EarsTried, manyOf } from './asked';
 import { Confirm, Line, NumberBox, numberIn, TeacherAvatar, Toggle } from './parts';
 import { usePanel } from './panel-data';
+import { RobotVoice } from './robot-voice';
 
 const MODELS = (Object.keys(ASSISTANT_MODELS_V1) as AssistantModelV1[]).map((id) => ({
   id,
@@ -283,6 +284,7 @@ export function AssistantSection() {
           share={assistant.spent / Math.max(1, assistant.monthLimit)}
         />
       </DeskStatsV1>
+      <RobotVoice />
       <Lessons />
       <Limits key={`${assistant.perDay} ${assistant.monthLimit}`} />
       {assistant.tried.length ? <EarsTried tried={assistant.tried} /> : null}

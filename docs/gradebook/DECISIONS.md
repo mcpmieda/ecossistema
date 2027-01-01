@@ -4382,3 +4382,22 @@ turma."
   nem reprovado: "Na média", "Abaixo", "Já tem 60,0".
 - **Trimestre sem nota não conta como zero.** Um que fechou com avaliação em branco conta o que foi feito.
 - **Com o "Ano" na tela, o robô responde do ano,** sem perguntar de qual período.
+
+## BN-DEC-207 - A escola escolhe a voz do robô
+
+**Responsável, 01/01/2027:** "na aba de assistente, você colocasse configurações em relação à voz. Vê configurações que dá pra gente mudar e
+você coloca lá pra gente mexer. Tipo, velocidade da voz, estilo, essas coisas assim, sabe?"
+
+- **Onde:** Painel dos Professores › Assistente › Voz do robô. Tocar numa voz já a faz falar; para os professores, só muda com "Usar esta voz".
+- **O que se escolhe:** uma das 30 vozes em português do Brasil que o Google tem neste tipo (14 femininas e 16 masculinas), a velocidade
+  (devagar, normal, rápida) e a fala (completa, "São oito alunos. Estão na tela.", ou curta, "Oito alunos.").
+- **O bloco diz de quem é a voz agora,** do Google ou do navegador, e quantas das 900 mil letras do mês já foram.
+- **O professor também regula a velocidade,** só para ele e até fechar a página: "fala mais devagar", "mais rápido", "fala normal". "Repete"
+  diz de novo. Se pedir outra voz, o robô responde que quem escolhe é a direção.
+- **"Responder em voz alta"** entra no menu do clipe, abaixo de "Voz ao vivo". Ele continua começando calado (BN-DEC-198).
+- **O ano de teste tem a mesma voz:** a conta do Google é uma só.
+- **Ficou de fora, com o motivo:**
+  - *Estilo em palavras* ("mais animado"): esta voz não aceita. Quem aceita é outra do Google (Gemini), sem parte grátis e com outro tipo de
+    chave. O jeito de falar muda com a voz escolhida. Trocar é decisão do responsável, com o custo na frente.
+  - *Lista "fala assim"* (CAED se fala "kaedi"): hoje nenhuma frase da lista tem sigla nem nome, e a opção não mudaria nada ao ouvir. Entra
+    junto com os nomes.

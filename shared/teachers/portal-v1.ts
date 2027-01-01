@@ -11,6 +11,7 @@ import type {
   TermIdV1,
   WrittenMarkV1,
 } from './panel-v1';
+import type { RobotVoiceV1 } from './robot-voice-v1';
 
 /** What the teachers' portal shows and saves: the classes of one teacher and what is typed in them. */
 export const TEACHERS_PORTAL_PATH_V1 = '/api/gradebook/teachers-portal';
@@ -180,7 +181,7 @@ export type TeachersPortalV1 = {
     voice: boolean;
     keeps: boolean;
     ears: AssistantEarsV1;
-  };
+  } & Pick<RobotVoiceV1, 'pace' | 'brief'>;
   /** Whether the teacher has their files here, in the Nuvem. */
   cloud: boolean;
   /** What this person may still ask of Claude; nothing while the assistant is off. */
