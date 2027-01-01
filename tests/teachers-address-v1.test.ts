@@ -5,6 +5,7 @@ import { onRequest as guard } from '../functions/_middleware';
 import { AUTH_COOKIE } from '../server/auth/session';
 import { validateEnv, type RuntimeEnv } from '../server/env';
 import { envAtV1 } from '../server/http/teachers-address-v1';
+import { SCHOOL_LETTERHEAD_PATH_V1 } from '../shared/school-letterhead-v1';
 import { PHOTO_AVATAR_BATCH_PATH_V1 } from '../shared/student-photos/avatar-batch-v1';
 import { ALOUD_PATH_V1 } from '../shared/teachers/aloud-v1';
 import { SPOKEN_PATH_V1 } from '../shared/teachers/assistant-v1';
@@ -61,6 +62,19 @@ describe('the address of the teachers’ portal', () => {
       '/frequency-collector/connect',
     ])
       expect((await ask(TEACHERS + path, { headers: { Cookie } })).status, path).toBe(421);
+  });
+  it('reads the letterhead of what is printed there, and does not change it', async () => {
+    const at = TEACHERS + SCHOOL_LETTERHEAD_PATH_V1;
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    // It gets to who asks for a session.
+    expect((await ask(at)).status).toBe(401);
+    const Cookie = await adminSessionCookieV1({
+      oid: '11111111-1111-4111-8111-111111111111',
+      name: 'Pessoa',
+      roles: ['ADMINISTRADOR'],
+    });
+    const headers = { Cookie, Origin: TEACHERS, 'Content-Type': 'image/jpeg' };
+    expect((await ask(at, { method: 'PUT', headers, body: 'x' })).status).toBe(421);
   });
   it('tells a page that is open whether the person is still in, without the database', async () => {
     // There is none to be reached: what reads it is refused.

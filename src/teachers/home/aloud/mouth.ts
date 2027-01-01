@@ -2,7 +2,7 @@ import {
   aloudCalledV1,
   aloudTextV1,
   aloudWaysV1,
-  aloudWhoV1,
+  isPersonalV1,
   type AloudV1,
 } from '../../../../shared/teachers/aloud-v1';
 import { PACES_V1, type PaceV1 } from '../../../../shared/teachers/robot-voice-v1';
@@ -161,7 +161,9 @@ export function mouthOf(): Mouth {
     late = window.setTimeout(() => (echo = null), LATE_MS);
   };
   const fetched = async (phrase: AloudV1, context: AudioContext): Promise<Sound> => {
-    const answer = await sayAloud(own ? { ...phrase, pace: own } : phrase);
+    // Of its own words only the seal goes.
+    const asked = phrase.say === 'own' ? { say: phrase.say, seal: phrase.seal } : phrase;
+    const answer = await sayAloud(own ? { ...asked, pace: own } : asked);
     if (answer.state === 'said')
       return { audio: await soundIn(context, answer.audio), text: answer.text };
     away = performance.now();
@@ -171,7 +173,7 @@ export function mouthOf(): Mouth {
     const key = JSON.stringify([paceNow(), phrase]);
     const kept = sounds.get(key);
     if (kept || !context || performance.now() - away < AWAY_MS) return (await kept) ?? null;
-    if (aloudWhoV1(phrase).length) {
+    if (isPersonalV1(phrase)) {
       if (named) sounds.delete(named);
       named = key;
     }
@@ -190,7 +192,7 @@ export function mouthOf(): Mouth {
     if (mine !== run) return;
     clearTimeout(late);
     const sound = context?.state === 'running' ? made?.audio : null;
-    const isNamed = aloudWhoV1(phrase).length > 0;
+    const isNamed = isPersonalV1(phrase);
     const voice = sound ? undefined : browserVoice(isNamed);
     const own = isNamed && !sound && !voice ? nameless(phrase) : phrase;
     const text = (sound && made?.text) || aloudTextV1(own, isBrief(), calledHere);

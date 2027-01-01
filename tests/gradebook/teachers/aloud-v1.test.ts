@@ -3,6 +3,7 @@ import type { PGlite } from '@electric-sql/pglite';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { handleTeachersPanelRequestV1 } from '../../../server/gradebook/http/teachers-panel-routes-v1';
 import { handleTeachersPortalRequestV1 } from '../../../server/gradebook/http/teachers-portal-routes-v1';
+import { sealWordsV1 } from '../../../server/gradebook/application/teachers/aloud-own-words-v1';
 import {
   classGridsV1,
   syncAccountsV1,
@@ -282,6 +283,21 @@ describe('a phrase that names a student', () => {
     expect((await school.query('SELECT 1 FROM robo_voz.frase')).rows).toEqual([]);
     const { rows } = await school.query<{ letras: number }>('SELECT letras FROM robo_voz.mes');
     expect(rows[0]!.letras).toBe(out.reduce((sum, { text }) => sum + text.length, 0));
+  });
+  it('may be what Claude wrote, only with the seal of the server, and is not kept either', async () => {
+    const mine = { oid: HELENA };
+    const words = await sealWordsV1('O Davi vai bem.', mine, testEnv.SESSION_SECRET);
+    expect(await say({ say: 'own', seal: words.seal })).toEqual({
+      ...SAID,
+      answer: { ...SAID.answer, text: 'O Davi vai bem.' },
+    });
+    expect(out.map(({ text }) => text)).toEqual(['O Davi vai bem.']);
+    expect((await school.query('SELECT 1 FROM robo_voz.frase')).rows).toEqual([]);
+    expect((await say(words)).status).toBe(400);
+    const others = await sealWordsV1('O Davi vai bem.', { oid: 'outro' }, testEnv.SESSION_SECRET);
+    for (const seal of [others.seal, 'O Davi vai mal.'])
+      expect(await say({ say: 'own', seal })).toEqual(AWAY);
+    expect(out).toHaveLength(1);
   });
   it('is refused of a student who is in no class of the teacher', async () => {
     for (const who of [[STRANGER], [DAVI, STRANGER], ['99999']])

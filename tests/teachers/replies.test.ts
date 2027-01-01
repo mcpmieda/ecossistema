@@ -126,6 +126,15 @@ describe('the answer to whose a grade is', () => {
 });
 
 describe('the answer to a question with cards', () => {
+  it('is the only one that has all that was said of it', () => {
+    const cards = [{ label: 'Coluna de nota' }, { label: 'Folha para imprimir' }];
+    const said = (text: string) => chosenIn([text], cards, known, { isSpoken: true });
+    expect(said('a folha')).toEqual([1]);
+    expect(said('coluna')).toEqual([0]);
+    expect(said('pra imprimir')).toEqual([1]);
+    expect(said('a folha de nota')).toBeNull();
+    expect(said('a prova')).toBeNull();
+  });
   it('is of the class that was said, and by the order in it', () => {
     const who = ['6A:2', '6A:5', '7B:2'];
     expect(chosen('Davi Moura', who)).toEqual([2]);

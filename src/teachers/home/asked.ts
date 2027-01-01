@@ -19,6 +19,7 @@ import { ALL, classTold, endOf, roomsOf, type Known } from './answers';
 import type { Waiting } from './correction';
 import { begun, endTold, isEnding, nameOf, type Period } from './measures';
 import { cardTold } from './new-work/draft';
+import type { Tab } from './pages';
 import { nameIn, standingOf } from './standing';
 import { classIn } from './understand';
 
@@ -64,7 +65,8 @@ const PAGES: Readonly<Record<string, string>> = {
   notas: 'a tabela de notas',
   resposta: 'a resposta que você desenhou',
   nuvem: 'os arquivos do professor',
-};
+  folha: 'a folha do que você escreve para a aula',
+} satisfies Record<Tab, string>;
 /** As many of the grades that wait as are told one by one. */
 const WAITING = 40;
 /** What the teacher may put right, before it is saved or right after, each by the class and the number. */
@@ -123,6 +125,7 @@ function nowLines(known: Known, page: string, part: Part | undefined): string[] 
       : []),
     ...(known.work ? [cardTold(known.work)] : []),
     ...(known.waiting ? [waitingTold(known.waiting)] : []),
+    ...(known.hasSheet ? ['Há uma folha com o que você escreveu para a aula.'] : []),
     ...(known.isAloud ? ['Voz alta: ligada. A página fala um resumo do que você responde.'] : []),
   ];
 }

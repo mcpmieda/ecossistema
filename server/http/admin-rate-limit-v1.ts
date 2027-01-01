@@ -79,7 +79,7 @@ export const ADMIN_OPERATION_ROUTES_V1: Readonly<Record<string, RouteV1>> = {
   [TEACHER_PHOTO_PATH_V1]: { methods: ['GET'], operation: 'read' },
   // The recording is read, bounded, by its own handler.
   [SPOKEN_PATH_V1]: { methods: ['POST'], operation: 'write' },
-  [ALOUD_PATH_V1]: { methods: ['POST'], operation: 'write', bodyBytes: 256 },
+  [ALOUD_PATH_V1]: { methods: ['POST'], operation: 'write', bodyBytes: 1024 },
   // So is a paper with grades.
   [PAPER_PATH_V1]: { methods: ['POST'], operation: 'write' },
   [TEACHERS_CLOUD_PATH_V1]: { methods: ['GET', 'POST'], operation: 'write' },

@@ -9,8 +9,10 @@ import {
 } from '../../../../shared/teachers/aloud-v1';
 import { REFS_V1 } from '../../../../shared/teachers/names-v1';
 import { firstWord, SCHOOL, type Student } from '../../school';
+import { orderIn } from '../live/orders';
 import type { Mood } from '../robot/moods';
 import { daysOffIn, isReady, weekendsIn, type Draft } from '../new-work/draft';
+import { aloudOrderIn } from './orders';
 import { counted, dayOf } from './told';
 
 /*
@@ -106,13 +108,21 @@ const LINES: readonly (readonly [RegExp, AloudLineV1])[] = [
 function ofAnswer({ answer, found }: OnPage): AloudV1 {
   const { line, mood, cards, lesson, says } = answer;
   const own = says ?? (lesson && lessonOf(lesson));
-  if (own) return own;
+  if (own && !(own.say === 'own' && isOrderIn(own.text))) return own;
   if (cards?.length && (mood === 'ask' || line.endsWith('?'))) return askedOf(cards);
   const known = LINES.find(([begins]) => begins.test(line));
   if (known) return { say: known[1] };
   if (mood === 'project') return { say: 'booked' };
   if (mood === 'back' && /^Desf(?:iz|eito)\b/u.test(line)) return { say: 'undone' };
   return found > 1 ? counted('students', found) : { say: 'shown' };
+}
+/** Whether a piece of it is an order that the robot obeys while it speaks: it would hush itself. */
+function isOrderIn(text: string): boolean {
+  const words = text.split(/\s+/u);
+  const pieces = words.flatMap((_, from) =>
+    words.slice(from).map((__, more) => words.slice(from, from + more + 1).join(' ')),
+  );
+  return pieces.some((one) => aloudOrderIn(one, 'speaking', true) || orderIn(one) === 'end');
 }
 /** How many were saved, when it says so. */
 function savedOf(line: string): AloudV1 {
