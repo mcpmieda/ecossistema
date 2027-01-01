@@ -18,6 +18,8 @@ type Left = {
   readonly item: CloudItemV1;
   readonly at: number;
   readonly edits: readonly (readonly [at: string, edit: Edit])[];
+  /** It was about to be saved by itself. */
+  readonly isSoon?: boolean;
 };
 const nameOf = () => `portal-do-professor-nuvem ${deviceOwner()}`;
 const DAYS_MS = 14 * 86_400_000;
@@ -34,11 +36,16 @@ function all(): readonly Left[] {
     return [];
   }
 }
-export function keepLeft(trail: CloudTrailV1, item: CloudItemV1, edits: Edits): void {
+export function keepLeft(
+  trail: CloudTrailV1,
+  item: CloudItemV1,
+  edits: Edits,
+  isSoon: boolean,
+): void {
   const before = all();
   const others = before.filter((one) => one.item.id !== item.id);
   if (!edits.size && others.length === before.length) return;
-  const own = edits.size ? [{ trail, item, at: Date.now(), edits: [...edits] }] : [];
+  const own = edits.size ? [{ trail, item, at: Date.now(), edits: [...edits], isSoon }] : [];
   keepIn(deviceStore(), nameOf(), JSON.stringify([...own, ...others].slice(0, MOST)));
 }
 export const leftOf = (id: string): Left | null => all().find(({ item }) => item.id === id) ?? null;

@@ -234,11 +234,14 @@ function EditBar({
   onSave,
   onLeave,
 }: Readonly<{ document: Paper; onSave: () => void; onLeave: () => void }>) {
-  const { edits, isSaving, drawn, written } = document;
+  const { edits, isSaving, drawn, written, times } = document;
   const count = edits.size;
+  let told = times && !count ? 'Salvo' : null;
+  if (drawn) told = 'Atualizando a página';
+  if (isSaving) told = 'Salvando';
   return (
     <>
-      {drawn ? <output className="ne-told">Atualizando a página</output> : null}
+      {told ? <output className="ne-told">{told}</output> : null}
       <Button className="nv-open ne-save" isDisabled={!count} isPending={isSaving} onPress={onSave}>
         {count ? `Salvar (${count})` : 'Salvar'}
       </Button>
@@ -274,7 +277,11 @@ function Tools({
         </Button>
       ) : null}
       {canEditHere(item) ? (
-        <Button className="nv-open" aria-label="Editar aqui" onPress={() => void document.open()}>
+        <Button
+          className="nv-open"
+          aria-label="Editar aqui"
+          onPress={() => void document.open(true)}
+        >
           <Pencil size={18} aria-hidden="true" />
           <span>Editar aqui</span>
         </Button>

@@ -9,10 +9,8 @@ export type FilesAnswer = {
   readonly line: string;
   /** What may be answered to it, the yes first; each goes on from there. */
   readonly ways?: readonly { readonly label: string; readonly act: () => Promise<FilesAnswer> }[];
-  /** Goes back on what was done, and tells it. */
-  readonly undo?: () => Promise<FilesAnswer>;
-  /** The same, also when nothing of what was done comes back: then it says so, and no button offers it. */
-  readonly done?: () => Promise<FilesAnswer>;
+  /** What was done, as it is written down to be undone (`past.ts`), when something of it may come back. */
+  readonly undo?: string;
   /** It could not be done. */
   readonly isFailed?: boolean;
   /** The page shows it by itself: nothing else has to be said. */
@@ -38,8 +36,6 @@ export type FilesHand = {
   readonly notice: () => string | null;
   /** Claude looks for more of them, once for each test; null when there is nothing to look in. */
   readonly review: () => Promise<void> | null;
-  /** Goes back on what it changed in the text that is open and was not saved, when that was later than `since`. */
-  readonly undo: (since: number) => FilesAnswer | null;
   /** Whether it is of the files for sure, and whether it may be. */
   readonly isOfFiles: (text: string) => boolean;
   readonly mayBeOfFiles: (text: string) => boolean;
