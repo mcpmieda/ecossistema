@@ -114,6 +114,18 @@ export function agreedIn(
   const asked = all.filter((at) => !other.includes(at));
   return asked.length === 1 ? asked : all;
 }
+/** The letter of a class, alone: "o D", "dê", "letra C". */
+const LETTER =
+  /^(?:(?:e|eh|foi|[oa]|d[oa]|n[oa]|turma|letra|quero) )*(?:([a-h])|([bcdg])e|(ef)e|(ag)a)$/u;
+function letteredIn(text: string, options: readonly Option[]): readonly number[] | null {
+  const [, letter, name, ef, aga] = LETTER.exec(wordsIn(text).join(' ')) ?? [];
+  const called = letter ?? name ?? ((ef && 'f') || (aga && 'h'));
+  if (!called) return null;
+  const found = options.findIndex(
+    ({ label = '' }) => /^[6-9](?:º )?[A-H]$/u.test(label) && label.endsWith(called.toUpperCase()),
+  );
+  return found < 0 ? null : [found];
+}
 /** Said as it is written: "nono A", for "9A", or the name that it sounded like. */
 function calledIn(heard: Heard, options: readonly Option[], listen: (text: string) => Heard) {
   const nameOf = ({ said: { named, masked } }: Heard) =>
@@ -144,7 +156,10 @@ export function chosenIn(
   );
   for (const text of texts) {
     const heard = listen(text);
-    const found = chosenOf(heard, options, value) ?? calledIn(heard, options, listen);
+    const found =
+      letteredIn(text, options) ??
+      chosenOf(heard, options, value) ??
+      calledIn(heard, options, listen);
     if (found) return found;
   }
   return null;

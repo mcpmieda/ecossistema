@@ -11,6 +11,8 @@ export type Heard = {
   isOver: boolean;
   /** What writing it down cost, in millionths of a dollar. */
   cost: number;
+  /** What was heard before it and taken for the robot's own voice. */
+  dropped?: readonly string[];
 };
 /** Why nobody listens any more: nothing when it was told to stop. */
 export type Lost =
@@ -28,8 +30,9 @@ export type LiveEars = {
   /** Deaf for a while, with the microphone closed. */
   stop: () => void;
   on: (told: {
-    /** It hears from now on. */
+    /** It hears from now on, or nothing until it is open again. */
     open: () => void;
+    closed?: () => void;
     /** Somebody speaks. */
     voice: () => void;
     heard: (heard: Heard) => void;

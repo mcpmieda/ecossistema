@@ -4621,3 +4621,16 @@ Além disso, quero fazer eles tipo aquele deslizar do tinder, pra ir para o pró
 - **Abre crescendo a partir do aluno tocado e fecha descendo,** em até um quarto de segundo. O voltar do celular fecha o cartão, mesmo depois de
   passar por dez alunos, e deixa a Sala onde estava.
 - **Nota que não pode ser gravada como está** segura o cartão, para não se perder ao passar.
+
+## BN-DEC-215 - Quem fala com o robô manda, também por cima dele
+
+**Responsável, 01/01/2027,** com o print do ao vivo na escola em 3D, com a resposta em voz alta ligada: "não aceitou mais minha voz com a
+resposta, como se fosse bloqueio."
+
+- **Falou por cima, o robô se cala e ouve.** Antes, tudo o que se dizia enquanto ele falava era jogado fora, sem aviso.
+- **"Sim" por cima espera a frase dele terminar,** porque grava nota.
+- **Resposta que escolhe um dos botões vale sempre,** também com palavras que ele acabou de dizer.
+- **A tela mostra quando o microfone está fechado.** O que foi tomado pela voz dele fica guardado no retrato do pedido seguinte.
+- **"7" ou "sétimo", sozinho e sem turma na tela,** é da página, sem inteligência artificial: "7º C ou 7º D?", só com as turmas do professor.
+  Responde-se com a letra, "o segundo" ou o toque.
+- **Opção com turma que não é do professor nunca aparece,** venha de onde vier.

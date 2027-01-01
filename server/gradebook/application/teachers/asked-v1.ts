@@ -72,6 +72,7 @@ const momentSchemaV1 = z
       .object({
         others: z.array(some(MOMENT_MOST_V1.other)).max(MOMENT_MOST_V1.others),
         quiet: ms.nullable(),
+        dropped: z.array(some(MOMENT_MOST_V1.other)).max(MOMENT_MOST_V1.others).optional(),
       })
       .strict()
       .nullable(),
@@ -92,7 +93,7 @@ const bytesOf = (moment: MomentV1) => new TextEncoder().encode(JSON.stringify(mo
 export function fitMomentV1(moment: MomentV1 | null): MomentV1 | null {
   if (!moment) return null;
   const { voice, read } = moment;
-  const short = { ...moment, voice: voice && { ...voice, others: [] } };
+  const short = { ...moment, voice: voice && { quiet: voice.quiet, others: [] } };
   const ways = [moment, short, { ...short, read: read && { ...read, extra: null } }];
   return ways.find((one) => bytesOf(one) <= MOMENT_BYTES) ?? null;
 }
