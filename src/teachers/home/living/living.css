@@ -262,6 +262,7 @@
 .la-name {
   display: block;
   font-size: 15px;
+  overflow-wrap: break-word;
   font-weight: 700;
   letter-spacing: -0.02em;
   line-height: 1.12;
@@ -708,7 +709,11 @@
   .la-card > button {
     gap: 9px;
   }
+  /* Two in a line leave room for a long name, with the same space on both sides of it. */
   .la-card .tp-face {
-    width: 72px;
+    width: clamp(56px, 15.5 * var(--vw), 72px);
+  }
+  .la-block:not([data-dense='true']) .la-name {
+    font-size: 14px;
   }
 }
