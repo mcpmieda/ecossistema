@@ -41,13 +41,13 @@ const SHOWN: readonly { id: By | 'all'; label: string }[] = [
 ];
 const FROM = { voice: 'Falou', typed: 'Escreveu', card: 'Tocou', paper: 'Mandou' } as const;
 /** So little of a dollar takes four places. */
-const price = (micros: number) =>
+export const price = (micros: number) =>
   (micros / 1_000_000).toLocaleString('pt-BR', {
     style: 'currency',
     currency: 'USD',
     minimumFractionDigits: 4,
   });
-const seconds = (ms: number) => `${(ms / 1000).toFixed(1).replace('.', ',')} s`;
+export const seconds = (ms: number) => `${(ms / 1000).toFixed(1).replace('.', ',')} s`;
 /** How long each step took: the first three are only of who spoke. */
 const timesOf = ({ opened, spoken, written, answered }: AskedLineV1) =>
   [

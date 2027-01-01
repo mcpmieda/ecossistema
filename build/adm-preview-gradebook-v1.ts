@@ -374,6 +374,32 @@ const PORTAL_GRADES_SEED = `
       ('voz','navegador','quem melhorou mais do trimestre passado','Ainda não há outro trimestre para comparar.','ia','6A, sala',2600,130,2400,310,2100,now()-interval '25 hours'),
       ('cartao',NULL,'Quem está abaixo da média','Seis alunos do 6A estão abaixo da média.','portal','6A, notas',0,NULL,NULL,NULL,30,now()-interval '24 hours')) r
     WHERE c.nome='Helena Duarte';
+  -- And what did not go well, with what there was around it, for "O que melhorar".
+  INSERT INTO gradebook.assistente_pedido(oid,origem,ouvinte,texto,resposta,entendeu,acao,onde,custo_micros,respondeu_ms,em,retrato)
+    SELECT c.oid,r.origem,r.ouvinte,r.texto,r.resposta,r.entendeu,r.acao::jsonb,r.onde,r.custo,r.ms,now()-r.ha::interval,
+      jsonb_build_object('v',1,'at',jsonb_build_object('page',r.pagina,'class',r.turma,'subject',CASE WHEN r.turma IS NOT NULL THEN 'Português' END,'term',1,
+        'student',r.aluno,'window',NULL,'file',NULL,'waits',NULL),'read',r.leu::jsonb,'voice',r.voz::jsonb,
+        'device',jsonb_build_object('kind','phone','system','Android','browser','Chrome 143','version','prévia'))
+        ||COALESCE(r.depois::jsonb,'{}')
+    FROM (VALUES
+      ('Helena Duarte','voz','navegador','desce um pouco para mim ver o restante','Não consigo rolar a tela. Deslize com o dedo.','ia','{"do":"say","line":"Não consigo rolar a tela."}',
+        '6A, notas',2600,2900,'5 hours','notas','6A',NULL,'{"as":"move","extra":"ver o restante","unknown":["restante"],"several":false}',
+        '{"others":["desce um pouco para mim ver restante"],"quiet":900}','{"after":{"did":"went","to":{"page":"sala","class":"6A","student":false},"in":7}}'),
+      ('Helena Duarte','voz','navegador','eu tenho alguma aula na sala do porão?','Não sei qual é essa sala.','ia','{"do":"ask","line":"Qual sala?","choices":[]}',
+        'Hoje',2500,2400,'4 hours','hoje',NULL,NULL,'{"as":null,"extra":null,"unknown":["porão"],"several":false}','{"others":["eu tenho alguma aula na sala do pulmão"],"quiet":null}',NULL),
+      ('Marcos Tavares','texto',NULL,'abre a turma do porão','Não entendi qual turma.','ia','{"do":"ask","line":"Qual turma?","choices":[]}',
+        'Semana',2400,2100,'3 hours','semana',NULL,NULL,'{"as":"open","extra":"do porão","unknown":["porão"],"several":false}',NULL,NULL),
+      ('Helena Duarte','voz','navegador','esse três é do terceiro trimestre mesmo','Não encontrei essa nota. De quem é?','ia','{"do":"ask","line":"De quem é?","choices":[]}',
+        '6A, notas',2700,2600,'2 hours','notas','6A','6A:4','{"as":"open","extra":"esse três … mesmo","unknown":[],"several":false}','{"others":[],"quiet":1100}',
+        '{"after":{"did":"closed","to":null,"in":5}}'),
+      ('Marcos Tavares','texto',NULL,'o Zoroastro tirou 8','Não achei ninguém com esse nome.','ninguem',NULL,
+        '6A, sala',0,90,'100 minutes','sala','6A',NULL,'{"as":null,"extra":null,"unknown":["Zoroastro"],"several":false}',NULL,NULL),
+      ('Helena Duarte','texto',NULL,'mostra os faltosos da turma','Dois alunos do 6A faltaram mais de 5 vezes.','portal',NULL,
+        '6A, sala',0,40,'61 minutes','sala','6A',NULL,NULL,NULL,NULL),
+      ('Helena Duarte','texto',NULL,'não, eram os faltosos do 6B','Um aluno do 6B faltou mais de 5 vezes.','portal',NULL,
+        '6A, sala',0,40,'3645 seconds','sala','6A',NULL,NULL,NULL,NULL)
+    ) r(nome,origem,ouvinte,texto,resposta,entendeu,acao,onde,custo,ms,ha,pagina,turma,aluno,leu,voz,depois)
+    JOIN gradebook.professor_conta c ON c.nome=r.nome ORDER BY r.ha::interval DESC;
   SELECT student_portal.record_gradebook_change_v1(gen_random_uuid(),2027::smallint,'marks',true,
     ARRAY[]::integer[],statement_timestamp());
 `;

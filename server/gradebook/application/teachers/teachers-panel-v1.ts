@@ -38,6 +38,7 @@ import { triedEarsV1 } from './asked-v1';
 import { paidSqlV1 } from './asks-v1';
 import { recordClassChangesV1, type ActorV1 } from './class-changes-v1';
 import { chooseGodparentsV1, godparentsV1 } from './godparents-v1';
+import { solveCasesV1 } from './improve-v1';
 import { PORTAL_SINCE_SQL_V1, portalYearV1 } from './portal-v1';
 import { offersOfGridV1, type ClassGridV1 } from './school-grid-v1';
 import { saveSecondAssessmentV1 } from './second-assessment-v1';
@@ -462,6 +463,8 @@ async function applyV1(
         'UPDATE gradebook.painel_professores SET assistente_ensino=$2 WHERE assistente_ensino IN ($1,$2)',
         [change.before, change.lessons],
       );
+    case 'solved':
+      return solveCasesV1(tx, change);
     case 'assistant':
       return changeAssistantV1(tx, change);
   }
