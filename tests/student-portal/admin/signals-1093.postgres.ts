@@ -54,13 +54,6 @@ const batch = (samples = 2, capped = false) => ({
   ],
 });
 beforeAll(async () => {
-  await cluster.unsafe(`DO $$ BEGIN
-    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='student_portal_app') THEN CREATE ROLE student_portal_app NOLOGIN NOSUPERUSER NOBYPASSRLS; END IF;
-    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='anon') THEN CREATE ROLE anon NOLOGIN; END IF;
-    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='authenticated') THEN CREATE ROLE authenticated NOLOGIN; END IF;
-    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='gradebook_app') THEN CREATE ROLE gradebook_app NOLOGIN; END IF;
-    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='service_role') THEN CREATE ROLE service_role NOLOGIN BYPASSRLS; END IF;
-  END $$;`);
   await cluster.unsafe('CREATE ROLE ' + ownerRole + ' NOLOGIN NOSUPERUSER NOBYPASSRLS');
   roleCreated = true;
   await cluster.unsafe('CREATE DATABASE ' + databaseName + ' OWNER ' + ownerRole);

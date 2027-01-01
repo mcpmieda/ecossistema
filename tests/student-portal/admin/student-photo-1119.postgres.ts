@@ -43,14 +43,7 @@ beforeAll(async () => {
   const url = new URL(target);
   url.pathname = '/' + name;
   db = postgres(url.toString(), { max: 1, onnotice: () => undefined });
-  await exec(`DO $$ DECLARE role_name text; BEGIN
-    FOREACH role_name IN ARRAY ARRAY['gradebook_app','student_portal_app','anon','authenticated','service_role'] LOOP
-      IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname=role_name) THEN
-        EXECUTE format('CREATE ROLE %I NOLOGIN NOSUPERUSER NOBYPASSRLS',role_name);
-      END IF;
-    END LOOP;
-  END $$;
-  CREATE SCHEMA gradebook; CREATE SCHEMA student_portal;
+  await exec(`CREATE SCHEMA gradebook; CREATE SCHEMA student_portal;
   CREATE TABLE gradebook.student_identity(id uuid PRIMARY KEY);
   CREATE TABLE gradebook.aluno(id integer PRIMARY KEY,ano integer,student_uid uuid REFERENCES gradebook.student_identity(id));
   CREATE TABLE student_portal.account(id uuid PRIMARY KEY,academic_year integer,student_uid uuid NOT NULL REFERENCES gradebook.student_identity(id));

@@ -61,9 +61,6 @@ beforeAll(async () => {
       ) as Promise<Awaited<ReturnType<typeof run>>>,
   };
   await pg.exec(readFileSync('migrations/gradebook-simplified/0001_current_schema.sql', 'utf8'));
-  await pg.exec(
-    "DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='gradebook_app') THEN CREATE ROLE gradebook_app LOGIN NOSUPERUSER NOBYPASSRLS; END IF; END $$",
-  );
   await installResetSchemaFixtureV1(pg);
   await pg.exec(readFileSync('migrations/student-portal/0011_live_event_outbox_v1.sql', 'utf8'));
   await pg.query(
