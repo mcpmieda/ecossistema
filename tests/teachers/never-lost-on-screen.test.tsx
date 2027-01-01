@@ -225,7 +225,7 @@ async function run(seed: number) {
   };
   /** The fields of the student whose panel is open. */
   const inPanel = () => {
-    const panel = document.querySelector('.tr-marks')?.closest('aside, .desk-panel, .tr-drawer');
+    const panel = document.querySelector('.sc-card[data-at="now"]');
     if (!panel) return [];
     const name = panel.querySelector('h1, h2, h3')!.textContent!;
     return [...panel.querySelectorAll('.tr-marks li')].map((item) => {
@@ -358,9 +358,7 @@ async function run(seed: number) {
       await press(pick(lines));
       await typeIn(pick(inPanel()));
       // On the phone it is over the table until it is closed.
-      const shut = isPhone
-        ? '.tr-drawer [aria-label="Fechar"]'
-        : '[aria-label="Voltar para a turma"]';
+      const shut = isPhone ? '.tr-drawer [aria-label="Fechar"]' : '.sc [aria-label="Fechar"]';
       await press(document.querySelector(shut)!);
       await pass(600);
       expect(document.querySelector('.tr-marks'), told).toBeNull();

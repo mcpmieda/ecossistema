@@ -101,7 +101,7 @@ import { isSame, type Arrangement } from './seating';
 import { isHeld, isToSave, type Waited } from './saves';
 import { seatsIn } from './seats/said';
 import { seenIn } from './in-sight';
-import { inTurn, turnIn } from './in-turn';
+import { inTurn, turnIn, type Turn } from './in-turn';
 import type { SetMark } from './panels';
 import { Clip } from './papers/clip';
 import { NotRead } from './papers/file-kind';
@@ -641,8 +641,7 @@ function pointsOf(
   if (lessons)
     return [`.tw-lesson[data-at${lessons.id ? '' : '^'}="${lessons.day} ${lessons.id ?? ''}"]`];
   const isPart = column !== undefined && column !== 'total' && column !== 'absences';
-  if (open?.student)
-    return [isPart ? `.tr-marks [data-part="${column}"]` : '[aria-label="Como está o aluno"] > li'];
+  if (open?.student) return [isPart ? `.tr-marks [data-part="${column}"]` : '.sc-card [data-fact]'];
   if (page === 'sala' && !found.length && open?.class) return ['.tr-score'];
   if (page !== 'notas') return undefined;
   // The name, when what was asked is not in the grades.
@@ -965,6 +964,11 @@ export function useAssistant({
     choose([]);
     rest();
   };
+  /** The student whose card is open, as a request names them. */
+  const cardNow = (): string | undefined => {
+    const open = grades[group.id]!.find(({ id }) => id === student);
+    return open && `${group.label}:${open.number}`;
+  };
   /** What is over the page, as the history, comes first. An answer that is a page is shut by going back. */
   const shut = () => {
     if (closeFront()) return;
@@ -973,7 +977,8 @@ export function useAssistant({
   };
   /** Where the page is told to go. What the new activity takes is for its card. */
   const moveOf = (wanted: string): Move | null =>
-    work.isOpen()
+    // "Volta um", over a student's card, is of who came before.
+    work.isOpen() || (cardNow() && turnIn(wanted, true))
       ? null
       : moveIn(wanted, () => listener(known, true).listen(wanted).said.masked.includes('{'));
   /** Of the class in sight, on the page where the button is. */
@@ -1071,7 +1076,8 @@ export function useAssistant({
     isYear,
     group,
     inSight,
-    inSheet: page === 'notas',
+    // With a card open, whoever is asked for in that class takes its place.
+    inSheet: page === 'notas' || cardNow() !== undefined,
     now,
     booked,
     partOf: (one) => usualPart(one, grades[one.id]!, termOf(one.id)),
@@ -1769,21 +1775,46 @@ export function useAssistant({
     const of = SCHOOL.classes.find((one) => one.label === label);
     return of && grades[of.id]!.find((one) => one.number === Number(number))?.name;
   };
+  /** Whom a turn is among: those who were just told, unless the card that is open is of none of them, or the class. */
+  const listOf = (
+    turn: Turn,
+    card: string | undefined,
+    before: readonly (AssistantActionV1 | null)[],
+  ): string[] => {
+    const asked = before.find((one) => one?.do === 'students');
+    const told = asked && toldIn(asked);
+    if (told && (!turn.isFromNow || !card || told.includes(card))) return told;
+    const isOfClass = turn.isOfClass && (inSight || card !== undefined);
+    return isOfClass ? grades[group.id]!.map(({ number }) => `${group.label}:${number}`) : [];
+  };
   /** "A primeira da lista", "o próximo": one of those who were told or, with nobody told, of the class in sight. */
   const turnOf = (
     masked: string,
     there: ActionV1<'student'> | null,
     before: readonly (AssistantActionV1 | null)[],
   ): ActionV1<'student'> | null => {
-    const turn = turnIn(masked);
+    const card = there ? undefined : cardNow();
+    const turn = turnIn(masked, there !== null || card !== undefined);
     if (!turn) return null;
-    const told = before.find((one) => one?.do === 'students');
-    const ofClass = inSight && turn.isOfClass ? grades[group.id]! : [];
-    const list = told ? toldIn(told) : ofClass.map(({ number }) => `${group.label}:${number}`);
-    const last = there ?? before.find((one) => one?.do === 'student');
-    const who = inTurn(turn, list, last?.who[0]?.replace(/[{}]/gu, ''));
+    // Whoever was told before the list is not where it is at.
+    const list = before.findIndex((one) => one?.do === 'students');
+    const since = list < 0 ? before : before.slice(0, list);
+    const last = there ?? since.find((one) => one?.do === 'student');
+    const who = inTurn(
+      turn,
+      listOf(turn, card, before),
+      card ?? last?.who[0]?.replace(/[{}]/gu, ''),
+    );
     const same = last ?? ({ do: 'student', when: '', part: '', of: '' } as const);
-    return who ? { ...same, who: [who], open: turn.isSeen || there !== null } : null;
+    const open = turn.isSeen || there !== null || card !== undefined;
+    return who ? { ...same, who: [who], open } : null;
+  };
+  /** Past the last one of the class, with a card open. */
+  const noMoreIn = (text: string): string | null => {
+    const card = cardNow();
+    const turn = card ? turnIn(text, true) : null;
+    if (!turn?.isFromNow || inTurn(turn, listOf(turn, card, spokenOf().before), card)) return null;
+    return `Não há mais ninguém ${turn.at > 0 ? 'depois' : 'antes'}.`;
   };
   /** A student's page, or a piece of it, that is asked to be seen. */
   const sightOf = (
@@ -1833,6 +1864,7 @@ export function useAssistant({
       return seen && toldOnScreen(masked.replace(who, ' '), seen);
     }
     return (
+      noMoreIn(said) ??
       studentsInDay(said, known) ??
       (known.seen ? toldOnScreen(said, known.seen) : null) ??
       toldOfPage(lookingAt(heard))
@@ -2338,12 +2370,18 @@ type Assistant = ReturnType<typeof useAssistant>;
 
 /** Keeps in sight what the robot has on the page: the room while it reads or answers there, and in the
  * sheet the grade that cannot go in. What it said goes when the teacher goes on to something else. */
-export function useInSight({ shown, answer, close }: Assistant, page: string, phone: boolean) {
+export function useInSight(
+  { shown, answer, close }: Assistant,
+  page: string,
+  phone: boolean,
+  /** Whose card is open: under it, and as it closes, the room stays where it is. */
+  student: string | null,
+) {
   const isOpened = answer.kind === 'said' && !answer.read && !answer.stays;
   /** While the request is read or its answer is on the page. A page that only opened is seen from its top. */
   const held = shown !== null || (answer.kind !== 'rest' && !answer.tip && !isOpened);
   useEffect(() => {
-    if (phone && page === 'sala' && held)
+    if (phone && page === 'sala' && held && student === null)
       document
         .querySelector('.tr-room, .tp-paper')
         ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -2915,15 +2953,18 @@ export function AssistantBar({
   examples,
   tips,
   isInCorner,
+  isOverCard,
 }: Readonly<{
   assistant: Assistant;
   grades: Grades;
   examples: readonly Example[];
   /** What the robot has to tell, only when it is touched. */
   tips: readonly Tip[];
-  /** Over a file that is open: only the robot and the microphone, for the sheet to have the page. Who would rather write
+  /** Over a file or a card that is open: only the robot and the microphone, for the sheet to have the page. Who would rather write
    * touches the robot. */
   isInCorner: boolean;
+  /** Over a student's card, on a phone. */
+  isOverCard: boolean;
 }>) {
   const { shown, answer, work } = assistant;
   const [text, setText] = useState('');
@@ -3129,6 +3170,8 @@ export function AssistantBar({
         data-row={row !== null}
         data-live={isLive}
         data-corner={isInCorner}
+        // By this name the card, which is a window, leaves it to be touched and heard.
+        data-react-aria-top-layer={isOverCard || undefined}
         data-writing={isInCorner && isWriting}
         style={{ '--reads': `${readsFor(answer.line)}ms` } as CSSProperties}
         data-front={isInFront(lit[0])}

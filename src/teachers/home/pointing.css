@@ -102,15 +102,15 @@
 .tl-beam[data-front='true'] {
   z-index: 100;
 }
-.ta[data-front='true'],
-.ta[data-front='true'] .tb-robot::after {
+.ta[data-front='true']:not([data-corner='true']),
+.ta[data-front='true']:not([data-corner='true']) .tb-robot::after {
   pointer-events: none;
 }
-.ta[data-front='true'] .ta-box {
+.ta[data-front='true']:not([data-corner='true']) .ta-box {
   background: none;
   box-shadow: none;
   backdrop-filter: none;
 }
-.ta[data-front='true'] :is(.ta-answer, form, .ta-examples) {
+.ta[data-front='true']:not([data-corner='true']) :is(.ta-answer, form, .ta-examples) {
   visibility: hidden;
 }
