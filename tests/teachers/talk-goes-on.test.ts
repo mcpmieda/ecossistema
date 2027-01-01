@@ -123,4 +123,18 @@ describe('whose turn it is', () => {
       expect(turnIn(text)).toBeNull();
     },
   );
+  it.each([
+    ['passa', '6A:1'],
+    ['pula esse', '6A:1'],
+    ['vai pro próximo', '6A:1'],
+    ['volta um', '6A:3'],
+    ['volta pro anterior', '6A:3'],
+  ])('passes the card that is open: %s', (text, found) => {
+    const turn = turnIn(text, true);
+    expect(turn && inTurn(turn, LIST, '6A:9')).toBe(found);
+  });
+  it('takes them for nothing else with no card open, nor the trimester for a student', () => {
+    expect(['passa', 'volta um'].map((text) => turnIn(text))).toEqual([null, null]);
+    expect(turnIn('vai pro terceiro', true)).toBeNull();
+  });
 });
