@@ -39,11 +39,13 @@ const IN_TWO_WAYS = [
 ] as const;
 /** The sounds of a name in each way it may be said. */
 export const waysOf = (name: string): readonly string[] => {
+  // Most names have none of them, and are said in one way.
   const ways = IN_TWO_WAYS.reduce(
-    (all, [letter, other]) => [...all, ...all.map((way) => way.replace(letter, other))],
-    [name],
+    (all, [letter, other]) =>
+      new Set([...all, ...[...all].map((way) => way.replace(letter, other))]),
+    new Set([name]),
   );
-  return [...new Set(ways.map(soundsOf))];
+  return [...new Set([...ways].map(soundsOf))];
 };
 
 const VOWELS = 'aeiou';
