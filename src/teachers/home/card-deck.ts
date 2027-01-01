@@ -1,26 +1,9 @@
-import {
-  startTransition,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  type DragEvent,
-  type PointerEvent,
-} from 'react';
-import { reducedMotion } from './device';
+import { startTransition, useEffect, useLayoutEffect, useRef } from 'react';
+import { isStill, SPRING, useSideways } from './sideways';
 
-/** As far as a finger goes before it is known whether it slides the card or moves what is in it, and how much more
- * sideways than down it has to go. What begins at the edge of the glass is the phone's own, to go back. */
-const CLEAR = 8;
-const SIDEWAYS = 1.2;
-const EDGE = 24;
-/** Where the card would be this long after it is let go: past the middle it leaves, so a quick push is enough. */
-const AHEAD_MS = 250;
-const LATELY_MS = 100;
 /** How much it leans at a whole width, in degrees, and how far it goes to be out of sight, in widths. */
 const TILT = 9;
 const FAR = 1.3;
-/** Goes past its place and comes back to it, as what is on a spring. */
-const SPRING = 'cubic-bezier(0.3, 1.45, 0.5, 1)';
 /** The cards of the pile that are drawn: two went by, one is in front, two are seen behind it and one waits its turn. */
 const DRAWN = [-2, 3] as const;
 /** How much higher and narrower each one behind is; the third is not seen. */
@@ -30,26 +13,12 @@ const SEEN = 2;
 
 const clamp = (value: number, least: number, most: number) =>
   Math.min(most, Math.max(least, value));
-const isStill = () => reducedMotion() || !('animate' in Element.prototype);
-
 /** Always the same pieces, for one place to turn into another by each of them. */
 type Look = { transform: string; opacity: number };
 const look = (x: number, y: number, turn: number, size: number, opacity: number): Look => ({
   transform: `translate(${x}px, ${y}px) translateY(100%) rotate(${turn}deg) translateY(-100%) scale(${size})`,
   opacity,
 });
-
-type Hold = {
-  pointer: number;
-  from: { x: number; y: number };
-  width: number;
-  /** The page may be smaller than the glass says (`--zoom`). */
-  scale: number;
-  x: number;
-  trail: { x: number; at: number }[];
-  /** It is known to slide the card. */
-  isOurs: boolean;
-};
 
 /**
  * A pile of cards, one of each in `order`, passed by the hand as in Tinder: to the left the one in front goes away and
@@ -59,7 +28,6 @@ type Hold = {
  */
 export function useCardDeck(order: readonly string[], id: string, onPass: (id: string) => void) {
   const deck = useRef<HTMLDivElement>(null);
-  const hold = useRef<Hold | null>(null);
   /** Whom the cards went to already, while the page is still of the one before. */
   const flown = useRef<string | null>(null);
   const last = useRef<string | null>(null);
@@ -202,86 +170,15 @@ export function useCardDeck(order: readonly string[], id: string, onPass: (id: s
     return () => document.removeEventListener('keydown', pressed);
   }, []);
 
-  /** At the ends of the class it goes less and less. */
-  const held = (x: number, width: number) =>
-    comingAt(x) === undefined
-      ? Math.sign(x) * width * 0.3 * (1 - 1 / (1 + (1.6 * Math.abs(x)) / width))
-      : x;
-  const onPointerDown = (event: PointerEvent) => {
-    hold.current = null;
-    const isText = (event.target as Element).closest('input') !== null;
-    const isMouse = event.pointerType === 'mouse';
-    const isEdge = Math.min(event.clientX, innerWidth - event.clientX) < EDGE;
-    if (event.button || !event.isPrimary || (isMouse ? isText : isEdge)) return;
-    const width = deck.current!.offsetWidth;
-    hold.current = {
-      pointer: event.pointerId,
-      from: { x: event.clientX, y: event.clientY },
-      width,
-      scale: width / deck.current!.getBoundingClientRect().width,
-      x: 0,
-      trail: [{ x: 0, at: event.timeStamp }],
-      isOurs: false,
-    };
-  };
-  const onPointerMove = (event: PointerEvent) => {
-    const { current } = hold;
+  const hands = useSideways(deck, {
+    isOpen: (side) => order[at + side] !== undefined,
     // The page is still of the one who went.
-    if (!current || event.pointerId !== current.pointer || flown.current) return;
-    const across = event.clientX - current.from.x;
-    if (!current.isOurs) {
-      const down = Math.abs(event.clientY - current.from.y);
-      if (Math.max(Math.abs(across), down) < CLEAR) return;
-      if (Math.abs(across) < down * SIDEWAYS) {
-        hold.current = null;
-        return;
-      }
-      current.isOurs = true;
-      deck.current!.dataset.held = 'true';
-      current.from.x += Math.sign(across) * CLEAR;
-      deck.current!.setPointerCapture(event.pointerId);
-      if (!isStill()) stop();
-    }
-    // The drawer under it is pulled down to close: not by this finger.
-    event.stopPropagation();
-    current.x = held((event.clientX - current.from.x) * current.scale, current.width);
-    // A slow phone tells few moves: the last one always counts.
-    current.trail = [
-      ...current.trail.filter(
-        ({ at: then }, index, { length }) =>
-          index === length - 1 || event.timeStamp - then < LATELY_MS,
-      ),
-      { x: current.x, at: event.timeStamp },
-    ];
-    follow(current.x);
-  };
-  const onPointerUp = (event: PointerEvent) => {
-    const { current } = hold;
-    hold.current = null;
-    delete deck.current!.dataset.held;
-    if (!current?.isOurs) return;
-    // What was under the finger was not chosen.
-    const chosen = (click: Event) => {
-      click.preventDefault();
-      click.stopPropagation();
-    };
-    const element = deck.current!;
-    element.addEventListener('click', chosen, true);
-    setTimeout(() => element.removeEventListener('click', chosen, true), 50);
-    const { x, trail, width } = current;
-    const [first, end] = [trail[0]!, trail.at(-1)!];
-    const isHeld = event.timeStamp - end.at > LATELY_MS;
-    const speed = isHeld ? 0 : (end.x - first.x) / Math.max(1, end.at - first.at);
-    const then = x + speed * AHEAD_MS;
-    const isThrown = Math.sign(then) === Math.sign(x) && Math.abs(then) > width / 2;
-    if (!isThrown || !pass(x < 0 ? 1 : -1, x, Math.abs(speed))) back();
-  };
-  const onPointerCancel = () => {
-    const { current } = hold;
-    hold.current = null;
-    delete deck.current!.dataset.held;
-    if (current?.isOurs) back();
-  };
+    isBusy: () => flown.current !== null,
+    onTake: () => isStill() || stop(),
+    onMove: follow,
+    onLet: pass,
+    onBack: back,
+  });
   const [least, most] = DRAWN;
   return {
     deck,
@@ -290,13 +187,6 @@ export function useCardDeck(order: readonly string[], id: string, onPass: (id: s
     cards: order
       .slice(Math.max(0, at + least), at + most + 1)
       .map((one) => ({ id: one, deep: order.indexOf(one) - at })),
-    hands: {
-      onPointerDown,
-      onPointerMove,
-      onPointerUp,
-      onPointerCancel,
-      /** The photo is not taken out of the page. */
-      onDragStart: (event: DragEvent) => event.preventDefault(),
-    },
+    hands,
   };
 }
