@@ -19,7 +19,6 @@ import {
   clock,
   comingLessons,
   isMissing,
-  isoOf,
   lessonsToday,
   recoversIn,
   SCHOOL,
@@ -47,7 +46,15 @@ import {
   withMark,
   withShown,
 } from './assistant';
-import { heldFor, nameOf, otherFor, placeFor, useBookings, type Free } from './bookings';
+import {
+  heldFor,
+  nameOf,
+  otherFor,
+  placeFor,
+  useBookings,
+  type Free,
+  type Place as Booked,
+} from './bookings';
 import { stoppedLine } from './changes';
 import { ClassBar, classesBeside, SubjectChoices, TermChoices, type TermPicked } from './class-bar';
 import { ClassroomPage, GradesPage } from './class-pages';
@@ -76,7 +83,7 @@ import { YEAR_TERM } from './understand';
 import { UNSENT, useGrades, type Tell } from './use-grades';
 import { useYear } from './use-year';
 import { useWayOut } from './way-out';
-import { lessonIn, nextLesson, Week, type Deadline } from './week';
+import { agendaNow, inAgenda, lessonIn, nextLesson, Week } from './week';
 import './home.css';
 
 /** Brought when somebody goes there. */
@@ -111,8 +118,6 @@ const whenOf = (group: string, now: number) => {
     now: false,
   };
 };
-/** As many classes as are named one by one. */
-const FEW_CLASSES = 4;
 /** The map of a class or, while the robot asks whether it is to sit another way, that one: nobody is moved by hand
  * meanwhile. */
 const asAsked = (
@@ -129,34 +134,6 @@ const asAsked = (
         onAlphabetical: undefined,
       }
     : seating;
-/** What closes next: the teacher's activities, each with its classes, and the trimester. */
-function deadlinesOf(parts: Readonly<Record<string, readonly Part[]>>): Deadline[] {
-  const today = isoOf(SCHOOL.today.date);
-  const found = new Map<string, Deadline & { labels: string[] }>();
-  for (const { id, label } of SCHOOL.classes)
-    for (const { name, kind, to } of parts[id]!) {
-      if (kind !== 'atividade' || !to || to < today) continue;
-      const key = `${to} ${name}`;
-      const same = found.get(key);
-      const labels = [...(same?.labels ?? []), label];
-      const detail = labels.length > FEW_CLASSES ? `${labels.length} turmas` : labels.join(', ');
-      found.set(key, { id: key, day: to, title: name, detail, labels });
-    }
-  const closing = SCHOOL.terms.flatMap(({ id, name, state, closesOn }) =>
-    state === 'open' && closesOn
-      ? [
-          {
-            id: `trimestre ${id}`,
-            day: closesOn,
-            title: `Fecha o ${name}`,
-            detail: 'Último dia para notas',
-          },
-        ]
-      : [],
-  );
-  return [...found.values(), ...closing].sort((a, b) => a.day.localeCompare(b.day)).slice(0, 3);
-}
-
 /** The pages where the students sit as their godparent put them, and the school the camera goes in from. */
 const WITH_SEATS = new Set<Tab>(['escola', 'sala', 'mapa']);
 /** Reads the school again for who comes back to the portal, or opens one of the pages above, and gives a
@@ -287,8 +264,9 @@ export function HomePortal({
   const latestSeating = useRef(seating);
   latestSeating.current = seating;
   const bookings = useBookings(tell);
-  /** The lesson chosen in the week. */
-  const [lesson, setLesson] = useState(() => nextLesson(now));
+  /** The day chosen in the agenda, with a lesson of it. */
+  const [agenda, setAgenda] = useState(() => agendaNow(now));
+  const showLesson = (lesson: Booked) => setAgenda({ day: lesson.day, lesson });
   const part =
     [...here.parts, here.parallel].find((item) => item?.id === partId) ??
     partToType(saved[classId]!, here);
@@ -321,7 +299,13 @@ export function HomePortal({
       if (to.part) setPartId(to.part);
       setLens(to.lens ?? 'todos');
       setStudentId(to.student ?? null);
-      if (to.lessons) setLesson((now) => lessonIn(to.lessons!) ?? now);
+      const lesson = to.lessons && lessonIn(to.lessons);
+      if (to.lessons)
+        setAgenda((at) => ({
+          lesson: lesson ?? at.lesson,
+          day: inAgenda(to.lessons!.day),
+          isAsked: true,
+        }));
       if (!to.page || to.page === tab) return;
       coming.current = to.student ?? null;
       if (tab === 'escola' && to.page === 'sala' && !to.lens) flight.enter(classOf(to.group));
@@ -343,7 +327,7 @@ export function HomePortal({
         if (others.length)
           return { line: `Você tem ${others.length + 1} reservas assim. Diga o dia ou a turma.` };
         bookings.book(held.resource.id, held, false);
-        setLesson(held);
+        showLesson(held);
         return {
           line: `Devolvido: ${about(held)}.`,
           undo: {
@@ -380,7 +364,7 @@ export function HomePortal({
               }
             : { line: `${nameOf(free.resource)} acabou de ser reservado por outra pessoa.` },
       });
-      setLesson(place);
+      showLesson(place);
       go('semana');
       return {
         line: `${isTaken || ''}${told(place)}. Posso reservar?`,
@@ -447,7 +431,7 @@ export function HomePortal({
   const hasRobot = !typing && SCHOOL.assistant.on;
   const besideRoom = !phone && ['sala', 'notas'].includes(tab);
   /** The day and the week are of every class. */
-  const isOfClass = !['hoje', 'semana', 'nuvem', 'escola', 'resposta'].includes(tab);
+  const isOfClass = !['hoje', 'semana', 'calendario', 'nuvem', 'escola', 'resposta'].includes(tab);
 
   /** The page is of another class: from its room, the camera goes over the school to the other. */
   const showClass = (id: string, page: Tab = tab) => {
@@ -717,14 +701,16 @@ export function HomePortal({
           />
         );
       case 'semana':
+      case 'calendario':
         return (
           <Week
+            isYear={tab === 'calendario'}
             now={now}
             phone={phone}
-            picked={lesson}
+            at={agenda}
             bookings={bookings}
-            deadlines={deadlinesOf(parts)}
-            onPick={setLesson}
+            parts={parts}
+            onAt={setAgenda}
             onClassroom={openClassroom}
           />
         );

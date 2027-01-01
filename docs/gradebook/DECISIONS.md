@@ -4382,6 +4382,21 @@ Muda a BN-DEC-193, que dizia que ele não fala.
 - **Bateria do GitHub:** o PostgreSQL de teste passa da porta 55432 para a 15432. A antiga estava na faixa que o sistema sorteia para outros
   programas, e às vezes já vinha ocupada. Nenhum teste mudou.
 
+## BN-DEC-202 - Sábado letivo na Semana e calendário do ano no Portal do Professor
+
+**Responsável, 01/01/2027,** sobre onde o professor vê o sábado letivo: "Mostra na agenda. No calendário da semana e em algum lugar ou botão onde
+consiga ver o ano todo."
+
+- **Na Semana,** o sábado só aparece quando é letivo. Como o horário dele não está no sistema, a tela diz isso e não inventa aula.
+- **No calendário do ano,** sábado letivo, feriado, recesso e dia sem aula têm cor e nome escrito, junto com os trimestres e as atividades do
+  professor. Tocar num dia abre a semana dele.
+- **Vale o calendário cadastrado no Centro,** nunca uma lista fixa. Ano sem calendário: a tela diz que ainda não foi cadastrado.
+- **A Agenda, no mesmo dia, com as palavras dele:** "Arrastando aqui, a linha de datas, o professor consegue ver as datas anteriores e posteriores
+  como se estivessem em uma linha contínua. Coloque em algum lugar o botão hoje, para ele voltar rapidamente ao hoje." Tocar na data abre "um
+  calendário no nosso estilo pra escolher a data", o prazo do trimestre fica ao lado dela e as setas têm mais espaço para o dedo. Dia passado é
+  só para ver.
+- Visto e aprovado por ele no computador e no celular: "Ficou boa".
+
 ## BN-DEC-204 - O botão "Ano" no Portal do Professor
 
 **Responsável, 01/01/2027,** com o print dos três trimestres no alto do portal: "Construir aqui um botão de 'ano' que vê o ano todo por

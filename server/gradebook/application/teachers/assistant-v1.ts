@@ -130,7 +130,7 @@ export const actionSchemaV1 = z.union([
   z.object({
     do: z.literal('open'),
     page: or(
-      z.enum(['', 'hoje', 'sala', 'mapa', 'notas', 'semana', 'nuvem', 'escola']),
+      z.enum(['', 'hoje', 'sala', 'mapa', 'notas', 'semana', 'calendario', 'nuvem', 'escola']),
       '' as const,
     ),
     class: words,

@@ -199,7 +199,7 @@ describe('who comes in', () => {
       ],
     );
     expect(await read()).toMatchObject({
-      daysOff: [{ day: '2026-04-21', text: 'Tiradentes' }],
+      daysOff: [{ day: '2026-04-21', kind: 'feriado', text: 'Tiradentes' }],
       saturdays: ['2026-03-21'],
     });
   });

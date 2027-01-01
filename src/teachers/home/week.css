@@ -1,5 +1,5 @@
-/* The week: a sheet with every lesson in its line, what the school lends under it, and the chosen
- * lesson at the side, all on the wall. */
+/* The agenda: a sheet with the days in a line that slides, every lesson in its place under them, what the school
+ * lends, and the chosen lesson at the side, all on the wall. */
 .tw {
   max-width: 1600px;
   box-sizing: border-box;
@@ -20,25 +20,71 @@
 .tw-week {
   display: flex;
   align-items: center;
-  gap: 4px;
+  margin-top: -2px;
 }
 .tr .tw-week .button {
+  flex: none;
+  background: none;
   color: #fff;
+  transition: background-color 0.2s;
 }
-.tw-week p {
-  min-width: 9.5rem;
-  padding-top: 2px;
-  text-align: center;
+.tr .tw-week .button:is(:hover, [aria-expanded='true']) {
+  background: var(--glass);
+}
+/* Wide enough for a finger, whatever is drawn in them. */
+.tr .tw-week > .button--icon-only {
+  width: 46px;
+  height: 46px;
+}
+.tr .tw-week .tw-span {
+  display: grid;
+  min-width: 11rem;
+  height: 46px;
+  padding: 0 6px;
+  border-radius: 14px;
+  align-content: center;
   font-size: 14px;
-  font-weight: 600;
-  line-height: 1.4;
-  white-space: nowrap;
+  gap: 1px;
+  justify-items: center;
+  line-height: 1.25;
 }
-.tw-week p span {
-  display: block;
+.tw-week > .button--icon-only svg {
+  width: 26px;
+  height: 26px;
+}
+.tw-span > span {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  font-weight: 600;
+}
+.tw-span small {
   font-size: 12.5px;
   font-weight: 400;
   opacity: 0.8;
+}
+.tw-tools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  order: 1;
+}
+.tr .tw-tools .button {
+  height: 34px;
+  background: var(--glass);
+  color: #fff;
+  opacity: 1;
+  transition:
+    background-color 0.2s,
+    opacity 0.25s;
+}
+.tr .tw-tools .button:hover {
+  background: var(--glass-lit);
+}
+/* With today in sight and chosen, it keeps its place and is not seen. */
+.tr .tw-tools [data-away='false'] {
+  opacity: 0;
+  pointer-events: none;
 }
 .tw-head ul {
   display: flex;
@@ -46,6 +92,7 @@
   padding: 0;
   margin-left: auto;
   list-style: none;
+  order: 2;
 }
 .tw-head li {
   display: flex;
@@ -71,6 +118,9 @@
   display: block;
   font-size: 13px;
 }
+.tw-head li small {
+  font-size: 12px;
+}
 .tw-body {
   display: grid;
   align-items: start;
@@ -90,22 +140,66 @@
   color: var(--ink);
   animation: tr-enter 0.55s var(--ease) both;
 }
-.tw-days,
-.tw-row {
-  display: grid;
-  gap: 6px;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-}
 .tw-days {
-  min-width: 0;
-  padding: 0 0 4px 30px;
-}
-.tw-days button {
   display: flex;
+}
+/* The numbers of the lessons stay while the days go by. */
+.tw-slots {
+  flex: none;
+  width: 30px;
+  padding-top: 34px;
+  color: var(--quiet);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+.tw-slots span {
+  display: block;
+  height: var(--tall);
+  margin-bottom: 3px;
+  line-height: var(--tall);
+}
+.tw-days,
+.tw-list {
+  /* Ten lessons and what is lent, all in one look, and taller where there is room. */
+  --tall: clamp(28px, (100 * var(--svh) - 418px) / 10, 44px);
+}
+.tw-days fieldset {
+  min-width: 0;
+  flex: 1;
+}
+.tw-line {
+  display: flex;
+  overflow: auto hidden;
+  /* Room for the ring around the lesson that is chosen. */
+  padding: 4px 0 4px 4px;
+  margin: -4px 0 -4px -4px;
+  scroll-padding-left: 4px;
+  cursor: grab;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+.tw-line[data-dragged='true'] {
+  cursor: grabbing;
+  scroll-snap-type: none;
+  user-select: none;
+}
+/* A piece of the next day tells that the line goes on. */
+.tw-line > div {
+  box-sizing: border-box;
+  flex: 0 0 calc(100% / (var(--in-sight) + 0.24));
+  padding-right: 6px;
+  scroll-snap-align: start;
+  transition: flex-basis 0.25s var(--ease);
+}
+.tw-date {
+  display: flex;
+  width: 100%;
   height: 30px;
   align-items: center;
   justify-content: center;
   gap: 6px;
+  margin-bottom: 4px;
   border-radius: 10px;
   color: #4a4e70;
   font-size: 13px;
@@ -114,60 +208,99 @@
     background-color 0.2s,
     color 0.2s;
 }
-.tw-days button:hover {
+.tw-date:hover {
   background: #eef0fa;
 }
-.tw-days b {
+.tw-date b {
   font-size: 15px;
   letter-spacing: -0.03em;
 }
-.tw-days small {
+.tw-date small {
+  overflow: hidden;
+  min-width: 0;
   color: var(--quiet);
   font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-.tw-days button[data-off='true'] {
-  opacity: 0.55;
+.tw-date[data-off='true'] {
+  color: #7d8099;
 }
-.tw-days button[data-today='true'] b {
+.tw-date:is([data-kind='feriado'], [data-kind='recesso'], [data-kind='evento']) small {
+  color: #a3232f;
+}
+.tw-date[data-kind='sabado'] {
+  background: #ffe6a6;
+  color: #4a3300;
+}
+.tw-date[data-kind='sabado'] small {
+  color: inherit;
+}
+.tw-date[data-today='true'] b {
   padding: 0 6px;
   border-radius: 99px;
   background: var(--crimson);
   color: #fff;
 }
-.tw-days button[aria-pressed='true'] {
+.tw-date[aria-pressed='true'] {
   background: #e7eaff;
   color: var(--navy);
   font-weight: 650;
 }
-.tw-row {
-  /* Ten lessons and what is lent, all in one look, and taller where there is room. */
-  --tall: clamp(28px, (100 * var(--svh) - 408px) / 10, 44px);
-
-  position: relative;
-  height: calc(var(--tall) + 3px);
-  padding-left: 30px;
+.tw-date[aria-pressed='true'][data-kind='sabado'] {
+  background: #ffd469;
+  color: #4a3300;
 }
-.tw-row > span {
-  position: absolute;
-  left: 2px;
-  color: var(--quiet);
-  font-size: 11.5px;
-  font-variant-numeric: tabular-nums;
-  line-height: var(--tall);
+.tw-date:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
 }
-.tw-row > div {
-  position: relative;
+/* The day that is open, where its name on the line is not enough to tell it. */
+.tw-told {
+  display: none;
+  padding: 7px 4px 0;
+  color: var(--ink);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.tw-told::first-letter {
+  text-transform: uppercase;
+}
+.tw-told b {
+  color: #a3232f;
+}
+/* In the place of the lessons the timetable does not have. */
+.tw-saturday {
+  display: grid;
+  align-content: center;
+  padding: 8px;
+  border-radius: 12px;
+  background: #fff3d3;
+  color: #4a3300;
+  font-size: 12.5px;
+  justify-items: center;
+  line-height: 1.35;
+  text-align: center;
+}
+.tw-saturday strong {
+  font-size: 14px;
+}
+.tw-line .tw-saturday {
+  height: calc(100% - 37px);
+}
+.tw-shift > div {
   height: var(--tall);
   border-radius: 9px;
+  margin-bottom: 3px;
   background: #f7f8fc;
   transition: background-color 0.3s;
 }
-.tw-row > div[data-day='true'] {
+[data-chosen='true'] > .tw-shift > div {
   background: #edf0fd;
 }
 .tw-shift + .tw-shift {
-  margin-top: 6px;
   padding-top: 7px;
+  margin-top: 6px;
   border-top: 1px dashed #d9dcec;
 }
 .tw-lesson {
@@ -567,11 +700,14 @@
   }
 }
 @media (min-width: 760px) and (max-width: 1100px) {
-  .tw-head ul,
-  .tw-days small,
+  .tw-head ul:not(.ty-legend),
+  .tw-date small,
   .tw-lesson time,
   .tw-lesson img {
     display: none;
+  }
+  .tw-told {
+    display: block;
   }
   .tw-lesson {
     padding-right: 8px;
@@ -584,23 +720,66 @@
   .tw-head {
     height: auto;
     flex-wrap: wrap;
-    gap: 6px 14px;
-    padding: 8px 4px;
+    gap: 2px 6px;
+    padding: 8px 4px 6px;
   }
   .tw-head .tr-letters {
     padding-bottom: 6px;
     font-size: 56px;
   }
-  .tw-head ul {
-    overflow-x: auto;
-    width: calc(100 * var(--vw));
+  .tw-tools {
+    align-self: center;
+    margin-left: auto;
+    order: 0;
+  }
+  .tr .tw-tools .button {
+    height: 40px;
+  }
+  /* The week, and beside it what closes next: one line, and the same height. */
+  .tw-week {
     flex: none;
-    padding: 0 12px;
-    margin: 0 -12px;
+    margin: 0 0 0 -8px;
+    order: 1;
+  }
+  .tr .tw-week > .button--icon-only {
+    width: 50px;
+    height: 50px;
+  }
+  .tr .tw-week .tw-span {
+    min-width: 0;
+    height: 50px;
+    padding: 0;
+  }
+  .tw-head ul:not(.ty-legend) {
+    overflow-x: auto;
+    min-width: 0;
+    flex: 1;
+    margin: 0;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
     scrollbar-width: none;
   }
-  .tw-head li {
-    flex: none;
+  .tw-head ul:not(.ty-legend) li {
+    box-sizing: border-box;
+    height: 50px;
+    flex: 0 0 100%;
+    gap: 8px;
+    padding: 0 8px;
+    scroll-snap-align: start;
+  }
+  /* A piece of the next one tells that there is more. */
+  .tw-head ul:not(.ty-legend) li:not(:only-child) {
+    flex-basis: calc(100% - 16px);
+  }
+  .tw-head ul:not(.ty-legend) li > span {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-height: 1.2;
+  }
+  .tw-head ul:not(.ty-legend) li strong {
+    display: inline;
   }
   .tw-body {
     grid-template-columns: minmax(0, 1fr);
@@ -608,21 +787,35 @@
   .tw-sheet {
     padding: 8px;
   }
-  .tw-days {
-    padding: 0;
-    gap: 4px;
+  .tw-line > div {
+    padding-right: 4px;
   }
-  .tw-days button {
+  .tw-date {
     display: grid;
     height: 58px;
     align-content: center;
     gap: 0;
     justify-items: center;
+    margin: 0;
     border-radius: 14px;
     line-height: 1.2;
   }
-  .tw-days b {
+  .tw-date b {
     font-size: 19px;
+  }
+  .tw-date small {
+    max-width: 100%;
+  }
+  .tw-told {
+    display: block;
+  }
+  .tw-sheet > .tw-saturday {
+    padding: 26px 16px;
+    margin-top: 8px;
+    font-size: 14.5px;
+  }
+  .tw-saturday strong {
+    font-size: 17px;
   }
   .tw-list {
     display: grid;
@@ -723,5 +916,11 @@
   }
   .tw-drawer .button {
     height: 44px;
+  }
+}
+/* The narrowest phones: the title gives way, and what is beside it stays there. */
+@media (max-width: 410px) {
+  .tw-head .tr-letters {
+    font-size: 50px;
   }
 }
