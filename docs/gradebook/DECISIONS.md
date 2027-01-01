@@ -4409,9 +4409,12 @@ de forma rápida." Muda a BN-DEC-193 nas esperas e em quem é para o robô.
 - **O que não muda nada acontece na hora:** abrir, mostrar, rolar e responder saem perto de meio segundo depois da última palavra, antes de
   ele saber se a fala acabou. Quem continua falando completa o mesmo pedido, que é refeito inteiro no lugar do primeiro.
 - **O que grava ou muda alguma coisa espera a frase inteira,** e continua pedindo a palavra ou o toque.
-- **No minuto depois de um pedido, na dúvida é para ele.** Só fica de fora o que é claramente com a turma. Passado esse minuto, vale a regra
-  antiga. O preço, medido em falas inventadas: das falas da sala, as que virariam pedido à IA passam de 4% para 17%; dos pedidos, os
-  ignorados caem de 9% para 2%.
+- **Tudo o que se ouve é para ele (BN-DEC-206):** "Ouvi…, mas não pareceu para mim" saiu. O que a página não entende vai à IA. "Sim",
+  "quero" e "pode" respondem ao que está perguntado na tela, enquanto estiver lá.
+- **O vermelho que enche o campo fica:** "a animação do vermelho preenchendo a tela para dar tempo de falar. Achei super bacana e
+  inteligente." Com a espera menor ele enche mais depressa, e termina junto com a ação.
+- **Pergunta sobre o que está na tela** se responde com o que ela mostra: "esse três é do terceiro trimestre mesmo?", "de onde saiu esse
+  21?", "por que tá vermelho?". O que for além disso vai à IA com a tela junto, pela turma e pelo número, sem nome.
 - **Ele segue a conversa:** "as notas dele", "e em Arte", "o próximo", "a primeira da lista", "mais", e "ele" é de quem se falou por último.
 - **Pedir de novo é porque não serviu:** em vez de repetir o mesmo texto, ele abre.
 - **"Não, era…", "não, eu pedi…", "não é isso"** são para ele: faz o certo, ou volta uma tela e pergunta.
