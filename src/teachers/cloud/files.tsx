@@ -106,8 +106,7 @@ function Thing({
       <button
         type="button"
         className="nv-check"
-        role="checkbox"
-        aria-checked={isChosen}
+        aria-pressed={isChosen}
         aria-label={`Escolher ${item.name}`}
         onClick={({ shiftKey }) => chosen.pick(item.id, { all: shiftKey })}
       >

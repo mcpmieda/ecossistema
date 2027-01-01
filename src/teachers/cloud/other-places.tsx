@@ -113,11 +113,8 @@ export function SharedPage({
       if (now) onOpen(now, from);
     } catch (cause) {
       const isGone = cause instanceof CloudError && cause.reason === 'gone';
-      onTell(
-        isGone
-          ? `${name}: quem enviou tirou ${isFolder ? 'a pasta' : 'o arquivo'} de lá.`
-          : whyOf(cause),
-      );
+      const what = isFolder ? 'a pasta' : 'o arquivo';
+      onTell(isGone ? `${name}: quem enviou tirou ${what} de lá.` : whyOf(cause));
     }
   };
   const take = async ({ id }: CloudSentV1) => {

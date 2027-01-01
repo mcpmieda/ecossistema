@@ -175,7 +175,9 @@ export function useUploads(onArrived: (into: CloudTrailV1, item: CloudItemV1) =>
   useEffect(() => {
     const told = (into: CloudTrailV1, item: CloudItemV1) => arrived.current(into, item);
     arrivals.add(told);
-    return () => void arrivals.delete(told);
+    return () => {
+      arrivals.delete(told);
+    };
   }, []);
   return { uploads, send, again, drop };
 }

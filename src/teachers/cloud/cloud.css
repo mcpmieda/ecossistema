@@ -319,7 +319,7 @@
   background: #fff;
   color: transparent;
 }
-.nv-check[aria-checked='true'] {
+.nv-check[aria-pressed='true'] {
   border-color: var(--accent);
   background: var(--accent);
   color: #fff;
@@ -786,6 +786,10 @@
     opacity: 0;
     transform: translateY(14px);
   }
+}
+/* Its place is of what the robot says, while it says something. */
+body:has(.ta-answer[data-on='true']) .nv-told {
+  display: none;
 }
 .nv-told button {
   display: flex;

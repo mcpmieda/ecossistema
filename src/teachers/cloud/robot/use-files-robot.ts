@@ -39,6 +39,7 @@ import { canWrite, editWords, NotReadable, readWords } from './words';
 export type Proposal = {
   readonly title: string;
   readonly lines: readonly {
+    readonly id: number;
     /** The cell, in a workbook. */
     readonly at?: string;
     readonly before: string | null;
@@ -66,6 +67,15 @@ const AT_MOST = {
 };
 const many = (items: readonly CloudItemV1[]) =>
   items.length === 1 ? items[0]!.name : `${items.length} itens`;
+const wordsOf = (name: string) => plainV1(name).trim().split(/\s+/u);
+/** Whoever has all of these words in their name. */
+const calledIn = (people: readonly CloudPersonV1[], name: string) => {
+  const words = wordsOf(name);
+  return people.filter((one) => {
+    const own = wordsOf(one.name);
+    return words.every((word) => own.includes(word));
+  });
+};
 /** As many lines of a change as are shown. */
 const SHOWN = 60;
 const REMEMBERED = 3;
@@ -185,33 +195,31 @@ export function useFilesRobot(files: Files): { proposal: Proposal | null; drop: 
       const was = new Map(read.find(({ name }) => name === item.name)?.lines);
       // What was read is what is changed: another one may have been saved meanwhile.
       const made = await editWords(item, await readContent(at, 'file'), edits);
-      const change = ({ at: place, text, after }: CloudEditV1) => ({
+      const change = ({ at: place, text, after }: CloudEditV1, id: number) => ({
+        id,
         ...(place.includes('!') && { at: place.split('!').at(-1)! }),
         before: after ? null : (was.get(place) ?? ''),
         after: text,
       });
       setProposal({ title: item.name, lines: edits.slice(0, SHOWN).map(change) });
-      return before(
-        `${line || `Muda ${edits.length === 1 ? 'uma linha' : `${edits.length} linhas`} de ${item.name}.`} Posso salvar?`,
-        'Sim, salvar',
-        cost,
-        async () => {
-          await writeOver(at, item.version, made, true);
-          return {
-            line: `${item.name}: salvo.`,
-            undo: {
-              label: 'Desfazer',
-              act: () =>
-                void readVersions(at)
-                  .then(
-                    ([, previous]) =>
-                      previous && ask({ operation: 'version', at, version: previous.id }),
-                  )
-                  .then(now.current.onChanged, now.current.onChanged),
-            },
-          };
-        },
-      );
+      const count = edits.length === 1 ? 'uma linha' : `${edits.length} linhas`;
+      const told = line || `Muda ${count} de ${item.name}.`;
+      return before(`${told} Posso salvar?`, 'Sim, salvar', cost, async () => {
+        await writeOver(at, item.version, made, true);
+        return {
+          line: `${item.name}: salvo.`,
+          undo: {
+            label: 'Desfazer',
+            act: () =>
+              void readVersions(at)
+                .then(
+                  ([, previous]) =>
+                    previous && ask({ operation: 'version', at, version: previous.id }),
+                )
+                .then(now.current.onChanged, now.current.onChanged),
+          },
+        };
+      });
     }
     /** A new file with what was dictated. */
     async function make(
@@ -233,7 +241,7 @@ export function useFilesRobot(files: Files): { proposal: Proposal | null; drop: 
       if (lines.length)
         setProposal({
           title: whole,
-          lines: lines.slice(0, SHOWN).map((after) => ({ before: null, after })),
+          lines: lines.slice(0, SHOWN).map((after, id) => ({ id, before: null, after })),
         });
       return before(`Criar ${whole} aqui. Posso?`, 'Sim, criar', cost, async () => {
         const item = await sendFile(
@@ -319,11 +327,7 @@ export function useFilesRobot(files: Files): { proposal: Proposal | null; drop: 
       trail: CloudTrailV1,
       cost: Cost,
     ): FilesAnswer {
-      const wordsOf = (name: string) => plainV1(name).trim().split(/\s+/u);
-      const people = (now.current.people ?? []).map((one) => ({ ...one, own: wordsOf(one.name) }));
-      const found = asked.map((name) =>
-        people.filter(({ own }) => wordsOf(name).every((word) => own.includes(word))),
-      );
+      const found = asked.map((name) => calledIn(now.current.people ?? [], name));
       const lost = asked[found.findIndex(({ length }) => length !== 1)];
       if (lost !== undefined)
         return cannot(`Não sei quem é ${lost}. Diga o nome e o sobrenome.`, cost);

@@ -105,7 +105,7 @@ function Problem({
 /** The teacher is told of what was just done, for some seconds, with the way back. */
 function Told({ done, onClose }: Readonly<{ done: Done; onClose: () => void }>) {
   return (
-    <p className="nv-told" role="status">
+    <output className="nv-told">
       {done.line}
       {done.undo ? (
         <button type="button" onClick={() => void done.undo!()}>
@@ -116,7 +116,7 @@ function Told({ done, onClose }: Readonly<{ done: Done; onClose: () => void }>) 
       <button type="button" aria-label="Fechar aviso" onClick={onClose}>
         <X size={15} aria-hidden="true" />
       </button>
-    </p>
+    </output>
   );
 }
 /** Behind the name of the page. It only moves as the page arrives. */

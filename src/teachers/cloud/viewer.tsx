@@ -122,9 +122,9 @@ function TextPage({ trail, item }: Readonly<{ trail: CloudTrailV1; item: CloudIt
 function Waiting({ item }: Readonly<{ item: CloudItemV1 }>) {
   const picture = pictureOf(item);
   return (
-    <div className="nv-waiting" role="status" aria-label="Abrindo">
+    <output className="nv-waiting" aria-label="Abrindo">
       {picture ? <img src={picture} alt="" /> : <KindPicture item={item} />}
-    </div>
+    </output>
   );
 }
 function Picture({ trail, item }: Readonly<{ trail: CloudTrailV1; item: CloudItemV1 }>) {
@@ -153,7 +153,7 @@ function Content({ trail, item }: Readonly<{ trail: CloudTrailV1; item: CloudIte
       return <Picture trail={trail} item={item} />;
     case 'video':
       return (
-        <video
+        <video // NOSONAR: a recording of the teacher's own, which has no captions to show.
           className="nv-picture"
           data-ready="true"
           src={contentOf(trail, 'show')}
@@ -165,7 +165,11 @@ function Content({ trail, item }: Readonly<{ trail: CloudTrailV1; item: CloudIte
       return (
         <div className="nv-nothere">
           <KindPicture item={item} />
-          <audio src={contentOf(trail, 'show')} controls autoPlay />
+          <audio // NOSONAR: as the video.
+            src={contentOf(trail, 'show')}
+            controls
+            autoPlay
+          />
         </div>
       );
     case 'pdf':

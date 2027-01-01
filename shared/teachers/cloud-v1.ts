@@ -14,12 +14,11 @@ export const CLOUD_AT_ONCE_V1 = 20;
 /** Microsoft turns into PDF only what is smaller than this. */
 export const CLOUD_PDF_BYTES_V1 = 2 * 1024 * 1024;
 
-/** Where a way down begins: the teacher's own folder, or something somebody sent them, by its id. */
-export type CloudStartV1 = string;
+/** Where a way down begins: this is the teacher's own folder, and anything else is the id of something sent to them. */
 export const CLOUD_MINE_V1 = 'minha';
 /** The way down to something: where it begins and the id of each folder on the way, the thing itself last. The
  * school reads the whole way again in each request and follows it only if each one is in the one before. */
-export type CloudTrailV1 = { readonly from: CloudStartV1; readonly ids: readonly string[] };
+export type CloudTrailV1 = { readonly from: string; readonly ids: readonly string[] };
 
 export type CloudItemV1 = {
   readonly id: string;

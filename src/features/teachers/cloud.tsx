@@ -87,8 +87,7 @@ const DID: Readonly<Record<CloudChangeLineV1['kind'], (line: CloudChangeLineV1) 
   drop: ({ name }) => `excluiu ${name}`,
   restore: ({ name }) => `restaurou ${name}`,
   erase: ({ name }) => `apagou ${name} de vez`,
-  send: ({ name, before, oid }) =>
-    `${oid ? `enviou ${name} a ${before}` : `mostrou ${name} a todos`}`,
+  send: ({ name, before, oid }) => (oid ? `enviou ${name} a ${before}` : `mostrou ${name} a todos`),
   unsend: ({ name }) => `parou de enviar ${name}`,
   version: ({ name }) => `voltou uma versão de ${name}`,
   write: ({ name }) => `mudou ${name}`,

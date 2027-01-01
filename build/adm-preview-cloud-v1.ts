@@ -92,7 +92,7 @@ export async function inventedCloudV1(make: typeof memoryDriveV1, pg: PGlite) {
     by?: string,
   ) => {
     const end = name.split('.').at(-1)!;
-    const title = name.slice(0, 20).replace(/&/gu, 'e');
+    const title = name.slice(0, 20).replaceAll('&', 'e');
     pictures.set(
       name,
       await firstPage(title, COLOURS[end] ?? '#4a4e70', end === 'pptx' || end === 'xlsx'),

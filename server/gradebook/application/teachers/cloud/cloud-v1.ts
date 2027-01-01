@@ -11,7 +11,7 @@ import {
 } from '../../../../../shared/teachers/cloud-v1';
 import { normalizeStudentNameV1 } from '../../../../../shared/student-identity/reconciliation-normalization-v1';
 import { seal, unseal } from '../../../../auth/sealed';
-import { yesV1 } from '../agenda-v1';
+import { textOrNullV1, yesV1 } from '../agenda-v1';
 import { cloudItemV1, type DriveItemV1 } from './drive-v1';
 import { ownerOfV1, type CloudEntryV1 } from './folders-v1';
 import { climbV1, CloudRefusedV1, followOneV1, followV1, type CloudBaseV1 } from './trail-v1';
@@ -51,8 +51,8 @@ export async function inBaseV1<Done>(
   if (!row) throw new CloudRefusedV1('gone');
   const item = String(row.item);
   if (row.de === null) return work({ ids: [], within: null, only: item, isReadOnly: true });
-  if (row.folder === null) throw new CloudRefusedV1('gone');
-  const folder = String(row.folder);
+  const folder = textOrNullV1(row.folder);
+  if (folder === null) throw new CloudRefusedV1('gone');
   const written = String(row.trilha);
   try {
     return await work(shareBaseV1(folder, written.split('/'), root));
@@ -236,13 +236,16 @@ export async function readBinV1({
 export const SENT_SQL_V1 = `SELECT e.id::text,e.item,e.nome,e.pasta::int AS is_folder,e.de::text,d.nome AS de_nome,e.para::text,
   p.nome AS para_nome,${isoSqlV1('e.em')} AS at FROM gradebook.nuvem_envio e
   LEFT JOIN gradebook.professor_conta d ON d.oid=e.de LEFT JOIN gradebook.professor_conta p ON p.oid=e.para`;
+/** One of the sides: nobody is the school. */
+const sideOf = (oid: unknown, name: unknown) =>
+  oid === null ? null : { oid: String(oid as string), name: String(name as string) };
 export const sentOfV1 = (row: Row): CloudSentV1 => ({
   id: String(row.id),
   item: String(row.item),
   name: String(row.nome),
   isFolder: yesV1(row.is_folder),
-  by: row.de === null ? null : { oid: String(row.de), name: String(row.de_nome) },
-  to: row.para === null ? null : { oid: String(row.para), name: String(row.para_nome) },
+  by: sideOf(row.de, row.de_nome),
+  to: sideOf(row.para, row.para_nome),
   at: String(row.at),
 });
 export async function readSharedV1({ database, oid, sends }: CloudEntryV1): Promise<CloudSharedV1> {

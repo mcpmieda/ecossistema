@@ -246,11 +246,8 @@ async function droppedV1(entry: CloudEntryV1, ids: readonly string[]) {
   const known = new Map(rows.map((row) => [String(row.item), row]));
   return followed.map(({ item }) => {
     const row = known.get(item.id);
-    return {
-      item,
-      name: row ? String(row.nome) : item.name,
-      way: row?.de ? String(row.de).split('/') : [],
-    };
+    const way = row ? String(row.de as string) : '';
+    return { item, name: row ? String(row.nome) : item.name, way: way ? way.split('/') : [] };
   });
 }
 
@@ -434,8 +431,7 @@ export async function uploadPartV1(
   bytes: Bytes,
 ): Promise<CloudAnswerV1> {
   const pass = await unseal<PassV1>(sealed, entry.env.SESSION_SECRET, 'cloud-upload');
-  if (!pass || pass.of !== ownerOfV1(entry) || pass.until < Date.now())
-    throw new CloudRefusedV1('gone');
+  if (pass?.of !== ownerOfV1(entry) || pass.until < Date.now()) throw new CloudRefusedV1('gone');
   const isWhole = bytes.length === CLOUD_PART_BYTES_V1 || from + bytes.length === pass.size;
   if (!isWhole || from % CLOUD_PART_BYTES_V1 || from + bytes.length > pass.size)
     throw new HttpError(400, 'Invalid request');

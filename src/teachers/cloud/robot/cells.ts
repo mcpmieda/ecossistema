@@ -82,7 +82,8 @@ function write(sheet: Document, at: string, text: string | null): CellProblem | 
   cell.replaceChildren();
   cell.removeAttribute('t');
   if (text === null || text === '') return null;
-  const number = NUMBER.test(text) ? text.replace(',', '.') : wasNumber ? serial(text) : null;
+  const day = wasNumber ? serial(text) : null;
+  const number = NUMBER.test(text) ? text.replace(',', '.') : day;
   if (number !== null) {
     const value = sheet.createElementNS(space, 'v');
     value.textContent = number;

@@ -36,7 +36,9 @@ export function UploadsTray({
   return (
     <aside className="nv-tray" aria-label="Envios">
       <header>
-        <strong role="status">{title}</strong>
+        <strong>
+          <output>{title}</output>
+        </strong>
         <button
           type="button"
           aria-label={isOver ? 'Fechar' : 'Parar tudo'}

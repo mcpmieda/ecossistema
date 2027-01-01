@@ -136,8 +136,10 @@ function marksV1(circles: readonly (readonly (PersonV1 & { name: string })[])[])
   };
   const markFor = (text: string, of: string) => {
     const person = placeIn(people, of);
-    const way = placeIn((written[person] ??= []), text);
-    return `{P${person + 1}${way ? `-${way + 1}` : ''}}`;
+    if (person === written.length) written.push([]);
+    const way = placeIn(written[person]!, text);
+    const mark = `P${person + 1}`;
+    return way ? `{${mark}-${way + 1}}` : `{${mark}}`;
   };
   const markOf = (name: string, who: readonly PersonV1[]) => markFor(name, keyOfV1(who));
   const withoutPrivate = (text: string) => text.replace(PRIVATE, (found) => markFor(found, found));

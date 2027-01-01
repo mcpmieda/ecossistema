@@ -47,7 +47,10 @@ export function memoryDriveV1(
     { into: string; name: string; id: string | null; parts: Bytes[]; clash: string }
   >();
   let made = 0;
-  const key = () => `INVENTADO${String((made += 1)).padStart(6, '0')}`;
+  const key = () => {
+    made += 1;
+    return `INVENTADO${String(made).padStart(6, '0')}`;
+  };
   const now = () => new Date().toISOString();
   const inside = (id: string | null) => [...things.values()].filter(({ parent }) => parent === id);
   const same = (parent: string | null, name: string, but?: string) =>

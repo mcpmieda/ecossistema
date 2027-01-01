@@ -37,7 +37,7 @@ export const WHY: Readonly<Record<CloudRefusalV1, string>> = {
   locked: 'Está aberto em algum programa. Feche e tente de novo.',
   changed: 'O arquivo mudou enquanto isso. Atualize e tente de novo.',
   gone: 'Não está mais aqui. Atualize a página.',
-  name: 'O nome não pode ter " * : < > ? / \\ | nem acabar com ponto.',
+  name: String.raw`O nome não pode ter " * : < > ? / \ | nem acabar com ponto.`,
   'inside-itself': 'Uma pasta não cabe dentro dela mesma.',
   'too-large': 'O arquivo é grande demais.',
   empty: 'O arquivo está vazio.',

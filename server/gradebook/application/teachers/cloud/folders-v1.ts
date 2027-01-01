@@ -208,7 +208,8 @@ export async function enterCloudV1(
     await mustBeOpenV1(tx, person, oid, found);
     return found!;
   });
-  if (row.nome === null) return { state: 'closed', reason: 'no-folder' };
+  const name = textOrNullV1(row.nome);
+  if (name === null) return { state: 'closed', reason: 'no-folder' };
   if (!yesV1(row.is_on) && !person.admin) return { state: 'closed', reason: 'off' };
   const drive = teachersDriveV1(env);
   const root = await rootOfV1(env, drive, textOrNullV1(row.root));
@@ -217,7 +218,7 @@ export async function enterCloudV1(
     textOrNullV1(row.folder) ??
     (await findFolderV1(env, drive, database, {
       oid,
-      name: String(row.nome),
+      name,
       root,
       isNew: yesV1(row.is_new),
     }));

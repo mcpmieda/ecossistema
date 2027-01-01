@@ -66,7 +66,14 @@ export async function linesOfPages(file: ArrayBuffer): Promise<Line[]> {
   );
 }
 
-const flat = (text: string) => text.replace(/\s*\n\s*/gu, ' ');
+const flat = (text: string) => {
+  const lines = text.split('\n');
+  if (lines.length === 1) return text;
+  return lines
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .join(' ');
+};
 /** From where to where, in the letters of before, something else is now. */
 type Change = { start: number; stop: number; put: string };
 /** More words than these in a paragraph, and it is changed as a whole. */
@@ -139,7 +146,7 @@ function replace(paragraph: Element, { start, stop, put }: Change): void {
   // What only goes in goes with the letters before it.
   const where =
     letters.find(({ from, to }) => start < to && start >= from && stop > start) ??
-    letters.filter(({ from }) => from <= start).at(-1) ??
+    [...letters].reverse().find(({ from }) => from <= start) ??
     letters[0]!;
   for (const piece of pieces) {
     const isCut = piece.from < stop && piece.to > start;
@@ -176,12 +183,12 @@ function runLike(paragraph: Element, like: Element | null, text: string): Elemen
 function under(paragraph: Element, text: string): Element {
   const next = paragraph.cloneNode(false) as Element;
   // The mark that tells one paragraph from another is of that one.
-  for (const { name } of [...next.attributes])
-    if (/paraId|textId/u.test(name)) next.removeAttribute(name);
+  const marks = [...next.attributes].filter(({ name }) => /paraId|textId/u.test(name));
+  for (const { name } of marks) next.removeAttribute(name);
   const looks = [...paragraph.children].find(({ localName }) => localName === 'pPr');
   if (looks) {
     const own = looks.cloneNode(true) as Element;
-    for (const section of [...own.getElementsByTagNameNS('*', 'sectPr')]) section.remove();
+    [...own.getElementsByTagNameNS('*', 'sectPr')].forEach((section) => section.remove());
     next.appendChild(own);
   }
   const like = [...paragraph.getElementsByTagNameNS('*', 'r')].at(-1) ?? null;

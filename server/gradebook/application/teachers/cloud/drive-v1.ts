@@ -154,6 +154,30 @@ const PART_MS = 90_000;
 /** How long the beginning of a content is waited for; it then comes at the pace of whoever reads it. */
 const OPENING_MS = 30_000;
 
+/** What was read, or null when there is nothing with that id. */
+function foundV1<Body>({ status, body }: ToldV1<Body>): Body | null {
+  if (status === 200 && body) return body;
+  if (status === 404 || status === 400) return null;
+  throw new GraphError(status, crypto.randomUUID());
+}
+/** Straight to Microsoft's own address of something: with no account in the request. */
+async function atAddressV1(address: string, init: RequestInit, wait: number): Promise<Response> {
+  // Only the beginning is waited for: a large content takes as long as whoever reads it.
+  const late = new AbortController();
+  const timer = setTimeout(() => late.abort(), wait);
+  try {
+    return await fetch(ownAddressV1(address), {
+      ...init,
+      redirect: 'manual',
+      signal: late.signal,
+    });
+  } catch {
+    throw new GraphError(503, crypto.randomUUID());
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /** Which drive the site has does not change. */
 const drives = new Map<string, string>();
 
@@ -215,17 +239,13 @@ export function graphDriveV1(env: RuntimeEnv, siteId: string): TeachersDriveV1 {
     }
     return all.map((index) => told.get(index) ?? { status: 503 });
   }
-  /** What was read, or null when there is nothing with that id. */
-  function foundV1<Body>({ status, body }: ToldV1<Body>): Body | null {
-    if (status === 200 && body) return body;
-    if (status === 404 || status === 400) return null;
-    throw new GraphError(status, crypto.randomUUID());
-  }
   async function restOfV1(first: PageV1 | null): Promise<{ items: DriveItemV1[]; isCut: boolean }> {
     const items: DriveItemV1[] = [];
     const id = await driveV1();
     let page = first;
-    for (let read = 1; page; read += 1) {
+    let read = 0;
+    while (page) {
+      read += 1;
       items.push(...(page.value ?? []).flatMap((item) => driveItemV1(item, id) ?? []));
       const next = page['@odata.nextLink'];
       if (!next) break;
@@ -237,23 +257,6 @@ export function graphDriveV1(env: RuntimeEnv, siteId: string): TeachersDriveV1 {
   const insideV1 = async (id: string): Promise<AskV1> => ({
     url: `${await atV1(id)}/children?$select=${FIELDS}&$top=1000`,
   });
-  /** Straight to Microsoft's own address of something: with no account in the request. */
-  async function atAddressV1(address: string, init: RequestInit, wait: number): Promise<Response> {
-    // Only the beginning is waited for: a large content takes as long as whoever reads it.
-    const late = new AbortController();
-    const timer = setTimeout(() => late.abort(), wait);
-    try {
-      return await fetch(ownAddressV1(address), {
-        ...init,
-        redirect: 'manual',
-        signal: late.signal,
-      });
-    } catch {
-      throw new GraphError(503, crypto.randomUUID());
-    } finally {
-      clearTimeout(timer);
-    }
-  }
   /** What a request of Graph answers with an address to: the content itself. */
   async function throughV1(path: string): Promise<Response> {
     const token = await getGraphToken(env);

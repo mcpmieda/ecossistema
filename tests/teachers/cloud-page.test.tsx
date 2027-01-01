@@ -268,7 +268,7 @@ it('finds by the name in every folder, and says where each one is', async () => 
 });
 
 it('moves with the keys, and never out of sight of why it could not', async () => {
-  fireEvent.click(screen.getByRole('checkbox', { name: 'Escolher Lista.docx' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Escolher Lista.docx' }));
   fireEvent.keyDown(window, { key: 'x', ctrlKey: true });
   press(/^Provas/u);
   await screen.findByText('Prova do 7A.docx');

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import type {
   CloudFolderV1,
   CloudItemV1,
@@ -149,7 +149,7 @@ const TOGETHER = 18;
 const GATHER_MS = 90;
 /** Asks for the pictures of what comes into sight. */
 export function usePictures(trail: CloudTrailV1 | null) {
-  const [, redraw] = useState(0);
+  const [, redraw] = useReducer((count: number) => count + 1, 0);
   const waiting = useRef(new Map<string, CloudItemV1>());
   const timer = useRef(0);
   const at = useRef(trail);
@@ -172,7 +172,7 @@ export function usePictures(trail: CloudTrailV1 | null) {
         const picture = found[item.id];
         if (picture) pictures.set(pictureKey(item), picture);
       }
-      redraw((count) => count + 1);
+      redraw();
     } catch {
       // Each one keeps the drawing of what it is.
     }
