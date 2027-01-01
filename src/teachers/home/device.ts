@@ -26,3 +26,6 @@ export const keepIn = (store: Storage | null, name: string, value: string): void
 export const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 /** A finger cannot rest over something to hold it: what the teacher chooses with one stays. */
 export const FINGER = matchMedia('(hover: none)');
+/** The browser was asked to spend little: what nobody asked for does not come. */
+export const savesData = () =>
+  (navigator as { connection?: { saveData?: boolean } }).connection?.saveData === true;

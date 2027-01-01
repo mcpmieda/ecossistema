@@ -3,6 +3,7 @@ import { School, X } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { bringPhotos } from '../photo';
 import { SCHOOL, type SchoolClass } from '../school';
+import { savesData } from './device';
 import { go, type Tab } from './pages';
 import { desksOf, roomOn, type ClassPlan } from './plans';
 import type { Flying } from './school-map';
@@ -152,7 +153,7 @@ export function useSchoolFlight({
     const isOfAll = tab === 'hoje' || tab === 'resposta';
     if (!(isOfAll || tab === 'sala' || tab === 'escola') || flying) return;
     // Whoever asked the browser to spend little gets it when it is asked for.
-    if ((navigator as { connection?: { saveData?: boolean } }).connection?.saveData) return;
+    if (savesData()) return;
     const others = new Map<number, ClassPlan>();
     if (!isOfAll)
       for (const one of classes) {

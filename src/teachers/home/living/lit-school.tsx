@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { SchoolPicture, type Light } from '../../school-picture';
+import { savesData } from '../device';
 import { bringSchool } from '../school-flight';
 
 /** The points it is drawn with: twice the room it has on a large screen. */
@@ -13,7 +14,7 @@ export function LitSchool({ light, room }: Readonly<{ light: Light; room: number
   /** Where the sign of the room is, in parts of the picture. */
   const [sign, setSign] = useState<readonly [x: number, y: number] | null>(null);
   useEffect(() => {
-    if (room === undefined) return;
+    if (room === undefined || savesData()) return;
     let isGone = false;
     bringSchool()
       .then(({ takeSchool }) =>
