@@ -69,7 +69,7 @@ import type { Here, Undo } from './history-undo';
 import { recoveryTerm, type KeeperState, type Place } from './keeper';
 import { useClearOfKeyboard } from './keyboard';
 import { LessonPage } from './lesson/lesson-page';
-import { useLesson } from './lesson/use-lesson';
+import { useLesson, type Lesson } from './lesson/use-lesson';
 import { LivingPage, useTermAsked } from './living/page';
 import { fromTop, pageBack } from './moves';
 import { offerAt } from './offers';
@@ -274,6 +274,8 @@ function StudentDrawer({
   );
 }
 
+/** What was written for a lesson is a document too: the robot is small over it. */
+const isOnSheet = (tab: Tab, { sheet }: Lesson) => tab === 'folha' && sheet.length > 0;
 /** The assessment that is typed one student at a time, where that is done and while the class takes grades. */
 const typedOf = (isHere: boolean, here: ClassTerm, group: SchoolClass, id: string | null) =>
   isHere && takesGrades(here, group)
@@ -592,8 +594,7 @@ export function HomePortal({
   const listed = [students, gone].find((list) => list.some(({ id }) => id === openId));
   const student = listed?.find(({ id }) => id === openId);
   /** On a phone it is over the whole page, the robot's box too. */
-  /** What was written for a lesson is a document too: the robot is small over it. */
-  const isOverSheet = tab === 'folha' && lesson.sheet.length > 0;
+  const isOverSheet = isOnSheet(tab, lesson);
   const isOverCard = phone && !typing && student !== undefined && !past.length && changing === null;
   const studentPanel = student ? (
     <StudentCards
