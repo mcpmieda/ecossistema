@@ -1,6 +1,6 @@
 import { Fragment, useState } from 'react';
 import { ListBox, Select } from '@heroui/react';
-import { DoorOpen, School, TriangleAlert } from 'lucide-react';
+import { Armchair, DoorOpen, School, TriangleAlert } from 'lucide-react';
 import { compareSourceSubjectPresentationV1 } from '../../../shared/gradebook-contracts/source/subject-abbreviations-v1';
 import {
   GODPARENTS_MOST_V1,
@@ -71,7 +71,7 @@ function Godparents({ group }: Readonly<{ group: SchoolClassV1 }>) {
   };
   return (
     <Select
-      className="tpanel-pick tpanel-godparents"
+      className="tpanel-pick"
       aria-label={`Padrinhos do ${group.code}`}
       selectionMode="multiple"
       value={[...chosen]}
@@ -187,18 +187,17 @@ export function ClassesSection() {
         icon={School}
         title="Turmas"
         count={shifts.reduce((many, { classes }) => many + classes.length, 0)}
-        note="Só os padrinhos, até três por turma, mudam os alunos de lugar no Mapa de Sala. Sem padrinho, ninguém muda. Até a primeira mudança, a ordem é a alfabética."
       >
         <div className="tpanel-grid">
           <DeskTableV1
             label="Turmas"
             region="Salas e professores de cada turma"
-            columns={['Turma', 'Sala', 'Padrinhos', ...subjects]}
+            columns={['Turma', 'Sala', ...subjects]}
           >
             {shifts.map(({ shift, classes }) => (
               <Fragment key={shift}>
                 <tr className="table__row tpanel-shift">
-                  <th scope="colgroup" colSpan={subjects.length + 3} className="table__cell">
+                  <th scope="colgroup" colSpan={subjects.length + 2} className="table__cell">
                     <strong>{SHIFTS[shift]}</strong>
                   </th>
                 </tr>
@@ -221,9 +220,6 @@ export function ClassesSection() {
                         }
                       />
                     </td>
-                    <td className="table__cell">
-                      <Godparents group={item} />
-                    </td>
                     {subjects.map((subject) => (
                       <td key={subject} className="table__cell">
                         <OfferCell offer={item.offers.find((offer) => offer.subject === subject)} />
@@ -235,6 +231,22 @@ export function ClassesSection() {
             ))}
           </DeskTableV1>
         </div>
+      </DeskCardV1>
+      <DeskCardV1
+        icon={Armchair}
+        title="Padrinhos de turma"
+        note="Até três por turma. Só eles mudam os alunos de lugar no Mapa de Sala; sem padrinho, ninguém muda. Até a primeira mudança, vale a ordem alfabética."
+      >
+        <ul className="tpanel-godparents">
+          {shifts
+            .flatMap(({ classes }) => classes)
+            .map((item) => (
+              <li key={item.id}>
+                <strong>{item.code}</strong>
+                <Godparents group={item} />
+              </li>
+            ))}
+        </ul>
       </DeskCardV1>
     </DeskV1>
   );
