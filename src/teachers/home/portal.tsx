@@ -81,7 +81,7 @@ import { Today } from './today';
 import { MainBar, Tabs, useBarsHeight } from './top-bar';
 import { UNSENT, useGrades, type Tell } from './use-grades';
 import { useWayOut } from './way-out';
-import { agendaNow, lessonIn, nextLesson, Week } from './week';
+import { agendaNow, inAgenda, lessonIn, nextLesson, Week } from './week';
 import './home.css';
 
 /** Brought when somebody goes there. */
@@ -267,7 +267,8 @@ export function HomePortal({
       setLens(to.lens ?? 'todos');
       setStudentId(to.student ?? null);
       const lesson = to.lessons && lessonIn(to.lessons);
-      if (to.lessons) setAgenda((at) => ({ lesson: lesson ?? at.lesson, day: to.lessons!.day }));
+      if (to.lessons)
+        setAgenda((at) => ({ lesson: lesson ?? at.lesson, day: inAgenda(to.lessons!.day) }));
       if (!to.page || to.page === tab) return;
       coming.current = to.student ?? null;
       if (tab === 'escola' && to.page === 'sala' && !to.lens) flight.enter(classOf(to.group));

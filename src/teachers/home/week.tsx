@@ -97,13 +97,17 @@ const placeIn = (days: readonly string[], day: string) => {
   const at = days.findIndex((one) => one >= day);
   return at < 0 ? days.length - 1 : at;
 };
+/** The day of the agenda for one of the year: a Sunday has none, and it is the Monday. */
+export function inAgenda(day: string): string {
+  const days = agendaDays();
+  return days[placeIn(days, day)]!;
+}
 /** What is chosen in the agenda: a day and the lesson beside it, when there is one. */
 export type AgendaAt = { day: string; lesson?: Place | undefined };
 /** It opens on the next lesson or, without one, on today; in the year that is over, on its last day. */
 export function agendaNow(now: number): AgendaAt {
   const lesson = nextLesson(now);
-  const days = agendaDays();
-  return { day: lesson?.day ?? days[placeIn(days, TODAY)]!, lesson };
+  return { day: lesson?.day ?? inAgenda(TODAY), lesson };
 }
 /** As many classes as are named one by one. */
 const FEW_CLASSES = 4;
