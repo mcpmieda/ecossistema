@@ -62,7 +62,7 @@ export function isToSave(text: string, isSpoken: boolean, known: Known, now: Wai
   const does = now.isOther ? CONFIRMS : SAVES;
   if (!wordsIn(text).some((word) => does.has(word)) || isHeld(text)) return false;
   const { said, isLost } = listener({ ...known, inSight: true }, isSpoken).listen(text);
-  const names = (said.masked.match(NAMED) ?? []).flatMap((name) => name.split('|'));
+  const names = [...said.masked.matchAll(NAMED)].flatMap(([name]) => name.split('|'));
   const isOther = said.isSaid && !now.labels.includes(said.named?.label ?? '');
   if (isLost || isOther || said.isOfSeveral) return false;
   // Of a name that is of two, one of them is enough: nobody else waits.
