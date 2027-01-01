@@ -477,18 +477,24 @@ describe('a name as the microphone writes it', () => {
   /** Of the 9A, in sight, and of the 6A. */
   const HERE = ['Walisson Prado', 'Mikael Lima', 'Ruan Reis', 'Tales Moura', 'Thalles Prado'];
   const THERE = ['Alisson Reis', 'Juan Moura', 'Michel Lima'];
-  const seen = (heard: string, how: 'heard' | 'else' = 'heard') => {
+  const seen = (
+    heard: string,
+    how: 'heard' | 'else' | 'typed' = 'heard',
+    { here: own = HERE, there: others = THERE, inSight = true } = {},
+  ) => {
     const [there, here] = [SCHOOL.classes[0]!, SCHOOL.classes.find(({ label }) => label === '9A')!];
     const peopleOf = (names: string[]) =>
       names.map((name, at) => ({ ...there.students[at]!, id: name, number: at + 1, name }));
-    const others = Object.fromEntries(SCHOOL.classes.map(({ id }) => [id, []]));
-    const grades = { ...others, [there.id]: peopleOf(THERE), [here.id]: peopleOf(HERE) };
-    const at = { ...known, group: here, grades };
+    const nobody = Object.fromEntries(SCHOOL.classes.map(({ id }) => [id, []]));
+    const grades = { ...nobody, [there.id]: peopleOf(others), [here.id]: peopleOf(own) };
+    const at = { ...known, group: here, grades, inSight };
     const { is, choices, alone, near } = hear([heard], how, at, { last: null });
     const { did, reading } = alone;
+    const cards = typeof reading === 'object' ? reading?.cards : undefined;
     const marks = typeof reading === 'object' ? reading?.marks : undefined;
     const doubts = typeof reading === 'object' ? reading?.doubts : undefined;
-    return { is, choices, who: did?.do === 'student' ? did.who : (marks ?? []), doubts, near };
+    const who = did?.do === 'student' ? did.who : (marks ?? []);
+    return { is, choices, who, doubts, near, did, cards, isRead: alone.isRead };
   };
   it('is first of who is in the class in sight, and then of another one', () => {
     const { is, choices } = seen('Como está o Alisson?');
@@ -516,12 +522,63 @@ describe('a name as the microphone writes it', () => {
     expect(seen('Tales tirou 8').doubts).toEqual([{ numbers: [4, 5], value: 8 }]);
     // Also when only one of them was touched.
     const [choice] = seen('Pales tirou 8').choices;
-    expect(choice).toMatchObject({ label: 'Tales', how: 'heard' });
+    expect(choice).toMatchObject({ label: 'Tales ou Thalles', how: 'heard' });
     expect(seen(choice!.says).doubts).toEqual([{ numbers: [4, 5], value: 8 }]);
   });
   it('is of nobody any more once the teacher says that it is something else', () => {
     const { who, near, choices } = seen('Alisson tirou 8', 'else');
     expect({ who, choices }).toEqual({ who: [], choices: [] });
     expect(near).not.toContain('Walisson');
+  });
+  /** With a W, a KS and an N at the end, one that is said as it is not written, and two that are nearly one. */
+  const HARD = [
+    'Wadikson Prado',
+    'Hamilson Lima',
+    'Valdemi Reis',
+    'Valdemir Moura',
+    'Eduardo Reis',
+  ];
+  const hard = (heard: string, how: 'heard' | 'typed' = 'heard') =>
+    seen(heard, how, { here: HARD, there: ['Mikaelly Prado', 'Gislan Reis'] });
+  it.each([
+    // The W is said as a V and as a U, the KS is written as an X, and nobody hears where it ends.
+    ['me fala sobre o adixo', 1],
+    ['como está o Vadikson?', 1],
+    ['Uadiquisson', 1],
+    // An H that is blown.
+    ['me mostra o Ramilson', 2],
+  ])('is who is there, by each way the name is said: %s', (heard, number) =>
+    expect(hard(heard)).toMatchObject({ is: 'sure', who: [`{9A:${number}}`] }),
+  );
+  it('is of both, when nobody hears the difference', () => {
+    expect(hard('como está o Valdemir?').who).toEqual(['{9A:3}|{9A:4}']);
+    expect(hard('Valdemir tirou 8').doubts).toEqual([{ numbers: [3, 4], value: 8 }]);
+    // Typed, it is who was written.
+    expect(hard('Valdemir tirou 8', 'typed').who).toEqual([{ number: 4, value: 8 }]);
+  });
+  it('is asked about when it is only near, or may be a girl of almost the same name', () => {
+    const labels = (heard: string) => hard(heard).choices.map(({ label }) => label);
+    expect(labels('me fala sobre o Vadinho')[0]).toBe('Wadikson');
+    expect(labels('Eduarda tirou 8')).toEqual(['Eduardo']);
+    // Who is not in the class is told apart by the one they are in.
+    expect(labels('me fala sobre a Mirraeli')).toEqual(['Mikaelly, 6A']);
+  });
+  it.each([
+    'o mundo tirou 8',
+    'me fala sobre o projetor',
+    'como está a série?',
+    'o oitavo tirou 8',
+  ])('is nobody in what is no name: %s', (heard) => expect(hard(heard).choices).toEqual([]));
+  it('has the grade of a name of two classes, once the teacher says which', () => {
+    const two = { here: ['Gislan Reis'], there: ['Ana Prado', 'Gislan Lima'], inSight: false };
+    for (const how of ['typed', 'heard'] as const) {
+      const { did, cards, isRead } = seen('Gislan tirou 8 na prova', how, two);
+      expect(did).toMatchObject({ do: 'grade', marks: [{ who: '{6A:2}|{9A:1}', value: 8 }] });
+      expect(isRead).toBe(true);
+      expect(cards!.map(({ who }) => who)).toEqual(['{6A:2}', '{9A:1}']);
+    }
+    // With anything that is not understood, it is not taken.
+    expect(seen('Gislan tirou 8 e meio a mais', 'typed', two)).toMatchObject({ isRead: false });
+    expect(seen('Gislan e Ana tiraram 8', 'typed', two)).toMatchObject({ isRead: false });
   });
 });

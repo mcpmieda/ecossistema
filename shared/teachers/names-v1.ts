@@ -23,6 +23,13 @@ const soundsOf = (word: string): string[] =>
   [...new Set([word, word.replaceAll('ch', 'k')])].map((one) =>
     soundOfV1(one.replaceAll('w', 'v')).replace(/aN$/u, 'a'),
   );
+/** What nobody hears the difference of in a name: an "e" and an "i", the "u" and the "v" of a W, and what closes it,
+ * as in "Valdemi" and "Valdemir", "Davi" and "David", "Sibelly" and "Sibelyn". */
+const looseOf = (sound: string) =>
+  sound
+    .replaceAll('e', 'i')
+    .replace(/^u(?=[ai])/u, 'v')
+    .replace(/(?<=..)[Nrd]$/u, '');
 /** A shorter word is too often another one; the microphone writes "Ian" for whoever is a Yan. */
 const SOUNDS_FROM = { typed: 4, heard: 3 };
 /** Words that everybody says: they sound like names, "ele" like Eli and "caiu" like Caio, and are of nobody
@@ -49,9 +56,9 @@ const COMMON = new Set(
   numero numeros maior menor melhor pior maiores menores melhores piores alto alta baixo baixa acima abaixo primeiro primeira
   segundo segunda terceiro terceira ultimo ultima proximo proxima gente pessoal menino menina meninos meninas filho filha pai
   mae cara coisa coisas vez vezes jeito lado lugar parte resto analise lista tabela mapa escola nome nomes boa bom boas bons
-  certo certa errado errada diretor diretora coordenador coordenadora secretaria conselho reuniao boletim tela vale rua lua`.split(
-    /\s+/u,
-  ),
+  certo certa errado errada diretor diretora coordenador coordenadora secretaria conselho reuniao boletim tela vale rua lua
+  mundo serie aba pagina projetor video recuperacao calcular calcula cancelar cancela reprovar reprova aprovar aprova decidir
+  decidiu comparar compara`.split(/\s+/u),
 );
 /** Whether a word is one that everybody says. */
 export const isCommonV1 = (word: string) => COMMON.has(plainV1(word));
@@ -62,7 +69,10 @@ const ORDINARY = new Set(
 
 /** A word, or a name, as it is written and as it is heard. */
 type WordV1 = { word: string; sounds: readonly string[] };
-const wordV1 = (word: string): WordV1 => ({ word, sounds: soundsOf(word) });
+const wordV1 = (word: string, heard: boolean): WordV1 => ({
+  word,
+  sounds: heard ? soundsOf(word).map(looseOf) : soundsOf(word),
+});
 type SaidV1 = WordV1 & { isSmall: boolean; index: number; end: number };
 /** The names of some people in what is said: whoever the one that begins at a word may be of, and the
  * last word of it. */
@@ -74,7 +84,7 @@ function finderV1<Named extends NamedV1>(students: readonly Named[], heard: bool
         // As the words of the request: "D'Ávila" is said "Ávila".
         .split(/[^a-z]+/u)
         .filter((word) => word.length > 1 && !LINKS.has(word))
-        .map(wordV1),
+        .map((word) => wordV1(word, heard)),
     }))
     .filter(({ names }) => names.length > 0);
   type Person = (typeof people)[number];
@@ -169,7 +179,7 @@ export function maskerV1<Named extends NamedV1>(
   /** The same words come again in each way a request may be read. */
   const known = new Map<string, WordV1>();
   const read = (word: string): WordV1 => {
-    const own = known.get(word) ?? wordV1(plainV1(word));
+    const own = known.get(word) ?? wordV1(plainV1(word), heard);
     known.set(word, own);
     return own;
   };

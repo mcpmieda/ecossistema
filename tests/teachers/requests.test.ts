@@ -83,6 +83,20 @@ describe('who a request is about', () => {
     expect(withoutNames('Sofia tirou 8', two)).toBe('#5 tirou 8');
     expect(withoutNames('Sofia tirou 8', two, { heard: true })).toBe('#5|#6 tirou 8');
     expect(withoutNames('Sofia Lima tirou 8', two, { heard: true })).toBe('#6 tirou 8');
+    // Nor does anybody hear how a name ends, an "e" from an "i" or a W from a U or a V.
+    const ends = [
+      student(1, 'Davi Reis'),
+      student(2, 'Sibelyn Lima'),
+      student(3, 'Wanderley Prado'),
+    ];
+    for (const [said, number] of [
+      ['David', 1],
+      ['Sibely', 2],
+      ['Uanderlei', 3],
+      ['Vanderlei', 3],
+    ])
+      expect(withoutNames(`${said} tirou 8`, ends, { heard: true })).toBe(`#${number} tirou 8`);
+    expect(withoutNames('David tirou 8', ends)).toBe('David tirou 8');
     // Nothing of a name is left behind for being written another way.
     expect(withoutNames('João Vitor tirou 8', two)).toBe('#7 tirou 8');
   });

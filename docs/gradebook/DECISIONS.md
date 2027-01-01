@@ -4382,6 +4382,19 @@ Muda a BN-DEC-193, que dizia que ele não fala.
 - **Bateria do GitHub:** o PostgreSQL de teste passa da porta 55432 para a 15432. A antiga estava na faixa que o sistema sorteia para outros
   programas, e às vezes já vinha ocupada. Nenhum teste mudou.
 
+## BN-DEC-203 - O robô entende os nomes falados pelo som, e pergunta na dúvida
+
+**Responsável, 01/01/2027:** "Veja os nomes dos nossos alunos e faça um treino falando a pronúncia correta para ver o que o navegador entende.
+E faça uma adaptação." E sobre o W: "nem sempre o W vai ter som de V, já que W se fala U também."
+
+- **Regra de som, nunca lista de nomes:** letra de dois sons vale nos dois (W, X, CH, H do começo, Y), e ninguém ouve como o nome termina.
+- **Nome trocado é pior que nome não entendido.** Dois parecidos, o robô pergunta qual; só um pouco parecido vira botão para tocar, e nunca
+  aluno escolhido sozinho.
+- **Quem está na tela vem primeiro;** quem é de outra turma aparece com a turma ao lado.
+- **Nota de um nome que existe em duas turmas** pergunta qual, sem ir à IA.
+- **O treino usa os nomes reais só no computador da escola:** nenhum nome de aluno entra no código, nos testes nem no GitHub. Ao ouvir, vai ao
+  navegador só o nome solto.
+
 ## BN-DEC-204 - O botão "Ano" no Portal do Professor
 
 **Responsável, 01/01/2027,** com o print dos três trimestres no alto do portal: "Construir aqui um botão de 'ano' que vê o ano todo por
