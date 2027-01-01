@@ -13,6 +13,8 @@ export type DropOn = (target: CloudItemV1) => {
   onDrop: (event: DragEvent) => void;
 };
 type Shared = Readonly<{
+  /** All the teachers put things in the folder: each one says who did. */
+  isOfAll: boolean;
   chosen: Chosen;
   onOpen: (item: CloudItemV1) => void;
   /** Its options, at the button that asked for them. */
@@ -28,6 +30,7 @@ const HOLD_MS = 420;
 
 function Thing({
   item,
+  isOfAll,
   chosen,
   onOpen,
   onMenu,
@@ -64,6 +67,8 @@ function Thing({
     else onOpen(item);
   };
   const isFolder = item.kind === 'folder';
+  const size = isFolder ? countText(item.children) : sizeText(item.size);
+  const by = isOfAll && item.canChange ? 'Você' : personText(item.changedBy ?? '');
   return (
     <li
       ref={box}
@@ -95,13 +100,13 @@ function Thing({
         <span className="nv-name-of">
           <strong>{item.name}</strong>
           <small>
-            {isFolder ? countText(item.children) : sizeText(item.size)}
+            {isOfAll && by && (item.canChange || !isFolder) ? by : size}
             <i>{whenText(item.changedAt)}</i>
           </small>
         </span>
         <span className="nv-when">{whenText(item.changedAt)}</span>
-        <span className="nv-by">{item.changedBy ? personText(item.changedBy) : ''}</span>
-        <span className="nv-size">{isFolder ? countText(item.children) : sizeText(item.size)}</span>
+        <span className="nv-by">{by}</span>
+        <span className="nv-size">{size}</span>
       </button>
       <button
         type="button"

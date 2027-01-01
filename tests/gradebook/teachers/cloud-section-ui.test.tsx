@@ -54,7 +54,7 @@ beforeEach(() => {
     root: folder('raiz', 'PASTA DOS PROFESSORES'),
     teachers: [
       { ...none, oid: 'helena', folder: folder('p-helena', 'HELENA'), isShared: false, dropped: 3 },
-      { ...none, oid: 'paulo', suggested: 'p-paulo' },
+      { ...none, oid: 'paulo', suggested: { id: 'p-paulo', isOnly: true } },
       { ...none, oid: 'paula' },
     ],
     loose: [folder('p-paulo', 'PAULO'), folder('p-ana', 'ANA')],
@@ -104,7 +104,7 @@ it('has the folder of each teacher, whether the account opens it, and what was d
   // Of a folder that may be of somebody it is said too, and why Microsoft does not say it.
   expect((await rowOf('Paulo Nunes')).textContent).toContain('Não sei');
   expect((await rowOf('Paula Reis')).textContent).not.toContain('Não sei');
-  const why = screen.getByText(/não deixa ver com quem/u);
+  const why = screen.getByText(/não disse com quem/u);
   expect([why.dataset.answer, why.textContent!.includes('403')]).toEqual(['403', false]);
   const changes = screen.getByRole('region', { name: 'O que mudou' });
   expect(changes.textContent).toContain('Secretaria Inventada, na pasta de Helena Duarte');
@@ -119,7 +119,12 @@ it('links a folder that was suggested with a press, and all of them with one', a
     expect(sent).toEqual([{ operation: 'link', oid: 'paulo', folder: 'p-paulo' }]),
   );
   await user.click(button('Confirmar a sugerida'));
-  await waitFor(() => expect(sent[1]).toEqual({ operation: 'link-suggested' }));
+  await waitFor(() =>
+    expect(sent[1]).toEqual({
+      operation: 'link-suggested',
+      pairs: [{ oid: 'paulo', folder: 'p-paulo' }],
+    }),
+  );
 });
 
 it('asks before who has a folder gets another, or none', async () => {

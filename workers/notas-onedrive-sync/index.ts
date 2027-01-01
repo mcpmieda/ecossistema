@@ -48,6 +48,8 @@ import type {
   ReadResultV1,
   SchoolDayWindowV1,
 } from '../../server/gradebook/onedrive-sync/sync-rules-v1';
+import { emptyOldBinsV1 } from '../../server/gradebook/application/teachers/cloud/bin-v1';
+import { graphDriveV1 } from '../../server/gradebook/application/teachers/cloud/drive-v1';
 import { prepareTeacherWorkbookV1 } from '../../server/gradebook/onedrive-sync/teacher-workbook-preparation-v1';
 import { WriteQueueDeadlineErrorV1 } from '../../server/gradebook/onedrive-sync/write-prepared-v1';
 import {
@@ -55,7 +57,11 @@ import {
   type BackupBucketV1,
   type PortalBackupBindingV1,
 } from '../../server/backup/run-backup-v1';
-import { createGradebookPostgresDatabaseV1 } from '../../server/gradebook/persistence/postgres/postgres-database-v1';
+import {
+  createGradebookPostgresDatabaseV1,
+  prodDbConnectionStringV1,
+} from '../../server/gradebook/persistence/postgres/postgres-database-v1';
+import { schoolClockOfV1 } from '../../shared/locale-format-v1';
 
 export { NotasSyncCoordinatorV1 };
 
@@ -64,8 +70,9 @@ export { NotasSyncCoordinatorV1 };
  * writes what changed, through the same import, Auditoria and persistence as the browser.
  *
  * - `POST /graph/notificacoes`: Graph change notifications; a valid one wakes the coordinator.
- * - cron (every minute): safety-net delta, nightly full check and webhook renewal; and, from 3h on,
- *   the copy of the school's data and photos to R2 (`COPIA`, see runBackupV1).
+ * - cron (every minute): safety-net delta, nightly full check and webhook renewal; from 3h on, the
+ *   copy of the school's data and photos to R2 (`COPIA`, see runBackupV1); and, once a night, what is
+ *   old in the bin of the teachers' portal goes to the one of Microsoft (emptyBinsV1).
  * - `NotasSyncAdminV1.handle`: the admin panel, reached only through the Pages service binding
  *   after the admin session is checked there. No public route operates the sync.
  * - `POST /ler` (Bearer `NOTAS_SYNC_READ_TOKEN`): one read, requested by the coordinator through
@@ -565,6 +572,34 @@ export async function runPortalScheduledV1(
   }
 }
 
+const BINS_V1 = { hour: 3, minute: 50 };
+/** The bin of the teachers' portal (BN-DEC-195), once a night. shortcut: what fails waits for the next one. */
+export async function emptyBinsV1(
+  env: NotasSyncEnvV1,
+  scheduledTime: number,
+): Promise<number | 'not-now' | 'failed'> {
+  const { seconds } = schoolClockOfV1(scheduledTime);
+  if (Math.floor(seconds / 60) !== BINS_V1.hour * 60 + BINS_V1.minute) return 'not-now';
+  try {
+    const database = await createGradebookPostgresDatabaseV1(prodDbConnectionStringV1(env) ?? '', {
+      maximumConnections: 1,
+    });
+    try {
+      const drive = graphDriveV1(env, env.NOTAS_SITE_ID);
+      const gone = await emptyOldBinsV1(drive, database, env.GRAPH_CLIENT_ID);
+      if (gone) console.log(JSON.stringify({ event: 'teachers-cloud-bins-emptied', gone }));
+      return gone;
+    } finally {
+      await database.close();
+    }
+  } catch (cause) {
+    console.error(
+      JSON.stringify({ event: 'teachers-cloud-bins-failed', error: String(cause).slice(0, 200) }),
+    );
+    return 'failed';
+  }
+}
+
 export default {
   async fetch(request, env, ctx) {
     const { pathname } = new URL(request.url);
@@ -591,5 +626,6 @@ export default {
       );
     ctx.waitUntil(runPortalScheduledV1(env, controller.scheduledTime));
     ctx.waitUntil(runBackupV1(env, controller.scheduledTime));
+    ctx.waitUntil(emptyBinsV1(env, controller.scheduledTime));
   },
 } satisfies ExportedHandler<NotasSyncEnvV1>;

@@ -79,6 +79,12 @@ function changeOf(row: Row): ClassChangeV1 {
       return { ...common, kind: 'seats', before: read<'mapa'>(row.antes) };
     case 'sala':
       return { ...common, kind: 'room', ...both<'sala', number>(({ sala }) => sala) };
+    case 'padrinho':
+      return {
+        ...common,
+        kind: 'godparents',
+        ...both<'padrinho', readonly string[]>(({ nomes }) => nomes),
+      };
   }
 }
 

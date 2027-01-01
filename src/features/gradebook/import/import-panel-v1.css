@@ -212,13 +212,6 @@
   width: 100%;
 }
 
-/* An iPhone zooms in on a field whose text is smaller than this. */
-@media (pointer: coarse) {
-  .import-select {
-    font-size: 1rem;
-  }
-}
-
 .import-form .button {
   height: 1.7rem;
   min-height: 0;

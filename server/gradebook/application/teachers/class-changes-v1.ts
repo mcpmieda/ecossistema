@@ -20,6 +20,8 @@ export type ClassFactsV1 = {
   /** Who sits where, as `mapa_sala`. */
   mapa: readonly (string | null)[];
   sala: { sala: number };
+  /** The godparents, by their names. */
+  padrinho: { nomes: readonly string[] };
 };
 type ChangeV1 = {
   [Kind in keyof ClassFactsV1]: {

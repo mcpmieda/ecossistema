@@ -55,11 +55,15 @@ const WHY: Readonly<Partial<Record<CloudRefusalV1, string>>> = {
 };
 const AWAY = 'O OneDrive não respondeu.';
 class CloudPanelError extends Error {}
-async function ask<Answer>(query = '', change?: CloudPanelChangeV1): Promise<Answer> {
+async function ask<Answer>(
+  query = '',
+  change?: CloudPanelChangeV1,
+  patience = 40_000,
+): Promise<Answer> {
   const response = await fetch(`${TEACHERS_CLOUD_PANEL_PATH_V1}${query}`, {
     credentials: 'same-origin',
     cache: 'no-store',
-    signal: AbortSignal.timeout(40_000),
+    signal: AbortSignal.timeout(patience),
     ...(change && {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -78,22 +82,25 @@ type CloudValue = {
   change: (change: CloudPanelChangeV1) => Promise<boolean>;
 };
 
+/** Where it went, when it was to a folder of everybody. */
+const into = ({ before }: CloudChangeLineV1) => (before ? ` em ${before}` : '');
 /** What a change did, as the history tells it. */
 const DID: Readonly<Record<CloudChangeLineV1['kind'], (line: CloudChangeLineV1) => string>> = {
-  folder: ({ name }) => `criou a pasta ${name}`,
-  upload: ({ name }) => `enviou ${name}`,
+  folder: (line) => `criou a pasta ${line.name}${into(line)}`,
+  upload: (line) => `enviou ${line.name}${into(line)}`,
   rename: ({ name, before }) => `mudou o nome de ${before} para ${name}`,
   move: ({ name }) => `moveu ${name}`,
-  copy: ({ name }) => `copiou ${name}`,
+  copy: (line) => `copiou ${line.name}${into(line)}`,
   drop: ({ name }) => `excluiu ${name}`,
   restore: ({ name }) => `restaurou ${name}`,
   erase: ({ name }) => `apagou ${name} de vez`,
   send: ({ name, before, oid }) => (oid ? `enviou ${name} a ${before}` : `mostrou ${name} a todos`),
   unsend: ({ name }) => `parou de enviar ${name}`,
   version: ({ name }) => `voltou uma versão de ${name}`,
-  write: ({ name }) => `mudou ${name}`,
+  write: (line) => `mudou ${line.name}${into(line)}`,
   link: ({ name }) => `ligou a pasta ${name}`,
   unlink: () => 'desligou a pasta',
+  found: ({ name }) => `ligou sozinho a pasta ${name}`,
 };
 
 /** A folder of the OneDrive, found by going into the ones there are. */
@@ -111,19 +118,21 @@ function PickFolder({
   const [way, setWay] = useState<readonly CloudFolderOfV1[]>([]);
   const [folders, setFolders] = useState<readonly CloudFolderOfV1[] | null>(null);
   const [why, setWhy] = useState<string | null>(null);
+  /** How many times it was asked again. */
+  const [turn, setTurn] = useState(0);
   const here = way.at(-1);
   useEffect(() => {
     let isOld = false;
     setFolders(null);
     setWhy(null);
-    ask<CloudPickV1>(`?pastas=${here?.id ?? ''}`).then(
+    ask<CloudPickV1>(`?pastas=${here?.id ?? ''}`, undefined, 15_000).then(
       (found) => isOld || setFolders(found.folders),
       (cause: unknown) => isOld || setWhy(whyOf(cause)),
     );
     return () => {
       isOld = true;
     };
-  }, [here?.id]);
+  }, [here?.id, turn]);
   return (
     <Modal.Backdrop isOpen onOpenChange={(open) => open || onClose()}>
       <Modal.Container size="sm" placement="center">
@@ -149,7 +158,10 @@ function PickFolder({
                 </button>
               ))}
             </nav>
-            <ul className="tcloud-folders" aria-busy={!folders}>
+            <ul className="tcloud-folders" aria-busy={!folders && !why}>
+              {folders || why
+                ? null
+                : [1, 2, 3, 4, 5].map((line) => <li key={line} className="tcloud-coming" />)}
               {folders?.map((folder) => (
                 <li key={folder.id}>
                   <button type="button" onClick={() => setWay([...way, folder])}>
@@ -162,7 +174,14 @@ function PickFolder({
               {folders?.length === 0 ? (
                 <li className="tpanel-note">Nenhuma pasta aqui dentro.</li>
               ) : null}
-              {why ? <li className="tpanel-note">{why}</li> : null}
+              {why ? (
+                <li className="tpanel-note">
+                  <p>{why}</p>
+                  <Button size="sm" variant="secondary" onPress={() => setTurn(turn + 1)}>
+                    Tentar de novo
+                  </Button>
+                </li>
+              ) : null}
             </ul>
           </Modal.Body>
           <Modal.Footer>
@@ -317,7 +336,7 @@ function TeacherLine({
   if (!account) return null;
   const { folder, suggested, oid, dropped } = teacher;
   const isStill = isBusy || !cloud.root;
-  const guess = cloud.loose.find(({ id }) => id === suggested);
+  const guess = cloud.loose.find(({ id }) => id === suggested?.id);
   const link = (to: string | null) => void change({ operation: 'link', oid, folder: to });
   const items = [...(folder ? [folder, { id: NONE, name: 'Nenhuma' }] : []), ...cloud.loose].map(
     ({ id, name }) => ({ id, name }),
@@ -410,14 +429,14 @@ type Counted = Readonly<Record<Shown, readonly CloudTeacherV1[]>>;
 
 const counted = new Intl.NumberFormat('pt-BR');
 /** What the OneDrive shares with each account has to be looked for once, thing by thing: it goes on while the page is
- * open, and from where it was when somebody comes back. */
+ * open, and by itself from where it was when somebody comes back. */
 function Search({
   index,
   isBusy,
   change,
 }: Readonly<{ index: CloudIndexV1 }> & Pick<CloudValue, 'isBusy' | 'change'>) {
-  const [isOn, setOn] = useState(false);
   const { read, shared, next } = index;
+  const [isOn, setOn] = useState(read > 0 && next !== null);
   useEffect(() => {
     if (!isOn || isBusy) return;
     if (next === null) return setOn(false);
@@ -571,7 +590,9 @@ function Teachers({
   teachers,
   suggested,
   ...value
-}: Readonly<{ teachers: readonly CloudTeacherV1[]; suggested: number }> & CloudValue) {
+}: Readonly<{ teachers: readonly CloudTeacherV1[]; suggested: readonly CloudTeacherV1[] }> &
+  CloudValue) {
+  const pairs = suggested.map((one) => ({ oid: one.oid, folder: one.suggested!.id }));
   return (
     <DeskCardV1
       icon={Cloud}
@@ -579,13 +600,13 @@ function Teachers({
       count={teachers.length}
       reading={value.isBusy}
       actions={
-        suggested ? (
+        pairs.length ? (
           <Button
             size="sm"
             isDisabled={value.isBusy}
-            onPress={() => void value.change({ operation: 'link-suggested' })}
+            onPress={() => void value.change({ operation: 'link-suggested', pairs })}
           >
-            {suggested === 1 ? 'Confirmar a sugerida' : `Confirmar as ${suggested} sugeridas`}
+            {pairs.length === 1 ? 'Confirmar a sugerida' : `Confirmar as ${pairs.length} sugeridas`}
           </Button>
         ) : null
       }
@@ -593,8 +614,7 @@ function Teachers({
       {value.cloud.unread === null ? null : (
         // What it answered is for who looks after the system.
         <p className="tpanel-note" data-answer={value.cloud.unread}>
-          A Microsoft não deixa ver com quem as pastas estão compartilhadas. Por isso nenhuma se
-          liga sozinha: confirme cada uma.
+          A Microsoft não disse com quem algumas pastas estão compartilhadas.
         </p>
       )}
       {teachers.length ? (
@@ -620,7 +640,7 @@ function Teachers({
   );
 }
 
-/** The folders every teacher sees in Compartilhados, to read and to copy from. */
+/** The folders every teacher sees in Compartilhados, where they also put things. */
 function ForAll({
   cloud: { school, root },
   isBusy,
@@ -749,12 +769,11 @@ export function CloudSection() {
         />
       }
     >
-      {problem}
       <Stats lists={lists} loose={cloud.loose.length} />
       <Teachers
         {...value}
         teachers={lists[shown]}
-        suggested={without.filter(({ suggested }) => suggested).length}
+        suggested={without.filter(({ suggested }) => suggested?.isOnly)}
       />
       <div className="tpanel-two">
         <ForAll {...value} onPick={() => setPicking('give')} />
@@ -784,9 +803,11 @@ export function CloudSection() {
           onClose={() => setGiving(null)}
         >
           Todos os professores vão ver, baixar e copiar tudo o que está nessa pasta e nas de dentro
-          dela. Ninguém muda nada nela.
+          dela, e também enviar arquivos e criar pastas. Cada um só muda e exclui o que ele mesmo
+          enviou pelo portal.
         </Confirm>
       ) : null}
+      {problem ? <div className="tcloud-problem">{problem}</div> : null}
     </DeskV1>
   );
 }
