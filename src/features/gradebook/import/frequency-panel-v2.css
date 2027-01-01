@@ -112,13 +112,6 @@
   font-weight: 400;
 }
 
-/* An iPhone zooms in on a field whose text is smaller than this. */
-@media (pointer: coarse) {
-  .frequency-form :is(input, textarea) {
-    font-size: 1rem;
-  }
-}
-
 /* ---- The agenda: each day a line with a stroke at each collection ---- */
 .frequency-week {
   overflow: hidden;

@@ -38,6 +38,7 @@ export function FolderBar({
   trail,
   way,
   top,
+  isOpen,
   chosen,
   options,
   held,
@@ -52,6 +53,8 @@ export function FolderBar({
   way: readonly CloudStepV1[];
   /** The name of where the way begins. */
   top: string;
+  /** Whether the teacher puts things in it. */
+  isOpen: boolean;
   chosen: Chosen;
   /** Of what is chosen. */
   options: readonly (readonly Option[])[];
@@ -94,10 +97,14 @@ export function FolderBar({
           onStep={(ids) =>
             isOwn || ids.length ? goInto({ ...trail, ids }) : goTo({ at: 'shared' })
           }
-          stepProps={(ids) => (isOwn ? landing.on({ ...trail, ids }, ids.at(-1) ?? 'top') : {})}
+          stepProps={(ids) =>
+            isOpen && (isOwn || ids.length)
+              ? landing.on({ ...trail, ids }, ids.at(-1) ?? 'top')
+              : {}
+          }
         />
       </nav>
-      {held && isOwn ? (
+      {held && isOpen ? (
         <Button size="sm" variant="secondary" onPress={onPaste}>
           <ClipboardPaste size={15} aria-hidden="true" />
           Colar {many(held)}
@@ -163,13 +170,13 @@ export function Found({
   );
 }
 
-/** A folder with nothing in it: what to do, when it is the teacher's. */
+/** A folder with nothing in it: what to do, when the teacher puts things there. */
 export function NothingHere({
-  isOwn,
+  isOpen,
   phone,
   onChoose,
-}: Readonly<{ isOwn: boolean; phone: boolean; onChoose: () => void }>) {
-  if (!isOwn) return <Empty title="Esta pasta está vazia." />;
+}: Readonly<{ isOpen: boolean; phone: boolean; onChoose: () => void }>) {
+  if (!isOpen) return <Empty title="Esta pasta está vazia." />;
   return (
     <Empty title="Nada aqui ainda." about={phone ? undefined : 'Arraste arquivos para cá.'}>
       <Button onPress={onChoose}>

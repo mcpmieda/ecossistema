@@ -60,6 +60,8 @@ export type Reading = {
   marks: { number: number; value: Mark }[];
   /** The names that are of more than one student, and the grade waiting for one of them. */
   doubts: { numbers: number[]; value: Mark }[];
+  /** Who waits for a grade no more, each by the numbers the name may be of. */
+  outs?: readonly (readonly number[])[];
   found: { number: number; text: string }[];
   /** Where in the grades of whoever answers that is: an assessment, by its id, `total` or `absences`. Nothing
    * when it is of another trimester than the one in sight. */

@@ -68,9 +68,11 @@ function gradesRead(action: ActionV1<'grade'>, known: Known, named: SchoolClass 
     throw new Unanswered(`Não achei “${called}” no ${term.name} do ${nameOf(target)}.`);
   const numbersOf = ({ found }: (typeof people)[number]) =>
     found.map(({ student }) => student.number);
-  const each = people.map((one, at) => {
+  const outs = people.filter((_, at) => marks[at]!.value === 'tirar').map(numbersOf);
+  const each = people.flatMap((one, at) => {
     const { value } = marks[at]!;
-    return { numbers: numbersOf(one), value: value === 'apagar' ? null : value };
+    if (value === 'tirar') return [];
+    return [{ numbers: numbersOf(one), value: value === 'apagar' ? null : value }];
   });
   const given = {
     marks: each
@@ -94,6 +96,7 @@ function gradesRead(action: ActionV1<'grade'>, known: Known, named: SchoolClass 
         .map(({ number }) => ({ number, value: rest })),
     ],
     doubts: given.doubts,
+    outs,
   };
 }
 function openRead({ page, class: name, term, lens }: ActionV1<'open'>, known: Known): Told {

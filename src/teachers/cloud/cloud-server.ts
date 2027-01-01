@@ -18,6 +18,7 @@ import {
   type CloudSharedV1,
   type CloudTrailV1,
   type CloudVersionV1,
+  type CloudWholeV1,
 } from '../../../shared/teachers/cloud-v1';
 import { inThisYearV1 } from '../../shared/test-year/test-year-v1';
 import { inPlaceOf } from '../server';
@@ -31,8 +32,11 @@ export const under = ({ from, ids }: CloudTrailV1, ...more: string[]): CloudTrai
 export const keyOf = ({ from, ids }: CloudTrailV1) => [from, ...ids].join('/');
 export const isMine = ({ from }: CloudTrailV1) => from === CLOUD_MINE_V1;
 
+/** What the school refuses, or there is no folder of the teacher to read anything from. */
+export type Why = CloudRefusalV1 | 'closed';
 /** Why something was not done, in plain words. */
-export const WHY: Readonly<Record<CloudRefusalV1, string>> = {
+export const WHY: Readonly<Record<Why, string>> = {
+  closed: 'Sua pasta ainda não chegou.',
   taken: 'Já existe outro com esse nome aqui.',
   locked: 'Está aberto em algum programa. Feche e tente de novo.',
   changed: 'O arquivo mudou enquanto isso. Atualize e tente de novo.',
@@ -43,12 +47,13 @@ export const WHY: Readonly<Record<CloudRefusalV1, string>> = {
   empty: 'O arquivo está vazio.',
   full: 'O OneDrive da escola está cheio. Avise a secretaria.',
   'read-only': 'É de outra pessoa: dá para ver, baixar e copiar.',
+  'has-others': 'Há arquivos de outras pessoas nessa pasta. Você muda só os seus.',
   off: 'A secretaria deixou isso desligado.',
   away: 'O OneDrive não respondeu. Tente de novo.',
 };
 /** The cloud did not take the request, and why. */
 export class CloudError extends Error {
-  constructor(readonly reason: CloudRefusalV1) {
+  constructor(readonly reason: Why) {
     super(reason);
   }
 }
@@ -97,10 +102,19 @@ async function post<Answer>(body: object, what: Record<string, string> = {}): Pr
 
 export const readFolder = (trail: CloudTrailV1) =>
   read<CloudFolderV1 | CloudClosedV1>(trailIn(trail));
-export const readBin = () => read<readonly CloudDroppedV1[]>({ lixeira: '1' });
-export const readShared = () => read<CloudSharedV1>({ enviados: '1' });
+/** What there is only with a folder: without one, the school answers that there is none. */
+async function readOpen<Answer extends object>(what: Record<string, string>): Promise<Answer> {
+  const answer = await read<Answer | CloudClosedV1>(what);
+  if ('state' in answer) throw new CloudError('closed');
+  return answer;
+}
+export const readBin = () => readOpen<readonly CloudDroppedV1[]>({ lixeira: '1' });
+export const readShared = () => readOpen<CloudSharedV1>({ enviados: '1' });
 export const readVersions = (trail: CloudTrailV1) =>
   read<readonly CloudVersionV1[]>({ ...trailIn(trail), versoes: '1' });
+/** How much there is in a folder and in the ones in it. */
+export const readWhole = (trail: CloudTrailV1) =>
+  read<CloudWholeV1>({ ...trailIn(trail), inteira: '1' });
 export const readPictures = (trail: CloudTrailV1, ids: readonly string[]) =>
   read<CloudPicturesV1>({ ...trailIn(trail), imagens: ids.join(',') });
 export const search = (at: CloudTrailV1, text: string, next: string | null) =>
@@ -116,9 +130,11 @@ export async function change(request: CloudRequestV1) {
 /** What the teacher wants of their files, as Claude reads it. */
 export const askRobot = (asked: CloudAskV1) => post<CloudOrderedV1>(asked, { robo: '1' });
 
-/** Where the content of a file is, for the page to show or for the browser to save. */
-export const contentOf = (trail: CloudTrailV1, how: 'file' | 'show' | 'pdf' | 'picture' = 'file') =>
-  addressOf(TEACHERS_CLOUD_FILE_PATH_V1, { ...trailIn(trail), como: how });
+/** Where the content of a file is, for the page to show or for the browser to save, or all of a folder (`zip`). */
+export const contentOf = (
+  trail: CloudTrailV1,
+  how: 'file' | 'show' | 'pdf' | 'picture' | 'zip' = 'file',
+) => addressOf(TEACHERS_CLOUD_FILE_PATH_V1, { ...trailIn(trail), como: how });
 export async function readContent(
   trail: CloudTrailV1,
   how: 'file' | 'pdf',
@@ -133,9 +149,9 @@ export async function readContent(
   return response.arrayBuffer();
 }
 /** The browser saves it, as any other download. */
-export function save(trail: CloudTrailV1, name: string): void {
+export function save(trail: CloudTrailV1, name: string, how: 'file' | 'zip' = 'file'): void {
   const link = document.createElement('a');
-  link.href = contentOf(trail);
+  link.href = contentOf(trail, how);
   link.download = name;
   link.click();
 }
