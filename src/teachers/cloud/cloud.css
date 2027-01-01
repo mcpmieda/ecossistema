@@ -1,0 +1,1384 @@
+/*
+ * The Nuvem: the name of the page over a sky on the wall, and under it a sheet with the files. What can be done
+ * with something is in its own menu (page-menu.css).
+ */
+.nv {
+  position: relative;
+  display: flex;
+  max-width: 1600px;
+  min-height: calc(100 * var(--svh) - var(--bars, 50px));
+  box-sizing: border-box;
+  flex-direction: column;
+  padding: 0 20px 96px;
+  margin: 0 auto;
+  color: #fff;
+}
+.nv-head {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  height: 92px;
+  align-items: center;
+  gap: 14px;
+}
+.nv-head > .tr-letters {
+  margin-right: 8px;
+  font-size: 74px;
+}
+.nv-head > :not(.nv-sky) {
+  position: relative;
+}
+/* From side to side of the window, as the wall. */
+.nv-sky {
+  position: absolute;
+  z-index: -1;
+  top: -4px;
+  left: 50%;
+  width: calc(100 * var(--vw));
+  height: 150px;
+  pointer-events: none;
+  transform: translateX(-50%);
+}
+.nv-sky g {
+  fill: #5563e0;
+  opacity: 0.34;
+  animation: nv-drift 1.4s var(--ease) both;
+}
+.nv-sky g + g {
+  fill: #8f9bff;
+  opacity: 0.22;
+  animation-delay: 0.1s;
+}
+@keyframes nv-drift {
+  from {
+    opacity: 0;
+    transform: translate(-40px, 30px);
+  }
+}
+
+/* Glass on the wall; the one in use is white. */
+.nv-places.tp-choices {
+  flex-wrap: nowrap;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+}
+.nv-places .toggle-button {
+  --toggle-button-bg: rgb(255 255 255 / 0.13);
+  --toggle-button-bg-hover: rgb(255 255 255 / 0.24);
+  --toggle-button-bg-pressed: rgb(255 255 255 / 0.3);
+  --toggle-button-bg-selected: #fff;
+  --toggle-button-bg-selected-hover: #fff;
+  --toggle-button-bg-selected-pressed: #fff;
+  --toggle-button-fg: #fff;
+  --toggle-button-fg-selected: var(--navy);
+
+  height: 36px;
+  padding-inline: 15px;
+  border-radius: 99px;
+  font-size: 13.5px;
+  white-space: nowrap;
+}
+.nv-places .toggle-button:not([data-selected='true']) {
+  box-shadow: none;
+}
+.nv-search {
+  width: 250px;
+  margin-left: auto;
+}
+.nv-search .search-field__group {
+  --field-placeholder: rgb(255 255 255 / 0.72);
+
+  height: 36px;
+  border: 0;
+  border-radius: 99px;
+  background: var(--glass);
+  box-shadow: none;
+  color: #fff;
+}
+.nv-search .search-field__group:is(:hover, :focus-within) {
+  background: var(--glass-lit);
+}
+.nv-search .search-field__group:focus-within {
+  box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / 0.7);
+}
+.nv-search .search-field__input:focus-visible {
+  outline: none;
+}
+.nv-make {
+  display: flex;
+  gap: 8px;
+}
+.nv-make .button {
+  height: 38px;
+  border-radius: 99px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.nv-make .nv-new {
+  background: var(--glass);
+  color: #fff;
+}
+.nv-make .nv-new:hover {
+  background: var(--glass-lit);
+}
+.nv-make .nv-send {
+  background: #fff;
+  color: var(--navy);
+}
+.nv-make .nv-send:hover {
+  background: #e7eaff;
+}
+
+/* The sheet, before the sky. */
+.nv-folder {
+  position: relative;
+  z-index: 2;
+  min-height: 360px;
+  box-sizing: border-box;
+  flex: 1;
+  padding: 8px 18px 22px;
+  border-radius: 22px;
+  background: #fff;
+  box-shadow: 0 24px 60px -24px rgb(6 8 40 / 0.75);
+  color: var(--ink);
+  animation: tr-enter 0.55s var(--ease) both;
+}
+.nv[data-over='true'] .nv-folder {
+  box-shadow:
+    0 0 0 3px #aab4ff,
+    0 24px 60px -24px rgb(6 8 40 / 0.75);
+}
+.nv-bar {
+  position: sticky;
+  z-index: 3;
+  top: var(--bars, 50px);
+  display: flex;
+  min-height: 46px;
+  align-items: center;
+  gap: 6px;
+  margin: 0 -6px 6px;
+  background: rgb(255 255 255 / 0.96);
+}
+.nv-bar > p {
+  flex: 1;
+  margin: 0 6px;
+  color: var(--quiet);
+  font-size: 13.5px;
+}
+.nv-way {
+  min-width: 0;
+  flex: 1;
+}
+.nv-steps {
+  display: flex;
+  overflow-x: auto;
+  align-items: center;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+  scrollbar-width: none;
+}
+.nv-steps li {
+  display: flex;
+  flex: none;
+  align-items: center;
+}
+.nv-steps li + li::before {
+  width: 6px;
+  height: 6px;
+  border: solid #9a9fc0;
+  border-width: 1.5px 1.5px 0 0;
+  margin: 0 3px 0 1px;
+  content: '';
+  transform: rotate(45deg);
+}
+.nv-steps button {
+  display: flex;
+  max-width: 19rem;
+  height: 32px;
+  align-items: center;
+  gap: 6px;
+  padding: 0 9px;
+  border-radius: 10px;
+  color: var(--quiet);
+  font-size: 14px;
+  font-weight: 500;
+}
+.nv-steps button:hover {
+  background: #eef0fa;
+  color: var(--ink);
+}
+.nv-steps button[aria-current] {
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 650;
+}
+.nv-chosen {
+  display: flex;
+  overflow-x: auto;
+  min-width: 0;
+  flex: 1;
+  align-items: center;
+  gap: 2px;
+  padding: 3px 6px;
+  border-radius: 14px;
+  background: var(--navy);
+  color: #fff;
+  animation: th-rise 0.25s var(--ease) both;
+  scrollbar-width: none;
+}
+.nv-chosen strong {
+  margin: 0 10px 0 2px;
+  font-size: 13.5px;
+  white-space: nowrap;
+}
+.nv-chosen button {
+  display: flex;
+  height: 34px;
+  flex: none;
+  align-items: center;
+  gap: 7px;
+  padding: 0 10px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.nv-chosen button:hover {
+  background: rgb(255 255 255 / 0.18);
+}
+
+/* What is in the folder. */
+.nv-things ul {
+  display: grid;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.nv-things ul + ul {
+  margin-top: 18px;
+}
+.nv-thing {
+  position: relative;
+  min-width: 0;
+  border-radius: 16px;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.nv-press {
+  width: 100%;
+  color: inherit;
+  text-align: left;
+}
+.nv-name-of {
+  display: block;
+  min-width: 0;
+}
+.nv-name-of strong {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 13.5px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.3;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+}
+.nv-name-of small {
+  display: block;
+  overflow: hidden;
+  margin-top: 1px;
+  color: var(--quiet);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.nv-name-of small i {
+  font-style: normal;
+}
+.nv-name-of small i::before {
+  margin: 0 5px;
+  content: '·';
+}
+.nv-check,
+.nv-more {
+  position: absolute;
+  z-index: 1;
+  display: grid;
+  border-radius: 99px;
+  opacity: 0;
+  place-items: center;
+  transition: opacity 0.15s;
+}
+.nv-check {
+  width: 22px;
+  height: 22px;
+  border: 1.5px solid #aab0d0;
+  background: #fff;
+  color: transparent;
+}
+.nv-check[aria-checked='true'] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #fff;
+}
+/* A finger reaches it, whatever its size. */
+.nv-check::after,
+.nv-more::after {
+  position: absolute;
+  content: '';
+  inset: -9px;
+}
+.nv-more {
+  width: 30px;
+  height: 30px;
+  background: #fff;
+  color: #4a4e70;
+}
+.nv-more:hover {
+  background: #e3e6f6;
+}
+.nv-thing:is(:hover, :focus-within, [data-chosen='true']) :is(.nv-check, .nv-more),
+.nv-things:has([data-chosen='true']) .nv-check {
+  opacity: 1;
+}
+
+.nv-things[data-look='tiles'] ul[data-of='files'] {
+  gap: 14px 12px;
+  grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+}
+.nv-things[data-look='tiles'] ul[data-of='folders'] {
+  gap: 8px 10px;
+  grid-template-columns: repeat(auto-fill, minmax(226px, 1fr));
+}
+.nv-things[data-look='tiles'] :is(.nv-when, .nv-by, .nv-size) {
+  display: none;
+}
+.nv-things[data-look='tiles'] .nv-thing[data-folder='false'] {
+  padding: 6px 6px 9px;
+  transition: background-color 0.15s;
+}
+.nv-thing[data-folder='false'] .nv-face {
+  position: relative;
+  display: grid;
+  overflow: hidden;
+  border-radius: 12px;
+  aspect-ratio: 4 / 3;
+  background: #eef0f8;
+  place-items: center;
+}
+.nv-things[data-look='tiles'] .nv-thing[data-folder='false'] .nv-name-of {
+  padding: 8px 6px 0;
+}
+.nv-face img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top;
+  animation: nv-appear 0.35s both;
+  transition: transform 0.35s var(--ease);
+}
+@keyframes nv-appear {
+  from {
+    opacity: 0;
+  }
+}
+.nv-thing:hover .nv-face img {
+  transform: scale(1.035);
+}
+.nv-things[data-look='tiles'] .nv-thing[data-folder='false'] .nv-face > .nv-kind:not(.nv-corner) {
+  width: auto;
+  height: 46%;
+}
+.nv-face .nv-corner {
+  position: absolute;
+  bottom: 7px;
+  left: 7px;
+  width: auto;
+  height: 30px;
+  filter: drop-shadow(0 2px 4px rgb(10 13 50 / 0.3));
+}
+.nv-things[data-look='tiles'] .nv-thing[data-folder='false'] .nv-check {
+  top: 13px;
+  left: 13px;
+}
+.nv-things[data-look='tiles'] .nv-thing[data-folder='false'] .nv-more {
+  top: 12px;
+  right: 12px;
+}
+.nv-things[data-look='tiles'] .nv-thing[data-folder='true'] {
+  background: #eef0fb;
+  transition: background-color 0.15s;
+}
+.nv-things[data-look='tiles'] .nv-thing[data-folder='true'] .nv-press {
+  display: flex;
+  min-height: 62px;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 44px 8px 13px;
+}
+.nv-things[data-look='tiles'] .nv-thing[data-folder='true'] .nv-face .nv-kind {
+  display: block;
+  width: 40px;
+}
+.nv-things[data-look='tiles'] .nv-thing[data-folder='true'] .nv-more {
+  top: 50%;
+  right: 8px;
+  background: none;
+  translate: 0 -50%;
+}
+.nv-things[data-look='tiles'] .nv-thing[data-folder='true'] .nv-check {
+  top: -6px;
+  left: -6px;
+}
+.nv-things[data-look='tiles'] .nv-thing:hover {
+  background: #e4e7f9;
+}
+.nv-things[data-look='tiles'] .nv-thing[data-chosen='true'] {
+  background: #d9defc;
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+}
+/* What is held over a folder goes into it. */
+.nv-thing[data-over='true'],
+.nv-steps button[data-over='true'] {
+  background: #c9d0ff !important;
+  box-shadow: 0 0 0 2.5px var(--accent);
+}
+
+/* As lines. */
+.nv-things[data-look='lines'] {
+  --columns: minmax(0, 1fr) 8rem 9rem 5.5rem;
+}
+.nv-things[data-look='lines'] ul + ul {
+  margin-top: 0;
+}
+.nv-titles {
+  display: grid;
+  gap: 14px;
+  padding: 0 48px 6px 78px;
+  border-bottom: 1px solid var(--line);
+  margin: 0;
+  color: var(--quiet);
+  font-size: 12px;
+  grid-template-columns: var(--columns);
+}
+.nv-things[data-look='lines'] .nv-thing {
+  border-radius: 0;
+}
+.nv-things[data-look='lines'] .nv-thing + .nv-thing,
+.nv-things[data-look='lines'] ul + ul {
+  border-top: 1px solid #eff0f6;
+}
+.nv-things[data-look='lines'] .nv-press {
+  display: grid;
+  min-height: 46px;
+  align-items: center;
+  gap: 0 14px;
+  padding: 3px 48px 3px 36px;
+  font-size: 13px;
+  grid-template-columns: 28px var(--columns);
+}
+.nv-things[data-look='lines'] .nv-face {
+  display: grid;
+  height: 32px;
+  place-items: center;
+}
+.nv-things[data-look='lines'] .nv-face > img,
+.nv-things[data-look='lines'] .nv-face > img + .nv-corner {
+  display: none;
+}
+.nv-things[data-look='lines'] .nv-face:has(> img) > .nv-corner {
+  position: static;
+  display: block;
+  filter: none;
+}
+.nv-things[data-look='lines'] .nv-thing[data-folder='false'] .nv-face {
+  overflow: visible;
+  background: none;
+  aspect-ratio: auto;
+}
+.nv-things[data-look='lines'] .nv-kind {
+  width: auto;
+  max-width: 30px;
+  height: 30px;
+}
+.nv-things[data-look='lines'] .nv-name-of strong {
+  display: block;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.nv-things[data-look='lines'] .nv-name-of small {
+  display: none;
+}
+.nv-things[data-look='lines'] :is(.nv-when, .nv-by, .nv-size) {
+  overflow: hidden;
+  color: var(--quiet);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.nv-things[data-look='lines'] .nv-check {
+  top: 50%;
+  left: 7px;
+  translate: 0 -50%;
+}
+.nv-things[data-look='lines'] .nv-more {
+  top: 50%;
+  right: 8px;
+  translate: 0 -50%;
+}
+.nv-things[data-look='lines'] .nv-thing:hover {
+  background: #f3f4fb;
+}
+.nv-things[data-look='lines'] .nv-thing[data-chosen='true'] {
+  background: #e2e6fd;
+}
+
+/* While it comes, as much as it will take. */
+.nv-skeleton .nv-thing {
+  background: #eef0f8;
+  animation: nv-wait 1.3s ease-in-out calc(var(--at) * 0.07s) infinite alternate;
+}
+.nv-skeleton[data-look='tiles'] [data-of='files'] .nv-thing {
+  height: 190px;
+}
+.nv-skeleton[data-look='tiles'] [data-of='folders'] .nv-thing {
+  height: 62px;
+}
+.nv-skeleton[data-look='lines'] .nv-thing {
+  height: 34px;
+  border-radius: 9px;
+  margin: 6px 0;
+}
+@keyframes nv-wait {
+  to {
+    opacity: 0.45;
+  }
+}
+
+/* The drawing of each kind: a folder, or a sheet with the colour of its program. */
+.nv-kind {
+  --tone: #6a6f92;
+
+  display: block;
+}
+.nv-kind[data-kind='word'] {
+  --tone: #2b5fc0;
+}
+.nv-kind[data-kind='excel'] {
+  --tone: #1d7a48;
+}
+.nv-kind[data-kind='powerpoint'] {
+  --tone: #cf4a22;
+}
+.nv-kind[data-kind='pdf'] {
+  --tone: #c5283a;
+}
+.nv-kind[data-kind='picture'] {
+  --tone: #0f8a94;
+}
+.nv-kind[data-kind='video'] {
+  --tone: #7a3fc0;
+}
+.nv-kind[data-kind='audio'] {
+  --tone: #b0580c;
+}
+.nv-kind[data-kind='notebook'] {
+  --tone: #8a3aa8;
+}
+.nv-kind .nv-sheet {
+  fill: #fff;
+  stroke: #c9cde0;
+}
+.nv-kind .nv-fold {
+  fill: #e1e4f0;
+  stroke: #c9cde0;
+}
+.nv-kind .nv-tag {
+  fill: var(--tone);
+}
+.nv-kind .nv-mark {
+  fill: #fff;
+  font-size: 12.5px;
+  font-weight: 800;
+}
+.nv-kind .nv-mark[data-long='true'] {
+  font-size: 10px;
+}
+.nv-kind .nv-back {
+  fill: #3b47c4;
+}
+.nv-kind .nv-front {
+  fill: #7d89f0;
+}
+.nv-kind[data-kind='folder'] .nv-sheet {
+  stroke: none;
+}
+
+/* At the top of its menu. */
+.pm > header .nv-kind {
+  width: 30px;
+  height: 36px;
+  flex: none;
+}
+
+/* Nothing here. */
+.nv-empty {
+  display: grid;
+  align-content: center;
+  min-height: 320px;
+  gap: 8px;
+  justify-items: center;
+  text-align: center;
+}
+.nv-empty svg {
+  width: 132px;
+  margin-bottom: 4px;
+  fill: #e4e7fa;
+}
+.nv-empty strong {
+  font-size: 18px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+.nv-empty p {
+  margin: 0;
+  color: var(--quiet);
+  font-size: 14px;
+}
+.nv-empty .button {
+  margin-top: 8px;
+}
+.nv-cut,
+.nv-looking {
+  margin: 18px 6px 0;
+  color: var(--quiet);
+  font-size: 13px;
+}
+
+/* What a search found, what was sent and what was deleted: lines with where each one is. */
+.nv-found ul,
+.nv-part ul,
+.nv-dropped {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.nv-found li button,
+.nv-part li > button:first-child,
+.nv-dropped li {
+  display: flex;
+  width: 100%;
+  min-height: 54px;
+  box-sizing: border-box;
+  align-items: center;
+  gap: 13px;
+  padding: 6px 8px;
+  border-radius: 12px;
+  text-align: left;
+}
+.nv-found li button:hover,
+.nv-part li > button:first-child:enabled:hover {
+  background: #eef0fb;
+}
+:is(.nv-found, .nv-part, .nv-dropped) .nv-kind {
+  width: 32px;
+  height: 36px;
+  flex: none;
+}
+:is(.nv-found li button, .nv-part li > button, .nv-dropped li) > span:not(.nv-person) {
+  min-width: 0;
+  flex: 1;
+}
+:is(.nv-found, .nv-part, .nv-dropped) :is(strong, small) {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+:is(.nv-found, .nv-part, .nv-dropped) strong {
+  font-size: 14px;
+  font-weight: 600;
+}
+:is(.nv-found, .nv-part, .nv-dropped) small {
+  color: var(--quiet);
+  font-size: 12.5px;
+}
+.nv-part {
+  margin-top: 14px;
+}
+.nv-part h2 {
+  margin: 0 8px 4px;
+  font-size: 15px;
+  font-weight: 650;
+}
+.nv-part li {
+  position: relative;
+}
+.nv-part li > button:first-child {
+  padding-right: 48px;
+}
+.nv-part .nv-more {
+  top: 50%;
+  right: 8px;
+  opacity: 1;
+  translate: 0 -50%;
+}
+.nv-person {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  color: var(--quiet);
+  font-size: 13px;
+}
+.nv-person .avatar {
+  width: 28px;
+  height: 28px;
+}
+.nv-microsoft {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 8px;
+  margin-top: 16px;
+  color: var(--accent);
+  font-size: 13.5px;
+  font-weight: 550;
+}
+.nv-microsoft:hover {
+  text-decoration: underline;
+}
+.nv-dropped li + li {
+  border-top: 1px solid #eff0f6;
+  border-radius: 0;
+}
+.nv-dropped li[data-going='true'] {
+  opacity: 0.4;
+  pointer-events: none;
+}
+.nv .nv-danger {
+  color: #b0232a;
+}
+
+/* What is happening, over the page: what was just done, where a file will fall and what is being sent. */
+.nv-told {
+  position: fixed;
+  z-index: 40;
+  bottom: calc(104px + var(--under));
+  left: 50%;
+  display: flex;
+  max-width: calc(94 * var(--vw));
+  align-items: center;
+  gap: 6px;
+  padding: 7px 8px 7px 18px;
+  border-radius: 99px;
+  margin: 0;
+  animation: nv-told 0.35s var(--ease) both;
+  background: #10133f;
+  box-shadow: 0 16px 40px -12px rgb(6 8 40 / 0.7);
+  color: #fff;
+  font-size: 14px;
+  translate: -50% 0;
+}
+@keyframes nv-told {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+.nv-told button {
+  display: flex;
+  min-height: 32px;
+  align-items: center;
+  gap: 6px;
+  padding: 0 10px;
+  border-radius: 99px;
+  font-weight: 650;
+}
+.nv-told button:hover {
+  background: rgb(255 255 255 / 0.18);
+}
+.nv-landing {
+  position: fixed;
+  z-index: 30;
+  bottom: calc(150px + var(--under));
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 24px;
+  border-radius: 99px;
+  margin: 0;
+  background: var(--accent);
+  box-shadow: 0 20px 50px -12px rgb(6 8 40 / 0.7);
+  color: #fff;
+  font-size: 16px;
+  font-weight: 600;
+  pointer-events: none;
+  translate: -50% 0;
+}
+.nv-tray {
+  position: fixed;
+  z-index: 35;
+  right: 20px;
+  bottom: calc(20px + var(--under));
+  width: 330px;
+  max-width: calc(94 * var(--vw));
+  overflow: hidden;
+  border-radius: 18px;
+  animation: nv-told 0.35s var(--ease) both;
+  background: #fff;
+  box-shadow: 0 22px 60px -14px rgb(6 8 40 / 0.65);
+  color: var(--ink);
+}
+.nv-tray > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 8px 8px 16px;
+  background: linear-gradient(100deg, #14175a, #2f36a8);
+  color: #fff;
+  font-size: 14px;
+}
+.nv-tray > header button,
+.nv-tray li > button:not(.nv-sent) {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  flex: none;
+  border-radius: 99px;
+  place-items: center;
+}
+.nv-tray > header button:hover {
+  background: rgb(255 255 255 / 0.2);
+}
+.nv-tray ul {
+  overflow-y: auto;
+  max-height: 264px;
+  padding: 4px;
+  margin: 0;
+  list-style: none;
+}
+.nv-tray li {
+  position: relative;
+  display: flex;
+  min-height: 48px;
+  align-items: center;
+  gap: 10px;
+  padding: 3px 6px 3px 10px;
+}
+.nv-tray li .nv-kind {
+  width: 26px;
+  flex: none;
+}
+.nv-tray li > svg:not(.nv-kind) {
+  margin-right: 8px;
+  color: var(--good);
+}
+.nv-sent {
+  min-width: 0;
+  flex: 1;
+  text-align: left;
+}
+.nv-sent :is(strong, small) {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.nv-sent strong {
+  font-size: 13px;
+  font-weight: 600;
+}
+.nv-sent small {
+  color: var(--quiet);
+  font-size: 12px;
+}
+.nv-tray li:is([data-state='failed'], [data-state='clash']) small {
+  color: #b0232a;
+}
+.nv-tray li[data-state='sending']::after {
+  position: absolute;
+  right: 10px;
+  bottom: 0;
+  left: 46px;
+  height: 3px;
+  border-radius: 3px;
+  background: linear-gradient(var(--accent) 0 0) 0 0 / calc(var(--share) * 100%) 100% no-repeat #e4e7f6;
+  content: '';
+  transition: background-size 0.25s linear;
+}
+.nv-clash {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  background: #fff4e0;
+}
+.nv-clash p {
+  flex: 1 1 100%;
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* The windows (the same as of an activity: `.ac`). */
+.nv-window :is(button, dd, h3, strong) {
+  color: var(--ink);
+}
+.nv-window .button--primary {
+  color: #fff;
+}
+.nv-window input {
+  font-size: 15px;
+}
+.nv-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.nv-name > input {
+  min-width: 0;
+  flex: 1;
+}
+.nv-name > span {
+  color: var(--quiet);
+  font-size: 15px;
+}
+.nv-folders,
+.nv-people {
+  overflow-y: auto;
+  height: 264px;
+  padding: 4px;
+  border-radius: 14px;
+  margin: 0;
+  background: #f4f5fb;
+  list-style: none;
+}
+:is(.nv-folders, .nv-people) button {
+  display: flex;
+  width: 100%;
+  min-height: 46px;
+  align-items: center;
+  gap: 11px;
+  padding: 4px 10px;
+  border-radius: 11px;
+  font-size: 14px;
+  font-weight: 550;
+  text-align: left;
+}
+:is(.nv-folders, .nv-people) button:enabled:hover {
+  background: #e4e7f9;
+}
+.nv-people button[aria-pressed='true'] {
+  background: #d9defc;
+}
+:is(.nv-folders, .nv-people) button > span:not(.avatar) {
+  overflow: hidden;
+  min-width: 0;
+  flex: 1;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.nv-folders button:disabled {
+  opacity: 0.4;
+}
+.nv-folders small {
+  color: var(--quiet);
+  font-size: 12px;
+  font-weight: 400;
+}
+.nv-folders .nv-kind {
+  width: 30px;
+  flex: none;
+}
+.nv-folders .nv-none {
+  padding: 16px 12px;
+  color: var(--quiet);
+  font-size: 13.5px;
+}
+.nv-newfolder {
+  justify-self: start;
+}
+.nv-about {
+  display: grid;
+  margin: 0;
+  gap: 8px;
+}
+.nv-about div {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: 5rem 1fr;
+}
+.nv-about dt {
+  color: var(--quiet);
+  font-size: 13px;
+}
+.nv-about dd {
+  margin: 0;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.nv-versions h3 {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 4px 0;
+  font-size: 14px;
+  font-weight: 650;
+}
+.nv-versions ul {
+  overflow-y: auto;
+  min-height: 52px;
+  max-height: 220px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.nv-versions li {
+  display: flex;
+  min-height: 48px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.nv-versions li + li {
+  border-top: 1px solid #eff0f6;
+}
+.nv-versions :is(strong, small) {
+  display: block;
+  font-size: 13.5px;
+}
+.nv-versions small {
+  color: var(--quiet);
+  font-size: 12px;
+}
+
+/* A file over the page, on the dark of the wall. */
+.nv-over {
+  background: rgb(9 11 42 / 0.96);
+}
+.nv-viewer.nv-viewer {
+  position: relative;
+  display: grid;
+  width: 100vw;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: #fff;
+  grid-template-rows: auto minmax(0, 1fr);
+}
+.nv-viewer > header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 14px 10px 18px;
+}
+.nv-viewer > header > .nv-kind {
+  width: 27px;
+  flex: none;
+}
+.nv-viewer > header > p {
+  min-width: 0;
+  flex: 1;
+  margin: 0 6px;
+}
+.nv-viewer > header :is(strong, p span) {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.nv-viewer > header strong {
+  font-size: 15px;
+  font-weight: 600;
+}
+.nv-viewer > header p span {
+  color: rgb(255 255 255 / 0.7);
+  font-size: 12.5px;
+}
+.nv-viewer > header .button {
+  --button-fg: #fff;
+  --button-bg-hover: rgb(255 255 255 / 0.18);
+
+  color: #fff;
+}
+.nv-open {
+  display: flex;
+  height: 38px;
+  align-items: center;
+  gap: 8px;
+  padding: 0 16px;
+  border-radius: 99px;
+  margin-right: 4px;
+  background: #fff;
+  color: var(--navy, #181d62);
+  font-size: 14px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.nv-open:hover {
+  background: #e4e8ff;
+}
+.nv-content {
+  position: relative;
+  display: grid;
+  overflow: auto;
+  overscroll-behavior: contain;
+  place-items: center;
+}
+.nv-content > :is(.nv-picture, .nv-waiting) {
+  grid-area: 1 / 1;
+}
+.nv-picture {
+  max-width: min(100vw, 1600px);
+  max-height: calc(100dvh - 76px);
+  object-fit: contain;
+  opacity: 0;
+  transition: opacity 0.25s;
+}
+.nv-picture[data-ready='true'] {
+  opacity: 1;
+}
+.nv-waiting :is(img, .nv-kind) {
+  height: 190px;
+  max-width: 80vw;
+  border-radius: 10px;
+  animation: nv-wait 0.9s ease-in-out infinite alternate;
+  object-fit: contain;
+}
+.nv-pages {
+  display: grid;
+  width: min(100%, 62rem);
+  align-self: start;
+  padding: 6px 12px 60px;
+  box-sizing: border-box;
+  gap: 14px;
+}
+.nv-pages:not([data-wide='true']) {
+  width: min(100%, 54rem);
+}
+.nv-pages canvas {
+  width: 100%;
+  border-radius: 4px;
+  background: #fff;
+  box-shadow: 0 10px 40px rgb(0 0 0 / 0.35);
+}
+.nv-text {
+  width: min(100% - 24px, 54rem);
+  min-height: 60%;
+  box-sizing: border-box;
+  align-self: start;
+  padding: 28px;
+  border-radius: 10px;
+  margin: 6px 0 40px;
+  background: #fff;
+  color: #17193f;
+  font-family: inherit;
+  font-size: 15px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.nv-nothere {
+  display: grid;
+  gap: 18px;
+  justify-items: center;
+  padding: 24px;
+  text-align: center;
+}
+.nv-nothere .nv-kind {
+  height: 110px;
+}
+.nv-nothere p {
+  max-width: 26rem;
+  margin: 0;
+  font-size: 16px;
+}
+.nv-side {
+  position: absolute;
+  top: 50%;
+  display: grid;
+  width: 46px;
+  height: 46px;
+  border-radius: 99px;
+  background: rgb(255 255 255 / 0.14);
+  place-items: center;
+  translate: 0 -50%;
+}
+.nv-side:hover {
+  background: rgb(255 255 255 / 0.3);
+}
+.nv-side[data-side='before'] {
+  left: 14px;
+}
+.nv-side[data-side='after'] {
+  right: 14px;
+}
+
+@media (max-width: 1160px) {
+  .nv-head > .tr-letters {
+    font-size: 56px;
+  }
+  .nv-search {
+    width: 180px;
+  }
+}
+@media (max-width: 759px) {
+  .nv {
+    padding: 0 0 calc(150px + var(--under));
+  }
+  .nv-head {
+    display: grid;
+    height: auto;
+    gap: 8px;
+    padding: 6px 12px 12px;
+    grid-template-columns: 1fr auto;
+  }
+  .nv-head > .tr-letters {
+    font-size: 52px;
+    line-height: 0.95;
+  }
+  .nv-places.tp-choices {
+    display: grid;
+    grid-area: 2 / 1 / 3 / -1;
+    grid-template-columns: 1.15fr 1.25fr 0.8fr;
+  }
+  .nv-places .toggle-button {
+    width: 100%;
+    height: 42px;
+    justify-content: center;
+    padding-inline: 4px;
+    font-size: 13.5px;
+  }
+  .nv-search {
+    width: auto;
+    margin: 0;
+    grid-area: 3 / 1 / 4 / -1;
+  }
+  .nv-search .search-field__group {
+    height: 42px;
+  }
+  .nv-search input {
+    font-size: var(--typed);
+  }
+  .nv-make {
+    grid-area: 1 / 2;
+  }
+  .nv-make .button {
+    height: 44px;
+    padding-inline: 15px;
+  }
+  .nv-folder {
+    padding: 4px 12px 20px;
+    border-radius: 22px 22px 0 0;
+  }
+  .nv-bar {
+    top: calc(var(--bars, 48px) - 48px);
+  }
+  .nv-chosen button span {
+    display: none;
+  }
+  .nv-chosen button {
+    height: 42px;
+    padding: 0 12px;
+  }
+  /* A finger cannot rest over a thing to see what it has. */
+  .nv-things .nv-more {
+    opacity: 1;
+  }
+  .nv-things[data-look='tiles'] ul[data-of='files'] {
+    gap: 8px;
+    grid-template-columns: repeat(auto-fill, minmax(148px, 1fr));
+  }
+  .nv-things[data-look='tiles'] ul[data-of='folders'] {
+    gap: 6px;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .nv-things[data-look='tiles'] .nv-thing[data-folder='true'] .nv-press {
+    min-height: 56px;
+    padding-block: 6px;
+  }
+  .nv-things[data-look='lines'] {
+    --columns: minmax(0, 1fr);
+  }
+  .nv-titles,
+  .nv-things[data-look='lines'] :is(.nv-when, .nv-by, .nv-size) {
+    display: none;
+  }
+  .nv-things[data-look='lines'] .nv-press {
+    min-height: 56px;
+    padding-left: 4px;
+  }
+  .nv-things[data-look='lines'] .nv-name-of small {
+    display: block;
+  }
+  .nv-things[data-look='lines']:has([data-chosen='true']) .nv-press {
+    padding-left: 38px;
+  }
+  .nv-things[data-look='lines']:not(:has([data-chosen='true'])) .nv-check,
+  .nv-things[data-look='tiles']:not(:has([data-chosen='true'])) .nv-check {
+    display: none;
+  }
+  .nv-person {
+    display: grid;
+    gap: 1px;
+    font-size: 11.5px;
+    justify-items: center;
+  }
+  .nv-dropped li {
+    flex-wrap: wrap;
+    padding-block: 10px;
+  }
+  .nv-dropped li > .button:first-of-type {
+    margin-left: auto;
+  }
+  .nv-told {
+    bottom: calc(150px + var(--under));
+    width: max-content;
+  }
+  .nv-tray {
+    right: 3%;
+    bottom: calc(146px + var(--under));
+    width: 94%;
+  }
+  .nv-tray ul {
+    max-height: 164px;
+  }
+  .nv-side {
+    top: auto;
+    bottom: calc(18px + var(--under));
+    translate: none;
+  }
+  .nv-open span {
+    display: none;
+  }
+  .nv-open {
+    width: 44px;
+    height: 44px;
+    justify-content: center;
+    padding: 0;
+  }
+  .nv-viewer > header {
+    padding: 8px 6px 8px 12px;
+  }
+  :is(.nv-folders, .nv-people) {
+    height: 40dvh;
+  }
+  .nv-window input {
+    font-size: var(--typed);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .nv *,
+  .nv-viewer * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

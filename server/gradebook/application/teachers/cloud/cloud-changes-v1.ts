@@ -222,7 +222,7 @@ async function forgetV1({ database }: CloudEntryV1, ids: readonly string[]): Pro
 /** Things in the teacher's bin, each with what is known of it. */
 async function droppedV1(entry: CloudEntryV1, ids: readonly string[]) {
   if (!entry.bin) throw new CloudRefusedV1('gone');
-  const base = { ids: [entry.bin], within: null, isReadOnly: false };
+  const base = { ids: [entry.bin], within: null, only: null, isReadOnly: false };
   const { followed } = await followV1(
     entry.drive,
     base,

@@ -26,9 +26,11 @@ export const isoSqlV1 = (column: string) =>
 const isHidden = (name: string) => name.startsWith('~$') || /^(?:desktop\.ini|thumbs\.db)$/iu.test(name);
 const isShown = ({ name }: DriveItemV1) => !isHidden(name);
 
+/** `way` goes down to what was sent, from the folder of whoever sent it. */
 const shareBaseV1 = (folder: string, way: readonly string[], root: string): CloudBaseV1 => ({
-  ids: [folder, ...way],
+  ids: [folder, ...way.slice(0, -1)],
   within: root,
+  only: way.at(-1)!,
   isReadOnly: true,
 });
 /** Where a way begins: the teacher's folder or what was sent to them, which may have been moved since: then it is
@@ -47,7 +49,7 @@ export async function inBaseV1<Done>(
   );
   if (!row) throw new CloudRefusedV1('gone');
   const item = String(row.item);
-  if (row.de === null) return work({ ids: [item], within: null, isReadOnly: true });
+  if (row.de === null) return work({ ids: [], within: null, only: item, isReadOnly: true });
   if (row.folder === null) throw new CloudRefusedV1('gone');
   const folder = String(row.folder);
   const written = String(row.trilha);
@@ -76,6 +78,12 @@ export const readFolderV1 = (
   { from, ids }: CloudTrailV1,
 ): Promise<CloudFolderV1> =>
   inBaseV1(entry, from, async (base) => {
+    if (base.only !== null && !ids.length) {
+      // Above what was sent there is only it.
+      const { item } = await followOneV1(entry.drive, base, [base.only]);
+      const items = [seenV1(item, true)];
+      return { state: 'folder', name: '', way: [], items, isCut: false, isReadOnly: true, web: null };
+    }
     const { followed, inside, isCut } = await followV1(entry.drive, base, [ids], { inside: true });
     const { item, way } = followed[0]!;
     return {
@@ -218,11 +226,12 @@ export async function readBinV1({
 }
 
 /** SQL: what was sent, with the names of both sides. */
-export const SENT_SQL_V1 = `SELECT e.id::text,e.nome,e.pasta::int AS is_folder,e.de::text,d.nome AS de_nome,e.para::text,
+export const SENT_SQL_V1 = `SELECT e.id::text,e.item,e.nome,e.pasta::int AS is_folder,e.de::text,d.nome AS de_nome,e.para::text,
   p.nome AS para_nome,${isoSqlV1('e.em')} AS at FROM gradebook.nuvem_envio e
   LEFT JOIN gradebook.professor_conta d ON d.oid=e.de LEFT JOIN gradebook.professor_conta p ON p.oid=e.para`;
 export const sentOfV1 = (row: Row): CloudSentV1 => ({
   id: String(row.id),
+  item: String(row.item),
   name: String(row.nome),
   isFolder: yesV1(row.is_folder),
   by: row.de === null ? null : { oid: String(row.de), name: String(row.de_nome) },

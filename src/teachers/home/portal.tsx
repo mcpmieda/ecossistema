@@ -1,6 +1,15 @@
 import { Button, Drawer } from '@heroui/react';
 import { X } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from 'react';
 import type { TeachersPortalV1 } from '../../../shared/teachers/portal-v1';
 import { useBackClosesOverlayV1 } from '../../platform/back-closes-overlay-v1';
 import {
@@ -64,6 +73,11 @@ import { UNSENT, useGrades, type Tell } from './use-grades';
 import { useWayOut } from './way-out';
 import { lessonIn, nextLesson, Week, type Deadline } from './week';
 import './home.css';
+
+/** Brought when somebody goes there. */
+const CloudPage = lazy(async () => ({
+  default: (await import('../cloud/cloud-page')).CloudPage,
+}));
 
 const PHONE = matchMedia('(max-width: 759px)');
 /** Back on the page after this long, the school is read again: this same teacher may have typed on
@@ -388,7 +402,7 @@ export function HomePortal({
   const hasRobot = !typing && SCHOOL.assistant.on;
   const besideRoom = !phone && ['sala', 'notas'].includes(tab);
   /** The day and the week are of every class. */
-  const isOfClass = !['hoje', 'semana', 'escola'].includes(tab);
+  const isOfClass = !['hoje', 'semana', 'nuvem', 'escola'].includes(tab);
 
   /** The page is of another class: from its room, the camera goes over the school to the other. */
   const showClass = (id: string, page: Tab = tab) => {
@@ -429,7 +443,10 @@ export function HomePortal({
     pickClass(id);
     go('notas');
   };
-  const terms = <TermChoices tab={tab} term={term} recovering={recovering} onChange={pickTerm} />;
+  const terms =
+    tab === 'nuvem' ? null : (
+      <TermChoices tab={tab} term={term} recovering={recovering} onChange={pickTerm} />
+    );
   const subjects = <SubjectChoices group={group} onChange={pickClass} />;
   const flight = useSchoolFlight({
     tab,
@@ -638,6 +655,12 @@ export function HomePortal({
             onPick={setLesson}
             onClassroom={openClassroom}
           />
+        );
+      case 'nuvem':
+        return (
+          <Suspense fallback={null}>
+            <CloudPage phone={phone} onTell={tell} />
+          </Suspense>
         );
       case 'escola':
         return null;

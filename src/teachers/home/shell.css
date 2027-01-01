@@ -356,7 +356,8 @@ body {
     background: rgb(20 25 84 / 0.82);
     backdrop-filter: blur(18px) saturate(1.6);
     box-shadow: 0 -1px rgb(255 255 255 / 0.12);
-    grid-template-columns: repeat(5, 1fr);
+    grid-auto-columns: 1fr;
+    grid-auto-flow: column;
   }
   /* Over the day, in the colour of the scene. */
   .tr[data-page='hoje'] .tp-bar {

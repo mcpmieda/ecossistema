@@ -18,8 +18,10 @@ export class CloudRefusedV1 extends Error {
 export type CloudBaseV1 = {
   /** The ids from a folder of the school down to the one where it begins, which comes last. */
   readonly ids: readonly string[];
-  /** The folder the first of them has to be in; null for what the school itself chose, whatever it is in. */
+  /** The folder the first of a way has to be in; null for what the school itself chose, whatever it is in. */
   readonly within: string | null;
+  /** What was sent: every way begins with it, and nothing beside it is reached. Null in the teacher's own folder. */
+  readonly only: string | null;
   /** Of somebody else: nothing in it changes. */
   readonly isReadOnly: boolean;
 };
@@ -59,6 +61,8 @@ export async function followV1(
   trails: readonly (readonly string[])[],
   { inside = false }: { inside?: boolean } = {},
 ): Promise<{ followed: FollowedV1[]; inside: DriveItemV1[]; isCut: boolean }> {
+  if (base.only !== null && trails.some(([first]) => first !== base.only))
+    throw new CloudRefusedV1('gone');
   const ways = trails.map((ids) => [...base.ids, ...ids]);
   for (const ids of ways)
     // The same one twice is a way that goes round.

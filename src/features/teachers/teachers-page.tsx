@@ -9,6 +9,7 @@ import { DeskLinesSkeletonV1 } from '../../shared/ui/desk-v1';
 import { AgendaSection } from './agenda';
 import { AssistantSection } from './assistant';
 import { ClassesSection } from './classes';
+import { CloudSection } from './cloud';
 import { GradingSection } from './grading';
 import { askPanel, PanelContext, type PanelValue, type RecordTab } from './panel-data';
 import { PeopleSection } from './people';
@@ -21,6 +22,7 @@ const VIEWS: Record<TeachersSection, ComponentType> = {
   lancamento: GradingSection,
   agenda: AgendaSection,
   assistente: AssistantSection,
+  onedrive: CloudSection,
 };
 
 /** The Painel dos Professores: everything their portal needs from the school, in one place. */

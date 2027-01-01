@@ -82,6 +82,8 @@ export type CloudPersonV1 = { readonly oid: string; readonly name: string };
 /** Something one teacher sent to another, or the school to all of them. */
 export type CloudSentV1 = {
   readonly id: string;
+  /** What was sent: every way down that begins with this id goes through it. */
+  readonly item: string;
   readonly name: string;
   readonly isFolder: boolean;
   /** Null: the school. */
