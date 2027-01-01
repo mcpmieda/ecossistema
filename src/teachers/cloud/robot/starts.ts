@@ -146,8 +146,8 @@ function inRuns(blocks: Blocks, some: readonly Start[]): Start[] {
     const begins = one.number === 1 && before && LISTS.test(blocks.wordsOf(before.start));
     isInside = isInside ? goesOn(before, one) : Boolean(begins);
     const last = all.at(-1);
-    const run = last ? last.run + (goesOn(last, one) ? 0 : 1) : 0;
-    if (!isInside) all.push({ ...one, run });
+    const step = last && !goesOn(last, one) ? 1 : 0;
+    if (!isInside) all.push({ ...one, run: (last?.run ?? 0) + step });
   }
   return all;
 }
