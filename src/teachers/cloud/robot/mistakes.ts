@@ -62,9 +62,10 @@ function testIn(lines: readonly Line[]): Question[] {
     if (one.number === 1 || !runs.length) runs.push([]);
     runs.at(-1)!.push(one);
   }
-  const [longest = [], ...others] = [...runs].sort((one, other) => other.length - one.length);
-  const isOnlyOne = others.every((run) => !amountsIn(run.flatMap((one) => one.lines)).length);
-  return isOnlyOne ? longest : runs.flat();
+  const said = runs.map((run) => amountsIn(run.flatMap((one) => one.lines)).length);
+  const withWorth = runs.filter((_, at) => said[at]);
+  if (withWorth.length) return withWorth.length === 1 ? withWorth[0]! : runs.flat();
+  return [...runs].sort((one, other) => other.length - one.length)[0] ?? [];
 }
 type Sum = {
   readonly sum: number;
