@@ -5,12 +5,15 @@ import { capital, nameOf, refOf, together } from '../measures';
 import { desksOf } from '../plans';
 import {
   arranges,
-  moved,
+  onSeat,
+  placed as placedAt,
   seated,
   seatName,
+  seatOf,
+  swapped,
   whoArranges,
+  type Arrangement,
   type Desks,
-  type Seating,
 } from '../seating';
 
 /*
@@ -82,7 +85,19 @@ function desksFor(
   }
 }
 const NEXT_TO = { beside: 'ao lado', ahead: 'na frente', behind: 'atrás' } as const;
+/** The desks with nobody, the nearest to a seat first. */
+function freeFrom(from: number, { seats }: Arrangement, desks: Desks): number[] {
+  const away = (seat: number) =>
+    Math.hypot(
+      rowOf(seat, desks) - rowOf(from, desks),
+      columnOf(seat, desks) - columnOf(from, desks),
+    );
+  const free = seats.flatMap((id, seat) => (id === null && isDesk(seat, desks) ? [seat] : []));
+  return from < desks.seats ? free.sort((one, other) => away(one) - away(other)) : free;
+}
 const isNextTo = (to: SeatMoveV1['to']): to is keyof typeof NEXT_TO => to in NEXT_TO;
+const desksOfMove = (move: SeatMoveV1, now: Arrangement, from: number, of: number, desks: Desks) =>
+  move.to === 'free' ? freeFrom(from, now, desks) : desksFor(move, from, of, desks);
 /** What was not said of a move, as it is asked; null when nothing is missing. */
 function lackOf({ who, to, of }: SeatMoveV1): string | null {
   if (!who && to !== 'alphabetical') return 'Quem muda de lugar?';
@@ -92,28 +107,29 @@ function lackOf({ who, to, of }: SeatMoveV1): string | null {
 
 /** One more of the moves over the seats as they are by now. Nobody who was just placed gives the place to the next. */
 function arranged(
-  now: Seating,
+  now: Arrangement,
   move: SeatMoveV1,
   { target, students, desks }: Room,
-  first: Seating,
+  first: Arrangement,
   placed: Set<number>,
   isOnly: boolean,
-): Seating {
-  if (move.to === 'alphabetical') return seated([], students, desks);
+): Arrangement {
+  if (move.to === 'alphabetical') return { seats: seated([], students, desks), sharing: [] };
   const named = (ref: string) => students.find((one) => ref === `${target.label}:${one.number}`)!;
   const [who, of] = [named(move.who), move.of ? named(move.of) : null];
-  const from = now.indexOf(who.id);
-  const there = of ? now.indexOf(of.id) : -1;
+  const from = seatOf(now, who.id);
+  const there = of ? seatOf(now, of.id) : -1;
   if (of === who) throw new Cannot('São a mesma pessoa. Com quem é a troca?');
   // The place of somebody is the one they had: "a Ana no lugar do Davi e o Davi no da Ana" is one change.
-  const all = move.to === 'swap' ? [first.indexOf(of!.id)] : desksFor(move, from, there, desks);
+  const isSwap = move.to === 'swap';
+  const all = isSwap ? [seatOf(first, of!.id)] : desksOfMove(move, now, from, there, desks);
   if (all.includes(from)) {
     placed.add(from);
     if (!isOnly) return now;
     throw new Cannot(`${refOf(target, who)} já senta na ${seatName(from, desks)}.`);
   }
-  const open = move.to === 'swap' ? all : all.filter((seat) => !placed.has(seat));
-  const free = open.find((seat) => now[seat] === null);
+  const open = isSwap ? all : all.filter((seat) => !placed.has(seat));
+  const free = open.find((seat) => now.seats[seat] === null);
   const seat = free ?? open[0];
   if (seat === undefined && isNextTo(move.to))
     throw new Cannot(`Não há carteira ${NEXT_TO[move.to]} de ${refOf(target, of!)}.`);
@@ -121,23 +137,25 @@ function arranged(
   if (seat === undefined || isFull)
     throw new Cannot('Ali está cheio. Diga a carteira, ou com quem trocar.');
   placed.add(seat);
-  return moved(now, from, seat);
+  // Nobody is left on the seat of another one: whoever is there takes the place of who comes.
+  const other = isSwap && seatOf(now, of!.id) === seat ? of!.id : now.seats[seat];
+  return other ? swapped(now, who.id, other) : placedAt(now, who.id, seat);
 }
 /** Who goes where, in words, those who were named first. */
 function changeTold(
-  before: Seating,
-  next: Seating,
+  before: Arrangement,
+  next: Arrangement,
   { target, students, desks }: Room,
   moves: Seat['moves'],
 ): string {
   const isNamed = (one: Student) =>
     moves.some(({ who }) => who === `${target.label}:${one.number}`);
   const going = students
-    .filter(({ id }) => before.indexOf(id) !== next.indexOf(id))
+    .filter(({ id }) => seatOf(before, id) !== seatOf(next, id))
     .sort((one, other) => Number(isNamed(other)) - Number(isNamed(one)));
-  const to = ({ id }: Student) => seatName(next.indexOf(id), desks);
+  const to = ({ id }: Student) => seatName(seatOf(next, id), desks);
   const [one, other] = going;
-  const isSwap = going.length === 2 && before.indexOf(one!.id) === next.indexOf(other!.id);
+  const isSwap = going.length === 2 && seatOf(before, one!.id) === seatOf(next, other!.id);
   const goes = (who: Student) => `${refOf(target, who)} vai para a ${to(who)}`;
   if (!isSwap) return `${going.map(goes).join('; ')}.`;
   const names = `${refOf(target, one!)} e ${refOf(target, other!)}`;
@@ -145,12 +163,12 @@ function changeTold(
 }
 
 /** The seats a question is of. At the back are the last ones with somebody. */
-function seatsAsked(move: SeatMoveV1, now: Seating, near: number, desks: Desks): number[] {
+function seatsAsked(move: SeatMoveV1, now: Arrangement, near: number, desks: Desks): number[] {
   const { to, line, desk } = move;
   if (to === 'swap') return [near];
   if (to === 'front') return rowFrom(0, desks);
   if (to === 'back') {
-    const rows = now.slice(0, desks.seats).map((id, seat) => (id ? rowOf(seat, desks) : 0));
+    const rows = now.seats.slice(0, desks.seats).map((id, seat) => (id ? rowOf(seat, desks) : 0));
     return rowFrom(Math.max(...rows), desks);
   }
   return to === 'desk' && !line ? rowFrom(desk - 1, desks) : desksFor(move, 0, near, desks);
@@ -171,14 +189,14 @@ function placeTold(
   return `Na ${name}, da frente para o fundo`;
 }
 /** Who was asked about, in words, and where the page shows them. */
-function tellerOf(now: Seating, { target, desks }: Room) {
-  const seatOf = (one: Student) => seatName(now.indexOf(one.id), desks);
+function tellerOf(now: Arrangement, { target, desks }: Room) {
+  const nameOfSeat = (one: Student) => seatName(seatOf(now, one.id), desks);
   return {
-    sits: (one: Student) => `${refOf(target, one)} senta na ${seatOf(one)}`,
+    sits: (one: Student) => `${refOf(target, one)} senta na ${nameOfSeat(one)}`,
     tell: (line: string, people: readonly Student[]): Told => ({
       line,
       target,
-      found: people.map((one) => ({ number: one.number, text: seatOf(one) })),
+      found: people.map((one) => ({ number: one.number, text: nameOfSeat(one) })),
     }),
   };
 }
@@ -186,14 +204,15 @@ function tellerOf(now: Seating, { target, desks }: Room) {
 function placeAsked(
   move: SeatMoveV1,
   { asked, near }: { asked: Student | null; near: Student | null },
-  now: Seating,
+  now: Arrangement,
   room: Room,
 ): Told {
   const { target, students, desks } = room;
   const { tell, sits } = tellerOf(now, room);
-  const at = near ? now.indexOf(near.id) : -1;
+  const at = near ? seatOf(now, near.id) : -1;
   const seats = seatsAsked(move, now, at, desks).sort((one, other) => one - other);
-  const people = seats.flatMap((seat) => students.find(({ id }) => id === now[seat]) ?? []);
+  const there = seats.flatMap((seat) => onSeat(now, seat));
+  const people = there.flatMap((one) => students.find(({ id }) => id === one) ?? []);
   if (asked) {
     const both = near ? [asked, near] : [asked];
     return tell(`${people.includes(asked) ? 'Sim' : 'Não'}: ${both.map(sits).join('; ')}.`, both);
@@ -204,8 +223,19 @@ function placeAsked(
   if (move.to === 'desk' && !(move.line && move.desk)) return tell(`${place}: ${names}.`, people);
   return tell(`${place} ${people.length > 1 ? 'sentam' : 'senta'} ${names}.`, people);
 }
+/** Which desks nobody sits at, line by line from the door. */
+function freeTold(now: Arrangement, { target, desks }: Room): Told {
+  const lines = Array.from({ length: desks.across }, (_, at) => {
+    const free = lineOf(at + 1, desks).filter((seat) => now.seats[seat] === null);
+    const rows = together.format(free.map((seat) => `${rowOf(seat, desks) + 1}ª`));
+    return free.length ? [`${at ? `${at + 1}ª fila` : 'fila da porta'}, ${rows} carteira`] : [];
+  }).flat();
+  const line = lines.length ? `Vazias: ${lines.join('; ')}.` : 'Nenhuma carteira vazia.';
+  return { line, target };
+}
 /** Who sits there, or where somebody does. */
-function askedOf(move: SeatMoveV1, now: Seating, room: Room): Told {
+function askedOf(move: SeatMoveV1, now: Arrangement, room: Room): Told {
+  if (move.to === 'free') return freeTold(now, room);
   const named = (ref: string) =>
     room.students.find((one) => ref === `${room.target.label}:${one.number}`) ?? null;
   const [asked, near] = [named(move.who), named(move.of)];
@@ -268,7 +298,8 @@ export function seatsTold(asked: Seat, known: Known): Told {
     const room = { target, students, desks };
     // Of the class in sight somebody may have just been moved by hand.
     const isShown = target.classId === known.group.classId;
-    const now = (isShown && known.seating) || seated(target.seats, students, desks);
+    const inSchool = { seats: seated(target.seats, students, desks), sharing: [] };
+    const now = (isShown && known.seating) || inSchool;
     if (asks) {
       const told = moves.map((move) => askedOf(move, now, room));
       const found = told.flatMap((one) => one.found ?? []);
@@ -279,15 +310,17 @@ export function seatsTold(asked: Seat, known: Known): Told {
       (seats, move) => arranged(seats, move, room, now, placed, moves.length === 1),
       now,
     );
-    const many = next.filter((id, seat) => id !== null && id !== now[seat]).length;
+    const going = students.filter(({ id }) => seatOf(now, id) !== seatOf(next, id));
+    const many = going.length;
     if (!many) return { line: `O ${target.label} já está assim.`, target };
     const isSorted = moves.some(({ to }) => to === 'alphabetical');
     const line = isSorted
       ? `O ${target.label} volta à ordem alfabética: ${many} alunos mudam de lugar.`
       : changeTold(now, next, room, moves);
-    const found = students
-      .filter(({ id }) => now.indexOf(id) !== next.indexOf(id))
-      .map(({ id, number }) => ({ number, text: seatName(next.indexOf(id), desks) }));
+    const found = going.map(({ id, number }) => ({
+      number,
+      text: seatName(seatOf(next, id), desks),
+    }));
     return { line, target, found, plan: { from: now, to: next } };
   } catch (cause) {
     if (cause instanceof Cannot) return { line: cause.message };

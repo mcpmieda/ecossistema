@@ -6,7 +6,7 @@ import { withNames } from '../../src/teachers/home/asked';
 import { useAssistant } from '../../src/teachers/home/assistant';
 import { listener } from '../../src/teachers/home/hearing';
 import { desksOf } from '../../src/teachers/home/plans';
-import { seated, type Seating } from '../../src/teachers/home/seating';
+import { placed, seated, seatOf, swapped, type Arrangement } from '../../src/teachers/home/seating';
 import { seatsTold } from '../../src/teachers/home/seats/plan';
 import { seatsIn } from '../../src/teachers/home/seats/said';
 import { classTerm, openSchool, SCHOOL } from '../../src/teachers/school';
@@ -190,24 +190,26 @@ describe('who sits where', () => {
   });
 });
 
-const sitting = ({ id, seats, room }: (typeof SCHOOL.classes)[number]): Seating =>
-  seated(seats, known.grades[id]!, desksOf(room));
+const sitting = ({ id, seats, room }: (typeof SCHOOL.classes)[number]): Arrangement => ({
+  seats: seated(seats, known.grades[id]!, desksOf(room)),
+  sharing: [],
+});
 const robot = () => {
   const [group, other] = SCHOOL.classes;
   const back = vi.fn();
-  const onSeats = vi.fn(async (_: Seating) => back);
-  const onOpen = vi.fn();
+  const onSeats = vi.fn(async (_: Arrangement) => back);
+  const [onOpen, onSeatsBack] = [vi.fn(), vi.fn()];
   const initialProps = {
     ...{ grades: known.grades, termOf: known.termOf, part: undefined, page: 'mapa', now: NOW },
     ...{ isYear: false, booked: [], group: group!, seating: sitting(group!), onSeats, onOpen },
-    ...{ onSave: () => true, onBook: () => ({ line: '' }), onParts: () => undefined },
+    ...{ onSave: () => true, onBook: () => ({ line: '' }), onParts: () => undefined, onSeatsBack },
   };
   const { result, rerender } = renderHook(useAssistant, { initialProps });
   const ask = (text: string) => act(async () => void (await result.current.ask(text)));
   const change = (now: Partial<typeof initialProps>) => rerender({ ...initialProps, ...now });
   const undo = () => act(async () => void result.current.answer.action!.act());
   const said = () => result.current.answer.line;
-  return { ask, change, undo, back, onSeats, onOpen, other: other!, said };
+  return { ask, change, undo, back, onSeats, onSeatsBack, onOpen, other: other!, said };
 };
 
 describe('the yes to how a class would sit', () => {
@@ -228,14 +230,55 @@ describe('the yes to how a class would sit', () => {
     const [group] = SCHOOL.classes;
     const now = sitting(group!);
     // Hugo and Fabio changed places.
-    const seating = now.map((id) => ({ '6A-8': '6A-6', '6A-6': '6A-8' })[id ?? ''] ?? id);
-    change({ seating });
+    change({ seating: swapped(now, '6A-8', '6A-6') });
     await ask('sim');
     expect(onSeats).not.toHaveBeenCalled();
     expect(said()).toMatch(/^O mapa mudou.*Posso mudar\?$/u);
     await ask('sim');
-    const [[saved]] = onSeats.mock.calls as [[Seating]];
-    expect(['6A-8', '6A-2', '6A-6'].map((id) => saved.indexOf(id))).toEqual([6, 7, 8]);
+    const [[saved]] = onSeats.mock.calls as [[Arrangement]];
+    expect(['6A-8', '6A-2', '6A-6'].map((id) => saved.seats.indexOf(id))).toEqual([6, 7, 8]);
+  });
+});
+
+describe('the seats while two share one', () => {
+  /** Davi went to the seat of Ana. */
+  const shared = () => {
+    const now = sitting(SCHOOL.classes[0]!);
+    return placed(now, '6A-2', seatOf(now, '6A-1'));
+  };
+  const asked = (text: string) => {
+    const seating = shared();
+    const heard = listener({ ...known, seating }, true).listen(text);
+    const action = seatsIn({ heard }, { isOnMap: true, him: '6A:2' });
+    const { line, plan } = action ? seatsTold(action, { ...known, seating }) : { line: null };
+    return { line: line && withNames(line, known.grades), plan };
+  };
+  it.each([
+    ['põe ele no fundo', 'Davi vai para a 6ª carteira da 2ª fila.'],
+    ['acha um lugar pra ele', 'Davi vai para a 1ª carteira da 3ª fila.'],
+    ['leva esse aluno pra outra carteira', 'Davi vai para a 1ª carteira da 3ª fila.'],
+    ['separa os dois', 'Davi vai para a 1ª carteira da 3ª fila.'],
+    [
+      'troca o Davi com a Gina',
+      'Davi e Gina trocam de lugar: Davi na 2ª carteira da 3ª fila, Gina na 1ª carteira da 2ª fila.',
+    ],
+    ['quem senta na primeira carteira da segunda fila?', /sentam Ana e Davi\.$/u],
+    ['qual tá vazia?', /^Vazias: fila da porta, 2ª, .*; 3ª fila, 1ª, /u],
+    ['tem lugar livre?', /^Vazias: /u],
+  ])('%s: %s', (text, line) => {
+    expect(asked(text).line).toMatch(line);
+  });
+  it('are one each again once he goes, and go back as they were when it is said so', async () => {
+    expect(asked('põe ele no fundo').plan!.to.sharing).toEqual([]);
+    expect(asked('troca o Davi com a Gina').plan!.to.sharing).toMatchObject([{ id: '6A-7' }]);
+    const { ask, change, onSeatsBack, said } = robot();
+    change({ seating: shared() });
+    await ask('deixa como estava');
+    expect(onSeatsBack).toHaveBeenCalledOnce();
+    expect(said()).toBe('Desfeito: o mapa voltou como estava.');
+  });
+  it('has nobody to call "ele" while each one has a seat', () => {
+    expect(read('põe ele no fundo', true)).toBeNull();
   });
 });
 
@@ -244,7 +287,7 @@ describe('the undo of how a class was made to sit', () => {
     const { ask, change, undo, back, onSeats, onOpen, other, said } = robot();
     await ask('troca o Davi de lugar com a Gina');
     await ask('sim');
-    const [[seating]] = onSeats.mock.calls as [[Seating]];
+    const [[seating]] = onSeats.mock.calls as [[Arrangement]];
     change({ group: other, seating: sitting(other) });
     await undo();
     expect(back).not.toHaveBeenCalled();
@@ -276,6 +319,8 @@ describe('what is not of the seats', () => {
     'abre o mapa de sala',
     'onde cada aluno senta',
     'qual a sala do 7B',
+    'tem alguma vazia',
+    'quais avaliações estão vazias',
     'troca o 7A de sala com o 7B',
   ])('%s', (text) => {
     expect(read(text)).toBeNull();

@@ -509,6 +509,11 @@
   .tr[data-page='sala'] .tr-foot {
     min-height: 46px;
   }
+  /* What the map says ends before the field, which is over the middle of the page. */
+  .tr[data-page='mapa'] .tr-caption {
+    max-width: calc(50 * var(--vw) - 264px);
+    line-height: 1.3;
+  }
 }
 .tr-lenses {
   transition: opacity 0.3s;
