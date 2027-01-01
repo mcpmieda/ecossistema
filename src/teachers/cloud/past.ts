@@ -86,6 +86,8 @@ let sees: Witness | null = null;
 export const seePasts = (next: Witness | null): void => {
   sees = next;
 };
+/** Something was changed in the files by another page of the portal: the list that is there is read again. */
+export const tellFiles = (): void => sees?.onChanged();
 
 /** What is only known a while later: of a copy, which one it is. */
 const coming = new Map<string, Promise<void>>();

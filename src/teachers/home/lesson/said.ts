@@ -18,6 +18,7 @@ const ORDER = new RegExp(
   String.raw`\b(?:${WRITES})(?: (?:${SMALL}))* (?<what>${WHAT})(?: (?:avaliativa|diagnostica|paralela))?\b`,
   'u',
 );
+const IS_THERE = /^(?:quero|queria|preciso de) (?:pra mim )?(?:[ao]s?|ess[ea]s?) /u;
 /** What it is about, or how it is answered: only what is written has that. */
 const INSIDE = [
   /\b(?:sobre|acerca|gabarito|multipla escolha|de marcar)\b/u,
@@ -51,11 +52,14 @@ export function isBlank(text: string): boolean {
 /** Whether something new is asked to be written. "Cria uma atividade" may be to have the column of its grade: what it is
  * worth, its day or its name are of that; what it is about, of this; and of "uma atividade de arte", or "de leitura", only
  * the teacher knows (`doubt`). */
-export function lessonIn(text: string): 'sheet' | 'doubt' | null {
+export function lessonIn(text: string, isInCloud = false): 'sheet' | 'doubt' | null {
   const said = wordsOf(text);
   const order = ORDER.exec(said);
-  if (!order) return null;
+  // "Quero a prova do 7B" is of one that is there.
+  if (!order || IS_THERE.test(order[0])) return null;
   const what = order.groups!.what!;
+  // Among the files nobody makes a column: what has something written in it is paper, whatever it is called.
+  if (isInCloud && isInside(said)) return 'sheet';
   if (MAY_BE_GRADED.test(what) && isOfColumn(said)) return null;
   if (isBlank(text) || isInside(said) || IS_NEXT.test(order[0])) return 'sheet';
   const isOf = /^ d[aeo]s? \w/u.test(said.slice(order.index + order[0].length));

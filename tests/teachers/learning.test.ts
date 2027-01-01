@@ -101,6 +101,9 @@ describe('why the page did not understand a request', () => {
   });
 });
 
+/** Two folders down, in the Nuvem. */
+const FOLDER = { trail: { from: 'meus', ids: ['a', 'b'] }, place: 'Provas › Camila', isOwn: true };
+
 describe('the page as a request finds it', () => {
   const now = { known, page: 'notas', student: group.students[3]!.id, waits: [] };
   afterEach(() => void (document.body.innerHTML = ''));
@@ -127,7 +130,7 @@ describe('the page as a request finds it', () => {
   });
   it('has of the folder that is open how far down it is and how much is in it, and no name', async () => {
     const names = ['Revisão da Camila.docx', 'Provas'];
-    const moment = momentNow({ ...now, page: 'nuvem', folder: { deep: 2, names } });
+    const moment = momentNow({ ...now, page: 'nuvem', folder: { ...FOLDER, names } });
     expect(moment.at.folder).toEqual({ deep: 2, many: 2 });
     expect(JSON.stringify(moment)).not.toMatch(/camila|revis/iu);
     expect(momentNow(now).at).not.toHaveProperty('folder');

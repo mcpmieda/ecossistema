@@ -94,7 +94,7 @@ export function momentNow({ known, page, student, folder, waits }: Now, said?: S
       term: isYear ? 'year' : termOf(group.id).id,
       student: one ? `${group.label}:${one.number}` : null,
       ...windowNow(),
-      ...(folder && { folder: { deep: folder.deep, many: folder.names.length } }),
+      ...(folder && { folder: { deep: folder.trail.ids.length, many: folder.names.length } }),
       waits: waits.find(([, isThere]) => isThere)?.[0] ?? null,
     },
     read: null,

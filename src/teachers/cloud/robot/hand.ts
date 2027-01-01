@@ -2,6 +2,7 @@
  * Between the robot, which is of the whole portal, and the Nuvem, which is only there while its page is open: the page
  * lends it a hand with the files, and takes it back as it closes.
  */
+import type { CloudTrailV1 } from '../../../../shared/teachers/cloud-v1';
 import { plainV1 } from '../../../../shared/teachers/names-v1';
 
 /** What came of a request, for the robot to tell. */
@@ -18,6 +19,15 @@ export type FilesAnswer = {
   /** Who understood it and, in millionths of a dollar, what it cost. */
   readonly by: 'page' | 'claude';
   readonly cost: number;
+};
+export type OpenFolder = {
+  readonly trail: CloudTrailV1;
+  /** From the first folder down, and nothing at the top: "Provas › 1º trimestre". */
+  readonly place: string;
+  /** The teacher puts things in it, and nobody else sees them. */
+  readonly isOwn: boolean;
+  /** What the things in it are called. */
+  readonly names: readonly string[];
 };
 export type FilesHand = {
   /** What was asked of the files; null when it is of something else. */
@@ -43,9 +53,8 @@ export type FilesHand = {
   readonly isAtOnce: (text: string) => boolean;
   /** A file is open over the page: what is asked may be of it, before all else. */
   readonly hasOpen: () => boolean;
-  /** The folder that is open: how far down it is, and what the things in it are called; null of what others sent and of
-   * the bin. */
-  readonly folder: () => { readonly deep: number; readonly names: readonly string[] } | null;
+  /** The folder that is open; null of what others sent and of the bin. */
+  readonly folder: () => OpenFolder | null;
   /** Nobody waits for a yes any more. */
   readonly drop: () => void;
 };

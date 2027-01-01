@@ -16,7 +16,7 @@ import { documentsOf } from '../../src/teachers/home/lesson/document';
 import { LessonPage } from '../../src/teachers/home/lesson/lesson-page';
 import { laidOut, passesOne, USUAL } from '../../src/teachers/home/lesson/paper';
 import { isBlank, keyIn, lessonIn, lookIn } from '../../src/teachers/home/lesson/said';
-import { useLesson } from '../../src/teachers/home/lesson/use-lesson';
+import { useLesson, type Ask } from '../../src/teachers/home/lesson/use-lesson';
 import { filesIn } from '../../src/teachers/home/papers/zip';
 import { SCHOOL } from '../../src/teachers/school';
 import { jpeg } from '../support/jpeg-v1';
@@ -99,6 +99,8 @@ describe('what is asked to be written', () => {
     ['faz uma atividade sobre fração pra sexta', null],
     ['cria uma atividade chamada Cores, cinco questões', null],
     ['cria um trabalho de maquete', null],
+    ['quero a prova do 7B', null],
+    ['preciso da prova de matemática', null],
     ['cria exercícios da página 15 valendo dois vírgula cinco pra segunda-feira', null],
     ['faz exercícios de fração valendo 3', null],
     ['cria uma atividade chamada Jogos só com o nome por enquanto', null],
@@ -113,6 +115,17 @@ describe('what is asked to be written', () => {
     ['faz uma atividade de educação física do sexto ano', 'doubt'],
   ])('tells the sheet from the column of a grade: %s', (text, what) =>
     expect(lessonIn(text)).toBe(what),
+  );
+  it.each([
+    ['cria uma atividade chamada Vírgula com três questões sobre uso da vírgula', 'sheet'],
+    ['cria uma atividade sobre o relevo valendo 5', 'sheet'],
+    ['faz um plano de aula sobre o relevo', 'sheet'],
+    ['cria uma atividade chamada Maquete', null],
+    ['cria um documento em branco', null],
+    ['cria a pasta Atividades', null],
+    ['quero a prova do 7B', null],
+  ])('makes no column among the files: %s', (text, what) =>
+    expect(lessonIn(text, true)).toBe(what),
   );
   it('is only the paper when nothing is to be written in it', () => {
     expect(isBlank('cria mais uma avaliação do 6º, só o cabeçalho por enquanto')).toBe(true);
@@ -176,12 +189,13 @@ beforeEach(() => {
 afterEach(cleanup);
 
 const [group] = SCHOOL.classes as [(typeof SCHOOL.classes)[number]];
-const NEW = { isSpoken: false, about: group.id, term: 1, isNew: true };
-const CHANGE = { ...NEW, isNew: false };
+const its = { about: group.id, term: 1, room: null, into: null };
+const NEW = { isSpoken: false, isNew: true, its } as const;
+const CHANGE = { isSpoken: false, isNew: false } as const;
 const textsOf = (sheet: LessonSheetV1) => sheet.map(({ piece }) => piece.text);
 function open() {
   const { result, unmount } = renderHook(() => useLesson());
-  const ask = (text: string, how: typeof NEW) => {
+  const ask = (text: string, how: Ask) => {
     let came!: ReturnType<typeof result.current.ask>;
     act(() => void (came = result.current.ask(text, how)));
     return came;
@@ -368,7 +382,7 @@ describe('the Word documents', () => {
     },
     { id: 3, piece: question('Explique.\nCom suas palavras.', { answer: '' }) },
   ];
-  const about = { teacher: 'Helena Duarte', subject: 'Português', letterhead: null };
+  const about = { teacher: 'Helena Duarte', room: null, subject: 'Português', letterhead: null };
   const linesOf = async (body: Blob) => {
     const item = { name: 'a.docx', kind: 'file' } as Parameters<typeof readWords>[0];
     const { lines } = await readWords(item, async () => body.arrayBuffer());
@@ -404,6 +418,21 @@ describe('the Word documents', () => {
       '1. A – 1 em 2.',
       '2. Resposta pessoal',
     ]);
+  });
+  it('say the class when it is for only one, and keep whose it is in one line', async () => {
+    const firstOf = async (more: object) => {
+      const [made] = await documentsOf(blank, SHEET, { ...about, ...more }, USUAL);
+      return (await linesOf(made!.body)).slice(0, 2).map((line) => line.replace(/\t/gu, '|'));
+    };
+    expect(await firstOf({ room: '6C' })).toEqual([
+      'PROFESSOR » HELENA DUARTE|DISCIPLINA » PORTUGUÊS|VALOR » |TURMA » 6º ANO C',
+      'DISCENTE » |DATA » ',
+    ]);
+    const teacher = async (name: string) =>
+      /» (.*?)\|/u.exec((await firstOf({ teacher: name }))[0]!)![1];
+    expect(await teacher('Helena de Albuquerque Duarte')).toBe('HELENA A. DUARTE');
+    expect(await teacher('Maria Helena dos Santos Duarte')).toBe('MARIA HELENA S. DUARTE');
+    expect(await teacher('Maximiliana Helena Albuquerque Duarte')).toBe('MAXIMILIANA H. A. DUARTE');
   });
   it('are one alone when there is nothing to answer', async () => {
     const plan: LessonSheetV1 = [

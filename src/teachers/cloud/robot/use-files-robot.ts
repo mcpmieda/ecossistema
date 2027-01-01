@@ -607,8 +607,14 @@ export function useFilesRobot(files: Files): void {
       hasOpen: () => now.current.open !== null,
       folder: () => {
         const { trail } = now.current;
-        const names = (trail && knownFolder(trail)?.items.map(({ name }) => name)) ?? [];
-        return trail && { deep: trail.ids.length, names };
+        if (!trail) return null;
+        const folder = knownFolder(trail);
+        return {
+          trail,
+          place: (folder?.way ?? []).map(({ name }) => name).join(' › '),
+          isOwn: isMine(trail) && folder?.isReadOnly === false,
+          names: folder?.items.map(({ name }) => name) ?? [],
+        };
       },
       isAtOnce: (text) => {
         if (expected?.(text)) return true;
