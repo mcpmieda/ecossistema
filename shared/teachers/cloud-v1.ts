@@ -16,6 +16,8 @@ export const CLOUD_PDF_BYTES_V1 = 2 * 1024 * 1024;
 
 /** Where a way down begins: this is the teacher's own folder, and anything else is the id of something sent to them. */
 export const CLOUD_MINE_V1 = 'minha';
+/** Before the id of something the OneDrive itself shares with the teacher. */
+export const CLOUD_ONEDRIVE_V1 = 'onedrive.';
 /** The way down to something: where it begins and the id of each folder on the way, the thing itself last. The
  * school reads the whole way again in each request and follows it only if each one is in the one before. */
 export type CloudTrailV1 = { readonly from: string; readonly ids: readonly string[] };
@@ -94,6 +96,8 @@ export type CloudSentV1 = {
 export type CloudSharedV1 = {
   readonly received: readonly CloudSentV1[];
   readonly sent: readonly CloudSentV1[];
+  /** What the OneDrive of the school itself shares with the account; `isCut` when there is more. */
+  readonly onDrive: { readonly items: readonly CloudItemV1[]; readonly isCut: boolean };
   /** Who may be sent something; null when the school has that off. */
   readonly people: readonly CloudPersonV1[] | null;
 };
@@ -201,6 +205,13 @@ export type CloudKindOfChangeV1 =
   | 'write'
   | 'link'
   | 'unlink';
+export type CloudIndexV1 = {
+  /** How many things were looked at, and how many are shared with somebody. */
+  readonly read: number;
+  readonly shared: number;
+  /** In how many seconds it may go on; null once there is nothing left to look at. */
+  readonly next: number | null;
+};
 export type CloudPanelV1 = {
   readonly settings: {
     readonly on: boolean;
@@ -220,6 +231,8 @@ export type CloudPanelV1 = {
   readonly unread: number | null;
   /** What the school gives to every teacher. */
   readonly school: readonly CloudSentV1[];
+  /** How far the search of what the OneDrive shares went; null in the test year, which has none. */
+  readonly index: CloudIndexV1 | null;
   readonly changes: readonly CloudChangeLineV1[];
 };
 export type CloudPanelChangeV1 =
@@ -231,7 +244,9 @@ export type CloudPanelChangeV1 =
   /** A new folder with this name, for the teacher. */
   | { operation: 'create'; oid: string; name: string }
   | { operation: 'give'; id: string }
-  | { operation: 'take-back'; id: string };
+  | { operation: 'take-back'; id: string }
+  /** Goes on looking for what the OneDrive shares, for some seconds, or begins again. */
+  | { operation: 'index'; again?: boolean };
 /** The folders in one of the OneDrive, or at its beginning, to choose from. */
 export type CloudPickV1 = { readonly folders: readonly CloudFolderOfV1[] };
 

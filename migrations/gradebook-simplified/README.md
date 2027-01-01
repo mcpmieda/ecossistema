@@ -197,3 +197,7 @@ Aditiva: nada muda nos cinco esquemas da escola. **Aplicar antes** do deploy, de
 ## 0050 — A voz do robô (01/01/2027)
 
 `0050_robot_aloud_v1.sql` (BN-DEC-198) cria o esquema `robo_voz`: `frase`, cada frase que o robô diz, como o Google a fez, para não pagar de novo (até 1.500, de até 256 KB), e `mes`, as letras pedidas em cada mês da conta do Google, somadas **antes** de pedir. Sem nome e sem nota. Fica num esquema próprio porque a conta do Google é uma só: o ano de teste não o copia, e usa o mesmo. Fora da cópia de segurança, porque se refaz. Aditiva. **Aplicar antes** do deploy: sem ela o robô fala com a voz do navegador. **Aplicada em produção em 01/01/2027** (`20270101032309`), antes do deploy.
+
+## 0051 — Compartilhados com você, do OneDrive (01/01/2027)
+
+`0051_cloud_shared_v1.sql` (BN-DEC-195) cria `nuvem_indice` (as pastas do OneDrive e o que tem compartilhamento próprio, só por id, com as contas da escola a quem está compartilhado) e `nuvem_leitura` (até onde a leitura foi). Nada disso autoriza acesso nem vai para a cópia de segurança: se sumir, o Centro lê de novo. O ano de teste não usa. Aditiva. **Aplicar antes** do deploy, depois da `0048`.

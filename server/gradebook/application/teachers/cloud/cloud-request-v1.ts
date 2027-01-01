@@ -3,6 +3,7 @@ import {
   CLOUD_AT_ONCE_V1,
   CLOUD_FILE_BYTES_V1,
   CLOUD_MINE_V1,
+  CLOUD_ONEDRIVE_V1,
   type CloudPanelChangeV1,
   type CloudRequestV1,
   type CloudTrailV1,
@@ -12,7 +13,14 @@ import {
 export const cloudIdSchemaV1 = z.string().regex(/^[A-Za-z0-9!_-]{8,120}$/u);
 const ids = z.array(cloudIdSchemaV1).max(40);
 export const cloudTrailSchemaV1 = z
-  .object({ from: z.union([z.literal(CLOUD_MINE_V1), z.uuid()]), ids })
+  .object({
+    from: z.union([
+      z.literal(CLOUD_MINE_V1),
+      z.uuid(),
+      z.templateLiteral([CLOUD_ONEDRIVE_V1, cloudIdSchemaV1]),
+    ]),
+    ids,
+  })
   .strict() satisfies z.ZodType<CloudTrailV1>;
 const some = z.array(cloudTrailSchemaV1).min(1).max(CLOUD_AT_ONCE_V1);
 const dropped = z.array(cloudIdSchemaV1).min(1).max(CLOUD_AT_ONCE_V1);
@@ -70,4 +78,5 @@ export const cloudPanelChangeSchemaV1 = z.discriminatedUnion('operation', [
   op('create', { oid: z.guid(), name }),
   op('give', { id: cloudIdSchemaV1 }),
   op('take-back', { id: z.uuid() }),
+  op('index', { again: z.boolean().optional() }),
 ]) satisfies z.ZodType<CloudPanelChangeV1>;

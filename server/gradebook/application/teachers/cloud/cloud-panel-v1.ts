@@ -13,6 +13,7 @@ import type { GradebookPostgresTransactionalPortV1 } from '../../../persistence/
 import { textOrNullV1, yesV1 } from '../agenda-v1';
 import type { ActorV1 } from '../class-changes-v1';
 import { CLOUD_BIN_V1 } from './cloud-changes-v1';
+import { cloudIndexV1, readOnV1 } from './cloud-index-v1';
 import { isoSqlV1, SENT_SQL_V1, sentOfV1 } from './cloud-v1';
 import type { DriveItemV1, TeachersDriveV1 } from './drive-v1';
 import {
@@ -31,6 +32,8 @@ type Row = Record<string, unknown>;
 /** As many of the last changes as the panel shows, and for how long any is kept. */
 const LAST = 40;
 const KEPT = '180 days';
+/** How long the panel waits for each part of the search. */
+const INDEX_MS = 10_000;
 
 const folderOfV1 = ({ id, name, web, children, changedAt }: DriveItemV1): CloudFolderOfV1 => ({
   id,
@@ -131,6 +134,7 @@ export async function openCloudPanelV1(
       .sort(byName),
     unread: [...sharing.values()].find(({ people }) => people === null)?.status ?? null,
     school: school.map(sentOfV1),
+    index: env.TEACHERS_CLOUD_TEST ? null : await cloudIndexV1(database),
     changes: changes.map((row): CloudChangeLineV1 => ({
       id: String(row.id),
       at: String(row.at),
@@ -281,6 +285,10 @@ export async function changeCloudPanelV1(
       await tell(null, 'send', folder.name);
       break;
     }
+    case 'index':
+      if (env.TEACHERS_CLOUD_TEST) throw new CloudRefusedV1('off');
+      await readOnV1(drive, database, INDEX_MS, change.again);
+      break;
     case 'take-back': {
       const { rows } = await database.executeNative<Row>(
         'DELETE FROM gradebook.nuvem_envio WHERE id=$1::uuid AND de IS NULL RETURNING nome',
