@@ -372,6 +372,7 @@ export function ActivityFields({
           hint="se durar mais"
           year={SCHOOL.year}
           value={typed.to ?? null}
+          near={typed.from}
           onChange={(to) => onChange({ to })}
         />
         <output data-problem={period.problem !== undefined}>
