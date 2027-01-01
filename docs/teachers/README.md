@@ -105,7 +105,7 @@ Exigência do responsável (BN-DEC-155): **nota digitada nunca cai em outro alun
 - Colar aceita uma nota por vez: um texto com várias linhas ou palavras é recusado, para não virar outra nota.
 - Tudo passa por `marks-v1.ts`: grava em `nota`, escreve `nota_mudanca` (quem, quando e como era) e registra a revisão que atualiza o Portal do Aluno, sob a trava do ano. Só a edição do aluno daquela nota é refeita; a da turma inteira, quando muda o regimento ([LIMITES.md](../infra/LIMITES.md)).
 - Atividade ou reserva pedida outra vez porque a resposta se perdeu é a mesma, e não uma segunda.
-- **Desfazer (`notebook.ts`, BN-DEC-206):** as notas, as reservas, a atividade nova, os lugares trocados pelo robô e as notas descartadas entram num caderno só da página, pela voz ou pela mão, as últimas 30. "Desfaz" volta a última, seja qual for e em qualquer tela, e diz qual era: "Desfiz: a nota de Breno em Prova, do 6A, voltou a 6,5." Trocar de turma ou de trimestre não apaga nada.
+- **Desfazer (`notebook.ts`, BN-DEC-206):** as notas, as reservas, a atividade nova, os lugares trocados pelo robô, a folha salva na Nuvem e as notas descartadas entram num caderno só da página, pela voz ou pela mão, as últimas 30. "Desfaz" volta a última, seja qual for e em qualquer tela, e diz qual era: "Desfiz: a nota de Breno em Prova, do 6A, voltou a 6,5." Trocar de turma ou de trimestre não apaga nada.
   - **Há mais de 2 minutos, pergunta:** "A última foi a nota de Breno em Prova, do 6A, há 20 minutos. Desfaço?" "Refaz" traz de volta o que acabou de ser desfeito, nas notas e nas reservas.
   - **O que outra pessoa mudou depois fica:** "Desfiz 6 das 8 notas… As outras mudaram depois." Atividade que a escola não deixou tirar continua no caderno, para tentar de novo.
   - **O botão da tabela** só desfaz nota do que está na tela. O do mapa é do mapa.
@@ -445,9 +445,39 @@ Em **Painel dos Professores › Assistente › O que melhorar** ficam os pedidos
 
 Para desligar: "Assistente ligado", no Painel, na hora; ou apague a chave na Claude Platform.
 
+## O conteúdo de aula (BN-DEC-200)
+
+O robô escreve atividade, prova, plano de aula e texto, numa folha que o professor vê, muda e baixa em Word (`src/teachers/home/lesson/`).
+
+- **Pedir:** `lessonIn` (`said.ts`) entende só o que é dito muito: um verbo de fazer e o que é.
+- **Coluna da nota ou folha,** nesta ordem: o arquivo aberto na Nuvem e o cartão da atividade aberto respondem primeiro (`ofPaper`, em `assistant.tsx`); valor, dia ou nome dito ("chamada Maquete") é a coluna da nota, mesmo com assunto; com assunto, número de questões ou gabarito, é a folha, com turma ou sem; com "de" no lugar de "sobre" ("uma atividade de arte", "de leitura"), pode ser o nome de uma coluna, e o robô pergunta, com dois botões. "Cria uma atividade", sem mais nada, abre o cartão da nota, como sempre.
+- **"Só o cabeçalho por enquanto"** (`isBlank`): a folha nasce só com o título, sem IA, e é salva assim. O que for pedido depois entra embaixo dele.
+- **Dito de outro jeito** ("me arruma umas continhas pra eles treinarem"), quem entende é a IA, com a ação `lesson`: ela só diz o que é, e as palavras do professor vão como estão para a folha (`sentToSheet`, em `assistant.tsx`). Quem prefere tocar tem **Criar prova ou atividade**, no clipe.
+- **O título** (`titles.ts`): "a primeira atividade de arte do sexto ano" sai no padrão da escola. Sem ele, o robô pergunta, com a avaliação do trimestre e a próxima atividade nos botões, contada pelos arquivos de `ATIVIDADES <ano>/<romano> TRIMESTRE`. Plano e texto não perguntam. A turma vai no fim ("6º ANO C e D") só quando o professor diz e tem outras daquele ano.
+- **Mudar:** por cima do texto, pelo menu de cada questão ou falando. Na folha, "esconde o gabarito", "desfaz", "duas colunas", "faz caber em uma folha" e "mais espaço" são da página, de graça. O resto vai à IA, que devolve só as peças que mudam.
+- **Na Nuvem** (`filing.ts`, `folder.ts`): ao terminar de escrever, a folha vai sozinha para `ATIVIDADES <ano>/<romano> TRIMESTRE` da pasta do professor, do trimestre do título ou, sem ele, do que estava na tela. A pasta que faltar é criada. Plano e texto vão para a mesma pasta.
+  - **Nunca por cima de outro arquivo:** com o nome ocupado, o novo ganha um número. O que ela mesma escreveu, ela atualiza dois segundos e meio depois da última mudança, e só o arquivo que mudou. Se alguém mudou o arquivo por fora, ela não escreve, diz isso, e "Salvar na Nuvem" faz outro.
+  - **Desfazer,** no aviso ou falando, também de outra página, manda a prova e o gabarito para a lixeira da Nuvem, e a folha continua na tela. Dali em diante só volta para lá pelo botão. Desfazer a folha inteira leva os arquivos junto.
+  - **O gabarito vai com a prova:** quem muda de nome ou de lugar um arquivo que tem um `GABARITO - …` ao lado muda os dois, pela mão ou pelo robô. Quem faz isso é o servidor (`keysOfV1`, em `cloud-changes-v1.ts`).
+  - **Depois de salvar uma atividade,** o robô oferece "Criar a coluna da nota": abre o cartão da atividade nova, que ainda espera o sim.
+- **O robô fica pequeno por cima da folha,** sem caixa de texto, como no documento aberto da Nuvem.
+- **No aparelho:** a folha fica guardada (`use-lesson.ts`) e volta quando o portal abre de novo.
+- **No papel** (`paper.ts`, `document.ts`): as medidas ficam num lugar só. Duas colunas entram sozinhas quando a prova passa de uma folha e economizam um lado; a conta de lados é aproximada, porque só o Word sabe onde a página quebra. Em Matemática, a resposta é espaço em branco, sem linhas.
+- **O gabarito** é sempre outro arquivo (`GABARITO - …`), sem timbre. Um teste confere que a prova não leva resposta em nenhuma parte do arquivo.
+
+O servidor:
+
+- **O pedido** é `POST …?folha=1`, com o texto, a turma na tela e a folha que já está aberta, se houver (`LessonAskV1`, em `shared/teachers/lesson-sheet-v1.ts`). A resposta vem por partes, um JSON por linha: peça nova ou mudada (`put`), peça que sai (`drop`), a frase ao professor (`say`) e o fim (`end`), com o custo. `withChangeV1` monta a folha, na página e no servidor.
+- **Cada peça tem um número só dela,** que não muda quando ela sai do lugar. O Claude fala da peça pela posição, e vê ao lado o número da questão: "tira a dois" é a questão 2, e não a segunda peça.
+- **Conferido linha a linha** (`lesson-sheet-v1.ts`, no servidor): quatro alternativas diferentes, letra certa que existe, peça que existe. O que está fora disso não aparece. Se faltou questão ou a resposta foi cortada, o servidor pede mais uma vez, só o que falta; se ainda faltar, `isWhole` é falso e a página avisa. **Conta errada ele não descobre:** quem confere é o professor.
+- **Os nomes:** o do aluno vira `{P1}` e volta igual, como na Nuvem. Como uma aula também fala de gente, um nome sozinho só é trocado quando é o primeiro nome de um aluno do professor: "era Vargas", "Dom Pedro I" e "Cecília Meireles" vão como estão. Dois nomes do mesmo aluno são sempre trocados, de qualquer turma e também de quem já saiu.
+- **As regras** ficam em `lesson-sheet-rules-v1.ts`, separadas das do robô, para cada nota lançada não pagar por elas.
+- **Tempo e custo:** até 90 segundos. O esforço do modelo é médio, e não mínimo como no resto, porque ele resolve cada questão antes de escrever. No ensaio, com o Sonnet, um pedido comum levou de 5 a 11 segundos e custou perto de US$ 0,008; o valor certo sai dos primeiros pedidos no ano de teste.
+- **Fechou no meio?** O Claude para na hora, e o que já foi escrito é pago: o custo é contado pelo tamanho do texto.
+
 ## O clipe: as notas de um documento (BN-DEC-177)
 
-O clipe, na caixa do robô, abre três escolhas: **Tirar foto** (só no celular, com a câmera dele), **Escolher foto** e **Documento**. Excel, Word e PDF com texto são lidos no próprio navegador (`src/teachers/home/papers/`), sem IA e sem custo. A foto, e a página de PDF que é foto, o Claude copia (BN-DEC-182). Cada nota fica no lugar, à espera do "Gravar", como as que o professor dita. Enquanto lê, o robô pega a folha e passa a luz do olho pelas linhas (`read`, em `robot/moods.ts`); o documento, que é lido na hora, espera uma passada.
+O clipe, na caixa do robô, tem a voz ao vivo, a resposta em voz alta, **Criar prova ou atividade** (a folha, acima) e, para as notas, três escolhas: **Tirar foto** (só no celular, com a câmera dele), **Escolher foto** e **Documento**. Excel, Word e PDF com texto são lidos no próprio navegador (`src/teachers/home/papers/`), sem IA e sem custo. A foto, e a página de PDF que é foto, o Claude copia (BN-DEC-182). Cada nota fica no lugar, à espera do "Gravar", como as que o professor dita. Enquanto lê, o robô pega a folha e passa a luz do olho pelas linhas (`read`, em `robot/moods.ts`); o documento, que é lido na hora, espera uma passada.
 
 | Peça | O que faz |
 |---|---|

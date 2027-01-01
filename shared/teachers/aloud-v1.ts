@@ -75,6 +75,7 @@ const PAGES = {
   semana: { name: 'a semana', isOfClass: false },
   calendario: { name: 'o calendário', isOfClass: false },
   nuvem: { name: 'a nuvem', isOfClass: false },
+  folha: { name: 'a folha', isOfClass: false },
   escola: { name: 'a escola', isOfClass: false },
 } as const;
 export type AloudPageV1 = keyof typeof PAGES;

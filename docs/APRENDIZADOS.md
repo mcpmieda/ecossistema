@@ -40,6 +40,8 @@ O que já se aprendeu trabalhando neste repositório, para ninguém descobrir de
 - **Medir o que se redesenha à toa:** antes de o React carregar, ponha na página um `__REACT_DEVTOOLS_GLOBAL_HOOK__` de mentira e, em cada `onCommitFiberRoot`, conte os componentes com `flags & 1`. O nome de quem redesenhou e o de quem o contém apontam a causa. Conte também na versão de produção (`vite build` com `professores-preview.html` de entrada): a contagem é a mesma, e o tempo é o que a pessoa sente. `tests/teachers/redraws.test.tsx` segura o resultado.
 - **Gravar um gesto liso na prévia:** `Animation.setPlaybackRate` a 1/6, o dedo seis vezes mais devagar, com o `timestamp` no tempo de verdade, e o vídeo acelerado depois. Duas páginas no mesmo navegador não recebem toque ao mesmo tempo: um navegador para cada.
 - **Confira no site depois de publicar,** no ano de teste, no computador e com a largura de um celular.
+- **Resposta que chega por partes continua depois que a função devolveu:** ali o banco já fechou, e quem fecha a página mata o trabalho. O que vem depois (registrar o gasto) vai em `waitUntil`, com um banco só dele (`later`, em `functions/[[path]].ts`).
+- **O `outboundService` do Miniflare não repassa o corte de uma ligação.** Para provar que um pedido para de verdade, ponha um servidor HTTP no lugar do serviço de fora.
 
 ## Celular
 
@@ -71,6 +73,9 @@ O que já se aprendeu trabalhando neste repositório, para ninguém descobrir de
 - **Uma cópia que a Microsoft faz não devolve o id na resposta:** ele vem depois, no endereço de `Location`. Quem precisa saber de quem é a cópia tem de esperar por ele.
 - **Uma tela redimensionada fica preta até acabar o desenho:** o pdf.js desenha num `canvas` opaco. Desenhe num que ninguém vê e copie pronto, e a folha não pisca ao ser atualizada.
 - **Ver e mudar na mesma tela usam os mesmos elementos:** trocar de componente ao entrar na edição redesenhava a folha inteira e custava um segundo na primeira mudança.
+- **O LibreOffice ignora a altura exata de linha do Word** (`w:lineRule="exact"`): a linha de resposta saía com 0,47 cm no lugar de 0,75. Espaço antes do parágrafo vale nos dois. Meça no papel, com `pdftotext -bbox`, e não no arquivo.
+- **Um menu é desenhado por um instante embaixo do ponteiro,** antes de ter lugar, e o fim do mesmo clique escolhia o primeiro item. `.dropdown__popover:not([data-placement])` não recebe toque.
+- **Erro de montagem não é erro de rede:** `whyOf` chama de "O OneDrive não respondeu" tudo o que não conhece. Quem monta o arquivo antes de mandar separa os dois, ou um defeito nosso vira culpa da Microsoft.
 - **Com a voz ao vivo, o que se desfaz pode ser feito antes do silêncio inteiro** (`isFree`): cai de 1 s para 0,4 s. Exige saber voltar atrás quando a pessoa continua a frase (`isInstead`).
 - **Aviso de "acabou" do navegador pode nunca chegar** (som, microfone, voz): quando algo fica desligado à espera dele, ponha também um tempo máximo. O robô esperava o fim do próprio som para voltar a ouvir: se o celular tirasse o som no meio, ficava surdo até fechar a página. O microfone é igual: pode ficar aberto e surdo, e só a falta de resultado mostra isso.
 - **Aviso automático se prova com documento de verdade antes de ir ao ar.** Em 168 provas de 2026, a conferência deu 24 com aviso, e todos os que conferi à mão eram erro mesmo. As primeiras versões davam avisos falsos: "(3)" lido como valor, lista numerada dentro da questão, instrução "cada questão vale 1,5" somada junto, "0,25 )" sem abrir o parêntese e "O,25" com a letra O.

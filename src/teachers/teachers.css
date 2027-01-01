@@ -27,6 +27,12 @@
 /* The whole portal a little smaller, as a browser at 90%, so more of it fits (owner request of
  * 29/12/2026). On a phone the page itself opens so (the viewport of professores.html), and nothing is
  * done here. What follows the size of the window follows the larger one that a 90% has. */
+/* For a moment, before it has its place, a menu is drawn wherever it falls: under the pointer that opens it, it would
+   take the end of that same click as a choice. */
+.dropdown__popover:not([data-placement]) {
+  pointer-events: none;
+}
+
 :root {
   --zoom: 1;
   --svh: calc(1svh / var(--zoom));
