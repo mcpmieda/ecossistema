@@ -605,7 +605,8 @@
   /* Two classes of one student each share a line. */
   .la-blocks {
     display: grid;
-    padding: 8px 16px 210px;
+    /* The box of the robot has its own place under it (`.th-page`). */
+    padding: 8px 16px 0;
     gap: 20px 10px;
     grid-auto-flow: dense;
     grid-template-columns: repeat(2, minmax(0, 1fr));

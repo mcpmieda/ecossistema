@@ -293,6 +293,20 @@ function someOf({ of, part }: MeasureV1): string | null {
   if (of === 'blank') return part ? `sem nota em ${part}` : 'com nota em branco';
   return null;
 }
+/** "Mais de 5 faltas no mês". */
+const COUNTED_AS: Record<Condition['is'], (value: number) => string> = {
+  '>': (value) => `mais de ${value}`,
+  '>=': (value) => `${value} ou mais`,
+  '<': (value) => `menos de ${value}`,
+  '<=': (value) => `até ${value}`,
+  '=': String,
+};
+const nounOf = (of: MeasureV1['of'], value: number) => {
+  const { noun } = WORDS[of];
+  return value === 1
+    ? noun.replace(/^avaliações/u, 'avaliação').replace(/^(falta|nota)s/u, '$1')
+    : noun;
+};
 /** How far from the least and, with nothing missing to it, "com o mínimo". */
 const toLeast = ({ is, value }: Condition) =>
   is === '=' && !value ? 'com o mínimo' : `${SIGNS[is].far} ${pointsText(value)} do mínimo`;
@@ -307,6 +321,7 @@ export function conditionOf(condition: Condition): string {
   const some = hasOne && !holds(condition, 0) ? someOf(condition) : null;
   if (some) return some;
   if (of === 'missing') return toLeast(condition);
+  if (isCount(of) && !part) return `com ${COUNTED_AS[is](value)} ${nounOf(of, value)}`;
   const limit = isCount(of) ? String(value) : WORDS[of].text(value);
   return `com ${WORDS[of].noun}${ofPart(part)} ${SIGNS[is].words} ${limit}`;
 }

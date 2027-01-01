@@ -986,6 +986,12 @@ function endsTold(rows: readonly ClassRow[]): string {
   const isFar = rows.length > FEW && last.text !== rows[FEW - 1]!.text;
   return listed(rows, FEW, false) + (isFar ? ` Por último, ${last.who}, ${last.text}.` : '');
 }
+/** What the first class of them all has: "maior aproveitamento", "mais alunos abaixo". */
+function headOf(action: ActionV1<'classes'>): string {
+  const { of, first } = action;
+  if (!isEither(action)) return small(WORDS[of][first]);
+  return `${first === 'most' ? 'mais' : 'menos'} ${WORDS[of].noun}`;
+}
 export function classesTold(asked: ActionV1<'classes'>, known: Known): Told {
   const action = asBelow(asked);
   const { of, part, first, why, open } = action;
@@ -1026,18 +1032,23 @@ export function classesTold(asked: ActionV1<'classes'>, known: Known): Told {
     const line = own + classTold(head.group, period, known) + reason;
     return { line: line + onlyOfMonth(action), ...more };
   }
-  const isOfAll = of === 'absences' || isEither(action) || of === 'undone';
-  /** Who to look at first in each: of the points, whoever is the furthest behind. */
-  const look: MeasureV1 = isOfAll ? action : { of: 'missing', part: '' };
+  /** Who to look at first in each: whoever meets it, or has the most of it, and of the points the furthest behind. */
+  const isMet = isEither(action);
+  const isCounted = ['absences', 'undone', 'blank'].includes(of);
+  const look: MeasureV1 = isCounted
+    ? action
+    : { of: isMet && of !== 'below' ? 'final' : 'missing', part: '' };
   const firstsIn = (group: SchoolClass): Seen[] =>
     eachIn(group, known)
+      .filter((one) => !isMet || valueOf(one, action, period) === 1)
       .map((one) => ({ ...one, value: valueOf(one, look, period), fits: true, instead: null }))
-      .filter(({ value }) => value !== null && value > 0)
+      .filter(({ value }) => value !== null && (isMet || value > 0))
       .sort((a, b) => b.value! - a.value!);
+  const during = isTimeless(action) ? '' : ` ${inPeriod(period, of)}`;
   const draws: Draws = {
     kind: 'classes',
     action: { ...asked, classes: groups.map(nameOf), when: period },
-    title: `${head.who}: ${small(WORDS[of][first])}${ofPart(name)}${isTimeless(action) ? '' : ` ${inPeriod(period, of)}`}`,
+    title: `${head.who}: ${headOf(action)}${ofPart(name)}${during}`,
     line: `Por último, ${rows.at(-1)!.who}, ${rows.at(-1)!.text}`,
     measure: look,
     period,
@@ -1050,9 +1061,8 @@ export function classesTold(asked: ActionV1<'classes'>, known: Known): Told {
   };
   const list = isEither(action) || isNamed(action) ? eachOf(rows) : endsTold(rows);
   const title = capital(of === 'mark' ? `média${ofPart(name)}` : WORDS[of].noun);
-  const at = isTimeless(action) ? '' : ` ${inPeriod(period, of)}`;
   return {
-    line: `${title}${at}, ${placeOf(groups)}: ${list}${reason}${onlyOfMonth(action)}`,
+    line: `${title}${during}, ${placeOf(groups)}: ${list}${reason}${onlyOfMonth(action)}`,
     draws,
     ...more,
   };

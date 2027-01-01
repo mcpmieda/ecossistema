@@ -2,7 +2,6 @@ import { useEffect, useMemo } from 'react';
 import { lightAt } from '../../entrance';
 import type { Light } from '../../school-picture';
 import { classesTold, studentsTold, studentTold, Unanswered, Unread, type Known } from '../answers';
-import { go } from '../pages';
 import { drawn, type Draws } from './drawn';
 import { Living, type Act } from './living';
 import { actOfMany } from './many';
@@ -46,7 +45,8 @@ export function LivingPage({ known, onStudent }: Readonly<{ known: Known; onStud
   }, [action, step, grades, termOf, finals, light]);
   const isGone = !act;
   useEffect(() => {
-    if (isGone) go('hoje');
+    // In its place, for back not to come here again.
+    if (isGone) location.replace('#hoje');
   }, [isGone]);
   return act ? <Living act={act} light={light} /> : null;
 }
