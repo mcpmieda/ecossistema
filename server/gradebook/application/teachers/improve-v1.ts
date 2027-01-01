@@ -22,16 +22,36 @@ import { maskOfYearV1 } from './assistant-v1';
  */
 const wordsIn = (text: string): string[] => plainV1(text).match(/[a-z\d]+/gu) ?? [];
 
+const setOf = (words: string) => new Set(words.split(/\s+/u));
 /** "Não consigo rolar a tela": that it is not possible, and not that it does not know. */
-const DENIES =
-  /\b(?:nao|so) (?:consigo|posso|tenho como|da (?:para|pra)|e possivel|faco)\b|\bnao (?:tem|ha) como\b/u;
-/** "Esse três", "isso aqui": what is on the page, and not "essa turma", which is how everybody says it. Without its
- * accent "esta" may be a verb. */
-const POINTS_AT =
-  /\b(?:(?:[nd]?ess[ea]|[nd]est[ea]|este|[nd]?aquel[ea])s?(?! (?:turma|sala|semana|mes|ano|tri|trimestre|dia|aula)s?\b)|[nd]?iss?o|[nd]?isto|aquilo)\b/u;
-/** "Não, era a do Davi", after an answer. */
-const PUTS_RIGHT =
-  /^(?:(?:robo|ei|opa|calma|errado|errou|mas) )*(?:nao (?:e|era|eram|foi|foram|sao|eu|o|a|os|as|no|na|do|da|quis|falei|pedi|disse|isso)\b(?! (?:fez|fizeram|tem)\b)|errado\b|nada disso\b)/u;
+const DENIES = [
+  /\b(?:nao|so) (?:consigo|posso|faco|tenho como|e possivel)\b/u,
+  /\bnao (?:da (?:para|pra)|tem como|ha como)\b/u,
+];
+/** What is on the page: "esse três", "isso aqui". Without its accent "esta" may be a verb. */
+const POINTS_AT = setOf(
+  `esse essa esses essas desse dessa desses dessas nesse nessa nesses nessas este estes deste desta destes destas neste nesta
+  nestes nestas aquele aquela aqueles aquelas daquele daquela naquele naquela isso disso nisso isto disto nisto aquilo`,
+);
+/** "Essa turma", "nessa semana": how everybody says them, whatever is there. */
+const OF_ALWAYS = setOf('turma sala semana mes ano tri trimestre dia aula turmas salas aulas');
+const pointsAt = (text: string) =>
+  wordsIn(text).some((word, at, all) => POINTS_AT.has(word) && !OF_ALWAYS.has(all[at + 1] ?? ''));
+/** "Não, era a do Davi", after an answer, and not "não fez". */
+const BEFORE_NO = setOf('robo ei opa calma mas');
+const WRONG = setOf('errado errou');
+const AFTER_NO = setOf(
+  'e era eram foi foram sao eu o a os as no na do da quis falei pedi disse isso',
+);
+const DOES = setOf('fez fizeram tem');
+function putsRight(text: string): boolean {
+  const said = wordsIn(text);
+  const [first = '', second = '', third = ''] = said.slice(
+    said.findIndex((word) => !BEFORE_NO.has(word)),
+  );
+  if (WRONG.has(first)) return true;
+  return first === 'nao' && AFTER_NO.has(second) && !DOES.has(third);
+}
 /** Nobody waits for longer than this without noticing, for the page and for Claude, in ms. */
 const SLOW = { page: 2000, claude: 8000, nobody: 8000 } as const;
 
@@ -72,24 +92,34 @@ function namesIn(
 }
 const pageOf = ({ moment }: CaseV1) => moment?.at.page ?? '';
 
+/** Why the page did not understand a request by itself, when that is known. */
+function causeOf({ did, moment, words, safe }: KeptV1): ReasonV1 | null {
+  const { as = null, extra = null } = moment?.read ?? {};
+  const isAnswer = !did || did.do === 'say' || did.do === 'ask';
+  const answer = plainV1(words.said);
+  if (as && isAnswer && DENIES.some((way) => way.test(answer))) return 'denied';
+  if (safe.unknown.includes(HIDDEN_WORD_V1)) return 'name';
+  if (words.unknown.length) return 'unknown';
+  if (pointsAt(words.text)) return 'screen';
+  return as && extra ? 'extra' : null;
+}
+const AND = /^\s*e\s/iu;
+/** What the teacher did about the answer, when it was not what was asked for. */
+function symptomOf({ moment, words, safe, untilNext }: KeptV1): ReasonV1 | null {
+  const isSoon = untilNext !== null && untilNext <= AFTER_SECONDS_V1;
+  const next = isSoon && words.next;
+  if (next && putsRight(next)) return 'corrected';
+  if (moment?.after?.did === 'undid') return 'undone';
+  // "E no 7B?" goes on from it.
+  const isAgain =
+    next && !AND.test(next) && sharedBy(gistOf(safe.text), gistOf(safe.next!)) >= ALIKE;
+  return isAgain ? 'repeated' : null;
+}
 /** Why a request did not go well; null when it did. */
 export function reasonOfV1(one: KeptV1): ReasonV1 | null {
-  const { by, did, moment, words, safe, answered, untilNext } = one;
-  const { as = null, extra = null } = moment?.read ?? {};
-  if (by !== 'page') {
-    const isAnswer = !did || did.do === 'say' || did.do === 'ask';
-    if (as && isAnswer && DENIES.test(plainV1(words.said))) return 'denied';
-    if (words.unknown.length && safe.unknown.includes(HIDDEN_WORD_V1)) return 'name';
-    if (words.unknown.length) return 'unknown';
-    if (POINTS_AT.test(plainV1(words.text))) return 'screen';
-    if (as && extra) return 'extra';
-  }
-  const isSoon = untilNext !== null && untilNext <= AFTER_SECONDS_V1;
-  const next = isSoon ? (words.next ?? '') : '';
-  if (PUTS_RIGHT.test(wordsIn(next).join(' '))) return 'corrected';
-  if (moment?.after?.did === 'undid') return 'undone';
-  if (next && !/^\s*e\s/iu.test(next) && sharedBy(gistOf(safe.text), gistOf(safe.next!)) >= ALIKE)
-    return 'repeated';
+  const { by, did, answered } = one;
+  const found = (by === 'page' ? null : causeOf(one)) ?? symptomOf(one);
+  if (found) return found;
   if (by === 'nobody') return 'nobody';
   // To think over the grades is what Claude is there for.
   if (by === 'claude' && did?.do !== 'study') return 'way';
@@ -161,8 +191,9 @@ function wordsOfV1(
   row: Record<string, unknown>,
   mask: (text: string) => string,
 ): Pick<KeptV1, 'words' | 'safe' | 'moment' | 'did'> {
-  const moment = row.retrato === null ? null : (JSON.parse(String(row.retrato)) as MomentV1);
-  const did = row.acao === null ? null : (JSON.parse(String(row.acao)) as AssistantActionV1);
+  const [around, done] = [textOrNullV1(row.retrato), textOrNullV1(row.acao)];
+  const moment = around === null ? null : (JSON.parse(around) as MomentV1);
+  const did = done === null ? null : (JSON.parse(done) as AssistantActionV1);
   // What a new activity is called may be any word.
   const title = did?.do === 'activity' ? wordsIn(did.name) : [];
   const words: CaseWordsV1 = {
@@ -173,7 +204,7 @@ function wordsOfV1(
     others: moment?.voice?.others ?? [],
     unknown: (moment?.read?.unknown ?? []).filter((word) => !title.includes(plainV1(word))),
     extra: moment?.read?.extra ?? null,
-    did: textOrNullV1(row.acao),
+    did: done,
   };
   const { text, before, next, others, unknown } = words;
   const names = [

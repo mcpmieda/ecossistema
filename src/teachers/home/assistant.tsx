@@ -897,7 +897,7 @@ export function useAssistant({
       },
       spoken,
     );
-    return { at: performance.now(), moment, then: { known, page, talk: talkNow() } };
+    return { at: performance.now(), moment, eve: { known, page, talk: talkNow() } };
   };
   const remember = (asked: string, did: AssistantActionV1 | null, said: string) => {
     const now = { asked: asked.slice(0, LONGEST), did, said: said.slice(0, LONGEST) };
@@ -1453,7 +1453,7 @@ export function useAssistant({
   const report = (
     text: string,
     came: Came,
-    { at, moment, then }: ReturnType<typeof beginning>,
+    { at, moment, eve }: ReturnType<typeof beginning>,
     made: Made = {},
   ) => {
     if (!came.said || !SCHOOL.assistant.keeps) return;
@@ -1482,7 +1482,7 @@ export function useAssistant({
     // The answer is there already: why the page did not know it is looked into while nobody waits. The files are not its.
     const isToLearn = told.by !== 'page' && !file && page !== 'nuvem';
     after.begin(async (signal) => {
-      const read = isToLearn ? await whyNot(text, then, signal).catch(() => null) : null;
+      const read = isToLearn ? await whyNot(text, eve, signal).catch(() => null) : null;
       return tellAsked({ ...kept, moment: { ...moment, read } }, isForeign ? undefined : file);
     });
   };

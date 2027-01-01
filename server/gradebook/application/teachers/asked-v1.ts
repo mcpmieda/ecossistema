@@ -107,7 +107,10 @@ export const askedSchemaV1 = z
     written: ms.nullable(),
     answered: ms,
     // What is around a request is never why it is not kept.
-    moment: momentSchemaV1.nullable().catch(null),
+    moment: z
+      .unknown()
+      .optional()
+      .transform((around) => momentSchemaV1.safeParse(around).data ?? null),
   })
   .strict() satisfies z.ZodType<AskedV1>;
 

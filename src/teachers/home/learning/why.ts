@@ -136,7 +136,12 @@ const idle = () =>
   });
 /** Why a request was not understood, in the time that nobody uses: what is known of it by the time it has to stop. */
 export async function whyNot(text: string, then: Then, signal: AbortSignal): Promise<Why> {
-  await idle();
+  // A page that is left does not wait for its next moment: a phone may never give it another.
+  const stopped = new Promise<void>((stop) =>
+    signal.addEventListener('abort', () => stop(), { once: true }),
+  );
+  const rest = () => Promise.race([idle(), stopped]);
+  await rest();
   const unknown = unknownIn(text, then.known);
   const { said } = listener(then.known, false).listen(text);
   const why: Why = { as: null, extra: null, unknown, several: said.isOfSeveral };
@@ -146,7 +151,7 @@ export async function whyNot(text: string, then: Then, signal: AbortSignal): Pro
     (word.match(/[\p{L}\d]+/gu) ?? []).some((one) => unknown.includes(one));
   const lost = run(0, words.length).filter((at) => isUnknown(words[at]!));
   for (const cut of cutsOf(words.length, lost)) {
-    await idle();
+    await rest();
     if (signal.aborted) return why;
     const act = actIn(words.filter((_, at) => !cut.has(at)).join(' '), then);
     if (act) return { ...why, as: act, extra: leftOut(words, cut) };

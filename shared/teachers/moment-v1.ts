@@ -8,9 +8,22 @@ import type { AssistantActionV1 } from './assistant-v1';
  */
 /** What the page would do with a request by itself: an action, or only to roll. */
 export const ACTS_V1 = [
-  ...['students', 'student', 'classes', 'lessons', 'rooms', 'grade', 'activity', 'seat'],
-  ...['book', 'open', 'aloud', 'study', 'ask', 'say', 'move'],
-] as readonly (AssistantActionV1['do'] | 'move')[];
+  'students',
+  'student',
+  'classes',
+  'lessons',
+  'rooms',
+  'grade',
+  'activity',
+  'seat',
+  'book',
+  'open',
+  'aloud',
+  'study',
+  'ask',
+  'say',
+  'move',
+] as const satisfies readonly (AssistantActionV1['do'] | 'move')[];
 export type ActV1 = (typeof ACTS_V1)[number];
 /** What waited for the teacher's yes. */
 export const WAITS_V1 = ['grades', 'activity', 'seats', 'question'] as const;

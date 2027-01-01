@@ -188,6 +188,7 @@ describe('why a request did not go well', () => {
     await keep({ ...page, text: 'mostra os faltosos da turma' }, { secondsAgo: 90 });
     await keep({ ...page, text: 'mostra os faltosos da turma' }, { secondsAgo: 20 });
     await keep({ ...page, text: 'e os faltosos do 7B?' }, { secondsAgo: 10 });
+    await keep({ ...page, text: 'não fez a prova quem?' }, { secondsAgo: 5 });
     await keep({ ...page, text: 'e os faltosos do 7B?' }, { secondsAgo: 9, oid: MARCOS });
     await keep({ ...page, text: 'que horas eu saio' });
     expect(await reasons()).toEqual([]);

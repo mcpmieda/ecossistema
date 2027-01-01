@@ -60,6 +60,13 @@ describe('why the page did not understand a request', () => {
       'ontem eu estava conversando com a coordenadora sobre a festa junina e ela disse que';
     expect(await why(`${words} era para abrir a tabela do 6A`)).toMatchObject({ as: null });
     const text = 'desce um pouco para mim ver o restante';
+    // The page is left, and the phone gives it no other moment.
+    vi.stubGlobal('requestIdleCallback', () => undefined);
+    const control = new AbortController();
+    const found = why(text, control.signal);
+    control.abort();
+    expect(await found).toMatchObject({ as: null, unknown: ['restante'] });
+    vi.stubGlobal('requestIdleCallback', (next: () => void) => setTimeout(next));
     expect(await why(text, AbortSignal.abort())).toMatchObject({ as: null, unknown: ['restante'] });
   });
   it('is no word of what the page understands', () => {

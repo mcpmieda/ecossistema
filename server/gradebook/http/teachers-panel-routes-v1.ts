@@ -48,28 +48,15 @@ const panelAnswer = (env: RuntimeEnv, panel: TeachersPanelV1) =>
     },
   });
 
-/** What is read of a year: the history of the grades, the second assessment of a trimester, what
- * a teacher asked of the robot, what to make better in it, a file sent to it, how a voice sounds or, when none is asked
- * for, the panel itself. */
-async function readOfV1(
+type DatabaseV1 = ReturnType<typeof requireTransactionDatabaseV1>;
+/** What is read of the robot: what a teacher asked of it, what to make better in it, a file sent to it or how a voice
+ * sounds; null when none is asked for. */
+async function readOfRobotV1(
   env: RuntimeEnv,
-  database: ReturnType<typeof requireTransactionDatabaseV1>,
+  database: DatabaseV1,
   year: number,
   asked: URLSearchParams,
-): Promise<Response> {
-  if (asked.has('historico')) {
-    const [classId, subject, teacher, before] = ['turma', 'materia', 'professor', 'antes'].map(
-      (name) => asked.get(name),
-    );
-    const history = markHistorySchemaV1.safeParse({ classId, subject, teacher, before });
-    if (!history.success) return answer({ state: 'invalid-request' }, 400);
-    return answer(await database.transaction((tx) => readMarkHistoryV1(tx, year, history.data)));
-  }
-  if (asked.has('segunda')) {
-    const term = secondAssessmentSchemaV1.safeParse(asked.get('segunda'));
-    if (!term.success) return answer({ state: 'invalid-request' }, 400);
-    return answer(await database.transaction((tx) => readSecondAssessmentV1(tx, year, term.data)));
-  }
+): Promise<Response | null> {
   if (asked.has('pedidos')) {
     const [oid, before, by] = ['pedidos', 'antes', 'quem'].map((name) => asked.get(name));
     const of = askedOfSchemaV1.safeParse({ oid, before, by });
@@ -92,6 +79,31 @@ async function readOfV1(
     if (!voice.success) return answer({ state: 'invalid-request' }, 400);
     return answer(await sampleAloudV1(database, env.GOOGLE_TTS_API_KEY, voice.data));
   }
+  return null;
+}
+/** What is read of a year: the history of the grades, the second assessment of a trimester, something of the robot or,
+ * when none is asked for, the panel itself. */
+async function readOfV1(
+  env: RuntimeEnv,
+  database: DatabaseV1,
+  year: number,
+  asked: URLSearchParams,
+): Promise<Response> {
+  if (asked.has('historico')) {
+    const [classId, subject, teacher, before] = ['turma', 'materia', 'professor', 'antes'].map(
+      (name) => asked.get(name),
+    );
+    const history = markHistorySchemaV1.safeParse({ classId, subject, teacher, before });
+    if (!history.success) return answer({ state: 'invalid-request' }, 400);
+    return answer(await database.transaction((tx) => readMarkHistoryV1(tx, year, history.data)));
+  }
+  if (asked.has('segunda')) {
+    const term = secondAssessmentSchemaV1.safeParse(asked.get('segunda'));
+    if (!term.success) return answer({ state: 'invalid-request' }, 400);
+    return answer(await database.transaction((tx) => readSecondAssessmentV1(tx, year, term.data)));
+  }
+  const ofRobot = await readOfRobotV1(env, database, year, asked);
+  if (ofRobot) return ofRobot;
   // Also while nobody asks the robot for anything, as in the holidays, what is old goes.
   const [group] = await Promise.all([teachersGroupV1(env), forgetAskedV1(env, database)]);
   return panelAnswer(env, await openTeachersPanelV1(database, year, group));
