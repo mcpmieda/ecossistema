@@ -131,10 +131,10 @@ function ofWays({ number, lines }: Question): string[] {
   });
   const steps = ways
     .slice(1)
-    .map(({ letter }, at) => letter.charCodeAt(0) - ways[at]!.letter.charCodeAt(0));
+    .map(({ letter }, at) => letter.codePointAt(0)! - ways[at]!.letter.codePointAt(0)!);
   const wrong = steps.filter((step) => step !== 1);
   // Two are parts of a question more often than ways to answer it, and one that begins again has others in its parts.
-  if (ways.length < 3 || wrong.length > 1 || wrong.some((step) => step)) return [];
+  if (ways.length < 3 || wrong.length > 1 || wrong.some(Boolean)) return [];
   if (wrong.length)
     return [`Na questão ${number}, a letra ${ways[steps.indexOf(0)]!.letter} aparece duas vezes.`];
   const at = ways.findIndex(({ said }, place) =>
