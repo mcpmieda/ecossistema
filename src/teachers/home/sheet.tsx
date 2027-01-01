@@ -11,7 +11,15 @@ import {
   Undo2,
   type LucideIcon,
 } from 'lucide-react';
-import { useMemo, useState, type CSSProperties, type ReactNode } from 'react';
+import {
+  createContext,
+  memo,
+  use,
+  useMemo,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from 'react';
 import { FilterTagsV1 } from '../../shared/ui/filter-tags-v1';
 import { MarkField } from '../grades';
 import {
@@ -32,6 +40,7 @@ import {
 } from '../school';
 import { subjectName } from '../subjects';
 import { Face } from '../ui';
+import { useAllSaved } from './answered';
 import { maxOf, wrongMark, wrongTold, type Shown } from './assistant';
 import { movedLine, stoppedLine } from './changes';
 import type { SetMark } from './panels';
@@ -48,6 +57,7 @@ import {
   standingOf,
   type Standing,
 } from './standing';
+import { steady } from './steady';
 
 type Filter = 'todos' | 'baixo' | 'falta';
 type Line = { student: Student; standing: Standing };
@@ -61,6 +71,7 @@ const lineTone = ({ student, standing: { level } }: Line, waiting: Part | undefi
  * teachers, one of the two assessments. */
 export const isTeachers = ({ kind }: Part) =>
   kind === 'atividade' || (kind !== 'paralela' && !SCHOOL.assessmentsBySchool);
+const PENCIL = <Pencil size={10} aria-hidden="true" />;
 /** What a column is, in full. */
 const about = ({ name, max, from, to }: Part) =>
   [
@@ -77,9 +88,188 @@ const SUMS = [
   { id: 'faltas', name: 'Faltas', of: () => 'no mês' },
 ] as const;
 
+/** The absences come after the page is open: the column is there from the beginning, and nothing moves. Of a year that
+ * is over there are none of this month. */
+const sumsOn = (phone: boolean) =>
+  phone
+    ? []
+    : SUMS.filter(({ id }) => id === 'falta' || SCHOOL.today.date.getFullYear() === SCHOOL.year);
+/** The first column of each block. */
+const beginsIn = (term: ClassTerm) => new Set(blocksOf(term).map(({ parts }) => parts[0]!.id));
+
+/** One grade of a line: the others of it are not drawn again with the one that is typed. */
+const Grade = memo(function Grade({
+  group,
+  id,
+  name,
+  part,
+  column,
+  line,
+  mark,
+  phone,
+  locked,
+  onSetMark,
+}: Readonly<{
+  group: string;
+  id: string;
+  name: string;
+  part: Part;
+  column: number;
+  line: number;
+  mark: Mark;
+  phone: boolean;
+  locked: boolean;
+  onSetMark: SetMark;
+}>) {
+  return (
+    <MarkField
+      student={{ id, name }}
+      at={{ column, line }}
+      place={{ group, part: part.id, student: id }}
+      mark={mark}
+      absent={phone ? 'N/F' : undefined}
+      max={part.max}
+      locked={locked}
+      onMark={(who, value) => onSetMark(who, part.id, value)}
+    />
+  );
+});
+/** A student and their grades. A grade that is typed draws this line again, and not the other ones. */
+const Row = memo(function Row({
+  group,
+  student,
+  index,
+  term,
+  toCome,
+  locked,
+  phone,
+  isFound,
+  shown,
+  order,
+  onSetMark,
+  onStudent,
+  onMark,
+}: Readonly<{
+  group: string;
+  student: Student;
+  index: number;
+  term: ClassTerm;
+  toCome: Part | undefined;
+  locked: boolean;
+  phone: boolean;
+  isFound: boolean | undefined;
+  /** When one of the grades that wait is of this student, and its place among them. */
+  shown: Shown | null;
+  order: number;
+  onSetMark: SetMark;
+  onStudent: (id: string) => void;
+  onMark: (part: string) => void;
+}>) {
+  const standing = standingOf(student, term);
+  const begins = beginsIn(term);
+  const isGone = student.move?.way === 'to';
+  const shut = locked && !isLate(student, term);
+  /** The grades that wait for the teacher's yes come in one after the other. */
+  const waitOf = (part: string) => {
+    if (shown?.part !== part) return {};
+    const over = shown.wrong.get(student.id);
+    return {
+      'data-waiting': over === undefined ? 'new' : 'wrong',
+      title: over === undefined ? 'Ainda não gravada' : wrongTold(over, maxOf(shown)),
+      style: { '--wait': `${Math.max(0, order - shown.from) * 45}ms` } as CSSProperties,
+    };
+  };
+  const wrongOf = (part: string) => {
+    const wrong = shown?.part === part ? shown.wrong.get(student.id) : undefined;
+    return wrong === undefined ? undefined : wrongMark(wrong);
+  };
+  return (
+    <tr
+      data-student={student.id}
+      data-tone={lineTone({ student, standing }, toCome)}
+      data-gone={isGone}
+      data-found={isFound}
+    >
+      <td>
+        {/* The name, right after it, is the button that is said. */}
+        <button
+          type="button"
+          tabIndex={-1}
+          aria-hidden="true"
+          onClick={() => onStudent(student.id)}
+        >
+          <small>{isGone ? '' : student.number}</small>
+          <Face student={student} size="sm" />
+        </button>
+      </td>
+      <th scope="row">
+        <button type="button" onClick={() => onStudent(student.id)}>
+          <span>{student.name}</span>
+          {student.move ? (
+            <ArrowRightLeft size={12} aria-label="Trocou de turma" role="img" />
+          ) : null}
+        </button>
+      </th>
+      {inBlocks(term).map((part, column) => {
+        const mark = markOf(student, part.id);
+        if (shut && standing.spared && part.kind === 'paralela')
+          return (
+            <td
+              key={part.id}
+              className="ts-spared"
+              data-begins="true"
+              title="Não precisou da prova paralela"
+            >
+              –
+            </td>
+          );
+        return (
+          <td key={part.id} data-begins={begins.has(part.id)} onFocus={() => onMark(part.id)}>
+            <label
+              className="tr-field"
+              data-mark-column={part.id}
+              data-level={levelIn(mark, part, term)}
+              {...waitOf(part.id)}
+            >
+              <Grade
+                group={group}
+                id={student.id}
+                name={student.name}
+                part={part}
+                column={column}
+                line={index}
+                mark={wrongOf(part.id) ?? mark}
+                phone={phone}
+                locked={shut}
+                onSetMark={onSetMark}
+              />
+            </label>
+          </td>
+        );
+      })}
+      {sumsOn(phone).map(({ id }) =>
+        id === 'falta' ? (
+          <td key={id} data-quiet="true" data-far={standing.missing > standing.left}>
+            {standing.missing === 0 ? '✓' : pointsText(standing.missing)}
+          </td>
+        ) : (
+          <td key={id} data-quiet="true" data-many={(student.absences ?? 0) >= MANY_ABSENCES}>
+            {student.absences || '–'}
+          </td>
+        ),
+      )}
+      <td data-mark-column="total">
+        <b data-level={standing.level} data-both={elsewhereOf(student, term.id).length > 0}>
+          {standing.sum === null ? '–' : pointsText(standing.sum)}
+        </b>
+      </td>
+    </tr>
+  );
+});
+
 /** The class in one table, in blocks. Too wide for the screen it slides sideways: the name goes away and
  * the photo stays, with the colour of how the student is around it, and so does the total. */
-function Grades({
+const Grades = steady(function Grades({
   group,
   lines,
   students,
@@ -110,32 +300,14 @@ function Grades({
 }>) {
   const blocks = blocksOf(term);
   const columns = inBlocks(term);
-  const begins = new Set(blocks.map(({ parts }) => parts[0]!.id));
+  const begins = beginsIn(term);
   /** What each block is worth together. */
   const worthOf = { Avaliações: term.max - term.activities, Atividades: term.activities };
-  /** They come after the page is open: the column is there from the beginning, and nothing moves. Of a
-   * year that is over there are none of this month. */
-  const hasAbsences = SCHOOL.today.date.getFullYear() === SCHOOL.year;
-  const sums = phone ? [] : SUMS.filter(({ id }) => id === 'falta' || hasAbsences);
+  const sums = sumsOn(phone);
   const toCome = columns.find(({ id, kind }) => kind === 'primeira' && hasStarted(students, id));
   const waiting = [...(shown?.marks.keys() ?? []), ...(shown?.wrong.keys() ?? [])];
   /** Whoever answers what was asked is in the light, and the others are not. */
   const found = shown?.found.size ? shown.found : null;
-  /** The grades that wait for the teacher's yes come in one after the other. */
-  const waitOf = (student: string, part: string) => {
-    const order = shown?.part === part ? waiting.indexOf(student) : -1;
-    if (!shown || order < 0) return {};
-    const over = shown.wrong.get(student);
-    return {
-      'data-waiting': over === undefined ? 'new' : 'wrong',
-      title: over === undefined ? 'Ainda não gravada' : wrongTold(over, maxOf(shown)),
-      style: { '--wait': `${Math.max(0, order - shown.from) * 45}ms` } as CSSProperties,
-    };
-  };
-  const wrongOf = (student: string, part: string) => {
-    const wrong = shown?.part === part ? shown.wrong.get(student) : undefined;
-    return wrong === undefined ? undefined : wrongMark(wrong);
-  };
   const nameOf = (part: Part) => {
     const mean = meanOf(students, part);
     const worth = part.max === null ? 'sem valor' : `de ${pointsText(part.max)}`;
@@ -200,7 +372,7 @@ function Grades({
                 onClick={() => onPart(part)}
               >
                 {nameOf(part)}
-                <Pencil size={10} aria-hidden="true" />
+                {PENCIL}
               </button>
             ) : (
               <span aria-hidden="true">{nameOf(part)}</span>
@@ -245,117 +417,44 @@ function Grades({
           </tr>
         </thead>
         <tbody>
-          {lines.map((line, index) => {
-            const { student, standing } = line;
-            const isGone = student.move?.way === 'to';
-            const shut = locked && !isLate(student, term);
+          {lines.map(({ student }, index) => {
+            const order = shown?.part ? waiting.indexOf(student.id) : -1;
             return (
-              <tr
+              <Row
                 key={student.id}
-                data-student={student.id}
-                data-tone={lineTone(line, toCome)}
-                data-gone={isGone}
-                data-found={found?.has(student.id)}
-              >
-                <td>
-                  {/* The name, right after it, is the button that is said. */}
-                  <button
-                    type="button"
-                    tabIndex={-1}
-                    aria-hidden="true"
-                    onClick={() => onStudent(student.id)}
-                  >
-                    <small>{isGone ? '' : student.number}</small>
-                    <Face student={student} size="sm" />
-                  </button>
-                </td>
-                <th scope="row">
-                  <button type="button" onClick={() => onStudent(student.id)}>
-                    <span>{student.name}</span>
-                    {student.move ? (
-                      <ArrowRightLeft size={12} aria-label="Trocou de turma" role="img" />
-                    ) : null}
-                  </button>
-                </th>
-                {columns.map((part, column) => {
-                  const mark = markOf(student, part.id);
-                  if (shut && standing.spared && part.kind === 'paralela')
-                    return (
-                      <td
-                        key={part.id}
-                        className="ts-spared"
-                        data-begins="true"
-                        title="Não precisou da prova paralela"
-                      >
-                        –
-                      </td>
-                    );
-                  return (
-                    <td
-                      key={part.id}
-                      data-begins={begins.has(part.id)}
-                      onFocus={() => onMark(part.id)}
-                    >
-                      <label
-                        className="tr-field"
-                        data-mark-column={part.id}
-                        data-level={levelIn(mark, part, term)}
-                        {...waitOf(student.id, part.id)}
-                      >
-                        <MarkField
-                          student={student}
-                          at={{ column, line: index }}
-                          place={{ group, part: part.id, student: student.id }}
-                          mark={wrongOf(student.id, part.id) ?? mark}
-                          absent={phone ? 'N/F' : undefined}
-                          max={part.max}
-                          locked={shut}
-                          onMark={(who: string, value: Mark) => onSetMark(who, part.id, value)}
-                        />
-                      </label>
-                    </td>
-                  );
-                })}
-                {sums.map(({ id }) =>
-                  id === 'falta' ? (
-                    <td key={id} data-quiet="true" data-far={standing.missing > standing.left}>
-                      {standing.missing === 0 ? '✓' : pointsText(standing.missing)}
-                    </td>
-                  ) : (
-                    <td
-                      key={id}
-                      data-quiet="true"
-                      data-many={(student.absences ?? 0) >= MANY_ABSENCES}
-                    >
-                      {student.absences || '–'}
-                    </td>
-                  ),
-                )}
-                <td data-mark-column="total">
-                  <b
-                    data-level={standing.level}
-                    data-both={elsewhereOf(student, term.id).length > 0}
-                  >
-                    {standing.sum === null ? '–' : pointsText(standing.sum)}
-                  </b>
-                </td>
-              </tr>
+                group={group}
+                student={student}
+                index={index}
+                term={term}
+                toCome={toCome}
+                locked={locked}
+                phone={phone}
+                isFound={found?.has(student.id)}
+                // Only who waits for the teacher's yes is drawn again with each one that comes.
+                shown={order < 0 ? null : shown}
+                order={order}
+                onSetMark={onSetMark}
+                onStudent={onStudent}
+                onMark={onMark}
+              />
             );
           })}
         </tbody>
       </table>
     </div>
   );
-}
+});
 
 /** A student who changed class: why the total is of two classes, where it stopped and, for who left,
  * the way out of the list. */
 function Moved({
   student,
   term,
-  onSettle,
+  onSettle: settle,
 }: Readonly<{ student: Student; term: ClassTerm; onSettle?: () => void }>) {
   const [asking, setAsking] = useState(false);
+  // Not while a grade is on its way.
+  const onSettle = useAllSaved() ? settle : undefined;
   const stopped = stoppedLine(student, term);
   return (
     <li>
@@ -383,7 +482,7 @@ function Moved({
 }
 
 /** Something to do with the whole sheet: on a phone, by its picture alone. */
-const HeadButton = ({
+const HeadButton = memo(function HeadButton({
   icon: Icon,
   label,
   name = label,
@@ -396,12 +495,95 @@ const HeadButton = ({
   name?: string;
   phone: boolean;
   onPress: () => void;
-}>) => (
-  <Button size="sm" variant="secondary" isIconOnly={phone} aria-label={name} onPress={onPress}>
-    <Icon size={15} aria-hidden="true" />
-    {phone ? null : label}
-  </Button>
-);
+}>) {
+  return (
+    <Button size="sm" variant="secondary" isIconOnly={phone} aria-label={name} onPress={onPress}>
+      <Icon size={15} aria-hidden="true" />
+      {phone ? null : label}
+    </Button>
+  );
+});
+
+/** What is done with the whole sheet; each only when it can be. */
+const HeadButtons = steady(function HeadButtons({
+  phone,
+  onUndo,
+  onHistory,
+  onNew,
+  onOneByOne,
+}: Readonly<{
+  phone: boolean;
+  onUndo?: () => void;
+  onHistory: () => void;
+  onNew?: () => void;
+  onOneByOne?: () => void;
+}>) {
+  return (
+    <>
+      {onUndo ? <HeadButton icon={Undo2} label="Desfazer" phone={phone} onPress={onUndo} /> : null}
+      <HeadButton
+        icon={History}
+        label="Histórico"
+        name="Histórico da turma"
+        phone={phone}
+        onPress={onHistory}
+      />
+      {onNew ? (
+        <HeadButton icon={Plus} label="Nova atividade" phone={phone} onPress={onNew} />
+      ) : null}
+      {onOneByOne ? (
+        <Button size="sm" isIconOnly aria-label="Lançar um por um" onPress={onOneByOne}>
+          <ListOrdered size={16} aria-hidden="true" />
+        </Button>
+      ) : null}
+    </>
+  );
+});
+/** How many each filter finds. Out of the filters themselves: a grade typed changes a number, and the library draws all of
+ * them again for what it is given. */
+const Many = createContext<Record<Filter, number>>({ todos: 0, baixo: 0, falta: 0 });
+const HowMany = ({ of }: Readonly<{ of: Filter }>) => use(Many)[of];
+/** Everyone, who is below and who has no grade yet, with how many they are. */
+const Filters = steady(function Filters({
+  filter,
+  least,
+  onFilter,
+}: Readonly<{
+  filter: Filter;
+  /** The least to pass; not told where there is no room. */
+  least: string | undefined;
+  onFilter: (filter: Filter) => void;
+}>) {
+  return (
+    <FilterTagsV1
+      inline
+      single
+      label="Mostrar"
+      selected={new Set([filter])}
+      onChange={(keys) => onFilter(([...keys][0] as Filter | undefined) ?? 'todos')}
+      options={[
+        {
+          id: 'todos',
+          label: 'Todos',
+          icon: <ListChecks size={13} aria-hidden />,
+          count: <HowMany of="todos" />,
+        },
+        {
+          id: 'baixo',
+          label: least ? `Abaixo de ${least}` : 'Abaixo',
+          icon: <CircleAlert size={13} aria-hidden />,
+          count: <HowMany of="baixo" />,
+        },
+        {
+          id: 'falta',
+          label: 'Falta nota',
+          icon: <CircleDashed size={13} aria-hidden />,
+          count: <HowMany of="falta" />,
+        },
+      ]}
+    />
+  );
+});
 
 /** The class's grades with every student in sight, each grade in a chip of its colour as in the
  * Centro's Desempenho, and typed right there. */
@@ -440,13 +622,12 @@ export function Sheet({
   onOneByOne: () => void;
   /** Opens what is the teacher's to change in a column or, without one, a new activity. */
   onPart: (part?: Part) => void;
-  /** There is no grade left to type for who left; not while one is on its way. */
+  /** There is no grade left to type for who left. */
   onSettle?: (student: string) => void;
   /** Whether what was typed is saved. */
   saving: ReactNode;
 }>) {
   const locked = !takesGrades(term, group);
-  const least = `${Math.round(passingShare(term))}%`;
   const [filter, setFilter] = useState<Filter>('todos');
   const lineOf = (student: Student) => ({ student, standing: standingOf(student, term) });
   const all = students.map(lineOf);
@@ -475,52 +656,29 @@ export function Sheet({
           {group.label}
           <small>{subjectName(group.subject)}</small>
         </h1>
-        <FilterTagsV1
-          inline
-          single
-          label="Mostrar"
-          selected={new Set([filter])}
-          onChange={(keys) => setFilter(([...keys][0] as Filter | undefined) ?? 'todos')}
-          options={[
-            {
-              id: 'todos',
-              label: 'Todos',
-              icon: <ListChecks size={13} aria-hidden />,
-              count: students.length,
-            },
-            {
-              id: 'baixo',
-              label: phone ? 'Abaixo' : `Abaixo de ${least}`,
-              icon: <CircleAlert size={13} aria-hidden />,
-              count: matching('baixo').length,
-            },
-            {
-              id: 'falta',
-              label: 'Falta nota',
-              icon: <CircleDashed size={13} aria-hidden />,
-              count: matching('falta').length,
-            },
-          ]}
-        />
+        <Many
+          value={{
+            todos: students.length,
+            baixo: matching('baixo').length,
+            falta: matching('falta').length,
+          }}
+        >
+          <Filters
+            filter={filter}
+            least={phone ? undefined : `${Math.round(passingShare(term))}%`}
+            onFilter={setFilter}
+          />
+        </Many>
         {saving}
-        {onUndo ? (
-          <HeadButton icon={Undo2} label="Desfazer" phone={phone} onPress={onUndo} />
-        ) : null}
-        <HeadButton
-          icon={History}
-          label="Histórico"
-          name="Histórico da turma"
+        <HeadButtons
           phone={phone}
-          onPress={onHistory}
+          onUndo={onUndo}
+          onHistory={onHistory}
+          onNew={locked ? undefined : () => onPart()}
+          onOneByOne={
+            phone && !locked && partToType(students, term) ? () => onOneByOne() : undefined
+          }
         />
-        {locked ? null : (
-          <HeadButton icon={Plus} label="Nova atividade" phone={phone} onPress={() => onPart()} />
-        )}
-        {phone && !locked && partToType(students, term) ? (
-          <Button size="sm" isIconOnly aria-label="Lançar um por um" onPress={onOneByOne}>
-            <ListOrdered size={16} aria-hidden="true" />
-          </Button>
-        ) : null}
       </header>
       {lines.length ? (
         <Grades

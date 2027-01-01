@@ -1,13 +1,14 @@
 import { Avatar, Button, Popover } from '@heroui/react';
 import { Bell, ChevronDown, LogOut } from 'lucide-react';
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { memo, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { teacherPhotoSrcV1 } from '../../../shared/teachers/portal-v1';
 import { SCHOOL_LOGO_SRC_V1 } from '../../shared/brand/school-mark-v1';
-import { SCHOOL, shortDay } from '../school';
-import type { KeeperState } from './keeper';
+import { SCHOOL, shortDay, type School } from '../school';
 import { Choices } from '../ui';
+import { WithAnswers } from './answered';
 import { go, tabsHere, type Tab } from './pages';
 import { Saving } from './saving';
+import { steady } from './steady';
 
 /** Tells the page how tall the wall's bars are (`--bars`): what is under them ends there. */
 export function useBarsHeight() {
@@ -24,7 +25,7 @@ export function useBarsHeight() {
   return bars;
 }
 
-function Notices() {
+const Notices = memo(function Notices({ notices }: Readonly<{ notices: School['notices'] }>) {
   return (
     <Popover>
       <Button
@@ -35,26 +36,26 @@ function Notices() {
         aria-label="Avisos da escola"
       >
         <Bell size={17} />
-        {SCHOOL.notices.length ? <i aria-hidden="true" /> : null}
+        {notices.length ? <i aria-hidden="true" /> : null}
       </Button>
       <Popover.Content placement="bottom end">
         <Popover.Dialog className="tp-notices">
           <Popover.Heading>Avisos da escola</Popover.Heading>
-          {SCHOOL.notices.map(({ id, text, until }) => (
+          {notices.map(({ id, text, until }) => (
             <article key={id}>
               <p>{text}</p>
               <time dateTime={until}>até {shortDay(until)}</time>
             </article>
           ))}
-          {SCHOOL.notices.length ? null : <p>Nenhum aviso agora.</p>}
+          {notices.length ? null : <p>Nenhum aviso agora.</p>}
         </Popover.Dialog>
       </Popover.Content>
     </Popover>
   );
-}
+});
 
 /** The year of the page and, one press away, the others the teacher had classes in. */
-function Years({ onYear }: Readonly<{ onYear: (year: number) => void }>) {
+const Years = steady(function Years({ onYear }: Readonly<{ onYear: (year: number) => void }>) {
   const { year, years, current } = SCHOOL;
   const [isOpen, setOpen] = useState(false);
   if (years.length === 1) return <span className="th-year">{year}</span>;
@@ -86,9 +87,12 @@ function Years({ onYear }: Readonly<{ onYear: (year: number) => void }>) {
       </Popover.Content>
     </Popover>
   );
-}
+});
 
-export function Tabs({ tab, short = false }: Readonly<{ tab: Tab; short?: boolean }>) {
+export const Tabs = memo(function Tabs({
+  tab,
+  short = false,
+}: Readonly<{ tab: Tab; short?: boolean }>) {
   // The calendar of the year opens from the week.
   const on = tab === 'calendario' ? 'semana' : tab;
   return tabsHere().map(([id, name, Icon]) => (
@@ -103,23 +107,37 @@ export function Tabs({ tab, short = false }: Readonly<{ tab: Tab; short?: boolea
       {id === on ? <i aria-hidden="true" /> : null}
     </button>
   ));
-}
+});
+
+/** Who is in, and the way out. */
+const Me = steady(function Me({ onLeave }: Readonly<{ onLeave: () => void }>) {
+  return (
+    <>
+      <Avatar size="sm" className="th-me">
+        <Avatar.Image src={teacherPhotoSrcV1(SCHOOL.teacher.oid)} alt={SCHOOL.teacher.name} />
+        <Avatar.Fallback>{SCHOOL.teacher.initials}</Avatar.Fallback>
+      </Avatar>
+      <Button isIconOnly size="sm" variant="ghost" aria-label="Sair" onPress={onLeave}>
+        <LogOut size={17} />
+      </Button>
+    </>
+  );
+});
 
 /** The first line of the wall: the pages and what goes with them (`children`), which a phone has
  * elsewhere, whether everything is saved, the year, the school's notices and the way out. */
-export function MainBar({
+export const MainBar = steady(function MainBar({
   tab,
   phone,
   children,
-  saving,
   onComeIn,
   onYear,
   onLeave,
 }: Readonly<{
   tab: Tab;
   phone: boolean;
-  children: ReactNode;
-  saving: KeeperState;
+  /** Not on a phone. */
+  children?: ReactNode;
   onComeIn: () => void;
   onYear: (year: number) => void;
   onLeave: () => void;
@@ -143,18 +161,14 @@ export function MainBar({
           {children}
         </>
       )}
-      {saving.kind === 'saved' || tab === 'notas' ? null : (
-        <Saving state={saving} onComeIn={onComeIn} />
+      {tab === 'notas' ? null : (
+        <WithAnswers read={(now) => now}>
+          {(now) => (now.kind === 'saved' ? null : <Saving state={now} onComeIn={onComeIn} />)}
+        </WithAnswers>
       )}
       <Years onYear={onYear} />
-      <Notices />
-      <Avatar size="sm" className="th-me">
-        <Avatar.Image src={teacherPhotoSrcV1(SCHOOL.teacher.oid)} alt={SCHOOL.teacher.name} />
-        <Avatar.Fallback>{SCHOOL.teacher.initials}</Avatar.Fallback>
-      </Avatar>
-      <Button isIconOnly size="sm" variant="ghost" aria-label="Sair" onPress={onLeave}>
-        <LogOut size={17} />
-      </Button>
+      <Notices notices={SCHOOL.notices} />
+      <Me onLeave={onLeave} />
     </div>
   );
-}
+});
