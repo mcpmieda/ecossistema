@@ -14,7 +14,18 @@ import { Face } from '../ui';
 import { RoomPicture, RoomScreen, useStage } from './room';
 import star from './assets/estrela-xerife.webp';
 import { planOf, seatsFor, type Point } from './plans';
-import { arranges, freeDesks, seatName, whoArranges, type Desks, type Seating } from './seating';
+import {
+  arranges,
+  freeDesks,
+  MOST_ON_SEAT,
+  onSeat,
+  seatName,
+  seatOf,
+  whoArranges,
+  type Arrangement,
+  type Desks,
+} from './seating';
+import { together } from './measures';
 import { nameIn } from './standing';
 
 /** From this many px a press on a student is a drag. */
@@ -26,7 +37,7 @@ const ARROWS: Record<string, readonly [seats: number, rows: number]> = {
   ArrowUp: [0, -1],
   ArrowDown: [0, 1],
 };
-type Drag = { seat: number; at: Point; over: number | null };
+type Drag = { student: string; at: Point; over: number | null };
 
 /** The seat nearest to a point of the stage, both in %; none well outside the room. */
 function seatAt([x, y]: Point, seats: readonly Point[], ratio: number): number | null {
@@ -35,17 +46,28 @@ function seatAt([x, y]: Point, seats: readonly Point[], ratio: number): number |
   return far.indexOf(Math.min(...far));
 }
 
+/** What is to be done with the seats that are shared; nothing when none is. */
+function sharedTold([first, ...more]: readonly (readonly string[])[]): string {
+  if (!first) return '';
+  const going = first.length > 2 ? 'dois para outras' : 'um para outra';
+  const what = more.length
+    ? `${more.length + 1} carteiras têm mais de um aluno: leve cada um para a sua`
+    : `${together.format(first)} na mesma carteira: leve ${going}`;
+  return `${what}. O mapa ainda não foi gravado.`;
+}
+
 /**
  * Where each student sits, arranged by the godparents of the class: dragged with the finger or the mouse, or
- * by choosing a student and then a seat, which also works from the keyboard. Every other teacher only looks at
- * it. The room is the class's own, and whoever enrols shows up on a free seat. No grade is shown here.
+ * by choosing a student and then a seat, which also works from the keyboard. On a seat with somebody both stay, and
+ * the floor is yellow until one of them goes to another. Every other teacher only looks at it. The room is the class's
+ * own, and whoever enrols shows up on a free seat. No grade is shown here.
  */
 export function SeatingMap({
   group,
   students,
   phone,
   desks,
-  seating,
+  arrangement,
   trouble,
   onMove,
   onUndo,
@@ -55,56 +77,65 @@ export function SeatingMap({
   students: Student[];
   phone: boolean;
   desks: Desks;
-  seating: Seating;
+  arrangement: Arrangement;
   /** Why the last change is not in the school. */
   trouble: string | null;
-  onMove: (from: number, to: number) => void;
+  onMove: (student: string, to: number) => void;
   onUndo?: () => void;
   onAlphabetical?: () => void;
 }>) {
   const isMine = arranges(group);
   const { across, sheriff } = desks;
   const view = planOf(group.room, 'above');
+  const { seats: seating } = arrangement;
   const seats = seatsFor(view, seating.length);
   const kept = seats[sheriff]!;
   const { stage, scale } = useStage(phone ? 0.39 : 0.9);
-  /** The seat of the student chosen to change places. */
-  const [held, setHeld] = useState<number | null>(null);
+  /** The student chosen to change places. */
+  const [held, setHeld] = useState<string | null>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
   /** The seat the Tab key reaches; the arrows go to the others. */
   const [reached, setReached] = useState(0);
   const [news, setNews] = useState('');
-  const pressed = useRef<{ seat: number; x: number; y: number } | null>(null);
+  const pressed = useRef<{ student: string; x: number; y: number } | null>(null);
   /** The click that ends a drag is not a choice. */
   const dragEnded = useRef(false);
 
-  const studentAt = (seat: number) => students.find(({ id }) => id === seating[seat]);
-  const move = (from: number, to: number) => {
-    const student = studentAt(from);
-    const other = studentAt(to);
+  const nameOf = (student: Student) => nameIn(student, students);
+  const studentsAt = (seat: number) =>
+    onSeat(arrangement, seat).flatMap((id) => students.find((student) => student.id === id) ?? []);
+  const move = (id: string, to: number) => {
+    const student = students.find((one) => one.id === id);
+    const others = studentsAt(to);
     setHeld(null);
-    if (!student || from === to) return;
-    if (to === sheriff) {
-      setNews('Essa carteira é do xerife e fica sempre vazia.');
-      return;
-    }
-    onMove(from, to);
-    setNews(
-      other
-        ? `${nameIn(student, students)} e ${nameIn(other, students)} trocaram de lugar.`
-        : `${nameIn(student, students)} foi para a ${seatName(to, desks)}.`,
-    );
+    if (!student || others.includes(student)) return;
+    if (to === sheriff) return setNews('Essa carteira é do xerife e fica sempre vazia.');
+    if (others.length === MOST_ON_SEAT)
+      return setNews(`Já são ${MOST_ON_SEAT} nessa carteira. Leve um deles para outro lugar.`);
+    onMove(id, to);
+    setNews(others.length ? '' : `${nameOf(student)} foi para a ${seatName(to, desks)}.`);
   };
-  const choose = (seat: number) => {
-    if (held !== null && isMine) move(held, seat);
-    else setHeld(studentAt(seat) ? seat : null);
+  /** Of those who share a seat, whoever is under the finger; from the keyboard, one after the other. */
+  const pointedAt = (seat: number, event: { clientX: number; currentTarget: Element }) => {
+    const there = studentsAt(seat);
+    const { left, width } = event.currentTarget.getBoundingClientRect();
+    const at = Math.floor(((event.clientX - left) / (width || 1)) * there.length);
+    return there[Math.min(there.length - 1, Math.max(0, at))]?.id ?? null;
+  };
+  const choose = (seat: number, pointed: string | null) => {
+    const there = studentsAt(seat).map(({ id }) => id);
+    const at = there.indexOf(held ?? '');
+    if (held !== null && at < 0 && isMine) return move(held, seat);
+    const next = pointed ?? there[at + 1] ?? null;
+    setHeld(next === held ? null : next);
   };
 
   const pointerDown = (event: PointerEvent<HTMLButtonElement>, seat: number) => {
     dragEnded.current = false;
-    if (!isMine || event.button !== 0 || !studentAt(seat)) return;
+    const student = pointedAt(seat, event);
+    if (!isMine || event.button !== 0 || !student) return;
     event.currentTarget.setPointerCapture(event.pointerId);
-    pressed.current = { seat, x: event.clientX, y: event.clientY };
+    pressed.current = { student, x: event.clientX, y: event.clientY };
   };
   const pointerMove = (event: PointerEvent) => {
     const start = pressed.current;
@@ -117,14 +148,14 @@ export function SeatingMap({
       ((clientY - box.top) / box.height) * 100,
     ];
     setHeld(null);
-    setDrag({ seat: start.seat, at, over: seatAt(at, seats, view.height / view.width) });
+    setDrag({ student: start.student, at, over: seatAt(at, seats, view.height / view.width) });
   };
   const pointerEnd = (drop: boolean) => {
     pressed.current = null;
     if (!drag) return;
     dragEnded.current = true;
     setDrag(null);
-    if (drop && drag.over !== null) move(drag.seat, drag.over);
+    if (drop && drag.over !== null) move(drag.student, drag.over);
   };
   const keyDown = (event: KeyboardEvent) => {
     if (event.key === 'Escape') {
@@ -143,17 +174,22 @@ export function SeatingMap({
     event.currentTarget.closest('ol')?.querySelectorAll('button')[next]?.focus();
   };
 
-  const heldStudent = held === null ? undefined : studentAt(held);
-  const moving = drag?.seat ?? held;
+  const heldStudent = students.find(({ id }) => id === held);
+  const moving = drag?.student ?? held;
+  const shared = seats.flatMap((_, seat) => {
+    const there = studentsAt(seat);
+    return there.length > 1 ? [there] : [];
+  });
   const how = phone
     ? 'Arraste um aluno, ou toque nele e depois na carteira.'
     : 'Arraste um aluno, ou clique nele e depois na carteira.';
   const hint = isMine ? how : whoArranges(group);
-  let text = trouble ?? (news || hint);
+  const toShare = sharedTold(shared.map((some) => some.map(nameOf)));
+  let text = trouble ?? ([news, toShare].filter(Boolean).join(' ') || hint);
   if (heldStudent)
     text = isMine
-      ? `Agora escolha a carteira de ${nameIn(heldStudent, students)}.`
-      : `${nameIn(heldStudent, students)}: ${seatName(held!, desks)}.`;
+      ? `Agora escolha a carteira de ${nameOf(heldStudent)}.`
+      : `${nameOf(heldStudent)}: ${seatName(seatOf(arrangement, heldStudent.id), desks)}.`;
   return (
     <section className="tr-hero desk">
       <div className="tr-scene">
@@ -220,24 +256,27 @@ export function SeatingMap({
           />
           <ol className="tm-seats" aria-label={`Carteiras do ${group.label}`}>
             {seats.map(([x, y], seat) => {
-              const student = studentAt(seat);
+              const there = studentsAt(seat);
               const empty = seat === sheriff ? 'do xerife, sempre vazia' : 'vazia';
-              const label = student?.name ?? empty;
+              const names = together.format(there.map(({ name }) => name));
+              const many = there.length > 1 ? `, ${there.length} alunos na mesma carteira` : '';
+              const label = names ? names + many : empty;
               return (
                 <li
                   key={seatName(seat, desks)}
-                  data-student={student?.id}
+                  data-student={there[0]?.id}
                   style={{ left: `${x}%`, top: `${y}%` }}
                 >
                   <button
                     type="button"
                     tabIndex={seat === reached ? 0 : -1}
-                    title={student?.name ?? (seat === sheriff ? 'Carteira do xerife' : undefined)}
+                    title={names || (seat === sheriff ? 'Carteira do xerife' : undefined)}
                     aria-label={`${seatName(seat, desks)}: ${label}`}
-                    aria-pressed={seat === held}
-                    data-taken={student !== undefined}
+                    aria-pressed={there.some(({ id }) => id === held)}
+                    data-taken={there.length > 0}
+                    data-shared={there.length > 1}
                     data-kept={seat === sheriff}
-                    data-over={drag?.over === seat && drag.seat !== seat}
+                    data-over={drag?.over === seat && !there.some(({ id }) => id === drag.student)}
                     onFocus={() => setReached(seat)}
                     onKeyDown={keyDown}
                     onPointerDown={(event) => pointerDown(event, seat)}
@@ -247,7 +286,7 @@ export function SeatingMap({
                     onClick={(event) => {
                       // From the keyboard a click has no detail.
                       if (dragEnded.current && event.detail) return;
-                      choose(seat);
+                      choose(seat, event.detail ? pointedAt(seat, event) : null);
                     }}
                   />
                 </li>
@@ -258,26 +297,48 @@ export function SeatingMap({
             <li style={{ left: `${kept[0]}%`, top: `${kept[1]}%` }}>
               <img className="tm-star" src={star} alt="" />
             </li>
+            {shared.map((there) => {
+              const [x, y] = seats[seatOf(arrangement, there[0]!.id)]!;
+              return (
+                <li
+                  key={there[0]!.id}
+                  className="tm-together"
+                  style={{ left: `${x}%`, top: `${y}%`, zIndex: seating.length }}
+                >
+                  {/* There is no room for the names, which are said under the room. */}
+                  <span>{there.length} alunos</span>
+                </li>
+              );
+            })}
             {students.map((student) => {
-              const seat = seating.indexOf(student.id);
-              const dragged = drag?.seat === seat;
+              const seat = seatOf(arrangement, student.id);
+              const there = studentsAt(seat);
+              const dragged = drag?.student === student.id;
+              const isMoving = student.id === moving;
               const [x, y] = dragged ? drag.at : seats[seat]!;
+              const among = {
+                '--among': there.length,
+                '--from-middle': there.indexOf(student) - (there.length - 1) / 2,
+              } as CSSProperties;
               return (
                 <li
                   key={student.id}
-                  data-moving={seat === moving}
+                  data-moving={isMoving}
                   data-dragged={dragged}
-                  style={{ left: `${x}%`, top: `${y}%`, zIndex: seat === moving ? 50 : seat }}
+                  data-shares={there.length > 1 && !dragged}
+                  style={{ left: `${x}%`, top: `${y}%`, zIndex: isMoving ? 50 : seat, ...among }}
                 >
                   <Face student={student} size="sm" />
-                  <span>{nameIn(student, students)}</span>
+                  <span>{nameOf(student)}</span>
                 </li>
               );
             })}
           </ul>
         </div>
         <div className="tr-foot">
-          <output className="tr-caption">{text}</output>
+          <output className="tr-caption" data-shared={shared.length > 0}>
+            {text}
+          </output>
           {heldStudent && isMine ? (
             <Button size="sm" variant="secondary" onPress={() => setHeld(null)}>
               Cancelar
@@ -297,24 +358,30 @@ export function SeatingMap({
               <DeskStatV1
                 icon={Armchair}
                 label="Carteiras livres"
-                value={seating.length - 1 - students.length}
+                value={freeDesks(seating).length - 1}
               />
             </DeskStatsV1>
             <DeskGroupV1 label="Onde cada um senta">
               <ul className="tr-list">
                 {students.map((student) => {
-                  const seat = seating.indexOf(student.id);
+                  const seat = seatOf(arrangement, student.id);
+                  const others = studentsAt(seat).filter((one) => one !== student);
+                  const where = seatName(seat, desks);
                   return (
                     <li key={student.id} data-student={student.id}>
                       <button
                         type="button"
-                        aria-pressed={seat === held}
-                        onClick={() => setHeld(seat === held ? null : seat)}
+                        aria-pressed={student.id === held}
+                        onClick={() => setHeld(student.id === held ? null : student.id)}
                       >
                         <DeskPersonV1
                           photo={<Face student={student} size="sm" />}
                           name={student.name}
-                          note={seatName(seat, desks)}
+                          note={
+                            others.length
+                              ? `${where}, com ${together.format(others.map(nameOf))}`
+                              : where
+                          }
                         />
                       </button>
                     </li>
