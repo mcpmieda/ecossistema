@@ -215,6 +215,7 @@ function Lent({
   bookings: BookingsState;
   onPick: (place: Place) => void;
 }>) {
+  const weekday = weekdayOf(day);
   const isPicked = (shift: string, slot: number) =>
     picked?.day === day && picked.lesson.shift === shift && picked.lesson.slot === slot;
   const cell = (resource: (typeof RESOURCES)[number], shift: Lesson['shift'], slot: number) => {
@@ -622,6 +623,19 @@ function AgendaHead({
   );
 }
 
+/** The day chosen, with what the calendar has on it; of a Saturday with lessons, the sheet says it. */
+function DayTold({ day }: Readonly<{ day: string }>) {
+  const weekday = weekdayOf(day);
+  const mark = markOn(day);
+  const told = isNotKept(day) ? NOT_KEPT : mark && markTold(mark);
+  return (
+    <p className="tw-told" data-off={!hasSchool(day)}>
+      {dayName(weekday)}, {longDay(dateOf(day))}
+      {told && weekday < 6 ? <b> {told}</b> : null}
+    </p>
+  );
+}
+
 /** The days of the year in a line that slides: each lesson in its place, what the school lends lesson by lesson
  * and, at the side, the lesson chosen with what is booked for it. */
 function Agenda({
@@ -672,7 +686,6 @@ function Agenda({
   const isAway = today !== null && (day !== today || !isSeen(today));
   const sight = days.slice(line.first, line.first + line.inSight);
   const weekday = weekdayOf(day);
-  const mark = markOn(day);
   const panel = picked && (
     <LessonPanel
       place={picked}
@@ -725,11 +738,7 @@ function Agenda({
               onPick={pick}
             />
           </div>
-          <p className="tw-told" data-off={!hasSchool(day)}>
-            {dayName(weekday)}, {longDay(dateOf(day))}
-            {mark && weekday < 6 ? <b> {markTold(mark)}</b> : null}
-            {weekday < 6 && isNotKept(day) ? <b> {NOT_KEPT}</b> : null}
-          </p>
+          <DayTold day={day} />
           {phone && weekday === 6 ? <Saturday /> : null}
           {phone ? (
             <ol key={day} className="tw-list">

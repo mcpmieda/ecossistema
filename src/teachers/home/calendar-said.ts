@@ -279,6 +279,11 @@ function monthTold(words: string): Told | null {
   return { ...told, lessons: { day: isoOf(new Date(SCHOOL.year, MONTHS.indexOf(month), 1)) } };
 }
 
+/** The lessons of now, or the last holiday there was: not told here. */
+function isForOthers(words: string, day: string | null, kind?: Kind): boolean {
+  const isGone = day ? day < today() : !kind && weekIn(words) === -1;
+  return !isGone && (SCHEDULE.test(words) || (WAS.test(words) && !monthIn(words)));
+}
 /** What is asked of the calendar or of the agenda, with the page where it is; null when it is something else. */
 export function calendarIn(words: string): Told | null {
   if (!isKnown(words)) return null;
@@ -287,12 +292,11 @@ export function calendarIn(words: string): Told | null {
     return isOfBreak(words) ? null : { page: 'calendario', line: spanTold(isEnd) };
   const [kind] = KINDS.find(([, said]) => said.test(words)) ?? [];
   const day = dayIn(words);
-  const isGone = day ? day < today() : !kind && weekIn(words) === -1;
-  // The lessons of now, or the last holiday there was: not told here.
-  if (!isGone && (SCHEDULE.test(words) || (WAS.test(words) && !monthIn(words)))) return null;
+  if (isForOthers(words, day, kind)) return null;
   if (kind === 'sabado')
     return THIS_SATURDAY.test(words) ? saturdayTold() : onCalendar(() => kindTold(kind, words));
-  if (day && (ASKS_OF_DAY.test(words) || (isGone && TAUGHT.test(words)))) return dayTold(day, kind);
+  if (day && (ASKS_OF_DAY.test(words) || (day < today() && TAUGHT.test(words))))
+    return dayTold(day, kind);
   if (kind) return onCalendar(() => kindTold(kind, words));
   return (day ? null : monthTold(words)) ?? agendaTold(words);
 }
