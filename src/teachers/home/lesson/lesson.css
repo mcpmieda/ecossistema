@@ -2,7 +2,7 @@
  * The sheet of a lesson (BN-DEC-200): white paper on the ground of the page of the day (`stage.css`).
  */
 .ls {
-  padding: 26px 24px calc(200px + var(--under));
+  padding: 26px 24px calc(270px + var(--under));
 }
 .ls-top {
   display: flex;
@@ -53,21 +53,39 @@
     transform: translateY(8px);
   }
 }
-.ls-paper [role='textbox'] {
-  padding: 3px 8px;
+/* A field as tall as what is in it: the text is under it once more, and gives it the size. */
+.ls-words {
+  display: grid;
   margin: 0 -8px;
-  border-radius: 8px;
-  outline: none;
+}
+.ls-words > textarea,
+.ls-words::after {
+  padding: 3px 8px;
+  font: inherit;
+  grid-area: 1 / 1;
+  letter-spacing: inherit;
   overflow-wrap: anywhere;
-  transition: background-color 0.15s;
   white-space: pre-wrap;
 }
-.ls-paper [role='textbox']:focus {
+.ls-words::after {
+  content: attr(data-text) ' ';
+  visibility: hidden;
+}
+.ls-words > textarea {
+  overflow: hidden;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  outline: none;
+  resize: none;
+  transition: background-color 0.15s;
+}
+.ls-words > textarea:focus {
   background: var(--mist);
   box-shadow: 0 0 0 2px var(--focus);
 }
 @media (hover: hover) {
-  .ls-paper [role='textbox']:hover:not(:focus) {
+  .ls-words > textarea:hover:not(:focus) {
     background: var(--mist);
   }
 }
@@ -101,6 +119,7 @@
 
 .ls-question {
   display: grid;
+  min-width: 0;
   margin-top: 22px;
   gap: 0 12px;
   grid-template-columns: 30px minmax(0, 1fr) auto;
@@ -148,11 +167,9 @@
   height: 30px;
   border-bottom: 1px solid #c6c9da;
 }
-/* For the teacher alone. */
+/* For the teacher alone: the right letter beside why, or what is expected over it. */
 .ls-key {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
+  display: grid;
   padding: 5px 12px;
   margin-top: 8px;
   border-left: 3px solid var(--good);
@@ -160,14 +177,11 @@
   border-radius: 0 9px 9px 0;
   color: color-mix(in oklab, var(--good) 78%, var(--ink));
   font-size: 16px;
-  gap: 2px 18px;
+  gap: 0 14px;
 }
-.ls-key > [role='textbox'] {
-  min-width: 60px;
-}
-.ls-key > [role='textbox']:empty::before {
-  content: '…';
-  opacity: 0.6;
+.ls-key:has(> b) {
+  align-items: baseline;
+  grid-template-columns: auto minmax(0, 1fr);
 }
 
 .ls-empty {

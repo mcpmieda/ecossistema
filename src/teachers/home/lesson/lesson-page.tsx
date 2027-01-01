@@ -14,51 +14,54 @@ import {
   X,
   type LucideIcon,
 } from 'lucide-react';
-import { useLayoutEffect, useRef } from 'react';
+import { useEffect, useState } from 'react';
 import type { LessonKindV1, LessonPieceV1 } from '../../../../shared/teachers/lesson-sheet-v1';
 import { SCHOOL } from '../../school';
 import { subjectName } from '../../subjects';
 import { NEW_FILES } from '../../cloud/new-files';
+import { bringInSight } from '../moves';
 import { documentsOf, hasAnswers, type Answers } from './document';
 import './lesson.css';
 import type { Lesson } from './use-lesson';
 
 /** Something written on the sheet, which is changed by writing over it. */
 function Words({
+  id,
   text,
   label,
   className,
   mayBeEmpty = false,
   onText,
 }: Readonly<{
+  /** Of the piece, when it is a whole one. */
+  id?: number;
   text: string;
   label: string;
   className?: string;
   mayBeEmpty?: boolean;
   onText: (next: string) => void;
 }>) {
-  const own = useRef<HTMLDivElement>(null);
-  // What is being typed is the browser's: it is written again only when it came from elsewhere.
-  useLayoutEffect(() => {
-    if (own.current && own.current.textContent !== text) own.current.textContent = text;
-  }, [text]);
+  /** What is being typed, until it ends. */
+  const [typed, setTyped] = useState<string | null>(null);
+  const shown = typed ?? text;
   return (
     <div
-      ref={own}
-      className={className}
-      role="textbox"
-      tabIndex={0}
-      aria-multiline="true"
-      aria-label={label}
-      contentEditable="plaintext-only"
-      suppressContentEditableWarning
-      onBlur={({ currentTarget }) => {
-        const next = (currentTarget.textContent ?? '').trim();
-        if (next === text) return;
-        if (next || mayBeEmpty) onText(next);
-        else currentTarget.textContent = text;
-      }}
-    />
+      className={className ? `ls-words ${className}` : 'ls-words'}
+      data-text={shown}
+      data-piece={id}
+    >
+      <textarea
+        rows={1}
+        aria-label={label}
+        value={shown}
+        onChange={({ target }) => setTyped(target.value)}
+        onBlur={() => {
+          const next = shown.trim();
+          setTyped(null);
+          if (next !== text && (next || mayBeEmpty)) onText(next);
+        }}
+      />
+    </div>
   );
 }
 
@@ -80,12 +83,14 @@ const ASKED: Readonly<Record<string, (number: number) => string>> = {
   harder: (number) => `deixa a questão ${number} mais difícil`,
 };
 function QuestionOn({
+  id,
   question,
   number,
   hasKey,
   onChange,
   onWay,
 }: Readonly<{
+  id: number;
   question: Question;
   number: number;
   /** The answers show. */
@@ -96,7 +101,7 @@ function QuestionOn({
   const { text, options, lines, answer, why } = question;
   const write = (change: Partial<Question>) => onChange({ ...question, ...change });
   return (
-    <div className="ls-question" role="group" aria-label={`Questão ${number}`}>
+    <fieldset className="ls-question" data-piece={id} aria-label={`Questão ${number}`}>
       <b className="ls-number">{number}</b>
       <div className="ls-asked">
         <Words
@@ -170,7 +175,7 @@ function QuestionOn({
           </Dropdown.Menu>
         </Dropdown.Popover>
       </Dropdown>
-    </div>
+    </fieldset>
   );
 }
 
@@ -209,7 +214,7 @@ export function LessonPage({
   onAsk,
   onClose,
 }: Readonly<{ lesson: Lesson; onAsk: (text: string) => void; onClose: () => void }>) {
-  const { sheet, about, isWriting, hasKey } = lesson;
+  const { sheet, about, isWriting, hasKey, changed } = lesson;
   const title = sheet.find(({ piece }) => piece.is === 'title')?.piece;
   const kind = title?.is === 'title' ? KINDS[title.of] : 'Folha';
   const withKey = hasAnswers(sheet);
@@ -218,6 +223,10 @@ export function LessonPage({
     else if (way === 'up' || way === 'down') lesson.move(id, way === 'up' ? -1 : 1);
     else onAsk(ASKED[way]!(number));
   };
+  // What changed comes into sight.
+  useEffect(() => {
+    if (changed !== null) bringInSight(`[data-piece="${changed}"]`);
+  }, [changed]);
   let number = 0;
   return (
     <section className="th-page ls" aria-label={kind}>
@@ -282,6 +291,7 @@ export function LessonPage({
             return (
               <Words
                 key={id}
+                id={id}
                 text={piece.text}
                 label={PLAIN[piece.is]}
                 className={`ls-${piece.is}`}
@@ -293,6 +303,7 @@ export function LessonPage({
           return (
             <QuestionOn
               key={id}
+              id={id}
               question={piece}
               number={its}
               hasKey={hasKey}
@@ -307,11 +318,7 @@ export function LessonPage({
             sobre frações, cinco questões, para casa”.
           </p>
         ) : null}
-        {isWriting ? (
-          <p className="ls-writing" role="status">
-            Escrevendo
-          </p>
-        ) : null}
+        {isWriting ? <output className="ls-writing">Escrevendo</output> : null}
       </article>
     </section>
   );

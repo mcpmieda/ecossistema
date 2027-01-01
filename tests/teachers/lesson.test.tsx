@@ -208,13 +208,13 @@ describe('the page of the sheet', () => {
     const onAsk = vi.fn();
     render(<Page onAsk={onAsk} />);
     const words = screen.getByRole('textbox', { name: 'Enunciado da questão 2' });
-    words.textContent = 'Dois, à mão?';
+    fireEvent.change(words, { target: { value: 'Dois, à mão? ' } });
     fireEvent.blur(words);
-    expect(screen.getByText('Dois, à mão?')).toBeTruthy();
+    expect(words).toHaveProperty('value', 'Dois, à mão?');
     // A question is taken out in its menu, and not by leaving it blank.
-    words.textContent = ' ';
+    fireEvent.change(words, { target: { value: ' ' } });
     fireEvent.blur(words);
-    expect(words.textContent).toBe('Dois, à mão?');
+    expect(words).toHaveProperty('value', 'Dois, à mão?');
     const user = userEvent.setup();
     await user.click(screen.getByRole('button', { name: 'Mudar a questão 2' }));
     await user.click(await screen.findByRole('menuitem', { name: 'Mais fácil' }));

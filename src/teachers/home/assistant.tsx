@@ -1821,7 +1821,8 @@ export function useAssistant({
     setAnswer({ kind: 'reading', line: 'Escrevendo', of: 'na folha' });
     // Of the class that was said or, without it, of the one in sight.
     const { named } = listener(known, true).listen(text).said;
-    const about = isNew ? ((named ?? (inSight ? group : null))?.id ?? null) : lesson.about;
+    const isOf = named ?? (inSight ? group : undefined);
+    const about = isNew ? (isOf?.id ?? null) : lesson.about;
     const { line, isDone, cost } = await lesson.ask(text, { isSpoken, about, isNew });
     if (line) setAnswer({ kind: isDone ? 'said' : 'failed', line, mood: 'show', read: true });
     else rest();

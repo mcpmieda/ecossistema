@@ -6,8 +6,7 @@ import { plainV1 } from '../../../../shared/teachers/names-v1';
  */
 const WRITES =
   'faz|faca|fazer|cria|crie|criar|monta|monte|montar|escreve|escreva|escrever|elabora|elabore|elaborar|prepara|prepare|preparar|gera|gere|gerar|quero|queria|preciso de';
-const SMALL =
-  'pra|para|mim|gente|ai|uma?|outr[oa]|mais|nov[oa]|boa|bom|lista|de|\\d+|duas?|dois|tres|quatro|cinco|seis|sete|oito|nove|dez|quinze|vinte';
+const SMALL = String.raw`pra|para|mim|gente|ai|uma?|outr[oa]|mais|nov[oa]|boa|bom|lista|de|\d+|duas?|dois|tres|quatro|cinco|seis|sete|oito|nove|dez|quinze|vinte`;
 const WHAT =
   'prova|provinha|simulado|avaliacao|atividade|atividades|exercicios?|questoes|questao|perguntas|plano de aula|textos?|textinho';
 const ORDER = new RegExp(String.raw`\b(?:${WRITES})(?: (?:${SMALL}))* (?<what>${WHAT})\b`, 'u');

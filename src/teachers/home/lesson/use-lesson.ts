@@ -49,6 +49,8 @@ export function useLesson() {
   const [isWriting, setIsWriting] = useState(false);
   /** The answers show. */
   const [hasKey, setHasKey] = useState(true);
+  /** The first piece that the last request changed, among the ones that were there. */
+  const [changed, setChanged] = useState<number | null>(null);
   /** As it is now, for what comes before the page is drawn again. */
   const latest = useRef(kept);
   /** As it was before each change, the last of them at the end. */
@@ -79,6 +81,7 @@ export function useLesson() {
     ...kept,
     isWriting,
     hasKey,
+    changed,
     showKey: setHasKey,
     canUndo: isWriting || before.current.length > 0,
     isOpen: () => latest.current.sheet.length > 0,
@@ -95,6 +98,7 @@ export function useLesson() {
       waiting.current = was;
       const start = isNew ? { sheet: [], about } : was;
       put(start);
+      setChanged(null);
       setIsWriting(true);
       let line = '';
       const end = await writeLesson(
@@ -105,7 +109,10 @@ export function useLesson() {
             line = event.line;
             return;
           }
-          if (waiting.current) remember(waiting.current);
+          if (waiting.current) {
+            remember(waiting.current);
+            if (event.do === 'put' && start.sheet.length) setChanged(event.id);
+          }
           waiting.current = null;
           put({ ...latest.current, sheet: withChangeV1(latest.current.sheet, event) });
         },
