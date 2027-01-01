@@ -4,6 +4,7 @@ import { subjectName, subjectObjects } from '../subjects';
 import { Choices } from '../ui';
 import type { Tab } from './pages';
 import { stillToType } from './standing';
+import { steady } from './steady';
 
 /*
  * What is chosen on the wall: the subject, the class and the trimester.
@@ -44,11 +45,11 @@ const SUBJECT_OPTIONS = SUBJECT_IDS.map((id) => ({
 }));
 
 /** The classes there are to choose from beside this one. */
-export const classesBeside = ({ subject }: SchoolClass) =>
+export const classesBeside = ({ subject }: Pick<SchoolClass, 'subject'>) =>
   BY_SUBJECT ? SCHOOL.classes.filter((item) => item.subject === subject) : SCHOOL.classes;
 
 /** Nothing with a few classes: they are all on the bar. */
-export function SubjectChoices({
+export const SubjectChoices = steady(function SubjectChoices({
   group,
   onChange,
 }: Readonly<{ group: SchoolClass; onChange: (id: string) => void }>) {
@@ -65,12 +66,12 @@ export function SubjectChoices({
       }}
     />
   );
-}
+});
 
 /** A trimester, the whole year or, without either, the final recoveries. */
 export type TermPicked = Term | 'year' | undefined;
 /** The trimesters, the year and, in the grades page once they begin, the final recoveries. */
-export function TermChoices({
+export const TermChoices = steady(function TermChoices({
   tab,
   term,
   isYear,
@@ -85,7 +86,7 @@ export function TermChoices({
 }>) {
   const recovers = tab === 'notas' && SCHOOL.recovery.state !== 'ahead';
   // The files are of no trimester.
-  if (tab === 'nuvem') return null;
+  if (tab === 'nuvem' || tab === 'folha') return null;
   const seen = isYear ? YEAR.id : String(term.id);
   return (
     <Choices
@@ -98,20 +99,22 @@ export function TermChoices({
       }
     />
   );
-}
+});
 
-/** The class buttons: the subject's objects, and what is happening or missing in each. */
-const classOptions = (
-  classes: SchoolClass[],
-  grades: Grades,
-  termOf: (group: string) => ClassTerm,
-  current?: string,
-) =>
-  classes.map((group) => {
-    const missing = stillToType(group, grades[group.id]!, termOf(group.id));
+/** The class buttons: the subject's objects, and what is happening or missing in each (`badges`, in the order of the
+ * classes). */
+const ClassChoices = steady(function ClassChoices({
+  subject,
+  value,
+  badges,
+  onChange,
+}: Readonly<{ subject: string; value: string; badges: string; onChange: (id: string) => void }>) {
+  const told = badges.split(' ');
+  const options = classesBeside({ subject }).map((group, at) => {
+    const missing = told[at];
     let badge: ReactNode = null;
-    if (group.id === current) badge = <em data-now="true">Agora</em>;
-    else if (missing) badge = <em title={`Faltam ${missing} notas`}>{missing}</em>;
+    if (missing === NOW) badge = <em data-now="true">Agora</em>;
+    else if (missing !== '0') badge = <em title={`Faltam ${missing} notas`}>{missing}</em>;
     return {
       id: group.id,
       name: `${group.label}, ${subjectName(group.subject)}`,
@@ -127,6 +130,18 @@ const classOptions = (
       ),
     };
   });
+  return (
+    <Choices
+      label="Turma"
+      className="tp-choices--classes tr-classes"
+      options={options}
+      value={value}
+      onChange={onChange}
+    />
+  );
+});
+/** The class in a lesson, in place of how many grades it waits for. */
+const NOW = 'agora';
 
 /** The second line of the wall: the subject, the school (`children`) and the class, in the pages of one,
  * and on a phone the trimester. */
@@ -167,11 +182,14 @@ export function ClassBar({
         <>
           <SubjectChoices group={group} onChange={onChange} />
           {children}
-          <Choices
-            label="Turma"
-            className="tp-choices--classes tr-classes"
-            options={classOptions(classes, grades, termOf, current)}
+          <ClassChoices
+            subject={group.subject}
             value={group.id}
+            badges={classes
+              .map((one) =>
+                one.id === current ? NOW : stillToType(one, grades[one.id]!, termOf(one.id)),
+              )
+              .join(' ')}
             onChange={onChange}
           />
         </>

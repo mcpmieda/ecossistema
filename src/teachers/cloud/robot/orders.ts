@@ -2,7 +2,7 @@ import type { CloudItemV1, CloudOrderV1 } from '../../../../shared/teachers/clou
 import { plainV1 } from '../../../../shared/teachers/names-v1';
 import { fluent } from '../../home/speech';
 import { askedIn, bareOf, nameIn } from './asks';
-import { amongThese, calledIn } from './names';
+import { amongThese, besideIn, calledIn, plainestIn } from './names';
 import { any, asWords, whole } from './ways';
 
 /*
@@ -32,6 +32,10 @@ const FOLDER = new RegExp(
   `^(?:${MAKES})(?: (?:uma|a|outra|nova))* ?pasta(?: nova)?(?: (?:${NAMED}))* (.+)$`,
   'u',
 );
+/** "Cria a pasta Poetas e põe os dois dentro" is of two things. */
+const DOES =
+  '(?:cri|faz|abr|po[er]|bot|coloc|jog|lev|mov|mand|guard|pass|tir|apag|exclu|imprim|renome|copi|baix)[a-z]*';
+const TWO_THINGS = new RegExp(String.raw`\b${DOES} .*\b(?:e|depois|dai) (?:ja )?${DOES}\b`, 'u');
 const BIN = whole(`${GOES('a|para|pra|na|minha')}(?:minha )?lixeira`);
 const SHARED = whole(
   `${GOES('os|o|para|pra|nos')}(?:arquivos )?compartilhados(?: comigo)?`,
@@ -176,7 +180,10 @@ function ofOne(
   if (!way) return undefined;
   const words = way.exec(wanted)![1]!;
   const place = inPlace(words, items);
-  const found = place ? [place] : which(words);
+  const all = place ? [place] : which(words);
+  // To open one is not to lose the others: what is done to them is asked about.
+  const plain = way === OPENS && all.length > 1 ? plainestIn(items, all) : null;
+  const found = plain ? [plain] : all;
   if (found.length === 1) return orderOf!(found[0]!);
   if (!found.length) return null;
   // With many, the page shows all that have it in the name.
@@ -224,6 +231,40 @@ function ofWords(said: string, text: string): CloudOrderV1 | null {
   const folder = FOLDER.exec(said)?.[1];
   return isShort(folder, LONGEST.folder) ? { do: 'folder', name: spelled(text, folder) } : null;
 }
+/** "Passa pra próxima", "volta pra anterior", with one of them open: the file that is beside it in the folder. */
+const BESIDE = whole(
+  '(?:(?:ok|pronto|passa|vai|abre|ir|mostra|agora|volta) )*(?:(?:para|pra|pro|[ao]) )*(?:(proxim[oa]|seguinte|outr[oa] de baixo)|(anterior|de antes|de cima))(?: (?:arquivo|documento|prova|atividade|da pasta|dessa pasta))*',
+);
+/** "Agora a do oitavo", "a mesma do 7º B": the one that is the same as this one, of another class. "A prova do oitavo"
+ * is of any. */
+const SAME_OF = whole(
+  '(?:(?:ok|pronto|abre|proxim[oa]|passa|vai|mostra|da|entao) )*(?:(?:para|pra) )?(?:[ao] )?(?:mesm[ao] (?:prova |atividade |sequencia )?)?d[ao] (sexto|setimo|oitavo|nono|[6-9])(?: ano)? ?([a-h])?',
+);
+const YEARS: Readonly<Record<string, string>> = { sexto: '6', setimo: '7', oitavo: '8', nono: '9' };
+function besideIt(
+  said: string,
+  items: readonly CloudItemV1[],
+  { picked }: AtHand,
+): CloudOrderV1 | null | undefined {
+  const [at, ...others] = picked;
+  if (!at || others.length || items[at - 1]!.kind !== 'file') return undefined;
+  const [, year, letters = ''] = SAME_OF.exec(said) ?? [];
+  if (year) {
+    const same = besideIn(items, at, { year: YEARS[year] ?? year, letters });
+    return same ? { do: 'open', n: same } : null;
+  }
+  const [found, next] = BESIDE.exec(said) ?? [];
+  if (!found) return undefined;
+  const counted = besideIn(items, at, { step: next ? 1 : -1 });
+  if (counted) return { do: 'open', n: counted };
+  const files = items.flatMap(({ kind }, index) => (kind === 'file' ? [index + 1] : []));
+  const n = files[files.indexOf(at) + (next ? 1 : -1)];
+  if (n) return { do: 'open', n };
+  return {
+    do: 'say',
+    line: next ? 'Este é o último arquivo da pasta.' : 'Este é o primeiro arquivo da pasta.',
+  };
+}
 /** What was asked, when it is clear; null when it takes more than the page knows. */
 export function orderIn(
   text: string,
@@ -239,6 +280,9 @@ export function orderIn(
     const folders = found.filter((n) => items[n - 1]!.kind === 'folder');
     return folders.length && /^(?:\S+ )?pastas? /u.test(words) ? folders : found;
   };
+  if (TWO_THINGS.test(wordsOf(fluent(text)).join(' '))) return null;
+  const beside = besideIt(said, items, hand);
+  if (beside !== undefined) return beside;
   const place = PLACES.find(([way]) => way.test(said));
   if (place) return { do: 'go', to: place[1] };
   const asked = ofAsked(said, items, hand, which);
@@ -292,12 +336,18 @@ export function soughtIn(text: string): string | null {
   const name = nameIn(OPENS.exec(said)?.[1] ?? '');
   return isShort(name || undefined, LONGEST.search) ? name : null;
 }
-/** Words as the teacher wrote or said them, with their accents, from how they were compared. */
+/** Words as the teacher wrote or said them, with their accents and the "e" between them, from how they were compared. */
 function spelled(text: string, words: string): string {
   const original = fluent(text).match(/[\p{L}\d]+/gu) ?? [];
-  const many = words.split(' ').length;
-  const same = original.slice(-many);
-  const name = wordsOf(same.join(' ')).join(' ') === words ? same.join(' ') : words;
+  const wanted = words.split(' ');
+  let from = original.length;
+  while (wanted.length && from > 0) {
+    from -= 1;
+    const [word = ''] = wordsOf(original[from]!);
+    if (word === wanted.at(-1)) wanted.pop();
+    else if (word !== 'e') break;
+  }
+  const name = wanted.length ? words : original.slice(from).join(' ');
   return name.charAt(0).toLocaleUpperCase('pt-BR') + name.slice(1);
 }
 

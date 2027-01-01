@@ -1,0 +1,492 @@
+// @vitest-environment jsdom
+import './invented-school';
+import { Blob as NodeBlob } from 'node:buffer';
+import { readFileSync } from 'node:fs';
+import { act, cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type {
+  LessonAskV1,
+  LessonEventV1,
+  LessonPieceV1,
+  LessonSheetV1,
+} from '../../shared/teachers/lesson-sheet-v1';
+import { readWords } from '../../src/teachers/cloud/robot/words';
+import { documentsOf } from '../../src/teachers/home/lesson/document';
+import { LessonPage } from '../../src/teachers/home/lesson/lesson-page';
+import { laidOut, passesOne, USUAL } from '../../src/teachers/home/lesson/paper';
+import { isBlank, keyIn, lessonIn, lookIn } from '../../src/teachers/home/lesson/said';
+import { useLesson } from '../../src/teachers/home/lesson/use-lesson';
+import { filesIn } from '../../src/teachers/home/papers/zip';
+import { SCHOOL } from '../../src/teachers/school';
+import { jpeg } from '../support/jpeg-v1';
+import { NUVEM } from '../support/nuvem-v1';
+
+vi.mock('../../src/teachers/cloud/cloud-server', async (original) =>
+  (await import('../support/nuvem-v1')).NUVEM.instead(original as never),
+);
+
+// The one of the test's page does not open what is packed, as a browser's does.
+vi.stubGlobal('Blob', NodeBlob);
+
+const question = (text: string, more: object = {}): LessonPieceV1 => ({
+  is: 'question',
+  text,
+  options: [],
+  lines: 2,
+  answer: 'sim',
+  why: '',
+  ...more,
+});
+const put = (id: number, piece: LessonPieceV1): LessonEventV1 => ({
+  do: 'put',
+  id,
+  after: null,
+  piece,
+});
+const TITLE = put(1, { is: 'title', text: 'Frações', of: 'test' });
+const end = (more: object = {}): LessonEventV1 => ({
+  do: 'end',
+  state: 'written',
+  isWhole: true,
+  left: { many: 9, until: 'day', ending: false },
+  cost: 8000,
+  ...more,
+});
+
+describe('what is asked to be written', () => {
+  it.each([
+    'faz uma atividade sobre cadeia alimentar, cinco questões, pra casa',
+    'cria uma prova de equação, dez de marcar, com gabarito',
+    'monta pra mim um plano de aula da era Vargas, duas aulas',
+    'escreve um textinho sobre amizade com perguntas',
+    'quero dez questões de fração',
+    'gera uma lista de exercícios de crase',
+    'monta a avaliação do trimestre',
+    'faz a primeira atividade de arte do sexto ano',
+    'cria a 2ª atividade',
+  ])('%s', (text) => expect(lessonIn(text)).toBe('sheet'));
+  it.each([
+    'cria uma atividade chamada Maquete valendo 5 pontos',
+    'cria uma atividade de leitura valendo 3',
+    'lança a prova de matemática',
+    'quero ver as notas da prova de matemática',
+    'faz a média da prova de português',
+    'quem não fez a atividade sobre o relevo?',
+    'cria uma prova',
+    'cria a primeira atividade valendo 5 pontos',
+    'faz a soma das notas da segunda atividade',
+  ])('and not %s', (text) => expect(lessonIn(text)).toBeNull());
+  it.each([
+    ['faz uma atividade sobre fração', 'sheet'],
+    ['faz uma atividade sobre leitura', 'sheet'],
+    ['cria exercícios da página 15', 'sheet'],
+    ['cria mais uma avaliação do 6º, só o cabeçalho por enquanto', 'sheet'],
+    ['faz uma prova em branco', 'sheet'],
+    ['faz uma atividade sobre fração pro 7A', 'sheet'],
+    ['faz uma folha de exercícios sobre adjetivos', 'sheet'],
+    ['cria um trabalho sobre a Semana de 22', 'sheet'],
+    ['cria uma prova sobre a água valendo 10', 'sheet'],
+    ['faz uma atividade de crase, quatro questões', 'sheet'],
+    ['cria uma atividade diagnóstica de arte com gabarito', 'sheet'],
+    ['cria uma atividade sobre fração valendo 5', null],
+    ['cria uma atividade de arte pra sexta', null],
+    ['cria uma atividade sobre o relevo valendo 5 pontos pra sexta', null],
+    ['cria uma atividade sobre a água valendo 3 no 8A', null],
+    ['cria uma atividade nova o nome é texto sobre a água vale 3', null],
+    ['cria uma atividade de arte no 7B dia 15', null],
+    ['cria uma atividade dos jogos pra segunda-feira no 6C e no 6D', null],
+    ['faz uma atividade sobre fração pra sexta', null],
+    ['cria uma atividade chamada Cores, cinco questões', null],
+    ['cria um trabalho de maquete', null],
+    ['cria exercícios da página 15 valendo dois vírgula cinco pra segunda-feira', null],
+    ['faz exercícios de fração valendo 3', null],
+    ['cria uma atividade chamada Jogos só com o nome por enquanto', null],
+    ['cria uma atividade valendo 2 pontos pra sexta, só o título', null],
+    ['cria uma atividade de arte valendo 5, só o nome por enquanto', null],
+    ['cria uma atividade valendo 5, só o cabeçalho', null],
+    ['cria uma prova valendo 10, só o cabeçalho', 'sheet'],
+    ['cria uma atividade pro 7A', null],
+    ['cria uma atividade de arte', 'doubt'],
+    ['faz uma atividade de leitura', 'doubt'],
+    ['cria uma atividade de arte pro 7A', 'doubt'],
+    ['faz uma atividade de educação física do sexto ano', 'doubt'],
+  ])('tells the sheet from the column of a grade: %s', (text, what) =>
+    expect(lessonIn(text)).toBe(what),
+  );
+  it('is only the paper when nothing is to be written in it', () => {
+    expect(isBlank('cria mais uma avaliação do 6º, só o cabeçalho por enquanto')).toBe(true);
+    expect(isBlank('faz uma prova só com o título')).toBe(false);
+    expect(isBlank('cria a avaliação do trimestre sem questões')).toBe(true);
+    expect(isBlank('faz uma prova sobre o relevo, dez questões')).toBe(false);
+    expect(isBlank('põe uma linha em branco na 3')).toBe(false);
+  });
+  it('shows and hides the answers', () => {
+    expect(keyIn('esconde o gabarito')).toBe('hide');
+    expect(keyIn('mostra as respostas aí')).toBe('show');
+    expect(keyIn('a dois mais fácil')).toBeNull();
+  });
+  it.each([
+    ['põe em duas colunas', { columns: 2 }],
+    ['volta pra uma coluna', { columns: 1 }],
+    ['faz caber em uma folha', { columns: null, space: 'tight' }],
+    ['deixa mais espaço pra eles escreverem', { space: 'wide' }],
+    ['deixa mais espaço na questão 3', null],
+    ['a última mais curta', null],
+  ])('on paper: %s', (text, look) => expect(lookIn(text)).toEqual(look));
+});
+
+const hasCloud = (cloud: boolean) => void Object.assign(SCHOOL, { cloud });
+const blankBytes = new Uint8Array(readFileSync('src/teachers/cloud/assets/novo.docx'));
+/** What went to the school, and a hand on what comes of it. */
+let asked: LessonAskV1[] = [];
+let tell: (...events: (LessonEventV1 | 'close' | 'fail')[]) => Promise<void>;
+beforeEach(() => {
+  localStorage.clear();
+  asked = [];
+  NUVEM.clear();
+  // Only what is of the Nuvem goes there.
+  hasCloud(false);
+  vi.stubGlobal('fetch', async (address: string, { body, signal }: RequestInit = {}) => {
+    if (!address.includes('folha=1'))
+      return address.includes('novo')
+        ? new Response(blankBytes)
+        : new Response(null, { status: 404 });
+    asked.push(JSON.parse(String(body)) as LessonAskV1);
+    let control!: ReadableStreamDefaultController<Uint8Array>;
+    const stream = new ReadableStream<Uint8Array>({ start: (own) => void (control = own) });
+    signal!.addEventListener('abort', () => control.error(new DOMException('', 'AbortError')));
+    tell = (...events) =>
+      act(async () => {
+        for (const event of events) {
+          if (event === 'close') control.close();
+          else if (event === 'fail') control.error(new TypeError('network'));
+          else {
+            // In two halves, as the network may bring them.
+            const bytes = new TextEncoder().encode(`${JSON.stringify(event)}\n`);
+            control.enqueue(bytes.slice(0, 25));
+            control.enqueue(bytes.slice(25));
+          }
+        }
+        await new Promise((done) => setTimeout(done, 5));
+      });
+    return new Response(stream);
+  });
+});
+afterEach(cleanup);
+
+const [group] = SCHOOL.classes as [(typeof SCHOOL.classes)[number]];
+const NEW = { isSpoken: false, about: group.id, term: 1, isNew: true };
+const CHANGE = { ...NEW, isNew: false };
+const textsOf = (sheet: LessonSheetV1) => sheet.map(({ piece }) => piece.text);
+function open() {
+  const { result, unmount } = renderHook(() => useLesson());
+  const ask = (text: string, how: typeof NEW) => {
+    let came!: ReturnType<typeof result.current.ask>;
+    act(() => void (came = result.current.ask(text, how)));
+    return came;
+  };
+  return { lesson: () => result.current, ask, unmount };
+}
+/** A sheet with two questions. */
+async function written() {
+  const { ask, ...more } = open();
+  const came = ask('uma prova', NEW);
+  await tell(TITLE, put(2, question('Um?')), put(3, question('Dois?')), end(), 'close');
+  await came;
+  return { ask, ...more };
+}
+
+describe('the sheet', () => {
+  it('fills as it comes, and is there again with the page opened anew', async () => {
+    const { lesson, ask, unmount } = open();
+    const came = ask('uma prova de fração', NEW);
+    expect(asked).toEqual([
+      { text: 'uma prova de fração', isSpoken: false, about: group.id, sheet: [] },
+    ]);
+    await tell(TITLE);
+    expect(textsOf(lesson().sheet)).toEqual(['Frações']);
+    expect(lesson().isWriting).toBe(true);
+    await tell(put(2, question('Um?')), { do: 'say', line: 'Confira a 1.' }, end(), 'close');
+    expect(await came).toMatchObject({ line: 'Confira a 1.', isDone: true, cost: 8000 });
+    expect(lesson().isWriting).toBe(false);
+    unmount();
+    const again = open();
+    expect(textsOf(again.lesson().sheet)).toEqual(['Frações', 'Um?']);
+    expect(again.lesson().about).toBe(group.id);
+  });
+  it('sends what is there to be changed, and goes back in one step', async () => {
+    const { lesson, ask } = await written();
+    const came = ask('a dois mais fácil e tira a um', CHANGE);
+    expect(asked[1]!.sheet.map(({ id }) => id)).toEqual([1, 2, 3]);
+    await tell(put(3, question('Dois, fácil?')), { do: 'drop', id: 2 }, end(), 'close');
+    await came;
+    expect(textsOf(lesson().sheet)).toEqual(['Frações', 'Dois, fácil?']);
+    act(() => void lesson().undo());
+    expect(textsOf(lesson().sheet)).toEqual(['Frações', 'Um?', 'Dois?']);
+  });
+  it('goes to the Nuvem with what is changed by hand, and with what was when the page closed', async () => {
+    hasCloud(true);
+    const { lesson, unmount } = await written();
+    const isThere = () => expect(lesson().filing.state).toBe('there');
+    await vi.waitFor(isThere);
+    NUVEM.asked.length = 0;
+    act(() => lesson().write(2, question('Um, outro?')));
+    act(() => lesson().write(3, question('Dois, outro?')));
+    // All of it goes at once, a while after the last.
+    await vi.waitFor(() => expect(NUVEM.asked).toHaveLength(1), 4000);
+    expect(NUVEM.asked).toEqual(['write Frações.docx']);
+    await vi.waitFor(isThere);
+    act(() => lesson().write(2, question('Um?')));
+    unmount();
+    const again = open();
+    await vi.waitFor(() => expect(NUVEM.asked).toHaveLength(2), 4000);
+    await vi.waitFor(() => expect(again.lesson().filing.state).toBe('there'));
+    expect(NUVEM.all()).toHaveLength(2);
+  }, 12_000);
+  it('takes its files with it when it is undone, and not the ones of the sheet of before', async () => {
+    hasCloud(true);
+    const { lesson, ask } = await written();
+    await vi.waitFor(() => expect(lesson().filing.state).toBe('there'));
+    const came = ask('outra prova', NEW);
+    await tell(put(1, { is: 'title', text: 'Porcentagem', of: 'test' }), end(), 'close');
+    await came;
+    await vi.waitFor(() => expect(NUVEM.all()).toHaveLength(3));
+    await vi.waitFor(() => expect(lesson().filing.state).toBe('there'));
+    await act(async () => void (await lesson().undo()));
+    expect(textsOf(lesson().sheet)[0]).toBe('Frações');
+    expect(lesson().filing.state).toBe('there');
+    expect(NUVEM.all().map((way) => way.split('/').at(-1))).toEqual([
+      'Frações.docx',
+      'GABARITO - Frações.docx',
+    ]);
+  });
+  it('goes with its last change when another is asked at once, and the other only when it is whole', async () => {
+    hasCloud(true);
+    const { lesson, ask } = await written();
+    await vi.waitFor(() => expect(lesson().filing.state).toBe('there'));
+    NUVEM.asked.length = 0;
+    act(() => lesson().write(2, question('Um, outro?')));
+    const came = ask('outra prova', NEW);
+    await tell(put(1, { is: 'title', text: 'Porcentagem', of: 'test' }));
+    await vi.waitFor(() => expect(NUVEM.asked).toEqual(['write Frações.docx']));
+    expect(NUVEM.all()).toHaveLength(2);
+    await tell(put(2, question('Quanto é 10%?')), end(), 'close');
+    await came;
+    await vi.waitFor(() => expect(NUVEM.all()).toHaveLength(4));
+    await vi.waitFor(() => expect(lesson().filing.state).toBe('there'));
+    expect(NUVEM.asked).toEqual(['write Frações.docx', 'send', 'send']);
+  });
+  it('is changed by hand, a question with the other and not with what is between them', async () => {
+    const { lesson } = await written();
+    act(() => lesson().write(2, question('Um, outro?')));
+    act(() => lesson().move(3, -1));
+    expect(textsOf(lesson().sheet)).toEqual(['Frações', 'Dois?', 'Um, outro?']);
+    // There is none before the first.
+    act(() => lesson().move(3, -1));
+    expect(textsOf(lesson().sheet)).toEqual(['Frações', 'Dois?', 'Um, outro?']);
+    act(() => lesson().drop(3));
+    expect(textsOf(lesson().sheet)).toEqual(['Frações', 'Um, outro?']);
+  });
+  it('comes back when nothing of a new one came, and says why', async () => {
+    const { lesson, ask } = await written();
+    const over = ask('outra prova', NEW);
+    expect(lesson().sheet).toEqual([]);
+    await tell(
+      { do: 'end', state: 'over', left: { many: 0, until: 'day', ending: true } },
+      'close',
+    );
+    expect(await over).toMatchObject({ isDone: false, line: expect.stringContaining('Amanhã') });
+    expect(textsOf(lesson().sheet)).toEqual(['Frações', 'Um?', 'Dois?']);
+    const stopped = ask('outra prova', NEW);
+    act(() => lesson().stop());
+    await act(async () => expect(await stopped).toMatchObject({ line: '', isDone: false }));
+    expect(textsOf(lesson().sheet)).toEqual(['Frações', 'Um?', 'Dois?']);
+  });
+  it('keeps what came before the network went', async () => {
+    const { lesson, ask } = open();
+    const came = ask('uma prova', NEW);
+    await tell(TITLE);
+    await tell('fail');
+    expect((await came).line).toBe('Parou no meio. O que já veio está aqui: peça o que falta.');
+    expect(textsOf(lesson().sheet)).toEqual(['Frações']);
+  });
+  it('is of the last request, when another one comes before the end', async () => {
+    const { lesson, ask } = await written();
+    const first = ask('outra prova', NEW);
+    const second = ask('a um mais difícil', CHANGE);
+    await first;
+    expect(asked[2]!.sheet.map(({ id }) => id)).toEqual([1, 2, 3]);
+    await tell(put(2, question('Um, difícil?')), end({ isWhole: false }), 'close');
+    expect((await second).line).toBe('Não veio tudo o que você pediu. Peça o que falta.');
+    expect(textsOf(lesson().sheet)).toEqual(['Frações', 'Um, difícil?', 'Dois?']);
+  });
+});
+
+describe('the page of the sheet', () => {
+  const Page = ({ onAsk = vi.fn() }: { onAsk?: (text: string) => void }) => (
+    <LessonPage lesson={useLesson()} onAsk={onAsk} onClose={vi.fn()} />
+  );
+  it('is written on, and asks by the number that is seen', async () => {
+    await written();
+    cleanup();
+    const onAsk = vi.fn();
+    render(<Page onAsk={onAsk} />);
+    const words = screen.getByRole('textbox', { name: 'Enunciado da questão 2' });
+    fireEvent.change(words, { target: { value: 'Dois, à mão? ' } });
+    fireEvent.blur(words);
+    expect(words).toHaveProperty('value', 'Dois, à mão?');
+    // A question is taken out in its menu, and not by leaving it blank.
+    fireEvent.change(words, { target: { value: ' ' } });
+    fireEvent.blur(words);
+    expect(words).toHaveProperty('value', 'Dois, à mão?');
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Mudar a questão 2' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Mais fácil' }));
+    expect(onAsk).toHaveBeenCalledWith('deixa a questão 2 mais fácil');
+    await user.click(screen.getByRole('button', { name: 'Esconder gabarito' }));
+    expect(screen.queryByRole('textbox', { name: 'Resposta da questão 1' })).toBeNull();
+  });
+});
+
+describe('the Word documents', () => {
+  const file = readFileSync('src/teachers/cloud/assets/novo.docx');
+  const blank = file.buffer.slice(
+    file.byteOffset,
+    file.byteOffset + file.byteLength,
+  ) as ArrayBuffer;
+  const SHEET: LessonSheetV1 = [
+    { id: 1, piece: { is: 'title', text: 'Prova: 1/2 & "metades"', of: 'test' } },
+    {
+      id: 2,
+      piece: question('Qual é < 1?', {
+        options: ['1/2', '2', '3', '4'],
+        lines: 0,
+        answer: 'a',
+        why: '1 em 2.',
+      }),
+    },
+    { id: 3, piece: question('Explique.\nCom suas palavras.', { answer: '' }) },
+  ];
+  const about = { teacher: 'Helena Duarte', subject: 'Português', letterhead: null };
+  const linesOf = async (body: Blob) => {
+    const item = { name: 'a.docx', kind: 'file' } as Parameters<typeof readWords>[0];
+    const { lines } = await readWords(item, async () => body.arrayBuffer());
+    return lines.map(([, text]) => text);
+  };
+  const xmlOf = async (body: Blob) =>
+    filesIn(await body.arrayBuffer())
+      .find(({ name }) => name === 'word/document.xml')!
+      .text();
+  it('have whose it is over the sheet, with the class and the student to be written, and no answer', async () => {
+    const [sheet, answers] = await documentsOf(blank, SHEET, about, USUAL);
+    expect([sheet!.name, answers!.name]).toEqual([
+      'Prova 1 2 & metades.docx',
+      'GABARITO - Prova 1 2 & metades.docx',
+    ]);
+    const lines = await linesOf(sheet!.body);
+    expect(lines.map((line) => line.replace(/\t/gu, '|'))).toEqual([
+      'PROFESSOR » HELENA DUARTE|DISCIPLINA » PORTUGUÊS|VALOR » |TURMA » ',
+      'DISCENTE » |DATA » ',
+      'Prova: 1/2 & "metades"',
+      '1. Qual é < 1?',
+      'a) 1/2',
+      'b) 2',
+      'c) 3',
+      'd) 4',
+      '2. Explique. Com suas palavras.',
+    ]);
+    // Nor hidden in any other part of the file.
+    for (const one of filesIn(await sheet!.body.arrayBuffer()))
+      expect(await one.text()).not.toMatch(/1 em 2\.|gabarito/iu);
+    expect(await linesOf(answers!.body)).toEqual([
+      'GABARITO – Prova: 1/2 & "metades"',
+      '1. A – 1 em 2.',
+      '2. Resposta pessoal',
+    ]);
+  });
+  it('are one alone when there is nothing to answer', async () => {
+    const plan: LessonSheetV1 = [
+      { id: 1, piece: { is: 'title', text: 'Plano', of: 'plan' } },
+      { id: 2, piece: { is: 'item', text: 'Giz' } },
+    ];
+    const made = await documentsOf(blank, plan, about, USUAL);
+    expect(made.map(({ name }) => name)).toEqual(['Plano.docx']);
+    expect(await linesOf(made[0]!.body)).toEqual(['Plano', 'Helena Duarte · Português', '• Giz']);
+  });
+  it('have lines to write on, and only the room for the sums in Matemática', async () => {
+    const lines = async (subject: string, look = USUAL) => {
+      const [made] = await documentsOf(blank, SHEET, { ...about, subject }, look);
+      const xml = await xmlOf(made!.body);
+      // Three quarters of a centimetre from one to the next: 172 over each, and the line itself.
+      return [/w:leader="underscore"/gu, /w:before="172"/gu].map(
+        (one) => (xml.match(one) ?? []).length,
+      );
+    };
+    expect(await lines('Português')).toEqual([2, 2]);
+    expect(await lines('Matemática')).toEqual([0, 2]);
+    expect(await lines('Português', { columns: null, space: 'wide' })).toEqual([4, 4]);
+  });
+  it('have two columns when it saves paper, or when they are asked for', async () => {
+    const long: LessonSheetV1 = [
+      SHEET[0]!,
+      ...Array.from({ length: 24 }, (_, at) => ({ id: 10 + at, piece: SHEET[1]!.piece })),
+      ...Array.from({ length: 12 }, (_, at) => ({
+        id: 50 + at,
+        piece: question('Explique com as suas palavras.', { lines: 4 }),
+      })),
+    ];
+    const columns = async (sheet: LessonSheetV1, look = USUAL) =>
+      [
+        ...(await xmlOf((await documentsOf(blank, sheet, about, look))[0]!.body)).matchAll(
+          /<w:cols w:num="(\d)"/gu,
+        ),
+      ].map(([, many]) => many);
+    // What is over the questions goes from side to side, and so does the end, which shares what is left.
+    expect(await columns(SHEET)).toEqual(['1', '1', '1']);
+    expect(await columns(long)).toEqual(['1', '2', '1']);
+    expect(await columns(long, { columns: 1, space: 'usual' })).toEqual(['1', '1', '1']);
+    expect(await columns(SHEET, { columns: 2, space: 'usual' })).toEqual(['1', '2', '1']);
+    const both = (sheet: LessonSheetV1, look = USUAL) => passesOne({ sheet, look });
+    expect([both(SHEET), both(long), both(long, { columns: null, space: 'tight' })]).toEqual([
+      false,
+      true,
+      false,
+    ]);
+    expect(laidOut(long, { columns: 1, space: 'usual' })).toMatch(
+      /^No papel: uma coluna, cerca de [3-5] lados\.$/u,
+    );
+    expect(laidOut(SHEET, USUAL)).toBe('No papel: uma coluna, cerca de 1 lado.');
+  });
+  it('have the letterhead of the school in what a student gets, when it can be printed', async () => {
+    const letterhead = jpeg(2000, 255, 4096);
+    const inside = async (sheet: LessonSheetV1, image: typeof letterhead | null) => {
+      const made = await documentsOf(blank, sheet, { ...about, letterhead: image }, USUAL);
+      return Promise.all(
+        made.map(
+          async ({ body }) =>
+            new Map(filesIn(await body.arrayBuffer()).map((one) => [one.name, one])),
+        ),
+      );
+    };
+    const [files, answers] = await inside(SHEET, letterhead);
+    const text = (name: string) => files!.get(name)!.text();
+    // In Word's own header, over the first page alone.
+    expect(await text('word/document.xml')).toMatch(
+      /<w:headerReference w:type="first" r:id="cabecalho"\/>.*<w:titlePg\/>/u,
+    );
+    expect(await text('word/_rels/document.xml.rels')).toContain('Target="cabecalho.xml"');
+    expect(await text('[Content_Types].xml')).toContain('PartName="/word/cabecalho.xml"');
+    expect(await text('word/cabecalho.xml')).toContain('<a:blip r:embed="timbre"/>');
+    expect(await text('word/_rels/cabecalho.xml.rels')).toContain('Target="media/timbre.jpeg"');
+    expect(files!.has('word/media/timbre.jpeg')).toBe(true);
+    expect(answers!.has('word/media/timbre.jpeg')).toBe(false);
+    const plan: LessonSheetV1 = [
+      { id: 1, piece: { is: 'title', text: 'Plano', of: 'plan' } },
+      ...SHEET.slice(1),
+    ];
+    expect((await inside(plan, letterhead))[0]!.has('word/media/timbre.jpeg')).toBe(false);
+    const square = await inside(SHEET, jpeg(900, 900, 4096));
+    expect(square[0]!.has('word/media/timbre.jpeg')).toBe(false);
+  });
+});

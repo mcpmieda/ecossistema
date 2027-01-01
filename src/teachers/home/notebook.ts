@@ -9,6 +9,8 @@ import type { Part } from '../school';
  * (`isKept`), to be tried again. */
 export type Back = { line: string; again?: () => void; isKept?: boolean };
 export type Done = {
+  /** Of something that is written down somewhere else too, which one it is. */
+  id?: string;
   /** As it is told: "a nota de Breno em Prova, do 6A". */
   what: string;
   /** Of a grade, where it is: there it has a button of its own. */
@@ -24,8 +26,8 @@ export type Entry = Done & { at: number };
 /** As many as the teacher can go back on. */
 const KEPT = 30;
 
-export function useNotebook() {
-  const [done, setDone] = useState<readonly Entry[]>([]);
+export function useNotebook(before: () => readonly Entry[] = () => []) {
+  const [done, setDone] = useState(before);
   /** As it is now, for what answers between two drawings of the page. */
   const latest = useRef(done);
   /** Does again what was just undone. */

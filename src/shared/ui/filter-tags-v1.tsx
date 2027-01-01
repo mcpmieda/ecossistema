@@ -7,7 +7,7 @@ interface FilterTagOptionV1 {
   readonly label: string;
   readonly icon?: ReactNode;
   /** How many it finds, at the end of the tag. */
-  readonly count?: number;
+  readonly count?: ReactNode;
 }
 
 /** One group of filter tags, the same in every module. Empty selection means unrestricted

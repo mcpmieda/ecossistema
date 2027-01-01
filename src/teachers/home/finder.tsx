@@ -1,8 +1,9 @@
 import { SearchField } from '@heroui/react';
 import { useMemo, useState } from 'react';
-import { SCHOOL, type Grades } from '../school';
+import { SCHOOL, type Grades, type SchoolClass, type Student } from '../school';
 import { subjectName, subjectObjects } from '../subjects';
 import { Face } from '../ui';
+import { steady } from './steady';
 
 const plain = (text: string) =>
   text
@@ -10,9 +11,9 @@ const plain = (text: string) =>
     .replace(/[\u0300-\u036fº°\s]/gu, '')
     .toLowerCase();
 
+type Found = { id: string; group: SchoolClass; student: Student | null };
 /** The classes, then the students, whose name has the text: seven at most. */
-function find(wanted: string, grades: Grades) {
-  if (!wanted) return [];
+export function find(wanted: string, grades: Grades): Found[] {
   const classes = SCHOOL.classes
     .filter(
       ({ label, subject }) =>
@@ -31,18 +32,19 @@ function find(wanted: string, grades: Grades) {
 }
 
 /** Reaches a student or a class without leaving the page. */
-export function Finder({
-  grades,
+export const Finder = steady(function Finder({
+  onFind,
   onClass,
   onStudent,
 }: Readonly<{
-  grades: Grades;
+  /** Who has the text in the name (`find`). It is asked and not given, for a grade not to draw this again. */
+  onFind: (wanted: string) => Found[];
   onClass: (id: string) => void;
   onStudent: (group: string, student: string) => void;
 }>) {
   const [text, setText] = useState('');
   const wanted = plain(text);
-  const found = useMemo(() => find(wanted, grades), [wanted, grades]);
+  const found = useMemo(() => (wanted ? onFind(wanted) : []), [wanted]);
   const choose = ({ group, student }: (typeof found)[number]) => {
     setText('');
     if (student) onStudent(group.id, student.id);
@@ -89,4 +91,4 @@ export function Finder({
       ) : null}
     </div>
   );
-}
+});

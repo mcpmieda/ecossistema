@@ -225,6 +225,15 @@ describe('the mouth', () => {
     await wait();
     expect(withoutEcho('o Davi tirou 8 quer que eu lança', mouth.echo()!, false)).toBe('');
   });
+  it('asks for what Claude wrote by its seal alone', async () => {
+    answer = { state: 'said', audio: btoa('som') };
+    const mouth = mouthOf();
+    mouth.wake();
+    mouth.say({ say: 'own', text: 'O Davi vai bem.', seal: 'selo' });
+    await wait();
+    expect(sayAloud.mock.calls.flat()).toEqual([{ say: 'own', seal: 'selo' }]);
+    expect(withoutEcho('o davi vai bem', mouth.echo()!, false)).toBe('');
+  });
   it('keeps of the phrases with a name only the last one', async () => {
     answer = { state: 'said', audio: btoa('som') };
     const mouth = mouthOf();

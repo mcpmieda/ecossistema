@@ -12,6 +12,7 @@ import {
   type CloudRequestV1,
   type CloudTrailV1,
 } from '../../../../../shared/teachers/cloud-v1';
+import { LESSON_KEY_V1 } from '../../../../../shared/teachers/lesson-sheet-v1';
 import { seal, unseal } from '../../../../auth/sealed';
 import { HttpError } from '../../../../http/security';
 import { groupedV1 } from '../../../../backup/table-copy-v1';
@@ -159,6 +160,30 @@ type DoV1<Operation extends CloudChangeV1['operation']> = (
   tell: (told: readonly ToldV1[]) => Promise<void>,
 ) => Promise<CloudAnswerV1>;
 
+/** The answers of each of these tests, which are beside it and go where it goes, by the id of the test (BN-DEC-200). The
+ * ones that are asked for themselves are not among them. */
+async function keysOfV1(
+  entry: CloudEntryV1,
+  things: readonly PlacedV1[],
+): Promise<Map<string, DriveItemV1>> {
+  const isTest = ({ kind, name }: DriveItemV1) =>
+    kind === 'file' && /\.docx$/iu.test(name) && !name.startsWith(LESSON_KEY_V1);
+  const tests = things.filter(({ item }) => isTest(item));
+  if (!tests.length) return new Map();
+  const folders = [...new Set(tests.flatMap(({ item }) => item.parent ?? []))];
+  const beside = (await entry.drive.insideOf(folders)).flat();
+  const asked = new Set(things.map(({ item }) => item.id));
+  const keys = new Map<string, DriveItemV1>();
+  for (const { base, item } of tests) {
+    const key = beside.find(
+      ({ id, name, parent }) =>
+        parent === item.parent && name === LESSON_KEY_V1 + item.name && !asked.has(id),
+    );
+    if (key && (await areTheirsV1(entry, base, [key.id]))) keys.set(item.id, key);
+  }
+  return keys;
+}
+
 const makeFolder: DoV1<'folder'> = async (entry, { into, name }, tell) => {
   const folder = await openFolderV1(entry, into);
   const [made] = await entry.drive.change([
@@ -173,12 +198,19 @@ const makeFolder: DoV1<'folder'> = async (entry, { into, name }, tell) => {
 };
 
 const rename: DoV1<'rename'> = async (entry, { at, name }, tell) => {
-  const { item } = (await theirThingsV1(entry, [at]))[0]!;
-  const results = await entry.drive.change([
-    { kind: 'change', id: item.id, tag: item.tag, name: namedV1(name) },
-  ]);
-  if (results[0]!.done) await tell([{ kind: 'rename', name, before: item.name }]);
-  return doneV1(results.map((result) => outcomeV1(result)));
+  const things = await theirThingsV1(entry, [at]);
+  const { item } = things[0]!;
+  const calledV1 = async ({ id, tag, name: before }: DriveItemV1, to: string) => {
+    const [result] = await entry.drive.change([{ kind: 'change', id, tag, name: to }]);
+    if (result!.done) await tell([{ kind: 'rename', name: to, before }]);
+    return result!;
+  };
+  const wanted = namedV1(name);
+  const key = (await keysOfV1(entry, things)).get(item.id);
+  const result = await calledV1(item, wanted);
+  const its = LESSON_KEY_V1 + wanted;
+  if (result.done && key && isCloudNameV1(its)) await calledV1(key, its);
+  return doneV1([outcomeV1(result)]);
 };
 
 const move: DoV1<'move'> = async (entry, { items, into }, tell) => {
@@ -188,25 +220,34 @@ const move: DoV1<'move'> = async (entry, { items, into }, tell) => {
   const within = new Set([entry.folder, ...folder.way.map(({ id }) => id)]);
   const moving = things.filter(({ item }) => !within.has(item.id) && item.parent !== target);
   await mustGoAloneV1(entry, moving);
+  const keys = await keysOfV1(entry, moving);
   // Before it goes: once there, what is not written down is of nobody.
   if (folder.base.changes === 'own')
     await keepTheirsV1(
       entry,
-      await withInsideV1(
-        entry,
-        moving.map(({ item }) => item),
+      await withInsideV1(entry, [...moving.map(({ item }) => item), ...keys.values()]),
+    );
+  const told = new Map<string, DriveResultV1>();
+  const goV1 = async (some: readonly Pick<PlacedV1, 'item' | 'way'>[]) => {
+    if (!some.length) return;
+    const results = await entry.drive.change(
+      some.map(({ item }) => ({ kind: 'change', id: item.id, tag: item.tag, into: target })),
+    );
+    for (const [index, { item }] of some.entries()) told.set(item.id, results[index]!);
+    await tell(
+      some.flatMap(({ item, way }) =>
+        told.get(item.id)!.done
+          ? [{ kind: 'move' as const, name: item.name, before: placeOf(way.slice(0, -1)) }]
+          : [],
       ),
     );
-  const results = await entry.drive.change(
-    moving.map(({ item }) => ({ kind: 'change', id: item.id, tag: item.tag, into: target })),
-  );
-  const told = new Map(moving.map(({ item }, index) => [item.id, results[index]!]));
-  await tell(
-    moving.flatMap(({ item, way }) =>
-      told.get(item.id)!.done
-        ? [{ kind: 'move' as const, name: item.name, before: placeOf(way.slice(0, -1)) }]
-        : [],
-    ),
+  };
+  await goV1(moving);
+  await goV1(
+    moving.flatMap(({ item, way }) => {
+      const key = told.get(item.id)!.done && keys.get(item.id);
+      return key ? [{ item: key, way }] : [];
+    }),
   );
   return doneV1(
     things.map(({ item }): CloudOutcomeV1 => {

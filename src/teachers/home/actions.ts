@@ -14,6 +14,7 @@ import {
   type Known,
   type Told,
 } from './answers';
+import { toldSaid } from './aloud/told';
 import { nameOf } from './measures';
 import { seatsTold } from './seats/plan';
 import { askedOfOne, isOfMany, partsCalled, planOf } from './many/plan';
@@ -171,9 +172,10 @@ function toldOf(action: AssistantActionV1, known: Known, named: SchoolClass | nu
       return openRead(action, known);
     case 'activity':
       return { line: '', work: action };
-    // The page goes there, or saves what waits, by itself (`moved` and `confirmed`, in `assistant.tsx`).
+    // The page goes there, writes it or saves what waits by itself (`obeyed`, in `assistant.tsx`).
     case 'move':
     case 'press':
+    case 'lesson':
     case 'save':
       return { line: '' };
     case 'aloud':
@@ -191,7 +193,7 @@ function toldOf(action: AssistantActionV1, known: Known, named: SchoolClass | nu
           .map((label) => ({ label, action: null })),
       };
     case 'say':
-      return { line: action.line };
+      return { line: action.line, says: toldSaid(action.line) };
     case 'study':
       throw new Unanswered('Não consegui ler essas notas agora. Tente de novo.');
   }
