@@ -61,9 +61,10 @@ const ORDERS: readonly { words: RegExp; isWorth?: boolean }[] = [
     ),
   },
   { words: order(`${LEADS}${PUTS}${GAP}${LEADS}${ONE}${NEW}${WHAT_KIND}`) },
+  { words: order(`${LEADS}(?:${MAKES}${GAP}${LEADS})?(?:uma${GAP})?nov[ao]${GAP}${WHAT_KIND}`) },
   {
     words: order(
-      `${LEADS}(?:${MAKES}${GAP}${LEADS})?(?:uma${GAP})?(?:nov[ao]${GAP}(?<kind>${KIND})|(?<kind>${KIND})${GAP}nov[ao])(?![a-z])`,
+      `${LEADS}(?:${MAKES}${GAP}${LEADS})?(?:uma${GAP})?(?<kind>${KIND})${GAP}nov[ao](?![a-z])`,
     ),
   },
   {
@@ -109,9 +110,10 @@ const QUOTED = /["“”]([^"“”|]{1,80})["“”]/u;
 /** The request made ready to be read, and the name in quotes, which is as it is. */
 function readied(request: string) {
   const said = fluent(request)
-    .replace(/\s*\n\s*|\s\/\s/gu, '; ')
-    .replace(/(?<!\p{L})(nome|valor|dia|data|vale|turma|prazo):/giu, '$1')
-    .replace(/\s+/gu, ' ');
+    .replaceAll('\n', ' ; ')
+    .replaceAll(/\s+/gu, ' ')
+    .replaceAll(' / ', ' ; ')
+    .replace(/(?<!\p{L})(nome|valor|dia|data|vale|turma|prazo):/giu, '$1');
   const text = sentence(inDays(inHalves(said)));
   const quoted = QUOTED.exec(text.text);
   if (quoted) text.cut(quoted.index, quoted.index + quoted[0].length);

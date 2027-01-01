@@ -19,9 +19,16 @@
   animation: ta-in 0.2s ease both;
 }
 .nw-on {
+  /* Without what a browser gives to any dialog. */
+  position: static;
   display: grid;
   width: min(28.5rem, 100%);
+  max-width: none;
   max-height: 100%;
+  padding: 0;
+  border: 0;
+  margin: 0;
+  background: none;
   gap: 14px;
   grid-template-rows: auto minmax(0, 1fr);
 }

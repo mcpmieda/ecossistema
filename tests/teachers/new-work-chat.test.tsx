@@ -34,6 +34,8 @@ const taken = (change: TeachersPortalChangeV1): TeachersPortalAnswerV1 => {
   if (change.operation !== 'activity') return { state: 'saved', parts: {} };
   const partsIn = (id: string): PartV1[] => [
     ...SCHOOL.classes.find((one) => one.id === id)!.parts,
+    // Somebody else made this one meanwhile.
+    { ...change, id: `${id}899`, kind: 'atividade', name: 'Ditado' },
     { ...change, id: `${id}900`, kind: 'atividade' },
   ];
   const ids = [change.id, ...change.also];

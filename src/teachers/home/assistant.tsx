@@ -1084,7 +1084,7 @@ export function useAssistant({
   };
   /** A request for a new activity, or of the one that waits, that the page understands alone. */
   const withWork = (text: string, made: Made): Made => {
-    if (made.action || made.isCard) return made;
+    if (made.action) return made;
     const action = workIn([text, ...(made.spoken?.others ?? [])], known, work.draft);
     return action ? { ...made, action, how: 'typed' } : made;
   };

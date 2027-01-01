@@ -1,6 +1,6 @@
 import { Button } from '@heroui/react';
 import { X } from 'lucide-react';
-import { useId, type CSSProperties } from 'react';
+import { useEffect, useId, useRef, type CSSProperties } from 'react';
 import { classOf, SCHOOL } from '../../school';
 import { subjectName } from '../../subjects';
 import { ActivityFields, ClassesFor, hasRoom, NO_ROOM, typedIn } from '../activity';
@@ -17,6 +17,15 @@ export function NewWorkCard({
   onSave,
 }: Readonly<{ work: NewWork; onSave: () => void }>) {
   const form = useId();
+  const card = useRef<HTMLDialogElement>(null);
+  const isOpen = draft !== null;
+  useEffect(() => {
+    if (!isOpen) return;
+    const leave = ({ key, target }: KeyboardEvent) =>
+      key === 'Escape' && card.current?.contains(target as Node) && drop();
+    document.addEventListener('keydown', leave);
+    return () => document.removeEventListener('keydown', leave);
+  }, [isOpen]);
   if (!draft) return null;
   const places = placesOf(draft);
   const [tight = places[0]!] = chosenOf(draft);
@@ -30,12 +39,7 @@ export function NewWorkCard({
   const name = draft.name.trim();
   return (
     <div className="nw">
-      <section
-        className="nw-on"
-        role="dialog"
-        aria-label="Nova atividade"
-        onKeyDown={(event) => event.key === 'Escape' && drop()}
-      >
+      <dialog ref={card} open className="nw-on" aria-label="Nova atividade">
         <header>
           <p>{[...(name ? ['Nova atividade'] : []), ...about, tight.term.name].join(', ')}</p>
           <h2 style={{ '--letters': Math.max(name.length, 14) } as CSSProperties}>
@@ -77,7 +81,7 @@ export function NewWorkCard({
             </Button>
           </footer>
         </div>
-      </section>
+      </dialog>
     </div>
   );
 }

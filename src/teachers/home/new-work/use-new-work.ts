@@ -66,8 +66,9 @@ export function useNewWork(onSaved: (parts: Parts) => void) {
       const before = new Set(
         current.classes.flatMap((id) => classOf(id).parts.map((part) => part.id)),
       );
+      const change = changeOf(current);
       setBusy(true);
-      const answer = await answerTo(changeOf(current));
+      const answer = await answerTo(change);
       setBusy(false);
       if (answer?.state !== 'saved') {
         setProblem(whyNot(answer));
@@ -75,9 +76,12 @@ export function useNewWork(onSaved: (parts: Parts) => void) {
       }
       onSaved(answer.parts!);
       put(null);
+      // Somebody else who teaches there may have made another one meanwhile: it is not to be taken back.
+      const isIt = ({ id, name, max }: PartV1) =>
+        !before.has(id) && name === change.name && max === change.max;
       const made = Object.fromEntries(
         Object.entries(answer.parts!).flatMap(([id, parts]) => {
-          const own = parts.filter((part) => !before.has(part.id));
+          const own = parts.filter(isIt);
           return own.length ? [[id, own]] : [];
         }),
       );

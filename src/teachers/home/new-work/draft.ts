@@ -117,7 +117,7 @@ function daysFor(
   { from, to }: ActionV1<'activity'>,
   now: Draft | null,
 ): Pick<Draft, 'from' | 'to'> {
-  const said = [from, to].filter((day) => day.startsWith(`${SCHOOL.year}-`)).sort();
+  const said = [from, to].filter((day) => day.startsWith(`${SCHOOL.year}-`));
   const [first, last = first] = said;
   if (!first) return { from: now?.from ?? null, to: now?.to ?? null };
   return { from: first, to: last === first ? null : last! };
@@ -219,7 +219,7 @@ export const cardTold = (draft: Draft): string =>
   }.`;
 
 /** The same that the window of "Nova atividade" sends. */
-export function changeOf(draft: Draft): TeachersPortalChangeV1 {
+export function changeOf(draft: Draft): Extract<TeachersPortalChangeV1, { operation: 'activity' }> {
   const [id, ...also] = draft.classes as readonly [string, ...string[]];
   const { max } = typedIn(draft, termIn(draft.term, classOf(id)));
   const { name, from = null, to = null, term } = draft;

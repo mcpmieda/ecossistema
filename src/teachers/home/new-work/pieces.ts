@@ -11,7 +11,7 @@ import { asWords } from '../wordings';
  * What is said of a new activity besides its name: how much it is worth, its day or days, its classes and its
  * trimester. Each one is taken out of the request, wherever it is, and what is left is read after it.
  */
-export const either = (words: string) => words.trim().split(/\s+/u).join('|');
+export const either = (words: string) => words.trim().replaceAll(/\s+/gu, '|');
 export const whole = (some: string) =>
   new RegExp(String.raw`(?<![a-z\d])(?:${some})(?![a-z\d])`, 'gu');
 
@@ -52,12 +52,12 @@ export const NUMBER = String.raw`(\d{1,3}(?:[.,]\d{1,2})?)(?![\d.,/]*\d)(?! ?%| 
 const POINTS = '(?:pontos?|pts?|pontinhos?)';
 const WORTH = [
   whole(
-    String.raw`(?:valer|vale|valera|valendo|valha|valeria)(?: (?:so|apenas|ate|no maximo|um total de|uns|de 0 a))* ${NUMBER}(?: ${POINTS})?`,
+    `(?:valer|vale|valera|valendo|valha|valeria)(?: (?:so|apenas|ate|no maximo|um total de|uns|de 0 a))* ${NUMBER}(?: ${POINTS})?`,
   ),
   whole(
-    String.raw`(?:valor|peso|pontuacao)(?: (?:maxim[oa]|total|dela|dele|da atividade|e|de|para|pra|por|vai ser|sera|fica|seria|que))* ${NUMBER}(?: ${POINTS})?(?! de [a-z])`,
+    `(?:valor|peso|pontuacao)(?: (?:maxim[oa]|total|dela|dele|da atividade|e|de|para|pra|por|vai ser|sera|fica|seria|que))* ${NUMBER}(?: ${POINTS})?(?! de [a-z])`,
   ),
-  whole(String.raw`(?:de 0 a )?${NUMBER} ?${POINTS}${GOES_ON}`),
+  whole(`(?:de 0 a )?${NUMBER} ?${POINTS}${GOES_ON}`),
 ];
 /** "Aumenta 2 pontos" says how many more, and not how many. */
 export const MORE = asWords(
@@ -68,8 +68,8 @@ export const inHalves = (text: string) =>
   text
     .replace(/(\d) v[ií]rgula (?=\d)/giu, '$1,')
     .replace(/(?<!\p{L})um(?= ponto)/giu, '1')
-    .replace(/(\d+) e meio(?!\p{L})/giu, '$1,5')
-    .replace(/(\d+)( pontos?) e meio(?!\p{L})/giu, '$1,5$2')
+    .replace(/(\d) e meio(?!\p{L})/giu, '$1,5')
+    .replace(/(\d)( pontos?) e meio(?!\p{L})/giu, '$1,5$2')
     .replace(/(?<!\p{L})meio(?= ponto)/giu, '0,5');
 /** What it is worth; null when that is said in two ways. */
 export function worthIn(text: Sentence): number | null | undefined {
@@ -156,7 +156,7 @@ const DAYS: readonly (readonly [RegExp, DayRead])[] = [
   ],
   [
     whole(
-      String.raw`(?:dia ${FIRST} (?:d[eo]|n[eo])(?:ste| proximo)? mes(?: que vem)?|(?:mes que vem|proximo mes) (?:no )?dia ${FIRST})`,
+      `(?:dia ${FIRST} (?:d[eo]|n[eo])(?:ste| proximo)? mes(?: que vem)?|(?:mes que vem|proximo mes) (?:no )?dia ${FIRST})`,
     ),
     ([said, day, other]) =>
       dayIn(
@@ -170,7 +170,7 @@ const DAYS: readonly (readonly [RegExp, DayRead])[] = [
     ([, day, month]) => dayIn(Number(day), Number(month)),
   ],
   [
-    whole('daqui(?: a)? (um|uma|duas|\\d{1,2}) (dia|semana)s?'),
+    whole(String.raw`daqui(?: a)? (um|uma|duas|\d{1,2}) (dia|semana)s?`),
     ([, many, what]) =>
       after((AS_MANY[many!] ?? Number(many)) * (what === 'semana' ? WEEKDAYS.length : 1)),
   ],
@@ -181,7 +181,7 @@ const DAYS: readonly (readonly [RegExp, DayRead])[] = [
   [whole(Object.keys(NEAR).join('|')), ([day]) => after(NEAR[day]!)],
   [
     whole(
-      String.raw`(?:proxim[ao] )?(${WEEKDAYS.join('|')})(?:[ -]feira)?( (?:que vem|passada|d[ae] (?:outra|proxima) semana|da semana que vem))?${GOES_ON}`,
+      `(?:proxim[ao] )?(${WEEKDAYS.join('|')})(?:[ -]feira)?( (?:que vem|passada|d[ae] (?:outra|proxima) semana|da semana que vem))?${GOES_ON}`,
     ),
     ([said, day, which = ''], all, now) =>
       weekDay(day!, which, {
@@ -202,10 +202,7 @@ export const inDays = (text: string) =>
       'dia $1 de $3 até dia $2',
     )
     .replace(
-      new RegExp(
-        String.raw`(?<!\p{L})(?:(?:d[eo]s? |n?os |entre (?:os )?)?dias?) (\d{1,2}) (?:ao?|at[eé](?: o)?) (?=\d{1,2}(?!\d))`,
-        'giu',
-      ),
+      /(?<!\p{L})dias? (\d{1,2}) (?:ao?|at[eé](?: o)?) (?=\d{1,2}(?!\d))/giu,
       'dia $1 até dia ',
     );
 /** Between the two days of a period. */

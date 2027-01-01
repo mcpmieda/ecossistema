@@ -20,7 +20,7 @@ export const LINKS = setOf(
 );
 /** And what comes between a name and the day. */
 const LAST = setOf(
-  'entregar entrega entregue marcada marcado data prazo periodo valor proxima proximo',
+  'entregar entrega entregue entre dias marcada marcado data prazo periodo valor proxima proximo',
 );
 /** Before a name, in an answer. */
 const FIRST = setOf(
@@ -31,14 +31,19 @@ export const wordsOf = (text: string) => text.match(/\S+/gu) ?? [];
 export const plainWord = (word: string) => plainV1(word).replace(/[^a-z\d]/gu, '');
 /** Without what is only around it: "é o sarau de poesia e vai" is the "sarau de poesia". */
 function trimmed(said: string): string {
-  const words = wordsOf(said.replace(/^(?:[\s:,–-]|(?:pra|para) mim\s)+|[\s:,–-]+$/giu, ''));
+  const words = wordsOf(said).filter((word) => /[\p{L}\d]/u.test(word));
+  if (/^(?:pra|para) mim$/iu.test(words.slice(0, 2).join(' '))) words.splice(0, 2);
   const isLast = (word: string) => LINKS.has(word) || LAST.has(word);
   while (words.length > 1 && isLast(plainWord(words.at(-1)!))) words.pop();
   let isAfterIs = false;
   while (words.length > 1 && FIRST.has(plainWord(words[0]!)))
     isAfterIs = /^(?:e|eh)$/u.test(plainWord(words.shift()!));
   if (isAfterIs && words.length > 1 && ARTICLES.has(plainWord(words[0]!))) words.shift();
-  return words.join(' ');
+  // "Crase," is the crase, and "D. Pedro I" keeps its point.
+  return words
+    .join(' ')
+    .replace(/^[:,–-]/u, '')
+    .replace(/[:,–-]$/u, '');
 }
 
 /** With one of these it is no name, but something else that was said. */
@@ -49,7 +54,8 @@ const MOST_WORDS = 8;
 const isName = (name: string) =>
   /\p{L}/u.test(name) &&
   // "A chamada da sala 6" is no name, and in "o certo é mapa é do relevo" nobody knows where it begins.
-  !/^[dn][aeo]s?\s|\sé\s/iu.test(name) &&
+  !/^[dn][aeo]s?\s/iu.test(name) &&
+  !/\sé\s/iu.test(name) &&
   name.length <= LONGEST_NAME &&
   wordsOf(name).length <= MOST_WORDS &&
   !LINKS.has(plainWord(name)) &&
@@ -90,10 +96,10 @@ const endOf = (rest: string) => END.exec(rest)?.index ?? rest.length;
 /** Before a name, and nothing else. "O nome dos melhores" and "chama a professora" are not. */
 const CALLED = whole(
   [
-    String.raw`(?:o |com o |com |de |cujo )*(?:nome|titulo)(?: (?:dela|dele|da atividade|do trabalho|da tarefa|desse trabalho|dessa atividade|disso))?(?: (?:e|eh|vai ser|sera|fica|seria|como|de|para|pra|por|pode ser))+`,
+    `(?:o |com o |com |de |cujo )*(?:nome|titulo)(?: (?:dela|dele|da atividade|do trabalho|da tarefa|desse trabalho|dessa atividade|disso))?(?: (?:e|eh|vai ser|sera|fica|seria|como|de|para|pra|por|pode ser))+`,
     String.raw`com (?:o )?(?:nome|titulo)|(?<=[|,;]\s*)nome`,
-    String.raw`(?:que |vai |pode )*se cham(?:a|ar|e)(?: de)?|chamad[ao]|(?:vai |pode )?cham(?:a|ar|e)(?:-se)?(?! [ao]s? )(?: (?:de|como))*`,
-    String.raw`intitulad[ao]|nomead[ao]|renome(?:ia|ie|ar)(?: (?:para|pra|como|de))?`,
+    `(?:que |vai |pode )*se cham(?:a|ar|e)(?: de)?|chamad[ao]|(?:vai |pode )?cham(?:a|ar|e)(?:-se)?(?! [ao]s? )(?: (?:de|como))*`,
+    `intitulad[ao]|nomead[ao]|renome(?:ia|ie|ar)(?: (?:para|pra|como|de))?`,
   ].join('|'),
 );
 /** The name after "o nome é", "chamada"; nothing when it is not said so, and null when nobody here knows it. */
@@ -113,7 +119,7 @@ const IS_OF = /^\s*(?:(?:de|do|da|dos|das|sobre|em|com) |(?:para|pra) casa\b)/u;
 const ONLY_OF = /^(?:de|sobre) (?!casa\b)/iu;
 /** Of these it is not said what it is called. */
 const NO_KIND = asWords(
-  'semana|ano|bimestre|hora|gente|minhas?|meus?|ess[ae]|noss[ao]|eles|elas|valor|classe|(?:uma?|duas|dois|tres|\\d+) ',
+  String.raw`semana|ano|bimestre|hora|gente|minhas?|meus?|ess[ae]|noss[ao]|eles|elas|valor|classe|(?:uma?|duas|dois|tres|\d+) `,
 );
 /** Only a place for grades: it has no name of its own. A seminar is one. */
 const isUnnamed = (kind: string) => /^(?:atividade|atv|coluna)/u.test(plainV1(kind));
