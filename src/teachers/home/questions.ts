@@ -35,7 +35,7 @@ import {
 import { NEAR } from './tips';
 import { classIn } from './understand';
 import { asStart, asWords, TO_PASS } from './wordings';
-import { DAYS, isOfRoomToo, OF_LESSONS, roomsIn, workIn } from './work-questions';
+import { DAYS, isOfRoomToo, OF_LESSONS, plainIn, roomsIn, workIn } from './work-questions';
 
 /*
  * What teachers ask the most, understood here: at once and for nothing. As with the grades, every word has
@@ -1015,6 +1015,8 @@ function askedIn(request: string, at: At): AssistantActionV1 | null {
   if (at.isOfSeveral && !at.all) return comparedIn(rest, at);
   // "Essa turma", with none in sight, nor just talked about.
   if (!at.named && !at.inSight && THIS_CLASS_SAID.test(rest) && !spokenOf(at.last)) return null;
+  const plain = plainIn(rest, at);
+  if (plain) return plain;
   const rooms = roomsIn(rest, at);
   if (rooms || isOfRoomToo(rest, at)) return rooms;
   return (
@@ -1032,9 +1034,13 @@ function askedIn(request: string, at: At): AssistantActionV1 | null {
     studentsIn(rest, at)
   );
 }
+/** "Deixa eu ver as notas dos alunos, quais turmas eu tenho?" asks only for what comes last. */
+const TO_LOOK =
+  /^\s*(?:(?:(?:deixa )?eu )?ver )?as notas(?: dos(?: meus)? alunos)?,?\s+(?=(?:quem|quais|qual|quant[oa]s)\s)/iu;
 /** The question of a request, with every name as "{6A:4}" and without its class; null when it is none of
  * these. */
-export function questionIn(said: string, at: At): AssistantActionV1 | null {
+export function questionIn(request: string, at: At): AssistantActionV1 | null {
+  const said = request.replace(TO_LOOK, '');
   const rest = said.replace(ON_SCREEN, ' ');
   if (rest === said) return askedIn(said, at);
   // "Mostra na tela", alone, is what was just asked.
