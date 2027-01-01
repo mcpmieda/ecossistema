@@ -228,6 +228,10 @@
   min-width: 5.6rem;
 }
 
+.tpanel-grid .tpanel-godparents {
+  width: 9.5rem;
+}
+
 :is(.tpanel-terms, .tpanel-years) .tpanel-day > .label,
 :is(.tpanel-terms, .tpanel-years) .tpanel-day > label {
   position: absolute;

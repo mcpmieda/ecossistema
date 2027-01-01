@@ -36,6 +36,7 @@ const group = (id: string, code: string, subject: string, code_: string) => ({
   shift: 'M' as const,
   room: null,
   offers: [{ subject, teachers: [code_] }],
+  godparents: [],
 });
 let panel: TeachersPanelV1;
 let sent: TeachersPanelChangeV1[];
@@ -232,6 +233,49 @@ it('opens on both shifts, the morning and then the afternoon, each with its own 
   expect(roomOne()).toEqual(['Sala 16C']);
   // The numbers are of the whole school, whatever is shown.
   expect(together.querySelector('strong')!.textContent).toBe('2');
+});
+
+it('has the godparents of a class chosen among its teachers, three at most, all at once', async () => {
+  const people = ['Ana Reis', 'Bruno Alves', 'Caio Prado', 'Dalva Nunes'];
+  const of = (name: string) => `oid-${name}`;
+  panel = {
+    ...panel,
+    teachers: [...panel.teachers, ...people.map((name) => teacher(of(name), name))],
+    smecel: people.map((name) => ({ code: name, name, oid: of(name) })),
+    classes: [
+      {
+        ...panel.classes[0]!,
+        offers: people.map((name) => ({ subject: name, teachers: [name] })),
+        godparents: [of('Dalva Nunes')],
+      },
+    ],
+  };
+  const user = await open('turmas', 'Padrinhos');
+  const trigger = screen.getByRole('button', { name: /Padrinhos do 6A/u });
+  expect(trigger.textContent).toContain('Dalva');
+  await user.click(trigger);
+  const options = () => screen.getAllByRole('option');
+  // Nobody of another class.
+  expect(options().map(({ textContent }) => textContent)).toEqual(people);
+  await user.click(screen.getByRole('option', { name: 'Ana Reis' }));
+  await user.click(screen.getByRole('option', { name: 'Caio Prado' }));
+  expect(options().map((one) => one.getAttribute('aria-disabled'))).toEqual([
+    null,
+    'true',
+    null,
+    null,
+  ]);
+  expect(sent).toEqual([]);
+  await user.keyboard('{Escape}');
+  await waitFor(() =>
+    expect(sent).toEqual([
+      {
+        operation: 'godparents',
+        classId: '1',
+        oids: ['Dalva Nunes', 'Ana Reis', 'Caio Prado'].map(of),
+      },
+    ]),
+  );
 });
 
 it('has no deadlines in a year of workbooks: they would do nothing', async () => {

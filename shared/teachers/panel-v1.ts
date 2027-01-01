@@ -24,7 +24,11 @@ export type SchoolClassV1 = {
   shift: ShiftV1;
   room: number | null;
   offers: readonly OfferV1[];
+  /** Of its teachers, by their accounts, the ones who arrange its Mapa de Sala; none, and nobody does. */
+  godparents: readonly string[];
 };
+/** A class has no more than these. */
+export const GODPARENTS_MOST_V1 = 3;
 export type TermIdV1 = 1 | 2 | 3;
 /** A trimester or, after them, the final recovery (4). */
 export type PeriodIdV1 = TermIdV1 | 4;
@@ -128,6 +132,8 @@ export type TeachersPanelChangeV1 =
   | { operation: 'since'; year: number; since: string }
   | { operation: 'link'; code: string; oid: string | null }
   | { operation: 'room'; classId: string; room: number }
+  /** All of them, in place of the ones there were. */
+  | { operation: 'godparents'; classId: string; oids: readonly string[] }
   | { operation: 'source'; source: TeachersPanelV1['source'] }
   | { operation: 'term'; term: PeriodIdV1; closesOn: string | null }
   | ({ operation: 'release' } & ReleaseV1)

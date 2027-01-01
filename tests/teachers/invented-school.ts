@@ -67,6 +67,8 @@ const studentsOf = (id: number, count: number): PortalStudentV1[] =>
       ...(index < count - 3 && { [`${id}11`]: index % 4 ? 7 : 3 }),
     },
   }));
+/** Of the portal, and the godparent of every class. */
+const TEACHER = { oid: '22222222-2222-4222-8222-000000000001', name: 'HELENA DUARTE' };
 const classOf = (
   id: number,
   code: string,
@@ -81,6 +83,7 @@ const classOf = (
   shift: 'M',
   room,
   seats: [],
+  godparents: [TEACHER],
   parts: partsOf(id),
   students: studentsOf(id, count),
 });
@@ -90,7 +93,7 @@ export const invented = (change: Partial<TeachersPortalV1> = {}): TeachersPortal
   years: [2027],
   current: 2027,
   today: '2027-03-10',
-  teacher: { oid: '22222222-2222-4222-8222-000000000001', name: 'HELENA DUARTE' },
+  teacher: TEACHER,
   points: POINTS_V1,
   assessmentsBySchool: true,
   terms: [
