@@ -36,7 +36,7 @@ import { triedEarsV1 } from './asked-v1';
 import { recordClassChangesV1, type ActorV1 } from './class-changes-v1';
 import { chooseGodparentsV1, godparentsV1 } from './godparents-v1';
 import { PORTAL_SINCE_SQL_V1, portalYearV1 } from './portal-v1';
-import { offersOfGridV1 } from './school-grid-v1';
+import { offersOfGridV1, type ClassGridV1 } from './school-grid-v1';
 import { saveSecondAssessmentV1 } from './second-assessment-v1';
 import {
   classGridsV1,
@@ -84,9 +84,9 @@ async function yearV1(tx: TxV1, year: number): Promise<YearV1> {
 }
 
 /** Who teaches what: as the Smecel has it. */
-async function teachingV1(tx: TxV1, year: number) {
+async function teachingV1(tx: TxV1, grids: readonly ClassGridV1[]) {
   const offers = new Map(
-    (await classGridsV1(tx, year)).map((grid) => [
+    grids.map((grid) => [
       grid.classId,
       offersOfGridV1(grid).map(({ subject, codes }) => ({ subject, teachers: codes })),
     ]),
@@ -108,8 +108,9 @@ async function teachingV1(tx: TxV1, year: number) {
 async function readPanelV1(tx: TxV1, year: number): Promise<TeachersPanelV1> {
   const { fromPortal, locked } = await yearV1(tx, year);
   const about = await portalYearV1(tx, year);
-  const { offers, smecel } = await teachingV1(tx, year);
-  const godparents = await godparentsV1(tx, year);
+  const grids = await classGridsV1(tx, year);
+  const { offers, smecel } = await teachingV1(tx, grids);
+  const godparents = await godparentsV1(tx, year, grids);
   const [settings] = await all(
     tx,
     `SELECT portal_aberto::int AS open,anos_anteriores::int AS past,${ASSISTANT_COLUMNS_V1},assistente_modelo,assistente_ensino,

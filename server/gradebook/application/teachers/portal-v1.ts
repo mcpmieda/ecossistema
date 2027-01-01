@@ -49,7 +49,7 @@ import { asksV1 } from './asks-v1';
 import { godparentsV1 } from './godparents-v1';
 import { arrivalsV1, departuresV1, elsewhereV1, moveKeyV1 } from './moves-v1';
 import { refuse } from './portal-scope-v1';
-import { offersOfGridV1 } from './school-grid-v1';
+import { offersOfGridV1, type ClassGridV1 } from './school-grid-v1';
 import { classGridsV1 } from './sync-teachers-v1';
 
 type TxV1 = GradebookPostgresTransactionV1;
@@ -268,6 +268,7 @@ async function classesV1(
   tx: TxV1,
   entry: PortalEntryV1,
   about: PortalYearV1,
+  grids: readonly ClassGridV1[],
 ): Promise<PortalClassV1[]> {
   const mine = [entry.year, entry.offers];
   const offers = await tx.query<Row>(
@@ -301,7 +302,7 @@ async function classesV1(
     await departuresV1(tx, entry, about),
     await elsewhereV1(tx, entry),
   ];
-  const godparents = await godparentsV1(tx, entry.year);
+  const godparents = await godparentsV1(tx, entry.year, grids);
   const typed = new Map<string, Record<string, number | 'NF'>>();
   for (const { oferta_id, instrumento_id, aluno_id, valor } of marks) {
     const key = moveKeyV1(oferta_id, aluno_id);
@@ -345,14 +346,13 @@ async function classesV1(
 }
 
 /** The lessons of the week in which the class has the subject. */
-export async function lessonsV1(
-  tx: TxV1,
-  year: number,
+export function lessonsV1(
+  grids: readonly ClassGridV1[],
   classes: readonly Pick<PortalClassV1, 'id' | 'classId' | 'subject' | 'shift'>[],
-): Promise<PortalLessonV1[]> {
-  const grids = new Map((await classGridsV1(tx, year)).map((grid) => [grid.classId, grid]));
+): PortalLessonV1[] {
+  const gridOf = new Map(grids.map((grid) => [grid.classId, grid]));
   return classes.flatMap(({ id, classId, subject, shift }) =>
-    (grids.get(Number(classId))?.lessons ?? [])
+    (gridOf.get(Number(classId))?.lessons ?? [])
       .filter((lesson) => officialSubjectV1(lesson.subject) === subject)
       .map(({ weekday, slot }) => ({ weekday, shift, lesson: slot, id })),
   );
@@ -373,7 +373,8 @@ export async function readTeachersPortalV1(
     const entry = await enterPortalV1(tx, person);
     const { year, oid, name } = entry;
     const about = await portalYearV1(tx, year);
-    const classes = await classesV1(tx, entry, about);
+    const grids = await classGridsV1(tx, year);
+    const classes = await classesV1(tx, entry, about, grids);
     const taught: number[] = [];
     for (const one of entry.come)
       if ((await taughtInV1(tx, one, oid)).length) taught.push(one.year);
@@ -399,7 +400,7 @@ export async function readTeachersPortalV1(
       terms: about.terms,
       recovery: about.recovery,
       classes,
-      lessons: await lessonsV1(tx, year, classes),
+      lessons: lessonsV1(grids, classes),
       bells: school?.bells == null ? null : schoolBellsDaysV1.parse(JSON.parse(school.bells)),
       daysOff:
         school?.calendar == null
