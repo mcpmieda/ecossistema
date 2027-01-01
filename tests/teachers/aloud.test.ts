@@ -61,7 +61,7 @@ describe('a phrase', () => {
       ],
     );
     expect(aloudTextV1({ say: 'students', many: 8 })).toBe('São oito alunos. Estão na tela.');
-    expect(aloudTextV1({ say: 'grades', many: 1 })).toBe('É uma nota. Está na tela.');
+    expect(aloudTextV1({ say: 'grades', many: 1 })).toBe('É uma nota. Quer que eu lance?');
   });
   it('has no piece that the robot would obey, when it hears itself', () => {
     const obeyed = PHRASES.flatMap((phrase) => {
@@ -117,6 +117,7 @@ describe('what is said of an answer', () => {
     answer: { kind: 'said', line: 'Davi: 4,5 de 30.', ...answer },
     found: 0,
     marks: 0,
+    changed: 0,
     draft: null,
     ...more,
   });
@@ -129,13 +130,15 @@ describe('what is said of an answer', () => {
       said(page({})),
       said(page({}, { found: 8 })),
       said(page({ line: 'Ninguém está abaixo.' })),
-      said(page({ cards: [{}] })),
+      said(page({ cards: [{ label: '7A' }] })),
+      said(page({ cards: [{ label: 'Sim, mudar' }, { label: 'Não' }] })),
       said(page({ kind: 'saved' })),
       said(page({ kind: 'failed', line: 'Não ouvi um pedido. Pode repetir?' })),
       // Claude heard no request either.
       said(page({ line: 'Não ouvi um pedido. Pode repetir?' })),
       said(page({ kind: 'failed', line: 'Ainda não há nota no 3º trimestre.' })),
       said(page({ kind: 'rest' }, { marks: 2 })),
+      said(page({ kind: 'rest' }, { marks: 1, changed: 1 })),
       said(
         page({
           lesson: {
@@ -149,11 +152,13 @@ describe('what is said of an answer', () => {
       'São oito alunos. Estão na tela.',
       'Ninguém.',
       'Escolha na tela.',
+      'Olhe na tela. Quer que eu faça?',
       'Tudo guardado.',
       'Repita, por favor.',
       'Repita, por favor.',
       'Está na tela.',
-      'São duas notas. Estão na tela.',
+      'São duas notas. Quer que eu lance?',
+      'Quer que eu mude essa nota?',
       expect.stringMatching(/^(?:Sexto|Oitavo|Nono) á, amanhã, às /u),
     ]);
   });
@@ -161,9 +166,9 @@ describe('what is said of an answer', () => {
     const rest = { kind: 'rest' as const, line: '' };
     const of = (more: Partial<Draft>) => said(page(rest, { draft: draft(more) }));
     expect([of({}), of({ name: '' }), of({ from: '2027-03-13' }), of({ isTyped: true })]).toEqual([
-      'O cartão está na tela.',
+      'O cartão está na tela. Quer que eu faça?',
       'Falta completar o cartão.',
-      'É fim de semana. O cartão está na tela.',
+      'É fim de semana. Quer que eu faça mesmo assim?',
       null,
     ]);
   });

@@ -133,6 +133,9 @@ const EMPTY = {
   found: new Map(),
   from: 0,
 } as const;
+/** How many of the grades that wait are of who already has another. */
+const changedIn = ({ marks, part }: Shown, students: readonly Student[]): number =>
+  students.filter((one) => marks.has(one.id) && (markOf(one, part) ?? null) !== null).length;
 /** With a grade still to be saved or put right. */
 const waits = (shown: Shown | null): shown is Shown =>
   shown !== null && shown.marks.size + shown.wrong.size + shown.doubts.length > 0;
@@ -254,7 +257,8 @@ const count = (many: number, one = 'nota') => `${many} ${one}${many === 1 ? '' :
 /** Whole answers, and nothing else: "não, o 27 tirou 5" is one more grade, and "volta para a sala" a
  * page. */
 const YES = [
-  /^(sim|ok|certo|isso( mesmo)?|confirm\w*)$/u,
+  /^(sim|ok|certo|ta bom|beleza|isso( mesmo)?|(sim )?(quero|pode)( sim)?|confirm\w*)$/u,
+  /^(sim |ok |pode |quero )?(mud|lanc)\w+ (a|as|ess[ea]s?) notas?$/u,
   /^(sim |ok |pode )?(grav|salv)(a|ar|e|ei|ou)( tudo)?$/u,
 ];
 const NO = [/^(nao( grav\w*| salv\w*)?|esquec\w*|deixa( pra la)?)$/u, /^(cancel|apag)\w*$/u];
@@ -2068,6 +2072,8 @@ export function AssistantBar({
       const isAsked =
         work.draft !== null ||
         (shown?.doubts.length ?? 0) > 0 ||
+        // Out loud it asks whether the grades are to go in.
+        (isWaiting && aloud.voice !== 'off') ||
         ((answer.cards?.length ?? 0) > 0 && answer.line.endsWith('?'));
       const taken = takenOf(left, { ...now, read: readLive, isWaiting, isAsked });
       const ask = (request: string) => {
@@ -2110,7 +2116,13 @@ export function AssistantBar({
   const isLive = live.step !== 'off';
   const aloud = useAloud(
     MOUTH,
-    { answer, draft: work.draft, found: shown?.found.size ?? 0, marks: shown?.marks.size ?? 0 },
+    {
+      answer,
+      draft: work.draft,
+      found: shown?.found.size ?? 0,
+      marks: shown?.marks.size ?? 0,
+      changed: shown ? changedIn(shown, assistant.known.grades[shown.group]!) : 0,
+    },
     {
       isLive,
       isHeard: voice.listening || live.step === 'hearing',

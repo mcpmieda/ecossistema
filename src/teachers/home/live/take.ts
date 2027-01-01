@@ -33,7 +33,7 @@ type Now = {
   before: string | null;
 };
 const YES_ALONE =
-  /^(?:sim|t[áa](?: bom)?|ok|certo|isso(?: mesmo)?|é|pode|confirm\p{L}*|beleza)[\s.!]*$/iu;
+  /^(?:sim|t[áa](?: bom)?|ok|certo|isso(?: mesmo)?|é|(?:sim )?(?:quero|pode)(?: sim)?|confirm\p{L}*|beleza)[\s.!]*$/iu;
 const NO_ALONE =
   /^(?:n[ãa]o|nada|deixa(?: pra l[áa])?|esque[cç]\p{L}*|cancela\p{L}*|apaga\p{L}*)[\s.!]*$/iu;
 /** What Whisper also writes over a noise. */
