@@ -316,6 +316,80 @@ const ask = async (text: string) => {
     fireEvent.click(screen.getByLabelText('Enviar'));
   });
 };
+describe('the card of a student', () => {
+  const card = () => document.querySelector<HTMLElement>('.sc-card[data-at="now"]');
+  const name = () => card()?.querySelector('h2')?.textContent;
+  const openCard = async (index: number) => {
+    open('sala');
+    const seats = [...document.querySelectorAll('.tr-students li > button')];
+    await act(async () => void fireEvent.click(seats[index]!));
+  };
+  const first = () => document.querySelector<HTMLElement>('.tr-students button')!.title;
+  const press = (name: RegExp) =>
+    act(async () => void fireEvent.click(screen.getByRole('button', { name })));
+  it('passes by its buttons, and is told to who listens', async () => {
+    await openCard(1);
+    const second = name();
+    await press(/^Aluno anterior: /u);
+    expect(name()).toBe(first());
+    expect(screen.getByRole('button', { name: 'Aluno anterior' })).toHaveProperty('disabled', true);
+    expect(document.querySelector('.sc [aria-live]')!.textContent).toMatch(/^.+, 1 de \d+$/u);
+    await press(/^Próximo aluno: /u);
+    expect(name()).toBe(second);
+  });
+  it('is the same by the robot, from the one that is open', async () => {
+    await openCard(0);
+    await ask('próximo');
+    const second = name();
+    expect(second).not.toBe(first());
+    await ask('passa');
+    await ask('volta um');
+    expect([name(), location.hash]).toEqual([second, '#sala']);
+    await ask('o anterior');
+    await ask('o anterior');
+    expect(name()).toBe(first());
+    expect(screen.getByText('Não há mais ninguém antes.')).toBeTruthy();
+  });
+  it.each([
+    ['', false],
+    [', without internet', true],
+  ])('slid away right after a grade is typed, loses nothing%s', async (_, isOffline) => {
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(300);
+    await openCard(0);
+    if (isOffline) offline();
+    const typed = () => card()!.querySelector<HTMLInputElement>('.tp-field')!;
+    const slide = async (x: number) => {
+      const on = typed();
+      const finger = {
+        pointerId: 1,
+        isPrimary: true,
+        pointerType: 'touch',
+        button: 0,
+        clientY: 300,
+      };
+      await act(async () => {
+        fireEvent.pointerDown(on, { ...finger, clientX: 150 });
+        fireEvent.pointerMove(on, { ...finger, clientX: 150 + x / 2 });
+        fireEvent.pointerMove(on, { ...finger, clientX: 150 + x });
+        fireEvent.pointerUp(on, { ...finger, clientX: 150 + x });
+      });
+    };
+    act(() => typed().focus());
+    fireEvent.change(typed(), { target: { value: '5' } });
+    const student = card()!.dataset.card!;
+    await slide(-200);
+    expect(name()).not.toBe(first());
+    expect(typed().value).not.toBe('5,0');
+    await vi.waitFor(() => expect(sent).not.toHaveLength(0), 3000);
+    expect(sent[0]).toMatchObject({ marks: [{ student, to: 5 }] });
+    // Not taken by the school, it waits on the device.
+    expect(JSON.stringify({ ...localStorage }).includes(student)).toBe(isOffline);
+    await slide(200);
+    expect([name(), typed().value]).toEqual([first(), '5,0']);
+    vi.restoreAllMocks();
+  });
+});
+
 describe('the robot’s field', () => {
   it('is on every page, the school’s too', async () => {
     open('hoje');
@@ -2983,6 +3057,40 @@ describe('the week', () => {
       });
       expect([span(), chosen()]).toEqual(['19 a 23 de abril', '2027-04-21']);
       expect(screen.queryByRole('dialog', { name: 'Escolher o dia' })).toBeNull();
+    });
+    it('goes from month to month with the finger, and chooses nothing on the way', async () => {
+      inYear(CALENDAR);
+      open('semana');
+      await press(/^8 a 13 de março/u);
+      const width = vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(300);
+      const title = () =>
+        within(screen.getByRole('dialog', { name: 'Escolher o dia' })).getByRole('heading')
+          .textContent;
+      const slide = (x: number) => {
+        const day = document.querySelectorAll('.ty-month:not([inert]) button')[9]!;
+        const finger = {
+          pointerId: 1,
+          isPrimary: true,
+          pointerType: 'touch',
+          button: 0,
+          clientY: 9,
+        };
+        fireEvent.pointerDown(day, { ...finger, clientX: 300 });
+        fireEvent.pointerMove(day, { ...finger, clientX: 300 + x / 2 });
+        fireEvent.pointerMove(day, { ...finger, clientX: 300 + x });
+        fireEvent.pointerUp(day, { ...finger, clientX: 300 + x });
+        fireEvent.click(day);
+      };
+      slide(-200);
+      expect(title()).toBe('Abril de 2027');
+      slide(200);
+      slide(200);
+      expect(title()).toBe('Fevereiro de 2027');
+      slide(200);
+      // Nothing is before January.
+      slide(200);
+      expect(title()).toBe('Janeiro de 2027');
+      width.mockRestore();
     });
     it('has the year one press away, each day with its name, and opens the week of a day', async () => {
       inYear(CALENDAR);
