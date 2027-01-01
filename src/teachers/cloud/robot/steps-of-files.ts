@@ -61,9 +61,9 @@ export type About = {
 
 const stop = (line: string): Step => ({ kind: 'stop', line, isFailed: true });
 /** The teacher would rather stay in the file that is open, with what was not saved in it. */
+const STAYS = 'Fiquei no arquivo aberto: nele há mudança por salvar.';
 /** Why not is on the page, with what may be done. */
 const IN_PARTS = 'Não veio de uma vez: veja na página.';
-const STAYS = 'Fiquei no arquivo aberto: nele há mudança por salvar.';
 const told = (line: string): Step => ({ kind: 'told', line });
 const shown = (line: string): Step => ({ kind: 'told', line, isSeen: true });
 const many = (some: readonly Thing[]) =>
