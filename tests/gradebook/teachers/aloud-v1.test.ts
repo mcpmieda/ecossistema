@@ -60,7 +60,8 @@ beforeEach(async () => {
   });
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
 }, 60_000);
-afterEach(() => {
+afterEach(async () => {
+  await school.close();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
@@ -134,6 +135,15 @@ describe('a phrase of the robot', () => {
       SELECT 'outra',n::text,'\\x00' FROM generate_series(1,1500) n`);
     expect([await say({ say: 'done' }), await say({ say: 'done' })]).toEqual([SAID, SAID]);
     expect(out).toHaveLength(2);
+  });
+  it('is heard also when it cannot be kept', async () => {
+    const large = Buffer.alloc(262_145).toString('base64');
+    back = () => Response.json({ audioContent: large });
+    expect(await say({ say: 'done' })).toEqual({
+      status: 200,
+      answer: { state: 'said', audio: large },
+    });
+    expect((await school.query('SELECT 1 FROM robo_voz.frase')).rows).toEqual([]);
   });
   it('is the same, and counted the same, in the year of test', async () => {
     const sql = 'SELECT letras FROM robo_voz.mes';

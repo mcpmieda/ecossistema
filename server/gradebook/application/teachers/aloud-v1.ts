@@ -108,10 +108,15 @@ export async function sayAloudV1(
     console.error('aloud-away', (cause as Error).message.slice(0, 40));
     return { state: 'away' };
   }
-  await database.executeNative(
-    `INSERT INTO robo_voz.frase(voz,texto,audio) SELECT $1,$2,decode($3,'base64')
+  try {
+    await database.executeNative(
+      `INSERT INTO robo_voz.frase(voz,texto,audio) SELECT $1,$2,decode($3,'base64')
     WHERE (SELECT count(*) FROM robo_voz.frase)<${PHRASES_KEPT} ON CONFLICT DO NOTHING`,
-    [VOICE, text, audio],
-  );
+      [VOICE, text, audio],
+    );
+  } catch (cause) {
+    // It is made and paid: whoever asked hears it all the same.
+    console.error('aloud-not-kept', (cause as Error).name);
+  }
   return { state: 'said', audio };
 }
