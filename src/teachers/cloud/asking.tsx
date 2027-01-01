@@ -7,6 +7,8 @@ import type {
 import { change, TOP } from './cloud-server';
 import { AboutWindow, FolderWindow, nameParts, NameWindow, SendWindow } from './dialogs';
 import { newFile, type NewFile } from './new-files';
+import { PartsWindow } from './parts';
+import type { saveFolder, TooLarge } from './saving';
 import { trailOf, type FolderState } from './use-cloud';
 import { many, must, type Doing } from './use-doing';
 
@@ -21,7 +23,8 @@ export type Asking =
       readonly way: 'move' | 'copy';
     }
   | { readonly kind: 'send'; readonly item: CloudItemV1 }
-  | { readonly kind: 'about'; readonly item: CloudItemV1 };
+  | { readonly kind: 'about'; readonly item: CloudItemV1 }
+  | { readonly kind: 'parts'; readonly big: TooLarge };
 type Of<Kind extends Asking['kind']> = Extract<Asking, { kind: Kind }>;
 type Around = Readonly<{
   /** The folder it is in. */
@@ -35,6 +38,8 @@ type Around = Readonly<{
   /** What was open over the page has another name by now, or is somewhere else. */
   onChanged: (item: CloudItemV1 | null) => void;
   onClose: () => void;
+  /** What is told while something is downloaded. */
+  tells: Parameters<typeof saveFolder>[2];
 }>;
 
 function AskName({ item, from, folder, doing, onChanged, onClose }: Around & Of<'name'>) {
@@ -142,5 +147,7 @@ export function AskingWindow({ asking, ...around }: Around & Readonly<{ asking: 
       return <AskSend {...around} {...asking} />;
     case 'about':
       return <About {...around} {...asking} />;
+    case 'parts':
+      return <PartsWindow {...around} {...asking} />;
   }
 }

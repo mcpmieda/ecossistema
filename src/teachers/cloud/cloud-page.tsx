@@ -12,7 +12,17 @@ import { deviceStore, keepIn } from '../home/device';
 import { usePageMenu } from '../home/page-menu';
 import { Choices } from '../ui';
 import { AskingWindow, type Asking } from './asking';
-import { isMine, keyOf, readShared, TOP, WHY } from './cloud-server';
+import {
+  above,
+  isMine,
+  keyOf,
+  readContent,
+  readShared,
+  sendFile,
+  TOP,
+  under,
+  WHY,
+} from './cloud-server';
 import { Empty } from './empty';
 import { Things, ThingsSkeleton, type Look } from './files';
 import { FolderBar, Found, NothingHere } from './folder-view';
@@ -20,7 +30,7 @@ import { offerOfFolder, offerOfItems, optionsOf, type Hands } from './options';
 import { BinPage, SharedPage } from './other-places';
 import { ProposalView } from './robot/proposal-view';
 import { useFilesRobot } from './robot/use-files-robot';
-import { saveAll, saveFolder } from './saving';
+import { saveAll, saveFolder, type TooLarge } from './saving';
 import { chosenOf, useUploads, type Chosen as ChosenFile } from './uploads';
 import { UploadsTray } from './uploads-tray';
 import {
@@ -40,6 +50,9 @@ import {
 import { useDoing, type Done } from './use-doing';
 import { useLanding, type Landing } from './use-landing';
 import { useSearch, type Search } from './use-search';
+import { SureWindow } from './dialogs';
+import { lastLeft } from './editor/left';
+import { usePaper, type Paper } from './editor/paper';
 import { Viewer } from './viewer';
 import './cloud.css';
 
@@ -70,12 +83,14 @@ type Held = {
   readonly items: readonly CloudItemV1[];
 };
 type Opened = { readonly trail: CloudTrailV1; readonly item: CloudItemV1 };
-const above = ({ from, ids }: CloudTrailV1): CloudTrailV1 => ({ from, ids: ids.slice(0, -1) });
+type Leaving = { readonly go: () => void; readonly answer: (isGoing: boolean) => void };
+/** What was open over the page: it is there again when the teacher comes back from another one. */
+let lastViewed: Opened | null = null;
 const isSame = (one: CloudTrailV1 | null, other: CloudTrailV1 | null) =>
   one !== null && other !== null && keyOf(one) === keyOf(other);
 const isTyping = (target: EventTarget | null) =>
   target instanceof Element &&
-  target.closest('input, textarea, [contenteditable], [role="dialog"]') !== null;
+  target.closest('input, textarea, [contenteditable], dialog, [role="dialog"]') !== null;
 
 /** Why there is no folder to show, and what may be done about it; nothing when there is one. */
 function Problem({
@@ -218,11 +233,14 @@ function useWaiting(isWaiting: boolean, read: () => Promise<void>): void {
 
 /** The name of the page, where to look and, in a folder of the teacher, what to make in it. */
 function Head({
+  isAside,
   at,
   search,
   onNew,
   onSend,
 }: Readonly<{
+  /** Something is open over it. */
+  isAside: boolean;
   at: string;
   /** Without a folder to look from there is none. */
   search: Search | null;
@@ -230,7 +248,7 @@ function Head({
   onSend: () => void;
 }>) {
   return (
-    <header className="nv-head">
+    <header className="nv-head" inert={isAside}>
       <Sky />
       <h1 className="tr-letters">Nuvem</h1>
       <Choices
@@ -373,11 +391,37 @@ function seenOf(trail: CloudTrailV1 | null, opened: ReturnType<typeof useFolder>
   };
 }
 
+/** Before the teacher leaves a document with something that was not saved, it is asked. */
+function useLeaving(paper: Paper | null) {
+  /** What the teacher was going to do. */
+  const [leaving, setLeaving] = useState<Leaving | null>(null);
+  /** Goes, when nothing is lost or the teacher does not mind; whether it went. */
+  const leave = (go: () => void): Promise<boolean> => {
+    if (paper?.isPending) return new Promise((answer) => setLeaving({ go, answer }));
+    go();
+    return Promise.resolve(true);
+  };
+  const answerLeaving = (isGoing: boolean) => {
+    setLeaving(null);
+    if (isGoing) {
+      paper?.drop();
+      leaving?.go();
+    }
+    leaving?.answer(isGoing);
+  };
+  return { leaving, leave, answerLeaving };
+}
 /** The teacher's folder of the school's OneDrive: their files, what others sent them and their bin. */
 export function CloudPage({
   phone,
   onTell,
-}: Readonly<{ phone: boolean; onTell: (line: string) => void }>) {
+  onOver,
+}: Readonly<{
+  phone: boolean;
+  onTell: (line: string) => void;
+  /** Whether a file is over the page: the robot makes way for it. */
+  onOver: (isOver: boolean) => void;
+}>) {
   const place = usePlace();
   const trail = place.at === 'folder' ? place.trail : null;
   const state = useFolder(trail);
@@ -394,7 +438,42 @@ export function CloudPage({
   const search = useSearch(trail);
   const doing = useDoing({ trail, folder: state, onTell });
   const [asking, setAsking] = useState<Asking | null>(null);
-  const [viewed, setViewed] = useState<Opened | null>(null);
+  const [viewed, setViewed] = useState<Opened | null>(() => lastViewed ?? lastLeft());
+  useEffect(() => {
+    lastViewed = viewed;
+  }, [viewed]);
+  const paper = usePaper(viewed, (item) => {
+    setViewed((was) => (was?.item.id === item.id ? { ...was, item } : was));
+    void read();
+  });
+  const isOver = viewed !== null;
+  useEffect(() => {
+    onOver(isOver);
+    return () => onOver(false);
+  }, [isOver, onOver]);
+  const saveOpen = async () => {
+    const undo = await paper!.save().catch(() => null);
+    if (!undo) return;
+    doing.setDone({
+      line: `${paper!.item.name}: salvo.`,
+      undo: () =>
+        undo().then(
+          () => {
+            doing.setDone({ line: 'Desfeito.' });
+            void read();
+          },
+          (cause: unknown) => doing.tellWhy(cause),
+        ),
+    });
+  };
+  const { leaving, leave, answerLeaving } = useLeaving(paper);
+  /** A copy of what is somebody else's is to be changed as it opens. */
+  const toEdit = useRef<string | null>(null);
+  useEffect(() => {
+    if (!paper || toEdit.current !== paper.item.id) return;
+    toEdit.current = null;
+    void paper.open();
+  }, [paper]);
   const [held, setHeld] = useState<Held | null>(null);
   /** How many times the robot changed something: what is in the bin is read again. */
   const [turn, setTurn] = useState(0);
@@ -433,7 +512,11 @@ export function CloudPage({
     setViewed(null);
     void doing.drop(some, from);
   };
-  const tells = { onDone: (line: string) => doing.setDone({ line }), onTell };
+  const tells = {
+    onDone: (line: string) => doing.setDone({ line }),
+    onTell,
+    onTooLarge: (big: TooLarge) => setAsking({ kind: 'parts', big }),
+  };
   const hands: Hands = {
     ...tells,
     phone,
@@ -465,20 +548,40 @@ export function CloudPage({
     return item ? offerOf(item) : offerHere();
   }, onTell);
   const robot = useFilesRobot({
-    ...tells,
     trail,
-    items,
-    where,
-    open: viewed?.item ?? null,
+    sort,
+    found: search.isOn ? search.found : null,
+    open: paper,
     chosen: chosen.chosen,
     people,
     school,
-    isOpen,
-    onOpen: (item) => open(item, trail!),
-    onGo: goTo,
-    onFind: search.setText,
-    onSave: (some) => hands.onSave(some, trail!),
-    onSaveHere: hands.onSaveHere,
+    onOpen: (item, of) =>
+      leave(() => {
+        if (item.kind === 'folder') setViewed(null);
+        open(item, of);
+      }),
+    onThere: (id, into) =>
+      setViewed((was) => {
+        // It, or a folder it is in.
+        const at = was ? was.trail.ids.indexOf(id) : -1;
+        if (!was || at < 0) return was;
+        return into && { ...was, trail: under(into, ...was.trail.ids.slice(at)) };
+      }),
+    onNamed: (id, name) =>
+      setViewed((was) => (was?.item.id === id ? { ...was, item: { ...was.item, name } } : was)),
+    onGo: (to) =>
+      leave(() => {
+        setViewed(null);
+        search.setText('');
+        goTo(to);
+      }),
+    onFind: (text) =>
+      leave(() => {
+        setViewed(null);
+        search.setText(text);
+      }),
+    onSave: (some, from) => saveAll(some, from, tells),
+    onSaveHere: () => saveFolder(trail!, where.at(-1)!, tells),
     onChanged: () => {
       setTurn((was) => was + 1);
       void read();
@@ -504,7 +607,7 @@ export function CloudPage({
   /** What is on the sheet: a folder, what was sent or the bin. */
   const sheet = () => (
     <>
-      {robot.proposal ? <ProposalView proposal={robot.proposal} onClose={robot.drop} /> : null}
+      <ProposalView proposals={robot.proposals} onClose={robot.drop} />
       {trail && !shown ? (
         <Problem opened={opened} trail={trail} onRead={() => void read()} />
       ) : null}
@@ -548,7 +651,7 @@ export function CloudPage({
   /** What is over the page: a file, and what is asked. */
   const over = () => (
     <>
-      {viewed ? (
+      {viewed && paper ? (
         <Viewer
           {...viewed}
           files={beside}
@@ -562,9 +665,41 @@ export function CloudPage({
               <Ellipsis size={18} />
             </Button>
           }
-          onOpen={(item) => open(item, from!)}
-          onClose={() => setViewed(null)}
+          document={paper}
+          onOpen={(item) => void leave(() => open(item, from!))}
+          onSave={() => void saveOpen()}
+          onCopy={async () => {
+            const { name } = viewed.item;
+            try {
+              const body = new Blob([await readContent(viewed.trail, 'file')]);
+              const item = await sendFile(TOP, { name, body, clash: 'rename' });
+              toEdit.current = item.id;
+              setViewed({ trail: trailOf(TOP, item), item });
+              doing.setDone({ line: `${item.name}: cópia em Meus arquivos.` });
+              void read();
+            } catch (cause) {
+              doing.tellWhy(cause);
+            }
+          }}
+          onAside={async () => {
+            const name = await paper.saveAside();
+            if (!name) return;
+            setViewed(null);
+            doing.setDone({ line: `${name}: salvo ao lado do outro.` });
+            void read();
+          }}
+          onClose={() => void leave(() => setViewed(null))}
         />
+      ) : null}
+      {leaving ? (
+        <SureWindow
+          title="Sair sem salvar?"
+          verb="Sair sem salvar"
+          onYes={async () => answerLeaving(true)}
+          onClose={() => answerLeaving(false)}
+        >
+          O que você mudou em {viewed?.item.name} se perde.
+        </SureWindow>
       ) : null}
       {asking ? (
         <AskingWindow
@@ -575,6 +710,7 @@ export function CloudPage({
           doing={doing}
           people={people}
           school={school}
+          tells={tells}
           onChanged={(item) => setViewed((was) => was && item && { ...was, item })}
           onClose={() => setAsking(null)}
         />
@@ -590,12 +726,13 @@ export function CloudPage({
       {...(trail && isOpen && landing.on(trail, 'page'))}
     >
       <Head
+        isAside={viewed !== null}
         at={trail && !isOwn ? 'shared' : place.at}
         search={shown && search}
         onNew={isOpen ? (button) => openUnder(offerHere(), button) : undefined}
         onSend={() => hands.onChoose('files')}
       />
-      <div className="nv-folder" aria-busy={state.isReading}>
+      <div className="nv-folder" aria-busy={state.isReading} inert={viewed !== null}>
         {isInTestYearV1 ? (
           <p className="nv-rule">Estes arquivos são os de verdade, também no ano de teste.</p>
         ) : null}

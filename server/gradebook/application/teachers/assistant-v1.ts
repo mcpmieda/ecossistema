@@ -328,14 +328,22 @@ export async function readRequestV1<Form extends { action: unknown }>(
     school,
     request,
     form,
-  }: { rules: string; school: string; request: string; form: z.ZodType<Form> },
+    within = TOO_LONG_MS,
+  }: {
+    rules: string;
+    school: string;
+    request: string;
+    form: z.ZodType<Form>;
+    /** In ms: what is long to write takes longer. */
+    within?: number;
+  },
 ): Promise<{ micros: number; action: Form['action'] | null }> {
   const { id: model, input, again, output, ...more } = MODELS[chosen];
   let micros = 0;
   try {
     // Only here: the rest of the Centro starts without the library.
     const { default: Anthropic } = await import('@anthropic-ai/sdk');
-    const client = new Anthropic({ apiKey, timeout: TOO_LONG_MS, maxRetries: 1 });
+    const client = new Anthropic({ apiKey, timeout: within, maxRetries: 1 });
     const ask = async () => {
       const answer = await client.beta.messages.create({
         ...more,
