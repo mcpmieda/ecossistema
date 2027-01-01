@@ -241,17 +241,18 @@ function PartsWindow({
   );
 }
 
-/** "Sábado" or "domingo", when a day is one of them. */
+/** "Sábado" or "domingo", when a day is one of them and has no lessons. */
 export function weekendOf(day: string): 'sábado' | 'domingo' | null {
   const weekday = dateOf(day).getDay();
   if (weekday === 0) return 'domingo';
-  return weekday === 6 ? 'sábado' : null;
+  return weekday === 6 && !SCHOOL.saturdays.has(day) ? 'sábado' : null;
 }
-/** "21 de abril, sem aula (Tiradentes)", "13 de março, sábado" or only the day. */
+/** "21 de abril, sem aula (Tiradentes)", "13 de março, sábado", "20 de março, sábado letivo" or only the day. */
 function dayTold(day: string): string {
   const why = whyOff(day);
   const off = why === null ? null : `sem aula${why}`;
-  return [longDay(dateOf(day)), weekendOf(day) ?? off].filter(Boolean).join(', ');
+  const special = SCHOOL.saturdays.has(day) ? 'sábado letivo' : (weekendOf(day) ?? off);
+  return [longDay(dateOf(day)), special].filter(Boolean).join(', ');
 }
 /** What is wrong with the period, or what it says; nothing while there is no day. */
 function periodOf(from: string | null | undefined, to: string | null | undefined) {

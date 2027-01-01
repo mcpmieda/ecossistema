@@ -4213,6 +4213,8 @@ IA tem que consertar".
   também de botões [...]. Clicar em um botão pra confirmar não encerra o ao vivo".
 - **Feriado e dia sem aula do calendário também** (aceito pelo responsável em 01/01/2027): "Nesse dia não tem aula (Tiradentes). Gravo
   assim mesmo?", e o botão diz "Gravar mesmo assim". Num período, valem o primeiro e o último dia.
+- **Sábado letivo não pede** (aceito pelo responsável em 01/01/2027): os marcados no calendário da escola são dia de aula. O cartão diz
+  "sábado letivo, 21 de março", e o robô pergunta só "Posso gravar?".
 - **São as regras de "Nova atividade":** os pontos que ainda dá para distribuir, dez por trimestre, o prazo, e em todas as turmas pedidas ou
   em nenhuma. A mesma atividade pedida duas vezes não é criada de novo.
 - **Não cria** prova, simulado nem paralela, que já existem, e não muda nem apaga atividade já gravada: isso é em Notas, no nome da coluna.
