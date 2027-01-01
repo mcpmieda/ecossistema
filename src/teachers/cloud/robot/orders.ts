@@ -32,6 +32,9 @@ const FOLDER = new RegExp(
   `^(?:${MAKES})(?: (?:uma|a|outra|nova))* ?pasta(?: nova)?(?: (?:${NAMED}))* (.+)$`,
   'u',
 );
+/** "Cria a pasta Poetas e põe os dois dentro" is of two things. */
+const TWO_THINGS =
+  /\b(?:e|depois|dai) (?:ja )?(?:po[er]|bot|coloc|jog|lev|mov|mand|guard|pass|tir|apag|abr|imprim|renome|copi)[a-z]*\b/u;
 const BIN = whole(`${GOES('a|para|pra|na|minha')}(?:minha )?lixeira`);
 const SHARED = whole(
   `${GOES('os|o|para|pra|nos')}(?:arquivos )?compartilhados(?: comigo)?`,
@@ -224,6 +227,26 @@ function ofWords(said: string, text: string): CloudOrderV1 | null {
   const folder = FOLDER.exec(said)?.[1];
   return isShort(folder, LONGEST.folder) ? { do: 'folder', name: spelled(text, folder) } : null;
 }
+/** "Passa pra próxima", "volta pra anterior", with one of them open: the file that is beside it in the folder. */
+const BESIDE = whole(
+  '(?:(?:ok|pronto|passa|vai|abre|ir|mostra|agora|volta) )*(?:(?:para|pra|pro|[ao]) )*(?:(proxim[oa]|seguinte|outr[oa] de baixo)|(anterior|de antes|de cima))(?: (?:arquivo|documento|prova|atividade|da pasta|dessa pasta))*',
+);
+function besideIt(
+  said: string,
+  items: readonly CloudItemV1[],
+  { picked }: AtHand,
+): CloudOrderV1 | null {
+  const [found, next] = BESIDE.exec(said) ?? [];
+  const [at, ...others] = picked;
+  if (!found || !at || others.length || items[at - 1]!.kind !== 'file') return null;
+  const files = items.flatMap(({ kind }, index) => (kind === 'file' ? [index + 1] : []));
+  const n = files[files.indexOf(at) + (next ? 1 : -1)];
+  if (n) return { do: 'open', n };
+  return {
+    do: 'say',
+    line: next ? 'Este é o último arquivo da pasta.' : 'Este é o primeiro arquivo da pasta.',
+  };
+}
 /** What was asked, when it is clear; null when it takes more than the page knows. */
 export function orderIn(
   text: string,
@@ -239,6 +262,9 @@ export function orderIn(
     const folders = found.filter((n) => items[n - 1]!.kind === 'folder');
     return folders.length && /^(?:\S+ )?pastas? /u.test(words) ? folders : found;
   };
+  if (TWO_THINGS.test(wordsOf(fluent(text)).join(' '))) return null;
+  const beside = besideIt(said, items, hand);
+  if (beside) return beside;
   const place = PLACES.find(([way]) => way.test(said));
   if (place) return { do: 'go', to: place[1] };
   const asked = ofAsked(said, items, hand, which);
@@ -292,12 +318,18 @@ export function soughtIn(text: string): string | null {
   const name = nameIn(OPENS.exec(said)?.[1] ?? '');
   return isShort(name || undefined, LONGEST.search) ? name : null;
 }
-/** Words as the teacher wrote or said them, with their accents, from how they were compared. */
+/** Words as the teacher wrote or said them, with their accents and the "e" between them, from how they were compared. */
 function spelled(text: string, words: string): string {
   const original = fluent(text).match(/[\p{L}\d]+/gu) ?? [];
-  const many = words.split(' ').length;
-  const same = original.slice(-many);
-  const name = wordsOf(same.join(' ')).join(' ') === words ? same.join(' ') : words;
+  const wanted = words.split(' ');
+  let from = original.length;
+  while (wanted.length && from > 0) {
+    from -= 1;
+    const [word = ''] = wordsOf(original[from]!);
+    if (word === wanted.at(-1)) wanted.pop();
+    else if (word !== 'e') break;
+  }
+  const name = wanted.length ? words : original.slice(from).join(' ');
   return name.charAt(0).toLocaleUpperCase('pt-BR') + name.slice(1);
 }
 
