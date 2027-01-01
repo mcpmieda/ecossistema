@@ -425,7 +425,7 @@
     padding-block: 8px;
   }
   .ta-answer > div:has(> .ta-elsewhere) > p {
-    flex: 1 1 calc(100% - 124px);
+    flex: 1 1 calc(100% - 142px);
   }
   .ta-answer > div:has(> .ta-elsewhere) > .button {
     flex: 1 1 40%;

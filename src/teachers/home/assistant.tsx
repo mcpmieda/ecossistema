@@ -1503,7 +1503,7 @@ function goingIn({ group, part, marks }: Shown, students: readonly Student[]): s
   const [[id, mark] = ['', null]] = marks;
   const before = students.find((one) => one.id === id)!;
   const old = marks.size === 1 ? markOf(before, part) : null;
-  return old === null || mark === null
+  return old === null || mark === null || old === mark
     ? `${count(marks.size)} do ${nameOf(classOf(group))}`
     : `Mudar ${firstName(before)} de ${written(old)} para ${written(mark)}?`;
 }
