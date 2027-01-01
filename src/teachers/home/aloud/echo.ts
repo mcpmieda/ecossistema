@@ -74,13 +74,17 @@ export function earsBeside(ears: LiveEars, mouth: Mouth): LiveEars {
           late ??= mouth.echo();
           if (!late) return told.heard(heard);
           const text = withoutEcho(heard.text, late);
-          if (!text) return next();
+          // Only its own words until now, which may be the first ones of a request too: what comes will tell.
+          if (!text) return;
           const others = heard.others.map((one) => withoutEcho(one, late!)).filter(Boolean);
           told.heard({ ...heard, text, others });
         },
       });
-      // What was heard until here is of nobody: the next request begins now.
-      mouth.onQuiet(next);
+      // What was heard until here is of nobody: the next request begins now, and somebody listens to it.
+      mouth.onQuiet(() => {
+        next();
+        ears.awake?.();
+      });
     },
   };
 }
